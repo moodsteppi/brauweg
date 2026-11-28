@@ -29,7 +29,7 @@ export default {
   'einstieg.suche.beendet': 'The search has ended. Try again?',
 
   'spielart.doppelkopf.standard.name': 'Standard',
-  'spielart.doppelkopf.standard.text': "Robin's rules: no nines, compulsory solo, bock rounds, piglets, extra points.",
+  'spielart.doppelkopf.standard.text': "No nines, compulsory solo, bock rounds, piglets, extra points.",
   'spielart.doppelkopf.anfaenger.name': 'Beginner',
   'spielart.doppelkopf.anfaenger.text': 'No announcements or extra points, card points are counted for you.',
   'spielart.doppelkopf.normal.name': 'Normal',

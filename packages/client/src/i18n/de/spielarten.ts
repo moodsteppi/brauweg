@@ -42,7 +42,7 @@ export default {
 
   // Doppelkopf
   'spielart.doppelkopf.standard.name': 'Standard',
-  'spielart.doppelkopf.standard.text': 'Robins Regeln: scharf ohne Neunen, Pflichtsolo, Bock, Schweinchen, Sonderpunkte.',
+  'spielart.doppelkopf.standard.text': 'Scharf ohne Neunen, Pflichtsolo, Bock, Schweinchen, Sonderpunkte.',
   'spielart.doppelkopf.anfaenger.name': 'Anfänger',
   'spielart.doppelkopf.anfaenger.text': 'Ohne Ansagen und Sonderpunkte, die Augen werden mitgezählt.',
   'spielart.doppelkopf.normal.name': 'Normal',
