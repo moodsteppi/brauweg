@@ -396,3 +396,151 @@ node pruefen-1024.mjs <webp> <vorschau>                # Maß, kB, Naht, Gefäll
    ansehen; ein Ton gedämpfter ist eine Zeile in `verarbeiten-1024.mjs`.
 3. Das Dach wechselt zwischen Ziegelrot und Orangerot. Wer es ruhiger will,
    bestellt einfarbiger nach.
+
+## 8. 3D-Teile (Burghof)
+
+**Stand 28.11.2026, abends: angefangen, nicht fertig.** Drei Modelle liegen
+unter `packages/client/public/golf/neu/modelle/`, für alle übrigen liegen die
+Konzeptbilder bereit; es fehlen nur die Schritte auf der Grafikkarte
+(Abschnitt 8.5). Abgebrochen wurde, weil am Rechner gespielt wurde.
+
+**Anlass:** Robin fand die erste Probe zu detailarm. Die flachen Deko-Bilder
+aus Abschnitt 2 wirkten „wie Sticker“, die aus Grundkörpern gebauten Türme
+„weird“. Nah an der Bahn stehen deshalb echte 3D-Teile; die Billboards aus
+Abschnitt 1 („Deko steht als flaches Bild am Rand“) gelten dort nicht mehr.
+
+### 8.1 Der Weg
+
+Derselbe wie bei Tafelrunde neu (`docs/ASSETS-TAFELRUNDE-NEU.md`, Abschnitte 1
+und 7), nur ohne Skelett und fürs Web verkleinert. Alles lokal, 0 €.
+
+```
+Konzeptbild      codex exec, 1254 × 1254 mit Alpha            50–80 s
+   ↓ putzen.py   Alpha ab 250 voll, unter 24 leer
+Form             TripoSG (triposg_lauf.py), 80 000 Flächen    100–200 s
+   ↓ verkleinern.py  auf 6 000 bzw. 8 000 Dreiecke, VOR dem Färben
+Farbe            faerben.py: Konzept von vorn, Rückseite gespiegelt,
+                 Rest TripoSR; Atlas 2048                     30–65 s
+   ↓ web_export.py   Blender ohne Fenster: ausrichten, normieren,
+                     Textur als JPEG ins glb                  5–12 s
+Vorschau         vorschau.py: die fertige .glb von vorn und hinten
+Prüfung          pruefen.mjs: Dreiecke, Textur, Größe, Hülle
+```
+
+Die Skripte liegen im Archiv unter `packages/client/art/golf-neu/modelle/`
+(gitignored, wie alles unter `art/`): `konzept.sh`, `teil.sh` (ein Teil),
+`alle.sh` (alle Teile aus `teile.txt`), `pinguin.sh` (Golf-Pinguin mit
+Skelett), dazu `putzen.py`, `verkleinern.py`, `faerben.py`, `web_export.py`,
+`vorschau.py`, `ton.py`, `glb_textur.py`, `pruefen.mjs`. Die Bildzeilen stehen
+in `prompts/` (`_kopf.txt` + Zeile aus `subjekte.txt` + `_fuss.txt`).
+
+**Was gegenüber `texturieren.py` der Tafelrunde anders ist** (`faerben.py`
+ist ein Abkömmling, die Datei unter `src/` ist unverändert):
+
+- **Die Kamera wird gesucht.** Die Teile sind in Dreiviertelansicht leicht von
+  oben gemalt (etwa 25° gedreht, 20° von oben), weil ein Haus streng von vorn
+  für die Formschätzung keine Tiefe hat. `faerben.py` sucht die Blickrichtung,
+  bei der der Umriss der Form den Alphakanal des Konzepts am besten deckt
+  (gemessen 0,90–0,96), und projiziert das Bild aus genau dieser Richtung.
+- **TripoSG richtet die Form selbst aus:** Die Fassade liegt an den Achsen,
+  die Kamera steht 16–20° daneben. Darum zeigt die Vorderseite im fertigen
+  Modell einheitlich nach +Z.
+- **TripoSR baut dagegen im Rahmen der Bildkamera** (ein von oben gemaltes
+  Teil liegt gekippt im Raum). Seine Kamera steht fest; die freie Suche fand
+  beim Turm die Rückansicht und färbte ihn spiegelverkehrt.
+- **Die Rückseite bekommt das gespiegelte Konzeptbild** statt der
+  verwaschenen TripoSR-Farbe (Vorgabe). Turm, Torhaus, Baum und Fass sehen von
+  hinten aus wie von vorn. Für Figuren gilt `--rueckseite triposr`, sonst
+  hätten sie hinten ein Gesicht.
+- **Verkleinert wird vor dem Färben.** Ein fertig texturiertes Netz
+  zerreißt beim Verkleinern an den UV-Nähten (Warnung in `riggen.py`).
+- **Die Vorschau rendert ohne Licht** (Workbench „flat“). Mit Studiolicht
+  sah jede Textur zu dunkel aus, obwohl sie es nicht ist.
+
+**Teile, die mitten in der Bahn stehen** (`turm`, `bahnmauer`), brauchen
+rundherum scharfe Farbe:
+
+- **Turm:** Vorn das Konzept, ringsum `konzept/turm-ringsum.png`. Das ist
+  dasselbe Bild ohne Tür und Fenster, von codex aus dem Konzept umgemalt
+  (Bildzeile `prompts/turm-ringsum.prompt.txt`, Umriss deckt zu 98 %), und es
+  wird dreimal im Viertelkreis weitergedreht aufprojiziert
+  (`--ansicht bild:90:0` usw.). Tür und Fenster gibt es so nur einmal.
+  **Noch nicht gelaufen**, also auch noch nicht angesehen.
+- **Bahnmauer:** beide Längsseiten aus demselben Bild (gespiegelt), die eine
+  Stirnseite aus der Vorderansicht, die andere aus dem Spiegelbild.
+- Für unsymmetrische Teile malt `ton.py` eine graue Ansicht der echten Form
+  aus bekannter Richtung, die codex ausmalen kann. Bisher nicht gebraucht und
+  nicht erprobt.
+
+### 8.2 Konvention der Modelle
+
+- glTF 2.0 binär (`.glb`), **Y oben**, rechtshändig.
+- **Vorderseite nach +Z.** Das ist die Seite aus dem Konzeptbild, also die
+  scharfe. Kulisse wird so gedreht, dass +Z zur Bahn zeigt.
+- **Fuß auf y = 0**, in X und Z mittig auf dem Ursprung.
+- **Höhe 1,0.** Ausnahmen: `mauerstueck.glb` hat **Breite** (X) 1,0,
+  `bahnmauer.glb` hat **Länge** (X) 2,0 bei Höhe rund 1,0. Skaliert wird in
+  der Bühne.
+- Ein Netz, ein Material (rau 0,85, kein Metall), **eine** Textur als JPEG im
+  glb, 768 oder 1024 px. Kein Draco, kein Meshopt, kein WebP: Der Lader
+  braucht keine Zusätze.
+- Das Licht steckt schon in der Farbe (gemaltes Konzept). In der Bühne eher
+  weich beleuchten, sonst liegt Schatten auf Schatten.
+- Zielgröße ≤ 350 kB, Torhaus und Fachwerkhaus ≤ 500 kB, Turm ≤ 450 kB
+  (1024er-Textur), Golf-Pinguin ≤ 900 kB.
+
+### 8.3 Geliefert
+
+Gemessen mit `pruefen.mjs` an den fertigen Dateien.
+
+| Datei | Dreiecke | Textur | Größe | Breite × Höhe × Tiefe | Fuß | Stand |
+| --- | --- | --- | --- | --- | --- | --- |
+| `torhaus.glb` | 8000 | 1024×1024 JPEG (210 kB) | 486 kB | 1,293 × 1,000 × 0,427 | 0,000 | gut: offener Torbogen mit Fallgitter. Wimpel mit hellem Saum, hinten rechts unten ein verwaschener Fleck |
+| `fachwerkhaus.glb` | 7985 | 768×768 JPEG (144 kB) | 468 kB | 0,804 × 1,000 × 0,829 | 0,000 | **misslungen, wird ersetzt:** Die Tür ist als Höhle gebaut und verschmiert, in der Rückwand ist ein Loch. Ein neues Konzept mit bündiger Tür liegt bereit, das alte als `fachwerkhaus-v1` |
+| `turm.glb` | 6000 | 768×768 JPEG (111 kB) | 302 kB | 0,606 × 1,000 × 0,606 | 0,000 | **vorläufig:** vorn gut, hinten gespiegelt, also mit zweiter Tür. Die Rundum-Fassung (8000 Dreiecke, 1024er-Textur) steht in `teile.txt` |
+
+### 8.4 Bereit als Konzeptbild (Form und Farbe fehlen)
+
+Alle unter `art/golf-neu/modelle/konzept/`, auf Rot angesehen, Ecken Alpha 0
+(vereinzelt 1; `putzen.py` räumt das weg):
+
+`baum`, `marktstand`, `brunnen`, `laterne`, `faesser`, `heuwagen`, `busch`,
+`zuschauer`, `mauerstueck`, `fachwerkhaus` (zweite Fassung), `bahnmauer`,
+`turm-ringsum` (Rundum-Vorlage), `golf-pinguin` (strenge Vorderansicht in
+A-Haltung, ohne Schläger), dazu die Zusatzkulisse `blumenbeet`, `kisten`,
+`bank`, `wegweiser`, `strohballen`, `zelt`.
+
+**Golf-Pinguin:** `pinguin.sh` schickt ihn durch `teil.sh` (10 000
+Dreiecke, Rückseite TripoSR), liest die Gelenkpunkte mit `punkte_auto.py` am
+Konzept ab (liegen schon unter `werk/golf-pinguin/punkte.json`), riggt mit
+dem unveränderten `riggen.py` der Tafelrunde und tauscht danach nur die
+eingebettete 2048er-PNG gegen ein 1024er-JPEG (`glb_textur.py`; an der
+Dorfwache geprüft, Knochen und Bewegungen bleiben erhalten). Zu erwarten
+nach `riggen.py`: Höhe 1,8, Ursprung zwischen den Füßen auf y = 0, Blick nach
++Z, Knochen `root`, `hips`, `spine`, `head`, `flipper.R`, `flipper.L`,
+`leg.R`, `foot.R`, `leg.L`, `foot.L`, Bewegungen `stand` (1,63 s), `lauf`
+(0,83 s), `schlag` (0,79 s), `getroffen` (0,63 s), `tod` (1,33 s). **Der Lauf
+selbst ist noch nicht gemacht**, `pinguin.sh` ist als Ganzes ungetestet.
+
+### 8.5 Den Rest erzeugen
+
+Braucht die Grafikkarte ganz (TripoSG 4,9 GB, TripoSR 6 GB, nie beide
+zugleich) und läuft deshalb streng nacheinander, je Teil 3–5 Minuten, alles
+zusammen gut eine Stunde. **Nicht starten, während jemand am Rechner spielt.**
+
+```bash
+bash packages/client/art/golf-neu/modelle/alle.sh
+```
+
+Das arbeitet `teile.txt` der Reihe nach ab (Kulisse, dann Turm und
+Bahnmauer, dann Golf-Pinguin, dann Zusatzkulisse), überspringt, was schon
+fertig ist, und gibt am Ende die Tabelle von `pruefen.mjs` aus. Einzelne
+Teile: `alle.sh turm bahnmauer`. Anhalten zwischen zwei Teilen: die leere
+Datei `werk/PAUSE` anlegen.
+
+Danach jedes Bild unter `art/golf-neu/modelle/vorschau/` ansehen (links von
+vorn, rechts von hinten): Sieht es aus wie das Konzept, gibt es Löcher,
+zerlaufene Formen, falsche Farbe? Ein misslungenes Teil einmal mit anderem
+Startwert versuchen (`werk/<name>/form.obj` löschen, dann
+`teil.sh <name> --seed 7` mit den Schaltern aus `teile.txt`), sonst das
+Konzept klarer nachbestellen. Zum Schluss die Tabelle in 8.3 fortschreiben.

@@ -86,68 +86,89 @@ function Himmel({ oben }: { oben: string }): React.JSX.Element {
   );
 }
 
-/** Halbmesser des Panoramas und wie oft das Bild rundherum liegt (gerade Zahl, weil gespiegelt). */
+/** Halbmesser des Panoramas. */
 const PANORAMA_R = 96;
-const PANORAMA_MAL = 8;
-/** Dreht das Panorama so, dass hinter dem Loch (Norden) die Burg steht und keine Spiegelnaht. */
-const PANORAMA_DREH = 1.01;
 /** Anteil des Bildes von unten, der unter dem Boden verschwindet (die Baumreihe am unteren Bildrand). */
 const PANORAMA_VERSENKT = 0.1;
+/** Dreht das Panorama so, dass hinter dem Loch (Norden) die Burg steht und keine Spiegelnaht. */
+const PANORAMA_DREH = 1.25;
+/**
+ * Die Streifen des Panoramas, jeder auf einem halben Zylinder und dort
+ * einmal gespiegelt wiederholt. Zwei Streifen aus je zwei Tafeln ergeben
+ * rundherum acht Tafelbreiten, von denen sich keine in Sichtweite wiederholt;
+ * die erste Fassung hatte EINE Tafel achtmal, und beim Drehen kam alle 45°
+ * dieselbe Burg vorbei. Wie die Streifen entstehen, steht im Archiv
+ * (`golf-neu/panorama/streifen.mjs`).
+ */
+const PANORAMA_STREIFEN = ['panorama-1', 'panorama-2'];
 
 /**
- * Das gemalte Panorama. Lädt wie die Kacheln in einem Effekt; fehlt das Bild,
- * bleibt der Himmel mit seinem Verlauf stehen.
+ * Das gemalte Panorama. Lädt wie die Kacheln in einem Effekt; fehlt ein
+ * Streifen, bleibt dort der Himmel mit seinem Verlauf stehen.
  *
  * `onHimmel` meldet die Farbe der obersten Bildzeile, damit der Himmel über
  * dem Zylinder nahtlos weitergeht.
  */
-function Panorama({ mx, mz, onHimmel }: { mx: number; mz: number; onHimmel: (farbe: string) => void }): React.JSX.Element | null {
-  const [bild, setBild] = useState<{ textur: Texture; seite: number } | null>(null);
+function Panorama({ mx, mz, onHimmel }: { mx: number; mz: number; onHimmel: (farbe: string) => void }): React.JSX.Element {
+  const [bilder, setBilder] = useState<Record<string, { textur: Texture; seite: number }>>({});
   useEffect(() => {
     let weg = false;
-    let geladen: Texture | null = null;
-    new TextureLoader().load(
-      `${BILDER}/panorama.webp`,
-      (t) => {
-        if (weg) {
-          t.dispose();
-          return;
-        }
-        t.colorSpace = SRGBColorSpace;
-        t.wrapS = MirroredRepeatWrapping;
-        t.repeat.set(PANORAMA_MAL, 1);
-        geladen = t;
-        const quelle = t.image as HTMLImageElement;
-        // Farbe der obersten Zeilen ablesen: auf ein Pixel zusammengestaucht.
-        const leinwand = document.createElement('canvas');
-        leinwand.width = 1;
-        leinwand.height = 1;
-        const g = leinwand.getContext('2d');
-        if (g) {
-          g.drawImage(quelle, 0, 0, quelle.width, 4, 0, 0, 1, 1);
-          const [r, gruen, b] = g.getImageData(0, 0, 1, 1).data;
-          onHimmel(`rgb(${r},${gruen},${b})`);
-        }
-        setBild({ textur: t, seite: quelle.width / Math.max(1, quelle.height) });
-      },
-      undefined,
-      () => undefined,
-    );
+    const geladen: Texture[] = [];
+    PANORAMA_STREIFEN.forEach((name, nr) => {
+      new TextureLoader().load(
+        `${BILDER}/${name}.webp`,
+        (t) => {
+          if (weg) {
+            t.dispose();
+            return;
+          }
+          t.colorSpace = SRGBColorSpace;
+          t.wrapS = MirroredRepeatWrapping;
+          t.repeat.set(2, 1);
+          geladen.push(t);
+          const quelle = t.image as HTMLImageElement;
+          if (nr === 0) {
+            // Farbe der obersten Zeilen ablesen: auf ein Pixel zusammengestaucht.
+            const leinwand = document.createElement('canvas');
+            leinwand.width = 1;
+            leinwand.height = 1;
+            const g = leinwand.getContext('2d');
+            if (g) {
+              g.drawImage(quelle, 0, 0, quelle.width, 4, 0, 0, 1, 1);
+              const [r, gruen, b] = g.getImageData(0, 0, 1, 1).data;
+              onHimmel(`rgb(${r},${gruen},${b})`);
+            }
+          }
+          setBilder((alt) => ({ ...alt, [name]: { textur: t, seite: quelle.width / Math.max(1, quelle.height) } }));
+        },
+        undefined,
+        () => undefined,
+      );
+    });
     return () => {
       weg = true;
-      geladen?.dispose();
-      setBild(null);
+      for (const t of geladen) t.dispose();
+      setBilder({});
     };
     // `onHimmel` ist ein Setter und ändert sich nicht.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  if (!bild) return null;
-  const hoch = (2 * Math.PI * PANORAMA_R) / PANORAMA_MAL / bild.seite;
+  const teil = (2 * Math.PI) / PANORAMA_STREIFEN.length;
   return (
-    <mesh position={[mx, hoch / 2 - hoch * PANORAMA_VERSENKT, mz]} rotation-y={PANORAMA_DREH}>
-      <cylinderGeometry args={[PANORAMA_R, PANORAMA_R, hoch, 64, 1, true]} />
-      <meshBasicMaterial map={bild.textur} side={BackSide} fog={false} depthWrite={false} />
-    </mesh>
+    <group position={[mx, 0, mz]} rotation-y={PANORAMA_DREH}>
+      {PANORAMA_STREIFEN.map((name, nr) => {
+        const bild = bilder[name];
+        if (!bild) return null;
+        // Jeder Streifen liegt zweimal (gespiegelt) auf seinem Teil des Umfangs.
+        const hoch = (PANORAMA_R * teil) / 2 / bild.seite;
+        return (
+          <mesh key={name} position={[0, hoch / 2 - hoch * PANORAMA_VERSENKT, 0]}>
+            <cylinderGeometry args={[PANORAMA_R, PANORAMA_R, hoch, 48, 1, true, nr * teil, teil]} />
+            <meshBasicMaterial map={bild.textur} side={BackSide} fog={false} depthWrite={false} />
+          </mesh>
+        );
+      })}
+    </group>
   );
 }
 
