@@ -1448,7 +1448,9 @@
 .schauplatz[data-bild] {
   /* Mit gemalter Arena ist der Tischgrund nur Kulisse: dasselbe Bild,
      unscharf und dunkler, damit die passgenaue Arena davor steht. */
-  filter: blur(14px) brightness(0.5) saturate(1.15);
+  /* Heller als zuerst (0,5): Die Arena laeuft mit weichen Kanten hinein,
+     der Sprung von Bild zu Kulisse soll klein sein. */
+  filter: blur(14px) brightness(0.7) saturate(1.15);
   transform: scale(1.12);
 }
 .schauplatz::after {
@@ -2360,7 +2362,6 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
   pointer-events: none;
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
 }
 
 /* Nur die eigene Haelfte: Die Unterkante der Kampfflaeche liegt bei 87,5 %
@@ -3753,4 +3754,18 @@
 .bank[data-ende]::before,
 .bank[data-bild][data-ende]::before {
   right: calc((100% - 36px) / 9 + 12px);
+}
+
+/*
+ * Im Kampf deckt die Arena die ganze Flaeche, wie in der Ruestphase (Robin am
+ * iPhone, 28.11.2026: „nicht ausblenden, wie im Kauf vollflaechig eine
+ * Grafik"). Ist die Arena durch die HOEHE begrenzt (iPhone mit
+ * Sicherheitsbereichen, Bank und Shopleiste), waere das passgenaue Bild
+ * schmaler als der Bildschirm und seine Kanten staenden frei. Deshalb
+ * mindestens 120 % der Breite und gut die Hoehe der Kampfflaeche (cq-Einheiten
+ * des `.arenaRahmen`). Die Waben liegen dann auf einer etwas groesseren
+ * Kampfflaeche — die Mauern bleiben ringsum, nur nicht mehr auf den Millimeter.
+ */
+.arenabild[data-art='ganz'] {
+  width: max(142.86%, 120cqw, 85cqh);
 }

@@ -504,6 +504,13 @@ export function Spieltisch({
           Feld lagen sie seit dem Arenabild darunter, und im Kampf gab es sie
           gar nicht. Am Rand stehen sie ueber der Arenamauer und nehmen dem
           Feld keine Hoehe. */}
+      {/* Gold dauerhaft oben rechts, gegenueber den Marken — in Ruestphase UND
+          Kampf (Robin, 28.11.2026: „die sollten dauerhaft rechts bleiben"). */}
+      {eigenes && eigenes.ausRunde === null && !sicht.fertig && (
+        <div className={stil.goldRand} data-phase={kampfLaeuft ? 'kampf' : 'ruesten'} {...uiHintergrund('plakette', '--tn-plakette')}>
+          <Goldstand gold={eigenes.gold} />
+        </div>
+      )}
       {staende.length > 0 && (
         <div className={stil.markenRand} data-phase={kampfLaeuft ? 'kampf' : 'ruesten'}>
           <Markenleiste staende={staende} tabelle={synergieTabelle} gewaehlt={marke} onWahl={waehleMarke} />
@@ -651,10 +658,6 @@ export function Spieltisch({
 
           {eigenes && eigenes.ausRunde === null && !sicht.fertig && (
             <>
-              {/* Gold oben rechts, gegenueber den Marken (Robin, 28.11.2026). */}
-              <div className={stil.goldRand} {...uiHintergrund('plakette', '--tn-plakette')}>
-                <Goldstand gold={eigenes.gold} />
-              </div>
               {bankMit(
                 <Bereitknopf
                   bereit={eigenes.bereit}

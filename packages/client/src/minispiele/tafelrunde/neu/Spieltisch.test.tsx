@@ -83,6 +83,16 @@ describe('Spieltisch', () => {
     expect(screen.getByRole('region', { name: 'Laden' })).toBeInTheDocument();
   });
 
+  /* Robin, 28.11.2026: „die sollten dauerhaft rechts bleiben" — Gold oben
+     rechts am Tisch, in Ruestphase und Kampf, nicht im Laden. */
+  it('Gold steht dauerhaft oben rechts, auch im Kampf', () => {
+    const { unmount } = tisch();
+    expect(screen.getByLabelText('5 Gold')).toBeInTheDocument();
+    unmount();
+    tisch({ sicht: ruestsicht({ phase: 'kampf', kaempfe: [einKampf()] }) });
+    expect(screen.getByLabelText('5 Gold')).toBeInTheDocument();
+  });
+
   /* Robin, 28.11.2026: „der aeusserste Bankplatz weg und den gruenen Haken da
      hin" — acht Plaetze, der Bereit-Haken als letzte Zelle der Bank. */
   it('der Bereit-Haken steht als letzte Zelle in der Bank und meldet bereit', () => {

@@ -248,18 +248,10 @@ export function Laden({
           <i aria-hidden="true" />
         </button>
       )}
-      {/* Seit dem 28.11.2026 keine Kopfzeile mehr in der Ruestphase (Robin:
-          „brauchen wir doch beides nicht"): Gold steht oben rechts, „Feld 6/6"
-          im Kopfband, der Bereit-Knopf ueber der Bank (Spieltisch.tsx). Nur
-          der im Kampf aufgeklappte Laden zeigt das Gold, weil der Rand dort
-          der Arena gehoert. */}
-      {onZuklappen && (
-        <div className={stil.ladenKopf}>
-          <div className={stil.ladenPlakette} {...uiHintergrund('plakette', '--tn-plakette')}>
-            <Goldstand gold={eigenes.gold} />
-          </div>
-        </div>
-      )}
+      {/* Seit dem 28.11.2026 keine Kopfzeile mehr (Robin: „brauchen wir doch
+          beides nicht"): Gold steht dauerhaft oben rechts am Tisch, auch im
+          Kampf („die sollten dauerhaft rechts bleiben"), „Feld 6/6" im
+          Kopfband, der Bereit-Haken am Ende der Bank (Spieltisch.tsx). */}
       <ol className={stil.karten} style={{ '--ladenplaetze': plaetze } as React.CSSProperties}>
         {Array.from({ length: plaetze }, (_, platz) => {
           const id = eigenes.laden[platz] ?? null;
@@ -302,10 +294,6 @@ export function Shopleiste({
 }): React.JSX.Element {
   return (
     <button type="button" className={stil.shopleiste} onClick={onOeffnen} aria-label={tz('neu.ladenOeffnen')}>
-      <span className={stil.shopleisteGold} aria-hidden="true" {...uiHintergrund('plakette', '--tn-plakette')}>
-        <Muenze />
-        <strong>{eigenes.gold}</strong>
-      </span>
       <span className={stil.shopleisteKarten} aria-hidden="true">
         {Array.from({ length: plaetze }, (_, platz) => {
           const id = eigenes.laden[platz] ?? null;
