@@ -22,3 +22,13 @@
   outline: 3px solid #ffe194;
   outline-offset: 3px;
 }
+
+/* Spielkacheln schneiden NICHT ab (28.11.2026). Mit `overflow: hidden` an der
+   Kachel blitzte der Holzrahmen auf dem iPhone beim Hereinwischen kurz auf und
+   verschwand dann (Robin) — Safari verliert das Rahmenbild des `::before`,
+   sobald der Zieh-Pager (`.hb-track`, will-change) seine Ebene wieder abgibt.
+   Die Kacheln der Sammlung schneiden nicht ab und behalten ihren Rahmen. Die
+   runden Ecken bekommt deshalb das Bild selbst. */
+/* Doppelte Klasse: spielraster.css (`.hb .hb-einheitlich .hb-sk`) laedt spaeter und waere sonst gleich stark. */
+.hb.hb .hb-sk.hb-sk { overflow: visible; }
+.hb.hb .hb-sk-bild { border-radius: 16px 16px 0 0; }

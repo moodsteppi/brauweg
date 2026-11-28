@@ -18,6 +18,7 @@ export default {
   'spielwahl.kategorie.bald': 'Kommt bald',
   // Der Chip ist schmaler als die Überschrift darunter.
   'spielwahl.chip.denken': 'Denken',
+  'spielwahl.chip.zuletzt': 'Zuletzt',
   'spielwahl.einzahl.karten': 'Kartenspiel',
   'spielwahl.einzahl.trink': 'Trinkspiel',
   'spielwahl.einzahl.echtzeit': 'Echtzeit',

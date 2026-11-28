@@ -3799,21 +3799,8 @@
 .hb-profil .hb-einstiege { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* ---------- Spiele-Reiter: Register, Favoriten und das Herz (28.11.2026) ---------- */
-/* Die Register stehen in der Rolle (seit dem Abend wieder ganz oben, darunter
-   Favoriten und „Zuletzt gespielt") und kleben oben fest. Der dunkle Grund verhindert, dass die
-   Kacheln beim Rollen durch die Leiste scheinen. */
-.hb.hb .hb-spiele-rolle > .hb-chips-klebend {
-  position: sticky;
-  top: -4px;
-  z-index: 5;
-  flex: none;
-  margin: 0 -16px;
-  background:
-    linear-gradient(#bd955c55, #bd955c55) left 16px bottom 5px / calc(100% - 32px) 1px no-repeat,
-    linear-gradient(#0c1813f0, #0c1813e0);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
+/* Die Register stehen seit dem 28.11.2026 spaet VOR der Rolle (SpieleNeu.tsx),
+   wie in der Sammlung — ohne Kleben und ohne dunklen Balken. */
 /* Favoriten und „Zuletzt gespielt" haben seit dem 28.11.2026 abends keinen
    eigenen Stil mehr: Sie stehen unter den Registern als Reihen wie jede
    Kategorie (Robin). Die waagerechten Streifen von vorher sind weg. */
