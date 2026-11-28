@@ -81,10 +81,12 @@ describe('Laden', () => {
     expect(screen.queryByText(/nächste Runde/)).not.toBeInTheDocument();
   });
 
-  it('im Kampf aufgeklappt: Gold oben, Griff zum Zuklappen, kein Bereit', () => {
+  // Gold steht seit dem 28.11.2026 auch im Kampf dauerhaft oben rechts am
+  // Tisch (Robin: „die sollten dauerhaft rechts bleiben"), nicht im Laden.
+  it('im Kampf aufgeklappt: Griff zum Zuklappen, kein Bereit, kein Gold', () => {
     const onZuklappen = vi.fn();
     laden({ onZuklappen });
-    expect(screen.getByLabelText('5 Gold')).toBeInTheDocument();
+    expect(screen.queryByLabelText('5 Gold')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bereit' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Laden zuklappen' }));
     expect(onZuklappen).toHaveBeenCalled();

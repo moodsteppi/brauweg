@@ -1448,7 +1448,9 @@
 .schauplatz[data-bild] {
   /* Mit gemalter Arena ist der Tischgrund nur Kulisse: dasselbe Bild,
      unscharf und dunkler, damit die passgenaue Arena davor steht. */
-  filter: blur(14px) brightness(0.5) saturate(1.15);
+  /* Heller als zuerst (0,5): Die Arena laeuft mit weichen Kanten hinein,
+     der Sprung von Bild zu Kulisse soll klein sein. */
+  filter: blur(14px) brightness(0.7) saturate(1.15);
   transform: scale(1.12);
 }
 .schauplatz::after {
@@ -2360,7 +2362,18 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
   pointer-events: none;
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
+  /* Weiche Kanten (Robin am iPhone, 28.11.2026: „sieht noch bloed aus mit
+     dem Rand"). Ist die Arena durch die HOEHE begrenzt, ist das Bild
+     schmaler als der Bildschirm, und seine geraden Kanten standen hart vor
+     der dunklen Kulisse. So laeuft es in die Kulisse aus. */
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%),
+    linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%),
+    linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
 }
 
 /* Nur die eigene Haelfte: Die Unterkante der Kampfflaeche liegt bei 87,5 %
