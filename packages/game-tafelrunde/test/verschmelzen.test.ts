@@ -132,8 +132,8 @@ describe('Verschmelzen', () => {
 describe('Kaufen und Verschmelzen', () => {
   const einerZumVollen = (partie: TafelrundePartie): TafelrundePartie => {
     // Bank randvoll: EINE Kopie der Zieleinheit (seit dem 28.11.2026 reicht
-    // die zweite zum Verschmelzen) und acht verschiedene andere, damit
-    // nichts unbeabsichtigt mitverschmilzt.
+    // die zweite zum Verschmelzen) und sieben verschiedene andere, damit
+    // nichts unbeabsichtigt mitverschmilzt. Acht Plaetze seit dem 28.11.2026.
     const bank: (Kaempfer | null)[] = [
       k('dorfwache'),
       k('grimmbart'),
@@ -143,7 +143,6 @@ describe('Kaufen und Verschmelzen', () => {
       k('funkenlehrling'),
       k('irrlicht'),
       k('gassendieb'),
-      k('moosheiler'),
     ];
     const laden: (EinheitId | null)[] = ['dorfwache', null, null, null, null];
     return mitHeer(partie, 0, { bank, laden, gold: 10 });

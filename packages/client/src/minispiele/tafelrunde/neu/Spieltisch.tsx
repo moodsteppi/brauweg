@@ -448,9 +448,11 @@ export function Spieltisch({
     setGezeigterGegner((alt) => (sitz === sicht.ich || alt === sitz ? null : sitz));
   };
 
-  /* Die Bank — in der Ruestphase und (unter der Arena) im Kampf dieselbe. */
-  const bank = eigenes ? (
+  /* Die Bank — in der Ruestphase und (unter der Arena) im Kampf dieselbe;
+     in der Ruestphase steht der Bereit-Haken als letzte Zelle darin. */
+  const bankMit = (ende?: React.ReactNode): React.ReactNode => eigenes ? (
     <Bank
+      ende={ende}
       plaetze={sicht.bankPlaetze}
       bank={eigenes.bank}
       katalog={katalog}
@@ -465,6 +467,7 @@ export function Spieltisch({
       marke={marke}
     />
   ) : null;
+  const bank = bankMit();
   const auswahlband =
     gewaehlt && darfHandeln ? (
       <div className={stil.auswahlband} role="status">
@@ -652,16 +655,13 @@ export function Spieltisch({
               <div className={stil.goldRand} {...uiHintergrund('plakette', '--tn-plakette')}>
                 <Goldstand gold={eigenes.gold} />
               </div>
-              {/* Der Bereit-Knopf rechts ueber der Bank statt in einer eigenen
-                  Zeile ueber dem Laden — die Zeile ist weg, der Laden hat Platz. */}
-              <div className={stil.bankZeile}>
-                {bank}
+              {bankMit(
                 <Bereitknopf
                   bereit={eigenes.bereit}
                   darf={darfHandeln}
                   onBereit={() => schicke({ typ: 'bereit' })}
-                />
-              </div>
+                />,
+              )}
               {auswahlband ?? (
                 <Laden
                   eigenes={eigenes}

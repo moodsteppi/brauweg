@@ -32,6 +32,7 @@ export function Bank({
   onTippe,
   onNachsehen,
   marke,
+  ende,
 }: {
   plaetze: number;
   bank: readonly (Kaempfer | null)[];
@@ -45,6 +46,12 @@ export function Bank({
   onTippe: (ort: Ort) => void;
   onNachsehen: (ort: Ort) => void;
   marke: string | null;
+  /**
+   * Was rechts als letzte Zelle in der Reihe steht — in der Ruestphase der
+   * Bereit-Haken, an der Stelle des frueheren neunten Platzes (Robin,
+   * 28.11.2026: „der aeusserste Bankplatz weg und den gruenen Haken da hin").
+   */
+  ende?: React.ReactNode;
 }): React.JSX.Element {
   const brett = uiHintergrund('bank', '--tn-bankbrett');
   return (
@@ -52,7 +59,7 @@ export function Bank({
       className={stil.bank}
       aria-label={tz('bank.titel')}
       data-bild={brett['data-bild']}
-      style={{ '--bankplaetze': plaetze, ...brett.style } as React.CSSProperties}
+      style={{ '--bankplaetze': plaetze + (ende ? 1 : 0), ...brett.style } as React.CSSProperties}
     >
       {Array.from({ length: plaetze }, (_, platz) => {
         const ort: Ort = { bereich: 'bank', platz };
@@ -100,6 +107,7 @@ export function Bank({
           </li>
         );
       })}
+      {ende && <li className={stil.bankEnde}>{ende}</li>}
     </ol>
   );
 }

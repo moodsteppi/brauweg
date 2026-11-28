@@ -157,7 +157,9 @@ export const DEFAULT_REGELN: TafelrundeRegeln = {
   // billigste Einheit kostet 2 — mit 2 Gold bliebe ein Platz immer leer.
   startGold: 4,
   ladenPlaetze: 5,
-  bankPlaetze: 9,
+  // 8 seit dem 28.11.2026 (vorher 9): Robin wollte den aeussersten Platz weg
+  // und den Bereit-Haken an seine Stelle — eine Reihe, kein Knopf darueber.
+  bankPlaetze: 8,
   neuwuerfelnKosten: 0,
   grundeinkommen: 5,
   vorbereitungMs: 45_000,
@@ -331,9 +333,10 @@ const SCHRANKEN: Readonly<Record<keyof TafelrundeRegeln, readonly [number, numbe
   // einzigen Laden zustande kommen kann; mehr als acht passt am Handy nicht
   // nebeneinander.
   ladenPlaetze: [3, 8],
-  // Die Bank muss mindestens die Feldplaetze des hoechsten Levels fassen,
-  // sonst laesst sich ein volles Brett nicht einmal umbauen.
-  bankPlaetze: [MAX_LEVEL, 12],
+  // Die Bank muss mindestens ein volles Feld fassen, sonst laesst sich ein
+  // volles Brett nicht einmal umbauen. Seit die Feldplaetze der Runde folgen
+  // (27.11.2026), sind das FELD_HOECHSTENS und nicht mehr das hoechste Level.
+  bankPlaetze: [FELD_HOECHSTENS, 12],
   neuwuerfelnKosten: [0, 10],
   grundeinkommen: [1, 20],
   // Unter zehn Sekunden ist keine Vorbereitung, sondern ein Reflextest; ueber

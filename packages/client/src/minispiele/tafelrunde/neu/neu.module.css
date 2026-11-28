@@ -3710,17 +3710,16 @@
   min-height: 38px;
   padding: 0 12px;
 }
-.bankZeile {
-  position: relative;
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 30rem;
+/* Der Bereit-Haken als letzte Zelle der Bank (seit dem 28.11.2026). */
+.bankEnde {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  padding-bottom: 2px;
 }
-.bankZeile > .bereitknopf {
-  position: absolute;
-  z-index: 4;
-  right: 10px;
-  bottom: calc(100% + 8px);
+.bankEnde > .bereitknopf {
+  width: 40px;
+  height: 40px;
 }
 .spielerKachel[data-bereit]::after,
 .spielerKachel[data-bild][data-bereit]::after {

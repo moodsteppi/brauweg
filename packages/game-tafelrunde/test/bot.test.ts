@@ -320,7 +320,8 @@ describe('Bot: kaufen', () => {
       ['funkenlehrling', 1],
       ['irrlicht', 1],
       ['grimmbart', 1],
-      ['hainwaechterin', 1],
+      // Seit dem 28.11.2026 hat die Bank acht Plaetze (vorher neun, hier
+      // stand zusaetzlich eine Hainwaechterin).
     ];
     assert.equal(volleBank.length, DEFAULT_REGELN.bankPlaetze);
     const brett = leeresBrett();
