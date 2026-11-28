@@ -15,7 +15,7 @@
  * Antwort ein neues Feld in der Sicht, keine Rechnung hier (CLAUDE.md).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   feldBild,
@@ -74,6 +74,9 @@ export function benoetigteBilder(
   return pfade.filter((p): p is string => p !== null);
 }
 
+/** Wie lange eine Sicht ohne Katalog dastehen darf, bevor neu verbunden wird. */
+export const WISSEN_FRIST_MS = 4_000;
+
 export function TafelrundeNeu({
   startTisch,
   onBack,
@@ -86,33 +89,52 @@ export function TafelrundeNeu({
   // der Kennung, die die Lobby haelt — deshalb der Umweg ueber einen Zustand.
   const [sichtDa, setSichtDa] = useState(false);
   const lobby = useLobby(startTisch ?? null, sichtDa);
-  const tisch = useTable<TafelrundeSicht>(lobby.tischId, 'tafelrunde');
+
+  /*
+   * Das einmalige Wissen: Katalog, Synergietabelle, Stufenwerte, Faehigkeiten
+   * kommen NUR in der ersten Sicht (`seit === 0`) und danach nie wieder.
+   *
+   * ABGEGRIFFEN WIRD ES BEIM EINTREFFEN (`beiSicht`), NICHT AUS DER GEZEICHNETEN
+   * SICHT. Bis zum 28.11.2026 lasen Effekte es aus `tisch.view` — und die
+   * zeigt nur die LETZTE Nachricht, die React gezeichnet hat. Am Bot-Tisch
+   * kommt direkt hinter der ersten Sicht schon die naechste (die Bots ruesten
+   * sofort); fasst React beide zu einem Zeichnen zusammen oder verwirft
+   * `useTable` die erste als ueberholt, sieht kein Effekt je den Katalog. Der
+   * Bildschirm blieb dann fuer immer im Ladebild stehen — „12 von 12 Dateien",
+   * weil ohne Katalog die Figuren und Marken fehlen (mit sind es 23). Robin
+   * kam nur ueber Abbrechen und neu Oeffnen hinein.
+   */
+  const [katalog, setKatalog] = useState<Record<string, Einheit>>({});
+  const [synergieTabelle, setSynergieTabelle] = useState<Synergie[]>([]);
+  const [stufenwerte, setStufenwerte] = useState<Record<string, Stufenwerte[]>>({});
+  const [faehigkeiten, setFaehigkeiten] = useState<Record<string, Faehigkeit | null>>({});
+  const merkeWissen = useCallback((nachricht: { view: TafelrundeSicht }): void => {
+    const v = nachricht.view;
+    if (v.katalog) setKatalog(Object.fromEntries(v.katalog.map((e) => [e.id, e])));
+    if (v.synergieTabelle) setSynergieTabelle(v.synergieTabelle);
+    if (v.stufenwerte) setStufenwerte(v.stufenwerte);
+    if (v.faehigkeiten) setFaehigkeiten(v.faehigkeiten);
+  }, []);
+  const tisch = useTable<TafelrundeSicht>(lobby.tischId, 'tafelrunde', undefined, merkeWissen);
   const sicht = tisch.view?.view ?? null;
   useEffect(() => {
     setSichtDa(sicht !== null);
   }, [sicht !== null]);
 
   /*
-   * Das einmalige Wissen: Katalog, Synergietabelle, Stufenwerte, Faehigkeiten
-   * kommen NUR in der ersten Sicht (`seit === 0`). Jeder Effekt haengt an
-   * seinem Feld — es ist danach `undefined`, und der Effekt laeuft nicht mehr.
+   * Das Netz darunter: Steht eine Sicht, aber nach `WISSEN_FRIST_MS` noch
+   * immer kein Katalog, neu verbinden. Der Server vergisst dabei, was er
+   * dieser Leitung schon geliefert hat (`sichtStand` im Gateway), und schickt
+   * die erste Sicht samt Katalog noch einmal — dasselbe, was Robin von Hand
+   * mit Abbrechen und neu Oeffnen erreicht hat, nur ohne ihn.
    */
-  const [katalog, setKatalog] = useState<Record<string, Einheit>>({});
+  const katalogDa = Object.keys(katalog).length > 0;
+  const { reconnect } = tisch;
   useEffect(() => {
-    if (sicht?.katalog) setKatalog(Object.fromEntries(sicht.katalog.map((e) => [e.id, e])));
-  }, [sicht?.katalog]);
-  const [synergieTabelle, setSynergieTabelle] = useState<Synergie[]>([]);
-  useEffect(() => {
-    if (sicht?.synergieTabelle) setSynergieTabelle(sicht.synergieTabelle);
-  }, [sicht?.synergieTabelle]);
-  const [stufenwerte, setStufenwerte] = useState<Record<string, Stufenwerte[]>>({});
-  useEffect(() => {
-    if (sicht?.stufenwerte) setStufenwerte(sicht.stufenwerte);
-  }, [sicht?.stufenwerte]);
-  const [faehigkeiten, setFaehigkeiten] = useState<Record<string, Faehigkeit | null>>({});
-  useEffect(() => {
-    if (sicht?.faehigkeiten) setFaehigkeiten(sicht.faehigkeiten);
-  }, [sicht?.faehigkeiten]);
+    if (sicht === null || katalogDa) return;
+    const uhr = window.setTimeout(reconnect, WISSEN_FRIST_MS);
+    return () => window.clearTimeout(uhr);
+  }, [sicht === null, katalogDa, reconnect]);
   const wissen: Tischwissen = useMemo(
     () => ({ katalog, synergieTabelle, stufenwerte, faehigkeiten }),
     [katalog, synergieTabelle, stufenwerte, faehigkeiten],
