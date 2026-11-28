@@ -25,8 +25,17 @@
  */
 
 import { botEntscheidung, zieheDenkzeit } from './bot';
-import { botStoerschlag, botWartetAufStoer } from './bot-stoer';
+import { botFaehigkeit, botStoerschlag, botWartetAufStoer } from './bot-stoer';
 import {
+  type Faehigkeit,
+  beginneKisten,
+  meldeKistenWieder,
+  sammleKiste,
+  wendeEinsetzenAn,
+} from './faehigkeit';
+import { type Stufe, bodenhoehe, gefaelle, hatHoehe, stufenVon } from './hoehe';
+import {
+  type Hoehenteil,
   type Karte,
   type Segment,
   type ZoneBumper,
@@ -160,6 +169,87 @@ export const STILLSTAND_MS = 6 * 60_000;
 /** Höchstzahl Deko-Ereignisse je Takt — gegen Allokationslawinen bei Dauerkontakt. */
 const EREIGNIS_DECKEL = 64;
 
+/* --------------------------------------------------------------------------
+ * Höhe (Golf neu, seit dem 28.11.2026) — gilt NUR an Bahnen mit `hoehen`
+ *
+ * Eine Bahn ohne Höhenteile liest keine dieser Zahlen und geht durch keine
+ * der Funktionen, die sie benutzen: Sie rechnet Zeile für Zeile wie vorher
+ * (`klassisch-gold.test.ts`).
+ * ----------------------------------------------------------------------- */
+
+/**
+ * Schwerkraft in E/s² — für den Hang und für den Flug dieselbe.
+ *
+ * Gewählt nach der Vorgabe aus docs/GOLF-NEU-UMSETZUNG.md: Eine Rampe von 1
+ * auf 4 Einheiten soll einen mittleren Schlag spürbar bremsen und einen zu
+ * schwachen zurückrollen lassen. Mit 30 bremst sie mit gut 7 E/s² — ein
+ * Schlag mit halber Kraft (14 E/s) kommt oben mit rund 6 statt 10 E/s an,
+ * einer mit einem Fünftel Kraft schafft sie nicht. Ein Ball, der mit 10 E/s
+ * von einer 1 E hohen Stufe rollt, fliegt 2,6 E weit.
+ */
+export const SCHWERKRAFT = 30;
+
+/**
+ * Bis zu diesem Hangabtrieb (E/s²) bleibt ein Ball liegen, der fast steht —
+ * das entspricht einem Gefälle von 8 % (1 auf 12,5).
+ *
+ * Ohne Haftgrenze käme ein Ball an keinem Hang zur Ruhe, und wer nicht
+ * liegt, darf nicht schlagen. Darüber rollt er zurück, bis der Boden flacher
+ * wird oder ihn etwas aufhält (`STAND_TAKTE`). Ein Ball, der einmal liegt,
+ * bleibt liegen, wo er liegt: Der Hang zieht nur an rollenden Bällen, wie
+ * der Wind und der Strudel.
+ */
+export const HAFTGRENZE = 2.4;
+
+/**
+ * Eine Stufe ist von unten eine Bande, sobald sie höher ist als dieser Anteil
+ * des Ballradius — ein Viertel des Durchmessers. Niedrigere rollt der Ball
+ * hinauf.
+ */
+export const STUFE_ANTEIL = 0.5;
+
+/** Höhe einer Bahnmauer und eines Drehkreuzes über dem Boden an ihrer Stelle, in E. */
+export const MAUER_HOCH = 1;
+/**
+ * Gezeichnete Höhe der Randbande, in E. Für die Physik ist der Rand in jeder
+ * Höhe zu — kein Ball verlässt die Bahn, auch nicht im Flug.
+ */
+export const RAND_HOCH = 0.5;
+
+/**
+ * Landung: Ein Aufprall mit `LANDE_VOLL` E/s oder mehr nimmt dem Ball diesen
+ * Anteil seines Tempos; darunter entsprechend weniger. Ein Hüpfer über eine
+ * Kuppe kostet so fast nichts, ein Sturz von 1 E Höhe (7,7 E/s) knapp ein
+ * Viertel.
+ */
+export const LANDE_VERLUST = 0.25;
+export const LANDE_VOLL = 8;
+/** Ab diesem Aufprall (E/s) meldet die Landung sich für Bild und Ton. */
+export const LANDE_MELDEN = 2;
+
+/**
+ * Notbremse am Hang: Bewegt sich ein rollender Ball so viele Takte lang
+ * (0,6 s) nicht weiter als `STAND_RADIUS` vom Fleck, bleibt er liegen.
+ *
+ * Das fängt, was die Haftgrenze nicht fängt: den Ball, den ein steiler Hang
+ * gegen eine Bande, einen anderen Ball oder in die Kehle zwischen zwei Rampen
+ * drückt. Er zittert dort um Hundertstel, liegt für das Auge still — und
+ * dürfte ohne diese Regel nie wieder schlagen. Am Umkehrpunkt eines Hangs,
+ * der steil genug ist, um nicht zu haften, steht ein Ball höchstens 0,55 s
+ * in diesem Umkreis; die Regel greift dort also nicht.
+ */
+export const STAND_TAKTE = 12;
+export const STAND_RADIUS = 0.08;
+
+/** Schwerelos (Fun-Modus) an einer Bahn mit Höhe: halbe Schwerkraft, am Hang und im Flug. */
+export const SCHWERELOS_SCHWERKRAFT = 0.5;
+
+/** So hoch trägt ein Sprungfeld den Ball an einer Bahn mit Höhe über den Boden (nur `z`, die Bahn bleibt gleich). */
+export const SPRUNG_BOGEN = 1.6;
+
+/** So weit hinter dem Berührpunkt wird die Höhe jenseits einer Stufe gemessen, in E. */
+const STUFE_TAST = 0.02;
+
 export type Botstufe = 'anfaenger' | 'standard' | 'experte' | 'genie';
 
 /* --------------------------------------------------------------------------
@@ -213,6 +303,31 @@ export interface Ball {
   wirkung: Powerupart | null;
   /** Anfangstempo des letzten Schlags — der Magnet zieht erst im letzten Drittel. */
   schlagTempo: number;
+  /*
+   * Golf neu (seit dem 28.11.2026). Alle optional: Gesetzt werden sie nur an
+   * Bahnen mit Höhe bzw. mit Kisten (`starteLoch`), und `kopiere` nimmt sie
+   * nur mit, wenn sie da sind. An den alten Bahnen sieht ein Ball deshalb
+   * genauso aus wie vorher — auch für Tests und Proben, die einen von Hand
+   * bauen.
+   */
+  /** Höhe der Ballunterseite über Bahnnull; am Boden die Bodenhöhe unter dem Ball. Nur an Bahnen mit Höhe. */
+  z?: number;
+  /** Steig- (positiv) oder Fallgeschwindigkeit in E/s; am Boden die des Bodens unter dem rollenden Ball. */
+  vz?: number;
+  /** In der Luft nach Stufe, Schanze oder Kuppe: keine Reibung, kein Hang, Banden nur unterhalb ihrer Oberkante. */
+  luft?: boolean;
+  /** Fleck und Zähler der Notbremse am Hang, siehe `STAND_TAKTE`. */
+  standX?: number;
+  standY?: number;
+  standTakte?: number;
+  /**
+   * Die Fähigkeit in der Hand (faehigkeit.ts) — höchstens eine, eingesammelt
+   * aus einer Kiste. Nur an Bahnen mit Kisten im Fun-Modus; dort ist `halt`
+   * das, was für den nächsten Schlag scharf geschaltet ist.
+   */
+  hand?: Faehigkeit | null;
+  /** Im Eisblock: Der nächste Schlag zählt, bewegt den Ball aber nicht. */
+  eingefroren?: boolean;
 }
 
 export interface Lochstand {
@@ -252,6 +367,15 @@ export interface Lochstand {
   bombe?: Bombe | null;
   /** Ein liegender Klebefleck. */
   klebe?: Klebefeld | null;
+  /*
+   * Kisten (Golf neu, faehigkeit.ts) — nur an Bahnen mit `kisten` im
+   * Fun-Modus gesetzt. Die Liste ist UNVERÄNDERLICH (wer etwas ändert, legt
+   * eine neue hin), weil `kopiere` `aktuell` nur flach mitnimmt.
+   */
+  /** Je Kiste der Takt, ab dem sie wieder daliegt; `takt >= kistenBis[i]` heißt: Sie liegt da. */
+  kistenBis?: readonly number[];
+  /** Wie viele Kisten in diesem Loch schon eingesammelt wurden — geht in die Ziehung ein. */
+  kistenZaehler?: number;
 }
 
 /** Deko für Bild und Ton — NICHT Teil des Determinismus. */
@@ -269,6 +393,22 @@ export type Effektereignis =
   | { art: 'stoerschlag'; sitz: number; stoer: Stoerart; x: number; y: number }
   | { art: 'bombe'; sitz: number; x: number; y: number }
   | { art: 'tausch'; sitz: number; anderer: number; x: number; y: number; zielX: number; zielY: number }
+  /*
+   * Golf neu (faehigkeit.ts und die Höhe). „Abgewehrt" ist das vorhandene
+   * `schild`, die Zündung der Bombe das vorhandene `bombe`.
+   */
+  /** Ein Ball hat Kiste `kiste` eingesammelt und hält jetzt `faehigkeit`. */
+  | { art: 'kiste'; sitz: number; kiste: number; x: number; y: number; faehigkeit: Faehigkeit }
+  /** Kiste `kiste` liegt wieder da. */
+  | { art: 'kisteWieder'; kiste: number; x: number; y: number }
+  /** Eine Fähigkeit wurde eingesetzt; `x`/`y` ist der Ort der Wirkung, `ziel` der getroffene Sitz oder -1. */
+  | { art: 'einsatz'; sitz: number; faehigkeit: Faehigkeit; x: number; y: number; ziel: number }
+  /** Der Ball von `sitz` steckt im Eisblock, geworfen von `von`. */
+  | { art: 'eingefroren'; sitz: number; von: number; x: number; y: number }
+  /** Der ausgefallene Schlag: Das Eis bricht. */
+  | { art: 'aufgetaut'; sitz: number; x: number; y: number }
+  /** Der Ball setzt nach einem Flug auf; `staerke` ist der Aufprall in E/s. */
+  | { art: 'landung'; sitz: number; x: number; y: number; staerke: number }
   | { art: 'lochstart'; loch: number }
   | { art: 'lochende'; loch: number };
 
@@ -287,6 +427,9 @@ export type Ereignis =
    * Einen gehaltenen Störschlag auslösen statt zu schlagen (Fun-Modus,
    * stoerschlag.ts) — gezielt wie ein Schlag, Zielstelle `kraft` weit vor
    * dem Ball. Steht als Zug in der Zugliste (`Zug.art === 'ausloesen'`).
+   *
+   * Golf neu: An einer Bahn mit Kisten setzt derselbe Zug die Fähigkeit in
+   * der Hand ein (faehigkeit.ts) — jederzeit, nicht statt eines Schlags.
    */
   | {
       takt: number;
@@ -436,6 +579,15 @@ export function starteLoch(
   const kartenIndex = z.reihenfolge[loch];
   const karte = karten[kartenIndex];
   const mod = modifikatorenFuerLoch(z.modus, z.saat, loch);
+  /*
+   * Golf neu: Eine Bahn mit Kisten bekommt im Fun-Modus KEINE gewürfelten
+   * Felder — dort sammelt man Fähigkeiten aus den festen Kisten der Bahn
+   * (faehigkeit.ts). Eine Bahn mit Höhenteilen führt am Ball `z` und `vz`.
+   * Beides ist an den alten Bahnen falsch, und dann steht hier dieselbe
+   * Rechnung wie vorher.
+   */
+  const kisten = z.modus === 'fun' && karte.kisten !== undefined && karte.kisten.length > 0;
+  const hoehen = hatHoehe(karte) ? karte.hoehen : undefined;
   z.aktuell = {
     loch,
     karte: kartenIndex,
@@ -444,7 +596,7 @@ export function starteLoch(
     pauseBis: -1,
     // Aus Saat und Lochindex, nie aus dem Zufallsstrom — siehe modifikator.ts.
     // Im Fun-Modus dazu die Power-up-Felder aus Saat, Loch und Bahn (powerup.ts).
-    mod: z.modus === 'fun' ? mitPowerups(mod, karte, z.saat, loch) : mod,
+    mod: z.modus === 'fun' && !kisten ? mitPowerups(mod, karte, z.saat, loch) : mod,
     felderWeg: 0,
     // Störschläge (stoerschlag.ts): wer führt, steht erst mit den Bällen fest.
     fuehrend: 0,
@@ -452,6 +604,7 @@ export function starteLoch(
     bombe: null,
     klebe: null,
   };
+  if (kisten) beginneKisten(z, karte);
   z.baelle = [];
   for (let s = 0; s < z.sitze; s += 1) {
     /*
@@ -465,7 +618,7 @@ export function starteLoch(
     const weg = z.ausstiegTakt[s] !== -1 && z.ausstiegTakt[s] < startTakt;
     const x = platz[0];
     const y = platz[1];
-    z.baelle.push({
+    const ball: Ball = {
       x,
       y,
       vx: 0,
@@ -487,7 +640,20 @@ export function starteLoch(
       halt: null,
       wirkung: null,
       schlagTempo: 0,
-    });
+    };
+    if (hoehen !== undefined) {
+      ball.z = bodenhoehe(hoehen, x, y);
+      ball.vz = 0;
+      ball.luft = false;
+      ball.standX = x;
+      ball.standY = y;
+      ball.standTakte = 0;
+    }
+    if (kisten) {
+      ball.hand = null;
+      ball.eingefroren = false;
+    }
+    z.baelle.push(ball);
     z.botWartet[s] = -1;
     z.botDenkzeit[s] = 0;
     z.letzterSchlagTakt[s] = startTakt;
@@ -512,7 +678,7 @@ export function kopiere(z: Partiezustand): Partiezustand {
   const baelle: Ball[] = new Array<Ball>(z.baelle.length);
   for (let i = 0; i < z.baelle.length; i += 1) {
     const b = z.baelle[i];
-    baelle[i] = {
+    const k: Ball = {
       x: b.x,
       y: b.y,
       vx: b.vx,
@@ -534,6 +700,20 @@ export function kopiere(z: Partiezustand): Partiezustand {
       wirkung: b.wirkung,
       schlagTempo: b.schlagTempo,
     };
+    // Golf neu: Höhe und Hand nur, wo die Bahn sie führt (siehe `Ball`).
+    if (b.z !== undefined) {
+      k.z = b.z;
+      k.vz = b.vz;
+      k.luft = b.luft;
+      k.standX = b.standX;
+      k.standY = b.standY;
+      k.standTakte = b.standTakte;
+    }
+    if (b.hand !== undefined) {
+      k.hand = b.hand;
+      k.eingefroren = b.eingefroren;
+    }
+    baelle[i] = k;
   }
   const ergebnis: number[][] = new Array<number[]>(z.ergebnis.length);
   for (let i = 0; i < z.ergebnis.length; i += 1) ergebnis[i] = [...z.ergebnis[i]];
@@ -718,6 +898,16 @@ export function ballRadius(z: Partiezustand, karte: Karte): number {
   return physikwerte(z.aktuell.mod, karte).ballR;
 }
 
+/** Ist der Ball in der Luft — im Sprung eines Sprungfelds oder nach Stufe, Schanze, Kuppe? Für Bühne und Anzeige. */
+export function imFlug(b: Ball): boolean {
+  return b.flugTakte > 0 || b.luft === true;
+}
+
+/** Höhe der Ballunterseite über Bahnnull: `z`, wo die Bahn Höhe führt, sonst die Bodenhöhe (an flachen Bahnen 0). */
+export function ballHoehe(b: Ball, karte: Pick<Karte, 'hoehen'>): number {
+  return b.z ?? bodenhoehe(karte.hoehen, b.x, b.y);
+}
+
 /** Zeitlimit des laufenden Lochs in Sekunden — in der Zeitlupe doppelt so lang. */
 export function zeitlimitS(z: Partiezustand, karte: Pick<Karte, 'zeitLimitS' | 'wind'>): number {
   return karte.zeitLimitS * physikwerte(z.aktuell.mod, karte).zeitlimit;
@@ -765,6 +955,20 @@ export function istImmun(_z: Partiezustand, b: Ball): boolean {
 function wendeSchlagAn(z: Partiezustand, sitz: number, rx: number, ry: number, kraft: number): void {
   if (!schlagErlaubt(z, sitz)) return;
   const b = z.baelle[sitz];
+  /*
+   * Golf neu, Eisblock (faehigkeit.ts): Der Ball steckt im Eis, und dieser
+   * Schlag zerbricht es nur. Er ZÄHLT — sonst wäre ein Eisblock in einem
+   * Spiel, in dem allein die Schläge zählen, ohne jede Wirkung —, bewegt den
+   * Ball aber nicht. An den alten Bahnen ist das Feld nie gesetzt.
+   */
+  if (b.eingefroren === true) {
+    b.eingefroren = false;
+    b.schlaege += 1;
+    z.letzterSchlagTakt[sitz] = z.takt;
+    z.botWartet[sitz] = -1;
+    melde(z, { art: 'aufgetaut', sitz, x: b.x, y: b.y });
+    return;
+  }
   let k = kraft;
   if (k < KRAFT_MIN) k = KRAFT_MIN;
   else if (k > 1) k = 1;
@@ -807,6 +1011,12 @@ function machFertig(z: Partiezustand, sitz: number, karte: Karte): void {
   b.vx = 0;
   b.vy = 0;
   b.ruht = true;
+  // Golf neu: Wen das Zeitlimit im Flug trifft, den setzt der Takt auf den
+  // Boden (`schritt` gleicht `z` am Taktende an) — ein liegender Ball fliegt nicht.
+  if (b.luft === true) {
+    b.luft = false;
+    b.vz = 0;
+  }
 }
 
 function wendeAusstiegAn(z: Partiezustand, sitz: number, karte: Karte): void {
@@ -849,6 +1059,19 @@ function botsEntscheiden(z: Partiezustand, karte: Karte): void {
       // Rollt der Führende noch, wartet er ein paar Takte, statt zu schlagen
       // (bot-stoer.ts) — `botWartet` bleibt stehen, im nächsten Takt fragt er neu.
       if (botWartetAufStoer(z, sitz, karte)) continue;
+    }
+    /*
+     * Golf neu: Hält der Bot eine Fähigkeit in der Hand (nur an Bahnen mit
+     * Kisten), setzt er sie ein, wenn es jetzt passt (`botFaehigkeit` in
+     * bot-stoer.ts). Scharf geschaltet (Turbo, Magnet, Geist) plant er gleich
+     * in diesem Takt damit; nach Bombe oder Eisblock schlägt er im nächsten.
+     */
+    if (z.baelle[sitz].hand != null) {
+      const f = botFaehigkeit(z, sitz, karte);
+      if (f !== null) {
+        wendeEinsetzenAn(z, sitz, f.rx, f.ry, f.kraft, karte);
+        if (f.stattSchlag) continue;
+      }
     }
     const e = botEntscheidung(z, sitz, karte, z.botZufall[sitz]);
     z.botZufall[sitz] = e.zufall;
@@ -1227,13 +1450,14 @@ function schildHaelt(
   // Normale vom Träger zum Stoßenden.
   let mx: number;
   let my: number;
-  if (a.halt === 'schild' && a.ruht) {
+  // Golf neu: Der Schild liegt dort in der Hand statt im Halt (faehigkeit.ts).
+  if ((a.halt === 'schild' || a.hand === 'schild') && a.ruht) {
     traeger = a;
     anderer = b;
     sitz = i;
     mx = nx;
     my = ny;
-  } else if (b.halt === 'schild' && b.ruht) {
+  } else if ((b.halt === 'schild' || b.hand === 'schild') && b.ruht) {
     traeger = b;
     anderer = a;
     sitz = j;
@@ -1254,13 +1478,23 @@ function schildHaelt(
   return true;
 }
 
-/** Reibung, Zonenkräfte und Bewegung eines Balls für einen Unterschritt. */
+/**
+ * Reibung, Zonenkräfte und Bewegung eines Balls für einen Unterschritt.
+ *
+ * `hangAx`/`hangAy` ist der Hangabtrieb an Bahnen mit Höhe (Golf neu,
+ * `unterschrittHoch`), `hangTreibt`, ob er über der Haftgrenze liegt — dann
+ * bleibt der Ball nicht von selbst liegen. An den alten Bahnen kommt nichts
+ * davon an: 0, 0 und `false`, und jede Zeile rechnet wie vorher.
+ */
 function bewege(
   z: Partiezustand,
   sitz: number,
   b: Ball,
   gruppen: Zonengruppen,
   p: Readonly<Physikwerte>,
+  hangAx = 0,
+  hangAy = 0,
+  hangTreibt = false,
 ): void {
   if (b.flugTakte > 0) {
     // Im Flug zählt nichts: keine Reibung, keine Wände, keine Zonen, keine
@@ -1272,9 +1506,9 @@ function bewege(
   }
 
   let reib = p.reibung;
-  let ax = 0;
-  let ay = 0;
-  let getrieben = false;
+  let ax = hangAx;
+  let ay = hangAy;
+  let getrieben = hangTreibt;
   const untergrund = gruppen.untergrund;
   for (let i = 0; i < untergrund.length; i += 1) {
     const zone = untergrund[i];
@@ -1525,6 +1759,8 @@ function zonenAmOrt(
 
 function locheinwurf(z: Partiezustand, sitz: number, b: Ball, karte: Karte): void {
   if (b.flugTakte > 0 || b.eingelocht) return;
+  // Golf neu: Das Loch fängt nur einen Ball am Boden. An den alten Bahnen ist `luft` nie gesetzt.
+  if (b.luft === true) return;
   const dx = b.x - karte.loch[0];
   const dy = b.y - karte.loch[1];
   const grenze = LOCH_R - 0.1;
@@ -1565,11 +1801,22 @@ function ballKontakte(z: Partiezustand, wach: boolean[], ballR: number): void {
       const dq = dx * dx + dy * dy;
       const grenze = ballR + ballR;
       if (dq >= grenze * grenze) continue;
+      // Golf neu: Zwei Bälle auf verschiedener Höhe (einer auf dem Plateau,
+      // einer davor; einer im Flug über dem anderen) berühren sich nicht. An
+      // den alten Bahnen führt kein Ball `z`.
+      if (a.z !== undefined && b.z !== undefined) {
+        const dz = a.z - b.z;
+        if (dz >= grenze || dz <= -grenze) continue;
+      }
       const d = Math.sqrt(dq);
       const nx = d < 1e-9 ? 1 : dx / d;
       const ny = d < 1e-9 ? 0 : dy / d;
       // Fun-Modus: ein Schild fängt den Stoß ab. Klassisch hält niemand eines.
-      if ((a.halt !== null || b.halt !== null) && schildHaelt(z, i, j, nx, ny, grenze - d)) {
+      // (`hand`: der Schild der neuen Bahnen, dort liegt er in der Hand.)
+      if (
+        (a.halt !== null || b.halt !== null || a.hand != null || b.hand != null) &&
+        schildHaelt(z, i, j, nx, ny, grenze - d)
+      ) {
         wach[i] = true;
         wach[j] = true;
         continue;
@@ -1628,6 +1875,323 @@ function lande(b: Ball, segmente: readonly Segment[], ballR: number): void {
   b.vy = 0;
   b.ruht = true;
   b.geschlagen = false;
+}
+
+/* --------------------------------------------------------------------------
+ * Höhe (Golf neu) — der Unterschritt an einer Bahn mit Höhenteilen
+ *
+ * Alles hier läuft NUR, wenn `hatHoehe(karte)` gilt. Das Modell ist ein
+ * Höhenfeld (hoehe.ts): eine Bodenhöhe je Ort, der Ball mit `z` (Unterseite)
+ * und `vz` darüber.
+ *
+ *   - **Am Boden** zieht der Hang den rollenden Ball bergab (`gefaelle`), und
+ *     `vz` ist die Geschwindigkeit, mit der der Boden unter ihm steigt oder
+ *     fällt. Jeder Unterschritt fragt: Wo wäre der Ball im freien Fall? Liegt
+ *     das ÜBER dem Boden an der neuen Stelle, hebt er ab. So fliegt er von
+ *     der Schanze mit dem Tempo, das er mitbringt, stürzt von der Stufe und
+ *     hüpft über eine Kuppe — eine Regel, kein Sonderfall je Bahnteil.
+ *   - **In der Luft** gibt es keine Reibung und keinen Hang, nur Schwerkraft.
+ *     Banden gelten, solange die Ballunterseite tiefer ist als ihre
+ *     Oberkante; der Rahmen der Bahn gilt immer. Zonen und das Loch wirken
+ *     nur am Boden.
+ *   - **Eine Stufe** (`stufenVon`) ist von unten eine Bande, sobald sie
+ *     höher über der Ballunterseite liegt als ein Viertel des Durchmessers.
+ *     Von oben ist sie keine: Der Ball rollt über die Kante und fällt.
+ * ----------------------------------------------------------------------- */
+
+/** Zwischenablage für `gefaelle` — kein Zustand, wird in jedem Gebrauch neu beschrieben. */
+const GEFAELLE: [number, number] = [0, 0];
+
+/** Keine Stufen — an jeder Bahn ohne Höhe. */
+const KEINE_STUFEN: readonly Stufe[] = [];
+
+/** Schwerkraft dieses Lochs: an einer schwerelosen Bahn die halbe. */
+export function schwerkraftVon(mod: Lochmodifikatoren): number {
+  return mod.roulette === 'schwerelos' ? SCHWERKRAFT * SCHWERELOS_SCHWERKRAFT : SCHWERKRAFT;
+}
+
+/** Liegt die Ballunterseite auf oder über der Oberkante der Mauer an dieser Strecke? */
+function ueberMauer(b: Ball, hoehen: readonly Hoehenteil[], seg: Segment): boolean {
+  let t = 0;
+  if (seg.laengeQ > 0) {
+    t = ((b.x - seg.ax) * seg.dx + (b.y - seg.ay) * seg.dy) / seg.laengeQ;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+  }
+  const oben = bodenhoehe(hoehen, seg.ax + seg.dx * t, seg.ay + seg.dy * t) + MAUER_HOCH;
+  return (b.z as number) >= oben;
+}
+
+/**
+ * Wandkontakte an einer Bahn mit Höhe: wie `wandKontakte`, dazu die Stufen
+ * als Banden von unten und im Flug nur, was höher ist als der Ball.
+ *
+ * `rand` ist die Zahl der Rahmensegmente vorn in `segmente` — sie gelten
+ * immer. `geist` lässt nur sie und die Stufen stehen: Der Geisterball geht
+ * durch Mauern und Drehkreuze, aber nicht durch den Boden einer höheren
+ * Ebene.
+ */
+function wandKontakteHoch(
+  z: Partiezustand,
+  sitz: number,
+  b: Ball,
+  hoehen: readonly Hoehenteil[],
+  segmente: readonly Segment[],
+  rand: number,
+  dreh: readonly Drehteil[],
+  stufen: readonly Stufe[],
+  p: Readonly<Physikwerte>,
+  geist: boolean,
+): void {
+  const r = p.ballR;
+  const luft = b.luft === true;
+  const anzahl = geist ? rand : segmente.length;
+  for (let iter = 0; iter < MAX_KONTAKTE; iter += 1) {
+    let getroffen = false;
+    for (let s = 0; s < anzahl; s += 1) {
+      const seg = segmente[s];
+      if (b.x + r < seg.minX || b.x - r > seg.maxX || b.y + r < seg.minY || b.y - r > seg.maxY) continue;
+      if (luft && s >= rand && ueberMauer(b, hoehen, seg)) continue;
+      if (pralleAbWand(z, sitz, b, seg, p.prallWand, 0, 0, r)) getroffen = true;
+    }
+    for (let s = 0; s < dreh.length && !geist; s += 1) {
+      const teil = dreh[s];
+      const seg = teil.seg;
+      if (b.x + r < seg.minX || b.x - r > seg.maxX || b.y + r < seg.minY || b.y - r > seg.maxY) continue;
+      if (luft && ueberMauer(b, hoehen, seg)) continue;
+      const armX = b.x - teil.cx;
+      const armY = b.y - teil.cy;
+      if (pralleAbWand(z, sitz, b, seg, p.prallWand, -teil.omega * armY, teil.omega * armX, r)) getroffen = true;
+    }
+    for (let s = 0; s < stufen.length; s += 1) {
+      const seg = stufen[s].seg;
+      if (b.x + r < seg.minX || b.x - r > seg.maxX || b.y + r < seg.minY || b.y - r > seg.maxY) continue;
+      let t = ((b.x - seg.ax) * seg.dx + (b.y - seg.ay) * seg.dy) / seg.laengeQ;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = seg.ax + seg.dx * t;
+      const py = seg.ay + seg.dy * t;
+      const dx = px - b.x;
+      const dy = py - b.y;
+      const dq = dx * dx + dy * dy;
+      // Mitte genau auf der Kante: Es gibt kein Diesseits und Jenseits — der
+      // Ball ist schon drüber, und der Boden dort entscheidet (`unterschrittHoch`).
+      if (dq >= r * r || dq < 1e-12) continue;
+      const d = Math.sqrt(dq);
+      // Der Boden einen Hauch HINTER dem Berührpunkt, vom Ball aus gesehen.
+      const drueben = bodenhoehe(hoehen, px + (dx / d) * STUFE_TAST, py + (dy / d) * STUFE_TAST);
+      if (drueben - (b.z as number) <= r * STUFE_ANTEIL) continue;
+      if (pralleAbWand(z, sitz, b, seg, p.prallWand, 0, 0, r)) getroffen = true;
+    }
+    if (!getroffen) break;
+  }
+}
+
+/** Setzt einen fliegenden Ball auf den Boden (Höhe `boden` an seiner Stelle). */
+function landeAmBoden(z: Partiezustand, sitz: number, b: Ball, hoehen: readonly Hoehenteil[], boden: number): void {
+  gefaelle(hoehen, b.x, b.y, GEFAELLE);
+  const gx = GEFAELLE[0];
+  const gy = GEFAELLE[1];
+  // Aufprall: wie schnell der Ball auf den Boden zukommt, der an einem Hang
+  // selbst unter ihm steigt oder fällt.
+  let aufprall = gx * b.vx + gy * b.vy - (b.vz as number);
+  if (aufprall < 0) aufprall = 0;
+  let anteil = aufprall / LANDE_VOLL;
+  if (anteil > 1) anteil = 1;
+  const f = 1 - LANDE_VERLUST * anteil;
+  b.vx *= f;
+  b.vy *= f;
+  b.z = boden;
+  b.vz = gx * b.vx + gy * b.vy;
+  b.luft = false;
+  if (aufprall >= LANDE_MELDEN) melde(z, { art: 'landung', sitz, x: b.x, y: b.y, staerke: aufprall });
+}
+
+/**
+ * Ein Unterschritt eines Balls an einer Bahn mit Höhe — das Gegenstück zum
+ * Rumpf der Ballschleife in `schritt`, mit derselben Reihenfolge: bewegen,
+ * Zonen am Ort, Wände, Bumper, einsammeln.
+ */
+function unterschrittHoch(
+  z: Partiezustand,
+  s: number,
+  b: Ball,
+  karte: Karte,
+  hoehen: readonly Hoehenteil[],
+  stufen: readonly Stufe[],
+  segmente: readonly Segment[],
+  rand: number,
+  dreh: readonly Drehteil[],
+  gruppen: Zonengruppen,
+  p: Readonly<Physikwerte>,
+  wach: boolean[],
+  felder: readonly ZonePowerup[],
+): void {
+  const wirkung = b.wirkung;
+  const pb = wirkung === 'turbo' ? turboWerte(p) : p;
+  const teile = wirkung === 'turbo' ? 2 : 1;
+  const geist = wirkung === 'geist';
+  const g = schwerkraftVon(z.aktuell.mod);
+  for (let h = 0; h < teile; h += 1) {
+    const vorherX = b.x;
+    const vorherY = b.y;
+
+    if (b.flugTakte > 0) {
+      // Sprungfeld: wie an den flachen Bahnen zählt im Flug nichts. Die Höhe
+      // dazu (ein Bogen über dem Boden) setzt `schritt` am Taktende.
+      bewege(z, s, b, gruppen, pb);
+      wach[s] = false;
+      continue;
+    }
+
+    if (b.luft === true) {
+      b.vz = (b.vz as number) - g * pb.dt;
+      b.x += b.vx * pb.dt;
+      b.y += b.vy * pb.dt;
+      b.z = (b.z as number) + b.vz * pb.dt;
+      wach[s] = false;
+      wandKontakteHoch(z, s, b, hoehen, segmente, rand, dreh, stufen, pb, geist);
+      let boden = bodenhoehe(hoehen, b.x, b.y);
+      /*
+       * Über eine Mauer geflogen und IN ihr unter die Oberkante gesunken: Die
+       * Kanten der Mauer halten ihn dort nicht mehr auf (sie schöben ihn nur
+       * tiefer hinein). Also zurück, woher er kam, bis er frei liegt, und mit
+       * einem Rest Tempo von der Mauer weg — als wäre er an ihrer Krone
+       * abgeprallt. Findet sich kein freier Platz, geht es wie nach einem
+       * Sprung in einen Block (`lande`) als Geist auf die letzte Ruhelage.
+       */
+      if (!geist && b.z < boden + MAUER_HOCH && punktInWand(karte, b.x, b.y)) {
+        const r = normiere(b.vx, b.vy);
+        let frei = false;
+        for (let i = 1; i <= 60 && !frei; i += 1) {
+          const px = b.x - r.x * (i * 0.1);
+          const py = b.y - r.y * (i * 0.1);
+          if (!liegtFrei(karte, segmente, px, py, pb.ballR)) continue;
+          b.x = px;
+          b.y = py;
+          frei = true;
+        }
+        if (!frei) {
+          b.x = b.letzteRuheX;
+          b.y = b.letzteRuheY;
+          b.vx = 0;
+          b.vy = 0;
+          b.vz = 0;
+          b.ruht = true;
+          b.geschlagen = false;
+          b.luft = false;
+          b.z = bodenhoehe(hoehen, b.x, b.y);
+          continue;
+        }
+        b.vx *= -0.3;
+        b.vy *= -0.3;
+        boden = bodenhoehe(hoehen, b.x, b.y);
+      }
+      // Ein Pilz ist so hoch wie eine Mauer: Wer tiefer fliegt, prallt ab.
+      if (gruppen.bumper.length > 0 && b.z < boden + MAUER_HOCH) {
+        bumperKontakte(z, s, b, gruppen.bumper, pb.ballR);
+        boden = bodenhoehe(hoehen, b.x, b.y);
+      }
+      if (b.z <= boden) landeAmBoden(z, s, b, hoehen, boden);
+      if (z.aktuell.kistenBis !== undefined) sammleKiste(z, s, b, karte);
+      continue;
+    }
+
+    // Am Boden.
+    let hangAx = 0;
+    let hangAy = 0;
+    let treibt = false;
+    if (!b.ruht) {
+      gefaelle(hoehen, b.x, b.y, GEFAELLE);
+      const gx = GEFAELLE[0];
+      const gy = GEFAELLE[1];
+      if (gx !== 0 || gy !== 0) {
+        // Abtrieb entlang des Hangs, waagrecht gemessen: g · Gefälle / (1 + Gefälle²).
+        const f = g / (1 + gx * gx + gy * gy);
+        hangAx = -gx * f;
+        hangAy = -gy * f;
+        treibt = hangAx * hangAx + hangAy * hangAy > HAFTGRENZE * HAFTGRENZE;
+      }
+    }
+    if (wirkung === 'magnet') magnetZug(b, karte, pb);
+    bewege(z, s, b, gruppen, pb, hangAx, hangAy, treibt);
+    if (!wach[s] && b.x === vorherX && b.y === vorherY) break;
+    wach[s] = false;
+    const ortX = b.x;
+    const ortY = b.y;
+    zonenAmOrt(z, s, b, gruppen, pb);
+    if (b.flugTakte > 0) continue;
+    if (b.x !== ortX || b.y !== ortY) {
+      // Versetzt (Wasser, Portal, Strudel): Der Ball liegt oder rollt dort am Boden.
+      b.z = bodenhoehe(hoehen, b.x, b.y);
+      b.vz = 0;
+    } else {
+      wandKontakteHoch(z, s, b, hoehen, segmente, rand, dreh, stufen, pb, geist);
+      bumperKontakte(z, s, b, gruppen.bumper, pb.ballR);
+      const boden = bodenhoehe(hoehen, b.x, b.y);
+      if (b.ruht) {
+        b.z = boden;
+        b.vz = 0;
+      } else {
+        // Wo wäre der Ball im freien Fall? Über dem Boden heißt: Er hebt ab.
+        const vzFrei = (b.vz as number) - g * pb.dt;
+        const zFrei = (b.z as number) + vzFrei * pb.dt;
+        if (zFrei > boden) {
+          b.z = zFrei;
+          b.vz = vzFrei;
+          b.luft = true;
+        } else {
+          gefaelle(hoehen, b.x, b.y, GEFAELLE);
+          b.z = boden;
+          b.vz = GEFAELLE[0] * b.vx + GEFAELLE[1] * b.vy;
+        }
+      }
+    }
+    if (felder.length > 0) sammleEin(z, s, b, felder);
+    if (z.aktuell.kistenBis !== undefined) sammleKiste(z, s, b, karte);
+  }
+}
+
+/**
+ * Was an einer Bahn mit Höhe je Takt läuft: `z` der Bälle am Boden und im
+ * Sprung, und die Notbremse am Hang (`STAND_TAKTE`).
+ */
+function taktHoch(b: Ball, hoehen: readonly Hoehenteil[], p: Readonly<Physikwerte>): void {
+  if (b.flugTakte > 0) {
+    // Sprungfeld: ein Bogen über dem Boden — nur Höhe, die Bahn bleibt, wie sie an flachen Bahnen ist.
+    const f = 1 - b.flugTakte / p.flugTakte;
+    b.z = bodenhoehe(hoehen, b.x, b.y) + SPRUNG_BOGEN * 4 * f * (1 - f);
+    b.vz = 0;
+    b.luft = false;
+  } else if (b.luft !== true) {
+    // Am Boden ist `z` der Boden — auch nach allem, was den Ball versetzt
+    // (Tausch, Zurücksetzen, Stoß eines anderen Balls).
+    b.z = bodenhoehe(hoehen, b.x, b.y);
+  }
+  if (b.ruht || b.eingelocht || b.luft === true || b.flugTakte > 0) {
+    b.standX = b.x;
+    b.standY = b.y;
+    b.standTakte = 0;
+    return;
+  }
+  const dx = b.x - (b.standX as number);
+  const dy = b.y - (b.standY as number);
+  if (dx * dx + dy * dy > STAND_RADIUS * STAND_RADIUS) {
+    b.standX = b.x;
+    b.standY = b.y;
+    b.standTakte = 0;
+    return;
+  }
+  b.standTakte = (b.standTakte as number) + 1;
+  // In Ballzeit, nicht in Takten: In der Zeitlupe steht ein Ball am
+  // Umkehrpunkt doppelt so viele Takte (wie die Schwelle des Strudelsogs).
+  if (b.standTakte >= STAND_TAKTE * ((DT * UNTERSCHRITTE) / (p.dt * p.unterschritte))) {
+    b.vx = 0;
+    b.vy = 0;
+    b.vz = 0;
+    b.ruht = true;
+    b.standTakte = 0;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1718,6 +2282,17 @@ export function schritt(
   // Im klassischen Modus `KLASSISCHE_WERTE` selbst — dieselben Zahlen wie die Konstanten.
   const p = physikwerte(z.aktuell.mod, karte);
 
+  /*
+   * Golf neu: Hat die Bahn Höhe, läuft jeder Ball durch `unterschrittHoch`
+   * statt durch den Rumpf der Schleife unten; liegen in diesem Loch Kisten
+   * (`kistenBis`, nur im Fun-Modus an einer Bahn mit `kisten`), wird aus
+   * ihnen eingesammelt und der Zug `ausloesen` setzt die Fähigkeit in der
+   * Hand ein. An den alten Bahnen ist beides `undefined`.
+   */
+  const hoehen = hatHoehe(karte) ? karte.hoehen : undefined;
+  const mitKisten = z.aktuell.kistenBis !== undefined;
+  if (mitKisten) meldeKistenWieder(z, karte);
+
   // Fun-Modus: Eine im Vortakt abgelegte Bombe zündet vor allen Ereignissen.
   if (z.aktuell.bombe != null) zuendeBombe(z);
 
@@ -1725,8 +2300,10 @@ export function schritt(
     const e = ereignisse[i];
     if (e.takt !== z.takt) continue;
     if (e.art === 'ausstieg') wendeAusstiegAn(z, e.sitz, karte);
-    else if (e.art === 'ausloesen') wendeAusloesenAn(z, e.sitz, e.rx, e.ry, e.kraft, karte);
-    else wendeSchlagAn(z, e.sitz, e.rx, e.ry, e.kraft);
+    else if (e.art === 'ausloesen') {
+      if (mitKisten) wendeEinsetzenAn(z, e.sitz, e.rx, e.ry, e.kraft, karte);
+      else wendeAusloesenAn(z, e.sitz, e.rx, e.ry, e.kraft, karte);
+    } else wendeSchlagAn(z, e.sitz, e.rx, e.ry, e.kraft);
   }
 
   botsEntscheiden(z, karte);
@@ -1746,10 +2323,16 @@ export function schritt(
   const wach: boolean[] = new Array<boolean>(baelle.length).fill(true);
   // Fun-Modus: die Power-up-Felder des Lochs; klassisch leer.
   const felder = felderVon(z.aktuell.mod);
+  const stufen = hoehen !== undefined ? stufenVon(karte) : KEINE_STUFEN;
+  const rand = hoehen !== undefined ? randSegmenteVon(karte).length : 0;
   for (let u = 0; u < p.unterschritte; u += 1) {
     for (let s = 0; s < baelle.length; s += 1) {
       const b = baelle[s];
       if (!b.dabei || b.eingelocht) continue;
+      if (hoehen !== undefined) {
+        unterschrittHoch(z, s, b, karte, hoehen, stufen, segmente, rand, dreh, gruppen, p, wach, felder);
+        continue;
+      }
       /*
        * Power-ups (Fun-Modus, powerup.ts): Turbo rechnet in zwei halben
        * Unterschritten (`turboWerte`), der Geisterball prallt nur am Rahmen
@@ -1773,6 +2356,7 @@ export function schritt(
           bumperKontakte(z, s, b, gruppen.bumper, pb.ballR);
         }
         if (felder.length > 0) sammleEin(z, s, b, felder);
+        if (mitKisten) sammleKiste(z, s, b, karte);
       }
     }
     ballKontakte(z, wach, p.ballR);
@@ -1803,6 +2387,8 @@ export function schritt(
     if (b.wirkung !== null && (b.eingelocht || b.fertigTakt !== -1 || (b.ruht && b.flugTakte === 0))) {
       beendeWirkung(b, karte, segmente, p.ballR);
     }
+    // Golf neu: Höhe am Boden und im Sprung, Notbremse am Hang.
+    if (hoehen !== undefined && b.dabei && b.z !== undefined) taktHoch(b, hoehen, p);
   }
 
   if (z.aktuell.klebe != null) raeumeStoerungen(z);

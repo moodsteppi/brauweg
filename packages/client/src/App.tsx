@@ -17,6 +17,7 @@ import { AnfrageWarten } from './tisch/Anfragen';
 import { horcheAufAntippen } from './mitteilung-antippen';
 import { Startbildschirm } from './screens/Startbildschirm';
 import { TISCH_PARAMETER } from './minispiele/tafelrunde/tischlink';
+import { golfNeu } from './minispiele/golf/neu/schalter';
 import { Ladebild } from './minispiele/tafelrunde/neu/Ladebild';
 import {
   fehlschlagMerken,
@@ -89,7 +90,16 @@ const Wuerfelglanz = lazy(() => import('./screens/Wuerfelglanz').then(m => ({ de
 const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.Filler })));
 /* Golf zieht seinen kompletten Spielkern nach (Physik, Bots, 40 Bahnen) —
    nichts davon braucht jemand, der Doppelkopf spielt. */
-const Golf = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
+const GolfAlt = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
+/*
+ * „Golf neu" (3D-Bühne, drei neue Kurse) hinter dem Schalter `?golf=neu`
+ * (minispiele/golf/neu/schalter.ts, gebaut wie einst der von Tafelrunde).
+ * Golf geht nicht in den nächsten Release: Ohne Schalter bleibt das alte
+ * Golf der Standard, unverändert. Ein eigenes Stück — wer den Schalter nicht
+ * setzt, lädt weder den neuen Bildschirm noch `three`.
+ */
+const GolfNeu = lazy(() => import('./screens/GolfNeu').then((m) => ({ default: m.GolfNeu })));
+const Golf = golfNeu ? GolfNeu : GolfAlt;
 /* BroCooked zieht Küche, Zeichner und Hilfskoch nach — nichts davon braucht,
    wer Doppelkopf spielt. */
 const BroCooked = lazy(() =>

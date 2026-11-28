@@ -30,7 +30,10 @@
  * Spielzustand: Es hängt allein an der Karte.
  */
 
+import { kisteDa } from './faehigkeit';
+import { bodenhoehe, gefaelle, hatHoehe, stufenVon } from './hoehe';
 import {
+  type Hoehenteil,
   type Karte,
   type Segment,
   type Zone,
@@ -59,12 +62,14 @@ import {
   REIBUNG_RASEN,
   ROLL,
   SAND_FAKTOR,
+  STUFE_ANTEIL,
   UNTERSCHRITTE,
   V_MAX,
   V_STOP,
   WIND_ANTEIL,
   physikwerte,
   schritt,
+  schwerkraftVon,
   turboWerte,
 } from './physik';
 import { EINSATZ, TURBO_FAKTOR, feldWeg, felderVon } from './powerup';
@@ -387,6 +392,8 @@ function ebenenbahn(
   ry: number,
   ziel: number,
   vmax: number = V_MAX,
+  hoehen?: readonly Hoehenteil[],
+  g = 0,
 ): { weite: number; tempo: number; quer: number } {
   let vx = ax * k * vmax;
   let vy = ay * k * vmax;
@@ -404,6 +411,20 @@ function ebenenbahn(
     const v = betrag(vx, vy);
     let wx = 0;
     let wy = 0;
+    /*
+     * Golf neu: An einer Bahn mit Höhe zieht der Hang mit — dieselbe Zeile
+     * wie in `unterschrittHoch` (physik.ts). Der Plan bleibt am Boden: Stufen
+     * und Flüge kennt er nicht, die zeigt erst der Probeschlag. Ohne
+     * `hoehen` (jede alte Bahn) steht hier nichts.
+     */
+    let hx = 0;
+    let hy = 0;
+    if (hoehen !== undefined && v > 0) {
+      gefaelle(hoehen, px, py, GEFAELLE);
+      const f = g / (1 + GEFAELLE[0] * GEFAELLE[0] + GEFAELLE[1] * GEFAELLE[1]);
+      hx = -GEFAELLE[0] * f;
+      hy = -GEFAELLE[1] * f;
+    }
     if (v > 0) {
       let staerke = p.windStaerke;
       const deckel = WIND_ANTEIL * ROLL * reib;
@@ -418,6 +439,10 @@ function ebenenbahn(
     }
     vx += wx * p.dt;
     vy += wy * p.dt;
+    if (hoehen !== undefined) {
+      vx += hx * p.dt;
+      vy += hy * p.dt;
+    }
     px += vx * p.dt;
     py += vy * p.dt;
     s = (px - x) * rx + (py - y) * ry;
@@ -441,9 +466,11 @@ function kraftImWind(
   d: number,
   tempo: number,
   vmax: number = V_MAX,
+  hoehen?: readonly Hoehenteil[],
+  g = 0,
 ): number {
   return sucheKraft((k) => {
-    const bahn = ebenenbahn(untergrund, p, x, y, ax, ay, k, rx, ry, d, vmax);
+    const bahn = ebenenbahn(untergrund, p, x, y, ax, ay, k, rx, ry, d, vmax, hoehen, g);
     return bahn.weite >= d && bahn.tempo >= tempo;
   });
 }
@@ -471,22 +498,157 @@ export function zielImWind(
   d: number,
   tempo = 0,
   vmax: number = V_MAX,
+  g = 0,
 ): Botschlag {
   const untergrund = zonengruppen(karte).untergrund;
+  // Golf neu: `g` > 0 heißt, der Hang zählt mit (Bahn mit Höhe) — quer vorhalten wie gegen den Wind.
+  const hoehen = g > 0 && hatHoehe(karte) ? karte.hoehen : undefined;
   let ax = rx;
   let ay = ry;
-  let k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax);
+  let k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax, hoehen, g);
   let vorhalt = 0;
   for (let runde = 0; runde < WIND_RUNDEN; runde += 1) {
-    const bahn = ebenenbahn(untergrund, p, x, y, ax, ay, k, rx, ry, d, vmax);
+    const bahn = ebenenbahn(untergrund, p, x, y, ax, ay, k, rx, ry, d, vmax, hoehen, g);
     if (bahn.quer < 0.03 && bahn.quer > -0.03) break;
     vorhalt -= bahn.quer;
     const r = normiere(rx * d - ry * vorhalt, ry * d + rx * vorhalt);
     ax = r.x;
     ay = r.y;
-    k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax);
+    k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax, hoehen, g);
   }
   return { rx: ax, ry: ay, kraft: k };
+}
+
+/* --------------------------------------------------------------------------
+ * Höhe (Golf neu, seit dem 28.11.2026)
+ * ----------------------------------------------------------------------- */
+
+/** Zwischenablage für `gefaelle` — kein Zustand, wird in jedem Gebrauch neu beschrieben. */
+const GEFAELLE: [number, number] = [0, 0];
+
+/** So weit vor und hinter einer Kante misst der Bot die Bodenhöhe, in E. */
+const STUFE_TAST = 0.02;
+
+/**
+ * Versperrt eine Stufe den Weg von (ax,ay) nach (bx,by)?
+ *
+ * Eine Stufe ist von unten eine Bande, sobald sie höher ist als ein Viertel
+ * des Balldurchmessers (`STUFE_ANTEIL` in physik.ts) — von oben ist sie
+ * keine, dort fällt der Ball hinunter. Zwei Fälle: Die Linie KREUZT die
+ * Kante bergauf, oder der Ball streift sie von der tiefen Seite (seine Bahn
+ * ist eine Kapsel, wie bei den Wänden in `sichtFrei`). Gestreift wird mit
+ * neun Zehnteln des Radius: Ein Ball, der am Fuß einer Stufe liegt, liegt
+ * genau einen Radius davor und sähe sonst gar nichts mehr.
+ */
+function stufeImWeg(karte: Karte, ax: number, ay: number, bx: number, by: number, ballR: number): boolean {
+  const stufen = stufenVon(karte);
+  if (stufen.length === 0) return false;
+  const hoehen = karte.hoehen;
+  const strahl = segment(ax, ay, bx, by);
+  if (strahl.laengeQ < 1e-12) return false;
+  const lang = Math.sqrt(strahl.laengeQ);
+  const ux = strahl.dx / lang;
+  const uy = strahl.dy / lang;
+  const schwelle = ballR * STUFE_ANTEIL;
+  const rand = ballR * 0.9;
+  for (let i = 0; i < stufen.length; i += 1) {
+    const seg = stufen[i].seg;
+    if (
+      seg.minX - ballR > strahl.maxX ||
+      seg.maxX + ballR < strahl.minX ||
+      seg.minY - ballR > strahl.maxY ||
+      seg.maxY + ballR < strahl.minY
+    ) {
+      continue;
+    }
+    const d1 = strahl.dx * (seg.ay - ay) - strahl.dy * (seg.ax - ax);
+    const d2 = strahl.dx * (seg.by - ay) - strahl.dy * (seg.bx - ax);
+    const d3 = seg.dx * (ay - seg.ay) - seg.dy * (ax - seg.ax);
+    const d4 = seg.dx * (by - seg.ay) - seg.dy * (bx - seg.ax);
+    if (d1 * d2 < 0 && d3 * d4 < 0) {
+      // Die Linie kreuzt die Kante: bergauf zu hoch?
+      const t = d3 / (d3 - d4);
+      const cx = ax + strahl.dx * t;
+      const cy = ay + strahl.dy * t;
+      const vor = bodenhoehe(hoehen, cx - ux * STUFE_TAST, cy - uy * STUFE_TAST);
+      const nach = bodenhoehe(hoehen, cx + ux * STUFE_TAST, cy + uy * STUFE_TAST);
+      if (nach - vor > schwelle) return true;
+      continue;
+    }
+    // Sie kreuzt nicht — dann liegt die engste Stelle an einem der vier Enden.
+    let besteQ = rand * rand;
+    let qx = 0;
+    let qy = 0;
+    let ex = 0;
+    let ey = 0;
+    let nah = false;
+    for (let k = 0; k < 4; k += 1) {
+      // 0, 1: Enden der Kante gegen die Linie. 2, 3: Enden der Linie gegen die Kante.
+      const aufLinie = k < 2;
+      const px = k === 0 ? seg.ax : k === 1 ? seg.bx : k === 2 ? ax : bx;
+      const py = k === 0 ? seg.ay : k === 1 ? seg.by : k === 2 ? ay : by;
+      const ziel = aufLinie ? strahl : seg;
+      let t = ((px - ziel.ax) * ziel.dx + (py - ziel.ay) * ziel.dy) / ziel.laengeQ;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const fx = ziel.ax + ziel.dx * t;
+      const fy = ziel.ay + ziel.dy * t;
+      const q = (px - fx) * (px - fx) + (py - fy) * (py - fy);
+      if (q >= besteQ) continue;
+      besteQ = q;
+      nah = true;
+      qx = aufLinie ? fx : px;
+      qy = aufLinie ? fy : py;
+      ex = aufLinie ? px : fx;
+      ey = aufLinie ? py : fy;
+    }
+    if (!nah || besteQ < 1e-12) continue;
+    const d = Math.sqrt(besteQ);
+    const hier = bodenhoehe(hoehen, qx, qy);
+    const drueben = bodenhoehe(hoehen, ex + ((ex - qx) / d) * STUFE_TAST, ey + ((ey - qy) / d) * STUFE_TAST);
+    if (drueben - hier > schwelle) return true;
+  }
+  return false;
+}
+
+/**
+ * Welche Rasterschritte eine Stufe versperrt — je Zelle vier Bits, Bit `k`
+ * für den Schritt zum Nachbarn `k` (rechts, unten, links, oben, wie im
+ * Wegfeld). Gesperrt ist nur BERGAUF: Hinunter fällt der Ball, und das Feld
+ * soll diesen Weg finden. `undefined`, wenn die Bahn keine Stufen hat.
+ */
+function stufenSperre(karte: Karte, spalten: number, zeilen: number, ballR: number): Uint8Array | undefined {
+  const stufen = stufenVon(karte);
+  if (stufen.length === 0) return undefined;
+  const hoehen = karte.hoehen;
+  const sperre = new Uint8Array(spalten * zeilen);
+  const schwelle = ballR * STUFE_ANTEIL;
+  for (let i = 0; i < stufen.length; i += 1) {
+    const seg = stufen[i].seg;
+    if (stufen[i].quer === 'x') {
+      // Die Spalte links der Kante: ihre Mitte liegt davor, die der nächsten auf oder hinter ihr.
+      const links = Math.ceil((seg.ax - RASTER / 2) / RASTER) - 1;
+      if (links < 0 || links + 1 >= spalten) continue;
+      for (let cy = 0; cy < zeilen; cy += 1) {
+        const y = cy * RASTER + RASTER / 2;
+        if (y < seg.minY || y > seg.maxY) continue;
+        const sprung = bodenhoehe(hoehen, seg.ax + STUFE_TAST, y) - bodenhoehe(hoehen, seg.ax - STUFE_TAST, y);
+        if (sprung > schwelle) sperre[cy * spalten + links] |= 1;
+        else if (-sprung > schwelle) sperre[cy * spalten + links + 1] |= 4;
+      }
+    } else {
+      const oben = Math.ceil((seg.ay - RASTER / 2) / RASTER) - 1;
+      if (oben < 0 || oben + 1 >= zeilen) continue;
+      for (let cx = 0; cx < spalten; cx += 1) {
+        const x = cx * RASTER + RASTER / 2;
+        if (x < seg.minX || x > seg.maxX) continue;
+        const sprung = bodenhoehe(hoehen, x, seg.ay + STUFE_TAST) - bodenhoehe(hoehen, x, seg.ay - STUFE_TAST);
+        if (sprung > schwelle) sperre[oben * spalten + cx] |= 2;
+        else if (-sprung > schwelle) sperre[(oben + 1) * spalten + cx] |= 8;
+      }
+    }
+  }
+  return sperre;
 }
 
 /* --------------------------------------------------------------------------
@@ -547,6 +709,8 @@ export function sichtFrei(
     if (zone.art !== 'wasser') continue;
     if (kreuztFlaeche(zone, strahl)) return false;
   }
+  // Golf neu: Eine Stufe bergauf ist eine Bande. Die alten Bahnen haben keine Höhenteile.
+  if (karte.hoehen !== undefined && stufeImWeg(karte, ax, ay, bx, by, ballR)) return false;
   return true;
 }
 
@@ -615,6 +779,11 @@ export interface Wegfeld {
   kosten: Uint8Array;
   /** Zelle des Lochs. */
   lochZelle: number;
+  /**
+   * Golf neu: Schritte, die eine Stufe bergauf versperrt (`stufenSperre`) —
+   * je Zelle Bit `k` für den Nachbarn `k`. Fehlt an jeder Bahn ohne Stufen.
+   */
+  sperre?: Uint8Array;
 }
 
 const feldSpeicher = new Map<Karte, Wegfeld>();
@@ -862,6 +1031,10 @@ export function wegfeld(karte: Karte, kundig = true, ballR: number = BALL_R): We
   }
   const portalFertig = new Uint8Array(portale.length);
 
+  // Golf neu: Stufen sperren Schritte bergauf (nur an Bahnen mit Höhe).
+  const sperre = hatHoehe(karte) ? stufenSperre(karte, spalten, zeilen, ballR) : undefined;
+  if (sperre !== undefined) feld.sperre = sperre;
+
   const start = freieZelleBei(feld, karte.loch[0], karte.loch[1]);
   feld.lochZelle = start;
   if (start >= 0) {
@@ -910,6 +1083,8 @@ export function wegfeld(karte: Karte, kundig = true, ballR: number = BALL_R): We
           if (nx < 0 || ny < 0 || nx >= spalten || ny >= zeilen) continue;
           const n = ny * spalten + nx;
           if (feld.frei[n] !== 1) continue;
+          // Die Suche läuft vom Loch weg, der Ball rollt von `n` nach `c` — in Gegenrichtung zu `k`.
+          if (sperre !== undefined && (sperre[n] & (1 << ((k + 2) & 3))) !== 0) continue;
           const nd = d + feld.kosten[n];
           if (feld.entfernung[n] !== -1 && feld.entfernung[n] <= nd) continue;
           // Eine Portalzelle ist eine TÜR, kein Boden: Sie bekommt ihre
@@ -953,6 +1128,71 @@ export function erreichbarVon(karte: Karte, x: number, y: number): boolean {
 }
 
 /**
+ * Kommt ein Ball von (ax,ay) nach (bx,by) — vorwärts über das Raster, mit
+ * allem, was das Wegfeld kennt (Wände, Wasser, Portale als Sprung, Stufen
+ * nur bergab)?
+ *
+ * Golf neu, für die Bahnprüfung: `erreichbarVon` fragt, ob von einer Stelle
+ * das LOCH erreichbar ist. Bei einer Kiste braucht es auch die andere
+ * Richtung — auf einer Bahn mit Stufen kommt man von einem Podest hinunter
+ * zum Loch, aber nicht unbedingt vom Abschlag hinauf.
+ */
+export function erreichbarZwischen(karte: Karte, ax: number, ay: number, bx: number, by: number): boolean {
+  const feld = wegfeld(karte);
+  const start = freieZelleBei(feld, ax, ay);
+  const ziel = freieZelleBei(feld, bx, by);
+  if (start < 0 || ziel < 0) return false;
+  if (start === ziel) return true;
+  const besucht = new Uint8Array(feld.frei.length);
+  const schlange: number[] = [start];
+  besucht[start] = 1;
+  for (let i = 0; i < schlange.length; i += 1) {
+    const c = schlange[i];
+    // Eine Portalzelle ist eine Tür: Von ihr geht es nur an ihr Ziel.
+    if (feld.portalZu[c] >= 0) {
+      const n = freieZelleBei(feld, zelleX(feld, feld.portalZu[c]), zelleY(feld, feld.portalZu[c]));
+      if (n === ziel) return true;
+      if (n >= 0 && besucht[n] === 0) {
+        besucht[n] = 1;
+        schlange.push(n);
+      }
+      // Am Ausgang rollt der Ball unter der Sperre aus dem Partnerportal hinaus.
+      if (n >= 0 && feld.portalZu[n] >= 0) {
+        const nx0 = n % feld.spalten;
+        const ny0 = (n - nx0) / feld.spalten;
+        for (let dy = -3; dy <= 3; dy += 1) {
+          for (let dx = -3; dx <= 3; dx += 1) {
+            const mx = nx0 + dx;
+            const my = ny0 + dy;
+            if (mx < 0 || my < 0 || mx >= feld.spalten || my >= feld.zeilen) continue;
+            const m = my * feld.spalten + mx;
+            if (feld.frei[m] !== 1 || feld.portalZu[m] >= 0 || besucht[m] === 1) continue;
+            if (m === ziel) return true;
+            besucht[m] = 1;
+            schlange.push(m);
+          }
+        }
+      }
+      continue;
+    }
+    const cx = c % feld.spalten;
+    const cy = (c - cx) / feld.spalten;
+    for (let k = 0; k < 4; k += 1) {
+      const nx = cx + (k === 0 ? 1 : k === 2 ? -1 : 0);
+      const ny = cy + (k === 1 ? 1 : k === 3 ? -1 : 0);
+      if (nx < 0 || ny < 0 || nx >= feld.spalten || ny >= feld.zeilen) continue;
+      const n = ny * feld.spalten + nx;
+      if (feld.frei[n] !== 1 || besucht[n] === 1) continue;
+      if (feld.sperre !== undefined && (feld.sperre[c] & (1 << k)) !== 0) continue;
+      if (n === ziel) return true;
+      besucht[n] = 1;
+      schlange.push(n);
+    }
+  }
+  return false;
+}
+
+/**
  * Der nächste Schritt bergab, oder -1.
  *
  * An einer Portalzelle endet der Weg: Dahinter liegt der Ball woanders, ein
@@ -971,6 +1211,8 @@ function abstieg(feld: Wegfeld, c: number): number {
     const ny = cy + (k === 1 ? 1 : k === 3 ? -1 : 0);
     if (nx < 0 || ny < 0 || nx >= feld.spalten || ny >= feld.zeilen) continue;
     const n = ny * feld.spalten + nx;
+    // Golf neu: Ein Nachbar mit passender Entfernung, zu dem es eine Stufe hinaufginge, ist kein Weg.
+    if (feld.sperre !== undefined && (feld.sperre[c] & (1 << k)) !== 0) continue;
     if (feld.frei[n] === 1 && feld.entfernung[n] === d - feld.kosten[c]) return n;
   }
   return -1;
@@ -1142,6 +1384,8 @@ function probeschlag(
 ): { eingelocht: boolean; x: number; y: number; schlaege: number } {
   const b = z.baelle[sitz];
   const ball: Ball = { ...b };
+  // Golf neu: Die Probe fragt, wohin der Schlag rollt — nicht, ob ein Eisblock ihn schluckt.
+  if (ball.eingefroren === true) ball.eingefroren = false;
   // Von Hand statt über `neuePartie`: Die zöge die Bahnwahl neu und legte
   // Zufallsströme an, die hier niemand braucht. Keine Bot-Sitze — sonst
   // entschiede in der Probe ein Bot, der selbst wieder probt.
@@ -1337,7 +1581,19 @@ function geistLinieFrei(karte: Karte, ax: number, ay: number, bx: number, by: nu
       if (abstandQuadrat(strahl, zone.x, zone.y) < grenze * grenze) return false;
     }
   }
+  // Golf neu: Durch Mauern geht er, eine Stufe hinauf nicht (physik.ts, `wandKontakteHoch`).
+  if (karte.hoehen !== undefined && stufeImWeg(karte, ax, ay, bx, by, ballR)) return false;
   return true;
+}
+
+/** Wie `geistLinieFrei`, nach außen gereicht für die Fähigkeiten der Bots (bot-stoer.ts). */
+export function geistWegFrei(karte: Karte, ax: number, ay: number, bx: number, by: number, ballR: number): boolean {
+  return geistLinieFrei(karte, ax, ay, bx, by, ballR);
+}
+
+/** Wie weit ein Geisterball höchstens aufs Loch geschickt wird, in E — siehe `GEIST_ANTEIL`. */
+export function geistReichweite(): number {
+  return maximaleRollweite() * GEIST_ANTEIL;
 }
 
 /**
@@ -1395,6 +1651,52 @@ export function umwegUeberFeld(
     if (istStoerart(felder[i].powerup) && !darfStoerAufnehmen(z, sitz)) continue;
     const fx = felder[i].x - b.x;
     const fy = felder[i].y - b.y;
+    const df = betrag(fx, fy);
+    if (df < 0.5 || df > d - 0.5) continue;
+    const quer = (fx * dy - fy * dx) / d;
+    if (quer > UMWEG_QUER || quer < -UMWEG_QUER) continue;
+    const r = normiere(fx, fy);
+    const ex = b.x + r.x * d;
+    const ey = b.y + r.y * d;
+    if (!sichtFrei(karte, b.x, b.y, ex, ey, null, ballR)) continue;
+    const c = freieZelleBei(feld, ex, ey);
+    if (c < 0 || feld.entfernung[c] < 0 || feld.entfernung[c] > bestWeg) continue;
+    bestWeg = feld.entfernung[c];
+    beste = { x: ex, y: ey };
+  }
+  return beste;
+}
+
+/**
+ * Golf neu: Liegt eine Kiste so nah am geplanten Weg, dass der Bot sie
+ * mitnimmt? Dieselbe Regel wie `umwegUeberFeld` für die gewürfelten Felder —
+ * genau durch die Kiste, so weit wie geplant, und nur, wenn der neue
+ * Endpunkt frei in Sicht liegt und kaum weiter vom Loch. Nur mit leerer
+ * Hand: Mit voller rollte er über die Kiste hinweg (faehigkeit.ts).
+ */
+export function umwegUeberKiste(
+  z: Partiezustand,
+  karte: Karte,
+  b: Ball,
+  zx: number,
+  zy: number,
+  ballR: number,
+): { x: number; y: number } | null {
+  const kisten = karte.kisten;
+  if (kisten === undefined || z.aktuell.kistenBis === undefined || b.hand !== null) return null;
+  const dx = zx - b.x;
+  const dy = zy - b.y;
+  const d = betrag(dx, dy);
+  if (d < 1) return null;
+  const feld = wegfeld(karte, z.botStufe !== 'anfaenger', ballR);
+  const zielZelle = freieZelleBei(feld, zx, zy);
+  if (zielZelle < 0 || feld.entfernung[zielZelle] < 0) return null;
+  let bestWeg = feld.entfernung[zielZelle] + UMWEG_SCHRITTE;
+  let beste: { x: number; y: number } | null = null;
+  for (let i = 0; i < kisten.length; i += 1) {
+    if (!kisteDa(z, i)) continue;
+    const fx = kisten[i][0] - b.x;
+    const fy = kisten[i][1] - b.y;
     const df = betrag(fx, fy);
     if (df < 0.5 || df > d - 0.5) continue;
     const quer = (fx * dy - fy * dx) / d;
@@ -1753,6 +2055,8 @@ export function botEntscheidung(
     // leerer Hand, sonst tauschte er.
     let umweg = umwegZuStoerfeld(z, sitz, karte, b, zielX, zielY, ballR);
     if (umweg === null && halt === null) umweg = umwegUeberFeld(z, sitz, karte, b, zielX, zielY, ballR);
+    // Golf neu: an einer Bahn mit Kisten stattdessen eine Kiste am Weg, mit leerer Hand.
+    if (umweg === null && z.aktuell.kistenBis !== undefined) umweg = umwegUeberKiste(z, karte, b, zielX, zielY, ballR);
     if (umweg !== null) {
       zielX = umweg.x;
       zielY = umweg.y;
@@ -1779,11 +2083,15 @@ export function botEntscheidung(
   let schlagRx = richtung.x;
   let schlagRy = richtung.y;
   let kraftRein: number;
-  if (p.windStaerke > 0) {
+  // Golf neu: An einer Bahn mit Höhe rechnet der Plan den Hang mit — bergauf
+  // mehr Kraft, am Querhang vorhalten, auf demselben Weg wie gegen den Wind.
+  const hoch = hatHoehe(karte);
+  if (p.windStaerke > 0 || hoch) {
     // Im Wind hält der Bot quer vor und rechnet die Kraft mit Rücken- oder
     // Gegenwind (Fun-Modus, siehe `zielImWind`). Ohne das trüge der Wind
     // jeden Putt um eine halbe Einheit am Loch vorbei.
-    const imWind = zielImWind(karte, pPlan, b.x, b.y, richtung.x, richtung.y, plan, tempo, vmax);
+    const g = hoch ? schwerkraftVon(z.aktuell.mod) : 0;
+    const imWind = zielImWind(karte, pPlan, b.x, b.y, richtung.x, richtung.y, plan, tempo, vmax, g);
     schlagRx = imWind.rx;
     schlagRy = imWind.ry;
     kraftRein = imWind.kraft;
@@ -1802,7 +2110,12 @@ export function botEntscheidung(
   // Grad und ±20 % Kraft trifft er die engere Linie, die die Probe findet,
   // seltener als die grobe — und dass ein Anfänger die Zonen nicht liest,
   // ist ohnehin, was man von ihm erwartet.
-  if (z.botStufe !== 'anfaenger' && probeNoetig(karte, b.x, b.y, richtung.x, richtung.y, plan, ballR)) {
+  //
+  // Golf neu: An einer Bahn mit Höhe probt er IMMER. Der Plan kennt den Hang,
+  // aber weder Stufen noch Flüge noch die Landung dahinter — ob der Ball oben
+  // bleibt, von der Kante fällt oder die Rampe wieder herunterrollt, zeigt
+  // nur die echte Physik.
+  if (z.botStufe !== 'anfaenger' && (hoch || probeNoetig(karte, b.x, b.y, richtung.x, richtung.y, plan, ballR))) {
     const wahl = besterProbeschlag(z, sitz, karte, schlagRx, schlagRy, kraftRein);
     schlagRx = wahl.rx;
     schlagRy = wahl.ry;

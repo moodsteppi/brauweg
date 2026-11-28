@@ -41,6 +41,7 @@ import {
 } from '../minispiele/golf/bahnwahl';
 import { useGolfLobby, useTischBahnwahl } from '../minispiele/golf/useBahnwahl';
 import { KARTEN } from '../minispiele/golf/karten';
+import { ohneNeueBahnen, ohneNeueKurse, ohneNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { Golfnetz } from '../minispiele/golf/netz';
 import { ParKopf, ParName, ParRuf, ZuPar } from '../minispiele/golf/ParAnzeige';
 import { zuParSumme } from '../minispiele/golf/par';
@@ -70,6 +71,15 @@ import './golf-einstieg.css';
 
 /** Farbe von Golf im Hub: das Grün der Bahn im Banner. */
 const AKZENT = '#6fd65a';
+
+/*
+ * „Golf neu" (seit dem 28.11.2026, hinter `?golf=neu`): Dieser Bildschirm
+ * zeigt die neuen Kurse, Spielarten und Bahnen NICHT — ohne Schalter bleibt
+ * Golf, wie es ist (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 3). Gefiltert wird
+ * nur, was zur Auswahl steht; der Kern (`Golfnetz`) bekommt weiter den
+ * ganzen Katalog.
+ */
+const ALTE_KARTEN = ohneNeueBahnen(KARTEN);
 
 /**
  * Golf — Minigolf aus der Vogelperspektive, 1 bis 8 Spieler gleichzeitig.
@@ -230,7 +240,7 @@ export function Golf({
   // Klassisch oder Fun für den Bot-Tisch (seit 23.09.2026, FunAnsage.tsx).
   const [modus, setModus] = useState<Golfmodus>(() => gemerkterModus(SCHLUESSEL_MODUS));
   /* Bahnauswahl (seit 22.09.2026): Kurse und Themen vom Modul; die Wahl für den Bot-Tisch hier. */
-  const lobby = useGolfLobby();
+  const lobby = ohneNeueKurse(useGolfLobby());
   /* Zusatzpakete (22.09.2026): Kurse, die dem Konto nicht gehoeren, sind in der Auswahl gesperrt. */
   const sperre = useInhaltsSperren('golf');
   const kursSperre = (kurs: string): string | undefined => sperre('kurs', kurs);
@@ -240,7 +250,7 @@ export function Golf({
    * Karten im Menue, Quick-Play sucht im gewaehlten Kurs, Bots und Freunde
    * starten mit ihm. Die Miniatur bleibt gezeichnet (Bahnminiatur).
    */
-  const spielartwahl = useSpielarten('golf');
+  const spielartwahl = ohneNeueSpielarten(useSpielarten('golf'));
   const kursArt = spielartwahl.gewaehlt;
   const suche = useSchnellsuche('golf', (id) => setTischId(id));
   const [laedt, setLaedt] = useState(false);
@@ -578,7 +588,7 @@ export function Golf({
               setBotWahl(w);
               merkeWahl(w);
             }}
-            karten={KARTEN}
+            karten={ALTE_KARTEN}
             kursSperre={kursSperre}
           />
         </SpielRahmen>
@@ -733,13 +743,13 @@ export function Golf({
             <SpielAbschnitt titel={t('golf.fun.modus')}>
               <ModusWahl modus={tischWahl.modus} onWahl={tischWahl.setzeModus} />
             </SpielAbschnitt>
-            <Bahnauswahl daten={lobby.daten} wahl={tischWahl.wahl} onWahl={tischWahl.setzeWahl} karten={KARTEN} kursSperre={kursSperre} />
+            <Bahnauswahl daten={lobby.daten} wahl={tischWahl.wahl} onWahl={tischWahl.setzeWahl} karten={ALTE_KARTEN} kursSperre={kursSperre} />
           </>
         }
         bahnanzeige={
           <>
             <ModusAnzeige modus={tischWahl.modus} />
-            <BahnauswahlAnzeige daten={lobby.daten} wahl={tischWahl.wahl} karten={KARTEN} />
+            <BahnauswahlAnzeige daten={lobby.daten} wahl={tischWahl.wahl} karten={ALTE_KARTEN} />
           </>
         }
       />

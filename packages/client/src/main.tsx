@@ -86,6 +86,9 @@ function isDevFlag(name: string): boolean {
  *
  * - /probe/golf-neu?fall=zielen|rollen|uebersicht — die Stilprobe von Golf neu:
  *   eine Bahn in der 3D-Buehne mit echter Physik (docs/GOLF-NEU-PLAN.md).
+ * - /probe/golf-neu-ui?fall=einstieg|suche|wartesaal|ladebild|kopfband|
+ *   scorekarte|abschluss|regeln — die Oberflaeche von Golf neu mit festen
+ *   Beispieldaten, ohne Server und ohne 3D-Buehne (Sichtprobe von Paket C).
  *
  * `/probe/arena-3d` (Probe B, dieselbe Szene live mit Three.js) gab es bis zum
  * 06.09.2026. Robin hat am 05.09.2026 gegen sie entschieden: Die Figuren sollen
@@ -107,6 +110,7 @@ const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
 const probeGolfNeu = istProbe('golf-neu');
+const probeGolfNeuUi = istProbe('golf-neu-ui');
 
 const devAvatar = isDevFlag('avatar');
 const devChest = isDevFlag('chest');
@@ -197,6 +201,9 @@ const ProbeTafelrundeNeu = lazy(() =>
 /* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
    `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
 const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
+const ProbeGolfNeuUi = lazy(() =>
+  import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
+);
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
@@ -208,6 +215,8 @@ const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock 
   <ProbeTafelrundeNeu />
 ) : probeGolfNeu ? (
   <ProbeGolfNeu />
+) : probeGolfNeuUi ? (
+  <ProbeGolfNeuUi />
 ) : probeBroChess ? (
   <ProbeBroChess />
 ) : probeBroBluff ? (

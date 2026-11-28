@@ -345,8 +345,16 @@ export function feldWeg(felderWeg: number, i: number): boolean {
  * Für den Ballstoß (`schildHaelt` in physik.ts) und für Teil 3: Ein
  * Störschlag, der einen Ball mit Schild trifft, fragt hier.
  */
-export function verbraucheSchild(b: { halt: Powerupart | null }): boolean {
-  if (b.halt !== 'schild') return false;
-  b.halt = null;
-  return true;
+export function verbraucheSchild(b: { halt: Powerupart | null; hand?: string | null }): boolean {
+  if (b.halt === 'schild') {
+    b.halt = null;
+    return true;
+  }
+  // Golf neu (faehigkeit.ts): An einer Bahn mit Kisten liegt der Schild in
+  // der Hand statt im Halt. An den alten Bahnen gibt es `hand` nicht.
+  if (b.hand === 'schild') {
+    b.hand = null;
+    return true;
+  }
+  return false;
 }

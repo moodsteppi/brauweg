@@ -198,3 +198,147 @@ laufen nur, wenn Robin es freigibt.
 A, B und C laufen gleichzeitig in eigenen Arbeitsbäumen vom Zweig `golf-neu`.
 D beginnt, wenn A steht. E läuft nebenher. Am Ende wird alles in `golf-neu`
 zusammengeführt, gegen `staging` geprüft und als ein Pull Request gestellt.
+
+---
+
+## 6. Schnittstelle für Bühne und Oberfläche (Paket A)
+
+**Stand: Entwurf vom 28.11.2026, abends. Die Namen stehen, die Zahlen
+können sich beim Spielen noch ändern.** Was hier steht, liest die Bühne (B)
+und die Oberfläche (C) aus dem Kern; nichts davon wird im Client
+nachgerechnet. Alles liegt unter `packages/client/src/minispiele/golf/`.
+
+### 6.1 Wann was gilt
+
+| Bahn hat | Modus | Es gilt |
+| --- | --- | --- |
+| weder `hoehen` noch `kisten` | egal | das alte Golf, Byte für Byte |
+| `hoehen` | egal | Ball mit `z`/`vz`, Hang, Stufe, Flug |
+| `kisten` | `fun` | Fähigkeiten zum Einsammeln; die gewürfelten Power-up-Felder und die alten Störschläge fallen an dieser Bahn weg |
+| `kisten` | `klassisch` | Kisten liegen nicht da, niemand hält etwas |
+
+Die Loch-Effekte des Fun-Modus (Roulette) gelten an den neuen Bahnen
+unverändert. Schwerelos halbiert dort zusätzlich die Schwerkraft.
+
+### 6.2 Der Ball (`Ball` in `physik.ts`)
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `z` | `number \| undefined` | Höhe der Ballunterseite über Bahnnull. Nur an Bahnen mit `hoehen` gesetzt, sonst `undefined` (dann ist es die 0). |
+| `vz` | `number \| undefined` | Steig- bzw. Fallgeschwindigkeit in E/s. |
+| `luft` | `boolean \| undefined` | Der Ball ist nach einer Stufe, einer Schanze oder einer Kuppe in der Luft. |
+| `flugTakte` | `number` | wie bisher: Resttakte im Sprung eines Sprungfelds. An Bahnen mit Höhe zeigt `z` dabei einen Bogen über dem Boden. |
+| `hand` | `Faehigkeit \| null \| undefined` | Was der Ball in der Hand hält (höchstens eine). `undefined` an Bahnen ohne Kisten. |
+| `halt` | wie bisher | An Bahnen mit Kisten: was für den NÄCHSTEN Schlag scharf geschaltet ist (`turbo`, `magnet`, `geist`). |
+| `wirkung` | wie bisher | Was im LAUFENDEN Schlag wirkt. |
+| `eingefroren` | `boolean \| undefined` | Der Ball steckt im Eisblock: Der nächste Schlag zählt, bewegt ihn aber nicht. |
+
+Lesehilfen (reine Funktionen, bitte diese benutzen statt der Felder):
+
+```ts
+// physik.ts
+imFlug(b: Ball): boolean                      // Sprungfeld ODER in der Luft
+ballHoehe(b: Ball, karte: Pick<Karte, 'hoehen'>): number   // z, sonst Bodenhöhe
+SCHWERKRAFT, HAFTGRENZE, MAUER_HOCH (1,0), RAND_HOCH (0,5), STUFE_ANTEIL (0,5 × Ballradius)
+
+// faehigkeit.ts
+type Faehigkeit = 'turbo' | 'magnet' | 'geist' | 'schild' | 'bombe' | 'eisblock'
+type Einsatzweise = 'scharf' | 'passiv' | 'zielen' | 'sofort'
+EINSATZWEISE: Record<Faehigkeit, Einsatzweise>
+inDerHand(b: Ball): Faehigkeit | null
+scharf(b: Ball): Faehigkeit | null            // turbo/magnet/geist, wartet auf den nächsten Schlag
+istEingefroren(b: Ball): boolean
+```
+
+`MAUER_HOCH` und `RAND_HOCH` gelten über dem Boden an der Stelle der Wand.
+Im Flug prallt ein Ball an einer Bahnmauer nur ab, wenn seine Unterseite
+tiefer ist als deren Oberkante. Der Bahnrand ist für die Physik in jeder
+Höhe zu (kein Ball verlässt die Bahn); 0,5 ist nur die gezeichnete Höhe.
+
+### 6.3 Gelände (`hoehe.ts`)
+
+```ts
+bodenhoehe(teile, x, y): number
+gefaelle(teile, x, y, ziel): [number, number]
+hatHoehe(karte): boolean
+hoehenspanne(karte): { tief, hoch }
+grundhoehe(teile, x, y): number               // nur Plateaus und Rampen, ohne Hügel
+stufenVon(karte): readonly Stufe[]            // alle Kanten, an denen die Höhe springt
+interface Stufe { seg: Segment; quer: 'x' | 'y' }   // quer = Achse, über die es hinauf/hinunter geht
+```
+
+`stufenVon` liefert achsenparallele Stücke. Wie hoch die Stufe an einer
+Stelle ist, sagt `bodenhoehe` einen Hauch links und rechts davon; an der
+Seite einer Rampe wächst sie von 0 bis zur vollen Höhe. Die Bühne kann
+daraus die Seitenwände von Plateaus und Rampen bauen.
+
+### 6.4 Kisten (`faehigkeit.ts`)
+
+```ts
+hatKisten(karte): boolean
+mitFaehigkeiten(z: Partiezustand): boolean    // Fun-Modus UND Bahn mit Kisten, in diesem Loch
+kisteDa(z: Partiezustand, i: number): boolean
+kisteRest(z: Partiezustand, i: number): number   // Takte, bis Kiste i wieder da ist; 0 = liegt da
+KISTE_R (0,7), KISTE_TAKTE (200 = 10 s)
+```
+
+Im Zustand: `z.aktuell.kistenBis?: readonly number[]` (je Kiste der Takt, ab
+dem sie wieder da ist; `z.takt >= kistenBis[i]` heißt „liegt da"). Orte:
+`karte.kisten[i]`.
+
+### 6.5 Einsetzen
+
+Einsetzen ist der vorhandene Zug **`ausloesen`** (`GolfZug.art`, Ereignis
+`'ausloesen'`); an einer Bahn mit Kisten bedeutet er „die Fähigkeit in der
+Hand einsetzen". Am Tisch: `Golfnetz.loeseAus(sitz, rx, ry, kraft)`. Im
+örtlichen Lauf: `Lauf.setzeEin(sitz, rx, ry, kraft)`. Für eine ungezielte
+Fähigkeit sind Richtung und Kraft ohne Bedeutung (`0, -1, 1`).
+
+| Fähigkeit | `EINSATZWEISE` | Was der Zug tut |
+| --- | --- | --- |
+| `turbo`, `magnet`, `geist` | `scharf` | Hand → `halt`; wirkt mit dem nächsten eigenen Schlag. Jederzeit, auch während der Ball rollt. |
+| `schild` | `passiv` | kein Zug: liegt in der Hand, bis er einen Ballstoß, eine Bombe oder einen Eisblock abwehrt. |
+| `bombe` | `zielen` | Zielstelle `kraft · 16 E` vor dem Ball (`zielstelle` in stoerschlag.ts), zündet im nächsten Takt. |
+| `eisblock` | `sofort` | trifft den Besten unter den anderen, die das Loch noch spielen (`eisblockZiel`). |
+
+```ts
+type Einsatzsperre = 'keine' | 'nichtJetzt' | 'schonScharf' | 'passiv' | 'fuehrt' | 'genutzt' | 'keinZiel'
+einsatzsperre(z, sitz): Einsatzsperre | null   // null = darf jetzt
+einsetzenErlaubt(z, sitz): boolean
+eisblockZiel(z, sitz): number                  // Sitz oder -1
+```
+
+Fairness wie bei den Störschlägen: Bombe und Eisblock zieht nur, wer nicht
+führt (im ersten Loch also niemand), höchstens eine Störung je Spieler und
+Loch, kein Treffer auf einen fertigen Ball oder einen Geist, der Schild
+wehrt ab und die Störung ist trotzdem verbraucht.
+
+### 6.6 Effektereignisse (`Effektereignis`, in `quelle.effekte`)
+
+Neu dazu (die alten bleiben):
+
+| `art` | Felder | Wann |
+| --- | --- | --- |
+| `kiste` | `sitz, kiste, x, y, faehigkeit` | Ball sammelt Kiste `kiste` ein |
+| `kisteWieder` | `kiste, x, y` | Kiste liegt wieder da |
+| `einsatz` | `sitz, faehigkeit, x, y, ziel` | Fähigkeit eingesetzt; `x, y` ist der Ort der Wirkung (Bombe: Zielstelle), `ziel` der getroffene Sitz oder -1 |
+| `eingefroren` | `sitz, von, x, y` | Ball von `sitz` steckt im Eisblock |
+| `aufgetaut` | `sitz, x, y` | der ausgefallene Schlag: das Eis bricht |
+| `landung` | `sitz, x, y, staerke` | Ball setzt nach einem Flug auf (`staerke` = Aufprall in E/s) |
+| `schild` (alt) | `sitz, x, y` | **abgewehrt**: der Schild von `sitz` hat etwas abgefangen |
+| `bombe` (alt) | `sitz, x, y` | die Bombe zündet |
+
+### 6.7 Vorschau und Sicht
+
+```ts
+// eingabe.ts — letzter Parameter neu und optional
+vorschau(zustand, sitz, rx, ry, kraft, karten, ziel, takte?, hoehen?: number[]): number[]
+```
+
+`hoehen` bekommt je Vorschaupunkt die Höhe der Ballunterseite (gleich viele
+Einträge wie `ziel.length / 2`).
+
+`GolfSicht.bahnsatz?: 'alt' | 'neu'` sagt, ob der Tisch einen neuen Kurs
+spielt. Die neuen Spielarten tragen im Modul `neu: true` und in der `config`
+`bahnsatz: 'neu'` (die Route `/api/games/golf/spielarten` reicht nur `config`
+durch, der Client liest also `config.bahnsatz`).

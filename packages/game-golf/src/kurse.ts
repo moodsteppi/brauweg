@@ -267,6 +267,80 @@ export function kursMitKennung(kennung: unknown): Kurs | undefined {
   return KURSE.find((k) => k.kennung === kennung);
 }
 
+/*
+ * Golf neu (seit dem 28.11.2026, docs/GOLF-NEU-PLAN.md): drei Themen-Kurse
+ * mit je sechs durchgestalteten Bahnen — Hoehe, Kisten, 3D-Buehne.
+ *
+ * EINE EIGENE LISTE, nicht hinten an `KURSE`: Die alte Lobby zeigt jeden
+ * Eintrag aus `KURSE` als Kachel (`lobbyDaten`), und der Vertrag
+ * `golf-kurse.test.ts` verlangt fuer jede Kurs-Bahn eine Geometrie im alten
+ * Katalog des Clients. Die neuen Kurse liegen hinter dem Schalter
+ * `?golf=neu` und duerfen ohne ihn nirgends auftauchen.
+ *
+ * Die Bahnen selbst (Geometrie) baut der Client unter
+ * `minispiele/golf/karten/neu/`; hier stehen nur die Kennungen
+ * `neu-<kurs>-<nr>-<name>` und in `NEUE_BAHNEN` (bahnen.ts) ihre Stufe.
+ * Kennt ein Client eine Kennung nicht, zeigt er „Neue Bahnen — bitte neu
+ * laden", statt eine andere Partie zu rechnen. Die Reihenfolge ist die der
+ * Kacheln: leicht zuerst.
+ */
+export const NEUE_KURSE: readonly Kurs[] = [
+  {
+    kennung: 'burghof',
+    name: 'Burghof',
+    beschreibung: 'Tor, Zugbrücke und sanfte Rampen: der Einstieg in die neuen Bahnen.',
+    bahnen: [
+      'neu-burghof-1-burgtor',
+      'neu-burghof-2-zugbruecke',
+      'neu-burghof-3-wehrgang',
+      'neu-burghof-4-burggraben',
+      'neu-burghof-5-turmtreppe',
+      'neu-burghof-6-thronsaal',
+    ],
+  },
+  {
+    kennung: 'piratenbucht',
+    name: 'Piratenbucht',
+    beschreibung: 'Sand, Wasser und ein Wrack: Wer die Planke verfehlt, wird nass.',
+    bahnen: [
+      'neu-piratenbucht-1-strand',
+      'neu-piratenbucht-2-steg',
+      'neu-piratenbucht-3-fasslager',
+      'neu-piratenbucht-4-wrack',
+      'neu-piratenbucht-5-kanonendeck',
+      'neu-piratenbucht-6-schatzinsel',
+    ],
+  },
+  {
+    kennung: 'eisberg',
+    name: 'Eisberg',
+    beschreibung: 'Glattes Eis, Schanzen und eine Gletscherspalte: nichts für kalte Füße.',
+    bahnen: [
+      'neu-eisberg-1-eisscholle',
+      'neu-eisberg-2-iglu',
+      'neu-eisberg-3-gletscherspalte',
+      'neu-eisberg-4-schanze',
+      'neu-eisberg-5-kolonie',
+      'neu-eisberg-6-gipfel',
+    ],
+  },
+];
+
+/** Einer der neuen Kurse (`NEUE_KURSE`), sonst `undefined`. */
+export function neuerKursMitKennung(kennung: unknown): Kurs | undefined {
+  return NEUE_KURSE.find((k) => k.kennung === kennung);
+}
+
+/**
+ * Spielt ein Tisch mit diesem Regelsatz einen neuen Kurs? Entscheidend ist
+ * der Kurs, nicht das Kennzeichen `bahnsatz` — das ist nur der Hinweis fuer
+ * den Einstieg, und ein Regelsatz ohne ihn spielt trotzdem die neuen Bahnen.
+ */
+export function bahnsatzVon(regeln: unknown): 'alt' | 'neu' {
+  if (typeof regeln !== 'object' || regeln === null) return 'alt';
+  return neuerKursMitKennung((regeln as { kurs?: unknown }).kurs) !== undefined ? 'neu' : 'alt';
+}
+
 /**
  * Spielart in der Tischliste fuer eine Einzelauswahl. Steht hier und nicht
  * im Client, damit Lobby und Tischliste dasselbe Wort benutzen.

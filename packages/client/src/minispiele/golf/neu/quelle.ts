@@ -39,4 +39,12 @@ export interface Buehnenquelle {
   schlage(sitz: number, rx: number, ry: number, kraft: number): boolean;
   /** Was seit dem letzten `vor` passiert ist — für Bild und Ton (eingelocht, Bande, Wasser …). */
   readonly effekte: readonly Effektereignis[];
+  /**
+   * Wie weit der laufende Takt schon vorbei ist, 0 bis 1 — derselbe Bruchteil,
+   * mit dem `ort` überblendet. Die Bühne braucht ihn für alles, was am TAKT
+   * hängt und nicht am Ball: Das Drehkreuz steht dort, wo die Physik es im
+   * nächsten Takt sieht, und dreht dazwischen weich weiter. Optional — fehlt
+   * er, zeigt die Bühne den Stand des Takts ohne Zwischenbild.
+   */
+  anteil?(): number;
 }

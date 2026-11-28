@@ -45,7 +45,17 @@
  * Nur `+ - * /` und `Math.sqrt` wie überall in Golf (docs/GOLF-PLAN.md).
  */
 
-import { fuehrerImSpiel, planRadius, sichtFrei, wegVoraus, wegZumLoch, weiteBeiTempo } from './bot';
+import {
+  fuehrerImSpiel,
+  geistReichweite,
+  geistWegFrei,
+  planRadius,
+  sichtFrei,
+  wegVoraus,
+  wegZumLoch,
+  weiteBeiTempo,
+} from './bot';
+import { einsatzsperre, inDerHand } from './faehigkeit';
 import { type Karte, abstandQuadrat, segment } from './karte';
 import { type Ball, KRAFT_MIN, type Partiezustand, TAKT_MS, physikwerte } from './physik';
 import {
@@ -124,7 +134,8 @@ const BOMBE_VORHALT = [0.6, 1.5, 2.4];
 /** Ein Führender, auf den der Bot zielt: störbar, liegt, kein Schild. */
 function zielbar(z: Partiezustand, s: number): boolean {
   const t = z.baelle[s];
-  return fuehrt(z, s) && stoerbar(t) && t.ruht && t.halt !== 'schild';
+  // `hand`: der Schild der neuen Bahnen (faehigkeit.ts) — an den alten gibt es das Feld nicht.
+  return fuehrt(z, s) && stoerbar(t) && t.ruht && t.halt !== 'schild' && t.hand !== 'schild';
 }
 
 function wegfeldArt(z: Partiezustand, karte: Karte): { kundig: boolean; ballR: number } {
@@ -387,4 +398,72 @@ export function botWartetAufStoer(z: Partiezustand, sitz: number, karte: Karte):
     if (!t.ruht || t.flugTakte > 0) return true;
   }
   return false;
+}
+
+/* --------------------------------------------------------------------------
+ * Fähigkeiten zum Einsammeln (Golf neu, faehigkeit.ts)
+ * ----------------------------------------------------------------------- */
+
+/** Ab so viel Weg zum Loch (E) schaltet ein Bot den Turbo scharf — darunter reicht ein gewöhnlicher Schlag. */
+const TURBO_AB = 16;
+
+/**
+ * Bis zu dieser Entfernung (E) zum frei liegenden Loch schaltet er den Magnet
+ * scharf. Der Magnet zieht im Umkreis von 5 E und erst im letzten Drittel
+ * der Rollstrecke (powerup.ts): Von weiter weg ist der Ball am Loch noch zu
+ * schnell, als dass er etwas davon hätte.
+ */
+const MAGNET_AB = 9;
+
+/** Scharf schalten: ein Zug ohne Ziel, und der Bot schlägt gleich danach. */
+const SCHARF = Object.freeze({ rx: 0, ry: -1, kraft: 1, stattSchlag: false });
+
+/**
+ * Setzt ein Bot die Fähigkeit in seiner Hand JETZT ein? Gefragt aus
+ * `botsEntscheiden`, wenn er am Schlag ist. `null` heißt: nein (noch nicht).
+ *
+ *   - **Turbo**, wenn der Weg zum Loch lang ist; **Magnet**, wenn das Loch
+ *     nah und frei liegt; **Geist**, wenn es verbaut ist, aber gerade durch
+ *     die Mauern in Reichweite. Scharf geschaltet plant `botEntscheidung`
+ *     im selben Takt damit (`stattSchlag: false`).
+ *   - **Bombe** auf die Stelle, die die Führenden am weitesten vom Loch
+ *     wegstößt (`besteBombe`, dieselbe Wahl wie bei den Störschlägen).
+ *   - **Eisblock**, sobald er jemanden trifft.
+ *   - Der **Schild** wirkt von selbst; für ihn gibt es nichts zu tun.
+ *
+ * Nur, was `einsatzsperre` erlaubt: Sonst fragte der Bot jeden Takt wieder
+ * und käme nie zum Schlagen. Ohne Zufall wie die Störschläge.
+ */
+export function botFaehigkeit(
+  z: Partiezustand,
+  sitz: number,
+  karte: Karte,
+): { rx: number; ry: number; kraft: number; stattSchlag: boolean } | null {
+  const b = z.baelle[sitz];
+  const art = inDerHand(b);
+  if (art === null || einsatzsperre(z, sitz) !== null) return null;
+  const lochX = karte.loch[0];
+  const lochY = karte.loch[1];
+  const zumLoch = betrag(lochX - b.x, lochY - b.y);
+  const w = wegfeldArt(z, karte);
+  if (art === 'turbo') {
+    const weg = wegZumLoch(karte, w.kundig, w.ballR, b.x, b.y);
+    return (weg < 0 ? zumLoch : weg) >= TURBO_AB ? SCHARF : null;
+  }
+  if (art === 'magnet') {
+    return zumLoch < MAGNET_AB && sichtFrei(karte, b.x, b.y, lochX, lochY, null, w.ballR) ? SCHARF : null;
+  }
+  if (art === 'geist') {
+    if (zumLoch >= geistReichweite() || sichtFrei(karte, b.x, b.y, lochX, lochY, null, w.ballR)) return null;
+    return geistWegFrei(karte, b.x, b.y, lochX, lochY, w.ballR) ? SCHARF : null;
+  }
+  if (art === 'bombe') {
+    if (!fuehrerImSpiel(z, sitz)) return null;
+    const stelle = besteBombe(z, sitz, karte, zumLoch < LETZTE_CHANCE ? BOMBE_LETZTE : BOMBE_SCHWELLE);
+    if (stelle === null) return null;
+    const zug = zugAuf(b, stelle.x, stelle.y);
+    return { rx: zug.rx, ry: zug.ry, kraft: zug.kraft, stattSchlag: true };
+  }
+  if (art === 'eisblock') return { rx: 0, ry: -1, kraft: 1, stattSchlag: true };
+  return null;
 }

@@ -187,7 +187,8 @@ export function darfStoerAufnehmen(z: Partiezustand, sitz: number): boolean {
  * (eingelocht, Limit, ausgestiegen), nicht als Geist, nicht im Flug.
  */
 export function stoerbar(b: Ball): boolean {
-  return b.dabei && !b.eingelocht && b.fertigTakt === -1 && b.geschlagen && b.flugTakte === 0;
+  // `luft`: Golf neu, ein Ball im Flug nach Stufe oder Schanze — an den alten Bahnen nie gesetzt.
+  return b.dabei && !b.eingelocht && b.fertigTakt === -1 && b.geschlagen && b.flugTakte === 0 && b.luft !== true;
 }
 
 /**
