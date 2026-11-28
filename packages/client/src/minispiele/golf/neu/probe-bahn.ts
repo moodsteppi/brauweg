@@ -78,9 +78,7 @@ export const BURGTOR_KULISSE: Kulisse = {
     { modell: 'baum', x: 15.6, y: -4.4, hoehe: 5.2, dreh: 200 },
     // Westen
     { modell: 'fachwerkhaus', x: -7.6, y: 4.2, hoehe: 6, dreh: 80 },
-    // Der Marktstand ist als Modell misslungen (offenes Gestell); bis die
-    // neue Fassung da ist, steht an seiner Stelle das Turnierzelt.
-    { modell: 'zelt', x: -5.8, y: 10.8, hoehe: 3.8, dreh: 90 },
+    { modell: 'marktstand', x: -5.4, y: 10.8, hoehe: 3.2, dreh: 90 },
     { modell: 'kisten', x: -4.2, y: 7.9, hoehe: 1.2, dreh: 90 },
     { modell: 'faesser', x: -4.4, y: 14.4, hoehe: 1.5, dreh: 30 },
     { modell: 'baum', x: -8, y: 17.5, hoehe: 5.6, dreh: 120 },
@@ -100,6 +98,7 @@ export const BURGTOR_KULISSE: Kulisse = {
     { modell: 'busch', x: 14.8, y: 12.6, hoehe: 1.1, dreh: 200 },
     { modell: 'faesser', x: 15.2, y: 19, hoehe: 1.4, dreh: -140 },
     { modell: 'kisten', x: 15.4, y: 16.4, hoehe: 1.1, dreh: -90 },
+    { modell: 'zelt', x: 19.2, y: 21.4, hoehe: 4, dreh: -115 },
     // Bänke mit der Sitzfläche zur Bahn; ihre Rückseite ist als Modell unsauber und bleibt abgewandt.
     { modell: 'bank', x: 15.6, y: 14.2, hoehe: 1.25, dreh: -90 },
     { modell: 'bank', x: -4, y: 16.1, hoehe: 1.25, dreh: 90 },
