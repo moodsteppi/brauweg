@@ -59,6 +59,7 @@ export function Bank({
       className={stil.bank}
       aria-label={tz('bank.titel')}
       data-bild={brett['data-bild']}
+      data-ende={ende ? '' : undefined}
       style={{ '--bankplaetze': plaetze + (ende ? 1 : 0), ...brett.style } as React.CSSProperties}
     >
       {Array.from({ length: plaetze }, (_, platz) => {

@@ -3735,3 +3735,14 @@
   line-height: 1;
   color: #fff;
 }
+
+/*
+ * Mit Bereit-Haken am Ende endet das Brett VOR dem Knopf (Robin, 28.11.2026:
+ * „Bank kann dadurch etwas kuerzer auch in der Anzeige und endet vor dem
+ * Button"). Abgezogen werden die letzte Spalte, ihr Abstand und der rechte
+ * Innenrand: Spalten sind (Breite - 2 x 10 px Rand - 8 x 2 px Abstand) / 9.
+ */
+.bank[data-ende]::before,
+.bank[data-bild][data-ende]::before {
+  right: calc((100% - 36px) / 9 + 12px);
+}
