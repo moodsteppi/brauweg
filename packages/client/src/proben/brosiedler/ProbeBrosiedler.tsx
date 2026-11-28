@@ -33,13 +33,7 @@ import {
 } from './insel/karte';
 import stil from './brosiedler.module.css';
 
-// VORLAEUFIG: per glob, solange die Datei noch entsteht.
-const wirtschaftsDatei = import.meta.glob<{ ProbeWirtschaft: () => React.JSX.Element }>('./wirtschaft/ProbeWirtschaft.tsx');
-const ProbeWirtschaft = lazy(async () => {
-  const laden = Object.values(wirtschaftsDatei)[0];
-  if (!laden) return { default: () => <p className={stil.leise}>Die Wirtschafts-Probe entsteht noch.</p> };
-  return laden().then((m) => ({ default: m.ProbeWirtschaft }));
-});
+const ProbeWirtschaft = lazy(() => import('./wirtschaft/ProbeWirtschaft').then((m) => ({ default: m.ProbeWirtschaft })));
 
 type Fall = 'insel' | 'gebaeude' | 'wirtschaft' | 'bilder';
 const FAELLE: [Fall, string][] = [
