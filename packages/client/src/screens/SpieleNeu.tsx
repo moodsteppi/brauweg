@@ -456,7 +456,8 @@ export function SpieleNeu({
   const registerChips = [
     { id: 'alle', titel: t('spielwahl.alle') },
     ...(deine.favoriten.length > 0 ? [{ id: 'favoriten', titel: t('spielwahl.deine.favoriten') }] : []),
-    ...(deine.zuletzt.length > 0 ? [{ id: 'zuletzt', titel: t('spielwahl.deine.zuletzt') }] : []),
+    // Im Register kurz („Zuletzt"), die Überschrift darunter bleibt lang (Robin, 28.11.2026).
+    ...(deine.zuletzt.length > 0 ? [{ id: 'zuletzt', titel: t('spielwahl.chip.zuletzt') }] : []),
     ...chips,
   ];
   // Verschwindet das gewählte Register (letzter Favorit entfernt), gilt wieder „Alle".
@@ -469,26 +470,30 @@ export function SpieleNeu({
       </header>
 
       {abstimmFehler && <p role="alert" className="hb-text">{abstimmFehler}</p>}
-      <div className="hb-spiele-rolle">
-        <div className="hb-chips kategorie-register hb-chips-klebend" role="tablist" aria-label={t('spielwahl.kategorien')}>
-          {registerChips.map((k) => (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === k.id}
-              key={k.id}
-              className={`hb-chip${filter === k.id ? ' is-an' : ''}`}
-              onClick={() => {
-                setFilter(k.id);
-                if (k.id === 'bald') setBaldOffen(true);
-              }}
-            >
-              <KategorieZeichen id={k.id} />
-              {k.id === 'denken' ? t('spielwahl.chip.denken') : k.titel}
-            </button>
-          ))}
-        </div>
+      {/* Die Register stehen seit dem 28.11.2026 wie in der Sammlung VOR der
+          Rolle: fest oben, ohne eigenen dunklen Grund (Robin: „da ist ja ein
+          Hintergrund"). Vorher klebten sie in der Rolle und brauchten den
+          Balken, damit die Kacheln nicht durchschienen. */}
+      <div className="hb-chips kategorie-register" role="tablist" aria-label={t('spielwahl.kategorien')}>
+        {registerChips.map((k) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === k.id}
+            key={k.id}
+            className={`hb-chip${filter === k.id ? ' is-an' : ''}`}
+            onClick={() => {
+              setFilter(k.id);
+              if (k.id === 'bald') setBaldOffen(true);
+            }}
+          >
+            <KategorieZeichen id={k.id} />
+            {k.id === 'denken' ? t('spielwahl.chip.denken') : k.titel}
+          </button>
+        ))}
+      </div>
 
+      <div className="hb-spiele-rolle">
         {/* Favoriten und „Zuletzt gespielt" stehen seit dem 28.11.2026 abends
             UNTER den Registern, als erste Reihen von „Alle" und im selben
             Kachelstil wie die Kategorien (Robin: vorher ein eigener Kasten
