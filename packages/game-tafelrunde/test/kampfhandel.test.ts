@@ -147,6 +147,8 @@ describe('Handeln im Kampf: was geht', () => {
     const nachher = fuehreAus(p, 0, { typ: 'kaufen', platz: 0 });
     const knappen = nachher.heere[0]!.bank.filter((k) => k?.id === 'schildknappe');
     assert.deepEqual(knappen, [{ id: 'schildknappe', stufe: 2 }]);
+    // Robin, 28.11.2026: Verschmelzen auf Stufe 2 bringt 1 Gold zurueck.
+    assert.equal(nachher.heere[0]!.gold, p.heere[0]!.gold - einheit('schildknappe').preis + 1);
     assert.deepEqual(nachher.heere[0]!.brett, p.heere[0]!.brett);
     assert.equal(imUmlauf(nachher, 'schildknappe'), imUmlauf(p, 'schildknappe'));
   });

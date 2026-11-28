@@ -29,6 +29,7 @@ import {
   einheit,
   einheitenMitKosten,
   erloes,
+  verschmelzBonus,
   istEinheitId,
   kartenZahl,
 } from './katalog.js';
@@ -389,10 +390,14 @@ interface Fundstelle {
 export function verschmelze(
   brett: readonly (Kaempfer | null)[],
   bank: readonly (Kaempfer | null)[],
-): { brett: (Kaempfer | null)[]; bank: (Kaempfer | null)[]; verschmolzen: number } {
+): { brett: (Kaempfer | null)[]; bank: (Kaempfer | null)[]; verschmolzen: number; bonus: number } {
   const neuesBrett = [...brett];
   const neueBank = [...bank];
   let verschmolzen = 0;
+  // Das Gold fuer die Verschmelzungen (`verschmelzBonus`). Hier gezaehlt und
+  // nicht beim Aufrufer: Nur diese Schleife weiss, auf welche Stufe jede
+  // einzelne Verschmelzung einer Kette ging.
+  let bonus = 0;
 
   const holen = (o: Fundstelle) =>
     o.bereich === 'brett' ? neuesBrett[o.platz] : neueBank[o.platz];
@@ -431,11 +436,13 @@ export function verschmelze(
     const alt = holen(stellen[0]!)!;
     const ziel = stellen.find((s) => s.bereich === 'brett') ?? stellen[0]!;
     for (const stelle of stellen) setzen(stelle, null);
-    setzen(ziel, { id: alt.id, stufe: (alt.stufe + 1) as Stufe });
+    const neueStufe = (alt.stufe + 1) as Stufe;
+    setzen(ziel, { id: alt.id, stufe: neueStufe });
     verschmolzen++;
+    bonus += verschmelzBonus(neueStufe);
   }
 
-  return { brett: neuesBrett, bank: neueBank, verschmolzen };
+  return { brett: neuesBrett, bank: neueBank, verschmolzen, bonus };
 }
 
 // ---------------------------------------------------------------------------
@@ -665,13 +672,16 @@ function rechneKauf(heer: Heer, plaetze: number, id: EinheitId, imKampf = false)
    * dem Feld kaempft, bleibt stehen, wo sie ist; das Paar mit ihr fuegt
    * `naechsteRunde` nach dem Kampf zusammen (Robin: "nach dem Kampf").
    */
-  const { brett, bank } = imKampf
-    ? { brett: heer.brett, bank: verschmelze(heer.brett.map(() => null), bankRoh).bank }
+  const { brett, bank, bonus } = imKampf
+    ? (() => {
+        const nurBank = verschmelze(heer.brett.map(() => null), bankRoh);
+        return { brett: heer.brett, bank: nurBank.bank, bonus: nurBank.bonus };
+      })()
     : verschmelze(heer.brett, bankRoh);
   const angepasst = passeBankAn(bank, plaetze);
   if (angepasst === null) return null;
 
-  return { ...heer, gold: heer.gold - kosten, brett: [...brett], bank: angepasst };
+  return { ...heer, gold: heer.gold - kosten + bonus, brett: [...brett], bank: angepasst };
 }
 
 /**
@@ -1203,12 +1213,14 @@ function naechsteRunde(partie: TafelrundePartie): TafelrundePartie {
     // Was im Kampf gekauft wurde und mit einer kaempfenden Kopie ein Paar
     // ergibt, verschmilzt jetzt (siehe `rechneKauf`). Ohne Paar aendert das
     // nichts.
-    const { brett, bank } = verschmelze(heer.brett, heer.bank);
+    const { brett, bank, bonus } = verschmelze(heer.brett, heer.bank);
     heere[sitz] = {
       ...heer,
       brett,
       bank,
-      gold: heer.gold + einkommen(heer, partie.regeln),
+      // Einkommen aus dem Stand VOR dem Verschmelzen, wie bisher: Es haengt
+      // am Gold, nicht am Brett. Der Bonus kommt obendrauf.
+      gold: heer.gold + einkommen(heer, partie.regeln) + bonus,
       // Die Feldplaetze folgen der Runde (regeln.ts, `levelFuerRunde`).
       level: levelFuerRunde(partie.runde + 1),
       bereit: false,
