@@ -44,12 +44,12 @@ describe('abspielen (TafelrundeNeu)', () => {
     let stand = spieleBisNeu(anfangsstandNeu(b), b, 0);
     expect(stand.figuren[0]!.blick).toBeNull();
     stand = spieleBisNeu(stand, b, 100);
-    expect(stand.figuren[0]!.blick).toEqual({ von: 40, nach: 33 });
+    expect(stand.figuren[0]!.blick).toEqual({ von: 40, nach: 33, ab: 100 });
     stand = spieleBisNeu(stand, b, 200);
-    expect(stand.figuren[1]!.blick).toEqual({ von: 5, nach: 33 });
+    expect(stand.figuren[1]!.blick).toEqual({ von: 5, nach: 33, ab: 200 });
     // Der Brand nennt das Ziel selbst als `wer` — er dreht niemanden.
     stand = spieleBisNeu(stand, b, 300);
-    expect(stand.figuren[0]!.blick).toEqual({ von: 40, nach: 33 });
+    expect(stand.figuren[0]!.blick).toEqual({ von: 40, nach: 33, ab: 100 });
   });
 
   it('fuehrt das Mana beider Beteiligten aus dem Treffer und leert es beim Wirken', () => {

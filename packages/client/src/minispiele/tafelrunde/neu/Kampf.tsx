@@ -45,6 +45,8 @@ import {
 import type { Schauplatz } from '../../../figuren3d/grafik-neu';
 import { Arenabild, Raster } from './Feld';
 import { Effektbild, Figur, RolleZeichen, Sterne, uiHintergrund } from './grafik';
+import { Geschossbild, type Punkt, geschosseIm } from './Geschosse';
+import { useZoom } from './zoom';
 import stil from './neu.module.css';
 
 /** Wie lange nach dem letzten Ereignis die Uhr noch laeuft (Ausblenden, Effekte). */
@@ -174,6 +176,7 @@ export function Kampf({
     () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const blaetter = useRef(new Map<number, HTMLImageElement>());
+  const zoom = useZoom();
   const quelle = useRef(bericht);
   quelle.current = bericht;
   const nullpunkt = useRef<number | null>(null);
@@ -241,6 +244,17 @@ export function Kampf({
   const oben: Seite = unten === 0 ? 1 : 0;
   // Die Seitennamen auf Wimpeln: oben der Gegner rot, unten die eigene Seite
   // blau. Ohne Bild bleibt der Name als farbige Schrift (Stylesheet).
+  /* Die Mitte einer Figur in Prozent der Arena — Start und Ziel der Geschosse. */
+  const mitteVon = (id: number): Punkt | null => {
+    const f = anzeige.stand.figuren.find((x) => x.id === id);
+    if (!f) return null;
+    const p = gezeichneterPlatz(f.platz, felder, gedreht);
+    const lage = wabenLage(mass, Math.floor(p / brettSpalten), p % brettSpalten);
+    return { x: lage.links + mass.wabenBreite / 2, y: lage.oben + mass.wabenHoehe / 2 };
+  };
+  const geschosse = ruhig
+    ? []
+    : geschosseIm(bericht, anzeige.stand.figuren, katalog, anzeige.zeitMs, ZEICHENTAKT_MS);
   const wimpelOben = uiHintergrund('wimpel', '--tn-wimpel');
   const wimpelUnten = uiHintergrund('wimpel-blau', '--tn-wimpel');
 
@@ -255,14 +269,20 @@ export function Kampf({
         <strong {...wimpelOben}>{beschriftung(oben)}</strong>
         <span>{tz('kampf.stehen', { stehen: stehende(oben), gesamt: gesamt(oben) })}</span>
       </p>
-      <div className={stil.arenaRahmen}>
-        <div className={stil.arena} style={{ '--verhaeltnis': mass.seitenverhaeltnis } as React.CSSProperties}>
+      {/* Der Rahmen faengt die Finger fuers Zoomen und Verschieben (zoom.ts),
+          die Arena darin wird verschoben und vergroessert. */}
+      <div className={stil.arenaRahmen} data-gezoomt={zoom.stand.skala > 1 ? '' : undefined} {...zoom.rufe}>
+        <div
+          ref={zoom.arena}
+          className={stil.arena}
+          style={{ '--verhaeltnis': mass.seitenverhaeltnis, ...zoom.stil } as React.CSSProperties}
+        >
           {schauplatz && <Arenabild schauplatz={schauplatz} art="ganz" />}
           {/* Das Raster nur als Hauch: Im Kampf ist es Orientierung, nicht Bedienung. */}
           <Raster reihen={arenaReihen} spalten={brettSpalten} klasse={stil.arenaRaster} />
           {anzeige.stand.figuren.map((f) => (
             <Kampffigur
-              blicktLinks={blicktLinks(f.blick, (platz) => {
+              blicktLinks={blicktLinks(f.blick, anzeige.zeitMs, (platz) => {
                 const p = gezeichneterPlatz(platz, felder, gedreht);
                 return wabenLage(mass, Math.floor(p / brettSpalten), p % brettSpalten).links;
               })}
@@ -284,6 +304,21 @@ export function Kampf({
               }}
             />
           ))}
+          {geschosse.map((g) => {
+            const von = mitteVon(g.wer);
+            const nach = mitteVon(g.ziel);
+            if (!von || !nach) return null;
+            return (
+              <Geschossbild
+                key={`${schluessel}:${g.nr}`}
+                geschoss={g}
+                von={von}
+                nach={nach}
+                zeitMs={anzeige.zeitMs}
+                verhaeltnis={mass.seitenverhaeltnis}
+              />
+            );
+          })}
         </div>
       </div>
       <p className={stil.kampfSeite} data-lage="unten">
@@ -302,16 +337,26 @@ export function Kampf({
 }
 
 /**
+ * Wie lange eine Figur zur Seite schaut, nachdem sie gelaufen ist oder
+ * geschlagen hat. Danach wieder nach vorn — sonst blieb sie nach dem ersten
+ * Schritt fuer den Rest des Kampfs seitlich stehen (Robin, 28.11.2026). Gut
+ * ein Schritt lang: lang genug, dass man den Schlag zur Seite sieht, kurz
+ * genug, dass die Arena nicht voller Seitenansichten steht.
+ */
+export const BLICK_MS = 900;
+
+/**
  * Schaut die Figur nach links? Aus ihrem letzten Blick (`FigurNeu.blick`),
  * gemessen an der GEZEICHNETEN Lage — bei gedrehter Arena ist links und rechts
- * vertauscht. null: kein Blick bisher oder senkrecht (gleiche Spalte), dann
- * bleibt die Grundrichtung der Seite.
+ * vertauscht. null: kein frischer Blick oder senkrecht (gleiche Spalte), dann
+ * schaut sie nach vorn (ungespiegelt, wie die Bildfolgen gerendert sind).
  */
 function blicktLinks(
   blick: FigurNeu['blick'],
+  zeitMs: number,
   links: (platz: number) => number,
 ): boolean | null {
-  if (!blick) return null;
+  if (!blick || zeitMs - blick.ab > BLICK_MS) return null;
   const dx = links(blick.nach) - links(blick.von);
   if (Math.abs(dx) < 0.01) return null;
   return dx < 0;
@@ -332,7 +377,7 @@ function Kampffigur({
   effekte,
   gib,
 }: {
-  /** Siehe `blicktLinks`; null heisst Grundrichtung (unten rechts, oben links). */
+  /** Siehe `blicktLinks`; null heisst nach vorn, fuer beide Seiten gleich. */
   blicktLinks: boolean | null;
   f: FigurNeu;
   einheit: Einheit | undefined;
@@ -383,7 +428,7 @@ function Kampffigur({
           {mana !== null && <Manabalken anteil={mana} voll={mana >= 1} />}
         </span>
       )}
-      {einheit && <Figur einheit={einheit} klasse={stil.arenaFigur} spiegeln={links ?? seite === 'oben'} gib={gib} />}
+      {einheit && <Figur einheit={einheit} klasse={stil.arenaFigur} spiegeln={links ?? false} gib={gib} />}
       {einheit && !f.tot && <RolleZeichen rolle={einheit.rolle} klasse={stil.sockel} />}
       {effekte.map((x) => (
         <Effektbild key={x.schluessel} name={x.name} wirker={x.wirker} />
