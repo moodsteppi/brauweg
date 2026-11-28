@@ -46,7 +46,6 @@ import {
   Kurzname,
   MarkeZeichen,
   Muenze,
-  RolleZeichen,
   kostenStufe,
   preisVon,
   uiHintergrund,
@@ -135,9 +134,9 @@ export function Portraetkarte({
           <Kartenbild einheit={einheit} />
         </span>
         <Kartenrahmen kosten={einheit.kosten} />
-        <span className={stil.karteRolle}>
-          <RolleZeichen rolle={einheit.rolle} />
-        </span>
+        {/* Kein Rollenzeichen mehr oben auf der Karte (Robin, 28.11.2026:
+            „Shop verwirrt es"). Die Rolle steht im Blatt hinter dem i, und
+            beim Ziehen aufs Feld zeigt die Reichweite, was die Truppe kann. */}
         <span className={stil.karteMarken}>
           {einheit.marken.map((m) => (
             <span key={m} data-trifft={trifft(m, einheit.id) ? '' : undefined}>

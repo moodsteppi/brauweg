@@ -885,14 +885,29 @@ export function gesamtkosten(id: EinheitId, stufe: Stufe): number {
 }
 
 /**
- * Was ein Verkauf einbringt (Robin, 27.11.2026): Eine einfache Einheit bringt
- * einen Gold weniger zurueck, als sie gekostet hat; eine verschmolzene den
- * vollen Preis aller darin steckenden Kopien. Der Abschlag macht Kaufen und
- * Verkaufen zum Auswuerfeln unrentabel, das Aufraeumen nach dem Verschmelzen
- * kostet dagegen nichts.
+ * Was ein Verkauf einbringt: auf JEDER Stufe einen Gold weniger als alle
+ * darin steckenden Kopien gekostet haben — eine Stufe-2-Einheit fuer 2 Gold
+ * bringt 3 (Robin, 28.11.2026).
+ *
+ * Bis dahin (Robin, 27.11.2026) gab eine verschmolzene Einheit den vollen
+ * Preis zurueck, damit das Aufraeumen nach dem Verschmelzen nichts kostet.
+ * Das erledigt jetzt `verschmelzBonus`: Wer verschmilzt, bekommt sein Gold
+ * schon beim Verschmelzen, nicht erst beim Verkauf. Der Abschlag gilt
+ * deshalb ueberall gleich und macht Kaufen und Verkaufen zum Auswuerfeln
+ * weiter unrentabel.
  */
 export function erloes(id: EinheitId, stufe: Stufe): number {
-  return stufe === 1 ? einheit(id).preis - 1 : gesamtkosten(id, stufe);
+  return gesamtkosten(id, stufe) - 1;
+}
+
+/**
+ * Gold, das ein Verschmelzen auf diese Stufe einbringt (Robin, 28.11.2026):
+ * 1 fuer Stufe 2, 2 fuer Stufe 3. Gehaltene Paare sollen sich lohnen, nicht
+ * nur staerkere Figuren bringen; im Gegenzug bringt der Verkauf einer
+ * verschmolzenen Einheit einen Gold weniger (`erloes`).
+ */
+export function verschmelzBonus(neueStufe: Stufe): number {
+  return neueStufe - 1;
 }
 
 /**

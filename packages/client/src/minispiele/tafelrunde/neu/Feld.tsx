@@ -22,7 +22,16 @@
 import { feldBild, type Schauplatz } from '../../../figuren3d/grafik-neu';
 import type { Einheit } from '../sicht';
 import { einheitName, rollenName, tz } from '../text';
-import { type Kaempfer, type Ort, gleicherOrt, ortSchluessel, platzVon, rastermass, wabenLage } from '../zuege';
+import {
+  type Kaempfer,
+  type Ort,
+  gleicherOrt,
+  ortSchluessel,
+  platzVon,
+  rastermass,
+  reichweiteFelder,
+  wabenLage,
+} from '../zuege';
 import type { Zeigerrufe } from '../ziehen';
 import { Figur, RolleZeichen, Sterne } from './grafik';
 import stil from './neu.module.css';
@@ -211,6 +220,60 @@ export function Raster({ reihen, spalten, klasse }: { reihen: number; spalten: n
   );
 }
 
+/**
+ * Die Angriffsreichweite als leuchtende Waben, auch UEBER dem Brett (Mitte
+ * und Gegnerhaelfte der Arena) — `reichweiteFelder`. Dieselbe Zeichnung wie
+ * `Raster`, nur mit negativen Reihen; die Leinwand laesst sie ueberstehen.
+ */
+function Reichweite({
+  reihen,
+  spalten,
+  bereich,
+}: {
+  reihen: number;
+  spalten: number;
+  bereich: Reichweitenwahl;
+}): React.JSX.Element {
+  const mass = rastermass(reihen, spalten);
+  const b = mass.wabenBreite;
+  const h = mass.wabenHoehe;
+  return (
+    <svg className={stil.reichweite} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {reichweiteFelder(reihen, spalten, bereich.ueber, bereich.platz, bereich.weite).map(({ reihe, spalte }) => {
+        // Nicht `wabenLage`: Deren Versatz liest `reihe % 2 === 1`, und das
+        // ist fuer negative Reihen -1.
+        const x = (spalte + ((reihe % 2) + 2) % 2 * 0.5) * b;
+        const y = reihe * 0.75 * h;
+        const punkte = [
+          [x + b / 2, y],
+          [x + b, y + h / 4],
+          [x + b, y + (3 * h) / 4],
+          [x + b / 2, y + h],
+          [x, y + (3 * h) / 4],
+          [x, y + h / 4],
+        ]
+          .map(([px, py]) => `${px!.toFixed(2)},${py!.toFixed(2)}`)
+          .join(' ');
+        return (
+          <polygon
+            key={`${reihe}:${spalte}`}
+            points={punkte}
+            data-gegnerseite={reihe < 0 ? '' : undefined}
+            vectorEffect="non-scaling-stroke"
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Von welchem Brettplatz aus wie weit — und wie viele Arenareihen ueber dem Brett liegen. */
+export interface Reichweitenwahl {
+  readonly platz: number;
+  readonly weite: number;
+  readonly ueber: number;
+}
+
 /** Ein Brett (eigenes oder fremdes) als Hex-Raster mit Einheiten. */
 export function Hexbrett({
   reihen,
@@ -229,6 +292,7 @@ export function Hexbrett({
   onNachsehen,
   marke,
   beschriftung,
+  reichweite,
 }: {
   reihen: number;
   spalten: number;
@@ -248,6 +312,8 @@ export function Hexbrett({
   /** Die angetippte Marke — ihre Traeger bekommen den Farbring. */
   marke: string | null;
   beschriftung: string;
+  /** Beim Ziehen: die Angriffsreichweite der gezogenen Einheit von diesem Platz aus. */
+  reichweite?: Reichweitenwahl | null;
 }): React.JSX.Element {
   const mass = rastermass(reihen, spalten);
   const anzahl = reihen * spalten;
@@ -260,6 +326,7 @@ export function Hexbrett({
       aria-label={beschriftung}
     >
       <Raster reihen={reihen} spalten={spalten} />
+      {reichweite && <Reichweite reihen={reihen} spalten={spalten} bereich={reichweite} />}
       {Array.from({ length: anzahl }, (_, i) => {
         const platz = platzVon(i, reihen, spalten, gespiegelt === true);
         const lage = wabenLage(mass, Math.floor(i / spalten), i % spalten);
@@ -334,7 +401,8 @@ export function Hexbrett({
               ring={ring}
               gewaehlt={gleicherOrt(gewaehlt, ort)}
               versteckt={gleicherOrt(ziehtVon, ort)}
-              spiegeln={gespiegelt}
+              /* Auch das fremde Brett schaut nach vorn, nicht gespiegelt zur
+                 Seite (Robin, 28.11.2026: „standardmaessig nach vorne"). */
             />
           </div>
         );
