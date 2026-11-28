@@ -16,7 +16,7 @@
 import { Suspense, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import type { Group, Texture } from 'three';
+import { type Group, Mesh } from 'three';
 
 import { BALL_R } from '../physik';
 import type { Zielwissen } from './Buehne';
@@ -43,18 +43,22 @@ const SCHWUNG_MS = 260;
 function Koerper(): React.JSX.Element {
   const { scene } = useGLTF(MODELL);
   // Eine eigene Kopie der Szene: Dasselbe Objekt hängt sonst nur an einer Stelle.
-  const figur = useMemo(() => scene.clone(true), [scene]);
+  const figur = useMemo(() => {
+    const kopie = scene.clone(true);
+    kopie.traverse((o) => {
+      if (o instanceof Mesh) o.castShadow = true;
+    });
+    return kopie;
+  }, [scene]);
   return <primitive object={figur} scale={GROESSE} />;
 }
 
 export function GolfPinguin({
   ziel,
   farbe,
-  fleck,
 }: {
   ziel: React.MutableRefObject<Zielwissen>;
   farbe: string;
-  fleck: Texture;
 }): React.JSX.Element {
   const dreh = useRef<Group>(null);
   const leib = useRef<Group>(null);
@@ -89,17 +93,13 @@ export function GolfPinguin({
   return (
     <group ref={dreh}>
       <group position={[0, 0, -ABSTAND]}>
-        <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
-          <planeGeometry args={[1.7, 1.7]} />
-          <meshBasicMaterial map={fleck} transparent depthWrite={false} />
-        </mesh>
         <group ref={leib}>
           <Suspense fallback={null}>
             <Koerper />
           </Suspense>
           {/* Schiebermütze in Spielerfarbe: flache Kappe mit Schirm nach vorn. */}
           <group position={[0, GROESSE * 0.99, 0.02]} rotation-x={-0.12}>
-            <mesh scale={[1, 0.34, 1.08]}>
+            <mesh scale={[1, 0.34, 1.08]} castShadow>
               <sphereGeometry args={[0.44, 20, 14]} />
               <meshStandardMaterial color={farbe} roughness={0.85} />
             </mesh>
@@ -117,7 +117,7 @@ export function GolfPinguin({
             Geschwungen wird die äußere Gruppe, die Neigung steckt in der inneren. */}
         <group ref={schlaeger} position={[-HINTER_BALL, GRIFF_H, ABSTAND - GRIFF_VOR]}>
           <group rotation-x={-Math.asin(GRIFF_VOR / SCHAFT)}>
-            <mesh position={[0, -SCHAFT / 2, 0]}>
+            <mesh position={[0, -SCHAFT / 2, 0]} castShadow>
               <cylinderGeometry args={[0.03, 0.03, SCHAFT, 8]} />
               <meshStandardMaterial color="#d9d4c7" roughness={0.4} metalness={0.4} />
             </mesh>

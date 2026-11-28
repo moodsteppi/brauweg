@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pruefeKarte, pruefeKarteMitBot } from '../karten-pruefen';
 import { TAKT_MS } from '../physik';
 import { Lauf } from './lauf';
-import { BURGTOR, BURGTOR_SCHMUCK } from './probe-bahn';
+import { BURGTOR, BURGTOR_KULISSE } from './probe-bahn';
 
 describe('Bahn der Stilprobe: Das Burgtor', () => {
   it('besteht die Bahnprüfung', () => {
@@ -14,10 +14,16 @@ describe('Bahn der Stilprobe: Das Burgtor', () => {
     expect(pruefeKarteMitBot(BURGTOR)).toEqual([]);
   });
 
-  it('hat keinen Schmuck auf der Spielfläche', () => {
-    for (const b of BURGTOR_SCHMUCK.bilder) {
-      const drin = b.x > 0 && b.x < BURGTOR.breite && b.y > 0 && b.y < BURGTOR.hoehe;
-      expect(drin, `${b.bild} bei ${b.x}/${b.y}`).toBe(false);
+  it('hat keine Kulisse auf der Spielfläche', () => {
+    const alle = [
+      ...BURGTOR_KULISSE.teile.map((t) => ({ was: t.modell, x: t.x, y: t.y })),
+      ...BURGTOR_KULISSE.zuschauer.map((z) => ({ was: 'zuschauer', x: z.x, y: z.y })),
+      ...BURGTOR_KULISSE.fahnen.map((f) => ({ was: 'fahne', x: f.x, y: f.y })),
+    ];
+    for (const b of alle) {
+      // Ein Meter Luft zur Bande, damit nichts in die Bahn ragt.
+      const drin = b.x > -1 && b.x < BURGTOR.breite + 1 && b.y > -1 && b.y < BURGTOR.hoehe + 1;
+      expect(drin, `${b.was} bei ${b.x}/${b.y}`).toBe(false);
     }
   });
 });

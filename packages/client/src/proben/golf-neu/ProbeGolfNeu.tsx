@@ -21,7 +21,7 @@ import { Buehne, type Zielwissen } from '../../minispiele/golf/neu/Buehne';
 import { istSchlag, winkelZum, zielAus } from '../../minispiele/golf/neu/kamera3d';
 import { Lauf } from '../../minispiele/golf/neu/lauf';
 import stil from '../../minispiele/golf/neu/neu.module.css';
-import { BURGTOR, BURGTOR_SCHMUCK } from '../../minispiele/golf/neu/probe-bahn';
+import { BURGTOR, BURGTOR_KULISSE, BURGTOR_TUERME } from '../../minispiele/golf/neu/probe-bahn';
 import { lochName } from '../../minispiele/golf/par';
 import { kraftfarbe } from '../../minispiele/golf/zeichnen';
 
@@ -158,8 +158,16 @@ export function ProbeGolfNeu(): React.JSX.Element {
            Systemgeste), bliebe der Zug sonst hängen und sperrte den nächsten. */
         onLostPointerCapture={(e) => los(e, true)}
       >
-        <Canvas dpr={[1, 2]} camera={{ fov: 68, near: 0.1, far: 140, position: [6, 9, 30] }}>
-          <Buehne lauf={lauf} schmuck={BURGTOR_SCHMUCK} sitz={SITZ} farben={FARBEN} namen={NAMEN} ziel={ziel} />
+        <Canvas shadows dpr={[1, 2]} camera={{ fov: 68, near: 0.1, far: 260, position: [6, 9, 30] }}>
+          <Buehne
+            lauf={lauf}
+            kulisse={BURGTOR_KULISSE}
+            tuerme={BURGTOR_TUERME}
+            sitz={SITZ}
+            farben={FARBEN}
+            namen={NAMEN}
+            ziel={ziel}
+          />
         </Canvas>
       </div>
 

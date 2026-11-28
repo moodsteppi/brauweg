@@ -9,35 +9,30 @@
  * Achsen: Bahn-x ist Welt-X, Bahn-y ist Welt-Z, Welt-Y zeigt nach oben
  * (siehe kamera3d.ts).
  *
- * Drei Dinge sind mit Absicht so und nicht anders (CLAUDE.md, „Was
- * regelmäßig Zeit kostet"):
- *  - **Texturen laden über `TextureLoader` in einem Effekt**, nicht über
- *    `useTexture`. Es gibt nichts anzuhalten; bis das Bild da ist, steht eine
- *    Farbfläche, und fehlt es ganz, bleibt sie stehen.
- *  - **Eine Textur je Datei, nie `clone()`.** Wie oft sie kachelt, steht in
- *    den UV-Koordinaten der Geometrie (`weltUV`), nicht in `repeat` an der
- *    Textur — sonst bräuchte jede Wand ihre eigene Kopie.
- *  - **Keine Echtzeit-Schatten.** Unter Ball und Figur liegt ein weicher
- *    Fleck; das genügt und kostet nichts.
+ * Aufteilung: Hier stehen Bahn, Bälle, Vorschau, Licht und Kamera. Alles
+ * drumherum (Himmel, Hügel, Hofplatz, Kulisse) steht in `Umgebung.tsx`, das
+ * Laden von Kacheln und Modellen in `stoffe.tsx`.
+ *
+ * **Schatten:** Seit der zweiten Fassung wirft EIN Richtungslicht echte
+ * Schatten über die ganze Bahn. Die erste Fassung kam mit weichen Flecken
+ * unter Ball und Figur aus und sah dadurch flach aus (Robin: „nicht
+ * detailreich genug"). Die Szene ist klein und steht still; eine
+ * Schattenkarte von 2048 trägt das auch auf dem Handy.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   BoxGeometry,
-  BufferGeometry,
-  CanvasTexture,
   CircleGeometry,
+  ConeGeometry,
   CylinderGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  PlaneGeometry,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Sprite,
-  TextureLoader,
+  type DirectionalLight,
+  type Group,
+  type Mesh,
+  type Object3D,
   type PerspectiveCamera,
+  PlaneGeometry,
   type Texture,
 } from 'three';
 
@@ -56,7 +51,8 @@ import {
   zielBlick,
 } from './kamera3d';
 import type { Lauf } from './lauf';
-import type { Schmuck } from './probe-bahn';
+import { Aufstellung, Messing, Stoff, rundUV, useGemalt, useKachel, useModelle, weltUV } from './stoffe';
+import { DUNST, Fahne, type Kulisse, Umgebung } from './Umgebung';
 
 /** Höhe der Holzbande am Rand und der Mauern in der Bahn. */
 const BANDE_H = 0.5;
@@ -77,7 +73,9 @@ export interface Zielwissen {
 
 export interface BuehneProps {
   lauf: Lauf;
-  schmuck: Schmuck;
+  kulisse: Kulisse;
+  /** Türme auf Wandenden (Mittelpunkt in Bahnkoordinaten). */
+  tuerme: readonly { x: number; y: number }[];
   /** Der eigene Sitz. */
   sitz: number;
   /** Farbe je Sitz. */
@@ -87,174 +85,72 @@ export interface BuehneProps {
   ziel: React.MutableRefObject<Zielwissen>;
 }
 
-/* --------------------------------------------------------------------------
- * Texturen und Geometrie
- * ----------------------------------------------------------------------- */
-
-const BILDER = '/golf/neu';
-
-/** Lädt eine kachelbare Textur; `null`, solange (oder falls) sie fehlt. */
-function useKachel(name: string): Texture | null {
-  const [textur, setTextur] = useState<Texture | null>(null);
-  useEffect(() => {
-    let weg = false;
-    new TextureLoader().load(
-      `${BILDER}/${name}.webp`,
-      (t) => {
-        if (weg) {
-          t.dispose();
-          return;
-        }
-        t.wrapS = RepeatWrapping;
-        t.wrapT = RepeatWrapping;
-        t.colorSpace = SRGBColorSpace;
-        t.anisotropy = 4;
-        setTextur(t);
-      },
-      undefined,
-      () => undefined,
-    );
-    return () => {
-      weg = true;
-    };
-  }, [name]);
-  useEffect(() => () => textur?.dispose(), [textur]);
-  return textur;
-}
-
-/**
- * Schreibt die UV-Koordinaten aus den Ortskoordinaten: eine Kachel je
- * `1 / proEinheit` Einheiten, auf jeder Seite des Körpers gleich groß.
- */
-function weltUV<T extends BufferGeometry>(geo: T, proEinheit: number): T {
-  const ort = geo.getAttribute('position');
-  const normale = geo.getAttribute('normal');
-  const uv = geo.getAttribute('uv');
-  for (let i = 0; i < ort.count; i += 1) {
-    const ax = Math.abs(normale.getX(i));
-    const ay = Math.abs(normale.getY(i));
-    const az = Math.abs(normale.getZ(i));
-    let u: number;
-    let v: number;
-    if (ay >= ax && ay >= az) {
-      u = ort.getX(i);
-      v = ort.getZ(i);
-    } else if (ax >= az) {
-      u = ort.getZ(i);
-      v = ort.getY(i);
-    } else {
-      u = ort.getX(i);
-      v = ort.getY(i);
-    }
-    uv.setXY(i, u * proEinheit, v * proEinheit);
-  }
-  uv.needsUpdate = true;
-  return geo;
-}
-
-/** Ein Material mit Kachel; ohne Kachel die Ersatzfarbe. Der Schlüssel erzwingt den Neubau, wenn das Bild kommt. */
-function Stoff({
-  kachel,
-  farbe,
-  rau = 0.9,
-  ton = '#ffffff',
-}: {
-  kachel: Texture | null;
-  farbe: string;
-  rau?: number;
-  /** Tönt das Bild ab (wird mit ihm malgenommen), etwa damit der Hof hinter der Bahn zurücktritt. */
-  ton?: string;
-}): React.JSX.Element {
-  return (
-    <meshStandardMaterial
-      key={kachel ? 'bild' : 'farbe'}
-      map={kachel ?? undefined}
-      color={kachel ? ton : farbe}
-      roughness={rau}
-      metalness={0}
-    />
-  );
-}
-
-/** Messing: ohne Umgebungskarte sähe echtes Metall schwarz aus, deshalb etwas Eigenleuchten. */
-function Messing(): React.JSX.Element {
-  return <meshStandardMaterial color="#e2b25a" roughness={0.35} metalness={0.55} emissive="#6b4a12" emissiveIntensity={0.55} />;
-}
-
-/** Weicher dunkler Fleck als Schattenersatz. Einmal gemalt, von allen geteilt. */
-function useSchattenfleck(): Texture {
-  const textur = useMemo(() => {
-    const leinwand = document.createElement('canvas');
-    leinwand.width = 64;
-    leinwand.height = 64;
-    const g = leinwand.getContext('2d');
-    if (g) {
-      const verlauf = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-      verlauf.addColorStop(0, 'rgba(0,0,0,0.5)');
-      verlauf.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = verlauf;
-      g.fillRect(0, 0, 64, 64);
-    }
-    return new CanvasTexture(leinwand);
-  }, []);
-  useEffect(() => () => textur.dispose(), [textur]);
-  return textur;
+interface Kacheln {
+  rasen: Texture | null;
+  holz: Texture | null;
+  mauer: Texture | null;
+  sand: Texture | null;
+  wasser: Texture | null;
+  dach: Texture | null;
 }
 
 /* --------------------------------------------------------------------------
  * Die Bahn
  * ----------------------------------------------------------------------- */
 
-interface Kacheln {
-  rasen: Texture | null;
-  holz: Texture | null;
-  stein: Texture | null;
-  sand: Texture | null;
-  wasser: Texture | null;
-}
-
 function Bahn({ karte, kacheln }: { karte: Karte; kacheln: Kacheln }): React.JSX.Element {
   const { breite, hoehe } = karte;
 
   const geo = useMemo(() => {
-    const boden = weltUV(new PlaneGeometry(breite, hoehe), 1 / 3);
-    const hof = weltUV(new PlaneGeometry(90, 90), 1 / 4);
+    // Eine Kachel je 4 Einheiten: Die Mähstreifen der Kachel werden so rund eine Einheit breit.
+    const boden = weltUV(new PlaneGeometry(breite, hoehe), 1 / 4);
     const rand = [
       // oben, unten, links, rechts — außen um die Bahn herum
-      { g: weltUV(new BoxGeometry(breite + BANDE_T * 2, BANDE_H, BANDE_T), 1 / 2), p: [breite / 2, BANDE_H / 2, -BANDE_T / 2] },
-      { g: weltUV(new BoxGeometry(breite + BANDE_T * 2, BANDE_H, BANDE_T), 1 / 2), p: [breite / 2, BANDE_H / 2, hoehe + BANDE_T / 2] },
-      { g: weltUV(new BoxGeometry(BANDE_T, BANDE_H, hoehe), 1 / 2), p: [-BANDE_T / 2, BANDE_H / 2, hoehe / 2] },
-      { g: weltUV(new BoxGeometry(BANDE_T, BANDE_H, hoehe), 1 / 2), p: [breite + BANDE_T / 2, BANDE_H / 2, hoehe / 2] },
-    ] as { g: BoxGeometry; p: Vektor3 }[];
+      { g: weltUV(new BoxGeometry(breite + BANDE_T * 2, BANDE_H, BANDE_T), 1 / 2), p: [breite / 2, BANDE_H / 2, -BANDE_T / 2], quer: true, lang: breite + BANDE_T * 2 },
+      { g: weltUV(new BoxGeometry(breite + BANDE_T * 2, BANDE_H, BANDE_T), 1 / 2), p: [breite / 2, BANDE_H / 2, hoehe + BANDE_T / 2], quer: true, lang: breite + BANDE_T * 2 },
+      { g: weltUV(new BoxGeometry(BANDE_T, BANDE_H, hoehe), 1 / 2), p: [-BANDE_T / 2, BANDE_H / 2, hoehe / 2], quer: false, lang: hoehe },
+      { g: weltUV(new BoxGeometry(BANDE_T, BANDE_H, hoehe), 1 / 2), p: [breite + BANDE_T / 2, BANDE_H / 2, hoehe / 2], quer: false, lang: hoehe },
+    ].map((r) => ({
+      ...r,
+      // Deckleiste: quer zur Bande gekachelt, damit sie sich von den Bohlen darunter absetzt.
+      deckel: weltUV(
+        r.quer ? new BoxGeometry(r.lang + 0.06, 0.08, BANDE_T + 0.14) : new BoxGeometry(BANDE_T + 0.14, 0.08, r.lang + 0.06),
+        1 / 1.2,
+      ),
+    })) as { g: BoxGeometry; deckel: BoxGeometry; p: Vektor3; quer: boolean; lang: number }[];
     const waende = karte.waende.map((w) => {
       if (istRechteck(w)) {
+        const quer = w.w >= w.h;
+        const lang = Math.max(w.w, w.h);
+        const tief = Math.min(w.w, w.h);
         return {
-          g: weltUV(new BoxGeometry(w.w, MAUER_H, w.h), 1 / 2.5),
+          // Immer längs der lokalen X-Achse gebaut und gedreht, damit die Steinlagen waagerecht laufen.
+          g: weltUV(new BoxGeometry(lang, MAUER_H, tief), 1 / 2),
           p: [w.x + w.w / 2, MAUER_H / 2, w.y + w.h / 2] as Vektor3,
-          dreh: 0,
-          lang: Math.max(w.w, w.h),
-          quer: w.w >= w.h,
-          tief: Math.min(w.w, w.h),
+          dreh: quer ? 0 : Math.PI / 2,
+          lang,
+          tief,
         };
       }
       const lang = Math.hypot(w.bx - w.ax, w.by - w.ay);
       return {
-        g: weltUV(new BoxGeometry(lang, MAUER_H, w.dicke), 1 / 2.5),
+        g: weltUV(new BoxGeometry(lang, MAUER_H, w.dicke), 1 / 2),
         p: [(w.ax + w.bx) / 2, MAUER_H / 2, (w.ay + w.by) / 2] as Vektor3,
         dreh: -Math.atan2(w.by - w.ay, w.bx - w.ax),
         lang,
-        quer: true,
         tief: w.dicke,
       };
     });
-    return { boden, hof, rand, waende };
+    return { boden, rand, waende };
   }, [karte, breite, hoehe]);
 
   useEffect(
     () => () => {
       geo.boden.dispose();
-      geo.hof.dispose();
-      for (const r of geo.rand) r.g.dispose();
+      for (const r of geo.rand) {
+        r.g.dispose();
+        r.deckel.dispose();
+      }
       for (const w of geo.waende) w.g.dispose();
     },
     [geo],
@@ -269,81 +165,102 @@ function Bahn({ karte, kacheln }: { karte: Karte; kacheln: Kacheln }): React.JSX
 
   return (
     <group>
-      {/* Der Burghof rundherum, knapp unter der Bahn, damit nichts flimmert. */}
-      <mesh geometry={geo.hof} rotation-x={-Math.PI / 2} position={[breite / 2, -0.02, hoehe / 2]}>
-        <Stoff kachel={kacheln.stein} farbe="#8d8676" rau={1} ton="#a9a9a2" />
-      </mesh>
-      <mesh geometry={geo.boden} rotation-x={-Math.PI / 2} position={[breite / 2, 0, hoehe / 2]}>
+      <mesh geometry={geo.boden} rotation-x={-Math.PI / 2} position={[breite / 2, 0, hoehe / 2]} receiveShadow>
         <Stoff kachel={kacheln.rasen} farbe="#4f9a4a" rau={1} />
       </mesh>
 
-      {geo.rand.map((r, i) => (
-        <mesh key={i} geometry={r.g} position={r.p}>
-          <Stoff kachel={kacheln.holz} farbe="#8a5a2b" rau={0.8} />
-        </mesh>
-      ))}
+      {geo.rand.map((r, i) => {
+        const nieten = Math.max(1, Math.round(r.lang / 2.4));
+        return (
+          <group key={i} position={r.p}>
+            <mesh geometry={r.g} castShadow receiveShadow>
+              <Stoff kachel={kacheln.holz} farbe="#8a5a2b" rau={0.8} />
+            </mesh>
+            {/* Deckleiste: etwas breiter und heller, wie ein Handlauf. */}
+            <mesh geometry={r.deckel} position={[0, BANDE_H / 2 + 0.04, 0]} castShadow receiveShadow>
+              <Stoff kachel={kacheln.holz} farbe="#b98850" rau={0.7} ton="#f6d9ae" />
+            </mesh>
+            {/* Messingnieten in gleichem Abstand. */}
+            {Array.from({ length: nieten }, (_, k) => {
+              const lage = -r.lang / 2 + (k + 0.5) * (r.lang / nieten);
+              return (
+                <mesh key={k} position={r.quer ? [lage, BANDE_H / 2 + 0.09, 0] : [0, BANDE_H / 2 + 0.09, lage]}>
+                  <sphereGeometry args={[0.07, 8, 6]} />
+                  <Messing />
+                </mesh>
+              );
+            })}
+          </group>
+        );
+      })}
       {ecken.map((e, i) => (
         <group key={i} position={e}>
-          <mesh position={[0, BANDE_H / 2 + 0.06, 0]}>
-            <cylinderGeometry args={[0.36, 0.4, BANDE_H + 0.12, 14]} />
-            <Stoff kachel={kacheln.holz} farbe="#7a4d22" rau={0.8} />
+          <mesh position={[0, BANDE_H / 2 + 0.1, 0]} castShadow>
+            <cylinderGeometry args={[0.38, 0.42, BANDE_H + 0.2, 14]} />
+            <meshStandardMaterial color="#6f4522" roughness={0.8} />
           </mesh>
-          <mesh position={[0, BANDE_H + 0.22, 0]}>
+          <mesh position={[0, BANDE_H + 0.27, 0]}>
             <sphereGeometry args={[0.2, 14, 10]} />
             <Messing />
           </mesh>
         </group>
       ))}
 
-      {geo.waende.map((w, i) => (
-        <group key={i} position={w.p} rotation-y={w.dreh}>
-          <mesh geometry={w.g}>
-            <Stoff kachel={kacheln.stein} farbe="#9a958a" rau={1} />
-          </mesh>
-          {/* Zinnen: jede zweite Stelle ein Stein, wie auf einer Burgmauer. */}
-          {Array.from({ length: Math.max(1, Math.floor(w.lang / 0.9)) }, (_, k) => k)
-            .filter((k) => k % 2 === 0)
-            .map((k) => {
-              const anzahl = Math.max(1, Math.floor(w.lang / 0.9));
-              const lage = -w.lang / 2 + (k + 0.5) * (w.lang / anzahl);
-              return (
-                <mesh key={k} position={w.quer ? [lage, MAUER_H / 2 + 0.11, 0] : [0, MAUER_H / 2 + 0.11, lage]}>
-                  <boxGeometry args={w.quer ? [0.42, 0.22, w.tief] : [w.tief, 0.22, 0.42]} />
-                  <Stoff kachel={kacheln.stein} farbe="#a8a397" rau={1} />
+      {geo.waende.map((w, i) => {
+        const anzahl = Math.max(1, Math.floor(w.lang / 0.8));
+        return (
+          <group key={i} position={w.p} rotation-y={w.dreh}>
+            <mesh geometry={w.g} castShadow receiveShadow>
+              <Stoff kachel={kacheln.mauer} farbe="#c9b48a" rau={1} ton="#f0d9ac" />
+            </mesh>
+            {/* Zinnen: jede zweite Stelle ein Stein, wie auf einer Burgmauer. */}
+            {Array.from({ length: anzahl }, (_, k) => k)
+              .filter((k) => k % 2 === 0)
+              .map((k) => (
+                <mesh key={k} position={[-w.lang / 2 + (k + 0.5) * (w.lang / anzahl), MAUER_H / 2 + 0.12, 0]} castShadow>
+                  <boxGeometry args={[(w.lang / anzahl) * 0.92, 0.24, w.tief]} />
+                  <Stoff kachel={kacheln.mauer} farbe="#d6c39c" rau={1} ton="#f7e3b9" />
                 </mesh>
-              );
-            })}
-        </group>
-      ))}
+              ))}
+          </group>
+        );
+      })}
 
       {karte.zonen.map((zone, i) => {
         if (zone.art !== 'sand' && zone.art !== 'wasser' && zone.art !== 'eis') return null;
         const kachel = zone.art === 'sand' ? kacheln.sand : zone.art === 'wasser' ? kacheln.wasser : null;
-        const farbe = zone.art === 'sand' ? '#e3c88a' : zone.art === 'wasser' ? '#3f8fd0' : '#cfeaf5';
+        const farbe = zone.art === 'sand' ? '#e6d3a3' : zone.art === 'wasser' ? '#3f8fd0' : '#cfeaf5';
+        const saum = zone.art === 'sand' ? '#b9a26b' : '#2c6aa0';
         if (istKreis(zone)) {
           return (
             <group key={i} position={[zone.x, 0, zone.y]}>
-              <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, 0]}>
+              <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, 0]} receiveShadow>
                 <circleGeometry args={[zone.r + 0.12, 40]} />
-                <meshStandardMaterial color={zone.art === 'sand' ? '#b89a5c' : '#2c6aa0'} roughness={1} />
+                <meshStandardMaterial color={saum} roughness={1} />
               </mesh>
-              <Flaechenkreis r={zone.r} kachel={kachel} farbe={farbe} />
+              <Flaechenkreis r={zone.r} kachel={kachel} farbe={farbe} ton={zone.art === 'sand' ? '#efdfbb' : '#ffffff'} />
             </group>
           );
         }
         return (
-          <mesh key={i} rotation-x={-Math.PI / 2} position={[zone.x + zone.w / 2, 0.012, zone.y + zone.h / 2]}>
+          <mesh key={i} rotation-x={-Math.PI / 2} position={[zone.x + zone.w / 2, 0.012, zone.y + zone.h / 2]} receiveShadow>
             <planeGeometry args={[zone.w, zone.h]} />
             <Stoff kachel={kachel} farbe={farbe} rau={1} />
           </mesh>
         );
       })}
 
-      {/* Abschlagmatte */}
-      <mesh rotation-x={-Math.PI / 2} position={[karte.abschlaege[0][0], 0.008, karte.abschlaege[0][1] + 0.3]}>
-        <planeGeometry args={[6.2, 3.2]} />
-        <meshStandardMaterial color="#2f6b35" roughness={1} transparent opacity={0.55} />
-      </mesh>
+      {/* Abschlagmatte mit heller Kante */}
+      <group position={[karte.abschlaege[0][0], 0, karte.abschlaege[0][1] + 0.2]}>
+        <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, 0]} receiveShadow>
+          <planeGeometry args={[3.5, 2.5]} />
+          <meshStandardMaterial color="#e8dfc6" roughness={1} />
+        </mesh>
+        <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, 0]} receiveShadow>
+          <planeGeometry args={[3.3, 2.3]} />
+          <meshStandardMaterial color="#2c6a36" roughness={1} />
+        </mesh>
+      </group>
 
       <Loch x={karte.loch[0]} y={karte.loch[1]} />
     </group>
@@ -351,233 +268,107 @@ function Bahn({ karte, kacheln }: { karte: Karte; kacheln: Kacheln }): React.JSX
 }
 
 /** Kreisfläche mit gekachelter Textur. Eigene Geometrie, weil `weltUV` sie umschreibt. */
-function Flaechenkreis({ r, kachel, farbe }: { r: number; kachel: Texture | null; farbe: string }): React.JSX.Element {
-  const geo = useMemo(() => weltUV(new CircleGeometry(r, 40), 1 / 2.5), [r]);
+function Flaechenkreis({ r, kachel, farbe, ton }: { r: number; kachel: Texture | null; farbe: string; ton: string }): React.JSX.Element {
+  const geo = useMemo(() => weltUV(new CircleGeometry(r, 48), 1 / 3), [r]);
   useEffect(() => () => geo.dispose(), [geo]);
   return (
-    <mesh geometry={geo} rotation-x={-Math.PI / 2} position={[0, 0.012, 0]}>
-      <Stoff kachel={kachel} farbe={farbe} rau={1} />
+    <mesh geometry={geo} rotation-x={-Math.PI / 2} position={[0, 0.012, 0]} receiveShadow>
+      <Stoff kachel={kachel} farbe={farbe} rau={1} ton={ton} />
     </mesh>
   );
 }
 
-/** Das Loch mit Fahne. Die Fahne weht: Ihre Punkte schwingen, je weiter vom Mast, desto mehr. */
+/** Das Loch mit Becherrand und Fahne. */
 function Loch({ x, y }: { x: number; y: number }): React.JSX.Element {
-  const fahne = useRef<Mesh>(null);
-  const geo = useMemo(() => new PlaneGeometry(1.05, 0.62, 10, 4), []);
-  const ruhe = useMemo(() => Float32Array.from(geo.getAttribute('position').array), [geo]);
-  const stange = useMemo(() => new CylinderGeometry(0.035, 0.035, 2.5, 8), []);
-  useEffect(
-    () => () => {
-      geo.dispose();
-      stange.dispose();
-    },
-    [geo, stange],
-  );
-  useFrame(({ clock }) => {
-    const ort = geo.getAttribute('position');
-    const t = clock.elapsedTime;
-    for (let i = 0; i < ort.count; i += 1) {
-      const rx = ruhe[i * 3] + 0.525; // 0 am Mast, 1,05 außen
-      ort.setZ(i, Math.sin(rx * 5 - t * 5) * 0.09 * rx);
-    }
-    ort.needsUpdate = true;
-  });
   return (
     <group position={[x, 0, y]}>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.014, 0]}>
-        <circleGeometry args={[LOCH_R + 0.09, 36]} />
-        <meshStandardMaterial color="#e9e4d2" roughness={0.8} />
+        <circleGeometry args={[LOCH_R + 0.1, 36]} />
+        <meshStandardMaterial color="#efe9d6" roughness={0.7} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.018, 0]}>
         <circleGeometry args={[LOCH_R, 36]} />
         <meshBasicMaterial color="#0b120c" />
       </mesh>
-      <mesh geometry={stange} position={[0, 1.25, 0]}>
-        <meshStandardMaterial color="#f3efe2" roughness={0.6} />
+      {/* Ein hellerer Ring am Rand täuscht die Wand des Bechers vor. */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
+        <ringGeometry args={[LOCH_R * 0.78, LOCH_R * 0.99, 36]} />
+        <meshBasicMaterial color="#26352a" />
       </mesh>
-      <mesh position={[0, 2.54, 0]}>
-        <sphereGeometry args={[0.07, 10, 8]} />
-        <Messing />
-      </mesh>
-      <mesh ref={fahne} geometry={geo} position={[0.56, 2.15, 0]}>
-        <meshStandardMaterial color="#c8322b" roughness={0.8} side={DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
-
-/* --------------------------------------------------------------------------
- * Schmuck
- * ----------------------------------------------------------------------- */
-
-function Turm({ x, y, kachel }: { x: number; y: number; kachel: Texture | null }): React.JSX.Element {
-  const rumpf = useMemo(() => weltUV(new CylinderGeometry(0.62, 0.7, 2.3, 16), 1 / 2.5), []);
-  useEffect(() => () => rumpf.dispose(), [rumpf]);
-  return (
-    <group position={[x, 0, y]}>
-      <mesh geometry={rumpf} position={[0, 1.15, 0]}>
-        <Stoff kachel={kachel} farbe="#9a958a" rau={1} />
-      </mesh>
-      <mesh position={[0, 2.85, 0]}>
-        <coneGeometry args={[0.86, 1.15, 16]} />
-        <meshStandardMaterial color="#a8372c" roughness={0.75} />
-      </mesh>
-      <mesh position={[0, 3.5, 0]}>
-        <sphereGeometry args={[0.1, 10, 8]} />
-        <Messing />
-      </mesh>
+      <Fahne hoehe={2.6} farbe="#c8322b" tuch={[1.05, 0.62]} />
     </group>
   );
 }
 
 /**
- * Die Burgmauer rund um den Hof: vier Mauern mit Zinnen und vier Ecktürme,
- * weit genug weg, dass die Kamera nie hindurchfährt. Sie gibt dem Bild einen
- * Abschluss — ohne sie endet der Hof im Nichts.
+ * Turm am Tor. Mit dem gelieferten Modell, sonst aus Grundkörpern — ein Turm
+ * steht immer da, weil die Mauer ohne ihn mitten im Nichts endet.
  */
-function Burgmauer({ breite, hoehe, kachel }: { breite: number; hoehe: number; kachel: Texture | null }): React.JSX.Element {
-  const ab = 15;
-  const h = 4.2;
-  const dick = 1.2;
-  const lx = breite + ab * 2;
-  const lz = hoehe + ab * 2;
-  const geo = useMemo(
-    () => ({
-      quer: weltUV(new BoxGeometry(lx, h, dick), 1 / 3),
-      laengs: weltUV(new BoxGeometry(dick, h, lz), 1 / 3),
-      turm: weltUV(new CylinderGeometry(1.7, 1.9, h + 1.6, 18), 1 / 3),
-    }),
-    [lx, lz],
-  );
+function Torturm({ x, y, modell, kacheln }: { x: number; y: number; modell: Object3D | undefined; kacheln: Kacheln }): React.JSX.Element {
+  const geo = useMemo(() => {
+    const rumpfH = 2.1;
+    return {
+      rumpfH,
+      // `rundUV` statt `weltUV`: Auf dem Rund verschmierte die Steintextur (Robin: „die Türme wirken weird").
+      rumpf: rundUV(new CylinderGeometry(0.6, 0.68, rumpfH, 20), 2 * Math.PI * 0.64, rumpfH, 1 / 2),
+      kranz: rundUV(new CylinderGeometry(0.76, 0.62, 0.34, 20), 2 * Math.PI * 0.7, 0.34, 1 / 2),
+      dach: rundUV(new ConeGeometry(0.92, 1.2, 20), 2 * Math.PI * 0.6, 1.2, 1 / 1.5),
+    };
+  }, []);
   useEffect(
     () => () => {
-      geo.quer.dispose();
-      geo.laengs.dispose();
-      geo.turm.dispose();
+      geo.rumpf.dispose();
+      geo.kranz.dispose();
+      geo.dach.dispose();
     },
     [geo],
   );
-  const mx = breite / 2;
-  const mz = hoehe / 2;
-  const zinnen = (anzahl: number, laenge: number, quer: boolean): React.JSX.Element[] =>
-    Array.from({ length: anzahl }, (_, k) => k)
-      .filter((k) => k % 2 === 0)
-      .map((k) => {
-        const lage = -laenge / 2 + (k + 0.5) * (laenge / anzahl);
+  if (modell) return <Aufstellung modell={modell} ort={[x, 0, y]} hoehe={2.7} />;
+  const { rumpfH } = geo;
+  return (
+    <group position={[x, 0, y]}>
+      <mesh geometry={geo.rumpf} position={[0, rumpfH / 2, 0]} castShadow receiveShadow>
+        <Stoff kachel={kacheln.mauer} farbe="#b9b3a4" rau={1} />
+      </mesh>
+      <mesh geometry={geo.kranz} position={[0, rumpfH + 0.17, 0]} castShadow>
+        <Stoff kachel={kacheln.mauer} farbe="#c6c0b2" rau={1} ton="#f3efe6" />
+      </mesh>
+      {Array.from({ length: 8 }, (_, k) => {
+        const w = (k / 8) * Math.PI * 2;
         return (
-          <mesh key={k} position={quer ? [lage, h / 2 + 0.35, 0] : [0, h / 2 + 0.35, lage]}>
-            <boxGeometry args={quer ? [laenge / anzahl, 0.7, dick] : [dick, 0.7, laenge / anzahl]} />
-            <Stoff kachel={kachel} farbe="#9a958a" rau={1} ton="#c9c6bd" />
+          <mesh key={k} position={[Math.cos(w) * 0.66, rumpfH + 0.46, Math.sin(w) * 0.66]} rotation-y={-w} castShadow>
+            <boxGeometry args={[0.2, 0.26, 0.3]} />
+            <Stoff kachel={kacheln.mauer} farbe="#c6c0b2" rau={1} ton="#f3efe6" />
           </mesh>
         );
-      });
-  const nx = Math.round(lx / 1.4);
-  const nz = Math.round(lz / 1.4);
-  return (
-    <group>
-      {[-ab - dick / 2, hoehe + ab + dick / 2].map((z) => (
-        <group key={z} position={[mx, h / 2, z]}>
-          <mesh geometry={geo.quer}>
-            <Stoff kachel={kachel} farbe="#9a958a" rau={1} ton="#c9c6bd" />
-          </mesh>
-          {zinnen(nx, lx, true)}
-        </group>
-      ))}
-      {[-ab - dick / 2, breite + ab + dick / 2].map((x) => (
-        <group key={x} position={[x, h / 2, mz]}>
-          <mesh geometry={geo.laengs}>
-            <Stoff kachel={kachel} farbe="#9a958a" rau={1} ton="#c9c6bd" />
-          </mesh>
-          {zinnen(nz, lz, false)}
-        </group>
-      ))}
-      {[
-        [-ab, -ab],
-        [breite + ab, -ab],
-        [-ab, hoehe + ab],
-        [breite + ab, hoehe + ab],
-      ].map(([x, z]) => (
-        <group key={`${x}-${z}`} position={[x, 0, z]}>
-          <mesh geometry={geo.turm} position={[0, (h + 1.6) / 2, 0]}>
-            <Stoff kachel={kachel} farbe="#9a958a" rau={1} ton="#c9c6bd" />
-          </mesh>
-          <mesh position={[0, h + 1.6 + 1.3, 0]}>
-            <coneGeometry args={[2.3, 2.6, 18]} />
-            <meshStandardMaterial color="#a8372c" roughness={0.75} />
-          </mesh>
-        </group>
+      })}
+      <mesh geometry={geo.dach} position={[0, rumpfH + 0.34 + 0.6, 0]} castShadow>
+        <Stoff kachel={kacheln.dach} farbe="#a8372c" rau={0.8} />
+      </mesh>
+      <mesh position={[0, rumpfH + 0.34 + 1.26, 0]}>
+        <sphereGeometry args={[0.09, 10, 8]} />
+        <Messing />
+      </mesh>
+      {/* Schießscharte nach vorn und hinten */}
+      {[1, -1].map((s) => (
+        <mesh key={s} position={[0, rumpfH * 0.62, s * 0.62]}>
+          <boxGeometry args={[0.14, 0.44, 0.08]} />
+          <meshBasicMaterial color="#1b1712" />
+        </mesh>
       ))}
     </group>
   );
-}
-
-/**
- * Ein flaches Bild, das sich zur Kamera dreht und mit dem Fuß am Boden steht.
- * Erscheint erst, wenn die Datei da ist — nie ein leerer Kasten.
- */
-function Randbild({ textur, x, y, hoehe }: { textur: Texture; x: number; y: number; hoehe: number }): React.JSX.Element {
-  const ref = useRef<Sprite>(null);
-  useEffect(() => {
-    ref.current?.center.set(0.5, 0);
-  }, []);
-  const bildmass = textur.image as { width: number; height: number };
-  const seite = bildmass.height > 0 ? bildmass.width / bildmass.height : 1;
-  return (
-    <sprite ref={ref} position={[x, 0, y]} scale={[hoehe * seite, hoehe, 1]}>
-      <spriteMaterial map={textur} transparent alphaTest={0.08} />
-    </sprite>
-  );
-}
-
-/**
- * Lädt jedes Randbild EINMAL, egal wie oft es auf der Bahn steht: Vier
- * Laternen teilen sich eine Textur. Vorher lud jedes Bild seine eigene —
- * dreizehn Texturen für fünf Dateien.
- */
-function useRandbilder(namen: readonly string[]): Readonly<Record<string, Texture>> {
-  const schluessel = [...new Set(namen)].sort().join('|');
-  const [bilder, setBilder] = useState<Record<string, Texture>>({});
-  useEffect(() => {
-    let weg = false;
-    const geladen: Texture[] = [];
-    for (const name of schluessel.split('|').filter(Boolean)) {
-      new TextureLoader().load(
-        `${BILDER}/${name}.webp`,
-        (t) => {
-          if (weg) {
-            t.dispose();
-            return;
-          }
-          t.colorSpace = SRGBColorSpace;
-          geladen.push(t);
-          setBilder((alt) => ({ ...alt, [name]: t }));
-        },
-        undefined,
-        () => undefined,
-      );
-    }
-    return () => {
-      weg = true;
-      for (const t of geladen) t.dispose();
-      setBilder({});
-    };
-  }, [schluessel]);
-  return bilder;
 }
 
 /* --------------------------------------------------------------------------
  * Bälle, Vorschau, Kamera
  * ----------------------------------------------------------------------- */
 
-/** Namensschild über einem Mitspielerball, einmal auf eine kleine Leinwand gemalt. */
-function useNamensbild(name: string, farbe: string): Texture {
-  const textur = useMemo(() => {
-    const leinwand = document.createElement('canvas');
-    leinwand.width = 256;
-    leinwand.height = 72;
-    const g = leinwand.getContext('2d');
-    if (g) {
+function Namensschild({ name, farbe }: { name: string; farbe: string }): React.JSX.Element {
+  const textur = useGemalt(
+    256,
+    72,
+    (g) => {
       g.font = '800 38px system-ui, sans-serif';
       const breit = Math.min(240, g.measureText(name).width + 44);
       const links = (256 - breit) / 2;
@@ -592,17 +383,9 @@ function useNamensbild(name: string, farbe: string): Texture {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(name, 128, 38, 200);
-    }
-    const t = new CanvasTexture(leinwand);
-    t.colorSpace = SRGBColorSpace;
-    return t;
-  }, [name, farbe]);
-  useEffect(() => () => textur.dispose(), [textur]);
-  return textur;
-}
-
-function Namensschild({ name, farbe }: { name: string; farbe: string }): React.JSX.Element {
-  const textur = useNamensbild(name, farbe);
+    },
+    `${name}|${farbe}`,
+  );
   return (
     <sprite position={[0, 1.15, 0]} scale={[1.9, 0.53, 1]}>
       <spriteMaterial map={textur} transparent depthTest={false} />
@@ -611,24 +394,30 @@ function Namensschild({ name, farbe }: { name: string; farbe: string }): React.J
 }
 
 const VORSCHAU_PUNKTE = 14;
+/** Modelle, die die Bühne selbst braucht; die der Kulisse kommen dazu. */
+const EIGENE_MODELLE = ['turm', 'zuschauer'];
 
-function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React.JSX.Element {
+function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps): React.JSX.Element {
   const karte = lauf.karte;
   const kacheln: Kacheln = {
     rasen: useKachel('burgrasen'),
     holz: useKachel('holz'),
-    stein: useKachel('stein'),
+    mauer: useKachel('mauer'),
     sand: useKachel('sand'),
     wasser: useKachel('wasser'),
+    dach: useKachel('dach'),
   };
-  const fleck = useSchattenfleck();
-  const randbilder = useRandbilder(schmuck.bilder.map((b) => b.bild));
+  const wiese = useKachel('wiese');
+  const pflaster = useKachel('pflaster');
+  const modelle = useModelle([...EIGENE_MODELLE, ...kulisse.teile.map((t) => t.modell)]);
   const baelle = useRef<(Group | null)[]>([]);
   const punkte = useRef<(Mesh | null)[]>([]);
   const golfer = useRef<Group>(null);
+  const licht = useRef<DirectionalLight>(null);
   const ort = useRef<[number, number]>([0, 0]);
   const pfad = useRef<number[]>([]);
   const blick = useRef<Blick3 | null>(null);
+  const jubel = useRef(false);
   /* Fängt mit `true` an: Am Abschlag gilt der Winkel, den der Aufrufer
      mitgibt (auf dieser Bahn das Tor). Erst wenn der Ball nach einem Schlag
      wieder liegt, schaut man zum Loch — vorher zielte der erste Blick genau
@@ -636,6 +425,8 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
   const lagVorher = useRef(true);
   const kamera = useThree((s) => s.camera) as PerspectiveCamera;
   const groesse = useThree((s) => s.size);
+  const mx = karte.breite / 2;
+  const mz = karte.hoehe / 2;
 
   /* Nach dem Aufbau ein `resize` am Fenster: Sonst bleibt die Leinwand beim
      ersten Öffnen leer, bis jemand die Fenstergröße ändert (CLAUDE.md). */
@@ -643,6 +434,14 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
     const t = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
     return () => window.clearTimeout(t);
   }, []);
+
+  // Das Licht zielt auf die Bahnmitte; sein Schattenkasten deckt Bahn und Kulisse.
+  useEffect(() => {
+    const l = licht.current;
+    if (!l) return;
+    l.target.position.set(mx, 0, mz);
+    l.target.updateMatrixWorld();
+  }, [mx, mz]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -668,6 +467,7 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
     const bx = ort.current[0];
     const by = ort.current[1];
     const darf = lauf.darfSchlagen(sitz);
+    jubel.current = eigen.eingelocht;
 
     // Kommt der Ball zur Ruhe, schaut man zuerst zum Loch.
     if (darf && !lagVorher.current && !wissen.zieht) {
@@ -732,21 +532,39 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
 
   return (
     <>
-      <color attach="background" args={['#a9d3ee']} />
-      <fog attach="fog" args={['#a9d3ee', 40, 90]} />
-      <ambientLight intensity={0.95} />
-      <hemisphereLight args={['#dff1ff', '#5f6b4a', 0.55]} />
-      <directionalLight intensity={1.5} position={[-7, 16, 9]} />
+      <fog attach="fog" args={[DUNST, 55, 170]} />
+      <ambientLight intensity={0.75} />
+      <hemisphereLight args={['#e6f3ff', '#6c7a4e', 0.6]} />
+      <directionalLight
+        ref={licht}
+        castShadow
+        intensity={1.9}
+        color="#fff3dc"
+        position={[mx - 11, 21, mz + 9]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-near={1}
+        shadow-camera-far={70}
+        shadow-camera-left={-24}
+        shadow-camera-right={24}
+        shadow-camera-top={24}
+        shadow-camera-bottom={-24}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
+      />
 
+      <Umgebung
+        breite={karte.breite}
+        hoehe={karte.hoehe}
+        kulisse={kulisse}
+        modelle={modelle}
+        wiese={wiese}
+        pflaster={pflaster}
+        jubel={jubel}
+      />
       <Bahn karte={karte} kacheln={kacheln} />
-      <Burgmauer breite={karte.breite} hoehe={karte.hoehe} kachel={kacheln.stein} />
-      {schmuck.tuerme.map((t, i) => (
-        <Turm key={i} x={t.x} y={t.y} kachel={kacheln.stein} />
+      {tuerme.map((t, i) => (
+        <Torturm key={i} x={t.x} y={t.y} modell={modelle.turm} kacheln={kacheln} />
       ))}
-      {schmuck.bilder.map((b, i) => {
-        const textur = randbilder[b.bild];
-        return textur ? <Randbild key={i} textur={textur} x={b.x} y={b.y} hoehe={b.hoehe} /> : null;
-      })}
 
       {farben.map((farbe, s) => (
         <group
@@ -755,13 +573,9 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
             baelle.current[s] = g;
           }}
         >
-          <mesh rotation-x={-Math.PI / 2} position={[0.06, 0.02, 0.08]}>
-            <planeGeometry args={[BALL_R * 3.2, BALL_R * 3.2]} />
-            <meshBasicMaterial map={fleck} transparent depthWrite={false} />
-          </mesh>
-          <mesh position={[0, BALL_R, 0]}>
-            <sphereGeometry args={[BALL_R, 24, 18]} />
-            <meshStandardMaterial color={farbe} roughness={0.28} metalness={0.05} />
+          <mesh position={[0, BALL_R, 0]} castShadow>
+            <sphereGeometry args={[BALL_R, 28, 20]} />
+            <meshStandardMaterial color={farbe} roughness={0.22} metalness={0.05} />
           </mesh>
           {s !== sitz && <Namensschild name={namen[s] ?? ''} farbe={farbe} />}
         </group>
@@ -782,7 +596,7 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
       ))}
 
       <group ref={golfer}>
-        <GolfPinguin ziel={ziel} farbe={farben[sitz] ?? '#ffffff'} fleck={fleck} />
+        <GolfPinguin ziel={ziel} farbe={farben[sitz] ?? '#ffffff'} />
       </group>
     </>
   );

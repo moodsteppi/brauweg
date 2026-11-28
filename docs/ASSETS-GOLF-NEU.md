@@ -259,3 +259,140 @@ Prompts unter `prompts/` und die Hilfsskripte `erzeuge.sh`,
    Profil, und die Flossen sind eher 30° als 45° abgespreizt. Für TripoSG
    reicht die Vorderansicht; vor dem Riggen gegebenenfalls eine reine
    Vorderansicht in strengerer A-Haltung nachbestellen.
+
+### 7.1 Zweite Runde: Texturen in 1024 (28.11.2026, abends)
+
+**Anlass:** Die erste Probe war in der Bühne „sehr unscharf“ und „nicht
+detailreich genug“: 512er-Kacheln, über 3–5 Einheiten gezogen; das Pflaster
+stand als orange-lila Steinwüste da, Holz und Sand waren zu orange. Die
+Punkte 1 und 2 der Liste oben sind damit beantwortet — alle Flächen sind neu
+bestellt, **1024 × 1024, Grenze 220 kB**, knackig und mit klar benannten
+Farben. Die Angaben „512 × 512, ≤ 120 kB“ in den Abschnitten 2, 3 und 6
+gelten für diese acht Dateien nicht mehr. `burgrasen`, `holz`, `sand` und
+`wasser` sind **ersetzt**, `wiese`, `pflaster`, `mauer` und `dach` sind neu.
+`stein.webp` (512) liegt noch da, wird aber nicht mehr gebraucht.
+
+Erzeugt auf dem Mood-XPS mit `codex exec`, je Bild 39–55 s, drei
+gleichzeitig; codex liefert 1254 × 1254, verkleinert wird mit Lanczos auf
+1024. Die Vorlage `spielen.webp` gilt in den Prompts ausdrücklich **nur für
+die Maltechnik, nicht für die Farben** — sonst zieht sie alles ins Orange.
+Gemessen an den ausgelieferten WebP-Dateien; Größe in kB zu 1024 Byte wie
+oben (in Klammern die Bytes). Gefälle = größter Unterschied der vier Viertel.
+
+| Datei | Größe | Naht x / y | Gefälle | Mittelfarbe RGB | geheilt | Profil |
+| --- | --- | --- | --- | --- | --- | --- |
+| `burgrasen.webp` | 211,4 kB (216 432) | 1,14 / 1,25 | 0,2 | 71, 129, 34 | x und y | sharp q82, `effort` 6 |
+| `wiese.webp` | 209,9 kB (214 938) | 1,70 / 1,71 | 0,6 | 36, 82, 10 | – (kam nahtlos) | sharp q77, `effort` 6 |
+| `pflaster.webp` | 179,1 kB (183 426) | 1,66 / 1,55 | 1,5 | 145, 134, 123 | – (kam nahtlos) | `szene` |
+| `mauer.webp` | 130,9 kB (134 042) | 1,15 / 0,77 | 0,8 | 194, 180, 168 | x und y, gerollt | `szene` |
+| `holz.webp` | 202,1 kB (206 978) | 1,83 / 0,74 | 0,5 | 125, 77, 42 | x | sharp q95, `effort` 6, `preset: drawing` |
+| `sand.webp` | 212,2 kB (217 278) | 1,65 / 1,45 | 0,2 | 239, 222, 198 | – (kam nahtlos) | sharp q85, `effort` 6 |
+| `wasser.webp` | 183,5 kB (187 910) | 1,54 / 1,45 | 0,3 | 19, 213, 223 | x und y | `szene` |
+| `dach.webp` | 178,7 kB (182 952) | 1,05 / 0,98 | 0,3 | 192, 54, 39 | x und y, gerollt | `szene` |
+
+Alle acht: 1024 × 1024, kein Alpha, Naht unter 2, Gefälle unter 4.
+
+**Was auf den Kacheln ist (für den Einbau):**
+
+- **`burgrasen`**: gemalte kleine Grasbüschel, darüber **zwei Streifenpaare
+  je Kachel** (Streifenbreite 256 px, senkrecht). Die Kachelkante liegt
+  mitten in einem dunklen Streifen, die Grenzen bei x = 128, 384, 640, 896.
+- **`wiese`**: dunkler als der Bahnrasen (Grauwert 43 gegen 78), rund 30
+  Gänseblümchen und 30 Kleeblätter je Kachel, gleichmäßig gestreut.
+- **`pflaster`**: rund 14 × 14 rundliche Steine, Grau-Beige, Moos nur in den
+  Fugen.
+- **`mauer`**: 8 Lagen zu je 128 px, 4 Quader (256 px) je Lage,
+  Läuferverband. Die **waagerechten Fugen liegen bei y = 64 + 128·k**, die
+  Kachelkante läuft also mitten durch eine Lage (siehe unten, „gerollt“).
+  Wer die Mauerkrone auf einer Fuge enden lassen will, versetzt die Textur
+  um 1/16 der Kachel.
+- **`holz`**: 4 Bohlen zu je 256 px, waagerecht; die Fugen liegen knapp vor
+  den Vierteln (gemessen y ≈ 254, 510, 766, 1022), die letzte also direkt an
+  der Kachelkante.
+- **`sand`**: feine Körnung, 18 waagerechte Harkrillen je Kachel im Abstand
+  von rund 56 px.
+- **`wasser`**: Kaustik-Netz, Maschenweite rund 50 px.
+- **`dach`**: 8 Reihen × 8 Biberschwänze (128 px), jede Reihe um einen
+  halben Ziegel versetzt; die Schattenlinie unter den Bögen liegt bei
+  y ≈ 70 + 128·k (gemessen 70 bis 963).
+
+**Was beim Aufbereiten aufgefallen ist:**
+
+- **Zwei Bilder wurden einmal neu erzeugt.** Das erste Holz kam als
+  rotbraunes Mahagoni (114, 55, 20) mit einer senkrechten Stoßlinie genau in
+  der Bildmitte; der zweite Prompt nennt die Farbe als Hex-Werte und
+  verbietet jede senkrechte Linie. Der erste Burgrasen war pixelfeines
+  Rauschen: schön scharf, aber selbst mit q50 noch 260 kB und in der Bühne
+  nur eine grüne Fläche. Der zweite ist gemalt (Halme rund 1/50 der
+  Kachelbreite) und passt mit q82 unter die Grenze.
+- **Die Mähstreifen sind nicht gemalt, sondern aufgerechnet.** Ein gemalter
+  Streifen geht an der Kachelkante nie genau auf. Der Rasen wird deshalb
+  streifenlos bestellt, und `verarbeiten-1024.mjs` legt die Streifen als
+  Tonwert darüber (hell: R +7,5 %, G +5,5 %, B +1,5 %; dunkel: dasselbe
+  abwärts; Übergang 10 px weich). Wer vier statt zwei Paare will, ändert eine
+  Zahl und wandelt neu.
+- **Farbe nachgezogen** (sharp `modulate`), weil codex trotz Ansage satter
+  malt als bestellt: Burgrasen Sättigung × 0,86, Mauer × 0,6 (kam
+  rosa-beige, 201/179/159), Dach × 0,92 und 5° Richtung Rot. Wiese,
+  Pflaster, Holz, Sand und Wasser sind unverändert.
+- **Regelmäßige Muster vertragen die Heilung der ersten Runde nicht.** Die
+  breite, varianzerhaltende Überblendung (22 %) legt bei Quadern und Ziegeln
+  zwei Raster übereinander und macht Fugen in der Zone dunkler. Für Mauer,
+  Dach und Holz sucht das Skript deshalb den Versatz um die halbe Kante, bei
+  dem das Bild am besten auf sich selbst passt, und blendet **linear**: bei
+  Mauer und Dach in einem schmalen Band (5 %; gefunden 0 bis 1 px, codex
+  hält das Raster genau ein), beim Holz in 20 % (längs der Maserung ist der
+  Versatz beliebig, die Suche lief dort an ihren Rand von 28 px, und die
+  Zone fällt nicht auf). Rasen und Wasser bekommen ebenfalls ein schmales lineares Band
+  (6 % bzw. 5 %): Mit dem breiten lagen beim Wasser zwei Kaustik-Netze
+  übereinander und liefen an den Lichtern ins Grauweiße.
+- **„Gerollt“** heißt: nach dem Heilen zyklisch verschoben (Mauer 56/64 px,
+  Dach 32/70 px), verlustfrei. Liegt eine Fuge genau auf der Kachelkante,
+  zählt die Nahtmessung sie als Sprung (Mauer 1,79 / 2,41, obwohl nichts zu
+  sehen war); mitten durch die Quader gelegt sind es 1,15 / 0,77.
+- **Vier Dateien haben eine eigene WebP-Einstellung**
+  (`wandeln-eigen.mjs`), alle an der Qualitätsleiter gemessen: Burgrasen
+  und Wiese reißen mit `szene` die 220 kB (242 und 300 kB), Sand knapp
+  (226 kB; dieselbe Qualität mit `effort` 6 ergibt 212 kB). Holz ist
+  derselbe Fall wie in der ersten Runde, nur härter: Naht x 3,0 mit q85,
+  2,2 mit q92, 1,9 mit q94, 1,8 mit q95. Die PNG-Vorlage hat 0,94 — die
+  Naht kommt allein vom Encoder.
+- **Wasser:** In der Heilzone (rund 50 px an jeder Kante) sind die
+  Kaustik-Linien eine Spur blasser. In der 2 × 2-Vorschau ist das nur zu
+  ahnen; fällt es in der Bühne auf, ist das Wasser der erste Kandidat für
+  eine Nachbestellung.
+
+**Archiv** (`packages/client/art/golf-neu/`, gitignored, noch nicht nach
+`brauweg-art` übertragen):
+
+| | wo |
+| --- | --- |
+| Rohbilder von codex (1254 × 1254), dazu die verworfenen `burgrasen-v1.png` und `holz-v1.png` | `roh/1024/` |
+| aufbereitete PNGs (1024 × 1024), Quelle der WebP-Dateien | `*.png` direkt im Ordner |
+| die 512er-PNGs der vier ersetzten Texturen | `alt-512/` |
+| je Textur `<name>-2x2.png` (vier Kacheln, auf 1024 verkleinert) und `<name>-naht.png` (1:1-Ausschnitt um den Punkt, an dem vier Kacheln zusammenstoßen), aus den ausgelieferten WebP gebaut | `vorschau/` |
+| Prompts, auch die beiden zweiten Anläufe (`holz2`, `burgrasen2`) | `prompts/1024/` |
+| `prompts.mjs`, `erzeuge.sh`, `roh-messen.mjs`, `verarbeiten-1024.mjs`, `wandeln-eigen.mjs`, `pruefen-1024.mjs`, `leiter.mjs`, `messen.mjs` | `werkzeug-1024/` |
+
+`erzeuge.sh <prompt> [zielname]` erwartet einen Arbeitsordner über sich mit
+`prompts/`, `logs/`, `roh/` und der Vorlage als `ref-spielen.png`
+(`spielen.webp` als PNG; codex bekommt sie über `--image`).
+
+Ablauf zum Nachmachen, in Git Bash aus `werkzeug-1024/`:
+
+```bash
+node verarbeiten-1024.mjs ../roh/1024 <aus>            # 1024, Farbe, Heilen, Rollen, Streifen
+node ~/bildwerkzeug/wandeln.mjs <aus-nur-szene> <webp> szene   # pflaster, mauer, wasser, dach
+node wandeln-eigen.mjs <aus> <webp>                    # burgrasen, wiese, sand, holz
+node pruefen-1024.mjs <webp> <vorschau>                # Maß, kB, Naht, Gefälle, Vorschauen
+```
+
+**Offen für die Abnahme:**
+
+1. Der Burgrasen besteht aus gemalten Büscheln, nicht aus einem glatten
+   Teppich — passt das zum Minigolf-Grün, wenn die Kachel über etwa zwei
+   Einheiten liegt?
+2. Das Wasser ist sehr satt (Cyan 19/213/223). In der Bühne mit Licht
+   ansehen; ein Ton gedämpfter ist eine Zeile in `verarbeiten-1024.mjs`.
+3. Das Dach wechselt zwischen Ziegelrot und Orangerot. Wer es ruhiger will,
+   bestellt einfarbiger nach.
