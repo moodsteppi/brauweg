@@ -16,6 +16,7 @@ export default {
   'spielwahl.kategorie.denken': 'Brains & strategy',
   'spielwahl.kategorie.bald': 'Coming soon',
   'spielwahl.chip.denken': 'Brains',
+  'spielwahl.chip.zuletzt': 'Recent',
   'spielwahl.einzahl.karten': 'Card game',
   'spielwahl.einzahl.trink': 'Drinking game',
   'spielwahl.einzahl.echtzeit': 'Real-time',

@@ -108,17 +108,17 @@ describe('Favoriten und zuletzt gespielt', () => {
     expect(screen.queryByRole('region', { name: 'Favoriten' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Favoriten' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Zuletzt gespielt' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Zuletzt gespielt' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Zuletzt' })).toBeInTheDocument();
     cleanup();
     await zeige({});
     expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
-    expect(screen.queryByRole('tab', { name: 'Zuletzt gespielt' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Zuletzt' })).toBeNull();
   });
 
   it('sind die ersten Register nach „Alle"', async () => {
     await zeige({ vorlieben: { favoriten: ['doppelkopf'], schnellspiel: null }, zuletzt: [{ spiel: 'skat', am: '' }] });
     const reiter = within(screen.getByRole('tablist', { name: 'Kategorien' })).getAllByRole('tab');
-    expect(reiter.slice(0, 4).map((r) => r.textContent)).toEqual(['Alle', 'Favoriten', 'Zuletzt gespielt', 'BroRemote']);
+    expect(reiter.slice(0, 4).map((r) => r.textContent)).toEqual(['Alle', 'Favoriten', 'Zuletzt', 'BroRemote']);
   });
 
   it('stehen unter den Registern als erste Reihen, mit Überschrift wie die Kategorien', async () => {
@@ -144,7 +144,7 @@ describe('Favoriten und zuletzt gespielt', () => {
     expect(screen.getByRole('region', { name: 'Favoriten' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
     expect(screen.queryByRole('heading', { name: /^BroRemote/ })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Zuletzt gespielt' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Zuletzt' }));
     expect(screen.queryByRole('region', { name: 'Favoriten' })).toBeNull();
     expect(namen(screen.getByRole('region', { name: 'Zuletzt gespielt' }))).toEqual(['Skat']);
   });
