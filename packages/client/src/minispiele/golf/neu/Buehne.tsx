@@ -52,7 +52,7 @@ import {
   winkelZum,
   zielBlick,
 } from './kamera3d';
-import type { Lauf } from './lauf';
+import type { Buehnenquelle } from './quelle';
 import { Aufstellung, Messing, Stoff, rundUV, useGemalt, useKachel, useModelle, weltUV } from './stoffe';
 import { DUNST, Fahne, type Kulisse, Umgebung } from './Umgebung';
 
@@ -74,7 +74,14 @@ export interface Zielwissen {
 }
 
 export interface BuehneProps {
-  lauf: Lauf;
+  /** Die Partie (quelle.ts): örtlicher Lauf oder echter Tisch. */
+  quelle: Buehnenquelle;
+  /**
+   * Die Bahn, die gerade gespielt wird. Eigens gereicht und nicht aus der
+   * Quelle gelesen, damit die Bühne beim Lochwechsel neu aufbaut: Der
+   * Aufrufer gibt ihr dann einen neuen `key`.
+   */
+  karte: Karte;
   kulisse: Kulisse;
   /** Türme auf Wandenden (Mittelpunkt in Bahnkoordinaten). */
   tuerme: readonly { x: number; y: number }[];
@@ -458,8 +465,7 @@ const VORSCHAU_PUNKTE = 14;
 /** Modelle, die die Bühne selbst braucht; die der Kulisse kommen dazu. */
 const EIGENE_MODELLE = ['turm', 'zuschauer', 'bahnmauer'];
 
-function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps): React.JSX.Element {
-  const karte = lauf.karte;
+function Szene({ quelle, karte, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps): React.JSX.Element {
   const kacheln: Kacheln = {
     rasen: useKachel('burgrasen'),
     holz: useKachel('holz'),
@@ -506,16 +512,16 @@ function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
-    lauf.vor(dt * 1000);
-    const z = lauf.z;
+    quelle.vor(dt * 1000);
+    const z = quelle.zustand();
     const wissen = ziel.current;
 
     for (let s = 0; s < z.baelle.length; s += 1) {
       const gruppe = baelle.current[s];
       const b = z.baelle[s];
       if (!gruppe) continue;
-      lauf.ort(s, ort.current);
-      gruppe.position.set(ort.current[0], 0, ort.current[1]);
+      quelle.ort(s, ort.current);
+      gruppe.position.set(ort.current[0], quelle.hoch(s), ort.current[1]);
       /* Vor dem ersten Schlag liegen ALLE auf demselben Abschlag und sind
          Geister (`starteLoch`). Gezeigt wird dort nur der eigene Ball — acht
          Kugeln ineinander sähen aus wie ein Fehler. */
@@ -524,10 +530,10 @@ function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps
 
     const eigen = z.baelle[sitz];
     if (!eigen) return;
-    lauf.ort(sitz, ort.current);
+    quelle.ort(sitz, ort.current);
     const bx = ort.current[0];
     const by = ort.current[1];
-    const darf = lauf.darfSchlagen(sitz);
+    const darf = quelle.darfSchlagen(sitz);
     jubel.current = eigen.eingelocht;
 
     // Kommt der Ball zur Ruhe, schaut man zuerst zum Loch.
@@ -539,7 +545,7 @@ function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps
     // Vorschau: nur beim Ausholen, und aus der echten Physik.
     const zeigen = darf && wissen.zieht && wissen.kraft > 0;
     if (zeigen) {
-      vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, lauf.karten, pfad.current, VORSCHAU_PUNKTE);
+      vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, quelle.karten, pfad.current, VORSCHAU_PUNKTE);
     }
     for (let i = 0; i < VORSCHAU_PUNKTE; i += 1) {
       const punkt = punkte.current[i];

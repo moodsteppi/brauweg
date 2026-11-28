@@ -9,6 +9,7 @@
  * wäre eine Probe von etwas, das es am Tisch nicht gibt.
  */
 
+import { bodenhoehe } from '../hoehe';
 import type { Karte } from '../karte';
 import {
   TAKT_MS,
@@ -21,11 +22,12 @@ import {
   schritt,
   starteLoch,
 } from '../physik';
+import type { Buehnenquelle } from './quelle';
 
 /** Springt ein Ball weiter als das je Takt (Wasser, Portal), wird nicht überblendet. */
 const SPRUNG = 2.5;
 
-export class Lauf {
+export class Lauf implements Buehnenquelle {
   readonly karten: readonly Karte[];
   z: Partiezustand;
   /** Effekte der seit dem letzten `vor` gerechneten Takte, für Bild und Ton. */
@@ -59,6 +61,20 @@ export class Lauf {
 
   get karte(): Karte {
     return this.karten[0];
+  }
+
+  zustand(): Partiezustand {
+    return this.z;
+  }
+
+  /**
+   * Höhe der Ballunterseite. Solange die Physik noch keine eigene Höhe am
+   * Ball führt, ist das die Bodenhöhe unter ihm.
+   */
+  hoch(sitz: number): number {
+    const b = this.z.baelle[sitz] as (Partiezustand['baelle'][number] & { z?: number }) | undefined;
+    if (b === undefined) return 0;
+    return b.z ?? bodenhoehe(this.karte.hoehen, b.x, b.y);
   }
 
   darfSchlagen(sitz: number): boolean {

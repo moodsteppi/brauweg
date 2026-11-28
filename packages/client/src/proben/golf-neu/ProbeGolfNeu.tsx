@@ -160,7 +160,8 @@ export function ProbeGolfNeu(): React.JSX.Element {
       >
         <Canvas shadows dpr={[1, 2]} camera={{ fov: 68, near: 0.1, far: 260, position: [6, 9, 30] }}>
           <Buehne
-            lauf={lauf}
+            quelle={lauf}
+            karte={BURGTOR}
             kulisse={BURGTOR_KULISSE}
             tuerme={BURGTOR_TUERME}
             sitz={SITZ}

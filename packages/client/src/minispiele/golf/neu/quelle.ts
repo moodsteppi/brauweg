@@ -1,0 +1,42 @@
+/**
+ * Woher die 3D-Bühne ihre Partie bekommt.
+ *
+ * Die Bühne zeichnet nur; sie weiß nicht, ob dahinter ein örtlicher Lauf
+ * (Probe, Übungsrunde) oder ein echter Tisch mit Gleichschritt und Netz
+ * steht. Beides erfüllt diese Schnittstelle:
+ *  - `Lauf` (lauf.ts) rechnet eine Bahn örtlich mit der echten Physik;
+ *  - die Tischquelle (tischquelle.ts) hängt an `Golfnetz`.
+ *
+ * **Die Quelle ist die einzige Wahrheit.** Was die Bühne braucht und hier
+ * nicht steht, kommt als neues Feld hierher — nicht als zweite Rechnung in
+ * die Bühne.
+ */
+
+import type { Karte } from '../karte';
+import type { Effektereignis, Partiezustand } from '../physik';
+
+export interface Buehnenquelle {
+  /** Die Bahnen der Partie in Spielfolge; `zustand().aktuell.karte` zeigt hier hinein. */
+  readonly karten: readonly Karte[];
+  /** Der Zustand, wie er JETZT gilt. Nur lesen. */
+  zustand(): Partiezustand;
+  /**
+   * Die Zeit läuft um `dtMs` weiter. Der örtliche Lauf rechnet hier seine
+   * Takte; am Tisch treibt die Wanduhr den Gleichschritt, und der Aufruf
+   * sorgt nur dafür, dass `zustand()` und `ort()` zum Bild passen.
+   */
+  vor(dtMs: number): void;
+  /** Ort eines Balls in Bahnkoordinaten, zwischen zwei Takten überblendet. Schreibt in `ziel` und gibt es zurück. */
+  ort(sitz: number, ziel: [number, number]): [number, number];
+  /** Höhe der Ballunterseite über Bahnnull, überblendet wie `ort`. Auf flachen Bahnen 0. */
+  hoch(sitz: number): number;
+  /** Darf dieser Sitz jetzt schlagen? */
+  darfSchlagen(sitz: number): boolean;
+  /**
+   * Gibt einen Schlag ab (Einheitsvektor der Schussrichtung, Kraft in (0, 1]).
+   * `false`, wenn der Sitz gerade nicht darf.
+   */
+  schlage(sitz: number, rx: number, ry: number, kraft: number): boolean;
+  /** Was seit dem letzten `vor` passiert ist — für Bild und Ton (eingelocht, Bande, Wasser …). */
+  readonly effekte: readonly Effektereignis[];
+}
