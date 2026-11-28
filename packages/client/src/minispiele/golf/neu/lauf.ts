@@ -1,0 +1,112 @@
+/**
+ * Ein örtlicher Lauf für die Stilprobe: eine Bahn, die echte Physik, kein Netz.
+ *
+ * Die Bühne braucht von einer Partie nur dreierlei: den Zustand, weiche
+ * Ballorte zwischen zwei Takten und einen Weg, einen Schlag abzugeben. Am
+ * echten Tisch liefert das später der Gleichschritt (`gleichschritt.ts`);
+ * hier rechnet eine kleine Klasse dieselbe `schritt`-Funktion im selben
+ * Takt. Gerechnet wird nichts Eigenes — eine zweite Physik für die Probe
+ * wäre eine Probe von etwas, das es am Tisch nicht gibt.
+ */
+
+import type { Karte } from '../karte';
+import {
+  TAKT_MS,
+  type Botstufe,
+  type Effektereignis,
+  type Ereignis,
+  type Partiezustand,
+  neuePartie,
+  schlagErlaubt,
+  schritt,
+  starteLoch,
+} from '../physik';
+
+/** Springt ein Ball weiter als das je Takt (Wasser, Portal), wird nicht überblendet. */
+const SPRUNG = 2.5;
+
+export class Lauf {
+  readonly karten: readonly Karte[];
+  z: Partiezustand;
+  /** Effekte der seit dem letzten `vor` gerechneten Takte, für Bild und Ton. */
+  effekte: Effektereignis[] = [];
+  private warte: Ereignis[] = [];
+  private nr = 0;
+  private akk = 0;
+  private vorher: number[] = [];
+
+  constructor(
+    karte: Karte,
+    private readonly opts: { saat: number; sitze: number; botSitze: readonly number[]; botStufe?: Botstufe },
+  ) {
+    this.karten = [karte];
+    this.z = this.frisch();
+  }
+
+  private frisch(): Partiezustand {
+    const z = neuePartie({ ...this.opts, loecher: 1, karten: this.karten });
+    starteLoch(z, 0, z.takt, this.karten);
+    this.vorher = z.baelle.flatMap((b) => [b.x, b.y]);
+    this.warte = [];
+    this.akk = 0;
+    return z;
+  }
+
+  /** Dieselbe Bahn noch einmal von vorn. */
+  neu(): void {
+    this.z = this.frisch();
+  }
+
+  get karte(): Karte {
+    return this.karten[0];
+  }
+
+  darfSchlagen(sitz: number): boolean {
+    return schlagErlaubt(this.z, sitz);
+  }
+
+  /** Gibt einen Schlag für den nächsten Takt ab. `false`, wenn der Sitz gerade nicht darf. */
+  schlage(sitz: number, rx: number, ry: number, kraft: number): boolean {
+    if (!this.darfSchlagen(sitz)) return false;
+    this.warte.push({ art: 'schlag', takt: this.z.takt, sitz, nr: this.nr, rx, ry, kraft });
+    this.nr += 1;
+    return true;
+  }
+
+  /** Rechnet so viele Takte, wie in `dtMs` passen. Höchstens fünf je Bild, damit ein Hänger nicht aufholt. */
+  vor(dtMs: number): void {
+    this.effekte = [];
+    this.akk = Math.min(this.akk + dtMs, TAKT_MS * 5);
+    while (this.akk >= TAKT_MS) {
+      this.akk -= TAKT_MS;
+      const z = this.z;
+      for (let i = 0; i < z.baelle.length; i += 1) {
+        this.vorher[i * 2] = z.baelle[i].x;
+        this.vorher[i * 2 + 1] = z.baelle[i].y;
+      }
+      const jetzt = this.warte.filter((e) => e.takt <= z.takt).map((e) => ({ ...e, takt: z.takt }));
+      this.warte = this.warte.filter((e) => e.takt > z.takt);
+      schritt(z, jetzt, this.karten);
+      for (const e of z.letzteEreignisse) this.effekte.push(e);
+    }
+  }
+
+  /** Ort eines Balls, zwischen dem letzten und dem aktuellen Takt überblendet. */
+  ort(sitz: number, ziel: [number, number]): [number, number] {
+    const b = this.z.baelle[sitz];
+    if (b === undefined) return ziel;
+    const vx = this.vorher[sitz * 2] ?? b.x;
+    const vy = this.vorher[sitz * 2 + 1] ?? b.y;
+    const dx = b.x - vx;
+    const dy = b.y - vy;
+    if (dx * dx + dy * dy > SPRUNG * SPRUNG) {
+      ziel[0] = b.x;
+      ziel[1] = b.y;
+      return ziel;
+    }
+    const t = this.akk / TAKT_MS;
+    ziel[0] = vx + dx * t;
+    ziel[1] = vy + dy * t;
+    return ziel;
+  }
+}

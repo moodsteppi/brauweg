@@ -153,7 +153,7 @@ schon Teile hat (Timer-Medaille, Plaketten, Schilder unter
 
 | Bildschirm | Neu |
 | --- | --- |
-| Einstieg | gemeinsamer Spieleinstieg, oben ein Golf-Titelbild, Kurskarten mit gemalten Bildern (7 Kurse). |
+| Einstieg | gemeinsamer Spieleinstieg, oben ein Golf-Titelbild, Kurskarten mit gemalten Bildern (3 Kurse). |
 | Suche | zeigt die Wartenden mit Bild und Namen (das Serverfeld `wartende` gibt es seit #429). |
 | Wartesaal | Einladen-Blatt (#419) und Link teilen statt der Partykisten-Einladung, Farbwahl bleibt. |
 | Ladebild | solange Bühne, Texturen und Pinguin laden. |
@@ -173,7 +173,7 @@ veraltete `ASSETS-GOLF.md` (Stand 22.09., „nichts geliefert“).
   und die Flächen Sand, Wasser, Eis, Stein, Holzbande, 512 × 512, auf Nähte
   gemessen.
 - Deko je Kurs als freigestellte Bilder (Alpha auf Rot prüfen).
-- Titelbild Golf und 7 Kursbilder im Stil der Spielart-Karten.
+- Titelbild Golf und 3 Kursbilder im Stil der Spielart-Karten.
 - Konzeptbild des Golf-Pinguins (Vorlage für das 3D-Modell).
 - Erzeugt lokal über `codex exec`, gewandelt mit `wandeln.mjs`, Originale
   ins Archiv `brauweg-art`.

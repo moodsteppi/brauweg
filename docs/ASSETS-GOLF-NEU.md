@@ -1,0 +1,261 @@
+# Bilder für Golf neu — Bestellung
+
+Bestellung nach `CLAUDE.md`, Regel 5. Gehört zu `docs/GOLF-NEU-PLAN.md`,
+Abschnitte 3 (Kurse), 4 (3D-Bühne), 5 (Golf-Pinguin) und 7 (Grafik). Ersetzt
+die veraltete `docs/ASSETS-GOLF.md` (Stand 22.09., „nichts geliefert“), die
+noch für die alte Draufsicht geschrieben war.
+
+**Stand 28.11.2026:** Die Stilprobe (Abschnitt 2) ist erzeugt und liegt unter
+`packages/client/public/golf/neu/`. Die Serie (Abschnitt 3) ist **nicht**
+bestellt, sie wartet auf Abnahme 1 (Plan, Abschnitt 8).
+
+---
+
+## 1. Was für alle Bilder gilt
+
+**Stil:** „Holz und Messing“ der Startseite — warm, gemalt, freundlich, mit
+weichem Licht von oben links. Vorlagen:
+
+- Umgebung und Flächen: `packages/client/public/hub/start-einstiege/spielen.webp`
+  (Tavernenszene) und `packages/client/public/tafelrunde/neu/titel.webp`.
+- Figuren und freigestellte Dinge: der Ritter-Pinguin
+  `packages/client/public/hub/pinguin.png` — gerendert, rund modelliert,
+  glänzende Lichter, keine schwarze Kontur.
+- Oberfläche (Plaketten, Schilder, Timer): wird **nicht** neu bestellt,
+  sondern aus `packages/client/public/tafelrunde/neu/ui/` mitbenutzt (Plan,
+  Abschnitt 6).
+
+**Die Kamera:** Die Bühne steht in einer Schrägsicht von etwa 50° (Plan,
+Abschnitt 4). Böden und Flächen liegen flach auf der Bahn und werden deshalb
+**streng von oben** gemalt; die Schräge macht die Kamera. Deko steht als
+flaches Bild (Billboard) am Rand und wird **von vorn, leicht von oben** (etwa
+30°) gemalt.
+
+**Erzeugt wird lokal** über `codex exec` (ChatGPT-Bildmodell), wie bei
+FlyingBro und Tafelrunde:
+
+```bash
+codex exec --skip-git-repo-check --sandbox read-only --image <vorlage.png> - < prompt.txt
+```
+
+Der Prompt kommt über stdin (`-`), sonst frisst `--image` ihn als Dateinamen.
+Das Ergebnis liegt unter `~/.codex/generated_images/<session-id>/`, die
+Session-ID steht in der Ausgabe. Codex liefert quadratisch 1254 × 1254 und
+im Querformat 1536 × 1024, als PNG; freigestellte Bilder mit echtem Alpha,
+wenn der Prompt es verlangt. Rund 40–90 s je Bild.
+
+**Ablage:**
+
+| | wo |
+| --- | --- |
+| Originale (PNG, volle Auflösung) | `packages/client/art/golf-neu/` (gitignored), danach ins Archiv `brauweg-art` unter `golf-neu/` |
+| Auslieferung (WebP) | `packages/client/public/golf/neu/` |
+| Konzeptbild Pinguin | nur `art/golf-neu/`, nie unter `public/` |
+
+Gewandelt wird mit `node ~/bildwerkzeug/wandeln.mjs <quelle> <ziel> <profil>`
+(Ordner, nicht Einzeldateien): Texturen `szene`, freigestellte Bilder
+`wappen`. Weicht eine Datei davon ab (Grenze überschritten oder Naht durch
+die Kompression), steht die eigene Einstellung in der Lieferliste.
+
+## 2. Stilprobe (zuerst)
+
+Gerade so viel, dass die erste Burghof-Bahn der Stilprobe (Plan, Abschnitt 8,
+Schritt 1) mit echten Bildern statt Farbflächen steht.
+
+| Datei unter `public/golf/neu/` | Was | Maß | Grenze |
+| --- | --- | --- | --- |
+| `burgrasen.webp` | Bahnboden Burghof: gepflegter Minigolf-Rasen, warmes Grün, leichte gemalte Struktur | 512 × 512, kachelbar | ≤ 120 kB |
+| `holz.webp` | Holzbohlen für Banden und Schrägwände, warmes Eichenholz, vier Bohlen waagerecht | 512 × 512, kachelbar | ≤ 120 kB |
+| `stein.webp` | Burg-Kopfsteinpflaster für Rand und Mauerbanden | 512 × 512, kachelbar | ≤ 120 kB |
+| `sand.webp` | Sandfläche (Bunker) | 512 × 512, kachelbar | ≤ 120 kB |
+| `wasser.webp` | Wasserfläche (Burggraben), wird in der Bühne leicht bewegt | 512 × 512, kachelbar | ≤ 120 kB |
+| `laterne.webp` | Burglaterne auf Holzpfahl, warmes Licht | 256 px hoch, Alpha | 20–40 kB |
+| `busch.webp` | runder Burggarten-Busch | 256 px hoch, Alpha | 20–40 kB |
+| `fass.webp` | Holzfass mit Eisenreifen | 256 px hoch, Alpha | 20–40 kB |
+| `banner.webp` | kleines Burgbanner auf Stange, blau mit Goldstern, **ohne Schrift** | 256 px hoch, Alpha | 20–40 kB |
+| `zuschauer.webp` | kleiner jubelnder Pinguin von schräg vorn, Körper wie der Hub-Pinguin, nur roter Schal | 256 px hoch, Alpha | 20–40 kB |
+
+Dazu **nur ins Archiv** (`art/golf-neu/`): `pinguin-konzept.png` —
+Konzeptbild des Golf-Pinguins, Vorder- und Seitenansicht nebeneinander, als
+Vorlage für das 3D-Modell (Abschnitt 3.4), und daneben
+`pinguin-konzept-vorschau.webp` (höchstens 512 px) zum Ansehen.
+
+## 3. Die Serie (nach Abnahme 1)
+
+### 3.1 Bahntexturen je Kurs
+
+| Kurs | Datei | Inhalt |
+| --- | --- | --- |
+| Burghof | `burgrasen.webp` | aus der Stilprobe |
+| Piratenbucht | `strandrasen.webp` | kurzer, etwas trockenerer Rasen mit sandigen Stellen, gleichmäßig verteilt |
+| Eisberg | `gletschereis.webp` | festgefahrener Schnee bzw. mattes Gletschereis, kühles Weiß-Blau, eben (kein Glanzeis, das ist die Eisfläche) |
+
+512 × 512, kachelbar, ≤ 120 kB.
+
+### 3.2 Flächen
+
+`sand.webp`, `wasser.webp`, `stein.webp`, `holz.webp` aus der Stilprobe,
+dazu neu:
+
+| Datei | Inhalt |
+| --- | --- |
+| `eis.webp` | glattes, glänzendes Eis mit feinen Rissen und Luftblasen (Zone „Eis“) |
+| `steg.webp` | verwitterte Stegbretter für die Piratenbucht |
+| `schneemauer.webp` | gepresster Schnee für Banden im Eisberg |
+
+512 × 512, kachelbar, ≤ 120 kB. Zonen mit Zeichen (Beschleuniger, Portal,
+Strudel, Sprungfeld, Bumper, Drehkreuz) bekommen **keine** Textur: Sie
+werden als kleine Modelle bzw. Flächen mit Zeichen in der Bühne gebaut (Plan,
+Abschnitt 4).
+
+### 3.3 Deko je Kurs
+
+Freigestellt, je 256 px hoch, 20–40 kB, Profil `wappen`.
+
+| Kurs | Dateien |
+| --- | --- |
+| Burghof | `laterne`, `busch`, `fass`, `banner`, `zuschauer` (Stilprobe), dazu `fackel`, `steinhaufen`, `heuballen` |
+| Piratenbucht | `palme`, `kiste`, `anker`, `muschelhaufen`, `fass-pirat`, `zuschauer-pirat` (Pinguin mit Kopftuch) |
+| Eisberg | `schneehaufen`, `iglu`, `eiszapfen-stein`, `fahne-eis`, `zuschauer-eis` (Pinguin mit Mütze und Schal) |
+
+Die Zuschauer haben alle den Körper des Hub-Pinguins und unterscheiden sich
+nur durch ein Kleidungsstück. Die Fahnenfarbe am Loch kommt aus dem Code
+(Kursfarbe) und wird **nicht** gemalt.
+
+### 3.4 Golf-Pinguin
+
+Ein Konzeptbild als Vorlage für das 3D-Modell (Plan, Abschnitt 5; Weg wie
+`docs/ASSETS-TAFELRUNDE-NEU.md`, Abschnitt 1):
+
+- Körper genau wie der Hub-Pinguin: gedrungen, Kopf fast halbe Höhe,
+  schieferblau, cremeweißer Bauch und Gesicht, orange Schnabel und Füße.
+- Schiebermütze und Weste in **einem** schlichten hellen Grau ohne Muster,
+  denn beide werden im Spiel in der Spielerfarbe eingefärbt.
+- A-Haltung: Flossen etwa 45° abgespreizt, frei vom Körper; beide Füße frei.
+  Der Putter zeigt schräg nach unten außen und kreuzt weder Körper noch
+  Füße.
+- Vorder- und Seitenansicht nebeneinander, gleich groß, auf einfarbig
+  hellgrauem Grund, gleichmäßiges weiches Licht ohne harte Schatten.
+
+Ergebnis später: eine `.glb` unter `public/golf/`, unter 1 MB.
+
+### 3.5 Titelbild und Kursbilder
+
+| Datei | Maß | Grenze | Inhalt |
+| --- | --- | --- | --- |
+| `titel.webp` | 900 × 1200 (wie `tafelrunde/neu/titel.webp`) | ≤ 150 kB | Golf-Pinguin schlägt auf einer Burghof-Bahn ein, Laternen, Abendlicht. Oberes Viertel ruhig für den Schriftzug, den der Code setzt |
+| `kurs-burghof.webp` | 704 × 1024 (Seitenverhältnis wie `tafelrunde/neu/karten/bild/`) | ≤ 80 kB | Bahn im Burghof mit Zugbrücke und Torbogen |
+| `kurs-piratenbucht.webp` | 704 × 1024 | ≤ 80 kB | Bahn am Strand mit Steg und Schiffswrack |
+| `kurs-eisberg.webp` | 704 × 1024 | ≤ 80 kB | Bahn auf dem Gletscher mit Iglus und Pinguinkolonie |
+
+Kein Alpha, Profil `szene`. Der Plan nennt an zwei Stellen „7 Kurse“ bzw.
+„7 Kursbilder“, entschieden sind aber drei Kurse (Abschnitt 1 und 3) —
+bestellt werden deshalb drei Kursbilder.
+
+## 4. Freihalte-Zonen
+
+- **Texturen:** kein einzelnes Merkmal, das beim Kacheln als Muster auffällt
+  (Blume, Stein, Astloch in Übergröße). Gleichmäßige Helligkeit über die
+  ganze Kachel: kein Lichtabfall, keine Vignette, sonst sieht man das Raster.
+- **Deko:** das Motiv steht frei mit kleinem Rand. Nichts davon ragt in die
+  Bahn oder verdeckt den Ball; das regelt die Bühne über den Abstand, das
+  Bild darf dafür nicht breiter sein als hoch (außer Busch und Fass).
+- **Titelbild:** oberes Viertel ruhig, Figur im mittleren Drittel.
+- **Kursbilder:** unteres Fünftel ruhig, dort liegt das Namensband der Karte.
+
+## 5. Was NICHT ins Bild gehört
+
+- **Kein Schachbrett statt Alphakanal.** Prüfung: Die vier Ecken haben
+  Alpha 0, das Bild wird auf knallrotem Grund angesehen (kein Saum, kein
+  Schleier, keine grauen Kästchen).
+- **Kein eingebrannter Text**, keine Buchstaben auf Banner und Fahne, kein
+  Logo, kein Rahmen, keine UI. Schriftzüge setzt der Code.
+- **Keine Originalauflösung unter `public/`.** Dort liegt nur das gewandelte
+  WebP in Sollgröße. Originale ins Archiv.
+- Kein Boden und kein Schlagschatten unter freigestellter Deko (den
+  Blob-Schatten macht die Bühne).
+- Keine Perspektive, kein Horizont, keine Kontur in den Texturen.
+- Nichts, was Figuren, Bahnen oder Objekten eines fremden Spiels
+  nachempfunden ist.
+- Kein Konzeptbild unter `public/`.
+
+## 6. Abnahmekriterien
+
+1. **Nähte:** Jede kachelbare Textur hat einen Nahtfaktor (mittlerer
+   Kantenabstand links/rechts bzw. oben/unten gegen den mittleren Abstand
+   benachbarter Pixel im Inneren) **unter 2** in beiden Richtungen. Über 3
+   sieht man die Linie (`CLAUDE.md`, „Kachelbare Texturen“). Dazu eine
+   3 × 3-Vorschau ansehen.
+2. **Helligkeit:** Die vier Viertel einer Textur weichen im Mittel um
+   höchstens 6 Grauwerte voneinander ab.
+3. **Alpha:** Ecken Alpha 0, auf Rot sauber.
+4. **Größe:** Texturen ≤ 120 kB, Deko 20–40 kB, Maße wie bestellt.
+5. **Stil:** Alles sieht aus wie aus einer Hand und passt neben die
+   Tavernenszene der Startseite.
+
+## 7. Geliefert (Stilprobe)
+
+Erzeugt am 28.11.2026 auf dem Mood-XPS mit `codex exec`, je Bild 35–61 s,
+drei gleichzeitig. Vorlage für Flächen: `spielen.webp`; für Deko und Pinguin:
+`hub/pinguin.png`. Gemessen an den fertigen WebP-Dateien (nicht am PNG).
+
+**Texturen** (512 × 512, kein Alpha). Nahtfaktor = Kantenabstand gegen
+mittleren Nachbarabstand im Inneren, x = links/rechts, y = oben/unten.
+Gefälle = größter Unterschied der vier Viertel im Grauwert.
+
+| Datei | Größe | Naht x / y | Gefälle | geheilt | Profil |
+| --- | --- | --- | --- | --- | --- |
+| `burgrasen.webp` | 56,2 kB | 1,50 / 1,51 | 0,5 | y | `szene` |
+| `holz.webp` | 56,9 kB | 1,77 / 1,43 | 0,3 | x und y | sharp q92 + `smartSubsample` (s. u.) |
+| `stein.webp` | 39,4 kB | 1,49 / 1,49 | 2,1 | – (kam nahtlos) | `szene` |
+| `sand.webp` | 32,8 kB | 1,55 / 1,42 | 0,7 | – (kam nahtlos) | `szene` |
+| `wasser.webp` | 29,9 kB | 1,67 / 1,59 | 0,4 | x und y | `szene` |
+
+**Deko** (Profil `wappen`, auf das Motiv zugeschnitten, 4 % Rand, 256 px hoch):
+
+| Datei | Maß | Größe | Ecken Alpha | Randpixel sichtbar | auf Rot |
+| --- | --- | --- | --- | --- | --- |
+| `laterne.webp` | 91 × 256 | 8,6 kB | 0/0/0/0 | 0 | sauber, Glas leuchtet leicht durch |
+| `busch.webp` | 270 × 256 | 18,6 kB | 0/0/0/0 | 0 | sauber |
+| `fass.webp` | 193 × 256 | 14,4 kB | 0/0/0/0 | 0 | sauber |
+| `banner.webp` | 120 × 256 | 8,1 kB | 0/0/0/0 | 0 | sauber, keine Schrift |
+| `zuschauer.webp` | 215 × 256 | 13,7 kB | 0/0/0/0 | 0 | sauber |
+
+Alle Deko-Bilder liegen **unter** der bestellten Spanne von 20–40 kB. Das ist
+kein Fehler: Die Motive sind schmal und flächig, mehr Qualität als `wappen`
+gibt es nicht.
+
+**Archiv** (`packages/client/art/golf-neu/`, gitignored, noch nicht nach
+`brauweg-art` übertragen): Rohbilder von codex unter `roh/`, die
+aufbereiteten 512er-PNGs und Deko-PNGs, `pinguin-konzept.png` (1536 × 1024,
+grauer Grund) mit `pinguin-konzept-vorschau.webp` (512 × 341, 13 kB), die
+Prompts unter `prompts/` und die Hilfsskripte `erzeuge.sh`,
+`verarbeiten.mjs`, `pruefen.mjs`.
+
+**Was beim Aufbereiten aufgefallen ist:**
+
+- **codex liefert das Motiv mit Alpha 253 statt 255.** Fast das ganze Motiv
+  ist damit zu 0,8 % durchsichtig. Die Rohbilder sind deshalb mit
+  „ab Alpha 250 voll deckend“ gestreckt worden (`verarbeiten.mjs`); die
+  weiche Kante bleibt. Wer nachbestellt, macht das wieder.
+- **Der Burgrasen hat eine schwache Mittellinie** (Zeile 627 von 1254,
+  Faktor 1,47). Unsichtbar, aber nach dem Heilen wandert sie an die Kante;
+  deshalb kommt er nicht unter 1,5.
+- **Geheilt** wurde durch Überblenden mit der um die halbe Kante
+  verschobenen Kachel (Band 22 % je Seite, varianzerhaltend, damit die Zone
+  nicht glatter wirkt). `naht-heilen.mjs` liegt nur auf dem Mac.
+- **Holz verliert beim WebP-Wandeln an der Kante.** Mit `szene` (q85) stieg
+  der Nahtfaktor von 1,02 (PNG) auf 2,81, weil die Maserung waagerecht läuft
+  und der Nachbarabstand im Inneren deshalb sehr klein ist; jeder
+  Kantenfehler des Encoders wiegt dort schwer. Mit q92 und `smartSubsample`
+  sind es 1,77 bei 57 kB. Das ist die einzige Datei mit eigener Einstellung.
+
+**Offen für Abnahme 1:**
+
+1. Holz und Sand sind sehr gesättigt (Orange) — passt das neben die
+   Tavernenszene, oder einen Ton gedämpfter?
+2. Das Pflaster geht leicht ins Mauve; im warmen Licht der Bühne prüfen.
+3. Golf-Pinguin: Die Seitenansicht ist auch im zweiten Anlauf nur fast ein
+   Profil, und die Flossen sind eher 30° als 45° abgespreizt. Für TripoSG
+   reicht die Vorderansicht; vor dem Riggen gegebenenfalls eine reine
+   Vorderansicht in strengerer A-Haltung nachbestellen.
