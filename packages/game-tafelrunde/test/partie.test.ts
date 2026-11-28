@@ -188,7 +188,8 @@ describe('Brett und Bank', () => {
       () =>
         fuehreAus(p, 0, {
           typ: 'verschieben',
-          von: { bereich: 'bank', platz: 8 },
+          // Der letzte Bankplatz (acht Plaetze seit dem 28.11.2026), leer.
+          von: { bereich: 'bank', platz: 7 },
           nach: { bereich: 'brett', platz: 0 },
         }),
       /Da steht niemand/,

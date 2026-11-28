@@ -83,6 +83,20 @@ describe('Spieltisch', () => {
     expect(screen.getByRole('region', { name: 'Laden' })).toBeInTheDocument();
   });
 
+  /* Robin, 28.11.2026: „der aeusserste Bankplatz weg und den gruenen Haken da
+     hin" — acht Plaetze, der Bereit-Haken als letzte Zelle der Bank. */
+  it('der Bereit-Haken steht als letzte Zelle in der Bank und meldet bereit', () => {
+    const { onAktion } = tisch();
+    const bank = screen.getByRole('list', { name: 'Reservebank' });
+    // Ueber die Elemente gezaehlt, nicht ueber Rollen: Ein belegter Platz
+    // ist ein Knopf und kein Listeneintrag mehr.
+    const zellen = bank.querySelectorAll(':scope > li');
+    expect(zellen).toHaveLength(9);
+    const haken = within(zellen[8] as HTMLElement).getByRole('button', { name: 'Bereit' });
+    fireEvent.click(haken);
+    expect(onAktion).toHaveBeenCalledWith({ typ: 'bereit' });
+  });
+
   /* Robin: „Emil" hatte immer einen Rahmen, obwohl er nicht sein Gegner war —
      das war die Vorwahl des ersten Mitspielers. Rahmen hat nur der naechste. */
   it('Kopfband: kein Mitspieler vorgewaehlt, rot umrandet nur der naechste Gegner', () => {

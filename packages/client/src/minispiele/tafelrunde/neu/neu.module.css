@@ -3718,17 +3718,16 @@
   min-height: 38px;
   padding: 0 12px;
 }
-.bankZeile {
-  position: relative;
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 30rem;
+/* Der Bereit-Haken als letzte Zelle der Bank (seit dem 28.11.2026). */
+.bankEnde {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  padding-bottom: 2px;
 }
-.bankZeile > .bereitknopf {
-  position: absolute;
-  z-index: 4;
-  right: 10px;
-  bottom: calc(100% + 8px);
+.bankEnde > .bereitknopf {
+  width: 40px;
+  height: 40px;
 }
 .spielerKachel[data-bereit]::after,
 .spielerKachel[data-bild][data-bereit]::after {
@@ -3743,4 +3742,15 @@
   font-weight: 900;
   line-height: 1;
   color: #fff;
+}
+
+/*
+ * Mit Bereit-Haken am Ende endet das Brett VOR dem Knopf (Robin, 28.11.2026:
+ * „Bank kann dadurch etwas kuerzer auch in der Anzeige und endet vor dem
+ * Button"). Abgezogen werden die letzte Spalte, ihr Abstand und der rechte
+ * Innenrand: Spalten sind (Breite - 2 x 10 px Rand - 8 x 2 px Abstand) / 9.
+ */
+.bank[data-ende]::before,
+.bank[data-bild][data-ende]::before {
+  right: calc((100% - 36px) / 9 + 12px);
 }

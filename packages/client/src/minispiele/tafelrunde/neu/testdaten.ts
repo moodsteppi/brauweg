@@ -73,7 +73,7 @@ export function ruestsicht(teil: Partial<TafelrundeSicht> = {}): TafelrundeSicht
     ],
     zuschauer: false,
     ladenPlaetze: 5,
-    bankPlaetze: 9,
+    bankPlaetze: 8,
     brettFelder: 20,
     brettReihen: 4,
     brettSpalten: 5,
@@ -87,7 +87,7 @@ export function ruestsicht(teil: Partial<TafelrundeSicht> = {}): TafelrundeSicht
       gold: 5,
       level: 3,
       laden: ['dorfwache', 'astschuetze', 'grimmbart', null, 'sturmrufer'],
-      bank: [{ id: 'dorfwache', stufe: 1 }, null, null, null, null, null, null, null, null],
+      bank: [{ id: 'dorfwache', stufe: 1 }, null, null, null, null, null, null, null],
       brett: Array.from({ length: 20 }, (_, i) =>
         i === 16 ? { id: 'dorfwache', stufe: 2 } : i === 17 ? { id: 'grimmbart', stufe: 1 } : null,
       ),
