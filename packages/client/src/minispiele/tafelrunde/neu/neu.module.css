@@ -2362,18 +2362,6 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
   pointer-events: none;
-  /* Weiche Kanten (Robin am iPhone, 28.11.2026: „sieht noch bloed aus mit
-     dem Rand"). Ist die Arena durch die HOEHE begrenzt, ist das Bild
-     schmaler als der Bildschirm, und seine geraden Kanten standen hart vor
-     der dunklen Kulisse. So laeuft es in die Kulisse aus. */
-  -webkit-mask-image:
-    linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
-  mask-composite: intersect;
 }
 
 /* Nur die eigene Haelfte: Die Unterkante der Kampfflaeche liegt bei 87,5 %
@@ -3766,4 +3754,18 @@
 .bank[data-ende]::before,
 .bank[data-bild][data-ende]::before {
   right: calc((100% - 36px) / 9 + 12px);
+}
+
+/*
+ * Im Kampf deckt die Arena die ganze Flaeche, wie in der Ruestphase (Robin am
+ * iPhone, 28.11.2026: „nicht ausblenden, wie im Kauf vollflaechig eine
+ * Grafik"). Ist die Arena durch die HOEHE begrenzt (iPhone mit
+ * Sicherheitsbereichen, Bank und Shopleiste), waere das passgenaue Bild
+ * schmaler als der Bildschirm und seine Kanten staenden frei. Deshalb
+ * mindestens 120 % der Breite und gut die Hoehe der Kampfflaeche (cq-Einheiten
+ * des `.arenaRahmen`). Die Waben liegen dann auf einer etwas groesseren
+ * Kampfflaeche — die Mauern bleiben ringsum, nur nicht mehr auf den Millimeter.
+ */
+.arenabild[data-art='ganz'] {
+  width: max(142.86%, 120cqw, 85cqh);
 }
