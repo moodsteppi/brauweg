@@ -2381,7 +2381,12 @@
 .arenabild[data-art='haelfte'] {
   top: auto;
   bottom: 0;
-  translate: -50% 12.5%;
+  /* Rechnerisch (12,5 %) liegt die untere Mauer genau unter dem Brett. Gemalt
+     ragen Zinnen und Tor aber ins Bild hinein, und die vordere Reihe stand
+     auf der Mauer (Robin, 28.11.2026: „lass lieber die Bank ueber der Mauer
+     sein"). Deshalb ein Stueck tiefer: Die Mauer liegt hinter der Bank, das
+     Brett ganz auf dem Boden der Arena. */
+  translate: -50% 25%;
 }
 
 .arenaRaster {
