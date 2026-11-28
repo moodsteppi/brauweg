@@ -31,6 +31,12 @@ const SCHAFT = 1.1;
 /** So weit vor dem Ball (zum Pinguin hin) sitzt der Griff, und wie hoch. */
 const GRIFF_VOR = 0.42;
 const GRIFF_H = Math.sqrt(SCHAFT * SCHAFT - GRIFF_VOR * GRIFF_VOR) + 0.02;
+/**
+ * Der ganze Schläger steht ein Stück HINTER dem Ball (gegen die
+ * Schussrichtung), der Kopf sitzt mittig am Schaft. Vorher hing der Schaft
+ * über der Ballmitte und der Kopf schwebte lose daneben.
+ */
+const HINTER_BALL = BALL_R + 0.07;
 /** So lange dauert der Durchschwung, in Millisekunden. */
 const SCHWUNG_MS = 260;
 
@@ -109,7 +115,7 @@ export function GolfPinguin({
         </group>
         {/* Der Griff sitzt vor dem Bauch, der Schaft neigt sich zum Ball hin.
             Geschwungen wird die äußere Gruppe, die Neigung steckt in der inneren. */}
-        <group ref={schlaeger} position={[0, GRIFF_H, ABSTAND - GRIFF_VOR]}>
+        <group ref={schlaeger} position={[-HINTER_BALL, GRIFF_H, ABSTAND - GRIFF_VOR]}>
           <group rotation-x={-Math.asin(GRIFF_VOR / SCHAFT)}>
             <mesh position={[0, -SCHAFT / 2, 0]}>
               <cylinderGeometry args={[0.03, 0.03, SCHAFT, 8]} />
@@ -119,7 +125,7 @@ export function GolfPinguin({
               <cylinderGeometry args={[0.045, 0.045, 0.3, 8]} />
               <meshStandardMaterial color="#3a2a1c" roughness={0.9} />
             </mesh>
-            <mesh position={[-BALL_R - 0.08, -SCHAFT + 0.09, 0]}>
+            <mesh position={[0, -SCHAFT + 0.09, 0]}>
               <boxGeometry args={[0.1, 0.18, 0.36]} />
               <meshStandardMaterial color="#e2b25a" roughness={0.35} metalness={0.55} emissive="#6b4a12" emissiveIntensity={0.5} />
             </mesh>

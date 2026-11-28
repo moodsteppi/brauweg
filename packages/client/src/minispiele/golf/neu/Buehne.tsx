@@ -183,7 +183,7 @@ function Messing(): React.JSX.Element {
 
 /** Weicher dunkler Fleck als Schattenersatz. Einmal gemalt, von allen geteilt. */
 function useSchattenfleck(): Texture {
-  return useMemo(() => {
+  const textur = useMemo(() => {
     const leinwand = document.createElement('canvas');
     leinwand.width = 64;
     leinwand.height = 64;
@@ -197,6 +197,8 @@ function useSchattenfleck(): Texture {
     }
     return new CanvasTexture(leinwand);
   }, []);
+  useEffect(() => () => textur.dispose(), [textur]);
+  return textur;
 }
 
 /* --------------------------------------------------------------------------
@@ -514,33 +516,11 @@ function Burgmauer({ breite, hoehe, kachel }: { breite: number; hoehe: number; k
  * Ein flaches Bild, das sich zur Kamera dreht und mit dem Fuß am Boden steht.
  * Erscheint erst, wenn die Datei da ist — nie ein leerer Kasten.
  */
-function Randbild({ bild, x, y, hoehe }: { bild: string; x: number; y: number; hoehe: number }): React.JSX.Element | null {
-  const [textur, setTextur] = useState<Texture | null>(null);
-  useEffect(() => {
-    let weg = false;
-    new TextureLoader().load(
-      `${BILDER}/${bild}.webp`,
-      (t) => {
-        if (weg) {
-          t.dispose();
-          return;
-        }
-        t.colorSpace = SRGBColorSpace;
-        setTextur(t);
-      },
-      undefined,
-      () => undefined,
-    );
-    return () => {
-      weg = true;
-    };
-  }, [bild]);
-  useEffect(() => () => textur?.dispose(), [textur]);
+function Randbild({ textur, x, y, hoehe }: { textur: Texture; x: number; y: number; hoehe: number }): React.JSX.Element {
   const ref = useRef<Sprite>(null);
   useEffect(() => {
     ref.current?.center.set(0.5, 0);
-  }, [textur]);
-  if (!textur) return null;
+  }, []);
   const bildmass = textur.image as { width: number; height: number };
   const seite = bildmass.height > 0 ? bildmass.width / bildmass.height : 1;
   return (
@@ -548,6 +528,42 @@ function Randbild({ bild, x, y, hoehe }: { bild: string; x: number; y: number; h
       <spriteMaterial map={textur} transparent alphaTest={0.08} />
     </sprite>
   );
+}
+
+/**
+ * Lädt jedes Randbild EINMAL, egal wie oft es auf der Bahn steht: Vier
+ * Laternen teilen sich eine Textur. Vorher lud jedes Bild seine eigene —
+ * dreizehn Texturen für fünf Dateien.
+ */
+function useRandbilder(namen: readonly string[]): Readonly<Record<string, Texture>> {
+  const schluessel = [...new Set(namen)].sort().join('|');
+  const [bilder, setBilder] = useState<Record<string, Texture>>({});
+  useEffect(() => {
+    let weg = false;
+    const geladen: Texture[] = [];
+    for (const name of schluessel.split('|').filter(Boolean)) {
+      new TextureLoader().load(
+        `${BILDER}/${name}.webp`,
+        (t) => {
+          if (weg) {
+            t.dispose();
+            return;
+          }
+          t.colorSpace = SRGBColorSpace;
+          geladen.push(t);
+          setBilder((alt) => ({ ...alt, [name]: t }));
+        },
+        undefined,
+        () => undefined,
+      );
+    }
+    return () => {
+      weg = true;
+      for (const t of geladen) t.dispose();
+      setBilder({});
+    };
+  }, [schluessel]);
+  return bilder;
 }
 
 /* --------------------------------------------------------------------------
@@ -606,13 +622,18 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
     wasser: useKachel('wasser'),
   };
   const fleck = useSchattenfleck();
+  const randbilder = useRandbilder(schmuck.bilder.map((b) => b.bild));
   const baelle = useRef<(Group | null)[]>([]);
   const punkte = useRef<(Mesh | null)[]>([]);
   const golfer = useRef<Group>(null);
   const ort = useRef<[number, number]>([0, 0]);
   const pfad = useRef<number[]>([]);
   const blick = useRef<Blick3 | null>(null);
-  const lagVorher = useRef(false);
+  /* Fängt mit `true` an: Am Abschlag gilt der Winkel, den der Aufrufer
+     mitgibt (auf dieser Bahn das Tor). Erst wenn der Ball nach einem Schlag
+     wieder liegt, schaut man zum Loch — vorher zielte der erste Blick genau
+     auf die rechte Torkante. */
+  const lagVorher = useRef(true);
   const kamera = useThree((s) => s.camera) as PerspectiveCamera;
   const groesse = useThree((s) => s.size);
 
@@ -722,9 +743,10 @@ function Szene({ lauf, schmuck, sitz, farben, namen, ziel }: BuehneProps): React
       {schmuck.tuerme.map((t, i) => (
         <Turm key={i} x={t.x} y={t.y} kachel={kacheln.stein} />
       ))}
-      {schmuck.bilder.map((b, i) => (
-        <Randbild key={i} {...b} />
-      ))}
+      {schmuck.bilder.map((b, i) => {
+        const textur = randbilder[b.bild];
+        return textur ? <Randbild key={i} textur={textur} x={b.x} y={b.y} hoehe={b.hoehe} /> : null;
+      })}
 
       {farben.map((farbe, s) => (
         <group

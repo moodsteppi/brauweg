@@ -129,8 +129,19 @@ export function ProbeGolfNeu(): React.JSX.Element {
     setKraft(0);
   }
 
-  function uebersicht(an: boolean): void {
-    ziel.current.uebersicht = an;
+  /* Die Übersicht gehört dem Finger, der sie aufgemacht hat: Ein zweiter
+     Finger, der kommt und geht, darf sie nicht schließen. */
+  const uebersichtZeiger = useRef<number | null>(null);
+  function uebersichtAn(e: React.PointerEvent<HTMLButtonElement>): void {
+    if (uebersichtZeiger.current !== null) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    uebersichtZeiger.current = e.pointerId;
+    ziel.current.uebersicht = true;
+  }
+  function uebersichtAus(e: React.PointerEvent<HTMLButtonElement>): void {
+    if (uebersichtZeiger.current !== e.pointerId) return;
+    uebersichtZeiger.current = null;
+    ziel.current.uebersicht = false;
   }
 
   const eigeneSchlaege = anzeige.schlaege[SITZ] ?? 0;
@@ -143,6 +154,9 @@ export function ProbeGolfNeu(): React.JSX.Element {
         onPointerMove={bewegt}
         onPointerUp={(e) => los(e, false)}
         onPointerCancel={(e) => los(e, true)}
+        /* Geht der Zeiger verloren, ohne dass ein `pointerup` kommt (Anruf,
+           Systemgeste), bliebe der Zug sonst hängen und sperrte den nächsten. */
+        onLostPointerCapture={(e) => los(e, true)}
       >
         <Canvas dpr={[1, 2]} camera={{ fov: 68, near: 0.1, far: 140, position: [6, 9, 30] }}>
           <Buehne lauf={lauf} schmuck={BURGTOR_SCHMUCK} sitz={SITZ} farben={FARBEN} namen={NAMEN} ziel={ziel} />
@@ -207,12 +221,10 @@ export function ProbeGolfNeu(): React.JSX.Element {
           type="button"
           className={stil.rundknopf}
           aria-label="Ganze Bahn zeigen (halten)"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            uebersicht(true);
-          }}
-          onPointerUp={() => uebersicht(false)}
-          onPointerCancel={() => uebersicht(false)}
+          onPointerDown={uebersichtAn}
+          onPointerUp={uebersichtAus}
+          onPointerCancel={uebersichtAus}
+          onLostPointerCapture={uebersichtAus}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" />
