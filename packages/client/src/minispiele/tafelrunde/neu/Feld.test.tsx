@@ -29,6 +29,21 @@ describe('Hexbrett', () => {
     expect(container.querySelector('[data-stufe="2"]')?.children).toHaveLength(2);
   });
 
+  it('zeigt beim Ziehen die Angriffsreichweite, auch ueber dem Brett', () => {
+    // Robin, 28.11.2026: Die Reichweite ersetzt das Rollenzeichen im Laden.
+    const sicht = ruestsicht();
+    const { container, rerender } = render(
+      <Hexbrett reihen={4} spalten={5} felder={sicht.eigenes!.brett} katalog={KATALOG} eigen aktiv {...LEER} marke={null} beschriftung="x" />,
+    );
+    expect(container.querySelectorAll('svg[class*="reichweite"] polygon')).toHaveLength(0);
+    rerender(
+      <Hexbrett reihen={4} spalten={5} felder={sicht.eigenes!.brett} katalog={KATALOG} eigen aktiv {...LEER} marke={null} beschriftung="x" reichweite={{ platz: 2, weite: 3, ueber: 6 }} />,
+    );
+    const felder = container.querySelectorAll('svg[class*="reichweite"] polygon');
+    expect(felder.length).toBeGreaterThan(6);
+    expect(container.querySelectorAll('svg[class*="reichweite"] polygon[data-gegnerseite]').length).toBeGreaterThan(0);
+  });
+
   it('die angetippte Marke legt ihren Farbring um alle Traeger', () => {
     const sicht = ruestsicht();
     const { container, rerender } = render(

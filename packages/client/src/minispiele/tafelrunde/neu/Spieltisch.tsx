@@ -39,10 +39,12 @@ import { type Synergie, type Synergiestand, markennamen, schwellenPruefer } from
 import { einheitName, tz } from '../text';
 import {
   type Ort,
+  anOrt,
   bestandVon,
   darfSchieben,
   fehlendeKopien,
   neuVerschmolzen,
+  ortLesen,
   ortSchluessel,
   rastermass,
   tippfolge,
@@ -51,7 +53,7 @@ import { VERKAUFSZIEL, useZiehen } from '../ziehen';
 import { Abschluss } from './Abschluss';
 import { Bank } from './Bank';
 import { Einheitenblatt } from './Einheitenblatt';
-import { Feld, Hexbrett, Schauplatzgrund, aufBrett } from './Feld';
+import { Feld, Hexbrett, type Reichweitenwahl, Schauplatzgrund, aufBrett } from './Feld';
 import { Figur, Muenze, Sterne, uiHintergrund } from './grafik';
 import { Kampf } from './Kampf';
 import { Kopfband, type Sitzzeile, sitzName } from './Kopfband';
@@ -422,6 +424,20 @@ export function Spieltisch({
   /* Liegt ein fremdes Brett, gehoeren auch die Marken darueber ihm. */
   const staende = eigenes && !fremd ? eigeneSynergien : (gegner?.synergien ?? OHNE_SYNERGIEN);
   const eigenesBrett = eigenes?.brett ?? [];
+  /* Die Angriffsreichweite (Robin, 28.11.2026): Wer eine Truppe zieht, sieht
+     ueber dem Feld unter dem Finger, wie weit sie schlaegt; wer sie per Tipp
+     gewaehlt hat, von ihrem Platz aus. Ersetzt das Rollenzeichen im Laden —
+     an der Reichweite erkennt man, was fuer eine Truppe es ist. */
+  const reichweite = ((): Reichweitenwahl | null => {
+    if (!eigenes || fremd) return null;
+    const wer = zug ? zug.von : gewaehlt;
+    const kaempfer = wer ? anOrt(eigenes, wer) : null;
+    const einheit = kaempfer ? katalog[kaempfer.id] : undefined;
+    if (!einheit) return null;
+    const unter = zug ? ortLesen(ablegeZiel) : gewaehlt;
+    if (!unter || unter.bereich !== 'brett') return null;
+    return { platz: unter.platz, weite: einheit.reichweite, ueber: sicht.arenaReihen - sicht.brettReihen };
+  })();
   const gezeigtesBrett = eigenes && !fremd ? eigenesBrett : (gegner?.brett ?? []);
 
   const zwischenstand = [
@@ -652,6 +668,7 @@ export function Spieltisch({
                 onNachsehen={(ort) => sieheNach(null, ort)}
                 marke={marke}
                 beschriftung={tz('neu.deinFeld')}
+                reichweite={reichweite}
               />
             )}
           </Feld>

@@ -1,0 +1,141 @@
+/**
+ * Geschosse im Kampf — Pfeil, Zauberkugel, Heilfunke (Robin, 28.11.2026:
+ * „Projektile, die fliegen, fehlen. Dadurch sehen Kaempfe teils komisch aus").
+ *
+ * Bis dahin schlugen Fernkaempfer ins Leere: Das Protokoll kennt nur den
+ * TREFFER, und der erschien am Ziel, ohne dass vom Schuetzen etwas kam.
+ *
+ * DAS GESCHOSS LANDET GENAU MIT DEM TREFFER. Weil der Bildschirm den ganzen
+ * Bericht kennt, sieht er einen Treffer kommen, bevor er faellt: Jedes
+ * Geschoss startet `FLUG_MS` vor seinem Treffer und kommt in dem Augenblick
+ * an, in dem die Zahl aufspringt. Ein Geschoss, das erst MIT dem Treffer
+ * losflöge, kaeme hinter dem Schaden an — das saehe nach Ursache nach Wirkung
+ * aus.
+ *
+ * NUR ANZEIGE, KEINE REGEL: Wer schiesst, liest sich an der Reichweite der
+ * Einheit aus dem Katalog ab (mehr als ein Feld = Fernkampf), die Art des
+ * Geschosses an ihrer Rolle. Faehigkeiten haben ihre eigenen Effekte und
+ * bekommen kein Geschoss dazu.
+ */
+
+import { useState } from 'react';
+
+import type { Kampfbericht } from '../kampfbericht';
+import type { Einheit } from '../sicht';
+import type { FigurNeu } from './abspielen';
+import stil from './neu.module.css';
+
+/** Wie lange ein Geschoss fliegt, bis es trifft. */
+export const FLUG_MS = 320;
+
+export type Geschossart = 'pfeil' | 'kugel' | 'funke';
+
+export interface Geschoss {
+  /** Stelle im Protokoll — der Schluessel fuer React. */
+  readonly nr: number;
+  readonly art: Geschossart;
+  readonly wer: number;
+  readonly ziel: number;
+  /** Wann es trifft. */
+  readonly trifftMs: number;
+}
+
+/**
+ * Welche Geschosse zur Zeit `zeitMs` in der Luft sind oder gleich starten.
+ *
+ * `vorlauf` ist der Zeichentakt: Gezeichnet wird nur alle paar hundert
+ * Millisekunden, also nimmt die Liste ein Geschoss schon auf, bevor es
+ * startet. Es wartet dann selbst bis zu seinem Start (`animation-delay`).
+ */
+export function geschosseIm(
+  bericht: Kampfbericht,
+  figuren: readonly FigurNeu[],
+  katalog: Record<string, Einheit>,
+  zeitMs: number,
+  vorlauf: number,
+): Geschoss[] {
+  const einheitVon = (id: number): Einheit | undefined => {
+    const f = figuren.find((x) => x.id === id);
+    return f ? katalog[f.einheitId] : undefined;
+  };
+  const liste: Geschoss[] = [];
+  bericht.ereignisse.forEach((e, nr) => {
+    if (e.zeitMs <= zeitMs || e.zeitMs > zeitMs + FLUG_MS + vorlauf) return;
+    if (e.art === 'treffer') {
+      // Kein Brand, keine Faehigkeit, kein Treffer an sich selbst.
+      if (e.quelle !== undefined || e.wer === e.ziel) return;
+      const einheit = einheitVon(e.wer);
+      if (!einheit || einheit.reichweite <= 1) return;
+      const art: Geschossart = einheit.rolle === 'schuetze' ? 'pfeil' : 'kugel';
+      liste.push({ nr, art, wer: e.wer, ziel: e.ziel, trifftMs: e.zeitMs });
+    } else if (e.art === 'heilung') {
+      // Das gewoehnliche Heilen des Beistands; Wachstum und Faehigkeit haben
+      // eigene Effekte.
+      if (e.quelle !== undefined || e.wer === e.ziel) return;
+      liste.push({ nr, art: 'funke', wer: e.wer, ziel: e.ziel, trifftMs: e.zeitMs });
+    }
+  });
+  return liste;
+}
+
+/** Ein Punkt in der Arena, in Prozent ihrer Breite und Hoehe. */
+export interface Punkt {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Ein fliegendes Geschoss. Start, Ziel und Zeitplan werden beim ersten
+ * Zeichnen festgehalten: Die Arena zeichnet alle paar hundert Millisekunden
+ * neu, und ein Geschoss, das dabei jedes Mal seinen Weg neu berechnete,
+ * sprange.
+ *
+ * `verhaeltnis` ist Breite durch Hoehe der Arena — ohne es zeigte der Pfeil
+ * in einer schmalen Arena in die falsche Richtung, weil ein Prozent quer
+ * kuerzer ist als ein Prozent hoch.
+ */
+export function Geschossbild({
+  geschoss,
+  von,
+  nach,
+  zeitMs,
+  verhaeltnis,
+}: {
+  geschoss: Geschoss;
+  von: Punkt;
+  nach: Punkt;
+  zeitMs: number;
+  verhaeltnis: number;
+}): React.JSX.Element {
+  const [plan] = useState(() => {
+    const startMs = geschoss.trifftMs - FLUG_MS;
+    const winkel = (Math.atan2(nach.y - von.y, (nach.x - von.x) * verhaeltnis) * 180) / Math.PI;
+    return {
+      von,
+      nach,
+      winkel,
+      // Positiv: wartet noch. Negativ: ist schon unterwegs (spaet gezeichnet).
+      verzoegerung: startMs - zeitMs,
+    };
+  });
+  return (
+    <span
+      className={stil.geschoss}
+      data-art={geschoss.art}
+      aria-hidden="true"
+      style={
+        {
+          '--x0': `${plan.von.x}%`,
+          '--y0': `${plan.von.y}%`,
+          '--x1': `${plan.nach.x}%`,
+          '--y1': `${plan.nach.y}%`,
+          '--winkel': `${plan.winkel}deg`,
+          animationDuration: `${FLUG_MS}ms`,
+          animationDelay: `${plan.verzoegerung}ms`,
+        } as React.CSSProperties
+      }
+    >
+      <i />
+    </span>
+  );
+}

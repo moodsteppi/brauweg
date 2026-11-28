@@ -121,10 +121,13 @@ export interface FigurNeu extends Figur {
    * sich die Truppen drehen im Kampf zu der Einheit, die sie angreifen?").
    * Links/rechts und nicht mehr, weil die Bildfolgen aus EINER Richtung
    * gerendert sind; gespiegelt schaut die Figur zur anderen Seite. null, bis
-   * sie das erste Mal laeuft oder schlaegt — dann gilt die Grundrichtung der
-   * Seite.
+   * sie das erste Mal laeuft oder schlaegt — dann schaut sie nach vorn.
+   *
+   * `ab`: wann sie sich gedreht hat. Der Blick gilt nur kurz (`BLICK_MS` in
+   * Kampf.tsx), danach schaut die Figur wieder nach vorn (Robin, 28.11.2026:
+   * „standardmaessig nach vorne schauen und nicht zur Seite").
    */
-  readonly blick: { readonly von: number; readonly nach: number } | null;
+  readonly blick: { readonly von: number; readonly nach: number; readonly ab: number } | null;
 }
 
 export interface AbspielstandNeu {
@@ -183,7 +186,7 @@ export function wendeAnNeu(stand: AbspielstandNeu, e: Kampfereignis, nr: number)
     case 'bewegung': {
       const von = stand.figuren.find((f) => f.id === e.wer)?.platz;
       if (von !== undefined && von !== e.nach) {
-        figuren = aendere(figuren, e.wer, (f) => ({ ...f, blick: { von, nach: e.nach } }));
+        figuren = aendere(figuren, e.wer, (f) => ({ ...f, blick: { von, nach: e.nach, ab: e.zeitMs } }));
       }
       break;
     }
@@ -193,7 +196,10 @@ export function wendeAnNeu(stand: AbspielstandNeu, e: Kampfereignis, nr: number)
       const schlaeger = figuren.find((f) => f.id === e.wer);
       const ziel = figuren.find((f) => f.id === e.ziel);
       if (schlaeger && ziel && e.wer !== e.ziel && schlaeger.platz !== ziel.platz) {
-        figuren = aendere(figuren, e.wer, (f) => ({ ...f, blick: { von: schlaeger.platz, nach: ziel.platz } }));
+        figuren = aendere(figuren, e.wer, (f) => ({
+          ...f,
+          blick: { von: schlaeger.platz, nach: ziel.platz, ab: e.zeitMs },
+        }));
       }
       if (e.manaWer !== undefined) figuren = aendere(figuren, e.wer, (f) => ({ ...f, mana: e.manaWer! }));
       figuren = aendere(figuren, e.ziel, (f) => ({
