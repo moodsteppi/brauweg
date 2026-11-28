@@ -17,7 +17,7 @@ import {
   werteFuer,
 } from '../src/index.js';
 import { BRETT_FELDER, hexNachbarn } from '../src/brett.js';
-import { PREIS_JE_KOSTEN, erloes } from '../src/katalog.js';
+import { PREIS_JE_KOSTEN, erloes, verschmelzBonus } from '../src/katalog.js';
 import { FELD_HOECHSTENS, levelFuerRunde, levelstufe } from '../src/regeln.js';
 
 describe('Einheiten-Katalog', () => {
@@ -133,17 +133,22 @@ describe('Sternstufen', () => {
     }
   });
 
-  it('gibt beim Verkauf einer einfachen Einheit einen Gold weniger, bei verschmolzenen den vollen Preis', () => {
-    // Der Abschlag nur auf Stufe 1: Er soll Kaufen-und-Verkaufen als Ersatz
-    // fuers abgeschaffte Neuwuerfeln teuer machen, nicht das Aufraeumen nach
-    // dem Verschmelzen.
+  it('gibt beim Verkauf auf jeder Stufe einen Gold weniger als alle Kopien gekostet haben', () => {
+    // Robin, 28.11.2026: Eine Stufe-2-Einheit fuer 2 Gold bringt 3. Bis dahin
+    // galt der Abschlag nur auf Stufe 1; das Gold fuers Verschmelzen kommt
+    // seitdem schon beim Verschmelzen (`verschmelzBonus`).
     for (const e of KATALOG) {
       assert.equal(erloes(e.id, 1), e.preis - 1, e.id);
       assert.ok(erloes(e.id, 1) >= 1, `${e.id} bringt beim Verkauf nichts`);
-      // Seit dem 28.11.2026 zwei bzw. vier Kopien je Stufe (vorher 3 und 9).
-      assert.equal(erloes(e.id, 2), 2 * e.preis, e.id);
-      assert.equal(erloes(e.id, 3), 4 * e.preis, e.id);
+      // Zwei bzw. vier Kopien je Stufe (seit dem 28.11.2026, vorher 3 und 9).
+      assert.equal(erloes(e.id, 2), 2 * e.preis - 1, e.id);
+      assert.equal(erloes(e.id, 3), 4 * e.preis - 1, e.id);
     }
+    assert.equal(erloes('dorfwache', 2), 3, 'Robins Beispiel: 2-Gold-Einheit auf Stufe 2');
+  });
+
+  it('zahlt fuers Verschmelzen 1 Gold auf Stufe 2 und 2 Gold auf Stufe 3', () => {
+    assert.deepEqual([verschmelzBonus(2), verschmelzBonus(3)], [1, 2]);
   });
 });
 

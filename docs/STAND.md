@@ -161,7 +161,9 @@ verschmelzen zwei Kopien statt drei (vier für drei Sterne), die Startleben
 stehen auf 16, und während des Kampfs darf man kaufen, von der Bank verkaufen
 und auf der Bank umsortieren (`kampfZuege` in der eigenen Sicht, nicht in
 `legalActions`, sonst handelten die Bots die ganze Schaupause). Ein Paar mit
-einer kämpfenden Einheit verschmilzt nach dem Kampf. Plan und Entscheidungen:
+einer kämpfenden Einheit verschmilzt nach dem Kampf. Verschmelzen bringt
+Gold (1 auf Stufe 2, 2 auf Stufe 3, `verschmelzBonus`), dafür bringt jeder
+Verkauf einen Gold weniger als alle Kopien gekostet haben (`erloes`). Plan und Entscheidungen:
 `docs/TAFELRUNDE-NEU-UMSETZUNG.md`. In der App steht das Spiel weiter auf
 „Bald“. Der Absatz darunter beschreibt den Stand davor.
 

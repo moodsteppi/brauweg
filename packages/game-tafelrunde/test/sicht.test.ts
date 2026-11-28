@@ -231,11 +231,8 @@ describe('Werte je Sternstufe in der Sicht', () => {
         const vorher = mitHeer(basis, 0, { gold: 0, bank });
         const nachher = fuehreAus(vorher, 0, { typ: 'verkaufen', ort: { bereich: 'bank', platz: 0 } });
         assert.equal(erloes, nachher.heere[0]!.gold, `${e.id} Stufe ${stufe}`);
-        assert.equal(
-          erloes,
-          stufe === 1 ? e.preis - 1 : gesamtkosten(e.id, stufe),
-          `${e.id} Stufe ${stufe}`,
-        );
+        // Seit dem 28.11.2026 auf jeder Stufe einen Gold unter den Kosten.
+        assert.equal(erloes, gesamtkosten(e.id, stufe) - 1, `${e.id} Stufe ${stufe}`);
       }
     }
   });

@@ -224,10 +224,11 @@ describe('Gold', () => {
    * Verkaufsregel, und die hat sich geaendert: Eine einfache Einheit bringt
    * einen Gold WENIGER zurueck, als sie gekostet hat. Ohne den Abschlag waere
    * Kaufen und Verkaufen ein Gratis-Wurf, denn ein Kauf zieht den ganzen Laden
-   * neu. Eine verschmolzene Einheit bringt dagegen den vollen Preis aller
-   * Kopien — Aufraeumen nach dem Verschmelzen soll nichts kosten.
+   * neu. Seit dem 28.11.2026 gilt der Abschlag auf jeder Stufe (Robin: eine
+   * Stufe-2-Einheit fuer 2 Gold bringt 3); das Gold fuers Verschmelzen gibt
+   * es dafuer schon beim Verschmelzen (`verschmelzBonus`).
    */
-  it('gibt beim Verkauf auf Stufe 1 den Preis minus eins, auf Stufe 2 den vollen Preis aller Kopien', () => {
+  it('gibt beim Verkauf auf jeder Stufe den Preis aller Kopien minus eins', () => {
     const bank = leer(DEFAULT_REGELN.bankPlaetze);
     bank[0] = { id: 'sturmrufer', stufe: 2 };
     bank[1] = { id: 'sturmrufer', stufe: 1 };
@@ -240,19 +241,19 @@ describe('Gold', () => {
     // Seit dem 28.11.2026 verschmelzen zwei: Eine Stufe-2-Einheit steckt
     // voller ZWEI Kopien (vorher drei).
     const zwei = fuehreAus(p, 0, { typ: 'verkaufen', ort: { bereich: 'bank', platz: 0 } });
-    assert.equal(zwei.heere[0]!.gold, 10 + 2 * 4, 'zwei Kopien zu je 4 Gold');
+    assert.equal(zwei.heere[0]!.gold, 10 + 2 * 4 - 1, 'zwei Kopien zu je 4 Gold, minus eins');
     // Die zwei Karten gehen in den Vorrat.
     assert.equal(zwei.vorrat['sturmrufer'], vorher + 2);
     assert.equal(zwei.heere[0]!.bank[0], null);
 
     const eins = fuehreAus(zwei, 0, { typ: 'verkaufen', ort: { bereich: 'bank', platz: 1 } });
-    assert.equal(eins.heere[0]!.gold, 18 + 3, 'einfacher Sturmrufer: 4 - 1');
+    assert.equal(eins.heere[0]!.gold, 17 + 3, 'einfacher Sturmrufer: 4 - 1');
     assert.equal(eins.vorrat['sturmrufer'], vorher + 3);
 
     // Die billigste Einheit bringt noch einen Gold: Mit dem Mindestpreis 2
     // bringt kein Verkauf null ein.
     const billig = fuehreAus(eins, 0, { typ: 'verkaufen', ort: { bereich: 'bank', platz: 2 } });
-    assert.equal(billig.heere[0]!.gold, 21 + 1, 'einfache Dorfwache: 2 - 1');
+    assert.equal(billig.heere[0]!.gold, 20 + 1, 'einfache Dorfwache: 2 - 1');
     assert.equal(erloes('dorfwache', 1), 1);
   });
 

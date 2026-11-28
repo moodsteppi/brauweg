@@ -52,6 +52,8 @@ describe('Verschmelzen', () => {
     const raus = verschmelze(leer(BRETT_FELDER), bank);
     assert.equal(raus.verschmolzen, 1);
     assert.deepEqual(alle(raus.bank, raus.brett), [k('dorfwache', 2)]);
+    // Robin, 28.11.2026: Stufe 2 bringt 1 Gold.
+    assert.equal(raus.bonus, 1);
   });
 
   it('verschmilzt nur, was WIRKLICH gleich ist', () => {
@@ -80,6 +82,8 @@ describe('Verschmelzen', () => {
     const raus = verschmelze(leer(BRETT_FELDER), bank);
     assert.equal(raus.verschmolzen, 3, 'zweimal Stufe 2, einmal Stufe 3');
     assert.deepEqual(alle(raus.bank, raus.brett), [k('gassendieb', 3)]);
+    // Je 1 Gold fuer die beiden Stufe-2-Schritte, 2 fuer den Stufe-3-Schritt.
+    assert.equal(raus.bonus, 4);
   });
 
   it('laesst den Rest liegen, wenn es fuer die naechste Stufe nicht reicht', () => {
@@ -165,7 +169,9 @@ describe('Kaufen und Verschmelzen', () => {
       alle(heer.bank).find((e) => e.id === 'dorfwache'),
       k('dorfwache', 2),
     );
-    assert.equal(heer.gold, 8, 'Eine Dorfwache kostet 2 Gold (Preis seit dem 27.11.2026)');
+    // Eine Dorfwache kostet 2 Gold (Preis seit dem 27.11.2026), das
+    // Verschmelzen auf Stufe 2 bringt 1 zurueck (seit dem 28.11.2026).
+    assert.equal(heer.gold, 10 - 2 + 1);
   });
 
   it('verbietet bei voller Bank den Kauf, der nichts verschmilzt', () => {
