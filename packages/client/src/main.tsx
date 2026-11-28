@@ -83,6 +83,9 @@ function isDevFlag(name: string): boolean {
  *   Handygroessen. (`/probe/kampf`, `/probe/ruestkammer` und
  *   `/probe/arena-2d` zeigten das alte Tafelrunde und gingen am 28.11.2026
  *   mit ihm.)
+ * - /probe/brosiedler?fall=insel|gebaeude|wirtschaft|bilder — die ersten
+ *   Proben des Aufbauspiels Brosiedler (docs/BROSIEDLER-PLAN.md): spielbare
+ *   3D-Insel, Gebaeude gemalt gegen gebaut, Wirtschaft, Zielbilder.
  *
  * `/probe/arena-3d` (Probe B, dieselbe Szene live mit Three.js) gab es bis zum
  * 06.09.2026. Robin hat am 05.09.2026 gegen sie entschieden: Die Figuren sollen
@@ -103,6 +106,7 @@ const probeDreckBro = istProbe('dreckbro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
+const probeBrosiedler = istProbe('brosiedler');
 
 const devAvatar = isDevFlag('avatar');
 const devChest = isDevFlag('chest');
@@ -190,6 +194,10 @@ const TanksOnline = lazy(() => import('./tanks-online/TanksOnline'));
 const ProbeTafelrundeNeu = lazy(() =>
   import('./proben/tafelrunde-neu/ProbeTafelrundeNeu').then((m) => ({ default: m.ProbeTafelrundeNeu })),
 );
+/* `lazy`: three.js und die Bilder der Probe gehoeren nicht in das Stueck, das jeder laedt. */
+const ProbeBrosiedler = lazy(() =>
+  import('./proben/brosiedler/ProbeBrosiedler').then((m) => ({ default: m.ProbeBrosiedler })),
+);
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
@@ -199,6 +207,8 @@ const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock 
   <ProbeHub />
 ) : probeTafelrundeNeu ? (
   <ProbeTafelrundeNeu />
+) : probeBrosiedler ? (
+  <ProbeBrosiedler />
 ) : probeBroChess ? (
   <ProbeBroChess />
 ) : probeBroBluff ? (
