@@ -67,13 +67,21 @@ export const BURGTOR_KULISSE: Kulisse = {
   teile: [
     // Norden, hinter dem Loch: Torhaus, links und rechts Mauer.
     { modell: 'torhaus', x: 6, y: -7.2, hoehe: 7.5 },
-    { modell: 'mauerstueck', x: -4.5, y: -7.4, hoehe: 9 },
-    { modell: 'mauerstueck', x: 16.5, y: -7.4, hoehe: 9 },
+    // Das Mauerstück ist auf BREITE 1 genormt (Höhe 0,37, Tiefe 0,61): `hoehe`
+    // ist hier also die Breite in Einheiten. Bei 10 ist die Mauer 3,7 hoch und
+    // steht so weit hinten, dass ihre Vorderseite mit dem Torhaus abschließt.
+    { modell: 'mauerstueck', x: -3.8, y: -9.3, hoehe: 10 },
+    { modell: 'mauerstueck', x: -13.8, y: -9.3, hoehe: 10 },
+    { modell: 'mauerstueck', x: 15.8, y: -9.3, hoehe: 10 },
+    { modell: 'mauerstueck', x: 25.8, y: -9.3, hoehe: 10 },
     { modell: 'baum', x: -3.2, y: -4.6, hoehe: 4.6, dreh: 40 },
     { modell: 'baum', x: 15.6, y: -4.4, hoehe: 5.2, dreh: 200 },
     // Westen
     { modell: 'fachwerkhaus', x: -7.6, y: 4.2, hoehe: 6, dreh: 80 },
-    { modell: 'marktstand', x: -5.4, y: 10.8, hoehe: 3, dreh: 90 },
+    // Der Marktstand ist als Modell misslungen (offenes Gestell); bis die
+    // neue Fassung da ist, steht an seiner Stelle das Turnierzelt.
+    { modell: 'zelt', x: -5.8, y: 10.8, hoehe: 3.8, dreh: 90 },
+    { modell: 'kisten', x: -4.2, y: 7.9, hoehe: 1.2, dreh: 90 },
     { modell: 'faesser', x: -4.4, y: 14.4, hoehe: 1.5, dreh: 30 },
     { modell: 'baum', x: -8, y: 17.5, hoehe: 5.6, dreh: 120 },
     { modell: 'laterne', x: -2.4, y: 1.2, hoehe: 2.9 },
@@ -83,11 +91,29 @@ export const BURGTOR_KULISSE: Kulisse = {
     { modell: 'fachwerkhaus', x: 20.2, y: 15.2, hoehe: 6.4, dreh: -95 },
     { modell: 'brunnen', x: 16.6, y: 8.2, hoehe: 2.8, dreh: -20 },
     { modell: 'heuwagen', x: 17.4, y: 2.2, hoehe: 2, dreh: -60 },
+    { modell: 'strohballen', x: 15.3, y: 3.6, hoehe: 1.3, dreh: -70 },
+    { modell: 'strohballen', x: 5.6, y: 25.6, hoehe: 1.2, dreh: 15 },
     { modell: 'baum', x: 21.5, y: 5.5, hoehe: 5, dreh: 300 },
     { modell: 'laterne', x: 14.4, y: 1.2, hoehe: 2.9 },
     { modell: 'laterne', x: 14.4, y: 20.8, hoehe: 2.9 },
+    { modell: 'wegweiser', x: 15.2, y: 23.6, hoehe: 2, dreh: -40 },
     { modell: 'busch', x: 14.8, y: 12.6, hoehe: 1.1, dreh: 200 },
     { modell: 'faesser', x: 15.2, y: 19, hoehe: 1.4, dreh: -140 },
+    { modell: 'kisten', x: 15.4, y: 16.4, hoehe: 1.1, dreh: -90 },
+    // Bänke mit der Sitzfläche zur Bahn; ihre Rückseite ist als Modell unsauber und bleibt abgewandt.
+    { modell: 'bank', x: 15.6, y: 14.2, hoehe: 1.25, dreh: -90 },
+    { modell: 'bank', x: -4, y: 16.1, hoehe: 1.25, dreh: 90 },
+    // Blumenbeete dicht an der Bande (auf Höhe 1 genormt und rund dreimal so breit).
+    { modell: 'blumenbeet', x: -1.7, y: 2.6, hoehe: 0.5 },
+    { modell: 'blumenbeet', x: -1.7, y: 13.4, hoehe: 0.5, dreh: 60 },
+    { modell: 'blumenbeet', x: -1.7, y: 19.2, hoehe: 0.5, dreh: 120 },
+    { modell: 'blumenbeet', x: 13.7, y: 6.4, hoehe: 0.5, dreh: 30 },
+    { modell: 'blumenbeet', x: 13.7, y: 10, hoehe: 0.5, dreh: 90 },
+    { modell: 'blumenbeet', x: 13.7, y: 18.6, hoehe: 0.5, dreh: 150 },
+    { modell: 'blumenbeet', x: 2.2, y: -1.7, hoehe: 0.5, dreh: 45 },
+    { modell: 'blumenbeet', x: 11.6, y: -1.7, hoehe: 0.5, dreh: 100 },
+    { modell: 'blumenbeet', x: 1.2, y: 23.7, hoehe: 0.5, dreh: 20 },
+    { modell: 'blumenbeet', x: 10.8, y: 23.7, hoehe: 0.5, dreh: 140 },
     // Süden, hinter dem Abschlag
     { modell: 'baum', x: 0.5, y: 28.5, hoehe: 5.4, dreh: 10 },
     { modell: 'baum', x: 12.5, y: 29.5, hoehe: 4.8, dreh: 250 },

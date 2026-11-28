@@ -287,7 +287,15 @@ function Boden({
   return (
     <group>
       <mesh geometry={geo.wiese} rotation-x={-Math.PI / 2} position={[mx, -0.06, mz]} receiveShadow>
-        <Stoff kachel={wiese} farbe="#5d9f45" rau={1} />
+        {/* Über 1 aufgehellt: Die Wiesenkachel ist dunkler gemalt als das Panorama
+            dahinter, und ohne das lag zwischen Hof und Hügeln ein dunkles Band. */}
+        <meshStandardMaterial
+          key={wiese ? 'bild' : 'farbe'}
+          map={wiese ?? undefined}
+          color={wiese ? [1.55, 1.6, 1.3] : '#6fb548'}
+          roughness={1}
+          metalness={0}
+        />
       </mesh>
       {/* Dunkler Saum aus Erde, damit das Pflaster nicht wie aufgeklebt auf der Wiese liegt. */}
       <mesh geometry={geo.saum} rotation-x={-Math.PI / 2} position={[mx, -0.045, mz]} receiveShadow>

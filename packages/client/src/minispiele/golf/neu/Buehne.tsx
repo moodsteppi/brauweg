@@ -23,6 +23,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
+  Box3,
   BoxGeometry,
   CircleGeometry,
   ConeGeometry,
@@ -34,6 +35,7 @@ import {
   type PerspectiveCamera,
   PlaneGeometry,
   type Texture,
+  Vector3,
 } from 'three';
 
 import { vorschau } from '../eingabe';
@@ -98,7 +100,7 @@ interface Kacheln {
  * Die Bahn
  * ----------------------------------------------------------------------- */
 
-function Bahn({ karte, kacheln }: { karte: Karte; kacheln: Kacheln }): React.JSX.Element {
+function Bahn({ karte, kacheln, mauermodul }: { karte: Karte; kacheln: Kacheln; mauermodul: Object3D | undefined }): React.JSX.Element {
   const { breite, hoehe } = karte;
 
   const geo = useMemo(() => {
@@ -206,25 +208,15 @@ function Bahn({ karte, kacheln }: { karte: Karte; kacheln: Kacheln }): React.JSX
         </group>
       ))}
 
-      {geo.waende.map((w, i) => {
-        const anzahl = Math.max(1, Math.floor(w.lang / 0.8));
-        return (
-          <group key={i} position={w.p} rotation-y={w.dreh}>
-            <mesh geometry={w.g} castShadow receiveShadow>
-              <Stoff kachel={kacheln.mauer} farbe="#c9b48a" rau={1} ton="#f0d9ac" />
-            </mesh>
-            {/* Zinnen: jede zweite Stelle ein Stein, wie auf einer Burgmauer. */}
-            {Array.from({ length: anzahl }, (_, k) => k)
-              .filter((k) => k % 2 === 0)
-              .map((k) => (
-                <mesh key={k} position={[-w.lang / 2 + (k + 0.5) * (w.lang / anzahl), MAUER_H / 2 + 0.12, 0]} castShadow>
-                  <boxGeometry args={[(w.lang / anzahl) * 0.92, 0.24, w.tief]} />
-                  <Stoff kachel={kacheln.mauer} farbe="#d6c39c" rau={1} ton="#f7e3b9" />
-                </mesh>
-              ))}
+      {geo.waende.map((w, i) =>
+        mauermodul ? (
+          <group key={i} position={[w.p[0], 0, w.p[2]]} rotation-y={w.dreh}>
+            <Mauerreihe modul={mauermodul} lang={w.lang} tief={w.tief} />
           </group>
-        );
-      })}
+        ) : (
+          <Quadermauer key={i} wand={w} kachel={kacheln.mauer} />
+        ),
+      )}
 
       {karte.zonen.map((zone, i) => {
         if (zone.art !== 'sand' && zone.art !== 'wasser' && zone.art !== 'eis') return null;
@@ -264,6 +256,75 @@ function Bahn({ karte, kacheln }: { karte: Karte; kacheln: Kacheln }): React.JSX
 
       <Loch x={karte.loch[0]} y={karte.loch[1]} />
     </group>
+  );
+}
+
+interface Wandmass {
+  g: BoxGeometry;
+  p: Vektor3;
+  dreh: number;
+  lang: number;
+  tief: number;
+}
+
+/** Die Mauer als Quader mit Zinnen — der Rückfall, solange das Mauermodul fehlt. */
+function Quadermauer({ wand: w, kachel }: { wand: Wandmass; kachel: Texture | null }): React.JSX.Element {
+  const anzahl = Math.max(1, Math.floor(w.lang / 0.8));
+  return (
+    <group position={w.p} rotation-y={w.dreh}>
+      <mesh geometry={w.g} castShadow receiveShadow>
+        <Stoff kachel={kachel} farbe="#c9b48a" rau={1} ton="#f0d9ac" />
+      </mesh>
+      {/* Zinnen: jede zweite Stelle ein Stein, wie auf einer Burgmauer. */}
+      {Array.from({ length: anzahl }, (_, k) => k)
+        .filter((k) => k % 2 === 0)
+        .map((k) => (
+          <mesh key={k} position={[-w.lang / 2 + (k + 0.5) * (w.lang / anzahl), MAUER_H / 2 + 0.12, 0]} castShadow>
+            <boxGeometry args={[(w.lang / anzahl) * 0.92, 0.24, w.tief]} />
+            <Stoff kachel={kachel} farbe="#d6c39c" rau={1} ton="#f7e3b9" />
+          </mesh>
+        ))}
+    </group>
+  );
+}
+
+/** Höhe der gereihten Mauer samt Zinnen und Länge, die ein Modul ungefähr bekommt. */
+const MODUL_HOCH = 1.0;
+const MODUL_LANG = 1.3;
+
+/**
+ * Die Mauer aus dem gelieferten Modul (`bahnmauer.glb`), so oft gereiht, wie
+ * die Wand lang ist, und auf ihre Dicke gestreckt. Die Physik kennt nur den
+ * Quader darunter: Länge und Dicke der Reihe sind genau die der Wand, damit
+ * der Ball dort abprallt, wo man die Mauer sieht.
+ *
+ * Die Reihe liegt längs der lokalen X-Achse; die schöne Seite des Moduls
+ * (+Z) zeigt bei einer Quermauer zum Abschlag.
+ */
+function Mauerreihe({ modul, lang, tief }: { modul: Object3D; lang: number; tief: number }): React.JSX.Element {
+  const stuecke = useMemo(() => {
+    const huelle = new Box3().setFromObject(modul);
+    const mass = huelle.getSize(new Vector3());
+    const anzahl = Math.max(1, Math.round(lang / MODUL_LANG));
+    const jeStueck = lang / anzahl;
+    // Ein Hauch Überlappung, damit zwischen zwei Modulen kein Spalt blitzt.
+    const sx = (jeStueck * 1.02) / Math.max(1e-6, mass.x);
+    const sy = MODUL_HOCH / Math.max(1e-6, mass.y);
+    const sz = tief / Math.max(1e-6, mass.z);
+    return Array.from({ length: anzahl }, (_, k) => {
+      const kopie = modul.clone(true);
+      kopie.position.set(-lang / 2 + (k + 0.5) * jeStueck, 0, 0);
+      // Jedes zweite Stück gespiegelt, damit sich das Fugenbild nicht stur wiederholt.
+      kopie.scale.set(k % 2 === 0 ? sx : -sx, sy, sz);
+      return kopie;
+    });
+  }, [modul, lang, tief]);
+  return (
+    <>
+      {stuecke.map((st, k) => (
+        <primitive key={k} object={st} />
+      ))}
+    </>
   );
 }
 
@@ -395,7 +456,7 @@ function Namensschild({ name, farbe }: { name: string; farbe: string }): React.J
 
 const VORSCHAU_PUNKTE = 14;
 /** Modelle, die die Bühne selbst braucht; die der Kulisse kommen dazu. */
-const EIGENE_MODELLE = ['turm', 'zuschauer'];
+const EIGENE_MODELLE = ['turm', 'zuschauer', 'bahnmauer'];
 
 function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps): React.JSX.Element {
   const karte = lauf.karte;
@@ -561,7 +622,7 @@ function Szene({ lauf, kulisse, tuerme, sitz, farben, namen, ziel }: BuehneProps
         pflaster={pflaster}
         jubel={jubel}
       />
-      <Bahn karte={karte} kacheln={kacheln} />
+      <Bahn karte={karte} kacheln={kacheln} mauermodul={modelle.bahnmauer} />
       {tuerme.map((t, i) => (
         <Torturm key={i} x={t.x} y={t.y} modell={modelle.turm} kacheln={kacheln} />
       ))}
