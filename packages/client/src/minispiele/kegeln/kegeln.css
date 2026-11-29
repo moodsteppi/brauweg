@@ -41,13 +41,14 @@
 .kg-ansage.ist-zahl { font-size: clamp(30px, 9vw, 64px); }
 .kg-ansage.ist-pech { font-size: clamp(28px, 8vw, 56px); color: #c9bdf0; text-shadow: 0 3px 0 #0008; }
 @keyframes kg-ansage { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 14% { transform: scale(1.12) rotate(2deg); opacity: 1; } 24% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-30px) scale(1.04); opacity: 0; } }
-.kg-vorspulen { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: #ffffff88; pointer-events: none; }
+.kg-vorspulen { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; background: #0d0716b8; font-size: 12px; font-weight: 700; color: #e6dcff; pointer-events: none; white-space: nowrap; }
 
 /* Zielen */
 .kg-zielen { position: absolute; left: 0; right: 0; bottom: 0; top: 42%; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
 .kg-zielen.ist-aus { display: none; }
 .kg-wurfflaeche { position: relative; flex: 1; pointer-events: auto; touch-action: none; }
-.kg-hinweis { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 2px 6px #000c; animation: kg-puls 1.6s ease-in-out infinite; pointer-events: none; }
+/* Am Rand der Wurffläche, nicht über der Ziellinie in der Mitte (codex-Befund). */
+.kg-hinweis { position: absolute; left: 12px; right: 40px; bottom: 6px; text-align: left !important; font-size: 13px; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 2px 6px #000c; animation: kg-puls 1.6s ease-in-out infinite; pointer-events: none; }
 @keyframes kg-puls { 50% { opacity: .55; transform: translateY(6px); } }
 .kg-zugpfeil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .kg-zugpfeil line { stroke: #ffe27a; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 10; filter: drop-shadow(0 0 6px #ffb12f); }

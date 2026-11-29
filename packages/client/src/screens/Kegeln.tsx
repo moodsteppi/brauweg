@@ -116,7 +116,7 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const [fehler, setFehler] = useState<string | null>(null);
   const [gespielt, setGespielt] = useState(-1);
   const [wurf, setWurf] = useState<BuehnenWurf | null>(null);
-  const eigen = useRef<{ id: number; nr: number } | null>(null);
+  const eigen = useRef<{ id: number; nr: number; eingabe: WurfEingabe } | null>(null);
   const zaehler = useRef(0);
 
   useEffect(() => { void api.tischMitCode(tableId).then((x) => setCode(x.table.joinCode)).catch(() => {}); }, [tableId]);
@@ -138,19 +138,27 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     const ei = eigen.current;
     if (!ei || !wurf || wurf.id !== ei.id) return;
     const best = protokoll.current[ei.nr];
-    if (best && wurf.erzwungen == null) setWurf({ ...wurf, erzwungen: best.gefallen });
+    // Nur übernehmen, wenn es wirklich dieser Wurf war (nicht die Bot-Vertretung nach der Zugzeit).
+    if (best && wurf.erzwungen == null && gleicheEingabe(best.eingabe, ei.eingabe)) setWurf({ ...wurf, erzwungen: best.gefallen });
   });
 
   const werfen = useCallback((e: WurfEingabe) => {
     if (!sicht || sicht.amZug !== sicht.meinSitz || wurf) return;
     const id = ++zaehler.current;
-    eigen.current = { id, nr: sicht.wurfNr };
+    eigen.current = { id, nr: sicht.wurfNr, eingabe: e };
     netz.send({ art: 'wurf', eingabe: e });
     setWurf({ id, eingabe: e, vorher: sicht.stehend, erzwungen: null, ballFarbe: FARBEN[(sicht.meinSitz ?? 0) % FARBEN.length]!, ersterWurf: sicht.stehend === 0x3ff });
   }, [sicht, wurf, netz]);
 
   const ende = useCallback((id: number) => {
     setWurf((w) => (w && w.id === id ? null : w));
+    const ei = eigen.current;
+    if (ei && ei.id === id) {
+      eigen.current = null;
+      const best = protokoll.current[ei.nr];
+      // Lief die Zugzeit ab und warf der Bot für uns, zählt sein Wurf: den dann noch abspielen.
+      if (best && !gleicheEingabe(best.eingabe, ei.eingabe)) return;
+    }
     setGespielt((g) => g + 1);
   }, []);
 
@@ -225,4 +233,8 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
       />
     </Suspense>
   );
+}
+
+function gleicheEingabe(a: WurfEingabe, b: WurfEingabe): boolean {
+  return a.x === b.x && a.richtung === b.richtung && a.kraft === b.kraft && a.drall === b.drall;
 }

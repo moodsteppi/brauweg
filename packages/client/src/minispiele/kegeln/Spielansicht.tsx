@@ -110,7 +110,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
       {!lage.fertig && (
         <div className="kg-wer" role="status" aria-live="polite">
           <i style={{ background: lage.farben[dran] }} />
-          <span>{lage.hinweis ?? (lage.ichDarf ? `${name} ist dran` : `${name} wirft`)}</span>
+          <span>{lage.hinweis ?? (name === 'Du' ? (lage.ichDarf ? 'Du bist dran' : 'Du wirfst') : lage.ichDarf ? `${name} ist dran` : `${name} wirft`)}</span>
           <b>Durchgang {durchgang}/{lage.durchgaenge}{b && b.wurfImDurchgang > 0 ? ` · Wurf ${b.wurfImDurchgang + 1}` : ''}</b>
         </div>
       )}
