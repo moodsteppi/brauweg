@@ -450,9 +450,15 @@ export function StartGruppe({
       setCode(c);
       echt.neu();
       const text = nurCode ? c : linkFuer(c);
-      if (!nurCode && navigator.share) await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
-      else await navigator.clipboard?.writeText(text);
-      melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
+      if (!nurCode && navigator.share) {
+        await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
+      } else {
+        // Weder Teilen noch Zwischenablage (alte Browser): dann wenigstens zeigen, statt „kopiert“ zu behaupten (codex).
+        melde(nurCode ? `Dein Code: ${c}` : `Dein Link: ${text}`);
+      }
     } catch {
       /* abgebrochen */
     }

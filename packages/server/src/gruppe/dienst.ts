@@ -221,13 +221,15 @@ export class GruppenDienst {
     };
   }
 
-  /** Clan-Liste je Konto, kurz gemerkt (siehe `CLAN_MERKEN_MS`). */
-  private readonly clanMerker = new Map<string, { bis: number; clan: { name: string; mitglieder: { id: string; name: string }[] } | null }>();
+  /**
+   * Mitgliederliste je Clan, kurz gemerkt (siehe `CLAN_MERKEN_MS`). Gemerkt wird
+   * je Clan und nicht je Konto: Die eigene Mitgliedschaft wird bei jedem Abruf
+   * frisch gelesen — wer austritt, sieht die alte Liste keinen Takt länger (codex).
+   */
+  private readonly clanMerker = new Map<string, { bis: number; mitglieder: { id: string; name: string }[] }>();
 
   /** Der (erste) Clan eines Kontos mit allen anderen Mitgliedern — oder null. */
   private async clanVon(kontoId: string): Promise<{ name: string; mitglieder: { id: string; name: string }[] } | null> {
-    const gemerkt = this.clanMerker.get(kontoId);
-    if (gemerkt && gemerkt.bis > this.jetzt()) return gemerkt.clan;
     const [meiner] = await this.db
       .select({ id: s.club.id, name: s.club.name })
       .from(s.clubMember)
@@ -235,17 +237,18 @@ export class GruppenDienst {
       .where(eq(s.clubMember.accountId, kontoId))
       .orderBy(s.clubMember.joinedAt)
       .limit(1);
-    let clan: { name: string; mitglieder: { id: string; name: string }[] } | null = null;
-    if (meiner) {
+    if (!meiner) return null;
+    let gemerkt = this.clanMerker.get(meiner.id);
+    if (!gemerkt || gemerkt.bis <= this.jetzt()) {
       const zeilen = await this.db
         .select({ id: s.account.id, name: s.account.displayName })
         .from(s.clubMember)
         .innerJoin(s.account, eq(s.account.id, s.clubMember.accountId))
         .where(eq(s.clubMember.clubId, meiner.id));
-      clan = { name: meiner.name, mitglieder: zeilen.filter((z) => z.id !== kontoId) };
+      gemerkt = { bis: this.jetzt() + CLAN_MERKEN_MS, mitglieder: zeilen };
+      this.clanMerker.set(meiner.id, gemerkt);
     }
-    this.clanMerker.set(kontoId, { bis: this.jetzt() + CLAN_MERKEN_MS, clan });
-    return clan;
+    return { name: meiner.name, mitglieder: gemerkt.mitglieder.filter((z) => z.id !== kontoId) };
   }
 
   /** Einladen dürfen sich Freunde und Mitglieder desselben Clans. */
@@ -598,12 +601,12 @@ export class GruppenDienst {
         if (still && !this.amGruppentisch(gruppe, m.kontoId, jetzt)) this.entferne(gruppe, m.kontoId);
       }
     }
+    for (const [clubId, eintrag] of this.clanMerker) if (eintrag.bis <= jetzt) this.clanMerker.delete(clubId);
     // Lebenszeichen von Konten ohne Gruppe, die längst still sind, behält niemand.
     for (const [kontoId, zuletzt] of this.lebenszeichen) {
       if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) {
         this.lebenszeichen.delete(kontoId);
         this.skins.delete(kontoId);
-        this.clanMerker.delete(kontoId);
       }
     }
   }
