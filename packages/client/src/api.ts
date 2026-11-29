@@ -1588,3 +1588,53 @@ export const spielartenApi = {
   /** Die Spielarten eines Spiels; leer, wenn es keine hat. Die erste ist die Vorgabe. */
   liste: (gameId: string) => request<{ spielarten: Spielart[] }>(`/games/${gameId}/spielarten`),
 };
+
+// ---------------------------------------------------------------------------
+// Die Gruppe der neuen Startseite (Server: src/gruppe/dienst.ts)
+// ---------------------------------------------------------------------------
+
+export type GruppenEmote = 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
+
+export interface GruppenSicht {
+  readonly id: string;
+  readonly code: string;
+  readonly fuehrt: string;
+  readonly ich: string;
+  readonly mitglieder: readonly {
+    id: string;
+    name: string;
+    bereit: boolean;
+    online: boolean;
+    emote: { art: GruppenEmote; nr: number } | null;
+  }[];
+  readonly modus: { spiel: string; art: string | null };
+  /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
+  readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
+}
+
+export interface GruppenAbruf {
+  readonly gruppe: GruppenSicht | null;
+  readonly einladungen: readonly { id: string; von: { id: string; name: string }; groesse: number; modus: string }[];
+  readonly freunde: readonly { id: string; name: string; online: boolean; inGruppe: boolean; gruppengroesse: number; mitMir: boolean }[];
+}
+
+/**
+ * Im Takt abgefragt — das Nachfragen ist zugleich das Lebenszeichen, aus dem
+ * „online“ entsteht (wie Suche und Bock-Lobby; der WebSocket kennt nur Tische).
+ */
+export const gruppeApi = {
+  abruf: () => request<GruppenAbruf>('/gruppe'),
+  einladen: (kontoId: string) => post<GruppenAbruf>(`/gruppe/einladen/${kontoId}`),
+  code: () => post<{ code: string }>('/gruppe/code'),
+  beitreten: (code: string) => post<GruppenAbruf>(`/gruppe/beitreten/${encodeURIComponent(code)}`),
+  annehmen: (einladungId: string) => post<GruppenAbruf>(`/gruppe/einladung/${einladungId}/annehmen`),
+  ablehnen: (einladungId: string) => post<{ ok: true }>(`/gruppe/einladung/${einladungId}/ablehnen`),
+  verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
+  bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
+  emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
+  modus: (spiel: string, art: string | null, config?: unknown) =>
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, ...(config !== undefined ? { config } : {}) }),
+  /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
+  start: (spiel?: string, art?: string | null, config?: unknown) =>
+    post<GruppenSicht>('/gruppe/start', spiel ? { spiel, art: art ?? null, ...(config !== undefined ? { config } : {}) } : undefined),
+};

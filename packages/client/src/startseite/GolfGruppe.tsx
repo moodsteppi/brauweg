@@ -42,8 +42,6 @@ export function GolfGruppe({
   const reihe = useRef<HTMLDivElement | null>(null);
   const wischUhr = useRef<number | undefined>(undefined);
   const erstesMal = useRef(true);
-  /** Freie Plätze am Gruppentisch: erst online auffüllen (Robin: „mit mehreren soll er online zuerst vorschlagen“), sonst Bots. */
-  const [auffuellen, setAuffuellen] = useState<'online' | 'bots'>('online');
   const gewaehlt = KURSE.find((k) => k.id === kurs) ?? KURSE[0]!;
   useEffect(() => {
     const el = reihe.current;
@@ -176,36 +174,11 @@ export function GolfGruppe({
           </>
         ) : (
           <>
-            {n < 8 && (
-              <div className="gg-auffuellen" role="radiogroup" aria-label="Freie Plätze">
-                <span>Freie Plätze ({8 - n})</span>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={auffuellen === 'online'}
-                  data-an={auffuellen === 'online' || undefined}
-                  onClick={() => setAuffuellen('online')}
-                >
-                  Online-Spieler
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={auffuellen === 'bots'}
-                  data-an={auffuellen === 'bots' || undefined}
-                  onClick={() => setAuffuellen('bots')}
-                >
-                  Bots
-                </button>
-              </div>
-            )}
             <button type="button" className="sg-spielen gg-los" onClick={onLos}>
               <img src="/hub/start-einstiege/play.webp" alt="" />
               <span>
                 <strong>Los geht’s</strong>
-                <small>
-                  {auffuellen === 'online' ? 'Online' : 'Mit Bots'} · Gruppe · {gewaehlt.name}
-                </small>
+                <small>Gruppe · {gewaehlt.name} · freie Plätze: Bots</small>
               </span>
             </button>
             <button type="button" className="sg-holz sg-breit" onClick={() => setReise(true)}>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { Me } from '../api';
+import { api, gruppeApi, spielartenApi, type Me } from '../api';
+import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { bannerFuer, RahmenEcken } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
 import { LobbyFigur } from './LobbyFigur';
@@ -73,7 +74,7 @@ export function Kreuz(): React.JSX.Element {
 }
 
 /** Bild eines Modus: Golf zeigt schon das neue Titelbild (Golf neu), sonst das Banner des Spiels. */
-function modusBild(spiel: string): string {
+export function modusBild(spiel: string): string {
   return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
 }
 
@@ -86,10 +87,13 @@ export function StartGruppe({
   onHeute,
   onBelohnungen,
   onShop,
+  onResume,
 }: {
   me: Me;
   /** Der echte Weg in ein Spiel (dessen Einstieg). */
   onPick: (gameId: string) => void;
+  /** An einen laufenden Tisch — so landet die ganze Gruppe nach dem Start am selben Tisch. */
+  onResume?: (gameId: string, tableId: string) => void;
   onHeute: () => void;
   onBelohnungen: () => void;
   onShop: () => void;
@@ -117,11 +121,16 @@ export function StartGruppe({
   const [einladung, setEinladung] = useState<Freund | null>(null);
   const [golfOffen, setGolfOffen] = useState(false);
   const zaehler = useRef(0);
-  const uhren = useRef<number[]>([]);
+  const uhren = useRef(new Set<number>());
 
   useEffect(() => () => uhren.current.forEach((u) => window.clearTimeout(u)), []);
+  // Nur offene Uhren merken: Jede abgelaufene nimmt sich selbst wieder heraus.
   const spaeter = useCallback((ms: number, f: () => void) => {
-    uhren.current.push(window.setTimeout(f, ms));
+    const id = window.setTimeout(() => {
+      uhren.current.delete(id);
+      f();
+    }, ms);
+    uhren.current.add(id);
   }, []);
 
   const melde = useCallback(
@@ -134,8 +143,86 @@ export function StartGruppe({
     [spaeter],
   );
 
+  /*
+   * Echt oder Probe: Kennt der Server die Gruppe, kommt alles mit Freunden
+   * von dort (echteGruppe.ts); sonst bleiben die Beispiel-Freunde.
+   */
+  const echt = useEchteGruppe(true);
+  const istEcht = echt.art === 'echt';
+  const g = istEcht ? (echt.abruf?.gruppe ?? null) : null;
+  const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
+  const mitglieder: Mitglied[] = istEcht
+    ? g
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: 'basis' as Figur, ich: m.id === g.ich, bereit: m.bereit }))
+      : [{ ...ich, id: me.id }]
+    : gruppe;
+  const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
+  const freundeListe: readonly Freund[] = istEcht
+    ? (echt.abruf?.freunde ?? []).map((f) => ({
+        id: f.id,
+        name: f.name,
+        figur: 'basis' as Figur,
+        stufe: 0,
+        status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
+        zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe ${f.gruppengroesse}/${GRUPPE_MAX}` : 'Online · im Hub') : 'Offline',
+      }))
+    : BEISPIEL_FREUNDE;
+  const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;
+  const [code, setCode] = useState<string | null>(null);
+
   const spiele = useCallback((id: string, emote: Emote) => setEmotes((alt) => ({ ...alt, [id]: emote })), []);
   const zurueckAufStand = useCallback((id: string) => setEmotes((alt) => ({ ...alt, [id]: 'stand' })), []);
+
+  // Emotes der anderen: jede neue Nummer einmal abspielen. Beim ersten Stand nur merken.
+  const gesehen = useRef<Record<string, number> | null>(null);
+  /** Tische, zu denen schon gegangen wurde (oder die beim ersten Stand schon liefen). */
+  const tischeGesehen = useRef<Set<string> | null>(null);
+  const gruppeGesehen = useRef<string | null>(null);
+  const zumTisch = useCallback(
+    (t: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
+      const set = tischeGesehen.current ?? new Set<string>();
+      tischeGesehen.current = set;
+      if (set.has(t.id)) return;
+      set.add(t.id);
+      // Wer beim Start keinen Sitz bekam (später beigetreten, Beitritt fehlgeschlagen), bleibt hier.
+      if (t.teilnehmer.includes(ich)) onResume?.(t.gameId, t.id);
+    },
+    [onResume],
+  );
+  useEffect(() => {
+    if (!istEcht) return;
+    const erstes = gesehen.current === null;
+    const alt = gesehen.current ?? {};
+    const neu: Record<string, number> = {};
+    for (const m of g?.mitglieder ?? []) {
+      const nr = m.emote?.nr ?? 0;
+      neu[m.id] = nr;
+      if (!erstes && m.id !== ichId && m.emote && nr > (alt[m.id] ?? 0)) spiele(m.id, m.emote.art);
+    }
+    gesehen.current = neu;
+    // Ein neuer Gruppentisch: alle Teilnehmer gehen hin — auch wer ihn nicht gestartet hat.
+    // Was beim ersten Stand (oder nach einem Gruppenwechsel) schon lief, ist alt.
+    const t = g?.tisch ?? null;
+    const neueGruppe = (g?.id ?? null) !== gruppeGesehen.current;
+    gruppeGesehen.current = g?.id ?? null;
+    if (tischeGesehen.current === null || neueGruppe) {
+      tischeGesehen.current = new Set(t ? [t.id] : []);
+      if (neueGruppe) setEingeladen(new Set());
+    } else if (t) zumTisch(t, ichId);
+  }, [istEcht, g, ichId, spiele, zumTisch]);
+
+  // Einladungslink: einmal nach dem ersten echten Stand beitreten.
+  const linkGeprueft = useRef(false);
+  useEffect(() => {
+    if (!istEcht || linkGeprueft.current) return;
+    linkGeprueft.current = true;
+    const ausLink = codeAusLink();
+    if (ausLink)
+      gruppeApi
+        .beitreten(ausLink)
+        .then(echt.setze)
+        .catch(() => melde('Die Gruppe zu diesem Link gibt es nicht mehr'));
+  }, [istEcht, echt.setze, melde]);
 
   const tritBei = useCallback(
     (f: Freund) => {
@@ -170,17 +257,38 @@ export function StartGruppe({
     (f: Freund) => {
       if (f.status === 'offline' || eingeladen.has(f.id)) return;
       setEingeladen((alt) => new Set(alt).add(f.id));
+      if (istEcht) {
+        gruppeApi
+          .einladen(f.id)
+          .then((a) => {
+            echt.setze(a);
+            melde(`${f.name} ist eingeladen`);
+          })
+          .catch(() => {
+            setEingeladen((alt) => {
+              const neu = new Set(alt);
+              neu.delete(f.id);
+              return neu;
+            });
+            melde(`${f.name} konnte nicht eingeladen werden`);
+          });
+        return;
+      }
       const ms = BEITRITT_MS[0] + Math.random() * (BEITRITT_MS[1] - BEITRITT_MS[0]);
       // In der Probe nimmt jeder an, der gerade im Hub ist; wer spielt, später.
       spaeter(f.status === 'hub' ? ms : ms + 2500, () => tritBei(f));
     },
-    [eingeladen, spaeter, tritBei],
+    [eingeladen, spaeter, tritBei, istEcht, echt, melde],
   );
 
   const emote = useCallback(
     (e: Emote) => {
-      spiele('ich', e);
+      spiele(ichId, e);
       setBlatt(null);
+      if (istEcht) {
+        if (g && e !== 'stand') void gruppeApi.emote(e).catch(() => undefined);
+        return;
+      }
       // Die anderen reagieren manchmal — damit man sieht, dass alle dieselbe Bühne sehen.
       gruppe
         .filter((m) => !m.ich)
@@ -191,20 +299,46 @@ export function StartGruppe({
           }
         });
     },
-    [gruppe, spiele, spaeter],
+    [gruppe, spiele, spaeter, istEcht, g, ichId],
   );
 
-  const ichFuehre = fuehrt === 'ich';
-  const ichBereit = gruppe.find((m) => m.ich)?.bereit ?? false;
-  const fuehrerName = gruppe.find((m) => m.id === fuehrt)?.name ?? 'Die Gruppe';
-  const allein = gruppe.length === 1;
-  const gewaehlt = MODI.find((m) => m.spiel === modus.spiel) ?? MODI[0]!;
-  const passt = passtZu(gewaehlt, gruppe.length);
-  const alleBereit = gruppe.every((m) => m.bereit);
+  const ichFuehre = fuehrend === ichId;
+  const ichBereit = mitglieder.find((m) => m.ich)?.bereit ?? false;
+  const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? 'Die Gruppe';
+  const allein = mitglieder.length === 1;
+  // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
+  const sichtModus = istEcht && g ? { spiel: g.modus.spiel, art: g.modus.art ?? undefined } : modus;
+  const gewaehlt = MODI.find((m) => m.spiel === sichtModus.spiel) ?? MODI[0]!;
+  const passt = passtZu(gewaehlt, mitglieder.length);
+  const alleBereit = mitglieder.every((m) => m.bereit);
+
+  /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
+  const starteGruppe = async (spiel: string, art: string | null): Promise<void> => {
+    try {
+      let config: unknown;
+      if (art) {
+        const arten = await spielartenApi.liste(spiel).catch(() => null);
+        config = arten?.spielarten?.find((x: { id: string }) => x.id === art)?.config;
+      }
+      // Wahl und Start in einem Aufruf: Kein früheres Modus-Update kann dazwischenfunken.
+      const sicht = await gruppeApi.start(spiel, art, config);
+      if (sicht.tisch) zumTisch(sicht.tisch, sicht.ich);
+    } catch {
+      melde('Der Tisch für die Gruppe ließ sich nicht öffnen');
+    }
+  };
 
   const spielen = (): void => {
     if (!ichFuehre) {
       // Wer nicht führt, startet nichts — er meldet sich bereit (oder nimmt es zurück).
+      if (istEcht) {
+        void gruppeApi
+          .bereit(!ichBereit)
+          .then(() => echt.neu())
+          .catch(() => undefined);
+        melde(!ichBereit ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
+        return;
+      }
       const jetzt = !gruppe.find((m) => m.ich)?.bereit;
       setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: jetzt } : m)));
       melde(jetzt ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
@@ -215,8 +349,12 @@ export function StartGruppe({
       setBlatt('modus');
       return;
     }
-    if (modus.spiel === 'golf') {
+    if (sichtModus.spiel === 'golf') {
       setGolfOffen(true);
+      return;
+    }
+    if (istEcht && !allein) {
+      void starteGruppe(sichtModus.spiel, null);
       return;
     }
     if (!allein) melde(`Probe: Mit echter Gruppe säßen jetzt alle ${gruppe.length} am selben Tisch`);
@@ -251,6 +389,15 @@ export function StartGruppe({
   };
 
   const verlasse = (): void => {
+    if (istEcht) {
+      void gruppeApi
+        .verlassen()
+        .then(() => echt.neu())
+        .catch(() => undefined);
+      setEingeladen(new Set());
+      melde('Du hast die Gruppe verlassen');
+      return;
+    }
     setGruppe([ich]);
     setFuehrt('ich');
     setEmotes({});
@@ -258,22 +405,29 @@ export function StartGruppe({
     melde('Du bist wieder allein');
   };
 
-  const online = BEISPIEL_FREUNDE.filter((f) => f.status !== 'offline' && !gruppe.some((m) => m.id === f.id));
+  const online = freundeListe.filter((f) => f.status !== 'offline' && !mitglieder.some((m) => m.id === f.id));
   const { aufgaben, truhen } = me.bereit;
 
   if (golfOffen) {
     return (
       <GolfGruppe
-        gruppe={gruppe.map((m) => ({
+        gruppe={mitglieder.map((m) => ({
           id: m.id,
           name: m.name,
           figur: m.figur,
-          fuehrt: m.id === fuehrt,
+          fuehrt: m.id === fuehrend,
         }))}
-        kurs={modus.art ?? 'burghof'}
-        onKurs={(art) => setModus({ spiel: 'golf', art })}
+        kurs={sichtModus.art ?? 'burghof'}
+        onKurs={(art) => {
+          setModus({ spiel: 'golf', art });
+          if (istEcht && g && ichFuehre)
+            void gruppeApi
+              .modus('golf', art)
+              .then(() => echt.neu())
+              .catch(() => undefined);
+        }}
         onZurueck={() => setGolfOffen(false)}
-        onLos={() => onPick('golf')}
+        onLos={() => (istEcht && !allein ? void starteGruppe('golf', sichtModus.art ?? 'burghof') : onPick('golf'))}
       />
     );
   }
@@ -294,18 +448,28 @@ export function StartGruppe({
         <span className="sg-luft" />
         <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label="Freunde">
           <img src="/hub/icon-freunde.webp" alt="" />
-          <b className="sg-online">{BEISPIEL_FREUNDE.filter((f) => f.status !== 'offline').length}</b>
+          {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
         </button>
-        <button type="button" className="sg-probe" onClick={() => setBlatt('probe')}>
-          Probe
-        </button>
+        {!istEcht && (
+          <button type="button" className="sg-probe" onClick={() => setBlatt('probe')}>
+            Probe
+          </button>
+        )}
       </div>
 
-      <Buehne gruppe={gruppe} fuehrt={fuehrt} emotes={emotes} onFertig={zurueckAufStand} onPlus={() => setBlatt('einladen')} onIch={() => setBlatt('emote')} />
+      <Buehne
+        gruppe={mitglieder}
+        fuehrt={fuehrend}
+        emotes={emotes}
+        onFertig={zurueckAufStand}
+        onPlus={() => setBlatt('einladen')}
+        onIch={() => setBlatt('emote')}
+      />
 
       {allein ? (
         <section className="sg-leiste" aria-label="Freunde online">
           <div className="sg-leiste-reihe">
+            {online.length === 0 && istEcht && <span className="sg-leise sg-leer">Gerade ist niemand online — lad per Link ein</span>}
             {online.slice(0, 5).map((f) => (
               <button key={f.id} type="button" className="sg-kopf" onClick={() => lade(f)} data-eingeladen={eingeladen.has(f.id) || undefined}>
                 <img src={portraitVon(f.figur)} alt="" />
@@ -321,10 +485,10 @@ export function StartGruppe({
       ) : (
         <div className="sg-status">
           <span>
-            Gruppe {gruppe.length}/{GRUPPE_MAX}
+            Gruppe {mitglieder.length}/{GRUPPE_MAX}
           </span>
           <span>·</span>
-          <span>{alleBereit ? 'Alle bereit' : `${gruppe.filter((m) => m.bereit).length} bereit`}</span>
+          <span>{alleBereit ? 'Alle bereit' : `${mitglieder.filter((m) => m.bereit).length} bereit`}</span>
           <button type="button" onClick={verlasse}>
             Verlassen
           </button>
@@ -360,7 +524,7 @@ export function StartGruppe({
                 {ichFuehre
                   ? allein
                     ? 'Allein starten'
-                    : `Mit Gruppe (${gruppe.length})`
+                    : `Mit Gruppe (${mitglieder.length})`
                   : ichBereit
                     ? `${fuehrerName} startet gleich`
                     : 'Tippen, wenn du so weit bist'}
@@ -381,7 +545,38 @@ export function StartGruppe({
         </div>
       )}
 
-      {einladung && (
+      {echteEinladung && (
+        <div className="sg-einladung" role="dialog" aria-label="Einladung">
+          <img src={portraitVon('basis')} alt="" />
+          <div>
+            <strong>{echteEinladung.von.name} lädt dich in die Gruppe ein</strong>
+            <small>
+              Gruppe {echteEinladung.groesse}/{GRUPPE_MAX} · Modus: {MODI.find((m) => m.spiel === echteEinladung.modus)?.name ?? echteEinladung.modus}
+            </small>
+            <div className="sg-einladung-knoepfe">
+              <button
+                type="button"
+                className="sg-gold"
+                onClick={() =>
+                  void gruppeApi
+                    .annehmen(echteEinladung.id)
+                    .then((a) => {
+                      echt.setze(a);
+                      melde(`Du bist jetzt in ${echteEinladung.von.name}s Gruppe`);
+                    })
+                    .catch(() => melde('Die Gruppe gibt es nicht mehr'))
+                }
+              >
+                Beitreten
+              </button>
+              <button type="button" className="sg-holz" onClick={() => void gruppeApi.ablehnen(echteEinladung.id).then(() => echt.neu())}>
+                Ablehnen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {!echteEinladung && einladung && (
         <div className="sg-einladung" role="dialog" aria-label="Einladung">
           <img src={portraitVon(einladung.figur)} alt="" />
           <div>
@@ -401,29 +596,67 @@ export function StartGruppe({
 
       {blatt === 'modus' && (
         <ModusBlatt
-          gruppe={gruppe.length}
+          gruppe={mitglieder.length}
           modus={modus}
           onWahl={(m) => {
             setModus(m);
             setBlatt(null);
+            if (istEcht && g)
+              void gruppeApi
+                .modus(m.spiel, m.art ?? null)
+                .then(() => echt.neu())
+                .catch(() => undefined);
           }}
           onZu={() => setBlatt(null)}
         />
       )}
       {blatt === 'einladen' && (
         <EinladenBlatt
-          freunde={BEISPIEL_FREUNDE.filter((f) => !gruppe.some((m) => m.id === f.id))}
+          freunde={freundeListe.filter((f) => !mitglieder.some((m) => m.id === f.id))}
           eingeladen={eingeladen}
-          voll={gruppe.length >= GRUPPE_MAX}
+          voll={mitglieder.length >= GRUPPE_MAX}
           onLaden={lade}
-          onKopiert={() => melde('Einladungslink kopiert')}
+          code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
+          onCode={async (eingabe) => {
+            if (!istEcht) {
+              melde('In der Probe gibt es keine echten Codes');
+              return;
+            }
+            try {
+              echt.setze(await gruppeApi.beitreten(eingabe));
+              setBlatt(null);
+              melde('Du bist in der Gruppe');
+            } catch (fehler) {
+              const status = (fehler as { status?: number }).status;
+              melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
+            }
+          }}
+          onTeilen={async (nurCode) => {
+            if (!istEcht) {
+              melde(nurCode ? 'Code kopiert' : 'Einladungslink kopiert');
+              return;
+            }
+            try {
+              const c = g?.code ?? (await gruppeApi.code()).code;
+              setCode(c);
+              echt.neu();
+              const text = nurCode ? c : linkFuer(c);
+              if (!nurCode && navigator.share) await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
+              else await navigator.clipboard?.writeText(text);
+              melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
+            } catch {
+              /* abgebrochen */
+            }
+          }}
           onZu={() => setBlatt(null)}
         />
       )}
       {blatt === 'emote' && <EmoteRad onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
       {blatt === 'freunde' && (
         <FreundeSeite
-          inGruppe={new Set(gruppe.map((m) => m.id))}
+          freunde={freundeListe}
+          echt={istEcht}
+          inGruppe={new Set(mitglieder.map((m) => m.id))}
           eingeladen={eingeladen}
           onLaden={lade}
           onBeitreten={(f) => {
@@ -611,7 +844,7 @@ export function Ueberlage({ children }: { children: React.ReactNode }): React.JS
   return createPortal(<div className="sg sg-portal">{children}</div>, document.body);
 }
 
-function Unterblatt({
+export function Unterblatt({
   titel,
   unter,
   onZu,
@@ -718,7 +951,7 @@ function FreundZeile({ f, rechts }: { f: Freund; rechts: React.ReactNode }): Rea
       </span>
       <span className="sg-freund-text">
         <strong>
-          {f.name} <b className="sg-stufe">{f.stufe}</b>
+          {f.name} {f.stufe > 0 && <b className="sg-stufe">{f.stufe}</b>}
         </strong>
         <small>{f.zeile}</small>
       </span>
@@ -732,17 +965,24 @@ function EinladenBlatt({
   eingeladen,
   voll,
   onLaden,
-  onKopiert,
+  code,
+  onTeilen,
+  onCode,
   onZu,
 }: {
   freunde: readonly Freund[];
   eingeladen: ReadonlySet<string>;
   voll: boolean;
   onLaden: (f: Freund) => void;
-  onKopiert: () => void;
+  /** Code der Gruppe — `null`, solange es keine gibt (dann macht „Teilen“ eine auf). */
+  code: string | null;
+  onTeilen: (nurCode: boolean) => void;
+  /** Einen Code eingeben, den jemand anderes geteilt hat. */
+  onCode: (code: string) => void;
   onZu: () => void;
 }): React.JSX.Element {
   const [suche, setSuche] = useState('');
+  const [codeEingabe, setCodeEingabe] = useState('');
   const treffer = freunde.filter((f) => f.name.toLowerCase().includes(suche.trim().toLowerCase()));
   const online = treffer.filter((f) => f.status !== 'offline');
   const offline = treffer.filter((f) => f.status === 'offline');
@@ -762,16 +1002,36 @@ function EinladenBlatt({
       <div className="sg-link">
         <p>Jeder mit Link oder Code kann beitreten — auch ohne Freundschaft.</p>
         <div className="sg-zwei">
-          <button type="button" className="sg-gold" onClick={onKopiert}>
+          <button type="button" className="sg-gold" onClick={() => onTeilen(false)}>
             Link teilen
           </button>
-          <button type="button" className="sg-holz" onClick={onKopiert}>
-            Code K7P2
+          <button type="button" className="sg-holz" onClick={() => onTeilen(true)}>
+            {code ? `Code ${code}` : 'Code zeigen'}
           </button>
         </div>
+        <form
+          className="sg-code-eingabe"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
+          }}
+        >
+          <input
+            className="sg-suche"
+            placeholder="Code von jemand anderem"
+            value={codeEingabe}
+            maxLength={8}
+            autoCapitalize="characters"
+            onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+          />
+          <button type="submit" className="sg-gold" disabled={codeEingabe.trim().length < 3}>
+            Beitreten
+          </button>
+        </form>
       </div>
       <input className="sg-suche" placeholder="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
       <h3 className="sg-trenner">Online</h3>
+      {online.length === 0 && <p className="sg-leise">Gerade ist keiner deiner Freunde online.</p>}
       {online.map((f) => (
         <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
       ))}
@@ -829,12 +1089,17 @@ function EmoteRad({ onEmote, onShop, onZu }: { onEmote: (e: Emote) => void; onSh
 }
 
 function FreundeSeite({
+  freunde,
+  echt,
   inGruppe,
   eingeladen,
   onLaden,
   onBeitreten,
   onZu,
 }: {
+  freunde: readonly Freund[];
+  /** Echt: Anfragen und Suche gehen an den Server; Probe: Beispiele. */
+  echt: boolean;
   inGruppe: ReadonlySet<string>;
   eingeladen: ReadonlySet<string>;
   onLaden: (f: Freund) => void;
@@ -842,12 +1107,55 @@ function FreundeSeite({
   onZu: () => void;
 }): React.JSX.Element {
   const [reiter, setReiter] = useState<'freunde' | 'anfragen' | 'neu'>('freunde');
-  const [kopiert, setKopiert] = useState(false);
-  const sortiert = [...BEISPIEL_FREUNDE].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
+  const [anfragen, setAnfragen] = useState<readonly { id: string; displayName: string }[]>([]);
+  const [suche, setSuche] = useState('');
+  const [treffer, setTreffer] = useState<readonly { id: string; displayName: string }[] | null>(null);
+  const [gesendet, setGesendet] = useState<ReadonlySet<string>>(new Set());
+  const [hinweis, setHinweis] = useState<string | null>(null);
+
+  const ladeAnfragen = useCallback(() => {
+    if (!echt) {
+      setAnfragen(
+        (['jonas', 'lea'] as const).map((id) => {
+          const f = BEISPIEL_FREUNDE.find((x) => x.id === id)!;
+          return { id: f.id, displayName: f.name };
+        }),
+      );
+      return;
+    }
+    api
+      .friends()
+      .then((l) => setAnfragen(l.incoming))
+      .catch(() => setAnfragen([]));
+  }, [echt]);
+  useEffect(ladeAnfragen, [ladeAnfragen]);
+
+  // Namenssuche mit kurzer Pause, damit nicht jeder Buchstabe eine Anfrage wird.
+  useEffect(() => {
+    const q = suche.trim();
+    if (!echt || q.length < 2) {
+      setTreffer(null);
+      return;
+    }
+    let gilt = true;
+    const uhr = window.setTimeout(() => {
+      api
+        .searchPlayers(q)
+        // Eine Antwort zu einem alten Suchwort kommt nicht mehr an.
+        .then((t) => gilt && setTreffer(t))
+        .catch(() => gilt && setTreffer([]));
+    }, 300);
+    return () => {
+      gilt = false;
+      window.clearTimeout(uhr);
+    };
+  }, [suche, echt]);
+
+  const sortiert = [...freunde].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
   const knopf = (f: Freund): React.ReactNode => {
     if (inGruppe.has(f.id)) return <span className="sg-eingeladen">In deiner Gruppe</span>;
     if (f.status === 'offline') return null;
-    if (f.status === 'gruppe')
+    if (f.status === 'gruppe' && !echt)
       return (
         <button type="button" className="sg-gruen sg-klein" onClick={() => onBeitreten({ ...f, name: f.name })}>
           Beitreten
@@ -866,6 +1174,15 @@ function FreundeSeite({
       </button>
     );
   };
+  const alsFreund = (p: { id: string; displayName: string }, zeile: string): Freund => ({
+    id: p.id,
+    name: p.displayName,
+    figur: 'basis',
+    stufe: 0,
+    status: 'hub',
+    zeile,
+  });
+
   return (
     <Ueberlage>
       <div className="sg-seite" role="dialog" aria-label="Freunde">
@@ -877,28 +1194,20 @@ function FreundeSeite({
         </header>
         <div className="sg-chips sg-reiter">
           <button type="button" data-an={reiter === 'freunde' || undefined} onClick={() => setReiter('freunde')}>
-            Freunde {BEISPIEL_FREUNDE.length}
+            Freunde {freunde.length}
           </button>
           <button type="button" data-an={reiter === 'anfragen' || undefined} onClick={() => setReiter('anfragen')}>
-            Anfragen <b className="sg-zahl">2</b>
+            Anfragen {anfragen.length > 0 && <b className="sg-zahl">{anfragen.length}</b>}
           </button>
           <button type="button" data-an={reiter === 'neu' || undefined} onClick={() => setReiter('neu')}>
             Hinzufügen
           </button>
         </div>
         <div className="sg-seite-inhalt">
+          {hinweis && <p className="sg-leise sg-hinweis">{hinweis}</p>}
           {reiter === 'freunde' && (
             <>
-              <div className="sg-code">
-                <img src={portraitVon('basis')} alt="" />
-                <span>
-                  <small>Dein Freundescode</small>
-                  <strong>EISVOGEL#4821</strong>
-                </span>
-                <button type="button" className="sg-gold sg-klein" onClick={() => setKopiert(true)}>
-                  {kopiert ? 'Kopiert ✓' : 'Teilen'}
-                </button>
-              </div>
+              {sortiert.length === 0 && <p className="sg-leise">Noch keine Freunde — unter „Hinzufügen“ findest du sie über ihren Namen.</p>}
               {sortiert.map((f) => (
                 <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
               ))}
@@ -906,34 +1215,73 @@ function FreundeSeite({
           )}
           {reiter === 'anfragen' && (
             <>
-              {(['jonas', 'lea'] as const).map((id) => {
-                const f = BEISPIEL_FREUNDE.find((x) => x.id === id)!;
-                return (
-                  <FreundZeile
-                    key={id}
-                    f={{ ...f, zeile: 'möchte dein Freund sein' }}
-                    rechts={
-                      <span className="sg-zwei-klein">
-                        <button type="button" className="sg-gold sg-klein">
-                          Annehmen
-                        </button>
-                        <button type="button" className="sg-holz sg-klein">
-                          <Kreuz />
-                        </button>
-                      </span>
-                    }
-                  />
-                );
-              })}
+              {anfragen.length === 0 && <p className="sg-leise">Keine offenen Anfragen.</p>}
+              {anfragen.map((p) => (
+                <FreundZeile
+                  key={p.id}
+                  f={alsFreund(p, 'möchte dein Freund sein')}
+                  rechts={
+                    <span className="sg-zwei-klein">
+                      <button
+                        type="button"
+                        className="sg-gold sg-klein"
+                        onClick={() =>
+                          void (echt ? api.acceptFriend(p.id) : Promise.resolve()).then(() => {
+                            setHinweis(`${p.displayName} ist jetzt dein Freund`);
+                            setAnfragen((alt) => alt.filter((x) => x.id !== p.id));
+                          })
+                        }
+                      >
+                        Annehmen
+                      </button>
+                      <button
+                        type="button"
+                        className="sg-holz sg-klein"
+                        aria-label="Ablehnen"
+                        onClick={() =>
+                          void (echt ? api.removeFriend(p.id) : Promise.resolve()).then(() => setAnfragen((alt) => alt.filter((x) => x.id !== p.id)))
+                        }
+                      >
+                        <Kreuz />
+                      </button>
+                    </span>
+                  }
+                />
+              ))}
             </>
           )}
           {reiter === 'neu' && (
             <div className="sg-neu">
-              <input className="sg-suche" placeholder="Freundescode, z. B. ROBIN#1234" />
-              <button type="button" className="sg-gold sg-breit">
-                Anfrage senden
-              </button>
-              <p className="sg-leise">Oder teile deinen Code — wer ihn eingibt, landet direkt in deiner Freundesliste.</p>
+              <input className="sg-suche" placeholder="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+              {!echt && <p className="sg-leise">In der Probe gibt es keine echte Suche.</p>}
+              {treffer?.length === 0 && <p className="sg-leise">Niemand mit diesem Namen gefunden.</p>}
+              {treffer?.map((p) => (
+                <FreundZeile
+                  key={p.id}
+                  f={alsFreund(p, gesendet.has(p.id) ? 'Anfrage gesendet' : 'Spieler')}
+                  rechts={
+                    freunde.some((f) => f.id === p.id) ? (
+                      <span className="sg-eingeladen">Schon Freund</span>
+                    ) : gesendet.has(p.id) ? (
+                      <span className="sg-eingeladen">Gesendet ✓</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sg-gold sg-klein"
+                        onClick={() =>
+                          void api
+                            .requestFriend(p.id)
+                            .then(() => setGesendet((alt) => new Set(alt).add(p.id)))
+                            .catch(() => setHinweis('Anfrage ging nicht durch'))
+                        }
+                      >
+                        Anfragen
+                      </button>
+                    )
+                  }
+                />
+              ))}
+              <p className="sg-leise">Für alle anderen: In der Gruppe „Link teilen“ — wer ihn öffnet, ist dabei, auch ohne Freundschaft.</p>
             </div>
           )}
           <img className="sg-seite-bild" src={portraitVon('tom')} alt="" />
