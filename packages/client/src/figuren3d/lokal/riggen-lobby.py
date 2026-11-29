@@ -361,6 +361,28 @@ if ohne:
         n = min(segmente, key=lambda seg: abstand(v.co, seg[1], seg[2]))[0]
         figur.vertex_groups[n].add([v.index], 1.0, "REPLACE")
 
+# Kopf frei von den Flossen: Bei grossen Chibi-Koepfen liegen die Schultern
+# so nah am Kopf, dass Bone Heat Kopf-Ecken teils den Flossen gab — beim
+# Jubeln zog die erhobene Flosse das Gesicht zur Roehre (30.11.2026).
+# Ueber dem Hals zaehlen nur Kopf und Rumpf.
+grenze = P["hals"].z + 0.08
+flossen = [figur.vertex_groups[n] for n in ("flipper.R", "flipper.L") if n in figur.vertex_groups]
+kopf_gruppe = figur.vertex_groups.get("head")
+befreit = 0
+for v in figur.data.vertices:
+    if v.co.z <= grenze:
+        continue
+    weg = 0.0
+    for g in v.groups:
+        if any(g.group == f.index for f in flossen) and g.weight > 0:
+            weg += g.weight
+            figur.vertex_groups[g.group].remove([v.index])
+    if weg > 0 and kopf_gruppe:
+        alt = next((g.weight for g in v.groups if g.group == kopf_gruppe.index), 0.0)
+        kopf_gruppe.add([v.index], alt + weg, "REPLACE")
+        befreit += 1
+print(f"[riggen] Kopf von Flossen befreit: {befreit} Ecken")
+
 # ---------------------------------------------------------------------------
 # Schneeball (Robin, 29.11.2026: „beim Schneeball sieht man keinen Ball“)
 # ---------------------------------------------------------------------------
@@ -512,10 +534,12 @@ bewegung("jubeln", 1.0, {
     0.0: {},
     0.2: {"hips": {"t": (0, 0, -0.06)}, "spine": r((X, 8)), "flipper.R": r((Y, -10)), "flipper.L": r((Y, 10))},
     # Flossen als V nach vorn oben statt senkrecht (150 Grad): Senkrecht lagen
-    # beide am Kopf an, und die Figur wurde zur Roehre (29.11.2026).
+    # beide am Kopf an, und die Figur wurde zur Roehre (29.11.2026). Am 30.11.
+    # noch flacher (100 Grad) und weiter vorn, weil grosse Chibi-Koepfe sonst
+    # den Oberkoerper mitzogen.
     0.45: {"root": {"t": (0, 0, 0.28)}, "spine": r((X, -4)), "head": r((X, -6)),
-           "flipper.R": r((Y, 118), (Z, 28)), "flipper.L": r((Y, -118), (Z, 28))},
-    0.7: {"root": {"t": (0, 0, 0.05)}, "flipper.R": r((Y, 105), (Z, 22)), "flipper.L": r((Y, -105), (Z, 22)),
+           "flipper.R": r((Y, 100), (Z, 38)), "flipper.L": r((Y, -100), (Z, 38))},
+    0.7: {"root": {"t": (0, 0, 0.05)}, "flipper.R": r((Y, 90), (Z, 32)), "flipper.L": r((Y, -90), (Z, 32)),
           "head": r((X, -4))},
     0.85: {"hips": {"t": (0, 0, -0.03)}},
     1.0: {},
