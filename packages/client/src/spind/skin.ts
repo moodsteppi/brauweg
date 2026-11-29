@@ -16,6 +16,7 @@
 
 import type { Getragen } from '../api';
 import { FIGUREN, type Figur } from '../startseite/lobby';
+import { pinguinNeu } from '../startseite/pinguin-schalter';
 
 /** Kennung im Katalog: `skin-<figur>`. */
 export function skinKennung(figur: Figur): string {
@@ -71,3 +72,11 @@ export const AUGEN: Readonly<Record<Figur, Augen>> = {
   lea: { x: 210, y: 185, abstand: 42 },
   jonas: { x: 206, y: 161, abstand: 53.5 },
 };
+
+/** Der neue Grundpinguin (`?pinguin=neu`), gemessen wie oben am 30.11.2026. */
+const AUGEN_BASIS_NEU: Augen = { x: 207, y: 168, abstand: 71 };
+
+/** Augen der Figur, die gerade wirklich gezeigt wird (Probe-Weiche beachtet). */
+export function augenVon(figur: Figur): Augen {
+  return figur === 'basis' && pinguinNeu ? AUGEN_BASIS_NEU : AUGEN[figur];
+}
