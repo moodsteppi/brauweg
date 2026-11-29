@@ -164,8 +164,19 @@ export interface ActiveTable {
 export const SLOTS = ['hut', 'brille', 'oberteil', 'schuhe', 'hand', 'aura'] as const;
 export type Slot = (typeof SLOTS)[number];
 
+/**
+ * Der Skin: der ganze 3D-Pinguin der Lobby und des Profils (Robin,
+ * 29.11.2026). Am Server ist er ein siebter Platz in `SLOTS`, hier steht er
+ * bewusst daneben — `SLOTS` ist die Liste des Kleiderschranks, und der malt
+ * Stuecke am 2D-Pinguin, keinen ganzen Pinguin. Kennungen `skin-<figur>`,
+ * siehe `spind/skin.ts`.
+ */
+export const SKIN_PLATZ = 'skin' as const;
+/** Jeder Platz, den der Server kennt: die des Kleiderschranks und der Skin. */
+export type Platz = Slot | typeof SKIN_PLATZ;
+
 /** Was der Pinguin traegt. Ein leerer Platz fehlt schlicht. */
-export type Getragen = Partial<Record<Slot, string>>;
+export type Getragen = Partial<Record<Platz, string>>;
 
 export interface Me {
   id: string;
@@ -453,7 +464,7 @@ export interface Preis {
 
 export interface RegalStueck {
   id: string;
-  slot: Slot;
+  slot: Platz;
   nameKey: string;
   seltenheit: Seltenheit;
   /** 0 in beiden heißt: gehört allen. */
@@ -537,7 +548,7 @@ export interface Shop {
   truhen: Kauftruhe[];
   /** Münzen je Edelstein. Kommt vom Server, damit niemand falsch rechnet. */
   kurs: number;
-  regale: { slot: Slot; stuecke: RegalStueck[] }[];
+  regale: { slot: Platz; stuecke: RegalStueck[] }[];
 }
 
 /** Was ein Paketkauf gebracht hat. */
@@ -1076,7 +1087,7 @@ export const api = {
    */
   buyChest: (truheId: string) => post<Kauffund>(`/shop/truhen/${truheId}/buy`),
   /** Ein Stück anziehen, oder mit `null` den Platz leer machen. */
-  wear: (slot: Slot, itemId: string | null) =>
+  wear: (slot: Platz, itemId: string | null) =>
     patch<{ ok: true; avatar: Getragen }>('/me/avatar', { slot, itemId }),
 
   /** Geburtstags-Pinguin einsammeln (nur am Geburtstag). */

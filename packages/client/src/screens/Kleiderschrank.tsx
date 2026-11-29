@@ -334,7 +334,7 @@ export function Kleiderschrank({
               }}
             >
               <div className="hb-mitte">
-                <StueckBild itemId={kaufen.id} slot={kaufen.slot} groesse={7} />
+                <StueckBild itemId={kaufen.id} slot={slot} groesse={7} />
                 <p className="hb-text">
                   {t(`seltenheit.${kaufen.seltenheit}`)} · {t(`slot.${kaufen.slot}`)}
                 </p>
@@ -493,7 +493,7 @@ export function Kleiderschrank({
               jetztKaufen(kaufen, 'coins');
             }}
           >
-            <StueckBild itemId={kaufen.id} slot={kaufen.slot} groesse={7} />
+            <StueckBild itemId={kaufen.id} slot={slot} groesse={7} />
             <h2>{t(kaufen.nameKey)}</h2>
             <p className="muted">
               {t(`seltenheit.${kaufen.seltenheit}`)} · {t(`slot.${kaufen.slot}`)}
