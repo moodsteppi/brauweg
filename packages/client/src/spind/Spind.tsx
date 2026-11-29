@@ -69,12 +69,17 @@ export function Spind({
   useEffect(() => merkeSpindGesehen(), []);
 
   useEffect(() => {
+    // Escape schließt erst die Rückfrage, dann den Spind — sonst ginge mit
+    // einer offenen Kaufrückfrage gleich der ganze Spind zu.
     const taste = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      if (frage) {
+        if (!laeuft) setFrage(null);
+      } else onClose();
     };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
-  }, [onClose]);
+  }, [onClose, frage, laeuft]);
 
   const regal = (platz: Platz): RegalStueck[] => shop?.regale.find((r) => r.slot === platz)?.stuecke ?? [];
   const skins = regal('skin');
@@ -111,15 +116,15 @@ export function Spind({
       // Gekauft heißt angezogen: Wer 450 Edelsteine ausgibt, will den Pinguin
       // nicht erst suchen (wie im Kleiderschrank).
       .then(() => api.wear(stueck.slot, stueck.id))
-      .then(() => {
+      .then(() => setBuehnenEmote('jubeln'))
+      .catch((err: unknown) => melde(err, 'Der Kauf hat nicht geklappt.'))
+      .finally(() => {
+        // Auch wenn nur das Anziehen danach scheitert, ist schon abgebucht:
+        // Besitz und Guthaben in jedem Fall neu holen, sonst stünde der
+        // gekaufte Skin weiter mit Preis da.
         setFrage(null);
         laden();
         onGeaendert();
-        setBuehnenEmote('jubeln');
-      })
-      .catch((err: unknown) => {
-        setFrage(null);
-        melde(err, 'Der Kauf hat nicht geklappt.');
       })
       .finally(() => setLaeuft(false));
   };
@@ -252,6 +257,8 @@ export function Spind({
             onClick={() => {
               setReiter(r.id);
               setFehler(null);
+              // Ging das Laden schief, ist der Reiterwechsel der zweite Versuch.
+              if (!shop) laden();
               setBuehnenEmote(r.id === 'emotes' ? (wahl.emotes as Emote) : 'stand');
             }}
           >
@@ -308,7 +315,8 @@ export function Spind({
             </p>
             {guthaben < preisVon(frage) && <p className="sp-fehler">Dafür reicht es noch nicht.</p>}
             <div className="sp-frage-knoepfe">
-              <button type="button" className="sp-holz" disabled={laeuft} onClick={() => setFrage(null)}>
+              {/* Fokus auf „Abbrechen“: Die Rückfrage ist der Ort, an dem man steht, und Enter kauft so nichts. */}
+              <button type="button" className="sp-holz" disabled={laeuft} onClick={() => setFrage(null)} autoFocus>
                 Abbrechen
               </button>
               <button type="button" className="sp-gold sp-gold-klein" disabled={laeuft || guthaben < preisVon(frage)} onClick={() => kaufen(frage)}>
