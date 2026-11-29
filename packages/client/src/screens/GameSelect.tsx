@@ -78,6 +78,9 @@ const Kartenmanufaktur = lazy(() =>
 );
 /** Flying Bro: eigenes Bündel, rapier (WebAssembly) lädt erst darin nach. */
 const FlyingBro = lazy(() => import('../flyingbro/FlyingBro').then((m) => ({ default: m.FlyingBro })));
+/* Die neue Startseite mit Gruppe (Klick-Probe hinter `?startseite=neu`): nur
+   nachgeladen, wenn der Schalter an ist — sonst kostet sie niemanden etwas. */
+const StartGruppe = lazy(() => import('../startseite/StartGruppe').then((m) => ({ default: m.StartGruppe })));
 const Brosiedler = lazy(() => import('../minispiele/brosiedler/Brosiedler').then((m) => ({ default: m.Brosiedler })));
 const MeisterFeier = lazy(() => import('../lernen/Feier').then((m) => ({ default: m.MeisterFeier })));
 import { Stufenbalken, Stufenleiter } from './Stufen';
@@ -86,6 +89,7 @@ import { cardLabel, cardName, isRed, t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { SHOP_RUBRIK } from '../inhaltspakete';
 import { StartNeu } from './StartNeu';
+import { startseiteNeu } from '../startseite/schalter';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
 import { SpieleNeu } from './SpieleNeu';
@@ -299,6 +303,19 @@ export function GameSelect({
           />
         );
       case 'spielen':
+        if (startseiteNeu) {
+          return (
+            <Suspense fallback={<div className="hb-start" />}>
+              <StartGruppe
+                me={me}
+                onPick={onPick}
+                onHeute={() => { setHeuteBereich('aufgaben'); setAufgabenOffen(true); }}
+                onBelohnungen={() => { setHeuteBereich('truhen'); setAufgabenOffen(true); }}
+                onShop={() => zumTagesShop('allgemein')}
+              />
+            </Suspense>
+          );
+        }
         return (
           <StartNeu
             me={me}

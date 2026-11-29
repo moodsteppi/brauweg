@@ -400,13 +400,32 @@ const GRIFF_DREHUNG = [0, 1, 0, 0];
  * `minispiele/tafelrunde/bildfolge.ts`), und dort steht auch, an welcher Zahl
  * man drehen wuerde, wenn man sie doch groesser will.
  */
-const BEWEGUNGEN = [
+const KAMPF_BEWEGUNGEN = [
   { name: 'stand', bilder: 4, schleife: true, spanne: [0, 1] },
   { name: 'lauf', bilder: 6, schleife: true, spanne: [0, 1] },
   { name: 'schlag', bilder: 6, schleife: false, spanne: [0, 1] },
   { name: 'getroffen', bilder: 2, schleife: false, spanne: [0.22, 0.5] },
   { name: 'tod', bilder: 8, schleife: false, spanne: [0, 1], weite: 1.5, proZeile: 4 },
 ];
+
+/**
+ * Der Satz der Lobby-Pinguine (Startseite mit Gruppe, seit dem 29.11.2026):
+ * Emotes statt Kampf. Gerigged mit `riggen-lobby.py` (tools/3d-lokal), das
+ * genau diese Aktionen anlegt. Gewaehlt mit `--satz lobby`; ohne Schalter
+ * bleibt alles wie fuer Tafelrunde.
+ */
+const LOBBY_BEWEGUNGEN = [
+  { name: 'stand', bilder: 6, schleife: true, spanne: [0, 1] },
+  { name: 'winken', bilder: 8, schleife: false, spanne: [0, 1] },
+  { name: 'tanzen', bilder: 10, schleife: true, spanne: [0, 1], weite: 1.2 },
+  { name: 'jubeln', bilder: 8, schleife: false, spanne: [0, 1], weite: 1.2 },
+  { name: 'lachen', bilder: 8, schleife: false, spanne: [0, 1] },
+  { name: 'verbeugen', bilder: 8, schleife: false, spanne: [0, 1] },
+  { name: 'daumen', bilder: 6, schleife: false, spanne: [0, 1] },
+  { name: 'schneeball', bilder: 8, schleife: false, spanne: [0, 1], weite: 1.2 },
+];
+
+const BEWEGUNGEN = argument('--satz') === 'lobby' ? LOBBY_BEWEGUNGEN : KAMPF_BEWEGUNGEN;
 
 /**
  * Zellweite und Zeilenumbruch einer Bewegung, mit den Vorgaben.
@@ -1675,7 +1694,8 @@ async function baueVergleich() {
 async function baueProbe() {
   await mkdir(resolve(probeAusgabe), { recursive: true });
   const ausschnitt = await messeAusschnitt(seite, probeNamen, {
-    grad: KAMERA_GRAD,
+    // `--grad` nur fuer die Probe: Die Lobby sieht die Figuren fast von vorn.
+    grad: Number(argument('--grad') ?? KAMERA_GRAD),
     // `--drehung` nur fuer die Probe: Pinguine mit grossen Augen zeigen bei
     // 17 Grad fast nur den Hinterkopf (Stilprobe 27.11.2026, Abnahme 1).
     drehungGrad: Number(argument('--drehung') ?? DREHUNG_GRAD),
