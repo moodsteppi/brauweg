@@ -140,12 +140,21 @@ test('Bot: 1000 Partien laufen ohne Regelverstoss durch', () => {
   assert.ok(soloParties > 500, 'Zu wenige Partien mit Pflichtsolo getestet');
 });
 
-test('Genie: 500 Partien laufen ohne Regelverstoss durch', () => {
-  // Der Genie zaehlt Karten, sagt Re/Kontra und Soli an und liest die
+/*
+ * Die Kartenzaehler-Faustregel heisst seit dem 29.11.2026 „Experte" (siehe
+ * Kopf von bot.ts), der Such-Bot ist der neue Genie. Der Lauf ueber 500
+ * Partien prueft weiter den Kartenzaehler; der Such-Bot bekommt unten einen
+ * eigenen, kleineren — er rechnet je Zug Stichproben durch und waere mit 500
+ * Partien minutenlang beschaeftigt.
+ */
+for (const [stufe, partien] of [['experte', 500], ['genie', 4]] as const)
+test(`${stufe}: ${partien} Partien laufen ohne Regelverstoss durch`, () => {
+  // Der Kartenzaehler zaehlt Karten, sagt Re/Kontra und Soli an und liest die
   // Stichhistorie — deutlich mehr bewegliche Teile als bei den anderen Stufen.
+  // Der Such-Bot baut daraus zusaetzlich ganze Kartenverteilungen.
   // act() validiert jeden Zug, ein illegaler Zug bricht den Lauf hier ab.
   const rng = makeRng(24680);
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < partien; i++) {
     const pflichtansage = rng() < 0.5;
     const schweinchen = rng() < 0.5;
     const rs = makeRuleSet({
@@ -165,15 +174,15 @@ test('Genie: 500 Partien laufen ohne Regelverstoss durch', () => {
       defusedDullen: rng() < 0.3,
     });
 
-    const party = botParty(createParty(rs, FOUR, 50000 + i), 'genie');
+    const party = botParty(createParty(rs, FOUR, 50000 + i), stufe);
 
-    assert.equal(party.finished, true, `Genie-Partie ${i} nicht beendet`);
+    assert.equal(party.finished, true, `${stufe}-Partie ${i} nicht beendet`);
     assert.equal(Object.values(party.scores).reduce((a, b) => a + b, 0), 0);
     for (const summary of party.history) {
       assert.equal(
         summary.result.rePoints + summary.result.kontraPoints,
         240,
-        `Genie-Partie ${i}, Runde ${summary.roundIndex}: Augensumme falsch`,
+        `${stufe}-Partie ${i}, Runde ${summary.roundIndex}: Augensumme falsch`,
       );
     }
   }
@@ -589,7 +598,7 @@ test('Schmieren: muss der Partner ueberstochen werden, dann knapp statt teuer', 
   } as unknown as PlayerView;
 
   assert.equal(chooseCard(view).id, 4, 'die Herz-Dame reicht, die Dulle bleibt liegen');
-  assert.equal(chooseCard(view, 'genie').id, 4, 'der Genie genauso');
+  assert.equal(chooseCard(view, 'experte').id, 4, 'der Experte (Kartenzaehler) genauso');
 });
 
 test('Schmieren bleibt Schmieren, solange eine Karte den Partner nicht ueberholt', () => {
@@ -644,7 +653,7 @@ test('Solo: der Solist laesst keinen dicken Stich vorbei, es holt ihn niemand fu
 
   // Die Karo-Dame schlaegt den Buben; der zweite Karo-Bube liegt gleichauf und
   // kann den Stich gar nicht gewinnen.
-  assert.equal(chooseCard(view, 'genie').id, 3, 'Genie sticht mit der Karo-Dame');
+  assert.equal(chooseCard(view, 'experte').id, 3, 'Experte (Kartenzaehler) sticht mit der Karo-Dame');
 
   // Gegenprobe: Ist Karo schon einmal gelaufen, darf er wieder vorsichtig
   // sein — die Fetten sind dann meist durch, und hinter ihm sticht leicht
@@ -666,7 +675,7 @@ test('Solo: der Solist laesst keinen dicken Stich vorbei, es holt ihn niemand fu
     ],
   } as unknown as PlayerView;
   assert.notEqual(
-    chooseCard(gelaufen, 'genie').id,
+    chooseCard(gelaufen, 'experte').id,
     3,
     'in der zweiten Runde der Farbe bleibt er vorsichtig',
   );
@@ -701,7 +710,7 @@ test('Fehl laeuft zum ersten Mal: der Bot sticht, statt Augen nachzuwerfen', () 
   } as unknown as PlayerView;
 
   assert.equal(chooseCard(view).id, 3, 'mit dem Fuchs stechen statt das Ass abwerfen');
-  assert.equal(chooseCard(view, 'genie').id, 3, 'der Genie genauso');
+  assert.equal(chooseCard(view, 'experte').id, 3, 'der Experte (Kartenzaehler) genauso');
 });
 
 test('Abwerfen bleibt richtig, wenn es wirklich billiger ist', () => {
