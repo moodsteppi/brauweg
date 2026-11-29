@@ -435,7 +435,7 @@ export interface AppDeps {
    * ist (`ADMIN_VERTRETUNG`) — dann sagt `/api/me` dem Client, ob er den
    * Knopf „Bot uebernimmt" zeigen soll. Fehlt es, ist niemand Admin.
    */
-  readonly admins?: Pick<AdminListe, 'istAdmin'>;
+  readonly admins?: Pick<AdminListe, 'istAdmin' | 'loeseCodeEin'>;
 }
 
 /**
@@ -1047,6 +1047,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     requireAccount,
     istApp: istAppHerkunft,
     limitAllgemein: LIMIT_ALLGEMEIN,
+    admins: deps.admins,
   });
 
   // Doppelkopf lernen: Lernpfad, Lektionen, Uebungstisch — siehe dort.

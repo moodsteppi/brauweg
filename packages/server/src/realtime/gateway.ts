@@ -85,10 +85,13 @@ interface Connection {
    */
   readonly ausIos: boolean;
   /**
-   * Broweg-Admin mit verdeckter Vertretung (admin.ts)? Einmal beim Verbinden
-   * nachgeschlagen; nur wahr, wo `ADMIN_VERTRETUNG` an ist.
+   * Broweg-Admin mit verdeckter Vertretung (admin.ts)? Beim Verbinden und bei
+   * jedem `join` nachgeschlagen (die Liste merkt es sich, das kostet nichts):
+   * Wer den Admin-Code einloest, waehrend die Verbindung offen ist, haette
+   * sonst bis zum naechsten Verbindungsaufbau keinen Knopf. Nur wahr, wo
+   * `ADMIN_VERTRETUNG` an ist.
    */
-  readonly admin: boolean;
+  admin: boolean;
   tableId: string | null;
   /** Beginn des laufenden Ratenfensters. */
   fensterStart: number;
@@ -733,6 +736,7 @@ export class Gateway {
           this.vertretenWennWeg(connection);
           break;
         case 'vertreten':
+          connection.admin = (await this.admins?.istAdmin(connection.accountId)) ?? false;
           if (!connection.admin) throw forbidden('notAdmin');
           if (!this.runtime.vertretungAn(message.tableId, connection.accountId)) throw conflict('partyNotRunning');
           break;
@@ -819,6 +823,7 @@ export class Gateway {
     room.add(connection);
 
     this.runtime.setPresence(message.tableId, connection.accountId, true);
+    connection.admin = (await this.admins?.istAdmin(connection.accountId)) ?? false;
     // Ein Admin, der zurueckkommt, spielt wieder selbst (admin.ts).
     if (connection.admin && sitzt) this.runtime.vertretungAus(message.tableId, connection.accountId);
     // Nur wer selbst sitzt, darf einen Tisch anlaufen lassen.

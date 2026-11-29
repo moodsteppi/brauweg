@@ -812,7 +812,7 @@ export const api = {
   herkunftBesuch: (kennung: string) => post<{ ok: true }>('/herkunft/besuch', { kennung }),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
   codeEinloesen: (code: string) =>
-    post<{ ok: true; muenzen: number; stand: number; items?: string[] }>('/me/code', { code }),
+    post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),
 
   register: (body: {
     email: string;

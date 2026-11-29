@@ -163,7 +163,7 @@ async function main(): Promise<void> {
    * Broweg-Admins mit verdeckter Bot-Vertretung (admin.ts). Nur wo
    * ADMIN_VERTRETUNG an ist (Vorgabe: staging), sonst ist niemand Admin.
    */
-  const admins = adminVertretungAn(config.stage) ? new AdminListe(db, process.env.ADMIN_EMAILS) : undefined;
+  const admins = adminVertretungAn(config.stage) ? new AdminListe(db, process.env.ADMIN_EMAILS, process.env.ADMIN_CODE) : undefined;
   /*
    * Quick-Play zaehlt die Wartenden der Arenen (src/schnellspiel.ts). Die
    * Gateways brauchen den laufenden HTTP-Server und entstehen erst nach

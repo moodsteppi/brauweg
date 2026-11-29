@@ -11,6 +11,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { AdminListe, adminVertretungAn } from '../src/admin.js';
+import { createSession } from '../src/auth/service.js';
+import { APP_ORIGIN, buildApp } from '../src/http/app.js';
+import { PartyRuntime } from '../src/runtime/party.js';
 import { TestClient } from './client.js';
 import { startHarness, tableWithTwoHumans } from './harness.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
@@ -32,6 +35,51 @@ test('AdminListe: nur Adressen aus ADMIN_EMAILS, Gross-/Kleinschreibung egal', a
   assert.equal(await liste.istAdmin(tom.accountId), true);
   assert.equal(await liste.istAdmin(gast.accountId), false);
   assert.equal(await new AdminListe(ctx.db, undefined).istAdmin(tom.accountId), false);
+});
+
+test('Admin-Code: im Code-Feld eingeloest, macht das Konto zum Admin — nur mit gesetztem ADMIN_CODE', async (t) => {
+  const ctx = await createTestContext();
+  await seedInvite(ctx.db);
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  const admins = new AdminListe(ctx.db, undefined, 'ADMIN420');
+  const app = await buildApp({ db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30, admins });
+  t.after(async () => {
+    runtime.shutdown();
+    await app.close();
+    await ctx.close();
+  });
+  const robin = await createVerifiedAccount(ctx, 'Robin', 'robin@example.org');
+  const kopf = { authorization: `Bearer ${await createSession(ctx.auth, robin.accountId)}` };
+  const einloesen = (code: string, extra: Record<string, string> = {}) =>
+    app.inject({ method: 'POST', url: '/api/me/code', headers: { ...kopf, ...extra }, payload: { code } });
+
+  // Vorher gefragt und als „nein" gemerkt — der Code muss das ueberschreiben.
+  assert.equal(await admins.istAdmin(robin.accountId), false);
+
+  // Aus der App nie (Apple 3.1.1), auch nicht der Admin-Code.
+  assert.equal((await einloesen('ADMIN420', { origin: APP_ORIGIN })).statusCode, 403);
+  // Ein falscher Code sieht aus wie jeder ungueltige Muenz-Code.
+  const falsch = await einloesen('ADMIN421');
+  assert.equal(falsch.statusCode, 400);
+  assert.equal(falsch.json().code, 'codeUngueltig');
+
+  const ein = await einloesen(' admin-420 ');
+  assert.equal(ein.statusCode, 200, ein.body);
+  assert.equal(ein.json().admin, true);
+  assert.equal(ein.json().muenzen, 0);
+  assert.equal(await admins.istAdmin(robin.accountId), true);
+  // Liegt am Konto: auch eine frische Liste (Neustart) kennt ihn.
+  assert.equal(await new AdminListe(ctx.db, undefined, 'ADMIN420').istAdmin(robin.accountId), true);
+  // Zweites Einloesen schadet nicht.
+  assert.equal((await einloesen('ADMIN420')).statusCode, 200);
+
+  const me = await app.inject({ url: '/api/me', headers: kopf });
+  assert.equal(me.json().adminVertretung, true);
+
+  // Ohne ADMIN_CODE ist „ADMIN420" ein gewoehnlicher ungueltiger Code.
+  const ohne = new AdminListe(ctx.db, undefined, undefined);
+  assert.equal(await ohne.loeseCodeEin(robin.accountId, 'ADMIN420'), false);
+  assert.equal(await new AdminListe(ctx.db, undefined, '  ').loeseCodeEin(robin.accountId, ''), false);
 });
 
 async function aufbau() {

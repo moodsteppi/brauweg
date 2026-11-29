@@ -17,9 +17,17 @@
  * sobald die iOS-App mit dem passenden Client ausgeliefert ist.
  *
  * Die Partie zaehlt normal (Rangliste, Trophaeen, auch fuer das Admin-Konto).
+ *
+ * Zweiter Weg zum Admin (Tom, 29.11.2026): der Code aus `ADMIN_CODE`, im
+ * selben Feld eingeloest wie die Muenz-Codes (Einstellungen → Code
+ * einloesen, nur auf der Webseite). Damit muss niemand die Adressen von
+ * Robin, Niklas und Emil in eine Umgebungsvariable tragen und neu deployen.
+ * Das Recht liegt danach am Konto (`ADMIN_RECHT` in `account_cosmetic`, der
+ * Besitztabelle mit freier Kennung — deshalb keine Migration) und gilt auch
+ * in der App. Der Code selbst steht nie im Repo, nur in der Umgebung.
  */
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
@@ -34,7 +42,19 @@ export function adminVertretungAn(stage: string, env: NodeJS.ProcessEnv = proces
 }
 
 /**
- * Prueft Konten gegen `ADMIN_EMAILS`. Je Konto einmal nachgeschlagen und
+ * Kennung des per Code freigeschalteten Rechts in `account_cosmetic`. Der
+ * Doppelpunkt haelt sie aus jedem Katalog heraus: Kein Kosmetik-Stueck heisst
+ * so, und alle Leser der Tabelle fragen nur nach Kennungen aus ihrem Katalog.
+ */
+export const ADMIN_RECHT = 'recht:admin-vertretung';
+
+/** Gross/klein, Leerzeichen und Bindestriche egal — wie bei den Muenz-Codes. */
+function normalisiere(code: string): string {
+  return code.toUpperCase().replace(/[\s-]/g, '');
+}
+
+/**
+ * Prueft Konten gegen `ADMIN_EMAILS` und das per Code freigeschaltete Recht. Je Konto einmal nachgeschlagen und
  * gemerkt: Gefragt wird bei jeder Verbindung, und die Adresse aendert sich
  * in der Laufzeit eines Servers praktisch nie.
  */
@@ -42,27 +62,51 @@ export class AdminListe {
   private readonly adressen: ReadonlySet<string>;
   private readonly gemerkt = new Map<string, boolean>();
 
+  private readonly code: string | null;
+
   constructor(
     private readonly db: Db,
     roh: string | undefined | null,
+    /** `ADMIN_CODE`; ohne ihn gibt es keinen Weg ueber den Code. */
+    code?: string | null,
   ) {
     this.adressen = new Set(parseStaffEmails(roh));
-  }
-
-  get leer(): boolean {
-    return this.adressen.size === 0;
+    const sauber = code ? normalisiere(code) : '';
+    this.code = sauber.length > 0 ? sauber : null;
   }
 
   async istAdmin(accountId: string): Promise<boolean> {
-    if (this.adressen.size === 0) return false;
     const bekannt = this.gemerkt.get(accountId);
     if (bekannt !== undefined) return bekannt;
     const [zeile] = await this.db
       .select({ email: s.account.email })
       .from(s.account)
       .where(eq(s.account.id, accountId));
-    const ja = !!zeile?.email && this.adressen.has(zeile.email.trim().toLowerCase());
+    let ja = !!zeile?.email && this.adressen.has(zeile.email.trim().toLowerCase());
+    if (!ja) {
+      const [recht] = await this.db
+        .select({ itemId: s.accountCosmetic.itemId })
+        .from(s.accountCosmetic)
+        .where(and(eq(s.accountCosmetic.accountId, accountId), eq(s.accountCosmetic.itemId, ADMIN_RECHT)));
+      ja = !!recht;
+    }
     this.gemerkt.set(accountId, ja);
     return ja;
+  }
+
+  /**
+   * Ist `eingabe` der Admin-Code, bekommt das Konto das Recht (zweimal
+   * eingeloest aendert nichts) und `true` zurueck; sonst `false`, und der
+   * Aufrufer probiert die gewoehnlichen Codes.
+   *
+   * Der Merker wird sofort gesetzt: Gateway und HTTP teilen sich diese
+   * Instanz (index.ts), und ein vorher gemerktes `false` liesse den Knopf
+   * sonst bis zum Neustart des Servers verschwunden.
+   */
+  async loeseCodeEin(accountId: string, eingabe: string): Promise<boolean> {
+    if (!this.code || normalisiere(eingabe) !== this.code) return false;
+    await this.db.insert(s.accountCosmetic).values({ accountId, itemId: ADMIN_RECHT }).onConflictDoNothing();
+    this.gemerkt.set(accountId, true);
+    return true;
   }
 }
