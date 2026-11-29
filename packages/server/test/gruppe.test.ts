@@ -167,8 +167,11 @@ test('Golf in der Gruppe spielt alle Bahnen des Kurses, nicht zwei Löcher', asy
   assert.equal(eisberg.runden, 6);
   const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'golf', art: 'eisberg', config: eisberg.config, auffuellen: 'bots' });
   assert.equal(start.statusCode, 200, start.body);
-  const { table } = await tableWithSeats(a.ctx.db, (start.json() as GruppenSicht).tisch!.id);
-  assert.equal(table.rounds, 6);
+  // Die Rundenzahl steht an der Partie, nicht am Tisch.
+  const tischId = (start.json() as GruppenSicht).tisch!.id;
+  const partien = (await a.ctx.db.select().from(schema.party)).filter((p) => p.tableId === tischId);
+  assert.equal(partien.length, 1);
+  assert.equal(partien[0]!.rounds, 6);
 });
 
 test('Start mit Modus im selben Aufruf; Einladung verfällt, wenn der Absender geht', async (t) => {
