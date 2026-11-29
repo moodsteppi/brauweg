@@ -15,7 +15,10 @@ export interface MarktArtikel { id: string; art: string; wert: string; nameKey: 
 export const MARKT_ARTIKEL: readonly MarktArtikel[] = [
   ...WAREN.filter(w => w.preis.coins > 0 && !w.nurErspielt && ['blatt', 'ruecken', 'szene'].includes(w.art))
     .map(w => ({ id: w.id, art: w.art, wert: w.wert, nameKey: w.nameKey, seltenheit: w.seltenheit, normalpreis: w.preis.coins })),
-  ...KATALOG.filter(w => w.herkunft === 'shop' && w.preis.coins > 0)
+  // Skins nicht: Der Tagesmarkt malt Stuecke am 2D-Pinguin, ein Skin ist der
+  // ganze 3D-Pinguin und gehoert in den Spind (Robin: keine aufdringliche
+  // Skin-Werbung).
+  ...KATALOG.filter(w => w.herkunft === 'shop' && w.preis.coins > 0 && w.slot !== 'skin')
     .map(w => ({ id: w.id, art: 'pinguin', wert: w.id, nameKey: w.nameKey, seltenheit: w.seltenheit, normalpreis: w.preis.coins, slot: w.slot })),
 ];
 const NACH_ID = new Map(MARKT_ARTIKEL.map(a => [a.id, a]));
