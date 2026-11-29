@@ -303,7 +303,10 @@ export function GameSelect({
           />
         );
       case 'spielen':
-        if (startseiteNeu) {
+        // Standard nur, wo der Umfang sie zulässt: ohne `UMFANG` (staging) an,
+        // mit der Release-Liste der Produktion aus — solange Freunde und Gruppe
+        // dort noch Beispiele sind, gehört die Probe nicht vor echte Spieler.
+        if (startseiteNeu && imUmfang('startseite-gruppe')) {
           return (
             <Suspense fallback={<div className="hb-start" />}>
               <StartGruppe

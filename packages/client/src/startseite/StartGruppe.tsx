@@ -45,6 +45,33 @@ interface Meldung {
   readonly figur?: Figur;
 }
 
+/** Gezeichnete Symbole statt Schriftzeichen: ‹ und × sitzen je nach Schrift nie genau mittig. */
+export function Pfeil(): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
+export function Kreuz(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 /** Bild eines Modus: Golf zeigt schon das neue Titelbild (Golf neu), sonst das Banner des Spiels. */
 function modusBild(spiel: string): string {
   return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
@@ -71,7 +98,7 @@ export function StartGruppe({
     () => ({
       id: 'ich',
       name: me.displayName || 'Du',
-      figur: 'eisvogel',
+      figur: 'basis',
       ich: true,
       bereit: true,
     }),
@@ -168,9 +195,10 @@ export function StartGruppe({
   );
 
   const ichFuehre = fuehrt === 'ich';
+  const ichBereit = gruppe.find((m) => m.ich)?.bereit ?? false;
+  const fuehrerName = gruppe.find((m) => m.id === fuehrt)?.name ?? 'Die Gruppe';
   const allein = gruppe.length === 1;
   const gewaehlt = MODI.find((m) => m.spiel === modus.spiel) ?? MODI[0]!;
-  const artName = gewaehlt.arten?.find((a) => a.id === modus.art)?.name;
   const passt = passtZu(gewaehlt, gruppe.length);
   const alleBereit = gruppe.every((m) => m.bereit);
 
@@ -287,7 +315,7 @@ export function StartGruppe({
             ))}
           </div>
           <button type="button" className="sg-alle" onClick={() => setBlatt('freunde')}>
-            Alle Freunde ›
+            Mehr ›
           </button>
         </section>
       ) : (
@@ -308,10 +336,7 @@ export function StartGruppe({
           <span className="sg-modus-bild" style={{ backgroundImage: `url(${modusBild(gewaehlt.spiel)})` }} />
           <span className="sg-modus-text">
             <small>Modus</small>
-            <strong>
-              {gewaehlt.name}
-              {artName ? ` · ${artName}` : ''}
-            </strong>
+            <strong>{gewaehlt.name}</strong>
             <em data-art={passt.art}>{passt.text}</em>
           </span>
           {ichFuehre && <span className="sg-aendern">Ändern</span>}
@@ -319,20 +344,26 @@ export function StartGruppe({
         </button>
         <div className="sg-knoepfe">
           <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
-            <LobbyFigur figur="eisvogel" emote="tanzen" hoehe="46px" standbild={0.3} />
+            <LobbyFigur figur="basis" emote="tanzen" hoehe="46px" standbild={0.3} />
           </button>
-          <button type="button" className="sg-spielen" onClick={spielen} data-fuehrt={ichFuehre || undefined}>
+          <button
+            type="button"
+            className="sg-spielen"
+            onClick={spielen}
+            data-fuehrt={ichFuehre || undefined}
+            data-bereit={(!ichFuehre && ichBereit) || undefined}
+          >
             <img src="/hub/start-einstiege/play.webp" alt="" />
             <span>
-              <strong>{ichFuehre ? 'Spielen' : 'Bereit'}</strong>
+              <strong>{ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
                 {ichFuehre
                   ? allein
                     ? 'Allein starten'
                     : `Mit Gruppe (${gruppe.length})`
-                  : gruppe.find((m) => m.ich)?.bereit
-                    ? 'Bereit ✓ · warte auf die Gruppe'
-                    : 'Tippen, wenn du bereit bist'}
+                  : ichBereit
+                    ? `${fuehrerName} startet gleich`
+                    : 'Tippen, wenn du so weit bist'}
               </small>
             </span>
           </button>
@@ -602,7 +633,7 @@ function Unterblatt({
             <h2>{titel}</h2>
             {unter && <small>{unter}</small>}
             <button type="button" className="sg-zu" onClick={onZu} aria-label="Schließen">
-              ×
+              <Kreuz />
             </button>
           </header>
           <div className="sg-blatt-inhalt">{children}</div>
@@ -660,21 +691,16 @@ function ModusBlatt({
           const an = wahl.spiel === m.spiel;
           return (
             <div key={m.spiel} className="sg-modus-zelle" data-an={an || undefined}>
-              <button type="button" className="sg-modus-kachel" data-passt={p.art} onClick={() => setWahl({ spiel: m.spiel, art: m.arten?.[0]?.id })}>
+              <button
+                type="button"
+                className="sg-modus-kachel"
+                data-passt={p.art}
+                onClick={() => setWahl({ spiel: m.spiel, art: m.spiel === modus.spiel ? modus.art : m.arten?.[0]?.id })}
+              >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${modusBild(m.spiel)})` }} />
                 <strong>{m.name}</strong>
                 <em data-art={p.art}>{p.text}</em>
               </button>
-              {an && m.arten && (
-                <div className="sg-arten">
-                  {m.arten.map((a) => (
-                    <button key={a.id} type="button" data-an={wahl.art === a.id || undefined} onClick={() => setWahl({ spiel: m.spiel, art: a.id })}>
-                      <img src={`/golf/neu/kurs-${a.id}.webp`} alt="" />
-                      {a.name}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           );
         })}
@@ -729,22 +755,22 @@ function EinladenBlatt({
       </button>
     );
   return (
-    <Unterblatt
-      titel="In Gruppe einladen"
-      unter={voll ? `Die Gruppe ist voll (${GRUPPE_MAX})` : undefined}
-      onZu={onZu}
-      fuss={
+    <Unterblatt titel="In Gruppe einladen" unter={voll ? `Die Gruppe ist voll (${GRUPPE_MAX})` : undefined} onZu={onZu}>
+      {/* Wer (noch) kein Freund ist, kommt über Link oder Code in die Gruppe —
+          das ersetzt den alten Tisch-Code (Robin: „nicht alle, mit denen ich
+          spielen will, sind gleich Freunde“). */}
+      <div className="sg-link">
+        <p>Jeder mit Link oder Code kann beitreten — auch ohne Freundschaft.</p>
         <div className="sg-zwei">
-          <button type="button" className="sg-holz" onClick={onKopiert}>
+          <button type="button" className="sg-gold" onClick={onKopiert}>
             Link teilen
           </button>
           <button type="button" className="sg-holz" onClick={onKopiert}>
-            Gruppencode: K7P2
+            Code K7P2
           </button>
         </div>
-      }
-    >
-      <input className="sg-suche" placeholder="Name oder Code suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+      </div>
+      <input className="sg-suche" placeholder="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
       <h3 className="sg-trenner">Online</h3>
       {online.map((f) => (
         <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
@@ -775,7 +801,7 @@ function EmoteRad({ onEmote, onShop, onZu }: { onEmote: (e: Emote) => void; onSh
                 style={{ ['--w' as string]: `${winkel}deg` }}
                 onClick={() => (e.preis !== undefined ? setGesperrt(e.name) : onEmote(e.emote))}
               >
-                <LobbyFigur figur="eisvogel" emote={e.emote} hoehe="54px" standbild={0.45} />
+                <LobbyFigur figur="basis" emote={e.emote} hoehe="54px" standbild={0.45} />
                 <span>{e.name}</span>
                 {e.preis !== undefined && (
                   <em>
@@ -845,7 +871,7 @@ function FreundeSeite({
       <div className="sg-seite" role="dialog" aria-label="Freunde">
         <header className="sg-seite-kopf">
           <button type="button" className="sg-zurueck" onClick={onZu} aria-label="Zurück">
-            ‹
+            <Pfeil />
           </button>
           <h2>Freunde</h2>
         </header>
@@ -864,7 +890,7 @@ function FreundeSeite({
           {reiter === 'freunde' && (
             <>
               <div className="sg-code">
-                <img src={portraitVon('eisvogel')} alt="" />
+                <img src={portraitVon('basis')} alt="" />
                 <span>
                   <small>Dein Freundescode</small>
                   <strong>EISVOGEL#4821</strong>
@@ -892,7 +918,7 @@ function FreundeSeite({
                           Annehmen
                         </button>
                         <button type="button" className="sg-holz sg-klein">
-                          ×
+                          <Kreuz />
                         </button>
                       </span>
                     }

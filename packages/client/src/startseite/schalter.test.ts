@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { liesStartseitenSchalter } from './schalter';
 
 /*
- * Der Schalter der neuen Startseite. Die Zusage: OHNE Schalter bleibt die
- * heutige Startseite. Also vor allem der Normalfall — und dass sich die Wahl
- * merkt und zurücknehmen lässt.
+ * Der Schalter der neuen Startseite. Seit dem 29.11.2026 ist sie Standard;
+ * die alte bleibt über `?startseite=alt` erreichbar und merkt sich.
  */
 
 function oeffne(suche: string): void {
@@ -22,18 +21,18 @@ describe('Schalter ?startseite=neu', () => {
     oeffne('');
   });
 
-  it('steht ohne Parameter auf ALT', () => {
-    expect(liesStartseitenSchalter()).toBe(false);
+  it('steht ohne Parameter auf NEU (seit dem 29.11.2026 Standard)', () => {
+    expect(liesStartseitenSchalter()).toBe(true);
   });
 
-  it('?startseite=neu schaltet ein, merkt es sich, ?startseite=alt nimmt es zurück', () => {
-    oeffne('?startseite=neu');
-    expect(liesStartseitenSchalter()).toBe(true);
-    oeffne('');
-    expect(liesStartseitenSchalter()).toBe(true);
+  it('?startseite=alt schaltet zurück, merkt es sich, ?startseite=neu nimmt es zurück', () => {
     oeffne('?startseite=alt');
     expect(liesStartseitenSchalter()).toBe(false);
     oeffne('');
     expect(liesStartseitenSchalter()).toBe(false);
+    oeffne('?startseite=neu');
+    expect(liesStartseitenSchalter()).toBe(true);
+    oeffne('');
+    expect(liesStartseitenSchalter()).toBe(true);
   });
 });
