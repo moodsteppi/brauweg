@@ -23,26 +23,7 @@ import { KARTEN } from '../minispiele/golf/karten';
  */
 
 /** Kennungen aus `NEUE_BAHNEN`, zu denen es im Client noch keine Geometrie gibt. */
-const NOCH_OHNE_GEOMETRIE: readonly string[] = [
-  'neu-burghof-1-burgtor',
-  'neu-burghof-2-zugbruecke',
-  'neu-burghof-3-wehrgang',
-  'neu-burghof-4-burggraben',
-  'neu-burghof-5-turmtreppe',
-  'neu-burghof-6-thronsaal',
-  'neu-eisberg-1-eisscholle',
-  'neu-eisberg-2-iglu',
-  'neu-eisberg-3-gletscherspalte',
-  'neu-eisberg-4-schanze',
-  'neu-eisberg-5-kolonie',
-  'neu-eisberg-6-gipfel',
-  'neu-piratenbucht-1-strand',
-  'neu-piratenbucht-2-steg',
-  'neu-piratenbucht-3-fasslager',
-  'neu-piratenbucht-4-wrack',
-  'neu-piratenbucht-5-kanonendeck',
-  'neu-piratenbucht-6-schatzinsel',
-];
+const NOCH_OHNE_GEOMETRIE: readonly string[] = [];
 
 // Leer, solange es den Ordner nicht gibt — `import.meta.glob` stört das nicht.
 const dateien = import.meta.glob<{ bahn?: Karte }>(
