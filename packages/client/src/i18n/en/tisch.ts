@@ -66,9 +66,9 @@ export default {
   'tisch.botStufe.standard.text':
     'Solid club player: plays aces early, holds on to trumps, feeds points to the partner. Never announces.',
   'tisch.botStufe.experte.text':
-    'Draws trumps with a strong hand and calls Re or Kontra when the hand is good enough.',
+    'Keeps track of what has been played, draws trumps with a strong hand and calls Re or Kontra when the hand is good enough.',
   'tisch.botStufe.genie.text':
-    'Keeps track of what has been played and picks the card most likely to win. Really strong.',
+    'Simulates many possible card distributions before every move and plays the card with the best result. Announces and plays solos when the numbers say so. Very strong.',
 
   'tisch.warten.titel': 'Waiting for players',
   'tisch.warten.voll': 'All seats taken, starting shortly…',
