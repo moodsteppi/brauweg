@@ -52,6 +52,7 @@ export function WartesaalSeite({
   onFarbe,
   onStart,
   onVerlassen,
+  bereit = true,
 }: {
   tischId: string;
   sitze: readonly Sitzzeile[];
@@ -73,6 +74,13 @@ export function WartesaalSeite({
   onFarbe: (sitz: number) => void;
   onStart: () => void;
   onVerlassen: () => void;
+  /**
+   * Steht fest, dass dieser Tisch hierher gehört (Regelsatz geholt)? Bis
+   * dahin sind Kurswahl und Start gesperrt: Ein Tipp schickte sonst einen
+   * neuen Regelsatz an einen Tisch, der gleich ins alte Golf wechselt, oder
+   * startete ihn aus der falschen Ansicht (screens/GolfNeu.tsx).
+   */
+  bereit?: boolean;
 }): React.JSX.Element {
   const [einladenOffen, setEinladenOffen] = useState(false);
   const [geteilt, setGeteilt] = useState<'geteilt' | 'kopiert' | 'nichts' | null>(null);
@@ -99,7 +107,7 @@ export function WartesaalSeite({
             type="button"
             data-golf-start=""
             onClick={onStart}
-            disabled={!verbunden}
+            disabled={!verbunden || !bereit}
           >
             {t('golf.lobby.starten')}
           </button>
@@ -210,7 +218,7 @@ export function WartesaalSeite({
 
       {/* Den Kurs stellt der Gastgeber um; alle anderen lesen, was gespielt wird.
           Klassisch/Fun gibt es hier nicht: Die neuen Kurse spielen immer mit Kisten. */}
-      {binHost && kurse.length > 0 ? (
+      {binHost && bereit && kurse.length > 0 ? (
         <SpielAbschnitt
           titel={t('golf.neu.wartesaal.kurs')}
           zusatz={loecher !== null ? tn('golf.anzahl.loecher', loecher, { n: loecher }) : undefined}

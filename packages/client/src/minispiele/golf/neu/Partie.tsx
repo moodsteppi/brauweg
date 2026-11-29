@@ -221,6 +221,10 @@ export function Partie({
   const beiLos = useCallback(
     (winkel: number, staerke: number): boolean => {
       if (quelle === null || eigenerSitz < 0) return false;
+      // Der Zug gehört zu dem Loch, auf dem er begann (Zielflaeche, `loch`).
+      // Hat der Kern schon weitergeschaltet, die Anzeige aber noch nicht
+      // abgelesen (bis zu ABLESE_MS), wäre es sonst ein Schlag auf der neuen Bahn.
+      if (quelle.zustand().aktuell.loch !== anzeigeRef.current.loch) return false;
       // Die Richtung als Einheitsvektor; gerundet wird im Netz, damit auf
       // jedem Gerät dieselbe Zahl ankommt.
       const rx = Math.cos(winkel);
@@ -259,7 +263,7 @@ export function Partie({
 
   return (
     <main className={stil.seite} data-golf-partie="" data-golf-loch={anzeige.loch} data-golf-bereit={anzeige.darf ? '1' : '0'}>
-      <Zielflaeche ziel={ziel} darf={darf} onLos={beiLos} onStand={beiStand} klasse={stil.leinwand}>
+      <Zielflaeche ziel={ziel} darf={darf} onLos={beiLos} onStand={beiStand} loch={anzeige.loch} klasse={stil.leinwand}>
         {karte !== undefined && (
           <Buehnenschutz>
             <Suspense fallback={<Ladebild ueberBuehne zeile={t('golf.neu.laden.buehne')} />}>

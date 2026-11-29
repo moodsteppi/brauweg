@@ -336,8 +336,15 @@ export function Golf({
    * immer `'alt'`, und ohne `onAnderesGolf` fragt niemand: Für alle anderen
    * ändert sich nichts.
    */
-  const anderesGolf =
-    tischId !== null && onAnderesGolf !== undefined && bahnsatzDesTisches(tischWahl.regeln, sicht) === 'neu';
+  const bahnsatz = tischId === null ? null : bahnsatzDesTisches(tischWahl.regeln, sicht);
+  const anderesGolf = onAnderesGolf !== undefined && bahnsatz === 'neu';
+  /*
+   * Bahnwahl und Start erst, wenn feststeht, dass der Tisch ein alter ist:
+   * Die Gruppe steht schon, während der Regelsatz noch lädt, und ein Tipp in
+   * diesem Fenster schickte einem Tisch von „Golf neu" einen alten Regelsatz
+   * oder startete ihn von hier aus. Ohne `onAnderesGolf` bleibt alles, wie es war.
+   */
+  const tischUnklar = onAnderesGolf !== undefined && bahnsatz !== 'alt';
   const anderesGolfRef = useRef(onAnderesGolf);
   anderesGolfRef.current = onAnderesGolf;
   useEffect(() => {
@@ -748,21 +755,24 @@ export function Golf({
           merke(SCHLUESSEL_LOECHER, w);
         }}
         onStart={() => {
+          if (tischUnklar) return;
           // Eine noch wartende Wahl zuerst — der Server arbeitet der Reihe nach.
           tischWahl.bereitZumStart();
           tisch.startNow(festeLochzahl(tischWahl.wahl, lobby.daten) ?? loecher);
         }}
         onZurueck={verlasse}
         loecherFest={festeLochzahl(tischWahl.wahl, lobby.daten)}
-        startSperre={wahlUnfertig(tischWahl.wahl)}
+        startSperre={tischUnklar ? t('golf.neu.laden.tisch') : wahlUnfertig(tischWahl.wahl)}
         bahnwahl={
-          <>
-            {/* Die Spielart der Gruppe (seit 23.09.2026) — Sitz 0 wählt, alle sehen sie. */}
-            <SpielAbschnitt titel={t('golf.fun.modus')}>
-              <ModusWahl modus={tischWahl.modus} onWahl={tischWahl.setzeModus} />
-            </SpielAbschnitt>
-            <Bahnauswahl daten={lobby.daten} wahl={tischWahl.wahl} onWahl={tischWahl.setzeWahl} karten={KARTEN} kursSperre={kursSperre} />
-          </>
+          tischUnklar ? undefined : (
+            <>
+              {/* Die Spielart der Gruppe (seit 23.09.2026) — Sitz 0 wählt, alle sehen sie. */}
+              <SpielAbschnitt titel={t('golf.fun.modus')}>
+                <ModusWahl modus={tischWahl.modus} onWahl={tischWahl.setzeModus} />
+              </SpielAbschnitt>
+              <Bahnauswahl daten={lobby.daten} wahl={tischWahl.wahl} onWahl={tischWahl.setzeWahl} karten={KARTEN} kursSperre={kursSperre} />
+            </>
+          )
         }
         bahnanzeige={
           <>

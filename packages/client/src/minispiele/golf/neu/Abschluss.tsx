@@ -9,6 +9,14 @@
  * der Server (CLAUDE.md, „Die Platzierung"). „Zu Par" ist die Schlagsumme
  * minus einer Konstanten (par.ts) und verschiebt die Rangfolge nie.
  *
+ * **Sobald der Server den Ausgang kennt, gelten SEINE Plätze**
+ * (`mitServerPlaetzen`): die Rangfolge der Partienachricht
+ * (`party.standings`, gerechnet von `platzierungen` im Modul) und die
+ * bestätigten Schlagsummen aus `sicht.ausgang`. Die eigene Rechnung steht nur
+ * so lange, bis er geantwortet hat — sonst zeigte ein Gerät, das sich
+ * verrechnet hat, oder ein strittiger Ausgang (alle teilen sich Platz 1)
+ * ein Podest, das der Server nie vergeben hat.
+ *
  * **Die Trophäen** kommen aus dem Partie-Rundruf des Servers
  * (`party.trophies`) und erst nach der Bestätigung. Fehlen sie noch, steht
  * kein „+0" da, sondern gar nichts — eine Null sähe aus wie ein Ergebnis.
@@ -25,6 +33,7 @@ import { tf, tn } from '../../../i18n/einsetzen';
 import type { Abschlussdaten } from '../abschluss';
 import { ZuPar } from '../ParAnzeige';
 import { zuParSumme } from '../par';
+import type { GolfAusgang } from '../sicht';
 import stil from './neu.module.css';
 
 /** Das Minuszeichen (U+2212) — neben einem „+" ist der Bindestrich sichtbar kürzer. */
@@ -32,6 +41,33 @@ const MINUS = String.fromCharCode(0x2212);
 
 export function trophaeenText(delta: number): string {
   return tf('golf.neu.abschluss.trophaeen', { n: `${delta >= 0 ? '+' : MINUS}${Math.abs(delta)}` });
+}
+
+/**
+ * Die Endtafel mit den Plätzen des Servers, sobald er den Ausgang kennt.
+ *
+ * `standings` ist die Rangfolge der Partienachricht — `null`, solange keine
+ * da ist, die schon zum Ausgang gehört (screens/GolfNeu.tsx). Dann bleibt die
+ * eigene Rechnung stehen. Die Schlagsumme je Sitz ist die bestätigte aus dem
+ * Ausgang; ein strittiger hält keine fest (alle 0), dann die eigene. Sortiert
+ * wird nur zum Anzeigen nach dem gelieferten Platz, nichts neu gerechnet.
+ */
+export function mitServerPlaetzen(
+  daten: Abschlussdaten,
+  ausgang: GolfAusgang | null,
+  standings: readonly { seat: number; place: number }[] | null,
+): Abschlussdaten {
+  if (ausgang === null || standings === null || standings.length === 0) return daten;
+  const platz = standings
+    .map((stand) => ({
+      sitz: stand.seat,
+      platz: stand.place,
+      schlaege: ausgang.strittig
+        ? (daten.gesamt[stand.seat] ?? 0)
+        : (ausgang.schlaege[stand.seat] ?? daten.gesamt[stand.seat] ?? 0),
+    }))
+    .sort((a, b) => a.platz - b.platz || a.sitz - b.sitz);
+  return { ...daten, platz };
 }
 
 export function Abschluss({
@@ -137,7 +173,7 @@ export function Abschluss({
                   key={zeile.sitz}
                   data-golf-rang={zeile.sitz}
                   data-ich={zeile.sitz === eigenerSitz ? '' : undefined}
-                  data-sieger={zeile.platz === 1 ? '' : undefined}
+                  data-sieger={zeile.platz === 1 && !strittig ? '' : undefined}
                 >
                   <td className={stil.endPlatz}>{zeile.platz}</td>
                   <th scope="row" className={stil.endName}>

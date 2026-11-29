@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Zielwissen } from './Buehne';
 import { DREH_JE_PIXEL, ZUG_TOT_PX, ZUG_VOLL_PX } from './kamera3d';
@@ -26,17 +26,19 @@ function Probe({
   onLos,
   onStand,
   stand,
+  loch,
 }: {
   darf: () => boolean;
   onLos: (winkel: number, kraft: number) => boolean;
   onStand: (kraft: number, zieht: boolean) => void;
   stand: Stand;
+  loch?: number;
 }): React.JSX.Element {
   const ziel = useRef<Zielwissen>(stand.wissen);
   const uebersicht = useUebersichtHalten(ziel);
   return (
     <>
-      <Zielflaeche ziel={ziel} darf={darf} onLos={onLos} onStand={onStand}>
+      <Zielflaeche ziel={ziel} darf={darf} onLos={onLos} onStand={onStand} loch={loch}>
         <span>Bühne</span>
       </Zielflaeche>
       <button type="button" data-uebersicht="" {...uebersicht}>
@@ -46,15 +48,41 @@ function Probe({
   );
 }
 
-function aufbau(darf = true, schlagGelingt = true) {
+function aufbau(darf = true, schlagGelingt = true, loch?: number) {
   const stand: Stand = { wissen: { winkel: 1, kraft: 0, zieht: false, schlagUm: 0, uebersicht: false } };
   const onLos = vi.fn((_winkel: number, _kraft: number) => schlagGelingt);
   const onStand = vi.fn();
-  const { container } = render(<Probe darf={() => darf} onLos={onLos} onStand={onStand} stand={stand} />);
+  const { container, rerender } = render(
+    <Probe darf={() => darf} onLos={onLos} onStand={onStand} stand={stand} loch={loch} />,
+  );
   const flaeche = container.querySelector('[data-golf-zielflaeche]') as HTMLElement;
   const knopf = container.querySelector('[data-uebersicht]') as HTMLElement;
-  return { stand, onLos, onStand, flaeche, knopf };
+  const wechsleLoch = (neu: number): void =>
+    rerender(<Probe darf={() => darf} onLos={onLos} onStand={onStand} stand={stand} loch={neu} />);
+  return { stand, onLos, onStand, flaeche, knopf, wechsleLoch };
 }
+
+/** Der Browser verweigert das Fangen — wie manche WebViews es tun. */
+function fangenGehtNicht(): void {
+  Object.defineProperty(Element.prototype, 'setPointerCapture', {
+    configurable: true,
+    writable: true,
+    value: () => {
+      throw new Error('NotFoundError');
+    },
+  });
+}
+
+/** Das Fangen gelingt — dann kommt das Loslassen bei der Fläche an, nicht am Fenster. */
+function fangenGeht(): void {
+  Object.defineProperty(Element.prototype, 'setPointerCapture', { configurable: true, writable: true, value: () => {} });
+}
+
+const fangenVorher = Object.getOwnPropertyDescriptor(Element.prototype, 'setPointerCapture');
+afterEach(() => {
+  if (fangenVorher) Object.defineProperty(Element.prototype, 'setPointerCapture', fangenVorher);
+  else delete (Element.prototype as { setPointerCapture?: unknown }).setPointerCapture;
+});
 
 /** Ein Zug weit genug nach unten für die halbe Kraft. */
 const HALBE_KRAFT_PX = ZUG_TOT_PX + ZUG_VOLL_PX / 2;
@@ -163,6 +191,72 @@ describe('Zielflaeche', () => {
     expect(stand.wissen.schlagUm).toBe(0);
   });
 
+  it('ein Zug gehört zu seinem Loch: Wechselt es, bricht er ab — samt Kraftanzeige, ohne Schlag', () => {
+    const { stand, onLos, onStand, flaeche, wechsleLoch } = aufbau(true, true, 0);
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(stand.wissen.kraft).toBeGreaterThan(0);
+
+    // Scorepause vorbei, das nächste Loch läuft — der Finger liegt noch.
+    wechsleLoch(1);
+    expect(stand.wissen.zieht).toBe(false);
+    expect(stand.wissen.kraft).toBe(0);
+    expect(onStand).toHaveBeenLastCalledWith(0, false);
+
+    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).not.toHaveBeenCalled();
+    expect(stand.wissen.schlagUm).toBe(0);
+
+    // Auf dem neuen Loch geht der nächste Zug ganz normal.
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).toHaveBeenCalledTimes(1);
+  });
+
+  it('verweigert der Browser das Fangen, endet der Zug trotzdem — auch losgelassen neben der Fläche', () => {
+    fangenGehtNicht();
+    const { stand, onLos, flaeche } = aufbau();
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    // Außerhalb der Fläche weitergezogen und losgelassen: Nur das Fenster hört es.
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(stand.wissen.kraft).toBeCloseTo(0.5, 9);
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).toHaveBeenCalledTimes(1);
+    expect(stand.wissen.zieht).toBe(false);
+
+    // Kein hängender Zug: Der nächste fängt an — und einmal Loslassen schlägt einmal.
+    fireEvent.pointerDown(flaeche, { pointerId: 2, clientX: 100, clientY: 100 });
+    expect(stand.wissen.zieht).toBe(true);
+    fireEvent.pointerMove(flaeche, { pointerId: 2, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    fireEvent.pointerUp(flaeche, { pointerId: 2, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).toHaveBeenCalledTimes(2);
+  });
+
+  it('ohne Fangen bricht ein Abbruch am Fenster ab, ohne zu schlagen; fremde Finger am Fenster zählen nicht', () => {
+    fangenGehtNicht();
+    const { stand, onLos, flaeche } = aufbau();
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    fireEvent.pointerUp(window, { pointerId: 7, clientX: 0, clientY: 0 });
+    expect(stand.wissen.zieht).toBe(true);
+    fireEvent.pointerCancel(window, { pointerId: 1 });
+    expect(onLos).not.toHaveBeenCalled();
+    expect(stand.wissen.zieht).toBe(false);
+  });
+
+  it('mit Fangen hängt nichts am Fenster', () => {
+    fangenGeht();
+    const { stand, onLos, flaeche } = aufbau();
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).not.toHaveBeenCalled();
+    expect(stand.wissen.zieht).toBe(true);
+    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).toHaveBeenCalledTimes(1);
+  });
+
   it('die rechte Maustaste zielt nicht', () => {
     const { stand, flaeche } = aufbau();
     fireEvent.pointerDown(flaeche, { pointerId: 1, pointerType: 'mouse', button: 2, clientX: 100, clientY: 100 });
@@ -187,5 +281,19 @@ describe('Übersicht halten', () => {
     expect(stand.wissen.uebersicht).toBe(true);
     fireEvent.lostPointerCapture(knopf, { pointerId: 1 });
     expect(stand.wissen.uebersicht).toBe(false);
+  });
+
+  it('verweigert der Browser das Fangen, schließt ein Loslassen neben dem Knopf sie trotzdem', () => {
+    fangenGehtNicht();
+    const { stand, knopf } = aufbau();
+    fireEvent.pointerDown(knopf, { pointerId: 1 });
+    expect(stand.wissen.uebersicht).toBe(true);
+    fireEvent.pointerUp(window, { pointerId: 2 });
+    expect(stand.wissen.uebersicht).toBe(true);
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(stand.wissen.uebersicht).toBe(false);
+    // Und sie lässt sich wieder öffnen.
+    fireEvent.pointerDown(knopf, { pointerId: 3 });
+    expect(stand.wissen.uebersicht).toBe(true);
   });
 });

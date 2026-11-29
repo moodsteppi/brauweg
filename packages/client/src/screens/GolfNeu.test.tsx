@@ -220,6 +220,25 @@ describe('GolfNeu: Einstieg', () => {
     expect(screen.getByRole('button', { name: 'Mit Freunden' })).toBeEnabled();
   });
 
+  it('wer vor der Antwort auf „Mit Freunden" geht, lässt keinen verwaisten Tisch zurück', async () => {
+    let antworte: (wert: { id: string; joinCode: string }) => void = () => {};
+    createTable.mockReturnValue(
+      new Promise((fertig) => {
+        antworte = fertig;
+      }),
+    );
+    const ansicht = render(<GolfNeu onBack={() => {}} />);
+    await durchatmen();
+    fireEvent.click(screen.getByRole('button', { name: 'Mit Freunden' }));
+    await durchatmen();
+    expect(createTable).toHaveBeenCalledTimes(1);
+
+    ansicht.unmount();
+    antworte({ id: 'spaet-1', joinCode: 'K7X9MQ' });
+    await durchatmen();
+    expect(leaveTable).toHaveBeenCalledWith('spaet-1');
+  });
+
   it('der Zurück-Knopf des Einstiegs führt aus dem Spiel', async () => {
     const onBack = vi.fn();
     render(<GolfNeu onBack={onBack} />);

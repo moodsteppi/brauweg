@@ -22,7 +22,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { api, type Me } from '../api';
+import { api, type Me, type Spielart } from '../api';
 import { t } from '../i18n';
 import { tn } from '../i18n/einsetzen';
 import { tischFehler, useInhaltsSperren } from '../inhaltspakete';
@@ -34,7 +34,7 @@ import { type Partiezustand, pruefsumme } from '../minispiele/golf/physik';
 import { GolfReplay } from '../minispiele/golf/ReplayAnsicht';
 import { eingabeAusKern, type ReplayEingabe } from '../minispiele/golf/replay';
 import type { GolfSicht } from '../minispiele/golf/sicht';
-import { Abschluss } from '../minispiele/golf/neu/Abschluss';
+import { Abschluss, mitServerPlaetzen } from '../minispiele/golf/neu/Abschluss';
 import { GOLF_NEU_KARTEN, ersteBahn } from '../minispiele/golf/neu/bahnkatalog';
 import { AKZENT, BOTS_MAX, BOT_STUFEN, BotsSeite, EinstiegSeite } from '../minispiele/golf/neu/Einstieg';
 import { bahnsatzDesTisches, nurNeueSpielarten } from '../minispiele/golf/neu/filter';
@@ -44,7 +44,7 @@ import { Partie } from '../minispiele/golf/neu/Partie';
 import { SucheSeite } from '../minispiele/golf/neu/Suche';
 import { useTischRegeln } from '../minispiele/golf/neu/useTischRegeln';
 import { WartesaalSeite } from '../minispiele/golf/neu/Wartesaal';
-import type { BotLevel, SeatInfo, TaktMessage, ViewMessage } from '../protocol';
+import type { BotLevel, PartyMessage, SeatInfo, TaktMessage, ViewMessage } from '../protocol';
 import { spielartName } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { useSpielarten } from '../spielarten/useSpielarten';
@@ -178,21 +178,63 @@ export function GolfNeu({
    * faehigkeit-anbindung.ts mit), aber derselbe Tisch sähe dann vor und nach
    * dem Start verschieden aus. Ohne `onAnderesGolf` bleibt alles, wie es war.
    */
-  const anderesGolf =
-    tischId !== null && onAnderesGolf !== undefined && bahnsatzDesTisches(tischRegeln.regeln, sicht) === 'alt';
+  const bahnsatz = tischId === null ? null : bahnsatzDesTisches(tischRegeln.regeln, sicht);
+  const anderesGolf = onAnderesGolf !== undefined && bahnsatz === 'alt';
+  /*
+   * Kurswahl und Start erst, wenn feststeht, dass DIESER Tisch hierher gehört.
+   * Der Wartesaal steht schon, während der Regelsatz noch lädt (der WebSocket
+   * ist schneller als der HTTP-Ruf) — ein Tipp in diesem Fenster schickte
+   * einem alten Tisch einen neuen Regelsatz oder startete ihn aus der
+   * falschen Ansicht. Ohne `onAnderesGolf` genügt, dass er geholt ist.
+   */
+  const steuerbar = bahnsatz === 'neu' || (onAnderesGolf === undefined && bahnsatz !== null);
   const anderesGolfRef = useRef(onAnderesGolf);
   anderesGolfRef.current = onAnderesGolf;
   useEffect(() => {
     if (anderesGolf && tischId !== null) anderesGolfRef.current?.(tischId);
   }, [anderesGolf, tischId]);
 
+  /*
+   * Die Rangfolge des Servers zum Ausgang. Der Server schickt nach dem
+   * letzten Zug erst die Sicht (mit `ausgang`), DANN die Partienachricht mit
+   * den neuen Plätzen — für einen Augenblick stünden sonst die Plätze von
+   * vor dem Ende (alle auf 1) neben einem bestätigten Ausgang, und jeder
+   * sähe kurz „Gewonnen!". Gemerkt wird deshalb die letzte Partienachricht
+   * VOR dem Ausgang; erst eine neuere zählt. Bei strittigem Ausgang sind die
+   * alten Plätze schon die richtigen (alle auf 1), und der Server schickt
+   * eine wortgleiche Nachricht gar nicht erst noch einmal. Wer erst nach dem
+   * Ende dazukommt (Neuladen), hat nie eine Nachricht von davor gesehen.
+   */
+  const ausgang = sicht?.ausgang ?? null;
+  const partieVorAusgang = useRef<PartyMessage | null | undefined>(undefined);
+  if (ausgang === null && sicht !== null) partieVorAusgang.current = tisch.party;
+  const serverPlaetze =
+    ausgang !== null && tisch.party !== null && (ausgang.strittig || tisch.party !== partieVorAusgang.current)
+      ? tisch.party.standings
+      : null;
+
   /* Beim Tischwechsel fängt alles von vorn an — auch der Kern. */
   useEffect(() => {
+    partieVorAusgang.current = undefined;
     netzRef.current = null;
     setAbschluss(null);
     setHinweis(null);
     setReplay(null);
   }, [tischId]);
+
+  /*
+   * Lebt dieser Besuch noch? Kommt die Antwort von `createTable` erst, wenn
+   * der Bildschirm schon weg ist („Mit Freunden" und sofort zurück), säße man
+   * an einem Tisch, den niemand mehr anzeigt — er bliebe als „Weiterspielen"
+   * im Hub stehen. Dann wird er gleich wieder verlassen.
+   */
+  const lebtRef = useRef(true);
+  useEffect(() => {
+    lebtRef.current = true;
+    return () => {
+      lebtRef.current = false;
+    };
+  }, []);
 
   /* Wer ich bin, entscheidet im Wartesaal über den Startknopf. */
   useEffect(() => {
@@ -247,9 +289,10 @@ export function GolfNeu({
   const lochzahl = (kurs: string | null): number | null =>
     spielartwahl.spielarten?.find((art) => art.id === kurs)?.runden ?? null;
 
+  /** `kurs` ist die Spielart des Tisches; ohne Angabe die im Einstieg gewählte. */
   const oeffneTisch = useCallback(
-    async (art: Weg, mitBots: boolean): Promise<void> => {
-      if (kursArt === null) return;
+    async (art: Weg, mitBots: boolean, kurs: Spielart | null = kursArt): Promise<void> => {
+      if (kurs === null) return;
       setFehler(null);
       setLaedt(true);
       try {
@@ -257,31 +300,38 @@ export function GolfNeu({
           gameId: 'golf',
           seats: mitBots ? 1 + bots : 8,
           // Die Bahnzahl des Kurses kommt mit der Spielart; ohne sie die Vorgabe des alten Golf.
-          rounds: kursArt.runden ?? 9,
+          rounds: kurs.runden ?? 9,
           visibility: 'on_request',
           ...(mitBots ? { fillWithBots: true, botLevel: stufe } : {}),
           // Der Regelsatz der Spielart, UNVERÄNDERT wie das Modul ihn liefert
           // (Kurs, Bahnsatz, Fun-Modus) — keine eigene Kopie, nichts umgestellt.
-          config: kursArt.config,
+          config: kurs.config,
         });
+        if (!lebtRef.current) {
+          void api.leaveTable(id).catch(() => {});
+          return;
+        }
         setWeg(art);
         setBotsOffen(false);
         setTischId(id);
         if (joinCode) setCodeStand({ tisch: id, code: joinCode });
       } catch (e) {
-        setFehler(tischFehler(e, t(mitBots ? 'golf.menue.fehlerBots' : 'golf.menue.fehlerOnline')));
+        if (lebtRef.current) setFehler(tischFehler(e, t(mitBots ? 'golf.menue.fehlerBots' : 'golf.menue.fehlerOnline')));
       } finally {
-        setLaedt(false);
+        if (lebtRef.current) setLaedt(false);
       }
     },
     [kursArt, bots, stufe],
   );
 
-  const starteSuche = useCallback((): void => {
-    if (kursArt === null) return;
-    setFehler(null);
-    void suche.starte(kursArt.config);
-  }, [kursArt, suche]);
+  const starteSuche = useCallback(
+    (kurs: Spielart | null = kursArt): void => {
+      if (kurs === null) return;
+      setFehler(null);
+      void suche.starte(kurs.config);
+    },
+    [kursArt, suche],
+  );
 
   /** Den Tisch verlassen und zurück in den Einstieg von Golf. */
   const verlasse = useCallback((): void => {
@@ -306,16 +356,33 @@ export function GolfNeu({
   }, [tischId, onBack, tisch, abschluss]);
 
   /**
-   * „Noch einmal": denselben Weg noch einmal gehen. Der Tisch ist zu dem
-   * Zeitpunkt beendet; das Verlassen räumt nur den eigenen Platz, damit
-   * „Weiterspielen" im Hub ihn nicht mehr anbietet.
+   * Die Spielart, die an diesem Tisch gespielt wurde — nicht die, die gerade
+   * im Einstieg gewählt ist: Wer über Einladung, Code oder „Weiterspielen"
+   * kam oder im Wartesaal umgestellt wurde, hat etwas anderes gespielt.
+   * Gelesen aus dem Regelsatz des Tisches, sonst aus den Bahnen der Partie.
    */
-  const nochmal = useCallback((): void => {
+  const gespielteArt = (): Spielart | null => {
+    const kurs = tischRegeln.kurs ?? netzRef.current?.karten[0]?.kurs ?? null;
+    if (kurs === null) return null;
+    return spielartwahl.spielarten?.find((art) => art.config.kurs === kurs || art.id === kurs) ?? null;
+  };
+
+  /**
+   * „Noch einmal": denselben Weg mit demselben Kurs noch einmal gehen. Der
+   * Tisch ist zu dem Zeitpunkt beendet; das Verlassen räumt nur den eigenen
+   * Platz, damit „Weiterspielen" im Hub ihn nicht mehr anbietet. Ein Tisch
+   * mit Freunden (oder einer, an den man zurückkehrte) lässt sich nicht von
+   * hier aus neu verabreden — dort steht der Einstieg mit dem gespielten Kurs.
+   */
+  const nochmal = (): void => {
     const wegVorher = weg;
+    const kurs = gespielteArt();
     verlasse();
-    if (wegVorher === 'bots') void oeffneTisch('bots', true);
-    else if (wegVorher === 'quick') starteSuche();
-  }, [weg, verlasse, oeffneTisch, starteSuche]);
+    if (kurs === null) return;
+    spielartwahl.waehle(kurs.id);
+    if (wegVorher === 'bots') void oeffneTisch('bots', true, kurs);
+    else if (wegVorher === 'quick') starteSuche(kurs);
+  };
 
   /**
    * Das Ergebnis EINMAL melden — und nach einem Neuladen noch einmal. Das
@@ -408,7 +475,7 @@ export function GolfNeu({
         startet={laedt || suche.startet}
         fehler={fehler ?? (suche.fehler ? t(suche.fehler) : null)}
         onBack={onBack}
-        onQuickplay={starteSuche}
+        onQuickplay={() => starteSuche()}
         onBots={() => {
           setFehler(null);
           setBotsOffen(true);
@@ -428,9 +495,9 @@ export function GolfNeu({
     return (
       <>
         <Abschluss
-          daten={abschluss}
-          bestaetigt={(sicht?.ausgang ?? null) !== null}
-          strittig={sicht?.ausgang?.strittig === true}
+          daten={mitServerPlaetzen(abschluss, ausgang, serverPlaetze)}
+          bestaetigt={ausgang !== null}
+          strittig={ausgang?.strittig === true}
           eigenerSitz={eigenerSitz}
           namen={namen}
           farben={farben}
@@ -471,14 +538,18 @@ export function GolfNeu({
         code={code}
         kurse={kurse}
         kurs={tischRegeln.kurs}
+        bereit={steuerbar}
         onKurs={(kurs) => {
+          if (!steuerbar) return;
           const art = spielartwahl.spielarten?.find((a) => a.id === kurs);
           // Der fertige Regelsatz der gewählten Spielart, unverändert.
           if (art) tischRegeln.setze(art.config);
         }}
         loecher={lochzahl(tischRegeln.kurs)}
         onFarbe={(sitz) => tisch.setSeatColor(naechsteFarbe(farbnummern, sitz))}
-        onStart={() => tisch.startNow(lochzahl(tischRegeln.kurs) ?? tisch.table?.rounds)}
+        onStart={() => {
+          if (steuerbar) tisch.startNow(lochzahl(tischRegeln.kurs) ?? tisch.table?.rounds);
+        }}
         onVerlassen={verlasse}
       />
     );

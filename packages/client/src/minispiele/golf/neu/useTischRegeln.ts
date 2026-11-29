@@ -24,7 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../api';
 
 export interface Tischregeln {
-  /** Der Regelsatz des Tisches; `null`, solange er nicht geholt ist. */
+  /** Der Regelsatz DIESES Tisches; `null`, solange er für ihn nicht geholt ist. */
   regeln: Record<string, unknown> | null;
   /** Der Kurs im Regelsatz, `null` ohne. */
   kurs: string | null;
@@ -41,13 +41,17 @@ export function useTischRegeln({
   regelstand: string | undefined;
   setRules: ((config: Record<string, unknown>) => void) | undefined;
 }): Tischregeln {
-  const [regeln, setRegeln] = useState<Record<string, unknown> | null>(null);
+  /*
+   * Der Regelsatz MIT dem Tisch, zu dem er gehört. Ein bloßes Zurücksetzen
+   * im Effekt kommt einen Render zu spät: Für dieses eine Bild stünde beim
+   * neuen Tisch noch der Regelsatz des alten — und danach entscheidet der
+   * Bildschirm, welche Ansicht gilt und ob Kurswahl und Start frei sind.
+   */
+  const [stand, setStand] = useState<{ tisch: string; regeln: Record<string, unknown> } | null>(null);
+  const tischRef = useRef(tischId);
+  tischRef.current = tischId;
   const setRulesRef = useRef(setRules);
   setRulesRef.current = setRules;
-
-  useEffect(() => {
-    setRegeln(null);
-  }, [tischId]);
 
   // Am Schlüssel aus Tisch und Regelstand, nicht an der Tischnachricht (CLAUDE.md).
   useEffect(() => {
@@ -56,7 +60,7 @@ export function useTischRegeln({
     void Promise.resolve()
       .then(() => api.tableRules(tischId))
       .then((antwort) => {
-        if (lebt) setRegeln(antwort?.config ?? {});
+        if (lebt) setStand({ tisch: tischId, regeln: antwort?.config ?? {} });
       })
       .catch(() => {
         /* Älterer Server oder kurz weg: Es bleibt, was angezeigt ist. */
@@ -67,10 +71,13 @@ export function useTischRegeln({
   }, [tischId, regelstand]);
 
   const setze = useCallback((config: Record<string, unknown>): void => {
-    setRegeln(config);
+    const tisch = tischRef.current;
+    if (tisch === null) return;
+    setStand({ tisch, regeln: config });
     setRulesRef.current?.(config);
   }, []);
 
+  const regeln = stand !== null && stand.tisch === tischId ? stand.regeln : null;
   const kurs = typeof regeln?.kurs === 'string' ? regeln.kurs : null;
   return { regeln, kurs, setze };
 }

@@ -28,8 +28,9 @@ vi.mock('../../../api', () => ({
 
 import type { Karte } from '../karte';
 import { Golfnetz, type NetzUmgebung } from '../netz';
-import { TAKT_MS, VORLAUF_TAKTE } from '../physik';
+import { TAKT_MS, VORLAUF_TAKTE, schlagErlaubt } from '../physik';
 import type { GolfSicht } from '../sicht';
+import { ZUG_TOT_PX, ZUG_VOLL_PX } from './kamera3d';
 import { Partie } from './Partie';
 import { beispielFarben } from './testdaten';
 
@@ -221,5 +222,41 @@ describe('Partie von Golf neu', () => {
     });
     expect(onFertig).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-golf-partie]')).not.toBeNull();
+  });
+
+  /** Ein Zug weit genug nach unten für die halbe Kraft — losgelassen ist das ein Schlag. */
+  const ZUG_PX = ZUG_TOT_PX + ZUG_VOLL_PX / 2;
+  const zuege = (gesendet: unknown[]): unknown[] => gesendet.filter((a) => (a as { art?: string }).art === 'zug');
+
+  it('ein Zug auf demselben Loch schlägt', async () => {
+    const { container, gesendet } = aufbau();
+    await durchatmen();
+    const flaeche = container.querySelector('[data-golf-zielflaeche]') as HTMLElement;
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + ZUG_PX });
+    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + ZUG_PX });
+    expect(zuege(gesendet)).toHaveLength(1);
+  });
+
+  it('ein Zug vom alten Loch schlägt nicht auf der neuen Bahn — auch bevor die Anzeige abgelesen hat', async () => {
+    const { container, gesendet, netz } = aufbau();
+    await durchatmen();
+    const flaeche = container.querySelector('[data-golf-zielflaeche]') as HTMLElement;
+    expect(container.querySelector('[data-golf-partie]')).toHaveAttribute('data-golf-loch', '0');
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + ZUG_PX });
+
+    // Der Kern läuft weiter (Zeitlimit, Scorepause) bis ins nächste Loch, in
+    // dem wieder geschlagen werden darf — die Anzeige hat das noch nicht gesehen.
+    const kern = netz.kern!;
+    for (let i = 0; i < 400 && !(kern.zustand().aktuell.loch === 1 && schlagErlaubt(kern.zustand(), 0)); i += 1) {
+      kern.rechneBis(kern.takt + 5);
+    }
+    expect(kern.zustand().aktuell.loch).toBe(1);
+    expect(schlagErlaubt(kern.zustand(), 0)).toBe(true);
+    expect(container.querySelector('[data-golf-partie]')).toHaveAttribute('data-golf-loch', '0');
+
+    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + ZUG_PX });
+    expect(zuege(gesendet)).toHaveLength(0);
   });
 });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Abschluss } from './Abschluss';
+import { Abschluss, mitServerPlaetzen } from './Abschluss';
 import { sitzNamen } from './helfer';
 import { beispielAbschluss, beispielFarben, beispielSitze } from './testdaten';
 
@@ -153,5 +153,63 @@ describe('Abschluss', () => {
   it('als Zuschauer ohne eigenen Sitz steht „Ergebnis" statt eines Platzes', () => {
     abschluss({ eigenerSitz: -1 });
     expect(screen.getByRole('heading', { level: 1, name: 'Ergebnis' })).toBeInTheDocument();
+  });
+});
+
+/*
+ * Sobald der Server den Ausgang kennt, gelten SEINE Plätze. Die Beispieltafel
+ * sagt lokal: Robin 16 und Maximiliane 16 auf 1, Tom 17 auf 3, Lea 25 auf 4.
+ * Hier hat sich dieses Gerät verrechnet — der Server hält Tom für den Sieger.
+ */
+describe('Abschluss mit den Plätzen des Servers', () => {
+  const AUSGANG = { schlaege: [18, 15, 16, 25], strittig: false };
+  const STAND = [
+    { seat: 0, place: 3 },
+    { seat: 1, place: 1 },
+    { seat: 2, place: 2 },
+    { seat: 3, place: 4 },
+  ];
+
+  it('ohne Ausgang oder ohne Rangfolge bleibt die eigene Rechnung stehen', () => {
+    const daten = beispielAbschluss(4);
+    expect(mitServerPlaetzen(daten, null, STAND)).toBe(daten);
+    expect(mitServerPlaetzen(daten, AUSGANG, null)).toBe(daten);
+    expect(mitServerPlaetzen(daten, AUSGANG, [])).toBe(daten);
+  });
+
+  it('übernimmt Platz und bestätigte Schlagsumme des Servers, in seiner Reihenfolge', () => {
+    const daten = mitServerPlaetzen(beispielAbschluss(4), AUSGANG, STAND);
+    expect(daten.platz).toEqual([
+      { sitz: 1, platz: 1, schlaege: 15 },
+      { sitz: 2, platz: 2, schlaege: 16 },
+      { sitz: 0, platz: 3, schlaege: 18 },
+      { sitz: 3, platz: 4, schlaege: 25 },
+    ]);
+    // Die Lochwerte bleiben die eigenen — andere hat dieses Gerät nicht.
+    expect(daten.ergebnis).toEqual(beispielAbschluss(4).ergebnis);
+  });
+
+  it('Podest, Überschrift und Siegermarke folgen dem Server, nicht der lokalen Rangfolge', () => {
+    const { container } = abschluss({ daten: mitServerPlaetzen(beispielAbschluss(4), AUSGANG, STAND) });
+    expect(screen.getByRole('heading', { level: 1, name: 'Platz 3 von 4' })).toBeInTheDocument();
+    expect(container.querySelector('[data-golf-abschluss]')).not.toHaveAttribute('data-sieg');
+    const stufen = [...container.querySelectorAll('[data-golf-podest]')] as HTMLElement[];
+    expect(stufen.map((s) => s.getAttribute('data-golf-podest'))).toEqual(['2', '1', '0']);
+    const sieger = [...container.querySelectorAll('[data-sieger]')].map((z) => z.getAttribute('data-golf-rang'));
+    expect(sieger).toEqual(['1']);
+  });
+
+  it('strittig: alle auf Platz 1, niemand gefeiert, keine Siegermarke — die Summen bleiben die eigenen', () => {
+    const strittig = { schlaege: [0, 0, 0, 0], strittig: true };
+    const alleEins = [0, 1, 2, 3].map((seat) => ({ seat, place: 1 }));
+    const daten = mitServerPlaetzen(beispielAbschluss(4), strittig, alleEins);
+    expect(daten.platz.map((z) => z.platz)).toEqual([1, 1, 1, 1]);
+    expect(daten.platz.map((z) => z.schlaege)).toEqual([16, 17, 16, 25]);
+
+    const { container } = abschluss({ daten, strittig: true });
+    expect(screen.queryByRole('heading', { name: 'Gewonnen!' })).toBeNull();
+    expect(container.querySelector('[data-golf-abschluss]')).not.toHaveAttribute('data-sieg');
+    expect(container.querySelectorAll('[data-sieger]')).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Platz 1 von 4' })).toBeInTheDocument();
   });
 });
