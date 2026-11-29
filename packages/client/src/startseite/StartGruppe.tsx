@@ -6,6 +6,7 @@ import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer, RahmenEcken } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
+import { eigeneFigur, figurVonSkin } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
@@ -99,15 +100,18 @@ export function StartGruppe({
   onBelohnungen: () => void;
   onShop: () => void;
 }): React.JSX.Element {
+  // Der eigene Pinguin kommt aus `me` statt aus dem Gruppenabruf: Wer im Spind
+  // den Skin wechselt, sieht ihn sofort, nicht erst nach dem nächsten Takt.
+  const eigene = eigeneFigur(me);
   const ich: Mitglied = useMemo(
     () => ({
       id: 'ich',
       name: me.displayName || 'Du',
-      figur: 'basis',
+      figur: eigene,
       ich: true,
       bereit: true,
     }),
-    [me.displayName],
+    [me.displayName, eigene],
   );
   const [gruppe, setGruppe] = useState<Mitglied[]>([ich]);
   const [fuehrt, setFuehrt] = useState('ich');
@@ -154,7 +158,7 @@ export function StartGruppe({
   const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
   const mitglieder: Mitglied[] = istEcht
     ? g
-      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: 'basis' as Figur, ich: m.id === g.ich, bereit: m.bereit }))
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), ich: m.id === g.ich, bereit: m.bereit }))
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
@@ -531,7 +535,7 @@ export function StartGruppe({
         </button>
         <div className="sg-knoepfe">
           <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
-            <LobbyFigur figur="basis" emote="tanzen" hoehe="46px" standbild={0.3} />
+            <LobbyFigur figur={eigene} emote="tanzen" hoehe="46px" standbild={0.3} />
           </button>
           <button
             type="button"
@@ -675,7 +679,7 @@ export function StartGruppe({
           onZu={() => setBlatt(null)}
         />
       )}
-      {blatt === 'emote' && <EmoteRad onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
+      {blatt === 'emote' && <EmoteRad figur={eigene} onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
       {blatt === 'freunde' && (
         <FreundeSeite
           freunde={freundeListe}
@@ -1110,7 +1114,18 @@ function EinladenBlatt({
   );
 }
 
-function EmoteRad({ onEmote, onShop, onZu }: { onEmote: (e: Emote) => void; onShop: () => void; onZu: () => void }): React.JSX.Element {
+function EmoteRad({
+  figur,
+  onEmote,
+  onShop,
+  onZu,
+}: {
+  /** Der eigene Pinguin — das Rad zeigt jedes Emote an ihm. */
+  figur: Figur;
+  onEmote: (e: Emote) => void;
+  onShop: () => void;
+  onZu: () => void;
+}): React.JSX.Element {
   const [gesperrt, setGesperrt] = useState<string | null>(null);
   return (
     <Ueberlage>
@@ -1128,7 +1143,7 @@ function EmoteRad({ onEmote, onShop, onZu }: { onEmote: (e: Emote) => void; onSh
                 style={{ ['--w' as string]: `${winkel}deg` }}
                 onClick={() => (e.preis !== undefined ? setGesperrt(e.name) : onEmote(e.emote))}
               >
-                <LobbyFigur figur="basis" emote={e.emote} hoehe="54px" standbild={0.45} />
+                <LobbyFigur figur={figur} emote={e.emote} hoehe="54px" standbild={0.45} />
                 <span>{e.name}</span>
                 {e.preis !== undefined && (
                   <em>
