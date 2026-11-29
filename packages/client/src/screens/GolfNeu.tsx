@@ -37,7 +37,7 @@ import type { GolfSicht } from '../minispiele/golf/sicht';
 import { Abschluss } from '../minispiele/golf/neu/Abschluss';
 import { GOLF_NEU_KARTEN, ersteBahn } from '../minispiele/golf/neu/bahnkatalog';
 import { AKZENT, BOTS_MAX, BOT_STUFEN, BotsSeite, EinstiegSeite } from '../minispiele/golf/neu/Einstieg';
-import { nurNeueSpielarten } from '../minispiele/golf/neu/filter';
+import { bahnsatzDesTisches, nurNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { gemerkteZahl, gemerkterText, merke, sitzNamen } from '../minispiele/golf/neu/helfer';
 import { Ladebild } from '../minispiele/golf/neu/Ladebild';
 import { Partie } from '../minispiele/golf/neu/Partie';
@@ -77,10 +77,17 @@ function farbenDerSitze(sitze: readonly SeatInfo[], plaetze: number): number[] {
 export function GolfNeu({
   startTisch,
   onBack,
+  onAnderesGolf,
 }: {
   /** Tisch aus dem „Weiterspielen" des Hubs. Sonst fängt alles im Einstieg an. */
   startTisch?: string | null;
   onBack: () => void;
+  /**
+   * Der Tisch spielt einen ALTEN Kurs — App.tsx öffnet ihn dann im alten
+   * Bildschirm (neu/filter.ts, `bahnsatzDesTisches`). Ohne diese Angabe
+   * spielt dieser Bildschirm auch alte Tische, wie bisher.
+   */
+  onAnderesGolf?: (tischId: string) => void;
 }): React.JSX.Element {
   const [tischId, setTischId] = useState<string | null>(startTisch ?? null);
   const [weg, setWeg] = useState<Weg | null>(null);
@@ -161,6 +168,23 @@ export function GolfNeu({
   const farbnummern = farbenDerSitze(tischSitze, sicht?.sitze ?? tischSitze.length);
   const farben = farbnummern.map(farbeAus);
   const gastAmTisch = tischSitze.some((s) => s.gast === true);
+
+  /*
+   * Ein ALTER Tisch gehört ins alte Golf (Spiegelbild der Regel in
+   * screens/Golf.tsx): Der Wartesaal hier kennt nur die neuen Kurse — ein
+   * Gastgeber könnte weder den alten Kurs noch Bahnwahl oder Modus
+   * einstellen, und ein Tipp auf einen neuen Kurs machte den Tisch still zu
+   * einem neuen. Laufend ginge es zwar (die alte Welt läuft in
+   * faehigkeit-anbindung.ts mit), aber derselbe Tisch sähe dann vor und nach
+   * dem Start verschieden aus. Ohne `onAnderesGolf` bleibt alles, wie es war.
+   */
+  const anderesGolf =
+    tischId !== null && onAnderesGolf !== undefined && bahnsatzDesTisches(tischRegeln.regeln, sicht) === 'alt';
+  const anderesGolfRef = useRef(onAnderesGolf);
+  anderesGolfRef.current = onAnderesGolf;
+  useEffect(() => {
+    if (anderesGolf && tischId !== null) anderesGolfRef.current?.(tischId);
+  }, [anderesGolf, tischId]);
 
   /* Beim Tischwechsel fängt alles von vorn an — auch der Kern. */
   useEffect(() => {
@@ -332,6 +356,9 @@ export function GolfNeu({
         onSchliessen={() => setReplay(null)}
       />
     );
+
+  /* Gleich übernimmt der alte Bildschirm — bis dahin kein neuer Wartesaal, der kurz aufblitzt. */
+  if (anderesGolf) return <Ladebild onAbbrechen={verlasse} />;
 
   /* ---------------------------------------------------------------- */
   /* Vor dem Tisch                                                     */

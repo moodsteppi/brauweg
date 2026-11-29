@@ -137,6 +137,10 @@ export function Partie({
   const stelleZielen = useCallback((an: boolean): void => {
     zieltRef.current = an;
     setZielt(an);
+    /* Auch die Bühne muss es wissen: Sonst zeigt sie beim Zielen der Bombe
+       die Bahn eines Schlags, der gar nicht kommt, statt des Zielkreises.
+       `anzeigeRef` steht weiter unten, ist beim ersten Aufruf aber längst gesetzt. */
+    ziel.current.zieltFaehigkeit = an ? (anzeigeRef.current.faehigkeit?.art ?? null) : null;
   }, []);
 
   const onFertigRef = useRef(onFertig);

@@ -67,7 +67,7 @@ import { vorschau } from '../eingabe';
 import { hoehenspanne } from '../hoehe';
 import { type Karte, istRechteck } from '../karte';
 import { BALL_R, LOCH_R, MAUER_HOCH } from '../physik';
-import { Ballzauber, Bombe, FAEHIGKEITSFARBE, Funkenflug, Kisten, Wetter } from './effekte3d';
+import { Ballzauber, Bombe, FAEHIGKEITSFARBE, Faehigkeitsziel, Funkenflug, Kisten, Wetter } from './effekte3d';
 import { Gelaende, flaecheKreis, flaecheRechteck } from './gelaende';
 import { gelaendenetz } from './gelaendenetz';
 import { GolfPinguin } from './GolfPinguin';
@@ -109,6 +109,15 @@ export interface Zielwissen {
   schlagUm: number;
   /** Übersicht wird gehalten. */
   uebersicht: boolean;
+  /**
+   * Das Ziehen zielt eine Fähigkeit statt eines Schlags (Bombe, an alten
+   * Bahnen auch das Klebefeld) — ihre Kennung, sonst `null`. Gesetzt von der
+   * Partie, wenn der Knopf aufs Zielen stellt. Die Bühne zeigt dann statt
+   * der Schlagvorschau den Kreis, den sie träfe (`Faehigkeitsziel`); bis zum
+   * 29.11.2026 stand dort die Bahn eines Schlags, den es gar nicht gab.
+   * Optional, weil Proben und Tests ohne Fähigkeiten zielen.
+   */
+  zieltFaehigkeit?: string | null;
 }
 
 /** Warum die Bühne die Draufsicht zeigt. */
@@ -784,7 +793,8 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
     lagVorher.current = darf;
 
     // Vorschau: nur beim Ausholen, und aus der echten Physik. Die Punkte liegen auf dem Gelände.
-    const zeigen = darf && wissen.zieht && wissen.kraft > 0;
+    // Zielt der Finger eine Fähigkeit, wird nicht geschlagen — dann steht der Zielkreis da (Faehigkeitsziel).
+    const zeigen = darf && wissen.zieht && wissen.kraft > 0 && !wissen.zieltFaehigkeit;
     if (zeigen) {
       vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, quelle.karten, pfad.current, VORSCHAU_PUNKTE, pfadHoch.current);
     }
@@ -878,6 +888,7 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
       <Loch karte={karte} farbe={kurs.lochfahne} />
       <Kisten karte={karte} quelle={quelle} />
       <Bombe karte={karte} quelle={quelle} />
+      <Faehigkeitsziel karte={karte} quelle={quelle} sitz={sitz} ziel={ziel} />
       <Wetter karte={karte} quelle={quelle} />
       <Ballzauber karte={karte} quelle={quelle} sitze={farben.length} />
       <Funkenflug karte={karte} quelle={quelle} farben={farben} />

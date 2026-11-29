@@ -99,6 +99,12 @@ export function useTischBahnwahl({
   modus: Golfmodus;
   /** Sitz 0 stellt die Spielart ein — sofort, ohne Sendeverzug: ein Tipp, eine Wahl. */
   setzeModus: (modus: Golfmodus) => void;
+  /**
+   * Der Regelsatz des Tisches, `null`, solange er nicht geholt ist. Nur
+   * gelesen, um einen Tisch von „Golf neu" zu erkennen (neu/filter.ts,
+   * `bahnsatzDesTisches`) — dafür kein zweiter Abruf derselben Route.
+   */
+  regeln: Record<string, unknown> | null;
 } {
   const [regeln, setRegeln] = useState<Record<string, unknown> | null>(null);
   const [lokal, setLokal] = useState<Bahnwahl | null>(null);
@@ -200,5 +206,6 @@ export function useTischBahnwahl({
     bereitZumStart,
     modus: modusAus(regeln?.modus),
     setzeModus,
+    regeln,
   };
 }

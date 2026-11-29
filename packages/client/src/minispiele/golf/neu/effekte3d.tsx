@@ -21,6 +21,7 @@ import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
   BoxGeometry,
+  CircleGeometry,
   Color,
   DoubleSide,
   type Group,
@@ -36,9 +37,22 @@ import {
 
 import type { Karte } from '../karte';
 import { BALL_R } from '../physik';
+import type { Zielwissen } from './Buehne';
 import type { Buehnenquelle } from './quelle';
 import { useGemalt } from './stoffe';
-import { bodenAn, bombeAn, kisteDa, kistenort, kistenzahl, lochEffekt, scharf, windAn, wirkung } from './zustandslese';
+import {
+  type Zielkreis,
+  bodenAn,
+  bombeAn,
+  kisteDa,
+  kistenort,
+  kistenzahl,
+  lochEffekt,
+  scharf,
+  windAn,
+  wirkung,
+  zielkreis,
+} from './zustandslese';
 
 const HILF = new Object3D();
 const FARBE = new Color();
@@ -565,6 +579,75 @@ export function Bombe({ karte, quelle }: { karte: Karte; quelle: Buehnenquelle }
       <mesh ref={lunte} position={[0.05, 0.84, 0]}>
         <sphereGeometry args={[0.09, 8, 6]} />
         <meshBasicMaterial color="#ffcf5a" toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/* --------------------------------------------------------------------------
+ * Zielkreis einer gezielten Fähigkeit
+ * ----------------------------------------------------------------------- */
+
+const KREIS: Zielkreis = { x: 0, y: 0, r: 1, art: 'bombe' };
+
+/**
+ * Wo die Bombe (an alten Bahnen auch das Klebefeld) beim Loslassen
+ * landet: ein Kreis am Boden, so groß wie ihr Umkreis. Steht, solange der
+ * Finger beim Zielen der Fähigkeit aufliegt — die Schlagvorschau ist dann
+ * aus (Buehne.tsx), denn geschlagen wird ja nicht.
+ *
+ * Ohne Tiefenprüfung gezeichnet: Der Kreis ist eben und liegt auf der
+ * Bodenhöhe seiner Mitte; an einem Hang oder hinter einer Mauer verschwände
+ * er sonst halb im Gelände — und gerade dort will man sehen, wen er trifft.
+ */
+export function Faehigkeitsziel({
+  karte,
+  quelle,
+  sitz,
+  ziel,
+}: {
+  karte: Karte;
+  quelle: Buehnenquelle;
+  sitz: number;
+  ziel: React.MutableRefObject<Zielwissen>;
+}): React.JSX.Element {
+  const gruppe = useRef<Group>(null);
+  const flaeche = useRef<MeshBasicMaterial>(null);
+  const rand = useRef<MeshBasicMaterial>(null);
+  const gefaerbt = useRef('');
+  const formen = useMemo(() => ({ scheibe: new CircleGeometry(1, 48), ring: new RingGeometry(0.93, 1, 64) }), []);
+  useEffect(
+    () => () => {
+      formen.scheibe.dispose();
+      formen.ring.dispose();
+    },
+    [formen],
+  );
+
+  useFrame(({ clock }) => {
+    const g = gruppe.current;
+    if (!g) return;
+    const wissen = ziel.current;
+    const an = wissen.zieht && zielkreis(quelle.zustand(), karte, sitz, wissen.zieltFaehigkeit, wissen.winkel, wissen.kraft, KREIS);
+    g.visible = an;
+    if (!an) return;
+    g.position.set(KREIS.x, bodenAn(karte, KREIS.x, KREIS.y) + 0.04, KREIS.y);
+    g.scale.setScalar(KREIS.r);
+    if (gefaerbt.current !== KREIS.art) {
+      gefaerbt.current = KREIS.art;
+      flaeche.current?.color.set(farbeVon(KREIS.art));
+      rand.current?.color.set(farbeVon(KREIS.art));
+    }
+    if (flaeche.current) flaeche.current.opacity = 0.2 + Math.sin(clock.elapsedTime * 6) * 0.06;
+  });
+
+  return (
+    <group ref={gruppe} visible={false}>
+      <mesh geometry={formen.scheibe} rotation-x={-Math.PI / 2} renderOrder={6}>
+        <meshBasicMaterial ref={flaeche} transparent opacity={0.2} depthTest={false} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh geometry={formen.ring} rotation-x={-Math.PI / 2} renderOrder={7}>
+        <meshBasicMaterial ref={rand} transparent opacity={0.9} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
     </group>
   );

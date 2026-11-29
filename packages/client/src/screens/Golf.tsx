@@ -41,7 +41,7 @@ import {
 } from '../minispiele/golf/bahnwahl';
 import { useGolfLobby, useTischBahnwahl } from '../minispiele/golf/useBahnwahl';
 import { KARTEN } from '../minispiele/golf/karten';
-import { ohneNeueSpielarten } from '../minispiele/golf/neu/filter';
+import { bahnsatzDesTisches, ohneNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { Golfnetz } from '../minispiele/golf/netz';
 import { ParKopf, ParName, ParRuf, ZuPar } from '../minispiele/golf/ParAnzeige';
 import { zuParSumme } from '../minispiele/golf/par';
@@ -218,10 +218,17 @@ function farbenDerSitze(sitze: readonly SeatInfo[], plaetze: number): number[] {
 export function Golf({
   startTisch,
   onBack,
+  onAnderesGolf,
 }: {
   /** Tisch aus dem „Weiterspielen" des Hubs. Sonst fängt alles im Menü an. */
   startTisch?: string | null;
   onBack: () => void;
+  /**
+   * Der Tisch spielt einen Kurs von „Golf neu" — App.tsx öffnet ihn dann im
+   * neuen Bildschirm (neu/filter.ts, `bahnsatzDesTisches`). Ohne diese
+   * Angabe bleibt alles, wie es war.
+   */
+  onAnderesGolf?: (tischId: string) => void;
 }): React.JSX.Element {
   const [tischId, setTischId] = useState<string | null>(startTisch ?? null);
   const [botsOffen, setBotsOffen] = useState(false);
@@ -320,6 +327,22 @@ export function Golf({
   const tischSitze = tisch.table?.seats ?? tisch.party?.seats ?? [];
   const farbnummern = farbenDerSitze(tischSitze, sicht?.sitze ?? tischSitze.length);
   const farben = farbnummern.map(farbeAus);
+
+  /*
+   * Ein Tisch von „Golf neu" (Einladung, Code, Weiterspielen) gehört in den
+   * neuen Bildschirm: Hier sähe man vor dem Start einen Wartesaal mit alten
+   * Kursen und danach „Neue Bahnen – bitte neu laden", wogegen kein Neuladen
+   * hilft — dieser Katalog kennt die neuen Bahnen nie. Alte Tische sagen
+   * immer `'alt'`, und ohne `onAnderesGolf` fragt niemand: Für alle anderen
+   * ändert sich nichts.
+   */
+  const anderesGolf =
+    tischId !== null && onAnderesGolf !== undefined && bahnsatzDesTisches(tischWahl.regeln, sicht) === 'neu';
+  const anderesGolfRef = useRef(onAnderesGolf);
+  anderesGolfRef.current = onAnderesGolf;
+  useEffect(() => {
+    if (anderesGolf && tischId !== null) anderesGolfRef.current?.(tischId);
+  }, [anderesGolf, tischId]);
 
   /* Beim Tischwechsel fängt alles von vorn an — auch der Kern. */
   useEffect(() => {
@@ -493,6 +516,9 @@ export function Golf({
         onSchliessen={() => setReplay(null)}
       />
     );
+
+  /* Gleich übernimmt der neue Bildschirm — bis dahin kein alter Wartesaal, der kurz aufblitzt. */
+  if (anderesGolf) return <></>;
 
   /* ---------------------------------------------------------------- */
   /* Menü                                                              */

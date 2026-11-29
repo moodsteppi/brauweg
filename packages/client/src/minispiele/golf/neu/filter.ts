@@ -91,3 +91,38 @@ export function ohneNeueSpielarten(wahl: Spielartwahl): Spielartwahl {
 export function nurNeueSpielarten(wahl: Spielartwahl): Spielartwahl {
   return beschraenke(wahl, istNeueSpielart);
 }
+
+/**
+ * Welchen Bahnsatz spielt dieser Tisch — `'neu'`, `'alt'` oder `null`
+ * (weiß es noch nicht)?
+ *
+ * **Der Tisch bestimmt den Bildschirm** (Entscheidung vom 29.11.2026). Wer
+ * ohne Schalter über Einladung oder Code an einen neuen Tisch kommt, landete
+ * sonst im alten Golf: vor dem Start ein Wartesaal mit alten Kursen, danach
+ * „Neue Bahnen – bitte neu laden", und Neuladen half nicht, weil der alte
+ * Katalog die neuen Bahnen nie kennt. Umgekehrt kann der neue Wartesaal
+ * keinen alten Kurs, keine Bahnwahl und keinen Modus einstellen. Beide
+ * Bildschirme fragen deshalb hier und reichen einen fremden Tisch an den
+ * anderen weiter (App.tsx).
+ *
+ * Die Sicht hat Vorrang, weil sie vom laufenden Modul kommt
+ * (`GolfSicht.bahnsatz`, Abschnitt 6.7). Ein Server von davor schickt das
+ * Feld nicht; dann verraten es die Bahnkennungen. Vor dem Start gibt es
+ * keine Sicht, nur den Regelsatz des Tisches — gelesen wie eine Spielart
+ * (`istNeueSpielart`), damit Menü und Tisch dieselbe Grenze ziehen.
+ *
+ * `null`, solange der Regelsatz nicht geholt ist: Ein Bildschirm, der dann
+ * schon wechselte, schickte jeden Tisch einmal hin und her.
+ */
+export function bahnsatzDesTisches(
+  regeln: unknown,
+  sicht: { bahnsatz?: 'alt' | 'neu'; bahnen?: readonly string[] } | null,
+): 'alt' | 'neu' | null {
+  if (sicht !== null) {
+    if (sicht.bahnsatz === 'neu' || sicht.bahnsatz === 'alt') return sicht.bahnsatz;
+    const bahnen = sicht.bahnen ?? [];
+    if (bahnen.length > 0) return bahnen.some(istNeueBahn) ? 'neu' : 'alt';
+  }
+  if (regeln === null || typeof regeln !== 'object') return null;
+  return istNeueSpielart({ id: '', config: regeln }) ? 'neu' : 'alt';
+}

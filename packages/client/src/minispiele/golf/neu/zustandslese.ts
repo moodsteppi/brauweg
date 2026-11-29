@@ -24,6 +24,7 @@ import type { Karte, ZoneDrehkreuz } from '../karte';
 import type { Rouletteart } from '../modifikator';
 import { type Ball, type Partiezustand, ballHoehe as hoeheVon, ballRadius, imFlug as fliegt, physikwerte } from '../physik';
 import { feldWeg, felderVon } from '../powerup';
+import { BOMBE_R, KLEBE_R, zielstelle } from '../stoerschlag';
 
 /* --------------------------------------------------------------------------
  * Ball
@@ -163,6 +164,49 @@ export function bombeAn(z: Partiezustand, ziel: [number, number]): boolean {
   if (bombe === undefined || bombe === null) return false;
   ziel[0] = bombe.x;
   ziel[1] = bombe.y;
+  return true;
+}
+
+/** Wohin eine gezielte Fähigkeit gerade zielt: Mitte, Umkreis und Art (für Farbe und Zeichen). */
+export interface Zielkreis {
+  x: number;
+  y: number;
+  r: number;
+  art: 'bombe' | 'klebefeld';
+}
+
+/**
+ * Der Kreis, den eine gezielte Fähigkeit beim Loslassen träfe — gezeigt
+ * STATT der Schlagvorschau, solange man sie zielt (`Zielwissen.zieltFaehigkeit`).
+ * Vorher stand dort die Bahn eines Schlags, den es gar nicht geben würde.
+ *
+ * Ort und Umkreis kommen aus dem Kern: `zielstelle` ist dieselbe Funktion,
+ * mit der der Einsatz die Bombe ablegt (faehigkeit.ts und, an alten Bahnen,
+ * stoerschlag.ts), `BOMBE_R`/`KLEBE_R` derselbe Umkreis, mit dem sie wirkt.
+ * Nachgerechnet wird nichts. Gerechnet wird vom Ball im Kern, nicht vom
+ * überblendeten Bild — der Einsatz tut es auch.
+ *
+ * Schreibt in `ziel`; `false` für eine Fähigkeit ohne Zielort (oder ohne
+ * Ball), dann zeigt die Bühne nichts. `zielstelle` legt dabei ein kleines
+ * Objekt an — nur solange gezielt wird, das ist hinnehmbar.
+ */
+export function zielkreis(
+  z: Partiezustand,
+  karte: Pick<Karte, 'breite' | 'hoehe'>,
+  sitz: number,
+  art: string | null | undefined,
+  winkel: number,
+  kraft: number,
+  ziel: Zielkreis,
+): boolean {
+  if (art !== 'bombe' && art !== 'klebefeld') return false;
+  const b = z.baelle[sitz];
+  if (b === undefined) return false;
+  const ort = zielstelle(b, karte, Math.cos(winkel), Math.sin(winkel), kraft);
+  ziel.x = ort.x;
+  ziel.y = ort.y;
+  ziel.r = art === 'bombe' ? BOMBE_R : KLEBE_R;
+  ziel.art = art;
   return true;
 }
 

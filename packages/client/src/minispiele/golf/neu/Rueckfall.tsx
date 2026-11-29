@@ -27,7 +27,7 @@ import { type Bildauftrag, type Zielbild, Zeichner } from '../zeichnen';
 import type { Zielwissen } from './Buehne';
 import { winkelZum } from './kamera3d';
 import type { Buehnenquelle } from './quelle';
-import { kisteDa, kistenort, kistenzahl } from './zustandslese';
+import { type Zielkreis, kisteDa, kistenort, kistenzahl, zielkreis } from './zustandslese';
 
 let webglDa: boolean | null = null;
 
@@ -173,6 +173,8 @@ export function Rueckfall({
     const pfad: number[] = [];
     const ort: [number, number] = [0, 0];
     const zielbild: Zielbild = { x: 0, y: 0, rx: 1, ry: 0, kraft: 0, bahn: pfad };
+    const kreis: Zielkreis = { x: 0, y: 0, r: 1, art: 'bombe' };
+    const ohneBahn: number[] = [];
     /* Der „Vortakt" für den Zeichner. Er überblendet selbst zwischen zwei
        Takten; die weichen Ballorte hat aber schon die Quelle. Also bekommt er
        sie als Vortakt und einen Anteil von fast null — dann malt er genau
@@ -209,9 +211,20 @@ export function Rueckfall({
       if (eigen && darf && !lagVorher && !wissen.zieht) wissen.winkel = winkelZum(eigen.x, eigen.y, karte.loch[0], karte.loch[1]);
       lagVorher = darf;
 
-      const zeigen = darf && wissen.zieht && wissen.kraft > 0;
+      /* Zielt der Finger eine Fähigkeit, gibt es keinen Schlag und also keine
+         Bahn: Der Pfeil zeigt die Richtung, der Kreis des alten Zeichners
+         (`stoer`, wie beim Störschlag im alten Golf), wo sie wirkt. */
+      const faehig = wissen.zieht && zielkreis(z, karte, sitz, wissen.zieltFaehigkeit, wissen.winkel, wissen.kraft, kreis);
+      const zeigen = faehig || (darf && wissen.zieht && wissen.kraft > 0 && !wissen.zieltFaehigkeit);
       if (zeigen) {
-        vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, quelle.karten, pfad, VORSCHAU_PUNKTE);
+        if (faehig) {
+          zielbild.bahn = ohneBahn;
+          zielbild.stoer = kreis;
+        } else {
+          vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, quelle.karten, pfad, VORSCHAU_PUNKTE);
+          zielbild.bahn = pfad;
+          zielbild.stoer = undefined;
+        }
         zielbild.x = ort[0];
         zielbild.y = ort[1];
         zielbild.rx = Math.cos(wissen.winkel);

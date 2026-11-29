@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Spielart } from '../../../api';
 import type { Spielartwahl } from '../../../spielarten/useSpielarten';
 import {
+  bahnsatzDesTisches,
   istNeueBahn,
   istNeueSpielart,
   istNeuerKurs,
@@ -111,5 +112,33 @@ describe('nurNeueSpielarten (Golf neu)', () => {
     const gefiltert = nurNeueSpielarten(wahl([ALT_1, ALT_2], ALT_1));
     expect(gefiltert.spielarten).toEqual([]);
     expect(gefiltert.gewaehlt).toBeNull();
+  });
+});
+
+describe('bahnsatzDesTisches (der Tisch bestimmt den Bildschirm)', () => {
+  it('weiß ohne Sicht und ohne Regelsatz noch nichts — sonst ginge jeder Tisch einmal hin und her', () => {
+    expect(bahnsatzDesTisches(null, null)).toBeNull();
+    expect(bahnsatzDesTisches(undefined, null)).toBeNull();
+  });
+
+  it('liest vor dem Start den Regelsatz wie eine Spielart', () => {
+    expect(bahnsatzDesTisches({ kurs: 'burghof', bahnsatz: 'neu', modus: 'fun', variante: 'burghof' }, null)).toBe('neu');
+    // Der Server entscheidet am Kurs; auch ohne Kennzeichen ist es ein neuer Tisch.
+    expect(bahnsatzDesTisches({ kurs: 'eisberg' }, null)).toBe('neu');
+    expect(bahnsatzDesTisches({ kurs: 'anfaengerrunde', variante: 'anfaengerrunde' }, null)).toBe('alt');
+    // Ein Tisch ohne eingestellten Regelsatz ist ein alter.
+    expect(bahnsatzDesTisches({}, null)).toBe('alt');
+  });
+
+  it('glaubt der Sicht mehr als dem Regelsatz', () => {
+    expect(bahnsatzDesTisches({ kurs: 'anfaengerrunde' }, { bahnsatz: 'neu' })).toBe('neu');
+    expect(bahnsatzDesTisches({ kurs: 'burghof', bahnsatz: 'neu' }, { bahnsatz: 'alt' })).toBe('alt');
+  });
+
+  it('erkennt einen neuen Tisch an den Bahnen, wenn ein älterer Server das Kennzeichen nicht schickt', () => {
+    expect(bahnsatzDesTisches(null, { bahnen: ['neu-burghof-1-burgtor', 'neu-burghof-2-zugbruecke'] })).toBe('neu');
+    expect(bahnsatzDesTisches(null, { bahnen: ['wiese-1', 'wiese-2'] })).toBe('alt');
+    // Sicht ohne beides: der Regelsatz entscheidet.
+    expect(bahnsatzDesTisches({ kurs: 'piratenbucht' }, { bahnen: [] })).toBe('neu');
   });
 });
