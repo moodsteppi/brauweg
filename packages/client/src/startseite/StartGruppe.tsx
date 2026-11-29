@@ -1153,7 +1153,7 @@ function EinladenBlatt({
           >
             <label className="sg-suchfeld sg-code-feld">
               <input
-                placeholder="Code von jemand anderem"
+                placeholder="Code eingeben"
                 aria-label="Code eingeben"
                 value={codeEingabe}
                 maxLength={8}
