@@ -127,7 +127,8 @@ function UeberDerBuehne({ anzahl, frageOffen }: { anzahl: number; frageOffen: bo
         </div>
       </div>
       <Kraftanzeige kraft={0.62} zieht />
-      <div className={stil.hinweis} data-an="ja">
+      {/* Wie in der Partie: neben einem Fähigkeitstext weicht die Zielhilfe. */}
+      <div className={stil.hinweis} data-an={stand === null && !anzeige.scharf ? 'ja' : 'nein'}>
         {t('golf.neu.spiel.zielhilfe')}
       </div>
       <div className={stil.unten}>

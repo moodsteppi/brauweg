@@ -338,7 +338,16 @@ export function Partie({
 
       <Kraftanzeige kraft={kraft} zieht={zieht} />
 
-      <div className={stil.hinweis} data-an={!beruehrt && anzeige.darf && !anzeige.pause ? 'ja' : 'nein'}>
+      {/* Die Zielhilfe steht mittig über der Fußleiste; zeigt der Fähigkeitsknopf
+          seine Texte, wächst er von rechts genau dorthin und würde verdeckt. */}
+      <div
+        className={stil.hinweis}
+        data-an={
+          !beruehrt && anzeige.darf && !anzeige.pause && faehigkeit === null && !anzeige.wirkung && !anzeige.scharf
+            ? 'ja'
+            : 'nein'
+        }
+      >
         {t('golf.neu.spiel.zielhilfe')}
       </div>
 
