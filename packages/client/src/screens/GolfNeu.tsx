@@ -376,6 +376,17 @@ export function GolfNeu({
    */
   const nochmal = (): void => {
     const wegVorher = weg;
+    /*
+     * Ein Tisch, der von außen kam (Gruppe auf dem Start, Weiterspielen,
+     * Einladung), hat keinen eigenen Weg. „Noch einmal" führte dann in den
+     * Golf-Einstieg — weg von der Gruppe, die auf dem Start lebt (Robin,
+     * 29.11.2026: „nicht mehr in einer Lobby"). Zurück dorthin, wo man herkam;
+     * die nächste Runde startet, wer in der Gruppe führt.
+     */
+    if (wegVorher === null && startTisch) {
+      verlasseUndZurueck();
+      return;
+    }
     const kurs = gespielteArt();
     verlasse();
     if (kurs === null) return;

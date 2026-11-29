@@ -37,7 +37,7 @@ import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { requireModule } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
-import type { Vermittlung } from '../suche/vermittlung.js';
+import { rundenFuer, type Vermittlung } from '../suche/vermittlung.js';
 import { listFriendships, relationshipBetween } from '../social/service.js';
 import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
@@ -329,7 +329,8 @@ export class GruppenDienst {
     const modul = requireModule(modus.spiel);
     const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
-    const runden = modul.meta.suggestedRounds(sitze)[0] ?? 1;
+    // Dieselbe Regel wie die Suche: erst die Rundenzahl der Spielart (Golf: alle Bahnen des Kurses).
+    const runden = rundenFuer(modus.spiel, sitze, modus.config ?? null);
 
     /*
      * Freie Plätze online auffüllen: Die ganze Gruppe tritt gemeinsam in die

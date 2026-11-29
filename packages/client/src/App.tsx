@@ -209,6 +209,8 @@ type Screen =
  * Wer eine Partie am Tisch verlaesst, landet weiter auf dem Start.
  */
 const SPIELE_REITER: Screen = { name: 'games', tab: 'spiele' };
+/** Der Start (neue Startseite mit Gruppe) — dorthin, wer eine Partie am Tisch verlässt. */
+const START_REITER: Screen = { name: 'games', tab: 'spielen' };
 
 /** Spiele, deren `lobby` die gewoehnliche Kartenlobby ist (siehe useZuruecktaste unten). */
 const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff']);
@@ -527,9 +529,19 @@ export function App(): React.JSX.Element {
    * zwar so, dass nur der Weg ueber den Vorhang ihn nicht bekaeme.
    */
   const zurueckZuDenSpielen = (): void => {
-    setScreen(SPIELE_REITER);
+    setScreen(zurueckZiel());
     void reload();
   };
+
+  /**
+   * Wohin „Zurück" aus einem Spielbildschirm führt: vom TISCH (Gruppe,
+   * Weiterspielen, Einladung) auf den Start, aus dem Einstieg in den Reiter
+   * „Spiele". Bis zum 29.11.2026 gingen alle Spiele mit eigenem Bildschirm
+   * (Golf, BroCooked, Partykiste, …) auch vom Tisch in die Spieleliste —
+   * und nach einer Gruppenpartie stand man nicht mehr in der Gruppe, die
+   * auf dem Start lebt (Robin: „nicht mehr in einer Lobby").
+   */
+  const zurueckZiel = (): Screen => (screen.name === 'table' ? START_REITER : SPIELE_REITER);
 
   /**
    * Was die Ecke eines Spieleinstiegs braucht (EinstiegEcke.tsx): das Konto
@@ -585,7 +597,7 @@ export function App(): React.JSX.Element {
           <Runner
             hubMode
             onBack={() => {
-              setScreen(SPIELE_REITER);
+              setScreen(zurueckZiel());
               void reload();
             }}
           />
@@ -611,7 +623,7 @@ export function App(): React.JSX.Element {
     if (screen.name === 'lobby' && screen.gameId === 'feldherr') {
       return (
         <FeldherrTisch
-          onBack={() => setScreen(SPIELE_REITER)}
+          onBack={() => setScreen(zurueckZiel())}
           onEnter={(tableId) => setScreen({ name: 'table', gameId: 'feldherr', tableId })}
         />
       );
@@ -629,7 +641,7 @@ export function App(): React.JSX.Element {
           startTisch={screen.tisch ?? null}
           istAufsicht={me.entitlements.staff}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -644,7 +656,7 @@ export function App(): React.JSX.Element {
           startTisch={screen.name === 'table' ? screen.tableId : null}
           istAufsicht={me.entitlements.staff}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -661,7 +673,7 @@ export function App(): React.JSX.Element {
         <EasyPoker
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -675,7 +687,7 @@ export function App(): React.JSX.Element {
         <EasyPoker
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -692,7 +704,7 @@ export function App(): React.JSX.Element {
         <Filler
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -706,7 +718,7 @@ export function App(): React.JSX.Element {
         <Filler
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -723,7 +735,7 @@ export function App(): React.JSX.Element {
         <Eiland
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -737,7 +749,7 @@ export function App(): React.JSX.Element {
         <Eiland
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -756,7 +768,7 @@ export function App(): React.JSX.Element {
           onAnderesGolf={golfWechsel}
           onBack={() => {
             setGolfAnsicht(null);
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -772,7 +784,7 @@ export function App(): React.JSX.Element {
         <BroCooked
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -783,7 +795,7 @@ export function App(): React.JSX.Element {
         <BroCooked
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -796,7 +808,7 @@ export function App(): React.JSX.Element {
           onAnderesGolf={golfWechsel}
           onBack={() => {
             setGolfAnsicht(null);
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -814,7 +826,7 @@ export function App(): React.JSX.Element {
           startTisch={screen.tisch ?? null}
           einzel={screen.einzel ?? null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -825,7 +837,7 @@ export function App(): React.JSX.Element {
         <Partykiste
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -865,7 +877,7 @@ export function App(): React.JSX.Element {
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'wuerfelglanz') {
-      return <Wuerfelglanz kontoId={me.id} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={() => { setScreen(SPIELE_REITER); void reload(); }} />;
+      return <Wuerfelglanz kontoId={me.id} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={() => { setScreen(zurueckZiel()); void reload(); }} />;
     }
 
     if (screen.name === 'table') {
@@ -955,7 +967,7 @@ export function App(): React.JSX.Element {
     if (screen.name === 'feldherr') {
       return (
         <FeldherrTisch
-          onBack={() => setScreen(SPIELE_REITER)}
+          onBack={() => setScreen(zurueckZiel())}
           onEnter={(tableId) => setScreen({ name: 'table', gameId: 'feldherr', tableId })}
         />
       );
@@ -966,7 +978,7 @@ export function App(): React.JSX.Element {
         <Lobby
           gameId={screen.gameId}
           onBack={() => {
-            setScreen(SPIELE_REITER);
+            setScreen(zurueckZiel());
             void reload();
           }}
           onEnter={(tableId) => setScreen({ name: 'table', gameId: screen.gameId, tableId })}
