@@ -17,8 +17,13 @@ import { neuesSchiff } from './schiffe';
 import type { Einstellungen, Spieler, Spielstand } from './typen';
 import { erzeugeWelt, leeresLager } from './welt';
 
-/** 2 seit dem 29.11.2026: Wald, Händleraufträge, Eroberungssperren. */
-export const SPIELSTAND_VERSION = 2;
+/**
+ * 2 seit dem 29.11.2026: Wald, Händleraufträge, Eroberungssperren.
+ * 3 seit dem 29.11.2026 (nachts): Die Welt garantiert jede Fruchtbarkeit auf
+ * zwei Inseln und würfelt dafür notfalls neu (`welt.ts`). Stände der
+ * Version 2 lädt `laden` weiter, mit dem Gelände ihres ersten Wurfs.
+ */
+export const SPIELSTAND_VERSION = 3;
 
 const BOTNAMEN = ['Siedlerin Amsel', 'Siedler Fink', 'Siedlerin Lerche'];
 

@@ -19,7 +19,9 @@ import {
   kachelnVon,
   splatBereich,
   splatKarte,
+  hoechsteHoehe,
   strahlAufGelaende,
+  strahlInBox,
 } from './gelaende';
 import { erzeugeTestwelt } from './testwelt';
 import { BODEN, STRASSE, ebneFlaeche, eckhoehenAusFeldern, type WeltDaten } from './welt';
@@ -271,6 +273,55 @@ describe('Strahl', () => {
     const w = flacheWelt(64, 64, -3);
     const p = strahlAufGelaende(w, [10, 20, 10], [0, -1, 0]);
     expect(p![1]).toBeCloseTo(0, 2);
+  });
+
+  it('schneidet die Weltbox richtig', () => {
+    expect(strahlInBox(64, 64, 2, [10, 30, 10], [0, -1, 0])).toEqual([28, 30]);
+    expect(strahlInBox(64, 64, 2, [-10, 1, 10], [1, 0, 0])).toEqual([10, 74]);
+    expect(strahlInBox(64, 64, 2, [-10, 1, 10], [-1, 0, 0])).toBeNull();
+    expect(strahlInBox(64, 64, 2, [10, 5, 10], [1, 0, 0])).toBeNull();
+    expect(hoechsteHoehe(flacheWelt(8, 8, -3))).toBe(0);
+  });
+
+  /** Welt, deren Höhenzugriffe gezählt werden. */
+  function gezaehlt(w: WeltDaten): { w: WeltDaten; lesen: () => number } {
+    let n = 0;
+    const hoehen = new Proxy(w.hoehen, {
+      get(ziel, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) n++;
+        return Reflect.get(ziel, k);
+      },
+    });
+    return { w: { ...w, hoehen }, lesen: () => n };
+  }
+
+  it('fragt außerhalb der Karte gar keine Höhen ab', () => {
+    const { w, lesen } = gezaehlt(flacheWelt());
+    // Flach knapp über dem Gelände, von außen und vom Rand weg — vorher 8.000 Schritte bis t = 2000.
+    expect(strahlAufGelaende(w, [-100, 0.45, 10.5], [1, 0, 0], undefined, 0.4)).toBeNull();
+    expect(strahlAufGelaende(w, [-10, 30, 10.5], [-0.995, -0.0998, 0], undefined, 0.4)).toBeNull();
+    expect(lesen()).toBe(0);
+  });
+
+  it('tastet nur den Abschnitt über der Karte ab', () => {
+    const { w, lesen } = gezaehlt(flacheWelt());
+    const d = [1, 0.00001, 0];
+    expect(strahlAufGelaende(w, [-100, 0.405, 10.5], [d[0], d[1], d[2]], undefined, 0.4)).toBeNull();
+    // 64 Felder in Viertelschritten zu je höchstens 16 Ecken; vorher waren es bis zu 128.000.
+    expect(lesen()).toBeLessThan(64 * 4 * 16 + 64);
+  });
+
+  it('trifft von außerhalb der Karte kommend dasselbe wie von innen', () => {
+    const w = flacheWelt();
+    for (let y = 18; y <= 22; y++) for (let x = 18; x <= 22; x++) w.hoehen[y * 65 + x] = 4;
+    const d = [1, -0.2, 0];
+    const l = Math.hypot(...d);
+    const r: [number, number, number] = [d[0] / l, d[1] / l, d[2] / l];
+    const innen = strahlAufGelaende(w, [5, 6, 20], r);
+    const aussen = strahlAufGelaende(w, [-45, 16, 20], r);
+    expect(innen).not.toBeNull();
+    expect(aussen![0]).toBeCloseTo(innen![0], 3);
+    expect(aussen![1]).toBeCloseTo(innen![1], 3);
   });
 });
 

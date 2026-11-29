@@ -13,7 +13,10 @@
  *   (`id`), der selbst an Kasse, Lagerplatz und Vorrat kappt.
  *
  * Die Aufträge werden als Kopie bearbeitet und erst mit „Übernehmen“
- * geschickt — sonst ginge bei jedem Tipp auf „+“ ein Befehl hinaus.
+ * geschickt — sonst ginge bei jedem Tipp auf „+“ ein Befehl hinaus. Die Kopie
+ * hält die Tafel selbst, nicht der Reiter: Der Reiter wird beim Wechsel zu
+ * „Sofort“ abgebaut, und ein ungespeicherter Entwurf war beim Zurückwechseln
+ * weg.
  */
 
 import { useState } from 'react';
@@ -52,6 +55,7 @@ export function HaendlerTafel({ sicht, inselStart, onBefehl, onMeldung, onSchlie
   const eigene = sicht.inseln.filter((i) => i.besitzer === sicht.ich && i.lager);
   const [inselId, setInselId] = useState(eigene.some((i) => i.id === inselStart) ? inselStart : (eigene[0]?.id ?? -1));
   const [reiter, setReiter] = useState<'auftraege' | 'sofort'>('auftraege');
+  const [entwurf, setEntwurf] = useState<Auftrag[]>(() => sicht.eigen.handelsauftraege.map((a) => ({ ...a })));
   const insel = eigene.find((i) => i.id === inselId) ?? eigene[0];
   const ziel = sicht.gebaeude.find((g) => g.id === sicht.haendlerZiel);
   const zielInsel = ziel ? sicht.inseln[ziel.insel]?.name : undefined;
@@ -72,7 +76,7 @@ export function HaendlerTafel({ sicht, inselStart, onBefehl, onMeldung, onSchlie
         </button>
       </div>
       {reiter === 'auftraege' ? (
-        <Auftraege sicht={sicht} onBefehl={onBefehl} onMeldung={onMeldung} />
+        <Auftraege sicht={sicht} liste={entwurf} setListe={setEntwurf} onBefehl={onBefehl} onMeldung={onMeldung} />
       ) : (
         <>
           {eigene.length > 1 && (
@@ -137,8 +141,19 @@ function Sofort({ sicht, inselId, onBefehl, onMeldung }: { sicht: Sicht; inselId
   );
 }
 
-function Auftraege({ sicht, onBefehl, onMeldung }: { sicht: Sicht; onBefehl: (b: Befehl) => Ergebnis; onMeldung: (text: string) => void }): React.JSX.Element {
-  const [liste, setListe] = useState<Auftrag[]>(() => sicht.eigen.handelsauftraege.map((a) => ({ ...a })));
+function Auftraege({
+  sicht,
+  liste,
+  setListe,
+  onBefehl,
+  onMeldung,
+}: {
+  sicht: Sicht;
+  liste: Auftrag[];
+  setListe: React.Dispatch<React.SetStateAction<Auftrag[]>>;
+  onBefehl: (b: Befehl) => Ergebnis;
+  onMeldung: (text: string) => void;
+}): React.JSX.Element {
   const preise = new Map(sicht.haendler.map((h) => [h.ware, h]));
   const geaendert = JSON.stringify(liste) !== JSON.stringify(sicht.eigen.handelsauftraege);
 
@@ -193,7 +208,11 @@ function Auftraege({ sicht, onBefehl, onMeldung }: { sicht: Sicht; onBefehl: (b:
           style={{ width: '100%' }}
           disabled={!geaendert}
           onClick={() => {
-            if (onBefehl({ art: 'handelsauftraege', auftraege: liste }).ok) onMeldung(t('brosiedler.haendler.auftraegeGespeichert'));
+            const gesendet = liste.map((a) => ({ ...a }));
+            if (!onBefehl({ art: 'handelsauftraege', auftraege: gesendet }).ok) return;
+            // Der Entwurf ist jetzt die bestätigte Liste: „Übernehmen“ wird wieder grau, bis man etwas ändert.
+            setListe(gesendet);
+            onMeldung(t('brosiedler.haendler.auftraegeGespeichert'));
           }}
         >
           ✓ {t('brosiedler.haendler.uebernehmen')}

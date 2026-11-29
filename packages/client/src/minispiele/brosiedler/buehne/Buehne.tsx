@@ -16,7 +16,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 import { Gebaeude } from './gebaeude';
-import { hoeheAn, hoehenAbgleich, strahlAufGelaende } from './gelaende';
+import { hoeheAn, hoechsteHoehe, hoehenAbgleich, strahlAufGelaende } from './gelaende';
+import { Gesten, type Gestenfolge } from './gesten';
 import { Himmel } from './himmel';
 import { FOV, Kamerafuehrung, type Blick } from './kamera';
 import { Leben } from './leben';
@@ -75,6 +76,13 @@ export interface BuehnenProps {
   /** Maus ohne Taste über einem Feld (für den Geist am PC). */
   onZeiger?: (feld: [number, number] | null) => void;
   onZiehen?: (phase: 'start' | 'zug' | 'ende', feld: [number, number]) => void;
+  /**
+   * Der laufende Zug ist verworfen (zweiter Finger, vom System abgebrochener Touch):
+   * Vorschau weg, nichts bauen. Danach kommt für diesen Zug kein 'ende' mehr.
+   * Eigenes Ereignis statt einer vierten Phase, damit Aufrufer, die jede andere
+   * Phase als 'zug' behandeln, nicht versehentlich eine Vorschau stehen lassen.
+   */
+  onZiehAbbruch?: () => void;
   /** Meldet die tatsächlich gewählte Stufe (bei „auto“ nach der Messung). */
   onQualitaet?: (q: Qualitaet) => void;
   className?: string;
@@ -90,6 +98,8 @@ interface Messwerte {
 }
 
 const DPR: Record<Qualitaet, number> = { hoch: 2, mittel: 1.5, niedrig: 1 };
+/** So weit (Welteinheiten) reicht die Sichtprüfung über den Bildrand hinaus — für Schattenwerfer. */
+const SCHATTEN_RAND = 6;
 
 /** Gebäude auf einem Feld. */
 function gebaeudeAuf(w: WeltDaten, x: number, y: number): number | null {
@@ -128,44 +138,88 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
     return () => window.clearInterval(uhr);
   }, [messanzeige]);
 
-  // Automatische Qualität: nach dem Anlaufen messen, bei Einbruch eine Stufe herunter.
-  const autoMessung = useRef({ start: 0, bilder: 0, zeit: 0, fertig: false, ruck: 0 });
+  // Automatische Qualität: nach dem Anlaufen fortlaufend messen. Bei Einbruch sofort eine Stufe
+  // herunter, hinauf erst nach langer guter Strecke (Hysterese). Vorher endete die Messung nach dem
+  // ersten guten Fenster, und spätere Einbrüche (Regen, volle Stadt, warmes Handy) blieben stehen.
+  const autoStufeRef = useRef<Qualitaet>('hoch');
+  const neueAutoMessung = () => ({ anlauf: 0, bilder: 0, zeit: 0, gute: 0, rueckfaelle: 0, hochgestuft: false });
+  const autoMessung = useRef(neueAutoMessung());
   const meldeBild = useCallback(
     (dt: number) => {
       if (qualitaet !== 'auto') return;
       const a = autoMessung.current;
-      if (a.fertig) return;
+      // Im Hintergrund zählt nichts (siehe `visibilitychange` unten).
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       // Anlaufen (Shader übersetzen, Kacheln bauen) nicht mitzählen: erst nach 3 s ruhigem Lauf.
-      a.start += dt;
-      if (a.start < 3) {
-        if (dt > 0.25) a.start = 0;
+      if (a.anlauf < 3) {
+        a.anlauf = dt > 0.25 ? 0 : a.anlauf + dt;
         return;
       }
-      if (dt > 0.5) return;
+      // Hänger zählen mit — gerade sie sieht man. Gedeckelt nur gegen Debugger-Pausen.
       a.bilder++;
-      a.zeit += dt;
+      a.zeit += Math.min(dt, 2);
       if (a.zeit < 3) return;
       const fps = a.bilder / a.zeit;
       a.bilder = 0;
       a.zeit = 0;
-      a.start = 0;
-      setAutoStufe((s) => {
-        if (fps < 46 && s !== 'niedrig') return s === 'hoch' ? 'mittel' : 'niedrig';
-        a.fertig = true;
-        return s;
-      });
+      // Messzustand hier ändern, nicht im State-Updater: Der muss rein bleiben (StrictMode ruft ihn doppelt).
+      const s = autoStufeRef.current;
+      let neu = s;
+      if (fps < 46) {
+        a.gute = 0;
+        if (s !== 'niedrig') {
+          neu = s === 'hoch' ? 'mittel' : 'niedrig';
+          if (a.hochgestuft) a.rueckfaelle++;
+          a.hochgestuft = false;
+        }
+      } else if (fps >= 58 && s !== 'hoch') {
+        // Nach jedem Rückfall doppelt so lange warten, damit die Stufe nicht hin- und herspringt.
+        if (++a.gute >= 4 * 2 ** Math.min(a.rueckfaelle, 4)) {
+          neu = s === 'niedrig' ? 'mittel' : 'hoch';
+          a.gute = 0;
+          a.hochgestuft = true;
+        }
+      } else a.gute = 0;
+      if (neu !== s) {
+        autoStufeRef.current = neu;
+        a.anlauf = 0;
+        setAutoStufe(neu);
+      }
     },
     [qualitaet],
   );
   useEffect(() => {
-    autoMessung.current = { start: 0, bilder: 0, zeit: 0, fertig: false, ruck: 0 };
+    autoMessung.current = neueAutoMessung();
   }, [qualitaet]);
+  useEffect(() => {
+    // Zurück aus dem Hintergrund: Das erste Bild trägt die ganze Pause als dt — neu anlaufen lassen.
+    const sicht = () => {
+      const a = autoMessung.current;
+      a.anlauf = 0;
+      a.bilder = 0;
+      a.zeit = 0;
+    };
+    document.addEventListener('visibilitychange', sicht);
+    return () => document.removeEventListener('visibilitychange', sicht);
+  }, []);
   useEffect(() => {
     props.onQualitaet?.(stufe);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stufe]);
 
   // --- Auswahl per Strahl ---------------------------------------------------
+  /** Höchste Eckhöhe je Kartenstand: Oberkante der Weltbox für den Strahl, nicht bei jedem Zeigerereignis neu. */
+  const obenCache = useRef<{ welt: WeltDaten | null; version: number; oben: number }>({ welt: null, version: -1, oben: 0 });
+  const oben = useCallback((): number => {
+    const c = obenCache.current;
+    if (c.welt !== welt || c.version !== welt.version) {
+      c.welt = welt;
+      c.version = welt.version;
+      c.oben = hoechsteHoehe(welt);
+    }
+    return c.oben;
+  }, [welt]);
+
   const feldUnter = useCallback(
     (cx: number, cy: number): [number, number] | null => {
       const kamera = kameraRef.current;
@@ -177,22 +231,22 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       strahl.setFromCamera(ndc, kamera);
       const o = strahl.ray.origin;
       const d = strahl.ray.direction;
-      const p = strahlAufGelaende(welt, [o.x, o.y, o.z], [d.x, d.y, d.z]);
+      const p = strahlAufGelaende(welt, [o.x, o.y, o.z], [d.x, d.y, d.z], undefined, oben());
       if (!p) return null;
       const fx = Math.floor(p[0]);
       const fy = Math.floor(p[2]);
       if (fx < 0 || fy < 0 || fx >= welt.breite || fy >= welt.hoehe) return null;
       return [fx, fy];
     },
-    [welt],
+    [welt, oben],
   );
 
-  const gebaeudeHoehe = useRef<((art: string, groesse: number) => number) | null>(null);
+  const gebaeudeHuelle = useRef<((id: number) => THREE.Box3 | null) | null>(null);
 
   /**
    * Was liegt unter dem Finger? Erst die Gebäude (Hüllquader je Gebäude,
-   * so hoch wie das Modell), dann das Gelände. Wer aufs Dach tippt, trifft
-   * das Haus und nicht das Feld dahinter.
+   * so wie es gerade gezeichnet wird), dann das Gelände. Wer aufs Dach tippt,
+   * trifft das Haus und nicht das Feld dahinter.
    */
   const treffer = useCallback(
     (cx: number, cy: number): { feld: [number, number] | null; gebaeude: number | null } => {
@@ -204,20 +258,22 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       strahl.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), kamera);
       const o = strahl.ray.origin;
       const d = strahl.ray.direction;
-      const p = strahlAufGelaende(welt, [o.x, o.y, o.z], [d.x, d.y, d.z]);
+      const p = strahlAufGelaende(welt, [o.x, o.y, o.z], [d.x, d.y, d.z], undefined, oben());
       const bodenT = p ? Math.hypot(p[0] - o.x, p[1] - o.y, p[2] - o.z) : Infinity;
       let bestT = bodenT;
       let bestId: number | null = null;
       const kasten = new THREE.Box3();
       const hit = new THREE.Vector3();
-      const hoehe = gebaeudeHoehe.current;
+      const huelle = gebaeudeHuelle.current;
       for (const g of welt.gebaeude) {
-        const mx = g.x + g.groesse / 2;
-        const mz = g.y + g.groesse / 2;
-        const y0 = hoeheAn(welt, mx, mz);
-        const h = Math.max(0.3, hoehe ? hoehe(g.art, g.groesse) * Math.max(0.25, Math.min(1, g.bau)) : 0.8);
-        kasten.min.set(g.x + 0.05, y0 - 0.1, g.y + 0.05);
-        kasten.max.set(g.x + g.groesse - 0.05, y0 + h, g.y + g.groesse - 0.05);
+        const gezeichnet = huelle?.(g.id);
+        if (gezeichnet) kasten.copy(gezeichnet);
+        else {
+          // Nicht im letzten Bild (oder noch kein Bild): flacher Kasten über der Grundfläche.
+          const y0 = hoeheAn(welt, g.x + g.groesse / 2, g.y + g.groesse / 2);
+          kasten.min.set(g.x + 0.05, y0 - 0.1, g.y + 0.05);
+          kasten.max.set(g.x + g.groesse - 0.05, y0 + 0.8, g.y + g.groesse - 0.05);
+        }
         if (!strahl.ray.intersectBox(kasten, hit)) continue;
         const t = hit.distanceTo(o);
         if (t < bestT) {
@@ -234,7 +290,7 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       if (bestId === null && feld) bestId = gebaeudeAuf(welt, feld[0], feld[1]);
       return { feld, gebaeude: bestId };
     },
-    [welt],
+    [welt, oben],
   );
 
   const bodenpunkt = useCallback(
@@ -257,11 +313,23 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
   );
 
   // --- Gesten ---------------------------------------------------------------
-  const zeiger = useRef(new Map<number, { x: number; y: number; sx: number; sy: number; maus: boolean; knopf: number }>());
-  const bewegt = useRef(false);
-  const zieht = useRef(false);
-  /** Das letzte Feld beim Ziehen: Endet der Finger über dem Himmel, schließt der Zug dort ab. */
-  const zugFeld = useRef<[number, number] | null>(null);
+  const gesten = useRef(new Gesten());
+
+  /** Meldet, was die Gestenlogik entschieden hat (Zug, Abbruch, Tippen). */
+  const melde = (folge: Gestenfolge, cx: number, cy: number) => {
+    const p = propsRef.current;
+    if (folge.zugAbbruch) p.onZiehAbbruch?.();
+    if (folge.zugStart) p.onZiehen?.('start', folge.zugStart);
+    if (folge.zug) p.onZiehen?.('zug', folge.zug);
+    if (folge.zugEnde) p.onZiehen?.('ende', folge.zugEnde);
+    if (folge.tippen) {
+      const tr = treffer(cx, cy);
+      // Ein getroffenes Gebäude meldet sein eigenes Feld (Mitte), nicht das Gelände dahinter.
+      const geb = tr.gebaeude != null ? welt.gebaeude.find((g) => g.id === tr.gebaeude) : undefined;
+      const feld: [number, number] | null = geb ? [geb.x + Math.floor((geb.groesse - 1) / 2), geb.y + Math.floor((geb.groesse - 1) / 2)] : tr.feld;
+      if (feld) p.onTippen?.({ x: feld[0], y: feld[1], gebaeude: tr.gebaeude, maus: folge.tippen.maus });
+    }
+  };
 
   const beiRunter = (e: React.PointerEvent) => {
     // Wirft, wenn der Zeiger schon wieder weg ist (schnelles Tippen, Stift): Dann eben ohne Fang.
@@ -270,32 +338,25 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
     } catch {
       /* nichts */
     }
-    zeiger.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, maus: e.pointerType === 'mouse', knopf: e.button });
-    bewegt.current = false;
-    zieht.current = false;
-    if (zeiger.current.size === 1 && propsRef.current.ziehModus && e.button === 0) {
-      const f = feldUnter(e.clientX, e.clientY);
-      if (f) {
-        zieht.current = true;
-        zugFeld.current = f;
-        propsRef.current.onZiehen?.('start', f);
-      }
-    }
+    const folge = gesten.current.runter(e.pointerId, e.clientX, e.clientY, e.pointerType === 'mouse', e.button, !!propsRef.current.ziehModus, () => feldUnter(e.clientX, e.clientY));
+    melde(folge, e.clientX, e.clientY);
   };
 
   const beiBewegung = (e: React.PointerEvent) => {
-    const z = zeiger.current.get(e.pointerId);
+    const ge = gesten.current;
     const hoehe = flaeche.current?.clientHeight ?? 800;
-    if (!z) {
+    const schritt = ge.bewege(e.pointerId, e.clientX, e.clientY, () => feldUnter(e.clientX, e.clientY));
+    if (!schritt) {
       if (e.pointerType === 'mouse') propsRef.current.onZeiger?.(feldUnter(e.clientX, e.clientY));
       return;
     }
+    const { vorher: z, zeiger: jetzt } = schritt;
+    melde(schritt.folge, e.clientX, e.clientY);
     const dx = e.clientX - z.x;
     const dy = e.clientY - z.y;
-    if (Math.hypot(e.clientX - z.sx, e.clientY - z.sy) > 8) bewegt.current = true;
     const f = fuehrung.current;
-    if (zeiger.current.size === 2) {
-      const [a, b] = [...zeiger.current.entries()];
+    if (ge.zeiger.size === 2) {
+      const [a, b] = [...ge.zeiger.entries()];
       const anderer = a[0] === e.pointerId ? b[1] : a[1];
       const vorAbstand = Math.hypot(z.x - anderer.x, z.y - anderer.y);
       const nachAbstand = Math.hypot(e.clientX - anderer.x, e.clientY - anderer.y);
@@ -308,41 +369,24 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       if (dw < -Math.PI) dw += Math.PI * 2;
       f.drehe(-dw);
       f.verschiebe(dx / 2, dy / 2, hoehe);
-    } else if (zeiger.current.size === 1) {
-      if (zieht.current) {
-        const feld = feldUnter(e.clientX, e.clientY);
-        if (feld) {
-          zugFeld.current = feld;
-          propsRef.current.onZiehen?.('zug', feld);
-        }
-      } else if (z.maus && (z.knopf === 2 || e.shiftKey)) {
-        f.drehe(-dx * 0.008);
-      } else {
-        f.verschiebe(dx, dy, hoehe);
-      }
+    } else if (ge.zeiger.size === 1 && !ge.zieht) {
+      if (jetzt.maus && (jetzt.knopf === 2 || e.shiftKey)) f.drehe(-dx * 0.008);
+      else f.verschiebe(dx, dy, hoehe);
     }
-    z.x = e.clientX;
-    z.y = e.clientY;
   };
 
+  /** Nur reguläres Loslassen übernimmt einen Zug oder tippt. */
   const beiHoch = (e: React.PointerEvent) => {
-    const z = zeiger.current.get(e.pointerId);
-    zeiger.current.delete(e.pointerId);
-    if (!z || zeiger.current.size > 0) return;
-    if (zieht.current) {
-      const feld = feldUnter(e.clientX, e.clientY) ?? zugFeld.current;
-      if (feld) propsRef.current.onZiehen?.('ende', feld);
-      zieht.current = false;
-      zugFeld.current = null;
-      if (bewegt.current) return;
-    }
-    if (!bewegt.current && z.knopf === 0) {
-      const tr = treffer(e.clientX, e.clientY);
-      // Ein getroffenes Gebäude meldet sein eigenes Feld (Mitte), nicht das Gelände dahinter.
-      const geb = tr.gebaeude != null ? welt.gebaeude.find((g) => g.id === tr.gebaeude) : undefined;
-      const feld: [number, number] | null = geb ? [geb.x + Math.floor((geb.groesse - 1) / 2), geb.y + Math.floor((geb.groesse - 1) / 2)] : tr.feld;
-      if (feld) propsRef.current.onTippen?.({ x: feld[0], y: feld[1], gebaeude: tr.gebaeude, maus: z.maus });
-    }
+    melde(
+      gesten.current.hoch(e.pointerId, () => feldUnter(e.clientX, e.clientY)),
+      e.clientX,
+      e.clientY,
+    );
+  };
+
+  /** `pointercancel` und verlorener Fang: Zug verwerfen, nichts bauen, nicht tippen. */
+  const beiAbbruch = (e: React.PointerEvent) => {
+    melde(gesten.current.abbruch(e.pointerId), e.clientX, e.clientY);
   };
 
   const beiRad = (e: React.WheelEvent) => {
@@ -395,9 +439,11 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       onPointerDown={beiRunter}
       onPointerMove={beiBewegung}
       onPointerUp={beiHoch}
-      onPointerCancel={beiHoch}
+      onPointerCancel={beiAbbruch}
+      // Kommt auch nach jedem `pointerup` — dann ist der Zeiger schon weg, und es passiert nichts.
+      onLostPointerCapture={beiAbbruch}
       onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse' && !zeiger.current.size) propsRef.current.onZeiger?.(null);
+        if (e.pointerType === 'mouse' && !gesten.current.zeiger.size) propsRef.current.onZeiger?.(null);
       }}
       onWheel={beiRad}
       onContextMenu={(e) => e.preventDefault()}
@@ -421,7 +467,7 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
           kameraRef={kameraRef}
           messung={messung}
           meldeBild={meldeBild}
-          gebaeudeHoehe={gebaeudeHoehe}
+          gebaeudeHuelle={gebaeudeHuelle}
         />
       </Canvas>
       {messanzeige && (
@@ -474,9 +520,9 @@ function Szene({
   kameraRef,
   messung,
   meldeBild,
-  gebaeudeHoehe,
+  gebaeudeHuelle,
 }: {
-  gebaeudeHoehe: React.MutableRefObject<((art: string, groesse: number) => number) | null>;
+  gebaeudeHuelle: React.MutableRefObject<((id: number) => THREE.Box3 | null) | null>;
   welt: WeltDaten;
   stufe: Qualitaet;
   propsRef: React.MutableRefObject<BuehnenProps>;
@@ -493,11 +539,15 @@ function Szene({
   const karte = useRef({ version: -1, hoehen: new Float32Array(0) });
   const ziel = useRef(new THREE.Vector3());
   const pm = useRef(new THREE.Matrix4());
+  /** Zählt hoch, wenn sich die Kartengröße im selben Weltobjekt ändert: Dann baut der Effekt alles neu. */
+  const [neubau, setNeubau] = useState(0);
 
   // Teile einmal je Welt aufbauen (im Effekt, damit StrictMode sauber abbaut).
   useEffect(() => {
     const g = erzeugeGemeinsam();
     const himmel = new Himmel(g);
+    // Ein Neuaufbau bei gleicher Stufe löst den Qualitätseffekt unten nicht aus: Stufe gleich mitgeben.
+    himmel.setzeQualitaet(stufe);
     const boden = new Boden(welt, g, stufe);
     const wasser = new Wasser(welt, g);
     const vegetation = new Vegetation(welt, g);
@@ -511,10 +561,11 @@ function Szene({
     scene.fog = himmel.nebel;
     scene.background = null;
     markierung.modellFuer = (art) => gebaeude.modellFuer(art);
-    gebaeudeHoehe.current = (art, groesse) => {
-      const m = gebaeude.modellFuer(art);
-      return m.hoehe * (groesse / m.groesse);
-    };
+    gebaeudeHuelle.current = (id) => gebaeude.huelle(id);
+    // Höhenabgleich auf den Stand dieser Welt setzen, aus dem die Teile eben gebaut wurden. Blieb die
+    // Kopie der vorigen Welt stehen (gleiche Version, gleiche Größe), übersah der Vergleich Änderungen.
+    karte.current = { version: welt.version, hoehen: welt.hoehen.slice() };
+    if (welt.aenderungen !== undefined) welt.aenderungen = [];
     teile.current = { g, himmel, boden, wasser, vegetation, gebaeude, leben, schiffe, wetter, markierung, alle };
     // Zum Nachmessen in der Entwicklung (Konsole): window.__brosiedlerBuehne
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__brosiedlerBuehne = { teile: teile.current, gl, scene, camera };
@@ -525,10 +576,11 @@ function Szene({
       }
       scene.fog = null;
       teile.current = null;
+      gebaeudeHuelle.current = null;
     };
     // Die Stufe wird unten nachgezogen; neu aufbauen nur bei neuer Welt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [welt, scene]);
+  }, [welt, scene, neubau]);
 
   // Qualität: Schatten, Beulen, Nachbearbeitung.
   useEffect(() => {
@@ -567,11 +619,14 @@ function Szene({
     // Karte geändert? Dann nur die betroffenen Teile neu (siehe WeltDaten.aenderungen).
     if (w.version !== karte.current.version) {
       const k = karte.current;
-      const ersteMal = k.version === -1 || k.hoehen.length !== w.hoehen.length;
       k.version = w.version;
-      if (ersteMal) {
-        k.hoehen = w.hoehen.slice();
-        if (w.aenderungen !== undefined) w.aenderungen = [];
+      if (k.hoehen.length !== w.hoehen.length) {
+        // Andere Kartengröße im selben Weltobjekt: Alle Teile neu aufbauen (Wassergitter, Kacheln,
+        // Weltgröße im Shader hängen an den Maßen); der Aufbau setzt auch den Abgleich neu. Vorher
+        // wurde hier nur die Kopie getauscht, und die Teile blieben auf der alten Karte stehen.
+        fuehrung.current.breite = w.breite;
+        fuehrung.current.hoehe = w.hoehe;
+        setNeubau((n) => n + 1);
       } else {
         const liste = Array.isArray(w.aenderungen) ? w.aenderungen : null;
         // Auch ein abgeholtes „alles neu“ (null) zurücksetzen: Sonst bliebe es stehen, und
@@ -585,6 +640,9 @@ function Szene({
     fuehrung.current.anwenden(kamera, dt, (x, z) => hoeheAn(w, x, z));
     pm.current.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse);
     frustum.current.setFromProjectionMatrix(pm.current);
+    // Leicht weiten (siehe `Bild.frustum`): Was knapp außerhalb steht, wirft seinen Schatten ins Bild.
+    // Ohne den Rand fielen Gebäude und Bäume am Bildrand aus dem Instanzpuffer und ihr Schatten mit.
+    for (const ebene of frustum.current.planes) ebene.constant += SCHATTEN_RAND;
     const gl0 = fuehrung.current.glatt;
     const bild: Bild = {
       zeit: uhr.current.zeit,

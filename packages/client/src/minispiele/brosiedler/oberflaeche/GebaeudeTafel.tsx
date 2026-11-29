@@ -168,9 +168,12 @@ function HausTeil({ g, sicht, lager, onBefehl }: { g: GebaeudeSicht; sicht: Sich
             <p className={stil.warnung}>{tf('brosiedler.tafel.versorgungKnapp', { ist: prozent(h.versorgung), soll: prozent(WERTE.aufstieg.versorgungsschwelle) })}</p>
           )}
           <p className={stil.leise}>{h.wartetAufPlatz ? t('brosiedler.tafel.wartetPlatz') : t('brosiedler.tafel.aufstiegErklaerung')}</p>
-          {h.aufstiegKosten && Object.keys(h.aufstiegKosten).length > 0 && (
+          {h.aufstiegKosten && (Object.keys(h.aufstiegKosten).length > 0 || h.aufstiegTaler > 0) && (
             <div className={stil.kostenZeile}>
               <small>{t('brosiedler.tafel.aufstiegKosten')}</small>
+              {h.aufstiegTaler > 0 && (
+                <span data-fehlt={sicht.eigen.taler < h.aufstiegTaler || undefined}>{taler(h.aufstiegTaler)}</span>
+              )}
               {BAUSTOFFE.filter((b) => (h.aufstiegKosten![b] ?? 0) > 0).map((b) => (
                 <span key={b} data-fehlt={!lager || lager[b] < (h.aufstiegKosten![b] ?? 0) || undefined}>
                   <WarenSymbol ware={b} groesse={16} nackt /> {h.aufstiegKosten![b]}

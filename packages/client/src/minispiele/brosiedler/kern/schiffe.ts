@@ -213,6 +213,8 @@ function ankommen(stand: Spielstand, s: Schiff): void {
   const idx = s.halt % route.halte.length;
   const h = route.halte[idx];
   if (stand.inseln[h.insel].besitzer === s.besitzer) bedieneHalt(stand, s, idx);
+  // Online gefahren: Ein offline angefangener Umlauf zählt nicht mehr dazu.
+  delete s.nachUmlauf;
   s.halt = (idx + 1) % route.halte.length;
   s.zustand = 'laedt';
   s.warten = WERTE.liegezeit;
@@ -428,7 +430,10 @@ function naechsterFeind(stand: Spielstand, besitzer: number, x: number, y: numbe
   return best;
 }
 
-function angriffTakt(stand: Spielstand, s: Schiff, getroffen: Set<number>): void {
+/** Je Kontor-Id: Treffer dieses Taktes je angreifendem Spieler. */
+type Treffer = Map<number, Map<number, number>>;
+
+function angriffTakt(stand: Spielstand, s: Schiff, treffer: Treffer): void {
   const ziel = gebaeudeMit(stand, s.angriff);
   if (!ziel || ziel.art !== 'kontor' || ziel.besitzer === s.besitzer || ziel.besitzer < 0) {
     s.angriff = -1;
@@ -439,9 +444,14 @@ function angriffTakt(stand: Spielstand, s: Schiff, getroffen: Set<number>): void
     s.weg = [];
     s.zustand = 'liegt';
     if (ziel.beschuss === 0) melde(stand, ziel.besitzer, 'kontor_beschossen', { insel: ziel.insel, schiff: s.id });
-    ziel.beschuss += 1;
-    getroffen.add(ziel.id);
-    if (ziel.beschuss >= WERTE.kampf.kontorWiderstand) erobere(stand, ziel.insel, s.besitzer);
+    // Nur zählen, noch nicht erobern: Eine Eroberung mitten in der
+    // Schiffsschleife löschte die Ziele später verarbeiteter Schiffe und
+    // drehte die Wachtürme um, bevor sie feuern — und bei zwei Angreifern
+    // entschied der Platz in der Schiffsliste. Verbucht wird nach dem Takt.
+    ziel.beschuss = Math.min(WERTE.kampf.kontorWiderstand, ziel.beschuss + 1);
+    const jeAngreifer = treffer.get(ziel.id) ?? new Map<number, number>();
+    jeAngreifer.set(s.besitzer, (jeAngreifer.get(s.besitzer) ?? 0) + 1);
+    treffer.set(ziel.id, jeAngreifer);
     return;
   }
   if (s.zustand !== 'faehrt' || s.ziel !== ziel.hafen) {
@@ -585,9 +595,37 @@ export function schiffsUnterhalt(stand: Spielstand): number[] {
   return r;
 }
 
+/**
+ * Fällige Eroberungen nach dem Takt, mit dem Besitz vom Taktbeginn
+ * gerechnet. Sieger ist, wer das Kontor in diesem Takt am häufigsten traf,
+ * bei Gleichstand die kleinere Spieler-Id — fest, nicht nach Listenplatz.
+ * Bots halten zwischen zwei Eroberungen `botAbstand` ein, auch wenn zwei
+ * Angriffe zugleich liefen: Das Kontor bleibt dann sturmreif liegen.
+ */
+function verbucheEroberungen(stand: Spielstand, treffer: Treffer): void {
+  const widerstand = WERTE.kampf.kontorWiderstand;
+  for (const [kontorId, jeAngreifer] of [...treffer].sort((x, y) => x[0] - y[0])) {
+    const ziel = gebaeudeMit(stand, kontorId);
+    if (!ziel || ziel.besitzer < 0 || ziel.beschuss < widerstand) continue;
+    let sieger = -1;
+    let meiste = 0;
+    for (const [sp, zahl] of [...jeAngreifer].sort((x, y) => x[0] - y[0])) {
+      if (zahl > meiste) {
+        meiste = zahl;
+        sieger = sp;
+      }
+    }
+    if (sieger < 0 || sieger === ziel.besitzer || !stand.spieler[sieger]) continue;
+    const bot = !!stand.spieler[sieger].bot;
+    if (bot && stand.takt - (stand.letzteBotEroberung ?? -Infinity) < WERTE.kampf.botAbstand) continue;
+    erobere(stand, ziel.insel, sieger);
+    if (bot) stand.letzteBotEroberung = stand.takt;
+  }
+}
+
 export function schiffeTakt(stand: Spielstand): void {
   werftTakt(stand);
-  const getroffen = new Set<number>();
+  const getroffen: Treffer = new Map();
   for (const s of stand.schiffe) {
     if (s.art === 'piratenschiff') continue;
     if (s.art === 'haendlerschiff') {
@@ -611,6 +649,7 @@ export function schiffeTakt(stand: Spielstand): void {
       if (g.art === 'kontor' && g.beschuss > 0 && !getroffen.has(g.id)) g.beschuss = Math.max(0, g.beschuss - WERTE.kampf.erholung);
     }
   }
+  verbucheEroberungen(stand, getroffen);
 }
 
 export function pruefeAngriff(stand: Spielstand, spieler: number, s: Schiff, zielId: number): Grund | null {

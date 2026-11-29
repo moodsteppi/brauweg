@@ -7,10 +7,10 @@
  * Kennungen (`GRUENDE` im Katalog), die Oberfläche übersetzt sie.
  */
 
-import { GEBAEUDE, SCHIFFE, STUFEN, WAREN, WASSER } from './katalog';
+import { SCHIFFE, STUFEN, WAREN, WASSER, istGebaeudeId } from './katalog';
 import { gebaeudeMit, sicher } from './abgeleitet';
 import { abreissen, bauen, bezahle, kannBezahlen, stilllegen, strasse, strasseEntfernen } from './bauen';
-import { handel, pruefeAngriff, pruefeRoute, schiffMit, setzeKurs } from './schiffe';
+import { feldVon, handel, pruefeAngriff, pruefeRoute, schiffMit, setzeKurs, weg } from './schiffe';
 import { aufforsten } from './wald';
 import type { Befehl, Ergebnis, Spielstand } from './typen';
 
@@ -22,7 +22,9 @@ export function befehl(stand: Spielstand, spieler: number, b: Befehl): Ergebnis 
   sicher(stand);
   switch (b.art) {
     case 'bauen':
-      if (!(b.gebaeude in GEBAEUDE)) return { ok: false, grund: 'unbekanntes_gebaeude' };
+      // `in` ließe geerbte Namen wie „constructor“ durch, und der Bau scheiterte
+      // dann mit einem falschen Grund statt mit „unbekanntes Gebäude“.
+      if (!istGebaeudeId(b.gebaeude)) return { ok: false, grund: 'unbekanntes_gebaeude' };
       return bauen(stand, spieler, b.gebaeude, b.x, b.y, b.drehung ?? 0);
     case 'abreissen':
       return abreissen(stand, spieler, b.id);
@@ -43,7 +45,7 @@ export function befehl(stand: Spielstand, spieler: number, b: Befehl): Ergebnis 
       if (!werft || werft.art !== 'werft') return { ok: false, grund: 'keine_werft' };
       if (werft.besitzer !== spieler) return { ok: false, grund: 'nicht_eigen' };
       if (werft.bau) return { ok: false, grund: 'werft_belegt' };
-      const def = SCHIFFE[b.schiff];
+      const def = typeof b.schiff === 'string' && Object.hasOwn(SCHIFFE, b.schiff) ? SCHIFFE[b.schiff] : undefined;
       if (!def || !def.baubar) return { ok: false, grund: 'ungueltig' };
       if (def.kampf && !stand.einstellungen.kampf) return { ok: false, grund: 'kampf_aus' };
       if (STUFEN.indexOf(def.stufe) > stand.spieler[spieler].hoechsteStufe) return { ok: false, grund: 'stufe_fehlt' };
@@ -97,9 +99,12 @@ export function befehl(stand: Spielstand, spieler: number, b: Befehl): Ergebnis 
       if (!ganz(b.x) || !ganz(b.y) || b.x < 0 || b.y < 0 || b.x >= k.breite || b.y >= k.hoehe) return { ok: false, grund: 'ausserhalb' };
       const ziel = b.y * k.breite + b.x;
       if (k.boden[ziel] !== WASSER) return { ok: false, grund: 'kein_wasser' };
+      // Erst den Weg suchen, dann umstellen: Ein abgelehnter Befehl darf
+      // Route und Angriff nicht schon gelöscht haben (Kopf dieser Datei).
+      if (!weg(stand, feldVon(stand, s), ziel)) return { ok: false, grund: 'kein_wasser' };
       s.route = null;
       s.angriff = -1;
-      if (!setzeKurs(stand, s, ziel)) return { ok: false, grund: 'kein_wasser' };
+      setzeKurs(stand, s, ziel);
       s.ziel = ziel;
       return { ok: true };
     }

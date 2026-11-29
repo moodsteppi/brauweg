@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { hoeheAn } from './gelaende';
-import { Instanzen, hash01, kugelSichtbar, schreibeMatrix } from './instanzen';
+import { Instanzen, entsorgeStoff, entsorgeSzene, hash01, kugelSichtbar, schreibeMatrix } from './instanzen';
 import { polstereTextur } from './polster';
 import { baustelleModell, ersatzModell, geruestModell, standardGroesse, type Modell } from './modelle';
 import { GLSL_GEMEINSAM, patche, schattenStoff, type Gemeinsam } from './shader';
@@ -69,7 +69,7 @@ ${BAU_VERWERFEN}
 #ifdef BAUSTELLE
 if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.45, 0.33, 0.22);
 // Die frisch gesetzte Lage ist heller (Mörtel, neues Holz).
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + 0.03, smoothstep(0.05, 0.0, abs(vLokalY - vExtra.x * uHoehe)));
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + 0.03, 1.0 - smoothstep(0.0, 0.05, abs(vLokalY - vExtra.x * uHoehe)));
 #endif
 // Fensterglas am Tag: dunkel mit Himmelsschimmer.
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb + vec3(0.06, 0.09, 0.12), vGlanz * (1.0 - uNacht) * 0.6);
@@ -108,7 +108,11 @@ interface ArtDaten {
   zahlBau: number;
   zahlGlb: number;
   zahlGlbBau: number;
+  /** Alle Stoffe dieser Art, auch die Tiefenstoffe der Baustellen — `entsorge` gibt sie frei. */
   stoffe: THREE.Material[];
+  /** Hüllquader der Modelle in Modellkoordinaten (fürs Antippen, siehe `huelle`). */
+  ersatzKasten: THREE.Box3;
+  glbKasten: THREE.Box3 | null;
 }
 
 /** Ab hier zeigt die Bühne das Ersatzmodell statt des echten (Detailstufe). */
@@ -156,7 +160,8 @@ void main() {
   vec2 d = vUv - 0.5;
   float r = length(d) * 2.0;
   float n = texture(uRausch, vUv * 0.3 + vSaat).g;
-  float a = smoothstep(1.0, 0.25, r + (n - 0.5) * 0.5) * vAlpha;
+  // Absteigend als 1 − smoothstep: Mit edge0 ≥ edge1 ist smoothstep in GLSL undefiniert (je Treiber anders).
+  float a = (1.0 - smoothstep(0.25, 1.0, r + (n - 0.5) * 0.5)) * vAlpha;
   if (a < 0.01) discard;
   gl_FragColor = vec4(uFarbe * vHell, a);
   #include <tonemapping_fragment>
@@ -210,6 +215,17 @@ export class Gebaeude implements Teil {
   private rauchLicht = new THREE.Color(0.86, 0.86, 0.84);
   private m = new Float32Array(16);
   private holzStoff: THREE.MeshStandardMaterial;
+  /** Nach `entsorge` angekommene Modelle werden sofort wieder freigegeben statt angehängt. */
+  private entsorgt = false;
+  /**
+   * Hüllquader je sichtbarem Gebäude, so wie es im letzten Bild gezeichnet wurde
+   * (Modellwahl, Streckung, Drehung, Baufortschritt). Das Antippen nimmt genau diese:
+   * Vorher rechnete es nach dem Laden mit der GLB-Höhe, während noch das Ersatzhaus stand,
+   * und schnitt alles außerhalb der Grundfläche ab (Kontorsteg).
+   */
+  private huellen = new Map<number, { kasten: THREE.Box3; bild: number }>();
+  private bildNr = 0;
+  private matrix = new THREE.Matrix4();
 
   constructor(g: Gemeinsam) {
     this.g = g;
@@ -291,8 +307,25 @@ export class Gebaeude implements Teil {
       t.mesh.receiveShadow = true;
       this.objekt.add(t.mesh);
     }
-    ersatzBau.mesh.customDepthMaterial = this.tiefeFuer(ersatz.hoehe);
-    d = { ersatz, ersatzFertig, ersatzBau, glb: null, glbHoehe: 1, glbSkala: 1, laedt: false, zahlFertig: 0, zahlBau: 0, zahlGlb: 0, zahlGlbBau: 0, stoffe: [fertigStoff, bauStoff] };
+    const tiefe = this.tiefeFuer(ersatz.hoehe);
+    ersatzBau.mesh.customDepthMaterial = tiefe;
+    if (!ersatz.geometrie.boundingBox) ersatz.geometrie.computeBoundingBox();
+    d = {
+      ersatz,
+      ersatzFertig,
+      ersatzBau,
+      glb: null,
+      glbHoehe: 1,
+      glbSkala: 1,
+      laedt: false,
+      zahlFertig: 0,
+      zahlBau: 0,
+      zahlGlb: 0,
+      zahlGlbBau: 0,
+      stoffe: [fertigStoff, bauStoff, tiefe],
+      ersatzKasten: ersatz.geometrie.boundingBox!.clone(),
+      glbKasten: null,
+    };
     this.arten.set(art, d);
     this.ladeModell(art, d);
     return d;
@@ -305,6 +338,10 @@ export class Gebaeude implements Teil {
     this.lader.load(
       `/brosiedler/modelle/${art}.glb`,
       (gltf) => {
+        if (this.entsorgt) {
+          entsorgeSzene(gltf.scene);
+          return;
+        }
         gltf.scene.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(gltf.scene);
         const groesse = box.getSize(new THREE.Vector3());
@@ -315,11 +352,14 @@ export class Gebaeude implements Teil {
         const anpassen = new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-mitte.x, -box.min.y, -mitte.z));
         const toepfe: { fertig: Instanzen; bau: Instanzen }[] = [];
         const hoehe = groesse.y * s;
+        const kasten = new THREE.Box3();
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;
           const geo = mesh.geometry.clone();
           geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(anpassen, mesh.matrixWorld));
+          geo.computeBoundingBox();
+          kasten.union(geo.boundingBox!);
           const basis = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
           // Atlas polstern, damit die Mipmaps keinen Hintergrund in die Farbinseln mischen.
           if (basis.map) {
@@ -338,13 +378,15 @@ export class Gebaeude implements Teil {
             t.mesh.receiveShadow = true;
             this.objekt.add(t.mesh);
           }
-          bau.mesh.customDepthMaterial = this.tiefeFuer(hoehe);
-          d.stoffe.push(fertigStoff, bauStoff);
+          const tiefe = this.tiefeFuer(hoehe);
+          bau.mesh.customDepthMaterial = tiefe;
+          d.stoffe.push(fertigStoff, bauStoff, tiefe);
           toepfe.push({ fertig, bau });
         });
         if (toepfe.length) {
           d.glb = toepfe;
           d.glbHoehe = hoehe;
+          d.glbKasten = kasten;
         }
       },
       undefined,
@@ -363,7 +405,33 @@ export class Gebaeude implements Teil {
     return { geometrien: [d.ersatz.geometrie], groesse: d.ersatz.groesse, hoehe: d.ersatz.hoehe };
   }
 
-  /** Laternen entlang der Straßen: an jeder dritten Pflasterkreuzung bzw. in festen Abständen. */
+  /** Hüllquader eines Gebäudes, wie es im letzten Bild gezeichnet wurde; null, wenn es nicht im Bild war. */
+  huelle(id: number): THREE.Box3 | null {
+    const h = this.huellen.get(id);
+    return h && h.bild === this.bildNr ? h.kasten : null;
+  }
+
+  /** Merkt den Hüllquader zur Matrix, die gerade in `this.m` steht (siehe `huellen`). */
+  private merkeHuelle(geb: BuehnenGebaeude, modell: THREE.Box3, cy: number, bau: number, schnitt: number, geruestHoehe: number): void {
+    let h = this.huellen.get(geb.id);
+    if (!h) this.huellen.set(geb.id, (h = { kasten: new THREE.Box3(), bild: 0 }));
+    h.bild = this.bildNr;
+    const k = h.kasten.copy(modell).applyMatrix4(this.matrix.fromArray(this.m));
+    if (bau < 1) {
+      // Sichtbar ist nur, was unter der Schnittkante liegt (BAU_VERWERFEN), dazu Gerüst und Bauplatz.
+      k.max.y = Math.min(k.max.y, cy + Math.max(geruestHoehe, schnitt));
+      const r = geb.groesse * 0.475;
+      const cx = geb.x + geb.groesse / 2;
+      const cz = geb.y + geb.groesse / 2;
+      k.min.x = Math.min(k.min.x, cx - r);
+      k.min.z = Math.min(k.min.z, cz - r);
+      k.max.x = Math.max(k.max.x, cx + r);
+      k.max.z = Math.max(k.max.z, cz + r);
+    }
+    k.min.y = Math.min(k.min.y, cy - 0.1);
+    k.max.y = Math.max(k.max.y, cy + 0.3);
+  }
+
   /** Rauch ist grau-weiß und nimmt Himmel und Sonne an: abends rosig, nachts dunkel. */
   setzeRauchLicht(l: { sonneFarbe: THREE.Color; horizont: THREE.Color; hell: number }): void {
     this.rauchLicht
@@ -405,6 +473,9 @@ export class Gebaeude implements Teil {
 
   aktualisiere(b: Bild): void {
     const w = b.welt;
+    this.bildNr++;
+    // Abgerissene Gebäude nicht ewig mitschleppen.
+    if (this.huellen.size > w.gebaeude.length * 2 + 64) this.huellen.clear();
     if (this.laternenNeu) this.baueLaternen(w);
     for (const d of this.arten.values()) {
       d.zahlFertig = 0;
@@ -440,14 +511,16 @@ export class Gebaeude implements Teil {
       const saat = hash01(geb.id, 17);
       const besitzer = geb.besitzer === 0 ? 0 : 1;
       const aktiv = geb.aktiv ? 1 : 0;
+      const hoeheLokal = echt ? d.glbHoehe : d.ersatz.hoehe;
+      const geruestHoehe = Math.max(0.25, Math.min(1, bau + 0.3)) * hoeheLokal * skala * 0.95;
+      this.merkeHuelle(geb, echt ? d.glbKasten! : d.ersatzKasten, cy, bau, bau * hoeheLokal * 1.03 * skala * streckY, geruestHoehe);
       if (bau < 1) {
         if (echt) {
           for (const t of d.glb!) t.bau.setze(d.zahlGlbBau, this.m, 0, bau, saat, aktiv, besitzer);
           d.zahlGlbBau++;
         } else if (d.ersatzBau.setze(d.zahlBau, this.m, 0, bau, saat, aktiv, besitzer)) d.zahlBau++;
         // Gerüst etwas größer als die Grundfläche, so hoch wie der Bau gerade ist (+ ein Stück).
-        const hoehe = (echt ? d.glbHoehe : d.ersatz.hoehe) * skala;
-        schreibeMatrix(this.m, 0, cx, cy, cz, dreh, n * 0.86, Math.max(0.25, Math.min(1, bau + 0.3)) * hoehe * 0.95);
+        schreibeMatrix(this.m, 0, cx, cy, cz, dreh, n * 0.86, geruestHoehe);
         if (this.gerueste.setze(nG, this.m, 0, 0, 0, 0, 0)) nG++;
         schreibeMatrix(this.m, 0, cx, cy + 0.005, cz, dreh, n * 0.95);
         if (this.baustellen.setze(nS, this.m, 0, 0, 0, 0, 0)) nS++;
@@ -509,6 +582,9 @@ export class Gebaeude implements Teil {
   }
 
   entsorge(): void {
+    this.entsorgt = true;
+    // Die GLB-Stoffe einer Art sind Klone desselben Grundstoffs und teilen ihre Texturen: jede nur einmal.
+    const gesehen = new Set<unknown>();
     for (const d of this.arten.values()) {
       d.ersatzFertig.entsorge();
       d.ersatzBau.entsorge();
@@ -516,16 +592,15 @@ export class Gebaeude implements Teil {
       if (d.glb) for (const t of d.glb) {
         t.fertig.entsorge();
         t.bau.entsorge();
-        t.fertig.mesh.geometry.dispose();
       }
-      for (const s of d.stoffe) s.dispose();
+      for (const s of d.stoffe) entsorgeStoff(s, gesehen);
     }
     for (const t of [this.gerueste, this.baustellen, this.rauch, this.glut, this.laternen]) {
       t.entsorge();
-      t.mesh.geometry.dispose();
-      (t.mesh.material as THREE.Material).dispose();
+      // Gerüst und Bauplatz teilen sich den Holzstoff; `gesehen` gibt ihn nur einmal frei.
+      entsorgeStoff(t.mesh.material as THREE.Material, gesehen);
     }
-    this.holzStoff.dispose();
+    this.huellen.clear();
   }
 }
 

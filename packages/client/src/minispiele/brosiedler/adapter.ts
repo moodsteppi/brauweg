@@ -23,13 +23,13 @@
  * ein Feld springt, sieht nach Ruckeln aus, nicht nach Segeln.
  */
 
-import { GEBAEUDE, SCHIFFE, type Klima, type Sicht } from './kern';
+import { GEBAEUDE, SCHIFFE, type Kartenstand, type Klima, type Sicht } from './kern';
 import { BAUM, BODEN, STRASSE, eckhoehenAusFeldern, type BuehnenGebaeude, type BuehnenSchiff, type WeltDaten } from './buehne/welt';
 
 /** Höhe der flachen Wiese — dieselbe wie in der Testwelt der Bühne, damit Gebäude dort wie dort stehen. */
 export const EBENE = Math.fround(0.42);
 const STRAND_HOEHE = Math.fround(0.2);
-const HUEGEL_HOEHE = 1.1;
+const HUEGEL_HOEHE = Math.fround(1.1);
 const BERG_GRUND = 1.8;
 const BERG_STUFE = 1.05;
 /** So tief fällt der Meeresgrund je Feld Abstand zur Küste, bis höchstens `MEER_TIEF`. */
@@ -41,7 +41,27 @@ export const BAUZEIT_ANZEIGE = 6;
 
 /** Was der Adapter aus der Sicht braucht — schmal, damit Proben ihn ohne ganzen Spielstand füttern können. */
 export type AdapterSicht = Pick<Sicht, 'takt' | 'karte' | 'kartenVersion' | 'gebaeudeVersion' | 'inseln' | 'gebaeude' | 'schiffe'> &
-  Partial<Pick<Sicht, 'kartenAenderungen'>>;
+  Partial<Pick<Sicht, 'kartenAenderungen' | 'kartenKennung'>>;
+
+/**
+ * Höhe eines Landfeldes (Wasser: siehe `grundhoehenFuer`). Dieselbe Funktion
+ * für das Gelände, die Plateaus unter Gebäuden und die Bauvorschau — vorher
+ * zählte ein Bergfeld beim Plateau als Wiese, und ein Gebäude darauf drückte
+ * die Berghöhen seiner Grundfläche zu einer künstlichen Senke herunter.
+ * In Float32 gerundet, wie `welt.hoehen` speichert (siehe `baueTeile`).
+ */
+export function feldhoehe(boden: number, stufe = 0): number {
+  switch (boden) {
+    case BODEN.strand:
+      return STRAND_HOEHE;
+    case BODEN.wiese:
+      return EBENE;
+    case BODEN.huegel:
+      return HUEGEL_HOEHE;
+    default:
+      return Math.fround(BERG_GRUND + stufe * BERG_STUFE);
+  }
+}
 
 function hash(i: number): number {
   let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
@@ -122,6 +142,8 @@ interface Grundflaeche {
 export class Weltadapter {
   readonly welt: WeltDaten;
   private kartenVersion = -1;
+  /** Aufbau des Standes, zu dem `kartenVersion` gehört (-1 = unbekannt). */
+  private kartenKennung = -1;
   private gebaeudeVersion = -1;
   private abstand: Uint8Array | null = null;
   private grundhoehen: Float32Array | null = null;
@@ -160,15 +182,21 @@ export class Weltadapter {
    * in `kartenAenderungen` nur die Felder seither, und der Adapter rechnet
    * nur diese nach. `undefined` vor dem ersten Mal: alles lesen.
    */
-  get kartenStand(): number | undefined {
-    return this.kartenVersion < 0 ? undefined : this.kartenVersion;
+  get kartenStand(): Kartenstand | undefined {
+    if (this.kartenVersion < 0) return undefined;
+    // Mit Kennung: Nach einem Standwechsel liefert der Kern dann „alles neu“
+    // statt einer leeren Liste zu einer zufällig gleichen Versionsnummer.
+    return this.kartenKennung >= 0 ? { kennung: this.kartenKennung, version: this.kartenVersion } : this.kartenVersion;
   }
 
   /** Nach jedem Takt und jedem Befehl: die neue Sicht übernehmen. */
   aktualisiere(s: AdapterSicht): void {
     const k = s.karte;
     if (k.breite !== this.welt.breite || k.hoehe !== this.welt.hoehe) throw new Error('brosiedler: Kartengröße passt nicht zum Adapter');
-    const erste = this.ersteAktualisierung;
+    // Ein anderer Stand (geladen, gewechselt) kann zufällig dieselben
+    // Versionsnummern tragen; dann gilt nichts Gemerktes mehr.
+    const fremderStand = s.kartenKennung !== undefined && this.kartenKennung >= 0 && s.kartenKennung !== this.kartenKennung;
+    const erste = this.ersteAktualisierung || fremderStand;
     // `null` = alles neu; sonst die Felder, die sich geändert haben können.
     let felder: Set<number> | null = erste ? null : new Set<number>();
     if (s.gebaeudeVersion !== this.gebaeudeVersion || erste) {
@@ -187,6 +215,7 @@ export class Weltadapter {
     if (felder === null) this.baueAlles(s);
     else if (felder.size) this.baueTeile(s, felder);
     this.kartenVersion = s.kartenVersion;
+    this.kartenKennung = s.kartenKennung ?? -1;
     this.gebaeudeVersion = s.gebaeudeVersion;
     this.uebernimmSchiffe(s);
     this.takt = s.takt;
@@ -302,14 +331,8 @@ export class Weltadapter {
       switch (k.boden[i]) {
         case BODEN.wasser:
           return Math.max(MEER_TIEF, MEER_FLACH - (abstand[i] - 1) * MEER_ABFALL);
-        case BODEN.strand:
-          return STRAND_HOEHE;
-        case BODEN.wiese:
-          return EBENE;
-        case BODEN.huegel:
-          return HUEGEL_HOEHE;
         default:
-          return BERG_GRUND + k.stufe[i] * BERG_STUFE;
+          return feldhoehe(k.boden[i], k.stufe[i]);
       }
     });
     return this.grundhoehen;
@@ -333,8 +356,8 @@ export class Weltadapter {
           const y = g.y + dy;
           if (x < 0 || y < 0 || x >= B || y >= k.hoehe) continue;
           const i = y * B + x;
-          const fb = k.boden[i];
-          h = Math.max(h, fb === BODEN.strand ? STRAND_HOEHE : fb === BODEN.huegel ? HUEGEL_HOEHE : EBENE);
+          // Wasser unter einem Gebäude kennt der Kern nicht; es senkte das Plateau nur unter den Strand.
+          if (k.boden[i] !== BODEN.wasser) h = Math.max(h, feldhoehe(k.boden[i], k.stufe[i]));
           this.belegung[i] = j;
         }
       }
@@ -477,7 +500,9 @@ export class Weltadapter {
       const y = (i - x) / B;
       for (let cy = y; cy <= y + 1; cy++) {
         for (let cx = x; cx <= x + 1; cx++) {
-          const h = this.ecke(grund, cx, cy);
+          // Auf Float32 gerundet wie der Speicher: Sonst galt eine unveränderte Hügelecke (1.1 gegen
+          // gespeichert 1.10000002…) bei jedem Teil-Update als geändert und löste Bühnenupdates aus.
+          const h = Math.fround(this.ecke(grund, cx, cy));
           const c = cy * (B + 1) + cx;
           if (w.hoehen[c] !== h) {
             w.hoehen[c] = h;
@@ -495,7 +520,7 @@ export class Weltadapter {
   }
 }
 
-/** Höhe der Bauebene an einem Feld — für den Geist beim Bauen, damit er auf dem Boden steht. */
-export function bauhoehe(boden: number): number {
-  return boden === BODEN.strand ? STRAND_HOEHE : boden === BODEN.huegel ? HUEGEL_HOEHE : EBENE;
+/** Höhe der Bauebene an einem Feld — für den Geist beim Bauen, damit er auf dem Boden steht wie das fertige Gebäude. */
+export function bauhoehe(boden: number, stufe = 0): number {
+  return feldhoehe(boden, stufe);
 }

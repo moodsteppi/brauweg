@@ -153,6 +153,8 @@ export class Vegetation implements Teil {
   private m = new Float32Array(16);
   private grasZiel = { x: -999, z: -999 };
   private gras: Eintrag[] = [];
+  /** Gebäudebelegung, mit der `gras` gestreut wurde (siehe `belegung`). */
+  private grasBelegung = 0;
 
   constructor(welt: WeltDaten, g: Gemeinsam) {
     this.welt = welt;
@@ -175,6 +177,7 @@ export class Vegetation implements Teil {
 
   private baue(w: WeltDaten): void {
     this.welt = w;
+    this.grasZiel = { x: -999, z: -999 };
     const [nx, ny] = kachelZahl(w);
     this.kx = nx;
     this.kacheln = Array.from({ length: nx * ny }, () => new Map<Art, Eintrag[]>());
@@ -191,6 +194,18 @@ export class Vegetation implements Teil {
     this.welt = w;
     for (const k of kachelnVon(w, felder)) this.baueKachel(w, k);
     this.neuFuellen = true;
+    // Gras neu streuen: Es stünde sonst auf der frisch gezogenen Straße und an der alten Höhe.
+    this.grasZiel = { x: -999, z: -999 };
+  }
+
+  /**
+   * Fingerabdruck der Gebäudebelegung (Lage und Größe). Gebäude kommen ohne `version` in jedem
+   * Bild neu; ändert sich die Belegung, muss das Gras darunter weg (oder auf dem Abriss neu wachsen).
+   */
+  private static belegung(w: WeltDaten): number {
+    let h = w.gebaeude.length | 0;
+    for (const g of w.gebaeude) h = (Math.imul(h, 31) + Math.imul(g.x + 1, 73856093) + Math.imul(g.y + 1, 19349663) + g.groesse) | 0;
+    return h;
   }
 
   private baueKachel(w: WeltDaten, k: number): void {
@@ -236,6 +251,12 @@ export class Vegetation implements Teil {
   }
 
   aktualisiere(b: Bild): void {
+    const belegung = Vegetation.belegung(b.welt);
+    if (belegung !== this.grasBelegung) {
+      this.grasBelegung = belegung;
+      this.grasZiel = { x: -999, z: -999 };
+      this.neuFuellen = true;
+    }
     // Bäume stehen still (Wind macht der Shader): Nur neu sortieren, wenn sich die Kamera bewegt hat.
     const m = b.kamera.matrixWorld;
     if (!this.neuFuellen && this.letzteStufe === b.qualitaet && m.equals(this.letzteKamera)) return;
@@ -316,10 +337,8 @@ export class Vegetation implements Teil {
   }
 
   entsorge(): void {
-    for (const t of this.toepfe.values()) {
-      t.entsorge();
-      t.mesh.geometry.dispose();
-    }
+    // `entsorge` gibt die Hülle samt geteilter Puffer frei; die Quellgeometrie war nie auf der GPU.
+    for (const t of this.toepfe.values()) t.entsorge();
     this.stoff.dispose();
     this.grasStoff.dispose();
   }

@@ -91,6 +91,7 @@ export class Nachbearbeitung {
   private render: RenderPass;
   private bloom: UnrealBloomPass;
   private kino: ShaderPass;
+  private ausgabe: OutputPass;
   private qualitaet: Qualitaet;
   private breite = 1;
   private hoehe = 1;
@@ -103,9 +104,12 @@ export class Nachbearbeitung {
     this.render = new RenderPass(szene, kamera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.92);
     this.kino = new ShaderPass(KINO);
+    // Gehalten, nicht nur übergeben: Der Composer entsorgt seine Passes nicht, und
+    // jeder Qualitätswechsel ließe sonst Material und Vollbild-Dreieck zurück.
+    this.ausgabe = new OutputPass();
     this.composer.addPass(this.render);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.ausgabe);
     this.composer.addPass(this.kino);
     this.setzeQualitaet(q);
   }
@@ -147,8 +151,12 @@ export class Nachbearbeitung {
   }
 
   entsorge(): void {
+    // `composer.dispose()` gibt beide Puffer frei, also auch `this.ziel` (renderTarget1) —
+    // ein zweites `ziel.dispose()` wäre doppelt. Die Passes räumt er nicht.
     this.composer.dispose();
-    this.ziel.dispose();
+    this.render.dispose();
     this.bloom.dispose();
+    this.ausgabe.dispose();
+    this.kino.dispose();
   }
 }

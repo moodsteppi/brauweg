@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Brosiedlerbuehne, type BuehnenHandle, type QualitaetWahl } from './Buehne';
 import { bewegeSchiffe, erzeugeTestwelt } from './testwelt';
 import { BODEN, STRASSE, type Auswahl, type Bauvorschau, type Feldmarkierung, type Qualitaet, type Reichweite, type StrassenVorschau, type Wetter } from './welt';
+import { bauplatzFrei, leseStarteinstellungen } from './vorfuehrungslogik';
 import stil from './vorfuehrung.module.css';
 
 const WETTER: [Wetter, string][] = [
@@ -30,14 +31,13 @@ function param(name: string): string | null {
 
 export function Vorfuehrung(): React.JSX.Element {
   const welt = useMemo(() => erzeugeTestwelt(7), []);
+  // Einmal aus der Adresse lesen und prüfen (siehe `leseStarteinstellungen`).
+  const start = useMemo(() => leseStarteinstellungen(param, welt, welt.stadt), [welt]);
   const buehne = useRef<BuehnenHandle>(null);
-  const [tageszeit, setTageszeit] = useState(() => {
-    const t = Number(param('zeit'));
-    return Number.isFinite(t) && t > 0 ? t : 0.4;
-  });
+  const [tageszeit, setTageszeit] = useState(start.tageszeit);
   const [zeitLaeuft, setZeitLaeuft] = useState(false);
-  const [wetter, setWetter] = useState<Wetter>(() => (param('wetter') as Wetter) || 'klar');
-  const [qualitaet, setQualitaet] = useState<QualitaetWahl>(() => (param('stufe') as QualitaetWahl) || 'auto');
+  const [wetter, setWetter] = useState<Wetter>(start.wetter);
+  const [qualitaet, setQualitaet] = useState<QualitaetWahl>(start.stufe);
   const [gewaehlt, setGewaehlt] = useState<Qualitaet>('hoch');
   const [messung, setMessung] = useState(true);
   const [auswahl, setAuswahl] = useState<Auswahl | null>(null);
@@ -92,17 +92,7 @@ export function Vorfuehrung(): React.JSX.Element {
     return { felder, farbe: '#7ec8ff' };
   }, [gewaehltesGebaeude, welt]);
 
-  const startBlick = useMemo(() => {
-    const ab = Number(param('abstand'));
-    const x = Number(param('x'));
-    const z = Number(param('z'));
-    return {
-      x: x > 0 ? x : welt.stadt[0] + 2,
-      z: z > 0 ? z : welt.stadt[1] + 8,
-      dreh: Number(param('dreh')) || 0.55,
-      abstand: Number.isFinite(ab) && ab > 0 ? ab : 30,
-    };
-  }, [welt]);
+  const startBlick = start.blick;
 
   const zeitText = (() => {
     const m = Math.round(tageszeit * 24 * 60);
@@ -156,6 +146,10 @@ export function Vorfuehrung(): React.JSX.Element {
           welt.aenderungen = [...(welt.aenderungen ?? []), ...felder];
           welt.version++;
         }}
+        onZiehAbbruch={() => {
+          strassenStart.current = null;
+          setStrassenVorschau(null);
+        }}
         startBlick={startBlick}
         onQualitaet={setGewaehlt}
         onTippen={(t) => {
@@ -164,17 +158,7 @@ export function Vorfuehrung(): React.JSX.Element {
             const n = art === 'kontor' ? 3 : art === 'fachwerkhaus' ? 1 : 2;
             const x = t.x - Math.floor((n - 1) / 2);
             const y = t.y - Math.floor((n - 1) / 2);
-            let erlaubt = true;
-            for (let j = y; j < y + n; j++) {
-              for (let i = x; i < x + n; i++) {
-                const f = j * welt.breite + i;
-                if (welt.boden[f] === 0 || welt.strasse[f] || welt.baum[f]) erlaubt = false;
-                for (const g of welt.gebaeude) if (i >= g.x && i < g.x + g.groesse && j >= g.y && j < g.y + g.groesse) erlaubt = false;
-                const h = welt.hoehen[j * (welt.breite + 1) + i];
-                if (Math.abs(h - welt.hoehen[(j + 1) * (welt.breite + 1) + i + 1]) > 0.01) erlaubt = false;
-              }
-            }
-            setVorschau({ art, x, y, groesse: n, drehung: 0, erlaubt });
+            setVorschau({ art, x, y, groesse: n, drehung: 0, erlaubt: bauplatzFrei(welt, x, y, n) });
             return;
           }
           setAuswahl(t.gebaeude != null ? { gebaeude: t.gebaeude } : { feld: [t.x, t.y] });

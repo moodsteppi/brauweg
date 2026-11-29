@@ -517,30 +517,84 @@ export function abstandFeld(f: Float32Array, b: number, h: number): void {
 // Strahl
 // ---------------------------------------------------------------------------
 
+/** Höchste Eckhöhe, mindestens 0 (der Wasserspiegel) — die Oberkante der Weltbox für den Strahl. */
+export function hoechsteHoehe(w: Pick<WeltDaten, 'hoehen'>): number {
+  let m = 0;
+  const h = w.hoehen;
+  for (let i = 0; i < h.length; i++) if (h[i] > m) m = h[i];
+  return m;
+}
+
+/**
+ * Abschnitt [ein, aus] eines Strahls in der Weltbox 0..breite × 0..oben × 0..hoehe
+ * (Slab-Verfahren), ab t = 0; null, wenn er sie verfehlt.
+ */
+export function strahlInBox(
+  breite: number,
+  hoehe: number,
+  oben: number,
+  o: readonly [number, number, number],
+  d: readonly [number, number, number],
+): [number, number] | null {
+  let ein = 0;
+  let aus = Infinity;
+  const grenzen: [number, number][] = [
+    [0, breite],
+    [0, oben],
+    [0, hoehe],
+  ];
+  for (let a = 0; a < 3; a++) {
+    const [lo, hi] = grenzen[a];
+    if (Math.abs(d[a]) < 1e-12) {
+      if (o[a] < lo || o[a] > hi) return null;
+      continue;
+    }
+    let t0 = (lo - o[a]) / d[a];
+    let t1 = (hi - o[a]) / d[a];
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    if (t0 > ein) ein = t0;
+    if (t1 < aus) aus = t1;
+    if (ein > aus) return null;
+  }
+  return [ein, aus];
+}
+
 /**
  * Schnittpunkt eines Strahls mit dem Gelände (und dem Wasserspiegel: Wer
  * aufs Meer tippt, trifft die Wasserfläche). Schrittweise abtasten, dann
  * halbieren. Liefert den Weltpunkt oder null.
+ *
+ * Abgetastet wird nur, wo der Strahl in der Weltbox liegt (Karte × 0..höchste
+ * Höhe). Vorher lief er in Viertelfeldern bis t = 2000 — außerhalb der Karte
+ * über die fortgesetzten Randhöhen, bis zu 8.000 Höhenabfragen je Zeigerbewegung.
+ * `oben` (höchste Eckhöhe) kann der Aufrufer zwischenspeichern; fehlt es, wird es gerechnet.
  */
 export function strahlAufGelaende(
   w: Hoehenwelt,
   o: [number, number, number],
   d: [number, number, number],
   weit = 2000,
+  oben = hoechsteHoehe(w),
 ): [number, number, number] | null {
   const hoehe = (x: number, z: number) => Math.max(0, hoeheAn(w, x, z));
   const schritt = 0.25;
   const unter = (t: number) => o[1] + d[1] * t - hoehe(o[0] + d[0] * t, o[2] + d[2] * t);
-  // Bis zur Weltbox vorspulen, wenn der Strahl von weit oben kommt.
-  let t = 0;
-  if (d[1] < 0 && o[1] > 8) t = Math.max(0, (o[1] - 8) / -d[1]);
-  let vorher = unter(t);
-  if (vorher < 0) return [o[0], hoehe(o[0], o[2]), o[2]];
-  for (; t < weit; t += schritt) {
-    const jetzt = unter(t + schritt);
-    if (jetzt <= 0) {
+  // Etwas Luft über der höchsten Ecke: Die weiche Kurve überschwingt nicht (crBegrenzt), Rundung schon.
+  const box = strahlInBox(w.breite, w.hoehe, oben + 0.01, o, d);
+  if (!box) return null;
+  let t = box[0];
+  const ende = Math.min(box[1], weit);
+  if (unter(t) < 0) {
+    // Ursprung unter der Oberfläche (oder Eintritt durch die Seitenwand): dort, wo er steht.
+    const x = o[0] + d[0] * t;
+    const z = o[2] + d[2] * t;
+    return [x, hoehe(x, z), z];
+  }
+  for (; t < ende; t += schritt) {
+    const b0 = Math.min(t + schritt, ende);
+    if (unter(b0) <= 0) {
       let a = t;
-      let b = t + schritt;
+      let b = b0;
       for (let i = 0; i < 18; i++) {
         const m = (a + b) / 2;
         if (unter(m) > 0) a = m;
@@ -550,9 +604,6 @@ export function strahlAufGelaende(
       const z = o[2] + d[2] * b;
       return [x, hoehe(x, z), z];
     }
-    vorher = jetzt;
-    if (d[1] >= 0 && o[1] + d[1] * t > 50) break;
   }
-  void vorher;
   return null;
 }

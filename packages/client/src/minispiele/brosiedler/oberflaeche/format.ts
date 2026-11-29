@@ -29,9 +29,11 @@ export function taler(n: number): string {
  */
 export function bilanz(n: number): string {
   const betrag = Math.abs(n);
-  const stellen = betrag < 10 && betrag % 1 > 0.05 ? 1 : 0;
-  const text = zahl(betrag, { maximumFractionDigits: stellen, minimumFractionDigits: stellen });
-  if (betrag < 0.05) return '±0';
+  // Erst runden, dann Nachkommastelle und Vorzeichen aus dem gerundeten Wert: Vorher galten 0,05
+  // weder als null noch als Kommazahl, und heraus kam „+0“.
+  const gerundet = betrag < 10 ? Math.round(betrag * 10) / 10 : Math.round(betrag);
+  if (!(gerundet > 0)) return '±0';
+  const text = zahl(gerundet, { maximumFractionDigits: gerundet < 10 ? 1 : 0, minimumFractionDigits: 0 });
   // Echtes Minuszeichen statt Bindestrich: Es ist so breit wie das Plus, die Zahl springt nicht.
   return `${n > 0 ? '+' : '−'}${text}`;
 }

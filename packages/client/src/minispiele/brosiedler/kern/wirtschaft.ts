@@ -73,10 +73,15 @@ export function produziere(stand: Spielstand): void {
       g.fortschritt = 0;
     }
     const wald = GEBAEUDE[g.art].lage.wald ? waldfaktor(g.wald) : 1;
-    g.fortschritt += wegfaktor(weg) * wald;
+    g.fortschritt = Math.min(b.takte, g.fortschritt + wegfaktor(weg) * wald);
     if (g.fortschritt >= b.takte - 1e-9) {
-      // Jedes Holz kostet einen Baum. Ist keiner mehr da (der Nachbar war
-      // schneller), gibt es auch kein Holz.
+      // Abgeliefert wird nur eine ganze Einheit in freien Platz. Sonst nahm
+      // ein Lager mit 39,5 von 40 noch eine an, und zwei Betriebe, die beim
+      // selben freien Platz anfingen (oder deren Lager eine Route inzwischen
+      // gefüllt hat), lieferten beide. Das fertige Stück wartet im Betrieb.
+      if (a.lagerMax[g.insel] - lager[b.ware] < 1 - 1e-9) continue;
+      // Jedes Holz kostet einen Baum — gefällt erst bei der Ablieferung. Ist
+      // keiner mehr da (der Nachbar war schneller), gibt es auch kein Holz.
       if (!GEBAEUDE[g.art].lage.wald || faelle(stand, g)) lager[b.ware] += 1;
       g.laeuft = false;
       g.fortschritt = 0;
@@ -133,6 +138,9 @@ export function versorge(stand: Spielstand): void {
         // Ein kurzer Mangel soll den Weg zum Aufstieg bremsen, nicht auf null setzen.
         haus.zaehler = voll ? Math.min(dauer, haus.zaehler + 1) : Math.max(0, haus.zaehler - 2);
         if (haus.zaehler >= dauer) steigeAuf(stand, h, stufen);
+        // Nicht mehr aufstiegsbereit: Dann wartet es auch nicht auf Platz —
+        // sonst meldete die Oberfläche Platzmangel, wo längst Brot fehlt.
+        else haus.wartetAufPlatz = false;
       }
     }
     meldeMangel(stand, insel.id, fehlt);
@@ -184,7 +192,7 @@ export function palastPlatz(stand: Spielstand, h: Gebaeude): [number, number] | 
   return null;
 }
 
-function steigeAuf(stand: Spielstand, h: Gebaeude, stufen: number[][]): void {
+export function steigeAuf(stand: Spielstand, h: Gebaeude, stufen: number[][]): void {
   const haus = h.haus!;
   const von = STUFEN.indexOf(haus.stufe);
   const nach = von + 1;
@@ -192,11 +200,23 @@ function steigeAuf(stand: Spielstand, h: Gebaeude, stufen: number[][]): void {
   const s = stand.spieler[h.besitzer];
   // Gesperrt heißt: Nur die Vorhut darf noch (von Robin abgesegnet). Ein
   // Spieler will die neue Stufe sehen, bevor er ihre Ketten baut.
-  if (s.aufstiegSperre[nach] && stufen[h.besitzer][nach] >= WERTE.aufstieg.vorhut) return;
+  // `wartetAufPlatz` gilt nur, solange wirklich allein der Platz fehlt.
+  if (s.aufstiegSperre[nach] && stufen[h.besitzer][nach] >= WERTE.aufstieg.vorhut) {
+    haus.wartetAufPlatz = false;
+    return;
+  }
   const lager = stand.inseln[h.insel].lager;
   const kosten = STUFENWERTE[ziel].aufstieg;
   for (const [b, menge] of Object.entries(kosten) as [keyof typeof kosten, number][]) {
-    if (lager[b] < menge) return;
+    if (lager[b] < menge) {
+      haus.wartetAufPlatz = false;
+      return;
+    }
+  }
+  const taler = STUFENWERTE[ziel].aufstiegTaler;
+  if (taler > 0 && s.taler < taler) {
+    haus.wartetAufPlatz = false;
+    return;
   }
   let platz: [number, number] | null = null;
   if (GEBAEUDE[STUFENWERTE[ziel].haus].groesse === 2) {
@@ -208,6 +228,7 @@ function steigeAuf(stand: Spielstand, h: Gebaeude, stufen: number[][]): void {
     }
   }
   for (const [b, menge] of Object.entries(kosten) as [keyof typeof kosten, number][]) lager[b] -= menge;
+  s.taler -= taler;
   if (platz) {
     belege(stand, h, 0);
     h.x = platz[0];

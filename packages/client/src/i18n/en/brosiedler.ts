@@ -94,6 +94,7 @@ export default {
   'brosiedler.pause.speichern': 'Save now',
   'brosiedler.pause.gespeichert': 'Saved',
   'brosiedler.pause.verlassen': 'Save and return to menu',
+  'brosiedler.pause.ohneSpeichern': 'Return to menu without saving',
   'brosiedler.speichern.fehler': 'Saving failed: the device storage is full.',
   'brosiedler.speichern.ok': 'Game saved',
 

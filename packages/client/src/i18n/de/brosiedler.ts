@@ -106,6 +106,7 @@ export default {
   'brosiedler.pause.speichern': 'Jetzt speichern',
   'brosiedler.pause.gespeichert': 'Gespeichert',
   'brosiedler.pause.verlassen': 'Speichern und zum Hauptmenü',
+  'brosiedler.pause.ohneSpeichern': 'Ohne Speichern zum Hauptmenü',
   'brosiedler.speichern.fehler': 'Speichern fehlgeschlagen: Der Speicher des Geräts ist voll.',
   'brosiedler.speichern.ok': 'Spielstand gesichert',
 

@@ -5,9 +5,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  abwesenheit,
   EINSTELLUNGEN_VORGABE,
   freierPlatz,
   ladeEinstellungen,
+  ladePlatz,
   ladeText,
   letzterPlatz,
   loesche,
@@ -90,6 +92,64 @@ describe('Spielstände', () => {
 
   it('nur drei Plätze', () => {
     expect(speichere(3, 'x', kopf(1), ablage())).toBe(false);
+  });
+
+  it('Stand und Kopf liegen in EINEM Eintrag — ein fehlgeschlagenes Schreiben lässt den alten Platz ganz', () => {
+    const a = ablage();
+    expect(speichere(0, '{"alt":1}', kopf(100), a)).toBe(true);
+    expect([...a.daten.keys()]).toEqual(['brosiedler.platz.0']);
+    // Der Speicher läuft voll: Weder der Stand noch der Kopf darf halb neu dastehen.
+    a.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    expect(speichere(0, '{"neu":1}', kopf(999), a)).toBe(false);
+    expect(ladePlatz(0, a)).toEqual({ art: 'belegt', kopf: kopf(100), text: '{"alt":1}' });
+  });
+
+  it('ein Stand mit Zeilenumbrüchen und Kennung im Text kommt unverändert zurück', () => {
+    const a = ablage();
+    const text = '{"a":"x\\ny"}\nBS2\nnoch was';
+    speichere(2, text, kopf(5), a);
+    expect(ladeText(2, a)).toBe(text);
+    expect(plaetze(a)[2]).toEqual({ art: 'belegt', kopf: kopf(5) });
+  });
+
+  it('ein Eintrag im neuen Format mit kaputtem Kopf heißt „kaputt“', () => {
+    const a = ablage();
+    a.daten.set('brosiedler.platz.0', 'BS2\n{kaputt\nSTAND');
+    a.daten.set('brosiedler.platz.1', 'BS2\nohne Umbruch');
+    expect(plaetze(a).map((p) => p.art)).toEqual(['kaputt', 'kaputt', 'leer']);
+  });
+
+  it('Altformat (zwei Einträge) wird gelesen und beim nächsten Speichern umgeschrieben', () => {
+    const a = ablage();
+    a.daten.set('brosiedler.platz.1', '{"saat":7}');
+    a.daten.set('brosiedler.platz.1.kopf', JSON.stringify(kopf(300)));
+    expect(ladePlatz(1, a)).toEqual({ art: 'belegt', kopf: kopf(300), text: '{"saat":7}' });
+    expect(speichere(1, '{"saat":8}', kopf(400), a)).toBe(true);
+    expect(a.daten.has('brosiedler.platz.1.kopf')).toBe(false);
+    expect(ladePlatz(1, a)).toEqual({ art: 'belegt', kopf: kopf(400), text: '{"saat":8}' });
+  });
+
+  it('ein lesbarer alter Stand ohne Kopf ist wiederherstellbar — mit unbekanntem Zeitpunkt', () => {
+    const a = ablage();
+    const stand = JSON.stringify({ version: 1, saat: 42, takt: 900, einstellungen: { spielerName: 'Tom' } });
+    a.daten.set('brosiedler.platz.0', stand);
+    const p = ladePlatz(0, a);
+    expect(p).toEqual({ art: 'belegt', text: stand, kopf: { name: 'Tom', takt: 900, gespeichert: 0, bewohner: 0, stufe: 0, saat: 42 } });
+    // Unbekannter Zeitpunkt: nichts nachrechnen, statt bis zu 8 h zu verschenken.
+    expect(abwesenheit((p as { kopf: Kopfzeile }).kopf, 900, Date.now())).toBe(0);
+  });
+});
+
+describe('Nachrechnen beim Laden', () => {
+  it('rechnet ab dem Zeitpunkt im Kopf, aber nur, wenn der Kopf zum Stand passt', () => {
+    const k = kopf(10_000);
+    expect(abwesenheit(k, 600, 70_000)).toBe(60);
+    // Kopf und Stand aus verschiedenen Sicherungen (anderer Takt): lieber nichts als doppelt.
+    expect(abwesenheit(k, 660, 70_000)).toBe(0);
+    // Uhr zurückgestellt: nie negativ.
+    expect(abwesenheit(k, 600, 5_000)).toBe(0);
   });
 });
 

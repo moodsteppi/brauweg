@@ -17,6 +17,8 @@ import type { Abgeleitet, Ereignis, Ereignisart, Gebaeude, Spielstand } from './
 import { rand } from './raster';
 
 const KARTENLOG_MAX = 50000;
+/** Zählt die Aufbauten in dieser Sitzung (siehe `Abgeleitet.kennung`). Kein Zufall, keine Uhr. */
+let naechsteKennung = 1;
 
 export function leeresAbgeleitet(stand: Spielstand): Abgeleitet {
   const n = stand.karte.breite * stand.karte.hoehe;
@@ -31,6 +33,7 @@ export function leeresAbgeleitet(stand: Spielstand): Abgeleitet {
     wege: new Map(),
     kartenLog: [],
     kartenLogAb: stand.kartenVersion,
+    kennung: naechsteKennung++,
   };
   return a;
 }

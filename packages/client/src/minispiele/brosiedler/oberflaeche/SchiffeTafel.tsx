@@ -18,6 +18,7 @@ import { tf, tn } from '../../../i18n/einsetzen';
 import { WAREN, type Befehl, type Ergebnis, type Halt, type Route, type SchiffSicht, type Sicht, type Ware } from '../kern';
 import { Abschnitt, Balken, Blatt } from './Blatt';
 import { menge } from './format';
+import { entferneHalt, entwurfAus, halteFuerKern, schluesselgeber, type Entwurfshalt } from './routenentwurf';
 import { WarenSymbol } from './symbole';
 import { schiffName, wareName } from './texte';
 import stil from './oberflaeche.module.css';
@@ -184,25 +185,28 @@ function warenFuer(h: Halt, art: 'laden' | 'entladen', halte: Halt[], sicht: Sic
     .map((x) => x.w);
 }
 
-function kopie(r: Route | null): Halt[] {
-  return r ? r.halte.map((h) => ({ insel: h.insel, laden: h.laden.map((l) => ({ ...l })), entladen: [...h.entladen] })) : [];
-}
-
 function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { schiff: SchiffSicht; sicht: Sicht; onBefehl: (b: Befehl) => Ergebnis; onZurueck: () => void; onSchliessen: () => void }): React.JSX.Element {
   // Halte nur an Inseln mit eigenem Kontor — andere lehnt der Kern ohnehin ab.
   const kontorInseln = sicht.inseln.filter((i) => i.besitzer === sicht.ich);
-  const [halte, setHalte] = useState<Halt[]>(() => {
-    const k = kopie(schiff.route);
+  const [neuerSchluessel] = useState(schluesselgeber);
+  const [halte, setHalte] = useState<Entwurfshalt[]>(() => {
+    const k = entwurfAus(schiff.route, neuerSchluessel);
     if (k.length) return k;
     // Neue Route: die ersten beiden eigenen Inseln vorschlagen — mit einer Insel geht es nicht.
-    return kontorInseln.slice(0, 2).map((i) => ({ insel: i.id, laden: [], entladen: [] }));
+    return kontorInseln.slice(0, 2).map((i) => ({ schluessel: neuerSchluessel(), insel: i.id, laden: [], entladen: [] }));
   });
+  /** Die offene Warenauswahl, am Schlüssel des Halts — nicht am Listenplatz (siehe routenentwurf.ts). */
   const [waehlen, setWaehlen] = useState<{ halt: number; art: 'laden' | 'entladen' } | null>(null);
 
-  const aendere = (i: number, f: (h: Halt) => Halt) => setHalte((alt) => alt.map((h, j) => (j === i ? f(h) : h)));
+  const aendere = (schluessel: number, f: (h: Entwurfshalt) => Entwurfshalt) => setHalte((alt) => alt.map((h) => (h.schluessel === schluessel ? f(h) : h)));
+  const entferne = (schluessel: number) => {
+    const r = entferneHalt(halte, schluessel, waehlen);
+    setHalte(r.halte);
+    setWaehlen(r.auswahl);
+  };
 
   const uebernehmen = () => {
-    if (onBefehl({ art: 'route', schiff: schiff.id, route: { halte } }).ok) onZurueck();
+    if (onBefehl({ art: 'route', schiff: schiff.id, route: { halte: halteFuerKern(halte) } }).ok) onZurueck();
   };
 
   const fuss = (
@@ -223,17 +227,17 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
       {halte.length < 2 && <p className={stil.warnung}>{t('brosiedler.routen.mindestens')}</p>}
       <ol className={stil.halte}>
         {halte.map((h, i) => (
-          <li key={i} className={stil.halt}>
+          <li key={h.schluessel} className={stil.halt}>
             <div className={stil.haltKopf}>
               <span className={stil.haltNummer}>{i + 1}</span>
-              <select value={h.insel} onChange={(e) => aendere(i, (alt) => ({ ...alt, insel: Number(e.target.value) }))} aria-label={tf('brosiedler.routen.halt', { n: i + 1 })}>
+              <select value={h.insel} onChange={(e) => aendere(h.schluessel, (alt) => ({ ...alt, insel: Number(e.target.value) }))} aria-label={tf('brosiedler.routen.halt', { n: i + 1 })}>
                 {kontorInseln.map((ins) => (
                   <option key={ins.id} value={ins.id}>
                     {ins.name}
                   </option>
                 ))}
               </select>
-              <button type="button" className={stil.kleinknopf} onClick={() => setHalte((alt) => alt.filter((_, j) => j !== i))} aria-label={t('brosiedler.routen.haltWeg')}>
+              <button type="button" className={stil.kleinknopf} onClick={() => entferne(h.schluessel)} aria-label={t('brosiedler.routen.haltWeg')}>
                 ✕
               </button>
             </div>
@@ -241,11 +245,11 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
               <small>⬇ {t('brosiedler.routen.entladen')}</small>
               <div className={stil.chips}>
                 {h.entladen.map((w) => (
-                  <button key={w} type="button" className={stil.warenchip} onClick={() => aendere(i, (alt) => ({ ...alt, entladen: alt.entladen.filter((x) => x !== w) }))} title={wareName(w)}>
+                  <button key={w} type="button" className={stil.warenchip} onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, entladen: alt.entladen.filter((x) => x !== w) }))} title={wareName(w)}>
                     <WarenSymbol ware={w} groesse={18} nackt /> ✕
                   </button>
                 ))}
-                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: i, art: 'entladen' })}>
+                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: h.schluessel, art: 'entladen' })}>
                   {t('brosiedler.routen.wareDazu')}
                 </button>
               </div>
@@ -256,24 +260,24 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
                 {h.laden.map((l, j) => (
                   <span key={l.ware} className={stil.warenchip} title={wareName(l.ware)}>
                     <WarenSymbol ware={l.ware} groesse={18} nackt />
-                    <button type="button" onClick={() => aendere(i, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.max(SCHRITT, x.menge - SCHRITT) } : x)) }))} aria-label="−">
+                    <button type="button" onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.max(SCHRITT, x.menge - SCHRITT) } : x)) }))} aria-label="−">
                       −
                     </button>
                     <b>{tf('brosiedler.routen.bis', { n: l.menge })}</b>
-                    <button type="button" onClick={() => aendere(i, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.min(schiff.laderaum, x.menge + SCHRITT) } : x)) }))} aria-label="+">
+                    <button type="button" onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.min(schiff.laderaum, x.menge + SCHRITT) } : x)) }))} aria-label="+">
                       +
                     </button>
-                    <button type="button" onClick={() => aendere(i, (alt) => ({ ...alt, laden: alt.laden.filter((_, k) => k !== j) }))} aria-label={t('brosiedler.routen.haltWeg')}>
+                    <button type="button" onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.filter((_, k) => k !== j) }))} aria-label={t('brosiedler.routen.haltWeg')}>
                       ✕
                     </button>
                   </span>
                 ))}
-                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: i, art: 'laden' })}>
+                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: h.schluessel, art: 'laden' })}>
                   {t('brosiedler.routen.wareDazu')}
                 </button>
               </div>
             </div>
-            {waehlen?.halt === i && (
+            {waehlen?.halt === h.schluessel && (
               <Abschnitt titel={t('brosiedler.routen.wareWaehlen')}>
                 <div className={stil.warenraster}>
                   {warenFuer(h, waehlen.art, halte, sicht).map((w) => (
@@ -282,7 +286,7 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
                       type="button"
                       title={wareName(w)}
                       onClick={() => {
-                        aendere(i, (alt) =>
+                        aendere(h.schluessel, (alt) =>
                           waehlen.art === 'laden'
                             ? { ...alt, laden: [...alt.laden, { ware: w, menge: Math.min(schiff.laderaum, 20) }] }
                             : { ...alt, entladen: [...alt.entladen, w] },
@@ -307,7 +311,7 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
           onClick={() => {
             const letzte = halte[halte.length - 1]?.insel;
             const naechste = kontorInseln.find((ins) => ins.id !== letzte) ?? kontorInseln[0];
-            setHalte((alt) => [...alt, { insel: naechste.id, laden: [], entladen: [] }]);
+            setHalte((alt) => [...alt, { schluessel: neuerSchluessel(), insel: naechste.id, laden: [], entladen: [] }]);
           }}
         >
           ＋ {t('brosiedler.routen.haltDazu')}

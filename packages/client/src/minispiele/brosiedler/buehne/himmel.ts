@@ -84,7 +84,7 @@ void main() {
   vec3 d = normalize(vRicht);
   float h = d.y;
   vec3 c = mix(uHorizont, uZenit, pow(smoothstep(-0.02, 0.75, h), 0.7));
-  c = mix(c, uBoden, smoothstep(0.0, -0.25, h));
+  c = mix(c, uBoden, 1.0 - smoothstep(-0.25, 0.0, h));
   float s = max(dot(d, uSonneRicht), 0.0);
   c += uSonneFarbe * (pow(s, 900.0) * 6.0 + pow(s, 12.0) * 0.35 + pow(s, 3.0) * 0.12) * (1.0 - uDunst * 0.7);
   // Sterne
@@ -188,8 +188,12 @@ export class Himmel implements Teil {
     const sonne = new THREE.Vector3(sx, Math.max(sy, 0) * 1.05 + 0.08, 0.2).normalize();
     // Nachts scheint der Mond aus der Gegenrichtung.
     const mond = new THREE.Vector3(-sx * 0.6, 0.85, -0.4).normalize();
-    const richt = sy > -0.05 ? sonne : mond;
-    if (sy > -0.05 && sy < 0.12) richt.lerp(mond, Math.max(0, 1 - (sy + 0.05) / 0.17) * 0).normalize();
+    // Dämmerung: 0 = Sonne, 1 = Mond. Eine Kurve für Lichtrichtung, Himmelskörper und Wasserglanz —
+    // ein hartes Umschalten bei sy = −0,05 ließ Licht und alle Schatten in einem Bild springen.
+    const daemmer = 1 - THREE.MathUtils.smoothstep(sy, -0.17, 0.07);
+    const richt = sonne.clone().lerp(mond, daemmer).normalize();
+    // Die Scheibe am Himmel kann nicht wandern: Sie wechselt bei daemmer = 0,5, wo sie ganz ausgeblendet ist.
+    const scheibe = daemmer < 0.5 ? 1 - daemmer * 2 : (daemmer * 2 - 1) * 0.25;
 
     const sonneFarbe = mische(t, 'sonne', new THREE.Color());
     const grau = new THREE.Color('#9aa3ad');
@@ -240,14 +244,14 @@ export class Himmel implements Teil {
     (u2.uZenit.value as THREE.Color).copy(zenit);
     (u2.uHorizont.value as THREE.Color).copy(horizont).lerp(nebelFarbe, 0.35);
     (u2.uBoden.value as THREE.Color).copy(nebelFarbe).multiplyScalar(0.9);
-    (u2.uSonneRicht.value as THREE.Vector3).copy(sy > -0.05 ? sonne : mond);
-    (u2.uSonneFarbe.value as THREE.Color).copy(sonneFarbe).multiplyScalar(sy > -0.05 ? 1 : 0.25);
+    (u2.uSonneRicht.value as THREE.Vector3).copy(daemmer < 0.5 ? sonne : mond);
+    (u2.uSonneFarbe.value as THREE.Color).copy(sonneFarbe).multiplyScalar(scheibe);
     u2.uNacht.value = nacht * (1 - trueb);
     u2.uDunst.value = trueb;
     this.kuppel.position.copy(b.kameraPos);
 
     this.licht.sonneRicht.copy(richt);
-    this.licht.sonneFarbe.copy(sonneFarbe).multiplyScalar((sy > -0.05 ? 1 : 0.35) * (1 - trueb * 0.8));
+    this.licht.sonneFarbe.copy(sonneFarbe).multiplyScalar((1 - daemmer * 0.65) * (1 - trueb * 0.8));
     this.licht.zenit.copy(zenit);
     this.licht.horizont.copy(horizont).lerp(nebelFarbe, 0.4);
     this.licht.hell = zahl(t, 'hell') * (1 - trueb * 0.3);

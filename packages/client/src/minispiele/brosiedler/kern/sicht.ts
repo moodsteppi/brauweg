@@ -73,6 +73,8 @@ export interface HausSicht {
   wartetAufPlatz: boolean;
   /** Was der nächste Aufstieg kostet, `null` auf der höchsten Stufe. */
   aufstiegKosten: Partial<Record<Baustoff, number>> | null;
+  /** Taler, die der nächste Aufstieg zusätzlich aus der Kasse nimmt (0 = keine). */
+  aufstiegTaler: number;
 }
 
 export interface GebaeudeSicht {
@@ -135,6 +137,8 @@ export interface Sicht {
   kampf: boolean;
   karte: Readonly<Karte>;
   kartenVersion: number;
+  /** Zu welchem Aufbau des Standes `kartenVersion` gehört (für den Cursor `Kartenstand`). */
+  kartenKennung: number;
   /** Geänderte Felder seit `seitKartenVersion`; `null` = alles neu lesen. */
   kartenAenderungen: number[] | null;
   /** Je Feld: > 0, wenn es im eigenen Einflussgebiet liegt (nur lesen). */
@@ -177,13 +181,25 @@ function stufenNull(): Record<Stufe, number> {
   return { bauern: 0, buerger: 0, kaufleute: 0, adel: 0 };
 }
 
-export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?: number): Sicht {
+/**
+ * Wo eine Bühne mit der Karte steht. Mit Kennung gilt der Cursor nur für
+ * denselben Aufbau des Standes; eine bloße Zahl prüft nur die Version.
+ */
+export type Kartenstand = number | { kennung: number; version: number };
+
+export function sichtFuer(stand: Spielstand, spieler: number, seit?: Kartenstand): Sicht {
   sicher(stand);
   const a = stand.abgeleitet;
   const ich = stand.spieler[spieler];
 
+  // Nur ein Cursor, der zu diesem Stand passt, bekommt eine Änderungsliste.
+  // Nach einem Laden oder Standwechsel kann dieselbe oder eine niedrigere
+  // Version für ganz andere Felder stehen; eine leere Liste ließe dann alte
+  // Straßen und Bäume stehen. Eine Version über der aktuellen ist ebenso fremd.
+  const fremd = seit !== undefined && typeof seit === 'object' && seit.kennung !== a.kennung;
+  const seitKartenVersion = seit === undefined ? undefined : typeof seit === 'object' ? seit.version : seit;
   let kartenAenderungen: number[] | null = null;
-  if (seitKartenVersion !== undefined && seitKartenVersion >= a.kartenLogAb) {
+  if (!fremd && seitKartenVersion !== undefined && seitKartenVersion >= a.kartenLogAb && seitKartenVersion <= stand.kartenVersion) {
     const felder = new Set<number>();
     for (let i = a.kartenLog.length - 1; i >= 0 && a.kartenLog[i].version > seitKartenVersion; i--) felder.add(a.kartenLog[i].feld);
     kartenAenderungen = [...felder].sort((x, y) => x - y);
@@ -237,6 +253,7 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
           bedarf: BEDUERFNISSE[g.haus.stufe].map((b, i) => ({ art: b.art, id: b.id, erfuellt: (g.haus!.mangel & (1 << i)) === 0 })),
           wartetAufPlatz: g.haus.wartetAufPlatz,
           aufstiegKosten: idx < 3 ? { ...STUFENWERTE[STUFEN[idx + 1]].aufstieg } : null,
+          aufstiegTaler: idx < 3 ? STUFENWERTE[STUFEN[idx + 1]].aufstiegTaler : 0,
         };
       }
     }
@@ -329,6 +346,7 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
     kampf: stand.einstellungen.kampf,
     karte: stand.karte,
     kartenVersion: stand.kartenVersion,
+    kartenKennung: a.kennung,
     kartenAenderungen,
     einfluss: a.einfluss[spieler] ?? null,
     gebaeudeVersion: stand.gebaeudeVersion,

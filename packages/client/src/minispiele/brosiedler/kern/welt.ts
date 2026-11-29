@@ -18,11 +18,23 @@
  * Klima nach der Lage: oberes Drittel Nord, Mitte, unteres Drittel Süd.
  * Gelände wie in der Insel-Probe: Wertrauschen minus Abstand zur Mitte, die
  * Schwellen für Strand, Wiese, Hügel und Berg sind dieselben.
+ *
+ * Seit dem 29.11.2026 garantiert die Welt jede Fruchtbarkeit der Ketten
+ * (Obst, Hopfen, Wein, Gold, Erz) auf mindestens zwei Inseln außer den
+ * Startinseln — und zwar auf Inseln, auf denen ein Kontor UND der zugehörige
+ * Betrieb tatsächlich Platz finden (Mine: 2 × 2 neben einem Bergfeld; Garten
+ * und Weinberg: 2 × 2 Strand oder Wiese). Vorher reichte ein `bergig` im
+ * Plan, das weder sechs Bergfelder noch einen Minenplatz garantierte, und der
+ * Wein durfte ganz fehlen, wenn im Süden keine Insel Platz fand. Fehlt einer
+ * Karte etwas, wird sie mit einer aus der Saat abgeleiteten neuen Saat noch
+ * einmal gewürfelt — deterministisch, damit `laden` aus der gespeicherten
+ * Saat dieselbe Welt erhält. Karten, die schon im ersten Wurf alles haben,
+ * bleiben Feld für Feld, wie sie vorher waren.
  */
 
 import type { Fruchtbarkeit, Inselgroesse, Klima } from './katalog';
 import { BERG, HUEGEL, STRAND, WAREN, WASSER, WIESE } from './katalog';
-import { zufallsquelle } from './raster';
+import { xorshift, zufallsquelle } from './raster';
 import type { Insel, Karte, Lager } from './typen';
 
 export const BREITE = 256;
@@ -114,7 +126,73 @@ function klimaVon(y: number): Klima {
   return y < HOEHE / 3 ? 'nord' : y < (HOEHE * 2) / 3 ? 'mitte' : 'sued';
 }
 
-export function erzeugeWelt(saat: number): Welt {
+/** So oft wird höchstens neu gewürfelt, bis alle Pflicht-Fruchtbarkeiten Platz haben. */
+const WELT_VERSUCHE = 40;
+
+/**
+ * Die Welt zu einer Saat. `ohneGarantie` nimmt den ersten Wurf, wie er ist —
+ * nur für Spielstände der Version 2, deren Gebäude auf genau diesem Gelände
+ * stehen (`laden`).
+ */
+export function erzeugeWelt(saat: number, ohneGarantie = false): Welt {
+  for (let versuch = 0; versuch < WELT_VERSUCHE; versuch++) {
+    const wurf = versuch === 0 ? saat : xorshift((saat ^ Math.imul(versuch, 0x9e3779b1)) >>> 0);
+    const welt = wuerfleWelt(wurf, ohneGarantie || versuch === WELT_VERSUCHE - 1);
+    if (welt) return welt;
+  }
+  throw new Error('brosiedler: keine Welt gefunden');
+}
+
+/** Wo auf einer Insel etwas Platz hat (am frisch erzeugten Gelände, ohne Gebäude). */
+export interface Bauplaetze {
+  /** 3 × 3 Strand oder Wiese mit Wasser daneben. */
+  kontor: boolean;
+  /** 2 × 2 Strand oder Wiese (Garten, Weinberg, Feld). */
+  flach: boolean;
+  /** 2 × 2 Strand, Wiese oder Hügel neben einem Bergfeld. */
+  mine: boolean;
+}
+
+export function bauplaetze(boden: Uint8Array, inselNr: Int16Array, insel: Pick<Insel, 'id' | 'x0' | 'y0' | 'x1' | 'y1'>): Bauplaetze {
+  const r: Bauplaetze = { kontor: false, flach: false, mine: false };
+  const flachFeld = (x: number, y: number) => {
+    const i = y * BREITE + x;
+    return inselNr[i] === insel.id && (boden[i] === STRAND || boden[i] === WIESE);
+  };
+  const hangFeld = (x: number, y: number) => {
+    const i = y * BREITE + x;
+    return inselNr[i] === insel.id && (boden[i] === STRAND || boden[i] === WIESE || boden[i] === HUEGEL);
+  };
+  const flaeche = (x: number, y: number, n: number, ok: (x: number, y: number) => boolean) => {
+    if (x + n > BREITE || y + n > HOEHE) return false;
+    for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) if (!ok(x + dx, y + dy)) return false;
+    return true;
+  };
+  const randHat = (x: number, y: number, n: number, art: number) => {
+    for (let d = 0; d < n; d++) {
+      for (const [fx, fy] of [
+        [x + d, y - 1],
+        [x - 1, y + d],
+        [x + n, y + d],
+        [x + d, y + n],
+      ]) {
+        if (fx >= 0 && fy >= 0 && fx < BREITE && fy < HOEHE && boden[fy * BREITE + fx] === art) return true;
+      }
+    }
+    return false;
+  };
+  for (let y = insel.y0; y <= insel.y1; y++) {
+    for (let x = insel.x0; x <= insel.x1; x++) {
+      if (!r.flach && flaeche(x, y, 2, flachFeld)) r.flach = true;
+      if (!r.kontor && flaeche(x, y, 3, flachFeld) && randHat(x, y, 3, WASSER)) r.kontor = true;
+      if (!r.mine && flaeche(x, y, 2, hangFeld) && randHat(x, y, 2, BERG)) r.mine = true;
+      if (r.flach && r.kontor && r.mine) return r;
+    }
+  }
+  return r;
+}
+
+function wuerfleWelt(saat: number, erzwingen: boolean): Welt | null {
   const z = zufallsquelle(saat);
   const grob = wertRauschen(z, 16);
   const fein = wertRauschen(z, 6);
@@ -352,38 +430,40 @@ export function erzeugeWelt(saat: number): Welt {
   });
 
   // --- Fruchtbarkeiten --------------------------------------------------------
-  const mitBerg = (id: number) => kennzahlen[id].berg >= 6;
+  const platz = inseln.map((i) => bauplaetze(boden, inselNr, i));
   for (const insel of inseln) if (insel.startinsel) insel.fruchtbarkeiten = ['lehm', 'obst'];
   const fremde = inseln.filter((i) => !i.startinsel);
+  // Nur wo ein Kontor hinpasst, kann ein Spieler die Fruchtbarkeit überhaupt nutzen.
+  const garten = fremde.filter((i) => platz[i.id].kontor && platz[i.id].flach);
+  const minen = fremde.filter((i) => platz[i.id].kontor && platz[i.id].mine);
+  const sueden = garten.filter((i) => i.klima === 'sued');
+  // Fehlt etwas, die nächste Saat — außer im letzten Wurf oder für alte Stände.
+  if (!erzwingen && (sueden.length < 2 || minen.length < 2 || garten.length < 2)) return null;
   const gib = (insel: Insel, f: Fruchtbarkeit) => {
     if (!insel.fruchtbarkeiten.includes(f)) insel.fruchtbarkeiten.push(f);
   };
-  // Pflichtverteilung zuerst, damit jede Kette irgendwo auf der Karte möglich ist.
-  mische(
-    fremde.filter((i) => i.klima === 'sued'),
-    z,
-  ).forEach((insel, idx) => {
-    if (idx === 0 || z() < 0.6) gib(insel, 'wein');
+  const wenigste = (a: Insel, b: Insel) => a.fruchtbarkeiten.length - b.fruchtbarkeiten.length;
+  // Pflichtverteilung zuerst, je Fruchtbarkeit mindestens zwei Inseln.
+  mische(sueden, z).forEach((insel, idx) => {
+    if (idx < 2 || z() < 0.5) gib(insel, 'wein');
   });
-  const berge = mische(
-    fremde.filter((i) => mitBerg(i.id)),
-    z,
-  );
+  const berge = mische(minen, z);
   berge.forEach((insel, idx) => {
     if (idx < 2 || z() < 0.5) gib(insel, 'erz');
   });
-  if (berge.length) gib(berge[berge.length - 1], 'gold');
-  const hopfenKandidaten = mische(
-    fremde.filter((i) => i.fruchtbarkeiten.length < 2),
-    z,
-  ).sort((a, b) => (a.klima === 'nord' ? 0 : 1) - (b.klima === 'nord' ? 0 : 1));
-  for (const insel of hopfenKandidaten.slice(0, 2)) gib(insel, 'hopfen');
+  // Gold von hinten: So deckt es sich nur dann ganz mit dem Erz, wenn es nur zwei Berginseln gibt.
+  for (const insel of berge.slice(-2)) gib(insel, 'gold');
+  // Hopfen bevorzugt im Norden, dann wo noch wenig wächst; Obst dorthin, wo am wenigsten wächst.
+  const hopfen = mische(garten, z).sort((a, b) => (a.klima === 'nord' ? 0 : 1) - (b.klima === 'nord' ? 0 : 1) || wenigste(a, b));
+  for (const insel of hopfen.slice(0, 2)) gib(insel, 'hopfen');
+  const obst = mische(garten, z).sort(wenigste);
+  for (const insel of obst.slice(0, 2)) gib(insel, 'obst');
   // Auffüllen auf zwei bis drei.
   for (const insel of fremde) {
     const ziel = z() < 0.4 ? 3 : 2;
     const moeglich: Fruchtbarkeit[] = ['obst', 'hopfen', 'lehm'];
     if (insel.klima === 'sued') moeglich.push('wein');
-    if (mitBerg(insel.id)) moeglich.push('erz', 'gold');
+    if (platz[insel.id].mine) moeglich.push('erz', 'gold');
     let versuche = 0;
     while (insel.fruchtbarkeiten.length < ziel && versuche++ < 20) {
       gib(insel, moeglich[Math.floor(z() * moeglich.length)]);

@@ -104,7 +104,8 @@ export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onE
                           <StufenSymbol stufe={STUFEN[Math.max(0, Math.min(3, p.kopf.stufe))]} groesse={14} /> {tn('brosiedler.platz.bewohner', p.kopf.bewohner, { n: menge(p.kopf.bewohner) })} ·{' '}
                           {tf('brosiedler.platz.spielzeit', { dauer: dauer(p.kopf.takt) })}
                         </small>
-                        <small>{tf('brosiedler.platz.zuletzt', { wann: vorWann(p.kopf.gespeichert, jetzt) })}</small>
+                        {/* 0 = Zeitpunkt unbekannt (alter Platz ohne Kopfzeile) — „vor 20 000 Tagen“ hilft niemandem. */}
+                        {p.kopf.gespeichert > 0 && <small>{tf('brosiedler.platz.zuletzt', { wann: vorWann(p.kopf.gespeichert, jetzt) })}</small>}
                       </>
                     ) : p.art === 'leer' ? (
                       <>
@@ -175,12 +176,26 @@ export function zufallsSaat(): number {
   return (Math.floor(Math.random() * 900000) + 100000) >>> 0;
 }
 
-export function NeuesSpiel({ onLos, onZurueck, voll }: { onLos: (e: KernEinstellungen) => void; onZurueck: () => void; voll: boolean }): React.JSX.Element {
-  const [name, setName] = useState('');
-  const [bots, setBots] = useState(1);
-  const [staerke, setStaerke] = useState<Botstaerke>('mittel');
-  const [kampf, setKampf] = useState(true);
-  const [saat, setSaat] = useState(() => zufallsSaat());
+export function NeuesSpiel({
+  onLos,
+  onZurueck,
+  voll,
+  entwurf,
+  fehler,
+}: {
+  onLos: (e: KernEinstellungen) => void;
+  onZurueck: () => void;
+  voll: boolean;
+  /** Die Eingaben eines Versuchs, der nicht gespeichert werden konnte — sie sollen nicht verloren gehen. */
+  entwurf?: KernEinstellungen;
+  fehler?: string;
+}): React.JSX.Element {
+  // Der Name kommt aus dem Entwurf nur zurück, wenn ihn jemand eingegeben hat — nicht die Vorgabe „Siedler“.
+  const [name, setName] = useState(() => (entwurf?.spielerName && entwurf.spielerName !== t('brosiedler.neu.nameVorgabe') ? entwurf.spielerName : ''));
+  const [bots, setBots] = useState(entwurf?.bots ?? 1);
+  const [staerke, setStaerke] = useState<Botstaerke>(entwurf?.staerke ?? 'mittel');
+  const [kampf, setKampf] = useState(entwurf?.kampf ?? true);
+  const [saat, setSaat] = useState(() => entwurf?.saat ?? zufallsSaat());
   return (
     <div className={stil.menue}>
       <Titelgrund />
@@ -238,6 +253,7 @@ export function NeuesSpiel({ onLos, onZurueck, voll }: { onLos: (e: KernEinstell
             <small>{t('brosiedler.neu.saatHinweis')}</small>
           </label>
           {voll && <p className={stil.warnung}>{t('brosiedler.platz.voll')}</p>}
+          {fehler && !voll && <p className={stil.warnung}>{fehler}</p>}
         </section>
         <div className={stil.menueKnoepfe}>
           <button

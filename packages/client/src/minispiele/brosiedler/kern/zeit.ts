@@ -26,7 +26,7 @@ import { BOTWERTE, DIENSTBIT, GEBAEUDE, HERSTELLER, SCHIFFE, STUFENWERTE, WAREN,
 import { lagerMaxVon, sicher } from './abgeleitet';
 import { botHandelt } from './bots';
 import { weglaenge } from './raster';
-import { bedieneHalt, feldVon, hafenAuf, haendlerNachfuellen, schiffeTakt, schiffsUnterhalt, weg } from './schiffe';
+import { bedieneHalt, hafenAuf, haendlerNachfuellen, schiffeTakt, schiffsUnterhalt, weg } from './schiffe';
 import type { Spielstand } from './typen';
 import { BEDUERFNISSE, bilanz, wegfaktor, wirtschaftTakt } from './wirtschaft';
 import { zieleTakt } from './ziele';
@@ -75,6 +75,9 @@ function kettentiefe(ware: Ware, stufe = 0): number {
 
 export function nachrechnen(stand: Spielstand, sekunden: number): Nachrechnung {
   const gesamt = Number.isFinite(sekunden) ? Math.max(0, Math.min(WERTE.nachrechnenMax, Math.floor(sekunden))) : 0;
+  // Keine Zeit, keine Wirkung: Sonst setzte schon ein Aufruf mit 0 Sekunden
+  // Bot-Termine neu und erzeugte Zielereignisse.
+  if (gesamt === 0) return { stand, sekunden: 0, taler: stand.spieler.map(() => 0), hergestellt: stand.inseln.map(() => ({})) };
   sicher(stand);
   const a = stand.abgeleitet;
   const talerVorher = stand.spieler.map((s) => s.taler);
@@ -95,28 +98,41 @@ export function nachrechnen(stand: Spielstand, sekunden: number): Nachrechnung {
     .sort((x, y) => x.tiefe - y.tiefe || x.g.id - y.g.id);
   const lagerMax = stand.inseln.map((i) => lagerMaxVon(stand, i.id));
 
-  // Umlaufzeit je Schiff mit Route, aus den echten Wasserwegen.
-  const routen: { schiff: (typeof stand.schiffe)[number]; umlauf: number; anteil: number }[] = [];
+  // Umlaufzeit je Schiff mit Route, aus den echten Wasserwegen. Angefahren
+  // werden dieselben Halte wie online (`routeTakt`): die, deren Insel noch
+  // dem Reeder gehört und einen erreichbaren Hafen hat. Früher fiel offline
+  // der ganze Umlauf aus, sobald ein einziger Zwischenhalt verloren war.
+  const routen: { schiff: (typeof stand.schiffe)[number]; umlauf: number; halte: number[] }[] = [];
   for (const s of stand.schiffe) {
     if (!s.route || s.besitzer < 0) continue;
-    let umlauf = 0;
-    let ok = true;
+    const zahl = s.route.halte.length;
+    const halte: { idx: number; hafen: number }[] = [];
+    for (let h = 0; h < zahl; h++) {
+      const idx = (s.halt + h) % zahl;
+      const insel = s.route.halte[idx].insel;
+      const hafen = stand.inseln[insel]?.besitzer === s.besitzer ? hafenAuf(stand, insel, s.besitzer) : -1;
+      if (hafen >= 0) halte.push({ idx, hafen });
+    }
+    if (!halte.length) continue;
     // Ein Umlauf ist ein Kreis: Er beginnt am Hafen des letzten Halts. So sind
     // alle Strecken Hafen–Hafen und liegen meist schon im Wegespeicher.
-    const letzter = s.route.halte[(s.halt + s.route.halte.length - 1) % s.route.halte.length];
-    let vor = hafenAuf(stand, letzter.insel, s.besitzer);
-    if (vor < 0) vor = feldVon(stand, s);
-    for (let h = 0; h < s.route.halte.length && ok; h++) {
-      const halt = s.route.halte[(s.halt + h) % s.route.halte.length];
-      const hafen = hafenAuf(stand, halt.insel, s.besitzer);
-      const w = hafen >= 0 ? weg(stand, vor, hafen) : null;
-      if (!w) ok = false;
-      else {
-        umlauf += weglaenge(stand.karte, vor, w) / SCHIFFE[s.art].tempo + WERTE.liegezeit;
-        vor = hafen;
-      }
+    let vor = halte[halte.length - 1].hafen;
+    let umlauf = 0;
+    const erreichbar: number[] = [];
+    for (const h of halte) {
+      const w = weg(stand, vor, h.hafen);
+      if (!w) continue;
+      umlauf += weglaenge(stand.karte, vor, w) / SCHIFFE[s.art].tempo + WERTE.liegezeit;
+      erreichbar.push(h.idx);
+      vor = h.hafen;
     }
-    if (ok && umlauf > 0) routen.push({ schiff: s, umlauf, anteil: 0 });
+    if (!erreichbar.length || umlauf <= 0) continue;
+    // Angefangene Umläufe zählen weiter: Zwei Nachrechnungen à fünf Minuten
+    // auf einer Acht-Minuten-Route sollen eine Ladung bringen, nicht keine.
+    // Ändert sich die Haltfolge, beginnt der Umlauf von vorn.
+    const schluessel = erreichbar.map((i) => s.route!.halte[i].insel).join(',');
+    if (s.nachUmlauf?.schluessel !== schluessel) s.nachUmlauf = { schluessel, anteil: 0 };
+    routen.push({ schiff: s, umlauf, halte: erreichbar });
   }
   const schiffskosten = schiffsUnterhalt(stand);
   // Unterhalt ändert sich offline nicht (es wird nichts gebaut): einmal rechnen.
@@ -190,22 +206,28 @@ export function nachrechnen(stand: Spielstand, sekunden: number): Nachrechnung {
     }
 
     for (const r of routen) {
-      r.anteil += dt / r.umlauf;
-      while (r.anteil >= 1) {
-        r.anteil -= 1;
-        const route = r.schiff.route!;
-        for (let h = 0; h < route.halte.length; h++) {
-          const idx = (r.schiff.halt + h) % route.halte.length;
-          if (stand.inseln[route.halte[idx].insel].besitzer === r.schiff.besitzer) bedieneHalt(stand, r.schiff, idx);
-        }
+      const merker = r.schiff.nachUmlauf!;
+      merker.anteil += dt / r.umlauf;
+      while (merker.anteil >= 1) {
+        merker.anteil -= 1;
+        for (const idx of r.halte) bedieneHalt(stand, r.schiff, idx);
       }
     }
   }
 
+  const taktVorher = stand.takt;
   stand.takt += gesamt;
-  for (const w of WAREN) {
-    stand.haendler.vorrat[w] = WERTE.haendler.menge;
-    stand.haendler.nachfrage[w] = WERTE.haendler.menge;
+  // Der Händler füllt sich wie online nur um die Nachfüllschritte auf, die
+  // in die Abwesenheit fielen — sonst genügte eine Sekunde offline, und
+  // sein ganzer Vorrat stünde wieder bereit.
+  const schritte =
+    Math.floor(stand.takt / WERTE.haendler.nachfuellen) - Math.floor(taktVorher / WERTE.haendler.nachfuellen);
+  if (schritte > 0) {
+    const max = WERTE.haendler.menge;
+    for (const w of WAREN) {
+      stand.haendler.vorrat[w] = Math.min(max, stand.haendler.vorrat[w] + schritte);
+      stand.haendler.nachfrage[w] = Math.min(max, stand.haendler.nachfrage[w] + schritte);
+    }
   }
   for (const s of stand.spieler) if (s.bot) s.bot.naechsteHandlung = stand.takt + 1;
   zieleTakt(stand);

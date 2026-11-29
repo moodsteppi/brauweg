@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { WAREN } from './katalog';
 import { befehl, neuesSpiel, sichtFuer, takt } from './index';
+import { fairerAnteil } from './bots';
 import { kontorplatzAufFreierInsel } from './testhilfe';
 import botQuelle from './bots.ts?raw';
 
@@ -38,6 +39,13 @@ describe('Bot-Siedler', () => {
     const eroberungen = s.ereignisse.filter((e) => e.art === 'insel_erobert');
     expect(eroberungen.length).toBeLessThanOrEqual(4);
     expect(s.inseln[kolonie.insel].besitzer).toBe(0);
+    // Kein Bot hält mehr als seinen fairen Anteil, und jede Kettenfrucht, die
+    // der Mensch nicht hat, liegt noch auf einer freien Insel.
+    for (let p = 1; p <= 3; p++) expect(s.inseln.filter((i) => i.besitzer === p).length).toBeLessThanOrEqual(fairerAnteil(s));
+    for (const f of ['obst', 'hopfen', 'wein', 'gold', 'erz'] as const) {
+      if (s.inseln.some((i) => i.besitzer === 0 && i.fruchtbarkeiten.includes(f))) continue;
+      expect(s.inseln.some((i) => i.besitzer < 0 && i.fruchtbarkeiten.includes(f)), f).toBe(true);
+    }
     // Keine Insel wechselt binnen einer Stunde zweimal den Besitzer.
     const jeInsel = new Map<number, number[]>();
     for (const e of eroberungen) jeInsel.set(Number(e.daten.insel), [...(jeInsel.get(Number(e.daten.insel)) ?? []), e.takt]);

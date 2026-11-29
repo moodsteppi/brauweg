@@ -23,9 +23,10 @@ import { laden, nachrechnen, neuesSpiel, sichtFuer, speichern, STUFEN, type Eins
 import { Spielbildschirm, type SpielStart } from './oberflaeche/Spielbildschirm';
 import { EinstellungenBlatt, Ladeschirm, NeuesSpiel, Startmenue } from './oberflaeche/Startmenue';
 import {
+  abwesenheit,
   freierPlatz,
   ladeEinstellungen,
-  ladeText,
+  ladePlatz,
   letzterPlatz,
   loesche,
   plaetze as lesePlaetze,
@@ -37,7 +38,8 @@ import stil from './oberflaeche/oberflaeche.module.css';
 
 type Schirm =
   | { art: 'menue'; fehler?: string }
-  | { art: 'neu' }
+  /** Mit Entwurf und Fehler, wenn das Gründen nicht gespeichert werden konnte. */
+  | { art: 'neu'; entwurf?: KernEinstellungen; fehler?: string }
   | { art: 'laden'; text: string }
   | { art: 'spiel'; start: SpielStart };
 
@@ -67,39 +69,58 @@ export function Brosiedler({ zeitraffer = 1 }: { /** Nur die Probe setzt ihn (`?
   }, [schirm.art]);
 
   const spielen = useCallback((platz: number) => {
-    const text = ladeText(platz);
-    const kopf = plaetze[platz];
-    if (!text || kopf?.art !== 'belegt') return;
-    const abwesend = Math.max(0, (Date.now() - kopf.kopf.gespeichert) / 1000);
-    setSchirm({ art: 'laden', text: abwesend >= NACHRECHNEN_AB ? t('brosiedler.lade.nachrechnen') : t('brosiedler.lade.welt') });
+    // Frisch aus dem Speicher, nicht aus der Menüliste: Hat ein zweiter Tab den Platz inzwischen neu
+    // gesichert, passte sonst der alte Zeitstempel zum neuen Stand, und das Nachrechnen schriebe
+    // dieselbe Zeit doppelt gut. Kopf und Text stammen hier aus demselben Eintrag.
+    const p = ladePlatz(platz);
+    if (p.art !== 'belegt') {
+      neuLesen();
+      return;
+    }
+    const grob = abwesenheit(p.kopf, p.kopf.takt, Date.now());
+    setSchirm({ art: 'laden', text: grob >= NACHRECHNEN_AB ? t('brosiedler.lade.nachrechnen') : t('brosiedler.lade.welt') });
     // Erst zeichnen, dann rechnen (siehe Kopf).
     window.setTimeout(() => {
       try {
-        const stand = laden(text);
+        const stand = laden(p.text);
+        // Erst jetzt mit dem Takt des Stands: Passt der Kopf nicht dazu, wird nichts nachgerechnet.
+        const abwesend = abwesenheit(p.kopf, stand.takt, Date.now());
         let weg: SpielStart['weg'];
         if (abwesend >= NACHRECHNEN_AB) {
           weg = { weg: nachrechnen(stand, abwesend), abwesend };
           // Sofort sichern: Sonst rechnete ein Absturz gleich danach dieselbe Zeit ein zweites Mal nach.
           const s = sichtFuer(stand, 0);
-          speichere(platz, speichern(stand), { ...kopf.kopf, takt: stand.takt, gespeichert: Date.now(), bewohner: s.eigen.bewohnerGesamt, stufe: STUFEN.indexOf(s.eigen.hoechsteStufe) });
+          speichere(platz, speichern(stand), { ...p.kopf, takt: stand.takt, gespeichert: Date.now(), bewohner: s.eigen.bewohnerGesamt, stufe: STUFEN.indexOf(s.eigen.hoechsteStufe) });
         }
         setSchirm({ art: 'spiel', start: { stand, platz, weg } });
       } catch {
         setSchirm({ art: 'menue', fehler: t('brosiedler.lade.fehler') });
       }
     }, 60);
-  }, [plaetze]);
+  }, [neuLesen]);
 
   const gruende = useCallback(
     (e: KernEinstellungen) => {
-      const platz = freierPlatz(plaetze);
-      if (platz < 0) return;
+      if (freierPlatz(lesePlaetze()) < 0) {
+        neuLesen();
+        return;
+      }
       setSchirm({ art: 'laden', text: t('brosiedler.lade.welt') });
       window.setTimeout(() => {
         try {
           const stand = neuesSpiel(e);
           const s = sichtFuer(stand, 0);
-          speichere(platz, speichern(stand), {
+          // Den freien Platz erst unmittelbar vor dem Schreiben suchen, frisch aus dem Speicher: Die
+          // Menüliste kann veraltet sein (zweiter Tab), und ein dort inzwischen angelegter Stand würde
+          // sonst überschrieben. Zwischen Lesen und Schreiben liegt hier kein Warten mehr.
+          const liste = lesePlaetze();
+          const platz = freierPlatz(liste);
+          setPlaetze(liste);
+          if (platz < 0) {
+            setSchirm({ art: 'neu', entwurf: e, fehler: t('brosiedler.platz.voll') });
+            return;
+          }
+          const ok = speichere(platz, speichern(stand), {
             name: e.spielerName ?? '',
             takt: 0,
             gespeichert: Date.now(),
@@ -107,13 +128,19 @@ export function Brosiedler({ zeitraffer = 1 }: { /** Nur die Probe setzt ihn (`?
             stufe: 0,
             saat: stand.saat,
           });
+          // Nicht gesichert heißt: Nach dem nächsten Neuladen gäbe es diese Siedlung nicht. Also gar
+          // nicht erst losspielen, sondern im Formular bleiben — mit den Eingaben und dem Grund.
+          if (!ok) {
+            setSchirm({ art: 'neu', entwurf: e, fehler: t('brosiedler.speichern.fehler') });
+            return;
+          }
           setSchirm({ art: 'spiel', start: { stand, platz } });
         } catch {
           setSchirm({ art: 'menue', fehler: t('brosiedler.lade.fehler') });
         }
       }, 60);
     },
-    [plaetze],
+    [neuLesen],
   );
 
   return (
@@ -134,7 +161,9 @@ export function Brosiedler({ zeitraffer = 1 }: { /** Nur die Probe setzt ihn (`?
           {schirm.fehler && <div className={stil.meldungen}><div className={stil.meldung} data-ton="schlecht">{schirm.fehler}</div></div>}
         </>
       )}
-      {schirm.art === 'neu' && <NeuesSpiel voll={freierPlatz(plaetze) < 0} onLos={gruende} onZurueck={() => setSchirm({ art: 'menue' })} />}
+      {schirm.art === 'neu' && (
+        <NeuesSpiel voll={freierPlatz(plaetze) < 0} entwurf={schirm.entwurf} fehler={schirm.fehler} onLos={gruende} onZurueck={() => setSchirm({ art: 'menue' })} />
+      )}
       {schirm.art === 'laden' && <Ladeschirm text={schirm.text} />}
       {schirm.art === 'spiel' && (
         <Spielbildschirm

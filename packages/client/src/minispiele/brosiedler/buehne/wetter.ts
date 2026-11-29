@@ -18,6 +18,7 @@ uniform vec3 uMitte;
 uniform vec3 uKasten;
 uniform float uStaerke;
 varying float vAlpha;
+varying float vLaengs;
 void main() {
   vec3 fall = normalize(vec3(uWind.x * 0.25, -1.0, uWind.y * 0.25));
   float tempo = 14.0;
@@ -31,7 +32,10 @@ void main() {
   vec3 quer = normalize(cross(fall, zurKamera));
   float laenge = 0.28 + aSaat.z * 0.22;
   p += fall * aEcke.y * laenge + quer * aEcke.x * 0.009;
-  vAlpha = uStaerke * (0.12 + aSaat.x * 0.14) * sin(aEcke.y * 3.14159);
+  // Die Ausblendung an den Enden erst im Fragment: Je Ecke ist aEcke.y nur 0 oder 1,
+  // der Sinus dort also 0 — pro Vertex gerechnet wäre der ganze Streifen unsichtbar.
+  vAlpha = uStaerke * (0.12 + aSaat.x * 0.14);
+  vLaengs = aEcke.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -39,8 +43,9 @@ void main() {
 const F = /* glsl */ `
 uniform vec3 uFarbe;
 varying float vAlpha;
+varying float vLaengs;
 void main() {
-  gl_FragColor = vec4(uFarbe, vAlpha);
+  gl_FragColor = vec4(uFarbe, vAlpha * sin(vLaengs * 3.14159));
 }
 `;
 

@@ -16,7 +16,9 @@
  * zurückkommt, bekommt die verpasste Zeit vom groben Nachrechnen des Kerns
  * (wie beim Öffnen eines Spielstands).
  *
- * SPEICHERN alle 30 s, beim Verstecken der Seite und beim Verlassen.
+ * SPEICHERN alle 30 s, beim Verstecken der Seite und beim Verlassen. Der
+ * Zeitpunkt in der Kopfzeile ist der, bis zu dem die Zeit im Stand steckt
+ * (`zeitkonto.ts`) — nicht der Moment des Schreibens.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -27,7 +29,6 @@ import { Brosiedlerbuehne, type BuehnenHandle, type Tippen } from '../buehne/Bue
 import type { Bauvorschau, Feldmarkierung, Reichweite, StrassenVorschau } from '../buehne/welt';
 import { Weltadapter } from '../adapter';
 import {
-  BAUSTOFFE,
   BREITE,
   GEBAEUDE,
   WERTE,
@@ -52,6 +53,7 @@ import {
   type Ware,
 } from '../kern';
 import { Bauleiste, STRASSENKOSTEN, type Werkzeug } from './Bauleiste';
+import { fehlmengen, naechsterPlatz, zahlInselFuer } from './bauplatz';
 import { Buehnenschutz } from './Buehnenschutz';
 import { GebaeudeTafel } from './GebaeudeTafel';
 import { HaendlerTafel } from './HaendlerTafel';
@@ -66,6 +68,8 @@ import { EinstellungenBlatt, WegBlatt } from './Startmenue';
 import { speichere, type Einstellungen } from './speicher';
 import { tageszeit, wetter } from './stimmung';
 import { Taktgeber, type Tempo } from './taktgeber';
+import { spielkuerzel } from './tasten';
+import { Zeitkonto } from './zeitkonto';
 import { ereignisText, ereignisTon, gebaeudeName, grundText, wareName } from './texte';
 import { taler } from './format';
 import { ZieleTafel } from './ZieleTafel';
@@ -89,7 +93,8 @@ type Tafel =
   | { art: 'schiffe' }
   | { art: 'haendler' }
   | { art: 'ziele' }
-  | { art: 'insel'; id: number }
+  /** `feld`: das angetippte Feld — von dort aus sucht „Kontor bauen“ den Platz auf genau dieser Insel. */
+  | { art: 'insel'; id: number; feld: [number, number] }
   | { art: 'inseln' }
   | { art: 'pause' }
   | { art: 'einstellungen' }
@@ -123,73 +128,6 @@ function geistAuf(art: GebaeudeId, fx: number, fy: number, drehung: number): Gei
   const n = GEBAEUDE[art].groesse;
   // Das getippte Feld liegt in der Mitte der Grundfläche, nicht an ihrer Ecke.
   return { art, x: fx - Math.floor((n - 1) / 2), y: fy - Math.floor((n - 1) / 2), drehung };
-}
-
-/**
- * Der beste Bauplatz um ein Feld (Mitte der Grundfläche), an dem der Kern
- * den Bau erlauben würde — Kosten außen vor, die zeigt der Geist selbst.
- * „Beste“: nah, ohne Wald zu roden, und für Betriebe an einer Straße.
- * Beim Anspielen stand der Geist nach der Wahl eines Gebäudes fast immer
- * rot auf dem Kontor oder im Wald, und nach jeder gesetzten Hütte rot auf
- * ihr. Jetzt springt er dorthin, wo es geht.
- */
-function naechsterPlatz(stand: Spielstand, art: GebaeudeId, fx: number, fy: number, weite: number): [number, number] | null {
-  const def = GEBAEUDE[art];
-  const n = def.groesse;
-  const off = Math.floor((n - 1) / 2);
-  const k = stand.karte;
-  // Betriebe und Dienste brauchen eine Straße: Ein Platz an einer Straße schlägt einen etwas näheren ohne.
-  const brauchtWeg = def.gruppe !== 'wohnen' && art !== 'kontor';
-  // Wald roden kostet den Holzfäller Bäume; ihn selbst und den Förster stört Wald nicht.
-  const meidetWald = !def.lage.wald && !def.foerster;
-  const wertung = (x0: number, y0: number): number => {
-    let baeume = 0;
-    let weg = false;
-    for (let y = y0 - 1; y <= y0 + n; y++) {
-      for (let x = x0 - 1; x <= x0 + n; x++) {
-        if (x < 0 || y < 0 || x >= k.breite || y >= k.hoehe) continue;
-        const i = y * k.breite + x;
-        const innen = x >= x0 && x < x0 + n && y >= y0 && y < y0 + n;
-        if (innen && k.baum[i]) baeume++;
-        if (!innen && k.strasse[i]) weg = true;
-      }
-    }
-    let wert = (meidetWald ? baeume * 3 : 0) + (brauchtWeg && !weg ? 12 : 0);
-    if (def.lage.wald) {
-      // Holzfäller mitten in den Wald: Am Waldrand mit den Mindestbäumen war er beim Anspielen nach
-      // zehn Minuten kahl geschlagen. Je Baum im Umkreis ein Feld Weg „gutgeschrieben“.
-      const r = reichweiteVon(art) ?? 5;
-      const cx = x0 + n / 2;
-      const cy = y0 + n / 2;
-      let wald = 0;
-      for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
-        for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
-          if (x < 0 || y < 0 || x >= k.breite || y >= k.hoehe) continue;
-          if (x >= x0 && x < x0 + n && y >= y0 && y < y0 + n) continue;
-          if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r && k.baum[y * k.breite + x]) wald++;
-        }
-      }
-      wert -= wald * 4;
-    }
-    return wert;
-  };
-  let best: [number, number] | null = null;
-  let bestWert = Infinity;
-  for (let dy = -weite; dy <= weite; dy++) {
-    for (let dx = -weite; dx <= weite; dx++) {
-      const d = dx * dx + dy * dy;
-      if (d > weite * weite || (!def.lage.wald && d >= bestWert)) continue;
-      const x0 = fx + dx - off;
-      const y0 = fy + dy - off;
-      if (!pruefeBauen(stand, ICH, art, x0, y0, false).ok) continue;
-      const wert = d + wertung(x0, y0);
-      if (wert < bestWert) {
-        best = [fx + dx, fy + dy];
-        bestWert = wert;
-      }
-    }
-  }
-  return best;
 }
 
 function imGeist(g: Geist, x: number, y: number): boolean {
@@ -233,6 +171,9 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     return fx >= 0 && fy >= 0 && fx < BREITE && fy < HOEHE ? [fx, fy] : null;
   }, []);
   const taktgeber = useRef(new Taktgeber());
+  const zeitkonto = useRef(new Zeitkonto());
+  // Für das Pausenmenü: Schlug die letzte Sicherung fehl, steht es dort — und „Verlassen“ fragt nach.
+  const [speicherFehler, setSpeicherFehler] = useState(false);
   taktgeber.current.raffer = zeitraffer;
   const [tempo, setTempoZustand] = useState<Tempo>(1);
   const [werkzeug, setWerkzeug] = useState<Werkzeug>({ art: 'ansehen' });
@@ -299,48 +240,53 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
 
   const sichern = useCallback((): boolean => {
     const s = sichtRef.current;
-    let text: string;
+    let ok: boolean;
     try {
-      text = speichern(stand);
+      ok = speichere(start.platz, speichern(stand), {
+        name: s.spieler[ICH]?.name ?? '',
+        takt: stand.takt,
+        gespeichert: zeitkonto.current.abgerechnetBis(Date.now()),
+        bewohner: s.eigen.bewohnerGesamt,
+        stufe: STUFEN.indexOf(s.eigen.hoechsteStufe),
+        saat: stand.saat,
+      });
     } catch {
-      return false;
+      // Auch ein Stand, der sich nicht in Text fassen lässt, ist ein Fehlschlag, den man sehen muss.
+      ok = false;
     }
-    const ok = speichere(start.platz, text, {
-      name: s.spieler[ICH]?.name ?? '',
-      takt: stand.takt,
-      gespeichert: Date.now(),
-      bewohner: s.eigen.bewohnerGesamt,
-      stufe: STUFEN.indexOf(s.eigen.hoechsteStufe),
-      saat: stand.saat,
-    });
     if (!ok) melde(t('brosiedler.speichern.fehler'), 'schlecht', '💾');
+    setSpeicherFehler(!ok);
     return ok;
   }, [stand, start.platz, melde]);
 
   useEffect(() => {
     const uhr = window.setInterval(sichern, SICHERN_ALLE_MS);
-    let versteckt = 0;
+    const verstecken = () => {
+      // Lief die Zeit in diesem Moment? Bei Pause oder offenem Menü steht sie, dann gibt es nichts nachzurechnen.
+      zeitkonto.current.verstecke(Date.now(), taktgeber.current.tempo > 0);
+      sichern();
+    };
     const sichtbarkeit = () => {
       if (document.visibilityState === 'hidden') {
-        versteckt = Date.now();
-        sichern();
+        verstecken();
         return;
       }
-      if (!versteckt) return;
       // Zurück aus dem Hintergrund: Die Schleife stand, die Zeit nicht. Nachrechnen wie beim Laden.
-      const abwesend = (Date.now() - versteckt) / 1000;
-      versteckt = 0;
+      const abwesend = zeitkonto.current.zeige(Date.now());
       if (abwesend < NACHRECHNEN_AB) return;
       const weg = nachrechnen(stand, abwesend);
       taktgeber.current.zuruecksetzen();
       auffrischen();
+      // Gleich festschreiben: Stürzte die Seite vor der nächsten regulären Sicherung ab, rechnete das
+      // Laden dieselbe Zeit sonst noch einmal nach.
+      sichern();
       if (abwesend >= ZUSAMMENFASSUNG_AB) setTafel({ art: 'weg', weg, abwesend });
     };
-    window.addEventListener('pagehide', sichern);
+    window.addEventListener('pagehide', verstecken);
     document.addEventListener('visibilitychange', sichtbarkeit);
     return () => {
       window.clearInterval(uhr);
-      window.removeEventListener('pagehide', sichern);
+      window.removeEventListener('pagehide', verstecken);
       document.removeEventListener('visibilitychange', sichtbarkeit);
       // Beim Verlassen des Bildschirms (Menü, Navigation) ein letztes Mal.
       sichern();
@@ -351,8 +297,9 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   // Spielschleife
   // ---------------------------------------------------------------------------
 
-  // Während „Während du weg warst“ oder das Pausenmenü offen ist, steht die Zeit.
-  const angehalten = tempo === 0 || tafel?.art === 'pause' || tafel?.art === 'weg';
+  // Während „Während du weg warst“, das Pausenmenü oder die Einstellungen daraus offen sind, steht die
+  // Zeit. Die Einstellungen fehlten hier: Der Weg Pause → Einstellungen ließ das Spiel wieder laufen.
+  const angehalten = tempo === 0 || tafel?.art === 'pause' || tafel?.art === 'einstellungen' || tafel?.art === 'weg';
   useEffect(() => {
     taktgeber.current.tempo = angehalten ? 0 : tempo;
   }, [tempo, angehalten]);
@@ -412,28 +359,38 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   // Bauen
   // ---------------------------------------------------------------------------
 
-  const pruefung = useMemo(() => (geist ? pruefeBauen(stand, ICH, geist.art, geist.x, geist.y) : null), [geist, stand, sicht.takt, sicht.eigen.taler]);
+  // An der ganzen Sicht: Jeder Takt und jeder erfolgreiche Befehl bringt eine neue. Vorher hing die Prüfung an
+  // Takt und Kasse — ein Befehl, der im selben Takt nur Lager oder Karte änderte, ließ sie veraltet stehen.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pruefung = useMemo(() => (geist ? pruefeBauen(stand, ICH, geist.art, geist.x, geist.y) : null), [geist, stand, sicht]);
   const vorschau: Bauvorschau | null = geist
     ? { art: geist.art, x: geist.x, y: geist.y, groesse: GEBAEUDE[geist.art].groesse, drehung: geist.drehung, erlaubt: !!pruefung?.ok }
     : null;
 
-  /** Der Geist springt zum nächsten freien Platz um die Bildmitte, die Kamera fliegt mit. */
+  /**
+   * Der Geist springt zum nächsten freien Platz um die Bildmitte, die Kamera fliegt mit. Mit `ziel`
+   * (Inseltafel: „Kontor bauen“) zählt nur diese Insel, gesucht wird vom angetippten Feld aus.
+   */
   const zumPlatz = useCallback(
-    (art: GebaeudeId, weite: number) => {
-      const f = mittenfeld();
+    (art: GebaeudeId, weite: number, ziel?: { insel: number; feld: [number, number] }) => {
+      const mitte = mittenfeld();
+      const f = ziel?.feld ?? mitte;
       if (!f) return;
+      // Ein Kontor ohne Zielinsel: auf der Insel unter der Bildmitte, falls dort eine ist.
+      const k = stand.karte;
+      const insel = ziel?.insel ?? (art === 'kontor' ? k.insel[f[1] * k.breite + f[0]] : -1);
       // Was ans Ufer, an den Strand oder an den Berg muss, sucht weiter: Die Küste nahe der Mitte ist bald bebaut.
       const lage = GEBAEUDE[art].lage;
-      const platz = naechsterPlatz(stand, art, f[0], f[1], art === 'kontor' ? 48 : lage.ufer || lage.strand || lage.berg ? Math.max(weite, 32) : weite);
-      const ziel = platz ?? f;
-      if (ziel[0] !== f[0] || ziel[1] !== f[1]) buehne.current?.fliegeZu(ziel[0] + 0.5, ziel[1] + 0.5);
-      setGeist((alt) => geistAuf(art, ziel[0], ziel[1], alt?.drehung ?? 0));
+      const platz = naechsterPlatz(stand, ICH, art, f[0], f[1], art === 'kontor' ? 48 : lage.ufer || lage.strand || lage.berg ? Math.max(weite, 32) : weite, insel);
+      const hin = platz ?? f;
+      if (!mitte || hin[0] !== mitte[0] || hin[1] !== mitte[1]) buehne.current?.fliegeZu(hin[0] + 0.5, hin[1] + 0.5);
+      setGeist((alt) => geistAuf(art, hin[0], hin[1], alt?.drehung ?? 0));
     },
-    [stand],
+    [stand, mittenfeld],
   );
 
   const waehleWerkzeug = useCallback(
-    (w: Werkzeug) => {
+    (w: Werkzeug, ziel?: { insel: number; feld: [number, number] }) => {
       setWerkzeug(w);
       setAbrissZiel(null);
       if (w.art !== 'bauen') {
@@ -442,7 +399,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       }
       setTafel(null);
       // Der Geist erscheint in der Bildmitte, oder am nächsten Platz, wo es geht; die Schleife hält ihn dort.
-      zumPlatz(w.gebaeude, 14);
+      zumPlatz(w.gebaeude, 14, ziel);
     },
     [zumPlatz],
   );
@@ -468,17 +425,16 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
 
   const abbrechen = useCallback(() => waehleWerkzeug({ art: 'ansehen' }), [waehleWerkzeug]);
 
-  // Tasten am PC: R dreht, Esc bricht ab, Leertaste hält an.
+  // Tasten am PC: R dreht, Esc bricht ab, Leertaste hält an — aber nie auf Kosten eines Knopfs oder Felds (tasten.ts).
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'SELECT') return;
-      const k = e.key.toLowerCase();
-      if (k === 'r') drehe();
-      else if (k === 'escape') abbrechen();
-      else if (k === ' ') {
+      const k = spielkuerzel(e.key, e.target instanceof Element ? (e.target as HTMLElement) : null);
+      if (k === 'drehen') drehe();
+      else if (k === 'abbrechen') abbrechen();
+      else if (k === 'pause') {
         e.preventDefault();
         setTempoZustand((tp) => (tp === 0 ? 1 : 0));
-      } else if (k === '1' || k === '2' || k === '3') setTempoZustand(Number(k) as Tempo);
+      } else if (k !== null) setTempoZustand(k);
     };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
@@ -537,7 +493,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       }
       // Fremdes oder freies Land: Was ist das für eine Insel? (Eigenes Land: Tafel zu.)
       const insel = s.karte.insel[tp.y * s.karte.breite + tp.x];
-      if (insel >= 0 && s.inseln[insel]?.besitzer !== ICH) setTafel({ art: 'insel', id: insel });
+      if (insel >= 0 && s.inseln[insel]?.besitzer !== ICH) setTafel({ art: 'insel', id: insel, feld: [tp.x, tp.y] });
       else setTafel((alt) => (alt?.art === 'gebaeude' || alt?.art === 'insel' ? null : alt));
     },
     [fuehreAus, setze, melde],
@@ -591,6 +547,16 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     },
     [fuehreAus, melde],
   );
+
+  /**
+   * Abgebrochener Zug (Anruf, zweiter Finger, verlorener Zeiger): Die Bühne
+   * baut dann nichts, und hier verschwindet die Vorschau — sonst lag sie bis
+   * zum nächsten Zug als grüner Weg auf der Karte, der nie gebaut wird.
+   */
+  const zugAbbrechen = useCallback(() => {
+    zug.current = null;
+    setZugFelder(null);
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Einstiegshinweise
@@ -648,9 +614,10 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     }
     const p = pruefeStrasse(stand, ICH, zugFelder);
     return { felder: p.neu, preis: p.preis, gesperrt: p.gesperrt.length, grund: p.grund };
-    // sicht.eigen.taler: Der Preis kann mitten im Zug unbezahlbar werden.
+    // An der ganzen Sicht, wie `pruefung`: Der Preis kann mitten im Zug unbezahlbar werden, und ein Befehl
+    // im selben Takt (Abriss, Bau) kann Felder sperren oder freigeben, ohne dass sich die Kasse rührt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zugFelder, werkzeug.art, stand, sicht.eigen.taler]);
+  }, [zugFelder, werkzeug.art, stand, sicht]);
   const strassenVorschau: StrassenVorschau | null = zugPruefung && zugPruefung.felder.length ? { felder: zugPruefung.felder, erlaubt: zugPruefung.grund === null } : null;
 
   // Reichweite: beim Bauen um den Geist, beim Antippen um das gewählte Gebäude (Förster, Dienste, Holzfäller, Wachturm).
@@ -715,15 +682,15 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   const zielSchiff = werkzeug.art === 'schiffsziel' ? sicht.schiffe.find((x) => x.id === werkzeug.schiff) : undefined;
 
   // Fehlt es am Geld oder an Baustoffen, sagt der Hinweis wie viel — „es fehlen Baustoffe“ allein ließ raten, welche.
+  // Gerechnet mit dem Lager, aus dem der Kern am Bauplatz des Geistes bezahlen würde — nicht mit dem der
+  // Insel unter der Kamera (die Bauleiste darf das, der Hinweis zum Geist nicht).
   const fehltText = (() => {
-    if (werkzeug.art !== 'bauen' || !pruefung || pruefung.ok || (pruefung.grund !== 'baustoffe' && pruefung.grund !== 'taler')) return '';
-    const kosten = GEBAEUDE[werkzeug.gebaeude].kosten;
+    if (werkzeug.art !== 'bauen' || !geist || !pruefung || pruefung.ok || (pruefung.grund !== 'baustoffe' && pruefung.grund !== 'taler')) return '';
+    const zahlInsel = zahlInselFuer(stand, ICH, geist.art, geist.x, geist.y);
+    const f = fehlmengen(GEBAEUDE[geist.art].kosten, sicht.eigen.taler, sicht.inseln[zahlInsel]?.lager);
     const teile: string[] = [];
-    if (pruefung.grund === 'taler') teile.push(`${taler(Math.ceil(kosten.taler - sicht.eigen.taler))} ${t('brosiedler.kopf.taler')}`);
-    for (const b of BAUSTOFFE) {
-      const n = Math.ceil((kosten[b] ?? 0) - (lager?.[b] ?? 0));
-      if (n > 0) teile.push(`${n} ${wareName(b)}`);
-    }
+    if (pruefung.grund === 'taler' && f.taler > 0) teile.push(`${taler(f.taler)} ${t('brosiedler.kopf.taler')}`);
+    for (const [b, n] of f.baustoffe) teile.push(`${n} ${wareName(b)}`);
     return teile.length ? tf('brosiedler.bau.fehlt', { liste: teile.join(', ') }) : '';
   })();
   const bauhinweis =
@@ -768,6 +735,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
           onTippen={tippen}
           onZeiger={zeiger}
           onZiehen={ziehen}
+          onZiehAbbruch={zugAbbrechen}
         />
         </Buehnenschutz>
       </div>
@@ -931,7 +899,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
         <InselTafel
           insel={sicht.inseln[tafel.id]}
           sicht={sicht}
-          onKontor={() => waehleWerkzeug({ art: 'bauen', gebaeude: 'kontor' })}
+          onKontor={() => waehleWerkzeug({ art: 'bauen', gebaeude: 'kontor' }, { insel: tafel.id, feld: tafel.feld })}
           onSchliessen={() => setTafel(null)}
         />
       )}
@@ -941,14 +909,18 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       {tafel?.art === 'weg' && <WegBlatt weg={tafel.weg} abwesend={tafel.abwesend} sicht={sicht} onWeiter={() => setTafel(null)} />}
       {tafel?.art === 'pause' && (
         <Pausenmenue
+          speicherFehler={speicherFehler}
           onWeiter={() => setTafel(null)}
           onSpeichern={() => {
             if (sichern()) melde(t('brosiedler.speichern.ok'), 'gut', '💾');
           }}
           onEinstellungen={() => setTafel({ art: 'einstellungen' })}
           onVerlassen={() => {
-            sichern();
-            onVerlassen();
+            // Nur nach geglückter Sicherung ins Menü — sonst schlösse das Spiel mitsamt der Fehlermeldung,
+            // und die Siedlung stünde beim nächsten Mal auf einem alten Stand. Stand der Fehler schon da,
+            // heißt der Knopf „Ohne Speichern“: Dann geht es auf ausdrücklichen Wunsch trotzdem.
+            const schonGewarnt = speicherFehler;
+            if (sichern() || schonGewarnt) onVerlassen();
           }}
         />
       )}
@@ -956,9 +928,23 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   );
 }
 
-function Pausenmenue({ onWeiter, onSpeichern, onEinstellungen, onVerlassen }: { onWeiter: () => void; onSpeichern: () => void; onEinstellungen: () => void; onVerlassen: () => void }): React.JSX.Element {
+function Pausenmenue({
+  speicherFehler,
+  onWeiter,
+  onSpeichern,
+  onEinstellungen,
+  onVerlassen,
+}: {
+  speicherFehler: boolean;
+  onWeiter: () => void;
+  onSpeichern: () => void;
+  onEinstellungen: () => void;
+  onVerlassen: () => void;
+}): React.JSX.Element {
   return (
     <Blatt titel={t('brosiedler.pause.titel')} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>⚓</span>} onSchliessen={onWeiter}>
+      {/* Im Blatt selbst: Die Meldungsleiste liegt unter dem Blatt und wäre hier nicht sicher zu sehen. */}
+      {speicherFehler && <p className={stil.warnung}>{t('brosiedler.speichern.fehler')}</p>}
       <div className={stil.liste}>
         <button type="button" className={stil.hauptknopf} onClick={onWeiter}>
           ▶ {t('brosiedler.pause.weiter')}
@@ -970,7 +956,7 @@ function Pausenmenue({ onWeiter, onSpeichern, onEinstellungen, onVerlassen }: { 
           ⚙ {t('brosiedler.menue.einstellungen')}
         </button>
         <button type="button" className={stil.zweitknopf} onClick={onVerlassen}>
-          ⌂ {t('brosiedler.pause.verlassen')}
+          ⌂ {speicherFehler ? t('brosiedler.pause.ohneSpeichern') : t('brosiedler.pause.verlassen')}
         </button>
       </div>
     </Blatt>

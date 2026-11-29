@@ -30,6 +30,7 @@ import {
   HUEGEL,
   STRAND,
   STUFEN,
+  SCHIFFE,
   STUFENWERTE,
   WERTE,
   WIESE,
@@ -38,7 +39,7 @@ import {
 } from './katalog';
 import type { Dienst } from './katalog';
 import { imEinfluss, lagerMaxVon, mitte, sicher } from './abgeleitet';
-import { baeumeUm, pruefeBauen } from './bauen';
+import { baeumeUm, kannBezahlen, pruefeBauen, pruefeStrasse } from './bauen';
 import { befehl } from './befehle';
 import { rand } from './raster';
 import { hafenAuf } from './schiffe';
@@ -81,7 +82,7 @@ const PRUEFREIHENFOLGE: Ware[] = [
   'gold',
 ];
 
-interface Lage {
+export interface Lage {
   stand: Spielstand;
   sp: number;
   betriebe: Gebaeude[];
@@ -90,7 +91,7 @@ interface Lage {
   heimat: number;
 }
 
-function lage(stand: Spielstand, sp: number): Lage {
+export function lage(stand: Spielstand, sp: number): Lage {
   const betriebe: Gebaeude[] = [];
   const haeuser: Gebaeude[] = [];
   for (const g of stand.gebaeude) {
@@ -101,23 +102,37 @@ function lage(stand: Spielstand, sp: number): Lage {
   return { stand, sp, betriebe, haeuser, hoechste: stand.spieler[sp].hoechsteStufe, heimat: stand.spieler[sp].heimat };
 }
 
+/**
+ * Weglänge eines Betriebs zum Lager, oder -1, wenn er nicht arbeitet: still,
+ * ohne Anschluss oder auf einer Insel, die ihm nicht mehr gehört. Derselbe
+ * Filter wie in `produziere` — vorher zählte ein abgehängtes Sägewerk als
+ * voll lieferfähig und erzeugte weiter rechnerischen Holzbedarf.
+ */
+function arbeitsweg(l: Lage, b: Gebaeude): number {
+  if (b.stillgelegt || l.stand.inseln[b.insel].besitzer !== b.besitzer) return -1;
+  return l.stand.abgeleitet.anschluss.get(b.id) ?? -1;
+}
+
 /** Einheiten je Minute, die alle eigenen Betriebe einer Ware schaffen können. */
-function leistung(l: Lage, ware: Ware): number {
+export function leistung(l: Lage, ware: Ware): number {
   let summe = 0;
   for (const b of l.betriebe) {
     const def = GEBAEUDE[b.art].betrieb!;
     // Was wirklich ankommt: Ein Holzfäller im lichten Wald und ein Betrieb am
     // langen Weg liefern weniger. Mit der Nennleistung hielt der Bot drei
     // Keltereien für genug, während sich daheim 76 Trauben stapelten.
-    if (def.ware !== ware || b.stillgelegt) continue;
-    const weg = l.stand.abgeleitet.anschluss.get(b.id) ?? 0;
-    summe += (60 / def.takte) * wegfaktor(Math.max(0, weg)) * (GEBAEUDE[b.art].lage.wald ? waldfaktor(b.wald) : 1);
+    if (def.ware !== ware) continue;
+    const weg = arbeitsweg(l, b);
+    if (weg < 0) continue;
+    summe += (60 / def.takte) * wegfaktor(weg) * (GEBAEUDE[b.art].lage.wald ? waldfaktor(b.wald) : 1);
   }
   return summe;
 }
 
 /** Waren, die nur auf Kolonien wachsen und deshalb übers Wasser müssen: Sie fahren mit Vorrang. */
 const VORRANG: Ware[] = ['hopfen', 'trauben'];
+/** So viel jedes Baustoffs soll auf einer Kolonie liegen; darunter bringt das Schiff Nachschub. */
+const BAUSTOFF_VORRAT = 12;
 /** So viel einer neuen Stufenware soll daheim liegen, bevor die Stufe frei aufsteigt. */
 const PUFFER = 8;
 
@@ -142,7 +157,7 @@ function aufstiegOffen(l: Lage, nach: number): boolean {
  * die Baustoffe fürs Weiterbauen. Häuser auf halbem Weg zum Aufstieg zählen
  * schon zur nächsten Stufe, aber nur die nächsten paar (`vorgriff`).
  */
-function bedarf(l: Lage, ware: Ware): { haeuser: number; betriebe: number } {
+export function bedarf(l: Lage, ware: Ware): { haeuser: number; betriebe: number } {
   const w = BOTWERTE[l.stand.spieler[l.sp].bot!.staerke];
   let haeuser = 0;
   let vorgriff = w.vorgriff;
@@ -174,10 +189,14 @@ function bedarf(l: Lage, ware: Ware): { haeuser: number; betriebe: number } {
       haeuser += (zahl * (STUFENWERTE[STUFEN[s]].aufstieg[b] ?? 0)) / 2;
     }
   }
+  // Rohstoffhunger nur der Verarbeiter, die wirklich arbeiten, und so schnell,
+  // wie ihr Weg es zulässt.
   let betriebe = 0;
   for (const b of l.betriebe) {
     const def = GEBAEUDE[b.art].betrieb!;
-    if (def.rohstoffe.includes(ware) && !b.stillgelegt) betriebe += 60 / def.takte;
+    if (!def.rohstoffe.includes(ware)) continue;
+    const weg = arbeitsweg(l, b);
+    if (weg >= 0) betriebe += (60 / def.takte) * wegfaktor(weg);
   }
   return { haeuser, betriebe };
 }
@@ -243,7 +262,7 @@ function kettenBereit(l: Lage, nach: number): boolean {
 // Bauplatz
 // ---------------------------------------------------------------------------
 
-interface Platz {
+export interface Platz {
   x: number;
   y: number;
   pfad: [number, number][];
@@ -423,12 +442,37 @@ function abstandZu(x: number, y: number, n: number, zx: number, zy: number): num
   return Math.hypot(x + n / 2 - zx, y + n / 2 - zy);
 }
 
-/** Pflastert den Weg und baut. `true`, wenn das Gebäude steht. */
-function setze(stand: Spielstand, sp: number, art: GebaeudeId, platz: Platz): boolean {
+/**
+ * Pflastert den Weg und baut. `true`, wenn das Gebäude steht. Geprüft wird
+ * der ganze Plan vorher: Straße und Bau zusammen aus der Kasse, und beim
+ * Holzfäller der Wald nach der Rodung für die Straße. Vorher zahlte der Bot
+ * erst die Straße und scheiterte dann am Rest — oder die Straße fällte genau
+ * die Bäume, die den Bauplatz gültig gemacht hatten.
+ */
+export function setze(stand: Spielstand, sp: number, art: GebaeudeId, platz: Platz): boolean {
+  const def = GEBAEUDE[art];
+  let strassenPreis = 0;
   if (platz.pfad.length) {
-    const r = befehl(stand, sp, { art: 'strasse', felder: platz.pfad });
-    if (!r.ok) return false;
+    const p = pruefeStrasse(stand, sp, platz.pfad);
+    if (p.grund) return false;
+    strassenPreis = p.preis;
   }
+  const bau = pruefeBauen(stand, sp, art, platz.x, platz.y, false);
+  if (!bau.ok) return false;
+  if (kannBezahlen(stand, sp, bau.zahlInsel, { ...def.kosten, taler: def.kosten.taler + strassenPreis })) return false;
+  if (def.lage.wald) {
+    const n = def.groesse;
+    const cx = platz.x + n / 2;
+    const cy = platz.y + n / 2;
+    const r = WERTE.waldReichweite;
+    const k = stand.karte;
+    let gerodet = 0;
+    for (const [fx, fy] of platz.pfad) {
+      if (k.baum[fy * k.breite + fx] && (fx + 0.5 - cx) ** 2 + (fy + 0.5 - cy) ** 2 <= r * r) gerodet += 1;
+    }
+    if (baeumeUm(stand, cx, cy, r, platz.x, platz.y, n) - gerodet < WERTE.waldBaeume) return false;
+  }
+  if (platz.pfad.length && !befehl(stand, sp, { art: 'strasse', felder: platz.pfad }).ok) return false;
   return befehl(stand, sp, { art: 'bauen', gebaeude: art, x: platz.x, y: platz.y, drehung: 0 }).ok;
 }
 
@@ -630,16 +674,47 @@ function inselnVon(stand: Spielstand, sp: number): number[] {
   return stand.inseln.filter((i) => i.besitzer === sp).map((i) => i.id);
 }
 
+/** Fruchtbarkeiten, die der Mensch für seine Ketten braucht (Lehm hat jede Startinsel). */
+const KETTENFRUECHTE: Fruchtbarkeit[] = ['obst', 'hopfen', 'wein', 'gold', 'erz'];
+
+/** Fairer Anteil an Inseln je Siedler (samt Heimat), aufgerundet. */
+export function fairerAnteil(stand: Spielstand): number {
+  return Math.ceil(stand.inseln.length / Math.max(1, stand.spieler.length));
+}
+
+/**
+ * Darf ein Bot diese Insel nehmen, ohne dem Menschen eine Kette zu
+ * verbauen? Für jede Fruchtbarkeit, die der Mensch noch auf keiner eigenen
+ * Insel hat, muss danach mindestens eine freie Insel mit ihr übrig sein.
+ * Beim Anspielen am 29.11.2026 hatten die Bots nach 1,7 Stunden fast alle
+ * Inseln, und Hopfen gab es nur noch bei ihnen.
+ */
+export function laesstMenschenPlatz(stand: Spielstand, inselId: number): boolean {
+  const mensch = stand.spieler.find((s) => !s.bot);
+  if (!mensch) return true;
+  const insel = stand.inseln[inselId];
+  for (const f of KETTENFRUECHTE) {
+    if (!insel.fruchtbarkeiten.includes(f)) continue;
+    if (stand.inseln.some((i) => i.besitzer === mensch.id && i.fruchtbarkeiten.includes(f))) continue;
+    const frei = stand.inseln.filter((i) => i.id !== inselId && i.besitzer < 0 && i.fruchtbarkeiten.includes(f)).length;
+    if (frei < 1) return false;
+  }
+  return true;
+}
+
 /** Nimmt die nächste freie Insel ein — mit der Fruchtbarkeit, falls eine verlangt ist. */
 function kolonieGruenden(stand: Spielstand, sp: number, fruchtbarkeit: Fruchtbarkeit | null): boolean {
   const s = stand.spieler[sp];
   const w = BOTWERTE[s.bot!.staerke];
   const eigene = inselnVon(stand, sp);
   if (eigene.length - 1 >= w.kolonien) return false;
+  // Nicht mehr als den fairen Anteil: Drei schwere Bots mit je vier Kolonien
+  // ließen auf einer Karte mit 14 Inseln dem Menschen nichts übrig.
+  if (eigene.length >= fairerAnteil(stand)) return false;
   if (s.taler - GEBAEUDE.kontor.kosten.taler < w.reserveHaus) return false;
   const heimat = stand.inseln[s.heimat];
   const kandidaten = stand.inseln
-    .filter((i) => i.besitzer < 0 && (!fruchtbarkeit || i.fruchtbarkeiten.includes(fruchtbarkeit)))
+    .filter((i) => i.besitzer < 0 && (!fruchtbarkeit || i.fruchtbarkeiten.includes(fruchtbarkeit)) && laesstMenschenPlatz(stand, i.id))
     .sort(
       (a, b) =>
         Math.hypot(a.mitteX - heimat.mitteX, a.mitteY - heimat.mitteY) - Math.hypot(b.mitteX - heimat.mitteX, b.mitteY - heimat.mitteY) ||
@@ -663,7 +738,7 @@ function kolonieGruenden(stand: Spielstand, sp: number, fruchtbarkeit: Fruchtbar
 }
 
 /** Eine Route für alle Handelsschiffe: Heimat ↔ alle Kolonien, Baustoffe hin, Rohstoffe zurück. */
-function pflegeRouten(stand: Spielstand, sp: number, l: Lage): void {
+export function pflegeRouten(stand: Spielstand, sp: number, l: Lage): void {
   const heimat = l.heimat;
   if (heimat < 0) return;
   const kolonien = inselnVon(stand, sp).filter((i) => i !== heimat && hafenAuf(stand, i, sp) >= 0);
@@ -671,26 +746,63 @@ function pflegeRouten(stand: Spielstand, sp: number, l: Lage): void {
   const baustoffe: Ware[] = ['holz', 'bretter'];
   // Ziegel und Werkzeug braucht eine Kolonie erst für Goldminen (Kaufleute).
   if (l.hoechste >= 2) baustoffe.push('ziegel', 'werkzeug');
+  // Jede Kolonie löscht nur, was ihr fehlt. Mit allen Baustoffen am ersten
+  // Halt bekam die Erzinsel dahinter nie Holz, ihre Mine nie einen Bau — und
+  // der Erzmangel hielt die ganze Engpass-Suche an, samt Weinberg.
+  const fehlt = (insel: number, w: Ware) => stand.inseln[insel].lager[w] < BAUSTOFF_VORRAT;
   const zurueck = new Set<Ware>();
-  const halte: Halt[] = [{ insel: heimat, laden: baustoffe.map((w) => ({ ware: w, menge: w === 'holz' || w === 'bretter' ? 6 : 3 })), entladen: [] }];
-  const raten = kolonieLeistung(l);
-  for (const k of kolonien) {
-    const waren = [...new Set(l.betriebe.filter((b) => b.insel === k).map((b) => GEBAEUDE[b.art].betrieb!.ware))].sort();
-    for (const w of waren) zurueck.add(w);
-    // Laderaum nach Anteil an der Leistung teilen, damit die große Kette nicht auf die kleine wartet.
-    const frei = 80 - 6 * baustoffe.length;
-    // Hopfen und Trauben zuerst und mit anderthalbfachem Anteil: Ohne sie
-    // steht daheim die Bier- und Weinkette, und an der hängt die ganze Stufe 3.
-    const gewicht = (w: Ware) => (raten.get(w) ?? 0) * (VORRANG.includes(w) ? 1.5 : 1);
-    let gesamt = 0;
-    for (const w of waren) gesamt += gewicht(w);
-    const reihe = [...waren].sort((x, y) => (VORRANG.includes(y) ? 1 : 0) - (VORRANG.includes(x) ? 1 : 0) || (x < y ? -1 : 1));
-    halte.push({
-      insel: k,
-      laden: reihe.map((w) => ({ ware: w, menge: Math.min(frei, Math.max(4, Math.floor((frei * gewicht(w)) / Math.max(1e-9, gesamt))) + (VORRANG.includes(w) ? 10 : 0)) })),
-      entladen: baustoffe.slice(),
-    });
+  const baustoffMenge = (w: Ware) => (w === 'holz' || w === 'bretter' ? 6 : 3);
+  const halte: Halt[] = [{ insel: heimat, laden: baustoffe.map((w) => ({ ware: w, menge: baustoffMenge(w) })), entladen: [] }];
+  // Der Laderaum gilt für den ganzen Umlauf: Was die erste Kolonie lädt,
+  // bleibt bis zur Heimat an Bord. Je Kolonie neu gerechnet, belegte ein
+  // früher Halt den Großteil, und die Hopfeninsel dahinter bekam trotz
+  // Vorrang kaum Platz. Also einmal über alle Kolonien teilen, nach Anteil an
+  // der Leistung — Hopfen und Trauben doppelt gewichtet, weil an ihnen die
+  // Bier- und Weinkette und damit die ganze Stufe 3 hängt.
+  const frei = SCHIFFE.handelsschiff.laderaum - baustoffe.reduce((summe, w) => summe + baustoffMenge(w), 0);
+  const jeKolonie = kolonien.map((k) => {
+    const raten = new Map<Ware, number>();
+    for (const b of l.betriebe) {
+      if (b.insel !== k || b.stillgelegt) continue;
+      const def = GEBAEUDE[b.art].betrieb!;
+      raten.set(def.ware, (raten.get(def.ware) ?? 0) + 60 / def.takte);
+    }
+    return { insel: k, raten };
+  });
+  const gewicht = (rate: number, w: Ware) => rate * (VORRANG.includes(w) ? 2 : 1);
+  let gesamt = 0;
+  for (const { raten } of jeKolonie) for (const [w, rate] of raten) gesamt += gewicht(rate, w);
+  const anteile: { kolonie: number; ware: Ware; menge: number }[] = [];
+  jeKolonie.forEach(({ raten }, kolonie) => {
+    for (const [w, rate] of [...raten].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+      anteile.push({ kolonie, ware: w, menge: Math.max(1, Math.floor((frei * gewicht(rate, w)) / Math.max(1e-9, gesamt))) });
+    }
+  });
+  // Die Mindestmenge von 1 kann die Summe über den Laderaum heben: dann beim größten Anteil kürzen.
+  let summe = anteile.reduce((s, a) => s + a.menge, 0);
+  while (summe > frei) {
+    const groesster = anteile.reduce((m, a) => (a.menge > m.menge ? a : m), anteile[0]);
+    if (groesster.menge <= 1) break;
+    groesster.menge -= 1;
+    summe -= 1;
   }
+  // „Laden bis Menge“ zählt, was schon an Bord ist. Liefern zwei Kolonien
+  // dieselbe Ware, steht am zweiten Halt deshalb die Summe beider Anteile.
+  const bisher = new Map<Ware, number>();
+  jeKolonie.forEach(({ insel }, kolonie) => {
+    const eigene = anteile.filter((a) => a.kolonie === kolonie);
+    for (const a of eigene) zurueck.add(a.ware);
+    const reihe = eigene.sort((x, y) => (VORRANG.includes(y.ware) ? 1 : 0) - (VORRANG.includes(x.ware) ? 1 : 0) || (x.ware < y.ware ? -1 : 1));
+    halte.push({
+      insel,
+      laden: reihe.map((a) => {
+        const menge = (bisher.get(a.ware) ?? 0) + a.menge;
+        bisher.set(a.ware, menge);
+        return { ware: a.ware, menge };
+      }),
+      entladen: baustoffe.filter((w) => fehlt(insel, w)),
+    });
+  });
   halte[0].entladen = [...zurueck].sort();
   const route: Route = { halte };
   const text = JSON.stringify(route);
@@ -803,9 +915,11 @@ function kampfHandlung(stand: Spielstand, sp: number, l: Lage): boolean {
   // sich drei schwere Bots ihre Kolonien vierzehnmal in zwei Stunden hin und her.
   const bot = stand.spieler[sp].bot!;
   if (stand.takt < bot.naechsterAngriff) return false;
-  let letzte = -Infinity;
-  for (const i of stand.inseln) if (i.erobertAm >= 0 && i.besitzer >= 0 && stand.spieler[i.besitzer].bot) letzte = Math.max(letzte, i.erobertAm);
-  if (stand.takt - letzte < WERTE.kampf.botAbstand) return false;
+  // Wer seinen fairen Anteil hat, erobert nicht weiter (wie beim Gründen).
+  if (inselnVon(stand, sp).length >= fairerAnteil(stand)) return false;
+  // Der Abstand wird beim Erobern selbst durchgesetzt (`verbucheEroberungen`);
+  // hier spart er nur Angriffe, die ohnehin warten müssten.
+  if (stand.takt - (stand.letzteBotEroberung ?? -Infinity) < WERTE.kampf.botAbstand) return false;
   for (const s of krieger) {
     if (s.angriff >= 0) continue;
     // Startinseln lässt der Bot in Ruhe: Wer seine Heimat verliert, hat kein Spiel mehr.
@@ -909,9 +1023,14 @@ export function botHandelt(stand: Spielstand, sp: number): void {
     const neueKette = leistung(l, ware) === 0;
     const reserve = w.reserveBetrieb + (neueKette ? kettenpreis(ware) - GEBAEUDE[art].kosten.taler : 0);
     let bezahlbar = false;
+    let kolonieWartet = false;
     for (const insel of kandidaten) {
       if (!kannZahlen(stand, sp, insel, art, reserve)) {
         kaufeFehlendes(stand, sp, insel, art, reserve);
+        // Reicht die Kasse und fehlen nur Baustoffe auf einer Kolonie, bringt
+        // die Route sie. Darauf zu warten, darf nicht die ganze Suche anhalten:
+        // Sonst stand wegen einer Erzinsel ohne Holz auch der Weinberg still.
+        if (insel !== heimat && stand.spieler[sp].taler - GEBAEUDE[art].kosten.taler >= reserve) kolonieWartet = true;
         continue;
       }
       bezahlbar = true;
@@ -920,6 +1039,7 @@ export function botHandelt(stand: Spielstand, sp: number): void {
       if (r === 'kein_platz' && baueAusdehnung(stand, sp, insel)) return;
     }
     if (bezahlbar && !f) continue;
+    if (!bezahlbar && kolonieWartet) continue;
     if (bezahlbar || kandidaten.length === 0) {
       // Nirgends Platz oder die Ware wächst auf keiner eigenen Insel: eine neue
       // einnehmen. Geht auch das nicht, die nächste Ware — ein unbaubarer

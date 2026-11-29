@@ -42,6 +42,9 @@ export function zufall(stand: Spielstand): number {
   return stand.zufall / 4294967296;
 }
 
+/** So viele Felder nimmt ein Straßenbefehl höchstens an (`bauen.ts`). */
+export const STRASSE_MAX = 2000;
+
 /**
  * Die Felder von `von` nach `nach`, wie eine Straße dem Finger folgt: erst
  * entlang der längeren Achse, dann um die Ecke (aus der Insel-Probe). Ohne
@@ -50,6 +53,12 @@ export function zufall(stand: Spielstand): number {
 export function strassenweg(von: readonly [number, number], nach: readonly [number, number]): [number, number][] {
   const [x0, y0] = von;
   const [x1, y1] = nach;
+  // Nur ganze Felder und höchstens so lang, wie ein Straßenbefehl annimmt:
+  // Mit 1,5 als Ziel träfe `x !== x1` nie zu, und die Schleife füllte den
+  // Speicher, bis die Seite abstürzt.
+  const ganz = (v: number) => Number.isSafeInteger(v);
+  if (!ganz(x0) || !ganz(y0) || !ganz(x1) || !ganz(y1)) return [];
+  if (Math.abs(x1 - x0) + Math.abs(y1 - y0) >= STRASSE_MAX) return [];
   const weg: [number, number][] = [];
   const sx = Math.sign(x1 - x0);
   const sy = Math.sign(y1 - y0);
@@ -145,6 +154,16 @@ class Haufen {
 
 const WURZEL2 = Math.SQRT2;
 
+/** Wiederverwendete Arbeitsfelder der Wegsuche (siehe `wasserweg`). Die Suche läuft synchron, also nie zweimal gleichzeitig. */
+let suche: {
+  n: number;
+  kosten: Float64Array;
+  vorher: Int32Array;
+  marke: Uint32Array;
+  zu: Uint32Array;
+  generation: number;
+} | null = null;
+
 /**
  * Weg über Wasserfelder von `start` nach `ziel` (Feldindizes, beide Wasser),
  * ohne Start, mit Ziel. Diagonal nur, wenn beide Nachbarn Wasser sind —
@@ -155,9 +174,24 @@ export function wasserweg(k: Karte, start: number, ziel: number): number[] | nul
   if (start === ziel) return [];
   if (k.boden[start] !== WASSER || k.boden[ziel] !== WASSER) return null;
   const n = k.breite * k.hoehe;
-  const kosten = new Float64Array(n).fill(Infinity);
-  const vorher = new Int32Array(n).fill(-1);
-  const zu = new Uint8Array(n);
+  // Arbeitsfelder einmal anlegen und je Suche über eine Generationsmarke
+  // gültig machen: Neu angelegt wären es auf der 256er-Karte 832 KiB je
+  // Suche, und Piraten suchen auf beweglichen Zielen ohne Wegespeicher.
+  if (!suche || suche.n !== n) {
+    suche = { n, kosten: new Float64Array(n), vorher: new Int32Array(n), marke: new Uint32Array(n), zu: new Uint32Array(n), generation: 0 };
+  }
+  suche.generation += 1;
+  if (suche.generation >= 0xffffffff) {
+    suche.marke.fill(0);
+    suche.zu.fill(0);
+    suche.generation = 1;
+  }
+  const gen = suche.generation;
+  const { marke, vorher } = suche;
+  const kostenFeld = suche.kosten;
+  const zuFeld = suche.zu;
+  const kostenVon = (i: number) => (marke[i] === gen ? kostenFeld[i] : Infinity);
+  const istZu = (i: number) => zuFeld[i] === gen;
   const zx = ziel % k.breite;
   const zy = (ziel - zx) / k.breite;
   const schaetze = (i: number): number => {
@@ -168,12 +202,14 @@ export function wasserweg(k: Karte, start: number, ziel: number): number[] | nul
     return Math.max(dx, dy) + (WURZEL2 - 1) * Math.min(dx, dy);
   };
   const haufen = new Haufen();
-  kosten[start] = 0;
+  kostenFeld[start] = 0;
+  marke[start] = gen;
+  vorher[start] = -1;
   haufen.rein(schaetze(start), start);
   while (!haufen.leer) {
     const i = haufen.raus();
-    if (zu[i]) continue;
-    zu[i] = 1;
+    if (istZu(i)) continue;
+    zuFeld[i] = gen;
     if (i === ziel) break;
     const x = i % k.breite;
     const y = (i - x) / k.breite;
@@ -184,20 +220,21 @@ export function wasserweg(k: Karte, start: number, ziel: number): number[] | nul
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= k.breite || ny >= k.hoehe) continue;
         const j = ny * k.breite + nx;
-        if (zu[j] || k.boden[j] !== WASSER) continue;
+        if (istZu(j) || k.boden[j] !== WASSER) continue;
         if (dx !== 0 && dy !== 0) {
           if (k.boden[y * k.breite + nx] !== WASSER || k.boden[ny * k.breite + x] !== WASSER) continue;
         }
-        const neu = kosten[i] + (dx !== 0 && dy !== 0 ? WURZEL2 : 1);
-        if (neu < kosten[j]) {
-          kosten[j] = neu;
+        const neu = kostenFeld[i] + (dx !== 0 && dy !== 0 ? WURZEL2 : 1);
+        if (neu < kostenVon(j)) {
+          kostenFeld[j] = neu;
+          marke[j] = gen;
           vorher[j] = i;
           haufen.rein(neu + schaetze(j), j);
         }
       }
     }
   }
-  if (!zu[ziel]) return null;
+  if (!istZu(ziel)) return null;
   const weg: number[] = [];
   for (let i = ziel; i !== start; i = vorher[i]) weg.push(i);
   return weg.reverse();

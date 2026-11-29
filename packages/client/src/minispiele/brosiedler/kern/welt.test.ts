@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { BERG, STRAND, WASSER, WIESE } from './katalog';
+import { STRAND, WASSER, WIESE } from './katalog';
 import { neuesSpiel } from './index';
-import { erzeugeWelt } from './welt';
+import { bauplaetze, erzeugeWelt } from './welt';
 
 describe('Archipel', () => {
   it('ist aus derselben Saat bitgleich und aus einer anderen verschieden', () => {
@@ -37,10 +37,9 @@ describe('Archipel', () => {
         expect(insel.fruchtbarkeiten.length).toBeGreaterThanOrEqual(2);
         expect(insel.fruchtbarkeiten.length).toBeLessThanOrEqual(4);
         if (insel.fruchtbarkeiten.includes('wein')) expect(insel.klima).toBe('sued');
+        // Gold und Erz nur, wo eine Mine wirklich Platz hat (2 × 2 neben einem Bergfeld).
         if (insel.fruchtbarkeiten.includes('gold') || insel.fruchtbarkeiten.includes('erz')) {
-          let berge = 0;
-          for (let i = 0; i < karte.boden.length; i++) if (karte.insel[i] === insel.id && karte.boden[i] === BERG) berge += 1;
-          expect(berge).toBeGreaterThanOrEqual(6);
+          expect(bauplaetze(karte.boden, karte.insel, insel).mine).toBe(true);
         }
         if (insel.startinsel) {
           expect(insel.fruchtbarkeiten).toEqual(expect.arrayContaining(['obst', 'lehm']));

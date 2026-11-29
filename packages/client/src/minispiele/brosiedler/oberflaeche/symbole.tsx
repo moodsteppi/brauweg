@@ -54,24 +54,26 @@ function lade(quelle: string): Promise<Ladezustand> {
 function useErstesBild(quellen: readonly string[]): string | null {
   const schluessel = quellen.join('|');
   const sofort = quellen.find((q) => bekannt.get(q) === 'da') ?? null;
-  const [gefunden, setGefunden] = useState<string | null>(sofort);
+  // Das Ergebnis hängt am Schlüssel, für den es gesucht wurde: Steigt ein Haus auf (neue Quellen),
+  // zeigte das alte Ergebnis sonst das alte Symbol, bis die neue Quelle geprüft war.
+  const [gefunden, setGefunden] = useState<{ schluessel: string; bild: string | null }>({ schluessel, bild: sofort });
   useEffect(() => {
     let lebt = true;
     void (async () => {
       for (const q of schluessel.split('|')) {
         if ((await lade(q)) === 'da') {
-          if (lebt) setGefunden(q);
+          if (lebt) setGefunden({ schluessel, bild: q });
           return;
         }
       }
-      if (lebt) setGefunden(null);
+      if (lebt) setGefunden({ schluessel, bild: null });
     })();
     return () => {
       lebt = false;
     };
     // Am Schlüssel, nicht am Feld: Ein neues Feld mit denselben Adressen soll nicht neu laden.
   }, [schluessel]);
-  return gefunden;
+  return gefunden.schluessel === schluessel ? gefunden.bild : sofort;
 }
 
 interface BildchenProps {

@@ -164,6 +164,11 @@ export interface Schiff {
   merker: number;
   /** Piraten: Id des gejagten Schiffs oder -1. */
   beute: number;
+  /**
+   * Handelsschiff: angefangener Umlauf aus `nachrechnen` (Anteil 0–1) samt
+   * der Haltfolge, für die er gilt. Fehlt in älteren Ständen.
+   */
+  nachUmlauf?: { schluessel: string; anteil: number };
 }
 
 export interface Botzustand {
@@ -263,6 +268,13 @@ export interface Abgeleitet {
   kartenLog: { version: number; feld: number }[];
   /** Älteste Version, ab der das Log lückenlos ist. */
   kartenLogAb: number;
+  /**
+   * Kennung dieses Aufbaus (neu bei jedem `neuAbleiten`, also nach jedem
+   * Laden). Ein geladener Stand kann dieselbe Kartenversion tragen wie der
+   * vorige, obwohl andere Straßen und Bäume darauf stehen; erst die Kennung
+   * sagt, ob ein Delta-Cursor überhaupt zu diesem Stand gehört.
+   */
+  kennung: number;
 }
 
 export interface Spielstand {
@@ -285,6 +297,12 @@ export interface Spielstand {
   kartenVersion: number;
   /** Zählt hoch, sobald Gebäude dazukommen, wegfallen, aufsteigen oder den Besitzer wechseln. */
   gebaeudeVersion: number;
+  /**
+   * Takt der letzten Eroberung durch irgendeinen Bot. Aus den Inselbesitzern
+   * lässt er sich nicht zuverlässig ablesen, sobald eine Insel weiterwandert.
+   * Fehlt in älteren Ständen (= nie).
+   */
+  letzteBotEroberung?: number;
   abgeleitet: Abgeleitet;
 }
 

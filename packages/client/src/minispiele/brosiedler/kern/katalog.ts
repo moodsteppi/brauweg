@@ -8,6 +8,28 @@
  * nächsten Stufe zahlt deutlich mehr, als seine neuen Ketten im Unterhalt
  * kosten, aber erst, wenn drei bis fünf Häuser an einer Kette hängen.
  *
+ * Geld (29.11.2026): Beim Anspielen lagen nach zwei Stunden 25 650 Taler bei
+ * +123/min in der Kasse, Geld war kein Engpass mehr. Seitdem: Unterhalt der
+ * Werkstätten für Stufe 3–4 gut verdreifacht, Schiffe 12 und 30 statt 3 und
+ * 8, Aufstieg zu Kaufleuten 500 und zum Adel 2 500 Taler, knappe Luxuswaren
+ * beim Händler deutlich teurer (`LUXUSWAREN`), Bürgersteuer 4,5 statt 5.
+ * Gemessen mit dem Bot „mittel“, der nur über `befehl` wirtschaftet
+ * (`messung.test.ts`, Taler / Bewohner):
+ *
+ *   Partie            30 min       60 min        120 min
+ *   Saat 7,  1 Bot    134 / 48     1 017 / 110   8 241 / 290  (vorher 36 055 / 382)
+ *   Saat 13, 1 Bot     72 / 48       839 / 110   6 984 / 392
+ *   Saat 21, 1 Bot    114 / 24       265 / 68    2 250 / 300
+ *   Saat 13, 3 Bots   60–1 078      263–2 025    862–4 916    (vorher bis 32 744)
+ *   Saat 21, 2 Bots   107–114 / 24  336–379      5 466 / 328 und 19 580 / 182
+ *
+ * Der Tiefststand der Kasse liegt bei 40–50 Talern: Zwischendurch heißt es
+ * warten oder abwägen. Der eine Ausreißer (19 580) ist ein Bot, dessen
+ * Heimat ab Minute 90 zugebaut ist (kein Lagerhausplatz, Lager 40/40) und
+ * der darum nur noch sammelt — eine Schwäche der Bot-Platzwahl, keine der
+ * Zahlen. Die späten Hebel allein ließen die Bots bei 7 000–19 000 Talern,
+ * weil das Geld schon in der Bürgerstufe entsteht; deshalb die Bürgersteuer.
+ *
  * Die Ids der Gebäude sind verbindlich (docs/BROSIEDLER-UMSETZUNG.md), an
  * ihnen hängen die Bilder `public/brosiedler/geb/<id>-<r>.webp`.
  */
@@ -148,10 +170,12 @@ export interface Stufenwerte {
   dienste: Dienst[];
   /** Was der Aufstieg IN diese Stufe kostet (aus dem Lager der Insel). */
   aufstieg: Partial<Record<Baustoff, number>>;
+  /** Taler, die der Aufstieg IN diese Stufe zusätzlich kostet (aus der Kasse). */
+  aufstiegTaler: number;
 }
 
 export const STUFENWERTE: Record<Stufe, Stufenwerte> = {
-  // Stufe 1–2: Zahlen der Probe.
+  // Stufe 1–2: Zahlen der Probe (bis auf die Bürgersteuer, siehe dort).
   bauern: {
     haus: 'huette',
     bewohner: 2,
@@ -159,18 +183,27 @@ export const STUFENWERTE: Record<Stufe, Stufenwerte> = {
     verbrauch: { fisch: 0.12, most: 0.1 },
     dienste: ['marktplatz'],
     aufstieg: {},
+    aufstiegTaler: 0,
   },
+  // Die einzige Abweichung von der Probe: Bürger zahlen seit dem 29.11.2026
+  // 4,5 statt 5 Taler je Kopf. Die späten Hebel allein (Kopf dieser Datei)
+  // ließen die Bots nach zwei Stunden auf 7 000–19 000 Talern sitzen, weil
+  // das Geld in der Bürgerstufe entsteht, lange bevor Stufe 3–4 kostet. Mit
+  // 4 war der Anfang zäh (+1 Taler je Minute nach einer halben Stunde).
   buerger: {
     haus: 'fachwerkhaus',
     bewohner: 6,
-    steuer: 5,
+    steuer: 4.5,
     verbrauch: { fisch: 0.08, most: 0.08, brot: 0.1, kleidung: 0.06 },
     dienste: ['marktplatz', 'kapelle'],
     aufstieg: { holz: 2, bretter: 4 },
+    aufstiegTaler: 0,
   },
-  // Stufe 3–4: weitergebaut. Ein Bürgerhaus zahlt 84 statt 30 Taler je
-  // Minute; die Bier- und Weinkette (mit Wirtshaus) kostet rund 30 im
-  // Unterhalt und trägt drei Häuser. Der Grundverbrauch sinkt je Kopf, sonst
+  // Stufe 3–4: weitergebaut. Ein Bürgerhaus zahlt 84 statt 27 Taler je
+  // Minute; die Bier- und Weinkette (mit Wirtshaus) kostet seit dem
+  // 29.11.2026 rund 60 im Unterhalt und trägt drei bis vier Häuser — es lohnt
+  // sich weiter, aber nicht mehr nebenbei. Der Aufstieg kostet 500 Taler
+  // (Rückfluss nach knapp zehn Minuten). Der Grundverbrauch sinkt je Kopf, sonst
   // fräßen zwölf Kaufleute die Fischer leer, die vorher sechs Bürger trugen.
   kaufleute: {
     haus: 'buergerhaus',
@@ -179,6 +212,9 @@ export const STUFENWERTE: Record<Stufe, Stufenwerte> = {
     verbrauch: { fisch: 0.05, most: 0.05, brot: 0.08, kleidung: 0.05, bier: 0.05, wein: 0.04 },
     dienste: ['marktplatz', 'kapelle', 'wirtshaus'],
     aufstieg: { bretter: 4, ziegel: 4, werkzeug: 2 },
+    // Ein Geldziel mitten im Spiel: Wer viele Häuser auf einmal aufsteigen
+    // lassen will, muss dafür sparen (siehe Kopf).
+    aufstiegTaler: 500,
   },
   adel: {
     haus: 'stadtpalais',
@@ -196,6 +232,10 @@ export const STUFENWERTE: Record<Stufe, Stufenwerte> = {
     },
     dienste: ['marktplatz', 'kapelle', 'wirtshaus', 'badehaus'],
     aufstieg: { ziegel: 6, werkzeug: 3, glas: 4 },
+    // Das Stadtpalais ist die späte Verwendung für Geld (siehe Kopf): Es
+    // zahlt 116 Taler je Minute mehr als das Bürgerhaus, der Aufstieg hat
+    // sich also nach gut zwanzig Minuten bezahlt — aber er muss erst bezahlt werden.
+    aufstiegTaler: 2500,
   },
 };
 
@@ -373,17 +413,21 @@ const LISTE: GebaeudeDef[] = [
   betrieb('muehle', 'Mühle', 'werkstatt', 'mehl', ['weizen'], 20, 5, k(120, 3, 4), 'bauern'),
   betrieb('baeckerei', 'Bäckerei', 'werkstatt', 'brot', ['mehl'], 20, 5, k(100, 3, 4), 'bauern'),
   betrieb('weberei', 'Weberei', 'werkstatt', 'kleidung', ['wolle'], 30, 5.5, k(120, 3, 4), 'bauern'),
-  betrieb('brauerei', 'Brauerei', 'werkstatt', 'bier', ['hopfen', 'weizen'], 30, 8, k(200, 0, 6, 4), 'buerger'),
-  betrieb('kelterei', 'Kelterei', 'werkstatt', 'wein', ['trauben'], 30, 7, k(200, 0, 6, 4), 'buerger'),
-  betrieb('kerzenzieher', 'Kerzenzieher', 'werkstatt', 'kerzen', ['wachs'], 40, 10, k(300, 0, 4, 6, 2), 'kaufleute'),
-  betrieb('goldschmied', 'Goldschmied', 'werkstatt', 'schmuck', ['gold'], 60, 15, k(500, 0, 4, 8, 4, 2), 'kaufleute'),
+  // Die Werkstätten der Stufen 3–4 (Bier und Wein für Kaufleute, Kerzen und
+  // Schmuck für den Adel, Glas) seit dem 29.11.2026 mit gut dem Dreifachen
+  // an Unterhalt: Beim Anspielen lagen nach zwei Stunden 25 650 Taler in der
+  // Kasse, Geld war kein Engpass mehr (Zahlen im Kopf dieser Datei).
+  betrieb('brauerei', 'Brauerei', 'werkstatt', 'bier', ['hopfen', 'weizen'], 30, 25, k(200, 0, 6, 4), 'buerger'),
+  betrieb('kelterei', 'Kelterei', 'werkstatt', 'wein', ['trauben'], 30, 22, k(200, 0, 6, 4), 'buerger'),
+  betrieb('kerzenzieher', 'Kerzenzieher', 'werkstatt', 'kerzen', ['wachs'], 40, 35, k(300, 0, 4, 6, 2), 'kaufleute'),
+  betrieb('goldschmied', 'Goldschmied', 'werkstatt', 'schmuck', ['gold'], 60, 50, k(500, 0, 4, 8, 4, 2), 'kaufleute'),
   betrieb('saegewerk', 'Sägewerk', 'werkstatt', 'bretter', ['holz'], 30, 2.5, k(60, 4), 'bauern'),
   // Die Ziegelei kommt mit den Bürgern: Ziegel braucht erst, was Bürger
   // freischalten (Wirtshaus, Brauerei, Aufstieg zu Kaufleuten).
   betrieb('ziegelei', 'Ziegelei', 'werkstatt', 'ziegel', ['lehm'], 30, 4, k(100, 2, 4), 'buerger'),
   betrieb('schmelze', 'Schmelze', 'werkstatt', 'eisen', ['erz', 'holz'], 40, 6, k(180, 0, 4, 6), 'buerger'),
   betrieb('schmiede', 'Schmiede', 'werkstatt', 'werkzeug', ['eisen'], 40, 7, k(200, 0, 4, 6), 'buerger'),
-  betrieb('glashuette', 'Glashütte', 'werkstatt', 'glas', ['sand', 'holz'], 40, 8, k(250, 0, 4, 6, 2), 'kaufleute'),
+  betrieb('glashuette', 'Glashütte', 'werkstatt', 'glas', ['sand', 'holz'], 40, 25, k(250, 0, 4, 6, 2), 'kaufleute'),
 
   { id: 'werft', name: 'Werft', gruppe: 'hafen', groesse: 3, kosten: k(300, 6, 10), unterhalt: 5, stufe: 'bauern', baubar: true, lage: { ufer: true } },
   // Der Förster ist die Antwort auf den Kahlschlag: Ohne ihn fällt ein
@@ -398,6 +442,11 @@ export const GEBAEUDE: Record<GebaeudeId, GebaeudeDef> = Object.fromEntries(LIST
   GebaeudeId,
   GebaeudeDef
 >;
+
+/** Ist `id` eine eigene Gebäude-Id des Katalogs? Für alles, was von außen kommt (Befehl, Vorschau, Spielstand). */
+export function istGebaeudeId(id: unknown): id is GebaeudeId {
+  return typeof id === 'string' && Object.hasOwn(GEBAEUDE, id);
+}
 
 /** Welcher Betrieb stellt eine Ware her? Jede Ware hat genau einen. */
 export const HERSTELLER: Record<Ware, GebaeudeId> = Object.fromEntries(
@@ -441,8 +490,10 @@ export interface SchiffDef {
 }
 
 export const SCHIFFE: Record<Schiffsart, SchiffDef> = {
-  handelsschiff: { name: 'Handelsschiff', kosten: k(300, 6, 10), bauzeit: 60, tempo: 1.2, laderaum: 80, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 3, stufe: 'bauern', kampf: false, baubar: true },
-  kriegsschiff: { name: 'Kriegsschiff', kosten: k(800, 0, 12, 0, 4), bauzeit: 90, tempo: 1.5, laderaum: 0, lebenspunkte: 100, schaden: 2, reichweite: 5, unterhalt: 8, stufe: 'kaufleute', kampf: true, baubar: true },
+  // Unterhalt seit dem 29.11.2026 deutlich höher (3 → 12, 8 → 30): Eine
+  // Flotte ist eine laufende Entscheidung, kein einmaliger Kauf.
+  handelsschiff: { name: 'Handelsschiff', kosten: k(300, 6, 10), bauzeit: 60, tempo: 1.2, laderaum: 80, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 12, stufe: 'bauern', kampf: false, baubar: true },
+  kriegsschiff: { name: 'Kriegsschiff', kosten: k(800, 0, 12, 0, 4), bauzeit: 90, tempo: 1.5, laderaum: 0, lebenspunkte: 100, schaden: 2, reichweite: 5, unterhalt: 30, stufe: 'kaufleute', kampf: true, baubar: true },
   piratenschiff: { name: 'Piratenschiff', kosten: k(0), bauzeit: 0, tempo: 1.3, laderaum: 999, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: true, baubar: false },
   haendlerschiff: { name: 'Fahrender Händler', kosten: k(0), bauzeit: 0, tempo: 2.0, laderaum: 0, lebenspunkte: 999, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: false, baubar: false },
 };
@@ -536,6 +587,9 @@ export const WERTE = {
     /** Sofort-Handel am Kontor, ohne auf das Schiff zu warten: deutlich teurer. */
     sofortKaufAufschlag: 2,
     sofortVerkaufAbschlag: 0.4,
+    /** Knappe Luxuswaren (`LUXUSWAREN`): Einkauf beim Händler und sofort am Kontor. */
+    luxusKaufAufschlag: 2.5,
+    luxusSofortKaufAufschlag: 4,
     /** So lange liegt der Händler an einem Kontor. */
     liegezeit: 10,
   },
@@ -550,8 +604,8 @@ export const WERTE = {
  * Bauen und Antippen — dieselbe Zahl, mit der der Kern rechnet.
  */
 export function reichweiteVon(art: GebaeudeId): number | null {
+  if (!istGebaeudeId(art)) return null;
   const def = GEBAEUDE[art];
-  if (!def) return null;
   if (def.dienst) return def.dienst.reichweite;
   if (def.foerster) return def.foerster.reichweite;
   if (def.lage.wald) return WERTE.waldReichweite;
@@ -588,14 +642,24 @@ export const HAENDLERPREIS: Record<Ware, number> = {
   glas: 20,
 };
 
+/**
+ * Knappe Luxuswaren: Was nur auf manchen Inseln wächst (Hopfen, Trauben,
+ * Gold) und die Endwaren der Stufen 3–4. Der Händler verkauft sie deutlich
+ * teurer, damit der Zukauf eine Abwägung bleibt und keine eigene Kette
+ * ersetzt. Nur der Einkauf: Ein höherer Grundpreis höbe auch den Erlös beim
+ * Verkauf und machte den Händler zur Geldquelle.
+ */
+export const LUXUSWAREN: readonly Ware[] = ['hopfen', 'trauben', 'gold', 'bier', 'wein', 'kerzen', 'schmuck', 'glas'];
+const istLuxus = (ware: Ware) => LUXUSWAREN.includes(ware);
+
 export function kaufpreis(ware: Ware): number {
-  return Math.ceil(HAENDLERPREIS[ware] * WERTE.haendler.kaufAufschlag);
+  return Math.ceil(HAENDLERPREIS[ware] * (istLuxus(ware) ? WERTE.haendler.luxusKaufAufschlag : WERTE.haendler.kaufAufschlag));
 }
 export function verkaufpreis(ware: Ware): number {
   return Math.floor(HAENDLERPREIS[ware] * WERTE.haendler.verkaufAbschlag);
 }
 export function sofortKaufpreis(ware: Ware): number {
-  return Math.ceil(HAENDLERPREIS[ware] * WERTE.haendler.sofortKaufAufschlag);
+  return Math.ceil(HAENDLERPREIS[ware] * (istLuxus(ware) ? WERTE.haendler.luxusSofortKaufAufschlag : WERTE.haendler.sofortKaufAufschlag));
 }
 export function sofortVerkaufpreis(ware: Ware): number {
   return Math.max(1, Math.floor(HAENDLERPREIS[ware] * WERTE.haendler.sofortVerkaufAbschlag));
@@ -627,8 +691,11 @@ export interface Botwerte {
 export const BOTWERTE: Record<Botstaerke, Botwerte> = {
   // „mittel“ ist der Bauplan-Bot der Probe. „leicht“ denkt seltener und
   // dehnt sich kaum aus, „schwer“ denkt öfter, kolonisiert weiter und greift an.
+  // „mittel“ seit dem 29.11.2026 mit drei Kolonien statt zwei: Mit zweien
+  // gingen sie an Erz und Hopfen, und für Wein war nie Platz. Mehr als den
+  // fairen Anteil an Inseln nimmt kein Bot (`fairerAnteil` in bots.ts).
   leicht: { takt: 20, marge: 1.1, reserveHaus: 400, reserveBetrieb: 60, baustoffGrund: 1, baustoffJeBewohner: 0.02, vorgriff: 1, kolonien: 1, angriff: false },
-  mittel: { takt: 10, marge: 1.1, reserveHaus: 300, reserveBetrieb: 40, baustoffGrund: 1, baustoffJeBewohner: 0.02, vorgriff: 2, kolonien: 2, angriff: false },
+  mittel: { takt: 10, marge: 1.1, reserveHaus: 300, reserveBetrieb: 40, baustoffGrund: 1, baustoffJeBewohner: 0.02, vorgriff: 2, kolonien: 3, angriff: false },
   schwer: { takt: 6, marge: 1.15, reserveHaus: 250, reserveBetrieb: 40, baustoffGrund: 1.2, baustoffJeBewohner: 0.025, vorgriff: 3, kolonien: 4, angriff: true },
 };
 

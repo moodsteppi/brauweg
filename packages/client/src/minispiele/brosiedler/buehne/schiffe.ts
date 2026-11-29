@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { Instanzen, kugelSichtbar, schreibeMatrix } from './instanzen';
+import { Instanzen, entsorgeStoff, entsorgeSzene, kugelSichtbar, schreibeMatrix } from './instanzen';
 import { schiffModell } from './modelle';
 import { GLSL_GEMEINSAM, patche, type Gemeinsam } from './shader';
 import type { Bild, Teil } from './typen';
@@ -56,7 +56,7 @@ void main() {
   vec2 d = vUv - 0.5;
   float r = length(d) * 2.0;
   float n = texture(uRausch, vUv * 0.6 + vSaat).b;
-  float ring = smoothstep(1.0, 0.55, r + (n - 0.5) * 0.6);
+  float ring = 1.0 - smoothstep(0.55, 1.0, r + (n - 0.5) * 0.6);
   float loch = smoothstep(0.15, 0.6, n + r * 0.4);
   float a = ring * loch * vAlpha;
   if (a < 0.01) discard;
@@ -89,7 +89,16 @@ const ARTEN = ['handelsschiff', 'kriegsschiff', 'piratenschiff', 'haendlerschiff
 
 export class Schiffe implements Teil {
   readonly objekt = new THREE.Group();
-  private toepfe = new Map<string, { ersatz: Instanzen; glb: Instanzen[] | null; n: number }>();
+  /**
+   * Je Art zwei Töpfe mit eigenem Zähler: Nahe Schiffe gehen ins GLB, ferne ins Ersatzmodell.
+   * Ein gemeinsamer Zähler schrieb Lücken in beide — das GLB zeichnete alte Matrizen mit,
+   * und der Ersatztopf wurde ganz ausgeblendet, sobald es ein GLB gab.
+   */
+  private toepfe = new Map<string, { ersatz: Instanzen; glb: Instanzen[] | null; nErsatz: number; nGlb: number }>();
+  /** Stoffe und Texturen der geladenen GLBs (gehören den Schiffen, nicht dem Lader). */
+  private glbStoffe = new Set<THREE.Material>();
+  /** Nach `entsorge` angekommene Modelle werden sofort wieder freigegeben statt angehängt. */
+  private entsorgt = false;
   private stoff: THREE.MeshStandardMaterial;
   private schaum: Instanzen;
   private schaumStoff: THREE.ShaderMaterial;
@@ -118,11 +127,15 @@ export class Schiffe implements Teil {
       t.mesh.castShadow = true;
       t.mesh.receiveShadow = true;
       this.objekt.add(t.mesh);
-      const eintrag = { ersatz: t, glb: null as Instanzen[] | null, n: 0 };
+      const eintrag = { ersatz: t, glb: null as Instanzen[] | null, nErsatz: 0, nGlb: 0 };
       this.toepfe.set(art, eintrag);
       this.lader.load(
         `/brosiedler/modelle/schiff-${art}.glb`,
         (gltf) => {
+          if (this.entsorgt) {
+            entsorgeSzene(gltf.scene);
+            return;
+          }
           gltf.scene.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(gltf.scene);
           const gr = box.getSize(new THREE.Vector3());
@@ -135,6 +148,7 @@ export class Schiffe implements Teil {
             if (!mesh.isMesh) return;
             const geo = mesh.geometry.clone();
             geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(anp, mesh.matrixWorld));
+            for (const s of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) this.glbStoffe.add(s);
             const t2 = new Instanzen(geo, mesh.material as THREE.Material, 64);
             t2.mesh.castShadow = true;
             this.objekt.add(t2.mesh);
@@ -163,7 +177,10 @@ export class Schiffe implements Teil {
 
   aktualisiere(b: Bild): void {
     const t = b.zeit;
-    for (const e of this.toepfe.values()) e.n = 0;
+    for (const e of this.toepfe.values()) {
+      e.nErsatz = 0;
+      e.nGlb = 0;
+    }
     const gesehen = new Set<number>();
     for (const s of b.welt.schiffe) {
       gesehen.add(s.id);
@@ -222,15 +239,17 @@ export class Schiffe implements Teil {
       this.v.set(z.x, y, z.z);
       this.m.compose(this.v, this.q, this.s);
       const echt = e.glb && Math.hypot(z.x - b.kameraPos.x, z.z - b.kameraPos.z) < 80;
-      if (echt) for (const g of e.glb!) g.setze(e.n, this.m.elements, 0, s.id * 0.37, 0, 0, 0);
-      else e.ersatz.setze(e.n, this.m.elements, 0, s.id * 0.37, 0, 0, 0);
-      e.n++;
+      if (echt) {
+        if (e.nGlb < e.glb![0].kapazitaet) {
+          for (const g of e.glb!) g.setze(e.nGlb, this.m.elements, 0, s.id * 0.37, 0, 0, 0);
+          e.nGlb++;
+        }
+      } else if (e.ersatz.setze(e.nErsatz, this.m.elements, 0, s.id * 0.37, 0, 0, 0)) e.nErsatz++;
     }
     for (const id of [...this.zustand.keys()]) if (!gesehen.has(id)) this.zustand.delete(id);
     for (const e of this.toepfe.values()) {
-      const echt = !!e.glb;
-      e.ersatz.schliesse(echt ? 0 : e.n);
-      if (e.glb) for (const g of e.glb) g.schliesse(e.n);
+      e.ersatz.schliesse(e.nErsatz);
+      if (e.glb) for (const g of e.glb) g.schliesse(e.nGlb);
     }
     // Kielwasser altern lassen und zeichnen.
     let n = 0;
@@ -256,11 +275,13 @@ export class Schiffe implements Teil {
   }
 
   entsorge(): void {
+    this.entsorgt = true;
     for (const e of this.toepfe.values()) {
       e.ersatz.entsorge();
-      e.ersatz.mesh.geometry.dispose();
       if (e.glb) for (const g of e.glb) g.entsorge();
     }
+    const gesehen = new Set<unknown>();
+    for (const s of this.glbStoffe) entsorgeStoff(s, gesehen);
     this.schaum.entsorge();
     this.stoff.dispose();
     this.schaumStoff.dispose();

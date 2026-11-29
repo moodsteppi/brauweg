@@ -119,8 +119,17 @@ interface Laeufer {
   farbe: THREE.Color;
   /** Pause an einem Halt (Sekunden). */
   rast: number;
+  /** Länge der laufenden Pause, für die Wende. */
+  rastDauer: number;
+  /** Steht am Sackgassenende und geht nach der Rast denselben Abschnitt zurück. */
+  wendet: boolean;
   kurs: number;
 }
+
+/** So lange dauert die Wende am Sackgassenende (Sekunden), danach steht der Läufer still. */
+const WENDE = 0.6;
+/** Seitlicher Abstand zur Straßenmitte (rechts gehen). */
+const SPUR = 0.2;
 
 interface Vogel {
   mx: number;
@@ -192,6 +201,7 @@ export class Leben implements Teil {
       l.x = l.nx = f % w.breite;
       l.y = l.ny = Math.floor(f / w.breite);
       l.t = 1;
+      l.wendet = false;
     }
     const soll = Math.min(ZAHL[this.stufe], Math.floor(felder.length / 2.2));
     if (this.laeufer.length > soll) this.laeufer.length = soll;
@@ -214,6 +224,8 @@ export class Leben implements Teil {
         phase: this.z(),
         farbe: new THREE.Color(HEMDEN[Math.floor(this.z() * HEMDEN.length)]).multiplyScalar(0.8 + this.z() * 0.3),
         rast: 0,
+        rastDauer: 0,
+        wendet: false,
         kurs: 0,
       };
       this.waehleZiel(l, w);
@@ -264,13 +276,17 @@ export class Leben implements Teil {
       if (x === l.x && y === l.y) continue;
       optionen.push([x, y]);
     }
-    l.x = l.nx;
-    l.y = l.ny;
     if (!optionen.length) {
-      // Sackgasse: umdrehen, kurz verschnaufen.
-      l.rast = 0.5 + this.z() * 2;
+      // Sackgasse: kurz verschnaufen, dann denselben Abschnitt zurück. Das Vorgängerfeld bleibt
+      // bis nach der Rast stehen — überschrieben, sprang der Läufer beim Anhalten auf die
+      // Straßenmitte und beim Losgehen auf die andere Spur.
+      l.rast = l.rastDauer = 0.5 + this.z() * 2;
+      l.wendet = true;
+      l.t = 1;
       return;
     }
+    l.x = l.nx;
+    l.y = l.ny;
     // Geradeaus bevorzugt.
     const [nx, ny] = optionen[Math.floor(this.z() * optionen.length)];
     l.nx = nx;
@@ -307,11 +323,17 @@ export class Leben implements Teil {
         if (l.rast > 0) {
           l.rast -= b.dt;
           if (l.rast <= 0) {
-            l.nx = l.x;
-            l.ny = l.y;
-            const alt = this.strassen;
-            void alt;
-            this.waehleZiel(l, w);
+            l.rast = 0;
+            if (l.wendet) {
+              // Zurück auf dem Abschnitt, auf dem er gekommen ist.
+              const { x: ax, y: ay } = l;
+              l.x = l.nx;
+              l.y = l.ny;
+              l.nx = ax;
+              l.ny = ay;
+              l.t = 0;
+              l.wendet = false;
+            } else this.waehleZiel(l, w);
           }
         } else {
           l.t += (b.dt * l.tempo) / 1;
@@ -321,11 +343,20 @@ export class Leben implements Teil {
         const dx = l.nx - l.x;
         const dy = l.ny - l.y;
         // Rechts gehen: seitlicher Versatz quer zur Laufrichtung.
-        const ox = -dy * 0.2;
-        const oy = dx * 0.2;
+        let ox = -dy * SPUR;
+        let oy = dx * SPUR;
+        if (l.wendet && (dx || dy)) {
+          // Wende am Ende: ein kleiner Bogen von der eigenen auf die Gegenspur, Blick dreht mit.
+          const k = Math.min(1, (l.rastDauer - l.rast) / Math.min(WENDE, l.rastDauer)) * Math.PI;
+          const c = Math.cos(k);
+          const s = Math.sin(k);
+          ox = -dy * SPUR * c + dx * SPUR * s;
+          oy = dx * SPUR * c + dy * SPUR * s;
+          // Tangente des Bogens: anfangs vorwärts, in der Mitte quer, am Ende zurück.
+          l.kurs = Math.atan2(dx * c + dy * s, dy * c - dx * s);
+        } else if (dx || dy) l.kurs = Math.atan2(dx, dy);
         const x = l.x + 0.5 + dx * t + ox;
         const z = l.y + 0.5 + dy * t + oy;
-        if (dx || dy) l.kurs = Math.atan2(dx, dy);
         setze(x, z, l.kurs, l.rast > 0 ? 0 : 1, l.traegt ? 1 : 0, l.phase, l.farbe, 0.19);
       }
     }
@@ -356,10 +387,7 @@ export class Leben implements Teil {
   }
 
   entsorge(): void {
-    for (const t of [...this.leute, this.voegel]) {
-      t.entsorge();
-      t.mesh.geometry.dispose();
-    }
+    for (const t of [...this.leute, this.voegel]) t.entsorge();
     this.stoff.dispose();
     this.vogelStoff.dispose();
   }

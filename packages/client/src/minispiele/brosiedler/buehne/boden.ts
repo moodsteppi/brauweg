@@ -21,6 +21,7 @@ import {
   type KachelGitter,
   type SplatKarte,
 } from './gelaende';
+import { kugelSichtbar } from './instanzen';
 import { patche, type Gemeinsam } from './shader';
 import type { Bild, Teil } from './typen';
 import type { Qualitaet, WeltDaten } from './welt';
@@ -238,6 +239,13 @@ export class Boden implements Teil {
   private texturen: THREE.Texture[] = [];
   private qualitaet: Qualitaet;
   private texUniformen: Record<string, { value: THREE.Texture | null }> = Object.fromEntries(SCHICHTEN.map((_, i) => [`uTex${i}`, { value: null }]));
+  /** Splat-Zeilen, die seit dem letzten Upload neu gerechnet wurden (1 = hochladen). */
+  private splatZeilen = new Uint8Array(0);
+  private splatSchmutzig = false;
+  /** Splat-Texturen, deren ganzer Upload angefordert, aber noch nicht auf der GPU ist (`onUpdate`). */
+  private splatGanzOffen = new Set<THREE.Texture>();
+  /** Nach `entsorge` ankommende Bodentexturen gleich wieder freigeben, statt sie anzunehmen. */
+  private entsorgt = false;
 
   constructor(welt: WeltDaten, g: Gemeinsam, qualitaet: Qualitaet) {
     this.welt = welt;
@@ -246,6 +254,7 @@ export class Boden implements Teil {
     const leer = new Uint8Array(4);
     this.splatA = new THREE.DataTexture(leer, 1, 1);
     this.splatB = new THREE.DataTexture(leer, 1, 1);
+    for (const tex of [this.splatA, this.splatB]) tex.onUpdate = () => this.splatGanzOffen.delete(tex);
     const farben: THREE.Color[] = [];
     for (const s of SCHICHTEN) for (const f of FARBEN[s]) farben.push(new THREE.Color(f));
     this.stoff = patche(new THREE.MeshLambertMaterial({ color: 0xffffff }), g, {
@@ -290,6 +299,10 @@ export class Boden implements Teil {
       lader.load(
         `/brosiedler/boden/${name}.webp`,
         (t) => {
+          if (this.entsorgt) {
+            t.dispose();
+            return;
+          }
           t.wrapS = t.wrapT = THREE.RepeatWrapping;
           t.colorSpace = THREE.SRGBColorSpace;
           t.anisotropy = 8;
@@ -307,9 +320,16 @@ export class Boden implements Teil {
     });
   }
 
-  /** Splat-Bilder an die Textur geben (ganzes Bild; 2 × 1 MB, das schafft auch ein Handy nebenbei). */
+  /**
+   * Splat-Bilder ganz an die Textur geben (2 × 1 MB bei 256 × 256 Feldern) — nur beim Aufbau
+   * und bei „alles neu“. Kleine Änderungen laden nur ihre Zeilen hoch (`schiebeSplat`):
+   * Das ganze Bild samt Mipmaps je gesetzter Straße war am Handy ein spürbarer Hänger.
+   */
   private ladeSplat(): void {
     const s = this.splat!;
+    this.splatZeilen = new Uint8Array(s.hoehe);
+    this.splatSchmutzig = false;
+    this.splatGanzOffen.clear();
     for (const [tex, daten] of [
       [this.splatA, s.a],
       [this.splatB, s.b],
@@ -322,8 +342,33 @@ export class Boden implements Teil {
       tex.generateMipmaps = true;
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.colorSpace = THREE.NoColorSpace;
+      tex.clearUpdateRanges();
+      tex.needsUpdate = true;
+      this.splatGanzOffen.add(tex);
+    }
+  }
+
+  /**
+   * Geänderte Splat-Zeilen gebündelt hochladen (einmal je Bild, egal wie viele Änderungen kamen).
+   * Steht der ganze Upload noch aus, keine Bereiche setzen: three legte die Textur dann neu an
+   * und füllte nur diese Zeilen — der Rest wäre Müll.
+   */
+  private schiebeSplat(): void {
+    if (!this.splatSchmutzig || !this.splat) return;
+    this.splatSchmutzig = false;
+    const s = this.splat;
+    const zeilen = this.splatZeilen;
+    let n = 0;
+    for (let y = 0; y < zeilen.length; y++) n += zeilen[y];
+    // Ab halber Höhe ist ein Upload am Stück billiger als hunderte einzelne Zeilen.
+    const ganz = n > s.hoehe / 2;
+    for (const tex of [this.splatA, this.splatB]) {
+      tex.clearUpdateRanges();
+      // three erwartet je Bereich genau eine Zeile (texSubImage2D mit Höhe 1).
+      if (!ganz && !this.splatGanzOffen.has(tex)) for (let y = 0; y < zeilen.length; y++) if (zeilen[y]) tex.addUpdateRange(y * s.breite * 4, s.breite * 4);
       tex.needsUpdate = true;
     }
+    zeilen.fill(0);
   }
 
   /** Alles neu: Splat und alle Kacheln. */
@@ -371,9 +416,10 @@ export class Boden implements Teil {
     const rand = hoehen ? 2 : 0;
     // Je Gruppe ein kleiner Ausschnitt statt eines Rechtecks um alles (siehe `feldRahmenJeGruppe`).
     for (const r of feldRahmenJeGruppe(w.breite, felder)) {
-      splatBereich(w, this.splat, Math.max(0, r[0] - rand), Math.max(0, r[1] - rand), Math.min(w.breite - 1, r[2] + rand), Math.min(w.hoehe - 1, r[3] + rand), 2);
+      const [zy0, zy1] = splatBereich(w, this.splat, Math.max(0, r[0] - rand), Math.max(0, r[1] - rand), Math.min(w.breite - 1, r[2] + rand), Math.min(w.hoehe - 1, r[3] + rand), 2);
+      this.splatZeilen.fill(1, zy0, zy1 + 1);
+      this.splatSchmutzig = true;
     }
-    this.ladeSplat();
     if (hoehen) for (const k of kachelnVon(w, felder, 3)) this.veralte(k);
   }
 
@@ -381,7 +427,9 @@ export class Boden implements Teil {
   private veralte(i: number): void {
     const k = this.kacheln[i];
     if (!k) return;
-    const sichtbar = k.lod >= 0 ? k.lods[k.lod] : null;
+    // Schon veraltet (−2)? Dann zeigt das Netz noch `k.alt` — die bleibt, sonst gäbe ein zweites
+    // Update eine noch gezeichnete Form frei und verlöre den Verweis zum späteren Freigeben.
+    const sichtbar = k.lod >= 0 ? k.lods[k.lod] : k.alt;
     for (const g of k.lods) if (g && g !== sichtbar) g.dispose();
     if (k.alt && k.alt !== sichtbar) k.alt.dispose();
     k.alt = sichtbar;
@@ -407,21 +455,30 @@ export class Boden implements Teil {
   aktualisiere(b: Bild): void {
     const nah = NAH[b.qualitaet];
     const minLod = b.qualitaet === 'niedrig' ? 1 : 0;
+    this.schiebeSplat();
     // Neue Gitter nach Zeitbudget (≈ 3 ms je Bild), damit Zoomen und Bauen nicht ruckeln.
-    // Kacheln ohne jede Form bekommen ihre sofort (sonst klafft ein Loch).
+    // Kacheln im Bild zuerst. Eine Kachel ganz ohne Form bekommt über dem Budget sofort die
+    // gröbste Stufe (sonst klafft ein Loch) und wird in den nächsten Bildern verfeinert —
+    // vorher baute der Start alle 64 Kacheln in voller Stufe in einem einzigen Bild.
     const start = performance.now();
-    for (const k of this.kacheln) {
-      const lodZiel = Math.max(minLod, detailstufe(b.kameraPos.distanceTo(k.mitte), nah));
-      if (lodZiel === k.lod) continue;
-      if (!k.lods[lodZiel]) {
-        const leer = k.lod === -1;
-        if (!leer && performance.now() - start > 3) continue;
-      }
-      k.mesh.geometry = this.kachelGeometrie(k, lodZiel);
-      k.lod = lodZiel;
-      if (k.alt) {
-        k.alt.dispose();
-        k.alt = null;
+    for (let durchgang = 0; durchgang < 2; durchgang++) {
+      for (const k of this.kacheln) {
+        const imBild = kugelSichtbar(b.frustum, k.mitte.x, k.mitte.y, k.mitte.z, CHUNK * 0.75 + 6);
+        if (imBild !== (durchgang === 0)) continue;
+        let lod = Math.max(minLod, detailstufe(b.kameraPos.distanceTo(k.mitte), nah));
+        if (lod === k.lod) continue;
+        if (!k.lods[lod] && performance.now() - start > 3) {
+          const ohneForm = k.lod === -1 || (k.lod === -2 && !k.alt);
+          if (!ohneForm) continue;
+          lod = LOD_SCHRITTE.length - 1;
+          if (lod === k.lod) continue;
+        }
+        k.mesh.geometry = this.kachelGeometrie(k, lod);
+        k.lod = lod;
+        if (k.alt) {
+          k.alt.dispose();
+          k.alt = null;
+        }
       }
     }
   }
@@ -432,6 +489,7 @@ export class Boden implements Teil {
   }
 
   entsorge(): void {
+    this.entsorgt = true;
     for (const k of this.kacheln) this.entsorgeKachel(k);
     this.stoff.dispose();
     this.splatA.dispose();

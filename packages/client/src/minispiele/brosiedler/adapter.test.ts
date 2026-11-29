@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BAUZEIT_ANZEIGE, EBENE, Weltadapter, baumart, kuestenabstand, type AdapterSicht } from './adapter';
+import { BAUZEIT_ANZEIGE, EBENE, Weltadapter, bauhoehe, baumart, feldhoehe, kuestenabstand, type AdapterSicht } from './adapter';
 import { BAUM, BODEN, STRASSE } from './buehne/welt';
 import { befehl, neuesSpiel, sichtFuer, takt } from './kern';
 
@@ -85,6 +85,39 @@ describe('Weltadapter', () => {
     expect(a.welt.gebaeude[0].aktiv).toBe(true);
     // Beim ersten Bild steht alles fertig da.
     expect(a.welt.gebaeude[0].bau).toBe(1);
+  });
+
+  it('ein Gebäude auf Bergboden gräbt keine Senke: das Plateau liegt auf Berghöhe, wie die Bauvorschau', () => {
+    const s = kleineSicht();
+    for (let y = 2; y < 6; y++) {
+      for (let x = 2; x < 6; x++) {
+        s.karte.boden[y * B + x] = BODEN.berg;
+        s.karte.stufe[y * B + x] = 2;
+      }
+    }
+    const g = { id: 5, art: 'erzmine', x: 3, y: 3, groesse: 2, drehung: 0, besitzer: 0, insel: 0, stillgelegt: false, angeschlossen: true, weglaenge: 1, tempo: 1, arbeitet: false, fortschritt: 0, beschuss: 0, bau: null, haus: null };
+    const ohne = new Weltadapter(B, B);
+    ohne.aktualisiere(s);
+    const a = new Weltadapter(B, B);
+    a.aktualisiere({ ...s, gebaeude: [g] } as unknown as AdapterSicht);
+    // Die Mitte der Grundfläche: rundum Berg, ohne Gebäude dieselbe Höhe wie mit.
+    const mitte = 4 * (B + 1) + 4;
+    expect(a.welt.hoehen[mitte]).toBeCloseTo(ohne.welt.hoehen[mitte], 5);
+    expect(a.welt.hoehen[mitte]).toBeCloseTo(feldhoehe(BODEN.berg, 2), 5);
+    expect(bauhoehe(BODEN.berg, 2)).toBe(feldhoehe(BODEN.berg, 2));
+  });
+
+  it('eine unveränderte Hügelecke gilt beim Teil-Update nicht als geändert (Float32)', () => {
+    const s = kleineSicht();
+    for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) s.karte.boden[y * B + x] = BODEN.huegel;
+    const g = { id: 6, art: 'erzmine', x: 3, y: 3, groesse: 2, drehung: 0, besitzer: 0, insel: 0, stillgelegt: false, angeschlossen: true, weglaenge: 1, tempo: 1, arbeitet: false, fortschritt: 0, beschuss: 0, bau: null, haus: null };
+    const a = new Weltadapter(B, B);
+    const mit = { ...s, gebaeude: [g] } as unknown as AdapterSicht;
+    a.aktualisiere(mit);
+    const version = a.welt.version;
+    // Ein Feld der Grundfläche wird gemeldet (etwa ein Baum daneben), geändert hat sich nichts.
+    a.aktualisiere({ ...mit, kartenVersion: 1, kartenAenderungen: [3 * B + 3, 4 * B + 4] } as unknown as AdapterSicht);
+    expect(a.welt.version).toBe(version);
   });
 
   it('ein neu gebautes Gebäude steht erst im Gerüst', () => {

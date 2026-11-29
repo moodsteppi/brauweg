@@ -17,6 +17,7 @@ import {
   WASSER,
   WERTE,
   WIESE,
+  istGebaeudeId,
   istLager,
 } from './katalog';
 import type { GebaeudeId, Grund, Kosten } from './katalog';
@@ -32,7 +33,7 @@ import {
   mitte,
   sicher,
 } from './abgeleitet';
-import { imFeld, rand } from './raster';
+import { STRASSE_MAX, imFeld, rand } from './raster';
 import type { Gebaeude, Spielstand } from './typen';
 
 export type Bauprüfung =
@@ -71,8 +72,9 @@ export function pruefeBauen(
   y: number,
   mitKosten = true,
 ): Bauprüfung {
+  // Die Bauvorschau ist öffentlich: dieselbe Laufzeitprüfung wie im Befehl.
+  if (!istGebaeudeId(art)) return { ok: false, grund: 'unbekanntes_gebaeude' };
   const def = GEBAEUDE[art];
-  if (!def) return { ok: false, grund: 'unbekanntes_gebaeude' };
   if (!def.baubar) return { ok: false, grund: 'nur_durch_aufstieg' };
   const s = stand.spieler[spieler];
   if (!s) return { ok: false, grund: 'unbekannter_spieler' };
@@ -295,7 +297,7 @@ export interface Strassenprüfung {
  */
 export function pruefeStrasse(stand: Spielstand, spieler: number, felder: [number, number][]): Strassenprüfung {
   const aus: Strassenprüfung = { neu: [], gesperrt: [], preis: 0, grund: null };
-  if (!stand.spieler[spieler] || !Array.isArray(felder) || felder.length === 0 || felder.length > 2000) return { ...aus, grund: 'ungueltig' };
+  if (!stand.spieler[spieler] || !Array.isArray(felder) || felder.length === 0 || felder.length > STRASSE_MAX) return { ...aus, grund: 'ungueltig' };
   sicher(stand);
   const k = stand.karte;
   const gesehen = new Set<number>();
@@ -323,7 +325,7 @@ export function strasse(
   spieler: number,
   felder: [number, number][],
 ): { ok: true; id: number } | { ok: false; grund: Grund } {
-  if (!Array.isArray(felder) || felder.length === 0 || felder.length > 2000) return { ok: false, grund: 'ungueltig' };
+  if (!Array.isArray(felder) || felder.length === 0 || felder.length > STRASSE_MAX) return { ok: false, grund: 'ungueltig' };
   const p = pruefeStrasse(stand, spieler, felder);
   if (p.grund) return { ok: false, grund: p.grund };
   const neu = p.neu;
@@ -344,7 +346,7 @@ export function strasseEntfernen(
   spieler: number,
   felder: [number, number][],
 ): { ok: true; id: number } | { ok: false; grund: Grund } {
-  if (!Array.isArray(felder) || felder.length === 0 || felder.length > 2000) return { ok: false, grund: 'ungueltig' };
+  if (!Array.isArray(felder) || felder.length === 0 || felder.length > STRASSE_MAX) return { ok: false, grund: 'ungueltig' };
   const k = stand.karte;
   let zahl = 0;
   for (const f of felder) {

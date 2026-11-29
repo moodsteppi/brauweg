@@ -74,9 +74,47 @@ export class Instanzen {
     }
   }
 
+  /**
+   * Gibt Instanzpuffer UND die eigene Geometrie-Hülle frei. `mesh.dispose()` allein
+   * räumt nur Matrix und Farbe ab; `aExtra` hängt an der Hülle und bliebe auf der GPU.
+   * Die geteilten Puffer der Quelle gibt die Hülle dabei mit frei — wer die Quelle
+   * noch in einem anderen Topf zeichnet, lädt sie beim nächsten Bild neu hoch.
+   */
   entsorge(): void {
     this.mesh.dispose();
+    this.mesh.geometry.dispose();
   }
+}
+
+/** Gibt einen Stoff samt seiner Texturen frei; `gesehen` verhindert doppeltes Freigeben geteilter Teile. */
+export function entsorgeStoff(m: THREE.Material, gesehen = new Set<unknown>()): void {
+  if (gesehen.has(m)) return;
+  gesehen.add(m);
+  for (const wert of Object.values(m)) {
+    if (!(wert instanceof THREE.Texture) || gesehen.has(wert)) continue;
+    gesehen.add(wert);
+    wert.dispose();
+    // GLTFLoader liefert in den meisten Browsern ImageBitmaps; die hält der Browser bis zum `close()`.
+    const bild = wert.source?.data as { close?: () => void } | null | undefined;
+    if (bild && typeof bild.close === 'function' && !gesehen.has(bild)) {
+      gesehen.add(bild);
+      bild.close();
+    }
+  }
+  m.dispose();
+}
+
+/** Gibt alle Geometrien, Stoffe und Texturen einer geladenen Szene frei (z. B. ein verspätet geladenes GLB). */
+export function entsorgeSzene(wurzel: THREE.Object3D, gesehen = new Set<unknown>()): void {
+  wurzel.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (!gesehen.has(mesh.geometry)) {
+      gesehen.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) entsorgeStoff(m, gesehen);
+  });
 }
 
 /** Neue Geometrie-Hülle, die alle Puffer der Quelle mitbenutzt. */

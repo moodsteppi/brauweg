@@ -29,6 +29,13 @@ describe('Formatierung', () => {
     expect(bilanz(6)).toBe('+6');
     expect(bilanz(0.01)).toBe('±0');
     expect(jeMinute(-3.5)).toBe('−3,5/min');
+    // Genau an der Rundungsgrenze: nie „+0“ oder „−0“, sondern die gerundete Zahl oder ±0.
+    expect(bilanz(0.05)).toBe('+0,1');
+    expect(bilanz(-0.05)).toBe('−0,1');
+    expect(bilanz(0.049)).toBe('±0');
+    expect(bilanz(-0.04)).toBe('±0');
+    expect(bilanz(9.96)).toBe('+10');
+    expect(bilanz(2.04)).toBe('+2');
     setzeSprachwahl('en');
     expect(bilanz(-0.5)).toBe('−0.5');
   });
