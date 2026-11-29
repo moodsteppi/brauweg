@@ -350,6 +350,19 @@ describe('Befund 10 und Balance: Fruchtbarkeiten und Inseln', () => {
     expect(laesstMenschenPlatz(s, hopfen[0].id)).toBe(true);
     expect(fairerAnteil(s)).toBe(Math.ceil(s.inseln.length / 2));
   });
+
+  it('spielt auf Platz 0 ein Bot (Beispielstand), bleibt es der Platz des Menschen', () => {
+    // Am 29.11.2026 galt dort niemand als Mensch, und die anderen Bots nahmen
+    // beide Wein- und beide Erzinseln — der Platz blieb bei den Bürgern stehen.
+    const s = neuesSpiel({ saat: 21, bots: 2, kampf: false });
+    s.spieler[0].bot = { staerke: 'schwer', naechsteHandlung: 1, naechsterAngriff: Number.MAX_SAFE_INTEGER };
+    const wein = s.inseln.filter((i) => i.besitzer < 0 && i.fruchtbarkeiten.includes('wein'));
+    expect(wein.length).toBeGreaterThanOrEqual(2);
+    for (const i of wein.slice(1)) i.besitzer = 1;
+    expect(laesstMenschenPlatz(s, wein[0].id, 2)).toBe(false);
+    // Der Platz selbst darf die freigehaltene Insel nehmen.
+    expect(laesstMenschenPlatz(s, wein[0].id, 0)).toBe(true);
+  });
 });
 
 describe('Balance: Geld hat späte Verwendung', () => {

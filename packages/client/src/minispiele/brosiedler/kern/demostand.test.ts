@@ -18,7 +18,9 @@ import { describe, expect, it } from 'vitest';
 import { laden, neuesSpiel, sichtFuer, speichern, takt } from './index';
 
 const AN = typeof process !== 'undefined' && process.env.BROSIEDLER_DEMO === '1';
-const MINUTEN = Number(process.env.BROSIEDLER_DEMO_MINUTEN ?? 240);
+// Fünf Stunden: Nach vier stand der Platz seit dem Umbau ganz bei den Kaufleuten, der Adel kam erst
+// danach — und um das späte Spiel geht es (Messung im Kopf von katalog.ts).
+const MINUTEN = Number(process.env.BROSIEDLER_DEMO_MINUTEN ?? 300);
 const SAAT = Number(process.env.BROSIEDLER_DEMO_SAAT ?? 21);
 
 describe.runIf(AN)('Beispiel-Spielstand', () => {
@@ -33,9 +35,11 @@ describe.runIf(AN)('Beispiel-Spielstand', () => {
       }
     }
     s.spieler[0].bot = null;
-    // Der Bot häuft ab etwa drei Stunden Taler an, ohne sie auszugeben (am 29.11.2026: 180 000 nach
-    // vier, 477 000 nach sechs Stunden, Adel nie erreicht). Mit so viel Geld gäbe es nichts mehr zu
-    // entscheiden — der Beispielstand soll das späte Spiel zeigen, nicht ein gelöstes.
+    // Bis zum Bot-Umbau vom 29.11.2026 häufte der Bot ab drei Stunden Taler an, ohne sie auszugeben
+    // (180 000 nach vier, 477 000 nach sechs Stunden, Adel nie erreicht; Ursache im Kopf von
+    // katalog.ts). Jetzt liegen nach fünf Stunden knapp 60 000 in der Kasse. Die Kappung bleibt als
+    // Netz: Mit sehr viel Geld gäbe es nichts mehr zu entscheiden — der Beispielstand soll das späte
+    // Spiel zeigen, nicht ein gelöstes.
     s.spieler[0].taler = Math.min(s.spieler[0].taler, 50_000);
     const text = speichern(s);
     // Muss sich laden lassen, sonst steht im Menü ein kaputter Platz.
