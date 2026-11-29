@@ -42,11 +42,15 @@
   --bs-holzflaeche: linear-gradient(180deg, rgba(255, 236, 200, 0.07), rgba(0, 0, 0, 0.14)),
     repeating-linear-gradient(91deg, transparent 0 6px, rgba(0, 0, 0, 0.07) 6px 8px, rgba(255, 220, 170, 0.035) 8px 15px),
     linear-gradient(180deg, var(--bs-holz-2), var(--bs-holz-1));
-  --bs-messingrand: 0 0 0 1.5px var(--bs-messing-tief), inset 0 0 0 1.5px rgba(247, 218, 140, 0.55), inset 0 2px 0 rgba(255, 240, 200, 0.25);
+  /* Seit dem Feinschliff am 29.11.2026 dünner und mit weniger Schatten: Der Prüfer fand das HUD
+     „optisch schwer“ (Mangel 8). Holz bleibt, aber als Leiste, nicht als Kasten. */
+  --bs-messingrand: 0 0 0 1px var(--bs-messing-tief), inset 0 0 0 1px rgba(247, 218, 140, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.2);
   /* Seit 29.11.2026: Rahmen und Leisten in Holz, Messing nur noch für die Hauptaktion und den
      gewählten Zustand. Vorher trug fast jede Fläche Goldrand und Glanz, und alles war gleich wichtig
      (Prüfer, Mangel 8). */
-  --bs-holzrand: 0 0 0 1.5px var(--bs-holz-tief), inset 0 0 0 1.5px rgba(255, 214, 160, 0.16), inset 0 2px 0 rgba(255, 236, 200, 0.1);
+  --bs-holzrand: 0 0 0 1px rgba(36, 21, 10, 0.85), inset 0 0 0 1px rgba(255, 214, 160, 0.12), inset 0 1px 0 rgba(255, 236, 200, 0.08);
+  /* Ein Schatten für alles, was über der Karte schwebt — vorher hatte jedes Teil seinen eigenen, bis 16 px tief. */
+  --bs-schwebt: 0 2px 6px rgba(0, 0, 0, 0.32);
   /* Ruhige Fläche hinter Text und Zahlen über der Karte. */
   --bs-ruhig: rgba(26, 15, 6, 0.82);
   --bs-plakette: url('/tafelrunde/neu/ui/plakette.webp');
@@ -137,7 +141,7 @@
 .symbol {
   border-radius: 28%;
   background: radial-gradient(circle at 35% 30%, #6b4321, #3b2312 75%);
-  box-shadow: 0 0 0 1.5px var(--bs-messing-tief), inset 0 0 0 1px rgba(247, 218, 140, 0.5), 0 2px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px var(--bs-messing-tief), inset 0 0 0 1px rgba(247, 218, 140, 0.4), 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .symbol img,
@@ -170,19 +174,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 38px;
   padding: 2px 12px;
   box-sizing: border-box;
-  border: 9px solid transparent;
-  border-image: var(--bs-plakette) 26 fill / 9px / 0 stretch;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5));
+  border: 7px solid transparent;
+  border-image: var(--bs-plakette) 26 fill / 7px / 0 stretch;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
   color: var(--bs-tinte);
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   white-space: nowrap;
 }
 
-/* Die Plakette selbst ist 9 px Rand; das Polster darin bleibt klein, sonst wird die Leiste zu hoch. */
+/* Die Plakette selbst ist 7 px Rand; das Polster darin bleibt klein, sonst wird die Leiste zu hoch. */
 .plakette {
   padding: 0 4px;
 }
@@ -329,8 +333,8 @@
 
 .rundknopf {
   position: relative;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 0;
   display: grid;
@@ -338,9 +342,12 @@
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
-  background: radial-gradient(circle at 40% 32%, #6e4320, #34200f 72%);
-  box-shadow: 0 0 0 2px var(--bs-holz-tief), inset 0 0 0 2px var(--bs-holz-3), inset 0 0 0 3.5px rgba(40, 20, 4, 0.6), 0 4px 8px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(circle at 40% 32%, #6a4120, #362110 72%);
+  box-shadow: 0 0 0 1px rgba(36, 21, 10, 0.9), inset 0 0 0 1px rgba(255, 214, 160, 0.16), var(--bs-schwebt);
   transition: transform 120ms ease;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Trefferfläche über den Rand hinaus: Quer ist der Knopf nur 40 px groß, der Daumen braucht 44. */
@@ -355,15 +362,32 @@
   transform: scale(0.92);
 }
 
+/*
+ * Der Name steht links neben dem Knopf als kleines Schild: nur beim ersten
+ * Start (data-namen an der Spalte), solange man lange drückt (data-halten)
+ * und am PC beim Überfahren. Darunter, wie bis zum 29.11.2026, brauchte
+ * jeder Name einen Streifen Höhe, auch wenn man ihn längst kannte.
+ */
 .rundknopf small {
+  display: none;
   position: absolute;
-  bottom: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  pointer-events: none;
+  background: var(--bs-ruhig);
+  box-shadow: 0 0 0 1px rgba(255, 214, 160, 0.14);
+}
+
+.seitenknoepfe[data-namen] .rundknopf small,
+.rundknopf[data-halten] small {
+  display: block;
+  animation: einblenden 160ms ease-out;
 }
 
 .rundknopf[data-punkt]::after {
@@ -382,10 +406,10 @@
   position: absolute;
   right: max(8px, env(safe-area-inset-right));
   /* Seit 29.11.2026 ist die Kopfleiste einzeilig: Die Spalte beginnt gleich unter dem Menüknopf. */
-  top: calc(max(8px, env(safe-area-inset-top)) + 66px);
+  top: calc(max(8px, env(safe-area-inset-top)) + 54px);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 10px;
 }
 
 /* Tempo: Pause, ×1, ×2, ×3 als Messingschalter. */
@@ -399,7 +423,7 @@
   border-radius: 999px;
   align-items: center;
   background: var(--bs-holzflaeche);
-  box-shadow: var(--bs-holzrand), 0 4px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--bs-holzrand), var(--bs-schwebt);
 }
 
 .tempo button {
@@ -477,14 +501,16 @@
   /* minmax(0, …): Sonst schiebt das längste Wort („Werkstätten“) die Spalten über den Rand. */
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
-  padding: 6px max(4px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-right));
+  /* Seit 29.11.2026 schlanker (vorher 54 px Knöpfe unter 6 px Polster): Die Leiste steht immer da
+     und nahm im Hochformat gut ein Zehntel der Karte. Mit 44 px bleibt sie eine sichere Tippfläche. */
+  padding: 3px max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-right));
   background: var(--bs-holzflaeche);
-  box-shadow: inset 0 2px 0 var(--bs-messing), inset 0 3px 0 rgba(0, 0, 0, 0.35), 0 -6px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(212, 162, 74, 0.6), 0 -2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .reiter button {
-  min-height: 54px;
-  padding: 2px 0;
+  min-height: 44px;
+  padding: 1px 0;
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -492,7 +518,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   cursor: pointer;
   transition: background 160ms ease, transform 120ms ease;
 }
@@ -504,8 +530,8 @@
 }
 
 .reiter button small {
-  font-size: 9.5px;
-  line-height: 1.05;
+  font-size: 9px;
+  line-height: 1;
   font-weight: 800;
   color: var(--bs-leise);
   text-align: center;
@@ -516,7 +542,7 @@
 
 .reiter button[data-aktiv] {
   background: radial-gradient(120% 100% at 50% 0%, rgba(247, 218, 140, 0.28), rgba(212, 162, 74, 0.1));
-  box-shadow: inset 0 0 0 1.5px var(--bs-messing);
+  box-shadow: inset 0 0 0 1px var(--bs-messing);
 }
 
 .reiter button[data-aktiv] small {
@@ -561,7 +587,7 @@
   border: 0;
   border-radius: 14px;
   background: var(--bs-holzflaeche);
-  box-shadow: var(--bs-holzrand), 0 6px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--bs-holzrand), var(--bs-schwebt);
   cursor: pointer;
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
@@ -582,7 +608,7 @@
 }
 
 .baukarte[data-gewaehlt] {
-  box-shadow: 0 0 0 2.5px var(--bs-messing-hell), 0 0 18px rgba(247, 218, 140, 0.6), 0 6px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 2px var(--bs-messing-hell), 0 0 14px rgba(247, 218, 140, 0.5), var(--bs-schwebt);
   transform: translateY(-4px);
 }
 
@@ -770,7 +796,7 @@
   flex-direction: column;
   border-radius: 20px 20px 0 0;
   background: var(--bs-holzflaeche);
-  box-shadow: inset 0 2px 0 var(--bs-messing), 0 -10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 0 rgba(212, 162, 74, 0.7), 0 -6px 20px rgba(0, 0, 0, 0.38);
   animation: blattHoch 260ms cubic-bezier(0.2, 0.9, 0.25, 1);
   overflow: hidden;
   touch-action: auto;
@@ -831,8 +857,8 @@
   cursor: pointer;
   font-size: 18px;
   font-weight: 900;
-  background: rgba(0, 0, 0, 0.28);
-  box-shadow: inset 0 0 0 1.5px rgba(212, 162, 74, 0.7);
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 74, 0.55);
 }
 
 .zurueckknopf {
@@ -848,9 +874,18 @@
   overscroll-behavior: contain;
   touch-action: pan-y;
   margin: 0 8px;
-  /* Unten genug Luft: Die letzte Zeile soll ganz über dem Fuß stehen, nicht halb darunter. */
-  padding: 12px 12px 28px;
-  scroll-padding-bottom: 28px;
+  /* Unten genug Luft: Die letzte Zeile soll ganz über dem Fuß stehen, nicht halb darunter —
+     mehr als die 20 px, auf denen die Maske unten ausblendet. */
+  padding: 12px 12px 32px;
+  scroll-padding-bottom: 32px;
+  /* Seit 29.11.2026 läuft der untere Rand weich aus: Solange noch etwas kommt, verblasst die
+     angeschnittene Zeile und sagt „hier geht es weiter“; am Ende steht die letzte Zeile ganz frei
+     darüber. Vorher sah der Prüfer eine hart abgeschnittene Zeile am festen Fuß und konnte nicht
+     sagen, ob sie sich noch hervorrollen lässt (Mangel 7). Eine Maske statt eines Verlaufs in
+     Papierfarbe: Die Maske hängt am Kasten, nicht am Inhalt, und hinterlässt bei kurzem Inhalt
+     keinen farbigen Streifen mitten im Blatt. */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), rgba(0, 0, 0, 0.12));
+  mask-image: linear-gradient(180deg, #000 calc(100% - 20px), rgba(0, 0, 0, 0.12));
   border-radius: 12px 12px 0 0;
   color: var(--bs-braun);
   background:
@@ -863,13 +898,13 @@
 }
 
 .blattInhalt:last-child {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
 }
 
 .blattFuss {
   padding: 10px 12px max(12px, env(safe-area-inset-bottom));
   background: var(--bs-holzflaeche);
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.3), inset 0 3px 0 rgba(212, 162, 74, 0.5);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.25), inset 0 2px 0 rgba(212, 162, 74, 0.35);
 }
 
 .abschnitt {
@@ -969,8 +1004,12 @@
   margin-top: 12px;
 }
 
-.kennzahlen span {
-  padding: 4px 10px;
+/* Nur die Chips selbst: Das gemalte Symbol darin ist auch ein <span> und bekäme sonst Polster und Grund. */
+.kennzahlen > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 6px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 700;
@@ -1068,6 +1107,9 @@
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
   padding: 0 14px;
   border: 0;
@@ -1910,17 +1952,17 @@
   font-size: 14px;
   cursor: pointer;
   background: var(--bs-holzflaeche);
-  box-shadow: var(--bs-holzrand), 0 6px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--bs-holzrand), var(--bs-schwebt);
   animation: meldungRein 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 .meldung[data-ton='gut'] {
-  box-shadow: 0 0 0 1.5px rgba(159, 229, 143, 0.7), 0 6px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px rgba(159, 229, 143, 0.65), var(--bs-schwebt);
 }
 
 .meldung[data-ton='schlecht'] {
   background: linear-gradient(180deg, #8c2a20, #5e1912);
-  box-shadow: 0 0 0 2px #e4574a, 0 6px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1.5px #e4574a, var(--bs-schwebt);
 }
 
 @keyframes meldungRein {
@@ -2989,8 +3031,7 @@
     padding-right: calc(58px + env(safe-area-inset-right));
   }
 
-  /* Fünf Knöpfe mit Beschriftung passen quer nicht über die Bauleiste (seit „Inseln“ dazukam);
-     die Zeichen allein sind eindeutig, der Name steht im aria-label. */
+  /* Quer ist die Höhe knapp: Knöpfe enger zusammen. */
   .seitenknoepfe {
     top: calc(max(8px, env(safe-area-inset-top)) + 54px);
     gap: 7px;
@@ -2998,10 +3039,6 @@
 
   .geste {
     top: 40%;
-  }
-
-  .seitenknoepfe .rundknopf small {
-    display: none;
   }
 
   .tempo {
@@ -3092,11 +3129,16 @@
   }
 
   .seitenknoepfe {
-    top: calc(max(8px, env(safe-area-inset-top)) + 66px);
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
   }
 }
 
 @media (hover: hover) {
+  /* Am PC zeigt Überfahren den Namen: Dort gibt es keinen Langdruck. */
+  .rundknopf:hover small {
+    display: block;
+  }
+
   .baukarte:hover:not(:disabled),
   .rundknopf:hover,
   .platz:hover {

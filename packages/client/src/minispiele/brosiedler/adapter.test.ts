@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BAUZEIT_ANZEIGE, EBENE, Weltadapter, bauhoehe, baumart, feldhoehe, kuestenabstand, type AdapterSicht } from './adapter';
+import { BAUZEIT_ANZEIGE, EBENE, STILL_NACH, Weltadapter, bauhoehe, baumart, feldhoehe, kuestenabstand, type AdapterSicht } from './adapter';
 import { BAUM, BODEN, STRASSE } from './buehne/welt';
 import { befehl, neuesSpiel, sichtFuer, takt } from './kern';
 
@@ -131,6 +131,30 @@ describe('Weltadapter', () => {
     expect(a.welt.gebaeude[0].bau).toBeCloseTo(0.5 / BAUZEIT_ANZEIGE, 5);
     a.aktualisiere({ ...s, takt: 10 + BAUZEIT_ANZEIGE, gebaeudeVersion: 1, gebaeude: [g] } as unknown as AdapterSicht);
     expect(a.welt.gebaeude[0].bau).toBe(1);
+  });
+
+  it('Werkstätten tragen ihre Ware als Schild; rot erst nach einer Weile ohne Arbeit, und nur eigene', () => {
+    const s = kleineSicht();
+    const muehle = { id: 5, art: 'muehle', x: 2, y: 2, groesse: 2, drehung: 0, besitzer: 0, insel: 0, stillgelegt: false, angeschlossen: true, weglaenge: 1, tempo: 1, arbeitet: true, fortschritt: 0, beschuss: 0, bau: null, haus: null };
+    const fremd = { ...muehle, id: 6, x: 4, besitzer: 1, arbeitet: false };
+    const feld = { ...muehle, id: 7, art: 'weizenfeld', y: 4 };
+    const a = new Weltadapter(B, B);
+    const sicht = (takt: number, arbeitet: boolean) => ({ ...s, ich: 0, takt, gebaeude: [{ ...muehle, arbeitet }, fremd, feld] }) as unknown as AdapterSicht;
+    a.aktualisiere(sicht(0, true));
+    const [m, f, w] = a.welt.gebaeude;
+    expect(m.ware).toBe('mehl');
+    expect(w.ware).toBeUndefined(); // Rohstoffbetriebe zeigen ihre Felder selbst
+    expect(m.still).toBe(false);
+    // Ein Takt Pause zwischen zwei Einheiten ist kein Stillstand …
+    a.aktualisiere(sicht(1, false));
+    expect(m.still).toBe(false);
+    // … drei Takte ohne Arbeit schon.
+    a.aktualisiere(sicht(1 + STILL_NACH, false));
+    expect(m.still).toBe(true);
+    a.aktualisiere(sicht(10, true));
+    expect(m.still).toBe(false);
+    // Die fremde Mühle ruht, aber das ist nicht unser Stillstand.
+    expect(f.still).toBe(false);
   });
 
   it('Schiffe gleiten zwischen zwei Takten und drehen den kurzen Weg', () => {

@@ -12,27 +12,37 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { Ware } from '../kern';
+import { AktionSymbol, WarenSymbol, type Aktion } from './symbole';
 import type { Ton } from './texte';
 import stil from './oberflaeche.module.css';
+
+/**
+ * Das Bild vor einer Meldung: ein gemaltes Aktions- oder Warensymbol. Bis zum
+ * 29.11.2026 stand hier ein Emoji (🏴‍☠️ 💾 🔨 …) — die letzte Stelle, an der
+ * neben dem gemalten Set noch eine zweite Bildfamilie auftauchte (Prüfer,
+ * Mangel 8: „einzelne Symbole weichen im Stil noch ab“).
+ */
+export type MeldungsSymbol = { aktion: Aktion } | { ware: Ware };
 
 export interface Meldung {
   nr: number;
   text: string;
   ton: Ton;
-  zeichen?: string;
+  symbol?: MeldungsSymbol;
 }
 
 const HOECHSTENS = 3;
 
-export function useMeldungen(): { meldungen: Meldung[]; melde: (text: string, ton?: Ton, zeichen?: string) => void; weg: (nr: number) => void } {
+export function useMeldungen(): { meldungen: Meldung[]; melde: (text: string, ton?: Ton, symbol?: MeldungsSymbol) => void; weg: (nr: number) => void } {
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);
   const naechste = useRef(1);
-  const melde = useCallback((text: string, ton: Ton = 'neutral', zeichen?: string) => {
+  const melde = useCallback((text: string, ton: Ton = 'neutral', symbol?: MeldungsSymbol) => {
     const nr = naechste.current++;
     setMeldungen((alt) => {
       // Dieselbe Meldung zweimal hintereinander (zweimal „Fisch fehlt“) nur einmal zeigen.
       if (alt.some((m) => m.text === text)) return alt;
-      return [...alt, { nr, text, ton, zeichen }].slice(-HOECHSTENS);
+      return [...alt, { nr, text, ton, symbol }].slice(-HOECHSTENS);
     });
   }, []);
   const weg = useCallback((nr: number) => setMeldungen((alt) => alt.filter((m) => m.nr !== nr)), []);
@@ -46,7 +56,7 @@ function EineMeldung({ m, weg }: { m: Meldung; weg: (nr: number) => void }): Rea
   }, [m.nr, m.ton, weg]);
   return (
     <li className={stil.meldung} data-ton={m.ton} onClick={() => weg(m.nr)}>
-      {m.zeichen && <span aria-hidden="true">{m.zeichen}</span>}
+      {m.symbol && ('aktion' in m.symbol ? <AktionSymbol name={m.symbol.aktion} groesse={24} /> : <WarenSymbol ware={m.symbol.ware} groesse={24} nackt />)}
       <span>{m.text}</span>
     </li>
   );

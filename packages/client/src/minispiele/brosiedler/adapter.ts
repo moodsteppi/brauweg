@@ -41,7 +41,15 @@ export const BAUZEIT_ANZEIGE = 6;
 
 /** Was der Adapter aus der Sicht braucht — schmal, damit Proben ihn ohne ganzen Spielstand füttern können. */
 export type AdapterSicht = Pick<Sicht, 'takt' | 'karte' | 'kartenVersion' | 'gebaeudeVersion' | 'inseln' | 'gebaeude' | 'schiffe'> &
-  Partial<Pick<Sicht, 'kartenAenderungen' | 'kartenKennung'>>;
+  Partial<Pick<Sicht, 'kartenAenderungen' | 'kartenKennung' | 'ich'>>;
+
+/**
+ * So viele Takte darf eine eigene Werkstatt ohne Arbeit sein, bevor ihr
+ * Schild rot wird. Ein Betrieb meldet zwischen zwei Einheiten einen Takt
+ * lang „arbeitet nicht“ (`produziere`: abliefern, dann neu anfangen) — ohne
+ * die Schwelle blinkte jedes Schild einmal je Einheit rot.
+ */
+export const STILL_NACH = 3;
 
 /**
  * Höhe eines Landfeldes (Wasser: siehe `grundhoehenFuer`). Dieselbe Funktion
@@ -159,6 +167,8 @@ export class Weltadapter {
   private vorher = new Map<number, { x: number; y: number; kurs: number }>();
   private jetzt = new Map<number, { x: number; y: number; kurs: number }>();
   private takt = 0;
+  /** Je eigener Werkstatt der Takt, seit dem sie nicht arbeitet (für das rote Schild). */
+  private ruhtSeit = new Map<number, number>();
 
   constructor(breite: number, hoehe: number) {
     this.welt = {
@@ -279,7 +289,22 @@ export class Weltadapter {
       if (!b) continue;
       // Häuser rauchen immer (Herdfeuer); Betriebe nur, wenn sie wirklich arbeiten.
       b.aktiv = g.haus ? true : g.arbeitet && !g.stillgelegt;
+      // Werkstätten tragen ihr Erzeugnis als Schild über dem Dach (`buehne/warenzeichen.ts`):
+      // Bei normalem Zoom sahen sich einige zu ähnlich. Rot nur für eigene — bei fremden ist
+      // „steht still“ nicht unsere Sorge.
+      const def = GEBAEUDE[g.art];
+      if (def.gruppe !== 'werkstatt' || !def.betrieb) continue;
+      b.ware = def.betrieb.ware;
+      if (s.ich === undefined || g.besitzer !== s.ich || g.arbeitet) {
+        this.ruhtSeit.delete(g.id);
+        b.still = false;
+        continue;
+      }
+      let seit = this.ruhtSeit.get(g.id);
+      if (seit === undefined) this.ruhtSeit.set(g.id, (seit = s.takt));
+      b.still = g.stillgelegt || !g.angeschlossen || s.takt - seit >= STILL_NACH;
     }
+    if (this.ruhtSeit.size > s.gebaeude.length) for (const id of this.ruhtSeit.keys()) if (!this.gebaeudeNachId.has(id)) this.ruhtSeit.delete(id);
   }
 
   private uebernimmSchiffe(s: AdapterSicht): void {

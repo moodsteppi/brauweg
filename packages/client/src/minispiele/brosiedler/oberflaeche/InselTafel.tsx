@@ -17,7 +17,7 @@ import { tf } from '../../../i18n/einsetzen';
 import { FRUCHTBARKEITEN, type Fruchtbarkeit, type InselSicht, type Sicht, type Ware } from '../kern';
 import { Abschnitt, Blatt } from './Blatt';
 import { menge } from './format';
-import { AktionSymbol, WarenSymbol } from './symbole';
+import { AktionSymbol, GebaeudeSymbol, WarenSymbol } from './symbole';
 import { fruchtName, klimaName } from './texte';
 import stil from './oberflaeche.module.css';
 
@@ -55,9 +55,17 @@ export function InselTafel({ insel, sicht, onKontor, onSchliessen }: { insel: In
   return (
     <Blatt titel={insel.name} unterzeile={besitzerText(insel, sicht)} bild={<AktionSymbol name="inseln" groesse={44} />} onSchliessen={onSchliessen} fuss={fuss} niedrig>
       <div className={stil.kennzahlen}>
-        <span>🧭 {tf('brosiedler.lager.klima', { klima: klimaName(insel.klima) })}</span>
-        <span>📐 {tf('brosiedler.insel.felder', { n: menge(insel.felder) })}</span>
-        {bewohner > 0 && <span>👥 {tf('brosiedler.insel.bewohner', { n: menge(bewohner) })}</span>}
+        <span>
+          <AktionSymbol name="fahren" groesse={16} /> {tf('brosiedler.lager.klima', { klima: klimaName(insel.klima) })}
+        </span>
+        <span>
+          <GebaeudeSymbol art="weizenfeld" groesse={16} nackt /> {tf('brosiedler.insel.felder', { n: menge(insel.felder) })}
+        </span>
+        {bewohner > 0 && (
+          <span>
+            <AktionSymbol name="wohnen" groesse={16} /> {tf('brosiedler.insel.bewohner', { n: menge(bewohner) })}
+          </span>
+        )}
       </div>
       <Abschnitt titel={t('brosiedler.lager.fruchtbar')}>
         <Fruechte insel={insel} />

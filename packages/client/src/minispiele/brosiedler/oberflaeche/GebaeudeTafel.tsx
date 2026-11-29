@@ -31,7 +31,7 @@ import {
 import { Abschnitt, Balken, Blatt } from './Blatt';
 import { fehlendeKosten } from './Bauleiste';
 import { bilanz, dauer, menge, prozent, taler } from './format';
-import { AktionSymbol, GebaeudeSymbol, Muenze, WarenSymbol } from './symbole';
+import { AktionSymbol, GebaeudeSymbol, Muenze, StufenSymbol, WarenSymbol } from './symbole';
 import { dienstName, gebaeudeName, schiffName, stufeName, wareName } from './texte';
 import { behebe, type Sprung } from './spruenge';
 import { Sprungknoepfe } from './Uebersicht';
@@ -82,7 +82,7 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSprung, onSc
       <div className={stil.knopfreihe}>
         {def.betrieb && (
           <button type="button" className={stil.zweitknopf} onClick={() => onBefehl({ art: 'stilllegen', id: g.id, still: !g.stillgelegt })}>
-            {g.stillgelegt ? `▶ ${t('brosiedler.tafel.anwerfen')}` : `⏸ ${t('brosiedler.tafel.stilllegen')}`}
+            <AktionSymbol name={g.stillgelegt ? 'tempo' : 'pause'} groesse={20} /> {g.stillgelegt ? t('brosiedler.tafel.anwerfen') : t('brosiedler.tafel.stilllegen')}
           </button>
         )}
         <button type="button" className={stil.gefahrknopf} onClick={() => setAbrissFrage(true)}>
@@ -96,7 +96,7 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSprung, onSc
     <Blatt titel={gebaeudeName(g.art)} unterzeile={unterzeile} bild={<GebaeudeSymbol art={g.art} groesse={48} />} onSchliessen={onSchliessen} fuss={fuss} niedrig>
       {g.beschuss > 0 && (
         <div className={stil.warnung}>
-          🔥 {t('brosiedler.tafel.beschuss')}
+          <AktionSymbol name="angriff" groesse={20} /> {t('brosiedler.tafel.beschuss')}
           <Balken wert={g.beschuss} art="rot" />
         </div>
       )}
@@ -107,14 +107,22 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSprung, onSc
         <Abschnitt titel={t('brosiedler.tafel.foerster')}>
           <p className={stil.leise}>{tf('brosiedler.tafel.foersterText', { n: def.foerster.reichweite, s: def.foerster.takte })}</p>
           <button type="button" className={stil.hauptknopf} style={{ width: '100%' }} onClick={onAufforsten}>
-            🌱 {t('brosiedler.tafel.aufforsten')}
+            <GebaeudeSymbol art="foerster" groesse={24} nackt /> {t('brosiedler.tafel.aufforsten')}
           </button>
         </Abschnitt>
       )}
       {(def.dienst || def.einfluss || def.lager) && (
         <div className={stil.kennzahlen}>
-          {def.dienst && <span>📏 {tf('brosiedler.tafel.reichweite', { n: def.dienst.reichweite })}</span>}
-          {def.einfluss && <span>🚩 {tf('brosiedler.tafel.einfluss', { n: def.einfluss })}</span>}
+          {def.dienst && (
+            <span>
+              <AktionSymbol name="zeigen" groesse={16} /> {tf('brosiedler.tafel.reichweite', { n: def.dienst.reichweite })}
+            </span>
+          )}
+          {def.einfluss && (
+            <span>
+              <AktionSymbol name="inseln" groesse={16} /> {tf('brosiedler.tafel.einfluss', { n: def.einfluss })}
+            </span>
+          )}
           {def.lager && <span><AktionSymbol name="lager" groesse={16} /> {tf('brosiedler.tafel.lagerplatz', { n: def.lager })}</span>}
         </div>
       )}
@@ -234,7 +242,9 @@ function HausTeil({ g, sicht, lager, onBefehl, onSprung }: { g: GebaeudeSicht; s
           {gesperrt && <p className={stil.leise}>{t('brosiedler.tafel.aufstiegGesperrt')}</p>}
         </Abschnitt>
       ) : (
-        <p className={stil.leise}>👑 {t('brosiedler.tafel.aufstiegHoechste')}</p>
+        <p className={stil.leise}>
+          <StufenSymbol stufe="adel" groesse={18} /> {t('brosiedler.tafel.aufstiegHoechste')}
+        </p>
       )}
     </>
   );
@@ -292,7 +302,9 @@ function BetriebTeil({ g, lager }: { g: GebaeudeSicht; lager: Lager | null }): R
       {GEBAEUDE[g.art].lage.wald && (
         <>
           <div className={stil.zeile}>
-            <span>🌲 {t('brosiedler.tafel.wald')}</span>
+            <span>
+              <WarenSymbol ware="holz" groesse={16} nackt /> {t('brosiedler.tafel.wald')}
+            </span>
             <b>{tf('brosiedler.tafel.baeume', { n: g.wald })}</b>
           </div>
           <Balken wert={g.waldTempo} art={g.waldTempo < 0.5 ? 'rot' : 'gruen'} beschriftung={t('brosiedler.tafel.wald')} />
@@ -305,7 +317,9 @@ function BetriebTeil({ g, lager }: { g: GebaeudeSicht; lager: Lager | null }): R
             <AktionSymbol name="strasse" groesse={18} /> {tf('brosiedler.tafel.angeschlossen', { n: g.weglaenge })}
           </>
         ) : (
-          `⚠️ ${t('brosiedler.tafel.nichtAngeschlossen')}`
+          <>
+            <AktionSymbol name="strasse" groesse={18} /> {t('brosiedler.tafel.nichtAngeschlossen')}
+          </>
         )}
       </p>
     </>
@@ -350,7 +364,10 @@ function WerftTeil({ g, sicht, lager, onBefehl }: { g: GebaeudeSicht; sicht: Sic
                         {d.kosten[b]}
                       </span>
                     ))}
-                    <span>⏱ {dauer(d.bauzeit)}</span>
+                    <span>
+                      <AktionSymbol name="bauen" groesse={13} />
+                      {dauer(d.bauzeit)}
+                    </span>
                   </span>
                 )}
               </span>

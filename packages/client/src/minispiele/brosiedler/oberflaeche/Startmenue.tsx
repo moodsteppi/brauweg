@@ -18,7 +18,7 @@ import { BOTSTAERKEN, STUFEN, type Botstaerke, type Einstellungen as KernEinstel
 import { Abschnitt, Blatt } from './Blatt';
 import { dauer, menge, taler, vorWann } from './format';
 import { QUALITAETEN, type Einstellungen, type Qualitaetswahl, type Speicherplatz } from './speicher';
-import { Muenze, StufenSymbol, WarenSymbol } from './symbole';
+import { AktionSymbol, Muenze, StufenSymbol, WarenSymbol } from './symbole';
 import stil from './oberflaeche.module.css';
 
 /** Titelbild vorladen; bis dahin (oder ohne Bild) bleibt der Verlauf. */
@@ -73,11 +73,11 @@ export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onE
           {/* Der goldene Knopf ist immer der nächste Schritt: Fortsetzen, oder ohne Spielstand das neue Spiel. */}
           {zuletzt >= 0 ? (
             <button type="button" className={stil.hauptknopf} onClick={() => onSpielen(zuletzt)}>
-              ▶ {t('brosiedler.menue.fortsetzen')}
+              <AktionSymbol name="tempo" groesse={24} /> {t('brosiedler.menue.fortsetzen')}
             </button>
           ) : (
             <button type="button" className={stil.hauptknopf} onClick={onNeu}>
-              ⚓ {t('brosiedler.menue.neu')}
+              <AktionSymbol name="hafen" groesse={24} /> {t('brosiedler.menue.neu')}
             </button>
           )}
         </div>
@@ -132,12 +132,12 @@ export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onE
         <div className={stil.menueKnoepfe} style={{ flexDirection: 'row' }}>
           {zuletzt >= 0 && (
             <button type="button" className={stil.zweitknopf} style={{ flex: 1 }} onClick={onNeu}>
-              ✦ {t('brosiedler.menue.neu')}
+              <AktionSymbol name="hafen" groesse={22} /> {t('brosiedler.menue.neu')}
             </button>
           )}
           {zuletzt < 0 && <span style={{ flex: 1 }} />}
           <button type="button" className={stil.zweitknopf} style={{ flex: '0 0 auto' }} onClick={onEinstellungen} aria-label={t('brosiedler.menue.einstellungen')}>
-            ⚙
+            <AktionSymbol name="menue" groesse={26} />
           </button>
         </div>
       </div>
@@ -234,10 +234,10 @@ export function NeuesSpiel({
             <span>{t('brosiedler.neu.kampf')}</span>
             <div className={stil.chips}>
               <button type="button" className={stil.chip} data-an={kampf || undefined} onClick={() => setKampf(true)}>
-                ⚔ {t('brosiedler.neu.an')}
+                <AktionSymbol name="angriff" groesse={20} /> {t('brosiedler.neu.an')}
               </button>
               <button type="button" className={stil.chip} data-an={!kampf || undefined} onClick={() => setKampf(false)}>
-                🕊 {t('brosiedler.neu.aus')}
+                <AktionSymbol name="haendler" groesse={20} /> {t('brosiedler.neu.aus')}
               </button>
             </div>
             <small>{kampf ? t('brosiedler.neu.kampfAn') : t('brosiedler.neu.kampfAus')}</small>
@@ -262,7 +262,7 @@ export function NeuesSpiel({
             disabled={voll}
             onClick={() => onLos({ saat, bots, staerke, kampf, spielerName: name.trim() || t('brosiedler.neu.nameVorgabe') })}
           >
-            ⚓ {t('brosiedler.neu.los')}
+            <AktionSymbol name="hafen" groesse={24} /> {t('brosiedler.neu.los')}
           </button>
           <button type="button" className={stil.zweitknopf} onClick={onZurueck}>
             ‹ {t('brosiedler.menue.zurueck')}
@@ -282,7 +282,7 @@ export function EinstellungenBlatt({ einstellungen, onAendern, onSchliessen }: {
   return (
     <Blatt
       titel={t('brosiedler.einst.titel')}
-      bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>⚙️</span>}
+      bild={<AktionSymbol name="menue" groesse={44} />}
       onSchliessen={onSchliessen}
       fuss={
         <button type="button" className={stil.hauptknopf} style={{ width: '100%' }} onClick={onSchliessen}>
@@ -348,11 +348,11 @@ export function WegBlatt({ weg, abwesend, sicht, onWeiter }: { weg: Nachrechnung
     <Blatt
       titel={t('brosiedler.weg.titel')}
       unterzeile={tf('brosiedler.weg.dauer', { dauer: dauer(abwesend) })}
-      bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>🌙</span>}
+      bild={<AktionSymbol name="schnell" groesse={44} />}
       onSchliessen={onWeiter}
       fuss={
         <button type="button" className={stil.hauptknopf} style={{ width: '100%' }} onClick={onWeiter}>
-          ⚓ {t('brosiedler.weg.weiter')}
+          <AktionSymbol name="hafen" groesse={24} /> {t('brosiedler.weg.weiter')}
         </button>
       }
     >

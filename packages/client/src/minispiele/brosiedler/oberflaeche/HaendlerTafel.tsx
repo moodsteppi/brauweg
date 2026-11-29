@@ -98,10 +98,10 @@ export function HaendlerTafel({ sicht, inselStart, startWare, onBefehl, onMeldun
     >
       <div className={stil.chips} role="tablist">
         <button type="button" role="tab" aria-selected={reiter === 'auftraege'} className={stil.chip} data-an={reiter === 'auftraege' || undefined} onClick={() => setReiter('auftraege')}>
-          📜 {t('brosiedler.haendler.auftraege')}
+          <AktionSymbol name="aufgabe" groesse={18} /> {t('brosiedler.haendler.auftraege')}
         </button>
         <button type="button" role="tab" aria-selected={reiter === 'sofort'} className={stil.chip} data-an={reiter === 'sofort' || undefined} onClick={() => setReiter('sofort')}>
-          ⚡ {t('brosiedler.haendler.sofort')}
+          <AktionSymbol name="schnell" groesse={18} /> {t('brosiedler.haendler.sofort')}
         </button>
       </div>
       {reiter === 'auftraege' ? (
@@ -147,7 +147,7 @@ function Sofort({ sicht, inselId, onBefehl, onMeldung }: { sicht: Sicht; inselId
               <div className={stil.listenText}>
                 <b>{wareName(w)}</b>
                 <small>
-                  📦 {menge(vorrat)} · {tf('brosiedler.haendler.hat', { n: p.vorrat })}
+                  <AktionSymbol name="lager" groesse={14} /> {menge(vorrat)} · {tf('brosiedler.haendler.hat', { n: p.vorrat })}
                 </small>
               </div>
               <button type="button" className={stil.handelknopf} data-art="kaufen" disabled={p.vorrat < 1 || sicht.eigen.taler < p.sofortKauf} onClick={() => handle(w, SCHRITT)} aria-label={`${t('brosiedler.haendler.kaufen')} ${wareName(w)}`}>

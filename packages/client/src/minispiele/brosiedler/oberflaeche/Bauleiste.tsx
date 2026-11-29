@@ -168,7 +168,7 @@ export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen, hervor,
               data-hervor={(!aktiv && !offen && werkzeug.art === 'ansehen' && hervor?.reiter === r) || undefined}
               onClick={() => waehleReiter(r)}
             >
-              <AktionSymbol name={r} groesse={26} />
+              <AktionSymbol name={r} groesse={22} />
               <small>{t(`brosiedler.kat.${r}`)}</small>
             </button>
           );

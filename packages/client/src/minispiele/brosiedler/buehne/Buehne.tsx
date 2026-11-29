@@ -28,6 +28,7 @@ import { erzeugeGemeinsam, type Gemeinsam } from './shader';
 import { Boden } from './boden';
 import type { Bild, Teil } from './typen';
 import { Vegetation } from './vegetation';
+import { Warenzeichen } from './warenzeichen';
 import { Wasser } from './wasser';
 import { Wetterlage } from './wetter';
 import type { Auswahl, Bauvorschau, Feldmarkierung, Qualitaet, Reichweite, StrassenVorschau, WeltDaten, Wetter } from './welt';
@@ -525,6 +526,7 @@ interface Teile {
   schiffe: Schiffe;
   wetter: Wetterlage;
   markierung: Markierung;
+  warenzeichen: Warenzeichen;
   alle: Teil[];
 }
 
@@ -572,7 +574,10 @@ function Szene({
     const schiffe = new Schiffe(g);
     const wetter = new Wetterlage(g);
     const markierung = new Markierung(g);
-    const alle: Teil[] = [himmel, boden, wasser, vegetation, gebaeude, leben, schiffe, wetter, markierung];
+    // Nach den Gebäuden: Das Schild sitzt auf dem Hüllquader, den `gebaeude` im selben Bild gerechnet hat.
+    const warenzeichen = new Warenzeichen(g);
+    warenzeichen.huelle = (id) => gebaeude.huelle(id);
+    const alle: Teil[] = [himmel, boden, wasser, vegetation, gebaeude, warenzeichen, leben, schiffe, wetter, markierung];
     for (const t of alle) scene.add(t.objekt);
     scene.fog = himmel.nebel;
     scene.background = null;
@@ -582,7 +587,7 @@ function Szene({
     // Kopie der vorigen Welt stehen (gleiche Version, gleiche Größe), übersah der Vergleich Änderungen.
     karte.current = { version: welt.version, hoehen: welt.hoehen.slice() };
     if (welt.aenderungen !== undefined) welt.aenderungen = [];
-    teile.current = { g, himmel, boden, wasser, vegetation, gebaeude, leben, schiffe, wetter, markierung, alle };
+    teile.current = { g, himmel, boden, wasser, vegetation, gebaeude, leben, schiffe, wetter, markierung, warenzeichen, alle };
     // Zum Nachmessen in der Entwicklung (Konsole): window.__brosiedlerBuehne
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__brosiedlerBuehne = { teile: teile.current, gl, scene, camera };
     return () => {

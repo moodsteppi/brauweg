@@ -46,6 +46,7 @@ import {
   strassenweg,
   takt as kernTakt,
   type Befehl,
+  type Ereignis,
   type Ergebnis,
   type GebaeudeId,
   type Gruppe,
@@ -62,12 +63,12 @@ import { HaendlerTafel } from './HaendlerTafel';
 import { Hinweis } from './Hinweis';
 import { aktuellerHinweis, empfohleneInsel, erledigteHinweise, hinweisSprung, hinweisZiel } from './hinweise';
 import { behebe, type Sprung } from './spruenge';
-import { AktionSymbol, Muenze, WarenSymbol } from './symbole';
+import { AktionSymbol, Muenze, WarenSymbol, type Aktion } from './symbole';
 import { EngpassTafel, SeefahrtTafel, Sprungknoepfe } from './Uebersicht';
 import { InselListe, InselTafel } from './InselTafel';
 import { Kopfleiste } from './Kopfleiste';
 import { LagerTafel } from './LagerTafel';
-import { Meldungen, useMeldungen } from './Meldungen';
+import { Meldungen, useMeldungen, type MeldungsSymbol } from './Meldungen';
 import { SchiffeTafel } from './SchiffeTafel';
 import { EinstellungenBlatt, WegBlatt } from './Startmenue';
 import { speichere, type Einstellungen } from './speicher';
@@ -75,7 +76,7 @@ import { tageszeit, wetter } from './stimmung';
 import { Taktgeber, type Tempo } from './taktgeber';
 import { spielkuerzel } from './tasten';
 import { Zeitkonto } from './zeitkonto';
-import { ereignisText, ereignisTon, gebaeudeName, grundText, wareName } from './texte';
+import { ereignisText, ereignisTon, gebaeudeName, grundText, wareName, type Ton } from './texte';
 import { taler } from './format';
 import { ZieleTafel } from './ZieleTafel';
 import { Blatt } from './Blatt';
@@ -131,6 +132,19 @@ interface Geist {
   x: number;
   y: number;
   drehung: number;
+}
+
+/**
+ * Das gemalte Symbol vor einer Ereignismeldung. Fehlt eine Ware, zeigt die
+ * Meldung die Ware selbst — das sagt mehr als ein Warnzeichen.
+ */
+function ereignisSymbol(e: Ereignis, ton: Ton): MeldungsSymbol | undefined {
+  if (e.art === 'piraten_gesichtet' || e.art === 'piraten_ueberfall') return { aktion: 'angriff' };
+  if (e.art === 'ziel_erreicht') return { aktion: 'ziele' };
+  if (e.art === 'haus_aufgestiegen' || e.art === 'stufe_erreicht') return { aktion: 'wohnen' };
+  if (e.art === 'haendler_besuch') return { aktion: 'haendler' };
+  if (typeof e.daten.ware === 'string') return { ware: e.daten.ware as Ware };
+  return ton === 'schlecht' ? { aktion: 'abbrechen' } : undefined;
 }
 
 function geistAuf(art: GebaeudeId, fx: number, fy: number, drehung: number): Geist {
@@ -241,6 +255,15 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   );
   const merkeRef = useRef(merke);
   merkeRef.current = merke;
+  // Die Namen der Seitenknöpfe: nur bis zum ersten Tipp auf einen davon oder 15 s nach dem Start.
+  // Bewusst nicht an „Keine Hinweise mehr“ gekoppelt — die Namen sind Beschriftung, kein Hinweis.
+  const seitenNamen = !einstellungen.hinweiseGesehen.includes('seitennamen');
+  const merkeSeitenNamen = useCallback(() => merkeRef.current('seitennamen'), []);
+  useEffect(() => {
+    if (!seitenNamen) return;
+    const uhr = window.setTimeout(merkeSeitenNamen, 15000);
+    return () => window.clearTimeout(uhr);
+  }, [seitenNamen, merkeSeitenNamen]);
   /** „Zeig mir“ aus der Aufgabe: Die Bauleiste klappt diesen Reiter auf. */
   const [oeffnen, setOeffnen] = useState<{ reiter: Gruppe; nr: number } | null>(null);
   /** Der Bauplatz, den die laufende Aufgabe markiert (unten gerechnet, hier für `waehleWerkzeug`). */
@@ -261,8 +284,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       // Ein Händlerbesuch ohne Handel ist keine Nachricht — beim Anspielen stand „0 gekauft, 0 verkauft“ alle paar Minuten da.
       if (e.art === 'haendler_besuch' && !e.daten.gekauft && !e.daten.verkauft) continue;
       const ton = ereignisTon(e);
-      const zeichen = e.art === 'piraten_gesichtet' || e.art === 'piraten_ueberfall' ? '🏴‍☠️' : e.art === 'ziel_erreicht' ? '🏆' : e.art === 'haus_aufgestiegen' || e.art === 'stufe_erreicht' ? '⬆️' : ton === 'schlecht' ? '⚠️' : undefined;
-      melde(ereignisText(e, s), ton, zeichen);
+      melde(ereignisText(e, s), ton, ereignisSymbol(e, ton));
     }
   }, [stand, adapter, melde]);
 
@@ -322,7 +344,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       // Auch ein Stand, der sich nicht in Text fassen lässt, ist ein Fehlschlag, den man sehen muss.
       ok = false;
     }
-    if (!ok) melde(t('brosiedler.speichern.fehler'), 'schlecht', '💾');
+    if (!ok) melde(t('brosiedler.speichern.fehler'), 'schlecht', { aktion: 'abbrechen' });
     setSpeicherFehler(!ok);
     return ok;
   }, [stand, start.platz, melde]);
@@ -502,7 +524,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       const e = fuehreAus({ art: 'bauen', gebaeude: g.art, x: g.x, y: g.y, drehung: g.drehung });
       // Keine Meldung für Hütten (man setzt sie in Reihen, das Gerüst sagt genug) und keine doppelte für
       // ein Kontor auf neuer Insel — dort meldet der Kern schon „Neues Kontor auf …“.
-      if (e.ok && GEBAEUDE[g.art].gruppe !== 'wohnen' && !neueInsel) melde(tf('brosiedler.bau.gebaut', { name: gebaeudeName(g.art) }), 'gut', '🔨');
+      if (e.ok && GEBAEUDE[g.art].gruppe !== 'wohnen' && !neueInsel) melde(tf('brosiedler.bau.gebaut', { name: gebaeudeName(g.art) }), 'gut', { aktion: 'bauen' });
       // Einmal am Finger gebaut: Dann ist die Geste gelernt, und der Text über den Knöpfen entfällt.
       if (e.ok) merke(GESTE_BAUEN);
       // Häuser setzt man in Reihen; Betriebe meist einzeln. Nach einem Betrieb also zurück zum Ansehen,
@@ -566,7 +588,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
               : ({ ok: false, grund: 'kein_ziel' } as const);
         if (!e.ok && tp.gebaeude === null && w.modus === 'angriff') melde(grundText('kein_ziel'), 'schlecht');
         if (e.ok) {
-          melde(t(w.modus === 'fahren' ? 'brosiedler.schiffsziel.kursGesetzt' : 'brosiedler.schiffsziel.angriffGesetzt'), 'gut', w.modus === 'fahren' ? '🧭' : '⚔️');
+          melde(t(w.modus === 'fahren' ? 'brosiedler.schiffsziel.kursGesetzt' : 'brosiedler.schiffsziel.angriffGesetzt'), 'gut', { aktion: w.modus === 'fahren' ? 'fahren' : 'angriff' });
           setWerkzeug({ art: 'ansehen' });
         }
         return;
@@ -973,7 +995,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
           <Kopfleiste key={talerFehlen} eigen={sicht.eigen} talerFehlen={talerFehlen > 0} onEngpass={() => setTafel({ art: 'engpass' })} />
           <div className={stil.rundknoepfe}>
             <button type="button" className={stil.rundknopf} onClick={() => setTafel({ art: 'pause' })} aria-label={t('brosiedler.knopf.menue')}>
-              <AktionSymbol name="menue" groesse={28} />
+              <AktionSymbol name="menue" groesse={26} />
             </button>
           </div>
         </header>
@@ -989,29 +1011,35 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
           {tempo === 0 && <span className={stil.angehalten}>{t('brosiedler.tempo.angehalten')}</span>}
         </div>
 
-        {/* Drei Ziele statt fünf: Inseln, Schiffe und Händler stehen gebündelt unter „Seefahrt“. */}
-        <div className={stil.seitenknoepfe}>
-          <button
-            type="button"
-            className={stil.rundknopf}
-            aria-label={t('brosiedler.knopf.ziele')}
-            data-punkt={zieleErreicht > zieleGesehen ? '' : undefined}
+        {/* Drei Ziele statt fünf: Inseln, Schiffe und Händler stehen gebündelt unter „Seefahrt“.
+            Beschriftet nur beim ersten Start (bis zum ersten Tipp oder 15 s) und per Langdruck. */}
+        <div className={stil.seitenknoepfe} data-namen={seitenNamen || undefined}>
+          <Seitenknopf
+            name="ziele"
+            titel={t('brosiedler.knopf.ziele')}
+            punkt={zieleErreicht > zieleGesehen}
             onClick={() => {
+              merkeSeitenNamen();
               setZieleGesehen(zieleErreicht);
               setTafel({ art: 'ziele' });
             }}
-          >
-            <AktionSymbol name="ziele" groesse={30} />
-            <small>{t('brosiedler.knopf.ziele')}</small>
-          </button>
-          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.lager')} onClick={() => setTafel({ art: 'lager' })}>
-            <AktionSymbol name="lager" groesse={30} />
-            <small>{t('brosiedler.knopf.lager')}</small>
-          </button>
-          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.seefahrt')} onClick={() => setTafel({ art: 'seefahrt' })}>
-            <AktionSymbol name="seefahrt" groesse={30} />
-            <small>{t('brosiedler.knopf.seefahrt')}</small>
-          </button>
+          />
+          <Seitenknopf
+            name="lager"
+            titel={t('brosiedler.knopf.lager')}
+            onClick={() => {
+              merkeSeitenNamen();
+              setTafel({ art: 'lager' });
+            }}
+          />
+          <Seitenknopf
+            name="seefahrt"
+            titel={t('brosiedler.knopf.seefahrt')}
+            onClick={() => {
+              merkeSeitenNamen();
+              setTafel({ art: 'seefahrt' });
+            }}
+          />
         </div>
 
         <Meldungen meldungen={meldungen} weg={meldungWeg} />
@@ -1189,7 +1217,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
           onSchliessen={() => setTafel(null)}
         />
       )}
-      {tafel?.art === 'haendler' && <HaendlerTafel sicht={sicht} inselStart={aktiveInsel} startWare={tafel.ware} onBefehl={fuehreAus} onMeldung={(text) => melde(text, 'gut', '⚖️')} onSchliessen={() => setTafel(null)} />}
+      {tafel?.art === 'haendler' && <HaendlerTafel sicht={sicht} inselStart={aktiveInsel} startWare={tafel.ware} onBefehl={fuehreAus} onMeldung={(text) => melde(text, 'gut', { aktion: 'haendler' })} onSchliessen={() => setTafel(null)} />}
       {tafel?.art === 'ziele' && <ZieleTafel sicht={sicht} onSchliessen={() => setTafel(null)} />}
       {tafel?.art === 'engpass' && <EngpassTafel sicht={sicht} onSprung={springe} onLager={(ware) => setTafel({ art: 'lager', ware })} onSchliessen={() => setTafel(null)} />}
       {tafel?.art === 'seefahrt' && (
@@ -1208,7 +1236,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
           speicherFehler={speicherFehler}
           onWeiter={() => setTafel(null)}
           onSpeichern={() => {
-            if (sichern()) melde(t('brosiedler.speichern.ok'), 'gut', '💾');
+            if (sichern()) melde(t('brosiedler.speichern.ok'), 'gut', { aktion: 'lager' });
           }}
           onEinstellungen={() => setTafel({ art: 'einstellungen' })}
           onVerlassen={() => {
@@ -1246,15 +1274,73 @@ function Pausenmenue({
           <AktionSymbol name="tempo" groesse={22} /> {t('brosiedler.pause.weiter')}
         </button>
         <button type="button" className={stil.zweitknopf} onClick={onSpeichern}>
-          💾 {t('brosiedler.pause.speichern')}
+          <AktionSymbol name="lager" groesse={22} /> {t('brosiedler.pause.speichern')}
         </button>
         <button type="button" className={stil.zweitknopf} onClick={onEinstellungen}>
-          ⚙ {t('brosiedler.menue.einstellungen')}
+          <AktionSymbol name="menue" groesse={22} /> {t('brosiedler.menue.einstellungen')}
         </button>
         <button type="button" className={stil.zweitknopf} onClick={onVerlassen}>
-          ⌂ {speicherFehler ? t('brosiedler.pause.ohneSpeichern') : t('brosiedler.pause.verlassen')}
+          <AktionSymbol name="wohnen" groesse={22} /> {speicherFehler ? t('brosiedler.pause.ohneSpeichern') : t('brosiedler.pause.verlassen')}
         </button>
       </div>
     </Blatt>
+  );
+}
+
+/**
+ * Ein runder Knopf der rechten Spalte (seit 29.11.2026 44 px und ohne
+ * Dauerbeschriftung): Die drei Namen standen vorher immer unter den 46-px-
+ * Knöpfen und nahmen im Hochformat einen Streifen Karte (Prüfer, Mangel 3).
+ * Jetzt erscheint der Name links neben dem Knopf — beim ersten Start für
+ * alle (`data-namen` an der Spalte), sonst nur, solange man den Knopf lange
+ * drückt. Ein Langdruck löst den Knopf nicht aus: Wer nachsehen will, was
+ * er tut, soll nicht gleich die Tafel öffnen. Am PC nennt `title` den Namen.
+ */
+const LANGDRUCK_MS = 420;
+
+function Seitenknopf({ name, titel, punkt, onClick }: { name: Aktion; titel: string; punkt?: boolean; onClick: () => void }): React.JSX.Element {
+  const [halten, setHalten] = useState(false);
+  const uhr = useRef(0);
+  const lang = useRef(false);
+  useEffect(() => () => window.clearTimeout(uhr.current), []);
+  const los = () => {
+    window.clearTimeout(uhr.current);
+    // Den Namen noch kurz stehen lassen, damit man ihn nach dem Loslassen lesen kann. Auch am
+    // `halten` selbst: Ein spätes pointerleave (nach dem Klick) räumte sonst die Uhr ab, und der
+    // Name blieb stehen.
+    if (lang.current || halten) uhr.current = window.setTimeout(() => setHalten(false), 1200);
+  };
+  return (
+    <button
+      type="button"
+      className={stil.rundknopf}
+      aria-label={titel}
+      title={titel}
+      data-punkt={punkt ? '' : undefined}
+      data-halten={halten || undefined}
+      onPointerDown={() => {
+        lang.current = false;
+        window.clearTimeout(uhr.current);
+        uhr.current = window.setTimeout(() => {
+          lang.current = true;
+          setHalten(true);
+        }, LANGDRUCK_MS);
+      }}
+      onPointerUp={los}
+      onPointerLeave={los}
+      onPointerCancel={los}
+      // Das Kontextmenü des Browsers (lange gedrückt am Handy) gehört hier nicht hin.
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (lang.current) {
+          lang.current = false;
+          return;
+        }
+        onClick();
+      }}
+    >
+      <AktionSymbol name={name} groesse={27} />
+      <small>{titel}</small>
+    </button>
   );
 }

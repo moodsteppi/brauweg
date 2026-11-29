@@ -56,6 +56,13 @@ export interface BuehnenGebaeude {
   aktiv: boolean;
   /** Spieler-Id; färbt Fahnen und Dächer leicht ein. */
   besitzer: number;
+  /**
+   * Optional: Ware, deren Symbol als Schild über dem Dach schwebt (Werkstätten,
+   * `public/brosiedler/ui/<ware>.webp`). Fehlt sie, trägt das Gebäude kein Schild.
+   */
+  ware?: string;
+  /** Optional: Der Betrieb steht still (Schild rot umrandet). */
+  still?: boolean;
 }
 
 export interface BuehnenSchiff {

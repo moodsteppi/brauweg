@@ -185,14 +185,22 @@ export function WarenSymbol({ ware, groesse, nackt }: { ware: Ware; groesse?: nu
   return <Bildchen quellen={[`/brosiedler/ui/${ware}.webp`]} zeichen={WARENZEICHEN[ware]} name={wareName(ware)} groesse={groesse} nackt={nackt} />;
 }
 
-export function GebaeudeSymbol({ art, groesse }: { art: GebaeudeId; groesse?: number }): React.JSX.Element {
+export function GebaeudeSymbol({ art, groesse, nackt }: { art: GebaeudeId; groesse?: number; nackt?: boolean }): React.JSX.Element {
   const quellen = [`/brosiedler/ui/geb-${art}.webp`];
   if (PROBEBILDER.has(art)) quellen.push(`/brosiedler/probe/geb/${art}.webp`);
-  return <Bildchen quellen={quellen} zeichen={GEBAEUDEZEICHEN[art]} name={gebaeudeName(art)} groesse={groesse} />;
+  return <Bildchen quellen={quellen} zeichen={GEBAEUDEZEICHEN[art]} name={gebaeudeName(art)} groesse={groesse} nackt={nackt} />;
 }
 
+/**
+ * Die Stufen zeigen ihr Haus (seit 29.11.2026): Eigene Stufenbilder gibt es
+ * nicht, und bis dahin standen hier Hut-Emoji neben dem gemalten Set — in der
+ * Kopfleiste, auf jedem Spielstand und in der Haustafel. Das Haus der Stufe
+ * ist das Nächstpassende und im selben Stil.
+ */
+const STUFENHAUS: Record<Stufe, GebaeudeId> = { bauern: 'huette', buerger: 'fachwerkhaus', kaufleute: 'buergerhaus', adel: 'stadtpalais' };
+
 export function StufenSymbol({ stufe, groesse = 20 }: { stufe: Stufe; groesse?: number }): React.JSX.Element {
-  return <Bildchen quellen={[`/brosiedler/ui/stufe-${stufe}.webp`]} zeichen={STUFENZEICHEN[stufe]} name={stufeName(stufe)} groesse={groesse} nackt />;
+  return <Bildchen quellen={[`/brosiedler/ui/geb-${STUFENHAUS[stufe]}.webp`]} zeichen={STUFENZEICHEN[stufe]} name={stufeName(stufe)} groesse={groesse} nackt />;
 }
 
 /**

@@ -56,7 +56,7 @@ export function Kopfleiste({ eigen, onEngpass, talerFehlen }: Props): React.JSX.
       </div>
 
       <div className={stil.plakette} data-platz="bewohner" title={tf('brosiedler.kopf.bewohnerZahl', { n: menge(eigen.bewohnerGesamt), stufe: stufeName(eigen.hoechsteStufe) })}>
-        <StufenSymbol stufe={eigen.hoechsteStufe} groesse={20} />
+        <StufenSymbol stufe={eigen.hoechsteStufe} groesse={26} />
         <b className={stil.bewohnerZahl}>{menge(eigen.bewohnerGesamt)}</b>
       </div>
 

@@ -10,6 +10,9 @@
  * Wolke beleuchtet), mit Farbverlauf von unten dunkel nach oben warm,
  * Unterseiten-Schatten und Blattrauschen im Shader. Nadelbäume sind gezackte
  * Etagen mit dunkler Unterseite. Jeder Baum bekommt eine eigene Höhe.
+ * Im Feinschliff (29.11.2026) hat die volle Detailstufe mehr, kleinere
+ * Büschel aus feineren Kugeln und noch weichere Normalen: In der Nahaufnahme
+ * waren am Umriss der großen Büschel die Facetten noch zu sehen.
  *
  * Waldrand: Am Rand eines Waldes stehen kleine Büsche (Unterholz), und unter
  * jedem Baum liegt ein weicher Bodenschatten (ein Topf flacher Scheiben, ein
@@ -283,19 +286,27 @@ function baumGeometrie(art: Art, lod: number, saat: number): THREE.BufferGeometr
     t.stamm(0.06, 0.035, 0.5, nah ? 6 : 4, stamm, 0.01);
     t.krone(
       nah
-        ? [
-            { x: 0, y: 0.66, z: 0, r: 0.3, sy: 0.92, farbe: '#4e8a32', detail: 1 },
-            { x: 0.18, y: 0.55, z: 0.06, r: 0.2, sy: 0.9, farbe: '#5a9838', detail: 1 },
-            { x: -0.16, y: 0.56, z: -0.08, r: 0.2, sy: 0.9, farbe: '#467f2d', detail: 1 },
-            { x: 0.03, y: 0.88, z: -0.03, r: 0.17, sy: 1, farbe: '#62a03c', detail: 0 },
-            { x: -0.05, y: 0.52, z: 0.18, r: 0.17, sy: 0.9, farbe: '#4e8a32', detail: 0 },
+        ? // Neun kleinere Büschel statt fünf großer (29.11.2026): Die Nahaufnahme zeigte an den großen
+          // Kugeln noch Facetten am Umriss. Kleinere Büschel geben einen weicheren, wolkigen Rand.
+          [
+            { x: 0, y: 0.66, z: 0, r: 0.27, sy: 0.92, farbe: '#4e8a32', detail: 1 },
+            { x: 0.19, y: 0.57, z: 0.07, r: 0.17, sy: 0.9, farbe: '#5a9838', detail: 1 },
+            { x: -0.17, y: 0.57, z: -0.07, r: 0.17, sy: 0.9, farbe: '#467f2d', detail: 1 },
+            { x: 0.05, y: 0.54, z: 0.19, r: 0.16, sy: 0.9, farbe: '#4e8a32', detail: 1 },
+            { x: -0.06, y: 0.55, z: -0.19, r: 0.15, sy: 0.9, farbe: '#528d34', detail: 1 },
+            { x: 0.03, y: 0.88, z: -0.02, r: 0.16, sy: 1, farbe: '#62a03c', detail: 1 },
+            { x: 0.15, y: 0.77, z: -0.1, r: 0.12, sy: 1, farbe: '#5c9a3a', detail: 0 },
+            { x: -0.14, y: 0.78, z: 0.1, r: 0.12, sy: 1, farbe: '#58963a', detail: 0 },
+            { x: -0.2, y: 0.66, z: 0.12, r: 0.11, sy: 0.9, farbe: '#4a8530', detail: 0 },
           ]
         : [
             { x: 0, y: 0.64, z: 0, r: 0.34, sy: 0.95, farbe: '#4e8a32', detail: 0 },
             { x: 0.06, y: 0.86, z: -0.03, r: 0.2, sy: 1, farbe: '#5f9c3a', detail: 0 },
           ],
       z,
-      nah ? 0.12 : 0.08,
+      nah ? 0.06 : 0.08,
+      // Nah weicher: Die Normalen folgen stärker der Kronenmitte, die Büschelkanten verschwinden im Licht.
+      nah ? 0.74 : 0.5,
     );
     return t.geometrie();
   }
@@ -318,13 +329,16 @@ function baumGeometrie(art: Art, lod: number, saat: number): THREE.BufferGeometr
     t.krone(
       nah
         ? [
-            { x: 0, y: 0.8, z: 0, r: 0.2, sy: 1.45, farbe: '#7cae40', detail: 1 },
-            { x: 0.1, y: 0.62, z: 0.06, r: 0.15, sy: 1.3, farbe: '#88b84a', detail: 0 },
-            { x: -0.09, y: 0.68, z: -0.05, r: 0.14, sy: 1.35, farbe: '#72a33a', detail: 0 },
+            { x: 0, y: 0.8, z: 0, r: 0.18, sy: 1.45, farbe: '#7cae40', detail: 1 },
+            { x: 0.1, y: 0.63, z: 0.06, r: 0.13, sy: 1.3, farbe: '#88b84a', detail: 1 },
+            { x: -0.09, y: 0.68, z: -0.05, r: 0.13, sy: 1.35, farbe: '#72a33a', detail: 1 },
+            { x: 0.02, y: 0.98, z: 0.03, r: 0.1, sy: 1.3, farbe: '#86b648', detail: 0 },
+            { x: -0.03, y: 0.6, z: 0.11, r: 0.1, sy: 1.3, farbe: '#78aa3e', detail: 0 },
           ]
         : [{ x: 0, y: 0.76, z: 0, r: 0.24, sy: 1.4, farbe: '#7cae40', detail: 0 }],
       z,
-      0.1,
+      nah ? 0.06 : 0.1,
+      nah ? 0.72 : 0.5,
     );
     return t.geometrie();
   }
@@ -333,14 +347,15 @@ function baumGeometrie(art: Art, lod: number, saat: number): THREE.BufferGeometr
     t.krone(
       nah
         ? [
-            { x: 0, y: 0.13, z: 0, r: 0.2, sy: 0.75, farbe: '#4a8434', detail: 0 },
-            { x: 0.14, y: 0.09, z: 0.06, r: 0.13, sy: 0.8, farbe: '#56923a', detail: 0 },
-            { x: -0.12, y: 0.08, z: -0.07, r: 0.12, sy: 0.8, farbe: '#417a2e', detail: 0 },
+            { x: 0, y: 0.13, z: 0, r: 0.18, sy: 0.75, farbe: '#4a8434', detail: 1 },
+            { x: 0.14, y: 0.09, z: 0.06, r: 0.12, sy: 0.8, farbe: '#56923a', detail: 0 },
+            { x: -0.12, y: 0.08, z: -0.07, r: 0.11, sy: 0.8, farbe: '#417a2e', detail: 0 },
+            { x: -0.02, y: 0.08, z: 0.14, r: 0.11, sy: 0.8, farbe: '#4f8a36', detail: 0 },
           ]
         : [{ x: 0, y: 0.12, z: 0, r: 0.22, sy: 0.75, farbe: '#4a8434', detail: 0 }],
       z,
-      0.14,
-      0.55,
+      nah ? 0.08 : 0.14,
+      nah ? 0.7 : 0.55,
     );
     return t.geometrie();
   }
