@@ -303,6 +303,15 @@ export class StichLoeser {
     return this.suche(-UNENDLICH, UNENDLICH, tiefe, 0);
   }
 
+  /**
+   * Holt Partei 0 ab hier mindestens `schwelle` (bei bestem Spiel beider
+   * Seiten)? Eine Suche mit Nullfenster — viel schneller als der genaue Wert,
+   * und fuer „gewonnen ja/nein" (61 im Skat, 121 im Doppelkopf) reicht das.
+   */
+  mindestens(schwelle: number, tiefe: number): boolean {
+    return this.suche(schwelle - 0.5, schwelle, tiefe, 0) >= schwelle;
+  }
+
   // -------------------------------------------------------------------------
 
   private legeInStich(c: number, ausHand = true): void {
