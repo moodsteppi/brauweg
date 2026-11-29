@@ -64,6 +64,10 @@ export default {
   'game.wuerfelglanz': 'Würfelglanz',
   'game.brobluff': 'Bro Bluff',
   'game.kegeln': 'Pinguin-Kegeln',
+  'spielart.kegeln.kurz.name': 'Kurz',
+  'spielart.kegeln.kurz.text': 'Fünf Durchgänge, genau richtig für eine schnelle Runde.',
+  'spielart.kegeln.klassisch.name': 'Klassisch',
+  'spielart.kegeln.klassisch.text': 'Zehn Durchgänge wie auf der echten Bahn, mit Zusatzwürfen im letzten.',
   'game.dreckbro': 'DreckBro',
   // Mehrkampf ueber mehrere Spiele. Kein Spielmodul, sondern ein Modus -
   // deshalb steht er nicht in der Registrierung. Seit dem 28.11.2026

@@ -11,7 +11,7 @@
  * Das WebAssembly wird beim Laden des Moduls einmal geladen (Top-Level-await):
  * act und botAction sind synchron, die Plattform wartet auf nichts.
  */
-import { snapshotCodec, type GameModule, type PartyStanding, type Spielart } from '@brauweg/game-api';
+import { snapshotCodec, spielartAus, type GameModule, type PartyStanding, type Spielart } from '@brauweg/game-api';
 import { physikLaden, wurfRechnen } from './physik.js';
 import { botWurf, type BotStufe } from './bot.js';
 import { erstellen, rangliste, sichtFuer, verlassen, werfen, type Aktion, type Partie, type Regeln, type Sicht } from './partie.js';
@@ -20,8 +20,9 @@ await physikLaden();
 
 /** Kurz zuerst: Quick-Play nimmt die erste Spielart, und mit Fremden sind fünf Durchgänge angenehmer. */
 export const SPIELARTEN: readonly Spielart[] = [
-  { id: 'kurz', config: { durchgaenge: 5 } },
-  { id: 'klassisch', config: { durchgaenge: 10 } },
+  // `variante` trägt die Kennung (spielartAus): Sonst landeten beide in derselben Suchschlange.
+  spielartAus('kurz', { durchgaenge: 10 }, { durchgaenge: 5 }),
+  spielartAus('klassisch', { durchgaenge: 10 }),
 ];
 const SITZE = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const codec = snapshotCodec<Partie>(1);

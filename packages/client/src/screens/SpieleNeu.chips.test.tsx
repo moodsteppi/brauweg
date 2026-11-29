@@ -93,7 +93,9 @@ describe('Chips im Reiter „Spiele"', () => {
     fireEvent.click(within(leiste).getByRole('tab', { name: 'BroRemote' }));
     expect(screen.getByRole('link', { name: /Bro Building Battle/ })).toHaveAttribute('href', '/broremote?spiel=building');
     expect(screen.getByRole('link', { name: /BroTanks/ })).toHaveAttribute('href', '/broremote?spiel=brotanks');
-    expect(document.querySelectorAll('.hb-spiele-rolle .hb-sk')).toHaveLength(2);
+    // Seit dem 30.11.2026 auch Pinguin-Kegeln (ohne UMFANG, wie staging; siehe SpieleNeu.umfang.test.tsx).
+    expect(screen.getByRole('link', { name: /Pinguin-Kegeln/ })).toHaveAttribute('href', '/broremote?spiel=kegeln');
+    expect(document.querySelectorAll('.hb-spiele-rolle .hb-sk')).toHaveLength(3);
     for (const chip of chips.slice(1)) {
       fireEvent.click(chip);
       expect(document.querySelectorAll('.hb-spiele-rolle .hb-sk').length).toBeGreaterThan(0);
