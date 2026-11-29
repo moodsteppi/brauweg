@@ -2070,10 +2070,11 @@
 }
 :is(.sg, .gg) .sg-unten .sg-spielen {
   position: relative;
-  justify-content: flex-start;
+  /* Der Text steht mittig im freien Feld rechts vom Medaillon, nicht an dessen Rand geklebt
+     (Robin am iPhone, 29.11.2026). Das Medaillon reicht bis 80 px, der Text beginnt danach. */
+  justify-content: center;
   min-height: 72px;
-  /* Platz für das Medaillon, das links über den Goldrand ragt. */
-  padding-left: 58px;
+  padding-left: 72px;
   overflow: visible;
 }
 :is(.sg, .gg) .sg-spielen .sg-medaillon {
@@ -2158,4 +2159,30 @@
      Seite am iPhone über der Leiste, darunter schien der graublaue Seitenhintergrund durch (Robin, 29.11.2026). */
   min-height: 100lvh;
   background-color: #120b06;
+}
+
+/* Das Ende der Liste (Robin, 29.11.2026: „dass man sieht, da läuft es raus“): eine schmale Holzleiste
+   am unteren Rand des sichtbaren Bereichs, darüber ein dunkler Übergang. `100svh` ist die Höhe mit
+   eingeblendeter Browserleiste — so liegt die Leiste über Safaris Leiste statt dahinter. */
+:is(.sg, .gg) .sg-seite::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100svh - 96px - env(safe-area-inset-bottom));
+  height: 96px;
+  z-index: 2;
+  background:
+    url('/start/gruppe/holzleiste.webp') center bottom / 100% 20px no-repeat,
+    linear-gradient(180deg, rgba(14, 8, 3, 0), rgba(14, 8, 3, 0.92) 80%) center top / 100% calc(100% - 14px) no-repeat;
+  pointer-events: none;
+}
+:is(.sg, .gg) .sg-seite .sg-seite-inhalt {
+  /* Bis hinter die Leiste scrollbar, damit die letzte Zeile darüber frei steht. */
+  padding-bottom: calc(96px + 100lvh - 100svh + env(safe-area-inset-bottom));
+}
+:is(.sg, .gg) .sg-seite .sg-seite-szene {
+  /* Der Postbote steht auf der Leiste statt hinter Safaris Leiste zu verschwinden. */
+  bottom: calc(100lvh - 100svh + env(safe-area-inset-bottom) + 12px);
+  padding-bottom: 0;
 }
