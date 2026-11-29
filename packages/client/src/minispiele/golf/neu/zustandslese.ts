@@ -228,3 +228,55 @@ export function zielkreis(
 export function drehkreuzGrad(z: Partiezustand, zone: ZoneDrehkreuz, anteil: number): number {
   return zone.phase + zone.gradJeTakt * (z.takt - 1 + anteil);
 }
+
+/**
+ * Wem man zuschaut (Robin, 29.11.2026: „nach dem Einlochen zusehen").
+ *
+ * Niemandem, solange der eigene Ball noch spielt. Ist er eingelocht (oder
+ * nicht mehr dabei), folgt die Kamera einem Ball, der noch spielt: dem
+ * gewünschten, wenn er das noch tut, sonst dem nächsten Sitz nach dem
+ * eigenen. `null`, wenn alle fertig sind — dann bleibt der Blick am Loch.
+ *
+ * Eine Funktion für Bühne (je Bild, aus dem Kern) und Partie (Anzeige mit
+ * Namen und Wechselknöpfen): Zwei Fassungen zeigten sonst verschiedene Bälle.
+ */
+export function zuschauSitz(
+  dabei: readonly boolean[],
+  eingelocht: readonly boolean[],
+  sitz: number,
+  wunsch: number | null | undefined,
+): number | null {
+  const eigenFertig = !(dabei[sitz] ?? false) || (eingelocht[sitz] ?? false);
+  if (!eigenFertig) return null;
+  const spielt = (s: number): boolean => s !== sitz && (dabei[s] ?? false) && !(eingelocht[s] ?? false);
+  if (wunsch !== null && wunsch !== undefined && spielt(wunsch)) return wunsch;
+  const n = dabei.length;
+  for (let i = 1; i <= n; i += 1) {
+    const s = (sitz + i) % n;
+    if (spielt(s)) return s;
+  }
+  return null;
+}
+
+/** Der nächste (`schritt` 1) oder vorige (−1) Ball, dem man zuschauen kann; `null`, wenn keiner. */
+export function naechsterZuschauSitz(
+  dabei: readonly boolean[],
+  eingelocht: readonly boolean[],
+  sitz: number,
+  jetzt: number,
+  schritt: 1 | -1,
+): number | null {
+  const n = dabei.length;
+  for (let i = 1; i <= n; i += 1) {
+    const s = (((jetzt + i * schritt) % n) + n) % n;
+    if (s !== sitz && (dabei[s] ?? false) && !(eingelocht[s] ?? false)) return s;
+  }
+  return null;
+}
+
+/** Wie viele Bälle außer dem eigenen noch spielen — ab zwei lohnt ein Wechselknopf. */
+export function zuschaubare(dabei: readonly boolean[], eingelocht: readonly boolean[], sitz: number): number {
+  let n = 0;
+  for (let s = 0; s < dabei.length; s += 1) if (s !== sitz && dabei[s] && !eingelocht[s]) n += 1;
+  return n;
+}

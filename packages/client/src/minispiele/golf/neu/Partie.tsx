@@ -49,6 +49,7 @@ import { Regelblatt } from './Regelblatt';
 import { Scorekarte } from './Scorekarte';
 import { Tischquelle } from './tischquelle';
 import { Zielflaeche, useUebersichtHalten } from './Zielflaeche';
+import { naechsterZuschauSitz, zuschaubare, zuschauSitz } from './zustandslese';
 
 const Buehnenrahmen = lazy(() => import('./Buehnenrahmen'));
 
@@ -133,6 +134,8 @@ export function Partie({
   }, []);
   /** Das nächste Ziehen zielt die Fähigkeit statt eines Schlags. */
   const [zielt, setZielt] = useState(false);
+  /** Wem man nach dem Einlochen zuschauen möchte; die Bühne liest es aus `ziel`. */
+  const [zuschauWunsch, setZuschauWunsch] = useState<number | null>(null);
   const zieltRef = useRef(false);
   const stelleZielen = useCallback((an: boolean): void => {
     zieltRef.current = an;
@@ -211,6 +214,22 @@ export function Partie({
   const uebersicht = useUebersichtHalten(ziel);
 
   const namen = useMemo(() => sitzNamen(sitze, Math.max(farben.length, anzeige.schlaege.length)), [sitze, farben.length, anzeige.schlaege.length]);
+
+  // Zuschauen nach dem Einlochen: dieselbe Regel wie in der Bühne (zuschauSitz).
+  const zuschau = eigenerSitz >= 0 ? zuschauSitz(anzeige.dabei, anzeige.eingelocht, eigenerSitz, zuschauWunsch) : null;
+  const mehrereZuschaubar = eigenerSitz >= 0 && zuschaubare(anzeige.dabei, anzeige.eingelocht, eigenerSitz) > 1;
+  const wechsleZuschau = (schritt: 1 | -1): void => {
+    if (zuschau === null) return;
+    const neu = naechsterZuschauSitz(anzeige.dabei, anzeige.eingelocht, eigenerSitz, zuschau, schritt);
+    if (neu === null) return;
+    ziel.current.zuschauWunsch = neu;
+    setZuschauWunsch(neu);
+  };
+  // Neues Loch: wieder dem nächsten Sitz zuschauen, nicht dem Wunsch von vorhin.
+  useEffect(() => {
+    ziel.current.zuschauWunsch = null;
+    setZuschauWunsch(null);
+  }, [anzeige.loch]);
 
   const darf = useCallback((): boolean => {
     if (quelle === null || eigenerSitz < 0) return false;
@@ -345,6 +364,32 @@ export function Partie({
       </div>
 
       <Kraftanzeige kraft={kraft} zieht={zieht} />
+
+      {zuschau !== null && !anzeige.pause && (
+        <div className={stil.zuschauen} data-golf-zuschauen="" role="status">
+          {mehrereZuschaubar && (
+            <button
+              type="button"
+              className={stil.zuschauKnopf}
+              aria-label={t('golf.neu.zuschauen.vorher')}
+              onClick={() => wechsleZuschau(-1)}
+            >
+              ‹
+            </button>
+          )}
+          <span>{tf('golf.neu.zuschauen.text', { name: namen[zuschau] ?? '' })}</span>
+          {mehrereZuschaubar && (
+            <button
+              type="button"
+              className={stil.zuschauKnopf}
+              aria-label={t('golf.neu.zuschauen.weiter')}
+              onClick={() => wechsleZuschau(1)}
+            >
+              ›
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Die Zielhilfe steht mittig über der Fußleiste; zeigt der Fähigkeitsknopf
           seine Texte, wächst er von rechts genau dorthin und würde verdeckt. */}

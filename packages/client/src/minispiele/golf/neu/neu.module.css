@@ -151,6 +151,34 @@
   opacity: 1;
 }
 
+/* Volle Kraft: „MAX" in Gold, das Rohr glüht und pulsiert. */
+.kraftzahl[data-max='ja'] {
+  color: #ffd75e;
+  animation: kraftMax 0.6s ease-in-out infinite alternate;
+}
+
+.kraft[data-max='ja'] {
+  border-color: #ffd75e;
+  box-shadow: 0 0 0 2px #5b3d17, 0 0 14px #ffcf4d, 0 3px 8px #0007;
+  animation: kraftMax 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes kraftMax {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kraftzahl[data-max='ja'],
+  .kraft[data-max='ja'] {
+    animation: none;
+  }
+}
+
 .hinweis {
   position: absolute;
   left: 50%;
@@ -169,6 +197,39 @@
 
 .hinweis[data-an='nein'] {
   opacity: 0;
+}
+
+/* Nach dem Einlochen: wem man zuschaut, mit Wechselknöpfen. Über der Fußleiste wie die Zielhilfe. */
+.zuschauen {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: #1c120acc;
+  border: 1px solid #c79a55;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.zuschauen > span {
+  padding: 0 6px;
+}
+
+.zuschauKnopf {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #c79a55;
+  background: #3a2614;
+  color: #fff4dc;
+  font: 800 20px/1 system-ui, sans-serif;
+  cursor: pointer;
 }
 
 .unten {

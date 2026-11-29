@@ -5,9 +5,11 @@ PR #451) und will den Rest als **einen großen Pull Request** wie bei
 Tafelrunde. Was entschieden ist, steht in `docs/GOLF-NEU-PLAN.md`; dieses
 Blatt sagt, wie es gebaut wird und wer welche Dateien anfasst.
 
-**Golf geht nicht in den nächsten Release.** Ohne den Schalter `?golf=neu`
-bleibt alles, wie es ist: dieselben Bildschirme, dieselben 60 Bahnen,
-dieselbe Physik. Das ist die wichtigste Abnahmebedingung für jedes Paket.
+**Seit dem 29.11.2026 ist Golf neu das normale Golf** (Robin nach dem Test
+auf staging). Das alte Golf bleibt über `?golf=alt` erreichbar und rechnet
+unverändert: dieselben Bildschirme, dieselben 60 Bahnen, dieselbe Physik.
+Das war die Abnahmebedingung jedes Pakets und gilt weiter, solange es das
+alte Golf gibt.
 
 ---
 
@@ -50,9 +52,12 @@ dieselbe Physik. Das ist die wichtigste Abnahmebedingung für jedes Paket.
 
 ## 3. Der Schalter
 
-`?golf=neu` schaltet ein, `?golf=alt` aus, gemerkt in `localStorage` (wie
-`?tafelrunde=neu`, siehe Git-Verlauf von `screens/Tafelrunde*.tsx`). Standard
-ist **alt**.
+`?golf=alt` schaltet aufs alte Golf, `?golf=neu` zurück, gemerkt in
+`localStorage` (wie `?tafelrunde=neu`, siehe Git-Verlauf von
+`screens/Tafelrunde*.tsx`). Standard ist seit dem 29.11.2026 **neu**; bis
+dahin war es alt. Damit das globale Quick-Play ebenfalls am neuen Tisch
+landet, stehen die neuen Kurse in `SPIELARTEN` vorn (der Server nimmt die
+erste Spielart als Vorgabe).
 
 - Mit Schalter öffnet Golf den neuen Bildschirm `screens/GolfNeu.tsx` und
   zeigt im Einstieg die drei neuen Kurse.

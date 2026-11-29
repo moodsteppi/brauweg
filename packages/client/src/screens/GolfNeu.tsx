@@ -421,6 +421,7 @@ export function GolfNeu({
         farben={farben}
         laeuftWeiter={abschluss === null}
         onSchliessen={() => setReplay(null)}
+        katalog={GOLF_NEU_KARTEN}
       />
     );
 
