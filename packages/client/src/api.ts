@@ -506,7 +506,7 @@ export interface Kauftruhe {
  * `wert` ist die Kennung ohne Praefix — so heisst sie in den Themen-
  * Einstellungen. `id` traegt das Praefix und ist die Kennung fuer den Kauf.
  */
-export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket';
+export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'lobbyemote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket';
 
 export interface RegalWare {
   id: string;
@@ -1618,8 +1618,9 @@ export interface GruppenSicht {
 
 export interface GruppenAbruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string }; groesse: number; modus: string }[];
-  readonly freunde: readonly { id: string; name: string; online: boolean; inGruppe: boolean; gruppengroesse: number; mitMir: boolean }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: string }[];
+  /** `skin`: der getragene Skin (`skin-<figur>`) oder null — dieselben Pinguine wie auf der Bühne. */
+  readonly freunde: readonly { id: string; name: string; online: boolean; inGruppe: boolean; gruppengroesse: number; mitMir: boolean; skin: string | null }[];
 }
 
 /**

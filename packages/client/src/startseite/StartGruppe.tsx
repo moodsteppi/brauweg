@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { api, gruppeApi, spielartenApi, type Me } from '../api';
+import { api, ApiError, gruppeApi, spielartenApi, type Me } from '../api';
+import { t } from '../i18n';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer, RahmenEcken } from '../screens/StartNeu';
@@ -22,8 +23,10 @@ import './startgruppe.css';
  * Gruppe führt (Krone), drückt „Spielen“, wählt den Modus, und alle spielen
  * zusammen — danach bleibt die Gruppe für das nächste Spiel zusammen.
  *
- * Allein steht der Pinguin groß in der Mitte mit zwei „+“-Plätzen und darunter
- * die Leiste „Freunde online“. Ab dem ersten Beitritt stehen alle
+ * Allein steht der Pinguin groß in der Mitte, daneben nur zwei schlichte „+“
+ * (Robin, 29.11.2026: kein Schild „Gruppe“, kein Rahmen ums Plus, keine
+ * Leiste „Freunde online“ — die Freunde hat das Freundesmenü oben rechts).
+ * Ab dem ersten Beitritt stehen alle
  * nebeneinander, ab fünf in zwei Reihen und kleiner (`plaetzeFuer`).
  *
  * **Alles mit Freunden ist hier nachgestellt** (lobby.ts): Einladen,
@@ -63,6 +66,16 @@ export function Pfeil(): React.JSX.Element {
       strokeLinejoin="round"
     >
       <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
+/** Die Lupe im Suchfeld — gezeichnet, damit sie nicht vom Emoji-Satz des Geräts abhängt. */
+function Lupe(): React.JSX.Element {
+  return (
+    <svg className="sg-lupe" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.6" />
+      <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -166,7 +179,7 @@ export function StartGruppe({
     ? (echt.abruf?.freunde ?? []).map((f) => ({
         id: f.id,
         name: f.name,
-        figur: 'basis' as Figur,
+        figur: figurVonSkin(f.skin),
         stufe: 0,
         status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
         zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe ${f.gruppengroesse}/${GRUPPE_MAX}` : 'Online · im Hub') : 'Offline',
@@ -412,7 +425,6 @@ export function StartGruppe({
     melde('Du bist wieder allein');
   };
 
-  const online = freundeListe.filter((f) => f.status !== 'offline' && !mitglieder.some((m) => m.id === f.id));
   const { aufgaben, truhen } = me.bereit;
 
   const suchBalken =
@@ -492,23 +504,7 @@ export function StartGruppe({
         onIch={() => setBlatt('emote')}
       />
 
-      {allein ? (
-        <section className="sg-leiste" aria-label="Freunde online">
-          <div className="sg-leiste-reihe">
-            {online.length === 0 && istEcht && <span className="sg-leise sg-leer">Gerade ist niemand online — lad per Link ein</span>}
-            {online.slice(0, 5).map((f) => (
-              <button key={f.id} type="button" className="sg-kopf" onClick={() => lade(f)} data-eingeladen={eingeladen.has(f.id) || undefined}>
-                <img src={portraitVon(f.figur)} alt="" />
-                <i className="sg-punkt" data-status={f.status} />
-                <span>{eingeladen.has(f.id) ? 'Eingeladen' : f.name}</span>
-              </button>
-            ))}
-          </div>
-          <button type="button" className="sg-alle" onClick={() => setBlatt('freunde')}>
-            Mehr ›
-          </button>
-        </section>
-      ) : (
+      {!allein && (
         <div className="sg-status">
           <span>
             Gruppe {mitglieder.length}/{GRUPPE_MAX}
@@ -575,7 +571,7 @@ export function StartGruppe({
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label="Einladung">
-          <img src={portraitVon('basis')} alt="" />
+          <img src={portraitVon(figurVonSkin(echteEinladung.von.skin))} alt="" />
           <div>
             <strong>{echteEinladung.von.name} lädt dich in die Gruppe ein</strong>
             <small>
@@ -679,7 +675,7 @@ export function StartGruppe({
           onZu={() => setBlatt(null)}
         />
       )}
-      {blatt === 'emote' && <EmoteRad figur={eigene} onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
+      {blatt === 'emote' && <EmoteRad figur={eigene} echt={istEcht} onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
       {blatt === 'freunde' && (
         <FreundeSeite
           freunde={freundeListe}
@@ -691,6 +687,7 @@ export function StartGruppe({
             setBlatt(null);
             setEinladung(f);
           }}
+          onLink={() => setBlatt('einladen')}
           onZu={() => setBlatt(null)}
         />
       )}
@@ -841,11 +838,11 @@ function Buehne({
 
   return (
     <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={`Gruppe ${gruppe.length} von ${GRUPPE_MAX}`}>
-      <div className="sg-buehne-schild">{allein ? 'Gruppe' : `Gruppe ${gruppe.length}/${GRUPPE_MAX}`}</div>
+      {!allein && <div className="sg-buehne-schild">{`Gruppe ${gruppe.length}/${GRUPPE_MAX}`}</div>}
       {allein && (
         <>
-          <PlusPlatz x={0.16} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
-          <PlusPlatz x={0.84} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
+          <PlusPlatz x={0.15} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
+          <PlusPlatz x={0.85} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
         </>
       )}
       {sortiert.map(({ m, p }) => (
@@ -894,9 +891,8 @@ function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe
       onClick={onClick}
       aria-label="Freund einladen"
     >
-      <span className="sg-plus-umriss">
-        <b>+</b>
-      </span>
+      {/* Nur das gemalte Plus und ein kleines Schild — Robin: ein Rahmen drumherum zieht den Blick vom eigenen Pinguin weg. */}
+      <img className="sg-plus-bild" src="/start/gruppe/plus.webp" alt="" />
       <span className="sg-name">Einladen</span>
     </button>
   );
@@ -1087,22 +1083,27 @@ function EinladenBlatt({
             if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
           }}
         >
-          <input
-            className="sg-suche"
-            placeholder="Code von jemand anderem"
-            value={codeEingabe}
-            maxLength={8}
-            autoCapitalize="characters"
-            onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
-          />
+          <label className="sg-suchfeld sg-code-feld">
+            <input
+              placeholder="Code eingeben"
+              aria-label="Code von jemand anderem"
+              value={codeEingabe}
+              maxLength={8}
+              autoCapitalize="characters"
+              onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+            />
+          </label>
           <button type="submit" className="sg-gold" disabled={codeEingabe.trim().length < 3}>
             Beitreten
           </button>
         </form>
       </div>
-      <input className="sg-suche" placeholder="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+      <label className="sg-suchfeld">
+        <Lupe />
+        <input placeholder="Freund suchen" aria-label="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+      </label>
       <h3 className="sg-trenner">Online</h3>
-      {online.length === 0 && <p className="sg-leise">Gerade ist keiner deiner Freunde online.</p>}
+      {online.length === 0 && <p className="sg-zettel">Gerade ist keiner deiner Freunde online.</p>}
       {online.map((f) => (
         <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
       ))}
@@ -1116,17 +1117,59 @@ function EinladenBlatt({
 
 function EmoteRad({
   figur,
+  echt,
   onEmote,
   onShop,
   onZu,
 }: {
   /** Der eigene Pinguin — das Rad zeigt jedes Emote an ihm. */
   figur: Figur;
+  /** Echt: Besitz und Kauf gehen an den Server (Katalog `lobbyemote`); Probe: nur ansehen. */
+  echt: boolean;
   onEmote: (e: Emote) => void;
   onShop: () => void;
   onZu: () => void;
 }): React.JSX.Element {
-  const [gesperrt, setGesperrt] = useState<string | null>(null);
+  const [gesperrt, setGesperrt] = useState<(typeof EMOTES)[number] | null>(null);
+  const [besessen, setBesessen] = useState<ReadonlySet<string>>(new Set());
+  const [kauft, setKauft] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  // Eine Kaufantwort nach dem Schließen spielt kein Emote mehr ab (codex: sonst flöge der Schneeball später ungefragt).
+  const offen = useRef(true);
+  useEffect(
+    () => () => {
+      offen.current = false;
+    },
+    [],
+  );
+  // Welche Kauf-Emotes schon gehören: einmal beim Öffnen, nicht im Takt — das Rad ist selten offen.
+  useEffect(() => {
+    if (!echt) return;
+    let lebt = true;
+    api
+      .shop()
+      .then((laden) => lebt && setBesessen(new Set(laden.tischware.filter((w) => w.art === 'lobbyemote' && w.besessen).map((w) => w.wert))))
+      .catch(() => undefined);
+    return () => {
+      lebt = false;
+    };
+  }, [echt]);
+  const kaufen = (e: (typeof EMOTES)[number]): void => {
+    setKauft(true);
+    setFehler(null);
+    api
+      .buyItem(`lobbyemote-${e.emote}`, 'gems')
+      .then(() => {
+        if (!offen.current) return;
+        setBesessen((alt) => new Set(alt).add(e.emote));
+        setGesperrt(null);
+        onEmote(e.emote);
+      })
+      .catch((f: unknown) => offen.current && setFehler(f instanceof ApiError ? t(f.messageKey) : 'Das hat nicht geklappt.'))
+      .finally(() => offen.current && setKauft(false));
+  };
+  // Kommt der Besitz erst nach dem Antippen an, ist das Schild „Kaufen“ hinfällig.
+  const kaufSchild = gesperrt && !besessen.has(gesperrt.emote) ? gesperrt : null;
   return (
     <Ueberlage>
       <div className="sg-schleier sg-rad-schleier" onClick={onZu} role="presentation">
@@ -1134,18 +1177,19 @@ function EmoteRad({
           {EMOTES.map((e, i) => {
             // Acht gemalte Felder (emote-rad.webp), das erste beginnt oben rechts von der Trennlinie.
             const winkel = -90 + 22.5 + i * 45;
+            const zu = e.preis !== undefined && !besessen.has(e.emote);
             return (
               <button
                 key={e.emote}
                 type="button"
                 className="sg-rad-feld"
-                data-preis={e.preis !== undefined || undefined}
+                data-preis={zu || undefined}
                 style={{ ['--w' as string]: `${winkel}deg` }}
-                onClick={() => (e.preis !== undefined ? setGesperrt(e.name) : onEmote(e.emote))}
+                onClick={() => (zu ? setGesperrt(e) : onEmote(e.emote))}
               >
                 <LobbyFigur figur={figur} emote={e.emote} hoehe="54px" standbild={0.45} />
                 <span>{e.name}</span>
-                {e.preis !== undefined && (
+                {zu && (
                   <em>
                     <img src="/hub/symbol-edelstein.webp" alt="" /> {e.preis}
                   </em>
@@ -1160,10 +1204,23 @@ function EmoteRad({
           <div className="sg-rad-mitte">Emote</div>
         </div>
         <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>
-          {gesperrt && <p className="sg-rad-hinweis">{gesperrt} gibt es im Shop — in der Probe noch nicht kaufbar.</p>}
-          <button type="button" className="sg-gold" onClick={onShop}>
-            Mehr Emotes im Shop
-          </button>
+          {kaufSchild ? (
+            <div className="sg-zettel sg-rad-kauf">
+              <strong>{kaufSchild.name}</strong>
+              {fehler && <span>{fehler}</span>}
+              {echt ? (
+                <button type="button" className="sg-gold sg-klein" disabled={kauft} onClick={() => kaufen(kaufSchild)}>
+                  {kauft ? 'Kauft …' : 'Kaufen'} <img src="/hub/symbol-edelstein.webp" alt="" /> {kaufSchild.preis}
+                </button>
+              ) : (
+                <span>In der Probe nicht kaufbar.</span>
+              )}
+            </div>
+          ) : (
+            <button type="button" className="sg-gold" onClick={onShop}>
+              Mehr Emotes im Shop
+            </button>
+          )}
         </div>
       </div>
     </Ueberlage>
@@ -1177,9 +1234,12 @@ function FreundeSeite({
   eingeladen,
   onLaden,
   onBeitreten,
+  onLink,
   onZu,
 }: {
   freunde: readonly Freund[];
+  /** Zum Blatt „Einladen“ mit Link und Code — für alle, die (noch) keine Freunde sind. */
+  onLink: () => void;
   /** Echt: Anfragen und Suche gehen an den Server; Probe: Beispiele. */
   echt: boolean;
   inGruppe: ReadonlySet<string>;
@@ -1259,7 +1319,8 @@ function FreundeSeite({
   const alsFreund = (p: { id: string; displayName: string }, zeile: string): Freund => ({
     id: p.id,
     name: p.displayName,
-    figur: 'basis',
+    // Wer schon Freund ist, steht mit seinem Skin da; Fremde zeigen den Start-Pinguin (die Suche liefert keinen Skin).
+    figur: freunde.find((f) => f.id === p.id)?.figur ?? 'basis',
     stufe: 0,
     status: 'hub',
     zeile,
@@ -1285,11 +1346,27 @@ function FreundeSeite({
             Hinzufügen
           </button>
         </div>
+        {/* Robin, 29.11.2026: keine leeren Flächen — wie im Entwurf füllen Banner, gemalte Zeilen und der Postbote unten die Seite, auch wenn sie leer ist. */}
         <div className="sg-seite-inhalt">
-          {hinweis && <p className="sg-leise sg-hinweis">{hinweis}</p>}
+          {hinweis && <p className="sg-zettel">{hinweis}</p>}
           {reiter === 'freunde' && (
             <>
-              {sortiert.length === 0 && <p className="sg-leise">Noch keine Freunde — unter „Hinzufügen“ findest du sie über ihren Namen.</p>}
+              <button type="button" className="sg-banner" onClick={onLink}>
+                <span>
+                  <strong>Freunde einladen</strong>
+                  <small>Per Link, auch ohne Freundschaft</small>
+                </span>
+                <b className="sg-gold sg-klein">Teilen</b>
+              </button>
+              {sortiert.length === 0 && (
+                <div className="sg-zettel">
+                  <strong>Noch keine Freunde</strong>
+                  <span>Such sie über ihren Namen und schick eine Anfrage.</span>
+                  <button type="button" className="sg-gold sg-klein" onClick={() => setReiter('neu')}>
+                    Freunde finden
+                  </button>
+                </div>
+              )}
               {sortiert.map((f) => (
                 <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
               ))}
@@ -1297,7 +1374,12 @@ function FreundeSeite({
           )}
           {reiter === 'anfragen' && (
             <>
-              {anfragen.length === 0 && <p className="sg-leise">Keine offenen Anfragen.</p>}
+              {anfragen.length === 0 && (
+                <div className="sg-zettel">
+                  <strong>Keine offenen Anfragen</strong>
+                  <span>Hier landet, wer dein Freund sein möchte.</span>
+                </div>
+              )}
               {anfragen.map((p) => (
                 <FreundZeile
                   key={p.id}
@@ -1334,9 +1416,12 @@ function FreundeSeite({
           )}
           {reiter === 'neu' && (
             <div className="sg-neu">
-              <input className="sg-suche" placeholder="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
-              {!echt && <p className="sg-leise">In der Probe gibt es keine echte Suche.</p>}
-              {treffer?.length === 0 && <p className="sg-leise">Niemand mit diesem Namen gefunden.</p>}
+              <label className="sg-suchfeld">
+                <Lupe />
+                <input placeholder="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} aria-label="Name suchen" />
+              </label>
+              {!echt && <p className="sg-zettel">In der Probe gibt es keine echte Suche.</p>}
+              {treffer?.length === 0 && <p className="sg-zettel">Niemand mit diesem Namen gefunden.</p>}
               {treffer?.map((p) => (
                 <FreundZeile
                   key={p.id}
@@ -1363,11 +1448,17 @@ function FreundeSeite({
                   }
                 />
               ))}
-              <p className="sg-leise">Für alle anderen: In der Gruppe „Link teilen“ — wer ihn öffnet, ist dabei, auch ohne Freundschaft.</p>
+              <button type="button" className="sg-banner" onClick={onLink}>
+                <span>
+                  <strong>Nicht gefunden?</strong>
+                  <small>Schick einen Link, wer ihn öffnet, ist dabei</small>
+                </span>
+                <b className="sg-gold sg-klein">Teilen</b>
+              </button>
             </div>
           )}
-          <img className="sg-seite-bild" src={portraitVon('tom')} alt="" />
         </div>
+        <img className="sg-seite-szene" src="/start/gruppe/postbote.webp" alt="" />
       </div>
     </Ueberlage>
   );

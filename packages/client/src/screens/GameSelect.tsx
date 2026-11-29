@@ -1684,6 +1684,17 @@ function Shop({
         onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
       />
 
+      {/* Die Emotes des eigenen Pinguins auf der Startseite — gekauft wird auch direkt im Emote-Rad. */}
+      <WareRegal
+        titel={t('laden.lobbyemotes.titel')}
+        zusatz={t('laden.lobbyemotes.zusatz')}
+        waren={ware('lobbyemote')}
+        bild={(w) => `/start/gruppe/emotes/${w.wert}.webp`}
+        name={(w) => t(w.nameKey)}
+        kauft={kauft}
+        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
+      />
+
       <WareRegal
         titel={t('laden.zurufe.titel')}
         zusatz={t('laden.zurufe.zusatz')}
