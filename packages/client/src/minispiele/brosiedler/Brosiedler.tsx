@@ -19,6 +19,7 @@ import '@fontsource-variable/nunito';
 import { useCallback, useEffect, useState } from 'react';
 
 import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { useSprache } from '../../i18n/useSprache';
 import { laden, nachrechnen, neuesSpiel, sichtFuer, speichern, STUFEN, type Einstellungen as KernEinstellungen } from './kern';
 import { Spielbildschirm, type SpielStart } from './oberflaeche/Spielbildschirm';
@@ -69,6 +70,33 @@ export function Brosiedler({
   }, []);
 
   const neuLesen = useCallback(() => setPlaetze(lesePlaetze()), []);
+
+  // Beispielstand zum Testen (Robin, 29.11.2026: „ein Spielstand, der etwas weiter ist“): Mit
+  // `?siedlerdemo` in der Adresse kommt eine Siedlung nach vier Spielstunden in den ersten freien
+  // Platz, sonst in den letzten. Erzeugt von kern/demostand.test.ts — ein Bot hat sie gespielt.
+  const [demoMeldung, setDemoMeldung] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has('siedlerdemo')) return;
+    q.delete('siedlerdemo');
+    // Sofort aus der Adresse: Ein Neuladen legte den Stand sonst ein zweites Mal ab.
+    const rest = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    // Kein Abbruch beim Aufräumen: StrictMode räumt den ersten Lauf sofort ab, und der zweite sieht
+    // den Parameter nicht mehr — abgebrochen käme der Stand nie an.
+    void fetch('/brosiedler/demo/stand.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { kopf: { name: string; takt: number; bewohner: number; stufe: number; saat: number }; text: string }) => {
+        laden(d.text); // Nur prüfen: Ein kaputter Stand kommt gar nicht erst in einen Platz.
+        const liste = lesePlaetze();
+        const frei = freierPlatz(liste);
+        const platz = frei >= 0 ? frei : liste.length - 1;
+        const ok = speichere(platz, d.text, { ...d.kopf, gespeichert: Date.now() });
+        neuLesen();
+        setDemoMeldung(ok ? tf('brosiedler.demo.gelegt', { n: platz + 1 }) : t('brosiedler.speichern.fehler'));
+      })
+      .catch(() => setDemoMeldung(t('brosiedler.lade.fehler')));
+  }, [neuLesen]);
 
   // CLAUDE.md: Nach dem Aufbau einmal `resize` feuern, sonst bleibt eine Leinwand beim ersten Öffnen leer.
   useEffect(() => {
@@ -169,6 +197,7 @@ export function Brosiedler({
             onZurueck={onSchliessen}
           />
           {schirm.fehler && <div className={stil.meldungen}><div className={stil.meldung} data-ton="schlecht">{schirm.fehler}</div></div>}
+          {!schirm.fehler && demoMeldung && <div className={stil.meldungen}><div className={stil.meldung}>{demoMeldung}</div></div>}
         </>
       )}
       {schirm.art === 'neu' && (
