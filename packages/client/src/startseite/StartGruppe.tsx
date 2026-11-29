@@ -1053,12 +1053,21 @@ function ModusBlatt({
   );
 }
 
-function FreundZeile({ f, rechts }: { f: Freund; rechts: React.ReactNode }): React.JSX.Element {
+function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode; marke?: 'freund' | 'clan' }): React.JSX.Element {
   return (
     <div className="sg-freund" data-status={f.status}>
       <span className="sg-freund-bild">
         <img src={portraitVon(f.figur)} alt="" />
         <i className="sg-punkt" data-status={f.status} />
+        {/* Woher man jemanden kennt — als kleine Marke am Bild statt als eigene Überschrift (Robin, 29.11.2026). */}
+        {marke && (
+          <img
+            className="sg-marke"
+            src={marke === 'clan' ? '/hub/tab-clan.webp' : '/hub/icon-freunde.webp'}
+            alt={marke === 'clan' ? 'Clan' : 'Freund'}
+            title={marke === 'clan' ? 'Aus deinem Clan' : 'Freund'}
+          />
+        )}
       </span>
       <span className="sg-freund-text">
         <strong>
@@ -1095,13 +1104,17 @@ function EinladenBlatt({
   onCode: (code: string) => void;
   onZu: () => void;
 }): React.JSX.Element {
-  const [suche, setSuche] = useState('');
   const [codeEingabe, setCodeEingabe] = useState('');
-  const passt = (f: Freund): boolean => f.name.toLowerCase().includes(suche.trim().toLowerCase());
-  const treffer = freunde.filter(passt);
-  const online = treffer.filter((f) => f.status !== 'offline');
-  const offline = treffer.filter((f) => f.status === 'offline');
-  const clanTreffer = (clan?.mitglieder ?? []).filter(passt).sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
+  // EINE Liste statt Abschnitten (Robin, 29.11.2026): Freunde online, Clan online, Freunde offline,
+  // Clan offline. Woher man jemanden kennt, zeigt die Marke am Bild.
+  const an = (f: Freund): boolean => f.status !== 'offline';
+  const clanLeute = clan?.mitglieder ?? [];
+  const liste: { f: Freund; marke: 'freund' | 'clan' }[] = [
+    ...freunde.filter(an).map((f) => ({ f, marke: 'freund' as const })),
+    ...clanLeute.filter(an).map((f) => ({ f, marke: 'clan' as const })),
+    ...freunde.filter((f) => !an(f)).map((f) => ({ f, marke: 'freund' as const })),
+    ...clanLeute.filter((f) => !an(f)).map((f) => ({ f, marke: 'clan' as const })),
+  ];
   const knopf = (f: Freund): React.ReactNode =>
     eingeladen.has(f.id) ? (
       <span className="sg-eingeladen">Eingeladen ✓</span>
@@ -1112,8 +1125,6 @@ function EinladenBlatt({
         Einladen
       </button>
     );
-  // Eine ganze Seite im Stil der Freundesseite statt eines Blatts über dem Homescreen
-  // (Robin, 29.11.2026: „Teilen führt wieder in den alten Screen“).
   return (
     <Ueberlage>
       <div className="sg-seite" role="dialog" aria-label="In Gruppe einladen">
@@ -1125,15 +1136,11 @@ function EinladenBlatt({
         </header>
         <div className="sg-seite-inhalt">
           {voll && <p className="sg-zettel">Die Gruppe ist voll ({GRUPPE_MAX}).</p>}
-          {/* Wer (noch) kein Freund ist, kommt über Link oder Code in die Gruppe —
-              das ersetzt den alten Tisch-Code (Robin: „nicht alle, mit denen ich
-              spielen will, sind gleich Freunde“). */}
-          {/* Ein Banner mit beiden Wegen (Link und Code) und darunter das Code-Feld in voller Breite —
-              drei Dinge in einer Zeile schnitten „Code eingeben“ ab (Robin auf staging, 29.11.2026). */}
+          {/* Wie auf der Freundesseite: ein Banner für Link und Code (für alle, die keine Freunde sind). */}
           <div className="sg-banner">
             <span>
-              <strong>Link teilen</strong>
-              <small>Wer ihn öffnet, ist dabei, auch ohne Freundschaft</small>
+              <strong>Freunde einladen</strong>
+              <small>Per Link oder Code, auch ohne Freundschaft</small>
             </span>
             <span className="sg-banner-knoepfe">
               <button type="button" className="sg-gold sg-klein" onClick={() => onTeilen(false)}>
@@ -1144,8 +1151,17 @@ function EinladenBlatt({
               </button>
             </span>
           </div>
+          {liste.length === 0 && (
+            <p className="sg-zettel">
+              {clan ? 'Noch keine Freunde und sonst niemand im Clan — teil einfach den Link.' : 'Noch keine Freunde — teil einfach den Link.'}
+            </p>
+          )}
+          {liste.map(({ f, marke }) => (
+            <FreundZeile key={`${marke}-${f.id}`} f={f} marke={clan ? marke : undefined} rechts={knopf(f)} />
+          ))}
+          {/* Selten gebraucht: Wer einen Code bekommen hat, tippt ihn ganz unten ein. */}
           <form
-            className="sg-code-eingabe"
+            className="sg-code-eingabe sg-code-unten"
             onSubmit={(e) => {
               e.preventDefault();
               if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
@@ -1165,31 +1181,6 @@ function EinladenBlatt({
               Beitreten
             </button>
           </form>
-          <label className="sg-suchfeld">
-            <Lupe />
-            <input placeholder="Name suchen" aria-label="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
-          </label>
-          <h3 className="sg-trenner">Freunde online</h3>
-          {online.length === 0 && <p className="sg-zettel">Gerade ist keiner deiner Freunde online.</p>}
-          {online.map((f) => (
-            <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
-          ))}
-          {clan && (
-            <>
-              <h3 className="sg-trenner sg-trenner-clan">
-                <img src="/hub/tab-clan.webp" alt="" />
-                Clan {clan.name}
-              </h3>
-              {clanTreffer.length === 0 && <p className="sg-zettel">Im Clan ist sonst gerade niemand, den du einladen kannst.</p>}
-              {clanTreffer.map((f) => (
-                <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
-              ))}
-            </>
-          )}
-          {offline.length > 0 && <h3 className="sg-trenner">Freunde offline</h3>}
-          {offline.map((f) => (
-            <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
-          ))}
         </div>
         <img className="sg-seite-szene" src="/start/gruppe/postbote.webp" alt="" />
       </div>
