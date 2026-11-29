@@ -106,12 +106,12 @@ export function beispielAbschluss(anzahl = 4): Abschlussdaten {
   return { ergebnis, gesamt, platz, par: [2, 3, 3, 4, 3, 3] };
 }
 
-/** Die drei neuen Kurse als Spielarten, wie das Modul sie liefern wird. */
-export const BEISPIEL_SPIELARTEN: readonly Spielart[] = [
-  { id: 'burghof', config: { kurs: 'burghof', variante: 'burghof', bahnsatz: 'neu' }, runden: 6 },
-  { id: 'piratenbucht', config: { kurs: 'piratenbucht', variante: 'piratenbucht', bahnsatz: 'neu' }, runden: 6 },
-  { id: 'eisberg', config: { kurs: 'eisberg', variante: 'eisberg', bahnsatz: 'neu' }, runden: 6 },
-];
+/** Die drei neuen Kurse als Spielarten, wie das Modul sie liefert (docs/GOLF-NEU-UMSETZUNG.md, 6.7). */
+export const BEISPIEL_SPIELARTEN: readonly Spielart[] = (['burghof', 'piratenbucht', 'eisberg'] as const).map((kurs) => ({
+  id: kurs,
+  config: { kurs, bahnsatz: 'neu', modus: 'fun', variante: kurs },
+  runden: 6,
+}));
 
 export const BEISPIEL_WARTENDE: readonly Wartender[] = [
   { id: 'w1', name: 'Robin', bildUrl: null },

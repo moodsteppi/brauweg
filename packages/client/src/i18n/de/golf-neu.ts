@@ -28,14 +28,10 @@ export default {
   // Einstieg
   'golf.neu.einstieg.unter': '1-8 Spieler · alle gleichzeitig · drei neue Kurse',
   'golf.neu.einstieg.text':
-    'Minigolf in 3D, alle gleichzeitig auf derselben Bahn. Zieh seitlich zum Zielen und nach unten zum Ausholen, lass los und der Ball rollt. Wer nach allen Löchern die wenigsten Schläge hat, gewinnt.',
+    'Minigolf in 3D, alle gleichzeitig auf derselben Bahn. Zieh seitlich zum Zielen und nach unten zum Ausholen, lass los und der Ball rollt. Unterwegs liegen Kisten mit Fähigkeiten. Wer nach allen Löchern die wenigsten Schläge hat, gewinnt.',
   'golf.neu.einstieg.kurse': 'Kurs',
   'golf.neu.einstieg.keineKurse':
     'Die neuen Kurse sind auf diesem Server noch nicht da. Mit ?golf=alt kommst du zurück zum bisherigen Golf.',
-  'golf.neu.einstieg.modusHinweis':
-    'Gilt für „Gegen Bots" und „Mit Freunden". Quick-Play spielt den Kurs so, wie er ausgeschrieben ist.',
-  'golf.neu.modus.klassischUnter': 'ohne Extras',
-  'golf.neu.modus.funUnter': 'Fähigkeiten und Loch-Effekte',
   'golf.neu.bots.kurs': 'Gespielt wird der Kurs {kurs}. Einen anderen wählst du eine Seite zurück.',
 
   // Suche
@@ -53,7 +49,8 @@ export default {
   'golf.neu.wartesaal.farbeTippen': 'du · Farbe wechseln',
   'golf.neu.wartesaal.gastgeber': 'startet',
   'golf.neu.wartesaal.kurs': 'Kurs',
-  'golf.neu.wartesaal.gespielt': 'Gespielt wird {kurs}, {modus}.',
+  'golf.neu.wartesaal.gespielt':
+    'Gespielt wird der Kurs {kurs}.',
 
   // Ladebild
   'golf.neu.laden.balken': 'Lädt',
@@ -63,6 +60,7 @@ export default {
   'golf.neu.laden.abbrechen': 'Abbrechen',
   'golf.neu.buehne.fehler':
     'Die 3D-Bahn lässt sich auf diesem Gerät gerade nicht zeigen. Die Partie läuft weiter. Lade die Seite neu oder verlasse den Tisch über das X.',
+  'golf.neu.buehne.draufsicht': '3D geht auf diesem Gerät gerade nicht. Du siehst die Bahn von oben.',
 
   // Kopfband
   'golf.neu.kopf.loch': 'Loch {loch}/{loecher} · Par {par}',
@@ -157,7 +155,7 @@ export default {
   'golf.neu.regeln.spiel.wertung':
     'Par ist die Schlagzahl, mit der eine Bahn als gut gespielt gilt. Birdie heißt einer darunter, Bogey einer darüber. Gewertet wird die Summe der Schläge.',
   'golf.neu.regeln.faehigkeiten.einleitung':
-    'Nur im Fun-Modus. Rollt dein Ball durch eine Kiste, bekommst du eine Fähigkeit. Du hältst höchstens eine und setzt sie über den Knopf unten rechts ein, wann du willst. Die Kiste kommt nach kurzer Zeit wieder.',
+    'Auf den neuen Kursen liegen Kisten. Rollt dein Ball durch eine, bekommst du eine Fähigkeit. Du hältst höchstens eine und setzt sie über den Knopf unten rechts ein, wann du willst. Die Kiste kommt nach kurzer Zeit wieder.',
   'golf.neu.regeln.effekte.einleitung':
-    'Nur im Fun-Modus. Jedes Loch zieht einen Effekt, der für alle gilt. Er wird am Lochbeginn angesagt und steht danach oben unter den Namen.',
+    'Auf den neuen Kursen und im Fun-Modus zieht jedes Loch einen Effekt, der für alle gilt. Er wird am Lochbeginn angesagt und steht danach oben unter den Namen.',
 } satisfies Woerterbuch;

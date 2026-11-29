@@ -3,25 +3,30 @@
  * welche Bahn zu „Golf neu" gehört (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 3).
  *
  * Gebraucht an zwei Stellen, und nur dort:
- *  - der ALTE Bildschirm (screens/Golf.tsx) blendet alles Neue aus — ohne
- *    Schalter darf niemand einen neuen Kurs sehen, wählen oder suchen;
- *  - der NEUE Bildschirm (screens/GolfNeu.tsx) zeigt nur das Neue.
+ *  - der ALTE Bildschirm (screens/Golf.tsx) blendet die neuen Spielarten aus
+ *    — ohne Schalter darf niemand einen neuen Kurs sehen, wählen oder suchen;
+ *  - der NEUE Bildschirm (screens/GolfNeu.tsx) zeigt nur die neuen.
  *
  * **Woran man das Neue erkennt.** Die neuen Spielarten tragen im Modul
  * `neu: true` und in ihrer `config` den Regelsatz `bahnsatz: 'neu'`
  * (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 6.7). Die Route der Spielarten
- * reicht nur die `config` durch — der Client liest also `config.bahnsatz`.
- * `istNeueSpielart` nimmt daneben auch ein Feld `neu` und die Kennung eines
- * der drei neuen Kurse: ein Netz darunter, damit ein Server, der das
- * Kennzeichen (noch) nicht schickt, keinen neuen Kurs ins alte Menü spült.
+ * reicht heute nur die `config` durch — der Client liest also
+ * `config.bahnsatz`; reicht sie `neu` eines Tages mit, gilt das genauso.
+ * Die Kennung eines der drei neuen Kurse ist das Netz darunter: Ein Server,
+ * der das Kennzeichen (noch) nicht schickt, spült so keinen neuen Kurs ins
+ * alte Menü.
+ *
+ * **Was hier NICHT gefiltert wird:** die Kursliste der Bahnauswahl und der
+ * Bahnkatalog des alten Golf. Beide kennen das Neue gar nicht — das Modul
+ * liefert die neuen Kurse getrennt (`lobbyDaten().neueKurse`), und die neuen
+ * Bahnen liegen in einem eigenen Ordner (`karten/neu/`), den nur
+ * `bahnkatalog.ts` einsammelt.
  *
  * Reine Funktionen ohne React, damit sie sich prüfen lassen (filter.test.ts).
  */
 
 import type { Spielart } from '../../../api';
 import type { Spielartwahl } from '../../../spielarten/useSpielarten';
-import type { Lobbydaten } from '../bahnwahl';
-import type { Karte } from '../karte';
 
 /** Die drei neuen Kurse, leicht zuerst. Die Kennung steht auch in `Karte.kurs`. */
 export const NEUE_KURSE = ['burghof', 'piratenbucht', 'eisberg'] as const;
@@ -48,8 +53,8 @@ export function istNeueSpielart(spielart: Pick<Spielart, 'id'> & { config?: unkn
   if (spielart.neu === true) return true;
   const config = spielart.config;
   if (config !== null && typeof config === 'object') {
-    const regeln = config as { bahnsatz?: unknown; neu?: unknown; kurs?: unknown };
-    if (regeln.bahnsatz === 'neu' || regeln.neu === true) return true;
+    const regeln = config as { bahnsatz?: unknown; kurs?: unknown };
+    if (regeln.bahnsatz === 'neu') return true;
     if (typeof regeln.kurs === 'string' && istNeuerKurs(regeln.kurs)) return true;
   }
   return istNeuerKurs(spielart.id);
@@ -63,6 +68,10 @@ export function istNeueSpielart(spielart: Pick<Spielart, 'id'> & { config?: unkn
  * erste der eigenen — dieselbe Regel wie `wirksameSpielart` für eine
  * entfernte Spielart. Sonst stünde im alten Menü eine Wahl, zu der es keine
  * Karte gibt, und Quick-Play suchte im Topf eines neuen Kurses.
+ *
+ * Gibt es nichts auszublenden, kommt DASSELBE Objekt zurück: Solange der
+ * Server keine neuen Spielarten kennt, ändert der Filter am alten Golf
+ * nichts — auch keine Objektgleichheit, an der ein Effekt hängen könnte.
  */
 function beschraenke(wahl: Spielartwahl, behalte: (art: Spielart) => boolean): Spielartwahl {
   if (wahl.spielarten === null) return wahl;
@@ -81,26 +90,4 @@ export function ohneNeueSpielarten(wahl: Spielartwahl): Spielartwahl {
 /** Für den neuen Bildschirm: nur die neuen Spielarten. */
 export function nurNeueSpielarten(wahl: Spielartwahl): Spielartwahl {
   return beschraenke(wahl, istNeueSpielart);
-}
-
-/**
- * Die Lobbydaten des Moduls ohne die neuen Kurse — für die Bahnauswahl des
- * alten Bildschirms (Kurs-Reiter). Die übrigen Felder bleiben, wie sie sind.
- */
-export function ohneNeueKurse<T extends { daten: Lobbydaten | null }>(lobby: T): T {
-  const daten = lobby.daten;
-  if (daten === null) return lobby;
-  const kurse = daten.kurse.filter((kurs) => !istNeuerKurs(kurs.kennung));
-  if (kurse.length === daten.kurse.length) return lobby;
-  return { ...lobby, daten: { ...daten, kurse } };
-}
-
-/**
- * Der Bahnkatalog ohne die neuen Bahnen — für die Einzelauswahl des alten
- * Bildschirms. NICHT für `Golfnetz`: Der Kern braucht den ganzen Katalog,
- * sonst könnte er eine neue Partie nicht einmal als solche erkennen.
- */
-export function ohneNeueBahnen(karten: readonly Karte[]): readonly Karte[] {
-  const alte = karten.filter((karte) => !istNeueBahn(karte.id) && !istNeuerKurs(karte.kurs));
-  return alte.length === karten.length ? karten : alte;
 }

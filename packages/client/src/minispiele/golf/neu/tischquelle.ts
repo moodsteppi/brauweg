@@ -25,6 +25,7 @@
  * quer über die Bahn.
  */
 
+import { einsetzenErlaubt } from '../faehigkeit';
 import type { Karte } from '../karte';
 import type { Golfnetz } from '../netz';
 import { type Effektereignis, type Partiezustand, ballHoehe, schlagErlaubt } from '../physik';
@@ -161,6 +162,32 @@ export class Tischquelle implements Buehnenquelle {
   schlage(sitz: number, rx: number, ry: number, kraft: number): boolean {
     if (!this.darfSchlagen(sitz)) return false;
     return this.netz.schlage(sitz, rx, ry, kraft);
+  }
+
+  /**
+   * Darf dieser Sitz JETZT die Fähigkeit in seiner Hand einsetzen? Die
+   * Antwort gibt der Kern (`einsetzenErlaubt`); an Bahnen ohne Kisten immer
+   * `false`. (Die Störschläge der alten Bahnen laufen nicht hierüber — die
+   * Oberfläche fragt für beide Welten `faehigkeit-anbindung.ts`.)
+   */
+  darfEinsetzen(sitz: number): boolean {
+    if (sitz < 0 || this.netz.kern === null) return false;
+    return einsetzenErlaubt(this.zustand(), sitz);
+  }
+
+  /**
+   * Setzt die Fähigkeit in der Hand ein: der Zug `ausloesen` über
+   * `Golfnetz.loeseAus` — erst in den eigenen Kern, dann auf die Leitung,
+   * gerundet und mit Vorlauf wie ein Schlag.
+   */
+  setzeEin(sitz: number, rx: number, ry: number, kraft: number): boolean {
+    if (!this.darfEinsetzen(sitz)) return false;
+    return this.netz.loeseAus(sitz, rx, ry, kraft);
+  }
+
+  /** Wie weit der laufende Takt vorbei ist — derselbe Bruchteil, mit dem `ort` überblendet. */
+  anteil(): number {
+    return this.netz.taktBruch();
   }
 
   /**

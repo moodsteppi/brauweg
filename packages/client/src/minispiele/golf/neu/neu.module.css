@@ -1589,20 +1589,28 @@
   font: 400 20px/1 'Lilita One', system-ui, sans-serif;
 }
 
+/* Das Titelbild ist hochkant gemalt (900 × 1200). Im Einstieg steht es als
+   Streifen: Die Höhe wächst mit dem Bildschirm, bleibt auf 375 × 667 aber
+   klein, damit Kurse und Knöpfe ohne Rollen passen. Der Ausschnitt sitzt
+   etwas über der Mitte — dort steht bei einem Hochkant-Motiv das Geschehen. */
 .titelbild {
   display: block;
+  flex: 0 0 auto;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: clamp(76px, 17dvh, 180px);
   object-fit: cover;
+  object-position: 50% 38%;
   border-radius: 14px;
   margin-bottom: 10px;
 }
 
+/* Die Kursbilder sind freigestellte Vignetten (256 × 256, mit Alpha): ganz
+   zeigen, nicht beschneiden — wie die Bilder der anderen Spielart-Karten. */
 .kursbild {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .einstiegKlein {

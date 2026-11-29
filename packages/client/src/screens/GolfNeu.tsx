@@ -27,25 +27,22 @@ import { t } from '../i18n';
 import { tn } from '../i18n/einsetzen';
 import { tischFehler, useInhaltsSperren } from '../inhaltspakete';
 import { abschlussdaten, type Abschlussdaten } from '../minispiele/golf/abschluss';
-import { festeLochzahl } from '../minispiele/golf/bahnwahl';
 import { farbeAus, farbtafel, naechsteFarbe } from '../minispiele/golf/farben';
 import { loeseBahnen } from '../minispiele/golf/karte';
-import { type Golfmodus, modusAus } from '../minispiele/golf/modifikator';
 import { Golfnetz } from '../minispiele/golf/netz';
 import { type Partiezustand, pruefsumme } from '../minispiele/golf/physik';
 import { GolfReplay } from '../minispiele/golf/ReplayAnsicht';
 import { eingabeAusKern, type ReplayEingabe } from '../minispiele/golf/replay';
 import type { GolfSicht } from '../minispiele/golf/sicht';
-import { useGolfLobby } from '../minispiele/golf/useBahnwahl';
 import { Abschluss } from '../minispiele/golf/neu/Abschluss';
-import { GOLF_NEU_KARTEN } from '../minispiele/golf/neu/bahnkatalog';
+import { GOLF_NEU_KARTEN, ersteBahn } from '../minispiele/golf/neu/bahnkatalog';
 import { AKZENT, BOTS_MAX, BOT_STUFEN, BotsSeite, EinstiegSeite } from '../minispiele/golf/neu/Einstieg';
 import { nurNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { gemerkteZahl, gemerkterText, merke, sitzNamen } from '../minispiele/golf/neu/helfer';
 import { Ladebild } from '../minispiele/golf/neu/Ladebild';
 import { Partie } from '../minispiele/golf/neu/Partie';
 import { SucheSeite } from '../minispiele/golf/neu/Suche';
-import { regelnMitSpielart, useTischRegeln } from '../minispiele/golf/neu/useTischRegeln';
+import { useTischRegeln } from '../minispiele/golf/neu/useTischRegeln';
 import { WartesaalSeite } from '../minispiele/golf/neu/Wartesaal';
 import type { BotLevel, SeatInfo, TaktMessage, ViewMessage } from '../protocol';
 import { spielartName } from '../spielarten/SpielartKarten';
@@ -57,16 +54,9 @@ import { SpielRahmen } from './SpielEinstieg';
 /* Eigene Merkplätze: Was jemand im neuen Golf einstellt, soll das alte nicht umstellen. */
 const SCHLUESSEL_BOTS = 'golf.neu.bots';
 const SCHLUESSEL_STUFE = 'golf.neu.botstufe';
-const SCHLUESSEL_MODUS = 'golf.neu.modus';
 
 /** Über welchen Knopf der Tisch entstand — entscheidet, ob ein Wartesaal kommt und was „Noch einmal" tut. */
 type Weg = 'quick' | 'bots' | 'freunde';
-
-/** Die gemerkte Spielart; `null`, wenn hier noch nie gewählt wurde. */
-function gemerkterModus(): Golfmodus | null {
-  const roh = gemerkterText(SCHLUESSEL_MODUS, ['klassisch', 'fun', ''] as const, '');
-  return roh === '' ? null : roh;
-}
 
 /**
  * Die Ballfarben dieser Runde, je Sitz eine.
@@ -97,15 +87,11 @@ export function GolfNeu({
   const [botsOffen, setBotsOffen] = useState(false);
   const [bots, setBots] = useState(() => gemerkteZahl(SCHLUESSEL_BOTS, 3, 1, BOTS_MAX));
   const [stufe, setStufe] = useState<BotLevel>(() => gemerkterText(SCHLUESSEL_STUFE, BOT_STUFEN, 'standard'));
-  /** Klassisch oder Fun; `null`: noch nie gewählt — dann gilt, was die Spielart mitbringt. */
-  const [modusWahl, setModusWahl] = useState<Golfmodus | null>(gemerkterModus);
-  const lobby = useGolfLobby();
   const sperre = useInhaltsSperren('golf');
   const kursSperre = (kurs: string): string | null => sperre('kurs', kurs) ?? null;
   /* Nur die neuen Kurse — die alten zeigt das alte Golf (filter.ts). */
   const spielartwahl = nurNeueSpielarten(useSpielarten('golf'));
   const kursArt = spielartwahl.gewaehlt;
-  const modus: Golfmodus = modusWahl ?? modusAus(kursArt?.config.modus);
   const suche = useSchnellsuche('golf', (id) => {
     setWeg('quick');
     setTischId(id);
@@ -233,22 +219,9 @@ export function GolfNeu({
 
   /* ---------------------------------------------------------------- */
 
-  /** Wie viele Löcher ein Kurs hat: aus der Spielart, sonst aus den Lobbydaten des Moduls. */
-  const lochzahl = (kurs: string | null): number | null => {
-    if (kurs === null) return null;
-    const art = spielartwahl.spielarten?.find((a) => a.id === kurs);
-    return art?.runden ?? festeLochzahl({ art: 'kurs', kurs }, lobby.daten);
-  };
-
-  /** Die erste Bahn eines Kurses, für die Miniatur auf der Kurskarte. */
-  const kursKarte = (kurs: string) => {
-    const erste = lobby.daten?.kurse.find((k) => k.kennung === kurs)?.bahnen[0];
-    return (
-      GOLF_NEU_KARTEN.find((k) => k.id === erste) ??
-      GOLF_NEU_KARTEN.find((k) => k.kurs === kurs || k.id.startsWith(`neu-${kurs}-1-`)) ??
-      null
-    );
-  };
+  /** Wie viele Löcher ein Kurs hat — die Bahnzahl seiner Spielart (`runden`). */
+  const lochzahl = (kurs: string | null): number | null =>
+    spielartwahl.spielarten?.find((art) => art.id === kurs)?.runden ?? null;
 
   const oeffneTisch = useCallback(
     async (art: Weg, mitBots: boolean): Promise<void> => {
@@ -259,12 +232,13 @@ export function GolfNeu({
         const { id, joinCode } = await api.createTable({
           gameId: 'golf',
           seats: mitBots ? 1 + bots : 8,
-          rounds: kursArt.runden ?? festeLochzahl({ art: 'kurs', kurs: kursArt.id }, lobby.daten) ?? 9,
+          // Die Bahnzahl des Kurses kommt mit der Spielart; ohne sie die Vorgabe des alten Golf.
+          rounds: kursArt.runden ?? 9,
           visibility: 'on_request',
           ...(mitBots ? { fillWithBots: true, botLevel: stufe } : {}),
-          // Der Regelsatz der Spielart, wie das Modul ihn liefert — nur die
-          // Spielart klassisch/Fun stellt der Bildschirm ein.
-          config: regelnMitSpielart(kursArt.config, modus),
+          // Der Regelsatz der Spielart, UNVERÄNDERT wie das Modul ihn liefert
+          // (Kurs, Bahnsatz, Fun-Modus) — keine eigene Kopie, nichts umgestellt.
+          config: kursArt.config,
         });
         setWeg(art);
         setBotsOffen(false);
@@ -276,7 +250,7 @@ export function GolfNeu({
         setLaedt(false);
       }
     },
-    [kursArt, bots, stufe, modus, lobby.daten],
+    [kursArt, bots, stufe],
   );
 
   const starteSuche = useCallback((): void => {
@@ -390,11 +364,6 @@ export function GolfNeu({
             setStufe(s);
             merke(SCHLUESSEL_STUFE, s);
           }}
-          modus={modus}
-          onModus={(m) => {
-            setModusWahl(m);
-            merke(SCHLUESSEL_MODUS, m);
-          }}
           startet={laedt}
           fehler={fehler}
           onLos={() => void oeffneTisch('bots', true)}
@@ -407,13 +376,8 @@ export function GolfNeu({
         spielarten={spielartwahl.spielarten}
         gewaehlt={kursArt}
         onWahl={spielartwahl.waehle}
-        kursKarte={kursKarte}
+        kursKarte={ersteBahn}
         gesperrt={kursSperre}
-        modus={modus}
-        onModus={(m) => {
-          setModusWahl(m);
-          merke(SCHLUESSEL_MODUS, m);
-        }}
         startet={laedt || suche.startet}
         fehler={fehler ?? (suche.fehler ? t(suche.fehler) : null)}
         onBack={onBack}
@@ -482,10 +446,9 @@ export function GolfNeu({
         kurs={tischRegeln.kurs}
         onKurs={(kurs) => {
           const art = spielartwahl.spielarten?.find((a) => a.id === kurs);
-          if (art) tischRegeln.setze(regelnMitSpielart(art.config, tischRegeln.modus));
+          // Der fertige Regelsatz der gewählten Spielart, unverändert.
+          if (art) tischRegeln.setze(art.config);
         }}
-        modus={tischRegeln.modus}
-        onModus={tischRegeln.setzeModus}
         loecher={lochzahl(tischRegeln.kurs)}
         onFarbe={(sitz) => tisch.setSeatColor(naechsteFarbe(farbnummern, sitz))}
         onStart={() => tisch.startNow(lochzahl(tischRegeln.kurs) ?? tisch.table?.rounds)}

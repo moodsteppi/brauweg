@@ -25,14 +25,10 @@ export default {
   // Entry
   'golf.neu.einstieg.unter': '1-8 players · all at once · three new courses',
   'golf.neu.einstieg.text':
-    'Mini golf in 3D, everyone at once on the same hole. Drag sideways to aim and down to wind up, let go and the ball rolls. Whoever has the fewest strokes after all holes wins.',
+    'Mini golf in 3D, everyone at once on the same hole. Drag sideways to aim and down to wind up, let go and the ball rolls. Crates with abilities lie along the way. Whoever has the fewest strokes after all holes wins.',
   'golf.neu.einstieg.kurse': 'Course',
   'golf.neu.einstieg.keineKurse':
     'The new courses are not on this server yet. Use ?golf=alt to get back to the current golf.',
-  'golf.neu.einstieg.modusHinweis':
-    'Applies to "Against bots" and "With friends". Quick Play uses the course as it is set up.',
-  'golf.neu.modus.klassischUnter': 'no extras',
-  'golf.neu.modus.funUnter': 'abilities and hole effects',
   'golf.neu.bots.kurs': 'You play the course {kurs}. Pick a different one on the previous page.',
 
   // Search
@@ -50,7 +46,8 @@ export default {
   'golf.neu.wartesaal.farbeTippen': 'you · change colour',
   'golf.neu.wartesaal.gastgeber': 'starts',
   'golf.neu.wartesaal.kurs': 'Course',
-  'golf.neu.wartesaal.gespielt': 'You play {kurs}, {modus}.',
+  'golf.neu.wartesaal.gespielt':
+    'You play the course {kurs}.',
 
   // Loading screen
   'golf.neu.laden.balken': 'Loading',
@@ -60,6 +57,7 @@ export default {
   'golf.neu.laden.abbrechen': 'Cancel',
   'golf.neu.buehne.fehler':
     'The 3D hole cannot be shown on this device right now. The round keeps running. Reload the page or leave the table with the X.',
+  'golf.neu.buehne.draufsicht': '3D is not available on this device right now. You see the hole from above.',
 
   // Header
   'golf.neu.kopf.loch': 'Hole {loch}/{loecher} · Par {par}',
@@ -153,7 +151,7 @@ export default {
   'golf.neu.regeln.spiel.wertung':
     'Par is the number of strokes that counts as a good round on a hole. A birdie is one under, a bogey one over. The total number of strokes decides.',
   'golf.neu.regeln.faehigkeiten.einleitung':
-    'Fun mode only. When your ball rolls through a crate, you get an ability. You hold one at most and use it with the button at the bottom right whenever you like. The crate comes back after a short while.',
+    'There are crates on the new courses. When your ball rolls through one, you get an ability. You hold one at most and use it with the button at the bottom right whenever you like. The crate comes back after a short while.',
   'golf.neu.regeln.effekte.einleitung':
-    'Fun mode only. Every hole draws an effect that applies to everyone. It is announced when the hole starts and then stays at the top below the names.',
+    'On the new courses and in fun mode every hole draws an effect that applies to everyone. It is announced when the hole starts and then stays at the top below the names.',
 } satisfies Woerterbuch;

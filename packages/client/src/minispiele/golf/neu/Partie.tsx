@@ -56,6 +56,14 @@ const Buehnenrahmen = lazy(() => import('./Buehnenrahmen'));
 export const ABLESE_MS = 150;
 
 /**
+ * So lange wartet das Ladebild höchstens auf die Bühne. Meldet sie sich bis
+ * dahin nicht (`onBereit`), geht es trotzdem weg: Ein Ladebild, das für
+ * immer steht, sperrt eine Partie, die dahinter längst läuft — so hing
+ * Tafelrunde einmal bei „12 von 12 Dateien".
+ */
+export const LADEFRIST_MS = 8000;
+
+/**
  * Fängt einen Absturz der Bühne ab (kein WebGL, verlorener Kontext) und
  * zeigt einen Satz statt einer weißen Seite. Kopfband und Verlassen bleiben
  * bedienbar; die Partie rechnet weiter und meldet am Ende ihr Ergebnis.
@@ -113,6 +121,16 @@ export function Partie({
   const [beruehrt, setBeruehrt] = useState(false);
   const [frage, setFrage] = useState(false);
   const [regeln, setRegeln] = useState(false);
+  /** Die Bühne hat gemeldet, dass ihre Modelle stehen — oder die Ladefrist ist um. */
+  const [buehneBereit, setBuehneBereit] = useState(false);
+  /** Die Bühne zeigt die Draufsicht statt 3D (kein WebGL, Kontext verloren). */
+  const [draufsicht, setDraufsicht] = useState(false);
+  const meldeBereit = useCallback((): void => setBuehneBereit(true), []);
+  const meldeRueckfall = useCallback((): void => setDraufsicht(true), []);
+  useEffect(() => {
+    const uhr = window.setTimeout(() => setBuehneBereit(true), LADEFRIST_MS);
+    return () => window.clearTimeout(uhr);
+  }, []);
   /** Das nächste Ziehen zielt die Fähigkeit statt eines Schlags. */
   const [zielt, setZielt] = useState(false);
   const zieltRef = useRef(false);
@@ -249,10 +267,14 @@ export function Partie({
                 farben={farben}
                 namen={namen}
                 ziel={ziel}
+                onBereit={meldeBereit}
+                onRueckfall={meldeRueckfall}
               />
             </Suspense>
           </Buehnenschutz>
         )}
+        {/* Die Leinwand steht schon, Kacheln und Modelle des Kurses laden noch. */}
+        {karte !== undefined && !buehneBereit && <Ladebild ueberBuehne zeile={t('golf.neu.laden.buehne')} />}
       </Zielflaeche>
 
       <div className={stil.oben}>
@@ -295,6 +317,19 @@ export function Partie({
           {zielt && (
             <p className={stil.zielhinweis} data-golf-zielt="" aria-live="polite">
               {t('golf.neu.faehigkeit.zielband')}
+            </p>
+          )}
+          {/* Ein Tisch aus der Suche hat keinen Wartesaal: Dass mit einem Gast
+              nichts für die Rangliste zählt, steht deshalb auch hier — am
+              ersten Loch, bis man zum ersten Mal zielt. */}
+          {gastAmTisch && anzeige.loch === 0 && !beruehrt && !anzeige.pause && (
+            <p className={stil.netzhinweis} data-gast-hinweis="">
+              {t('tisch.gast')}
+            </p>
+          )}
+          {draufsicht && (
+            <p className={stil.netzhinweis} data-golf-draufsicht="">
+              {t('golf.neu.buehne.draufsicht')}
             </p>
           )}
           {hinweis && <p className={stil.netzhinweis}>{hinweis}</p>}

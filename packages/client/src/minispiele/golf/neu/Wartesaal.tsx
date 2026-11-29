@@ -1,6 +1,6 @@
 /**
  * Der Wartesaal von „Golf neu": Plätze mit Ballfarbe, Einladen, Link teilen,
- * Kurs und Spielart, Start (docs/GOLF-NEU-PLAN.md, Abschnitt 6).
+ * Kurs, Start (docs/GOLF-NEU-PLAN.md, Abschnitt 6).
  *
  * **Einladen** ist das Blatt der Tischschicht (tisch/EinladenBlatt.tsx,
  * #419) — eingebunden, nicht nachgebaut. Es schickt eine Mitteilung an einen
@@ -29,9 +29,8 @@ import { SpielAbschnitt, SpielRahmen, SpielWahl } from '../../../screens/SpielEi
 import { spielartName } from '../../../spielarten/SpielartKarten';
 import { EinladenBlatt } from '../../../tisch/EinladenBlatt';
 import { GastHinweis } from '../../../tisch/GastHinweis';
-import type { Golfmodus } from '../modifikator';
 import { einladungsLink } from '../../partykiste/einladungslink';
-import { AKZENT, ModusWahl } from './Einstieg';
+import { AKZENT } from './Einstieg';
 import { type Sitzzeile, teileLink } from './helfer';
 import stil from './neu.module.css';
 
@@ -49,8 +48,6 @@ export function WartesaalSeite({
   kurse,
   kurs,
   onKurs,
-  modus,
-  onModus,
   loecher,
   onFarbe,
   onStart,
@@ -70,8 +67,6 @@ export function WartesaalSeite({
   /** Der Kurs im Regelsatz des Tisches, `null` wenn keiner der neuen. */
   kurs: string | null;
   onKurs: (kurs: string) => void;
-  modus: Golfmodus;
-  onModus: (modus: Golfmodus) => void;
   /** Bahnzahl des Kurses, falls bekannt. */
   loecher: number | null;
   /** Weiterschalten auf die nächste freie Farbe — nur für den eigenen Sitz. */
@@ -213,31 +208,26 @@ export function WartesaalSeite({
       </SpielAbschnitt>
       <GastHinweis sitze={sitze} className={stil.einstiegKlein} />
 
-      {binHost ? (
-        <>
-          {kurse.length > 0 && (
-            <SpielAbschnitt
-              titel={t('golf.neu.wartesaal.kurs')}
-              zusatz={loecher !== null ? tn('golf.anzahl.loecher', loecher, { n: loecher }) : undefined}
-            >
-              <SpielWahl
-                name={t('golf.neu.wartesaal.kurs')}
-                werte={kurse.map((id) => ({ wert: id, text: spielartName('golf', id) }))}
-                wert={kurs ?? ''}
-                onWahl={onKurs}
-              />
-            </SpielAbschnitt>
-          )}
-          <SpielAbschnitt titel={t('golf.fun.modus')}>
-            <ModusWahl modus={modus} onModus={onModus} />
-          </SpielAbschnitt>
-        </>
+      {/* Den Kurs stellt der Gastgeber um; alle anderen lesen, was gespielt wird.
+          Klassisch/Fun gibt es hier nicht: Die neuen Kurse spielen immer mit Kisten. */}
+      {binHost && kurse.length > 0 ? (
+        <SpielAbschnitt
+          titel={t('golf.neu.wartesaal.kurs')}
+          zusatz={loecher !== null ? tn('golf.anzahl.loecher', loecher, { n: loecher }) : undefined}
+        >
+          <SpielWahl
+            name={t('golf.neu.wartesaal.kurs')}
+            werte={kurse.map((id) => ({ wert: id, text: spielartName('golf', id) }))}
+            wert={kurs ?? ''}
+            onWahl={onKurs}
+          />
+        </SpielAbschnitt>
       ) : (
-        <p className={stil.einstiegKlein} data-golf-tischwahl="">
-          {kursName !== null
-            ? tf('golf.neu.wartesaal.gespielt', { kurs: kursName, modus: t(`golf.fun.${modus}`) })
-            : t(`golf.fun.${modus}`)}
-        </p>
+        kursName !== null && (
+          <p className={stil.einstiegKlein} data-golf-tischwahl="">
+            {tf('golf.neu.wartesaal.gespielt', { kurs: kursName })}
+          </p>
+        )
       )}
 
       {einladenOffen && (

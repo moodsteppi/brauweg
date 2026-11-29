@@ -7,16 +7,17 @@
  * Nur das Aussehen. Zustände und Aufrufe kommen fertig aus dem Bildschirm
  * (screens/GolfNeu.tsx); was ein Knopf tut, steht dort.
  *
- * **Bilder, die es noch nicht gibt.** Titelbild und Kursbilder sind bestellt
- * (Paket E), aber noch nicht da. Gezeigt werden sie erst, wenn sie geladen
- * haben (bilder.tsx). Bis dahin steht auf einer Kurskarte die gezeichnete
- * Miniatur der ersten Bahn des Kurses — und kennt dieser Stand auch die
- * nicht, das Banner des Spiels wie bei jeder Spielart ohne Bild.
+ * **Gemalte Bilder.** Titelbild und Kursbilder liegen unter
+ * `/golf/neu/` (bilder.tsx). Gezeigt wird jedes erst, wenn es geladen hat;
+ * fehlt eines, steht auf der Kurskarte die gezeichnete Miniatur der ersten
+ * Bahn des Kurses — und kennt dieser Stand auch die nicht, das Banner des
+ * Spiels wie bei jeder Spielart ohne Bild. Nie ein `<img>` auf eine Datei,
+ * die es nicht gibt (CLAUDE.md).
  *
- * **Klassisch oder Fun** gilt für die Tische, die man selbst aufmacht (Bots,
- * Freunde). Quick-Play sucht im Topf des Kurses, und dort gilt der Regelsatz
- * der Spielart, wie das Modul ihn ausschreibt — ein mitgeschickter Modus
- * hieße, dass der erste Suchende für alle entscheidet.
+ * **Keine Wahl klassisch/Fun.** Die neuen Kurse stehen im Modul fest auf
+ * dem Fun-Modus: Die Kisten mit den Fähigkeiten gibt es nur dort
+ * (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 6). Der Regelsatz eines Tisches ist
+ * deshalb genau der der Spielart — der Bildschirm stellt nichts daran um.
  */
 
 import { useState } from 'react';
@@ -29,8 +30,7 @@ import { SpielAbschnitt, SpielRahmen, SpielWahl } from '../../../screens/SpielEi
 import { SpielartKarten, quickplayUnter, spielartName } from '../../../spielarten/SpielartKarten';
 import { Bahnminiatur } from '../Bahnauswahl';
 import type { Karte } from '../karte';
-import type { Golfmodus } from '../modifikator';
-import { GemaltesBild, TITELBILD, kursbild, useBildDa, useBilderDa } from './bilder';
+import { GemaltesBild, TITELBILD, kursbild, useBilderDa } from './bilder';
 import stil from './neu.module.css';
 import { Regelblatt } from './Regelblatt';
 
@@ -52,26 +52,12 @@ function Regelknopf({ onClick }: { onClick: () => void }): React.JSX.Element {
   );
 }
 
-/**
- * Das Bild einer Kurskarte: gemalt, wenn es die Datei gibt; sonst die
- * Miniatur der ersten Bahn. `null` (weder noch) lässt die Karte auf das
- * Banner des Spiels zurückfallen.
- */
-function Kursvorschau({ kurs, karte }: { kurs: string; karte: Karte | null }): React.JSX.Element | null {
-  const pfad = kursbild(kurs);
-  const da = useBildDa(pfad);
-  if (da) return <img className={stil.kursbild} src={pfad} alt="" draggable={false} data-golf-kursbild={kurs} />;
-  return karte ? <Bahnminiatur karte={karte} /> : null;
-}
-
 export function EinstiegSeite({
   spielarten,
   gewaehlt,
   onWahl,
   kursKarte,
   gesperrt,
-  modus,
-  onModus,
   startet,
   fehler,
   onBack,
@@ -87,8 +73,6 @@ export function EinstiegSeite({
   kursKarte: (kurs: string) => Karte | null;
   /** Der Grund, warum ein Kurs nicht wählbar ist (Paket fehlt), sonst `null`. */
   gesperrt: (kurs: string) => string | null;
-  modus: Golfmodus;
-  onModus: (modus: Golfmodus) => void;
   /** Ein Knopf ist gedrückt, die Antwort steht noch aus. */
   startet: boolean;
   fehler: string | null;
@@ -98,6 +82,8 @@ export function EinstiegSeite({
   onFreunde: () => void;
 }): React.JSX.Element {
   const [regelnOffen, setRegelnOffen] = useState(false);
+  /* Vorab gefragt, welche Kursbilder da sind: So zeigt eine Karte ohne Bild
+     und ohne Miniatur das Banner, statt leer zu bleiben. */
   const bilder = useBilderDa((spielarten ?? []).map((art) => kursbild(art.id)));
   const sperre = gewaehlt ? gesperrt(gewaehlt.id) : null;
   const ohneKurs = spielarten !== null && spielarten.length === 0;
@@ -156,43 +142,20 @@ export function EinstiegSeite({
             gewaehlt={gewaehlt?.id ?? null}
             onWahl={onWahl}
             vorschau={(art) => {
+              if (bilder.has(kursbild(art.id))) {
+                return <img className={stil.kursbild} src={kursbild(art.id)} alt="" draggable={false} data-golf-kursbild={art.id} />;
+              }
               const karte = kursKarte(art.id);
               // Weder Bild noch Miniatur: `null` lässt die Karte das Banner zeigen.
-              if (!bilder.has(kursbild(art.id)) && karte === null) return null;
-              return <Kursvorschau kurs={art.id} karte={karte} />;
+              return karte ? <Bahnminiatur karte={karte} /> : null;
             }}
             hinweis={(art) => (art.runden !== undefined ? tn('golf.anzahl.loecher', art.runden, { n: art.runden }) : null)}
             gesperrt={(art) => gesperrt(art.id)}
           />
         </SpielAbschnitt>
       )}
-      <SpielAbschnitt titel={t('golf.fun.modus')}>
-        <ModusWahl modus={modus} onModus={onModus} />
-        <p className={stil.einstiegKlein}>{t('golf.neu.einstieg.modusHinweis')}</p>
-      </SpielAbschnitt>
       {regelnOffen && <Regelblatt onSchliessen={() => setRegelnOffen(false)} />}
     </SpielRahmen>
-  );
-}
-
-/** Klassisch oder Fun — zwei Wahlknöpfe im Stil des Einstiegs. */
-export function ModusWahl({
-  modus,
-  onModus,
-}: {
-  modus: Golfmodus;
-  onModus: (modus: Golfmodus) => void;
-}): React.JSX.Element {
-  return (
-    <SpielWahl<Golfmodus>
-      name={t('golf.fun.modus')}
-      werte={[
-        { wert: 'klassisch', text: t('golf.fun.klassisch'), unter: t('golf.neu.modus.klassischUnter') },
-        { wert: 'fun', text: t('golf.fun.fun'), unter: t('golf.neu.modus.funUnter') },
-      ]}
-      wert={modus}
-      onWahl={onModus}
-    />
   );
 }
 
@@ -203,8 +166,6 @@ export function BotsSeite({
   onBots,
   stufe,
   onStufe,
-  modus,
-  onModus,
   startet,
   fehler,
   onLos,
@@ -218,23 +179,19 @@ export function BotsSeite({
   onBots: (n: number) => void;
   stufe: BotLevel;
   onStufe: (stufe: BotLevel) => void;
-  modus: Golfmodus;
-  onModus: (modus: Golfmodus) => void;
   startet: boolean;
   fehler: string | null;
   onLos: () => void;
   onZurueck: () => void;
 }): React.JSX.Element {
   const kursName = spielartName('golf', kurs);
-  const unter =
-    loecher === null
-      ? `${kursName} · ${tn('golf.anzahl.bots', bots, { n: bots })}`
-      : `${kursName} · ${tn('golf.anzahl.bots', bots, { n: bots })} · ${tn('golf.anzahl.loecher', loecher, { n: loecher })}`;
+  const teile = [kursName, tn('golf.anzahl.bots', bots, { n: bots })];
+  if (loecher !== null) teile.push(tn('golf.anzahl.loecher', loecher, { n: loecher }));
   return (
     <SpielRahmen
       gameId="golf"
       titel={t('golf.menue.gegenBots')}
-      unter={unter}
+      unter={teile.join(' · ')}
       akzent={AKZENT}
       onBack={onZurueck}
       zurueckText={t('golf.menue.zurueck')}
@@ -264,9 +221,6 @@ export function BotsSeite({
           wert={stufe}
           onWahl={onStufe}
         />
-      </SpielAbschnitt>
-      <SpielAbschnitt titel={t('golf.fun.modus')}>
-        <ModusWahl modus={modus} onModus={onModus} />
       </SpielAbschnitt>
       <p className={stil.einstiegKlein}>{tf('golf.neu.bots.kurs', { kurs: kursName })}</p>
     </SpielRahmen>

@@ -2,15 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { Spielart } from '../../../api';
 import type { Spielartwahl } from '../../../spielarten/useSpielarten';
-import type { Lobbydaten } from '../bahnwahl';
-import type { Karte } from '../karte';
 import {
   istNeueBahn,
   istNeueSpielart,
   istNeuerKurs,
   nurNeueSpielarten,
-  ohneNeueBahnen,
-  ohneNeueKurse,
   ohneNeueSpielarten,
 } from './filter';
 
@@ -115,43 +111,5 @@ describe('nurNeueSpielarten (Golf neu)', () => {
     const gefiltert = nurNeueSpielarten(wahl([ALT_1, ALT_2], ALT_1));
     expect(gefiltert.spielarten).toEqual([]);
     expect(gefiltert.gewaehlt).toBeNull();
-  });
-});
-
-describe('ohneNeueKurse und ohneNeueBahnen (Bahnauswahl des alten Golf)', () => {
-  const daten: Lobbydaten = {
-    kurse: [
-      { kennung: 'anfaengerrunde', name: 'Anfängerrunde', beschreibung: '', bahnen: ['k01-a'] },
-      { kennung: 'burghof', name: 'Burghof', beschreibung: '', bahnen: ['neu-burghof-1-burgtor'] },
-    ],
-    themen: [{ kennung: 'sand', name: 'Sand' }],
-    bahnThemen: {},
-    eigeneAuswahl: 'Eigene Bahnwahl',
-  };
-
-  it('nimmt die neuen Kurse aus den Lobbydaten und lässt den Rest stehen', () => {
-    const lobby = { daten, vorgabe: { loecher: 9 } };
-    const gefiltert = ohneNeueKurse(lobby);
-    expect(gefiltert.daten?.kurse.map((k) => k.kennung)).toEqual(['anfaengerrunde']);
-    expect(gefiltert.daten?.themen).toBe(daten.themen);
-    expect(gefiltert.vorgabe).toBe(lobby.vorgabe);
-    // Das Original bleibt unberührt — die Daten liegen in einem Zwischenspeicher.
-    expect(daten.kurse).toHaveLength(2);
-  });
-
-  it('gibt dasselbe Objekt zurück, wenn nichts zu filtern ist oder die Daten noch fehlen', () => {
-    const ohne = { daten: { ...daten, kurse: [daten.kurse[0]!] }, vorgabe: {} };
-    expect(ohneNeueKurse(ohne)).toBe(ohne);
-    const leer = { daten: null, vorgabe: {} };
-    expect(ohneNeueKurse(leer)).toBe(leer);
-  });
-
-  it('nimmt die neuen Bahnen aus dem Katalog — an der Kennung oder am Kurs erkannt', () => {
-    const bahn = (id: string, kurs?: string): Karte =>
-      ({ id, name: id, schwierigkeit: 1, breite: 10, hoehe: 10, par: 2, schlagLimit: 6, zeitLimitS: 60, abschlaege: [[1, 1], [2, 1]], loch: [5, 5], waende: [], zonen: [], kurs }) as Karte;
-    const katalog = [bahn('k01-a'), bahn('neu-burghof-1-burgtor', 'burghof'), bahn('sonderbar', 'eisberg'), bahn('k02-b')];
-    expect(ohneNeueBahnen(katalog).map((k) => k.id)).toEqual(['k01-a', 'k02-b']);
-    const alt = [bahn('k01-a'), bahn('k02-b')];
-    expect(ohneNeueBahnen(alt)).toBe(alt);
   });
 });

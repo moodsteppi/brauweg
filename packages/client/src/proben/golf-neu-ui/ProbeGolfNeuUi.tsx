@@ -30,7 +30,6 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { Bahnrekord } from '../../minispiele/golf/Bahnrekord';
-import type { Golfmodus } from '../../minispiele/golf/modifikator';
 import { Abschluss } from '../../minispiele/golf/neu/Abschluss';
 import { Rueckfrage } from '../../minispiele/golf/neu/Blatt';
 import type { Zielwissen } from '../../minispiele/golf/neu/Buehne';
@@ -165,7 +164,6 @@ export function ProbeGolfNeuUi(): React.JSX.Element {
   const fall = useMemo(probeFall, []);
   const anzahl = useMemo(spielerzahl, []);
   const [gewaehlt, setGewaehlt] = useState('burghof');
-  const [modus, setModus] = useState<Golfmodus>('fun');
   const [bots, setBots] = useState(3);
   const [stufe, setStufe] = useState<BotLevel>('standard');
   const [kurs, setKurs] = useState('burghof');
@@ -183,8 +181,6 @@ export function ProbeGolfNeuUi(): React.JSX.Element {
         onBots={setBots}
         stufe={stufe}
         onStufe={setStufe}
-        modus={modus}
-        onModus={setModus}
         startet={false}
         fehler={null}
         onLos={nichts}
@@ -227,8 +223,6 @@ export function ProbeGolfNeuUi(): React.JSX.Element {
         kurse={BEISPIEL_SPIELARTEN.map((art) => art.id)}
         kurs={kurs}
         onKurs={setKurs}
-        modus={modus}
-        onModus={setModus}
         loecher={6}
         onFarbe={nichts}
         onStart={nichts}
@@ -303,12 +297,9 @@ export function ProbeGolfNeuUi(): React.JSX.Element {
       spielarten={BEISPIEL_SPIELARTEN}
       gewaehlt={BEISPIEL_SPIELARTEN.find((art) => art.id === gewaehlt) ?? null}
       onWahl={setGewaehlt}
-      /* Der Burghof zeigt die Miniatur der Probebahn, die anderen beiden das Banner —
-         so sind beide Rückfälle zu sehen, solange die Kursbilder fehlen. */
+      /* Nur für den Rückfall, falls ein Kursbild fehlt: die Miniatur der Probebahn. */
       kursKarte={(k) => (k === 'burghof' ? BURGTOR : null)}
       gesperrt={() => null}
-      modus={modus}
-      onModus={setModus}
       startet={false}
       fehler={null}
       onBack={nichts}
