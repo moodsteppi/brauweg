@@ -33,18 +33,22 @@ interface Stimmung {
  * 0,85 und 0,75 mit fast schwarzem Boden-Anteil — man sah nur noch die Fenster, Straßen und Häuser
  * waren kaum zu unterscheiden. Die Stimmung tragen weiter der dunkle Himmel, die blaue Farbe und die
  * warmen Fenster; hell wie am Tag soll es nicht werden.
+ *
+ * Seit dem 29.11.2026 (Bewertung Prio 10) noch eine Stufe kühler und heller von unten: Das
+ * Boden-Licht (Rückstrahlung) hebt Wände und Wege, der Mond (1,6) zeichnet Dachkanten. Den
+ * Kantenglanz selbst legt `gebaeude.ts` auf (kühles Streiflicht nur nachts).
  */
 const TAG: Stimmung[] = [
-  { t: 0.0, sonne: '#a9c0f2', sonneI: 1.45, zenit: '#060b1c', horizont: '#1a2748', hemiOben: '#5672b4', hemiUnten: '#1d2540', hemiI: 1.15, nebel: '#141d36', nacht: 1, hell: 0.28 },
-  { t: 0.19, sonne: '#a9c0f2', sonneI: 1.25, zenit: '#0b1430', horizont: '#2a3156', hemiOben: '#5672b4', hemiUnten: '#20243a', hemiI: 1.1, nebel: '#1d2440', nacht: 1, hell: 0.3 },
+  { t: 0.0, sonne: '#b4c8f4', sonneI: 1.6, zenit: '#060b1c', horizont: '#1a2748', hemiOben: '#6a86c8', hemiUnten: '#2c3858', hemiI: 1.3, nebel: '#141d36', nacht: 1, hell: 0.28 },
+  { t: 0.19, sonne: '#b4c8f4', sonneI: 1.4, zenit: '#0b1430', horizont: '#2a3156', hemiOben: '#6a86c8', hemiUnten: '#2c3654', hemiI: 1.25, nebel: '#1d2440', nacht: 1, hell: 0.3 },
   { t: 0.24, sonne: '#ff9a5c', sonneI: 1.2, zenit: '#38558c', horizont: '#f0a67c', hemiOben: '#8aa0c8', hemiUnten: '#4a3a30', hemiI: 0.8, nebel: '#c9a28c', nacht: 0.55, hell: 0.62 },
   { t: 0.3, sonne: '#ffd9a8', sonneI: 2.9, zenit: '#5c94d6', horizont: '#d7e4ee', hemiOben: '#bcd6f2', hemiUnten: '#6b5a40', hemiI: 0.8, nebel: '#c8dbe8', nacht: 0, hell: 0.9 },
   { t: 0.5, sonne: '#fff3e0', sonneI: 3.4, zenit: '#4f92e6', horizont: '#d4e9f7', hemiOben: '#c6defa', hemiUnten: '#74643f', hemiI: 0.85, nebel: '#c9e0f0', nacht: 0, hell: 1 },
   { t: 0.68, sonne: '#ffe6bc', sonneI: 3.2, zenit: '#5390dc', horizont: '#dfe6e8', hemiOben: '#c3d7ef', hemiUnten: '#76633e', hemiI: 0.82, nebel: '#d2dde6', nacht: 0, hell: 0.96 },
   { t: 0.76, sonne: '#ff9750', sonneI: 2.6, zenit: '#4a5d9c', horizont: '#ffa36c', hemiOben: '#b3aed0', hemiUnten: '#6a4c38', hemiI: 0.95, nebel: '#e0a684', nacht: 0.2, hell: 0.78 },
   { t: 0.81, sonne: '#ff6a3c', sonneI: 0.9, zenit: '#2a325e', horizont: '#b2607a', hemiOben: '#6a6892', hemiUnten: '#2a2028', hemiI: 0.7, nebel: '#6a4d66', nacht: 0.7, hell: 0.5 },
-  { t: 0.87, sonne: '#a9c0f2', sonneI: 1.3, zenit: '#0a1230', horizont: '#28305a', hemiOben: '#5672b4', hemiUnten: '#20243a', hemiI: 1.1, nebel: '#1d2440', nacht: 1, hell: 0.3 },
-  { t: 1.0, sonne: '#a9c0f2', sonneI: 1.45, zenit: '#060b1c', horizont: '#1a2748', hemiOben: '#5672b4', hemiUnten: '#1d2540', hemiI: 1.15, nebel: '#141d36', nacht: 1, hell: 0.28 },
+  { t: 0.87, sonne: '#b4c8f4', sonneI: 1.45, zenit: '#0a1230', horizont: '#28305a', hemiOben: '#6a86c8', hemiUnten: '#2c3654', hemiI: 1.25, nebel: '#1d2440', nacht: 1, hell: 0.3 },
+  { t: 1.0, sonne: '#b4c8f4', sonneI: 1.6, zenit: '#060b1c', horizont: '#1a2748', hemiOben: '#6a86c8', hemiUnten: '#2c3858', hemiI: 1.3, nebel: '#141d36', nacht: 1, hell: 0.28 },
 ];
 
 const _a = new THREE.Color();

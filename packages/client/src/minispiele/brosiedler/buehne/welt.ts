@@ -123,7 +123,11 @@ export interface WeltDaten {
   leute?: BuehnenPerson[];
 }
 
-/** Bauvorschau: ein Geist auf der Karte, grün = erlaubt, rot = nicht. */
+/**
+ * Bauvorschau: das Modell halb durchsichtig auf einer umrandeten Stellfläche, grün = erlaubt,
+ * rot = nicht. Bäume auf der Stellfläche blendet die Bühne dabei aus, das Raster zeigt sie nur
+ * im Umfeld von drei Feldern.
+ */
 export interface Bauvorschau {
   art: string;
   x: number;
@@ -131,6 +135,19 @@ export interface Bauvorschau {
   groesse: number;
   drehung: number;
   erlaubt: boolean;
+  /**
+   * Optional: das Feld des Straßenanschlusses (am Rand der Grundfläche). Es bekommt ein eigenes
+   * Zeichen, einen Pfeil zum Eingang. Fehlt die Angabe (`undefined`), sucht die Bühne selbst: eine
+   * Straße am Rand der Grundfläche, am liebsten vor dem Eingang, sonst das Feld vor dem Eingang
+   * als Vorschlag. `null` = kein Zeichen (z. B. Lager und Kontor, die selbst das Lager sind).
+   */
+  anschluss?: [number, number] | null;
+  /**
+   * Optional: Hat das Gebäude an diesem Feld Anschluss ans Lager? Ja = goldenes Zeichen, nein =
+   * gestrichelter weißer Rahmen („hier fehlt die Straße“). Fehlt die Angabe, zählt eine Straße auf
+   * dem Anschlussfeld als Anschluss.
+   */
+  angeschlossen?: boolean;
 }
 
 /** Straße beim Ziehen: die Felder, die gebaut würden. */

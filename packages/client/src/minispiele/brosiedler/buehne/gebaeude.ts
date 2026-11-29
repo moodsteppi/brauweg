@@ -50,6 +50,7 @@ if (aTeil > 0.5 && aTeil < 1.5) {
 
 const GEB_FRAGMENT_KOPF = /* glsl */ `
 uniform float uHoehe;
+uniform vec4 uAkzent;
 varying float vGlanz;
 varying float vLokalY;
 varying vec4 vExtra;
@@ -87,14 +88,33 @@ const GEB_LEUCHTEN = /* glsl */ `
 // Leuchtkarte eines echten Modells (emissiveMap im glb) brennt nur nachts. In der Ferne kräftiger:
 // Die Fenster sind dann kleiner als ein Pixel, die Mipmaps mitteln sie mit der dunklen Wand weg,
 // und die Stadt sah von weitem fast unbeleuchtet aus.
-totalEmissiveRadiance *= smoothstep(0.15, 0.7, uNacht) * 2.4 * (1.0 + 1.6 * smoothstep(18.0, 90.0, length(vWelt - cameraPosition)));
+// Die Fernverstärkung war bis zum 29.11.2026 2,6-fach; mit der niedrigen Bloom-Schwelle von damals
+// überstrahlten die Fenster dann die ganze Fassade.
+totalEmissiveRadiance *= smoothstep(0.15, 0.7, uNacht) * 2.2 * (1.0 + 0.9 * smoothstep(18.0, 90.0, length(vWelt - cameraPosition)));
 #endif
 {
   // Nicht jedes Fenster ist an: Zufall je Fensterort und Gebäude.
   float h = fract(sin(dot(floor(vWelt * 5.0).xz + vExtra.y * 13.0, vec2(41.3, 289.1))) * 43758.5453);
   float an = step(0.28, h) * step(0.999, vExtra.x);
   float flackern = 0.85 + 0.15 * sin(uZeit * 3.0 + h * 40.0);
-  totalEmissiveRadiance += vec3(1.0, 0.6, 0.26) * vGlanz * smoothstep(0.15, 0.7, uNacht) * an * 2.6 * flackern;
+  totalEmissiveRadiance += vec3(1.0, 0.6, 0.26) * vGlanz * smoothstep(0.15, 0.7, uNacht) * an * 2.2 * flackern;
+}
+`;
+
+/**
+ * Nachts ein kühles Streiflicht auf Kanten und Flächen, die von der Kamera wegkippen (Mondlicht).
+ * Ohne es soffen Gebäudekanten in der Nacht ab, und von einem Haus blieben nur die Fenster.
+ * Dazu der Akzent je Gebäudeart (`AKZENT`): ein schwacher Saum, der mit der Entfernung wächst,
+ * damit Kontor, Markt und die großen Werkstätten aus der Spielhöhe herausstehen.
+ */
+const GEB_LICHT = /* glsl */ `
+{
+  float kante = pow(1.0 - saturate(dot(normal, geometryViewDir)), 2.6);
+  float hell = 0.45 + 0.55 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  reflectedLight.indirectDiffuse += vec3(0.26, 0.34, 0.56) * kante * smoothstep(0.6, 1.0, uNacht) * hell * 0.42;
+  float fern = smoothstep(14.0, 48.0, length(vWelt - cameraPosition));
+  // An der Helligkeit des Stoffs: In der Abenddämmerung färbte ein fester Saum ganze Fassaden.
+  reflectedLight.indirectDiffuse += uAkzent.rgb * kante * uAkzent.a * fern * hell * (1.0 - 0.6 * uNacht);
 }
 `;
 
@@ -119,6 +139,14 @@ interface Stufe {
 }
 
 type StufenName = 'voll' | 'fern';
+
+/** Was der Bau-Geist von einer Gebäudeart braucht (siehe `Gebaeude.modellFuer`). */
+export interface GeistModell {
+  geometrien: THREE.BufferGeometry[];
+  karten: (THREE.Texture | null)[];
+  groesse: number;
+  hoehe: number;
+}
 
 interface ArtDaten {
   ersatz: Modell;
@@ -220,30 +248,71 @@ ${GLSL_GEMEINSAM}
 attribute vec4 aExtra;
 varying vec2 vUv;
 varying float vStaerke;
+varying float vBoden;
 void main() {
   vec3 ort = instanceMatrix[3].xyz;
   vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   float s = aExtra.x * (0.95 + 0.05 * sin(uZeit * 5.0 + aExtra.y * 30.0));
-  vec3 p = ort + (rechts * position.x + oben * position.y) * s;
   vUv = uv;
   vStaerke = smoothstep(0.2, 0.75, uNacht) * aExtra.z;
-  vec4 mv = viewMatrix * vec4(p, 1.0);
-  mv.xyz += normalize(-mv.xyz) * 0.15;
-  gl_Position = projectionMatrix * mv;
+  vBoden = aExtra.w;
+  if (aExtra.w > 0.5) {
+    // Lichtfleck einer Laterne auf dem Weg: flach liegend, damit das warme Licht sichtbar an ihr hängt.
+    vec3 p = ort + vec3(position.x, 0.0, -position.y) * s;
+    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  } else {
+    vec3 p = ort + (rechts * position.x + oben * position.y) * s;
+    vec4 mv = viewMatrix * vec4(p, 1.0);
+    mv.xyz += normalize(-mv.xyz) * 0.15;
+    gl_Position = projectionMatrix * mv;
+  }
 }
 `;
 
 const GLUT_F = /* glsl */ `
 varying vec2 vUv;
 varying float vStaerke;
+varying float vBoden;
 void main() {
   float r = length(vUv - 0.5) * 2.0;
-  float a = pow(max(0.0, 1.0 - r), 2.2) * vStaerke;
+  // Hof: kleiner, harter Kern statt weiter Glocke. Boden: weicher, schwacher Lichtfleck.
+  float a = vBoden > 0.5 ? pow(max(0.0, 1.0 - r), 1.6) * 0.32 : pow(max(0.0, 1.0 - r), 3.0) * 1.1;
+  a *= vStaerke;
   if (a < 0.005) discard;
-  gl_FragColor = vec4(vec3(1.0, 0.66, 0.3) * a * 1.15, 1.0);
+  gl_FragColor = vec4(vec3(1.0, 0.66, 0.3) * a, 1.0);
 }
 `;
+
+/**
+ * Akzent je Gebäudeart (Farbe, Stärke): ein Saum an den Kanten, der erst aus mittlerer Entfernung
+ * greift (`GEB_LICHT`). Aus der Spielhöhe rückten die Dächer farblich zusammen, und Kontor, Markt
+ * oder Werft fand man nur über die Form (Bewertung 29.11.2026, Prio 9). Wohnhäuser bleiben ohne.
+ */
+const AKZENT: Record<string, [string, number]> = {
+  kontor: ['#ffd27a', 0.38],
+  marktplatz: ['#ffcf6a', 0.34],
+  lagerhaus: ['#ffd27a', 0.2],
+  werft: ['#bfe2ff', 0.24],
+  kapelle: ['#eef2ff', 0.26],
+  wirtshaus: ['#ffc080', 0.18],
+  badehaus: ['#c8eef0', 0.18],
+  muehle: ['#fff0c8', 0.2],
+  saegewerk: ['#ffd0a0', 0.15],
+  schmiede: ['#ffb080', 0.15],
+  brauerei: ['#ffd090', 0.15],
+  baeckerei: ['#ffd8a0', 0.15],
+  ziegelei: ['#ffb090', 0.15],
+  weberei: ['#f0dcc8', 0.15],
+  glashuette: ['#d0f0ff', 0.15],
+};
+
+function akzentFuer(art: string): THREE.Vector4 {
+  const a = AKZENT[art];
+  if (!a) return new THREE.Vector4(0, 0, 0, 0);
+  const c = new THREE.Color(a[0]);
+  return new THREE.Vector4(c.r, c.g, c.b, a[1]);
+}
 
 export class Gebaeude implements Teil {
   readonly objekt = new THREE.Group();
@@ -314,7 +383,7 @@ export class Gebaeude implements Teil {
   }
 
   /** Stoff für Gebäude: Bauen, Fenster, Rotor, Einfärbung. */
-  private stoffFuer(hoehe: number, rotor: THREE.Vector3 | undefined, baustelle: boolean, basis?: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  private stoffFuer(hoehe: number, rotor: THREE.Vector3 | undefined, baustelle: boolean, basis?: THREE.MeshStandardMaterial, art = ''): THREE.MeshStandardMaterial {
     const m = basis ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
     if (baustelle) {
       m.side = THREE.DoubleSide;
@@ -323,12 +392,13 @@ export class Gebaeude implements Teil {
     if (basis) m.defines = { ...(m.defines ?? {}), ECHTES_MODELL: 1 };
     return patche(m, this.g, {
       name: `brosiedler-geb${baustelle ? '-bau' : ''}${basis ? '-glb' : ''}`,
-      uniforms: { uHoehe: { value: hoehe }, uRotor: { value: rotor ?? new THREE.Vector3(0, -99, 0) } },
+      uniforms: { uHoehe: { value: hoehe }, uRotor: { value: rotor ?? new THREE.Vector3(0, -99, 0) }, uAkzent: { value: akzentFuer(art) } },
       vertexKopf: GEB_VERTEX_KOPF,
       vertexForm: GEB_VERTEX_FORM,
       fragmentKopf: GEB_FRAGMENT_KOPF,
       fragmentFarbe: GEB_FRAGMENT_FARBE,
       fragmentLeuchten: GEB_LEUCHTEN,
+      fragmentLicht: GEB_LICHT,
     });
   }
 
@@ -347,7 +417,7 @@ export class Gebaeude implements Teil {
     let d = this.arten.get(art);
     if (d) return d;
     const ersatz = ersatzModell(art);
-    const fertigStoff = this.stoffFuer(ersatz.hoehe, ersatz.rotor, false);
+    const fertigStoff = this.stoffFuer(ersatz.hoehe, ersatz.rotor, false, undefined, art);
     const bauStoff = this.stoffFuer(ersatz.hoehe, ersatz.rotor, true);
     // Groß genug für eine ganze Weltkarte voller Hütten (alle Spieler): Ein voller Topf ließe Häuser weg.
     const ersatzFertig = new Instanzen(ersatz.geometrie, fertigStoff, 1500);
@@ -490,7 +560,7 @@ export class Gebaeude implements Teil {
           basis.map = gepolstert;
         } else basis.map.anisotropy = 8;
       }
-      const fertigStoff = this.stoffFuer(hoehe, undefined, false, basis.clone());
+      const fertigStoff = this.stoffFuer(hoehe, undefined, false, basis.clone(), art);
       const bauStoff = this.stoffFuer(hoehe, undefined, true, basis.clone());
       // Volle Modelle sind durch das Budget begrenzt; die Fernstufe trägt notfalls die ganze Weltkarte.
       const fertig = new Instanzen(geo, fertigStoff, name === 'voll' ? 400 : 1500);
@@ -518,12 +588,22 @@ export class Gebaeude implements Teil {
     return { toepfe, hoehe: Math.max(kasten.max.y, 0.1), kasten, zahl: 0, zahlBau: 0, schatten, zahlSchatten: 0 };
   }
 
-  /** Geometrie(n) für den Bau-Geist einer Art. */
-  modellFuer(art: string): { geometrien: THREE.BufferGeometry[]; groesse: number; hoehe: number } {
+  /**
+   * Geometrie(n) für den Bau-Geist einer Art, dazu je Geometrie die Farbtextur des echten Modells
+   * (null = Eckfarben, beim Ersatzhaus). Die Texturen gehören weiter den Gebäudestoffen.
+   */
+  modellFuer(art: string): GeistModell {
     const d = this.art(art);
     const st = d.voll ?? d.fern;
-    if (st) return { geometrien: st.toepfe.map((t) => t.fertig.mesh.geometry), groesse: standardGroesse(art), hoehe: st.hoehe };
-    return { geometrien: [d.ersatz.geometrie], groesse: d.ersatz.groesse, hoehe: d.ersatz.hoehe };
+    if (st) {
+      return {
+        geometrien: st.toepfe.map((t) => t.fertig.mesh.geometry),
+        karten: st.toepfe.map((t) => (t.fertig.mesh.material as THREE.MeshStandardMaterial).map ?? null),
+        groesse: standardGroesse(art),
+        hoehe: st.hoehe,
+      };
+    }
+    return { geometrien: [d.ersatz.geometrie], karten: [null], groesse: d.ersatz.groesse, hoehe: d.ersatz.hoehe };
   }
 
   /** Zum Nachmessen: wie viele Gebäude im letzten Bild in welcher Detailstufe standen. */
@@ -731,8 +811,9 @@ export class Gebaeude implements Teil {
       }
       if (this.g.uNacht.value > 0.1) {
         const lichter = echt && d.modellLichter ? d.modellLichter : d.ersatz.lichter;
-        // Am echten Modell sitzen die Lichter an Fenstern und Türen: kleinere Höfe.
-        const hof = echt ? 0.2 * k + 0.1 : 0.28 * k + 0.14;
+        // Am echten Modell sitzen die Lichter an Fenstern und Türen: kleine Höfe (bis 29.11.2026
+        // fast doppelt so groß — sie verdeckten die Fassade, an der sie hingen).
+        const hof = echt ? 0.13 * k + 0.06 : 0.18 * k + 0.08;
         for (const p of lichter) {
           v.set(cx + (p.x * c + p.z * s) * k, cy + p.y * k * (echt ? 1 : streckY), cz + (-p.x * s + p.z * c) * k);
           schreibeMatrix(this.m, 0, v.x, v.y, v.z, 0, 1);
@@ -748,7 +829,10 @@ export class Gebaeude implements Teil {
       if (this.laternen.setze(nLat, this.m, 0, 1, hash01(p.x * 10, p.z * 10), 0, 0)) nLat++;
       if (this.g.uNacht.value > 0.1) {
         schreibeMatrix(this.m, 0, p.x, p.y + 0.44, p.z, 0, 1);
-        if (this.glut.setze(nL, this.m, 0, 0.42, p.x, 1, 0)) nL++;
+        if (this.glut.setze(nL, this.m, 0, 0.26, p.x, 1, 0)) nL++;
+        // Und der Lichtfleck darunter auf dem Weg.
+        schreibeMatrix(this.m, 0, p.x, p.y + 0.035, p.z, 0, 1);
+        if (this.glut.setze(nL, this.m, 0, 2.4, p.x, 1, 1)) nL++;
       }
     }
     this.laternen.schliesse(nLat);

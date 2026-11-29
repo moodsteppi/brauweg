@@ -674,6 +674,8 @@ function Szene({
     t.himmel.tageszeit = p.tageszeit;
     t.himmel.wetter = p.wetter;
     t.markierung.setze(p.auswahl ?? null, p.vorschau ?? null, p.strassenVorschau ?? null, p.reichweite ?? null, p.feldmarkierung ?? null);
+    // Bäume auf der Stellfläche der Bauvorschau verschwinden, damit Modell und Fläche lesbar bleiben.
+    t.vegetation.ausblenden(p.vorschau ?? null);
     for (const teil of t.alle) teil.aktualisiere(bild);
     const trueb = Math.max(t.himmel.regen * 0.75, t.himmel.nebelStaerke * 0.55);
     t.wasser.setzeLicht(t.himmel.licht, 0.5 + t.himmel.regen * 0.35);
@@ -683,8 +685,9 @@ function Szene({
 
     gl.info.reset();
     if (post.current) {
-      // Tilt-Shift stärker, je näher man ist — so wirkt es wie ein Modell auf dem Tisch.
-      const tilt = THREE.MathUtils.clamp(1.25 - (gl0.abstand - 8) / 110, 0.35, 1.2);
+      // Tilt-Shift nur nah spürbar (Modell auf dem Tisch), in der normalen Spielhöhe kaum noch: Die
+      // ganze sichtbare Stadt soll scharf bleiben. Vorher lag er bei Abstand 35 noch bei 0,9.
+      const tilt = 0.2 + 0.6 * THREE.MathUtils.clamp((30 - gl0.abstand) / 22, 0, 1);
       post.current.stimmung(t.g.uNacht.value, trueb, tilt);
       post.current.zeichne(dt);
     } else {

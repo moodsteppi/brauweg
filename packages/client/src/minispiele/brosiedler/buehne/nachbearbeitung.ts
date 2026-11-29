@@ -1,7 +1,12 @@
 /**
  * Kino-Look: Bild → Bloom (Lichter glühen) → Tonwerte/sRGB → ein letzter
- * Durchgang mit Miniatur-Unschärfe oben und unten (Tilt-Shift), Farbabstimmung
- * und Vignette. Der letzte Durchgang ist EIN Shader, damit das Handy nicht
+ * Durchgang mit Miniatur-Unschärfe am oberen und unteren Rand (Tilt-Shift),
+ * Farbabstimmung und Vignette.
+ *
+ * Die Unschärfe greift erst im äußersten Sechstel des Bildes und ist schwach:
+ * Bis zum 29.11.2026 begann sie schon bei 16 % Abstand zur Mitte, und im
+ * Spiel verschwammen Dächer und Bauflächen bereits in der mittleren Ansicht
+ * (Bewertung Prio 10). Wie stark sie ist, gibt die Bühne nach Zoom vor. Der letzte Durchgang ist EIN Shader, damit das Handy nicht
  * für jeden Effekt das ganze Bild noch einmal schreiben muss.
  *
  * Stufe „hoch“: MSAA ×4, Bloom halbe Auflösung, 16 Abtastungen Unschärfe.
@@ -25,8 +30,9 @@ const KINO = {
     tDiffuse: { value: null as THREE.Texture | null },
     uAufl: { value: new THREE.Vector2(1, 1) },
     uTilt: { value: 1 },
-    uMitte: { value: 0.52 },
-    uBand: { value: 0.16 },
+    uMitte: { value: 0.5 },
+    /** Bis zu diesem Abstand von der Mitte (Bildhöhe) bleibt alles scharf. */
+    uBand: { value: 0.34 },
     uVignette: { value: 0.32 },
     uSaett: { value: 1.12 },
     uKontrast: { value: 1.06 },
@@ -53,7 +59,7 @@ const KINO = {
       vec4 c = texture2D(tDiffuse, vUv);
       // Miniatur-Unschärfe: außerhalb des scharfen Bands wächst der Radius.
       float abw = abs(vUv.y - uMitte);
-      float r = smoothstep(uBand, uBand + 0.36, abw) * uTilt * (uAufl.y / 900.0) * 7.0;
+      float r = smoothstep(uBand, 0.5, abw) * uTilt * (uAufl.y / 900.0) * 4.0;
       if (r > 0.4) {
         vec3 s = c.rgb;
         float n = 1.0;
@@ -102,7 +108,8 @@ export class Nachbearbeitung {
     this.ziel = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: q === 'hoch' ? 4 : 0 });
     this.composer = new EffectComposer(gl, this.ziel);
     this.render = new RenderPass(szene, kamera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.92);
+    // Kleiner Radius: Die Höfe bleiben an Fenstern und Laternen, statt die Fassaden zu überstrahlen.
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.3, 0.93);
     this.kino = new ShaderPass(KINO);
     // Gehalten, nicht nur übergeben: Der Composer entsorgt seine Passes nicht, und
     // jeder Qualitätswechsel ließe sonst Material und Vollbild-Dreieck zurück.
@@ -133,13 +140,19 @@ export class Nachbearbeitung {
     (this.kino.uniforms.uAufl.value as THREE.Vector2).set(b * dpr, h * dpr);
   }
 
-  /** Stimmung je Tageszeit/Wetter: nachts mehr Bloom, bei Nebel weniger Kontrast. */
+  /**
+   * Stimmung je Tageszeit/Wetter: nachts etwas mehr Bloom, bei Nebel weniger Kontrast.
+   * Nachts lag die Schwelle bis zum 29.11.2026 bei 0,55 und die Stärke bei 0,83 — dann glühte
+   * jede mondbeschienene Wand mit, und die Lichtpunkte überstrahlten die Fassaden. Jetzt blühen
+   * nur noch echte Lichtquellen (Fenster, Laternen; deutlich über 1).
+   */
   stimmung(nacht: number, trueb: number, tilt: number): void {
-    this.bloom.strength = 0.28 + nacht * 0.55;
-    this.bloom.threshold = 0.9 - nacht * 0.35;
+    this.bloom.strength = 0.24 + nacht * 0.26;
+    this.bloom.threshold = 0.93 - nacht * 0.13;
     const u = this.kino.uniforms;
     u.uTilt.value = tilt;
-    u.uSaett.value = 1.08 - trueb * 0.25 - nacht * 0.1;
+    // Nachts entsättigt (Mondlicht): Das Gras blieb sonst tagesgrün, nur die Fenster bleiben warm.
+    u.uSaett.value = 1.08 - trueb * 0.25 - nacht * 0.22;
     u.uKontrast.value = 1.07 - trueb * 0.08;
     u.uVignette.value = 0.3 + nacht * 0.15;
     // Nachts kühler (Mondlicht), am Tag ein Hauch warm.

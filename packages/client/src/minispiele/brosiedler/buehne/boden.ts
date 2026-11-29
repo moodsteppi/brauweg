@@ -212,6 +212,10 @@ bc = mix(bc, bc * vec3(0.96, 1.0, 1.08) + 0.02, smoothstep(2.0, 9.0, vWelt.y) * 
 bc *= 0.9 + 0.2 * nG;
 bc = mix(bc, bc * vec3(1.06, 1.02, 0.9), smoothstep(0.55, 0.8, nG) * 0.5);
 bc *= 1.0 - 0.22 * uNass;
+// Nachts schimmern Wege und Pflaster hell im Mondlicht: Sonst versanken sie im dunklen Gras, und
+// man sah nur noch die Fenster (Bewertung 29.11.2026, Prio 10).
+// Erst in der echten Nacht: In der Abenddämmerung (uNacht ≈ 0,7) färbte es die Wege sonst violett.
+bc = mix(bc, bc * vec3(1.25, 1.32, 1.5) + vec3(0.016, 0.02, 0.034), (r6 + r7) / rs * smoothstep(0.75, 1.0, uNacht));
 // Lichtspiel unter Wasser (Kaustik) im flachen Wasser.
 float bTief = -vWelt.y;
 if (bTief > 0.0) {
