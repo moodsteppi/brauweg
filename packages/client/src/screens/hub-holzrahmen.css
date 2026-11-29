@@ -1,0 +1,34 @@
+/* Neun Segmente statt eines gestreckten Bildes: Ecken bleiben bei jeder
+   Kachelbreite gleich groß. Die transparente Mitte verdeckt keine Inhalte. */
+.hb.hb :is(.hb-sk, .hb-startkachel, .hb-social-link, .sam-bereichskachel, .sam-design, .markt-angebot, .markt-held, .hb-quer, .hb-party) {
+  position: relative;
+  --rahmen-ecke: 19px;
+  border-radius: 17px;
+  border-color: transparent;
+}
+.hb.hb :is(.hb-sk, .hb-startkachel, .hb-social-link, .sam-bereichskachel, .sam-design, .markt-angebot, .markt-held, .hb-quer, .hb-party)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: var(--rahmen-ecke, 12px) solid transparent;
+  border-image: url('/hub/rahmen/holz-gold.webp') 13% / var(--rahmen-ecke, 12px) / 0 stretch;
+  pointer-events: none;
+  z-index: 5;
+}
+.hb.hb .hb-social-link { --rahmen-ecke: 15px; border-radius: 13px; }
+.hb.hb .hb-sk-bild { border-bottom: 1px solid #bf9241; }
+.hb.hb .sam-design.ist-aktiv { outline: 2px solid #ffe194; outline-offset: 2px; }
+.hb.hb :is(.hb-sk, .hb-startkachel, .hb-social-link):focus-visible {
+  outline: 3px solid #ffe194;
+  outline-offset: 3px;
+}
+
+/* Spielkacheln schneiden NICHT ab (28.11.2026). Mit `overflow: hidden` an der
+   Kachel blitzte der Holzrahmen auf dem iPhone beim Hereinwischen kurz auf und
+   verschwand dann (Robin) — Safari verliert das Rahmenbild des `::before`,
+   sobald der Zieh-Pager (`.hb-track`, will-change) seine Ebene wieder abgibt.
+   Die Kacheln der Sammlung schneiden nicht ab und behalten ihren Rahmen. Die
+   runden Ecken bekommt deshalb das Bild selbst. */
+/* Doppelte Klasse: spielraster.css (`.hb .hb-einheitlich .hb-sk`) laedt spaeter und waere sonst gleich stark. */
+.hb.hb .hb-sk.hb-sk { overflow: visible; }
+.hb.hb .hb-sk-bild { border-radius: 16px 16px 0 0; }

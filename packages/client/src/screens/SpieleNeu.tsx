@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type GameSummary, type Me, type RankingEntry } from '../api';
-import { deckForGame, rueckenBild } from '../decks';
+import { deckForGame, rueckenBild, RUECKEN } from '../decks';
 import { CardFront, CardBack } from '../CardFace';
 import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
@@ -10,10 +10,16 @@ import { imUmfang } from '../umfang';
 import { EINZELSPIELE, einzelKennung, einzelName } from '../minispiele/partykiste/einzelspiele';
 import { sitzSpanne } from '../sitzspanne';
 import { SZENEN, szeneBild } from '../szenen';
+import './spielraster.css';
+import './kategorie-register.css';
+import { BRO_SPIELE } from '../broremote/spiele';
 import { bannerFuer } from './StartNeu';
+import { SammelIcon, SammlungVorschau, type SammelBereich } from './SammlungVorschau';
+import { HubBildIcon } from './HubBildIcon';
+import { Herz } from './EinstiegEcke';
 
 /**
- * Der Reiter „Spiele" im neuen Hub und die Spielseite davor
+ * Der Reiter „Spiele" im neuen Hub und die Übersichtsseite eines Spiels
  * (Entwurf „Nachtblau & Gold", Fassung 4 vom 26.09.2026).
  *
  * Spiele stehen nach Kategorien. Die Kategorien kennt nur der Client: Im
@@ -21,8 +27,12 @@ import { bannerFuer } from './StartNeu';
  * Ordnung für die Anzeige. Ein Spiel, das in keiner steht, landet unter
  * „Weitere" und fällt so nie still heraus.
  *
- * Ein Tipp auf ein Spiel öffnet seine Spielseite, erst „Zum Spiel" führt in
- * die eigene Lobby des Spiels (Robin, 26.09.2026).
+ * Ein Tipp auf ein Spiel führt seit dem 28.11.2026 abends direkt in seinen
+ * Spieleinstieg (Spielarten und Quick-Play). Die Übersicht mit Ausstattung,
+ * Trophäen und Rangliste (`SpielSeite`) öffnet dort der runde Eckknopf
+ * (EinstiegEcke.tsx) — vorher stand sie davor, und jedes Spiel kostete einen
+ * Tipp mehr (Robin: „möglichst wenig Klicks ins Spiel"). Über `offen` lässt
+ * sie sich im Reiter weiter zeigen (Probe `?dev=hub&tab=spiele&spiel=…`).
  */
 
 /*
@@ -39,11 +49,12 @@ interface Kategorie {
 }
 
 const KATEGORIEN: readonly Kategorie[] = [
+  { id: 'wuerfel', titel: 'Würfelspiele', einzahl: 'Würfelspiel', spiele: ['wuerfelglanz'], icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="8" cy="8" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="16" cy="16" r="1" /></> },
   {
     id: 'karten',
     titel: 'spielwahl.kategorie.karten',
     einzahl: 'spielwahl.einzahl.karten',
-    spiele: ['doppelkopf', 'skat', 'dreckbro', 'wizard', 'cambio', 'easypoker'],
+    spiele: ['doppelkopf', 'skat', 'dreckbro', 'brobluff', 'wizard', 'cambio', 'easypoker'],
     icon: <path d="M4 7.5 13 5l3 13-9 2.5z M11 4.5l7-1.5 3 13-3 .7" />,
   },
   {
@@ -74,7 +85,7 @@ const KATEGORIEN: readonly Kategorie[] = [
  * übernommen): die Spiele, für die `spielwahl.zusatz.<id>` existiert.
  */
 const ZUSATZ: ReadonlySet<string> = new Set([
-  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro',
+  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff',
 ]);
 
 /** Spiele mit Kartenblatt und Tisch aus der Sammlung. */
@@ -89,6 +100,17 @@ function Symbol({ children }: { children: React.ReactNode }): React.JSX.Element 
       {children}
     </svg>
   );
+}
+
+/** Die Kategorien behalten ihre Motive aus den Abschnittsüberschriften. */
+function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
+  if (id === 'alle' || id === 'denken') return <Symbol><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></Symbol>;
+  if (id === 'broremote') return <Symbol><path d="M3 4h14v11H3z M6 20h8 M10 15v5"/><rect x="18" y="11" width="4" height="11" rx="1"/></Symbol>;
+  if (id === 'solo') return <Symbol><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></Symbol>;
+  if (id === 'bald') return <Symbol><path d="M6 3h12 M6 21h12 M7 3v4l5 5-5 5v4 M17 3v4l-5 5 5 5v4"/></Symbol>;
+  if (id === 'favoriten') return <Symbol>{FAVORIT_ZEICHEN}</Symbol>;
+  if (id === 'zuletzt') return <Symbol>{ZULETZT_ZEICHEN}</Symbol>;
+  return <Symbol>{KATEGORIEN.find(k => k.id === id)?.icon ?? <path d="M4 7h16v14H4z M8 7V3h8v4"/>}</Symbol>;
 }
 
 /**
@@ -108,10 +130,60 @@ function Symbol({ children }: { children: React.ReactNode }): React.JSX.Element 
  * für beide Plattformen fragen können.
  */
 export function chipsFuer(spielbar: readonly string[], app: boolean): readonly { id: string; titel: string }[] {
-  const belegt = KATEGORIEN.filter((k) => spielbar.some((id) => k.spiele.includes(id)));
-  const chips = belegt.map((k) => ({ id: k.id, titel: t(k.titel) }));
+  const belegt = KATEGORIEN.filter((k) => k.id === 'denken' || spielbar.some((id) => k.spiele.includes(id)));
+  const chips = [{ id: 'broremote', titel: 'BroRemote' }, ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
   return app ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
+
+/** Arenen außerhalb der Tischschicht — Ziel und Bild wie in ihren Registern. */
+const ARENEN: Readonly<Record<string, { name: string; bild: string }>> = {
+  'tanks-online': { name: 'BroTanks Online', bild: '/broremote/ausbau/tanks.webp' },
+  'ice-clash': { name: 'Bro Ice Clash', bild: '/ice-clash/titel.webp' },
+};
+
+/** Solo-Spiele mit Bild wie im Register „Allein". Namen als Funktion: t() muss beim Zeichnen laufen. */
+const SOLO: Readonly<Record<string, { name: () => string; bild: string; stil?: React.CSSProperties }>> = {
+  prosubway: { name: () => t('modus.prosubway'), bild: '/hub/banner-prosubway.webp' },
+  kartenmanufaktur: { name: () => 'Kartenmanufaktur', bild: '/manufaktur/werkstatt-hero.webp' },
+  flyingbro: { name: () => 'Flying Bro', bild: '/flyingbro/bro-pelle-flug.webp', stil: { backgroundSize: 'contain', backgroundRepeat: 'no-repeat' } },
+  browort: { name: () => 'Browort', bild: '/hub/browort-icon.webp' },
+  brosiedler: { name: () => 'Brosiedler', bild: '/brosiedler/titel.webp' },
+};
+
+/** Das kleine Herz an einer Favoriten-Kachel; der Name steht für das Vorlesen dabei. */
+function FavoritMarke(): React.JSX.Element {
+  return (
+    <span className="hb-sk-herz">
+      <Herz voll />
+      <span className="hb-sk-herz-text">{t('spielwahl.favorit.marke')}</span>
+    </span>
+  );
+}
+
+/**
+ * Die Kacheln von Favoriten und „Zuletzt gespielt" (Robin, B4): Favoriten in
+ * der gespeicherten Reihenfolge, zuletzt gespielt ohne die Favoriten — ein
+ * Spiel steht so nie zweimal übereinander. Eine leere Liste heißt: kein Chip
+ * und keine Reihe (kein leerer Kasten bei einem neuen Konto).
+ */
+function deineKacheln(
+  favoriten: readonly string[],
+  zuletzt: readonly string[],
+  kachelFuer: (id: string, favorit: boolean) => React.JSX.Element | null,
+): { favoriten: React.JSX.Element[]; zuletzt: React.JSX.Element[] } {
+  const fav = favoriten.map((id) => kachelFuer(id, true)).filter((k): k is React.JSX.Element => k !== null);
+  const schonDa = new Set(favoriten);
+  const zul = [...new Set(zuletzt)]
+    .filter((id) => !schonDa.has(id))
+    .map((id) => kachelFuer(id, false))
+    .filter((k): k is React.JSX.Element => k !== null);
+  return { favoriten: fav, zuletzt: zul };
+}
+
+/** Uhr mit Pfeil zurück — „Zuletzt gespielt" im Chip und über der Reihe. */
+const ZULETZT_ZEICHEN = <path d="M4 12a8 8 0 1 0 2.4-5.7 M4 4v4h4 M12 8v4l3 2" />;
+/** Dasselbe Herz wie auf der Kachel, als Umriss für Chip und Überschrift. */
+const FAVORIT_ZEICHEN = <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" />;
 
 function kategorieVon(gameId: string): Kategorie | null {
   return KATEGORIEN.find((k) => k.spiele.includes(gameId)) ?? null;
@@ -124,8 +196,10 @@ export function SpieleNeu({
   onPick,
   onSolo,
   onBald,
+  onBock,
   onSammlung,
   onLernen,
+  onKontoNeu,
 }: {
   me: Me;
   /** Das Spiel, dessen Spielseite offen ist, oder null für die Übersicht. */
@@ -134,16 +208,47 @@ export function SpieleNeu({
   onPick: (gameId: string) => void;
   onSolo: (modusId: string) => void;
   onBald: (name: string) => void;
-  onSammlung: () => void;
+  /**
+   * BroweG-Bock öffnen (seit dem 28.11.2026 spielbar, `src/bock/`). Fehlt er
+   * (Umfang ohne `mehrkampf`), bleibt die ehrliche „Bald"-Karte der Webseite.
+   */
+  onBock?: () => void;
+  onSammlung: (art?: SammelBereich) => void;
   /** „Doppelkopf lernen" auf der Doppelkopf-Seite — nur gesetzt, wenn es im Umfang steht. */
   onLernen?: () => void;
+  /** `/api/me` neu laden, nachdem sich ein Favorit geändert hat. */
+  onKontoNeu?: () => void;
 }): React.JSX.Element {
+  /*
+   * Favoriten, wie der Server sie zuletzt bestätigt hat. Bis die Wurzel `me`
+   * neu geladen hat, gilt die Antwort von `favoritSetzen` — sonst spränge das
+   * Herz nach dem Tippen kurz zurück.
+   */
+  const [favoritenStand, setFavoritenStand] = useState<string[] | null>(null);
+  const favoriten = favoritenStand ?? me.vorlieben?.favoriten ?? [];
+  const [favoritFehler, setFavoritFehler] = useState<string | null>(null);
+  const favoritSetzen = (spiel: string, an: boolean): void => {
+    const vorher = favoriten;
+    setFavoritFehler(null);
+    // Sofort umschalten; schlägt das Speichern fehl, gilt wieder der alte Stand.
+    setFavoritenStand(an ? [...vorher.filter((id) => id !== spiel), spiel] : vorher.filter((id) => id !== spiel));
+    api
+      .favoritSetzen(spiel, an)
+      .then((antwort) => {
+        setFavoritenStand(antwort.favoriten);
+        onKontoNeu?.();
+      })
+      .catch(() => {
+        setFavoritenStand(vorher);
+        setFavoritFehler(t('spielwahl.favorit.fehler'));
+      });
+  };
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [voted, setVoted] = useState<Set<string>>(new Set());
   const [abstimmFehler, setAbstimmFehler] = useState<string | null>(null);
   const unterwegs = useRef(new Set<string>());
   const [sendet, setSendet] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState<string>('alle');
+  const [filterWahl, setFilter] = useState<string>('alle');
   /** „Kommt bald" in der App: zu, bis jemand hineinsieht. */
   const [baldOffen, setBaldOffen] = useState(false);
 
@@ -207,6 +312,9 @@ export function SpieleNeu({
         onZumSpiel={() => onPick(offenesSpiel.id)}
         onSammlung={onSammlung}
         onLernen={offenesSpiel.id === 'doppelkopf' ? onLernen : undefined}
+        favorit={favoriten.includes(offenesSpiel.id)}
+        onFavorit={(an) => favoritSetzen(offenesSpiel.id, an)}
+        favoritFehler={favoritFehler}
       />
     );
   }
@@ -214,8 +322,8 @@ export function SpieleNeu({
   const trophaeen = (id: string): number => me.stats.find((s) => s.gameId === id)?.trophies ?? 0;
   const bekannt = new Set(KATEGORIEN.flatMap((k) => k.spiele));
   const weitere = spielbar.filter((g) => !bekannt.has(g.id));
+  // Eine Funktion statt eines Werts: `filter` steht erst unten fest, wenn die Register-Chips bekannt sind.
   const zeige = (id: string): boolean => filter === 'alle' || filter === id;
-  const chips = chipsFuer(spielbar.map((g) => g.id), inApp);
 
   // Spiele, ueber die erst abgestimmt wird, gibt es noch nicht — also auch
   // kein Banner. `bannerFuer` zeigte auf eine fehlende Datei, und statt des
@@ -234,8 +342,71 @@ export function SpieleNeu({
   // dort erst mit der Hüllen-Aufgabe.
   const mitFlyingbro = imUmfang('flyingbro') && !inApp;
   const mitProSubway = imUmfang('prosubway');
+  // Brosiedler hat keine Route im Server, also auch keinen Eintrag in dessen
+  // FUNKTIONEN: Ohne `UMFANG` (staging) ist es da, mit der Release-Liste der
+  // Produktion fehlt es, bis es dort ausdrücklich freigegeben wird.
+  const mitBrosiedler = imUmfang('brosiedler');
+  const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
+  const chips = [...chipsFuer(spielbar.map((g) => g.id), inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
   const mitAbstimmung = imUmfang('abstimmung');
+
+  /*
+   * Eine Kachel für „Deine Spiele" — nur für Spiele, die es hier gibt: Ein
+   * Favorit oder ein zuletzt gespieltes Spiel, das auf dieser Plattform fehlt
+   * (App-Freigabe, Umfang), führte sonst ins Leere. Arenen und Solo-Spiele
+   * haben dasselbe Ziel wie in ihren Registern.
+   */
+  const deineKachel = (id: string, favorit: boolean): React.JSX.Element | null => {
+    const herz = favorit ? <FavoritMarke /> : null;
+    const spiel = spielbar.find((g) => g.id === id);
+    if (spiel && inAppSichtbar(id)) {
+      return (
+        <button type="button" className="hb-sk" key={id} onClick={() => onPick(id)}>
+          <span className="hb-sk-bild" style={{ backgroundImage: `url(${bannerFuer(id)})` }} />
+          <strong>{t(spiel.nameKey)}</strong>
+          {trophaeen(id) > 0 ? (
+            <span className="hb-pk">
+              <img src="/hub/symbol-pokal.webp" alt="" />
+              {zahl(trophaeen(id))}
+            </span>
+          ) : (
+            <small>{tf('spielwahl.spieler', { spanne: sitzSpanne(spiel.seatCounts) })}</small>
+          )}
+          {herz}
+        </button>
+      );
+    }
+    const arena = ARENEN[id];
+    if (arena) {
+      return (
+        <a className="hb-sk" key={id} href={`/${id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+          <span className="hb-sk-bild" style={{ backgroundImage: `url(${arena.bild})` }} />
+          <strong>{arena.name}</strong>
+          <small>{t('spielwahl.deine.arena')}</small>
+          {herz}
+        </a>
+      );
+    }
+    const solo = SOLO[id];
+    const soloHier =
+      (id === 'prosubway' && !inApp && mitProSubway) ||
+      (id === 'kartenmanufaktur' && mitManufaktur) ||
+      (id === 'flyingbro' && mitFlyingbro) ||
+      (id === 'browort' && mitBrowort) ||
+      (id === 'brosiedler' && mitBrosiedler);
+    if (solo && soloHier) {
+      return (
+        <button type="button" className="hb-sk" key={id} onClick={() => onSolo(id)}>
+          <span className="hb-sk-bild" style={{ backgroundImage: `url(${solo.bild})`, ...solo.stil }} />
+          <strong>{solo.name()}</strong>
+          <small>{t('spielwahl.deine.solo')}</small>
+          {herz}
+        </button>
+      );
+    }
+    return null;
+  };
 
   const baldUnter = (g: GameSummary): string =>
     g.id === 'prosubway' ? t('spielwahl.prosubway.bald') : g.id === 'mehrkampf' ? t('spielwahl.mehrkampf.unter') : tf('spielwahl.spieler', { spanne: sitzSpanne(g.seatCounts) });
@@ -270,7 +441,7 @@ export function SpieleNeu({
   );
 
   const karte = (g: GameSummary): React.JSX.Element => (
-    <button type="button" className="hb-sk" key={g.id} onClick={() => onOeffne(g.id)}>
+    <button type="button" className="hb-sk" key={g.id} onClick={() => onPick(g.id)}>
       <span className="hb-sk-bild" style={{ backgroundImage: `url(${bannerFuer(g.id)})` }} />
       <strong>{t(g.nameKey)}</strong>
       {trophaeen(g.id) > 0 ? (
@@ -284,18 +455,33 @@ export function SpieleNeu({
     </button>
   );
 
+  const deine = deineKacheln(favoriten, (me.zuletzt ?? []).map((z) => z.spiel), deineKachel);
+  /* Favoriten und „Zuletzt gespielt" als die ersten Register nach „Alle" —
+     nur, wenn dahinter etwas steht (ein Chip vor einer leeren Liste wäre ein
+     leerer Bildschirm, siehe chipsFuer). */
+  const registerChips = [
+    { id: 'alle', titel: t('spielwahl.alle') },
+    ...(deine.favoriten.length > 0 ? [{ id: 'favoriten', titel: t('spielwahl.deine.favoriten') }] : []),
+    // Im Register kurz („Zuletzt"), die Überschrift darunter bleibt lang (Robin, 28.11.2026).
+    ...(deine.zuletzt.length > 0 ? [{ id: 'zuletzt', titel: t('spielwahl.chip.zuletzt') }] : []),
+    ...chips,
+  ];
+  // Verschwindet das gewählte Register (letzter Favorit entfernt), gilt wieder „Alle".
+  const filter = registerChips.some((k) => k.id === filterWahl) ? filterWahl : 'alle';
+
   return (
-    <div className="hb-spiele">
+    <div className="hb-spiele hb-einheitlich">
       <header className="hb-kopfzeile">
         <h1 className="hb-titel">{t('spielwahl.titel')}</h1>
       </header>
-      <a className="hb-broremote" href="/broremote">
-        <img src="/broremote/ausbau/broremote.webp" alt="" style={{width: 88, height: 88, objectFit: "cover", borderRadius: 20}} />
-        <span><strong>BroRemote</strong><small>Handys verbinden. Gemeinsam spielen.</small></span><b aria-hidden="true">›</b>
-      </a>
+
       {abstimmFehler && <p role="alert" className="hb-text">{abstimmFehler}</p>}
-      <div className="hb-chips" role="tablist" aria-label={t('spielwahl.kategorien')}>
-        {[{ id: 'alle', titel: t('spielwahl.alle') }, ...chips].map((k) => (
+      {/* Die Register stehen seit dem 28.11.2026 wie in der Sammlung VOR der
+          Rolle: fest oben, ohne eigenen dunklen Grund (Robin: „da ist ja ein
+          Hintergrund"). Vorher klebten sie in der Rolle und brauchten den
+          Balken, damit die Kacheln nicht durchschienen. */}
+      <div className="hb-chips kategorie-register" role="tablist" aria-label={t('spielwahl.kategorien')}>
+        {registerChips.map((k) => (
           <button
             type="button"
             role="tab"
@@ -307,73 +493,61 @@ export function SpieleNeu({
               if (k.id === 'bald') setBaldOffen(true);
             }}
           >
+            <KategorieZeichen id={k.id} />
             {k.id === 'denken' ? t('spielwahl.chip.denken') : k.titel}
           </button>
         ))}
       </div>
 
       <div className="hb-spiele-rolle">
+        {/* Favoriten und „Zuletzt gespielt" stehen seit dem 28.11.2026 abends
+            UNTER den Registern, als erste Reihen von „Alle" und im selben
+            Kachelstil wie die Kategorien (Robin: vorher ein eigener Kasten
+            darüber, der die Register nach unten schob). */}
+        {deine.favoriten.length > 0 && zeige('favoriten') && (
+          <section className="hb-blk" aria-label={t('spielwahl.deine.favoriten')}>
+            <h2 className="hb-ab">
+              <Symbol>{FAVORIT_ZEICHEN}</Symbol>
+              {t('spielwahl.deine.favoriten')}
+              <span className="hb-ab-zusatz">{deine.favoriten.length}</span>
+            </h2>
+            <div className="hb-reihe">{deine.favoriten}</div>
+          </section>
+        )}
+        {deine.zuletzt.length > 0 && zeige('zuletzt') && (
+          <section className="hb-blk" aria-label={t('spielwahl.deine.zuletzt')}>
+            <h2 className="hb-ab">
+              <Symbol>{ZULETZT_ZEICHEN}</Symbol>
+              {t('spielwahl.deine.zuletzt')}
+              <span className="hb-ab-zusatz">{deine.zuletzt.length}</span>
+            </h2>
+            <div className="hb-reihe">{deine.zuletzt}</div>
+          </section>
+        )}
+
+        {zeige('broremote') && <section className="hb-blk"><h2 className="hb-ab"><Symbol><path d="M3 4h15v11H3z M7 20h7 M10 15v5 M19 12h4v10h-4z"/></Symbol>BroRemote<span className="hb-ab-zusatz">2</span></h2><div className="hb-reihe">{BRO_SPIELE.map(g => <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/><strong>{g.name}</strong><small>{g.spieler}</small></a>)}</div></section>}
         {KATEGORIEN.map((k) => {
           // Reihenfolge der Kategorie, nicht die des Servers
           const liste = spielbar
             .filter((g) => k.spiele.includes(g.id))
             .sort((a, b) => k.spiele.indexOf(a.id) - k.spiele.indexOf(b.id));
-          if (liste.length === 0 || !zeige(k.id)) return null;
+          if ((liste.length === 0 && k.id !== 'denken') || !zeige(k.id)) return null;
           if (k.id === 'trink') {
             const party = liste[0]!;
-            return (
-              <section className="hb-blk" key={k.id}>
-                <h2 className="hb-ab">
-                  <Symbol>{k.icon}</Symbol>
-                  {t(k.titel)}
-                  <span className="hb-ab-zusatz">{1 + EINZELSPIELE.length}</span>
-                </h2>
-                <button
-                  type="button"
-                  className="hb-held hb-party"
-                  style={{ backgroundImage: `url(${bannerFuer(party.id)})` }}
-                  onClick={() => onOeffne(party.id)}
-                >
-                  <span className="hb-held-unten hb-held-zeile">
-                    <span>
-                      <strong className="hb-held-titel">{t(party.nameKey)}</strong>
-                      <span>{tf('spielwahl.party.unter', { spanne: sitzSpanne(party.seatCounts) })}</span>
-                    </span>
-                    <span className="hb-kn is-gold">{t('spielwahl.ansehen')}</span>
-                  </span>
-                </button>
-                {/*
-                 * Die Minispiele einzeln (Robin, 27.09.2026). Kein eigenes Spiel im
-                 * Server, sondern die Kiste mit einem Minispiel — deshalb ohne
-                 * Spielseite (Trophäen und Rangliste zählen bei der Partykiste)
-                 * direkt in den Einstieg.
-                 */}
-                <div className={`hb-reihe${filter === k.id ? ' is-raster' : ''}`} aria-label={t('spielwahl.trinkEinzeln')}>
-                  {EINZELSPIELE.map((m) => (
-                    <button
-                      type="button"
-                      className="hb-sk"
-                      key={m}
-                      data-pk-einzel={m}
-                      onClick={() => onPick(einzelKennung(m))}
-                    >
-                      <span className="hb-sk-bild" style={{ backgroundImage: `url(${bannerFuer(einzelKennung(m))})` }} />
-                      <strong>{einzelName(m)}</strong>
-                      <small>{tf('spielwahl.spieler', { spanne: sitzSpanne(party.seatCounts) })}</small>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            );
+            return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>Partykiste</h2>
+              {filter === 'trink' && <button className="hb-chip" onClick={() => setFilter('alle')}>‹ Alle Spiele</button>}
+              <div className="hb-reihe"><button className="hb-sk" onClick={() => filter === 'trink' ? onPick(party.id) : setFilter('trink')}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(party.id)})`}}/><strong>{t(party.nameKey)}</strong><small>{filter === 'trink' ? 'Gemischte Runde' : `${EINZELSPIELE.length} Minispiele`}</small></button>
+              {filter === 'trink' && EINZELSPIELE.map(m => <button className="hb-sk" key={m} data-pk-einzel={m} onClick={() => onPick(einzelKennung(m))}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(einzelKennung(m))})`}}/><strong>{einzelName(m)}</strong><small>{tf('spielwahl.spieler',{spanne:sitzSpanne(party.seatCounts)})}</small></button>)}
+              </div></section>;
           }
           return (
             <section className="hb-blk" key={k.id}>
               <h2 className="hb-ab">
                 <Symbol>{k.icon}</Symbol>
                 {t(k.titel)}
-                <span className="hb-ab-zusatz">{liste.length}</span>
+                <span className="hb-ab-zusatz">{liste.length + (k.id === 'denken' ? 2 : 0)}</span>
               </h2>
-              <div className="hb-reihe">{liste.map(karte)}</div>
+              <div className="hb-reihe">{k.id === 'denken' && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{k.id === 'denken' && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}</div>
             </section>
           );
         })}
@@ -387,73 +561,32 @@ export function SpieleNeu({
           </section>
         )}
 
-        {/* Die Solo-Spiele (Emile, 23.10.2026; seit demselben Tag auch auf der
-            Webseite, vorher nur `inApp`). Die Manufaktur hat ihr Bild
-            (docs/ASSETS-KARTENMANUFAKTUR.md), Browort bis zu einer Bestellung
-            ein gezeichnetes Feld statt eines fehlenden Bildes. Pro-Subway steht
-            im selben Abschnitt — zwei Überschriften „Allein" untereinander
-            sähen nach einem Fehler aus. */}
-        {filter === 'alle' && (mitManufaktur || mitFlyingbro || mitBrowort || (!inApp && mitProSubway)) && (
+        {zeige('echtzeit') && <section className="hb-blk"><h2 className="hb-ab">Online-Arena</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 Spieler</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
+        {zeige('solo') && soloDa && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.allein')}</h2><div className="hb-reihe">
+          {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>Solo</small></button>}
+          {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>Solo</small></button>}
+          {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>Solo</small></button>}
+          {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>Solo</small></button>}
+          {mitBrosiedler && <button className="hb-sk" data-solo="brosiedler" onClick={() => onSolo('brosiedler')}><span className="hb-sk-bild" style={{backgroundImage:'url(/brosiedler/titel.webp)'}}/><strong>Brosiedler</strong><small>Solo</small></button>}
+        </div></section>}
+
+        {/* Der Bock ist seit dem 28.11.2026 spielbar — dann auf Webseite UND in
+            der App eine echte Karte unter „Modi" statt der Bald-Marke. */}
+        {filter === 'alle' && onBock && imUmfang('mehrkampf') && (
           <section className="hb-blk">
             <h2 className="hb-ab">
               <Symbol>
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" />
+                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" />
               </Symbol>
-              {t('spielwahl.allein')}
+              {t('spielwahl.modi')}
             </h2>
-            {/* In der App kommt Pro-Subway erst später (Robin, 23.09.2026) —
-                dort steht es unter „Kommt bald". */}
-            {!inApp && mitProSubway && (
-              <button
-                type="button"
-                className="hb-quer"
-                style={{ backgroundImage: 'url(/hub/banner-prosubway.webp)' }}
-                onClick={() => onSolo('prosubway')}
-              >
-                <span className="hb-quer-text">
-                  <strong>{t('modus.prosubway')}</strong>
-                  <span>{t('spielwahl.prosubway.unter')}</span>
-                </span>
-                <span className="hb-kn is-gold">{t('spielwahl.los')}</span>
+            <div className="hb-reihe">
+              <button type="button" className="hb-sk" onClick={onBock}>
+                <span className="hb-sk-bild" style={{ backgroundImage: 'url(/hub/banner-mehrkampf.webp)' }} />
+                <strong>{t('modus.mehrkampf')}</strong>
+                <small>{t('spielwahl.mehrkampf.unter')}</small>
               </button>
-            )}
-            {mitManufaktur && (
-              <button type="button" className="hb-quer hb-quer-manufaktur" onClick={() => onSolo('kartenmanufaktur')}>
-                <img className="hb-manufaktur-bild" src="/manufaktur/werkstatt-hero.webp" alt="" />
-                <span className="hb-manufaktur-inhalt">
-                  <span className="hb-manufaktur-marke">{t('spielwahl.manufaktur.marke')}</span>
-                  <span className="hb-quer-text">
-                    <strong>Kartenmanufaktur</strong>
-                    <span>{t('spielwahl.manufaktur.text')}</span>
-                  </span>
-                  <span className="hb-manufaktur-fuss">
-                    <span className="hb-manufaktur-hinweis">{t('spielwahl.manufaktur.hinweis')}</span>
-                    <span className="hb-kn is-gold">{t('spielwahl.manufaktur.oeffnen')} <span aria-hidden="true">→</span></span>
-                  </span>
-                </span>
-              </button>
-            )}
-            {mitFlyingbro && (
-              <button type="button" className="hb-quer hb-quer-flyingbro" onClick={() => onSolo('flyingbro')}>
-                <img className="hb-flyingbro-bro" src="/flyingbro/bro-pelle-flug.webp" alt="" />
-                <span className="hb-quer-text">
-                  <strong>Flying Bro</strong>
-                  <span>{t('spielwahl.flyingbro.unter')}</span>
-                </span>
-                <span className="hb-kn is-gold">{t('spielwahl.los')}</span>
-              </button>
-            )}
-            {mitBrowort && (
-              <button type="button" className="hb-quer hb-quer-browort" onClick={() => onSolo('browort')}>
-                <img className="hb-browort-bild" src="/hub/browort-hero.webp" alt="" />
-                <span className="hb-quer-text">
-                  <strong>Browort</strong>
-                  <span>{t('spielwahl.browort.unter')}</span>
-                </span>
-                <span className="hb-kn is-gold">{t('spielwahl.los')}</span>
-              </button>
-            )}
+            </div>
           </section>
         )}
 
@@ -466,7 +599,7 @@ export function SpieleNeu({
                 Abstimmung nicht im Umfang ist, sonst stünde er doppelt da.
                 Ohne `mehrkampf` im Umfang fehlt auch die Marke: Was dort nicht
                 steht, ist auf der Webseite weg (server/src/umfang.ts). */}
-            {imUmfang('mehrkampf') && !bald.some((g) => g.id === 'mehrkampf') && (
+            {!onBock && imUmfang('mehrkampf') && !bald.some((g) => g.id === 'mehrkampf') && (
             <section className="hb-blk">
               <h2 className="hb-ab">
                 <Symbol>
@@ -476,14 +609,10 @@ export function SpieleNeu({
               </h2>
               <button
                 type="button"
-                className="hb-quer"
-                style={{ backgroundImage: 'url(/hub/banner-mehrkampf.webp)' }}
+                className="hb-sk"
                 onClick={() => onBald(t('modus.mehrkampf'))}
               >
-                <span className="hb-quer-text">
-                  <strong>{t('modus.mehrkampf')}</strong>
-                  <span>{t('spielwahl.mehrkampf.unter')}</span>
-                </span>
+                <span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-mehrkampf.webp)'}}/><strong>{t('modus.mehrkampf')}</strong>
                 <span className="hb-bald-marke">{t('spielwahl.bald')}</span>
               </button>
             </section>
@@ -541,27 +670,38 @@ export function SpieleNeu({
 }
 
 /**
- * Die Spielseite: großes Banner, die eigenen Trophäen in diesem Spiel, der
- * Beitrag zum gemeinsamen Trophäenweg, Blatt und Tisch aus der Sammlung und
- * die Rangliste. „Zum Spiel" öffnet die eigene Lobby des Spiels.
+ * Die Übersichtsseite eines Spiels: großes Banner, die eigenen Trophäen in
+ * diesem Spiel, der Beitrag zum gemeinsamen Trophäenweg, Blatt und Tisch aus
+ * der Sammlung und die Rangliste.
  *
- * Die Reiterleiste bleibt dabei sichtbar (Apple: Tab-Leiste auf jeder
- * Push-Ebene), der Zurück-Pfeil führt zur Übersicht.
+ * Seit dem 28.11.2026 abends öffnet sie der Eckknopf im Spieleinstieg als
+ * Blatt darüber (EinstiegEcke.tsx). Dort fehlen „Zum Spiel" und das Herz:
+ * Man steht ja schon im Spiel, und das Herz sitzt neben dem Eckknopf. Im
+ * Reiter (`offen`) bleibt die alte Fassung mit beidem.
  */
-function SpielSeite({
+export function SpielSeite({
   game,
   me,
   onZurueck,
+  zurueckText = t('spielwahl.seite.zurueck'),
   onZumSpiel,
   onSammlung,
   onLernen,
+  favorit,
+  onFavorit,
+  favoritFehler = null,
 }: {
-  game: GameSummary;
+  /** Mehr als Kennung, Name und Sitze braucht die Seite nicht — der Einstieg hat keine ganze Spielliste. */
+  game: Pick<GameSummary, 'id' | 'nameKey' | 'seatCounts'>;
   me: Me;
   onZurueck: () => void;
-  onZumSpiel: () => void;
-  onSammlung: () => void;
+  zurueckText?: string;
+  onZumSpiel?: () => void;
+  onSammlung: (art?: SammelBereich) => void;
   onLernen?: () => void;
+  favorit?: boolean;
+  onFavorit?: (an: boolean) => void;
+  favoritFehler?: string | null;
 }): React.JSX.Element {
   const [rangliste, setRangliste] = useState<RankingEntry[] | null>(null);
   useEffect(() => {
@@ -585,7 +725,7 @@ function SpielSeite({
   // Verglichen wird der Text: Feldherr ist „Echtzeit" in „Echtzeit" — doppelt stünde es sonst da.
   const zusatz = ZUSATZ.has(game.id) ? t(`spielwahl.zusatz.${game.id}`) : null;
   const unterzeile = [
-    tf('spielwahl.spieler', { spanne: sitzSpanne(game.seatCounts) }),
+    game.seatCounts.length > 0 ? tf('spielwahl.spieler', { spanne: sitzSpanne(game.seatCounts) }) : null,
     einzahl,
     zusatz && zusatz !== einzahl ? zusatz : null,
   ]
@@ -605,17 +745,78 @@ function SpielSeite({
   return (
     <div className="hb-spielseite">
       <div className="hb-sp-kopf" style={{ backgroundImage: `url(${bannerFuer(game.id)})` }}>
-        <button type="button" className="hb-rund" onClick={onZurueck} aria-label={t('spielwahl.seite.zurueck')}>
+        <button type="button" className="hb-rund" onClick={onZurueck} aria-label={zurueckText}>
           <Symbol>
             <path d="M15 5l-7 7 7 7" />
           </Symbol>
         </button>
-      </div>
-      <div className="hb-sp-inhalt">
+        {/* Gegenüber dem Zurück-Knopf, im selben runden Holzknöpfchen
+            (Plan, Abschnitt 5). aria-pressed sagt den Zustand, der Name
+            bleibt gleich — „Favorit entfernen" und „merken" im Wechsel
+            verwirren beim Vorlesen mehr, als sie helfen. */}
+        {onFavorit && (
+          <button
+            type="button"
+            className={`hb-rund hb-sp-herz${favorit ? ' is-an' : ''}`}
+            aria-pressed={favorit === true}
+            aria-label={tf('spielwahl.favorit.knopf', { spiel: t(game.nameKey) })}
+            onClick={() => onFavorit(!favorit)}
+          >
+            <Herz voll={favorit === true} />
+          </button>
+        )}
         <div className="hb-sp-titel">
           <h1>{t(game.nameKey)}</h1>
           <span>{unterzeile}</span>
         </div>
+      </div>
+      <div className="hb-sp-inhalt">
+        {favoritFehler && <p role="alert" className="hb-text">{favoritFehler}</p>}
+        {onZumSpiel && (
+          <button type="button" className="hb-kn is-gold is-haupt is-breit hb-sp-start" onClick={onZumSpiel}>
+            <img src="/hub/start-einstiege/play.webp" alt="" draggable={false} />
+            {t('spielwahl.seite.zumSpiel')}
+          </button>
+        )}
+
+        {MIT_THEMEN.has(game.id) && (
+          <section className="hb-blk hb-sp-ausstattung">
+            <h2 className="hb-ab">
+              {tf('spielwahl.seite.deinSpiel', { spiel: t(game.nameKey) })}
+              <button type="button" className="hb-ab-mehr hb-sp-sammlung" onClick={() => onSammlung()}>
+                <HubBildIcon motiv="collection" />{t('spielwahl.seite.sammlung')}
+              </button>
+            </h2>
+            <div className="hb-sp-kartenvorschau" role="group" aria-label={t('spielwahl.seite.vorschau')} style={{ backgroundImage: `linear-gradient(#08162f33,#08162f44),url(${szeneBild(szene.id)})` }}>
+              <span className="hb-sp-probekarten">{vorschaukarten.map(karte => <span className="pc" key={karte.id}><CardFront card={karte} deck={deck} /></span>)}<span className="pc ist-ruecken" aria-label={t('spielwahl.seite.ruecken')}><CardBack deck={rueckenDeck} /></span></span>
+              <span className="hb-sp-probetext">{t(deck.nameKey)} · {szene.name}</span>
+            </div>
+            <div className="hb-sp-designwahl">
+              {([
+                ['blatt', t('spielwahl.seite.blatt'), t(deck.nameKey)],
+                ['szene', t('spielwahl.seite.tisch'), szene.name],
+                ['ruecken', t('sammlung.ruecken'), RUECKEN.find(r => r.id === thema?.cardBack)?.name ?? RUECKEN[0]!.name],
+              ] as const).map(([art, name, wert]) => (
+                <button key={art} type="button" aria-label={`${name}: ${wert}`} onClick={() => onSammlung(art)}>
+                  <SammelIcon art={art} /><span><small>{name}</small><strong>{wert}</strong></span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {game.id === 'brochess' && (
+          <button type="button" className="hb-sp-figurenauswahl" onClick={() => onSammlung('blatt')}>
+            <SammlungVorschau art="blatt" spiel="brochess" wert={thema?.cardDeck ?? 'text'} />
+            <span><SammelIcon art="figuren" /><strong>{t('sammlung.figuren')}</strong><small>{t('spielwahl.seite.sammlung')}</small></span>
+          </button>
+        )}
+        {onLernen && (
+          <button type="button" className="hb-kn is-stimme is-haupt is-breit" onClick={onLernen}>
+            {t('spielwahl.seite.lernen')}
+          </button>
+        )}
+
 
         <div className="hb-sp-status">
           <div className="hb-sp-zahl">
@@ -663,48 +864,6 @@ function SpielSeite({
             </span>
           </div>
         </div>
-
-        {MIT_THEMEN.has(game.id) && (
-          <section className="hb-blk">
-            <h2 className="hb-ab">
-              {tf('spielwahl.seite.deinSpiel', { spiel: t(game.nameKey) })}
-              <button type="button" className="hb-ab-mehr" onClick={onSammlung}>
-                {t('spielwahl.seite.sammlung')}
-              </button>
-            </h2>
-            <div className="hb-sp-kartenvorschau" role="group" aria-label={t('spielwahl.seite.vorschau')} style={{ backgroundImage: `linear-gradient(#08162f33,#08162f44),url(${szeneBild(szene.id)})` }}>
-              <span className="hb-sp-probekarten">{vorschaukarten.map(karte => <span className="pc" key={karte.id}><CardFront card={karte} deck={deck} /></span>)}<span className="pc ist-ruecken" aria-label={t('spielwahl.seite.ruecken')}><CardBack deck={rueckenDeck} /></span></span>
-              <span className="hb-sp-probetext">{t(deck.nameKey)} · {szene.name}</span>
-            </div>
-            <div className="hb-mein">
-              <button type="button" className="hb-mn is-blatt" onClick={onSammlung}>
-                <span className="hb-mn-bild hb-mn-karte"><span className="pc"><CardFront card={vorschaukarten[0]!} deck={deck} /></span></span>
-                <span className="hb-mn-text">
-                  <small>{t('spielwahl.seite.blatt')}</small>
-                  <strong>{t(deck.nameKey)}</strong>
-                </span>
-              </button>
-              <button type="button" className="hb-mn" onClick={onSammlung}>
-                <span className="hb-mn-bild" style={{ backgroundImage: `url(${szeneBild(szene.id)})` }} />
-                <span className="hb-mn-text">
-                  <small>{t('spielwahl.seite.tisch')}</small>
-                  <strong>{szene.name}</strong>
-                </span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onZumSpiel}>
-          {t('spielwahl.seite.zumSpiel')}
-        </button>
-        {onLernen && (
-          <button type="button" className="hb-kn is-stimme is-haupt is-breit" onClick={onLernen}>
-            {t('spielwahl.seite.lernen')}
-          </button>
-        )}
-
-
 
         <section className="hb-blk">
           <h2 className="hb-ab">

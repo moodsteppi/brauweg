@@ -70,6 +70,7 @@ const FELDER = [
   'vorlauf',
   'botStufe',
   'modus',
+  'bahnsatz',
 ] as const;
 type _listeVollstaendig = Leer<Exclude<keyof GolfSicht, (typeof FELDER)[number]>>;
 type _listeOhneKarteileichen = Leer<Exclude<(typeof FELDER)[number], keyof GolfSicht>>;

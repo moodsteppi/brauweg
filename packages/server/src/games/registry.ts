@@ -17,10 +17,12 @@ import type {
   GameMeta,
   GameRegistry,
 } from '@brauweg/game-api';
+import { wuerfelglanz } from '@brauweg/game-wuerfelglanz';
 import { brochess } from '@brauweg/game-brochess';
 import { brocooked } from '@brauweg/game-brocooked';
 import { cambio } from '@brauweg/game-cambio';
 import { doppelkopf } from '@brauweg/game-doppelkopf';
+import { brobluff } from '@brauweg/game-brobluff';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
 import { eiland } from '@brauweg/game-eiland';
@@ -50,7 +52,9 @@ const MODULES: readonly AnyGameModule[] = [
   partykiste as unknown as AnyGameModule,
   brocooked as unknown as AnyGameModule,
   brochess as unknown as AnyGameModule,
+  brobluff as unknown as AnyGameModule,
   dreckbro as unknown as AnyGameModule,
+  wuerfelglanz as unknown as AnyGameModule,
 ];
 
 /**
@@ -92,22 +96,25 @@ const byId = new Map<GameId, AnyGameModule>(
 /**
  * Angekündigte Modi bleiben außerhalb der Tisch-Registry: Sie haben kein Spielmodul.
  *
- * Der Mehrkampf ist auf beiden Plattformen angekündigt (bis zum 26.10.2026
- * nur in der App, die Webseite hatte dafür nur eine Marke ohne Stimme).
- * Pro-Subway dagegen nur in der App: Auf der Webseite läuft der Runner schon
+ * Pro-Subway nur in der App: Auf der Webseite läuft der Runner schon
  * (`/api/runner/lauf` sperrt nur die App), dort gibt es nichts abzustimmen.
+ *
+ * Der Mehrkampf stand hier bis zum 28.11.2026 auf beiden Plattformen zur
+ * Abstimmung. Seitdem ist er spielbar — als BroweG-Bock (src/bock/), eine
+ * Serie echter Tische ohne eigenes Modul — und steht deshalb weder hier
+ * noch in der Spielliste; den Einstieg macht der Hub selbst. Seine Kennung
+ * im Umfang bleibt (`umfangKennungen`): Sie schaltet den Bock frei.
  */
 export function abstimmModiFuer(plattform: Plattform, umfang: Umfang = ALLES): (Omit<GameMeta, 'id'> & { id: string })[] {
   if (!imUmfang(umfang, 'abstimmung')) return [];
   return [
     { id: 'prosubway', nameKey: 'modus.prosubway', seatCounts: [1] },
-    { id: 'mehrkampf', nameKey: 'modus.mehrkampf', seatCounts: [2, 3, 4, 5, 6, 7, 8] },
   ]
     // Jeder Modus braucht seine eigene Kennung im Umfang, wie jedes
     // Vorschau-Spiel auch: Bis zum 27.10.2026 kam der Mehrkampf allein mit
     // `abstimmung` mit — und `UMFANG=…,mehrkampf` meldete der Start als
     // unbekannt, obwohl die Zeile genau das Gewollte sagte.
-    .filter(m => imUmfang(umfang, m.id) && (m.id === 'mehrkampf' || plattform === 'app'))
+    .filter(m => imUmfang(umfang, m.id) && plattform !== 'web')
     .map(m => ({
       ...m, availability: 'preview' as const,
       rotationSize: (sitze: number) => sitze, suggestedRounds: () => [],
@@ -124,6 +131,9 @@ export function umfangKennungen(): string[] {
   return [
     ...registry.all().map((meta) => meta.id as string),
     ...abstimmModiFuer('app').map((modus) => modus.id),
+    // Der BroweG-Bock (src/bock/) — kein Modul, kein angekündigter Modus mehr,
+    // aber weiter eine Kennung, die der Umfang freischaltet.
+    'mehrkampf',
   ];
 }
 
@@ -158,7 +168,8 @@ export function isPlayable(id: GameId): boolean {
  * Wo eine Anfrage herkommt. Die App erkennt der Server an ihrer Herkunft
  * (`APP_ORIGINS` in http/app.ts), alles andere ist die Webseite.
  */
-export type Plattform = 'web' | 'app';
+/** Historisches `app` bezeichnet iOS; Android bleibt bei seinen bisherigen App-Freigaben. */
+export type Plattform = 'web' | 'app' | 'android';
 
 /**
  * Was ein Spiel auf einer Plattform ist.
@@ -176,7 +187,7 @@ export type Plattform = 'web' | 'app';
 export type Freigabe = 'spielbar' | 'bald' | 'aus';
 
 export interface SpielFreigabe {
-  readonly web: 'spielbar' | 'bald';
+  readonly web: Freigabe;
   readonly app: Freigabe;
 }
 
@@ -232,7 +243,9 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      war ausdruecklich, es in der iOS-App zu haben. Loest die Vorschau
      `drecksau` ab — fuer die Produktion bleibt UMFANG die Obergrenze, dort
      muss `dreckbro` statt `drecksau` stehen. */
+  brobluff: { web: 'spielbar', app: 'spielbar' },
   dreckbro: { web: 'spielbar', app: 'spielbar' },
+  wuerfelglanz: { web: 'aus', app: 'spielbar' },
   /* Vorschau-Spiel mit Moderationsbedarf (freier Text zwischen Sitzen, siehe
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },
@@ -248,6 +261,8 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
  */
 export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): Freigabe {
   if (!imUmfang(umfang, id)) return 'aus';
+  if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
+  if (plattform === 'android') plattform = 'app';
   const eintrag = FREIGABE[id];
   if (!byId.has(id)) {
     // Ohne Modul bleibt es Vorschau; nur die App darf es ganz ausblenden.
@@ -297,6 +312,21 @@ export function spieleFuer(
     ];
   });
 }
+
+// ---------------------------------------------------------------------------
+// Quick-Play (Startseiten-Umbau, 28.11.2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Tischspiele, die Quick-Play nie nimmt, obwohl sie mehr als einen Sitz haben
+ * und spielbar sind (src/schnellspiel.ts). Hier und nicht dort, weil diese
+ * Datei die einzige im Server ist, die konkrete Spiele kennt.
+ *
+ * - `feldherr`: Sein Bot gibt nur auf. Findet die Suche in 30 Sekunden
+ *   niemanden, saesse der Quick-Play-Spieler vor einem geschenkten Sieg
+ *   (docs/STARTSEITE-UMBAU-PLAN.md, „Selbst entschieden").
+ */
+export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId]);
 
 // ---------------------------------------------------------------------------
 // Rueckweg fuer die App: Partykiste ohne Trinkmodus, ohne neuen Build

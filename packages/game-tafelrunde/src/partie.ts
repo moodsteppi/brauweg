@@ -28,18 +28,17 @@ import {
   KATALOG,
   einheit,
   einheitenMitKosten,
-  gesamtkosten,
+  erloes,
+  verschmelzBonus,
   istEinheitId,
   kartenZahl,
 } from './katalog.js';
 import { BRETT_FELDER, istBrettplatz } from './brett.js';
 import {
-  MAX_LEVEL,
   type TafelrundeRegeln,
-  START_LEVEL,
-  aufstiegKosten,
   feldplaetze,
   ladenChancen,
+  levelFuerRunde,
   serienBonus,
   zins,
 } from './regeln.js';
@@ -368,11 +367,11 @@ interface Fundstelle {
 }
 
 /**
- * Drei gleiche derselben Stufe werden eine der naechsten — und zwar so lange,
- * bis nichts mehr passt.
+ * `VERSCHMELZ_ZAHL` gleiche derselben Stufe (seit dem 28.11.2026 zwei)
+ * werden eine der naechsten — und zwar so lange, bis nichts mehr passt.
  *
- * Die Kettenreaktion ist keine Zugabe, sondern der Fall, der zaehlt: Wer neun
- * Kopien sammelt, bekommt EINE Einheit der Stufe 3, nicht drei der Stufe 2.
+ * Die Kettenreaktion ist keine Zugabe, sondern der Fall, der zaehlt: Wer vier
+ * Kopien sammelt, bekommt EINE Einheit der Stufe 3, nicht zwei der Stufe 2.
  * Deshalb die Schleife und keine einmalige Pruefung.
  *
  * Gezaehlt wird ueber BANK UND BRETT hinweg. Sonst haenge das Verschmelzen
@@ -380,21 +379,25 @@ interface Fundstelle {
  * aufraeumen.
  *
  * Die Reihenfolge — erst Brett, dann Bank, jeweils aufsteigend — ist die
- * ganze Bestimmtheit dieser Funktion: Sie entscheidet, WELCHE drei von vieren
+ * ganze Bestimmtheit dieser Funktion: Sie entscheidet, WELCHE zwei von dreien
  * verschmelzen und wo das Ergebnis landet. Waere sie zufaellig, waere der
  * Zustand nach einem Kauf nicht mehr nachrechenbar (Grundsatz 1).
  *
- * Das Ergebnis landet bevorzugt auf dem BRETT, wenn eine der drei dort stand:
+ * Das Ergebnis landet bevorzugt auf dem BRETT, wenn eine der beiden dort stand:
  * Wer eine Einheit aufgestellt hat, will sie nach dem Verschmelzen nicht auf
  * der Bank wiederfinden und von Hand zurueckstellen muessen.
  */
 export function verschmelze(
   brett: readonly (Kaempfer | null)[],
   bank: readonly (Kaempfer | null)[],
-): { brett: (Kaempfer | null)[]; bank: (Kaempfer | null)[]; verschmolzen: number } {
+): { brett: (Kaempfer | null)[]; bank: (Kaempfer | null)[]; verschmolzen: number; bonus: number } {
   const neuesBrett = [...brett];
   const neueBank = [...bank];
   let verschmolzen = 0;
+  // Das Gold fuer die Verschmelzungen (`verschmelzBonus`). Hier gezaehlt und
+  // nicht beim Aufrufer: Nur diese Schleife weiss, auf welche Stufe jede
+  // einzelne Verschmelzung einer Kette ging.
+  let bonus = 0;
 
   const holen = (o: Fundstelle) =>
     o.bereich === 'brett' ? neuesBrett[o.platz] : neueBank[o.platz];
@@ -433,11 +436,13 @@ export function verschmelze(
     const alt = holen(stellen[0]!)!;
     const ziel = stellen.find((s) => s.bereich === 'brett') ?? stellen[0]!;
     for (const stelle of stellen) setzen(stelle, null);
-    setzen(ziel, { id: alt.id, stufe: (alt.stufe + 1) as Stufe });
+    const neueStufe = (alt.stufe + 1) as Stufe;
+    setzen(ziel, { id: alt.id, stufe: neueStufe });
     verschmolzen++;
+    bonus += verschmelzBonus(neueStufe);
   }
 
-  return { brett: neuesBrett, bank: neueBank, verschmolzen };
+  return { brett: neuesBrett, bank: neueBank, verschmolzen, bonus };
 }
 
 // ---------------------------------------------------------------------------
@@ -448,7 +453,7 @@ function neuesHeer(regeln: TafelrundeRegeln): Heer {
   return {
     leben: regeln.startLeben,
     gold: regeln.startGold,
-    level: START_LEVEL,
+    level: levelFuerRunde(1),
     laden: new Array(regeln.ladenPlaetze).fill(null),
     bank: new Array(regeln.bankPlaetze).fill(null),
     brett: new Array(BRETT_FELDER).fill(null),
@@ -547,6 +552,22 @@ export function darfHandeln(partie: TafelrundePartie, sitz: number): boolean {
 }
 
 /**
+ * Darf dieser Sitz WAEHREND DES KAMPFES an Laden und Bank? (Robin,
+ * 28.11.2026: "man kann waehrend der Kampfphase Truppen auf der Bank kaufen
+ * und verkaufen", dazu umsortieren und verschmelzen.)
+ *
+ * Das Feld bleibt gesperrt: Die Kaempfe sind beim Uebergang schon fertig
+ * gerechnet (`beginneKampf`), ein Brett, das sich jetzt noch aendert, stuende
+ * im Widerspruch zu dem, was gerade abgespielt wird. Ausgeschieden wird erst
+ * beim Abrechnen, im Kampf leben also alle, die angetreten sind.
+ */
+export function darfImKampfHandeln(partie: TafelrundePartie, sitz: number): boolean {
+  if (partie.fertig || partie.phase !== 'kampf') return false;
+  const heer = partie.heere[sitz];
+  return heer !== undefined && lebt(heer);
+}
+
+/**
  * Ein Sitz fuer die Plattform, damit Zugzeit, Bot-Uebernahme und die
  * Verlassen-Regel greifen — dieselbe Kruecke wie bei Eiland.
  *
@@ -636,8 +657,8 @@ function passeBankAn(
  * (dann tu es). Zweimal geschrieben liefen sie irgendwann auseinander, und
  * der Client zeigte einen Knopf, den der Server abweist.
  */
-function rechneKauf(heer: Heer, plaetze: number, id: EinheitId): Heer | null {
-  const kosten = einheit(id).kosten;
+function rechneKauf(heer: Heer, plaetze: number, id: EinheitId, imKampf = false): Heer | null {
+  const kosten = einheit(id).preis;
   if (heer.gold < kosten) return null;
 
   const frei = heer.bank.indexOf(null);
@@ -646,11 +667,48 @@ function rechneKauf(heer: Heer, plaetze: number, id: EinheitId): Heer | null {
       ? heer.bank.map((k, i) => (i === frei ? { id, stufe: 1 as Stufe } : k))
       : [...heer.bank, { id, stufe: 1 as Stufe }];
 
-  const { brett, bank } = verschmelze(heer.brett, bankRoh);
+  /*
+   * Im Kampf verschmilzt nur die Bank unter sich. Eine Kopie, die gerade auf
+   * dem Feld kaempft, bleibt stehen, wo sie ist; das Paar mit ihr fuegt
+   * `naechsteRunde` nach dem Kampf zusammen (Robin: "nach dem Kampf").
+   */
+  const { brett, bank, bonus } = imKampf
+    ? (() => {
+        const nurBank = verschmelze(heer.brett.map(() => null), bankRoh);
+        return { brett: heer.brett, bank: nurBank.bank, bonus: nurBank.bonus };
+      })()
+    : verschmelze(heer.brett, bankRoh);
   const angepasst = passeBankAn(bank, plaetze);
   if (angepasst === null) return null;
 
-  return { ...heer, gold: heer.gold - kosten, brett, bank: angepasst };
+  return { ...heer, gold: heer.gold - kosten + bonus, brett: [...brett], bank: angepasst };
+}
+
+/**
+ * Die Zuege, die ein Sitz WAEHREND DES KAMPFES hat: kaufen und von der Bank
+ * verkaufen. Umsortieren auf der Bank geht auch, steht aber wie immer nicht in
+ * der Liste (siehe unten bei `erlaubteZuege`).
+ *
+ * Bewusst NICHT `legalActions`: Die Plattform laesst in einer Schaupause jeden
+ * Botsitz handeln, der dort Zuege hat, und plant die Pause erst, wenn keiner
+ * mehr welche hat (`scheduleInterlude` in server/src/runtime/party.ts).
+ * Verkaufen geht aber immer — die Bots handelten den ganzen Kampf ueber, und
+ * die Runde ginge nie zu Ende. Deshalb steht diese Liste in der eigenen Sicht
+ * (`EigeneSicht.kampfZuege`), `legalActions` bleibt im Kampf leer.
+ */
+export function kampfZuege(partie: TafelrundePartie, sitz: number): TafelrundeAktion[] {
+  if (!darfImKampfHandeln(partie, sitz)) return [];
+  const heer = heerVon(partie, sitz);
+  const zuege: TafelrundeAktion[] = [];
+  heer.laden.forEach((id, platz) => {
+    if (id !== null && rechneKauf(heer, partie.regeln.bankPlaetze, id, true) !== null) {
+      zuege.push({ typ: 'kaufen', platz });
+    }
+  });
+  heer.bank.forEach((k, platz) => {
+    if (k) zuege.push({ typ: 'verkaufen', ort: { bereich: 'bank', platz } });
+  });
+  return zuege;
 }
 
 export function erlaubteZuege(
@@ -668,10 +726,8 @@ export function erlaubteZuege(
     }
   });
 
-  if (heer.gold >= partie.regeln.neuwuerfelnKosten) zuege.push({ typ: 'neuwuerfeln' });
-
-  const aufstieg = aufstiegKosten(heer.level);
-  if (aufstieg !== null && heer.gold >= aufstieg) zuege.push({ typ: 'levelAuf' });
+  // Kein Neuwuerfeln und kein Aufstieg mehr (27.11.2026): Der Laden kommt
+  // jede Runde und nach jedem Kauf neu, die Feldplaetze folgen der Runde.
 
   heer.brett.forEach((k, platz) => {
     if (k) zuege.push({ typ: 'verkaufen', ort: { bereich: 'brett', platz } });
@@ -698,11 +754,52 @@ export function fuehreAus(
   aktion: TafelrundeAktion,
 ): TafelrundePartie {
   if (partie.fertig) throw new Error('Partie ist zu Ende');
+  if (partie.phase === 'kampf') return fuehreImKampfAus(partie, sitz, aktion);
   if (partie.phase !== 'vorbereitung') throw new Error('Gerade wird nicht geruestet');
   const heer = heerVon(partie, sitz);
   if (!lebt(heer)) throw new Error('Sitz ist ausgeschieden');
   if (heer.bereit) throw new Error('Sitz hat seine Vorbereitung beendet');
 
+  return fuehreRuestzugAus(partie, sitz, heer, aktion, false);
+}
+
+/**
+ * Ein Zug waehrend des Kampfes (siehe `darfImKampfHandeln`): kaufen, von der
+ * Bank verkaufen, auf der Bank umsortieren. Alles, was das Feld beruehrt, und
+ * `bereit` sind abgewiesen. Der Rest laeuft ueber dieselbe Rechnung wie in der
+ * Vorbereitung, damit Preis, Erloes und Vorrat nicht zweimal stehen.
+ */
+function fuehreImKampfAus(
+  partie: TafelrundePartie,
+  sitz: number,
+  aktion: TafelrundeAktion,
+): TafelrundePartie {
+  if (!darfImKampfHandeln(partie, sitz)) throw new Error('Sitz ist ausgeschieden');
+  const heer = heerVon(partie, sitz);
+  switch (aktion.typ) {
+    case 'kaufen':
+      break;
+    case 'verkaufen':
+      if (aktion.ort?.bereich !== 'bank') throw new Error('Im Kampf bleibt das Feld, wie es ist');
+      break;
+    case 'verschieben':
+      if (aktion.von?.bereich !== 'bank' || aktion.nach?.bereich !== 'bank') {
+        throw new Error('Im Kampf bleibt das Feld, wie es ist');
+      }
+      break;
+    default:
+      throw new Error('Diesen Zug gibt es im Kampf nicht');
+  }
+  return fuehreRuestzugAus(partie, sitz, heer, aktion, true);
+}
+
+function fuehreRuestzugAus(
+  partie: TafelrundePartie,
+  sitz: number,
+  heer: Heer,
+  aktion: TafelrundeAktion,
+  imKampf: boolean,
+): TafelrundePartie {
   const { regeln } = partie;
 
   switch (aktion.typ) {
@@ -713,7 +810,7 @@ export function fuehreAus(
       }
       const id = heer.laden[platz];
       if (!id) throw new Error('Der Ladenplatz ist leer');
-      const gekauft = rechneKauf(heer, regeln.bankPlaetze, id);
+      const gekauft = rechneKauf(heer, regeln.bankPlaetze, id, imKampf);
       if (!gekauft) throw new Error('Kein Gold oder kein Platz');
       /*
        * DER GANZE LADEN WIRD NEU GEZOGEN, nicht nur der gekaufte Platz (Robin,
@@ -739,33 +836,10 @@ export function fuehreAus(
       return { ...ohneGekaufte, vorrat, heere: { ...ohneGekaufte.heere, [sitz]: gefuellt } };
     }
 
-    case 'neuwuerfeln': {
-      if (heer.gold < regeln.neuwuerfelnKosten) throw new Error('Zu wenig Gold');
-      const bezahlt = setzeHeer(partie, sitz, {
-        ...heer,
-        gold: heer.gold - regeln.neuwuerfelnKosten,
-      });
-      const { heer: gefuellt, vorrat } = fuelleLaden(bezahlt, sitz);
-      return {
-        ...bezahlt,
-        vorrat,
-        heere: {
-          ...bezahlt.heere,
-          [sitz]: { ...gefuellt, wuerfeRunde: heer.wuerfeRunde + 1 },
-        },
-      };
-    }
-
-    case 'levelAuf': {
-      const kosten = aufstiegKosten(heer.level);
-      if (kosten === null) throw new Error('Hoechster Level erreicht');
-      if (heer.gold < kosten) throw new Error('Zu wenig Gold');
-      return setzeHeer(partie, sitz, {
-        ...heer,
-        gold: heer.gold - kosten,
-        level: Math.min(heer.level + 1, MAX_LEVEL),
-      });
-    }
+    case 'neuwuerfeln':
+    case 'levelAuf':
+      // Seit dem 27.11.2026 abgeschafft (siehe `levelFuerRunde` in regeln.ts).
+      throw new Error('Diesen Zug gibt es nicht mehr');
 
     case 'verschieben': {
       const { von, nach } = aktion;
@@ -798,11 +872,12 @@ export function fuehreAus(
       const verkauft = anOrt(heer, ort);
       if (!verkauft) throw new Error('Da steht niemand');
       /*
-       * Der volle Preis zurueck, auch fuer verschmolzene Einheiten. Ein
-       * Abschlag waere eine zweite Waehrung im Spiel und wuerde vor allem den
-       * bestrafen, der sich verbaut hat — also genau den, der umbauen muss.
+       * Bis zum 27.11.2026 kam hier immer der volle Preis zurueck. Seit es
+       * kein Neuwuerfeln mehr gibt, waere das ein Gratis-Wurf (ein Kauf zieht
+       * den ganzen Laden neu); deshalb der Abschlag bei einfachen Einheiten,
+       * siehe `erloes` in katalog.ts.
        */
-      const gold = heer.gold + gesamtkosten(verkauft.id, verkauft.stufe);
+      const gold = heer.gold + erloes(verkauft.id, verkauft.stufe);
       const zurueck = { ...partie.vorrat } as Record<EinheitId, number>;
       zurueck[verkauft.id] = (zurueck[verkauft.id] ?? 0) + kartenZahl(verkauft.stufe);
       const ohne = mitOrt({ ...heer, gold }, ort, null);
@@ -884,6 +959,12 @@ export interface Ansetzung {
  * Turnus waere vorhersagbar, und wer weiss, gegen wen er in der naechsten
  * Runde antritt, ruestet gezielt gegen dieses eine Brett. Genau das soll ein
  * Auto-Battler nicht sein: Man baut gegen das FELD, nicht gegen einen Gegner.
+ *
+ * Seit dem 28.11.2026 sieht man die Paarung DIESER Runde trotzdem schon in der
+ * Vorbereitung (`EigeneSicht.naechsterGegner`, Wunsch Robin). Das ist kein
+ * Widerspruch: Gemischt wird weiter jede Runde neu, man kennt also nur den
+ * naechsten Kampf, nicht den Turnus — und Bretter tauscht man in einer Runde
+ * kaum gezielt um.
  *
  * Absichtlich NICHT ausgeschlossen ist, zweimal hintereinander auf denselben
  * Gegner zu treffen. Das kommt vor, und es auszuschliessen hiesse, sich die
@@ -1129,9 +1210,19 @@ function naechsteRunde(partie: TafelrundePartie): TafelrundePartie {
       heere[sitz] = { ...heer, bereit: true };
       continue;
     }
+    // Was im Kampf gekauft wurde und mit einer kaempfenden Kopie ein Paar
+    // ergibt, verschmilzt jetzt (siehe `rechneKauf`). Ohne Paar aendert das
+    // nichts.
+    const { brett, bank, bonus } = verschmelze(heer.brett, heer.bank);
     heere[sitz] = {
       ...heer,
-      gold: heer.gold + einkommen(heer, partie.regeln),
+      brett,
+      bank,
+      // Einkommen aus dem Stand VOR dem Verschmelzen, wie bisher: Es haengt
+      // am Gold, nicht am Brett. Der Bonus kommt obendrauf.
+      gold: heer.gold + einkommen(heer, partie.regeln) + bonus,
+      // Die Feldplaetze folgen der Runde (regeln.ts, `levelFuerRunde`).
+      level: levelFuerRunde(partie.runde + 1),
       bereit: false,
       // Der Wuerfel-Deckel des Bots gilt je Runde, nicht je Partie.
       wuerfeRunde: 0,

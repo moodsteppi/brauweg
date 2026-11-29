@@ -46,7 +46,7 @@ const NACHGELADEN = [
   'Runner',
   'SkatTable',
   'Table',
-  'Tafelrunde',
+  'TafelrundeNeu',
   'WizardTable',
 ];
 
@@ -80,8 +80,8 @@ describe('Paketaufteilung von App.tsx', () => {
 
   /*
    * Der Suchparameter des geteilten Tischlinks wird beim Start gelesen, noch
-   * bevor irgendein Bildschirm feststeht. Kaeme er wie frueher aus
-   * `screens/Tafelrunde`, zoege diese eine Zeichenkette den ganzen Schirm ins
+   * bevor irgendein Bildschirm feststeht. Kaeme er aus dem Schirm
+   * (`screens/TafelrundeNeu`), zoege diese eine Zeichenkette den ganzen Schirm ins
    * Hauptpaket zurueck und die Aufteilung waere fuer Tafelrunde aufgehoben.
    */
   it('holt den Tischlink aus dem eigenen kleinen Modul, nicht aus dem Schirm', () => {
@@ -103,19 +103,18 @@ describe('Paketaufteilung von App.tsx', () => {
   });
 
   /*
-   * Tafelrunde wartet beim Antippen auf sein Paket UND auf 23 Bilder. Bis zum
-   * 6.9.2026 waren das zwei Vorhaenge hintereinander: der Lade-Pinguin fuer
-   * das Paket, danach der Ladebildschirm mit dem Balken fuer die Bilder.
-   * Faellt der Rueckfall wieder auf `AppLaedt` zurueck, sieht man den ersten
-   * Teil der Wartezeit erneut als Spinner ohne Fortschritt — und der Balken
-   * danach unterschlaegt ihn. Der Import muss statisch bleiben: Ein
-   * nachgeladener Rueckfall ist keiner.
+   * Tafelrunde wartet beim Antippen auf sein Paket. Bis zum 6.9.2026 waren
+   * das zwei Vorhaenge hintereinander: der Lade-Pinguin fuer das Paket,
+   * danach ein Ladebildschirm fuer die Bilder. Faellt der Rueckfall wieder auf
+   * `AppLaedt` zurueck, sieht man den ersten Teil der Wartezeit erneut als
+   * Spinner. Der Import muss statisch bleiben: Ein nachgeladener Rueckfall ist
+   * keiner. (Seit dem 28.11.2026 das Ladebild der neuen Oberflaeche — der
+   * alte Ladevorhang ging mit dem alten Tafelrunde.)
    */
-  it('zeigt beim Nachladen von Tafelrunde seinen Ladebildschirm, nicht den Spinner', () => {
-    expect(APP).toMatch(/^import \{ Ladevorhang \} from '\.\/minispiele\/tafelrunde\/Ladevorhang';$/m);
-    expect(APP).toContain('<Ladevorhang onAbbrechen=');
+  it('zeigt beim Nachladen von Tafelrunde sein Ladebild, nicht den Spinner', () => {
+    expect(APP).toMatch(/^import \{ Ladebild \} from '\.\/minispiele\/tafelrunde\/neu\/Ladebild';$/m);
     // Und zwar an BEIDEN Wegen zum Schirm: Spielauswahl und Lobby/Tisch.
-    expect(APP.split('<Ladevorhang onAbbrechen=')).toHaveLength(3);
+    expect(APP.split('<Suspense fallback={<Ladebild onAbbrechen=')).toHaveLength(3);
   });
 
   /*
@@ -129,31 +128,9 @@ describe('Paketaufteilung von App.tsx', () => {
   });
 });
 
-/**
- * Derselbe Waechter eine Ebene tiefer.
- *
- * Die Avatar-Werkstatt haengt an einem Knopf im Profil-Tab; die allermeisten
- * Besucher oeffnen sie nie. `main.tsx` holt sie deshalb fuer `?dev=werkstatt`
- * per `lazy`. Stand sie in GameSelect zugleich als gewoehnlicher Import, gewann
- * der statische: Das Stueck blieb im Hauptpaket, und Vite meldete bei jedem Bau
- * "dynamically imported by main.tsx but also statically imported by
- * GameSelect.tsx" — eine Hinweiszeile, die nach einem Fehler aussieht und
- * keiner ist. Rutscht der Import zurueck, faellt es hier auf und nicht erst im
- * ueberlesenen Bauprotokoll.
- */
+/** Die Avatar-Werkstatt ist nur noch eine Entwicklungsansicht. */
 describe('Paketaufteilung von GameSelect.tsx', () => {
-  it('laedt die Avatar-Werkstatt nach, statt sie statisch zu importieren', () => {
-    expect(GAME_SELECT).not.toMatch(/^import .* from '\.\/Avatarwerkstatt';$/m);
-    expect(GAME_SELECT).toContain("import('./Avatarwerkstatt')");
-  });
-
-  /*
-   * Nachgeladen heisst: Zwischen Tipp und Blatt liegt eine Wartezeit. Ohne
-   * eigenen Rueckfall faengt die naechste Suspense-Grenze darueber den Fall
-   * ab — im schlimmsten Fall die des ganzen Schirms, und dann verschwindet
-   * fuer den Moment des Nachladens die halbe Startseite.
-   */
-  it('haelt einen eigenen Rueckfall bereit, solange die Werkstatt laedt', () => {
-    expect(GAME_SELECT).toMatch(/<Suspense(?:(?!<\/Suspense>)[\s\S])*?<Avatarwerkstatt/);
+  it('zieht die Entwicklungswerkstatt nicht in den Hub', () => {
+    expect(GAME_SELECT).not.toContain('Avatarwerkstatt');
   });
 });

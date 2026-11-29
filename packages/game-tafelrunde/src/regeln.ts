@@ -146,10 +146,20 @@ export interface TafelrundeRegeln {
  * Probe in test/spielzeit.ts.
  */
 export const DEFAULT_REGELN: TafelrundeRegeln = {
-  startLeben: 12,
-  startGold: 2,
+  // 16 seit dem 28.11.2026 (vorher 12): Seit zwei Kopien verschmelzen, stehen
+  // frueher Sterne auf dem Brett, und die Partie zu viert fiel von 6:48 auf
+  // 5:27 (8 Runden). Mit 16 sind es 6:55 bei 10 Runden, die Marken liegen bei
+  // x0,93-1,03 (je 1.000 Partien), und hart schlaegt normal 116 : 94,7. Den
+  // Schadensteiler zu erhoehen haette dasselbe gebracht, aber knappe und klare
+  // Niederlagen gleich teuer gemacht (siehe SCHADEN_STUFEN_TEILER in kampf.ts).
+  startLeben: 16,
+  // 4 statt 2 seit dem 27.11.2026: Runde 1 hat zwei Feldplaetze und die
+  // billigste Einheit kostet 2 — mit 2 Gold bliebe ein Platz immer leer.
+  startGold: 4,
   ladenPlaetze: 5,
-  bankPlaetze: 9,
+  // 8 seit dem 28.11.2026 (vorher 9): Robin wollte den aeussersten Platz weg
+  // und den Bereit-Haken an seine Stelle — eine Reihe, kein Knopf darueber.
+  bankPlaetze: 8,
   neuwuerfelnKosten: 0,
   grundeinkommen: 5,
   vorbereitungMs: 45_000,
@@ -265,6 +275,22 @@ export const LEVEL_TABELLE: readonly Levelstufe[] = [
 ];
 
 export const START_LEVEL = 1;
+
+/**
+ * FELDPLAETZE WACHSEN MIT DER RUNDE (Robin, 27.11.2026: "Neu wuerfeln und
+ * Rang steigern gibt es nicht. Truppengroesse kommt einfach ueber die
+ * Rundenanzahl", "bis 7 reicht"). Runde 1 hat zwei Plaetze, jede Runde einen
+ * mehr, hoechstens sieben. Der Level eines Heeres ist damit keine Kaufsache
+ * mehr, sondern folgt der Runde; die Chancen im Laden haengen weiter an ihm
+ * (LEVEL_TABELLE), steigen also mit der Runde.
+ */
+export const FELD_START = 2;
+export const FELD_HOECHSTENS = 7;
+
+/** Der Level (= Feldplaetze) in dieser Runde (Runde ab 1). */
+export function levelFuerRunde(runde: number): number {
+  return Math.min(FELD_START + Math.max(1, runde) - 1, FELD_HOECHSTENS);
+}
 export const MAX_LEVEL = LEVEL_TABELLE.length;
 
 export function levelstufe(level: number): Levelstufe {
@@ -307,9 +333,10 @@ const SCHRANKEN: Readonly<Record<keyof TafelrundeRegeln, readonly [number, numbe
   // einzigen Laden zustande kommen kann; mehr als acht passt am Handy nicht
   // nebeneinander.
   ladenPlaetze: [3, 8],
-  // Die Bank muss mindestens die Feldplaetze des hoechsten Levels fassen,
-  // sonst laesst sich ein volles Brett nicht einmal umbauen.
-  bankPlaetze: [MAX_LEVEL, 12],
+  // Die Bank muss mindestens ein volles Feld fassen, sonst laesst sich ein
+  // volles Brett nicht einmal umbauen. Seit die Feldplaetze der Runde folgen
+  // (27.11.2026), sind das FELD_HOECHSTENS und nicht mehr das hoechste Level.
+  bankPlaetze: [FELD_HOECHSTENS, 12],
   neuwuerfelnKosten: [0, 10],
   grundeinkommen: [1, 20],
   // Unter zehn Sekunden ist keine Vorbereitung, sondern ein Reflextest; ueber

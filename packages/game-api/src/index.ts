@@ -120,6 +120,7 @@ export type GameId =
    * `legalActions` vollstaendig (jede Karte mit jedem Ziel einzeln).
    * Bis zum 04.11.2026 stand hier die Vorschau `drecksau` ohne Modul.
    */
+  | 'brobluff'
   | 'dreckbro'
   /**
    * Cabo/Cambio: Ablegespiel mit vier verdeckten Karten, Werte minimieren.
@@ -175,7 +176,8 @@ export type GameId =
    * `legalActions` zaehlt jeden legalen Zug einzeln auf, auch jede
    * Umwandlung. Der Bildschirm hebt daraus die Zielfelder hervor.
    */
-  | 'brochess';
+  | 'brochess'
+  | 'wuerfelglanz';
 
 /**
  * Zustand eines Spiels im Produkt. Vorschau-Spiele werden in der Lobby
@@ -184,6 +186,8 @@ export type GameId =
 export type GameAvailability = 'playable' | 'preview';
 
 export interface GameMeta {
+  /** Produktfreigabe ausschließlich für die iOS-Hülle. */
+  readonly nurIos?: boolean;
   readonly id: GameId;
   /** Anzeigename, laeuft ueber die Uebersetzungsschluessel des Clients. */
   readonly nameKey: string;
@@ -210,6 +214,17 @@ export interface GameMeta {
    * Fehlt das Feld, gibt es keine solchen Zahlen.
    */
   readonly sitzeNurMitRegelsatz?: readonly number[];
+  /**
+   * Die Tischgroesse der Mitspielersuche, wenn sie NICHT die groesste aus
+   * `seatCounts` sein soll. Muss in `seatCounts` stehen.
+   *
+   * Seit dem 28.11.2026, fuer Tafelrunde (Robin: "Wieso sind es jetzt 8
+   * Spieler Standard?"): Die Suche baute dort seit dem 05.09.2026 Tische zu
+   * acht und fuellte sie mit Bots, obwohl Bot-Tisch, Lobby und alle Messungen
+   * auf vier stehen. Acht bleiben fuer den verabredeten Tisch erlaubt — nur
+   * die Suche nimmt sie nicht mehr. Fehlt das Feld, gilt die groesste Zahl.
+   */
+  readonly suchSitze?: number;
   /**
    * Laenge der Geberrotation bei gegebener Spielerzahl. Die Rundenzahl einer
    * Partie muss ein Vielfaches davon sein, damit jeder gleich oft gibt.
@@ -315,7 +330,60 @@ export interface GameMeta {
    * Fehlt das Feld, gilt die Zugzeit der Plattform. Das ist der Normalfall.
    */
   readonly zugzeitMs?: number;
+  /**
+   * Fertige Regelsaetze zur Auswahl, seit dem 28.11.2026 (Robin: „die
+   * Zwischenseiten wie bei Farbduell, Spielarten als Karten"). Die ERSTE ist
+   * die Vorgabe des Einstiegs. Fehlt das Feld, hat das Spiel keine Spielarten
+   * und der Einstieg zeigt eine einzige grosse Karte.
+   *
+   * Warum im Modul und nicht im Client: Ein Regelsatz ist Wissen des Moduls.
+   * Stuende „Doppelkopf Hart" als Abschrift im Bildschirm, ueberstimmte sie
+   * beim Tischbau das Modul (CLAUDE.md, „Was das Modul weiss, schreibt der
+   * Client nicht ab") — und der Validator saehe sie erst, wenn jemand tippt.
+   * So prueft `spielarten.test.ts` je Modul jede einzelne beim Bauen.
+   *
+   * Jede `config` traegt `variante: <id>`: Die Suchschlange fuehrt je
+   * `config.variante` einen eigenen Topf (`schluessel` in
+   * server/src/suche/schlange.ts). Ohne das stuenden „Anfaenger" und „Hart"
+   * im selben Topf, und es galte der Regelsatz des ersten Suchenden.
+   * `validateConfig` muss den Zusatzschluessel deshalb dulden — `shapeProblems`
+   * tut das (es prueft nur, dass nichts FEHLT).
+   *
+   * Namen und Saetze stehen nicht hier, sondern im Woerterbuch des Clients
+   * (`spielart.<spiel>.<id>.name` und `.text`): Das Modul kennt keine Sprache.
+   */
+  readonly spielarten?: readonly Spielart[];
 }
+
+/**
+ * Ein fertiger Regelsatz mit Kennung — siehe `GameMeta.spielarten`.
+ *
+ * `runden` ist die Rundenzahl, die eine Suche in dieser Spielart nimmt, wenn
+ * sie nicht die erste aus `suggestedRounds` sein soll (Golf: ein Kurs hat
+ * sechs bis neun Bahnen, die erste Vorschlagszahl waere zwei Loecher). Fehlt
+ * es, rechnet die Vermittlung wie bisher.
+ */
+export interface Spielart {
+  readonly id: string;
+  readonly config: unknown;
+  readonly runden?: number;
+  /**
+   * Die Spielart liegt hinter einem Schalter (seit dem 28.11.2026, zuerst
+   * Golf neu): Der gewoehnliche Einstieg zeigt sie nicht, und Quick-Play ohne
+   * Wahl fuehrt nie zu ihr — die ERSTE Spielart darf deshalb nie eine solche
+   * sein. Fehlt das Feld, ist es eine Spielart wie jede andere. Die Route
+   * `/api/games/:id/spielarten` liefert nur Kennung, `config` und `runden`
+   * aus; ein Modul, dessen Client das Kennzeichen braucht, schreibt es
+   * deshalb zusaetzlich in die `config`.
+   */
+  readonly neu?: boolean;
+}
+
+/**
+ * Laengste Kennung einer Spielart. Dieselbe Grenze wie `spielartVon` in der
+ * Suchschlange — laenger, und sie fiele dort still in den Topf ohne Spielart.
+ */
+export const SPIELART_KENNUNG_MAX = 24;
 
 /** Obergrenze fuer `GameMeta.zugzeitMs`. */
 export const ZUGZEIT_HOECHST_MS = 10 * 60_000;
@@ -703,4 +771,4 @@ export interface GameRegistry {
 // Gemeinsame Adapter-Helfer
 // ---------------------------------------------------------------------------
 
-export { pruefeSnapshotVersion, shapeProblems, snapshotCodec } from './helfer.js';
+export { pruefeSnapshotVersion, shapeProblems, snapshotCodec, spielartAus } from './helfer.js';

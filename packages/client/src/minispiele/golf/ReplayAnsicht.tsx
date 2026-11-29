@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { t } from '../../i18n';
 import { GRUNDSICHT, Kamera } from './kamera';
+import type { Karte } from './karte';
 import { TAKT_MS } from './physik';
 import {
   Abspieler,
@@ -41,6 +42,7 @@ export function GolfReplay({
   farben,
   laeuftWeiter,
   onSchliessen,
+  katalog,
 }: {
   /** Beim Knopfdruck eingefroren (siehe `eingabeAusKern`). */
   eingabe: ReplayEingabe;
@@ -52,8 +54,17 @@ export function GolfReplay({
   /** Läuft die Partie hinter dem Replay noch? Dann sagt die Ansicht es. */
   laeuftWeiter: boolean;
   onSchliessen: () => void;
+  /**
+   * Woraus die Bahnkennungen aufgelöst werden; ohne Angabe der alte Katalog.
+   * Golf neu MUSS seinen eigenen mitgeben: Mit dem alten fand das Replay die
+   * neuen Bahnen nicht und zeigte nach jedem Loch „nicht verfügbar".
+   */
+  katalog?: readonly Karte[];
 }): React.JSX.Element {
-  const aufzeichnung = useMemo(() => nimmLochAuf(eingabe, loch), [eingabe, loch]);
+  const aufzeichnung = useMemo(
+    () => (katalog ? nimmLochAuf(eingabe, loch, katalog) : nimmLochAuf(eingabe, loch)),
+    [eingabe, loch, katalog],
+  );
   const sitz = eigenerSitz >= 0 && eigenerSitz < eingabe.sitze ? eigenerSitz : 0;
 
   const leinwandRef = useRef<HTMLCanvasElement | null>(null);

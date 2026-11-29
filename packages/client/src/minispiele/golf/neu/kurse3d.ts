@@ -1,0 +1,417 @@
+/**
+ * Die Kurse der 3D-Bühne: je Kurs Kacheln, Panorama, Licht und der Vorrat an
+ * Modellen, aus dem `kulisse.ts` die Umgebung einer Bahn aufstellt.
+ *
+ * **Reine Daten, kein three, kein DOM.** Die Bühne liest hier ab, welche
+ * Datei sie für welche ROLLE lädt (`bahn`, `bande`, `mauer` …); welcher Kurs
+ * gilt, sagt `karte.kurs`.
+ *
+ * **Ablage** (mit der Grafik abgestimmt, docs/ASSETS-GOLF-NEU.md):
+ *  - Burghof liegt, wo er immer lag: `/golf/neu/<datei>.webp`,
+ *    `/golf/neu/modelle/<name>.glb`, `/golf/neu/panorama-1.webp`.
+ *  - Jeder weitere Kurs hat einen Unterordner: `/golf/neu/<kurs>/<rolle>.webp`,
+ *    `/golf/neu/<kurs>/panorama-1.webp`, `/golf/neu/<kurs>/modelle/<name>.glb`.
+ *
+ * **Fehlt eine Datei, sieht der Kurs trotzdem ordentlich aus.** Jede Kachel
+ * und jedes Modell nennt deshalb, was an seiner Stelle steht: eine Datei des
+ * Burghofs (`ersatz`, bei Kacheln mit einem Farbton, der sie in die Stimmung
+ * des Kurses zieht) oder — wo ein Burghof-Teil falsch aussähe, etwa ein
+ * grüner Busch im Schnee — nichts bzw. eine Farbe. Die Grafik für
+ * Piratenbucht und Eisberg entsteht gerade; sobald eine Datei da ist, nimmt
+ * die Bühne sie, ohne dass hier jemand etwas ändert.
+ */
+
+/** Wofür eine Kachel gebraucht wird. Der Burghof nennt je Rolle seine alte Datei, neue Kurse heißen wie die Rolle. */
+export type Kachelrolle = 'bahn' | 'umland' | 'platz' | 'bande' | 'mauer' | 'sand' | 'wasser' | 'eis' | 'dach';
+
+export const KACHELROLLEN: readonly Kachelrolle[] = ['bahn', 'umland', 'platz', 'bande', 'mauer', 'sand', 'wasser', 'eis', 'dach'];
+
+export interface Kachelwahl {
+  /** Dateiname ohne Endung im Ordner des Kurses; `null`: Der Kurs hat dafür keine Datei. */
+  datei: string | null;
+  /** Burghof-Datei, die einspringt, solange die eigene fehlt. */
+  ersatz?: string;
+  /** Farbton, mit dem die Ersatzdatei malgenommen wird (Weiß lässt sie, wie sie ist). */
+  ersatzTon?: string;
+  /** Farbe der Fläche, solange gar kein Bild da ist. */
+  farbe: string;
+  /** Tönt auch die EIGENE Datei (wird mit ihr malgenommen); ohne Angabe Weiß. */
+  ton?: string;
+}
+
+/** Ein Modell aus dem Vorrat eines Kurses. */
+export interface Vorratsteil {
+  /** Dateiname ohne Endung unter `<kurs>/modelle/`. */
+  modell: string;
+  /** Burghof-Modell, das einspringt, solange das eigene fehlt. Ohne Angabe bleibt der Platz leer. */
+  ersatz?: string;
+  /** Höhe in Einheiten, von–bis; der Generator würfelt dazwischen. Die Modelle sind auf Höhe 1 genormt. */
+  hoehe: readonly [number, number];
+  /** Breite des Modells bei Höhe 1 — daraus rechnet der Generator, wie viel Platz es braucht. */
+  breit: number;
+  /** Ein Baum: steht auch hinter dem Abschlag und neben dem Blickfang, und darf sich beliebig drehen. */
+  baum?: boolean;
+}
+
+/** Ein Teil mit fester Rolle (Blickfang, Kulissenwand, Hindernisturm, Bahnmauer). */
+export interface Rollenteil {
+  modell: string;
+  ersatz?: string;
+  /**
+   * Maßstab in Einheiten. Bei Modellen auf Höhe 1 ist das die Höhe; die
+   * Kulissenwand ist auf BREITE 1 genormt, dort ist es die Breite.
+   */
+  mass: number;
+  /** Breite des Modells bei Maßstab 1. */
+  breit: number;
+  /** Tiefe des Modells bei Maßstab 1 — Blickfang und Kulissenwand sind breit und flach. */
+  tief: number;
+}
+
+/** Licht und Himmel eines Kurses. */
+export interface Stimmung {
+  /** Das eine Richtungslicht, das Schatten wirft. `von` ist sein Ort relativ zur Bahnmitte (x, hoch, z). */
+  sonne: { farbe: string; staerke: number; von: readonly [number, number, number] };
+  umgebung: { farbe: string; staerke: number };
+  halbkugel: { oben: string; unten: string; staerke: number };
+  /** Himmelsfarbe im Zenit, solange das Panorama sie nicht selbst meldet. */
+  himmelOben: string;
+  /** Farbe am Horizont; Himmel und Nebel teilen sie, sonst sieht man die Kante. */
+  dunst: string;
+  nebel: readonly [number, number];
+  /** Deckkraft der Wolken (0 = keine). */
+  wolken: number;
+  wolkenfarbe: string;
+  /**
+   * Die Laternen leuchten (Abendkurs): ein Schein um jeden Laternenkopf und
+   * ein paar Punktlichter. Sparsam — jedes Punktlicht rechnet in jedem
+   * Bildpunkt mit.
+   */
+  laternenAn: boolean;
+  laternenfarbe: string;
+  /** Glitzern auf dem Umland (Schnee). */
+  glitzer: boolean;
+}
+
+/** Was auf dem Umland wächst oder liegt: zwei Scharen kleiner Teile, dicht am Platz am dichtesten. */
+export interface Umlandleben {
+  /** Halme (Kegel) oder Klumpen (flache Kugeln, für Schnee und Dünen). */
+  form: 'halm' | 'klumpen';
+  farben: readonly string[];
+  /** Tupfen: Blüten, Muscheln, Eisstücke. Leer = keine. */
+  tupfen: readonly string[];
+}
+
+export interface Kurs3d {
+  kennung: string;
+  /** Unterordner unter `/golf/neu/`; leer für den Burghof. */
+  ordner: string;
+  kacheln: Readonly<Record<Kachelrolle, Kachelwahl>>;
+  /**
+   * Die Streifen des Panoramas (Dateinamen ohne Endung im Ordner des Kurses).
+   * Fehlen sie, springen die des Burghofs ein, mit `ersatzTon` eingefärbt.
+   */
+  panorama: { streifen: readonly string[]; ersatzTon: string };
+  licht: Stimmung;
+  umland: Umlandleben;
+  /** Tönt die Umlandkachel (der Burghof hellt seine dunkle Wiese damit auf). Drei Faktoren für R, G, B. */
+  umlandTon: readonly [number, number, number];
+  modelle: {
+    /** Steht hinter dem Loch-Ende der Bahn. */
+    blickfang: Rollenteil;
+    /** Links und rechts vom Blickfang, auf Breite 1 genormt. */
+    kulissenwand: Rollenteil;
+    /** An freien Wandenden in der Bahn, rundum bemalt. */
+    hindernisturm: Rollenteil;
+    /** Das Modul, aus dem die Mauern in der Bahn gereiht werden (Länge 2 genormt). */
+    bahnmauer: { modell: string; ersatz?: string };
+    /** Häuser und Bäume für die äußere Reihe. */
+    gross: readonly Vorratsteil[];
+    /** Kisten, Fässer, Brunnen … für die mittlere Reihe. */
+    mittel: readonly Vorratsteil[];
+    /** Beete und anderes Niedriges dicht an der Bande. */
+    klein: readonly Vorratsteil[];
+    zuschauer: Vorratsteil;
+    /** Die Laterne. */
+    licht: Vorratsteil;
+  };
+  /** Farben der Fahnen rund um den Platz, der Reihe nach vergeben. */
+  fahnen: readonly string[];
+  /** Farben der Wimpelketten. */
+  wimpel: readonly string[];
+  /** Farbe der Fahne im Loch. */
+  lochfahne: string;
+  /** Farben der Abschlagmatte: Rand und Fläche. */
+  matte: readonly [string, string];
+  /** Die Deckleiste auf der Bande: Ton über der Bandenkachel und Farbe ohne Bild. */
+  deckleiste: { ton: string; farbe: string };
+}
+
+/* --------------------------------------------------------------------------
+ * Burghof — heller Tag. Die Werte sind die der abgenommenen Stilprobe.
+ * ----------------------------------------------------------------------- */
+
+const BURGHOF: Kurs3d = {
+  kennung: 'burghof',
+  ordner: '',
+  kacheln: {
+    bahn: { datei: 'burgrasen', farbe: '#4f9a4a' },
+    umland: { datei: 'wiese', farbe: '#6fb548' },
+    platz: { datei: 'pflaster', farbe: '#9c968a' },
+    bande: { datei: 'holz', farbe: '#8a5a2b' },
+    mauer: { datei: 'mauer', farbe: '#c9b48a' },
+    // Der Ton ist der der Stilprobe: Die Kachel allein ist eine Spur zu weiß für den warmen Hof.
+    sand: { datei: 'sand', farbe: '#e6d3a3', ton: '#efdfbb' },
+    wasser: { datei: 'wasser', farbe: '#3f8fd0' },
+    // Bestellt (ASSETS-GOLF-NEU.md, 3.2), aber noch nicht geliefert: bis dahin malt die Bühne das Eis selbst.
+    eis: { datei: 'eis', farbe: '#cfeaf5' },
+    dach: { datei: 'dach', farbe: '#a8372c' },
+  },
+  panorama: { streifen: ['panorama-1', 'panorama-2'], ersatzTon: '#ffffff' },
+  licht: {
+    sonne: { farbe: '#fff3dc', staerke: 1.9, von: [-11, 21, 9] },
+    umgebung: { farbe: '#ffffff', staerke: 0.75 },
+    halbkugel: { oben: '#e6f3ff', unten: '#6c7a4e', staerke: 0.6 },
+    himmelOben: '#4f9fe3',
+    dunst: '#d4ecf7',
+    nebel: [55, 170],
+    wolken: 0.9,
+    wolkenfarbe: '#ffffff',
+    laternenAn: false,
+    laternenfarbe: '#ffc56b',
+    glitzer: false,
+  },
+  umland: {
+    form: 'halm',
+    farben: ['#6fb548', '#82c556', '#93d063', '#62a83f', '#a3d96c'],
+    tupfen: ['#ffffff', '#ffd84a', '#ff6f6f', '#c58bff', '#ff9ecb', '#ffffff'],
+  },
+  // Die Wiesenkachel ist dunkler gemalt als das Panorama dahinter; ohne das lag zwischen Hof und Hügeln ein dunkles Band.
+  umlandTon: [1.55, 1.6, 1.3],
+  modelle: {
+    blickfang: { modell: 'torhaus', mass: 7.5, breit: 1.29, tief: 0.43 },
+    // Auf Breite 1 genormt (Höhe 0,61, Tiefe 0,37): Bei Maß 10 ist die Mauer gut 6 hoch.
+    kulissenwand: { modell: 'mauerstueck', mass: 10, breit: 1, tief: 0.37 },
+    hindernisturm: { modell: 'turm', mass: 2.7, breit: 0.61, tief: 0.61 },
+    bahnmauer: { modell: 'bahnmauer' },
+    gross: [
+      { modell: 'baum', hoehe: [4.6, 5.6], breit: 0.87, baum: true },
+      { modell: 'fachwerkhaus', hoehe: [5.8, 6.4], breit: 0.96 },
+      { modell: 'zelt', hoehe: [3.6, 4.1], breit: 0.9 },
+    ],
+    mittel: [
+      { modell: 'marktstand', hoehe: [3, 3.3], breit: 1.09 },
+      { modell: 'brunnen', hoehe: [2.6, 2.9], breit: 0.9 },
+      { modell: 'heuwagen', hoehe: [1.8, 2.1], breit: 1.26 },
+      { modell: 'kisten', hoehe: [1.1, 1.3], breit: 1.09 },
+      { modell: 'faesser', hoehe: [1.3, 1.5], breit: 1 },
+      { modell: 'strohballen', hoehe: [1.1, 1.3], breit: 1 },
+      { modell: 'bank', hoehe: [1.2, 1.3], breit: 1.3 },
+      { modell: 'wegweiser', hoehe: [1.9, 2.1], breit: 0.75 },
+      { modell: 'busch', hoehe: [1, 1.25], breit: 1.16 },
+    ],
+    klein: [
+      // Auf Höhe 1 genormt und fast dreimal so breit: 0,5 hoch ist ein Beet von gut einem Meter.
+      { modell: 'blumenbeet', hoehe: [0.46, 0.54], breit: 2.73 },
+      { modell: 'blumenbeet', hoehe: [0.46, 0.54], breit: 2.73 },
+      { modell: 'busch', hoehe: [0.9, 1.1], breit: 1.16 },
+    ],
+    zuschauer: { modell: 'zuschauer', hoehe: [1.2, 1.3], breit: 0.95 },
+    licht: { modell: 'laterne', hoehe: [2.8, 3], breit: 0.29 },
+  },
+  fahnen: ['#2f5fc4', '#c8322b', '#d9a12a'],
+  wimpel: ['#d9342b', '#f2c230', '#2f6fd0', '#f6f1e4', '#3d9a4a'],
+  lochfahne: '#c8322b',
+  matte: ['#e8dfc6', '#2c6a36'],
+  deckleiste: { ton: '#f6d9ae', farbe: '#b98850' },
+};
+
+/* --------------------------------------------------------------------------
+ * Piratenbucht — Abend, goldene Stunde: tiefes warmes Licht, lange Schatten,
+ * die Laternen leuchten.
+ * ----------------------------------------------------------------------- */
+
+const PIRATENBUCHT: Kurs3d = {
+  kennung: 'piratenbucht',
+  ordner: 'piratenbucht',
+  kacheln: {
+    // Gemähter Rasen wie im Burghof, als eigene Datei.
+    bahn: { datei: 'bahn', ersatz: 'burgrasen', ersatzTon: '#fff1d6', farbe: '#5a9a45' },
+    // Heller Strandsand. Die Wiese des Burghofs wäre hier falsch — lieber der Sand, warm getönt.
+    umland: { datei: 'umland', ersatz: 'sand', ersatzTon: '#f3d9ae', farbe: '#e3c592' },
+    // Stegplanken; bis sie da sind, das Bandenholz.
+    platz: { datei: 'platz', ersatz: 'holz', ersatzTon: '#d9c4a6', farbe: '#9a7350' },
+    bande: { datei: 'bande', ersatz: 'holz', ersatzTon: '#e0c9aa', farbe: '#7d5632' },
+    // Schiffsplanken.
+    mauer: { datei: 'mauer', ersatz: 'holz', ersatzTon: '#b89b7c', farbe: '#7a5a3c' },
+    sand: { datei: 'sand', ersatz: 'sand', farbe: '#ecd8a8' },
+    wasser: { datei: 'wasser', ersatz: 'wasser', ersatzTon: '#ffe2c4', farbe: '#3a98b8' },
+    eis: { datei: 'eis', farbe: '#cfeaf5' },
+    dach: { datei: 'dach', ersatz: 'dach', farbe: '#8a4a2e' },
+  },
+  // Das Tagespanorama des Burghofs, in Abendrot getaucht, bis das eigene da ist.
+  panorama: { streifen: ['panorama-1', 'panorama-2'], ersatzTon: '#ffb48a' },
+  licht: {
+    // Tief aus Nordwesten: Die Schatten fallen lang zur Kamera hin, wie auf dem Zielbild.
+    sonne: { farbe: '#ffb070', staerke: 2.3, von: [-13, 9.5, -15] },
+    umgebung: { farbe: '#ffd9c2', staerke: 0.62 },
+    halbkugel: { oben: '#ffb9a6', unten: '#6a4c3a', staerke: 0.7 },
+    himmelOben: '#7a6aa8',
+    dunst: '#ffc9a0',
+    nebel: [50, 165],
+    wolken: 0.75,
+    wolkenfarbe: '#ffc7b0',
+    laternenAn: true,
+    laternenfarbe: '#ffb85a',
+    glitzer: false,
+  },
+  umland: {
+    form: 'halm',
+    // Dünengras: trocken und spärlich in der Farbe, dazu Muscheln und Kiesel.
+    farben: ['#b7b56a', '#a9a85c', '#c9c27a', '#8f9a50'],
+    tupfen: ['#fff3e0', '#f6c9b4', '#e9dcc6', '#ffd9a8'],
+  },
+  umlandTon: [1.08, 1.02, 0.96],
+  modelle: {
+    blickfang: { modell: 'schiffswrack', ersatz: 'torhaus', mass: 7.5, breit: 1.48, tief: 0.85 },
+    kulissenwand: { modell: 'felswand', ersatz: 'mauerstueck', mass: 10, breit: 1, tief: 0.5 },
+    // Holzpoller mit Tau und Laterne: niedriger und gedrungener als der Burgturm.
+    hindernisturm: { modell: 'poller', ersatz: 'turm', mass: 2.3, breit: 0.48, tief: 0.48 },
+    bahnmauer: { modell: 'plankenwand', ersatz: 'bahnmauer' },
+    gross: [
+      { modell: 'palme', ersatz: 'baum', hoehe: [5.2, 6.4], breit: 0.96, baum: true },
+      { modell: 'strandhuette', ersatz: 'fachwerkhaus', hoehe: [4.6, 5.2], breit: 0.91 },
+    ],
+    mittel: [
+      // Hülle 1,84 × 1 × 3,12: gut dreimal so lang wie hoch, darum niedrig gehalten.
+      { modell: 'ruderboot', ersatz: 'heuwagen', hoehe: [0.8, 0.95], breit: 1.84 },
+      // Ein flacher Haufen Netz und Fisch (1,49 breit je 1 hoch), kein großes Teil.
+      { modell: 'fischernetz', ersatz: 'zelt', hoehe: [0.8, 1], breit: 1.49 },
+      { modell: 'schatztruhe', ersatz: 'kisten', hoehe: [1.2, 1.4], breit: 0.87 },
+      { modell: 'faesser', ersatz: 'faesser', hoehe: [1.3, 1.5], breit: 0.86 },
+      { modell: 'kisten', ersatz: 'kisten', hoehe: [1.1, 1.3], breit: 1 },
+      { modell: 'anker', hoehe: [1.6, 1.9], breit: 0.9 },
+      { modell: 'steuerrad', hoehe: [1.5, 1.8], breit: 0.74 },
+      { modell: 'wegweiser', ersatz: 'wegweiser', hoehe: [1.9, 2.1], breit: 0.69 },
+    ],
+    klein: [
+      { modell: 'kisten', ersatz: 'kisten', hoehe: [0.8, 0.95], breit: 1 },
+      { modell: 'faesser', ersatz: 'faesser', hoehe: [0.9, 1.05], breit: 0.86 },
+      { modell: 'schatztruhe', ersatz: 'kisten', hoehe: [0.8, 0.95], breit: 0.87 },
+    ],
+    zuschauer: { modell: 'zuschauer', ersatz: 'zuschauer', hoehe: [1.2, 1.3], breit: 0.9 },
+    licht: { modell: 'laterne', ersatz: 'laterne', hoehe: [2.8, 3], breit: 0.44 },
+  },
+  fahnen: ['#b3261e', '#f1e3c4', '#1f1a17'],
+  wimpel: ['#b3261e', '#f1e3c4', '#e0a12a', '#2b2622', '#f1e3c4'],
+  lochfahne: '#c8322b',
+  matte: ['#efe2c4', '#2f6a38'],
+  deckleiste: { ton: '#f2d2a4', farbe: '#a87848' },
+};
+
+/* --------------------------------------------------------------------------
+ * Eisberg — klarer, heller Tag mit kühlen blauen Schatten; der Schnee glitzert.
+ * ----------------------------------------------------------------------- */
+
+const EISBERG: Kurs3d = {
+  kennung: 'eisberg',
+  ordner: 'eisberg',
+  kacheln: {
+    /* Festgefahrener Schnee bzw. mattes Eis mit Kufenspuren. Spielt sich
+       NORMAL; rutschig ist nur die Zone `eis`. Der grüne Burgrasen wäre hier
+       falsch, deshalb ohne Ersatz: eine helle, matte Fläche. */
+    bahn: { datei: 'bahn', farbe: '#9fd3e0' },
+    umland: { datei: 'umland', farbe: '#f2f8fd' },
+    platz: { datei: 'platz', ersatz: 'pflaster', ersatzTon: '#cfe4f5', farbe: '#c6d9e8' },
+    // Blaue Eisblöcke: die Burgmauer, kühl getönt, kommt dem am nächsten.
+    bande: { datei: 'bande', ersatz: 'mauer', ersatzTon: '#9fd0f0', farbe: '#8cc4e6' },
+    mauer: { datei: 'mauer', ersatz: 'mauer', ersatzTon: '#c4e2f6', farbe: '#b5d9f0' },
+    // Im Eisberg ist der „Sand" ein Feld Tiefschnee: derselbe Bremser, weiß.
+    sand: { datei: 'sand', ersatz: 'sand', ersatzTon: '#e6f1fb', farbe: '#eef5fb' },
+    wasser: { datei: 'wasser', ersatz: 'wasser', ersatzTon: '#b4dcff', farbe: '#2f86c4' },
+    // Blankes, dunkleres, glänzendes Eis — muss sich klar von der Bahn abheben.
+    eis: { datei: 'eis', farbe: '#3f9ec4' },
+    dach: { datei: 'dach', farbe: '#e9f3fb' },
+  },
+  panorama: { streifen: ['panorama-1', 'panorama-2'], ersatzTon: '#cfe6ff' },
+  licht: {
+    sonne: { farbe: '#fffaf0', staerke: 2.0, von: [-10, 22, 10] },
+    umgebung: { farbe: '#dcebff', staerke: 0.85 },
+    // Der Himmel färbt die Schattenseiten blau.
+    halbkugel: { oben: '#cfe6ff', unten: '#8fb4d8', staerke: 0.75 },
+    himmelOben: '#3f8fe0',
+    dunst: '#dff0fb',
+    nebel: [55, 175],
+    wolken: 0.85,
+    wolkenfarbe: '#ffffff',
+    laternenAn: false,
+    laternenfarbe: '#ffd27a',
+    glitzer: true,
+  },
+  umland: {
+    form: 'klumpen',
+    farben: ['#ffffff', '#eef6fc', '#e3f0fa', '#f6fbff'],
+    tupfen: ['#bfe6ff', '#d9f2ff', '#a9d8f5'],
+  },
+  umlandTon: [1, 1, 1],
+  modelle: {
+    blickfang: { modell: 'eistor', ersatz: 'torhaus', mass: 7.5, breit: 0.98, tief: 0.39 },
+    kulissenwand: { modell: 'eiswand', ersatz: 'mauerstueck', mass: 10, breit: 1, tief: 0.44 },
+    hindernisturm: { modell: 'igluturm', ersatz: 'turm', mass: 2.5, breit: 0.73, tief: 0.78 },
+    bahnmauer: { modell: 'eismauer', ersatz: 'bahnmauer' },
+    gross: [
+      { modell: 'tanne', ersatz: 'baum', hoehe: [4.8, 6], breit: 0.84, baum: true },
+      { modell: 'iglu', ersatz: 'zelt', hoehe: [3, 3.6], breit: 1.22 },
+    ],
+    mittel: [
+      { modell: 'schneemann', hoehe: [1.7, 2], breit: 0.76 },
+      { modell: 'schlitten', ersatz: 'heuwagen', hoehe: [1.2, 1.4], breit: 0.72 },
+      { modell: 'angelloch', hoehe: [0.9, 1.1], breit: 1.24 },
+      { modell: 'fischgestell', ersatz: 'wegweiser', hoehe: [2, 2.3], breit: 1.5 },
+      { modell: 'eiskristall', hoehe: [1.4, 1.9], breit: 1 },
+      { modell: 'schneehaufen', hoehe: [0.9, 1.2], breit: 1.2 },
+    ],
+    klein: [
+      { modell: 'schneehaufen', hoehe: [0.5, 0.7], breit: 1.2 },
+      { modell: 'eiskristall', hoehe: [0.7, 0.95], breit: 1 },
+    ],
+    zuschauer: { modell: 'zuschauer', ersatz: 'zuschauer', hoehe: [1.2, 1.3], breit: 0.8 },
+    licht: { modell: 'laterne', ersatz: 'laterne', hoehe: [2.8, 3], breit: 0.37 },
+  },
+  fahnen: ['#e2574c', '#f2c230', '#2f6fd0'],
+  wimpel: ['#d9342b', '#f2c230', '#2f6fd0', '#f6f1e4', '#3d9a4a'],
+  lochfahne: '#d8322b',
+  matte: ['#e4f3fb', '#2f7fa8'],
+  // Schnee liegt auf den Eisblöcken.
+  deckleiste: { ton: '#ffffff', farbe: '#eef7fd' },
+};
+
+export const KURSE3D: readonly Kurs3d[] = [BURGHOF, PIRATENBUCHT, EISBERG];
+
+/** Der Kurs einer Bahn. Ohne Angabe oder bei unbekannter Kennung der Burghof — die Bühne steht immer. */
+export function kursVon(kennung: string | undefined): Kurs3d {
+  for (const kurs of KURSE3D) if (kurs.kennung === kennung) return kurs;
+  return BURGHOF;
+}
+
+/** Alle Modelle, die ein Kurs laden kann, je einmal: Name und Ersatz. */
+export function modellwuensche(kurs: Kurs3d): { modell: string; ersatz?: string }[] {
+  const m = kurs.modelle;
+  const alle: { modell: string; ersatz?: string }[] = [
+    m.blickfang,
+    m.kulissenwand,
+    m.hindernisturm,
+    m.bahnmauer,
+    ...m.gross,
+    ...m.mittel,
+    ...m.klein,
+    m.zuschauer,
+    m.licht,
+  ];
+  const gesehen = new Map<string, { modell: string; ersatz?: string }>();
+  for (const teil of alle) {
+    // Derselbe Name mit zweierlei Ersatz (Schatztruhe groß und klein): der zuerst genannte gilt.
+    if (!gesehen.has(teil.modell)) gesehen.set(teil.modell, { modell: teil.modell, ersatz: teil.ersatz });
+  }
+  return [...gesehen.values()];
+}

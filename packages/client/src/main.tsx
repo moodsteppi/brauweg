@@ -8,6 +8,10 @@ import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
 import { starteKlang } from './klang';
 import './styles.css';
+import './app-hintergrund.css';
+import './screens/hub-holzrahmen.css';
+import './screens/hub-zierwerk.css';
+import './screens/hub-details.css';
 
 // Vor dem ersten Bild: Die Tonsitzung muss als "ambient" angemeldet sein,
 // bevor irgendetwas klingt, sonst haelt iOS beim ersten Ton die Musik in
@@ -60,15 +64,6 @@ function isDevFlag(name: string): boolean {
  * `setNotFoundHandler` in `packages/server/src/http/app.ts`), Vite tut das in
  * der Entwicklung von selbst.
  *
- * - /probe/arena-2d — Arena-Szene in 2D mit animierten Sprites (Probe A)
- * - /probe/kampf — die ECHTE Kampfanzeige des Spiels mit einem aufgezeichneten
- *   Kampf aus Runde 10. Eine der beiden, die bleiben sollen: Sie ist die
- *   Stelle, an der man Aenderungen an der Kampfanzeige ansieht, ohne eine
- *   Partie zu spielen (siehe Kopf von `proben/kampf/ProbeKampf.tsx`).
- * - /probe/ruestkammer — dasselbe fuer die andere Haelfte von Tafelrunde:
- *   Brett, Bank und Laden mit einem aufgezeichneten Vorbereitungsstand. Auch
- *   sie bleibt, und aus demselben Grund (siehe Kopf von
- *   `proben/ruestkammer/ProbeRuestkammer.tsx`).
  * - /probe/manufaktur?fall=neu|mitte|voll|palast — die echte Kartenmanufaktur mit
  *   festen Staenden und einem nachgestellten Server aus demselben Kern. Fuer
  *   Bildschirmgroessen und gelieferte Bilder, auch im Browser (das Spiel
@@ -82,6 +77,21 @@ function isDevFlag(name: string): boolean {
  *   man das Brett ansehen kann, ohne zwei Konten an einen Tisch zu setzen.
  * - /probe/dreckbro?fall=… — der echte DreckBro-Tisch mit festen Staenden
  *   (Anfang, Schneeball zielen, Robbenklau, Ende, fuenf Spieler), ohne Server.
+ * - /probe/tafelrunde-neu?fall=… — Tafelrunde mit Sichten aus einer echten
+ *   Bot-Partie: einstieg, suche, wartesaal, ladebild, ruesten, marke, blatt,
+ *   regeln, kampf, zuschauen, ende. Fuer die Sichtprobe bei drei
+ *   Handygroessen. (`/probe/kampf`, `/probe/ruestkammer` und
+ *   `/probe/arena-2d` zeigten das alte Tafelrunde und gingen am 28.11.2026
+ *   mit ihm.)
+ * - /probe/brosiedler?fall=insel|gebaeude|wirtschaft|bilder — die ersten
+ *   Proben des Aufbauspiels Brosiedler (docs/BROSIEDLER-PLAN.md): spielbare
+ *   3D-Insel, Gebaeude gemalt gegen gebaut, Wirtschaft, Zielbilder.
+ *
+ * - /probe/golf-neu?fall=zielen|rollen|uebersicht — die Stilprobe von Golf neu:
+ *   eine Bahn in der 3D-Buehne mit echter Physik (docs/GOLF-NEU-PLAN.md).
+ * - /probe/golf-neu-ui?fall=einstieg|suche|wartesaal|ladebild|kopfband|
+ *   scorekarte|abschluss|regeln — die Oberflaeche von Golf neu mit festen
+ *   Beispieldaten, ohne Server und ohne 3D-Buehne (Sichtprobe von Paket C).
  *
  * `/probe/arena-3d` (Probe B, dieselbe Szene live mit Three.js) gab es bis zum
  * 06.09.2026. Robin hat am 05.09.2026 gegen sie entschieden: Die Figuren sollen
@@ -96,13 +106,15 @@ function istProbe(name: string): boolean {
   return new URLSearchParams(search).get('probe') === name;
 }
 
-const probeArena2d = istProbe('arena-2d');
-const probeKampf = istProbe('kampf');
-const probeRuestkammer = istProbe('ruestkammer');
 const probeBroChess = istProbe('brochess');
+const probeBroBluff = import.meta.env.DEV && istProbe('brobluff');
 const probeDreckBro = istProbe('dreckbro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
+const probeTafelrundeNeu = istProbe('tafelrunde-neu');
+const probeGolfNeu = istProbe('golf-neu');
+const probeGolfNeuUi = istProbe('golf-neu-ui');
+const probeBrosiedler = istProbe('brosiedler');
 
 const devAvatar = isDevFlag('avatar');
 const devChest = isDevFlag('chest');
@@ -117,9 +129,14 @@ const devRunner = isDevFlag('runner');
  */
 const devTruhe = isDevFlag('truhe');
 /** Das neue Hub mit dem Beispielkonto aus dem Entwurf — nur im Dev-Server. */
+const devWuerfelglanz = import.meta.env.DEV && istProbe('wuerfelglanz');
+const ProbeWuerfelglanz = lazy(() => import('./proben/wuerfelglanz/ProbeWuerfelglanz').then(m => ({ default: m.ProbeWuerfelglanz })));
 const devHub = import.meta.env.DEV && isDevFlag('hub');
 /** Der Startbildschirm (Logo, Ladebild, Leiste) zum Ansehen — nur im Dev-Server. */
 const devStart = import.meta.env.DEV && isDevFlag('start');
+/** BroweG-Bock mit festen Staenden: `/?dev=bock&fall=einstieg|suche|lobby|gast|zwischenstand|station|ende|band`. */
+const devBock = import.meta.env.DEV && isDevFlag('bock');
+const ProbeBock = lazy(() => import('./bock/ProbeBock').then((m) => ({ default: m.ProbeBock })));
 
 if (
   (devAvatar || devChest || devWerkstatt || devRunner || devTruhe) &&
@@ -158,27 +175,9 @@ const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.R
  * aufgezeichnete Szene (16 kB JSON) mit ins Buendel. Die gehoert nicht in das
  * Stueck, das jeder Spieler beim Anmelden laedt.
  */
-const Arena2D = lazy(() => import('./proben/arena-2d/Arena2D').then((m) => ({ default: m.Arena2D })));
 const ProbeTruhen = lazy(() =>
   import('./proben/truhen/ProbeTruhen').then((m) => ({ default: m.ProbeTruhen })),
 );
-/* Aus demselben Grund `lazy` wie die Probe darueber, hier aber mit einem
-   zweiten dazu: Die Probe zieht den aufgezeichneten Kampf (rund 30 kB JSON)
-   UND die Bauteile des Tafelrunde-Tisches nach. Beides gehoert nicht in das
-   Stueck, das jeder Spieler beim Anmelden laedt — und am Client wird gerade
-   ohnehin daran gearbeitet, die Spielschirme einzeln nachzuladen. */
-const ProbeKampf = lazy(() =>
-  import('./proben/kampf/ProbeKampf').then((m) => ({ default: m.ProbeKampf })),
-);
-/* Und noch einmal aus denselben zwei Gruenden: der aufgezeichnete
-   Vorbereitungsstand (rund 12 kB JSON) und die Bauteile des
-   Tafelrunde-Tisches. */
-const ProbeRuestkammer = lazy(() =>
-  import('./proben/ruestkammer/ProbeRuestkammer').then((m) => ({
-    default: m.ProbeRuestkammer,
-  })),
-);
-
 /* `lazy` wie die anderen Proben: Das Brett gehoert nicht in das Stueck, das
    jeder Spieler beim Anmelden laedt. */
 const ProbeStart = lazy(() => import('./proben/start/ProbeStart').then((m) => ({ default: m.ProbeStart })));
@@ -190,26 +189,48 @@ const ProbeManufaktur = lazy(() =>
 const ProbeFlyingbro = lazy(() =>
   import('./proben/flyingbro/ProbeFlyingbro').then((m) => ({ default: m.ProbeFlyingbro })),
 );
+const ProbeBroBluff = lazy(() => import('./proben/brobluff/ProbeBroBluff').then(m => ({ default: m.ProbeBroBluff })));
 const ProbeDreckBro = lazy(() =>
   import('./proben/dreckbro/ProbeDreckBro').then((m) => ({ default: m.ProbeDreckBro })),
 );
 const ProbeBroChess = lazy(() =>
   import('./proben/brochess/ProbeBroChess').then((m) => ({ default: m.ProbeBroChess })),
 );
+const TanksOnline = lazy(() => import('./tanks-online/TanksOnline'));
+/* `lazy` wie die anderen Proben: Szene (rund 60 kB JSON) und Bausteine der
+   neuen Tafelrunde gehoeren nicht in das Stueck, das jeder Spieler laedt. */
+const ProbeTafelrundeNeu = lazy(() =>
+  import('./proben/tafelrunde-neu/ProbeTafelrundeNeu').then((m) => ({ default: m.ProbeTafelrundeNeu })),
+);
+/* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
+   `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
+const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
+const ProbeGolfNeuUi = lazy(() =>
+  import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
+);
+/* `lazy`: three.js und die Bilder der Probe gehoeren nicht in das Stueck, das jeder laedt. */
+const ProbeBrosiedler = lazy(() =>
+  import('./proben/brosiedler/ProbeBrosiedler').then((m) => ({ default: m.ProbeBrosiedler })),
+);
+const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
-const werkzeug = devStart ? (
+const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
   <ProbeStart />
 ) : devHub ? (
   <ProbeHub />
-) : probeArena2d ? (
-  <Arena2D />
-) : probeKampf ? (
-  <ProbeKampf />
-) : probeRuestkammer ? (
-  <ProbeRuestkammer />
+) : probeTafelrundeNeu ? (
+  <ProbeTafelrundeNeu />
+) : probeGolfNeu ? (
+  <ProbeGolfNeu />
+) : probeGolfNeuUi ? (
+  <ProbeGolfNeuUi />
+) : probeBrosiedler ? (
+  <ProbeBrosiedler />
 ) : probeBroChess ? (
   <ProbeBroChess />
+) : probeBroBluff ? (
+  <ProbeBroBluff />
 ) : probeDreckBro ? (
   <ProbeDreckBro />
 ) : probeManufaktur ? (
@@ -236,7 +257,7 @@ const werkzeug = devStart ? (
 
 createRoot(root).render(
   <StrictMode>
-    {window.location.pathname === '/broremote' ? (
+    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>BroTanks Online wird geladen…</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>Die Eisscholle wird geladen…</p>}><IceClash /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">BroRemote wird geladen…</p>}><BroRemote /></Suspense>
     ) : werkzeug ? (
       <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>

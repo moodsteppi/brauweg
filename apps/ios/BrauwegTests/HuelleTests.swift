@@ -9,6 +9,13 @@ import UIKit
 /// Bindestrich) — dieselben Faelle wie HuelleTest.kt der Android-Huelle.
 final class HuelleTests: XCTestCase {
 
+    func testBroRemoteSpielauswahl() {
+        let host = "staging.brauweg-spielen.de"
+        XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/broremote?spiel=brotanks"), serverHost: host), "/broremote?spiel=brotanks")
+        XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/broremote?spiel=building#test"), serverHost: host), "/broremote?spiel=building#test")
+        XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/broremote?spiel=fremd"), serverHost: host), "/broremote")
+    }
+
     func testEinladungWirdZumPfadDerHuelle() {
         XCTAssertEqual(Huelle.pfadFuerPfad("/beitritt/K7X9MQ"), "/beitritt/K7X9MQ")
         XCTAssertEqual(Huelle.pfadFuerPfad("/beitritt/k7x-9mq/"), "/beitritt/k7x-9mq")
@@ -32,6 +39,14 @@ final class HuelleTests: XCTestCase {
         // Gross geschriebener Host ist derselbe Host.
         XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://WWW.Brauweg-Spielen.de/beitritt/K7X9MQ")!,
                                            serverHost: "www.brauweg-spielen.de"), "/beitritt/K7X9MQ")
+    }
+
+    func testIceClashEinladungErhaeltNurGueltigenRaumcode() {
+        let host = "staging.brauweg-spielen.de"
+        XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/ice-clash?raum=ab12cd34"), serverHost: host), "/ice-clash?raum=AB12CD34")
+        XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/ice-clash?raum=ungueltig"), serverHost: host), "/ice-clash")
+        XCTAssertEqual(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/tanks-online?raum=ab12cd34"), serverHost: host), "/tanks-online?raum=AB12CD34")
+        XCTAssertNil(Huelle.pfadFuerLink(URL(string: "https://staging.brauweg-spielen.de/ice-clash?raum=AB12CD34"), serverHost: "www.brauweg-spielen.de"))
     }
 
     func testFremdeUndUnsichereLinksBleibenAussen() {

@@ -15,7 +15,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { ZodError, z } from 'zod';
 import type { GameId } from '@brauweg/game-api';
 // Der Motivkatalog von Mememory. Der Server darf ein Spielmodul kennen — er
@@ -69,6 +69,8 @@ import { gastkontoZaehlen } from '../herkunft.js';
 import { zaehle } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
+import { bockRouten } from './bock-routen.js';
+import type { BockDienst } from '../bock/dienst.js';
 import type { PushAnlaesse } from '../push/anlaesse.js';
 import { verifyPassword } from '../auth/secrets.js';
 import {
@@ -203,7 +205,11 @@ import {
   zieheAnfrageZurueck,
 } from '../tables/anfragen.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
+import type { Suchstand } from '../suche/schlange.js';
 import type { PartyRuntime } from '../runtime/party.js';
+import { schnellspielRouten } from './schnellspiel-routen.js';
+import { type ArenaWartende, sichtbarImUmfang, vorliebenFuer } from '../schnellspiel.js';
+import { zuletztFuer } from '../zuletzt.js';
 
 export const SESSION_COOKIE = 'brauweg_session';
 
@@ -271,7 +277,7 @@ export function istAppHerkunft(origin: string | undefined): boolean {
  * der Webseite, die ohnehin jeder oeffnen kann.
  */
 export function plattformVon(request: FastifyRequest): Plattform {
-  return istAppHerkunft(request.headers.origin) ? 'app' : 'web';
+  return request.headers.origin === APP_ORIGIN_ANDROID ? 'android' : request.headers.origin === APP_ORIGIN ? 'app' : 'web';
 }
 
 /**
@@ -336,6 +342,16 @@ export interface AppDeps {
    * sie nicht aufbauen.
    */
   readonly vermittlung?: Vermittlung;
+  /**
+   * Quick-Play (src/schnellspiel.ts): wie viele Menschen in den Online-Lobbys
+   * der Arenen warten. Die Gateways entstehen erst nach `listen`, deshalb ein
+   * Rueckruf statt der Objekte (index.ts). Fehlt er, zaehlen die Arenen null.
+   */
+  readonly arenaWartende?: ArenaWartende;
+  /** Nur Tests: fester Zufall fuer Quick-Play (Schritt 4 und Gleichstaende). */
+  readonly schnellspielZufall?: (n: number) => number;
+  /** BroweG-Bock; fehlt er, baut `bockRouten` ihn selbst (Proben setzen eigene Fristen). */
+  readonly bock?: BockDienst;
   readonly cookieSecure: boolean;
   readonly sessionTtlDays: number;
   /** Verzeichnis des gebauten Clients. Fehlt es, liefert der Server nur die API. */
@@ -489,7 +505,7 @@ const createTableSchema = z.object({
    * auf 8, weil es kein Spiel mit mehr Sitzen gab, nicht weil die 8 irgendwo
    * eine Bedeutung haette.
    */
-  seats: z.number().int().min(2).max(12),
+  seats: z.number().int().min(1).max(12),
   rounds: z.number().int().min(1).max(100),
   visibility: z.enum(['public', 'on_request', 'club_only']).optional(),
   clubId: z.string().uuid().optional(),
@@ -1044,6 +1060,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
+  // BroweG-Bock: Serie aus mehreren Stationstischen — siehe src/bock/dienst.ts.
+  bockRouten(app, { db: deps.db, runtime: deps.runtime, bock: deps.bock, vermittlung: deps.vermittlung, umfang, requireAccount, plattform: plattformVon, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   tanksRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   buildingRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
 
@@ -1281,6 +1299,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       lernserieKurz(deps.db, accountId),
       browortKurz(deps.db, accountId),
     ]);
+    // Startseiten-Umbau (28.11.2026): Favoriten, Quick-Play-Auswahl und
+    // „zuletzt gespielt" — nur, was diese Ausgabe anbietet (wie `stats`).
+    const sichtbar = (spiel: string) => sichtbarImUmfang(umfang, spiel);
+    const [vorlieben, zuletzt] = await Promise.all([
+      vorliebenFuer(deps.db, accountId),
+      zuletztFuer(deps.db, accountId, sichtbar),
+    ]);
     return reply.send({
       ...rest,
       /**
@@ -1348,6 +1373,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       stats: stats.filter((zeile) => imUmfang(umfang, zeile.gameId)),
       clubs,
       activeTable,
+      /**
+       * Favoriten (Reihenfolge des Hinzufuegens) und Quick-Play-Auswahl
+       * (null = alle Kandidaten; src/schnellspiel.ts). Die Auswahl geht
+       * ungefiltert hinaus — sie gilt fuer alle Geraete, das Zahnrad-Blatt
+       * schneidet sie mit den Kandidaten seiner Plattform.
+       */
+      vorlieben: { favoriten: vorlieben.favoriten.filter(sichtbar), schnellspiel: vorlieben.schnellspiel },
+      /** Zuletzt gespielt, neueste zuerst, hoechstens acht (src/zuletzt.ts). */
+      zuletzt,
       /** Darf dieses Konto sich am Tisch verdeckt vom Bot vertreten lassen (admin.ts)? */
       adminVertretung: (await deps.admins?.istAdmin(account.id)) ?? false,
     });
@@ -1513,7 +1547,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * mit demselben Fehler wie ein nicht freigegebenes Spiel.
    */
   const runnerNurImWeb = (request: FastifyRequest): void => {
-    if (plattformVon(request) === 'app') throw notFound('gameNotPlayable');
+    if (istAppHerkunft(request.headers.origin)) throw notFound('gameNotPlayable');
   };
 
   /** Wie viele Hub-Muenzen heute noch aus dem Runner kommen koennen. */
@@ -1619,7 +1653,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       // nicht mit ihnen bezahlt — auf beiden Plattformen. Muenzen gehen
       // weiter: Der Tages-Shop kauft ueber genau diese Route.
       if (waehrung === 'gems' && !imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
-      if (waehrung === 'gems' && plattformVon(request) === 'app') throw forbidden('nurMuenzenInApp');
+      if (waehrung === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
       // Klanghalle, Wappen und eigenständige Spielinhalte behalten ihren bisherigen Kaufweg.
       const ware = wareMit(itemId);
       if (ware && !['blatt', 'ruecken', 'szene'].includes(ware.art)) return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
@@ -2121,6 +2155,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/games/:gameId/defaults', async (request, reply) => {
     const { gameId } = z.object({ gameId: gameIdSchema }).parse(request.params);
     const module = requireModule(gameId as GameId);
+    if (module.meta.nurIos) requireSpielbar(gameId, plattformVon(request), umfang);
     const seatCounts = module.meta.seatCounts;
 
     return reply.send({
@@ -2137,6 +2172,30 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        */
       lobby: module.lobbyDaten?.() ?? null,
       regelnInDerLobby: module.meta.regelnInDerLobby === true,
+    });
+  });
+
+  /**
+   * Die Spielarten eines Spiels (seit dem 28.11.2026): fertige Regelsaetze mit
+   * Kennung, die erste ist die Vorgabe. Unbesehen aus dem Modul
+   * (`GameMeta.spielarten`) — der Client zeichnet die Karten und schickt die
+   * `config` der gewaehlten an Suche oder Tischbau, ohne sie abzuschreiben.
+   *
+   * Eigene Route und kein Feld in `/defaults`: Der Einstieg braucht die
+   * Spielarten sofort beim Oeffnen, die Vorgabe erst beim Regeleditor; und
+   * ein Spiel ohne Spielarten antwortet mit einer leeren Liste statt mit
+   * einem Feld, das jeder Leser auf `undefined` pruefen muss.
+   */
+  app.get('/api/games/:gameId/spielarten', async (request, reply) => {
+    const { gameId } = z.object({ gameId: gameIdSchema }).parse(request.params);
+    const module = requireModule(gameId as GameId);
+    if (module.meta.nurIos) requireSpielbar(gameId, plattformVon(request), umfang);
+    return reply.send({
+      spielarten: (module.meta.spielarten ?? []).map((art) => ({
+        id: art.id,
+        config: art.config,
+        ...(art.runden !== undefined ? { runden: art.runden } : {}),
+      })),
     });
   });
 
@@ -2400,7 +2459,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     gameId: GameId,
     tableId: string,
   ): Promise<void> => {
-    if (plattformVon(request) !== 'app' || appInhalt === APP_INHALT_WIE_WEB) return;
+    if (!istAppHerkunft(request.headers.origin) || appInhalt === APP_INHALT_WIE_WEB) return;
     if (!taugtFuerApp(gameId, await tableRules(deps.db, tableId), appInhalt)) {
       throw conflict('tischNichtInDerApp');
     }
@@ -2432,7 +2491,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const accountId = await requireAccount(request);
     const body = createTableSchema.parse(request.body);
     requireSpielbar(body.gameId, plattformVon(request), umfang);
-    if (plattformVon(request) === 'app') {
+    if (istAppHerkunft(request.headers.origin)) {
       body.config = appRegeln(body.gameId, body.config, appInhalt);
     }
     // Clantisch ohne clubId: den ersten (und in der Beta einzigen) Clan nehmen.
@@ -2688,6 +2747,33 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return deps.vermittlung;
   }
 
+  /**
+   * Haengt an einen Suchstand Name und Bild der Wartenden an (Tafelrunde neu,
+   * 27.11.2026: "die Suche zeigt, wer schon da ist"). Die Schlange liefert nur
+   * Kennungen; hier kommt EINE Abfrage fuer alle dazu, und das Bild geht wie
+   * ueberall nur als URL heraus, nie als Bytes (siehe `avatar` im Schema).
+   * Eine Kennung ohne Konto (gerade geloescht) faellt still heraus.
+   */
+  async function mitWartenden(stand: Suchstand) {
+    if (stand.wartende.length === 0) return { ...stand, wartende: [] };
+    const zeilen = await deps.db
+      .select({
+        id: s.account.id,
+        name: s.account.displayName,
+        hatBild: sql<boolean>`${s.account.avatar} is not null`,
+      })
+      .from(s.account)
+      .where(inArray(s.account.id, [...stand.wartende]));
+    const nachId = new Map(zeilen.map((z) => [z.id, z]));
+    return {
+      ...stand,
+      wartende: stand.wartende.flatMap((id) => {
+        const z = nachId.get(id);
+        return z ? [{ id, name: z.name, bildUrl: z.hatBild ? `/api/avatars/${id}` : null }] : [];
+      }),
+    };
+  }
+
   /** Suche beginnen. Antwortet schon mit dem ersten Stand. */
   app.post('/api/suche/:gameId', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
@@ -2700,7 +2786,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .object({ config: z.unknown().optional(), sitze: z.number().int().optional() })
       .parse(request.body ?? {});
     return reply.send(
-      await sucheVermittlung().betritt(gameId, accountId, config ?? null, sitze ?? null),
+      await mitWartenden(
+        await sucheVermittlung().betritt(gameId, accountId, config ?? null, sitze ?? null),
+      ),
     );
   });
 
@@ -2712,7 +2800,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/suche/:gameId', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
     const { gameId } = z.object({ gameId: gameIdSchema }).parse(request.params);
-    return reply.send(await sucheVermittlung().abruf(gameId, accountId));
+    return reply.send(await mitWartenden(await sucheVermittlung().abruf(gameId, accountId)));
   });
 
   /** Suche abbrechen. */
@@ -2721,6 +2809,22 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const { gameId } = z.object({ gameId: gameIdSchema }).parse(request.params);
     sucheVermittlung().verlaesst(gameId, accountId);
     return reply.send({ ok: true });
+  });
+
+  // Quick-Play, Favoriten, „zuletzt gespielt" (Startseiten-Umbau, 28.11.2026).
+  schnellspielRouten(app, {
+    db: deps.db,
+    requireAccount,
+    plattform: plattformVon,
+    umfang,
+    vermittlung: deps.vermittlung,
+    arenaWartende: deps.arenaWartende,
+    notify: (tableId) => deps.runtime.notify(tableId),
+    pruefeAppTisch,
+    mitWartenden,
+    zufall: deps.schnellspielZufall,
+    limitSchreiben: LIMIT_SCHREIBEN,
+    limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
   // -------------------------------------------------------------------------

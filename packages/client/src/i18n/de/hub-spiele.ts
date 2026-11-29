@@ -18,6 +18,7 @@ export default {
   'spielwahl.kategorie.bald': 'Kommt bald',
   // Der Chip ist schmaler als die Überschrift darunter.
   'spielwahl.chip.denken': 'Denken',
+  'spielwahl.chip.zuletzt': 'Zuletzt',
   'spielwahl.einzahl.karten': 'Kartenspiel',
   'spielwahl.einzahl.trink': 'Trinkspiel',
   'spielwahl.einzahl.echtzeit': 'Echtzeit',
@@ -32,6 +33,7 @@ export default {
   'spielwahl.zusatz.tafelrunde': 'Auto-Battler',
   'spielwahl.zusatz.partykiste': '15 Minispiele, ein Turnier',
   'spielwahl.zusatz.brochess': 'Schach',
+  'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.dreckbro': 'Pinguine einsauen',
   'spielwahl.spieler': '{spanne} Spieler',
   'spielwahl.prosubway.bald': 'Allein · Münzen fürs Hub',
@@ -87,6 +89,11 @@ export default {
 
   'einstieg.zurueck': 'Zurück',
 
+  'sammlung.uebersichtText': 'Alles an seinem Platz. Öffne einen Bereich, um deinen Stil zu ändern.',
+  'sammlung.deinStil': 'Deine ausgewählte Ausstattung',
+  'sammlung.aktuell': 'AUSGEWÄHLT',
+  'sammlung.zurUebersicht': 'Zur Übersicht',
+  'sammlung.auswahlText': 'Wähle ein Design aus deiner Sammlung. Weitere Designs findest du im Shop.',
   'sammlung.titel': 'Sammlung',
   'sammlung.zumShop': 'Zum Shop ›',
   'sammlung.chips': 'Spiele in der Sammlung',
@@ -112,4 +119,15 @@ export default {
   'sammlung.verstanden': 'Verstanden',
   'sammlung.nichtBesessen': 'Dieses Design gehört dir noch nicht. Im Shop findest du deine persönlichen Tagesangebote. Die Auswahl wechselt täglich um 0 Uhr deutscher Zeit.',
   'sammlung.zumShopJa': 'Zum Shop',
+  // „Deine Spiele" ganz oben im Reiter und das Herz der Spielseite (28.11.2026)
+  'spielwahl.deine.favoriten': 'Favoriten',
+  'spielwahl.deine.zuletzt': 'Zuletzt gespielt',
+  'spielwahl.deine.solo': 'Solo',
+  'spielwahl.deine.arena': 'Online-Arena',
+  'spielwahl.favorit.marke': 'Favorit',
+  'spielwahl.favorit.knopf': '{spiel} als Favorit',
+  'spielwahl.favorit.fehler': 'Der Favorit ließ sich nicht speichern. Versuch es gleich noch mal.',
+  // Der Eckknopf im Spieleinstieg öffnet die Übersicht (28.11.2026 abends)
+  'spielwahl.uebersicht.knopf': 'Übersicht: Trophäen, Rangliste, Ausstattung',
+  'spielwahl.uebersicht.zurueck': 'Zurück zum Spiel',
 } satisfies Woerterbuch;

@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { SozialeKanaele } from './SozialeKanaele';
 import {
   Suspense,
   lazy,
@@ -67,26 +69,6 @@ import { Kleiderschrank } from './Kleiderschrank';
 import { KontoSichern } from './KontoSichern';
 import { BrowortImProfil } from '../browort/BrowortImProfil';
 import { Klanghalle } from './Klanghalle';
-import { LEERE_BEMALUNG } from '../bemalung';
-
-/**
- * Die 3D-Figur wird nachgeladen: `three` und `drei` wiegen rund 900 kB. Bis
- * sie da ist, steht der gemalte Pinguin als Rueckfall — siehe die Stelle im
- * Profil-Tab.
- */
-const Avatar3D = lazy(() => import('../Avatar3D'));
-
-/**
- * Die Werkstatt wird nachgeladen — genau wie in `main.tsx`, die sie fuer
- * `?dev=werkstatt` schon per `lazy` holt. Solange sie hier statisch stand,
- * zog der statische Import gegen den dynamischen: Vite meldete bei jedem Bau
- * "dynamically imported by main.tsx but also statically imported by
- * GameSelect.tsx" und liess sie im Hauptbuendel liegen, obwohl die
- * allermeisten Besucher sie nie oeffnen.
- */
-const Avatarwerkstatt = lazy(() =>
-  import('./Avatarwerkstatt').then((m) => ({ default: m.Avatarwerkstatt })),
-);
 /** „Doppelkopf lernen" — nur in der App und erst beim Oeffnen nachgeladen. */
 const Lernpfad = lazy(() => import('../lernen/Lernpfad').then((m) => ({ default: m.Lernpfad })));
 const Browort = lazy(() => import('../browort/Browort').then((m) => ({ default: m.Browort })));
@@ -96,6 +78,7 @@ const Kartenmanufaktur = lazy(() =>
 );
 /** Flying Bro: eigenes Bündel, rapier (WebAssembly) lädt erst darin nach. */
 const FlyingBro = lazy(() => import('../flyingbro/FlyingBro').then((m) => ({ default: m.FlyingBro })));
+const Brosiedler = lazy(() => import('../minispiele/brosiedler/Brosiedler').then((m) => ({ default: m.Brosiedler })));
 const MeisterFeier = lazy(() => import('../lernen/Feier').then((m) => ({ default: m.MeisterFeier })));
 import { Stufenbalken, Stufenleiter } from './Stufen';
 import { Rechtliches } from './Auth';
@@ -103,11 +86,13 @@ import { cardLabel, cardName, isRed, t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { SHOP_RUBRIK } from '../inhaltspakete';
 import { StartNeu } from './StartNeu';
+import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
 import { SpieleNeu } from './SpieleNeu';
 import { TrophaeenwegNeu } from './TrophaeenwegNeu';
 import { HeuteNeu } from './HeuteNeu';
 import { SammlungNeu } from './SammlungNeu';
+import type { SammelBereich } from './SammlungVorschau';
 import { TagesShop } from './TagesShop';
 import { HbBlatt, HbSymbol, ImHub, Schliessen, Zurueck, useEscape, useRueckfrage } from './HbBlatt';
 import { bannerFuer } from './StartNeu';
@@ -160,6 +145,9 @@ export function GameSelect({
   anfangsSpiel,
   anfangsWeg,
   anfangsHeute,
+  anfangsSammlung,
+  anfangsLernen,
+  onBock,
 }: {
   me: Me;
   onPick: (gameId: string) => void;
@@ -175,14 +163,32 @@ export function GameSelect({
   onSignOut: () => void;
   /** Nach der Kontoloeschung: zurueck zur Anmeldung. */
   onDeleted: () => void;
-  /** Nur für die Probe `?dev=hub`: mit welchem Reiter und welcher Spielseite sie öffnet. */
+  /**
+   * Mit welchem Reiter das Hub öffnet: in der Probe `?dev=hub`, und seit dem
+   * 28.11.2026 abends auch aus App.tsx — wer einen Spieleinstieg verlässt,
+   * landet wieder im Reiter „Spiele", aus dem er kam.
+   */
   anfangsTab?: Tab;
+  /**
+   * Aus der Übersicht eines Spieleinstiegs (EinstiegEcke.tsx): die Sammlung
+   * dieses Spiels, gegebenenfalls gleich mit Blatt, Tisch oder Rückseite.
+   */
+  anfangsSammlung?: { spiel: string; art: SammelBereich | null };
+  /** Ebenso: „Doppelkopf lernen" gleich offen. */
+  anfangsLernen?: boolean;
   anfangsSpiel?: string;
   anfangsWeg?: boolean;
   anfangsHeute?: boolean;
+  /**
+   * Der BroweG-Bock (Kachel oben rechts auf dem Start). Verdrahtet wird er in
+   * App.tsx; fehlt er, zeigt die Kachel ehrlich „Bald“ statt eines toten
+   * Knopfs (DESIGN.md).
+   */
+  onBock?: () => void;
 }): React.JSX.Element {
-  const [tab, setTab] = useState<Tab>(anfangsTab ?? 'spielen');
-  const [sammlungSpiel, setSammlungSpiel] = useState('doppelkopf');
+  const [tab, setTab] = useState<Tab>(anfangsTab ?? (anfangsSammlung ? 'blatt' : 'spielen'));
+  const [sammlungSpiel, setSammlungSpiel] = useState(anfangsSammlung?.spiel ?? 'alle');
+  const [sammlungEinstieg, setSammlungEinstieg] = useState<{ spiel: string; art: SammelBereich | null } | null>(anfangsSammlung ?? null);
   const [shopZiel, setShopZiel] = useState<{ spiel: string; artikel?: string }>({ spiel: 'alle' });
   const zumTagesShop = (spiel: string, artikel?: string): void => { setShopZiel({ spiel: ['doppelkopf', 'skat', 'brochess', 'allgemein'].includes(spiel) ? spiel : 'alle', artikel }); setSchrankOffen(false); setTab('shop'); };
   /** Neues Hub: das Spiel, dessen Spielseite im Reiter „Spiele" offen ist. */
@@ -200,12 +206,12 @@ export function GameSelect({
    * fuenf Plaetze mit "Spielen" mittig und groesser — ein sechster nimmt die
    * Mitte weg, und damit die einzige Stelle, die man ohne Hinsehen trifft.
    */
+  const [heuteBereich, setHeuteBereich] = useState<'aufgaben' | 'truhen'>('aufgaben');
   const [aufgabenOffen, setAufgabenOffen] = useState(anfangsHeute ?? false);
   const [schrankOffen, setSchrankOffen] = useState(false);
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
-  const [werkstattOffen, setWerkstattOffen] = useState(false);
   /** Doppelkopf lernen: Lernpfad als Vollbild. */
-  const [lernenOffen, setLernenOffen] = useState(false);
+  const [lernenOffen, setLernenOffen] = useState(anfangsLernen === true && imUmfang('lernpfad'));
   // Allein der Umfang der Ausgabe entscheidet (umfang.ts): Fehlt der Teil
   // dort, fehlt sein Einstieg — die Route sperrt der Server ohnehin. Bis zum
   // 23.10.2026 stand davor `inApp`, und die Webseite hing der App hinterher
@@ -221,6 +227,8 @@ export function GameSelect({
   const [manufakturOffen, setManufakturOffen] = useState(false);
   /** Flying Bro: Schleuderspiel als Vollbild, quer. */
   const [flyingbroOffen, setFlyingbroOffen] = useState(false);
+  /** Brosiedler: das Aufbauspiel, Vollbild, Spielstände nur auf dem Gerät. */
+  const [brosiedlerOffen, setBrosiedlerOffen] = useState(false);
   const soloStarten = (modusId: string): void => {
     if (modusId === 'kartenmanufaktur') setManufakturOffen(true);
     // Wie in SpieleNeu.tsx (`mitFlyingbro`): Die iOS-Hülle läuft nur hochkant,
@@ -230,6 +238,10 @@ export function GameSelect({
       if (!inApp) setFlyingbroOffen(true);
     }
     else if (modusId === 'browort') setBrowortOffen(true);
+    // Die Sperre steht im Zweig wie bei Flying Bro: Ohne Umfang fällt die Kennung nicht bis zu onSolo durch.
+    else if (modusId === 'brosiedler') {
+      if (imUmfang('brosiedler')) setBrosiedlerOffen(true);
+    }
     else onSolo(modusId);
   };
   /** Das Outfit kam ueber die Uebungsrunde: einmal feiern (lernen/Feier.tsx). */
@@ -237,32 +249,19 @@ export function GameSelect({
   const zeigeFeier = Boolean(oeffneLernen) && me.lernen?.belohnt === true && !feierZu && !lernenOffen && !schonGefeiert();
   const trophies = me.stats.reduce((sum, stat) => sum + stat.trophies, 0);
 
-  /**
-   * Wie viele Menschen gerade an irgendeinem Tisch sitzen — die Zahl oben
-   * rechts. null, solange sie nie geladen wurde: Dann bleibt die Pille weg,
-   * eine geratene 0 saehe nach leerer Plattform aus, obwohl nur der Abruf
-   * scheiterte.
+  /*
+   * Weiterspielen-Pop-ups, Quick-Play und die Sperre am laufenden Tisch
+   * (StartAblauf.tsx). Die Online-Zahl samt ihrer 15-s-Abfrage ist seit dem
+   * 28.11.2026 weg — sie stand nur im Kopf, und der zeigt sie nicht mehr.
    */
-  const [online, setOnline] = useState<number | null>(null);
-  useEffect(() => {
-    let lebt = true;
-    const hole = (): void => {
-      void api
-        .aktiveGesamt()
-        .then((antwort) => {
-          if (lebt) setOnline(antwort.aktiv);
-        })
-        .catch(() => {
-          /* Beiwerk. Ein Fehlversuch laesst die letzte Zahl stehen. */
-        });
-    };
-    hole();
-    const takt = window.setInterval(hole, 15000);
-    return () => {
-      lebt = false;
-      window.clearInterval(takt);
-    };
-  }, []);
+  const ablauf = useStartAblauf({
+    me,
+    aufStart: tab === 'spielen',
+    onResume,
+    onKontoNeu: onAvatarChange,
+    onBock,
+    onBald: setBald,
+  });
 
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
   const kaufbar = true;
@@ -271,7 +270,7 @@ export function GameSelect({
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {
       case 'shop':
-        return <TagesShop me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={spiel => { setSammlungSpiel(['alle', 'allgemein'].includes(spiel) ? 'pinguin' : spiel); setTab('blatt'); }} />;
+        return <TagesShop me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={spiel => { if (['alle', 'allgemein', 'pinguin'].includes(spiel)) { setTab('profil'); setSchrankOffen(true); } else { setSammlungSpiel(spiel); setTab('blatt'); } }} />;
       case 'clan':
         return (
           <Clan
@@ -293,29 +292,26 @@ export function GameSelect({
             onPick={onPick}
             onSolo={soloStarten}
             onBald={setBald}
-            onSammlung={() => { setSammlungSpiel(spielseite ?? 'doppelkopf'); setTab('blatt'); }}
+            onBock={onBock}
+            onSammlung={(art) => { const spiel = spielseite ?? 'doppelkopf'; setSammlungSpiel(spiel); setSammlungEinstieg({ spiel, art: art ?? null }); setTab('blatt'); }}
             onLernen={oeffneLernen}
+            onKontoNeu={onAvatarChange}
           />
         );
       case 'spielen':
         return (
           <StartNeu
             me={me}
-            trophies={trophies}
-            activeTable={me.activeTable}
-            bereit={me.bereit.truhen + me.bereit.aufgaben}
-            wegBereit={me.bereit.weg ?? 0}
-            onResume={onResume}
-            onPick={(gameId) => {
-              setSpielseite(gameId);
-              setTab('spiele');
-            }}
             onAlleSpiele={() => {
               setSpielseite(null);
               setTab('spiele');
             }}
-            onHeute={() => setAufgabenOffen(true)}
-            onWeg={() => setWegOffen(true)}
+            onHeute={() => { setHeuteBereich('aufgaben'); setAufgabenOffen(true); }}
+            onBelohnungen={() => { setHeuteBereich('truhen'); setAufgabenOffen(true); }}
+            onQuickPlay={ablauf.quickPlay}
+            onZahnrad={ablauf.zahnrad}
+            onBock={ablauf.bock}
+            bockBald={!onBock}
             onLernen={oeffneLernen}
             onBrowort={oeffneBrowort}
           />
@@ -325,15 +321,11 @@ export function GameSelect({
           <SammlungNeu
             me={me}
             spiel={sammlungSpiel}
+            einstieg={sammlungEinstieg}
             onSpiel={setSammlungSpiel}
             onShop={zumTagesShop}
             onThemeChange={onThemeChange}
             onGekauft={onAvatarChange}
-            onSchrank={() => setSchrankOffen(true)}
-            onWerkstatt={() => {
-              spiele('blatt-auf');
-              setWerkstattOffen(true);
-            }}
 
           />
         );
@@ -352,11 +344,7 @@ export function GameSelect({
               spiele('blatt-auf');
               setKlanghalleOffen(true);
             }}
-            onWerkstatt={() => {
-              spiele('blatt-auf');
-              setWerkstattOffen(true);
-            }}
-            onAufgaben={() => setAufgabenOffen(true)}
+            onAufgaben={() => { setHeuteBereich('aufgaben'); setAufgabenOffen(true); }}
             onBald={setBald}
             onShowProfile={onShowProfile}
           />
@@ -367,12 +355,14 @@ export function GameSelect({
   // Blätter und Vollbilder über dem Rahmen.
   const overlays = (
     <>
+      {ablauf.ebenen}
       {wegOffen && (
         <TrophaeenwegNeu getragen={me.avatar} trophies={trophies} onClose={() => setWegOffen(false)} onGuthaben={onAvatarChange} />
       )}
         {stufenOffen && <Stufenleiter neu onClose={() => setStufenOffen(false)} />}
         {aufgabenOffen && (
           <HeuteNeu
+            bereich={heuteBereich}
             onClose={() => setAufgabenOffen(false)}
             onGuthaben={onAvatarChange}
             onRangliste={() => {
@@ -393,28 +383,6 @@ export function GameSelect({
           />
         )}
         {klanghalleOffen && <Klanghalle neu onClose={() => setKlanghalleOffen(false)} />}
-        {werkstattOffen && (
-          // Der Rueckfall traegt dieselbe Blatthuelle wie die Werkstatt selbst:
-          // Der Tipp verdunkelt sofort den Hintergrund, statt bis zum
-          // nachgeladenen Stueck so auszusehen, als sei nichts passiert.
-          <Suspense
-            fallback={
-              <div className="doko-sheet doko-sheet--mitte">
-                <Ladekreis text={t('hubgeruest.werkstattLaedt')} />
-              </div>
-            }
-          >
-            <Avatarwerkstatt
-              neu
-              bemalung={me.figur ?? null}
-              getragen={me.avatar}
-              onClose={() => setWerkstattOffen(false)}
-              // Neu laden, damit die Figur im Profil sofort so aussieht wie
-              // gerade gespeichert.
-              onGespeichert={() => onAvatarChange()}
-            />
-          </Suspense>
-        )}
         {lernenOffen && (
           <Suspense
             fallback={
@@ -457,6 +425,13 @@ export function GameSelect({
             <FlyingBro onClose={() => setFlyingbroOffen(false)} onGeaendert={onAvatarChange} />
           </Suspense>
         )}
+        {brosiedlerOffen && (
+          <Suspense fallback={<SoloLaedt name="Brosiedler" onClose={() => setBrosiedlerOffen(false)} />}>
+            {/* Per Portal an <body>: Im Hub gilt `:is(.hb, .spe) button { background: none }`, und das
+                schlägt die Knopfklassen des Spiels — Fortsetzen und Neues Spiel standen ohne Platte da. */}
+            {createPortal(<Brosiedler onSchliessen={() => setBrosiedlerOffen(false)} />, document.body)}
+          </Suspense>
+        )}
         {zeigeFeier && (
           <Suspense fallback={null}>
             <MeisterFeier
@@ -478,8 +453,8 @@ export function GameSelect({
       me={me}
       tab={tab}
       tabFolge={tabFolge}
-      online={online}
       trophies={trophies}
+      onWeg={() => setWegOffen(true)}
       kaufbar={kaufbar}
       onTab={setTab}
       renderTab={renderTab}
@@ -542,7 +517,6 @@ function ProfilTab({
   onStufen,
   onSchrank,
   onKlanghalle,
-  onWerkstatt,
   onAufgaben,
   onBald,
   onShowProfile,
@@ -562,8 +536,6 @@ function ProfilTab({
   onSchrank: () => void;
   /** Oeffnet die Klanghalle — Musik und Klangpakete auswaehlen. */
   onKlanghalle: () => void;
-  /** Oeffnet die Avatar-Werkstatt: drehen, anmalen, Muetze. */
-  onWerkstatt: () => void;
   /** Oeffnet Tagesaufgaben und Truhen. */
   onAufgaben: () => void;
   onBald: (name: string) => void;
@@ -642,7 +614,6 @@ function ProfilTab({
     </section>
   );
   const einstiege = [
-    { icon: '/hub/icon-kleiderschrank.webp', name: t('profil.kleiderschrank'), punkt: null, onClick: onSchrank },
     { icon: '/hub/icon-klanghalle.webp', name: t('profil.klanghalle'), punkt: null, onClick: onKlanghalle },
     { icon: '/hub/icon-aufgaben.webp', name: t('profil.aufgaben'), punkt: bereit > 0 ? tf('profil.bereit', { n: bereit }) : null, onClick: onAufgaben },
   ];
@@ -676,30 +647,13 @@ function ProfilTab({
 
         {mitGeburtstag && me.birthdayRewardClaimable && geburtstag}
 
-        {/* In der App ohne 3D-Figur: Für die erste Fassung gibt es dort den
-            Kleiderschrank (Emile, 22.10.2026). Auf der Webseite hängt sie
-            am Umfang (`figur`). */}
-        {!inApp && imUmfang('figur') && (
         <section className="hb-blk">
-          <h2 className="hb-ab">
-            {t('profil.figur.titel')}
-            <span className="hb-ab-zusatz">{me.figur?.design === 'bemalt' ? t('profil.figur.bemalt') : t('profil.figur.antippen')}</span>
-          </h2>
-          {/* Über die volle Breite, aus demselben Grund wie im alten
-              Profil: Ein WebGL-Bereich hat keine eigene Höhe. */}
-          <button type="button" className="hb-figur" onClick={onWerkstatt} aria-label={t('profil.figur.bearbeiten')}>
-            <Suspense fallback={<Pinguin getragen={me.avatar} groesse={9} titel={t('profil.figur.titel')} />}>
-              <Avatar3D getragen={me.avatar} bemalung={me.figur ?? LEERE_BEMALUNG} drehbar={false} />
-            </Suspense>
-            <span className="hb-figur-stift" aria-hidden="true">
-              <HbSymbol>
-                <path d="M14 4l6 6-8 8H6v-6z M12 6l6 6" />
-              </HbSymbol>
-            </span>
+          <h2 className="hb-ab">{t('sammlung.pinguin.titel')}</h2>
+          <button type="button" className="hb-profil-schrank" onClick={onSchrank} aria-label={t('profil.kleiderschrank')}>
+            <Pinguin getragen={me.avatar} groesse={8} titel={t('sammlung.pinguin.titel')} />
+            <span><strong>{t('profil.kleiderschrank')}</strong><small>{t('sammlung.pinguin.text')}</small><span className="hb-kn is-gold">{t('sammlung.pinguin.schrank')} ›</span></span>
           </button>
-          <p className="hb-klein hb-ohne-rand">{t('profil.figur.hinweis')}</p>
         </section>
-        )}
 
         <section className="hb-blk">
           <h2 className="hb-ab">
@@ -791,6 +745,7 @@ function ProfilTab({
         )}
 
         <Freunde neu onShowProfile={onShowProfile} />
+        <SozialeKanaele profil />
 
         {mitGeburtstag && !me.birthdayRewardClaimable && geburtstag}
 

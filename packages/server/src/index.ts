@@ -14,11 +14,13 @@ import { loadConfig } from './config.js';
 import { connect } from './db/connect.js';
 import * as s from './db/schema.js';
 import { waehleMailer } from './mail/index.js';
-import { APP_ORIGINS, buildApp } from './http/app.js';
+import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
 import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
 import { umfangAusUmgebung, umfangZeile } from './umfang.js';
 import { appVerknuepfungAusUmgebung } from './http/app-verknuepfung.js';
 import { Gateway } from './realtime/gateway.js';
+import { TanksOnlineGateway } from './realtime/tanks-online.js';
+import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
@@ -162,11 +164,20 @@ async function main(): Promise<void> {
    * ADMIN_VERTRETUNG an ist (Vorgabe: staging), sonst ist niemand Admin.
    */
   const admins = adminVertretungAn(config.stage) ? new AdminListe(db, process.env.ADMIN_EMAILS) : undefined;
+  /*
+   * Quick-Play zaehlt die Wartenden der Arenen (src/schnellspiel.ts). Die
+   * Gateways brauchen den laufenden HTTP-Server und entstehen erst nach
+   * `listen` — bis dahin zaehlen die Arenen null, danach fragt der Rueckruf
+   * die echten.
+   */
+  const arenen: { tanks?: TanksOnlineGateway; ice?: IceGateway } = {};
   const app = await buildApp({
     admins,
     db,
     runtime,
     vermittlung,
+    arenaWartende: (arena) =>
+      (arena === 'tanks-online' ? arenen.tanks : arenen.ice)?.wartendeOnline() ?? 0,
     push,
     auth: {
       db,
@@ -198,10 +209,14 @@ async function main(): Promise<void> {
   });
 
   await app.listen({ port: config.port, host: '0.0.0.0' });
+  const tanksOnline = new TanksOnlineGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS]);
+  const ice = new IceGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS]);
+  arenen.tanks = tanksOnline;
+  arenen.ice = ice;
   const broremote = new BroRemoteGateway(app.server,
     config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS]);
   app.server.on('upgrade', (anfrage, socket) => {
-    if (!['/ws', '/ws/broremote'].includes(anfrage.url?.split('?')[0] ?? '')) {
+    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online'].includes(anfrage.url?.split('?')[0] ?? '')) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     }
   });
@@ -215,6 +230,7 @@ async function main(): Promise<void> {
     allowedOrigins:
       config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
     appOrigins: APP_ORIGINS,
+    iosOrigin: APP_ORIGIN,
     appInhalt,
     push,
     hausspielerTarnen: hausspielerTarnung(config.stage),
@@ -283,6 +299,8 @@ async function main(): Promise<void> {
     runtime.shutdown();
     pushVersand.schliessen();
     await broremote.close();
+    await ice.close();
+    await tanksOnline.close();
     await gateway.close();
     await app.close();
     // Nach `app.close`, damit auch die letzten Anfragen noch mitzaehlen, und

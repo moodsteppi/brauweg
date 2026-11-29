@@ -16,6 +16,7 @@ export default {
   'spielwahl.kategorie.denken': 'Brains & strategy',
   'spielwahl.kategorie.bald': 'Coming soon',
   'spielwahl.chip.denken': 'Brains',
+  'spielwahl.chip.zuletzt': 'Recent',
   'spielwahl.einzahl.karten': 'Card game',
   'spielwahl.einzahl.trink': 'Drinking game',
   'spielwahl.einzahl.echtzeit': 'Real-time',
@@ -30,6 +31,7 @@ export default {
   'spielwahl.zusatz.tafelrunde': 'Auto battler',
   'spielwahl.zusatz.partykiste': '15 minigames, one tournament',
   'spielwahl.zusatz.brochess': 'Chess',
+  'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.dreckbro': 'Muddy penguins',
   'spielwahl.spieler': '{spanne} players',
   'spielwahl.prosubway.bald': 'Solo · coins for the hub',
@@ -81,6 +83,11 @@ export default {
 
   'einstieg.zurueck': 'Back',
 
+  'sammlung.uebersichtText': 'Everything in its place. Open a category to change your style.',
+  'sammlung.deinStil': 'Your equipped designs',
+  'sammlung.aktuell': 'EQUIPPED',
+  'sammlung.zurUebersicht': 'Back to overview',
+  'sammlung.auswahlText': 'Choose a design from your collection. Find more designs in the shop.',
   'sammlung.titel': 'Collection',
   'sammlung.zumShop': 'Shop ›',
   'sammlung.chips': 'Games in your collection',
@@ -106,4 +113,14 @@ export default {
   'sammlung.verstanden': 'Got it',
   'sammlung.nichtBesessen': 'You don’t own this design yet. The shop has your personal daily deals. The selection changes every day at midnight German time.',
   'sammlung.zumShopJa': 'Go to shop',
+  // "Your games" at the top of the tab and the heart on the game page (28.11.2026)
+  'spielwahl.deine.favoriten': 'Favourites',
+  'spielwahl.deine.zuletzt': 'Recently played',
+  'spielwahl.deine.solo': 'Solo',
+  'spielwahl.deine.arena': 'Online arena',
+  'spielwahl.favorit.marke': 'Favourite',
+  'spielwahl.favorit.knopf': '{spiel} as favourite',
+  'spielwahl.favorit.fehler': 'Couldn’t save the favourite. Please try again in a moment.',
+  'spielwahl.uebersicht.knopf': 'Overview: trophies, leaderboard, equipment',
+  'spielwahl.uebersicht.zurueck': 'Back to the game',
 } satisfies Woerterbuch;

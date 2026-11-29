@@ -17,6 +17,8 @@ import {
   werteFuer,
 } from '../src/index.js';
 import { BRETT_FELDER, hexNachbarn } from '../src/brett.js';
+import { PREIS_JE_KOSTEN, erloes, verschmelzBonus } from '../src/katalog.js';
+import { FELD_HOECHSTENS, levelFuerRunde, levelstufe } from '../src/regeln.js';
 
 describe('Einheiten-Katalog', () => {
   it('hat mindestens 15 Einheiten ueber drei Kostenstufen', () => {
@@ -106,10 +108,47 @@ describe('Sternstufen', () => {
   });
 
   it('rechnet Kartenzahl und Gesamtkosten passend zum Verschmelzen', () => {
-    assert.deepEqual([kartenZahl(1), kartenZahl(2), kartenZahl(3)], [1, 3, 9]);
-    // Eine Stufe-3-Dorfwache steckt voller neun Ein-Gold-Karten.
-    assert.equal(gesamtkosten('dorfwache', 3), 9);
-    assert.equal(gesamtkosten('sturmrufer', 2), 9);
+    // Seit dem 28.11.2026 verschmelzen zwei (vorher drei): Stufe 2 steckt
+    // voller zwei Karten, Stufe 3 voller vier (vorher 3 und 9).
+    assert.deepEqual([kartenZahl(1), kartenZahl(2), kartenZahl(3)], [1, 2, 4]);
+    // Seit dem 27.11.2026 ueber den PREIS und nicht mehr ueber die
+    // Kostenstufe: Eine Stufe-3-Dorfwache steckt voller vier Karten zu je
+    // 2 Gold, ein Stufe-2-Sturmrufer voller zwei zu je 4 Gold.
+    assert.equal(gesamtkosten('dorfwache', 3), 8);
+    assert.equal(gesamtkosten('sturmrufer', 2), 8);
+  });
+
+  /*
+   * Robin, 27.11.2026: "Mindestpreis fuer Units ist 2". Die Kostenstufe
+   * (`kosten`) bleibt 1 bis 3 und steuert weiter Rahmen, Ladenchancen und
+   * Vorrat; was Gold kostet, steht in `preis`. Die Probe haelt beides
+   * auseinander — wer `kosten` wieder als Goldbetrag liest, verbilligt jede
+   * Einheit um einen Gold.
+   */
+  it('gibt jeder Einheit den Preis 2, 3 oder 4 nach ihrer Kostenstufe', () => {
+    assert.deepEqual({ ...PREIS_JE_KOSTEN }, { 1: 2, 2: 3, 3: 4 });
+    for (const e of KATALOG) {
+      assert.equal(e.preis, e.kosten + 1, e.id);
+      assert.equal(gesamtkosten(e.id, 1), e.preis, e.id);
+    }
+  });
+
+  it('gibt beim Verkauf auf jeder Stufe einen Gold weniger als alle Kopien gekostet haben', () => {
+    // Robin, 28.11.2026: Eine Stufe-2-Einheit fuer 2 Gold bringt 3. Bis dahin
+    // galt der Abschlag nur auf Stufe 1; das Gold fuers Verschmelzen kommt
+    // seitdem schon beim Verschmelzen (`verschmelzBonus`).
+    for (const e of KATALOG) {
+      assert.equal(erloes(e.id, 1), e.preis - 1, e.id);
+      assert.ok(erloes(e.id, 1) >= 1, `${e.id} bringt beim Verkauf nichts`);
+      // Zwei bzw. vier Kopien je Stufe (seit dem 28.11.2026, vorher 3 und 9).
+      assert.equal(erloes(e.id, 2), 2 * e.preis - 1, e.id);
+      assert.equal(erloes(e.id, 3), 4 * e.preis - 1, e.id);
+    }
+    assert.equal(erloes('dorfwache', 2), 3, 'Robins Beispiel: 2-Gold-Einheit auf Stufe 2');
+  });
+
+  it('zahlt fuers Verschmelzen 1 Gold auf Stufe 2 und 2 Gold auf Stufe 3', () => {
+    assert.deepEqual([verschmelzBonus(2), verschmelzBonus(3)], [1, 2]);
   });
 });
 
@@ -133,14 +172,22 @@ describe('Leveltabelle', () => {
     );
   });
 
-  it('macht jeden Aufstieg teurer als den vorigen und endet oben', () => {
-    let vorher = 0;
-    for (const stufe of LEVEL_TABELLE.slice(0, -1)) {
-      assert.ok(stufe.aufstieg !== null, `Level ${stufe.level} ohne Aufstieg`);
-      assert.ok(stufe.aufstieg! > vorher, `Level ${stufe.level} ist nicht teurer`);
-      vorher = stufe.aufstieg!;
+  /*
+   * Ersetzt am 27.11.2026 "macht jeden Aufstieg teurer als den vorigen": Den
+   * Aufstieg kauft niemand mehr, die Spalte `aufstieg` liest kein Zug mehr.
+   * Was jetzt zaehlt, ist die Rundenfolge: zwei Plaetze in Runde 1, einer
+   * mehr je Runde, ab Runde 6 sieben — und jeder Level, den sie erreicht,
+   * muss in der Tabelle stehen, sonst wirft `levelstufe` mitten in der
+   * Partie.
+   */
+  it('fuehrt die Feldplaetze ueber die Runden von zwei bis sieben und bleibt in der Tabelle', () => {
+    const folge = Array.from({ length: 10 }, (_, i) => levelFuerRunde(i + 1));
+    assert.deepEqual(folge, [2, 3, 4, 5, 6, 7, 7, 7, 7, 7]);
+    for (let runde = 1; runde <= 100; runde++) {
+      const level = levelFuerRunde(runde);
+      assert.equal(levelstufe(level).feldplaetze, level, `Runde ${runde}`);
+      assert.ok(level <= FELD_HOECHSTENS && level <= MAX_LEVEL, `Runde ${runde}: Level ${level}`);
     }
-    assert.equal(LEVEL_TABELLE[MAX_LEVEL - 1]!.aufstieg, null);
   });
 });
 

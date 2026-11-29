@@ -1,0 +1,422 @@
+/*
+ * Wirtschafts-Probe von Brosiedler. Dunkel und warm wie ein Kontor bei
+ * Kerzenlicht; die Reihenfarben der Kurven stehen in ProbeWirtschaft.tsx,
+ * weil sie gegen genau diesen Kartengrund (--karte) geprüft sind.
+ *
+ * Die Seite liegt im normalen Fluss und nicht `position: fixed` wie die
+ * Spielbildschirme: Sie ist lang (Tabellen) und muss am Handy scrollen.
+ */
+.seite {
+  --grund: #17110c;
+  --karte: #241c15;
+  --karte-hell: #2e241b;
+  --text: #f2e8da;
+  --text-2: #cbbba5;
+  --text-3: #9a8975;
+  --linie: rgba(242, 232, 218, 0.1);
+  --linie-stark: rgba(242, 232, 218, 0.28);
+  --akzent: #e3a94f;
+  --minus: #e66767;
+
+  min-height: 100dvh;
+  background: radial-gradient(120% 60% at 50% 0%, #2a1d12 0%, var(--grund) 70%);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.inhalt {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kopf h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.oberzeile {
+  margin: 0 0 2px;
+  color: var(--akzent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hinweis {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+/* Kennzahlen */
+
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .kacheln {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kachel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--karte);
+  border: 1px solid var(--linie);
+}
+
+.kachel span {
+  color: var(--text-2);
+  font-size: 0.8rem;
+}
+
+.kachel strong {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.kachel small {
+  color: var(--text-3);
+  font-size: 0.78rem;
+}
+
+.minus {
+  color: var(--minus);
+}
+
+/* Dauer-Regler */
+
+.regler {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--karte);
+  border: 1px solid var(--linie);
+}
+
+.regler label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-2);
+}
+
+.regler label strong {
+  color: var(--text);
+}
+
+.regler input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--akzent);
+}
+
+.reglerMarken {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-3);
+  font-size: 0.78rem;
+}
+
+/* Diagramme */
+
+.karte {
+  margin: 0;
+  padding: 12px 12px 6px;
+  border-radius: 10px;
+  background: var(--karte);
+  border: 1px solid var(--linie);
+}
+
+.kartenKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+.kartenKopf h2,
+.abschnitt h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 0.82rem;
+}
+
+.legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.strich {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.legende .strich {
+  margin-right: 0;
+}
+
+.diagramm {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.diagramm svg {
+  display: block;
+}
+
+.gitter {
+  stroke: var(--linie);
+  stroke-width: 1;
+}
+
+.nulllinie {
+  stroke: var(--linie-stark);
+  stroke-width: 1;
+}
+
+.referenz {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.achse {
+  fill: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.etikett {
+  fill: var(--text-2);
+  font-size: 12px;
+}
+
+.fadenkreuz {
+  stroke: var(--linie-stark);
+  stroke-width: 1;
+}
+
+/* Ring in Kartenfarbe, damit sich zwei Punkte auf derselben Höhe trennen. */
+.punkt {
+  stroke: var(--karte);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(18, 13, 9, 0.94);
+  border: 1px solid var(--linie-stark);
+  color: var(--text-2);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip strong {
+  color: var(--text);
+}
+
+.tooltip b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ereignisse, Tabellen, Stellschrauben */
+
+.abschnitt {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--karte);
+  border: 1px solid var(--linie);
+}
+
+.abschnitt h3 {
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+  color: var(--akzent);
+}
+
+.abschnitt summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.abschnittKopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ereignisse {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.ereignisse li {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--linie);
+}
+
+.ereignisse li:last-child {
+  border-bottom: none;
+}
+
+.ereignisMinute {
+  flex: 0 0 4.2em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Breite Tabellen scrollen in ihrem Rahmen, nie die ganze Seite. */
+.tabelleRahmen {
+  margin-top: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabelle {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle th,
+.tabelle td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--linie);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabelle thead th {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.tabelle th[scope='row'],
+.tabelle thead th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.leise {
+  color: var(--text-3);
+}
+
+.zahl {
+  box-sizing: border-box;
+  width: 4.6em;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--linie-stark);
+  background: var(--karte-hell);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* unter 16 px zoomt Safari am iPhone beim Antippen hinein */
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.zahl:focus {
+  outline: 2px solid var(--akzent);
+  outline-offset: 1px;
+}
+
+.geaendert {
+  border-color: var(--akzent);
+  background: #3d2c17;
+}
+
+.regeln {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 20px;
+  margin: 0;
+}
+
+@media (min-width: 720px) {
+  .regeln {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.regeln > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--linie);
+}
+
+.regeln dt {
+  color: var(--text-2);
+  font-size: 0.88rem;
+}
+
+.regeln dd {
+  margin: 0;
+}
+
+.knopf {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--akzent);
+  background: transparent;
+  color: var(--akzent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.knopf:active {
+  background: rgba(227, 169, 79, 0.15);
+}

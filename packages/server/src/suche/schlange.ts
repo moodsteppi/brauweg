@@ -46,6 +46,14 @@ export interface Suchstand {
   readonly sucht: boolean;
   /** Wie viele gerade in derselben Schlange stehen, er selbst mitgezaehlt. */
   readonly suchende: number;
+  /**
+   * WER da steht, als Konten in der Reihenfolge ihres Eintreffens, er selbst
+   * mitgezaehlt (seit dem 27.11.2026, Tafelrunde neu: "die Suche zeigt, wer
+   * schon da ist"). Nur Kennungen: Name und Bild haengt die Route an
+   * (`mitWartenden` in http/app.ts), die Schlange kennt keine Datenbank.
+   * `suchende` bleibt daneben stehen, damit aeltere Clients weiterzaehlen.
+   */
+  readonly wartende: readonly string[];
   /** Millisekunden bis zum Ablauf des Fensters. Ohne laufende Suche 0. */
   readonly restMs: number;
   /**
@@ -199,7 +207,7 @@ export class Suchschlange {
    */
   private readonly imBau = new Map<
     string,
-    { accountId: string; suchende: number; seit: number }
+    { accountId: string; suchende: number; wartende: readonly string[]; seit: number }
   >();
   /**
    * Konten, die waehrend des Tischbaus abgesprungen sind (seit dem
@@ -368,24 +376,77 @@ export class Suchschlange {
   stand(gameId: GameId, accountId: string): Suchstand {
     const ergebnis = this.ergebnisse.get(kontoSchluessel(gameId, accountId));
     if (ergebnis) {
-      return { sucht: false, suchende: 0, restMs: 0, tischId: ergebnis.tischId };
+      return { sucht: false, suchende: 0, wartende: [], restMs: 0, tischId: ergebnis.tischId };
     }
     // Der Tisch entsteht gerade: Aus Sicht des Suchenden laeuft die Suche
     // weiter, nur ohne Restzeit — der naechste Abruf nennt den Tisch.
     const bau = this.imBau.get(kontoSchluessel(gameId, accountId));
     if (bau) {
-      return { sucht: true, suchende: bau.suchende, restMs: 0, tischId: null };
+      return { sucht: true, suchende: bau.suchende, wartende: bau.wartende, restMs: 0, tischId: null };
     }
     const fenster = this.fensterVon(gameId, accountId)?.fenster;
     if (!fenster) {
-      return { sucht: false, suchende: 0, restMs: 0, tischId: null };
+      return { sucht: false, suchende: 0, wartende: [], restMs: 0, tischId: null };
     }
     return {
       sucht: true,
       suchende: fenster.suchende.size,
+      // Map behaelt die Einfuegereihenfolge: Wer zuerst kam, steht vorn.
+      wartende: [...fenster.suchende.keys()],
       restMs: Math.max(0, fenster.beginn + this.fensterMs - this.jetzt()),
       tischId: null,
     };
+  }
+
+  /**
+   * Wie viele je Spiel gerade suchen, ueber alle Toepfe (Spielart, Sitzzahl)
+   * — fuer Quick-Play (seit dem 28.11.2026): „wo warten gerade Leute".
+   *
+   * Gezaehlt wird nur, wer noch lebt: Die Stillen wirft erst `faellig`
+   * hinaus, und bis dahin stuenden sie hier als Wartende, zu denen Quick-Play
+   * jemanden schickt, der dann allein vor den Bots sitzt. Wer schon im Bau
+   * ist, wartet nicht mehr — sein Tisch steht gleich. `ohne` laesst ein Konto
+   * aus (den Fragenden selbst: Er soll nicht zu sich selbst geschickt werden).
+   */
+  wartendeJeSpiel(ohne?: string): Map<GameId, number> {
+    const jetzt = this.jetzt();
+    const zahl = new Map<GameId, number>();
+    for (const fenster of this.fenster.values()) {
+      let lebende = 0;
+      for (const [accountId, gesehen] of fenster.suchende) {
+        if (accountId !== ohne && jetzt - gesehen <= this.stilleMs) lebende += 1;
+      }
+      if (lebende > 0) zahl.set(fenster.gameId, (zahl.get(fenster.gameId) ?? 0) + lebende);
+    }
+    return zahl;
+  }
+
+  /**
+   * Der Topf dieses Spiels, in dem die meisten Lebenden warten — Regelsatz und
+   * Sitzzahl, mit denen Quick-Play dort einreiht. Ohne ihn stuende ein
+   * Quick-Play-Spieler mit der Vorgabe des Moduls in einem eigenen Topf neben
+   * den Wartenden (Filler: Nebel neben Extreme), und gefunden haetten sie
+   * sich nie. Bei Gleichstand der aeltere Topf: Er geht zuerst los.
+   */
+  vollsterTopf(gameId: GameId, ohne?: string): { config: unknown | null; sitze: number | null } | null {
+    const jetzt = this.jetzt();
+    let bester: { fenster: Fenster; lebende: number } | null = null;
+    for (const fenster of this.fenster.values()) {
+      if (fenster.gameId !== gameId) continue;
+      let lebende = 0;
+      for (const [accountId, gesehen] of fenster.suchende) {
+        if (accountId !== ohne && jetzt - gesehen <= this.stilleMs) lebende += 1;
+      }
+      if (lebende === 0) continue;
+      if (
+        !bester ||
+        lebende > bester.lebende ||
+        (lebende === bester.lebende && fenster.beginn < bester.fenster.beginn)
+      ) {
+        bester = { fenster, lebende };
+      }
+    }
+    return bester ? { config: bester.fenster.config, sitze: bester.fenster.sitze } : null;
   }
 
   /**
@@ -431,6 +492,7 @@ export class Suchschlange {
         this.imBau.set(kontoSchluessel(gameId, accountId), {
           accountId,
           suchende: accountIds.length,
+          wartende: accountIds,
           seit: jetzt,
         });
       }

@@ -65,7 +65,7 @@ export function gleicherOrt(a: Ort | null, b: Ort | null): boolean {
   return a !== null && b !== null && a.bereich === b.bereich && a.platz === b.platz;
 }
 
-function anOrt(auf: Aufstellung, ort: Ort): Kaempfer | null {
+export function anOrt(auf: Aufstellung, ort: Ort): Kaempfer | null {
   const reihe = ort.bereich === 'bank' ? auf.bank : auf.brett;
   return reihe[ort.platz] ?? null;
 }
@@ -244,6 +244,48 @@ export function wabenLage(
     links: (spalte + (reihe % 2 === 1 ? 0.5 : 0)) * mass.wabenBreite,
     oben: reihe * 0.75 * mass.wabenHoehe,
   };
+}
+
+/**
+ * Die Waben in Angriffsreichweite eines Brettplatzes — fuer die Anzeige beim
+ * Ziehen (Robin, 28.11.2026: „wenn man Truppen moved, sind die Felder dessen
+ * Angriffsreichweite"; damit erkennt man, was fuer eine Truppe es ist, ohne
+ * Rollenzeichen).
+ *
+ * `reihe` zaehlt wie auf dem Brett, NEGATIV heisst ueber dem Brett: die
+ * leeren Mittelreihen und die Gegnerhaelfte der Arena. `ueber` ist die Zahl
+ * dieser Reihen (`arenaReihen - brettReihen` aus der Sicht), damit die
+ * Anzeige zeigt, wie weit eine Einheit in die Gegnerhaelfte reicht.
+ *
+ * Das ist ANZEIGE-GEOMETRIE, keine Regel: dasselbe odd-r-Raster, das
+ * `wabenLage` zeichnet, und der Abstand in Feldern, wie ihn `hexAbstand` im
+ * Modul rechnet. Gemessen wird in Arenareihen (`reihe + ueber`), weil die
+ * Versatz-Paritaet dort festliegt; das eigene Brett beginnt in der Arena bei
+ * einer geraden Reihe, deshalb stimmt sie mit dem Brett ueberein.
+ */
+export function reichweiteFelder(
+  reihen: number,
+  spalten: number,
+  ueber: number,
+  platz: number,
+  weite: number,
+): { reihe: number; spalte: number }[] {
+  const achsen = (arenaReihe: number, spalte: number): { q: number; r: number } => ({
+    q: spalte - Math.floor(arenaReihe / 2),
+    r: arenaReihe,
+  });
+  const von = achsen(Math.floor(platz / spalten) + ueber, platz % spalten);
+  const felder: { reihe: number; spalte: number }[] = [];
+  for (let reihe = -ueber; reihe < reihen; reihe += 1) {
+    for (let spalte = 0; spalte < spalten; spalte += 1) {
+      const zu = achsen(reihe + ueber, spalte);
+      const dq = von.q - zu.q;
+      const dr = von.r - zu.r;
+      const abstand = (Math.abs(dq) + Math.abs(dq + dr) + Math.abs(dr)) / 2;
+      if (abstand >= 1 && abstand <= weite) felder.push({ reihe, spalte });
+    }
+  }
+  return felder;
 }
 
 /**
