@@ -233,3 +233,22 @@ test('jedes Mitglied bringt seinen getragenen Skin mit — ohne Skin der Start-P
     ],
   );
 });
+
+test('Lobby-Emotes aus dem Shop nur mit Besitz; Freunde zeigen ihren Skin', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.bert);
+  await a.ctx.db.insert(schema.accountAvatar).values({ accountId: a.bert.id, slot: 'skin', itemId: 'skin-jonas' });
+  // Auch ein Freund, der gerade nicht nachfragt, steht mit seinem Skin in der Liste.
+  const liste = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(liste.freunde.map((f) => [f.name, f.skin]), [['Bert', 'skin-jonas']]);
+
+  await a.rufe(a.anna, 'POST', '/api/gruppe/code');
+  // Freie Emotes gehen immer, der Schneeball erst nach dem Kauf.
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/emote', { emote: 'tanzen' })).statusCode, 200);
+  const ohne = await a.rufe(a.anna, 'POST', '/api/gruppe/emote', { emote: 'schneeball' });
+  assert.equal(ohne.statusCode, 403);
+  assert.equal((ohne.json() as { code: string }).code, 'emoteNichtGekauft');
+  await a.ctx.db.insert(schema.accountCosmetic).values({ accountId: a.anna.id, itemId: 'lobbyemote-schneeball' });
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/emote', { emote: 'schneeball' })).statusCode, 200);
+});

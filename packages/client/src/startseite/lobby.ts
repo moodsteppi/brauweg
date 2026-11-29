@@ -173,7 +173,8 @@ export interface Platz {
 
 export function plaetzeFuer(anzahl: number): Platz[] {
   const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
-  if (n === 1) return [{ x: 0.5, fuss: 0.87, hoehe: 0.6, hinten: false }];
+  // Allein größer: Ohne Schild und Leiste gehört die Bühne dem eigenen Pinguin.
+  if (n === 1) return [{ x: 0.5, fuss: 0.9, hoehe: 0.72, hinten: false }];
   if (n <= 4) {
     const hoehe = [0, 0, 0.5, 0.46, 0.42][n]!;
     const breite = [0, 0, 0.42, 0.58, 0.7][n]!;

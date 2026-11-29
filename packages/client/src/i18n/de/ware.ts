@@ -161,4 +161,5 @@ export default {
   'deck.zauberwald': 'Zauberwald',
   'deck.zauberwald.hint':
     'Gemalt, vier Reiche: Kreuz im Wald, Pik am Berg, Herz im Feuer, Karo im Wasser. Jeder Zauberer und jeder Narr hat ein eigenes Bild.',
+  'lobbyemote.schneeball': 'Schneeball',
 } satisfies Woerterbuch;
