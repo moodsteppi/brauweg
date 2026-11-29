@@ -1,7 +1,7 @@
 import { Ebene } from '../pinguin';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { FUSS, rasterVon, type Emote, type Figur } from '../startseite/lobby';
-import { AUGEN } from './skin';
+import { augenVon } from './skin';
 
 /**
  * Die 3D-Figur mit angezogenem Hut und angezogener Brille (Robin, 29.11.2026:
@@ -35,7 +35,7 @@ export function AnprobeFigur({
   brille?: string;
   onFertig?: () => void;
 }): React.JSX.Element {
-  const augen = AUGEN[figur];
+  const augen = augenVon(figur);
   const zeigen = emote === 'stand' && (hut || brille);
   // Rahmen 240 × 256 → Zelle 384 × 384: verschieben und skalieren.
   const sBrille = augen.abstand / 38;
