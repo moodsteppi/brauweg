@@ -208,6 +208,12 @@
   max-height: 58px;
   margin: -8px 0;
 }
+.sp .sp-platz-emote {
+  overflow: hidden;
+}
+.sp .sp-platz-emote .sg-figur {
+  margin-bottom: 0 !important;
+}
 .sp .sp-platz-bild img {
   width: 54px;
   height: 54px;
@@ -740,7 +746,7 @@
 .sp .sp-anprobe {
   position: relative;
   display: block;
-  aspect-ratio: 1;
+  flex: 0 0 auto;
 }
 .sp .sp-anprobe > .sg-figur {
   margin-bottom: 0 !important;
