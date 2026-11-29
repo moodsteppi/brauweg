@@ -47,3 +47,27 @@ export function kachelBild(seltenheit: string): string {
   const bekannt = ['gewoehnlich', 'selten', 'episch', 'legendaer'];
   return `/start/spind/kachel-${bekannt.includes(seltenheit) ? seltenheit : 'gewoehnlich'}.webp`;
 }
+
+/**
+ * Wo im Standbild einer Figur die Augen sitzen — für die Anprobe von Hut und
+ * Brille (`AnprobeFigur.tsx`). Gemessen am ersten Bild der Bewegung `stand`
+ * in einer Zelle von 384 × 384 (29.11.2026): Mitte zwischen den Pupillen
+ * (`x`, `y`) und deren Abstand (`abstand`). Lea ist kleiner und steht tiefer,
+ * Mia hat keinen Hut und den Kopf höher. Wer die Bildfolgen neu rendert,
+ * misst hier nach — sonst sitzt die Brille auf der Stirn.
+ */
+export interface Augen {
+  readonly x: number;
+  readonly y: number;
+  readonly abstand: number;
+}
+
+export const AUGEN: Readonly<Record<Figur, Augen>> = {
+  basis: { x: 204.5, y: 171, abstand: 51 },
+  eisvogel: { x: 206, y: 172, abstand: 52 },
+  robin: { x: 202, y: 170, abstand: 54 },
+  mia: { x: 206, y: 148, abstand: 57.5 },
+  tom: { x: 206, y: 172, abstand: 52.5 },
+  lea: { x: 210, y: 185, abstand: 42 },
+  jonas: { x: 206, y: 161, abstand: 53.5 },
+};
