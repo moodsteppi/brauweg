@@ -8,8 +8,9 @@
  * Ladeschirm gezeichnet, dann gerechnet — sonst friert der Knopf scheinbar
  * ein, und man tippt ein zweites Mal.
  *
- * Erreichbar unter `/probe/brosiedler?fall=spiel`, noch nicht in der
- * Spieleliste (Etappe 5).
+ * Erreichbar im Hub unter „Allein“ (GameSelect, seit dem 29.11.2026) und
+ * weiter unter `/probe/brosiedler?fall=spiel`. Aus dem Hub kommt `onSchliessen`
+ * mit, damit das Startmenü einen Weg zurück hat — in der Probe fehlt er.
  */
 
 import '@fontsource/lilita-one';
@@ -46,7 +47,15 @@ type Schirm =
 /** Unter einer Minute Abwesenheit lohnt kein Nachrechnen — das ist ein Neuladen der Seite. */
 const NACHRECHNEN_AB = 60;
 
-export function Brosiedler({ zeitraffer = 1 }: { /** Nur die Probe setzt ihn (`?zeitraffer=20`), zum Anspielen. */ zeitraffer?: number } = {}): React.JSX.Element {
+export function Brosiedler({
+  zeitraffer = 1,
+  onSchliessen,
+}: {
+  /** Nur die Probe setzt ihn (`?zeitraffer=20`), zum Anspielen. */
+  zeitraffer?: number;
+  /** Zurück in den Hub; ohne ihn (Probe) zeigt das Startmenü keinen Zurück-Knopf. */
+  onSchliessen?: () => void;
+} = {}): React.JSX.Element {
   // Rendert beim Umschalten der Sprache neu (die Probe hängt nicht unter `App`).
   useSprache();
   const [schirm, setSchirm] = useState<Schirm>({ art: 'menue' });
@@ -157,6 +166,7 @@ export function Brosiedler({ zeitraffer = 1 }: { /** Nur die Probe setzt ihn (`?
               neuLesen();
             }}
             onEinstellungen={() => setEinstellungenOffen(true)}
+            onZurueck={onSchliessen}
           />
           {schirm.fehler && <div className={stil.meldungen}><div className={stil.meldung} data-ton="schlecht">{schirm.fehler}</div></div>}
         </>

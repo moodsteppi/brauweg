@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { SozialeKanaele } from './SozialeKanaele';
 import {
   Suspense,
@@ -77,6 +78,7 @@ const Kartenmanufaktur = lazy(() =>
 );
 /** Flying Bro: eigenes Bündel, rapier (WebAssembly) lädt erst darin nach. */
 const FlyingBro = lazy(() => import('../flyingbro/FlyingBro').then((m) => ({ default: m.FlyingBro })));
+const Brosiedler = lazy(() => import('../minispiele/brosiedler/Brosiedler').then((m) => ({ default: m.Brosiedler })));
 const MeisterFeier = lazy(() => import('../lernen/Feier').then((m) => ({ default: m.MeisterFeier })));
 import { Stufenbalken, Stufenleiter } from './Stufen';
 import { Rechtliches } from './Auth';
@@ -225,6 +227,8 @@ export function GameSelect({
   const [manufakturOffen, setManufakturOffen] = useState(false);
   /** Flying Bro: Schleuderspiel als Vollbild, quer. */
   const [flyingbroOffen, setFlyingbroOffen] = useState(false);
+  /** Brosiedler: das Aufbauspiel, Vollbild, Spielstände nur auf dem Gerät. */
+  const [brosiedlerOffen, setBrosiedlerOffen] = useState(false);
   const soloStarten = (modusId: string): void => {
     if (modusId === 'kartenmanufaktur') setManufakturOffen(true);
     // Wie in SpieleNeu.tsx (`mitFlyingbro`): Die iOS-Hülle läuft nur hochkant,
@@ -234,6 +238,10 @@ export function GameSelect({
       if (!inApp) setFlyingbroOffen(true);
     }
     else if (modusId === 'browort') setBrowortOffen(true);
+    // Die Sperre steht im Zweig wie bei Flying Bro: Ohne Umfang fällt die Kennung nicht bis zu onSolo durch.
+    else if (modusId === 'brosiedler') {
+      if (imUmfang('brosiedler')) setBrosiedlerOffen(true);
+    }
     else onSolo(modusId);
   };
   /** Das Outfit kam ueber die Uebungsrunde: einmal feiern (lernen/Feier.tsx). */
@@ -415,6 +423,13 @@ export function GameSelect({
         {flyingbroOffen && (
           <Suspense fallback={<SoloLaedt name="Flying Bro" onClose={() => setFlyingbroOffen(false)} />}>
             <FlyingBro onClose={() => setFlyingbroOffen(false)} onGeaendert={onAvatarChange} />
+          </Suspense>
+        )}
+        {brosiedlerOffen && (
+          <Suspense fallback={<SoloLaedt name="Brosiedler" onClose={() => setBrosiedlerOffen(false)} />}>
+            {/* Per Portal an <body>: Im Hub gilt `:is(.hb, .spe) button { background: none }`, und das
+                schlägt die Knopfklassen des Spiels — Fortsetzen und Neues Spiel standen ohne Platte da. */}
+            {createPortal(<Brosiedler onSchliessen={() => setBrosiedlerOffen(false)} />, document.body)}
           </Suspense>
         )}
         {zeigeFeier && (
