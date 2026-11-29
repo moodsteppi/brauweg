@@ -6,6 +6,10 @@
  * `?fall=gebaeude` — die sechs Gebäude als Weg A (gemalt) und Weg B (gebaut).
  * `?fall=wirtschaft` — die Stufen 1–2 als Simulation.
  * `?fall=bilder` — die Zielbilder und die gemalten Gebäude einzeln.
+ * `?fall=buehne` — die echte 3D-Bühne (Gelände, Wasser, Licht, Kino-Look) an einer Testwelt.
+ * `?fall=spiel` — das ganze Spiel (Startmenü, Kern, Bühne, Oberfläche),
+ *   ohne die Reiter der Probe darüber. Noch nicht in der Spieleliste.
+ *   Zum Anspielen: `&zeitraffer=20` (Zeit ×20, nur hier).
  *
  * Die Texte stehen fest auf Deutsch: Das ist eine Probe, noch keine
  * Oberfläche.
@@ -34,13 +38,18 @@ import {
 import stil from './brosiedler.module.css';
 
 const ProbeWirtschaft = lazy(() => import('./wirtschaft/ProbeWirtschaft').then((m) => ({ default: m.ProbeWirtschaft })));
+/* `lazy`: Kern, Bühne und Oberfläche des Spiels gehören nicht in das Stück der Proben. */
+const Brosiedler = lazy(() => import('../../minispiele/brosiedler/Brosiedler').then((m) => ({ default: m.Brosiedler })));
+const Buehnenvorfuehrung = lazy(() => import('../../minispiele/brosiedler/buehne/Vorfuehrung').then((m) => ({ default: m.Vorfuehrung })));
 
-type Fall = 'insel' | 'gebaeude' | 'wirtschaft' | 'bilder';
+type Fall = 'spiel' | 'insel' | 'gebaeude' | 'wirtschaft' | 'bilder' | 'buehne';
 const FAELLE: [Fall, string][] = [
+  ['spiel', 'Spiel'],
   ['insel', 'Insel'],
   ['gebaeude', 'Gebäude'],
   ['wirtschaft', 'Wirtschaft'],
   ['bilder', 'Bilder'],
+  ['buehne', 'Bühne'],
 ];
 
 export function ProbeBrosiedler(): React.JSX.Element {
@@ -48,6 +57,20 @@ export function ProbeBrosiedler(): React.JSX.Element {
     const f = new URLSearchParams(window.location.search).get('fall');
     return FAELLE.some(([k]) => k === f) ? (f as Fall) : 'insel';
   }, []);
+  // Nur hier, nur zum Anspielen: `?zeitraffer=20` lässt die Zeit zwanzigmal schneller laufen
+  // (höchstens 60). Im Spiel selbst gibt es diesen Hebel nicht.
+  const zeitraffer = useMemo(() => {
+    const z = Number(new URLSearchParams(window.location.search).get('zeitraffer'));
+    return Number.isFinite(z) && z > 1 ? Math.min(60, z) : 1;
+  }, []);
+  // Das Spiel füllt den ganzen Schirm selbst; die Reiter der Probe lägen über seiner Kopfleiste.
+  if (fall === 'spiel') {
+    return (
+      <Suspense fallback={<div className={stil.seite} />}>
+        <Brosiedler zeitraffer={zeitraffer} />
+      </Suspense>
+    );
+  }
   return (
     <div className={stil.seite}>
       <nav className={stil.reiter}>
@@ -67,6 +90,11 @@ export function ProbeBrosiedler(): React.JSX.Element {
         </div>
       )}
       {fall === 'bilder' && <Bilder />}
+      {fall === 'buehne' && (
+        <Suspense fallback={<p className={stil.leise}>Lädt …</p>}>
+          <Buehnenvorfuehrung />
+        </Suspense>
+      )}
     </div>
   );
 }
