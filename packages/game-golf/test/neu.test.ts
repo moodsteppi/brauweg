@@ -177,20 +177,21 @@ test('ein Schnappschuss eines neuen Tisches laedt mit denselben Bahnen', () => {
 // Spielarten
 // ---------------------------------------------------------------------------
 
-test('Spielarten: die alten zuerst und unveraendert, die neuen dahinter mit Kennzeichen', () => {
+test('Spielarten: die neuen zuerst mit Kennzeichen, die alten dahinter und unveraendert', () => {
   const arten = golf.meta.spielarten!;
   assert.equal(arten.length, KURSE.length + NEUE_KURSE.length);
-  // Die Vorgabe fuer Quick-Play ohne Wahl bleibt die Anfaengerrunde.
-  assert.equal(arten[0]!.id, 'anfaengerrunde');
+  // Seit dem 29.11.2026 ist Golf neu das normale Golf: Die Vorgabe fuer
+  // Quick-Play ohne Wahl ist der erste neue Kurs, nicht mehr die Anfaengerrunde.
+  assert.equal(arten[0]!.id, NEUE_KURSE[0]!.kennung);
   KURSE.forEach((kurs, i) => {
-    const art = arten[i]!;
+    const art = arten[NEUE_KURSE.length + i]!;
     assert.equal(art.id, kurs.kennung);
     assert.deepEqual(art.config, { kurs: kurs.kennung, variante: kurs.kennung });
     assert.equal(art.runden, kurs.bahnen.length);
     assert.equal(art.neu, undefined, `${art.id} ist keine neue Spielart`);
   });
   NEUE_KURSE.forEach((kurs, i) => {
-    const art = arten[KURSE.length + i]!;
+    const art = arten[i]!;
     assert.equal(art.id, kurs.kennung);
     assert.equal(art.neu, true);
     assert.deepEqual(art.config, { kurs: kurs.kennung, bahnsatz: 'neu', modus: 'fun', variante: kurs.kennung });
