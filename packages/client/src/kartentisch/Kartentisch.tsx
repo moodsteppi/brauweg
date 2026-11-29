@@ -30,27 +30,12 @@ import { portraitVon } from '../startseite/lobby';
 import { szeneBild } from '../szenen';
 import { TischPinguin } from './TischPinguin';
 import './kartentisch.css';
+
+export { kartentischNeu } from './wunsch';
 import type { Haltung } from './pinguine';
 
 /** Spiele mit eigener Stube. */
 export type KtSpiel = 'doko' | 'skat';
-
-const MERKER = 'brauweg.kartentisch';
-
-/**
- * Neuer oder alter Tisch? Robin vergleicht beide auf staging, deshalb lässt
- * sich der alte mit `?kartentisch=alt` zurückholen (und mit `=neu` wieder
- * weg) — dasselbe Muster wie `?golf=alt`. Der Wunsch bleibt am Gerät.
- */
-export function kartentischNeu(): boolean {
-  try {
-    const wunsch = new URLSearchParams(window.location.search).get('kartentisch');
-    if (wunsch === 'alt' || wunsch === 'neu') localStorage.setItem(MERKER, wunsch);
-    return localStorage.getItem(MERKER) !== 'alt';
-  } catch {
-    return true;
-  }
-}
 
 export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
   return (
@@ -62,21 +47,35 @@ export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
 }
 
 /**
- * Requisiten auf dem Tisch: je Spiel zwei, in den unteren Ecken des Filzes.
- * Dort liegen nie Karten — der Stich bleibt in der Mitte, die Hand darunter.
+ * Requisiten auf dem Tisch, in den unteren Ecken des Tuchs. Dort liegen nie
+ * Karten — der Stich bleibt in der Mitte, die Hand darunter. `unter` liegt
+ * unter dem linken Stück (der Bierdeckel unter dem Krug).
  */
-const REQUISITEN: Record<KtSpiel, readonly [string, string]> = {
-  doko: ['bierkrug', 'brezel'],
-  skat: ['block', 'tasse'],
+const REQUISITEN: Record<KtSpiel, readonly { bild: string; ort: 'links' | 'rechts' | 'unter' }[]> = {
+  doko: [
+    { bild: 'bierdeckel', ort: 'unter' },
+    { bild: 'bierkrug', ort: 'links' },
+    { bild: 'brezel', ort: 'rechts' },
+  ],
+  skat: [
+    { bild: 'block', ort: 'links' },
+    { bild: 'tasse', ort: 'rechts' },
+  ],
 };
 
 export function KtTisch({ spiel, szene }: { spiel: KtSpiel; szene: string }): React.JSX.Element {
-  const [links, rechts] = REQUISITEN[spiel];
   return (
     <div className="kt-tisch" aria-hidden="true">
       <div className="kt-filz" style={{ backgroundImage: `url(${szeneBild(szene)})` }} />
-      <img className="kt-req kt-req--links" src={`/kartentisch/${spiel}/${links}.webp`} alt="" draggable={false} />
-      <img className="kt-req kt-req--rechts" src={`/kartentisch/${spiel}/${rechts}.webp`} alt="" draggable={false} />
+      {REQUISITEN[spiel].map((r) => (
+        <img
+          key={r.bild}
+          className={`kt-req kt-req--${r.ort}`}
+          src={`/kartentisch/${spiel}/${r.bild}.webp`}
+          alt=""
+          draggable={false}
+        />
+      ))}
       <div className="kt-rand" style={{ borderImageSource: `url(/kartentisch/${spiel}/rand.webp)` }} />
     </div>
   );
@@ -159,27 +158,37 @@ export function KtFaecher({ count, deck }: { count: number; deck: Deck }): React
 /**
  * Siegertreppchen am Partie-Ende: die drei Besten als Pinguin, der Erste
  * jubelt. Reihenfolge auf dem Treppchen wie bei jeder Siegerehrung: 2 – 1 – 3.
- * Bei Gleichstand teilen sich zwei denselben Platz — dann jubeln beide, aber
- * jeder behält sein eigenes Podest, damit niemand auf dem anderen steht.
+ *
+ * Das Podest folgt dem PLATZ, nicht der Reihenfolge der Liste: Teilen sich
+ * zwei den zweiten Platz, stehen beide auf Silber — und Bronze bleibt leer.
+ * Bis zur codex-Prüfung (30.11.2026) stand der zweite Zweite auf Bronze,
+ * während die Liste daneben zwei Silbermedaillen zeigte.
  */
 export function KtTreppchen({
   plaetze,
 }: {
   plaetze: readonly { seat: number; place: number; figur: Figur; name: string }[];
 }): React.JSX.Element {
-  const stufe = ['mitte', 'links', 'rechts'] as const;
+  const podest = (platz: number): 'mitte' | 'links' | 'rechts' =>
+    platz <= 1 ? 'mitte' : platz === 2 ? 'links' : 'rechts';
+  const aufPodest = plaetze.filter((p) => p.place <= 3);
   return (
     <div className="kt-treppchen" aria-hidden="true">
       <img className="kt-treppchen-bild" src="/kartentisch/treppchen.webp" alt="" draggable={false} />
-      {plaetze.map((p, i) => (
-        <div key={p.seat} className={`kt-treppchen-platz is-${stufe[i]}`}>
-          <TischPinguin
-            figur={p.figur}
-            haltung={p.place === 1 ? 'jubeln' : i === 1 ? 'daumen' : 'winken'}
-            schleife={p.place === 1}
-          />
-        </div>
-      ))}
+      {aufPodest.map((p) => {
+        const nachbarn = aufPodest.filter((q) => q.place === p.place);
+        const geteilt =
+          nachbarn.length > 1 ? (nachbarn.indexOf(p) === 0 ? ' is-geteilt-a' : ' is-geteilt-b') : '';
+        return (
+          <div key={p.seat} className={`kt-treppchen-platz is-${podest(p.place)}${geteilt}`}>
+            <TischPinguin
+              figur={p.figur}
+              haltung={p.place === 1 ? 'jubeln' : p.place === 2 ? 'daumen' : 'winken'}
+              schleife={p.place === 1}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }

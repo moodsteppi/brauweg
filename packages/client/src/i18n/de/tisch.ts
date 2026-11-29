@@ -41,6 +41,8 @@ export default {
   'tisch.frei': 'frei',
   'tisch.ausgestiegen': 'ausgestiegen',
   'tisch.stichzahl': '{anzahl} Stiche gewonnen',
+  /** Punktestand am Namensschild des neuen Kartentischs (kartentisch/). */
+  'tisch.punkteKurz': '{punkte} Pkt.',
   'tisch.vorgemerkt': 'Vorgemerkt',
   'tisch.sticht': 'Sticht',
   'tisch.gast': 'Ein Gast spielt mit - diese Runde zählt nicht für die Rangliste.',

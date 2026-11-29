@@ -353,10 +353,25 @@ export function Table({
     if (vorher !== 'vorbehalt' || vorbehaltPhase === 'vorbehalt') return;
     const vb = viewRef.current?.view.round?.vorbehalte ?? [];
     if (vb.length === 0) return;
-    setBlasen((prev) => ({
-      ...prev,
-      ...Object.fromEntries(vb.map((e) => [e.seat, vorbehaltRuf(e.kind)])),
-    }));
+    const aufgeloest = Object.fromEntries(vb.map((e) => [e.seat, vorbehaltRuf(e.kind)]));
+    setBlasen((prev) => ({ ...prev, ...aufgeloest }));
+    /*
+     * Nach vier Sekunden ist die Aufloesung gehoert. Bis zum 30.11.2026 blieb
+     * sie die ganze Runde stehen; was davon zaehlt, steht danach in der
+     * Kopfzeile (Spielart, Solo von …) und am Partei-Band. Gleiche Technik wie
+     * bei den Zurufen unten: Timer an der Referenz, nicht am Aufraeumen.
+     */
+    blasenTimer.current.push(
+      window.setTimeout(() => {
+        setBlasen((prev) => {
+          const rest = { ...prev };
+          for (const [sitz, text] of Object.entries(aufgeloest)) {
+            if (rest[Number(sitz)] === text) delete rest[Number(sitz)];
+          }
+          return rest;
+        });
+      }, 4000),
+    );
   }, [vorbehaltPhase]);
   const [frozenKey, setFrozenKey] = useState<string | null>(null);
   // Nach dem Liegen gleitet der Stich zum Gewinner: kurze Sweep-Phase.
@@ -1352,7 +1367,7 @@ const OpponentSeat = memo(function OpponentSeat({
             )}
           </span>
           <span className="kt-schild-zeile">
-            <b className="kt-punkte">{score}</b>
+            <b className="kt-punkte">{tf('tisch.punkteKurz', { punkte: score })}</b>
             {party && <em className={`kt-band kt-band--${party}`}>{parteiName(party)}</em>}
             {active && deadline !== null && <TurnClock deadline={deadline} />}
           </span>

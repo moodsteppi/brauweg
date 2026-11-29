@@ -56,8 +56,11 @@
 /* ---- Spielflaeche als Container ---------------------------------------- */
 
 .kt {
-  /* Der Tisch hat Platz: Stichkarten groesser als am alten Filz. */
-  --tw: calc(clamp(50px, 15.5vw, 74px) * var(--zoom));
+  /* Der Tisch hat Platz: Hand- und Stichkarten groesser als am alten Filz.
+     Hochkant blieb unter dem Stich sonst ein Streifen leeres Tuch, waehrend
+     die Hand unten eng stand (codex-Pruefung 30.11.2026). */
+  --hw: calc(clamp(40px, 14vw, 62px) * var(--zoom));
+  --tw: calc(clamp(52px, 17vw, 80px) * var(--zoom));
 }
 .kt .doko-felt {
   container-type: size;
@@ -89,6 +92,11 @@
   margin-inline: auto;
   pointer-events: none;
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6));
+  /* Leicht nach hinten geneigt: Die Stube ist in Perspektive gemalt, ein
+     frontal stehender Tisch wirkte davor montiert. Die Neigung bleibt klein,
+     Stich und Hand liegen nicht im Tisch und bleiben unverzerrt lesbar. */
+  transform: perspective(1500px) rotateX(9deg);
+  transform-origin: 50% 100%;
 }
 .kt-filz {
   position: absolute;
@@ -123,14 +131,21 @@
 /* Requisiten in den unteren Ecken des Tuchs — klein, halb im Schatten. */
 .kt-req {
   position: absolute;
-  bottom: calc(var(--kt-rand) * 0.9);
+  bottom: calc(var(--kt-rand) * 1.25);
   width: clamp(34px, 11cqw, 66px);
   height: auto;
-  opacity: 0.94;
-  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55));
+  /* Kontaktschatten: Das Stueck steht auf dem Tuch, nicht davor. */
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55)) drop-shadow(0 7px 8px rgba(0, 0, 0, 0.45));
 }
-.kt-req--links { left: calc(var(--kt-rand) * 0.85); transform: rotate(-6deg); }
-.kt-req--rechts { right: calc(var(--kt-rand) * 0.85); transform: rotate(5deg); }
+.kt-req--links { left: calc(var(--kt-rand) * 1.2); transform: rotate(-6deg); }
+.kt-req--rechts { right: calc(var(--kt-rand) * 1.2); transform: rotate(5deg); }
+.kt-req--unter {
+  left: calc(var(--kt-rand) * 0.95);
+  bottom: calc(var(--kt-rand) * 0.9);
+  width: clamp(40px, 13cqw, 78px);
+  transform: rotate(8deg) scaleY(0.62);
+  opacity: 0.9;
+}
 
 /* ---- Wo die Mitspieler sitzen ------------------------------------------
    --x: Anteil der Tischbreite, --tief: wie viel tiefer die Aussenplaetze
@@ -302,8 +317,10 @@
   border-radius: 999px;
   font-size: 0.66rem;
   font-weight: 800;
-  color: #2a1a08;
-  background: linear-gradient(180deg, #f6dc8c, #c99a3a);
+  /* Dunkel mit heller Schrift: Gold bleibt dem vorbehalten, der dran ist. */
+  color: #f6e7c4;
+  background: linear-gradient(180deg, #4a2f17, #2a1a0b);
+  border: 1px solid rgba(226, 182, 79, 0.55);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   font-variant-numeric: tabular-nums;
 }
@@ -330,7 +347,7 @@
 .kt-schild-name {
   max-width: 100%;
   margin: -0.4rem -0.2rem 0;
-  font-size: 0.74rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: #fff4dc;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -348,11 +365,14 @@
 .kt-schild-zeile {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 0.25rem;
   margin-bottom: -0.35rem;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
 }
 .kt-punkte {
+  white-space: nowrap;
   color: #f6dc8c;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -521,8 +541,12 @@
  * wo die Karte im Stich liegt (--ox/--oy, Versatz zur Stichmitte) — sonst
  * kaemen die seitlichen Karten vom Bildschirmrand statt vom Pinguin.
  */
-.kt .doko-trick-card.at-left { --ox: calc(var(--kt-box) / -2 + var(--tw) / 2); }
-.kt .doko-trick-card.at-right { --ox: calc(var(--kt-box) / 2 - var(--tw) / 2); }
+/* Die Seitenkarten liegen etwas hoeher als die Mitte: Ihre Spieler sitzen
+   oben an den Ecken, und so beruehrt keine Karte die Ecke der unteren. */
+.kt .doko-trick-card.at-left,
+.kt .doko-trick-card.at-right { top: 40%; }
+.kt .doko-trick-card.at-left { --ox: calc(var(--kt-box) / -2 + var(--tw) / 2); --oy: calc(var(--kt-box) * -0.1); }
+.kt .doko-trick-card.at-right { --ox: calc(var(--kt-box) / 2 - var(--tw) / 2); --oy: calc(var(--kt-box) * -0.1); }
 .kt .doko-trick-card.at-top { --oy: calc(var(--kt-box) / -2 + var(--tw) * 0.726); }
 .kt .doko-trick-card.at-bottom { --oy: calc(var(--kt-box) / 2 - var(--tw) * 0.726); }
 .kt .doko-trick-card.at-top-left {
@@ -639,7 +663,17 @@
    Die Flaeche ist breit und niedrig: Pinguine duerfen hoeher sein, und die
    eigene Leiste zieht sich nicht ueber 1 280 Punkt Holz. */
 @media (orientation: landscape) {
-  .kt .doko-felt { --kt-fig: clamp(84px, 29cqh, 170px); }
+  .kt {
+    --hw: calc(clamp(56px, 9vh, 90px) * var(--zoom));
+    --tw: calc(clamp(58px, 10vh, 96px) * var(--zoom));
+    --bw: clamp(24px, 4.2vh, 36px);
+  }
+  .kt .doko-felt {
+    --kt-fig: clamp(90px, 33cqh, 190px);
+    --kt-box: min(62cqw, 48cqh, 290px);
+  }
+  .kt .kt-schild-name { font-size: 0.95rem; }
+  .kt .kt-schild-zeile { font-size: 0.8rem; }
   .kt .doko-me {
     align-self: center;
     width: min(100%, 44rem);
@@ -687,16 +721,17 @@
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6));
 }
 .kt-treppchen-platz {
+  --h: 34cqw;
   position: absolute;
-  height: 34cqw;
+  height: var(--h);
   transform: translateX(-50%);
   display: flex;
   justify-content: center;
 }
 .kt-treppchen-platz .kt-pinguin { height: 100%; }
-.kt-treppchen-platz.is-mitte { left: 49.9%; top: calc(30cqw + 40.7cqw * 0.002 - 34cqw * 0.94); }
-.kt-treppchen-platz.is-links { left: 16.9%; top: calc(30cqw + 40.7cqw * 0.179 - 34cqw * 0.94); }
-.kt-treppchen-platz.is-rechts { left: 83.1%; top: calc(30cqw + 40.7cqw * 0.349 - 34cqw * 0.94); }
+.kt-treppchen-platz.is-mitte { left: 49.9%; top: calc(30cqw + 40.7cqw * 0.002 - var(--h) * 0.94); }
+.kt-treppchen-platz.is-links { left: 16.9%; top: calc(30cqw + 40.7cqw * 0.179 - var(--h) * 0.94); }
+.kt-treppchen-platz.is-rechts { left: 83.1%; top: calc(30cqw + 40.7cqw * 0.349 - var(--h) * 0.94); }
 .kt-treppchen-platz.is-mitte .kt-pinguin {
   filter: drop-shadow(0 0 10px rgba(255, 214, 110, 0.85));
 }
@@ -709,4 +744,15 @@
     width: min(42vw, 34rem, 78dvh);
     margin-bottom: 0;
   }
+}
+
+/* Gleichstand: zwei Pinguine teilen sich ein Podest, leicht versetzt. */
+.kt-treppchen-platz.is-geteilt-a { margin-left: -9cqw; }
+.kt-treppchen-platz.is-geteilt-b { margin-left: 9cqw; }
+.kt-treppchen-platz.is-geteilt-a,
+.kt-treppchen-platz.is-geteilt-b { --h: 29cqw; }
+.kt.doko--end .doko-end-card .muted,
+.kt.doko--end .doko-fineprint { color: #ead9b4; }
+@media (orientation: landscape) {
+  .kt.doko--end .doko-end-card { max-width: 26rem; font-size: 1.06rem; }
 }
