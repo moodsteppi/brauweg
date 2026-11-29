@@ -482,7 +482,7 @@ function kamera(cam: PerspectiveCamera, seiten: number, phase: Phase, bx: number
     case 'anlauf':
     case 'fertig':
       // Schräg hinter dem Werfer, über der Kugel: Der Pinguin steht links unten im Bild.
-      kamZiel.set(zx * 0.6 + 0.3, hoch ? 1.62 : 1.35, hoch ? 4.35 : 3.9);
+      kamZiel.set(zx * 0.6 + 0.3, hoch ? 1.62 : 1.6, hoch ? 4.35 : 4.9);
       kamBlick.set(zx * 0.25, 0.0, hoch ? -9.5 : -11.5);
       if (phase === 'anlauf') rate = 2.2;
       break;
@@ -495,14 +495,15 @@ function kamera(cam: PerspectiveCamera, seiten: number, phase: Phase, bx: number
     }
     case 'einschlag':
     case 'nachlauf':
-      kamZiel.set(0.75, 0.42, -15.3);
-      kamBlick.set(0, 0.13, -18.75);
+      // Hochkant von etwas oben: Sonst füllt das Wandbild über dem Bett das halbe Bild.
+      kamZiel.set(0.7, hoch ? 0.95 : 0.42, hoch ? -15.0 : -15.3);
+      kamBlick.set(0, hoch ? 0.0 : 0.13, -18.7);
       rate = 3.5;
       break;
     case 'staunen':
     case 'abraeumen':
-      kamZiel.set(-0.35, 0.55, -15.6);
-      kamBlick.set(0, 0.14, -18.75);
+      kamZiel.set(-0.35, hoch ? 1.0 : 0.55, hoch ? -15.2 : -15.6);
+      kamBlick.set(0, hoch ? 0.0 : 0.14, -18.75);
       rate = 1.6;
       break;
   }

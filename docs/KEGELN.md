@@ -1,0 +1,174 @@
+# Pinguin-Kegeln
+
+Stand: 30.11.2026. Bowling in 3D, bei dem die Kegel Pinguine sind. Drei
+Spielweisen mit denselben Regeln und derselben Physik:
+
+1. **An einem Gerät**: allein, gegen Bots oder mit Freunden, die sich das Handy
+   weiterreichen (`minispiele/kegeln/Lokal.tsx`).
+2. **Online reihum** über Quick-Play, Freundestisch (Tischcode) oder die
+   Gruppe auf der Startseite (`screens/Kegeln.tsx`, Spielmodul `game-kegeln`).
+3. **BroRemote**: Der Fernseher zeigt die Halle, alle werfen mit dem Handy
+   (`broremote/kegeln/`).
+
+Freigegeben nur auf staging. Die Produktion hat `UMFANG` gesetzt, und dort
+steht `kegeln` nicht. Damit fehlt es in `/api/games`, in der Gruppenwahl
+(`imUmfang('kegeln')` in `StartGruppe.tsx`) und in der BroRemote-Auswahl
+(`useKegelnFrei` in `broremote/spiele.ts`). Für die Freigabe genügt es, `kegeln`
+in `UMFANG` aufzunehmen. In der App steht es in `FREIGABE` auf „Bald“, weil
+WebGL und WebAssembly am echten iPhone noch nicht abgenommen sind.
+
+## Aufbau
+
+| Teil | Ort | Wozu |
+| --- | --- | --- |
+| Wertung | `packages/game-kegeln/src/wertung.ts` | 10 oder 5 Durchgänge, Strike/Spare, Zusatzwürfe im letzten, `maximal` |
+| Bahn | `game-kegeln/src/bahn.ts` | Maße (echte Bowlingmaße), Kegelplätze, Kegelumriss, Wurfeingabe, Bahnvorschau `ballBahn` |
+| Physik | `game-kegeln/src/physik.ts` | Rapier 0.12 als WebAssembly, `Wurf` in Häppchen, `wurfRechnen` am Stück |
+| Partie | `game-kegeln/src/partie.ts` | reihum für 1–8, Durchgang je Spieler, wer geht wird übersprungen, Rangliste |
+| Bot | `game-kegeln/src/bot.ts` | zielt mit `ballBahn` auf die Tasche bzw. die stehenden Kegel, Streuung je Stufe |
+| Modul | `game-kegeln/src/adapter.ts` | `GameModule` für den Server, lädt die Physik per Top-Level-await |
+| Bühne | `client/src/minispiele/kegeln/Buehne.tsx`, `szene.ts`, `abspiel.ts` | Halle, Kamera, Abspielen mit Anlauf, Zeitlupe, Abräumen |
+| Geste | `minispiele/kegeln/Zielen.tsx` | Schleuder (ziehen und loslassen), Drall-Regler, Startpunkt |
+| Klang | `minispiele/kegeln/ton.ts` | gerechnet per WebAudio, folgt dem Sound-Regler |
+
+Der Client importiert nur Unterpfade (`@brauweg/game-kegeln/wertung`,
+`/partie`, `/bahn`, `/bot`, `/physik`). Der Einstieg `@brauweg/game-kegeln`
+lädt Rapier mit Top-Level-await und gehört dem Server. Die Aliase stehen in
+`vite.config.ts`, `vitest.config.ts` und `tsconfig.json` (`paths`). Weil der
+Client die Sicht direkt aus `partie.ts` typisiert, gibt es keine zweite
+Beschreibung in `protocol.ts` und keinen Vertrag unter `src/vertrag/`: Ein
+umbenanntes Feld bricht das Übersetzen sofort.
+
+## Physik und Gleichlauf
+
+- **Rapier läuft als WebAssembly und rechnet auf jedem Gerät bitgleich**, wenn
+  dieselbe Welt in derselben Reihenfolge entsteht (Node am Server, Safari,
+  Chrome). Die Welt wird je Wurf frisch gebaut und danach freigegeben.
+- Die **Eingabe besteht aus ganzen Zahlen** (Startpunkt in mm, Richtung als
+  Steigung in 1/10 000, Kraft 0–1000, Drall ±1000). Startwerte entstehen nur
+  mit + − × ÷ und √, nie mit sin/cos.
+- **Drall** ist kein Reibungseffekt, sondern eine seitliche Beschleunigung, die
+  auf dem trockenen hinteren Teil der Bahn einsetzt (`haken` in `bahn.ts`).
+  Die Kugel hat Reibung 0 mit Regel „Minimum“ und ist drehfest. Dadurch läuft
+  `ballBahn` (Vorschau, Bots) bis zu den Kegeln genau wie die Physik
+  (geprüft in `partie.test.ts`). Gedreht wird die Kugel nur in der Anzeige.
+- **Kegel** sind konvexe Hüllen des gemessenen Pinguin-Umrisses (`KEGEL_UMRISS`,
+  gemessen am codex-Konzept, auf 12,1 cm Bauch gestaucht), 1,53 kg. Ein Kegel
+  zählt als gefallen, wenn er mehr als ~30° kippt oder das Bett verlässt.
+- **Nach dem ersten Wurf** werden die stehen gebliebenen Kegel wieder auf
+  ihre Plätze gestellt (der Aufsteller hebt sie an). Deshalb genügt eine
+  Bitmaske als Zustand, und jeder Wurf startet aus bekannten Plätzen.
+- Abstimmung (`ABSTIMMUNG` in `physik.ts`): Gerade mitten drauf lässt oft
+  einen Split, die Tasche (≈ 6 cm neben Kegel 1, mit Haken) bringt Strikes.
+  Messraster: `node packages/client/art/kegeln/raster.mjs` nach dem Bauen.
+
+**Online rechnet der Server jeden Wurf nach.** Das Gerät schickt nur
+`{ art: 'wurf', eingabe }`, `act` zählt mit `wurfRechnen`. Bot-Würfe (Bot-Sitz
+oder Vertretung nach der Zugzeit von 90 s) rechnet nur der Server. Der
+Werfende sieht seinen Wurf sofort. Alle anderen spielen ihn aus dem
+Protokoll nach, und dabei gewinnt das Serverergebnis (`erzwungen`): Weicht es
+ab, kippt ein Kegel im Staunen noch um oder wird beim Abräumen aufgestellt.
+`vomGeraet` streicht ein mitgeschicktes `bot: true`.
+
+Das Protokoll ist append-only (`viewCursor`) und wird im Client **je
+Nachricht** im `beiSicht`-Rückruf zusammengesetzt, nicht beim Zeichnen.
+Kommen sonst zwei Nachrichten zwischen zwei Renderläufen, fehlt ein Wurf.
+Während nachgespielt wird, zeigt der Kopf den Stand vor dem Wurf.
+
+**Kein Spiel ohne gleichzeitiges Online-Sein.** Die Plattform kennt keinen
+Briefmodus (Golf übrigens auch nicht, es ist live). Wer weg ist, wird nach 90 s
+Zug für Zug vom Bot vertreten. Sind alle Menschen 5 min weg, schließt der
+Tisch (Plattformregel `absenceMs`).
+
+## Abspielen und Bühne
+
+`abspiel.ts` ist die reine Zeitrechnung: Anlauf 1,05 s, die Kugel rollt in
+Echtzeit, rund um die Ankunft Zeitlupe 0,3, danach Nachlauf 1,6-fach,
+Staunen 1,5 s, Abräumen 1,7 s. Die Bühne rechnet den Wurf in Häppchen von
+höchstens 5 ms je Bild voraus. Am Handy gibt es beim Loslassen also keinen
+Ruck, und der Rest steht lange vor dem Einschlag fest. Tippen spult mit 2,6-fach vor.
+
+- Halle (`szene.ts`): fünf Bahnen, Neon zwischen den Bahnen, Anzeigetafel
+  (Leinwand), Blende mit dem codex-Wandbild **vor** dem Kegelbett (verdeckt den
+  Aufsteller), Lichtkegel als additive Kegel, Tribünen mit Publikum.
+- Werfer: der Golf-Pinguin (`/golf/neu/modelle/golf-pinguin.glb`) mit
+  Clips `stand`/`lauf`; der Armschwung wird nach dem Mischer um die Querachse
+  der Welt gedreht (Muster aus `GolfPinguin.tsx`).
+- Publikum: Golf-Zuschauer, mit Blender auf 1 320 Dreiecke verkleinert
+  (`/kegeln/zuschauer-klein.glb`, `art/kegeln/zuschauer_klein.py`), als
+  ein Instanzennetz. Sie springen beim Strike und lassen bei Pech den Kopf hängen.
+- Leistung (Dev-Server, `window.__kegelnGl.info.render`): ~100 Zeichenaufrufe,
+  ~124 000 Dreiecke je Bild. Vorher waren es 397 000 mit dem Golf-Zuschauer.
+  Schatten sind weiche Scheiben statt Schattenkarten.
+- Instanzennetze, deren Instanzen wandern (Vorschau, Funken, Publikum),
+  brauchen `frustumCulled = false`. Sonst schneidet three sie nach der ersten
+  Hülle weg, und die Vorschau blieb anfangs unsichtbar.
+
+## BroRemote
+
+Am Raumkern (`broremote-kern`) nur die Registrierung, kein Umbau:
+
+- `Spiel` um `'kegeln'`, `Layout` um `'kegeln'`, Spielwahl nimmt `kegeln`.
+- Aktionen `kegelziel` (Vorschau auf dem Fernseher, Handy schickt höchstens
+  10 je Sekunde) und `kegelwurf` (mit Wurfnummer `zug`). Beide gelten nur im
+  Layout `kegeln`, Ganzzahlen in den Grenzen von `bahn.ts`.
+- Privater Block `kegel` (`KegelPrivat`): Phase, wer dran ist, Wurfnummer,
+  stehende Kegel, Durchgang, Punkte, Platz. Wird wie `arti` Feld für Feld
+  geprüft und kopiert.
+
+Der Gastgeber (`KegelArena.tsx`) führt die Partie und prüft, ob der Absender
+dran ist und die Wurfnummer stimmt. Fehlt der Bro am Zug 20 s, wirft ein Bot
+für ihn. Die Länge (5/10) wählt der Gastgeber in den Rundeneinstellungen.
+Sie bleibt auf dem Gastgeber und steht nicht im Raumkern. „Solo Play“ öffnet
+das Spiel an einem Gerät.
+
+## Grafik
+
+| Datei | Herkunft | Größe |
+| --- | --- | --- |
+| `public/kegeln/kegel.webp` | Rundum-Textur, gerechnet aus dem codex-Konzept `art/kegeln/modelle/konzept/kegel-pinguin.png` (`art/kegeln/kegel_textur.py`) | 15 kB |
+| `public/kegeln/wand.webp` | codex, Blende über dem Kegelbett (`art/kegeln/bilder/wand.prompt.txt`) | 84 kB |
+| `public/hub/banner-kegeln.webp` | codex, Kachel und Titel (`bilder/titel.prompt.txt`) | 104 kB |
+| `public/kegeln/zuschauer-klein.glb` | Golf-Zuschauer (TripoSG), verkleinert | 157 kB |
+
+**Warum der Kegel kein TripoSG-Modell ist:** Der Lauf für `kegel-pinguin`
+(`art/kegeln/modelle/mit-sperre.sh`, mit GPU-Sperre) lief am 29.11.2026 nachts,
+und während der Diffusion stürzte der PC mit einem Bluescreen ab (später ein
+zweiter, 0xEF, Verdacht: Lastspitze der Grafikkarte, RTX 3070 seitdem auf
+150 W begrenzt). Der Kegel ist rotationssymmetrisch. Ein Drehkörper mit dem
+gemessenen Umriss und der Rundum-Textur sieht aus wie das Konzept, passt
+genau zur Physik-Hülle und kostet nur ~2 600 Dreiecke. Werfer und Publikum
+stammen aus der TripoSG-Strecke von Golf.
+
+Originale liegen gitignored unter `packages/client/art/kegeln/`. Ins Archiv
+`moodsteppi/brauweg-art` sind sie noch nicht übertragen.
+
+## Prüfen
+
+```bash
+cd packages/game-kegeln && npx tsc -p . && node --test "dist/test/**/*.test.js"
+cd packages/broremote-kern && npx tsc -p . && node --test dist/test/raum.test.js
+cd packages/client && npx vitest run src/minispiele/kegeln src/screens/SpieleNeu
+```
+
+Ohne Server: `/probe/kegeln?fall=menue|spiel|bots|kurz` (nur Dev-Server).
+BroRemote mit zwei Tabs: `/broremote?spiel=kegeln`, Lobby eröffnen,
+Einladungslink im zweiten Tab öffnen.
+
+## Offen
+
+- Abnahme am echten iPhone: fps, Wärme, Ton (WebAudio braucht eine erste Geste).
+- App: in `FREIGABE` auf „Bald“, Deep-Link `?spiel=kegeln` ist in `Huelle.swift`
+  ergänzt und braucht einen neuen nativen Build.
+- Bock: `BOCK_FORMAT` hat `aus`, bis ein Abend mit echten Spielern gezeigt hat,
+  wie lange fünf Durchgänge dauern.
+- Bestleistung allein liegt nur im `localStorage` (`brauweg.kegeln.best`), nicht am Konto.
+- Kein Briefmodus (siehe oben). Die Plattform müsste lange Zugzeiten ohne Bot-Vertretung kennen.
+
+## TAFEL
+
+- Neues Spielmodul `game-kegeln`: Physik Rapier/WASM bitgleich, Server rechnet
+  jeden Wurf nach (anders als Golf, das nur die Schlagliste hält).
+- BroRemote trägt ein drittes Spiel `kegeln` (Raumkern: Layout, zwei Aktionen,
+  privater Block `kegel`).
+- Freigabe: `FREIGABE` web spielbar / app bald, Produktion über `UMFANG`.
