@@ -4,7 +4,8 @@
  * Hinter fahrenden Schiffen bleibt ein Kielwasser aus Schaumflecken, die
  * auseinanderlaufen und verblassen; vorn schiebt sich eine Bugwelle.
  *
- * Echte Modelle: `/brosiedler/modelle/schiff-<art>.glb` (Bug +X, Wasserlinie y = 0).
+ * Echte Modelle: `/brosiedler/modelle/<art>.glb` (Bug +X, Wasserlinie y = 0) — so liefert die
+ * Grafikstrecke sie; der frühere Name `schiff-<art>.glb` wurde nie geladen.
  */
 
 import * as THREE from 'three';
@@ -130,7 +131,7 @@ export class Schiffe implements Teil {
       const eintrag = { ersatz: t, glb: null as Instanzen[] | null, nErsatz: 0, nGlb: 0 };
       this.toepfe.set(art, eintrag);
       this.lader.load(
-        `/brosiedler/modelle/schiff-${art}.glb`,
+        `/brosiedler/modelle/${art}.glb`,
         (gltf) => {
           if (this.entsorgt) {
             entsorgeSzene(gltf.scene);

@@ -142,7 +142,7 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
   // herunter, hinauf erst nach langer guter Strecke (Hysterese). Vorher endete die Messung nach dem
   // ersten guten Fenster, und spätere Einbrüche (Regen, volle Stadt, warmes Handy) blieben stehen.
   const autoStufeRef = useRef<Qualitaet>('hoch');
-  const neueAutoMessung = () => ({ anlauf: 0, bilder: 0, zeit: 0, gute: 0, rueckfaelle: 0, hochgestuft: false });
+  const neueAutoMessung = () => ({ anlauf: 0, bilder: 0, zeit: 0, lang: 0, gute: 0, rueckfaelle: 0, hochgestuft: false });
   const autoMessung = useRef(neueAutoMessung());
   const meldeBild = useCallback(
     (dt: number) => {
@@ -158,10 +158,26 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       // Hänger zählen mit — gerade sie sieht man. Gedeckelt nur gegen Debugger-Pausen.
       a.bilder++;
       a.zeit += Math.min(dt, 2);
+      if (dt > 0.25) a.lang++;
       if (a.zeit < 3) return;
       const fps = a.bilder / a.zeit;
+      const lang = a.lang;
+      const bilder = a.bilder;
       a.bilder = 0;
       a.zeit = 0;
+      a.lang = 0;
+      // Gedrosselt statt langsam: Eine versteckte Vorschau oder ein Fenster ohne Fokus bekommt
+      // requestAnimationFrame nur noch selten, obwohl `visibilityState` „visible“ meldet. So fiel
+      // die Stufe beim Anspielen in der versteckten Vorschau auf „niedrig“, und es standen nur noch
+      // Ersatzhäuser da. Langsame Fenster ohne Fokus und Fenster, in denen ein Drittel der Bilder
+      // über 250 ms lag, regeln darum nicht herunter (echte Hänger dieser Länge kommen in Serie
+      // nur bei gedrosseltem Takt vor). Hinaufregeln bleibt erlaubt.
+      const ohneFokus = typeof document !== 'undefined' && typeof document.hasFocus === 'function' && !document.hasFocus();
+      const gedrosselt = lang * 3 >= bilder || (ohneFokus && fps < 46);
+      if (gedrosselt) {
+        a.gute = 0;
+        return;
+      }
       // Messzustand hier ändern, nicht im State-Updater: Der muss rein bleiben (StrictMode ruft ihn doppelt).
       const s = autoStufeRef.current;
       let neu = s;
@@ -697,6 +713,7 @@ function Szene({
         licht: [Math.round(s.intensity * 100) / 100, Math.round(t.himmel.hemi.intensity * 100) / 100],
         kamera: [kamera.position.x, kamera.position.y, kamera.position.z].map((v) => Math.round(v * 10) / 10),
         blick: { ...fuehrung.current.glatt },
+        stufen: t.gebaeude.stufenZahlen(),
         objekte: t.alle.map((x) => {
           let n = 0;
           let d = 0;
