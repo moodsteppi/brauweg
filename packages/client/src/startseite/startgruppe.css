@@ -2014,22 +2014,6 @@
   height: 26px;
   object-fit: contain;
 }
-:is(.sg, .gg) .sg-code-reihe {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-:is(.sg, .gg) .sg-code-reihe > .sg-holz {
-  flex: none;
-  height: 48px;
-  padding: 0 6px;
-  white-space: nowrap;
-}
-:is(.sg, .gg) .sg-code-reihe .sg-code-eingabe {
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-}
 
 /* =================== Spielen-Knopf nach Entwurf C (29.11.2026) ===================
    Der Modus steckt im Knopf: ein rundes Spielbild im Goldring ragt links über den
@@ -2101,4 +2085,17 @@
   /* Neben Medaillon und Wechselknopf bleibt weniger Breite — „Bereit melden“ muss trotzdem in eine Zeile. */
   font-size: clamp(20px, 6.2vw, 28px);
   white-space: nowrap;
+}
+:is(.sg, .gg) .sg-banner .sg-banner-knoepfe {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+:is(.sg, .gg) .sg-banner .sg-banner-knoepfe button {
+  min-width: 84px;
+}
+:is(.sg, .gg) .sg-seite .sg-code-eingabe {
+  align-items: center;
 }

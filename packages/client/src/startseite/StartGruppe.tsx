@@ -1128,39 +1128,43 @@ function EinladenBlatt({
           {/* Wer (noch) kein Freund ist, kommt über Link oder Code in die Gruppe —
               das ersetzt den alten Tisch-Code (Robin: „nicht alle, mit denen ich
               spielen will, sind gleich Freunde“). */}
-          <button type="button" className="sg-banner" onClick={() => onTeilen(false)}>
+          {/* Ein Banner mit beiden Wegen (Link und Code) und darunter das Code-Feld in voller Breite —
+              drei Dinge in einer Zeile schnitten „Code eingeben“ ab (Robin auf staging, 29.11.2026). */}
+          <div className="sg-banner">
             <span>
               <strong>Link teilen</strong>
               <small>Wer ihn öffnet, ist dabei, auch ohne Freundschaft</small>
             </span>
-            <b className="sg-gold sg-klein">Teilen</b>
-          </button>
-          <div className="sg-code-reihe">
-            <button type="button" className="sg-holz" onClick={() => onTeilen(true)}>
-              {code ? `Code ${code}` : 'Code zeigen'}
-            </button>
-            <form
-              className="sg-code-eingabe"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
-              }}
-            >
-              <label className="sg-suchfeld sg-code-feld">
-                <input
-                  placeholder="Code eingeben"
-                  aria-label="Code eingeben"
-                  value={codeEingabe}
-                  maxLength={8}
-                  autoCapitalize="characters"
-                  onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
-                />
-              </label>
-              <button type="submit" className="sg-gold sg-klein" disabled={codeEingabe.trim().length < 3}>
-                Beitreten
+            <span className="sg-banner-knoepfe">
+              <button type="button" className="sg-gold sg-klein" onClick={() => onTeilen(false)}>
+                Teilen
               </button>
-            </form>
+              <button type="button" className="sg-holz sg-klein" onClick={() => onTeilen(true)}>
+                {code ? `Code ${code}` : 'Code'}
+              </button>
+            </span>
           </div>
+          <form
+            className="sg-code-eingabe"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
+            }}
+          >
+            <label className="sg-suchfeld sg-code-feld">
+              <input
+                placeholder="Code von jemand anderem"
+                aria-label="Code eingeben"
+                value={codeEingabe}
+                maxLength={8}
+                autoCapitalize="characters"
+                onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+              />
+            </label>
+            <button type="submit" className="sg-gold sg-klein" disabled={codeEingabe.trim().length < 3}>
+              Beitreten
+            </button>
+          </form>
           <label className="sg-suchfeld">
             <Lupe />
             <input placeholder="Name suchen" aria-label="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
