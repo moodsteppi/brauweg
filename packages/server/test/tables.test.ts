@@ -57,6 +57,7 @@ test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen
       'brocooked',
       'brochess',
       'brobluff',
+      'kegeln',
       'dreckbro',
       'wuerfelglanz',
     ],

@@ -63,6 +63,7 @@ export default {
   // Auftraggeber (04.11.2026) und loest die Vorschau „Drecksau“ ab.
   'game.wuerfelglanz': 'Würfelglanz',
   'game.brobluff': 'Bro Bluff',
+  'game.kegeln': 'Pinguin-Kegeln',
   'game.dreckbro': 'DreckBro',
   // Mehrkampf ueber mehrere Spiele. Kein Spielmodul, sondern ein Modus -
   // deshalb steht er nicht in der Registrierung. Seit dem 28.11.2026

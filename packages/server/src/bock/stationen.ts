@@ -62,6 +62,7 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   golf: { runden: () => 2 },
   dreckbro: {},
   brobluff: {},
+  kegeln: { aus: 'Neu seit dem 30.11.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
   mememory: {},
   feldherr: { aus: 'Der Bot gibt nur auf — ein Bock-Tisch mit Bot waere ein geschenkter Sieg.' },
   brochess: { aus: 'Nur zu zweit.' },

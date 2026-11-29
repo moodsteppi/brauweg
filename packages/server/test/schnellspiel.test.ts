@@ -201,7 +201,7 @@ test('Kandidaten folgen dem Umfang', async (t) => {
  * Die neue Suchgroesse vier (`suchSitze`) steht hier mit drin.
  */
 const VIER: readonly string[] = [
-  'doppelkopf', 'wizard', 'cambio', 'easypoker', 'golf', 'partykiste', 'dreckbro', 'wuerfelglanz', 'tafelrunde',
+  'doppelkopf', 'wizard', 'cambio', 'easypoker', 'golf', 'partykiste', 'dreckbro', 'wuerfelglanz', 'tafelrunde', 'kegeln',
 ];
 
 const alleKandidaten = [

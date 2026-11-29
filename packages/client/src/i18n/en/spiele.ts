@@ -34,6 +34,7 @@ export default {
   // Auftraggeber (04.11.2026) und loest die Vorschau „Drecksau“ ab.
   'game.wuerfelglanz': 'Würfelglanz',
   'game.brobluff': 'Bro Bluff',
+  'game.kegeln': 'Penguin Bowling',
   'game.dreckbro': 'DreckBro',
   'modus.mehrkampf': 'BroweG-Bock',
   'modus.prosubway': 'Pro-Subway',

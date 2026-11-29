@@ -70,6 +70,8 @@ alias['@brauweg/broremote-kern'] = fileURLToPath(new URL('../broremote-kern/src/
 alias['@brauweg/building-kern'] = fileURLToPath(new URL('../building-kern/src/index.ts', import.meta.url));
 alias['@brauweg/manufaktur-kern'] = fileURLToPath(new URL('../manufaktur-kern/src/index.ts', import.meta.url));
 // Flying Bro ebenso (Level und Sternregel, vite.config.ts).
+// Pinguin-Kegeln nur ueber Unterpfade (vite.config.ts).
+alias['@brauweg/game-kegeln'] = fileURLToPath(new URL('../game-kegeln/src', import.meta.url));
 alias['@brauweg/flyingbro-kern'] = fileURLToPath(new URL('../flyingbro-kern/src/index.ts', import.meta.url));
 
 export default defineConfig({
