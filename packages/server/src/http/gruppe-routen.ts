@@ -66,7 +66,7 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
    * dem Pinguin, der Skin bestimmt den Pinguin. Eine Abfrage für beides: Der
    * Abruf läuft im 2-Sekunden-Takt.
    */
-  const konto = async (request: FastifyRequest): Promise<{ id: string; name: string; skin: string | null }> => {
+  const konto = async (request: FastifyRequest): Promise<{ id: string; name: string }> => {
     // Den Umfang prüft schon der Haken in app.ts (FUNKTION_ZU_ROUTE, `startseite-gruppe`).
     const id = await deps.requireAccount(request);
     const [zeile] = await deps.db
@@ -74,14 +74,15 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
       .from(s.account)
       .leftJoin(s.accountAvatar, and(eq(s.accountAvatar.accountId, s.account.id), eq(s.accountAvatar.slot, 'skin')))
       .where(eq(s.account.id, id));
-    return { id, name: zeile?.name ?? 'Spieler', skin: zeile?.skin ?? null };
+    dienst.merkeSkin(id, zeile?.skin ?? null);
+    return { id, name: zeile?.name ?? 'Spieler' };
   };
   const lesen = { config: { rateLimit: deps.limitAllgemein } };
   const schreiben = { config: { rateLimit: deps.limitSchreiben } };
 
   app.get('/api/gruppe', lesen, async (request, reply) => {
     const k = await konto(request);
-    return reply.send(await dienst.abruf(k.id, k.name, k.skin));
+    return reply.send(await dienst.abruf(k.id, k.name));
   });
 
   app.post('/api/gruppe/einladen/:id', schreiben, async (request, reply) => {

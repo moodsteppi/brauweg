@@ -60,13 +60,6 @@ interface Mitglied {
   bereit: boolean;
   /** Das letzte Emote mit laufender Nummer — der Client spielt jede neue Nummer einmal ab. */
   emote: { art: Emote; nr: number } | null;
-  /**
-   * Der getragene Skin (`skin-<figur>`, Platz `skin` im Kosmetik-Katalog) oder
-   * null für den Start-Pinguin. Jeder bringt ihn mit seinem eigenen Abruf mit —
-   * so kostet die Bühne keine Abfrage je Mitglied und Takt, und ein frisch
-   * gekaufter Skin steht nach höchstens einem Takt bei allen auf der Bühne.
-   */
-  skin: string | null;
 }
 
 interface Tisch {
@@ -150,6 +143,14 @@ export class GruppenDienst {
   private readonly gruppen = new Map<string, Gruppe>();
   private readonly gruppeVon = new Map<string, string>();
   private readonly lebenszeichen = new Map<string, number>();
+  /**
+   * Der getragene Skin je Konto (`skin-<figur>`, Platz `skin` im Kosmetik-Katalog),
+   * null für den Start-Pinguin. Jeder bringt ihn mit jeder eigenen Anfrage mit
+   * (`merkeSkin`, gruppe-routen.ts) — so kostet die Bühne keine Abfrage je
+   * Mitglied und Takt, steht schon beim Beitreten richtig da, und ein frisch
+   * gekaufter Skin ist nach höchstens einem Takt bei allen zu sehen.
+   */
+  private readonly skins = new Map<string, string | null>();
   private einladungen: Einladung[] = [];
   private readonly jetzt: () => number;
   private readonly vermittlung: Vermittlung | undefined;
@@ -164,15 +165,12 @@ export class GruppenDienst {
   }
 
   /** Stand für die Startseite — zugleich Lebenszeichen. */
-  async abruf(kontoId: string, name: string, skin?: string | null): Promise<Abruf> {
+  async abruf(kontoId: string, name: string): Promise<Abruf> {
     this.lebt(kontoId);
     this.aufraeumen();
     const gruppe = this.gruppeVonKonto(kontoId);
     const mitglied = gruppe?.mitglieder.find((m) => m.kontoId === kontoId);
-    if (mitglied) {
-      mitglied.name = name;
-      if (skin !== undefined) mitglied.skin = skin;
-    }
+    if (mitglied) mitglied.name = name;
     if (gruppe?.suche) await this.sucheWeiter(gruppe, kontoId);
 
     const listen = await listFriendships(this.db, kontoId);
@@ -436,6 +434,11 @@ export class GruppenDienst {
   // -------------------------------------------------------------------------
 
   /** Jede Handlung zählt als Lebenszeichen — sonst fiele, wer gerade per Code eine Gruppe aufmacht, beim nächsten Aufräumen sofort wieder heraus. */
+  /** Den getragenen Skin eines Kontos merken — die Route ruft das bei jeder Anfrage. */
+  merkeSkin(kontoId: string, skin: string | null): void {
+    this.skins.set(kontoId, skin);
+  }
+
   private lebt(kontoId: string): void {
     this.lebenszeichen.set(kontoId, this.jetzt());
   }
@@ -462,7 +465,7 @@ export class GruppenDienst {
       id: randomUUID(),
       code: this.freierCode(),
       fuehrt: kontoId,
-      mitglieder: [{ kontoId, name, bereit: true, emote: null, skin: null }],
+      mitglieder: [{ kontoId, name, bereit: true, emote: null }],
       modus: { spiel: 'golf' as GameId, art: null, config: undefined },
       tisch: null,
       zaehler: 0,
@@ -479,7 +482,7 @@ export class GruppenDienst {
     if (gruppe.mitglieder.length >= GRUPPE_MAX) throw conflict('gruppeVoll');
     const alte = this.gruppeVonKonto(kontoId);
     if (alte) this.entferne(alte, kontoId);
-    gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null, skin: null });
+    gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null });
     this.gruppeVon.set(kontoId, gruppe.id);
     this.lebt(kontoId);
   }
@@ -525,7 +528,10 @@ export class GruppenDienst {
     }
     // Lebenszeichen von Konten ohne Gruppe, die längst still sind, behält niemand.
     for (const [kontoId, zuletzt] of this.lebenszeichen) {
-      if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) this.lebenszeichen.delete(kontoId);
+      if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) {
+        this.lebenszeichen.delete(kontoId);
+        this.skins.delete(kontoId);
+      }
     }
   }
 
@@ -550,7 +556,7 @@ export class GruppenDienst {
         bereit: m.bereit,
         online: this.online(m.kontoId),
         emote: m.emote,
-        skin: m.skin,
+        skin: this.skins.get(m.kontoId) ?? null,
       })),
       modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,

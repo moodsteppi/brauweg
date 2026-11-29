@@ -223,8 +223,7 @@ test('jedes Mitglied bringt seinen getragenen Skin mit — ohne Skin der Start-P
   await a.ctx.db.insert(schema.accountAvatar).values({ accountId: a.cara.id, slot: 'skin', itemId: 'skin-mia' });
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   assert.equal((await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
-  // Caras eigener Abruf bringt ihren Skin mit; Anna sieht ihn beim nächsten Takt.
-  await a.rufe(a.cara, 'GET', '/api/gruppe');
+  // Schon das Beitreten bringt Caras Skin mit — nicht erst ihr nächster Abruf.
   const beiAnna = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
   assert.deepEqual(
     beiAnna.gruppe?.mitglieder.map((m) => [m.name, m.skin]),
