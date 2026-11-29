@@ -147,6 +147,7 @@ const SOLO: Readonly<Record<string, { name: () => string; bild: string; stil?: R
   kartenmanufaktur: { name: () => 'Kartenmanufaktur', bild: '/manufaktur/werkstatt-hero.webp' },
   flyingbro: { name: () => 'Flying Bro', bild: '/flyingbro/bro-pelle-flug.webp', stil: { backgroundSize: 'contain', backgroundRepeat: 'no-repeat' } },
   browort: { name: () => 'Browort', bild: '/hub/browort-icon.webp' },
+  brosiedler: { name: () => 'Brosiedler', bild: '/brosiedler/titel.webp' },
 };
 
 /** Das kleine Herz an einer Favoriten-Kachel; der Name steht für das Vorlesen dabei. */
@@ -341,7 +342,11 @@ export function SpieleNeu({
   // dort erst mit der Hüllen-Aufgabe.
   const mitFlyingbro = imUmfang('flyingbro') && !inApp;
   const mitProSubway = imUmfang('prosubway');
-  const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || (!inApp && mitProSubway);
+  // Brosiedler hat keine Route im Server, also auch keinen Eintrag in dessen
+  // FUNKTIONEN: Ohne `UMFANG` (staging) ist es da, mit der Release-Liste der
+  // Produktion fehlt es, bis es dort ausdrücklich freigegeben wird.
+  const mitBrosiedler = imUmfang('brosiedler');
+  const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
   const chips = [...chipsFuer(spielbar.map((g) => g.id), inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
   const mitAbstimmung = imUmfang('abstimmung');
@@ -388,7 +393,8 @@ export function SpieleNeu({
       (id === 'prosubway' && !inApp && mitProSubway) ||
       (id === 'kartenmanufaktur' && mitManufaktur) ||
       (id === 'flyingbro' && mitFlyingbro) ||
-      (id === 'browort' && mitBrowort);
+      (id === 'browort' && mitBrowort) ||
+      (id === 'brosiedler' && mitBrosiedler);
     if (solo && soloHier) {
       return (
         <button type="button" className="hb-sk" key={id} onClick={() => onSolo(id)}>
@@ -561,6 +567,7 @@ export function SpieleNeu({
           {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>Solo</small></button>}
           {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>Solo</small></button>}
           {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>Solo</small></button>}
+          {mitBrosiedler && <button className="hb-sk" data-solo="brosiedler" onClick={() => onSolo('brosiedler')}><span className="hb-sk-bild" style={{backgroundImage:'url(/brosiedler/titel.webp)'}}/><strong>Brosiedler</strong><small>Solo</small></button>}
         </div></section>}
 
         {/* Der Bock ist seit dem 28.11.2026 spielbar — dann auf Webseite UND in
