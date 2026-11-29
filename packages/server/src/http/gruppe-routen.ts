@@ -26,10 +26,13 @@ import type { GameId } from '@brauweg/game-api';
 
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
+import { entitlementsFor } from '../entitlements.js';
+import { forbidden } from '../errors.js';
 import { registry } from '../games/registry.js';
 import { EMOTES, GruppenDienst } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
+import { darfBenutzen } from '../tischware.js';
 import type { Umfang } from '../umfang.js';
 
 type Grenze = { max: number; timeWindow: string };
@@ -130,6 +133,10 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   app.post('/api/gruppe/emote', schreiben, async (request, reply) => {
     const k = await konto(request);
     const { emote } = z.object({ emote: z.enum(EMOTES as unknown as [string, ...string[]]) }).parse(request.body);
+    // Gekaufte Emotes (Katalog `lobbyemote`) nur, wenn man sie besitzt — sonst
+    // tanzte jeder den Schneeball über einen selbst gebauten Aufruf.
+    const [rechte] = await deps.db.select({ premiumUntil: s.account.premiumUntil, isStaff: s.account.isStaff }).from(s.account).where(eq(s.account.id, k.id));
+    if (!(await darfBenutzen(deps.db, k.id, 'lobbyemote', emote, rechte ? entitlementsFor(rechte).ownsEverything : false))) throw forbidden('emoteNichtGekauft');
     return reply.send(dienst.emote(k.id, emote as (typeof EMOTES)[number]));
   });
 

@@ -150,4 +150,5 @@ export default {
   'deck.zauberwald': 'Enchanted Forest',
   'deck.zauberwald.hint':
     'Painted, four realms: clubs in the forest, spades on the mountain, hearts in fire, diamonds in water. Every Zauberer and every Narr has its own picture.',
+  'lobbyemote.schneeball': 'Snowball',
 } satisfies Woerterbuch;

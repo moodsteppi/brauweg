@@ -221,6 +221,7 @@ export default {
   'error.selbst': 'Dich selbst kannst du nicht einladen.',
   'error.startLaeuft': 'Das Spiel startet gerade schon.',
   'error.sucheLaeuft': 'Die Gruppe sucht gerade schon nach einem Spiel.',
+  'error.emoteNichtGekauft': 'Dieses Emote gibt es im Shop.',
   'error.itemNotOwned': 'Das gehört dir noch nicht.',
   'error.itemWrongSlot': 'Das gehört an eine andere Stelle.',
   'error.packUnknown': 'Dieses Angebot gibt es nicht.',

@@ -29,8 +29,10 @@
 
 import { randomInt, randomUUID } from 'node:crypto';
 
+import { and, eq, inArray } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
+import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { requireModule } from '../games/registry.js';
@@ -125,11 +127,13 @@ export interface FreundStand {
   readonly inGruppe: boolean;
   readonly gruppengroesse: number;
   readonly mitMir: boolean;
+  /** Der getragene Skin (`skin-<figur>`) oder null — damit die Freundesliste dieselben Pinguine zeigt wie die Bühne. */
+  readonly skin: string | null;
 }
 
 export interface Abruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string }; groesse: number; modus: GameId }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId }[];
   readonly freunde: readonly FreundStand[];
 }
 
@@ -174,6 +178,7 @@ export class GruppenDienst {
     if (gruppe?.suche) await this.sucheWeiter(gruppe, kontoId);
 
     const listen = await listFriendships(this.db, kontoId);
+    const skinVon = await this.skinsAusDb(listen.friends.map((f) => f.id));
     const freunde: FreundStand[] = listen.friends.map((f) => {
       const ihre = this.gruppeVonKonto(f.id);
       return {
@@ -183,6 +188,7 @@ export class GruppenDienst {
         inGruppe: (ihre?.mitglieder.length ?? 0) > 1,
         gruppengroesse: ihre?.mitglieder.length ?? 1,
         mitMir: !!gruppe && ihre?.id === gruppe.id,
+        skin: skinVon.get(f.id) ?? null,
       };
     });
     freunde.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'de'));
@@ -191,7 +197,7 @@ export class GruppenDienst {
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
       .map((e) => {
         const g = this.gruppen.get(e.gruppeId)!;
-        return { id: e.id, von: { id: e.von, name: e.vonName }, groesse: g.mitglieder.length, modus: g.modus.spiel };
+        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.modus.spiel };
       });
 
     return { gruppe: gruppe ? this.sicht(gruppe, kontoId) : null, einladungen, freunde };
@@ -321,7 +327,7 @@ export class GruppenDienst {
     const modus = { ...gruppe.modus };
     const besetzung = gruppe.mitglieder.map((m) => m.kontoId);
     const modul = requireModule(modus.spiel);
-    const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((s) => s >= besetzung.length);
+    const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     const runden = modul.meta.suggestedRounds(sitze)[0] ?? 1;
 
@@ -434,6 +440,19 @@ export class GruppenDienst {
   // -------------------------------------------------------------------------
 
   /** Jede Handlung zählt als Lebenszeichen — sonst fiele, wer gerade per Code eine Gruppe aufmacht, beim nächsten Aufräumen sofort wieder heraus. */
+  /**
+   * Die getragenen Skins der Freunde in EINER Abfrage — auch der Offline-Freunde,
+   * die keinen eigenen Abruf schicken und deshalb nicht in `skins` stehen.
+   */
+  private async skinsAusDb(ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const zeilen = await this.db
+      .select({ id: s.accountAvatar.accountId, skin: s.accountAvatar.itemId })
+      .from(s.accountAvatar)
+      .where(and(inArray(s.accountAvatar.accountId, [...ids]), eq(s.accountAvatar.slot, 'skin')));
+    return new Map(zeilen.map((z) => [z.id, z.skin]));
+  }
+
   /** Den getragenen Skin eines Kontos merken — die Route ruft das bei jeder Anfrage. */
   merkeSkin(kontoId: string, skin: string | null): void {
     this.skins.set(kontoId, skin);
