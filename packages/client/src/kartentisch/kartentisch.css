@@ -756,3 +756,76 @@
 @media (orientation: landscape) {
   .kt.doko--end .doko-end-card { max-width: 26rem; font-size: 1.06rem; }
 }
+
+/* =========================================================================
+   Skat (kt--skat): eigene Stube, eigener Rand, und die Spielansage als
+   Tafel oben in der Mitte — dort sitzt beim Dreiertisch niemand.
+   ========================================================================= */
+/* Der Skat-Rand ist 800 × 797; Ecken 104 px, Randdicke 88 px. */
+.kt--skat .kt-rand { border-image-slice: 104; }
+
+.kt .skat-info {
+  position: absolute;
+  z-index: 3;
+  /* Unter der Schildreihe: Daneben passt sie am Handy nicht. */
+  top: calc(var(--kt-oben) + var(--kt-fig) * 0.62);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 7.5rem;
+  max-width: calc(var(--kt-w) * 0.62);
+  white-space: nowrap;
+  padding: 0.2rem 0.7rem 0.28rem;
+  border-style: solid;
+  border-width: 9px;
+  border-image: url('/start/gruppe/holzleiste.webp') 40 fill / 9px stretch;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+  line-height: 1.15;
+}
+.kt .skat-info strong {
+  margin-top: -0.3rem;
+  font-size: 0.92rem;
+  color: #fff4dc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.kt .skat-info .muted {
+  font-size: 0.68rem;
+  color: #ead9b4;
+  margin-bottom: -0.3rem;
+}
+
+/* Alleinspieler: tiefblaues Band — Gold bleibt dem, der dran ist. */
+.kt-band--allein { background: linear-gradient(180deg, #4f7fc9, #284f8c); }
+
+/* Abrechnung mit Porträts. */
+.skat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.kt .skat-abrechnung li,
+.kt .skat-tafel li {
+  align-items: center;
+  padding: 0.25rem 0.45rem;
+}
+.kt .skat-blatt .skat-abrechnung,
+.kt .skat-blatt .skat-tafel {
+  background: linear-gradient(180deg, rgba(40, 24, 10, 0.92), rgba(26, 15, 6, 0.95));
+  border: 1px solid rgba(226, 182, 79, 0.35);
+  border-radius: 0.6rem;
+}
+
+/* Der Skat: zwei verdeckte Karten, leicht gegeneinander verdreht. */
+.kt-skat-mitte {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+}
+.kt-skat-mitte .pc { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); }
+.kt-skat-mitte .pc:first-child { transform: rotate(-8deg) translateX(14%); }
+.kt-skat-mitte .pc:last-child { transform: rotate(7deg) translateX(-14%); }
+@media (orientation: landscape) {
+  /* Quer ist zwischen den beiden Schildern Platz: die Tafel steht auf ihrer Hoehe. */
+  .kt .skat-info { top: calc(var(--kt-oben) + var(--kt-rand) * 0.5); }
+}

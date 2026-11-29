@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../api';
-import { CardFront } from '../CardFace';
+import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
@@ -19,11 +19,17 @@ import {
   Wartebereich,
   istSeitlich,
   slotFor,
+  type Slot,
 } from '../tisch';
 import { useTable } from '../useTable';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { fehlenText, waehleZumDruecken } from '../tisch-auswahl';
+import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import type { Figur } from '../startseite/lobby';
+import { prefersReducedMotion } from '../DealCeremony';
 
 /** Grenzen der Tischgroesse — dieselben wie am Doppelkopf- und Zaubertisch. */
 const ZOOM_MIN = 0.7;
@@ -172,6 +178,12 @@ export function SkatTable({
   const lastTrick = view?.view.round?.lastTrick ?? null;
   const lastKey = lastTrick ? lastTrick.played.map((p) => p.card.id).join('.') : null;
   const [frozenKey, setFrozenKey] = useState<string | null>(null);
+  /**
+   * Die letzten 0,44 s des Liegens gleitet der Stich zum Gewinner (neuer
+   * Kartentisch, dieselbe Bewegung wie am Doppelkopf). Vorher verschwand er
+   * nach 1,5 s einfach.
+   */
+  const [sweeping, setSweeping] = useState(false);
   const seenKey = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (seenKey.current === undefined) {
@@ -181,8 +193,16 @@ export function SkatTable({
     if (lastKey && lastKey !== seenKey.current) {
       seenKey.current = lastKey;
       setFrozenKey(lastKey);
-      const handle = setTimeout(() => setFrozenKey((k) => (k === lastKey ? null : k)), 1500);
-      return () => clearTimeout(handle);
+      setSweeping(false);
+      const gleiten = prefersReducedMotion() ? null : setTimeout(() => setSweeping(true), 1060);
+      const handle = setTimeout(() => {
+        setSweeping(false);
+        setFrozenKey((k) => (k === lastKey ? null : k));
+      }, 1500);
+      return () => {
+        clearTimeout(handle);
+        if (gleiten) clearTimeout(gleiten);
+      };
     }
   }, [lastKey]);
 
@@ -224,6 +244,39 @@ export function SkatTable({
       <span>{text}</span>
     );
 
+  /* Neuer Kartentisch (kartentisch/Kartentisch.tsx). Vor den fruehen Returns:
+     Hook-Regel. */
+  const [ktNeu] = useState(kartentischNeu);
+  const ktSignale = new Map<number, SitzSignal>();
+  {
+    const r = view?.view.round;
+    const ergebnis = r?.phase === 'vorbei' ? r.result : null;
+    for (const seat of [0, 1, 2]) {
+      ktSignale.set(seat, {
+        // Daumen hoch, wenn jemand Alleinspieler wird oder Kontra/Re sagt.
+        ansagen:
+          (r?.declarer === seat ? 1 : 0) +
+          (r?.declarer != null && r.declarer !== seat && r.kontra ? 1 : 0) +
+          (r?.declarer === seat && r.re ? 1 : 0),
+        stiche: r?.trickCounts?.[seat] ?? 0,
+        zuruf: emotes[seat] ?? null,
+        sieger:
+          !!ergebnis &&
+          ergebnis.declarer !== null &&
+          (ergebnis.gewonnen ? seat === ergebnis.declarer : seat !== ergebnis.declarer),
+      });
+    }
+  }
+  const ktHaltungen = useSitzHaltungen(ktSignale);
+  const ktFiguren = figurenAmTisch(
+    [0, 1, 2].map((seat) => {
+      const s = table?.seats.find((x) => x.seat === seat);
+      // Bot heisst hier: kein Konto. Uebernimmt ein Bot nur kurz (Verbindung
+      // weg), bleibt der Mensch sein Pinguin — sonst wechselte die Figur.
+      return { seat, isBot: !s?.accountId, skin: s?.skin };
+    }),
+  );
+
   if (!view && table && table.status === 'waiting') {
     return (
       <Wartebereich
@@ -250,7 +303,14 @@ export function SkatTable({
 
   if (view.view.finished) {
     return (
-      <PartyEnd view={view} party={party} nameOf={nameOf} spielerName={spielerName} onLeave={onLeave} />
+      <PartyEnd
+        view={view}
+        party={party}
+        nameOf={nameOf}
+        spielerName={spielerName}
+        onLeave={onLeave}
+        kt={ktNeu ? { spiel: 'skat', figuren: ktFiguren } : undefined}
+      />
     );
   }
 
@@ -294,8 +354,8 @@ export function SkatTable({
   const hand = round.hand;
 
   return (
-    <div className="doko doko--skat" style={{ '--zoom': zoom } as React.CSSProperties}>
-      <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
+    <div className={`doko doko--skat${ktNeu ? ' kt kt--skat' : ''}`} style={{ '--zoom': zoom } as React.CSSProperties}>
+      {ktNeu ? <KtRaum spiel="skat" /> : <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />}
 
       <header className="doko-top">
         <button className="doko-icon" onClick={onLeave} aria-label={t('skat.zurueck')}>
@@ -358,9 +418,32 @@ export function SkatTable({
       </header>
 
       <div className="doko-felt seats-3">
+        {ktNeu && <KtTisch spiel="skat" szene={szene} />}
+        {ktNeu &&
+          gegner.map((seat) => {
+            const h = haltungVon(ktHaltungen, seat);
+            return (
+              <KtFigur
+                key={`fig-${seat}`}
+                slot={slotFor(seat, meinSitz, 3)}
+                figur={ktFiguren.get(seat) ?? 'basis'}
+                haltung={h.haltung}
+                anlass={h.anlass}
+                zustand={{
+                  aktiv:
+                    (round.turn === seat && round.phase === 'stich') ||
+                    (round.phase === 'reizen' && round.reiz.amZug === seat),
+                  partei: round.declarer === seat ? 'allein' : null,
+                  weg: view.leftSeats.includes(seat),
+                  sieger: ktSignale.get(seat)?.sieger ?? false,
+                }}
+              />
+            );
+          })}
         {gegner.map((seat) => (
           <GegnerSitz
             key={seat}
+            neu={ktNeu}
             slot={slotFor(seat, meinSitz, 3)}
             seat={seat}
             name={nameOf(seat)}
@@ -409,6 +492,18 @@ export function SkatTable({
         </div>
 
         <div className="doko-trick">
+          {/* Der Skat liegt verdeckt in der Mitte, bis ihn jemand aufnimmt —
+              am echten Tisch sieht man genau das, solange gereizt wird. */}
+          {ktNeu && (round.phase === 'reizen' || round.phase === 'skat') && trickAnzeige.length === 0 && (
+            <div className="kt-skat-mitte" aria-label={t('game.skat')}>
+              <div className="pc pc--trick">
+                <CardBack deck={deck} />
+              </div>
+              <div className="pc pc--trick">
+                <CardBack deck={deck} />
+              </div>
+            </div>
+          )}
           {trickAnzeige.map((played) => (
             <div
               key={played.card.id}
@@ -416,9 +511,23 @@ export function SkatTable({
                 trickGewinner === played.seat ? ' is-winner' : ''
               }`}
             >
-              <div className="pc pc--trick">
-                <CardFront card={played.card} deck={deck} />
-              </div>
+              {ktNeu ? (
+                <div
+                  className={`doko-trick-in${
+                    sweeping && trickGewinner !== null
+                      ? ` is-sweep sweep-${slotFor(trickGewinner, meinSitz, 3)}`
+                      : ''
+                  }`}
+                >
+                  <div className="pc pc--trick">
+                    <CardFront card={played.card} deck={deck} />
+                  </div>
+                </div>
+              ) : (
+                <div className="pc pc--trick">
+                  <CardFront card={played.card} deck={deck} />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -441,14 +550,18 @@ export function SkatTable({
       <div className="doko-me">
         <span className="doko-me-avatar">
           {emotes[meinSitz] && <EmoteBlase emote={emotes[meinSitz]!} />}
-          <Avatar
-            name={nameOf(meinSitz)}
-            seatIndex={meinSitz}
-            active={round.isMyTurn}
-            deadline={round.isMyTurn ? deadline : null}
-            avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
-            you
-          />
+          {ktNeu ? (
+            <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={round.isMyTurn} />
+          ) : (
+            <Avatar
+              name={nameOf(meinSitz)}
+              seatIndex={meinSitz}
+              active={round.isMyTurn}
+              deadline={round.isMyTurn ? deadline : null}
+              avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
+              you
+            />
+          )}
         </span>
         <div className="doko-me-info">
           <strong>{nameOf(meinSitz)}</strong>
@@ -532,6 +645,7 @@ export function SkatTable({
           round={round}
           scores={view.view.scores}
           nameOf={nameOf}
+          figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
           onWeiter={() => {
             send({ type: 'weiter' });
             setAbrechnungWeg(true);
@@ -974,6 +1088,7 @@ function AnsagePanel({
 // ---------------------------------------------------------------------------
 
 function GegnerSitz({
+  neu = false,
   slot,
   seat,
   name,
@@ -987,6 +1102,8 @@ function GegnerSitz({
   deadline,
   emote,
 }: {
+  /** Neuer Kartentisch: Pinguin hinter der Kante (KtFigur), hier Schild, Faecher, Stapel. */
+  neu?: boolean;
   slot: string;
   seat: number;
   name: string;
@@ -1001,6 +1118,36 @@ function GegnerSitz({
   emote: string | null;
 }): React.JSX.Element {
   const istDeclarer = round.declarer === seat;
+  if (neu) {
+    return (
+      <KtPlatz
+        slot={slot as Slot}
+        aktiv={active || reizAktiv}
+        partei={istDeclarer ? 'allein' : null}
+        name={
+          accountId ? (
+            <button className="spielername" onClick={() => onShowProfile(accountId)}>
+              {name}
+            </button>
+          ) : (
+            <span>{name}</span>
+          )
+        }
+        punkte={score}
+        band={istDeclarer ? <em className="kt-band kt-band--allein">{t('skat.spieler')}</em> : null}
+        uhr={(active || reizAktiv) && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        marken={round.dealer === seat ? <em className="doko-tag">{t('skat.geber')}</em> : null}
+        zuruf={emote ? <EmoteBlase emote={emote} /> : null}
+        count={round.handCounts[seat] ?? 0}
+        deck={deck}
+        stapel={
+          <span className="doko-stiche-wrap kt-stiche">
+            <StichStapel count={round.trickCounts[seat] ?? 0} />
+          </span>
+        }
+      />
+    );
+  }
   return (
     <div className={`doko-opp at-${slot}${active || reizAktiv ? ' is-active' : ''}`}>
       <Avatar
@@ -1036,13 +1183,25 @@ function Rundenblatt({
   round,
   scores,
   nameOf,
+  figurOf,
   onWeiter,
 }: {
   round: SkatRoundView;
   scores: Record<number, number>;
   nameOf: (seat: number) => string;
+  /** Neuer Kartentisch: Skin-Porträt vor dem Namen. */
+  figurOf?: (seat: number) => Figur | undefined;
   onWeiter: () => void;
 }): React.JSX.Element {
+  const kopf = (seat: number): React.JSX.Element => {
+    const figur = figurOf?.(seat);
+    return (
+      <span className="skat-name">
+        {figur && <KtEigenesBild figur={figur} aktiv={false} klein />}
+        {nameOf(seat)}
+      </span>
+    );
+  };
   const r = round.result!;
   const istRamsch = r.gameType.kind === 'ramsch';
 
@@ -1089,7 +1248,7 @@ function Rundenblatt({
         <ol className="skat-abrechnung">
           {[0, 1, 2].map((seat) => (
             <li key={seat}>
-              <span>{nameOf(seat)}</span>
+              {kopf(seat)}
               <span className={(r.punkte[seat] ?? 0) < 0 ? 'skat-minus' : undefined}>
                 {(r.punkte[seat] ?? 0) > 0 ? `+${r.punkte[seat]}` : (r.punkte[seat] ?? 0)}
               </span>
@@ -1104,7 +1263,7 @@ function Rundenblatt({
             .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0))
             .map((seat) => (
               <li key={seat}>
-                <span>{nameOf(seat)}</span>
+                {kopf(seat)}
                 <span>{scores[seat] ?? 0}</span>
               </li>
             ))}
