@@ -16,9 +16,9 @@
  *     ist, weil das Loch nur über einen Schlag geht, den es nicht gibt.
  */
 
-import { erreichbarVon, erreichbarZwischen, wegfeld } from './bot';
+import { erreichbarVon, erreichbarZwischen, grubenVon, wegfeld } from './bot';
 import { KISTE_R } from './faehigkeit';
-import { gefaelle, stufenVon } from './hoehe';
+import { gefaelle, hatHoehe, stufenVon } from './hoehe';
 import {
   type Hoehenteil,
   type Karte,
@@ -355,6 +355,20 @@ export function pruefeKarte(karte: Karte, alleKarten?: readonly Karte[]): string
         const [kx, ky] = kisten[i];
         if (!erreichbarZwischen(karte, ax, ay, kx, ky)) fehler.push(`Kiste ${i} ist vom Abschlag aus nicht erreichbar`);
         else if (!erreichbarVon(karte, kx, ky)) fehler.push(`Von Kiste ${i} ist das Loch nicht erreichbar`);
+      }
+      // Golf neu: keine Grube. Von jeder Stelle, an die ein Ball von einem
+      // Abschlag aus rollen oder fallen kann, geht es zum Loch — eine Senke
+      // ohne Rampe hinaus sehen die Fragen oben nicht (`grubenVon`). Nur,
+      // wenn sie nichts gefunden haben: Eine Kiste in der Grube meldet die
+      // Grube schon, ein zweiter Befund wäre derselbe Fehler noch einmal.
+      if (fehler.length === 0 && hatHoehe(karte)) {
+        for (let i = 0; i < karte.abschlaege.length; i += 1) {
+          const funde = grubenVon(karte, karte.abschlaege[i][0], karte.abschlaege[i][1]);
+          if (funde.length === 0) continue;
+          const orte = funde.slice(0, 3).map(([x, y]) => `(${x}, ${y})`).join(', ');
+          fehler.push(`Vom Abschlag ${i} aus erreichbare Grube ohne Weg zum Loch: ${funde.length} Stellen, z. B. ${orte}`);
+          break;
+        }
       }
     }
   }

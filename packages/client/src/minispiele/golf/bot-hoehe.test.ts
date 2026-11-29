@@ -115,6 +115,37 @@ describe('Bots spielen die Testbahn', () => {
     }
   });
 
+  it('an der Unterkante einer Stufe entlang spielt er lange Schläge, statt zu kriechen', () => {
+    // Links von einem hohen Podest führt ein 5 E breiter Gang nach oben, dann um die Ecke zum Loch.
+    // Bis zum 29.11.2026 lief der Weg 0,25 E neben der Stufe, keine Linie dorthin war frei, und
+    // jeder Bot tippte den Ball in Schritten von 1,5 E den Gang hinauf — 9 Schläge, nicht eingelocht.
+    const karte: Karte = {
+      ...TESTBAHN_HOEHE,
+      id: 'test-gang-an-der-stufe',
+      kisten: undefined,
+      loch: [11.5, 4],
+      abschlaege: [
+        [2.5, 25],
+        [4, 25],
+        [2.5, 26.2],
+        [4, 26.2],
+      ],
+      hoehen: [{ art: 'plateau', x: 5, y: 6, w: 9, h: 14, hoch: 1 }],
+    };
+    // Die Zelle vor der Stufe (Mitte bei x 4,75) kostet mehr, die eine Reihe weiter draußen nicht.
+    const feld = wegfeld(karte);
+    const zeile = Math.floor(13 / 0.5) * feld.spalten;
+    expect(feld.kosten[zeile + 9]).toBeGreaterThan(1);
+    expect(feld.kosten[zeile + 8]).toBe(1);
+    for (const stufe of ['genie', 'standard', 'anfaenger'] as const) {
+      for (let saat = 1; saat <= 3; saat += 1) {
+        const probe = botLoestKarte(karte, stufe, saat);
+        expect(probe.geloest, `${stufe}, Saat ${saat}`).toBe(true);
+        expect(probe.schlaege, `${stufe}, Saat ${saat}`).toBeLessThanOrEqual(karte.par + 1);
+      }
+    }
+  });
+
   it('ein Loch oben auf dem Plateau erreicht er über die Rampe', () => {
     // Das Loch auf dem Plateau, die Rampe seitlich versetzt: Der gerade Schlag ginge gegen die Stufe.
     const karte: Karte = {

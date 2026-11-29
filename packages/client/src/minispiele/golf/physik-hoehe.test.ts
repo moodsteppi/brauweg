@@ -4,6 +4,7 @@ import { vorschau } from './eingabe';
 import { Gleichschritt } from './gleichschritt';
 import { bodenhoehe } from './hoehe';
 import type { Karte } from './karte';
+import { pruefeKarte } from './karten-pruefen';
 import {
   BALL_R,
   type Effektereignis,
@@ -239,6 +240,47 @@ describe('Haftgrenze', () => {
     expect(schlagErlaubt(spur.zustand, 0)).toBe(true);
   });
 
+  it('ein langsamer Ball kriecht auch quer zu einem Hang unter der Haftgrenze nicht bis an den Rand', () => {
+    // 0,6 E auf 13 E: 4,6 %. Ohne Haftung pendelte sich der Ball bei (30·s − 0,9)/1,05 ≈ 0,45 E/s
+    // ein — über V_STOP — und kroch 250 Takte lang bergab bis an den Rand (bis zum 29.11.2026).
+    const karte = bahnMit({
+      hoehen: [{ art: 'rampe', x: 0, y: 0, w: 13, h: 14, nach: 'w', von: 0.7, bis: 1.3 }],
+      // Das Loch aus dem Weg: Sonst fiele der Ball bei (7, 4) hinein.
+      loch: [3, 25],
+    });
+    const spur = schlage(karte, 7, 12.5, 0, -1, 0.6);
+    expect(spur.ruheTakt).toBeGreaterThan(0);
+    expect(spur.ruheTakt).toBeLessThan(150);
+    expect(spur.x).toBeGreaterThan(8);
+    expect(spur.x).toBeLessThan(11);
+    // Auch gerade bergab angestoßen kommt er zur Ruhe, statt mit dem Gleichgewichtstempo weiterzurollen.
+    const bergab = schlage(karte, 3, 7, 1, 0, 0.1);
+    expect(bergab.ruheTakt).toBeGreaterThan(0);
+    expect(bergab.x).toBeLessThan(8);
+  });
+
+  it('an einem Hang über der Haftgrenze rollt auch ein langsamer Ball weiter bergab', () => {
+    // 1,2 E auf 12 E: 10 %, über der Haftgrenze.
+    const karte = bahnMit({ hoehen: [{ art: 'rampe', x: 0, y: 4, w: 14, h: 12, nach: 'n', von: 0, bis: 1.2 }] });
+    const spur = schlage(karte, 7, 8, 1, 0, 0.1);
+    expect(spur.maxY).toBeGreaterThan(15);
+  });
+
+  it('die Haftgrenze der Physik ist die der Bahnprüfung: 7,5 % hält, 8,5 % nicht', () => {
+    // Rampen über 22 E bis an den oberen Rand, das Loch bei (7, 4) mitten am Hang.
+    const hang = (bis: number): Karte =>
+      bahnMit({ id: `test-haft-${bis}`, hoehen: [{ art: 'rampe', x: 0, y: 0, w: 14, h: 22, nach: 'n', von: 0, bis }] });
+    const haelt = hang(1.65);
+    const rollt = hang(1.87);
+    expect(pruefeKarte(haelt)).toEqual([]);
+    expect(pruefeKarte(rollt).some((f) => f.startsWith('Loch liegt an einem Hang'))).toBe(true);
+    // Quer angestoßen: Am flacheren Hang bleibt der Ball nach kurzem Weg liegen, am steileren rollt er bergab.
+    const dort = schlage(haelt, 4, 12, 1, 0, 0.1);
+    expect(dort.ruheTakt).toBeGreaterThan(0);
+    expect(dort.maxY).toBeLessThan(14);
+    expect(schlage(rollt, 4, 12, 1, 0, 0.1).maxY).toBeGreaterThan(22);
+  });
+
   it('in der Kehle zwischen zwei Rampen pendelt der Ball aus und liegt', () => {
     const karte = bahnMit({
       hoehen: [
@@ -436,6 +478,24 @@ describe('Loch, Wasser, Sprungfeld', () => {
     // Schlag plus Strafschlag.
     expect(b.schlaege).toBe(2);
     expect(b.ruht).toBe(true);
+  });
+
+  it('über einen Teich direkt hinter der Kante fliegt der Ball — nass wird er erst, wenn er darin landet', () => {
+    // Die Schanze endet bei y 13 in 1 E Höhe, genau dort beginnt das Wasser (y 10 bis 13).
+    // Bis zum 29.11.2026 fing es den Ball in dem Unterschritt, in dem er über die Kante rollte.
+    const karte = bahnMit({
+      hoehen: [{ art: 'rampe', x: 5, y: 13, w: 3, h: 3, nach: 'n', von: 0, bis: 1 }],
+      zonen: [{ art: 'wasser', x: 0, y: 10, w: 14, h: 3 }],
+      loch: [12, 3],
+    });
+    const sprung = schlage(karte, 7, 21, 0, -1, 0.8);
+    expect(sprung.effekte.some((e) => e.art === 'wasser')).toBe(false);
+    expect(sprung.luftTakte).toBeGreaterThan(3);
+    expect(sprung.y).toBeLessThan(10);
+    // Wer zu kurz fliegt, landet im Teich.
+    const kurz = schlage(karte, 7, 21, 0, -1, 0.7);
+    expect(kurz.luftTakte).toBeGreaterThan(3);
+    expect(kurz.effekte.some((e) => e.art === 'wasser')).toBe(true);
   });
 
   it('ein Sprungfeld trägt wie an flachen Bahnen, und z zeigt den Bogen dazu', () => {

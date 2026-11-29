@@ -194,7 +194,9 @@ export const SCHWERKRAFT = 30;
  * das entspricht einem Gefälle von 8 % (1 auf 12,5).
  *
  * Ohne Haftgrenze käme ein Ball an keinem Hang zur Ruhe, und wer nicht
- * liegt, darf nicht schlagen. Darüber rollt er zurück, bis der Boden flacher
+ * liegt, darf nicht schlagen. Darunter zieht der Hang einen langsamen Ball
+ * nicht mehr bergab (Haftung, siehe `bewege`): Er rollt aus wie in der
+ * Ebene. Darüber rollt er zurück, bis der Boden flacher
  * wird oder ihn etwas aufhält (`STAND_TAKTE`). Ein Ball, der einmal liegt,
  * bleibt liegen, wo er liegt: Der Hang zieht nur an rollenden Bällen, wie
  * der Wind und der Strudel.
@@ -1519,6 +1521,34 @@ function bewege(
   }
   // Fun-Modus: ein Klebefleck (Störschlag) klebt wie Sand. Klassisch liegt nie einer.
   if (z.aktuell.klebe != null) reib = klebeReibung(z, sitz, b, reib, p.reibung);
+  /*
+   * Golf neu, Haftung am Hang unter der Haftgrenze (seit dem 29.11.2026):
+   * Zieht der Hang in Fahrtrichtung und ist der Ball nicht schneller als
+   * `haftTempo` (Gleichgewichtstempo dieses Hangs plus `V_STOP`), wirkt der
+   * Hang in diesem Unterschritt nicht — der Ball rollt aus wie in der Ebene
+   * und bleibt liegen. Bremst der Hang (bergauf, Fahrt mit Anteil hangauf),
+   * wirkt er weiter: Ein Ball läuft am Hang aus und hält am Umkehrpunkt.
+   *
+   * Warum: Ohne diese Regel blieb ein Ball nicht bis 8 % liegen, sondern nur
+   * bis 3,9 %. Darüber hält der Hang ihn auf seinem Gleichgewichtstempo
+   * (Abtrieb − ROLL·r) / (REIBUNG_RASEN·r) — bei 4,6 % 0,46 E/s, über
+   * `V_STOP` —, und der Ball kroch bis an den nächsten Rand. Weil `haftTempo`
+   * ÜBER dem Gleichgewicht liegt, bremst ein schnellerer Ball dorthin ab und
+   * fällt dann unter die Schwelle; einen langsameren beschleunigt der Hang
+   * gar nicht erst. Gerechnet je Untergrund (auf Eis liegt das Gleichgewicht
+   * hoch, ein Eishang unter 8 % zieht also kaum), und nur, wenn der Hang
+   * unter der Haftgrenze liegt (`hangTreibt` falsch) — darüber rollt jeder
+   * Ball weiter. An flachen Bahnen ist der Abtrieb 0, die Zeilen laufen nie.
+   */
+  if (!hangTreibt && (hangAx !== 0 || hangAy !== 0) && hangAx * b.vx + hangAy * b.vy > 0) {
+    let haftTempo = (betrag(hangAx, hangAy) - ROLL * reib) / (REIBUNG_RASEN * reib);
+    if (haftTempo < 0) haftTempo = 0;
+    haftTempo += V_STOP;
+    if (b.vx * b.vx + b.vy * b.vy <= haftTempo * haftTempo) {
+      ax = 0;
+      ay = 0;
+    }
+  }
   const treiber = gruppen.beschleuniger;
   for (let i = 0; i < treiber.length; i += 1) {
     const zone = treiber[i];
@@ -2124,7 +2154,20 @@ function unterschrittHoch(
     wach[s] = false;
     const ortX = b.x;
     const ortY = b.y;
-    zonenAmOrt(z, s, b, gruppen, pb);
+    /*
+     * Hebt der Ball in diesem Unterschritt ab (dieselbe Frage wie unten), ist
+     * er über der neuen Stelle schon in der Luft — und Wasser, Portal, Strudel
+     * und Sprungfeld wirken nur am Boden. Bis zum 29.11.2026 kamen die Zonen
+     * vor dieser Frage: Begann ein Teich genau an der Kante einer Schanze,
+     * fing er den Ball in dem Unterschritt, in dem er über die Kante rollte,
+     * 1 E über dem Wasser. Schiebt ihn eine Wand danach doch auf festen
+     * Boden zurück, fragt der nächste Unterschritt die Zonen — ein
+     * Unterschritt (0,01 s) später, nicht nie.
+     */
+    const hebtAb =
+      !b.ruht &&
+      (b.z as number) + (altGx * b.vx + altGy * b.vy - g * pb.dt) * pb.dt > bodenhoehe(hoehen, b.x, b.y);
+    if (!hebtAb) zonenAmOrt(z, s, b, gruppen, pb);
     if (b.flugTakte > 0) continue;
     if (b.x !== ortX || b.y !== ortY) {
       // Versetzt (Wasser, Portal, Strudel): Der Ball liegt oder rollt dort am Boden.

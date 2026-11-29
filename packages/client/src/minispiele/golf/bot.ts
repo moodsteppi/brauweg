@@ -31,7 +31,7 @@
  */
 
 import { kisteDa } from './faehigkeit';
-import { bodenhoehe, gefaelle, hatHoehe, stufenVon } from './hoehe';
+import { type Stufe, bodenhoehe, gefaelle, hatHoehe, stufenVon } from './hoehe';
 import {
   type Hoehenteil,
   type Karte,
@@ -425,6 +425,18 @@ function ebenenbahn(
       const f = g / (1 + GEFAELLE[0] * GEFAELLE[0] + GEFAELLE[1] * GEFAELLE[1]);
       hx = -GEFAELLE[0] * f;
       hy = -GEFAELLE[1] * f;
+      // Die Haftung unter der Haftgrenze wie in `bewege` (physik.ts): Einen
+      // langsamen Ball zieht ein sanfter Hang nicht bergab. Ohne diese Zeile
+      // rollte der Plan dort ewig weiter, die Physik nicht.
+      if (hx * hx + hy * hy <= HAFTGRENZE * HAFTGRENZE && hx * vx + hy * vy > 0) {
+        let haftTempo = (betrag(hx, hy) - ROLL * reib) / (REIBUNG_RASEN * reib);
+        if (haftTempo < 0) haftTempo = 0;
+        haftTempo += V_STOP;
+        if (vx * vx + vy * vy <= haftTempo * haftTempo) {
+          hx = 0;
+          hy = 0;
+        }
+      }
     }
     if (v > 0) {
       let staerke = p.windStaerke;
@@ -721,6 +733,56 @@ function zielImGelaende(
   return wahl;
 }
 
+/** Keine Stufen — an jeder Bahn ohne Höhe. */
+const KEINE_STUFEN: readonly Stufe[] = [];
+
+/**
+ * Was ein Rasterschritt in eine Zelle an der Unterkante einer Stufe kostet
+ * (`unterStufe`), statt 1 — wie im Kreis eines Drehkreuzes.
+ *
+ * Seit dem 29.11.2026. Vorher kosteten diese Zellen 1 — ihre Mitte liegt bei
+ * einer Kante auf dem Raster 0,25 E vor der Stufe —, und der kürzeste Weg
+ * lief genau dort an der Unterkante entlang. `sichtFrei` verneinte jede
+ * Linie dorthin (die Kapsel streift die Stufe), der Bot fiel auf die
+ * Notlösung zurück und tippte den Ball in Schlägen von 1 bis 2 E die Kante
+ * entlang (Wehrgang, Gang am Fasslager, Schatzinsel). Jetzt läuft der Weg
+ * eine Reihe weiter draußen, einen Radius von der Stufe weg wie an einer
+ * Wand. GESPERRT werden die Zellen nicht: Von der hohen Seite fällt der Ball
+ * über die Kante, und der Rasterschritt hinunter führt genau durch diese
+ * Reihe — als Wand gezählt, war hinter jeder Kante Schluss (die Testbahn
+ * hatte so kein erreichbares Loch mehr). Erreichbar bleibt also dasselbe;
+ * die Kosten lenken nur.
+ */
+const STUFE_SCHRITTE = 3;
+
+/**
+ * Liegt ein Ballmittelpunkt hier näher als einen Radius an der TIEFEN Seite
+ * einer Stufe, die von dort eine Bande ist? Dann liegt dort kein Ball: Die
+ * Physik schiebt ihn ab wie von einer Wand (`wandKontakteHoch`).
+ */
+function unterStufe(karte: Karte, stufen: readonly Stufe[], x: number, y: number, ballR: number): boolean {
+  const hoehen = karte.hoehen;
+  const schwelle = ballR * STUFE_ANTEIL;
+  let hier = Number.NaN;
+  for (let i = 0; i < stufen.length; i += 1) {
+    const seg = stufen[i].seg;
+    if (x < seg.minX - ballR || x > seg.maxX + ballR || y < seg.minY - ballR || y > seg.maxY + ballR) continue;
+    let t = ((x - seg.ax) * seg.dx + (y - seg.ay) * seg.dy) / seg.laengeQ;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const px = seg.ax + seg.dx * t;
+    const py = seg.ay + seg.dy * t;
+    const dq = (px - x) * (px - x) + (py - y) * (py - y);
+    // Mitte genau auf der Kante: kein Diesseits — der Boden dort entscheidet, wie in der Physik.
+    if (dq >= ballR * ballR || dq < 1e-12) continue;
+    const d = Math.sqrt(dq);
+    if (Number.isNaN(hier)) hier = bodenhoehe(hoehen, x, y);
+    const drueben = bodenhoehe(hoehen, px + ((px - x) / d) * STUFE_TAST, py + ((py - y) / d) * STUFE_TAST);
+    if (drueben - hier > schwelle) return true;
+  }
+  return false;
+}
+
 /**
  * Welche Rasterschritte eine Stufe versperrt — je Zelle vier Bits, Bit `k`
  * für den Schritt zum Nachbarn `k` (rechts, unten, links, oben, wie im
@@ -884,7 +946,8 @@ export interface Wegfeld {
   portalZu: Int32Array;
   /**
    * Was der Schritt IN diese Zelle kostet: 1, im Kreis eines Drehkreuzes
-   * `DREH_SCHRITTE` (seit dem 22.09.2026, siehe dort).
+   * `DREH_SCHRITTE` (seit dem 22.09.2026, siehe dort), an der Unterkante
+   * einer Stufe `STUFE_SCHRITTE` (Golf neu, seit dem 29.11.2026).
    */
   kosten: Uint8Array;
   /** Zelle des Lochs. */
@@ -992,7 +1055,8 @@ function freieZelleBei(feld: Wegfeld, x: number, y: number): number {
  * das Loch von keinem Abschlag aus erreichbar.
  *
  * `kundig = false` baut das Feld ohne Drehkreuzkosten (alle Schritte 1),
- * wie es bis zum 22.09.2026 für alle galt. Das ist das Feld des Anfängers:
+ * wie es bis zum 22.09.2026 für alle galt — die Kosten an Stufen (Golf neu)
+ * bekommt auch der Anfänger, denn ohne sie kriecht er an der Kante entlang. Das ist das Feld des Anfängers:
  * Über 100 Saaten spielte er mit dem Umweg am Kreuz vorbei auf k37 um 0,16
  * und auf k39 um 0,09 Schläge SCHLECHTER — mit ±12 Grad trifft er die 2 E
  * schmale Randspur seltener, als er mitten durch das Kreuz kommt. Alle
@@ -1024,6 +1088,8 @@ export function wegfeld(karte: Karte, kundig = true, ballR: number = BALL_R): We
 
   const segmente = segmenteVon(karte);
   const grenzeQ = ballR * ballR;
+  // Golf neu: Stufen sind von unten Banden (`unterStufe`). Die alten Bahnen haben keine.
+  const stufen = hatHoehe(karte) ? stufenVon(karte) : KEINE_STUFEN;
   for (let i = 0; i < anzahl; i += 1) {
     const x = zelleX(feld, i);
     const y = zelleY(feld, i);
@@ -1089,6 +1155,9 @@ export function wegfeld(karte: Karte, kundig = true, ballR: number = BALL_R): We
       const dx = x - zone.x;
       const dy = y - zone.y;
       if (dx * dx + dy * dy < r * r) feld.kosten[i] = DREH_SCHRITTE;
+    }
+    if (stufen.length > 0 && feld.kosten[i] < STUFE_SCHRITTE && unterStufe(karte, stufen, x, y, ballR)) {
+      feld.kosten[i] = STUFE_SCHRITTE;
     }
   }
 
@@ -1253,6 +1322,41 @@ export function erreichbarZwischen(karte: Karte, ax: number, ay: number, bx: num
   const ziel = freieZelleBei(feld, bx, by);
   if (start < 0 || ziel < 0) return false;
   if (start === ziel) return true;
+  return vorwaerts(feld, start, ziel) === null;
+}
+
+/**
+ * Gruben: Rasterstellen, an die ein Ball von (ax,ay) aus rollen oder fallen
+ * kann, von denen aber kein Weg zum Loch führt — eine Senke zwischen zwei
+ * Podesten ohne Rampe hinaus, ein Graben hinter einer Kante. Geliefert wird
+ * die Mitte jeder solchen Zelle (leer, wenn es keine gibt).
+ *
+ * Golf neu, für die Bahnprüfung (seit dem 29.11.2026, vorher nur im Test der
+ * 18 Bahnen): `erreichbarVon` fragt nur Abschlag und Kisten, die Grube
+ * dazwischen sieht es nicht — so war der erste Entwurf des Gipfels gebaut.
+ * Eine Vorwärtssuche über das ganze Feld statt einer Suche je Stelle: Jede
+ * erreichte Zelle ohne Entfernung zum Loch ist eine Grube.
+ */
+export function grubenVon(karte: Karte, ax: number, ay: number): [number, number][] {
+  const feld = wegfeld(karte);
+  const start = freieZelleBei(feld, ax, ay);
+  if (start < 0) return [];
+  const besucht = vorwaerts(feld, start, -1);
+  const funde: [number, number][] = [];
+  if (besucht === null) return funde;
+  for (let c = 0; c < besucht.length; c += 1) {
+    // Eine Portalzelle ist eine Tür, kein Ort, an dem ein Ball liegt.
+    if (besucht[c] === 1 && feld.portalZu[c] < 0 && feld.entfernung[c] < 0) funde.push([zelleX(feld, c), zelleY(feld, c)]);
+  }
+  return funde;
+}
+
+/**
+ * Breitensuche vorwärts über das Raster, wie ein Ball rollt (Wände, Wasser,
+ * Portale als Sprung, Stufen nur bergab). `null`, sobald sie `ziel` findet;
+ * sonst die besuchten Zellen (mit `ziel` -1 also alles, was erreichbar ist).
+ */
+function vorwaerts(feld: Wegfeld, start: number, ziel: number): Uint8Array | null {
   const besucht = new Uint8Array(feld.frei.length);
   const schlange: number[] = [start];
   besucht[start] = 1;
@@ -1261,7 +1365,7 @@ export function erreichbarZwischen(karte: Karte, ax: number, ay: number, bx: num
     // Eine Portalzelle ist eine Tür: Von ihr geht es nur an ihr Ziel.
     if (feld.portalZu[c] >= 0) {
       const n = freieZelleBei(feld, zelleX(feld, feld.portalZu[c]), zelleY(feld, feld.portalZu[c]));
-      if (n === ziel) return true;
+      if (n === ziel) return null;
       if (n >= 0 && besucht[n] === 0) {
         besucht[n] = 1;
         schlange.push(n);
@@ -1277,7 +1381,7 @@ export function erreichbarZwischen(karte: Karte, ax: number, ay: number, bx: num
             if (mx < 0 || my < 0 || mx >= feld.spalten || my >= feld.zeilen) continue;
             const m = my * feld.spalten + mx;
             if (feld.frei[m] !== 1 || feld.portalZu[m] >= 0 || besucht[m] === 1) continue;
-            if (m === ziel) return true;
+            if (m === ziel) return null;
             besucht[m] = 1;
             schlange.push(m);
           }
@@ -1294,12 +1398,12 @@ export function erreichbarZwischen(karte: Karte, ax: number, ay: number, bx: num
       const n = ny * feld.spalten + nx;
       if (feld.frei[n] !== 1 || besucht[n] === 1) continue;
       if (feld.sperre !== undefined && (feld.sperre[c] & (1 << k)) !== 0) continue;
-      if (n === ziel) return true;
+      if (n === ziel) return null;
       besucht[n] = 1;
       schlange.push(n);
     }
   }
-  return false;
+  return besucht;
 }
 
 /**

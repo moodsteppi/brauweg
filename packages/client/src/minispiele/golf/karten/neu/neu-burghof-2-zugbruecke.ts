@@ -10,7 +10,11 @@ import type { Karte } from '../../karte';
  *   y  3,8 ─ das Loch rechts oben bei (10,3, 3,8)
  *   y  7,5 bis  9,5 ─ Abfahrt von der Brücke (x 3,5 bis 8,5)
  *   y  9,5 bis 12,5 ─ der Graben: 3 E breit, 0,5 E tief, voll Wasser —
- *          links und rechts der Brücke bis an die Bande
+ *          links und rechts der Brücke bis an die Bande. Rechts reicht er
+ *          neben der Abfahrt weiter bis y 7,5: Wasser wirkt nur am Boden, und
+ *          seit dem 29.11.2026 fliegt ein Ball, der an der rechten Kante von
+ *          der Brücke fällt, über die Ecke des Grabens — mit dem kurzen
+ *          Graben lochte der beste Bot so vom Abschlag aus gerade ein.
  *   y 12,5 bis 14,5 ─ Auffahrt (0,5 E auf 2 E)
  *   y 19 ─ Abschlag
  *
@@ -41,12 +45,12 @@ export const bahn: Karte = {
   waende: [],
   zonen: [
     { art: 'wasser', x: 0, y: 9.5, w: 3.5, h: 3 },
-    { art: 'wasser', x: 8.5, y: 9.5, w: 3.5, h: 3 },
+    { art: 'wasser', x: 8.5, y: 7.5, w: 3.5, h: 5 },
   ],
   hoehen: [
     // Der Graben, links und rechts der Brücke.
     { art: 'plateau', x: 0, y: 9.5, w: 3.5, h: 3, hoch: -0.5 },
-    { art: 'plateau', x: 8.5, y: 9.5, w: 3.5, h: 3, hoch: -0.5 },
+    { art: 'plateau', x: 8.5, y: 7.5, w: 3.5, h: 5, hoch: -0.5 },
     // Die Brücke: hinauf, hinüber, hinunter.
     { art: 'rampe', x: 3.5, y: 12.5, w: 5, h: 2, nach: 'n', von: 0, bis: 0.5 },
     { art: 'plateau', x: 3.5, y: 9.5, w: 5, h: 3, hoch: 0.5 },

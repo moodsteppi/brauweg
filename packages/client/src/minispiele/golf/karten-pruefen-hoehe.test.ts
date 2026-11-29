@@ -125,6 +125,34 @@ describe('Bahnprüfung mit Höhe und Kisten', () => {
     });
   });
 
+  it('keine Grube: eine Senke ohne Rampe hinaus fällt durch, auch ohne Kiste darin', () => {
+    // Dieselbe Grube wie oben, aber die Kiste liegt woanders: Bis zum 29.11.2026 sah das
+    // `pruefeKarte` nicht, nur der Test der 18 neuen Bahnen.
+    const grube = mit({
+      hoehen: [...(TESTBAHN_HOEHE.hoehen ?? []), { art: 'plateau', x: 1, y: 20.5, w: 3, h: 3, hoch: -1 }],
+      kisten: [
+        [7, 13],
+        [7, 8],
+      ],
+    });
+    const fehler = pruefeKarte(grube);
+    expect(fehler).toHaveLength(1);
+    expect(befund(fehler, 'Vom Abschlag 0 aus erreichbare Grube ohne Weg zum Loch')).toBe(true);
+    // Mit einer Rampe hinaus ist es keine Grube mehr.
+    const mitRampe = mit({
+      hoehen: [
+        ...(TESTBAHN_HOEHE.hoehen ?? []),
+        { art: 'plateau', x: 1, y: 20.5, w: 3, h: 3, hoch: -1 },
+        { art: 'rampe', x: 1, y: 23.5, w: 3, h: 2, nach: 's', von: -1, bis: 0 },
+      ],
+      kisten: [
+        [7, 13],
+        [7, 8],
+      ],
+    });
+    expect(pruefeKarte(mitRampe)).toEqual([]);
+  });
+
   it('ein Loch auf einem Podest ohne Rampe ist vom Abschlag aus nicht erreichbar', () => {
     const karte = mit({
       kisten: undefined,

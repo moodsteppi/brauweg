@@ -11,10 +11,10 @@
  *     höchstens einen Schlag weniger als Par. Mit einer einzelnen Saat fiele
  *     ein Par, das der Bot jedes zweite Mal um zwei unterbietet, nicht auf.
  *   - **Keine Grube.** Von jeder Stelle, an die ein Ball vom Abschlag aus
- *     rollen oder fallen kann, führt ein Weg zum Loch. `pruefeKarte` fragt das
- *     nur für Abschlag und Kisten; eine Senke zwischen zwei Podesten, aus der
- *     keine Rampe herausführt, sieht sie nicht (so war der erste Entwurf des
- *     Gipfels gebaut).
+ *     rollen oder fallen kann, führt ein Weg zum Loch — eine Senke zwischen
+ *     zwei Podesten, aus der keine Rampe herausführt (so war der erste
+ *     Entwurf des Gipfels gebaut). Seit dem 29.11.2026 fragt das auch
+ *     `pruefeKarte`; der Test hier nennt die Fundstellen.
  *
  * Dass Kennung, Kurs und Schwierigkeit zum Modul passen und keine der 18
  * fehlt, prüft der Vertrag `vertrag/golf-neu.test.ts` — der Client liest
@@ -22,7 +22,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { RASTER, erreichbarVon, erreichbarZwischen } from '../../bot';
+import { grubenVon } from '../../bot';
 import type { Karte } from '../../karte';
 import { botLoestKarte, pruefeKarte } from '../../karten-pruefen';
 import { KARTEN } from '../index';
@@ -108,18 +108,15 @@ describe('Form der neuen Bahnen', () => {
 });
 
 /**
- * Jede Rasterstelle, die vom Abschlag aus erreichbar ist, muss selbst zum
- * Loch führen. Geprüft wird auf dem Raster der Wegsuche; Wasser und Wände
- * sind dort keine Stellen, an denen ein Ball liegt.
+ * Jede Rasterstelle, die von einem Abschlag aus erreichbar ist, muss selbst
+ * zum Loch führen. Seit dem 29.11.2026 prüft das auch `pruefeKarte` (über
+ * `grubenVon`, für jede künftige Bahn mit Höhe); hier steht es weiter
+ * ausdrücklich, mit den Fundstellen in der Meldung.
  */
 function gruben(karte: Karte): string[] {
-  const [ax, ay] = karte.abschlaege[0];
   const funde: string[] = [];
-  for (let y = RASTER / 2; y < karte.hoehe; y += RASTER * 2) {
-    for (let x = RASTER / 2; x < karte.breite; x += RASTER * 2) {
-      if (!erreichbarZwischen(karte, ax, ay, x, y)) continue;
-      if (!erreichbarVon(karte, x, y)) funde.push(`(${x}, ${y})`);
-    }
+  for (const [ax, ay] of karte.abschlaege) {
+    for (const [x, y] of grubenVon(karte, ax, ay)) funde.push(`(${x}, ${y})`);
   }
   return funde;
 }

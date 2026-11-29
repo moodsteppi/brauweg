@@ -9,10 +9,12 @@ import type { Karte } from '../../karte';
  * zaghafter rollt die Schanze nur wieder herunter.
  *
  *   y  4,5 ─ das Loch links bei (4, 4,5), neben der Flugbahn der Schanze
- *   y 10,5 bis 13 ─ der Graben: 2,5 E breit, 0,5 E tief, voll Wasser, von
+ *   y 10,5 bis 14 ─ der Graben: 3,5 E breit, 0,5 E tief, voll Wasser, von
  *          der linken Bande bis x 11. Rechts (x 11 bis 14) bleibt der Steg.
- *   y 14 bis 17 ─ die Schanze (x 5,5 bis 8,5, 1 E auf 3 E). Zwischen ihrer
- *          Kante und dem Graben liegt 1 E Rasen.
+ *   y 14 bis 17 ─ die Schanze (x 5,5 bis 8,5, 1 E auf 3 E). Der Graben
+ *          beginnt genau an ihrer Kante: Wer abhebt, ist in der Luft, und
+ *          Wasser wirkt nur am Boden (bis zum 29.11.2026 lag hier 1 E Rasen
+ *          dazwischen, weil das Wasser den Ball sonst schon an der Kante fing).
  *   y 21 ─ Abschlag, vor der Schanze
  *
  * Sicher: nach rechts vor den Steg legen, hinüber, zum Loch putten.
@@ -39,9 +41,9 @@ export const bahn: Karte = {
   ],
   loch: [4, 4.5],
   waende: [],
-  zonen: [{ art: 'wasser', x: 0, y: 10.5, w: 11, h: 2.5 }],
+  zonen: [{ art: 'wasser', x: 0, y: 10.5, w: 11, h: 3.5 }],
   hoehen: [
-    { art: 'plateau', x: 0, y: 10.5, w: 11, h: 2.5, hoch: -0.5 },
+    { art: 'plateau', x: 0, y: 10.5, w: 11, h: 3.5, hoch: -0.5 },
     { art: 'rampe', x: 5.5, y: 14, w: 3, h: 3, nach: 'n', von: 0, bis: 1 },
   ],
   kisten: [

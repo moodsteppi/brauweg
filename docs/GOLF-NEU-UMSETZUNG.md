@@ -402,10 +402,12 @@ zwischen −1,5 und 4; Abschlag und Loch mindestens 1 E von jeder Stufe und an
 einem Ort, an dem ein Ball liegen bleibt (Gefälle bis 8 %); Kisten (höchstens
 6) nicht in Wand oder Zone außer Sand und Eis, 0,9 E von Wänden, 0,7 E von
 Stufen, 2 E von Loch, Abschlag und einander, vom Abschlag aus erreichbar und
-von ihnen aus das Loch.
+von ihnen aus das Loch; keine Grube (seit dem 29.11.2026): Von jeder Stelle,
+an die ein Ball von einem Abschlag aus rollen oder fallen kann, führt ein Weg
+zum Loch (`grubenVon` in bot.ts).
 
 **Was der Bot kann und was nicht.** Er findet Rampen (das Wegfeld sperrt
-Stufen bergauf), spielt den Fuß einer Rampe an und dann hinauf, fällt über
+Stufen bergauf und führt an ihrer Unterkante einen Radius entfernt vorbei), spielt den Fuß einer Rampe an und dann hinauf, fällt über
 Kanten hinunter, wenn das der kürzere Weg ist, und probt an jeder Bahn mit
 Höhe jeden Schlag in der echten Physik. Er **plant keine Flüge**: Ein Loch,
 das man NUR über eine Schanze erreicht (Insel, andere Seite einer Spalte),
@@ -432,7 +434,8 @@ Wer zu schwach schlägt, rollt die Rampe wieder hinunter und über den Fuß
 hinaus (aus 2 E davor mit Kraft 0,4 an 1 auf 4: 0,7 E hoch, dann zurück bis
 einen halben Schritt hinter den Start).
 Eine Rampe mit bis zu 8 % Gefälle (1 auf 12,5) hält den Ball; alles
-Steilere nicht.
+Steilere nicht. (Bis zum 29.11.2026 hielt sie ihn nur bis 3,9 %, darüber
+kroch ein langsamer Ball bis an den Rand — siehe Haftung in `bewege`.)
 
 | Sturz von einer Stufe: Tempo an der Kante → Flugweite | 3,6 E/s | 6,6 | 10 | 15,7 | 23,8 |
 | --- | --- | --- | --- | --- | --- |
@@ -463,7 +466,9 @@ Aufprall von 8 E/s, das ist ein Fall aus gut 1 E).
 **Sonst:** Ein Sprungfeld wirkt an Bahnen mit Höhe wie an flachen (es trägt
 über alles hinweg, `z` zeigt nur einen Bogen) — nicht über eine Stufe werfen
 lassen, die Höhe springt dann im Bild. Wasser, Portal und Strudel wirken nur
-am Boden: Über einen Teich kann man fliegen. Kisten gibt es nur im
+am Boden: Über einen Teich kann man fliegen, auch wenn er genau an der
+Kante der Schanze beginnt (bis zum 29.11.2026 fing ihn das Wasser dort noch
+im Unterschritt des Abhebens). Kisten gibt es nur im
 Fun-Modus; an einer Bahn mit Kisten fallen die gewürfelten Felder weg.
 
 ## 7. Die Bühne (Paket B)
