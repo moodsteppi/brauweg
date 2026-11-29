@@ -1,6 +1,6 @@
 import { Ebene } from '../pinguin';
 import { LobbyFigur } from '../startseite/LobbyFigur';
-import { FUSS, type Emote, type Figur } from '../startseite/lobby';
+import { FUSS, rasterVon, type Emote, type Figur } from '../startseite/lobby';
 import { AUGEN } from './skin';
 
 /**
@@ -44,7 +44,15 @@ export function AnprobeFigur({
   return (
     <span
       className="sp-anprobe"
-      style={{ height: hoehe, marginBottom: `calc(${hoehe} * ${(FUSS - 1).toFixed(3)})` }}
+      // So breit wie die Zelle der Bewegung: Tanzen, Jubeln und Schneeball
+      // sind 1,2 Zellhöhen breit, die Figur steht mittig darin. In einer
+      // quadratischen Hülle rutschte sie um 0,1 Höhe nach rechts (Robin:
+      // „nach rechts verzogen“).
+      style={{
+        height: hoehe,
+        aspectRatio: String(rasterVon(emote).weite),
+        marginBottom: `calc(${hoehe} * ${(FUSS - 1).toFixed(3)})`,
+      }}
     >
       <LobbyFigur figur={figur} emote={emote} hoehe={hoehe} onFertig={onFertig} />
       {zeigen && (

@@ -113,7 +113,9 @@ export function ProfilNeu({
           </button>
           <button type="button" className="sp-platz" onClick={() => onSpind('emotes')}>
             <span className="sp-platz-bild sp-platz-emote">
-              <LobbyFigur figur={figur} emote="tanzen" hoehe="60px" standbild={0.35} />
+              {/* Winken ist eine Zelle breit und bleibt am Boden — Tanzen war 1,2 breit
+                  und hing unter die Planke (Robin: „nach unten und nach rechts verzogen“). */}
+              <LobbyFigur figur={figur} emote="winken" hoehe="52px" standbild={0.5} />
             </span>
             <span className="sp-platz-name">Emote</span>
           </button>
