@@ -14,6 +14,7 @@ import { ABGANG_MS, GruppenDienst, type Abruf, type GruppenSicht } from '../src/
 import { tableWithSeats } from '../src/tables/service.js';
 import { Vermittlung } from '../src/suche/vermittlung.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
+import * as schema from '../src/db/schema.js';
 
 async function setup() {
   const ctx = await createTestContext();
@@ -213,4 +214,23 @@ test('Sofort mit Bots beendet die laufende Suche im selben Aufruf; ein zweiter O
   // Niemand aus der Gruppe sucht mehr — sonst bekaeme er gleich einen zweiten Tisch.
   assert.equal(a.vermittlung.stand('skat', a.anna.id).sucht, false);
   assert.equal(a.vermittlung.stand('skat', a.bert.id).sucht, false);
+});
+
+test('jedes Mitglied bringt seinen getragenen Skin mit — ohne Skin der Start-Pinguin', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  // Direkt in account_avatar: Kaufen und Anziehen prüfen die Skin-Tests, hier zählt nur der Weg auf die Bühne.
+  await a.ctx.db.insert(schema.accountAvatar).values({ accountId: a.cara.id, slot: 'skin', itemId: 'skin-mia' });
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  assert.equal((await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
+  // Caras eigener Abruf bringt ihren Skin mit; Anna sieht ihn beim nächsten Takt.
+  await a.rufe(a.cara, 'GET', '/api/gruppe');
+  const beiAnna = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(
+    beiAnna.gruppe?.mitglieder.map((m) => [m.name, m.skin]),
+    [
+      ['Anna', null],
+      ['Cara', 'skin-mia'],
+    ],
+  );
 });

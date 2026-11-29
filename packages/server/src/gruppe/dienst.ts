@@ -60,6 +60,13 @@ interface Mitglied {
   bereit: boolean;
   /** Das letzte Emote mit laufender Nummer — der Client spielt jede neue Nummer einmal ab. */
   emote: { art: Emote; nr: number } | null;
+  /**
+   * Der getragene Skin (`skin-<figur>`, Platz `skin` im Kosmetik-Katalog) oder
+   * null für den Start-Pinguin. Jeder bringt ihn mit seinem eigenen Abruf mit —
+   * so kostet die Bühne keine Abfrage je Mitglied und Takt, und ein frisch
+   * gekaufter Skin steht nach höchstens einem Takt bei allen auf der Bühne.
+   */
+  skin: string | null;
 }
 
 interface Tisch {
@@ -109,6 +116,8 @@ export interface GruppenSicht {
     bereit: boolean;
     online: boolean;
     emote: { art: Emote; nr: number } | null;
+    /** `skin-<figur>` oder null (Start-Pinguin) — der Client macht daraus die Figur. */
+    skin: string | null;
   }[];
   readonly modus: { spiel: GameId; art: string | null };
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
@@ -155,12 +164,15 @@ export class GruppenDienst {
   }
 
   /** Stand für die Startseite — zugleich Lebenszeichen. */
-  async abruf(kontoId: string, name: string): Promise<Abruf> {
+  async abruf(kontoId: string, name: string, skin?: string | null): Promise<Abruf> {
     this.lebt(kontoId);
     this.aufraeumen();
     const gruppe = this.gruppeVonKonto(kontoId);
     const mitglied = gruppe?.mitglieder.find((m) => m.kontoId === kontoId);
-    if (mitglied) mitglied.name = name;
+    if (mitglied) {
+      mitglied.name = name;
+      if (skin !== undefined) mitglied.skin = skin;
+    }
     if (gruppe?.suche) await this.sucheWeiter(gruppe, kontoId);
 
     const listen = await listFriendships(this.db, kontoId);
@@ -450,7 +462,7 @@ export class GruppenDienst {
       id: randomUUID(),
       code: this.freierCode(),
       fuehrt: kontoId,
-      mitglieder: [{ kontoId, name, bereit: true, emote: null }],
+      mitglieder: [{ kontoId, name, bereit: true, emote: null, skin: null }],
       modus: { spiel: 'golf' as GameId, art: null, config: undefined },
       tisch: null,
       zaehler: 0,
@@ -467,7 +479,7 @@ export class GruppenDienst {
     if (gruppe.mitglieder.length >= GRUPPE_MAX) throw conflict('gruppeVoll');
     const alte = this.gruppeVonKonto(kontoId);
     if (alte) this.entferne(alte, kontoId);
-    gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null });
+    gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null, skin: null });
     this.gruppeVon.set(kontoId, gruppe.id);
     this.lebt(kontoId);
   }
@@ -538,6 +550,7 @@ export class GruppenDienst {
         bereit: m.bereit,
         online: this.online(m.kontoId),
         emote: m.emote,
+        skin: m.skin,
       })),
       modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
