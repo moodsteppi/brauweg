@@ -215,7 +215,7 @@ export default {
   'error.einladungWeg': 'Diese Einladung gilt nicht mehr.',
   'error.gruppeVoll': 'Die Gruppe ist schon voll.',
   'error.gruppeZuGross': 'Für dieses Spiel ist die Gruppe zu groß.',
-  'error.keinFreund': 'Einladen kannst du nur Freunde.',
+  'error.keinFreund': 'Einladen kannst du nur Freunde und Leute aus deinem Clan.',
   'error.keineGruppe': 'Du bist gerade in keiner Gruppe.',
   'error.nichtFuehrend': 'Das darf nur, wer die Gruppe führt.',
   'error.selbst': 'Dich selbst kannst du nicht einladen.',

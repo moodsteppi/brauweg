@@ -252,3 +252,23 @@ test('Lobby-Emotes aus dem Shop nur mit Besitz; Freunde zeigen ihren Skin', asyn
   await a.ctx.db.insert(schema.accountCosmetic).values({ accountId: a.anna.id, itemId: 'lobbyemote-schneeball' });
   assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/emote', { emote: 'schneeball' })).statusCode, 200);
 });
+
+test('Clan-Mitglieder stehen im Abruf und lassen sich ohne Freundschaft einladen', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const [clan] = await a.ctx.db.insert(schema.club).values({ name: 'Eisbrecher', adminAccountId: a.anna.id }).returning({ id: schema.club.id });
+  await a.ctx.db.insert(schema.clubMember).values([
+    { clubId: clan!.id, accountId: a.anna.id, role: 'admin' },
+    { clubId: clan!.id, accountId: a.cara.id },
+  ]);
+  const abruf = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(abruf.clan?.name, 'Eisbrecher');
+  assert.deepEqual(abruf.clan?.mitglieder.map((m) => m.name), ['Cara']);
+
+  // Cara ist keine Freundin, aber im Clan: Einladen und Annehmen gehen. Bert (weder noch) bleibt draußen.
+  assert.equal((await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.bert.id}`)).statusCode, 403);
+  assert.equal((await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.cara.id}`)).statusCode, 200);
+  const beiCara = (await a.rufe(a.cara, 'GET', '/api/gruppe')).json() as Abruf;
+  const drin = (await a.rufe(a.cara, 'POST', `/api/gruppe/einladung/${beiCara.einladungen[0]!.id}/annehmen`)).json() as Abruf;
+  assert.deepEqual(drin.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Cara']);
+});
