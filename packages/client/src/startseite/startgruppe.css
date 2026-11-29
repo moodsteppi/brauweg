@@ -1678,11 +1678,18 @@
   color: #9ff09a;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
-/* Kurse als Wisch-Karussell. */
+/* Kurse als Wisch-Karussell — nur waagerecht. `overflow-x: auto` allein macht
+   auch die Senkrechte rollbar (die vergrößerte Mittelkarte ragt über), und das
+   Karussell ließ sich hoch und runter schieben samt Gummiband (Robin,
+   29.11.2026: „voll verwirrend“). Darum Senkrechte zu, nur Waagerecht-Gesten,
+   und kein Durchreichen des Gummibands an die Seite. */
 :is(.sg, .gg) .gg-kurse {
   display: flex;
   gap: 10px;
   overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   padding: 10px 30%;

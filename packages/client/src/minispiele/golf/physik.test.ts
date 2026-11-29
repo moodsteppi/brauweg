@@ -224,6 +224,39 @@ describe('Ball gegen Ball', () => {
     expect(istImmun(z, z.baelle[0])).toBe(false);
   });
 
+  it('laesst an den neuen Kursen auch den ersten Schlag vom Abschlag durch die anderen hindurch', () => {
+    // Robin, 29.11.2026: Zwei schlagen kurz nacheinander ab — der erste liegt
+    // noch am Abschlag und war bisher schon kein Geist mehr.
+    const alt = karteMit({ id: 'abschlag-alt', abschlaege: [[6, 17]] });
+    const neu = karteMit({ id: 'abschlag-neu', abschlaege: [[6, 17]], kurs: 'burghof' });
+    const lauf = (karte: Karte): Partiezustand => {
+      const z = starte(karte, { sitze: 2 });
+      laufe(z, 30, karte, [schlag(0, 0, 1, 0, -1, 0.05), schlag(2, 1, 1, 0, -1, 0.6)]);
+      return z;
+    };
+    const z = lauf(neu);
+    expect(z.aktuell.abschlagGeist).toBe(true);
+    // Sitz 0 rollt nur ein Stück; der Schlag von Sitz 1 geht hindurch und schiebt ihn nicht weiter.
+    const allein = starte(neu, { sitze: 1 });
+    laufe(allein, 30, neu, [schlag(0, 0, 1, 0, -1, 0.05)]);
+    expect(z.baelle[0].y).toBe(allein.baelle[0].y);
+    // An einer alten Bahn bleibt es beim Stoß — dort rechnet alles wie vorher.
+    const za = lauf(alt);
+    expect(za.aktuell.abschlagGeist).toBeUndefined();
+    expect(za.baelle[0].y).toBeLessThan(allein.baelle[0].y);
+  });
+
+  it('macht den Ball nach seinem ersten Schlag wieder stossbar, sobald er liegt', () => {
+    const karte = karteMit({ id: 'abschlag-liegt', abschlaege: [[6, 17]], kurs: 'burghof' });
+    const z = starte(karte, { sitze: 1 });
+    laufe(z, 1, karte, [schlag(z.takt, 0, 1, 0, -1, 0.1)]);
+    expect(z.baelle[0].ruht).toBe(false);
+    expect(istImmun(z, z.baelle[0])).toBe(true);
+    laufe(z, 200, karte);
+    expect(z.baelle[0].ruht).toBe(true);
+    expect(istImmun(z, z.baelle[0])).toBe(false);
+  });
+
   it('macht einen aus dem Wasser zurueckgesetzten Ball wieder zum Geist', () => {
     const karte = karteMit({ id: 'wassergeist', abschlaege: [[6, 17]], zonen: [{ art: 'wasser', x: 4, y: 9, w: 4, h: 3 }] });
     const z = starte(karte, { sitze: 1 });
