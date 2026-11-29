@@ -1,0 +1,642 @@
+/**
+ * Brosiedler-Kern: die Kataloge (Waren, Stufen, Gebäude, Schiffe, Ziele) und
+ * alle Stellschrauben an einer Stelle.
+ *
+ * Die Zahlen für Stufe 1–2 stammen unverändert aus der Wirtschafts-Probe
+ * (`proben/brosiedler/wirtschaft/wirtschaft.ts`), dort sind sie mit Robin
+ * abgestimmt. Stufe 3–4 sind nach demselben Muster weitergebaut: Ein Haus der
+ * nächsten Stufe zahlt deutlich mehr, als seine neuen Ketten im Unterhalt
+ * kosten, aber erst, wenn drei bis fünf Häuser an einer Kette hängen.
+ *
+ * Die Ids der Gebäude sind verbindlich (docs/BROSIEDLER-UMSETZUNG.md), an
+ * ihnen hängen die Bilder `public/brosiedler/geb/<id>-<r>.webp`.
+ */
+
+// ---------------------------------------------------------------------------
+// Waren
+// ---------------------------------------------------------------------------
+
+export const WAREN = [
+  'fisch',
+  'obst',
+  'most',
+  'weizen',
+  'mehl',
+  'brot',
+  'wolle',
+  'kleidung',
+  'hopfen',
+  'bier',
+  'trauben',
+  'wein',
+  'wachs',
+  'kerzen',
+  'gold',
+  'schmuck',
+  'holz',
+  'bretter',
+  'lehm',
+  'ziegel',
+  'erz',
+  'eisen',
+  'werkzeug',
+  'sand',
+  'glas',
+] as const;
+export type Ware = (typeof WAREN)[number];
+
+export const WARENNAMEN: Record<Ware, string> = {
+  fisch: 'Fisch',
+  obst: 'Obst',
+  most: 'Most',
+  weizen: 'Weizen',
+  mehl: 'Mehl',
+  brot: 'Brot',
+  wolle: 'Wolle',
+  kleidung: 'Kleidung',
+  hopfen: 'Hopfen',
+  bier: 'Bier',
+  trauben: 'Trauben',
+  wein: 'Wein',
+  wachs: 'Wachs',
+  kerzen: 'Kerzen',
+  gold: 'Gold',
+  schmuck: 'Schmuck',
+  holz: 'Holz',
+  bretter: 'Bretter',
+  lehm: 'Lehm',
+  ziegel: 'Ziegel',
+  erz: 'Erz',
+  eisen: 'Eisen',
+  werkzeug: 'Werkzeug',
+  sand: 'Sand',
+  glas: 'Glas',
+};
+
+/** Was beim Bauen und Aufsteigen bezahlt wird (neben Talern). */
+export const BAUSTOFFE = ['holz', 'bretter', 'ziegel', 'werkzeug', 'glas'] as const;
+export type Baustoff = (typeof BAUSTOFFE)[number];
+
+export type Kosten = { taler: number } & Partial<Record<Baustoff, number>>;
+
+// ---------------------------------------------------------------------------
+// Inseln
+// ---------------------------------------------------------------------------
+
+export const KLIMAS = ['nord', 'mitte', 'sued'] as const;
+export type Klima = (typeof KLIMAS)[number];
+export const KLIMANAMEN: Record<Klima, string> = { nord: 'Nord', mitte: 'Mitte', sued: 'Süd' };
+
+/**
+ * Was nur auf manchen Inseln wächst. Lehm steht mit drin, weil der Auftrag
+ * sagt „die Startinsel hat immer … Lehm“ — das ergibt nur Sinn, wenn andere
+ * Inseln keinen haben dürfen.
+ */
+export const FRUCHTBARKEITEN = ['obst', 'hopfen', 'wein', 'gold', 'erz', 'lehm'] as const;
+export type Fruchtbarkeit = (typeof FRUCHTBARKEITEN)[number];
+export const FRUCHTBARKEITSNAMEN: Record<Fruchtbarkeit, string> = {
+  obst: 'Obst',
+  hopfen: 'Hopfen',
+  wein: 'Wein',
+  gold: 'Gold',
+  erz: 'Erz',
+  lehm: 'Lehm',
+};
+
+export const INSELGROESSEN = ['klein', 'mittel', 'gross'] as const;
+export type Inselgroesse = (typeof INSELGROESSEN)[number];
+export const INSELGROESSENNAMEN: Record<Inselgroesse, string> = { klein: 'klein', mittel: 'mittel', gross: 'groß' };
+
+/**
+ * Böden. Auf der Karte steht je Feld nur der Index in diese Liste (ein Byte),
+ * weil die Welt 256 × 256 Felder hat und ein Text je Feld den Speicher und
+ * jedes Kopieren aufbläht.
+ */
+export const BOEDEN = ['wasser', 'strand', 'wiese', 'huegel', 'berg'] as const;
+export type Boden = (typeof BOEDEN)[number];
+export const WASSER = 0;
+export const STRAND = 1;
+export const WIESE = 2;
+export const HUEGEL = 3;
+export const BERG = 4;
+
+// ---------------------------------------------------------------------------
+// Stufen
+// ---------------------------------------------------------------------------
+
+export const STUFEN = ['bauern', 'buerger', 'kaufleute', 'adel'] as const;
+export type Stufe = (typeof STUFEN)[number];
+export const STUFENNAMEN: Record<Stufe, string> = {
+  bauern: 'Bauern',
+  buerger: 'Bürger',
+  kaufleute: 'Kaufleute',
+  adel: 'Adel',
+};
+
+export const DIENSTE = ['marktplatz', 'kapelle', 'wirtshaus', 'badehaus'] as const;
+export type Dienst = (typeof DIENSTE)[number];
+/** Bit je Dienst, so passt die Abdeckung eines Hauses in eine Zahl. */
+export const DIENSTBIT: Record<Dienst, number> = { marktplatz: 1, kapelle: 2, wirtshaus: 4, badehaus: 8 };
+
+export interface Stufenwerte {
+  haus: GebaeudeId;
+  bewohner: number;
+  /** Taler je Bewohner und Minute bei voller Zufriedenheit. */
+  steuer: number;
+  /** Einheiten je Bewohner und Minute. Fehlt eine Ware, braucht die Stufe sie nicht. */
+  verbrauch: Partial<Record<Ware, number>>;
+  dienste: Dienst[];
+  /** Was der Aufstieg IN diese Stufe kostet (aus dem Lager der Insel). */
+  aufstieg: Partial<Record<Baustoff, number>>;
+}
+
+export const STUFENWERTE: Record<Stufe, Stufenwerte> = {
+  // Stufe 1–2: Zahlen der Probe.
+  bauern: {
+    haus: 'huette',
+    bewohner: 2,
+    steuer: 3,
+    verbrauch: { fisch: 0.12, most: 0.1 },
+    dienste: ['marktplatz'],
+    aufstieg: {},
+  },
+  buerger: {
+    haus: 'fachwerkhaus',
+    bewohner: 6,
+    steuer: 5,
+    verbrauch: { fisch: 0.08, most: 0.08, brot: 0.1, kleidung: 0.06 },
+    dienste: ['marktplatz', 'kapelle'],
+    aufstieg: { holz: 2, bretter: 4 },
+  },
+  // Stufe 3–4: weitergebaut. Ein Bürgerhaus zahlt 84 statt 30 Taler je
+  // Minute; die Bier- und Weinkette (mit Wirtshaus) kostet rund 30 im
+  // Unterhalt und trägt drei Häuser. Der Grundverbrauch sinkt je Kopf, sonst
+  // fräßen zwölf Kaufleute die Fischer leer, die vorher sechs Bürger trugen.
+  kaufleute: {
+    haus: 'buergerhaus',
+    bewohner: 12,
+    steuer: 7,
+    verbrauch: { fisch: 0.05, most: 0.05, brot: 0.08, kleidung: 0.05, bier: 0.05, wein: 0.04 },
+    dienste: ['marktplatz', 'kapelle', 'wirtshaus'],
+    aufstieg: { bretter: 4, ziegel: 4, werkzeug: 2 },
+  },
+  adel: {
+    haus: 'stadtpalais',
+    bewohner: 20,
+    steuer: 10,
+    verbrauch: {
+      fisch: 0.03,
+      most: 0.03,
+      brot: 0.06,
+      kleidung: 0.05,
+      bier: 0.04,
+      wein: 0.05,
+      kerzen: 0.04,
+      schmuck: 0.025,
+    },
+    dienste: ['marktplatz', 'kapelle', 'wirtshaus', 'badehaus'],
+    aufstieg: { ziegel: 6, werkzeug: 3, glas: 4 },
+  },
+};
+
+/** Waren, die irgendeine Stufe verbraucht — der Rest sind Zwischenwaren und Baustoffe. */
+export const ENDWAREN: Ware[] = WAREN.filter((w) => STUFEN.some((s) => (STUFENWERTE[s].verbrauch[w] ?? 0) > 0));
+
+/** Bedürfnisse einer Stufe in fester Reihenfolge: erst Waren, dann Dienste. Bit i im Mangel-Feld eines Hauses ist Eintrag i. */
+export function beduerfnisse(stufe: Stufe): { art: 'ware' | 'dienst'; id: Ware | Dienst; rate: number }[] {
+  const w = STUFENWERTE[stufe];
+  const liste: { art: 'ware' | 'dienst'; id: Ware | Dienst; rate: number }[] = [];
+  for (const ware of WAREN) {
+    const rate = w.verbrauch[ware] ?? 0;
+    if (rate > 0) liste.push({ art: 'ware', id: ware, rate });
+  }
+  for (const d of w.dienste) liste.push({ art: 'dienst', id: d, rate: 0 });
+  return liste;
+}
+
+// ---------------------------------------------------------------------------
+// Gebäude
+// ---------------------------------------------------------------------------
+
+export const GEBAEUDE_IDS = [
+  'huette',
+  'fachwerkhaus',
+  'buergerhaus',
+  'stadtpalais',
+  'kontor',
+  'lagerhaus',
+  'marktplatz',
+  'kapelle',
+  'wirtshaus',
+  'badehaus',
+  'holzfaeller',
+  'fischer',
+  'obstgarten',
+  'schaffarm',
+  'weizenfeld',
+  'hopfengarten',
+  'weinberg',
+  'imkerei',
+  'goldmine',
+  'erzmine',
+  'lehmgrube',
+  'sandgrube',
+  'mosterei',
+  'muehle',
+  'baeckerei',
+  'weberei',
+  'brauerei',
+  'kelterei',
+  'kerzenzieher',
+  'goldschmied',
+  'saegewerk',
+  'ziegelei',
+  'schmelze',
+  'schmiede',
+  'glashuette',
+  'werft',
+  'wachturm',
+] as const;
+export type GebaeudeId = (typeof GEBAEUDE_IDS)[number];
+
+export type Gruppe = 'wohnen' | 'oeffentlich' | 'rohstoff' | 'werkstatt' | 'hafen';
+export const GRUPPENNAMEN: Record<Gruppe, string> = {
+  wohnen: 'Wohnen',
+  oeffentlich: 'Öffentlich',
+  rohstoff: 'Rohstoffe',
+  werkstatt: 'Werkstätten',
+  hafen: 'Häfen und Wehr',
+};
+
+export interface Lage {
+  /** Wasser muss an die Grundfläche grenzen. */
+  ufer?: boolean;
+  /** Ein Bergfeld muss an die Grundfläche grenzen; gebaut wird auch auf Hügeln. */
+  berg?: boolean;
+  /** Mindestens ein Feld der Grundfläche ist Strand. */
+  strand?: boolean;
+  /** So viele Bäume müssen in Reichweite stehen. */
+  wald?: boolean;
+  fruchtbarkeit?: Fruchtbarkeit;
+}
+
+export interface GebaeudeDef {
+  id: GebaeudeId;
+  name: string;
+  gruppe: Gruppe;
+  groesse: 1 | 2 | 3;
+  kosten: Kosten;
+  /** Taler je Minute, auch im Leerlauf (Probe: sonst lohnt Überbauen nie zu wenig). */
+  unterhalt: number;
+  /** Ab dieser Stufe (höchste je erreichte des Spielers) freigeschaltet. */
+  stufe: Stufe;
+  /** Wohnhäuser ab Stufe 2 entstehen nur durch Aufstieg. */
+  baubar: boolean;
+  lage: Lage;
+  betrieb?: { ware: Ware; rohstoffe: Ware[]; takte: number };
+  dienst?: { dienst: Dienst; reichweite: number };
+  einfluss?: number;
+  /** Lagerplatz je Ware, den das Gebäude der Insel gibt. */
+  lager?: number;
+  haus?: Stufe;
+  /** Nur mit eingeschaltetem Kampf. */
+  kampf?: boolean;
+}
+
+const k = (taler: number, holz = 0, bretter = 0, ziegel = 0, werkzeug = 0, glas = 0): Kosten => {
+  const kosten: Kosten = { taler };
+  if (holz) kosten.holz = holz;
+  if (bretter) kosten.bretter = bretter;
+  if (ziegel) kosten.ziegel = ziegel;
+  if (werkzeug) kosten.werkzeug = werkzeug;
+  if (glas) kosten.glas = glas;
+  return kosten;
+};
+
+function betrieb(
+  id: GebaeudeId,
+  name: string,
+  gruppe: Gruppe,
+  ware: Ware,
+  rohstoffe: Ware[],
+  takte: number,
+  unterhalt: number,
+  kosten: Kosten,
+  stufe: Stufe,
+  lage: Lage = {},
+): GebaeudeDef {
+  return { id, name, gruppe, groesse: 2, kosten, unterhalt, stufe, baubar: true, lage, betrieb: { ware, rohstoffe, takte } };
+}
+
+const LISTE: GebaeudeDef[] = [
+  // Wohnen. Die Hütte kostet wie in der Probe 30 Taler und 3 Holz.
+  { id: 'huette', name: 'Hütte', gruppe: 'wohnen', groesse: 1, kosten: k(30, 3), unterhalt: 0, stufe: 'bauern', baubar: true, lage: {}, haus: 'bauern' },
+  { id: 'fachwerkhaus', name: 'Fachwerkhaus', gruppe: 'wohnen', groesse: 1, kosten: k(0), unterhalt: 0, stufe: 'buerger', baubar: false, lage: {}, haus: 'buerger' },
+  { id: 'buergerhaus', name: 'Bürgerhaus', gruppe: 'wohnen', groesse: 1, kosten: k(0), unterhalt: 0, stufe: 'kaufleute', baubar: false, lage: {}, haus: 'kaufleute' },
+  { id: 'stadtpalais', name: 'Stadtpalais', gruppe: 'wohnen', groesse: 2, kosten: k(0), unterhalt: 0, stufe: 'adel', baubar: false, lage: {}, haus: 'adel' },
+
+  // Öffentlich. Das Kontor kostet keinen Unterhalt: Es ist die Verwaltung,
+  // und ein Unterhalt hier hätte die abgestimmte Probe-Bilanz verschoben.
+  { id: 'kontor', name: 'Kontor', gruppe: 'oeffentlich', groesse: 3, kosten: k(300, 6, 6), unterhalt: 0, stufe: 'bauern', baubar: true, lage: { ufer: true }, einfluss: 20, lager: 40 },
+  { id: 'lagerhaus', name: 'Lagerhaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(80, 4, 2), unterhalt: 1, stufe: 'bauern', baubar: true, lage: {}, einfluss: 12, lager: 30 },
+  { id: 'marktplatz', name: 'Marktplatz', gruppe: 'oeffentlich', groesse: 3, kosten: k(100, 4, 2), unterhalt: 2.5, stufe: 'bauern', baubar: true, lage: {}, einfluss: 12, dienst: { dienst: 'marktplatz', reichweite: 12 } },
+  { id: 'kapelle', name: 'Kapelle', gruppe: 'oeffentlich', groesse: 2, kosten: k(150, 4, 5), unterhalt: 5, stufe: 'bauern', baubar: true, lage: {}, dienst: { dienst: 'kapelle', reichweite: 10 } },
+  { id: 'wirtshaus', name: 'Wirtshaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(250, 0, 6, 4), unterhalt: 8, stufe: 'buerger', baubar: true, lage: {}, dienst: { dienst: 'wirtshaus', reichweite: 10 } },
+  { id: 'badehaus', name: 'Badehaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(400, 0, 6, 6, 2, 4), unterhalt: 12, stufe: 'kaufleute', baubar: true, lage: {}, dienst: { dienst: 'badehaus', reichweite: 10 } },
+
+  // Rohstoffe. Holzfäller und Sägewerk kosten keine Bretter (Probe: sonst
+  // fährt sich die Insel fest — kein Brett ohne Sägewerk, kein Sägewerk ohne Brett).
+  betrieb('holzfaeller', 'Holzfäller', 'rohstoff', 'holz', [], 20, 1, k(30), 'bauern', { wald: true }),
+  betrieb('fischer', 'Fischerhütte', 'rohstoff', 'fisch', [], 30, 2.5, k(60, 3, 2), 'bauern', { ufer: true }),
+  betrieb('obstgarten', 'Obstgarten', 'rohstoff', 'obst', [], 30, 1.5, k(40, 2), 'bauern', { fruchtbarkeit: 'obst' }),
+  betrieb('schaffarm', 'Schaffarm', 'rohstoff', 'wolle', [], 45, 2.5, k(50, 3, 1), 'bauern'),
+  betrieb('weizenfeld', 'Weizenfeld', 'rohstoff', 'weizen', [], 40, 1.5, k(40, 2), 'bauern'),
+  betrieb('hopfengarten', 'Hopfengarten', 'rohstoff', 'hopfen', [], 40, 2, k(60, 2, 2), 'buerger', { fruchtbarkeit: 'hopfen' }),
+  betrieb('weinberg', 'Weinberg', 'rohstoff', 'trauben', [], 40, 2.5, k(80, 2, 2), 'buerger', { fruchtbarkeit: 'wein' }),
+  betrieb('imkerei', 'Imkerei', 'rohstoff', 'wachs', [], 40, 2.5, k(150, 0, 4, 2, 1), 'kaufleute'),
+  betrieb('goldmine', 'Goldmine', 'rohstoff', 'gold', [], 60, 8, k(300, 0, 6, 4, 3), 'kaufleute', { berg: true, fruchtbarkeit: 'gold' }),
+  // Die Erzmine kostet kein Werkzeug: Werkzeug entsteht erst aus Erz.
+  betrieb('erzmine', 'Erzmine', 'rohstoff', 'erz', [], 40, 4, k(120, 4, 4), 'buerger', { berg: true, fruchtbarkeit: 'erz' }),
+  betrieb('lehmgrube', 'Lehmgrube', 'rohstoff', 'lehm', [], 30, 1.5, k(40, 2), 'bauern', { fruchtbarkeit: 'lehm' }),
+  betrieb('sandgrube', 'Sandgrube', 'rohstoff', 'sand', [], 30, 1.5, k(60, 2, 2), 'kaufleute', { strand: true }),
+
+  // Werkstätten. Stufe 1–2 wie in der Probe; die Brotkette ist schon für
+  // Bauern frei, weil der Bauplan-Bot (und ein Spieler) sie vor den ersten
+  // Bürgern baut.
+  betrieb('mosterei', 'Mosterei', 'werkstatt', 'most', ['obst'], 30, 3, k(80, 2, 3), 'bauern'),
+  betrieb('muehle', 'Mühle', 'werkstatt', 'mehl', ['weizen'], 20, 5, k(120, 3, 4), 'bauern'),
+  betrieb('baeckerei', 'Bäckerei', 'werkstatt', 'brot', ['mehl'], 20, 5, k(100, 3, 4), 'bauern'),
+  betrieb('weberei', 'Weberei', 'werkstatt', 'kleidung', ['wolle'], 30, 5.5, k(120, 3, 4), 'bauern'),
+  betrieb('brauerei', 'Brauerei', 'werkstatt', 'bier', ['hopfen', 'weizen'], 30, 8, k(200, 0, 6, 4), 'buerger'),
+  betrieb('kelterei', 'Kelterei', 'werkstatt', 'wein', ['trauben'], 30, 7, k(200, 0, 6, 4), 'buerger'),
+  betrieb('kerzenzieher', 'Kerzenzieher', 'werkstatt', 'kerzen', ['wachs'], 40, 10, k(300, 0, 4, 6, 2), 'kaufleute'),
+  betrieb('goldschmied', 'Goldschmied', 'werkstatt', 'schmuck', ['gold'], 60, 15, k(500, 0, 4, 8, 4, 2), 'kaufleute'),
+  betrieb('saegewerk', 'Sägewerk', 'werkstatt', 'bretter', ['holz'], 30, 2.5, k(60, 4), 'bauern'),
+  // Die Ziegelei kommt mit den Bürgern: Ziegel braucht erst, was Bürger
+  // freischalten (Wirtshaus, Brauerei, Aufstieg zu Kaufleuten).
+  betrieb('ziegelei', 'Ziegelei', 'werkstatt', 'ziegel', ['lehm'], 30, 4, k(100, 2, 4), 'buerger'),
+  betrieb('schmelze', 'Schmelze', 'werkstatt', 'eisen', ['erz', 'holz'], 40, 6, k(180, 0, 4, 6), 'buerger'),
+  betrieb('schmiede', 'Schmiede', 'werkstatt', 'werkzeug', ['eisen'], 40, 7, k(200, 0, 4, 6), 'buerger'),
+  betrieb('glashuette', 'Glashütte', 'werkstatt', 'glas', ['sand', 'holz'], 40, 8, k(250, 0, 4, 6, 2), 'kaufleute'),
+
+  { id: 'werft', name: 'Werft', gruppe: 'hafen', groesse: 3, kosten: k(300, 6, 10), unterhalt: 5, stufe: 'bauern', baubar: true, lage: { ufer: true } },
+  { id: 'wachturm', name: 'Wachturm', gruppe: 'hafen', groesse: 1, kosten: k(200, 0, 4, 6, 2), unterhalt: 4, stufe: 'kaufleute', baubar: true, lage: {}, kampf: true },
+];
+
+export const GEBAEUDE: Record<GebaeudeId, GebaeudeDef> = Object.fromEntries(LISTE.map((g) => [g.id, g])) as Record<
+  GebaeudeId,
+  GebaeudeDef
+>;
+
+/** Welcher Betrieb stellt eine Ware her? Jede Ware hat genau einen. */
+export const HERSTELLER: Record<Ware, GebaeudeId> = Object.fromEntries(
+  LISTE.filter((g) => g.betrieb).map((g) => [g.betrieb!.ware, g.id]),
+) as Record<Ware, GebaeudeId>;
+
+/** Gebäude mit Lager: Hier holen und bringen Betriebe ihre Waren. */
+export function istLager(id: GebaeudeId): boolean {
+  return GEBAEUDE[id].lager !== undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Schiffe
+// ---------------------------------------------------------------------------
+
+export const SCHIFFSARTEN = ['handelsschiff', 'kriegsschiff', 'piratenschiff', 'haendlerschiff'] as const;
+export type Schiffsart = (typeof SCHIFFSARTEN)[number];
+
+/**
+ * Tempo in Feldern je Sekunde. Auf der 256er-Karte liegen Inseln 60–150
+ * Felder auseinander; schneller als in der ersten Fassung, damit eine
+ * Handelsfahrt eher zwei Minuten als fünf dauert.
+ */
+export interface SchiffDef {
+  name: string;
+  kosten: Kosten;
+  /** Sekunden in der Werft. */
+  bauzeit: number;
+  /** Felder je Sekunde. */
+  tempo: number;
+  laderaum: number;
+  lebenspunkte: number;
+  /** Schaden je Sekunde und Reichweite in Feldern; 0 = unbewaffnet. */
+  schaden: number;
+  reichweite: number;
+  unterhalt: number;
+  stufe: Stufe;
+  kampf: boolean;
+  /** Darf ein Spieler es in der Werft bauen? */
+  baubar: boolean;
+}
+
+export const SCHIFFE: Record<Schiffsart, SchiffDef> = {
+  handelsschiff: { name: 'Handelsschiff', kosten: k(300, 6, 10), bauzeit: 60, tempo: 1.2, laderaum: 80, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 3, stufe: 'bauern', kampf: false, baubar: true },
+  kriegsschiff: { name: 'Kriegsschiff', kosten: k(800, 0, 12, 0, 4), bauzeit: 90, tempo: 1.5, laderaum: 0, lebenspunkte: 100, schaden: 2, reichweite: 5, unterhalt: 8, stufe: 'kaufleute', kampf: true, baubar: true },
+  piratenschiff: { name: 'Piratenschiff', kosten: k(0), bauzeit: 0, tempo: 1.3, laderaum: 999, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: true, baubar: false },
+  haendlerschiff: { name: 'Fahrender Händler', kosten: k(0), bauzeit: 0, tempo: 1.0, laderaum: 0, lebenspunkte: 999, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: false, baubar: false },
+};
+
+// ---------------------------------------------------------------------------
+// Stellschrauben
+// ---------------------------------------------------------------------------
+
+export const WERTE = {
+  start: {
+    taler: 1000,
+    /** Wie in der Probe: Ein kleiner Vorrat, damit die ersten Bauern nicht gleich hungern. */
+    lager: { fisch: 6, most: 6, holz: 40, bretter: 20 } as Partial<Record<Ware, number>>,
+  },
+  /** Taler je neuem Straßenfeld. Klein, aber nicht null: Sonst pflastert ein Bot die Insel zu. */
+  strasseKosten: 2,
+  /** Bis zu dieser Weglänge arbeitet ein Betrieb voll, danach linear langsamer bis `wegMin`. */
+  wegFrei: 10,
+  wegAbfallBis: 40,
+  wegMin: 0.5,
+  /** Bäume in Reichweite 4, die ein Holzfäller beim Bauen braucht. */
+  waldBaeume: 6,
+  waldReichweite: 4,
+  aufstieg: {
+    /** Anteil der Bedürfnisse (0–1), ab dem ein Haus als voll versorgt gilt. */
+    versorgungsschwelle: 0.95,
+    /** So viele Sekunden muss ein Haus voll versorgt sein. */
+    dauer: 240,
+    /** So viele Häuser einer Stufe dürfen auch bei gesperrtem Aufstieg entstehen (von Robin abgesegnet). */
+    vorhut: 2,
+  },
+  zufriedenheit: {
+    start: 0.6,
+    anstieg: 0.25,
+    abfall: 0.15,
+    /** Steuer-Sockel (von Robin abgesegnet): ohne ihn eine Todesspirale aus Mangel und leerer Kasse. */
+    steuerGrund: 0.4,
+  },
+  /** Stilllegen spart die Hälfte des Unterhalts — ganz kostenlos wäre Horten von Betrieben gratis. */
+  stillgelegtUnterhalt: 0.5,
+  /** Abreißen gibt die Hälfte der Baustoffe zurück, Taler nicht. */
+  abrissErstattung: 0.5,
+  /** Sekunden zum Laden und Löschen an einem Halt. */
+  liegezeit: 5,
+  kampf: {
+    /** So viele Sekunden Dauerbeschuss braucht ein Kontor, bis es fällt. */
+    kontorWiderstand: 120,
+    /** Abbau des Beschusses je Sekunde ohne Treffer. */
+    erholung: 0.5,
+    /** Kriegsschiffe beschießen ein Kontor aus dieser Entfernung (Felder, Mitte zu Mitte). */
+    angriffsweite: 5,
+    wachturmReichweite: 6,
+    wachturmSchaden: 3,
+    piratenAb: 1200,
+    piratenAbstandMin: 600,
+    piratenAbstandMax: 900,
+    piratenMax: 2,
+    /** Nach so vielen Sekunden ziehen Piraten ab, mit oder ohne Beute. */
+    piratenDauer: 420,
+  },
+  haendler: {
+    /** Vorrat und Abnahme des Händlers je Ware; füllt sich langsam wieder auf. */
+    menge: 30,
+    nachfuellen: 20,
+    kaufAufschlag: 1.5,
+    verkaufAbschlag: 0.6,
+  },
+  /** Höchstens so viele Sekunden rechnet `nachrechnen` nach (Plan: 8 h). */
+  nachrechnenMax: 8 * 3600,
+};
+
+/** Grundpreis je Ware beim fahrenden Händler. Kauf und Verkauf leiten sich ab. */
+export const HAENDLERPREIS: Record<Ware, number> = {
+  fisch: 6,
+  obst: 3,
+  most: 8,
+  weizen: 3,
+  mehl: 6,
+  brot: 12,
+  wolle: 4,
+  kleidung: 16,
+  hopfen: 5,
+  bier: 20,
+  trauben: 5,
+  wein: 22,
+  wachs: 8,
+  kerzen: 30,
+  gold: 20,
+  schmuck: 60,
+  holz: 4,
+  bretter: 8,
+  lehm: 3,
+  ziegel: 10,
+  erz: 6,
+  eisen: 14,
+  werkzeug: 25,
+  sand: 3,
+  glas: 20,
+};
+
+export function kaufpreis(ware: Ware): number {
+  return Math.ceil(HAENDLERPREIS[ware] * WERTE.haendler.kaufAufschlag);
+}
+export function verkaufpreis(ware: Ware): number {
+  return Math.floor(HAENDLERPREIS[ware] * WERTE.haendler.verkaufAbschlag);
+}
+
+// ---------------------------------------------------------------------------
+// Bots
+// ---------------------------------------------------------------------------
+
+export const BOTSTAERKEN = ['leicht', 'mittel', 'schwer'] as const;
+export type Botstaerke = (typeof BOTSTAERKEN)[number];
+export const BOTSTAERKENAMEN: Record<Botstaerke, string> = { leicht: 'leicht', mittel: 'mittel', schwer: 'schwer' };
+
+export interface Botwerte {
+  /** Der Bot handelt alle so viele Sekunden einmal. */
+  takt: number;
+  marge: number;
+  reserveHaus: number;
+  reserveBetrieb: number;
+  baustoffGrund: number;
+  baustoffJeBewohner: number;
+  vorgriff: number;
+  /** Höchstens so viele Inseln außer der Heimat. */
+  kolonien: number;
+  /** Greift fremde Kontore an (nur „schwer“, Auftrag). */
+  angriff: boolean;
+}
+
+export const BOTWERTE: Record<Botstaerke, Botwerte> = {
+  // „mittel“ ist der Bauplan-Bot der Probe. „leicht“ denkt seltener und
+  // dehnt sich kaum aus, „schwer“ denkt öfter, kolonisiert weiter und greift an.
+  leicht: { takt: 20, marge: 1.1, reserveHaus: 400, reserveBetrieb: 60, baustoffGrund: 1, baustoffJeBewohner: 0.02, vorgriff: 1, kolonien: 1, angriff: false },
+  mittel: { takt: 10, marge: 1.1, reserveHaus: 300, reserveBetrieb: 40, baustoffGrund: 1, baustoffJeBewohner: 0.02, vorgriff: 2, kolonien: 2, angriff: false },
+  schwer: { takt: 6, marge: 1.15, reserveHaus: 250, reserveBetrieb: 40, baustoffGrund: 1.2, baustoffJeBewohner: 0.025, vorgriff: 3, kolonien: 4, angriff: true },
+};
+
+// ---------------------------------------------------------------------------
+// Ziele (Meilensteine)
+// ---------------------------------------------------------------------------
+
+export const ZIELE = [
+  { id: 'erste_huette', name: 'Die erste Hütte' },
+  { id: 'bewohner_50', name: '50 Bewohner' },
+  { id: 'erste_buerger', name: 'Die ersten Bürger' },
+  { id: 'buerger_50', name: '50 Bürger' },
+  { id: 'zweite_insel', name: 'Eine zweite Insel' },
+  { id: 'erste_route', name: 'Die erste Handelsroute' },
+  { id: 'bewohner_200', name: '200 Bewohner' },
+  { id: 'erste_kaufleute', name: 'Die ersten Kaufleute' },
+  { id: 'drei_inseln', name: 'Drei Inseln' },
+  { id: 'bewohner_500', name: '500 Bewohner' },
+  { id: 'erster_adel', name: 'Der erste Adel' },
+  { id: 'taler_10000', name: '10 000 Taler in der Kasse' },
+  { id: 'bewohner_1000', name: '1000 Bewohner' },
+  { id: 'erste_eroberung', name: 'Ein fremdes Kontor erobert' },
+  { id: 'piraten_versenkt', name: 'Ein Piratenschiff versenkt' },
+] as const;
+export type ZielId = (typeof ZIELE)[number]['id'];
+
+// ---------------------------------------------------------------------------
+// Gründe (feste Kennungen für die Übersetzung)
+// ---------------------------------------------------------------------------
+
+export const GRUENDE = {
+  unbekannter_befehl: 'Diesen Befehl gibt es nicht.',
+  ungueltig: 'Die Angaben passen nicht.',
+  unbekannter_spieler: 'Diesen Spieler gibt es nicht.',
+  unbekanntes_gebaeude: 'Dieses Gebäude gibt es nicht.',
+  nur_durch_aufstieg: 'Dieses Haus entsteht nur durch Aufstieg.',
+  stufe_fehlt: 'Dafür fehlt noch eine Bewohnerstufe.',
+  kampf_aus: 'Kampf ist in diesem Spielstand abgeschaltet.',
+  ausserhalb: 'Das liegt außerhalb der Karte.',
+  kein_land: 'Dort ist kein Land einer einzigen Insel.',
+  boden: 'Auf diesem Boden kann man das nicht bauen.',
+  belegt: 'Dort steht schon etwas.',
+  insel_frei: 'Diese Insel gehört niemandem: Zuerst ein Kontor bauen.',
+  fremde_insel: 'Diese Insel gehört einem anderen Siedler.',
+  kein_schiff: 'Für eine neue Insel braucht es ein Handelsschiff.',
+  einfluss: 'Das liegt außerhalb des eigenen Einflussgebiets.',
+  kein_ufer: 'Das muss am Wasser stehen.',
+  kein_berg: 'Das muss an einem Berg stehen.',
+  kein_strand: 'Das muss am Strand stehen.',
+  kein_wald: 'In der Nähe steht zu wenig Wald.',
+  fruchtbarkeit: 'Das wächst auf dieser Insel nicht.',
+  taler: 'Es fehlen Taler.',
+  baustoffe: 'Es fehlen Baustoffe im Lager der Insel.',
+  nicht_eigen: 'Das gehört einem anderen.',
+  nicht_gefunden: 'Das gibt es nicht (mehr).',
+  keine_strasse: 'Dort kann keine Straße liegen.',
+  keine_werft: 'Dafür braucht es eine eigene Werft.',
+  werft_belegt: 'Die Werft baut gerade schon ein Schiff.',
+  kein_kontor: 'Dort steht kein eigenes Kontor.',
+  route_ungueltig: 'Diese Route geht so nicht.',
+  kein_handelsschiff: 'Das kann nur ein Handelsschiff.',
+  kein_kriegsschiff: 'Das kann nur ein Kriegsschiff.',
+  kein_ziel: 'Dieses Ziel kann man nicht angreifen.',
+  kein_wasser: 'Dort ist kein Wasser.',
+  haendler_leer: 'Der Händler hat davon gerade nichts mehr.',
+  haendler_satt: 'Der Händler nimmt davon gerade nichts mehr.',
+  lager_leer: 'Davon ist zu wenig im Lager.',
+  lager_voll: 'Das Lager ist voll.',
+  kein_haus: 'Das ist kein Wohnhaus.',
+  kein_betrieb: 'Das lässt sich nicht stilllegen.',
+  kontor_letztes: 'Das letzte Kontor einer Insel lässt sich nicht abreißen.',
+} as const;
+export type Grund = keyof typeof GRUENDE;
