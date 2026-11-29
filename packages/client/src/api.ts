@@ -1610,6 +1610,8 @@ export interface GruppenSicht {
   readonly modus: { spiel: string; art: string | null };
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
   readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
+  /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
+  readonly suche: { gameId: string; restMs: number; suchende: number } | null;
 }
 
 export interface GruppenAbruf {
@@ -1635,6 +1637,8 @@ export const gruppeApi = {
   modus: (spiel: string, art: string | null, config?: unknown) =>
     put<GruppenSicht>('/gruppe/modus', { spiel, art, ...(config !== undefined ? { config } : {}) }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
-  start: (spiel?: string, art?: string | null, config?: unknown) =>
-    post<GruppenSicht>('/gruppe/start', spiel ? { spiel, art: art ?? null, ...(config !== undefined ? { config } : {}) } : undefined),
+  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' = 'bots') =>
+    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen }),
+  /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
+  sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),
 };

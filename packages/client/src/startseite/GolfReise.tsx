@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { KURSE, Sterne } from './golfkurse';
+import { api, spielartenApi } from '../api';
+
+import { Sterne, useKurse } from './golfkurse';
 import { LobbyFigur } from './LobbyFigur';
 import { Pfeil } from './StartGruppe';
 
@@ -13,8 +15,10 @@ import { Pfeil } from './StartGruppe';
  * weniger Schläge, desto mehr Sterne, und Sterne schalten die nächste Insel
  * frei. Der eigene Pinguin steht an der gewählten Insel.
  *
- * KLICK-PROBE: Sterne und Bestwerte sind Beispiele (golfkurse.tsx), und
- * „Spielen“ führt in den heutigen Golf-Einstieg.
+ * Sterne und Bestwerte kommen aus dem Konto (golfkurse.tsx, `useKurse`).
+ * „Spielen“ öffnet direkt einen Tisch gegen drei starke Bots (Stufe
+ * Experte) auf dem gewählten Kurs; die Partie meldet am Ende `kurs:<id>`,
+ * und der nächste Besuch zeigt die neuen Sterne.
  */
 
 /**
@@ -33,18 +37,73 @@ export function GolfReise({
   onKurs,
   onZurueck,
   onSpielen,
+  onResume,
 }: {
   kurs: string;
   onKurs: (id: string) => void;
   onZurueck: () => void;
+  /** Rückfall ohne Server (Probe): in den Golf-Einstieg. */
   onSpielen: () => void;
+  onResume?: (gameId: string, tableId: string) => void;
 }): React.JSX.Element {
-  const gesamt = KURSE.reduce((s, k) => s + k.sterne, 0);
-  const [gewaehlt, setGewaehlt] = useState(() => KURSE.find((k) => k.id === kurs && k.ab <= gesamt)?.id ?? KURSE[0]!.id);
-  const k = KURSE.find((x) => x.id === gewaehlt) ?? KURSE[0]!;
+  const kurse = useKurse();
+  const [startet, setStartet] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const lebt = useRef(true);
+  useEffect(
+    () => () => {
+      lebt.current = false;
+    },
+    [],
+  );
+  /** Hat man selbst schon eine Insel angetippt? Dann überschreibt das Nachladen der Sterne die Wahl nicht. */
+  const selbstGewaehlt = useRef(false);
+  const gesamt = kurse.reduce((s, k) => s + k.sterne, 0);
+  const [gewaehlt, setGewaehlt] = useState(() => kurse.find((k) => k.id === kurs && k.ab <= gesamt)?.id ?? kurse[0]!.id);
+  // Die Sterne kommen nach dem ersten Zeichnen: dann den gewünschten Kurs wählen, wenn er inzwischen frei ist.
+  useEffect(() => {
+    if (selbstGewaehlt.current) return;
+    const ziel = kurse.find((x) => x.id === kurs && x.ab <= gesamt);
+    if (ziel) setGewaehlt(ziel.id);
+  }, [kurse, kurs, gesamt]);
+  const k = kurse.find((x) => x.id === gewaehlt) ?? kurse[0]!;
   const zu = k.ab > gesamt;
   const naechster = k.ziele[Math.min(2, k.sterne)];
   const ort = ORTE[k.id]!;
+
+  /** Ein Tisch gegen drei starke Bots auf diesem Kurs — dann gleich hin. */
+  const spielen = async (): Promise<void> => {
+    if (!onResume) {
+      onSpielen();
+      return;
+    }
+    setStartet(true);
+    setFehler(null);
+    try {
+      const { spielarten } = await spielartenApi.liste('golf');
+      const art = spielarten.find((a) => a.id === k.id);
+      if (!art) throw new Error('kursFehlt');
+      const { id } = await api.createTable({
+        gameId: 'golf',
+        seats: 4,
+        rounds: art.runden ?? 6,
+        visibility: 'on_request',
+        fillWithBots: true,
+        botLevel: 'experte',
+        config: art.config,
+      });
+      // Ist man inzwischen zurückgegangen, gehört der Tisch niemandem: wieder verlassen statt hinspringen.
+      if (!lebt.current) {
+        void api.leaveTable(id).catch(() => undefined);
+        return;
+      }
+      onResume('golf', id);
+    } catch {
+      setFehler('Der Tisch ließ sich nicht öffnen — nochmal versuchen');
+    } finally {
+      if (lebt.current) setStartet(false);
+    }
+  };
 
   return (
     <div className="gg gr" data-golf-reise="">
@@ -55,14 +114,14 @@ export function GolfReise({
         <div className="gg-titel">
           <h1>Golf-Reise</h1>
           <small>
-            Allein gegen starke Bots · <b className="gr-gesamt">★ {gesamt}</b> von {KURSE.length * 3}
+            Allein gegen starke Bots · <b className="gr-gesamt">★ {gesamt}</b> von {kurse.length * 3}
           </small>
         </div>
         <span className="gr-luft" />
       </header>
 
       <section className="gr-karte" aria-label="Karte der Kurse">
-        {KURSE.map((x) => {
+        {kurse.map((x) => {
           const o = ORTE[x.id]!;
           const gesperrt = x.ab > gesamt;
           return (
@@ -74,6 +133,7 @@ export function GolfReise({
               data-zu={gesperrt || undefined}
               style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%` }}
               onClick={() => {
+                selbstGewaehlt.current = true;
                 setGewaehlt(x.id);
                 if (!gesperrt) onKurs(x.id);
               }}
@@ -83,7 +143,7 @@ export function GolfReise({
             </button>
           );
         })}
-        {KURSE.map((x) => {
+        {kurse.map((x) => {
           const o = ORTE[x.id]!;
           const gesperrt = x.ab > gesamt;
           return (
@@ -117,7 +177,8 @@ export function GolfReise({
             </span>
           )}
         </div>
-        <button type="button" className="sg-spielen gg-los" onClick={onSpielen} disabled={zu}>
+        {fehler && <p className="sg-leise sg-hinweis">{fehler}</p>}
+        <button type="button" className="sg-spielen gg-los" onClick={() => void spielen()} disabled={zu || startet}>
           <img src="/hub/start-einstiege/play.webp" alt="" />
           <span>
             <strong>{zu ? 'Gesperrt' : 'Spielen'}</strong>

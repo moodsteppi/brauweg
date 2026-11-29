@@ -1068,7 +1068,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // BroweG-Bock: Serie aus mehreren Stationstischen — siehe src/bock/dienst.ts.
   bockRouten(app, { db: deps.db, runtime: deps.runtime, bock: deps.bock, vermittlung: deps.vermittlung, umfang, requireAccount, plattform: plattformVon, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   // Die Gruppe der neuen Startseite (src/gruppe/dienst.ts).
-  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, umfang, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
+  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, vermittlung: deps.vermittlung, umfang, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   tanksRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   buildingRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
 

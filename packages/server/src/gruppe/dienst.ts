@@ -35,6 +35,7 @@ import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { requireModule } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
+import type { Vermittlung } from '../suche/vermittlung.js';
 import { listFriendships, relationshipBetween } from '../social/service.js';
 import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
@@ -81,6 +82,11 @@ interface Gruppe {
   zaehler: number;
   /** Ein Start läuft: ein zweiter (Doppeltipp, zweites Gerät) wird abgewiesen. */
   startet: boolean;
+  /**
+   * Die Gruppe sucht gerade gemeinsam Mitspieler (freie Plätze online
+   * auffüllen). Steht der Tisch, wird daraus `tisch`.
+   */
+  suche: { readonly id: string; gameId: GameId; seit: number; teilnehmer: string[] } | null;
 }
 
 interface Einladung {
@@ -106,6 +112,8 @@ export interface GruppenSicht {
   }[];
   readonly modus: { spiel: GameId; art: string | null };
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
+  /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
+  readonly suche: { gameId: GameId; restMs: number; suchende: number } | null;
 }
 
 export interface FreundStand {
@@ -125,6 +133,8 @@ export interface Abruf {
 
 export interface GruppenOptionen {
   readonly jetzt?: () => number;
+  /** Die Mitspielersuche — ohne sie gibt es nur „freie Plätze: Bots“. */
+  readonly vermittlung?: Vermittlung;
 }
 
 export class GruppenDienst {
@@ -133,6 +143,7 @@ export class GruppenDienst {
   private readonly lebenszeichen = new Map<string, number>();
   private einladungen: Einladung[] = [];
   private readonly jetzt: () => number;
+  private readonly vermittlung: Vermittlung | undefined;
 
   constructor(
     private readonly db: Db,
@@ -140,6 +151,7 @@ export class GruppenDienst {
     optionen: GruppenOptionen = {},
   ) {
     this.jetzt = optionen.jetzt ?? (() => Date.now());
+    this.vermittlung = optionen.vermittlung;
   }
 
   /** Stand für die Startseite — zugleich Lebenszeichen. */
@@ -149,6 +161,7 @@ export class GruppenDienst {
     const gruppe = this.gruppeVonKonto(kontoId);
     const mitglied = gruppe?.mitglieder.find((m) => m.kontoId === kontoId);
     if (mitglied) mitglied.name = name;
+    if (gruppe?.suche) await this.sucheWeiter(gruppe, kontoId);
 
     const listen = await listFriendships(this.db, kontoId);
     const freunde: FreundStand[] = listen.friends.map((f) => {
@@ -278,12 +291,19 @@ export class GruppenDienst {
     kontoId: string,
     name: string,
     wahl?: { spiel: GameId; art: string | null; config: unknown },
+    auffuellen: 'bots' | 'online' = 'bots',
   ): Promise<GruppenSicht> {
     this.lebt(kontoId);
     this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (gruppe.startet) throw conflict('startLaeuft');
+    // Läuft eine Suche: Ein zweiter Online-Start ist ein Doppeltipp; ein Bot-Start
+    // ist „Sofort mit Bots“ — die Suche endet in DIESEM Aufruf, ohne Lücke für ein zweites Gerät.
+    if (gruppe.suche) {
+      if (auffuellen === 'online') throw conflict('sucheLaeuft');
+      this.sucheBeenden(gruppe);
+    }
     if (wahl) {
       requireModule(wahl.spiel);
       gruppe.modus = { ...wahl };
@@ -294,6 +314,31 @@ export class GruppenDienst {
     const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((s) => s >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     const runden = modul.meta.suggestedRounds(sitze)[0] ?? 1;
+
+    /*
+     * Freie Plätze online auffüllen: Die ganze Gruppe tritt gemeinsam in die
+     * Mitspielersuche (ein Fenster, ein Tisch). Den Tisch übernimmt dann
+     * `sucheWeiter`, sobald ihn die Vermittlung gebaut hat. Hat das Spiel nur
+     * genau so viele Plätze wie die Gruppe, gibt es nichts aufzufüllen.
+     */
+    if (auffuellen === 'online' && this.vermittlung && Math.max(...modul.meta.seatCounts) > besetzung.length) {
+      // Vor dem ersten await reservieren: Ein Abbruch während des Einreihens trifft genau diese Suche.
+      const suche = { id: randomUUID(), gameId: modus.spiel, seit: this.jetzt(), teilnehmer: [...besetzung] };
+      gruppe.suche = suche;
+      gruppe.startet = true;
+      try {
+        await this.vermittlung.betrittGruppe(modus.spiel, besetzung, modus.config ?? null);
+      } catch (fehler) {
+        if (gruppe.suche === suche) gruppe.suche = null;
+        throw fehler;
+      } finally {
+        gruppe.startet = false;
+      }
+      // Wurde während des Einreihens abgebrochen, stehen die Konten jetzt doch in der Schlange: wieder heraus.
+      if (gruppe.suche !== suche) for (const id of besetzung) this.vermittlung.verlaesst(modus.spiel, id);
+      for (const m of gruppe.mitglieder) m.bereit = m.kontoId === gruppe.fuehrt;
+      return this.sicht(gruppe, kontoId);
+    }
 
     gruppe.startet = true;
     try {
@@ -326,6 +371,54 @@ export class GruppenDienst {
     } finally {
       gruppe.startet = false;
     }
+  }
+
+  /** Wer führt, bricht die gemeinsame Suche ab — für alle. */
+  sucheAbbrechen(kontoId: string): GruppenSicht {
+    this.lebt(kontoId);
+    const gruppe = this.pflicht(kontoId);
+    if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
+    this.sucheBeenden(gruppe);
+    return this.sicht(gruppe, kontoId);
+  }
+
+  /** Die gemeinsame Suche beenden: alle Teilnehmer aus der Schlange, die Gruppe sucht nicht mehr. */
+  private sucheBeenden(gruppe: Gruppe): void {
+    const suche = gruppe.suche;
+    if (!suche) return;
+    gruppe.suche = null;
+    if (this.vermittlung) for (const id of suche.teilnehmer) this.vermittlung.verlaesst(suche.gameId, id);
+  }
+
+  /**
+   * Die gemeinsame Suche weitertragen: Wer nachfragt, gibt der Suche sein
+   * Lebenszeichen (sonst würfe ihn die Schlange nach acht Sekunden hinaus —
+   * auf der Startseite fragt jedes Mitglied ohnehin im Takt). Steht der
+   * Tisch, wird er zum Gruppentisch, mit genau denen als Teilnehmern, die
+   * die Vermittlung auch hingesetzt hat.
+   */
+  private async sucheWeiter(gruppe: Gruppe, kontoId: string): Promise<void> {
+    const suche = gruppe.suche;
+    if (!suche || !this.vermittlung) return;
+    if (suche.teilnehmer.includes(kontoId)) await this.vermittlung.abruf(suche.gameId, kontoId);
+    // Während des Wartens abgebrochen, ersetzt oder schon von einem anderen Abruf übernommen: nichts schreiben.
+    if (gruppe.suche !== suche) return;
+    const staende = suche.teilnehmer.map((id) => ({ id, stand: this.vermittlung!.stand(suche.gameId, id) }));
+    const tischId = staende.find((x) => x.stand.tischId)?.stand.tischId ?? null;
+    if (tischId) {
+      gruppe.zaehler += 1;
+      gruppe.tisch = {
+        id: tischId,
+        gameId: suche.gameId,
+        nr: gruppe.zaehler,
+        teilnehmer: staende.filter((x) => x.stand.tischId === tischId).map((x) => x.id),
+        am: this.jetzt(),
+      };
+      gruppe.suche = null;
+      return;
+    }
+    // Niemand sucht mehr und keiner hat einen Tisch: Die Suche ist ohne Ergebnis zu Ende.
+    if (staende.every((x) => !x.stand.sucht)) gruppe.suche = null;
   }
 
   // -------------------------------------------------------------------------
@@ -362,6 +455,7 @@ export class GruppenDienst {
       tisch: null,
       zaehler: 0,
       startet: false,
+      suche: null,
     };
     this.gruppen.set(gruppe.id, gruppe);
     this.gruppeVon.set(kontoId, gruppe.id);
@@ -381,10 +475,16 @@ export class GruppenDienst {
   /** Geht einer, führt der Nächste; wer allein übrig bleibt, steht wieder ohne Gruppe da. */
   private entferne(gruppe: Gruppe, kontoId: string): void {
     gruppe.mitglieder = gruppe.mitglieder.filter((m) => m.kontoId !== kontoId);
+    // Wer geht, sucht nicht weiter für diese Gruppe — sonst säße er an ihrem Tisch, obwohl er schon woanders ist.
+    if (gruppe.suche?.teilnehmer.includes(kontoId)) {
+      gruppe.suche.teilnehmer = gruppe.suche.teilnehmer.filter((id) => id !== kontoId);
+      this.vermittlung?.verlaesst(gruppe.suche.gameId, kontoId);
+    }
     this.gruppeVon.delete(kontoId);
     // Was er verschickt hat, gilt nicht mehr — sonst käme jemand über einen Absender herein, der gar nicht mehr da ist.
     this.einladungen = this.einladungen.filter((e) => !(e.von === kontoId && e.gruppeId === gruppe.id));
     if (gruppe.mitglieder.length <= 1) {
+      this.sucheBeenden(gruppe);
       for (const m of gruppe.mitglieder) this.gruppeVon.delete(m.kontoId);
       this.gruppen.delete(gruppe.id);
       this.einladungen = this.einladungen.filter((e) => e.gruppeId !== gruppe.id);
@@ -441,6 +541,13 @@ export class GruppenDienst {
       })),
       modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
+      suche: gruppe.suche ? this.suchSicht(gruppe.suche, kontoId) : null,
     };
+  }
+
+  private suchSicht(suche: NonNullable<Gruppe['suche']>, kontoId: string): GruppenSicht['suche'] {
+    const fragender = suche.teilnehmer.includes(kontoId) ? kontoId : suche.teilnehmer[0]!;
+    const stand = this.vermittlung?.stand(suche.gameId, fragender);
+    return { gameId: suche.gameId, restMs: stand?.restMs ?? 0, suchende: stand?.suchende ?? suche.teilnehmer.length };
   }
 }
