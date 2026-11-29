@@ -1134,7 +1134,7 @@ function GegnerSitz({
           )
         }
         punkte={score}
-        band={istDeclarer ? <em className="kt-band kt-band--allein">{t('skat.spieler')}</em> : null}
+        band={istDeclarer ? <em className="kt-band kt-band--allein">{t('skat.alleinspieler')}</em> : null}
         uhr={(active || reizAktiv) && deadline !== null ? <TurnClock deadline={deadline} /> : null}
         marken={round.dealer === seat ? <em className="doko-tag">{t('skat.geber')}</em> : null}
         zuruf={emote ? <EmoteBlase emote={emote} /> : null}

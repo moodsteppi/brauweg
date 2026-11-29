@@ -45,6 +45,7 @@ export default {
   'tisch.stichzahl': '{anzahl} tricks won',
   /** Punktestand am Namensschild des neuen Kartentischs (kartentisch/). */
   'tisch.punkteKurz': '{punkte} pts',
+  'tisch.amZug': 'to play',
   'tisch.vorgemerkt': 'Queued',
   'tisch.sticht': 'Trump',
   'tisch.gast': 'A guest is playing - this game does not count for the leaderboard.',

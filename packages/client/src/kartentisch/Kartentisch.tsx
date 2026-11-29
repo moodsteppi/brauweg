@@ -29,6 +29,7 @@ import type { Figur } from '../startseite/lobby';
 import { portraitVon } from '../startseite/lobby';
 import { szeneBild } from '../szenen';
 import { tf } from '../i18n/einsetzen';
+import { t } from '../i18n';
 import { TischPinguin } from './TischPinguin';
 import './kartentisch.css';
 
@@ -189,10 +190,21 @@ export function KtPlatz({
         <span className="kt-schild-zeile">
           <b className="kt-punkte">{tf('tisch.punkteKurz', { punkte })}</b>
           {band}
-          {uhr}
         </span>
       </div>
-      {marken && <span className="kt-schild-marken">{marken}</span>}
+      {/* „am Zug" steht ausgeschrieben unter dem Goldschild (codex-Pruefung
+          30.11.2026: Gold allein ging im Lampenlicht unter), samt Restzeit. */}
+      {(aktiv || marken) && (
+        <span className="kt-schild-marken">
+          {aktiv && (
+            <em className="kt-amzug">
+              {t('tisch.amZug')}
+              {uhr}
+            </em>
+          )}
+          {marken}
+        </span>
+      )}
       {sagt && <span className="doko-blase kt-blase">{sagt}</span>}
       {stapel && <span className="kt-stiche-ort">{stapel}</span>}
     </div>
@@ -251,6 +263,7 @@ export function KtTreppchen({
               haltung={p.place === 1 ? 'jubeln' : p.place === 2 ? 'daumen' : 'winken'}
               schleife={p.place === 1}
             />
+            <span className="kt-treppchen-name">{p.name}</span>
           </div>
         );
       })}
