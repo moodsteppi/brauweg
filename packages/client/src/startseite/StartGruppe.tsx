@@ -1083,22 +1083,27 @@ function EinladenBlatt({
             if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
           }}
         >
-          <input
-            className="sg-suche"
-            placeholder="Code von jemand anderem"
-            value={codeEingabe}
-            maxLength={8}
-            autoCapitalize="characters"
-            onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
-          />
+          <label className="sg-suchfeld sg-code-feld">
+            <input
+              placeholder="Code eingeben"
+              aria-label="Code von jemand anderem"
+              value={codeEingabe}
+              maxLength={8}
+              autoCapitalize="characters"
+              onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+            />
+          </label>
           <button type="submit" className="sg-gold" disabled={codeEingabe.trim().length < 3}>
             Beitreten
           </button>
         </form>
       </div>
-      <input className="sg-suche" placeholder="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+      <label className="sg-suchfeld">
+        <Lupe />
+        <input placeholder="Freund suchen" aria-label="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+      </label>
       <h3 className="sg-trenner">Online</h3>
-      {online.length === 0 && <p className="sg-leise">Gerade ist keiner deiner Freunde online.</p>}
+      {online.length === 0 && <p className="sg-zettel">Gerade ist keiner deiner Freunde online.</p>}
       {online.map((f) => (
         <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
       ))}
