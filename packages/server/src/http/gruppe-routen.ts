@@ -19,7 +19,7 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { GameId } from '@brauweg/game-api';
@@ -61,11 +61,20 @@ const startSchema = modusSchema.partial({ spiel: true }).extend({ auffuellen: z.
 export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): GruppenDienst {
   const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung });
 
-  /** Konto und Anzeigename — der Name steht auf dem Schild über dem Pinguin. */
+  /**
+   * Konto, Anzeigename und getragener Skin — der Name steht auf dem Schild über
+   * dem Pinguin, der Skin bestimmt den Pinguin. Eine Abfrage für beides: Der
+   * Abruf läuft im 2-Sekunden-Takt.
+   */
   const konto = async (request: FastifyRequest): Promise<{ id: string; name: string }> => {
     // Den Umfang prüft schon der Haken in app.ts (FUNKTION_ZU_ROUTE, `startseite-gruppe`).
     const id = await deps.requireAccount(request);
-    const [zeile] = await deps.db.select({ name: s.account.displayName }).from(s.account).where(eq(s.account.id, id));
+    const [zeile] = await deps.db
+      .select({ name: s.account.displayName, skin: s.accountAvatar.itemId })
+      .from(s.account)
+      .leftJoin(s.accountAvatar, and(eq(s.accountAvatar.accountId, s.account.id), eq(s.accountAvatar.slot, 'skin')))
+      .where(eq(s.account.id, id));
+    dienst.merkeSkin(id, zeile?.skin ?? null);
     return { id, name: zeile?.name ?? 'Spieler' };
   };
   const lesen = { config: { rateLimit: deps.limitAllgemein } };

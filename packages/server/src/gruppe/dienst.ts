@@ -109,6 +109,8 @@ export interface GruppenSicht {
     bereit: boolean;
     online: boolean;
     emote: { art: Emote; nr: number } | null;
+    /** `skin-<figur>` oder null (Start-Pinguin) — der Client macht daraus die Figur. */
+    skin: string | null;
   }[];
   readonly modus: { spiel: GameId; art: string | null };
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
@@ -141,6 +143,14 @@ export class GruppenDienst {
   private readonly gruppen = new Map<string, Gruppe>();
   private readonly gruppeVon = new Map<string, string>();
   private readonly lebenszeichen = new Map<string, number>();
+  /**
+   * Der getragene Skin je Konto (`skin-<figur>`, Platz `skin` im Kosmetik-Katalog),
+   * null für den Start-Pinguin. Jeder bringt ihn mit jeder eigenen Anfrage mit
+   * (`merkeSkin`, gruppe-routen.ts) — so kostet die Bühne keine Abfrage je
+   * Mitglied und Takt, steht schon beim Beitreten richtig da, und ein frisch
+   * gekaufter Skin ist nach höchstens einem Takt bei allen zu sehen.
+   */
+  private readonly skins = new Map<string, string | null>();
   private einladungen: Einladung[] = [];
   private readonly jetzt: () => number;
   private readonly vermittlung: Vermittlung | undefined;
@@ -424,6 +434,11 @@ export class GruppenDienst {
   // -------------------------------------------------------------------------
 
   /** Jede Handlung zählt als Lebenszeichen — sonst fiele, wer gerade per Code eine Gruppe aufmacht, beim nächsten Aufräumen sofort wieder heraus. */
+  /** Den getragenen Skin eines Kontos merken — die Route ruft das bei jeder Anfrage. */
+  merkeSkin(kontoId: string, skin: string | null): void {
+    this.skins.set(kontoId, skin);
+  }
+
   private lebt(kontoId: string): void {
     this.lebenszeichen.set(kontoId, this.jetzt());
   }
@@ -513,7 +528,10 @@ export class GruppenDienst {
     }
     // Lebenszeichen von Konten ohne Gruppe, die längst still sind, behält niemand.
     for (const [kontoId, zuletzt] of this.lebenszeichen) {
-      if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) this.lebenszeichen.delete(kontoId);
+      if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) {
+        this.lebenszeichen.delete(kontoId);
+        this.skins.delete(kontoId);
+      }
     }
   }
 
@@ -538,6 +556,7 @@ export class GruppenDienst {
         bereit: m.bereit,
         online: this.online(m.kontoId),
         emote: m.emote,
+        skin: this.skins.get(m.kontoId) ?? null,
       })),
       modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
