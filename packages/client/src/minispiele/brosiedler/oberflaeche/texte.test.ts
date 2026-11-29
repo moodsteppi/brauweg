@@ -23,7 +23,7 @@ import {
   neuesSpiel,
   sichtFuer,
 } from '../kern';
-import { aktuellerHinweis, erledigteHinweise, hatUnverbundenes } from './hinweise';
+import { HINWEISE, aktuellerHinweis, erledigteHinweise, hatUnverbundenes, hinweisZiel } from './hinweise';
 import { TON } from './texte';
 
 const schluessel = [
@@ -40,7 +40,7 @@ const schluessel = [
   ...BOTSTAERKEN.map((s) => `brosiedler.staerke.${s}`),
   ...['auto', 'niedrig', 'mittel', 'hoch'].map((q) => `brosiedler.qualitaet.${q}`),
   ...['wohnen', 'rohstoff', 'werkstatt', 'oeffentlich', 'hafen', 'strasse', 'abriss'].map((k) => `brosiedler.kat.${k}`),
-  ...['willkommen', 'huette', 'markt', 'fisch', 'most', 'holz', 'strasse'].flatMap((h) => [`brosiedler.hinweis.${h}.titel`, `brosiedler.hinweis.${h}.text`]),
+  ...HINWEISE.flatMap((h) => [`brosiedler.hinweis.${h}.titel`, `brosiedler.hinweis.${h}.text`]),
   ...['arbeitet', 'wartet', 'still'].map((z) => `brosiedler.tafel.${z}`),
   ...['liegt', 'faehrt', 'laedt'].map((z) => `brosiedler.routen.${z}`),
 ];
@@ -73,5 +73,36 @@ describe('Einstiegshinweise', () => {
     expect(hatUnverbundenes(ohneWeg)).toBe(true);
     expect(aktuellerHinweis(ohneWeg, ['willkommen'], false)).toBe('strasse');
     expect(aktuellerHinweis(ohneWeg, ['willkommen', 'strasse'], false)).toBe('huette');
+  });
+
+  it('führt nach den Bauern weiter: Aufstieg, Kapelle, Brot, Kleidung, dann erst das Meer', () => {
+    const g = (art: string, extra: Record<string, unknown> = {}) => ({ art, besitzer: 0, haus: null, angeschlossen: true, ...extra });
+    const bauern = ['willkommen', 'huette', 'markt', 'fisch', 'most', 'holz'];
+    const dorf = [g('kontor'), g('huette', { haus: {} }), g('marktplatz'), g('fischer'), g('mosterei'), g('saegewerk')];
+    const s = { ich: 0, gebaeude: dorf, eigen: { hoechsteStufe: 'bauern' }, inseln: [{ besitzer: 0 }, { besitzer: -1 }], schiffe: [] } as never;
+    expect(aktuellerHinweis(s, ['willkommen'], false)).toBe('aufstieg');
+    expect(aktuellerHinweis(s, [...bauern, 'aufstieg', 'kapelle', 'brot', 'kleidung'], false)).toBeNull();
+    const buerger = { ich: 0, gebaeude: dorf, eigen: { hoechsteStufe: 'buerger' }, inseln: [{ besitzer: 0 }, { besitzer: -1 }], schiffe: [] } as never;
+    expect(aktuellerHinweis(buerger, ['willkommen'], false)).toBe('kapelle');
+    expect(aktuellerHinweis(buerger, [...bauern, 'kapelle', 'brot', 'kleidung'], false)).toBe('insel');
+    const zwei = { ich: 0, gebaeude: dorf, eigen: { hoechsteStufe: 'buerger' }, inseln: [{ besitzer: 0 }, { besitzer: 0 }], schiffe: [{ besitzer: 0, route: null }] } as never;
+    expect(aktuellerHinweis(zwei, [...bauern, 'kapelle', 'brot', 'kleidung'], false)).toBe('route');
+  });
+
+  it('der Holzhinweis drängt sich vor, wenn die Bretter ausgehen', () => {
+    const g = (art: string) => ({ art, besitzer: 0, haus: null, angeschlossen: true });
+    const lager = (bretter: number) => ({ bretter }) as never;
+    const knapp = { ich: 0, gebaeude: [g('kontor')], eigen: { heimat: 0 }, inseln: [{ besitzer: 0, lager: lager(1) }] } as never;
+    expect(aktuellerHinweis(knapp, ['willkommen'], false)).toBe('holz');
+    const genug = { ich: 0, gebaeude: [g('kontor')], eigen: { heimat: 0 }, inseln: [{ besitzer: 0, lager: lager(20) }] } as never;
+    expect(aktuellerHinweis(genug, ['willkommen'], false)).toBe('huette');
+  });
+
+  it('zeigt in der Bauleiste auf das nächste fehlende Glied einer Kette', () => {
+    const g = (art: string) => ({ art, besitzer: 0, haus: null, angeschlossen: true });
+    expect(hinweisZiel('most', { ich: 0, gebaeude: [] } as never)).toEqual({ reiter: 'rohstoff', gebaeude: 'obstgarten' });
+    expect(hinweisZiel('most', { ich: 0, gebaeude: [g('obstgarten')] } as never)).toEqual({ reiter: 'werkstatt', gebaeude: 'mosterei' });
+    expect(hinweisZiel('brot', { ich: 0, gebaeude: [g('weizenfeld')] } as never)).toEqual({ reiter: 'werkstatt', gebaeude: 'muehle' });
+    expect(hinweisZiel('willkommen', { ich: 0, gebaeude: [] } as never)).toBeNull();
   });
 });

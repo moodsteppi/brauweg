@@ -349,7 +349,10 @@ const LISTE: GebaeudeDef[] = [
 
   // Rohstoffe. Holzfäller und Sägewerk kosten keine Bretter (Probe: sonst
   // fährt sich die Insel fest — kein Brett ohne Sägewerk, kein Sägewerk ohne Brett).
-  betrieb('holzfaeller', 'Holzfäller', 'rohstoff', 'holz', [], 20, 1, k(30), 'bauern', { wald: true }),
+  // Holzfäller seit dem Anspielen am 29.11.2026 alle 15 statt 20 s: Mit drei
+  // Holz je Minute fraß ein Sägewerk (zwei) fast alles, und jede Hütte (drei
+  // Holz) wartete eine Minute — die erste Viertelstunde war Warten auf Holz.
+  betrieb('holzfaeller', 'Holzfäller', 'rohstoff', 'holz', [], 15, 1, k(30), 'bauern', { wald: true }),
   betrieb('fischer', 'Fischerhütte', 'rohstoff', 'fisch', [], 30, 2.5, k(60, 3, 2), 'bauern', { ufer: true }),
   betrieb('obstgarten', 'Obstgarten', 'rohstoff', 'obst', [], 30, 1.5, k(40, 2), 'bauern', { fruchtbarkeit: 'obst' }),
   betrieb('schaffarm', 'Schaffarm', 'rohstoff', 'wolle', [], 45, 2.5, k(50, 3, 1), 'bauern'),
@@ -386,7 +389,7 @@ const LISTE: GebaeudeDef[] = [
   // Der Förster ist die Antwort auf den Kahlschlag: Ohne ihn fällt ein
   // Holzfäller seinen Wald in einer Viertelstunde, der Nachwuchs allein
   // reicht nicht (siehe WERTE.wald). Mit vier Bäumen je Minute hält ein
-  // Förster genau einen Holzfäller (drei je Minute) im Gleichgewicht.
+  // Förster genau einen Holzfäller (vier je Minute) im Gleichgewicht.
   { id: 'foerster', name: 'Förster', gruppe: 'rohstoff', groesse: 1, kosten: k(40, 2), unterhalt: 1, stufe: 'bauern', baubar: true, lage: {}, foerster: { reichweite: 5, takte: 15 } },
   { id: 'wachturm', name: 'Wachturm', gruppe: 'hafen', groesse: 1, kosten: k(200, 0, 4, 6, 2), unterhalt: 4, stufe: 'kaufleute', baubar: true, lage: {}, kampf: true },
 ];
@@ -539,6 +542,22 @@ export const WERTE = {
   /** Höchstens so viele Sekunden rechnet `nachrechnen` nach (Plan: 8 h). */
   nachrechnenMax: 8 * 3600,
 };
+
+/**
+ * Wie weit ein Gebäude wirkt (Felder, Kreis um die Mitte der Grundfläche),
+ * oder null: Dienste versorgen Häuser, der Förster pflanzt, der Holzfäller
+ * fällt, der Wachturm schießt. Die Oberfläche zeichnet damit den Kreis beim
+ * Bauen und Antippen — dieselbe Zahl, mit der der Kern rechnet.
+ */
+export function reichweiteVon(art: GebaeudeId): number | null {
+  const def = GEBAEUDE[art];
+  if (!def) return null;
+  if (def.dienst) return def.dienst.reichweite;
+  if (def.foerster) return def.foerster.reichweite;
+  if (def.lage.wald) return WERTE.waldReichweite;
+  if (art === 'wachturm') return WERTE.kampf.wachturmReichweite;
+  return null;
+}
 
 /** Grundpreis je Ware beim fahrenden Händler. Kauf und Verkauf leiten sich ab. */
 export const HAENDLERPREIS: Record<Ware, number> = {

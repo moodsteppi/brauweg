@@ -260,9 +260,16 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
   const zeiger = useRef(new Map<number, { x: number; y: number; sx: number; sy: number; maus: boolean; knopf: number }>());
   const bewegt = useRef(false);
   const zieht = useRef(false);
+  /** Das letzte Feld beim Ziehen: Endet der Finger über dem Himmel, schließt der Zug dort ab. */
+  const zugFeld = useRef<[number, number] | null>(null);
 
   const beiRunter = (e: React.PointerEvent) => {
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    // Wirft, wenn der Zeiger schon wieder weg ist (schnelles Tippen, Stift): Dann eben ohne Fang.
+    try {
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      /* nichts */
+    }
     zeiger.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, maus: e.pointerType === 'mouse', knopf: e.button });
     bewegt.current = false;
     zieht.current = false;
@@ -270,6 +277,7 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
       const f = feldUnter(e.clientX, e.clientY);
       if (f) {
         zieht.current = true;
+        zugFeld.current = f;
         propsRef.current.onZiehen?.('start', f);
       }
     }
@@ -303,7 +311,10 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
     } else if (zeiger.current.size === 1) {
       if (zieht.current) {
         const feld = feldUnter(e.clientX, e.clientY);
-        if (feld) propsRef.current.onZiehen?.('zug', feld);
+        if (feld) {
+          zugFeld.current = feld;
+          propsRef.current.onZiehen?.('zug', feld);
+        }
       } else if (z.maus && (z.knopf === 2 || e.shiftKey)) {
         f.drehe(-dx * 0.008);
       } else {
@@ -319,9 +330,10 @@ export const Brosiedlerbuehne = forwardRef<BuehnenHandle, BuehnenProps>(function
     zeiger.current.delete(e.pointerId);
     if (!z || zeiger.current.size > 0) return;
     if (zieht.current) {
-      const feld = feldUnter(e.clientX, e.clientY);
+      const feld = feldUnter(e.clientX, e.clientY) ?? zugFeld.current;
       if (feld) propsRef.current.onZiehen?.('ende', feld);
       zieht.current = false;
+      zugFeld.current = null;
       if (bewegt.current) return;
     }
     if (!bewegt.current && z.knopf === 0) {
@@ -559,10 +571,12 @@ function Szene({
       k.version = w.version;
       if (ersteMal) {
         k.hoehen = w.hoehen.slice();
-        if (Array.isArray(w.aenderungen)) w.aenderungen = [];
+        if (w.aenderungen !== undefined) w.aenderungen = [];
       } else {
         const liste = Array.isArray(w.aenderungen) ? w.aenderungen : null;
-        if (liste) w.aenderungen = [];
+        // Auch ein abgeholtes „alles neu“ (null) zurücksetzen: Sonst bliebe es stehen, und
+        // jede spätere Änderung baute wieder die ganze Karte.
+        if (w.aenderungen !== undefined) w.aenderungen = [];
         const hoehen = hoehenAbgleich(w, k.hoehen, liste);
         if (!liste || liste.length) for (const teil of t.alle) teil.karteGeaendert?.(w, liste, hoehen);
       }

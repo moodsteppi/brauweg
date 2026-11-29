@@ -102,6 +102,20 @@ describe('Stimmung', () => {
     }
   });
 
+  it('Die Nacht ist kurz: höchstens ein Sechstel des Tages dunkel, und die Zeit springt nicht', () => {
+    let dunkel = 0;
+    let vorher = tageszeit(0);
+    for (let tk = 1; tk <= 24 * 60; tk++) {
+      const t = tageszeit(tk);
+      if (t > 0.84 || t < 0.22) dunkel++;
+      const schritt = (t - vorher + 1) % 1;
+      expect(schritt).toBeLessThan(0.01);
+      vorher = t;
+    }
+    expect(dunkel / (24 * 60)).toBeLessThan(0.17);
+    expect(tageszeit(0)).toBeCloseTo(0.32, 5);
+  });
+
   it('Wetter: anfangs klar, danach fest aus Saat und Zeit', () => {
     expect(wetter(10, 7)).toBe('klar');
     expect(wetter(5000, 7)).toBe(wetter(5000, 7));

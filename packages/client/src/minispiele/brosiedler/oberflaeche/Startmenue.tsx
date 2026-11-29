@@ -357,7 +357,7 @@ export function WegBlatt({ weg, abwesend, sicht, onWeiter }: { weg: Nachrechnung
               <div className={stil.wegZahlen}>
                 {liste.map(([w, n]) => (
                   <span key={w}>
-                    <WarenSymbol ware={w} groesse={24} /> {menge(n)}
+                    <WarenSymbol ware={w} groesse={30} nackt /> {menge(n)}
                   </span>
                 ))}
               </div>

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { WERTE } from './katalog';
 import { befehl, neuesSpiel, sichtFuer, takt } from './index';
 import { mitte } from './abgeleitet';
-import { baumfaehig, baeumeBei } from './wald';
+import { baumfaehig, baeumeBei, pruefeAufforsten } from './wald';
 import { baueMitStrasse } from './testhilfe';
 import type { Spielstand } from './typen';
 
@@ -67,9 +67,10 @@ describe('Wald', () => {
     lager.holz = 0;
     try {
       const holz = lager.holz;
-      takt(s, 60);
+      // Vor dem ersten Holz (15 s ÷ 0,3 = 50 s) stehen noch alle drei Bäume.
+      takt(s, 40);
       expect(sichtFuer(s, 0).gebaeude.find((g) => g.id === id)!.waldTempo).toBeCloseTo(0.3, 5);
-      // 66 + 100 + 200 Sekunden: Je lichter der Wald, desto langsamer.
+      // 50 + 75 + 150 Sekunden: Je lichter der Wald, desto langsamer.
       takt(s, 7 * 60);
       // Drei Bäume, drei Holz — dann ist Schluss.
       expect(lager.holz - holz).toBe(3);
@@ -139,5 +140,24 @@ describe('Wald', () => {
     expect(s.spieler[0].taler).toBe(taler - 4 * WERTE.wald.pflanzKosten);
     for (const [x, y] of felder.slice(0, 4)) expect(k.baum[y * k.breite + x]).toBe(1);
     expect(sichtFuer(s, 0, version).kartenAenderungen).toEqual(felder.slice(0, 4).map(([x, y]) => y * 256 + x).sort((a, b) => a - b));
+  });
+  it('pruefeAufforsten nennt Felder und Preis, ohne zu pflanzen', () => {
+    const s = allein();
+    const id = baueMitStrasse(s, 0, 'foerster');
+    const f = s.gebaeude.find((g) => g.id === id)!;
+    const [cx, cy] = mitte(f);
+    const felder: [number, number][] = [];
+    for (let y = Math.floor(cy - 3); y <= cy + 3; y++) for (let x = Math.floor(cx - 3); x <= cx + 3; x++) felder.push([x, y]);
+    const baeume = baeumeGesamt(s);
+    const p = pruefeAufforsten(s, 0, felder);
+    expect(p.grund).toBeNull();
+    expect(p.neu.length).toBeGreaterThan(0);
+    for (const i of p.neu) expect(baumfaehig(s, i)).toBe(true);
+    expect(p.preis).toBe(p.neu.length * WERTE.wald.pflanzKosten);
+    expect(baeumeGesamt(s)).toBe(baeume);
+    expect(befehl(s, 0, { art: 'aufforsten', felder })).toEqual({ ok: true, id: p.neu.length });
+    expect(baeumeGesamt(s)).toBe(baeume + p.neu.length);
+    // Weit weg vom Förster pflanzt niemand.
+    expect(pruefeAufforsten(s, 0, [[2, 2]]).grund).toBe('kein_foerster');
   });
 });

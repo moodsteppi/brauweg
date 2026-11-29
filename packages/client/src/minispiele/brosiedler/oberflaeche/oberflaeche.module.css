@@ -308,6 +308,11 @@
   color: #b9eca8;
 }
 
+.leerZustand {
+  font-size: 12px;
+  color: var(--bs-leise);
+}
+
 /* Rechte Spalte runder Knöpfe: Menü oben, darunter Ziele, Lager, Schiffe, Händler. */
 .rundknoepfe {
   display: flex;
@@ -418,15 +423,19 @@
   position: relative;
 }
 
+/*
+ * Klein unter der Tempoleiste statt groß in der Bildmitte: Wer anhält, will
+ * meist in Ruhe bauen — und genau dort, in der Mitte, steht der Geist.
+ */
 .angehalten {
   position: absolute;
-  left: 50%;
-  top: 42%;
-  transform: translate(-50%, -50%);
-  padding: 10px 22px;
-  border-radius: 14px;
+  left: calc(max(8px, env(safe-area-inset-left)) + 198px);
+  top: calc(max(8px, env(safe-area-inset-top)) + 103px);
+  padding: 5px 12px;
+  border-radius: 999px;
   font-family: var(--bs-anz);
-  font-size: 26px;
+  font-size: 15px;
+  animation: pochen 1.6s ease-in-out infinite;
   letter-spacing: 0.04em;
   color: var(--bs-messing-hell);
   background: rgba(20, 10, 2, 0.55);
@@ -578,6 +587,26 @@
 .baukarte[data-gesperrt] {
   filter: grayscale(0.85) brightness(0.75);
   cursor: default;
+}
+
+/* Der Einstiegshinweis zeigt hierher: Reiter und Karte pulsieren in Messing, bis man tippt. */
+.reiter button[data-hervor],
+.baukarte[data-hervor] {
+  animation: hervor 1.4s ease-in-out infinite;
+}
+
+.reiter button[data-hervor] small {
+  color: var(--bs-messing-hell);
+}
+
+@keyframes hervor {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1.5px rgba(247, 218, 140, 0.35), 0 0 0 rgba(247, 218, 140, 0);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px var(--bs-messing-hell), 0 0 16px rgba(247, 218, 140, 0.75);
+  }
 }
 
 .sperre {
@@ -986,6 +1015,8 @@
   min-height: 36px;
   min-width: 44px;
   padding: 0 10px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   border: 0;
   border-radius: 10px;
   font-weight: 800;
@@ -1657,6 +1688,18 @@
   font-size: 14px;
 }
 
+/* Name und Vorrat untereinander. */
+.auftragsliste .lagerName {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.auftragsliste .lagerName small {
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .auftragsliste li[data-aktiv] {
   background: rgba(242, 193, 78, 0.18);
 }
@@ -2307,13 +2350,28 @@
     padding: 6px;
   }
 
+  /* Rechts stehen quer die runden Knöpfe über den Karten: Die letzte Karte soll man ganz sehen. */
+  .baukarten {
+    padding-right: calc(58px + env(safe-area-inset-right));
+  }
+
+  /* Fünf Knöpfe mit Beschriftung passen quer nicht über die Bauleiste (seit „Inseln“ dazukam);
+     die Zeichen allein sind eindeutig, der Name steht im aria-label. */
   .seitenknoepfe {
-    top: calc(max(8px, env(safe-area-inset-top)) + 58px);
-    gap: 15px;
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    gap: 7px;
+  }
+
+  .seitenknoepfe .rundknopf small {
+    display: none;
   }
 
   .tempo {
     top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  }
+
+  .angehalten {
+    top: calc(max(8px, env(safe-area-inset-top)) + 59px);
   }
 
   /* Quer ist die Kartenmitte knapp: Der Hinweis rückt klein nach links unten. */
@@ -2399,6 +2457,10 @@
     top: calc(max(8px, env(safe-area-inset-top)) + 54px);
   }
 
+  .angehalten {
+    top: calc(max(8px, env(safe-area-inset-top)) + 59px);
+  }
+
   .seitenknoepfe {
     top: calc(max(8px, env(safe-area-inset-top)) + 66px);
   }
@@ -2418,5 +2480,49 @@
   .blattGrund {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Inseln                                                                   */
+/* ------------------------------------------------------------------------ */
+
+.inselListe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inselListe li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(59, 36, 16, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(122, 91, 56, 0.25);
+}
+
+.inselListe li[data-eigen] {
+  background: rgba(95, 191, 85, 0.14);
+}
+
+.inselListe li[data-frei] {
+  background: rgba(242, 193, 78, 0.16);
+}
+
+.inselListe .listenText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reiter button[data-hervor],
+  .baukarte[data-hervor] {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--bs-messing-hell);
   }
 }

@@ -14,6 +14,7 @@ import {
   kuestenKarte,
   normaleAn,
   feldRahmen,
+  feldRahmenJeGruppe,
   hoehenAbgleich,
   kachelnVon,
   splatBereich,
@@ -189,6 +190,23 @@ describe('Teil-Updates', () => {
     const r = feldRahmen(256, felder)!;
     expect(r).toEqual([100, 150, 109, 152]);
     splatBereich(w, karte, r[0], r[1], r[2], r[3], 2);
+    const neu = splatKarte(w, 2);
+    expect(Buffer.from(karte.a).equals(Buffer.from(neu.a))).toBe(true);
+    expect(Buffer.from(karte.b).equals(Buffer.from(neu.b))).toBe(true);
+  });
+
+  it('verstreute Änderungen: je Gruppe ein kleiner Ausschnitt, und das Ergebnis bleibt dasselbe', () => {
+    const w = erzeugeTestwelt(9);
+    const karte = splatKarte(w, 2);
+    // Zwei weit entfernte Stellen: Ein Rechteck um beide wäre fast die ganze Karte.
+    const felder = [20 * 256 + 20, 21 * 256 + 22, 230 * 256 + 200];
+    for (const f of felder) w.strasse[f] = STRASSE.feldweg;
+    const gruppen = feldRahmenJeGruppe(256, felder);
+    expect(gruppen).toEqual([
+      [20, 20, 22, 21],
+      [200, 230, 200, 230],
+    ]);
+    for (const r of gruppen) splatBereich(w, karte, r[0], r[1], r[2], r[3], 2);
     const neu = splatKarte(w, 2);
     expect(Buffer.from(karte.a).equals(Buffer.from(neu.a))).toBe(true);
     expect(Buffer.from(karte.b).equals(Buffer.from(neu.b))).toBe(true);

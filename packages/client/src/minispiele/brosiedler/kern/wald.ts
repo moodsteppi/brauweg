@@ -14,7 +14,7 @@
 
 import type { Grund } from './katalog';
 import { GEBAEUDE, HUEGEL, WERTE, WIESE } from './katalog';
-import { feldGeaendert, imEinfluss, mitte } from './abgeleitet';
+import { feldGeaendert, imEinfluss, mitte, sicher } from './abgeleitet';
 import { imFeld } from './raster';
 import { zufall } from './raster';
 import type { Gebaeude, Spielstand } from './typen';
@@ -117,12 +117,40 @@ export function waldTakt(stand: Spielstand): void {
 }
 
 /** Befehl `aufforsten`: Bäume auf eigene Felder in Reichweite eines eigenen, angeschlossenen Försters. */
+/**
+ * Dieselbe Prüfung wie `aufforsten`, ohne Wirkung: welche Felder bepflanzt
+ * würden und was es kostet. Für die Vorschau beim Ziehen.
+ */
+export function pruefeAufforsten(
+  stand: Spielstand,
+  spieler: number,
+  felder: [number, number][],
+): { neu: number[]; preis: number; grund: Grund | null } {
+  if (!stand.spieler[spieler] || !Array.isArray(felder) || felder.length === 0 || felder.length > 500) return { neu: [], preis: 0, grund: 'ungueltig' };
+  // Wie `befehl`: erst die abgeleiteten Netze nachziehen, sonst zählt ein eben gebauter Förster nicht.
+  sicher(stand);
+  const neu = pflanzfelder(stand, spieler, felder);
+  const preis = neu.length * WERTE.wald.pflanzKosten;
+  return { neu, preis, grund: !neu.length ? 'kein_foerster' : stand.spieler[spieler].taler < preis ? 'taler' : null };
+}
+
 export function aufforsten(
   stand: Spielstand,
   spieler: number,
   felder: [number, number][],
 ): { ok: true; id: number } | { ok: false; grund: Grund } {
   if (!Array.isArray(felder) || felder.length === 0 || felder.length > 500) return { ok: false, grund: 'ungueltig' };
+  const neu = pflanzfelder(stand, spieler, felder);
+  if (!neu.length) return { ok: false, grund: 'kein_foerster' };
+  const preis = neu.length * WERTE.wald.pflanzKosten;
+  if (stand.spieler[spieler].taler < preis) return { ok: false, grund: 'taler' };
+  stand.spieler[spieler].taler -= preis;
+  for (const i of neu) pflanze(stand, i);
+  return { ok: true, id: neu.length };
+}
+
+/** Die Felder der Liste, auf die ein eigener, angeschlossener Förster einen Baum setzen darf. */
+function pflanzfelder(stand: Spielstand, spieler: number, felder: [number, number][]): number[] {
   const k = stand.karte;
   const foerster = stand.gebaeude.filter(
     (g) => g.art === 'foerster' && g.besitzer === spieler && !g.stillgelegt && (stand.abgeleitet.anschluss.get(g.id) ?? -1) >= 0,
@@ -139,10 +167,5 @@ export function aufforsten(
     });
     if (nah) neu.push(i);
   }
-  if (!neu.length) return { ok: false, grund: 'kein_foerster' };
-  const preis = neu.length * WERTE.wald.pflanzKosten;
-  if (stand.spieler[spieler].taler < preis) return { ok: false, grund: 'taler' };
-  stand.spieler[spieler].taler -= preis;
-  for (const i of neu) pflanze(stand, i);
-  return { ok: true, id: neu.length };
+  return neu;
 }

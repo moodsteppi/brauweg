@@ -88,6 +88,14 @@
  *   Menschen greifen sie erst an, wenn er Kaufleute hat. Hopfen und Trauben
  *   fahren mit Vorrang, Stufe 3 öffnet erst mit Bier- und Weinpuffer daheim.
  *
+ * Nach dem Anspielen am 29.11.2026 (früh)
+ * - Holzfäller alle 15 statt 20 s: Die erste Viertelstunde war sonst Warten
+ *   auf Holz; ein Förster hält jetzt genau einen Holzfäller im Gleichgewicht.
+ * - `knappsteWaren` rechnet je Insel und nimmt die knappste: Summiert über
+ *   alle Inseln sah die Heimat versorgt aus, wenn die Kolonie Überschuss hatte.
+ * - `pruefeStrasse` und `pruefeAufforsten` (Vorschau beim Ziehen) und
+ *   `reichweiteVon` (Kreis beim Bauen) — dieselben Regeln wie die Befehle.
+ *
  * Zeit
  * - `nachrechnen`: Minutenschritte, keine Aufstiege, keine Bots, kein Kampf,
  *   kein Wald, kein Händler, keine Strafe (siehe `zeit.ts`).
@@ -100,7 +108,9 @@ export type { Nachrechnung } from './zeit';
 export { sichtFuer } from './sicht';
 export type { Sicht, InselSicht, GebaeudeSicht, HausSicht, SchiffSicht, SpielerSicht } from './sicht';
 export { speichern, laden } from './speicher';
-export { pruefeBauen } from './bauen';
+export { pruefeBauen, pruefeStrasse } from './bauen';
+export type { Strassenprüfung } from './bauen';
+export { pruefeAufforsten } from './wald';
 export { strassenweg } from './raster';
 export { BREITE, HOEHE } from './welt';
 
@@ -137,6 +147,7 @@ export {
   sofortKaufpreis,
   sofortVerkaufpreis,
   beduerfnisse,
+  reichweiteVon,
 } from './katalog';
 export type {
   Ware,

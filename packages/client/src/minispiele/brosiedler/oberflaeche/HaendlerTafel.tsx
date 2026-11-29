@@ -143,6 +143,8 @@ function Auftraege({ sicht, onBefehl, onMeldung }: { sicht: Sicht; onBefehl: (b:
   const geaendert = JSON.stringify(liste) !== JSON.stringify(sicht.eigen.handelsauftraege);
 
   const finde = (w: Ware, r: Auftrag['richtung']) => liste.find((a) => a.ware === w && a.richtung === r);
+  // Der Händler legt an jedem eigenen Kontor an; die Zahl ist der Vorrat aller eigenen Inseln.
+  const vorrat = (w: Ware) => sicht.inseln.reduce((summe, i) => summe + (i.besitzer === sicht.ich && i.lager ? i.lager[w] : 0), 0);
   const schalte = (w: Ware, r: Auftrag['richtung']) =>
     setListe((alt) => (alt.some((a) => a.ware === w && a.richtung === r) ? alt.filter((a) => !(a.ware === w && a.richtung === r)) : [...alt, { ware: w, richtung: r, grenze: GRENZE_VORGABE }]));
   const stelle = (w: Ware, r: Auftrag['richtung'], d: number) =>
@@ -159,7 +161,11 @@ function Auftraege({ sicht, onBefehl, onMeldung }: { sicht: Sicht; onBefehl: (b:
           return (
             <li key={w} data-aktiv={kauf || verkauf ? '' : undefined}>
               <WarenSymbol ware={w} groesse={30} />
-              <b className={stil.lagerName}>{wareName(w)}</b>
+              <span className={stil.lagerName}>
+                <b>{wareName(w)}</b>
+                {/* Der Vorrat daneben: Ohne ihn setzte man „kaufen bis“ blind. */}
+                <small className={stil.leise}>📦 {menge(vorrat(w))}</small>
+              </span>
               <Regel
                 art="kaufen"
                 an={!!kauf}

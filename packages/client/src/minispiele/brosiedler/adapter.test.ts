@@ -166,4 +166,67 @@ describe('Weltadapter mit dem echten Kern', () => {
     expect(a.welt.version).toBeGreaterThan(v);
     expect(a.welt.gebaeude.some((g) => g.art === 'huette' && g.bau < 1)).toBe(true);
   });
+
+  it('Teil-Updates: nur geänderte Felder, und am Ende genau wie ein voller Aufbau', () => {
+    const stand = neuesSpiel({ saat: 11, bots: 1 });
+    const a = new Weltadapter(stand.karte.breite, stand.karte.hoehe);
+    a.aktualisiere(sichtFuer(stand, 0, a.kartenStand));
+    expect(a.welt.aenderungen).toEqual([]);
+    const kontor = stand.gebaeude.find((g) => g.besitzer === 0 && g.art === 'kontor')!;
+    // Ein paar Bauten, eine Straße und Zeit, in der Holzfäller fällen und Wald nachwächst.
+    let gebaut = 0;
+    for (let r = 3; r < 14 && gebaut < 4; r++) {
+      for (let dy = -r; dy <= r && gebaut < 4; dy += 2) {
+        for (let dx = -r; dx <= r && gebaut < 4; dx += 3) {
+          const art = gebaut % 2 ? 'huette' : 'holzfaeller';
+          if (befehl(stand, 0, { art: 'bauen', gebaeude: art, x: kontor.x + dx, y: kontor.y + dy }).ok) gebaut++;
+        }
+      }
+    }
+    expect(gebaut).toBe(4);
+    const v = a.welt.version;
+    a.aktualisiere(sichtFuer(stand, 0, a.kartenStand));
+    expect(a.welt.version).toBe(v + 1);
+    // Die Bühne holt die Liste ab; ein Teil-Update nennt Felder, nie „alles“.
+    expect(Array.isArray(a.welt.aenderungen)).toBe(true);
+    expect(a.welt.aenderungen!.length).toBeGreaterThan(0);
+    expect(a.welt.aenderungen!.length).toBeLessThan(400);
+    for (let i = 0; i < 300; i++) {
+      takt(stand, 1);
+      a.aktualisiere(sichtFuer(stand, 0, a.kartenStand));
+      a.welt.aenderungen = [];
+    }
+    const voll = new Weltadapter(stand.karte.breite, stand.karte.hoehe);
+    voll.aktualisiere(sichtFuer(stand, 0));
+    expect(Array.from(a.welt.boden)).toEqual(Array.from(voll.welt.boden));
+    expect(Array.from(a.welt.baum)).toEqual(Array.from(voll.welt.baum));
+    expect(Array.from(a.welt.strasse)).toEqual(Array.from(voll.welt.strasse));
+    expect(Array.from(a.welt.hoehen)).toEqual(Array.from(voll.welt.hoehen));
+  });
+
+  it('Abriss ebnet das Plateau wieder ein und nennt die Felder', () => {
+    const stand = neuesSpiel({ saat: 5, bots: 0 });
+    const a = new Weltadapter(stand.karte.breite, stand.karte.hoehe);
+    const kontor = stand.gebaeude.find((g) => g.besitzer === 0 && g.art === 'kontor')!;
+    let id = -1;
+    for (let r = 3; r < 12 && id < 0; r++) {
+      for (let dx = -r; dx <= r && id < 0; dx++) {
+        const e = befehl(stand, 0, { art: 'bauen', gebaeude: 'weizenfeld', x: kontor.x + dx, y: kontor.y - r });
+        if (e.ok) id = e.id!;
+      }
+    }
+    expect(id).toBeGreaterThan(0);
+    a.aktualisiere(sichtFuer(stand, 0, a.kartenStand));
+    const g = stand.gebaeude.find((x) => x.id === id)!;
+    expect(a.welt.boden[g.y * a.welt.breite + g.x]).toBe(BODEN.feld);
+    a.welt.aenderungen = [];
+    expect(befehl(stand, 0, { art: 'abreissen', id }).ok).toBe(true);
+    a.aktualisiere(sichtFuer(stand, 0, a.kartenStand));
+    expect(a.welt.aenderungen).toContain(g.y * a.welt.breite + g.x);
+    expect(a.welt.boden[g.y * a.welt.breite + g.x]).not.toBe(BODEN.feld);
+    const voll = new Weltadapter(stand.karte.breite, stand.karte.hoehe);
+    voll.aktualisiere(sichtFuer(stand, 0));
+    expect(Array.from(a.welt.hoehen)).toEqual(Array.from(voll.welt.hoehen));
+    expect(Array.from(a.welt.boden)).toEqual(Array.from(voll.welt.boden));
+  });
 });

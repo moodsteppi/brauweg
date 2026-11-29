@@ -30,6 +30,7 @@ import {
   markiere,
   melde,
   mitte,
+  sicher,
 } from './abgeleitet';
 import { imFeld, rand } from './raster';
 import type { Gebaeude, Spielstand } from './typen';
@@ -276,6 +277,46 @@ function strassenfeldOk(stand: Spielstand, spieler: number, x: number, y: number
   return i;
 }
 
+/** Was eine Straße über diese Felder täte — ohne Wirkung. */
+export interface Strassenprüfung {
+  /** Felder (Index), auf die Straße käme, in der Reihenfolge der Liste. */
+  neu: number[];
+  /** Felder, auf die keine Straße darf (belegt, Wasser, Berg, außer Einfluss). Schon liegende Straße zählt nicht dazu. */
+  gesperrt: number[];
+  preis: number;
+  /** null = der Befehl ginge durch. */
+  grund: Grund | null;
+}
+
+/**
+ * Dieselbe Prüfung wie `strasse`, nur ohne Wirkung. Die Oberfläche zeigt
+ * damit beim Ziehen grün oder rot und den Preis, bevor sie den Befehl
+ * schickt — statt die Lageregeln einer Straße nachzubauen (CLAUDE.md).
+ */
+export function pruefeStrasse(stand: Spielstand, spieler: number, felder: [number, number][]): Strassenprüfung {
+  const aus: Strassenprüfung = { neu: [], gesperrt: [], preis: 0, grund: null };
+  if (!stand.spieler[spieler] || !Array.isArray(felder) || felder.length === 0 || felder.length > 2000) return { ...aus, grund: 'ungueltig' };
+  sicher(stand);
+  const k = stand.karte;
+  const gesehen = new Set<number>();
+  for (const f of felder) {
+    if (!Array.isArray(f)) return { ...aus, grund: 'ungueltig' };
+    const i = strassenfeldOk(stand, spieler, f[0], f[1]);
+    if (i >= 0) {
+      if (!gesehen.has(i)) aus.neu.push(i);
+      gesehen.add(i);
+    } else if (ganz(f[0]) && ganz(f[1]) && imFeld(k, f[0], f[1])) {
+      const j = f[1] * k.breite + f[0];
+      if (!k.strasse[j] && !gesehen.has(j)) aus.gesperrt.push(j);
+      gesehen.add(j);
+    }
+  }
+  aus.preis = aus.neu.length * WERTE.strasseKosten;
+  if (aus.neu.length === 0) aus.grund = 'keine_strasse';
+  else if (stand.spieler[spieler].taler < aus.preis) aus.grund = 'taler';
+  return aus;
+}
+
 /** Legt Straße auf jedes erlaubte Feld der Liste. Schon gepflasterte Felder kosten nichts und stören nicht. */
 export function strasse(
   stand: Spielstand,
@@ -283,19 +324,10 @@ export function strasse(
   felder: [number, number][],
 ): { ok: true; id: number } | { ok: false; grund: Grund } {
   if (!Array.isArray(felder) || felder.length === 0 || felder.length > 2000) return { ok: false, grund: 'ungueltig' };
-  const neu: number[] = [];
-  const gesehen = new Set<number>();
-  for (const f of felder) {
-    if (!Array.isArray(f)) return { ok: false, grund: 'ungueltig' };
-    const i = strassenfeldOk(stand, spieler, f[0], f[1]);
-    if (i >= 0 && !gesehen.has(i)) {
-      gesehen.add(i);
-      neu.push(i);
-    }
-  }
-  if (neu.length === 0) return { ok: false, grund: 'keine_strasse' };
-  const preis = neu.length * WERTE.strasseKosten;
-  if (stand.spieler[spieler].taler < preis) return { ok: false, grund: 'taler' };
+  const p = pruefeStrasse(stand, spieler, felder);
+  if (p.grund) return { ok: false, grund: p.grund };
+  const neu = p.neu;
+  const preis = p.preis;
   stand.spieler[spieler].taler -= preis;
   const k = stand.karte;
   for (const i of neu) {

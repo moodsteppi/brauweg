@@ -299,21 +299,24 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
     };
   });
 
-  // Knappheit über alle eigenen Inseln: Vorrat geteilt durch Nettoverbrauch.
+  // Knappheit je Insel: Vorrat geteilt durch Nettoverbrauch, und die Ware zählt mit ihrer knappsten
+  // Insel. Bis zum 29.11.2026 wurde über alle Inseln summiert — ein Fischer auf der Kolonie ließ die
+  // Heimat „versorgt“ aussehen, obwohl dort der Fisch ausging und keine Route ihn brachte.
   const knapp: { ware: Ware; minuten: number }[] = [];
   for (const w of WAREN) {
-    let vorrat = 0;
-    let netto = 0;
+    if (!STUFEN.some((st) => (STUFENWERTE[st].verbrauch[w] ?? 0) > 0)) continue;
+    let minuten = Infinity;
     let gebraucht = false;
     for (const i of inseln) {
       if (i.besitzer !== spieler || !i.lager) continue;
-      vorrat += i.lager[w];
       const v = i.verbrauch[w] ?? 0;
-      if (v > 0 && STUFEN.some((st) => (STUFENWERTE[st].verbrauch[w] ?? 0) > 0)) gebraucht = true;
-      netto += v - (i.produktion[w] ?? 0);
+      if (v <= 0) continue;
+      gebraucht = true;
+      const netto = v - (i.produktion[w] ?? 0);
+      if (netto > 1e-9) minuten = Math.min(minuten, i.lager[w] / netto);
     }
     if (!gebraucht) continue;
-    knapp.push({ ware: w, minuten: netto > 1e-9 ? vorrat / netto : Infinity });
+    knapp.push({ ware: w, minuten });
   }
   knapp.sort((x, y) => x.minuten - y.minuten || WAREN.indexOf(x.ware) - WAREN.indexOf(y.ware));
 

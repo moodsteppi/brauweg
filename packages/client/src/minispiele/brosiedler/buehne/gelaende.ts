@@ -374,6 +374,30 @@ export function feldRahmen(breite: number, felder: readonly number[]): [number, 
   return [x0, y0, x1, y1];
 }
 
+/**
+ * Begrenzungsrechtecke je Gruppe von `raster` × `raster` Feldern. Ein Rechteck
+ * um alle Felder zusammen spannte über die halbe Karte, sobald irgendwo ein
+ * Bot einen Baum fällte und daheim einer wuchs — der Splat-Ausschnitt dafür
+ * kostete am Handy 150 ms je Bild. Je Gruppe bleibt er klein.
+ */
+export function feldRahmenJeGruppe(breite: number, felder: readonly number[], raster = 16): [number, number, number, number][] {
+  const gruppen = new Map<number, [number, number, number, number]>();
+  for (const f of felder) {
+    const x = f % breite;
+    const y = (f - x) / breite;
+    const schluessel = Math.floor(y / raster) * 4096 + Math.floor(x / raster);
+    const r = gruppen.get(schluessel);
+    if (!r) gruppen.set(schluessel, [x, y, x, y]);
+    else {
+      if (x < r[0]) r[0] = x;
+      if (y < r[1]) r[1] = y;
+      if (x > r[2]) r[2] = x;
+      if (y > r[3]) r[3] = y;
+    }
+  }
+  return [...gruppen.values()];
+}
+
 /** Welche Kacheln berühren diese Felder (mit Rand `rand` Felder für weiche Kurven und Schürzen)? */
 export function kachelnVon(w: Pick<WeltDaten, 'breite' | 'hoehe'>, felder: readonly number[], rand = 0): Set<number> {
   const [nx, ny] = kachelZahl(w);

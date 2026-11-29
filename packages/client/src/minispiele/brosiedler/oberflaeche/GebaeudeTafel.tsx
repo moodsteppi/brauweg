@@ -18,6 +18,7 @@ import {
   SCHIFFE,
   SCHIFFSARTEN,
   STUFEN,
+  WERTE,
   type Befehl,
   type Dienst,
   type Ergebnis,
@@ -161,6 +162,11 @@ function HausTeil({ g, sicht, lager, onBefehl }: { g: GebaeudeSicht; sicht: Sich
       {naechste ? (
         <Abschnitt titel={tf('brosiedler.tafel.aufstieg', { stufe: stufeName(naechste) })} zusatz={prozent(h.aufstieg)}>
           <Balken wert={h.aufstieg} />
+          {/* Beim Anspielen standen alle Bedürfnisse auf ✓, und der Balken rührte sich trotzdem nicht:
+              Es reichte nur nicht für alle Häuser (90 % statt 95 %). Das sagt diese Zeile. */}
+          {!h.wartetAufPlatz && h.versorgung < WERTE.aufstieg.versorgungsschwelle && h.bedarf.every((b) => b.erfuellt) && (
+            <p className={stil.warnung}>{tf('brosiedler.tafel.versorgungKnapp', { ist: prozent(h.versorgung), soll: prozent(WERTE.aufstieg.versorgungsschwelle) })}</p>
+          )}
           <p className={stil.leise}>{h.wartetAufPlatz ? t('brosiedler.tafel.wartetPlatz') : t('brosiedler.tafel.aufstiegErklaerung')}</p>
           {h.aufstiegKosten && Object.keys(h.aufstiegKosten).length > 0 && (
             <div className={stil.kostenZeile}>

@@ -220,6 +220,12 @@ export class Markierung implements Teil {
   private schluesselFelder = '';
   private schluesselKreis = '';
   private schluessel = '';
+  /**
+   * Zählt nur, wenn sich Höhen geändert haben. Die Flächen schmiegen sich ans
+   * Gelände und müssen dann neu; an `welt.version` gehängt, baute jeder
+   * gefällte Baum (alle paar Sekunden) Einflussfeld, Kreis und Geist neu.
+   */
+  private hoehenStand = 0;
   private geistArt = '';
   /** Liefert die Geometrie eines Gebäudes für den Geist (von `Gebaeude`). */
   modellFuer: ((art: string) => { geometrien: THREE.BufferGeometry[]; groesse: number; hoehe: number }) | null = null;
@@ -298,6 +304,10 @@ export class Markierung implements Teil {
     this.objekt.add(this.feld, this.rahmen, this.grund, this.schein, this.geist, this.strassenMesh, this.felderMesh, this.kreis);
   }
 
+  karteGeaendert(_w: WeltDaten, _felder: number[] | null, hoehen: boolean): void {
+    if (hoehen) this.hoehenStand++;
+  }
+
   setze(auswahl: Auswahl | null, vorschau: Bauvorschau | null, strassen: StrassenVorschau | null = null, reichweite: Reichweite | null = null, felder: Feldmarkierung | null = null): void {
     this.auswahl = auswahl;
     this.vorschau = vorschau;
@@ -309,7 +319,7 @@ export class Markierung implements Teil {
   /** Straßenvorschau, Felder und Reichweite: Geometrie nur neu, wenn sich der Inhalt ändert. */
   private ergaenzungen(w: WeltDaten): void {
     const sv = this.strassen;
-    const ks = sv && sv.felder.length ? `${w.version}|${sv.erlaubt}|${sv.felder.join(',')}` : '';
+    const ks = sv && sv.felder.length ? `${this.hoehenStand}|${sv.erlaubt}|${sv.felder.join(',')}` : '';
     if (ks !== this.schluesselStrasse) {
       this.schluesselStrasse = ks;
       this.strassenMesh.geometry.dispose();
@@ -318,7 +328,7 @@ export class Markierung implements Teil {
     }
     this.strassenMesh.visible = !!ks;
     const fm = this.felder;
-    const kf = fm && fm.felder.length ? `${w.version}|${fm.farbe ?? ''}|${fm.felder.length}|${fm.felder[0]}|${fm.felder[fm.felder.length - 1]}|${fm.felder.reduce((a, b) => (a * 31 + b) | 0, 7)}` : '';
+    const kf = fm && fm.felder.length ? `${this.hoehenStand}|${fm.farbe ?? ''}|${fm.felder.length}|${fm.felder[0]}|${fm.felder[fm.felder.length - 1]}|${fm.felder.reduce((a, b) => (a * 31 + b) | 0, 7)}` : '';
     if (kf !== this.schluesselFelder) {
       this.schluesselFelder = kf;
       this.felderMesh.geometry.dispose();
@@ -327,7 +337,7 @@ export class Markierung implements Teil {
     }
     this.felderMesh.visible = !!kf;
     const r = this.reichweite;
-    const kk = r && r.radius > 0 ? `${w.version}|${r.x}|${r.y}|${r.radius}|${r.farbe ?? ''}` : '';
+    const kk = r && r.radius > 0 ? `${this.hoehenStand}|${r.x}|${r.y}|${r.radius}|${r.farbe ?? ''}` : '';
     if (kk !== this.schluesselKreis) {
       this.schluesselKreis = kk;
       this.kreis.geometry.dispose();
@@ -342,7 +352,9 @@ export class Markierung implements Teil {
     this.ergaenzungen(w);
     const a = this.auswahl;
     const v = this.vorschau;
-    const schluessel = JSON.stringify([a, v, w.version]);
+    const geb = a?.gebaeude != null ? w.gebaeude.find((g) => g.id === a.gebaeude) : undefined;
+    // Lage und Größe des gewählten Gebäudes mit in den Schlüssel: Ein Stadtpalais wächst beim Aufstieg.
+    const schluessel = JSON.stringify([a, v, this.hoehenStand, geb ? [geb.x, geb.y, geb.groesse] : null]);
     const neu = schluessel !== this.schluessel;
     this.schluessel = schluessel;
     // Feld
@@ -351,7 +363,6 @@ export class Markierung implements Teil {
       if (neu) schmiege(this.feld.geometry, w, a.feld[0], a.feld[1], 1, 1);
     } else this.feld.visible = false;
     // Gebäude
-    const geb = a?.gebaeude != null ? w.gebaeude.find((g) => g.id === a.gebaeude) : undefined;
     if (geb) {
       this.rahmen.visible = true;
       this.schein.visible = true;

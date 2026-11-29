@@ -10,9 +10,13 @@
  *
  * Die Bühne liest Gebäude und Schiffe in jedem Bild neu (`buehne/welt.ts`).
  * Gelände, Boden, Bäume und Straßen baut sie nur neu, wenn `version`
- * hochzählt — das kostet dort ein Neuaufbauen der Geländekacheln. Darum
- * zählt der Adapter nur hoch, wenn sich an den Feldern wirklich etwas
- * geändert hat, nicht schon, wenn der Kern eine neue Version meldet.
+ * hochzählt — und seit dem 29.11.2026 nur die Felder in `welt.aenderungen`.
+ * Darum zählt der Adapter nur hoch, wenn sich an den Feldern wirklich etwas
+ * geändert hat, und nennt genau diese Felder. Woher er sie kennt: Der Kern
+ * liefert in `kartenAenderungen` die Felder seit `kartenStand` (Bäume,
+ * Straßen), dazu kommen die Grundflächen neuer, verschwundener und
+ * aufgestiegener Gebäude. Vorher baute jeder gefällte Baum die ganze
+ * 256er-Karte samt Kacheln und Splat neu — bei einem Holzfäller alle 20 s.
  *
  * Schiffe ziehen zwischen zwei Takten weich weiter (`bewege(anteil)`): Der
  * Kern setzt sie einmal je Spielsekunde, und ein Schiff, das jede Sekunde
@@ -20,7 +24,7 @@
  */
 
 import { GEBAEUDE, SCHIFFE, type Klima, type Sicht } from './kern';
-import { BAUM, BODEN, STRASSE, eckhoehenAusFeldern, ebneFlaeche, type BuehnenGebaeude, type BuehnenSchiff, type WeltDaten } from './buehne/welt';
+import { BAUM, BODEN, STRASSE, eckhoehenAusFeldern, type BuehnenGebaeude, type BuehnenSchiff, type WeltDaten } from './buehne/welt';
 
 /** Höhe der flachen Wiese — dieselbe wie in der Testwelt der Bühne, damit Gebäude dort wie dort stehen. */
 export const EBENE = Math.fround(0.42);
@@ -36,7 +40,8 @@ const MEER_TIEF = -5.5;
 export const BAUZEIT_ANZEIGE = 6;
 
 /** Was der Adapter aus der Sicht braucht — schmal, damit Proben ihn ohne ganzen Spielstand füttern können. */
-export type AdapterSicht = Pick<Sicht, 'takt' | 'karte' | 'kartenVersion' | 'gebaeudeVersion' | 'inseln' | 'gebaeude' | 'schiffe'>;
+export type AdapterSicht = Pick<Sicht, 'takt' | 'karte' | 'kartenVersion' | 'gebaeudeVersion' | 'inseln' | 'gebaeude' | 'schiffe'> &
+  Partial<Pick<Sicht, 'kartenAenderungen'>>;
 
 function hash(i: number): number {
   let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
@@ -99,12 +104,30 @@ function gleich(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   return true;
 }
 
+/** Was der Adapter je Gebäude für die Felder braucht (Grundfläche, Plateau, Bodenart). */
+interface Grundflaeche {
+  id: number;
+  art: string;
+  x: number;
+  y: number;
+  groesse: number;
+  /** Höhe des Plateaus. */
+  hoehe: number;
+  /** Pflaster rundum (Stadt). */
+  stadt: boolean;
+  /** Bodenart unter dem Gebäude, oder -1 = der Boden bleibt. */
+  boden: number;
+}
+
 export class Weltadapter {
   readonly welt: WeltDaten;
   private kartenVersion = -1;
   private gebaeudeVersion = -1;
   private abstand: Uint8Array | null = null;
   private grundhoehen: Float32Array | null = null;
+  /** Je Feld der Index in `gruende`, oder -1. */
+  private belegung: Int32Array;
+  private gruende: Grundflaeche[] = [];
   /** Je Gebäude-Id der Takt, an dem der Adapter es zuerst sah (für das Gerüst). */
   private erstGesehen = new Map<number, number>();
   private ersteAktualisierung = true;
@@ -124,19 +147,45 @@ export class Weltadapter {
       baum: new Uint8Array(breite * hoehe),
       strasse: new Uint8Array(breite * hoehe),
       version: 0,
+      aenderungen: [],
       gebaeude: [],
       schiffe: [],
     };
+    this.belegung = new Int32Array(breite * hoehe).fill(-1);
+  }
+
+  /**
+   * Die Kartenversion, die der Adapter zuletzt übernommen hat — für
+   * `sichtFuer(stand, spieler, adapter.kartenStand)`. Dann liefert der Kern
+   * in `kartenAenderungen` nur die Felder seither, und der Adapter rechnet
+   * nur diese nach. `undefined` vor dem ersten Mal: alles lesen.
+   */
+  get kartenStand(): number | undefined {
+    return this.kartenVersion < 0 ? undefined : this.kartenVersion;
   }
 
   /** Nach jedem Takt und jedem Befehl: die neue Sicht übernehmen. */
   aktualisiere(s: AdapterSicht): void {
     const k = s.karte;
     if (k.breite !== this.welt.breite || k.hoehe !== this.welt.hoehe) throw new Error('brosiedler: Kartengröße passt nicht zum Adapter');
-    const feldNeu = s.kartenVersion !== this.kartenVersion || s.gebaeudeVersion !== this.gebaeudeVersion;
-    if (s.gebaeudeVersion !== this.gebaeudeVersion || this.ersteAktualisierung) this.uebernimmGebaeude(s);
+    const erste = this.ersteAktualisierung;
+    // `null` = alles neu; sonst die Felder, die sich geändert haben können.
+    let felder: Set<number> | null = erste ? null : new Set<number>();
+    if (s.gebaeudeVersion !== this.gebaeudeVersion || erste) {
+      const alt = this.gruende;
+      this.uebernimmGebaeude(s);
+      this.baueBelegung(s);
+      if (felder) this.markiereGebaeude(alt, this.gruende, felder);
+    }
     this.aktivUebernehmen(s);
-    if (feldNeu) this.baueFelder(s);
+    if (s.kartenVersion !== this.kartenVersion && felder) {
+      // Ohne Liste (Log reicht nicht so weit, oder eine Probe ohne `seit`) wird alles verglichen.
+      const liste = s.kartenAenderungen;
+      if (!liste) felder = null;
+      else for (const f of liste) felder.add(f);
+    }
+    if (felder === null) this.baueAlles(s);
+    else if (felder.size) this.baueTeile(s, felder);
     this.kartenVersion = s.kartenVersion;
     this.gebaeudeVersion = s.gebaeudeVersion;
     this.uebernimmSchiffe(s);
@@ -218,8 +267,10 @@ export class Weltadapter {
       const alt = this.jetzt.get(sch.id);
       const lage = { x: sch.x, y: sch.y, kurs: sch.kurs };
       // Weiter als drei Felder in einem Takt fährt kein Schiff: Das ist ein Sprung (neu gebaut,
-      // Spielstand geladen), kein Segeln — dann ohne Gleiten an die neue Stelle.
-      if (!alt || Math.hypot(alt.x - lage.x, alt.y - lage.y) > 3) this.vorher.set(sch.id, lage);
+      // Spielstand geladen), kein Segeln — dann ohne Gleiten an die neue Stelle. Im Zeitraffer
+      // fährt es mehrere Takte je Bild; die Grenze wächst darum mit den Takten.
+      const takte = Math.max(1, s.takt - this.takt);
+      if (!alt || Math.hypot(alt.x - lage.x, alt.y - lage.y) > 3 * takte) this.vorher.set(sch.id, lage);
       else if (sprung) this.vorher.set(sch.id, alt);
       jetzt.set(sch.id, lage);
       neu.set(sch.id, b);
@@ -231,72 +282,168 @@ export class Weltadapter {
     this.welt.schiffe = liste;
   }
 
-  private baueFelder(s: AdapterSicht): void {
+  // ---------------------------------------------------------------------------
+  // Felder: Boden, Bäume, Straßen, Höhen
+  //
+  // Jedes Feld und jede Ecke rechnet dieselbe Funktion, ob die ganze Karte
+  // neu entsteht oder nur ein paar Felder. So kann ein Teil-Update nie
+  // anders aussehen als der volle Aufbau (adapter.test.ts prüft genau das).
+  // ---------------------------------------------------------------------------
+
+  private grundhoehenFuer(s: AdapterSicht): Float32Array {
+    if (this.grundhoehen) return this.grundhoehen;
     const k = s.karte;
     const B = k.breite;
     const H = k.hoehe;
-    const n = B * H;
     if (!this.abstand) this.abstand = kuestenabstand(k.boden, B, H);
     const abstand = this.abstand;
-    if (!this.grundhoehen) {
-      // Boden und Bergstufen ändern sich nie (nur Bäume und Straßen), also genügt einmal.
-      this.grundhoehen = eckhoehenAusFeldern(B, H, (i) => {
-        switch (k.boden[i]) {
-          case BODEN.wasser:
-            return Math.max(MEER_TIEF, MEER_FLACH - (abstand[i] - 1) * MEER_ABFALL);
-          case BODEN.strand:
-            return STRAND_HOEHE;
-          case BODEN.wiese:
-            return EBENE;
-          case BODEN.huegel:
-            return HUEGEL_HOEHE;
-          default:
-            return BERG_GRUND + k.stufe[i] * BERG_STUFE;
-        }
-      });
-    }
-
-    const boden = new Uint8Array(n);
-    const baum = new Uint8Array(n);
-    const strasse = new Uint8Array(n);
-    const pflaster = new Uint8Array(n);
-    for (let i = 0; i < n; i++) {
-      const b = k.boden[i];
-      boden[i] = b === BODEN.berg && k.stufe[i] >= 3 ? BODEN.fels : b;
-      if (k.baum[i]) {
-        const insel = k.insel[i];
-        baum[i] = baumart(insel >= 0 ? s.inseln[insel]?.klima : undefined, b, i);
-        if (b === BODEN.wiese) boden[i] = BODEN.waldboden;
+    // Boden und Bergstufen ändern sich nie (nur Bäume und Straßen), also genügt einmal.
+    this.grundhoehen = eckhoehenAusFeldern(B, H, (i) => {
+      switch (k.boden[i]) {
+        case BODEN.wasser:
+          return Math.max(MEER_TIEF, MEER_FLACH - (abstand[i] - 1) * MEER_ABFALL);
+        case BODEN.strand:
+          return STRAND_HOEHE;
+        case BODEN.wiese:
+          return EBENE;
+        case BODEN.huegel:
+          return HUEGEL_HOEHE;
+        default:
+          return BERG_GRUND + k.stufe[i] * BERG_STUFE;
       }
-    }
+    });
+    return this.grundhoehen;
+  }
 
-    const hoehen = this.grundhoehen.slice();
-    const welt = { breite: B, hoehen };
+  /** Gebäude → Grundflächen mit Plateauhöhe und Bodenart, dazu die Belegung je Feld. */
+  private baueBelegung(s: AdapterSicht): void {
+    const k = s.karte;
+    const B = k.breite;
+    this.belegung.fill(-1);
+    const gruende: Grundflaeche[] = [];
     for (const g of s.gebaeude) {
       const gr = g.groesse;
       // Plateau auf der Höhe des höchsten Feldes der Grundfläche: Ein Haus am Hang soll
       // nicht im Hügel versinken. Wiese und Strand liegen so auf ihrer eigenen Höhe.
       let h = STRAND_HOEHE;
+      const j = gruende.length;
       for (let dy = 0; dy < gr; dy++) {
         for (let dx = 0; dx < gr; dx++) {
-          const i = (g.y + dy) * B + g.x + dx;
+          const x = g.x + dx;
+          const y = g.y + dy;
+          if (x < 0 || y < 0 || x >= B || y >= k.hoehe) continue;
+          const i = y * B + x;
           const fb = k.boden[i];
           h = Math.max(h, fb === BODEN.strand ? STRAND_HOEHE : fb === BODEN.huegel ? HUEGEL_HOEHE : EBENE);
-          if (ACKER.has(g.art)) boden[i] = BODEN.feld;
-          else if (GRUBE.has(g.art)) boden[i] = BODEN.erde;
+          this.belegung[i] = j;
         }
       }
-      ebneFlaeche(welt, g.x, g.y, gr, gr, h);
       // Die Stufe aus dem Katalog statt aus `g.haus`: Fremde Häuser haben in der Sicht kein `haus`.
       const hausStufe = GEBAEUDE[g.art]?.haus;
-      const stadt = PFLASTER_UM.has(g.art) || (hausStufe !== undefined && hausStufe !== 'bauern');
-      if (stadt) {
-        for (let y = Math.max(0, g.y - 1); y <= Math.min(H - 1, g.y + gr); y++) {
-          for (let x = Math.max(0, g.x - 1); x <= Math.min(B - 1, g.x + gr); x++) pflaster[y * B + x] = 1;
+      gruende.push({
+        id: g.id,
+        art: g.art,
+        x: g.x,
+        y: g.y,
+        groesse: gr,
+        hoehe: h,
+        stadt: PFLASTER_UM.has(g.art) || (hausStufe !== undefined && hausStufe !== 'bauern'),
+        boden: ACKER.has(g.art) ? BODEN.feld : GRUBE.has(g.art) ? BODEN.erde : -1,
+      });
+    }
+    this.gruende = gruende;
+  }
+
+  /**
+   * Felder, die ein neues, verschwundenes oder verwandeltes Gebäude berührt:
+   * die Grundfläche (Boden, Plateau) und ein Feld rundum (Pflaster, Ecken).
+   */
+  private markiereGebaeude(alt: Grundflaeche[], neu: Grundflaeche[], felder: Set<number>): void {
+    const schluessel = (g: Grundflaeche) => `${g.art}|${g.x}|${g.y}|${g.groesse}|${g.hoehe}`;
+    const altNachId = new Map(alt.map((g) => [g.id, g]));
+    const neuNachId = new Map(neu.map((g) => [g.id, g]));
+    const B = this.welt.breite;
+    const H = this.welt.hoehe;
+    const rahmen = (g: Grundflaeche) => {
+      for (let y = Math.max(0, g.y - 1); y <= Math.min(H - 1, g.y + g.groesse); y++) {
+        for (let x = Math.max(0, g.x - 1); x <= Math.min(B - 1, g.x + g.groesse); x++) felder.add(y * B + x);
+      }
+    };
+    for (const g of neu) {
+      const a = altNachId.get(g.id);
+      if (!a || schluessel(a) !== schluessel(g)) {
+        rahmen(g);
+        if (a) rahmen(a);
+      }
+    }
+    for (const a of alt) if (!neuNachId.has(a.id)) rahmen(a);
+  }
+
+  /** Bodenart, Baum und Straße eines Feldes. */
+  private feld(s: AdapterSicht, i: number): [number, number, number] {
+    const k = s.karte;
+    const B = k.breite;
+    const b = k.boden[i];
+    let boden: number = b === BODEN.berg && k.stufe[i] >= 3 ? BODEN.fels : b;
+    let baum = 0;
+    if (k.baum[i]) {
+      const insel = k.insel[i];
+      baum = baumart(insel >= 0 ? s.inseln[insel]?.klima : undefined, b, i);
+      if (b === BODEN.wiese) boden = BODEN.waldboden;
+    }
+    const j = this.belegung[i];
+    if (j >= 0 && this.gruende[j].boden >= 0) boden = this.gruende[j].boden;
+    let strasse = 0;
+    if (k.strasse[i]) {
+      strasse = STRASSE.feldweg;
+      // Pflaster, wenn ein Stadtgebäude im 3×3 um das Feld steht.
+      const x = i % B;
+      const y = (i - x) / B;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(k.hoehe - 1, y + 1) && strasse !== STRASSE.pflaster; yy++) {
+        for (let xx = Math.max(0, x - 1); xx <= Math.min(B - 1, x + 1); xx++) {
+          const g = this.belegung[yy * B + xx];
+          if (g >= 0 && this.gruende[g].stadt) {
+            strasse = STRASSE.pflaster;
+            break;
+          }
         }
       }
     }
-    for (let i = 0; i < n; i++) if (k.strasse[i]) strasse[i] = pflaster[i] ? STRASSE.pflaster : STRASSE.feldweg;
+    return [boden, baum, strasse];
+  }
+
+  /** Höhe einer Ecke: das Plateau des Gebäudes, das sie berührt (das spätere gewinnt), sonst das Gelände. */
+  private ecke(grund: Float32Array, cx: number, cy: number): number {
+    const B = this.welt.breite;
+    const H = this.welt.hoehe;
+    let j = -1;
+    for (let y = cy - 1; y <= cy; y++) {
+      if (y < 0 || y >= H) continue;
+      for (let x = cx - 1; x <= cx; x++) {
+        if (x < 0 || x >= B) continue;
+        const g = this.belegung[y * B + x];
+        if (g > j) j = g;
+      }
+    }
+    return j >= 0 ? this.gruende[j].hoehe : grund[cy * (B + 1) + cx];
+  }
+
+  private baueAlles(s: AdapterSicht): void {
+    const B = this.welt.breite;
+    const H = this.welt.hoehe;
+    const n = B * H;
+    const grund = this.grundhoehenFuer(s);
+    const boden = new Uint8Array(n);
+    const baum = new Uint8Array(n);
+    const strasse = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const f = this.feld(s, i);
+      boden[i] = f[0];
+      baum[i] = f[1];
+      strasse[i] = f[2];
+    }
+    const hoehen = new Float32Array((B + 1) * (H + 1));
+    for (let cy = 0; cy <= H; cy++) for (let cx = 0; cx <= B; cx++) hoehen[cy * (B + 1) + cx] = this.ecke(grund, cx, cy);
 
     const w = this.welt;
     const geaendert = !gleich(w.hoehen, hoehen) || !gleich(w.boden, boden) || !gleich(w.baum, baum) || !gleich(w.strasse, strasse);
@@ -305,6 +452,45 @@ export class Weltadapter {
     w.boden = boden;
     w.baum = baum;
     w.strasse = strasse;
+    // Vor dem ersten Bild baut die Bühne ohnehin alles; danach heißt `null` „alles neu“.
+    w.aenderungen = w.version === 0 ? [] : null;
+    w.version += 1;
+  }
+
+  /** Nur diese Felder (und ihre vier Ecken) nachrechnen; geänderte kommen in `welt.aenderungen`. */
+  private baueTeile(s: AdapterSicht, felder: Set<number>): void {
+    const w = this.welt;
+    const B = w.breite;
+    const grund = this.grundhoehenFuer(s);
+    const geaendert: number[] = [];
+    for (const i of felder) {
+      if (i < 0 || i >= B * w.hoehe) continue;
+      let anders = false;
+      const f = this.feld(s, i);
+      if (w.boden[i] !== f[0] || w.baum[i] !== f[1] || w.strasse[i] !== f[2]) {
+        w.boden[i] = f[0];
+        w.baum[i] = f[1];
+        w.strasse[i] = f[2];
+        anders = true;
+      }
+      const x = i % B;
+      const y = (i - x) / B;
+      for (let cy = y; cy <= y + 1; cy++) {
+        for (let cx = x; cx <= x + 1; cx++) {
+          const h = this.ecke(grund, cx, cy);
+          const c = cy * (B + 1) + cx;
+          if (w.hoehen[c] !== h) {
+            w.hoehen[c] = h;
+            anders = true;
+          }
+        }
+      }
+      if (anders) geaendert.push(i);
+    }
+    if (!geaendert.length) return;
+    // Hat die Bühne die letzte Liste noch nicht abgeholt, wird angehängt; ein offenes „alles neu“ bleibt.
+    if (Array.isArray(w.aenderungen)) for (const i of geaendert) w.aenderungen.push(i);
+    else if (w.aenderungen === undefined) w.aenderungen = geaendert;
     w.version += 1;
   }
 }

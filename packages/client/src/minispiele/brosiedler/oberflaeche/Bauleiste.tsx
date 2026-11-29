@@ -13,7 +13,7 @@
  * Baut man trotzdem, antwortet der Kern mit seinem Grund.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -23,10 +23,20 @@ import { GebaeudeSymbol, Muenze, WarenSymbol } from './symbole';
 import { gebaeudeName, stufeName } from './texte';
 import stil from './oberflaeche.module.css';
 
-/** `aufforsten` kommt nicht aus der Leiste, sondern vom Knopf in der Tafel eines Försters. */
-export type Werkzeug = { art: 'ansehen' } | { art: 'bauen'; gebaeude: GebaeudeId } | { art: 'strasse' } | { art: 'abriss' } | { art: 'aufforsten'; foerster: number };
+/**
+ * `aufforsten` kommt nicht aus der Leiste, sondern vom Knopf in der Tafel
+ * eines Försters, `schiffsziel` aus der Schiffstafel (Kriegsschiff: Ziel auf
+ * der Karte antippen).
+ */
+export type Werkzeug =
+  | { art: 'ansehen' }
+  | { art: 'bauen'; gebaeude: GebaeudeId }
+  | { art: 'strasse' }
+  | { art: 'abriss' }
+  | { art: 'aufforsten'; foerster: number }
+  | { art: 'schiffsziel'; schiff: number; modus: 'fahren' | 'angriff' };
 
-type Reiter = Gruppe | 'strasse' | 'abriss';
+export type Reiter = Gruppe | 'strasse' | 'abriss';
 const REITER: { id: Reiter; zeichen: string }[] = [
   { id: 'wohnen', zeichen: '🏠' },
   { id: 'rohstoff', zeichen: '🌾' },
@@ -55,12 +65,22 @@ interface Props {
   onWerkzeug: (w: Werkzeug) => void;
   /** Meldet, ob die Karten offen sind — dann weicht der Einstiegshinweis, der sonst darüber läge. */
   onOffen?: (offen: boolean) => void;
+  /** Worauf der Einstiegshinweis zeigt: Dieser Reiter und diese Karte leuchten. */
+  hervor?: { reiter: Reiter; gebaeude?: GebaeudeId } | null;
 }
 
-export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen }: Props): React.JSX.Element {
+export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen, hervor }: Props): React.JSX.Element {
   const [offen, setOffen] = useState<Reiter | null>(null);
   const istOffen = offen !== null;
   useEffect(() => onOffen?.(istOffen), [istOffen, onOffen]);
+  // Die Karte, auf die der Hinweis zeigt, in Sicht rollen: Der Marktplatz stand am Handy halb außerhalb.
+  const karten = useRef<HTMLDivElement>(null);
+  const hervorKarte = hervor?.gebaeude;
+  useEffect(() => {
+    if (!offen || !hervorKarte) return;
+    const el = karten.current?.querySelector<HTMLElement>('[data-hervor]');
+    el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [offen, hervorKarte]);
   const frei = new Set(sicht.eigen.freigeschaltet);
   const hoechste = STUFEN.indexOf(sicht.eigen.hoechsteStufe);
 
@@ -87,7 +107,7 @@ export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen }: Props
   return (
     <nav className={stil.bauleiste} aria-label={t('brosiedler.bau.setzen')}>
       {offen && (
-        <div className={stil.baukarten} key={offen}>
+        <div className={stil.baukarten} key={offen} ref={karten}>
           {liste.map((id) => {
             const def = GEBAEUDE[id];
             const ist = frei.has(id);
@@ -101,6 +121,7 @@ export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen }: Props
                 className={stil.baukarte}
                 data-gesperrt={!ist || undefined}
                 data-gewaehlt={gewaehlt || undefined}
+                data-hervor={(ist && hervor?.gebaeude === id) || undefined}
                 disabled={!ist}
                 onClick={() => {
                   onWerkzeug(gewaehlt ? { art: 'ansehen' } : { art: 'bauen', gebaeude: id });
@@ -135,7 +156,15 @@ export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen }: Props
         {REITER.map((r) => {
           const aktiv = offen === r.id || werkzeug.art === r.id || (werkzeug.art === 'bauen' && !offen && GEBAEUDE[werkzeug.gebaeude].gruppe === r.id);
           return (
-            <button key={r.id} type="button" role="tab" aria-selected={aktiv} data-aktiv={aktiv || undefined} onClick={() => waehleReiter(r.id)}>
+            <button
+              key={r.id}
+              type="button"
+              role="tab"
+              aria-selected={aktiv}
+              data-aktiv={aktiv || undefined}
+              data-hervor={(!aktiv && werkzeug.art === 'ansehen' && hervor?.reiter === r.id) || undefined}
+              onClick={() => waehleReiter(r.id)}
+            >
               <span aria-hidden="true">{r.zeichen}</span>
               <small>{t(`brosiedler.kat.${r.id}`)}</small>
             </button>

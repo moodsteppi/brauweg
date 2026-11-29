@@ -9,6 +9,7 @@
  * `?fall=buehne` — die echte 3D-Bühne (Gelände, Wasser, Licht, Kino-Look) an einer Testwelt.
  * `?fall=spiel` — das ganze Spiel (Startmenü, Kern, Bühne, Oberfläche),
  *   ohne die Reiter der Probe darüber. Noch nicht in der Spieleliste.
+ *   Zum Anspielen: `&zeitraffer=20` (Zeit ×20, nur hier).
  *
  * Die Texte stehen fest auf Deutsch: Das ist eine Probe, noch keine
  * Oberfläche.
@@ -56,11 +57,17 @@ export function ProbeBrosiedler(): React.JSX.Element {
     const f = new URLSearchParams(window.location.search).get('fall');
     return FAELLE.some(([k]) => k === f) ? (f as Fall) : 'insel';
   }, []);
+  // Nur hier, nur zum Anspielen: `?zeitraffer=20` lässt die Zeit zwanzigmal schneller laufen
+  // (höchstens 60). Im Spiel selbst gibt es diesen Hebel nicht.
+  const zeitraffer = useMemo(() => {
+    const z = Number(new URLSearchParams(window.location.search).get('zeitraffer'));
+    return Number.isFinite(z) && z > 1 ? Math.min(60, z) : 1;
+  }, []);
   // Das Spiel füllt den ganzen Schirm selbst; die Reiter der Probe lägen über seiner Kopfleiste.
   if (fall === 'spiel') {
     return (
       <Suspense fallback={<div className={stil.seite} />}>
-        <Brosiedler />
+        <Brosiedler zeitraffer={zeitraffer} />
       </Suspense>
     );
   }

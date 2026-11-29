@@ -26,13 +26,15 @@ interface Props {
   sicht: Sicht;
   onBefehl: (b: Befehl) => Ergebnis;
   onZeige: (x: number, y: number) => void;
+  /** Kriegsschiff: Ziel auf der Karte wählen (Wasserfeld zum Hinfahren, fremdes Kontor zum Angreifen). */
+  onZiel?: (schiff: SchiffSicht, modus: 'fahren' | 'angriff') => void;
   onSchliessen: () => void;
 }
 
 /** Schritt der Lademenge: Laderaum 40 in Schritten von 5 sind acht Tipps bis voll — mehr nicht. */
 const SCHRITT = 5;
 
-export function SchiffeTafel({ sicht, onBefehl, onZeige, onSchliessen }: Props): React.JSX.Element {
+export function SchiffeTafel({ sicht, onBefehl, onZeige, onZiel, onSchliessen }: Props): React.JSX.Element {
   const eigene = sicht.schiffe.filter((s) => s.besitzer === sicht.ich);
   const [bearbeitet, setBearbeitet] = useState<number | null>(null);
   const schiff = eigene.find((s) => s.id === bearbeitet);
@@ -48,7 +50,15 @@ export function SchiffeTafel({ sicht, onBefehl, onZeige, onSchliessen }: Props):
       ) : (
         <div className={stil.liste}>
           {eigene.map((s) => (
-            <SchiffKarte key={s.id} s={s} sicht={sicht} onBearbeiten={() => setBearbeitet(s.id)} onZeige={() => onZeige(s.x, s.y)} />
+            <SchiffKarte
+              key={s.id}
+              s={s}
+              sicht={sicht}
+              onBearbeiten={() => setBearbeitet(s.id)}
+              onZeige={() => onZeige(s.x, s.y)}
+              onZiel={onZiel ? (modus) => onZiel(s, modus) : undefined}
+              onFeuerEin={() => onBefehl({ art: 'angriff', schiff: s.id, ziel: null })}
+            />
           ))}
         </div>
       )}
@@ -60,10 +70,29 @@ function ladungsSumme(s: SchiffSicht): number {
   return Object.values(s.ladung ?? {}).reduce((a, b) => a + (b ?? 0), 0);
 }
 
-// OFFEN: Kriegsschiffe haben noch keine Knöpfe für `fahren` und `angriff` (Ziel auf der Karte
-// antippen). Der Kern kann beides; es fehlt die Auswahl eines Wasserfelds bzw. fremden Kontors.
-function SchiffKarte({ s, sicht, onBearbeiten, onZeige }: { s: SchiffSicht; sicht: Sicht; onBearbeiten: () => void; onZeige: () => void }): React.JSX.Element {
+/**
+ * Ein Schiff in der Liste. Handelsschiffe fahren Routen; Kriegsschiffe
+ * bekommen ihr Ziel auf der Karte: „Fahren“ und dann ein Wasserfeld antippen,
+ * „Angreifen“ und dann ein fremdes Kontor. Das Angriffsziel steht in der
+ * Karte, solange es gilt, mit „Feuer einstellen“ daneben.
+ */
+function SchiffKarte({
+  s,
+  sicht,
+  onBearbeiten,
+  onZeige,
+  onZiel,
+  onFeuerEin,
+}: {
+  s: SchiffSicht;
+  sicht: Sicht;
+  onBearbeiten: () => void;
+  onZeige: () => void;
+  onZiel?: (modus: 'fahren' | 'angriff') => void;
+  onFeuerEin: () => void;
+}): React.JSX.Element {
   const summe = ladungsSumme(s);
+  const ziel = s.angriff >= 0 ? sicht.gebaeude.find((g) => g.id === s.angriff) : undefined;
   const ladung = (Object.entries(s.ladung ?? {}) as [Ware, number][]).filter(([, n]) => n >= 1);
   return (
     <div className={stil.schiffKarte}>
@@ -99,6 +128,28 @@ function SchiffKarte({ s, sicht, onBearbeiten, onZeige }: { s: SchiffSicht; sich
           )}
         </div>
       )}
+      {s.art === 'kriegsschiff' && (
+        <>
+          {ziel && (
+            <div className={stil.routeZeile}>
+              <span>⚔️ {tf('brosiedler.routen.greiftAn', { insel: sicht.inseln[ziel.insel]?.name ?? '?' })}</span>
+              <button type="button" className={stil.zweitknopf} onClick={onFeuerEin}>
+                {t('brosiedler.routen.feuerEin')}
+              </button>
+            </div>
+          )}
+          {onZiel && (
+            <div className={stil.knopfreihe}>
+              <button type="button" className={stil.zweitknopf} onClick={() => onZiel('fahren')}>
+                🧭 {t('brosiedler.routen.fahren')}
+              </button>
+              <button type="button" className={stil.hauptknopf} onClick={() => onZiel('angriff')}>
+                ⚔️ {t('brosiedler.routen.angreifen')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {s.art === 'handelsschiff' && (
         <div className={stil.routeZeile}>
           <span>{s.route ? routenText(s.route, sicht) : t('brosiedler.routen.ohne')}</span>
@@ -114,6 +165,23 @@ function SchiffKarte({ s, sicht, onBearbeiten, onZeige }: { s: SchiffSicht; sich
 function routenText(r: Route, sicht: Sicht): string {
   const namen = r.halte.map((h) => sicht.inseln[h.insel]?.name ?? '?');
   return `${tn('brosiedler.routen.halte', r.halte.length)}: ${namen.join(' → ')}`;
+}
+
+/**
+ * Die Waren zur Auswahl, das Wahrscheinliche zuerst: Zum Laden, was auf der
+ * Insel des Halts liegt (nach Menge); zum Entladen, was an anderen Halten
+ * geladen wird. Beim Anspielen standen Holz und Bretter — die erste Fracht
+ * zu jeder neuen Insel — ganz unten unter 23 anderen Waren.
+ */
+function warenFuer(h: Halt, art: 'laden' | 'entladen', halte: Halt[], sicht: Sicht): Ware[] {
+  const lager = sicht.inseln[h.insel]?.lager;
+  const geladen = new Set(halte.filter((x) => x !== h).flatMap((x) => x.laden.map((l) => l.ware)));
+  const rest = WAREN.filter((w) => (art === 'laden' ? !h.laden.some((l) => l.ware === w) : !h.entladen.includes(w)));
+  const wert = (w: Ware) => (art === 'laden' ? (lager?.[w] ?? 0) : geladen.has(w) ? 1 : 0);
+  return rest
+    .map((w, i) => ({ w, i, v: wert(w) }))
+    .sort((a, b) => b.v - a.v || a.i - b.i)
+    .map((x) => x.w);
 }
 
 function kopie(r: Route | null): Halt[] {
@@ -208,7 +276,7 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
             {waehlen?.halt === i && (
               <Abschnitt titel={t('brosiedler.routen.wareWaehlen')}>
                 <div className={stil.warenraster}>
-                  {WAREN.filter((w) => (waehlen.art === 'laden' ? !h.laden.some((l) => l.ware === w) : !h.entladen.includes(w))).map((w) => (
+                  {warenFuer(h, waehlen.art, halte, sicht).map((w) => (
                     <button
                       key={w}
                       type="button"

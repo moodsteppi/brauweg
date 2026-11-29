@@ -27,6 +27,12 @@ export const MAX_BILDABSTAND = 0.25;
 export class Taktgeber {
   private akku = 0;
   tempo: Tempo = 1;
+  /**
+   * Nur zum Anspielen in der Probe (`?zeitraffer=20`): so viel schneller als
+   * das gewählte Tempo. Die Obergrenze je Bild wächst mit, sonst schluckte
+   * sie den Raffer gleich wieder.
+   */
+  raffer = 1;
 
   /**
    * Ein Bild ist vergangen (`dt` in Sekunden). Gibt zurück, wie viele Takte
@@ -34,10 +40,11 @@ export class Taktgeber {
    */
   bild(dt: number): number {
     if (this.tempo === 0 || !Number.isFinite(dt) || dt <= 0) return 0;
-    this.akku += Math.min(dt, MAX_BILDABSTAND) * this.tempo;
+    this.akku += Math.min(dt, MAX_BILDABSTAND) * this.tempo * this.raffer;
     let n = Math.floor(this.akku);
     this.akku -= n;
-    if (n > MAX_TAKTE_JE_BILD) n = MAX_TAKTE_JE_BILD;
+    const grenze = MAX_TAKTE_JE_BILD * Math.max(1, Math.ceil(this.raffer));
+    if (n > grenze) n = grenze;
     return n;
   }
 

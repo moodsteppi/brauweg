@@ -49,7 +49,10 @@ export function Kopfleiste({ eigen, onLager, talerFehlen }: Props): React.JSX.El
       </div>
 
       <button type="button" className={stil.plakette} data-knopf onClick={() => onLager(knapp[0]?.ware)} aria-label={t('brosiedler.kopf.knapp')}>
-        {knapp.length === 0 ? (
+        {eigen.bewohnerGesamt === 0 ? (
+          // Leer statt „Alles versorgt“: Ohne Bewohner ist nichts versorgt, nur nichts verlangt.
+          <span className={stil.leerZustand}>{t('brosiedler.kopf.leer')}</span>
+        ) : knapp.length === 0 ? (
           <span className={stil.allesGut}>✓ {t('brosiedler.kopf.alles')}</span>
         ) : (
           knapp.map((k) => (

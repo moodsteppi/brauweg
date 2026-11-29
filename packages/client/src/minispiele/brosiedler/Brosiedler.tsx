@@ -44,7 +44,7 @@ type Schirm =
 /** Unter einer Minute Abwesenheit lohnt kein Nachrechnen — das ist ein Neuladen der Seite. */
 const NACHRECHNEN_AB = 60;
 
-export function Brosiedler(): React.JSX.Element {
+export function Brosiedler({ zeitraffer = 1 }: { /** Nur die Probe setzt ihn (`?zeitraffer=20`), zum Anspielen. */ zeitraffer?: number } = {}): React.JSX.Element {
   // Rendert beim Umschalten der Sprache neu (die Probe hängt nicht unter `App`).
   useSprache();
   const [schirm, setSchirm] = useState<Schirm>({ art: 'menue' });
@@ -140,6 +140,7 @@ export function Brosiedler(): React.JSX.Element {
         <Spielbildschirm
           start={schirm.start}
           einstellungen={einstellungen}
+          zeitraffer={zeitraffer}
           onEinstellungen={aendereEinstellungen}
           onVerlassen={() => {
             neuLesen();

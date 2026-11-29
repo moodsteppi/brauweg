@@ -13,7 +13,7 @@ import {
   SCHICHTEN,
   baueKachel,
   detailstufe,
-  feldRahmen,
+  feldRahmenJeGruppe,
   kachelZahl,
   kachelnVon,
   splatBereich,
@@ -366,11 +366,13 @@ export class Boden implements Teil {
       return;
     }
     this.welt = w;
-    const r = feldRahmen(w.breite, felder);
-    if (!r) return;
+    if (!felder.length) return;
     // Geänderte Höhen wirken über die weiche Kurve bis zu zwei Felder weit.
     const rand = hoehen ? 2 : 0;
-    splatBereich(w, this.splat, Math.max(0, r[0] - rand), Math.max(0, r[1] - rand), Math.min(w.breite - 1, r[2] + rand), Math.min(w.hoehe - 1, r[3] + rand), 2);
+    // Je Gruppe ein kleiner Ausschnitt statt eines Rechtecks um alles (siehe `feldRahmenJeGruppe`).
+    for (const r of feldRahmenJeGruppe(w.breite, felder)) {
+      splatBereich(w, this.splat, Math.max(0, r[0] - rand), Math.max(0, r[1] - rand), Math.min(w.breite - 1, r[2] + rand), Math.min(w.hoehe - 1, r[3] + rand), 2);
+    }
     this.ladeSplat();
     if (hoehen) for (const k of kachelnVon(w, felder, 3)) this.veralte(k);
   }

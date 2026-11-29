@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BERG, HUEGEL, WASSER, WIESE } from './katalog';
-import { befehl, neuesSpiel, pruefeBauen, sichtFuer, takt } from './index';
+import { befehl, neuesSpiel, pruefeBauen, pruefeStrasse, reichweiteVon, sichtFuer, takt } from './index';
 import { imEinfluss, mitte } from './abgeleitet';
 import { baueMitStrasse, erstbesterPlatz, kontorplatzAufFreierInsel } from './testhilfe';
 import type { Spielstand } from './typen';
@@ -206,6 +206,44 @@ describe('Straßen, Abreißen, Stilllegen', () => {
     const kontor = s.gebaeude.find((g) => g.art === 'kontor' && g.besitzer === 0)!;
     expect(befehl(s, 0, { art: 'stilllegen', id: kontor.id, still: true })).toEqual({ ok: false, grund: 'kein_betrieb' });
     expect(befehl(s, 1, { art: 'stilllegen', id, still: false })).toEqual({ ok: false, grund: 'nicht_eigen' });
+  });
+
+  it('pruefeStrasse sagt dasselbe wie der Befehl, nur ohne Wirkung', () => {
+    const s = spiel();
+    const insel = s.inseln[s.spieler[0].heimat];
+    const kontor = s.gebaeude.find((g) => g.art === 'kontor' && g.besitzer === 0)!;
+    const k = s.karte;
+    // Ein Zug über freie Wiese und quer durch das Kontor: Das Kontor zählt als gesperrt.
+    const [fx, fy] = sucheFeld(s, 1, () => true);
+    const felder: [number, number][] = [[fx, fy], [kontor.x, kontor.y], [kontor.x + 1, kontor.y]];
+    const p = pruefeStrasse(s, 0, felder);
+    expect(p.neu).toEqual([fy * k.breite + fx]);
+    expect(p.gesperrt.length).toBe(2);
+    expect(p.preis).toBe(2);
+    expect(p.grund).toBeNull();
+    const taler = s.spieler[0].taler;
+    const version = s.kartenVersion;
+    expect(pruefeStrasse(s, 0, felder)).toEqual(p);
+    expect(s.spieler[0].taler).toBe(taler);
+    expect(s.kartenVersion).toBe(version);
+    expect(befehl(s, 0, { art: 'strasse', felder })).toEqual({ ok: true, id: 1 });
+    // Jetzt liegt dort Straße: nichts mehr zu tun, und liegende Straße gilt nicht als gesperrt.
+    const nochmal = pruefeStrasse(s, 0, [[fx, fy]]);
+    expect(nochmal).toEqual({ neu: [], gesperrt: [], preis: 0, grund: 'keine_strasse' });
+    s.spieler[0].taler = 1;
+    const [gx, gy] = sucheFeld(s, 1, (x, y) => x !== fx || y !== fy);
+    expect(pruefeStrasse(s, 0, [[gx, gy]]).grund).toBe('taler');
+    expect(insel.lager).toBeDefined();
+  });
+
+  it('reichweiteVon nennt die Zahlen, mit denen der Kern rechnet', () => {
+    expect(reichweiteVon('marktplatz')).toBe(12);
+    expect(reichweiteVon('kapelle')).toBe(10);
+    expect(reichweiteVon('foerster')).toBe(5);
+    expect(reichweiteVon('holzfaeller')).toBe(5);
+    expect(reichweiteVon('wachturm')).toBe(6);
+    expect(reichweiteVon('huette')).toBeNull();
+    expect(reichweiteVon('kontor')).toBeNull();
   });
 
   it('unbekannte Befehle und Spieler werden sauber abgelehnt', () => {
