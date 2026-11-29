@@ -102,8 +102,13 @@ function gewaehlteSitze(gameId: GameId, sitze: number | null | undefined): numbe
  * Anlass ist Golf: Ein Kurs hat sechs bis neun Bahnen, der erste Vorschlag
  * des Moduls sind zwei Loecher. Die Spielart wird ueber `variante` gefunden —
  * dasselbe Feld, nach dem die Schlange topft; hier steht also kein Spielname.
+ *
+ * Exportiert für den Gruppenstart (gruppe/dienst.ts): Der nahm bis zum
+ * 29.11.2026 `suggestedRounds(sitze)[0]` — bei Golf zwei Löcher, und eine
+ * Gruppe spielte von jedem Kurs nur die ersten beiden Bahnen (Robin:
+ * „Eisberg kam mir sehr kurz vor").
  */
-function runden(gameId: GameId, sitze: number, config: unknown = null): number {
+export function rundenFuer(gameId: GameId, sitze: number, config: unknown = null): number {
   const meta = requireModule(gameId).meta;
   const rotation = meta.rotationSize(sitze);
   const grenze = MAX_ROUNDS.on_request;
@@ -170,7 +175,7 @@ export class Vermittlung {
     if ((config !== null && config !== undefined) || gewaehlt !== null) {
       const sitze = gewaehlt ?? zielSitze(gameId);
       const fehler = module
-        .validateConfig(config ?? module.defaultConfig(), sitze, runden(gameId, sitze, config))
+        .validateConfig(config ?? module.defaultConfig(), sitze, rundenFuer(gameId, sitze, config))
         .filter((p) => p.severity === 'error');
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
@@ -203,7 +208,7 @@ export class Vermittlung {
     const sitze = zielSitze(gameId);
     if (accountIds.length > sitze) throw badRequest('gruppeZuGross');
     if (config !== null && config !== undefined) {
-      const fehler = module.validateConfig(config, sitze, runden(gameId, sitze, config)).filter((p) => p.severity === 'error');
+      const fehler = module.validateConfig(config, sitze, rundenFuer(gameId, sitze, config)).filter((p) => p.severity === 'error');
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
     for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);
@@ -360,7 +365,7 @@ export class Vermittlung {
       gameId,
       config: tischConfig,
       seats: sitze,
-      rounds: runden(gameId, sitze, tischConfig),
+      rounds: rundenFuer(gameId, sitze, tischConfig),
       // Nicht `public`: Der Tisch ist bereits vergeben. Stuende er in der
       // Lobby, koennte ein Fremder in der Zehntelsekunde bis zum Start einen
       // Platz nehmen, der einem Suchenden dieser Runde gehoert.

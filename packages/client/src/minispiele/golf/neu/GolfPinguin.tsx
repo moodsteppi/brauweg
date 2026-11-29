@@ -88,14 +88,25 @@ const ACHSE_Y = new Vector3(0, 1, 0);
 const ACHSE_Z = new Vector3(0, 0, 1);
 
 /** Die Knochen, die der Schwung bewegt. GLTFLoader streicht den Punkt aus „flipper.R". */
-interface Knochen {
+export interface Knochen {
   huefte: Object3D | null;
   ruecken: Object3D | null;
   kopf: Object3D | null;
   flossen: Object3D[];
+  /**
+   * Die Drehung jedes bewegten Knochens VOR der Schwungpose des letzten
+   * Bilds. Der Mischer von three schreibt einen Knochen nämlich nur, wenn
+   * sich sein Clip-Wert gegenüber dem letzten Bild ändert
+   * (`PropertyMixer.apply`) — hält der Stand-Clip Hüfte oder Rücken still,
+   * bleibt die Pose des Vorbilds liegen, und `schwinge` rechnet die nächste
+   * obendrauf. Beim Aufladen drehte sich der Pinguin so immer weiter um sich
+   * selbst und ließ den Schläger los (Robin, 29.11.2026). Darum setzt
+   * `ruhelage` vor dem Mischer zurück, was `schwinge` verdreht hat.
+   */
+  vorher: Map<Object3D, Quaternion>;
 }
 
-function knochenVon(figur: Object3D): Knochen {
+export function knochenVon(figur: Object3D): Knochen {
   const finde = (...namen: string[]): Object3D | null => {
     for (const n of namen) {
       const o = figur.getObjectByName(n);
@@ -106,7 +117,19 @@ function knochenVon(figur: Object3D): Knochen {
   const flossen = [finde('flipperR', 'flipper.R'), finde('flipperL', 'flipper.L')].filter(
     (o): o is Object3D => o !== null,
   );
-  return { huefte: finde('hips'), ruecken: finde('spine'), kopf: finde('head'), flossen };
+  return { huefte: finde('hips'), ruecken: finde('spine'), kopf: finde('head'), flossen, vorher: new Map() };
+}
+
+/** Holt die Knochen auf den Stand vor der letzten Schwungpose zurück — vor `mixer.update` aufrufen. */
+export function ruhelage(k: Knochen): void {
+  for (const [knochen, q] of k.vorher) knochen.quaternion.copy(q);
+}
+
+function merke(k: Knochen, knochen: Object3D | null): void {
+  if (!knochen) return;
+  const q = k.vorher.get(knochen);
+  if (q) q.copy(knochen.quaternion);
+  else k.vorher.set(knochen, knochen.quaternion.clone());
 }
 
 /** Wiederverwendet je Bild — ein `new` im Bildtakt füttert nur den Müllsammler. */
@@ -125,7 +148,11 @@ const tmp = {
  * Durchschwung. `griffWelt` ist der Griff in Weltkoordinaten — dorthin
  * zeigen beide Flossen.
  */
-function schwinge(k: Knochen, bogen: number, griffWelt: Vector3): void {
+export function schwinge(k: Knochen, bogen: number, griffWelt: Vector3): void {
+  merke(k, k.huefte);
+  merke(k, k.ruecken);
+  merke(k, k.kopf);
+  for (const flosse of k.flossen) merke(k, flosse);
   // Drehen um die senkrechte Achse des Modells. Hüfte und Rücken haben in
   // Ruhe keine eigene Drehung, ihre Achsen sind also die des Modells:
   // +Z schaut zum Ball, ein positiver Winkel dreht zum Ziel (+X).
@@ -330,7 +357,10 @@ export function GolfPinguin({
     if (dreh.current) dreh.current.rotation.y = -wissen.winkel;
     const seit = wissen.schlagUm > 0 ? performance.now() - wissen.schlagUm : Infinity;
 
-    spiel?.mixer.update(Math.min(delta, 0.1));
+    if (spiel) {
+      ruhelage(spiel.knochen);
+      spiel.mixer.update(Math.min(delta, 0.1));
+    }
 
     // Schläger: beim Ziehen zurück, beim Schlag nach vorn durch, dann auspendeln.
     let ausschlag = RUHE;

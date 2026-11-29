@@ -378,6 +378,14 @@ export interface Lochstand {
   kistenBis?: readonly number[];
   /** Wie viele Kisten in diesem Loch schon eingesammelt wurden — geht in die Ziehung ein. */
   kistenZaehler?: number;
+  /**
+   * Golf neu: der Abschlag des Lochs. Ein Schlag von hier bleibt Geist, bis
+   * der Ball liegt (siehe `istImmun`). Nur an den neuen Kursen (`karte.kurs`)
+   * gesetzt — an den alten Bahnen fehlt das Feld, und dort rechnet alles wie
+   * vorher (klassisch-gold.test.ts). Unveränderlich, `kopiere` nimmt
+   * `aktuell` nur flach mit.
+   */
+  abschlag?: readonly [number, number];
 }
 
 /** Deko für Bild und Ton — NICHT Teil des Determinismus. */
@@ -602,6 +610,7 @@ export function starteLoch(
     felderWeg: 0,
     // Störschläge (stoerschlag.ts): wer führt, steht erst mit den Bällen fest.
     fuehrend: 0,
+    ...(karte.kurs !== undefined ? { abschlag: [karte.abschlaege[0][0], karte.abschlaege[0][1]] as const } : {}),
     stoerGenutzt: 0,
     bombe: null,
     klebe: null,
@@ -948,10 +957,19 @@ export function schlagErlaubt(z: Partiezustand, sitz: number): boolean {
  * Flug in einen Block) wieder bis zum nächsten Schlag: Zurückgesetzt wird
  * auf die letzte Ruhelage, und dort kann inzwischen ein anderer liegen.
  * Ohne Geistphase flöge der dann quer über die Bahn, ohne selbst geschlagen
- * zu haben. Der Parameter `z` bleibt, weil Zeichner und Tests ihn übergeben.
+ * zu haben.
+ *
+ * An den neuen Kursen (`aktuell.abschlag`) außerdem während jedes Schlags
+ * VOM ABSCHLAG, bis der Ball wieder liegt (`letzteRuhe` ist die Stelle vor
+ * dem Schlag). Alle starten auf demselben Punkt; schlugen zwei kurz
+ * nacheinander ab, war der erste schon kein Geist mehr, lag noch am
+ * Abschlag, und der zweite schoss ihn gleich beim ersten Schlag weg (Robin,
+ * 29.11.2026). Treffen soll man sich erst unterwegs.
  */
-export function istImmun(_z: Partiezustand, b: Ball): boolean {
-  return !b.geschlagen;
+export function istImmun(z: Partiezustand, b: Ball): boolean {
+  if (!b.geschlagen) return true;
+  const a = z.aktuell.abschlag;
+  return a !== undefined && !b.ruht && b.letzteRuheX === a[0] && b.letzteRuheY === a[1];
 }
 
 function wendeSchlagAn(z: Partiezustand, sitz: number, rx: number, ry: number, kraft: number): void {
