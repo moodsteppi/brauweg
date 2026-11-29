@@ -64,6 +64,30 @@ else:
     bpy.ops.import_scene.gltf(filepath=EINGANG)
 
 netze = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+
+# Feste Teile des modellierten Pinguins (pinguin-modell.py): Brille, Augen,
+# Kappe, Flossen, Fuesse, Abzeichen sind eigene Koerper. Bone Heat scheitert
+# an losen Inseln, und der Rueckfall „naechster Knochen“ gab den Flossen den
+# Rumpf — sie bewegten sich nicht. Deshalb bekommen sie ihren Knochen hier
+# nach dem Namen fest zugeteilt, bevor alles zusammengefuegt wird.
+def fester_knochen(name):
+    n = name.lower()
+    if n.startswith(("augweiss", "iris", "pupille", "glanz", "schnabel", "brillenring", "buegel", "steg",
+                     "kappe", "schirm", "knopf", "wange")):
+        return "head"
+    if n.startswith("flosse"):
+        return "flipper.R" if "_r" in n else "flipper.L"
+    if n.startswith(("fuss", "zeh")):
+        return "foot.R" if "_r" in n else "foot.L"
+    if n.startswith(("abzeichen", "schrift")):
+        return "spine"
+    return None
+
+
+for o in netze:
+    knochen = fester_knochen(o.name)
+    if knochen:
+        o.vertex_groups.new(name=f"starr:{knochen}").add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
 for o in bpy.context.scene.objects:
     o.select_set(o.type == "MESH")
 bpy.context.view_layer.objects.active = netze[0]
@@ -309,7 +333,23 @@ bpy.ops.object.parent_set(type="ARMATURE_AUTO")
 # Bone Heat scheitert lautlos: Ecken ohne Gewicht bleiben beim Bewegen im Raum
 # stehen und reissen das Netz auf. Deshalb zaehlen und notfalls dem naechsten
 # Knochen geben.
-ohne = [v for v in figur.data.vertices if not any(g.weight > 0.001 for g in v.groups)]
+# Feste Teile: alles andere raus, nur ihr Knochen mit vollem Gewicht.
+starr = {g.index: g.name.split(":", 1)[1] for g in figur.vertex_groups if g.name.startswith("starr:")}
+if starr:
+    knochen_gruppen = {g.name: g for g in figur.vertex_groups if not g.name.startswith("starr:")}
+    fest = 0
+    for v in figur.data.vertices:
+        ziel = next((starr[g.group] for g in v.groups if g.group in starr and g.weight > 0.5), None)
+        if not ziel:
+            continue
+        for g in list(v.groups):
+            if g.group not in starr:
+                figur.vertex_groups[g.group].remove([v.index])
+        knochen_gruppen[ziel].add([v.index], 1.0, "REPLACE")
+        fest += 1
+    print(f"[riggen] feste Teile: {fest} Ecken")
+
+ohne = [v for v in figur.data.vertices if not any(g.weight > 0.001 for g in v.groups if not figur.vertex_groups[g.group].name.startswith("starr:"))]
 print(f"[riggen] Ecken ohne Gewicht nach Bone Heat: {len(ohne)} von {len(figur.data.vertices)}")
 if ohne:
     def abstand(p, a, b):
