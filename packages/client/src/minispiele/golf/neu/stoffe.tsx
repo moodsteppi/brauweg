@@ -36,7 +36,8 @@ import {
   Quaternion,
   RepeatWrapping,
   SRGBColorSpace,
-  type Texture,
+  SkinnedMesh,
+  Texture,
   TextureLoader,
   Vector3,
 } from 'three';
@@ -283,16 +284,58 @@ export function useGemalt(breite: number, hoehe: number, male: (g: CanvasRenderi
  * Modelle
  * ----------------------------------------------------------------------- */
 
-function entsorge(wurzel: Object3D): void {
+/**
+ * Gibt ein geladenes Modell restlos frei: jede Geometrie, jedes Material,
+ * JEDE Textur daran (nicht nur `map` — ein GLTF bringt oft Normalen-,
+ * Rauheits- oder Leuchtkarten mit) und die Knochentextur eines Skeletts.
+ * Bis zum 29.11.2026 ging nur `map` weg; der Rest blieb bei jedem
+ * Kurswechsel im Grafikspeicher liegen.
+ *
+ * Jedes Stück genau einmal: Materialien und Texturen teilen sich in einem
+ * GLTF oft mehrere Netze.
+ */
+export function entsorgeModell(wurzel: Object3D): void {
+  const geometrien = new Set<BufferGeometry>();
+  const stoffe = new Set<Material>();
+  const texturen = new Set<Texture>();
   wurzel.traverse((o) => {
+    if (o instanceof SkinnedMesh) o.skeleton.dispose();
     if (!(o instanceof Mesh)) return;
-    (o.geometry as BufferGeometry).dispose();
-    const stoffe = (Array.isArray(o.material) ? o.material : [o.material]) as (Material & { map?: Texture | null })[];
-    for (const m of stoffe) {
-      m.map?.dispose();
-      m.dispose();
-    }
+    geometrien.add(o.geometry as BufferGeometry);
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as Material[]) stoffe.add(m);
   });
+  for (const m of stoffe) {
+    // Texturen hängen unter wechselnden Namen am Material (map, normalMap, emissiveMap …) — also jede Eigenschaft ansehen.
+    for (const wert of Object.values(m)) if (wert instanceof Texture) texturen.add(wert);
+  }
+  for (const g of geometrien) g.dispose();
+  for (const m of stoffe) m.dispose();
+  for (const t of texturen) t.dispose();
+}
+
+/**
+ * Hält ein geladenes Ding über die Lebenszeit eines Effekts: Kommt es an,
+ * geht es an `setze`; beim Abbau wird es entsorgt — auch dann, wenn es erst
+ * NACH dem Abbau eintrifft (sonst bliebe es für immer im Grafikspeicher).
+ * Gibt die Abbaufunktion zurück.
+ */
+export function halteGeladen<T>(laden: Promise<T | null>, setze: (ding: T) => void, entsorge: (ding: T) => void): () => void {
+  let abgebaut = false;
+  let gehalten: T | null = null;
+  void laden.then((ding) => {
+    if (ding === null) return;
+    if (abgebaut) {
+      entsorge(ding);
+      return;
+    }
+    gehalten = ding;
+    setze(ding);
+  });
+  return () => {
+    abgebaut = true;
+    if (gehalten !== null) entsorge(gehalten);
+    gehalten = null;
+  };
 }
 
 function ladeModell(url: string): Promise<Object3D | null> {
@@ -373,7 +416,7 @@ export function useModelle(wuensche: readonly { modell: string; ersatz?: string 
         void p.then((m) => {
           if (m && !gesehen.has(m)) {
             gesehen.add(m);
-            entsorge(m);
+            entsorgeModell(m);
           }
         });
       }

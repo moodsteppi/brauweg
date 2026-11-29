@@ -17,7 +17,7 @@
  * 3D-Bühne (`quelle.vor`) und liest dieselben Ballorte. Sie rechnet nichts.
  */
 
-import { useEffect, useRef } from 'react';
+import { Component, type ReactNode, useEffect, useRef } from 'react';
 
 import { vorschau } from '../eingabe';
 import { Kamera } from '../kamera';
@@ -53,6 +53,51 @@ export function hatWebgl(): boolean {
 /** Nur für Tests: die gemerkte Antwort vergessen. */
 export function vergissWebgl(): void {
   webglDa = null;
+}
+
+/**
+ * Wickelt den Bau des Renderers so ein, dass ein Scheitern gemeldet wird.
+ *
+ * Der Vortest (`hatWebgl`) läuft auf einer eigenen Leinwand: Er kann
+ * gelingen, und der Kontext der eigentlichen Leinwand scheitert trotzdem —
+ * etwa, weil der Browser schon an seiner Höchstzahl an Kontexten ist. Die
+ * Leinwand von `@react-three/fiber` baut ihren Renderer in einem
+ * ungefangenen `async`-Aufruf; ein Fehler dort erreicht keine Fehlergrenze
+ * und hinterließe eine leere Fläche. Deshalb meldet der Bauer selbst, bevor
+ * er den Fehler weiterwirft.
+ */
+export function fehlerfest<A, R>(bauen: (a: A) => R, onFehler: (fehler: unknown) => void): (a: A) => R {
+  return (a) => {
+    try {
+      return bauen(a);
+    } catch (fehler) {
+      onFehler(fehler);
+      throw fehler;
+    }
+  };
+}
+
+/**
+ * Fehlergrenze um die 3D-Leinwand. `@react-three/fiber` wirft einen Fehler
+ * aus der Szene an der Leinwand nach außen weiter; ohne Grenze risse er die
+ * ganze Partie mit. So steht stattdessen die Draufsicht, und gespielt wird
+ * weiter.
+ */
+export class Leinwandwache extends Component<{ onFehler: (fehler: unknown) => void; children: ReactNode }, { kaputt: boolean }> {
+  override state = { kaputt: false };
+
+  static getDerivedStateFromError(): { kaputt: boolean } {
+    return { kaputt: true };
+  }
+
+  override componentDidCatch(fehler: unknown): void {
+    this.props.onFehler(fehler);
+  }
+
+  override render(): ReactNode {
+    // Bis der Aufrufer auf die Draufsicht umschaltet, lieber nichts als eine halbe Szene.
+    return this.state.kaputt ? null : this.props.children;
+  }
 }
 
 const VORSCHAU_PUNKTE = 14;

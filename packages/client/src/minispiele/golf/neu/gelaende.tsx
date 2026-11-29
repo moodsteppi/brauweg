@@ -12,18 +12,18 @@
  *
  * Dazu die Helfer, mit denen andere Bauteile etwas AUF das Gelände legen
  * (`flaecheRechteck`, `flaecheKreis`): Sand, Wasser und die übrigen Zonen
- * liegen als eigene, dem Boden nachgeformte Flächen einen Hauch darüber.
+ * liegen als eigene, dem Boden nachgeformte Flächen einen Hauch darüber —
+ * an Plateau- und Rampenkanten geteilt wie der Boden selbst.
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { BufferAttribute, BufferGeometry, type InstancedMesh, Object3D } from 'three';
 
-import { gefaelle, hatHoehe } from '../hoehe';
+import { hatHoehe } from '../hoehe';
 import type { Karte } from '../karte';
 import { RAND_HOCH } from '../physik';
-import { type Gelaendenetz, type Randstueck, type Streifenlage, type Streifenstueck, randhoehe, streifennetz } from './gelaendenetz';
+import { type Gelaendenetz, type Randstueck, type Streifenlage, type Streifenstueck, aufsGelaende, randhoehe, streifennetz } from './gelaendenetz';
 import { type Kacheln, Messing, Stoff, netzGeometrie } from './stoffe';
-import { bodenAn } from './zustandslese';
 
 /** Höhe und Dicke der Holzbande am Rand. Die Höhe ist die, die der Kern für den Rand nennt (`RAND_HOCH`). */
 export const BANDE_H = RAND_HOCH;
@@ -37,25 +37,34 @@ type Hoehenkarte = Pick<Karte, 'breite' | 'hoehe' | 'hoehen'>;
  * Flächen auf dem Gelände
  * ----------------------------------------------------------------------- */
 
-const GEF: [number, number] = [0, 0];
-
-function schreibeEcke(karte: Hoehenkarte, flach: boolean, orte: number[], normalen: number[], x: number, z: number, hub: number): void {
-  if (flach) {
-    orte.push(x, hub, z);
-    normalen.push(0, 1, 0);
-    return;
+/**
+ * Macht aus einem flachen Netz (Ecken `[x0, z0, …]` in Bahnkoordinaten) die
+ * Fläche: auf flacher Bahn einfach um `hub` angehoben, sonst über
+ * `aufsGelaende` dem Boden nachgeformt und an jeder Geländekante geteilt —
+ * sonst überbrückte ein Dreieck eine Plateaukante schräg und schwebte auf
+ * der tiefen Seite.
+ */
+function fertigeFlaeche(karte: Hoehenkarte, punkte: number[], index: number[], hub: number, uvVon: (x: number, z: number) => [number, number]): BufferGeometry {
+  if (hatHoehe(karte)) return netzGeometrie(aufsGelaende(karte, punkte, index, hub, uvVon));
+  const anzahl = punkte.length / 2;
+  const orte = new Float32Array(anzahl * 3);
+  const normalen = new Float32Array(anzahl * 3);
+  const uv = new Float32Array(anzahl * 2);
+  for (let i = 0; i < anzahl; i += 1) {
+    const x = punkte[i * 2];
+    const z = punkte[i * 2 + 1];
+    orte[i * 3] = x;
+    orte[i * 3 + 1] = hub;
+    orte[i * 3 + 2] = z;
+    normalen[i * 3 + 1] = 1;
+    const [u, v] = uvVon(x, z);
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
   }
-  orte.push(x, bodenAn(karte, x, z) + hub, z);
-  gefaelle(karte.hoehen, x, z, GEF);
-  const lang = Math.sqrt(GEF[0] * GEF[0] + 1 + GEF[1] * GEF[1]);
-  normalen.push(-GEF[0] / lang, 1 / lang, -GEF[1] / lang);
-}
-
-function fertigeFlaeche(orte: number[], normalen: number[], uv: number[], index: number[]): BufferGeometry {
   const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(Float32Array.from(orte), 3));
-  geo.setAttribute('normal', new BufferAttribute(Float32Array.from(normalen), 3));
-  geo.setAttribute('uv', new BufferAttribute(Float32Array.from(uv), 2));
+  geo.setAttribute('position', new BufferAttribute(orte, 3));
+  geo.setAttribute('normal', new BufferAttribute(normalen, 3));
+  geo.setAttribute('uv', new BufferAttribute(uv, 2));
   geo.setIndex(index);
   return geo;
 }
@@ -69,20 +78,12 @@ export function flaecheRechteck(karte: Hoehenkarte, x: number, y: number, w: num
   const flach = !hatHoehe(karte);
   const nx = flach ? 1 : Math.max(1, Math.ceil(w / 0.5));
   const ny = flach ? 1 : Math.max(1, Math.ceil(h / 0.5));
-  const orte: number[] = [];
-  const normalen: number[] = [];
-  const uv: number[] = [];
+  const punkte: number[] = [];
   const index: number[] = [];
   const mx = x + w / 2;
   const my = y + h / 2;
   for (let j = 0; j <= ny; j += 1) {
-    for (let i = 0; i <= nx; i += 1) {
-      const px = x + (w * i) / nx;
-      const pz = y + (h * j) / ny;
-      schreibeEcke(karte, flach, orte, normalen, px, pz, hub);
-      if (jeEinheit > 0) uv.push((px - mx) * jeEinheit, (my - pz) * jeEinheit);
-      else uv.push(i / nx, 1 - j / ny);
-    }
+    for (let i = 0; i <= nx; i += 1) punkte.push(x + (w * i) / nx, y + (h * j) / ny);
   }
   for (let j = 0; j < ny; j += 1) {
     for (let i = 0; i < nx; i += 1) {
@@ -91,7 +92,9 @@ export function flaecheRechteck(karte: Hoehenkarte, x: number, y: number, w: num
       index.push(a, b, a + 1, a + 1, b, b + 1);
     }
   }
-  return fertigeFlaeche(orte, normalen, uv, index);
+  const uvVon = (px: number, pz: number): [number, number] =>
+    jeEinheit > 0 ? [(px - mx) * jeEinheit, (my - pz) * jeEinheit] : [(px - x) / Math.max(1e-9, w), 1 - (pz - y) / Math.max(1e-9, h)];
+  return fertigeFlaeche(karte, punkte, index, hub, uvVon);
 }
 
 /**
@@ -102,24 +105,17 @@ export function flaecheRechteck(karte: Hoehenkarte, x: number, y: number, w: num
 export function flaecheKreis(karte: Hoehenkarte, cx: number, cy: number, r: number, hub: number, jeEinheit: number, innen = 0, ecken = 44): BufferGeometry {
   const flach = !hatHoehe(karte);
   const ringe = flach ? 1 : Math.max(1, Math.ceil((r - innen) / 0.5));
-  const orte: number[] = [];
-  const normalen: number[] = [];
-  const uv: number[] = [];
+  const punkte: number[] = [];
   const index: number[] = [];
-  const setze = (px: number, pz: number): void => {
-    schreibeEcke(karte, flach, orte, normalen, px, pz, hub);
-    if (jeEinheit > 0) uv.push((px - cx) * jeEinheit, (cy - pz) * jeEinheit);
-    else uv.push(0.5 + (px - cx) / (2 * r), 0.5 - (pz - cy) / (2 * r));
-  };
   const mitMitte = innen <= 0;
-  if (mitMitte) setze(cx, cy);
+  if (mitMitte) punkte.push(cx, cy);
   const erster = mitMitte ? 1 : 0;
   const anfang = mitMitte ? 1 : 0;
   for (let k = anfang; k <= ringe; k += 1) {
     const radius = innen + ((r - innen) * k) / ringe;
     for (let e = 0; e < ecken; e += 1) {
       const w = (e / ecken) * Math.PI * 2;
-      setze(cx + Math.cos(w) * radius, cy + Math.sin(w) * radius);
+      punkte.push(cx + Math.cos(w) * radius, cy + Math.sin(w) * radius);
     }
   }
   const ring = (k: number, e: number): number => erster + k * ecken + (e % ecken);
@@ -134,7 +130,9 @@ export function flaecheKreis(karte: Hoehenkarte, cx: number, cy: number, r: numb
       index.push(a, d, c, a, b, d);
     }
   }
-  return fertigeFlaeche(orte, normalen, uv, index);
+  const uvVon = (px: number, pz: number): [number, number] =>
+    jeEinheit > 0 ? [(px - cx) * jeEinheit, (cy - pz) * jeEinheit] : [0.5 + (px - cx) / (2 * r), 0.5 - (pz - cy) / (2 * r)];
+  return fertigeFlaeche(karte, punkte, index, hub, uvVon);
 }
 
 /* --------------------------------------------------------------------------

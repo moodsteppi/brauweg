@@ -23,7 +23,10 @@
  *
  * **Ohne WebGL** (oder nach „Context Lost") zeigt sie eine schlichte
  * Draufsicht mit demselben Zielen (Rueckfall.tsx) und meldet das über
- * `onRueckfall`. Geprüft wird, BEVOR die Leinwand gebaut wird.
+ * `onRueckfall`. Geprüft wird, BEVOR die Leinwand gebaut wird — und noch
+ * einmal beim Bau des Renderers, denn der Vortest auf eigener Leinwand kann
+ * gelingen, wo der echte Kontext scheitert. Wirft die Szene selbst, fängt
+ * eine Fehlergrenze um die Leinwand das ab (Grund `'fehler'`).
  *
  * Achsen: Bahn-x ist Welt-X, Bahn-y ist Welt-Z, Welt-Y zeigt nach oben
  * (siehe kamera3d.ts).
@@ -61,6 +64,8 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector3,
+  WebGLRenderer,
+  type WebGLRendererParameters,
 } from 'three';
 
 import { vorschau } from '../eingabe';
@@ -70,7 +75,7 @@ import { BALL_R, LOCH_R, MAUER_HOCH } from '../physik';
 import { Ballzauber, Bombe, FAEHIGKEITSFARBE, Faehigkeitsziel, Funkenflug, Kisten, Wetter } from './effekte3d';
 import { Gelaende, flaecheKreis, flaecheRechteck } from './gelaende';
 import { gelaendenetz } from './gelaendenetz';
-import { GolfPinguin } from './GolfPinguin';
+import { type Golffiguren, GolfPinguin, useGolfFiguren } from './GolfPinguin';
 import {
   folgeAnteil,
   fuehreNach,
@@ -86,7 +91,7 @@ import {
 import { deckungsplan, kulisseFuer } from './kulisse';
 import { type Kachelrolle, KACHELROLLEN, type Kurs3d, kursVon, modellwuensche } from './kurse3d';
 import type { Buehnenquelle } from './quelle';
-import { Rueckfall, hatWebgl } from './Rueckfall';
+import { Leinwandwache, Rueckfall, fehlerfest, hatWebgl } from './Rueckfall';
 import { Aufstellung, type Kacheln, Messing, Stoff, rundUV, useGemalt, useKacheln, useModelle, weltUV } from './stoffe';
 import { Fahne, Umgebung } from './Umgebung';
 import { Zonen } from './zonen3d';
@@ -120,8 +125,11 @@ export interface Zielwissen {
   zieltFaehigkeit?: string | null;
 }
 
-/** Warum die Bühne die Draufsicht zeigt. */
-export type Rueckfallgrund = 'kein-webgl' | 'kontext-verloren' | 'gewuenscht';
+/**
+ * Warum die Bühne die Draufsicht zeigt. `'fehler'`: Die 3D-Szene selbst hat
+ * geworfen — lieber spielbar flach als eine leere Fläche.
+ */
+export type Rueckfallgrund = 'kein-webgl' | 'kontext-verloren' | 'gewuenscht' | 'fehler';
 
 export interface BuehneProps {
   /** Die Partie (quelle.ts): örtlicher Lauf oder echter Tisch. */
@@ -590,6 +598,8 @@ interface Szenenprops extends Omit<Kernprops, 'loch'> {
   modelle: Readonly<Record<string, Object3D>>;
   /** Die Modelle des Kurses sind geladen (oder durch ihren Ersatz gedeckt). */
   fertig: boolean;
+  /** Der Golfer, geladen vom Kern — er überdauert den Lochwechsel. */
+  figuren: Golffiguren;
 }
 
 const OHNE_DACH: readonly Kachelrolle[] = KACHELROLLEN.filter((r) => r !== 'dach');
@@ -612,6 +622,8 @@ function Kern({ quelle, karte, loch, sitz, farben, namen, ziel, onBereit }: Kern
   const turmFehlt = fertig && modelle[kurs.modelle.hindernisturm.modell] === undefined;
   const dach = useKacheln(kurs, turmFehlt ? NUR_DACH : KEINE_ROLLEN);
   const kacheln = useMemo<Kacheln>(() => ({ ...haupt, dach: dach.dach }), [haupt, dach]);
+  // Der Golfer gehört wie die Modelle der Leinwand, nicht dem Loch: einmal geladen, beim Abbau freigegeben.
+  const figuren = useGolfFiguren();
   return (
     <Szene
       key={`${loch ?? 0}:${karte.id}`}
@@ -626,11 +638,12 @@ function Kern({ quelle, karte, loch, sitz, farben, namen, ziel, onBereit }: Kern
       kacheln={kacheln}
       modelle={modelle}
       fertig={fertig}
+      figuren={figuren}
     />
   );
 }
 
-function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kacheln, modelle, fertig }: Szenenprops): React.JSX.Element {
+function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kacheln, modelle, fertig, figuren }: Szenenprops): React.JSX.Element {
   const kulisse = useMemo(() => kulisseFuer(karte, kurs), [karte, kurs]);
   const plan = useMemo(() => deckungsplan(kulisse, karte), [kulisse, karte]);
   /** Wie groß jedes Teil gerade gezeigt wird (1 = ganz) und wie groß es sein soll. */
@@ -981,7 +994,7 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
       ))}
 
       <group ref={golfer}>
-        <GolfPinguin ziel={ziel} farbe={farben[sitz] ?? '#ffffff'} />
+        <GolfPinguin ziel={ziel} farbe={farben[sitz] ?? '#ffffff'} figuren={figuren} />
       </group>
     </>
   );
@@ -994,10 +1007,22 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
 /** Die Bühne mit eigener Leinwand — oder die Draufsicht, wenn es kein WebGL gibt. */
 function Rahmen(props: BuehneProps): React.JSX.Element {
   const { quelle, karte, loch, sitz, farben, namen, ziel, onRueckfall, onBereit, flach } = props;
-  const [verloren, setVerloren] = useState(false);
+  /** Was der Leinwand unterwegs zugestoßen ist: verlorener Kontext, gescheiterter Renderer, Fehler in der Szene. */
+  const [panne, setPanne] = useState<Rueckfallgrund | null>(null);
   // Geprüft, bevor die Leinwand entsteht: Ein gescheiterter Aufbau ließe eine leere Fläche zurück.
   const webgl = useMemo(() => hatWebgl(), []);
-  const grund: Rueckfallgrund | null = flach ? 'gewuenscht' : !webgl ? 'kein-webgl' : verloren ? 'kontext-verloren' : null;
+  const grund: Rueckfallgrund | null = flach ? 'gewuenscht' : !webgl ? 'kein-webgl' : panne;
+  /* Der Renderer wird hier gebaut statt in der Leinwand: Scheitert sein
+     Kontext trotz bestandenem Vortest, kommt die Draufsicht (fehlerfest).
+     Dieselben Grundwerte wie sonst, die die Leinwand mitgibt. */
+  const bauen = useMemo(
+    () =>
+      fehlerfest(
+        (standard: WebGLRendererParameters) => new WebGLRenderer(standard),
+        () => setPanne((alt) => alt ?? 'kein-webgl'),
+      ),
+    [],
+  );
   const melde = useRef(onRueckfall);
   melde.current = onRueckfall;
   const bereit = useRef(onBereit);
@@ -1014,26 +1039,29 @@ function Rahmen(props: BuehneProps): React.JSX.Element {
 
   if (grund !== null) return <Rueckfall quelle={quelle} karte={karte} sitz={sitz} farben={farben} ziel={ziel} />;
   return (
-    <Canvas
-      shadows
-      dpr={[1, 2]}
-      camera={{ fov: 68, near: 0.1, far: 260, position: [karte.breite / 2, 9, karte.hoehe + 8] }}
-      onCreated={({ gl }) => {
-        /* Geht der Grafikkontext verloren (knapper Speicher, lange im
-           Hintergrund), bliebe die Leinwand schwarz. Dann lieber die
-           Draufsicht: Die Partie läuft weiter. */
-        const leinwand = gl.domElement;
-        const weg = (e: Event): void => {
-          e.preventDefault();
-          setVerloren(true);
-        };
-        leinwand.addEventListener('webglcontextlost', weg);
-        abbau.current = () => leinwand.removeEventListener('webglcontextlost', weg);
-      }}
-    >
-      {/* Je Loch wird im Kern die SZENE neu gebaut, nicht die Leinwand. */}
-      <Kern quelle={quelle} karte={karte} loch={loch} sitz={sitz} farben={farben} namen={namen} ziel={ziel} onBereit={onBereit} />
-    </Canvas>
+    <Leinwandwache onFehler={() => setPanne((alt) => alt ?? 'fehler')}>
+      <Canvas
+        gl={bauen}
+        shadows
+        dpr={[1, 2]}
+        camera={{ fov: 68, near: 0.1, far: 260, position: [karte.breite / 2, 9, karte.hoehe + 8] }}
+        onCreated={({ gl }) => {
+          /* Geht der Grafikkontext verloren (knapper Speicher, lange im
+             Hintergrund), bliebe die Leinwand schwarz. Dann lieber die
+             Draufsicht: Die Partie läuft weiter. */
+          const leinwand = gl.domElement;
+          const weg = (e: Event): void => {
+            e.preventDefault();
+            setPanne((alt) => alt ?? 'kontext-verloren');
+          };
+          leinwand.addEventListener('webglcontextlost', weg);
+          abbau.current = () => leinwand.removeEventListener('webglcontextlost', weg);
+        }}
+      >
+        {/* Je Loch wird im Kern die SZENE neu gebaut, nicht die Leinwand. */}
+        <Kern quelle={quelle} karte={karte} loch={loch} sitz={sitz} farben={farben} namen={namen} ziel={ziel} onBereit={onBereit} />
+      </Canvas>
+    </Leinwandwache>
   );
 }
 

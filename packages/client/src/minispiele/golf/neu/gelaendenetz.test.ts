@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bodenhoehe } from '../hoehe';
 import type { Karte } from '../karte';
 import { TESTBAHN_HOEHE } from '../testbahnen';
-import { type Netzdaten, type Streifenstueck, gelaendenetz, randhoehe, streifennetz } from './gelaendenetz';
+import { type Netzdaten, type Streifenstueck, aufsGelaende, gelaendekanten, gelaendenetz, randhoehe, streifennetz } from './gelaendenetz';
 import { BURGTOR } from './probe-bahn';
 
 type Hoehenkarte = Pick<Karte, 'breite' | 'hoehe' | 'hoehen'>;
@@ -197,5 +197,83 @@ describe('Streifen (Bande, Deckleiste, Sockel)', () => {
       const n = dreiecksnormale(netz, a, netz.index[i + 1], netz.index[i + 2]);
       expect(n[0] * netz.normalen[a * 3] + n[1] * netz.normalen[a * 3 + 1] + n[2] * netz.normalen[a * 3 + 2]).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Flächen auf dem Gelände (Sand, Eis, Ufer, Loch, Matte)', () => {
+  /* Codex-Review 29.11.2026: Eine Zone über einer Plateaukante bekam die
+     Höhe je Gitterpunkt, und das Dreieck dazwischen spannte sich schräg über
+     die Stufe — auf der tiefen Seite schwebte die Zone, auf der hohen
+     verschwand sie im Boden. */
+  const karte: Hoehenkarte = { breite: 12, hoehe: 12, hoehen: [{ art: 'plateau', x: 5, y: 0, w: 7, h: 12, hoch: 1 }] };
+  const uv = (x: number, z: number): [number, number] => [x, z];
+
+  /** Ein Rechteck aus zwei Dreiecken, das über die Kante x = 5 reicht. */
+  function ueberDieKante(hub = 0): Netzdaten {
+    return aufsGelaende(karte, [4, 2, 6.3, 2, 4, 4, 6.3, 4], [0, 2, 1, 1, 2, 3], hub, uv);
+  }
+
+  it('kein Dreieck überbrückt die Stufe: alle Ecken eines Dreiecks liegen auf derselben Seite', () => {
+    const netz = ueberDieKante();
+    expect(netz.index.length).toBeGreaterThan(6);
+    for (let i = 0; i < netz.index.length; i += 3) {
+      const ecken = [netz.index[i], netz.index[i + 1], netz.index[i + 2]];
+      const xs = ecken.map((e) => netz.orte[e * 3]);
+      const hs = ecken.map((e) => netz.orte[e * 3 + 1]);
+      const links = xs.every((x) => x <= 5 + 1e-6);
+      const rechts = xs.every((x) => x >= 5 - 1e-6);
+      expect(links || rechts).toBe(true);
+      // Und jede Ecke liegt auf dem Boden ihrer Seite — nicht dazwischen.
+      for (const h of hs) expect(h).toBeCloseTo(links ? 0 : 1, 6);
+    }
+  });
+
+  it('jede Ecke liegt auf der Bodenhöhe der Physik, von innen ihres Stücks gesehen, plus Hub', () => {
+    const netz = ueberDieKante(0.012);
+    for (let e = 0; e < netz.orte.length / 3; e += 1) {
+      const x = netz.orte[e * 3];
+      const h = netz.orte[e * 3 + 1];
+      const z = netz.orte[e * 3 + 2];
+      if (Math.abs(x - 5) < 1e-6) continue; // An der Kante selbst gibt es zwei richtige Höhen.
+      expect(h).toBeCloseTo(bodenhoehe(karte.hoehen, x, z) + 0.012, 6);
+    }
+  });
+
+  it('deckt dieselbe Fläche wie vorher — geteilt, aber ohne Loch', () => {
+    const netz = ueberDieKante();
+    let flaeche = 0;
+    for (let i = 0; i < netz.index.length; i += 3) {
+      const [a, b, c] = [netz.index[i], netz.index[i + 1], netz.index[i + 2]];
+      const ax = netz.orte[a * 3];
+      const az = netz.orte[a * 3 + 2];
+      const e1x = netz.orte[b * 3] - ax;
+      const e1z = netz.orte[b * 3 + 2] - az;
+      const e2x = netz.orte[c * 3] - ax;
+      const e2z = netz.orte[c * 3 + 2] - az;
+      flaeche += Math.abs(e1x * e2z - e1z * e2x) / 2;
+    }
+    expect(flaeche).toBeCloseTo(2.3 * 2, 6);
+  });
+
+  it('behält die Drehrichtung: jedes Dreieck schaut nach oben wie vor der Teilung', () => {
+    const netz = ueberDieKante();
+    for (let i = 0; i < netz.index.length; i += 3) {
+      const n = dreiecksnormale(netz, netz.index[i], netz.index[i + 1], netz.index[i + 2]);
+      expect(n[1]).toBeGreaterThan(0);
+    }
+  });
+
+  it('lässt ein Netz ohne Kante darin ganz und rechnet die Rampe genau', () => {
+    const rampe: Hoehenkarte = { breite: 10, hoehe: 10, hoehen: [{ art: 'rampe', x: 0, y: 0, w: 10, h: 10, nach: 'o', von: 0, bis: 2 }] };
+    const netz = aufsGelaende(rampe, [2, 2, 4, 2, 2, 4], [0, 2, 1], 0, uv);
+    expect(netz.index).toHaveLength(3);
+    for (let e = 0; e < 3; e += 1) expect(netz.orte[e * 3 + 1]).toBeCloseTo(netz.orte[e * 3] * 0.2, 6);
+  });
+
+  it('teilt an denselben Linien wie das Geländenetz', () => {
+    const kanten = gelaendekanten(TESTBAHN_HOEHE);
+    const netz = gelaendenetz(TESTBAHN_HOEHE);
+    for (const k of kanten.x) if (k > 0 && k < TESTBAHN_HOEHE.breite) expect(netz.xs).toContain(k);
+    for (const k of kanten.y) if (k > 0 && k < TESTBAHN_HOEHE.hoehe) expect(netz.ys).toContain(k);
   });
 });

@@ -488,7 +488,8 @@ Die Bühne füllt ihr Elternelement und bringt ihre Leinwand selbst mit. **Kein
 `loch`, baut sie nur ihre Szene neu; Leinwand, Kacheln und Modelle des
 Kurses bleiben stehen. `onBereit` meldet je Loch, wenn die Modelle da sind,
 `onRueckfall` einmal, wenn statt 3D die Draufsicht steht (`'kein-webgl'`,
-`'kontext-verloren'`, `'gewuenscht'`).
+`'kontext-verloren'`, `'gewuenscht'`, `'fehler'` – ein Fehler in der Szene, den die
+Leinwandwache fängt).
 
 ### 7.2 Was eine Quelle können muss (`quelle.ts`)
 

@@ -36,7 +36,7 @@ import {
 } from 'three';
 
 import type { Karte } from '../karte';
-import { BALL_R } from '../physik';
+import { BALL_R, type Ball, type Partiezustand } from '../physik';
 import type { Zielwissen } from './Buehne';
 import type { Buehnenquelle } from './quelle';
 import { useGemalt } from './stoffe';
@@ -464,9 +464,36 @@ const MAGNET = 8;
 const JE_BALL = SCHWEIF + MAGNET;
 
 /**
+ * Was am Ball gerade zu sehen ist: der Turbo-Schweif (nur solange der Ball
+ * rollt) und die Magnetperlen (auch schon, wenn der Magnet nur scharf
+ * geschaltet ist).
+ */
+export function zauberAm(b: Ball | undefined): { turbo: boolean; magnet: boolean } {
+  if (b === undefined || !b.dabei || b.eingelocht) return { turbo: false, magnet: false };
+  const was = wirkung(b);
+  return { turbo: was === 'turbo' && !b.ruht, magnet: was === 'magnet' || scharf(b) === 'magnet' };
+}
+
+/** Zeigt irgendein Ball gerade Schweif oder Perlen? Sonst braucht `Ballzauber` weder Upload noch Zeichenaufruf. */
+export function zaubertJemand(z: Pick<Partiezustand, 'baelle'>, sitze: number): boolean {
+  for (let s = 0; s < sitze; s += 1) {
+    const { turbo, magnet } = zauberAm(z.baelle[s]);
+    if (turbo || magnet) return true;
+  }
+  return false;
+}
+
+/**
  * Der Schweif hinter einem Turbo-Ball und die Perlenschnur vom Loch zum
  * Magnet-Ball. Was die Bälle selbst verändert (Geist, Schild, Eisblock,
  * Größe), steht bei den Bällen in `Buehne.tsx`.
+ *
+ * **Ohne Wirkung ruht die Schar:** Bis zum 29.11.2026 schrieb sie in jedem
+ * Bild alle Matrizen (144 bei acht Sitzen), lud sie hoch und zeichnete rund
+ * 20 000 Dreiecke auf Größe null — auch, wenn niemand eine Fähigkeit hatte,
+ * also fast immer. Jetzt ist sie dann unsichtbar (kein Zeichenaufruf), und
+ * nur der Ringspeicher des Schweifs läuft weiter, damit ein Turbo-Schweif
+ * nicht mit alten Orten anfängt.
  */
 export function Ballzauber({ karte, quelle, sitze }: { karte: Karte; quelle: Buehnenquelle; sitze: number }): React.JSX.Element {
   const netz = useRef<InstancedMesh>(null);
@@ -499,18 +526,28 @@ export function Ballzauber({ karte, quelle, sitze }: { karte: Karte; quelle: Bue
     // Alle 30 ms einen Ort merken: So ist der Schweif bei jeder Bildrate gleich lang.
     const merke = spur.zeit >= 0.03;
     if (merke) spur.zeit = 0;
+    const aktiv = zaubertJemand(z, sitze);
+    n.visible = aktiv;
+    if (!aktiv) {
+      // Nur den Schweif-Speicher weiterführen (als „kein Turbo"): Matrizen und Upload spart sich die ruhende Schar.
+      if (merke) {
+        for (let s = 0; s < sitze; s += 1) {
+          const kopf = (spur.kopf[s] + 1) % SCHWEIF;
+          spur.kopf[s] = kopf;
+          spur.ort[(s * SCHWEIF + kopf) * 3 + 1] = -50;
+        }
+      }
+      return;
+    }
     const lx = karte.loch[0];
     const lz = karte.loch[1];
     const ly = bodenAn(karte, lx, lz) + 0.15;
     for (let s = 0; s < sitze; s += 1) {
-      const b = z.baelle[s];
-      const da = b !== undefined && b.dabei && !b.eingelocht;
-      const was = da ? wirkung(b) : null;
+      const { turbo, magnet } = zauberAm(z.baelle[s]);
       quelle.ort(s, ORT);
       const bx = ORT[0];
       const bz = ORT[1];
       const by = quelle.hoch(s) + BALL_R;
-      const turbo = was === 'turbo' && b !== undefined && !b.ruht;
       if (merke) {
         const kopf = (spur.kopf[s] + 1) % SCHWEIF;
         spur.kopf[s] = kopf;
@@ -528,7 +565,6 @@ export function Ballzauber({ karte, quelle, sitze }: { karte: Karte; quelle: Bue
         n.setMatrixAt(s * JE_BALL + i, HILF.matrix);
       }
       // Magnet: Perlen wandern vom Ball zum Loch — auch schon, wenn er nur scharf geschaltet ist.
-      const magnet = da && b !== undefined && (was === 'magnet' || scharf(b) === 'magnet');
       for (let i = 0; i < MAGNET; i += 1) {
         const f = (i / MAGNET + t * 0.7) % 1;
         HILF.position.set(bx + (lx - bx) * f, by + (ly - by) * f + Math.sin(f * Math.PI) * 0.35, bz + (lz - bz) * f);
@@ -541,7 +577,7 @@ export function Ballzauber({ karte, quelle, sitze }: { karte: Karte; quelle: Bue
   });
 
   return (
-    <instancedMesh ref={netz} args={[kugel, undefined, anzahl]} key={anzahl} frustumCulled={false}>
+    <instancedMesh ref={netz} args={[kugel, undefined, anzahl]} key={anzahl} frustumCulled={false} visible={false}>
       <meshBasicMaterial transparent opacity={0.8} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
     </instancedMesh>
   );

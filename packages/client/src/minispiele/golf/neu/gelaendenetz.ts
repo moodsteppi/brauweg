@@ -139,6 +139,150 @@ export function eckhoehe(karte: Hoehenkarte, x: number, y: number, mx: number, m
   return h + gef[0] * (x - px) + gef[1] * (y - py);
 }
 
+/**
+ * Die Linien, an denen der Boden springen oder abknicken kann: die Kanten
+ * jedes Plateaus und jeder Rampe (Hügel laufen glatt aus und haben keine).
+ * Das Geländenetz legt seine Gitterlinien hindurch, die Flächen auf dem
+ * Gelände teilen sich an denselben Linien (`aufsGelaende`).
+ */
+export function gelaendekanten(karte: Pick<Karte, 'hoehen'>): { x: number[]; y: number[] } {
+  const x: number[] = [];
+  const y: number[] = [];
+  for (const t of karte.hoehen ?? []) {
+    if (t.art === 'huegel') continue;
+    x.push(t.x, t.x + t.w);
+    y.push(t.y, t.y + t.h);
+  }
+  return { x, y };
+}
+
+/** Ein Vieleck in der Ebene als flache Liste `[x0, z0, x1, z1, …]`. */
+type Vieleck = number[];
+
+/**
+ * Teilt ein konvexes Vieleck an der Geraden `achse = k` (0: x, 1: z) in die
+ * Teile davor und dahinter. Die Reihenfolge der Ecken bleibt — und mit ihr
+ * die Drehrichtung, an der die Vorderseite hängt.
+ */
+function teile(vieleck: Vieleck, achse: 0 | 1, k: number): [Vieleck, Vieleck] {
+  const vor: Vieleck = [];
+  const nach: Vieleck = [];
+  const n = vieleck.length / 2;
+  for (let i = 0; i < n; i += 1) {
+    const ax = vieleck[i * 2];
+    const az = vieleck[i * 2 + 1];
+    const j = (i + 1) % n;
+    const bx = vieleck[j * 2];
+    const bz = vieleck[j * 2 + 1];
+    const a = achse === 0 ? ax : az;
+    const b = achse === 0 ? bx : bz;
+    if (a <= k) vor.push(ax, az);
+    if (a >= k) nach.push(ax, az);
+    // Schneidet die Seite die Gerade echt, bekommen beide Teile den Schnittpunkt.
+    if ((a < k && b > k) || (a > k && b < k)) {
+      const f = (k - a) / (b - a);
+      const sx = ax + (bx - ax) * f;
+      const sz = az + (bz - az) * f;
+      vor.push(sx, sz);
+      nach.push(sx, sz);
+    }
+  }
+  return [vor, nach];
+}
+
+/** So weit wird eine Ecke zur Mitte ihres Stücks gerückt, um es zu treffen und nicht den Nachbarn jenseits einer Stufe. */
+const INNEN = 1e-4;
+
+/**
+ * Legt ein flaches Dreiecksnetz (Ecken als `[x0, z0, x1, z1, …]`, Dreiecke
+ * als Index) auf das Gelände: für Sand, Eis, das Ufer des Wassers, das Loch
+ * und die Abschlagmatte.
+ *
+ * **Geteilt wird an den Geländekanten.** Vorher bekam jede Ecke ihre Höhe
+ * einzeln, und ein Dreieck, das über eine Plateaukante reichte, spannte
+ * sich schräg von unten nach oben: Auf der tiefen Seite schwebte die Zone
+ * über dem Boden, auf der hohen verschwand sie darin. Jetzt wird jedes
+ * Dreieck an jeder Kante durchgeschnitten, die es kreuzt, und jedes Stück
+ * liest seine Ecken von INNEN ab — genau wie das Geländenetz seine Zellen.
+ * An einer Stufe reißt die Fläche also auf, wie der Boden darunter, und die
+ * Stufenwand des Geländes deckt die Lücke.
+ *
+ * Die Ecken werden nicht geteilt (jedes Stück hat seine eigenen): Zwei
+ * Stücke beiderseits einer Stufe haben an derselben Stelle zwei Höhen.
+ */
+export function aufsGelaende(karte: Hoehenkarte, punkte: readonly number[], index: readonly number[], hub: number, uvVon: (x: number, z: number) => [number, number]): Netzdaten {
+  const { x: kantenX, y: kantenY } = gelaendekanten(karte);
+  const s = new Sammler();
+  const n: [number, number, number] = [0, 1, 0];
+  for (let d = 0; d < index.length; d += 3) {
+    let stuecke: Vieleck[] = [[punkte[index[d] * 2], punkte[index[d] * 2 + 1], punkte[index[d + 1] * 2], punkte[index[d + 1] * 2 + 1], punkte[index[d + 2] * 2], punkte[index[d + 2] * 2 + 1]]];
+    for (const [achse, kanten] of [
+      [0, kantenX],
+      [1, kantenY],
+    ] as const) {
+      for (const k of kanten) {
+        const neu: Vieleck[] = [];
+        for (const v of stuecke) {
+          let min = Infinity;
+          let max = -Infinity;
+          for (let i = achse; i < v.length; i += 2) {
+            min = Math.min(min, v[i]);
+            max = Math.max(max, v[i]);
+          }
+          // Nur was die Kante echt kreuzt, wird geteilt; ein Stück, das sie bloß berührt, bleibt ganz.
+          if (min < k - 1e-9 && max > k + 1e-9) {
+            for (const teil of teile(v, achse, k)) if (teil.length >= 6) neu.push(teil);
+          } else {
+            neu.push(v);
+          }
+        }
+        stuecke = neu;
+      }
+    }
+    for (const v of stuecke) {
+      const ecken = v.length / 2;
+      let mx = 0;
+      let mz = 0;
+      for (let i = 0; i < ecken; i += 1) {
+        mx += v[i * 2] / ecken;
+        mz += v[i * 2 + 1] / ecken;
+      }
+      const erste = s.orte.length / 3;
+      for (let i = 0; i < ecken; i += 1) {
+        const x = v[i * 2];
+        const z = v[i * 2 + 1];
+        const h = innenhoehe(karte, x, z, mx, mz, n);
+        const [u, w] = uvVon(x, z);
+        s.ecke(x, h + hub, z, n[0], n[1], n[2], u, w);
+      }
+      // Ein Fächer aus der ersten Ecke: Die Stücke sind konvex, und die Drehrichtung des Dreiecks bleibt erhalten.
+      for (let i = 1; i < ecken - 1; i += 1) s.index.push(erste, erste + i, erste + i + 1);
+    }
+  }
+  return s.fertig();
+}
+
+/**
+ * Bodenhöhe an `(x, z)`, gesehen aus dem Stück mit der Mitte `(mx, mz)`: ein
+ * Hauch auf die Mitte zu abgelesen und mit dem Gefälle auf die Ecke
+ * zurückgerechnet (wie `eckhoehe`, nur längs der Richtung zur Mitte — ein
+ * Stück ist kein achsengerades Viereck).
+ */
+function innenhoehe(karte: Hoehenkarte, x: number, z: number, mx: number, mz: number, normale: [number, number, number]): number {
+  const dx = mx - x;
+  const dz = mz - z;
+  const lang = Math.hypot(dx, dz);
+  const px = lang > 0 ? x + (dx / lang) * INNEN : x;
+  const pz = lang > 0 ? z + (dz / lang) * INNEN : z;
+  const h = bodenhoehe(karte.hoehen, px, pz);
+  gefaelle(karte.hoehen, px, pz, gef);
+  const l = Math.sqrt(gef[0] * gef[0] + 1 + gef[1] * gef[1]);
+  normale[0] = -gef[0] / l;
+  normale[1] = 1 / l;
+  normale[2] = -gef[1] / l;
+  return h + gef[0] * (x - px) + gef[1] * (z - pz);
+}
+
 /** Fasst Kantenstücke zusammen, die ohne Sprung und mit derselben Steigung aneinanderliegen. */
 function verschmelze(stuecke: Randstueck[]): Randstueck[] {
   const fertig: Randstueck[] = [];
@@ -167,13 +311,7 @@ function verschmelze(stuecke: Randstueck[]): Randstueck[] {
  */
 export function gelaendenetz(karte: Hoehenkarte, raster = 0.5, bodenJeEinheit = 0.25, wandJeEinheit = 0.5): Gelaendenetz {
   const flach = !hatHoehe(karte);
-  const kantenX: number[] = [];
-  const kantenY: number[] = [];
-  for (const t of karte.hoehen ?? []) {
-    if (t.art === 'huegel') continue;
-    kantenX.push(t.x, t.x + t.w);
-    kantenY.push(t.y, t.y + t.h);
-  }
+  const { x: kantenX, y: kantenY } = gelaendekanten(karte);
   const xs = linien(karte.breite, flach ? 0 : raster, kantenX);
   const ys = linien(karte.hoehe, flach ? 0 : raster, kantenY);
   const nx = xs.length - 1;

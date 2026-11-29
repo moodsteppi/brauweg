@@ -10,7 +10,8 @@
  *
  * **Solange das Modell lädt oder falls es fehlt**, steht der Platzhalter da:
  * der vorhandene `penguin_base.glb` mit einer Schiebermütze aus
- * Grundkörpern. Ein Golfer steht immer am Ball.
+ * Grundkörpern — und fehlt auch der, ein Pinguin ganz aus Grundkörpern. Ein
+ * Golfer steht immer am Ball.
  *
  * **Der Schläger ist ein eigenes Teil**, kein Knochen: Er holt mit der Kraft
  * des Zugs aus, und das kann kein fertiger Clip.
@@ -21,15 +22,14 @@
  * also genau entlang der Schussrichtung.
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
 import { type AnimationAction, type AnimationClip, AnimationMixer, type Group, LoopOnce, LoopRepeat, Mesh, type Object3D } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { BALL_R } from '../physik';
 import type { Zielwissen } from './Buehne';
-import { BILDER } from './stoffe';
+import { BILDER, entsorgeModell, halteGeladen } from './stoffe';
 
 const PLATZHALTER = '/3d/penguin_base.glb';
 const MODELL = `${BILDER}/modelle/golf-pinguin.glb`;
@@ -53,34 +53,61 @@ const HINTER_BALL = BALL_R + 0.07;
 /** So lange dauert der Durchschwung, in Millisekunden. */
 const SCHWUNG_MS = 260;
 
-/** Der Platzhalter: das Avatar-Modell ohne Skelett, dazu eine Schiebermütze in Spielerfarbe. */
-function Platzhalter({ farbe }: { farbe: string }): React.JSX.Element {
-  const { scene } = useGLTF(PLATZHALTER);
-  // Eine eigene Kopie der Szene: Dasselbe Objekt hängt sonst nur an einer Stelle.
-  const figur = useMemo(() => {
-    const kopie = scene.clone(true);
-    kopie.traverse((o) => {
-      if (o instanceof Mesh) o.castShadow = true;
-    });
-    return kopie;
-  }, [scene]);
+/** Die Schiebermütze in Spielerfarbe, auf dem Platzhalter und auf der Figur aus Grundkörpern. */
+function Muetze({ farbe }: { farbe: string }): React.JSX.Element {
+  return (
+    <group position={[0, GROESSE * 0.99, 0.02]} rotation-x={-0.12}>
+      <mesh scale={[1, 0.34, 1.08]} castShadow>
+        <sphereGeometry args={[0.44, 20, 14]} />
+        <meshStandardMaterial color={farbe} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, -0.06, 0.4]} scale={[1, 0.16, 0.75]}>
+        <sphereGeometry args={[0.34, 16, 10]} />
+        <meshStandardMaterial color={farbe} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.15, 0]}>
+        <sphereGeometry args={[0.07, 10, 8]} />
+        <meshStandardMaterial color="#f3e9cf" roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Der letzte Rückfall: ein Pinguin aus Grundkörpern, falls auch
+ * `penguin_base.glb` nicht kommt. Ein Golfer steht immer am Ball — ein leerer
+ * Platz neben dem Ball sähe nach Fehler aus.
+ */
+function Grundpinguin(): React.JSX.Element {
+  return (
+    <group>
+      <mesh position={[0, GROESSE * 0.42, 0]} scale={[1, 1.25, 0.92]} castShadow>
+        <sphereGeometry args={[GROESSE * 0.3, 18, 14]} />
+        <meshStandardMaterial color="#20232b" roughness={0.7} />
+      </mesh>
+      {/* Der weiße Bauch schaut zum Ball (+Z). */}
+      <mesh position={[0, GROESSE * 0.4, GROESSE * 0.12]} scale={[0.82, 1.1, 0.6]}>
+        <sphereGeometry args={[GROESSE * 0.27, 16, 12]} />
+        <meshStandardMaterial color="#f4f1ea" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, GROESSE * 0.84, 0]} castShadow>
+        <sphereGeometry args={[GROESSE * 0.19, 16, 12]} />
+        <meshStandardMaterial color="#20232b" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, GROESSE * 0.82, GROESSE * 0.2]} rotation-x={Math.PI / 2}>
+        <coneGeometry args={[0.07, 0.2, 10]} />
+        <meshStandardMaterial color="#f0a030" roughness={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Der Platzhalter: das Avatar-Modell ohne Skelett (oder die Figur aus Grundkörpern), dazu eine Schiebermütze in Spielerfarbe. */
+function Platzhalter({ figur, farbe }: { figur: Object3D | null; farbe: string }): React.JSX.Element {
   return (
     <>
-      <primitive object={figur} scale={GROESSE} />
-      <group position={[0, GROESSE * 0.99, 0.02]} rotation-x={-0.12}>
-        <mesh scale={[1, 0.34, 1.08]} castShadow>
-          <sphereGeometry args={[0.44, 20, 14]} />
-          <meshStandardMaterial color={farbe} roughness={0.85} />
-        </mesh>
-        <mesh position={[0, -0.06, 0.4]} scale={[1, 0.16, 0.75]}>
-          <sphereGeometry args={[0.34, 16, 10]} />
-          <meshStandardMaterial color={farbe} roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 0.15, 0]}>
-          <sphereGeometry args={[0.07, 10, 8]} />
-          <meshStandardMaterial color="#f3e9cf" roughness={0.7} />
-        </mesh>
-      </group>
+      {figur ? <primitive object={figur} scale={GROESSE} /> : <Grundpinguin />}
+      <Muetze farbe={farbe} />
     </>
   );
 }
@@ -90,15 +117,46 @@ interface Geladen {
   clips: AnimationClip[];
 }
 
-/** Lädt das Modell mit Skelett in einem Effekt; `null`, solange (oder falls) es fehlt. */
-function useGolfmodell(): Geladen | null {
-  const [geladen, setGeladen] = useState<Geladen | null>(null);
-  useEffect(() => {
-    let weg = false;
+/**
+ * Was der Golfer zum Stehen braucht. Geladen wird es EINMAL je Leinwand
+ * (`useGolfFiguren` im Kern der Bühne), nicht je Loch: Die Szene wird je
+ * Loch neu gebaut, und bis zum 29.11.2026 lud der Pinguin dabei sein Modell
+ * jedes Mal neu und gab das alte nie frei — Geometrien, Materialien,
+ * Texturen und Knochentextur sammelten sich über die Löcher an.
+ */
+export interface Golffiguren {
+  /** Das Modell mit Skelett; `null`, solange (oder falls) es fehlt. */
+  modell: Geladen | null;
+  /** `penguin_base.glb` für die Zwischenzeit; `null`, solange (oder falls) es fehlt — dann steht die Figur aus Grundkörpern. */
+  platzhalter: Object3D | null;
+}
+
+function ladeGltf(url: string): Promise<GLTF | null> {
+  return new Promise((fertig) => {
     new GLTFLoader().load(
-      MODELL,
-      (gltf) => {
-        if (weg) return;
+      url,
+      (gltf) => fertig(gltf),
+      undefined,
+      // Fehlt die Datei, ist das kein Fehler: Dann steht der Rückfall.
+      () => fertig(null),
+    );
+  });
+}
+
+/**
+ * Lädt beide Figuren in einem Effekt — nicht über `useGLTF`: Der Hook wirft,
+ * wenn der Abruf scheitert, und keine Suspense fängt einen Fehler; die ganze
+ * Bühne wäre an einer fehlenden Platzhalterdatei zerbrochen (CLAUDE.md, „In
+ * `<Canvas>` nichts laden, was anhalten kann"). Beim Abbau wird beides
+ * freigegeben, auch was erst danach ankommt.
+ */
+export function useGolfFiguren(): Golffiguren {
+  const [modell, setModell] = useState<Geladen | null>(null);
+  const [platzhalter, setPlatzhalter] = useState<Object3D | null>(null);
+  useEffect(() => {
+    const abbauModell = halteGeladen(
+      ladeGltf(MODELL).then((gltf) => {
+        if (!gltf) return null;
         gltf.scene.traverse((o) => {
           if (o instanceof Mesh) {
             o.castShadow = true;
@@ -106,29 +164,46 @@ function useGolfmodell(): Geladen | null {
             o.frustumCulled = false;
           }
         });
-        setGeladen({ figur: gltf.scene, clips: gltf.animations });
-      },
-      undefined,
-      () => undefined,
+        return { figur: gltf.scene, clips: gltf.animations };
+      }),
+      setModell,
+      (m) => entsorgeModell(m.figur),
+    );
+    const abbauPlatzhalter = halteGeladen(
+      ladeGltf(PLATZHALTER).then((gltf) => {
+        if (!gltf) return null;
+        gltf.scene.traverse((o) => {
+          if (o instanceof Mesh) o.castShadow = true;
+        });
+        return gltf.scene;
+      }),
+      setPlatzhalter,
+      entsorgeModell,
     );
     return () => {
-      weg = true;
+      abbauModell();
+      abbauPlatzhalter();
+      setModell(null);
+      setPlatzhalter(null);
     };
   }, []);
-  return geladen;
+  return useMemo(() => ({ modell, platzhalter }), [modell, platzhalter]);
 }
 
 export function GolfPinguin({
   ziel,
   farbe,
+  figuren,
 }: {
   ziel: React.MutableRefObject<Zielwissen>;
   farbe: string;
+  /** Die Figuren des Kerns (`useGolfFiguren`) — sie überdauern den Lochwechsel, der Pinguin nicht. */
+  figuren: Golffiguren;
 }): React.JSX.Element {
   const dreh = useRef<Group>(null);
   const leib = useRef<Group>(null);
   const schlaeger = useRef<Group>(null);
-  const modell = useGolfmodell();
+  const { modell } = figuren;
   const letzterSchlag = useRef(0);
 
   const spiel = useMemo(() => {
@@ -149,9 +224,12 @@ export function GolfPinguin({
   }, [modell]);
   useEffect(
     () => () => {
-      spiel?.mixer.stopAllAction();
+      if (!spiel || !modell) return;
+      spiel.mixer.stopAllAction();
+      // Die Figur lebt im Kern weiter; der Mischer der nächsten Szene soll keine alten Bindungen an ihr vorfinden.
+      spiel.mixer.uncacheRoot(modell.figur);
     },
-    [spiel],
+    [spiel, modell],
   );
 
   useFrame(({ clock }, delta) => {
@@ -195,9 +273,7 @@ export function GolfPinguin({
           {modell ? (
             <primitive object={modell.figur} scale={GROESSE / MODELL_HOCH} />
           ) : (
-            <Suspense fallback={null}>
-              <Platzhalter farbe={farbe} />
-            </Suspense>
+            <Platzhalter figur={figuren.platzhalter} farbe={farbe} />
           )}
         </group>
         {/* Der Griff sitzt vor dem Bauch, der Schaft neigt sich zum Ball hin.
@@ -224,4 +300,3 @@ export function GolfPinguin({
   );
 }
 
-useGLTF.preload(PLATZHALTER);
