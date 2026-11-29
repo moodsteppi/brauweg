@@ -99,6 +99,55 @@ if abs(NACHSKALIERUNG - 1) > 0.01:
     figur.data.update()
 print(f"[riggen] Koerper {KOERPER:.2f} m -> {KOERPER_ZIEL} m (x{NACHSKALIERUNG:.2f})")
 
+# Proportionen-Varianten (Grundpinguin, Robin 29.11.2026: „Kopf kleiner bzw.
+# Koerper laenger, damit die Flosse beim Winken frei vom Gesicht ist“).
+# Statt eines neuen Konzeptbilds wird das fertige Netz verformt — die Textur
+# geht mit, und die Skelett-Punkte laufen durch dieselbe Verformung (`punkt`).
+#   --kopf 0.8    Kopf um den Hals skalieren (weich ueber 12 cm)
+#   --rumpf 1.15  alles zwischen Knoecheln und Hals in die Hoehe strecken
+#   --flosse 1.25 Flossen von der Schulter aus verlaengern
+KOPF = float(opt.get("kopf", 1))
+RUMPF = float(opt.get("rumpf", 1))
+FLOSSE = float(opt.get("flosse", 1))
+
+
+def _roh(name, vorgabe):
+    return Vector(PUNKTE.get(name, vorgabe)) * NACHSKALIERUNG
+
+
+HALS_Z = _roh("hals", (0, 0, 0.56 * HOEHE)).z
+FUSS_Z = _roh("knoechel_r", (0, 0, 0.05 * HOEHE)).z
+SCHULTERN = [_roh("schulter_r", (-0.17 * HOEHE, 0, 0.5 * HOEHE)), _roh("schulter_l", (0.17 * HOEHE, 0, 0.5 * HOEHE))]
+
+
+def verformen(p):
+    p = p.copy()
+    if FLOSSE != 1:
+        for sch in SCHULTERN:
+            if (p.x < 0) != (sch.x < 0):
+                continue
+            # Erst ausserhalb des Rumpfs (ab 1,25-facher Schulterbreite) voll,
+            # damit die Bauchseiten nicht mitgezogen werden.
+            w = max(0.0, min(1.0, (abs(p.x) - abs(sch.x) * 1.25) / 0.12))
+            if w > 0 and sch.z - 0.45 < p.z < sch.z + 0.25:
+                p = p + (p - sch) * (FLOSSE - 1) * w
+    if RUMPF != 1 and p.z > FUSS_Z:
+        p.z += (min(p.z, HALS_Z) - FUSS_Z) * (RUMPF - 1)
+    if KOPF != 1:
+        hals = HALS_Z + (HALS_Z - FUSS_Z) * (RUMPF - 1)
+        w = max(0.0, min(1.0, (p.z - (hals - 0.12)) / 0.12))
+        if w > 0:
+            zentrum = Vector((0, 0, hals - 0.06))
+            p = zentrum + (p - zentrum) * (1 + (KOPF - 1) * w)
+    return p
+
+
+if (KOPF, RUMPF, FLOSSE) != (1, 1, 1):
+    for v in figur.data.vertices:
+        v.co = verformen(v.co)
+    figur.data.update()
+    print(f"[riggen] Proportionen: Kopf x{KOPF}, Rumpf x{RUMPF}, Flosse x{FLOSSE}")
+
 # Textur: TripoSR legt texture.png neben eine OBJ ohne Materialdatei.
 import os
 textur = os.path.join(os.path.dirname(EINGANG), "texture.png")
@@ -153,8 +202,9 @@ H = HOEHE
 
 def punkt(name, vorgabe):
     """Ein Ankerpunkt: aus punkte.json, sonst die Vorgabe — beides mit der
-    Koerper-Nachskalierung, damit das Skelett zum Netz passt."""
-    return Vector(PUNKTE.get(name, vorgabe)) * NACHSKALIERUNG
+    Koerper-Nachskalierung, damit das Skelett zum Netz passt — und durch
+    dieselbe Proportionen-Verformung wie das Netz (`verformen`)."""
+    return verformen(Vector(PUNKTE.get(name, vorgabe)) * NACHSKALIERUNG)
 
 
 # Vorgaben fuer einen Chibi-Pinguin in A-Haltung: grosser Kopf (obere 45 %),
