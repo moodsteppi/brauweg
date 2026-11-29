@@ -1595,6 +1595,8 @@ export interface GruppenSicht {
     bereit: boolean;
     online: boolean;
     emote: { art: GruppenEmote; nr: number } | null;
+    /** Der getragene Skin (`skin-<figur>`) oder null — `figurVonSkin` (spind/skin.ts) macht die Figur daraus. */
+    skin: string | null;
   }[];
   readonly modus: { spiel: string; art: string | null };
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
