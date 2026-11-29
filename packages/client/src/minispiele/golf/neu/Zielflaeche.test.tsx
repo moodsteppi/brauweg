@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Zielwissen } from './Buehne';
 import { DREH_JE_PIXEL, ZUG_TOT_PX, ZUG_VOLL_PX } from './kamera3d';
-import { Zielflaeche, useUebersichtHalten } from './Zielflaeche';
+import { KAMERA_DREH_JE_PIXEL, Zielflaeche, useUebersichtHalten } from './Zielflaeche';
 
 /*
  * Das Zielen: seitlich ziehen dreht, nach unten ziehen holt aus, Loslassen
@@ -12,9 +12,9 @@ import { Zielflaeche, useUebersichtHalten } from './Zielflaeche';
  * (`zielAus`) steht in kamera3d.test.ts.
  *
  * Die Fälle hier sind die aus dem Review der Stilprobe (28.11.2026): Ein
- * verlorener Zeiger darf nie ein Schlag sein, ein zweiter Finger darf den
- * Zug weder übernehmen noch beenden, und die Übersicht gehört dem Finger,
- * der sie aufgemacht hat.
+ * verlorener Zeiger darf nie ein Schlag sein, und die Übersicht gehört dem
+ * Finger, der sie aufgemacht hat. Seit dem 29.11.2026 dreht ein zweiter
+ * Finger die Kamera (und bricht das Zielen ab, ohne zu schlagen).
  */
 
 interface Stand {
@@ -165,21 +165,54 @@ describe('Zielflaeche', () => {
     expect(stand.wissen.zieht).toBe(true);
   });
 
-  it('ein zweiter Finger übernimmt den Zug nicht und beendet ihn nicht', () => {
+  it('ein zweiter Finger bricht das Zielen ab (kein Schlag), und beide drehen die Kamera', () => {
     const { stand, onLos, flaeche } = aufbau();
     fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
-    const kraft = stand.wissen.kraft;
+    const winkel = stand.wissen.winkel;
 
     fireEvent.pointerDown(flaeche, { pointerId: 2, clientX: 300, clientY: 300 });
-    fireEvent.pointerMove(flaeche, { pointerId: 2, clientX: 300, clientY: 900 });
-    expect(stand.wissen.kraft).toBe(kraft);
-    fireEvent.pointerUp(flaeche, { pointerId: 2, clientX: 300, clientY: 900 });
-    expect(onLos).not.toHaveBeenCalled();
-    expect(stand.wissen.zieht).toBe(true);
+    expect(stand.wissen.zieht).toBe(false);
+    expect(stand.wissen.kraft).toBe(0);
+    // Beide Finger 50 px nach rechts: Die Mitte wandert 50 px.
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 150, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 2, clientX: 350, clientY: 300 });
+    expect(stand.wissen.blickDreh).toBeCloseTo(-50 * KAMERA_DREH_JE_PIXEL, 9);
+    expect(stand.wissen.winkel).toBe(winkel);
 
-    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
-    expect(onLos).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(flaeche, { pointerId: 2, clientX: 350, clientY: 300 });
+    fireEvent.pointerUp(flaeche, { pointerId: 1, clientX: 150, clientY: 100 });
+    expect(onLos).not.toHaveBeenCalled();
+    expect(stand.wissen.schlagUm).toBe(0);
+  });
+
+  it('wer nach dem Drehen zielt, zielt dorthin, wohin er schaut', () => {
+    const { stand, onLos, flaeche } = aufbau();
+    fireEvent.pointerDown(flaeche, { pointerId: 1, pointerType: 'mouse', button: 2, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, pointerType: 'mouse', clientX: 40, clientY: 100 });
+    fireEvent.pointerUp(flaeche, { pointerId: 1, pointerType: 'mouse', button: 2, clientX: 40, clientY: 100 });
+    const gedreht = stand.wissen.blickDreh ?? 0;
+    expect(gedreht).toBeCloseTo(60 * KAMERA_DREH_JE_PIXEL, 9);
+
+    fireEvent.pointerDown(flaeche, { pointerId: 3, clientX: 100, clientY: 100 });
+    expect(stand.wissen.blickDreh).toBe(0);
+    expect(stand.wissen.winkel).toBeCloseTo(1 + gedreht, 9);
+    fireEvent.pointerMove(flaeche, { pointerId: 3, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    fireEvent.pointerUp(flaeche, { pointerId: 3, clientX: 100, clientY: 100 + HALBE_KRAFT_PX });
+    expect(onLos).toHaveBeenCalledWith(1 + gedreht, expect.any(Number));
+  });
+
+  it('auch ohne Zielen darf gedreht werden (der Ball rollt), und ein neues Loch stellt den Blick zurück', () => {
+    const { stand, flaeche, wechsleLoch } = aufbau(false, true, 0);
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    expect(stand.wissen.zieht).toBe(false);
+    fireEvent.pointerDown(flaeche, { pointerId: 2, clientX: 200, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { pointerId: 2, clientX: 300, clientY: 100 });
+    expect(stand.wissen.blickDreh).toBeCloseTo(-50 * KAMERA_DREH_JE_PIXEL, 9);
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: 300, clientY: 100 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 100 });
+    wechsleLoch(1);
+    expect(stand.wissen.blickDreh).toBe(0);
   });
 
   it('holt nur aus, wenn aus dem Loslassen ein SCHLAG wurde (nicht bei einer Fähigkeit)', () => {

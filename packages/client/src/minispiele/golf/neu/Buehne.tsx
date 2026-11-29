@@ -95,7 +95,7 @@ import { Leinwandwache, Rueckfall, fehlerfest, hatWebgl } from './Rueckfall';
 import { Aufstellung, type Kacheln, Messing, Stoff, rundUV, useGemalt, useKacheln, useModelle, weltUV } from './stoffe';
 import { Fahne, Umgebung } from './Umgebung';
 import { Zonen } from './zonen3d';
-import { ballMass, bodenAn, eingefroren, haelt, huepfer, scharf, wirkung } from './zustandslese';
+import { ballMass, bodenAn, eingefroren, haelt, huepfer, scharf, wirkung, zuschauSitz } from './zustandslese';
 
 /** Länge, die ein Mauermodul in der Reihe ungefähr bekommt. */
 const MODUL_LANG = 1.3;
@@ -123,6 +123,19 @@ export interface Zielwissen {
    * Optional, weil Proben und Tests ohne Fähigkeiten zielen.
    */
   zieltFaehigkeit?: string | null;
+  /**
+   * Um so viel ist der Blick um den Ball gedreht (Bogenmaß, zwei Finger bzw.
+   * rechte Maustaste, `Zielflaeche`). Die Schussrichtung bleibt `winkel`;
+   * erst wer zu zielen beginnt, übernimmt die Drehung in den Winkel.
+   * Optional, weil Proben und Tests nicht drehen.
+   */
+  blickDreh?: number;
+  /**
+   * Wem man nach dem Einlochen zuschauen möchte (Sitz), gesetzt von den
+   * Wechselknöpfen der Partie. Welcher Ball es wirklich ist, entscheidet
+   * `zuschauSitz` — ein Wunsch, der schon eingelocht hat, zählt nicht.
+   */
+  zuschauWunsch?: number | null;
 }
 
 /**
@@ -672,6 +685,10 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
   const punkte = useRef<(Mesh | null)[]>([]);
   const golfer = useRef<Group>(null);
   const ort = useRef<[number, number]>([0, 0]);
+  /** Nach dem Einlochen: wem die Kamera folgt (je Bild neu bestimmt, ohne neue Felder). */
+  const zuschauOrt = useRef<[number, number]>([0, 0]);
+  const zuschauDabei = useRef<boolean[]>([]);
+  const zuschauLoch = useRef<boolean[]>([]);
   const pfad = useRef<number[]>([]);
   const pfadHoch = useRef<number[]>([]);
   const blick = useMemo(() => neuerBlick(), []);
@@ -841,15 +858,34 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
 
     // Kamera: auf dem Boden unter dem Ball, in der Schrägsicht am Bahnrand gehalten, und über jedem Gelände in der Sichtlinie.
     let halbzeit = 0.16;
+    // Eingelocht: der Blick folgt einem Ball, der noch spielt — von hinten, mit Sicht aufs Loch.
+    const dabeiJe = zuschauDabei.current;
+    const lochJe = zuschauLoch.current;
+    dabeiJe.length = z.baelle.length;
+    lochJe.length = z.baelle.length;
+    for (let s = 0; s < z.baelle.length; s += 1) {
+      dabeiJe[s] = z.baelle[s]?.dabei ?? false;
+      lochJe[s] = z.baelle[s]?.eingelocht ?? false;
+    }
+    const zuschau = darf ? null : zuschauSitz(dabeiJe, lochJe, sitz, wissen.zuschauWunsch);
     if (wissen.uebersicht) {
       uebersichtBlick(karte.breite, karte.hoehe, groesse.width / Math.max(1, groesse.height), kamera.fov, gipfel, soll);
       halbzeit = 0.12;
+    } else if (zuschau !== null) {
+      quelle.ort(zuschau, zuschauOrt.current);
+      const wx = zuschauOrt.current[0];
+      const wy = zuschauOrt.current[1];
+      const wGrund = boden(wx, wy);
+      const richtung = winkelZum(wx, wy, karte.loch[0], karte.loch[1]) + (wissen.blickDreh ?? 0);
+      haltAmRand(rollBlick(wx, wy, richtung, wGrund, soll), karte.breite, karte.hoehe);
+      soll.ort[1] = sichtHoehe(soll, wx, wy, wGrund, boden);
+      halbzeit = 0.3;
     } else if (darf) {
-      zielBlick(bx, by, wissen.winkel, wissen.kraft, grund, soll);
+      zielBlick(bx, by, wissen.winkel + (wissen.blickDreh ?? 0), wissen.kraft, grund, soll);
       soll.ort[1] = sichtHoehe(soll, bx, by, grund, boden);
       halbzeit = wissen.zieht ? 0.07 : 0.2;
     } else {
-      haltAmRand(rollBlick(bx, by, wissen.winkel, grund, soll), karte.breite, karte.hoehe);
+      haltAmRand(rollBlick(bx, by, wissen.winkel + (wissen.blickDreh ?? 0), grund, soll), karte.breite, karte.hoehe);
       soll.ort[1] = sichtHoehe(soll, bx, by, grund, boden);
       halbzeit = 0.28;
     }
