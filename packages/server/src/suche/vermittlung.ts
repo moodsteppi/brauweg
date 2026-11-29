@@ -15,7 +15,7 @@
 import type { GameId } from '@brauweg/game-api';
 
 import type { Db } from '../db/types.js';
-import { RuleSetInvalidError } from '../errors.js';
+import { RuleSetInvalidError, badRequest } from '../errors.js';
 import { requireModule } from '../games/registry.js';
 import {
   MAX_ROUNDS,
@@ -191,6 +191,28 @@ export class Vermittlung {
     // einem eigenen Topf daneben.
     this.schlange.betritt(gameId, accountId, config ?? module.defaultConfig(), gewaehlt);
     return this.abruf(gameId, accountId);
+  }
+
+  /**
+   * Eine Gruppe sucht gemeinsam (Startseite mit Gruppe): alle Mitglieder in
+   * EIN Fenster, damit sie am selben Tisch landen (`betrittGruppe` in
+   * schlange.ts). Geprueft wird wie bei `betritt` — vor dem Eintragen.
+   */
+  async betrittGruppe(gameId: GameId, accountIds: readonly string[], config: unknown = null): Promise<void> {
+    const module = requireModule(gameId);
+    const sitze = zielSitze(gameId);
+    if (accountIds.length > sitze) throw badRequest('gruppeZuGross');
+    if (config !== null && config !== undefined) {
+      const fehler = module.validateConfig(config, sitze, runden(gameId, sitze, config)).filter((p) => p.severity === 'error');
+      if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
+    }
+    for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);
+    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), null, sitze);
+  }
+
+  /** Der Suchstand eines Kontos, OHNE ein Lebenszeichen zu geben — fuer die Gruppe, die nachsieht, ob ihr Tisch steht. */
+  stand(gameId: GameId, accountId: string): Suchstand {
+    return this.schlange.stand(gameId, accountId);
   }
 
   /**

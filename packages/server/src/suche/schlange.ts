@@ -276,6 +276,42 @@ export class Suchschlange {
     fenster.suchende.set(accountId, jetzt);
   }
 
+  /**
+   * Eine GRUPPE tritt gemeinsam ein (Startseite mit Gruppe, 29.11.2026):
+   * Alle Mitglieder landen im selben Fenster, damit sie am selben Tisch
+   * sitzen — freie Plaetze nehmen andere Suchende, der Rest Bots.
+   *
+   * Passt die Gruppe nicht mehr in das laufende Fenster (es fasst nur
+   * `vollAb` Menschen, und `faellig` gibt ein Fenster immer GANZ an einen
+   * Tisch), bekommt sie ein eigenes daneben. Getrennt wird sie nie: Die
+   * Vermittlung setzt die Konten in der Reihenfolge des Eintreffens an den
+   * Tisch, und die Gruppe steht dabei geschlossen vor jedem spaeteren
+   * Einzelnen.
+   */
+  betrittGruppe(
+    gameId: GameId,
+    accountIds: readonly string[],
+    config: unknown,
+    sitze: number | null,
+    vollAb: number,
+  ): void {
+    const jetzt = this.jetzt();
+    for (const accountId of accountIds) {
+      this.ergebnisse.delete(kontoSchluessel(gameId, accountId));
+      this.absprungVermerken(gameId, accountId);
+      if (this.fensterVon(gameId, accountId)) this.verlaesst(gameId, accountId);
+    }
+    let ziel = schluessel(gameId, config, sitze);
+    const offen = this.fenster.get(ziel);
+    if (offen && offen.suchende.size + accountIds.length > (sitze ?? vollAb)) ziel = `${ziel}#gruppe:${accountIds[0]}`;
+    let fenster = this.fenster.get(ziel);
+    if (!fenster) {
+      fenster = { gameId, config, sitze, beginn: jetzt, suchende: new Map() };
+      this.fenster.set(ziel, fenster);
+    }
+    for (const accountId of accountIds) fenster.suchende.set(accountId, jetzt);
+  }
+
   /** Das Fenster, in dem dieses Konto fuer dieses Spiel steht — es gibt hoechstens eines. */
   private fensterVon(
     gameId: GameId,

@@ -11,7 +11,8 @@
  *   POST /api/gruppe/bereit               { bereit }
  *   POST /api/gruppe/emote                { emote }
  *   PUT  /api/gruppe/modus                { spiel, art?, config? } — wer führt
- *   POST /api/gruppe/start                { spiel?, art?, config? } — wer führt: ein Tisch für alle
+ *   POST /api/gruppe/start                { spiel?, art?, config?, auffuellen? } — wer führt: ein Tisch für alle
+ *   POST /api/gruppe/suche/abbrechen      wer führt: gemeinsame Mitspielersuche abbrechen
  *
  * Alle Wege hängen am Umfang `startseite-gruppe` (FUNKTION_ZU_ROUTE in
  * app.ts, wie die Startseite im Client): Ohne ihn gibt es die Gruppe nicht.
@@ -28,6 +29,7 @@ import type { Db } from '../db/types.js';
 import { registry } from '../games/registry.js';
 import { EMOTES, GruppenDienst } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
+import type { Vermittlung } from '../suche/vermittlung.js';
 import type { Umfang } from '../umfang.js';
 
 type Grenze = { max: number; timeWindow: string };
@@ -36,6 +38,8 @@ export interface GruppenRoutenDeps {
   readonly db: Db;
   readonly runtime: PartyRuntime;
   readonly gruppe?: GruppenDienst;
+  /** Die Mitspielersuche — ohne sie füllen nur Bots die freien Plätze. */
+  readonly vermittlung?: Vermittlung;
   readonly umfang: Umfang;
   readonly requireAccount: (request: FastifyRequest) => Promise<string>;
   readonly limitSchreiben: Grenze;
@@ -51,9 +55,11 @@ const modusSchema = z.object({
   art: z.string().max(40).nullable().optional(),
   config: z.unknown().optional(),
 });
+/** Start: Modus wie oben, dazu, wer die freien Plätze füllt. */
+const startSchema = modusSchema.partial({ spiel: true }).extend({ auffuellen: z.enum(['bots', 'online']).optional() });
 
 export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): GruppenDienst {
-  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime);
+  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung });
 
   /** Konto und Anzeigename — der Name steht auf dem Schild über dem Pinguin. */
   const konto = async (request: FastifyRequest): Promise<{ id: string; name: string }> => {
@@ -127,8 +133,14 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   app.post('/api/gruppe/start', schreiben, async (request, reply) => {
     const k = await konto(request);
     // Kommt der Modus mit, gilt er in diesem Aufruf (kein Wettlauf mit einem früheren PUT /modus).
-    const wahl = request.body ? modusSchema.parse(request.body) : undefined;
-    return reply.send(await dienst.starten(k.id, k.name, wahl ? { spiel: wahl.spiel, art: wahl.art ?? null, config: wahl.config } : undefined));
+    const rumpf = request.body ? startSchema.parse(request.body) : {};
+    const wahl = rumpf.spiel ? { spiel: rumpf.spiel, art: rumpf.art ?? null, config: rumpf.config } : undefined;
+    return reply.send(await dienst.starten(k.id, k.name, wahl, rumpf.auffuellen ?? 'bots'));
+  });
+
+  app.post('/api/gruppe/suche/abbrechen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    return reply.send(dienst.sucheAbbrechen(k.id));
   });
 
   return dienst;

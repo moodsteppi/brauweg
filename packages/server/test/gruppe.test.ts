@@ -12,6 +12,7 @@ import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { ABGANG_MS, GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
 import { tableWithSeats } from '../src/tables/service.js';
+import { Vermittlung } from '../src/suche/vermittlung.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 async function setup() {
@@ -19,8 +20,9 @@ async function setup() {
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0, interludeMaxMs: 0, phaseMaxMs: 5 });
   let zeit = Date.now();
-  const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit });
-  const app = await buildApp({ db: ctx.db, runtime, gruppe, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30 });
+  const vermittlung = new Vermittlung(ctx.db, runtime, { jetzt: () => zeit });
+  const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit, vermittlung });
+  const app = await buildApp({ db: ctx.db, runtime, gruppe, vermittlung, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30 });
   const konten: { id: string; kopf: Record<string, string> }[] = [];
   for (const name of ['Anna', 'Bert', 'Cara']) {
     const { accountId } = await createVerifiedAccount(ctx, name);
@@ -33,6 +35,7 @@ async function setup() {
   return {
     ctx,
     app,
+    vermittlung,
     anna,
     bert,
     cara,
@@ -166,4 +169,48 @@ test('Start mit Modus im selben Aufruf; Einladung verfällt, wenn der Absender g
   const start = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'skat' });
   assert.equal(start.statusCode, 200, start.body);
   assert.equal((start.json() as GruppenSicht).tisch?.gameId, 'skat');
+});
+
+test('freie Plätze online: die Gruppe sucht gemeinsam, ein Fremder kommt dazu, alle sitzen am selben Tisch', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+
+  const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' });
+  assert.equal(start.statusCode, 200, start.body);
+  const suchend = start.json() as GruppenSicht;
+  assert.equal(suchend.tisch, null, 'erst suchen, noch kein Tisch');
+  assert.equal(suchend.suche?.gameId, 'skat');
+
+  // Cara sucht allein Skat — Skat ist zu dritt, das Fenster ist damit voll.
+  await a.vermittlung.betritt('skat', a.cara.id);
+  const beiAnna = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  const tisch = beiAnna.gruppe?.tisch;
+  assert.ok(tisch, 'der Tisch steht');
+  assert.equal(beiAnna.gruppe?.suche, null);
+  assert.deepEqual([...tisch!.teilnehmer].sort(), [a.anna.id, a.bert.id].sort());
+  const { seats } = await tableWithSeats(a.ctx.db, tisch!.id);
+  assert.deepEqual(seats.filter((x) => x.accountId).map((x) => x.accountId).sort(), [a.anna.id, a.bert.id, a.cara.id].sort());
+
+  // Abbrechen ohne laufende Suche schadet nicht; nur wer führt, darf.
+  assert.equal((await a.rufe(a.bert, 'POST', '/api/gruppe/suche/abbrechen')).statusCode, 403);
+});
+
+test('Sofort mit Bots beendet die laufende Suche im selben Aufruf; ein zweiter Online-Start wird abgewiesen', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 200);
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 409);
+
+  const bots = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'bots' });
+  assert.equal(bots.statusCode, 200, bots.body);
+  const sicht = bots.json() as GruppenSicht;
+  assert.equal(sicht.suche, null);
+  assert.equal(sicht.tisch?.gameId, 'skat');
+  // Niemand aus der Gruppe sucht mehr — sonst bekaeme er gleich einen zweiten Tisch.
+  assert.equal(a.vermittlung.stand('skat', a.anna.id).sucht, false);
+  assert.equal(a.vermittlung.stand('skat', a.bert.id).sucht, false);
 });
