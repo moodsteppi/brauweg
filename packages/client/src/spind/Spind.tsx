@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { ApiError, api, type Me, type Platz, type RegalStueck, type Shop } from '../api';
+import { ApiError, api, type Me, type Platz, type Preis, type RegalStueck, type Shop } from '../api';
 import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
 import { StueckAllein } from '../pinguin';
@@ -48,7 +48,7 @@ export function Spind({
   const [shop, setShop] = useState<Shop | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const [frage, setFrage] = useState<RegalStueck | null>(null);
+  const [frage, setFrage] = useState<Kaufziel | null>(null);
   const getragenSkin = me.avatar.skin ?? 'skin-basis';
   const [wahl, setWahl] = useState<Record<Reiter, string>>(() => ({
     skins: getragenSkin,
@@ -84,6 +84,12 @@ export function Spind({
 
   const regal = (platz: Platz): RegalStueck[] => shop?.regale.find((r) => r.slot === platz)?.stuecke ?? [];
   const skins = regal('skin');
+  /**
+   * Kaufbare Emotes (seit #466 Ware `lobbyemote` in tischware.ts, Kennung
+   * `lobbyemote-<emote>`). Die freien Emotes stehen bewusst nicht im Katalog.
+   * Anziehen gibt es nicht: Ein Emote spielt man ab, man trägt es nicht.
+   */
+  const emoteWaren = (shop?.tischware ?? []).filter((w) => w.art === 'lobbyemote');
   const huete = regal('hut');
   const brillen = regal('brille');
 
@@ -113,16 +119,16 @@ export function Spind({
       .finally(() => setLaeuft(false));
   };
 
-  const kaufen = (stueck: RegalStueck): void => {
+  const kaufen = (ziel: Kaufziel): void => {
     if (laeuft) return;
     setLaeuft(true);
     setFehler(null);
     void api
-      .buyItem(stueck.id, edelsteine ? 'gems' : 'coins')
+      .buyItem(ziel.id, edelsteine ? 'gems' : 'coins')
       // Gekauft heißt angezogen: Wer 450 Edelsteine ausgibt, will den Pinguin
-      // nicht erst suchen (wie im Kleiderschrank).
-      .then(() => api.wear(stueck.slot, stueck.id))
-      .then(() => setBuehnenEmote('jubeln'))
+      // nicht erst suchen (wie im Kleiderschrank). Ein Emote führt er gleich vor.
+      .then(() => (ziel.platz ? api.wear(ziel.platz, ziel.id).then(() => undefined) : undefined))
+      .then(() => setBuehnenEmote(ziel.emote ?? 'jubeln'))
       .catch((err: unknown) => melde(err, 'Der Kauf hat nicht geklappt.'))
       .finally(() => {
         // Auch wenn nur das Anziehen danach scheitert, ist schon abgebucht:
@@ -150,18 +156,30 @@ export function Spind({
    */
   const inEdelsteinen = (stueck: RegalStueck): boolean => edelsteine && stueck.slot === 'skin';
   const preisVon = (stueck: RegalStueck): number => (inEdelsteinen(stueck) ? stueck.preis.gems : stueck.preis.coins);
+  /** Was in der Rückfrage steht: Skins und Emotes zahlt man in Edelsteinen (in der App in Münzen). */
+  const zielPreis = (ziel: Kaufziel): number => (edelsteine ? ziel.preis.gems : ziel.preis.coins);
   const guthaben = edelsteine ? me.gems : me.coins;
 
   // --- Raster je Reiter -----------------------------------------------------
   const kacheln = useMemo((): KachelDaten[] => {
     if (reiter === 'emotes') {
-      return EMOTES.map((e) => ({
-        id: e.emote,
-        name: e.name,
-        seltenheit: e.preis ? 'episch' : 'gewoehnlich',
-        unter: e.preis ? { art: 'bald' } : { art: 'frei' },
-        bild: <LobbyFigur figur={eigeneFigur(me)} emote={e.emote} hoehe="100cqh" standbild={0.45} />,
-      }));
+      return EMOTES.map((e): KachelDaten => {
+        const ware = emoteWaren.find((w) => w.wert === e.emote);
+        return {
+          id: e.emote,
+          name: ware ? t(ware.nameKey) : e.name,
+          seltenheit: ware?.seltenheit ?? (e.preis ? 'episch' : 'gewoehnlich'),
+          unter: ware
+            ? ware.besessen
+              ? { art: 'gekauft' }
+              : { art: 'preis', betrag: edelsteine ? ware.preis.gems : ware.preis.coins, edelsteine }
+            : // Ein Emote mit Preis, das der Katalog (noch) nicht führt, ist nicht zu haben.
+              e.preis
+              ? { art: 'bald' }
+              : { art: 'frei' },
+          bild: <LobbyFigur figur={eigeneFigur(me)} emote={e.emote} hoehe="100cqh" standbild={0.45} />,
+        };
+      });
     }
     const stuecke = reiter === 'skins' ? skins : reiter === 'huete' ? huete : brillen;
     const getragen = reiter === 'skins' ? getragenSkin : reiter === 'huete' ? me.avatar.hut : (me.avatar.brille ?? 'brille-keine');
@@ -187,14 +205,21 @@ export function Spind({
     }));
     // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reiter, skins, huete, brillen, getragenSkin, me]);
+  }, [reiter, skins, huete, brillen, getragenSkin, me, shop]);
 
   // --- der große Knopf ------------------------------------------------------
   const knopf = ((): { text: string; aus?: boolean; tun?: () => void } => {
     const id = wahl[reiter];
     if (reiter === 'emotes') {
       const eintrag = EMOTES.find((e) => e.emote === id);
-      if (eintrag?.preis) return { text: 'Kommt bald', aus: true };
+      const ware = emoteWaren.find((w) => w.wert === id);
+      if (ware && !ware.besessen) {
+        return {
+          text: 'Kaufen',
+          tun: () => setFrage({ id: ware.id, nameKey: ware.nameKey, preis: ware.preis, bild: `/start/gruppe/emotes/${id}.webp`, emote: id as Emote }),
+        };
+      }
+      if (!ware && eintrag?.preis) return { text: 'Kommt bald', aus: true };
       return { text: 'Vorführen', tun: () => setBuehnenEmote(id as Emote) };
     }
     const platz: Platz = reiter === 'skins' ? 'skin' : reiter === 'huete' ? 'hut' : 'brille';
@@ -210,7 +235,10 @@ export function Spind({
     if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen(platz, id) };
     if (stueck.geschenk) return { text: 'Nur zu bekommen', aus: true };
     if (platz !== 'skin') return { text: 'Im Tagesmarkt ansehen', tun: () => onTagesmarkt(id) };
-    return { text: 'Kaufen', tun: () => setFrage(stueck) };
+    return {
+      text: 'Kaufen',
+      tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: portraitVon(figurVonSkin(stueck.id)), platz: 'skin' }),
+    };
   })();
 
   const reiterListe: { id: Reiter; name: string; zeichen: React.JSX.Element }[] = [
@@ -316,18 +344,18 @@ export function Spind({
       {frage && (
         <div className="sp-frage-grund" onClick={() => !laeuft && setFrage(null)}>
           <div className="sp-frage" role="alertdialog" aria-label={`${t(frage.nameKey)} kaufen`} onClick={(e) => e.stopPropagation()}>
-            <img className="sp-frage-bild" src={portraitVon(figurVonSkin(frage.id))} alt="" />
+            <img className="sp-frage-bild" src={frage.bild} alt="" />
             <h2>{t(frage.nameKey)}</h2>
             <p>
-              Kostet <b>{zahl(preisVon(frage))}</b> {edelsteine ? 'Edelsteine' : 'Münzen'} — du hast {zahl(guthaben)}.
+              Kostet <b>{zahl(zielPreis(frage))}</b> {edelsteine ? 'Edelsteine' : 'Münzen'} — du hast {zahl(guthaben)}.
             </p>
-            {guthaben < preisVon(frage) && <p className="sp-fehler">Dafür reicht es noch nicht.</p>}
+            {guthaben < zielPreis(frage) && <p className="sp-fehler">Dafür reicht es noch nicht.</p>}
             <div className="sp-frage-knoepfe">
               {/* Fokus auf „Abbrechen“: Die Rückfrage ist der Ort, an dem man steht, und Enter kauft so nichts. */}
               <button type="button" className="sp-holz" disabled={laeuft} onClick={() => setFrage(null)} autoFocus>
                 Abbrechen
               </button>
-              <button type="button" className="sp-gold sp-gold-klein" disabled={laeuft || guthaben < preisVon(frage)} onClick={() => kaufen(frage)}>
+              <button type="button" className="sp-gold sp-gold-klein" disabled={laeuft || guthaben < zielPreis(frage)} onClick={() => kaufen(frage)}>
                 {laeuft ? 'Kauft …' : 'Kaufen'}
               </button>
             </div>
@@ -337,6 +365,16 @@ export function Spind({
     </div>,
     document.body,
   );
+}
+
+/** Was die Kaufrückfrage kaufen soll: ein Skin (danach anziehen) oder ein Emote (danach vorführen). */
+interface Kaufziel {
+  readonly id: string;
+  readonly nameKey: string;
+  readonly preis: Preis;
+  readonly bild: string;
+  readonly platz?: Platz;
+  readonly emote?: Emote;
 }
 
 type Unter =
