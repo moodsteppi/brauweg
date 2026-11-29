@@ -83,7 +83,7 @@ import { CARD_BACKS, CARD_DECKS, DEFAULT_CARD_BACK, DEFAULT_CARD_DECK } from '..
 import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
-import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken } from '../kosmetik.js';
+import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
 import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
@@ -1657,6 +1657,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       // Klanghalle, Wappen und eigenständige Spielinhalte behalten ihren bisherigen Kaufweg.
       const ware = wareMit(itemId);
       if (ware && !['blatt', 'ruecken', 'szene'].includes(ware.art)) return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
+      // Skins (der ganze 3D-Pinguin) kauft man im Spind zum Katalogpreis, nicht
+      // im Tagesmarkt: Der fuehrt sie bewusst nicht (tagesmarkt.ts).
+      if (stueckMit(itemId)?.slot === 'skin') return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
       if (waehrung !== 'coins') throw forbidden('nurMuenzenImTagesmarkt');
       return reply.send(await marktKaufen(deps.db, accountId, itemId, tag));
     },
