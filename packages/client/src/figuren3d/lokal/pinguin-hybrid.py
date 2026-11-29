@@ -191,15 +191,39 @@ klasse[(mx < 0.30) & (sat < 0.45)] = KL_AUGE
 klasse[~alpha] = KL_DUNKEL
 
 
+def mehrheit(karte, radius, klassen=5):
+    """Mehrheitsfilter: jedes Pixel bekommt die haeufigste Klasse im Fenster.
+    Entfernt einzelne helle Pixel im Dunkeln und umgekehrt (Robin: „weisse
+    Flecken in dem Dunkeln und andersrum“). Ueber Integralbilder, also schnell."""
+    h, w = karte.shape
+    zaehl = np.zeros((klassen, h, w), dtype=np.int32)
+    for kl in range(klassen):
+        ii = np.pad((karte == kl).astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+        y0 = np.clip(np.arange(h) - radius, 0, h)
+        y1 = np.clip(np.arange(h) + radius + 1, 0, h)
+        x0 = np.clip(np.arange(w) - radius, 0, w)
+        x1 = np.clip(np.arange(w) + radius + 1, 0, w)
+        zaehl[kl] = ii[y1][:, x1] - ii[y0][:, x1] - ii[y1][:, x0] + ii[y0][:, x0]
+    return zaehl.argmax(axis=0).astype(np.int8)
+
+
+# Fuer die Flaechenfarben: Augen gelten als Creme (sie sind eigene Teile), dann
+# zweimal glaetten. `klasse` selbst bleibt fuer die Augensuche unveraendert.
+flaechen = klasse.copy()
+flaechen[flaechen == 4] = 1
+flaechen = mehrheit(mehrheit(flaechen, 4), 4)
+
+
 def bild_zu_modell(spalte, zeile):
     return Vector(((spalte - mitte_x) * k, 0.0, (unten - zeile) * k))
 
 
-def klasse_bei(x, z):
+def klasse_bei(x, z, karte=None):
+    karte = flaechen if karte is None else karte
     spalte = int(round(x / k + mitte_x))
     zeile = int(round(unten - z / k))
     if 0 <= zeile < Hh and 0 <= spalte < B:
-        return int(klasse[zeile, spalte])
+        return int(karte[zeile, spalte])
     return KL_DUNKEL
 
 
@@ -234,39 +258,71 @@ FLOSSE_X = abs(PUNKTE_EIN["schulter_r"][0]) * 0.98
 FLOSSE_Z = (PUNKTE_EIN["hand_r"][2] - 0.25, PUNKTE_EIN["schulter_r"][2] + 0.12)
 PALETTE = {KL_DUNKEL: DUNKEL, KL_CREME: CREME, KL_ORANGE: ORANGE, KL_ROSA: ROSA, KL_AUGE: CREME}
 farben = haut.data.color_attributes.new("farbe", "FLOAT_COLOR", "POINT")
-haut.data.calc_normals_split() if hasattr(haut.data, "calc_normals_split") else None
-for idx, v in enumerate(haut.data.vertices):
-    p = v.co
-    n = v.normal
-    if p.z < FUSS_OBEN and klasse_bei(p.x, max(p.z, 0.01)) == KL_ORANGE:
-        c = ORANGE  # Fuesse auch hinten orange
-    elif p.z < FUSS_OBEN * 0.7:
-        c = ORANGE
-    elif abs(p.x) > FLOSSE_X and FLOSSE_Z[0] < p.z < FLOSSE_Z[1]:
-        # Flossen sind dunkel: Die KI-Flosse liegt nie genau auf der Bildflosse,
-        # und das Bild traf dort sonst den Bauch (helle Flecken).
-        c = DUNKEL
-    elif n.y < -0.15:
-        # Vorderseite: Klasse aus dem Konzept. Augen sind eigene Teile, darunter Creme.
-        c = PALETTE[klasse_bei(p.x, p.z)]
+# Konzeptfarbe bekommt nur, was man von vorn WIRKLICH sieht: Ein Strahl von
+# vorn muss genau diese Ecke treffen. Die Normale allein war zu unruhig — auf
+# KI-Beulen kippte sie und machte Flecken. Die Sichtbarkeit wird danach weich
+# gemittelt und als Mischung genutzt, sonst zeichnete die harte Grenze eine
+# Treppe an die Bauchseite.
+n_ecken = len(haut.data.vertices)
+pos = np.array([v.co[:] for v in haut.data.vertices])
+kanten = np.array([e.vertices[:] for e in haut.data.edges])
+
+
+def nachbar_mittel(werte, runden, eigen=2.0):
+    for _ in range(runden):
+        summe = werte * eigen
+        anzahl = np.full(n_ecken, eigen)
+        np.add.at(summe, kanten[:, 0], werte[kanten[:, 1]])
+        np.add.at(summe, kanten[:, 1], werte[kanten[:, 0]])
+        np.add.at(anzahl, kanten[:, 0], 1)
+        np.add.at(anzahl, kanten[:, 1], 1)
+        werte = summe / (anzahl[:, None] if werte.ndim == 2 else anzahl)
+    return werte
+
+
+sicht = BVHTree.FromObject(haut, bpy.context.evaluated_depsgraph_get())
+sichtbar = np.zeros(n_ecken)
+konzept = np.zeros((n_ecken, 3))
+for idx in range(n_ecken):
+    x, y, z = pos[idx]
+    t = sicht.ray_cast(Vector((x, -5.0, z)), Vector((0, 1, 0)))
+    sichtbar[idx] = 1.0 if (t[0] is not None and abs(t[0].y - y) < 0.025) else 0.0
+    konzept[idx] = PALETTE[klasse_bei(x, z)]
+sichtbar = nachbar_mittel(sichtbar, 8)
+mischung = np.clip((sichtbar - 0.3) / 0.4, 0, 1)
+mischung = mischung * mischung * (3 - 2 * mischung)
+
+
+def abstand_strecke(p, a, b):
+    ab = b - a
+    t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1)
+    return np.linalg.norm(a + t[:, None] * ab - p, axis=1)
+
+
+# Flossen per Lage zum Flossenknochen (Schulter -> Hand, etwas verlaengert):
+# Die KI-Flosse liegt nie genau auf der Bildflosse, das Bild traf dort sonst
+# den Bauch und machte helle Flecken an der Flossenwurzel.
+flosse = np.zeros(n_ecken, dtype=bool)
+for seite in ("r", "l"):
+    sch = np.array(PUNKTE_EIN[f"schulter_{seite}"])
+    hand = np.array(PUNKTE_EIN[f"hand_{seite}"])
+    hand = hand + (hand - sch) * 0.3
+    nah = abstand_strecke(pos, sch, hand) < 0.13
+    aussen = np.abs(pos[:, 0]) > abs(sch[0]) * 0.92
+    flosse |= nah & aussen
+
+werte = np.zeros((n_ecken, 3))
+for idx in range(n_ecken):
+    x, y, z = pos[idx]
+    if (z < FUSS_OBEN and klasse_bei(x, max(z, 0.01)) == KL_ORANGE) or z < FUSS_OBEN * 0.7:
+        werte[idx] = ORANGE  # Fuesse, auch hinten
+    elif flosse[idx]:
+        werte[idx] = DUNKEL
     else:
-        c = DUNKEL
-    farben.data[idx].color = (*c, 1.0)
-# Weiche Kanten: Farben ein paar Mal mit den Nachbarn mitteln. Ecke fuer Ecke
-# gerundet sahen die Kanten sonst treppig aus.
-nachbarn = [[] for _ in haut.data.vertices]
-for e in haut.data.edges:
-    a, b_ = e.vertices
-    nachbarn[a].append(b_)
-    nachbarn[b_].append(a)
-werte = np.array([farben.data[i].color[:3] for i in range(len(haut.data.vertices))])
-for _ in range(3):
-    neu = werte.copy()
-    for i, nb in enumerate(nachbarn):
-        if nb:
-            neu[i] = (werte[i] * 2 + werte[nb].sum(axis=0)) / (2 + len(nb))
-    werte = neu
-for i in range(len(werte)):
+        m = mischung[idx]
+        werte[idx] = np.array(DUNKEL) * (1 - m) + konzept[idx] * m
+werte = nachbar_mittel(werte, 3)
+for i in range(n_ecken):
     farben.data[i].color = (*werte[i], 1.0)
 haut.data.color_attributes.active_color = farben
 
@@ -329,64 +385,104 @@ if not OHNE_ZUBEHOER and len(augen) == 2:
     steg.data.materials.append(m_brille)
     teile.append(steg)
 
-    # Kappe: flache Kuppel auf dem Kopf, Schirm nach vorn, Knopf
+    # Kappe (Robin, 29.11.2026: richtige Baseballkappe statt Schuessel):
+    # Kuppel eng am Kopf, vorn auf Stirnhoehe, hinten nur wenig tiefer — mit
+    # dem steilen Schnitt von vorher sass sie wie ein Helm. Sechs Bahnen mit
+    # Naehten, ein langer, flacher Schirm, der auch von schraeg oben zu sehen
+    # ist, und der Knopf obenauf.
     AUGE_Z = augen[0][0].z
-    KAPPE_UNTEN = AUGE_Z + GLAS_R + 0.06
-    # Hoch genug, dass der Scheitel sicher unter der Kuppel liegt (sonst schaut
-    # der Kopf oben durch), und etwas breiter als der Kopf.
-    kuppel = kugel("kappe", KOPF_M + Vector((0, 0.01, 0.05)), (KOPF_R * 1.04, KOPF_R * 1.02, KOPF_R * 0.98), m_kappe, 64, 32)
-    anwenden(kuppel)
-    bm = bmesh.new()
-    bm.from_mesh(kuppel.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
-                           plane_co=(0, KOPF_M.y - KOPF_R, KAPPE_UNTEN), plane_no=(0, 0.22, 1), clear_inner=True)
-    bm.to_mesh(kuppel.data)
-    bm.free()
+    KAPPE_UNTEN = AUGE_Z + GLAS_R + 0.07
+    SCHNITT_NO = (0, 0.12, 1)
+    KR = Vector((KOPF_R * 1.05, KOPF_R * 1.04, KOPF_R * 1.0))
+    KM = KOPF_M + Vector((0, 0.01, 0.04))
+
+    def kappe_schnitt(o):
+        anwenden(o)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=(0, KOPF_M.y - KOPF_R, KAPPE_UNTEN), plane_no=SCHNITT_NO, clear_inner=True)
+        bm.to_mesh(o.data)
+        bm.free()
+
+    kuppel = kugel("kappe", KM, KR, m_kappe, 64, 32)
+    kappe_schnitt(kuppel)
     teile.append(kuppel)
+    for nr, winkel in enumerate((0, 60, 120)):
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.022, major_segments=96, minor_segments=8,
+                                         location=(0, 0, 0), rotation=(math.radians(90), 0, math.radians(winkel)))
+        naht = bpy.context.active_object
+        naht.name = f"kappe_naht{nr}"
+        anwenden(naht)
+        naht.data.transform(Matrix.Translation(KM) @ Matrix.Diagonal((KR.x * 1.004, KR.y * 1.004, KR.z * 1.004, 1)))
+        kappe_schnitt(naht)
+        for p in naht.data.polygons:
+            p.use_smooth = True
+        naht.data.materials.append(m_schirm)
+        teile.append(naht)
+
     schirm = bpy.data.objects.new("schirm", bpy.data.meshes.new("schirm"))
     szene.collection.objects.link(schirm)
     bm = bmesh.new()
-    bogen = [bm.verts.new((math.cos(math.pi + math.pi * t / 40), math.sin(math.pi + math.pi * t / 40), 0.0)) for t in range(41)]
+    bogen = [bm.verts.new((math.cos(math.pi + math.pi * t / 48), math.sin(math.pi + math.pi * t / 48), 0.0)) for t in range(49)]
     deckel = bm.faces.new(bogen)
     erg = bmesh.ops.extrude_face_region(bm, geom=[deckel])
     for v in (g for g in erg["geom"] if isinstance(g, bmesh.types.BMVert)):
-        v.co.z -= 0.03
+        v.co.z -= 0.035
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     for v in bm.verts:
-        v.co.z -= 0.025 * v.co.x * v.co.x
+        v.co.z -= 0.04 * v.co.x * v.co.x  # Seiten leicht gebogen
     bm.to_mesh(schirm.data)
     bm.free()
-    schirm.data.transform(Matrix.Diagonal((KOPF_R * 0.80, KOPF_R * 0.85, 1.0, 1)))
-    schirm.location = (0, KOPF_M.y - KOPF_R * 0.62, KAPPE_UNTEN + 0.01)
-    schirm.rotation_euler = (math.radians(-16), 0, 0)
+    schirm.data.transform(Matrix.Diagonal((KOPF_R * 0.86, KOPF_R * 1.05, 1.0, 1)))
+    schirm.location = (0, KOPF_M.y - KR.y * 0.78, KAPPE_UNTEN + 0.03)
+    schirm.rotation_euler = (math.radians(-22), 0, 0)  # von Augenhoehe sonst nur als Kante zu sehen
     schirm.data.materials.append(m_schirm)
     for p in schirm.data.polygons:
         p.use_smooth = True
     teile.append(schirm)
     bpy.context.view_layer.update()
     top = max((kuppel.matrix_world @ v.co).z for v in kuppel.data.vertices)
-    teile.append(kugel("knopf", (0, KOPF_M.y + 0.03, top), (0.045, 0.045, 0.03), m_kappe, 24, 12))
+    teile.append(kugel("knopf", (0, KM.y, top), (0.05, 0.05, 0.032), m_schirm, 24, 12))
 
-    # Abzeichen auf dem Bauch
+    # Abzeichen auf dem Bauch: an der Flaechennormale ausgerichtet und ganz
+    # davor gesetzt. Senkrecht eingesteckt verschwand es halb im gewoelbten
+    # Bauch und wirkte nicht rund (Robin). Mit Rand (Wulst) wie eine Muenze.
     ABZ_Z = PUNKTE_EIN["brust"][2] * 0.92
-    ort = vorn(0, ABZ_Z)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.1, depth=0.03, vertices=64, location=ort + Vector((0, -0.006, 0)),
-                                        rotation=(math.radians(90), 0, 0))
+    treffer = bvh.ray_cast(Vector((0, -5.0, ABZ_Z)), Vector((0, 1, 0)))
+    ort, normale = (treffer[0], treffer[1]) if treffer[0] is not None else (vorn(0, ABZ_Z), Vector((0, -1, 0)))
+    normale = Vector((0, normale.y, normale.z)).normalized()  # nicht seitlich kippen
+    dreh = Vector((0, 0, 1)).rotation_difference(normale)
+    MR = 0.105
+    bpy.ops.mesh.primitive_cylinder_add(radius=MR, depth=0.022, vertices=96, location=(0, 0, 0))
     muenze = bpy.context.active_object
     muenze.name = "abzeichen"
-    muenze.data.materials.append(m_gold)
-    teile.append(muenze)
-    bpy.ops.object.text_add(location=ort + Vector((0, -0.024, -0.035)), rotation=(math.radians(90), 0, 0))
+    bev = muenze.modifiers.new("rund", "BEVEL")
+    bev.width = 0.006
+    bev.segments = 3
+    bpy.ops.object.modifier_apply(modifier=bev.name)
+    bpy.ops.mesh.primitive_torus_add(major_radius=MR - 0.008, minor_radius=0.008, major_segments=96, minor_segments=10, location=(0, 0, 0.011))
+    rand = bpy.context.active_object
+    rand.name = "abzeichen_rand"
+    bpy.ops.object.text_add(location=(0, 0, 0.014))
     schrift = bpy.context.active_object
     schrift.data.body = "BG"
     schrift.data.align_x = "CENTER"
-    schrift.data.size = 0.1
-    schrift.data.extrude = 0.006
+    schrift.data.align_y = "CENTER"
+    schrift.data.size = 0.105
+    schrift.data.extrude = 0.004
+    schrift.data.bevel_depth = 0.0015
     bpy.ops.object.convert(target="MESH")
     schrift = bpy.context.active_object
     schrift.name = "schrift"
-    schrift.data.materials.append(m_schrift)
-    teile.append(schrift)
+    for o, m in ((muenze, m_gold), (rand, m_gold), (schrift, m_schrift)):
+        # Flach liegend gebaut (Blick nach +Z), dann auf die Bauchflaeche gedreht.
+        anwenden(o)  # Ort (Rand, Schrift liegen 1,1 cm ueber der Muenzmitte) erst einrechnen
+        o.data.transform(Matrix.Translation(ort + normale * 0.014) @ dreh.to_matrix().to_4x4())
+        for poly in o.data.polygons:
+            poly.use_smooth = o is not schrift
+        o.data.materials.append(m)
+        teile.append(o)
 
 # ---------------------------------------------------------------------------
 # 5. Gesamthoehe 1,8 m, Punkte umrechnen, ausgeben
