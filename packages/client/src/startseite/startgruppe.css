@@ -2153,3 +2153,9 @@
 :is(.sg, .gg) .sg-seite-inhalt::-webkit-scrollbar {
   display: none;
 }
+:is(.sg, .gg) .sg-seite {
+  /* Bis ganz unten, auch unter Safaris Leiste und dem Home-Balken: Mit `inset: 0` allein endete die
+     Seite am iPhone über der Leiste, darunter schien der graublaue Seitenhintergrund durch (Robin, 29.11.2026). */
+  min-height: 100lvh;
+  background-color: #120b06;
+}
