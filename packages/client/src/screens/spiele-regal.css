@@ -1,0 +1,65 @@
+/*
+ * Spiele-Reiter als Spielregal (Robin, 29.11.2026, Entwurf „Spielregal“) —
+ * nur mit der neuen Startseite (`data-spiele-regal` in GameSelect).
+ *
+ * Jede Reihe steht auf einem gemalten Wandbrett (regal-brett.webp), jede
+ * Spielkachel ist eine Schachtel: Das Titelbild schaut durch das Fenster
+ * des gemalten Rahmens (schachtel.webp), Name und Zeile stehen auf dem
+ * grünen Filzschild unten. Das Rahmenbild ersetzt den Holz-Gold-Rahmen der
+ * übrigen Kacheln (hub-holzrahmen.css) — darum die vierfache Klasse.
+ */
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) {
+  padding-bottom: 30px;
+  background: url('/start/gruppe/regal-brett.webp') left bottom / 100% 34px no-repeat;
+  gap: 10px;
+}
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) .hb-sk.hb-sk {
+  aspect-ratio: 420 / 433;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 5% 4.5% 0 8%;
+  justify-content: flex-start;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+}
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) .hb-sk.hb-sk::before {
+  inset: 0;
+  border: 0;
+  border-image: none;
+  background: url('/start/gruppe/schachtel.webp') center / 100% 100% no-repeat;
+  z-index: 5;
+}
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) .hb-sk-bild {
+  flex: none;
+  width: 100%;
+  height: 66%;
+  border: 0;
+  border-radius: 6px;
+  background-size: cover;
+  background-position: center;
+}
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) .hb-sk strong {
+  position: relative;
+  z-index: 6;
+  margin-top: 6%;
+  padding: 0 2%;
+  font-size: 13px;
+  line-height: 1.05;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) .hb-sk :is(small, .hb-pk) {
+  position: relative;
+  z-index: 6;
+  padding: 0 2%;
+  font-size: 10px;
+  text-align: center;
+  justify-content: center;
+}
+.hb.hb [data-spiele-regal] .hb-reihe:not(.is-raster) .hb-sk-herz {
+  z-index: 7;
+}

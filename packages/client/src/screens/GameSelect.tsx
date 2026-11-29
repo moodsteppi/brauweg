@@ -16,7 +16,9 @@ import {
   ApiError,
   SLOTS,
   api,
+  gruppeApi,
   type FriendLists,
+  type GruppenSicht,
   type GameSummary,
   type Kauffund,
   type Kauftruhe,
@@ -80,6 +82,7 @@ const Kartenmanufaktur = lazy(() =>
 const FlyingBro = lazy(() => import('../flyingbro/FlyingBro').then((m) => ({ default: m.FlyingBro })));
 /* Die neue Startseite mit Gruppe (Klick-Probe hinter `?startseite=neu`): nur
    nachgeladen, wenn der Schalter an ist — sonst kostet sie niemanden etwas. */
+const SpielBlatt = lazy(() => import('../startseite/SpielBlatt').then((m) => ({ default: m.SpielBlatt })));
 const StartGruppe = lazy(() => import('../startseite/StartGruppe').then((m) => ({ default: m.StartGruppe })));
 const Brosiedler = lazy(() => import('../minispiele/brosiedler/Brosiedler').then((m) => ({ default: m.Brosiedler })));
 const MeisterFeier = lazy(() => import('../lernen/Feier').then((m) => ({ default: m.MeisterFeier })));
@@ -90,6 +93,7 @@ import { tf, tn } from '../i18n/einsetzen';
 import { SHOP_RUBRIK } from '../inhaltspakete';
 import { StartNeu } from './StartNeu';
 import { startseiteNeu } from '../startseite/schalter';
+import './spiele-regal.css';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
 import { SpieleNeu } from './SpieleNeu';
@@ -201,6 +205,27 @@ export function GameSelect({
   const [wegOffen, setWegOffen] = useState(anfangsWeg ?? false);
   /** Name des angetippten Noch-nicht-Bereichs, fuer das "Kommt bald"-Blatt. */
   const [bald, setBald] = useState<string | null>(null);
+  /*
+   * Spiele-Reiter mit Gruppe (neue Startseite): Wer in einer Gruppe steht,
+   * bekommt beim Tipp aufs Spiel ein kleines Blatt („Mit Gruppe spielen“);
+   * allein geht es wie bisher direkt in den Einstieg. Gefragt wird einmal
+   * beim Öffnen des Reiters — der Takt läuft auf der Startseite.
+   */
+  const neueStartseite = startseiteNeu && imUmfang('startseite-gruppe');
+  const [spielGruppe, setSpielGruppe] = useState<GruppenSicht | null>(null);
+  const [spielBlatt, setSpielBlatt] = useState<{ id: string; name: string } | null>(null);
+  const spielName = (id: string): string => t(`game.${id}`);
+  useEffect(() => {
+    if (!neueStartseite || tab !== 'spiele') return;
+    let lebt = true;
+    gruppeApi
+      .abruf()
+      .then((a) => lebt && setSpielGruppe(a.gruppe && a.gruppe.mitglieder.length > 1 ? a.gruppe : null))
+      .catch(() => lebt && setSpielGruppe(null));
+    return () => {
+      lebt = false;
+    };
+  }, [neueStartseite, tab]);
   const [ranglisteOffen, setRanglisteOffen] = useState(false);
   const [stufenOffen, setStufenOffen] = useState(false);
   /**
@@ -289,11 +314,12 @@ export function GameSelect({
         );
       case 'spiele':
         return (
+          <div data-spiele-regal={neueStartseite || undefined} style={{ display: 'contents' }}>
           <SpieleNeu
             me={me}
             offen={spielseite}
             onOeffne={setSpielseite}
-            onPick={onPick}
+            onPick={(id) => (spielGruppe ? setSpielBlatt({ id, name: spielName(id) }) : onPick(id))}
             onSolo={soloStarten}
             onBald={setBald}
             onBock={onBock}
@@ -301,6 +327,7 @@ export function GameSelect({
             onLernen={oeffneLernen}
             onKontoNeu={onAvatarChange}
           />
+          </div>
         );
       case 'spielen':
         // Standard nur, wo der Umfang sie zulässt: ohne `UMFANG` (staging) an,
@@ -439,6 +466,22 @@ export function GameSelect({
         {manufakturOffen && (
           <Suspense fallback={<SoloLaedt name="Kartenmanufaktur" onClose={() => setManufakturOffen(false)} />}>
             <Kartenmanufaktur onClose={() => setManufakturOffen(false)} onGeaendert={onAvatarChange} getragen={me.avatar} />
+          </Suspense>
+        )}
+        {spielBlatt && spielGruppe && (
+          <Suspense fallback={null}>
+            <SpielBlatt
+              gameId={spielBlatt.id}
+              name={spielBlatt.name}
+              gruppe={spielGruppe}
+              onEinstieg={() => {
+                const id = spielBlatt.id;
+                setSpielBlatt(null);
+                onPick(id);
+              }}
+              onResume={onResume}
+              onZu={() => setSpielBlatt(null)}
+            />
           </Suspense>
         )}
         {flyingbroOffen && (

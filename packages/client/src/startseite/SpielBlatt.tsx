@@ -1,0 +1,95 @@
+import { useState } from 'react';
+
+import { gruppeApi, type GruppenSicht } from '../api';
+import { spielartName } from '../spielarten/SpielartKarten';
+import { useSpielarten } from '../spielarten/useSpielarten';
+import { modusBild, Unterblatt } from './StartGruppe';
+
+/**
+ * Das kleine Blatt im Spiele-Reiter, wenn man in einer Gruppe steht (Robin,
+ * 29.11.2026: „mit Freunden spielen löst der Homescreen — dann kann man da
+ * bis auf so eine kleine Einstellung immer direkt rein“).
+ *
+ * Allein führt ein Tipp aufs Spiel wie bisher direkt in den Spieleinstieg;
+ * dieses Blatt kommt nur in der Gruppe: Spielart wählen, „Mit Gruppe
+ * spielen“ — und alle sitzen am selben Tisch. Wer nicht führt, sieht, wer
+ * startet, und kann trotzdem allein in den Einstieg.
+ */
+export function SpielBlatt({
+  gameId,
+  name,
+  gruppe,
+  onEinstieg,
+  onResume,
+  onZu,
+}: {
+  gameId: string;
+  name: string;
+  gruppe: GruppenSicht;
+  /** Der bisherige Spieleinstieg (Quick-Play, Bots, Freunde). */
+  onEinstieg: () => void;
+  onResume?: (gameId: string, tableId: string) => void;
+  onZu: () => void;
+}): React.JSX.Element {
+  const arten = useSpielarten(gameId);
+  const [startet, setStartet] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const ichFuehre = gruppe.fuehrt === gruppe.ich;
+  const n = gruppe.mitglieder.length;
+  const fuehrer = gruppe.mitglieder.find((m) => m.id === gruppe.fuehrt)?.name ?? '';
+
+  const los = async (): Promise<void> => {
+    setStartet(true);
+    setFehler(null);
+    try {
+      const art = arten.gewaehlt;
+      const sicht = await gruppeApi.start(gameId, art?.id ?? null, art?.config);
+      if (sicht.tisch && sicht.tisch.teilnehmer.includes(sicht.ich)) onResume?.(sicht.tisch.gameId, sicht.tisch.id);
+      onZu();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      setFehler(code === 'gruppeZuGross' ? `${name} hat nicht genug Plätze für ${n}` : 'Der Tisch ließ sich nicht öffnen');
+    } finally {
+      setStartet(false);
+    }
+  };
+
+  return (
+    <Unterblatt titel={name} unter={ichFuehre ? `Eure Gruppe: ${n} Spieler` : `${fuehrer} führt die Gruppe`} onZu={onZu}>
+      <span className="sg-spielblatt-bild" style={{ backgroundImage: `url(${modusBild(gameId)})` }} />
+      {arten.spielarten && arten.spielarten.length > 1 && (
+        <div className="sg-chips sg-spielblatt-arten" role="radiogroup" aria-label="Spielart">
+          {arten.spielarten.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={arten.gewaehlt?.id === a.id}
+              data-an={arten.gewaehlt?.id === a.id || undefined}
+              onClick={() => arten.waehle(a.id)}
+            >
+              {spielartName(gameId, a.id)}
+            </button>
+          ))}
+        </div>
+      )}
+      {fehler && <p className="sg-leise sg-hinweis">{fehler}</p>}
+      <div className="sg-spielblatt-knoepfe">
+        {ichFuehre ? (
+          <button type="button" className="sg-spielen" data-fuehrt="" onClick={() => void los()} disabled={startet}>
+            <img src="/hub/start-einstiege/play.webp" alt="" />
+            <span>
+              <strong>Mit Gruppe spielen</strong>
+              <small>{n} Spieler · freie Plätze spielen Bots</small>
+            </span>
+          </button>
+        ) : (
+          <p className="sg-leise sg-hinweis">Starten kann nur {fuehrer}. Sag ihr oder ihm, was ihr spielen wollt.</p>
+        )}
+        <button type="button" className="sg-holz sg-breit" onClick={onEinstieg}>
+          Allein · alle Optionen
+        </button>
+      </div>
+    </Unterblatt>
+  );
+}
