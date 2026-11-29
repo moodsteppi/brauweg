@@ -193,6 +193,7 @@ export default {
   'error.nichtFuehrend': 'Only the party leader can do that.',
   'error.selbst': "You can't invite yourself.",
   'error.startLaeuft': 'The game is already starting.',
+  'error.sucheLaeuft': 'The party is already searching for a game.',
   'error.itemNotOwned': "You don't own this yet.",
   'error.itemWrongSlot': 'This goes in a different slot.',
   'error.packUnknown': "This offer doesn't exist.",
