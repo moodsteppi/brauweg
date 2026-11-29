@@ -39,6 +39,8 @@ import type {
 import { regelBild } from '../regelbilder';
 import { useCountdown } from '../useTable';
 import { serverAdresse } from '../laufzeit';
+import { KtRaum, KtTreppchen, type KtSpiel } from '../kartentisch/Kartentisch';
+import type { Figur } from '../startseite/lobby';
 
 export const TURN_SECONDS = 60;
 
@@ -703,12 +705,18 @@ export function PartyEnd({
   nameOf,
   spielerName,
   onLeave,
+  kt,
 }: {
   view: ViewMessage<BaseGameView>;
   party: PartyMessage | null;
   nameOf: (seat: number) => string;
   spielerName: (text: string, accountId: string | null | undefined) => React.JSX.Element;
   onLeave: () => void;
+  /**
+   * Neuer Kartentisch: Das Ende spielt in der Stube des Spiels, und die drei
+   * Besten stehen als Pinguin auf dem Treppchen (kartentisch/Kartentisch.tsx).
+   */
+  kt?: { spiel: KtSpiel; figuren: ReadonlyMap<number, Figur> };
 }): React.JSX.Element {
   const standings = [...(party?.standings ?? [])].sort((a, b) => a.place - b.place);
 
@@ -723,8 +731,18 @@ export function PartyEnd({
     party?.seats.find((s) => s.seat === seat)?.accountId;
 
   return (
-    <div className="doko doko--end">
-      <img className="doko-bg" src="/hub/bg-abschluss.webp" alt="" draggable={false} />
+    <div className={`doko doko--end${kt ? ` kt kt--${kt.spiel}` : ''}`}>
+      {kt ? <KtRaum spiel={kt.spiel} /> : <img className="doko-bg" src="/hub/bg-abschluss.webp" alt="" draggable={false} />}
+      {kt && (
+        <KtTreppchen
+          plaetze={standings.slice(0, 3).map((s) => ({
+            seat: s.seat,
+            place: s.place,
+            figur: kt.figuren.get(s.seat) ?? 'basis',
+            name: nameOf(s.seat),
+          }))}
+        />
+      )}
       <div className="doko-end-card">
         <h1>{t('tisch.ende.titel')}</h1>
         <p className="muted">{tf('tisch.ende.runden', { runden: view.view.totalRounds })}</p>

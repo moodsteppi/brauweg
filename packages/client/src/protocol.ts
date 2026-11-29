@@ -598,6 +598,12 @@ export interface SeatInfo {
    * schicken das Feld nicht, deshalb optional wie `farbe`.
    */
   gast?: boolean;
+  /**
+   * Getragener Skin (`skin-<figur>`, siehe `spind/skin.ts`) oder null — damit
+   * der Kartentisch jeden als seinen Pinguin zeigt. Aeltere Server schicken
+   * das Feld nicht; dann sitzt dort der Start-Pinguin.
+   */
+  skin?: string | null;
 }
 
 /** Spielstärke der Bots eines Tisches. Spiegelbild von game-api BotLevel. */
