@@ -544,3 +544,267 @@ zerlaufene Formen, falsche Farbe? Ein misslungenes Teil einmal mit anderem
 Startwert versuchen (`werk/<name>/form.obj` löschen, dann
 `teil.sh <name> --seed 7` mit den Schaltern aus `teile.txt`), sonst das
 Konzept klarer nachbestellen. Zum Schluss die Tabelle in 8.3 fortschreiben.
+
+## 9. Kurse Piratenbucht und Eisberg
+
+**Stand 29.11.2026:** Kacheln, Panoramen, Titelbild, Kursbilder und alle
+Konzeptbilder beider Kurse sind erzeugt und geprüft. Die 3D-Modelle aus den
+Konzeptbildern sind **nicht** Teil dieser Lieferung (Grafikkarte, Abschnitt
+8.5). Ziel in Farbe und Stimmung sind die abgenommenen Zielbilder
+`art/golf-neu/zielbild/zielbild-piratenbucht.png` (goldene Stunde) und
+`zielbild-eisberg.png` (klarer Polartag).
+
+Erzeugt mit `codex exec` (ChatGPT-Bildmodell, läuft in der Cloud), je Bild
+34–82 s, streng nacheinander (ein Lauf zur Zeit, weil am Rechner gespielt wurde; nur die zwei Nachbestellungen am Schluss liefen gleichzeitig);
+aufbereitet mit `sharp`. **Keine Arbeit auf der Grafikkarte.** Die Namen in
+den Abschnitten 3.1 bis 3.3 (`strandrasen`, `gletschereis`, `steg`,
+`schneemauer`, flache Deko-Bilder) gelten für diese beiden Kurse nicht mehr:
+Jeder Kurs hat einen eigenen Ordner mit denselben Dateinamen.
+
+### 9.1 Kacheln
+
+Ablage `public/golf/neu/<kurs>/<name>.webp`, 1024 × 1024, kein Alpha, Grenze
+220 kB, Draufsicht bzw. Ansicht von vorn, gleichmäßig beleuchtet. Gemessen an
+den ausgelieferten WebP-Dateien (`kurse/werkzeug/pruefen.mjs`); Größe in kB
+zu 1024 Byte, in Klammern die Bytes. Naht und Gefälle wie in Abschnitt 7.1.
+„roh“ = Naht des Rohbilds vor dem Heilen.
+
+**Piratenbucht** (`public/golf/neu/piratenbucht/`):
+
+| Datei | Inhalt | Größe | Naht x / y | Gefälle | Mittelfarbe RGB | geheilt (roh) | WebP |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bahn.webp` | Minigolfrasen, gelbgrüner als der Burgrasen, Mähstreifen | 211,1 kB (216 146) | 1,11 / 1,25 | 0,3 | 90, 145, 30 | x und y (2,71 / 2,79) | q74 |
+| `umland.webp` | heller Strandsand, Rippeln, vereinzelt Muscheln | 190,8 kB (195 356) | 1,49 / 1,08 | 0,2 | 243, 222, 194 | – (kam nahtlos) | q85 |
+| `platz.webp` | Stegplanken von oben, 8 Planken, Nagelköpfe | 196,1 kB (200 766) | 1,68 / 1,36 | 0,4 | 156, 110, 68 | x (4,85), gerollt | q90, `drawing` |
+| `bande.webp` | dunkles Bohlenholz, 4 Bohlen | 209,0 kB (213 974) | 1,87 / 1,21 | 0,3 | 68, 38, 20 | x (3,89), gerollt | q97 |
+| `mauer.webp` | Schiffsplanken, Pechfugen, Eisennieten, 6 Lagen | 191,6 kB (196 234) | 1,76 / 0,83 | 0,5 | 90, 46, 24 | x und y (3,35 / 2,32), gerollt | q90, `drawing` |
+| `sand.webp` | Bunkersand, dunkler und gröber als `umland`, Harkrillen | 208,5 kB (213 484) | 1,83 / 1,65 | 0,3 | 207, 163, 100 | – (1,70 / 1,62) | q80 |
+| `wasser.webp` | türkises Lagunenwasser mit Kaustik | 184,3 kB (188 728) | 1,59 / 1,45 | 1,0 | 20, 213, 171 | x und y (2,56 / 2,36) | q85 |
+
+**Eisberg** (`public/golf/neu/eisberg/`):
+
+| Datei | Inhalt | Größe | Naht x / y | Gefälle | Mittelfarbe RGB | geheilt (roh) | WebP |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bahn.webp` | festgefahrener matter Schnee, Türkisweiß, feine Kufenspuren | 197,1 kB (201 804) | 1,47 / 1,30 | 0,1 | 185, 229, 233 | x (1,73) | q82 |
+| `umland.webp` | Pulverschnee, kleine Wehen, Glitzer | 163,5 kB (167 468) | 1,93 / 1,57 | 0,4 | 227, 239, 249 | – (1,46 / 1,37) | q92, `drawing` |
+| `platz.webp` | rundliche Platten aus Schnee und Eis, Fugen | 127,2 kB (130 256) | 1,52 / 1,21 | 1,5 | 186, 210, 227 | x und y (1,94 / 2,25), schmal | q85 |
+| `bande.webp` | blaue Eisblöcke, 4 Lagen × 4 Blöcke | 198,2 kB (202 992) | 1,36 / 1,32 | 1,3 | 100, 195, 241 | y (3,48), gerollt | q85 |
+| `mauer.webp` | große helle Eisquader, 4 Lagen × 2 Quader | 90,6 kB (92 772) | 1,91 / 1,72 | 0,7 | 192, 230, 247 | – (1,54 / 1,10), gerollt | q90, `drawing` |
+| `sand.webp` | tiefer Neuschnee, fast weiß (der „Bunker“) | 188,1 kB (192 618) | 1,73 / 1,41 | 0,1 | 245, 248, 253 | x und y (2,61 / 2,16), fester Versatz | q99 |
+| `wasser.webp` | dunkles Polarmeer, kleine Eisschollen | 118,0 kB (120 816) | 1,65 / 1,68 | 0,3 | 3, 71, 100 | x und y (2,20 / 2,13) | q85 |
+| `eis.webp` | blankes dunkles Spiegeleis mit Rissen (rutschige Zone) | 209,2 kB (214 170) | 1,56 / 1,23 | 0,9 | 20, 128, 169 | – (kam nahtlos) | q85 |
+
+Alle 15: Naht unter 2, Gefälle unter 2, unter 220 kB. Alle WebP mit
+`effort` 6; q85 ist die Qualität des Profils `szene`.
+
+**Was auf den Kacheln ist (für den Einbau)** — Fugenlagen an der fertigen
+WebP gemessen (`kurse/werkzeug/fugen.mjs`):
+
+- **Piratenbucht `bahn`**: gemalte Büschel wie der Burgrasen; die
+  Mähstreifen sind wieder aufgerechnet, zwei Paare je Kachel, Grenzen bei
+  x = 128, 384, 640, 896.
+- **Piratenbucht `platz`**: 8 Planken zu 128 px, waagerecht, Fugen bei
+  y ≈ 62 + 128·k; je Planke 4 Nagelpaare im Abstand von 256 px.
+- **Piratenbucht `bande`**: 4 Bohlen zu 256 px, Fugen bei y ≈ 129 + 256·k.
+- **Piratenbucht `mauer`**: 6 Lagen zu rund 171 px, schwarze Pechfugen bei
+  y ≈ 97, 270, 447, 610, 775, 940; je Lage 8 Nieten im Abstand von 128 px.
+- **Eisberg `bande`**: 4 Lagen zu 256 px im Läuferverband, 4 Blöcke je
+  Lage, Frostfugen bei y ≈ 123 + 256·k.
+- **Eisberg `mauer`**: 4 Lagen zu 256 px, 2 Quader (512 px) je Lage,
+  Frostfugen bei y ≈ 126 + 256·k.
+- **Abheben voneinander** (Grauwert aus der Mittelfarbe): Eisberg `bahn`
+  216 gegen `eis` 106 und `sand` 249; Piratenbucht `umland` 220 gegen `sand`
+  157.
+
+**Was beim Aufbereiten aufgefallen ist:**
+
+- **Der erste Piraten-Rasen ist verworfen** (`roh/kachel-bahn-v1.png`):
+  pixelfeines Rauschen in grellem Limettengrün (82/153/10), selbst mit q60
+  noch 230 kB — derselbe Fehler wie beim ersten Burgrasen. Die zweite
+  Bestellung verlangt „dieselbe Kachel wie die Vorlage, nur wärmer“ und kam
+  als gemalte Büschel; Sättigung × 0,92.
+- **Stilvorlage ist jetzt das passende Burghof-Rohbild** (`roh/1024/…`)
+  statt der Tavernenszene. Farben stehen als Hex-Werte im Prompt. Bis auf
+  den Rasen saß damit jede Kachel im ersten Anlauf.
+- **Eine Mittellinie im Rohbild** hatte der Eisberg-Neuschnee (wie der
+  Burgrasen in Abschnitt 7): Der sture Halbversatz holt sie an die Kante
+  (Naht 1,60 nach dem Heilen). Mit festem Versatz neben der Mitte
+  (`"versatz": [37, 41]`) sind es 1,05 / 0,98.
+- **Sehr glatte Kacheln brauchen hohe WebP-Qualität**, weil der Nachbarabstand
+  im Inneren winzig ist und jeder Kantenfehler des Encoders schwer wiegt:
+  Neuschnee q85 3,24 → q95 2,04 → q99 1,73; Piraten-Bande q95 1,95 → q97
+  1,87. `preset: drawing` half beim Burghof-Holz, hier schadet es bei der
+  Bande (q95: 2,18 mit, 1,95 ohne).
+- **Eisberg `platz`**: Die breite Überblendung legte in der Heilzone zwei
+  Plattenmuster übereinander (doppelte Fugen). Jetzt schmal und linear
+  (2,5 % je Seite). Am Punkt, an dem vier Kacheln zusammenstoßen, ist bei
+  genauem Hinsehen noch ein blasses Kreuz zu ahnen; fällt es in der Bühne
+  auf, ist das der erste Kandidat für eine Nachbestellung.
+- **„Gerollt“** legt die Kachelkante selbsttätig mitten in die breiteste
+  fugenfreie Strecke (`"rollen": "auto"`), statt wie beim Burghof von Hand.
+- Piratenbucht `platz` ist warmes, sauberes Holz und eher frisch als
+  verwittert; `wasser` geht deutlich ins Grüne (20/213/171). Beides nur am
+  Bild beurteilt, nicht in der Bühne.
+
+### 9.2 Panorama
+
+Je Kurs vier Tafeln (1774 × 887, 2:1) im Aufbau der Burghof-Tafeln: unten
+rund 12 % eine durchgehende Reihe naher Dinge, Horizont auf halber Höhe,
+ruhige Ränder. Tafel A entstand aus Zielbild (Welt, Farben) plus
+Burghof-Tafel A (Aufbau), B bis D aus Zielbild plus der neuen Tafel A.
+Zusammengesetzt mit dem unveränderten `panorama/streifen.mjs`.
+
+| Datei | Maß | Größe | Inhalt |
+| --- | --- | --- | --- |
+| `piratenbucht/panorama-1.webp` | 3378 × 639 | 227,1 kB (232 564) | A: Sonne mit Sonnenweg, Segelschiff, Felseninseln ~ B: Leuchtturm auf Felseninsel mit Bogen |
+| `piratenbucht/panorama-2.webp` | 3378 × 639 | 289,6 kB (296 600) | C: Palmenstrand mit Booten und Steg ~ D: Fischerdorf auf Stelzen |
+| `eisberg/panorama-1.webp` | 3378 × 639 | 255,9 kB (262 018) | A: Eisberge mit Bogen ~ B: Igludorf |
+| `eisberg/panorama-2.webp` | 3378 × 639 | 244,1 kB (249 938) | C: Tannenhang mit Eisfall und Blockhütte ~ D: Forschungsschiff im Eis |
+
+Untere Reihe: Palmenkronen und Hibiskus (Piratenbucht), verschneite
+Tannenspitzen (Eisberg). Himmel Piratenbucht orange-rosa-violett, Eisberg
+blau mit Wolken und einem blassen Polarlichtband knapp über den Bergen.
+
+- **Der Meereshorizont ist eine gerade Linie**, anders als die Hügel des
+  Burghofs; ein Höhenversatz zwischen den Tafeln wäre in der Überblendung
+  sofort zu sehen. Gemessen (`kurse/werkzeug/pano-vorbereiten.mjs`): Zeile
+  450–451 in allen vier Piraten-Tafeln, 454–455 in allen vier
+  Eisberg-Tafeln. Verschoben werden musste nichts; das Skript kann es.
+- In der Überblendung liegen in der unteren Reihe zwei Palmwedel bzw.
+  Tannen blass übereinander. Die Reihe verschwindet hinter der Kulisse.
+- **Der Burghof-Schnitt gilt unverändert:** `streifen.mjs` nimmt oben 20 %
+  und unten 8 % weg. Der Horizont liegt im Streifen bei rund 43 % von oben.
+
+### 9.3 Konzeptbilder für die 3D-Modelle
+
+Nur im Archiv: `art/golf-neu/kurse/<kurs>/konzept/<name>.png`, geputzt
+(`kurse/werkzeug/putzen.mjs`: Alpha ab 250 voll, unter 24 leer, lose Flecken
+weg — dieselbe Regel wie `modelle/putzen.py`, das hier mangels `scipy` nicht
+läuft). Alle 30: echtes Alpha, vier Ecken Alpha 0, eine Insel, keine Schrift.
+Auf Rot angesehen: `kurse/<kurs>/vorschau/_konzepte-1.png` und `-2.png`.
+Maß 1254 × 1254, wo nichts anderes steht.
+
+Gegenüber dem Burghof verlangt der Kopf der Bildzeile ausdrücklich einen
+geschlossenen Körper ohne Durchblick und ohne dünne freistehende Stangen,
+Seile oder Netze (Lehre aus dem ersten Marktstand).
+
+| Kurs | Teil | Was | Güte am Bild |
+| --- | --- | --- | --- |
+| Piratenbucht | `schiffswrack` | Blickfang: schiefer Rumpf, gebrochener Mast, Segel als dicke Lappen an kurzer Rah, Rumpf geschlossen | gut (zweite Fassung) |
+| | `felswand` | Kulissenwand, rund 1,9 : 1, Farn und Hibiskus | gut |
+| | `poller` | steht in der Bahn: dicker Pfahl, Tauwicklung, runde Messinglaterne, drehsymmetrisch (1247 × 1261) | gut |
+| | `plankenwand` | Bahn-Modul 2 : 1 : 1, drei Planken, Eisenbänder | gut |
+| | `palme` | gedrungen, Krone eine Masse, Kokosnüsse | gut |
+| | `strandhuette` | Treibholz, Palmblattdach, Tür bündig, Bullauge, Rettungsring | gut |
+| | `ruderboot` | Ruder liegen innen | gut |
+| | `schatztruhe` | offen, Goldberg, Deckel fest am Rücken | gut |
+| | `faesser` | drei Fässer, Tau | gut |
+| | `kisten` | drei Kisten, verschnürt | gut |
+| | `anker` | Anker flach am Fels, Kette aufliegend | gut |
+| | `steuerrad` | Rad auf Fasssockel, Speichenfelder als dunkle Scheibe | gut |
+| | `fischernetz` | Netzhaufen mit Bojen, Fischen, Korb | gut |
+| | `laterne` | Laterne sitzt auf dem Pfosten | gut |
+| | `wegweiser` | zwei leere Pfeilbretter, geschnitzter Totenkopf | gut |
+| | `zuschauer` | rotes Kopftuch mit Punkten, Augenklappe; streng von vorn, A-Haltung | gut |
+| Eisberg | `eistor` | Blickfang: Bogen aus Eisblöcken, Schneeflocke, Durchgang als geschlossene dunkelblaue Nische | gut |
+| | `eiswand` | Kulissenwand, rund 2,9 : 1 (1983 × 793) | gut, sehr flach |
+| | `igluturm` | steht in der Bahn: rund, Tür bündig, ein Fenster | gut |
+| | `eismauer` | Bahn-Modul 2 : 1 : 1, zwei Lagen, Schneehaube | gut |
+| | `iglu` | Tür, Schornstein, Fenster | gut |
+| | `tanne` | drei Stufen, eine Masse | gut |
+| | `schneemann` | Pinguinform mit Flossen und Füßen, Mütze, Schal | brauchbar (zweite Fassung) |
+| | `schlitten` | Kufen als volle Bretter, drei Pakete, Decke | gut |
+| | `angelloch` | Eisscheibe mit Loch, Hocker, Angel, Eimer | gut |
+| | `fischgestell` | Plankenwand statt offenem Gestell, fünf Fische | gut |
+| | `eiskristall` | sechs dicke Kristalle | gut |
+| | `schneehaufen` | Haufen mit roter Schaufel | gut |
+| | `laterne` | auf dem Pfosten, Schneehaube, Eiszapfen (1089 × 1444) | gut |
+| | `zuschauer` | rot-weiße Bommelmütze, grüner Schal; streng von vorn, A-Haltung | gut |
+
+„Gut“ heißt: am Bild geprüft (kompakt, passt zum Zielbild, keine Schrift,
+Alpha sauber). **Ob das Bild-zu-3D gelingt, ist nicht erprobt.**
+
+- **Zwei Teile sind einmal neu bestellt**, die ersten Fassungen liegen als
+  `-v1.png` daneben: Das erste `schiffswrack` war ein sauberes Spielzeugboot
+  mit einem Lappen an Deck (kompakter, aber kein Wrack — Rückfall, falls die
+  Segellappen der zweiten Fassung im Modell zusammenfallen). Der erste
+  `schneemann` war ein gewöhnlicher Schneemann ohne Pinguinform.
+- **Abweichungen vom Zielbild, mit Absicht:** Laternen sitzen auf dem
+  Pfosten statt an einem Arm zu hängen, das Fischgestell hat eine
+  geschlossene Rückwand, das Wrack hat weder Takelage noch Mastkorb. Alles
+  Dünne und Freihängende fällt beim Bild-zu-3D zusammen.
+- **Zuschauer** stehen streng von vorn in A-Haltung (Flossen 45° ab), anders
+  als der Burghof-Zuschauer. Für `faerben.py` gilt `--rueckseite triposr`.
+- Flache Mulden (Bootsinneres, Wasserloch im `angelloch`) können im Modell
+  zulaufen.
+
+### 9.4 Titelbild und Kursbilder
+
+| Datei unter `public/golf/neu/` | Maß | Größe | Alpha | Inhalt |
+| --- | --- | --- | --- | --- |
+| `titel.webp` | 900 × 1200 | 133,5 kB (136 726), q74 | nein | Golf-Pinguin mit weinroter Mütze und Weste beim Schlag, gelber Ball, Loch mit Fahne; links Burghof, Mitte Piratenbucht im Abendlicht, rechts Eisberg mit Polarlicht. Keine Schrift |
+| `kurs-burghof.webp` | 256 × 256 | 17,1 kB (17 482) | ja, Ecken 0 | Turm mit rotem Dach und blauem Wimpel, Rasenstück mit Loch, Fahne, Ball |
+| `kurs-piratenbucht.webp` | 256 × 256 | 25,9 kB (26 502) | ja, Ecken 0 | Wrack, Palme, Truhe auf Sandinsel mit Wasserrand, Rasenstück mit Loch |
+| `kurs-eisberg.webp` | 256 × 256 | 22,5 kB (23 056) | ja, Ecken 0 | Eistor, Iglu, Tanne auf Eisscholle, Eisbahn mit Loch |
+
+- **Die Kursbilder weichen von Abschnitt 3.5 ab:** nicht 704 × 1024 ohne
+  Alpha, sondern freigestellt, 256², im Format der Spielart-Bilder unter
+  `public/hub/spielarten/` (q90, `alphaQuality` 100 wie `wappen`). So werden
+  sie in den Kurskarten des gemeinsamen Spieleinstiegs gebraucht. Das Motiv
+  ist auf seine Hülle zugeschnitten und mit 4 % Rand eingepasst.
+- **Titelbild:** Vorlagen waren `modelle/konzept/golf-pinguin.png` und die
+  drei Zielbilder nebeneinander. Das obere Viertel ist Himmel (Blau über
+  Orange-Rosa zu Türkis mit Polarlicht), aber nicht leer: links ragen Wolke
+  und Wimpel hinein. Der Pinguin steht frontal statt in der Dreiviertelansicht.
+- Originale: `kurse/gemeinsam/roh/` (Titel 1086 × 1448, Kursbilder
+  1254 × 1254), aufbereitete PNGs daneben in `kurse/gemeinsam/`.
+
+### 9.5 Archiv und Ablauf
+
+Alles unter `packages/client/art/golf-neu/kurse/` (gitignored, noch nicht
+nach `brauweg-art` übertragen). Die Burghof-Skripte sind unverändert; die
+Kurs-Werkzeuge sind parametrisierte Abkömmlinge und nutzen
+`werkzeug-1024/messen.mjs` (dieselbe Nahtmessung) und `panorama/streifen.mjs`.
+
+| | wo |
+| --- | --- |
+| Rohbilder von codex, auch die verworfenen (`-v1`) | `<kurs>/roh/`, `gemeinsam/roh/` |
+| Prompts (aus den Generatoren gebaut) und codex-Protokolle | `<kurs>/prompts/`, `<kurs>/logs/` |
+| aufbereitete Kachel-PNGs, Quelle der WebP | `<kurs>/kacheln/` |
+| Heilplan je Kachel (Band, Art, Rollen, eigene WebP-Stufe) | `<kurs>/kacheln.json` |
+| 2 × 2-Vorschau und 1:1-Nahtausschnitt je Kachel, Konzeptbögen auf Rot | `<kurs>/vorschau/` |
+| die vier aufbereiteten Panorama-Tafeln | `<kurs>/panorama/pano-a.png` … `-d.png` |
+| Konzeptbilder (geputzt) | `<kurs>/konzept/` |
+| Liste der fertigen Konzepte für die Modell-Erzeugung | `KONZEPTE-FERTIG.txt` |
+| Auftragslisten der codex-Läufe | `reihe-*.txt` |
+| Werkzeuge | `werkzeug/` |
+
+```bash
+cd packages/client/art/golf-neu/kurse          # Git Bash
+node werkzeug/kachel-prompts.mjs .             # Kachel-Prompts schreiben
+node werkzeug/weitere-prompts.mjs .            # Titel, Kursbilder, Panorama, Konzepte
+node werkzeug/titel-kursbilder.mjs vorlagen . ../../..
+bash werkzeug/reihe.sh reihe-1-kacheln.txt     # codex, streng nacheinander
+node werkzeug/kacheln.mjs piratenbucht ../../../public/golf/neu/piratenbucht
+node werkzeug/titel-kursbilder.mjs wandeln . ../../../public/golf/neu
+node werkzeug/pano-vorbereiten.mjs piratenbucht
+node ../panorama/streifen.mjs piratenbucht/panorama ../../../public/golf/neu/piratenbucht
+node werkzeug/putzen.mjs piratenbucht/roh piratenbucht/konzept konzept-
+node werkzeug/pruefen.mjs ../../../public/golf/neu
+```
+
+`reihe.sh` überspringt, was unter `roh/` schon liegt; für einen neuen Versuch
+das alte Rohbild in `-v1` umbenennen. `kacheln.mjs` wandelt selbst (Leiter
+ab q85: abwärts, wenn die Datei zu groß ist, aufwärts, wenn die Naht reißt)
+und ersetzt für diese Kurse `wandeln.mjs`, `wandeln-eigen.mjs` und
+`pruefen-1024.mjs`.
+
+**Offen für die Abnahme:**
+
+1. Alle Kacheln sind nur als Bild und als 2 × 2-Vorschau angesehen, **nicht
+   in der Bühne**. Erste Kandidaten für einen anderen Ton: Piratenbucht
+   `wasser` (sehr grün) und `platz` (wenig verwittert), Eisberg `bande`
+   (sehr sattes Blau).
+2. Die Panoramen sind als Streifen und an der Stoßstelle angesehen, nicht
+   auf dem Halbzylinder im Spiel.
+3. Aus den Konzeptbildern sind noch keine Modelle gebaut.
