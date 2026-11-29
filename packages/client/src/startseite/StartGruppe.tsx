@@ -121,11 +121,16 @@ export function StartGruppe({
   const [einladung, setEinladung] = useState<Freund | null>(null);
   const [golfOffen, setGolfOffen] = useState(false);
   const zaehler = useRef(0);
-  const uhren = useRef<number[]>([]);
+  const uhren = useRef(new Set<number>());
 
   useEffect(() => () => uhren.current.forEach((u) => window.clearTimeout(u)), []);
+  // Nur offene Uhren merken: Jede abgelaufene nimmt sich selbst wieder heraus.
   const spaeter = useCallback((ms: number, f: () => void) => {
-    uhren.current.push(window.setTimeout(f, ms));
+    const id = window.setTimeout(() => {
+      uhren.current.delete(id);
+      f();
+    }, ms);
+    uhren.current.add(id);
   }, []);
 
   const melde = useCallback(
@@ -170,7 +175,20 @@ export function StartGruppe({
 
   // Emotes der anderen: jede neue Nummer einmal abspielen. Beim ersten Stand nur merken.
   const gesehen = useRef<Record<string, number> | null>(null);
-  const tischGesehen = useRef<number | null>(null);
+  /** Tische, zu denen schon gegangen wurde (oder die beim ersten Stand schon liefen). */
+  const tischeGesehen = useRef<Set<string> | null>(null);
+  const gruppeGesehen = useRef<string | null>(null);
+  const zumTisch = useCallback(
+    (t: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
+      const set = tischeGesehen.current ?? new Set<string>();
+      tischeGesehen.current = set;
+      if (set.has(t.id)) return;
+      set.add(t.id);
+      // Wer beim Start keinen Sitz bekam (später beigetreten, Beitritt fehlgeschlagen), bleibt hier.
+      if (t.teilnehmer.includes(ich)) onResume?.(t.gameId, t.id);
+    },
+    [onResume],
+  );
   useEffect(() => {
     if (!istEcht) return;
     const erstes = gesehen.current === null;
@@ -182,14 +200,16 @@ export function StartGruppe({
       if (!erstes && m.id !== ichId && m.emote && nr > (alt[m.id] ?? 0)) spiele(m.id, m.emote.art);
     }
     gesehen.current = neu;
-    // Ein neuer Gruppentisch: alle gehen hin — auch wer ihn nicht gestartet hat.
+    // Ein neuer Gruppentisch: alle Teilnehmer gehen hin — auch wer ihn nicht gestartet hat.
+    // Was beim ersten Stand (oder nach einem Gruppenwechsel) schon lief, ist alt.
     const t = g?.tisch ?? null;
-    if (tischGesehen.current === null) tischGesehen.current = t?.nr ?? 0;
-    else if (t && t.nr > tischGesehen.current) {
-      tischGesehen.current = t.nr;
-      onResume?.(t.gameId, t.id);
-    }
-  }, [istEcht, g, ichId, spiele, onResume]);
+    const neueGruppe = (g?.id ?? null) !== gruppeGesehen.current;
+    gruppeGesehen.current = g?.id ?? null;
+    if (tischeGesehen.current === null || neueGruppe) {
+      tischeGesehen.current = new Set(t ? [t.id] : []);
+      if (neueGruppe) setEingeladen(new Set());
+    } else if (t) zumTisch(t, ichId);
+  }, [istEcht, g, ichId, spiele, zumTisch]);
 
   // Einladungslink: einmal nach dem ersten echten Stand beitreten.
   const linkGeprueft = useRef(false);
@@ -244,7 +264,14 @@ export function StartGruppe({
             echt.setze(a);
             melde(`${f.name} ist eingeladen`);
           })
-          .catch(() => melde(`${f.name} konnte nicht eingeladen werden`));
+          .catch(() => {
+            setEingeladen((alt) => {
+              const neu = new Set(alt);
+              neu.delete(f.id);
+              return neu;
+            });
+            melde(`${f.name} konnte nicht eingeladen werden`);
+          });
         return;
       }
       const ms = BEITRITT_MS[0] + Math.random() * (BEITRITT_MS[1] - BEITRITT_MS[0]);
@@ -279,8 +306,8 @@ export function StartGruppe({
   const ichBereit = mitglieder.find((m) => m.ich)?.bereit ?? false;
   const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? 'Die Gruppe';
   const allein = mitglieder.length === 1;
-  // Wer nicht führt, sieht den Modus, den die Gruppe gewählt hat.
-  const sichtModus = istEcht && g && !ichFuehre ? { spiel: g.modus.spiel, art: g.modus.art ?? undefined } : modus;
+  // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
+  const sichtModus = istEcht && g ? { spiel: g.modus.spiel, art: g.modus.art ?? undefined } : modus;
   const gewaehlt = MODI.find((m) => m.spiel === sichtModus.spiel) ?? MODI[0]!;
   const passt = passtZu(gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
@@ -293,12 +320,9 @@ export function StartGruppe({
         const arten = await spielartenApi.liste(spiel).catch(() => null);
         config = arten?.spielarten?.find((x: { id: string }) => x.id === art)?.config;
       }
-      await gruppeApi.modus(spiel, art, config);
-      const sicht = await gruppeApi.start();
-      if (sicht.tisch) {
-        tischGesehen.current = sicht.tisch.nr;
-        onResume?.(sicht.tisch.gameId, sicht.tisch.id);
-      }
+      // Wahl und Start in einem Aufruf: Kein früheres Modus-Update kann dazwischenfunken.
+      const sicht = await gruppeApi.start(spiel, art, config);
+      if (sicht.tisch) zumTisch(sicht.tisch, sicht.ich);
     } catch {
       melde('Der Tisch für die Gruppe ließ sich nicht öffnen');
     }
@@ -325,12 +349,12 @@ export function StartGruppe({
       setBlatt('modus');
       return;
     }
-    if (modus.spiel === 'golf') {
+    if (sichtModus.spiel === 'golf') {
       setGolfOffen(true);
       return;
     }
     if (istEcht && !allein) {
-      void starteGruppe(modus.spiel, null);
+      void starteGruppe(sichtModus.spiel, null);
       return;
     }
     if (!allein) melde(`Probe: Mit echter Gruppe säßen jetzt alle ${gruppe.length} am selben Tisch`);
@@ -393,10 +417,17 @@ export function StartGruppe({
           figur: m.figur,
           fuehrt: m.id === fuehrend,
         }))}
-        kurs={modus.art ?? 'burghof'}
-        onKurs={(art) => setModus({ spiel: 'golf', art })}
+        kurs={sichtModus.art ?? 'burghof'}
+        onKurs={(art) => {
+          setModus({ spiel: 'golf', art });
+          if (istEcht && g && ichFuehre)
+            void gruppeApi
+              .modus('golf', art)
+              .then(() => echt.neu())
+              .catch(() => undefined);
+        }}
         onZurueck={() => setGolfOffen(false)}
-        onLos={() => (istEcht && !allein ? void starteGruppe('golf', modus.art ?? 'burghof') : onPick('golf'))}
+        onLos={() => (istEcht && !allein ? void starteGruppe('golf', sichtModus.art ?? 'burghof') : onPick('golf'))}
       />
     );
   }
@@ -570,7 +601,11 @@ export function StartGruppe({
           onWahl={(m) => {
             setModus(m);
             setBlatt(null);
-            if (istEcht && g) void gruppeApi.modus(m.spiel, m.art ?? null).catch(() => undefined);
+            if (istEcht && g)
+              void gruppeApi
+                .modus(m.spiel, m.art ?? null)
+                .then(() => echt.neu())
+                .catch(() => undefined);
           }}
           onZu={() => setBlatt(null)}
         />
@@ -582,6 +617,20 @@ export function StartGruppe({
           voll={mitglieder.length >= GRUPPE_MAX}
           onLaden={lade}
           code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
+          onCode={async (eingabe) => {
+            if (!istEcht) {
+              melde('In der Probe gibt es keine echten Codes');
+              return;
+            }
+            try {
+              echt.setze(await gruppeApi.beitreten(eingabe));
+              setBlatt(null);
+              melde('Du bist in der Gruppe');
+            } catch (fehler) {
+              const status = (fehler as { status?: number }).status;
+              melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
+            }
+          }}
           onTeilen={async (nurCode) => {
             if (!istEcht) {
               melde(nurCode ? 'Code kopiert' : 'Einladungslink kopiert');
@@ -918,6 +967,7 @@ function EinladenBlatt({
   onLaden,
   code,
   onTeilen,
+  onCode,
   onZu,
 }: {
   freunde: readonly Freund[];
@@ -927,9 +977,12 @@ function EinladenBlatt({
   /** Code der Gruppe — `null`, solange es keine gibt (dann macht „Teilen“ eine auf). */
   code: string | null;
   onTeilen: (nurCode: boolean) => void;
+  /** Einen Code eingeben, den jemand anderes geteilt hat. */
+  onCode: (code: string) => void;
   onZu: () => void;
 }): React.JSX.Element {
   const [suche, setSuche] = useState('');
+  const [codeEingabe, setCodeEingabe] = useState('');
   const treffer = freunde.filter((f) => f.name.toLowerCase().includes(suche.trim().toLowerCase()));
   const online = treffer.filter((f) => f.status !== 'offline');
   const offline = treffer.filter((f) => f.status === 'offline');
@@ -956,6 +1009,25 @@ function EinladenBlatt({
             {code ? `Code ${code}` : 'Code zeigen'}
           </button>
         </div>
+        <form
+          className="sg-code-eingabe"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
+          }}
+        >
+          <input
+            className="sg-suche"
+            placeholder="Code von jemand anderem"
+            value={codeEingabe}
+            maxLength={8}
+            autoCapitalize="characters"
+            onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+          />
+          <button type="submit" className="sg-gold" disabled={codeEingabe.trim().length < 3}>
+            Beitreten
+          </button>
+        </form>
       </div>
       <input className="sg-suche" placeholder="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
       <h3 className="sg-trenner">Online</h3>
@@ -1065,13 +1137,18 @@ function FreundeSeite({
       setTreffer(null);
       return;
     }
+    let gilt = true;
     const uhr = window.setTimeout(() => {
       api
         .searchPlayers(q)
-        .then(setTreffer)
-        .catch(() => setTreffer([]));
+        // Eine Antwort zu einem alten Suchwort kommt nicht mehr an.
+        .then((t) => gilt && setTreffer(t))
+        .catch(() => gilt && setTreffer([]));
     }, 300);
-    return () => window.clearTimeout(uhr);
+    return () => {
+      gilt = false;
+      window.clearTimeout(uhr);
+    };
   }, [suche, echt]);
 
   const sortiert = [...freunde].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));

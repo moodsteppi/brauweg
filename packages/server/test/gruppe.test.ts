@@ -140,4 +140,30 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
 
   const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
   assert.equal(beiBert.gruppe?.tisch?.id, sicht.tisch!.id, 'Bert sieht denselben Tisch und geht hin');
+  assert.deepEqual([...beiBert.gruppe!.tisch!.teilnehmer].sort(), [a.anna.id, a.bert.id].sort());
+
+  // Wer am Gruppentisch sitzt, fällt nicht aus der Gruppe, auch wenn die Startseite lange nicht fragt.
+  a.spule(ABGANG_MS * 3);
+  const spaeter = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(spaeter.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+});
+
+test('Start mit Modus im selben Aufruf; Einladung verfällt, wenn der Absender geht', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.cara);
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.cara.id}`);
+  // Anna geht — ihre Einladung an Cara gilt danach nicht mehr (der Absender ist weg).
+  const einladung = ((await a.rufe(a.cara, 'GET', '/api/gruppe')).json() as Abruf).einladungen[0]!;
+  await a.rufe(a.anna, 'POST', '/api/gruppe/verlassen');
+  assert.equal((await a.rufe(a.cara, 'POST', `/api/gruppe/einladung/${einladung.id}/annehmen`)).statusCode, 404);
+
+  // Neue Gruppe: Bert macht auf, Cara kommt per Code, Bert startet Skat in EINEM Aufruf.
+  const neu = (await a.rufe(a.bert, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${neu.code}`);
+  const start = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'skat' });
+  assert.equal(start.statusCode, 200, start.body);
+  assert.equal((start.json() as GruppenSicht).tisch?.gameId, 'skat');
 });

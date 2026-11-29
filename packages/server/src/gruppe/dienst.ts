@@ -13,11 +13,18 @@
  * **Abgefragt, nicht geschoben** — wie Suche und Bock-Lobby: Der Client fragt
  * im Takt nach (`abruf`), und dieses Nachfragen ist zugleich das
  * Lebenszeichen, aus dem „online“ entsteht. Wer `ABGANG_MS` lang nichts
- * gefragt hat, fällt still aus der Gruppe.
+ * gefragt hat, fällt still aus der Gruppe — AUSSER er sitzt gerade am Tisch,
+ * den die Gruppe gestartet hat (`SPIEL_SCHONFRIST_MS`): Am Tisch läuft die
+ * Startseite nicht, und die Gruppe soll nach der Partie noch da sein.
  *
  * **Wer kommt rein?** Freunde per Einladung; alle anderen per Link oder Code
  * (Robin: „nicht alle, mit denen ich spielen will, sind gleich Freunde“) —
  * das ersetzt den Tisch-Code der alten Startseite.
+ *
+ * Durchgesehen von codex (29.11.2026, 13 Befunde): ein Start zur Zeit je
+ * Gruppe mit festgeschriebener Besetzung, Tisch nur an die, die wirklich
+ * sitzen, Fristen vor jedem Nachschlagen, Einladungen nur, solange der
+ * Absender in der Gruppe ist und befreundet bleibt.
  */
 
 import { randomInt, randomUUID } from 'node:crypto';
@@ -37,6 +44,8 @@ export const GRUPPE_MAX = 8;
 export const ONLINE_MS = 15_000;
 /** Wer so lange nicht nachgefragt hat, fällt aus der Gruppe. */
 export const ABGANG_MS = 60_000;
+/** So lange bleibt in der Gruppe, wer am gemeinsam gestarteten Tisch sitzt. */
+export const SPIEL_SCHONFRIST_MS = 90 * 60_000;
 /** Eine Einladung verfällt nach dieser Zeit. */
 export const EINLADUNG_MS = 120_000;
 const CODE_LAENGE_GRUPPE = 5;
@@ -52,15 +61,26 @@ interface Mitglied {
   emote: { art: Emote; nr: number } | null;
 }
 
+interface Tisch {
+  readonly id: string;
+  readonly gameId: GameId;
+  readonly nr: number;
+  /** Wer dort wirklich einen Sitz hat — nur die schickt der Client hin. */
+  readonly teilnehmer: readonly string[];
+  readonly am: number;
+}
+
 interface Gruppe {
   readonly id: string;
   readonly code: string;
   fuehrt: string;
   mitglieder: Mitglied[];
   modus: { spiel: GameId; art: string | null; config: unknown };
-  /** Der zuletzt gestartete Tisch — die Clients der Mitglieder gehen von selbst hin. */
-  tisch: { id: string; gameId: GameId; nr: number } | null;
+  /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
+  tisch: Tisch | null;
   zaehler: number;
+  /** Ein Start läuft: ein zweiter (Doppeltipp, zweites Gerät) wird abgewiesen. */
+  startet: boolean;
 }
 
 interface Einladung {
@@ -85,14 +105,13 @@ export interface GruppenSicht {
     emote: { art: Emote; nr: number } | null;
   }[];
   readonly modus: { spiel: GameId; art: string | null };
-  readonly tisch: { id: string; gameId: GameId; nr: number } | null;
+  readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
 }
 
 export interface FreundStand {
   readonly id: string;
   readonly name: string;
   readonly online: boolean;
-  /** In einer Gruppe mit mehr als einem — dann ist „Beitreten“ statt „Einladen“ möglich (später). */
   readonly inGruppe: boolean;
   readonly gruppengroesse: number;
   readonly mitMir: boolean;
@@ -112,7 +131,6 @@ export class GruppenDienst {
   private readonly gruppen = new Map<string, Gruppe>();
   private readonly gruppeVon = new Map<string, string>();
   private readonly lebenszeichen = new Map<string, number>();
-  private readonly namen = new Map<string, string>();
   private einladungen: Einladung[] = [];
   private readonly jetzt: () => number;
 
@@ -126,7 +144,6 @@ export class GruppenDienst {
 
   /** Stand für die Startseite — zugleich Lebenszeichen. */
   async abruf(kontoId: string, name: string): Promise<Abruf> {
-    this.namen.set(kontoId, name);
     this.lebt(kontoId);
     this.aufraeumen();
     const gruppe = this.gruppeVonKonto(kontoId);
@@ -162,6 +179,7 @@ export class GruppenDienst {
     this.lebt(kontoId);
     if (anKonto === kontoId) throw badRequest('selbst');
     if ((await relationshipBetween(this.db, kontoId, anKonto)) !== 'friends') throw forbidden('keinFreund');
+    this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.mitglieder.length >= GRUPPE_MAX) throw conflict('gruppeVoll');
     if (gruppe.mitglieder.some((m) => m.kontoId === anKonto)) return this.abruf(kontoId, name);
@@ -174,17 +192,28 @@ export class GruppenDienst {
   /** Den Code der eigenen Gruppe (für Link und Code) — macht sie bei Bedarf auf. */
   code(kontoId: string, name: string): { code: string } {
     this.lebt(kontoId);
+    this.aufraeumen();
     return { code: this.eigeneOderNeue(kontoId, name).code };
   }
 
   async annehmen(kontoId: string, name: string, einladungId: string): Promise<Abruf> {
     this.lebt(kontoId);
+    this.aufraeumen();
     const e = this.einladungen.find((x) => x.id === einladungId && x.an === kontoId);
     if (!e) throw notFound('einladungWeg');
     const gruppe = this.gruppen.get(e.gruppeId);
-    this.einladungen = this.einladungen.filter((x) => x.id !== einladungId);
-    if (!gruppe) throw notFound('gruppeWeg');
+    // Gilt nur, solange der Absender noch in der Gruppe ist und befreundet bleibt.
+    const giltNoch =
+      !!gruppe &&
+      gruppe.mitglieder.some((m) => m.kontoId === e.von) &&
+      (await relationshipBetween(this.db, kontoId, e.von)) === 'friends';
+    if (!gruppe || !giltNoch) {
+      this.einladungen = this.einladungen.filter((x) => x.id !== einladungId);
+      throw notFound('einladungWeg');
+    }
     this.tritt(gruppe, kontoId, name);
+    // Erst nach dem Beitritt verbrauchen — scheitert er (voll), bleibt die Einladung stehen.
+    this.einladungen = this.einladungen.filter((x) => x.id !== einladungId);
     return this.abruf(kontoId, name);
   }
 
@@ -194,6 +223,8 @@ export class GruppenDienst {
 
   async beitreten(kontoId: string, name: string, codeEingabe: string): Promise<Abruf> {
     this.lebt(kontoId);
+    // Erst aufräumen, dann nachschlagen: Eine Gruppe, deren Leute längst weg sind, gibt es nicht mehr.
+    this.aufraeumen();
     const code = codeEingabe.trim().toUpperCase();
     const gruppe = [...this.gruppen.values()].find((g) => g.code === code);
     if (!gruppe) throw notFound('codeUnbekannt');
@@ -237,38 +268,64 @@ export class GruppenDienst {
    * Sitzzahl ist die kleinste, die das Spiel anbietet und in die die Gruppe
    * passt; ist die Gruppe größer als das Spiel, gibt es einen Fehler statt
    * eines halben Tisches.
+   *
+   * Kommt der Modus mit (`wahl`), gilt er in DIESEM Aufruf — so kann kein
+   * früheres Modus-Update zwischen Wahl und Start dazwischenfunken. Modus
+   * und Besetzung werden zu Beginn festgeschrieben; ein zweiter Start
+   * während des ersten wird abgewiesen.
    */
-  async starten(kontoId: string, name: string): Promise<GruppenSicht> {
+  async starten(
+    kontoId: string,
+    name: string,
+    wahl?: { spiel: GameId; art: string | null; config: unknown },
+  ): Promise<GruppenSicht> {
     this.lebt(kontoId);
+    this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
-    const modul = requireModule(gruppe.modus.spiel);
-    const n = gruppe.mitglieder.length;
-    const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((s) => s >= n);
+    if (gruppe.startet) throw conflict('startLaeuft');
+    if (wahl) {
+      requireModule(wahl.spiel);
+      gruppe.modus = { ...wahl };
+    }
+    const modus = { ...gruppe.modus };
+    const besetzung = gruppe.mitglieder.map((m) => m.kontoId);
+    const modul = requireModule(modus.spiel);
+    const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((s) => s >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     const runden = modul.meta.suggestedRounds(sitze)[0] ?? 1;
 
-    const tisch = await createTable(this.db, {
-      accountId: kontoId,
-      gameId: gruppe.modus.spiel,
-      name: 'Gruppe',
-      ...(gruppe.modus.config !== undefined && gruppe.modus.config !== null ? { config: gruppe.modus.config } : {}),
-      seats: sitze,
-      rounds: runden,
-      visibility: 'on_request',
-      fillWithBots: true,
-    });
-    for (const m of gruppe.mitglieder) {
-      if (m.kontoId === kontoId) continue;
-      // Einer, der nicht an den Tisch kommt, darf den Tisch der anderen nicht kippen.
-      await joinTable(this.db, tisch.id, m.kontoId).catch(() => undefined);
+    gruppe.startet = true;
+    try {
+      const tisch = await createTable(this.db, {
+        accountId: kontoId,
+        gameId: modus.spiel,
+        name: 'Gruppe',
+        ...(modus.config !== undefined && modus.config !== null ? { config: modus.config } : {}),
+        seats: sitze,
+        rounds: runden,
+        visibility: 'on_request',
+        fillWithBots: true,
+      });
+      const teilnehmer = [kontoId];
+      for (const id of besetzung) {
+        if (id === kontoId) continue;
+        try {
+          await joinTable(this.db, tisch.id, id);
+          teilnehmer.push(id);
+        } catch {
+          // Wer nicht an den Tisch kommt, bleibt in der Gruppe — er wird nur nicht hingeschickt.
+        }
+      }
+      await this.runtime.start(tisch.id);
+      this.runtime.notify(tisch.id);
+      gruppe.zaehler += 1;
+      gruppe.tisch = { id: tisch.id, gameId: modus.spiel, nr: gruppe.zaehler, teilnehmer, am: this.jetzt() };
+      for (const m of gruppe.mitglieder) m.bereit = m.kontoId === gruppe.fuehrt;
+      return this.sicht(gruppe, kontoId);
+    } finally {
+      gruppe.startet = false;
     }
-    await this.runtime.start(tisch.id);
-    this.runtime.notify(tisch.id);
-    gruppe.zaehler += 1;
-    gruppe.tisch = { id: tisch.id, gameId: gruppe.modus.spiel, nr: gruppe.zaehler };
-    for (const m of gruppe.mitglieder) m.bereit = m.kontoId === gruppe.fuehrt;
-    return this.sicht(gruppe, kontoId);
   }
 
   // -------------------------------------------------------------------------
@@ -304,6 +361,7 @@ export class GruppenDienst {
       modus: { spiel: 'golf' as GameId, art: null, config: undefined },
       tisch: null,
       zaehler: 0,
+      startet: false,
     };
     this.gruppen.set(gruppe.id, gruppe);
     this.gruppeVon.set(kontoId, gruppe.id);
@@ -317,13 +375,15 @@ export class GruppenDienst {
     if (alte) this.entferne(alte, kontoId);
     gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null });
     this.gruppeVon.set(kontoId, gruppe.id);
-    this.lebenszeichen.set(kontoId, this.jetzt());
+    this.lebt(kontoId);
   }
 
   /** Geht einer, führt der Nächste; wer allein übrig bleibt, steht wieder ohne Gruppe da. */
   private entferne(gruppe: Gruppe, kontoId: string): void {
     gruppe.mitglieder = gruppe.mitglieder.filter((m) => m.kontoId !== kontoId);
     this.gruppeVon.delete(kontoId);
+    // Was er verschickt hat, gilt nicht mehr — sonst käme jemand über einen Absender herein, der gar nicht mehr da ist.
+    this.einladungen = this.einladungen.filter((e) => !(e.von === kontoId && e.gruppeId === gruppe.id));
     if (gruppe.mitglieder.length <= 1) {
       for (const m of gruppe.mitglieder) this.gruppeVon.delete(m.kontoId);
       this.gruppen.delete(gruppe.id);
@@ -336,13 +396,24 @@ export class GruppenDienst {
     }
   }
 
+  /** Sitzt er am Tisch, den die Gruppe gestartet hat, und die Partie ist jung genug? */
+  private amGruppentisch(gruppe: Gruppe, kontoId: string, jetzt: number): boolean {
+    const t = gruppe.tisch;
+    return !!t && t.teilnehmer.includes(kontoId) && jetzt - t.am <= SPIEL_SCHONFRIST_MS;
+  }
+
   private aufraeumen(): void {
     const jetzt = this.jetzt();
     this.einladungen = this.einladungen.filter((e) => jetzt - e.am <= EINLADUNG_MS);
     for (const gruppe of [...this.gruppen.values()]) {
       for (const m of [...gruppe.mitglieder]) {
-        if (jetzt - (this.lebenszeichen.get(m.kontoId) ?? 0) > ABGANG_MS) this.entferne(gruppe, m.kontoId);
+        const still = jetzt - (this.lebenszeichen.get(m.kontoId) ?? 0) > ABGANG_MS;
+        if (still && !this.amGruppentisch(gruppe, m.kontoId, jetzt)) this.entferne(gruppe, m.kontoId);
       }
+    }
+    // Lebenszeichen von Konten ohne Gruppe, die längst still sind, behält niemand.
+    for (const [kontoId, zuletzt] of this.lebenszeichen) {
+      if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) this.lebenszeichen.delete(kontoId);
     }
   }
 
@@ -369,7 +440,7 @@ export class GruppenDienst {
         emote: m.emote,
       })),
       modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
-      tisch: gruppe.tisch,
+      tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
     };
   }
 }

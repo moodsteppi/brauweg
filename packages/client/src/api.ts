@@ -1597,7 +1597,8 @@ export interface GruppenSicht {
     emote: { art: GruppenEmote; nr: number } | null;
   }[];
   readonly modus: { spiel: string; art: string | null };
-  readonly tisch: { id: string; gameId: string; nr: number } | null;
+  /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
+  readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
 }
 
 export interface GruppenAbruf {
@@ -1622,5 +1623,7 @@ export const gruppeApi = {
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
   modus: (spiel: string, art: string | null, config?: unknown) =>
     put<GruppenSicht>('/gruppe/modus', { spiel, art, ...(config !== undefined ? { config } : {}) }),
-  start: () => post<GruppenSicht>('/gruppe/start'),
+  /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
+  start: (spiel?: string, art?: string | null, config?: unknown) =>
+    post<GruppenSicht>('/gruppe/start', spiel ? { spiel, art: art ?? null, ...(config !== undefined ? { config } : {}) } : undefined),
 };

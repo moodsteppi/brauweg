@@ -1750,3 +1750,13 @@
 :is(.sg, .gg) .gg-kurs {
   flex: 0 0 124px;
 }
+/* Code von jemand anderem eingeben (codex-Befund 8). */
+:is(.sg, .gg) .sg-code-eingabe {
+  display: flex;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-code-eingabe .sg-suche {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 0.12em;
+}

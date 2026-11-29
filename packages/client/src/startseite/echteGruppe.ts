@@ -36,25 +36,35 @@ export function useEchteGruppe(aktiv: boolean): EchteGruppe {
     const nr = ++zaehler.current;
     try {
       const antwort = await gruppeApi.abruf();
-      // Eine überholte Antwort (langsames Netz) darf eine neuere nicht überschreiben.
+      // Eine überholte Antwort (eigene Handlung dazwischen) darf eine neuere nicht überschreiben.
       if (!lebt.current || nr !== zaehler.current) return;
       setAbruf(antwort);
       setArt('echt');
     } catch {
-      if (!lebt.current) return;
+      if (!lebt.current || nr !== zaehler.current) return;
       // Nur der allererste Fehler entscheidet über die Probe; später ist es ein Netzaussetzer.
       setArt((alt) => (alt === 'pruefe' ? 'probe' : alt));
     }
   }, []);
 
+  /*
+   * Höchstens EINE Abfrage zur Zeit: Die nächste wird erst geplant, wenn die
+   * vorige fertig ist (codex 29.11.2026, Befund 9). Mit festem Intervall
+   * überholten sich bei langsamem Netz die Anfragen gegenseitig, und der
+   * Zähler warf jede Antwort weg.
+   */
   useEffect(() => {
     lebt.current = true;
     if (!aktiv) return;
-    void frage();
-    const uhr = window.setInterval(() => void frage(), TAKT_MS);
+    let uhr: number | undefined;
+    const runde = async (): Promise<void> => {
+      await frage();
+      if (lebt.current) uhr = window.setTimeout(() => void runde(), TAKT_MS);
+    };
+    void runde();
     return () => {
       lebt.current = false;
-      window.clearInterval(uhr);
+      window.clearTimeout(uhr);
     };
   }, [aktiv, frage]);
 

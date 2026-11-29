@@ -11,7 +11,7 @@
  *   POST /api/gruppe/bereit               { bereit }
  *   POST /api/gruppe/emote                { emote }
  *   PUT  /api/gruppe/modus                { spiel, art?, config? } — wer führt
- *   POST /api/gruppe/start                wer führt: ein Tisch für alle
+ *   POST /api/gruppe/start                { spiel?, art?, config? } — wer führt: ein Tisch für alle
  *
  * Alle Wege hängen am Umfang `startseite-gruppe` (FUNKTION_ZU_ROUTE in
  * app.ts, wie die Startseite im Client): Ohne ihn gibt es die Gruppe nicht.
@@ -126,7 +126,9 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
 
   app.post('/api/gruppe/start', schreiben, async (request, reply) => {
     const k = await konto(request);
-    return reply.send(await dienst.starten(k.id, k.name));
+    // Kommt der Modus mit, gilt er in diesem Aufruf (kein Wettlauf mit einem früheren PUT /modus).
+    const wahl = request.body ? modusSchema.parse(request.body) : undefined;
+    return reply.send(await dienst.starten(k.id, k.name, wahl ? { spiel: wahl.spiel, art: wahl.art ?? null, config: wahl.config } : undefined));
   });
 
   return dienst;
