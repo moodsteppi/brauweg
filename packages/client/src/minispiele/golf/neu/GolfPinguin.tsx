@@ -16,6 +16,13 @@
  * **Der Schläger ist ein eigenes Teil**, kein Knochen: Er holt mit der Kraft
  * des Zugs aus, und das kann kein fertiger Clip.
  *
+ * **Der Schwung geht durch den ganzen Körper** (Robin, 29.11.2026: „aktuell
+ * nur Schläger"): Über den Stand-Clip legt `schwinge` je Bild eine Pose —
+ * Hüfte und Oberkörper drehen mit dem Ausholen weg und im Durchschwung zum
+ * Ziel, der Kopf bleibt beim Ball, beide Flossen greifen den Schläger, und
+ * der Griff wandert auf einem Bogen um die Schultern. Der Tafelrunde-Clip
+ * `schlag` (ein Hieb) läuft dafür nicht mehr; er passte nicht zum Golf.
+ *
  * Aufstellung: Der Ursprung der Gruppe ist der Ball. Lokal zeigt +X in
  * Schussrichtung; der Pinguin steht seitlich daneben (−Z) und schaut auf
  * den Ball (+Z). Der Schläger schwingt um die Blickachse, sein Kopf läuft
@@ -24,7 +31,17 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { type AnimationAction, type AnimationClip, AnimationMixer, type Group, LoopOnce, LoopRepeat, Mesh, type Object3D } from 'three';
+import {
+  type AnimationAction,
+  type AnimationClip,
+  AnimationMixer,
+  type Group,
+  LoopRepeat,
+  Mesh,
+  type Object3D,
+  Quaternion,
+  Vector3,
+} from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { BALL_R } from '../physik';
@@ -52,6 +69,88 @@ const GRIFF_H = Math.sqrt(SCHAFT * SCHAFT - GRIFF_VOR * GRIFF_VOR) + 0.02;
 const HINTER_BALL = BALL_R + 0.07;
 /** So lange dauert der Durchschwung, in Millisekunden. */
 const SCHWUNG_MS = 260;
+/** Wo der Griff in Ruhe sitzt — vom Pinguin aus (er steht bei z = 0). */
+const GRIFF_RUHE = new Vector3(-HINTER_BALL, GRIFF_H, ABSTAND - GRIFF_VOR);
+/** Schulterhöhe des Modells (Hüfte 0,468 + Rücken 0,378 + Flossenansatz 0,072), in Bühneneinheiten. */
+const SCHULTER = new Vector3(0, ((0.468 + 0.378 + 0.072) * GROESSE) / MODELL_HOCH, 0);
+/** Der Schlägerausschlag in Ruhe; Pose und Bogen rechnen davon aus. */
+const RUHE = 0.1;
+/** Welchen Teil des Ausschlags die Arme tragen (der Rest ist das Handgelenk). */
+const ARM_ANTEIL = 0.55;
+/** Wie weit Oberkörper und Hüfte je Bogenmaß Ausschlag mitdrehen; der Kopf hält dagegen. */
+const DREH_RUECKEN = 0.38;
+const DREH_HUEFTE = 0.16;
+const DREH_KOPF = -0.75;
+/** Wie weit die Flossen zum Griff drehen (1 = ganz). */
+const FLOSSE_ZUM_GRIFF = 0.4;
+
+const ACHSE_Y = new Vector3(0, 1, 0);
+const ACHSE_Z = new Vector3(0, 0, 1);
+
+/** Die Knochen, die der Schwung bewegt. GLTFLoader streicht den Punkt aus „flipper.R". */
+interface Knochen {
+  huefte: Object3D | null;
+  ruecken: Object3D | null;
+  kopf: Object3D | null;
+  flossen: Object3D[];
+}
+
+function knochenVon(figur: Object3D): Knochen {
+  const finde = (...namen: string[]): Object3D | null => {
+    for (const n of namen) {
+      const o = figur.getObjectByName(n);
+      if (o) return o;
+    }
+    return null;
+  };
+  const flossen = [finde('flipperR', 'flipper.R'), finde('flipperL', 'flipper.L')].filter(
+    (o): o is Object3D => o !== null,
+  );
+  return { huefte: finde('hips'), ruecken: finde('spine'), kopf: finde('head'), flossen };
+}
+
+/** Wiederverwendet je Bild — ein `new` im Bildtakt füttert nur den Müllsammler. */
+const tmp = {
+  q: new Quaternion(),
+  qEltern: new Quaternion(),
+  ziel: new Vector3(),
+  ansatz: new Vector3(),
+  richtung: new Vector3(),
+  jetzt: new Vector3(),
+};
+
+/**
+ * Legt die Schwungpose über das, was der Mischer gerade gesetzt hat.
+ * `bogen` ist der Ausschlag gegen die Ruhe: negativ beim Ausholen, positiv im
+ * Durchschwung. `griffWelt` ist der Griff in Weltkoordinaten — dorthin
+ * zeigen beide Flossen.
+ */
+function schwinge(k: Knochen, bogen: number, griffWelt: Vector3): void {
+  // Drehen um die senkrechte Achse des Modells. Hüfte und Rücken haben in
+  // Ruhe keine eigene Drehung, ihre Achsen sind also die des Modells:
+  // +Z schaut zum Ball, ein positiver Winkel dreht zum Ziel (+X).
+  k.huefte?.quaternion.premultiply(tmp.q.setFromAxisAngle(ACHSE_Y, bogen * DREH_HUEFTE));
+  k.ruecken?.quaternion.premultiply(tmp.q.setFromAxisAngle(ACHSE_Y, bogen * DREH_RUECKEN));
+  k.kopf?.quaternion.premultiply(tmp.q.setFromAxisAngle(ACHSE_Y, bogen * DREH_RUECKEN * DREH_KOPF));
+  for (const flosse of k.flossen) {
+    const eltern = flosse.parent;
+    if (!eltern) continue;
+    eltern.updateWorldMatrix(true, false);
+    flosse.getWorldPosition(tmp.ansatz);
+    // Richtung zum Griff, in den Raum des Rückens geholt.
+    tmp.richtung.subVectors(griffWelt, tmp.ansatz);
+    if (tmp.richtung.lengthSq() < 1e-6) continue;
+    eltern.getWorldQuaternion(tmp.qEltern).invert();
+    tmp.richtung.applyQuaternion(tmp.qEltern).normalize();
+    // Ein Knochen zeigt entlang seiner +Y-Achse.
+    tmp.jetzt.copy(ACHSE_Y).applyQuaternion(flosse.quaternion);
+    // Nur ein Teil des Wegs: Ganz zum Griff gedreht, lagen die Flossen beim
+    // Ausholen quer übers Gesicht (der Griff steigt dabei über den Kopf).
+    tmp.q.setFromUnitVectors(tmp.jetzt, tmp.richtung);
+    tmp.qEltern.identity().slerp(tmp.q, FLOSSE_ZUM_GRIFF);
+    flosse.quaternion.premultiply(tmp.qEltern);
+  }
+}
 
 /** Die Schiebermütze in Spielerfarbe, auf dem Platzhalter und auf der Figur aus Grundkörpern. */
 function Muetze({ farbe }: { farbe: string }): React.JSX.Element {
@@ -204,7 +303,6 @@ export function GolfPinguin({
   const leib = useRef<Group>(null);
   const schlaeger = useRef<Group>(null);
   const { modell } = figuren;
-  const letzterSchlag = useRef(0);
 
   const spiel = useMemo(() => {
     if (!modell) return null;
@@ -214,13 +312,8 @@ export function GolfPinguin({
       return c ? mixer.clipAction(c) : null;
     };
     const stand = clip('stand');
-    const schlag = clip('schlag');
     stand?.setLoop(LoopRepeat, Infinity).play();
-    if (schlag) {
-      schlag.setLoop(LoopOnce, 1);
-      schlag.clampWhenFinished = false;
-    }
-    return { mixer, stand, schlag };
+    return { mixer, stand, knochen: knochenVon(modell.figur) };
   }, [modell]);
   useEffect(
     () => () => {
@@ -237,25 +330,33 @@ export function GolfPinguin({
     if (dreh.current) dreh.current.rotation.y = -wissen.winkel;
     const seit = wissen.schlagUm > 0 ? performance.now() - wissen.schlagUm : Infinity;
 
-    // Ein neuer Schlag: den Clip einmal von vorn, darüber läuft `stand` weiter.
-    if (spiel && wissen.schlagUm !== letzterSchlag.current) {
-      letzterSchlag.current = wissen.schlagUm;
-      if (wissen.schlagUm > 0 && spiel.schlag) spiel.schlag.reset().fadeIn(0.05).play();
-    }
     spiel?.mixer.update(Math.min(delta, 0.1));
 
     // Schläger: beim Ziehen zurück, beim Schlag nach vorn durch, dann auspendeln.
-    let ausschlag = 0.1;
+    let ausschlag = RUHE;
     if (seit < SCHWUNG_MS) {
       const t = seit / SCHWUNG_MS;
       ausschlag = -1.25 + (1.25 + 1.35) * (1 - (1 - t) * (1 - t));
     } else if (seit < SCHWUNG_MS + 700) {
       const t = (seit - SCHWUNG_MS) / 700;
-      ausschlag = 1.35 * (1 - t) + 0.1 * t;
+      ausschlag = 1.35 * (1 - t) + RUHE * t;
     } else if (wissen.zieht) {
-      ausschlag = 0.1 - wissen.kraft * 1.35;
+      ausschlag = RUHE - wissen.kraft * 1.35;
     }
-    if (schlaeger.current) schlaeger.current.rotation.z = ausschlag;
+    const bogen = ausschlag - RUHE;
+    const griff = schlaeger.current;
+    if (griff) {
+      // Die Arme tragen einen Teil des Bogens: Der Griff wandert um die
+      // Schultern, der Rest ist das Abknicken am Griff.
+      tmp.ziel.subVectors(GRIFF_RUHE, SCHULTER).applyAxisAngle(ACHSE_Z, bogen * ARM_ANTEIL).add(SCHULTER);
+      griff.position.copy(tmp.ziel);
+      griff.rotation.z = ausschlag;
+      if (spiel) {
+        griff.updateWorldMatrix(true, false);
+        griff.getWorldPosition(tmp.ziel);
+        schwinge(spiel.knochen, bogen, tmp.ziel);
+      }
+    }
 
     // Körper: lehnt sich beim Ausholen zurück. Das Wippen im Stand macht beim
     // Modell mit Skelett der Clip, beim Platzhalter die Gruppe.
@@ -278,7 +379,7 @@ export function GolfPinguin({
         </group>
         {/* Der Griff sitzt vor dem Bauch, der Schaft neigt sich zum Ball hin.
             Geschwungen wird die äußere Gruppe, die Neigung steckt in der inneren. */}
-        <group ref={schlaeger} position={[-HINTER_BALL, GRIFF_H, ABSTAND - GRIFF_VOR]}>
+        <group ref={schlaeger} position={GRIFF_RUHE.toArray()}>
           <group rotation-x={-Math.asin(GRIFF_VOR / SCHAFT)}>
             <mesh position={[0, -SCHAFT / 2, 0]} castShadow>
               <cylinderGeometry args={[0.03, 0.03, SCHAFT, 8]} />
