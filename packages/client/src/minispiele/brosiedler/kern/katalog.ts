@@ -30,6 +30,66 @@
  * Zahlen. Die späten Hebel allein ließen die Bots bei 7 000–19 000 Talern,
  * weil das Geld schon in der Bürgerstufe entsteht; deshalb die Bürgersteuer.
  *
+ * Das Stocken ab drei Stunden (29.11.2026). Ein Bot „schwer“ auf Platz 0
+ * (Saat 21, zwei Bots „mittel“, Kampf an, `demostand.test.ts`) stand ab
+ * Minute 270 bei 942 Bewohnern (882 Bürger, 60 Kaufleute, kein Adel), 695
+ * Gebäuden und +2 400 Talern je Minute: 180 000 nach vier, 477 000 nach sechs
+ * Stunden. An den Zahlen dieser Datei lag es nicht, sondern an vier Dingen in
+ * bots.ts, und alle vier hätten einen Menschen nur zum Teil getroffen:
+ *
+ *   1. Keine Wein- und keine Erzinsel. Die Karte hat beide nur zweimal, und
+ *      `laesstMenschenPlatz` hielt sie für niemanden frei, weil auf Platz 0
+ *      ein Bot saß. Ohne Wein und Werkzeug blieb die Kaufleute-Stufe
+ *      gesperrt, 146 Bürgerhäuser warteten. Ein echter Mensch wäre geschützt
+ *      gewesen; jetzt gilt Platz 0 immer als seiner.
+ *   2. Die Heimat war voll — nicht zu klein (5 089 Felder), sondern zugebaut:
+ *      147 Bürgerhäuser und über 600 Betriebe für ihre Ketten belegten jeden
+ *      Block, für Brauerei und Kelterei war keiner mehr frei. Jetzt baut der
+ *      Bot ab einer erreichbaren Stufe mit acht wartenden Häusern keine
+ *      Hütten mehr, solange Geld da ist („erst aufsteigen, dann wachsen“), und
+ *      setzt Verarbeiter auf die Kolonie ihres Rohstoffs (Kelterei zum
+ *      Weinberg), wenn daheim kein Platz ist. Ein Mensch, der die Bürgerstadt
+ *      bis an den Rand baut, fährt sich genauso fest; dafür sagen die
+ *      Hinweise jetzt, was Kaufleute und Adel brauchen (`hinweise.ts`).
+ *   3. Die Schiffe. Hopfen, Gold und Schmuck stauten sich auf den Kolonien,
+ *      weil die Anteile je Schiff nur nach der Rate gingen. Jetzt zählt der
+ *      Stau mit, und staut es sich, baut der Bot ein Schiff mehr (höchstens 20).
+ *   4. Wirtshaus und Badehaus kamen erst, wenn ein Haus der Stufe sie
+ *      vermisste — dann war kein Block mehr frei. Jetzt plant der Bot sie eine
+ *      Stufe vorher, solange Geld da ist.
+ *
+ * Gleiche Partie danach (Taler / Bewohner, davon Kaufleute und Adel):
+ *
+ *   Minute   vorher                   nachher
+ *   180       51 297 /  802 (24/0)     35 577 /   294 (72/0)
+ *   240      180 549 /  924 (24/0)     48 632 /   518 (516/0)
+ *   300      328 799 /  942 (60/0)     58 399 / 1 092 (708/360)
+ *   360      477 555 /  942 (60/0)     55 205 / 1 452 (288/1 140)
+ *
+ * Nachher wächst die Stadt zwischen Minute 120 und 210 langsamer — der Bot
+ * baut Ketten statt Hütten —, dafür steigt sie danach in zwei Stufen auf.
+ * Allein mit dem Schutz aus Punkt 1 stiegen bei Minute 240 alle 116
+ * wartenden Häuser zugleich zu Kaufleuten auf, Bier und Wein reichten für ein
+ * Drittel, und weil daheim kein Platz für Brauereien war, blieb es dabei.
+ *
+ * Wohin das Geld jetzt geht: in den Aufstieg (500 Taler je Kaufmannshaus,
+ * 2 500 je Stadtpalais — zwischen Minute 330 und 360 knapp 100 000) und in
+ * den Unterhalt der späten Ketten (bei vollem Adel 4 800 Taler je Minute,
+ * davon Brauereien 900, Keltereien 700, Goldschmiede 550, Kerzenzieher 490).
+ * Ist alles Adel, steigt die Kasse wieder (+6 000 je Minute) — dann gibt es
+ * nichts mehr zu kaufen. Dafür bräuchte es einen Prestigebau (neues Gebäude
+ * mit Bildern, nicht ohne Robin). Ebenso offen: Hat ein Siedler keine
+ * Wein- oder Erzinsel, bleibt er bei den Bürgern und spart (in derselben
+ * Partie die Bots „mittel“: 382 000 und 467 000 Taler nach sechs Stunden).
+ * Mehr Fruchtbarkeitsinseln in welt.ts änderten jede Karte, auch die schon
+ * gespeicherter Spielstände, die beim Laden aus der Saat neu entstehen.
+ *
+ * Die Bots „mittel“ nach zwei Stunden (`messung.test.ts`, gleiche Partien
+ * wie oben): Saat 7 8 956 / 314, Saat 13 6 350 / 298, Saat 21 1 289 / 252,
+ * Saat 13 mit drei Bots 1 037–14 218, Saat 21 mit zwei 6 018 und 6 693 —
+ * die Kasse bleibt knapp, der Tiefststand weiter bei 40–50 Talern, und bei
+ * Saat 13 und 21 gibt es nach zwei Stunden schon die ersten Adligen.
+ *
  * Die Ids der Gebäude sind verbindlich (docs/BROSIEDLER-UMSETZUNG.md), an
  * ihnen hängen die Bilder `public/brosiedler/geb/<id>-<r>.webp`.
  */

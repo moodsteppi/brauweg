@@ -11,15 +11,24 @@
  * Seit dem 29.11.2026 tragen die Hinweise durch die ersten zehn Minuten und
  * darüber hinaus: erst die Bauern (Hütten, Markt, Fisch, Most, Holz), dann
  * der Weg zu den Bürgern (Aufstieg, Kapelle, Brot, Kleidung), dann das Meer
- * (zweite Insel, Handelsroute). Jeder Hinweis, der zu einem Bau rät, nennt
+ * (zweite Insel, Handelsroute), danach die Kaufleute (Wirtshaus, Bier, Wein,
+ * Ziegel und Werkzeug) und der Adel (Badehaus, Kerzen, Schmuck, Glas). Jeder Hinweis, der zu einem Bau rät, nennt
  * auch den Reiter und das Gebäude (`hinweisZiel`) — die Bauleiste leuchtet
  * dort auf. Ein Text allein („unter Öffentlich“) wurde beim Anspielen
  * überlesen.
  *
+ * Die Hinweise für Kaufleute und Adel kamen am 29.11.2026 dazu: Vorher
+ * endeten sie bei der Handelsroute, und wer Bürger hatte, erfuhr nirgends,
+ * dass die Kaufleute ein Wirtshaus, Bier, Wein und für den Aufstieg Ziegel
+ * und Werkzeug brauchen — die Bürgerstadt wuchs dann bis an den Inselrand,
+ * und für die späten Ketten war kein Platz mehr (Messung im Kopf von
+ * `kern/katalog.ts`). Deshalb sagt der Adelshinweis auch, dass das
+ * Stadtpalais 2 × 2 Felder braucht.
+ *
  * Reine Rechnung ohne React, damit sie sich prüfen lässt.
  */
 
-import { FRUCHTBARKEITEN, STUFEN, type Fruchtbarkeit, type GebaeudeId, type Gruppe, type Sicht } from '../kern';
+import { FRUCHTBARKEITEN, GEBAEUDE, STUFEN, type Fruchtbarkeit, type GebaeudeId, type Gruppe, type Sicht } from '../kern';
 
 export type HinweisId =
   | 'willkommen'
@@ -34,9 +43,15 @@ export type HinweisId =
   | 'kleidung'
   | 'insel'
   | 'route'
+  | 'wirtshaus'
+  | 'bier'
+  | 'wein'
+  | 'werkzeug'
+  | 'badehaus'
+  | 'adel'
   | 'strasse';
 
-export const HINWEISE: readonly HinweisId[] = ['willkommen', 'huette', 'markt', 'fisch', 'most', 'holz', 'aufstieg', 'kapelle', 'brot', 'kleidung', 'insel', 'route', 'strasse'];
+export const HINWEISE: readonly HinweisId[] = ['willkommen', 'huette', 'markt', 'fisch', 'most', 'holz', 'aufstieg', 'kapelle', 'brot', 'kleidung', 'insel', 'route', 'wirtshaus', 'bier', 'wein', 'werkzeug', 'badehaus', 'adel', 'strasse'];
 
 type Teilsicht = Pick<Sicht, 'ich' | 'gebaeude'> & {
   eigen?: Partial<Pick<Sicht['eigen'], 'hoechsteStufe' | 'heimat'>>;
@@ -94,6 +109,14 @@ const FOLGE: { id: HinweisId; erledigt: (s: Teilsicht) => boolean; bereit?: (s: 
   { id: 'kleidung', erledigt: (s) => hat(s, 'weberei') },
   { id: 'insel', erledigt: (s) => inseln(s) >= 2, bereit: (s) => stufe(s) >= 1 },
   { id: 'route', erledigt: (s) => (s.schiffe ?? []).some((x) => x.besitzer === s.ich && !!x.route), bereit: (s) => inseln(s) >= 2 },
+  // Kaufleute: erst, wenn die zweite Insel steht — vorher wüchse weder Hopfen noch Wein.
+  { id: 'wirtshaus', erledigt: (s) => hat(s, 'wirtshaus'), bereit: (s) => stufe(s) >= 1 && inseln(s) >= 2 },
+  { id: 'bier', erledigt: (s) => hat(s, 'brauerei'), bereit: (s) => stufe(s) >= 1 && inseln(s) >= 2 },
+  { id: 'wein', erledigt: (s) => hat(s, 'kelterei'), bereit: (s) => stufe(s) >= 1 && inseln(s) >= 2 },
+  { id: 'werkzeug', erledigt: (s) => stufe(s) >= 2 || (hat(s, 'ziegelei') && hat(s, 'schmiede')), bereit: (s) => stufe(s) >= 1 && inseln(s) >= 2 },
+  // Adel: mit den ersten Kaufleuten.
+  { id: 'badehaus', erledigt: (s) => hat(s, 'badehaus'), bereit: (s) => stufe(s) >= 2 },
+  { id: 'adel', erledigt: (s) => stufe(s) >= 3, bereit: (s) => stufe(s) >= 2 },
 ];
 
 /**
@@ -135,7 +158,7 @@ export function hinweisZiel(id: HinweisId, s: Teilsicht): HinweisZiel | null {
   const erstes = (...arten: GebaeudeId[]) => arten.find((a) => !hat(s, a)) ?? arten[arten.length - 1];
   const glied = (...arten: GebaeudeId[]): HinweisZiel => {
     const g = erstes(...arten);
-    return { reiter: g === 'holzfaeller' || g === 'obstgarten' || g === 'weizenfeld' || g === 'schaffarm' || g === 'fischer' ? 'rohstoff' : 'werkstatt', gebaeude: g };
+    return { reiter: GEBAEUDE[g].gruppe, gebaeude: g };
   };
   switch (id) {
     case 'huette':
@@ -154,6 +177,18 @@ export function hinweisZiel(id: HinweisId, s: Teilsicht): HinweisZiel | null {
       return glied('weizenfeld', 'muehle', 'baeckerei');
     case 'kleidung':
       return glied('schaffarm', 'weberei');
+    case 'wirtshaus':
+      return { reiter: 'oeffentlich', gebaeude: 'wirtshaus' };
+    case 'bier':
+      return glied('hopfengarten', 'weizenfeld', 'brauerei');
+    case 'wein':
+      return glied('weinberg', 'kelterei');
+    case 'werkzeug':
+      return glied('lehmgrube', 'ziegelei', 'erzmine', 'schmelze', 'schmiede');
+    case 'badehaus':
+      return { reiter: 'oeffentlich', gebaeude: 'badehaus' };
+    case 'adel':
+      return glied('imkerei', 'kerzenzieher', 'goldmine', 'goldschmied', 'sandgrube', 'glashuette');
     case 'strasse':
       return { reiter: 'strasse' };
     default:

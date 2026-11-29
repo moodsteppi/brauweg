@@ -72,7 +72,7 @@ export function Brosiedler({
   const neuLesen = useCallback(() => setPlaetze(lesePlaetze()), []);
 
   // Beispielstand zum Testen (Robin, 29.11.2026: „ein Spielstand, der etwas weiter ist“): Mit
-  // `?siedlerdemo` in der Adresse kommt eine Siedlung nach vier Spielstunden in den ersten freien
+  // `?siedlerdemo` in der Adresse kommt eine Siedlung nach fünf Spielstunden in den ersten freien
   // Platz, sonst in den letzten. Erzeugt von kern/demostand.test.ts — ein Bot hat sie gespielt.
   const [demoMeldung, setDemoMeldung] = useState<string | null>(null);
   useEffect(() => {

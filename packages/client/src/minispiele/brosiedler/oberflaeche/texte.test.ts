@@ -92,6 +92,25 @@ describe('Einstiegshinweise', () => {
     expect(aktuellerHinweis(zwei, [...bauern, 'kapelle', 'brot', 'kleidung'], false)).toBe('route');
   });
 
+  it('führt nach der Route über die Kaufleute zum Adel', () => {
+    const g = (art: string) => ({ art, besitzer: 0, haus: null, angeschlossen: true });
+    const frueh = ['willkommen', 'huette', 'markt', 'fisch', 'most', 'holz', 'aufstieg', 'kapelle', 'brot', 'kleidung', 'insel', 'route'];
+    const stadt = [g('kontor'), g('marktplatz'), g('kapelle')];
+    const sicht = (hoechsteStufe: string, gebaeude: unknown[]) =>
+      ({ ich: 0, gebaeude, eigen: { hoechsteStufe }, inseln: [{ besitzer: 0 }, { besitzer: 0 }], schiffe: [{ besitzer: 0, route: {} }] }) as never;
+    expect(aktuellerHinweis(sicht('buerger', stadt), frueh, false)).toBe('wirtshaus');
+    expect(aktuellerHinweis(sicht('buerger', [...stadt, g('wirtshaus'), g('brauerei'), g('kelterei')]), frueh, false)).toBe('werkzeug');
+    // Vor den Kaufleuten kein Adelshinweis, mit ihnen erst das Badehaus, dann der Adel.
+    expect(aktuellerHinweis(sicht('buerger', [...stadt, g('wirtshaus'), g('brauerei'), g('kelterei'), g('ziegelei'), g('schmiede')]), frueh, false)).toBeNull();
+    expect(aktuellerHinweis(sicht('kaufleute', [...stadt, g('wirtshaus'), g('brauerei'), g('kelterei')]), frueh, false)).toBe('badehaus');
+    expect(aktuellerHinweis(sicht('kaufleute', [...stadt, g('wirtshaus'), g('brauerei'), g('kelterei'), g('badehaus')]), frueh, false)).toBe('adel');
+    expect(aktuellerHinweis(sicht('adel', [...stadt, g('wirtshaus'), g('brauerei'), g('kelterei'), g('badehaus')]), frueh, false)).toBeNull();
+    // Die Bauleiste zeigt auf das nächste fehlende Glied, im richtigen Reiter.
+    expect(hinweisZiel('wein', sicht('buerger', stadt))).toEqual({ reiter: 'rohstoff', gebaeude: 'weinberg' });
+    expect(hinweisZiel('werkzeug', sicht('buerger', [g('lehmgrube'), g('ziegelei')]))).toEqual({ reiter: 'rohstoff', gebaeude: 'erzmine' });
+    expect(hinweisZiel('adel', sicht('kaufleute', [g('imkerei')]))).toEqual({ reiter: 'werkstatt', gebaeude: 'kerzenzieher' });
+  });
+
   it('der Holzhinweis drängt sich vor, wenn die Bretter ausgehen', () => {
     const g = (art: string) => ({ art, besitzer: 0, haus: null, angeschlossen: true });
     const lager = (bretter: number) => ({ bretter }) as never;
