@@ -349,11 +349,19 @@ export function pruefeKarte(karte: Karte, alleKarten?: readonly Karte[]): string
       }
       // Golf neu: Eine Kiste muss man vom Abschlag aus erreichen UND von ihr
       // aus das Loch — auf einem Podest ohne Rampe läge sie nur zur Zierde.
+      // Von JEDEM Abschlag, wie beim Loch: Bis zum 29.11.2026 zählte nur der
+      // erste, und wer auf einem anderen Sitz startete, kam unter Umständen
+      // nie an die Kiste (Codex-Review). Ein Befund je Kiste — der erste
+      // Abschlag, von dem es nicht geht; für Abschlag 0 im alten Wortlaut.
       const kisten = karte.kisten ?? [];
-      const [ax, ay] = karte.abschlaege[0];
       for (let i = 0; i < kisten.length; i += 1) {
         const [kx, ky] = kisten[i];
-        if (!erreichbarZwischen(karte, ax, ay, kx, ky)) fehler.push(`Kiste ${i} ist vom Abschlag aus nicht erreichbar`);
+        let ohne = -1;
+        for (let j = 0; j < karte.abschlaege.length && ohne < 0; j += 1) {
+          if (!erreichbarZwischen(karte, karte.abschlaege[j][0], karte.abschlaege[j][1], kx, ky)) ohne = j;
+        }
+        if (ohne === 0) fehler.push(`Kiste ${i} ist vom Abschlag aus nicht erreichbar`);
+        else if (ohne > 0) fehler.push(`Kiste ${i} ist vom Abschlag ${ohne} aus nicht erreichbar`);
         else if (!erreichbarVon(karte, kx, ky)) fehler.push(`Von Kiste ${i} ist das Loch nicht erreichbar`);
       }
       // Golf neu: keine Grube. Von jeder Stelle, an die ein Ball von einem

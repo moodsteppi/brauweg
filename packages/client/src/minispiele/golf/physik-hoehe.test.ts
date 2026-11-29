@@ -615,3 +615,78 @@ describe('Gleichschritt', () => {
     expect(spiele(false, modus).abdruck).toBe(a.abdruck);
   });
 });
+
+describe('Befunde aus dem Codex-Review (29.11.2026)', () => {
+  /** Ebene Fläche um die Mitte; der Hügel in der Ecke macht sie nur zu einer Bahn mit Höhe. */
+  const EBEN_HOCH = bahnMit({ id: 'test-review-eben', hoehen: [{ art: 'huegel', x: 2, y: 2, r: 1.5, hoch: 0.4 }] });
+
+  /** Zwei geschlagene Bälle: 0 liegt bei (7, 20), 1 fliegt 0,52 E östlich in Höhe `hoch` auf ihn zu. */
+  function stossProbe(hoch: number): { treffer: boolean; schild: boolean; hand: unknown } {
+    const z = neuePartie({ saat: 1, sitze: 2, botSitze: [], loecher: 1, karten: [EBEN_HOCH] });
+    starteLoch(z, 0, 0, [EBEN_HOCH]);
+    const [a, b] = z.baelle;
+    a.x = 7;
+    a.y = 20;
+    a.z = 0;
+    a.ruht = true;
+    a.geschlagen = true;
+    a.hand = 'schild';
+    b.x = 7.52;
+    b.y = 20;
+    b.z = hoch;
+    // Leicht nach oben: Über einen Takt (0,05 s) bleibt die Höhe so fast genau, wo sie war.
+    b.vz = 0.75;
+    b.luft = true;
+    b.vx = -0.5;
+    b.vy = 0;
+    b.ruht = false;
+    b.geschlagen = true;
+    schritt(z, [], [EBEN_HOCH]);
+    return {
+      treffer: z.letzteEreignisse.some((e) => e.art === 'balltreffer'),
+      schild: z.letzteEreignisse.some((e) => e.art === 'schild'),
+      hand: a.hand,
+    };
+  }
+
+  it('Bälle stoßen sich als Kugeln: 0,52 E daneben und 0,5 E darüber ist kein Kontakt', () => {
+    // Räumlich 0,72 E auseinander, mehr als ein Durchmesser (0,64). Bis zum 29.11.2026
+    // galten Abstand und Höhe getrennt (je unter 0,64), und der Schild war weg.
+    const hoch = stossProbe(0.5);
+    expect(hoch.treffer).toBe(false);
+    expect(hoch.schild).toBe(false);
+    expect(hoch.hand).toBe('schild');
+    // Gegenprobe: 0,2 E darüber sind es räumlich 0,56 E — das ist ein Stoß, und der Schild hält ihn.
+    const tief = stossProbe(0.2);
+    expect(tief.schild).toBe(true);
+    expect(tief.hand).toBe(null);
+  });
+
+  it('wer knapp im Wasser landet, ist nass — auch wenn er im nächsten Unterschritt hinausrollen würde', () => {
+    const karte = bahnMit({
+      id: 'test-review-teich',
+      hoehen: [{ art: 'huegel', x: 2, y: 2, r: 1.5, hoch: 0.4 }],
+      zonen: [{ art: 'wasser', x: 0, y: 10, w: 14, h: 3 }],
+    });
+    const z = aufgestellt(karte, 7, 20);
+    const b = z.baelle[0];
+    // Knapp über dem Boden, 0,1 E südlich des Nordufers, mit 8 E/s nach Norden: Er landet
+    // bei y 10,02 im Wasser und wäre einen Unterschritt (0,01 s) später draußen.
+    b.y = 10.1;
+    b.z = 0.004;
+    b.vz = -1;
+    b.luft = true;
+    b.vx = 0;
+    b.vy = -8;
+    b.ruht = false;
+    b.geschlagen = true;
+    const effekte: Effektereignis[] = [];
+    for (let t = 0; t < 3; t += 1) {
+      schritt(z, [], [karte]);
+      for (const e of z.letzteEreignisse) effekte.push(e);
+    }
+    expect(effekte.some((e) => e.art === 'wasser')).toBe(true);
+    expect(b.x).toBe(7);
+    expect(b.y).toBe(20);
+  });
+});

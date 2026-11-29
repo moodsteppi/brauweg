@@ -957,6 +957,14 @@ export interface Wegfeld {
    * je Zelle Bit `k` für den Nachbarn `k`. Fehlt an jeder Bahn ohne Stufen.
    */
   sperre?: Uint8Array;
+  /**
+   * Golf neu, für die Vorwärtssuche (`vorwaerts`): Zielt ein Portal in ein
+   * anderes, die Zellen, in die der Ball dort hinausrollt — je Zielzelle
+   * (dem Wert in `portalZu`). Dieselbe Regel, nach der das Feld die
+   * Entfernungen rechnet (siehe `wegfeld`). Fehlt, wenn kein Portal in ein
+   * anderes zielt.
+   */
+  portalAusgang?: Map<number, number[]>;
 }
 
 const feldSpeicher = new Map<Karte, Wegfeld>();
@@ -1195,6 +1203,7 @@ export function wegfeld(karte: Karte, kundig = true, ballR: number = BALL_R): We
     // dessen Zellen — dorthin rollt der Ball unter der Sperre hinaus.
     const q = portale.findIndex((eintrag) => eintrag.zone === zielPortal);
     const zellen = q >= 0 ? portale[q].zellen : [];
+    const zielZelle = zelleIndex(feld, zone.ziel.x, zone.ziel.y);
     for (let i = 0; i < zellen.length; i += 1) {
       const cx = zellen[i] % spalten;
       const cy = (zellen[i] - cx) / spalten;
@@ -1205,6 +1214,10 @@ export function wegfeld(karte: Karte, kundig = true, ballR: number = BALL_R): We
         const n = ny * spalten + nx;
         if (feld.frei[n] !== 1 || feld.portalZu[n] >= 0) continue;
         merkeAusgang(n, p);
+        if (feld.portalAusgang === undefined) feld.portalAusgang = new Map();
+        const liste = feld.portalAusgang.get(zielZelle);
+        if (liste === undefined) feld.portalAusgang.set(zielZelle, [n]);
+        else if (!liste.includes(n)) liste.push(n);
       }
     }
   }
@@ -1370,21 +1383,22 @@ function vorwaerts(feld: Wegfeld, start: number, ziel: number): Uint8Array | nul
         besucht[n] = 1;
         schlange.push(n);
       }
-      // Am Ausgang rollt der Ball unter der Sperre aus dem Partnerportal hinaus.
-      if (n >= 0 && feld.portalZu[n] >= 0) {
-        const nx0 = n % feld.spalten;
-        const ny0 = (n - nx0) / feld.spalten;
-        for (let dy = -3; dy <= 3; dy += 1) {
-          for (let dx = -3; dx <= 3; dx += 1) {
-            const mx = nx0 + dx;
-            const my = ny0 + dy;
-            if (mx < 0 || my < 0 || mx >= feld.spalten || my >= feld.zeilen) continue;
-            const m = my * feld.spalten + mx;
-            if (feld.frei[m] !== 1 || feld.portalZu[m] >= 0 || besucht[m] === 1) continue;
-            if (m === ziel) return null;
-            besucht[m] = 1;
-            schlange.push(m);
-          }
+      /*
+       * Am Ausgang rollt der Ball unter der Sperre aus dem Partnerportal
+       * hinaus — in die freien Nachbarzellen dieses Portals, genau die, die
+       * `wegfeld` als Ausgang nimmt. Bis zum 29.11.2026 stand hier jede freie
+       * Zelle im 7 × 7-Raster um den Ausgang, auch hinter einer Mauer neben
+       * dem Portal oder oben auf einer Stufe: Eine Kiste dort bestand die
+       * Prüfung, ohne dass ein Ball je hinkam (Codex-Review).
+       */
+      const ausgaenge = feld.portalAusgang?.get(feld.portalZu[c]);
+      if (ausgaenge !== undefined) {
+        for (let k = 0; k < ausgaenge.length; k += 1) {
+          const m = ausgaenge[k];
+          if (besucht[m] === 1) continue;
+          if (m === ziel) return null;
+          besucht[m] = 1;
+          schlange.push(m);
         }
       }
       continue;

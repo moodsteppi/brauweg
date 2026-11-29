@@ -1831,12 +1831,27 @@ function ballKontakte(z: Partiezustand, wach: boolean[], ballR: number): void {
       const dq = dx * dx + dy * dy;
       const grenze = ballR + ballR;
       if (dq >= grenze * grenze) continue;
-      // Golf neu: Zwei Bälle auf verschiedener Höhe (einer auf dem Plateau,
-      // einer davor; einer im Flug über dem anderen) berühren sich nicht. An
-      // den alten Bahnen führt kein Ball `z`.
-      if (a.z !== undefined && b.z !== undefined) {
+      /*
+       * Golf neu: Zwei Bälle auf verschiedener Höhe (einer auf dem Plateau,
+       * einer davor; einer im Flug über dem anderen) berühren sich nur, wenn
+       * sie sich als KUGELN berühren. Bis zum 29.11.2026 galten waagrechter
+       * Abstand und Höhenunterschied getrennt: Je 80 % des Durchmessers
+       * reichten für einen Stoß, obwohl die Mitten räumlich 113 % auseinander
+       * lagen — und ein Schild war verbraucht (Codex-Review).
+       *
+       * Getrennt wird nur waagrecht (am Boden kann ein Ball nicht nach oben
+       * ausweichen): Ziel ist der waagrechte Abstand `kontakt`, bei dem die
+       * Kugeln sich gerade berühren, √(Durchmesser² − dz²). Bei dz = 0 ist das
+       * der Durchmesser selbst, und genau dann bleibt `kontakt` = `grenze`
+       * ohne Wurzel — so rechnet jede Bahn ohne Höhenunterschied (und jede
+       * alte Bahn, an der kein Ball `z` führt) Bit für Bit wie vorher.
+       */
+      let kontakt = grenze;
+      if (a.z !== undefined && b.z !== undefined && a.z !== b.z) {
         const dz = a.z - b.z;
-        if (dz >= grenze || dz <= -grenze) continue;
+        const rest = grenze * grenze - dz * dz;
+        if (rest <= 0 || dq >= rest) continue;
+        kontakt = Math.sqrt(rest);
       }
       const d = Math.sqrt(dq);
       const nx = d < 1e-9 ? 1 : dx / d;
@@ -1845,13 +1860,13 @@ function ballKontakte(z: Partiezustand, wach: boolean[], ballR: number): void {
       // (`hand`: der Schild der neuen Bahnen, dort liegt er in der Hand.)
       if (
         (a.halt !== null || b.halt !== null || a.hand != null || b.hand != null) &&
-        schildHaelt(z, i, j, nx, ny, grenze - d)
+        schildHaelt(z, i, j, nx, ny, kontakt - d)
       ) {
         wach[i] = true;
         wach[j] = true;
         continue;
       }
-      const halb = (grenze - d) / 2;
+      const halb = (kontakt - d) / 2;
       a.x -= nx * halb;
       a.y -= ny * halb;
       b.x += nx * halb;
@@ -2122,7 +2137,26 @@ function unterschrittHoch(
         bumperKontakte(z, s, b, gruppen.bumper, pb.ballR);
         boden = bodenhoehe(hoehen, b.x, b.y);
       }
-      if (b.z <= boden) landeAmBoden(z, s, b, hoehen, boden);
+      if (b.z <= boden) {
+        landeAmBoden(z, s, b, hoehen, boden);
+        /*
+         * Gelandet heißt am Boden — und am Boden wirken die Zonen, an genau
+         * dieser Stelle, wie nach jeder Bewegung am Boden. Bis zum 29.11.2026
+         * fragte erst der nächste Unterschritt, NACH dessen Bewegung: Wer
+         * knapp vor dem Ufer im Wasser aufsetzte, war dann schon draußen und
+         * wurde nie nass, nahm aber hier unten eine Kiste mit (Codex-Review).
+         * Dieselbe Reihenfolge wie am Boden: Zonen, dann einsammeln.
+         */
+        const ortX = b.x;
+        const ortY = b.y;
+        zonenAmOrt(z, s, b, gruppen, pb);
+        if (b.flugTakte > 0) continue;
+        if (b.x !== ortX || b.y !== ortY) {
+          // Versetzt (Wasser, Portal, Strudel): Der Ball liegt oder rollt dort am Boden.
+          b.z = bodenhoehe(hoehen, b.x, b.y);
+          b.vz = 0;
+        }
+      }
       if (z.aktuell.kistenBis !== undefined) sammleKiste(z, s, b, karte);
       continue;
     }

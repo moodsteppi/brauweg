@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { erreichbarVon, erreichbarZwischen, sichtFrei, umwegUeberKiste, wegZumLoch, wegfeld, zielImWind } from './bot';
+import { erreichbarVon, erreichbarZwischen, grubenVon, sichtFrei, umwegUeberKiste, wegZumLoch, wegfeld, zielImWind } from './bot';
 import type { Karte } from './karte';
 import { KARTEN } from './karten';
 import { botLoestKarte } from './karten-pruefen';
@@ -197,5 +197,57 @@ describe('Kisten am Weg', () => {
     b.hand = null;
     z.aktuell.kistenBis = [0, 500, 0];
     expect(umwegUeberKiste(z, TESTBAHN_HOEHE, b, 7.5, 9.5, BALL_R)).toBeNull();
+  });
+});
+
+describe('Vorwärtssuche durch Portale (Codex-Review, 29.11.2026)', () => {
+  /*
+   * Eine Mauer quer über die Bahn (y 11,6 bis 11,9) trennt Nord und Süd.
+   * Beide Portale liegen im Norden, das Ausgangsportal B direkt an der Mauer.
+   * Nach Süden führt kein Weg — auch nicht durch B: Dort rollt der Ball
+   * nur in die Nachbarzellen von B hinaus, und die liegen alle im Norden.
+   */
+  const MAUER: Karte = {
+    ...TESTBAHN_FLACH,
+    id: 'test-portal-an-der-mauer',
+    breite: 20,
+    hoehe: 24,
+    abschlaege: [
+      [5, 3],
+      [6.5, 3],
+    ],
+    loch: [3, 8],
+    waende: [{ x: 0, y: 11.6, w: 20, h: 0.3 }],
+    zonen: [
+      { art: 'portal', x: 15, y: 5, r: 0.6, ziel: { x: 10.25, y: 10.75 }, paar: 0 },
+      { art: 'portal', x: 10.25, y: 10.75, r: 0.6, ziel: { x: 15, y: 5 }, paar: 0 },
+    ],
+  };
+
+  it('aus einem Portal kommt der Ball nicht hinter die Mauer neben dem Ausgang', () => {
+    // 1,5 E südlich der Mitte von B, hinter der Mauer: Bis zum 29.11.2026 nahm die Suche
+    // jede freie Zelle im 7 × 7-Raster um den Ausgang auf, auch diese.
+    expect(erreichbarZwischen(MAUER, 5, 3, 10.25, 12.25)).toBe(false);
+    // Und der Süden ist damit auch keine Grube, in die ein Ball vom Abschlag fiele.
+    expect(grubenVon(MAUER, 5, 3)).toEqual([]);
+  });
+
+  it('auf der eigenen Seite der Mauer führt das Portal weiter wie bisher', () => {
+    // Abschlag im Süden, Portal A dort: Durch A kommt man zu B in den Norden und ans Loch.
+    const vonSued: Karte = {
+      ...MAUER,
+      id: 'test-portal-durch-die-mauer',
+      abschlaege: [
+        [5, 20],
+        [6.5, 20],
+      ],
+      zonen: [
+        { art: 'portal', x: 15, y: 18, r: 0.6, ziel: { x: 10.25, y: 10.75 }, paar: 0 },
+        { art: 'portal', x: 10.25, y: 10.75, r: 0.6, ziel: { x: 15, y: 18 }, paar: 0 },
+      ],
+    };
+    expect(erreichbarVon(vonSued, 5, 20)).toBe(true);
+    expect(erreichbarZwischen(vonSued, 5, 20, 3, 8)).toBe(true);
+    expect(erreichbarZwischen(vonSued, 5, 20, 10.25, 9.75)).toBe(true);
   });
 });

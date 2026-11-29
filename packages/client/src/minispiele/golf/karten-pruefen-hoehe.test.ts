@@ -115,6 +115,27 @@ describe('Bahnprüfung mit Höhe und Kisten', () => {
       expect(pruefeKarte(podest)).toEqual(['Kiste 0 ist vom Abschlag aus nicht erreichbar']);
     });
 
+    it('müssen von JEDEM Abschlag aus erreichbar sein, nicht nur vom ersten', () => {
+      // Abschlag 0 und Kiste 0 liegen auf einem Podest ohne Rampe, die anderen Abschläge
+      // davor: Hinunter kommt jeder Ball, hinauf keiner. Bis zum 29.11.2026 fragte die
+      // Prüfung nur Abschlag 0 — wer auf Sitz 1 startete, kam nie an diese Kiste (Codex-Review).
+      const podest = mit({
+        hoehen: [...(TESTBAHN_HOEHE.hoehen ?? []), { art: 'plateau', x: 0, y: 21.5, w: 5, h: 6.5, hoch: 1 }],
+        abschlaege: [
+          [2.5, 25],
+          [7, 25],
+          [8.5, 25],
+          [7, 26.2],
+        ],
+        kisten: [
+          [2.5, 22.6],
+          [7, 13],
+          [7, 8],
+        ],
+      });
+      expect(pruefeKarte(podest)).toEqual(['Kiste 0 ist vom Abschlag 1 aus nicht erreichbar']);
+    });
+
     it('und von ihnen aus das Loch', () => {
       // Eine Grube mit steilen Wänden: Hinein fällt der Ball, heraus kommt er nicht.
       const grube = mit({
