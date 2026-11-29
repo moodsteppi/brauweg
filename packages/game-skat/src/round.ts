@@ -607,6 +607,19 @@ export interface PlayerView {
   readonly handCounts: Readonly<Record<number, number>>;
   readonly trick: readonly PlayedCard[];
   readonly lastTrick: TrickRecord | null;
+  /**
+   * Alle abgeschlossenen Stiche — oeffentlich, jede Karte lag beim Legen offen.
+   * Der Such-Bot (suchbot.ts) braucht die ganze Reihe: Was schon gefallen ist,
+   * kann niemand mehr halten, und wer nicht bedient hat, ist in der Farbe blank.
+   * Seit dem 30.11.2026; vorher stand nur der letzte Stich in der Sicht.
+   */
+  readonly alleStiche: readonly TrickRecord[];
+  /**
+   * Die zwei gedrueckten Karten — nur fuer den Alleinspieler, der sie selbst
+   * gedrueckt hat, sonst leer. Sie zaehlen fuer ihn, und ohne sie wuesste der
+   * Bot nach dem Druecken nicht mehr, was im Skat liegt.
+   */
+  readonly gedrueckt: readonly Card[];
   readonly turn: number | null;
   readonly gameType: GameType | null;
   readonly trumpfKeys: readonly string[];
@@ -689,6 +702,8 @@ export function viewFor(s: RoundState, seat: number): PlayerView {
     handCounts,
     trick: s.trick,
     lastTrick: s.tricks[s.tricks.length - 1] ?? null,
+    alleStiche: s.tricks,
+    gedrueckt: seat === s.declarer ? s.gedrueckt : [],
     turn: currentActor(s),
     gameType: gt,
     trumpfKeys: gt && gt.kind !== 'null' ? trumpKeys(gt, s.deck) : gt ? nullOrder(s.deck) : [],
