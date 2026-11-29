@@ -1,0 +1,169 @@
+/**
+ * Die Gruppe der neuen Startseite (src/gruppe/): einladen (nur Freunde),
+ * per Code beitreten (auch ohne Freundschaft), bereit, Emotes, Modus und der
+ * gemeinsame Start an EINEM Tisch — über die echten Endpunkte.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { buildApp } from '../src/http/app.js';
+import { PartyRuntime } from '../src/runtime/party.js';
+import { createSession } from '../src/auth/service.js';
+import { ABGANG_MS, GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
+import { tableWithSeats } from '../src/tables/service.js';
+import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
+
+async function setup() {
+  const ctx = await createTestContext();
+  await seedInvite(ctx.db);
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0, interludeMaxMs: 0, phaseMaxMs: 5 });
+  let zeit = Date.now();
+  const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit });
+  const app = await buildApp({ db: ctx.db, runtime, gruppe, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30 });
+  const konten: { id: string; kopf: Record<string, string> }[] = [];
+  for (const name of ['Anna', 'Bert', 'Cara']) {
+    const { accountId } = await createVerifiedAccount(ctx, name);
+    const token = await createSession(ctx.auth, accountId);
+    konten.push({ id: accountId, kopf: { authorization: `Bearer ${token}` } });
+  }
+  const [anna, bert, cara] = konten as [(typeof konten)[number], (typeof konten)[number], (typeof konten)[number]];
+  const rufe = async (wer: { kopf: Record<string, string> }, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
+    app.inject({ method, url, headers: wer.kopf, ...(payload ? { payload } : {}) });
+  return {
+    ctx,
+    app,
+    anna,
+    bert,
+    cara,
+    rufe,
+    spule: (ms: number) => {
+      zeit += ms;
+    },
+    close: async () => {
+      await app.close();
+      runtime.shutdown?.();
+    },
+  };
+}
+
+async function befreunden(a: Awaited<ReturnType<typeof setup>>, x: { id: string; kopf: Record<string, string> }, y: { id: string; kopf: Record<string, string> }) {
+  assert.equal((await a.rufe(x, 'POST', `/api/friends/${y.id}/request`)).statusCode, 200);
+  assert.equal((await a.rufe(y, 'POST', `/api/friends/${x.id}/accept`)).statusCode, 200);
+}
+
+test('einladen, annehmen, bereit, Emote — und nur Freunde lassen sich einladen', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.bert);
+
+  // Allein: keine Gruppe, aber Bert steht online in der Freundesliste, sobald er nachfragt.
+  await a.rufe(a.bert, 'GET', '/api/gruppe');
+  const allein = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(allein.gruppe, null);
+  assert.deepEqual(allein.freunde.map((f) => [f.name, f.online]), [['Bert', true]]);
+
+  // Cara ist keine Freundin: abgewiesen.
+  assert.equal((await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.cara.id}`)).statusCode, 403);
+
+  const nachEinladen = (await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.bert.id}`)).json() as Abruf;
+  assert.equal(nachEinladen.gruppe?.fuehrt, a.anna.id, 'wer einlädt, führt');
+
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(beiBert.einladungen.length, 1);
+  assert.equal(beiBert.einladungen[0]!.von.name, 'Anna');
+
+  const drin = (await a.rufe(a.bert, 'POST', `/api/gruppe/einladung/${beiBert.einladungen[0]!.id}/annehmen`)).json() as Abruf;
+  assert.deepEqual(drin.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+  assert.equal(drin.gruppe?.mitglieder[1]!.bereit, false, 'wer beitritt, ist noch nicht bereit');
+
+  const bereit = (await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true })).json() as GruppenSicht;
+  assert.equal(bereit.mitglieder[1]!.bereit, true);
+
+  const emote = (await a.rufe(a.bert, 'POST', '/api/gruppe/emote', { emote: 'tanzen' })).json() as GruppenSicht;
+  const beiAnna = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(beiAnna.gruppe?.mitglieder[1]!.emote, emote.mitglieder[1]!.emote, 'Anna sieht Berts Emote');
+  assert.equal(beiAnna.gruppe?.mitglieder[1]!.emote?.art, 'tanzen');
+});
+
+test('per Code beitreten geht auch ohne Freundschaft; wer führt, geht weiter an den Nächsten', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  assert.match(code, /^[A-Z0-9]{5}$/);
+
+  const drin = (await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code.toLowerCase()}`)).json() as Abruf;
+  assert.deepEqual(drin.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Cara']);
+
+  // Nur wer führt, wählt den Modus.
+  assert.equal((await a.rufe(a.cara, 'PUT', '/api/gruppe/modus', { spiel: 'skat' })).statusCode, 403);
+
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/verlassen')).statusCode, 200);
+  // Allein übrig: Cara steht wieder ohne Gruppe da.
+  const cara = (await a.rufe(a.cara, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(cara.gruppe, null);
+});
+
+test('wer lange nicht nachfragt, fällt aus der Gruppe', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`);
+  a.spule(ABGANG_MS / 2);
+  await a.rufe(a.anna, 'GET', '/api/gruppe');
+  await a.rufe(a.bert, 'GET', '/api/gruppe');
+  a.spule(ABGANG_MS / 2 + 1_000);
+  const stand = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(stand.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert'], 'Cara hat seit dem Beitritt nicht mehr nachgefragt');
+});
+
+test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle sehen den Tisch', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+
+  const modus = await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' });
+  assert.equal(modus.statusCode, 200, modus.body);
+  // Nur wer führt, startet.
+  assert.equal((await a.rufe(a.bert, 'POST', '/api/gruppe/start')).statusCode, 403);
+
+  const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start');
+  assert.equal(start.statusCode, 200, start.body);
+  const sicht = start.json() as GruppenSicht;
+  assert.equal(sicht.tisch?.gameId, 'skat');
+
+  const { table, seats } = await tableWithSeats(a.ctx.db, sicht.tisch!.id);
+  assert.equal(table.seats, 3, 'zu zweit: Skat zu dritt, einer ist Bot');
+  assert.deepEqual(seats.filter((x) => x.accountId).map((x) => x.accountId).sort(), [a.anna.id, a.bert.id].sort());
+
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(beiBert.gruppe?.tisch?.id, sicht.tisch!.id, 'Bert sieht denselben Tisch und geht hin');
+  assert.deepEqual([...beiBert.gruppe!.tisch!.teilnehmer].sort(), [a.anna.id, a.bert.id].sort());
+
+  // Wer am Gruppentisch sitzt, fällt nicht aus der Gruppe, auch wenn die Startseite lange nicht fragt.
+  a.spule(ABGANG_MS * 3);
+  const spaeter = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(spaeter.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+});
+
+test('Start mit Modus im selben Aufruf; Einladung verfällt, wenn der Absender geht', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.cara);
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.cara.id}`);
+  // Anna geht — ihre Einladung an Cara gilt danach nicht mehr (der Absender ist weg).
+  const einladung = ((await a.rufe(a.cara, 'GET', '/api/gruppe')).json() as Abruf).einladungen[0]!;
+  await a.rufe(a.anna, 'POST', '/api/gruppe/verlassen');
+  assert.equal((await a.rufe(a.cara, 'POST', `/api/gruppe/einladung/${einladung.id}/annehmen`)).statusCode, 404);
+
+  // Neue Gruppe: Bert macht auf, Cara kommt per Code, Bert startet Skat in EINEM Aufruf.
+  const neu = (await a.rufe(a.bert, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${neu.code}`);
+  const start = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'skat' });
+  assert.equal(start.statusCode, 200, start.body);
+  assert.equal((start.json() as GruppenSicht).tisch?.gameId, 'skat');
+});

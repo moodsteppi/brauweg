@@ -1534,3 +1534,229 @@
   color: #5a2e00;
   text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
 }
+
+/* ======================================================================
+ * Schrift mittig (Robin, 29.11.2026: X, Chips, Reiter, Teilen, Zurück
+ * saßen schief). Der Plattenrand zählt bei border-image zur Box; ohne
+ * Flex-Mitte und feste Zeilenhöhe rutscht die Schrift je nach Schriftart
+ * nach unten. Alle gemalten Knöpfe zentrieren deshalb gleich.
+ * ==================================================================== */
+:is(.sg, .gg) :is(.sg-pille, .sg-holz, .sg-gold, .sg-gruen, .sg-status button, .sg-chips button, .sg-aendern, .sg-probe, .sg-zu, .sg-zurueck, .gg-rund, .gg-auffuellen button, .sg-alle) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
+  text-align: center;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+:is(.sg, .gg) :is(.sg-zu, .sg-zurueck, .gg-rund) {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+:is(.sg, .gg) :is(.sg-zu, .sg-zurueck, .gg-rund) svg {
+  display: block;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+:is(.sg, .gg) .sg-zu {
+  top: 50%;
+  transform: translateY(-50%);
+}
+:is(.sg, .gg) .sg-zurueck {
+  top: 10px;
+}
+:is(.sg, .gg) .sg-chips button {
+  height: 40px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+/* Die Reiter im Freundesmenü teilen sich die Breite, statt aus dem Bild zu laufen. */
+:is(.sg, .gg) .sg-reiter button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+:is(.sg, .gg) .sg-reiter .sg-zahl {
+  margin-left: 4px;
+}
+:is(.sg, .gg) .sg-holz,
+:is(.sg, .gg) .sg-gold {
+  min-height: 44px;
+  padding: 0 10px;
+}
+:is(.sg, .gg) .sg-klein {
+  min-height: 36px;
+  height: 36px;
+  min-width: 92px;
+  padding: 0 6px;
+}
+:is(.sg, .gg) .sg-alle {
+  border: 0;
+  background: none;
+  padding: 0 6px 0 10px;
+}
+:is(.sg, .gg) .sg-seite-kopf h2 {
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  line-height: 1;
+}
+:is(.sg, .gg) .sg-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) .sg-link p {
+  margin: 0;
+  font: 700 13px/1.35 var(--sg-txt);
+  text-align: center;
+  color: var(--sg-text);
+}
+:is(.sg, .gg) .gg-auffuellen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) .gg-auffuellen span {
+  flex: 1;
+  font: 800 13px var(--sg-txt);
+}
+:is(.sg, .gg) .gg-auffuellen button {
+  height: 36px;
+  padding: 0 6px;
+  font: 800 12px var(--sg-txt);
+  color: var(--sg-text);
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  background: none;
+}
+:is(.sg, .gg) .gg-auffuellen button[data-an] {
+  border-image-source: url('/start/gruppe/knopf-gold.webp');
+  border-image-slice: 48 fill;
+  color: #3a2208;
+}
+
+/* ---------- Nachschärfung 29.11.2026 nachmittags ---------- */
+/* Modus wählen: Das gewählte Spiel bleibt an seinem Platz und leuchtet —
+   über die ganze Breite gezogen ließ es eine einzelne Kachel stehen. */
+:is(.sg, .gg) .sg-modus-zelle[data-an] {
+  grid-column: auto;
+}
+:is(.sg, .gg) .sg-modus-zelle[data-an] .sg-modus-kachel-bild {
+  aspect-ratio: 16 / 9;
+}
+:is(.sg, .gg) .sg-modus-zelle[data-an] .sg-modus-kachel {
+  transform: scale(1.03);
+}
+/* Modus-Leiste: Bild und Schrift weg von der goldenen Eckschraube. */
+:is(.sg, .gg) .sg-modus {
+  padding: 10px 22px 10px 22px;
+}
+/* Oben: Symbol und Wort mittig in der Platte. */
+:is(.sg, .gg) .sg-pille {
+  justify-content: center;
+  padding: 0 10px 0 6px;
+  height: 44px;
+}
+:is(.sg, .gg) .sg-pille span {
+  line-height: 1;
+}
+:is(.sg, .gg) .sg-rund {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+}
+:is(.sg, .gg) .sg-rund img {
+  display: block;
+  margin: 0 auto;
+}
+/* Bereit melden: Gold zum Tippen, danach Grün mit Haken. */
+:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
+  border-image-source: url('/start/gruppe/knopf-gold.webp');
+  border-image-slice: 48 fill;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+:is(.sg, .gg) .sg-spielen[data-bereit] {
+  border-image-source: url('/hub/menue-knopf-holz.webp');
+  border-image-slice: 40 fill;
+  color: #9ff09a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+:is(.sg, .gg) .sg-spielen[data-bereit] strong {
+  color: #9ff09a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+/* Kurse als Wisch-Karussell. */
+:is(.sg, .gg) .gg-kurse {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 10px 30%;
+  margin: 0 -14px;
+}
+:is(.sg, .gg) .gg-kurse::-webkit-scrollbar {
+  display: none;
+}
+:is(.sg, .gg) .gg-kurs {
+  flex: 0 0 40%;
+  scroll-snap-align: center;
+  transform: scale(0.86);
+  opacity: 0.8;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+:is(.sg, .gg) .gg-kurs[data-an] {
+  transform: scale(1.06);
+  opacity: 1;
+}
+/* Symbol und Wort in den oberen Platten nebeneinander statt übereinander. */
+:is(.sg, .gg) .sg-pille {
+  gap: 6px;
+  padding: 0 12px 0 8px;
+}
+:is(.sg, .gg) .sg-pille img {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+:is(.sg, .gg) .sg-pille .sg-zahl {
+  left: 14px;
+  top: -12px;
+}
+/* Kurskarten im Karussell flacher, damit „Los geht’s“ ohne Rollen sichtbar bleibt. */
+:is(.sg, .gg) .gg-kurs img {
+  max-width: 58px;
+}
+:is(.sg, .gg) .gg-kurse {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+/* Feste Kartenbreite und ein Rand von genau einer halben Breite weniger einer
+   halben Karte: Nur so kann auch die erste und die letzte Karte in die Mitte
+   rollen (vorher klemmte Burghof links, scrollLeft wäre negativ gewesen). */
+:is(.sg, .gg) .gg-kurse {
+  padding-left: calc(50% - 62px);
+  padding-right: calc(50% - 62px);
+}
+:is(.sg, .gg) .gg-kurs {
+  flex: 0 0 124px;
+}
+/* Code von jemand anderem eingeben (codex-Befund 8). */
+:is(.sg, .gg) .sg-code-eingabe {
+  display: flex;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-code-eingabe .sg-suche {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 0.12em;
+}

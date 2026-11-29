@@ -54,9 +54,13 @@ export function rasterVon(emote: Emote): Bewegungsraster {
   return RASTER.find((b) => b.name === emote) ?? RASTER[0]!;
 }
 
-/** Die sechs Figuren der Probe. */
-export type Figur = 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
-export const FIGUREN: readonly Figur[] = ['eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+/**
+ * Die Figuren: `basis` ist der Start-Pinguin, den jeder hat (grüne Kappe,
+ * runde Brille, BG-Abzeichen — Robin, 29.11.2026); die übrigen sechs werden
+ * kaufbare Skins (Edelsteine). In der Probe tragen die Beispiel-Freunde sie.
+ */
+export type Figur = 'basis' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
+export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
 
 export function blattVon(figur: Figur): string {
   return `/start/gruppe/figuren/${figur}.webp`;

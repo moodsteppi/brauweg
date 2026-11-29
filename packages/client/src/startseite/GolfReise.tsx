@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { KURSE, Sterne } from './golfkurse';
 import { LobbyFigur } from './LobbyFigur';
+import { Pfeil } from './StartGruppe';
 
 /**
  * Die Golf-Reise — der Story-Modus allein (Robin, 29.11.2026: „ein Golf
@@ -49,7 +50,7 @@ export function GolfReise({
     <div className="gg gr" data-golf-reise="">
       <header className="gg-kopf">
         <button type="button" className="gg-rund" onClick={onZurueck} aria-label="Zurück">
-          ‹
+          <Pfeil />
         </button>
         <div className="gg-titel">
           <h1>Golf-Reise</h1>
@@ -100,7 +101,7 @@ export function GolfReise({
           );
         })}
         <span className="gr-figur" style={{ left: `${ort.figur.x * 100}%`, top: `${ort.figur.y * 100}%` }} aria-hidden="true">
-          <LobbyFigur figur="eisvogel" emote="winken" hoehe="clamp(64px, 12vh, 110px)" />
+          <LobbyFigur figur="basis" emote="winken" hoehe="clamp(64px, 12vh, 110px)" />
         </span>
       </section>
 

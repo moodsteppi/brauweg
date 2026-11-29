@@ -69,3 +69,16 @@ if (typeof (globalThis as { localStorage?: Storage }).localStorage?.clear !== 'f
  */
 Object.defineProperty(navigator, 'languages', { value: ['de-DE', 'de'], configurable: true });
 Object.defineProperty(navigator, 'language', { value: 'de-DE', configurable: true });
+
+/*
+ * Die Hub-Tests prüfen die bisherige Startseite. Seit dem 29.11.2026 ist die
+ * neue (Gruppe, `startseite/`) Standard; ihr Schalter liest den Browser beim
+ * Laden des Moduls. Hier vor jedem Import auf „alt“ gestellt — die eigenen
+ * Tests der neuen Startseite (`src/startseite/`) rendern sie direkt und
+ * prüfen den Schalter selbst.
+ */
+try {
+  window.localStorage.setItem('brauweg.startseite', 'alt');
+} catch {
+  /* ohne Speicher: dann gilt der Standard */
+}
