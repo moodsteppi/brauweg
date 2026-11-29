@@ -1,11 +1,14 @@
 /**
- * Schalter für „Golf neu" (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 3) — gebaut
- * wie der Schalter von Tafelrunde neu (Commit 684f4904, `tafelrundeNeu.ts`).
+ * Schalter zwischen „Golf neu" und dem alten Golf (docs/GOLF-NEU-UMSETZUNG.md,
+ * Abschnitt 3) — gebaut wie der Schalter von Tafelrunde neu (Commit 684f4904).
  *
- * Golf geht nicht in den nächsten Release: Ohne Schalter bleibt das heutige
- * Golf, wie es ist. Wer das neue sehen will, öffnet die Seite einmal mit
- * `?golf=neu`; die Wahl bleibt im Browser gespeichert, `?golf=alt` nimmt sie
- * zurück. Standard ist ALT.
+ * Seit dem 29.11.2026 ist Golf neu das normale Golf (Robin nach dem Test auf
+ * staging). Das alte bleibt erreichbar: Wer die Seite einmal mit `?golf=alt`
+ * öffnet, sieht es, bis er `?golf=neu` aufruft. Standard ist NEU.
+ *
+ * Gemerkt wird nur die Abweichung (`alt`). Ein gespeichertes `neu` stammt von
+ * den Testern aus der Zeit, als der Schalter andersherum stand, und meint
+ * dasselbe wie gar kein Eintrag.
  *
  * Diese Datei steht im Hauptpaket (App.tsx liest sie beim Laden). Deshalb
  * importiert sie nichts — vor allem nichts aus Physik, Bühne oder `three`.
@@ -15,7 +18,7 @@ const SCHLUESSEL = 'brauweg.golf';
 
 /** Exportiert für den Test; die App liest einmal beim Laden (`golfNeu`). */
 export function liesGolfSchalter(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') return true;
   let wunsch: string | null = null;
   try {
     wunsch = new URLSearchParams(window.location.search).get('golf');
@@ -23,17 +26,17 @@ export function liesGolfSchalter(): boolean {
     wunsch = null;
   }
   try {
-    if (wunsch === 'neu') window.localStorage.setItem(SCHLUESSEL, 'neu');
-    if (wunsch === 'alt') window.localStorage.removeItem(SCHLUESSEL);
+    if (wunsch === 'alt') window.localStorage.setItem(SCHLUESSEL, 'alt');
+    if (wunsch === 'neu') window.localStorage.removeItem(SCHLUESSEL);
     // Der Parameter gilt auch ohne Speicher (privates Fenster): Wer ihn
-    // ausdrücklich setzt, soll das neue Golf sehen, auch wenn es sich beim
+    // ausdrücklich setzt, bekommt seine Wahl, auch wenn sie sich beim
     // nächsten Aufruf nicht merken lässt.
-    if (wunsch === 'neu') return true;
     if (wunsch === 'alt') return false;
-    return window.localStorage.getItem(SCHLUESSEL) === 'neu';
+    if (wunsch === 'neu') return true;
+    return window.localStorage.getItem(SCHLUESSEL) !== 'alt';
   } catch {
-    // Ohne Speicher (gesperrt): das alte Golf, außer der Parameter sagt es anders.
-    return wunsch === 'neu';
+    // Ohne Speicher (gesperrt): das neue Golf, außer der Parameter sagt es anders.
+    return wunsch !== 'alt';
   }
 }
 
