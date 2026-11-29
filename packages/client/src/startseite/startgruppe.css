@@ -1322,10 +1322,22 @@
   border-image-width: 16px;
 }
 :is(.sg, .gg) .sg-seite {
-  /* Abgedunkelt wie die Bühne des Homescreens (Robin, 29.11.2026: „im Vergleich zu hell“). */
+  /* Der Raum bleibt gemalt, tritt aber zurück wie die Bühne des Homescreens: weichgezeichnet,
+     dunkel und mit dunklem Rand (Robin, 29.11.2026: erst „zu hell“, dann „zu unruhig und hell“).
+     Die Unschärfe liegt auf einer eigenen Ebene, sonst würde auch die Liste unscharf. */
+  isolation: isolate;
+  background: #120b06;
+}
+:is(.sg, .gg) .sg-seite::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
   background:
-    linear-gradient(180deg, rgba(14, 8, 3, 0.55), rgba(14, 8, 3, 0.4) 45%, rgba(14, 8, 3, 0.6)),
-    #1a120b url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+    radial-gradient(120% 75% at 50% 42%, rgba(10, 6, 2, 0.15), rgba(10, 6, 2, 0.75) 100%),
+    url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+  filter: blur(3px) brightness(0.5) saturate(0.85);
+  pointer-events: none;
 }
 :is(.sg, .gg) .sg-seite-kopf h2 {
   border: 12px solid transparent;
@@ -2098,4 +2110,11 @@
 }
 :is(.sg, .gg) .sg-seite .sg-code-eingabe {
   align-items: center;
+}
+:is(.sg, .gg) .sg-seite-inhalt {
+  /* Keine graue Bildlaufleiste über dem gemalten Raum — gewischt wird ohnehin. */
+  scrollbar-width: none;
+}
+:is(.sg, .gg) .sg-seite-inhalt::-webkit-scrollbar {
+  display: none;
 }
