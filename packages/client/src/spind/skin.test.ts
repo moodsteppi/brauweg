@@ -29,3 +29,13 @@ it('jede Seltenheit hat ihre gemalte Kachel, Unbekanntes die gewöhnliche', () =
   expect(kachelBild('legendaer')).toBe('/start/spind/kachel-legendaer.webp');
   expect(kachelBild('mythisch')).toBe('/start/spind/kachel-gewoehnlich.webp');
 });
+
+it('jede Figur hat gemessene Augen für die Anprobe', async () => {
+  const { AUGEN } = await import('./skin');
+  for (const figur of FIGUREN) {
+    const a = AUGEN[figur];
+    expect(a.x).toBeGreaterThan(150);
+    expect(a.x).toBeLessThan(250);
+    expect(a.abstand).toBeGreaterThan(30);
+  }
+});

@@ -326,82 +326,121 @@
   color: var(--sp-leise);
 }
 
-/* Darunter: Klanghalle und Konto (aus dem alten Profil übernommen). */
+/* Darunter: Klanghalle und Konto (aus dem alten Profil übernommen) — als
+   eine gemalte Tafel wie das Pokalregal (Robin, 29.11.2026: „die Icons hängen
+   links im Rahmen … wieder nicht vollflächig“). Die Zeilen tragen die Planke
+   als neunteiliges `border-image`: Die Ecken bleiben, wie sie gemalt sind, und
+   Bild und Text sitzen innerhalb des Rahmens statt darauf. */
 .sp .sp-mehr {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 36px;
+  padding: 26px 4px 8px;
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 22px / 0 stretch;
 }
-.sp button.sp-zeile {
+.sp .sp-mehr > .sp-schild {
+  top: -44px;
+}
+.sp button.sp-zeile,
+.sp.sp .sp-mehr .hb-mg {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 58px;
-  padding: 8px 18px 8px 12px;
-  border: 0;
-  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
-  font: 400 18px var(--sp-anz);
+  width: 100%;
+  min-height: 62px;
+  padding: 0 6px 0 4px;
+  border: 13px solid transparent;
+  border-image: url('/start/gruppe/holzleiste.webp') 44 fill / 13px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: 400 17px/1.1 var(--sp-anz);
   color: var(--sp-text);
   text-align: left;
 }
-.sp .sp-zeile img {
-  width: 38px;
-  height: 38px;
+.sp button.sp-zeile:active,
+.sp.sp .sp-mehr .hb-mg:active {
+  filter: brightness(1.12);
+}
+.sp .sp-zeile img,
+.sp.sp .sp-mehr .hb-mg > img,
+.sp.sp .sp-mehr .hb-mg-symbol {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  margin: -6px 0;
+  border-radius: 0;
+  background: none;
   object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
 }
-.sp .sp-zeile span {
+.sp .sp-zeile span,
+.sp.sp .sp-mehr .hb-mg-name {
   flex: 1;
+  min-width: 0;
 }
-.sp .sp-zeile b {
+.sp.sp .sp-mehr .hb-mg-name strong {
+  font: 400 17px/1.1 var(--sp-anz);
+  color: var(--sp-text);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.sp.sp .sp-mehr .hb-mg-name small {
+  color: var(--sp-leise);
+}
+.sp .sp-zeile b,
+.sp.sp .sp-mehr .hb-pf {
   color: var(--sp-gold-hell);
-  font-size: 22px;
+  font: 400 22px/1 var(--sp-anz);
 }
-/* Der übernommene Konto-Bereich (KontoBereich aus GameSelect) bringt die
-   flachen Kästen des alten Hubs mit; hier tragen auch seine Zeilen die
-   gemalte Planke. Doppelte Klasse, weil `:is(.hb, .spe) .hb-…` sonst gewinnt. */
+/* „Bald“ als kleine Goldplakette statt lila Pille. */
+.sp.sp .sp-mehr .hb-bald-marke {
+  padding: 4px 10px 5px;
+  border-radius: 0;
+  background: url('/start/gruppe/knopf-gold.webp') center / 100% 100% no-repeat;
+  font: 400 12px/1 var(--sp-anz);
+  color: #3a2208;
+}
 .sp.sp .sp-mehr .hb-blk {
-  gap: 8px;
+  display: contents;
 }
+/* Die Überschrift „Konto · Name“ ersetzt das Schild „Konto“ der Tafel. */
 .sp.sp .sp-mehr .hb-ab {
-  font: 400 20px/1 var(--sp-anz);
-  color: var(--sp-gold-hell);
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  display: none;
 }
 .sp.sp .sp-mehr .hb-liste {
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
   overflow: visible;
 }
-.sp.sp .sp-mehr .hb-mg {
-  min-height: 58px;
-  padding: 8px 18px 8px 12px;
+.sp.sp .sp-mehr .rechtliches {
+  margin: 4px 0 0;
+  text-align: center;
+  font: 700 13px var(--sp-txt);
+  color: var(--sp-leise);
+}
+.sp.sp .sp-mehr .rechtliches a {
+  color: var(--sp-gold-hell);
+}
+/* Die rote Platte ist nur auf 390 von 512 Pixeln gemalt (menue-knopf-rot);
+   so weit vergrößert, dass das Motiv die ganze Breite füllt. */
+.sp.sp .sp-mehr .hb-kn.is-gefahr {
+  width: 100%;
+  height: 56px;
   border: 0;
   border-radius: 0;
-  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  background: url('/hub/menue-knopf-rot.webp') center / 131.5% 100% no-repeat;
   box-shadow: none;
-}
-.sp.sp .sp-mehr .hb-mg > img {
-  background: none;
-  border-radius: 0;
-  object-fit: contain;
-}
-.sp.sp .sp-mehr .hb-mg-name strong {
-  font: 400 17px/1.1 var(--sp-anz);
-  color: var(--sp-text);
-}
-.sp.sp .sp-mehr .hb-kn.is-gefahr {
-  height: 54px;
-  border: 14px solid transparent;
-  border-image: url('/hub/menue-knopf-rot.webp') 40 fill / 14px / 0 stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: #fff3e8;
   font: 400 18px/1 var(--sp-anz);
+  color: #fff3e8;
+  text-shadow: 0 2px 0 rgba(60, 0, 0, 0.6);
 }
 
 /* =====================================================================
@@ -694,4 +733,24 @@
     height: 58px;
     font-size: 24px;
   }
+}
+
+/* Anprobe: Figur und darübergelegte Ebenen teilen sich ein Quadrat. Den Fuß-
+   Versatz trägt die Hülle, die Figur darin sitzt bündig (AnprobeFigur.tsx). */
+.sp .sp-anprobe {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+.sp .sp-anprobe > .sg-figur {
+  margin-bottom: 0 !important;
+}
+.sp .sp-anprobe-ebenen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
 }

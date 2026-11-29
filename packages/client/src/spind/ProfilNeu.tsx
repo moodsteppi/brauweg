@@ -5,6 +5,7 @@ import { inAppSichtbar } from '../app-sichtbar';
 import { t, zahl } from '../i18n';
 import { StueckAllein } from '../pinguin';
 import { LobbyFigur } from '../startseite/LobbyFigur';
+import { AnprobeFigur } from './AnprobeFigur';
 import { portraitVon } from '../startseite/lobby';
 import { eigeneFigur } from './skin';
 import { spindGesehen, type Reiter } from './spind-merker';
@@ -88,7 +89,7 @@ export function ProfilNeu({
 
       <section className="sp-garderobe">
         <button type="button" className="sp-figurplatz" onClick={() => onSpind('skins')} aria-label="Spind öffnen">
-          <LobbyFigur figur={figur} emote="stand" hoehe="80cqh" />
+          <AnprobeFigur figur={figur} hoehe="80cqh" hut={me.avatar.hut} brille={me.avatar.brille} />
         </button>
         <div className="sp-plaetze">
           <button type="button" className="sp-platz" onClick={() => onSpind('skins')}>
@@ -140,6 +141,7 @@ export function ProfilNeu({
       </section>
 
       <div className="sp-mehr">
+        <h2 className="sp-schild">Konto</h2>
         <button type="button" className="sp-zeile" onClick={onKlanghalle}>
           <img src="/hub/icon-klanghalle.webp" alt="" />
           <span>{t('profil.klanghalle')}</span>
