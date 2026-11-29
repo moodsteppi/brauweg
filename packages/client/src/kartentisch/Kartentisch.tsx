@@ -28,6 +28,8 @@ import type { Slot } from '../tisch';
 import type { Figur } from '../startseite/lobby';
 import { portraitVon } from '../startseite/lobby';
 import { szeneBild } from '../szenen';
+import { tf } from '../i18n/einsetzen';
+import { t } from '../i18n';
 import { TischPinguin } from './TischPinguin';
 import './kartentisch.css';
 
@@ -135,6 +137,81 @@ export function KtEigenesBild({
 }
 
 /**
+ * Was vor einem Pinguin auf dem Tisch liegt: Kartenfächer, Namensschild
+ * (Name, Punkte, Band), Marken darunter, Zuruf-Blase, Stichstapel.
+ *
+ * Gemeinsam für alle Kartenspiele — was ein Spiel Eigenes zeigt (Re/Kontra,
+ * Spieler/Geber, Ansagen), kommt als `band` und `marken` herein. Stapel und
+ * Zuruf-Bild reicht der Tisch fertig durch: `tisch/index.tsx` bindet dieses
+ * Modul schon für das Partie-Ende ein, ein Rückimport von dort wäre ein Kreis.
+ */
+export function KtPlatz({
+  slot,
+  aktiv,
+  weg = false,
+  partei = null,
+  name,
+  punkte,
+  band,
+  uhr,
+  marken,
+  sagt,
+  zuruf,
+  count,
+  deck,
+  stapel,
+}: {
+  slot: Slot;
+  aktiv: boolean;
+  weg?: boolean;
+  /** Klasse für die Partei-Farbe (`re`, `kontra`, `allein` …). */
+  partei?: string | null;
+  name: React.ReactNode;
+  punkte: number;
+  band?: React.ReactNode;
+  uhr?: React.ReactNode;
+  marken?: React.ReactNode;
+  sagt?: string | null;
+  zuruf?: React.ReactNode;
+  count: number;
+  deck: Deck;
+  stapel?: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div
+      className={`kt-platz kt-at-${slot}${aktiv ? ' is-aktiv' : ''}${partei ? ` kt-partei--${partei}` : ''}${
+        weg ? ' is-weg' : ''
+      }`}
+    >
+      {zuruf}
+      <KtFaecher count={count} deck={deck} />
+      <div className="kt-schild">
+        <span className="kt-schild-name">{name}</span>
+        <span className="kt-schild-zeile">
+          <b className="kt-punkte">{tf('tisch.punkteKurz', { punkte })}</b>
+          {band}
+        </span>
+      </div>
+      {/* „am Zug" steht ausgeschrieben unter dem Goldschild (codex-Pruefung
+          30.11.2026: Gold allein ging im Lampenlicht unter), samt Restzeit. */}
+      {(aktiv || marken) && (
+        <span className="kt-schild-marken">
+          {aktiv && (
+            <em className="kt-amzug">
+              {t('tisch.amZug')}
+              {uhr}
+            </em>
+          )}
+          {marken}
+        </span>
+      )}
+      {sagt && <span className="doko-blase kt-blase">{sagt}</span>}
+      {stapel && <span className="kt-stiche-ort">{stapel}</span>}
+    </div>
+  );
+}
+
+/**
  * Die verdeckten Karten eines Mitspielers als Fächer, den der Pinguin vor dem
  * Bauch hält — genau so viele, wie er hat. Der Fächer bleibt gleich breit:
  * Mit weniger Karten wird er lockerer, nicht schmaler, so springt das Schild
@@ -186,6 +263,7 @@ export function KtTreppchen({
               haltung={p.place === 1 ? 'jubeln' : p.place === 2 ? 'daumen' : 'winken'}
               schleife={p.place === 1}
             />
+            <span className="kt-treppchen-name">{p.name}</span>
           </div>
         );
       })}

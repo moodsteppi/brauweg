@@ -35,7 +35,7 @@ import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
 import { useTischklang } from '../tisch/klangtisch';
 import { type ConnectionStatus, useCountdown, useTable } from '../useTable';
 import { LernTipp } from '../lernen/LernTipp';
-import { KtEigenesBild, KtFaecher, KtFigur, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Figur } from '../startseite/lobby';
@@ -712,7 +712,9 @@ export function Table({
   const avatarOf = (seat: number): string | null => seatInfo(seat)?.avatarUrl ?? null;
   /** Neuer Tisch: welcher Pinguin an welchem Sitz sitzt (Bots reihum, Menschen ihr Skin). */
   const ktFiguren = figurenAmTisch(
-    Array.from({ length: seatCount }, (_, s) => ({ seat: s, isBot: isBotSeat(s), skin: seatInfo(s)?.skin })),
+    // Bot heisst hier: kein Konto. `isBotSeat` zaehlt auch die kurze
+    // Bot-Uebernahme mit (Verbindung weg) — dann wechselte die Figur.
+    Array.from({ length: seatCount }, (_, s) => ({ seat: s, isBot: !seatInfo(s)?.accountId, skin: seatInfo(s)?.skin })),
   );
 
   if (view.finished) {
@@ -1349,47 +1351,48 @@ const OpponentSeat = memo(function OpponentSeat({
   const vertical = istSeitlich(slot);
   if (neu) {
     return (
-      <div
-        className={`kt-platz kt-at-${slot}${active ? ' is-aktiv' : ''}${party ? ` kt-partei--${party}` : ''}${
-          hasLeft ? ' is-weg' : ''
-        }`}
-      >
-        {emote && <EmoteBlase emote={emote} />}
-        <KtFaecher count={count} deck={deck} />
-        <div className="kt-schild">
-          <span className="kt-schild-name">
-            {accountId && !isBot ? (
-              <button className="spielername" onClick={() => onShowProfile(accountId)}>
-                {name}
-              </button>
-            ) : (
-              <span>{isBot ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
-            )}
+      <KtPlatz
+        slot={slot}
+        aktiv={active}
+        weg={hasLeft}
+        partei={party}
+        name={
+          accountId && !isBot ? (
+            <button className="spielername" onClick={() => onShowProfile(accountId)}>
+              {name}
+            </button>
+          ) : (
+            <span>{isBot ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
+          )
+        }
+        punkte={score}
+        band={party ? <em className={`kt-band kt-band--${party}`}>{parteiName(party)}</em> : null}
+        uhr={active && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        marken={
+          leader || ansage || schweine || hasLeft || (botTakeover && !isBot) ? (
+            <>
+              {leader && <em className="doko-tag doko-tag--lead">{t('doko.aufspiel')}</em>}
+              {ansage && <em className="doko-tag doko-tag--ansage">{ansage}</em>}
+              {schweine && (
+                <em className="doko-tag doko-tag--schweine" title={t('doko.schweine.haelt')}>
+                  🐷
+                </em>
+              )}
+              {hasLeft && <em className="doko-tag">{t('tisch.ausgestiegen')}</em>}
+              {!hasLeft && botTakeover && !isBot && <em className="doko-tag">{t('doko.botUebernimmt')}</em>}
+            </>
+          ) : null
+        }
+        sagt={sagt}
+        zuruf={emote ? <EmoteBlase emote={emote} /> : null}
+        count={count}
+        deck={deck}
+        stapel={
+          <span className={showTrickPeek ? 'doko-stiche-wrap kt-stiche is-peek' : 'doko-stiche-wrap kt-stiche'}>
+            <StichStapel count={tricksWon} />
           </span>
-          <span className="kt-schild-zeile">
-            <b className="kt-punkte">{tf('tisch.punkteKurz', { punkte: score })}</b>
-            {party && <em className={`kt-band kt-band--${party}`}>{parteiName(party)}</em>}
-            {active && deadline !== null && <TurnClock deadline={deadline} />}
-          </span>
-        </div>
-        {(leader || ansage || schweine || hasLeft || (botTakeover && !isBot)) && (
-          <span className="kt-schild-marken">
-            {leader && <em className="doko-tag doko-tag--lead">{t('doko.aufspiel')}</em>}
-            {ansage && <em className="doko-tag doko-tag--ansage">{ansage}</em>}
-            {schweine && (
-              <em className="doko-tag doko-tag--schweine" title={t('doko.schweine.haelt')}>
-                🐷
-              </em>
-            )}
-            {hasLeft && <em className="doko-tag">{t('tisch.ausgestiegen')}</em>}
-            {!hasLeft && botTakeover && !isBot && <em className="doko-tag">{t('doko.botUebernimmt')}</em>}
-          </span>
-        )}
-        {sagt && <span className="doko-blase kt-blase">{sagt}</span>}
-        <span className={showTrickPeek ? 'doko-stiche-wrap kt-stiche is-peek' : 'doko-stiche-wrap kt-stiche'}>
-          <StichStapel count={tricksWon} />
-        </span>
-      </div>
+        }
+      />
     );
   }
   return (
