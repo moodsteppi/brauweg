@@ -254,6 +254,11 @@ export interface SeatInfo {
    * Umnummerieren beim Sofortstart ueberlebt.
    */
   readonly farbe: number | null;
+  /**
+   * Getragener Skin (`skin-<figur>`) oder null. Reine Anzeige: Der
+   * Kartentisch zeigt jeden als seinen Pinguin (Client: `kartentisch/`).
+   */
+  readonly skin: string | null;
 }
 
 export interface TableMessage {
