@@ -135,7 +135,16 @@ export interface Abruf {
   readonly gruppe: GruppenSicht | null;
   readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId }[];
   readonly freunde: readonly FreundStand[];
+  /**
+   * Die Mitglieder des eigenen Clans, die (noch) keine Freunde sind — Robin,
+   * 29.11.2026: Anfangs ist die Freundesliste oft leer, im Clan sind alle schon
+   * beisammen. Einladen darf man sie wie Freunde. `null` ohne Clan.
+   */
+  readonly clan: { readonly name: string; readonly mitglieder: readonly FreundStand[] } | null;
 }
+
+/** Wie lange die Clan-Liste eines Kontos gilt — der Abruf läuft im 2-Sekunden-Takt, ein Clan ändert sich selten. */
+const CLAN_MERKEN_MS = 30_000;
 
 export interface GruppenOptionen {
   readonly jetzt?: () => number;
@@ -178,20 +187,24 @@ export class GruppenDienst {
     if (gruppe?.suche) await this.sucheWeiter(gruppe, kontoId);
 
     const listen = await listFriendships(this.db, kontoId);
-    const skinVon = await this.skinsAusDb(listen.friends.map((f) => f.id));
-    const freunde: FreundStand[] = listen.friends.map((f) => {
-      const ihre = this.gruppeVonKonto(f.id);
+    const freundIds = new Set(listen.friends.map((f) => f.id));
+    const clan = await this.clanVon(kontoId);
+    const clanFremde = (clan?.mitglieder ?? []).filter((m) => !freundIds.has(m.id));
+    const skinVon = await this.skinsAusDb([...freundIds, ...clanFremde.map((m) => m.id)]);
+    const stand = (p: { id: string; name: string }): FreundStand => {
+      const ihre = this.gruppeVonKonto(p.id);
       return {
-        id: f.id,
-        name: f.displayName,
-        online: this.online(f.id),
+        id: p.id,
+        name: p.name,
+        online: this.online(p.id),
         inGruppe: (ihre?.mitglieder.length ?? 0) > 1,
         gruppengroesse: ihre?.mitglieder.length ?? 1,
         mitMir: !!gruppe && ihre?.id === gruppe.id,
-        skin: skinVon.get(f.id) ?? null,
+        skin: skinVon.get(p.id) ?? null,
       };
-    });
-    freunde.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'de'));
+    };
+    const ordne = (a: FreundStand, b: FreundStand): number => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'de');
+    const freunde = listen.friends.map((f) => stand({ id: f.id, name: f.displayName })).sort(ordne);
 
     const einladungen = this.einladungen
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
@@ -200,14 +213,57 @@ export class GruppenDienst {
         return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.modus.spiel };
       });
 
-    return { gruppe: gruppe ? this.sicht(gruppe, kontoId) : null, einladungen, freunde };
+    return {
+      gruppe: gruppe ? this.sicht(gruppe, kontoId) : null,
+      einladungen,
+      freunde,
+      clan: clan ? { name: clan.name, mitglieder: clanFremde.map(stand).sort(ordne) } : null,
+    };
+  }
+
+  /** Clan-Liste je Konto, kurz gemerkt (siehe `CLAN_MERKEN_MS`). */
+  private readonly clanMerker = new Map<string, { bis: number; clan: { name: string; mitglieder: { id: string; name: string }[] } | null }>();
+
+  /** Der (erste) Clan eines Kontos mit allen anderen Mitgliedern — oder null. */
+  private async clanVon(kontoId: string): Promise<{ name: string; mitglieder: { id: string; name: string }[] } | null> {
+    const gemerkt = this.clanMerker.get(kontoId);
+    if (gemerkt && gemerkt.bis > this.jetzt()) return gemerkt.clan;
+    const [meiner] = await this.db
+      .select({ id: s.club.id, name: s.club.name })
+      .from(s.clubMember)
+      .innerJoin(s.club, eq(s.club.id, s.clubMember.clubId))
+      .where(eq(s.clubMember.accountId, kontoId))
+      .orderBy(s.clubMember.joinedAt)
+      .limit(1);
+    let clan: { name: string; mitglieder: { id: string; name: string }[] } | null = null;
+    if (meiner) {
+      const zeilen = await this.db
+        .select({ id: s.account.id, name: s.account.displayName })
+        .from(s.clubMember)
+        .innerJoin(s.account, eq(s.account.id, s.clubMember.accountId))
+        .where(eq(s.clubMember.clubId, meiner.id));
+      clan = { name: meiner.name, mitglieder: zeilen.filter((z) => z.id !== kontoId) };
+    }
+    this.clanMerker.set(kontoId, { bis: this.jetzt() + CLAN_MERKEN_MS, clan });
+    return clan;
+  }
+
+  /** Einladen dürfen sich Freunde und Mitglieder desselben Clans. */
+  private async darfEinladen(von: string, an: string): Promise<boolean> {
+    if ((await relationshipBetween(this.db, von, an)) === 'friends') return true;
+    const [gemeinsam] = await this.db
+      .select({ clubId: s.clubMember.clubId })
+      .from(s.clubMember)
+      .where(and(eq(s.clubMember.accountId, an), inArray(s.clubMember.clubId, this.db.select({ id: s.clubMember.clubId }).from(s.clubMember).where(eq(s.clubMember.accountId, von)))))
+      .limit(1);
+    return !!gemeinsam;
   }
 
   /** Einen Freund einladen. Wer allein steht, macht dafür eine Gruppe auf und führt sie. */
   async einladen(kontoId: string, name: string, anKonto: string): Promise<Abruf> {
     this.lebt(kontoId);
     if (anKonto === kontoId) throw badRequest('selbst');
-    if ((await relationshipBetween(this.db, kontoId, anKonto)) !== 'friends') throw forbidden('keinFreund');
+    if (!(await this.darfEinladen(kontoId, anKonto))) throw forbidden('keinFreund');
     this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.mitglieder.length >= GRUPPE_MAX) throw conflict('gruppeVoll');
@@ -231,11 +287,8 @@ export class GruppenDienst {
     const e = this.einladungen.find((x) => x.id === einladungId && x.an === kontoId);
     if (!e) throw notFound('einladungWeg');
     const gruppe = this.gruppen.get(e.gruppeId);
-    // Gilt nur, solange der Absender noch in der Gruppe ist und befreundet bleibt.
-    const giltNoch =
-      !!gruppe &&
-      gruppe.mitglieder.some((m) => m.kontoId === e.von) &&
-      (await relationshipBetween(this.db, kontoId, e.von)) === 'friends';
+    // Gilt nur, solange der Absender noch in der Gruppe ist und Freund oder Clan-Mitglied bleibt.
+    const giltNoch = !!gruppe && gruppe.mitglieder.some((m) => m.kontoId === e.von) && (await this.darfEinladen(e.von, kontoId));
     if (!gruppe || !giltNoch) {
       this.einladungen = this.einladungen.filter((x) => x.id !== einladungId);
       throw notFound('einladungWeg');
@@ -550,6 +603,7 @@ export class GruppenDienst {
       if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) {
         this.lebenszeichen.delete(kontoId);
         this.skins.delete(kontoId);
+        this.clanMerker.delete(kontoId);
       }
     }
   }

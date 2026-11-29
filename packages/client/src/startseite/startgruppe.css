@@ -1322,7 +1322,10 @@
   border-image-width: 16px;
 }
 :is(.sg, .gg) .sg-seite {
-  background: #1a120b url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+  /* Abgedunkelt wie die Bühne des Homescreens (Robin, 29.11.2026: „im Vergleich zu hell“). */
+  background:
+    linear-gradient(180deg, rgba(14, 8, 3, 0.55), rgba(14, 8, 3, 0.4) 45%, rgba(14, 8, 3, 0.6)),
+    #1a120b url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
 }
 :is(.sg, .gg) .sg-seite-kopf h2 {
   border: 12px solid transparent;
@@ -1972,7 +1975,7 @@
   width: 16px;
   height: 16px;
 }
-:is(.sg, .gg) .sg-blatt .sg-trenner {
+:is(.sg, .gg) :is(.sg-blatt, .sg-seite) .sg-trenner {
   /* Überschrift wie im Entwurf: goldene Linien links und rechts statt grauer Großbuchstaben. */
   display: flex;
   align-items: center;
@@ -1982,10 +1985,48 @@
   letter-spacing: 0.02em;
   font: 400 15px var(--sg-anz);
 }
-:is(.sg, .gg) .sg-blatt .sg-trenner::before,
-:is(.sg, .gg) .sg-blatt .sg-trenner::after {
+:is(.sg, .gg) :is(.sg-blatt, .sg-seite) .sg-trenner::before,
+:is(.sg, .gg) :is(.sg-blatt, .sg-seite) .sg-trenner::after {
   content: '';
   flex: 1;
   height: 2px;
   background: linear-gradient(90deg, transparent, rgba(245, 192, 46, 0.8), transparent);
+}
+
+/* Mitte statt „unten rechts“ (Robin, 29.11.2026): Im Raster läuft ein Inhalt, der breiter ist als
+   die Innenfläche (Holzrand 10 px), nur nach rechts und unten über — die Figur im Emote-Knopf ist
+   1,2 Zellen breit, das Freunde-Bild 30 px in 26 px. Flex verteilt den Überstand auf beide Seiten. */
+:is(.sg, .gg) :is(.sg-rund, .sg-emote-knopf) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:is(.sg, .gg) .sg-rund img {
+  flex: none;
+  margin: 0;
+}
+:is(.sg, .gg) .sg-emote-knopf > * {
+  flex: none;
+}
+:is(.sg, .gg) .sg-trenner-clan img {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+:is(.sg, .gg) .sg-code-reihe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-code-reihe > .sg-holz {
+  flex: none;
+  height: 48px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+:is(.sg, .gg) .sg-code-reihe .sg-code-eingabe {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
 }

@@ -8,6 +8,10 @@ import { tf, tn } from '../i18n/einsetzen';
 /** Bis 9.999 ausgeschrieben (wie im Entwurf), darüber kurz („12K“). */
 const kopfZahl = (n: number): string => (n < 10000 ? zahl(n) : kompakteZahl(n));
 import { Pinguin } from '../pinguin';
+import { eigeneFigur } from '../spind/skin';
+import { portraitVon } from '../startseite/lobby';
+import { startseiteNeu } from '../startseite/schalter';
+import { imUmfang } from '../umfang';
 import { spiele } from '../klang';
 import { HubBildIcon, type HubMotiv } from './HubBildIcon';
 
@@ -79,11 +83,16 @@ export function NeuerRahmen<T extends Reiter>({
   // anderen Reiter haben ihre eigene Überschrift. Er hängt im Platz des
   // Starts und zieht mit ihm zur Seite — stünde er über dem Track, spränge
   // der Inhalt beim Wechsel um seine Höhe.
+  const neuerKopf = startseiteNeu && imUmfang('startseite-gruppe');
   const kopf = (
     <>
       <header className="hb-kopf">
         <button type="button" className="hb-spieler" onClick={() => onTab('profil' as T)} aria-label={tf('rahmen.spieler.aria', { name: me.displayName, stufe: me.level.stufe })}>
-          {me.avatarUrl ? (
+          {neuerKopf ? (
+            // Neue Startseite: nur der Kopf des eigenen 3D-Pinguins wie im Profil (Robin, 29.11.2026) —
+            // der ganze Pinguin steht ja schon groß auf der Bühne, das alte Profilbild passt nicht mehr dazu.
+            <img className="hb-ava" src={portraitVon(eigeneFigur(me))} alt="" draggable={false} />
+          ) : me.avatarUrl ? (
             <img className="hb-ava" src={serverAdresse(me.avatarUrl)} alt="" draggable={false} />
           ) : (
             <span className="hb-ava">

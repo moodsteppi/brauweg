@@ -1620,7 +1620,19 @@ export interface GruppenAbruf {
   readonly gruppe: GruppenSicht | null;
   readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: string }[];
   /** `skin`: der getragene Skin (`skin-<figur>`) oder null — dieselben Pinguine wie auf der Bühne. */
-  readonly freunde: readonly { id: string; name: string; online: boolean; inGruppe: boolean; gruppengroesse: number; mitMir: boolean; skin: string | null }[];
+  readonly freunde: readonly GruppenFreund[];
+  /** Mitglieder des eigenen Clans, die keine Freunde sind — einladen darf man sie trotzdem. `null` ohne Clan. */
+  readonly clan: { readonly name: string; readonly mitglieder: readonly GruppenFreund[] } | null;
+}
+
+export interface GruppenFreund {
+  readonly id: string;
+  readonly name: string;
+  readonly online: boolean;
+  readonly inGruppe: boolean;
+  readonly gruppengroesse: number;
+  readonly mitMir: boolean;
+  readonly skin: string | null;
 }
 
 /**

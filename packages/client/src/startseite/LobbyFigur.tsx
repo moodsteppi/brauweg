@@ -21,7 +21,7 @@ export function LobbyFigur({
   emote,
   onFertig,
   hoehe,
-  standbild,
+  standbild: standbildWunsch,
 }: {
   figur: Figur;
   emote: Emote;
@@ -32,6 +32,9 @@ export function LobbyFigur({
   standbild?: number;
 }): React.JSX.Element {
   const raster = rasterVon(emote);
+  // Im Stand steht der Pinguin still (Robin, 29.11.2026: das leichte Dauerwippen wirkte „längender“) —
+  // bewegt wird er nur, wenn er ein Emote spielt.
+  const standbild = standbildWunsch ?? (emote === 'stand' ? 0 : undefined);
   const [bild, setBild] = useState(() => (standbild === undefined ? 0 : Math.min(raster.bilder - 1, Math.round(standbild * (raster.bilder - 1)))));
   const fertig = useRef(onFertig);
   fertig.current = onFertig;

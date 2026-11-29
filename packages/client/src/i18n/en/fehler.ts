@@ -188,7 +188,7 @@ export default {
   'error.einladungWeg': 'This invite is no longer valid.',
   'error.gruppeVoll': 'The party is already full.',
   'error.gruppeZuGross': 'The party is too big for this game.',
-  'error.keinFreund': 'You can only invite friends.',
+  'error.keinFreund': 'You can only invite friends and members of your clan.',
   'error.keineGruppe': "You're not in a party right now.",
   'error.nichtFuehrend': 'Only the party leader can do that.',
   'error.selbst': "You can't invite yourself.",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { api, ApiError, gruppeApi, spielartenApi, type Me } from '../api';
+import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Me } from '../api';
 import { t } from '../i18n';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
@@ -175,16 +175,28 @@ export function StartGruppe({
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
-  const freundeListe: readonly Freund[] = istEcht
-    ? (echt.abruf?.freunde ?? []).map((f) => ({
-        id: f.id,
-        name: f.name,
-        figur: figurVonSkin(f.skin),
-        stufe: 0,
-        status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
-        zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe ${f.gruppengroesse}/${GRUPPE_MAX}` : 'Online · im Hub') : 'Offline',
-      }))
-    : BEISPIEL_FREUNDE;
+  const alsFreund = (f: GruppenFreund): Freund => ({
+    id: f.id,
+    name: f.name,
+    figur: figurVonSkin(f.skin),
+    stufe: 0,
+    status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
+    zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe ${f.gruppengroesse}/${GRUPPE_MAX}` : 'Online · im Hub') : 'Offline',
+  });
+  const freundeListe: readonly Freund[] = istEcht ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
+  // Der Clan im Einladen (Robin, 29.11.2026): Anfangs ist die Freundesliste oft leer, im Clan sind alle schon da.
+  const clan: { name: string; mitglieder: readonly Freund[] } | null = istEcht
+    ? echt.abruf?.clan
+      ? { name: echt.abruf.clan.name, mitglieder: echt.abruf.clan.mitglieder.map(alsFreund) }
+      : null
+    : {
+        // Probe: zwei Clan-Kameraden, die keine Freunde sind.
+        name: 'Eisbrecher',
+        mitglieder: [
+          { id: 'clan-kai', name: 'Kai', figur: 'eisvogel', stufe: 7, status: 'hub', zeile: 'Online · im Hub' },
+          { id: 'clan-ida', name: 'Ida', figur: 'mia', stufe: 4, status: 'offline', zeile: 'Offline' },
+        ],
+      };
   const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;
   const [code, setCode] = useState<string | null>(null);
 
@@ -427,6 +439,25 @@ export function StartGruppe({
 
   const { aufgaben, truhen } = me.bereit;
 
+  /** Link (oder nur den Code) der Gruppe teilen — vom Einladen-Blatt und vom Banner der Freundesseite. */
+  const teilen = async (nurCode: boolean): Promise<void> => {
+    if (!istEcht) {
+      melde(nurCode ? 'Code kopiert' : 'Einladungslink kopiert');
+      return;
+    }
+    try {
+      const c = g?.code ?? (await gruppeApi.code()).code;
+      setCode(c);
+      echt.neu();
+      const text = nurCode ? c : linkFuer(c);
+      if (!nurCode && navigator.share) await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
+      else await navigator.clipboard?.writeText(text);
+      melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
+    } catch {
+      /* abgebrochen */
+    }
+  };
+
   const suchBalken =
     istEcht && g?.suche ? (
       <SuchBalken
@@ -531,7 +562,7 @@ export function StartGruppe({
         </button>
         <div className="sg-knoepfe">
           <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
-            <LobbyFigur figur={eigene} emote="tanzen" hoehe="46px" standbild={0.3} />
+            <LobbyFigur figur={eigene} emote="winken" hoehe="58px" standbild={0.5} />
           </button>
           <button
             type="button"
@@ -637,6 +668,7 @@ export function StartGruppe({
       {blatt === 'einladen' && (
         <EinladenBlatt
           freunde={freundeListe.filter((f) => !mitglieder.some((m) => m.id === f.id))}
+          clan={clan ? { name: clan.name, mitglieder: clan.mitglieder.filter((f) => !mitglieder.some((m) => m.id === f.id)) } : null}
           eingeladen={eingeladen}
           voll={mitglieder.length >= GRUPPE_MAX}
           onLaden={lade}
@@ -655,23 +687,7 @@ export function StartGruppe({
               melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
             }
           }}
-          onTeilen={async (nurCode) => {
-            if (!istEcht) {
-              melde(nurCode ? 'Code kopiert' : 'Einladungslink kopiert');
-              return;
-            }
-            try {
-              const c = g?.code ?? (await gruppeApi.code()).code;
-              setCode(c);
-              echt.neu();
-              const text = nurCode ? c : linkFuer(c);
-              if (!nurCode && navigator.share) await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
-              else await navigator.clipboard?.writeText(text);
-              melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
-            } catch {
-              /* abgebrochen */
-            }
-          }}
+          onTeilen={teilen}
           onZu={() => setBlatt(null)}
         />
       )}
@@ -687,7 +703,7 @@ export function StartGruppe({
             setBlatt(null);
             setEinladung(f);
           }}
-          onLink={() => setBlatt('einladen')}
+          onLink={() => void teilen(false)}
           onZu={() => setBlatt(null)}
         />
       )}
@@ -1029,6 +1045,7 @@ function FreundZeile({ f, rechts }: { f: Freund; rechts: React.ReactNode }): Rea
 
 function EinladenBlatt({
   freunde,
+  clan,
   eingeladen,
   voll,
   onLaden,
@@ -1038,6 +1055,8 @@ function EinladenBlatt({
   onZu,
 }: {
   freunde: readonly Freund[];
+  /** Mitglieder des eigenen Clans, die (noch) keine Freunde sind — einladen darf man sie wie Freunde. */
+  clan: { name: string; mitglieder: readonly Freund[] } | null;
   eingeladen: ReadonlySet<string>;
   voll: boolean;
   onLaden: (f: Freund) => void;
@@ -1050,68 +1069,99 @@ function EinladenBlatt({
 }): React.JSX.Element {
   const [suche, setSuche] = useState('');
   const [codeEingabe, setCodeEingabe] = useState('');
-  const treffer = freunde.filter((f) => f.name.toLowerCase().includes(suche.trim().toLowerCase()));
+  const passt = (f: Freund): boolean => f.name.toLowerCase().includes(suche.trim().toLowerCase());
+  const treffer = freunde.filter(passt);
   const online = treffer.filter((f) => f.status !== 'offline');
   const offline = treffer.filter((f) => f.status === 'offline');
+  const clanTreffer = (clan?.mitglieder ?? []).filter(passt).sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
   const knopf = (f: Freund): React.ReactNode =>
     eingeladen.has(f.id) ? (
       <span className="sg-eingeladen">Eingeladen ✓</span>
+    ) : f.status === 'offline' ? (
+      <span className="sg-leise">offline</span>
     ) : (
-      <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)} disabled={voll || f.status === 'offline'}>
+      <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)} disabled={voll}>
         Einladen
       </button>
     );
+  // Eine ganze Seite im Stil der Freundesseite statt eines Blatts über dem Homescreen
+  // (Robin, 29.11.2026: „Teilen führt wieder in den alten Screen“).
   return (
-    <Unterblatt titel="In Gruppe einladen" unter={voll ? `Die Gruppe ist voll (${GRUPPE_MAX})` : undefined} onZu={onZu}>
-      {/* Wer (noch) kein Freund ist, kommt über Link oder Code in die Gruppe —
-          das ersetzt den alten Tisch-Code (Robin: „nicht alle, mit denen ich
-          spielen will, sind gleich Freunde“). */}
-      <div className="sg-link">
-        <p>Jeder mit Link oder Code kann beitreten — auch ohne Freundschaft.</p>
-        <div className="sg-zwei">
-          <button type="button" className="sg-gold" onClick={() => onTeilen(false)}>
-            Link teilen
+    <Ueberlage>
+      <div className="sg-seite" role="dialog" aria-label="In Gruppe einladen">
+        <header className="sg-seite-kopf">
+          <button type="button" className="sg-zurueck" onClick={onZu} aria-label="Zurück">
+            <Pfeil />
           </button>
-          <button type="button" className="sg-holz" onClick={() => onTeilen(true)}>
-            {code ? `Code ${code}` : 'Code zeigen'}
+          <h2>Einladen</h2>
+        </header>
+        <div className="sg-seite-inhalt">
+          {voll && <p className="sg-zettel">Die Gruppe ist voll ({GRUPPE_MAX}).</p>}
+          {/* Wer (noch) kein Freund ist, kommt über Link oder Code in die Gruppe —
+              das ersetzt den alten Tisch-Code (Robin: „nicht alle, mit denen ich
+              spielen will, sind gleich Freunde“). */}
+          <button type="button" className="sg-banner" onClick={() => onTeilen(false)}>
+            <span>
+              <strong>Link teilen</strong>
+              <small>Wer ihn öffnet, ist dabei, auch ohne Freundschaft</small>
+            </span>
+            <b className="sg-gold sg-klein">Teilen</b>
           </button>
-        </div>
-        <form
-          className="sg-code-eingabe"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
-          }}
-        >
-          <label className="sg-suchfeld sg-code-feld">
-            <input
-              placeholder="Code eingeben"
-              aria-label="Code von jemand anderem"
-              value={codeEingabe}
-              maxLength={8}
-              autoCapitalize="characters"
-              onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
-            />
+          <div className="sg-code-reihe">
+            <button type="button" className="sg-holz" onClick={() => onTeilen(true)}>
+              {code ? `Code ${code}` : 'Code zeigen'}
+            </button>
+            <form
+              className="sg-code-eingabe"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
+              }}
+            >
+              <label className="sg-suchfeld sg-code-feld">
+                <input
+                  placeholder="Code eingeben"
+                  aria-label="Code eingeben"
+                  value={codeEingabe}
+                  maxLength={8}
+                  autoCapitalize="characters"
+                  onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+                />
+              </label>
+              <button type="submit" className="sg-gold sg-klein" disabled={codeEingabe.trim().length < 3}>
+                Beitreten
+              </button>
+            </form>
+          </div>
+          <label className="sg-suchfeld">
+            <Lupe />
+            <input placeholder="Name suchen" aria-label="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
           </label>
-          <button type="submit" className="sg-gold" disabled={codeEingabe.trim().length < 3}>
-            Beitreten
-          </button>
-        </form>
+          <h3 className="sg-trenner">Freunde online</h3>
+          {online.length === 0 && <p className="sg-zettel">Gerade ist keiner deiner Freunde online.</p>}
+          {online.map((f) => (
+            <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
+          ))}
+          {clan && (
+            <>
+              <h3 className="sg-trenner sg-trenner-clan">
+                <img src="/hub/tab-clan.webp" alt="" />
+                Clan {clan.name}
+              </h3>
+              {clanTreffer.length === 0 && <p className="sg-zettel">Im Clan ist sonst gerade niemand, den du einladen kannst.</p>}
+              {clanTreffer.map((f) => (
+                <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
+              ))}
+            </>
+          )}
+          {offline.length > 0 && <h3 className="sg-trenner">Freunde offline</h3>}
+          {offline.map((f) => (
+            <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
+          ))}
+        </div>
+        <img className="sg-seite-szene" src="/start/gruppe/postbote.webp" alt="" />
       </div>
-      <label className="sg-suchfeld">
-        <Lupe />
-        <input placeholder="Freund suchen" aria-label="Freund suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
-      </label>
-      <h3 className="sg-trenner">Online</h3>
-      {online.length === 0 && <p className="sg-zettel">Gerade ist keiner deiner Freunde online.</p>}
-      {online.map((f) => (
-        <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
-      ))}
-      {offline.length > 0 && <h3 className="sg-trenner">Offline</h3>}
-      {offline.map((f) => (
-        <FreundZeile key={f.id} f={f} rechts={<span className="sg-leise">offline</span>} />
-      ))}
-    </Unterblatt>
+    </Ueberlage>
   );
 }
 
