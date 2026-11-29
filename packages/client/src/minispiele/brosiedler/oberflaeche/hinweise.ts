@@ -81,7 +81,8 @@ export function hatUnverbundenes(s: Teilsicht): boolean {
  * passt (die Insel-Frage stellt sich erst mit Bürgern).
  */
 const FOLGE: { id: HinweisId; erledigt: (s: Teilsicht) => boolean; bereit?: (s: Teilsicht) => boolean }[] = [
-  { id: 'willkommen', erledigt: () => false },
+  // Wer schon Bürger hat, braucht kein Willkommen (geladener Beispielstand, Einstellungen zurückgesetzt).
+  { id: 'willkommen', erledigt: (s) => stufe(s) >= 1 },
   { id: 'huette', erledigt: hatHaus },
   { id: 'markt', erledigt: (s) => hat(s, 'marktplatz') },
   { id: 'fisch', erledigt: (s) => hat(s, 'fischer') },
