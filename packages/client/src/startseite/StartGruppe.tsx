@@ -313,7 +313,7 @@ export function StartGruppe({
   const alleBereit = mitglieder.every((m) => m.bereit);
 
   /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
-  const starteGruppe = async (spiel: string, art: string | null): Promise<void> => {
+  const starteGruppe = async (spiel: string, art: string | null, auffuellen: 'bots' | 'online' = 'online'): Promise<void> => {
     try {
       let config: unknown;
       if (art) {
@@ -321,8 +321,10 @@ export function StartGruppe({
         config = arten?.spielarten?.find((x: { id: string }) => x.id === art)?.config;
       }
       // Wahl und Start in einem Aufruf: Kein früheres Modus-Update kann dazwischenfunken.
-      const sicht = await gruppeApi.start(spiel, art, config);
-      if (sicht.tisch) zumTisch(sicht.tisch, sicht.ich);
+      // Mit der Gruppe zuerst online suchen (Robin: „mit mehreren soll er online zuerst vorschlagen“).
+      const sicht = await gruppeApi.start(spiel, art, config, auffuellen);
+      echt.neu();
+      if (sicht.tisch && !sicht.suche) zumTisch(sicht.tisch, sicht.ich);
     } catch {
       melde('Der Tisch für die Gruppe ließ sich nicht öffnen');
     }
@@ -417,6 +419,7 @@ export function StartGruppe({
           figur: m.figur,
           fuehrt: m.id === fuehrend,
         }))}
+        onResume={istEcht ? onResume : undefined}
         kurs={sichtModus.art ?? 'burghof'}
         onKurs={(art) => {
           setModus({ spiel: 'golf', art });
@@ -495,6 +498,25 @@ export function StartGruppe({
         </div>
       )}
 
+      {istEcht && g?.suche && (
+        <SuchBalken
+          suche={g.suche}
+          fuehrt={ichFuehre}
+          gruppe={mitglieder.length}
+          onAbbrechen={() =>
+            void gruppeApi
+              .sucheAbbrechen()
+              .then(() => echt.neu())
+              .catch(() => undefined)
+          }
+          onBots={() =>
+            void gruppeApi
+              .sucheAbbrechen()
+              .then(() => starteGruppe(g.modus.spiel, g.modus.art, 'bots'))
+              .catch(() => undefined)
+          }
+        />
+      )}
       <div className="sg-unten">
         <button type="button" className="sg-modus" onClick={() => (ichFuehre ? setBlatt('modus') : melde('Den Modus wählt, wer die Gruppe führt'))}>
           <span className="sg-modus-bild" style={{ backgroundImage: `url(${modusBild(gewaehlt.spiel)})` }} />
@@ -514,6 +536,7 @@ export function StartGruppe({
             type="button"
             className="sg-spielen"
             onClick={spielen}
+            disabled={!!(istEcht && g?.suche)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!ichFuehre && ichBereit) || undefined}
           >
@@ -524,7 +547,7 @@ export function StartGruppe({
                 {ichFuehre
                   ? allein
                     ? 'Allein starten'
-                    : `Mit Gruppe (${mitglieder.length})`
+                    : `Mit Gruppe (${mitglieder.length}) · erst online`
                   : ichBereit
                     ? `${fuehrerName} startet gleich`
                     : 'Tippen, wenn du so weit bist'}
@@ -706,6 +729,49 @@ export function StartGruppe({
 }
 
 /* ------------------------------------------------------------------------ */
+
+/**
+ * Die gemeinsame Mitspielersuche der Gruppe: Restzeit, wie viele schon da
+ * sind, und für den, der führt, „Abbrechen“ und „Sofort mit Bots“.
+ */
+function SuchBalken({
+  suche,
+  fuehrt,
+  gruppe,
+  onAbbrechen,
+  onBots,
+}: {
+  suche: { gameId: string; restMs: number; suchende: number };
+  fuehrt: boolean;
+  gruppe: number;
+  onAbbrechen: () => void;
+  onBots: () => void;
+}): React.JSX.Element {
+  const sekunden = Math.ceil(suche.restMs / 1000);
+  const fremde = Math.max(0, suche.suchende - gruppe);
+  return (
+    <section className="sg-suchbalken" aria-live="polite">
+      <span className="sg-suchbalken-rad" aria-hidden="true" />
+      <span className="sg-suchbalken-text">
+        <strong>Suche Mitspieler …</strong>
+        <small>
+          {fremde > 0 ? `${fremde} Mitspieler gefunden` : 'Noch niemand dazu'}
+          {sekunden > 0 ? ` · noch ${sekunden} s, dann füllen Bots auf` : ' · der Tisch wird gebaut'}
+        </small>
+      </span>
+      {fuehrt && (
+        <span className="sg-suchbalken-knoepfe">
+          <button type="button" className="sg-gold sg-klein" onClick={onBots}>
+            Sofort mit Bots
+          </button>
+          <button type="button" className="sg-holz sg-klein" onClick={onAbbrechen} aria-label="Suche abbrechen">
+            <Kreuz />
+          </button>
+        </span>
+      )}
+    </section>
+  );
+}
 
 /**
  * Die gemessene Höhe eines Elements. Bewusst gemessen statt mit

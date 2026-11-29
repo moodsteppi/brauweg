@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LobbyFigur } from './LobbyFigur';
 import { Kreuz, Pfeil, Ueberlage, useHoehe } from './StartGruppe';
 import { GolfReise } from './GolfReise';
-import { KURSE, Sterne, inselVon } from './golfkurse';
+import { Sterne, inselVon, useKurse } from './golfkurse';
 import type { Figur } from './lobby';
 
 /**
@@ -25,6 +25,7 @@ export function GolfGruppe({
   onKurs,
   onZurueck,
   onLos,
+  onResume,
 }: {
   gruppe: readonly {
     id: string;
@@ -36,13 +37,16 @@ export function GolfGruppe({
   onKurs: (id: string) => void;
   onZurueck: () => void;
   onLos: () => void;
+  /** Gesetzt, wenn ein Server da ist: Die Golf-Reise öffnet dann ihren Tisch selbst. */
+  onResume?: (gameId: string, tableId: string) => void;
 }): React.JSX.Element {
+  const kurse = useKurse();
   const [regeln, setRegeln] = useState(false);
   const [reise, setReise] = useState(false);
   const reihe = useRef<HTMLDivElement | null>(null);
   const wischUhr = useRef<number | undefined>(undefined);
   const erstesMal = useRef(true);
-  const gewaehlt = KURSE.find((k) => k.id === kurs) ?? KURSE[0]!;
+  const gewaehlt = kurse.find((k) => k.id === kurs) ?? kurse[0]!;
   useEffect(() => {
     const el = reihe.current;
     const karte = el?.querySelector<HTMLElement>(`[data-kurs="${kurs}"]`);
@@ -51,7 +55,7 @@ export function GolfGruppe({
     el.scrollTo?.({ left: karte.offsetLeft + karte.offsetWidth / 2 - el.clientWidth / 2, behavior: erstesMal.current ? 'auto' : 'smooth' });
     erstesMal.current = false;
   }, [kurs]);
-  const gesamt = KURSE.reduce((s, k) => s + k.sterne, 0);
+  const gesamt = kurse.reduce((s, k) => s + k.sterne, 0);
   const allein = gruppe.length === 1;
   // Bis acht Figuren auf der Grünfläche: eine Reihe bis vier, dann zwei.
   const n = gruppe.length;
@@ -60,7 +64,7 @@ export function GolfGruppe({
   const [ref, h] = useHoehe<HTMLElement>();
 
   if (reise) {
-    return <GolfReise kurs={kurs} onKurs={onKurs} onZurueck={() => setReise(false)} onSpielen={onLos} />;
+    return <GolfReise kurs={kurs} onKurs={onKurs} onZurueck={() => setReise(false)} onSpielen={onLos} onResume={onResume} />;
   }
 
   return (
@@ -124,7 +128,7 @@ export function GolfGruppe({
           }, 140);
         }}
       >
-        {KURSE.map((k) => {
+        {kurse.map((k) => {
           const zu = k.ab > gesamt;
           return (
             <button
@@ -178,7 +182,7 @@ export function GolfGruppe({
               <img src="/hub/start-einstiege/play.webp" alt="" />
               <span>
                 <strong>Los geht’s</strong>
-                <small>Gruppe · {gewaehlt.name} · freie Plätze: Bots</small>
+                <small>Gruppe · {gewaehlt.name} · erst online, dann Bots</small>
               </span>
             </button>
             <button type="button" className="sg-holz sg-breit" onClick={() => setReise(true)}>

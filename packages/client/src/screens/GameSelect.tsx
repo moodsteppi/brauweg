@@ -480,6 +480,7 @@ export function GameSelect({
                 onPick(id);
               }}
               onResume={onResume}
+              onSuche={() => setTab('spielen')}
               onZu={() => setSpielBlatt(null)}
             />
           </Suspense>

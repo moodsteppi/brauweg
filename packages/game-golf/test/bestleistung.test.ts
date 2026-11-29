@@ -350,3 +350,23 @@ test('Pruefsumme mit festen Zahlen — dieselbe Rechnung wie pruefsumme() im Cli
   assert.equal(pruefsummeDerTafel(TAFEL), pruefsummeDerTafel([[2, 3], [4, 1], [3, 5]]));
   assert.notEqual(pruefsummeDerTafel(TAFEL), pruefsummeDerTafel([[3, 2], [4, 1], [3, 5]]));
 });
+
+test('Golf neu: der Kurs als Ganzes zaehlt als kurs:<kennung> — auch im Fun-Modus, nur ganz eingelocht', () => {
+  // Sechs Loecher Burghof, Anna 2 je Loch, Bert laesst Loch 4 nicht fallen.
+  const tafel = [
+    [2, 3],
+    [2, 3],
+    [2, 3],
+    [2, 9],
+    [2, 3],
+    [2, 3],
+  ];
+  const eingelocht = tafel.map((reihe, loch) => reihe.map((_, s) => !(loch === 3 && s === 1)));
+  const p = gemeldet(golf.createParty({ config: { kurs: 'burghof', modus: 'fun' }, seats: 2, rounds: 6, seed: 4711 }), [
+    [0, meldung(tafel, 2, eingelocht)],
+    [1, meldung(tafel, 2, eingelocht)],
+  ]);
+  const jeSitz = bestleistungenJeSitz(p);
+  assert.deepEqual(jeSitz[0], [{ inhaltId: 'kurs:burghof', wert: 12, richtung: 'tief' }], 'Anna: Summe, keine Bahnwerte im Fun-Modus');
+  assert.deepEqual(jeSitz[1], [], 'Bert: ein Loch nicht gefallen — kein Kursergebnis');
+});

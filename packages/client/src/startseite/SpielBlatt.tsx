@@ -21,6 +21,7 @@ export function SpielBlatt({
   gruppe,
   onEinstieg,
   onResume,
+  onSuche,
   onZu,
 }: {
   gameId: string;
@@ -29,6 +30,8 @@ export function SpielBlatt({
   /** Der bisherige Spieleinstieg (Quick-Play, Bots, Freunde). */
   onEinstieg: () => void;
   onResume?: (gameId: string, tableId: string) => void;
+  /** Die Suche läuft — die Startseite zeigt sie (und geht von dort an den Tisch). */
+  onSuche?: () => void;
   onZu: () => void;
 }): React.JSX.Element {
   const arten = useSpielarten(gameId);
@@ -43,9 +46,11 @@ export function SpielBlatt({
     setFehler(null);
     try {
       const art = arten.gewaehlt;
-      const sicht = await gruppeApi.start(gameId, art?.id ?? null, art?.config);
-      if (sicht.tisch && sicht.tisch.teilnehmer.includes(sicht.ich)) onResume?.(sicht.tisch.gameId, sicht.tisch.id);
+      // Online zuerst: Die Gruppe sucht gemeinsam, die Startseite zeigt die Suche und geht hin, wenn der Tisch steht.
+      const sicht = await gruppeApi.start(gameId, art?.id ?? null, art?.config, 'online');
+      if (sicht.tisch && !sicht.suche && sicht.tisch.teilnehmer.includes(sicht.ich)) onResume?.(sicht.tisch.gameId, sicht.tisch.id);
       onZu();
+      if (sicht.suche) onSuche?.();
     } catch (e) {
       const code = (e as { code?: string }).code;
       setFehler(code === 'gruppeZuGross' ? `${name} hat nicht genug Plätze für ${n}` : 'Der Tisch ließ sich nicht öffnen');
@@ -80,7 +85,7 @@ export function SpielBlatt({
             <img src="/hub/start-einstiege/play.webp" alt="" />
             <span>
               <strong>Mit Gruppe spielen</strong>
-              <small>{n} Spieler · freie Plätze spielen Bots</small>
+              <small>{n} Spieler · freie Plätze erst online, dann Bots</small>
             </span>
           </button>
         ) : (

@@ -1760,3 +1760,62 @@
   min-width: 0;
   letter-spacing: 0.12em;
 }
+
+/* Gemeinsame Mitspielersuche der Gruppe (online auffüllen). */
+:is(.sg, .gg) .sg-suchbalken {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) .sg-suchbalken-rad {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 215, 120, 0.3);
+  border-top-color: var(--sg-gold-hell);
+  animation: sg-dreh 0.9s linear infinite;
+}
+@keyframes sg-dreh {
+  to {
+    transform: rotate(360deg);
+  }
+}
+:is(.sg, .gg) .sg-suchbalken-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+:is(.sg, .gg) .sg-suchbalken-text strong {
+  font: 400 16px var(--sg-anz);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-suchbalken-text small {
+  font: 700 12px var(--sg-txt);
+  color: var(--sg-text);
+}
+:is(.sg, .gg) .sg-suchbalken-knoepfe {
+  display: flex;
+  gap: 6px;
+}
+:is(.sg, .gg) .sg-suchbalken-knoepfe .sg-holz {
+  min-width: 36px;
+}
+/* Suchbalken: Text oben in einer Zeile, Knöpfe darunter — nebeneinander war es am Handy zu eng. */
+:is(.sg, .gg) .sg-suchbalken {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding: 10px 18px 12px;
+}
+:is(.sg, .gg) .sg-suchbalken-text small {
+  font-size: 11px;
+}
+:is(.sg, .gg) .sg-suchbalken-knoepfe {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+}

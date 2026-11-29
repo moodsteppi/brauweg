@@ -1,45 +1,88 @@
+import { useEffect, useState } from 'react';
+
+import { api } from '../api';
+
 /**
- * Die drei Golfkurse der Probe mit Beispiel-Sternen (Golf in der Gruppe und
- * die Golf-Reise). Später kommen Sterne und Bestwerte aus dem Konto.
+ * Die Golfkurse mit Sternen — für Golf in der Gruppe und die Golf-Reise.
+ *
+ * **Sterne im Konto** (Robin, 29.11.2026): Golf meldet am Partieende je Kurs
+ * die Gesamtzahl der Schläge als Bestleistung `kurs:<kennung>`
+ * (game-golf/src/bestleistung.ts); der Server behält je Konto die beste. Die
+ * Sterne rechnet die Oberfläche aus diesem Bestwert und den Zielen hier — sie
+ * sind kein eigener Datensatz, also kann nichts auseinanderlaufen.
+ *
+ * Die Ziele hängen am Par der Kurse (Bahnkarten unter
+ * minispiele/golf/karten/neu): ★ bis Par + 6, ★★ bis Par + 2, ★★★ ab Par − 1.
+ * Sterne schalten die nächste Insel der Golf-Reise frei; mit der Gruppe ist
+ * jeder Kurs offen.
  */
 
-export interface Kurs {
+export interface KursDaten {
   readonly id: string;
   readonly name: string;
-  readonly sterne: number;
-  readonly bestwert: number | null;
-  /** Sternziele in Schlägen für ★, ★★, ★★★. */
-  readonly ziele: readonly [number, number, number];
+  readonly par: number;
   /** Sterne, die man allein zum Freischalten braucht (0 = frei). */
   readonly ab: number;
 }
 
-export const KURSE: readonly Kurs[] = [
-  {
-    id: 'burghof',
-    name: 'Burghof',
-    sterne: 2,
-    bestwert: 15,
-    ziele: [20, 16, 13],
-    ab: 0,
-  },
-  {
-    id: 'piratenbucht',
-    name: 'Piratenbucht',
-    sterne: 1,
-    bestwert: 22,
-    ziele: [24, 19, 16],
-    ab: 0,
-  },
-  {
-    id: 'eisberg',
-    name: 'Eisberg',
-    sterne: 0,
-    bestwert: null,
-    ziele: [27, 22, 18],
-    ab: 5,
-  },
+export interface Kurs extends KursDaten {
+  readonly sterne: number;
+  readonly bestwert: number | null;
+  /** Sternziele in Schlägen für ★, ★★, ★★★. */
+  readonly ziele: readonly [number, number, number];
+}
+
+export const KURS_DATEN: readonly KursDaten[] = [
+  { id: 'burghof', name: 'Burghof', par: 18, ab: 0 },
+  { id: 'piratenbucht', name: 'Piratenbucht', par: 19, ab: 1 },
+  { id: 'eisberg', name: 'Eisberg', par: 18, ab: 4 },
 ];
+
+export function zieleVon(par: number): readonly [number, number, number] {
+  return [par + 6, par + 2, par - 1];
+}
+
+export function sterneFuer(bestwert: number | null, par: number): number {
+  if (bestwert === null) return 0;
+  return zieleVon(par).filter((ziel) => bestwert <= ziel).length;
+}
+
+function mitBestwerten(bestwerte: ReadonlyMap<string, number>): Kurs[] {
+  return KURS_DATEN.map((k) => {
+    const bestwert = bestwerte.get(k.id) ?? null;
+    return { ...k, bestwert, sterne: sterneFuer(bestwert, k.par), ziele: zieleVon(k.par) };
+  });
+}
+
+/** Beispielwerte, solange es keinen Server gibt (Hub-Probe) — damit die Probe nicht leer aussieht. */
+const PROBE = new Map([
+  ['burghof', 20],
+  ['piratenbucht', 25],
+]);
+
+/**
+ * Die Kurse mit den eigenen Bestwerten. Ohne Antwort vom Server (Probe)
+ * gelten Beispielwerte; antwortet er, sind es die echten — auch null.
+ */
+export function useKurse(): readonly Kurs[] {
+  const [kurse, setKurse] = useState<readonly Kurs[]>(() => mitBestwerten(new Map()));
+  useEffect(() => {
+    let lebt = true;
+    Promise.resolve()
+      .then(() => api.eigeneBestleistungen('golf'))
+      .then((liste) => {
+        if (!lebt) return;
+        const karte = new Map<string, number>();
+        for (const b of liste) if (b.inhaltId.startsWith('kurs:')) karte.set(b.inhaltId.slice(5), b.wert);
+        setKurse(mitBestwerten(karte));
+      })
+      .catch(() => lebt && setKurse(mitBestwerten(PROBE)));
+    return () => {
+      lebt = false;
+    };
+  }, []);
+  return kurse;
+}
 
 export function inselVon(id: string): string {
   return `/start/gruppe/insel-${id}.webp`;
