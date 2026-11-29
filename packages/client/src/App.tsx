@@ -30,6 +30,7 @@ import type { PartyMinispiel } from './minispiele/partykiste/sicht';
 import { leseKontoLink, type KontoLinkZiel } from './kontolink';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
+import { kartentischWunschMerken } from './kartentisch/wunsch';
 
 const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.Runner })));
 /** Landeseiten der Mail-Links und die Mail-Diagnose (seit dem 23.09.2026). */
@@ -127,6 +128,9 @@ const SkatTable = lazy(() =>
   import('./screens/SkatTable').then((m) => ({ default: m.SkatTable })),
 );
 const Table = lazy(() => import('./screens/Table').then((m) => ({ default: m.Table })));
+// `?kartentisch=alt|neu` gleich beim Start merken — die Tische laden erst
+// spaeter nach (kartentisch/wunsch.ts).
+kartentischWunschMerken();
 const WizardTable = lazy(() =>
   import('./screens/WizardTable').then((m) => ({ default: m.WizardTable })),
 );

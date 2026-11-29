@@ -64,6 +64,30 @@ else:
     bpy.ops.import_scene.gltf(filepath=EINGANG)
 
 netze = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+
+# Feste Teile des modellierten Pinguins (pinguin-modell.py): Brille, Augen,
+# Kappe, Flossen, Fuesse, Abzeichen sind eigene Koerper. Bone Heat scheitert
+# an losen Inseln, und der Rueckfall „naechster Knochen“ gab den Flossen den
+# Rumpf — sie bewegten sich nicht. Deshalb bekommen sie ihren Knochen hier
+# nach dem Namen fest zugeteilt, bevor alles zusammengefuegt wird.
+def fester_knochen(name):
+    n = name.lower()
+    if n.startswith(("augweiss", "iris", "pupille", "glanz", "schnabel", "brillenring", "buegel", "steg",
+                     "kappe", "schirm", "knopf", "wange")):
+        return "head"
+    if n.startswith("flosse"):
+        return "flipper.R" if "_r" in n else "flipper.L"
+    if n.startswith(("fuss", "zeh")):
+        return "foot.R" if "_r" in n else "foot.L"
+    if n.startswith(("abzeichen", "schrift")):
+        return "spine"
+    return None
+
+
+for o in netze:
+    knochen = fester_knochen(o.name)
+    if knochen:
+        o.vertex_groups.new(name=f"starr:{knochen}").add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
 for o in bpy.context.scene.objects:
     o.select_set(o.type == "MESH")
 bpy.context.view_layer.objects.active = netze[0]
@@ -98,6 +122,55 @@ if abs(NACHSKALIERUNG - 1) > 0.01:
     figur.data.transform(Matrix.Scale(NACHSKALIERUNG, 4))
     figur.data.update()
 print(f"[riggen] Koerper {KOERPER:.2f} m -> {KOERPER_ZIEL} m (x{NACHSKALIERUNG:.2f})")
+
+# Proportionen-Varianten (Grundpinguin, Robin 29.11.2026: „Kopf kleiner bzw.
+# Koerper laenger, damit die Flosse beim Winken frei vom Gesicht ist“).
+# Statt eines neuen Konzeptbilds wird das fertige Netz verformt — die Textur
+# geht mit, und die Skelett-Punkte laufen durch dieselbe Verformung (`punkt`).
+#   --kopf 0.8    Kopf um den Hals skalieren (weich ueber 12 cm)
+#   --rumpf 1.15  alles zwischen Knoecheln und Hals in die Hoehe strecken
+#   --flosse 1.25 Flossen von der Schulter aus verlaengern
+KOPF = float(opt.get("kopf", 1))
+RUMPF = float(opt.get("rumpf", 1))
+FLOSSE = float(opt.get("flosse", 1))
+
+
+def _roh(name, vorgabe):
+    return Vector(PUNKTE.get(name, vorgabe)) * NACHSKALIERUNG
+
+
+HALS_Z = _roh("hals", (0, 0, 0.56 * HOEHE)).z
+FUSS_Z = _roh("knoechel_r", (0, 0, 0.05 * HOEHE)).z
+SCHULTERN = [_roh("schulter_r", (-0.17 * HOEHE, 0, 0.5 * HOEHE)), _roh("schulter_l", (0.17 * HOEHE, 0, 0.5 * HOEHE))]
+
+
+def verformen(p):
+    p = p.copy()
+    if FLOSSE != 1:
+        for sch in SCHULTERN:
+            if (p.x < 0) != (sch.x < 0):
+                continue
+            # Erst ausserhalb des Rumpfs (ab 1,25-facher Schulterbreite) voll,
+            # damit die Bauchseiten nicht mitgezogen werden.
+            w = max(0.0, min(1.0, (abs(p.x) - abs(sch.x) * 1.25) / 0.12))
+            if w > 0 and sch.z - 0.45 < p.z < sch.z + 0.25:
+                p = p + (p - sch) * (FLOSSE - 1) * w
+    if RUMPF != 1 and p.z > FUSS_Z:
+        p.z += (min(p.z, HALS_Z) - FUSS_Z) * (RUMPF - 1)
+    if KOPF != 1:
+        hals = HALS_Z + (HALS_Z - FUSS_Z) * (RUMPF - 1)
+        w = max(0.0, min(1.0, (p.z - (hals - 0.12)) / 0.12))
+        if w > 0:
+            zentrum = Vector((0, 0, hals - 0.06))
+            p = zentrum + (p - zentrum) * (1 + (KOPF - 1) * w)
+    return p
+
+
+if (KOPF, RUMPF, FLOSSE) != (1, 1, 1):
+    for v in figur.data.vertices:
+        v.co = verformen(v.co)
+    figur.data.update()
+    print(f"[riggen] Proportionen: Kopf x{KOPF}, Rumpf x{RUMPF}, Flosse x{FLOSSE}")
 
 # Textur: TripoSR legt texture.png neben eine OBJ ohne Materialdatei.
 import os
@@ -153,8 +226,9 @@ H = HOEHE
 
 def punkt(name, vorgabe):
     """Ein Ankerpunkt: aus punkte.json, sonst die Vorgabe — beides mit der
-    Koerper-Nachskalierung, damit das Skelett zum Netz passt."""
-    return Vector(PUNKTE.get(name, vorgabe)) * NACHSKALIERUNG
+    Koerper-Nachskalierung, damit das Skelett zum Netz passt — und durch
+    dieselbe Proportionen-Verformung wie das Netz (`verformen`)."""
+    return verformen(Vector(PUNKTE.get(name, vorgabe)) * NACHSKALIERUNG)
 
 
 # Vorgaben fuer einen Chibi-Pinguin in A-Haltung: grosser Kopf (obere 45 %),
@@ -259,7 +333,23 @@ bpy.ops.object.parent_set(type="ARMATURE_AUTO")
 # Bone Heat scheitert lautlos: Ecken ohne Gewicht bleiben beim Bewegen im Raum
 # stehen und reissen das Netz auf. Deshalb zaehlen und notfalls dem naechsten
 # Knochen geben.
-ohne = [v for v in figur.data.vertices if not any(g.weight > 0.001 for g in v.groups)]
+# Feste Teile: alles andere raus, nur ihr Knochen mit vollem Gewicht.
+starr = {g.index: g.name.split(":", 1)[1] for g in figur.vertex_groups if g.name.startswith("starr:")}
+if starr:
+    knochen_gruppen = {g.name: g for g in figur.vertex_groups if not g.name.startswith("starr:")}
+    fest = 0
+    for v in figur.data.vertices:
+        ziel = next((starr[g.group] for g in v.groups if g.group in starr and g.weight > 0.5), None)
+        if not ziel:
+            continue
+        for g in list(v.groups):
+            if g.group not in starr:
+                figur.vertex_groups[g.group].remove([v.index])
+        knochen_gruppen[ziel].add([v.index], 1.0, "REPLACE")
+        fest += 1
+    print(f"[riggen] feste Teile: {fest} Ecken")
+
+ohne = [v for v in figur.data.vertices if not any(g.weight > 0.001 for g in v.groups if not figur.vertex_groups[g.group].name.startswith("starr:"))]
 print(f"[riggen] Ecken ohne Gewicht nach Bone Heat: {len(ohne)} von {len(figur.data.vertices)}")
 if ohne:
     def abstand(p, a, b):
@@ -270,6 +360,63 @@ if ohne:
     for v in ohne:
         n = min(segmente, key=lambda seg: abstand(v.co, seg[1], seg[2]))[0]
         figur.vertex_groups[n].add([v.index], 1.0, "REPLACE")
+
+# Kopf frei von den Flossen: Bei grossen Chibi-Koepfen liegen die Schultern
+# so nah am Kopf, dass Bone Heat Kopf-Ecken teils den Flossen gab — beim
+# Jubeln zog die erhobene Flosse das Gesicht zur Roehre (30.11.2026).
+# Ueber dem Hals zaehlen nur Kopf und Rumpf.
+grenze = P["hals"].z + 0.08
+flossen = [figur.vertex_groups[n] for n in ("flipper.R", "flipper.L") if n in figur.vertex_groups]
+kopf_gruppe = figur.vertex_groups.get("head")
+befreit = 0
+for v in figur.data.vertices:
+    if v.co.z <= grenze:
+        continue
+    weg = 0.0
+    for g in v.groups:
+        if any(g.group == f.index for f in flossen) and g.weight > 0:
+            weg += g.weight
+            figur.vertex_groups[g.group].remove([v.index])
+    if weg > 0 and kopf_gruppe:
+        alt = next((g.weight for g in v.groups if g.group == kopf_gruppe.index), 0.0)
+        kopf_gruppe.add([v.index], alt + weg, "REPLACE")
+        befreit += 1
+print(f"[riggen] Kopf von Flossen befreit: {befreit} Ecken")
+
+# ---------------------------------------------------------------------------
+# Schneeball (Robin, 29.11.2026: „beim Schneeball sieht man keinen Ball“)
+# ---------------------------------------------------------------------------
+
+# Ein eigener Knochen an der rechten Flosse und eine Kugel, die nur an ihm
+# haengt. Erst NACH den Gewichten angelegt: Sonst verteilte Bone Heat Ecken
+# der Figur auf ihn. Sichtbar ist der Ball nur im Schneeball — in jeder
+# anderen Bewegung steht seine Skalierung auf fast null (siehe `bewegung`).
+BALL_R = 0.07 * H
+ball_mitte = P["hand_r"] + Vector((0, -0.04 * H, 0))
+bpy.ops.object.select_all(action="DESELECT")
+skelett.select_set(True)
+bpy.context.view_layer.objects.active = skelett
+bpy.ops.object.mode_set(mode="EDIT")
+kb = arm_daten.edit_bones.new("ball")
+kb.head, kb.tail = ball_mitte, ball_mitte + Vector((0, 0, BALL_R))
+kb.parent = arm_daten.edit_bones["flipper.R"]
+kb.use_deform = True
+bpy.ops.object.mode_set(mode="OBJECT")
+
+bpy.ops.mesh.primitive_uv_sphere_add(radius=BALL_R, location=ball_mitte, segments=24, ring_count=12)
+ball = bpy.context.active_object
+ball.name = "schneeball"
+for poly in ball.data.polygons:
+    poly.use_smooth = True
+schnee = bpy.data.materials.new("schnee")
+schnee.use_nodes = True
+schnee_bsdf = schnee.node_tree.nodes["Principled BSDF"]
+schnee_bsdf.inputs["Base Color"].default_value = (0.93, 0.96, 1.0, 1.0)
+schnee_bsdf.inputs["Roughness"].default_value = 0.6
+ball.data.materials.append(schnee)
+ball.vertex_groups.new(name="ball").add(list(range(len(ball.data.vertices))), 1.0, "REPLACE")
+ball.modifiers.new("skelett", "ARMATURE").object = skelett
+ball.parent = skelett
 
 # ---------------------------------------------------------------------------
 # Bewegungen
@@ -321,6 +468,11 @@ def bewegung(name, sekunden, bilder, schleife):
             pb.location = schiebe(k, w.get("t", (0, 0, 0))) if "t" in w else Vector()
             pb.keyframe_insert("rotation_quaternion", frame=frame)
             pb.keyframe_insert("location", frame=frame)
+        # Der Schneeball ist in JEDER Bewegung geschluesselt: ohne Schluessel
+        # stuende er in Ruhegroesse an der Flosse, auch beim Winken.
+        s = werte.get("ball", {}).get("s", 0.0)
+        pose.bones["ball"].scale = Vector((max(s, 0.001),) * 3)
+        pose.bones["ball"].keyframe_insert("scale", frame=frame)
     for kurve in aktion.fcurves:
         for kp in kurve.keyframe_points:
             kp.interpolation = "BEZIER"
@@ -348,12 +500,16 @@ bewegung("stand", 1.6, {
 }, True)
 
 # winken: rechte Flosse hoch, wedelt zweimal, Kopf neigt sich freundlich.
+# Nachgebessert (29.11.2026): Die Flosse ging bis 125 Grad und schwang nach
+# hinten (Z negativ) — bei dem grossen Kopf klebte sie seitlich am Gesicht,
+# und der Kopf neigte sich (Y negativ) auch noch zu ihr hin. Jetzt bleibt sie
+# vor dem Koerper (Z positiv), und der Kopf weicht zur anderen Seite aus.
 bewegung("winken", 1.2, {
     0.0: {},
-    0.2: {"flipper.R": r((Y, 115), (Z, 10)), "head": r((Y, -6)), "spine": r((Y, -3))},
-    0.4: {"flipper.R": r((Y, 125), (Z, -25)), "head": r((Y, -8)), "spine": r((Y, -3))},
-    0.6: {"flipper.R": r((Y, 115), (Z, 20)), "head": r((Y, -6)), "spine": r((Y, -3))},
-    0.8: {"flipper.R": r((Y, 125), (Z, -25)), "head": r((Y, -8)), "spine": r((Y, -3))},
+    0.2: {"flipper.R": r((Y, 100), (Z, 38)), "head": r((Y, 7)), "spine": r((Y, 4))},
+    0.4: {"flipper.R": r((Y, 110), (Z, 15)), "head": r((Y, 9)), "spine": r((Y, 4))},
+    0.6: {"flipper.R": r((Y, 100), (Z, 40)), "head": r((Y, 7)), "spine": r((Y, 4))},
+    0.8: {"flipper.R": r((Y, 110), (Z, 15)), "head": r((Y, 9)), "spine": r((Y, 4))},
     1.0: {},
 }, False)
 
@@ -377,9 +533,14 @@ bewegung("tanzen", 1.6, tanz, True)
 bewegung("jubeln", 1.0, {
     0.0: {},
     0.2: {"hips": {"t": (0, 0, -0.06)}, "spine": r((X, 8)), "flipper.R": r((Y, -10)), "flipper.L": r((Y, 10))},
-    0.45: {"root": {"t": (0, 0, 0.28)}, "spine": r((X, -6)), "head": r((X, -10)),
-           "flipper.R": r((Y, 150)), "flipper.L": r((Y, -150))},
-    0.7: {"root": {"t": (0, 0, 0.05)}, "flipper.R": r((Y, 130)), "flipper.L": r((Y, -130)), "head": r((X, -6))},
+    # Flossen als V nach vorn oben statt senkrecht (150 Grad): Senkrecht lagen
+    # beide am Kopf an, und die Figur wurde zur Roehre (29.11.2026). Am 30.11.
+    # noch flacher (100 Grad) und weiter vorn, weil grosse Chibi-Koepfe sonst
+    # den Oberkoerper mitzogen.
+    0.45: {"root": {"t": (0, 0, 0.28)}, "spine": r((X, -4)), "head": r((X, -6)),
+           "flipper.R": r((Y, 100), (Z, 38)), "flipper.L": r((Y, -100), (Z, 38))},
+    0.7: {"root": {"t": (0, 0, 0.05)}, "flipper.R": r((Y, 90), (Z, 32)), "flipper.L": r((Y, -90), (Z, 32)),
+          "head": r((X, -4))},
     0.85: {"hips": {"t": (0, 0, -0.03)}},
     1.0: {},
 }, False)
@@ -393,13 +554,15 @@ for i, anteil in enumerate((0.15, 0.3, 0.45, 0.6, 0.75)):
                     "flipper.R": r((Y, 20), (Z, 55)), "flipper.L": r((Y, -20), (Z, 55))}
 bewegung("lachen", 1.2, lach, False)
 
-# verbeugen: tiefe Verbeugung, eine Flosse vor dem Bauch, die andere zur Seite.
+# verbeugen: Verbeugung, eine Flosse vor dem Bauch, die andere zur Seite.
+# Flacher als zuerst (65 statt 35 Grad gesamt): Von vorn sah man bei der
+# tiefen Verbeugung nur noch die Muetze (29.11.2026).
 bewegung("verbeugen", 1.4, {
     0.0: {},
-    0.35: {"spine": r((X, 40)), "head": r((X, 15)), "hips": {"r": [(X, 10)]},
-           "flipper.R": r((Y, 10), (Z, 70)), "flipper.L": r((Y, -60))},
-    0.65: {"spine": r((X, 40)), "head": r((X, 15)), "hips": {"r": [(X, 10)]},
-           "flipper.R": r((Y, 10), (Z, 70)), "flipper.L": r((Y, -60))},
+    0.35: {"spine": r((X, 22)), "head": r((X, 8)), "hips": {"r": [(X, 5)]},
+           "flipper.R": r((Y, 10), (Z, 60)), "flipper.L": r((Y, -45))},
+    0.65: {"spine": r((X, 22)), "head": r((X, 8)), "hips": {"r": [(X, 5)]},
+           "flipper.R": r((Y, 10), (Z, 60)), "flipper.L": r((Y, -45))},
     1.0: {},
 }, False)
 
@@ -412,12 +575,19 @@ bewegung("daumen", 1.0, {
     1.0: {},
 }, False)
 
-# schneeball: holt hinter dem Kopf aus und wirft nach vorn.
+# schneeball: formt den Ball vor dem Bauch, holt hinter dem Kopf aus und
+# wirft nach vorn — der Ball fliegt aus der Flosse und verschwindet.
 bewegung("schneeball", 0.9, {
     0.0: {},
-    0.35: {"spine": r((Z, -15), (X, -8)), "flipper.R": r((Y, 110), (Z, -40)), "flipper.L": r((Y, -20), (Z, 20)),
-           "hips": {"r": [(Z, -6)]}},
-    0.55: {"spine": r((Z, 18), (X, 12)), "flipper.R": r((Y, 40), (Z, 80)), "hips": {"r": [(Z, 8)]}},
+    0.15: {"flipper.R": r((Y, 35), (Z, 40)), "flipper.L": r((Y, -35), (Z, 40)), "ball": {"s": 1.0}},
+    0.38: {"spine": r((Z, -15), (X, -8)), "flipper.R": r((Y, 105), (Z, -25)), "flipper.L": r((Y, -20), (Z, 20)),
+           "hips": {"r": [(Z, -6)]}, "ball": {"s": 1.0}},
+    0.56: {"spine": r((Z, 18), (X, 12)), "flipper.R": r((Y, 40), (Z, 80)), "hips": {"r": [(Z, 8)]},
+           "ball": {"s": 1.0}},
+    0.68: {"spine": r((Z, 14), (X, 8)), "flipper.R": r((Y, 35), (Z, 75)), "hips": {"r": [(Z, 6)]},
+           "ball": {"s": 0.9, "t": (0, -0.30 * H, 0.08 * H)}},
+    0.8: {"spine": r((Z, 6)), "flipper.R": r((Y, 20), (Z, 40)),
+          "ball": {"s": 0.0, "t": (0, -0.60 * H, 0.12 * H)}},
     1.0: {},
 }, False)
 

@@ -15,6 +15,8 @@
  * gegen die Blattgröße).
  */
 
+import { pinguinNeu } from './pinguin-schalter';
+
 export type Emote = 'stand' | 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
 
 export interface Bewegungsraster {
@@ -62,12 +64,21 @@ export function rasterVon(emote: Emote): Bewegungsraster {
 export type Figur = 'basis' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
 export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
 
+/**
+ * Datei einer Figur. `basis` hat unter `?pinguin=neu` die neue Fassung
+ * (`basis-neu`, pinguin-schalter.ts) — Blatt UND Portraet, damit Kopf oben
+ * links und Figur auf der Buehne zusammenpassen.
+ */
+function datei(figur: Figur): string {
+  return figur === 'basis' && pinguinNeu ? 'basis-neu' : figur;
+}
+
 export function blattVon(figur: Figur): string {
-  return `/start/gruppe/figuren/${figur}.webp`;
+  return `/start/gruppe/figuren/${datei(figur)}.webp`;
 }
 
 export function portraitVon(figur: Figur): string {
-  return `/start/gruppe/portraits/${figur}.webp`;
+  return `/start/gruppe/portraits/${datei(figur)}.webp`;
 }
 
 /** Emotes fürs Rad. `preis` in Edelsteinen heißt: im Shop zu kaufen (Probe: noch gesperrt). */

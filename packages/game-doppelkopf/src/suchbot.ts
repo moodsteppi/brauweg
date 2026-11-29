@@ -1,0 +1,611 @@
+/**
+ * Der Such-Bot (Stufe „Genie" seit dem 29.11.2026).
+ *
+ * Die Faustregel-Stufen (bot.ts) spielen nach festen Regeln. Zwei Menschen,
+ * die sich absprechen, fuehren sie vor — das war der Anlass. Dieser Bot
+ * rechnet stattdessen:
+ *
+ * 1. Er zieht viele Kartenverteilungen, die zu allem passen, was am Tisch zu
+ *    sehen war: gespielte Karten, wer nicht bedient hat, wer sich durch eine
+ *    Kreuz-Dame oder eine Ansage als Re bzw. Kontra gezeigt hat, wer die
+ *    Schweine haelt.
+ * 2. Jede Verteilung rechnet er mit offenen Karten durch (Alpha-Beta aus
+ *    `@brauweg/game-api`, gegen Ende exakt, vorher mit Schaetzung).
+ * 3. Er legt die Karte mit dem besten mittleren Spielwert — nicht den meisten
+ *    Augen: 121 statt 119 ist ein ganzes Spiel, 150 statt 148 fast nichts.
+ *
+ * Die Partei ergibt sich in jeder Verteilung aus den Kreuz-Damen. Der Bot
+ * „weiss" also auf jedem gezogenen Tisch, wer sein Partner ist, und ueber
+ * viele Tische gemittelt spielt er so, wie es die Unsicherheit verlangt:
+ * Schmieren, wenn der Partner in fast allen Verteilungen der Partner ist,
+ * nicht ins eigene Team stechen, Re/Kontra ansagen, wenn die simulierte
+ * Gewinnchance es traegt.
+ *
+ * Er sieht weiterhin nur die PlayerView. Fremde Karten kennt er nie — er
+ * raet sie, wie jeder gute Spieler am Tisch.
+ *
+ * Was er (noch) der Faustregel ueberlaesst: Vorbehalte (Solo, Hochzeit,
+ * Armut), die Armut-Abgabe, Pflichtansagen und die ungeklaerte Hochzeit. Dort
+ * ruft er die Genie-Faustregel des alten Bots (jetzt Stufe Experte).
+ */
+
+import {
+  type StichKarte,
+  type SuchBudget,
+  StichLoeser,
+  TRUMPF,
+  aktuellesSuchBudget,
+  keimAus,
+  pimcSuche,
+  verteileKarten,
+  zufallAusKeim,
+} from '@brauweg/game-api';
+
+import { type Card, cardKey, cardValue, createDeck } from './cards.js';
+import { type CardOrder, servingSuit } from './order.js';
+import type { PlayerView } from './round.js';
+import type { PartyAction } from './party.js';
+import { type AbsageLevel, type Announcements, mindestAugen } from './scoring.js';
+
+/** Stellschrauben — offen, damit die Arena sie verstellen kann. */
+export const SUCH_PARAMETER = {
+  /** Ab so vielen Reststichen (laufender mitgezaehlt) wird exakt gerechnet. */
+  exaktAb: 5,
+  /** Sonst: so viele Stiche nach dem laufenden, dann Schaetzung. */
+  tiefe: 1,
+  /** Augen zaehlen neben dem Spielwert ein wenig mit (je 30 Augen). */
+  augenGewicht: 0.1,
+  /** So viel Spielwert muss eine Ansage im Mittel bringen. */
+  ansageVorsprung: 0.3,
+  /** Mindest-Gewinnquote fuer Re/Kontra. */
+  ansageQuote: 0.62,
+  /** Absagen (keine 90 …) erlauben? */
+  absagen: true,
+  /** Mindest-Quote fuer eine Absage (die Absage selbst muss erreicht werden). */
+  absageQuote: 0.8,
+  /** Solo nur, wenn es im Mittel mehr bringt als das (Spielwert, Solist ×3). */
+  soloSchwelle: 1.5,
+  /** Unter so vielen Truempfen wird eine Solo-Art gar nicht erst gerechnet. */
+  soloMinTruempfe: 7,
+  /** Suchtiefe fuer die Solo-Bewertung (Stiche nach dem ersten). */
+  soloTiefe: 1,
+  /** Solo ueber die Simulation waehlen (sonst Faustregel). */
+  soloSuche: true,
+};
+
+const FARBE: Record<string, number> = { C: 0, S: 1, H: 2, D: 3 };
+
+// ---------------------------------------------------------------------------
+// Loeser je Kartenordnung (die Tabellen sind ein paar MB, also wiederverwenden)
+// ---------------------------------------------------------------------------
+
+interface Tisch {
+  readonly deck: readonly Card[];
+  readonly loeser: StichLoeser;
+}
+
+const tischCache = new Map<string, Tisch>();
+
+function tischFuer(deckGroesse: number, order: CardOrder, zweiteDulle: boolean): Tisch | null {
+  const variant = deckGroesse === 48 ? 'with9' : deckGroesse === 40 ? 'without9' : null;
+  if (!variant) return null;
+  const schluessel = `${variant}|${order.trumps.join(',')}|${zweiteDulle}`;
+  const da = tischCache.get(schluessel);
+  if (da) {
+    // Zuletzt benutzt ans Ende (einfaches LRU).
+    tischCache.delete(schluessel);
+    tischCache.set(schluessel, da);
+    return da;
+  }
+  const deck = createDeck(variant);
+  const typen = new Map<string, number>();
+  const karten: StichKarte[] = deck.map((c) => {
+    const key = cardKey(c);
+    if (!typen.has(key)) typen.set(key, typen.size);
+    const t = order.trumps.indexOf(key);
+    if (t >= 0) {
+      const anteil = (order.trumps.length - t) / order.trumps.length;
+      return {
+        farbe: TRUMPF,
+        staerke: 100 + order.trumps.length - t,
+        wert: cardValue(c),
+        typ: typen.get(key)!,
+        zweiteSticht: zweiteDulle && key === 'HT',
+        macht: 1 + 3 * anteil * anteil,
+      };
+    }
+    const reihe = order.fehl[c.suit];
+    const f = reihe.indexOf(key);
+    return {
+      farbe: FARBE[c.suit]!,
+      staerke: reihe.length - f,
+      wert: cardValue(c),
+      typ: typen.get(key)!,
+      macht: f === 0 ? 0.8 : f === 1 ? 0.3 : 0.1,
+    };
+  });
+  const tisch = { deck, loeser: new StichLoeser({ spieler: 4, karten }) };
+  tischCache.set(schluessel, tisch);
+  if (tischCache.size > 6) tischCache.delete(tischCache.keys().next().value!);
+  return tisch;
+}
+
+// ---------------------------------------------------------------------------
+// Spielwert — dieselbe Leiter wie scoring.ts, nur aus einer Augenzahl
+// ---------------------------------------------------------------------------
+
+/** Mindestaugen beider Parteien (Spiegel von `requiredPoints` in scoring.ts). */
+function benoetigt(ann: Announcements): { re: number; kontra: number } {
+  const reEigen = mindestAugen('re', ann.reAbsage);
+  const koEigen = mindestAugen('kontra', ann.kontraAbsage);
+  const re = ann.reAbsage > 0 ? reEigen : ann.kontraAbsage > 0 ? 240 - koEigen + 1 : 121;
+  const kontra = ann.kontraAbsage > 0 ? koEigen : ann.reAbsage > 0 ? 240 - reEigen + 1 : 120;
+  return { re, kontra };
+}
+
+/**
+ * Punkte fuer MEINEN Sitz bei dieser Re-Augenzahl. Sonderpunkte (Fuchs,
+ * Doppelkopf, Karlchen), Feigling und Bock bleiben aussen vor — Bock ist ein
+ * fester Faktor und aendert keine Entscheidung.
+ */
+export function sitzWert(
+  reAugen: number,
+  ann: Announcements,
+  ichRe: boolean,
+  solist: boolean,
+): number {
+  const req = benoetigt(ann);
+  const reOk = reAugen >= req.re;
+  const koOk = 240 - reAugen >= req.kontra;
+  const sieger = reOk && !koOk ? 're' : koOk && !reOk ? 'kontra' : null;
+  if (sieger === null) return 0;
+  const verlierer = sieger === 're' ? 240 - reAugen : reAugen;
+  let wert = sieger === 'kontra' ? 2 : 1;
+  if (verlierer < 90) wert++;
+  if (verlierer < 60) wert++;
+  if (verlierer < 30) wert++;
+  if (verlierer === 0) wert++;
+  wert += ann.reAbsage + ann.kontraAbsage;
+  if (ann.re) wert *= 2;
+  if (ann.kontra) wert *= 2;
+  const vorzeichen = (sieger === 're') === ichRe ? 1 : -1;
+  return vorzeichen * wert * (solist ? 3 : 1);
+}
+
+// ---------------------------------------------------------------------------
+// Was am Tisch zu sehen war
+// ---------------------------------------------------------------------------
+
+interface Lage {
+  readonly tisch: Tisch;
+  /** Sitze in Spielreihenfolge. */
+  readonly sitze: readonly number[];
+  readonly ich: number;
+  /** Unbekannte Karten (Deck-Ids). */
+  readonly unbekannt: readonly number[];
+  readonly kapazitaet: readonly number[];
+  readonly erlaubt: readonly number[];
+  /** Spieler (Index), die mindestens eine der Karten halten muessen. */
+  readonly mussHalten: readonly { spieler: number; karten: readonly number[] }[];
+  /** Kartenpaare, die beim selben Spieler liegen (Schweine). */
+  readonly paare: readonly { karten: readonly number[]; spieler: number | null }[];
+  /** Unbekannte Kreuz-Damen, die nicht beide bei einem Spieler liegen duerfen. */
+  readonly kreuzDamen: readonly number[];
+  /** Partei je Spieler, falls oeffentlich fest (true = Re); sonst null. */
+  readonly reFest: readonly boolean[] | null;
+  /** Spieler, die schon eine Kreuz-Dame gelegt haben. */
+  readonly kreuzDameGelegt: readonly boolean[];
+  readonly vergangen: readonly { gewinner: number; augen: number }[];
+  readonly anspieler: number;
+  readonly stich: readonly number[];
+}
+
+function lageAus(view: PlayerView): Lage | null {
+  const sitze = Object.keys(view.handCounts ?? {})
+    .map(Number)
+    .sort((a, b) => a - b);
+  if (sitze.length !== 4) return null;
+  const ich = sitze.indexOf(view.seat);
+  if (ich < 0) return null;
+  const idx = (s: number) => sitze.indexOf(s);
+
+  const stiche = view.alleStiche ?? [];
+  const gelegt: { card: Card; seat: number }[] = [
+    ...stiche.flatMap((t) => t.played),
+    ...view.currentTrick,
+  ];
+  const deckGroesse =
+    gelegt.length + sitze.reduce((s, x) => s + (view.handCounts[x] ?? 0), 0);
+  const tisch = tischFuer(deckGroesse, view.order, view.secondDulleBeatsFirst);
+  if (!tisch) return null;
+
+  // Ids muessen zum Deck passen — sonst rechnet der Bot mit falschen Karten.
+  const bekannt = new Set<number>();
+  for (const c of [...view.hand, ...gelegt.map((p) => p.card)]) {
+    const d = tisch.deck[c.id];
+    if (!d || d.suit !== c.suit || d.rank !== c.rank || bekannt.has(c.id)) return null;
+    bekannt.add(c.id);
+  }
+  const unbekannt = tisch.deck.map((c) => c.id).filter((id) => !bekannt.has(id));
+  const kapazitaet = sitze.map((s, i) => (i === ich ? 0 : view.handCounts[s] ?? 0));
+  if (kapazitaet.reduce((a, b) => a + b, 0) !== unbekannt.length) return null;
+
+  // Fehlfarben: wer eine Bedienfarbe nicht bedient hat, hat sie nicht mehr.
+  const blank: Set<string>[] = sitze.map(() => new Set());
+  const stichListe = [...stiche.map((t) => t.played), view.currentTrick];
+  for (const played of stichListe) {
+    if (played.length === 0) continue;
+    const lead = servingSuit(played[0]!.card, view.order);
+    for (const p of played.slice(1)) {
+      if (servingSuit(p.card, view.order) !== lead) blank[idx(p.seat)]!.add(lead);
+    }
+  }
+
+  const alleAndern = sitze.reduce((m, _s, i) => (i === ich ? m : m | (1 << i)), 0);
+  const erlaubt = unbekannt.map((id) => {
+    const lead = servingSuit(tisch.deck[id]!, view.order);
+    let m = alleAndern;
+    blank.forEach((b, i) => {
+      if (b.has(lead)) m &= ~(1 << i);
+    });
+    return m;
+  });
+
+  const kreuzDameGelegt = sitze.map((s) =>
+    gelegt.some((p) => p.seat === s && p.card.suit === 'C' && p.card.rank === 'Q'),
+  );
+  const kreuzDamen = unbekannt.filter((id) => cardKey(tisch.deck[id]!) === 'CQ');
+  const mussHalten: { spieler: number; karten: readonly number[] }[] = [];
+  let reFest: boolean[] | null = null;
+  const art = view.gameType?.kind ?? 'normal';
+
+  if (art === 'normal') {
+    // Wer Re/Kontra gesagt hat (oder eine Kreuz-Dame gelegt), ist bekannt.
+    for (const [s, partei] of Object.entries(view.knownParties ?? {})) {
+      const i = idx(Number(s));
+      if (i < 0 || i === ich) continue;
+      if (partei === 'kontra') {
+        unbekannt.forEach((id, k) => {
+          if (cardKey(tisch.deck[id]!) === 'CQ') erlaubt[k] = erlaubt[k]! & ~(1 << i);
+        });
+      } else if (!kreuzDameGelegt[i]) {
+        mussHalten.push({ spieler: i, karten: kreuzDamen });
+      }
+    }
+  } else if (art === 'hochzeit') {
+    // Ungeklaert: die Partei haengt am naechsten Stich — das rechnet der Bot
+    // nicht nach, dort spielt die Faustregel.
+    const bekannteSitze = Object.keys(view.knownParties ?? {}).length;
+    if (bekannteSitze < 4) return null;
+    reFest = sitze.map((s) => view.knownParties[s] === 're');
+  } else {
+    // Solo und Armut: die Parteien liegen offen (Armut: Re = Arme + Partner).
+    reFest = sitze.map((s) =>
+      s === view.seat ? view.myParty === 're' : view.knownParties?.[s] === 're',
+    );
+    if (art === 'solo' && !reFest.some(Boolean)) return null;
+  }
+
+  // Schweine (und Superschwein): beide Exemplare beim selben Spieler.
+  const paare: { karten: readonly number[]; spieler: number | null }[] = [];
+  const cqRang = view.order.trumps.indexOf('CQ');
+  for (const key of ['DA', 'D9', 'DK']) {
+    const r = view.order.trumps.indexOf(key);
+    if (r < 0 || cqRang < 0 || r > cqRang) continue;
+    if (art !== 'normal' && art !== 'hochzeit' && art !== 'armut') continue;
+    const offen = unbekannt.filter((id) => cardKey(tisch.deck[id]!) === key);
+    if (offen.length === 0) continue;
+    const geleger = gelegt.find((p) => cardKey(p.card) === key)?.seat;
+    if (view.hand.some((c) => cardKey(c) === key)) continue; // ich habe sie
+    let spieler: number | null = geleger !== undefined ? idx(geleger) : null;
+    const halter = (view.schweineSeats ?? [])[0];
+    if (key === 'DA' && halter !== undefined) spieler = idx(halter);
+    paare.push({ karten: offen, spieler });
+  }
+
+  const anspieler = view.currentTrick.length > 0 ? idx(view.currentTrick[0]!.seat) : ich;
+  return {
+    tisch,
+    sitze,
+    ich,
+    unbekannt,
+    kapazitaet,
+    erlaubt,
+    mussHalten,
+    paare,
+    kreuzDamen: art === 'normal' ? kreuzDamen : [],
+    reFest,
+    kreuzDameGelegt,
+    vergangen: stiche.map((t) => ({
+      gewinner: idx(t.winnerSeat),
+      augen: t.played.reduce((s, p) => s + cardValue(p.card), 0),
+    })),
+    anspieler,
+    stich: view.currentTrick.map((p) => p.card.id),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Entscheidung
+// ---------------------------------------------------------------------------
+
+export interface SuchEntscheidung {
+  readonly karte: Card;
+  /** Ansage, die VOR der Karte gemacht werden soll, sonst null. */
+  readonly ansage: AbsageLevel | null;
+  readonly welten: number;
+  readonly mittel: readonly number[];
+  readonly kandidaten: readonly Card[];
+}
+
+/**
+ * Rechnet den Zug. Null, wenn die Lage nicht nachzubilden ist (dann
+ * entscheidet die Faustregel).
+ *
+ * @param vorzug Karte der Faustregel — sie gewinnt bei Gleichstand.
+ */
+export function suchEntscheidung(
+  view: PlayerView,
+  vorzug: Card | null,
+  budget: SuchBudget = aktuellesSuchBudget(),
+): SuchEntscheidung | null {
+  if (view.phase !== 'playing' || view.legal.length === 0) return null;
+  const lage = lageAus(view);
+  if (!lage) return null;
+
+  // Kandidaten: je Kartensorte ein Exemplar.
+  const kandidaten: Card[] = [];
+  for (const c of view.legal) {
+    if (!kandidaten.some((k) => cardKey(k) === cardKey(c))) kandidaten.push(c);
+  }
+  const vorzugIndex = vorzug
+    ? kandidaten.findIndex((k) => cardKey(k) === cardKey(vorzug))
+    : -1;
+
+  const ann = view.announcements;
+  const ansageStufe = naechsteAnsage(view);
+  if (kandidaten.length === 1 && ansageStufe === null) {
+    return { karte: kandidaten[0]!, ansage: null, welten: 0, mittel: [0], kandidaten };
+  }
+
+  const { tisch, sitze, ich } = lage;
+  const solo = view.gameType?.kind === 'solo';
+  const ichRe = view.myParty === 're';
+  const ids = kandidaten.map((c) => c.id);
+  const kartenProSpieler = sitze.map((s) => view.handCounts[s] ?? 0);
+  const rest = Math.ceil(
+    (kartenProSpieler.reduce((a, b) => a + b, 0) + view.currentTrick.length) / 4,
+  );
+  const tiefe = rest <= SUCH_PARAMETER.exaktAb ? 99 : SUCH_PARAMETER.tiefe;
+  const meineAugenProWelt: Float64Array[] = [];
+  const haende: number[][] = sitze.map(() => []);
+  const team: number[] = [0, 0, 0, 0];
+  const reListe: boolean[] = [false, false, false, false];
+
+  const pruefe = (z: Int8Array): boolean => {
+    for (const m of lage.mussHalten) {
+      if (!m.karten.some((id) => z[lage.unbekannt.indexOf(id)] === m.spieler)) return false;
+    }
+    for (const p of lage.paare) {
+      const halter = p.karten.map((id) => z[lage.unbekannt.indexOf(id)]);
+      if (halter.some((h) => h !== halter[0])) return false;
+      if (p.spieler !== null && halter[0] !== p.spieler) return false;
+    }
+    if (lage.kreuzDamen.length === 2) {
+      const a = z[lage.unbekannt.indexOf(lage.kreuzDamen[0]!)];
+      const b = z[lage.unbekannt.indexOf(lage.kreuzDamen[1]!)];
+      if (a === b) return false;
+    }
+    return true;
+  };
+  const aufgabe = {
+    karten: lage.unbekannt.length,
+    kapazitaet: lage.kapazitaet,
+    erlaubt: lage.erlaubt,
+    pruefe,
+  };
+  const locker = { ...aufgabe, pruefe: undefined };
+
+  const stichprobe = (rng: () => number): Float64Array | null => {
+    const z = verteileKarten(aufgabe, rng) ?? verteileKarten(locker, rng);
+    if (!z) return null;
+    for (let i = 0; i < 4; i++) haende[i]!.length = 0;
+    for (const c of view.hand) haende[ich]!.push(c.id);
+    lage.unbekannt.forEach((id, k) => haende[z[k]!]!.push(id));
+
+    // Parteien dieser Verteilung.
+    if (lage.reFest) {
+      for (let i = 0; i < 4; i++) reListe[i] = lage.reFest[i]!;
+    } else {
+      for (let i = 0; i < 4; i++) {
+        reListe[i] =
+          lage.kreuzDameGelegt[i]! ||
+          haende[i]!.some((id) => cardKey(tisch.deck[id]!) === 'CQ');
+      }
+    }
+    const reAnzahl = reListe.filter(Boolean).length;
+    const alleinRe = reAnzahl === 1;
+    for (let i = 0; i < 4; i++) team[i] = reListe[i] === reListe[ich] ? 0 : 1;
+
+    let vergangen = 0;
+    for (const v of lage.vergangen) if (team[v.gewinner] === 0) vergangen += v.augen;
+
+    tisch.loeser.setzeWelt(haende, team, lage.anspieler, lage.stich);
+    const werte = tisch.loeser.bewerte(ids, tiefe);
+    const meinRe = reListe[ich]!;
+    const ichSolist = (solo || alleinRe) && meinRe;
+    const augen = new Float64Array(ids.length);
+    const nutzen = new Float64Array(ids.length);
+    for (let i = 0; i < ids.length; i++) {
+      const meine = vergangen + werte[i]!;
+      augen[i] = meine;
+      const reAugen = meinRe ? meine : 240 - meine;
+      nutzen[i] =
+        sitzWert(reAugen, ann, meinRe, ichSolist) +
+        (SUCH_PARAMETER.augenGewicht * (meine - 120) * (ichSolist ? 3 : 1)) / 30;
+    }
+    meineAugenProWelt.push(augen);
+    return nutzen;
+  };
+
+  const keim = keimAus(
+    view.seat,
+    view.hand.map((c) => c.id).join(','),
+    (view.alleStiche ?? []).length,
+    view.currentTrick.map((p) => p.card.id).join(','),
+    view.ansagen?.length ?? 0,
+  );
+  const erg = pimcSuche(kandidaten.length, stichprobe, zufallAusKeim(keim), budget, vorzugIndex);
+  const karte = kandidaten[erg.besterIndex]!;
+
+  let ansage: AbsageLevel | null = null;
+  if (ansageStufe !== null && meineAugenProWelt.length > 0) {
+    ansage = lohntAnsage(meineAugenProWelt, erg.besterIndex, ansageStufe, ann, ichRe, solo)
+      ? ansageStufe
+      : null;
+  }
+  return { karte, ansage, welten: erg.welten, mittel: erg.mittel, kandidaten };
+}
+
+/** Naechste Ansage, die der Bot ueberhaupt in Betracht zieht. */
+function naechsteAnsage(view: PlayerView): AbsageLevel | null {
+  // Solange eine Pflichtansage die freiwillige hochheben koennte, wartet er
+  // (siehe `pflichtansageDroht` in round.ts).
+  if (view.pflichtansageDroht) return null;
+  const opts = view.announceOptions ?? [];
+  if (opts.length === 0) return null;
+  const stufe = opts[0]!;
+  if (stufe > 0 && !SUCH_PARAMETER.absagen) return null;
+  return stufe;
+}
+
+/**
+ * Lohnt die Ansage? Verglichen wird der mittlere Spielwert mit und ohne sie
+ * ueber dieselben Verteilungen — bei gewaehlter Karte und bestem Spiel danach.
+ */
+function lohntAnsage(
+  augenProWelt: readonly Float64Array[],
+  zug: number,
+  stufe: AbsageLevel,
+  ann: Announcements,
+  ichRe: boolean,
+  solo: boolean,
+): boolean {
+  const mit: Announcements =
+    stufe === 0
+      ? { ...ann, re: ann.re || ichRe, kontra: ann.kontra || !ichRe }
+      : ichRe
+        ? { ...ann, reAbsage: stufe }
+        : { ...ann, kontraAbsage: stufe };
+  const ziel = mindestAugen(ichRe ? 're' : 'kontra', stufe);
+  let ohneSumme = 0;
+  let mitSumme = 0;
+  let erreicht = 0;
+  for (const w of augenProWelt) {
+    const meine = w[zug]!;
+    const reAugen = ichRe ? meine : 240 - meine;
+    const solist = solo && ichRe;
+    ohneSumme += sitzWert(reAugen, ann, ichRe, solist);
+    mitSumme += sitzWert(reAugen, mit, ichRe, solist);
+    if (meine >= ziel) erreicht++;
+  }
+  const n = augenProWelt.length;
+  const quote = erreicht / n;
+  const noetig = stufe === 0 ? SUCH_PARAMETER.ansageQuote : SUCH_PARAMETER.absageQuote;
+  return quote >= noetig && (mitSumme - ohneSumme) / n >= SUCH_PARAMETER.ansageVorsprung;
+}
+
+/**
+ * Aktion des Such-Bots, wenn er im Spiel am Zug ist. Null heisst: Hier
+ * entscheidet die Faustregel.
+ */
+export function suchAktion(
+  view: PlayerView,
+  vorzug: Card | null,
+  budget?: SuchBudget,
+): PartyAction | null {
+  if (view.phase !== 'playing' || !view.isMyTurn || view.pendingPflichtansage) return null;
+  const e = suchEntscheidung(view, vorzug, budget);
+  if (!e) return null;
+  if (e.ansage !== null) return { type: 'announce', seat: view.seat, level: e.ansage };
+  return { type: 'playCard', seat: view.seat, cardId: e.karte.id };
+}
+
+// ---------------------------------------------------------------------------
+// Solo-Wahl
+// ---------------------------------------------------------------------------
+
+/**
+ * Welches Solo, und ueberhaupt eins? Rechnet jede in Frage kommende
+ * Solo-Art auf denselben gezogenen Tischen durch: der Bot allein gegen drei,
+ * er spielt aus (Regel „Solo kommt raus", Vorgabe), bestes Spiel auf beiden
+ * Seiten. Verglichen wird der mittlere Spielwert gegen `soloSchwelle` — das
+ * steht fuer „lieber normal spielen".
+ *
+ * Vorgefiltert wird nach Trumpfzahl: Unter sieben Truempfen ist ein Solo
+ * aussichtslos, und jede Solo-Art kostet Rechenzeit, die dann den
+ * aussichtsreichen fehlt. Fleischlos (ohne Truempfe) zaehlt nach Assen.
+ *
+ * @param pflicht Vorfuehrung: ein Solo MUSS gewaehlt werden.
+ */
+export function suchSolo(
+  view: PlayerView,
+  pflicht: boolean,
+  budget: SuchBudget = aktuellesSuchBudget(),
+): (typeof view.soloOptions)[number] | null {
+  const opts = (view.soloOptions ?? []).filter((o) => view.soloVorschau?.[o]);
+  const hand = view.hand ?? [];
+  if (opts.length === 0 || hand.length === 0) return null;
+  const deckGroesse = hand.length * 4;
+
+  const kandidaten = opts.filter((o) => {
+    const order = view.soloVorschau[o]!;
+    const keys = hand.map(cardKey);
+    if (order.trumps.length === 0) {
+      return hand.filter((c) => c.rank === 'A').length >= 3;
+    }
+    return keys.filter((k) => order.trumps.includes(k)).length >= SUCH_PARAMETER.soloMinTruempfe;
+  });
+  if (kandidaten.length === 0) return null;
+
+  const tische = kandidaten.map((o) => tischFuer(deckGroesse, view.soloVorschau[o]!, view.secondDulleBeatsFirst));
+  if (tische.some((t) => !t)) return null;
+  const deck = tische[0]!.deck;
+  const meine = new Set(hand.map((c) => c.id));
+  if (hand.some((c) => deck[c.id]?.suit !== c.suit || deck[c.id]?.rank !== c.rank)) return null;
+  const unbekannt = deck.map((c) => c.id).filter((id) => !meine.has(id));
+  const proSpieler = hand.length;
+  const haende: number[][] = [[], [], [], []];
+  const team = [0, 1, 1, 1];
+  const meineIds = hand.map((c) => c.id);
+
+  const stichprobe = (rng: () => number): Float64Array => {
+    const gemischt = [...unbekannt];
+    for (let i = gemischt.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [gemischt[i], gemischt[j]] = [gemischt[j]!, gemischt[i]!];
+    }
+    haende[0] = meineIds;
+    for (let p = 1; p < 4; p++) haende[p] = gemischt.slice((p - 1) * proSpieler, p * proSpieler);
+    const out = new Float64Array(kandidaten.length);
+    kandidaten.forEach((_o, i) => {
+      const loeser = tische[i]!.loeser;
+      loeser.setzeWelt(haende, team, 0, []);
+      // Bestes Spiel auf beiden Seiten ab dem eigenen Anspiel: eine Suche
+      // fuer die ganze Lage, nicht eine je Anspielkarte.
+      const best = loeser.lageWert(SUCH_PARAMETER.soloTiefe);
+      out[i] = sitzWert(best, NOCH_NICHTS, true, true) + (SUCH_PARAMETER.augenGewicht * (best - 120) * 3) / 30;
+    });
+    return out;
+  };
+  const keim = keimAus('solo', view.seat, meineIds.join(','));
+  const erg = pimcSuche(kandidaten.length, stichprobe, zufallAusKeim(keim), {
+    ...budget,
+    minWelten: Math.min(budget.maxWelten, 12),
+  });
+  const besterWert = erg.mittel[erg.besterIndex] ?? Number.NEGATIVE_INFINITY;
+  if (!pflicht && besterWert < SUCH_PARAMETER.soloSchwelle) return null;
+  return kandidaten[erg.besterIndex]!;
+}
+
+const NOCH_NICHTS: Announcements = { re: false, kontra: false, reAbsage: 0, kontraAbsage: 0 };

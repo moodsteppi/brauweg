@@ -1,0 +1,758 @@
+/* =========================================================================
+   Neuer Kartentisch (kartentisch/Kartentisch.tsx)
+
+   Alles haengt an `.kt`, das neben `.doko` am Tisch steht. Ohne die Klasse
+   (`?kartentisch=alt`) greift hier keine einzige Regel — der alte Tisch
+   bleibt Wort fuer Wort, wie er war.
+
+   Masse aus der Spielflaeche (`.doko-felt`, Container): `cqw`/`cqh` sind
+   Breite und Hoehe der Flaeche zwischen Kopfzeile und eigener Leiste.
+   ========================================================================= */
+
+.kt {
+  /* Kein Farbverlauf mehr hinter dem Bild: die Stube deckt alles ab. */
+  background: #1a1008;
+}
+
+/* Die Stube. `.doko-bg` liefert fixed + inset:0, hier nur das Bild darin. */
+.kt-raum img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/*
+ * Lesbarkeit der Kopfzeile ueber dem gemalten Raum: ein weicher dunkler
+ * Schleier oben. Als Pseudo-Element faellt er nicht unter die Regel
+ * `.doko > *`, die alle Kinder auf Ebene 1 hebt — er bleibt ueber dem Bild
+ * und unter allem anderen.
+ */
+.kt::before,
+.kt::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.kt::before {
+  top: 0;
+  height: calc(env(safe-area-inset-top) + 5.5rem);
+  background: linear-gradient(180deg, rgba(12, 6, 2, 0.78) 0%, rgba(12, 6, 2, 0.35) 65%, transparent 100%);
+}
+/* Unten traegt der Schleier die Hand: weisse Karten auf dunklem Boden. */
+.kt::after {
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom) + 12rem);
+  background: linear-gradient(0deg, rgba(10, 5, 2, 0.72) 0%, rgba(10, 5, 2, 0.4) 55%, transparent 100%);
+}
+
+/* ---- Spielflaeche als Container ---------------------------------------- */
+
+.kt {
+  /* Der Tisch hat Platz: Hand- und Stichkarten groesser als am alten Filz.
+     Hochkant blieb unter dem Stich sonst ein Streifen leeres Tuch, waehrend
+     die Hand unten eng stand (codex-Pruefung 30.11.2026). */
+  --hw: calc(clamp(40px, 14vw, 62px) * var(--zoom));
+  --tw: calc(clamp(52px, 17vw, 80px) * var(--zoom));
+}
+.kt .doko-felt {
+  container-type: size;
+  /* Hoehe eines Pinguins hinter der Kante. */
+  --kt-fig: clamp(84px, 24cqh, 140px);
+  /* Wie weit der Tisch unter der Oberkante der Flaeche beginnt. */
+  --kt-oben: calc(var(--kt-fig) * 0.8);
+  /* Tischbreite: am Handy die volle Breite, quer hoechstens 1,9 × Hoehe —
+     daneben zeigt sich die Stube. */
+  --kt-w: min(100cqw, 190cqh);
+  --kt-links: calc((100cqw - var(--kt-w)) / 2);
+  /* Sichtbare Randdicke (der gemalte Rand belegt 80 von 112 Bildpunkten). */
+  --kt-rand: clamp(16px, 4.6cqw, 24px);
+  /* Stich: Kantenlaenge der Ablage und ihre Mitte unter der Tischkante. */
+  --kt-box: min(62cqw, 46cqh, 250px);
+  --kt-mitte-y: calc((100cqh - var(--kt-oben)) * 0.6);
+}
+
+/* ---- Tisch ------------------------------------------------------------- */
+
+.kt-tisch {
+  position: absolute;
+  z-index: 2;
+  top: var(--kt-oben);
+  bottom: 0.15rem;
+  left: 0;
+  right: 0;
+  width: var(--kt-w);
+  margin-inline: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6));
+  /* Leicht nach hinten geneigt: Die Stube ist in Perspektive gemalt, ein
+     frontal stehender Tisch wirkte davor montiert. Die Neigung bleibt klein,
+     Stich und Hand liegen nicht im Tisch und bleiben unverzerrt lesbar. */
+  transform: perspective(1500px) rotateX(9deg);
+  transform-origin: 50% 100%;
+}
+.kt-filz {
+  position: absolute;
+  inset: calc(var(--kt-rand) * 0.55);
+  border-radius: calc(var(--kt-rand) * 1.4);
+  /* Die gewaehlte Szenerie (Shop) wird zum Tuch: nur ihre Mitte, wo der
+     Filz gemalt ist — Lampen und Dielen am Rand des Bildes bleiben draussen. */
+  background-color: #1f3a1c;
+  background-size: 175% auto;
+  background-position: 50% 46%;
+  box-shadow: inset 0 0 calc(var(--kt-rand) * 2.4) rgba(0, 0, 0, 0.6);
+}
+/* Lampenlicht von oben auf dem Tuch. */
+.kt-filz::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 214, 140, 0.16), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.38) 100%);
+}
+.kt-rand {
+  position: absolute;
+  inset: 0;
+  border-style: solid;
+  border-width: var(--kt-rand);
+  border-image-slice: 112;
+  border-image-width: 1;
+  border-image-repeat: stretch;
+}
+/* Requisiten in den unteren Ecken des Tuchs — klein, halb im Schatten. */
+.kt-req {
+  position: absolute;
+  bottom: calc(var(--kt-rand) * 1.25);
+  width: clamp(34px, 11cqw, 66px);
+  height: auto;
+  /* Kontaktschatten: Das Stueck steht auf dem Tuch, nicht davor. */
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55)) drop-shadow(0 7px 8px rgba(0, 0, 0, 0.45));
+}
+.kt-req--links { left: calc(var(--kt-rand) * 1.2); transform: rotate(-6deg); }
+.kt-req--rechts { right: calc(var(--kt-rand) * 1.2); transform: rotate(5deg); }
+.kt-req--unter {
+  left: calc(var(--kt-rand) * 0.95);
+  bottom: calc(var(--kt-rand) * 0.9);
+  width: clamp(40px, 13cqw, 78px);
+  transform: rotate(8deg) scaleY(0.62);
+  opacity: 0.9;
+}
+
+/* ---- Wo die Mitspieler sitzen ------------------------------------------
+   --x: Anteil der Tischbreite, --tief: wie viel tiefer die Aussenplaetze
+   sitzen (sie sind naeher, also weiter vorn am Tisch). Dieselbe Zahl
+   bekommen die Stichkarte des Sitzes (Einflug) und der Einsammelweg zum
+   Gewinner (--wx) — so fliegt jede Karte genau von dort, wo ihr Pinguin sitzt. */
+.kt .seats-4 .kt-at-left { --x: 0.18; --tief: 0.1; }
+.kt .seats-4 .kt-at-top { --x: 0.5; --tief: 0; }
+.kt .seats-4 .kt-at-right { --x: 0.82; --tief: 0.1; }
+.kt .seats-4 .doko-trick-card.at-left { --x: 0.18; }
+.kt .seats-4 .doko-trick-card.at-top { --x: 0.5; }
+.kt .seats-4 .doko-trick-card.at-right { --x: 0.82; }
+.kt .seats-4 .doko-trick-in.sweep-left { --wx: 0.18; }
+.kt .seats-4 .doko-trick-in.sweep-top { --wx: 0.5; }
+.kt .seats-4 .doko-trick-in.sweep-right { --wx: 0.82; }
+.kt .seats-3 .kt-at-left { --x: 0.26; --tief: 0.04; }
+.kt .seats-3 .kt-at-right { --x: 0.74; --tief: 0.04; }
+.kt .seats-3 .doko-trick-card.at-left { --x: 0.26; }
+.kt .seats-3 .doko-trick-card.at-right { --x: 0.74; }
+.kt .seats-3 .doko-trick-in.sweep-left { --wx: 0.26; }
+.kt .seats-3 .doko-trick-in.sweep-right { --wx: 0.74; }
+.kt .seats-5 .kt-at-left { --x: 0.13; --tief: 0.12; }
+.kt .seats-5 .kt-at-top-left { --x: 0.37; --tief: 0; }
+.kt .seats-5 .kt-at-top-right { --x: 0.63; --tief: 0; }
+.kt .seats-5 .kt-at-right { --x: 0.87; --tief: 0.12; }
+.kt .seats-5 .doko-trick-card.at-left { --x: 0.13; }
+.kt .seats-5 .doko-trick-card.at-top-left { --x: 0.37; }
+.kt .seats-5 .doko-trick-card.at-top-right { --x: 0.63; }
+.kt .seats-5 .doko-trick-card.at-right { --x: 0.87; }
+.kt .seats-5 .doko-trick-in.sweep-left { --wx: 0.13; }
+.kt .seats-5 .doko-trick-in.sweep-top-left { --wx: 0.37; }
+.kt .seats-5 .doko-trick-in.sweep-top-right { --wx: 0.63; }
+.kt .seats-5 .doko-trick-in.sweep-right { --wx: 0.87; }
+.kt .seats-6 .kt-at-left { --x: 0.11; --tief: 0.14; }
+.kt .seats-6 .kt-at-left-high { --x: 0.305; --tief: 0.04; }
+.kt .seats-6 .kt-at-top { --x: 0.5; --tief: 0; }
+.kt .seats-6 .kt-at-right-high { --x: 0.695; --tief: 0.04; }
+.kt .seats-6 .kt-at-right { --x: 0.89; --tief: 0.14; }
+.kt .seats-6 .doko-trick-card.at-left { --x: 0.11; }
+.kt .seats-6 .doko-trick-card.at-left-high { --x: 0.305; }
+.kt .seats-6 .doko-trick-card.at-top { --x: 0.5; }
+.kt .seats-6 .doko-trick-card.at-right-high { --x: 0.695; }
+.kt .seats-6 .doko-trick-card.at-right { --x: 0.89; }
+.kt .seats-6 .doko-trick-in.sweep-left { --wx: 0.11; }
+.kt .seats-6 .doko-trick-in.sweep-left-high { --wx: 0.305; }
+.kt .seats-6 .doko-trick-in.sweep-top { --wx: 0.5; }
+.kt .seats-6 .doko-trick-in.sweep-right-high { --wx: 0.695; }
+.kt .seats-6 .doko-trick-in.sweep-right { --wx: 0.89; }
+
+.kt-figur,
+.kt-platz {
+  position: absolute;
+  left: calc(var(--kt-links) + var(--x, 0.5) * var(--kt-w));
+  transform: translateX(-50%);
+}
+
+/* ---- Pinguin hinter der Kante ----------------------------------------- */
+
+.kt-figur {
+  z-index: 1;
+  height: var(--kt-fig);
+  /* Die Fuesse verschwinden hinter dem Tisch: das untere Viertel der Zelle
+     (die Figur steht bei 94 % der Zellhoehe) liegt unter der Kante. */
+  top: calc(var(--kt-oben) - var(--kt-fig) * 0.76 + var(--kt-fig) * var(--tief, 0));
+  display: flex;
+  justify-content: center;
+  transition: filter 0.3s;
+}
+.kt-pinguin {
+  display: block;
+  height: 100%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+}
+/* Licht hinter dem Pinguin: zeigt, wer dran ist. */
+.kt-figur-licht {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: calc(var(--kt-fig) * 1.35);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0.6);
+  border-radius: 50%;
+  /* `screen` hellt die gemalte Wand auf, statt nur Farbe draufzulegen —
+     auf dem warmen Holz war ein einfacher Goldschein kaum zu sehen. */
+  mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 226, 150, 0.95) 0%, rgba(255, 196, 90, 0.55) 38%, transparent 68%);
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+}
+.kt-figur.is-aktiv .kt-figur-licht {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  animation: kt-licht 1.8s ease-in-out infinite;
+}
+.kt-figur.is-aktiv .kt-pinguin {
+  /* Wer dran ist, richtet sich auf — und leuchtet golden umrandet. Ein
+     Schein HINTER der Figur ging auf dem warmen Holz unter; der Umriss
+     liegt an der Figur selbst und ist auf jedem Grund zu sehen. */
+  transform: translateY(calc(var(--kt-fig) * -0.09)) scale(1.04);
+  filter:
+    drop-shadow(0 0 1.5px #ffe08a)
+    drop-shadow(0 0 1.5px #ffd060)
+    drop-shadow(0 0 7px rgba(255, 196, 70, 0.95));
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), filter 0.25s;
+}
+.kt-pinguin { transition: transform 0.25s ease, filter 0.25s; }
+.kt-figur.is-sieger .kt-figur-licht {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.15);
+  background: radial-gradient(circle, rgba(255, 240, 170, 1) 0%, rgba(255, 205, 70, 0.6) 40%, transparent 70%);
+}
+/* Sieger huepfen zusaetzlich zur Jubel-Bildfolge — die ist auf 100 Punkt
+   Hoehe sonst zu leise. */
+.kt-figur.is-sieger .kt-pinguin {
+  animation: kt-hops 0.42s cubic-bezier(0.3, 0, 0.5, 1) infinite alternate;
+}
+@keyframes kt-hops {
+  to { transform: translateY(calc(var(--kt-fig) * -0.09)); }
+}
+.kt-figur.is-weg { filter: grayscale(1) brightness(0.6); }
+@keyframes kt-licht {
+  50% { opacity: 0.65; transform: translate(-50%, -50%) scale(0.92); }
+}
+
+/* ---- Vor dem Pinguin: Faecher, Schild, Stapel ------------------------- */
+
+.kt-platz {
+  z-index: 3;
+  /* Der Faecher sitzt vor dem Bauch, nie vor dem Gesicht (Kopf: 18–45 %
+     der Zelle, Bauch: 50–80 %). */
+  top: calc(var(--kt-oben) + var(--kt-fig) * var(--tief, 0) - var(--kt-fig) * 0.17);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(var(--kt-w) * 0.31);
+  max-width: 9.5rem;
+}
+.kt .seats-5 .kt-platz,
+.kt .seats-6 .kt-platz {
+  width: calc(var(--kt-w) * 0.2);
+}
+
+/* Der Faecher, den der Pinguin vor dem Bauch haelt. */
+.kt-faecher {
+  position: relative;
+  width: calc(var(--bw) * 2.6);
+  height: calc(var(--bw) * var(--pc-ratio) * 1.05);
+}
+.kt-faecher-karte {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  margin-left: calc(var(--bw) / -2);
+  transform-origin: 50% 135%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: transform 0.3s ease;
+}
+.kt-faecher-zahl {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.25rem;
+  z-index: 2;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  /* Dunkel mit heller Schrift: Gold bleibt dem vorbehalten, der dran ist. */
+  color: #f6e7c4;
+  background: linear-gradient(180deg, #4a2f17, #2a1a0b);
+  border: 1px solid rgba(226, 182, 79, 0.55);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Namensschild: die Holzleiste der Startseite, neun-geteilt. */
+.kt-schild {
+  position: relative;
+  margin-top: -0.15rem;
+  max-width: 100%;
+  min-width: 5.2rem;
+  padding: 0.18rem 0.55rem 0.24rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.12;
+  text-align: center;
+  border-style: solid;
+  border-width: 9px;
+  border-image: url('/start/gruppe/holzleiste.webp') 40 fill / 9px stretch;
+  margin-inline: -9px;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+  transition: filter 0.3s;
+}
+.kt-schild-name {
+  max-width: 100%;
+  margin: -0.4rem -0.2rem 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fff4dc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.kt-schild-name > span,
+.kt-schild-name > .spielername {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font: inherit;
+}
+.kt-schild-zeile {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 0.25rem;
+  margin-bottom: -0.35rem;
+  font-size: 0.72rem;
+}
+.kt-punkte {
+  white-space: nowrap;
+  color: #f6dc8c;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.kt-schild .doko-turnclock { font-size: 0.66rem; color: #ffd76a; }
+.kt-schild-marken {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem;
+  width: max-content;
+  max-width: 9rem;
+}
+.kt-schild-marken .doko-tag {
+  background: rgba(22, 12, 4, 0.82);
+  color: #f2e3c2;
+  border: 1px solid rgba(226, 182, 79, 0.45);
+}
+.kt-schild-marken .doko-tag--ansage {
+  background: linear-gradient(180deg, #f6dc8c, #c99a3a);
+  color: #2a1a08;
+  font-weight: 800;
+  border-color: transparent;
+}
+
+/* Partei-Band: Re gruen, Kontra rot, wie die Knoepfe. */
+.kt-band {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.6rem;
+  letter-spacing: 0.02em;
+  padding: 0 0.38rem;
+  border-radius: 0.2rem;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.kt-band--re { background: linear-gradient(180deg, #4fae7c, #2d7a52); }
+.kt-band--kontra { background: linear-gradient(180deg, #d8574b, #9c3128); }
+
+/* Wer dran ist: Das Schild wird zur Goldleiste (dieselbe wie der goldene
+   Knopf der Startseite), die Schrift dunkel. */
+.kt-platz.is-aktiv .kt-schild {
+  border-image-source: url('/start/gruppe/knopf-gold.webp');
+  filter: drop-shadow(0 0 6px rgba(255, 205, 90, 0.85)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+}
+.kt-platz.is-aktiv .kt-schild-name { color: #2a1704; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.6); }
+.kt-platz.is-aktiv .kt-punkte { color: #4a2a06; text-shadow: none; }
+.kt-platz.is-aktiv .kt-schild .doko-turnclock { color: #6a1a06; }
+.kt-platz.is-weg { opacity: 0.6; }
+
+/* Gewonnene Stiche: neben dem Faecher auf dem Tuch. */
+.kt-stiche {
+  position: absolute;
+  top: 0.1rem;
+  left: calc(50% + var(--bw) * 1.45);
+}
+.kt-stiche .doko-stiche b { color: #f2e3c2; text-shadow: 0 1px 2px #000; }
+
+/*
+ * Zurufe: Die Blase steht unter dem Schild auf dem freien Tuch, der Zipfel
+ * zeigt nach oben zum Pinguin. Ueber dem Kopf laege sie unter der Kopfzeile,
+ * auf dem Faecher verdeckte sie Kartenzahl und Stapel — und nach dem
+ * Vorbehalt bleibt sie eine ganze Weile stehen.
+ */
+.kt-platz .kt-blase {
+  position: relative;
+  left: auto;
+  top: auto;
+  margin-top: 0.45rem;
+  transform: none;
+  z-index: 8;
+  animation: kt-blase 0.24s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.kt-platz .kt-blase::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  background: inherit;
+  border-left: 1px solid rgba(120, 90, 40, 0.5);
+  border-top: 1px solid rgba(120, 90, 40, 0.5);
+  transform: rotate(45deg);
+}
+@keyframes kt-blase {
+  from { transform: translateY(-30%) scale(0.7); opacity: 0; }
+}
+.kt-platz .tisch-emote {
+  top: calc(var(--kt-fig) * -0.45);
+}
+
+/* ---- Austeilen: Stapel in der Stichmitte, Karten fliegen zu den Faechern. */
+.kt .seats-4 .doko-deal-fly.to-left,
+.kt .seats-4 .doko-deal-gather.at-left { --x: 0.18; }
+.kt .seats-4 .doko-deal-fly.to-top,
+.kt .seats-4 .doko-deal-gather.at-top { --x: 0.5; }
+.kt .seats-4 .doko-deal-fly.to-right,
+.kt .seats-4 .doko-deal-gather.at-right { --x: 0.82; }
+.kt .seats-3 .doko-deal-fly.to-left,
+.kt .seats-3 .doko-deal-gather.at-left { --x: 0.26; }
+.kt .seats-3 .doko-deal-fly.to-right,
+.kt .seats-3 .doko-deal-gather.at-right { --x: 0.74; }
+.kt .seats-5 .doko-deal-fly.to-left,
+.kt .seats-5 .doko-deal-gather.at-left { --x: 0.13; }
+.kt .seats-5 .doko-deal-fly.to-top-left,
+.kt .seats-5 .doko-deal-gather.at-top-left { --x: 0.37; }
+.kt .seats-5 .doko-deal-fly.to-top-right,
+.kt .seats-5 .doko-deal-gather.at-top-right { --x: 0.63; }
+.kt .seats-5 .doko-deal-fly.to-right,
+.kt .seats-5 .doko-deal-gather.at-right { --x: 0.87; }
+.kt .seats-6 .doko-deal-fly.to-left,
+.kt .seats-6 .doko-deal-gather.at-left { --x: 0.11; }
+.kt .seats-6 .doko-deal-fly.to-left-high,
+.kt .seats-6 .doko-deal-gather.at-left-high { --x: 0.305; }
+.kt .seats-6 .doko-deal-fly.to-top,
+.kt .seats-6 .doko-deal-gather.at-top { --x: 0.5; }
+.kt .seats-6 .doko-deal-fly.to-right-high,
+.kt .seats-6 .doko-deal-gather.at-right-high { --x: 0.695; }
+.kt .seats-6 .doko-deal-fly.to-right,
+.kt .seats-6 .doko-deal-gather.at-right { --x: 0.89; }
+.kt .doko-deal-stage,
+.kt .doko-deal-glow {
+  top: calc(var(--kt-oben) + var(--kt-mitte-y));
+}
+.kt .doko-deal-fly:not(.to-bottom) {
+  --tx: calc(var(--kt-w) * (var(--x, 0.5) - 0.5) + var(--spread, 0px));
+  --ty: calc(var(--kt-mitte-y) * -1);
+}
+.kt .doko-deal-fly.to-bottom {
+  --tx: var(--spread, 0px);
+  --ty: calc(100cqh - var(--kt-oben) - var(--kt-mitte-y) + 3rem);
+}
+.kt .doko-deal-gather:not(.at-bottom) {
+  --gx: calc(var(--kt-w) * (var(--x, 0.5) - 0.5));
+  --gy: calc(var(--kt-mitte-y) * -1);
+}
+.kt .doko-deal-gather.at-bottom {
+  --gx: 0px;
+  --gy: calc(100cqh - var(--kt-oben) - var(--kt-mitte-y) + 3rem);
+}
+.kt .doko-deal-label { top: calc(var(--kt-oben) + var(--kt-mitte-y) + 4.5rem); }
+
+/* ---- Stich -------------------------------------------------------------- */
+
+.kt .doko-trick {
+  top: calc(var(--kt-oben) + var(--kt-mitte-y));
+  width: var(--kt-box);
+  height: var(--kt-box);
+  z-index: 4;
+}
+.kt .doko-trick-hint {
+  color: #f2e3c2;
+  text-shadow: 0 1px 3px #000;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(10, 5, 2, 0.45);
+}
+.kt .doko-trick-card .pc { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); }
+/*
+ * Flugwege. Start (Einflug) und Ziel (Einsammeln) ist der Faecher des Sitzes:
+ * waagrecht --x der Tischbreite, senkrecht die Tischkante. Abgezogen wird,
+ * wo die Karte im Stich liegt (--ox/--oy, Versatz zur Stichmitte) — sonst
+ * kaemen die seitlichen Karten vom Bildschirmrand statt vom Pinguin.
+ */
+/* Die Seitenkarten liegen etwas hoeher als die Mitte: Ihre Spieler sitzen
+   oben an den Ecken, und so beruehrt keine Karte die Ecke der unteren. */
+.kt .doko-trick-card.at-left,
+.kt .doko-trick-card.at-right { top: 40%; }
+.kt .doko-trick-card.at-left { --ox: calc(var(--kt-box) / -2 + var(--tw) / 2); --oy: calc(var(--kt-box) * -0.1); }
+.kt .doko-trick-card.at-right { --ox: calc(var(--kt-box) / 2 - var(--tw) / 2); --oy: calc(var(--kt-box) * -0.1); }
+.kt .doko-trick-card.at-top { --oy: calc(var(--kt-box) / -2 + var(--tw) * 0.726); }
+.kt .doko-trick-card.at-bottom { --oy: calc(var(--kt-box) / 2 - var(--tw) * 0.726); }
+.kt .doko-trick-card.at-top-left {
+  --ox: calc(var(--kt-box) * -0.44 + var(--tw) / 2);
+  --oy: calc(var(--kt-box) * -0.44 + var(--tw) * 0.726);
+}
+.kt .doko-trick-card.at-top-right {
+  --ox: calc(var(--kt-box) * 0.44 - var(--tw) / 2);
+  --oy: calc(var(--kt-box) * -0.44 + var(--tw) * 0.726);
+}
+.kt .doko-trick-card.at-left-high {
+  --ox: calc(var(--kt-box) * -0.46 + var(--tw) / 2);
+  --oy: calc(var(--kt-box) * -0.38 + var(--tw) * 0.726);
+  --rot: -7deg;
+}
+.kt .doko-trick-card.at-right-high {
+  --ox: calc(var(--kt-box) * 0.46 - var(--tw) / 2);
+  --oy: calc(var(--kt-box) * -0.38 + var(--tw) * 0.726);
+  --rot: 7deg;
+}
+/* Neigung der liegenden Karte (styles.css, .doko-trick-card.at-*): Sie dreht
+   den Flugvektor mit, also wird er vorher um denselben Winkel zurueckgedreht. */
+.kt .doko-trick-card.at-bottom { --rot: -5deg; }
+.kt .doko-trick-card.at-top { --rot: 6deg; }
+.kt .doko-trick-card.at-left { --rot: -7deg; }
+.kt .doko-trick-card.at-right { --rot: 7deg; }
+.kt .doko-trick-card.at-top-left { --rot: -6deg; }
+.kt .doko-trick-card.at-top-right { --rot: 6deg; }
+.kt .doko-trick-card:not(.at-bottom) .doko-trick-in {
+  --vx: calc(var(--kt-w) * (var(--x, 0.5) - 0.5) - var(--ox, 0px));
+  --vy: calc(var(--kt-mitte-y) * -1 - var(--oy, 0px));
+}
+.kt .doko-trick-card.at-bottom .doko-trick-in { --vx: 0px; --vy: 34cqh; }
+.kt .doko-trick-in {
+  --fx: calc(var(--vx) * cos(var(--rot, 0deg)) + var(--vy) * sin(var(--rot, 0deg)));
+  --fy: calc(var(--vy) * cos(var(--rot, 0deg)) - var(--vx) * sin(var(--rot, 0deg)));
+}
+.kt .doko-trick-in.is-sweep:not(.sweep-bottom) {
+  --wvx: calc(var(--kt-w) * (var(--wx, 0.5) - 0.5) - var(--ox, 0px));
+  --wvy: calc(var(--kt-mitte-y) * -1 - var(--oy, 0px));
+}
+.kt .doko-trick-in.is-sweep.sweep-bottom {
+  --wvx: calc(0px - var(--ox, 0px));
+  --wvy: calc(100cqh - var(--kt-oben) - var(--kt-mitte-y) - var(--oy, 0px));
+}
+.kt .doko-trick-in.is-sweep {
+  --sx: calc(var(--wvx) * cos(var(--rot, 0deg)) + var(--wvy) * sin(var(--rot, 0deg)));
+  --sy: calc(var(--wvy) * cos(var(--rot, 0deg)) - var(--wvx) * sin(var(--rot, 0deg)));
+}
+
+.kt .doko-last {
+  bottom: calc(var(--kt-rand) + 0.3rem);
+  z-index: 4;
+  color: #f2e3c2;
+  text-shadow: 0 1px 3px #000;
+}
+
+/* ---- Eigene Leiste ------------------------------------------------------ */
+
+.kt .doko-me {
+  margin-top: 0.15rem;
+  padding: 0.1rem 0.6rem;
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('/start/gruppe/holzleiste.webp') 40 fill / 10px stretch;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+.kt .doko-me-info strong { color: #fff4dc; text-shadow: 0 1px 2px #000; }
+.kt .doko-me-info .muted { color: #e8d6b0; }
+.kt .doko-me .doko-stiche b { color: #f2e3c2; }
+.kt-ich {
+  position: relative;
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  margin: -0.55rem 0;
+  border-radius: 50%;
+  background: url('/start/gruppe/ring.webp') center / 100% 100% no-repeat, #2b4a3a;
+  padding: 0.28rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.kt-ich img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: radial-gradient(circle at 50% 35%, #5a8a6a, #23402f);
+}
+.kt-ich.is-aktiv {
+  box-shadow: 0 0 0 2px rgba(255, 205, 90, 0.9), 0 0 18px rgba(255, 200, 80, 0.75);
+  animation: kt-ich 1.8s ease-in-out infinite;
+}
+@keyframes kt-ich {
+  50% { box-shadow: 0 0 0 2px rgba(255, 205, 90, 0.6), 0 0 8px rgba(255, 200, 80, 0.4); }
+}
+
+/* Ansage-Knoepfe ueber dem Tisch: hoher Kontrast auf dem gemalten Grund. */
+.kt .doko-action {
+  background: rgba(24, 13, 5, 0.86);
+  border-color: rgba(226, 182, 79, 0.55);
+  color: #fff4dc;
+}
+.kt .doko-action--re { background: linear-gradient(180deg, #4fae7c, #2d7a52); color: #fff; border-color: #8fe0b5; }
+.kt .doko-action--kontra { background: linear-gradient(180deg, #d8574b, #9c3128); color: #fff; border-color: #f2a59c; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kt-figur.is-sieger .kt-pinguin,
+  .kt-figur.is-aktiv .kt-figur-licht,
+  .kt-ich.is-aktiv { animation: none; }
+}
+
+/* ---- Quer (PC, Tablet) ---------------------------------------------------
+   Die Flaeche ist breit und niedrig: Pinguine duerfen hoeher sein, und die
+   eigene Leiste zieht sich nicht ueber 1 280 Punkt Holz. */
+@media (orientation: landscape) {
+  .kt {
+    --hw: calc(clamp(56px, 9vh, 90px) * var(--zoom));
+    --tw: calc(clamp(58px, 10vh, 96px) * var(--zoom));
+    --bw: clamp(24px, 4.2vh, 36px);
+  }
+  .kt .doko-felt {
+    --kt-fig: clamp(90px, 33cqh, 190px);
+    --kt-box: min(62cqw, 48cqh, 290px);
+  }
+  .kt .kt-schild-name { font-size: 0.95rem; }
+  .kt .kt-schild-zeile { font-size: 0.8rem; }
+  .kt .doko-me {
+    align-self: center;
+    width: min(100%, 44rem);
+  }
+}
+
+/* ---- Rundenende: Auswertung und Zwischenstand -------------------------
+   Das Holzblatt bleibt; die Innenfelder werden warm statt blaugrau, und
+   jeder Sitz zeigt sein Skin-Porträt. */
+.kt-ich.is-klein {
+  width: 2.2rem;
+  height: 2.2rem;
+  margin: 0;
+  padding: 0.2rem;
+  flex: 0 0 auto;
+}
+.kt .doko-sheet--abrechnung .doko-sheet-card,
+.kt .doko-sheet--zwischenstand .doko-sheet-card {
+  background: none;
+}
+.kt .doko-abr-partei,
+.kt .doko-zwischenstand-grid {
+  background: linear-gradient(180deg, rgba(40, 24, 10, 0.92), rgba(26, 15, 6, 0.95));
+  border-color: rgba(226, 182, 79, 0.35);
+}
+
+/* ---- Partie-Ende: Siegertreppchen -------------------------------------
+   Masse aus dem Bild (treppchen.webp, 1000 × 407): Oberkanten der Podeste
+   bei 17,9 % (links), 0,2 % (Mitte) und 34,9 % (rechts) der Bildhoehe,
+   Mitten bei 16,9 / 49,9 / 83,1 % der Breite. Die Figur steht in ihrer
+   Zelle bei 94 % — so weit rutscht sie unter die Zellkante. */
+.doko--end.kt { gap: 0; }
+.kt-treppchen {
+  position: relative;
+  z-index: 1;
+  container-type: inline-size;
+  width: min(92vw, 22rem, 34dvh);
+  margin-bottom: -0.4rem;
+  flex: 0 0 auto;
+}
+.kt-treppchen-bild {
+  display: block;
+  width: 100%;
+  margin-top: 30cqw;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6));
+}
+.kt-treppchen-platz {
+  --h: 34cqw;
+  position: absolute;
+  height: var(--h);
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+}
+.kt-treppchen-platz .kt-pinguin { height: 100%; }
+.kt-treppchen-platz.is-mitte { left: 49.9%; top: calc(30cqw + 40.7cqw * 0.002 - var(--h) * 0.94); }
+.kt-treppchen-platz.is-links { left: 16.9%; top: calc(30cqw + 40.7cqw * 0.179 - var(--h) * 0.94); }
+.kt-treppchen-platz.is-rechts { left: 83.1%; top: calc(30cqw + 40.7cqw * 0.349 - var(--h) * 0.94); }
+.kt-treppchen-platz.is-mitte .kt-pinguin {
+  filter: drop-shadow(0 0 10px rgba(255, 214, 110, 0.85));
+}
+@media (orientation: landscape) {
+  .doko--end.kt {
+    flex-direction: row;
+    gap: clamp(1rem, 4vw, 3.5rem);
+  }
+  .kt-treppchen {
+    width: min(42vw, 34rem, 78dvh);
+    margin-bottom: 0;
+  }
+}
+
+/* Gleichstand: zwei Pinguine teilen sich ein Podest, leicht versetzt. */
+.kt-treppchen-platz.is-geteilt-a { margin-left: -9cqw; }
+.kt-treppchen-platz.is-geteilt-b { margin-left: 9cqw; }
+.kt-treppchen-platz.is-geteilt-a,
+.kt-treppchen-platz.is-geteilt-b { --h: 29cqw; }
+.kt.doko--end .doko-end-card .muted,
+.kt.doko--end .doko-fineprint { color: #ead9b4; }
+@media (orientation: landscape) {
+  .kt.doko--end .doko-end-card { max-width: 26rem; font-size: 1.06rem; }
+}

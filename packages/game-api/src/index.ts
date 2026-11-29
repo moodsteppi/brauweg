@@ -779,3 +779,9 @@ export interface GameRegistry {
 // ---------------------------------------------------------------------------
 
 export { pruefeSnapshotVersion, shapeProblems, snapshotCodec, spielartAus } from './helfer.js';
+
+// ---------------------------------------------------------------------------
+// Suchkern fuer Bots (Stichproben-Suche, Loeser fuer Stichspiele)
+// ---------------------------------------------------------------------------
+
+export * from './suche/index.js';

@@ -41,6 +41,8 @@ export default {
   'tisch.frei': 'frei',
   'tisch.ausgestiegen': 'ausgestiegen',
   'tisch.stichzahl': '{anzahl} Stiche gewonnen',
+  /** Punktestand am Namensschild des neuen Kartentischs (kartentisch/). */
+  'tisch.punkteKurz': '{punkte} Pkt.',
   'tisch.vorgemerkt': 'Vorgemerkt',
   'tisch.sticht': 'Sticht',
   'tisch.gast': 'Ein Gast spielt mit - diese Runde zählt nicht für die Rangliste.',
@@ -62,9 +64,9 @@ export default {
   'tisch.botStufe.standard.text':
     'Solider Vereinsspieler: spielt Ässe früh, hält Trümpfe, schmiert dem Partner. Sagt nichts an.',
   'tisch.botStufe.experte.text':
-    'Zieht bei starkem Blatt die Trümpfe und sagt Re oder Kontra an, wenn die Hand es trägt.',
+    'Zählt mit, was schon gespielt wurde, zieht bei starkem Blatt die Trümpfe und sagt Re oder Kontra an, wenn die Hand es trägt.',
   'tisch.botStufe.genie.text':
-    'Zählt mit, was schon gespielt wurde, und wählt die Karte mit dem sichersten Gewinn. Richtig stark.',
+    'Rechnet vor jedem Zug viele mögliche Kartenverteilungen durch und legt die Karte mit dem besten Ergebnis. Sagt an und spielt Soli, wenn die Rechnung es trägt. Sehr stark.',
 
   'tisch.warten.titel': 'Wartet auf Mitspieler',
   'tisch.warten.voll': 'Alle Plätze belegt, es geht gleich los…',
