@@ -107,6 +107,9 @@ export default {
   'golf.neu.faehigkeit.hinweis.sofort': 'Tap to use',
   'golf.neu.faehigkeit.hinweis.gesperrt': 'Cannot be used right now',
   'golf.neu.kraft.max': 'MAX',
+  'golf.neu.zuschauen.text': "You're watching {name}",
+  'golf.neu.zuschauen.vorher': 'Previous player',
+  'golf.neu.zuschauen.weiter': 'Next player',
   // Why an ability cannot be used right now (`einsatzsperre` in the core).
   'golf.neu.faehigkeit.sperre.fuehrt': 'You are in the lead. Disruptions are for the chasers.',
   'golf.neu.faehigkeit.sperre.genutzt': 'One disruption per hole. Yours is already out.',

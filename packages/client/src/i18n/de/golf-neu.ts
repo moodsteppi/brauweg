@@ -110,6 +110,9 @@ export default {
   'golf.neu.faehigkeit.hinweis.sofort': 'Tippen setzt ein',
   'golf.neu.faehigkeit.hinweis.gesperrt': 'Gerade nicht einsetzbar',
   'golf.neu.kraft.max': 'MAX',
+  'golf.neu.zuschauen.text': "Du schaust {name} zu",
+  'golf.neu.zuschauen.vorher': 'Vorheriger Spieler',
+  'golf.neu.zuschauen.weiter': 'Nächster Spieler',
   // Warum sich eine Fähigkeit gerade nicht einsetzen lässt (`einsatzsperre` im Kern).
   'golf.neu.faehigkeit.sperre.fuehrt': 'Du führst. Störungen sind für die Verfolger.',
   'golf.neu.faehigkeit.sperre.genutzt': 'Eine Störung je Loch. Deine ist schon raus.',
