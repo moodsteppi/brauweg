@@ -28,7 +28,9 @@ const sharp = require(join(process.env.HOME ?? process.env.USERPROFILE, 'bildwer
 
 const hier = dirname(fileURLToPath(import.meta.url));
 const pub = join(hier, '../../public');
-const FIGUREN = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+// `basis-neu`: der neue Grundpinguin hinter `?pinguin=neu`
+// (startseite/pinguin-schalter.ts) — der Tisch folgt derselben Weiche.
+const FIGUREN = ['basis', 'basis-neu', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
 
 /** Zeile im Lobby-Blatt (Reihenfolge von RASTER in startseite/lobby.ts). */
 const LOBBY_ZEILE = { stand: 0, winken: 1, jubeln: 3, lachen: 4, daumen: 6 };

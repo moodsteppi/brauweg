@@ -11,6 +11,7 @@
 
 import { FIGUREN, type Figur } from '../startseite/lobby';
 import { figurVonSkin } from '../spind/skin';
+import { pinguinNeu } from '../startseite/pinguin-schalter';
 
 /** Die Bewegungen, die ein Tisch-Pinguin kann. */
 export type Haltung = 'stand' | 'jubeln' | 'daumen' | 'winken' | 'lachen';
@@ -43,8 +44,9 @@ export function tischRaster(haltung: Haltung): TischRaster {
   return TISCH_RASTER.find((r) => r.name === haltung) ?? TISCH_RASTER[0]!;
 }
 
+/** Dieselbe Weiche wie `blattVon` in `startseite/lobby.ts` (`?pinguin=neu`). */
 export function tischBlatt(figur: Figur): string {
-  return `/kartentisch/pinguine/${figur}.webp`;
+  return `/kartentisch/pinguine/${figur === 'basis' && pinguinNeu ? 'basis-neu' : figur}.webp`;
 }
 
 /**
