@@ -15,5 +15,6 @@ export * from './scoring.js';
 export * from './trick.js';
 export * from './validator.js';
 export * from './view.js';
-export { botAction } from './bot.js';
+export { botAction, heuristikAktion } from './bot.js';
+export * from './suchbot.js';
 export { wizard, type WizardView } from './adapter.js';

@@ -189,10 +189,10 @@ export const skat: GameModule<PartyState, PartyAction, SkatView, RuleSet> = {
     return wrap(party, round, true);
   },
 
-  botAction(view) {
+  botAction(view, level) {
     if (!view.round) throw new Error('Keine laufende Gabe');
     if (view.spectator) throw new Error('Bot darf nicht auf Zuschauersicht laufen');
-    const action = engineBotAction(view.round);
+    const action = engineBotAction(view.round, level);
     if (!action) throw new Error('Bot fand keine gueltige Aktion');
     return action;
   },
