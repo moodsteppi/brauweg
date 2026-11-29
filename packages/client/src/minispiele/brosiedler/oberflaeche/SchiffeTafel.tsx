@@ -1,0 +1,250 @@
+/**
+ * Brosiedler-Oberfläche: Schiffe und der Handelsrouten-Editor.
+ *
+ * Plan, Abschnitt 4: „Handelsrouten … laufen automatisch, man legt sie mit
+ * wenigen Tipps an.“ Eine Route ist eine Liste von Halten an eigenen
+ * Kontoren; an jedem Halt wird erst entladen, dann bis zu einer Menge
+ * geladen (so rechnet der Kern, `bedieneHalt`). Der Editor zeigt genau das
+ * als Karten von oben nach unten: Halt 1 → Halt 2 → … und zurück zu Halt 1.
+ *
+ * Bearbeitet wird eine Kopie; erst „Route übernehmen“ schickt den Befehl.
+ * Ein halb bearbeiteter Halt soll das fahrende Schiff nicht schon umlenken.
+ */
+
+import { useState } from 'react';
+
+import { t } from '../../../i18n';
+import { tf, tn } from '../../../i18n/einsetzen';
+import { WAREN, type Befehl, type Ergebnis, type Halt, type Route, type SchiffSicht, type Sicht, type Ware } from '../kern';
+import { Abschnitt, Balken, Blatt } from './Blatt';
+import { menge } from './format';
+import { WarenSymbol } from './symbole';
+import { schiffName, wareName } from './texte';
+import stil from './oberflaeche.module.css';
+
+interface Props {
+  sicht: Sicht;
+  onBefehl: (b: Befehl) => Ergebnis;
+  onZeige: (x: number, y: number) => void;
+  onSchliessen: () => void;
+}
+
+/** Schritt der Lademenge: Laderaum 40 in Schritten von 5 sind acht Tipps bis voll — mehr nicht. */
+const SCHRITT = 5;
+
+export function SchiffeTafel({ sicht, onBefehl, onZeige, onSchliessen }: Props): React.JSX.Element {
+  const eigene = sicht.schiffe.filter((s) => s.besitzer === sicht.ich);
+  const [bearbeitet, setBearbeitet] = useState<number | null>(null);
+  const schiff = eigene.find((s) => s.id === bearbeitet);
+
+  if (schiff) {
+    return <RoutenEditor schiff={schiff} sicht={sicht} onBefehl={onBefehl} onZurueck={() => setBearbeitet(null)} onSchliessen={onSchliessen} />;
+  }
+
+  return (
+    <Blatt titel={t('brosiedler.routen.titel')} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>⛵</span>} onSchliessen={onSchliessen}>
+      {eigene.length === 0 ? (
+        <p className={stil.leise}>{t('brosiedler.routen.keine')}</p>
+      ) : (
+        <div className={stil.liste}>
+          {eigene.map((s) => (
+            <SchiffKarte key={s.id} s={s} sicht={sicht} onBearbeiten={() => setBearbeitet(s.id)} onZeige={() => onZeige(s.x, s.y)} />
+          ))}
+        </div>
+      )}
+    </Blatt>
+  );
+}
+
+function ladungsSumme(s: SchiffSicht): number {
+  return Object.values(s.ladung ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+}
+
+// OFFEN: Kriegsschiffe haben noch keine Knöpfe für `fahren` und `angriff` (Ziel auf der Karte
+// antippen). Der Kern kann beides; es fehlt die Auswahl eines Wasserfelds bzw. fremden Kontors.
+function SchiffKarte({ s, sicht, onBearbeiten, onZeige }: { s: SchiffSicht; sicht: Sicht; onBearbeiten: () => void; onZeige: () => void }): React.JSX.Element {
+  const summe = ladungsSumme(s);
+  const ladung = (Object.entries(s.ladung ?? {}) as [Ware, number][]).filter(([, n]) => n >= 1);
+  return (
+    <div className={stil.schiffKarte}>
+      <div className={stil.schiffKopf}>
+        <span className={stil.symbol} style={{ '--bs-symbol': '40px' } as React.CSSProperties}>
+          {s.art === 'kriegsschiff' ? '⚔️' : '⛵'}
+        </span>
+        <div className={stil.listenText}>
+          <b>{s.name || schiffName(s.art)}</b>
+          <small>
+            {schiffName(s.art)} · {t(`brosiedler.routen.${s.zustand}`)}
+          </small>
+        </div>
+        <button type="button" className={stil.kleinknopf} onClick={onZeige}>
+          🔭 {t('brosiedler.routen.zeigen')}
+        </button>
+      </div>
+      {s.lebenspunkte < s.lebenspunkteMax && <Balken wert={s.lebenspunkte / s.lebenspunkteMax} art={s.lebenspunkte / s.lebenspunkteMax < 0.4 ? 'rot' : 'gruen'} />}
+      {s.laderaum > 0 && (
+        <div className={stil.ladung}>
+          <small>
+            {t('brosiedler.routen.ladung')} {menge(summe)}/{s.laderaum}
+          </small>
+          {ladung.length === 0 ? (
+            <small className={stil.leise}>{t('brosiedler.routen.leer')}</small>
+          ) : (
+            ladung.map(([w, n]) => (
+              <span key={w} className={stil.wareMini}>
+                <WarenSymbol ware={w} groesse={16} nackt />
+                {menge(n)}
+              </span>
+            ))
+          )}
+        </div>
+      )}
+      {s.art === 'handelsschiff' && (
+        <div className={stil.routeZeile}>
+          <span>{s.route ? routenText(s.route, sicht) : t('brosiedler.routen.ohne')}</span>
+          <button type="button" className={stil.zweitknopf} onClick={onBearbeiten}>
+            {s.route ? t('brosiedler.routen.bearbeiten') : t('brosiedler.routen.anlegen')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function routenText(r: Route, sicht: Sicht): string {
+  const namen = r.halte.map((h) => sicht.inseln[h.insel]?.name ?? '?');
+  return `${tn('brosiedler.routen.halte', r.halte.length)}: ${namen.join(' → ')}`;
+}
+
+function kopie(r: Route | null): Halt[] {
+  return r ? r.halte.map((h) => ({ insel: h.insel, laden: h.laden.map((l) => ({ ...l })), entladen: [...h.entladen] })) : [];
+}
+
+function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { schiff: SchiffSicht; sicht: Sicht; onBefehl: (b: Befehl) => Ergebnis; onZurueck: () => void; onSchliessen: () => void }): React.JSX.Element {
+  // Halte nur an Inseln mit eigenem Kontor — andere lehnt der Kern ohnehin ab.
+  const kontorInseln = sicht.inseln.filter((i) => i.besitzer === sicht.ich);
+  const [halte, setHalte] = useState<Halt[]>(() => {
+    const k = kopie(schiff.route);
+    if (k.length) return k;
+    // Neue Route: die ersten beiden eigenen Inseln vorschlagen — mit einer Insel geht es nicht.
+    return kontorInseln.slice(0, 2).map((i) => ({ insel: i.id, laden: [], entladen: [] }));
+  });
+  const [waehlen, setWaehlen] = useState<{ halt: number; art: 'laden' | 'entladen' } | null>(null);
+
+  const aendere = (i: number, f: (h: Halt) => Halt) => setHalte((alt) => alt.map((h, j) => (j === i ? f(h) : h)));
+
+  const uebernehmen = () => {
+    if (onBefehl({ art: 'route', schiff: schiff.id, route: { halte } }).ok) onZurueck();
+  };
+
+  const fuss = (
+    <div className={stil.knopfreihe}>
+      {schiff.route && (
+        <button type="button" className={stil.gefahrknopf} onClick={() => onBefehl({ art: 'route', schiff: schiff.id, route: null }).ok && onZurueck()}>
+          {t('brosiedler.routen.aufloesen')}
+        </button>
+      )}
+      <button type="button" className={stil.hauptknopf} disabled={halte.length < 2} onClick={uebernehmen}>
+        ✓ {t('brosiedler.routen.uebernehmen')}
+      </button>
+    </div>
+  );
+
+  return (
+    <Blatt titel={schiff.name || schiffName(schiff.art)} unterzeile={tf('brosiedler.routen.laderaum', { n: schiff.laderaum })} bild={<button type="button" className={stil.zurueckknopf} onClick={onZurueck} aria-label={t('brosiedler.menue.zurueck')}>‹</button>} onSchliessen={onSchliessen} fuss={fuss}>
+      {halte.length < 2 && <p className={stil.warnung}>{t('brosiedler.routen.mindestens')}</p>}
+      <ol className={stil.halte}>
+        {halte.map((h, i) => (
+          <li key={i} className={stil.halt}>
+            <div className={stil.haltKopf}>
+              <span className={stil.haltNummer}>{i + 1}</span>
+              <select value={h.insel} onChange={(e) => aendere(i, (alt) => ({ ...alt, insel: Number(e.target.value) }))} aria-label={tf('brosiedler.routen.halt', { n: i + 1 })}>
+                {kontorInseln.map((ins) => (
+                  <option key={ins.id} value={ins.id}>
+                    {ins.name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className={stil.kleinknopf} onClick={() => setHalte((alt) => alt.filter((_, j) => j !== i))} aria-label={t('brosiedler.routen.haltWeg')}>
+                ✕
+              </button>
+            </div>
+            <div className={stil.haltZeile}>
+              <small>⬇ {t('brosiedler.routen.entladen')}</small>
+              <div className={stil.chips}>
+                {h.entladen.map((w) => (
+                  <button key={w} type="button" className={stil.warenchip} onClick={() => aendere(i, (alt) => ({ ...alt, entladen: alt.entladen.filter((x) => x !== w) }))} title={wareName(w)}>
+                    <WarenSymbol ware={w} groesse={18} nackt /> ✕
+                  </button>
+                ))}
+                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: i, art: 'entladen' })}>
+                  {t('brosiedler.routen.wareDazu')}
+                </button>
+              </div>
+            </div>
+            <div className={stil.haltZeile}>
+              <small>⬆ {t('brosiedler.routen.laden')}</small>
+              <div className={stil.chips}>
+                {h.laden.map((l, j) => (
+                  <span key={l.ware} className={stil.warenchip} title={wareName(l.ware)}>
+                    <WarenSymbol ware={l.ware} groesse={18} nackt />
+                    <button type="button" onClick={() => aendere(i, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.max(SCHRITT, x.menge - SCHRITT) } : x)) }))} aria-label="−">
+                      −
+                    </button>
+                    <b>{tf('brosiedler.routen.bis', { n: l.menge })}</b>
+                    <button type="button" onClick={() => aendere(i, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.min(schiff.laderaum, x.menge + SCHRITT) } : x)) }))} aria-label="+">
+                      +
+                    </button>
+                    <button type="button" onClick={() => aendere(i, (alt) => ({ ...alt, laden: alt.laden.filter((_, k) => k !== j) }))} aria-label={t('brosiedler.routen.haltWeg')}>
+                      ✕
+                    </button>
+                  </span>
+                ))}
+                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: i, art: 'laden' })}>
+                  {t('brosiedler.routen.wareDazu')}
+                </button>
+              </div>
+            </div>
+            {waehlen?.halt === i && (
+              <Abschnitt titel={t('brosiedler.routen.wareWaehlen')}>
+                <div className={stil.warenraster}>
+                  {WAREN.filter((w) => (waehlen.art === 'laden' ? !h.laden.some((l) => l.ware === w) : !h.entladen.includes(w))).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      title={wareName(w)}
+                      onClick={() => {
+                        aendere(i, (alt) =>
+                          waehlen.art === 'laden'
+                            ? { ...alt, laden: [...alt.laden, { ware: w, menge: Math.min(schiff.laderaum, 20) }] }
+                            : { ...alt, entladen: [...alt.entladen, w] },
+                        );
+                        setWaehlen(null);
+                      }}
+                    >
+                      <WarenSymbol ware={w} groesse={30} />
+                      <small>{wareName(w)}</small>
+                    </button>
+                  ))}
+                </div>
+              </Abschnitt>
+            )}
+          </li>
+        ))}
+      </ol>
+      {halte.length < 8 && kontorInseln.length > 0 && (
+        <button
+          type="button"
+          className={stil.zweitknopf}
+          onClick={() => {
+            const letzte = halte[halte.length - 1]?.insel;
+            const naechste = kontorInseln.find((ins) => ins.id !== letzte) ?? kontorInseln[0];
+            setHalte((alt) => [...alt, { insel: naechste.id, laden: [], entladen: [] }]);
+          }}
+        >
+          ＋ {t('brosiedler.routen.haltDazu')}
+        </button>
+      )}
+    </Blatt>
+  );
+}

@@ -1,0 +1,169 @@
+/**
+ * Probe des Adapters Kern-Sicht → Bühne: Gelände aus dem Kernboden, ebene
+ * Bauplätze, Version nur bei echter Änderung, Gerüst für neue Gebäude und
+ * weiches Gleiten der Schiffe zwischen zwei Takten.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { BAUZEIT_ANZEIGE, EBENE, Weltadapter, baumart, kuestenabstand, type AdapterSicht } from './adapter';
+import { BAUM, BODEN, STRASSE } from './buehne/welt';
+import { befehl, neuesSpiel, sichtFuer, takt } from './kern';
+
+const B = 8;
+
+/** Eine 8×8-Welt: Wasser rundum, in der Mitte 4×4 Wiese (Insel 0). */
+function kleineSicht(teil: Partial<AdapterSicht> = {}): AdapterSicht {
+  const n = B * B;
+  const boden = new Uint8Array(n);
+  const insel = new Int16Array(n).fill(-1);
+  for (let y = 2; y < 6; y++) {
+    for (let x = 2; x < 6; x++) {
+      boden[y * B + x] = BODEN.wiese;
+      insel[y * B + x] = 0;
+    }
+  }
+  return {
+    takt: 0,
+    karte: { breite: B, hoehe: B, boden, stufe: new Uint8Array(n), insel, baum: new Uint8Array(n), strasse: new Uint8Array(n), belegt: new Int32Array(n) },
+    kartenVersion: 0,
+    gebaeudeVersion: 0,
+    inseln: [{ klima: 'mitte' }],
+    gebaeude: [],
+    schiffe: [],
+    ...teil,
+  } as unknown as AdapterSicht;
+}
+
+function schiff(x: number, y: number, kurs: number, zustand: 'faehrt' | 'liegt' = 'faehrt') {
+  return { id: 1, art: 'handelsschiff', besitzer: 0, name: 'A', x, y, kurs, zustand, lebenspunkte: 60, lebenspunkteMax: 60, angriff: -1, ladung: {}, route: null, laderaum: 40 };
+}
+
+describe('Weltadapter', () => {
+  it('baut Gelände: Wasser unter null, Wiese auf der Bauebene, Version 1', () => {
+    const a = new Weltadapter(B, B);
+    a.aktualisiere(kleineSicht());
+    const w = a.welt;
+    expect(w.version).toBe(1);
+    expect(w.hoehen.length).toBe((B + 1) * (B + 1));
+    expect(w.hoehen[0]).toBeLessThan(0);
+    // Ecke (4,4) liegt mitten in der Wiese: alle vier Nachbarfelder auf der Ebene.
+    expect(w.hoehen[4 * (B + 1) + 4]).toBeCloseTo(EBENE, 5);
+    expect(w.boden[3 * B + 3]).toBe(BODEN.wiese);
+  });
+
+  it('zählt die Version nicht hoch, wenn sich nichts geändert hat', () => {
+    const a = new Weltadapter(B, B);
+    const s = kleineSicht();
+    a.aktualisiere(s);
+    a.aktualisiere({ ...s, kartenVersion: 5, takt: 3 });
+    expect(a.welt.version).toBe(1);
+  });
+
+  it('Straßen und Bäume: Feldweg, Pflaster an der Stadt, Waldboden unter Bäumen', () => {
+    const s = kleineSicht();
+    s.karte.strasse[2 * B + 2] = 1;
+    s.karte.strasse[5 * B + 5] = 1;
+    s.karte.baum[3 * B + 4] = 1;
+    const marktplatz = { id: 9, art: 'kontor', x: 3, y: 3, groesse: 1, drehung: 0, besitzer: 0, insel: 0, stillgelegt: false, angeschlossen: true, weglaenge: 0, tempo: 1, arbeitet: false, fortschritt: 0, beschuss: 0, bau: null, haus: null };
+    const a = new Weltadapter(B, B);
+    a.aktualisiere({ ...s, gebaeude: [marktplatz] } as unknown as AdapterSicht);
+    expect(a.welt.strasse[2 * B + 2]).toBe(STRASSE.pflaster);
+    expect(a.welt.strasse[5 * B + 5]).toBe(STRASSE.feldweg);
+    expect(a.welt.baum[3 * B + 4]).not.toBe(BAUM.keiner);
+    expect(a.welt.boden[3 * B + 4]).toBe(BODEN.waldboden);
+  });
+
+  it('ebnet die Grundfläche jedes Gebäudes', () => {
+    const s = kleineSicht();
+    // Ein 2×2-Gebäude am Rand der Wiese: Ohne Ebnen zöge das Wasser zwei Ecken herunter.
+    const g = { id: 3, art: 'weizenfeld', x: 2, y: 2, groesse: 2, drehung: 0, besitzer: 0, insel: 0, stillgelegt: false, angeschlossen: true, weglaenge: 1, tempo: 1, arbeitet: true, fortschritt: 0, beschuss: 0, bau: null, haus: null };
+    const a = new Weltadapter(B, B);
+    a.aktualisiere({ ...s, gebaeude: [g] } as unknown as AdapterSicht);
+    const h = (x: number, y: number) => a.welt.hoehen[y * (B + 1) + x];
+    for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) expect(h(x, y)).toBeCloseTo(EBENE, 5);
+    expect(a.welt.boden[2 * B + 2]).toBe(BODEN.feld);
+    expect(a.welt.gebaeude[0].aktiv).toBe(true);
+    // Beim ersten Bild steht alles fertig da.
+    expect(a.welt.gebaeude[0].bau).toBe(1);
+  });
+
+  it('ein neu gebautes Gebäude steht erst im Gerüst', () => {
+    const s = kleineSicht();
+    const a = new Weltadapter(B, B);
+    a.aktualisiere(s);
+    const g = { id: 4, art: 'huette', x: 4, y: 4, groesse: 1, drehung: 0, besitzer: 0, insel: 0, stillgelegt: false, angeschlossen: true, weglaenge: 1, tempo: 1, arbeitet: false, fortschritt: 0, beschuss: 0, bau: null, haus: null };
+    a.aktualisiere({ ...s, takt: 10, gebaeudeVersion: 1, gebaeude: [g] } as unknown as AdapterSicht);
+    expect(a.welt.gebaeude[0].bau).toBe(0);
+    a.bewege(0.5);
+    expect(a.welt.gebaeude[0].bau).toBeCloseTo(0.5 / BAUZEIT_ANZEIGE, 5);
+    a.aktualisiere({ ...s, takt: 10 + BAUZEIT_ANZEIGE, gebaeudeVersion: 1, gebaeude: [g] } as unknown as AdapterSicht);
+    expect(a.welt.gebaeude[0].bau).toBe(1);
+  });
+
+  it('Schiffe gleiten zwischen zwei Takten und drehen den kurzen Weg', () => {
+    const a = new Weltadapter(B, B);
+    a.aktualisiere(kleineSicht({ takt: 0, schiffe: [schiff(1, 1, 350)] } as Partial<AdapterSicht>));
+    a.aktualisiere(kleineSicht({ takt: 1, schiffe: [schiff(2, 1, 10)] } as Partial<AdapterSicht>));
+    const s = a.welt.schiffe[0];
+    expect(s.x).toBeCloseTo(1, 5);
+    a.bewege(0.5);
+    expect(s.x).toBeCloseTo(1.5, 5);
+    expect(s.kurs).toBeCloseTo(0, 5);
+    expect(s.tempo).toBeGreaterThan(0);
+    a.bewege(1);
+    expect(s.x).toBeCloseTo(2, 5);
+  });
+
+  it('ein Sprung über drei Felder gleitet nicht, sondern setzt um', () => {
+    const a = new Weltadapter(B, B);
+    a.aktualisiere(kleineSicht({ takt: 0, schiffe: [schiff(0, 0, 0)] } as Partial<AdapterSicht>));
+    a.aktualisiere(kleineSicht({ takt: 1, schiffe: [schiff(6, 6, 0, 'liegt')] } as Partial<AdapterSicht>));
+    a.bewege(0.2);
+    expect(a.welt.schiffe[0].x).toBe(6);
+    expect(a.welt.schiffe[0].tempo).toBe(0);
+  });
+
+  it('Baumart folgt dem Klima und bleibt je Feld gleich', () => {
+    expect(baumart('sued', BODEN.strand, 5)).toBe(BAUM.palme);
+    expect(baumart('nord', BODEN.strand, 5)).toBe(BAUM.busch);
+    expect([BAUM.nadel, BAUM.birke]).toContain(baumart('nord', BODEN.wiese, 77));
+    expect(baumart('mitte', BODEN.wiese, 123)).toBe(baumart('mitte', BODEN.wiese, 123));
+  });
+
+  it('Küstenabstand wächst nach außen', () => {
+    const s = kleineSicht();
+    const d = kuestenabstand(s.karte.boden, B, B);
+    expect(d[3 * B + 3]).toBe(0);
+    expect(d[3 * B + 1]).toBe(1);
+    expect(d[0]).toBeGreaterThan(d[1 * B + 1]);
+  });
+});
+
+describe('Weltadapter mit dem echten Kern', () => {
+  it('übersetzt ein neues Spiel und zieht einen Bau nach', () => {
+    const stand = neuesSpiel({ saat: 7, bots: 1 });
+    const a = new Weltadapter(stand.karte.breite, stand.karte.hoehe);
+    a.aktualisiere(sichtFuer(stand, 0));
+    expect(a.welt.gebaeude.length).toBe(stand.gebaeude.length);
+    expect(a.welt.schiffe.length).toBe(stand.schiffe.length);
+    const kontor = stand.gebaeude.find((g) => g.besitzer === 0 && g.art === 'kontor')!;
+    // Ein Kontor ist 3×3: Die Ecken seiner Grundfläche liegen alle auf einer Höhe.
+    const h0 = a.welt.hoehen[kontor.y * (a.welt.breite + 1) + kontor.x];
+    for (let y = kontor.y; y <= kontor.y + 3; y++) for (let x = kontor.x; x <= kontor.x + 3; x++) expect(a.welt.hoehen[y * (a.welt.breite + 1) + x]).toBe(h0);
+    const v = a.welt.version;
+    // Eine Hütte irgendwo nahe dem Kontor, wo der Kern es erlaubt.
+    let gebaut = false;
+    for (let r = 2; r < 10 && !gebaut; r++) {
+      for (let dy = -r; dy <= r && !gebaut; dy++) {
+        for (let dx = -r; dx <= r && !gebaut; dx++) {
+          gebaut = befehl(stand, 0, { art: 'bauen', gebaeude: 'huette', x: kontor.x + dx, y: kontor.y + dy }).ok;
+        }
+      }
+    }
+    expect(gebaut).toBe(true);
+    takt(stand, 1);
+    a.aktualisiere(sichtFuer(stand, 0));
+    expect(a.welt.version).toBeGreaterThan(v);
+    expect(a.welt.gebaeude.some((g) => g.art === 'huette' && g.bau < 1)).toBe(true);
+  });
+});
