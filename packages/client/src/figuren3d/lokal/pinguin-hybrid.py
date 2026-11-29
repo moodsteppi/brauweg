@@ -245,6 +245,38 @@ for seite in (-1, 1):
 augen.sort(key=lambda a: a[0].x)
 print(f"[hybrid] Augen: {[(round(a[0].x, 3), round(a[0].z, 3), round(a[1], 3)) for a in augen]}")
 
+# Creme nur in den zwei grossen Flaechen: Bauch und Gesicht. Jede andere
+# helle Insel (Glanzlicht im Konzept an der Flossenwurzel) wird dunkel —
+# sie gab sonst den hellen Fleck unter der Flosse (Robin).
+def wachsen(saat, maske):
+    """Geodaetisches Wachsen: die Saat waechst nur innerhalb der Maske."""
+    while True:
+        neu = saat.copy()
+        neu[1:] |= saat[:-1]
+        neu[:-1] |= saat[1:]
+        neu[:, 1:] |= saat[:, :-1]
+        neu[:, :-1] |= saat[:, 1:]
+        neu &= maske
+        if (neu == saat).all():
+            return saat
+        saat = neu
+
+
+hell = (flaechen == KL_CREME) | (flaechen == KL_ROSA)
+saat = np.zeros_like(hell)
+bauch_zeile = int(unten - PUNKTE_EIN["huefte"][2] * 1.3 / k)
+saat[bauch_zeile, int(mitte_x)] = True
+if len(augen) == 2:
+    gesicht_zeile = int(unten - (augen[0][0].z - augen[0][1] * 2.5) / k)
+    saat[gesicht_zeile, int(mitte_x + (augen[0][0].x + augen[1][0].x) / 2 / k)] = True
+    for a_ in augen:  # auch rund um die Augen (der Steg zwischen ihnen kann dunkel sein)
+        saat[int(unten - (a_[0].z + a_[1] * 1.8) / k), int(mitte_x + a_[0].x / k)] = True
+saat &= hell
+zusammen = wachsen(saat, hell)
+weg = hell & ~zusammen
+flaechen[weg] = KL_DUNKEL
+print(f"[hybrid] helle Inseln entfernt: {int(weg.sum())} Pixel")
+
 # Obergrenze der Fuesse: das hoechste Orange unterhalb der Bildmitte.
 orange_px = np.argwhere(klasse == KL_ORANGE)
 fuss_px = orange_px[orange_px[:, 0] > oben + (unten - oben) * 0.6]
@@ -307,8 +339,9 @@ for seite in ("r", "l"):
     sch = np.array(PUNKTE_EIN[f"schulter_{seite}"])
     hand = np.array(PUNKTE_EIN[f"hand_{seite}"])
     hand = hand + (hand - sch) * 0.3
-    nah = abstand_strecke(pos, sch, hand) < 0.13
-    aussen = np.abs(pos[:, 0]) > abs(sch[0]) * 0.92
+    # Auch die Innenseite zum Koerper hin: dort blieben helle Reste (Robin).
+    nah = abstand_strecke(pos, sch, hand) < 0.14
+    aussen = np.abs(pos[:, 0]) > abs(sch[0]) * 0.80
     flosse |= nah & aussen
 
 werte = np.zeros((n_ecken, 3))
