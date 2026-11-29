@@ -18,6 +18,7 @@ export default {
   'brosiedler.menue.neu': 'New game',
   'brosiedler.menue.einstellungen': 'Settings',
   'brosiedler.menue.zurueck': 'Back',
+  'brosiedler.demo.gelegt': 'Sample settlement placed in slot {n}',
   'brosiedler.menue.spielstaende': 'Saved games',
   'brosiedler.platz.titel': 'Slot {n}',
   'brosiedler.platz.siedlung': "{name}'s settlement",

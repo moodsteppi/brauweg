@@ -29,6 +29,7 @@ export default {
   'brosiedler.menue.neu': 'Neues Spiel',
   'brosiedler.menue.einstellungen': 'Einstellungen',
   'brosiedler.menue.zurueck': 'Zurück',
+  'brosiedler.demo.gelegt': 'Beispielsiedlung liegt in Platz {n}',
   'brosiedler.menue.spielstaende': 'Spielstände',
   'brosiedler.platz.titel': 'Spielstand {n}',
   'brosiedler.platz.siedlung': 'Siedlung von {name}',
