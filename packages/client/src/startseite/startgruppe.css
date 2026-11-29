@@ -1917,6 +1917,10 @@
   background: url('/start/gruppe/zeile.webp') center / 100% 100% no-repeat;
   color: var(--sg-gold-hell);
 }
+:is(.sg, .gg) .sg-suchfeld:focus-within {
+  /* Der Rand des Eingabefelds fehlt bewusst — der Fokus leuchtet stattdessen um die gemalte Platte. */
+  filter: drop-shadow(0 0 6px rgba(245, 192, 46, 0.85));
+}
 :is(.sg, .gg) .sg-suchfeld input {
   flex: 1;
   min-width: 0;

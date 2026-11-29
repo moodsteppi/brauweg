@@ -1129,6 +1129,14 @@ function EmoteRad({
   const [besessen, setBesessen] = useState<ReadonlySet<string>>(new Set());
   const [kauft, setKauft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  // Eine Kaufantwort nach dem Schließen spielt kein Emote mehr ab (codex: sonst flöge der Schneeball später ungefragt).
+  const offen = useRef(true);
+  useEffect(
+    () => () => {
+      offen.current = false;
+    },
+    [],
+  );
   // Welche Kauf-Emotes schon gehören: einmal beim Öffnen, nicht im Takt — das Rad ist selten offen.
   useEffect(() => {
     if (!echt) return;
@@ -1147,13 +1155,16 @@ function EmoteRad({
     api
       .buyItem(`lobbyemote-${e.emote}`, 'gems')
       .then(() => {
+        if (!offen.current) return;
         setBesessen((alt) => new Set(alt).add(e.emote));
         setGesperrt(null);
         onEmote(e.emote);
       })
-      .catch((f: unknown) => setFehler(f instanceof ApiError ? t(f.messageKey) : 'Das hat nicht geklappt.'))
-      .finally(() => setKauft(false));
+      .catch((f: unknown) => offen.current && setFehler(f instanceof ApiError ? t(f.messageKey) : 'Das hat nicht geklappt.'))
+      .finally(() => offen.current && setKauft(false));
   };
+  // Kommt der Besitz erst nach dem Antippen an, ist das Schild „Kaufen“ hinfällig.
+  const kaufSchild = gesperrt && !besessen.has(gesperrt.emote) ? gesperrt : null;
   return (
     <Ueberlage>
       <div className="sg-schleier sg-rad-schleier" onClick={onZu} role="presentation">
@@ -1188,13 +1199,13 @@ function EmoteRad({
           <div className="sg-rad-mitte">Emote</div>
         </div>
         <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>
-          {gesperrt ? (
+          {kaufSchild ? (
             <div className="sg-zettel sg-rad-kauf">
-              <strong>{gesperrt.name}</strong>
+              <strong>{kaufSchild.name}</strong>
               {fehler && <span>{fehler}</span>}
               {echt ? (
-                <button type="button" className="sg-gold sg-klein" disabled={kauft} onClick={() => kaufen(gesperrt)}>
-                  {kauft ? 'Kauft …' : 'Kaufen'} <img src="/hub/symbol-edelstein.webp" alt="" /> {gesperrt.preis}
+                <button type="button" className="sg-gold sg-klein" disabled={kauft} onClick={() => kaufen(kaufSchild)}>
+                  {kauft ? 'Kauft …' : 'Kaufen'} <img src="/hub/symbol-edelstein.webp" alt="" /> {kaufSchild.preis}
                 </button>
               ) : (
                 <span>In der Probe nicht kaufbar.</span>
