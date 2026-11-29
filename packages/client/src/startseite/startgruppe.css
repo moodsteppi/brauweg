@@ -1,0 +1,1536 @@
+/*
+ * Startseite mit Gruppe — Klick-Probe (StartGruppe.tsx, GolfGruppe.tsx).
+ *
+ * Hochkant zuerst: oben eine schmale Leiste, in der Mitte die Bühne (sie
+ * nimmt sich die ganze freie Höhe), unten Modus und Spielen im Daumenbereich.
+ * Die Pinguine rechnen ihre Höhe aus der gemessenen Bühnenhöhe
+ * (`useHoehe`) und wachsen und schrumpfen so mit dem Display.
+ */
+
+.sg,
+.gg {
+  --sg-holz: #5a3a22;
+  --sg-holz-hell: #8a5a33;
+  --sg-holz-tief: #2e1d10;
+  --sg-gold: var(--hb-gold, #f5c02e);
+  --sg-gold-hell: var(--hb-gold-hell, #ffd75a);
+  --sg-gruen: #1d3b2c;
+  --sg-gruen-tief: #10251b;
+  --sg-text: #fff6e3;
+  --sg-leise: rgba(255, 246, 227, 0.68);
+  --sg-anz: var(--hb-anz, 'Lilita One', system-ui, sans-serif);
+  --sg-txt: var(--hb-txt, 'Nunito Variable', 'Nunito', system-ui, sans-serif);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.4dvh, 14px);
+  min-height: 100%;
+  padding: 4px 14px 30px;
+  color: var(--sg-text);
+  font-family: var(--sg-txt);
+}
+/* Die Hülle der Pop-ups an <body> (Ueberlage): nur Träger der Klasse und
+   der Farben, ohne eigenes Kästchen. */
+.sg.sg-portal {
+  display: contents;
+}
+
+/* ---------- oben ---------- */
+:is(.sg, .gg) .sg-oben {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-luft {
+  flex: 1;
+}
+:is(.sg, .gg) .sg-pille {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px 0 4px;
+  border-radius: 12px;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #6b4428, #3f2715);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.25), 0 3px 8px rgba(0, 0, 0, 0.35);
+  color: var(--sg-text);
+  font: 800 12px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-pille img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+:is(.sg, .gg) .sg-zahl {
+  position: absolute;
+  top: -7px;
+  left: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e0342c;
+  color: #fff;
+  font: 900 11px/18px var(--sg-txt);
+  box-shadow: 0 0 0 2px #2e1d10;
+}
+:is(.sg, .gg) .sg-reiter .sg-zahl {
+  position: static;
+  margin-left: 4px;
+  box-shadow: none;
+}
+:is(.sg, .gg) .sg-rund {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #c9973e;
+  background: radial-gradient(circle at 50% 35%, #2b5a40, #12301f);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  display: grid;
+  place-items: center;
+}
+:is(.sg, .gg) .sg-rund img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+:is(.sg, .gg) .sg-online {
+  position: absolute;
+  bottom: -4px;
+  right: -6px;
+  padding: 0 5px;
+  height: 17px;
+  border-radius: 9px;
+  background: #2fbf5a;
+  color: #fff;
+  font: 900 11px/17px var(--sg-txt);
+  box-shadow: 0 0 0 2px #12301f;
+}
+:is(.sg, .gg) .sg-probe {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 246, 227, 0.5);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--sg-leise);
+  font: 800 11px var(--sg-txt);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ---------- Bühne ---------- */
+:is(.sg, .gg) .sg-buehne {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(260px, 40dvh, 560px);
+  /* Voll in den Hintergrund (Robin, 29.11.2026: „soll voll integriert in den
+     Hintergrund sein“): kein Kasten, randlos über die ganze Breite, unter die
+     Knöpfe oben gezogen, und an allen Kanten weich ausgeblendet. */
+  margin: -56px -14px -18px;
+}
+:is(.sg, .gg) .sg-buehne::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/start/gruppe/buehne.webp') center bottom / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 84%, transparent 100%), linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 84%, transparent 100%), linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
+}
+/* Die Knöpfe oben liegen auf der Bühne, nicht dahinter. */
+:is(.sg, .gg) .sg-oben,
+:is(.sg, .gg) .sg-leiste,
+:is(.sg, .gg) .sg-status,
+:is(.sg, .gg) .sg-unten {
+  position: relative;
+  z-index: 4;
+}
+:is(.sg, .gg) .sg-buehne-schild {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 18px;
+  border-radius: 10px;
+  border: 1.5px solid #d9a64a;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  font: 400 17px var(--sg-anz);
+  letter-spacing: 0.02em;
+  color: var(--sg-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+:is(.sg, .gg) .sg-platz,
+:is(.sg, .gg) .sg-plus {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  z-index: 2;
+}
+:is(.sg, .gg) .sg-platz[data-hinten] {
+  z-index: 1;
+  filter: brightness(0.88);
+}
+:is(.sg, .gg) .sg-figur {
+  display: block;
+  background-repeat: no-repeat;
+  /* Die Blätter sind gerendert und etwas matt — ein Hauch mehr Farbe passt
+     sie dem gemalten Hub an. */
+  filter: saturate(1.18) brightness(1.06) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+}
+:is(.sg, .gg) .sg-name {
+  position: relative;
+  margin-top: -6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 120px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #5a3a22, #2e1d10);
+  color: var(--sg-text);
+  font: 800 12px var(--sg-txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+:is(.sg, .gg) .sg-name[data-ich] {
+  border-color: var(--sg-gold);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-krone {
+  width: 18px;
+  height: 14px;
+  object-fit: contain;
+}
+:is(.sg, .gg) .sg-bereit {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #2fbf5a;
+  color: #fff;
+  font: 900 10px var(--sg-txt);
+  font-style: normal;
+}
+:is(.sg, .gg) .sg-plus-umriss {
+  height: var(--h);
+  aspect-ratio: 0.62;
+  display: grid;
+  place-items: center;
+  border-radius: 46% 46% 30% 30%;
+  border: 2px dashed rgba(255, 215, 120, 0.75);
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 210, 110, 0.32), rgba(255, 210, 110, 0.06) 70%);
+  box-shadow: 0 0 24px rgba(255, 200, 90, 0.25) inset;
+  animation: sg-atmen 2.4s ease-in-out infinite;
+}
+:is(.sg, .gg) .sg-plus-umriss b {
+  display: grid;
+  place-items: center;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3f9a52, #1d5a2c);
+  border: 2px solid var(--sg-gold);
+  color: var(--sg-gold-hell);
+  font: 400 30px / 1 var(--sg-anz);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+@keyframes sg-atmen {
+  50% {
+    box-shadow: 0 0 34px rgba(255, 200, 90, 0.45) inset;
+    transform: scale(1.03);
+  }
+}
+
+/* ---------- Freunde online (allein) ---------- */
+:is(.sg, .gg) .sg-leiste {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  border: 1.5px solid #8a5a33;
+  background: linear-gradient(180deg, rgba(29, 59, 44, 0.95), rgba(16, 37, 27, 0.95));
+}
+:is(.sg, .gg) .sg-leiste-reihe {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:is(.sg, .gg) .sg-kopf {
+  position: relative;
+  flex: none;
+  width: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: none;
+  border: 0;
+  color: var(--sg-text);
+  font: 700 11px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-kopf img {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid #c9973e;
+  background: radial-gradient(circle at 50% 35%, #3a6e52, #17382a);
+  object-fit: cover;
+}
+:is(.sg, .gg) .sg-kopf[data-eingeladen] img {
+  border-color: #2fbf5a;
+  opacity: 0.75;
+}
+:is(.sg, .gg) .sg-kopf .sg-punkt {
+  position: absolute;
+  top: 34px;
+  right: 6px;
+}
+:is(.sg, .gg) .sg-punkt {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #2fbf5a;
+  box-shadow: 0 0 0 2px #10251b;
+}
+:is(.sg, .gg) .sg-punkt[data-status='spielt'],
+:is(.sg, .gg) .sg-punkt[data-status='gruppe'] {
+  background: #f0a52a;
+}
+:is(.sg, .gg) .sg-punkt[data-status='offline'] {
+  background: #7d7d7d;
+}
+:is(.sg, .gg) .sg-alle {
+  flex: none;
+  background: none;
+  border: 0;
+  border-left: 1px solid rgba(255, 215, 140, 0.25);
+  padding: 0 4px 0 10px;
+  color: var(--sg-gold-hell);
+  font: 800 12px var(--sg-txt);
+  white-space: nowrap;
+}
+:is(.sg, .gg) .sg-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 800 13px var(--sg-txt);
+  color: var(--sg-leise);
+}
+:is(.sg, .gg) .sg-status button {
+  margin-left: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 246, 227, 0.3);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--sg-text);
+  font: 800 12px var(--sg-txt);
+}
+
+/* ---------- unten: Modus + Spielen ---------- */
+:is(.sg, .gg) .sg-unten {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:is(.sg, .gg) .sg-modus {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 14px;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #5a3a22, #34200f);
+  color: var(--sg-text);
+  text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.2), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+:is(.sg, .gg) .sg-modus-bild {
+  flex: none;
+  width: 74px;
+  height: 50px;
+  border-radius: 9px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1.5px #d9a64a;
+}
+:is(.sg, .gg) .sg-modus-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:is(.sg, .gg) .sg-modus-text small {
+  font: 800 11px var(--sg-txt);
+  color: var(--sg-leise);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+:is(.sg, .gg) .sg-modus-text strong {
+  font: 400 19px var(--sg-anz);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.sg, .gg) .sg-modus-text em,
+:is(.sg, .gg) .sg-modus-kachel em {
+  font: 800 12px var(--sg-txt);
+  font-style: normal;
+  color: #9fe3a8;
+}
+:is(.sg, .gg) :is(.sg-modus-text, .sg-modus-kachel) em[data-art='bots'] {
+  color: #ffd98a;
+}
+:is(.sg, .gg) :is(.sg-modus-text, .sg-modus-kachel) em[data-art='zuviel'] {
+  color: #ff9a8a;
+}
+:is(.sg, .gg) .sg-aendern {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--sg-gold-hell);
+  font: 800 12px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-knoepfe {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+:is(.sg, .gg) .sg-emote-knopf {
+  flex: none;
+  width: 64px;
+  border-radius: 16px;
+  border: 2px solid #c9973e;
+  background: radial-gradient(circle at 50% 30%, #2b5a40, #12301f);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+:is(.sg, .gg) .sg-spielen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 68px;
+  border-radius: 18px;
+  border: 2px solid #8a5a12;
+  background: linear-gradient(180deg, #ffe27a 0%, #f5c02e 48%, #e29a12 100%);
+  color: #3a2208;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -4px 0 rgba(120, 60, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
+  background: linear-gradient(180deg, #8fdc8a, #3fa44a);
+  border-color: #1f5a25;
+  color: #0f2a12;
+}
+:is(.sg, .gg) .sg-spielen:disabled {
+  filter: grayscale(0.7) brightness(0.8);
+}
+:is(.sg, .gg) .sg-spielen img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+:is(.sg, .gg) .sg-spielen span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+:is(.sg, .gg) .sg-spielen strong {
+  font: 400 30px var(--sg-anz);
+  letter-spacing: 0.01em;
+}
+:is(.sg, .gg) .sg-spielen small {
+  font: 800 12px var(--sg-txt);
+  opacity: 0.85;
+}
+
+/* ---------- Meldungen, Einladung ---------- */
+:is(.sg, .gg) .sg-meldungen {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 20;
+  pointer-events: none;
+}
+:is(.sg, .gg) .sg-meldung {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 12px;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, rgba(90, 58, 34, 0.97), rgba(46, 29, 16, 0.97));
+  font: 800 13px var(--sg-txt);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  animation: sg-rein 0.25s ease-out;
+}
+:is(.sg, .gg) .sg-meldung img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #17382a;
+}
+@keyframes sg-rein {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+:is(.sg, .gg) .sg-einladung {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 8px;
+  z-index: 30;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 18px;
+  border: 2px solid var(--sg-gold);
+  background: linear-gradient(180deg, #6b4428, #2e1d10);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+  animation: sg-rein 0.3s ease-out;
+}
+:is(.sg, .gg) .sg-einladung > img {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--sg-gold);
+  background: #17382a;
+}
+:is(.sg, .gg) .sg-einladung strong {
+  display: block;
+  font: 400 17px var(--sg-anz);
+}
+:is(.sg, .gg) .sg-einladung small {
+  display: block;
+  color: var(--sg-leise);
+  font: 700 12px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-einladung-knoepfe {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---------- Knöpfe ---------- */
+:is(.sg, .gg) .sg-gold,
+:is(.sg, .gg) .sg-holz,
+:is(.sg, .gg) .sg-gruen {
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font: 800 14px var(--sg-txt);
+  white-space: nowrap;
+}
+:is(.sg, .gg) .sg-gold {
+  border: 1.5px solid #8a5a12;
+  background: linear-gradient(180deg, #ffe27a, #f5c02e 55%, #e29a12);
+  color: #3a2208;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+:is(.sg, .gg) .sg-holz {
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  color: var(--sg-text);
+}
+:is(.sg, .gg) .sg-gruen {
+  border: 1.5px solid #1f5a25;
+  background: linear-gradient(180deg, #5cc464, #2f8a3a);
+  color: #fff;
+}
+:is(.sg, .gg) :is(.sg-gold, .sg-holz, .sg-gruen):disabled {
+  opacity: 0.55;
+}
+:is(.sg, .gg) .sg-klein {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+:is(.sg, .gg) .sg-breit {
+  width: 100%;
+}
+:is(.sg, .gg) .sg-zwei {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-zwei-klein {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- Blätter ---------- */
+:is(.sg, .gg) .sg-schleier {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(5, 10, 8, 0.62);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: sg-dunkel 0.2s ease-out;
+}
+@keyframes sg-dunkel {
+  from {
+    opacity: 0;
+  }
+}
+:is(.sg, .gg) .sg-blatt {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  border: 2px solid #c9973e;
+  border-bottom: 0;
+  background: linear-gradient(180deg, #24432f, #10251b 60%);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 4px rgba(90, 58, 34, 0.9);
+  color: var(--sg-text);
+  font-family: var(--sg-txt);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: sg-hoch 0.25s ease-out;
+}
+@keyframes sg-hoch {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+:is(.sg, .gg) .sg-griff {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: rgba(255, 246, 227, 0.35);
+}
+:is(.sg, .gg) .sg-blatt-kopf {
+  position: relative;
+  text-align: center;
+  padding: 6px 48px 8px;
+}
+:is(.sg, .gg) .sg-blatt-kopf h2 {
+  margin: 0;
+  font: 400 24px var(--sg-anz);
+  color: var(--sg-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+:is(.sg, .gg) .sg-blatt-kopf small {
+  font: 700 13px var(--sg-txt);
+  color: var(--sg-leise);
+}
+:is(.sg, .gg) .sg-zu {
+  position: absolute;
+  right: 12px;
+  top: 4px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #c9973e;
+  background: #3a2312;
+  color: var(--sg-text);
+  font: 800 20px/1 var(--sg-txt);
+}
+:is(.sg, .gg) .sg-blatt-inhalt {
+  overflow-y: auto;
+  padding: 4px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-blatt-fuss {
+  padding: 10px 14px 14px;
+  border-top: 1px solid rgba(255, 215, 140, 0.2);
+}
+:is(.sg, .gg) .sg-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+:is(.sg, .gg) .sg-chips button {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1.5px solid rgba(201, 151, 62, 0.7);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--sg-text);
+  font: 800 13px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-chips button[data-an] {
+  background: linear-gradient(180deg, #ffe27a, #f5c02e);
+  border-color: #8a5a12;
+  color: #3a2208;
+}
+:is(.sg, .gg) .sg-modi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+:is(.sg, .gg) .sg-modus-zelle[data-an] {
+  grid-column: 1 / -1;
+}
+:is(.sg, .gg) .sg-modus-kachel {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 6px 8px;
+  border-radius: 14px;
+  border: 1.5px solid #8a5a33;
+  background: linear-gradient(180deg, #3a2615, #24160b);
+  color: var(--sg-text);
+  text-align: left;
+}
+:is(.sg, .gg) .sg-modus-zelle[data-an] .sg-modus-kachel {
+  border: 2px solid var(--sg-gold);
+  box-shadow: 0 0 18px rgba(245, 192, 46, 0.35);
+}
+:is(.sg, .gg) .sg-modus-kachel[data-passt='zuviel'] {
+  opacity: 0.55;
+}
+:is(.sg, .gg) .sg-modus-kachel-bild {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+}
+:is(.sg, .gg) .sg-modus-zelle[data-an] .sg-modus-kachel-bild {
+  aspect-ratio: 21 / 9;
+}
+:is(.sg, .gg) .sg-modus-kachel strong {
+  font: 400 17px var(--sg-anz);
+  padding: 0 4px;
+}
+:is(.sg, .gg) .sg-modus-kachel em {
+  padding: 0 4px;
+}
+:is(.sg, .gg) .sg-arten {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+:is(.sg, .gg) .sg-arten button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1.5px solid #8a5a33;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--sg-text);
+  font: 800 12px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-arten button[data-an] {
+  border-color: var(--sg-gold);
+  background: rgba(245, 192, 46, 0.18);
+}
+:is(.sg, .gg) .sg-arten img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+:is(.sg, .gg) .sg-suche {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(201, 151, 62, 0.7);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--sg-text);
+  font: 700 14px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-trenner {
+  margin: 6px 0 0;
+  font: 800 12px var(--sg-txt);
+  color: var(--sg-leise);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+:is(.sg, .gg) .sg-freund {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(138, 90, 51, 0.9);
+  background: linear-gradient(180deg, rgba(36, 67, 47, 0.95), rgba(21, 45, 32, 0.95));
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] {
+  opacity: 0.6;
+}
+:is(.sg, .gg) .sg-freund-bild {
+  position: relative;
+  flex: none;
+}
+:is(.sg, .gg) .sg-freund-bild img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #c9973e;
+  background: radial-gradient(circle at 50% 35%, #3a6e52, #17382a);
+}
+:is(.sg, .gg) .sg-freund-bild .sg-punkt {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+}
+:is(.sg, .gg) .sg-freund-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+:is(.sg, .gg) .sg-freund-text strong {
+  font: 400 17px var(--sg-anz);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:is(.sg, .gg) .sg-freund-text small {
+  font: 700 12px var(--sg-txt);
+  color: var(--sg-leise);
+}
+:is(.sg, .gg) .sg-stufe {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #2e1d10;
+  border: 1px solid #c9973e;
+  color: var(--sg-gold-hell);
+  font: 900 11px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-eingeladen {
+  font: 800 12px var(--sg-txt);
+  color: #9fe3a8;
+  white-space: nowrap;
+}
+:is(.sg, .gg) .sg-leise {
+  color: var(--sg-leise);
+  font: 700 12px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-text {
+  margin: 0;
+  font: 600 14px/1.45 var(--sg-txt);
+}
+
+/* ---------- Emote-Rad ---------- */
+:is(.sg, .gg) .sg-rad-schleier {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+:is(.sg, .gg) .sg-rad {
+  --r: min(36vw, 150px);
+  position: relative;
+  width: calc(var(--r) * 2 + 96px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid #c9973e;
+  background: radial-gradient(circle, #24432f 0 30%, #1a3326 31% 100%);
+  box-shadow: 0 0 0 6px #5a3a22, 0 0 0 8px #c9973e, 0 20px 40px rgba(0, 0, 0, 0.6);
+  animation: sg-auf 0.22s ease-out;
+}
+@keyframes sg-auf {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+:is(.sg, .gg) .sg-rad-feld {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  transform: translate(-50%, -50%) rotate(var(--w)) translateX(var(--r)) rotate(calc(-1 * var(--w)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 4px 0;
+  border-radius: 14px;
+  background: none;
+  border: 0;
+  color: var(--sg-text);
+  font: 800 11px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-rad-feld:active {
+  background: rgba(245, 192, 46, 0.2);
+}
+:is(.sg, .gg) .sg-rad-feld[data-preis] .sg-figur {
+  filter: grayscale(0.6) brightness(0.7);
+}
+:is(.sg, .gg) .sg-rad-feld em {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-style: normal;
+  color: #9fd9ff;
+}
+:is(.sg, .gg) .sg-rad-feld em img {
+  width: 12px;
+  height: 12px;
+}
+:is(.sg, .gg) .sg-rad-mitte {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid #c9973e;
+  background: radial-gradient(circle at 50% 35%, #6b4428, #2e1d10);
+  font: 400 18px var(--sg-anz);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-rad-fuss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-rad-hinweis {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  font: 700 13px var(--sg-txt);
+  color: var(--sg-text);
+  text-align: center;
+}
+
+/* ---------- Freunde (ganze Seite) ---------- */
+:is(.sg, .gg) .sg-seite {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  max-width: 30rem;
+  margin: 0 auto;
+  background: radial-gradient(120% 50% at 50% 0%, #24432f, #0c1d15 70%);
+  color: var(--sg-text);
+  font-family: var(--sg-txt);
+  padding-top: env(safe-area-inset-top);
+  animation: sg-dunkel 0.2s ease-out;
+}
+:is(.sg, .gg) .sg-seite-kopf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 56px 6px;
+}
+:is(.sg, .gg) .sg-seite-kopf h2 {
+  margin: 0;
+  padding: 4px 26px;
+  border-radius: 12px;
+  border: 1.5px solid #d9a64a;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  font: 400 26px var(--sg-anz);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-zurueck,
+:is(.sg, .gg) .gg-rund {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--sg-gold);
+  background: radial-gradient(circle at 50% 30%, #7a4f2c, #3a2312);
+  color: var(--sg-gold-hell);
+  font: 400 26px/1 var(--sg-anz);
+  box-shadow: inset 0 2px 0 rgba(255, 220, 160, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+:is(.sg, .gg) .sg-zurueck {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+}
+:is(.sg, .gg) .sg-reiter {
+  padding: 8px 14px;
+}
+:is(.sg, .gg) .sg-seite-inhalt {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 14px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:is(.sg, .gg) .sg-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 2px solid var(--sg-gold);
+  background: linear-gradient(180deg, #5a3a22, #2e1d10);
+}
+:is(.sg, .gg) .sg-code img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #17382a;
+}
+:is(.sg, .gg) .sg-code span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+:is(.sg, .gg) .sg-code small {
+  color: var(--sg-leise);
+  font: 700 12px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-code strong {
+  font: 400 18px var(--sg-anz);
+  letter-spacing: 0.03em;
+}
+:is(.sg, .gg) .sg-neu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:is(.sg, .gg) .sg-seite-bild {
+  align-self: flex-end;
+  width: 120px;
+  margin-top: auto;
+  opacity: 0.9;
+}
+:is(.sg, .gg) .sg-probe-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* =================== Golf in der Gruppe =================== */
+.gg {
+  padding-top: 6px;
+  padding-bottom: 12px;
+}
+:is(.sg, .gg) .gg-kopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(.sg, .gg) .gg-titel {
+  flex: 1;
+  text-align: center;
+}
+:is(.sg, .gg) .gg-titel h1 {
+  margin: 0;
+  font: 400 32px/1 var(--sg-anz);
+  color: var(--sg-text);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+:is(.sg, .gg) .gg-titel small {
+  font: 800 12px var(--sg-txt);
+  color: var(--sg-leise);
+}
+:is(.sg, .gg) .gg-insel {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(170px, 27dvh, 460px);
+  /* Wie die Bühne: randlos, die Insel schwebt im Hintergrund statt im Kasten. */
+  margin: -30px -14px -10px;
+}
+:is(.sg, .gg) .gg-insel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--insel) center 60% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-composite: intersect;
+}
+:is(.sg, .gg) .gg-kopf,
+:is(.sg, .gg) .gg-kurse {
+  position: relative;
+  z-index: 3;
+}
+:is(.sg, .gg) .gg-plakette {
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 14px 5px;
+  border-radius: 12px;
+  border: 1.5px solid #d9a64a;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+}
+:is(.sg, .gg) .gg-plakette small {
+  font: 800 11px var(--sg-txt);
+}
+:is(.sg, .gg) .gg-sterne {
+  display: inline-flex;
+  gap: 1px;
+}
+:is(.sg, .gg) .gg-sterne i {
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  color: rgba(0, 0, 0, 0.45);
+  -webkit-text-stroke: 1px #8a5a12;
+}
+:is(.sg, .gg) .gg-sterne i[data-an] {
+  color: #ffd23f;
+  text-shadow: 0 0 6px rgba(255, 200, 60, 0.6);
+}
+:is(.sg, .gg) .gg-gruppe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+:is(.sg, .gg) .gg-reihe {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+}
+:is(.sg, .gg) .gg-reihe[data-hinten] {
+  margin-bottom: -6%;
+  filter: brightness(0.9);
+}
+:is(.sg, .gg) .gg-mitglied {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 -6px;
+}
+:is(.sg, .gg) .gg-name {
+  margin-top: -6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 7px;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #5a3a22, #2e1d10);
+  font: 800 11px var(--sg-txt);
+  white-space: nowrap;
+}
+:is(.sg, .gg) .gg-name img {
+  width: 15px;
+  height: 12px;
+}
+:is(.sg, .gg) .gg-kurse {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+:is(.sg, .gg) .gg-kurs {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px 8px;
+  border-radius: 14px;
+  border: 1.5px solid #8a5a33;
+  background: linear-gradient(180deg, #3a2615, #24160b);
+  color: var(--sg-text);
+}
+:is(.sg, .gg) .gg-kurs[data-an] {
+  border: 2px solid var(--sg-gold);
+  box-shadow: 0 0 16px rgba(245, 192, 46, 0.4);
+}
+:is(.sg, .gg) .gg-kurs[data-zu] img {
+  filter: grayscale(0.5) brightness(0.65);
+}
+:is(.sg, .gg) .gg-kurs strong {
+  font: 400 15px var(--sg-anz);
+}
+:is(.sg, .gg) .gg-kurs img {
+  width: 100%;
+  max-width: 72px;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+:is(.sg, .gg) .gg-schloss {
+  font: 800 10px/1.2 var(--sg-txt);
+  font-style: normal;
+  color: #ffd98a;
+  text-align: center;
+}
+:is(.sg, .gg) .gg-schloss small {
+  display: block;
+  color: #9fe3a8;
+}
+:is(.sg, .gg) .gg-loecher {
+  font: 700 10px var(--sg-txt);
+  color: var(--sg-leise);
+}
+:is(.sg, .gg) .gg-ziele {
+  margin: 0;
+  align-self: center;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f1dfb4, #d9c08a);
+  color: #4a2e12;
+  font: 800 13px var(--sg-txt);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+:is(.sg, .gg) .gg-fuss {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ======================================================================
+ * Gemalte Flächen (Robin, 29.11.2026: Rahmen um flache Farbflächen „sieht
+ * KI-mäßig aus“ — „sollten alles Grafiken sein“). Alles, was man antippt
+ * oder was eine Fläche bildet, trägt hier ein gemaltes Bild:
+ *   Knöpfe       → die Menüplatten des Hubs (menue-knopf-holz/-gold.webp)
+ *   Zeilen       → holzleiste.webp (geschnitzte Planke)
+ *   Blätter/Karten → tafel.webp (Holzrahmen um grünen Filz, neunteilig)
+ *   Freunde      → freunde-hintergrund.webp (Tavernenwand mit Briefbrett)
+ * Steht am Ende und gleich spezifisch wie oben, damit es die Grundform
+ * überschreibt, ohne dass jede Regel oben doppelt gepflegt werden muss.
+ * ==================================================================== */
+:is(.sg, .gg) :is(.sg-pille, .sg-holz, .sg-status button, .sg-chips button, .sg-arten button, .sg-aendern, .sg-probe, .sg-emote-knopf, .sg-rund, .sg-zu, .sg-zurueck, .gg-rund) {
+  border: 10px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 10px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(.sg, .gg) :is(.sg-pille, .sg-holz, .sg-status button, .sg-chips button, .sg-arten button, .sg-aendern, .sg-probe, .sg-emote-knopf, .sg-rund, .sg-zu, .sg-zurueck, .gg-rund):active {
+  border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
+}
+:is(.sg, .gg) :is(.sg-zu, .sg-zurueck, .gg-rund, .sg-rund) {
+  border-width: 8px;
+  border-image-width: 8px;
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-pille {
+  padding: 0 8px 0 2px;
+}
+:is(.sg, .gg) .sg-probe {
+  height: 32px;
+  padding: 0 4px;
+}
+:is(.sg, .gg) :is(.sg-gold, .sg-gruen, .sg-chips button[data-an], .sg-spielen) {
+  border: 12px solid transparent;
+  border-image: url('/hub/menue-knopf-gold.webp') 30 fill / 12px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+:is(.sg, .gg) .sg-spielen {
+  border-width: 18px;
+  border-image-width: 18px;
+}
+/* Wer nicht führt, meldet sich bereit: Holz statt Gold — Gold bleibt dem Start. */
+:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
+  border-image-source: url('/hub/menue-knopf-holz.webp');
+  border-image-slice: 40 fill;
+  color: #b8f0b0;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+:is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-meldung, .sg-modus, .sg-leiste, .sg-suche, .gg-ziele, .sg-buehne-schild, .gg-plakette, .sg-name, .gg-name) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-modus, .sg-leiste) {
+  padding: 10px 16px 10px 12px;
+}
+:is(.sg, .gg) .sg-modus {
+  padding-left: 14px;
+}
+:is(.sg, .gg) :is(.sg-buehne-schild, .gg-plakette) {
+  padding: 6px 22px 8px;
+}
+:is(.sg, .gg) :is(.sg-name, .gg-name) {
+  padding: 3px 12px 4px;
+}
+:is(.sg, .gg) .gg-ziele {
+  padding: 7px 22px;
+  color: var(--sg-text);
+}
+:is(.sg, .gg) .sg-suche {
+  padding: 0 20px;
+  height: 48px;
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] {
+  opacity: 1;
+  filter: saturate(0.4) brightness(0.8);
+}
+:is(.sg, .gg) :is(.sg-blatt, .sg-einladung, .sg-modus-kachel, .gg-kurs) {
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 64 fill / 22px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.5);
+}
+:is(.sg, .gg) .sg-blatt {
+  border-bottom: 0;
+  filter: drop-shadow(0 -8px 20px rgba(0, 0, 0, 0.5));
+  box-shadow: none;
+}
+:is(.sg, .gg) :is(.sg-modus-kachel, .gg-kurs) {
+  border-width: 12px;
+  border-image-width: 12px;
+  box-shadow: none;
+}
+:is(.sg, .gg) :is(.sg-modus-zelle[data-an] .sg-modus-kachel, .gg-kurs[data-an]) {
+  filter: drop-shadow(0 0 10px rgba(245, 192, 46, 0.75));
+  border: 12px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 64 fill / 12px / 0 stretch;
+  box-shadow: none;
+}
+:is(.sg, .gg) .sg-einladung {
+  border-width: 16px;
+  border-image-width: 16px;
+}
+:is(.sg, .gg) .sg-seite {
+  background: #1a120b url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+}
+:is(.sg, .gg) .sg-seite-kopf h2 {
+  border: 12px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 12px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  padding: 0 18px;
+}
+:is(.sg, .gg) .sg-stufe {
+  border: 0;
+  background: url('/hub/menue-knopf-gold.webp') center / 100% 100% no-repeat;
+  color: #3a2208;
+}
+
+/* =================== Golf-Reise (Story-Karte) =================== */
+:is(.sg, .gg) .gr-luft {
+  width: 44px;
+  flex: none;
+}
+:is(.sg, .gg) .gr-gesamt {
+  color: #ffd23f;
+}
+/* Die Karte hat das Seitenverhältnis des Bildes (2:3), damit die Orte in
+   Prozent genau auf den gemalten Inseln liegen. Sie ist breiter als der
+   Rand und blendet oben und unten in den Hintergrund aus. */
+:is(.sg, .gg) .gr-karte {
+  position: relative;
+  /* So breit wie möglich, aber nie höher als der Platz zwischen Kopf und
+     Spielen-Knopf — sonst läge der Knopf auf der untersten Insel. */
+  width: min(calc(100% + 28px), calc((100dvh - 360px) * 0.6667));
+  margin: -24px auto -8px;
+  align-self: center;
+  aspect-ratio: 2 / 3;
+}
+:is(.sg, .gg) .gr-karte::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Ohne eigene Ebene lag das Bild unter der Seite (Chrome 156). */
+  z-index: 0;
+  background: url('/start/gruppe/golf-reise.webp') center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 90%, transparent 100%), linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 90%, transparent 100%), linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-composite: intersect;
+}
+:is(.sg, .gg) :is(.gr-insel, .gr-schild, .gr-figur) {
+  z-index: 1;
+}
+:is(.sg, .gg) .gr-insel {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1.3;
+  transform: translate(-50%, -50%);
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
+}
+:is(.sg, .gg) .gr-ring {
+  position: absolute;
+  inset: 8% 4%;
+  border-radius: 50%;
+}
+:is(.sg, .gg) .gr-insel[data-an] .gr-ring {
+  background: radial-gradient(ellipse, rgba(255, 214, 90, 0) 52%, rgba(255, 214, 90, 0.55) 64%, rgba(255, 214, 90, 0) 74%);
+  animation: gr-pulsen 1.8s ease-in-out infinite;
+}
+:is(.sg, .gg) .gr-insel[data-zu] .gr-ring {
+  background: radial-gradient(ellipse, rgba(10, 20, 40, 0.55) 40%, rgba(10, 20, 40, 0) 72%);
+}
+@keyframes gr-pulsen {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.6;
+  }
+}
+:is(.sg, .gg) .gr-schild {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 112px;
+  padding: 6px 18px 8px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  color: var(--sg-text);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+:is(.sg, .gg) .gr-schild strong {
+  font: 400 16px var(--sg-anz);
+  letter-spacing: 0.01em;
+}
+:is(.sg, .gg) .gr-schild em {
+  font: 800 12px var(--sg-txt);
+  font-style: normal;
+  color: #ffd98a;
+}
+:is(.sg, .gg) .gr-schild[data-an] strong {
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .gr-figur {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  transition: left 0.5s ease, top 0.5s ease;
+}
+:is(.sg, .gg) .gr-unten {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+:is(.sg, .gg) .gr-info {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 18px 12px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) .gr-info strong {
+  font: 400 19px var(--sg-anz);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .gr-info span {
+  font: 700 13px var(--sg-txt);
+  color: var(--sg-text);
+}
+
+/* Das gemalte Emote-Rad: acht Felder zwischen Medaillon und Goldrand. */
+:is(.sg, .gg) .sg-rad {
+  --r: calc(min(88vw, 340px) * 0.305);
+  width: min(88vw, 340px);
+  border: 0;
+  border-radius: 50%;
+  background: url('/start/gruppe/emote-rad.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.6));
+}
+:is(.sg, .gg) .sg-rad-feld {
+  width: 72px;
+}
+:is(.sg, .gg) .sg-rad-mehr img {
+  width: 40px;
+  height: 40px;
+  margin: 8px 0 4px;
+}
+:is(.sg, .gg) .sg-rad-mitte {
+  width: 30%;
+  height: 30%;
+  border: 0;
+  background: none;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+/* Kleine Knöpfe: dünnerer Plattenrand, sonst bleibt für die Schrift kein Platz. */
+:is(.sg, .gg) .sg-klein {
+  border-width: 7px;
+  border-image-width: 7px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+/* Die eigene, glänzende Goldplatte (knopf-gold.webp, 800 × 173) statt der
+   matten Menüplatte: Auf großen Flächen wirkte die alte trüb. */
+:is(.sg, .gg) :is(.sg-gold, .sg-gruen, .sg-chips button[data-an], .sg-spielen) {
+  border-image-source: url('/start/gruppe/knopf-gold.webp');
+  border-image-slice: 48 fill;
+}
+:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
+  border-image-source: url('/hub/menue-knopf-holz.webp');
+  border-image-slice: 40 fill;
+}
+:is(.sg, .gg) .sg-spielen strong {
+  color: #5a2e00;
+  text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
+}

@@ -1,0 +1,195 @@
+/**
+ * Die Daten der Klick-Probe „Startseite mit Gruppe“ (Robin, 29.11.2026):
+ * Figuren, Emotes, Spielmodi und die Beispiel-Freunde.
+ *
+ * **Eine Probe, kein Server.** Gruppe, Einladungen und Online-Stand sind hier
+ * nachgestellt, damit man den Ablauf am Handy anfassen und mit der heutigen
+ * Startseite vergleichen kann (`?startseite=neu|alt`). Echt wird das erst,
+ * wenn die Probe abgenommen ist — dann kommen Gruppe und Einladungen in den
+ * Server (die Freundschaften liegen dort schon in `friendship`).
+ *
+ * **Die Figuren** sind eigene 3D-Pinguine (codex-Konzept → TripoSG → Rig mit
+ * `riggen-lobby.py` → Bildfolgen mit `bildfolgen-rendern.mjs --satz lobby`).
+ * Das Raster unten ist eine Abschrift von `LOBBY_BEWEGUNGEN` dort; wer die
+ * Bildzahlen ändert, ändert beide (der Test `lobby.test.ts` hält die Summen
+ * gegen die Blattgröße).
+ */
+
+export type Emote = 'stand' | 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
+
+export interface Bewegungsraster {
+  readonly name: Emote;
+  readonly bilder: number;
+  readonly schleife: boolean;
+  /** Breite einer Zelle als Vielfaches der Zellhöhe. */
+  readonly weite: number;
+  /** Länge der Bewegung in Sekunden (wie in `riggen-lobby.py`). */
+  readonly sekunden: number;
+  /** Erste Zeile im Blatt. */
+  readonly zeile: number;
+}
+
+const ROH: readonly Omit<Bewegungsraster, 'zeile'>[] = [
+  { name: 'stand', bilder: 6, schleife: true, weite: 1, sekunden: 1.6 },
+  { name: 'winken', bilder: 8, schleife: false, weite: 1, sekunden: 1.2 },
+  { name: 'tanzen', bilder: 10, schleife: true, weite: 1.2, sekunden: 1.6 },
+  { name: 'jubeln', bilder: 8, schleife: false, weite: 1.2, sekunden: 1.0 },
+  { name: 'lachen', bilder: 8, schleife: false, weite: 1, sekunden: 1.2 },
+  { name: 'verbeugen', bilder: 8, schleife: false, weite: 1, sekunden: 1.4 },
+  { name: 'daumen', bilder: 6, schleife: false, weite: 1, sekunden: 1.0 },
+  { name: 'schneeball', bilder: 8, schleife: false, weite: 1.2, sekunden: 0.9 },
+];
+
+/** Jede Bewegung steht in genau einer Zeile (kein Umbruch im Lobby-Satz). */
+export const RASTER: readonly Bewegungsraster[] = ROH.map((b, i) => ({ ...b, zeile: i }));
+
+/** Spalten des Blatts in Zellhöhen: die breiteste Zeile. */
+export const BLATT_SPALTEN = Math.max(...ROH.map((b) => b.bilder * b.weite));
+export const BLATT_ZEILEN = ROH.length;
+
+/** Wo die Füße im Bild stehen (Anteil der Zellhöhe, vom Renderer gemessen: „Fusspunkt“). */
+export const FUSS = 0.928;
+
+export function rasterVon(emote: Emote): Bewegungsraster {
+  return RASTER.find((b) => b.name === emote) ?? RASTER[0]!;
+}
+
+/** Die sechs Figuren der Probe. */
+export type Figur = 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
+export const FIGUREN: readonly Figur[] = ['eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+
+export function blattVon(figur: Figur): string {
+  return `/start/gruppe/figuren/${figur}.webp`;
+}
+
+export function portraitVon(figur: Figur): string {
+  return `/start/gruppe/portraits/${figur}.webp`;
+}
+
+/** Emotes fürs Rad. `preis` in Edelsteinen heißt: im Shop zu kaufen (Probe: noch gesperrt). */
+export interface EmoteEintrag {
+  readonly emote: Emote;
+  readonly name: string;
+  readonly preis?: number;
+}
+
+export const EMOTES: readonly EmoteEintrag[] = [
+  { emote: 'winken', name: 'Winken' },
+  { emote: 'tanzen', name: 'Tanzen' },
+  { emote: 'jubeln', name: 'Jubeln' },
+  { emote: 'lachen', name: 'Lachen' },
+  { emote: 'daumen', name: 'Daumen hoch' },
+  { emote: 'verbeugen', name: 'Verbeugen' },
+  { emote: 'schneeball', name: 'Schneeball', preis: 120 },
+];
+
+export type Status = 'hub' | 'spielt' | 'gruppe' | 'offline';
+
+export interface Freund {
+  readonly id: string;
+  readonly name: string;
+  readonly figur: Figur;
+  readonly stufe: number;
+  readonly status: Status;
+  /** Zweite Zeile in Listen: „Spielt Golf · Loch 4“, „vor 2 Std.“ … */
+  readonly zeile: string;
+}
+
+/** Beispiel-Freunde der Probe — keine echten Konten. */
+export const BEISPIEL_FREUNDE: readonly Freund[] = [
+  { id: 'robin', name: 'Robin', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'mia', name: 'Mia', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'tom', name: 'Tom', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
+  { id: 'lea', name: 'Lea', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
+  { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
+  { id: 'nele', name: 'Nele', figur: 'lea', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
+];
+
+/** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
+export const GRUPPE_MAX = 8;
+
+export interface Modus {
+  readonly spiel: string;
+  readonly name: string;
+  readonly kategorie: 'karten' | 'echtzeit' | 'party' | 'denken';
+  readonly min: number;
+  readonly max: number;
+  /** Unterwahl (Golf: Kurs). */
+  readonly arten?: readonly { id: string; name: string }[];
+}
+
+export const MODI: readonly Modus[] = [
+  { spiel: 'doppelkopf', name: 'Doppelkopf', kategorie: 'karten', min: 4, max: 5 },
+  { spiel: 'skat', name: 'Skat', kategorie: 'karten', min: 3, max: 3 },
+  {
+    spiel: 'golf',
+    name: 'Golf',
+    kategorie: 'echtzeit',
+    min: 1,
+    max: 8,
+    arten: [
+      { id: 'burghof', name: 'Burghof' },
+      { id: 'piratenbucht', name: 'Piratenbucht' },
+      { id: 'eisberg', name: 'Eisberg' },
+    ],
+  },
+  { spiel: 'partykiste', name: 'Partykiste', kategorie: 'party', min: 2, max: 12 },
+  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 2, max: 8 },
+  { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
+  { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
+  { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
+];
+
+/** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
+export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
+  if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
+  if (gruppe < modus.min) {
+    const fehlen = modus.min - gruppe;
+    return { art: 'bots', text: fehlen === 1 ? '1 Bot füllt auf' : `${fehlen} Bots füllen auf` };
+  }
+  return { art: 'passt', text: modus.min === modus.max ? `passt: ${modus.max} Spieler` : `${modus.min}–${modus.max} Spieler` };
+}
+
+/**
+ * Wie groß die Figuren auf der Bühne stehen: Allein groß in der Mitte, ab
+ * fünf rücken sie in zwei Reihen und werden kleiner (Robin: „Gruppen können
+ * auch größer als 4 sein, dann werden sie immer kleiner und immer mehr
+ * Platz“). Zurück kommen Plätze in Bühnenbreite (0–1) und eine Höhe relativ
+ * zur Bühnenhöhe; die hintere Reihe steht höher und etwas kleiner.
+ */
+export interface Platz {
+  readonly x: number;
+  /** Fußlinie, 0 oben, 1 unten (Anteil der Bühnenhöhe). */
+  readonly fuss: number;
+  /** Figurenhöhe als Anteil der Bühnenhöhe. */
+  readonly hoehe: number;
+  readonly hinten: boolean;
+}
+
+export function plaetzeFuer(anzahl: number): Platz[] {
+  const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
+  if (n === 1) return [{ x: 0.5, fuss: 0.87, hoehe: 0.6, hinten: false }];
+  if (n <= 4) {
+    const hoehe = [0, 0, 0.5, 0.46, 0.42][n]!;
+    const breite = [0, 0, 0.42, 0.58, 0.7][n]!;
+    return Array.from({ length: n }, (_, i) => ({
+      x: 0.5 - breite / 2 + (breite * i) / (n - 1),
+      // Die Mitte steht einen Hauch weiter vorn, der Rand weiter hinten: ein Bogen statt einer Linie.
+      fuss: 0.88 - Math.abs(i - (n - 1) / 2) * 0.02,
+      hoehe,
+      hinten: false,
+    }));
+  }
+  const vorn = Math.ceil(n / 2);
+  const hinten = n - vorn;
+  const reihe = (anzahlReihe: number, fuss: number, hoehe: number, breite: number, istHinten: boolean): Platz[] =>
+    Array.from({ length: anzahlReihe }, (_, i) => ({
+      x: anzahlReihe === 1 ? 0.5 : 0.5 - breite / 2 + (breite * i) / (anzahlReihe - 1),
+      fuss,
+      hoehe,
+      hinten: istHinten,
+    }));
+  const klein = n <= 6 ? 1 : 0.9;
+  return [...reihe(hinten, 0.69, 0.28 * klein, 0.7, true), ...reihe(vorn, 0.93, 0.34 * klein, 0.84, false)];
+}
