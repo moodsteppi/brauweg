@@ -14,10 +14,12 @@ import { BAHNEN_KATALOG, passendeBahnen } from './bahnen.js';
 import {
   BAHN_THEMEN,
   KURSE,
+  NEUE_KURSE,
   THEMEN,
   VARIANTE_EIGENE_AUSWAHL,
   istThema,
   kursMitKennung,
+  neuerKursMitKennung,
   type Kurs,
   type Themeneintrag,
 } from './kurse.js';
@@ -48,8 +50,18 @@ export function pruefeBahnwahl(config: unknown): ConfigProblem[] {
     probleme.push({ path: 'config', messageKey: 'ruleset.golf.auswahlDoppelt', severity: 'error' });
   }
 
-  if (config.kurs !== undefined && kursMitKennung(config.kurs) === undefined) {
+  const neuerKurs = neuerKursMitKennung(config.kurs) !== undefined;
+  if (config.kurs !== undefined && kursMitKennung(config.kurs) === undefined && !neuerKurs) {
     probleme.push({ path: 'config.kurs', messageKey: 'ruleset.golf.kursUnbekannt', severity: 'error' });
+  }
+  /*
+   * Golf neu: `bahnsatz` ist das Kennzeichen eines neuen Kurses und nichts
+   * sonst. Ein anderer Wert ist Unsinn, und `'neu'` ohne neuen Kurs spraeche
+   * dem Einstieg einen Tisch zu, der die alten Bahnen spielt. Kein eigener
+   * Schluessel dafuer: Es ist dieselbe Auskunft — diesen Kurs gibt es so nicht.
+   */
+  if (config.bahnsatz !== undefined && (config.bahnsatz !== 'neu' || !neuerKurs)) {
+    probleme.push({ path: 'config.bahnsatz', messageKey: 'ruleset.golf.kursUnbekannt', severity: 'error' });
   }
 
   if (config.filter !== undefined) {
@@ -112,7 +124,9 @@ function stufenText(stufen: readonly number[]): string {
  */
 export function varianteFuer(regeln: GolfRegeln): string | null {
   if (!istObjekt(regeln)) return null;
-  if (regeln.kurs !== undefined) return kursMitKennung(regeln.kurs)?.name ?? null;
+  if (regeln.kurs !== undefined) {
+    return kursMitKennung(regeln.kurs)?.name ?? neuerKursMitKennung(regeln.kurs)?.name ?? null;
+  }
   if (regeln.bahnen !== undefined) return VARIANTE_EIGENE_AUSWAHL;
   const filter = regeln.filter;
   if (!istObjekt(filter)) return null;
@@ -133,8 +147,20 @@ export interface GolfLobbyDaten {
   readonly bahnThemen: Readonly<Record<string, readonly string[]>>;
   /** Die Spielart einer Einzelauswahl — dasselbe Wort wie in der Tischliste. */
   readonly eigeneAuswahl: string;
+  /**
+   * Die neuen Kurse (Golf neu, `NEUE_KURSE`) — getrennt von `kurse`, damit
+   * die alte Lobby, die jeden Eintrag aus `kurse` als Kachel zeigt, sie nicht
+   * sieht. Der neue Einstieg liest Namen, Satz und Bahnen von hier.
+   */
+  readonly neueKurse: readonly Kurs[];
 }
 
 export function lobbyDaten(): GolfLobbyDaten {
-  return { kurse: KURSE, themen: THEMEN, bahnThemen: BAHN_THEMEN, eigeneAuswahl: VARIANTE_EIGENE_AUSWAHL };
+  return {
+    kurse: KURSE,
+    themen: THEMEN,
+    bahnThemen: BAHN_THEMEN,
+    eigeneAuswahl: VARIANTE_EIGENE_AUSWAHL,
+    neueKurse: NEUE_KURSE,
+  };
 }

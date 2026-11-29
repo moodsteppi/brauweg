@@ -1,0 +1,1808 @@
+/* Golf neu — Oberfläche über der 3D-Bühne, Holz und Messing wie Startseite
+   und Tafelrunde neu. Die gemalten Teile (Plakette, runder Knopf, Medaille)
+   sind dieselben Dateien wie bei Tafelrunde; Golf bestellt sie nicht neu. */
+
+.seite {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #a9d3ee;
+  color: #fff4dc;
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  /* Ziehen auf der Bühne darf die Seite nicht rollen oder zoomen. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.leinwand {
+  position: absolute;
+  inset: 0;
+}
+
+.kopf {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.plakette {
+  border: 9px solid transparent;
+  border-image: url('/tafelrunde/neu/ui/plakette.webp') 26 fill / 9px / 0 stretch;
+  padding: 1px 10px 2px;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 #2a1a0c;
+}
+
+.plakette strong {
+  display: block;
+  font: 400 17px/1.1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  white-space: nowrap;
+}
+
+.plakette small {
+  display: block;
+  font-weight: 800;
+  font-size: 11px;
+  color: #f1dfbd;
+  white-space: nowrap;
+}
+
+.spieler {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.spielerzeile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  border: 1px solid #c79a55;
+  background: linear-gradient(#3b2613e6, #24160ae6);
+  box-shadow: inset 0 1px 0 #ffe3a533, 0 2px 4px #0005;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.spielerzeile i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #fff4dc;
+  box-shadow: inset -2px -2px 3px #0005;
+}
+
+.spielerzeile b {
+  min-width: 14px;
+  text-align: right;
+  font: 400 14px 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.spielerzeile[data-ich='ja'] {
+  border-color: #ffe3a5;
+}
+
+/* Kraftanzeige: Messingrohr am rechten Rand, füllt sich von unten. */
+.kraft {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 22px;
+  height: min(38vh, 280px);
+  transform: translateY(-50%);
+  border-radius: 12px;
+  border: 2px solid #e2b25a;
+  background: #1c120ad9;
+  box-shadow: 0 0 0 2px #5b3d17, 0 3px 8px #0007;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.kraft[data-an='ja'] {
+  opacity: 1;
+}
+
+.kraftfuellung {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0 0 9px 9px;
+  box-shadow: inset 0 2px 0 #fff6;
+}
+
+.kraftmarke {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #e2b25a99;
+}
+
+.kraftzahl {
+  position: absolute;
+  right: 42px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 400 26px 'Lilita One', system-ui, sans-serif;
+  color: #fff4dc;
+  text-shadow: 0 2px 0 #2a1a0c, 0 0 8px #000a;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.kraftzahl[data-an='ja'] {
+  opacity: 1;
+}
+
+.hinweis {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #1c120acc;
+  border: 1px solid #c79a55;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.hinweis[data-an='nein'] {
+  opacity: 0;
+}
+
+.unten {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.rundknopf {
+  pointer-events: auto;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: url('/tafelrunde/neu/ui/knopf-rund.webp') center / contain no-repeat;
+  color: #fff4dc;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 4px #0007);
+  touch-action: none;
+}
+
+.rundknopf:active {
+  transform: scale(0.94);
+  filter: brightness(0.9) drop-shadow(0 2px 3px #0007);
+}
+
+.rundknopf svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jubel {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  animation: jubel-auf 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.jubel strong {
+  display: block;
+  font: 400 44px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 3px 0 #5b3d17, 0 6px 14px #000a;
+}
+
+.jubel small {
+  display: block;
+  margin-top: 6px;
+  font-weight: 800;
+  font-size: 15px;
+  text-shadow: 0 1px 0 #2a1a0c, 0 0 8px #000a;
+}
+
+@keyframes jubel-auf {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jubel {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Ab hier: die Oberfläche der Partie und der Seiten drumherum (Paket C,
+   docs/GOLF-NEU-UMSETZUNG.md). Die Klassen darüber benutzt auch die
+   Stilprobe (proben/golf-neu/) — sie bleiben, wie sie sind.
+
+   Farben: dunkles Holz (#3b2613 / #24160a), Messing (#c79a55 / #e2b25a /
+   #ffe3a5), Pergament (#fff4dc). Schriften wie oben: Lilita One für Zahlen
+   und Überschriften, Nunito für Text.
+
+   Jeder Knopf setzt Rand, Grund, Polster und Schrift selbst: styles.css
+   gibt JEDEM <button> einen Kasten mit, und `main`, `p`, `h1`, `table`
+   haben dort eigene Abstände.
+   ========================================================================== */
+
+/* `main` hat global `max-width: 60rem; margin: 0 auto; padding: 1rem`. */
+.seite {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* --- Kopfband ----------------------------------------------------------- */
+
+/* Alles, was oben steht — Kopfband und Meldungen — in EINER Spalte: So
+   rücken die Meldungen von selbst nach, wenn die Schilder eine oder zwei
+   Zeilen brauchen. Darunter wird gezielt: Nur die Knöpfe fangen Zeiger ab. */
+.oben {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.kopfband {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.kopfZeile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kopfZeile .plakette {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kopfZeile .plakette strong,
+.kopfZeile .plakette small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.verlassen,
+.kopfKnopf {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff4dc;
+  filter: drop-shadow(0 2px 3px #0008);
+  touch-action: manipulation;
+}
+
+/* Verlassen: das rote X (Robin, 28.11.2026 — wie auf der Startseite). */
+.verlassen {
+  background: radial-gradient(circle at 35% 30%, #f0705f, #c8322b 60%, #8f1d18);
+  box-shadow: inset 0 0 0 2px #ffd3c4, 0 0 0 2px #5b1410;
+}
+
+.verlassen svg,
+.blattZu svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.kopfKnopf {
+  background: url('/tafelrunde/neu/ui/knopf-rund.webp') center / contain no-repeat;
+  font: 400 20px/1 'Lilita One', system-ui, sans-serif;
+  text-shadow: 0 1px 0 #2a1a0c;
+}
+
+.verlassen:active,
+.kopfKnopf:active {
+  transform: scale(0.94);
+}
+
+/* Timer-Medaille (256 × 288): die Zahl auf der Scheibenmitte. */
+.uhr {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 54px;
+  box-sizing: border-box;
+  padding: 5px 1px 0 0;
+  display: grid;
+  place-items: center;
+  background: url('/tafelrunde/neu/ui/timer.webp') center / 100% 100% no-repeat;
+  font: 400 14px/1 'Lilita One', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff3d6;
+  text-shadow: 0 1px 2px #000, 0 0 6px #0009;
+  filter: drop-shadow(0 2px 2px #0008);
+}
+
+.uhr[data-knapp] {
+  color: #ff8a80;
+  filter: drop-shadow(0 0 5px #e2483bf2);
+  animation: uhr-puls 1s ease-in-out infinite;
+}
+
+@keyframes uhr-puls {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/* Spielerschilder: höchstens vier Spalten, fünf bis acht Spieler in zwei
+   Zeilen. `minmax(0, 1fr)` lässt jede Spalte schrumpfen — bei 375 px sind es
+   rund 85 px je Schild, und nichts läuft über. */
+.schilder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--gn-spalten, 4), minmax(0, 1fr));
+  gap: 4px 5px;
+}
+
+/* Das gemalte Schild (480 × 149): links die runde Fassung (142 px), rechts
+   die Kappe (60 px), dazwischen gestreckt. Der Ball sitzt in der Fassung,
+   deren Mitte bei 70,5/149 der Höhe liegt. */
+.schild {
+  --gn-schild-h: 30px;
+  --gn-ball: 18px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--gn-schild-h);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 calc(var(--gn-schild-h) * 46 / 149) 0 calc(var(--gn-schild-h) * 70.5 / 149 - var(--gn-ball) / 2);
+  border: 0 solid transparent;
+  border-image: url('/tafelrunde/neu/ui/spielerschild.webp') 0 60 0 142 fill / 0
+    calc(var(--gn-schild-h) * 60 / 149) 0 calc(var(--gn-schild-h) * 142 / 149) / 0 stretch;
+  color: #fff3d6;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 2px #0008);
+}
+
+.schild[data-ich] {
+  filter: drop-shadow(0 0 1.5px #ffe3a5) drop-shadow(0 0 5px #ffd76af2);
+}
+
+.schild[data-weg] {
+  opacity: 0.55;
+  filter: grayscale(1) brightness(0.8);
+}
+
+.ball {
+  flex: 0 0 auto;
+  width: var(--gn-ball, 16px);
+  height: var(--gn-ball, 16px);
+  border-radius: 50%;
+  border: 1.5px solid #fff4dc;
+  box-sizing: border-box;
+  box-shadow: inset -2px -2px 3px #0005;
+}
+
+.schildName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.schild b {
+  flex: 0 0 auto;
+  font: 400 13px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.schild[data-fertig] b {
+  color: #a8f0b4;
+}
+
+/* Die Summe: kleiner und blasser als die Schläge dieses Lochs. */
+.schild em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #e0cba2;
+}
+
+/* --- Meldungen unter dem Kopfband --------------------------------------- */
+
+.meldungen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.meldungen p {
+  margin: 0;
+}
+
+.effektschild,
+.troedel,
+.zielhinweis,
+.netzhinweis {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #c79a55;
+  background: linear-gradient(#3b2613e6, #24160ae6);
+  box-shadow: inset 0 1px 0 #ffe3a533, 0 2px 4px #0005;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.effektschild strong {
+  font: 400 14px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.effektschild em {
+  font-style: normal;
+  color: #e0cba2;
+}
+
+.windpfeil {
+  display: inline-block;
+  color: #bfe6ff;
+}
+
+.troedel {
+  border-color: #ff8a80;
+  color: #ffd9d4;
+}
+
+.zielhinweis {
+  border-color: #ffe3a5;
+  color: #ffe3a5;
+}
+
+.netzhinweis {
+  font-weight: 700;
+  color: #f1dfbd;
+}
+
+/* Die große Tafel am Lochbeginn. */
+.effektansage {
+  margin-top: 8vh;
+  min-width: 200px;
+  max-width: min(300px, 86vw);
+  padding: 12px 18px 14px;
+  border-radius: 16px;
+  border: 2px solid #e2b25a;
+  background: linear-gradient(#4a3018f5, #2a1a0cf5);
+  box-shadow: 0 0 0 2px #5b3d17, 0 10px 24px #000a;
+  text-align: center;
+  animation: tafel-auf 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.effektansage small {
+  display: block;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e0cba2;
+}
+
+.effektzeichen {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.effektansage strong {
+  display: block;
+  font: 400 26px/1.1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 2px 0 #2a1a0c;
+}
+
+.effektansage p {
+  margin: 6px 0 0;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@keyframes tafel-auf {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.85);
+  }
+}
+
+/* Der Ruf beim Einlochen: `ParRuf` (ParAnzeige.tsx) bringt Klasse und
+   Ablauf mit; hier bekommt er nur das Kleid von Golf neu. */
+.ruf {
+  position: relative;
+  min-height: 0;
+}
+
+.ruf :global(.gpar-ruf) {
+  position: static;
+  margin: 6vh 0 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: 400 40px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 3px 0 #5b3d17, 0 6px 14px #000a;
+  white-space: nowrap;
+}
+
+.ruf :global(.gpar-ruf[data-hio]) {
+  padding: 0;
+  font-size: 48px;
+  color: #ffd24a;
+}
+
+/* --- Fähigkeitsknopf (unten rechts) ------------------------------------- */
+
+.faehigkeit {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  min-width: 0;
+  margin-left: 10px;
+}
+
+.faehigkeit p {
+  margin: 0;
+}
+
+.wirkt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #c79a55;
+  background: linear-gradient(#3b2613e6, #24160ae6);
+  font-weight: 800;
+  font-size: 12px;
+  animation: plopp 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.wirkt em {
+  font-style: normal;
+  color: #e0cba2;
+}
+
+.faehigkeitZeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  animation: plopp 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.faehigkeitText {
+  min-width: 0;
+  max-width: 190px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  border: 1px solid #c79a55;
+  background: linear-gradient(#3b2613e6, #24160ae6);
+  text-align: right;
+  line-height: 1.2;
+}
+
+.faehigkeitText strong {
+  display: block;
+  font: 400 15px/1.1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.faehigkeitText span {
+  display: block;
+  font-weight: 700;
+  font-size: 11px;
+  color: #f1dfbd;
+}
+
+.faehigkeitKnopf {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: url('/tafelrunde/neu/ui/knopf-rund.webp') center / contain no-repeat;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 4px #0007);
+  touch-action: manipulation;
+}
+
+.faehigkeitKnopf:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.faehigkeitKnopf:disabled {
+  opacity: 1;
+  filter: grayscale(0.8) brightness(0.75) drop-shadow(0 3px 4px #0007);
+}
+
+.faehigkeitKnopf[data-scharf],
+.faehigkeitKnopf[data-zielt] {
+  filter: drop-shadow(0 0 2px #ffe3a5) drop-shadow(0 0 8px #ffd76af2);
+}
+
+.faehigkeitKnopf[data-zielt] {
+  animation: uhr-puls 0.9s ease-in-out infinite;
+}
+
+@keyframes plopp {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+/* --- Scorekarte zwischen den Löchern ------------------------------------ */
+
+.scoreGrund {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  background: #0c070359;
+  animation: einblenden 0.2s ease both;
+}
+
+@keyframes einblenden {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Die Holztafel: Bretter als Verlauf, Messingrand, vier Nägel in den Ecken. */
+.scorekarte {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 360px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  border: 3px solid #e2b25a;
+  background:
+    radial-gradient(circle at 12px 12px, #ffe3a5 0 3px, #5b3d17 3.5px 5px, transparent 5.5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, #ffe3a5 0 3px, #5b3d17 3.5px 5px, transparent 5.5px),
+    repeating-linear-gradient(180deg, #55371c 0 41px, #3d2611 41px 43px),
+    #4a3018;
+  box-shadow: 0 0 0 3px #5b3d17, inset 0 0 0 1px #2a1a0c, 0 14px 30px #000b;
+  color: #fff4dc;
+  animation: tafel-auf 0.35s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+.scoreKopf {
+  text-align: center;
+  padding: 0 18px 8px;
+}
+
+.scoreKopf h2 {
+  margin: 0;
+  font: 400 26px/1.1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 2px 0 #2a1a0c;
+}
+
+.scoreKopf p {
+  margin: 2px 0 0;
+  font-weight: 800;
+  font-size: 12px;
+  color: #f1dfbd;
+}
+
+/* Vier Spalten: Name, Schläge, Name des Ergebnisses, Summe. */
+.scoreSpalten,
+.scoreZeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px minmax(0, 0.9fr) 34px;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.scoreSpalten {
+  padding: 0 8px 3px;
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e0cba2;
+}
+
+.scoreSpalten span:nth-child(2),
+.scoreSpalten span:nth-child(4) {
+  text-align: center;
+}
+
+.scoreZeilen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.scoreZeile {
+  min-height: 32px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #1c120a8c;
+  box-shadow: inset 0 0 0 1px #c79a5540;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.scoreZeile[data-ich] {
+  background: #6b4a1f99;
+  box-shadow: inset 0 0 0 1.5px #ffe3a5;
+}
+
+.scoreZeile[data-weg] {
+  opacity: 0.55;
+}
+
+.scoreName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scoreName > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scoreZeile b {
+  text-align: center;
+  font: 400 17px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.scorePar {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+/* `ParName` färbt sich über ein Datenattribut; auf Holz in eigenen Tönen. */
+.scorePar :global(.gpar-name) {
+  font: inherit;
+  color: #f1dfbd;
+}
+
+.scorePar :global(.gpar-name[data-gpar='unter']),
+.scorePar :global(.gpar-name[data-gpar='hio']) {
+  color: #a8f0b4;
+}
+
+.scorePar :global(.gpar-name[data-gpar='ueber']),
+.scorePar :global(.gpar-name[data-gpar='ohne']) {
+  color: #ffb3aa;
+}
+
+.scoreZeile strong {
+  text-align: center;
+  font: 400 15px/1 'Lilita One', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreRekord {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.scoreRekord:empty {
+  display: none;
+}
+
+.scoreRekord :global(.grek) {
+  margin: 0;
+}
+
+.scoreRekord :global(.grek-zeile) {
+  font: 700 12px/1.35 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  color: #e0cba2;
+}
+
+.scoreRekord :global(.grek-zeile strong) {
+  color: #fff4dc;
+}
+
+.scoreRekord :global(.grek-neu) {
+  font: 400 16px/1.2 'Lilita One', system-ui, sans-serif;
+  color: #a8f0b4;
+}
+
+.scoreRekord :global(.grek-neu[data-grek-art='bahn']) {
+  color: #ffd24a;
+}
+
+.scoreFuss {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.scoreFuss p {
+  margin: 0;
+}
+
+.scoreNaechster {
+  font-weight: 800;
+  font-size: 12px;
+  color: #bfe6ff;
+}
+
+.scoreWeiter {
+  font-weight: 800;
+  font-size: 13px;
+  color: #f1dfbd;
+}
+
+/* --- Knöpfe ------------------------------------------------------------- */
+
+.hauptknopf,
+.zweitknopf,
+.gefahrknopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font: 400 19px/1 'Lilita One', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hauptknopf {
+  border: 0;
+  color: #2a1c02;
+  background: linear-gradient(180deg, #ffe07a, #e0a520);
+  box-shadow: 0 4px 0 #a5740c, 0 8px 18px #0006;
+}
+
+.hauptknopf:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #a5740c;
+}
+
+.zweitknopf {
+  min-height: 44px;
+  font-size: 16px;
+  border: 1px solid #c79a55;
+  color: #fff4dc;
+  background: linear-gradient(#4a3018, #2f1d0d);
+}
+
+.scoreFuss .zweitknopf {
+  width: auto;
+  min-height: 40px;
+  font-size: 15px;
+}
+
+.gefahrknopf {
+  border: 0;
+  color: #fff4dc;
+  background: linear-gradient(180deg, #e2574c, #a3271e);
+  box-shadow: 0 4px 0 #6f1712, 0 8px 18px #0006;
+}
+
+.gefahrknopf:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #6f1712;
+}
+
+/* --- Blatt von unten (Regeln, Rückfrage) -------------------------------- */
+
+/* Hängt am <body>, nicht in `.seite`: Schrift und Farbe deshalb hier. */
+.blattGrund {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #0c07038c;
+  color: #fff4dc;
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  animation: einblenden 0.18s ease both;
+}
+
+.blatt {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px max(14px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  border: 2px solid #c79a55;
+  border-bottom: 0;
+  background: linear-gradient(180deg, #4a3018, #2a1a0c 140px);
+  box-shadow: 0 -10px 30px #0009;
+  animation: hochfahren 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes hochfahren {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+.blattGriff {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  margin-bottom: 6px;
+  border-radius: 3px;
+  background: #c79a5599;
+}
+
+.blattZu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #1c120a99;
+  color: #fff4dc;
+  display: grid;
+  place-items: center;
+}
+
+.blattTitel {
+  margin: 4px 50px 10px 0;
+  font: 400 24px/1.15 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 2px 0 #2a1a0c;
+}
+
+.blattInhalt {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.blattFuss {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.blattText {
+  margin: 0 0 10px;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* --- Regelblatt --------------------------------------------------------- */
+
+.reiter {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.chip {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #c79a55;
+  background: #1c120a99;
+  color: #f1dfbd;
+  font: 800 13px/1 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip[data-an] {
+  border-color: #ffe3a5;
+  background: linear-gradient(180deg, #ffe07a, #e0a520);
+  color: #2a1c02;
+}
+
+.regelHinweis {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #1c120a99;
+  font-weight: 700;
+  font-size: 12px;
+  color: #bfe6ff;
+}
+
+.regelliste {
+  margin: 0;
+  padding: 0 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.regelliste li::marker {
+  font-family: 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.regelkarten {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.regelkarten li {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #1c120a8c;
+  box-shadow: inset 0 0 0 1px #c79a5540;
+}
+
+.regelkarten strong {
+  display: block;
+  font: 400 16px/1.2 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.regelkarten span {
+  display: block;
+  margin-top: 2px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* --- Abschluss ---------------------------------------------------------- */
+
+.abschluss {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  background:
+    radial-gradient(120% 60% at 50% 0%, #6fd65a40, transparent 60%),
+    linear-gradient(180deg, #3b2613, #1c120a);
+  color: #fff4dc;
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+}
+
+.abschluss > * {
+  width: 100%;
+  max-width: 30rem;
+  flex: 0 0 auto;
+}
+
+.abschlussKopf {
+  text-align: center;
+}
+
+.abschlussKopf p {
+  margin: 0;
+  font-weight: 800;
+  font-size: 13px;
+  color: #e0cba2;
+}
+
+.abschlussKopf h1 {
+  margin: 2px 0 4px;
+  font: 400 34px/1.1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 3px 0 #2a1a0c;
+}
+
+.abschluss[data-sieg] .abschlussKopf h1 {
+  font-size: 42px;
+  color: #ffd24a;
+}
+
+.abschlussKopf .trophaeen {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid #ff8a80;
+  background: #1c120a99;
+  font: 400 17px/1.2 'Lilita One', system-ui, sans-serif;
+  color: #ffb3aa;
+}
+
+.abschlussKopf .trophaeen[data-plus] {
+  border-color: #ffe3a5;
+  color: #ffe3a5;
+}
+
+.abschlussKopf .abschlussHinweis {
+  margin-top: 6px;
+  font-weight: 700;
+  font-size: 12px;
+  color: #f1dfbd;
+}
+
+.fehler {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #a3271e59;
+  box-shadow: inset 0 0 0 1px #ff8a80;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #ffd9d4;
+}
+
+/* Das Podest: Die Stufenhöhe hängt am Platz, nicht an der Stelle in der Reihe. */
+.podest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+}
+
+.podestPlatz {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  --gn-stufe: 46px;
+}
+
+.podestPlatz[data-platz='1'] {
+  --gn-stufe: 96px;
+}
+
+.podestPlatz[data-platz='2'] {
+  --gn-stufe: 70px;
+}
+
+.podestBall {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #fff4dc;
+  box-sizing: border-box;
+  box-shadow: inset -5px -5px 8px #0006, 0 3px 6px #0008;
+}
+
+.podestPlatz[data-platz='1'] .podestBall {
+  width: 52px;
+  height: 52px;
+}
+
+.podestName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.podestStufe {
+  width: 100%;
+  height: var(--gn-stufe);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 6px;
+  border-radius: 10px 10px 0 0;
+  border: 2px solid #c79a55;
+  border-bottom: 0;
+  background: repeating-linear-gradient(180deg, #55371c 0 22px, #3d2611 22px 24px);
+}
+
+.podestPlatz[data-platz='1'] .podestStufe {
+  border-color: #ffe3a5;
+}
+
+.podestStufe strong {
+  font: 400 28px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 2px 0 #2a1a0c;
+}
+
+.podestStufe span {
+  margin-top: 2px;
+  font-weight: 800;
+  font-size: 11px;
+  color: #f1dfbd;
+  white-space: nowrap;
+}
+
+/* Die Endtafel: Lochwerte aller. Bei vielen Löchern rollt sie waagerecht —
+   Platz, Name und die beiden Summen bleiben nicht stehen, dafür ist jede
+   Zelle schmal genug, dass neun Löcher bei 375 px ohne Rollen passen. */
+.endtafel {
+  border-radius: 14px;
+  border: 2px solid #c79a55;
+  background: #24160acc;
+  overflow: hidden;
+}
+
+.endtafelRolle {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.endtafel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-weight: 800;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.endtafel th,
+.endtafel td {
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid #c79a5533;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.endtafel thead th {
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: #e0cba2;
+  background: #1c120a99;
+}
+
+.endtafel tbody tr:last-child th,
+.endtafel tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.endtafel tr[data-ich] {
+  background: #6b4a1f80;
+}
+
+.endtafel tr[data-sieger] .endPlatz {
+  color: #ffd24a;
+}
+
+.endtafel .endName {
+  text-align: left;
+  max-width: 96px;
+}
+
+.endtafel tbody .endName {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.endtafel tbody .endName span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.endPlatz {
+  font: 400 15px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+}
+
+.endLoch {
+  min-width: 16px;
+  color: #f1dfbd;
+}
+
+/* Das Par unter der Lochnummer. */
+.endLoch small {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: #b89c6c;
+}
+
+.endSumme {
+  font: 400 15px/1 'Lilita One', system-ui, sans-serif;
+  color: #fff4dc;
+}
+
+.endtafel :global(.gpar-zupar) {
+  display: inline-block;
+  width: auto;
+  font: 800 12px/1 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  color: #f1dfbd;
+}
+
+.endtafel :global(.gpar-zupar[data-gpar='unter']) {
+  color: #a8f0b4;
+}
+
+.endtafel :global(.gpar-zupar[data-gpar='ueber']) {
+  color: #ffb3aa;
+}
+
+.replayReihe h2 {
+  margin: 0 0 6px;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e0cba2;
+}
+
+.replayReihe > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lochknopf {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #c79a55;
+  background: linear-gradient(#4a3018, #2f1d0d);
+  color: #ffe3a5;
+  font: 400 17px/1 'Lilita One', system-ui, sans-serif;
+}
+
+.abschlussFuss {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* --- Ladebild ----------------------------------------------------------- */
+
+.ladebild {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 70% at 50% 0%, #6fd65a59, transparent 60%),
+    linear-gradient(180deg, #2f4a22, #1c120a);
+  color: #fff4dc;
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+}
+
+/* Über der schon laufenden Partie: halb durchsichtig, fängt keine Zeiger ab. */
+.ladebild[data-ueber] {
+  position: absolute;
+  z-index: 1;
+  background: #1c120aa6;
+  pointer-events: none;
+}
+
+.ladeTitelbild {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.ladeKarte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.ladeKarte h1 {
+  margin: 0;
+  font: 400 40px/1 'Lilita One', system-ui, sans-serif;
+  color: #ffe3a5;
+  text-shadow: 0 3px 0 #2a1a0c, 0 6px 14px #000a;
+}
+
+.ladeKarte p {
+  margin: 0;
+  font-weight: 700;
+  font-size: 13px;
+  color: #f1dfbd;
+}
+
+.ladeKarte .zweitknopf {
+  width: auto;
+  margin-top: 6px;
+}
+
+.ladeBalken {
+  width: min(260px, 76vw);
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid #e2b25a;
+  background: #1c120ad9;
+  box-shadow: 0 0 0 2px #5b3d17;
+  overflow: hidden;
+}
+
+.ladeBalken > i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5fc24a, #b6f08a);
+  animation: schimmer 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes schimmer {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(210%);
+  }
+}
+
+.buehneFehler {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  width: min(300px, 84vw);
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px solid #ff8a80;
+  background: #24160af2;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* --- Seiten vor dem Tisch (im Rahmen des Spieleinstiegs, `.spe`) ---------
+   Dort gilt Nachtblau und Gold; diese Klassen sind nur die Zutaten, die der
+   Baukasten nicht hat. */
+
+.fragezeichen {
+  font: 400 20px/1 'Lilita One', system-ui, sans-serif;
+}
+
+/* Das Titelbild ist hochkant gemalt (900 × 1200). Im Einstieg steht es als
+   Streifen: Die Höhe wächst mit dem Bildschirm, bleibt auf 375 × 667 aber
+   klein, damit Kurse und Knöpfe ohne Rollen passen. Der Ausschnitt sitzt
+   etwas über der Mitte — dort steht bei einem Hochkant-Motiv das Geschehen. */
+.titelbild {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(76px, 17dvh, 180px);
+  object-fit: cover;
+  object-position: 50% 38%;
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+
+/* Die Kursbilder sind freigestellte Vignetten (256 × 256, mit Alpha): ganz
+   zeigen, nicht beschneiden — wie die Bilder der anderen Spielart-Karten. */
+.kursbild {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.einstiegKlein {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0.75;
+}
+
+.suche {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  text-align: center;
+}
+
+.countdown {
+  margin: 0;
+  font: 400 72px/1 'Lilita One', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--spe-akzent, #f7c742);
+  text-shadow: 0 4px 0 #0006;
+}
+
+.wartende {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  min-height: 78px;
+}
+
+.wartender {
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  animation: plopp 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.wartender span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gesicht {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid var(--spe-akzent, #f7c742);
+  box-sizing: border-box;
+  object-fit: cover;
+}
+
+.gesicht[data-ersatz] {
+  display: grid;
+  place-items: center;
+  background: #1d3566;
+  font: 400 22px/1 'Lilita One', system-ui, sans-serif;
+}
+
+.warten {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.codekarte {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.codekarte .einstiegKlein {
+  margin: 0;
+}
+
+.codekarte:empty {
+  display: none;
+}
+
+.code {
+  align-self: center;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 14px;
+  border: 2px dashed var(--spe-akzent, #f7c742);
+  background: #0000002e;
+  color: inherit;
+  font: 400 30px/1 'Lilita One', system-ui, sans-serif;
+  letter-spacing: 0.18em;
+}
+
+.plaetze {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.platz,
+.farbwahl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.platz {
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #ffffff12;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.platz[data-leer] {
+  opacity: 0.55;
+}
+
+.platz[data-eigen] {
+  padding: 0;
+  box-shadow: inset 0 0 0 1.5px var(--spe-akzent, #f7c742);
+}
+
+.farbwahl {
+  width: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.platzBall {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #ffffffd9;
+  box-sizing: border-box;
+  box-shadow: inset -4px -4px 6px #0005;
+}
+
+.platzName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platz em,
+.farbwahl em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uhr[data-knapp],
+  .faehigkeitKnopf[data-zielt],
+  .effektansage,
+  .scorekarte,
+  .scoreGrund,
+  .wirkt,
+  .faehigkeitZeile,
+  .wartender,
+  .blatt,
+  .blattGrund,
+  .ladeBalken > i {
+    animation: none;
+  }
+}

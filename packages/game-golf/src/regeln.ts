@@ -56,6 +56,15 @@ export interface GolfRegeln {
    * der Tisch klassisch — so bleiben alle Tische von davor, was sie waren.
    */
   readonly modus?: GolfModus;
+  /**
+   * `'neu'`: Der Tisch spielt einen der neuen Kurse (Golf neu, seit dem
+   * 28.11.2026, `NEUE_KURSE` in kurse.ts) — Bahnen mit Hoehe und Kisten, die
+   * nur ein Client mit der neuen Physik und der 3D-Buehne kennt. Das
+   * Kennzeichen steht im Regelsatz, weil der Client die Spielarten ueber
+   * ihre `config` bekommt: Der alte Einstieg blendet daran aus, was er nicht
+   * spielen kann. Fehlt es, ist es das Golf von vorher.
+   */
+  readonly bahnsatz?: 'neu';
 }
 
 export const DEFAULT_REGELN: GolfRegeln = {};

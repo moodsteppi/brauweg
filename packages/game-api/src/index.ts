@@ -367,6 +367,16 @@ export interface Spielart {
   readonly id: string;
   readonly config: unknown;
   readonly runden?: number;
+  /**
+   * Die Spielart liegt hinter einem Schalter (seit dem 28.11.2026, zuerst
+   * Golf neu): Der gewoehnliche Einstieg zeigt sie nicht, und Quick-Play ohne
+   * Wahl fuehrt nie zu ihr — die ERSTE Spielart darf deshalb nie eine solche
+   * sein. Fehlt das Feld, ist es eine Spielart wie jede andere. Die Route
+   * `/api/games/:id/spielarten` liefert nur Kennung, `config` und `runden`
+   * aus; ein Modul, dessen Client das Kennzeichen braucht, schreibt es
+   * deshalb zusaetzlich in die `config`.
+   */
+  readonly neu?: boolean;
 }
 
 /**

@@ -25,7 +25,7 @@
  * geordnet (`bahnen.test.ts` verlangt das).
  */
 
-import { BAHN_THEMEN, kursMitKennung, type GolfThema } from './kurse.js';
+import { BAHN_THEMEN, kursMitKennung, neuerKursMitKennung, type GolfThema } from './kurse.js';
 import type { GolfFilter, GolfRegeln } from './regeln.js';
 
 export interface Bahneintrag {
@@ -99,6 +99,44 @@ export const BAHNEN_KATALOG: readonly Bahneintrag[] = [
   { id: 'k58-wirbelsturm', schwierigkeit: 5 },
   { id: 'k59-eisturbine', schwierigkeit: 5 },
   { id: 'k60-neunerlei', schwierigkeit: 5 },
+];
+
+/**
+ * Die Bahnen der neuen Kurse (Golf neu, seit dem 28.11.2026), nach Kennung
+ * geordnet — Kennung `neu-<kurs>-<nr>-<name>`, die Geometrie dazu unter
+ * `minispiele/golf/karten/neu/` im Client.
+ *
+ * BEWUSST NICHT in `BAHNEN_KATALOG`: Aus dem zieht die freie Ziehung, der
+ * Filter und die Einzelauswahl des alten Golfs. Stuende eine neue Bahn dort,
+ * zoege sie auch ein Tisch ohne Schalter — auf einem Geraet, das weder ihre
+ * Geometrie noch die Physik mit Hoehe kennt. Gespielt werden diese Bahnen
+ * nur als Kurs (`NEUE_KURSE` in kurse.ts).
+ *
+ * **Fuer Paket D (die 18 Bahnen):** Die Zeilen stehen, die Geometrien noch
+ * nicht. Wer eine Bahn baut, benutzt genau die Kennung hier und dieselbe
+ * Schwierigkeit; der Vertrag `packages/client/src/vertrag/golf-neu.test.ts`
+ * fuehrt die Liste der Bahnen, die noch fehlen. Ein anderer Name fuer eine
+ * Bahn heisst: hier, in `NEUE_KURSE` und dort aendern.
+ */
+export const NEUE_BAHNEN: readonly Bahneintrag[] = [
+  { id: 'neu-burghof-1-burgtor', schwierigkeit: 1 },
+  { id: 'neu-burghof-2-zugbruecke', schwierigkeit: 1 },
+  { id: 'neu-burghof-3-wehrgang', schwierigkeit: 1 },
+  { id: 'neu-burghof-4-burggraben', schwierigkeit: 2 },
+  { id: 'neu-burghof-5-turmtreppe', schwierigkeit: 2 },
+  { id: 'neu-burghof-6-thronsaal', schwierigkeit: 2 },
+  { id: 'neu-eisberg-1-eisscholle', schwierigkeit: 3 },
+  { id: 'neu-eisberg-2-iglu', schwierigkeit: 3 },
+  { id: 'neu-eisberg-3-gletscherspalte', schwierigkeit: 4 },
+  { id: 'neu-eisberg-4-schanze', schwierigkeit: 4 },
+  { id: 'neu-eisberg-5-kolonie', schwierigkeit: 5 },
+  { id: 'neu-eisberg-6-gipfel', schwierigkeit: 5 },
+  { id: 'neu-piratenbucht-1-strand', schwierigkeit: 2 },
+  { id: 'neu-piratenbucht-2-steg', schwierigkeit: 2 },
+  { id: 'neu-piratenbucht-3-fasslager', schwierigkeit: 3 },
+  { id: 'neu-piratenbucht-4-wrack', schwierigkeit: 3 },
+  { id: 'neu-piratenbucht-5-kanonendeck', schwierigkeit: 3 },
+  { id: 'neu-piratenbucht-6-schatzinsel', schwierigkeit: 4 },
 ];
 
 /**
@@ -215,6 +253,11 @@ export function waehleBahnen(
   katalog: readonly Bahneintrag[] = BAHNEN_KATALOG,
   regeln?: GolfRegeln,
 ): string[] {
+  // Golf neu: Ein neuer Kurs spielt seine eigene Liste (`NEUE_BAHNEN`), an
+  // `katalog` vorbei — der kennt diese Bahnen mit Absicht nicht. Alles
+  // darunter ist die Rechnung von vorher.
+  const neu = typeof regeln === 'object' && regeln !== null ? neuerKursMitKennung(regeln.kurs) : undefined;
+  if (neu !== undefined) return strecke(neu.bahnen, loecher);
   const liste = festeFolge(regeln, katalog);
   if (liste.length > 0) return strecke(liste, loecher);
   const passt = filterAus(regeln, katalog);

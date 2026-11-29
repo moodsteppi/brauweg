@@ -35,6 +35,7 @@ import { snapshotCodec } from '@brauweg/game-api';
 
 import { KATALOG_BIS_K40, waehleBahnen } from './bahnen.js';
 import { lobbyDaten, pruefeBahnwahl } from './bahnwahl.js';
+import { bahnsatzVon } from './kurse.js';
 import { bestleistungenJeSitz } from './bestleistung.js';
 import { type GolfModus, modusVon, pruefeModus } from './modus.js';
 import {
@@ -100,6 +101,15 @@ export interface GolfView {
    * ziehen daraus, zusammen mit `saat`, den Modifikator jedes Lochs selbst.
    */
   readonly modus: GolfModus;
+  /**
+   * `'neu'`, wenn der Tisch einen der neuen Kurse spielt (Golf neu, seit dem
+   * 28.11.2026) — der Client oeffnet daran die 3D-Buehne statt der
+   * Draufsicht. Ein Feld mehr in der Sicht, aber kein Sprung der
+   * `protocolVersion`: Ein Client von davor liest daran vorbei, und an
+   * einem neuen Tisch kennt er die Bahnen ohnehin nicht (er zeigt dann den
+   * Hinweis „bitte neu laden", statt zu rechnen).
+   */
+  readonly bahnsatz: 'alt' | 'neu';
 }
 
 const meta: GameMeta = {
@@ -178,6 +188,23 @@ export const golf: GameModule<GolfPartie, GolfAktion, GolfView, GolfRegeln> = {
    * 10 seit dem 23.09.2026: Bot-Änderung (Störschläge: Umweg zu Störfeldern,
    * Bombe und Klebefeld gezielter, Warten auf einen rollenden Führenden,
    * bot-stoer.ts im Client) — derselbe Grund wie bei 3.
+   *
+   * BLEIBT 10 mit Golf neu (28.11.2026: Hoehe in der Physik, Faehigkeiten zum
+   * Einsammeln, drei neue Kurse). Die Versionsgrenze trennt Geraete, die aus
+   * derselben Zugliste verschiedene Partien rechnen — und das gibt es hier
+   * nicht: Eine Bahn ohne Hoehenteile und ohne Kisten rechnet der neue Client
+   * Zeile fuer Zeile wie der alte (`klassisch-gold.test.ts` und alle anderen
+   * Golf-Tests laufen unveraendert), und die neuen Bahnen kennt ein alter
+   * Client gar nicht — er loest die Kennungen nicht auf und zeigt „bitte neu
+   * laden", statt zu rechnen. Der Zug `ausloesen` bleibt, was er war; an
+   * einer Bahn mit Kisten bedeutet er „Faehigkeit einsetzen", und die gibt
+   * es nur an neuen Tischen. Eine hoehere Nummer wuerfe dagegen jeden beim
+   * Deploy laufenden Tisch des ALTEN Golfs hinaus, das unveraendert in den
+   * naechsten Release geht.
+   *
+   * ERHOEHEN, sobald der Schalter `?golf=neu` kippt oder sich danach an der
+   * Physik der neuen Bahnen etwas aendert: Dann gibt es zwei Staende, die
+   * dieselbe neue Bahn verschieden rechnen.
    */
   protocolVersion: 10,
 
@@ -273,6 +300,7 @@ export const golf: GameModule<GolfPartie, GolfAktion, GolfView, GolfRegeln> = {
       vorlauf: VORLAUF_TAKTE,
       botStufe: partie.botStufe,
       modus: modusVon(partie.regeln),
+      bahnsatz: bahnsatzVon(partie.regeln),
     };
   },
 

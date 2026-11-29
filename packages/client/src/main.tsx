@@ -87,6 +87,12 @@ function isDevFlag(name: string): boolean {
  *   Proben des Aufbauspiels Brosiedler (docs/BROSIEDLER-PLAN.md): spielbare
  *   3D-Insel, Gebaeude gemalt gegen gebaut, Wirtschaft, Zielbilder.
  *
+ * - /probe/golf-neu?fall=zielen|rollen|uebersicht — die Stilprobe von Golf neu:
+ *   eine Bahn in der 3D-Buehne mit echter Physik (docs/GOLF-NEU-PLAN.md).
+ * - /probe/golf-neu-ui?fall=einstieg|suche|wartesaal|ladebild|kopfband|
+ *   scorekarte|abschluss|regeln — die Oberflaeche von Golf neu mit festen
+ *   Beispieldaten, ohne Server und ohne 3D-Buehne (Sichtprobe von Paket C).
+ *
  * `/probe/arena-3d` (Probe B, dieselbe Szene live mit Three.js) gab es bis zum
  * 06.09.2026. Robin hat am 05.09.2026 gegen sie entschieden: Die Figuren sollen
  * wie 3D aussehen, aber nicht live gerendert werden — sie sind jetzt
@@ -106,6 +112,8 @@ const probeDreckBro = istProbe('dreckbro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
+const probeGolfNeu = istProbe('golf-neu');
+const probeGolfNeuUi = istProbe('golf-neu-ui');
 const probeBrosiedler = istProbe('brosiedler');
 
 const devAvatar = isDevFlag('avatar');
@@ -194,6 +202,12 @@ const TanksOnline = lazy(() => import('./tanks-online/TanksOnline'));
 const ProbeTafelrundeNeu = lazy(() =>
   import('./proben/tafelrunde-neu/ProbeTafelrundeNeu').then((m) => ({ default: m.ProbeTafelrundeNeu })),
 );
+/* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
+   `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
+const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
+const ProbeGolfNeuUi = lazy(() =>
+  import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
+);
 /* `lazy`: three.js und die Bilder der Probe gehoeren nicht in das Stueck, das jeder laedt. */
 const ProbeBrosiedler = lazy(() =>
   import('./proben/brosiedler/ProbeBrosiedler').then((m) => ({ default: m.ProbeBrosiedler })),
@@ -207,6 +221,10 @@ const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock 
   <ProbeHub />
 ) : probeTafelrundeNeu ? (
   <ProbeTafelrundeNeu />
+) : probeGolfNeu ? (
+  <ProbeGolfNeu />
+) : probeGolfNeuUi ? (
+  <ProbeGolfNeuUi />
 ) : probeBrosiedler ? (
   <ProbeBrosiedler />
 ) : probeBroChess ? (

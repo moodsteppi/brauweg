@@ -92,4 +92,11 @@ export interface GolfSicht {
    * (`modusAus` in netz.ts); das Modul liefert es immer.
    */
   modus?: 'klassisch' | 'fun';
+  /**
+   * Spielt der Tisch einen der neuen Kurse (Golf neu, seit dem 28.11.2026)?
+   * `'neu'` heißt: Bahnen mit Höhe und Kisten, gezeigt in der 3D-Bühne. Der
+   * Bildschirm entscheidet daran, welche Ansicht er öffnet. Optional nur für
+   * Testsichten und Server von davor (dann `'alt'`); das Modul liefert es immer.
+   */
+  bahnsatz?: 'alt' | 'neu';
 }

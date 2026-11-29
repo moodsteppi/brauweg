@@ -17,6 +17,7 @@ import { AnfrageWarten } from './tisch/Anfragen';
 import { horcheAufAntippen } from './mitteilung-antippen';
 import { Startbildschirm } from './screens/Startbildschirm';
 import { TISCH_PARAMETER } from './minispiele/tafelrunde/tischlink';
+import { golfNeu } from './minispiele/golf/neu/schalter';
 import { Ladebild } from './minispiele/tafelrunde/neu/Ladebild';
 import {
   fehlschlagMerken,
@@ -89,7 +90,16 @@ const Wuerfelglanz = lazy(() => import('./screens/Wuerfelglanz').then(m => ({ de
 const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.Filler })));
 /* Golf zieht seinen kompletten Spielkern nach (Physik, Bots, 40 Bahnen) —
    nichts davon braucht jemand, der Doppelkopf spielt. */
-const Golf = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
+const GolfAlt = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
+/*
+ * „Golf neu" (3D-Bühne, drei neue Kurse) hinter dem Schalter `?golf=neu`
+ * (minispiele/golf/neu/schalter.ts, gebaut wie einst der von Tafelrunde).
+ * Golf geht nicht in den nächsten Release: Ohne Schalter bleibt das alte
+ * Golf der Standard, unverändert. Ein eigenes Stück — wer den Schalter nicht
+ * setzt, lädt weder den neuen Bildschirm noch `three`.
+ */
+const GolfNeu = lazy(() => import('./screens/GolfNeu').then((m) => ({ default: m.GolfNeu })));
+const Golf = golfNeu ? GolfNeu : GolfAlt;
 /* BroCooked zieht Küche, Zeichner und Hilfskoch nach — nichts davon braucht,
    wer Doppelkopf spielt. */
 const BroCooked = lazy(() =>
@@ -296,6 +306,20 @@ export function App(): React.JSX.Element {
    * ihm herausfuehrt.
    */
   const [bockId, setBockId] = useState<string | null>(null);
+  /**
+   * Golf: Der TISCH bestimmt den Bildschirm, nicht nur der Schalter
+   * `?golf=neu` (minispiele/golf/neu/filter.ts, `bahnsatzDesTisches`). Wer
+   * ohne Schalter an einen Tisch von „Golf neu" eingeladen wird, bekommt den
+   * neuen Bildschirm, wer mit Schalter an einen alten kommt, den alten.
+   * `null` = der Schalter entscheidet.
+   *
+   * Nur für diesen Besuch in Golf und NICHT gemerkt: Golf neu ist noch nicht
+   * freigegeben — eine Einladung soll niemanden dauerhaft hineinziehen (beim
+   * nächsten Öffnen stünden sonst neue Kurse im Menü und Quick-Play suchte
+   * dort), und ein alter Tisch soll keinem Tester den Schalter löschen. Nach
+   * einem Neuladen wechselt der Bildschirm am selben Tisch einfach wieder.
+   */
+  const [golfAnsicht, setGolfAnsicht] = useState<'alt' | 'neu' | null>(null);
   useEffect(() => {
     if (!kontoId || !imUmfang('mehrkampf')) return;
     let lebt = true;
@@ -519,6 +543,18 @@ export function App(): React.JSX.Element {
     onLernen: imUmfang('lernpfad') ? () => setScreen({ name: 'games', lernen: true }) : undefined,
   };
 
+  /* Golf in diesem Besuch: der Schalter, außer ein Tisch hat anders entschieden (`golfAnsicht`). */
+  const GolfBildschirm = golfAnsicht === 'neu' ? GolfNeu : golfAnsicht === 'alt' ? GolfAlt : Golf;
+  /**
+   * Ein Golf-Bildschirm meldet einen Tisch, der ins andere gehört. Der andere
+   * übernimmt ihn als `startTisch` — beigetreten ist man schon, und der
+   * abgelöste Bildschirm verlässt den Tisch beim Abbauen nicht.
+   */
+  const golfWechsel = (tischId: string): void => {
+    setGolfAnsicht(GolfBildschirm === GolfNeu ? 'alt' : 'neu');
+    setScreen({ name: 'golf', tisch: tischId });
+  };
+
   /**
    * Welcher Bildschirm gezeigt wird.
    *
@@ -715,9 +751,11 @@ export function App(): React.JSX.Element {
      */
     if (screen.name === 'golf') {
       return (
-        <Golf
+        <GolfBildschirm
           startTisch={screen.tisch ?? null}
+          onAnderesGolf={golfWechsel}
           onBack={() => {
+            setGolfAnsicht(null);
             setScreen(SPIELE_REITER);
             void reload();
           }}
@@ -753,9 +791,11 @@ export function App(): React.JSX.Element {
     }
     if ((screen.name === 'table' || screen.name === 'lobby') && screen.gameId === 'golf') {
       return (
-        <Golf
+        <GolfBildschirm
           startTisch={screen.name === 'table' ? screen.tableId : null}
+          onAnderesGolf={golfWechsel}
           onBack={() => {
+            setGolfAnsicht(null);
             setScreen(SPIELE_REITER);
             void reload();
           }}

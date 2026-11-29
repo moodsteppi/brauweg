@@ -41,6 +41,7 @@ import {
 } from '../minispiele/golf/bahnwahl';
 import { useGolfLobby, useTischBahnwahl } from '../minispiele/golf/useBahnwahl';
 import { KARTEN } from '../minispiele/golf/karten';
+import { bahnsatzDesTisches, ohneNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { Golfnetz } from '../minispiele/golf/netz';
 import { ParKopf, ParName, ParRuf, ZuPar } from '../minispiele/golf/ParAnzeige';
 import { zuParSumme } from '../minispiele/golf/par';
@@ -217,10 +218,17 @@ function farbenDerSitze(sitze: readonly SeatInfo[], plaetze: number): number[] {
 export function Golf({
   startTisch,
   onBack,
+  onAnderesGolf,
 }: {
   /** Tisch aus dem „Weiterspielen" des Hubs. Sonst fängt alles im Menü an. */
   startTisch?: string | null;
   onBack: () => void;
+  /**
+   * Der Tisch spielt einen Kurs von „Golf neu" — App.tsx öffnet ihn dann im
+   * neuen Bildschirm (neu/filter.ts, `bahnsatzDesTisches`). Ohne diese
+   * Angabe bleibt alles, wie es war.
+   */
+  onAnderesGolf?: (tischId: string) => void;
 }): React.JSX.Element {
   const [tischId, setTischId] = useState<string | null>(startTisch ?? null);
   const [botsOffen, setBotsOffen] = useState(false);
@@ -240,7 +248,8 @@ export function Golf({
    * Karten im Menue, Quick-Play sucht im gewaehlten Kurs, Bots und Freunde
    * starten mit ihm. Die Miniatur bleibt gezeichnet (Bahnminiatur).
    */
-  const spielartwahl = useSpielarten('golf');
+  /* „Golf neu" (hinter `?golf=neu`): Die neuen Kurse zeigt dieser Bildschirm nicht (neu/filter.ts). */
+  const spielartwahl = ohneNeueSpielarten(useSpielarten('golf'));
   const kursArt = spielartwahl.gewaehlt;
   const suche = useSchnellsuche('golf', (id) => setTischId(id));
   const [laedt, setLaedt] = useState(false);
@@ -318,6 +327,29 @@ export function Golf({
   const tischSitze = tisch.table?.seats ?? tisch.party?.seats ?? [];
   const farbnummern = farbenDerSitze(tischSitze, sicht?.sitze ?? tischSitze.length);
   const farben = farbnummern.map(farbeAus);
+
+  /*
+   * Ein Tisch von „Golf neu" (Einladung, Code, Weiterspielen) gehört in den
+   * neuen Bildschirm: Hier sähe man vor dem Start einen Wartesaal mit alten
+   * Kursen und danach „Neue Bahnen – bitte neu laden", wogegen kein Neuladen
+   * hilft — dieser Katalog kennt die neuen Bahnen nie. Alte Tische sagen
+   * immer `'alt'`, und ohne `onAnderesGolf` fragt niemand: Für alle anderen
+   * ändert sich nichts.
+   */
+  const bahnsatz = tischId === null ? null : bahnsatzDesTisches(tischWahl.regeln, sicht);
+  const anderesGolf = onAnderesGolf !== undefined && bahnsatz === 'neu';
+  /*
+   * Bahnwahl und Start erst, wenn feststeht, dass der Tisch ein alter ist:
+   * Die Gruppe steht schon, während der Regelsatz noch lädt, und ein Tipp in
+   * diesem Fenster schickte einem Tisch von „Golf neu" einen alten Regelsatz
+   * oder startete ihn von hier aus. Ohne `onAnderesGolf` bleibt alles, wie es war.
+   */
+  const tischUnklar = onAnderesGolf !== undefined && bahnsatz !== 'alt';
+  const anderesGolfRef = useRef(onAnderesGolf);
+  anderesGolfRef.current = onAnderesGolf;
+  useEffect(() => {
+    if (anderesGolf && tischId !== null) anderesGolfRef.current?.(tischId);
+  }, [anderesGolf, tischId]);
 
   /* Beim Tischwechsel fängt alles von vorn an — auch der Kern. */
   useEffect(() => {
@@ -491,6 +523,9 @@ export function Golf({
         onSchliessen={() => setReplay(null)}
       />
     );
+
+  /* Gleich übernimmt der neue Bildschirm — bis dahin kein alter Wartesaal, der kurz aufblitzt. */
+  if (anderesGolf) return <></>;
 
   /* ---------------------------------------------------------------- */
   /* Menü                                                              */
@@ -720,21 +755,24 @@ export function Golf({
           merke(SCHLUESSEL_LOECHER, w);
         }}
         onStart={() => {
+          if (tischUnklar) return;
           // Eine noch wartende Wahl zuerst — der Server arbeitet der Reihe nach.
           tischWahl.bereitZumStart();
           tisch.startNow(festeLochzahl(tischWahl.wahl, lobby.daten) ?? loecher);
         }}
         onZurueck={verlasse}
         loecherFest={festeLochzahl(tischWahl.wahl, lobby.daten)}
-        startSperre={wahlUnfertig(tischWahl.wahl)}
+        startSperre={tischUnklar ? t('golf.neu.laden.tisch') : wahlUnfertig(tischWahl.wahl)}
         bahnwahl={
-          <>
-            {/* Die Spielart der Gruppe (seit 23.09.2026) — Sitz 0 wählt, alle sehen sie. */}
-            <SpielAbschnitt titel={t('golf.fun.modus')}>
-              <ModusWahl modus={tischWahl.modus} onWahl={tischWahl.setzeModus} />
-            </SpielAbschnitt>
-            <Bahnauswahl daten={lobby.daten} wahl={tischWahl.wahl} onWahl={tischWahl.setzeWahl} karten={KARTEN} kursSperre={kursSperre} />
-          </>
+          tischUnklar ? undefined : (
+            <>
+              {/* Die Spielart der Gruppe (seit 23.09.2026) — Sitz 0 wählt, alle sehen sie. */}
+              <SpielAbschnitt titel={t('golf.fun.modus')}>
+                <ModusWahl modus={tischWahl.modus} onWahl={tischWahl.setzeModus} />
+              </SpielAbschnitt>
+              <Bahnauswahl daten={lobby.daten} wahl={tischWahl.wahl} onWahl={tischWahl.setzeWahl} karten={KARTEN} kursSperre={kursSperre} />
+            </>
+          )
         }
         bahnanzeige={
           <>
