@@ -80,7 +80,7 @@ enum Huelle {
               linkHosts.contains(host), host == serverHost.lowercased() else { return nil }
         if link.path == "/broremote" {
             let spiel = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "spiel" })?.value
-            let auswahl = ["building", "brotanks"].contains(spiel ?? "") ? "?spiel=" + spiel! : ""
+            let auswahl = ["building", "brotanks", "kegeln"].contains(spiel ?? "") ? "?spiel=" + spiel! : ""
             return "/broremote" + auswahl + (link.fragment.map { "#" + $0 } ?? "")
         }
         if ["/ice-clash", "/tanks-online"].contains(link.path) {

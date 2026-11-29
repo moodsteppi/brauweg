@@ -346,3 +346,31 @@ test('BroTanks: unausgeglichene Teams starten nicht; Item-Nachrichten und Status
   for(const aktion of [{art:'tanksitem',zug:1,item:'unendlich'},{art:'tanksitem',zug:1,item:'teleport',ziel:NaN},{art:'tanksitem',zug:1,item:'teleport',ziel:64},{art:'tanksitem',zug:0,item:'schild'}])assert.equal(aktionLesen(aktion,'zielen'),null);
   assert.equal(aktionLesen({art:'tanksitem',zug:1,item:'schild'},'bauen'),null);
 });
+
+test('Pinguin-Kegeln: Spielwahl, eigenes Layout, nur gültige Würfe und begrenzter Privatstand', () => {
+  const a = aufbau(); a.gast('1');
+  a.senden('h', { art: 'spielwahl', spiel: 'kegeln' });
+  assert.equal(a.raum.sicht().spiel, 'kegeln');
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen' });
+  const s = a.raum.sicht();
+  assert.equal(s.phase, 'spiel'); assert.equal(s.layout, 'kegeln'); assert.equal(s.partie?.spiel, 'kegeln');
+  a.post.length = 0;
+  a.eingabe('1', 1, { art: 'kegelwurf', zug: 1, x: 120, richtung: -30, kraft: 600, drall: -400 });
+  assert.ok(a.post.some(p => p.v === 'h' && p.n.art === 'eingabe' && p.n.aktion.art === 'kegelwurf'));
+  a.post.length = 0;
+  a.eingabe('1', 2, { art: 'kegelwurf', zug: 1, x: 9999, richtung: 0, kraft: 600, drall: 0 });
+  a.eingabe('1', 3, { art: 'steuerung', x: 1, y: 0, tasten: ['drehen'] });
+  assert.equal(a.post.filter(p => p.n.art === 'eingabe').length, 0);
+  assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0 }, 'zielen'), null);
+  assert.deepEqual(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, extra: 'x' }, 'kegeln'), { art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0 });
+  const spieler = a.raum.sicht().spieler[0]!.id;
+  const kegel = { phase: 'zielen', amZug: true, dran: 'Spieler 1', zug: 1, stehend: 1023, durchgang: 1, durchgaenge: 5, wurfImDurchgang: 0, punkte: 0, platz: 1, spielerzahl: 1, gross: 'x'.repeat(4000) };
+  a.post.length = 0;
+  a.senden('h', { art: 'privat', spieler, abschnitt: a.raum.sicht().abschnitt, daten: { kegel } });
+  const p = a.post.find(x => x.v === '1' && x.n.art === 'privat');
+  assert.ok(p && p.n.art === 'privat' && p.n.daten.kegel && !('gross' in p.n.daten.kegel));
+  a.post.length = 0;
+  a.senden('h', { art: 'privat', spieler, abschnitt: a.raum.sicht().abschnitt, daten: { kegel: { ...kegel, stehend: 5000 } } });
+  assert.equal(a.post.filter(x => x.v === '1' && x.n.art === 'privat').length, 0);
+});

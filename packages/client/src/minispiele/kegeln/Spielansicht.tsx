@@ -28,7 +28,7 @@ export interface Lage {
 
 export const FARBEN = ['#2f6bff', '#ff4f7b', '#2fd08a', '#ffb12f', '#a35bff', '#21c7e0', '#ff7a2f', '#e8e8f0'];
 
-export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZusatz, schluss, ansicht = 'handy' }: {
+export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZusatz, schluss, ansicht = 'handy', fremdeVorschau = null }: {
   lage: Lage;
   wurf: BuehnenWurf | null;
   onWerfen: (e: WurfEingabe) => void;
@@ -38,6 +38,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
   /** Ergebnisblatt am Ende (über der Halle). */
   schluss?: React.ReactNode;
   ansicht?: 'handy' | 'fernseher';
+  /** BroRemote: was das Handy gerade zielt, als Vorschau auf dem Fernseher. */
+  fremdeVorschau?: WurfEingabe | null;
 }): React.JSX.Element {
   const [bereit, setBereit] = useState(false);
   const [ansage, setAnsage] = useState<(Ansage & { n: number }) | null>(null);
@@ -80,8 +82,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
         {!panne && <Buehne
           stehend={lage.stehend}
           wurf={wurf}
-          vorschau={darf ? vorschau ?? vorgabe : null}
-          startX={vorgabe.x}
+          vorschau={ansicht === 'fernseher' ? (!wurf ? fremdeVorschau : null) : darf ? vorschau ?? vorgabe : null}
+          startX={ansicht === 'fernseher' ? fremdeVorschau?.x ?? 0 : vorgabe.x}
           ballFarbe={lage.farben[dran] ?? FARBEN[0]!}
           ansicht={ansicht}
           tafel={tafel}

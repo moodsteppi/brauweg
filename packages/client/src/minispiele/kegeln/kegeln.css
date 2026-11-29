@@ -134,3 +134,22 @@
 .kg.ist-fernseher .kg-wer { font-size: 22px; padding: 10px 22px; }
 .kg.ist-fernseher .kg-stand span { font-size: 18px; }
 .kg.ist-fernseher .kg-stand b { font-size: 22px; }
+
+/* BroRemote: Handy als Controller */
+.kg-controller { display: grid; gap: 10px; color: #f6f1ff; font-family: 'Nunito Variable', system-ui, sans-serif; user-select: none; }
+.kg-controller-kopf { display: grid; gap: 2px; padding: 10px 14px; border-radius: 16px; background: #ffffff10; border: 1px solid #ffffff22; text-align: center; }
+.kg-controller-kopf strong { font-size: 20px; }
+.kg-controller-kopf span { font-size: 12px; color: #c9bdf0; }
+.kg-controller-kopf.ist-dran { background: linear-gradient(180deg, #ffb12f33, #ffb12f12); border-color: #ffb12f; animation: kg-puls 1.4s ease-in-out infinite; }
+.kg-controller-mitte { display: grid; grid-template-columns: 74px 1fr; gap: 8px; min-height: 380px; }
+.kg-minibahn { width: 74px; height: 100%; max-height: 420px; }
+.kg-controller-geste { position: relative; display: flex; flex-direction: column; min-height: 380px; }
+.kg-controller-geste .kg-zielen { position: relative; inset: auto; flex: 1; display: flex; }
+.kg-controller-geste .kg-zielen.ist-aus { display: none; }
+.kg-controller-geste .kg-regler { background: none; padding: 10px 4px 0; grid-template-columns: 1fr; }
+.kg-controller-warten { margin: auto; text-align: center; color: #c9bdf0; font-weight: 700; padding: 20px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .kg-controller-mitte { min-height: 240px; }
+  .kg-controller-geste { min-height: 240px; }
+  .kg-controller-geste .kg-zielen { width: auto; top: auto; left: auto; }
+}

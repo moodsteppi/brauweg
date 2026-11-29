@@ -11,8 +11,8 @@ export type TanksOptionen = { modus: TanksModus; serie: 1 | 3; karte?: number };
 export type TanksItem = 'reparatur' | 'schild' | 'teleport' | 'treibstoff';
 export const TANKS_ITEMS: readonly TanksItem[] = ['reparatur', 'schild', 'teleport', 'treibstoff'];
 export type PanzerDesign = 'klassisch' | 'kupfer' | 'polar' | 'royal';
-export type Spiel = 'building' | 'brotanks';
-export type Layout = 'bauen' | 'auswahl' | 'zielen';
+export type Spiel = 'building' | 'brotanks' | 'kegeln';
+export type Layout = 'bauen' | 'auswahl' | 'zielen' | 'kegeln';
 export type Taste = 'drehen' | 'fallen' | 'bestaetigen';
 export type BauZauber = 'anker' | 'plattform' | 'stein' | 'schwere' | 'eis';
 export type BauItem = { art: BauZauber; nummer: number };
@@ -27,6 +27,9 @@ export type Aktion =
   | { art: 'zielen'; winkel: number; staerke: number; waffe: number }
   | { art: 'feuer'; zug: number; winkel: number; staerke: number; waffe: number }
   | { art: 'tanksitem'; item: TanksItem; zug: number; ziel?: number }
+  // Pinguin-Kegeln (docs/KEGELN.md): Zielen spiegelt die Vorschau auf den Fernseher, `kegelwurf` wirft.
+  | { art: 'kegelziel'; x: number; richtung: number; kraft: number; drall: number }
+  | { art: 'kegelwurf'; zug: number; x: number; richtung: number; kraft: number; drall: number }
   | { art: 'reset' };
 export type BauPrivat = { form: number; hoehe: number; restzeit: number; phase: 'countdown' | 'spiel' | 'pause' | 'ende'; countdown: number; platz: number; fertig: boolean; gewonnen: boolean; verbraucht: number; spielerzahl?: number; ziele?: string[]; zielCountdown?: number; item?: BauItem; itemIn?: number; itemBereit?: boolean; platzierung?: BauPlatzierung; eisWartet?: boolean; steinWartet?: boolean; anker?: number; schwereWartet?: boolean; gebaut?: number; verloren?: number; aufgegeben?: boolean; dauer?: number };
 /** BroTanks: was ein einzelnes Handy über seine Partie erfährt (docs/BROREMOTE-ARTILLERIE.md, Abschnitt 6). */
@@ -41,7 +44,13 @@ export type ArtiPrivat = {
   lp: number; tank: number; wind: number; runde: number; platz: number; raus: boolean; gewonnen: boolean;
 };
 const ARTIPHASEN: readonly string[] = ['countdown', 'zielen', 'flug', 'nachlauf', 'pause', 'ende'];
-export type Privat = { leben?: number; punkte?: number; hinweis?: string; inventar?: string[]; amZug?: boolean; bau?: BauPrivat; arti?: ArtiPrivat };
+/** Pinguin-Kegeln: was ein Handy über die Partie erfährt (Gastgeber rechnet, siehe docs/KEGELN.md). */
+export type KegelPrivat = {
+  phase: 'warten' | 'zielen' | 'rollen' | 'ende'; amZug: boolean; dran: string; zug: number; stehend: number;
+  durchgang: number; durchgaenge: 5 | 10; wurfImDurchgang: number; punkte: number; platz: number; spielerzahl: number; gewonnen?: boolean;
+};
+const KEGELPHASEN: readonly string[] = ['warten', 'zielen', 'rollen', 'ende'];
+export type Privat = { leben?: number; punkte?: number; hinweis?: string; inventar?: string[]; amZug?: boolean; bau?: BauPrivat; arti?: ArtiPrivat; kegel?: KegelPrivat };
 export type Spieler = { bot?: BotStufe; team?: 0 | 1; design?: PanzerDesign; id: string; name: string; farbe: string; verbunden: boolean; bereit: boolean };
 export type RaumSicht = {
   raum: string; phase: 'lobby' | 'test' | 'spiel'; abschnitt: number; layout: Layout;
@@ -92,6 +101,11 @@ export function aktionLesen(a: unknown, layout: Layout): Aktion | null {
   if (layout === 'zielen' && a.art === 'zielen' && ganz(a.winkel, 0, 180) && ganz(a.staerke, 0, 100) && ganz(a.waffe, 0, 10)) return { art: 'zielen', winkel: a.winkel, staerke: a.staerke, waffe: a.waffe };
   if (layout === 'zielen' && a.art === 'feuer' && ganz(a.zug, 1, 10000) && ganz(a.winkel, 0, 180) && ganz(a.staerke, 0, 100) && ganz(a.waffe, 0, 10)) return { art: 'feuer', zug: a.zug, winkel: a.winkel, staerke: a.staerke, waffe: a.waffe };
   if (layout === 'zielen' && a.art === 'tanksitem' && TANKS_ITEMS.includes(a.item as TanksItem) && ganz(a.zug, 1, 10000) && (a.item === 'teleport' ? ganz(a.ziel, 0, 63) : a.ziel === undefined)) return { art: 'tanksitem', item: a.item as TanksItem, zug: a.zug, ...(typeof a.ziel === 'number' ? { ziel: a.ziel } : {}) };
+  if (layout === 'kegeln' && (a.art === 'kegelziel' || a.art === 'kegelwurf') && ganz(a.x, -440, 440) && ganz(a.richtung, -700, 700) && ganz(a.kraft, 0, 1000) && ganz(a.drall, -1000, 1000)) {
+    const e = { x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall };
+    if (a.art === 'kegelziel') return { art: 'kegelziel', ...e };
+    return ganz(a.zug, 1, 10000) ? { art: 'kegelwurf', zug: a.zug, ...e } : null;
+  }
   if (a.art === 'reset') return { art: 'reset' };
   if (a.art === 'steuerung' && zahl(a.x, -1, 1) && zahl(a.y, -1, 1) && Array.isArray(a.tasten) && a.tasten.length <= 3) {
     // Beim Zielen gibt es nur Fahren: keine Tasten, keine Senkrechte.
@@ -144,11 +158,18 @@ function privatLesen(d: unknown): Privat | null {
     if (t.serie !== undefined && (!objekt(t.serie) || !ganz(t.serie.runde, 1, 3) || ![1, 3].includes(t.serie.maximal as number) || !ganz(t.serie.siege, 0, 2) || typeof t.serie.fertig !== 'boolean' || typeof t.serie.gewonnen !== 'boolean')) return null;
     if (!Array.isArray(t.munition) || ![8, 11].includes(t.munition.length) || !t.munition.every(m => ganz(m, -1, 3)) || (t.waffe as number) >= t.munition.length) return null;
   }
+  if (d.kegel !== undefined) {
+    const k = d.kegel;
+    if (!objekt(k) || typeof k.phase !== 'string' || !KEGELPHASEN.includes(k.phase) || typeof k.amZug !== 'boolean' || typeof k.dran !== 'string' || k.dran.length > 24) return null;
+    if (!ganz(k.zug, 0, 10000) || !ganz(k.stehend, 0, 1023) || !ganz(k.durchgang, 1, 10) || (k.durchgaenge !== 5 && k.durchgaenge !== 10) || !ganz(k.wurfImDurchgang, 0, 2)
+      || !ganz(k.punkte, 0, 300) || !ganz(k.platz, 1, 4) || !ganz(k.spielerzahl, 1, 4) || (k.gewonnen !== undefined && typeof k.gewonnen !== 'boolean')) return null;
+  }
   const { leben, punkte, amZug, hinweis, inventar } = d;
+  const kegel = d.kegel as KegelPrivat | undefined;
   const arti = d.arti as ArtiPrivat | undefined;
   // Nur bekannte Felder weitergeben: keine versteckten großen Nutzlasten im Spielstatus.
   const bau = d.bau as BauPrivat | undefined;
-  return { leben, punkte, amZug, hinweis, inventar, ...(arti ? { arti: { ...Object.fromEntries(Object.entries({ spielerzahl:arti.spielerzahl, dauer:arti.dauer, aufgegeben:arti.aufgegeben, items: arti.items?.slice(), itemGenutzt: arti.itemGenutzt, schild: arti.schild, teleportZiele: arti.teleportZiele?.slice(), schaden: arti.schaden, schuesse: arti.schuesse, treffer: arti.treffer, team: arti.team, serie: arti.serie ? { runde: arti.serie.runde, maximal: arti.serie.maximal, siege: arti.serie.siege, fertig: arti.serie.fertig, gewonnen: arti.serie.gewonnen } : undefined }).filter(([,v])=>v!==undefined)), phase: arti.phase, amZug: arti.amZug, zug: arti.zug, rest: arti.rest, inZuegen: arti.inZuegen, winkel: arti.winkel, staerke: arti.staerke, waffe: arti.waffe, munition: [...arti.munition], lp: arti.lp, tank: arti.tank, wind: arti.wind, runde: arti.runde, platz: arti.platz, raus: arti.raus, gewonnen: arti.gewonnen } } : {}), ...(bau ? { bau: { form: bau.form, hoehe: bau.hoehe, restzeit: bau.restzeit, phase: bau.phase, countdown: bau.countdown, platz: bau.platz, fertig: bau.fertig, gewonnen: bau.gewonnen, verbraucht: bau.verbraucht, spielerzahl: bau.spielerzahl, ziele: bau.ziele, zielCountdown: bau.zielCountdown, item: bau.item ? { art: bau.item.art, nummer: bau.item.nummer } : undefined, itemIn: bau.itemIn, itemBereit: bau.itemBereit, platzierung: bau.platzierung ? { x: bau.platzierung.x, y: bau.platzierung.y, rest: bau.platzierung.rest, gueltig: bau.platzierung.gueltig } : undefined, eisWartet: bau.eisWartet, steinWartet: bau.steinWartet, anker: bau.anker, schwereWartet: bau.schwereWartet, gebaut: bau.gebaut, verloren: bau.verloren, aufgegeben: bau.aufgegeben, dauer: bau.dauer } } : {}) } as Privat;
+  return { leben, punkte, amZug, hinweis, inventar, ...(kegel ? { kegel: { phase: kegel.phase, amZug: kegel.amZug, dran: kegel.dran, zug: kegel.zug, stehend: kegel.stehend, durchgang: kegel.durchgang, durchgaenge: kegel.durchgaenge, wurfImDurchgang: kegel.wurfImDurchgang, punkte: kegel.punkte, platz: kegel.platz, spielerzahl: kegel.spielerzahl, ...(kegel.gewonnen !== undefined ? { gewonnen: kegel.gewonnen } : {}) } } : {}), ...(arti ? { arti: { ...Object.fromEntries(Object.entries({ spielerzahl:arti.spielerzahl, dauer:arti.dauer, aufgegeben:arti.aufgegeben, items: arti.items?.slice(), itemGenutzt: arti.itemGenutzt, schild: arti.schild, teleportZiele: arti.teleportZiele?.slice(), schaden: arti.schaden, schuesse: arti.schuesse, treffer: arti.treffer, team: arti.team, serie: arti.serie ? { runde: arti.serie.runde, maximal: arti.serie.maximal, siege: arti.serie.siege, fertig: arti.serie.fertig, gewonnen: arti.serie.gewonnen } : undefined }).filter(([,v])=>v!==undefined)), phase: arti.phase, amZug: arti.amZug, zug: arti.zug, rest: arti.rest, inZuegen: arti.inZuegen, winkel: arti.winkel, staerke: arti.staerke, waffe: arti.waffe, munition: [...arti.munition], lp: arti.lp, tank: arti.tank, wind: arti.wind, runde: arti.runde, platz: arti.platz, raus: arti.raus, gewonnen: arti.gewonnen } } : {}), ...(bau ? { bau: { form: bau.form, hoehe: bau.hoehe, restzeit: bau.restzeit, phase: bau.phase, countdown: bau.countdown, platz: bau.platz, fertig: bau.fertig, gewonnen: bau.gewonnen, verbraucht: bau.verbraucht, spielerzahl: bau.spielerzahl, ziele: bau.ziele, zielCountdown: bau.zielCountdown, item: bau.item ? { art: bau.item.art, nummer: bau.item.nummer } : undefined, itemIn: bau.itemIn, itemBereit: bau.itemBereit, platzierung: bau.platzierung ? { x: bau.platzierung.x, y: bau.platzierung.y, rest: bau.platzierung.rest, gueltig: bau.platzierung.gueltig } : undefined, eisWartet: bau.eisWartet, steinWartet: bau.steinWartet, anker: bau.anker, schwereWartet: bau.schwereWartet, gebaut: bau.gebaut, verloren: bau.verloren, aufgegeben: bau.aufgegeben, dauer: bau.dauer } } : {}) } as Privat;
 }
 
 type Sitz = Spieler & { schluessel: string; verbindung?: string; folge: number; letzteEingabe: number; aktiv: boolean; privat?: Privat };
@@ -288,7 +309,7 @@ export class BroRaum {
       } else if (n.art === 'baumodus' && this.phase === 'lobby' && (n.modus === 'rennen' || n.modus === 'standfest')) {
         this.baumodus = n.modus;
         for (const s of this.sitze) s.bereit = false;
-      } else if (n.art === 'spielwahl' && this.phase === 'lobby' && (n.spiel === 'building' || n.spiel === 'brotanks')) {
+      } else if (n.art === 'spielwahl' && this.phase === 'lobby' && (n.spiel === 'building' || n.spiel === 'brotanks' || n.spiel === 'kegeln')) {
         // Wie der Moduswechsel: Wer schon „bereit“ war, hat ein anderes Spiel bestätigt.
         this.spiel = n.spiel;
         if (this.spiel !== 'brotanks') for (let i = this.sitze.length - 1; i >= 0; i--) if (this.sitze[i].bot) this.sitze.splice(i, 1);
@@ -299,7 +320,7 @@ export class BroRaum {
         if (tanks && this.sitze.length < 2) { this.fehler(v, 'Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.'); return; }
         if (tanks && n.karte !== undefined && !ganz(n.karte, 0, 4)) { this.fehler(v, 'Unbekanntes Schlachtfeld.'); return; }
         if (tanks && this.tanks.modus === 'team' && (this.sitze.length !== 4 || this.sitze.filter(s => s.team === 0).length !== 2 || this.sitze.filter(s => s.team === 1).length !== 2)) { this.fehler(v, 'Für 2 gegen 2 braucht jedes Team genau zwei Spieler oder Bots.'); return; }
-        this.phase = n.art === 'spielen' ? 'spiel' : 'test'; this.layout = tanks ? 'zielen' : 'bauen'; this.gesperrt = true;
+        this.phase = n.art === 'spielen' ? 'spiel' : 'test'; this.layout = tanks ? 'zielen' : n.art === 'spielen' && this.spiel === 'kegeln' ? 'kegeln' : 'bauen'; this.gesperrt = true;
         this.partie = n.art === 'spielen' ? { id: this.o.zufall(), seed: parseInt(this.o.zufall().slice(0, 8), 16) >>> 0, spiel: this.spiel, modus: this.baumodus, ...(tanks ? { tanks: { ...this.tanks, karte: typeof n.karte === 'number' ? n.karte : this.tanks.karte ?? (parseInt(this.o.zufall().slice(0, 8), 16) >>> 0) % 5 } } : {}) } : undefined;
         if (tanks && this.partie && typeof n.karte === 'number' && n.karte < 3) {
           // Die gewählte Welt steckt im gespeicherten Seed und überlebt einen Reconnect.
