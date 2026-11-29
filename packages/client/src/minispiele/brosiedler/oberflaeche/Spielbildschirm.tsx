@@ -442,7 +442,17 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const pruefung = useMemo(() => (geist ? pruefeBauen(stand, ICH, geist.art, geist.x, geist.y) : null), [geist, stand, sicht]);
   const vorschau: Bauvorschau | null = geist
-    ? { art: geist.art, x: geist.x, y: geist.y, groesse: GEBAEUDE[geist.art].groesse, drehung: geist.drehung, erlaubt: !!pruefung?.ok }
+    ? {
+        art: geist.art,
+        x: geist.x,
+        y: geist.y,
+        groesse: GEBAEUDE[geist.art].groesse,
+        drehung: geist.drehung,
+        erlaubt: !!pruefung?.ok,
+        // Kontor und Lagerhaus SIND das Lager — ein Anschlusszeichen davor hiesse „hier fehlt eine Straße“,
+        // obwohl nichts fehlt. Fuer alle anderen sucht die Bühne das Anschlussfeld selbst.
+        ...(geist.art === 'kontor' || geist.art === 'lagerhaus' ? { anschluss: null } : {}),
+      }
     : null;
 
   /**
