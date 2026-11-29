@@ -29,6 +29,7 @@ import { Brosiedlerbuehne, type BuehnenHandle, type Tippen } from '../buehne/Bue
 import type { Bauvorschau, Feldmarkierung, Reichweite, StrassenVorschau } from '../buehne/welt';
 import { Weltadapter } from '../adapter';
 import {
+  BAUSTOFFE,
   BREITE,
   GEBAEUDE,
   WERTE,
@@ -47,6 +48,7 @@ import {
   type Befehl,
   type Ergebnis,
   type GebaeudeId,
+  type Gruppe,
   type Nachrechnung,
   type Sicht,
   type Spielstand,
@@ -58,7 +60,10 @@ import { Buehnenschutz } from './Buehnenschutz';
 import { GebaeudeTafel } from './GebaeudeTafel';
 import { HaendlerTafel } from './HaendlerTafel';
 import { Hinweis } from './Hinweis';
-import { aktuellerHinweis, erledigteHinweise, hinweisZiel } from './hinweise';
+import { aktuellerHinweis, empfohleneInsel, erledigteHinweise, hinweisSprung, hinweisZiel } from './hinweise';
+import { behebe, type Sprung } from './spruenge';
+import { AktionSymbol, Muenze, WarenSymbol } from './symbole';
+import { EngpassTafel, SeefahrtTafel, Sprungknoepfe } from './Uebersicht';
 import { InselListe, InselTafel } from './InselTafel';
 import { Kopfleiste } from './Kopfleiste';
 import { LagerTafel } from './LagerTafel';
@@ -91,11 +96,15 @@ type Tafel =
   | { art: 'gebaeude'; id: number }
   | { art: 'lager'; ware?: Ware }
   | { art: 'schiffe' }
-  | { art: 'haendler' }
+  /** `ware`: von einem Engpass aus — diese Ware steht aufgeklappt. */
+  | { art: 'haendler'; ware?: Ware }
   | { art: 'ziele' }
+  | { art: 'engpass' }
+  | { art: 'seefahrt' }
   /** `feld`: das angetippte Feld — von dort aus sucht „Kontor bauen“ den Platz auf genau dieser Insel. */
   | { art: 'insel'; id: number; feld: [number, number] }
-  | { art: 'inseln' }
+  /** `empfohlen`: über die Aufgabe „zweite Insel“ geöffnet — dann steht die passende freie Insel markiert oben. */
+  | { art: 'inseln'; empfohlen?: boolean }
   | { art: 'pause' }
   | { art: 'einstellungen' }
   | { art: 'weg'; weg: Nachrechnung; abwesend: number };
@@ -140,6 +149,28 @@ const FARBE_REICHWEITE = '#f2c14e';
 const FARBE_WACHTURM = '#ff7a5c';
 const FARBE_EINFLUSS = '#7fc8ff';
 const FARBE_ZIEL = '#ff5a4a';
+/** Der Bauplatz, den die Aufgabe vorschlägt. */
+const FARBE_VORSCHLAG = '#ffd76a';
+
+/**
+ * Maus und Tastatur oder Finger? Am Gerät festgemacht, nicht am letzten
+ * Ereignis: Bis zum 29.11.2026 hing der Hinweistext am letzten Zeiger, und
+ * ein Handy, an dem einmal ein Mausereignis ankam, zeigte „R dreht · Esc
+ * bricht ab“ (Prüfer, Mangel 2). Tastaturhinweise gehören zur Desktop-Eingabe.
+ */
+function hatTastatur(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+}
+
+/** Gestenhinweise beim ersten Einsatz — gemerkt wie die Aufgaben in `hinweiseGesehen`. */
+const GESTE_KARTE = 'geste.karte';
+const GESTE_BAUEN = 'geste.bauen';
+const GESTE_STRASSE = 'geste.strasse';
+
+/** Zwei Felder nebeneinander (auch schräg)? Dann setzt ein neuer Zug den Straßenentwurf fort. */
+function nahe(a: [number, number], b: [number, number]): boolean {
+  return Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[1] - b[1]) <= 1;
+}
 
 export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinstellungen, onVerlassen }: Props): React.JSX.Element {
   const stand = useRef(start.stand).current;
@@ -185,11 +216,35 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   const { meldungen, melde, weg: meldungWeg } = useMeldungen();
   const gesehenBis = useRef(sicht.ereignisse.reduce((m, e) => Math.max(m, e.nr), 0));
   const fingerModus = useRef(true);
-  // Dasselbe als Zustand, nur für den Hinweistext: Maus klickt, Finger schiebt die Karte.
-  const [mausModus, setMausModus] = useState(false);
   const [leisteOffen, setLeisteOffen] = useState(false);
   // Der rote Punkt am Zielknopf: neue Meilensteine seit dem letzten Blick in die Tafel.
   const [zieleGesehen, setZieleGesehen] = useState(() => sicht.ziele.filter((z) => z.erreicht !== null).length);
+  const [tastatur, setTastatur] = useState(hatTastatur);
+  // Ein Tablet mit angesteckter Maus wechselt mitten im Spiel: Dann wechseln auch die Hinweise.
+  useEffect(() => {
+    const m = window.matchMedia?.('(hover: hover) and (pointer: fine)');
+    if (!m) return;
+    const neu = () => setTastatur(m.matches);
+    m.addEventListener?.('change', neu);
+    return () => m.removeEventListener?.('change', neu);
+  }, []);
+  // Für Rückrufe aus der Spielschleife: immer die neuesten Einstellungen, sonst überschreibt ein alter Stand neue Häkchen.
+  const einstellungenRef = useRef(einstellungen);
+  einstellungenRef.current = einstellungen;
+  const gesehen = (k: string) => einstellungen.hinweiseAus || einstellungen.hinweiseGesehen.includes(k);
+  const merke = useCallback(
+    (k: string) => {
+      const e = einstellungenRef.current;
+      if (!e.hinweiseGesehen.includes(k)) onEinstellungen({ ...e, hinweiseGesehen: [...e.hinweiseGesehen, k] });
+    },
+    [onEinstellungen],
+  );
+  const merkeRef = useRef(merke);
+  merkeRef.current = merke;
+  /** „Zeig mir“ aus der Aufgabe: Die Bauleiste klappt diesen Reiter auf. */
+  const [oeffnen, setOeffnen] = useState<{ reiter: Gruppe; nr: number } | null>(null);
+  /** Der Bauplatz, den die laufende Aufgabe markiert (unten gerechnet, hier für `waehleWerkzeug`). */
+  const hinweisPlatzRef = useRef<{ art: GebaeudeId; insel: number; feld: [number, number] } | null>(null);
 
   // ---------------------------------------------------------------------------
   // Sicht auffrischen, Ereignisse melden
@@ -228,7 +283,20 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const fenster = window as unknown as Record<string, unknown>;
-    fenster.__brosiedler = { stand, sicht: () => sichtRef.current, befehl: fuehreAus };
+    // `zeige(id)` öffnet die Tafel eines Gebäudes und fliegt hin — für Sichtproben, die ein bestimmtes Haus brauchen.
+    fenster.__brosiedler = {
+      stand,
+      sicht: () => sichtRef.current,
+      befehl: fuehreAus,
+      zeige: (id: number) => {
+        const g = sichtRef.current.gebaeude.find((x) => x.id === id);
+        if (!g) return false;
+        buehne.current?.fliegeZu(g.x + g.groesse / 2, g.y + g.groesse / 2, 30);
+        setTafel({ art: 'gebaeude', id });
+        return true;
+      },
+      tafel: (t: Tafel | null) => setTafel(t),
+    };
     return () => {
       delete fenster.__brosiedler;
     };
@@ -309,11 +377,14 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   const werkzeugRef = useRef(werkzeug);
   werkzeugRef.current = werkzeug;
 
+  // Die Kartengeste gilt als gelernt, sobald die Kamera sich spürbar bewegt hat.
+  const kartenGesteOffen = useRef(!tastatur && !einstellungen.hinweiseAus && !einstellungen.hinweiseGesehen.includes(GESTE_KARTE));
   useEffect(() => {
     let lauf = 0;
     let vorher = performance.now();
     let mitteSeit = 0;
     let inselSeit = 0;
+    let blickStart: { x: number; z: number } | null = null;
     const schritt = (jetzt: number) => {
       const dt = (jetzt - vorher) / 1000;
       vorher = jetzt;
@@ -347,6 +418,13 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
         if (fx >= 0 && fy >= 0 && fx < s.karte.breite && fy < s.karte.hoehe) {
           const insel = s.karte.insel[fy * s.karte.breite + fx];
           if (insel >= 0 && s.inseln[insel]?.besitzer === ICH) setAktiveInsel((alt) => (alt === insel ? alt : insel));
+        }
+        if (kartenGesteOffen.current) {
+          if (!blickStart) blickStart = { x: b.x, z: b.z };
+          else if (Math.hypot(b.x - blickStart.x, b.z - blickStart.z) > 2) {
+            kartenGesteOffen.current = false;
+            merkeRef.current(GESTE_KARTE);
+          }
         }
       }
       lauf = requestAnimationFrame(schritt);
@@ -399,7 +477,9 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       }
       setTafel(null);
       // Der Geist erscheint in der Bildmitte, oder am nächsten Platz, wo es geht; die Schleife hält ihn dort.
-      zumPlatz(w.gebaeude, 14, ziel);
+      // Hat die Aufgabe für genau dieses Gebäude einen Platz markiert, beginnt er dort.
+      const vorschlag = hinweisPlatzRef.current;
+      zumPlatz(w.gebaeude, 14, ziel ?? (vorschlag && vorschlag.art === w.gebaeude ? { insel: vorschlag.insel, feld: vorschlag.feld } : undefined));
     },
     [zumPlatz],
   );
@@ -413,12 +493,14 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       // Keine Meldung für Hütten (man setzt sie in Reihen, das Gerüst sagt genug) und keine doppelte für
       // ein Kontor auf neuer Insel — dort meldet der Kern schon „Neues Kontor auf …“.
       if (e.ok && GEBAEUDE[g.art].gruppe !== 'wohnen' && !neueInsel) melde(tf('brosiedler.bau.gebaut', { name: gebaeudeName(g.art) }), 'gut', '🔨');
+      // Einmal am Finger gebaut: Dann ist die Geste gelernt, und der Text über den Knöpfen entfällt.
+      if (e.ok) merke(GESTE_BAUEN);
       // Häuser setzt man in Reihen; Betriebe meist einzeln. Nach einem Betrieb also zurück zum Ansehen,
       // nach einer Hütte gleich zum nächsten freien Platz daneben (am Handy; die Maus zeigt selbst).
       if (e.ok && GEBAEUDE[g.art].gruppe !== 'wohnen') waehleWerkzeug({ art: 'ansehen' });
       else if (e.ok && fingerModus.current) zumPlatz(g.art, 8);
     },
-    [fuehreAus, melde, waehleWerkzeug, zumPlatz],
+    [fuehreAus, melde, waehleWerkzeug, zumPlatz, merke],
   );
 
   const drehe = useCallback(() => setGeist((g) => (g ? { ...g, drehung: (g.drehung + 1) % 4 } : g)), []);
@@ -447,7 +529,6 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   const tippen = useCallback(
     (tp: Tippen) => {
       fingerModus.current = !tp.maus;
-      setMausModus(tp.maus);
       const w = werkzeugRef.current;
       const s = sichtRef.current;
       if (w.art === 'bauen') {
@@ -502,7 +583,6 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   const zeiger = useCallback((feld: [number, number] | null) => {
     const w = werkzeugRef.current;
     fingerModus.current = false;
-    setMausModus(true);
     if (w.art !== 'bauen' || !feld) return;
     setGeist((alt) => {
       const neu = geistAuf(w.gebaeude, feld[0], feld[1], alt?.drehung ?? 0);
@@ -519,12 +599,56 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
    */
   const [zugFelder, setZugFelder] = useState<[number, number][] | null>(null);
   const zug = useRef<{ letztes: [number, number]; felder: [number, number][] } | null>(null);
+  /**
+   * Am Finger baut das Loslassen nicht sofort (seit 29.11.2026): Der Weg
+   * bleibt als Entwurf liegen, und erst „5 Felder bauen · 10 Taler“ über der
+   * Bauleiste bestätigt ihn. Ein Daumen, der ein Feld zu weit rutscht, kostete
+   * sonst Taler für ein Stück, das niemand wollte — und die Kosten sah man erst
+   * hinterher. Ein neuer Zug, der am Ende des Entwurfs ansetzt, verlängert ihn.
+   * Mit der Maus bleibt es beim Bauen beim Loslassen: Dort zielt man genau.
+   */
+  const entwurf = useRef<[number, number][] | null>(null);
+  const [entwurfDa, setEntwurfDa] = useState(false);
+  const baueZug = useCallback(
+    (felder: [number, number][], pflanzen: boolean) => {
+      const e = fuehreAus(pflanzen ? { art: 'aufforsten', felder } : { art: 'strasse', felder }, true);
+      // „Keine Straße“ heißt beim Ziehen meist: Dort liegt schon eine. „Kein Förster“ beim Pflanzen:
+      // Der Finger streifte nur Felder außer Reichweite oder schon stehende Bäume. Beides ist kein Fehler.
+      if (!e.ok && e.grund !== 'keine_strasse' && e.grund !== 'kein_foerster') {
+        melde(grundText(e.grund), 'schlecht');
+        if (e.grund === 'taler') setTalerFehlen((n) => n + 1);
+      }
+      if (e.ok) merke(GESTE_STRASSE);
+      return e.ok;
+    },
+    [fuehreAus, melde, merke],
+  );
+  const verwerfen = useCallback(() => {
+    entwurf.current = null;
+    setEntwurfDa(false);
+    zug.current = null;
+    setZugFelder(null);
+  }, []);
+  const bestaetigen = useCallback(() => {
+    const felder = entwurf.current;
+    const w = werkzeugRef.current;
+    if (!felder) return;
+    if (baueZug(felder, w.art === 'aufforsten')) verwerfen();
+  }, [baueZug, verwerfen]);
   const ziehen = useCallback(
     (phase: 'start' | 'zug' | 'ende', feld: [number, number]) => {
       const w = werkzeugRef.current;
       if (w.art !== 'strasse' && w.art !== 'aufforsten') return;
       if (phase === 'start' || !zug.current) {
-        zug.current = { letztes: feld, felder: [feld] };
+        const alt = entwurf.current;
+        const ende = alt?.[alt.length - 1];
+        if (alt && ende && nahe(ende, feld)) {
+          zug.current = { letztes: ende, felder: alt.slice() };
+          if (feld[0] !== ende[0] || feld[1] !== ende[1]) zug.current.felder.push(...strassenweg(ende, feld).slice(1));
+          zug.current.letztes = feld;
+        } else {
+          zug.current = { letztes: feld, felder: [feld] };
+        }
       } else if (feld[0] !== zug.current.letztes[0] || feld[1] !== zug.current.letztes[1]) {
         zug.current.felder.push(...strassenweg(zug.current.letztes, feld).slice(1));
         zug.current.letztes = feld;
@@ -535,27 +659,27 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       }
       const felder = zug.current.felder;
       zug.current = null;
-      setZugFelder(null);
-      const pflanzen = w.art === 'aufforsten';
-      const e = fuehreAus(pflanzen ? { art: 'aufforsten', felder } : { art: 'strasse', felder }, true);
-      // „Keine Straße“ heißt beim Ziehen meist: Dort liegt schon eine. „Kein Förster“ beim Pflanzen:
-      // Der Finger streifte nur Felder außer Reichweite oder schon stehende Bäume. Beides ist kein Fehler.
-      if (!e.ok && e.grund !== 'keine_strasse' && e.grund !== 'kein_foerster') {
-        melde(grundText(e.grund), 'schlecht');
-        if (e.grund === 'taler') setTalerFehlen((n) => n + 1);
+      if (!tastatur) {
+        entwurf.current = felder;
+        setEntwurfDa(true);
+        setZugFelder(felder.slice());
+        return;
       }
+      setZugFelder(null);
+      baueZug(felder, w.art === 'aufforsten');
     },
-    [fuehreAus, melde],
+    [baueZug, tastatur],
   );
 
   /**
    * Abgebrochener Zug (Anruf, zweiter Finger, verlorener Zeiger): Die Bühne
    * baut dann nichts, und hier verschwindet die Vorschau — sonst lag sie bis
-   * zum nächsten Zug als grüner Weg auf der Karte, der nie gebaut wird.
+   * zum nächsten Zug als grüner Weg auf der Karte, der nie gebaut wird. Ein
+   * Entwurf von vorher bleibt stehen.
    */
   const zugAbbrechen = useCallback(() => {
     zug.current = null;
-    setZugFelder(null);
+    setZugFelder(entwurf.current ? entwurf.current.slice() : null);
   }, []);
 
   // ---------------------------------------------------------------------------
@@ -574,6 +698,62 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   // Die Bauleiste zeigt, wohin der Hinweis meint — auch wenn er gerade unter den offenen Karten weicht.
   const offenerHinweis = werkzeug.art === 'ansehen' && !tafel ? aktuellerHinweis(sicht, einstellungen.hinweiseGesehen, einstellungen.hinweiseAus) : null;
   const hervor = offenerHinweis ? hinweisZiel(offenerHinweis, sicht) : null;
+
+  /**
+   * Der Bauplatz zur Aufgabe: nahe dem Heimatkontor, gesucht wie beim Bauen
+   * selbst (`naechsterPlatz`). Er leuchtet auf der Karte, „Zeig mir“ fliegt
+   * hin, und wählt man das Gebäude, steht der Geist schon dort. Gerechnet nur,
+   * wenn sich Gebäude ändern — die Suche prüft viele Plätze.
+   */
+  const vorschlagArt = werkzeug.art === 'ansehen' && !tafel ? hervor?.gebaeude : undefined;
+  const hinweisPlatz = useMemo(() => {
+    if (!vorschlagArt) return null;
+    const heimat = sicht.eigen.heimat;
+    const kontor = sicht.gebaeude.find((g) => g.besitzer === ICH && g.art === 'kontor' && g.insel === heimat);
+    if (!kontor) return null;
+    const lage = GEBAEUDE[vorschlagArt].lage;
+    const weite = lage.ufer || lage.strand || lage.berg || lage.wald ? 32 : 14;
+    const p = naechsterPlatz(stand, ICH, vorschlagArt, kontor.x + 1, kontor.y + 1, weite, heimat);
+    return p ? { art: vorschlagArt, insel: heimat, feld: p } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vorschlagArt, sicht.gebaeudeVersion, stand]);
+  if (hinweisPlatz) hinweisPlatzRef.current = hinweisPlatz;
+  else if (werkzeug.art === 'ansehen') hinweisPlatzRef.current = null;
+
+  /** „Zeig mir“: die Kategorie aufklappen und zum Platz fliegen, die Tafel öffnen oder das Werkzeug wählen. */
+  const hinweisZeigen = (() => {
+    if (!hinweis) return undefined;
+    const sprung = hinweisSprung(hinweis);
+    if (sprung === 'inseln') return () => setTafel({ art: 'inseln', empfohlen: true });
+    if (sprung === 'schiffe') return () => setTafel({ art: 'schiffe' });
+    const ziel = hinweisZiel(hinweis, sicht);
+    if (!ziel) return undefined;
+    if (ziel.reiter === 'strasse') return () => waehleWerkzeug({ art: 'strasse' });
+    const reiter = ziel.reiter;
+    return () => {
+      setOeffnen((o) => ({ reiter, nr: (o?.nr ?? 0) + 1 }));
+      if (hinweisPlatz) buehne.current?.fliegeZu(hinweisPlatz.feld[0] + 0.5, hinweisPlatz.feld[1] + 0.5);
+    };
+  })();
+
+  /** Ein Sprung aus einer Ursache (Engpass, fehlender Baustoff): bauen, Straße oder Händler. */
+  const springe = useCallback(
+    (s: Sprung) => {
+      if (s.art === 'bauen') {
+        if (sichtRef.current.eigen.freigeschaltet.includes(s.gebaeude)) waehleWerkzeug({ art: 'bauen', gebaeude: s.gebaeude });
+        return;
+      }
+      if (s.art === 'strasse') {
+        setTafel(null);
+        waehleWerkzeug({ art: 'strasse' });
+        return;
+      }
+      setGeist(null);
+      setWerkzeug({ art: 'ansehen' });
+      setTafel({ art: 'haendler', ware: s.ware });
+    },
+    [waehleWerkzeug],
+  );
 
   // ---------------------------------------------------------------------------
   // Darstellung
@@ -603,6 +783,8 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   // Wechselt das Werkzeug mitten im Zug (zweiter Finger, Knopf), bleibt keine Vorschau liegen.
   useEffect(() => {
     zug.current = null;
+    entwurf.current = null;
+    setEntwurfDa(false);
     setZugFelder(null);
   }, [werkzeug.art]);
 
@@ -672,48 +854,84 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     // An der Gebäude- und Kartenversion: Eine neue Straße schließt an, ohne dass ein Gebäude dazukommt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [werkzeug.art, sicht.gebaeudeVersion, sicht.kartenVersion]);
+  const vorschlagFelder = useMemo(() => {
+    if (!hinweisPlatz) return null;
+    const g = geistAuf(hinweisPlatz.art, hinweisPlatz.feld[0], hinweisPlatz.feld[1], 0);
+    const n = GEBAEUDE[g.art].groesse;
+    const felder: number[] = [];
+    for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) felder.push((g.y + dy) * sicht.karte.breite + g.x + dx);
+    return felder;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hinweisPlatz]);
   const feldmarkierung: Feldmarkierung | null = zielFelder
     ? { felder: zielFelder, farbe: FARBE_ZIEL }
     : einflussFelder
       ? { felder: einflussFelder, farbe: FARBE_EINFLUSS }
       : ohneWegFelder
         ? { felder: ohneWegFelder, farbe: FARBE_ZIEL }
-        : null;
+        : vorschlagFelder
+          ? { felder: vorschlagFelder, farbe: FARBE_VORSCHLAG }
+          : null;
   const zielSchiff = werkzeug.art === 'schiffsziel' ? sicht.schiffe.find((x) => x.id === werkzeug.schiff) : undefined;
 
   // Fehlt es am Geld oder an Baustoffen, sagt der Hinweis wie viel — „es fehlen Baustoffe“ allein ließ raten, welche.
   // Gerechnet mit dem Lager, aus dem der Kern am Bauplatz des Geistes bezahlen würde — nicht mit dem der
-  // Insel unter der Kamera (die Bauleiste darf das, der Hinweis zum Geist nicht).
-  const fehltText = (() => {
-    if (werkzeug.art !== 'bauen' || !geist || !pruefung || pruefung.ok || (pruefung.grund !== 'baustoffe' && pruefung.grund !== 'taler')) return '';
+  // Insel unter der Kamera (die Bauleiste darf das, der Hinweis zum Geist nicht). Seit dem 29.11.2026 als
+  // Zeilen „Bretter 0/5“ mit dem Weg dorthin: Sägewerk bauen oder beim Händler kaufen.
+  const fehlt = (() => {
+    if (werkzeug.art !== 'bauen' || !geist || !pruefung || pruefung.ok || (pruefung.grund !== 'baustoffe' && pruefung.grund !== 'taler')) return null;
     const zahlInsel = zahlInselFuer(stand, ICH, geist.art, geist.x, geist.y);
-    const f = fehlmengen(GEBAEUDE[geist.art].kosten, sicht.eigen.taler, sicht.inseln[zahlInsel]?.lager);
-    const teile: string[] = [];
-    if (pruefung.grund === 'taler' && f.taler > 0) teile.push(`${taler(f.taler)} ${t('brosiedler.kopf.taler')}`);
-    for (const [b, n] of f.baustoffe) teile.push(`${n} ${wareName(b)}`);
-    return teile.length ? tf('brosiedler.bau.fehlt', { liste: teile.join(', ') }) : '';
+    const kosten = GEBAEUDE[geist.art].kosten;
+    const lagerHier = sicht.inseln[zahlInsel]?.lager;
+    const f = fehlmengen(kosten, sicht.eigen.taler, lagerHier);
+    const stoffe = BAUSTOFFE.filter((b) => f.baustoffe.some(([x]) => x === b)).map((b) => ({ ware: b, hat: Math.floor(lagerHier?.[b] ?? 0), soll: kosten[b] ?? 0 }));
+    const talerFehlt = pruefung.grund === 'taler' && f.taler > 0 ? { hat: Math.floor(sicht.eigen.taler), soll: kosten.taler } : null;
+    return stoffe.length || talerFehlt ? { stoffe, taler: talerFehlt } : null;
   })();
-  const bauhinweis =
+  const zugArt = werkzeug.art === 'strasse' || werkzeug.art === 'aufforsten';
+  // Der Text über den Knöpfen. Am Finger ist er die Geste beim ersten Einsatz und entfällt, sobald sie
+  // einmal geklappt hat; an Maus und Tastatur nennt er die Tasten.
+  const bauhinweis: { text: string; ton?: 'schlecht' } | null =
     werkzeug.art === 'bauen'
       ? pruefung && !pruefung.ok
-        ? { text: fehltText || grundText(pruefung.grund), ton: 'schlecht' as const }
-        : { text: mausModus ? t('brosiedler.bau.hinweisGeistMaus') : t('brosiedler.bau.hinweisGeist'), ton: undefined }
-      : zugPruefung && (werkzeug.art === 'strasse' || werkzeug.art === 'aufforsten')
+        ? fehlt
+          ? null
+          : { text: grundText(pruefung.grund), ton: 'schlecht' }
+        : tastatur
+          ? { text: t('brosiedler.bau.hinweisGeistMaus') }
+          : !gesehen(GESTE_BAUEN)
+            ? { text: t('brosiedler.bau.hinweisGeist') }
+            : null
+      : zugArt && zugPruefung && !entwurfDa
         ? zugPruefung.felder.length === 0
-          ? { text: werkzeug.art === 'strasse' ? t('brosiedler.bau.zugNichts') : t('brosiedler.bau.zugKeinBaum'), ton: 'schlecht' as const }
+          ? { text: werkzeug.art === 'strasse' ? t('brosiedler.bau.zugNichts') : t('brosiedler.bau.zugKeinBaum'), ton: 'schlecht' }
           : {
               text: `${tf(werkzeug.art === 'strasse' ? 'brosiedler.bau.zugStrasse' : 'brosiedler.bau.zugBaeume', { n: zugPruefung.felder.length, taler: zugPruefung.preis })}${zugPruefung.grund === 'taler' ? ` · ${grundText('taler')}` : zugPruefung.gesperrt > 0 ? ` · ${tf('brosiedler.bau.zugGesperrt', { n: zugPruefung.gesperrt })}` : ''}`,
-              ton: zugPruefung.grund === 'taler' ? ('schlecht' as const) : undefined,
+              ton: zugPruefung.grund === 'taler' ? 'schlecht' : undefined,
             }
-        : werkzeug.art === 'strasse'
-          ? { text: `${t('brosiedler.bau.hinweisStrasse')} · ${tf('brosiedler.bau.strasseKosten', { n: STRASSENKOSTEN })}`, ton: undefined }
-          : werkzeug.art === 'abriss'
-            ? { text: t('brosiedler.bau.hinweisAbriss'), ton: undefined }
-            : werkzeug.art === 'aufforsten'
-              ? { text: `${t('brosiedler.bau.hinweisAufforsten')} · ${tf('brosiedler.bau.baumKosten', { n: BAUMKOSTEN })}`, ton: undefined }
-              : werkzeug.art === 'schiffsziel'
-                ? { text: tf(werkzeug.modus === 'fahren' ? 'brosiedler.schiffsziel.fahren' : 'brosiedler.schiffsziel.angriff', { schiff: zielSchiff?.name ?? '' }), ton: undefined }
-                : null;
+        : zugArt && entwurfDa && zugPruefung
+          ? zugPruefung.grund === 'taler'
+            ? { text: grundText('taler'), ton: 'schlecht' }
+            : zugPruefung.gesperrt > 0
+              ? { text: tf('brosiedler.bau.zugGesperrt', { n: zugPruefung.gesperrt }), ton: 'schlecht' }
+              : null
+          : werkzeug.art === 'strasse'
+            ? {
+                text: tastatur
+                  ? `${t('brosiedler.bau.hinweisStrasseMaus')} · ${tf('brosiedler.bau.strasseKosten', { n: STRASSENKOSTEN })}`
+                  : !gesehen(GESTE_STRASSE)
+                    ? `${t('brosiedler.bau.hinweisStrasse')} · ${tf('brosiedler.bau.strasseKosten', { n: STRASSENKOSTEN })}`
+                    : tf('brosiedler.bau.strasseKosten', { n: STRASSENKOSTEN }),
+              }
+            : werkzeug.art === 'abriss'
+              ? { text: t('brosiedler.bau.hinweisAbriss') }
+              : werkzeug.art === 'aufforsten'
+                ? { text: `${t('brosiedler.bau.hinweisAufforsten')} · ${tf('brosiedler.bau.baumKosten', { n: BAUMKOSTEN })}` }
+                : werkzeug.art === 'schiffsziel'
+                  ? { text: tf(werkzeug.modus === 'fahren' ? 'brosiedler.schiffsziel.fahren' : 'brosiedler.schiffsziel.angriff', { schiff: zielSchiff?.name ?? '' }) }
+                  : null;
+  // Der Gestenhinweis zur Karte: nur am Finger, nur bis die Kamera sich einmal bewegt hat, nie über einer Tafel.
+  const kartenGeste = !tastatur && !gesehen(GESTE_KARTE) && !tafel && werkzeug.art === 'ansehen';
 
   return (
     <div className={stil.wurzel}>
@@ -742,106 +960,158 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
 
       <div className={stil.ebene}>
         <header className={stil.oben}>
-          <Kopfleiste key={talerFehlen} eigen={sicht.eigen} talerFehlen={talerFehlen > 0} onLager={(ware) => setTafel({ art: 'lager', ware })} />
+          <Kopfleiste key={talerFehlen} eigen={sicht.eigen} talerFehlen={talerFehlen > 0} onEngpass={() => setTafel({ art: 'engpass' })} />
           <div className={stil.rundknoepfe}>
             <button type="button" className={stil.rundknopf} onClick={() => setTafel({ art: 'pause' })} aria-label={t('brosiedler.knopf.menue')}>
-              ☰
+              <AktionSymbol name="menue" groesse={28} />
             </button>
           </div>
         </header>
 
-        <div className={stil.tempo} role="group" aria-label={t('brosiedler.tempo.titel')}>
+        {/* „Angehalten“ steht klein in der Tempoleiste selbst — vorher lag es groß über der Karte und
+            verdeckte die Trasse, die man im Stillstand gerade prüfen wollte (Prüfer, Mangel 2). */}
+        <div className={stil.tempo} role="group" aria-label={t('brosiedler.tempo.titel')} data-angehalten={tempo === 0 || undefined}>
           {([0, 1, 2, 3] as Tempo[]).map((tp) => (
             <button key={tp} type="button" data-aktiv={tempo === tp || undefined} onClick={() => setTempoZustand(tp)} aria-label={tp === 0 ? t('brosiedler.tempo.pause') : tf('brosiedler.tempo.mal', { n: tp })}>
-              {tp === 0 ? '❚❚' : tf('brosiedler.tempo.mal', { n: tp })}
+              {tp === 0 ? <AktionSymbol name="pause" groesse={20} /> : tf('brosiedler.tempo.mal', { n: tp })}
             </button>
           ))}
+          {tempo === 0 && <span className={stil.angehalten}>{t('brosiedler.tempo.angehalten')}</span>}
         </div>
 
+        {/* Drei Ziele statt fünf: Inseln, Schiffe und Händler stehen gebündelt unter „Seefahrt“. */}
         <div className={stil.seitenknoepfe}>
-          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.ziele')} data-punkt={zieleErreicht > zieleGesehen ? '' : undefined}
+          <button
+            type="button"
+            className={stil.rundknopf}
+            aria-label={t('brosiedler.knopf.ziele')}
+            data-punkt={zieleErreicht > zieleGesehen ? '' : undefined}
             onClick={() => {
               setZieleGesehen(zieleErreicht);
               setTafel({ art: 'ziele' });
             }}
           >
-            🏆<small>{t('brosiedler.knopf.ziele')}</small>
+            <AktionSymbol name="ziele" groesse={30} />
+            <small>{t('brosiedler.knopf.ziele')}</small>
           </button>
           <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.lager')} onClick={() => setTafel({ art: 'lager' })}>
-            📦<small>{t('brosiedler.knopf.lager')}</small>
+            <AktionSymbol name="lager" groesse={30} />
+            <small>{t('brosiedler.knopf.lager')}</small>
           </button>
-          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.inseln')} onClick={() => setTafel({ art: 'inseln' })}>
-            🗺️<small>{t('brosiedler.knopf.inseln')}</small>
-          </button>
-          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.schiffe')} onClick={() => setTafel({ art: 'schiffe' })}>
-            ⛵<small>{t('brosiedler.knopf.schiffe')}</small>
-          </button>
-          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.haendler')} onClick={() => setTafel({ art: 'haendler' })}>
-            ⚖️<small>{t('brosiedler.knopf.haendler')}</small>
+          <button type="button" className={stil.rundknopf} aria-label={t('brosiedler.knopf.seefahrt')} onClick={() => setTafel({ art: 'seefahrt' })}>
+            <AktionSymbol name="seefahrt" groesse={30} />
+            <small>{t('brosiedler.knopf.seefahrt')}</small>
           </button>
         </div>
 
-        {tempo === 0 && !tafel && <div className={stil.angehalten}>{t('brosiedler.tempo.angehalten')}</div>}
-
         <Meldungen meldungen={meldungen} weg={meldungWeg} />
+
+        {kartenGeste && (
+          <div className={stil.geste} aria-hidden="true">
+            <span className={stil.gesteFinger} />
+            {t('brosiedler.geste.karte')}
+          </div>
+        )}
 
         {hinweis && (
           <Hinweis
             id={hinweis}
+            onZeigen={hinweisZeigen}
             onGesehen={() => onEinstellungen({ ...einstellungen, hinweiseGesehen: [...einstellungen.hinweiseGesehen, hinweis] })}
             onAlleAus={() => onEinstellungen({ ...einstellungen, hinweiseAus: true })}
           />
         )}
 
         <footer className={stil.unten}>
-          {bauhinweis && (
+          {werkzeug.art !== 'ansehen' && (
             <div className={stil.baumodus}>
-              <div className={stil.bauhinweis} data-ton={bauhinweis.ton}>
-                {bauhinweis.text}
-              </div>
+              {fehlt && (
+                <div className={stil.fehltKarte} role="status">
+                  <small>{t('brosiedler.bau.fehltTitel')}</small>
+                  {fehlt.taler && (
+                    <div className={stil.fehltZeile}>
+                      <Muenze groesse={22} />
+                      <b>
+                        {t('brosiedler.kopf.taler')} {taler(fehlt.taler.hat)}/{taler(fehlt.taler.soll)}
+                      </b>
+                    </div>
+                  )}
+                  {fehlt.stoffe.map((f) => (
+                    <div key={f.ware} className={stil.fehltZeile}>
+                      <WarenSymbol ware={f.ware} groesse={24} nackt />
+                      <b>
+                        {wareName(f.ware)} {f.hat}/{f.soll}
+                      </b>
+                      {/* Der Weg dorthin: der Betrieb, der es herstellt (wenn frei), oder der Händler. */}
+                      <Sprungknoepfe spruenge={behebe({ art: 'ware', id: f.ware, grund: 'nicht_hergestellt' }, sicht)} onSprung={springe} />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {bauhinweis && (
+                <div className={stil.bauhinweis} data-ton={bauhinweis.ton}>
+                  {bauhinweis.text}
+                </div>
+              )}
               {werkzeug.art === 'bauen' && geist && (
                 <div className={stil.geistknoepfe}>
-                  <button type="button" onClick={abbrechen} aria-label={t('brosiedler.bau.abbrechen')}>
-                    ✕
+                  <button type="button" onClick={abbrechen}>
+                    <AktionSymbol name="abbrechen" groesse={24} />
+                    <small>{t('brosiedler.bau.abbrechen')}</small>
                   </button>
-                  <button type="button" data-art="ja" disabled={!pruefung?.ok} onClick={() => setze(geist)} aria-label={t('brosiedler.bau.setzen')}>
-                    ✓
+                  <button type="button" data-art="ja" disabled={!pruefung?.ok} onClick={() => setze(geist)}>
+                    <AktionSymbol name="bauen" groesse={30} />
+                    <small>{t('brosiedler.bau.setzen')}</small>
                   </button>
-                  <button type="button" onClick={drehe} aria-label={t('brosiedler.bau.drehen')}>
-                    ⟳
+                  <button type="button" onClick={drehe}>
+                    <AktionSymbol name="drehen" groesse={24} />
+                    <small>{t('brosiedler.bau.drehen')}</small>
                   </button>
                 </div>
               )}
               {werkzeug.art === 'abriss' && abrissGebaeude && (
                 <div className={stil.geistknoepfe}>
-                  <button type="button" onClick={() => setAbrissZiel(null)} aria-label={t('brosiedler.bau.abbrechen')}>
-                    ✕
+                  <button type="button" onClick={() => setAbrissZiel(null)}>
+                    <AktionSymbol name="abbrechen" groesse={24} />
+                    <small>{t('brosiedler.bau.abbrechen')}</small>
                   </button>
                   <button
                     type="button"
-                    data-art="ja"
+                    data-art="gefahr"
                     onClick={() => {
                       if (fuehreAus({ art: 'abreissen', id: abrissGebaeude.id }).ok) setAbrissZiel(null);
                     }}
                     aria-label={`${t('brosiedler.tafel.abreissen')}: ${gebaeudeName(abrissGebaeude.art)}`}
                   >
-                    ⛏
+                    <AktionSymbol name="abriss" groesse={30} />
+                    <small>{t('brosiedler.tafel.abreissen')}</small>
                   </button>
                 </div>
               )}
-              {(werkzeug.art === 'strasse' || werkzeug.art === 'abriss' || werkzeug.art === 'aufforsten') && (
+              {zugArt && entwurfDa && zugPruefung && (
+                <div className={stil.entwurfKnoepfe}>
+                  <button type="button" className={stil.zweitknopf} onClick={verwerfen}>
+                    {t('brosiedler.bau.verwerfen')}
+                  </button>
+                  <button type="button" className={stil.hauptknopf} disabled={zugPruefung.felder.length === 0 || zugPruefung.grund !== null} onClick={bestaetigen}>
+                    <AktionSymbol name={werkzeug.art === 'strasse' ? 'strasse' : 'bauen'} groesse={24} />
+                    {tf(werkzeug.art === 'strasse' ? 'brosiedler.bau.strasseBauen' : 'brosiedler.bau.baeumeSetzen', { n: zugPruefung.felder.length, taler: zugPruefung.preis })}
+                  </button>
+                </div>
+              )}
+              {(werkzeug.art === 'strasse' || werkzeug.art === 'abriss' || werkzeug.art === 'aufforsten') && !entwurfDa && (
                 <button type="button" className={stil.zweitknopf} onClick={abbrechen}>
                   ✓ {t('brosiedler.bau.fertig')}
                 </button>
               )}
               {werkzeug.art === 'schiffsziel' && (
                 <button type="button" className={stil.zweitknopf} onClick={abbrechen}>
-                  ✕ {t('brosiedler.bau.abbrechen')}
+                  <AktionSymbol name="abbrechen" groesse={20} /> {t('brosiedler.bau.abbrechen')}
                 </button>
               )}
             </div>
           )}
-          <Bauleiste sicht={sicht} lager={lager} werkzeug={werkzeug} onWerkzeug={waehleWerkzeug} onOffen={setLeisteOffen} hervor={hervor} />
+          <Bauleiste sicht={sicht} lager={lager} werkzeug={werkzeug} onWerkzeug={waehleWerkzeug} onOffen={setLeisteOffen} hervor={hervor} oeffnen={oeffnen} />
         </footer>
       </div>
 
@@ -855,6 +1125,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
             setTafel(null);
             waehleWerkzeug({ art: 'aufforsten', foerster: gewaehlt.id });
           }}
+          onSprung={springe}
           onSchliessen={() => setTafel(null)}
         />
       )}
@@ -884,13 +1155,18 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       {tafel?.art === 'inseln' && (
         <InselListe
           sicht={sicht}
+          empfohlen={tafel.empfohlen ? empfohleneInsel(sicht) : null}
           onZeige={(i) => {
             setTafel(null);
             // Eigene (und fremde) Inseln: zum Kontor, dort ist die Stadt — die Inselmitte war beim Anspielen
-            // oft Wald, und der nächste Bau fand von dort keinen Platz im Einflussgebiet. Freie: Überblick.
+            // oft Wald, und der nächste Bau fand von dort keinen Platz im Einflussgebiet. Freie: Überblick,
+            // und gleich die Tafel der Insel mit „Kontor bauen“ — der nächste Schritt der Aufgabe.
             const kontor = sicht.gebaeude.find((g) => g.art === 'kontor' && g.insel === i.id);
             if (kontor) buehne.current?.fliegeZu(kontor.x + kontor.groesse / 2, kontor.y + kontor.groesse / 2, 36);
-            else buehne.current?.fliegeZu(i.mitteX + 0.5, i.mitteY + 0.5, 70);
+            else {
+              buehne.current?.fliegeZu(i.mitteX + 0.5, i.mitteY + 0.5, 70);
+              if (i.besitzer < 0) setTafel({ art: 'insel', id: i.id, feld: [Math.floor(i.mitteX), Math.floor(i.mitteY)] });
+            }
           }}
           onSchliessen={() => setTafel(null)}
         />
@@ -903,8 +1179,18 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
           onSchliessen={() => setTafel(null)}
         />
       )}
-      {tafel?.art === 'haendler' && <HaendlerTafel sicht={sicht} inselStart={aktiveInsel} onBefehl={fuehreAus} onMeldung={(text) => melde(text, 'gut', '⚖️')} onSchliessen={() => setTafel(null)} />}
+      {tafel?.art === 'haendler' && <HaendlerTafel sicht={sicht} inselStart={aktiveInsel} startWare={tafel.ware} onBefehl={fuehreAus} onMeldung={(text) => melde(text, 'gut', '⚖️')} onSchliessen={() => setTafel(null)} />}
       {tafel?.art === 'ziele' && <ZieleTafel sicht={sicht} onSchliessen={() => setTafel(null)} />}
+      {tafel?.art === 'engpass' && <EngpassTafel sicht={sicht} onSprung={springe} onLager={(ware) => setTafel({ art: 'lager', ware })} onSchliessen={() => setTafel(null)} />}
+      {tafel?.art === 'seefahrt' && (
+        <SeefahrtTafel
+          sicht={sicht}
+          onInseln={() => setTafel({ art: 'inseln' })}
+          onSchiffe={() => setTafel({ art: 'schiffe' })}
+          onHaendler={() => setTafel({ art: 'haendler' })}
+          onSchliessen={() => setTafel(null)}
+        />
+      )}
       {tafel?.art === 'einstellungen' && <EinstellungenBlatt einstellungen={einstellungen} onAendern={onEinstellungen} onSchliessen={() => setTafel({ art: 'pause' })} />}
       {tafel?.art === 'weg' && <WegBlatt weg={tafel.weg} abwesend={tafel.abwesend} sicht={sicht} onWeiter={() => setTafel(null)} />}
       {tafel?.art === 'pause' && (
@@ -942,12 +1228,12 @@ function Pausenmenue({
   onVerlassen: () => void;
 }): React.JSX.Element {
   return (
-    <Blatt titel={t('brosiedler.pause.titel')} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>⚓</span>} onSchliessen={onWeiter}>
+    <Blatt titel={t('brosiedler.pause.titel')} bild={<AktionSymbol name="menue" groesse={44} />} onSchliessen={onWeiter}>
       {/* Im Blatt selbst: Die Meldungsleiste liegt unter dem Blatt und wäre hier nicht sicher zu sehen. */}
       {speicherFehler && <p className={stil.warnung}>{t('brosiedler.speichern.fehler')}</p>}
       <div className={stil.liste}>
         <button type="button" className={stil.hauptknopf} onClick={onWeiter}>
-          ▶ {t('brosiedler.pause.weiter')}
+          <AktionSymbol name="tempo" groesse={22} /> {t('brosiedler.pause.weiter')}
         </button>
         <button type="button" className={stil.zweitknopf} onClick={onSpeichern}>
           💾 {t('brosiedler.pause.speichern')}

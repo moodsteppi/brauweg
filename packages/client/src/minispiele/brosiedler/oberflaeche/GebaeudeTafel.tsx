@@ -19,6 +19,7 @@ import {
   SCHIFFSARTEN,
   STUFEN,
   WERTE,
+  type Bedarf,
   type Befehl,
   type Dienst,
   type Ergebnis,
@@ -30,8 +31,10 @@ import {
 import { Abschnitt, Balken, Blatt } from './Blatt';
 import { fehlendeKosten } from './Bauleiste';
 import { bilanz, dauer, menge, prozent, taler } from './format';
-import { GebaeudeSymbol, Muenze, WarenSymbol } from './symbole';
+import { AktionSymbol, GebaeudeSymbol, Muenze, WarenSymbol } from './symbole';
 import { dienstName, gebaeudeName, schiffName, stufeName, wareName } from './texte';
+import { behebe, type Sprung } from './spruenge';
+import { Sprungknoepfe } from './Uebersicht';
 import stil from './oberflaeche.module.css';
 
 interface Props {
@@ -40,12 +43,12 @@ interface Props {
   onBefehl: (b: Befehl) => Ergebnis;
   /** Förster: Felder zum Bepflanzen auf der Karte wählen. */
   onAufforsten?: () => void;
+  /** Ein offenes Bedürfnis beheben: bauen, Straße, Händler. */
+  onSprung?: (s: Sprung) => void;
   onSchliessen: () => void;
 }
 
-const DIENSTZEICHEN: Record<Dienst, string> = { marktplatz: '🏪', kapelle: '⛪', wirtshaus: '🍻', badehaus: '♨️' };
-
-export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSchliessen }: Props): React.JSX.Element {
+export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSprung, onSchliessen }: Props): React.JSX.Element {
   const def = GEBAEUDE[g.art];
   const insel = sicht.inseln[g.insel];
   const lager: Lager | null = insel?.lager ?? null;
@@ -83,7 +86,7 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSchliessen }
           </button>
         )}
         <button type="button" className={stil.gefahrknopf} onClick={() => setAbrissFrage(true)}>
-          ⛏ {t('brosiedler.tafel.abreissen')}
+          <AktionSymbol name="abriss" groesse={22} /> {t('brosiedler.tafel.abreissen')}
         </button>
       </div>
     )
@@ -97,7 +100,7 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSchliessen }
           <Balken wert={g.beschuss} art="rot" />
         </div>
       )}
-      {eigen && g.haus && <HausTeil g={g} sicht={sicht} lager={lager} onBefehl={onBefehl} />}
+      {eigen && g.haus && <HausTeil g={g} sicht={sicht} lager={lager} onBefehl={onBefehl} onSprung={onSprung} />}
       {eigen && def.betrieb && <BetriebTeil g={g} lager={lager} />}
       {eigen && g.art === 'werft' && <WerftTeil g={g} sicht={sicht} lager={lager} onBefehl={onBefehl} />}
       {eigen && def.foerster && (
@@ -112,7 +115,7 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSchliessen }
         <div className={stil.kennzahlen}>
           {def.dienst && <span>📏 {tf('brosiedler.tafel.reichweite', { n: def.dienst.reichweite })}</span>}
           {def.einfluss && <span>🚩 {tf('brosiedler.tafel.einfluss', { n: def.einfluss })}</span>}
-          {def.lager && <span>📦 {tf('brosiedler.tafel.lagerplatz', { n: def.lager })}</span>}
+          {def.lager && <span><AktionSymbol name="lager" groesse={16} /> {tf('brosiedler.tafel.lagerplatz', { n: def.lager })}</span>}
         </div>
       )}
       {eigen && !g.haus && (
@@ -127,11 +130,17 @@ export function GebaeudeTafel({ g, sicht, onBefehl, onAufforsten, onSchliessen }
   );
 }
 
-function HausTeil({ g, sicht, lager, onBefehl }: { g: GebaeudeSicht; sicht: Sicht; lager: Lager | null; onBefehl: (b: Befehl) => Ergebnis }): React.JSX.Element {
+function HausTeil({ g, sicht, lager, onBefehl, onSprung }: { g: GebaeudeSicht; sicht: Sicht; lager: Lager | null; onBefehl: (b: Befehl) => Ergebnis; onSprung?: (s: Sprung) => void }): React.JSX.Element {
   const h = g.haus!;
   const idx = STUFEN.indexOf(h.stufe);
   const naechste = idx < STUFEN.length - 1 ? STUFEN[idx + 1] : null;
   const gesperrt = naechste ? sicht.eigen.aufstiegSperre[naechste] : false;
+  // Offene zuerst, und zwar als eigene Zeilen mit Grund; die erfüllten stehen klein darunter.
+  const offen = h.bedarf.map((b, i) => ({ b, i })).filter(({ b }) => !b.erfuellt);
+  const erfuellt = h.bedarf.filter((b) => b.erfuellt);
+  const engpass = h.engpass >= 0 ? h.bedarf[h.engpass] : null;
+  const name = (b: Bedarf) => (b.art === 'ware' ? wareName(b.id as Ware) : dienstName(b.id as Dienst));
+  const symbol = (b: Bedarf, n: number) => (b.art === 'ware' ? <WarenSymbol ware={b.id as Ware} groesse={n} /> : <GebaeudeSymbol art={b.id as Dienst} groesse={n} />);
   return (
     <>
       <div className={stil.hausKopf}>
@@ -143,21 +152,58 @@ function HausTeil({ g, sicht, lager, onBefehl }: { g: GebaeudeSicht; sicht: Sich
         </div>
         <div className={stil.zufrieden}>
           <small>
-            {t('brosiedler.tafel.zufriedenheit')} <b>{prozent(h.zufriedenheit)}</b>
+            {t('brosiedler.tafel.zufriedenheit')} <b>{prozent(h.zufriedenheit)}</b> <span aria-hidden="true">{h.zufriedenheitSteigt ? '▲' : '▼'}</span>
           </small>
           <Balken wert={h.zufriedenheit} art={h.zufriedenheit < 0.45 ? 'rot' : 'gruen'} />
         </div>
       </div>
+      {/* Woher der Wert kommt: Er steigt nur bei voller Versorgung, und an ihm hängt die Steuer. */}
+      <p className={stil.erklaerung} data-ton={h.zufriedenheitSteigt ? 'gut' : 'schlecht'}>
+        {h.zufriedenheitSteigt
+          ? tf('brosiedler.tafel.zufriedenSteigt', { steuer: prozent(h.steueranteil) })
+          : tf('brosiedler.tafel.zufriedenSinkt', { ist: prozent(h.versorgung), soll: prozent(WERTE.aufstieg.versorgungsschwelle), steuer: prozent(h.steueranteil) })}
+      </p>
+      {engpass && (
+        <div className={stil.engpassKarte} data-klein>
+          <small>{t('brosiedler.engpass.ausschlaggebend')}</small>
+          <div className={stil.engpassKopf}>
+            {symbol(engpass, 34)}
+            <div className={stil.listenText}>
+              <b>{name(engpass)}</b>
+              <small>{t(`brosiedler.bedarf.${engpass.grund}`)}</small>
+            </div>
+          </div>
+          {onSprung && <Sprungknoepfe spruenge={behebe(engpass, sicht)} onSprung={onSprung} />}
+        </div>
+      )}
       <Abschnitt titel={t('brosiedler.tafel.bedarf')}>
-        <ul className={stil.bedarf}>
-          {h.bedarf.map((b) => (
-            <li key={`${b.art}-${b.id}`} data-erfuellt={b.erfuellt || undefined}>
-              {b.art === 'ware' ? <WarenSymbol ware={b.id as Ware} groesse={30} /> : <span className={stil.symbol} style={{ '--bs-symbol': '30px' } as React.CSSProperties}>{DIENSTZEICHEN[b.id as Dienst]}</span>}
-              <span>{b.art === 'ware' ? wareName(b.id as Ware) : dienstName(b.id as Dienst)}</span>
-              <i aria-label={b.erfuellt ? t('brosiedler.tafel.versorgt') : t('brosiedler.tafel.fehlt')}>{b.erfuellt ? '✓' : '✗'}</i>
-            </li>
-          ))}
-        </ul>
+        {offen.length > 0 && (
+          <ul className={stil.bedarfOffen}>
+            {offen
+              .filter(({ i }) => i !== h.engpass)
+              .map(({ b }) => (
+                <li key={`${b.art}-${b.id}`}>
+                  {symbol(b, 30)}
+                  <span className={stil.listenText}>
+                    <b>{name(b)}</b>
+                    {b.grund && <small>{t(`brosiedler.bedarf.${b.grund}`)}</small>}
+                  </span>
+                  <i aria-label={t('brosiedler.tafel.fehlt')}>✗</i>
+                </li>
+              ))}
+          </ul>
+        )}
+        {erfuellt.length > 0 && (
+          <ul className={stil.bedarf}>
+            {erfuellt.map((b) => (
+              <li key={`${b.art}-${b.id}`} data-erfuellt>
+                {symbol(b, 26)}
+                <span>{name(b)}</span>
+                <i aria-label={t('brosiedler.tafel.versorgt')}>✓</i>
+              </li>
+            ))}
+          </ul>
+        )}
       </Abschnitt>
       {naechste ? (
         <Abschnitt titel={tf('brosiedler.tafel.aufstieg', { stufe: stufeName(naechste) })} zusatz={prozent(h.aufstieg)}>
@@ -254,7 +300,13 @@ function BetriebTeil({ g, lager }: { g: GebaeudeSicht; lager: Lager | null }): R
         </>
       )}
       <p className={g.angeschlossen ? stil.leise : stil.warnung}>
-        {g.angeschlossen ? `🛤️ ${tf('brosiedler.tafel.angeschlossen', { n: g.weglaenge })}` : `⚠️ ${t('brosiedler.tafel.nichtAngeschlossen')}`}
+        {g.angeschlossen ? (
+          <>
+            <AktionSymbol name="strasse" groesse={18} /> {tf('brosiedler.tafel.angeschlossen', { n: g.weglaenge })}
+          </>
+        ) : (
+          `⚠️ ${t('brosiedler.tafel.nichtAngeschlossen')}`
+        )}
       </p>
     </>
   );
@@ -281,9 +333,7 @@ function WerftTeil({ g, sicht, lager, onBefehl }: { g: GebaeudeSicht; sicht: Sic
           const fehlt = fehlendeKosten(d.kosten, sicht.eigen.taler, lager);
           return (
             <button key={a} type="button" className={stil.listenknopf} disabled={gesperrt} onClick={() => onBefehl({ art: 'schiffBauen', werft: g.id, schiff: a })}>
-              <span className={stil.symbol} style={{ '--bs-symbol': '34px' } as React.CSSProperties}>
-                {a === 'kriegsschiff' ? '⚔️' : '⛵'}
-              </span>
+              <AktionSymbol name={a === 'kriegsschiff' ? 'angriff' : 'schiffe'} groesse={34} />
               <span className={stil.listenText}>
                 <b>{schiffName(a)}</b>
                 {gesperrt ? (

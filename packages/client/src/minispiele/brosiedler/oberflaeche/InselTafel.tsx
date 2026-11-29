@@ -10,12 +10,14 @@
  * freiem Land gleich das Kontor an.
  */
 
+import { useEffect, useRef } from 'react';
+
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { FRUCHTBARKEITEN, type Fruchtbarkeit, type InselSicht, type Sicht, type Ware } from '../kern';
 import { Abschnitt, Blatt } from './Blatt';
 import { menge } from './format';
-import { WarenSymbol } from './symbole';
+import { AktionSymbol, WarenSymbol } from './symbole';
 import { fruchtName, klimaName } from './texte';
 import stil from './oberflaeche.module.css';
 
@@ -47,11 +49,11 @@ export function InselTafel({ insel, sicht, onKontor, onSchliessen }: { insel: In
   const frei = insel.besitzer < 0;
   const fuss = frei ? (
     <button type="button" className={stil.hauptknopf} style={{ width: '100%' }} onClick={onKontor}>
-      ⚓ {t('brosiedler.insel.kontorBauen')}
+      <AktionSymbol name="hafen" groesse={24} /> {t('brosiedler.insel.kontorBauen')}
     </button>
   ) : undefined;
   return (
-    <Blatt titel={insel.name} unterzeile={besitzerText(insel, sicht)} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>🏝️</span>} onSchliessen={onSchliessen} fuss={fuss} niedrig>
+    <Blatt titel={insel.name} unterzeile={besitzerText(insel, sicht)} bild={<AktionSymbol name="inseln" groesse={44} />} onSchliessen={onSchliessen} fuss={fuss} niedrig>
       <div className={stil.kennzahlen}>
         <span>🧭 {tf('brosiedler.lager.klima', { klima: klimaName(insel.klima) })}</span>
         <span>📐 {tf('brosiedler.insel.felder', { n: menge(insel.felder) })}</span>
@@ -65,29 +67,53 @@ export function InselTafel({ insel, sicht, onKontor, onSchliessen }: { insel: In
   );
 }
 
-export function InselListe({ sicht, onZeige, onSchliessen }: { sicht: Sicht; onZeige: (insel: InselSicht) => void; onSchliessen: () => void }): React.JSX.Element {
+/**
+ * `empfohlen` (seit 29.11.2026): Kommt man über die Aufgabe „zweite Insel“
+ * hierher, steht die passende freie Insel markiert da und ist in Sicht
+ * gerollt — mit dem, was dort wächst und daheim fehlt.
+ */
+export function InselListe({
+  sicht,
+  empfohlen,
+  onZeige,
+  onSchliessen,
+}: {
+  sicht: Sicht;
+  empfohlen?: { insel: number; fehlt: Fruchtbarkeit[] } | null;
+  onZeige: (insel: InselSicht) => void;
+  onSchliessen: () => void;
+}): React.JSX.Element {
   const heimat = sicht.inseln[sicht.eigen.heimat];
-  // Eigene zuerst, dann freie, dann fremde — je nach Entfernung zur Heimat.
-  const rang = (i: InselSicht) => (i.besitzer === sicht.ich ? 0 : i.besitzer < 0 ? 1 : 2);
+  // Eigene zuerst, dann freie, dann fremde — je nach Entfernung zur Heimat. Die empfohlene ganz nach oben unter die eigenen.
+  const rang = (i: InselSicht) => (i.besitzer === sicht.ich ? 0 : i.id === empfohlen?.insel ? 1 : i.besitzer < 0 ? 2 : 3);
   const weite = (i: InselSicht) => (heimat ? Math.hypot(i.mitteX - heimat.mitteX, i.mitteY - heimat.mitteY) : 0);
   const liste = [...sicht.inseln].sort((a, b) => rang(a) - rang(b) || weite(a) - weite(b));
+  const markiert = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    markiert.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, []);
   return (
-    <Blatt titel={t('brosiedler.insel.titel')} unterzeile={t('brosiedler.insel.unterzeile')} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>🗺️</span>} onSchliessen={onSchliessen}>
+    <Blatt titel={t('brosiedler.insel.titel')} unterzeile={t('brosiedler.insel.unterzeile')} bild={<AktionSymbol name="inseln" groesse={44} />} onSchliessen={onSchliessen}>
       <ul className={stil.inselListe}>
-        {liste.map((i) => (
-          <li key={i.id} data-eigen={i.besitzer === sicht.ich || undefined} data-frei={i.besitzer < 0 || undefined}>
-            <div className={stil.listenText}>
-              <b>{i.name}</b>
-              <small>
-                {besitzerText(i, sicht)} · {klimaName(i.klima)} · {tf('brosiedler.insel.felder', { n: menge(i.felder) })}
-              </small>
-              <Fruechte insel={i} />
-            </div>
-            <button type="button" className={stil.kleinknopf} onClick={() => onZeige(i)}>
-              🔭 {t('brosiedler.routen.zeigen')}
-            </button>
-          </li>
-        ))}
+        {liste.map((i) => {
+          const empf = i.id === empfohlen?.insel;
+          return (
+            <li key={i.id} ref={empf ? markiert : undefined} data-eigen={i.besitzer === sicht.ich || undefined} data-frei={i.besitzer < 0 || undefined} data-empfohlen={empf || undefined}>
+              <div className={stil.listenText}>
+                {empf && <span className={stil.empfohlen}>★ {t(empfohlen!.fehlt.length ? 'brosiedler.insel.empfohlenKurz' : 'brosiedler.insel.empfohlenNaechste')}</span>}
+                <b>{i.name}</b>
+                <small>
+                  {besitzerText(i, sicht)} · {klimaName(i.klima)} · {tf('brosiedler.insel.felder', { n: menge(i.felder) })}
+                </small>
+                <Fruechte insel={i} />
+                {empf && empfohlen!.fehlt.length > 0 && <small className={stil.empfohlenGrund}>{tf('brosiedler.insel.empfohlen', { liste: empfohlen!.fehlt.map(fruchtName).join(', ') })}</small>}
+              </div>
+              <button type="button" className={stil.kleinknopf} data-haupt={empf || undefined} onClick={() => onZeige(i)}>
+                <AktionSymbol name="zeigen" groesse={18} /> {t('brosiedler.routen.zeigen')}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </Blatt>
   );

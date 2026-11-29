@@ -11,6 +11,7 @@ import { tf } from '../../../i18n/einsetzen';
 import type { Sicht } from '../kern';
 import { Balken, Blatt } from './Blatt';
 import { dauer } from './format';
+import { AktionSymbol } from './symbole';
 import { zielName } from './texte';
 import stil from './oberflaeche.module.css';
 
@@ -20,7 +21,7 @@ export function ZieleTafel({ sicht, onSchliessen }: { sicht: Sicht; onSchliessen
   const erreicht = ziele.filter((z) => z.erreicht !== null).length;
   const naechstes = ziele.find((z) => z.erreicht === null);
   return (
-    <Blatt titel={t('brosiedler.ziele.titel')} unterzeile={tf('brosiedler.ziele.stand', { n: erreicht, m: ziele.length })} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>🏆</span>} onSchliessen={onSchliessen}>
+    <Blatt titel={t('brosiedler.ziele.titel')} unterzeile={tf('brosiedler.ziele.stand', { n: erreicht, m: ziele.length })} bild={<AktionSymbol name="ziele" groesse={44} />} onSchliessen={onSchliessen}>
       <Balken wert={ziele.length ? erreicht / ziele.length : 0} art="gruen" />
       {naechstes && (
         <div className={stil.naechstesZiel}>

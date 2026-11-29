@@ -20,6 +20,7 @@
 
 import type { Baustoff, Dienst, Fruchtbarkeit, GebaeudeId, Inselgroesse, Klima, Schiffsart, Stufe, Ware, ZielId } from './katalog';
 import {
+  DIENSTBIT,
   GEBAEUDE,
   SCHIFFE,
   STUFEN,
@@ -62,14 +63,50 @@ export interface InselSicht {
   bewohner: Record<Stufe, number>;
 }
 
+/**
+ * Warum ein Bedürfnis offen ist (seit 29.11.2026). Vorher sah man nur ✗ — und
+ * beim Anspielen stand ein Kaufmannshaus auf „Zufriedenheit 0 %“ mit lauter
+ * Haken daneben, ohne dass irgendwo stand, woran es hing.
+ *
+ * - `kein_markt`: Waren kommen nur über einen Marktplatz in Reichweite.
+ * - `nicht_hergestellt`: Lager leer, und auf der Insel stellt sie niemand her.
+ * - `lager_leer`: Es gibt einen Betrieb, aber er kommt nicht nach.
+ * - `nicht_gebaut` / `stillgelegt` / `keine_strasse` / `ausser_reichweite`:
+ *   Dienste — keiner auf der Insel, alle stillgelegt, keiner am Straßennetz,
+ *   oder der nächste steht zu weit weg.
+ */
+export type BedarfGrund = 'kein_markt' | 'nicht_hergestellt' | 'lager_leer' | 'nicht_gebaut' | 'stillgelegt' | 'keine_strasse' | 'ausser_reichweite';
+
+export interface Bedarf {
+  art: 'ware' | 'dienst';
+  id: Ware | Dienst;
+  erfuellt: boolean;
+  /** `null`, wenn erfüllt. */
+  grund: BedarfGrund | null;
+}
+
 export interface HausSicht {
   stufe: Stufe;
   bewohner: number;
   zufriedenheit: number;
   versorgung: number;
+  /**
+   * Steigt die Zufriedenheit gerade? Nur bei voller Versorgung (Schwelle
+   * `WERTE.aufstieg.versorgungsschwelle`), sonst sinkt sie — die Regel aus
+   * `versorge`, hier ausgesprochen, damit die Tafel sie nicht nachrechnet.
+   */
+  zufriedenheitSteigt: boolean;
+  /** Anteil der vollen Steuer, den das Haus gerade zahlt (Sockel + Zufriedenheit). */
+  steueranteil: number;
   /** 0–1 Richtung Aufstieg. */
   aufstieg: number;
-  bedarf: { art: 'ware' | 'dienst'; id: Ware | Dienst; erfuellt: boolean }[];
+  bedarf: Bedarf[];
+  /**
+   * Das offene Bedürfnis, an dem es hängt (Index in `bedarf`, sonst -1):
+   * unter den offenen das, das in den meisten eigenen Häusern fehlt — wer es
+   * behebt, hilft der ganzen Stadt.
+   */
+  engpass: number;
   wartetAufPlatz: boolean;
   /** Was der nächste Aufstieg kostet, `null` auf der höchsten Stufe. */
   aufstiegKosten: Partial<Record<Baustoff, number>> | null;
@@ -162,6 +199,12 @@ export interface Sicht {
     aufstiegSperre: Record<Stufe, boolean>;
     /** Die drei knappsten Endwaren (Vorrat in Minuten Verbrauch, aufsteigend). */
     knappsteWaren: { ware: Ware; minuten: number }[];
+    /**
+     * Der Engpass der Stadt: das offene Bedürfnis, das in den meisten eigenen
+     * Häusern fehlt, mit dem Grund aus dem ersten davon und seiner Insel.
+     * `null`, wenn alle Häuser versorgt sind.
+     */
+    engpass: { art: 'ware' | 'dienst'; id: Ware | Dienst; grund: BedarfGrund; haeuser: number; insel: number } | null;
     /** Stehende Aufträge an den fahrenden Händler. */
     handelsauftraege: Handelsauftrag[];
   };
@@ -244,13 +287,18 @@ export function sichtFuer(stand: Spielstand, spieler: number, seit?: Kartenstand
           insel.verbrauch[w] = (insel.verbrauch[w] ?? 0) + rate * st.bewohner;
         }
         const idx = STUFEN.indexOf(g.haus.stufe);
+        const steuerGrund = WERTE.zufriedenheit.steuerGrund;
         haus = {
           stufe: g.haus.stufe,
           bewohner: st.bewohner,
           zufriedenheit: g.haus.zufriedenheit,
           versorgung: g.haus.versorgung,
+          zufriedenheitSteigt: g.haus.versorgung >= WERTE.aufstieg.versorgungsschwelle,
+          steueranteil: steuerGrund + (1 - steuerGrund) * g.haus.zufriedenheit,
           aufstieg: idx < 3 ? g.haus.zaehler / WERTE.aufstieg.dauer : 0,
-          bedarf: BEDUERFNISSE[g.haus.stufe].map((b, i) => ({ art: b.art, id: b.id, erfuellt: (g.haus!.mangel & (1 << i)) === 0 })),
+          // Der Grund kommt erst unten dazu: Er braucht die Produktion der ganzen Insel.
+          bedarf: BEDUERFNISSE[g.haus.stufe].map((b, i) => ({ art: b.art, id: b.id, erfuellt: (g.haus!.mangel & (1 << i)) === 0, grund: null })),
+          engpass: -1,
           wartetAufPlatz: g.haus.wartetAufPlatz,
           aufstiegKosten: idx < 3 ? { ...STUFENWERTE[STUFEN[idx + 1]].aufstieg } : null,
           aufstiegTaler: idx < 3 ? STUFENWERTE[STUFEN[idx + 1]].aufstiegTaler : 0,
@@ -284,6 +332,8 @@ export function sichtFuer(stand: Spielstand, spieler: number, seit?: Kartenstand
       haus,
     });
   }
+
+  const engpass = bedarfsGruende(stand, spieler, gebaeude, inseln);
 
   const schiffe: SchiffSicht[] = stand.schiffe.map((s) => ({
     id: s.id,
@@ -368,6 +418,7 @@ export function sichtFuer(stand: Spielstand, spieler: number, seit?: Kartenstand
       ),
       aufstiegSperre: sperre,
       knappsteWaren: knapp.slice(0, 3),
+      engpass,
       handelsauftraege: (ich?.handelsauftraege ?? []).map((a) => ({ ...a })),
     },
     ziele: ZIELE.map((z) => ({ id: z.id, name: z.name, erreicht: ich?.ziele[z.id] ?? null })),
@@ -383,4 +434,67 @@ export function sichtFuer(stand: Spielstand, spieler: number, seit?: Kartenstand
     })),
     haendlerZiel: stand.schiffe.find((x) => x.art === 'haendlerschiff')?.merker ?? -1,
   };
+}
+
+/**
+ * Trägt in jedes offene Bedürfnis der eigenen Häuser den Grund ein, wählt je
+ * Haus den Engpass und gibt den Engpass der ganzen Stadt zurück. Gerechnet
+ * mit denselben abgeleiteten Daten wie `versorge` (Dienst-Bits, Anschluss),
+ * damit „außer Reichweite“ genau dann dasteht, wenn der Kern das Haus nicht
+ * bedient.
+ */
+function bedarfsGruende(stand: Spielstand, spieler: number, gebaeude: GebaeudeSicht[], inseln: InselSicht[]): Sicht['eigen']['engpass'] {
+  const a = stand.abgeleitet;
+  // Dienstgebäude je Insel und Dienst: gibt es eines, ist eines nicht stillgelegt, hängt eines am Netz?
+  const dienstLage = new Map<string, { da: boolean; laeuft: boolean; amNetz: boolean }>();
+  for (const g of stand.gebaeude) {
+    const d = GEBAEUDE[g.art].dienst;
+    if (!d || g.besitzer !== spieler) continue;
+    const k = `${g.insel}:${d.dienst}`;
+    const l = dienstLage.get(k) ?? { da: false, laeuft: false, amNetz: false };
+    l.da = true;
+    if (!g.stillgelegt) {
+      l.laeuft = true;
+      if ((a.anschluss.get(g.id) ?? -1) >= 0) l.amNetz = true;
+    }
+    dienstLage.set(k, l);
+  }
+  const haeuser = gebaeude.filter((g) => g.haus && g.besitzer === spieler);
+  const zaehler = new Map<string, number>();
+  for (const g of haeuser) {
+    const dienste = a.dienste.get(g.id) ?? 0;
+    const insel = inseln[g.insel];
+    for (const b of g.haus!.bedarf) {
+      if (b.erfuellt) continue;
+      if (b.art === 'ware') {
+        if ((dienste & DIENSTBIT.marktplatz) === 0) b.grund = 'kein_markt';
+        else b.grund = (insel.produktion[b.id as Ware] ?? 0) > 0 ? 'lager_leer' : 'nicht_hergestellt';
+      } else {
+        const l = dienstLage.get(`${g.insel}:${b.id}`);
+        b.grund = !l ? 'nicht_gebaut' : !l.laeuft ? 'stillgelegt' : !l.amNetz ? 'keine_strasse' : 'ausser_reichweite';
+      }
+      const k = `${b.art}:${b.id}`;
+      zaehler.set(k, (zaehler.get(k) ?? 0) + 1);
+    }
+  }
+  let stadt: Sicht['eigen']['engpass'] = null;
+  for (const g of haeuser) {
+    const h = g.haus!;
+    let best = -1;
+    let bestZahl = 0;
+    h.bedarf.forEach((b, i) => {
+      if (b.erfuellt) return;
+      const n = zaehler.get(`${b.art}:${b.id}`) ?? 0;
+      if (n > bestZahl) {
+        best = i;
+        bestZahl = n;
+      }
+    });
+    h.engpass = best;
+    if (best >= 0 && (!stadt || bestZahl > stadt.haeuser)) {
+      const b = h.bedarf[best];
+      stadt = { art: b.art, id: b.id, grund: b.grund!, haeuser: bestZahl, insel: g.insel };
+    }
+  }
+  return stadt;
 }

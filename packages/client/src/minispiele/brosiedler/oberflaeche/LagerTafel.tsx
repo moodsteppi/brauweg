@@ -16,7 +16,7 @@ import { tf } from '../../../i18n/einsetzen';
 import { BAUSTOFFE, ENDWAREN, WAREN, type InselSicht, type Sicht, type Ware } from '../kern';
 import { Abschnitt, Blatt } from './Blatt';
 import { bilanz, menge } from './format';
-import { WarenSymbol } from './symbole';
+import { AktionSymbol, WarenSymbol } from './symbole';
 import { fruchtName, klimaName, wareName } from './texte';
 import stil from './oberflaeche.module.css';
 
@@ -44,7 +44,7 @@ export function LagerTafel({ sicht, inselStart, ware, onSchliessen }: Props): Re
   }, [ware]);
 
   return (
-    <Blatt titel={t('brosiedler.lager.titel')} unterzeile={insel ? tf('brosiedler.lager.platz', { n: menge(insel.lagerMax) }) : undefined} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>📦</span>} onSchliessen={onSchliessen}>
+    <Blatt titel={t('brosiedler.lager.titel')} unterzeile={insel ? tf('brosiedler.lager.platz', { n: menge(insel.lagerMax) }) : undefined} bild={<AktionSymbol name="lager" groesse={44} />} onSchliessen={onSchliessen}>
       {!insel ? (
         <p className={stil.leise}>{t('brosiedler.lager.leer')}</p>
       ) : (

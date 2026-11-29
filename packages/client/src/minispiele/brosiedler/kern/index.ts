@@ -106,7 +106,7 @@ export { befehl } from './befehle';
 export { takt, nachrechnen } from './zeit';
 export type { Nachrechnung } from './zeit';
 export { sichtFuer } from './sicht';
-export type { Kartenstand, Sicht, InselSicht, GebaeudeSicht, HausSicht, SchiffSicht, SpielerSicht } from './sicht';
+export type { Bedarf, BedarfGrund, Kartenstand, Sicht, InselSicht, GebaeudeSicht, HausSicht, SchiffSicht, SpielerSicht } from './sicht';
 export { speichern, laden } from './speicher';
 export { pruefeBauen, pruefeStrasse } from './bauen';
 export type { Strassenprüfung } from './bauen';

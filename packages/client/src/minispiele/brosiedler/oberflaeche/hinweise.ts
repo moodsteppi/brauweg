@@ -19,7 +19,7 @@
  * Reine Rechnung ohne React, damit sie sich prüfen lässt.
  */
 
-import { STUFEN, type GebaeudeId, type Gruppe, type Sicht } from '../kern';
+import { FRUCHTBARKEITEN, STUFEN, type Fruchtbarkeit, type GebaeudeId, type Gruppe, type Sicht } from '../kern';
 
 export type HinweisId =
   | 'willkommen'
@@ -153,11 +153,43 @@ export function hinweisZiel(id: HinweisId, s: Teilsicht): HinweisZiel | null {
       return glied('weizenfeld', 'muehle', 'baeckerei');
     case 'kleidung':
       return glied('schaffarm', 'weberei');
-    case 'insel':
-      return { reiter: 'oeffentlich', gebaeude: 'kontor' };
     case 'strasse':
       return { reiter: 'strasse' };
     default:
       return null;
   }
+}
+
+/**
+ * Hinweise, die nicht in die Bauleiste zeigen, sondern auf eine Tafel: Die
+ * zweite Insel sucht man in der Inselliste, die Route legt man unter
+ * „Schiffe“ an. Vorher stand das nur im Text, und man musste die Tafel
+ * selbst finden (Prüfer, 29.11.2026).
+ */
+export function hinweisSprung(id: HinweisId): 'inseln' | 'schiffe' | null {
+  return id === 'insel' ? 'inseln' : id === 'route' ? 'schiffe' : null;
+}
+
+type Inselteil = Pick<Sicht['inseln'][number], 'id' | 'besitzer' | 'fruchtbarkeiten' | 'mitteX' | 'mitteY'>;
+
+/**
+ * Die freie Insel, die der Hinweis „zweite Insel“ empfiehlt: die nächste zur
+ * Heimat, auf der etwas wächst, das auf keiner eigenen Insel wächst — Hopfen
+ * und Wein zuerst, die brauchen die Kaufleute. Gibt es so eine nicht, die
+ * nächste freie überhaupt. `fehlt` sind die Früchte, derentwegen sie es ist.
+ */
+export function empfohleneInsel(s: { ich: number; eigen: Pick<Sicht['eigen'], 'heimat'>; inseln: Inselteil[] }): { insel: number; fehlt: Fruchtbarkeit[] } | null {
+  const eigene = s.inseln.filter((i) => i.besitzer === s.ich);
+  const hat = new Set(eigene.flatMap((i) => i.fruchtbarkeiten));
+  const heimat = s.inseln[s.eigen.heimat] ?? eigene[0];
+  const weite = (i: Inselteil) => (heimat ? Math.hypot(i.mitteX - heimat.mitteX, i.mitteY - heimat.mitteY) : 0);
+  const freie = s.inseln.filter((i) => i.besitzer < 0).sort((a, b) => weite(a) - weite(b));
+  if (!freie.length) return null;
+  const vorrang: Fruchtbarkeit[] = ['hopfen', 'wein', ...FRUCHTBARKEITEN.filter((f) => f !== 'hopfen' && f !== 'wein')];
+  for (const f of vorrang) {
+    if (hat.has(f)) continue;
+    const i = freie.find((x) => x.fruchtbarkeiten.includes(f));
+    if (i) return { insel: i.id, fehlt: i.fruchtbarkeiten.filter((x) => !hat.has(x)) };
+  }
+  return { insel: freie[0].id, fehlt: [] };
 }

@@ -22,6 +22,7 @@ import {
   ZIELE,
   neuesSpiel,
   sichtFuer,
+  type BedarfGrund,
 } from '../kern';
 import { HINWEISE, aktuellerHinweis, erledigteHinweise, hatUnverbundenes, hinweisZiel } from './hinweise';
 import { TON } from './texte';
@@ -43,6 +44,8 @@ const schluessel = [
   ...HINWEISE.flatMap((h) => [`brosiedler.hinweis.${h}.titel`, `brosiedler.hinweis.${h}.text`]),
   ...['arbeitet', 'wartet', 'still'].map((z) => `brosiedler.tafel.${z}`),
   ...['liegt', 'faehrt', 'laedt'].map((z) => `brosiedler.routen.${z}`),
+  // Gründe offener Bedürfnisse (BedarfGrund im Kern, sicht.ts) — die Haustafel setzt sie zusammen.
+  ...(['kein_markt', 'nicht_hergestellt', 'lager_leer', 'nicht_gebaut', 'stillgelegt', 'keine_strasse', 'ausser_reichweite'] satisfies BedarfGrund[]).map((g) => `brosiedler.bedarf.${g}`),
 ];
 
 describe('Brosiedler-Texte', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GEBAEUDE, GRUENDE, STUFEN, WAREN, ZIELE } from './katalog';
 import { befehl, neuesSpiel, sichtFuer, takt } from './index';
+import { baueMitStrasse } from './testhilfe';
 
 describe('sichtFuer', () => {
   it('teilt die Karte, statt sie zu kopieren, und liefert Änderungen als Liste', () => {
@@ -53,5 +54,46 @@ describe('sichtFuer', () => {
     const r = befehl(s, 0, { art: 'bauen', gebaeude: 'huette', x: 0, y: 0 });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(GRUENDE[r.grund]).toBeTruthy();
+  });
+
+  it('nennt je offenem Bedürfnis den Grund, den Engpass des Hauses und der Stadt', () => {
+    const s = neuesSpiel({ saat: 4, bots: 0 });
+    const heimat = s.spieler[0].heimat;
+    const huette = baueMitStrasse(s, 0, 'huette');
+    s.inseln[heimat].lager.fisch = 0;
+    takt(s, 1);
+    let h = sichtFuer(s, 0).gebaeude.find((g) => g.id === huette)!.haus!;
+    // Ohne Markt kommt keine Ware an, und einen Marktplatz gibt es noch nicht.
+    expect(h.bedarf.find((b) => b.id === 'fisch')).toMatchObject({ erfuellt: false, grund: 'kein_markt' });
+    expect(h.bedarf.find((b) => b.id === 'marktplatz')).toMatchObject({ erfuellt: false, grund: 'nicht_gebaut' });
+    for (const b of h.bedarf) expect(b.erfuellt ? b.grund === null : b.grund !== null).toBe(true);
+    expect(h.engpass).toBeGreaterThanOrEqual(0);
+    expect(h.bedarf[h.engpass].erfuellt).toBe(false);
+    expect(h.zufriedenheitSteigt).toBe(false);
+    expect(h.steueranteil).toBeGreaterThanOrEqual(0.4);
+    const v = sichtFuer(s, 0);
+    expect(v.eigen.engpass).toMatchObject({ haeuser: 1, insel: heimat });
+
+    const markt = baueMitStrasse(s, 0, 'marktplatz');
+    s.inseln[heimat].lager.fisch = 0;
+    takt(s, 1);
+    h = sichtFuer(s, 0).gebaeude.find((g) => g.id === huette)!.haus!;
+    const marktBedarf = h.bedarf.find((b) => b.id === 'marktplatz')!;
+    if (marktBedarf.erfuellt) {
+      // Markt in Reichweite: Fisch fehlt jetzt, weil ihn niemand fängt — nicht mehr wegen des Markts.
+      expect(h.bedarf.find((b) => b.id === 'fisch')).toMatchObject({ erfuellt: false, grund: 'nicht_hergestellt' });
+    } else {
+      expect(marktBedarf.grund).toBe('ausser_reichweite');
+    }
+    // Stillgelegt dient der Markt niemandem mehr, und das steht dann auch da.
+    expect(befehl(s, 0, { art: 'stilllegen', id: markt, still: true }).ok).toBe(true);
+    takt(s, 1);
+    h = sichtFuer(s, 0).gebaeude.find((g) => g.id === huette)!.haus!;
+    expect(h.bedarf.find((b) => b.id === 'marktplatz')).toMatchObject({ erfuellt: false, grund: 'stillgelegt' });
+  });
+
+  it('meldet keinen Engpass, solange niemand wohnt', () => {
+    const s = neuesSpiel({ saat: 4, bots: 0 });
+    expect(sichtFuer(s, 0).eigen.engpass).toBeNull();
   });
 });

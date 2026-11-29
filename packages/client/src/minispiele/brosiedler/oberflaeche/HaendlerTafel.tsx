@@ -12,6 +12,13 @@
  *   bedeuten würden. Die gehandelte Menge kommt aus dem Ergebnis des Kerns
  *   (`id`), der selbst an Kasse, Lagerplatz und Vorrat kappt.
  *
+ * Seit dem 29.11.2026 ist jede Ware EINE ruhige Zeile mit einem Satz („Kaufen,
+ * bis 20 im Lager sind · 13 Taler/Stück“); Schalter und Mengen klappen erst
+ * nach dem Antippen auf. Vorher standen 25 Zeilen mit je zwei Schaltern,
+ * Preisen und Reglern untereinander (Prüfer, Mangel 7), und der feste Fuß
+ * verdeckte die letzte. „Übernehmen“ steht deshalb jetzt im Fuß des Blatts,
+ * nicht klebend im rollenden Inhalt.
+ *
  * Die Aufträge werden als Kopie bearbeitet und erst mit „Übernehmen“
  * geschickt — sonst ginge bei jedem Tipp auf „+“ ein Befehl hinaus. Die Kopie
  * hält die Tafel selbst, nicht der Reiter: Der Reiter wird beim Wechsel zu
@@ -19,20 +26,22 @@
  * weg.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { BAUSTOFFE, ENDWAREN, WAREN, type Befehl, type Ergebnis, type Sicht, type Ware } from '../kern';
 import { Blatt } from './Blatt';
 import { menge, taler } from './format';
-import { Muenze, WarenSymbol } from './symbole';
+import { AktionSymbol, Muenze, WarenSymbol } from './symbole';
 import { wareName } from './texte';
 import stil from './oberflaeche.module.css';
 
 interface Props {
   sicht: Sicht;
   inselStart: number;
+  /** Kommt man von einem Engpass („Händler“), ist diese Ware gleich aufgeklappt. */
+  startWare?: Ware;
   onBefehl: (b: Befehl) => Ergebnis;
   onMeldung: (text: string) => void;
   onSchliessen: () => void;
@@ -51,7 +60,7 @@ const REIHENFOLGE: Ware[] = [
   ...WAREN.filter((w) => !ENDWAREN.includes(w) && !(BAUSTOFFE as readonly Ware[]).includes(w)),
 ];
 
-export function HaendlerTafel({ sicht, inselStart, onBefehl, onMeldung, onSchliessen }: Props): React.JSX.Element {
+export function HaendlerTafel({ sicht, inselStart, startWare, onBefehl, onMeldung, onSchliessen }: Props): React.JSX.Element {
   const eigene = sicht.inseln.filter((i) => i.besitzer === sicht.ich && i.lager);
   const [inselId, setInselId] = useState(eigene.some((i) => i.id === inselStart) ? inselStart : (eigene[0]?.id ?? -1));
   const [reiter, setReiter] = useState<'auftraege' | 'sofort'>('auftraege');
@@ -59,13 +68,33 @@ export function HaendlerTafel({ sicht, inselStart, onBefehl, onMeldung, onSchlie
   const insel = eigene.find((i) => i.id === inselId) ?? eigene[0];
   const ziel = sicht.gebaeude.find((g) => g.id === sicht.haendlerZiel);
   const zielInsel = ziel ? sicht.inseln[ziel.insel]?.name : undefined;
+  const geaendert = JSON.stringify(entwurf) !== JSON.stringify(sicht.eigen.handelsauftraege);
 
   return (
     <Blatt
       titel={t('brosiedler.haendler.titel')}
       unterzeile={zielInsel ? tf('brosiedler.haendler.unterwegs', { insel: zielInsel }) : t('brosiedler.haendler.text')}
-      bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>⚖️</span>}
+      bild={<AktionSymbol name="haendler" groesse={44} />}
       onSchliessen={onSchliessen}
+      fuss={
+        reiter === 'auftraege' ? (
+          <button
+            type="button"
+            className={stil.hauptknopf}
+            style={{ width: '100%' }}
+            disabled={!geaendert}
+            onClick={() => {
+              const gesendet = entwurf.map((a) => ({ ...a }));
+              if (!onBefehl({ art: 'handelsauftraege', auftraege: gesendet }).ok) return;
+              // Der Entwurf ist jetzt die bestätigte Liste: „Übernehmen“ wird wieder grau, bis man etwas ändert.
+              setEntwurf(gesendet);
+              onMeldung(t('brosiedler.haendler.auftraegeGespeichert'));
+            }}
+          >
+            ✓ {t('brosiedler.haendler.uebernehmen')}
+          </button>
+        ) : undefined
+      }
     >
       <div className={stil.chips} role="tablist">
         <button type="button" role="tab" aria-selected={reiter === 'auftraege'} className={stil.chip} data-an={reiter === 'auftraege' || undefined} onClick={() => setReiter('auftraege')}>
@@ -76,7 +105,7 @@ export function HaendlerTafel({ sicht, inselStart, onBefehl, onMeldung, onSchlie
         </button>
       </div>
       {reiter === 'auftraege' ? (
-        <Auftraege sicht={sicht} liste={entwurf} setListe={setEntwurf} onBefehl={onBefehl} onMeldung={onMeldung} />
+        <Auftraege sicht={sicht} liste={entwurf} setListe={setEntwurf} startWare={startWare} />
       ) : (
         <>
           {eigene.length > 1 && (
@@ -145,17 +174,19 @@ function Auftraege({
   sicht,
   liste,
   setListe,
-  onBefehl,
-  onMeldung,
+  startWare,
 }: {
   sicht: Sicht;
   liste: Auftrag[];
   setListe: React.Dispatch<React.SetStateAction<Auftrag[]>>;
-  onBefehl: (b: Befehl) => Ergebnis;
-  onMeldung: (text: string) => void;
+  startWare?: Ware;
 }): React.JSX.Element {
   const preise = new Map(sicht.haendler.map((h) => [h.ware, h]));
-  const geaendert = JSON.stringify(liste) !== JSON.stringify(sicht.eigen.handelsauftraege);
+  const [offen, setOffen] = useState<Ware | null>(startWare ?? null);
+  const zeile = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    zeile.current?.scrollIntoView({ block: 'center' });
+  }, []);
 
   const finde = (w: Ware, r: Auftrag['richtung']) => liste.find((a) => a.ware === w && a.richtung === r);
   // Der Händler legt an jedem eigenen Kontor an; die Zahl ist der Vorrat aller eigenen Inseln.
@@ -173,51 +204,34 @@ function Auftraege({
           const p = preise.get(w);
           const kauf = finde(w, 'kaufen');
           const verkauf = finde(w, 'verkaufen');
+          const auf = offen === w;
           return (
-            <li key={w} data-aktiv={kauf || verkauf ? '' : undefined}>
-              <WarenSymbol ware={w} groesse={30} />
-              <span className={stil.lagerName}>
-                <b>{wareName(w)}</b>
-                {/* Der Vorrat daneben: Ohne ihn setzte man „kaufen bis“ blind. */}
-                <small className={stil.leise}>📦 {menge(vorrat(w))}</small>
-              </span>
-              <Regel
-                art="kaufen"
-                an={!!kauf}
-                grenze={kauf?.grenze}
-                preis={p?.kauf}
-                onSchalten={() => schalte(w, 'kaufen')}
-                onStellen={(d) => stelle(w, 'kaufen', d)}
-              />
-              <Regel
-                art="verkaufen"
-                an={!!verkauf}
-                grenze={verkauf?.grenze}
-                preis={p?.verkauf}
-                onSchalten={() => schalte(w, 'verkaufen')}
-                onStellen={(d) => stelle(w, 'verkaufen', d)}
-              />
+            <li key={w} ref={w === startWare ? zeile : undefined} data-aktiv={kauf || verkauf ? '' : undefined} data-offen={auf || undefined}>
+              <button type="button" className={stil.auftragKopf} aria-expanded={auf} onClick={() => setOffen(auf ? null : w)}>
+                <WarenSymbol ware={w} groesse={32} />
+                <span className={stil.listenText}>
+                  <b>
+                    {wareName(w)} <small className={stil.auftragVorrat}>· {tf('brosiedler.haendler.imLager', { n: menge(vorrat(w)) })}</small>
+                  </b>
+                  {/* Der Auftrag als ein Satz: Was der Händler tut, bis wann und zu welchem Preis. */}
+                  {kauf && <small className={stil.auftragSatz} data-art="kaufen">✓ {tf('brosiedler.haendler.kaufZeile', { n: kauf.grenze, preis: p?.kauf ?? '–' })}</small>}
+                  {verkauf && <small className={stil.auftragSatz} data-art="verkaufen">✓ {tf('brosiedler.haendler.verkaufZeile', { n: verkauf.grenze, preis: p?.verkauf ?? '–' })}</small>}
+                  {!kauf && !verkauf && <small>{t('brosiedler.haendler.keinAuftrag')}</small>}
+                </span>
+                <span className={stil.pfeil} aria-hidden="true">
+                  {auf ? '▴' : '▾'}
+                </span>
+              </button>
+              {auf && (
+                <div className={stil.auftragRegeln}>
+                  <Regel art="kaufen" an={!!kauf} grenze={kauf?.grenze} preis={p?.kauf} onSchalten={() => schalte(w, 'kaufen')} onStellen={(d) => stelle(w, 'kaufen', d)} />
+                  <Regel art="verkaufen" an={!!verkauf} grenze={verkauf?.grenze} preis={p?.verkauf} onSchalten={() => schalte(w, 'verkaufen')} onStellen={(d) => stelle(w, 'verkaufen', d)} />
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
-      <div className={stil.auftragFuss}>
-        <button
-          type="button"
-          className={stil.hauptknopf}
-          style={{ width: '100%' }}
-          disabled={!geaendert}
-          onClick={() => {
-            const gesendet = liste.map((a) => ({ ...a }));
-            if (!onBefehl({ art: 'handelsauftraege', auftraege: gesendet }).ok) return;
-            // Der Entwurf ist jetzt die bestätigte Liste: „Übernehmen“ wird wieder grau, bis man etwas ändert.
-            setListe(gesendet);
-            onMeldung(t('brosiedler.haendler.auftraegeGespeichert'));
-          }}
-        >
-          ✓ {t('brosiedler.haendler.uebernehmen')}
-        </button>
-      </div>
     </>
   );
 }
@@ -225,14 +239,17 @@ function Auftraege({
 function Regel({ art, an, grenze, preis, onSchalten, onStellen }: { art: 'kaufen' | 'verkaufen'; an: boolean; grenze?: number; preis?: number; onSchalten: () => void; onStellen: (d: number) => void }): React.JSX.Element {
   return (
     <div className={stil.regel} data-art={art} data-an={an || undefined}>
-      <button type="button" className={stil.regelSchalter} onClick={onSchalten} aria-pressed={an}>
-        {art === 'kaufen' ? t('brosiedler.haendler.kaufenBis') : t('brosiedler.haendler.verkaufenUeber')}
-        {preis !== undefined && (
-          <small>
-            <Muenze groesse={10} /> {preis}
-          </small>
-        )}
-      </button>
+      <label className={stil.schalter}>
+        <input type="checkbox" checked={an} onChange={onSchalten} />
+        <span>
+          {art === 'kaufen' ? t('brosiedler.haendler.kaufenBisLang') : t('brosiedler.haendler.verkaufenUeberLang')}
+          {preis !== undefined && (
+            <small className={stil.regelPreis}>
+              <Muenze groesse={11} /> {tf('brosiedler.haendler.preisJe', { n: preis })}
+            </small>
+          )}
+        </span>
+      </label>
       {an && grenze !== undefined && (
         <span className={stil.regelZahl}>
           <button type="button" onClick={() => onStellen(-GRENZE_SCHRITT)} aria-label="−">

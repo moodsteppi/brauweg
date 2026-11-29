@@ -91,9 +91,11 @@ export function Bildchen({ quellen, zeichen, name, groesse = 28, nackt }: Bildch
     <span
       className={nackt ? stil.symbolNackt : stil.symbol}
       style={{ '--bs-symbol': `${groesse}px` } as React.CSSProperties}
-      role="img"
-      aria-label={name}
-      title={name}
+      // Ohne Namen ist das Symbol Schmuck in einem beschrifteten Knopf: dann für Vorleser unsichtbar.
+      role={name ? 'img' : undefined}
+      aria-label={name || undefined}
+      aria-hidden={name ? undefined : true}
+      title={name || undefined}
     >
       {bild ? <img src={bild} alt="" draggable={false} /> : <span aria-hidden="true">{zeichen}</span>}
     </span>
@@ -191,6 +193,70 @@ export function GebaeudeSymbol({ art, groesse }: { art: GebaeudeId; groesse?: nu
 
 export function StufenSymbol({ stufe, groesse = 20 }: { stufe: Stufe; groesse?: number }): React.JSX.Element {
   return <Bildchen quellen={[`/brosiedler/ui/stufe-${stufe}.webp`]} zeichen={STUFENZEICHEN[stufe]} name={stufeName(stufe)} groesse={groesse} nackt />;
+}
+
+/**
+ * Die Seiten- und Aktionssymbole (seit 29.11.2026): EIN gemaltes Set im Stil
+ * der Waren- und Gebäudesymbole, `public/brosiedler/ui/aktion-<name>.webp`.
+ * Vorher standen hier Emoji aus vier Familien nebeneinander — der Prüfer
+ * nannte genau das den „günstigen Eindruck“. Das Zeichen bleibt nur Rückfall,
+ * bis das Bild dekodiert hat.
+ */
+export type Aktion =
+  | 'ziele'
+  | 'lager'
+  | 'seefahrt'
+  | 'inseln'
+  | 'schiffe'
+  | 'haendler'
+  | 'menue'
+  | 'wohnen'
+  | 'rohstoff'
+  | 'werkstatt'
+  | 'oeffentlich'
+  | 'hafen'
+  | 'strasse'
+  | 'abriss'
+  | 'pause'
+  | 'tempo'
+  | 'schnell'
+  | 'bauen'
+  | 'drehen'
+  | 'abbrechen'
+  | 'aufgabe'
+  | 'zeigen'
+  | 'fahren'
+  | 'angriff';
+
+const AKTIONSZEICHEN: Record<Aktion, string> = {
+  ziele: '🏆',
+  lager: '📦',
+  seefahrt: '☸',
+  inseln: '🗺️',
+  schiffe: '⛵',
+  haendler: '⚖️',
+  menue: '⚙',
+  wohnen: '🏠',
+  rohstoff: '🌾',
+  werkstatt: '⚒️',
+  oeffentlich: '⛪',
+  hafen: '⚓',
+  strasse: '🛤️',
+  abriss: '⛏️',
+  pause: '❚❚',
+  tempo: '▶',
+  schnell: '⏩',
+  bauen: '🔨',
+  drehen: '⟳',
+  abbrechen: '✕',
+  aufgabe: '📜',
+  zeigen: '🔭',
+  fahren: '🧭',
+  angriff: '⚔️',
+};
+
+export function AktionSymbol({ name, groesse = 24, titel }: { name: Aktion; groesse?: number; titel?: string }): React.JSX.Element {
+  return <Bildchen quellen={[`/brosiedler/ui/aktion-${name}.webp`]} zeichen={AKTIONSZEICHEN[name]} name={titel ?? ''} groesse={groesse} nackt />;
 }
 
 /** Die Talermünze: gezeichnet statt Bild, damit sie in jeder Größe scharf bleibt. */

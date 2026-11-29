@@ -9,6 +9,13 @@
  *
  * Bearbeitet wird eine Kopie; erst „Route übernehmen“ schickt den Befehl.
  * Ein halb bearbeiteter Halt soll das fahrende Schiff nicht schon umlenken.
+ *
+ * LESBAR seit dem 29.11.2026 (Prüfer, Mangel 6): Oben steht die Route als
+ * „Kieselbucht → Tannenrück“, jede Ware ist eine Zeile mit einem Satz
+ * („Bretter laden · bis zu 20 an Bord“, „Holz entladen · alles ins Lager“),
+ * und vor dem Übernehmen fasst ein Abschnitt jeden Halt zusammen und nennt
+ * die höchste geplante Belegung des Laderaums (`geplanteBelegung`). Vorher
+ * standen Ein- und Ausladen als Symbole zwischen Plus, Minus und „bis 20“.
  */
 
 import { useState } from 'react';
@@ -18,8 +25,8 @@ import { tf, tn } from '../../../i18n/einsetzen';
 import { WAREN, type Befehl, type Ergebnis, type Halt, type Route, type SchiffSicht, type Sicht, type Ware } from '../kern';
 import { Abschnitt, Balken, Blatt } from './Blatt';
 import { menge } from './format';
-import { entferneHalt, entwurfAus, halteFuerKern, schluesselgeber, type Entwurfshalt } from './routenentwurf';
-import { WarenSymbol } from './symbole';
+import { entferneHalt, entwurfAus, geplanteBelegung, halteFuerKern, schluesselgeber, type Entwurfshalt } from './routenentwurf';
+import { AktionSymbol, WarenSymbol } from './symbole';
 import { schiffName, wareName } from './texte';
 import stil from './oberflaeche.module.css';
 
@@ -45,7 +52,7 @@ export function SchiffeTafel({ sicht, onBefehl, onZeige, onZiel, onSchliessen }:
   }
 
   return (
-    <Blatt titel={t('brosiedler.routen.titel')} bild={<span className={stil.symbol} style={{ '--bs-symbol': '44px' } as React.CSSProperties}>⛵</span>} onSchliessen={onSchliessen}>
+    <Blatt titel={t('brosiedler.routen.titel')} bild={<AktionSymbol name="schiffe" groesse={44} />} onSchliessen={onSchliessen}>
       {eigene.length === 0 ? (
         <p className={stil.leise}>{t('brosiedler.routen.keine')}</p>
       ) : (
@@ -98,9 +105,7 @@ function SchiffKarte({
   return (
     <div className={stil.schiffKarte}>
       <div className={stil.schiffKopf}>
-        <span className={stil.symbol} style={{ '--bs-symbol': '40px' } as React.CSSProperties}>
-          {s.art === 'kriegsschiff' ? '⚔️' : '⛵'}
-        </span>
+        <AktionSymbol name={s.art === 'kriegsschiff' ? 'angriff' : 'schiffe'} groesse={40} />
         <div className={stil.listenText}>
           <b>{s.name || schiffName(s.art)}</b>
           <small>
@@ -108,7 +113,7 @@ function SchiffKarte({
           </small>
         </div>
         <button type="button" className={stil.kleinknopf} onClick={onZeige}>
-          🔭 {t('brosiedler.routen.zeigen')}
+          <AktionSymbol name="zeigen" groesse={18} /> {t('brosiedler.routen.zeigen')}
         </button>
       </div>
       {s.lebenspunkte < s.lebenspunkteMax && <Balken wert={s.lebenspunkte / s.lebenspunkteMax} art={s.lebenspunkte / s.lebenspunkteMax < 0.4 ? 'rot' : 'gruen'} />}
@@ -133,7 +138,7 @@ function SchiffKarte({
         <>
           {ziel && (
             <div className={stil.routeZeile}>
-              <span>⚔️ {tf('brosiedler.routen.greiftAn', { insel: sicht.inseln[ziel.insel]?.name ?? '?' })}</span>
+              <span>{tf('brosiedler.routen.greiftAn', { insel: sicht.inseln[ziel.insel]?.name ?? '?' })}</span>
               <button type="button" className={stil.zweitknopf} onClick={onFeuerEin}>
                 {t('brosiedler.routen.feuerEin')}
               </button>
@@ -142,10 +147,10 @@ function SchiffKarte({
           {onZiel && (
             <div className={stil.knopfreihe}>
               <button type="button" className={stil.zweitknopf} onClick={() => onZiel('fahren')}>
-                🧭 {t('brosiedler.routen.fahren')}
+                <AktionSymbol name="fahren" groesse={22} /> {t('brosiedler.routen.fahren')}
               </button>
               <button type="button" className={stil.hauptknopf} onClick={() => onZiel('angriff')}>
-                ⚔️ {t('brosiedler.routen.angreifen')}
+                <AktionSymbol name="angriff" groesse={22} /> {t('brosiedler.routen.angreifen')}
               </button>
             </div>
           )}
@@ -209,6 +214,10 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
     if (onBefehl({ art: 'route', schiff: schiff.id, route: { halte: halteFuerKern(halte) } }).ok) onZurueck();
   };
 
+  const inselName = (id: number) => sicht.inseln[id]?.name ?? '?';
+  const weg = halte.map((h) => inselName(h.insel)).join(' → ');
+  const belegung = geplanteBelegung(halteFuerKern(halte), schiff.laderaum);
+
   const fuss = (
     <div className={stil.knopfreihe}>
       {schiff.route && (
@@ -223,7 +232,17 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
   );
 
   return (
-    <Blatt titel={schiff.name || schiffName(schiff.art)} unterzeile={tf('brosiedler.routen.laderaum', { n: schiff.laderaum })} bild={<button type="button" className={stil.zurueckknopf} onClick={onZurueck} aria-label={t('brosiedler.menue.zurueck')}>‹</button>} onSchliessen={onSchliessen} fuss={fuss}>
+    <Blatt
+      titel={halte.length ? weg : schiff.name || schiffName(schiff.art)}
+      unterzeile={`${schiff.name || schiffName(schiff.art)} · ${tf('brosiedler.routen.laderaum', { n: schiff.laderaum })}`}
+      bild={
+        <button type="button" className={stil.zurueckknopf} onClick={onZurueck} aria-label={t('brosiedler.menue.zurueck')}>
+          ‹
+        </button>
+      }
+      onSchliessen={onSchliessen}
+      fuss={fuss}
+    >
       {halte.length < 2 && <p className={stil.warnung}>{t('brosiedler.routen.mindestens')}</p>}
       <ol className={stil.halte}>
         {halte.map((h, i) => (
@@ -241,44 +260,51 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
                 ✕
               </button>
             </div>
-            <div className={stil.haltZeile}>
-              <small>⬇ {t('brosiedler.routen.entladen')}</small>
-              <div className={stil.chips}>
-                {h.entladen.map((w) => (
-                  <button key={w} type="button" className={stil.warenchip} onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, entladen: alt.entladen.filter((x) => x !== w) }))} title={wareName(w)}>
-                    <WarenSymbol ware={w} groesse={18} nackt /> ✕
+            {/* Erst entladen, dann laden — in der Reihenfolge, in der der Kern den Halt bedient. */}
+            <ul className={stil.frachtliste}>
+              {h.entladen.map((w) => (
+                <li key={`e-${w}`} data-art="entladen">
+                  <WarenSymbol ware={w} groesse={28} />
+                  <span className={stil.listenText}>
+                    <b>{tf('brosiedler.routen.entladenZeile', { ware: wareName(w) })}</b>
+                    <small>{t('brosiedler.routen.entladenMenge')}</small>
+                  </span>
+                  <button type="button" className={stil.frachtWeg} onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, entladen: alt.entladen.filter((x) => x !== w) }))} aria-label={t('brosiedler.routen.haltWeg')}>
+                    ✕
                   </button>
-                ))}
-                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: h.schluessel, art: 'entladen' })}>
-                  {t('brosiedler.routen.wareDazu')}
-                </button>
-              </div>
-            </div>
-            <div className={stil.haltZeile}>
-              <small>⬆ {t('brosiedler.routen.laden')}</small>
-              <div className={stil.chips}>
-                {h.laden.map((l, j) => (
-                  <span key={l.ware} className={stil.warenchip} title={wareName(l.ware)}>
-                    <WarenSymbol ware={l.ware} groesse={18} nackt />
+                </li>
+              ))}
+              {h.laden.map((l, j) => (
+                <li key={`l-${l.ware}`} data-art="laden">
+                  <WarenSymbol ware={l.ware} groesse={28} />
+                  <span className={stil.listenText}>
+                    <b>{tf('brosiedler.routen.ladenZeile', { ware: wareName(l.ware) })}</b>
+                    <small>{tf('brosiedler.routen.ladenMenge', { n: l.menge })}</small>
+                  </span>
+                  <span className={stil.regelZahl}>
                     <button type="button" onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.max(SCHRITT, x.menge - SCHRITT) } : x)) }))} aria-label="−">
                       −
                     </button>
-                    <b>{tf('brosiedler.routen.bis', { n: l.menge })}</b>
                     <button type="button" onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.map((x, k) => (k === j ? { ...x, menge: Math.min(schiff.laderaum, x.menge + SCHRITT) } : x)) }))} aria-label="+">
                       +
                     </button>
-                    <button type="button" onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.filter((_, k) => k !== j) }))} aria-label={t('brosiedler.routen.haltWeg')}>
-                      ✕
-                    </button>
                   </span>
-                ))}
-                <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: h.schluessel, art: 'laden' })}>
-                  {t('brosiedler.routen.wareDazu')}
-                </button>
-              </div>
+                  <button type="button" className={stil.frachtWeg} onClick={() => aendere(h.schluessel, (alt) => ({ ...alt, laden: alt.laden.filter((_, k) => k !== j) }))} aria-label={t('brosiedler.routen.haltWeg')}>
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className={stil.frachtDazu}>
+              <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: h.schluessel, art: 'entladen' })}>
+                ⬇ {t('brosiedler.routen.wareEntladen')}
+              </button>
+              <button type="button" className={stil.warenchip} data-neu onClick={() => setWaehlen({ halt: h.schluessel, art: 'laden' })}>
+                ⬆ {t('brosiedler.routen.wareLaden')}
+              </button>
             </div>
             {waehlen?.halt === h.schluessel && (
-              <Abschnitt titel={t('brosiedler.routen.wareWaehlen')}>
+              <Abschnitt titel={waehlen.art === 'laden' ? t('brosiedler.routen.wareLaden') : t('brosiedler.routen.wareEntladen')}>
                 <div className={stil.warenraster}>
                   {warenFuer(h, waehlen.art, halte, sicht).map((w) => (
                     <button
@@ -316,6 +342,32 @@ function RoutenEditor({ schiff, sicht, onBefehl, onZurueck, onSchliessen }: { sc
         >
           ＋ {t('brosiedler.routen.haltDazu')}
         </button>
+      )}
+      {halte.length >= 2 && (
+        <Abschnitt titel={t('brosiedler.routen.zusammenfassung')}>
+          <ol className={stil.routeSumme}>
+            {halte.map((h, i) => {
+              const teile: string[] = [];
+              if (h.entladen.length) teile.push(tf('brosiedler.routen.haltEntlaedt', { liste: h.entladen.map(wareName).join(', ') }));
+              if (h.laden.length) teile.push(tf('brosiedler.routen.haltLaedt', { liste: h.laden.map((l) => `${wareName(l.ware)} (${l.menge})`).join(', ') }));
+              return (
+                <li key={h.schluessel}>
+                  <span className={stil.haltNummer}>{i + 1}</span>
+                  <span>
+                    <b>{inselName(h.insel)}</b> {teile.length ? teile.join(' · ') : t('brosiedler.routen.haltNichts')}
+                    <small> · {menge(belegung.nachHalt[i])}/{schiff.laderaum}</small>
+                  </span>
+                </li>
+              );
+            })}
+            <li data-zurueck>↺ {tf('brosiedler.routen.zurueck', { insel: inselName(halte[0].insel) })}</li>
+          </ol>
+          <div className={stil.zeile}>
+            <span>{tf('brosiedler.routen.belegung', { n: menge(belegung.hoechstens), m: schiff.laderaum })}</span>
+          </div>
+          <Balken wert={belegung.hoechstens / schiff.laderaum} art={belegung.gekappt ? 'rot' : 'messing'} />
+          {belegung.gekappt && <p className={stil.warnung}>{t('brosiedler.routen.gekappt')}</p>}
+        </Abschnitt>
       )}
     </Blatt>
   );

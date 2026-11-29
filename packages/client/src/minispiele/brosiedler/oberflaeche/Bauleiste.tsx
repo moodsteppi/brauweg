@@ -19,7 +19,7 @@ import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { BAUSTOFFE, GEBAEUDE, GEBAEUDE_IDS, STUFEN, WERTE, type GebaeudeId, type Gruppe, type Kosten, type Lager, type Sicht } from '../kern';
 import { bilanz, taler } from './format';
-import { GebaeudeSymbol, Muenze, WarenSymbol } from './symbole';
+import { AktionSymbol, GebaeudeSymbol, Muenze, WarenSymbol } from './symbole';
 import { gebaeudeName, stufeName } from './texte';
 import stil from './oberflaeche.module.css';
 
@@ -37,15 +37,8 @@ export type Werkzeug =
   | { art: 'schiffsziel'; schiff: number; modus: 'fahren' | 'angriff' };
 
 export type Reiter = Gruppe | 'strasse' | 'abriss';
-const REITER: { id: Reiter; zeichen: string }[] = [
-  { id: 'wohnen', zeichen: '🏠' },
-  { id: 'rohstoff', zeichen: '🌾' },
-  { id: 'werkstatt', zeichen: '⚒️' },
-  { id: 'oeffentlich', zeichen: '⛪' },
-  { id: 'hafen', zeichen: '⚓' },
-  { id: 'strasse', zeichen: '🛤️' },
-  { id: 'abriss', zeichen: '⛏️' },
-];
+/** Die Reihenfolge der Reiter; jeder Reiter hat sein gemaltes Symbol `aktion-<id>.webp` (symbole.tsx). */
+const REITER: Reiter[] = ['wohnen', 'rohstoff', 'werkstatt', 'oeffentlich', 'hafen', 'strasse', 'abriss'];
 
 /** Was an Kosten fehlt: Taler und je Baustoff true, wenn es nicht reicht. */
 export function fehlendeKosten(kosten: Kosten, kasse: number, lager: Lager | null): { taler: boolean; stoffe: Partial<Record<(typeof BAUSTOFFE)[number], boolean>> } {
@@ -67,10 +60,18 @@ interface Props {
   onOffen?: (offen: boolean) => void;
   /** Worauf der Einstiegshinweis zeigt: Dieser Reiter und diese Karte leuchten. */
   hervor?: { reiter: Reiter; gebaeude?: GebaeudeId } | null;
+  /** „Zeig mir“ aus der Aufgabe: Diesen Reiter aufklappen. `nr` zählt hoch, damit derselbe Wunsch zweimal wirkt. */
+  oeffnen?: { reiter: Gruppe; nr: number } | null;
 }
 
-export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen, hervor }: Props): React.JSX.Element {
+export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen, hervor, oeffnen }: Props): React.JSX.Element {
   const [offen, setOffen] = useState<Reiter | null>(null);
+  const oeffnenNr = oeffnen?.nr ?? 0;
+  useEffect(() => {
+    if (oeffnen) setOffen(oeffnen.reiter);
+    // Am Zähler, nicht am Objekt (CLAUDE.md): Jeder Tipp auf „Zeig mir“ öffnet einmal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oeffnenNr]);
   const istOffen = offen !== null;
   useEffect(() => onOffen?.(istOffen), [istOffen, onOffen]);
   // Die Karte, auf die der Hinweis zeigt, in Sicht rollen: Der Marktplatz stand am Handy halb außerhalb.
@@ -138,10 +139,11 @@ export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen, hervor 
                       <Muenze groesse={12} />
                       {taler(def.kosten.taler)}
                     </span>
+                    {/* Fehlt ein Baustoff, steht „0/5“ statt „5“: Dann sieht man, wie viel noch fehlt. */}
                     {BAUSTOFFE.filter((b) => (def.kosten[b] ?? 0) > 0).map((b) => (
                       <span key={b} data-fehlt={fehlt.stoffe[b] || undefined}>
                         <WarenSymbol ware={b} groesse={13} nackt />
-                        {def.kosten[b]}
+                        {fehlt.stoffe[b] ? `${Math.floor(lager?.[b] ?? 0)}/${def.kosten[b]}` : def.kosten[b]}
                       </span>
                     ))}
                   </span>
@@ -154,19 +156,20 @@ export function Bauleiste({ sicht, lager, werkzeug, onWerkzeug, onOffen, hervor 
       )}
       <div className={stil.reiter} role="tablist">
         {REITER.map((r) => {
-          const aktiv = offen === r.id || werkzeug.art === r.id || (werkzeug.art === 'bauen' && !offen && GEBAEUDE[werkzeug.gebaeude].gruppe === r.id);
+          const aktiv = offen === r || werkzeug.art === r || (werkzeug.art === 'bauen' && !offen && GEBAEUDE[werkzeug.gebaeude].gruppe === r);
           return (
             <button
-              key={r.id}
+              key={r}
               type="button"
               role="tab"
               aria-selected={aktiv}
               data-aktiv={aktiv || undefined}
-              data-hervor={(!aktiv && werkzeug.art === 'ansehen' && hervor?.reiter === r.id) || undefined}
-              onClick={() => waehleReiter(r.id)}
+              // Nur, solange keine andere Kategorie offen ist: Sonst leuchteten zwei Reiter zugleich.
+              data-hervor={(!aktiv && !offen && werkzeug.art === 'ansehen' && hervor?.reiter === r) || undefined}
+              onClick={() => waehleReiter(r)}
             >
-              <span aria-hidden="true">{r.zeichen}</span>
-              <small>{t(`brosiedler.kat.${r.id}`)}</small>
+              <AktionSymbol name={r} groesse={26} />
+              <small>{t(`brosiedler.kat.${r}`)}</small>
             </button>
           );
         })}

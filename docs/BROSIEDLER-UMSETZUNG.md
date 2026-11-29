@@ -141,7 +141,12 @@ fest, wohin der Eingang zeigt, die Kamera dreht dazu.
 - `nachrechnen(stand, sekunden)`: der grobe Offline-Pfad, höchstens 8 h,
   unter 1 s.
 - `sichtFuer(stand, spieler)`: alles, was die Oberfläche braucht (Lager je
-  Insel, Bedarf je Haus, Bilanz, Ziele).
+  Insel, Bedarf je Haus, Bilanz, Ziele). Seit dem 29.11.2026 auch die
+  Ursachen: je offenem Bedürfnis ein `grund` (`kein_markt`,
+  `nicht_hergestellt`, `lager_leer`, `nicht_gebaut`, `stillgelegt`,
+  `keine_strasse`, `ausser_reichweite`), je Haus `engpass`,
+  `zufriedenheitSteigt` und `steueranteil`, und `eigen.engpass` für die
+  ganze Stadt. Die Oberfläche rechnet diese Regeln nicht nach.
 - `speichern(stand): string` / `laden(text): Spielstand`, mit
   Versionsnummer.
 
