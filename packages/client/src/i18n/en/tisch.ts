@@ -43,6 +43,8 @@ export default {
   'tisch.frei': 'open',
   'tisch.ausgestiegen': 'left',
   'tisch.stichzahl': '{anzahl} tricks won',
+  /** Punktestand am Namensschild des neuen Kartentischs (kartentisch/). */
+  'tisch.punkteKurz': '{punkte} pts',
   'tisch.vorgemerkt': 'Queued',
   'tisch.sticht': 'Trump',
   'tisch.gast': 'A guest is playing - this game does not count for the leaderboard.',

@@ -35,6 +35,10 @@ import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
 import { useTischklang } from '../tisch/klangtisch';
 import { type ConnectionStatus, useCountdown, useTable } from '../useTable';
 import { LernTipp } from '../lernen/LernTipp';
+import { KtEigenesBild, KtFaecher, KtFigur, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import type { Figur } from '../startseite/lobby';
 
 /** Grenzen der Tischgroesse: klein genug fuer die Uebersicht, gross genug,
     dass die Karten nicht aus dem Faecher wachsen. */
@@ -349,10 +353,25 @@ export function Table({
     if (vorher !== 'vorbehalt' || vorbehaltPhase === 'vorbehalt') return;
     const vb = viewRef.current?.view.round?.vorbehalte ?? [];
     if (vb.length === 0) return;
-    setBlasen((prev) => ({
-      ...prev,
-      ...Object.fromEntries(vb.map((e) => [e.seat, vorbehaltRuf(e.kind)])),
-    }));
+    const aufgeloest = Object.fromEntries(vb.map((e) => [e.seat, vorbehaltRuf(e.kind)]));
+    setBlasen((prev) => ({ ...prev, ...aufgeloest }));
+    /*
+     * Nach vier Sekunden ist die Aufloesung gehoert. Bis zum 30.11.2026 blieb
+     * sie die ganze Runde stehen; was davon zaehlt, steht danach in der
+     * Kopfzeile (Spielart, Solo von …) und am Partei-Band. Gleiche Technik wie
+     * bei den Zurufen unten: Timer an der Referenz, nicht am Aufraeumen.
+     */
+    blasenTimer.current.push(
+      window.setTimeout(() => {
+        setBlasen((prev) => {
+          const rest = { ...prev };
+          for (const [sitz, text] of Object.entries(aufgeloest)) {
+            if (rest[Number(sitz)] === text) delete rest[Number(sitz)];
+          }
+          return rest;
+        });
+      }, 4000),
+    );
   }, [vorbehaltPhase]);
   const [frozenKey, setFrozenKey] = useState<string | null>(null);
   // Nach dem Liegen gleitet der Stich zum Gewinner: kurze Sweep-Phase.
@@ -602,6 +621,27 @@ export function Table({
     fehler: error,
   });
 
+  /*
+   * Neuer Kartentisch (kartentisch/Kartentisch.tsx). Beide Haken stehen VOR
+   * den fruehen Returns — dieselbe Hook-Regel wie beim Solo-Effekt oben.
+   */
+  const [ktNeu] = useState(kartentischNeu);
+  const ktSignale = new Map<number, SitzSignal>();
+  {
+    const r = view?.view.round;
+    for (const s of party?.seats ?? []) {
+      ktSignale.set(s.seat, {
+        ansagen:
+          (r?.vorbehalte ?? []).filter((v) => v.seat === s.seat).length +
+          (r?.ansagen ?? []).filter((a) => a.seat === s.seat).length,
+        stiche: r?.trickCounts?.[s.seat] ?? 0,
+        zuruf: emotes[s.seat] ?? null,
+        sieger: r?.phase === 'finished' && (r.result?.scores[s.seat] ?? 0) > 0,
+      });
+    }
+  }
+  const ktHaltungen = useSitzHaltungen(ktSignale);
+
   // Wartebereich: freie Plaetze sind kein Fehler, sondern der Normalfall. Man
   // sieht, wer schon da ist; ist der letzte Platz belegt, geht es von selbst
   // los und die Sicht ersetzt diesen Bildschirm.
@@ -670,6 +710,10 @@ export function Table({
     return (!entry?.displayName || !!entry?.isBot) || view.botSeats.includes(seat);
   };
   const avatarOf = (seat: number): string | null => seatInfo(seat)?.avatarUrl ?? null;
+  /** Neuer Tisch: welcher Pinguin an welchem Sitz sitzt (Bots reihum, Menschen ihr Skin). */
+  const ktFiguren = figurenAmTisch(
+    Array.from({ length: seatCount }, (_, s) => ({ seat: s, isBot: isBotSeat(s), skin: seatInfo(s)?.skin })),
+  );
 
   if (view.finished) {
     return (
@@ -679,6 +723,7 @@ export function Table({
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
+        kt={ktNeu ? { spiel: 'doko', figuren: ktFiguren } : undefined}
       />
     );
   }
@@ -776,8 +821,8 @@ export function Table({
   const zwischenstandOffen = abschlussStep === 'zwischenstand' && roundResult !== null;
 
   return (
-    <div className="doko" style={{ '--zoom': zoom } as React.CSSProperties}>
-      <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
+    <div className={`doko${ktNeu ? ' kt kt--doko' : ''}`} style={{ '--zoom': zoom } as React.CSSProperties}>
+      {ktNeu ? <KtRaum spiel="doko" /> : <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />}
       {/* Kopfzeile */}
       <header className="doko-top">
         <button className="doko-icon" onClick={onLeave} aria-label={t('doko.verlassen')}>
@@ -879,9 +924,30 @@ export function Table({
       <ConnectionBanner status={status} onReconnect={reconnect} />
 
       <div className={`doko-felt seats-${seatCount}`}>
+        {ktNeu && <KtTisch spiel="doko" szene={szene} />}
+        {ktNeu &&
+          opponents.map((seat) => {
+            const h = haltungVon(ktHaltungen, seat);
+            return (
+              <KtFigur
+                key={`fig-${seat}`}
+                slot={slotFor(seat, base, seatCount)}
+                figur={ktFiguren.get(seat) ?? 'basis'}
+                haltung={h.haltung}
+                anlass={h.anlass}
+                zustand={{
+                  aktiv: view.currentActor === seat,
+                  partei: round?.knownParties?.[seat] ?? null,
+                  weg: view.leftSeats.includes(seat),
+                  sieger: ktSignale.get(seat)?.sieger ?? false,
+                }}
+              />
+            );
+          })}
         {opponents.map((seat) => (
           <OpponentSeat
             key={seat}
+            neu={ktNeu}
             slot={slotFor(seat, base, seatCount)}
             name={nameOf(seat)}
             accountId={seatInfo(seat)?.accountId ?? null}
@@ -1019,7 +1085,12 @@ export function Table({
       {abrechnungOffen && roundResult && (
         <RundenAbrechnung
           result={roundResult}
-          seats={seatList.map((s) => ({ seat: s.seat, name: nameOf(s.seat), avatarUrl: avatarOf(s.seat) }))}
+          seats={seatList.map((s) => ({
+            seat: s.seat,
+            name: nameOf(s.seat),
+            avatarUrl: avatarOf(s.seat),
+            figur: ktNeu ? ktFiguren.get(s.seat) : undefined,
+          }))}
           knownParties={round?.knownParties ?? {}}
           onWeiter={() => setAbschlussStep('zwischenstand')}
         />
@@ -1027,7 +1098,12 @@ export function Table({
 
       {zwischenstandOffen && (
         <ZwischenstandBlatt
-          seats={seatList.map((s) => ({ seat: s.seat, name: nameOf(s.seat), avatarUrl: avatarOf(s.seat) }))}
+          seats={seatList.map((s) => ({
+            seat: s.seat,
+            name: nameOf(s.seat),
+            avatarUrl: avatarOf(s.seat),
+            figur: ktNeu ? ktFiguren.get(s.seat) : undefined,
+          }))}
           scores={view.view.scores}
           /* Waehrend der Rundenpause zaehlt roundIndex schon die naechste
              Runde; verbleibend ist also die Differenz ohne Abzug. */
@@ -1087,14 +1163,21 @@ export function Table({
       <div className="doko-me">
         <span className="doko-me-avatar">
           {meinEmote && <EmoteBlase emote={meinEmote} />}
-          <Avatar
-            name={view.seat === null ? t('doko.du') : nameOf(view.seat)}
-            seatIndex={view.seat ?? 0}
-            active={view.currentActor === view.seat}
-            deadline={view.currentActor === view.seat ? view.turnDeadline : null}
-            avatarUrl={view.seat === null ? null : avatarOf(view.seat)}
-            you
-          />
+          {ktNeu ? (
+            <KtEigenesBild
+              figur={view.seat === null ? 'basis' : (ktFiguren.get(view.seat) ?? 'basis')}
+              aktiv={view.currentActor === view.seat}
+            />
+          ) : (
+            <Avatar
+              name={view.seat === null ? t('doko.du') : nameOf(view.seat)}
+              seatIndex={view.seat ?? 0}
+              active={view.currentActor === view.seat}
+              deadline={view.currentActor === view.seat ? view.turnDeadline : null}
+              avatarUrl={view.seat === null ? null : avatarOf(view.seat)}
+              you
+            />
+          )}
         </span>
         <div className="doko-me-info">
           <strong>{view.seat === null ? t('doko.zuschauer') : nameOf(view.seat)}</strong>
@@ -1204,6 +1287,7 @@ export function Table({
 // ---------------------------------------------------------------------------
 
 const OpponentSeat = memo(function OpponentSeat({
+  neu = false,
   slot,
   name,
   accountId,
@@ -1227,6 +1311,8 @@ const OpponentSeat = memo(function OpponentSeat({
   avatarUrl,
   deck,
 }: {
+  /** Neuer Kartentisch: Der Pinguin sitzt als `KtFigur` hinter der Kante, hier bleibt Schild, Faecher, Stapel. */
+  neu?: boolean;
   slot: Slot;
   name: string;
   accountId: string | null;
@@ -1261,6 +1347,51 @@ const OpponentSeat = memo(function OpponentSeat({
   deck: Deck;
 }): React.JSX.Element {
   const vertical = istSeitlich(slot);
+  if (neu) {
+    return (
+      <div
+        className={`kt-platz kt-at-${slot}${active ? ' is-aktiv' : ''}${party ? ` kt-partei--${party}` : ''}${
+          hasLeft ? ' is-weg' : ''
+        }`}
+      >
+        {emote && <EmoteBlase emote={emote} />}
+        <KtFaecher count={count} deck={deck} />
+        <div className="kt-schild">
+          <span className="kt-schild-name">
+            {accountId && !isBot ? (
+              <button className="spielername" onClick={() => onShowProfile(accountId)}>
+                {name}
+              </button>
+            ) : (
+              <span>{isBot ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
+            )}
+          </span>
+          <span className="kt-schild-zeile">
+            <b className="kt-punkte">{tf('tisch.punkteKurz', { punkte: score })}</b>
+            {party && <em className={`kt-band kt-band--${party}`}>{parteiName(party)}</em>}
+            {active && deadline !== null && <TurnClock deadline={deadline} />}
+          </span>
+        </div>
+        {(leader || ansage || schweine || hasLeft || (botTakeover && !isBot)) && (
+          <span className="kt-schild-marken">
+            {leader && <em className="doko-tag doko-tag--lead">{t('doko.aufspiel')}</em>}
+            {ansage && <em className="doko-tag doko-tag--ansage">{ansage}</em>}
+            {schweine && (
+              <em className="doko-tag doko-tag--schweine" title={t('doko.schweine.haelt')}>
+                🐷
+              </em>
+            )}
+            {hasLeft && <em className="doko-tag">{t('tisch.ausgestiegen')}</em>}
+            {!hasLeft && botTakeover && !isBot && <em className="doko-tag">{t('doko.botUebernimmt')}</em>}
+          </span>
+        )}
+        {sagt && <span className="doko-blase kt-blase">{sagt}</span>}
+        <span className={showTrickPeek ? 'doko-stiche-wrap kt-stiche is-peek' : 'doko-stiche-wrap kt-stiche'}>
+          <StichStapel count={tricksWon} />
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={`doko-opp at-${slot}${active ? ' is-active' : ''}`}>
       {/* Der Zuruf im Moment des Sagens. Am echten Tisch hoert man "gesund"
@@ -1906,7 +2037,8 @@ function ansageVon(
   return hoechste > 0 ? `${basis} · ${absageName(hoechste)}`.trim() : basis;
 }
 
-type SitzInfo = { seat: number; name: string; avatarUrl: string | null };
+/** `figur`: am neuen Kartentisch das Skin-Porträt statt des runden Profilbilds. */
+type SitzInfo = { seat: number; name: string; avatarUrl: string | null; figur?: Figur };
 
 function RundenAbrechnung({
   result,
@@ -1987,13 +2119,17 @@ function ParteiSpalte({
       <div className="doko-abr-team">
         {members.map((s) => (
           <span key={s.seat} className={`doko-abr-spieler is-${klasse}`}>
-            <Avatar
-              name={s.name}
-              seatIndex={s.seat}
-              active={false}
-              deadline={null}
-              avatarUrl={s.avatarUrl}
-            />
+            {s.figur ? (
+              <KtEigenesBild figur={s.figur} aktiv={false} klein />
+            ) : (
+              <Avatar
+                name={s.name}
+                seatIndex={s.seat}
+                active={false}
+                deadline={null}
+                avatarUrl={s.avatarUrl}
+              />
+            )}
             <b>{s.name}</b>
           </span>
         ))}
@@ -2042,13 +2178,17 @@ function ZwischenstandBlatt({
             const value = scores[s.seat] ?? 0;
             return (
               <article key={s.seat} className="doko-zwischenstand-card">
-                <Avatar
-                  name={s.name}
-                  seatIndex={s.seat}
-                  active={false}
-                  deadline={null}
-                  avatarUrl={s.avatarUrl}
-                />
+                {s.figur ? (
+                  <KtEigenesBild figur={s.figur} aktiv={false} klein />
+                ) : (
+                  <Avatar
+                    name={s.name}
+                    seatIndex={s.seat}
+                    active={false}
+                    deadline={null}
+                    avatarUrl={s.avatarUrl}
+                  />
+                )}
                 <b>{s.name}</b>
                 <strong className={value < 0 ? 'is-minus' : 'is-plus'}>
                   {value > 0 ? `+${value}` : value}

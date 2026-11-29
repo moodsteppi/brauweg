@@ -7,7 +7,7 @@
  * Partiestand.
  */
 
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Server } from 'node:http';
 import type { IncomingMessage } from 'node:http';
@@ -1211,6 +1211,17 @@ export class Gateway {
     const avatarOf = new Map(names.map((row) => [row.id, row.hasAvatar]));
     const gastOf = new Map(names.map((row) => [row.id, row.istGast]));
     const hausspieler = new Set(names.filter((row) => row.hausspieler).map((row) => row.id));
+    // Der getragene Skin, damit der Kartentisch jeden als seinen Pinguin
+    // zeigt. Eine eigene kleine Abfrage: account_avatar hat eine Zeile je
+    // belegtem Platz, und ohne Skin gibt es schlicht keine.
+    const skins =
+      accountIds.length > 0
+        ? await this.db
+            .select({ id: s.accountAvatar.accountId, itemId: s.accountAvatar.itemId })
+            .from(s.accountAvatar)
+            .where(and(inArray(s.accountAvatar.accountId, accountIds), eq(s.accountAvatar.slot, 'skin')))
+        : [];
+    const skinOf = new Map(skins.map((row) => [row.id, row.itemId]));
 
     const daten: TischDaten = {
       table,
@@ -1218,6 +1229,7 @@ export class Gateway {
       nameOf,
       avatarOf,
       gastOf,
+      skinOf,
       hausspieler,
     };
     this.tischDaten.set(tableId, daten);
@@ -1242,7 +1254,7 @@ export class Gateway {
   ): Promise<void> {
     const daten = await this.ladeTischDaten(tableId);
     if (!daten) return;
-    const { table, seatRows, nameOf, avatarOf, gastOf, hausspieler } = daten;
+    const { table, seatRows, nameOf, avatarOf, gastOf, skinOf, hausspieler } = daten;
     const party = this.runtime.get(tableId);
 
     // Farbwuensche haengen am Konto, nicht am Sitzindex — sie ueberleben so
@@ -1274,6 +1286,7 @@ export class Gateway {
             ? `/api/avatars/${row.accountId}`
             : null,
         farbe: row.accountId ? (farbwuensche[row.accountId] ?? null) : null,
+        skin: row.accountId ? (skinOf.get(row.accountId) ?? null) : null,
       }));
 
       // Der Tisch selbst geht immer raus: Wer wartet, soll sehen, wer schon da
@@ -1403,6 +1416,8 @@ interface TischDaten {
   readonly avatarOf: ReadonlyMap<string, boolean>;
   /** Konto → ist Gast. Aus derselben Abfrage wie Name und Avatar. */
   readonly gastOf: ReadonlyMap<string, boolean>;
+  /** Konto → getragener Skin (`skin-<figur>`). Fehlt, wer keinen gewaehlt hat. */
+  readonly skinOf: ReadonlyMap<string, string>;
   /** Konten der Hausspieler am Tisch (src/hausrunden.ts). */
   readonly hausspieler: ReadonlySet<string>;
 }
