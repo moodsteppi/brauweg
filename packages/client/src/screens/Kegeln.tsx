@@ -13,6 +13,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import type { Sicht, WurfEintrag } from '@brauweg/game-kegeln/partie';
+import { anzahl, bogen, type Bogen } from '@brauweg/game-kegeln/wertung';
 import { api, ApiError } from '../api';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
@@ -98,12 +99,21 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
 // ---------------------------------------------------------------------------
 
 function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () => void; kontoId?: string }) {
-  const netz = useTable<Sicht>(tableId, 'kegeln');
+  // Das Protokoll kommt nur als Zuwachs (viewCursor) und wird je Nachricht
+  // zusammengesetzt, nicht beim Zeichnen: Kommen zwei Nachrichten zwischen zwei
+  // Renderläufen, sähe das Zeichnen nur die letzte, und ein Wurf fehlte.
+  const protokoll = useRef<WurfEintrag[]>([]);
+  const [, setStand] = useState(0);
+  const beiSicht = useCallback((n: { view: Sicht }) => {
+    const v = n.view, l = protokoll.current;
+    if (v.abIndex > l.length) return; // Loch: die nächste volle Sicht (Wiederverbinden) füllt es
+    for (let i = 0; i < v.protokoll.length; i++) l[v.abIndex + i] = v.protokoll[i]!;
+    setStand((x) => x + 1);
+  }, []);
+  const netz = useTable<Sicht>(tableId, 'kegeln', undefined, beiSicht);
   const [code, setCode] = useState<string | null>(null);
   const [fragen, rueckfrage] = useRueckfrage();
   const [fehler, setFehler] = useState<string | null>(null);
-  // Das Protokoll kommt nur als Zuwachs (viewCursor): hier zusammensetzen.
-  const protokoll = useRef<WurfEintrag[]>([]);
   const [gespielt, setGespielt] = useState(-1);
   const [wurf, setWurf] = useState<BuehnenWurf | null>(null);
   const eigen = useRef<{ id: number; nr: number } | null>(null);
@@ -112,13 +122,6 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   useEffect(() => { void api.tischMitCode(tableId).then((x) => setCode(x.table.joinCode)).catch(() => {}); }, [tableId]);
 
   const sicht = netz.view?.view ?? null;
-  if (sicht) {
-    const l = protokoll.current;
-    if (sicht.abIndex <= l.length) {
-      for (let i = 0; i < sicht.protokoll.length; i++) l[sicht.abIndex + i] = sicht.protokoll[i]!;
-      l.length = Math.max(l.length, sicht.abIndex + sicht.protokoll.length);
-    }
-  }
   // Beim ersten Bild nichts nachspielen, was schon vorbei ist.
   useEffect(() => { if (sicht && gespielt < 0) setGespielt(sicht.wurfNr); }, [sicht, gespielt]);
 
@@ -187,11 +190,19 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const stehend = offen && naechster ? naechster.vorher : sicht.stehend;
   const dran = offen && naechster ? naechster.sitz : sicht.amZug;
   const ichDarf = !offen && !wurf && netz.connected && sicht.amZug !== null && sicht.amZug === sicht.meinSitz;
+  // Während nachgespielt wird, zeigt der Kopf den Stand VOR dem laufenden Wurf (kein Vorgriff auf das Ergebnis).
+  let boegen: readonly Bogen[] = sicht.boegen;
+  if (offen && protokoll.current.length >= gespielt && protokoll.current.slice(0, gespielt).every(Boolean)) {
+    try {
+      const bisher = protokoll.current.slice(0, gespielt);
+      boegen = Array.from({ length: sicht.sitze }, (_, s) => bogen(bisher.filter((e) => e.sitz === s).map((e) => anzahl(e.gefallen)), sicht.regeln.durchgaenge));
+    } catch { boegen = sicht.boegen; }
+  }
   const platz = [...sicht.boegen.keys()].sort((a, b) => sicht.boegen[b]!.gesamt - sicht.boegen[a]!.gesamt);
   return (
     <Suspense fallback={<Laden />}>
       <Spielansicht
-        lage={{ namen, farben: FARBEN, boegen: sicht.boegen, durchgaenge: sicht.regeln.durchgaenge, amZug: dran, stehend, fertig: sicht.fertig && !offen, ichDarf,
+        lage={{ namen, farben: FARBEN, boegen, durchgaenge: sicht.regeln.durchgaenge, amZug: dran, stehend, fertig: sicht.fertig && !offen, ichDarf,
           hinweis: !netz.connected ? 'Verbindung wird wiederhergestellt …' : null }}
         wurf={wurf}
         onWerfen={werfen}

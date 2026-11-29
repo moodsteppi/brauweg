@@ -131,14 +131,14 @@ export function kugelTextur(farbe: string): CanvasTexture {
 // ---------------------------------------------------------------------------
 
 /** Drehkörper mit dem Umriss der Physik; v läuft mit der Höhe (nicht mit dem Punktindex wie bei LatheGeometry). */
-export function kegelGeometrie(segmente = 22): LatheGeometry {
+export function kegelGeometrie(segmente = 20, verfeinern = true): LatheGeometry {
   // Umriss etwas verfeinern (Catmull-Rom über die Messpunkte).
   const p = KEGEL_UMRISS.map(([y, r]) => new Vector2(r, y));
   const fein: Vector2[] = [];
   for (let i = 0; i < p.length - 1; i++) {
     const a = p[Math.max(0, i - 1)]!, b = p[i]!, c = p[i + 1]!, d = p[Math.min(p.length - 1, i + 2)]!;
-    for (let k = 0; k < 2; k++) {
-      const t = k / 2, t2 = t * t, t3 = t2 * t;
+    for (let k = 0; k < (verfeinern ? 2 : 1); k++) {
+      const t = k / (verfeinern ? 2 : 1), t2 = t * t, t3 = t2 * t;
       const f = (u: number, v: number, w: number, x: number) => 0.5 * (2 * v + (-u + w) * t + (2 * u - 5 * v + 4 * w - x) * t2 + (-u + 3 * v - 3 * w + x) * t3);
       fein.push(new Vector2(Math.max(0, f(a.x, b.x, c.x, d.x)), f(a.y, b.y, c.y, d.y)));
     }
@@ -276,7 +276,10 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   kehrer.position.set(0, 1.4, KEHRER_Z); g.add(kehrer);
 
   // Nachbarkegel
-  const nachbarKegel = new InstancedMesh(kegelGeo, kegelStoff, NACHBARN.length * 10);
+  // Die Nachbarkegel sieht man nur von weitem: gröberer Drehkörper (ein Viertel der Dreiecke).
+  const nachbarGeo = merk(kegelGeometrie(10, false));
+  void kegelGeo;
+  const nachbarKegel = new InstancedMesh(nachbarGeo, kegelStoff, NACHBARN.length * 10);
   const m = new Matrix4();
   let i = 0;
   for (const n of NACHBARN) for (const k of KEGEL) { m.makeTranslation(k.x + n * BAHN_ABSTAND, 0, k.z); nachbarKegel.setMatrixAt(i++, m); }

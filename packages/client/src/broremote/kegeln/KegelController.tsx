@@ -44,7 +44,8 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
       <div className={`kg-controller-kopf${kegel.amZug ? ' ist-dran' : ''}`} role="status" aria-live="polite">
         {kegel.phase === 'ende' ? <strong>{kegel.gewonnen ? 'Gewonnen! 🏆' : `Platz ${kegel.platz}`}</strong>
           : darf ? <strong>Du bist dran!</strong>
-          : <strong>{kegel.dran} {kegel.phase === 'rollen' && kegel.amZug ? '' : 'ist dran'}</strong>}
+          : kegel.phase === 'rollen' ? <strong>Deine Kugel rollt!</strong>
+          : <strong>{kegel.dran} ist dran</strong>}
         <span>Durchgang {kegel.durchgang}/{kegel.durchgaenge} · {kegel.punkte} Punkte · Platz {kegel.platz}</span>
       </div>
       <div className="kg-controller-mitte">
@@ -59,7 +60,7 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
         </svg>
         <div className="kg-controller-geste">
           <Zielen controller aktiv={darf} vorgabe={e} onAendern={aendern} onWerfen={werfen} />
-          {!darf && <p className="kg-controller-warten">{kegel.phase === 'ende' ? 'Das Spiel ist vorbei. Schau auf den großen Bildschirm.' : kegel.amZug ? 'Die Kugel rollt … schau auf den großen Bildschirm!' : `${kegel.dran} wirft gerade.`}</p>}
+          {!darf && <p className="kg-controller-warten">{kegel.phase === 'ende' ? 'Das Spiel ist vorbei. Schau auf den großen Bildschirm.' : kegel.phase === 'rollen' ? 'Schau auf den großen Bildschirm!' : `${kegel.dran} wirft gerade.`}</p>}
         </div>
       </div>
     </div>

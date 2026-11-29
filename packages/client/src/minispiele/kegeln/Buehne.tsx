@@ -59,7 +59,8 @@ export interface BuehneProps {
 }
 
 const WERFER_URL = '/golf/neu/modelle/golf-pinguin.glb';
-const ZUSCHAUER_URL = '/golf/neu/modelle/zuschauer.glb';
+/** Der Golf-Zuschauer, mit Blender auf 1320 Dreiecke verkleinert (art/kegeln/zuschauer_klein.py): ~40 Stück im Publikum. */
+const ZUSCHAUER_URL = '/kegeln/zuschauer-klein.glb';
 const WERFER_GROESSE = 0.95;
 const ARM = 0.42;
 const SCHULTER_HOCH = KUGEL_R + ARM;
@@ -88,6 +89,8 @@ export function Buehne(props: BuehneProps): React.JSX.Element {
         gl.outputColorSpace = SRGBColorSpace;
         scene.background = new Color(0x0d0716);
         scene.fog = new Fog(0x0d0716, 14, 46);
+        // Nur im Dev-Server: Zeichenaufrufe und Dreiecke für die Leistungsprüfung (docs/KEGELN.md).
+        if (import.meta.env.DEV) (window as unknown as { __kegelnGl?: unknown }).__kegelnGl = gl;
         gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPanne('Grafikkontext verloren'); });
         // Erst ein resize am Fenster lässt R3F die echte Größe messen (CLAUDE.md).
         setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
