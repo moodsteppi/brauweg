@@ -641,6 +641,9 @@ describe('Befunde aus dem Codex-Review (29.11.2026)', () => {
     b.vy = 0;
     b.ruht = false;
     b.geschlagen = true;
+    // Geschlagen von hier, nicht vom Abschlag — sonst wäre er Geist (`istImmun`, Golf neu).
+    b.letzteRuheX = b.x;
+    b.letzteRuheY = b.y;
     schritt(z, [], [EBEN_HOCH]);
     return {
       treffer: z.letzteEreignisse.some((e) => e.art === 'balltreffer'),
