@@ -2030,3 +2030,75 @@
   min-width: 0;
   align-items: center;
 }
+
+/* =================== Spielen-Knopf nach Entwurf C (29.11.2026) ===================
+   Der Modus steckt im Knopf: ein rundes Spielbild im Goldring ragt links über den
+   Rand, rechts daneben „Spielen“ und der Spielname; der Holzknopf daneben wechselt. */
+:is(.sg, .gg) .sg-knoepfe {
+  align-items: center;
+}
+:is(.sg, .gg) .sg-unten .sg-spielen {
+  position: relative;
+  justify-content: flex-start;
+  min-height: 72px;
+  /* Platz für das Medaillon, das links über den Goldrand ragt. */
+  padding-left: 58px;
+  overflow: visible;
+}
+:is(.sg, .gg) .sg-spielen .sg-medaillon {
+  position: absolute;
+  left: -16px;
+  top: 50%;
+  width: 78px;
+  height: 78px;
+  transform: translateY(-50%);
+  display: block;
+  pointer-events: none;
+}
+:is(.sg, .gg) .sg-spielen .sg-medaillon i {
+  position: absolute;
+  inset: 13%;
+  border-radius: 50%;
+  background: #17382a center / cover no-repeat;
+}
+:is(.sg, .gg) .sg-spielen .sg-medaillon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+:is(.sg, .gg) .sg-spielen .sg-spielen-text {
+  min-width: 0;
+}
+:is(.sg, .gg) .sg-spielen .sg-spielen-text small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+:is(.sg, .gg) .sg-spielen .sg-spielen-text em {
+  font: 800 11px var(--sg-txt);
+  font-style: normal;
+  opacity: 0.8;
+}
+:is(.sg, .gg) .sg-rund.sg-wechseln {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+:is(.sg, .gg) .sg-wechselpfeile {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+  transition: transform 0.15s;
+}
+:is(.sg, .gg) .sg-wechseln:active .sg-wechselpfeile {
+  transform: rotate(60deg) scale(0.94);
+}
+:is(.sg, .gg) .sg-unten .sg-spielen strong {
+  /* Neben Medaillon und Wechselknopf bleibt weniger Breite — „Bereit melden“ muss trotzdem in eine Zeile. */
+  font-size: clamp(20px, 6.2vw, 28px);
+  white-space: nowrap;
+}

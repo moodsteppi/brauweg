@@ -5,7 +5,7 @@ import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Me } 
 import { t } from '../i18n';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
-import { bannerFuer, RahmenEcken } from '../screens/StartNeu';
+import { bannerFuer } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
 import { eigeneFigur, figurVonSkin } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
@@ -66,6 +66,29 @@ export function Pfeil(): React.JSX.Element {
       strokeLinejoin="round"
     >
       <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
+/** Zwei goldene Pfeile im Kreis — „Modus wechseln“ auf dem gemalten Holzknopf. */
+function Wechselpfeile(): React.JSX.Element {
+  return (
+    <svg className="sg-wechselpfeile" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="sg-gold-pfeil" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff0a8" />
+          <stop offset="0.5" stopColor="#f5c02e" />
+          <stop offset="1" stopColor="#c27a0e" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke="url(#sg-gold-pfeil)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M25.5 13A10 10 0 0 0 8 9.5" />
+        <path d="M6.5 19A10 10 0 0 0 24 22.5" />
+      </g>
+      <g fill="url(#sg-gold-pfeil)">
+        <path d="M5 5.5 11.5 6 7.5 12.2Z" />
+        <path d="M27 26.5 20.5 26 24.5 19.8Z" />
+      </g>
     </svg>
   );
 }
@@ -555,17 +578,9 @@ export function StartGruppe({
       )}
 
       {suchBalken}
+      {/* Entwurf C (Robin, 29.11.2026): Der Modus steckt im Spielen-Knopf — rundes Spielbild links,
+          daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
-        <button type="button" className="sg-modus" onClick={() => (ichFuehre ? setBlatt('modus') : melde('Den Modus wählt, wer die Gruppe führt'))}>
-          <span className="sg-modus-bild" style={{ backgroundImage: `url(${modusBild(gewaehlt.spiel)})` }} />
-          <span className="sg-modus-text">
-            <small>Modus</small>
-            <strong>{gewaehlt.name}</strong>
-            <em data-art={passt.art}>{passt.text}</em>
-          </span>
-          {ichFuehre && <span className="sg-aendern">Ändern</span>}
-          <RahmenEcken />
-        </button>
         <div className="sg-knoepfe">
           <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
             <LobbyFigur figur={eigene} emote="winken" hoehe="58px" standbild={0.5} />
@@ -577,20 +592,27 @@ export function StartGruppe({
             disabled={!!(istEcht && g?.suche)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!ichFuehre && ichBereit) || undefined}
+            aria-label={`${ichFuehre ? 'Spielen' : ichBereit ? 'Bereit' : 'Bereit melden'} · ${gewaehlt.name}`}
           >
-            <img src="/hub/start-einstiege/play.webp" alt="" />
-            <span>
+            <span className="sg-medaillon" aria-hidden="true">
+              <i style={{ backgroundImage: `url(${modusBild(gewaehlt.spiel)})` }} />
+              <img src="/start/gruppe/ring.webp" alt="" />
+            </span>
+            <span className="sg-spielen-text">
               <strong>{ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {ichFuehre
-                  ? allein
-                    ? 'Allein starten'
-                    : `Mit Gruppe (${mitglieder.length}) · erst online`
-                  : ichBereit
-                    ? `${fuehrerName} startet gleich`
-                    : 'Tippen, wenn du so weit bist'}
+                {ichFuehre ? (allein ? gewaehlt.name : `${gewaehlt.name} · erst online`) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
+              {passt.art !== 'passt' && <em data-art={passt.art}>{passt.text}</em>}
             </span>
+          </button>
+          <button
+            type="button"
+            className="sg-rund sg-wechseln"
+            onClick={() => (ichFuehre ? setBlatt('modus') : melde('Den Modus wählt, wer die Gruppe führt'))}
+            aria-label="Modus ändern"
+          >
+            <Wechselpfeile />
           </button>
         </div>
       </div>
