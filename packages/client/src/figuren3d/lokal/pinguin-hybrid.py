@@ -426,8 +426,10 @@ if not OHNE_ZUBEHOER and len(augen) == 2:
     AUGE_Z = augen[0][0].z
     KAPPE_UNTEN = AUGE_Z + GLAS_R + 0.07
     SCHNITT_NO = (0, 0.12, 1)
-    KR = Vector((KOPF_R * 1.05, KOPF_R * 1.04, KOPF_R * 1.0))
-    KM = KOPF_M + Vector((0, 0.01, 0.04))
+    # Etwas flacher und knapper (30.11.2026): Mit voller Hoehe wirkte die Kappe
+    # neben dem Gesicht zu wuchtig.
+    KR = Vector((KOPF_R * 1.03, KOPF_R * 1.02, KOPF_R * 0.90))
+    KM = KOPF_M + Vector((0, 0.01, 0.08))
 
     def kappe_schnitt(o):
         anwenden(o)
