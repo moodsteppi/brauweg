@@ -315,6 +315,7 @@ export function GameSelect({
                 onHeute={() => { setHeuteBereich('aufgaben'); setAufgabenOffen(true); }}
                 onBelohnungen={() => { setHeuteBereich('truhen'); setAufgabenOffen(true); }}
                 onShop={() => zumTagesShop('allgemein')}
+                onResume={onResume}
               />
             </Suspense>
           );

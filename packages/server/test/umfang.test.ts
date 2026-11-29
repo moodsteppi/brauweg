@@ -238,6 +238,8 @@ const AUFRUFE: readonly { funktion: string; method: 'GET' | 'POST' | 'PATCH'; ur
   { funktion: 'profilbild', method: 'PATCH', url: '/api/me', payload: { avatar: null } },
   { funktion: 'figur', method: 'PATCH', url: '/api/me/figur', payload: {} },
   { funktion: 'geburtstag', method: 'POST', url: '/api/me/birthday-reward' },
+  { funktion: 'startseite-gruppe', method: 'GET', url: '/api/gruppe' },
+  { funktion: 'startseite-gruppe', method: 'POST', url: '/api/gruppe/start' },
 ];
 
 test('jede Funktion hat hier mindestens einen Aufruf', () => {

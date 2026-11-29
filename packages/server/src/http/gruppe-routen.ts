@@ -1,0 +1,133 @@
+/**
+ * Die Gruppe der neuen Startseite — die Endpunkte (Dienst: src/gruppe/dienst.ts).
+ *
+ *   GET  /api/gruppe                      Stand (Gruppe, Einladungen, Freunde online) — im Takt, zugleich Lebenszeichen
+ *   POST /api/gruppe/einladen/:kontoId    einen Freund einladen
+ *   POST /api/gruppe/code                 Code der eigenen Gruppe (für Link und Code)
+ *   POST /api/gruppe/beitreten/:code      per Code beitreten (auch ohne Freundschaft)
+ *   POST /api/gruppe/einladung/:id/annehmen
+ *   POST /api/gruppe/einladung/:id/ablehnen
+ *   POST /api/gruppe/verlassen
+ *   POST /api/gruppe/bereit               { bereit }
+ *   POST /api/gruppe/emote                { emote }
+ *   PUT  /api/gruppe/modus                { spiel, art?, config? } — wer führt
+ *   POST /api/gruppe/start                wer führt: ein Tisch für alle
+ *
+ * Alle Wege hängen am Umfang `startseite-gruppe` (FUNKTION_ZU_ROUTE in
+ * app.ts, wie die Startseite im Client): Ohne ihn gibt es die Gruppe nicht.
+ */
+
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type { GameId } from '@brauweg/game-api';
+
+import * as s from '../db/schema.js';
+import type { Db } from '../db/types.js';
+import { registry } from '../games/registry.js';
+import { EMOTES, GruppenDienst } from '../gruppe/dienst.js';
+import type { PartyRuntime } from '../runtime/party.js';
+import type { Umfang } from '../umfang.js';
+
+type Grenze = { max: number; timeWindow: string };
+
+export interface GruppenRoutenDeps {
+  readonly db: Db;
+  readonly runtime: PartyRuntime;
+  readonly gruppe?: GruppenDienst;
+  readonly umfang: Umfang;
+  readonly requireAccount: (request: FastifyRequest) => Promise<string>;
+  readonly limitSchreiben: Grenze;
+  readonly limitAllgemein: Grenze;
+}
+
+/** Die Umfang-Kennung der neuen Startseite (Client: GameSelect, `imUmfang('startseite-gruppe')`). */
+export const GRUPPE_KENNUNG = 'startseite-gruppe';
+
+const kennung = z.object({ id: z.string().uuid() });
+const modusSchema = z.object({
+  spiel: z.enum(registry.all().map((meta) => meta.id) as [GameId, ...GameId[]]),
+  art: z.string().max(40).nullable().optional(),
+  config: z.unknown().optional(),
+});
+
+export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): GruppenDienst {
+  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime);
+
+  /** Konto und Anzeigename — der Name steht auf dem Schild über dem Pinguin. */
+  const konto = async (request: FastifyRequest): Promise<{ id: string; name: string }> => {
+    // Den Umfang prüft schon der Haken in app.ts (FUNKTION_ZU_ROUTE, `startseite-gruppe`).
+    const id = await deps.requireAccount(request);
+    const [zeile] = await deps.db.select({ name: s.account.displayName }).from(s.account).where(eq(s.account.id, id));
+    return { id, name: zeile?.name ?? 'Spieler' };
+  };
+  const lesen = { config: { rateLimit: deps.limitAllgemein } };
+  const schreiben = { config: { rateLimit: deps.limitSchreiben } };
+
+  app.get('/api/gruppe', lesen, async (request, reply) => {
+    const k = await konto(request);
+    return reply.send(await dienst.abruf(k.id, k.name));
+  });
+
+  app.post('/api/gruppe/einladen/:id', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { id } = kennung.parse(request.params);
+    return reply.send(await dienst.einladen(k.id, k.name, id));
+  });
+
+  app.post('/api/gruppe/code', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    return reply.send(dienst.code(k.id, k.name));
+  });
+
+  app.post('/api/gruppe/beitreten/:code', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { code } = z.object({ code: z.string().min(3).max(12) }).parse(request.params);
+    return reply.send(await dienst.beitreten(k.id, k.name, code));
+  });
+
+  app.post('/api/gruppe/einladung/:id/annehmen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { id } = kennung.parse(request.params);
+    return reply.send(await dienst.annehmen(k.id, k.name, id));
+  });
+
+  app.post('/api/gruppe/einladung/:id/ablehnen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { id } = kennung.parse(request.params);
+    dienst.ablehnen(k.id, id);
+    return reply.send({ ok: true });
+  });
+
+  app.post('/api/gruppe/verlassen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    dienst.verlassen(k.id);
+    return reply.send({ ok: true });
+  });
+
+  app.post('/api/gruppe/bereit', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { bereit } = z.object({ bereit: z.boolean() }).parse(request.body);
+    return reply.send(dienst.bereit(k.id, bereit));
+  });
+
+  app.post('/api/gruppe/emote', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { emote } = z.object({ emote: z.enum(EMOTES as unknown as [string, ...string[]]) }).parse(request.body);
+    return reply.send(dienst.emote(k.id, emote as (typeof EMOTES)[number]));
+  });
+
+  app.put('/api/gruppe/modus', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { spiel, art, config } = modusSchema.parse(request.body);
+    return reply.send(dienst.modus(k.id, k.name, spiel, art ?? null, config));
+  });
+
+  app.post('/api/gruppe/start', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    return reply.send(await dienst.starten(k.id, k.name));
+  });
+
+  return dienst;
+}

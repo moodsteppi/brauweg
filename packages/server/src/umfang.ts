@@ -82,6 +82,12 @@ export const FUNKTIONEN = [
   'figur',
   /** Geburtstag im Profil samt Geburtstagsgeschenk. */
   'geburtstag',
+  /**
+   * Die neue Startseite mit Gruppe (Lobby, Einladen, gemeinsam starten,
+   * src/gruppe/). Im Client hängt die Startseite selbst daran — ohne diese
+   * Kennung zeigt er die bisherige.
+   */
+  'startseite-gruppe',
 ] as const;
 
 export type Funktion = (typeof FUNKTIONEN)[number];
