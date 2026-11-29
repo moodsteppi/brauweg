@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Kampfbericht } from '../kampfbericht';
 import { reichweiteFelder } from '../zuege';
-import { anfangsstandNeu } from './abspielen';
+import { anfangsstandNeu, wendeAnNeu } from './abspielen';
 import { FLUG_MS, geschosseIm } from './Geschosse';
 import { KATALOG } from './testdaten';
 import { ZOOM_MAX, begrenze } from './zoom';
@@ -74,6 +74,15 @@ describe('Geschosse', () => {
     ]);
     const g = geschosseIm(b, anfangsstandNeu(b).figuren, KATALOG, 400, 0);
     expect(g.map((x) => x.art)).toEqual(['funke']);
+  });
+
+  it('laesst das Drachenfeuer vom Wirker zum Ziel fliegen und legt nichts quer aufs Ziel', () => {
+    const b = bericht([{ art: 'faehigkeit', zeitMs: 600, wer: 1, faehigkeit: 'feuerstrahl', ziele: [0] }]);
+    const figuren = anfangsstandNeu(b).figuren;
+    const g = geschosseIm(b, figuren, KATALOG, 600, 0);
+    expect(g.map((x) => [x.art, x.wer, x.ziel, x.trifftMs])).toEqual([['feuer', 1, 0, 600 + FLUG_MS]]);
+    const stand = wendeAnNeu(anfangsstandNeu(b), b.ereignisse[0], 0);
+    expect(stand.effekte.map((e) => [e.figur, e.name])).toEqual([[1, 'funken']]);
   });
 });
 

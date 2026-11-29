@@ -1691,82 +1691,7 @@
   font-size: 10px;
 }
 
-.sockel {
-  position: absolute;
-  left: 50%;
-  bottom: 4%;
-  translate: -50% 0;
-  width: 15px;
-  height: 15px;
-  padding: 2px;
-  border-radius: 50%;
-  background: rgba(7, 19, 47, 0.85);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
-  color: var(--tn-tinte);
-  z-index: 2;
-}
-
-/* Bank */
-.bank {
-  /* Keine Kaestchen mehr (Robin, 27.11.2026: „sieht komisch aus"): Die
-     Figuren stehen frei auf einer Holzleiste, die neun Stellplaetze sind nur
-     helle Flecken darauf. Ziehen und Antippen gehen wie vorher — die
-     Trefferflaeche ist der Platz, nicht der Fleck. */
-  position: relative;
-  flex: 0 0 auto;
-  list-style: none;
-  margin: 0;
-  padding: 14px 10px 6px;
-  display: grid;
-  grid-template-columns: repeat(var(--bankplaetze, 9), 1fr);
-  gap: 2px;
-  background: linear-gradient(180deg, transparent, rgba(5, 11, 29, 0.55))
-}
-
-.bankplatz {
-  position: relative;
-  aspect-ratio: 0.82;
-  touch-action: none
-}
-
-.bankplatz[role='button'] {
-  cursor: pointer;
-}
-
-.bankplatz[data-zielbar] {
-  /* Der Fleck leuchtet, wenn die gewaehlte Einheit hierhin darf. */
-  background: none
-}
-
-.bankplatz[data-zielbar]::after {
-  background: radial-gradient(closest-side, rgba(111, 220, 142, 0.85), rgba(111, 220, 142, 0.2));
-}
-
-.bankplatz[data-unter]::after {
-  background: radial-gradient(closest-side, rgba(245, 192, 46, 0.95), rgba(245, 192, 46, 0.25));
-}
-
-.bankplatz[data-unter] {
-  background: none
-}
-
-.bankEinheit .feldFigur {
-  /* Etwas groesser als auf dem Feld: Die Bank ist schmal (neun Plaetze auf
-     Handybreite), und frei stehend ohne Kasten soll man die Figur erkennen. */
-  height: 175%;
-  top: -58%
-}
-
-.bankEinheit .einheitSterne {
-  top: -46%;
-  font-size: 8px
-}
-
-.bankEinheit .sockel {
-  width: 12px;
-  height: 12px;
-  bottom: 0
-}
+/* `.sockel` (Rollenzeichen am Fuss der Figur) ging am 29.11.2026: Die Rolle steht nur noch im Pop-up. */
 
 .bankEinheit .ring {
   bottom: 2%;
@@ -1922,10 +1847,12 @@
   top: -36%;
 }
 
+/* Oben an der Karte, wo bis zum 28.11.2026 das Rollenzeichen stand (Robin,
+   29.11.: „im Shop ist oben jetzt Platz frei"). */
 .karteMarken {
   position: absolute;
   left: 9%;
-  top: 22%;
+  top: 7%;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2572,6 +2499,14 @@
   background: radial-gradient(circle at 40% 40%, #ffffff 0%, #b8a4ff 35%, #6a3cff 70%, rgba(106, 60, 255, 0) 100%);
   box-shadow: 0 0 12px 4px rgba(150, 110, 255, 0.75);
 }
+.geschoss[data-art='feuer'] > img {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%) rotate(var(--winkel));
+  filter: drop-shadow(0 0 6px rgba(255, 120, 40, 0.8));
+}
+
 .geschoss[data-art='funke'] > i {
   width: 13px;
   height: 13px;
@@ -2686,6 +2621,12 @@
 
 .effekt[data-effekt='feuer'] {
   --farbe: #ff6a2a;
+}
+
+/* Die gemalte Flamme liegt waagerecht (Spitze rechts). Als Brand an einer
+   Figur soll sie stehen, nicht quer ueber ihr liegen (Robin, 29.11.2026). */
+.effekt[data-effekt='feuer'] img {
+  rotate: -90deg;
 }
 
 .effekt[data-effekt='blitz'] {
