@@ -272,6 +272,41 @@ if ohne:
         figur.vertex_groups[n].add([v.index], 1.0, "REPLACE")
 
 # ---------------------------------------------------------------------------
+# Schneeball (Robin, 29.11.2026: „beim Schneeball sieht man keinen Ball“)
+# ---------------------------------------------------------------------------
+
+# Ein eigener Knochen an der rechten Flosse und eine Kugel, die nur an ihm
+# haengt. Erst NACH den Gewichten angelegt: Sonst verteilte Bone Heat Ecken
+# der Figur auf ihn. Sichtbar ist der Ball nur im Schneeball — in jeder
+# anderen Bewegung steht seine Skalierung auf fast null (siehe `bewegung`).
+BALL_R = 0.07 * H
+ball_mitte = P["hand_r"] + Vector((0, -0.04 * H, 0))
+bpy.ops.object.select_all(action="DESELECT")
+skelett.select_set(True)
+bpy.context.view_layer.objects.active = skelett
+bpy.ops.object.mode_set(mode="EDIT")
+kb = arm_daten.edit_bones.new("ball")
+kb.head, kb.tail = ball_mitte, ball_mitte + Vector((0, 0, BALL_R))
+kb.parent = arm_daten.edit_bones["flipper.R"]
+kb.use_deform = True
+bpy.ops.object.mode_set(mode="OBJECT")
+
+bpy.ops.mesh.primitive_uv_sphere_add(radius=BALL_R, location=ball_mitte, segments=24, ring_count=12)
+ball = bpy.context.active_object
+ball.name = "schneeball"
+for poly in ball.data.polygons:
+    poly.use_smooth = True
+schnee = bpy.data.materials.new("schnee")
+schnee.use_nodes = True
+schnee_bsdf = schnee.node_tree.nodes["Principled BSDF"]
+schnee_bsdf.inputs["Base Color"].default_value = (0.93, 0.96, 1.0, 1.0)
+schnee_bsdf.inputs["Roughness"].default_value = 0.6
+ball.data.materials.append(schnee)
+ball.vertex_groups.new(name="ball").add(list(range(len(ball.data.vertices))), 1.0, "REPLACE")
+ball.modifiers.new("skelett", "ARMATURE").object = skelett
+ball.parent = skelett
+
+# ---------------------------------------------------------------------------
 # Bewegungen
 # ---------------------------------------------------------------------------
 
@@ -321,6 +356,11 @@ def bewegung(name, sekunden, bilder, schleife):
             pb.location = schiebe(k, w.get("t", (0, 0, 0))) if "t" in w else Vector()
             pb.keyframe_insert("rotation_quaternion", frame=frame)
             pb.keyframe_insert("location", frame=frame)
+        # Der Schneeball ist in JEDER Bewegung geschluesselt: ohne Schluessel
+        # stuende er in Ruhegroesse an der Flosse, auch beim Winken.
+        s = werte.get("ball", {}).get("s", 0.0)
+        pose.bones["ball"].scale = Vector((max(s, 0.001),) * 3)
+        pose.bones["ball"].keyframe_insert("scale", frame=frame)
     for kurve in aktion.fcurves:
         for kp in kurve.keyframe_points:
             kp.interpolation = "BEZIER"
@@ -348,12 +388,16 @@ bewegung("stand", 1.6, {
 }, True)
 
 # winken: rechte Flosse hoch, wedelt zweimal, Kopf neigt sich freundlich.
+# Nachgebessert (29.11.2026): Die Flosse ging bis 125 Grad und schwang nach
+# hinten (Z negativ) — bei dem grossen Kopf klebte sie seitlich am Gesicht,
+# und der Kopf neigte sich (Y negativ) auch noch zu ihr hin. Jetzt bleibt sie
+# vor dem Koerper (Z positiv), und der Kopf weicht zur anderen Seite aus.
 bewegung("winken", 1.2, {
     0.0: {},
-    0.2: {"flipper.R": r((Y, 115), (Z, 10)), "head": r((Y, -6)), "spine": r((Y, -3))},
-    0.4: {"flipper.R": r((Y, 125), (Z, -25)), "head": r((Y, -8)), "spine": r((Y, -3))},
-    0.6: {"flipper.R": r((Y, 115), (Z, 20)), "head": r((Y, -6)), "spine": r((Y, -3))},
-    0.8: {"flipper.R": r((Y, 125), (Z, -25)), "head": r((Y, -8)), "spine": r((Y, -3))},
+    0.2: {"flipper.R": r((Y, 100), (Z, 38)), "head": r((Y, 7)), "spine": r((Y, 4))},
+    0.4: {"flipper.R": r((Y, 110), (Z, 15)), "head": r((Y, 9)), "spine": r((Y, 4))},
+    0.6: {"flipper.R": r((Y, 100), (Z, 40)), "head": r((Y, 7)), "spine": r((Y, 4))},
+    0.8: {"flipper.R": r((Y, 110), (Z, 15)), "head": r((Y, 9)), "spine": r((Y, 4))},
     1.0: {},
 }, False)
 
@@ -377,9 +421,12 @@ bewegung("tanzen", 1.6, tanz, True)
 bewegung("jubeln", 1.0, {
     0.0: {},
     0.2: {"hips": {"t": (0, 0, -0.06)}, "spine": r((X, 8)), "flipper.R": r((Y, -10)), "flipper.L": r((Y, 10))},
-    0.45: {"root": {"t": (0, 0, 0.28)}, "spine": r((X, -6)), "head": r((X, -10)),
-           "flipper.R": r((Y, 150)), "flipper.L": r((Y, -150))},
-    0.7: {"root": {"t": (0, 0, 0.05)}, "flipper.R": r((Y, 130)), "flipper.L": r((Y, -130)), "head": r((X, -6))},
+    # Flossen als V nach vorn oben statt senkrecht (150 Grad): Senkrecht lagen
+    # beide am Kopf an, und die Figur wurde zur Roehre (29.11.2026).
+    0.45: {"root": {"t": (0, 0, 0.28)}, "spine": r((X, -4)), "head": r((X, -6)),
+           "flipper.R": r((Y, 118), (Z, 28)), "flipper.L": r((Y, -118), (Z, 28))},
+    0.7: {"root": {"t": (0, 0, 0.05)}, "flipper.R": r((Y, 105), (Z, 22)), "flipper.L": r((Y, -105), (Z, 22)),
+          "head": r((X, -4))},
     0.85: {"hips": {"t": (0, 0, -0.03)}},
     1.0: {},
 }, False)
@@ -393,13 +440,15 @@ for i, anteil in enumerate((0.15, 0.3, 0.45, 0.6, 0.75)):
                     "flipper.R": r((Y, 20), (Z, 55)), "flipper.L": r((Y, -20), (Z, 55))}
 bewegung("lachen", 1.2, lach, False)
 
-# verbeugen: tiefe Verbeugung, eine Flosse vor dem Bauch, die andere zur Seite.
+# verbeugen: Verbeugung, eine Flosse vor dem Bauch, die andere zur Seite.
+# Flacher als zuerst (65 statt 35 Grad gesamt): Von vorn sah man bei der
+# tiefen Verbeugung nur noch die Muetze (29.11.2026).
 bewegung("verbeugen", 1.4, {
     0.0: {},
-    0.35: {"spine": r((X, 40)), "head": r((X, 15)), "hips": {"r": [(X, 10)]},
-           "flipper.R": r((Y, 10), (Z, 70)), "flipper.L": r((Y, -60))},
-    0.65: {"spine": r((X, 40)), "head": r((X, 15)), "hips": {"r": [(X, 10)]},
-           "flipper.R": r((Y, 10), (Z, 70)), "flipper.L": r((Y, -60))},
+    0.35: {"spine": r((X, 22)), "head": r((X, 8)), "hips": {"r": [(X, 5)]},
+           "flipper.R": r((Y, 10), (Z, 60)), "flipper.L": r((Y, -45))},
+    0.65: {"spine": r((X, 22)), "head": r((X, 8)), "hips": {"r": [(X, 5)]},
+           "flipper.R": r((Y, 10), (Z, 60)), "flipper.L": r((Y, -45))},
     1.0: {},
 }, False)
 
@@ -412,12 +461,19 @@ bewegung("daumen", 1.0, {
     1.0: {},
 }, False)
 
-# schneeball: holt hinter dem Kopf aus und wirft nach vorn.
+# schneeball: formt den Ball vor dem Bauch, holt hinter dem Kopf aus und
+# wirft nach vorn — der Ball fliegt aus der Flosse und verschwindet.
 bewegung("schneeball", 0.9, {
     0.0: {},
-    0.35: {"spine": r((Z, -15), (X, -8)), "flipper.R": r((Y, 110), (Z, -40)), "flipper.L": r((Y, -20), (Z, 20)),
-           "hips": {"r": [(Z, -6)]}},
-    0.55: {"spine": r((Z, 18), (X, 12)), "flipper.R": r((Y, 40), (Z, 80)), "hips": {"r": [(Z, 8)]}},
+    0.15: {"flipper.R": r((Y, 35), (Z, 40)), "flipper.L": r((Y, -35), (Z, 40)), "ball": {"s": 1.0}},
+    0.38: {"spine": r((Z, -15), (X, -8)), "flipper.R": r((Y, 105), (Z, -25)), "flipper.L": r((Y, -20), (Z, 20)),
+           "hips": {"r": [(Z, -6)]}, "ball": {"s": 1.0}},
+    0.56: {"spine": r((Z, 18), (X, 12)), "flipper.R": r((Y, 40), (Z, 80)), "hips": {"r": [(Z, 8)]},
+           "ball": {"s": 1.0}},
+    0.68: {"spine": r((Z, 14), (X, 8)), "flipper.R": r((Y, 35), (Z, 75)), "hips": {"r": [(Z, 6)]},
+           "ball": {"s": 0.9, "t": (0, -0.30 * H, 0.08 * H)}},
+    0.8: {"spine": r((Z, 6)), "flipper.R": r((Y, 20), (Z, 40)),
+          "ball": {"s": 0.0, "t": (0, -0.60 * H, 0.12 * H)}},
     1.0: {},
 }, False)
 
