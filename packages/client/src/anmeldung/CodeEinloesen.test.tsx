@@ -41,6 +41,17 @@ describe('CodeEinloesen', () => {
     await waitFor(() => expect(screen.getByText(/500 Münzen gutgeschrieben\. „Krone“ freigeschaltet\./)).toBeInTheDocument());
   });
 
+  it('meldet den Admin-Code ohne „0 Münzen“ und lädt das Konto neu', async () => {
+    codeEinloesen.mockResolvedValue({ ok: true, muenzen: 0, stand: 300, items: [], admin: true });
+    const onEingeloest = vi.fn();
+    render(<CodeEinloesen onEingeloest={onEingeloest} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Code' }), { target: { value: 'ADMIN420' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Einlösen' }));
+    await waitFor(() => expect(screen.getByText(/Admin freigeschaltet/)).toBeInTheDocument());
+    expect(screen.queryByText(/0 Münzen/)).not.toBeInTheDocument();
+    expect(onEingeloest).toHaveBeenCalledTimes(1);
+  });
+
   it('zeigt die Absage des Servers', async () => {
     codeEinloesen.mockRejectedValue(new ApiError('codeUngueltig', 'error.codeUngueltig', 400));
     render(<CodeEinloesen />);
