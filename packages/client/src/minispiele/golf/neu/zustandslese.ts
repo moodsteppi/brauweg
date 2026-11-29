@@ -3,49 +3,27 @@
  *
  * Die Bühne rechnet keine Regel nach — aber sie muss wissen, wo der Ball
  * ist, was er hält, welche Kiste da ist und was an diesem Loch anders ist.
- * All das steht im `Partiezustand`, und der wächst gerade (Paket A,
- * docs/GOLF-NEU-UMSETZUNG.md, „Schnittstelle für Bühne und Oberfläche"): Der
- * Ball bekommt eine Höhe, es kommen Kisten und neue Fähigkeiten.
+ * All das steht im `Partiezustand`, und der Kern gibt dafür Lesehilfen
+ * (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 6: `ballHoehe` und `imFlug` in
+ * physik.ts, `inDerHand`, `scharf`, `istEingefroren`, `kisteDa` in
+ * faehigkeit.ts).
  *
- * Damit die Bühne mit dem HEUTIGEN Zustand läuft und die neuen Felder nutzt,
- * sobald sie da sind, liest sie nur über diese Funktionen. Ändert sich ein
- * Feldname, ändert sich genau hier etwas. Felder, die es im Typ noch nicht
- * gibt, werden als „vielleicht vorhanden" gelesen (`lose`), nie
- * vorausgesetzt.
+ * Die Bühne benutzt diese Hilfen nur über die Funktionen hier. Zwei Gründe:
+ *  - Sie zeigt ZWEI Welten mit denselben Bauteilen — die neuen Bahnen mit
+ *    festen Kisten und einer Fähigkeit in der Hand, und die alten mit
+ *    gewürfelten Feldern und `halt`. Wo das eine oder das andere gilt,
+ *    entscheidet sich hier und nicht in jedem Bauteil.
+ *  - Ändert sich im Kern ein Name, ändert sich genau hier etwas.
  *
  * Reine Funktionen ohne three und ohne DOM; nichts hier legt je Bild etwas an.
  */
 
+import { hatKisten, inDerHand, istEingefroren, kisteDa as kisteLiegt, scharf as scharfGeschaltet } from '../faehigkeit';
 import { bodenhoehe } from '../hoehe';
 import type { Karte, ZoneDrehkreuz } from '../karte';
 import type { Rouletteart } from '../modifikator';
-import { type Ball, type Partiezustand, ballRadius, physikwerte } from '../physik';
+import { type Ball, type Partiezustand, ballHoehe as hoeheVon, ballRadius, imFlug as fliegt, physikwerte } from '../physik';
 import { feldWeg, felderVon } from '../powerup';
-
-/** Ein Objekt, dessen Felder man erst nachsehen muss. */
-type Lose = Record<string, unknown>;
-
-function lose(o: unknown): Lose {
-  return (o ?? {}) as Lose;
-}
-
-function zahlAus(o: unknown, ...namen: string[]): number | undefined {
-  const l = lose(o);
-  for (const name of namen) {
-    const wert = l[name];
-    if (typeof wert === 'number' && Number.isFinite(wert)) return wert;
-  }
-  return undefined;
-}
-
-function textAus(o: unknown, ...namen: string[]): string | null {
-  const l = lose(o);
-  for (const name of namen) {
-    const wert = l[name];
-    if (typeof wert === 'string' && wert !== '') return wert;
-  }
-  return null;
-}
 
 /* --------------------------------------------------------------------------
  * Ball
@@ -56,31 +34,29 @@ export function bodenAn(karte: Pick<Karte, 'hoehen'>, x: number, y: number): num
   return bodenhoehe(karte.hoehen, x, y);
 }
 
-/**
- * Höhe der Ballunterseite über Bahnnull: `ball.z`, sobald die Physik sie
- * führt, sonst die Bodenhöhe unter dem Ball.
- */
+/** Höhe der Ballunterseite über Bahnnull: `ball.z`, wo die Bahn Höhe führt, sonst die Bodenhöhe. */
 export function ballHoehe(b: Ball, karte: Pick<Karte, 'hoehen'>): number {
-  return zahlAus(b, 'z') ?? bodenhoehe(karte.hoehen, b.x, b.y);
+  return hoeheVon(b, karte);
 }
 
-/** Ist der Ball in der Luft — über dem Boden oder im Sprung eines Sprungfelds? */
-export function imFlug(b: Ball, karte: Pick<Karte, 'hoehen'>): boolean {
-  if (b.flugTakte > 0) return true;
-  const z = zahlAus(b, 'z');
-  return z !== undefined && z - bodenhoehe(karte.hoehen, b.x, b.y) > 0.04;
+/** Ist der Ball in der Luft — nach einer Stufe, über einer Schanze oder im Sprung eines Sprungfelds? */
+export function imFlug(b: Ball): boolean {
+  return fliegt(b);
 }
 
 /** Höchster Punkt des Bogens, den die Bühne über einem Sprungfeld zeigt. */
 export const HUEPFER_HOCH = 1.7;
 
 /**
- * Der Bogen über einem Sprungfeld, als Höhe über dem Boden.
+ * Der Bogen über einem Sprungfeld, als Höhe über dem Boden — NUR für flache
+ * Bahnen.
  *
- * Das alte Sprungfeld zählt nur Takte (`flugTakte`) und kennt keine Höhe;
+ * Das Sprungfeld zählt dort nur Takte (`flugTakte`) und kennt keine Höhe;
  * die Draufsicht malte den Ball in der Zeit größer. In der 3D-Bühne fliegt
- * er einen Bogen. Reines Bild — wo der Ball ist und wann er landet, sagt
- * weiter allein die Physik. 0, wenn der Ball nicht springt.
+ * er einen Bogen. An Bahnen mit Höhe zeigt `ball.z` den Bogen schon selbst,
+ * und die Bühne legt nichts dazu (sie ruft das hier nur, wenn die Höhe der
+ * Quelle am Boden klebt). Reines Bild — wo der Ball ist und wann er landet,
+ * sagt allein die Physik. 0, wenn der Ball nicht springt.
  */
 export function huepfer(z: Partiezustand, b: Ball, karte: Karte, anteil: number): number {
   if (!(b.flugTakte > 0)) return 0;
@@ -96,35 +72,33 @@ export function ballMass(z: Partiezustand, karte: Karte): number {
   return ballRadius(z, karte);
 }
 
-/** Was der Ball hält (Kennung der Fähigkeit), sonst `null`. */
+/**
+ * Was der Ball bei sich trägt (Kennung der Fähigkeit), sonst `null`: an
+ * einer Bahn mit Kisten die Fähigkeit in der HAND, an den alten Bahnen das
+ * Power-up in `halt`. Die Bühne zeigt daran den Schild als Blase.
+ */
 export function haelt(b: Ball): string | null {
-  return textAus(b, 'halt', 'faehigkeit');
+  if (b.hand !== undefined) return inDerHand(b);
+  return b.halt ?? null;
 }
 
 /** Was im laufenden Schlag wirkt (`turbo`, `magnet`, `geist`), sonst `null`. */
 export function wirkung(b: Ball): string | null {
-  return textAus(b, 'wirkung');
+  return b.wirkung ?? null;
 }
 
 /**
- * Was für den NÄCHSTEN Schlag scharf geschaltet ist, sonst `null`. Heute
- * gibt es das nicht als eigenes Feld (was der Ball hält, wirkt von selbst
- * mit dem nächsten Schlag); mit den neuen Fähigkeiten schaltet der Spieler
- * scharf.
+ * Was für den NÄCHSTEN Schlag scharf geschaltet ist (Turbo, Magnet, Geist),
+ * sonst `null`. Das gibt es nur an Bahnen mit Kisten; an den alten wirkt,
+ * was der Ball hält, von selbst mit dem nächsten Schlag.
  */
 export function scharf(b: Ball): string | null {
-  return textAus(b, 'scharf', 'bereit');
+  return scharfGeschaltet(b);
 }
 
-/** Sitzt der Ball in einem Eisblock (er setzt einmal aus)? */
+/** Steckt der Ball im Eisblock (sein nächster Schlag zählt, bewegt ihn aber nicht)? */
 export function eingefroren(b: Ball): boolean {
-  const l = lose(b);
-  for (const name of ['eingefroren', 'gefroren', 'eisblock', 'frost', 'frostTakte']) {
-    const wert = l[name];
-    if (wert === true) return true;
-    if (typeof wert === 'number' && wert > 0) return true;
-  }
-  return false;
+  return istEingefroren(b);
 }
 
 /* --------------------------------------------------------------------------
@@ -137,14 +111,14 @@ export function eingefroren(b: Ball): boolean {
  * in Rund und werden gleich gezeigt).
  */
 export function kistenzahl(z: Partiezustand, karte: Pick<Karte, 'kisten'>): number {
-  if (karte.kisten !== undefined && karte.kisten.length > 0) return karte.kisten.length;
+  if (hatKisten(karte)) return karte.kisten?.length ?? 0;
   return felderVon(z.aktuell.mod).length;
 }
 
 /** Ort der Kiste `i`. Schreibt in `ziel` und gibt es zurück. */
 export function kistenort(z: Partiezustand, karte: Pick<Karte, 'kisten'>, i: number, ziel: [number, number]): [number, number] {
-  if (karte.kisten !== undefined && karte.kisten.length > 0) {
-    const k = karte.kisten[i];
+  if (hatKisten(karte)) {
+    const k = karte.kisten?.[i];
     ziel[0] = k?.[0] ?? 0;
     ziel[1] = k?.[1] ?? 0;
     return ziel;
@@ -157,31 +131,12 @@ export function kistenort(z: Partiezustand, karte: Pick<Karte, 'kisten'>, i: num
 
 /**
  * Liegt Kiste `i` gerade da? Eingesammelt ist sie für alle weg und kommt
- * nach einer festen Zahl Takte wieder.
- *
- * Gelesen wird, was die Physik dafür führt: eine Bitmaske der fehlenden
- * Kisten (`kistenWeg`, wie `felderWeg`) oder je Kiste der Takt, ab dem sie
- * wieder da ist (`kistenBis`/`kistenDa`). Führt sie nichts davon, liegen
- * alle Kisten da.
+ * nach einer festen Zahl Takte wieder (`kisteDa` in faehigkeit.ts). Im
+ * klassischen Modus liegen an einer Bahn mit Kisten keine da.
  */
 export function kisteDa(z: Partiezustand, karte: Pick<Karte, 'kisten'>, i: number): boolean {
-  const eigene = karte.kisten !== undefined && karte.kisten.length > 0;
-  if (!eigene) return !feldWeg(z.aktuell.felderWeg, i);
-  for (const quelle of [z.aktuell, z]) {
-    const l = lose(quelle);
-    const maske = l.kistenWeg;
-    if (typeof maske === 'number') return (maske & (1 << i)) === 0;
-    for (const name of ['kistenBis', 'kistenDa', 'kistenZurueck', 'kisteWiederTakt']) {
-      const liste = l[name];
-      if (Array.isArray(liste)) {
-        const ab = liste[i] as unknown;
-        if (typeof ab === 'boolean') return ab;
-        return typeof ab === 'number' ? z.takt >= ab : true;
-      }
-    }
-    if (Array.isArray(maske)) return maske[i] !== true;
-  }
-  return true;
+  if (hatKisten(karte)) return kisteLiegt(z, i);
+  return !feldWeg(z.aktuell.felderWeg, i);
 }
 
 /* --------------------------------------------------------------------------
@@ -204,12 +159,10 @@ export function windAn(z: Partiezustand, karte: Pick<Karte, 'wind'>, ziel: [numb
 
 /** Eine abgelegte Bombe, die gleich zündet. Schreibt den Ort in `ziel`; `false`, wenn keine liegt. */
 export function bombeAn(z: Partiezustand, ziel: [number, number]): boolean {
-  const bombe = lose(z.aktuell).bombe;
-  const x = zahlAus(bombe, 'x');
-  const y = zahlAus(bombe, 'y');
-  if (x === undefined || y === undefined) return false;
-  ziel[0] = x;
-  ziel[1] = y;
+  const bombe = z.aktuell.bombe;
+  if (bombe === undefined || bombe === null) return false;
+  ziel[0] = bombe.x;
+  ziel[1] = bombe.y;
   return true;
 }
 

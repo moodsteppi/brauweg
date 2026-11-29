@@ -10,7 +10,6 @@
  */
 
 import { einsetzenErlaubt } from '../faehigkeit';
-import { bodenhoehe } from '../hoehe';
 import type { Karte } from '../karte';
 import type { Golfmodus } from '../modifikator';
 import {
@@ -19,6 +18,7 @@ import {
   type Effektereignis,
   type Ereignis,
   type Partiezustand,
+  ballHoehe,
   neuePartie,
   schlagErlaubt,
   schritt,
@@ -37,7 +37,9 @@ export class Lauf implements Buehnenquelle {
   private warte: Ereignis[] = [];
   private nr = 0;
   private akk = 0;
+  /** Je Ball Ort (x, y) und Höhe des Vortakts — dazwischen wird überblendet. */
   private vorher: number[] = [];
+  private vorherHoch: number[] = [];
 
   constructor(
     karte: Karte,
@@ -58,6 +60,7 @@ export class Lauf implements Buehnenquelle {
     const z = neuePartie({ ...this.opts, loecher: 1, karten: this.karten });
     starteLoch(z, 0, z.takt, this.karten);
     this.vorher = z.baelle.flatMap((b) => [b.x, b.y]);
+    this.vorherHoch = z.baelle.map((b) => ballHoehe(b, this.karten[0]));
     this.warte = [];
     this.akk = 0;
     return z;
@@ -77,13 +80,28 @@ export class Lauf implements Buehnenquelle {
   }
 
   /**
-   * Höhe der Ballunterseite. Solange die Physik noch keine eigene Höhe am
-   * Ball führt, ist das die Bodenhöhe unter ihm.
+   * Höhe der Ballunterseite, zwischen dem letzten und dem aktuellen Takt
+   * überblendet wie der Ort. Was die Höhe eines Balls IST, sagt der Kern
+   * (`ballHoehe`). Ohne das Überblenden ruckte ein Ball im Flug mit 20
+   * Bildern je Sekunde, während er seitlich weich weiterzog.
    */
   hoch(sitz: number): number {
-    const b = this.z.baelle[sitz] as (Partiezustand['baelle'][number] & { z?: number }) | undefined;
+    const b = this.z.baelle[sitz];
     if (b === undefined) return 0;
-    return b.z ?? bodenhoehe(this.karte.hoehen, b.x, b.y);
+    const jetzt = ballHoehe(b, this.karte);
+    const vx = this.vorher[sitz * 2] ?? b.x;
+    const vy = this.vorher[sitz * 2 + 1] ?? b.y;
+    const dx = b.x - vx;
+    const dy = b.y - vy;
+    // Ein Sprung (Wasser, Portal) wird auch in der Höhe nicht überblendet.
+    if (dx * dx + dy * dy > SPRUNG * SPRUNG) return jetzt;
+    const davor = this.vorherHoch[sitz] ?? jetzt;
+    return davor + (jetzt - davor) * (this.akk / TAKT_MS);
+  }
+
+  /** Bruchteil des laufenden Takts, 0 bis 1 — derselbe, mit dem `ort` und `hoch` überblenden. */
+  anteil(): number {
+    return this.akk / TAKT_MS;
   }
 
   darfSchlagen(sitz: number): boolean {
@@ -98,6 +116,11 @@ export class Lauf implements Buehnenquelle {
     return true;
   }
 
+  /** Darf dieser Sitz jetzt die Fähigkeit in seiner Hand einsetzen? Die Antwort gibt der Kern (`einsetzenErlaubt`). */
+  darfEinsetzen(sitz: number): boolean {
+    return einsetzenErlaubt(this.z, sitz);
+  }
+
   /**
    * Setzt die Fähigkeit in der Hand ein (faehigkeit.ts) — derselbe Zug wie am
    * Tisch (`ausloesen`, dort `Golfnetz.loeseAus`). Für eine ungezielte
@@ -105,7 +128,7 @@ export class Lauf implements Buehnenquelle {
    * gerade nichts einsetzen kann (`einsatzsperre`).
    */
   setzeEin(sitz: number, rx: number, ry: number, kraft: number): boolean {
-    if (!einsetzenErlaubt(this.z, sitz)) return false;
+    if (!this.darfEinsetzen(sitz)) return false;
     this.warte.push({ art: 'ausloesen', takt: this.z.takt, sitz, nr: this.nr, rx, ry, kraft });
     this.nr += 1;
     return true;
@@ -121,6 +144,7 @@ export class Lauf implements Buehnenquelle {
       for (let i = 0; i < z.baelle.length; i += 1) {
         this.vorher[i * 2] = z.baelle[i].x;
         this.vorher[i * 2 + 1] = z.baelle[i].y;
+        this.vorherHoch[i] = ballHoehe(z.baelle[i], this.karten[0]);
       }
       const jetzt = this.warte.filter((e) => e.takt <= z.takt).map((e) => ({ ...e, takt: z.takt }));
       this.warte = this.warte.filter((e) => e.takt > z.takt);

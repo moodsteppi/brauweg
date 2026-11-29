@@ -20,12 +20,13 @@ import { BufferAttribute, BufferGeometry, type InstancedMesh, Object3D } from 't
 
 import { gefaelle, hatHoehe } from '../hoehe';
 import type { Karte } from '../karte';
+import { RAND_HOCH } from '../physik';
 import { type Gelaendenetz, type Randstueck, type Streifenlage, type Streifenstueck, randhoehe, streifennetz } from './gelaendenetz';
 import { type Kacheln, Messing, Stoff, netzGeometrie } from './stoffe';
 import { bodenAn } from './zustandslese';
 
-/** Höhe und Dicke der Holzbande am Rand. */
-export const BANDE_H = 0.5;
+/** Höhe und Dicke der Holzbande am Rand. Die Höhe ist die, die der Kern für den Rand nennt (`RAND_HOCH`). */
+export const BANDE_H = RAND_HOCH;
 export const BANDE_T = 0.5;
 /** Höhe der Deckleiste auf der Bande. */
 const DECKEL_H = 0.08;

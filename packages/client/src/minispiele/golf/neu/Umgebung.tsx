@@ -67,6 +67,8 @@ import { BILDER, type Kacheln, Messing, Modellschar, type Scharteil, Stoff, kurs
  * ----------------------------------------------------------------------- */
 
 function Himmel({ oben, unten }: { oben: string; unten: string }): React.JSX.Element {
+  // Einmal angelegt; die Farben schreibt der Effekt darunter nach.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const uniforms = useMemo(() => ({ oben: { value: new Color(oben) }, unten: { value: new Color(unten) } }), []);
   useEffect(() => {
     uniforms.oben.value.set(oben);
@@ -699,7 +701,7 @@ function Laternenschein({ lichter, farbe }: { lichter: Kulisse['lichter']; farbe
     for (let i = 0; i < hell.length; i += 1) {
       const l = lampen.current[i];
       // Ein leises Flackern, jede Laterne in ihrem Takt.
-      if (l) l.intensity = 22 + Math.sin(t * 7 + i * 2.3) * 1.6 + Math.sin(t * 13.1 + i) * 0.9;
+      if (l) l.intensity = 14 + Math.sin(t * 7 + i * 2.3) * 1.1 + Math.sin(t * 13.1 + i) * 0.6;
     }
   });
   return (
@@ -717,7 +719,7 @@ function Laternenschein({ lichter, farbe }: { lichter: Kulisse['lichter']; farbe
           }}
           position={[l.x, l.hoch, l.y]}
           color={farbe}
-          intensity={22}
+          intensity={14}
           distance={11}
           decay={1.8}
         />

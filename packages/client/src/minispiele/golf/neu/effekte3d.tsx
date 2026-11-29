@@ -280,7 +280,18 @@ export function Funkenflug({ karte, quelle, farben }: { karte: Karte; quelle: Bu
     const dt = Math.min(delta, 0.1);
     const effekte = quelle.effekte;
     for (let k = 0; k < effekte.length; k += 1) {
-      const e = effekte[k] as { art: string; sitz?: number; x?: number; y?: number; zielX?: number; zielY?: number; staerke?: number; powerup?: string; stoer?: string };
+      const e = effekte[k] as {
+        art: string;
+        sitz?: number;
+        x?: number;
+        y?: number;
+        zielX?: number;
+        zielY?: number;
+        staerke?: number;
+        powerup?: string;
+        stoer?: string;
+        faehigkeit?: string;
+      };
       if (typeof e.x !== 'number' || typeof e.y !== 'number') continue;
       const x = e.x;
       const z = e.y;
@@ -327,15 +338,35 @@ export function Funkenflug({ karte, quelle, farben }: { karte: Karte; quelle: Bu
           ring(x, y - BALL_R + 0.05, z, FAEHIGKEITSFARBE.tausch, 0.45, 1.6);
           if (typeof e.zielX === 'number' && typeof e.zielY === 'number') ring(e.zielX, bodenAn(karte, e.zielX, e.zielY) + 0.05, e.zielY, FAEHIGKEITSFARBE.tausch, 0.45, 1.6);
           break;
+        case 'landung': {
+          // Der Ball setzt nach einem Flug auf: Staub, je härter, desto mehr.
+          const wucht = e.staerke ?? 0;
+          ring(x, y - BALL_R + 0.04, z, '#f4ead0', 0.3, 0.8 + Math.min(1.3, wucht / 9));
+          const n = Math.min(10, 3 + Math.round(wucht / 2.5));
+          for (let i = 0; i < n; i += 1) funke(x, y - BALL_R + 0.08, z, '#e8dcc0', 0.32, 2.4, 1.3, false);
+          break;
+        }
+        case 'eingefroren':
+          ring(x, y - BALL_R + 0.05, z, FAEHIGKEITSFARBE.eisblock, 0.5, 1.6);
+          for (let i = 0; i < 10; i += 1) funke(x, y + 0.3, z, i % 2 === 0 ? '#e6f7ff' : FAEHIGKEITSFARBE.eisblock, 0.5, 2.4, 2.2, false);
+          break;
+        case 'aufgetaut':
+          // Das Eis bricht: Splitter fliegen in alle Richtungen.
+          ring(x, y - BALL_R + 0.05, z, '#e6f7ff', 0.4, 1.8);
+          for (let i = 0; i < 18; i += 1) funke(x, y + 0.1, z, i % 2 === 0 ? '#e6f7ff' : FAEHIGKEITSFARBE.eisblock, 0.6, 4.4, 4, false);
+          break;
+        case 'kisteWieder':
+          ring(x, y - BALL_R + 0.05, z, '#ffe9a8', 0.45, 1.3);
+          break;
         case 'lochstart':
         case 'lochende':
           break;
         default: {
-          /* Einsammeln, Schild, Störschlag — und alles, was die Physik noch
-             dazulernt (Kiste, Eisblock, Landung): ein Ring in der Farbe der
-             Fähigkeit, ein paar Funken. Ein Ereignis, das die Bühne nicht
-             kennt, bleibt so nicht unsichtbar. */
-          const farbe = farbeVon(e.powerup ?? e.stoer ?? (e.art === 'schild' ? 'schild' : (lose(e).faehigkeit as string | undefined)));
+          /* Kiste eingesammelt, Fähigkeit eingesetzt, Schild wehrt ab, alter
+             Störschlag — und alles, was die Physik noch dazulernt: ein Ring
+             in der Farbe der Fähigkeit, ein paar Funken. Ein Ereignis, das
+             die Bühne nicht kennt, bleibt so nicht unsichtbar. */
+          const farbe = farbeVon(e.faehigkeit ?? e.powerup ?? e.stoer ?? (e.art === 'schild' ? 'schild' : null));
           ring(x, y - BALL_R + 0.05, z, farbe, 0.42, 1.5);
           for (let i = 0; i < 8; i += 1) funke(x, y + 0.2, z, farbe, 0.42, 3.4, 3.2, false);
         }
@@ -408,10 +439,6 @@ export function Funkenflug({ karte, quelle, farben }: { karte: Karte; quelle: Bu
       ))}
     </group>
   );
-}
-
-function lose(o: unknown): Record<string, unknown> {
-  return (o ?? {}) as Record<string, unknown>;
 }
 
 /* --------------------------------------------------------------------------

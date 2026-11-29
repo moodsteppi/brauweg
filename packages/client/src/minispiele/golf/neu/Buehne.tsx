@@ -13,8 +13,13 @@
  *
  * Die Bühne füllt das Element, in dem sie steht, und bringt ihre Leinwand
  * selbst mit. Die Kulisse stellt sie aus `karte.kurs` auf (kurse3d.ts,
- * kulisse.ts) — der Aufrufer gibt keine Koordinaten mehr mit. Beim
- * Lochwechsel bekommt sie vom Aufrufer einen neuen `key` und baut neu auf.
+ * kulisse.ts) — der Aufrufer gibt keine Koordinaten mehr mit.
+ *
+ * **Lochwechsel:** Wechselt `karte` oder `loch`, baut die Bühne ihre Szene
+ * neu auf — die Leinwand bleibt dieselbe. Der Aufrufer gibt der Bühne
+ * deshalb KEINEN `key` je Loch: Eine neue Leinwand je Loch wäre je Loch ein
+ * neuer WebGL-Kontext, und davon verträgt ein Handy nur wenige („Context
+ * Lost", CLAUDE.md).
  *
  * **Ohne WebGL** (oder nach „Context Lost") zeigt sie eine schlichte
  * Draufsicht mit demselben Zielen (Rueckfall.tsx) und meldet das über
@@ -54,19 +59,19 @@ import {
   type Object3D,
   type PerspectiveCamera,
   SphereGeometry,
+  TorusGeometry,
   Vector3,
 } from 'three';
 
 import { vorschau } from '../eingabe';
 import { hoehenspanne } from '../hoehe';
 import { type Karte, istRechteck } from '../karte';
-import { BALL_R, LOCH_R } from '../physik';
+import { BALL_R, LOCH_R, MAUER_HOCH } from '../physik';
 import { Ballzauber, Bombe, FAEHIGKEITSFARBE, Funkenflug, Kisten, Wetter } from './effekte3d';
 import { Gelaende, flaecheKreis, flaecheRechteck } from './gelaende';
 import { gelaendenetz } from './gelaendenetz';
 import { GolfPinguin } from './GolfPinguin';
 import {
-  type Blick3,
   folgeAnteil,
   fuehreNach,
   haltAmRand,
@@ -78,14 +83,14 @@ import {
   winkelZum,
   zielBlick,
 } from './kamera3d';
-import { MAUER_HOCH, deckungsplan, kulisseFuer } from './kulisse';
+import { deckungsplan, kulisseFuer } from './kulisse';
 import { type Kachelrolle, KACHELROLLEN, type Kurs3d, kursVon, modellwuensche } from './kurse3d';
 import type { Buehnenquelle } from './quelle';
 import { Rueckfall, hatWebgl } from './Rueckfall';
 import { Aufstellung, type Kacheln, Messing, Stoff, rundUV, useGemalt, useKacheln, useModelle, weltUV } from './stoffe';
 import { Fahne, Umgebung } from './Umgebung';
 import { Zonen } from './zonen3d';
-import { ballMass, bodenAn, eingefroren, haelt, huepfer, wirkung } from './zustandslese';
+import { ballMass, bodenAn, eingefroren, haelt, huepfer, scharf, wirkung } from './zustandslese';
 
 /** Länge, die ein Mauermodul in der Reihe ungefähr bekommt. */
 const MODUL_LANG = 1.3;
@@ -114,11 +119,16 @@ export interface BuehneProps {
   quelle: Buehnenquelle;
   /**
    * Die Bahn, die gerade gespielt wird. Eigens gereicht und nicht aus der
-   * Quelle gelesen, damit die Bühne beim Lochwechsel neu aufbaut: Der
-   * Aufrufer gibt ihr dann einen neuen `key`. Ihr `kurs` bestimmt Kacheln,
-   * Licht und Kulisse; ohne Angabe steht der Burghof da.
+   * Quelle gelesen, damit die Bühne beim Lochwechsel neu aufbaut. Ihr `kurs`
+   * bestimmt Kacheln, Licht und Kulisse; ohne Angabe steht der Burghof da.
    */
   karte: Karte;
+  /**
+   * Der Lochindex. Wechselt er (oder die Bahn), baut die Bühne ihre Szene
+   * neu auf; die Leinwand bleibt. Ohne Angabe zählt nur die Bahn — das
+   * genügt, solange keine Bahn zweimal hintereinander gespielt wird.
+   */
+  loch?: number;
   /** Der eigene Sitz. */
   sitz: number;
   /** Farbe je Sitz. */
@@ -563,10 +573,55 @@ function Licht({ kurs, breite, hoehe }: { kurs: Kurs3d; breite: number; hoehe: n
   );
 }
 
-type Szenenprops = Pick<BuehneProps, 'quelle' | 'karte' | 'sitz' | 'farben' | 'namen' | 'ziel' | 'onBereit'>;
+type Kernprops = Pick<BuehneProps, 'quelle' | 'karte' | 'loch' | 'sitz' | 'farben' | 'namen' | 'ziel' | 'onBereit'>;
 
-function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenprops): React.JSX.Element {
+interface Szenenprops extends Omit<Kernprops, 'loch'> {
+  kurs: Kurs3d;
+  kacheln: Kacheln;
+  modelle: Readonly<Record<string, Object3D>>;
+  /** Die Modelle des Kurses sind geladen (oder durch ihren Ersatz gedeckt). */
+  fertig: boolean;
+}
+
+const OHNE_DACH: readonly Kachelrolle[] = KACHELROLLEN.filter((r) => r !== 'dach');
+const NUR_DACH: readonly Kachelrolle[] = ['dach'];
+const KEINE_ROLLEN: readonly Kachelrolle[] = [];
+
+/**
+ * Lädt, was dem KURS gehört (Kacheln, Modelle), und stellt darin die Szene
+ * des laufenden Lochs auf. Der Kern bleibt über den Lochwechsel stehen: Die
+ * sechs Bahnen eines Kurses teilen sich ihre Grafik, und sie je Loch neu zu
+ * laden hieße, zwanzig Modelle und acht 1024er-Kacheln sechsmal in den
+ * Grafikspeicher zu schieben. Neu gebaut wird je Loch nur die Szene.
+ */
+function Kern({ quelle, karte, loch, sitz, farben, namen, ziel, onBereit }: Kernprops): React.JSX.Element {
   const kurs = useMemo(() => kursVon(karte.kurs), [karte.kurs]);
+  const wuensche = useMemo(() => modellwuensche(kurs), [kurs]);
+  const { modelle, fertig } = useModelle(wuensche, kurs.ordner);
+  const haupt = useKacheln(kurs, OHNE_DACH);
+  // Das Dach braucht nur ein Turm aus Grundkörpern — also erst, wenn feststeht, dass das Turmmodell fehlt.
+  const turmFehlt = fertig && modelle[kurs.modelle.hindernisturm.modell] === undefined;
+  const dach = useKacheln(kurs, turmFehlt ? NUR_DACH : KEINE_ROLLEN);
+  const kacheln = useMemo<Kacheln>(() => ({ ...haupt, dach: dach.dach }), [haupt, dach]);
+  return (
+    <Szene
+      key={`${loch ?? 0}:${karte.id}`}
+      quelle={quelle}
+      karte={karte}
+      sitz={sitz}
+      farben={farben}
+      namen={namen}
+      ziel={ziel}
+      onBereit={onBereit}
+      kurs={kurs}
+      kacheln={kacheln}
+      modelle={modelle}
+      fertig={fertig}
+    />
+  );
+}
+
+function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kacheln, modelle, fertig }: Szenenprops): React.JSX.Element {
   const kulisse = useMemo(() => kulisseFuer(karte, kurs), [karte, kurs]);
   const plan = useMemo(() => deckungsplan(kulisse, karte), [kulisse, karte]);
   /** Wie groß jedes Teil gerade gezeigt wird (1 = ganz) und wie groß es sein soll. */
@@ -576,12 +631,7 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
   const gipfel = useMemo(() => hoehenspanne(karte).hoch, [karte]);
   const boden = useMemo(() => (x: number, z: number): number => bodenAn(karte, x, z), [karte]);
 
-  const wuensche = useMemo(() => modellwuensche(kurs), [kurs]);
-  const { modelle, fertig } = useModelle(wuensche, kurs.ordner);
-  // Das Dach braucht nur ein Turm aus Grundkörpern; ohne Türme wird es gar nicht erst geladen.
-  const rollen = useMemo<readonly Kachelrolle[]>(() => KACHELROLLEN.filter((r) => r !== 'dach' || kulisse.tuerme.length > 0), [kulisse.tuerme.length]);
-  const kacheln = useKacheln(kurs, rollen);
-
+  // Gemeldet je Loch: Die Szene ist neu, auch wenn die Grafik des Kurses schon vom letzten Loch da ist.
   const bereit = useRef(onBereit);
   bereit.current = onBereit;
   useEffect(() => {
@@ -592,12 +642,16 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
   const leiber = useRef<(Group | null)[]>([]);
   const ballstoffe = useRef<(MeshStandardMaterial | null)[]>([]);
   const blasen = useRef<(Mesh | null)[]>([]);
+  const auren = useRef<(Mesh | null)[]>([]);
+  /** Welche Farbe jede Aura gerade trägt — gesetzt wird nur bei einem Wechsel. */
+  const aurenArt = useRef<(string | null)[]>([]);
   const eisbloecke = useRef<(Mesh | null)[]>([]);
   const schatten = useRef<(Mesh | null)[]>([]);
   const punkte = useRef<(Mesh | null)[]>([]);
   const golfer = useRef<Group>(null);
   const ort = useRef<[number, number]>([0, 0]);
   const pfad = useRef<number[]>([]);
+  const pfadHoch = useRef<number[]>([]);
   const blick = useMemo(() => neuerBlick(), []);
   const soll = useMemo(() => neuerBlick(), []);
   const blickSteht = useRef(false);
@@ -617,6 +671,8 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
       blase: new SphereGeometry(BALL_R * 1.6, 22, 16),
       eis: new BoxGeometry(BALL_R * 2.5, BALL_R * 2.45, BALL_R * 2.5),
       fleck: new CircleGeometry(BALL_R * 1.05, 20),
+      // Kein voller Ring: Die Lücken lassen ihn sichtbar kreisen.
+      aura: new TorusGeometry(BALL_R * 1.5, 0.035, 6, 28, Math.PI * 1.55),
       punkt: new CircleGeometry(0.13, 14),
     }),
     [],
@@ -684,6 +740,20 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
       }
       const eis = eisbloecke.current[s];
       if (eis) eis.visible = eingefroren(b);
+      // Scharf geschaltet (wirkt mit dem nächsten Schlag): ein Ring am Boden in der Farbe der Fähigkeit.
+      const aura = auren.current[s];
+      if (aura) {
+        const art = scharf(b);
+        aura.visible = art !== null;
+        if (art !== null) {
+          if (aurenArt.current[s] !== art) {
+            aurenArt.current[s] = art;
+            (aura.material as MeshBasicMaterial).color.set(FAEHIGKEITSFARBE[art] ?? '#ffffff');
+          }
+          aura.rotation.z = clock.elapsedTime * 2.2;
+          aura.scale.setScalar(1 + Math.sin(clock.elapsedTime * 5 + s) * 0.08);
+        }
+      }
 
       // Im Flug ein Fleck am Boden: Daran sieht man, wie hoch der Ball ist und wo er herunterkommt.
       if (fleck) {
@@ -716,7 +786,7 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
     // Vorschau: nur beim Ausholen, und aus der echten Physik. Die Punkte liegen auf dem Gelände.
     const zeigen = darf && wissen.zieht && wissen.kraft > 0;
     if (zeigen) {
-      vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, quelle.karten, pfad.current, VORSCHAU_PUNKTE);
+      vorschau(z, sitz, Math.cos(wissen.winkel), Math.sin(wissen.winkel), wissen.kraft, quelle.karten, pfad.current, VORSCHAU_PUNKTE, pfadHoch.current);
     }
     for (let i = 0; i < VORSCHAU_PUNKTE; i += 1) {
       const punkt = punkte.current[i];
@@ -726,7 +796,8 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
       if (sichtbar) {
         const px = pfad.current[i * 2];
         const py = pfad.current[i * 2 + 1];
-        punkt.position.set(px, boden(px, py) + 0.03, py);
+        // Im Flug liegt der Punkt in der Luft: So sieht man den Bogen über Stufe und Schanze.
+        punkt.position.set(px, Math.max(boden(px, py), pfadHoch.current[i] ?? -Infinity) + 0.03, py);
       }
     }
 
@@ -856,6 +927,17 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
               >
                 <meshStandardMaterial color="#bfe9ff" transparent opacity={0.58} roughness={0.08} metalness={0.2} depthWrite={false} />
               </mesh>
+              <mesh
+                ref={(a) => {
+                  auren.current[s] = a;
+                }}
+                geometry={formen.aura}
+                position={[0, 0.05, 0]}
+                rotation-x={-Math.PI / 2}
+                visible={false}
+              >
+                <meshBasicMaterial transparent opacity={0.9} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+              </mesh>
             </group>
             {s !== sitz && <Namensschild name={namen[s] ?? ''} farbe={farbe} />}
           </group>
@@ -900,7 +982,7 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit }: Szenenpro
 
 /** Die Bühne mit eigener Leinwand — oder die Draufsicht, wenn es kein WebGL gibt. */
 function Rahmen(props: BuehneProps): React.JSX.Element {
-  const { quelle, karte, sitz, farben, namen, ziel, onRueckfall, onBereit, flach } = props;
+  const { quelle, karte, loch, sitz, farben, namen, ziel, onRueckfall, onBereit, flach } = props;
   const [verloren, setVerloren] = useState(false);
   // Geprüft, bevor die Leinwand entsteht: Ein gescheiterter Aufbau ließe eine leere Fläche zurück.
   const webgl = useMemo(() => hatWebgl(), []);
@@ -938,7 +1020,8 @@ function Rahmen(props: BuehneProps): React.JSX.Element {
         abbau.current = () => leinwand.removeEventListener('webglcontextlost', weg);
       }}
     >
-      <Szene quelle={quelle} karte={karte} sitz={sitz} farben={farben} namen={namen} ziel={ziel} onBereit={onBereit} />
+      {/* Je Loch wird im Kern die SZENE neu gebaut, nicht die Leinwand. */}
+      <Kern quelle={quelle} karte={karte} loch={loch} sitz={sitz} farben={farben} namen={namen} ziel={ziel} onBereit={onBereit} />
     </Canvas>
   );
 }
@@ -952,8 +1035,8 @@ function Rahmen(props: BuehneProps): React.JSX.Element {
 export function Buehne(props: BuehneProps): React.JSX.Element {
   const inLeinwand = useContext(FiberKontext) != null;
   if (inLeinwand) {
-    const { quelle, karte, sitz, farben, namen, ziel, onBereit } = props;
-    return <Szene quelle={quelle} karte={karte} sitz={sitz} farben={farben} namen={namen} ziel={ziel} onBereit={onBereit} />;
+    const { quelle, karte, loch, sitz, farben, namen, ziel, onBereit } = props;
+    return <Kern quelle={quelle} karte={karte} loch={loch} sitz={sitz} farben={farben} namen={namen} ziel={ziel} onBereit={onBereit} />;
   }
   return <Rahmen {...props} />;
 }

@@ -63,7 +63,7 @@ function getoent(farbe: string, faktor: number): string {
 type Flaechenzone = Exclude<Zone, ZoneDrehkreuz>;
 
 /** Fläche einer Zone (Kreis oder Rechteck), um `mehr` nach außen gewachsen. */
-function useFlaeche(karte: Karte, zone: Flaechenzone, mehr: number, hub: number, jeEinheit: number): BufferGeometry {
+function useFlaeche(karte: Pick<Karte, 'breite' | 'hoehe' | 'hoehen'>, zone: Flaechenzone, mehr: number, hub: number, jeEinheit: number): BufferGeometry {
   const geo = useMemo(() => {
     if (istKreis(zone)) return flaecheKreis(karte, zone.x, zone.y, zone.r + mehr, hub, jeEinheit);
     return flaecheRechteck(karte, zone.x - mehr, zone.y - mehr, zone.w + mehr * 2, zone.h + mehr * 2, hub, jeEinheit);
@@ -126,13 +126,28 @@ function Wasser({
 }): React.JSX.Element {
   const ufer = useFlaeche(karte, zone, 0.16, HUB / 2, 0);
   const grund = useFlaeche(karte, zone, 0, HUB, 0);
-  const flaeche = useFlaeche(karte, zone, 0, HUB * 2.4, 1 / 3);
-  const glanz = useFlaeche(karte, zone, 0, HUB * 3.4, 1 / 4.3);
+  /* Wasser steht waagerecht, auch wenn der Boden darunter eine Mulde ist:
+     Der Spiegel liegt auf der Höhe des tiefsten Punkts am Ufer, und die
+     Mulde darunter füllt sich. Auf ebenem Boden ist das der Boden selbst. */
+  const eben = useMemo(() => ({ breite: karte.breite, hoehe: karte.hoehe }), [karte.breite, karte.hoehe]);
+  const flaeche = useFlaeche(eben, zone, 0, HUB * 2.4, 1 / 3);
+  const glanz = useFlaeche(eben, zone, 0, HUB * 3.4, 1 / 4.3);
   const ringe = useRef<(Mesh | null)[]>([]);
   const mx = istKreis(zone) ? zone.x : zone.x + zone.w / 2;
   const mz = istKreis(zone) ? zone.y : zone.y + zone.h / 2;
   const gross = istKreis(zone) ? zone.r : Math.min(zone.w, zone.h) / 2;
-  const hoch = bodenAn(karte, mx, mz) + HUB * 4.4;
+  const spiegel = useMemo(() => {
+    let tief = Infinity;
+    for (let i = 0; i < 32; i += 1) {
+      const w = (i / 32) * Math.PI * 2;
+      // Am Rechteck läuft die Probe auf der Ellipse durch die Kantenmitten — für den tiefsten Uferpunkt genau genug.
+      const rx = istKreis(zone) ? zone.r : zone.w / 2;
+      const rz = istKreis(zone) ? zone.r : zone.h / 2;
+      tief = Math.min(tief, bodenAn(karte, mx + Math.cos(w) * rx, mz + Math.sin(w) * rz));
+    }
+    return Number.isFinite(tief) ? tief : 0;
+  }, [karte, zone, mx, mz]);
+  const hoch = spiegel + HUB * 4.4;
   // Wellenringe: drei Ringe, versetzt, die von innen nach außen laufen und dabei verblassen.
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -154,11 +169,11 @@ function Wasser({
       <mesh geometry={grund}>
         <meshStandardMaterial color={getoent(kachel.farbe, 0.45)} roughness={1} />
       </mesh>
-      <mesh geometry={flaeche} receiveShadow>
+      <mesh geometry={flaeche} position-y={spiegel} receiveShadow>
         <Stoff kachel={kachel} rau={0.25} metall={0.1} durchsicht={0.84} />
       </mesh>
       {zweite && (
-        <mesh geometry={glanz}>
+        <mesh geometry={glanz} position-y={spiegel}>
           <meshBasicMaterial map={zweite} transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       )}

@@ -31,6 +31,7 @@
 
 import { bodenhoehe } from '../hoehe';
 import { type Karte, istRechteck } from '../karte';
+import { MAUER_HOCH } from '../physik';
 import { type Kurs3d, type Vorratsteil, kursVon } from './kurse3d';
 
 /** Wozu ein Teil dasteht — für die Bühne (Leuchten, Ducken) und die Tests. */
@@ -471,9 +472,6 @@ export interface Deckungsplan {
   wand: number[];
   anzahl: number;
 }
-
-/** Höhe der gereihten Bahnmauer samt Zinnen. */
-export const MAUER_HOCH = 1.0;
 
 export function deckungsplan(kulisse: Kulisse, karte: Pick<Karte, 'waende' | 'hoehen'>): Deckungsplan {
   const plan: Deckungsplan = { verdecker: [], teil: [], zuschauer: [], turm: [], wand: [], anzahl: 0 };

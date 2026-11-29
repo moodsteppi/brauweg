@@ -37,6 +37,21 @@ export interface Buehnenquelle {
    * `false`, wenn der Sitz gerade nicht darf.
    */
   schlage(sitz: number, rx: number, ry: number, kraft: number): boolean;
+  /**
+   * Darf dieser Sitz JETZT die Fähigkeit in seiner Hand einsetzen? Die Antwort
+   * gibt der Kern (`einsetzenErlaubt` in faehigkeit.ts) — warum nicht, sagt
+   * `einsatzsperre(zustand(), sitz)`. An Bahnen ohne Kisten immer `false`.
+   */
+  darfEinsetzen(sitz: number): boolean;
+  /**
+   * Setzt die Fähigkeit in der Hand ein — derselbe Zug wie am Tisch
+   * (`ausloesen`). Richtung und Kraft zählen nur bei einer gezielten
+   * Fähigkeit (Bombe: die Zielstelle liegt `kraft · 16` Einheiten vor dem
+   * Ball); sonst sind sie ohne Bedeutung (üblich: `0, -1, 1`). `false`, wenn
+   * der Sitz gerade nichts einsetzen kann oder der Zug nicht abgesetzt wurde.
+   * Ob er WIRKT, entscheidet der Kern zum Takt des Zugs.
+   */
+  setzeEin(sitz: number, rx: number, ry: number, kraft: number): boolean;
   /** Was seit dem letzten `vor` passiert ist — für Bild und Ton (eingelocht, Bande, Wasser …). */
   readonly effekte: readonly Effektereignis[];
   /**

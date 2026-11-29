@@ -19,7 +19,7 @@
  * also trotzdem ordentlich da.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   BufferAttribute,
@@ -470,7 +470,9 @@ export function Modellschar({
     }
   };
 
-  useEffect(() => {
+  /* Vor dem ersten Bild: Eine frische Schar stellt alle Teile in voller
+     Größe an den Ursprung, und ein Bild lang stünde dort ein Haufen Häuser. */
+  useLayoutEffect(() => {
     gesetzt.current = new Float32Array(teile.length).fill(1);
     for (let i = 0; i < teile.length; i += 1) setze(i, 1);
     for (const n of netze) n.netz.instanceMatrix.needsUpdate = true;

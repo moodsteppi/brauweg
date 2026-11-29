@@ -465,3 +465,71 @@ Aufprall von 8 E/s, das ist ein Fall aus gut 1 E).
 lassen, die Höhe springt dann im Bild. Wasser, Portal und Strudel wirken nur
 am Boden: Über einen Teich kann man fliegen. Kisten gibt es nur im
 Fun-Modus; an einer Bahn mit Kisten fallen die gewürfelten Felder weg.
+
+## 7. Die Bühne (Paket B)
+
+**Stand 29.11.2026: gebaut, Typen und Tests grün — im Browser noch nicht
+angesehen** (gebaut wurde, während am Rechner gespielt wurde; die Sichtprobe
+steht aus). Alles liegt unter `packages/client/src/minispiele/golf/neu/`.
+
+### 7.1 Aufruf
+
+```tsx
+<Buehne quelle karte loch? sitz farben namen ziel onRueckfall? onBereit? flach? />
+```
+
+Die Bühne füllt ihr Elternelement und bringt ihre Leinwand selbst mit. **Kein
+`key` je Loch und keine eigene `<Canvas>` darum:** Wechselt `karte` oder
+`loch`, baut sie nur ihre Szene neu; Leinwand, Kacheln und Modelle des
+Kurses bleiben stehen. `onBereit` meldet je Loch, wenn die Modelle da sind,
+`onRueckfall` einmal, wenn statt 3D die Draufsicht steht (`'kein-webgl'`,
+`'kontext-verloren'`, `'gewuenscht'`).
+
+### 7.2 Was eine Quelle können muss (`quelle.ts`)
+
+`karten`, `zustand()`, `vor(dtMs)`, `ort(sitz, ziel)`, `hoch(sitz)` (überblendet
+wie der Ort), `darfSchlagen`, `schlage`, `darfEinsetzen`, `setzeEin`,
+`effekte`, dazu optional `anteil()` (Bruchteil des laufenden Takts — damit
+dreht das Drehkreuz zwischen zwei Takten weich weiter).
+
+### 7.3 Was die Bühne aus der Bahn macht — für Paket D
+
+- **`kurs`** der Bahn wählt Kacheln, Panorama, Licht und Kulisse
+  (`kurse3d.ts`); ohne Angabe oder bei unbekannter Kennung steht der Burghof.
+- **Die Kulisse** stellt `kulisseFuer(karte)` selbst auf, aus Größe, Loch-
+  und Abschlagseite und einer Saat aus der Bahnkennung. Niemand setzt mehr
+  Koordinaten. Der Blickfang steht hinter der Bahnkante, zu der das Loch vom
+  ersten Abschlag aus liegt.
+- **Türme** stehen von selbst an freien Enden gerader Mauern (Rechteckwand,
+  mindestens 2,5 lang, 0,5 bis 1,4 dick, Ende nicht an der Bande und nicht an
+  einer anderen Wand), höchstens vier je Bahn. Der Turm ist Schmuck und
+  ragt seitlich rund 0,3 über eine Mauer von 1 Dicke hinaus — die Physik
+  kennt nur die Mauer. Wer keinen Turm will, lässt die Mauer an der Bande
+  oder an einer anderen Wand enden.
+- **Mauern** sind 1 hoch (`MAUER_HOCH`), die Randbande 0,5 (`RAND_HOCH`) und
+  folgt dem Gelände; liegt der Boden an der Bahnkante über oder unter dem
+  Platz, steht darunter ein gemauerter Sockel.
+- **Wasser** steht waagerecht auf der Höhe seines tiefsten Uferpunkts — in
+  einer Mulde füllt es sie, an einem Hang sieht es falsch aus.
+- **Sprungfeld, Portal, Strudel, Bumper, Drehkreuz** stehen eben auf der
+  Bodenhöhe ihrer Mitte: nicht auf eine Rampe oder über eine Stufe legen.
+
+### 7.4 Ablage der Grafik — für Paket E
+
+Burghof: `/golf/neu/<datei>.webp`, `/golf/neu/modelle/<name>.glb`,
+`/golf/neu/panorama-1.webp` und `-2`. Jeder weitere Kurs:
+`/golf/neu/<kurs>/<rolle>.webp` mit den Rollen `bahn`, `umland`, `platz`,
+`bande`, `mauer`, `sand`, `wasser`, `eis`, `dach`;
+`/golf/neu/<kurs>/panorama-1.webp` und `-2`;
+`/golf/neu/<kurs>/modelle/<name>.glb`. Welche Modelle ein Kurs erwartet und
+was einspringt, solange eines fehlt, steht in `kurse3d.ts` (`modelle`,
+jeweils `ersatz`). Eine fehlende Datei ist kein Fehler: Es springt die
+genannte Burghof-Datei ein, sonst eine Farbe bzw. der Platz bleibt leer.
+
+### 7.5 Ansehen
+
+`/probe/golf-neu?bahn=burgtor|hoehe|zonen&kurs=burghof|piratenbucht|eisberg`,
+dazu `&fall=zielen|rollen|uebersicht|jubel|eis|rueckfall`, `&kraft=0.85`,
+`&effekt=wind|regen|riesenball|miniball|gummiwaende|zeitlupe|schwerelos`,
+`&faehigkeit=turbo|magnet|geist|schild|bombe|eisblock` (Kopf von
+`proben/golf-neu/ProbeGolfNeu.tsx`).
