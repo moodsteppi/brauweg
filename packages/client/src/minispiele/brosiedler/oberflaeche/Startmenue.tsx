@@ -55,9 +55,11 @@ interface MenueProps {
   onNeu: () => void;
   onLoeschen: (platz: number) => void;
   onEinstellungen: () => void;
+  /** Zurück in den Hub — nur, wenn das Spiel aus dem Hub geöffnet wurde. */
+  onZurueck?: () => void;
 }
 
-export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onEinstellungen }: MenueProps): React.JSX.Element {
+export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onEinstellungen, onZurueck }: MenueProps): React.JSX.Element {
   const [loeschen, setLoeschen] = useState<number | null>(null);
   const jetzt = Date.now();
   return (
@@ -136,6 +138,11 @@ export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onE
             </button>
           )}
           {zuletzt < 0 && <span style={{ flex: 1 }} />}
+          {onZurueck && (
+            <button type="button" className={stil.zweitknopf} style={{ flex: '0 0 auto' }} onClick={onZurueck} data-zurueck>
+              {t('brosiedler.menue.zurueck')}
+            </button>
+          )}
           <button type="button" className={stil.zweitknopf} style={{ flex: '0 0 auto' }} onClick={onEinstellungen} aria-label={t('brosiedler.menue.einstellungen')}>
             <AktionSymbol name="menue" groesse={26} />
           </button>

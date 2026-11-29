@@ -65,6 +65,8 @@
 .wurzel {
   position: fixed;
   inset: 0;
+  /* Wie Flying Bro: Aus dem Hub geöffnet liegt das Spiel über Reiterleiste und Kopf. */
+  z-index: 60;
   overflow: hidden;
   background: #0d2a3a;
   /* Kein Wischen der Seite, kein Doppeltipp-Zoom: Die Gesten gehören der Karte. */
