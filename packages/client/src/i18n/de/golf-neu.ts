@@ -109,6 +109,7 @@ export default {
   'golf.neu.faehigkeit.hinweis.zielt': 'Loslassen setzt ein, Tippen bricht ab',
   'golf.neu.faehigkeit.hinweis.sofort': 'Tippen setzt ein',
   'golf.neu.faehigkeit.hinweis.gesperrt': 'Gerade nicht einsetzbar',
+  'golf.neu.kraft.max': 'MAX',
   // Warum sich eine Fähigkeit gerade nicht einsetzen lässt (`einsatzsperre` im Kern).
   'golf.neu.faehigkeit.sperre.fuehrt': 'Du führst. Störungen sind für die Verfolger.',
   'golf.neu.faehigkeit.sperre.genutzt': 'Eine Störung je Loch. Deine ist schon raus.',
