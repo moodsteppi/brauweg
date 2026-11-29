@@ -43,11 +43,15 @@ it('ein eingeladener Freund tritt bei und steht dann auf der Bühne', () => {
   expect(screen.getByRole('region', { name: /Gruppe 2 von 8/ })).toBeTruthy();
 });
 
-it('Spielen führt allein direkt in das gewählte Spiel, Golf in den Golf-Einstieg der Gruppe', () => {
+it('Spielen führt bei Golf in den Golf-Einstieg und von dort über die Golf-Reise ins Spiel', () => {
   const { onPick } = zeige();
   fireEvent.click(screen.getByRole('button', { name: /Spielen/ }));
   // Vorgabe ist Golf: erst die Kursauswahl mit Sternen.
   expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Sterne holen/ }));
+  // Allein geht es über die Golf-Reise (Story-Karte) ins Spiel.
+  fireEvent.click(screen.getByRole('button', { name: /Golf-Reise/ }));
+  expect(screen.getByRole('region', { name: 'Karte der Kurse' })).toBeTruthy();
+  const spielen = screen.getAllByRole('button', { name: /Spielen/ });
+  fireEvent.click(spielen[spielen.length - 1]!);
   expect(onPick).toHaveBeenCalledWith('golf');
 });

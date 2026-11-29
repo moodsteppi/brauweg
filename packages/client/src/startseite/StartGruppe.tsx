@@ -325,7 +325,15 @@ export function StartGruppe({
             <img src="/hub/start-einstiege/play.webp" alt="" />
             <span>
               <strong>{ichFuehre ? 'Spielen' : 'Bereit'}</strong>
-              <small>{ichFuehre ? (allein ? 'Allein starten' : `Mit Gruppe (${gruppe.length})`) : gruppe.find((m) => m.ich)?.bereit ? 'Bereit ✓ · warte auf die Gruppe' : 'Tippen, wenn du bereit bist'}</small>
+              <small>
+                {ichFuehre
+                  ? allein
+                    ? 'Allein starten'
+                    : `Mit Gruppe (${gruppe.length})`
+                  : gruppe.find((m) => m.ich)?.bereit
+                    ? 'Bereit ✓ · warte auf die Gruppe'
+                    : 'Tippen, wenn du bereit bist'}
+              </small>
             </span>
           </button>
         </div>
@@ -756,7 +764,8 @@ function EmoteRad({ onEmote, onShop, onZu }: { onEmote: (e: Emote) => void; onSh
       <div className="sg-schleier sg-rad-schleier" onClick={onZu} role="presentation">
         <div className="sg-rad" role="dialog" aria-label="Emote wählen" onClick={(e) => e.stopPropagation()}>
           {EMOTES.map((e, i) => {
-            const winkel = (i / EMOTES.length) * 360 - 90;
+            // Acht gemalte Felder (emote-rad.webp), das erste beginnt oben rechts von der Trennlinie.
+            const winkel = -90 + 22.5 + i * 45;
             return (
               <button
                 key={e.emote}
@@ -776,6 +785,10 @@ function EmoteRad({ onEmote, onShop, onZu }: { onEmote: (e: Emote) => void; onSh
               </button>
             );
           })}
+          <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
+            <img src="/hub/symbol-edelstein.webp" alt="" />
+            <span>Mehr</span>
+          </button>
           <div className="sg-rad-mitte">Emote</div>
         </div>
         <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>

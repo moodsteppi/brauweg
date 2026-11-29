@@ -126,16 +126,35 @@
 :is(.sg, .gg) .sg-buehne {
   position: relative;
   flex: 1 1 auto;
-  min-height: clamp(230px, 36dvh, 520px);
-  border-radius: 18px;
-  overflow: hidden;
-  background: #1b120b url('/start/gruppe/buehne.webp') center bottom / cover no-repeat;
-  border: 2px solid #8a5a33;
-  box-shadow: inset 0 0 0 1px rgba(255, 215, 140, 0.35), inset 0 -40px 60px -30px rgba(0, 0, 0, 0.6), 0 8px 20px rgba(0, 0, 0, 0.45);
+  min-height: clamp(260px, 40dvh, 560px);
+  /* Voll in den Hintergrund (Robin, 29.11.2026: „soll voll integriert in den
+     Hintergrund sein“): kein Kasten, randlos über die ganze Breite, unter die
+     Knöpfe oben gezogen, und an allen Kanten weich ausgeblendet. */
+  margin: -56px -14px -18px;
+}
+:is(.sg, .gg) .sg-buehne::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/start/gruppe/buehne.webp') center bottom / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 84%, transparent 100%), linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 84%, transparent 100%), linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
+}
+/* Die Knöpfe oben liegen auf der Bühne, nicht dahinter. */
+:is(.sg, .gg) .sg-oben,
+:is(.sg, .gg) .sg-leiste,
+:is(.sg, .gg) .sg-status,
+:is(.sg, .gg) .sg-unten {
+  position: relative;
+  z-index: 4;
 }
 :is(.sg, .gg) .sg-buehne-schild {
   position: absolute;
-  top: 10px;
+  top: 70px;
   left: 50%;
   transform: translateX(-50%);
   padding: 4px 18px;
@@ -1066,18 +1085,30 @@
 :is(.sg, .gg) .gg-insel {
   position: relative;
   flex: 1 1 auto;
-  min-height: clamp(150px, 24dvh, 440px);
-  border-radius: 18px;
-  border: 2px solid #8a5a33;
-  background-color: #2a1f3d;
-  background-size: cover;
-  background-position: center 60%;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(255, 215, 140, 0.35), 0 8px 20px rgba(0, 0, 0, 0.45);
+  min-height: clamp(170px, 27dvh, 460px);
+  /* Wie die Bühne: randlos, die Insel schwebt im Hintergrund statt im Kasten. */
+  margin: -30px -14px -10px;
+}
+:is(.sg, .gg) .gg-insel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--insel) center 60% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-composite: intersect;
+}
+:is(.sg, .gg) .gg-kopf,
+:is(.sg, .gg) .gg-kurse {
+  position: relative;
+  z-index: 3;
 }
 :is(.sg, .gg) .gg-plakette {
   position: absolute;
-  top: 8px;
+  top: 34px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1209,4 +1240,297 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* ======================================================================
+ * Gemalte Flächen (Robin, 29.11.2026: Rahmen um flache Farbflächen „sieht
+ * KI-mäßig aus“ — „sollten alles Grafiken sein“). Alles, was man antippt
+ * oder was eine Fläche bildet, trägt hier ein gemaltes Bild:
+ *   Knöpfe       → die Menüplatten des Hubs (menue-knopf-holz/-gold.webp)
+ *   Zeilen       → holzleiste.webp (geschnitzte Planke)
+ *   Blätter/Karten → tafel.webp (Holzrahmen um grünen Filz, neunteilig)
+ *   Freunde      → freunde-hintergrund.webp (Tavernenwand mit Briefbrett)
+ * Steht am Ende und gleich spezifisch wie oben, damit es die Grundform
+ * überschreibt, ohne dass jede Regel oben doppelt gepflegt werden muss.
+ * ==================================================================== */
+:is(.sg, .gg) :is(.sg-pille, .sg-holz, .sg-status button, .sg-chips button, .sg-arten button, .sg-aendern, .sg-probe, .sg-emote-knopf, .sg-rund, .sg-zu, .sg-zurueck, .gg-rund) {
+  border: 10px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 10px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(.sg, .gg) :is(.sg-pille, .sg-holz, .sg-status button, .sg-chips button, .sg-arten button, .sg-aendern, .sg-probe, .sg-emote-knopf, .sg-rund, .sg-zu, .sg-zurueck, .gg-rund):active {
+  border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
+}
+:is(.sg, .gg) :is(.sg-zu, .sg-zurueck, .gg-rund, .sg-rund) {
+  border-width: 8px;
+  border-image-width: 8px;
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-pille {
+  padding: 0 8px 0 2px;
+}
+:is(.sg, .gg) .sg-probe {
+  height: 32px;
+  padding: 0 4px;
+}
+:is(.sg, .gg) :is(.sg-gold, .sg-gruen, .sg-chips button[data-an], .sg-spielen) {
+  border: 12px solid transparent;
+  border-image: url('/hub/menue-knopf-gold.webp') 30 fill / 12px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+:is(.sg, .gg) .sg-spielen {
+  border-width: 18px;
+  border-image-width: 18px;
+}
+/* Wer nicht führt, meldet sich bereit: Holz statt Gold — Gold bleibt dem Start. */
+:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
+  border-image-source: url('/hub/menue-knopf-holz.webp');
+  border-image-slice: 40 fill;
+  color: #b8f0b0;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+:is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-meldung, .sg-modus, .sg-leiste, .sg-suche, .gg-ziele, .sg-buehne-schild, .gg-plakette, .sg-name, .gg-name) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-modus, .sg-leiste) {
+  padding: 10px 16px 10px 12px;
+}
+:is(.sg, .gg) .sg-modus {
+  padding-left: 14px;
+}
+:is(.sg, .gg) :is(.sg-buehne-schild, .gg-plakette) {
+  padding: 6px 22px 8px;
+}
+:is(.sg, .gg) :is(.sg-name, .gg-name) {
+  padding: 3px 12px 4px;
+}
+:is(.sg, .gg) .gg-ziele {
+  padding: 7px 22px;
+  color: var(--sg-text);
+}
+:is(.sg, .gg) .sg-suche {
+  padding: 0 20px;
+  height: 48px;
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] {
+  opacity: 1;
+  filter: saturate(0.4) brightness(0.8);
+}
+:is(.sg, .gg) :is(.sg-blatt, .sg-einladung, .sg-modus-kachel, .gg-kurs) {
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 64 fill / 22px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.5);
+}
+:is(.sg, .gg) .sg-blatt {
+  border-bottom: 0;
+  filter: drop-shadow(0 -8px 20px rgba(0, 0, 0, 0.5));
+  box-shadow: none;
+}
+:is(.sg, .gg) :is(.sg-modus-kachel, .gg-kurs) {
+  border-width: 12px;
+  border-image-width: 12px;
+  box-shadow: none;
+}
+:is(.sg, .gg) :is(.sg-modus-zelle[data-an] .sg-modus-kachel, .gg-kurs[data-an]) {
+  filter: drop-shadow(0 0 10px rgba(245, 192, 46, 0.75));
+  border: 12px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 64 fill / 12px / 0 stretch;
+  box-shadow: none;
+}
+:is(.sg, .gg) .sg-einladung {
+  border-width: 16px;
+  border-image-width: 16px;
+}
+:is(.sg, .gg) .sg-seite {
+  background: #1a120b url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+}
+:is(.sg, .gg) .sg-seite-kopf h2 {
+  border: 12px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 12px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  padding: 0 18px;
+}
+:is(.sg, .gg) .sg-stufe {
+  border: 0;
+  background: url('/hub/menue-knopf-gold.webp') center / 100% 100% no-repeat;
+  color: #3a2208;
+}
+
+/* =================== Golf-Reise (Story-Karte) =================== */
+:is(.sg, .gg) .gr-luft {
+  width: 44px;
+  flex: none;
+}
+:is(.sg, .gg) .gr-gesamt {
+  color: #ffd23f;
+}
+/* Die Karte hat das Seitenverhältnis des Bildes (2:3), damit die Orte in
+   Prozent genau auf den gemalten Inseln liegen. Sie ist breiter als der
+   Rand und blendet oben und unten in den Hintergrund aus. */
+:is(.sg, .gg) .gr-karte {
+  position: relative;
+  /* So breit wie möglich, aber nie höher als der Platz zwischen Kopf und
+     Spielen-Knopf — sonst läge der Knopf auf der untersten Insel. */
+  width: min(calc(100% + 28px), calc((100dvh - 360px) * 0.6667));
+  margin: -24px auto -8px;
+  align-self: center;
+  aspect-ratio: 2 / 3;
+}
+:is(.sg, .gg) .gr-karte::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Ohne eigene Ebene lag das Bild unter der Seite (Chrome 156). */
+  z-index: 0;
+  background: url('/start/gruppe/golf-reise.webp') center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 90%, transparent 100%), linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 90%, transparent 100%), linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-composite: intersect;
+}
+:is(.sg, .gg) :is(.gr-insel, .gr-schild, .gr-figur) {
+  z-index: 1;
+}
+:is(.sg, .gg) .gr-insel {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1.3;
+  transform: translate(-50%, -50%);
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
+}
+:is(.sg, .gg) .gr-ring {
+  position: absolute;
+  inset: 8% 4%;
+  border-radius: 50%;
+}
+:is(.sg, .gg) .gr-insel[data-an] .gr-ring {
+  background: radial-gradient(ellipse, rgba(255, 214, 90, 0) 52%, rgba(255, 214, 90, 0.55) 64%, rgba(255, 214, 90, 0) 74%);
+  animation: gr-pulsen 1.8s ease-in-out infinite;
+}
+:is(.sg, .gg) .gr-insel[data-zu] .gr-ring {
+  background: radial-gradient(ellipse, rgba(10, 20, 40, 0.55) 40%, rgba(10, 20, 40, 0) 72%);
+}
+@keyframes gr-pulsen {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.6;
+  }
+}
+:is(.sg, .gg) .gr-schild {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 112px;
+  padding: 6px 18px 8px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  color: var(--sg-text);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+:is(.sg, .gg) .gr-schild strong {
+  font: 400 16px var(--sg-anz);
+  letter-spacing: 0.01em;
+}
+:is(.sg, .gg) .gr-schild em {
+  font: 800 12px var(--sg-txt);
+  font-style: normal;
+  color: #ffd98a;
+}
+:is(.sg, .gg) .gr-schild[data-an] strong {
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .gr-figur {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  transition: left 0.5s ease, top 0.5s ease;
+}
+:is(.sg, .gg) .gr-unten {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+:is(.sg, .gg) .gr-info {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 18px 12px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+:is(.sg, .gg) .gr-info strong {
+  font: 400 19px var(--sg-anz);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .gr-info span {
+  font: 700 13px var(--sg-txt);
+  color: var(--sg-text);
+}
+
+/* Das gemalte Emote-Rad: acht Felder zwischen Medaillon und Goldrand. */
+:is(.sg, .gg) .sg-rad {
+  --r: calc(min(88vw, 340px) * 0.305);
+  width: min(88vw, 340px);
+  border: 0;
+  border-radius: 50%;
+  background: url('/start/gruppe/emote-rad.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.6));
+}
+:is(.sg, .gg) .sg-rad-feld {
+  width: 72px;
+}
+:is(.sg, .gg) .sg-rad-mehr img {
+  width: 40px;
+  height: 40px;
+  margin: 8px 0 4px;
+}
+:is(.sg, .gg) .sg-rad-mitte {
+  width: 30%;
+  height: 30%;
+  border: 0;
+  background: none;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+/* Kleine Knöpfe: dünnerer Plattenrand, sonst bleibt für die Schrift kein Platz. */
+:is(.sg, .gg) .sg-klein {
+  border-width: 7px;
+  border-image-width: 7px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+/* Die eigene, glänzende Goldplatte (knopf-gold.webp, 800 × 173) statt der
+   matten Menüplatte: Auf großen Flächen wirkte die alte trüb. */
+:is(.sg, .gg) :is(.sg-gold, .sg-gruen, .sg-chips button[data-an], .sg-spielen) {
+  border-image-source: url('/start/gruppe/knopf-gold.webp');
+  border-image-slice: 48 fill;
+}
+:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
+  border-image-source: url('/hub/menue-knopf-holz.webp');
+  border-image-slice: 40 fill;
+}
+:is(.sg, .gg) .sg-spielen strong {
+  color: #5a2e00;
+  text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
 }

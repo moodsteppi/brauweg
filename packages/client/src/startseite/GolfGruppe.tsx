@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { LobbyFigur } from './LobbyFigur';
 import { Ueberlage, useHoehe } from './StartGruppe';
+import { GolfReise } from './GolfReise';
+import { KURSE, Sterne, inselVon } from './golfkurse';
 import type { Figur } from './lobby';
 
 /**
@@ -16,60 +18,6 @@ import type { Figur } from './lobby';
  * In der Probe sind Sterne und Bestwerte Beispiele, und beide Knöpfe führen
  * in den heutigen Golf-Einstieg.
  */
-
-interface Kurs {
-  readonly id: string;
-  readonly name: string;
-  readonly sterne: number;
-  readonly bestwert: number | null;
-  /** Sternziele in Schlägen für ★, ★★, ★★★. */
-  readonly ziele: readonly [number, number, number];
-  /** Sterne, die man allein zum Freischalten braucht (0 = frei). */
-  readonly ab: number;
-}
-
-const KURSE: readonly Kurs[] = [
-  {
-    id: 'burghof',
-    name: 'Burghof',
-    sterne: 2,
-    bestwert: 15,
-    ziele: [20, 16, 13],
-    ab: 0,
-  },
-  {
-    id: 'piratenbucht',
-    name: 'Piratenbucht',
-    sterne: 1,
-    bestwert: 22,
-    ziele: [24, 19, 16],
-    ab: 0,
-  },
-  {
-    id: 'eisberg',
-    name: 'Eisberg',
-    sterne: 0,
-    bestwert: null,
-    ziele: [27, 22, 18],
-    ab: 5,
-  },
-];
-
-function inselVon(id: string): string {
-  return `/start/gruppe/insel-${id}.webp`;
-}
-
-function Sterne({ n }: { n: number }): React.JSX.Element {
-  return (
-    <span className="gg-sterne" aria-label={`${n} von 3 Sternen`}>
-      {[0, 1, 2].map((i) => (
-        <i key={i} data-an={i < n || undefined}>
-          ★
-        </i>
-      ))}
-    </span>
-  );
-}
 
 export function GolfGruppe({
   gruppe,
@@ -90,15 +38,19 @@ export function GolfGruppe({
   onLos: () => void;
 }): React.JSX.Element {
   const [regeln, setRegeln] = useState(false);
+  const [reise, setReise] = useState(false);
   const gewaehlt = KURSE.find((k) => k.id === kurs) ?? KURSE[0]!;
   const gesamt = KURSE.reduce((s, k) => s + k.sterne, 0);
   const allein = gruppe.length === 1;
-  const alleinGesperrt = gewaehlt.ab > gesamt;
   // Bis acht Figuren auf der Grünfläche: eine Reihe bis vier, dann zwei.
   const n = gruppe.length;
   const reihen = n <= 4 ? [gruppe] : [gruppe.slice(0, Math.floor(n / 2)), gruppe.slice(Math.floor(n / 2))];
   const hoehe = n === 1 ? 0.46 : n <= 2 ? 0.38 : n <= 4 ? 0.32 : 0.26;
   const [ref, h] = useHoehe<HTMLElement>();
+
+  if (reise) {
+    return <GolfReise kurs={kurs} onKurs={onKurs} onZurueck={() => setReise(false)} onSpielen={onLos} />;
+  }
 
   return (
     <div className="gg" data-golf-gruppe="">
@@ -115,7 +67,7 @@ export function GolfGruppe({
         </button>
       </header>
 
-      <section ref={ref} className="gg-insel" style={{ backgroundImage: `url(${inselVon(gewaehlt.id)})` }}>
+      <section ref={ref} className="gg-insel" style={{ ['--insel' as string]: `url(${inselVon(gewaehlt.id)})` }}>
         <div className="gg-plakette">
           <Sterne n={gewaehlt.sterne} />
           <small>{gewaehlt.bestwert !== null ? `Bestwert ${gewaehlt.bestwert}` : 'Noch kein Bestwert'}</small>
@@ -174,11 +126,11 @@ export function GolfGruppe({
       <div className="gg-fuss">
         {allein ? (
           <>
-            <button type="button" className="sg-spielen gg-los" onClick={onLos} disabled={alleinGesperrt}>
+            <button type="button" className="sg-spielen gg-los" onClick={() => setReise(true)}>
               <img src="/hub/start-einstiege/play.webp" alt="" />
               <span>
-                <strong>Sterne holen</strong>
-                <small>{alleinGesperrt ? `Erst ${gewaehlt.ab} ★ sammeln` : `Allein gegen starke Bots · ${gewaehlt.name}`}</small>
+                <strong>Golf-Reise</strong>
+                <small>Allein gegen starke Bots · Sterne sammeln</small>
               </span>
             </button>
             <button type="button" className="sg-holz sg-breit" onClick={onLos}>
@@ -194,8 +146,8 @@ export function GolfGruppe({
                 <small>Gruppe · {gewaehlt.name} · 6 Löcher</small>
               </span>
             </button>
-            <button type="button" className="sg-holz sg-breit" onClick={onLos} disabled={alleinGesperrt}>
-              Allein: Sterne holen
+            <button type="button" className="sg-holz sg-breit" onClick={() => setReise(true)}>
+              Allein: Golf-Reise
             </button>
           </>
         )}
