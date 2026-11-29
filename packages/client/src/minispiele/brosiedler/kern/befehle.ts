@@ -11,6 +11,7 @@ import { GEBAEUDE, SCHIFFE, STUFEN, WAREN, WASSER } from './katalog';
 import { gebaeudeMit, sicher } from './abgeleitet';
 import { abreissen, bauen, bezahle, kannBezahlen, stilllegen, strasse, strasseEntfernen } from './bauen';
 import { handel, pruefeAngriff, pruefeRoute, schiffMit, setzeKurs } from './schiffe';
+import { aufforsten } from './wald';
 import type { Befehl, Ergebnis, Spielstand } from './typen';
 
 const ganz = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
@@ -105,6 +106,22 @@ export function befehl(stand: Spielstand, spieler: number, b: Befehl): Ergebnis 
     case 'handel':
       if (!(WAREN as readonly string[]).includes(b.ware)) return { ok: false, grund: 'ungueltig' };
       return handel(stand, spieler, b.insel, b.ware, b.menge);
+    case 'aufforsten':
+      return aufforsten(stand, spieler, b.felder);
+    case 'handelsauftraege': {
+      if (!Array.isArray(b.auftraege) || b.auftraege.length > 50) return { ok: false, grund: 'auftrag_ungueltig' };
+      const gesehen = new Set<string>();
+      for (const a of b.auftraege) {
+        if (!a || !(WAREN as readonly string[]).includes(a.ware)) return { ok: false, grund: 'auftrag_ungueltig' };
+        if (a.richtung !== 'kaufen' && a.richtung !== 'verkaufen') return { ok: false, grund: 'auftrag_ungueltig' };
+        if (!ganz(a.grenze) || a.grenze < 0 || a.grenze > 10000) return { ok: false, grund: 'auftrag_ungueltig' };
+        const schluessel = `${a.ware}:${a.richtung}`;
+        if (gesehen.has(schluessel)) return { ok: false, grund: 'auftrag_ungueltig' };
+        gesehen.add(schluessel);
+      }
+      stand.spieler[spieler].handelsauftraege = b.auftraege.map((a) => ({ ware: a.ware, richtung: a.richtung, grenze: a.grenze }));
+      return { ok: true };
+    }
     case 'angriff': {
       const s = ganz(b.schiff) ? schiffMit(stand, b.schiff) : undefined;
       if (!s) return { ok: false, grund: 'nicht_gefunden' };

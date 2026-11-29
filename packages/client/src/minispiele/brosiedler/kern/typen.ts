@@ -76,6 +76,8 @@ export interface Insel {
   lager: Lager;
   /** Takt, seit dem eine Endware fehlt (für die Mangel-Meldung), -1 = keine Lücke. */
   mangelSeit: Partial<Record<Ware, number>>;
+  /** Takt der letzten Eroberung, -1 = nie. Bots lassen frisch eroberte Inseln eine Weile in Ruhe. */
+  erobertAm: number;
 }
 
 export interface Haus {
@@ -112,6 +114,8 @@ export interface Gebaeude {
   bau: { art: Schiffsart; rest: number } | null;
   /** Takt der Errichtung, nur für die Anzeige. */
   seit: number;
+  /** Holzfäller: Bäume in Reichweite beim letzten Arbeitsbeginn. */
+  wald: number;
 }
 
 export interface Ladeauftrag {
@@ -165,6 +169,19 @@ export interface Schiff {
 export interface Botzustand {
   staerke: Botstaerke;
   naechsteHandlung: number;
+  /** Frühester Takt für den nächsten Angriff. */
+  naechsterAngriff: number;
+}
+
+/**
+ * Stehender Auftrag an den fahrenden Händler, abgearbeitet, sobald er an
+ * einem eigenen Kontor anlegt — mit dem Lager dieser Insel: kaufen, bis
+ * `grenze` im Lager liegt; verkaufen, was über `grenze` liegt.
+ */
+export interface Handelsauftrag {
+  ware: Ware;
+  richtung: 'kaufen' | 'verkaufen';
+  grenze: number;
 }
 
 export interface Spieler {
@@ -187,6 +204,7 @@ export interface Spieler {
   /** Zähler für Ziele, die keine Zustandsgröße sind. */
   eroberungen: number;
   piratenVersenkt: number;
+  handelsauftraege: Handelsauftrag[];
 }
 
 export type Ereignisart =
@@ -202,7 +220,8 @@ export type Ereignisart =
   | 'piraten_gesichtet'
   | 'piraten_ueberfall'
   | 'schiff_versenkt'
-  | 'aufstieg_wartet_platz';
+  | 'aufstieg_wartet_platz'
+  | 'haendler_besuch';
 
 export interface Ereignis {
   nr: number;
@@ -284,6 +303,8 @@ export type Befehl =
   | { art: 'route'; schiff: number; route: Route | null }
   | { art: 'fahren'; schiff: number; x: number; y: number }
   | { art: 'handel'; insel: number; ware: Ware; menge: number }
+  | { art: 'handelsauftraege'; auftraege: Handelsauftrag[] }
+  | { art: 'aufforsten'; felder: [number, number][] }
   | { art: 'angriff'; schiff: number; ziel: number | null };
 
 export type Ergebnis = { ok: true; id?: number } | { ok: false; grund: Grund };

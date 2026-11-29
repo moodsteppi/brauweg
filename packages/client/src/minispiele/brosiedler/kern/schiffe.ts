@@ -16,7 +16,7 @@
  */
 
 import type { Schiffsart, Ware } from './katalog';
-import { SCHIFFE, WAREN, WASSER, WERTE, kaufpreis, verkaufpreis } from './katalog';
+import { SCHIFFE, WAREN, WASSER, WERTE, kaufpreis, sofortKaufpreis, sofortVerkaufpreis, verkaufpreis } from './katalog';
 import type { Grund } from './katalog';
 import {
   einflussAendern,
@@ -239,7 +239,13 @@ function werftTakt(stand: Spielstand): void {
 // Fahrender Händler
 // ---------------------------------------------------------------------------
 
-/** Der Händler fährt reihum die Kontore an — zum Ansehen; gehandelt wird an jedem eigenen Kontor sofort. */
+/**
+ * Der Händler fährt reihum die Kontore der Siedler an, deren Besitzer
+ * Handelsaufträge haben (gibt es keine, alle). Legt er an, arbeitet er die
+ * Aufträge mit dem Lager dieser Insel ab, zu seinen günstigen Preisen.
+ * Gemerkt wird das Ziel als Kontor-Id in `merker`, nicht als Listenplatz:
+ * Kommt ein Kontor dazu, verrutschte sonst die ganze Reihenfolge.
+ */
 function haendlerTakt(stand: Spielstand, s: Schiff): void {
   if (s.zustand === 'laedt') {
     s.warten -= 1;
@@ -247,21 +253,58 @@ function haendlerTakt(stand: Spielstand, s: Schiff): void {
     return;
   }
   if (s.zustand === 'liegt') {
-    const kontore = stand.gebaeude.filter((g) => g.art === 'kontor' && g.hafen >= 0);
+    const alle = stand.gebaeude.filter((g) => g.art === 'kontor' && g.hafen >= 0 && g.besitzer >= 0);
+    const mitAuftrag = alle.filter((g) => (stand.spieler[g.besitzer]?.handelsauftraege.length ?? 0) > 0);
+    const kontore = (mitAuftrag.length ? mitAuftrag : alle).sort((x, y) => x.id - y.id);
     if (!kontore.length) return;
-    s.merker = (s.merker + 1) % kontore.length;
-    const ziel = kontore[s.merker].hafen;
-    if (!setzeKurs(stand, s, ziel)) return;
-    if (s.zustand === 'liegt') {
-      s.zustand = 'laedt';
-      s.warten = 20;
-    }
+    const naechstes = kontore.find((g) => g.id > s.merker) ?? kontore[0];
+    s.merker = naechstes.id;
+    if (!setzeKurs(stand, s, naechstes.hafen)) return;
+    if (s.zustand === 'liegt') anlegen(stand, s);
     return;
   }
-  if (bewege(stand, s)) {
-    s.zustand = 'laedt';
-    s.warten = 20;
+  if (bewege(stand, s)) anlegen(stand, s);
+}
+
+function anlegen(stand: Spielstand, s: Schiff): void {
+  s.zustand = 'laedt';
+  s.warten = WERTE.haendler.liegezeit;
+  const kontor = gebaeudeMit(stand, s.merker);
+  if (kontor && kontor.besitzer >= 0 && stand.inseln[kontor.insel].besitzer === kontor.besitzer) {
+    haendlerBesuch(stand, kontor.besitzer, kontor.insel);
   }
+}
+
+/** Arbeitet die stehenden Aufträge eines Siedlers am Lager einer Insel ab. */
+export function haendlerBesuch(stand: Spielstand, spieler: number, inselId: number): void {
+  const s = stand.spieler[spieler];
+  if (!s || !s.handelsauftraege.length) return;
+  const lager = stand.inseln[inselId].lager;
+  const h = stand.haendler;
+  let gekauft = 0;
+  let verkauft = 0;
+  let taler = 0;
+  for (const a of s.handelsauftraege) {
+    if (a.richtung === 'kaufen') {
+      let zahl = Math.floor(Math.min(a.grenze - lager[a.ware], h.vorrat[a.ware], freiImLager(stand, inselId, a.ware)));
+      zahl = Math.min(zahl, Math.floor(s.taler / kaufpreis(a.ware)));
+      if (zahl <= 0) continue;
+      s.taler -= zahl * kaufpreis(a.ware);
+      taler -= zahl * kaufpreis(a.ware);
+      h.vorrat[a.ware] -= zahl;
+      lager[a.ware] += zahl;
+      gekauft += zahl;
+    } else {
+      const zahl = Math.floor(Math.min(lager[a.ware] - a.grenze, h.nachfrage[a.ware]));
+      if (zahl <= 0) continue;
+      s.taler += zahl * verkaufpreis(a.ware);
+      taler += zahl * verkaufpreis(a.ware);
+      h.nachfrage[a.ware] -= zahl;
+      lager[a.ware] -= zahl;
+      verkauft += zahl;
+    }
+  }
+  melde(stand, spieler, 'haendler_besuch', { insel: inselId, gekauft, verkauft, taler: Math.round(taler) });
 }
 
 export function haendlerNachfuellen(stand: Spielstand): void {
@@ -273,6 +316,10 @@ export function haendlerNachfuellen(stand: Spielstand): void {
   }
 }
 
+/**
+ * Sofort-Handel am eigenen Kontor, ohne auf das Händlerschiff zu warten.
+ * Bewusst teurer als die Aufträge beim Anlegen: Wer plant, spart.
+ */
 export function handel(
   stand: Spielstand,
   spieler: number,
@@ -291,9 +338,9 @@ export function handel(
     if (zahl <= 0) return { ok: false, grund: 'haendler_leer' };
     zahl = Math.min(zahl, Math.floor(freiImLager(stand, inselId, ware)));
     if (zahl <= 0) return { ok: false, grund: 'lager_voll' };
-    zahl = Math.min(zahl, Math.floor(s.taler / kaufpreis(ware)));
+    zahl = Math.min(zahl, Math.floor(s.taler / sofortKaufpreis(ware)));
     if (zahl <= 0) return { ok: false, grund: 'taler' };
-    s.taler -= zahl * kaufpreis(ware);
+    s.taler -= zahl * sofortKaufpreis(ware);
     h.vorrat[ware] -= zahl;
     insel.lager[ware] += zahl;
     return { ok: true, id: zahl };
@@ -302,7 +349,7 @@ export function handel(
   if (zahl <= 0) return { ok: false, grund: 'lager_leer' };
   zahl = Math.min(zahl, Math.floor(h.nachfrage[ware]));
   if (zahl <= 0) return { ok: false, grund: 'haendler_satt' };
-  s.taler += zahl * verkaufpreis(ware);
+  s.taler += zahl * sofortVerkaufpreis(ware);
   h.nachfrage[ware] -= zahl;
   insel.lager[ware] -= zahl;
   return { ok: true, id: zahl };
@@ -325,6 +372,7 @@ export function erobere(stand: Spielstand, inselId: number, neu: number): void {
     g.bau = null;
   }
   insel.besitzer = neu;
+  insel.erobertAm = stand.takt;
   for (const s of stand.schiffe) {
     const ziel = s.angriff >= 0 ? gebaeudeMit(stand, s.angriff) : undefined;
     if (ziel && ziel.insel === inselId) s.angriff = -1;
@@ -339,6 +387,7 @@ export function erobere(stand: Spielstand, inselId: number, neu: number): void {
   }
   const sieger = stand.spieler[neu];
   sieger.eroberungen += 1;
+  if (sieger.bot) sieger.bot.naechsterAngriff = stand.takt + WERTE.kampf.botPause;
   if (sieger.heimat < 0) sieger.heimat = inselId;
   melde(stand, neu, 'insel_erobert', { insel: inselId, von: alt });
   markiere(stand, inselId);

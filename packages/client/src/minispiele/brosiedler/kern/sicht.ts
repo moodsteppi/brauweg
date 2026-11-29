@@ -28,10 +28,13 @@ import {
   WERTE,
   ZIELE,
   kaufpreis,
+  sofortKaufpreis,
+  sofortVerkaufpreis,
   verkaufpreis,
 } from './katalog';
 import { sicher } from './abgeleitet';
-import type { Ereignis, Karte, Lager, Route, Schiffszustand, Spielstand } from './typen';
+import { waldfaktor } from './wald';
+import type { Ereignis, Handelsauftrag, Karte, Lager, Route, Schiffszustand, Spielstand } from './typen';
 import { BEDUERFNISSE, wegfaktor } from './wirtschaft';
 
 export interface InselSicht {
@@ -91,6 +94,9 @@ export interface GebaeudeSicht {
   fortschritt: number;
   /** Kontor: 0–1 bis zur Übernahme. */
   beschuss: number;
+  /** Holzfäller: Bäume in Reichweite beim letzten Arbeitsbeginn und das Tempo daraus (0–1). */
+  wald: number;
+  waldTempo: number;
   bau: { art: Schiffsart; anteil: number } | null;
   haus: HausSicht | null;
 }
@@ -152,10 +158,19 @@ export interface Sicht {
     aufstiegSperre: Record<Stufe, boolean>;
     /** Die drei knappsten Endwaren (Vorrat in Minuten Verbrauch, aufsteigend). */
     knappsteWaren: { ware: Ware; minuten: number }[];
+    /** Stehende Aufträge an den fahrenden Händler. */
+    handelsauftraege: Handelsauftrag[];
   };
   ziele: { id: ZielId; name: string; erreicht: number | null }[];
   ereignisse: Ereignis[];
-  haendler: { ware: Ware; kauf: number; verkauf: number; vorrat: number; nachfrage: number }[];
+  /**
+   * Preise je Ware: `kauf`/`verkauf`, wenn das Händlerschiff anlegt und die
+   * Aufträge abarbeitet; `sofortKauf`/`sofortVerkauf` beim teureren
+   * Sofort-Handel (Befehl `handel`).
+   */
+  haendler: { ware: Ware; kauf: number; verkauf: number; sofortKauf: number; sofortVerkauf: number; vorrat: number; nachfrage: number }[];
+  /** Wohin der Händler gerade fährt (Kontor-Id) oder -1. */
+  haendlerZiel: number;
 }
 
 function stufenNull(): Record<Stufe, number> {
@@ -226,7 +241,7 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
       }
     }
     if (eigen && def.betrieb && !g.stillgelegt && weg >= 0) {
-      const rate = (60 / def.betrieb.takte) * wegfaktor(weg);
+      const rate = (60 / def.betrieb.takte) * wegfaktor(weg) * (def.lage.wald ? waldfaktor(g.wald) : 1);
       insel.produktion[def.betrieb.ware] = (insel.produktion[def.betrieb.ware] ?? 0) + rate;
       for (const r of def.betrieb.rohstoffe) insel.verbrauch[r] = (insel.verbrauch[r] ?? 0) + rate;
     }
@@ -246,6 +261,8 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
       arbeitet: g.laeuft,
       fortschritt: def.betrieb && g.laeuft ? Math.min(1, g.fortschritt / def.betrieb.takte) : 0,
       beschuss: g.art === 'kontor' ? Math.min(1, g.beschuss / WERTE.kampf.kontorWiderstand) : 0,
+      wald: def.lage.wald ? g.wald : 0,
+      waldTempo: def.lage.wald ? waldfaktor(g.wald) : 1,
       bau: g.bau ? { art: g.bau.art, anteil: 1 - g.bau.rest / SCHIFFE[g.bau.art].bauzeit } : null,
       haus,
     });
@@ -330,6 +347,7 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
       ),
       aufstiegSperre: sperre,
       knappsteWaren: knapp.slice(0, 3),
+      handelsauftraege: (ich?.handelsauftraege ?? []).map((a) => ({ ...a })),
     },
     ziele: ZIELE.map((z) => ({ id: z.id, name: z.name, erreicht: ich?.ziele[z.id] ?? null })),
     ereignisse: stand.ereignisse.filter((e) => e.spieler === spieler || e.spieler === -1),
@@ -337,8 +355,11 @@ export function sichtFuer(stand: Spielstand, spieler: number, seitKartenVersion?
       ware: w,
       kauf: kaufpreis(w),
       verkauf: verkaufpreis(w),
+      sofortKauf: sofortKaufpreis(w),
+      sofortVerkauf: sofortVerkaufpreis(w),
       vorrat: Math.floor(stand.haendler.vorrat[w]),
       nachfrage: Math.floor(stand.haendler.nachfrage[w]),
     })),
+    haendlerZiel: stand.schiffe.find((x) => x.art === 'haendlerschiff')?.merker ?? -1,
   };
 }

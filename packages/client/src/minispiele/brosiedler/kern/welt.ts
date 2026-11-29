@@ -347,6 +347,7 @@ export function erzeugeWelt(saat: number): Welt {
       besitzer: -1,
       lager: leeresLager(),
       mangelSeit: {},
+      erobertAm: -1,
     };
   });
 

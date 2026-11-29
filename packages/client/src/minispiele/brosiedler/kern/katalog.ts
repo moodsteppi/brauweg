@@ -256,6 +256,7 @@ export const GEBAEUDE_IDS = [
   'glashuette',
   'werft',
   'wachturm',
+  'foerster',
 ] as const;
 export type GebaeudeId = (typeof GEBAEUDE_IDS)[number];
 
@@ -299,6 +300,8 @@ export interface GebaeudeDef {
   /** Lagerplatz je Ware, den das Gebäude der Insel gibt. */
   lager?: number;
   haus?: Stufe;
+  /** Förster: pflanzt alle `takte` Sekunden einen Baum im Umkreis `reichweite`. */
+  foerster?: { reichweite: number; takte: number };
   /** Nur mit eingeschaltetem Kampf. */
   kampf?: boolean;
 }
@@ -380,6 +383,11 @@ const LISTE: GebaeudeDef[] = [
   betrieb('glashuette', 'Glashütte', 'werkstatt', 'glas', ['sand', 'holz'], 40, 8, k(250, 0, 4, 6, 2), 'kaufleute'),
 
   { id: 'werft', name: 'Werft', gruppe: 'hafen', groesse: 3, kosten: k(300, 6, 10), unterhalt: 5, stufe: 'bauern', baubar: true, lage: { ufer: true } },
+  // Der Förster ist die Antwort auf den Kahlschlag: Ohne ihn fällt ein
+  // Holzfäller seinen Wald in einer Viertelstunde, der Nachwuchs allein
+  // reicht nicht (siehe WERTE.wald). Mit vier Bäumen je Minute hält ein
+  // Förster genau einen Holzfäller (drei je Minute) im Gleichgewicht.
+  { id: 'foerster', name: 'Förster', gruppe: 'rohstoff', groesse: 1, kosten: k(40, 2), unterhalt: 1, stufe: 'bauern', baubar: true, lage: {}, foerster: { reichweite: 5, takte: 15 } },
   { id: 'wachturm', name: 'Wachturm', gruppe: 'hafen', groesse: 1, kosten: k(200, 0, 4, 6, 2), unterhalt: 4, stufe: 'kaufleute', baubar: true, lage: {}, kampf: true },
 ];
 
@@ -433,7 +441,7 @@ export const SCHIFFE: Record<Schiffsart, SchiffDef> = {
   handelsschiff: { name: 'Handelsschiff', kosten: k(300, 6, 10), bauzeit: 60, tempo: 1.2, laderaum: 80, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 3, stufe: 'bauern', kampf: false, baubar: true },
   kriegsschiff: { name: 'Kriegsschiff', kosten: k(800, 0, 12, 0, 4), bauzeit: 90, tempo: 1.5, laderaum: 0, lebenspunkte: 100, schaden: 2, reichweite: 5, unterhalt: 8, stufe: 'kaufleute', kampf: true, baubar: true },
   piratenschiff: { name: 'Piratenschiff', kosten: k(0), bauzeit: 0, tempo: 1.3, laderaum: 999, lebenspunkte: 60, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: true, baubar: false },
-  haendlerschiff: { name: 'Fahrender Händler', kosten: k(0), bauzeit: 0, tempo: 1.0, laderaum: 0, lebenspunkte: 999, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: false, baubar: false },
+  haendlerschiff: { name: 'Fahrender Händler', kosten: k(0), bauzeit: 0, tempo: 2.0, laderaum: 0, lebenspunkte: 999, schaden: 0, reichweite: 0, unterhalt: 0, stufe: 'bauern', kampf: false, baubar: false },
 };
 
 // ---------------------------------------------------------------------------
@@ -452,9 +460,26 @@ export const WERTE = {
   wegFrei: 10,
   wegAbfallBis: 40,
   wegMin: 0.5,
-  /** Bäume in Reichweite 4, die ein Holzfäller beim Bauen braucht. */
-  waldBaeume: 6,
-  waldReichweite: 4,
+  /** Bäume in Reichweite, die ein Holzfäller beim Bauen mindestens braucht. */
+  waldBaeume: 4,
+  waldReichweite: 5,
+  /**
+   * Wald ist eine echte Ressource: Jedes Holz kostet einen Baum im Umkreis
+   * des Holzfällers. Mit `voll` Bäumen in Reichweite arbeitet er voll, darunter
+   * anteilig langsamer, ohne Baum steht er still. Bäume wachsen nach — auf
+   * Wiese und Hügel neben mindestens `nachbarn` Bäumen —, aber langsam: Alle
+   * `nachwuchsAlle` Sekunden werden `nachwuchsProben` Zufallsfelder der Karte
+   * angesehen. Das ergibt grob einen Baum je Minute und Waldrand eines
+   * Holzfällers, der drei fällt; ohne Förster wird es also licht.
+   */
+  wald: {
+    voll: 10,
+    nachwuchsAlle: 10,
+    nachwuchsProben: 300,
+    nachbarn: 2,
+    /** Taler je Baum beim Befehl `aufforsten`. */
+    pflanzKosten: 3,
+  },
   aufstieg: {
     /** Anteil der Bedürfnisse (0–1), ab dem ein Haus als voll versorgt gilt. */
     versorgungsschwelle: 0.95,
@@ -491,13 +516,25 @@ export const WERTE = {
     piratenMax: 2,
     /** Nach so vielen Sekunden ziehen Piraten ab, mit oder ohne Beute. */
     piratenDauer: 420,
+    /** Eine eroberte Insel greift kein Bot vor Ablauf dieser Sekunden wieder an. */
+    inselSperre: 60 * 60,
+    /** Nach einer eigenen Eroberung wartet ein Bot so lange bis zum nächsten Angriff. */
+    botPause: 40 * 60,
+    /** Zwischen zwei Eroberungen durch irgendeinen Bot liegen mindestens so viele Sekunden. */
+    botAbstand: 25 * 60,
   },
   haendler: {
     /** Vorrat und Abnahme des Händlers je Ware; füllt sich langsam wieder auf. */
     menge: 30,
     nachfuellen: 20,
-    kaufAufschlag: 1.5,
-    verkaufAbschlag: 0.6,
+    /** Preise, wenn das Händlerschiff anlegt und die Aufträge abarbeitet. */
+    kaufAufschlag: 1.25,
+    verkaufAbschlag: 0.7,
+    /** Sofort-Handel am Kontor, ohne auf das Schiff zu warten: deutlich teurer. */
+    sofortKaufAufschlag: 2,
+    sofortVerkaufAbschlag: 0.4,
+    /** So lange liegt der Händler an einem Kontor. */
+    liegezeit: 10,
   },
   /** Höchstens so viele Sekunden rechnet `nachrechnen` nach (Plan: 8 h). */
   nachrechnenMax: 8 * 3600,
@@ -537,6 +574,12 @@ export function kaufpreis(ware: Ware): number {
 }
 export function verkaufpreis(ware: Ware): number {
   return Math.floor(HAENDLERPREIS[ware] * WERTE.haendler.verkaufAbschlag);
+}
+export function sofortKaufpreis(ware: Ware): number {
+  return Math.ceil(HAENDLERPREIS[ware] * WERTE.haendler.sofortKaufAufschlag);
+}
+export function sofortVerkaufpreis(ware: Ware): number {
+  return Math.max(1, Math.floor(HAENDLERPREIS[ware] * WERTE.haendler.sofortVerkaufAbschlag));
 }
 
 // ---------------------------------------------------------------------------
@@ -638,5 +681,7 @@ export const GRUENDE = {
   kein_haus: 'Das ist kein Wohnhaus.',
   kein_betrieb: 'Das lässt sich nicht stilllegen.',
   kontor_letztes: 'Das letzte Kontor einer Insel lässt sich nicht abreißen.',
+  kein_foerster: 'Dort pflanzt kein eigener Förster.',
+  auftrag_ungueltig: 'Dieser Handelsauftrag geht so nicht.',
 } as const;
 export type Grund = keyof typeof GRUENDE;

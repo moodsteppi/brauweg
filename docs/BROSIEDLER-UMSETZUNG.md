@@ -89,7 +89,8 @@ packages/client/public/brosiedler/
 | Öffentlich | `kapelle` | 2 | Dienst |
 | Öffentlich | `wirtshaus` | 2 | Dienst |
 | Öffentlich | `badehaus` | 2 | Dienst |
-| Rohstoff | `holzfaeller` | 2 | braucht Wald in Reichweite |
+| Rohstoff | `holzfaeller` | 2 | fällt je Holz einen Baum im Umkreis 5; ohne Wald steht er still |
+| Rohstoff | `foerster` | 1 | pflanzt Bäume im Umkreis 5 (seit 29.11.2026) |
 | Rohstoff | `fischer` | 2 | am Ufer |
 | Rohstoff | `obstgarten` | 2 | ⚑ obst |
 | Rohstoff | `schaffarm` | 2 | |

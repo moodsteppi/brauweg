@@ -24,6 +24,7 @@ import type { Stufe, Ware } from './katalog';
 import { DIENSTBIT, GEBAEUDE, HUEGEL, STRAND, STUFEN, STUFENWERTE, WERTE, WIESE, beduerfnisse } from './katalog';
 import type { Dienst } from './katalog';
 import { belege, feldGeaendert, imEinfluss, markiere, melde, sicher } from './abgeleitet';
+import { baeumeBei, faelle, waldTakt, waldfaktor } from './wald';
 import type { Gebaeude, Spielstand } from './typen';
 
 export const BEDUERFNISSE: Record<Stufe, ReturnType<typeof beduerfnisse>> = {
@@ -62,13 +63,21 @@ export function produziere(stand: Spielstand): void {
       let fehlt = false;
       for (const r of b.rohstoffe) if (lager[r] < 1) fehlt = true;
       if (fehlt) continue;
+      // Der Holzfäller zählt beim Arbeitsbeginn seinen Wald; ohne Baum fängt er nicht an.
+      if (GEBAEUDE[g.art].lage.wald) {
+        g.wald = baeumeBei(stand, g, WERTE.waldReichweite);
+        if (g.wald === 0) continue;
+      }
       for (const r of b.rohstoffe) lager[r] -= 1;
       g.laeuft = true;
       g.fortschritt = 0;
     }
-    g.fortschritt += wegfaktor(weg);
+    const wald = GEBAEUDE[g.art].lage.wald ? waldfaktor(g.wald) : 1;
+    g.fortschritt += wegfaktor(weg) * wald;
     if (g.fortschritt >= b.takte - 1e-9) {
-      lager[b.ware] += 1;
+      // Jedes Holz kostet einen Baum. Ist keiner mehr da (der Nachbar war
+      // schneller), gibt es auch kein Holz.
+      if (!GEBAEUDE[g.art].lage.wald || faelle(stand, g)) lager[b.ware] += 1;
       g.laeuft = false;
       g.fortschritt = 0;
     }
@@ -262,6 +271,7 @@ export function kasse(stand: Spielstand, schiffsUnterhalt: number[]): void {
 export function wirtschaftTakt(stand: Spielstand, schiffsUnterhalt: number[]): void {
   sicher(stand);
   produziere(stand);
+  waldTakt(stand);
   versorge(stand);
   kasse(stand, schiffsUnterhalt);
 }

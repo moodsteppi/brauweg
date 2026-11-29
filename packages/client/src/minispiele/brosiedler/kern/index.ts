@@ -36,8 +36,8 @@
  * Bauen
  * - Gebaut wird auf Strand und Wiese; Minen auch am Hang (Hügel) neben einem
  *   Berg; Straßen auch auf Hügeln. Bäume unter einem Bau werden gerodet.
- * - Holzfäller brauchen beim Bauen 6 Bäume im Umkreis 4; danach arbeiten sie
- *   unabhängig vom Wald (Bäume wachsen nicht nach, also auch nicht leer).
+ * - Holzfäller brauchen beim Bauen 4 Bäume im Umkreis 5 (zum Wald siehe
+ *   die Nachträge unten).
  * - Einfluss: Kontor 20, Lagerhaus und Marktplatz je 12 Felder; Dienste
  *   reichen 10 Felder, der Marktplatz 12 (auf 80er-Inseln sonst zu eng).
  * - Straßen kosten 2 Taler je Feld. Abreißen gibt die Hälfte der Baustoffe
@@ -63,9 +63,8 @@
  * - Routen mit 2–8 Halten zwischen eigenen Kontoren, je Halt erst Löschen,
  *   dann Laden bis zur angegebenen Menge; Laderaum 80. Ändert ein neuer
  *   Routenbefehl nur Mengen, fährt das Schiff weiter, statt umzukehren.
- * - Der fahrende Händler fährt zur Anschauung reihum die Kontore an;
- *   gehandelt wird an jedem eigenen Kontor sofort, zu festen Preisen, mit
- *   begrenztem Vorrat und begrenzter Abnahme je Ware (füllt sich nach).
+ * - Der fahrende Händler handelt zu festen Preisen, mit begrenztem Vorrat
+ *   und begrenzter Abnahme je Ware (füllt sich nach); siehe Nachträge.
  *
  * Kampf (abschaltbar, ab Stufe 3)
  * - Ein Kontor fällt nach 120 s Beschuss; die ganze Insel wechselt samt
@@ -75,9 +74,23 @@
  *   Ladung eines Handelsschiffs und ziehen ab. Bots greifen nur auf „schwer“
  *   an, und nie eine Startinsel.
  *
+ * Nachträge vom 29.11.2026 (Spielstand-Version 2)
+ * - Wald ist eine Ressource (`wald.ts`): Holzfäller fällen je Holz einen Baum
+ *   im Umkreis 5, arbeiten bei unter 10 Bäumen anteilig langsamer, ohne Baum
+ *   gar nicht. Wald wächst langsam am Waldrand nach; der Förster (`foerster`,
+ *   1 × 1) pflanzt alle 15 s im Umkreis 5, und `aufforsten` setzt Bäume auf
+ *   gewählte Felder in Reichweite eines eigenen Försters (3 Taler je Baum).
+ * - Der fahrende Händler fährt echt und arbeitet beim Anlegen die stehenden
+ *   `handelsauftraege` des Siedlers ab. Der Sofort-Handel (`handel`) bleibt,
+ *   kostet aber das Doppelte und bringt beim Verkauf gut die Hälfte.
+ * - Bots: eine Stunde Sperre für frisch eroberte Inseln, 40 min Pause nach
+ *   eigener Eroberung, 25 min Abstand zwischen zwei Bot-Eroberungen; den
+ *   Menschen greifen sie erst an, wenn er Kaufleute hat. Hopfen und Trauben
+ *   fahren mit Vorrang, Stufe 3 öffnet erst mit Bier- und Weinpuffer daheim.
+ *
  * Zeit
  * - `nachrechnen`: Minutenschritte, keine Aufstiege, keine Bots, kein Kampf,
- *   keine Strafe (siehe `zeit.ts`).
+ *   kein Wald, kein Händler, keine Strafe (siehe `zeit.ts`).
  */
 
 export { neuesSpiel, SPIELSTAND_VERSION } from './spiel';
@@ -121,6 +134,8 @@ export {
   HAENDLERPREIS,
   kaufpreis,
   verkaufpreis,
+  sofortKaufpreis,
+  sofortVerkaufpreis,
   beduerfnisse,
 } from './katalog';
 export type {
@@ -155,6 +170,7 @@ export type {
   Route,
   Halt,
   Ladeauftrag,
+  Handelsauftrag,
   Spieler,
   Ereignis,
   Ereignisart,

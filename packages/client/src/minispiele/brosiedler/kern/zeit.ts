@@ -15,6 +15,8 @@
  * - Die Kasse wächst um die Bilanz, schrumpft aber nicht.
  * - Handelsrouten tauschen je vollem Umlauf einmal Ladung, nach der
  *   Fahrzeit der echten Strecke.
+ * - Der Wald steht still (kein Fällen, kein Nachwuchs), der Händler legt
+ *   nicht an.
  * - Keine Aufstiege, keine Bots, kein Kampf, keine Piraten: Wer zurückkommt,
  *   soll eine Siedlung vorfinden, die er wiedererkennt, nur mit vollen Lagern.
  */
@@ -28,6 +30,7 @@ import { bedieneHalt, feldVon, hafenAuf, haendlerNachfuellen, schiffeTakt, schif
 import type { Spielstand } from './typen';
 import { BEDUERFNISSE, bilanz, wegfaktor, wirtschaftTakt } from './wirtschaft';
 import { zieleTakt } from './ziele';
+import { waldfaktor } from './wald';
 
 function einTakt(stand: Spielstand): void {
   stand.takt += 1;
@@ -84,7 +87,10 @@ export function nachrechnen(stand: Spielstand, sekunden: number): Nachrechnung {
     })
     .map((g) => {
       const def = GEBAEUDE[g.art].betrieb!;
-      return { g, def, rate: wegfaktor(a.anschluss.get(g.id)!) / def.takte, tiefe: kettentiefe(def.ware) };
+      // Holzfäller nach dem Wald beim letzten Arbeitsbeginn. Offline wird
+      // nicht gefällt und wächst nichts nach: grob, aber ohne Strafe.
+      const wald = GEBAEUDE[g.art].lage.wald ? waldfaktor(g.wald) : 1;
+      return { g, def, rate: (wegfaktor(a.anschluss.get(g.id)!) * wald) / def.takte, tiefe: kettentiefe(def.ware) };
     })
     .sort((x, y) => x.tiefe - y.tiefe || x.g.id - y.g.id);
   const lagerMax = stand.inseln.map((i) => lagerMaxVon(stand, i.id));

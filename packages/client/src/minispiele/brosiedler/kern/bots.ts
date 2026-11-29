@@ -42,7 +42,9 @@ import { baeumeUm, pruefeBauen } from './bauen';
 import { befehl } from './befehle';
 import { rand } from './raster';
 import { hafenAuf } from './schiffe';
-import type { Gebaeude, Halt, Route, Spielstand } from './typen';
+import type { Gebaeude, Halt, Handelsauftrag, Route, Spielstand } from './typen';
+import { waldfaktor } from './wald';
+import { wegfaktor } from './wirtschaft';
 
 const MASCHE = 5;
 
@@ -104,10 +106,20 @@ function leistung(l: Lage, ware: Ware): number {
   let summe = 0;
   for (const b of l.betriebe) {
     const def = GEBAEUDE[b.art].betrieb!;
-    if (def.ware === ware && !b.stillgelegt) summe += 60 / def.takte;
+    // Was wirklich ankommt: Ein Holzfäller im lichten Wald und ein Betrieb am
+    // langen Weg liefern weniger. Mit der Nennleistung hielt der Bot drei
+    // Keltereien für genug, während sich daheim 76 Trauben stapelten.
+    if (def.ware !== ware || b.stillgelegt) continue;
+    const weg = l.stand.abgeleitet.anschluss.get(b.id) ?? 0;
+    summe += (60 / def.takte) * wegfaktor(Math.max(0, weg)) * (GEBAEUDE[b.art].lage.wald ? waldfaktor(b.wald) : 1);
   }
   return summe;
 }
+
+/** Waren, die nur auf Kolonien wachsen und deshalb übers Wasser müssen: Sie fahren mit Vorrang. */
+const VORRANG: Ware[] = ['hopfen', 'trauben'];
+/** So viel einer neuen Stufenware soll daheim liegen, bevor die Stufe frei aufsteigt. */
+const PUFFER = 8;
 
 function bewohner(l: Lage): number {
   let summe = 0;
@@ -216,8 +228,13 @@ function kettenBereit(l: Lage, nach: number): boolean {
     if (!l.stand.gebaeude.some((g) => g.besitzer === l.sp && GEBAEUDE[g.art].dienst?.dienst === d)) return false;
   }
   const zahl = haeuserAuf(l, nach) + 1;
+  const vorher = STUFENWERTE[STUFEN[nach - 1]].verbrauch;
+  const lager = l.stand.inseln[l.heimat].lager;
   for (const [ware, rate] of Object.entries(st.verbrauch) as [Ware, number][]) {
     if (leistung(l, ware) < zahl * st.bewohner * rate) return false;
+    // Neue Waren der Stufe kommen oft über See: erst ein Puffer daheim, dann
+    // der Aufstieg — sonst kippt das erste verspätete Schiff die ganze Stufe.
+    if (nach >= 2 && !(ware in vorher) && lager[ware] < PUFFER) return false;
   }
   return true;
 }
@@ -266,6 +283,8 @@ export function findeBauplatz(
   art: GebaeudeId,
   inselId: number,
   wertung: Wertung,
+  /** Nur Plätze in diesem Rechteck (x0, y0, x1, y1) prüfen — spart Zeit, wenn der Ort feststeht. */
+  bereich?: [number, number, number, number],
 ): Platz | null {
   sicher(stand);
   const k = stand.karte;
@@ -339,8 +358,9 @@ export function findeBauplatz(
   const groesse = def.groesse;
   const haus = !!def.haus;
   let best: { wert: number; x: number; y: number; anschluss: number } | null = null;
-  for (let y = ry0; y <= ry1 - groesse + 1; y++) {
-    for (let x = rx0; x <= rx1 - groesse + 1; x++) {
+  const [bx0, by0, bx1, by1] = bereich ?? [rx0, ry0, rx1, ry1];
+  for (let y = Math.max(ry0, by0); y <= Math.min(ry1, by1) - groesse + 1; y++) {
+    for (let x = Math.max(rx0, bx0); x <= Math.min(rx1, bx1) - groesse + 1; x++) {
       const i0 = y * k.breite + x;
       if (k.insel[i0] !== inselId || !imEinfluss(stand, sp, i0)) continue;
       // Kein Gitterfeld unter der Grundfläche, sonst zerschnitte das Gebäude das Netz.
@@ -592,7 +612,8 @@ function flotteAusbauen(stand: Spielstand, sp: number, l: Lage): boolean {
   const umlauf = ((weitester * 1.4 * 2) / 1.2 + WERTE.liegezeit * (kolonien.length + 1)) / 60;
   let rate = 0;
   for (const v of kolonieLeistung(l).values()) rate += v;
-  const soll = Math.ceil((rate * umlauf) / 80) + 1;
+  const vorrang = [...kolonieLeistung(l).keys()].some((w) => VORRANG.includes(w)) ? 1 : 0;
+  const soll = Math.ceil((rate * umlauf) / 80) + 1 + vorrang;
   const schiffe = stand.schiffe.filter((s) => s.besitzer === sp && s.art === 'handelsschiff').length;
   const werft = stand.gebaeude.find((g) => g.art === 'werft' && g.besitzer === sp);
   if (werft?.bau) return false;
@@ -657,12 +678,16 @@ function pflegeRouten(stand: Spielstand, sp: number, l: Lage): void {
     const waren = [...new Set(l.betriebe.filter((b) => b.insel === k).map((b) => GEBAEUDE[b.art].betrieb!.ware))].sort();
     for (const w of waren) zurueck.add(w);
     // Laderaum nach Anteil an der Leistung teilen, damit die große Kette nicht auf die kleine wartet.
-    let summe = 0;
-    for (const w of waren) summe += raten.get(w) ?? 0;
     const frei = 80 - 6 * baustoffe.length;
+    // Hopfen und Trauben zuerst und mit anderthalbfachem Anteil: Ohne sie
+    // steht daheim die Bier- und Weinkette, und an der hängt die ganze Stufe 3.
+    const gewicht = (w: Ware) => (raten.get(w) ?? 0) * (VORRANG.includes(w) ? 1.5 : 1);
+    let gesamt = 0;
+    for (const w of waren) gesamt += gewicht(w);
+    const reihe = [...waren].sort((x, y) => (VORRANG.includes(y) ? 1 : 0) - (VORRANG.includes(x) ? 1 : 0) || (x < y ? -1 : 1));
     halte.push({
       insel: k,
-      laden: waren.map((w) => ({ ware: w, menge: Math.max(4, Math.floor((frei * (raten.get(w) ?? 0)) / Math.max(1e-9, summe))) })),
+      laden: reihe.map((w) => ({ ware: w, menge: Math.min(frei, Math.max(4, Math.floor((frei * gewicht(w)) / Math.max(1e-9, gesamt))) + (VORRANG.includes(w) ? 10 : 0)) })),
       entladen: baustoffe.slice(),
     });
   }
@@ -675,18 +700,63 @@ function pflegeRouten(stand: Spielstand, sp: number, l: Lage): void {
   }
 }
 
-/** Überzähliges verkaufen, wenn das Lager überläuft und die Kasse es brauchen kann. */
-function verkaufeUeberschuss(stand: Spielstand, sp: number, insel: number): void {
-  if (stand.spieler[sp].taler > 5000) return;
-  const max = lagerMaxVon(stand, insel);
-  const lager = stand.inseln[insel].lager;
-  for (const w of PRUEFREIHENFOLGE) {
-    if ((BAUSTOFFE as readonly string[]).includes(w)) continue;
-    if (lager[w] >= max - 0.5 && max > 0) {
-      befehl(stand, sp, { art: 'handel', insel, ware: w, menge: -10 });
-      return;
+/**
+ * Stehende Aufträge an den fahrenden Händler: Überschuss über 80 % des
+ * Lagers verkaufen, und ab den Bürgern einen Puffer an Hopfen, Trauben und
+ * Werkzeug halten. Der Sofort-Handel am Kontor ist teuer; der Bot nimmt ihn
+ * nur, wenn ein Bau oder Aufstieg sonst hängen bliebe.
+ */
+function pflegeAuftraege(stand: Spielstand, sp: number, l: Lage): void {
+  const max = lagerMaxVon(stand, l.heimat);
+  const auftraege: Handelsauftrag[] = [];
+  // Zukaufen nur mit Polster in der Kasse und nur, was eine eigene Kette
+  // wirklich verarbeitet — sonst kaufte der Bot früh Hopfen ohne Brauerei.
+  if (stand.spieler[sp].taler > 2000) {
+    const hat = (art: string) => l.betriebe.some((b) => b.art === art);
+    if (hat('brauerei')) auftraege.push({ ware: 'hopfen', richtung: 'kaufen', grenze: 15 });
+    if (hat('kelterei')) auftraege.push({ ware: 'trauben', richtung: 'kaufen', grenze: 15 });
+    if (l.hoechste >= 1) auftraege.push({ ware: 'werkzeug', richtung: 'kaufen', grenze: 6 });
+  }
+  if (max > 0) {
+    const grenze = Math.max(20, Math.floor(max * 0.8));
+    for (const w of PRUEFREIHENFOLGE) {
+      if ((BAUSTOFFE as readonly string[]).includes(w) || VORRANG.includes(w)) continue;
+      auftraege.push({ ware: w, richtung: 'verkaufen', grenze });
     }
   }
+  if (JSON.stringify(auftraege) !== JSON.stringify(stand.spieler[sp].handelsauftraege)) {
+    befehl(stand, sp, { art: 'handelsauftraege', auftraege });
+  }
+}
+
+/** Ein Förster neben jeden Holzfäller, dessen Wald licht wird. */
+function pflegeWald(stand: Spielstand, sp: number, l: Lage, reserve: number): boolean {
+  const r = GEBAEUDE.foerster.foerster!.reichweite;
+  for (const hf of l.betriebe) {
+    if (hf.art !== 'holzfaeller' || hf.wald >= WERTE.wald.voll) continue;
+    const [hx, hy] = mitte(hf);
+    const hatFoerster = stand.gebaeude.some((g) => {
+      if (g.art !== 'foerster' || g.besitzer !== sp) return false;
+      const [fx, fy] = mitte(g);
+      return Math.hypot(fx - hx, fy - hy) <= r;
+    });
+    if (hatFoerster || !kannZahlen(stand, sp, hf.insel, 'foerster', reserve)) continue;
+    const platz = findeBauplatz(
+      stand,
+      sp,
+      'foerster',
+      hf.insel,
+      (x, y, _n, neu) => {
+        const d = Math.hypot(x + 0.5 - hx, y + 0.5 - hy);
+        return d > r - 1 ? null : neu * 2 + d;
+      },
+      [Math.floor(hx - r), Math.floor(hy - r), Math.ceil(hx + r), Math.ceil(hy + r)],
+    );
+    // Ein Versuch je Handlung: Findet sich kein Platz, ist der Holzfäller
+    // eingebaut, und die Suche hielte sonst jede Handlung auf.
+    return !!platz && setze(stand, sp, 'foerster', platz);
+  }
+  return false;
 }
 
 /**
@@ -727,6 +797,15 @@ function kampfHandlung(stand: Spielstand, sp: number, l: Lage): boolean {
     if (lager.werkzeug < 4) befehl(stand, sp, { art: 'handel', insel: werft.insel, ware: 'werkzeug', menge: Math.ceil(4 - lager.werkzeug) });
     if (befehl(stand, sp, { art: 'schiffBauen', werft: werft.id, schiff: 'kriegsschiff' }).ok) return true;
   }
+  // Gedämpft (Robin, 29.11.2026): eine Pause nach jeder eigenen Eroberung,
+  // ein Mindestabstand zwischen zwei Bot-Eroberungen überhaupt, und eine
+  // frisch eroberte Insel bleibt eine Stunde unangetastet — sonst eroberten
+  // sich drei schwere Bots ihre Kolonien vierzehnmal in zwei Stunden hin und her.
+  const bot = stand.spieler[sp].bot!;
+  if (stand.takt < bot.naechsterAngriff) return false;
+  let letzte = -Infinity;
+  for (const i of stand.inseln) if (i.erobertAm >= 0 && i.besitzer >= 0 && stand.spieler[i.besitzer].bot) letzte = Math.max(letzte, i.erobertAm);
+  if (stand.takt - letzte < WERTE.kampf.botAbstand) return false;
   for (const s of krieger) {
     if (s.angriff >= 0) continue;
     // Startinseln lässt der Bot in Ruhe: Wer seine Heimat verliert, hat kein Spiel mehr.
@@ -734,6 +813,11 @@ function kampfHandlung(stand: Spielstand, sp: number, l: Lage): boolean {
     let bestD = Infinity;
     for (const g of stand.gebaeude) {
       if (g.art !== 'kontor' || g.besitzer < 0 || g.besitzer === sp || stand.inseln[g.insel].startinsel) continue;
+      const insel = stand.inseln[g.insel];
+      if (insel.erobertAm >= 0 && stand.takt - insel.erobertAm < WERTE.kampf.inselSperre) continue;
+      // Den Menschen greift ein Bot erst an, wenn der selbst Kriegsschiffe bauen kann (Stufe 3).
+      const gegner = stand.spieler[g.besitzer];
+      if (!gegner.bot && gegner.hoechsteStufe < 2) continue;
       const [cx, cy] = mitte(g);
       const d = Math.hypot(cx - s.x, cy - s.y);
       if (d < bestD) {
@@ -760,7 +844,7 @@ export function botHandelt(stand: Spielstand, sp: number): void {
   sicher(stand);
   const l = lage(stand, sp);
 
-  verkaufeUeberschuss(stand, sp, heimat);
+  pflegeAuftraege(stand, sp, l);
   kaufeFuerAufstieg(stand, sp, l);
   pflegeRouten(stand, sp, l);
 
@@ -801,6 +885,7 @@ export function botHandelt(stand: Spielstand, sp: number): void {
     if (!dienstZentren(stand, sp, heimat, d).length && baueDienst(stand, sp, heimat, art, unversorgt, true) === 'gebaut') return;
   }
 
+  if (pflegeWald(stand, sp, l, w.reserveBetrieb)) return;
   if (flotteAusbauen(stand, sp, l)) return;
   if (s.bot.staerke === 'schwer' && w.angriff && kampfHandlung(stand, sp, l)) return;
 

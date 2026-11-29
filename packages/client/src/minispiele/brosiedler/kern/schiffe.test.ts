@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { SCHIFFE, kaufpreis, verkaufpreis } from './katalog';
+import { SCHIFFE, kaufpreis, sofortKaufpreis, sofortVerkaufpreis, verkaufpreis } from './katalog';
 import { befehl, neuesSpiel, sichtFuer, takt } from './index';
 import { neuesSchiff } from './schiffe';
 import { baueMitStrasse, kontorplatzAufFreierInsel } from './testhilfe';
@@ -75,10 +75,10 @@ describe('Fahrender Händler', () => {
     const lager = s.inseln[insel].lager;
     const taler = s.spieler[0].taler;
     expect(befehl(s, 0, { art: 'handel', insel, ware: 'werkzeug', menge: 5 })).toEqual({ ok: true, id: 5 });
-    expect(s.spieler[0].taler).toBe(taler - 5 * kaufpreis('werkzeug'));
+    expect(s.spieler[0].taler).toBe(taler - 5 * sofortKaufpreis('werkzeug'));
     expect(lager.werkzeug).toBe(5);
     expect(befehl(s, 0, { art: 'handel', insel, ware: 'holz', menge: -10 })).toEqual({ ok: true, id: 10 });
-    expect(s.spieler[0].taler).toBe(taler - 5 * kaufpreis('werkzeug') + 10 * verkaufpreis('holz'));
+    expect(s.spieler[0].taler).toBe(taler - 5 * sofortKaufpreis('werkzeug') + 10 * sofortVerkaufpreis('holz'));
     expect(befehl(s, 0, { art: 'handel', insel, ware: 'wein', menge: -1 })).toEqual({ ok: false, grund: 'lager_leer' });
     // Mehr als der Vorrat geht nicht.
     s.spieler[0].taler = 1e6;
@@ -86,6 +86,46 @@ describe('Fahrender Händler', () => {
     expect(befehl(s, 0, { art: 'handel', insel, ware: 'glas', menge: 1 })).toEqual({ ok: false, grund: 'haendler_leer' });
     const fremd = neuesSpiel({ saat: 31, bots: 1, kampf: false });
     expect(befehl(fremd, 0, { art: 'handel', insel: fremd.spieler[1].heimat, ware: 'holz', menge: 1 })).toEqual({ ok: false, grund: 'kein_kontor' });
+  });
+});
+
+describe('Händlerschiff', () => {
+  it('fährt zum Kontor und arbeitet dort die stehenden Aufträge ab, günstiger als der Sofort-Handel', () => {
+    const s = neuesSpiel({ saat: 31, bots: 0, kampf: false });
+    const insel = s.spieler[0].heimat;
+    const lager = s.inseln[insel].lager;
+    expect(kaufpreis('werkzeug')).toBeLessThan(sofortKaufpreis('werkzeug'));
+    expect(verkaufpreis('holz')).toBeGreaterThan(sofortVerkaufpreis('holz'));
+    expect(
+      befehl(s, 0, {
+        art: 'handelsauftraege',
+        auftraege: [
+          { ware: 'werkzeug', richtung: 'kaufen', grenze: 5 },
+          { ware: 'holz', richtung: 'verkaufen', grenze: 25 },
+        ],
+      }),
+    ).toEqual({ ok: true });
+    expect(befehl(s, 0, { art: 'handelsauftraege', auftraege: [{ ware: 'holz', richtung: 'tauschen' as never, grenze: 1 }] })).toEqual({
+      ok: false,
+      grund: 'auftrag_ungueltig',
+    });
+    const taler = s.spieler[0].taler;
+    const haendler = s.schiffe.find((x) => x.art === 'haendlerschiff')!;
+    const start = { x: haendler.x, y: haendler.y };
+    let besuch = false;
+    for (let t = 0; t < 15 * 60 && !besuch; t += 5) {
+      takt(s, 5);
+      besuch = s.ereignisse.some((e) => e.art === 'haendler_besuch');
+    }
+    expect(besuch).toBe(true);
+    expect(Math.hypot(haendler.x - start.x, haendler.y - start.y)).toBeGreaterThan(20);
+    expect(sichtFuer(s, 0).haendlerZiel).toBe(s.gebaeude.find((g) => g.art === 'kontor' && g.besitzer === 0)!.id);
+    expect(lager.werkzeug).toBe(5);
+    expect(lager.holz).toBe(25);
+    const e = s.ereignisse.find((x) => x.art === 'haendler_besuch')!;
+    expect(e.daten).toEqual({ insel, gekauft: 5, verkauft: 15, taler: -5 * kaufpreis('werkzeug') + 15 * verkaufpreis('holz') });
+    expect(s.spieler[0].taler).toBeLessThan(taler);
+    expect(sichtFuer(s, 0).eigen.handelsauftraege).toHaveLength(2);
   });
 });
 

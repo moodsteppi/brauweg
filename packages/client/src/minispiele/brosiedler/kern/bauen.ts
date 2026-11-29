@@ -184,6 +184,7 @@ export function neuesGebaeude(
     beschuss: 0,
     bau: null,
     seit: stand.takt,
+    wald: 0,
   };
   const k = stand.karte;
   for (let dy = 0; dy < def.groesse; dy++) {
@@ -195,6 +196,7 @@ export function neuesGebaeude(
       }
     }
   }
+  if (def.lage.wald) g.wald = baeumeUm(stand, x + def.groesse / 2, y + def.groesse / 2, WERTE.waldReichweite, x, y, def.groesse);
   stand.gebaeude.push(g);
   stand.abgeleitet.nachId.set(g.id, g);
   belege(stand, g, g.id);

@@ -17,7 +17,8 @@ import { neuesSchiff } from './schiffe';
 import type { Einstellungen, Spieler, Spielstand } from './typen';
 import { erzeugeWelt, leeresLager } from './welt';
 
-export const SPIELSTAND_VERSION = 1;
+/** 2 seit dem 29.11.2026: Wald, Händleraufträge, Eroberungssperren. */
+export const SPIELSTAND_VERSION = 2;
 
 const BOTNAMEN = ['Siedlerin Amsel', 'Siedler Fink', 'Siedlerin Lerche'];
 
@@ -81,7 +82,7 @@ export function neuesSpiel(einstellungen: Partial<Einstellungen> = {}): Spielsta
       id: p,
       name: p === 0 ? stand.einstellungen.spielerName ?? 'Du' : BOTNAMEN[p - 1],
       farbe: p,
-      bot: p === 0 ? null : { staerke, naechsteHandlung: 1 + p },
+      bot: p === 0 ? null : { staerke, naechsteHandlung: 1 + p, naechsterAngriff: 0 },
       taler: WERTE.start.taler,
       heimat: welt.startinseln[p],
       hoechsteStufe: 0,
@@ -91,6 +92,7 @@ export function neuesSpiel(einstellungen: Partial<Einstellungen> = {}): Spielsta
       unterhalt: 0,
       eroberungen: 0,
       piratenVersenkt: 0,
+      handelsauftraege: [],
     };
     stand.spieler.push(s);
   }
@@ -135,7 +137,7 @@ export function neuesSpiel(einstellungen: Partial<Einstellungen> = {}): Spielsta
         if (d < 8 || d > 13) continue;
         const i = y * k.breite + x;
         if (k.insel[i] !== inselId || k.boden[i] !== WIESE || k.belegt[i] || k.strasse[i] || k.baum[i]) continue;
-        if (zufall(stand) < 0.3) k.baum[i] = 1;
+        if (zufall(stand) < 0.5) k.baum[i] = 1;
       }
     }
     neuesSchiff(stand, s.id, 'handelsschiff', kontor.hafen);
