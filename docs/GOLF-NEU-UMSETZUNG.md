@@ -203,10 +203,13 @@ zusammengeführt, gegen `staging` geprüft und als ein Pull Request gestellt.
 
 ## 6. Schnittstelle für Bühne und Oberfläche (Paket A)
 
-**Stand: Entwurf vom 28.11.2026, abends. Die Namen stehen, die Zahlen
-können sich beim Spielen noch ändern.** Was hier steht, liest die Bühne (B)
-und die Oberfläche (C) aus dem Kern; nichts davon wird im Client
-nachgerechnet. Alles liegt unter `packages/client/src/minispiele/golf/`.
+**Stand 29.11.2026: gebaut und geprüft. Die Namen stehen; die Zahlen
+(Schwerkraft, Haftgrenze, Landung, Kistenzeit) sind Stellgrößen und können
+sich beim Spielen noch ändern.** Was hier steht, liest die Bühne (B) und die
+Oberfläche (C) aus dem Kern; nichts davon wird im Client nachgerechnet.
+Alles liegt unter `packages/client/src/minispiele/golf/`. Zum Ausprobieren
+gibt es `testbahnen.ts` (`TESTBAHN_HOEHE`: Rampe, Plateau, Stufe, Schanze,
+Hügel, Mulde und drei Kisten; nicht im Katalog).
 
 ### 6.1 Wann was gilt
 
@@ -341,4 +344,124 @@ Einträge wie `ziel.length / 2`).
 `GolfSicht.bahnsatz?: 'alt' | 'neu'` sagt, ob der Tisch einen neuen Kurs
 spielt. Die neuen Spielarten tragen im Modul `neu: true` und in der `config`
 `bahnsatz: 'neu'` (die Route `/api/games/golf/spielarten` reicht nur `config`
-durch, der Client liest also `config.bahnsatz`).
+durch, der Client liest also `config.bahnsatz`). Ihre `config` ist
+`{ kurs, bahnsatz: 'neu', modus: 'fun', variante: <kurs> }`, `runden` 6.
+`lobbyDaten().neueKurse` liefert Name, Satz und Bahnkennungen der drei
+Kurse; `lobbyDaten().kurse` bleibt die alte Liste.
+
+### 6.8 Was B und C noch wissen müssen
+
+- **Im Flug** ist `ball.luft` wahr und `ball.z` liegt über `bodenhoehe`; für
+  den Schatten am Boden also `bodenhoehe(karte.hoehen, x, y)` nehmen. Ein
+  schneller Ball hüpft auch über eine Kuppe (Ende einer Rampe aufs Plateau)
+  ein paar Takte lang um Zentimeter — das ist gewollt und sieht richtig aus,
+  eine `landung` meldet sich aber erst ab einem Aufprall von 2 E/s.
+- **`Buehnenquelle.hoch`** soll `ball.z` überblenden wie den Ort: `Lauf.hoch`
+  gibt heute den Wert des letzten Takts zurück, im Flug ruckelt das mit 20
+  Bildern je Sekunde (Paket B/C, `lauf.ts`/`tischquelle.ts`).
+- **Der örtliche Lauf** kennt jetzt `modus` (`new Lauf(karte, { …, modus:
+  'fun' })`, sonst liegen keine Kisten da) und `setzeEin`. In `quelle.ts`
+  fehlt das Gegenstück noch — Vorschlag: `darfEinsetzen(sitz): boolean` und
+  `setzeEin(sitz, rx, ry, kraft): boolean`.
+- **Der Knopf:** `inDerHand(ball)` zeigt, was er hält; `einsatzsperre(z,
+  sitz)` sagt, ob Tippen jetzt etwas tut (`null`) oder warum nicht.
+  `EINSATZWEISE[art]`: `scharf` und `sofort` setzen beim Tippen ein, `zielen`
+  schaltet erst aufs Zielen, `passiv` hat nichts zu tippen. `scharf(ball)`
+  leuchtet, bis der nächste Schlag es mitnimmt; dann steht es in `wirkung`.
+- **Eisblock:** `istEingefroren(ball)` zeichnet den Block. Der Spieler muss
+  ihn mit einem (beliebigen) Schlag zerbrechen; der zählt und bewegt nichts.
+  Die Vorschau zeigt für einen eingefrorenen Ball deshalb keine Bahn.
+- **`stoerschlag.ts` (`sperrgrund`, `ausloesenErlaubt`)** gilt nur an den
+  alten Bahnen. An einer Bahn mit Kisten ist `ball.halt` nie eine Bombe.
+- **Die Wörter** für die neuen Spielarten (`spielart.golf.burghof.name` …)
+  stehen schon in `i18n/de|en/golf-neu.ts`; die Verträge
+  (`vertrag/spielarten.test.ts`) sind damit grün.
+
+### 6.9 Für Paket D: Bahnen bauen
+
+**Kennungen.** Die 18 Kennungen stehen in `NEUE_KURSE` (kurse.ts) und
+`NEUE_BAHNEN` (bahnen.ts) im Modul, mit Schwierigkeit:
+
+| Kurs | Bahnen (Stufe) |
+| --- | --- |
+| Burghof | `neu-burghof-1-burgtor` (1), `-2-zugbruecke` (1), `-3-wehrgang` (1), `-4-burggraben` (2), `-5-turmtreppe` (2), `-6-thronsaal` (2) |
+| Piratenbucht | `neu-piratenbucht-1-strand` (2), `-2-steg` (2), `-3-fasslager` (3), `-4-wrack` (3), `-5-kanonendeck` (3), `-6-schatzinsel` (4) |
+| Eisberg | `neu-eisberg-1-eisscholle` (3), `-2-iglu` (3), `-3-gletscherspalte` (4), `-4-schanze` (4), `-5-kolonie` (5), `-6-gipfel` (5) |
+
+Die Namen sind Vorschläge; wer einen ändert, ändert ihn an drei Stellen
+(`NEUE_KURSE`, `NEUE_BAHNEN`, `vertrag/golf-neu.test.ts`). Eine Bahn ist eine
+Datei `minispiele/golf/karten/neu/<kennung>.ts` mit `export const bahn`, mit
+`kurs: '<kurs>'` und derselben `schwierigkeit` wie im Modul. **Wer eine
+baut, streicht ihre Kennung aus `NOCH_OHNE_GEOMETRIE` in
+`vertrag/golf-neu.test.ts`** — der Vertrag wird sonst rot. Den Katalog, mit
+dem „Golf neu" rechnet, sammelt `neu/bahnkatalog.ts` (Paket C).
+
+**Was `pruefeKarte` verlangt** (neben dem Alten): Höhenteile im Feld;
+Rampe höchstens 1 auf 2; Hügel/Mulde höchstens 0,3 hoch je Radius; Höhen
+zwischen −1,5 und 4; Abschlag und Loch mindestens 1 E von jeder Stufe und an
+einem Ort, an dem ein Ball liegen bleibt (Gefälle bis 8 %); Kisten (höchstens
+6) nicht in Wand oder Zone außer Sand und Eis, 0,9 E von Wänden, 0,7 E von
+Stufen, 2 E von Loch, Abschlag und einander, vom Abschlag aus erreichbar und
+von ihnen aus das Loch.
+
+**Was der Bot kann und was nicht.** Er findet Rampen (das Wegfeld sperrt
+Stufen bergauf), spielt den Fuß einer Rampe an und dann hinauf, fällt über
+Kanten hinunter, wenn das der kürzere Weg ist, und probt an jeder Bahn mit
+Höhe jeden Schlag in der echten Physik. Er **plant keine Flüge**: Ein Loch,
+das man NUR über eine Schanze erreicht (Insel, andere Seite einer Spalte),
+gilt der Prüfung als unerreichbar. Jede Bahn braucht einen rollbaren Weg;
+die Schanze ist die Abkürzung für Menschen.
+
+**Faustwerte** (gemessen, Rasen, ohne Loch-Effekt; Kraft 0 bis 1):
+
+| Ebene | Kraft 0,2 | 0,3 | 0,4 | 0,5 | 0,6 | 0,8 | 1,0 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rollweite in E | 3,6 | 6,0 | 8,4 | 10,9 | 13,3 | 18,4 | 23,5 |
+
+| Rampe (Start 3 E vor dem Fuß) | kleinste Kraft, die oben bleibt | Weite auf dem Plateau bei 0,6 / 0,8 / 1,0 |
+| --- | --- | --- |
+| 0,5 hoch auf 4 lang | 0,46 | 5,5 / 9,9 / 14,8 |
+| 1 auf 6 | 0,58 | 1,6 / 8,3 / 14,0 |
+| 1 auf 4 | 0,50 | 4,2 / 11,2 / 17,1 |
+| 1 auf 2 (steilste erlaubte) | 0,44 | 8,4 / 15,5 / 24,4 |
+| 2 auf 8 | 0,68 | rollt zurück / 6,5 / 13,7 |
+| 2 auf 4 | 0,52 | 5,2 / 13,5 / 22,1 |
+| 3 auf 6 | 0,60 | 1,5 / 11,0 / 20,1 |
+
+Wer zu schwach schlägt, rollt die Rampe wieder hinunter und über den Fuß
+hinaus (aus 2 E davor mit Kraft 0,4 an 1 auf 4: 0,7 E hoch, dann zurück bis
+einen halben Schritt hinter den Start).
+Eine Rampe mit bis zu 8 % Gefälle (1 auf 12,5) hält den Ball; alles
+Steilere nicht.
+
+| Sturz von einer Stufe: Tempo an der Kante → Flugweite | 3,6 E/s | 6,6 | 10 | 15,7 | 23,8 |
+| --- | --- | --- | --- | --- | --- |
+| Höhe 0,5 | 0,6 | 1,1 | 1,6 | 2,7 | 4,1 |
+| Höhe 1 | 0,9 | 1,7 | 2,4 | 3,9 | 6,0 |
+| Höhe 2 | 1,3 | 2,4 | 3,4 | 5,5 | 8,6 |
+| Höhe 3 | 1,6 | 2,9 | 4,2 | 6,7 | 10,4 |
+
+(Tempo 10 E/s hat ein Schlag mit Kraft 0,5 nach 4 E Rollen. Die Flugweite
+ist Tempo mal Fallzeit; die Fallzeit aus der Höhe h ist √(h / 15) Sekunden.)
+
+| Schanze von Bahnnull (Start 3 E vor dem Fuß): Flugweite hinter der Kante | Kraft 0,5 | 0,6 | 0,7 | 0,8 | 1,0 |
+| --- | --- | --- | --- | --- | --- |
+| 0,8 hoch auf 3 lang | 1,0 | 2,4 | 3,9 | 5,5 | 9,4 |
+| 1 auf 4 | rollt zurück | 1,7 | 3,2 | 4,8 | 8,6 |
+| 1 auf 3 | 0,7 | 2,5 | 4,2 | 6,4 | 11,1 |
+| 1 auf 2 | 1,8 | 4,0 | 6,4 | 9,4 | 16,9 |
+| 1,5 auf 3 | rollt zurück | 2,7 | 5,1 | 8,1 | 15,2 |
+| 2 auf 4 | rollt zurück | 0,8 | 3,7 | 6,7 | 13,7 |
+
+Der Scheitel liegt bei den flachen Schanzen kaum über der Kante (0,1 bis
+0,3 E), bei 1 auf 2 und voller Kraft knapp 2 E darüber. Eine Bahnmauer
+(1 E hoch) überfliegt nur, wessen Unterseite an der Mauer noch über ihrer
+Oberkante ist — also von einem Podest ab 2 E oder dicht hinter einer steilen
+Schanze. Eine Landung kostet bis zu einem Viertel des Tempos (ab einem
+Aufprall von 8 E/s, das ist ein Fall aus gut 1 E).
+
+**Sonst:** Ein Sprungfeld wirkt an Bahnen mit Höhe wie an flachen (es trägt
+über alles hinweg, `z` zeigt nur einen Bogen) — nicht über eine Stufe werfen
+lassen, die Höhe springt dann im Bild. Wasser, Portal und Strudel wirken nur
+am Boden: Über einen Teich kann man fliegen. Kisten gibt es nur im
+Fun-Modus; an einer Bahn mit Kisten fallen die gewürfelten Felder weg.

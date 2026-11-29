@@ -55,6 +55,7 @@ import {
   DT,
   EIS_FAKTOR,
   type Ereignis,
+  HAFTGRENZE,
   KLASSISCHE_WERTE,
   KRAFT_MIN,
   type Partiezustand,
@@ -503,6 +504,7 @@ export function zielImWind(
   const untergrund = zonengruppen(karte).untergrund;
   // Golf neu: `g` > 0 heißt, der Hang zählt mit (Bahn mit Höhe) — quer vorhalten wie gegen den Wind.
   const hoehen = g > 0 && hatHoehe(karte) ? karte.hoehen : undefined;
+  if (hoehen !== undefined) return zielAmHang(untergrund, p, x, y, rx, ry, d, tempo, vmax, hoehen, g);
   let ax = rx;
   let ay = ry;
   let k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax, hoehen, g);
@@ -522,6 +524,64 @@ export function zielImWind(
 /* --------------------------------------------------------------------------
  * Höhe (Golf neu, seit dem 28.11.2026)
  * ----------------------------------------------------------------------- */
+
+/** So oft versetzt der Bot am Hang seinen Zielpunkt. */
+const HANG_RUNDEN = 3;
+/** Weiter als um diesen Anteil der Strecke hält er nie vor (rund 20 Grad). */
+const HANG_VORHALT = 0.35;
+
+/**
+ * Richtung und Kraft für einen Schlag über einen Hang — das Gegenstück zu
+ * `zielImWind` an einer Bahn mit Höhe.
+ *
+ * Derselbe Gedanke (quer vorhalten um die Ablage), aber vorsichtiger: Der
+ * Wind schiebt überall gleich, ein Hügel nicht. Wer gegen seine Flanke
+ * vorhält, zielt näher an die Kuppe, und dahinter schiebt der Hang in die
+ * andere Richtung — die Ablage hängt also nicht mehr gerade am Versatz, und
+ * zwei blinde Runden können weiter daneben landen als der gerade Schlag.
+ * Deshalb zählt hier die BESTE Runde, der gerade Schlag eingeschlossen, und
+ * der Vorhalt ist gedeckelt. Den Rest zeigt der Probeschlag.
+ */
+function zielAmHang(
+  untergrund: readonly (ZoneSand | ZoneEis)[],
+  p: Readonly<Physikwerte>,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  d: number,
+  tempo: number,
+  vmax: number,
+  hoehen: readonly Hoehenteil[],
+  g: number,
+): Botschlag {
+  let ax = rx;
+  let ay = ry;
+  let k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax, hoehen, g);
+  let bahn = ebenenbahn(untergrund, p, x, y, ax, ay, k, rx, ry, d, vmax, hoehen, g);
+  let beste: Botschlag = { rx: ax, ry: ay, kraft: k };
+  let besteAblage = bahn.quer < 0 ? -bahn.quer : bahn.quer;
+  let vorhalt = 0;
+  const deckel = d * HANG_VORHALT;
+  for (let runde = 0; runde < HANG_RUNDEN; runde += 1) {
+    if (bahn.quer < 0.03 && bahn.quer > -0.03) break;
+    vorhalt -= bahn.quer;
+    if (vorhalt > deckel) vorhalt = deckel;
+    else if (vorhalt < -deckel) vorhalt = -deckel;
+    const r = normiere(rx * d - ry * vorhalt, ry * d + rx * vorhalt);
+    ax = r.x;
+    ay = r.y;
+    k = kraftImWind(untergrund, p, x, y, ax, ay, rx, ry, d, tempo, vmax, hoehen, g);
+    bahn = ebenenbahn(untergrund, p, x, y, ax, ay, k, rx, ry, d, vmax, hoehen, g);
+    const ablage = bahn.quer < 0 ? -bahn.quer : bahn.quer;
+    // Nur, wenn der Schlag die Strecke auch schafft — sonst ist die Ablage die eines Balls, der zurückrollt.
+    if (bahn.weite >= d && ablage < besteAblage) {
+      besteAblage = ablage;
+      beste = { rx: ax, ry: ay, kraft: k };
+    }
+  }
+  return beste;
+}
 
 /** Zwischenablage für `gefaelle` — kein Zustand, wird in jedem Gebrauch neu beschrieben. */
 const GEFAELLE: [number, number] = [0, 0];
@@ -575,13 +635,13 @@ function stufeImWeg(karte: Karte, ax: number, ay: number, bx: number, by: number
       if (nach - vor > schwelle) return true;
       continue;
     }
-    // Sie kreuzt nicht — dann liegt die engste Stelle an einem der vier Enden.
-    let besteQ = rand * rand;
-    let qx = 0;
-    let qy = 0;
-    let ex = 0;
-    let ey = 0;
-    let nah = false;
+    /*
+     * Sie kreuzt nicht — dann liegt die engste Stelle an einem der vier
+     * Enden. Geprüft wird JEDES Ende, das nah genug ist, nicht nur das
+     * nächste: Läuft die Linie an der Flanke einer Rampe entlang, sind alle
+     * gleich nah, die Flanke ist aber am einen Ende flach und am anderen
+     * eine Wand. Zwischen den Enden läuft ihre Höhe gerade.
+     */
     for (let k = 0; k < 4; k += 1) {
       // 0, 1: Enden der Kante gegen die Linie. 2, 3: Enden der Linie gegen die Kante.
       const aufLinie = k < 2;
@@ -594,21 +654,71 @@ function stufeImWeg(karte: Karte, ax: number, ay: number, bx: number, by: number
       const fx = ziel.ax + ziel.dx * t;
       const fy = ziel.ay + ziel.dy * t;
       const q = (px - fx) * (px - fx) + (py - fy) * (py - fy);
-      if (q >= besteQ) continue;
-      besteQ = q;
-      nah = true;
-      qx = aufLinie ? fx : px;
-      qy = aufLinie ? fy : py;
-      ex = aufLinie ? px : fx;
-      ey = aufLinie ? py : fy;
+      if (q >= rand * rand || q < 1e-12) continue;
+      // (qx,qy) auf der Linie des Balls, (ex,ey) auf der Kante.
+      const qx = aufLinie ? fx : px;
+      const qy = aufLinie ? fy : py;
+      const ex = aufLinie ? px : fx;
+      const ey = aufLinie ? py : fy;
+      const d = Math.sqrt(q);
+      const hier = bodenhoehe(hoehen, qx, qy);
+      const drueben = bodenhoehe(hoehen, ex + ((ex - qx) / d) * STUFE_TAST, ey + ((ey - qy) / d) * STUFE_TAST);
+      if (drueben - hier > schwelle) return true;
     }
-    if (!nah || besteQ < 1e-12) continue;
-    const d = Math.sqrt(besteQ);
-    const hier = bodenhoehe(hoehen, qx, qy);
-    const drueben = bodenhoehe(hoehen, ex + ((ex - qx) / d) * STUFE_TAST, ey + ((ey - qy) / d) * STUFE_TAST);
-    if (drueben - hier > schwelle) return true;
   }
   return false;
+}
+
+/**
+ * Welchen Kettenpunkt der Bot an einer Bahn mit Höhe anspielt — `lo` ist der
+ * letzte, der frei in Sicht liegt (oder -1).
+ *
+ * Zwei Fälle, in denen der kein gutes Ziel ist (gemessen am 28.11.2026 an
+ * einer Bahn mit dem Loch auf einem Plateau und der Rampe seitlich davor):
+ *
+ *   1. **Er liegt an einem Steilhang.** Ein Schlag, der dort ausrollen soll,
+ *      rollt wieder hinunter — der Bot spielte die Rampe an, statt hinauf.
+ *      Dann zählt der letzte Punkt DAVOR, an dem ein Ball liegen bleibt
+ *      (unter der Haftgrenze): Von dort sieht er die Rampe hinauf bis aufs
+ *      Plateau.
+ *   2. **Er liegt keinen Schritt weit weg.** Das passiert am Fuß einer Stufe
+ *      wie an einer Wasserkante: Der Ball liegt einen Radius davor, und fast
+ *      jede Linie streift sie. Der Bot tippte den Ball dann in Zehntel-
+ *      Schritten um die Ecke, vier Schläge lang. Also den Weg entlang, auch
+ *      ungesehen, bis zum ersten Punkt, der eine Einheit weg ist und an dem
+ *      ein Ball liegen bleibt — dieselbe Notlösung wie ohne jede Sicht.
+ *
+ * Das Ende der Kette (Loch oder Portal) bleibt, was es ist.
+ */
+function zielImGelaende(
+  hoehen: readonly Hoehenteil[],
+  feld: Wegfeld,
+  kette: readonly number[],
+  lo: number,
+  x: number,
+  y: number,
+  g: number,
+): number {
+  const haftet = (i: number): boolean => {
+    gefaelle(hoehen, zelleX(feld, kette[i]), zelleY(feld, kette[i]), GEFAELLE);
+    const q = GEFAELLE[0] * GEFAELLE[0] + GEFAELLE[1] * GEFAELLE[1];
+    // Hangabtrieb g · s / (1 + s²) gegen die Haftgrenze, ohne Wurzel: quadriert.
+    return g * g * q <= HAFTGRENZE * HAFTGRENZE * (1 + q) * (1 + q);
+  };
+  const weit = (i: number): boolean => betrag(zelleX(feld, kette[i]) - x, zelleY(feld, kette[i]) - y) >= 1;
+  const ende = kette.length - 1;
+  let wahl = lo;
+  if (wahl >= 0 && wahl < ende && !haftet(wahl)) {
+    let flach = wahl - 1;
+    while (flach >= 0 && !haftet(flach)) flach -= 1;
+    if (flach >= 0 && weit(flach)) wahl = flach;
+  }
+  if (wahl >= 0 && wahl < ende && !weit(wahl)) {
+    let i = wahl;
+    while (i < ende && (!weit(i) || !haftet(i))) i += 1;
+    wahl = i;
+  }
+  return wahl;
 }
 
 /**
@@ -1992,6 +2102,10 @@ export function botEntscheidung(
         const py = zelleY(feld, kette[m]);
         if (sichtFrei(karte, b.x, b.y, px, py, zielPortal, ballR)) lo = m;
         else hi = m - 1;
+      }
+      // Golf neu: An einer Bahn mit Höhe ist der letzte sichtbare Punkt nicht immer ein Ziel.
+      if (karte.hoehen !== undefined && kette.length > 0) {
+        lo = zielImGelaende(karte.hoehen, feld, kette, lo, b.x, b.y, schwerkraftVon(z.aktuell.mod));
       }
       if (lo >= 0) {
         zielX = zelleX(feld, kette[lo]);

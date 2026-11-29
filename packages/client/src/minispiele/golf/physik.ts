@@ -2101,10 +2101,15 @@ function unterschrittHoch(
     let hangAx = 0;
     let hangAy = 0;
     let treibt = false;
+    // Das Gefälle an der Stelle VOR dem Schritt — für den Hangabtrieb und für die Frage unten, ob der Ball abhebt.
+    let altGx = 0;
+    let altGy = 0;
     if (!b.ruht) {
       gefaelle(hoehen, b.x, b.y, GEFAELLE);
       const gx = GEFAELLE[0];
       const gy = GEFAELLE[1];
+      altGx = gx;
+      altGy = gy;
       if (gx !== 0 || gy !== 0) {
         // Abtrieb entlang des Hangs, waagrecht gemessen: g · Gefälle / (1 + Gefälle²).
         const f = g / (1 + gx * gx + gy * gy);
@@ -2133,8 +2138,18 @@ function unterschrittHoch(
         b.z = boden;
         b.vz = 0;
       } else {
-        // Wo wäre der Ball im freien Fall? Über dem Boden heißt: Er hebt ab.
-        const vzFrei = (b.vz as number) - g * pb.dt;
+        /*
+         * Wo wäre der Ball im freien Fall? Über dem Boden heißt: Er hebt ab.
+         *
+         * Gestartet wird mit der Steigung des Bodens an der ALTEN Stelle,
+         * gefahren mit dem Tempo von jetzt — nicht mit dem `vz` des letzten
+         * Unterschritts. So hebt er genau dort ab, wo der BODEN wegknickt
+         * (Kante, Kuppe, Ende der Schanze), und nicht, wo sich nur sein Tempo
+         * ändert: Ein Ball, der am Hang liegt und bergab geschlagen wird,
+         * hatte `vz` 0 und flöge sonst waagrecht los, 3 E weit über die
+         * Rampe hinweg. Dasselbe gälte nach jeder Bande und jedem Stoß.
+         */
+        const vzFrei = altGx * b.vx + altGy * b.vy - g * pb.dt;
         const zFrei = (b.z as number) + vzFrei * pb.dt;
         if (zFrei > boden) {
           b.z = zFrei;

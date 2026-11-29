@@ -9,8 +9,10 @@
  * wäre eine Probe von etwas, das es am Tisch nicht gibt.
  */
 
+import { einsetzenErlaubt } from '../faehigkeit';
 import { bodenhoehe } from '../hoehe';
 import type { Karte } from '../karte';
+import type { Golfmodus } from '../modifikator';
 import {
   TAKT_MS,
   type Botstufe,
@@ -39,7 +41,14 @@ export class Lauf implements Buehnenquelle {
 
   constructor(
     karte: Karte,
-    private readonly opts: { saat: number; sitze: number; botSitze: readonly number[]; botStufe?: Botstufe },
+    private readonly opts: {
+      saat: number;
+      sitze: number;
+      botSitze: readonly number[];
+      botStufe?: Botstufe;
+      /** Mit `'fun'` liegen an einer Bahn mit Kisten die Kisten da (faehigkeit.ts); ohne Angabe klassisch. */
+      modus?: Golfmodus;
+    },
   ) {
     this.karten = [karte];
     this.z = this.frisch();
@@ -85,6 +94,19 @@ export class Lauf implements Buehnenquelle {
   schlage(sitz: number, rx: number, ry: number, kraft: number): boolean {
     if (!this.darfSchlagen(sitz)) return false;
     this.warte.push({ art: 'schlag', takt: this.z.takt, sitz, nr: this.nr, rx, ry, kraft });
+    this.nr += 1;
+    return true;
+  }
+
+  /**
+   * Setzt die Fähigkeit in der Hand ein (faehigkeit.ts) — derselbe Zug wie am
+   * Tisch (`ausloesen`, dort `Golfnetz.loeseAus`). Für eine ungezielte
+   * Fähigkeit sind Richtung und Kraft ohne Bedeutung. `false`, wenn der Sitz
+   * gerade nichts einsetzen kann (`einsatzsperre`).
+   */
+  setzeEin(sitz: number, rx: number, ry: number, kraft: number): boolean {
+    if (!einsetzenErlaubt(this.z, sitz)) return false;
+    this.warte.push({ art: 'ausloesen', takt: this.z.takt, sitz, nr: this.nr, rx, ry, kraft });
     this.nr += 1;
     return true;
   }

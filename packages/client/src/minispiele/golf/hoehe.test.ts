@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bodenhoehe, gefaelle, hatHoehe, hoehenspanne } from './hoehe';
+import { bodenhoehe, gefaelle, grundhoehe, hatHoehe, hoehenspanne, stufenVon } from './hoehe';
 import type { Hoehenteil } from './karte';
 
 const g = (teile: Hoehenteil[] | undefined, x: number, y: number): [number, number] => gefaelle(teile, x, y, [0, 0]);
@@ -105,6 +105,16 @@ describe('Bodenhöhe', () => {
     }
   });
 
+  it('die Grundhöhe lässt Hügel und Mulden weg', () => {
+    const t: Hoehenteil[] = [
+      { art: 'plateau', x: 0, y: 0, w: 10, h: 10, hoch: 1 },
+      { art: 'huegel', x: 5, y: 5, r: 2, hoch: 0.5 },
+    ];
+    expect(grundhoehe(t, 5, 5)).toBe(1);
+    expect(bodenhoehe(t, 5, 5)).toBe(1.5);
+    expect(grundhoehe(undefined, 5, 5)).toBe(0);
+  });
+
   it('die Höhenspanne umfasst Hügel und Mulden', () => {
     const karte = {
       breite: 10,
@@ -116,5 +126,74 @@ describe('Bodenhöhe', () => {
     };
     expect(hoehenspanne(karte)).toEqual({ tief: -0.7, hoch: 1.2 });
     expect(hoehenspanne({ breite: 10, hoehe: 10 })).toEqual({ tief: 0, hoch: 0 });
+  });
+});
+
+describe('Stufen', () => {
+  const bahn = (hoehen: Hoehenteil[] | undefined): { breite: number; hoehe: number; hoehen?: Hoehenteil[] } => ({
+    breite: 14,
+    hoehe: 28,
+    hoehen,
+  });
+  /** Stufen als lesbare Zeilen, sortiert: `x 5: 16–20`. */
+  const zeilen = (hoehen: Hoehenteil[] | undefined): string[] =>
+    stufenVon(bahn(hoehen))
+      .map((s) =>
+        s.quer === 'x' ? `x ${s.seg.ax}: ${s.seg.minY}–${s.seg.maxY}` : `y ${s.seg.ay}: ${s.seg.minX}–${s.seg.maxX}`,
+      )
+      .sort();
+
+  it('eine Bahn ohne Rechteckteile hat keine — auch nicht mit Hügeln', () => {
+    expect(stufenVon(bahn(undefined))).toEqual([]);
+    expect(stufenVon(bahn([]))).toEqual([]);
+    expect(stufenVon(bahn([{ art: 'huegel', x: 5, y: 5, r: 2, hoch: 1 }]))).toEqual([]);
+  });
+
+  it('ein Plateau mitten in der Bahn hat vier Kanten', () => {
+    expect(zeilen([{ art: 'plateau', x: 4, y: 10, w: 6, h: 4, hoch: 1 }])).toEqual([
+      'x 10: 10–14',
+      'x 4: 10–14',
+      'y 10: 4–10',
+      'y 14: 4–10',
+    ]);
+  });
+
+  it('am Bahnrand steht der Rahmen: dort ist keine Stufe', () => {
+    // Über die ganze Breite: nur Vorder- und Hinterkante bleiben.
+    expect(zeilen([{ art: 'plateau', x: 0, y: 10, w: 14, h: 6, hoch: 1 }])).toEqual(['y 10: 0–14', 'y 16: 0–14']);
+  });
+
+  it('wo die Rampe aufs Plateau trifft, ist keine Stufe — links und rechts davon schon', () => {
+    const t: Hoehenteil[] = [
+      { art: 'plateau', x: 0, y: 10, w: 14, h: 6, hoch: 1 },
+      { art: 'rampe', x: 5, y: 16, w: 4, h: 4, nach: 'n', von: 0, bis: 1 },
+    ];
+    expect(zeilen(t)).toEqual([
+      // Die beiden Flanken der Rampe.
+      'x 5: 16–20',
+      'x 9: 16–20',
+      // Die Hinterkante des Plateaus, ganz — in Stücken, zerlegt an den Kanten der Rampe (x 5 und 9).
+      'y 10: 0–5',
+      'y 10: 5–9',
+      'y 10: 9–14',
+      // Die Vorderkante: nur neben der Rampe, nicht an ihrem oberen Ende (x 5 bis 9).
+      'y 16: 0–5',
+      'y 16: 9–14',
+    ]);
+    // Der Fuß der Rampe (y 20) liegt auf Bahnnull: auch keine Stufe.
+    expect(zeilen(t).some((z) => z.startsWith('y 20'))).toBe(false);
+  });
+
+  it('zwei Teile Kante an Kante ergeben die gemeinsame Kante nur einmal', () => {
+    const t: Hoehenteil[] = [
+      { art: 'plateau', x: 2, y: 4, w: 4, h: 4, hoch: 1 },
+      { art: 'plateau', x: 6, y: 4, w: 4, h: 4, hoch: 2 },
+    ];
+    expect(zeilen(t).filter((z) => z.startsWith('x 6'))).toEqual(['x 6: 4–8']);
+  });
+
+  it('dieselbe Bahn liefert dieselbe Liste (einmal gerechnet)', () => {
+    const karte = bahn([{ art: 'plateau', x: 4, y: 10, w: 6, h: 4, hoch: 1 }]);
+    expect(stufenVon(karte)).toBe(stufenVon(karte));
   });
 });
