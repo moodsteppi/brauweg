@@ -6,6 +6,7 @@ import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
 import { StueckAllein } from '../pinguin';
 import { LobbyFigur } from '../startseite/LobbyFigur';
+import { AnprobeFigur } from './AnprobeFigur';
 import { EMOTES, portraitVon, rasterVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
 import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
@@ -86,8 +87,13 @@ export function Spind({
   const huete = regal('hut');
   const brillen = regal('brille');
 
-  // Auf der Bühne steht der gewählte Skin, sonst der getragene.
+  // Auf der Bühne steht der gewählte Skin, sonst der getragene — mit dem
+  // getragenen Hut und der getragenen Brille. Im Reiter Hüte bzw. Brillen
+  // probiert die Figur das angetippte Stück an, auch wenn es noch nicht
+  // gehört (wie im Kleiderschrank: anprobieren geht immer).
   const buehnenFigur = reiter === 'skins' ? figurVonSkin(wahl.skins) : eigeneFigur(me);
+  const buehnenHut = reiter === 'huete' ? wahl.huete || undefined : me.avatar.hut;
+  const buehnenBrille = reiter === 'brillen' ? wahl.brillen : me.avatar.brille;
 
   const melde = (err: unknown, ersatz: string): void => {
     setFehler(err instanceof ApiError ? t(err.messageKey) : ersatz);
@@ -236,11 +242,13 @@ export function Spind({
           aria-label="Winken"
           onClick={() => setBuehnenEmote(buehnenEmote === 'stand' ? 'winken' : buehnenEmote)}
         >
-          <LobbyFigur
+          <AnprobeFigur
             key={`${buehnenFigur}-${buehnenEmote}`}
             figur={buehnenFigur}
             emote={buehnenEmote}
             hoehe="96cqh"
+            hut={buehnenHut}
+            brille={buehnenBrille}
             onFertig={schleife ? undefined : emoteFertig}
           />
         </button>
