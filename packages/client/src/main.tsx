@@ -115,6 +115,8 @@ const probeTafelrundeNeu = istProbe('tafelrunde-neu');
 const probeGolfNeu = istProbe('golf-neu');
 const probeGolfNeuUi = istProbe('golf-neu-ui');
 const probeBrosiedler = istProbe('brosiedler');
+/** Pinguin-Kegeln ohne Server: `/probe/kegeln?fall=menue|spiel|bots|kurz` (nur im Dev-Server). */
+const probeKegeln = import.meta.env.DEV && istProbe('kegeln');
 
 const devAvatar = isDevFlag('avatar');
 const devChest = isDevFlag('chest');
@@ -212,6 +214,7 @@ const ProbeGolfNeuUi = lazy(() =>
 const ProbeBrosiedler = lazy(() =>
   import('./proben/brosiedler/ProbeBrosiedler').then((m) => ({ default: m.ProbeBrosiedler })),
 );
+const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) => ({ default: m.ProbeKegeln })));
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
@@ -227,6 +230,8 @@ const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock 
   <ProbeGolfNeuUi />
 ) : probeBrosiedler ? (
   <ProbeBrosiedler />
+) : probeKegeln ? (
+  <ProbeKegeln />
 ) : probeBroChess ? (
   <ProbeBroChess />
 ) : probeBroBluff ? (

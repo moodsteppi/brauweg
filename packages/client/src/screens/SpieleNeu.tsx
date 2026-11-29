@@ -68,7 +68,7 @@ const KATEGORIEN: readonly Kategorie[] = [
     id: 'echtzeit',
     titel: 'spielwahl.kategorie.echtzeit',
     einzahl: 'spielwahl.einzahl.echtzeit',
-    spiele: ['golf', 'brocooked', 'feldherr'],
+    spiele: ['golf', 'kegeln', 'brocooked', 'feldherr'],
     icon: <path d="M13 3L5 13h6l-1 8 8-10h-6z" />,
   },
   {
@@ -85,7 +85,7 @@ const KATEGORIEN: readonly Kategorie[] = [
  * übernommen): die Spiele, für die `spielwahl.zusatz.<id>` existiert.
  */
 const ZUSATZ: ReadonlySet<string> = new Set([
-  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff',
+  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln',
 ]);
 
 /** Spiele mit Kartenblatt und Tisch aus der Sammlung. */

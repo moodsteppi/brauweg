@@ -33,13 +33,12 @@ export const KEGEL: readonly { x: number; z: number }[] = [
 
 /**
  * Umriss eines Kegels als Drehkörper: Paare aus Höhe und Halbmesser (m).
- * Nach den Maßen eines echten Bowlingkegels; der Pinguin-Kegel hat genau
- * diesen Umriss, damit Bild und Physik zusammenpassen.
+ * Gemessen am Umriss des Pinguin-Kegels (art/kegeln/kegel_textur.py) und so
+ * gestaucht, dass die dickste Stelle die eines echten Bowlingkegels hat
+ * (12,1 cm). Bild und Physik benutzen denselben Umriss.
  */
 export const KEGEL_UMRISS: readonly (readonly [number, number])[] = [
-  [0, 0.026], [0.012, 0.038], [0.04, 0.05], [0.075, 0.058], [0.114, 0.0605], [0.15, 0.058],
-  [0.185, 0.05], [0.215, 0.039], [0.24, 0.029], [0.26, 0.0235], [0.28, 0.024], [0.305, 0.029],
-  [0.33, 0.031], [0.352, 0.029], [0.368, 0.022], [0.378, 0.012], [0.381, 0],
+  [0.0, 0.0246], [0.0119, 0.0391], [0.0238, 0.041], [0.0357, 0.0456], [0.0476, 0.0497], [0.0595, 0.0534], [0.0714, 0.0564], [0.0834, 0.0585], [0.0953, 0.0601], [0.1071, 0.0605], [0.1191, 0.0603], [0.131, 0.059], [0.1429, 0.057], [0.1548, 0.0542], [0.1667, 0.0506], [0.1786, 0.0462], [0.1905, 0.041], [0.2024, 0.0354], [0.2143, 0.0304], [0.2262, 0.0265], [0.2381, 0.0237], [0.25, 0.0228], [0.2619, 0.0237], [0.2739, 0.0265], [0.2858, 0.0317], [0.2976, 0.036], [0.3096, 0.0384], [0.3215, 0.0391], [0.3334, 0.038], [0.3453, 0.0352], [0.3572, 0.0306], [0.3691, 0.0231], [0.381, 0.0],
 ];
 
 export interface WurfEingabe {
