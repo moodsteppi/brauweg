@@ -74,7 +74,7 @@ export function Kreuz(): React.JSX.Element {
 }
 
 /** Bild eines Modus: Golf zeigt schon das neue Titelbild (Golf neu), sonst das Banner des Spiels. */
-function modusBild(spiel: string): string {
+export function modusBild(spiel: string): string {
   return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
 }
 
@@ -844,7 +844,7 @@ export function Ueberlage({ children }: { children: React.ReactNode }): React.JS
   return createPortal(<div className="sg sg-portal">{children}</div>, document.body);
 }
 
-function Unterblatt({
+export function Unterblatt({
   titel,
   unter,
   onZu,
