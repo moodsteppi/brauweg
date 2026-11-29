@@ -123,6 +123,13 @@ export interface Zielwissen {
    * Optional, weil Proben und Tests ohne Fähigkeiten zielen.
    */
   zieltFaehigkeit?: string | null;
+  /**
+   * Um so viel ist der Blick um den Ball gedreht (Bogenmaß, zwei Finger bzw.
+   * rechte Maustaste, `Zielflaeche`). Die Schussrichtung bleibt `winkel`;
+   * erst wer zu zielen beginnt, übernimmt die Drehung in den Winkel.
+   * Optional, weil Proben und Tests nicht drehen.
+   */
+  blickDreh?: number;
 }
 
 /**
@@ -845,11 +852,11 @@ function Szene({ quelle, karte, sitz, farben, namen, ziel, onBereit, kurs, kache
       uebersichtBlick(karte.breite, karte.hoehe, groesse.width / Math.max(1, groesse.height), kamera.fov, gipfel, soll);
       halbzeit = 0.12;
     } else if (darf) {
-      zielBlick(bx, by, wissen.winkel, wissen.kraft, grund, soll);
+      zielBlick(bx, by, wissen.winkel + (wissen.blickDreh ?? 0), wissen.kraft, grund, soll);
       soll.ort[1] = sichtHoehe(soll, bx, by, grund, boden);
       halbzeit = wissen.zieht ? 0.07 : 0.2;
     } else {
-      haltAmRand(rollBlick(bx, by, wissen.winkel, grund, soll), karte.breite, karte.hoehe);
+      haltAmRand(rollBlick(bx, by, wissen.winkel + (wissen.blickDreh ?? 0), grund, soll), karte.breite, karte.hoehe);
       soll.ort[1] = sichtHoehe(soll, bx, by, grund, boden);
       halbzeit = 0.28;
     }
