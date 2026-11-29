@@ -32,6 +32,9 @@ const SHOP = {
     { slot: 'hut', stuecke: [{ id: 'hut-strohhut', slot: 'hut', nameKey: 'kosmetik.hut-strohhut', seltenheit: 'gewoehnlich', preis: { coins: 120, gems: 8 }, besessen: false, geschenk: false }] },
     { slot: 'brille', stuecke: [] },
   ],
+  tischware: [
+    { id: 'lobbyemote-schneeball', art: 'lobbyemote', wert: 'schneeball', nameKey: 'lobbyemote.schneeball', seltenheit: 'selten', preis: { coins: 1800, gems: 120 }, besessen: false },
+  ],
 } as unknown as Shop;
 
 beforeEach(() => {
@@ -106,4 +109,28 @@ it('merkt sich das Öffnen, damit das Fähnchen „Neu“ im Profil verschwindet
   zeige();
   await screen.findByRole('button', { name: /Mia/ });
   expect(window.localStorage.getItem('brauweg.spind.gesehen')).toBe('1');
+});
+
+it('kauft ein Lobby-Emote in Edelsteinen, ohne es anzuziehen', async () => {
+  const kauf = vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'lobbyemote-schneeball', bezahlt: 120, waehrung: 'gems', stand: 380 });
+  const an = vi.spyOn(api, 'wear');
+  const { onGeaendert } = zeige();
+  fireEvent.click(screen.getByRole('button', { name: 'Emotes' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Schneeball, 120 Edelsteine/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Kaufen' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Kaufen' }).at(-1)!);
+  await waitFor(() => expect(onGeaendert).toHaveBeenCalled());
+  expect(kauf).toHaveBeenCalledWith('lobbyemote-schneeball', 'gems');
+  // Ein Emote spielt man ab, man trägt es nicht.
+  expect(an).not.toHaveBeenCalled();
+});
+
+it('freie Emotes führt man ohne Kauf vor', async () => {
+  const kauf = vi.spyOn(api, 'buyItem');
+  zeige();
+  fireEvent.click(screen.getByRole('button', { name: 'Emotes' }));
+  // „Winken“ heißt auch die Bühnenfigur; gemeint ist die Kachel.
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Winken' })).find((b) => b.classList.contains('sp-kachel'))!);
+  expect(screen.getByRole('button', { name: 'Vorführen' })).toBeTruthy();
+  expect(kauf).not.toHaveBeenCalled();
 });

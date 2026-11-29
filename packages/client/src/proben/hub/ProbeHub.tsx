@@ -164,7 +164,8 @@ api.wear = async (slot, itemId) => {
   return { ok: true as const, avatar: neu };
 };
 api.buyItem = async (id, waehrung) => {
-  const skin = SKIN_TEILE.find(([k]) => k === id);
+  // Kaufbare Lobby-Emotes wie im Serverkatalog (tischware.ts): Schneeball, 120 Edelsteine.
+  const skin = SKIN_TEILE.find(([k]) => k === id) ?? (id === 'lobbyemote-schneeball' ? [id, 120, 'selten'] as const : undefined);
   if (!skin) return { itemId: id, bezahlt: 0, waehrung, stand: spindProbe.gems };
   if (spindProbe.gems < skin[1]) throw new ApiError('gemsInsufficient', 'fehler.gemsInsufficient', 409);
   spindProbe.gems -= skin[1];
@@ -191,6 +192,7 @@ api.shop = async () => ({
     })),
   }]),
   tischware: [
+    { id: 'lobbyemote-schneeball', art: 'lobbyemote' as const, wert: 'schneeball', nameKey: 'lobbyemote.schneeball', seltenheit: 'selten', preis: { coins: 1800, gems: 120 }, besessen: spindProbe.besitz.has('lobbyemote-schneeball') },
     ...Object.entries({standard:0,eiche:200,winterhof:200,sommerwiese:200,kupferstich:300,schiefer:300,nachthimmel:400,rubin:500,smaragd:500,koeniglich:700,pinguin:900}).map(([wert,coins])=>({
       id:`ruecken-${wert}`,art:'ruecken' as const,wert,nameKey:`ruecken.${wert}`,seltenheit:'gewoehnlich',preis:preis(coins),besessen:wert==='standard'||wert==='nachthimmel',
     })),
