@@ -196,3 +196,21 @@ test('freie Plätze online: die Gruppe sucht gemeinsam, ein Fremder kommt dazu, 
   // Abbrechen ohne laufende Suche schadet nicht; nur wer führt, darf.
   assert.equal((await a.rufe(a.bert, 'POST', '/api/gruppe/suche/abbrechen')).statusCode, 403);
 });
+
+test('Sofort mit Bots beendet die laufende Suche im selben Aufruf; ein zweiter Online-Start wird abgewiesen', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 200);
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 409);
+
+  const bots = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'bots' });
+  assert.equal(bots.statusCode, 200, bots.body);
+  const sicht = bots.json() as GruppenSicht;
+  assert.equal(sicht.suche, null);
+  assert.equal(sicht.tisch?.gameId, 'skat');
+  // Niemand aus der Gruppe sucht mehr — sonst bekaeme er gleich einen zweiten Tisch.
+  assert.equal(a.vermittlung.stand('skat', a.anna.id).sucht, false);
+  assert.equal(a.vermittlung.stand('skat', a.bert.id).sucht, false);
+});

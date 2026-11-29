@@ -60,6 +60,14 @@ const PROBE = new Map([
   ['piratenbucht', 25],
 ]);
 
+function istProbe(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('dev') === 'hub';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Die Kurse mit den eigenen Bestwerten. Ohne Antwort vom Server (Probe)
  * gelten Beispielwerte; antwortet er, sind es die echten — auch null.
@@ -76,7 +84,9 @@ export function useKurse(): readonly Kurs[] {
         for (const b of liste) if (b.inhaltId.startsWith('kurs:')) karte.set(b.inhaltId.slice(5), b.wert);
         setKurse(mitBestwerten(karte));
       })
-      .catch(() => lebt && setKurse(mitBestwerten(PROBE)));
+      // Beispielwerte nur in der Hub-Probe (`?dev=hub`). Fällt der Abruf im echten Betrieb aus,
+      // gibt es keine geschenkten Sterne — sonst schaltete ein Netzaussetzer Inseln frei.
+      .catch(() => lebt && setKurse(mitBestwerten(istProbe() ? PROBE : new Map())));
     return () => {
       lebt = false;
     };

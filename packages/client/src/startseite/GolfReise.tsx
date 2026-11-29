@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { api, spielartenApi } from '../api';
 
@@ -49,8 +49,23 @@ export function GolfReise({
   const kurse = useKurse();
   const [startet, setStartet] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const lebt = useRef(true);
+  useEffect(
+    () => () => {
+      lebt.current = false;
+    },
+    [],
+  );
+  /** Hat man selbst schon eine Insel angetippt? Dann überschreibt das Nachladen der Sterne die Wahl nicht. */
+  const selbstGewaehlt = useRef(false);
   const gesamt = kurse.reduce((s, k) => s + k.sterne, 0);
   const [gewaehlt, setGewaehlt] = useState(() => kurse.find((k) => k.id === kurs && k.ab <= gesamt)?.id ?? kurse[0]!.id);
+  // Die Sterne kommen nach dem ersten Zeichnen: dann den gewünschten Kurs wählen, wenn er inzwischen frei ist.
+  useEffect(() => {
+    if (selbstGewaehlt.current) return;
+    const ziel = kurse.find((x) => x.id === kurs && x.ab <= gesamt);
+    if (ziel) setGewaehlt(ziel.id);
+  }, [kurse, kurs, gesamt]);
   const k = kurse.find((x) => x.id === gewaehlt) ?? kurse[0]!;
   const zu = k.ab > gesamt;
   const naechster = k.ziele[Math.min(2, k.sterne)];
@@ -77,11 +92,16 @@ export function GolfReise({
         botLevel: 'experte',
         config: art.config,
       });
+      // Ist man inzwischen zurückgegangen, gehört der Tisch niemandem: wieder verlassen statt hinspringen.
+      if (!lebt.current) {
+        void api.leaveTable(id).catch(() => undefined);
+        return;
+      }
       onResume('golf', id);
     } catch {
       setFehler('Der Tisch ließ sich nicht öffnen — nochmal versuchen');
     } finally {
-      setStartet(false);
+      if (lebt.current) setStartet(false);
     }
   };
 
@@ -113,6 +133,7 @@ export function GolfReise({
               data-zu={gesperrt || undefined}
               style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%` }}
               onClick={() => {
+                selbstGewaehlt.current = true;
                 setGewaehlt(x.id);
                 if (!gesperrt) onKurs(x.id);
               }}

@@ -26,6 +26,8 @@ export function GolfGruppe({
   onZurueck,
   onLos,
   onResume,
+  oben,
+  sucheLaeuft = false,
 }: {
   gruppe: readonly {
     id: string;
@@ -39,6 +41,10 @@ export function GolfGruppe({
   onLos: () => void;
   /** Gesetzt, wenn ein Server da ist: Die Golf-Reise öffnet dann ihren Tisch selbst. */
   onResume?: (gameId: string, tableId: string) => void;
+  /** Etwas über den Kursen, z. B. der Suchbalken der Gruppe. */
+  oben?: React.ReactNode;
+  /** Die Gruppe sucht gerade: kein zweiter Start. */
+  sucheLaeuft?: boolean;
 }): React.JSX.Element {
   const kurse = useKurse();
   const [regeln, setRegeln] = useState(false);
@@ -108,6 +114,7 @@ export function GolfGruppe({
           wahrscheinlich mehr als 3“): Der gewählte Kurs steht groß in der Mitte,
           die Nachbarn klein daneben; wer wischt, wählt den Kurs, der in der Mitte
           stehen bleibt. */}
+      {oben}
       <div
         className="gg-kurse"
         role="radiogroup"
@@ -178,10 +185,10 @@ export function GolfGruppe({
           </>
         ) : (
           <>
-            <button type="button" className="sg-spielen gg-los" onClick={onLos}>
+            <button type="button" className="sg-spielen gg-los" onClick={onLos} disabled={sucheLaeuft}>
               <img src="/hub/start-einstiege/play.webp" alt="" />
               <span>
-                <strong>Los geht’s</strong>
+                <strong>{sucheLaeuft ? 'Suche läuft …' : 'Los geht’s'}</strong>
                 <small>Gruppe · {gewaehlt.name} · erst online, dann Bots</small>
               </span>
             </button>

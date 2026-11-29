@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { api, gruppeApi, spielartenApi, type Me } from '../api';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
+import { aktuelleSaison } from './saison';
 import { bannerFuer, RahmenEcken } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
 import { LobbyFigur } from './LobbyFigur';
@@ -410,6 +411,22 @@ export function StartGruppe({
   const online = freundeListe.filter((f) => f.status !== 'offline' && !mitglieder.some((m) => m.id === f.id));
   const { aufgaben, truhen } = me.bereit;
 
+  const suchBalken =
+    istEcht && g?.suche ? (
+      <SuchBalken
+        suche={g.suche}
+        fuehrt={ichFuehre}
+        gruppe={mitglieder.length}
+        onAbbrechen={() =>
+          void gruppeApi
+            .sucheAbbrechen()
+            .then(() => echt.neu())
+            .catch(() => undefined)
+        }
+        onBots={() => void starteGruppe(g.modus.spiel, g.modus.art, 'bots')}
+      />
+    ) : null;
+
   if (golfOffen) {
     return (
       <GolfGruppe
@@ -420,6 +437,8 @@ export function StartGruppe({
           fuehrt: m.id === fuehrend,
         }))}
         onResume={istEcht ? onResume : undefined}
+        oben={suchBalken}
+        sucheLaeuft={!!(istEcht && g?.suche)}
         kurs={sichtModus.art ?? 'burghof'}
         onKurs={(art) => {
           setModus({ spiel: 'golf', art });
@@ -498,25 +517,7 @@ export function StartGruppe({
         </div>
       )}
 
-      {istEcht && g?.suche && (
-        <SuchBalken
-          suche={g.suche}
-          fuehrt={ichFuehre}
-          gruppe={mitglieder.length}
-          onAbbrechen={() =>
-            void gruppeApi
-              .sucheAbbrechen()
-              .then(() => echt.neu())
-              .catch(() => undefined)
-          }
-          onBots={() =>
-            void gruppeApi
-              .sucheAbbrechen()
-              .then(() => starteGruppe(g.modus.spiel, g.modus.art, 'bots'))
-              .catch(() => undefined)
-          }
-        />
-      )}
+      {suchBalken}
       <div className="sg-unten">
         <button type="button" className="sg-modus" onClick={() => (ichFuehre ? setBlatt('modus') : melde('Den Modus wählt, wer die Gruppe führt'))}>
           <span className="sg-modus-bild" style={{ backgroundImage: `url(${modusBild(gewaehlt.spiel)})` }} />
@@ -835,7 +836,7 @@ function Buehne({
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
 
   return (
-    <section ref={ref} className="sg-buehne" aria-label={`Gruppe ${gruppe.length} von ${GRUPPE_MAX}`}>
+    <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={`Gruppe ${gruppe.length} von ${GRUPPE_MAX}`}>
       <div className="sg-buehne-schild">{allein ? 'Gruppe' : `Gruppe ${gruppe.length}/${GRUPPE_MAX}`}</div>
       {allein && (
         <>
