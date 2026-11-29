@@ -1,0 +1,49 @@
+/**
+ * Pinguin-Skins (Robin, 29.11.2026): Jeder Spieler hat EINEN 3D-Pinguin, und
+ * der Skin bestimmt, welcher es ist. `basis` (grüne Kappe, runde Brille,
+ * BG-Abzeichen) gehört allen, die übrigen sechs kosten Edelsteine.
+ *
+ * Am Server ist der Skin ein Platz `skin` im Kosmetik-Katalog
+ * (`packages/server/src/kosmetik.ts`): Preis und Seltenheit stehen dort, der
+ * Besitz in `account_cosmetic`, der getragene Skin in `account_avatar` — und
+ * kommt damit als `me.avatar.skin` auf jedes Gerät. Hier steht nur, welche
+ * Kennung zu welcher Figur gehört; die Figur selbst (Bildfolge, Porträt)
+ * liegt unter `public/start/gruppe/`.
+ *
+ * Bewusst ohne React: Die Startseite bindet `eigeneFigur` ein, und Tests
+ * sollen die Zuordnung ohne DOM prüfen können.
+ */
+
+import type { Getragen } from '../api';
+import { FIGUREN, type Figur } from '../startseite/lobby';
+
+/** Kennung im Katalog: `skin-<figur>`. */
+export function skinKennung(figur: Figur): string {
+  return `skin-${figur}`;
+}
+
+/** Die Figur zu einer Kennung; Unbekanntes und Fehlendes wird `basis`. */
+export function figurVonSkin(kennung: string | undefined | null): Figur {
+  if (!kennung?.startsWith('skin-')) return 'basis';
+  const figur = kennung.slice('skin-'.length);
+  // Eine Kennung, die der Client (noch) nicht kennt — etwa ein Skin, den ein
+  // neuerer Server schon verkauft —, zeigt den Start-Pinguin statt eines
+  // leeren Blatts (CLAUDE.md: kein Bild auf eine Datei, die es nicht gibt).
+  return (FIGUREN as readonly string[]).includes(figur) ? (figur as Figur) : 'basis';
+}
+
+/**
+ * Der eigene Pinguin — für Lobby, Profil und Spind.
+ *
+ * Nimmt nur `avatar`, damit auch ein Mitspieler mit seinem `Getragen`
+ * durchgeht (`eigeneFigur({ avatar })`).
+ */
+export function eigeneFigur(me: { readonly avatar: Getragen }): Figur {
+  return figurVonSkin(me.avatar.skin);
+}
+
+/** Seltenheit → gemalte Kachel im Spind (`public/start/spind/`). */
+export function kachelBild(seltenheit: string): string {
+  const bekannt = ['gewoehnlich', 'selten', 'episch', 'legendaer'];
+  return `/start/spind/kachel-${bekannt.includes(seltenheit) ? seltenheit : 'gewoehnlich'}.webp`;
+}

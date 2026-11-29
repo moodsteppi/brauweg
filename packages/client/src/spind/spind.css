@@ -1,0 +1,697 @@
+/*
+ * Profil und Spind (Robin, 29.11.2026; Entwürfe profil-p3 und profil-p1).
+ *
+ * Robins Regel gilt hier wie auf der Startseite: keine flache Farbfläche mit
+ * Rahmen — jede Fläche, die man antippt oder die etwas trägt, ist gemalt:
+ *   Leisten, Plätze, Schilder → /start/gruppe/holzleiste.webp
+ *   Pokalregal               → /start/gruppe/tafel.webp (Holz um grünen Filz)
+ *   Bühne mit Podest         → /start/gruppe/buehne.webp
+ *   Kacheln im Spind         → /start/spind/kachel-<seltenheit>.webp
+ *   Knöpfe                   → /hub/menue-knopf-holz|gold.webp
+ *
+ * Alles hängt an `.sp` und trägt zwei Klassen Gewicht: Im Hub gilt
+ * `:is(.hb, .spe) button { background: none }`, und das schlüge eine
+ * einfache Klasse. Der Spind hängt per Portal an <body> und bringt seine
+ * Farben selbst mit.
+ */
+
+.sp {
+  --sp-gold: #f5c02e;
+  --sp-gold-hell: #ffd75a;
+  --sp-text: #fff6e3;
+  --sp-leise: rgba(255, 246, 227, 0.7);
+  --sp-anz: 'Lilita One', system-ui, sans-serif;
+  --sp-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  color: var(--sp-text);
+  font-family: var(--sp-txt);
+}
+.sp button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sp .sg-figur {
+  display: block;
+  background-repeat: no-repeat;
+  filter: saturate(1.18) brightness(1.06) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+}
+
+/* ---------- Kopf: Zurück und Titelschild ---------- */
+.sp .sp-kopf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 4px 56px;
+}
+.sp .sp-titel {
+  margin: 0;
+  padding: 6px 30px 8px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 26px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.5px;
+}
+.sp button.sp-rund {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  background: none;
+  color: var(--sp-gold-hell);
+}
+.sp button.sp-rund:active {
+  border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
+}
+
+/* =====================================================================
+ * Profil
+ * ===================================================================== */
+.sp.sp-profil {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 100%;
+  padding: 0 12px 32px;
+}
+
+/* Namensleiste: Porträt, Name, Stufe, XP — eine Planke. */
+.sp button.sp-namensleiste {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 74px;
+  padding: 10px 18px 10px 12px;
+  border: 0;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  text-align: left;
+}
+.sp .sp-namensleiste-bild {
+  grid-row: 1 / 3;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: radial-gradient(circle at 50% 40%, #2f5a40, #142a1e);
+  box-shadow: 0 0 0 2.5px #e7b54a, 0 3px 6px rgba(0, 0, 0, 0.5);
+}
+.sp .sp-name {
+  font: 400 22px/1.05 var(--sp-anz);
+  color: var(--sp-text);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp .sp-stufe {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fff1a8, #f2b820 55%, #a86c0c);
+  box-shadow: 0 0 0 2px #7a4a0a, 0 3px 6px rgba(0, 0, 0, 0.45);
+  font: 400 19px/1 var(--sp-anz);
+  color: #4a2a06;
+}
+.sp .sp-xp {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.sp .sp-xp small {
+  font: 800 11px/1 var(--sp-txt);
+  color: var(--sp-leise);
+}
+.sp .sp-xp-balken {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1a0f06, #3a2412);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 0 1.5px #b9863a;
+  overflow: hidden;
+}
+.sp .sp-xp-balken i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fff0a0, #f5c02e 50%, #c98a12);
+}
+
+/* Garderobe: links die Figur auf dem Podest, rechts die vier Plätze. */
+.sp .sp-garderobe {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 8px;
+  height: clamp(272px, 44dvh, 360px);
+}
+.sp button.sp-figurplatz {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 13%;
+  border: 0;
+  /* Das Podest der Lobby-Bühne steht unten; die Taverne dahinter läuft zum
+     Rand hin aus, damit keine Bildkante sichtbar wird. */
+  background: url('/start/gruppe/buehne.webp') center bottom / cover no-repeat;
+  border-radius: 18px;
+  -webkit-mask-image: radial-gradient(130% 100% at 50% 70%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(130% 100% at 50% 70%, #000 62%, transparent 100%);
+  container-type: size;
+}
+.sp .sp-plaetze {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 0;
+}
+.sp button.sp-platz {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 14px 4px 8px;
+  border: 12px solid transparent;
+  border-image: url('/start/gruppe/holzleiste.webp') 60 fill / 12px / 0 stretch;
+  background: none;
+}
+.sp button.sp-platz:active {
+  filter: brightness(1.12);
+}
+.sp .sp-platz-bild {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 100%;
+  max-height: 58px;
+  margin: -8px 0;
+}
+.sp .sp-platz-bild img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+}
+.sp .sp-platz-bild .pinguin--stueck {
+  width: 54px !important;
+  height: 54px !important;
+  /* Der Ausschnitt des Kleiderschranks läßt viel Luft um das Stück; im
+     Platz soll es so groß wirken wie im Entwurf. */
+  transform: scale(1.75);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+.sp .sp-platz-name {
+  flex: 1;
+  font: 400 21px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+/* Robins dezenter Ersatz für „Skins im Shop“: ein kleines Fähnchen. */
+.sp .sp-faehnchen {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  padding: 2px 8px 3px;
+  border-radius: 4px 4px 4px 0;
+  background: linear-gradient(180deg, #e2453a, #a3201a);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 200, 180, 0.5);
+  font: 400 12px/1 var(--sp-anz);
+  font-style: normal;
+  color: #fff3dc;
+  transform: rotate(6deg);
+}
+
+/* Pokalregal: Filz im Holzrahmen, darüber ein Schild, darunter ein Brett. */
+.sp .sp-regal {
+  position: relative;
+  margin-top: 14px;
+  padding: 30px 14px 14px;
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 22px / 0 stretch;
+}
+.sp .sp-schild {
+  position: absolute;
+  left: 50%;
+  top: -40px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 30px 8px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 22px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+.sp .sp-pokale {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.sp .sp-pokale::-webkit-scrollbar {
+  display: none;
+}
+.sp .sp-pokal {
+  flex: 0 0 calc((100% - 24px) / 5);
+  min-width: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.sp .sp-pokal img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+  margin-bottom: -4px;
+}
+.sp .sp-pokal-schild {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 4px 3px 5px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+.sp .sp-pokal-schild small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 9.5px/1.1 var(--sp-txt);
+  color: var(--sp-text);
+}
+.sp .sp-pokal-schild b {
+  font: 400 16px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+}
+.sp .sp-regalbrett {
+  display: block;
+  height: 14px;
+  margin: 2px -8px 0;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+.sp .sp-leer {
+  position: relative;
+  z-index: 1;
+  margin: 6px 0;
+  text-align: center;
+  font: 700 13px/1.35 var(--sp-txt);
+  color: var(--sp-leise);
+}
+
+/* Darunter: Klanghalle und Konto (aus dem alten Profil übernommen). */
+.sp .sp-mehr {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+}
+.sp button.sp-zeile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 18px 8px 12px;
+  border: 0;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 18px var(--sp-anz);
+  color: var(--sp-text);
+  text-align: left;
+}
+.sp .sp-zeile img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+.sp .sp-zeile span {
+  flex: 1;
+}
+.sp .sp-zeile b {
+  color: var(--sp-gold-hell);
+  font-size: 22px;
+}
+/* Der übernommene Konto-Bereich (KontoBereich aus GameSelect) bringt die
+   flachen Kästen des alten Hubs mit; hier tragen auch seine Zeilen die
+   gemalte Planke. Doppelte Klasse, weil `:is(.hb, .spe) .hb-…` sonst gewinnt. */
+.sp.sp .sp-mehr .hb-blk {
+  gap: 8px;
+}
+.sp.sp .sp-mehr .hb-ab {
+  font: 400 20px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+.sp.sp .sp-mehr .hb-liste {
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.sp.sp .sp-mehr .hb-mg {
+  min-height: 58px;
+  padding: 8px 18px 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+.sp.sp .sp-mehr .hb-mg > img {
+  background: none;
+  border-radius: 0;
+  object-fit: contain;
+}
+.sp.sp .sp-mehr .hb-mg-name strong {
+  font: 400 17px/1.1 var(--sp-anz);
+  color: var(--sp-text);
+}
+.sp.sp .sp-mehr .hb-kn.is-gefahr {
+  height: 54px;
+  border: 14px solid transparent;
+  border-image: url('/hub/menue-knopf-rot.webp') 40 fill / 14px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff3e8;
+  font: 400 18px/1 var(--sp-anz);
+}
+
+/* =====================================================================
+ * Spind
+ * ===================================================================== */
+.sp.sp-spind {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  max-width: 30rem;
+  margin: 0 auto;
+  background: #150c05 url('/hub/bg-laden.webp') center / cover no-repeat;
+  /* --hb-probe-oben/-unten setzt nur die Probe ?dev=hub&iphone (hub-neu.css). */
+  padding-top: max(env(safe-area-inset-top, 0px), var(--hb-probe-oben, 0px));
+  animation: sp-auf 0.2s ease-out;
+}
+@keyframes sp-auf {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.sp .sp-buehne {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  height: clamp(220px, 38dvh, 330px);
+  background: url('/start/gruppe/buehne.webp') center 88% / cover no-repeat;
+  box-shadow: inset 0 -18px 18px -10px rgba(10, 6, 2, 0.85);
+}
+.sp .sp-guthaben {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px 3px 4px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 15px/1 var(--sp-anz);
+  color: var(--sp-text);
+}
+.sp .sp-guthaben img {
+  width: 24px;
+  height: 24px;
+}
+.sp button.sp-buehnenfigur {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 0 9%;
+  border: 0;
+  background: none;
+  container-type: size;
+}
+
+.sp .sp-reiter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 8px 4px;
+}
+.sp button.sp-reiterknopf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 2px;
+  border: 10px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 10px / 0 stretch;
+  background: none;
+  font: 400 14px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+.sp button.sp-reiterknopf svg {
+  flex: 0 0 auto;
+}
+.sp button.sp-reiterknopf[data-an] {
+  /* Die glänzende Goldplatte der Startseite; die matte Menüplatte wirkte oliv. */
+  border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 10px / 0 stretch;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+
+.sp .sp-fach {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 10px 8px;
+}
+.sp .sp-hinweis {
+  margin: 2px 0 6px;
+  text-align: center;
+  font: 700 12px/1.3 var(--sp-txt);
+  color: var(--sp-leise);
+}
+.sp .sp-raster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sp button.sp-kachel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  transition: transform 0.12s ease-out, filter 0.12s;
+}
+.sp button.sp-kachel:active {
+  transform: scale(0.96);
+}
+.sp button.sp-kachel[data-gewaehlt] {
+  filter: drop-shadow(0 0 6px rgba(120, 220, 255, 0.95)) drop-shadow(0 0 2px #bff3ff);
+}
+.sp .sp-kachel-bild {
+  position: absolute;
+  inset: 9% 9% 26%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+  container-type: size;
+}
+.sp .sp-kachel-bild img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.sp .sp-kachel-bild .pinguin--stueck {
+  width: 70cqh !important;
+  height: 70cqh !important;
+  align-self: center;
+  transform: scale(1.6);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+}
+.sp .sp-kachel-schild {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin: 0 5% 6%;
+  padding: 4px 4px 5px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+.sp .sp-kachel-schild strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 14px/1.05 var(--sp-anz);
+  color: var(--sp-text);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.sp .sp-marke {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 800 10.5px/1.1 var(--sp-txt);
+  color: var(--sp-leise);
+}
+.sp .sp-marke.is-preis {
+  font: 400 13px/1 var(--sp-anz);
+  color: var(--sp-text);
+}
+.sp .sp-marke.is-preis img {
+  width: 15px;
+  height: 15px;
+}
+.sp .sp-marke.is-gekauft {
+  color: #9ef08f;
+}
+.sp .sp-marke.is-an {
+  color: var(--sp-gold-hell);
+}
+
+.sp .sp-fuss {
+  flex: 0 0 auto;
+  padding: 4px 16px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--hb-probe-unten, 0px)));
+}
+.sp button.sp-gold {
+  display: block;
+  width: 100%;
+  height: 66px;
+  padding: 0;
+  border: 18px solid transparent;
+  border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 18px / 0 stretch;
+  background: none;
+  font: 400 28px/1 var(--sp-anz);
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+.sp button.sp-gold:disabled {
+  filter: grayscale(0.45) brightness(0.82);
+  cursor: default;
+}
+.sp button.sp-gold.sp-gold-klein {
+  height: 52px;
+  border-width: 14px;
+  border-image-width: 14px;
+  font-size: 20px;
+}
+.sp button.sp-holz {
+  height: 52px;
+  padding: 0 10px;
+  border: 12px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 12px / 0 stretch;
+  background: none;
+  font: 400 18px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+}
+.sp .sp-fehler {
+  margin: 0 0 6px;
+  text-align: center;
+  font: 800 13px/1.3 var(--sp-txt);
+  color: #ffb0a0;
+}
+
+/* Kaufen bestätigen: ein Tipp bucht nichts ab. */
+.sp .sp-frage-grund {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 4, 1, 0.62);
+}
+.sp .sp-frage {
+  width: min(100%, 320px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 16px 16px;
+  border: 26px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 26px / 0 stretch;
+  text-align: center;
+}
+.sp .sp-frage-bild {
+  width: 110px;
+  height: 110px;
+  margin-top: -6px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+}
+.sp .sp-frage h2 {
+  margin: 0;
+  font: 400 26px/1 var(--sp-anz);
+  color: var(--sp-gold-hell);
+}
+.sp .sp-frage p {
+  margin: 0;
+  font: 700 14px/1.35 var(--sp-txt);
+}
+.sp .sp-frage-knoepfe {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* Kleines Telefon (375 × 667): die Bühne des Spinds rückt zusammen. Die
+   Garderobe im Profil bleibt so hoch — das Profil scrollt, und kleiner
+   ragten die Bilder aus den Plätzen. */
+@media (max-height: 700px) {
+  .sp .sp-buehne {
+    height: 216px;
+  }
+  .sp button.sp-gold {
+    height: 58px;
+    font-size: 24px;
+  }
+}

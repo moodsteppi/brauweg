@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError, api, SLOTS, WAPPEN, type ActiveTable, type Kauftruhe, type Me, type Schnellspielstand, type Slot, type Suchstand, type WarView, type WegGrad, type WegStufe } from '../../api';
+import { ApiError, api, SLOTS, WAPPEN, type ActiveTable, type Getragen, type Shop, type Kauftruhe, type Me, type Schnellspielstand, type Slot, type Suchstand, type WarView, type WegGrad, type WegStufe } from '../../api';
 import { GameSelect, type Tab } from '../../screens/GameSelect';
 import { EinstiegKontext, type EinstiegUmfeld } from '../../screens/EinstiegEcke';
 import { ProbeEinstieg } from './ProbeEinstieg';
@@ -142,6 +142,35 @@ const TEILE: [Slot, string, number, boolean][] = [
   ['aura', 'aura-glitzer', 0, true], ['aura', 'aura-blaetter', 200, false], ['aura', 'aura-schneeflocken', 280, false], ['aura', 'aura-funken', 380, false], ['aura', 'aura-sterne', 0, false], ['aura', 'aura-konfetti', 0, false], ['aura', 'aura-kondensstreifen', 380, true],
 ];
 const preis = (coins: number) => ({ coins, gems: Math.ceil(coins / 15) });
+const SKIN_TEILE: [string, number, 'gewoehnlich' | 'selten' | 'episch' | 'legendaer'][] = [
+  ['skin-basis', 0, 'gewoehnlich'], ['skin-lea', 250, 'selten'], ['skin-mia', 300, 'selten'], ['skin-robin', 300, 'selten'],
+  ['skin-eisvogel', 450, 'episch'], ['skin-tom', 450, 'episch'], ['skin-jonas', 600, 'legendaer'],
+];
+/**
+ * Spind-Probe: Kaufen und Anziehen ohne Konto. Gekauft und getragen wird hier
+ * im Speicher; `neuLaden` holt den Stand ins Konto. Robin ist schon gekauft
+ * (wie im Entwurf), `&edelsteine=900` gibt mehr Edelsteine zum Ausprobieren.
+ */
+const spindProbe = {
+  besitz: new Set<string>(['skin-robin']),
+  avatar: { hut: 'hut-zylinder', brille: 'brille-sonnenbrille', hand: 'hand-kartenfaecher' } as Getragen,
+  gems: Number(new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('edelsteine') ?? 35),
+};
+api.wear = async (slot, itemId) => {
+  const neu: Getragen = { ...spindProbe.avatar };
+  if (itemId === null) delete neu[slot];
+  else neu[slot] = itemId;
+  spindProbe.avatar = neu;
+  return { ok: true as const, avatar: neu };
+};
+api.buyItem = async (id, waehrung) => {
+  const skin = SKIN_TEILE.find(([k]) => k === id);
+  if (!skin) return { itemId: id, bezahlt: 0, waehrung, stand: spindProbe.gems };
+  if (spindProbe.gems < skin[1]) throw new ApiError('gemsInsufficient', 'fehler.gemsInsufficient', 409);
+  spindProbe.gems -= skin[1];
+  spindProbe.besitz.add(id);
+  return { itemId: id, bezahlt: skin[1], waehrung, stand: spindProbe.gems };
+};
 api.shop = async () => ({
   muenzpakete: [{"id":"muenzen-klein","nameKey":"shop.muenzen-klein","gibt":{"waehrung":"coins","betrag":500},"cents":null,"gems":35,"coins":null,"bonus":null,"kaufbar":true},{"id":"muenzen-mittel","nameKey":"shop.muenzen-mittel","gibt":{"waehrung":"coins","betrag":1500},"cents":null,"gems":100,"coins":null,"bonus":5,"kaufbar":true},{"id":"muenzen-gross","nameKey":"shop.muenzen-gross","gibt":{"waehrung":"coins","betrag":4000},"cents":null,"gems":250,"coins":null,"bonus":12,"kaufbar":true}],
   jetonpakete: [{"id":"brojetons-klein","nameKey":"shop.brojetons-klein","gibt":{"waehrung":"broJetons","betrag":500},"cents":null,"gems":null,"coins":40,"bonus":null,"kaufbar":true},{"id":"brojetons-mittel","nameKey":"shop.brojetons-mittel","gibt":{"waehrung":"broJetons","betrag":1500},"cents":null,"gems":null,"coins":100,"bonus":20,"kaufbar":true},{"id":"brojetons-gross","nameKey":"shop.brojetons-gross","gibt":{"waehrung":"broJetons","betrag":5000},"cents":null,"gems":null,"coins":280,"bonus":43,"kaufbar":true}],
@@ -149,12 +178,18 @@ api.shop = async () => ({
   paesse: [{"id":"vip-pass","nameKey":"shop.vip-pass","gibt":null,"cents":499,"gems":null,"coins":null,"bonus":null,"kaufbar":false},{"id":"season-pass","nameKey":"shop.season-pass","gibt":null,"cents":null,"gems":150,"coins":null,"bonus":null,"kaufbar":false}],
   truhen: [{"id":"truhe-silber","grad":"silber","nameKey":"truhe.silber","gems":25,"von":250,"bis":500},{"id":"truhe-gold","grad":"gold","nameKey":"truhe.gold","gems":60,"von":650,"bis":1150},{"id":"truhe-diamant","grad":"diamant","nameKey":"truhe.diamant","gems":150,"von":1700,"bis":2800}] as Kauftruhe[],
   kurs: 15,
-  regale: SLOTS.map((slot) => ({
+  regale: (SLOTS.map((slot) => ({
     slot,
     stuecke: TEILE.filter(([s]) => s === slot).map(([s, id, coins, besessen]) => ({
       id, slot: s, nameKey: `kosmetik.${id}`, seltenheit: 'gewoehnlich' as const, preis: preis(coins), besessen, geschenk: false,
     })),
-  })),
+  })) as Shop['regale']).concat([{
+    // Skins wie im Serverkatalog (kosmetik.ts); Besitz aus der Spind-Probe unten.
+    slot: 'skin',
+    stuecke: SKIN_TEILE.map(([id, gems, seltenheit]) => ({
+      id, slot: 'skin' as const, nameKey: `kosmetik.${id}`, seltenheit, preis: { coins: gems * 15, gems }, besessen: gems === 0 || spindProbe.besitz.has(id), geschenk: false,
+    })),
+  }]),
   tischware: [
     ...Object.entries({standard:0,eiche:200,winterhof:200,sommerwiese:200,kupferstich:300,schiefer:300,nachthimmel:400,rubin:500,smaragd:500,koeniglich:700,pinguin:900}).map(([wert,coins])=>({
       id:`ruecken-${wert}`,art:'ruecken' as const,wert,nameKey:`ruecken.${wert}`,seltenheit:'gewoehnlich',preis:preis(coins),besessen:wert==='standard'||wert==='nachthimmel',
@@ -518,8 +553,8 @@ export function ProbeHub(): React.JSX.Element {
   const [me, setMe] = useState(() => probeKonto({
     displayName: 'Eisvogel',
     coins: 2480,
-    gems: 35,
-    avatar: { hut: 'hut-zylinder', brille: 'brille-sonnenbrille', hand: 'hand-kartenfaecher' },
+    gems: spindProbe.gems,
+    avatar: spindProbe.avatar,
     level: { stufe: 12, xp: 1720, imLevel: 180, fuerLevel: 260 },
     bereit: { truhen: 1, aufgaben: 2, weg: 3 },
     stats: [
@@ -537,7 +572,7 @@ export function ProbeHub(): React.JSX.Element {
   // `/api/me` der Probe: das Konto mit dem Stand von oben (Tisch, Favoriten).
   probeKontoJetzt = me;
   /* Wie reload() in App.tsx: Nach Verlassen, Favorit oder Zahnrad kommt der neue Stand. */
-  const neuLaden = (): void => setMe((alt) => ({ ...alt, ...probeVorlieben() }));
+  const neuLaden = (): void => setMe((alt) => ({ ...alt, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
   const nichts = (): void => undefined;
   const suche = new URLSearchParams(window.location.search);
   const anfangsTab = (suche.get('tab') as Tab | null) ?? undefined;

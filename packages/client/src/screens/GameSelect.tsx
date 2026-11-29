@@ -81,6 +81,9 @@ const FlyingBro = lazy(() => import('../flyingbro/FlyingBro').then((m) => ({ def
 /* Die neue Startseite mit Gruppe (Klick-Probe hinter `?startseite=neu`): nur
    nachgeladen, wenn der Schalter an ist — sonst kostet sie niemanden etwas. */
 const StartGruppe = lazy(() => import('../startseite/StartGruppe').then((m) => ({ default: m.StartGruppe })));
+// Profil mit Spind (29.11.2026): wie die Startseite hinter `startseiteNeu`.
+const ProfilNeu = lazy(() => import('../spind/ProfilNeu').then((m) => ({ default: m.ProfilNeu })));
+const Spind = lazy(() => import('../spind/Spind').then((m) => ({ default: m.Spind })));
 const Brosiedler = lazy(() => import('../minispiele/brosiedler/Brosiedler').then((m) => ({ default: m.Brosiedler })));
 const MeisterFeier = lazy(() => import('../lernen/Feier').then((m) => ({ default: m.MeisterFeier })));
 import { Stufenbalken, Stufenleiter } from './Stufen';
@@ -90,6 +93,7 @@ import { tf, tn } from '../i18n/einsetzen';
 import { SHOP_RUBRIK } from '../inhaltspakete';
 import { StartNeu } from './StartNeu';
 import { startseiteNeu } from '../startseite/schalter';
+import type { Reiter } from '../spind/spind-merker';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
 import { SpieleNeu } from './SpieleNeu';
@@ -213,6 +217,10 @@ export function GameSelect({
   const [heuteBereich, setHeuteBereich] = useState<'aufgaben' | 'truhen'>('aufgaben');
   const [aufgabenOffen, setAufgabenOffen] = useState(anfangsHeute ?? false);
   const [schrankOffen, setSchrankOffen] = useState(false);
+  /** Offener Spind und sein Reiter (neues Profil), sonst null. */
+  const [spindOffen, setSpindOffen] = useState<Reiter | null>(null);
+  /** Profil mit Spind gilt, wo die neue Startseite gilt — dieselbe Probe. */
+  const profilNeu = startseiteNeu && imUmfang('startseite-gruppe');
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
   /** Doppelkopf lernen: Lernpfad als Vollbild. */
   const [lernenOffen, setLernenOffen] = useState(anfangsLernen === true && imUmfang('lernpfad'));
@@ -350,6 +358,23 @@ export function GameSelect({
           />
         );
       case 'profil':
+        if (profilNeu) {
+          return (
+            <Suspense fallback={<div className="hb-profil" />}>
+              <ProfilNeu
+                me={me}
+                onZurueck={() => setTab('spielen')}
+                onSpind={setSpindOffen}
+                onStufen={() => setStufenOffen(true)}
+                onKlanghalle={() => {
+                  spiele('blatt-auf');
+                  setKlanghalleOffen(true);
+                }}
+                konto={<KontoBereich me={me} onMeChange={onAvatarChange} onSignOut={onSignOut} onDeleted={onDeleted} onBald={setBald} />}
+              />
+            </Suspense>
+          );
+        }
         return (
           <ProfilTab
             me={me}
@@ -401,6 +426,20 @@ export function GameSelect({
             onGetragen={onAvatarChange}
             onGuthaben={onAvatarChange}
           />
+        )}
+        {spindOffen && (
+          <Suspense fallback={null}>
+            <Spind
+              me={me}
+              start={spindOffen}
+              onClose={() => setSpindOffen(null)}
+              onGeaendert={onAvatarChange}
+              onTagesmarkt={(itemId) => {
+                setSpindOffen(null);
+                zumTagesShop('allgemein', itemId);
+              }}
+            />
+          </Suspense>
         )}
         {klanghalleOffen && <Klanghalle neu onClose={() => setKlanghalleOffen(false)} />}
         {lernenOffen && (
@@ -567,10 +606,6 @@ function ProfilTab({
   const quote = partien > 0 ? `${Math.round((siege / partien) * 100)} %` : '-';
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
-  const [loeschenOffen, setLoeschenOffen] = useState(false);
-  const [einstellungenOffen, setEinstellungenOffen] = useState(false);
-  const [mitteilungenOffen, setMitteilungenOffen] = useState(false);
-  const [sichernOffen, setSichernOffen] = useState(false);
 
   const kacheln = [
     { icon: '/hub/tab-spielen.webp', name: t('profil.kachel.partien'), wert: partien },
@@ -681,7 +716,7 @@ function ProfilTab({
             <span className="hb-ab-zusatz">
               {/* Die Plätze der Figur, nicht die Kacheln darunter: „0 von 6
                   Plätzen" über drei Kacheln las sich wie fehlende Kacheln. */}
-              {tf('profil.sachen.angezogen', { an: Object.keys(me.avatar).length, plaetze: SLOTS.length })}
+              {tf('profil.sachen.angezogen', { an: SLOTS.filter((s) => me.avatar[s] !== undefined).length, plaetze: SLOTS.length })}
             </span>
           </h2>
           <div className="hb-einstiege">
@@ -769,80 +804,110 @@ function ProfilTab({
 
         {mitGeburtstag && !me.birthdayRewardClaimable && geburtstag}
 
-        {/* Harmlos nach oben, endgültig nach unten — Löschen steht allein
-            und rot am Schluss, nicht neben „Abmelden" (siehe oben). */}
-        <section className="hb-blk">
-          <h2 className="hb-ab">
-            {t('profil.konto.titel')}
-            <span className="hb-ab-zusatz">{me.displayName}</span>
-          </h2>
-          <div className="hb-liste">
-            {me.gast && (
-              <button type="button" className="hb-mg is-du" onClick={() => setSichernOffen(true)}>
-                <span className="hb-mg-symbol hb-mg-symbol-ic" aria-hidden="true">
-                  <HbSymbol>
-                    <rect x="5" y="11" width="14" height="9" rx="2" />
-                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                  </HbSymbol>
-                </span>
-                <span className="hb-mg-name">
-                  <strong>{t('profil.konto.sichern')}</strong>
-                  <small>{t('profil.konto.gast')}</small>
-                </span>
-                <span className="hb-pf" aria-hidden="true">
-                  ›
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="hb-mg"
-              onClick={() => {
-                spiele('blatt-auf');
-                setEinstellungenOffen(true);
-              }}
-            >
-              <img className="hb-mg-symbol" src="/hub/icon-einstellungen.webp" alt="" />
+        <KontoBereich me={me} onMeChange={onMeChange} onSignOut={onSignOut} onDeleted={onDeleted} onBald={onBald} />
+      </div>
+
+    </div>
+  );
+}
+
+/**
+ * Konto: sichern, Einstellungen, Mitteilungen, Abmelden, Rechtliches und
+ * Löschen — samt ihren Blättern. Herausgelöst (29.11.2026), damit das neue
+ * Profil mit Spind (`spind/ProfilNeu.tsx`) denselben Bereich zeigt, statt
+ * eine zweite Fassung der Kontolöschung zu pflegen.
+ */
+export function KontoBereich({
+  me,
+  onMeChange,
+  onSignOut,
+  onDeleted,
+  onBald,
+}: {
+  me: Me;
+  onMeChange: () => void;
+  onSignOut: () => void;
+  onDeleted: () => void;
+  onBald: (name: string) => void;
+}): React.JSX.Element {
+  const [loeschenOffen, setLoeschenOffen] = useState(false);
+  const [einstellungenOffen, setEinstellungenOffen] = useState(false);
+  const [mitteilungenOffen, setMitteilungenOffen] = useState(false);
+  const [sichernOffen, setSichernOffen] = useState(false);
+  return (
+    <>
+      {/* Harmlos nach oben, endgültig nach unten — Löschen steht allein
+          und rot am Schluss, nicht neben „Abmelden" (siehe oben). */}
+      <section className="hb-blk">
+        <h2 className="hb-ab">
+          {t('profil.konto.titel')}
+          <span className="hb-ab-zusatz">{me.displayName}</span>
+        </h2>
+        <div className="hb-liste">
+          {me.gast && (
+            <button type="button" className="hb-mg is-du" onClick={() => setSichernOffen(true)}>
+              <span className="hb-mg-symbol hb-mg-symbol-ic" aria-hidden="true">
+                <HbSymbol>
+                  <rect x="5" y="11" width="14" height="9" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </HbSymbol>
+              </span>
               <span className="hb-mg-name">
-                <strong>{t('profil.einstellungen')}</strong>
+                <strong>{t('profil.konto.sichern')}</strong>
+                <small>{t('profil.konto.gast')}</small>
               </span>
               <span className="hb-pf" aria-hidden="true">
                 ›
               </span>
             </button>
-            {/* In der App gibt es Mitteilungen (docs/PUSH.md), auf der
-                Webseite nicht — dort bleibt es „Bald". */}
-            <button
-              type="button"
-              className="hb-mg"
-              onClick={() => (inApp ? setMitteilungenOffen(true) : onBald(t('profil.benachrichtigungen')))}
-            >
-              <img className="hb-mg-symbol" src="/hub/icon-benachrichtigung.webp" alt="" />
-              <span className="hb-mg-name">
-                <strong>{t('profil.benachrichtigungen')}</strong>
-              </span>
-              {inApp ? (
-                <span className="hb-pf" aria-hidden="true">
-                  ›
-                </span>
-              ) : (
-                <span className="hb-bald-marke">{t('profil.bald')}</span>
-              )}
-            </button>
-            <button type="button" className="hb-mg" onClick={onSignOut}>
-              <img className="hb-mg-symbol" src="/hub/icon-abmelden.webp" alt="" />
-              <span className="hb-mg-name">
-                <strong>{t('profil.abmelden')}</strong>
-              </span>
-            </button>
-          </div>
-          <Rechtliches />
-          <button type="button" className="hb-kn is-gefahr is-breit" onClick={() => setLoeschenOffen(true)}>
-            {t('profil.loeschen.titel')}
+          )}
+          <button
+            type="button"
+            className="hb-mg"
+            onClick={() => {
+              spiele('blatt-auf');
+              setEinstellungenOffen(true);
+            }}
+          >
+            <img className="hb-mg-symbol" src="/hub/icon-einstellungen.webp" alt="" />
+            <span className="hb-mg-name">
+              <strong>{t('profil.einstellungen')}</strong>
+            </span>
+            <span className="hb-pf" aria-hidden="true">
+              ›
+            </span>
           </button>
-        </section>
-      </div>
-
+          {/* In der App gibt es Mitteilungen (docs/PUSH.md), auf der
+              Webseite nicht — dort bleibt es „Bald". */}
+          <button
+            type="button"
+            className="hb-mg"
+            onClick={() => (inApp ? setMitteilungenOffen(true) : onBald(t('profil.benachrichtigungen')))}
+          >
+            <img className="hb-mg-symbol" src="/hub/icon-benachrichtigung.webp" alt="" />
+            <span className="hb-mg-name">
+              <strong>{t('profil.benachrichtigungen')}</strong>
+            </span>
+            {inApp ? (
+              <span className="hb-pf" aria-hidden="true">
+                ›
+              </span>
+            ) : (
+              <span className="hb-bald-marke">{t('profil.bald')}</span>
+            )}
+          </button>
+          <button type="button" className="hb-mg" onClick={onSignOut}>
+            <img className="hb-mg-symbol" src="/hub/icon-abmelden.webp" alt="" />
+            <span className="hb-mg-name">
+              <strong>{t('profil.abmelden')}</strong>
+            </span>
+          </button>
+        </div>
+        <Rechtliches />
+        <button type="button" className="hb-kn is-gefahr is-breit" onClick={() => setLoeschenOffen(true)}>
+          {t('profil.loeschen.titel')}
+        </button>
+      </section>
       {einstellungenOffen && (
         <ImHub>
           <EinstellungenBlatt
@@ -880,7 +945,7 @@ function ProfilTab({
           />
         </ImHub>
       )}
-    </div>
+    </>
   );
 }
 
