@@ -29,6 +29,7 @@ import {
   anfangsstand,
   wendeAn,
 } from '../kampfbericht';
+import type { Geschossart } from './Geschosse';
 
 /** Die Effekt-Einzelbilder (grafik-neu.ts, `effektBild`). */
 export type Effektname =
@@ -69,6 +70,21 @@ const FAEHIGKEIT_EFFEKT: Record<string, Effektname> = {
   kettenblitz: 'blitz',
   seelenraub: 'geist',
 };
+
+/**
+ * Faehigkeiten, die als Geschoss vom Wirker zum Ziel fliegen (Robin,
+ * 29.11.2026: Das Drachenfeuer „spawnt am Gegner und liegt quer drauf").
+ * Bis dahin erschien ihr Effektbild nur AM Ziel, als liegende Flamme. Jetzt
+ * fliegt es ab dem Wirken los und zeigt in Flugrichtung; `wendeAnNeu` legt fuer
+ * sie kein Bild mehr aufs Ziel, `geschosseIm` laesst sie fliegen.
+ */
+export const FLIEGENDE_FAEHIGKEIT: Readonly<Record<string, Geschossart>> = {
+  feuerstrahl: 'feuer',
+  funkenwurf: 'kugel',
+  doppelpfeil: 'pfeil',
+  zielschuss: 'pfeil',
+};
+
 
 export function effektFuerFaehigkeit(faehigkeit: string): Effektname {
   return FAEHIGKEIT_EFFEKT[faehigkeit] ?? 'funken';
@@ -223,6 +239,14 @@ export function wendeAnNeu(stand: AbspielstandNeu, e: Kampfereignis, nr: number)
       // Spieler am Balken ablesen soll (Genre-Ablauf, faehigkeiten.ts).
       figuren = aendere(figuren, e.wer, (f) => ({ ...f, mana: 0, faehigkeitAb: e.zeitMs }));
       const name = effektFuerFaehigkeit(e.faehigkeit);
+      // Fliegt die Faehigkeit (Geschosse.tsx), ist das Geschoss ihr Bild:
+      // Am Wirker nur ein Aufleuchten, am Ziel nichts — sonst laege dort die
+      // Flamme quer, bevor das Feuer ueberhaupt losgeflogen ist (Robin,
+      // 29.11.2026).
+      if (FLIEGENDE_FAEHIGKEIT[e.faehigkeit]) {
+        neuerEffekt(effekt(e, nr, e.wer, 'funken', true));
+        break;
+      }
       neuerEffekt(effekt(e, nr, e.wer, name, true));
       for (const ziel of e.ziele) {
         if (ziel !== e.wer) neuerEffekt(effekt(e, nr, ziel, name));

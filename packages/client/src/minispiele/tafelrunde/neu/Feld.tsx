@@ -33,7 +33,7 @@ import {
   wabenLage,
 } from '../zuege';
 import type { Zeigerrufe } from '../ziehen';
-import { Figur, RolleZeichen, Sterne } from './grafik';
+import { Figur, Sterne } from './grafik';
 import stil from './neu.module.css';
 import { markenFarbe } from '../marken';
 
@@ -146,8 +146,10 @@ export function einheitsBeschriftung(kaempfer: Kaempfer, einheit: Einheit | unde
 }
 
 /**
- * Das Bild einer Einheit auf einem Platz — Figur, Sterne, Rollenzeichen am
- * Sockel und (wenn eine Marke angetippt ist) ihr Farbring. Nimmt keine
+ * Das Bild einer Einheit auf einem Platz — Figur, Sterne und (wenn eine
+ * Marke angetippt ist) ihr Farbring. Kein Rollenzeichen am Sockel mehr:
+ * Robin fand es am 29.11.2026 verwirrend, die Rolle steht nur noch im Pop-up
+ * (Einheitenblatt). Nimmt keine
  * Zeiger an: Den Finger faengt die Zelle darunter, und die Figur ragt nach
  * oben ueber ihre Wabe hinaus — finge SIE den Finger, gehoerte ein Tipp auf
  * die Wabe darueber der falschen Einheit.
@@ -183,7 +185,6 @@ export function Einheitsbild({
       {ring && <i className={stil.ring} />}
       {einheit && <Figur einheit={einheit} klasse={stil.feldFigur} spiegeln={spiegeln} />}
       <Sterne stufe={kaempfer.stufe} klasse={stil.einheitSterne} />
-      {einheit && <RolleZeichen rolle={einheit.rolle} klasse={stil.sockel} />}
     </div>
   );
 }

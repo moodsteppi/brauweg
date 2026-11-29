@@ -44,7 +44,7 @@ import {
 } from './abspielen';
 import type { Schauplatz } from '../../../figuren3d/grafik-neu';
 import { Arenabild, Raster } from './Feld';
-import { Effektbild, Figur, RolleZeichen, Sterne, uiHintergrund } from './grafik';
+import { Effektbild, Figur, Sterne, uiHintergrund } from './grafik';
 import { Geschossbild, type Punkt, geschosseIm } from './Geschosse';
 import { useZoom } from './zoom';
 import stil from './neu.module.css';
@@ -429,7 +429,6 @@ function Kampffigur({
         </span>
       )}
       {einheit && <Figur einheit={einheit} klasse={stil.arenaFigur} spiegeln={links ?? false} gib={gib} />}
-      {einheit && !f.tot && <RolleZeichen rolle={einheit.rolle} klasse={stil.sockel} />}
       {effekte.map((x) => (
         <Effektbild key={x.schluessel} name={x.name} wirker={x.wirker} />
       ))}
