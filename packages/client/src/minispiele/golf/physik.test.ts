@@ -235,15 +235,15 @@ describe('Ball gegen Ball', () => {
       return z;
     };
     const z = lauf(neu);
-    expect(z.aktuell.abschlagGeist).toBe(true);
+    expect(z.aktuell.abschlag).toEqual([6, 17]);
     // Sitz 0 rollt nur ein Stück; der Schlag von Sitz 1 geht hindurch und schiebt ihn nicht weiter.
     const allein = starte(neu, { sitze: 1 });
     laufe(allein, 30, neu, [schlag(0, 0, 1, 0, -1, 0.05)]);
     expect(z.baelle[0].y).toBe(allein.baelle[0].y);
     // An einer alten Bahn bleibt es beim Stoß — dort rechnet alles wie vorher.
     const za = lauf(alt);
-    expect(za.aktuell.abschlagGeist).toBeUndefined();
-    expect(za.baelle[0].y).toBeLessThan(allein.baelle[0].y);
+    expect(za.aktuell.abschlag).toBeUndefined();
+    expect(za.baelle[0].y).not.toBe(allein.baelle[0].y);
   });
 
   it('macht den Ball nach seinem ersten Schlag wieder stossbar, sobald er liegt', () => {

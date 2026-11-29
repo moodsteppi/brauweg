@@ -379,12 +379,13 @@ export interface Lochstand {
   /** Wie viele Kisten in diesem Loch schon eingesammelt wurden — geht in die Ziehung ein. */
   kistenZaehler?: number;
   /**
-   * Golf neu: Der erste Schlag vom Abschlag bleibt Geist, bis der Ball liegt
-   * (siehe `istImmun`). Nur an den neuen Kursen (`karte.kurs`) gesetzt — an
-   * den alten Bahnen fehlt das Feld, und dort rechnet alles wie vorher
-   * (klassisch-gold.test.ts).
+   * Golf neu: der Abschlag des Lochs. Ein Schlag von hier bleibt Geist, bis
+   * der Ball liegt (siehe `istImmun`). Nur an den neuen Kursen (`karte.kurs`)
+   * gesetzt — an den alten Bahnen fehlt das Feld, und dort rechnet alles wie
+   * vorher (klassisch-gold.test.ts). Unveränderlich, `kopiere` nimmt
+   * `aktuell` nur flach mit.
    */
-  abschlagGeist?: boolean;
+  abschlag?: readonly [number, number];
 }
 
 /** Deko für Bild und Ton — NICHT Teil des Determinismus. */
@@ -609,7 +610,7 @@ export function starteLoch(
     felderWeg: 0,
     // Störschläge (stoerschlag.ts): wer führt, steht erst mit den Bällen fest.
     fuehrend: 0,
-    ...(karte.kurs !== undefined ? { abschlagGeist: true } : {}),
+    ...(karte.kurs !== undefined ? { abschlag: [karte.abschlaege[0][0], karte.abschlaege[0][1]] as const } : {}),
     stoerGenutzt: 0,
     bombe: null,
     klebe: null,
@@ -958,15 +959,17 @@ export function schlagErlaubt(z: Partiezustand, sitz: number): boolean {
  * Ohne Geistphase flöge der dann quer über die Bahn, ohne selbst geschlagen
  * zu haben.
  *
- * An den neuen Kursen (`aktuell.abschlagGeist`) außerdem während des ganzen
- * ersten Schlags, bis der Ball wieder liegt. Alle starten auf demselben
- * Punkt; schlugen zwei kurz nacheinander ab, war der erste schon kein Geist
- * mehr, lag noch am Abschlag, und der zweite schoss ihn gleich beim ersten
- * Schlag weg (Robin, 29.11.2026). Treffen soll man sich erst unterwegs.
+ * An den neuen Kursen (`aktuell.abschlag`) außerdem während jedes Schlags
+ * VOM ABSCHLAG, bis der Ball wieder liegt (`letzteRuhe` ist die Stelle vor
+ * dem Schlag). Alle starten auf demselben Punkt; schlugen zwei kurz
+ * nacheinander ab, war der erste schon kein Geist mehr, lag noch am
+ * Abschlag, und der zweite schoss ihn gleich beim ersten Schlag weg (Robin,
+ * 29.11.2026). Treffen soll man sich erst unterwegs.
  */
 export function istImmun(z: Partiezustand, b: Ball): boolean {
   if (!b.geschlagen) return true;
-  return z.aktuell.abschlagGeist === true && b.schlaege === 1 && !b.ruht;
+  const a = z.aktuell.abschlag;
+  return a !== undefined && !b.ruht && b.letzteRuheX === a[0] && b.letzteRuheY === a[1];
 }
 
 function wendeSchlagAn(z: Partiezustand, sitz: number, rx: number, ry: number, kraft: number): void {
