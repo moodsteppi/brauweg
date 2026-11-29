@@ -22,16 +22,18 @@ import { useState } from 'react';
 
 import type { Kampfbericht } from '../kampfbericht';
 import type { Einheit } from '../sicht';
-import type { FigurNeu } from './abspielen';
+import { FLIEGENDE_FAEHIGKEIT, type FigurNeu } from './abspielen';
+import { effektBild } from '../../../figuren3d/grafik-neu';
 import stil from './neu.module.css';
 
 /** Wie lange ein Geschoss fliegt, bis es trifft. */
 export const FLUG_MS = 320;
 
-export type Geschossart = 'pfeil' | 'kugel' | 'funke';
+export type Geschossart = 'pfeil' | 'kugel' | 'funke' | 'feuer';
+
 
 export interface Geschoss {
-  /** Stelle im Protokoll — der Schluessel fuer React. */
+  /** Stelle im Protokoll — mit dem Ziel der Schluessel fuer React. */
   readonly nr: number;
   readonly art: Geschossart;
   readonly wer: number;
@@ -59,8 +61,19 @@ export function geschosseIm(
     return f ? katalog[f.einheitId] : undefined;
   };
   const liste: Geschoss[] = [];
+  // Faellig ist, was zwischen jetzt und Flugdauer plus Zeichentakt trifft.
+  const faellig = (trifftMs: number) => trifftMs > zeitMs && trifftMs <= zeitMs + FLUG_MS + vorlauf;
   bericht.ereignisse.forEach((e, nr) => {
-    if (e.zeitMs <= zeitMs || e.zeitMs > zeitMs + FLUG_MS + vorlauf) return;
+    if (e.art === 'faehigkeit') {
+      // Startet beim Wirken und trifft eine Flugdauer spaeter.
+      const art = FLIEGENDE_FAEHIGKEIT[e.faehigkeit];
+      if (!art || !faellig(e.zeitMs + FLUG_MS)) return;
+      for (const ziel of e.ziele) {
+        if (ziel !== e.wer) liste.push({ nr, art, wer: e.wer, ziel, trifftMs: e.zeitMs + FLUG_MS });
+      }
+      return;
+    }
+    if (!faellig(e.zeitMs)) return;
     if (e.art === 'treffer') {
       // Kein Brand, keine Faehigkeit, kein Treffer an sich selbst.
       if (e.quelle !== undefined || e.wer === e.ziel) return;
@@ -135,7 +148,7 @@ export function Geschossbild({
         } as React.CSSProperties
       }
     >
-      <i />
+      {geschoss.art === 'feuer' ? <img src={effektBild('feuer') ?? undefined} alt="" /> : <i />}
     </span>
   );
 }
