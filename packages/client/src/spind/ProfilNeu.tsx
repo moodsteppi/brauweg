@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import type { Me } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
 import { t, zahl } from '../i18n';
-import { StueckAllein } from '../pinguin';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
+import { StueckBild } from './StueckBild';
 import { portraitVon } from '../startseite/lobby';
 import { eigeneFigur } from './skin';
 import { spindGesehen, type Reiter } from './spind-merker';
@@ -89,7 +89,7 @@ export function ProfilNeu({
 
       <section className="sp-garderobe">
         <button type="button" className="sp-figurplatz" onClick={() => onSpind('skins')} aria-label="Spind öffnen">
-          <AnprobeFigur figur={figur} hoehe="80cqh" hut={me.avatar.hut} brille={me.avatar.brille} />
+          <AnprobeFigur figur={figur} hoehe="80cqh" hut={me.avatar.hut} brille={me.avatar.brille} oberteil={me.avatar.oberteil} />
         </button>
         <div className="sp-plaetze">
           <button type="button" className="sp-platz" onClick={() => onSpind('skins')}>
@@ -101,13 +101,13 @@ export function ProfilNeu({
           </button>
           <button type="button" className="sp-platz" onClick={() => onSpind('huete')}>
             <span className="sp-platz-bild">
-              {hut ? <StueckAllein itemId={hut} slot="hut" groesse={3.2} /> : <HutZeichen />}
+              {hut ? <StueckBild itemId={hut} slot="hut" groesse={3.2} /> : <HutZeichen />}
             </span>
             <span className="sp-platz-name">Hut</span>
           </button>
           <button type="button" className="sp-platz" onClick={() => onSpind('brillen')}>
             <span className="sp-platz-bild">
-              {brille ? <StueckAllein itemId={brille} slot="brille" groesse={3.2} /> : <BrillenZeichen />}
+              {brille ? <StueckBild itemId={brille} slot="brille" groesse={3.2} /> : <BrillenZeichen />}
             </span>
             <span className="sp-platz-name">Brille</span>
           </button>

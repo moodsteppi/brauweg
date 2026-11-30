@@ -201,6 +201,15 @@ export const KATALOG: readonly Stueck[] = [
   edelsteine('skin-eisvogel', 'skin', 450, 'episch'),
   edelsteine('skin-tom', 'skin', 450, 'episch'),
   edelsteine('skin-jonas', 'skin', 600, 'legendaer'),
+
+  // --- Teile des Grundpinguins ------------------------------------------------
+  // Robin (30.11.2026): „Wie lege ich Mütze etc. ab?“ — der neue Grundpinguin
+  // ist nackt, Kappe, Brille und BG-Münze trägt man wie jedes andere Stück.
+  // Gratis, weil sie zur Grundausstattung gehören. Gezeichnet werden sie nur
+  // auf dem Grundpinguin (Client: TEIL_STUECK in startseite/lobby.ts).
+  frei('hut-bg-kappe', 'hut'),
+  frei('brille-bg-rund', 'brille'),
+  frei('oberteil-bg-muenze', 'oberteil'),
 ];
 
 function frei(id: string, slot: Slot): Stueck {

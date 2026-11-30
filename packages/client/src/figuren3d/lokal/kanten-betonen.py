@@ -45,8 +45,11 @@ ap.add_argument("--farbe", default="1f2335", help="Linienfarbe (tiefer als der K
 ap.add_argument("--deckung", type=float, default=0.92)
 ap.add_argument("--schaerfen", type=float, default=0.35, help="Unscharfmaske, 0 = aus")
 args = ap.parse_args()
+AUF = 3 if args.kante < 600 else 2
 
-AUF = 3  # Vergroesserung fuer die Masken — ergibt beim Verkleinern glatte Linienkanten.
+# Vergroesserung fuer die Masken — ergibt beim Verkleinern glatte Linienkanten.
+# Ab 768 reicht 2: die Linie ist dort schon gut 3 Pixel breit, und 3 kostete
+# je Blatt fast vier Minuten.
 
 bild = Image.open(args.eingang).convert("RGBA")
 farbe = np.array([int(args.farbe[i : i + 2], 16) / 255.0 for i in (0, 2, 4)], np.float32)

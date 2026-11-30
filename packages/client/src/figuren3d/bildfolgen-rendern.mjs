@@ -504,6 +504,20 @@ const HIMMEL = Number(argument('--himmel') ?? 1.1);
 const UEBERABTASTUNG = Number(argument('--ueberabtastung') ?? 2);
 
 /**
+ * `--ebene kappe,schirm`: nur Teile mit diesen Materialnamen bekommen Farbe,
+ * alles andere schreibt nur Tiefe. So entsteht ein Blatt NUR mit der Kappe —
+ * mit derselben Bewegung wie die Figur und richtig verdeckt, wo der Kopf
+ * davor liegt (eine Flosse vor der Brille, der Hinterkopf beim Verbeugen).
+ * Robin (30.11.2026): „Wie lege ich Mütze etc. ab?“ — der Grundpinguin ist
+ * nackt, Kappe, Brille und Münze liegen als eigene Ebenen darüber.
+ * Gemessen wird der Ausschnitt trotzdem an der ganzen Figur.
+ */
+const EBENE = argument('--ebene')?.split(',').filter(Boolean) ?? null;
+
+/** `--nur a,b`: gemessen wird an allen Modellen, gerendert nur diese. */
+const NUR = argument('--nur')?.split(',').filter(Boolean) ?? null;
+
+/**
  * Wie viele Koerperteile aus dem Original ueberleben.
  * Ausschluss ist die Vorgabe, nicht die Aufnahme (siehe modelle-bauen.mjs).
  */
@@ -912,6 +926,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const KANTE = ${KANTE * UEBERABTASTUNG};
+const EBENE = ${JSON.stringify(EBENE)};
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -1182,6 +1197,19 @@ window.messeRolle = async (url, bewegungen, raster, kameraKonfig) => {
 
 /** Rendert ein Blatt (eine Zeile je Bewegung) und gibt es als PNG zurueck. */
 window.rendereRolle = async (url, bewegungen, raster, kameraKonfig) => {
+  if (EBENE) {
+    // Erst NACH der Messung: das Modell liegt im Zwischenspeicher, die
+    // Messung hat die ganze Figur gesehen. renderOrder -1 laesst den Koerper
+    // zuerst zeichnen — sonst stuende eine Kappe, die vorher gezeichnet
+    // wurde, auch dort im Bild, wo der Kopf sie verdeckt.
+    (await ladeModell(url)).scene.traverse((teil) => {
+      if (!teil.isMesh) return;
+      const mats = Array.isArray(teil.material) ? teil.material : [teil.material];
+      if (mats.some((m) => EBENE.includes(m.name))) return;
+      for (const m of mats) m.colorWrite = false;
+      teil.renderOrder = -1;
+    });
+  }
   const blatt = document.createElement('canvas');
   blatt.width = raster.spalten * KANTE;
   blatt.height = raster.zeilen * KANTE;
@@ -1708,6 +1736,7 @@ async function baueProbe() {
     `Ausschnitt fuer ${probeNamen.length} Modell(e): halbe Hoehe ${ausschnitt.halbeHoehe.toFixed(3)}  Mitte y ${ausschnitt.mitteY.toFixed(3)}`,
   );
   for (const name of probeNamen) {
+    if (NUR && !NUR.includes(name)) continue;
     const { png, raster, laengen, fusspunkt } = await rendereBlatt(seite, sharp, name, ausschnitt);
     const basis = join(resolve(probeAusgabe), name);
     await writeFile(`${basis}.png`, png);

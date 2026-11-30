@@ -15,7 +15,7 @@
  */
 
 import type { Getragen } from '../api';
-import { FIGUREN, type Figur } from '../startseite/lobby';
+import { FIGUREN, TEILE, TEIL_STUECK, type Figur, type Teil } from '../startseite/lobby';
 import { pinguinNeu } from '../startseite/pinguin-schalter';
 
 /** Kennung im Katalog: `skin-<figur>`. */
@@ -79,4 +79,21 @@ const AUGEN_BASIS_NEU: Augen = { x: 207, y: 168, abstand: 71 };
 /** Augen der Figur, die gerade wirklich gezeigt wird (Probe-Weiche beachtet). */
 export function augenVon(figur: Figur): Augen {
   return figur === 'basis' && pinguinNeu ? AUGEN_BASIS_NEU : AUGEN[figur];
+}
+
+/**
+ * Welche Teile des Grundpinguins jemand trägt (Kappe, Brille, BG-Münze) —
+ * aus Hut, Brille und Oberteil. Fürs Spielfeld, Profil und Spind; wirkt nur
+ * beim neuen Grundpinguin (`hatTeile` in lobby.ts). Nichts angezogen heißt
+ * nackt: Ablegen ist am Server `itemId: null`, eine Vorgabe „trägt die Kappe,
+ * solange nichts gewählt ist“ ließe sich nie ablegen.
+ */
+export function teileVon(getragen: { readonly hut?: string; readonly brille?: string; readonly oberteil?: string }): Teil[] {
+  const ids = [getragen.hut, getragen.brille, getragen.oberteil];
+  return TEILE.filter((t) => ids.includes(TEIL_STUECK[t]));
+}
+
+/** Ist das Stück ein Teil des Grundpinguins (dann gibt es keine gemalte Ebene)? */
+export function istTeil(itemId: string | undefined): boolean {
+  return !!itemId && (Object.values(TEIL_STUECK) as string[]).includes(itemId);
 }

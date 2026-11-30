@@ -74,12 +74,13 @@ function datei(figur: Figur): string {
 }
 
 /**
- * Figuren, die hinter `?pinguin=neu` eine neue Fassung haben. `eisvogel`
- * (Zylinder und Fliege) kam am 30.11.2026 dazu: Robin trägt ihn, und an ihm
- * soll er den Unterschied sehen — betonte Linie zwischen Weiß und Dunkel
- * (`figuren3d/lokal/kanten-betonen.py`) und das scharfe Bühnenblatt.
+ * Figuren, die hinter `?pinguin=neu` eine neue Fassung haben — seit dem
+ * 30.11.2026 alle: betonte Linie zwischen Weiß und Dunkel
+ * (`figuren3d/lokal/kanten-betonen.py`) und das scharfe Bühnenblatt
+ * (Robin: „schärfer, auch alle Skins“). `basis` ist dort außerdem nackt —
+ * Kappe, Brille und Münze werden Teile zum An- und Ablegen.
  */
-const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(['basis', 'eisvogel']);
+const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
 
 /** Kantenlänge einer Zelle im normalen Blatt und im Bühnenblatt (Pixel). */
 export const BLATT_KANTE = 384;
@@ -107,6 +108,42 @@ export function blattVon(figur: Figur): string {
 
 export function portraitVon(figur: Figur): string {
   return `/start/gruppe/portraits/${datei(figur)}.webp`;
+}
+
+/**
+ * Teile des Grundpinguins zum An- und Ablegen (Robin, 30.11.2026: „Wie lege
+ * ich Mütze etc. ab?“). Unter `?pinguin=neu` ist `basis` nackt; Kappe, Brille
+ * und BG-Münze sind eigene Blätter mit derselben Bewegung, gerendert aus dem
+ * Modell mit Zubehör (`bildfolgen-rendern.mjs --ebene`, der Körper verdeckt
+ * dort, was hinter ihm liegt). Sie passen nur auf den Grundpinguin — die
+ * Köpfe der Skins sind anders geformt.
+ */
+export type Teil = 'kappe' | 'brille' | 'muenze';
+export const TEILE: readonly Teil[] = ['kappe', 'brille', 'muenze'];
+
+/** Katalogkennung je Teil (`packages/server/src/kosmetik.ts`). */
+export const TEIL_STUECK: Readonly<Record<Teil, string>> = {
+  kappe: 'hut-bg-kappe',
+  brille: 'brille-bg-rund',
+  muenze: 'oberteil-bg-muenze',
+};
+
+/** Hat die Figur Teile zum Ablegen? Nur der neue Grundpinguin. */
+export function hatTeile(figur: Figur): boolean {
+  return figur === 'basis' && pinguinNeu;
+}
+
+export function teilBlattVon(teil: Teil): string {
+  return `/start/gruppe/figuren/basis-${teil}.webp`;
+}
+
+export function teilBuehnenBlattVon(teil: Teil, emote: Emote): string {
+  return `/start/gruppe/buehne/basis-${teil}/${emote}.webp`;
+}
+
+/** Kachelbild im Spind: das Teil allein, aus dem Stand geschnitten. */
+export function teilBildVon(teil: Teil): string {
+  return `/start/gruppe/teile/${teil}.webp`;
 }
 
 /** Emotes fürs Rad. `preis` in Edelsteinen heißt: im Shop zu kaufen (Probe: noch gesperrt). */
