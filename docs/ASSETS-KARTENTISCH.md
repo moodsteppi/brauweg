@@ -83,3 +83,16 @@ Aussehen in `minispiele/dreckbro/bucht.css` (neuer Look) und `bilder.css`
 `docs/ASSETS-DRECKBRO.md` (Nr. 1–11) erfüllt; das Banner kommt seit dem Ausbau
 aus `public/broremote/ausbau/dreckbro.webp`. Originale:
 `brauweg-art/kartentisch/dreckbro`.
+
+## BroBluff: die Pfahlbau-Taverne
+
+`public/kartentisch/brobluff/`: Raum hoch/quer (Taverne auf Stelzen bei Nacht,
+Bullaugen, Netze, Falltür), `rand.webp` (Schiffsholz mit Tau, **601 × 627,
+Ecken 190 px, `border-image-repeat: round`** — wie bei Cambio würde das Tau
+gestreckt verschmieren; die Seitenstücke sind mit
+`kartentisch-art/werkzeug/rand-kachel.mjs` so lang geschnitten, dass Ende und
+Anfang nahtlos aneinanderpassen), `filz.webp` (Kompassrose), Kartenmotive
+`motiv-krone/anker/diamant/joker/ruecken.webp`, Requisiten `laterne`,
+`kakao` und `rettungsring` (wer ins Wasser fiel). Aussehen:
+`minispiele/brobluff/taverne.css`; Fernrohr und Platsch-Spritzer liegen nur
+im Archiv.
