@@ -68,4 +68,7 @@ werkzeug/app/ios-bau/
 # hierher. Der Vorgabeordner des Skripts kommt dazu, falls ohne --ziel gestartet.
 *.webm
 *.mp4
+# Ausnahme: der Tuerchen-Film des Adventskalenders gehoert in die App (je unter 1,5 MB).
+!packages/client/public/kalender/*.webm
+!packages/client/public/kalender/*.mp4
 werkzeug/store/clips/
