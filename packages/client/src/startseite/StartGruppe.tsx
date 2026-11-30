@@ -7,6 +7,7 @@ import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
+import { Adventskalender, KalenderKnopf, useKalender } from './Adventskalender';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
@@ -162,6 +163,10 @@ export function StartGruppe({
   const [emotes, setEmotes] = useState<Record<string, Emote>>({});
   const [eingeladen, setEingeladen] = useState<ReadonlySet<string>>(new Set());
   const [blatt, setBlatt] = useState<Blatt>(null);
+  // Der Dezember-Kalender (UMFANG_KALENDER im Server) — nur, wo der Server ihn
+  // fuer diese Plattform meldet, also in der App.
+  const kalender = useKalender();
+  const [kalenderOffen, setKalenderOffen] = useState(false);
   const [modus, setModus] = useState<{ spiel: string; art?: string }>({
     spiel: 'golf',
     art: 'burghof',
@@ -553,6 +558,7 @@ export function StartGruppe({
           {truhen > 0 && <b className="sg-zahl">{truhen}</b>}
         </button>
         <span className="sg-luft" />
+        {kalender && <KalenderKnopf sicht={kalender} onOeffne={() => setKalenderOffen(true)} />}
         <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label="Freunde">
           <img src="/hub/icon-freunde.webp" alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
@@ -563,6 +569,17 @@ export function StartGruppe({
           </button>
         )}
       </div>
+
+      {kalender && kalenderOffen && (
+        <Adventskalender
+          sicht={kalender}
+          onZu={() => setKalenderOffen(false)}
+          onSpielen={(spiel) => {
+            setKalenderOffen(false);
+            onPick(spiel);
+          }}
+        />
+      )}
 
       <Buehne
         gruppe={mitglieder}

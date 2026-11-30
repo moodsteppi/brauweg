@@ -37,6 +37,7 @@ import { tafelrunde } from '@brauweg/game-tafelrunde';
 import { wizard } from '@brauweg/game-wizard';
 import { notFound } from '../errors.js';
 import { ALLES, imUmfang, type Umfang } from '../umfang.js';
+import { tuerZustand } from '../kalender.js';
 
 const MODULES: readonly AnyGameModule[] = [
   doppelkopf as unknown as AnyGameModule,
@@ -267,10 +268,17 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
  * entscheiden, wie vor dem Schalter.
  */
 export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): Freigabe {
-  if (!imUmfang(umfang, id)) return 'aus';
+  // Der Dezember-Kalender (src/kalender.ts) gilt nur in der App: Ein
+  // geschlossenes Tuerchen nimmt das Spiel weg, ein offenes gibt es frei —
+  // auch ueber `UMFANG` und ein „Bald" in `FREIGABE` hinweg, denn das
+  // Tuerchen IST die Freigabe. `aus` in FREIGABE und `nurIos` bleiben.
+  const tuer = plattform === 'web' ? null : tuerZustand(umfang.kalender, id);
+  if (tuer === 'zu') return 'aus';
+  if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
   if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
   if (plattform === 'android') plattform = 'app';
   const eintrag = FREIGABE[id];
+  if (tuer === 'offen' && byId.has(id) && eintrag?.[plattform] === 'bald') return 'spielbar';
   if (!byId.has(id)) {
     // Ohne Modul bleibt es Vorschau; nur die App darf es ganz ausblenden.
     return plattform === 'app' && eintrag?.app === 'aus' ? 'aus' : 'bald';

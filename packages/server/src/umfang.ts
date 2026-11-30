@@ -38,6 +38,8 @@
  * Ausgabe und gehoert in deren Umgebung.
  */
 
+import type { Kalender } from './kalender.js';
+
 /**
  * Was ausser den Spielen der Registry ein- und ausgeschaltet wird.
  *
@@ -97,6 +99,13 @@ export interface Umfang {
   readonly alles: boolean;
   /** Was freigeschaltet ist — bei `alles` leer und ohne Bedeutung. */
   readonly frei: ReadonlySet<string>;
+  /**
+   * Der Dezember-Kalender (`UMFANG_KALENDER`, src/kalender.ts): Spiele der
+   * Registry, die in der App Tag fuer Tag freigeschaltet werden. Wirkt nur
+   * ueber `freigabeAuf` in games/registry.ts, weil nur dort die Plattform
+   * bekannt ist — `imUmfang` hier bleibt plattformlos und kennt ihn nicht.
+   */
+  readonly kalender?: Kalender;
 }
 
 /** Die Vorgabe ohne Variable — und in jedem Test, der keinen Umfang braucht. */

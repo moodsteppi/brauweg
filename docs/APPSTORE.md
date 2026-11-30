@@ -113,12 +113,15 @@ ins App-Paket. Danach in Xcode bauen und starten. **Fehlt der gebaute
 Client, zeigt ein Debug-Bau den Hinweis, dass er fehlt** — die App bleibt
 nicht weiß; ein Release-Bau bricht ab.
 
-Nicht mit ins Paket gehen `start/` (Startbilder nur für die
+Nicht mit ins Paket gehen `start/start-*.png` (Startbilder nur für die
 Safari-Fassung), `hub-entwuerfe/`, `appicon.png` und `icon-1024.png`:
 zusammen gut 5 MB, die sonst jedes Gerät mitschleppt. Das Paket lag damit im
 August bei etwa 9,4 MB — **am 23.09.2026 gemessen sind es rund 54 MB**
 (Karten 25 MB, Hub 13 MB, 3D 9 MB, Klang 6 MB), seitdem sind Spiele, Kartenblätter und
-Klänge dazugekommen.
+Klänge dazugekommen. **Seit dem 30.11.2026 gehen `start/gruppe/` und
+`start/spind/` mit** (rund 25 MB): Dort liegen die Bilder der neuen
+Startseite, und bis dahin zeigte die App sie ohne ein einziges Bild — die
+alte Regel nahm den ganzen Ordner `start/` heraus.
 
 `web/stand.json` hält Commit und Bauzeit fest. Das beantwortet die Frage
 „läuft im Paket wirklich der neue Client?", ohne raten zu müssen — genau die

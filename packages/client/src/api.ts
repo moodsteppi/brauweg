@@ -801,6 +801,23 @@ export type AnbieterAnmeldung =
   /** `namensvorschlag` fehlt bei Servern vor dem 27.10.2026. */
   | { geburtstagNoetig: true; schein: string; namensvorschlag?: string };
 
+/** Ein Tuerchen des Dezember-Kalenders, wie der Server es schickt (server/src/kalender.ts). */
+export interface KalenderTuer {
+  tag: number;
+  /** `offen` schon da, `heute` heute neu, `morgen` als naechstes, `zu` spaeter. */
+  zustand: 'offen' | 'heute' | 'morgen' | 'zu';
+  /** Nur bei offenen Tuerchen und dem naechsten — und nur, wenn der Server das Spiel kennt. */
+  spiel?: string;
+}
+
+export interface KalenderSicht {
+  aktiv: boolean;
+  /** 0 vor dem Dezember, 1–31 im Dezember, 32 danach. */
+  tag: number;
+  jahr: number;
+  tueren: KalenderTuer[];
+}
+
 export const api = {
   tanksStart: (partie: string, modus: import('@brauweg/broremote-kern').TanksModus) => bauAnfrage<{konto:string;partie:string}>('/brotanks/start',{partie,modus}),
   tanksErgebnis: (partie:string, ergebnis:import('@brauweg/broremote-kern').TanksErgebnis) => bauAnfrage<{muenzen:number;wiederholt:boolean}>('/brotanks/ergebnis',{partie,ergebnis}),
@@ -1121,6 +1138,8 @@ export const api = {
     post<{ ok: true; versandt: boolean; mailVersand: 'resend' | 'log' }>('/me/loeschcode'),
 
   games: () => request<GameSummary[]>('/games'),
+  /** Der Dezember-Kalender (`UMFANG_KALENDER`, server/src/kalender.ts). Nur in der App `aktiv`. */
+  kalender: () => request<KalenderSicht>('/kalender'),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
   defaults: (gameId: string) => request<GameDefaults>(`/games/${gameId}/defaults`),
   /**
