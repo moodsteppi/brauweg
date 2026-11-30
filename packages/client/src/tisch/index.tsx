@@ -17,6 +17,7 @@
  */
 
 import { memo, useEffect, useState } from 'react';
+import { STUFEN_SPIELE, stufenTextSchluessel } from '../bot-stufen';
 import { Ladekreis } from '../Ladekreis';
 import { GastHinweis } from './GastHinweis';
 import { AnfragenLeiste } from './Anfragen';
@@ -452,10 +453,12 @@ const STUFEN: readonly BotLevel[] = ['standard', 'experte', 'genie'];
  * wie Einstellungen und Regelblatt. Eine Stufe gilt für alle Bots des Tisches.
  */
 function BotStufenBlatt({
+  spiel,
   aktuell,
   onWahl,
   onClose,
 }: {
+  spiel: string;
   aktuell: BotLevel;
   onWahl: (level: BotLevel) => void;
   onClose: () => void;
@@ -476,7 +479,7 @@ function BotStufenBlatt({
             onClick={() => onWahl(stufe)}
           >
             <strong>{stufenName(stufe)}</strong>
-            <span className="muted">{t(`tisch.botStufe.${stufe}.text`)}</span>
+            <span className="muted">{t(stufenTextSchluessel(spiel, stufe))}</span>
           </button>
         ))}
       </div>
@@ -580,9 +583,10 @@ export function Wartebereich({
       </header>
 
       {/* Bot-Stärke ganz oben, damit sie sichtbar ist, bevor man Bots setzt.
-          Nur beim Doppelkopf: nur dort spielen die Stufen wirklich
-          unterschiedlich, die übrigen Module ignorieren die Einstellung. */}
-      {table.game === 'doppelkopf' && (
+          Nur bei den Kartenspielen aus STUFEN_SPIELE: nur dort spielen die
+          Stufen wirklich unterschiedlich, die übrigen Module ignorieren die
+          Einstellung. */}
+      {STUFEN_SPIELE.has(table.game) && (
         <button
           type="button"
           className="doko-botstufe-knopf"
@@ -681,6 +685,7 @@ export function Wartebereich({
       )}
       {stufenOffen && (
         <BotStufenBlatt
+          spiel={table.game}
           aktuell={table.botLevel}
           onWahl={(level) => {
             setBotLevel(level);

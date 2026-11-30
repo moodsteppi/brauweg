@@ -68,6 +68,24 @@ export default {
     'Zählt mit, was schon gespielt wurde, zieht bei starkem Blatt die Trümpfe und sagt Re oder Kontra an, wenn die Hand es trägt.',
   'tisch.botStufe.genie.text':
     'Rechnet vor jedem Zug viele mögliche Kartenverteilungen durch und legt die Karte mit dem besten Ergebnis. Sagt an und spielt Soli, wenn die Rechnung es trägt. Sehr stark.',
+  'tisch.botStufe.skat.standard.text':
+    'Rechnet kurz: zieht ein paar mögliche Kartenverteilungen und spielt darauf die beste Karte. Reizt, drückt und spielt auch Grand und Null.',
+  'tisch.botStufe.skat.experte.text':
+    'Rechnet gründlicher, mit mehr Kartenverteilungen. Sagt Kontra und Re, wenn die Rechnung es trägt.',
+  'tisch.botStufe.skat.genie.text':
+    'Rechnet vor jedem Zug viele mögliche Kartenverteilungen durch, beim Reizen jede Spielart samt Hand. Sehr stark.',
+  'tisch.botStufe.wizard.standard.text':
+    'Spielt die Runde vor Ansage und Karte ein paarmal mit möglichen Kartenverteilungen durch.',
+  'tisch.botStufe.wizard.experte.text':
+    'Spielt die Runde vor jeder Ansage und jeder Karte öfter durch.',
+  'tisch.botStufe.wizard.genie.text':
+    'Spielt die Runde vor jeder Ansage und Karte viele Male durch und wählt, was im Mittel am meisten bringt. Sehr stark.',
+  'tisch.botStufe.cambio.standard.text':
+    'Merkt sich den Ablagestapel und schätzt verdeckte Karten danach. Ruft Cambio nach Gefühl.',
+  'tisch.botStufe.cambio.experte.text':
+    'Merkt sich alles und rechnet kurz nach, ob sich der Ruf lohnt.',
+  'tisch.botStufe.cambio.genie.text':
+    'Merkt sich alles und ruft erst, wenn der Ruf in fast allen durchgerechneten Fällen gelingt.',
 
   'tisch.warten.titel': 'Wartet auf Mitspieler',
   'tisch.warten.voll': 'Alle Plätze belegt, es geht gleich los…',

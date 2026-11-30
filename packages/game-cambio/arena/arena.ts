@@ -19,11 +19,13 @@ type Spieler = (v: PlayerView) => RoundAction | null;
 const zeiten: number[] = [];
 const NEU: Spieler = (v) => {
   const t0 = jetztMs();
-  const a = botAction(v, 'genie');
+  const a = botAction(v, STUFE);
   zeiten.push(jetztMs() - t0);
   return a;
 };
 const ALT: Spieler = (v) => heuristikAktion(v);
+
+const STUFE = (process.argv.includes('--stufe') ? process.argv[process.argv.indexOf('--stufe') + 1] : 'genie') as 'standard' | 'experte' | 'genie';
 
 function arg(name: string, vorgabe: string): string {
   const i = process.argv.indexOf(`--${name}`);

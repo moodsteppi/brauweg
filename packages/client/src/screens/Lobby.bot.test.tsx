@@ -73,11 +73,26 @@ describe('BroChess gegen den Bot', () => {
   });
 
   it('ein Spiel ohne Stärkewahl setzt sich sofort an einen Bot-Tisch', async () => {
-    const { onEnter } = await zeige('skat');
+    // Bis zum 30.11.2026 stand hier Skat; seitdem fragt Skat nach der Stärke
+    // (siehe den Test darunter). Eiland kennt keine Stufen.
+    const { onEnter } = await zeige('eiland');
     fireEvent.click(screen.getByRole('button', { name: 'Gegen Bots' }));
     await act(async () => {});
     expect(createTable).toHaveBeenCalledWith(
-      expect.objectContaining({ gameId: 'skat', fillWithBots: true, visibility: 'on_request' }),
+      expect.objectContaining({ gameId: 'eiland', fillWithBots: true, visibility: 'on_request' }),
+    );
+    expect(onEnter).toHaveBeenCalledWith('bot-1');
+  });
+
+  it('Skat fragt nach der Stärke und startet ohne Wahl auf Genie', async () => {
+    const { onEnter } = await zeige('skat');
+    fireEvent.click(screen.getByRole('button', { name: 'Gegen Bots' }));
+    await act(async () => {});
+    expect(createTable).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Partie starten' }));
+    await act(async () => {});
+    expect(createTable).toHaveBeenCalledWith(
+      expect.objectContaining({ gameId: 'skat', fillWithBots: true, botLevel: 'genie' }),
     );
     expect(onEnter).toHaveBeenCalledWith('bot-1');
   });

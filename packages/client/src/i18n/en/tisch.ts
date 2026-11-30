@@ -70,6 +70,24 @@ export default {
     'Keeps track of what has been played, draws trumps with a strong hand and calls Re or Kontra when the hand is good enough.',
   'tisch.botStufe.genie.text':
     'Simulates many possible card distributions before every move and plays the card with the best result. Announces and plays solos when the numbers say so. Very strong.',
+  'tisch.botStufe.skat.standard.text':
+    'Thinks briefly: draws a few possible card distributions and plays the best card for them. Bids, discards and plays Grand and Null, too.',
+  'tisch.botStufe.skat.experte.text':
+    'Thinks more thoroughly, with more card distributions. Says Kontra and Re when the numbers back it.',
+  'tisch.botStufe.skat.genie.text':
+    'Simulates many possible card distributions before every move, and every game type including hand games when bidding. Very strong.',
+  'tisch.botStufe.wizard.standard.text':
+    'Plays the round through a few times with possible card distributions before bidding and playing.',
+  'tisch.botStufe.wizard.experte.text':
+    'Plays the round through more often before every bid and every card.',
+  'tisch.botStufe.wizard.genie.text':
+    'Plays the round through many times before every bid and card and picks what scores best on average. Very strong.',
+  'tisch.botStufe.cambio.standard.text':
+    'Remembers the discard pile and estimates hidden cards from it. Calls Cambio by feel.',
+  'tisch.botStufe.cambio.experte.text':
+    'Remembers everything and does a quick check whether calling pays off.',
+  'tisch.botStufe.cambio.genie.text':
+    'Remembers everything and only calls when the call succeeds in almost every simulated case.',
 
   'tisch.warten.titel': 'Waiting for players',
   'tisch.warten.voll': 'All seats taken, starting shortly…',

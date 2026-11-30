@@ -22,6 +22,7 @@
  * der eine Partie zweimal spielt, sieht zweimal dieselbe.
  */
 
+import type { BotLevel } from '../index.js';
 import { type Zufallsquelle } from './zufall.js';
 
 export interface SuchBudget {
@@ -61,6 +62,34 @@ export function aktuellesSuchBudget(): SuchBudget {
     return TEST_BUDGET;
   }
   return TISCH_BUDGET;
+}
+
+/**
+ * Budget je Bot-Stufe (seit dem 30.11.2026, fuer Skat, Zauberer und Cambio,
+ * die vorher keine Stufen kannten): Genie rechnet mit dem vollen Budget,
+ * Experte mit etwa der Haelfte, Standard kurz (ein Fuenftel der Zeit, wenige
+ * Stichproben). So ist jede Stufe ab Standard staerker als die alte
+ * Faustregel. Gemessen am 30.11.2026: Bei Zauberer und Cambio staffeln sich
+ * die Stufen spuerbar, bei Skat kaum — dort reichen schon wenige Stichproben
+ * fuer fast dieselbe Staerke.
+ */
+export function stufenBudget(level?: BotLevel): SuchBudget {
+  const b = aktuellesSuchBudget();
+  if (level === 'standard') {
+    return {
+      zeitMs: b.zeitMs * 0.2,
+      maxWelten: Math.max(4, Math.round(b.maxWelten * 0.08)),
+      minWelten: Math.min(b.minWelten, 4),
+    };
+  }
+  if (level === 'experte') {
+    return {
+      zeitMs: b.zeitMs * 0.5,
+      maxWelten: Math.max(6, Math.round(b.maxWelten * 0.3)),
+      minWelten: Math.min(b.minWelten, 12),
+    };
+  }
+  return b;
 }
 
 /** Fuer Arena und Tests. `null` stellt die Vorgabe wieder her. */
