@@ -195,15 +195,25 @@ Jeden Tag im Dezember ein neues Spiel **in der App** (Tom, 30.11.2026;
 die Spiele, die ein Türchen haben.
 
 ```
-UMFANG_KALENDER=golf,cambio,mememory,wizard,eiland,easypoker,tafelrunde,brocooked,feldherr,kegeln
+UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur
 ```
+
+(Tom, 30.11.2026: die ersten fünf Türchen für das Update zum 1.12.; die
+weiteren kommen mit dem nächsten Update.)
 
 - **Reihenfolge = Tag.** Der erste Eintrag öffnet am 1.12., der zweite am
   2.12. … um 0 Uhr Berliner Zeit. `5:kegeln` setzt einen Tag ausdrücklich,
   Einträge danach zählen von dort weiter. Umstellen = Variable ändern, kein
   Deploy des Codes.
-- **Geschlossenes Türchen:** Das Spiel ist in der App `aus` — auch wenn
-  `UMFANG` es nennt.
+- **Geschlossenes Türchen:** nimmt nichts weg. Was `UMFANG` und `FREIGABE`
+  ohnehin anbieten, bleibt — Türchen 1 ist Doppelkopf, und das darf bis
+  dahin nicht fehlen.
+- **Funktionen** (`browort`, `kartenmanufaktur` …) dürfen ein Türchen haben;
+  sie stehen im Kalender, wenn `UMFANG` sie anbietet, freigeschaltet werden
+  sie vom Kalender nicht.
+- **Beim ersten App-Start des Tages** geht, solange das heutige Türchen zu
+  ist, die Tür allein auf („Jetzt spielen" / „Weiter zum Hauptmenü").
+  Bilder und Animation dafür: `docs/ASSETS-ADVENTSKALENDER.md`.
 - **Offenes Türchen:** Das Spiel ist in der App `spielbar` — auch wenn
   `UMFANG` es nicht nennt und `FREIGABE` es in der App auf „Bald" stellt.
   Das Türchen **ist** die Freigabe. `aus` in `FREIGABE` (Werwolf) und

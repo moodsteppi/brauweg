@@ -351,6 +351,7 @@ export function GameSelect({
                 onBelohnungen={() => { setHeuteBereich('truhen'); setAufgabenOffen(true); }}
                 onShop={() => zumTagesShop('allgemein')}
                 onResume={onResume}
+                onSolo={soloStarten}
               />
             </Suspense>
           );

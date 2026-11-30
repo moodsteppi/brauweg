@@ -39,7 +39,36 @@ export function useKalender(): KalenderSicht | null {
   return sicht;
 }
 
-const spielName = (id: string): string => t(`game.${id}`);
+/**
+ * Was ausser den Spielen der Registry hinter einem Tuerchen stehen kann: die
+ * Solo-Teile des Umfangs (Tom, 30.11.2026: Tuerchen 2 Browort, 5
+ * Kartenmanufaktur). Name und Bild wie in der Spielauswahl (SpieleNeu.tsx);
+ * gestartet werden sie nicht ueber `onPick`, sondern ueber den Solo-Weg.
+ */
+export const KALENDER_SOLO: Readonly<Record<string, { name: string; bild: string }>> = {
+  browort: { name: 'Browort', bild: '/hub/browort-hero.webp' },
+  kartenmanufaktur: { name: 'Kartenmanufaktur', bild: '/manufaktur/werkstatt-hero.webp' },
+  brosiedler: { name: 'Brosiedler', bild: '/brosiedler/titel.webp' },
+};
+
+/**
+ * Robins Bestellung (docs/ASSETS-ADVENTSKALENDER.md). Solange etwas `null`
+ * ist, laeuft die gezeichnete Fassung — kein <video>/<img> auf eine Datei, die
+ * es noch nicht gibt (CLAUDE.md). Geliefert wird nach `public/kalender/`;
+ * eintragen ist dann eine Zeile hier.
+ */
+export const KALENDER_BILDER: {
+  /** A1: Tuer geht auf, Licht faellt heraus (WebM mit Alpha + MP4-Fallback ohne). */
+  readonly oeffnen: { webm: string; mp4: string } | null;
+  /** A2: das Spiel kommt heraus, je Kennung ein Standbild 1200 × 750 (WebP). */
+  readonly enthuellung: Readonly<Record<string, string>>;
+} = {
+  oeffnen: null,
+  enthuellung: {},
+};
+
+const spielName = (id: string): string => KALENDER_SOLO[id]?.name ?? t(`game.${id}`);
+const bildFuer = (id: string): string => KALENDER_BILDER.enthuellung[id] ?? KALENDER_SOLO[id]?.bild ?? bannerFuer(id);
 
 /** Bis Mitternacht — dann geht das naechste Tuerchen auf. Gerätezeit genuegt fuer die Anzeige. */
 function bisMitternacht(jetzt: Date): string {
@@ -95,7 +124,7 @@ function Bild({ spiel, unscharf = false }: { spiel?: string; unscharf?: boolean 
   return (
     <span
       className={`ak-bild${unscharf ? ' ak-unscharf' : ''}`}
-      style={{ backgroundImage: `url(${bannerFuer(spiel)})` }}
+      style={{ backgroundImage: `url(${bildFuer(spiel)})` }}
       aria-hidden
     />
   );
@@ -106,11 +135,14 @@ function HeuteTuer({
   tuer,
   onSpielen,
   onAuf,
+  onWeiter,
 }: {
   tuer: KalenderTuer;
   onSpielen: (spiel: string) => void;
   /** Die Tuer ist aufgegangen — die Wand darunter klappt ihr Tuerchen mit auf. */
   onAuf: () => void;
+  /** Beim App-Start (TagesTuer): zweiter Knopf „Weiter zum Hauptmenü". */
+  onWeiter?: () => void;
 }): React.JSX.Element {
   const [offen, setOffen] = useState(() => kalenderGesehen() >= tuer.tag);
   const [geradeAuf, setGeradeAuf] = useState(false);
@@ -129,6 +161,12 @@ function HeuteTuer({
       <div className="ak-buehne">
         <div className="ak-inhalt">
           <Bild spiel={tuer.spiel} />
+          {geradeAuf && KALENDER_BILDER.oeffnen && (
+            <video className="ak-oeffnen-film" autoPlay muted playsInline aria-hidden>
+              <source src={KALENDER_BILDER.oeffnen.webm} type="video/webm" />
+              <source src={KALENDER_BILDER.oeffnen.mp4} type="video/mp4" />
+            </video>
+          )}
           <div className="ak-funken" aria-hidden>
             {Array.from({ length: 14 }, (_, i) => (
               <i key={i} style={{ '--ak-w': `${(i * 360) / 14}deg`, '--ak-v': `${0.6 + (i % 3) * 0.2}` } as React.CSSProperties} />
@@ -157,6 +195,11 @@ function HeuteTuer({
                 Jetzt spielen
               </button>
             )}
+            {onWeiter && (
+              <button type="button" className="ak-weiter" onClick={onWeiter}>
+                Weiter zum Hauptmenü
+              </button>
+            )}
           </>
         ) : (
           <p className="ak-neu">Heute wartet ein neues Spiel</p>
@@ -180,6 +223,56 @@ function Morgen({ tuer, erstes }: { tuer: KalenderTuer; erstes: boolean }): Reac
         </span>
       </div>
     </section>
+  );
+}
+
+/**
+ * Beim ersten App-Start eines Tages, solange das heutige Tuerchen zu ist
+ * (Tom, 30.11.2026): „Hey, Türchen öffnen" — die Tuer allein auf der Buehne.
+ * Nach dem Oeffnen „Jetzt spielen" oder „Weiter zum Hauptmenü". Wer vorher
+ * wegtippt, sieht sie beim naechsten App-Start wieder; erst das Oeffnen zaehlt.
+ */
+export function TagesTuer({
+  tuer,
+  onZu,
+  onSpielen,
+  onKalender,
+}: {
+  tuer: KalenderTuer;
+  onZu: () => void;
+  onSpielen: (spiel: string) => void;
+  onKalender: () => void;
+}): React.JSX.Element {
+  const [auf, setAuf] = useState(() => kalenderGesehen() >= tuer.tag);
+  const lichter = useMemo(() => Array.from({ length: 13 }, (_, i) => ['#ffd75a', '#ff6b5a', '#7fe0a0', '#8fc8ff'][i % 4]), []);
+  return createPortal(
+    <div className="ak ak-tagestuer" role="dialog" aria-label={`Adventskalender, Türchen ${tuer.tag}`}>
+      <div className="ak-schnee" aria-hidden />
+      <div className="ak-strahlen" aria-hidden />
+      <div className="ak-lichter" aria-hidden>
+        {lichter.map((farbe, i) => (
+          <i key={i} style={{ '--ak-farbe': farbe, animationDelay: `${(i * 0.37) % 2}s` } as React.CSSProperties} />
+        ))}
+      </div>
+      <header className="ak-tagestuer-kopf">
+        <p>Adventskalender</p>
+        <h2>{auf ? 'Neu in der App!' : 'Hey, dein Türchen wartet!'}</h2>
+      </header>
+      <div className="ak-tagestuer-mitte">
+        <HeuteTuer tuer={tuer} onSpielen={onSpielen} onAuf={() => setAuf(true)} onWeiter={onZu} />
+      </div>
+      <footer className="ak-tagestuer-fuss">
+        {!auf && (
+          <button type="button" className="ak-leise" onClick={onZu}>
+            Später
+          </button>
+        )}
+        <button type="button" className="ak-leise" onClick={onKalender}>
+          Ganzer Kalender
+        </button>
+      </footer>
+    </div>,
+    document.body,
   );
 }
 

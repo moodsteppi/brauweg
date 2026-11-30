@@ -585,6 +585,110 @@
   box-shadow: 0 0 0 2px #2e1d10;
 }
 
+/* ---------- Beim App-Start: die Tuer von heute allein ---------- */
+.ak-tagestuer {
+  z-index: 80;
+  justify-content: center;
+  background:
+    radial-gradient(70% 45% at 50% 48%, rgba(255, 200, 90, 0.28), transparent 70%),
+    linear-gradient(180deg, #2a160a, #120804 85%);
+}
+.ak-strahlen {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: 160vmax;
+  height: 160vmax;
+  margin: -80vmax 0 0 -80vmax;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 215, 110, 0.13) 0deg 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 45%);
+  mask: radial-gradient(circle, #000 0, transparent 45%);
+  animation: ak-drehen 40s linear infinite;
+}
+@keyframes ak-drehen {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ak-tagestuer .ak-lichter {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+}
+.ak-tagestuer-kopf {
+  position: relative;
+  text-align: center;
+  padding: 0 20px 18px;
+  animation: ak-rein 0.5s 0.1s both cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ak-tagestuer-kopf p {
+  margin: 0;
+  font: 800 13px var(--ak-txt);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ak-gold-hell);
+}
+.ak-tagestuer-kopf h2 {
+  margin: 4px 0 0;
+  font: 400 30px/1.1 var(--ak-anz);
+  color: var(--ak-text);
+  text-shadow: 0 3px 0 #4a2208, 0 0 24px rgba(255, 200, 80, 0.4);
+}
+.ak-tagestuer-mitte {
+  position: relative;
+  padding: 0 18px;
+  animation: ak-fallen 0.8s 0.2s both cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes ak-fallen {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.85) rotate(-3deg);
+  }
+}
+.ak-tagestuer .ak-heute {
+  margin: 0;
+  box-shadow:
+    0 0 0 4px rgba(245, 192, 46, 0.15),
+    0 0 60px rgba(255, 190, 70, 0.45);
+}
+.ak-tagestuer-fuss {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  padding: 18px 20px 0;
+}
+.ak-leise {
+  border: 0;
+  background: none;
+  color: var(--ak-leise);
+  font: 800 14px var(--ak-txt);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ak-weiter {
+  display: block;
+  margin: 12px auto 0;
+  min-width: 70%;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid #c9973e;
+  background: linear-gradient(180deg, #7a4a26, #4a2c17);
+  color: var(--ak-text);
+  font: 800 15px var(--ak-txt);
+  box-shadow: 0 4px 0 #22130a;
+}
+.ak-oeffnen-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ak,
   .ak *,

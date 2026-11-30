@@ -268,12 +268,13 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
  * entscheiden, wie vor dem Schalter.
  */
 export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): Freigabe {
-  // Der Dezember-Kalender (src/kalender.ts) gilt nur in der App: Ein
-  // geschlossenes Tuerchen nimmt das Spiel weg, ein offenes gibt es frei —
+  // Der Dezember-Kalender (src/kalender.ts) gilt nur in der App und gibt nur
+  // frei, er nimmt nie weg: Ein offenes Tuerchen macht das Spiel spielbar —
   // auch ueber `UMFANG` und ein „Bald" in `FREIGABE` hinweg, denn das
-  // Tuerchen IST die Freigabe. `aus` in FREIGABE und `nurIos` bleiben.
+  // Tuerchen IST die Freigabe. Ein geschlossenes aendert nichts (Tom,
+  // 30.11.2026: Tuerchen 1 ist Doppelkopf — das darf bis dahin nicht fehlen).
+  // `aus` in FREIGABE und `nurIos` bleiben.
   const tuer = plattform === 'web' ? null : tuerZustand(umfang.kalender, id);
-  if (tuer === 'zu') return 'aus';
   if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
   if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
   if (plattform === 'android') plattform = 'app';

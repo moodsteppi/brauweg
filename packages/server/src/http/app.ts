@@ -106,7 +106,7 @@ import {
   taugtFuerApp,
   type Plattform,
 } from '../games/registry.js';
-import { ALLES, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
+import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
 import { kalenderSicht } from '../kalender.js';
 import {
@@ -2076,7 +2076,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/kalender', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     return reply.send(
-      kalenderSicht(umfang.kalender, plattformVon(request) !== 'web', (spiel) => isPlayable(spiel as GameId)),
+      kalenderSicht(
+        umfang.kalender,
+        plattformVon(request) !== 'web',
+        // Spiele der Registry und Funktionen des Umfangs (Browort, Kartenmanufaktur …).
+        (spiel) => isPlayable(spiel as GameId) || (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
+      ),
     );
   });
 

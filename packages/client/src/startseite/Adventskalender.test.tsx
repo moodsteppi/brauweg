@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { KalenderSicht } from '../api';
-import { Adventskalender, KalenderKnopf } from './Adventskalender';
+import { Adventskalender, KalenderKnopf, TagesTuer } from './Adventskalender';
 
 /*
  * Der Dezember-Kalender: Die Tuer von heute geht erst auf Tippen auf, danach
@@ -63,4 +63,18 @@ it('vor dem 1. Dezember: kein heute, Countdown auf das erste Tuerchen', () => {
   const vorher: KalenderSicht = { ...SICHT, tag: 0, tueren: [{ tag: 1, zustand: 'morgen', spiel: 'golf' }, { tag: 2, zustand: 'zu' }] };
   render(<Adventskalender sicht={vorher} onZu={vi.fn()} onSpielen={vi.fn()} />);
   expect(screen.getByText('Am 1. Dezember geht’s los')).toBeTruthy();
+});
+
+it('beim App-Start: Türchen öffnen, dann „Jetzt spielen" oder „Weiter zum Hauptmenü"', () => {
+  const onSpielen = vi.fn();
+  const onZu = vi.fn();
+  render(<TagesTuer tuer={{ tag: 2, zustand: 'heute', spiel: 'browort' }} onZu={onZu} onSpielen={onSpielen} onKalender={vi.fn()} />);
+  expect(screen.getByText('Hey, dein Türchen wartet!')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Türchen 2 öffnen' }));
+  // Solo-Teile tragen ihren eigenen Namen, nicht „game.browort".
+  expect(screen.getByRole('heading', { name: 'Browort' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Weiter zum Hauptmenü' }));
+  expect(onZu).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Jetzt spielen' }));
+  expect(onSpielen).toHaveBeenCalledWith('browort');
 });
