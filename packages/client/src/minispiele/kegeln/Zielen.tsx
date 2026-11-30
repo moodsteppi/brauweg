@@ -119,6 +119,8 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
 
   const kraftProzent = Math.round(e.kraft / 10);
   const drallText = Math.abs(e.drall) < 60 ? 'gerade' : e.drall < 0 ? `Kurve nach links ${Math.round(-e.drall / 10)} %` : `Kurve nach rechts ${Math.round(e.drall / 10)} %`;
+  const drallWert = Math.abs(e.drall) < 60 ? 'gerade' : e.drall < 0 ? `◀ ${Math.round(-e.drall / 10)} %` : `${Math.round(e.drall / 10)} % ▶`;
+  const startWert = Math.abs(e.x) < 15 ? 'Mitte' : `${Math.round(Math.abs(e.x) / 10)} cm ${e.x < 0 ? 'links' : 'rechts'}`;
   return (
     <div className={`kg-zielen${controller ? ' ist-controller' : ''}${aktiv ? '' : ' ist-aus'}`}>
       <div
@@ -141,17 +143,27 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
         ) : aktiv ? <p className="kg-hinweis">Nach unten ziehen und loslassen</p> : null}
         <div className="kg-kraft" aria-label={`Kraft ${kraftProzent} %`}><i style={{ height: `${kraftProzent}%` }} /><b>{kraftProzent}</b></div>
       </div>
+      {/* Eigene Schieber statt der Browser-Regler (Robin: „die 2 Einstellknöpfe unten sind noch unschön“). */}
       <div className="kg-regler">
-        <label className="kg-drall">
-          <span>Drall <small>{drallText}</small></span>
-          <input type="range" min={-GRENZE.drall} max={GRENZE.drall} step={10} value={e.drall} disabled={!aktiv}
+        <label className="kg-karte-regler kg-drall">
+          <span className="kg-regler-kopf">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-7 5-12 13-12" /><path d="m15 4 3 3-3 3" /></svg>
+            <b>Drall</b><em>{drallWert}</em>
+          </span>
+          <input className="kg-schieber kg-schieber-drall" type="range" min={-GRENZE.drall} max={GRENZE.drall} step={10} value={e.drall} disabled={!aktiv}
+            aria-label={`Drall: ${drallText}`}
             onChange={(ev) => { const v = Number(ev.target.value); setze({ drall: Math.abs(v) < 80 ? 0 : v }); }} />
-          <em aria-hidden="true"><i>⤺</i><i>⤻</i></em>
+          <span className="kg-regler-fuss" aria-hidden="true"><i>links</i><i>gerade</i><i>rechts</i></span>
         </label>
-        <label className="kg-start">
-          <span>Startpunkt</span>
-          <input type="range" min={-GRENZE.x} max={GRENZE.x} step={10} value={e.x} disabled={!aktiv}
+        <label className="kg-karte-regler kg-start">
+          <span className="kg-regler-kopf">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="10" cy="10" r="1" /><circle cx="13" cy="9.5" r="1" /><circle cx="12" cy="12.5" r="1" /></svg>
+            <b>Start</b><em>{startWert}</em>
+          </span>
+          <input className="kg-schieber kg-schieber-start" type="range" min={-GRENZE.x} max={GRENZE.x} step={10} value={e.x} disabled={!aktiv}
+            aria-label={`Startpunkt: ${startWert}`}
             onChange={(ev) => setze({ x: Number(ev.target.value) })} />
+          <span className="kg-regler-fuss" aria-hidden="true"><i>links</i><i>Mitte</i><i>rechts</i></span>
         </label>
       </div>
     </div>

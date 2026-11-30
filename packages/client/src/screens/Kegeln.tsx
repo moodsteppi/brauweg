@@ -287,7 +287,8 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
                 <h2>{sieger.length === 0 ? 'Spiel vorbei' : sieger.length > 1 ? 'Unentschieden!' : sieger[0]!.sitz === sicht.meinSitz ? 'Du gewinnst!' : `${namen[sieger[0]!.sitz]} gewinnt!`}</h2>
                 <ol>{rang.map((r) => <li key={r.sitz}><b>{r.platz}.</b><i style={{ background: FARBEN[r.sitz % FARBEN.length] }} />{namen[r.sitz]}{r.verlassen ? ' (gegangen)' : ''}<strong>{r.punkte}</strong></li>)}</ol>
                 <div className="kg-zettel-scroll"><Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={sicht.regeln.durchgaenge} amZug={null} kompakt /></div>
-                <button className="kg-gold" onClick={gehe}>Zurück</button>
+                {/* Am Ende ist der Tisch schon zu, Verlassen kann scheitern: trotzdem zurück (Robin, 30.11.2026). */}
+                <button className="kg-gold" onClick={() => { void api.leaveTable(tableId).catch(() => {}); onBack(); }}>Zurück</button>
               </div>
             )}
             {rueckfrage}

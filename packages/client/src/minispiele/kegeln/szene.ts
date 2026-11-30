@@ -396,13 +396,15 @@ export function bandSetzen(band: Mesh, bahn: readonly { x: number; z: number; ri
     let dx = q.x - p.x, dz = q.z - p.z;
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     if (i > 0) weg += Math.hypot(p.x - (bahn[Math.round(((i - 1) / (n - 1)) * (bahn.length - 1))]!.x), p.z - (bahn[Math.round(((i - 1) / (n - 1)) * (bahn.length - 1))]!.z));
-    const breite = 0.018 + (-p.z / 18.3) * 0.05;
+    const breite = 0.02 + (-p.z / 18.3) * 0.04;
     pos.setXYZ(i * 2, p.x - dz * breite, 0.006, p.z + dx * breite);
     pos.setXYZ(i * 2 + 1, p.x + dz * breite, 0.006, p.z - dx * breite);
     // Lauflicht: helle Abschnitte wandern zur Bahn hin
     const welle = 0.55 + 0.45 * Math.sin(weg * 4.2 - zeit * 7);
     const r = p.rinne ? 1 : 1, g = p.rinne ? 0.35 : 0.85, b2 = p.rinne ? 0.35 : 0.35;
-    const h = Math.max(0.15, welle) * (i === n - 1 ? 0.3 : 1);
+    // Zum Ende hin auslaufen statt hart abbrechen.
+    const auslauf = Math.min(1, (n - 1 - i) / (n * 0.35));
+    const h = Math.max(0.15, welle) * auslauf;
     farbe.setXYZ(i * 2, r * h, g * h, b2 * h); farbe.setXYZ(i * 2 + 1, r * h, g * h, b2 * h);
   }
   pos.needsUpdate = true; farbe.needsUpdate = true;
