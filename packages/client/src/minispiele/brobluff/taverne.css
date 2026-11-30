@@ -390,3 +390,35 @@
 .tv-platz .kt-schild-zeile { justify-content: center; }
 /* Gesperrte Handkarten (nicht dran, Aufdecken) nur gedaempft, nicht geisterhaft. */
 .tv-handkarte:disabled { opacity: 0.85; }
+
+/* Handy quer (Abschlussdurchgang): Der Tisch war 130 Punkt hoch und die
+   Pinguine verschwanden hinter ihren Karten. Zeile mit Austeilung/Hilfe
+   wandert in die Kopfzeile, die eigene Leiste wird flach. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .tv-zeile { position: absolute; top: 0.3rem; right: 0.5rem; z-index: 6; gap: 0.6rem; padding: 0; }
+  .tv-zeile > span { display: none; }
+  .kt--brobluff .tv-kopf { padding-right: 7rem; }
+  .tv-unten { gap: 0.2rem; }
+  .tv-ich { padding-block: 0; border-width: 7px; border-image-width: 7px; }
+  .tv-ich .kt-ich { width: 2.1rem; height: 2.1rem; margin: -0.3rem 0; }
+  .tv-hinweis { padding: 0.1rem 0.6rem; }
+  .tv-hinweis b { font-size: 0.82rem; }
+  .tv-hinweis span { font-size: 0.7rem; }
+  .tv-hand { --tv-kw: min(8vw, 4.8rem, 15dvh); padding-top: 0.3rem; }
+  .tv-faecher { --tv-kb: clamp(16px, 5cqw, 24px); }
+  .tv-trumpf { padding: 0.2rem 0.7rem 0.25rem 0.4rem; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Am Ende: die Siegtafel statt des letzten Aufdeckens (beides passte nicht). */
+  .tv:has(.tv-ende) .tv-mitte { display: none; }
+  .tv-ende { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.2rem 0.8rem; padding: 0.3rem 0.8rem 0.5rem; width: min(34rem, calc(100% - 1rem)); }
+  .tv-ende .kt-ich { width: 3rem; height: 3rem; margin: 0; }
+  .tv-ende h2 { font-size: 1.15rem; }
+  .tv-ende p { flex-basis: 100%; margin: 0; }
+}
+/* codex (Abschluss): Restzeit und Hilfe auf dunklem Grund, nicht auf hellem Holz. */
+.kt--brobluff .tv-kopf .doko-turnclock {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(6, 14, 18, 0.72);
+}
