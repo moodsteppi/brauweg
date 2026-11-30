@@ -15,7 +15,7 @@ liegen in `moodsteppi/brauweg-art` unter `kartentisch/`.
 | `raum-hoch.webp` | 1440 × 2160 | Stube hochkant (Handy) | 22–78 % der Höhe ruhig und dunkel: dort steht der Tisch |
 | `raum-quer.webp` | 2160 × 1440 | Stube quer (PC) | Mitte 22–78 % × 30–85 %: dort steht der Tisch |
 | `rand.webp` | 800 × 800 (Skat 800 × 797) | Tischrand von oben, Alpha | Innen und außen durchsichtig; Ecken sind die Neun-Teilung |
-| Requisiten | ≤ 360 px, Alpha | Doko: `bierkrug`, `bierdeckel`, `brezel`; Skat: `block`, `tasse` | — |
+| Requisiten | ≤ 360 px, Alpha | Doko: `bierkrug`, `bierdeckel`, `brezel`; Skat: `block`, `tasse`; Cambio: `kompass`, `kakao` | — |
 
 **Der Rand ist neun-geteilt** (`border-image-slice` in `kartentisch.css`):
 Doko 112 px (Randdicke 80 px), Skat 104 px (88 px). Die vier Seitenstücke
@@ -23,6 +23,13 @@ zwischen den Ecken werden in Maserungsrichtung gestreckt. **Deshalb darf dort
 kein Ornament sitzen** — der Skat-Rand hatte mittig eine Lilie und Sternchen,
 die vor dem Einbau durch ein sauberes Stück des Lederbands ersetzt wurden;
 sonst hätten sie sich je nach Tischbreite verzerrt.
+
+**Cambio wiederholt statt zu strecken** (`border-image-repeat: round`,
+Rand 498 × 498, Ecken 140 px): Am inneren Rand läuft ein Tau, und gestreckt
+verschmiert dessen Verdrillung. Die Seitenstücke sind deshalb genau sechs
+Seildrehungen lang (Periode ≈ 36 px, gemessen per Autokorrelation) und aus
+Abschnitten ohne Plankenstoß geschnitten — so laufen die Kacheln ohne Knick
+ineinander. Wer den Rand neu malt, schneidet ihn genauso.
 
 ## Gemeinsam: `public/kartentisch/`
 
