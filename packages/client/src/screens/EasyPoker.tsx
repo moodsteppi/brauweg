@@ -19,6 +19,10 @@ import { Einladung } from '../minispiele/partykiste/Einladung';
 import { SpielartKarten, SuchWarten, quickplayUnter, spielartName } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { useSpielarten } from '../spielarten/useSpielarten';
+import { KtEigenesBild, KtFigur, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import type { Slot } from '../tisch';
 
 /** Farbe von Poker im Hub: der grüne Filz unter den Jetons im Banner. */
 const AKZENT = '#34c38a';
@@ -156,6 +160,20 @@ const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
 };
 
 type GegnerOrt = 'oben' | 'links' | 'rechts' | 'oben-links' | 'oben-rechts';
+
+/**
+ * Neuer Kartentisch: Der Ort am Oval wird zum Platz an der fernen Tischkante,
+ * dieselben Plaetze wie an den anderen Tischen (`tisch/LAYOUTS`) — so gilt
+ * die Positionstabelle in `kartentisch.css` auch hier.
+ */
+function ktSlotVon(ort: GegnerOrt, sitze: number): Slot {
+  if (sitze === 3) return ort === 'oben-links' ? 'left' : 'right';
+  if (sitze === 5) return ort === 'links' ? 'left' : ort === 'oben-links' ? 'top-left' : ort === 'oben-rechts' ? 'top-right' : 'right';
+  if (sitze >= 6) {
+    return ort === 'links' ? 'left' : ort === 'oben-links' ? 'left-high' : ort === 'oben' ? 'top' : ort === 'oben-rechts' ? 'right-high' : 'right';
+  }
+  return ort === 'links' ? 'left' : ort === 'rechts' ? 'right' : 'top';
+}
 
 /**
  * Sitze um das Oval, immer so gedreht, dass man selbst unten sitzt.
@@ -793,6 +811,29 @@ export function EasyPoker({
   // Hauptmenue
   // -------------------------------------------------------------------------
 
+  /* Neuer Kartentisch (kartentisch/Kartentisch.tsx). Vor den fruehen Returns:
+     Hook-Regel. */
+  const [ktNeu] = useState(kartentischNeu);
+  const ktSitze = sicht?.sitze ?? [];
+  const ktSignale = new Map<number, SitzSignal>();
+  for (const seat of ktSitze) {
+    ktSignale.set(seat, {
+      // Daumen hoch, wenn Jetons in die Mitte gehen (Blind, Mitgehen, Setzen).
+      ansagen: sicht?.einsatz[seat] ?? 0,
+      stiche: 0,
+      zuruf: null,
+      sieger: !!sicht?.ergebnis && sicht.ergebnis.gewinner.includes(seat),
+    });
+  }
+  const ktHaltungen = useSitzHaltungen(ktSignale);
+  const ktFiguren = figurenAmTisch(
+    ktSitze.map((seat) => {
+      const x = tisch.table?.seats.find((y) => y.seat === seat);
+      // Bot heisst: kein Konto (eine kurze Bot-Uebernahme aendert die Figur nicht).
+      return { seat, isBot: !x?.accountId, skin: x?.skin };
+    }),
+  );
+
   if (!tischId && suche.suchstand) {
     return (
       <SuchWarten
@@ -1109,7 +1150,12 @@ export function EasyPoker({
         : tf('poker.ueberlegt', { name: namenVon(sicht.dran) });
 
   return (
-    <main className="poker-buehne" data-dran={meinZug ? 'ich' : 'gegner'} data-sitze={sitzeAmTisch.length}>
+    <main
+      className={`poker-buehne${ktNeu ? ' kt kt--poker' : ''}`}
+      data-dran={meinZug ? 'ich' : 'gegner'}
+      data-sitze={sitzeAmTisch.length}
+    >
+      {ktNeu && <KtRaum spiel="poker" />}
       {/* Der Filz ist gemalt und nicht geladen: zwei weiche Lichtkegel auf
           dunklem Gruen, dazu die Holzkante am Rand. Ein Bild waere hier
           hundert Kilobyte fuer eine Flaeche, die niemand ansieht. */}
@@ -1146,11 +1192,35 @@ export function EasyPoker({
        * eigene Hand an der unteren Kante. Derselbe Aufbau wie am
        * Doppelkopftisch: dunkle Stube oben und unten, Filz dazwischen.
        */}
-      <div className="poker-tischflaeche" data-sitze={sitzeAmTisch.length}>
+      <div
+        className={`poker-tischflaeche${ktNeu ? ` doko-felt seats-${sitzeAmTisch.length}` : ''}`}
+        data-sitze={sitzeAmTisch.length}
+      >
+      {ktNeu && <KtTisch spiel="poker" szene="stube" filz="/poker/filz.webp" />}
+      {ktNeu &&
+        gegner.map(({ sitz, ort }) => {
+          const h = haltungVon(ktHaltungen, sitz);
+          return (
+            <KtFigur
+              key={`fig-${sitz}`}
+              slot={ktSlotVon(ort, sitzeAmTisch.length)}
+              figur={ktFiguren.get(sitz) ?? 'basis'}
+              haltung={h.haltung}
+              anlass={h.anlass}
+              zustand={{
+                aktiv: sicht.dran === sitz,
+                partei: null,
+                weg: !sicht.imSpiel.includes(sitz),
+                sieger: ktSignale.get(sitz)?.sieger ?? false,
+              }}
+            />
+          );
+        })}
       {gegner.map(({ sitz, ort }) => (
         <Fremdsitz
           key={sitz}
           ort={ort}
+          ktSlot={ktNeu ? ktSlotVon(ort, sitzeAmTisch.length) : undefined}
           name={namenVon(sitz)}
           bot={istBotVon(sitz)}
           jetons={sicht.jetons[sitz] ?? 0}
@@ -1199,6 +1269,7 @@ export function EasyPoker({
             ergebnis={ergebnis}
             eigenerSitz={eigenerSitz}
             fertig={sicht.fertig}
+            siegerName={ktNeu ? namenVon : undefined}
           />
         ) : (
           /*
@@ -1221,6 +1292,7 @@ export function EasyPoker({
         <Einsatzmarke betrag={sicht.einsatz[eigenerSitz] ?? 0} />
         <div className="poker-sitz-text">
           <span className="poker-sitz-name">
+            {ktNeu && <KtEigenesBild figur={ktFiguren.get(eigenerSitz) ?? 'basis'} aktiv={meinZug} klein />}
             {namenVon(eigenerSitz)}
             {sicht.geber === eigenerSitz && <b className="poker-knopfmarke">{t('poker.marke.geber')}</b>}
             {sicht.kleinerSitz === eigenerSitz && sitzeAmTisch.length > 2 && (
@@ -1361,6 +1433,7 @@ function Einsatzmarke({ betrag }: { betrag: number }): React.JSX.Element | null 
  * passen. Der eigene Sitz bleibt unten gross — dort liest man die Hand.
  */
 function Fremdsitz({
+  ktSlot,
   ort,
   name,
   bot,
@@ -1379,6 +1452,8 @@ function Fremdsitz({
   handNr,
   revision,
 }: {
+  /** Neuer Kartentisch: Platz an der fernen Kante (Pinguin dahinter als KtFigur). */
+  ktSlot?: Slot;
   ort: GegnerOrt;
   name: string;
   bot: boolean;
@@ -1399,7 +1474,7 @@ function Fremdsitz({
 }): React.JSX.Element {
   return (
     <section
-      className="poker-sitz is-fremd"
+      className={`poker-sitz is-fremd${ktSlot ? ` kt-platz kt-poker-platz kt-at-${ktSlot}` : ''}`}
       data-ort={ort}
       data-aktiv={aktiv || undefined}
       data-raus={!dabei || undefined}
@@ -1427,6 +1502,8 @@ function Fremdsitz({
           <Jetonzahl wert={jetons} />
         </span>
       </div>
+      {/* Neuer Tisch: „am Zug" ausgeschrieben unter dem Goldschild (codex-Pruefung). */}
+      {ktSlot && aktiv && <em className="kt-amzug">{t('tisch.amZug')}</em>}
       <Einsatzmarke betrag={einsatz} />
       {aktion && (
         <span className="poker-sprechblase" key={`${handNr}-${aktion.art}-${revision}`}>
@@ -1492,14 +1569,25 @@ function Ergebnisband({
   ergebnis,
   eigenerSitz,
   fertig,
+  siegerName,
 }: {
   ergebnis: HandErgebnis;
   eigenerSitz: number;
   fertig: boolean;
+  /** Neuer Kartentisch: wer mit was gewonnen hat, wenn man selbst verliert. */
+  siegerName?: (sitz: number) => string;
 }): React.JSX.Element {
   const gewonnen = ergebnis.gewinner.includes(eigenerSitz);
   const geteilt = ergebnis.gewinner.length > 1;
   const kategorie = ergebnis.bewertung[eigenerSitz]?.kategorie;
+  // codex-Pruefung: Beim verlorenen Showdown stand nur die eigene Hand da —
+  // nicht, wer warum gewonnen hat.
+  const sieger = ergebnis.gewinner[0];
+  const siegerKategorie = sieger !== undefined ? ergebnis.bewertung[sieger]?.kategorie : undefined;
+  const siegerZeile =
+    siegerName && !gewonnen && !geteilt && !ergebnis.durchAufgabe && sieger !== undefined && siegerKategorie !== undefined
+      ? tf('poker.band.siegerMit', { name: siegerName(sieger), kombi: kombination(siegerKategorie) })
+      : null;
 
   return (
     <p
@@ -1524,6 +1612,7 @@ function Ergebnisband({
             ? tf('poker.band.duHattest', { kombi: kombination(kategorie) })
             : ''}
       </span>
+      {siegerZeile && <span className="poker-band-sieger">{siegerZeile}</span>}
     </p>
   );
 }
