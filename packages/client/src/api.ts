@@ -1608,6 +1608,12 @@ export interface GruppenSicht {
     emote: { art: GruppenEmote; nr: number } | null;
     /** Der getragene Skin (`skin-<figur>`) oder null — `figurVonSkin` (spind/skin.ts) macht die Figur daraus. */
     skin: string | null;
+    /**
+     * Getragenes Zubehör (Hut, Brille, Oberteil; „keine Brille“ fehlt) —
+     * `teileAus` (spind/skin.ts) macht daraus Kappe, Brille und Münze.
+     * Optional, damit ein älterer Server nicht als Fehler auffällt.
+     */
+    zubehoer?: readonly string[];
   }[];
   readonly modus: { spiel: string; art: string | null };
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
@@ -1633,6 +1639,8 @@ export interface GruppenFreund {
   readonly gruppengroesse: number;
   readonly mitMir: boolean;
   readonly skin: string | null;
+  /** Wie bei den Gruppenmitgliedern. */
+  readonly zubehoer?: readonly string[];
 }
 
 /**

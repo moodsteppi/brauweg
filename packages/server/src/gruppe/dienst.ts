@@ -113,6 +113,8 @@ export interface GruppenSicht {
     emote: { art: Emote; nr: number } | null;
     /** `skin-<figur>` oder null (Start-Pinguin) — der Client macht daraus die Figur. */
     skin: string | null;
+    /** Getragenes Zubehör (Hut, Brille, Oberteil) — siehe `ZUBEHOER_PLAETZE`. */
+    zubehoer: readonly string[];
   }[];
   readonly modus: { spiel: GameId; art: string | null };
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
@@ -129,6 +131,28 @@ export interface FreundStand {
   readonly mitMir: boolean;
   /** Der getragene Skin (`skin-<figur>`) oder null — damit die Freundesliste dieselben Pinguine zeigt wie die Bühne. */
   readonly skin: string | null;
+  /** Getragenes Zubehör wie bei den Gruppenmitgliedern. */
+  readonly zubehoer: readonly string[];
+}
+
+/**
+ * Plätze, deren Stück auf dem Lobby-Pinguin zu sehen ist (Robin, 30.11.2026:
+ * Kappe, Brille und BG-Münze des Grundpinguins sind ablegbar, und Freunde
+ * sollen ihn so sehen, wie er sich angezogen hat). `brille-keine` ist ein
+ * Stück, aber nichts zum Zeigen.
+ */
+export const ZUBEHOER_PLAETZE = ['hut', 'brille', 'oberteil'] as const;
+
+/** Aus den Avatar-Zeilen eines Kontos: Skin und gezeigtes Zubehör. */
+export function aussehenAus(zeilen: readonly { slot: string | null; itemId: string | null }[]): { skin: string | null; zubehoer: string[] } {
+  let skin: string | null = null;
+  const zubehoer: string[] = [];
+  for (const z of zeilen) {
+    if (!z.slot || !z.itemId) continue;
+    if (z.slot === 'skin') skin = z.itemId;
+    else if ((ZUBEHOER_PLAETZE as readonly string[]).includes(z.slot) && z.itemId !== 'brille-keine') zubehoer.push(z.itemId);
+  }
+  return { skin, zubehoer: zubehoer.sort() };
 }
 
 export interface Abruf {
@@ -164,6 +188,8 @@ export class GruppenDienst {
    * gekaufter Skin ist nach höchstens einem Takt bei allen zu sehen.
    */
   private readonly skins = new Map<string, string | null>();
+  /** Getragenes Zubehör je Konto, gemerkt wie `skins` (`merkeSkin`). */
+  private readonly zubehoer = new Map<string, readonly string[]>();
   private einladungen: Einladung[] = [];
   private readonly jetzt: () => number;
   private readonly vermittlung: Vermittlung | undefined;
@@ -190,7 +216,7 @@ export class GruppenDienst {
     const freundIds = new Set(listen.friends.map((f) => f.id));
     const clan = await this.clanVon(kontoId);
     const clanFremde = (clan?.mitglieder ?? []).filter((m) => !freundIds.has(m.id));
-    const skinVon = await this.skinsAusDb([...freundIds, ...clanFremde.map((m) => m.id)]);
+    const aussehenVon = await this.aussehenAusDb([...freundIds, ...clanFremde.map((m) => m.id)]);
     const stand = (p: { id: string; name: string }): FreundStand => {
       const ihre = this.gruppeVonKonto(p.id);
       return {
@@ -200,7 +226,8 @@ export class GruppenDienst {
         inGruppe: (ihre?.mitglieder.length ?? 0) > 1,
         gruppengroesse: ihre?.mitglieder.length ?? 1,
         mitMir: !!gruppe && ihre?.id === gruppe.id,
-        skin: skinVon.get(p.id) ?? null,
+        skin: aussehenVon.get(p.id)?.skin ?? null,
+        zubehoer: aussehenVon.get(p.id)?.zubehoer ?? [],
       };
     };
     const ordne = (a: FreundStand, b: FreundStand): number => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'de');
@@ -498,21 +525,24 @@ export class GruppenDienst {
 
   /** Jede Handlung zählt als Lebenszeichen — sonst fiele, wer gerade per Code eine Gruppe aufmacht, beim nächsten Aufräumen sofort wieder heraus. */
   /**
-   * Die getragenen Skins der Freunde in EINER Abfrage — auch der Offline-Freunde,
+   * Skin und Zubehör der Freunde in EINER Abfrage — auch der Offline-Freunde,
    * die keinen eigenen Abruf schicken und deshalb nicht in `skins` stehen.
    */
-  private async skinsAusDb(ids: readonly string[]): Promise<Map<string, string>> {
+  private async aussehenAusDb(ids: readonly string[]): Promise<Map<string, { skin: string | null; zubehoer: string[] }>> {
     if (ids.length === 0) return new Map();
     const zeilen = await this.db
-      .select({ id: s.accountAvatar.accountId, skin: s.accountAvatar.itemId })
+      .select({ id: s.accountAvatar.accountId, slot: s.accountAvatar.slot, itemId: s.accountAvatar.itemId })
       .from(s.accountAvatar)
-      .where(and(inArray(s.accountAvatar.accountId, [...ids]), eq(s.accountAvatar.slot, 'skin')));
-    return new Map(zeilen.map((z) => [z.id, z.skin]));
+      .where(and(inArray(s.accountAvatar.accountId, [...ids]), inArray(s.accountAvatar.slot, ['skin', ...ZUBEHOER_PLAETZE])));
+    const je = new Map<string, { slot: string; itemId: string }[]>();
+    for (const z of zeilen) je.set(z.id, [...(je.get(z.id) ?? []), z]);
+    return new Map([...je].map(([id, liste]) => [id, aussehenAus(liste)]));
   }
 
-  /** Den getragenen Skin eines Kontos merken — die Route ruft das bei jeder Anfrage. */
-  merkeSkin(kontoId: string, skin: string | null): void {
+  /** Skin und Zubehör eines Kontos merken — die Route ruft das bei jeder Anfrage. */
+  merkeSkin(kontoId: string, skin: string | null, zubehoer: readonly string[] = []): void {
     this.skins.set(kontoId, skin);
+    this.zubehoer.set(kontoId, zubehoer);
   }
 
   private lebt(kontoId: string): void {
@@ -608,6 +638,7 @@ export class GruppenDienst {
       if (jetzt - zuletzt > ABGANG_MS && !this.gruppeVon.has(kontoId)) {
         this.lebenszeichen.delete(kontoId);
         this.skins.delete(kontoId);
+        this.zubehoer.delete(kontoId);
       }
     }
   }
@@ -634,6 +665,7 @@ export class GruppenDienst {
         online: this.online(m.kontoId),
         emote: m.emote,
         skin: this.skins.get(m.kontoId) ?? null,
+        zubehoer: this.zubehoer.get(m.kontoId) ?? [],
       })),
       modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,

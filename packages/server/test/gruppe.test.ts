@@ -256,6 +256,31 @@ test('jedes Mitglied bringt seinen getragenen Skin mit — ohne Skin der Start-P
   );
 });
 
+test('Kappe, Brille und Münze kommen mit — bei Mitgliedern und Freunden (Robin, 30.11.2026)', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.bert);
+  await a.ctx.db.insert(schema.accountAvatar).values([
+    { accountId: a.cara.id, slot: 'hut', itemId: 'hut-bg-kappe' },
+    { accountId: a.cara.id, slot: 'oberteil', itemId: 'oberteil-bg-muenze' },
+    { accountId: a.cara.id, slot: 'skin', itemId: 'skin-basis' },
+    // „Keine Brille“ ist ein Stück, aber nichts zum Zeigen.
+    { accountId: a.bert.id, slot: 'brille', itemId: 'brille-keine' },
+    { accountId: a.bert.id, slot: 'hut', itemId: 'hut-bg-kappe' },
+  ]);
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  assert.equal((await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
+  const beiAnna = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(
+    beiAnna.gruppe?.mitglieder.map((m) => [m.name, m.skin, m.zubehoer]),
+    [
+      ['Anna', null, []],
+      ['Cara', 'skin-basis', ['hut-bg-kappe', 'oberteil-bg-muenze']],
+    ],
+  );
+  assert.deepEqual(beiAnna.freunde.map((f) => [f.name, f.zubehoer]), [['Bert', ['hut-bg-kappe']]]);
+});
+
 test('Lobby-Emotes aus dem Shop nur mit Besitz; Freunde zeigen ihren Skin', async (t) => {
   const a = await setup();
   t.after(() => a.close());
