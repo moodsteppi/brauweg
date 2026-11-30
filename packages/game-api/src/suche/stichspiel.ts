@@ -138,6 +138,19 @@ export class StichLoeser {
   knoten = 0;
 
   /**
+   * Wie jenseits der Suchtiefe geschaetzt wird:
+   *
+   * - `'macht'`: Restaugen nach Kartenmacht der Parteien verteilt (schnell,
+   *   grob — gemessen am 30.11.2026 etwa 24 Augen Streuung im Doppelkopf).
+   * - `'ausspielen'`: die Restkarten mit einer einfachen Regel zu Ende
+   *   gespielt — stechen, wenn ein Gegner fuehrt; schmieren, wenn der Partner
+   *   fuehrt; sonst billig abwerfen.
+   */
+  schaetzer: 'macht' | 'ausspielen' = 'macht';
+  private readonly spielLo: Int32Array;
+  private readonly spielHi: Int32Array;
+
+  /**
    * Zusatzwertung je abgeschlossenem Stich, aus Sicht von Partei 0 — fuer
    * Sonderpunkte wie im Doppelkopf (Fuchs gefangen, Doppelkopf, Karlchen).
    * Bekommt die n Karten des Stichs ab `basis` in Legereihenfolge, den
@@ -186,6 +199,8 @@ export class StichLoeser {
     this.gesehen = new Int32Array(maxTyp + 1);
     this.handLo = new Int32Array(n);
     this.handHi = new Int32Array(n);
+    this.spielLo = new Int32Array(n);
+    this.spielHi = new Int32Array(n);
     this.team = new Int8Array(n);
     this.stichKarte = new Int16Array(n * (Math.ceil(k / n) + 2));
     this.stichBest = new Int8Array(n * (Math.ceil(k / n) + 2));
@@ -418,10 +433,87 @@ export class StichLoeser {
   /** Grobe Schaetzung jenseits der Suchtiefe: Restaugen nach Macht verteilt. */
   private schaetze(): number {
     if (this.horizontWert !== null) return this.horizontWert;
+    if (this.schaetzer === 'ausspielen') return this.ausspielen();
     const m0 = this.machtTeam[0]! + 0.5;
     const m1 = this.machtTeam[1]! + 0.5;
     const rest = this.restWert + (this.stichBonus * this.restKarten) / this.n;
     return (rest * m0) / (m0 + m1);
+  }
+
+  /**
+   * Spielt ab einer Stichgrenze mit einer einfachen Regel zu Ende und zaehlt
+   * die Augen (plus Stichboni) fuer Partei 0. Arbeitet auf Kopien der Haende.
+   */
+  private ausspielen(): number {
+    const n = this.n;
+    for (let p = 0; p < n; p++) {
+      this.spielLo[p] = this.handLo[p]!;
+      this.spielHi[p] = this.handHi[p]!;
+    }
+    let anspieler = this.anspieler;
+    let summe0 = 0;
+    let rest = this.restKarten;
+    while (rest > 0) {
+      let bestKarte = -1;
+      let bestSpieler = -1;
+      let augen = this.stichBonus;
+      let leadFarbe = -1;
+      for (let i = 0; i < n; i++) {
+        const p = (anspieler + i) % n;
+        let lo = this.spielLo[p]!;
+        let hi = this.spielHi[p]!;
+        if (lo === 0 && hi === 0) continue;
+        if (leadFarbe >= 0) {
+          const blo = lo & this.farbLo[leadFarbe]!;
+          const bhi = hi & this.farbHi[leadFarbe]!;
+          if (blo !== 0 || bhi !== 0) {
+            lo = blo;
+            hi = bhi;
+          }
+        }
+        const partnerFuehrt = bestSpieler >= 0 && this.team[bestSpieler] === this.team[p];
+        let wahl = -1;
+        let note = Number.NEGATIVE_INFINITY;
+        for (let wort = 0; wort < 2; wort++) {
+          let m = wort === 0 ? lo : hi;
+          while (m !== 0) {
+            const b = m & -m;
+            m ^= b;
+            const c = (wort === 0 ? 31 : 63) - Math.clz32(b);
+            let w: number;
+            if (bestKarte < 0) {
+              // Anspiel: die maechtigste Karte (Asse, hohe Truempfe).
+              w = this.macht[c]! * 10 + this.wert[c]! * 0.01;
+            } else {
+              const gewinnt = this.sticht(c, bestKarte);
+              if (partnerFuehrt) w = gewinnt ? -100 - this.staerke[c]! : this.wert[c]!;
+              else if (gewinnt) w = 1000 - this.staerke[c]! - this.wert[c]! * 0.1;
+              else w = -this.wert[c]! * 10 - this.macht[c]!;
+            }
+            if (w > note) {
+              note = w;
+              wahl = c;
+            }
+          }
+        }
+        if (wahl < 32) this.spielLo[p]! &= ~(1 << wahl);
+        else this.spielHi[p]! &= ~(1 << (wahl - 32));
+        rest--;
+        augen += this.wert[wahl]!;
+        if (bestKarte < 0) {
+          leadFarbe = this.farbe[wahl]!;
+          bestKarte = wahl;
+          bestSpieler = p;
+        } else if (this.sticht(wahl, bestKarte)) {
+          bestKarte = wahl;
+          bestSpieler = p;
+        }
+      }
+      if (bestSpieler < 0) break;
+      if (this.team[bestSpieler] === 0) summe0 += augen;
+      anspieler = bestSpieler;
+    }
+    return summe0;
   }
 
   private suche(alpha: number, beta: number, tiefe: number, ply: number): number {
