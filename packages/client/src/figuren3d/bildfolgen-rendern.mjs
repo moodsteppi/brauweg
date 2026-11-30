@@ -496,8 +496,12 @@ const HIMMEL = Number(argument('--himmel') ?? 1.1);
  * freigestellten Figur; die Umrisse blieben treppig. Zweifach rendern und mit
  * sharp verkleinern mittelt beides sauber — und kostet nichts, weil das Bild
  * ohnehin nur einmal entsteht.
+ *
+ * `--ueberabtastung` nur fuer grosse Kanten: Das Buehnenblatt der Lobby
+ * (`--kante 768`, 30.11.2026) waere zweifach 18 432 Pixel breit — mehr, als
+ * eine Leinwand im Browser fassen will. 1,5 reicht dort fuer saubere Umrisse.
  */
-const UEBERABTASTUNG = 2;
+const UEBERABTASTUNG = Number(argument('--ueberabtastung') ?? 2);
 
 /**
  * Wie viele Koerperteile aus dem Original ueberleben.
