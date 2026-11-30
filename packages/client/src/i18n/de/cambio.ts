@@ -6,6 +6,15 @@ import type { Woerterbuch } from '../woerterbuch';
  * (stand dort als „Du ist am Zug").
  */
 export default {
+  'cambio.siegel.peekOwn': 'Eigenblick',
+  'cambio.siegel.peekOther': 'Fernblick',
+  'cambio.siegel.blindSwap': 'Blindtausch',
+  'cambio.siegel.lookAndSwap': 'Spiegeltausch',
+
+  'cambio.merken.start': 'Merke dir deine ersten zwei Karten',
+  'cambio.merken.warten': 'Die Spieler merken sich ihre Karten',
+  'cambio.merken.blick': 'Kurzer Spähblick',
+
   'cambio.verbinde': 'Verbinde mit dem Tisch…',
   'cambio.neueRunde': 'Neue Runde…',
   'cambio.zurueck': 'Zurück',
@@ -35,7 +44,7 @@ export default {
   'cambio.aktion.peekOwn': 'Eine eigene Karte ansehen',
   'cambio.aktion.peekOther': 'Eine fremde Karte ansehen',
   'cambio.aktion.blindSwap': 'Zwei Karten blind tauschen',
-  'cambio.aktion.lookAndSwap.entscheiden': 'Tauschen oder verzichten',
+  'cambio.aktion.lookAndSwap.entscheiden': 'Spiegeltausch auf denselben Platz oder verzichten',
 
   'cambio.knopf.rufen': 'Cambio rufen',
   'cambio.knopf.abwerfen': 'Abwerfen',

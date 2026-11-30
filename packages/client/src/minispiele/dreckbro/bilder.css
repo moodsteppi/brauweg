@@ -37,3 +37,5 @@
   pointer-events: none;
   user-select: none;
 }
+
+.db-figur-tuer { position: absolute; z-index: 2; width: 64%; bottom: 0; right: -12%; }

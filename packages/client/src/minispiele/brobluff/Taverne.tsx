@@ -240,9 +240,9 @@ export function Taverne({
               </div>
               {letzte && s.phase === 'legen' ? (
                 <div className="tv-behauptung" key={s.zug}>
-                  <span className="tv-stapel" aria-label={`${letzte.anzahl} verdeckte Karten`}>
+                  <span className="tv-stapel" data-von={letzte.sitz === basis ? 'bottom' : slotFor(letzte.sitz, basis, s.sitze)} aria-label={`${letzte.anzahl} verdeckte Karten`}>
                     {Array.from({ length: letzte.anzahl }, (_, i) => (
-                      <span key={i} style={{ transform: `rotate(${(i - (letzte.anzahl - 1) / 2) * 12}deg)` }}>
+                      <span key={i} style={{ animationDelay: `${i * 70}ms`, transform: `rotate(${(i - (letzte.anzahl - 1) / 2) * 12}deg)` }}>
                         <Rueckseite />
                       </span>
                     ))}

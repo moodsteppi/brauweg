@@ -39,10 +39,10 @@ function stellung(pinguine: Pinguin[][], hand: KartenArt[], stapel: KartenArt[] 
 
 const kartenId = (p: DreckBroPartie, art: KartenArt): number => p.haende[0]!.find((k) => k.art === art)!.id;
 
-test('Blatt: 54 Karten, ids eindeutig, Anzahl je Art wie im Katalog', () => {
+test('Blatt: 58 Karten, ids eindeutig, Anzahl je Art wie im Katalog', () => {
   const blatt = erstelleBlatt();
-  assert.equal(blatt.length, 54);
-  assert.equal(new Set(blatt.map((k) => k.id)).size, 54);
+  assert.equal(blatt.length, 58);
+  assert.equal(new Set(blatt.map((k) => k.id)).size, 58);
   for (const [art, n] of Object.entries(ANZAHL)) {
     assert.equal(blatt.filter((k) => k.art === art).length, n, art);
   }
@@ -51,7 +51,7 @@ test('Blatt: 54 Karten, ids eindeutig, Anzahl je Art wie im Katalog', () => {
 test('Aufbau: drei Karten je Hand, drei saubere Pinguine, Rest im Stapel', () => {
   const p = erstellePartie(4, 'abc');
   assert.deepEqual(p.haende.map((h) => h.length), [3, 3, 3, 3]);
-  assert.equal(p.stapel.length, 54 - 12);
+  assert.equal(p.stapel.length, 58 - 12);
   for (const reihe of p.pinguine) assert.deepEqual(reihe, [P(0), P(0), P(0)]);
   assert.ok(p.amZug >= 0 && p.amZug < 4);
 });
@@ -80,21 +80,21 @@ test('Schlammrutsche macht alle sauberen eigenen Pinguine fleckig, sonst nichts'
   assert.ok(erlaubteZuege(ohne, 0).every((z) => z.type === 'abwerfen'));
 });
 
-test('Schneeball trifft nur fremde, dreckige Pinguine ohne Iglu', () => {
-  const p = stellung([[P(1), P(0), P(0)], [P(2), P(1, true), P(0)]], ['schneeball']);
+test('Schneeball trifft nur fremde, dreckige Pinguine ohne geschlossene Tür', () => {
+  const p = stellung([[P(1), P(0), P(0)], [P(2, true), { ...P(1, true), tuer: true }, P(0)]], ['schneeball']);
   const ziele = erlaubteZuege(p, 0).flatMap((z) => (z.type === 'spielen' ? [z.ziel] : []));
   assert.deepEqual(ziele, [{ sitz: 1, pinguin: 0 }]);
   const nach = fuehreAus(p, 0, { type: 'spielen', karte: kartenId(p, 'schneeball'), ziel: { sitz: 1, pinguin: 0 } });
   assert.equal(nach.pinguine[1]![0]!.dreck, 1);
 });
 
-test('Eisregen waescht alle anderen eine Stufe, Iglus und eigene bleiben', () => {
+test('Eisregen waescht alle ungeschützten Pinguine, einschließlich der eigenen', () => {
   const p = stellung(
-    [[P(2), P(1), P(0)], [P(2), P(1, true), P(0)], [P(1), P(1), P(2)]],
+    [[P(2), P(1), P(1, true)], [P(2), P(1, true), P(0)], [P(1), P(1), P(2)]],
     ['eisregen'],
   );
   const nach = fuehreAus(p, 0, { type: 'spielen', karte: kartenId(p, 'eisregen') });
-  assert.deepEqual(nach.pinguine[0], [P(2), P(1), P(0)]);
+  assert.deepEqual(nach.pinguine[0], [P(1), P(0), P(1, true)]);
   assert.deepEqual(nach.pinguine[1], [P(1), P(1, true), P(0)]);
   assert.deepEqual(nach.pinguine[2], [P(0), P(0), P(1)]);
 });
@@ -112,7 +112,7 @@ test('Iglu schuetzt, Tauwetter nimmt ihn wieder weg', () => {
 });
 
 test('Robbenklau tauscht nur gegen dreckigere, ungeschuetzte Pinguine', () => {
-  const p = stellung([[P(0), P(2), P(1, true)], [P(2), P(1), P(2, true)]], ['robbenklau']);
+  const p = stellung([[P(0), P(2), { ...P(1, true), tuer: true }], [P(2), P(1), { ...P(2, true), tuer: true }]], ['robbenklau']);
   const paare = erlaubteZuege(p, 0).flatMap((z) => (z.type === 'spielen' ? [[z.eigen, z.ziel!.pinguin]] : []));
   // Eigener 0 (sauber) gegen fremde 0 und 1; eigener 1 ist schon voll; eigener 2 sitzt im Iglu.
   assert.deepEqual(paare, [[0, 0], [0, 1]]);
@@ -228,4 +228,16 @@ test('Bots werden meist fertig, statt an der Zuggrenze zu enden', () => {
     if (p.ende!.grund === 'dreckbro') fertig++;
   }
   assert.ok(fertig >= 36, `nur ${fertig} von 40 Partien regulaer beendet`);
+});
+
+test('Die Tür passt nur ins eigene offene Iglu und sperrt gezielte Angriffe', () => {
+  const p = stellung([[P(1), P(2, true), P(0)], [P(0), P(0), P(0)]], ['iglutuer']);
+  const karte = kartenId(p, 'iglutuer');
+  const bauen = { type: 'spielen' as const, karte, eigen: 1 };
+  assert.deepEqual(erlaubteZuege(p, 0).filter(z => z.type === 'spielen'), [bauen]);
+  const zu = fuehreAus(p, 0, bauen);
+  const angriff = stellung([zu.pinguine[0]!.slice(), [P(0), P(0), P(0)]], ['iglutuer']);
+  assert.equal(erlaubteZuege(angriff, 0).some(z => z.type === 'spielen'), false);
+  const gegner = stellung([[P(0), P(0), P(0)], zu.pinguine[0]!.slice()], ['schneeball', 'robbenklau', 'tauwetter']);
+  assert.ok(erlaubteZuege(gegner, 0).every(z => z.type !== 'spielen' || z.ziel?.pinguin !== 1));
 });

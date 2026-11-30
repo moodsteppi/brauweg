@@ -18,7 +18,7 @@ einsauen", kein Nachbau eines Verlagsspiels. Die Bilder dürfen deshalb
 Stall, keinen Bauernhof, keinen Blitz, keine Kartenrahmen in dessen Stil.
 Unsere Welt ist Eis und Schlamm, unsere Figur der Pinguin.
 
-Zwölf Dateien.
+Dreizehn Dateien.
 
 ---
 
@@ -95,6 +95,10 @@ ganz eingesaut und glücklich. **Die obere Hälfte ruhig halten** — dort
 liegen am Einstieg Titel und Zurück-Knopf.
 
 ---
+
+## 13 · Iglu-Tür
+
+Die geschlossene Holztür mit Metallbeschlägen im Eisbogen erscheint auf der Schutzkarte und beim geschützten Pinguin. Das Original liegt unter `kartentisch/dreckbro/karte-iglutuer.png` im lokalen Grafikarchiv. Die Spielgrafik hat einen transparenten Rand und enthält keinen Text.
 
 ## Abnahme
 

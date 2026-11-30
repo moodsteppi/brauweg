@@ -107,14 +107,14 @@ export function slotKey(seat: number, index: number): string {
 }
 
 /**
- * Startwissen: die beiden aeusseren eigenen Karten, falls die Hausregel es
+ * Startwissen: die beiden ersten eigenen Karten, falls die Hausregel es
  * erlaubt. Fremde Karten kennt zu Beginn niemand.
  */
 function startWissen(seats: readonly number[], rs: RuleSet): Record<number, string[]> {
   const known: Record<number, string[]> = {};
   for (const seat of seats) {
     known[seat] = rs.peekTwoAtStart
-      ? [slotKey(seat, 0), slotKey(seat, HAND_SIZE - 1)]
+      ? [slotKey(seat, 0), slotKey(seat, 1)]
       : [];
   }
   return known;
@@ -226,7 +226,7 @@ export function zielErlaubt(
       return true;
     case 'lookAndSwap':
       // Erst eine fremde ansehen, dann gegen eine eigene tauschen.
-      return lookedAt ? slot.seat === state.turn : slot.seat !== state.turn;
+      return lookedAt ? slot.seat === state.turn && slot.index === lookedAt.index : slot.seat !== state.turn;
   }
 }
 

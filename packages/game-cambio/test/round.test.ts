@@ -25,12 +25,12 @@ test('links vom Geber faengt an', () => {
   assert.equal(st.turn, 1);
 });
 
-test('zu Beginn kennt jeder genau seine beiden aeusseren Karten', () => {
+test('zu Beginn kennt jeder genau seine beiden ersten Karten', () => {
   const st = runde();
   for (const seat of SEATS) {
     assert.equal(weiss(st, seat, { seat, index: 0 }), true);
-    assert.equal(weiss(st, seat, { seat, index: 3 }), true);
-    assert.equal(weiss(st, seat, { seat, index: 1 }), false);
+    assert.equal(weiss(st, seat, { seat, index: 1 }), true);
+    assert.equal(weiss(st, seat, { seat, index: 3 }), false);
     assert.equal(weiss(st, seat, { seat, index: 2 }), false);
     // Fremde Karten kennt niemand.
     const fremd = seat === 0 ? 1 : 0;
@@ -233,13 +233,14 @@ test('die Dame sieht erst an, dann darf getauscht oder verzichtet werden', () =>
       .every((a) => a.type === 'resolveAction' && a.targets[0]!.seat === 1),
   );
 
-  // Schritt 2: tauschen.
+  assert.throws(() => apply(gesehen, { type: 'resolveAction', seat: 1, targets: [{ seat: 1, index: 0 }] }));
+  // Schritt 2: der eigene spiegelbildliche Platz.
   const fertig = apply(gesehen, {
     type: 'resolveAction',
     seat: 1,
-    targets: [{ seat: 1, index: 0 }],
+    targets: [{ seat: 1, index: 1 }],
   });
-  assert.equal(fertig.hands[1]![0]!.rank, '3', 'die gesehene Karte ist herueber');
+  assert.equal(fertig.hands[1]![1]!.rank, '3', 'die gesehene Karte ist herueber');
   assert.equal(fertig.phase, 'turn');
 });
 

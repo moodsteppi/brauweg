@@ -28,6 +28,8 @@ const RUNDENFELDER = [
   'rs',
   'hands',
   'stockCount',
+  'inspection',
+  'drawnEffect',
   'topDiscard',
   'drawn',
   'pendingAction',

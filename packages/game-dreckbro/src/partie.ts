@@ -18,8 +18,9 @@ import { HANDKARTEN, PINGUINE, VOLL, ZUG_GRENZE } from './regeln.js';
 export interface Pinguin {
   /** 0 blitzblank, 1 fleckig, 2 DreckBro. */
   readonly dreck: number;
-  /** Im Iglu: kein Schneeball, kein Eisregen, kein Robbenklau. */
+  /** Ein Iglu hält Eisregen ab. Die Tür schützt zusätzlich vor gezielten Angriffen. */
   readonly iglu: boolean;
+  readonly tuer?: boolean;
 }
 
 /** Ein Pinguin eines Sitzes: Sitz und Platz in dessen Reihe (0 bis 2). */
@@ -137,23 +138,25 @@ function zieleFuer(
       return meine.some((p) => p.dreck === 0) ? [{}] : [];
     case 'iglu':
       return meine.flatMap((p, i) => (p.iglu ? [] : [{ eigen: i }]));
+    case 'iglutuer':
+      return meine.flatMap((p, i) => p.iglu && !p.tuer ? [{ eigen: i }] : []);
     case 'schneeball':
       return fremde
-        .filter((z) => !z.p.iglu && z.p.dreck > 0)
+        .filter((z) => !z.p.tuer && z.p.dreck > 0)
         .map((z) => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
     case 'eisregen':
-      return fremde.some((z) => !z.p.iglu && z.p.dreck > 0) ? [{}] : [];
+      return pinguine.some((reihe) => reihe.some((p) => !p.iglu && p.dreck > 0)) ? [{}] : [];
     case 'tauwetter':
-      return fremde.filter((z) => z.p.iglu).map((z) => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
+      return fremde.filter((z) => z.p.iglu && !z.p.tuer).map((z) => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
     case 'robbenklau':
       // Nur gegen einen dreckigeren Pinguin: Ein Tausch nach unten waere ein
       // Geschenk an den Gegner, und so kann er durch den Tausch auch nie
       // ploetzlich selbst fertig werden.
       return meine.flatMap((eigener, i) =>
-        eigener.iglu
+        eigener.tuer
           ? []
           : fremde
-              .filter((z) => !z.p.iglu && z.p.dreck > eigener.dreck)
+              .filter((z) => !z.p.tuer && z.p.dreck > eigener.dreck)
               .map((z) => ({ eigen: i, ziel: { sitz: z.sitz, pinguin: z.pinguin } })),
       );
   }
@@ -207,19 +210,21 @@ function wirke(
       );
     case 'iglu':
       return aendere(pinguine, sitz, aktion.eigen!, (p) => ({ ...p, iglu: true }));
+    case 'iglutuer':
+      return aendere(pinguine, sitz, aktion.eigen!, (p) => ({ ...p, tuer: true }));
     case 'schneeball':
       return aendere(pinguine, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ ...p, dreck: p.dreck - 1 }));
     case 'eisregen':
-      return pinguine.map((reihe, s) =>
-        s === sitz ? reihe : reihe.map((p) => (!p.iglu && p.dreck > 0 ? { ...p, dreck: p.dreck - 1 } : p)),
+      return pinguine.map((reihe) =>
+        reihe.map((p) => (!p.iglu && p.dreck > 0 ? { ...p, dreck: p.dreck - 1 } : p)),
       );
     case 'tauwetter':
       return aendere(pinguine, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ ...p, iglu: false }));
     case 'robbenklau': {
       const meiner = pinguine[sitz]![aktion.eigen!]!;
       const fremder = pinguine[aktion.ziel!.sitz]![aktion.ziel!.pinguin]!;
-      const getauscht = aendere(pinguine, sitz, aktion.eigen!, () => fremder);
-      return aendere(getauscht, aktion.ziel!.sitz, aktion.ziel!.pinguin, () => meiner);
+      const getauscht = aendere(pinguine, sitz, aktion.eigen!, (p) => ({ ...p, dreck: fremder.dreck }));
+      return aendere(getauscht, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ ...p, dreck: meiner.dreck }));
     }
   }
 }

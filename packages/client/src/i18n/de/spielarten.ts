@@ -26,6 +26,8 @@ export default {
   'einstieg.unterOhne': '{spanne} Spieler',
   'einstieg.gesperrt': 'Im Markt freischalten',
   'einstieg.kostet': 'Kostet {n} BroJetons',
+  'einstieg.kurz.brobluff': 'Lege verdeckte Karten und behaupte, sie passen zum Tischmotiv. Wer zweifelt, ruft „Bluff!“.',
+  'einstieg.kurz.dreckbro': 'Bring deine drei Pinguine in den Schlamm und schütze sie vor den Karten der anderen.',
   'einstieg.text.ohneSpielart': 'Tipp auf Quick-Play: Wir suchen dir Mitspieler, freie Plätze füllen Bots.',
   'einstieg.freunde.titel': 'Mit Freunden spielen',
   'einstieg.freunde.unter': '{spiel} · {spielart}',

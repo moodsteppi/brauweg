@@ -2,6 +2,15 @@ import type { Woerterbuch } from '../woerterbuch';
 
 /** Englische Texte, Bereich „cambio": der Cambio-Tisch. Gegenstück zu `de/cambio.ts`. */
 export default {
+  'cambio.siegel.peekOwn': 'Near sight',
+  'cambio.siegel.peekOther': 'Far sight',
+  'cambio.siegel.blindSwap': 'Blind trade',
+  'cambio.siegel.lookAndSwap': 'Mirror trade',
+
+  'cambio.merken.start': 'Memorize your first two cards',
+  'cambio.merken.warten': 'Players are memorizing their cards',
+  'cambio.merken.blick': 'Private peek',
+
   'cambio.verbinde': 'Connecting to the table…',
   'cambio.neueRunde': 'New round…',
   'cambio.zurueck': 'Back',
@@ -30,7 +39,7 @@ export default {
   'cambio.aktion.peekOwn': 'Look at one of your cards',
   'cambio.aktion.peekOther': "Look at another player's card",
   'cambio.aktion.blindSwap': 'Swap two cards blind',
-  'cambio.aktion.lookAndSwap.entscheiden': 'Swap or pass',
+  'cambio.aktion.lookAndSwap.entscheiden': 'Mirror swap into the matching slot or pass',
 
   'cambio.knopf.rufen': 'Call Cambio',
   'cambio.knopf.abwerfen': 'Discard',

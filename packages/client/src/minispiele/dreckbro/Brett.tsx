@@ -21,9 +21,10 @@ export const KARTE: Record<KartenArt, { name: string; text: string; sorte: 'drec
   pfuetze: { name: 'Pfütze', text: 'Ein eigener Pinguin wird eine Stufe dreckiger.', sorte: 'dreck' },
   schlammrutsche: { name: 'Schlammrutsche', text: 'Alle deine blitzblanken Pinguine werden fleckig.', sorte: 'dreck' },
   schneeball: { name: 'Schneeball', text: 'Ein fremder Pinguin wird eine Stufe sauberer.', sorte: 'angriff' },
-  eisregen: { name: 'Eisregen', text: 'Alle fremden Pinguine ohne Iglu: eine Stufe sauberer.', sorte: 'angriff' },
-  iglu: { name: 'Iglu', text: 'Schützt einen eigenen Pinguin vor Schnee, Regen und Robbe.', sorte: 'schutz' },
-  tauwetter: { name: 'Tauwetter', text: 'Schmilzt einen fremden Iglu weg.', sorte: 'angriff' },
+  eisregen: { name: 'Eisregen', text: 'Alle Pinguine ohne Iglu werden eine Stufe sauberer, auch deine.', sorte: 'angriff' },
+  iglu: { name: 'Iglu', text: 'Hält Eisregen ab. Hier kannst du eine Tür einbauen.', sorte: 'schutz' },
+  iglutuer: { name: 'Iglu-Tür', text: 'Verschließt ein eigenes Iglu. Stoppt Schneeball, Robbenklau und Tauwetter.', sorte: 'schutz' },
+  tauwetter: { name: 'Tauwetter', text: 'Schmilzt ein fremdes Iglu ohne Tür.', sorte: 'angriff' },
   robbenklau: { name: 'Robbenklau', text: 'Tausche einen eigenen Pinguin gegen einen dreckigeren.', sorte: 'angriff' },
 };
 
@@ -70,7 +71,7 @@ const gleich = (a: Ziel | null, sitz: number, pinguin: number): boolean =>
  * waechst der Bogen hoch. Verglichen wird mit dem letzten Stand dieses
  * Pinguins — beim ersten Zeichnen passiert nichts.
  */
-function DreckFigur({ dreck, iglu }: { dreck: number; iglu: boolean }): React.JSX.Element {
+function DreckFigur({ dreck, iglu, tuer }: { dreck: number; iglu: boolean; tuer?: boolean }): React.JSX.Element {
   const vorher = useRef<{ dreck: number; iglu: boolean } | null>(null);
   const [anlass, setAnlass] = useState<{ art: 'platsch' | 'schnee' | 'iglu' | null; nr: number }>({
     art: null,
@@ -85,7 +86,7 @@ function DreckFigur({ dreck, iglu }: { dreck: number; iglu: boolean }): React.JS
   }, [dreck, iglu]);
   return (
     <span className="db-wackel" key={anlass.nr} data-anlass={anlass.art ?? undefined}>
-      <PinguinBild dreck={dreck} iglu={iglu} />
+      <PinguinBild dreck={dreck} iglu={iglu} tuer={tuer} />
       {anlass.art === 'platsch' && <span className="db-spritzer" aria-hidden="true" />}
       {anlass.art === 'schnee' && <span className="db-schneestaub" aria-hidden="true" />}
     </span>
@@ -164,9 +165,9 @@ export function Brett({
                 data-dreck={p.dreck}
                 disabled={!waehlbar}
                 onClick={() => (istEigen ? tippeEigen(i) : tippeFremd({ sitz, pinguin: i }))}
-                aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.iglu ? ', im Iglu' : ''}`}
+                aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}`}
               >
-                <DreckFigur dreck={p.dreck} iglu={p.iglu} />
+                <DreckFigur dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} />
                 <span className="db-stufe">{STUFE[p.dreck]}</span>
                 {/* Das Iglu bekommt zusaetzlich eine Marke am Pinguin: Der Bogen
                     allein lag bei drei Pinguinen auf einer Scholle auch hinter
@@ -194,9 +195,9 @@ export function Brett({
               className={`${stil.pinguin}${waehlbar ? ` ${stil.waehlbar}` : ''}${gewaehlt ? ` ${stil.gewaehlt}` : ''}${p.dreck >= 2 ? ` ${stil.voll}` : ''}`}
               disabled={!waehlbar}
               onClick={() => (istEigen ? tippeEigen(i) : tippeFremd({ sitz, pinguin: i }))}
-              aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.iglu ? ', im Iglu' : ''}`}
+              aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}`}
             >
-              <PinguinBild dreck={p.dreck} iglu={p.iglu} />
+              <PinguinBild dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} />
               <span className={stil.stufe}>{STUFE[p.dreck]}</span>
             </button>
           );
@@ -227,7 +228,7 @@ export function Brett({
       const p = wer ? sicht.pinguine[wer.sitz]?.[wer.pinguin] : undefined;
       if (wer && p && z.art !== 'robbenklau') {
         folge =
-          z.art === 'iglu'
+          z.art === 'iglutuer' ? `→ Das Iglu von Pinguin ${wer.pinguin + 1} ist verschlossen.` : z.art === 'iglu'
             ? `→ Pinguin ${wer.pinguin + 1} sitzt jetzt im Iglu.`
             : z.art === 'tauwetter'
               ? `→ Pinguin ${wer.pinguin + 1} hat kein Iglu mehr.`

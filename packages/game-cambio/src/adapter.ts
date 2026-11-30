@@ -107,6 +107,30 @@ function wrap(party: PartyState, round: PlayerView | null, spectator: boolean): 
   };
 }
 
+function startTableRound(party: PartyState): PartyState {
+  return { ...startRound(party), inspection: party.rs.peekTwoAtStart ? { kind: 'opening' } : null };
+}
+
+function tableView(party: PartyState, seat: number | null): CambioView {
+  const current = party.current;
+  if (!current) return wrap(party, null, seat === null);
+  const view = seat === null ? roundSpectatorView(current) : roundViewFor(current, seat);
+  const inspection = party.inspection;
+  const target = inspection?.kind === 'peek' && inspection.seat === seat
+    ? inspection.target : view.lookedAt;
+  const hands = Object.fromEntries(current.seats.map(owner => [
+    owner, view.hands[owner]!.map(slot => {
+      const visible = current.phase === 'finished'
+        || (inspection?.kind === 'opening' && owner === seat && slot.index < 2)
+        || (target?.seat === owner && target.index === slot.index);
+      return visible ? slot : { ...slot, card: null };
+    }),
+  ]));
+  return wrap(party, {
+    ...view, hands, ...(inspection ? { inspection: inspection.kind, legal: [], isMyTurn: false } : {}),
+  }, seat === null);
+}
+
 export const cambio: GameModule<PartyState, RoundAction, CambioView, RuleSet> = {
   meta,
   protocolVersion: 1,
@@ -140,7 +164,7 @@ export const cambio: GameModule<PartyState, RoundAction, CambioView, RuleSet> = 
   createParty({ config, seats, rounds, seed, seedHex }: CreatePartyOptions<RuleSet>) {
     const rs: RuleSet = { ...config, tableSize: seats, rounds };
     const sitze = Array.from({ length: seats }, (_, i) => i);
-    return startRound(engineCreateParty(rs, sitze, seed, seedHex ?? null));
+    return startTableRound(engineCreateParty(rs, sitze, seed, seedHex ?? null));
   },
 
   act(party, seat, action) {
@@ -149,7 +173,13 @@ export const cambio: GameModule<PartyState, RoundAction, CambioView, RuleSet> = 
     if (action.seat !== seat) throw new Error('Aktion gehoert zu einem anderen Sitz');
     // Endet die Runde, beginnt NICHT sofort die naechste: Es folgt die
     // Rundenpause, in der die aufgedeckten Haende zu sehen sind.
-    return partyAct(party, action);
+    if (party.inspection) throw new Error('Die Merkzeit läuft noch');
+    const effect = party.current?.pendingAction;
+    const next = partyAct(party, action);
+    if (!next.pause && action.type === 'resolveAction' && (effect === 'peekOwn' || effect === 'peekOther')) {
+      return { ...next, inspection: { kind: 'peek', seat, target: action.targets[0]! } };
+    }
+    return next;
   },
 
   /**
@@ -159,20 +189,25 @@ export const cambio: GameModule<PartyState, RoundAction, CambioView, RuleSet> = 
    * sehen, ob der Ruf aufging; kurz genug, dass der Tisch nie an einem
    * abwesenden Spieler haengt.
    */
-  interludeMs: (party) => (party.pause ? 12_000 : null),
+  interludeMs: (party) => {
+    if (party.inspection?.kind === 'opening') return 15_000;
+    if (party.inspection?.kind === 'peek') return 3_000;
+    return party.pause ? 12_000 : null;
+  },
 
   advanceInterlude(party) {
+    if (party.inspection) return { ...party, inspection: null };
     if (!party.pause) return party;
     const next = endePause(party);
-    return next.finished ? next : startRound(next);
+    return next.finished ? next : startTableRound(next);
   },
 
   currentActor(party) {
-    return party.current ? roundCurrentActor(party.current) : null;
+    return party.current && !party.inspection ? roundCurrentActor(party.current) : null;
   },
 
   legalActions(party, seat) {
-    return party.current ? roundLegalActions(party.current, seat) : [];
+    return party.current && !party.inspection ? roundLegalActions(party.current, seat) : [];
   },
 
   isFinished: (party) => party.finished,
@@ -183,14 +218,15 @@ export const cambio: GameModule<PartyState, RoundAction, CambioView, RuleSet> = 
 
   markLeft: (party, seat) => engineMarkLeft(party, seat),
 
-  viewFor(party, seat) {
+  viewFor: tableView,
+
+  botViewFor(party, seat) {
     const round = party.current ? roundViewFor(party.current, seat) : null;
     return wrap(party, round, false);
   },
 
   spectatorView(party) {
-    const round = party.current ? roundSpectatorView(party.current) : null;
-    return wrap(party, round, true);
+    return tableView(party, null);
   },
 
   botAction(view, level) {
