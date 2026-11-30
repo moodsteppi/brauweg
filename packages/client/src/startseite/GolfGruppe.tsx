@@ -4,7 +4,7 @@ import { LobbyFigur } from './LobbyFigur';
 import { Kreuz, Pfeil, Ueberlage, useHoehe } from './StartGruppe';
 import { GolfReise } from './GolfReise';
 import { Sterne, inselVon, useKurse } from './golfkurse';
-import type { Figur } from './lobby';
+import type { Figur, Teil } from './lobby';
 
 /**
  * Golf in der Gruppe — KLICK-PROBE des neuen Golf-Einstiegs (Robin,
@@ -33,6 +33,7 @@ export function GolfGruppe({
     id: string;
     name: string;
     figur: Figur;
+    teile?: readonly Teil[];
     fuehrt: boolean;
   }[];
   kurs: string;
@@ -98,7 +99,7 @@ export function GolfGruppe({
             <div key={r} className="gg-reihe" data-hinten={reihen.length > 1 && r === 0 ? '' : undefined}>
               {reihe.map((m) => (
                 <span key={m.id} className="gg-mitglied">
-                  <LobbyFigur figur={m.figur} emote="stand" hoehe={`${Math.round((reihen.length > 1 && r === 0 ? hoehe * 0.88 : hoehe) * h)}px`} />
+                  <LobbyFigur figur={m.figur} teile={m.teile} emote="stand" hoehe={`${Math.round((reihen.length > 1 && r === 0 ? hoehe * 0.88 : hoehe) * h)}px`} />
                   <span className="gg-name">
                     {m.fuehrt && <img src="/hub/krone.png" alt="führt" />}
                     {m.name}

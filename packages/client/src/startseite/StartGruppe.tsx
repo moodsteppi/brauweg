@@ -518,6 +518,7 @@ export function StartGruppe({
           id: m.id,
           name: m.name,
           figur: m.figur,
+          teile: m.teile,
           fuehrt: m.id === fuehrend,
         }))}
         onResume={istEcht ? onResume : undefined}
