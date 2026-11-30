@@ -570,6 +570,8 @@ export function Lobby({
             onWahl={wahl.waehle}
           />
         </SpielAbschnitt>
+      ) : wahl.spielarten !== null && (gameId === 'brobluff' || gameId === 'dreckbro') ? (
+        <p className="spe-text">{t(`einstieg.kurz.${gameId}`)}</p>
       ) : wahl.spielarten !== null ? (
         <EinzelKarte gameId={gameId} />
       ) : null}

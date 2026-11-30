@@ -42,8 +42,8 @@ das, was man behalten will.
 restlichen Karten bilden den Nachziehstapel; die oberste wird als
 Ablagestapel aufgedeckt.
 
-**Erster Blick.** Vor dem ersten Zug darf jeder **seine beiden äußeren Karten**
-ansehen (Platz 0 und 3) und sich merken. Danach liegen sie wieder verdeckt.
+**Erster Blick.** Vor dem ersten Zug darf jeder **seine ersten beiden Karten**
+15 Sekunden ansehen (Platz 0 und 1) und sich merken. Danach liegen sie wieder verdeckt.
 
 **Ein Zug.** Wer am Zug ist, tut genau eines:
 
@@ -71,7 +71,7 @@ werden.
 | **7, 8** | Eine **eigene** Karte ansehen |
 | **9, 10** | Eine **fremde** Karte ansehen |
 | **Bube** | Zwei Karten blind tauschen (beliebige Spieler, auch man selbst) |
-| **Dame** | Eine fremde Karte ansehen, danach **wahlweise** tauschen |
+| **Dame** | Eine fremde Karte ansehen, danach **wahlweise** gegen den eigenen Platz mit derselben Nummer tauschen |
 
 Alle vier sind über den Regelsatz einzeln abschaltbar.
 
@@ -149,6 +149,7 @@ Zwei Dinge, die beim Bauen auffallen und in der Engine gelöst sind:
    (`draw` → `decide` → ggf. `action`), und `currentActor` bleibt derselbe
    Sitz. Für die Plattform sieht das aus wie mehrere Züge kurz hintereinander.
 2. **Wissen ist verdeckt und persönlich.** Was ein Sitz gesehen hat, weiß nur
-   er. Das steht als `known` je Sitz im Zustand und geht ausschließlich über
-   `viewFor` an genau diesen Sitz — der Bot bekommt dieselbe gefilterte Sicht
-   und kann bauartbedingt nicht schummeln.
+   er. Der Server führt das Gedächtnis für Bots pro Sitz. An ein Gerät sendet er
+   nur den aktuellen Blick: die ersten beiden Karten in der Merkphase, einen
+   einzelnen Platz für drei Sekunden beim Spähen oder die betrachtete Karte
+   bis zur Entscheidung beim Spiegeltausch. Bei der Abrechnung liegen alle offen.

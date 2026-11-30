@@ -22,6 +22,7 @@ const HALTEWERT: Readonly<Record<KartenArt, number>> = {
   pfuetze: 6,
   schlammrutsche: 5,
   iglu: 4,
+  iglutuer: 4,
   schneeball: 3,
   robbenklau: 3,
   eisregen: 2,
@@ -51,6 +52,7 @@ function bewerte(aktion: DreckBroAktion, art: KartenArt, sitz: number, pinguine:
       const p = meine[aktion.eigen!]!;
       return p.dreck === 0 ? 2 : 10 + p.dreck * 6;
     }
+    case 'iglutuer': return 7 + meine[aktion.eigen!]!.dreck * 8;
     case 'schneeball': {
       const z = aktion.ziel!;
       const p = pinguine[z.sitz]![z.pinguin]!;
@@ -59,7 +61,7 @@ function bewerte(aktion: DreckBroAktion, art: KartenArt, sitz: number, pinguine:
     case 'eisregen': {
       let summe = 0;
       pinguine.forEach((reihe, s) => {
-        if (s !== sitz) for (const p of reihe) if (!p.iglu && p.dreck > 0) summe += 1 + fuehrung(s) / 3;
+        for (const p of reihe) if (!p.iglu && p.dreck > 0) summe += s === sitz ? -2 : 1 + fuehrung(s) / 3;
       });
       return 6 + summe * 5;
     }

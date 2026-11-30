@@ -58,7 +58,7 @@ test('Wortlisten: fünf Buchstaben, jede Lösung ist auch als Versuch erlaubt', 
   for (const wort of LOESUNGEN) assert.ok(ERLAUBT.has(wort), wort);
   assert.equal(new Set(LOESUNGEN).size, LOESUNGEN.length, 'keine doppelte Lösung');
   assert.ok(LOESUNGEN.length >= 500);
-  assert.equal(ERLAUBT.size, 3000);
+  assert.equal(ERLAUBT.size, 4000);
   assert.equal(new Set(ZUSATZWOERTER).size, ZUSATZWOERTER.length);
   for (const wort of ZUSATZWOERTER) {
     assert.match(wort, /^[A-ZÄÖÜ]{5}$/);

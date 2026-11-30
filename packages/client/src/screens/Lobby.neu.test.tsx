@@ -151,13 +151,15 @@ describe('Spieleinstieg der Lobby-Spiele', () => {
     );
   });
 
-  it('ohne Spielarten steht eine große Karte, Quick-Play sucht mit der Vorgabe des Moduls', async () => {
+  it.each(['dreckbro', 'brobluff'])('%s hat ein einziges Spielbanner und Quick-Play mit den Modulvorgaben', async gameId => {
     liste.mockResolvedValue({ spielarten: [] });
-    await zeige('dreckbro');
+    await zeige(gameId);
+    expect(document.querySelectorAll('.spe-kopf')).toHaveLength(1);
+    expect(document.querySelector('.spa-art.is-banner')).toBeNull();
     expect(screen.queryByRole('group', { name: 'Spielart' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Quick-Play/ }));
     await act(async () => {});
-    expect(sucheStarten).toHaveBeenCalledWith('dreckbro', undefined);
+    expect(sucheStarten).toHaveBeenCalledWith(gameId, undefined);
   });
 
   // Seit dem 28.11.2026 abends: Das Codefeld stand als eigener Abschnitt über

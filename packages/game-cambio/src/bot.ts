@@ -252,27 +252,13 @@ function aktion(view: PlayerView, seat: number, k: Rechnung): RoundAction | null
     }
 
     const gesehen = view.hands[view.lookedAt.seat]?.[view.lookedAt.index]?.card ?? null;
-    const teuerster = eigeneBekannte(view)[0];
-    if (gesehen && teuerster && teuerster.wert - wert(gesehen, view) >= 2) {
-      const a = waehle(
-        view,
-        (x) => x.type === 'resolveAction' && istSlot(x.targets[0]!, seat, teuerster.index),
-      );
-      if (a) return a;
+    const index = view.lookedAt.index;
+    const eigene = view.hands[seat]?.[index]?.card;
+    const kosten = eigene ? wert(eigene, view) : k.unbekannt;
+    if (gesehen && kosten - wert(gesehen, view) >= 2) {
+      const tausch = waehle(view, x => x.type === 'resolveAction' && istSlot(x.targets[0]!, seat, index));
+      if (tausch) return tausch;
     }
-
-    // Unbekannter eigener Platz gegen eine gesehene sehr gute Karte.
-    if (gesehen && wert(gesehen, view) < k.unbekannt - 1) {
-      const frei = eigeneUnbekannte(view)[0];
-      if (frei !== undefined) {
-        const a = waehle(
-          view,
-          (x) => x.type === 'resolveAction' && istSlot(x.targets[0]!, seat, frei),
-        );
-        if (a) return a;
-      }
-    }
-
     return waehle(view, (x) => x.type === 'skipAction') ?? view.legal[0]!;
   }
 

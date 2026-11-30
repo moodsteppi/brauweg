@@ -397,6 +397,8 @@ export interface CambioTarget {
 }
 
 export interface CambioRoundView {
+  readonly inspection?: 'opening' | 'peek';
+  drawnEffect?: 'peekOwn' | 'peekOther' | 'blindSwap' | 'lookAndSwap' | null;
   seat: number | null;
   /** 'turn' | 'decide' | 'action' | 'finished' */
   phase: string;

@@ -22,10 +22,10 @@ const HAENDE = {
 test('man sieht nur die eigenen Karten, die man kennt', () => {
   const v = viewFor(withHands(runde(), HAENDE), 1);
 
-  // Startblick: Plaetze 0 und 3.
+  // Startblick: Plaetze 0 und 1.
   assert.notEqual(v.hands[1]![0]!.card, null);
-  assert.notEqual(v.hands[1]![3]!.card, null);
-  assert.equal(v.hands[1]![1]!.card, null, 'die eigene Mitte bleibt verdeckt');
+  assert.notEqual(v.hands[1]![1]!.card, null);
+  assert.equal(v.hands[1]![3]!.card, null, 'der vierte Platz bleibt verdeckt');
   assert.equal(v.hands[1]![2]!.card, null);
 });
 
@@ -50,12 +50,12 @@ test('was ein anderer gesehen hat, steht nicht in meiner Sicht', () => {
   const nach = run(st, [
     { type: 'drawStock', seat: 1 },
     { type: 'discardDrawn', seat: 1 },
-    { type: 'resolveAction', seat: 1, targets: [{ seat: 2, index: 1 }] },
+    { type: 'resolveAction', seat: 1, targets: [{ seat: 2, index: 3 }] },
   ]);
 
-  assert.notEqual(viewFor(nach, 1).hands[2]![1]!.card, null, 'Sitz 1 sieht sie');
-  assert.equal(viewFor(nach, 3).hands[2]![1]!.card, null, 'Sitz 3 nicht');
-  assert.equal(viewFor(nach, 2).hands[2]![1]!.card, null, 'auch der Besitzer nicht');
+  assert.notEqual(viewFor(nach, 1).hands[2]![3]!.card, null, 'Sitz 1 sieht sie');
+  assert.equal(viewFor(nach, 3).hands[2]![3]!.card, null, 'Sitz 3 nicht');
+  assert.equal(viewFor(nach, 2).hands[2]![3]!.card, null, 'auch der Besitzer nicht');
 });
 
 test('die gezogene Karte sieht nur, wer sie gezogen hat', () => {

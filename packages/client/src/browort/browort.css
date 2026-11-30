@@ -383,3 +383,56 @@
 .bw-profil .hb-sp-werte {
   flex: 1;
 }
+
+/* Das Tageswort liegt als Setzkasten auf dem Schreibtisch der Wortstube. */
+.hb-voll.bw.bw-tageswort {
+  --bw-gruen: #246a49;
+  --bw-gelb: #e8b54c;
+  --bw-grau: #485452;
+  background: radial-gradient(ellipse at 50% 38%, #304d3e, #142723 74%);
+  overflow-y: auto;
+}
+.bw.bw-tageswort .hb-voll-kopf {
+  background: linear-gradient(90deg, #18231cf5, #16211bd9 63%, #15221bdd), url('/hub/browort-hero.webp') center 46% / cover;
+  border-bottom: 2px solid #997740;
+}
+.bw-tageswort .hb-voll-titel {
+  padding-left: clamp(44px, 12vw, 64px);
+  background: url('/hub/start-einstiege/browort.webp') left center / auto 98% no-repeat;
+}
+.bw-tageswort .bw-mitte {
+  flex: 1 0 auto;
+  padding: 12px 6px;
+}
+.bw-tageswort .bw-raster {
+  padding: clamp(10px, 2.8vw, 18px);
+  border: 6px solid transparent;
+  border-image: url('/hub/rahmen/holz-gold.webp') 13% / 13px stretch;
+  background: #27271d;
+  box-shadow: 0 8px 16px #09151288;
+}
+.bw-tageswort .bw-zeile {
+  grid-template-columns: repeat(5, min(14.1vw, 6.8dvh, 58px));
+}
+.bw-tageswort .bw-feld {
+  border-radius: 4px;
+  border: 1px solid #7e7152;
+  box-shadow: inset 0 -3px 0 #271a1026;
+}
+.bw-tageswort .bw-feld:not(.is-g):not(.is-v):not(.is-x) {
+  background: linear-gradient(145deg, #e9dfbc, #c7b68f);
+  color: #26342a;
+}
+.bw-tageswort .bw-feld.is-g, .bw-tageswort .bw-feld.is-x { color: #fff; }
+.bw-tageswort .bw-tastatur {
+  background: #18251f;
+  border-top: 1px solid #826e4b;
+}
+.bw-tageswort .bw-tastenreihe .bw-taste {
+  height: clamp(40px, 6dvh, 52px);
+  box-shadow: inset 0 -3px 0 #080d082f;
+}
+.bw-tageswort .bw-taste:not(.is-g):not(.is-v):not(.is-x) {
+  color: #fcf1d5;
+  background: #42574b;
+}

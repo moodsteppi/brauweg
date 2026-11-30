@@ -422,3 +422,15 @@
   border-radius: 999px;
   background: rgba(6, 14, 18, 0.72);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-stapel { --flug-x: 0px; --flug-y: -16cqw; }
+  .tv-stapel[data-von="left"] { --flug-x: -24cqw; --flug-y: -5cqw; }
+  .tv-stapel[data-von="right"] { --flug-x: 24cqw; --flug-y: -5cqw; }
+  .tv-stapel[data-von="bottom"] { --flug-y: 18cqw; }
+  .tv-stapel > span { animation: tv-ablage .42s cubic-bezier(.2,.75,.25,1) backwards; }
+  @keyframes tv-ablage {
+    from { translate: var(--flug-x) var(--flug-y); opacity: 0; scale: .78; }
+    to { translate: 0 0; opacity: 1; scale: 1; }
+  }
+}

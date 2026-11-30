@@ -224,7 +224,8 @@ export function CambioTable({
           <strong>
             {tf('cambio.runde', { nr: view.view.roundIndex + 1, von: view.view.totalRounds })}
           </strong>
-          <span className="muted">{phasenText(round, meinSitz)}</span>
+          <span className="muted" role="status">{phasenText(round, meinSitz)}</span>
+          {round.inspection && <TurnClock deadline={view.interludeDeadline ?? null} />}
         </div>
         <span className="doko-icon is-leer" aria-hidden="true" />
       </header>
@@ -244,7 +245,7 @@ export function CambioTable({
                   haltung={h.haltung}
                   anlass={h.anlass}
                   zustand={{
-                    aktiv: round.turn === seat && round.phase !== 'finished',
+                    aktiv: !round.inspection && round.turn === seat && round.phase !== 'finished',
                     partei: round.caller === seat ? 'cambio' : null,
                     weg: view.leftSeats.includes(seat),
                     sieger: ktSignale.get(seat)?.sieger ?? false,
@@ -300,7 +301,9 @@ export function CambioTable({
         {/* Die gezogene Karte liegt gross vor einem und will eingesetzt werden. */}
         {round.drawn && (
           <div className="cambio-gezogen">
-            <span className="cambio-gezogen-hinweis">{t('cambio.gezogen')}</span>
+            <span className="cambio-gezogen-hinweis">
+              {round.drawnEffect ? <AktionsSiegel art={round.drawnEffect} /> : t('cambio.gezogen')}
+            </span>
             <CardFront card={round.drawn} deck={deck} />
           </div>
         )}
@@ -454,6 +457,23 @@ function zieleVon(action: Action): CambioTarget[] {
   return (action.targets as CambioTarget[] | undefined) ?? [];
 }
 
+function AktionsSiegel({ art }: { art: NonNullable<CambioRoundView['drawnEffect']> }) {
+  const pfad = {
+    peekOwn: 'M2 12Q12 1 22 12Q12 23 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+    peekOther: 'm3 14 12-9 4 6-13 7zM15 5l2-2 5 8-3 1M10 16l-3 5m5-6 4 6',
+    blindSwap: 'M3 8h17l-4-4m4 12H3l4 4M20 8l-4 4M3 16l4-4',
+    lookAndSwap: 'm12 2 8 9-8 11-8-11zM12 3v17M5 11h14',
+  };
+  return (
+    <span className="cambio-siegel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <path d={pfad[art]} strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      {t(`cambio.siegel.${art}`)}
+    </span>
+  );
+}
+
 /**
  * Einen Platz antippen.
  *
@@ -532,6 +552,8 @@ function punkteText(scores: Record<number, number>, seat: number): string {
 
 /** Was gerade zu tun ist, in einem Satz. */
 function phasenText(round: CambioRoundView, meinSitz: number | null): string {
+  if (round.inspection === 'opening') return t(round.seat === null ? 'cambio.merken.warten' : 'cambio.merken.start');
+  if (round.inspection === 'peek') return t('cambio.merken.blick');
   if (round.phase === 'finished') return t('cambio.phase.aufgedeckt');
   if (!round.isMyTurn) {
     return t(round.turn === meinSitz ? 'cambio.phase.duAmZug' : 'cambio.phase.andereAmZug');
@@ -626,7 +648,7 @@ function SitzPlatz({
   onTarget: (index: number) => void;
   emote: string | null;
 }): React.JSX.Element {
-  const dran = round.turn === seat && round.phase !== 'finished';
+  const dran = !round.inspection && round.turn === seat && round.phase !== 'finished';
   const fertig = round.caller !== null && round.afterCall.includes(seat);
 
   if (neu) {

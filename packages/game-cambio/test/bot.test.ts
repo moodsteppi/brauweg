@@ -44,7 +44,7 @@ test('der Bot tauscht eine gezogene gute Karte gegen eine bekannte schlechte', (
   const st = withStock(
     withHands(runde(), {
       0: [c('C2'), c('C3'), c('C4'), c('C5')],
-      // Platz 0 und 3 kennt er (Startblick): Pik-Koenig = 13, sehr teuer.
+      // Platz 0 und 1 kennt er (Startblick): Pik-Koenig = 13, sehr teuer.
       1: [c('S13'), c('S8'), c('S7'), c('S6')],
       2: [c('H2'), c('H3'), c('H4'), c('H5')],
       3: [c('D2'), c('D3'), c('D4'), c('D5')],
@@ -63,7 +63,7 @@ test('der Bot wirft eine gezogene schlechte Karte ab', () => {
   const st = withStock(
     withHands(runde(), {
       0: [c('C2'), c('C3'), c('C4'), c('C5')],
-      // Bekannt sind Platz 0 und 3: beide billig.
+      // Bekannt sind Platz 0 und 1: beide billig.
       1: [c('S1'), c('S8'), c('S7'), c('S2')],
       2: [c('H2'), c('H3'), c('H4'), c('H5')],
       3: [c('D2'), c('D3'), c('D4'), c('D5')],

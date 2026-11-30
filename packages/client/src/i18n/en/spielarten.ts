@@ -14,6 +14,8 @@ export default {
   'einstieg.unterOhne': '{spanne} players',
   'einstieg.gesperrt': 'Unlock in the market',
   'einstieg.kostet': 'Costs {n} BroJetons',
+  'einstieg.kurz.brobluff': 'Lay cards face down and claim they match the table symbol. Call a bluff if you doubt the last player.',
+  'einstieg.kurz.dreckbro': 'Get all three penguins muddy and protect them from the other players.',
   'einstieg.text.ohneSpielart': 'Tap Quick Play: we find you players, bots fill the empty seats.',
   'einstieg.freunde.titel': 'Play with friends',
   'einstieg.freunde.unter': '{spiel} · {spielart}',

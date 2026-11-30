@@ -728,6 +728,8 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
    * Parameter einfach — deshalb ist er optional und die bisherigen Module
    * bleiben unveraendert gueltig.
    */
+  /** Previously observed cards a memory-game bot may remember between turns. */
+  botViewFor?(state: TParty, seat: number): TView;
   botAction(view: TView, level?: BotLevel): TAction;
 
   // -- Persistenz -----------------------------------------------------------

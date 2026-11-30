@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cambio } from '../src/adapter.js';
 import { DEFAULT_RULESET, makeRuleSet } from '../src/ruleset.js';
 
-function partie(seats = 4, rounds = 4) {
+function neuePartie(seats = 4, rounds = 4) {
   return cambio.createParty({
     config: makeRuleSet({ tableSize: seats, rounds }),
     seats,
@@ -12,6 +12,44 @@ function partie(seats = 4, rounds = 4) {
     seed: 4711,
   });
 }
+
+function partie(seats = 4, rounds = 4) {
+  return cambio.advanceInterlude!(neuePartie(seats, rounds));
+}
+
+test('Die ersten zwei eigenen Karten sind für genau eine gemeinsame Merkphase sichtbar', () => {
+  const start = neuePartie();
+  assert.equal(cambio.interludeMs!(start), 15_000);
+  assert.equal(cambio.currentActor(start), null);
+  for (const seat of start.seats) {
+    const view = cambio.viewFor(start, seat).round!;
+    assert.deepEqual(view.hands[seat]!.map(s => !!s.card), [true, true, false, false]);
+    assert.ok(start.seats.filter(s => s !== seat).every(s => view.hands[s]!.every(c => !c.card)));
+    assert.deepEqual(view.legal, []);
+    assert.throws(() => cambio.act(start, seat, { type: 'drawStock', seat }));
+  }
+  const live = cambio.advanceInterlude!(start);
+  const restored = cambio.deserialize(cambio.serialize(live));
+  for (const seat of start.seats) {
+    assert.ok(Object.values(cambio.viewFor(restored, seat).round!.hands).flat().every(slot => !slot.card));
+    assert.equal(cambio.botViewFor!(live, seat).round!.hands[seat]!.filter(s => s.card).length, 2);
+  }
+});
+
+test('Eine Spähkarte zeigt genau einen Platz für drei Sekunden nur dem Spieler', () => {
+  const p = partie();
+  const seat = cambio.currentActor(p)!;
+  const target = { seat: (seat + 1) % 4, index: 3 };
+  const state = { ...p, current: { ...p.current!, phase: 'action' as const, pendingAction: 'peekOther' as const } };
+  const peek = cambio.act(state, seat, { type: 'resolveAction', seat, targets: [target] });
+  assert.equal(cambio.interludeMs!(peek), 3000);
+  for (const viewer of p.seats) {
+    const hands = cambio.viewFor(peek, viewer).round!.hands;
+    assert.equal(Object.values(hands).flat().filter(s => s.card).length, viewer === seat ? 1 : 0);
+    assert.equal(!!hands[target.seat]![3]!.card, viewer === seat);
+  }
+  assert.equal(cambio.viewFor(cambio.advanceInterlude!(peek), seat).round!.hands[target.seat]![3]!.card, null);
+});
 
 test('das Modul meldet sich als spielbar mit zwei bis sechs Sitzen', () => {
   assert.equal(cambio.meta.id, 'cambio');
@@ -105,7 +143,7 @@ test('eine Partie laeuft ueber das Modul komplett durch', () => {
     }
     const seat = cambio.currentActor(p);
     assert.notEqual(seat, null, 'es ist immer jemand am Zug, solange es laeuft');
-    const action = cambio.botAction(cambio.viewFor(p, seat!));
+    const action = cambio.botAction(cambio.botViewFor!(p, seat!));
     p = cambio.act(p, seat!, action);
     if (++schritte > 20000) throw new Error('Partie laeuft nicht zu Ende');
   }
@@ -122,9 +160,10 @@ test('nach einer Runde laeuft eine Schaupause mit offenen Haenden', () => {
   // und das Aufdecken ist bei diesem Spiel der ganze Zahltag.
   let p = partie(4, 8);
   let schritte = 0;
-  while (cambio.interludeMs!(p) === null) {
+  while (!p.pause) {
+    if (p.inspection) { p = cambio.advanceInterlude!(p); continue; }
     const seat = cambio.currentActor(p)!;
-    p = cambio.act(p, seat, cambio.botAction(cambio.viewFor(p, seat)));
+    p = cambio.act(p, seat, cambio.botAction(cambio.botViewFor!(p, seat)));
     if (++schritte > 5000) throw new Error('Keine Runde endete');
   }
 
@@ -144,8 +183,7 @@ test('nach einer Runde laeuft eine Schaupause mit offenen Haenden', () => {
   assert.equal(v.history.length, 1, 'die Runde steht schon in der Punktetafel');
 
   const weiter = cambio.advanceInterlude!(p);
-  assert.equal(cambio.interludeMs!(weiter), null, 'die Pause ist vorbei');
-  assert.notEqual(cambio.currentActor(weiter), null, 'die naechste Runde laeuft');
+  assert.equal(cambio.interludeMs!(weiter), 15_000, 'jede neue Runde beginnt mit der Merkzeit');
 });
 
 test('die Pause der letzten Runde beendet die Partie erst danach', () => {
@@ -160,7 +198,7 @@ test('die Pause der letzten Runde beendet die Partie erst danach', () => {
       continue;
     }
     const seat = cambio.currentActor(p)!;
-    p = cambio.act(p, seat, cambio.botAction(cambio.viewFor(p, seat)));
+    p = cambio.act(p, seat, cambio.botAction(cambio.botViewFor!(p, seat)));
     if (++schritte > 20000) throw new Error('Partie laeuft nicht zu Ende');
   }
   assert.equal(cambio.viewFor(p, 0).history.length, 4);

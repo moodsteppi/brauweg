@@ -14,6 +14,7 @@ import { type Seed, dealSeed } from './deal.js';
 import {
   type RoundAction,
   type RoundState,
+  type Slot,
   apply as applyRound,
   createRound,
 } from './round.js';
@@ -34,6 +35,7 @@ export interface RoundSummary {
 }
 
 export interface PartyState {
+  readonly inspection?: { kind: 'opening' } | { kind: 'peek'; seat: number; target: Slot } | null;
   readonly rs: RuleSet;
   readonly seats: readonly number[];
   readonly seed: number;

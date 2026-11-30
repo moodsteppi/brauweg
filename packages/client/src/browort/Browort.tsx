@@ -100,7 +100,7 @@ export function BrowortBild({
   const hoechste = Math.max(1, ...(statistik?.verteilung ?? [1]));
 
   return (
-    <div className="hb-voll bw" role="dialog" aria-modal="true" aria-label="Browort">
+    <div className="hb-voll bw bw-tageswort" role="dialog" aria-modal="true" aria-label="Browort">
       <header className="hb-voll-kopf">
         <Schliessen onClick={onClose} />
         <div className="hb-voll-titel">

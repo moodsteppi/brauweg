@@ -1082,7 +1082,7 @@ export class PartyRuntime {
       // Der Bot bekommt ausschliesslich die gefilterte Sicht und kann deshalb
       // bauartbedingt nicht schummeln.
       const action = party.module.botAction(
-        party.module.viewFor(party.state, seat),
+        party.module.botViewFor?.(party.state, seat) ?? party.module.viewFor(party.state, seat),
         // Ein Admin wird von der staerksten Stufe vertreten (admin.ts).
         party.vertreten.has(seat) ? 'genie' : party.botLevel,
       );

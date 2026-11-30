@@ -16,6 +16,7 @@ export type KartenArt =
   | 'schneeball'
   | 'eisregen'
   | 'iglu'
+  | 'iglutuer'
   | 'tauwetter'
   | 'robbenklau';
 
@@ -28,6 +29,7 @@ export interface Pinguin {
   /** 0 blitzblank, 1 fleckig, 2 DreckBro. */
   dreck: number;
   iglu: boolean;
+  tuer?: boolean;
 }
 
 export interface Ziel {

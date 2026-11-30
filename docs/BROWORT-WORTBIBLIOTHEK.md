@@ -1,6 +1,6 @@
-# Browort: 3.000 erlaubte Ratewörter
+# Browort: 4.000 erlaubte Ratewörter
 
-Die bisherigen 1.710 Wörter bleiben erhalten. 1.290 zusätzliche Wörter stehen in `packages/server/src/browort/woerter-zusatz.ts`. Tageslösungen und ihre Reihenfolge bleiben unverändert; laufende Tagesrätsel ändern sich dadurch nicht. Auch Clanwort verwendet dieselbe Ratebibliothek.
+Die bisherigen 1.710 Wörter bleiben erhalten. 2.290 zusätzliche Wörter stehen in `packages/server/src/browort/woerter-zusatz.ts`. Tageslösungen und ihre Reihenfolge bleiben unverändert; laufende Tagesrätsel ändern sich dadurch nicht. Auch Clanwort verwendet dieselbe Ratebibliothek.
 
 ## Herkunft
 
@@ -17,4 +17,4 @@ Lizenz laut Quellprojekt: CC0 1.0 Universal, beigefügt unter `docs/lizenzen/spi
 - Als veraltet, regional, abwertend, Namen oder Abkürzungen gekennzeichnete Kandidaten ausgefiltert; auffällige Namen, vulgäre Begriffe und problematische Schreibvarianten zusätzlich ausgeschlossen.
 - Die Auswahl ist fest eingebaut, alphabetisch sortiert und wird nicht während des Spiels aus dem Internet geladen. Beugungsformen sind als Rateversuch zulässig.
 
-Die Tests sichern exakt 3.000 unterschiedliche erlaubte Wörter, das Zeichenformat und die Annahme eines neu ergänzten Wortes im echten Spielablauf ab.
+Die Tests sichern exakt 4.000 unterschiedliche erlaubte Wörter, das Zeichenformat und die Annahme eines neu ergänzten Wortes im echten Spielablauf ab.
