@@ -11,7 +11,7 @@ import { TISCH_BUDGET, jetztMs } from '@brauweg/game-api';
 import { botAction, heuristikAktion } from '../src/bot.js';
 import { DEFAULT_RULESET, makeRuleSet } from '../src/ruleset.js';
 import { type RoundState, apply, createRound } from '../src/round.js';
-import { suchAnsage } from '../src/suchbot.js';
+import { suchAnsage, suchKarte } from '../src/suchbot.js';
 import { viewFor } from '../src/view.js';
 
 const SITZE = [0, 1, 2, 3];
@@ -46,4 +46,25 @@ test('Such-Bot: Runden mit Summen-Sperre laufen regelkonform durch', () => {
     }
     assert.equal(st.phase, 'finished');
   }
+});
+
+test('Such-Karte: erlaubt und reproduzierbar, mitten in der Runde', () => {
+  let st: RoundState = createRound(DEFAULT_RULESET, SITZE, 1, 9, 'karte-mitte');
+  // Bis in den dritten Stich mit der Faustregel.
+  for (let i = 0; i < 200 && !(st.phase === 'playing' && (st.stiche ?? []).length >= 2); i++) {
+    st = apply(st, heuristikAktion(viewFor(st, st.turn))!);
+  }
+  const view = viewFor(st, st.turn);
+  assert.equal(view.alleStiche.length, 2);
+  const budget = { zeitMs: Infinity, maxWelten: 10, minWelten: 10 };
+  const a = suchKarte(view, heuristikAktion, null, budget);
+  assert.ok(a && view.legal.some((c) => c.id === a.id));
+  assert.equal(suchKarte(view, heuristikAktion, null, budget)!.id, a!.id);
+});
+
+test('Alter Spielstand ohne Stichliste: die Sicht bleibt heil', () => {
+  const st = createRound(DEFAULT_RULESET, SITZE, 0, 5, 'alt');
+  const { stiche: _weg, ...alt } = st;
+  const view = viewFor(alt as RoundState, alt.turn);
+  assert.deepEqual(view.alleStiche, []);
 });

@@ -71,6 +71,16 @@ export const SUCH_PARAMETER = {
   soloTiefe: 1,
   /** Solo ueber die Simulation waehlen (sonst Faustregel). */
   soloSuche: true,
+  /**
+   * So viele Augen ist ein Sonderpunkt (Fuchs, Doppelkopf, Karlchen) dem
+   * Loeser wert. 0 schaltet die Sonderpunkte in der Rechnung ab.
+   *
+   * Vorgabe 0: Im A/B-Vergleich (30.11.2026, je ~140 Austeilungen, alle vier
+   * Plaetze Such-Bots) brachte 15 gegen 0 +0,13 ± 0,18 und 0 gegen 15
+   * +0,12 ± 0,18 Punkte je Runde — kein nachweisbarer Unterschied. Die
+   * Rechnung bleibt eingebaut; wer sie einschaltet, misst vorher neu.
+   */
+  sonderGewicht: 0,
 };
 
 const FARBE: Record<string, number> = { C: 0, S: 1, H: 2, D: 3 };
@@ -195,7 +205,13 @@ interface Lage {
   readonly reFest: readonly boolean[] | null;
   /** Spieler, die schon eine Kreuz-Dame gelegt haben. */
   readonly kreuzDameGelegt: readonly boolean[];
-  readonly vergangen: readonly { gewinner: number; augen: number }[];
+  readonly vergangen: readonly {
+    gewinner: number;
+    augen: number;
+    /** Karten (Deck-Ids) und Spieler (Index) in Legereihenfolge. */
+    karten: readonly number[];
+    spieler: readonly number[];
+  }[];
   readonly anspieler: number;
   readonly stich: readonly number[];
 }
@@ -319,6 +335,8 @@ function lageAus(view: PlayerView): Lage | null {
     vergangen: stiche.map((t) => ({
       gewinner: idx(t.winnerSeat),
       augen: t.played.reduce((s, p) => s + cardValue(p.card), 0),
+      karten: t.played.map((p) => p.card.id),
+      spieler: t.played.map((p) => idx(p.seat)),
     })),
     anspieler,
     stich: view.currentTrick.map((p) => p.card.id),
@@ -406,6 +424,13 @@ export function suchEntscheidung(
   };
   const locker = { ...aufgabe, pruefe: undefined };
 
+  // Sonderpunkte: als Zusatzwertung je Stich in den Loeser (Fuchs schuetzen
+  // und fangen, fette Stiche, Karlchen). Ein Sonderpunkt ist ein ganzer
+  // Spielpunkt; dem Loeser ist er `sonderGewicht` Augen wert.
+  const sonder = sonderWertung(view, tisch.deck);
+  tisch.loeser.stichExtra = sonder;
+  const sonderTeam = new Int8Array(4);
+
   const stichprobe = (rng: () => number): Float64Array | null => {
     const z = verteileKarten(aufgabe, rng) ?? verteileKarten(locker, rng);
     if (!z) return null;
@@ -428,7 +453,11 @@ export function suchEntscheidung(
     for (let i = 0; i < 4; i++) team[i] = reListe[i] === reListe[ich] ? 0 : 1;
 
     let vergangen = 0;
-    for (const v of lage.vergangen) if (team[v.gewinner] === 0) vergangen += v.augen;
+    for (let i = 0; i < 4; i++) sonderTeam[i] = team[i]!;
+    for (const v of lage.vergangen) {
+      if (team[v.gewinner] === 0) vergangen += v.augen;
+      if (sonder) vergangen += sonderFuerStich(sonder, v.karten, v.spieler, v.gewinner, sonderTeam, false);
+    }
 
     tisch.loeser.setzeWelt(haende, team, lage.anspieler, lage.stich);
     const werte = tisch.loeser.bewerte(ids, tiefe);
@@ -456,6 +485,7 @@ export function suchEntscheidung(
     view.ansagen?.length ?? 0,
   );
   const erg = pimcSuche(kandidaten.length, stichprobe, zufallAusKeim(keim), budget, vorzugIndex);
+  tisch.loeser.stichExtra = null;
   const karte = kandidaten[erg.besterIndex]!;
 
   let ansage: AbsageLevel | null = null;
@@ -590,6 +620,7 @@ export function suchSolo(
     const out = new Float64Array(kandidaten.length);
     kandidaten.forEach((_o, i) => {
       const loeser = tische[i]!.loeser;
+      loeser.stichExtra = null;
       loeser.setzeWelt(haende, team, 0, []);
       // Bestes Spiel auf beiden Seiten ab dem eigenen Anspiel: eine Suche
       // fuer die ganze Lage, nicht eine je Anspielkarte.
@@ -609,3 +640,56 @@ export function suchSolo(
 }
 
 const NOCH_NICHTS: Announcements = { re: false, kontra: false, reAbsage: 0, kontraAbsage: 0 };
+
+// ---------------------------------------------------------------------------
+// Sonderpunkte
+// ---------------------------------------------------------------------------
+
+type StichExtra = NonNullable<StichLoeser['stichExtra']>;
+
+/**
+ * Zusatzwertung fuer den Loeser — Spiegel von `collectSpecials` in
+ * scoring.ts, soweit es um einzelne Stiche geht: Fuchs gefangen, Doppelkopf
+ * (40 Augen und mehr), Karlchen und Charlie gefangen im letzten Stich.
+ * Herzdurchlauf bleibt aussen vor (selten, und nicht zu beeinflussen).
+ * Null, wenn am Tisch nichts davon zaehlt oder das Gewicht 0 ist.
+ */
+function sonderWertung(view: PlayerView, deck: readonly Card[]): StichExtra | null {
+  const sp = view.sonderpunkte;
+  const gewicht = SUCH_PARAMETER.sonderGewicht;
+  if (!sp || gewicht <= 0) return null;
+  if (view.gameType?.kind === 'solo' && !sp.imSolo) return null;
+  if (!sp.fuchs && !sp.doppelkopf && !sp.karlchen && !sp.charlie) return null;
+  const fuchsTrumpf = view.order.trumps.includes('DA');
+  const fuchs = deck.map((c) => sp.fuchs && fuchsTrumpf && c.suit === 'D' && c.rank === 'A');
+  const charlie = deck.map((c) => c.suit === 'C' && c.rank === 'J');
+  const wert = deck.map((c) => cardValue(c));
+  return (karten, basis, anspieler, gewinner, team, letzter) => {
+    const tw = team[gewinner]!;
+    let zahl = 0;
+    let augen = 0;
+    for (let i = 0; i < 4; i++) {
+      const c = karten[basis + i]!;
+      augen += wert[c]!;
+      const fremd = team[(anspieler + i) % 4] !== tw;
+      if (fuchs[c] && fremd) zahl++;
+      if (sp.charlie && letzter && charlie[c] && fremd) zahl++;
+    }
+    if (sp.doppelkopf && augen >= 40) zahl++;
+    if (sp.karlchen && letzter && charlie[karten[basis + ((gewinner - anspieler + 4) % 4)]!]) zahl++;
+    return (tw === 0 ? zahl : -zahl) * gewicht;
+  };
+}
+
+/** Dieselbe Wertung fuer einen schon gespielten Stich (Karten und Spieler). */
+function sonderFuerStich(
+  sonder: StichExtra,
+  karten: readonly number[],
+  spieler: readonly number[],
+  gewinner: number,
+  team: Int8Array,
+  letzter: boolean,
+): number {
+  const puffer = Int16Array.from(karten);
+  return sonder(puffer, 0, spieler[0]!, gewinner, team, letzter);
+}
