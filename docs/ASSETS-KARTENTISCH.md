@@ -64,3 +64,22 @@ Bildfolge); ein Tisch oder Karten in der Raummitte; Schachbrett statt Alpha
 2. `KtSpiel` und `REQUISITEN` in `Kartentisch.tsx` ergänzen, ggf. die
    Rand-Teilung in `kartentisch.css` (`.kt--<spiel> .kt-rand`).
 3. Im Tisch `ktNeu` wie in `screens/Table.tsx` einbauen.
+
+## DreckBro: kein Tisch, sondern die Schlammbucht
+
+DreckBro hat kein Kartentisch-Brett: `KtRaum spiel="dreckbro"` liefert nur die
+Bucht (Eis in der Mitte, Schlamm unten), alles andere liegt in
+`public/kartentisch/dreckbro/`:
+
+| Datei | Inhalt |
+| --- | --- |
+| `pinguin-0/1/2.webp` | Spielpinguin blitzblank / fleckig / ganz im Schlamm (300 px breit, Füße unten) |
+| `iglu.webp` | Eisbogen, liegt **hinter** dem Pinguin (davor deckte er Kopf und Brust) |
+| `karte-<art>.webp`, `karte-ruecken.webp` | sieben Kartenmotive und das Rückseiten-Emblem, freigestellt |
+| `scholle.webp`, `kiste.webp` | Eisscholle je Spieler, Fischkiste für den Stapel |
+
+Aussehen in `minispiele/dreckbro/bucht.css` (neuer Look) und `bilder.css`
+(Bilder, beide Looks). Damit ist auch die Bildbestellung
+`docs/ASSETS-DRECKBRO.md` (Nr. 1–11) erfüllt; das Banner kommt seit dem Ausbau
+aus `public/broremote/ausbau/dreckbro.webp`. Originale:
+`brauweg-art/kartentisch/dreckbro`.

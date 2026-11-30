@@ -1,5 +1,10 @@
 # Bildbestellung: DreckBro
 
+> **Geliefert am 30.11.2026** (Nr. 1–11, gemalt mit codex, freigestellt von
+> Magenta): `public/kartentisch/dreckbro/`, eingebaut in `Bilder.tsx`. Das Iglu
+> ist ein offener Eisbogen und liegt **hinter** dem Pinguin, nicht darüber —
+> davor hätte er Kopf und Brust verdeckt. Details: `docs/ASSETS-KARTENTISCH.md`.
+
 DreckBro (Pinguine einsauen, 2 bis 5 Spieler, seit dem 04.11.2026) läuft
 bisher mit **gezeichneten Platzhaltern**: Pinguin, Kartenmotive und das
 Hub-Banner sind SVG im Client (`packages/client/src/minispiele/dreckbro/Bilder.tsx`,

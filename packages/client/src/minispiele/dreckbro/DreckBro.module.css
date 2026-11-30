@@ -119,13 +119,12 @@
   cursor: default;
 }
 
-.pinguin svg {
+.pinguin > :global(.db-figur) {
   width: 100%;
   max-width: 3.4rem;
-  height: auto;
 }
 
-.pinguineGross .pinguin svg {
+.pinguineGross .pinguin > :global(.db-figur) {
   max-width: 6.2rem;
 }
 
@@ -197,8 +196,8 @@
   box-shadow: 3px 3px 0 #0e1a3d, 5px 5px 0 #f3f5ff55;
 }
 
-.ruecken svg {
-  width: 80%;
+.ruecken > :global(.db-motiv) {
+  width: 86%;
 }
 
 .stapel b {
@@ -359,9 +358,9 @@
   background: linear-gradient(180deg, #e7f3ff, #f8fcff);
 }
 
-.karteMotiv svg {
-  width: 80%;
-  height: 100%;
+.karteMotiv > :global(.db-motiv) {
+  max-width: 82%;
+  max-height: 100%;
 }
 
 .karteText {

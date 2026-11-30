@@ -37,7 +37,7 @@ export { kartentischNeu } from './wunsch';
 import type { Haltung } from './pinguine';
 
 /** Spiele mit eigener Stube. */
-export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer' | 'poker';
+export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer' | 'poker' | 'dreckbro';
 
 export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
   return (
@@ -73,6 +73,8 @@ const REQUISITEN: Record<KtSpiel, readonly { bild: string; ort: 'links' | 'recht
     { bild: 'jetons', ort: 'links' },
     { bild: 'limonade', ort: 'rechts' },
   ],
+  // DreckBro hat keinen Tisch: gespielt wird auf dem Eis der Bucht (KtRaum).
+  dreckbro: [],
 };
 
 export function KtTisch({
