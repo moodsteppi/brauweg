@@ -165,6 +165,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         fremdeVorschau={ziel}
         onWerfen={() => {}}
         onWurfEnde={ende}
+        onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { wurfRef.current = null; reserviert.current = null; setWurf(null); } }}
         onBack={p.zurLobby}
         schluss={partie.fertig && !wurf ? (
           <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">

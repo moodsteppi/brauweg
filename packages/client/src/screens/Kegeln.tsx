@@ -108,19 +108,24 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const neuVerbinden = useRef<(() => void) | null>(null);
   const [luecke, setLuecke] = useState(false);
   const lueckeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Neu verbinden läuft, bis eine volle Sicht (ab 0) kommt: nicht für jede weitere Lückenmeldung erneut. */
+  const wiederherstellen = useRef(false);
   useEffect(() => () => { if (lueckeTimer.current) clearTimeout(lueckeTimer.current); }, []);
   const beiSicht = useCallback((n: { view: Sicht }) => {
     const v = n.view, l = protokoll.current;
     if (v.abIndex > l.length) {
       // Loch im Protokoll: einmal neu verbinden; der Beitritt liefert immer die volle Sicht ab 0.
       setLuecke(true);
-      if (!lueckeTimer.current) lueckeTimer.current = setTimeout(() => { lueckeTimer.current = null; neuVerbinden.current?.(); }, 0);
+      if (!wiederherstellen.current) {
+        wiederherstellen.current = true;
+        lueckeTimer.current = setTimeout(() => { lueckeTimer.current = null; neuVerbinden.current?.(); }, 0);
+      }
       return;
     }
     // Eine volle Sicht ersetzt den Puffer (das Protokoll ist nur angehängt, also gleichwertig).
-    if (v.abIndex === 0) l.length = 0;
+    if (v.abIndex === 0) { l.length = 0; wiederherstellen.current = false; }
     for (let i = 0; i < v.protokoll.length; i++) l[v.abIndex + i] = v.protokoll[i]!;
-    setLuecke(false);
+    if (l.length === v.wurfNr && !wiederherstellen.current) setLuecke(false);
     auffrischen();
   }, [auffrischen]);
   const netz = useTable<Sicht>(tableId, 'kegeln', undefined, beiSicht);
@@ -149,25 +154,25 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Beim ersten Bild nichts nachspielen, was schon vorbei ist.
   useEffect(() => { if (sicht && gespielt < 0) setGespielt(sicht.wurfNr); }, [sicht, gespielt]);
 
-  // Den eigenen Wurf auflösen, sobald für seine Nummer ein Eintrag da ist.
+  // Ein Schritt für beides: den eigenen Wurf auflösen und sonst den nächsten Eintrag abspielen.
+  // Getrennt liefen zwei Effekte im selben Durchlauf, und der bestätigte eigene Wurf
+  // wurde ein zweites Mal abgespielt (codex-Befund, Durchgang 3).
   useEffect(() => {
+    if (!sicht || gespielt < 0) return;
     const ei = eigen.current;
-    if (!ei) return;
-    if (gespielt > ei.nr) { eigen.current = null; auffrischen(); return; }
-    const e = protokoll.current[ei.nr];
-    if (!e) return;
-    const meiner = e.anfrage === ei.anfrage;
-    if (meiner && wurf && aktiv.current?.id === ei.id && wurf.erzwungen == null) { setWurf({ ...wurf, erzwungen: e.gefallen }); return; }
-    if (!ei.fertig) return;
-    eigen.current = null;
-    // Meiner: schon gezeigt, Eintrag verbrauchen. Fremd: der Zeiger bleibt, der Eintrag wird nachgespielt.
-    if (meiner) setGespielt((g) => (g === ei.nr ? g + 1 : g));
-    else auffrischen();
-  });
-
-  // Nächsten Eintrag abspielen (fremde Würfe, Bots, Bot-Vertretung)
-  useEffect(() => {
-    if (!sicht || gespielt < 0 || wurf || eigen.current) return;
+    if (ei) {
+      if (gespielt > ei.nr) { eigen.current = null; auffrischen(); return; }
+      const e = protokoll.current[ei.nr];
+      if (!e) return;
+      const meiner = e.anfrage === ei.anfrage;
+      if (meiner && wurf && aktiv.current?.id === ei.id && wurf.erzwungen == null) { setWurf({ ...wurf, erzwungen: e.gefallen }); return; }
+      if (!ei.fertig) return;
+      eigen.current = null;
+      // Meiner: schon gezeigt, Eintrag verbrauchen (und in diesem Schritt nichts weiter starten).
+      if (meiner) { setGespielt((g) => (g === ei.nr ? g + 1 : g)); return; }
+      // Fremd (Bot-Vertretung): Der Zeiger bleibt, der Eintrag wird gleich unten abgespielt.
+    }
+    if (wurf || aktiv.current) return;
     const e = protokoll.current[gespielt];
     if (!e) return;
     const id = ++zaehler.current;
@@ -190,7 +195,8 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     && gespielt === sicht.wurfNr && protokoll.current.length === sicht.wurfNr;
 
   const werfen = useCallback((e: WurfEingabe) => {
-    if (!sicht || !bereitZuWerfen) return;
+    // Zusätzlich die Refs: Zwei Aufrufe vor dem nächsten Render dürfen nicht beide senden.
+    if (!sicht || !bereitZuWerfen || eigen.current || aktiv.current || protokoll.current.length !== sicht.wurfNr) return;
     const id = ++zaehler.current;
     const anfrage = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     eigen.current = { id, nr: sicht.wurfNr, anfrage, fertig: false };
@@ -269,6 +275,7 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
         wurf={wurf}
         onWerfen={werfen}
         onWurfEnde={ende}
+        ergebnisVomServer
         onBack={verlassen}
         schluss={
           <>

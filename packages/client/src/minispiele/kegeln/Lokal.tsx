@@ -144,6 +144,7 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
       wurf={wurf}
       onWerfen={(e) => { if (dran !== null) starte(dran, e); }}
       onWurfEnde={ende}
+      onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { wurfRef.current = null; setWurf(null); } }}
       onBack={onBack}
       schluss={
         <>

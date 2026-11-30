@@ -80,8 +80,9 @@ Das Protokoll ist append-only (`viewCursor`) und wird im Client **je
 Nachricht** im `beiSicht`-Rückruf zusammengesetzt, nicht beim Zeichnen.
 Kommen sonst zwei Nachrichten zwischen zwei Renderläufen, fehlt ein Wurf.
 Eine Lücke löst einmal ein Neuverbinden aus (der Beitritt liefert die volle
-Sicht ab 0). Der Zeiger `gespielt` rückt nur über `ende` vor, genau einmal je
-Eintrag. Geworfen werden darf nur, wenn Zeiger, Puffer und Sicht übereinstimmen.
+Sicht ab 0). Der Zeiger `gespielt` rückt genau einmal je Eintrag vor: für fremde Würfe in
+`ende`, für den eigenen bei seiner Bestätigung (Anfrage-ID). Auflösen und
+Nachspielen laufen in einem Effekt, sonst lief der eigene Wurf doppelt. Geworfen werden darf nur, wenn Zeiger, Puffer und Sicht übereinstimmen.
 Der eigene Wurf wird sofort gezeigt. Kommt für seine Nummer ein fremder Eintrag
 (Bot-Vertretung), wird der nachgespielt. Kommt 4 s nach dem Ende keiner
 (abgelehnt), darf man neu werfen. Während nachgespielt wird, zeigt der Kopf
@@ -136,7 +137,9 @@ Geht der Werfer während der Animation, verfällt sein Wurf. Der Stand liegt im
 `sessionStorage` des Fernsehers (mit Sitzordnung) und übersteht ein Neuladen;
 ein angenommener, noch nicht gewerteter Wurf geht dabei verloren und wird
 neu geworfen. Fällt die 3D-Bühne aus, geht es ohne Bild weiter (Ergebnis aus
-der Physik bzw. vom Server); ohne Physik wird nichts erfunden, sondern ein Fehler gezeigt. Die Länge (5/10) wählt der Gastgeber in den Rundeneinstellungen.
+der Physik bzw. vom Server). Ohne Physik wird nichts erfunden: Online endet die
+Anzeige und der Server wertet, lokal und am Fernseher wird der Wurf abgebrochen
+und ein Fehler gezeigt. Die Länge (5/10) wählt der Gastgeber in den Rundeneinstellungen.
 Sie bleibt auf dem Gastgeber und steht nicht im Raumkern. „Solo Play“ öffnet
 das Spiel an einem Gerät.
 

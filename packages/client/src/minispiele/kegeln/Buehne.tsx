@@ -205,8 +205,10 @@ function Szene(p: BuehneProps): React.JSX.Element {
     if (!physikBereit) return;
     lauf.current?.wurf?.verwerfen();
     const ank = ankunftsZeit(w.eingabe);
+    let neuerWurf: Wurf;
+    try { neuerWurf = new Wurf(w.eingabe, w.vorher); } catch { props.current.onPanne?.('Physikfehler'); return; }
     lauf.current = {
-      wurf: new Wurf(w.eingabe, w.vorher), roh: w, plan: { start: ANLAUF, ankunft: ank }, t0: uhr.current, ende: null,
+      wurf: neuerWurf, roh: w, plan: { start: ANLAUF, ankunft: ank }, t0: uhr.current, ende: null,
       gefallen: null, rinne: -1, getroffen: Array(10).fill(false), angesagt: false, gemeldet: false, letztePhase: null, schluss: null,
     };
   }, [p.wurf, physikBereit]);
@@ -233,7 +235,12 @@ function Szene(p: BuehneProps): React.JSX.Element {
     // --- Physik voraus rechnen (Zeitbudget je Bild, damit das Handy nicht stockt)
     if (L?.wurf && !L.wurf.fertig) {
       const start = performance.now();
-      while (!L.wurf.fertig && performance.now() - start < 5) L.wurf.rechne(12);
+      try {
+        while (!L.wurf.fertig && performance.now() - start < 5) L.wurf.rechne(12);
+      } catch {
+        // Physik gescheitert: melden, die Ansicht beendet den Wurf ohne Bild.
+        L.wurf.verwerfen(); lauf.current = null; pr.onPanne?.('Physikfehler'); return;
+      }
       if (L.wurf.fertig) {
         const a = L.wurf.aufnahme();
         L.ende = (a.anzahl - 1) * BILD_DAUER;

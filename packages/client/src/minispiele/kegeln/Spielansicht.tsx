@@ -30,11 +30,15 @@ export interface Lage {
 
 export { FARBEN } from './farben';
 
-export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZusatz, schluss, ansicht = 'handy', fremdeVorschau = null }: {
+export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, ergebnisVomServer = false, onBack, kopfZusatz, schluss, ansicht = 'handy', fremdeVorschau = null }: {
   lage: Lage;
   wurf: BuehnenWurf | null;
   onWerfen: (e: WurfEingabe) => void;
   onWurfEnde: (id: number, gefallen: number) => void;
+  /** Wurf ohne Ergebnis abbrechen (Physik fehlt): Die Partie bleibt, wie sie war. */
+  onWurfAbbruch?: (id: number) => void;
+  /** Online: Das Ergebnis kommt vom Server; die Ansicht muss den Wurf nur beenden. */
+  ergebnisVomServer?: boolean;
   onBack: () => void;
   kopfZusatz?: React.ReactNode;
   /** Ergebnisblatt am Ende (über der Halle). */
@@ -69,11 +73,18 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
     if (!panne || !wurf) return;
     let gef = wurf.erzwungen ?? null;
     if (gef == null && physikGeladen()) { try { gef = wurfRechnen(wurf.eingabe, wurf.vorher, false).gefallen; } catch { gef = null; } }
-    if (gef == null) { setOhnePhysik(true); return; }
+    if (gef == null) {
+      setOhnePhysik(true);
+      // Online zählt ohnehin der Server: Die Anzeige ist zu Ende, das Protokoll führt weiter.
+      // Lokal und am Fernseher wird nichts erfunden, der Wurf wird abgebrochen.
+      const t = setTimeout(() => (ergebnisVomServer ? onWurfEnde(wurf.id, 0) : onWurfAbbruch?.(wurf.id)), 700);
+      return () => clearTimeout(t);
+    }
+    setOhnePhysik(false);
     const g = gef;
     const t = setTimeout(() => onWurfEnde(wurf.id, g & wurf.vorher), 700);
     return () => clearTimeout(t);
-  }, [panne, wurf, onWurfEnde]);
+  }, [panne, wurf, onWurfEnde, onWurfAbbruch, ergebnisVomServer]);
   useEffect(() => {
     if (!ansage) return;
     const t = setTimeout(() => setAnsage(null), ansage.art === 'strike' ? 2300 : 1700);
