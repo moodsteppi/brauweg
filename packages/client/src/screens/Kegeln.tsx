@@ -177,6 +177,7 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     if (!e) return;
     const id = ++zaehler.current;
     aktiv.current = { id, nr: gespielt, eigen: false };
+    if (import.meta.env.DEV) console.debug('kegeln:abspielen', gespielt, e.sitz, e.anfrage ?? (e.bot ? 'bot' : '-'));
     setWurf({ id, eingabe: e.eingabe, vorher: e.vorher, erzwungen: e.gefallen, ballFarbe: FARBEN[e.sitz % FARBEN.length]!, ersterWurf: e.frisch ?? e.vorher === 0x3ff });
   });
 
@@ -200,6 +201,7 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     const id = ++zaehler.current;
     const anfrage = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     eigen.current = { id, nr: sicht.wurfNr, anfrage, fertig: false };
+    if (import.meta.env.DEV) console.debug('kegeln:eigener-wurf', sicht.wurfNr, anfrage);
     aktiv.current = { id, nr: sicht.wurfNr, eigen: true };
     netz.send({ art: 'wurf', eingabe: e, nr: sicht.wurfNr + 1, anfrage });
     setWurf({ id, eingabe: e, vorher: sicht.stehend, erzwungen: null, ballFarbe: FARBEN[(sicht.meinSitz ?? 0) % FARBEN.length]!, ersterWurf: sicht.frisch ?? sicht.stehend === 0x3ff });
