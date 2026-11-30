@@ -543,3 +543,19 @@
 @media (orientation: landscape) {
   .db-brett .db-hand .db-karte-text { font-size: 9.5px; }
 }
+
+/* Handy quer (Abschlussdurchgang): Die Karten sind nur ~110 Punkt hoch — dort
+   zaehlt das Motiv, der Regeltext stand abgeschnitten darunter. Die Etiketten
+   der eigenen Pinguine sind kleiner, sonst stiessen sie aneinander. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .db-brett .db-hand .db-karte-text { display: none; }
+  .db-brett .db-hand .db-karte { aspect-ratio: 5 / 6; }
+  .db-brett .db-karte-name { font-size: 11px; }
+  .db-scholle.is-gross .db-stufe { font-size: 8px; padding: 0 0.25rem; }
+  .db-hinweis { font-size: 12px; }
+}
+/* codex (Abschluss): Stufen-Etiketten quer etwas groesser. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .db-scholle:not(.is-gross) .db-stufe { font-size: 8.5px; }
+  .db-scholle.is-gross .db-stufe { font-size: 9px; }
+}

@@ -872,7 +872,7 @@
   white-space: nowrap;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: max(0.62rem, 3.2cqw);
+  font-size: max(0.7rem, 3.8cqw);
   font-weight: 800;
   color: #fff4dc;
   background: rgba(20, 11, 4, 0.82);
@@ -1311,3 +1311,173 @@
     margin: 0;
   }
 }
+
+/* =========================================================================
+   Handy quer (Abschlussdurchgang 30.11.2026): Bei 844 × 390 blieben fuer den
+   Tisch 104 Punkt — Ansageknoepfe, eigene Leiste und Hand standen in drei
+   vollen Zeilen untereinander. Hier wird alles niedriger: Ansagen schweben
+   links ueber der Tischkante, die Leiste ist schmal, die Hand kleiner, und
+   Pinguine, Stichkarten und Requisiten rechnen mit der Hoehe statt der
+   Breite.
+   ========================================================================= */
+@media (orientation: landscape) and (max-height: 560px) {
+  .kt {
+    --hw: calc(clamp(40px, 13vh, 72px) * var(--zoom));
+    --tw: calc(clamp(42px, 11vh, 72px) * var(--zoom));
+    --bw: clamp(18px, 5vh, 30px);
+  }
+  .kt .doko-felt {
+    --kt-fig: clamp(56px, 30cqh, 150px);
+    --kt-box: min(50cqw, 56cqh, 240px);
+    /* Breiter als 1,9 × Hoehe: sonst blieb der Tisch ein schmaler Streifen. */
+    --kt-w: min(100cqw, 320cqh);
+    /* Stich tiefer, mit Abstand zu den Schildern (codex: Herz 4 an Bot 3). */
+    --kt-mitte-y: calc((100cqh - var(--kt-oben)) * 0.7);
+  }
+  .kt .kt-req { width: clamp(24px, 15cqh, 56px); }
+  .kt .kt-req--unter { width: clamp(28px, 18cqh, 64px); }
+  .kt .doko-top { min-height: 0; }
+  /* `.doko > *` setzt `position: relative` mit hoeherer Spezifitaet. */
+  .doko.kt > .doko-actions.doko-actions {
+    position: absolute;
+    z-index: 6;
+    left: max(0.5rem, env(safe-area-inset-left));
+    bottom: calc(var(--hw) * var(--pc-ratio) + 4.4rem);
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0;
+    overflow: visible;
+  }
+  .kt .doko-action { padding: 0.35rem 0.75rem; font-size: 0.82rem; }
+  /* Die eigene Leiste schwebt links unten ueber der Tischkante statt eine
+     eigene Zeile zu belegen; die Hand ragt ein Stueck unter den Rand. */
+  .doko.kt > .doko-me.doko-me {
+    position: absolute;
+    z-index: 5;
+    left: max(0.4rem, env(safe-area-inset-left));
+    bottom: calc(var(--hw) * var(--pc-ratio) + 1.1rem);
+    margin-top: 0;
+    padding-block: 0;
+    border-width: 7px;
+    border-image-width: 7px;
+    width: auto;
+    max-width: min(19rem, 36vw);
+  }
+  .kt .doko-me .kt-ich { width: 2.2rem; height: 2.2rem; margin: -0.35rem 0; }
+  .kt .doko-hand {
+    min-height: calc(var(--hw) * var(--pc-ratio) + 10px);
+    padding-top: 6px;
+    padding-bottom: 0;
+    /* Ganz sichtbar: unten rechts steht das grosse Farbzeichen (codex). */
+    margin-bottom: 0;
+    padding-bottom: 2px;
+  }
+  .kt .kt-schild-name { font-size: 0.8rem; }
+  .kt .kt-schild-zeile { font-size: 0.7rem; }
+}
+
+/* Cambio, Handy quer: eigene Leiste, Knoepfe und Zuruf schweben, damit der
+   Tisch (vorher 86 Punkt hoch) die Hoehe bekommt. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .kt .cambio-eigene { position: relative; padding: 0 0 0.2rem; }
+  .kt .cambio-eigene-kopf {
+    position: absolute;
+    z-index: 5;
+    left: max(0.4rem, env(safe-area-inset-left));
+    bottom: calc(100% + 0.2rem);
+    width: auto;
+    max-width: min(19rem, 36vw);
+    padding-block: 0;
+    border-width: 7px;
+    border-image-width: 7px;
+  }
+  .kt .cambio-eigene-kopf .kt-ich { width: 2.2rem; height: 2.2rem; margin: -0.35rem 0; }
+  .doko.kt > .cambio-aktionen.cambio-aktionen {
+    position: absolute;
+    z-index: 6;
+    right: max(0.5rem, env(safe-area-inset-right));
+    bottom: 0.4rem;
+    max-width: 30vw;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 0;
+  }
+  .kt .cambio-aktionen .cambio-hinweis { text-align: right; font-size: 0.72rem; }
+  .doko.kt > .tisch-emote-knopf.tisch-emote-knopf {
+    position: absolute;
+    left: max(0.5rem, env(safe-area-inset-left));
+    bottom: 0.5rem;
+  }
+}
+
+/* Kopfzeile am schmalen Handy (Abschlussdurchgang): Beim Zauberer stehen
+   sieben Knoepfe rechts, die Mitte war 69 Punkt breit und „Runde 1 / 4 ·
+   1 Karte · kein Trumpf · Ansagen" brach in vier Zeilen ueber den
+   Zurueck-Knopf. Jetzt: Titel einzeilig, Unterzeile hoechstens zwei Zeilen,
+   Knoepfe etwas kleiner. */
+.kt .doko-top-mid { min-width: 0; }
+.kt .doko-top-mid strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kt .doko-top-mid .muted {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 420px) {
+  .kt .doko-top { gap: 0.4rem; }
+  .kt .doko-top-right { gap: 0.2rem; flex: 0 0 auto; }
+  .kt .doko-top-right .doko-icon,
+  .kt .doko-top-right .tisch-emote-knopf { width: 1.95rem; height: 1.95rem; font-size: 1.25rem; }
+  .kt .doko-top-mid .muted { font-size: 0.72rem; }
+}
+/* Zauberer, Handy quer: links unten liegt der Trumpf — die Leiste rechts. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .doko.kt--zauberer > .doko-me.doko-me { left: auto; right: max(0.4rem, env(safe-area-inset-right)); }
+  .kt--zauberer .kt-req--rechts { display: none; }
+}
+
+/* Poker, Handy quer: Knopfleiste flach, eigener Sitz links unten auf dem
+   Tuch statt einer eigenen Reihe — vorher lagen Name und Karten auf dem
+   Brett. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .kt.poker-buehne .poker-aktionen { padding: 4px 10px calc(env(safe-area-inset-bottom) + 4px); }
+  .kt.poker-buehne .poker-aktion { min-height: 0; height: 2.7rem; padding: 0 4px; border-width: 8px; border-image-width: 8px; }
+  .kt .poker-tischflaeche.doko-felt { --kt-fig: clamp(56px, 26cqh, 120px); }
+  /* Brett, Topf und Hinweis rechts vom eigenen Sitz. */
+  .kt .poker-tischflaeche .poker-mitte {
+    margin-top: calc(var(--kt-oben) + var(--kt-fig) * 0.5 + 2.2rem);
+    margin-left: calc(var(--kt-links) + var(--kt-rand) + 18.5rem);
+    grid-template-columns: auto auto 1fr;
+  }
+  .kt .poker-tischflaeche .poker-sitz.is-ich {
+    position: absolute;
+    z-index: 4;
+    left: calc(var(--kt-links) + var(--kt-rand) + 0.5rem);
+    bottom: calc(var(--kt-rand) + 0.3rem);
+    margin: 0;
+    flex-direction: row;
+    gap: 0.6rem;
+  }
+  .kt .poker-tischflaeche .poker-sitz.is-ich { --poker-kb: min(var(--poker-hand-karte), 15cqh, 10cqw); }
+  .kt .kt-req--links { display: none; }
+}
+
+/* ---- codex-Pruefung Abschlussdurchgang (30.11.2026) --------------------- */
+/* Poker: „Du bist dran" als Goldmarke statt blass auf dem Filz. */
+.kt.poker-buehne[data-dran='ich'] .poker-hinweis {
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  color: #2a1704;
+  background: linear-gradient(180deg, #ffe08a, #e0a93a);
+  box-shadow: 0 0 10px rgba(255, 205, 90, 0.7);
+  text-shadow: none;
+  font-weight: 800;
+}
+.kt.poker-buehne[data-dran='ich'] .poker-hinweis b,
+.kt.poker-buehne[data-dran='ich'] .poker-hinweis span { color: #2a1704; text-shadow: none; }
+/* Poker: leere Brettplaetze sichtbar auf dem dunklen Filz. */
+.kt .poker-karte.is-leer rect { fill: rgba(255, 255, 255, 0.05); stroke: rgba(255, 236, 190, 0.38); }
+/* Skat: der Ramsch-Hinweis war dunkelrot auf Braun. */
+.kt .skat-blatt .skat-schlecht { color: #ff9b90; }
+.kt .skat-blatt .skat-gut { color: #8fe3b0; }
