@@ -19,7 +19,7 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { GameId } from '@brauweg/game-api';
@@ -29,7 +29,7 @@ import type { Db } from '../db/types.js';
 import { entitlementsFor } from '../entitlements.js';
 import { forbidden } from '../errors.js';
 import { registry } from '../games/registry.js';
-import { EMOTES, GruppenDienst } from '../gruppe/dienst.js';
+import { EMOTES, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
 import { darfBenutzen } from '../tischware.js';
@@ -65,20 +65,23 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung });
 
   /**
-   * Konto, Anzeigename und getragener Skin — der Name steht auf dem Schild über
-   * dem Pinguin, der Skin bestimmt den Pinguin. Eine Abfrage für beides: Der
+   * Konto, Anzeigename, getragener Skin und Zubehör — der Name steht auf dem
+   * Schild über dem Pinguin, Skin und Zubehör bestimmen den Pinguin. Eine Abfrage für beides: Der
    * Abruf läuft im 2-Sekunden-Takt.
    */
   const konto = async (request: FastifyRequest): Promise<{ id: string; name: string }> => {
     // Den Umfang prüft schon der Haken in app.ts (FUNKTION_ZU_ROUTE, `startseite-gruppe`).
     const id = await deps.requireAccount(request);
-    const [zeile] = await deps.db
-      .select({ name: s.account.displayName, skin: s.accountAvatar.itemId })
+    // Eine Zeile je getragenem Stück (Skin, Hut, Brille, Oberteil) — der
+    // Name steht in jeder; ohne Avatar kommt genau eine Zeile mit null.
+    const zeilen = await deps.db
+      .select({ name: s.account.displayName, slot: s.accountAvatar.slot, itemId: s.accountAvatar.itemId })
       .from(s.account)
-      .leftJoin(s.accountAvatar, and(eq(s.accountAvatar.accountId, s.account.id), eq(s.accountAvatar.slot, 'skin')))
+      .leftJoin(s.accountAvatar, and(eq(s.accountAvatar.accountId, s.account.id), inArray(s.accountAvatar.slot, ['skin', ...ZUBEHOER_PLAETZE])))
       .where(eq(s.account.id, id));
-    dienst.merkeSkin(id, zeile?.skin ?? null);
-    return { id, name: zeile?.name ?? 'Spieler' };
+    const { skin, zubehoer } = aussehenAus(zeilen);
+    dienst.merkeSkin(id, skin, zubehoer);
+    return { id, name: zeilen[0]?.name ?? 'Spieler' };
   };
   const lesen = { config: { rateLimit: deps.limitAllgemein } };
   const schreiben = { config: { rateLimit: deps.limitSchreiben } };

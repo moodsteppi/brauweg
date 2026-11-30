@@ -93,6 +93,14 @@ export function teileVon(getragen: { readonly hut?: string; readonly brille?: st
   return TEILE.filter((t) => ids.includes(TEIL_STUECK[t]));
 }
 
+/**
+ * Dasselbe für Mitspieler: Der Gruppenabruf schickt je Mitglied und Freund
+ * die getragenen Stücke als Liste (`zubehoer`, gruppe/dienst.ts am Server).
+ */
+export function teileAus(zubehoer: readonly string[] | undefined): Teil[] {
+  return TEILE.filter((t) => (zubehoer ?? []).includes(TEIL_STUECK[t]));
+}
+
 /** Ist das Stück ein Teil des Grundpinguins (dann gibt es keine gemalte Ebene)? */
 export function istTeil(itemId: string | undefined): boolean {
   return !!itemId && (Object.values(TEIL_STUECK) as string[]).includes(itemId);
