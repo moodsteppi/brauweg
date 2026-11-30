@@ -285,6 +285,11 @@ export function CambioTable({
           >
             <CardBack deck={deck} />
             <span className="cambio-stapel-zahl">{round.stockCount}</span>
+            {/* Neuer Tisch: Was der Stapel kann, steht am Stapel (codex-Pruefung
+                30.11.2026: der Fusstext allein ging neben „Cambio rufen" unter). */}
+            {ktNeu && erlaubt(round, 'drawStock') && (
+              <span className="kt-cambio-ziehen">{t('cambio.stapel.ziehen')}</span>
+            )}
           </button>
 
           <div className="cambio-stapel cambio-stapel--offen" aria-label={t('cambio.stapel.offen')}>

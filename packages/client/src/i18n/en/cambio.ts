@@ -9,6 +9,7 @@ export default {
 
   'cambio.stapel.verdeckt.eins': 'Draw pile, {n} card',
   'cambio.stapel.verdeckt.mehr': 'Draw pile, {n} cards',
+  'cambio.stapel.ziehen': 'Draw',
   'cambio.stapel.offen': 'Discard pile',
   'cambio.gezogen': 'Drawn',
   'cambio.platz.verdeckt': 'Face-down slot {nr}',
