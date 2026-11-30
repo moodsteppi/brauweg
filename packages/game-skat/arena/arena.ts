@@ -29,7 +29,7 @@ const phasenZeit: Record<string, { n: number; ms: number; max: number }> = {};
 
 const NEU: Spieler = (v) => {
   const t0 = jetztMs();
-  const a = botAction(v, 'genie');
+  const a = botAction(v, STUFE);
   const dt = jetztMs() - t0;
   if (v.phase === 'stich') zeiten.push(dt);
   const b = (phasenZeit[v.phase] ??= { n: 0, ms: 0, max: 0 });
@@ -39,6 +39,8 @@ const NEU: Spieler = (v) => {
   return a;
 };
 const ALT: Spieler = (v) => heuristikAktion(v);
+
+const STUFE = (process.argv.includes('--stufe') ? process.argv[process.argv.indexOf('--stufe') + 1] : 'genie') as 'standard' | 'experte' | 'genie';
 
 function arg(name: string, vorgabe: string): string {
   const i = process.argv.indexOf(`--${name}`);

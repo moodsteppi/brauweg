@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { STUFEN_SPIELE, vorgabeStufe } from '../bot-stufen';
 import { ApiError, api, type GameDefaults } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
@@ -106,10 +107,12 @@ const SCHACH_STUFEN: readonly { id: BotLevel; name: string; unter: string }[] = 
 
 /**
  * Spiele, bei denen „Gegen Bots" erst nach der Staerke fragt. Nur dort wertet
- * das Modul sie aus (Doppelkopf) bzw. braucht man sie (Schach allein gegen
- * den Computer, Emile 13.10.2026). Alle anderen setzen sich sofort hin.
+ * das Modul sie aus (die Kartenspiele aus `STUFEN_SPIELE`, seit dem
+ * 30.11.2026 auch Skat, Zauberer und Cambio) bzw. braucht man sie (Schach
+ * allein gegen den Computer, Emile 13.10.2026). Alle anderen setzen sich
+ * sofort hin.
  */
-const BOT_STAERKE_WAEHLEN: ReadonlySet<string> = new Set(['doppelkopf', 'brochess']);
+const BOT_STAERKE_WAEHLEN: ReadonlySet<string> = new Set([...STUFEN_SPIELE, 'brochess']);
 
 /**
  * Der Zaehler am Schluessel verwirft alte Staende.
@@ -214,6 +217,9 @@ export function Lobby({
       if (merken?.visibility === 'club_only') setVisibility('club_only');
       if (merken?.botLevel === 'standard' || merken?.botLevel === 'experte' || merken?.botLevel === 'genie') {
         setBotLevel(merken.botLevel);
+      } else {
+        // Nichts gemerkt: Kartenspiele starten auf der starken Stufe.
+        setBotLevel(vorgabeStufe(gameId));
       }
     });
   }, [gameId]);
@@ -458,7 +464,7 @@ export function Lobby({
             }}
           />
         </SpielAbschnitt>
-        {gameId === 'doppelkopf' && (
+        {STUFEN_SPIELE.has(gameId) && (
           <SpielAbschnitt titel={t('lobby.botStaerke')}>
             <SpielWahl
               name={t('lobby.botStaerke')}

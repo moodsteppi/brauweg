@@ -112,13 +112,12 @@ export function heuristikAktion(view: PlayerView): RoundAction | null {
 
 /**
  * Stufen: Anfaenger spielt die Faustregel mit festen Zahlen. Ab Standard
- * zaehlt der Bot mit (Ablagestapel, gesehene Karten) und simuliert, ob sich
- * der Ruf lohnt — am Cambio-Tisch gibt es keine Stufenwahl, jeder Tisch
- * spielt „Standard".
+ * zaehlt der Bot mit (Ablagestapel, gesehene Karten); ab Experte simuliert er
+ * ausserdem, ob sich der Ruf lohnt (siehe `rechnend`).
  */
 export function botAction(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): RoundAction | null {
   if (level === 'anfaenger') return heuristikAktion(view);
-  return handle(view, rechnend(view));
+  return handle(view, rechnend(view, level));
 }
 
 function handle(view: PlayerView, k: Rechnung): RoundAction | null {
@@ -327,14 +326,22 @@ function unbekannterPool(view: PlayerView): number[] {
   return DECK.filter((c) => !gesehen.has(c.id)).map((c) => wert(c, view));
 }
 
-function rechnend(view: PlayerView): Rechnung {
+/**
+ * Stufen: Standard zaehlt mit, ruft aber nach der Faustregel; Experte
+ * simuliert den Ruf mit wenigen Stichproben, Genie mit allen.
+ */
+function rechnend(view: PlayerView, level: BotLevel): Rechnung {
   const pool = unbekannterPool(view);
   const mittel = pool.length > 0 ? pool.reduce((a, b) => a + b, 0) / pool.length : UNBEKANNT;
+  if (level === 'standard') {
+    return { unbekannt: mittel - CAMBIO_PARAMETER.abschlag, rufen: FAUSTREGEL.rufen };
+  }
+  const stichproben = level === 'experte' ? 100 : CAMBIO_PARAMETER.stichproben;
   return {
     // Das echte Mittel der noch unbekannten Karten statt der festen Sechs,
     // verschoben um `abschlag` (siehe dort).
     unbekannt: mittel - CAMBIO_PARAMETER.abschlag,
-    rufen: (v) => lohntRuf(v, pool),
+    rufen: (v) => lohntRuf(v, pool, stichproben),
   };
 }
 
@@ -345,7 +352,7 @@ function rechnend(view: PlayerView): Rechnung {
  * (die eigene Hand, etwas verbessert). Die Gegner bekommen nach dem Ruf noch
  * einen Zug — das wird pauschal abgezogen.
  */
-function lohntRuf(view: PlayerView, pool: readonly number[]): boolean {
+function lohntRuf(view: PlayerView, pool: readonly number[], stichproben: number): boolean {
   const seat = view.seat;
   if (seat === null || pool.length === 0) return false;
   const p = CAMBIO_PARAMETER;
@@ -364,7 +371,7 @@ function lohntRuf(view: PlayerView, pool: readonly number[]): boolean {
   let rufSumme = 0;
   let weiterSumme = 0;
   let gelungen = 0;
-  for (let n = 0; n < p.stichproben; n++) {
+  for (let n = 0; n < stichproben; n++) {
     let pos = 0;
     // Teilweise mischen: nur so viele ziehen, wie unbekannte Plaetze da sind.
     const ziehe = (): number => {
@@ -391,7 +398,7 @@ function lohntRuf(view: PlayerView, pool: readonly number[]): boolean {
     weiterSumme += Math.max(0, meine - p.eigenerFortschritt);
   }
   return (
-    gelungen / p.stichproben >= p.mindestQuote &&
-    rufSumme / p.stichproben < weiterSumme / p.stichproben - p.vorsprung
+    gelungen / stichproben >= p.mindestQuote &&
+    rufSumme / stichproben < weiterSumme / stichproben - p.vorsprung
   );
 }
