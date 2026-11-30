@@ -18,9 +18,8 @@
  * Bewertung einer Stichprobe ist ein Durchspielen mit der Faustregel
  * (Monte-Carlo mit Determinisierung).
  *
- * Die Kartenwahl bleibt die Faustregel: Die Sicht fuehrt nur den letzten
- * Stich, nicht alle gespielten Karten, und ohne sie laesst sich mitten in der
- * Runde keine ehrliche Verteilung ziehen.
+ * Seit die Sicht alle Stiche fuehrt (`alleStiche`), waehlt er auch die Karte
+ * so: siehe `suchKarte` weiter unten.
  */
 
 import {
@@ -30,6 +29,7 @@ import {
   keimAus,
   mischeInPlace,
   pimcSuche,
+  verteileKarten,
   zufallAusKeim,
 } from '@brauweg/game-api';
 
@@ -43,6 +43,8 @@ const deck = createDeck();
 export const WIZARD_PARAMETER = {
   /** Ansagen bis so weit um die Faustregel-Schaetzung herum pruefen. */
   spanne: 2,
+  /** Karten ueber die Simulation waehlen (sonst Faustregel). */
+  kartenSuche: true,
 };
 
 /**
@@ -152,5 +154,127 @@ export function suchAnsage(
     budget,
     kandidaten.indexOf(vorzug),
   );
+  return kandidaten[erg.besterIndex] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Kartenwahl ueber die Simulation (seit dem 30.11.2026, mit `alleStiche`)
+// ---------------------------------------------------------------------------
+
+/**
+ * Welche Karte? Zieht Verteilungen der unbekannten Karten passend zu allem
+ * Gesehenen (gespielte Karten, wer eine Farbe nicht bedient hat) und spielt
+ * die Runde je Kandidat mit der Faustregel zu Ende. Die Karte mit dem besten
+ * mittleren Rundenwert gewinnt.
+ */
+export function suchKarte(
+  view: PlayerView,
+  faustregel: (view: PlayerView) => RoundAction | null,
+  vorzug: Card | null,
+  budget: SuchBudget = aktuellesSuchBudget(),
+): Card | null {
+  const ich = view.seat;
+  if (ich === null || view.phase !== 'playing' || !view.isMyTurn || view.blind) return null;
+  if (view.legal.length <= 1) return view.legal[0] ?? null;
+  const stiche = view.alleStiche ?? [];
+  const gespielt = [...stiche.flatMap((t) => t.played), ...view.currentTrick];
+
+  const bekannt = new Set<number>(view.hand.map((c) => c.id));
+  if (view.upcard) bekannt.add(view.upcard.id);
+  for (const p of gespielt) bekannt.add(p.card.id);
+  const unbekannt = deck.map((c) => c.id).filter((id) => !bekannt.has(id));
+  const andere = view.seats.filter((s) => s !== ich);
+  // Plaetze: die Mitspieler, dazu als letzter der Rest des Stapels — beim
+  // Zauberer wird nicht das ganze Blatt ausgeteilt.
+  const kapazitaet = andere.map((s) => view.handCounts[s] ?? 0);
+  const imSpiel = kapazitaet.reduce((a, b) => a + b, 0);
+  if (imSpiel > unbekannt.length) return null;
+  kapazitaet.push(unbekannt.length - imSpiel);
+  const restPlatz = 1 << andere.length;
+
+  // Fehlfarben: Wer eine Farbkarte einer anderen Farbe legte, obwohl Farbe
+  // angespielt war, hat die angespielte nicht (Zauberer und Narren darf man
+  // immer legen, sie verraten nichts).
+  const blank = new Map<number, Set<string>>();
+  for (const t of [...stiche.map((x) => x.played), view.currentTrick]) {
+    let lead: string | null = null;
+    for (const p of t) {
+      if (lead === null) {
+        if (p.card.suit !== 'Z' && p.card.suit !== 'N') lead = p.card.suit;
+        if (p.card.suit === 'Z') break; // Zauberer vorn: keine Bedienpflicht mehr
+        continue;
+      }
+      if (p.card.suit !== 'Z' && p.card.suit !== 'N' && p.card.suit !== lead) {
+        if (!blank.has(p.seat)) blank.set(p.seat, new Set());
+        blank.get(p.seat)!.add(lead);
+      }
+    }
+  }
+  const erlaubt = unbekannt.map((id) => {
+    const suit = deck[id]!.suit;
+    let m = restPlatz;
+    andere.forEach((s, i) => {
+      if (suit === 'Z' || suit === 'N' || !blank.get(s)?.has(suit)) m |= 1 << i;
+    });
+    return m;
+  });
+
+  const rs: RuleSet = {
+    ...DEFAULT_RULESET,
+    lastSpecialWins: view.lastSpecialWins,
+    bidSumForbidden: false,
+    hiddenBids: false,
+    blindFirstRound: false,
+  };
+  const vh = view.seats[(view.seats.indexOf(view.dealer) + 1) % view.seats.length]!;
+  const kandidaten = view.legal;
+  const aufgabe = { karten: unbekannt.length, kapazitaet, erlaubt };
+
+  const stichprobe = (rng: Zufallsquelle): Float64Array | null => {
+    const z = verteileKarten(aufgabe, rng);
+    if (!z) return null;
+    const hands: Record<number, Card[]> = { [ich]: [...view.hand] };
+    for (const s of andere) hands[s] = [];
+    unbekannt.forEach((id, k) => {
+      const s = andere[z[k]!];
+      if (s !== undefined) hands[s]!.push(deck[id]!);
+    });
+    const basis: RoundState = {
+      rs,
+      seats: view.seats,
+      dealer: view.dealer,
+      vorhand: vh,
+      roundNumber: view.roundNumber,
+      handSize: view.handSize,
+      hands,
+      upcard: view.upcard,
+      trump: view.trump,
+      blind: false,
+      phase: 'playing',
+      turn: ich,
+      bids: view.bids,
+      bidsRevealed: true,
+      tricks: view.tricks,
+      currentTrick: view.currentTrick,
+      lastTrick: view.lastTrick,
+      stiche,
+      result: null,
+    };
+    const out = new Float64Array(kandidaten.length);
+    kandidaten.forEach((karte, i) => {
+      let st = apply(basis, { type: 'playCard', seat: ich, cardId: karte.id });
+      for (let schritt = 0; schritt < 400 && st.phase === 'playing'; schritt++) {
+        const a = faustregel(viewFor(st, st.turn));
+        if (!a) break;
+        st = apply(st, a);
+      }
+      out[i] = st.result?.scores[ich] ?? 0;
+    });
+    return out;
+  };
+
+  const keim = keimAus('karte', ich, view.roundNumber, view.hand.map((c) => c.id).join(','), gespielt.length);
+  const vorzugIndex = vorzug ? kandidaten.findIndex((c) => c.id === vorzug.id) : -1;
+  const erg = pimcSuche(kandidaten.length, stichprobe, zufallAusKeim(keim), budget, vorzugIndex);
   return kandidaten[erg.besterIndex] ?? null;
 }

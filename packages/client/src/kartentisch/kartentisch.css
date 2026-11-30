@@ -756,3 +756,285 @@
 @media (orientation: landscape) {
   .kt.doko--end .doko-end-card { max-width: 26rem; font-size: 1.06rem; }
 }
+
+/* =========================================================================
+   Skat (kt--skat): eigene Stube, eigener Rand, und die Spielansage als
+   Tafel oben in der Mitte — dort sitzt beim Dreiertisch niemand.
+   ========================================================================= */
+/* Der Skat-Rand ist 800 × 797; Ecken 104 px, Randdicke 88 px. */
+.kt--skat .kt-rand { border-image-slice: 104; }
+
+.kt .skat-info {
+  position: absolute;
+  z-index: 3;
+  /* Unter der Schildreihe: Daneben passt sie am Handy nicht. */
+  top: calc(var(--kt-oben) + var(--kt-fig) * 0.62);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 7.5rem;
+  max-width: calc(var(--kt-w) * 0.62);
+  white-space: nowrap;
+  padding: 0.2rem 0.7rem 0.28rem;
+  border-style: solid;
+  border-width: 9px;
+  border-image: url('/start/gruppe/holzleiste.webp') 40 fill / 9px stretch;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+  line-height: 1.15;
+}
+.kt .skat-info strong {
+  margin-top: -0.3rem;
+  font-size: 0.92rem;
+  color: #fff4dc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.kt .skat-info .muted {
+  font-size: 0.68rem;
+  color: #ead9b4;
+  margin-bottom: -0.3rem;
+}
+
+/* Alleinspieler: tiefblaues Band — Gold bleibt dem, der dran ist. */
+.kt-band--allein { background: linear-gradient(180deg, #4f7fc9, #284f8c); }
+
+/* Abrechnung mit Porträts. */
+.skat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.kt .skat-abrechnung li,
+.kt .skat-tafel li {
+  align-items: center;
+  padding: 0.25rem 0.45rem;
+}
+.kt .skat-blatt .skat-abrechnung,
+.kt .skat-blatt .skat-tafel {
+  background: linear-gradient(180deg, rgba(40, 24, 10, 0.92), rgba(26, 15, 6, 0.95));
+  border: 1px solid rgba(226, 182, 79, 0.35);
+  border-radius: 0.6rem;
+}
+
+/* Der Skat: zwei verdeckte Karten, leicht gegeneinander verdreht. */
+.kt-skat-mitte {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+}
+.kt-skat-mitte .pc { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); }
+.kt-skat-mitte .pc:first-child { transform: rotate(-8deg) translateX(14%); }
+.kt-skat-mitte .pc:last-child { transform: rotate(7deg) translateX(-14%); }
+@media (orientation: landscape) {
+  /* Quer ist zwischen den beiden Schildern Platz: die Tafel steht auf ihrer Hoehe. */
+  .kt .skat-info { top: calc(var(--kt-oben) + var(--kt-rand) * 0.5); }
+}
+
+/* ---- codex-Pruefung Skat (30.11.2026) ------------------------------------ */
+/* „am Zug" als Goldmarke unter dem Schild. */
+.kt-amzug {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  color: #2a1704;
+  background: linear-gradient(180deg, #ffe08a, #e0a93a);
+  box-shadow: 0 0 8px rgba(255, 205, 90, 0.8), 0 1px 3px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+.kt-amzug .doko-turnclock { color: #6a1a06; font-size: 0.68rem; }
+.kt-band { font-size: 0.66rem; }
+/* Dreiertisch: Die drei Stichkarten liegen enger beisammen. */
+.kt .seats-3 { --kt-box: min(57cqw, 42cqh, 230px); }
+/* Dort liegen die Seitenkarten hoeher, damit die Ecke der unteren frei bleibt. */
+.kt .seats-3 .doko-trick-card.at-left,
+.kt .seats-3 .doko-trick-card.at-right { top: 35%; --oy: calc(var(--kt-box) * -0.15); }
+/* Kopfzeile: kraeftigerer Schleier, die Statuszeile ging auf Tapete unter. */
+.kt::before {
+  height: calc(env(safe-area-inset-top) + 6.5rem);
+  background: linear-gradient(180deg, rgba(10, 5, 2, 0.86) 0%, rgba(10, 5, 2, 0.45) 62%, transparent 100%);
+}
+.kt .doko-top-mid .muted { color: #eadcbf; }
+.kt .skat-info .muted { font-size: 0.74rem; }
+/* Namen am Treppchen, damit Figur und Platz sofort zusammengehoeren. */
+.kt-treppchen-name {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 35%);
+  max-width: 26cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: max(0.62rem, 3.2cqw);
+  font-weight: 800;
+  color: #fff4dc;
+  background: rgba(20, 11, 4, 0.82);
+  border: 1px solid rgba(226, 182, 79, 0.5);
+}
+/* Dreiertisch: nur zwei Schilder in der Reihe — sie duerfen breiter sein,
+   sonst lief „Alleinspieler" ueber den Rand. */
+.kt .seats-3 .kt-platz { width: calc(var(--kt-w) * 0.44); max-width: 12rem; }
+
+/* =========================================================================
+   Cambio (kt--cambio): Hafenkajuete. Vor jedem Pinguin liegen seine vier
+   Plaetze als 2 × 2 — so legt man Cambio am echten Tisch aus —, in der
+   Mitte Stapel und offene Karte.
+   ========================================================================= */
+/* Beim Cambio steht das Schild an der Kante und die vier Karten liegen
+   davor auf dem Tisch — als Faecher in der Luft sahen sie verloren aus. */
+.kt--cambio .kt-platz { top: calc(var(--kt-oben) + var(--kt-fig) * var(--tief, 0) - var(--kt-fig) * 0.06); }
+.kt--cambio .kt-platz .kt-schild { order: -1; margin-top: 0; }
+.kt-cambio-vier {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 4px;
+  margin-top: 0.35rem;
+  position: relative;
+  z-index: 1;
+  transform: perspective(500px) rotateX(14deg);
+}
+.kt .cambio-plaetze--fremd .cambio-platz {
+  width: calc(var(--bw) * 1.2);
+  border-radius: 0.25rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.kt .cambio-platz .pc-img,
+.kt .cambio-stapel .pc-img,
+.kt .cambio-gezogen .pc-img { border-radius: inherit; }
+.kt-band--cambio { background: linear-gradient(180deg, #e0574a, #a3281f); }
+
+/* Mitte: Stapel und offene Karte genau dort, wo bei Stichspielen der Stich liegt. */
+.kt .cambio-mitte {
+  top: calc(var(--kt-oben) + var(--kt-mitte-y));
+  z-index: 4;
+  gap: 1.2rem;
+}
+.kt .cambio-stapel { box-shadow: 0 5px 12px rgba(0, 0, 0, 0.5); }
+.kt .cambio-stapel--offen { transform: rotate(4deg); }
+/* Die gezogene Karte liegt in derselben Reihe rechts neben den Stapeln,
+   etwas groesser und mit Goldschein. Darueber war am Handy kein Platz: Sie
+   deckte die Stapel und die Karten des Gegenuebers zu. */
+.kt .cambio-felt:has(.cambio-gezogen) .cambio-mitte {
+  left: calc(50% - var(--hw) * 0.85);
+}
+.kt .cambio-gezogen {
+  top: calc(var(--kt-oben) + var(--kt-mitte-y));
+  left: calc(50% + var(--hw) * 1.45);
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  animation: kt-gezogen 0.32s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.kt .cambio-gezogen > :not(.cambio-gezogen-hinweis) { width: calc(var(--hw) * 1.3); }
+.kt .cambio-gezogen-hinweis {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+}
+@keyframes kt-gezogen {
+  from { transform: translate(-130%, -50%) scale(0.85); opacity: 0.4; }
+}
+.kt .cambio-gezogen .pc-img,
+.kt .cambio-gezogen > :not(.cambio-gezogen-hinweis) {
+  filter: drop-shadow(0 0 10px rgba(255, 214, 120, 0.7));
+}
+.kt .cambio-ruf {
+  bottom: calc(var(--kt-rand) * 1.4);
+  z-index: 5;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+/* Eigener Sitz: Kopfzeile als Holzleiste wie am Stichtisch. */
+.kt .cambio-eigene-kopf {
+  align-self: stretch;
+  padding: 0.1rem 0.6rem;
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('/start/gruppe/holzleiste.webp') 40 fill / 10px stretch;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+.kt .cambio-eigene-text { flex: 1; }
+.kt .cambio-eigene-text strong { color: #fff4dc; text-shadow: 0 1px 2px #000; }
+.kt .cambio-eigene-text .muted { color: #e8d6b0; }
+.kt .cambio-eigene { padding-top: 0.15rem; }
+.kt .cambio-plaetze:not(.cambio-plaetze--fremd) .cambio-platz { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55); }
+.kt .cambio-hinweis { color: #f2e3c2; text-shadow: 0 1px 2px #000; }
+.kt .cambio-abrechnung-name { display: inline-flex; align-items: center; gap: 0.4rem; }
+.kt .cambio-blatt .cambio-abrechnung,
+.kt .cambio-blatt .cambio-tafel {
+  background: linear-gradient(180deg, rgba(40, 24, 10, 0.92), rgba(26, 15, 6, 0.95));
+  border: 1px solid rgba(226, 182, 79, 0.35);
+  border-radius: 0.6rem;
+}
+@media (orientation: landscape) {
+  .kt .cambio-eigene-kopf { align-self: center; width: min(100%, 36rem); }
+}
+/* Der Cambio-Rand (498 × 498, Ecken 140 px) wird WIEDERHOLT statt gestreckt:
+   Die Seitenstuecke sind genau sechs Seildrehungen lang, so laeuft das Tau
+   ohne Knick weiter. Gestreckt haette es die Verdrillung verschmiert. */
+.kt--cambio .kt-rand {
+  border-image-slice: 140;
+  border-image-repeat: round;
+}
+/* Gesperrt (gerade nicht ziehbar) bleibt der Stapel als Stapel erkennbar. */
+.kt .cambio-stapel--verdeckt:disabled { opacity: 0.9; }
+@media (orientation: landscape) {
+  /* Quer ist der Tisch niedrig: die vier Plaetze der Mitspieler in einer
+     Reihe, die Stapel etwas tiefer — sonst stiessen sie aneinander. */
+  .kt--cambio .kt-cambio-vier { grid-template-columns: repeat(4, auto); }
+  .kt--cambio .doko-felt { --kt-mitte-y: calc((100cqh - var(--kt-oben)) * 0.64); }
+}
+
+/* ---- codex-Pruefung Cambio (30.11.2026) --------------------------------- */
+.kt-cambio-ziehen {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #2a1704;
+  background: linear-gradient(180deg, #ffe08a, #e0a93a);
+  box-shadow: 0 0 10px rgba(255, 205, 90, 0.8), 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.kt .cambio-gezogen-hinweis {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(20, 11, 4, 0.85);
+  border: 1px solid rgba(255, 214, 120, 0.7);
+  color: #ffe08a;
+  font-weight: 800;
+}
+/* Die eigene Restzeit als Goldmarke — dieselbe Auszeichnung wie bei den
+   Mitspielern, nicht nur eine Zahl am Ende der Leiste. */
+.kt .doko-me .doko-turnclock,
+.kt .cambio-eigene-kopf .doko-turnclock {
+  padding: 0.08rem 0.55rem;
+  border-radius: 999px;
+  color: #2a1704;
+  background: linear-gradient(180deg, #ffe08a, #e0a93a);
+  box-shadow: 0 0 8px rgba(255, 205, 90, 0.8);
+  font-size: 0.8rem;
+}
+/* Antippbare Plaetze (Ziel einer Aktion) pulsieren golden — auch die kleinen
+   der Mitspieler, deren Schatten-Regel oben den Schein sonst ueberdeckte. */
+.kt .cambio-platz.is-waehlbar {
+  box-shadow: 0 0 0 2px #ffd36a, 0 0 12px rgba(255, 196, 90, 0.9);
+  animation: kt-waehlbar 1.4s ease-in-out infinite;
+}
+@keyframes kt-waehlbar {
+  50% { box-shadow: 0 0 0 2px #ffd36a, 0 0 4px rgba(255, 196, 90, 0.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt .cambio-platz.is-waehlbar { animation: none; }
+}

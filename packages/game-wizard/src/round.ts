@@ -54,6 +54,13 @@ export interface RoundState {
   readonly tricks: Readonly<Record<number, number>>;
   readonly currentTrick: readonly Played[];
   readonly lastTrick: { readonly winnerSeat: number; readonly played: readonly Played[] } | null;
+  /**
+   * Alle abgeschlossenen Stiche der Runde. Optional, weil Spielstaende von
+   * vor dem 30.11.2026 das Feld nicht kennen — wer liest, nimmt `?? []`.
+   * Der Such-Bot braucht die ganze Reihe: Ohne die gespielten Karten laesst
+   * sich mitten in der Runde keine ehrliche Kartenverteilung ziehen.
+   */
+  readonly stiche?: readonly { readonly winnerSeat: number; readonly played: readonly Played[] }[];
 
   readonly result: RoundResult | null;
 }
@@ -123,6 +130,7 @@ export function createRound(
     tricks: Object.fromEntries(seats.map((seat) => [seat, 0])),
     currentTrick: [],
     lastTrick: null,
+    stiche: [],
     result: null,
   };
 }
@@ -264,6 +272,7 @@ function afterPlay(state: RoundState, seat: number, card: Card): RoundState {
     tricks,
     currentTrick: [],
     lastTrick: { winnerSeat, played: currentTrick },
+    stiche: [...(state.stiche ?? []), { winnerSeat, played: currentTrick }],
     // Der Gewinner spielt den naechsten Stich an.
     turn: winnerSeat,
   };

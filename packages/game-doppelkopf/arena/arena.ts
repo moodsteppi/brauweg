@@ -45,9 +45,21 @@ const zeiten: number[] = [];
 const vorbehaltZeiten: number[] = [];
 const proRest: Record<number, { n: number; ms: number; max: number }> = {};
 
+/** Stellschrauben nur fuer NEU (A/B-Vergleich, `--ab`). */
+const neuParameter: Record<string, number | boolean> = {};
+function mitNeuParametern<T>(f: () => T): T {
+  const vorher = { ...SUCH_PARAMETER };
+  Object.assign(SUCH_PARAMETER, neuParameter);
+  try {
+    return f();
+  } finally {
+    Object.assign(SUCH_PARAMETER, vorher);
+  }
+}
+
 const NEU: Spieler = (v) => {
   const t0 = jetztMs();
-  const a = botAction(v, 'genie');
+  const a = mitNeuParametern(() => botAction(v, 'genie'));
   if (v.phase === 'vorbehalt') vorbehaltZeiten.push(jetztMs() - t0);
   if (v.phase === 'playing') {
     const dt = jetztMs() - t0;
@@ -60,7 +72,9 @@ const NEU: Spieler = (v) => {
   }
   return a;
 };
-const ALT: Spieler = (v) => heuristikAktion(v, 'genie');
+const AB = process.argv.includes('--ab');
+/** Bezug: der alte Genie (Kartenzaehler) — oder mit `--ab` der Such-Bot mit Grundeinstellung. */
+const ALT: Spieler = (v) => (AB ? botAction(v, 'genie') : heuristikAktion(v, 'genie'));
 const STANDARD: Spieler = (v) => heuristikAktion(v, 'standard');
 
 function arg(name: string, vorgabe: string): string {
@@ -93,10 +107,15 @@ function main(): void {
   const start = Number(arg('start', '0'));
   const ms = Number(arg('ms', '0'));
   const welten = Number(arg('welten', '0'));
-  for (const p of (arg('param', '') || '').split(',').filter(Boolean)) {
-    const [k, v] = p.split('=');
-    (SUCH_PARAMETER as Record<string, number | boolean>)[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
-  }
+  // `--param` gilt fuer alle Such-Bots, `--neu` nur fuer den Herausforderer.
+  const lies = (name: string, ziel: Record<string, number | boolean>) => {
+    for (const p of (arg(name, '') || '').split(',').filter(Boolean)) {
+      const [k, v] = p.split('=');
+      ziel[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
+    }
+  };
+  lies('param', SUCH_PARAMETER as Record<string, number | boolean>);
+  lies('neu', neuParameter);
   setzeSuchBudget(
     welten > 0
       ? { zeitMs: Number.POSITIVE_INFINITY, maxWelten: welten, minWelten: Math.min(welten, 24) }

@@ -9983,6 +9983,15 @@ span.hub-angebot-art.poker-jeton-stapel {
   background: none;
   width: calc(var(--hw) * 1.15);
   border-radius: 0.4rem;
+  /* Siehe .cambio-platz: ohne Seitenverhaeltnis keine Hoehe. */
+  aspect-ratio: 1 / 1.452;
+}
+/* Die offene Karte braucht weissen Grund (siehe .cambio-platz); der
+   verdeckte Stapel nicht — und er darf nicht abschneiden, sonst ist die
+   Zahl an seiner Ecke weg. */
+.cambio-stapel--offen {
+  overflow: hidden;
+  background: #fff;
 }
 .cambio-stapel .card,
 .cambio-stapel .card-img {
@@ -10036,6 +10045,17 @@ span.hub-angebot-art.poker-jeton-stapel {
 .cambio-gezogen .card-img {
   width: calc(var(--hw) * 1.5);
   height: auto;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+/* Die Karte selbst (ein `.pc-img` oder die gezeichnete Vorderseite): Die
+   Regeln oben greifen auf `.card` — eine Klasse, die es nicht mehr gibt.
+   Ohne feste Groesse war die gezeichnete Vorderseite ein Strich. */
+.cambio-gezogen > :not(.cambio-gezogen-hinweis) {
+  width: calc(var(--hw) * 1.5);
+  aspect-ratio: 1 / 1.452;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  background: #fff;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 .cambio-gezogen-hinweis {
@@ -10092,6 +10112,16 @@ span.hub-angebot-art.poker-jeton-stapel {
   border-radius: 0.35rem;
   background: none;
   width: calc(var(--hw) * 1.05);
+  /* Ohne festes Seitenverhaeltnis hatte der Platz keine Hoehe: Die gemalten
+     Blaetter brachten ihre eigene mit, die gezeichnete Rueckseite des
+     Standardblatts (`.pc-back`, height 100 %) klappte auf null zusammen —
+     die Karten der Mitspieler und der Stapel standen nur als Striche da
+     (gefunden am 30.11.2026 beim neuen Kartentisch). */
+  aspect-ratio: 1 / 1.452;
+  overflow: hidden;
+  /* Weisser Grund wie bei .pc: Die gezeichneten Vorderseiten des
+     Standardblatts sind durchsichtig und standen sonst direkt auf dem Filz. */
+  background: #fff;
 }
 .cambio-plaetze--fremd .cambio-platz {
   width: calc(var(--hw) * 0.6);
@@ -10116,6 +10146,10 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .cambio-platz:disabled {
   cursor: default;
+  /* Gesperrt heisst hier nur „gerade kein Ziel" — die Karte bleibt voll zu
+     sehen. Die allgemeine Abblendung gesperrter Knoepfe liess die Plaetze
+     der Mitspieler fast verschwinden. */
+  opacity: 1;
 }
 
 /* Beim Blindtausch bereits als erste Karte angetippt. */
@@ -10242,6 +10276,23 @@ span.hub-angebot-art.poker-jeton-stapel {
   width: 1.5rem;
   height: 2.18rem;
 }
+/* Die Karten selbst: `.card` gibt es nicht mehr (CardFront liefert `.pc-img`
+   oder die gezeichnete Vorderseite). Ohne feste Groesse wurden sie riesig,
+   schoben die Namen auf null Breite, und die gezeichneten standen ohne
+   weissen Grund auf dunklem Holz (30.11.2026). */
+.cambio-abrechnung-karten > * {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  aspect-ratio: 1 / 1.452;
+  border-radius: 0.2rem;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.cambio-abrechnung-name { min-width: 0; }
+/* „statt 23" unter die Punkte, sonst blieb vom Namen nur ein Buchstabe. */
+.cambio-abrechnung-punkte { text-align: right; }
+.cambio-abrechnung-punkte em { display: block; font-size: 0.68rem; line-height: 1.1; }
 .cambio-abrechnung-punkte {
   font-weight: 800;
   font-variant-numeric: tabular-nums;

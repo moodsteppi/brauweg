@@ -137,6 +137,25 @@ export class StichLoeser {
   /** Besuchte Knoten seit dem letzten `setzeWelt`. */
   knoten = 0;
 
+  /**
+   * Zusatzwertung je abgeschlossenem Stich, aus Sicht von Partei 0 — fuer
+   * Sonderpunkte wie im Doppelkopf (Fuchs gefangen, Doppelkopf, Karlchen).
+   * Bekommt die n Karten des Stichs ab `basis` in Legereihenfolge, den
+   * Anspieler, den Gewinner, die Parteien und ob es der letzte Stich ist.
+   * Null: keine Zusatzwertung. Darf zwischen zwei Stichproben wechseln, nicht
+   * waehrend einer (die Transpositionstabelle merkt sich die Werte).
+   */
+  stichExtra:
+    | ((
+        karten: Int16Array,
+        basis: number,
+        anspieler: number,
+        gewinner: number,
+        team: Int8Array,
+        letzter: boolean,
+      ) => number)
+    | null = null;
+
   constructor(regeln: StichRegeln) {
     const n = regeln.spieler;
     const k = regeln.karten.length;
@@ -373,7 +392,10 @@ export class StichLoeser {
       const gewinner = (this.anspieler + bi) % this.n;
       let augen = this.stichBonus;
       for (let i = 0; i < this.n; i++) augen += this.wert[this.stichKarte[basis + i]!]!;
-      const gewinn0 = this.team[gewinner] === 0 ? augen : 0;
+      const extra = this.stichExtra
+        ? this.stichExtra(this.stichKarte, basis, this.anspieler, gewinner, this.team, this.restKarten === 0)
+        : 0;
+      const gewinn0 = (this.team[gewinner] === 0 ? augen : 0) + extra;
       if (this.ersterStichEntscheidet && this.team[gewinner] === 0) {
         wert = gewinn0;
       } else {
