@@ -1,6 +1,60 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { BLATT_SPALTEN, BLATT_ZEILEN, FUSS, blattVon, rasterVon, type Emote, type Figur } from './lobby';
+import {
+  BLATT_KANTE,
+  BLATT_SPALTEN,
+  BLATT_ZEILEN,
+  FUSS,
+  blattVon,
+  buehnenBlattVon,
+  rasterVon,
+  type Emote,
+  type Figur,
+} from './lobby';
+
+/** Bühnenblätter, die schon geladen sind — ein zweites Mal blitzt nichts. */
+const geladen = new Set<string>();
+
+/**
+ * Das scharfe Bühnenblatt, sobald die Figur größer steht, als das normale
+ * Blatt hergibt (Zelle mal Gerätepixel). Bis es geladen ist, bleibt das
+ * normale Blatt stehen: lieber kurz weich als kurz leer.
+ */
+function useBuehnenBlatt(element: React.RefObject<HTMLSpanElement | null>, url: string | null): string | null {
+  const [gross, setGross] = useState(false);
+  const [, setGeladen] = useState(0);
+
+  useEffect(() => {
+    const el = element.current;
+    if (!url || !el || typeof ResizeObserver === 'undefined') return;
+    const pruefe = (): void => {
+      // 1,25: knapp darüber sieht man den Unterschied noch nicht, und das
+      // große Blatt kostet Ladezeit.
+      setGross(el.getBoundingClientRect().height * (window.devicePixelRatio || 1) > BLATT_KANTE * 1.25);
+    };
+    pruefe();
+    const beobachter = new ResizeObserver(pruefe);
+    beobachter.observe(el);
+    return () => beobachter.disconnect();
+  }, [element, url]);
+
+  useEffect(() => {
+    if (!url || !gross || geladen.has(url)) return;
+    let aktiv = true;
+    const bild = new Image();
+    bild.onload = () => {
+      geladen.add(url);
+      if (aktiv) setGeladen((n) => n + 1);
+    };
+    bild.src = url;
+    return () => {
+      aktiv = false;
+    };
+  }, [url, gross]);
+
+  return url && gross && geladen.has(url) ? url : null;
+}
+
 
 /**
  * Ein Lobby-Pinguin als Bildfolge: ein Blatt je Figur, eine Zeile je Emote.
@@ -37,6 +91,8 @@ export function LobbyFigur({
   const standbild = standbildWunsch ?? (emote === 'stand' ? 0 : undefined);
   const [bild, setBild] = useState(() => (standbild === undefined ? 0 : Math.min(raster.bilder - 1, Math.round(standbild * (raster.bilder - 1)))));
   const fertig = useRef(onFertig);
+  const element = useRef<HTMLSpanElement>(null);
+  const scharf = useBuehnenBlatt(element, buehnenBlattVon(figur, emote));
   fertig.current = onFertig;
 
   useEffect(() => {
@@ -69,16 +125,27 @@ export function LobbyFigur({
   // background-position in %: Versatz / (Blattgröße − Ausschnitt).
   const px = BLATT_SPALTEN - zellBreite <= 0 ? 0 : (x / (BLATT_SPALTEN - zellBreite)) * 100;
   const py = BLATT_ZEILEN - 1 <= 0 ? 0 : (y / (BLATT_ZEILEN - 1)) * 100;
+  // Das Bühnenblatt ist nur EINE Zeile: die Bilder dieser Bewegung nebeneinander.
+  const zeileX = raster.bilder <= 1 ? 0 : (bild / (raster.bilder - 1)) * 100;
   return (
     <span
+      ref={element}
       className="sg-figur"
       aria-hidden="true"
       style={{
         height: hoehe,
         aspectRatio: String(zellBreite),
-        backgroundImage: `url(${blattVon(figur)})`,
-        backgroundSize: `${(BLATT_SPALTEN / zellBreite) * 100}% ${BLATT_ZEILEN * 100}%`,
-        backgroundPosition: `${px}% ${py}%`,
+        ...(scharf
+          ? {
+              backgroundImage: `url(${scharf})`,
+              backgroundSize: `${raster.bilder * 100}% 100%`,
+              backgroundPosition: `${zeileX}% 0%`,
+            }
+          : {
+              backgroundImage: `url(${blattVon(figur)})`,
+              backgroundSize: `${(BLATT_SPALTEN / zellBreite) * 100}% ${BLATT_ZEILEN * 100}%`,
+              backgroundPosition: `${px}% ${py}%`,
+            }),
         // Die Füße stehen im Blatt nicht am Zellrand, sondern bei FUSS — so
         // tief rückt die Figur nach unten, damit sie auf der Linie steht.
         marginBottom: `calc(${hoehe} * ${(FUSS - 1).toFixed(3)})`,

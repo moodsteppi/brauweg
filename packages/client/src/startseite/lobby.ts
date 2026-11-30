@@ -70,7 +70,35 @@ export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', '
  * links und Figur auf der Buehne zusammenpassen.
  */
 function datei(figur: Figur): string {
-  return figur === 'basis' && pinguinNeu ? 'basis-neu' : figur;
+  return pinguinNeu && NEU_FASSUNG.has(figur) ? `${figur}-neu` : figur;
+}
+
+/**
+ * Figuren, die hinter `?pinguin=neu` eine neue Fassung haben. `eisvogel`
+ * (Zylinder und Fliege) kam am 30.11.2026 dazu: Robin trägt ihn, und an ihm
+ * soll er den Unterschied sehen — betonte Linie zwischen Weiß und Dunkel
+ * (`figuren3d/lokal/kanten-betonen.py`) und das scharfe Bühnenblatt.
+ */
+const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(['basis', 'eisvogel']);
+
+/** Kantenlänge einer Zelle im normalen Blatt und im Bühnenblatt (Pixel). */
+export const BLATT_KANTE = 384;
+export const BUEHNE_KANTE = 768;
+
+/**
+ * Das scharfe Bühnenblatt einer Bewegung — oder `null`, wenn es keins gibt.
+ *
+ * Robin (30.11.2026, iPhone): „so richtig scharf wirkt er teils noch nicht“.
+ * Allein auf der Bühne ist die Figur dort rund 900 Gerätepixel hoch, die
+ * Zelle im Blatt hat 384 — das Bild wird mehr als doppelt hochgezogen. Ein
+ * ganzes Blatt in 768 wäre 9216 × 6144 Pixel; das will Safari nicht
+ * dekodieren. Deshalb eine Datei je Bewegung (eine Zeile, höchstens 9216 × 768),
+ * nachgeladen erst, wenn die Figur wirklich so groß steht (`LobbyFigur.tsx`).
+ * Nur für die neuen Fassungen — kein Bild auf eine Datei, die es nicht gibt.
+ */
+export function buehnenBlattVon(figur: Figur, emote: Emote): string | null {
+  if (!pinguinNeu || !NEU_FASSUNG.has(figur)) return null;
+  return `/start/gruppe/buehne/${datei(figur)}/${emote}.webp`;
 }
 
 export function blattVon(figur: Figur): string {
