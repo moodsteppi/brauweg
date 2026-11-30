@@ -9,7 +9,7 @@
  * BroRemote (dort rechnet der Fernseher).
  */
 import { eingabeLesen, KEGEL, type WurfEingabe } from './bahn.js';
-import { bogen, VOLL, anzahl, type Bogen, type Durchgaenge } from './wertung.js';
+import { bogen, frischerSatz, VOLL, anzahl, type Bogen, type Durchgaenge } from './wertung.js';
 
 export interface Regeln { readonly durchgaenge: Durchgaenge }
 export const REGELN_VORGABE: Regeln = { durchgaenge: 10 };
@@ -24,6 +24,8 @@ export interface WurfEintrag {
   readonly gefallen: number;
   /** Vom Bot geworfen (Bot-Sitz oder Vertretung nach der Zugzeit). */
   readonly bot?: true;
+  /** Wurf auf einen frisch gestellten Satz: nur dann sind zehn ein Strike. */
+  readonly frisch: boolean;
 }
 
 export interface Partie {
@@ -39,7 +41,13 @@ export interface Partie {
 }
 
 export type Aktion =
-  | { readonly art: 'wurf'; readonly eingabe: WurfEingabe; readonly bot?: true }
+  /**
+   * `nr` ist die Nummer, die dieser Wurf bekommen soll (Länge des Protokolls + 1).
+   * Ohne sie könnte ein verspäteter oder doppelt geschickter Wurf für den
+   * nächsten Wurf desselben Sitzes zählen (codex-Befund). Fehlt sie, gilt der
+   * Wurf für den aktuellen Stand (lokales Spiel, ältere Geräte).
+   */
+  | { readonly art: 'wurf'; readonly eingabe: WurfEingabe; readonly nr?: number; readonly bot?: true }
   | { readonly art: 'aufgeben' };
 
 export interface Sicht {
@@ -56,6 +64,10 @@ export interface Sicht {
   readonly wurfNr: number;
   readonly verlassen: readonly number[];
   readonly fertig: boolean;
+  /** Die Rangliste des Moduls (dieselbe Regel wie `standings`), damit kein Bildschirm sie nachbaut. */
+  readonly rangliste: readonly Platz[];
+  /** Ist der nächste Wurf auf einen frisch gestellten Satz? */
+  readonly frisch: boolean;
 }
 
 export function erstellen(sitze: number, regeln: Regeln = REGELN_VORGABE): Partie {
@@ -82,15 +94,17 @@ function naechster(p: Partie, ab: number): number | null {
  * Kegel; sie wird auf die stehenden beschnitten, damit ein fehlerhafter
  * Rechner nie mehr als zehn Kegel in einen Durchgang zählt.
  */
-export function werfen(p: Partie, sitz: number, roh: unknown, umwerfen: (e: WurfEingabe, stehend: number) => number, bot = false): Partie {
+export function werfen(p: Partie, sitz: number, roh: unknown, umwerfen: (e: WurfEingabe, stehend: number) => number, bot = false, nr?: unknown): Partie {
   if (p.fertig || sitz !== p.amZug) throw new Error('Du bist nicht am Zug');
+  if (nr !== undefined && nr !== p.protokoll.length + 1) throw new Error('Dieser Wurf gehört zu einem älteren Stand');
   const eingabe = eingabeLesen(roh);
   if (!eingabe) throw new Error('Ungültiger Wurf');
   const vorher = p.stehend;
   const gefallen = umwerfen(eingabe, vorher) & vorher;
   const n = anzahl(gefallen);
   const wuerfe = p.wuerfe.map((w, i) => i === sitz ? [...w, n] : w);
-  const eintrag: WurfEintrag = { nr: p.protokoll.length + 1, sitz, eingabe, vorher, gefallen, ...(bot ? { bot: true as const } : {}) };
+  const frisch = frischerSatz(bogen(p.wuerfe[sitz]!, p.regeln.durchgaenge), p.regeln.durchgaenge);
+  const eintrag: WurfEintrag = { nr: p.protokoll.length + 1, sitz, eingabe, vorher, gefallen, frisch, ...(bot ? { bot: true as const } : {}) };
   const b = bogen(wuerfe[sitz]!, p.regeln.durchgaenge);
   const zwischen: Partie = { ...p, wuerfe, protokoll: [...p.protokoll, eintrag] };
   // Durchgang noch nicht vorbei: derselbe wirft weiter. Stehen danach
@@ -119,7 +133,8 @@ export function sichtFuer(p: Partie, sitz: number | null, seit = 0): Sicht {
   return {
     meinSitz: sitz, sitze: p.sitze, regeln: p.regeln, amZug: p.fertig ? null : p.amZug, stehend: p.stehend,
     boegen: p.wuerfe.map(w => bogen(w, p.regeln.durchgaenge)), protokoll: p.protokoll.slice(ab), abIndex: ab,
-    wurfNr: p.protokoll.length, verlassen: p.verlassen, fertig: p.fertig,
+    wurfNr: p.protokoll.length, verlassen: p.verlassen, fertig: p.fertig, rangliste: rangliste(p),
+    frisch: !p.fertig && frischerSatz(bogen(p.wuerfe[p.amZug]!, p.regeln.durchgaenge), p.regeln.durchgaenge),
   };
 }
 

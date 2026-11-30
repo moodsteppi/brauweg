@@ -16,7 +16,9 @@ import { physikLaden, wurfRechnen } from './physik.js';
 import { botWurf, type BotStufe } from './bot.js';
 import { erstellen, rangliste, sichtFuer, verlassen, werfen, type Aktion, type Partie, type Regeln, type Sicht } from './partie.js';
 
-await physikLaden();
+// Scheitert das WebAssembly, startet der Server trotzdem; jeder Wurf wirft dann
+// verständlich („Physik nicht geladen“), statt die ganze Registry mitzureißen.
+await physikLaden().catch((e: unknown) => console.error('Pinguin-Kegeln: Physik ließ sich nicht laden', e));
 
 /** Kurz zuerst: Quick-Play nimmt die erste Spielart, und mit Fremden sind fünf Durchgänge angenehmer. */
 export const SPIELARTEN: readonly Spielart[] = [
@@ -26,7 +28,8 @@ export const SPIELARTEN: readonly Spielart[] = [
 ];
 const SITZE = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const codec = snapshotCodec<Partie>(1);
-const umwerfen = (e: Parameters<typeof wurfRechnen>[0], stehend: number) => wurfRechnen(e, stehend).gefallen;
+// Ohne Bildaufzeichnung: Der Server braucht nur die gefallenen Kegel.
+const umwerfen = (e: Parameters<typeof wurfRechnen>[0], stehend: number) => wurfRechnen(e, stehend, false).gefallen;
 
 export const kegeln: GameModule<Partie, Aktion, Sicht, Regeln> = {
   meta: {
@@ -52,10 +55,10 @@ export const kegeln: GameModule<Partie, Aktion, Sicht, Regeln> = {
   act(p, sitz, aktion) {
     if (aktion?.art === 'aufgeben') return verlassen(p, sitz);
     if (aktion?.art !== 'wurf') throw new Error('Unbekannte Aktion');
-    return werfen(p, sitz, aktion.eingabe, umwerfen, aktion.bot === true);
+    return werfen(p, sitz, aktion.eingabe, umwerfen, aktion.bot === true, aktion.nr);
   },
   // Nur der Bot-Weg darf `bot` setzen: Ein Gerät, das es mitschickt, wirft trotzdem als Mensch.
-  vomGeraet: (a) => (a?.art === 'wurf' ? { art: 'wurf', eingabe: a.eingabe } : a),
+  vomGeraet: (a) => (a?.art === 'wurf' ? { art: 'wurf', eingabe: a.eingabe, ...(a.nr !== undefined ? { nr: a.nr } : {}) } : a),
   currentActor: (p) => (p.fertig ? null : p.amZug),
   // Ein Wurf ist ein Punkt in einem Raum aus vier Zahlen, nicht aufzählbar;
   // der Bildschirm baut ihn aus der Wurfgeste (wie Skat beim Drücken).
@@ -68,7 +71,7 @@ export const kegeln: GameModule<Partie, Aktion, Sicht, Regeln> = {
   viewCursor: (p) => p.protokoll.length,
   botAction: (s, level) => {
     if (s.meinSitz === null || s.amZug !== s.meinSitz) throw new Error('Bot ist nicht am Zug');
-    return { art: 'wurf', eingabe: botWurf(s.stehend, s.wurfNr, s.meinSitz, (level ?? 'standard') as BotStufe), bot: true };
+    return { art: 'wurf', eingabe: botWurf(s.stehend, s.wurfNr, s.meinSitz, (level ?? 'standard') as BotStufe), nr: s.wurfNr + 1, bot: true };
   },
   serialize: codec.serialize, deserialize: codec.deserialize,
   xpBasis: (p) => (p.fertig ? Object.fromEntries(p.wuerfe.map((_, i) => [i, p.verlassen.includes(i) ? 0 : p.regeln.durchgaenge * 10])) : {}),

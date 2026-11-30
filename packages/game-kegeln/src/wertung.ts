@@ -140,3 +140,18 @@ function pruefe(n: number, max: number): void {
 
 /** Wie viele Kegel ein Strike-Durchgang mindestens bringt: für Bots und Anzeige. */
 export const PERFEKT: Record<Durchgaenge, number> = { 5: 150, 10: 300 };
+
+/**
+ * Steht vor dem nächsten Wurf ein frisch gestellter Satz? Nur dann ist „alle
+ * zehn“ ein Strike. Wer im ersten Wurf null trifft, hat danach auch zehn
+ * stehen, aber der zweite Wurf darauf ist ein Spare (das zeigte die Bühne
+ * erst falsch als STRIKE an).
+ */
+export function frischerSatz(b: Bogen, durchgaenge: Durchgaenge): boolean {
+  if (b.fertig) return false;
+  if (b.wurfImDurchgang === 0) return true;
+  if (b.laufend !== durchgaenge - 1) return false;
+  const w = b.durchgaenge[b.laufend]?.wuerfe ?? [];
+  if (w.length === 1) return w[0] === 10;
+  return (w[0] === 10 && w[1] === 10) || (w[0] !== 10 && w[0]! + w[1]! === 10);
+}

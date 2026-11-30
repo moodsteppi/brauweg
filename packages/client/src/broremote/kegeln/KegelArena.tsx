@@ -16,7 +16,7 @@ import type { Aktion, KegelPrivat, Privat, Spieler } from '@brauweg/broremote-ke
 import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { botWurf } from '@brauweg/game-kegeln/bot';
 import { erstellen, rangliste, sichtFuer, verlassen, werfen, type Partie } from '@brauweg/game-kegeln/partie';
-import type { Durchgaenge } from '@brauweg/game-kegeln/wertung';
+import { frischerSatz, type Durchgaenge } from '@brauweg/game-kegeln/wertung';
 import type { EingabeEmpfang } from '../building/BauArena';
 import type { BuehnenWurf } from '../../minispiele/kegeln/Buehne';
 import { Zettel } from '../../minispiele/kegeln/Zettel';
@@ -24,6 +24,9 @@ import '../../minispiele/kegeln/kegeln.css';
 
 const Spielansicht = lazy(() => import('../../minispiele/kegeln/Spielansicht').then((m) => ({ default: m.Spielansicht })));
 const VERTRETUNG_MS = 20_000;
+/** Ist das Handy da, aber niemand wirft (weggelegt, eingeschlafen), springt der Bot später ein. */
+const UNTAETIG_MS = 60_000;
+const SPEICHER = 'brauweg.kegeln.broremote.';
 
 type Eigenschaften = {
   id: string; seed: number; spieler: Spieler[]; verbunden: boolean; durchgaenge: Durchgaenge;
@@ -33,19 +36,32 @@ type Eigenschaften = {
 export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   // Die Sitzordnung steht mit dem Start fest; wer später geht, wird übersprungen.
   const anfang = useRef(p.spieler);
-  const [partie, setPartie] = useState<Partie>(() => erstellen(Math.max(1, anfang.current.length), { durchgaenge: p.durchgaenge }));
+  // Der Stand liegt zusätzlich im sessionStorage des Gastgebers: Lädt der Fernseher neu,
+  // geht es mit derselben Partie weiter statt mit einer leeren (codex-Befund).
+  const [partie, setPartie] = useState<Partie>(() => {
+    try {
+      const alt = JSON.parse(sessionStorage.getItem(SPEICHER + p.id) ?? 'null') as Partie | null;
+      if (alt && alt.sitze === Math.max(1, anfang.current.length) && Array.isArray(alt.protokoll)) return alt;
+    } catch { /* kein Speicher: neu beginnen */ }
+    return erstellen(Math.max(1, anfang.current.length), { durchgaenge: p.durchgaenge });
+  });
+  useEffect(() => { try { sessionStorage.setItem(SPEICHER + p.id, JSON.stringify(partie)); } catch { /* voll oder gesperrt */ } }, [partie, p.id]);
   const [wurf, setWurf] = useState<(BuehnenWurf & { sitz: number; vertreten: boolean }) | null>(null);
   const [ziel, setZiel] = useState<WurfEingabe | null>(null);
   const zaehler = useRef(0);
-  const sicht = sichtFuer(partie, null);
+  const sicht = useMemo(() => sichtFuer(partie, null), [partie]);
   const dran = partie.fertig ? null : partie.amZug;
   const werte = useRef({ partie, wurf, dran }); werte.current = { partie, wurf, dran };
+  /** Synchron reserviert: Zwei Nachrichten vor dem nächsten Render dürfen nicht beide werfen. */
+  const reserviert = useRef<number | null>(null);
 
   const starte = useCallback((sitz: number, eingabe: WurfEingabe, vertreten = false) => {
     const { partie: pa } = werte.current;
+    if (reserviert.current === pa.protokoll.length + 1) return;
+    reserviert.current = pa.protokoll.length + 1;
     const b = sichtFuer(pa, null).boegen[sitz]!;
     setZiel(null);
-    setWurf({ id: ++zaehler.current, sitz, eingabe, vorher: pa.stehend, ballFarbe: anfang.current[sitz]?.farbe ?? '#2f6bff', ersterWurf: b.wurfImDurchgang === 0 || b.stehenVorher === 10, vertreten });
+    setWurf({ id: ++zaehler.current, sitz, eingabe, vorher: pa.stehend, ballFarbe: anfang.current[sitz]?.farbe ?? '#2f6bff', ersterWurf: frischerSatz(b, pa.regeln.durchgaenge), vertreten });
   }, []);
 
   // Eingaben der Handys
@@ -53,7 +69,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
     p.eingaben.current = (id: string, a: Aktion) => {
       const { partie: pa, wurf: w, dran: d } = werte.current;
       const sitz = anfang.current.findIndex((s) => s.id === id);
-      if (sitz < 0 || d === null || sitz !== d || w) return;
+      if (sitz < 0 || d === null || sitz !== d || w || reserviert.current === pa.protokoll.length + 1) return;
       if (a.art === 'kegelziel') setZiel({ x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall });
       else if (a.art === 'kegelwurf' && a.zug === pa.protokoll.length + 1) starte(sitz, { x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall });
     };
@@ -71,11 +87,11 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   // Fehlt der Bro am Zug, wirft nach einer Weile ein Bot für ihn.
   const fehlt = dran !== null && !p.spieler.some((s) => s.id === anfang.current[dran]?.id && s.verbunden);
   useEffect(() => {
-    if (!fehlt || dran === null || wurf) return;
+    if (dran === null || wurf) return;
     const t = setTimeout(() => {
       const pa = werte.current.partie;
       if (werte.current.dran === dran && !werte.current.wurf) starte(dran, botWurf(pa.stehend, pa.protokoll.length, dran, 'standard'), true);
-    }, VERTRETUNG_MS);
+    }, fehlt ? VERTRETUNG_MS : UNTAETIG_MS);
     return () => clearTimeout(t);
   }, [fehlt, dran, wurf, starte]);
 
@@ -84,9 +100,18 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
     const w = wurfRef.current;
     if (!w || w.id !== id) return;
     wurfRef.current = null;
+    reserviert.current = null;
     setWurf(null);
-    setPartie((pa) => werfen(pa, w.sitz, w.eingabe, () => gefallen, w.vertreten));
+    // Ging der Werfer während der Animation (Zug weitergeschaltet, Partie vorbei),
+    // verfällt der Wurf, statt im Updater eine Ausnahme zu werfen (codex-Befund).
+    setPartie((pa) => {
+      if (pa.fertig || pa.amZug !== w.sitz || pa.stehend !== w.vorher) return pa;
+      try { return werfen(pa, w.sitz, w.eingabe, () => gefallen, w.vertreten); } catch { return pa; }
+    });
   }, []);
+
+  // Eine Vorschau gilt nur für den Wurf, für den sie kam.
+  useEffect(() => { setZiel(null); }, [dran, partie.protokoll.length]);
 
   // Privater Stand für jedes Handy
   const platz = useMemo(() => rangliste(partie), [partie]);
@@ -132,9 +157,9 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         schluss={partie.fertig && !wurf ? (
           <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">
             <small>SPIEL VORBEI</small>
-            <h2>{rang[0] ? `${namen[rang[0].sitz]} gewinnt!` : 'Fertig!'}</h2>
+            <h2>{(() => { const s = rang.filter((r) => r.platz === 1 && !r.verlassen); return s.length === 1 ? `${namen[s[0]!.sitz]} gewinnt!` : s.length > 1 ? 'Unentschieden!' : 'Fertig!'; })()}</h2>
             <ol>{rang.map((r) => <li key={r.sitz}><b>{r.platz}.</b><i style={{ background: farben[r.sitz] }} />{namen[r.sitz]}<strong>{r.punkte}</strong></li>)}</ol>
-            <Zettel namen={namen} farben={farben} boegen={sicht.boegen} durchgaenge={partie.regeln.durchgaenge} amZug={null} kompakt />
+            <div className="kg-zettel-scroll"><Zettel namen={namen} farben={farben} boegen={sicht.boegen} durchgaenge={partie.regeln.durchgaenge} amZug={null} kompakt /></div>
             <button className="kg-gold" onClick={p.zurLobby}>Zurück in die Lobby</button>
           </div>
         ) : null}

@@ -47,36 +47,58 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
 
   const setze = useCallback((teil: Partial<WurfEingabe>) => setE((alt) => ({ ...alt, ...teil })), []);
 
-  // --- Ziehen
+  // --- Ziehen: genau ein Finger (pointerId), der Wurf entsteht aus der Loslass-Position
+  // selbst, nicht aus dem letzten gezeichneten Stand (codex-Befund: schnelle Züge warfen veraltet).
+  const finger = useRef<{ id: number; x0: number; y0: number; r0: number } | null>(null);
+  const ausZug = (x: number, y: number): Partial<WurfEingabe> | null => {
+    const f = finger.current;
+    if (!f) return null;
+    const b = flaeche.current?.getBoundingClientRect();
+    const breite = b?.width ?? 360, hoehe = b?.height ?? 400;
+    const dx = x - f.x0, dy = y - f.y0;
+    // Schleuder: nach unten = Kraft, seitlich = Richtung (gegenläufig, fein in der Mitte)
+    const seit = -dx / (breite * 0.5);
+    return {
+      richtung: klemme(f.r0 + Math.sign(seit) * Math.pow(Math.abs(seit), 1.35) * 330, GRENZE.richtung),
+      kraft: klemme(Math.max(0, dy) / (hoehe * (controller ? 0.55 : 0.42)) * 1000, GRENZE.kraft, 0),
+    };
+  };
   const runter = (ev: React.PointerEvent<HTMLDivElement>) => {
-    if (!aktiv) return;
+    if (!aktiv || finger.current) return;
     (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId);
+    finger.current = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, r0: eRef.current.richtung };
     setZug({ x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0, r0: eRef.current.richtung });
   };
   const bewegen = (ev: React.PointerEvent<HTMLDivElement>) => {
-    if (!zug || !aktiv) return;
-    const b = flaeche.current?.getBoundingClientRect();
-    const breite = b?.width ?? 360, hoehe = b?.height ?? 400;
-    const dx = ev.clientX - zug.x0, dy = ev.clientY - zug.y0;
-    setZug({ ...zug, dx, dy });
-    // Schleuder: nach unten = Kraft, seitlich = Richtung (gegenläufig, fein in der Mitte)
-    const seit = -dx / (breite * 0.5);
-    const richtung = klemme(zug.r0 + Math.sign(seit) * Math.pow(Math.abs(seit), 1.35) * 330, GRENZE.richtung);
-    const kraft = klemme(Math.max(0, dy) / (hoehe * (controller ? 0.55 : 0.42)) * 1000, GRENZE.kraft, 0);
-    setze({ richtung, kraft });
+    const f = finger.current;
+    if (!f || ev.pointerId !== f.id || !aktiv) return;
+    setZug({ x0: f.x0, y0: f.y0, dx: ev.clientX - f.x0, dy: ev.clientY - f.y0, r0: f.r0 });
+    const t = ausZug(ev.clientX, ev.clientY);
+    if (t) setze(t);
   };
-  const hoch = () => {
-    if (!zug) return;
-    const gezogen = zug.dy > 24;
+  const hoch = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const f = finger.current;
+    if (!f || ev.pointerId !== f.id) return;
+    const t = ausZug(ev.clientX, ev.clientY);
+    const gezogen = ev.clientY - f.y0 > 24;
+    finger.current = null;
     setZug(null);
-    if (gezogen && aktiv) { brumm(25); onWerfen(eRef.current); }
+    if (gezogen && aktiv && t) {
+      const wurf = { ...eRef.current, ...t };
+      setE(wurf);
+      brumm(25);
+      onWerfen(wurf);
+    }
   };
+  const abbrechen = () => { finger.current = null; setZug(null); };
+  useEffect(() => { if (!aktiv) abbrechen(); }, [aktiv]);
 
   // --- Tastatur
   useEffect(() => {
     if (!aktiv) return;
     const taste = (ev: KeyboardEvent) => {
-      if (ev.target instanceof HTMLInputElement) return;
+      // Nicht auf Knöpfen, Reglern oder Eingabefeldern: Enter dort gehört dem Element.
+      if (ev.target instanceof HTMLElement && ev.target.closest('button, input, select, textarea, a')) return;
       const a = eRef.current;
       const m: Record<string, Partial<WurfEingabe>> = {
         ArrowLeft: { richtung: klemme(a.richtung - 6, GRENZE.richtung) }, ArrowRight: { richtung: klemme(a.richtung + 6, GRENZE.richtung) },
@@ -101,7 +123,8 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
         onPointerDown={runter}
         onPointerMove={bewegen}
         onPointerUp={hoch}
-        onPointerCancel={() => setZug(null)}
+        onPointerCancel={abbrechen}
+        onLostPointerCapture={abbrechen}
         role="application"
         aria-label="Wurffläche: nach unten ziehen und loslassen"
       >

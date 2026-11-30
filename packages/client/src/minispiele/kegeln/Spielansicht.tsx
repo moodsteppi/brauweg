@@ -9,6 +9,8 @@ import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import type { Bogen, Durchgaenge } from '@brauweg/game-kegeln/wertung';
 import { Buehne, type Ansage, type BuehnenWurf } from './Buehne';
 import { VORGABE, Zielen } from './Zielen';
+import { FARBEN } from './farben';
+import { physikGeladen, wurfRechnen } from '@brauweg/game-kegeln/physik';
 import { Zettel } from './Zettel';
 import type { Phase } from './abspiel';
 import './kegeln.css';
@@ -26,7 +28,7 @@ export interface Lage {
   hinweis?: string | null;
 }
 
-export const FARBEN = ['#2f6bff', '#ff4f7b', '#2fd08a', '#ffb12f', '#a35bff', '#21c7e0', '#ff7a2f', '#e8e8f0'];
+export { FARBEN } from './farben';
 
 export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZusatz, schluss, ansicht = 'handy', fremdeVorschau = null }: {
   lage: Lage;
@@ -57,6 +59,15 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
   const darf = lage.ichDarf && !wurf && bereit && !lage.fertig;
   useEffect(() => { if (!darf) setVorschau(null); }, [darf]);
   useEffect(() => { if (!wurf) setEilig(false); }, [wurf]);
+  // Fällt die 3D-Bühne aus (Grafikkontext verloren), läuft die Partie trotzdem weiter:
+  // Ergebnis vom Server oder aus der Physik ohne Bild (codex-Befund: sonst hing die Runde).
+  useEffect(() => {
+    if (!panne || !wurf) return;
+    let gef = wurf.erzwungen ?? null;
+    if (gef == null) { try { gef = physikGeladen() ? wurfRechnen(wurf.eingabe, wurf.vorher, false).gefallen : 0; } catch { gef = 0; } }
+    const t = setTimeout(() => onWurfEnde(wurf.id, gef! & wurf.vorher), 700);
+    return () => clearTimeout(t);
+  }, [panne, wurf, onWurfEnde]);
   useEffect(() => {
     if (!ansage) return;
     const t = setTimeout(() => setAnsage(null), ansage.art === 'strike' ? 2300 : 1700);
@@ -110,11 +121,11 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
       {!lage.fertig && (
         <div className="kg-wer" role="status" aria-live="polite">
           <i style={{ background: lage.farben[dran] }} />
-          <span>{lage.hinweis ?? (name === 'Du' ? (lage.ichDarf ? 'Du bist dran' : 'Du wirfst') : lage.ichDarf ? `${name} ist dran` : `${name} wirft`)}</span>
+          <span>{lage.hinweis ?? (name === 'Du' ? (lage.ichDarf && !wurf ? 'Du bist dran' : 'Du wirfst') : lage.ichDarf && !wurf ? `${name} ist dran` : `${name} wirft`)}</span>
           <b>Durchgang {durchgang}/{lage.durchgaenge}{b && b.wurfImDurchgang > 0 ? ` · Wurf ${b.wurfImDurchgang + 1}` : ''}</b>
         </div>
       )}
-      {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div>}
+      {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><div className="kg-zettel-scroll"><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div></div>}
       {ansage && <div key={ansage.n} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
       {wurf && phase !== 'fertig' && <p className="kg-vorspulen">Tippen zum Vorspulen</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}

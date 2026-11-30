@@ -112,3 +112,45 @@ test('Modul: Gerät kann sich nicht als Bot ausgeben, Bot-Stufen streuen verschi
   assert.deepEqual(kegeln.validateConfig({ durchgaenge: 7 }, 2, 1).length, 1);
   assert.deepEqual(kegeln.validateConfig({ durchgaenge: 5 }, 2, 1), []);
 });
+
+test('Wurfnummer bindet den Wurf an den Stand: verspätete oder doppelte Würfe zählen nicht', () => {
+  let p = erstellen(1, { durchgaenge: 5 });
+  p = werfen(p, 0, E, feste([3]), false, 1);
+  assert.throws(() => werfen(p, 0, E, feste([3]), false, 1), /älteren Stand/);
+  p = werfen(p, 0, E, feste([3]), false, 2);
+  assert.equal(p.protokoll.length, 2);
+});
+
+test('frischer Satz: nach einer Null ist „alle zehn“ ein Spare, im letzten Durchgang X – / und – / X', () => {
+  let p = erstellen(1, { durchgaenge: 5 });
+  p = werfen(p, 0, E, feste([0]));
+  assert.equal(p.protokoll[0]!.frisch, true);
+  assert.equal(sichtFuer(p, 0).frisch, false, 'zweiter Wurf auf zehn stehende ist kein frischer Satz');
+  p = werfen(p, 0, E, feste([10]));
+  assert.equal(p.protokoll[1]!.frisch, false);
+  // Bis zum letzten Durchgang auffüllen
+  for (let i = 0; i < 3; i++) p = werfen(p, 0, E, feste([10]));
+  // Letzter Durchgang: X – /
+  p = werfen(p, 0, E, feste([10]));
+  assert.equal(sichtFuer(p, 0).frisch, true, 'nach X frisch');
+  p = werfen(p, 0, E, feste([0]));
+  assert.equal(sichtFuer(p, 0).frisch, false, 'nach X – nicht frisch');
+  p = werfen(p, 0, E, feste([10]));
+  assert.equal(p.fertig, true);
+  assert.deepEqual(sichtFuer(p, 0).boegen[0]!.durchgaenge[4]!.zeichen, ['X', '-', '/']);
+  let q = erstellen(1, { durchgaenge: 5 });
+  for (let i = 0; i < 8; i++) q = werfen(q, 0, E, feste([0]));
+  q = werfen(q, 0, E, feste([0]));
+  q = werfen(q, 0, E, feste([10]));
+  assert.equal(sichtFuer(q, 0).frisch, true, 'nach – / frisch');
+  q = werfen(q, 0, E, feste([10]));
+  assert.deepEqual(sichtFuer(q, 0).boegen[0]!.durchgaenge[4]!.zeichen, ['-', '/', 'X']);
+});
+
+test('Sicht trägt die Rangliste des Moduls (Gleichstand teilt den Platz, wer ging steht hinten)', () => {
+  let p = erstellen(3, { durchgaenge: 5 });
+  p = verlassen(p, 2);
+  const s = sichtFuer(p, null);
+  assert.deepEqual(s.rangliste.map((r) => r.platz), [1, 1, 3]);
+  assert.equal(s.rangliste[2]!.verlassen, true);
+});

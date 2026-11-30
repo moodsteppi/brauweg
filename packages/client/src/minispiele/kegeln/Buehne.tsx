@@ -157,6 +157,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
   useEffect(() => () => {
     if (!welt) return;
     welt.halle.entsorgen(); welt.geo.dispose(); welt.stoff.dispose(); welt.ballTex.dispose(); welt.schatten.dispose();
+    (welt.kugel.material as MeshStandardMaterial).map?.dispose();
     (welt.kugel.material as MeshStandardMaterial).dispose(); welt.kugel.geometry.dispose(); welt.punkte.geometry.dispose(); (welt.punkte.material as Material).dispose();
   }, [welt]);
 
@@ -219,6 +220,9 @@ function Szene(p: BuehneProps): React.JSX.Element {
   }, [p.stehend]);
 
   const zwischen = useMemo(() => new Float32Array(BILD_LAENGE), []);
+  const bahnCache = useRef<{ schluessel: string; bahn: ReturnType<typeof ballBahn> }>({ schluessel: '', bahn: [] });
+  // Beim Verlassen einen noch rechnenden Wurf freigeben (das WebAssembly hält sonst die Welt).
+  useEffect(() => () => { lauf.current?.wurf?.verwerfen(); lauf.current = null; }, []);
   // Funken-Pool (kleine helle Rauten, die auseinanderfliegen)
   const funkenNetz = useMemo(() => funkenPool(), []);
   useEffect(() => () => { funkenNetz.netz.geometry.dispose(); (funkenNetz.netz.material as Material).dispose(); funkenNetz.netz.dispose(); }, [funkenNetz]);
@@ -393,7 +397,10 @@ function Szene(p: BuehneProps): React.JSX.Element {
     // --- Vorschau
     if (pr.vorschau && !L) {
       punkte.visible = true;
-      bandSetzen(punkte, ballBahn(pr.vorschau, 2), t);
+      // Die Bahn nur neu rechnen, wenn sich das Ziel ändert; das Lauflicht läuft trotzdem jedes Bild.
+      const v = pr.vorschau, schluessel = `${v.x}|${v.richtung}|${v.kraft}|${v.drall}`;
+      if (bahnCache.current.schluessel !== schluessel) bahnCache.current = { schluessel, bahn: ballBahn(v, 2) };
+      bandSetzen(punkte, bahnCache.current.bahn, t);
     } else punkte.visible = false;
 
     // --- Lichterpunkte funkeln beim Jubel
@@ -564,7 +571,7 @@ interface Figuren {
 
 function useFiguren(): Figuren {
   const [werfer, setWerfer] = useState<{ wurzel: Group; mixer: AnimationMixer; stand: AnimationAction | null; lauf: AnimationAction | null; flosse: Object3D | null; ruhe: Quaternion | null } | null>(null);
-  const [publikum, setPublikum] = useState<{ netz: InstancedMesh; plaetze: { x: number; y: number; z: number; dreh: number; phase: number }[] } | null>(null);
+  const [publikum, setPublikum] = useState<{ netz: InstancedMesh; quelle: Object3D; plaetze: { x: number; y: number; z: number; dreh: number; phase: number }[] } | null>(null);
 
   useEffect(() => {
     let aus = false;
@@ -602,12 +609,12 @@ function useFiguren(): Figuren {
       const farben = [0xffffff, 0xf3e6ff, 0xe6f6ff, 0xfff0e0, 0xe8ffe8];
       plaetze.forEach((_, i) => netz.setColorAt(i, new Color(farben[i % farben.length]!)));
       netz.frustumCulled = false;
-      setPublikum({ netz, plaetze });
+      setPublikum({ netz, quelle: gltf.scene, plaetze });
     }, undefined, () => {});
     return () => { aus = true; };
   }, []);
   useEffect(() => () => { if (werfer) entsorge(werfer.wurzel); }, [werfer]);
-  useEffect(() => () => { if (publikum) { publikum.netz.dispose(); } }, [publikum]);
+  useEffect(() => () => { if (publikum) { publikum.netz.dispose(); entsorge(publikum.quelle); } }, [publikum]);
 
   const laufAktiv = useRef(false);
   const o = useMemo(() => new Object3D(), []);

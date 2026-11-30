@@ -21,7 +21,7 @@ import { t } from '../i18n';
 import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
-import { FARBEN } from '../minispiele/kegeln/Spielansicht';
+import { FARBEN } from '../minispiele/kegeln/farben';
 import { Zettel } from '../minispiele/kegeln/Zettel';
 import '../minispiele/kegeln/kegeln.css';
 
@@ -104,19 +104,34 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Renderläufen, sähe das Zeichnen nur die letzte, und ein Wurf fehlte.
   const protokoll = useRef<WurfEintrag[]>([]);
   const [, setStand] = useState(0);
+  const neuVerbinden = useRef<(() => void) | null>(null);
   const beiSicht = useCallback((n: { view: Sicht }) => {
     const v = n.view, l = protokoll.current;
-    if (v.abIndex > l.length) return; // Loch: die nächste volle Sicht (Wiederverbinden) füllt es
+    if (v.abIndex > l.length) {
+      // Loch im Protokoll: Neu verbinden holt die volle Sicht (join liefert immer ab 0).
+      // Ohne das bliebe das Nachspielen auf dem fehlenden Eintrag stehen (codex-Befund).
+      setTimeout(() => neuVerbinden.current?.(), 0);
+      return;
+    }
     for (let i = 0; i < v.protokoll.length; i++) l[v.abIndex + i] = v.protokoll[i]!;
     setStand((x) => x + 1);
   }, []);
   const netz = useTable<Sicht>(tableId, 'kegeln', undefined, beiSicht);
+  neuVerbinden.current = netz.reconnect;
   const [code, setCode] = useState<string | null>(null);
   const [fragen, rueckfrage] = useRueckfrage();
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Index des nächsten Protokolleintrags, der noch nicht gezeigt wurde. */
   const [gespielt, setGespielt] = useState(-1);
   const [wurf, setWurf] = useState<BuehnenWurf | null>(null);
-  const eigen = useRef<{ id: number; nr: number; eingabe: WurfEingabe } | null>(null);
+  /**
+   * Der eigene Wurf, solange der Server ihn nicht bestätigt hat. Er wird sofort
+   * gezeigt, rückt den Zeiger aber erst vor, wenn sein Protokolleintrag da ist:
+   * Kommt stattdessen ein anderer Wurf (Bot-Vertretung nach der Zugzeit), wird
+   * der nachgespielt; kommt nichts (abgelehnt, Nachricht verloren), darf man
+   * nach kurzer Zeit erneut werfen.
+   */
+  const eigen = useRef<{ id: number; nr: number; eingabe: WurfEingabe; fertig: boolean } | null>(null);
   const zaehler = useRef(0);
 
   useEffect(() => { void api.tischMitCode(tableId).then((x) => setCode(x.table.joinCode)).catch(() => {}); }, [tableId]);
@@ -125,40 +140,50 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Beim ersten Bild nichts nachspielen, was schon vorbei ist.
   useEffect(() => { if (sicht && gespielt < 0) setGespielt(sicht.wurfNr); }, [sicht, gespielt]);
 
-  // Nächsten fremden (oder vom Server bestätigten eigenen) Wurf abspielen
+  // Nächsten Wurf aus dem Protokoll abspielen (fremde, Bots, oder den bestätigten eigenen auflösen)
   useEffect(() => {
     if (!sicht || gespielt < 0 || wurf) return;
     const e = protokoll.current[gespielt];
-    if (!e) return;
-    setWurf({ id: ++zaehler.current, eingabe: e.eingabe, vorher: e.vorher, erzwungen: e.gefallen, ballFarbe: FARBEN[e.sitz % FARBEN.length]!, ersterWurf: e.vorher === 0x3ff });
-  }, [sicht, gespielt, wurf]);
-
-  // Eigener Wurf: sofort spielen; die Bestätigung kommt als Protokolleintrag nach.
-  useEffect(() => {
     const ei = eigen.current;
-    if (!ei || !wurf || wurf.id !== ei.id) return;
-    const best = protokoll.current[ei.nr];
-    // Nur übernehmen, wenn es wirklich dieser Wurf war (nicht die Bot-Vertretung nach der Zugzeit).
-    if (best && wurf.erzwungen == null && gleicheEingabe(best.eingabe, ei.eingabe)) setWurf({ ...wurf, erzwungen: best.gefallen });
+    if (ei && !ei.fertig) return;
+    if (!e) return;
+    if (ei && ei.nr === gespielt) {
+      eigen.current = null;
+      if (gleicheEingabe(e.eingabe, ei.eingabe)) { setGespielt(gespielt + 1); return; }
+    }
+    setWurf({ id: ++zaehler.current, eingabe: e.eingabe, vorher: e.vorher, erzwungen: e.gefallen, ballFarbe: FARBEN[e.sitz % FARBEN.length]!, ersterWurf: e.frisch ?? e.vorher === 0x3ff });
   });
 
+  // Eigener Wurf: Bestätigung übernehmen, sobald sie da ist (nur wenn es wirklich dieser Wurf war).
+  useEffect(() => {
+    const ei = eigen.current;
+    if (!ei || !wurf || wurf.id !== ei.id || wurf.erzwungen != null) return;
+    const best = protokoll.current[ei.nr];
+    if (best && gleicheEingabe(best.eingabe, ei.eingabe)) setWurf({ ...wurf, erzwungen: best.gefallen });
+  });
+
+  // Abgelehnt oder verloren: Steht der Server nach 4 s noch vor diesem Wurf, darf man neu werfen.
+  const wartet = eigen.current?.fertig ? eigen.current : null;
+  useEffect(() => {
+    if (!wartet) return;
+    const t = setTimeout(() => {
+      if (eigen.current === wartet && !protokoll.current[wartet.nr]) { eigen.current = null; setStand((x) => x + 1); }
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [wartet]);
+
   const werfen = useCallback((e: WurfEingabe) => {
-    if (!sicht || sicht.amZug !== sicht.meinSitz || wurf) return;
+    if (!sicht || sicht.amZug !== sicht.meinSitz || wurf || eigen.current) return;
     const id = ++zaehler.current;
-    eigen.current = { id, nr: sicht.wurfNr, eingabe: e };
-    netz.send({ art: 'wurf', eingabe: e });
-    setWurf({ id, eingabe: e, vorher: sicht.stehend, erzwungen: null, ballFarbe: FARBEN[(sicht.meinSitz ?? 0) % FARBEN.length]!, ersterWurf: sicht.stehend === 0x3ff });
+    eigen.current = { id, nr: sicht.wurfNr, eingabe: e, fertig: false };
+    netz.send({ art: 'wurf', eingabe: e, nr: sicht.wurfNr + 1 });
+    setWurf({ id, eingabe: e, vorher: sicht.stehend, erzwungen: null, ballFarbe: FARBEN[(sicht.meinSitz ?? 0) % FARBEN.length]!, ersterWurf: sicht.frisch ?? sicht.stehend === 0x3ff });
   }, [sicht, wurf, netz]);
 
   const ende = useCallback((id: number) => {
     setWurf((w) => (w && w.id === id ? null : w));
     const ei = eigen.current;
-    if (ei && ei.id === id) {
-      eigen.current = null;
-      const best = protokoll.current[ei.nr];
-      // Lief die Zugzeit ab und warf der Bot für uns, zählt sein Wurf: den dann noch abspielen.
-      if (best && !gleicheEingabe(best.eingabe, ei.eingabe)) return;
-    }
+    if (ei && ei.id === id) { ei.fertig = true; setStand((x) => x + 1); return; }
     setGespielt((g) => g + 1);
   }, []);
 
@@ -197,7 +222,7 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const naechster = protokoll.current[gespielt];
   const stehend = offen && naechster ? naechster.vorher : sicht.stehend;
   const dran = offen && naechster ? naechster.sitz : sicht.amZug;
-  const ichDarf = !offen && !wurf && netz.connected && sicht.amZug !== null && sicht.amZug === sicht.meinSitz;
+  const ichDarf = !offen && !wurf && !eigen.current && netz.connected && sicht.amZug !== null && sicht.amZug === sicht.meinSitz;
   // Während nachgespielt wird, zeigt der Kopf den Stand VOR dem laufenden Wurf (kein Vorgriff auf das Ergebnis).
   let boegen: readonly Bogen[] = sicht.boegen;
   if (offen && protokoll.current.length >= gespielt && protokoll.current.slice(0, gespielt).every(Boolean)) {
@@ -206,7 +231,9 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
       boegen = Array.from({ length: sicht.sitze }, (_, s) => bogen(bisher.filter((e) => e.sitz === s).map((e) => anzahl(e.gefallen)), sicht.regeln.durchgaenge));
     } catch { boegen = sicht.boegen; }
   }
-  const platz = [...sicht.boegen.keys()].sort((a, b) => sicht.boegen[b]!.gesamt - sicht.boegen[a]!.gesamt);
+  // Rangliste aus der Sicht (dieselbe Regel wie am Server: Gleichstand teilt, wer ging steht hinten).
+  const rang = (sicht.rangliste ?? []).slice().sort((a, b) => a.platz - b.platz || a.sitz - b.sitz);
+  const sieger = rang.filter((r) => r.platz === 1 && !r.verlassen);
   return (
     <Suspense fallback={<Laden />}>
       <Spielansicht
@@ -221,9 +248,9 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
             {sicht.fertig && !offen && !wurf && (
               <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">
                 <small>SPIEL VORBEI</small>
-                <h2>{sicht.meinSitz !== null && platz[0] === sicht.meinSitz ? 'Du gewinnst!' : `${namen[platz[0]!]} gewinnt!`}</h2>
-                <ol>{platz.map((s, i) => <li key={s}><b>{i + 1}.</b><i style={{ background: FARBEN[s % FARBEN.length] }} />{namen[s]}<strong>{sicht.boegen[s]!.gesamt}</strong></li>)}</ol>
-                <Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={sicht.regeln.durchgaenge} amZug={null} kompakt />
+                <h2>{sieger.length !== 1 ? 'Unentschieden!' : sieger[0]!.sitz === sicht.meinSitz ? 'Du gewinnst!' : `${namen[sieger[0]!.sitz]} gewinnt!`}</h2>
+                <ol>{rang.map((r) => <li key={r.sitz}><b>{r.platz}.</b><i style={{ background: FARBEN[r.sitz % FARBEN.length] }} />{namen[r.sitz]}{r.verlassen ? ' (gegangen)' : ''}<strong>{r.punkte}</strong></li>)}</ol>
+                <div className="kg-zettel-scroll"><Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={sicht.regeln.durchgaenge} amZug={null} kompakt /></div>
                 <button className="kg-gold" onClick={gehe}>Zurück</button>
               </div>
             )}

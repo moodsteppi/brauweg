@@ -106,7 +106,7 @@ export class Wurf {
   private ergebnis: Aufnahme | null = null;
   private readonly imp = { x: 0, y: 0, z: 0 };
 
-  constructor(private readonly e: WurfEingabe, private readonly stehend: number = VOLL) {
+  constructor(private readonly e: WurfEingabe, private readonly stehend: number = VOLL, private readonly aufzeichnen = true) {
     if (!geladen) throw new Error('Physik nicht geladen');
     const welt = this.welt = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     welt.timestep = DT;
@@ -179,7 +179,7 @@ export class Wurf {
         const v = k.linvel();
         if (v.x * v.x + v.y * v.y + v.z * v.z > 0.04) this.getroffen[i] = bildNr;
       }
-      if (schritt % AUFNAHME_JEDER === 0) {
+      if (this.aufzeichnen && schritt % AUFNAHME_JEDER === 0) {
         this.bilder.push(q.x, q.y, q.z);
         for (let i = 0; i < 10; i++) {
           const k = kegel[i];
@@ -221,9 +221,9 @@ export class Wurf {
 }
 
 /** Rechnet einen Wurf in einem Zug durch (Server, Bots, Tests). */
-export function wurfRechnen(e: WurfEingabe, stehend: number = VOLL): Aufnahme {
-  const w = new Wurf(e, stehend);
-  w.rechne();
+export function wurfRechnen(e: WurfEingabe, stehend: number = VOLL, aufzeichnen = true): Aufnahme {
+  const w = new Wurf(e, stehend, aufzeichnen);
+  try { w.rechne(); } catch (f) { w.verwerfen(); throw f; }
   return w.aufnahme();
 }
 

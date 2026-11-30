@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { botWurf, type BotStufe } from '@brauweg/game-kegeln/bot';
 import { erstellen, rangliste, sichtFuer, werfen, type Partie } from '@brauweg/game-kegeln/partie';
-import type { Durchgaenge } from '@brauweg/game-kegeln/wertung';
+import { frischerSatz, type Durchgaenge } from '@brauweg/game-kegeln/wertung';
 import type { BuehnenWurf } from './Buehne';
 import { FARBEN, Spielansicht } from './Spielansicht';
 import { Zettel } from './Zettel';
@@ -33,8 +33,10 @@ function merkeBest(d: Durchgaenge, punkte: number): boolean {
 
 export function KegelnLokal({ onBack, name = 'Du', start }: { onBack: () => void; name?: string; start?: { spieler: Mitspieler[]; durchgaenge: Durchgaenge } }): React.JSX.Element {
   const [aufbau, setAufbau] = useState<{ spieler: Mitspieler[]; durchgaenge: Durchgaenge } | null>(start ?? null);
-  if (!aufbau) return <Einstellen name={name} onBack={onBack} onStart={setAufbau} />;
-  return <LokalePartie key={JSON.stringify(aufbau)} {...aufbau} onBack={onBack} onNochmal={() => setAufbau({ ...aufbau })} onNeu={() => setAufbau(null)} />;
+  // Eigene Rundennummer als Schlüssel: Ein gleicher Aufbau ergäbe denselben Schlüssel, und „Nochmal“ hätte nichts zurückgesetzt.
+  const [runde, setRunde] = useState(0);
+  if (!aufbau) return <Einstellen name={name} onBack={onBack} onStart={(a) => { setAufbau(a); setRunde((r) => r + 1); }} />;
+  return <LokalePartie key={runde} {...aufbau} onBack={onBack} onNochmal={() => setRunde((r) => r + 1)} onNeu={() => setAufbau(null)} />;
 }
 
 function Einstellen({ name, onBack, onStart }: { name: string; onBack: () => void; onStart: (a: { spieler: Mitspieler[]; durchgaenge: Durchgaenge }) => void }) {
@@ -92,8 +94,8 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
 
   const starte = useCallback((sitz: number, eingabe: WurfEingabe) => {
     const b = sicht.boegen[sitz]!;
-    setWurf({ id: ++zaehler.current, sitz, eingabe, vorher: partie.stehend, ballFarbe: FARBEN[sitz]!, ersterWurf: b.wurfImDurchgang === 0 || b.stehenVorher === 10 });
-  }, [partie.stehend, sicht.boegen]);
+    setWurf({ id: ++zaehler.current, sitz, eingabe, vorher: partie.stehend, ballFarbe: FARBEN[sitz]!, ersterWurf: frischerSatz(b, durchgaenge) });
+  }, [partie.stehend, sicht.boegen, durchgaenge]);
 
   // Bots werfen nach einer kurzen Denkpause
   useEffect(() => {
@@ -156,10 +158,10 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
           {partie.fertig && !wurf && (
             <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">
               <small>SPIEL VORBEI</small>
-              <h2>{platz[0] && platz.filter((p) => p.platz === 1).length === 1 ? `${namen[platz[0].sitz]} gewinnt!` : 'Unentschieden!'}</h2>
+              <h2>{spieler.length === 1 ? `${sicht.boegen[0]!.gesamt} Punkte!` : platz[0] && platz.filter((p) => p.platz === 1).length === 1 ? `${namen[platz[0].sitz]} gewinnt!` : 'Unentschieden!'}</h2>
               {rekord && <p className="kg-rekord">Neue Bestleistung!</p>}
               <ol>{platz.map((p) => <li key={p.sitz}><b>{p.platz}.</b><i style={{ background: FARBEN[p.sitz] }} />{namen[p.sitz]}<strong>{p.punkte}</strong></li>)}</ol>
-              <Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={durchgaenge} amZug={null} kompakt />
+              <div className="kg-zettel-scroll"><Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={durchgaenge} amZug={null} kompakt /></div>
               <div className="kg-zeile"><button className="kg-gold" onClick={onNochmal}>Nochmal</button><button className="kg-zweit" onClick={onNeu}>Andere Runde</button></div>
             </div>
           )}

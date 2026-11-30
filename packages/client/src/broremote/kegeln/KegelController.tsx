@@ -17,6 +17,12 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
   const offen = useRef<WurfEingabe | null>(null);
   const takt = useRef<ReturnType<typeof setTimeout> | null>(null);
   const darf = kegel.amZug && kegel.phase === 'zielen' && geworfen !== kegel.zug;
+  // Kam der Wurf nicht an (Verbindung kurz weg), ist man nach 5 s noch dran: wieder freigeben.
+  useEffect(() => {
+    if (geworfen !== kegel.zug || !kegel.amZug || kegel.phase !== 'zielen') return;
+    const t = setTimeout(() => setGeworfen(0), 5000);
+    return () => clearTimeout(t);
+  }, [geworfen, kegel.zug, kegel.amZug, kegel.phase]);
 
   useEffect(() => () => { if (takt.current) clearTimeout(takt.current); }, []);
   const aendern = useCallback((n: WurfEingabe) => {
@@ -31,6 +37,7 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
   }, [darf, senden]);
   const werfen = useCallback((n: WurfEingabe) => {
     if (!darf) return;
+    if (takt.current) { clearTimeout(takt.current); takt.current = null; offen.current = null; }
     setGeworfen(kegel.zug);
     senden({ art: 'kegelwurf', zug: kegel.zug, ...n });
   }, [darf, kegel.zug, senden]);

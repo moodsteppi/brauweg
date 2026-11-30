@@ -157,3 +157,10 @@
   .kg-controller-geste .kg-zielen { width: auto; top: auto; left: auto; }
 }
 .kg-menue .kg-code .kg-zweit { width: auto; flex: none; padding: 10px 16px; }
+/* Zettel in Dialogen: eigener waagerechter Scrollbereich (zehn Durchgänge sind breiter als ein Handy). */
+.kg-zettel-scroll { max-width: min(100%, 92vw); overflow-x: auto; touch-action: pan-x; }
+.kg-zettel-blatt .kg-zettel-scroll { max-width: 100%; }
+.kg-wer { max-width: 92vw; }
+.kg-wer span { overflow: hidden; text-overflow: ellipsis; }
+.kg-wahl[aria-label="Spielerzahl"] { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
+.kg-wahl[aria-label="Spielerzahl"] button { padding: 10px 0; }

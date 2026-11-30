@@ -67,6 +67,8 @@ export function BroRemote(): React.JSX.Element {
   const [kegelSolo, setKegelSolo] = useState(false);
   const [kegelLaenge, setKegelLaenge] = useState<5 | 10>(5);
   const kegelnFrei = useKegelnFrei();
+  // Auch der direkte Link ?spiel=kegeln führt außerhalb der Freigabe zum Bauspiel (codex-Befund).
+  useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt('building'); }, [kegelnFrei, gewaehlt]);
   const [training, setTraining] = useState<{ seed: number; modus: BauModus } | null>(null);
   const spielEingaben = useRef<EingabeEmpfang | null>(null);
   // Nur eine frisch eröffnete Lobby übernimmt die Karte der Startseite. Bei einer Wiederverbindung
