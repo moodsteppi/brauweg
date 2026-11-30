@@ -7,8 +7,9 @@ import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
-import { eigeneFigur, figurVonSkin } from '../spind/skin';
+import { eigeneFigur, figurVonSkin, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
+import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
@@ -40,6 +41,8 @@ interface Mitglied {
   readonly id: string;
   readonly name: string;
   readonly figur: Figur;
+  /** Getragene Teile (Kappe, Brille, Münze) — der neue Grundpinguin ist ohne sie nackt. Bisher nur für den eigenen Pinguin bekannt. */
+  readonly teile?: readonly Teil[];
   readonly ich: boolean;
   readonly bereit: boolean;
 }
@@ -140,15 +143,19 @@ export function StartGruppe({
   // Der eigene Pinguin kommt aus `me` statt aus dem Gruppenabruf: Wer im Spind
   // den Skin wechselt, sieht ihn sofort, nicht erst nach dem nächsten Takt.
   const eigene = eigeneFigur(me);
+  // Seit #502 sind Kappe, Brille und Münze freie Stücke. Ohne diese Liste stünde
+  // der eigene Pinguin auf der Bühne nackt da, obwohl Spind und Profil sie zeigen.
+  const eigeneTeile = useMemo(() => teileVon(me.avatar), [me.avatar.hut, me.avatar.brille, me.avatar.oberteil]);
   const ich: Mitglied = useMemo(
     () => ({
       id: 'ich',
       name: me.displayName || 'Du',
       figur: eigene,
+      teile: eigeneTeile,
       ich: true,
       bereit: true,
     }),
-    [me.displayName, eigene],
+    [me.displayName, eigene, eigeneTeile],
   );
   const [gruppe, setGruppe] = useState<Mitglied[]>([ich]);
   const [fuehrt, setFuehrt] = useState('ich');
@@ -195,7 +202,7 @@ export function StartGruppe({
   const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
   const mitglieder: Mitglied[] = istEcht
     ? g
-      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), ich: m.id === g.ich, bereit: m.bereit }))
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : undefined, ich: m.id === g.ich, bereit: m.bereit }))
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
@@ -584,7 +591,7 @@ export function StartGruppe({
       <div className="sg-unten">
         <div className="sg-knoepfe">
           <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
-            <LobbyFigur figur={eigene} emote="winken" hoehe="58px" standbild={0.5} />
+            <LobbyFigur figur={eigene} teile={eigeneTeile} emote="winken" hoehe="58px" standbild={0.5} />
           </button>
           <button
             type="button"
@@ -720,7 +727,7 @@ export function StartGruppe({
           onZu={() => setBlatt(null)}
         />
       )}
-      {blatt === 'emote' && <EmoteRad figur={eigene} echt={istEcht} onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
+      {blatt === 'emote' && <EmoteRad figur={eigene} teile={eigeneTeile} echt={istEcht} onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
       {blatt === 'freunde' && (
         <FreundeSeite
           freunde={freundeListe}
@@ -904,7 +911,7 @@ function Buehne({
           onClick={m.ich ? onIch : undefined}
           aria-label={m.ich ? 'Dein Pinguin — Emote wählen' : m.name}
         >
-          <LobbyFigur figur={m.figur} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
+          <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
           <span className="sg-name" data-ich={m.ich || undefined}>
             {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt="führt" />}
             {m.ich ? m.name : m.name}
@@ -1192,6 +1199,7 @@ function EinladenBlatt({
 
 function EmoteRad({
   figur,
+  teile,
   echt,
   onEmote,
   onShop,
@@ -1199,6 +1207,8 @@ function EmoteRad({
 }: {
   /** Der eigene Pinguin — das Rad zeigt jedes Emote an ihm. */
   figur: Figur;
+  /** Was er trägt, damit das Rad ihn so zeigt wie die Bühne. */
+  teile: readonly Teil[];
   /** Echt: Besitz und Kauf gehen an den Server (Katalog `lobbyemote`); Probe: nur ansehen. */
   echt: boolean;
   onEmote: (e: Emote) => void;
@@ -1262,7 +1272,7 @@ function EmoteRad({
                 style={{ ['--w' as string]: `${winkel}deg` }}
                 onClick={() => (zu ? setGesperrt(e) : onEmote(e.emote))}
               >
-                <LobbyFigur figur={figur} emote={e.emote} hoehe="54px" standbild={0.45} />
+                <LobbyFigur figur={figur} teile={teile} emote={e.emote} hoehe="54px" standbild={0.45} />
                 <span>{e.name}</span>
                 {zu && (
                   <em>
