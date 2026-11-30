@@ -52,6 +52,12 @@ export interface PlayerView {
 
   readonly stockCount: number;
   readonly topDiscard: Card;
+  /**
+   * Der ganze Ablagestapel, unten zuerst — oeffentlich, jede Karte lag offen.
+   * Der Bot zaehlt damit mit, welche Karten noch unbekannt im Spiel sind.
+   * Seit dem 30.11.2026.
+   */
+  readonly ablage: readonly Card[];
 
   /** Gezogene Karte - nur fuer den, der sie gerade in der Hand haelt. */
   readonly drawn: Card | null;
@@ -100,6 +106,7 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
 
     stockCount: state.stock.length,
     topDiscard: topDiscard(state),
+    ablage: state.discard,
 
     // Die gezogene Karte sieht nur, wer sie gezogen hat.
     drawn: state.turn === seat ? state.drawn : null,
@@ -136,6 +143,7 @@ export function spectatorView(state: RoundState): PlayerView {
 
     stockCount: state.stock.length,
     topDiscard: topDiscard(state),
+    ablage: state.discard,
 
     drawn: null,
     pendingAction: null,
