@@ -189,6 +189,12 @@ Einladungslink im zweiten Tab öffnen.
   Aufzeichnung). Bei vielen gleichzeitigen Tischen messen und gegebenenfalls in
   einen Worker verlagern. Scheitert das WebAssembly beim Start, bleibt Kegeln
   registriert, und jeder Wurf meldet „Physik nicht geladen“.
+- Restpunkte aus dem codex-Prüflauf (berühren die Wertung nicht): `kegelziel`
+  trägt keine Wurfnummer, eine verspätete Vorschau desselben Sitzes kann kurz
+  im Folgewurf erscheinen; verschwindet die Spielerliste am Fernseher ganz,
+  wird ein letzter Abgang nicht mehr verbucht; ohne Speicherstand beginnt der
+  Fernseher nach dem Neuladen eine neue Partie; fehlt die Physik dauerhaft, hält
+  die Runde lokal und am Fernseher an und bietet „Neu laden“.
 - BroRemote: Die Staging-Sperre ist eine Sichtbarkeitsregel im Client (Auswahl
   und Direktlink); der Raumkern nimmt `spielwahl: kegeln` an. Belohnungen gibt
   es in BroRemote nicht.
