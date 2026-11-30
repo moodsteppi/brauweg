@@ -21,7 +21,7 @@ import type { RoundAction } from './round.js';
 import { type Played, leadSuit, winnerOf } from './trick.js';
 import type { PlayerView } from './view.js';
 import { type BotLevel, DEFAULT_BOT_LEVEL } from '@brauweg/game-api';
-import { suchAnsage } from './suchbot.js';
+import { WIZARD_PARAMETER, suchAnsage, suchKarte } from './suchbot.js';
 
 // ---------------------------------------------------------------------------
 // Kartenstaerke
@@ -228,17 +228,24 @@ export const _leadSuit = leadSuit;
 
 /**
  * Stufen (seit dem 30.11.2026): Ab „Standard" sagt der Bot ueber die
- * Simulation an (suchbot.ts), gespielt wird weiter nach Faustregel.
+ * Simulation an und waehlt auch die Karte so (suchbot.ts).
  * „Anfaenger" behaelt die reine Faustregel. Am Zauberertisch gibt es keine
  * Stufenwahl in der Oberflaeche, jeder Tisch spielt „Standard" — so bekommt
  * jeder Tisch die bessere Ansage.
  */
 export function botAction(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): RoundAction | null {
   const faust = heuristikAktion(view);
-  if (level === 'anfaenger' || !faust || faust.type !== 'bid') return faust;
+  if (level === 'anfaenger' || !faust) return faust;
   try {
-    const ansage = suchAnsage(view, heuristikAktion, faust.tricks);
-    if (ansage !== null) return { ...faust, tricks: ansage };
+    if (faust.type === 'bid') {
+      const ansage = suchAnsage(view, heuristikAktion, faust.tricks);
+      if (ansage !== null) return { ...faust, tricks: ansage };
+    }
+    if (faust.type === 'playCard' && WIZARD_PARAMETER.kartenSuche) {
+      const vorzug = view.legal.find((c) => c.id === faust.cardId) ?? null;
+      const karte = suchKarte(view, heuristikAktion, vorzug);
+      if (karte) return { ...faust, cardId: karte.id };
+    }
   } catch (err) {
     // Ein Rechenfehler darf den Tisch nicht anhalten.
     // eslint-disable-next-line no-console

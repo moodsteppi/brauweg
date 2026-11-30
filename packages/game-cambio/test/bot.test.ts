@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { botAction } from '../src/bot.js';
+import { botAction, heuristikAktion } from '../src/bot.js';
 import { createParty, standings } from '../src/party.js';
 import { apply, createRound, legalActions } from '../src/round.js';
 import { makeRuleSet } from '../src/ruleset.js';
@@ -196,4 +196,26 @@ test('beim Endstand gewinnt die NIEDRIGSTE Punktzahl', () => {
   for (const s of tabelle) {
     assert.ok(erster.points <= s.points, 'Platz 1 hat die wenigsten Punkte');
   }
+});
+
+test('Stufen: Anfaenger spielt die Faustregel, ab Standard rechnet der Bot mit und bleibt erlaubt', () => {
+  // Beide ueber ganze Runden — die rechnende Stufe darf genauso wenig etwas
+  // Unerlaubtes vorschlagen wie die Faustregel.
+  for (const stufe of ['anfaenger', 'standard', 'genie'] as const) {
+    let st = runde();
+    for (let i = 0; i < 400 && st.phase !== 'finished'; i++) {
+      const seat = st.turn;
+      const action = botAction(viewFor(st, seat), stufe);
+      if (stufe === 'anfaenger') assert.deepEqual(action, heuristikAktion(viewFor(st, seat)));
+      assert.ok(istErlaubt(st, seat, action), `${stufe}: unerlaubt in Phase ${st.phase}`);
+      st = apply(st, action!);
+    }
+  }
+});
+
+test('Die Sicht fuehrt den ganzen Ablagestapel', () => {
+  const st = runde();
+  const view = viewFor(st, 1);
+  assert.equal(view.ablage.length, 1);
+  assert.equal(view.ablage[0]!.id, view.topDiscard.id);
 });

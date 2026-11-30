@@ -1244,6 +1244,18 @@ export interface PlayerView {
    * nicht der Bot — die Pflichtansage-Kette ist Regellogik.
    */
   readonly pflichtansageDroht: boolean;
+  /**
+   * Welche Sonderpunkte an diesem Tisch zaehlen — oeffentliche Tischregel.
+   * Der Such-Bot rechnet sie mit (Fuchs schuetzen, Fuchs fangen, fetten
+   * Stich holen); ohne diese Angabe muesste er raten, was der Tisch spielt.
+   */
+  readonly sonderpunkte: {
+    readonly fuchs: boolean;
+    readonly karlchen: boolean;
+    readonly doppelkopf: boolean;
+    readonly charlie: boolean;
+    readonly imSolo: boolean;
+  };
   /** Eigene Rolle im Armut-Ablauf und was gerade von mir erwartet wird. */
   readonly armut: {
     readonly role: 'poor' | 'candidate' | 'partner' | null;
@@ -1434,6 +1446,13 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
     announceOptions,
     secondDulleBeatsFirst: state.rs.secondDulleBeatsFirst,
     pflichtansageDroht: pflichtansageDroht(state),
+    sonderpunkte: {
+      fuchs: state.rs.spFuchsGefangen,
+      karlchen: state.rs.spKarlchen,
+      doppelkopf: state.rs.spDoppelkopf,
+      charlie: state.rs.spCharlieGefangen,
+      imSolo: state.rs.spInSolo,
+    },
     armut: { role, awaiting, handoverSize },
   };
 }

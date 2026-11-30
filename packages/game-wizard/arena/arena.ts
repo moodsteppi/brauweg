@@ -12,6 +12,7 @@
 import { jetztMs, setzeSuchBudget } from '@brauweg/game-api';
 
 import { botAction, heuristikAktion } from '../src/bot.js';
+import { WIZARD_PARAMETER } from '../src/suchbot.js';
 import { DEFAULT_RULESET } from '../src/ruleset.js';
 import { type RoundAction, type RoundState, apply, createRound } from '../src/round.js';
 import { type PlayerView, viewFor } from '../src/view.js';
@@ -21,7 +22,7 @@ const zeiten: number[] = [];
 const NEU: Spieler = (v) => {
   const t0 = jetztMs();
   const a = botAction(v, 'genie');
-  if (v.phase === 'bidding') zeiten.push(jetztMs() - t0);
+  zeiten.push(jetztMs() - t0);
   return a;
 };
 const ALT: Spieler = (v) => heuristikAktion(v);
@@ -48,6 +49,10 @@ function main(): void {
   const start = Number(arg('start', '0'));
   const ms = Number(arg('ms', '300'));
   setzeSuchBudget({ zeitMs: ms, maxWelten: 200, minWelten: 24 });
+  for (const p of (arg('param', '') || '').split(',').filter(Boolean)) {
+    const [k, v] = p.split('=');
+    (WIZARD_PARAMETER as Record<string, number | boolean>)[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
+  }
   const t0 = Date.now();
   let summe = 0;
   let quadrat = 0;
