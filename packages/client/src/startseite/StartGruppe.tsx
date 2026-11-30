@@ -171,6 +171,10 @@ export function StartGruppe({
   // fuer diese Plattform meldet, also in der App.
   const kalender = useKalender();
   const [kalenderOffen, setKalenderOffen] = useState(false);
+  // Freie Plätze: Bots oder Online — gewählt im Modus-Menü (Tom, 30.11.2026: „Spielen ist nur
+  // noch Bereit oder Starten, eingestellt wird alles im Modus wählen“). Ohne eigene Wahl:
+  // allein mit Bots, in der Gruppe erst online (Robin).
+  const [auffuellenWahl, setAuffuellenWahl] = useState<'bots' | 'online' | null>(() => liesAuffuellen());
   // Beim ersten Öffnen am Tag: die Tür von heute, solange sie zu ist — einmal je App-Start.
   // Entschieden wird EINMAL, wenn der Kalender da ist: Die Startseite rendert im
   // Gruppentakt neu, und nach dem Öffnen ist das Türchen „gesehen" — eine
@@ -398,6 +402,7 @@ export function StartGruppe({
   const gewaehlt = MODI.find((m) => m.spiel === sichtModus.spiel) ?? MODI[0]!;
   const passt = passtZu(gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
+  const auffuellen: 'bots' | 'online' = auffuellenWahl ?? (allein ? 'bots' : 'online');
 
   /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
   const starteGruppe = async (spiel: string, art: string | null, auffuellen: 'bots' | 'online' = 'online'): Promise<void> => {
@@ -438,12 +443,10 @@ export function StartGruppe({
       setBlatt('modus');
       return;
     }
-    if (sichtModus.spiel === 'golf') {
-      setGolfOffen(true);
-      return;
-    }
-    if (istEcht && !allein) {
-      void starteGruppe(sichtModus.spiel, null);
+    // Spielen heißt starten — Spiel, Spielart/Kurs und freie Plätze stehen schon im Modus.
+    // Auch allein über die Gruppe: Sie baut den Tisch mit Bots oder reiht online ein.
+    if (istEcht) {
+      void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen);
       return;
     }
     if (!allein) melde(`Probe: Mit echter Gruppe säßen jetzt alle ${gruppe.length} am selben Tisch`);
@@ -660,7 +663,7 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong>{ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {ichFuehre ? (allein ? gewaehlt.name : `${gewaehlt.name} · erst online`) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {ichFuehre ? modusZeile(gewaehlt, sichtModus.art, passt.art === 'bots' || !allein ? auffuellen : null) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
               {passt.art !== 'passt' && <em data-art={passt.art}>{passt.text}</em>}
             </span>
@@ -739,15 +742,22 @@ export function StartGruppe({
       {blatt === 'modus' && (
         <ModusBlatt
           gruppe={mitglieder.length}
-          modus={modus}
-          onWahl={(m) => {
+          modus={sichtModus}
+          auffuellen={auffuellen}
+          onWahl={(m, fuellen) => {
             setModus(m);
+            setAuffuellenWahl(fuellen);
+            merkeAuffuellen(fuellen);
             setBlatt(null);
             if (istEcht && g)
               void gruppeApi
                 .modus(m.spiel, m.art ?? null)
                 .then(() => echt.neu())
                 .catch(() => undefined);
+          }}
+          onGolfReise={() => {
+            setBlatt(null);
+            setGolfOffen(true);
           }}
           onZu={() => setBlatt(null)}
         />
@@ -1058,28 +1068,82 @@ const KATEGORIEN = [
 function ModusBlatt({
   gruppe,
   modus,
+  auffuellen,
   onWahl,
+  onGolfReise,
   onZu,
 }: {
   gruppe: number;
   modus: { spiel: string; art?: string };
-  onWahl: (m: { spiel: string; art?: string }) => void;
+  auffuellen: 'bots' | 'online';
+  /** Robins Golf-Reise (Story-Karte der Kurse) — früher der Zwischenschritt nach „Spielen“, jetzt freiwillig hier. */
+  onGolfReise?: () => void;
+  onWahl: (m: { spiel: string; art?: string }, auffuellen: 'bots' | 'online') => void;
   onZu: () => void;
 }): React.JSX.Element {
   const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
   const [wahl, setWahl] = useState(modus);
+  const [fuellen, setFuellen] = useState(auffuellen);
   // Kegeln steht nur, wo es freigegeben ist (staging; in der Produktion fehlt es im UMFANG).
   const liste = MODI.filter((m) => (kat === 'alle' || m.kategorie === kat) && (m.spiel !== 'kegeln' || imUmfang('kegeln')));
   const gewaehlt: Modus | undefined = MODI.find((m) => m.spiel === wahl.spiel);
+  // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
+  const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
   return (
     <Unterblatt
       titel="Modus wählen"
       unter={gruppe === 1 ? 'Du spielst allein' : `Eure Gruppe: ${gruppe} Spieler`}
       onZu={onZu}
       fuss={
-        <button type="button" className="sg-gold sg-breit" onClick={() => onWahl(wahl)} disabled={!gewaehlt || passtZu(gewaehlt, gruppe).art === 'zuviel'}>
-          Auswählen
-        </button>
+        <>
+          {/* Im festen Fuß, nicht unter den Kacheln: dort musste man erst scrollen, um sie zu finden. */}
+      {/* Was früher erst nach „Spielen“ kam (Golf: Kurs; Gruppe: Online oder Bots), steht jetzt hier. */}
+          {gewaehlt?.arten && gewaehlt.arten.length > 0 && (
+            <div className="sg-modus-einstellung">
+              <h3>{gewaehlt.spiel === 'golf' ? 'Kurs' : 'Spielart'}</h3>
+              <div className="sg-chips" role="radiogroup" aria-label={gewaehlt.spiel === 'golf' ? 'Kurs' : 'Spielart'}>
+                {gewaehlt.arten.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={(wahl.art ?? gewaehlt.arten![0]!.id) === a.id}
+                    data-an={(wahl.art ?? gewaehlt.arten![0]!.id) === a.id || undefined}
+                    onClick={() => setWahl({ spiel: gewaehlt.spiel, art: a.id })}
+                  >
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+              {gewaehlt.spiel === 'golf' && onGolfReise && (
+                <button type="button" className="sg-golfreise" onClick={onGolfReise}>
+                  Golf-Reise und Sterne ansehen
+                </button>
+              )}
+            </div>
+          )}
+          {freiePlaetze && (
+            <div className="sg-modus-einstellung">
+              <h3>Freie Plätze</h3>
+              <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
+                <button type="button" role="radio" aria-checked={fuellen === 'bots'} data-an={fuellen === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
+                  🤖 Bots
+                </button>
+                <button type="button" role="radio" aria-checked={fuellen === 'online'} data-an={fuellen === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
+                  🌐 Online
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            className="sg-gold sg-breit"
+            onClick={() => onWahl(wahl, fuellen)}
+            disabled={!gewaehlt || passtZu(gewaehlt, gruppe).art === 'zuviel'}
+          >
+            Auswählen
+          </button>
+        </>
       }
     >
       <div className="sg-chips">
@@ -1111,6 +1175,32 @@ function ModusBlatt({
       </div>
     </Unterblatt>
   );
+}
+
+/** Die kleine Zeile im Spielen-Knopf: Spiel, Spielart, wie aufgefüllt wird. */
+function modusZeile(modus: Modus, art: string | undefined, auffuellen: 'bots' | 'online' | null): string {
+  const teile = [modus.name];
+  const artName = modus.arten?.find((a) => a.id === art)?.name;
+  if (artName) teile.push(artName);
+  if (auffuellen) teile.push(auffuellen === 'bots' ? 'mit Bots' : 'online');
+  return teile.join(' · ');
+}
+
+const AUFFUELLEN_SCHLUESSEL = 'brauweg.start.auffuellen';
+function liesAuffuellen(): 'bots' | 'online' | null {
+  try {
+    const wert = window.localStorage.getItem(AUFFUELLEN_SCHLUESSEL);
+    return wert === 'bots' || wert === 'online' ? wert : null;
+  } catch {
+    return null;
+  }
+}
+function merkeAuffuellen(wert: 'bots' | 'online'): void {
+  try {
+    window.localStorage.setItem(AUFFUELLEN_SCHLUESSEL, wert);
+  } catch {
+    /* ohne Speicher gilt die Wahl bis zum Neuladen */
+  }
 }
 
 function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode; marke?: 'freund' | 'clan' }): React.JSX.Element {
