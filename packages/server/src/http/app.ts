@@ -108,6 +108,7 @@ import {
 } from '../games/registry.js';
 import { ALLES, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
+import { kalenderSicht } from '../kalender.js';
 import {
   acceptFriendship,
   listFriendships,
@@ -2066,6 +2067,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // -------------------------------------------------------------------------
   // Spielauswahl
   // -------------------------------------------------------------------------
+
+  /*
+   * Der Dezember-Kalender (src/kalender.ts). Ohne Anmeldung, wie die
+   * Spielliste: Er verraet nichts ueber ein Konto. `aktiv` ist nur fuer die
+   * App wahr — die Webseite fragt ihn gar nicht erst ab.
+   */
+  app.get('/api/kalender', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return reply.send(
+      kalenderSicht(umfang.kalender, plattformVon(request) !== 'web', (spiel) => isPlayable(spiel as GameId)),
+    );
+  });
 
   app.get('/api/games', async (request, reply) => {
     const votes = await deps.db

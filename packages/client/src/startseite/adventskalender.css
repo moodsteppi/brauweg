@@ -1,0 +1,595 @@
+/*
+ * Der Dezember-Kalender (Adventskalender.tsx). Vorbild: die Advents-Reels —
+ * geschnitzte dunkle Holztueren mit goldenen Zahlen, warme Lichterkette,
+ * rotes Schild mit Goldrand. Alles gezeichnet, keine eigenen Bilder: Hinter
+ * den Tueren stehen die vorhandenen Spielbanner (bannerFuer).
+ */
+
+.ak {
+  --ak-holz: #4a2c17;
+  --ak-holz-hell: #7a4a26;
+  --ak-holz-tief: #22130a;
+  --ak-gold: #f5c02e;
+  --ak-gold-hell: #ffe08a;
+  --ak-rot: #b3261e;
+  --ak-text: #fff6e3;
+  --ak-leise: rgba(255, 246, 227, 0.7);
+  --ak-anz: var(--hb-anz, 'Lilita One', system-ui, sans-serif);
+  --ak-txt: var(--hb-txt, 'Nunito Variable', 'Nunito', system-ui, sans-serif);
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  max-width: 30rem;
+  margin: 0 auto;
+  overflow: hidden;
+  color: var(--ak-text);
+  font-family: var(--ak-txt);
+  background:
+    radial-gradient(120% 40% at 50% 0%, rgba(255, 190, 90, 0.22), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, #3a2213, #1c0f07 80%);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: ak-rein 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes ak-rein {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+
+/* ---------- Schnee und Lichterkette ---------- */
+.ak-schnee {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 90px 120px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(2.5px 2.5px at 160px 60px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 230px 200px, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(2px 2px at 300px 90px, rgba(255, 255, 255, 0.55), transparent);
+  background-size: 320px 240px;
+  animation: ak-schnee 14s linear infinite;
+  opacity: 0.55;
+}
+@keyframes ak-schnee {
+  to {
+    background-position: 40px 240px;
+  }
+}
+.ak-lichter {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  height: 22px;
+  margin: 2px 10px 0;
+  padding: 0 6px;
+}
+.ak-lichter::before {
+  /* das Kabel */
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  border-bottom: 1.5px solid rgba(20, 40, 20, 0.9);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.ak-lichter i {
+  position: relative;
+  top: 9px;
+  width: 9px;
+  height: 13px;
+  border-radius: 50% 50% 45% 45%;
+  background: var(--ak-farbe);
+  box-shadow: 0 0 10px 3px var(--ak-farbe);
+  animation: ak-funkeln 2s ease-in-out infinite;
+}
+@keyframes ak-funkeln {
+  50% {
+    opacity: 0.45;
+    box-shadow: 0 0 3px 1px var(--ak-farbe);
+  }
+}
+
+/* ---------- Kopf ---------- */
+.ak-kopf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 8px;
+}
+.ak-kopf > div {
+  flex: 1;
+  min-width: 0;
+}
+.ak-kopf h2 {
+  margin: 0;
+  font: 400 26px/1.1 var(--ak-anz);
+  color: var(--ak-gold-hell);
+  text-shadow: 0 2px 0 #6b3b0e, 0 0 18px rgba(255, 200, 80, 0.35);
+}
+.ak-kopf p {
+  margin: 2px 0 0;
+  font: 700 13px var(--ak-txt);
+  color: var(--ak-leise);
+}
+.ak-zu {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #c9973e;
+  background: radial-gradient(circle at 50% 35%, var(--ak-holz-hell), var(--ak-holz-tief));
+  color: var(--ak-text);
+  font: 900 16px var(--ak-txt);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.ak-inhalt-scroll {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px calc(40px + env(safe-area-inset-bottom));
+}
+
+/* ---------- Bild hinter einer Tuer ---------- */
+.ak-bild {
+  position: absolute;
+  inset: 0;
+  background: #1b2a20 center / cover no-repeat;
+}
+.ak-bild-geschenk {
+  display: grid;
+  place-items: center;
+  font-size: 34px;
+  background: radial-gradient(circle, #5a1a14, #2a0c08);
+}
+.ak-unscharf {
+  filter: blur(7px) brightness(0.55) saturate(0.6);
+  transform: scale(1.15);
+}
+
+/* ---------- Heute: die grosse Tuer ---------- */
+.ak-heute {
+  position: relative;
+  margin: 8px 0 14px;
+  padding: 26px 14px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 210, 120, 0.12), rgba(0, 0, 0, 0.25));
+  border: 2px solid rgba(245, 192, 46, 0.55);
+  box-shadow:
+    0 0 0 4px rgba(245, 192, 46, 0.1),
+    0 0 34px rgba(255, 190, 70, 0.25);
+}
+.ak-schild {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 16px;
+  white-space: nowrap;
+  border-radius: 10px;
+  border: 2px solid var(--ak-gold);
+  background: linear-gradient(180deg, #d0362c, #8f1b14);
+  color: #fff;
+  font: 400 18px var(--ak-anz);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.ak-buehne {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  perspective: 900px;
+  border-radius: 12px;
+  /* der Rahmen um die Oeffnung */
+  box-shadow:
+    inset 0 0 0 6px var(--ak-holz),
+    inset 0 0 0 8px #c9973e,
+    0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.ak-inhalt {
+  position: absolute;
+  inset: 8px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.ak-grosstuer {
+  position: absolute;
+  inset: 8px;
+  border: 0;
+  border-radius: 6px;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.9s cubic-bezier(0.45, 0.05, 0.25, 1.15);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 12%, transparent 88%, rgba(0, 0, 0, 0.3)),
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.03) 0 3px, transparent 3px 11px),
+    linear-gradient(180deg, var(--ak-holz-hell), var(--ak-holz) 60%, #3a2111);
+  box-shadow:
+    inset 0 0 0 3px rgba(201, 151, 62, 0.85),
+    inset 0 0 0 9px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 11px rgba(201, 151, 62, 0.5);
+  color: var(--ak-gold-hell);
+  cursor: pointer;
+}
+.ak-grosstuer-zahl {
+  display: block;
+  font: 400 clamp(56px, 22vw, 96px) / 1 var(--ak-anz);
+  color: var(--ak-gold);
+  text-shadow:
+    0 2px 0 #7a4a0e,
+    0 0 20px rgba(255, 200, 80, 0.45);
+}
+.ak-grosstuer-knauf {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2b0, #c48a1a 60%, #6b4508);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.ak-tippen {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  font: 800 13px var(--ak-txt);
+  color: var(--ak-text);
+  opacity: 0.85;
+  animation: ak-puls 1.6s ease-in-out infinite;
+}
+.ak-heute:not(.ak-heute-offen) .ak-grosstuer {
+  animation: ak-wink 3.2s ease-in-out infinite;
+}
+@keyframes ak-wink {
+  0%,
+  80%,
+  100% {
+    transform: rotateY(0);
+  }
+  86% {
+    transform: rotateY(-9deg);
+  }
+  92% {
+    transform: rotateY(-3deg);
+  }
+}
+@keyframes ak-puls {
+  50% {
+    opacity: 0.4;
+  }
+}
+.ak-heute-offen .ak-grosstuer {
+  transform: rotateY(-112deg);
+  pointer-events: none;
+}
+.ak-heute-offen .ak-inhalt .ak-bild {
+  animation: ak-auftauchen 0.9s 0.25s both cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.ak-heute:not(.ak-heute-auf).ak-heute-offen .ak-inhalt .ak-bild {
+  animation: none;
+}
+@keyframes ak-auftauchen {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+    filter: brightness(2);
+  }
+}
+/* Funken beim Oeffnen */
+.ak-funken {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+.ak-funken i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--ak-gold-hell);
+  box-shadow: 0 0 10px 2px var(--ak-gold);
+  opacity: 0;
+}
+.ak-heute-auf .ak-funken i {
+  animation: ak-funke 1s 0.35s ease-out both;
+}
+@keyframes ak-funke {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--ak-w)) translateX(0) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ak-w)) translateX(calc(120px * var(--ak-v))) scale(0.3);
+  }
+}
+.ak-heute-fuss {
+  padding: 12px 4px 2px;
+  text-align: center;
+}
+.ak-heute-fuss h3 {
+  margin: 0 0 10px;
+  font: 400 28px/1.1 var(--ak-anz);
+  color: var(--ak-text);
+}
+.ak-heute-auf .ak-heute-fuss h3 {
+  animation: ak-auftauchen 0.6s 0.6s both ease-out;
+}
+.ak-neu {
+  margin: 0 0 2px;
+  font: 800 12px var(--ak-txt);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ak-gold-hell);
+}
+.ak-spielen {
+  min-width: 70%;
+  height: 50px;
+  border-radius: 14px;
+  border: 2px solid #8a5a10;
+  background: linear-gradient(180deg, #ffe08a, #f5c02e 55%, #d99a12);
+  color: #3a2108;
+  font: 400 21px var(--ak-anz);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    0 5px 0 #7a4a0e,
+    0 8px 16px rgba(0, 0, 0, 0.4);
+}
+.ak-spielen:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    0 2px 0 #7a4a0e;
+}
+
+/* ---------- Morgen ---------- */
+.ak-morgen {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 92px;
+  margin: 0 0 16px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(245, 192, 46, 0.6);
+}
+.ak-morgen .ak-bild {
+  position: absolute;
+}
+.ak-morgen-text {
+  position: relative;
+  flex: 1;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, rgba(20, 10, 4, 0.85), rgba(20, 10, 4, 0.2));
+}
+.ak-morgen-text p {
+  margin: 0;
+  font: 800 14px var(--ak-txt);
+  color: var(--ak-leise);
+}
+.ak-morgen-text strong {
+  display: block;
+  font: 400 22px var(--ak-anz);
+  color: var(--ak-gold-hell);
+}
+.ak-uhr {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  font: 800 16px var(--ak-txt);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- Die Wand der Tuerchen ---------- */
+.ak-wand {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+  perspective: 700px;
+}
+.ak-tuer {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 8px;
+  background: #140b05;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6);
+  color: inherit;
+  font: inherit;
+}
+.ak-tuer .ak-bild {
+  border-radius: 8px;
+}
+/* In der kleinen Kachel keine Unschaerfe: WebKit malt den Weichzeichner ueber
+   jede Kante hinaus (auch mit clip-path), und die Kachel selbst darf nicht
+   abschneiden (Schild „morgen", Wackeln). Eine dunkle Silhouette im Spalt
+   genuegt — die grosse Unschaerfe steht ohnehin darueber unter „Morgen kommt". */
+.ak-tuer .ak-unscharf {
+  filter: brightness(0.3) saturate(0.3);
+  transform: none;
+}
+.ak-fluegel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  transform-origin: left center;
+  transition: transform 0.6s cubic-bezier(0.45, 0.05, 0.25, 1.15);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.3), transparent 15%, transparent 85%, rgba(0, 0, 0, 0.25)),
+    linear-gradient(180deg, var(--ak-holz-hell), var(--ak-holz) 65%, #3a2111);
+  box-shadow:
+    inset 0 0 0 2px rgba(201, 151, 62, 0.85),
+    inset 0 0 0 6px rgba(0, 0, 0, 0.15),
+    inset 0 0 0 7px rgba(201, 151, 62, 0.4),
+    0 3px 6px rgba(0, 0, 0, 0.45);
+}
+.ak-zahl {
+  font: 400 clamp(22px, 7.5vw, 32px) / 1 var(--ak-anz);
+  color: var(--ak-gold);
+  text-shadow: 0 2px 0 #6b3b0e;
+}
+/* Offen: die Tuer steht schraeg auf, das Spiel schaut heraus. */
+.ak-tuer-offen .ak-fluegel,
+.ak-tuer-heute-auf .ak-fluegel {
+  transform: rotateY(-72deg);
+}
+/* Die Zahl auf dem aufgeklappten Fluegel waere nur noch ein Strich. */
+:is(.ak-tuer-offen, .ak-tuer-heute-auf) .ak-zahl {
+  opacity: 0;
+}
+.ak-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 4px 4px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
+  font: 800 11px/1.15 var(--ak-txt);
+  text-align: center;
+}
+/* Heute: Goldrand, Leuchten, die Tuer ruckelt leise. */
+.ak-tuer-heute,
+.ak-tuer-heute-auf {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--ak-gold), 0 0 18px 4px rgba(255, 200, 70, 0.6);
+  animation: ak-glimmen 1.8s ease-in-out infinite;
+}
+.ak-tuer-heute .ak-fluegel {
+  animation: ak-wink 3.2s ease-in-out infinite;
+}
+@keyframes ak-glimmen {
+  50% {
+    box-shadow: 0 0 0 2px var(--ak-gold-hell), 0 0 26px 8px rgba(255, 210, 90, 0.75);
+  }
+}
+/* Morgen: Tuer einen Spalt auf, dahinter nur Schemen. */
+.ak-tuer-morgen .ak-fluegel {
+  transform: rotateY(-14deg);
+}
+.ak-tuer-morgen::after {
+  content: 'morgen';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ak-rot);
+  font: 800 9px var(--ak-txt);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 0 1.5px var(--ak-gold);
+}
+.ak-tuer-zu .ak-fluegel {
+  filter: saturate(0.75) brightness(0.85);
+}
+.ak-schloss {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+.ak-wackel .ak-fluegel {
+  animation: ak-wackeln 0.45s ease-in-out;
+}
+@keyframes ak-wackeln {
+  20%,
+  60% {
+    transform: rotate(-4deg);
+  }
+  40%,
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+/* ---------- Knopf auf der Startseite ---------- */
+/* Die Platte kommt von `.sg-pille` (startgruppe.css, Holz wie der
+   Aufgaben-Knopf); hier nur Groesse, Tuerchen, Schrift und Leuchten. Etwas
+   groesser als die Pille daneben (Tom, 30.11.2026). */
+.sg .sg-oben .ak-knopf {
+  position: relative;
+  flex: 1 1 auto;
+  height: 48px;
+  gap: 7px;
+}
+.ak-knopf-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+  min-width: 0;
+}
+.ak-knopf-text small {
+  font: 800 10px var(--hb-txt, 'Nunito', system-ui, sans-serif);
+  color: var(--sg-leise, rgba(255, 246, 227, 0.7));
+  white-space: nowrap;
+}
+.ak-knopf-text strong {
+  font: 400 16px var(--hb-anz, 'Lilita One', system-ui, sans-serif);
+  color: var(--sg-gold-hell, #ffd75a);
+  white-space: nowrap;
+}
+.ak-knopf-tuer {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 32px;
+  border-radius: 4px 4px 3px 3px;
+  background: linear-gradient(180deg, #d0362c, #8f1b14);
+  box-shadow: inset 0 0 0 1.5px #f5c02e, 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+.ak-knopf-zahl {
+  font: 400 15px/1 var(--hb-anz, 'Lilita One', system-ui, sans-serif);
+  color: #ffd75a;
+}
+.ak-knopf-neu {
+  animation: ak-knopf-glimmen 1.6s ease-in-out infinite;
+}
+@keyframes ak-knopf-glimmen {
+  50% {
+    filter: drop-shadow(0 0 8px rgba(255, 205, 80, 0.95));
+  }
+}
+.ak-knopf-punkt {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  padding: 0 5px;
+  height: 16px;
+  border-radius: 8px;
+  background: #2fbf5a;
+  color: #fff;
+  font: 900 10px/16px var(--hb-txt, 'Nunito', system-ui, sans-serif);
+  text-transform: uppercase;
+  box-shadow: 0 0 0 2px #2e1d10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak,
+  .ak *,
+  .ak-knopf {
+    animation: none !important;
+    transition: none !important;
+  }
+}

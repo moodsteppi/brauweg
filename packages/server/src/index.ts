@@ -17,6 +17,7 @@ import { waehleMailer } from './mail/index.js';
 import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
 import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
 import { umfangAusUmgebung, umfangZeile } from './umfang.js';
+import { kalenderAusUmgebung, kalenderZeile } from './kalender.js';
 import { appVerknuepfungAusUmgebung } from './http/app-verknuepfung.js';
 import { Gateway } from './realtime/gateway.js';
 import { TanksOnlineGateway } from './realtime/tanks-online.js';
@@ -131,12 +132,21 @@ async function main(): Promise<void> {
   /* Was diese Ausgabe anbietet (src/umfang.ts) — ohne UMFANG alles. Immer
      eine Zeile: Fehlt auf der Produktion ein Spiel, ist das die erste Stelle,
      an der man nachsieht, und ein vertippter Name steht gleich mit da. */
-  const { umfang, unbekannt: umfangUnbekannt } = umfangAusUmgebung(
+  const { umfang: umfangOhneKalender, unbekannt: umfangUnbekannt } = umfangAusUmgebung(
     process.env.UMFANG,
     umfangKennungen(),
   );
   // eslint-disable-next-line no-console
-  (umfangUnbekannt.length > 0 ? console.warn : console.info)(umfangZeile(umfang, umfangUnbekannt));
+  (umfangUnbekannt.length > 0 ? console.warn : console.info)(umfangZeile(umfangOhneKalender, umfangUnbekannt));
+  /* Der Dezember-Kalender (src/kalender.ts): jeden Tag ein Spiel mehr in der
+     App. Haengt am Umfang, weil jede Freigabe dort durchlaeuft. */
+  const { kalender, fehler: kalenderFehler } = kalenderAusUmgebung(
+    process.env.UMFANG_KALENDER,
+    process.env.UMFANG_KALENDER_HEUTE,
+  );
+  // eslint-disable-next-line no-console
+  (kalenderFehler.length > 0 ? console.warn : console.info)(kalenderZeile(kalender, kalenderFehler));
+  const umfang = kalender ? { ...umfangOhneKalender, kalender } : umfangOhneKalender;
   const vermittlung = new Vermittlung(db, runtime, {
     beiFehler: (gameId, fehler) =>
       // eslint-disable-next-line no-console

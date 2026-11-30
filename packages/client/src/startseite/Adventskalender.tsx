@@ -1,0 +1,274 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { api, type KalenderSicht, type KalenderTuer } from '../api';
+import { t } from '../i18n';
+import { bannerFuer } from '../screens/StartNeu';
+import { kalenderGesehen, merkeKalenderGesehen } from './kalender-gesehen';
+import './adventskalender.css';
+
+/**
+ * Der Dezember-Kalender der App: jeden Tag ein neues Spiel (Tom, 30.11.2026).
+ *
+ * Was hinter welchem Tuerchen steht und wann es aufgeht, entscheidet der
+ * Server (`UMFANG_KALENDER`, server/src/kalender.ts) — er schaltet das Spiel
+ * an diesem Tag auch frei. Hier wird nur gezeigt: die Tuer von heute, die
+ * man selbst aufmacht, das Necken mit morgen und die Wand der Tuerchen.
+ *
+ * Vorbild sind die Advents-Reels (reel-fabrik/veo/adventskalender.md):
+ * geschnitzte Holztueren mit goldenen Zahlen, Lichterkette, rotes Schild
+ * „Tuerchen N".
+ */
+
+/** Der Kalender vom Server; `null`, solange er laedt oder nicht aktiv ist. */
+export function useKalender(): KalenderSicht | null {
+  const [sicht, setSicht] = useState<KalenderSicht | null>(null);
+  useEffect(() => {
+    let lebt = true;
+    api
+      .kalender()
+      .then((antwort) => {
+        if (lebt && antwort.aktiv && antwort.tueren.length > 0) setSicht(antwort);
+      })
+      // Ein aelterer Server kennt die Route nicht: dann gibt es eben keinen Kalender.
+      .catch(() => undefined);
+    return () => {
+      lebt = false;
+    };
+  }, []);
+  return sicht;
+}
+
+const spielName = (id: string): string => t(`game.${id}`);
+
+/** Bis Mitternacht — dann geht das naechste Tuerchen auf. Gerätezeit genuegt fuer die Anzeige. */
+function bisMitternacht(jetzt: Date): string {
+  const morgen = new Date(jetzt);
+  morgen.setHours(24, 0, 0, 0);
+  const sek = Math.max(0, Math.floor((morgen.getTime() - jetzt.getTime()) / 1000));
+  const zwei = (n: number) => String(n).padStart(2, '0');
+  return `${zwei(Math.floor(sek / 3600))}:${zwei(Math.floor((sek % 3600) / 60))}:${zwei(sek % 60)}`;
+}
+
+function useUhr(): Date {
+  const [jetzt, setJetzt] = useState(() => new Date());
+  useEffect(() => {
+    const takt = window.setInterval(() => setJetzt(new Date()), 1000);
+    return () => window.clearInterval(takt);
+  }, []);
+  return jetzt;
+}
+
+/**
+ * Der Knopf oben auf der Startseite — auf dem Platz, den bis zum 30.11.2026
+ * die Belohnungen hatten, und etwas groesser als die Pille daneben: das
+ * Tuerchen von heute, „neu", solange es zu ist.
+ */
+export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOeffne: () => void }): React.JSX.Element {
+  const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
+  const naechste = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
+  const neu = !!heute && kalenderGesehen() < heute.tag;
+  const zahl = heute?.tag ?? naechste?.tag;
+  return (
+    <button
+      type="button"
+      // `sg-pille`: dieselbe gemalte Holzplatte wie der Aufgaben-Knopf daneben (startgruppe.css).
+      className={`sg-pille ak-knopf${neu ? ' ak-knopf-neu' : ''}`}
+      onClick={onOeffne}
+      aria-label={heute ? `Adventskalender, Türchen ${heute.tag}` : 'Adventskalender'}
+    >
+      <span className="ak-knopf-tuer" aria-hidden>
+        <span className="ak-knopf-zahl">{zahl ?? '★'}</span>
+      </span>
+      <span className="ak-knopf-text">
+        <small>Adventskalender</small>
+        <strong>{heute ? `Türchen ${heute.tag}` : naechste ? `ab ${naechste.tag}. Dez.` : 'Alle offen'}</strong>
+      </span>
+      {neu && <b className="ak-knopf-punkt">neu</b>}
+    </button>
+  );
+}
+
+/** Ein Bild hinter der Tuer: das Spielbanner — oder ein Geschenk, solange das Spiel ein Geheimnis ist. */
+function Bild({ spiel, unscharf = false }: { spiel?: string; unscharf?: boolean }): React.JSX.Element {
+  if (!spiel) return <span className={`ak-bild ak-bild-geschenk${unscharf ? ' ak-unscharf' : ''}`} aria-hidden>🎁</span>;
+  return (
+    <span
+      className={`ak-bild${unscharf ? ' ak-unscharf' : ''}`}
+      style={{ backgroundImage: `url(${bannerFuer(spiel)})` }}
+      aria-hidden
+    />
+  );
+}
+
+/** Die grosse Tuer von heute. Zu, bis man tippt — dann schwingt sie auf und das Spiel kommt heraus. */
+function HeuteTuer({
+  tuer,
+  onSpielen,
+  onAuf,
+}: {
+  tuer: KalenderTuer;
+  onSpielen: (spiel: string) => void;
+  /** Die Tuer ist aufgegangen — die Wand darunter klappt ihr Tuerchen mit auf. */
+  onAuf: () => void;
+}): React.JSX.Element {
+  const [offen, setOffen] = useState(() => kalenderGesehen() >= tuer.tag);
+  const [geradeAuf, setGeradeAuf] = useState(false);
+  const oeffne = () => {
+    if (offen) return;
+    setOffen(true);
+    setGeradeAuf(true);
+    merkeKalenderGesehen(tuer.tag);
+    onAuf();
+  };
+  return (
+    <section className={`ak-heute${offen ? ' ak-heute-offen' : ''}${geradeAuf ? ' ak-heute-auf' : ''}`}>
+      <div className="ak-schild">
+        <span aria-hidden>🎁</span> Türchen {tuer.tag}
+      </div>
+      <div className="ak-buehne">
+        <div className="ak-inhalt">
+          <Bild spiel={tuer.spiel} />
+          <div className="ak-funken" aria-hidden>
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ '--ak-w': `${(i * 360) / 14}deg`, '--ak-v': `${0.6 + (i % 3) * 0.2}` } as React.CSSProperties} />
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="ak-grosstuer"
+          onClick={oeffne}
+          aria-label={offen ? undefined : `Türchen ${tuer.tag} öffnen`}
+          tabIndex={offen ? -1 : 0}
+        >
+          <span className="ak-grosstuer-zahl">{tuer.tag}</span>
+          <span className="ak-grosstuer-knauf" aria-hidden />
+          {!offen && <span className="ak-tippen">Tippen zum Öffnen</span>}
+        </button>
+      </div>
+      <div className="ak-heute-fuss">
+        {offen ? (
+          <>
+            <p className="ak-neu">Neu in der App</p>
+            <h3>{tuer.spiel ? spielName(tuer.spiel) : 'Überraschung'}</h3>
+            {tuer.spiel && (
+              <button type="button" className="ak-spielen" onClick={() => onSpielen(tuer.spiel!)}>
+                Jetzt spielen
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="ak-neu">Heute wartet ein neues Spiel</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Necken mit morgen: unscharfes Bild, Name nur als Rätsel, Countdown. */
+function Morgen({ tuer, erstes }: { tuer: KalenderTuer; erstes: boolean }): React.JSX.Element {
+  const jetzt = useUhr();
+  return (
+    <section className="ak-morgen">
+      <Bild spiel={tuer.spiel} unscharf />
+      <div className="ak-morgen-text">
+        <p>{erstes ? 'Am 1. Dezember geht’s los' : 'Morgen kommt …'}</p>
+        <strong>Türchen {tuer.tag}</strong>
+        <span className="ak-uhr" aria-label="Zeit bis zum nächsten Türchen">
+          {bisMitternacht(jetzt)}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+export function Adventskalender({
+  sicht,
+  onZu,
+  onSpielen,
+}: {
+  sicht: KalenderSicht;
+  onZu: () => void;
+  onSpielen: (spiel: string) => void;
+}): React.JSX.Element {
+  const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
+  const morgen = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
+  const [wackelt, setWackelt] = useState<number | null>(null);
+  // Bis die Tuer von heute aufgemacht ist, bleibt auch ihr Tuerchen in der
+  // Wand zu — sonst schaute das Spiel schon an der Kante heraus.
+  const [heuteAuf, setHeuteAuf] = useState(() => !!heute && kalenderGesehen() >= heute.tag);
+  const zustandVon = (tuer: KalenderTuer): KalenderTuer['zustand'] | 'heute-auf' =>
+    tuer.zustand === 'heute' && heuteAuf ? 'heute-auf' : tuer.zustand;
+  const offene = sicht.tueren.filter((tuer) => tuer.zustand === 'offen' || tuer.zustand === 'heute').length;
+
+  // Die Lichterkette: feste Farben im Wechsel, Funkeln versetzt.
+  const lichter = useMemo(() => Array.from({ length: 13 }, (_, i) => ['#ffd75a', '#ff6b5a', '#7fe0a0', '#8fc8ff'][i % 4]), []);
+
+  useEffect(() => {
+    const taste = (e: KeyboardEvent) => e.key === 'Escape' && onZu();
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, [onZu]);
+
+  const tippeTuer = (tuer: KalenderTuer) => {
+    if ((tuer.zustand === 'offen' || zustandVon(tuer) === 'heute-auf') && tuer.spiel) {
+      onSpielen(tuer.spiel);
+      return;
+    }
+    setWackelt(tuer.tag);
+    window.setTimeout(() => setWackelt((w) => (w === tuer.tag ? null : w)), 500);
+  };
+
+  return createPortal(
+    <div className="ak" role="dialog" aria-label="Adventskalender">
+      <div className="ak-schnee" aria-hidden />
+      <div className="ak-lichter" aria-hidden>
+        {lichter.map((farbe, i) => (
+          <i key={i} style={{ '--ak-farbe': farbe, animationDelay: `${(i * 0.37) % 2}s` } as React.CSSProperties} />
+        ))}
+      </div>
+      <header className="ak-kopf">
+        <div>
+          <h2>Adventskalender</h2>
+          <p>
+            Jeden Tag ein neues Spiel · {offene}/{sicht.tueren.length} offen
+          </p>
+        </div>
+        <button type="button" className="ak-zu" onClick={onZu} aria-label="Schließen">
+          ✕
+        </button>
+      </header>
+
+      <div className="ak-inhalt-scroll">
+        {heute && <HeuteTuer key={heute.tag} tuer={heute} onSpielen={onSpielen} onAuf={() => setHeuteAuf(true)} />}
+        {morgen && <Morgen tuer={morgen} erstes={sicht.tag === 0} />}
+
+        <div className="ak-wand">
+          {sicht.tueren.map((tuer) => {
+            const zustand = zustandVon(tuer);
+            const auf = zustand === 'offen' || zustand === 'heute-auf';
+            return (
+              <button
+                type="button"
+                key={tuer.tag}
+                className={`ak-tuer ak-tuer-${zustand}${wackelt === tuer.tag ? ' ak-wackel' : ''}`}
+                onClick={() => tippeTuer(tuer)}
+                aria-label={auf && tuer.spiel ? `Türchen ${tuer.tag}: ${spielName(tuer.spiel)}` : `Türchen ${tuer.tag}`}
+              >
+                {auf && <Bild spiel={tuer.spiel} />}
+                {zustand === 'morgen' && <Bild spiel={tuer.spiel} unscharf />}
+                <span className="ak-fluegel">
+                  <span className="ak-zahl">{tuer.tag}</span>
+                </span>
+                {auf && tuer.spiel && <span className="ak-name">{spielName(tuer.spiel)}</span>}
+                {zustand === 'zu' && <span className="ak-schloss" aria-hidden>🔒</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

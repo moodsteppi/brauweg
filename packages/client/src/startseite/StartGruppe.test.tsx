@@ -55,3 +55,10 @@ it('Spielen führt bei Golf in den Golf-Einstieg und von dort über die Golf-Rei
   fireEvent.click(spielen[spielen.length - 1]!);
   expect(onPick).toHaveBeenCalledWith('golf');
 });
+
+it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {
+  zeige();
+  expect(screen.getAllByRole('button', { name: /^Aufgaben und Belohnungen/ })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Belohnungen' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tagesaufgaben' })).toBeNull();
+});

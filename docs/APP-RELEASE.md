@@ -186,6 +186,41 @@ sie bleibt auf der Webseite an.
   `UMFANG unbekannt: …` dazu.
 - Bewusst kein Schalter in der Oberfläche und keine Einstellung je Konto.
 
+### Dezember-Kalender: `UMFANG_KALENDER`
+
+Jeden Tag im Dezember ein neues Spiel **in der App** (Tom, 30.11.2026;
+`packages/server/src/kalender.ts`, Oberfläche
+`packages/client/src/startseite/Adventskalender.tsx`). Gehört zum Umfang:
+`UMFANG` bleibt die Obergrenze für alles ohne Türchen, der Kalender regelt
+die Spiele, die ein Türchen haben.
+
+```
+UMFANG_KALENDER=golf,cambio,mememory,wizard,eiland,easypoker,tafelrunde,brocooked,feldherr,kegeln
+```
+
+- **Reihenfolge = Tag.** Der erste Eintrag öffnet am 1.12., der zweite am
+  2.12. … um 0 Uhr Berliner Zeit. `5:kegeln` setzt einen Tag ausdrücklich,
+  Einträge danach zählen von dort weiter. Umstellen = Variable ändern, kein
+  Deploy des Codes.
+- **Geschlossenes Türchen:** Das Spiel ist in der App `aus` — auch wenn
+  `UMFANG` es nennt.
+- **Offenes Türchen:** Das Spiel ist in der App `spielbar` — auch wenn
+  `UMFANG` es nicht nennt und `FREIGABE` es in der App auf „Bald" stellt.
+  Das Türchen **ist** die Freigabe. `aus` in `FREIGABE` (Werwolf) und
+  `nurIos` bleiben. Deshalb steht die Partykiste (Trinkspiel, Apple 1.4.3)
+  bewusst nicht in der Zeile oben.
+- **Webseite:** unverändert. Der Kalender gilt nur für Anfragen aus der App
+  (iOS und Android), und `/api/kalender` meldet ihn nur dort als `aktiv`.
+- **Unbekannte Kennungen** bleiben drin: Ein Spiel, das im Dezember erst
+  ausgeliefert wird, kann schon ein Türchen haben; bis dahin zeigt der
+  Kalender eine Überraschung.
+- **Nach dem 31.12.2026** sind alle Türchen offen, auch wenn die Variable
+  stehen bleibt (`KALENDER_JAHR` in `kalender.ts`).
+- **Ausprobieren:** `UMFANG_KALENDER_HEUTE=2026-12-05` stellt den Tag fest —
+  nur lokal bzw. für Bildschirmfotos, nie auf einer echten Ausgabe.
+- Die Startzeile im Log sagt, was gilt:
+  `Kalender (10 Tuerchen, nur App, heute Tag 3): 1:golf, 2:cambio, …`.
+
 ### Moderation
 
 - **Melden und Blockieren** gibt es jetzt (Apple 1.2): im fremden Profil (am
