@@ -86,6 +86,8 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
   const [wurf, setWurf] = useState<(BuehnenWurf & { sitz: number }) | null>(null);
   const [weiterreichen, setWeiterreichen] = useState<number | null>(null);
   const [rekord, setRekord] = useState(false);
+  /** Physik fehlt dauerhaft: Bots und Würfe ruhen, die Ansicht bietet Neuladen an. */
+  const [angehalten, setAngehalten] = useState(false);
   const zaehler = useRef(0);
   const letzterMensch = useRef<number | null>(null);
   const sicht = sichtFuer(partie, null);
@@ -99,12 +101,12 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
 
   // Bots werfen nach einer kurzen Denkpause
   useEffect(() => {
-    if (dran === null || wurf) return;
+    if (dran === null || wurf || angehalten) return;
     const st = spieler[dran]!;
     if (!st.bot) return;
     const t = setTimeout(() => starte(dran, botWurf(partie.stehend, partie.protokoll.length, dran, st.bot!)), 900);
     return () => clearTimeout(t);
-  }, [dran, wurf, partie, spieler, starte]);
+  }, [dran, wurf, partie, spieler, starte, angehalten]);
 
   // Handy weiterreichen, wenn ein anderer Mensch dran ist
   useEffect(() => {
@@ -134,7 +136,7 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
   const namen = spieler.map((s) => s.name);
   const lage = {
     namen, farben: FARBEN, boegen: sicht.boegen, durchgaenge, amZug: dran, stehend: partie.stehend, fertig: partie.fertig,
-    ichDarf: dran !== null && !spieler[dran]!.bot && weiterreichen === null,
+    ichDarf: dran !== null && !spieler[dran]!.bot && weiterreichen === null && !angehalten,
     hinweis: dran !== null && spieler[dran]!.bot ? `${namen[dran]} überlegt …` : null,
   };
   const platz = rangliste(partie).sort((a, b) => a.platz - b.platz);
@@ -144,7 +146,7 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
       wurf={wurf}
       onWerfen={(e) => { if (dran !== null) starte(dran, e); }}
       onWurfEnde={ende}
-      onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { wurfRef.current = null; setWurf(null); } }}
+      onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { wurfRef.current = null; setWurf(null); setAngehalten(true); } }}
       onBack={onBack}
       schluss={
         <>

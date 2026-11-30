@@ -55,6 +55,8 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   useEffect(() => { try { sessionStorage.setItem(SPEICHER + p.id, JSON.stringify({ v: 1, sitze: anfang.current, partie })); } catch { /* voll oder gesperrt */ } }, [partie, p.id]);
   const [wurf, setWurf] = useState<(BuehnenWurf & { sitz: number; vertreten: boolean }) | null>(null);
   const [ziel, setZiel] = useState<WurfEingabe | null>(null);
+  /** Physik fehlt dauerhaft: keine Würfe und keine Vertretung mehr, bis neu geladen ist. */
+  const angehalten = useRef(false);
   const zaehler = useRef(0);
   const sicht = useMemo(() => sichtFuer(partie, null), [partie]);
   const dran = partie.fertig ? null : partie.amZug;
@@ -76,7 +78,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
     p.eingaben.current = (id: string, a: Aktion) => {
       const { partie: pa, wurf: w, dran: d } = werte.current;
       const sitz = anfang.current.findIndex((s) => s.id === id);
-      if (sitz < 0 || d === null || sitz !== d || w || reserviert.current === pa.protokoll.length + 1) return;
+      if (angehalten.current || sitz < 0 || d === null || sitz !== d || w || reserviert.current === pa.protokoll.length + 1) return;
       if (a.art === 'kegelziel') setZiel({ x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall });
       else if (a.art === 'kegelwurf' && a.zug === pa.protokoll.length + 1) starte(sitz, { x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall });
     };
@@ -95,7 +97,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   const fehlt = dran !== null && !p.spieler.some((s) => s.id === anfang.current[dran]?.id && s.verbunden);
   const nr = partie.protokoll.length;
   useEffect(() => {
-    if (dran === null || wurf) return;
+    if (dran === null || wurf || angehalten.current) return;
     const t = setTimeout(() => {
       const pa = werte.current.partie;
       // Nur für genau diesen Wurf: Hat sich inzwischen etwas getan, verfällt der Zeitgeber.
@@ -165,7 +167,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         fremdeVorschau={ziel}
         onWerfen={() => {}}
         onWurfEnde={ende}
-        onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { wurfRef.current = null; reserviert.current = null; setWurf(null); } }}
+        onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { angehalten.current = true; wurfRef.current = null; reserviert.current = null; setWurf(null); } }}
         onBack={p.zurLobby}
         schluss={partie.fertig && !wurf ? (
           <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">

@@ -35,7 +35,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
   wurf: BuehnenWurf | null;
   onWerfen: (e: WurfEingabe) => void;
   onWurfEnde: (id: number, gefallen: number) => void;
-  /** Wurf ohne Ergebnis abbrechen (Physik fehlt): Die Partie bleibt, wie sie war. */
+  /** Wurf ohne Ergebnis abbrechen (Physik fehlt): Die Partie bleibt, wie sie war, und hält an. */
   onWurfAbbruch?: (id: number) => void;
   /** Online: Das Ergebnis kommt vom Server; die Ansicht muss den Wurf nur beenden. */
   ergebnisVomServer?: boolean;
@@ -74,7 +74,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
     let gef = wurf.erzwungen ?? null;
     if (gef == null && physikGeladen()) { try { gef = wurfRechnen(wurf.eingabe, wurf.vorher, false).gefallen; } catch { gef = null; } }
     if (gef == null) {
-      setOhnePhysik(true);
+      // Online geht es ohne Bild weiter (der Server wertet); nur sonst ist das ein Halt.
+      if (!ergebnisVomServer) setOhnePhysik(true);
       // Online zählt ohnehin der Server: Die Anzeige ist zu Ende, das Protokoll führt weiter.
       // Lokal und am Fernseher wird nichts erfunden, der Wurf wird abgebrochen.
       const t = setTimeout(() => (ergebnisVomServer ? onWurfEnde(wurf.id, 0) : onWurfAbbruch?.(wurf.id)), 700);
@@ -122,7 +123,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
           onPhase={setPhase}
           onPanne={setPanne}
         />}
-        {panne && <div className="kg-panne" role="alert">{ohnePhysik ? 'Die Kegelphysik ließ sich auf diesem Gerät nicht laden. Bitte lade die Seite neu.' : `Die 3D-Halle ist ausgefallen (${panne}). Es geht ohne Bild weiter; neu laden holt sie zurück.`}</div>}
+        {panne && !ohnePhysik && <div className="kg-panne" role="alert">{`Die 3D-Halle ist ausgefallen (${panne}). Es geht ohne Bild weiter; neu laden holt sie zurück.`}</div>}
         {!bereit && !panne && <div className="kg-laden" role="status"><span className="kg-laden-kegel" aria-hidden="true" />Die Bahn wird geölt …</div>}
       </div>
 
@@ -147,6 +148,15 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
       {wurf && phase !== 'fertig' && <p className="kg-vorspulen">Tippen zum Vorspulen</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}
       {schluss}
+      {ohnePhysik && (
+        // Ohne Physik kann diese Runde nicht weiter: kontrolliert anhalten statt denselben Zug endlos zu wiederholen.
+        <div className="kg-ergebnis" role="alertdialog" aria-label="Runde angehalten">
+          <small>RUNDE ANGEHALTEN</small>
+          <h2>Die Kegelphysik fehlt</h2>
+          <p>Sie ließ sich auf diesem Gerät nicht laden. Der Spielstand bleibt, wie er ist.</p>
+          <div className="kg-zeile"><button className="kg-gold" onClick={() => window.location.reload()}>Neu laden</button><button className="kg-zweit" onClick={onBack}>Zurück</button></div>
+        </div>
+      )}
     </main>
   );
 }
