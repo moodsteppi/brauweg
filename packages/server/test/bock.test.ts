@@ -314,7 +314,13 @@ test('mit Freunden: Code, Plan, Start mit Bot bis drei, alle Stationen, Trophaee
     assert.equal(stat.trophies, Math.max(0, zeile.trophaeen));
     assert.equal(stat.parties, 1);
     assert.equal(stat.wins, zeile.platz === 1 ? 1 : 0);
-    assert.equal(zeile.muenzen, [50, 25, 10][zeile.platz - 1]);
+    // Bei Gleichstand teilen sich die Plaetze die Muenzen (wertung.ts). Ob es
+    // einen gibt, haengt an den Such-Bots der Stationen — und die spielen unter
+    // Last anders: Im vollen Lauf kam am 30.11.2026 zweimal ein Dreier-
+    // Gleichstand heraus (28 statt 50), allein lief die Datei gruen.
+    const gleich = ergebnis.filter((z) => z.platz === zeile.platz).length;
+    const topf = [50, 25, 10].slice(zeile.platz - 1, zeile.platz - 1 + gleich).reduce((x, y) => x + y, 0);
+    assert.equal(zeile.muenzen, Math.round(topf / gleich));
   }
   const muenzenNachher = await muenzen(a, [anna!.id, bert!.id]);
   for (const [i, konto] of [anna!, bert!].entries()) {
