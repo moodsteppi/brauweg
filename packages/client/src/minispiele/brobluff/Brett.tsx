@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Aktion, Karte, Sicht } from '@brauweg/game-brobluff';
+import type { Figur } from '../../startseite/lobby';
 import './brobluff.css';
+import { Taverne } from './Taverne';
 
 const NAMEN = { krone: 'Krone', anker: 'Anker', diamant: 'Diamant', joker: 'Joker' };
 export function Motivbild({ motiv }: { motiv: Karte['motiv'] }) {
@@ -11,9 +13,13 @@ export function Motivbild({ motiv }: { motiv: Karte['motiv'] }) {
 function KarteBild({ karte }: { karte: Karte }) {
   return <><span className="bf-ecke"><Motivbild motiv={karte.motiv}/></span><Motivbild motiv={karte.motiv}/><small>{NAMEN[karte.motiv]}</small></>;
 }
-export function Brett({ sicht: s, legal, name, onZug, verbunden = true, fehler, onNeu }: {
+export function Brett({ sicht: s, legal, name, onZug, verbunden = true, fehler, onNeu, neu = false, figurVon }: {
   sicht: Sicht; legal: readonly Aktion[]; name: (s: number) => string;
   onZug: (a: Aktion) => void; verbunden?: boolean; fehler?: string | null; onNeu?: () => void;
+  /** Neuer Kartentisch (`kartentischNeu`): die Pfahlbau-Taverne. */
+  neu?: boolean;
+  /** Neuer Kartentisch: Skin-Pinguin je Sitz. */
+  figurVon?: (sitz: number) => Figur;
 }) {
   const [auswahl, setAuswahl] = useState<number[]>([]);
   const [gesendet, setGesendet] = useState(false);
@@ -35,6 +41,14 @@ export function Brett({ sicht: s, legal, name, onZug, verbunden = true, fehler, 
     ['Bleib auf deinem Stuhl!', 'Nach drei Fehlern plumpst dein Pinguin ins Wasser. Der letzte auf seinem Stuhl gewinnt. Nach jedem Aufdecken wird neu ausgeteilt.'],
     ['Die letzte Karte zählt noch', 'Auch eine leere Hand schützt deine letzte Ablage nicht vor „Bluff!“. Danach setzt du bis zum nächsten Austeilen aus. Der letzte Spieler mit Karten muss anzweifeln.'],
   ];
+  const dialog = hilfe && <div className="bf-dialog" role="dialog" aria-modal="true" aria-label="Bro Bluff Anleitung"><div><button className="bf-schliessen" aria-label="Anleitung schließen" onClick={()=>setHilfe(false)}>✕</button><img src="/brobluff/icon.webp" alt="Pinguine beim Bluffen"/><small>{schritt+1} / {anleitung.length}</small><h2>{anleitung[schritt]![0]}</h2><p>{anleitung[schritt]![1]}</p><div className="bf-aktionen">{schritt>0&&<button onClick={()=>setSchritt(s=>s-1)}>Zurück</button>}<button className="bf-haupt" onClick={()=>schritt===anleitung.length-1?setHilfe(false):setSchritt(s=>s+1)}>{schritt===anleitung.length-1?'Verstanden':'Weiter'}</button></div></div></div>;
+  // Neuer Kartentisch: dieselben Regeln auf der Pfahlbau-Taverne (Taverne.tsx).
+  if (neu && figurVon) {
+    return <>
+      <Taverne sicht={s} legal={legal} name={name} onZug={onZug} verbunden={verbunden} fehler={fehler} onNeu={onNeu} figurVon={figurVon} onHilfe={() => { setSchritt(0); setHilfe(true); }}/>
+      {dialog}
+    </>;
+  }
   return <div className="bf-brett">
     <div className="bf-rundenzeile"><span>Austeilung {s.runde}</span><button onClick={() => {setSchritt(0);setHilfe(true);}}>So geht’s</button></div>
     <section className="bf-arena" aria-label="Bro-Bluff-Spieltisch">
@@ -54,6 +68,6 @@ export function Brett({ sicht: s, legal, name, onZug, verbunden = true, fehler, 
       <div className="bf-aktionen">{legal.some(a=>a.type==='bluff') && <button className="bf-bluff" disabled={gesendet||!verbunden} onClick={()=>senden({type:'bluff'})}>Bluff!</button>}{darfLegen && <button className="bf-haupt" disabled={!legen||gesendet||!verbunden} onClick={()=>legen&&senden(legen)}>{auswahl.length ? `${auswahl.length} ${auswahl.length === 1 ? 'Karte' : 'Karten'} legen` : 'Karten auswählen'}</button>}</div>
     </section>}
     {fehler && <p className="bf-fehler" role="alert">{fehler}</p>}
-    {hilfe && <div className="bf-dialog" role="dialog" aria-modal="true" aria-label="Bro Bluff Anleitung"><div><button className="bf-schliessen" aria-label="Anleitung schließen" onClick={()=>setHilfe(false)}>✕</button><img src="/brobluff/icon.webp" alt="Pinguine beim Bluffen"/><small>{schritt+1} / {anleitung.length}</small><h2>{anleitung[schritt]![0]}</h2><p>{anleitung[schritt]![1]}</p><div className="bf-aktionen">{schritt>0&&<button onClick={()=>setSchritt(s=>s-1)}>Zurück</button>}<button className="bf-haupt" onClick={()=>schritt===anleitung.length-1?setHilfe(false):setSchritt(s=>s+1)}>{schritt===anleitung.length-1?'Verstanden':'Weiter'}</button></div></div></div>}
+    {dialog}
   </div>;
 }
