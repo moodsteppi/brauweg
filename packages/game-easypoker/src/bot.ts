@@ -21,7 +21,7 @@
 
 import type { BotLevel } from '@brauweg/game-api';
 
-import { KATEGORIE, type Karte, rang } from './karten.js';
+import { KATEGORIE, type Karte, besteHand, erstelleBlatt, rang, vergleicheHaende } from './karten.js';
 import type { EasyPokerAktion } from './partie.js';
 import type { EasyPokerSicht } from './sicht.js';
 
@@ -194,6 +194,12 @@ function stellschrauben(level: BotLevel | undefined): {
 }
 
 export function botZug(sicht: EasyPokerSicht, level?: BotLevel): EasyPokerAktion {
+  if (level !== 'anfaenger' && POKER_PARAMETER.rechnen) return rechnenderZug(sicht, level);
+  return faustregelZug(sicht, level);
+}
+
+/** Die Faustregel allein (Stufe Anfaenger, und Bezug fuer die Arena). */
+export function faustregelZug(sicht: EasyPokerSicht, level?: BotLevel): EasyPokerAktion {
   const { mut, bluff, geduld } = stellschrauben(level);
   const staerke = staerkeVon(sicht);
   const wuerfel = Math.random();
@@ -231,5 +237,100 @@ export function botZug(sicht: EasyPokerSicht, level?: BotLevel): EasyPokerAktion
     return { typ: 'mitgehen', betrag: sicht.zuZahlen };
   }
 
+  return { typ: 'passen' };
+}
+
+// ---------------------------------------------------------------------------
+// Rechnender Bot (seit dem 30.11.2026, ab Stufe Standard)
+// ---------------------------------------------------------------------------
+
+/** Stellschrauben — offen fuer die Arena. */
+export const POKER_PARAMETER = {
+  /** Ab Standard die Gewinnchance rechnen (sonst Faustregel fuer alle Stufen). */
+  rechnen: true,
+  /** Stichproben fuer die Gewinnchance. */
+  stichproben: 400,
+  /** Erhoehen ab dieser Gewinnchance: grund + spanne / (Gegner + 1). */
+  erhoehenGrund: 0.35,
+  erhoehenSpanne: 0.75,
+  /** Aufschlag auf die Pot Odds beim Mitgehen (All-in: mehr). */
+  mitgehenAufschlag: 0.02,
+  allInAufschlag: 0.08,
+};
+
+/**
+ * Gewinnchance der eigenen Hand gegen alle, die noch im Spiel sind: Ihre
+ * verdeckten Karten und das restliche Brett werden aus dem uebrigen Blatt
+ * gezogen, dann entscheidet die echte Handbewertung. Ein geteilter Topf zaehlt
+ * anteilig.
+ */
+export function gewinnchance(
+  sicht: EasyPokerSicht,
+  stichproben = POKER_PARAMETER.stichproben,
+  zufall: () => number = Math.random,
+): number {
+  const ich = sicht.dran;
+  if (ich === null || sicht.meineKarten.length < 2) return 0;
+  const bekannt = new Set<number>([...sicht.meineKarten, ...sicht.brett].map((k) => k.id));
+  for (const karten of Object.values(sicht.fremdeKarten ?? {})) {
+    for (const k of karten ?? []) bekannt.add(k.id);
+  }
+  const rest = erstelleBlatt().filter((k) => !bekannt.has(k.id));
+  const gegner = sicht.imSpiel.filter((s) => s !== ich);
+  if (gegner.length === 0) return 1;
+  const fehltBrett = 5 - sicht.brett.length;
+  const noetig = gegner.length * 2 + fehltBrett;
+  if (rest.length < noetig) return 0.5;
+  let summe = 0;
+  for (let n = 0; n < stichproben; n++) {
+    // Nur so viele Karten mischen, wie gebraucht werden.
+    for (let i = 0; i < noetig; i++) {
+      const j = i + Math.floor(zufall() * (rest.length - i));
+      const t = rest[i]!;
+      rest[i] = rest[j]!;
+      rest[j] = t;
+    }
+    const brett = [...sicht.brett, ...rest.slice(gegner.length * 2, noetig)];
+    const meine = besteHand([...sicht.meineKarten, ...brett]);
+    let besser = false;
+    let gleich = 0;
+    for (let g = 0; g < gegner.length && !besser; g++) {
+      const v = vergleicheHaende(besteHand([rest[2 * g]!, rest[2 * g + 1]!, ...brett]), meine);
+      if (v > 0) besser = true;
+      else if (v === 0) gleich++;
+    }
+    if (!besser) summe += 1 / (gleich + 1);
+  }
+  return summe / stichproben;
+}
+
+/**
+ * Entscheidung nach Gewinnchance: erhoehen, wenn sie deutlich ueber dem
+ * Durchschnitt liegt (der sinkt mit jedem weiteren Gegner), mitgehen, wenn
+ * sie die Pot Odds traegt, sonst schieben oder passen. Gelegentliche Bluffs
+ * bleiben — ein Bot, der nur mit Haenden setzt, ist ablesbar.
+ */
+function rechnenderZug(sicht: EasyPokerSicht, level?: BotLevel): EasyPokerAktion {
+  const p = POKER_PARAMETER;
+  const { bluff } = stellschrauben(level);
+  const stichproben = level === 'genie' ? p.stichproben : level === 'experte' ? 250 : 120;
+  const chance = gewinnchance(sicht, stichproben);
+  const wuerfel = Math.random();
+  const gegner = Math.max(1, sicht.imSpiel.length - 1);
+  const kannSetzen = sicht.setzKosten !== null;
+  const mussZahlen = sicht.zuZahlen > 0;
+
+  const erhoehenAb = p.erhoehenGrund + p.erhoehenSpanne / (gegner + 1);
+  if (kannSetzen && (chance >= erhoehenAb ? wuerfel < 0.85 : !mussZahlen && wuerfel < bluff)) {
+    return { typ: 'setzen', betrag: sicht.setzKosten! };
+  }
+  if (!mussZahlen) return { typ: 'schieben' };
+
+  const odds = sicht.zuZahlen / (sicht.topf + sicht.zuZahlen);
+  const eigeneJetons = sicht.dran === null ? 0 : (sicht.jetons[sicht.dran] ?? 0);
+  const allIn = sicht.zuZahlen >= eigeneJetons && eigeneJetons > 0;
+  if (chance >= odds + (allIn ? p.allInAufschlag : p.mitgehenAufschlag)) {
+    return { typ: 'mitgehen', betrag: sicht.zuZahlen };
+  }
   return { typ: 'passen' };
 }
