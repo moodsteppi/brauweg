@@ -66,7 +66,8 @@ export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOef
   return (
     <button
       type="button"
-      className={`ak-knopf${neu ? ' ak-knopf-neu' : ''}`}
+      // `sg-rund`: dieselbe gemalte Holzplatte wie der Freunde-Knopf daneben (startgruppe.css).
+      className={`sg-rund ak-knopf${neu ? ' ak-knopf-neu' : ''}`}
       onClick={onOeffne}
       aria-label={heute ? `Adventskalender, Türchen ${heute.tag}` : 'Adventskalender'}
     >
@@ -94,9 +95,12 @@ function Bild({ spiel, unscharf = false }: { spiel?: string; unscharf?: boolean 
 function HeuteTuer({
   tuer,
   onSpielen,
+  onAuf,
 }: {
   tuer: KalenderTuer;
   onSpielen: (spiel: string) => void;
+  /** Die Tuer ist aufgegangen — die Wand darunter klappt ihr Tuerchen mit auf. */
+  onAuf: () => void;
 }): React.JSX.Element {
   const [offen, setOffen] = useState(() => kalenderGesehen() >= tuer.tag);
   const [geradeAuf, setGeradeAuf] = useState(false);
@@ -105,6 +109,7 @@ function HeuteTuer({
     setOffen(true);
     setGeradeAuf(true);
     merkeKalenderGesehen(tuer.tag);
+    onAuf();
   };
   return (
     <section className={`ak-heute${offen ? ' ak-heute-offen' : ''}${geradeAuf ? ' ak-heute-auf' : ''}`}>
@@ -180,6 +185,11 @@ export function Adventskalender({
   const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
   const morgen = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
   const [wackelt, setWackelt] = useState<number | null>(null);
+  // Bis die Tuer von heute aufgemacht ist, bleibt auch ihr Tuerchen in der
+  // Wand zu — sonst schaute das Spiel schon an der Kante heraus.
+  const [heuteAuf, setHeuteAuf] = useState(() => !!heute && kalenderGesehen() >= heute.tag);
+  const zustandVon = (tuer: KalenderTuer): KalenderTuer['zustand'] | 'heute-auf' =>
+    tuer.zustand === 'heute' && heuteAuf ? 'heute-auf' : tuer.zustand;
   const offene = sicht.tueren.filter((tuer) => tuer.zustand === 'offen' || tuer.zustand === 'heute').length;
 
   // Die Lichterkette: feste Farben im Wechsel, Funkeln versetzt.
@@ -192,7 +202,7 @@ export function Adventskalender({
   }, [onZu]);
 
   const tippeTuer = (tuer: KalenderTuer) => {
-    if ((tuer.zustand === 'offen' || (tuer.zustand === 'heute' && kalenderGesehen() >= tuer.tag)) && tuer.spiel) {
+    if ((tuer.zustand === 'offen' || zustandVon(tuer) === 'heute-auf') && tuer.spiel) {
       onSpielen(tuer.spiel);
       return;
     }
@@ -221,31 +231,31 @@ export function Adventskalender({
       </header>
 
       <div className="ak-inhalt-scroll">
-        {heute && <HeuteTuer key={heute.tag} tuer={heute} onSpielen={onSpielen} />}
+        {heute && <HeuteTuer key={heute.tag} tuer={heute} onSpielen={onSpielen} onAuf={() => setHeuteAuf(true)} />}
         {morgen && <Morgen tuer={morgen} erstes={sicht.tag === 0} />}
 
         <div className="ak-wand">
-          {sicht.tueren.map((tuer) => (
-            <button
-              type="button"
-              key={tuer.tag}
-              className={`ak-tuer ak-tuer-${tuer.zustand}${wackelt === tuer.tag ? ' ak-wackel' : ''}`}
-              onClick={() => tippeTuer(tuer)}
-              aria-label={
-                tuer.zustand === 'offen' && tuer.spiel
-                  ? `Türchen ${tuer.tag}: ${spielName(tuer.spiel)}`
-                  : `Türchen ${tuer.tag}`
-              }
-            >
-              {(tuer.zustand === 'offen' || tuer.zustand === 'heute') && <Bild spiel={tuer.spiel} />}
-              {tuer.zustand === 'morgen' && <Bild spiel={tuer.spiel} unscharf />}
-              <span className="ak-fluegel">
-                <span className="ak-zahl">{tuer.tag}</span>
-              </span>
-              {tuer.zustand === 'offen' && tuer.spiel && <span className="ak-name">{spielName(tuer.spiel)}</span>}
-              {tuer.zustand === 'zu' && <span className="ak-schloss" aria-hidden>🔒</span>}
-            </button>
-          ))}
+          {sicht.tueren.map((tuer) => {
+            const zustand = zustandVon(tuer);
+            const auf = zustand === 'offen' || zustand === 'heute-auf';
+            return (
+              <button
+                type="button"
+                key={tuer.tag}
+                className={`ak-tuer ak-tuer-${zustand}${wackelt === tuer.tag ? ' ak-wackel' : ''}`}
+                onClick={() => tippeTuer(tuer)}
+                aria-label={auf && tuer.spiel ? `Türchen ${tuer.tag}: ${spielName(tuer.spiel)}` : `Türchen ${tuer.tag}`}
+              >
+                {auf && <Bild spiel={tuer.spiel} />}
+                {zustand === 'morgen' && <Bild spiel={tuer.spiel} unscharf />}
+                <span className="ak-fluegel">
+                  <span className="ak-zahl">{tuer.tag}</span>
+                </span>
+                {auf && tuer.spiel && <span className="ak-name">{spielName(tuer.spiel)}</span>}
+                {zustand === 'zu' && <span className="ak-schloss" aria-hidden>🔒</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>,

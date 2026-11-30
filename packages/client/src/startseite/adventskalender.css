@@ -134,7 +134,7 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 16px 28px;
+  padding: 4px 16px calc(40px + env(safe-area-inset-bottom));
 }
 
 /* ---------- Bild hinter einer Tuer ---------- */
@@ -415,6 +415,14 @@
 .ak-tuer .ak-bild {
   border-radius: 8px;
 }
+/* In der kleinen Kachel keine Unschaerfe: WebKit malt den Weichzeichner ueber
+   jede Kante hinaus (auch mit clip-path), und die Kachel selbst darf nicht
+   abschneiden (Schild „morgen", Wackeln). Eine dunkle Silhouette im Spalt
+   genuegt — die grosse Unschaerfe steht ohnehin darueber unter „Morgen kommt". */
+.ak-tuer .ak-unscharf {
+  filter: brightness(0.3) saturate(0.3);
+  transform: none;
+}
 .ak-fluegel {
   position: absolute;
   inset: 0;
@@ -438,8 +446,13 @@
   text-shadow: 0 2px 0 #6b3b0e;
 }
 /* Offen: die Tuer steht schraeg auf, das Spiel schaut heraus. */
-.ak-tuer-offen .ak-fluegel {
+.ak-tuer-offen .ak-fluegel,
+.ak-tuer-heute-auf .ak-fluegel {
   transform: rotateY(-72deg);
+}
+/* Die Zahl auf dem aufgeklappten Fluegel waere nur noch ein Strich. */
+:is(.ak-tuer-offen, .ak-tuer-heute-auf) .ak-zahl {
+  opacity: 0;
 }
 .ak-name {
   position: absolute;
@@ -453,13 +466,14 @@
   text-align: center;
 }
 /* Heute: Goldrand, Leuchten, die Tuer ruckelt leise. */
-.ak-tuer-heute {
+.ak-tuer-heute,
+.ak-tuer-heute-auf {
   z-index: 1;
   box-shadow: 0 0 0 2px var(--ak-gold), 0 0 18px 4px rgba(255, 200, 70, 0.6);
   animation: ak-glimmen 1.8s ease-in-out infinite;
 }
 .ak-tuer-heute .ak-fluegel {
-  transform: rotateY(-18deg);
+  animation: ak-wink 3.2s ease-in-out infinite;
 }
 @keyframes ak-glimmen {
   50% {
@@ -468,7 +482,7 @@
 }
 /* Morgen: Tuer einen Spalt auf, dahinter nur Schemen. */
 .ak-tuer-morgen .ak-fluegel {
-  transform: rotateY(-8deg);
+  transform: rotateY(-14deg);
 }
 .ak-tuer-morgen::after {
   content: 'morgen';
@@ -509,17 +523,11 @@
 }
 
 /* ---------- Knopf auf der Startseite ---------- */
+/* Die Platte selbst kommt von `.sg-rund` (startgruppe.css, Holz wie der
+   Freunde-Knopf); hier nur das Tuerchen darauf und das Leuchten. */
 .ak-knopf {
   position: relative;
-  width: 44px;
-  height: 44px;
   padding: 0;
-  border-radius: 50%;
-  border: 2px solid #c9973e;
-  background: radial-gradient(circle at 50% 35%, #c3352b, #6b130d);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
-  display: grid;
-  place-items: center;
 }
 .ak-knopf-tuer {
   display: grid;
@@ -527,8 +535,8 @@
   width: 24px;
   height: 28px;
   border-radius: 4px 4px 3px 3px;
-  background: linear-gradient(180deg, #8a5a33, #4a2c17);
-  box-shadow: inset 0 0 0 1.5px #f5c02e;
+  background: linear-gradient(180deg, #d0362c, #8f1b14);
+  box-shadow: inset 0 0 0 1.5px #f5c02e, 0 2px 3px rgba(0, 0, 0, 0.5);
 }
 .ak-knopf-zahl {
   font: 400 15px/1 var(--hb-anz, 'Lilita One', system-ui, sans-serif);
@@ -539,13 +547,13 @@
 }
 @keyframes ak-knopf-glimmen {
   50% {
-    box-shadow: 0 0 0 3px rgba(255, 215, 90, 0.55), 0 0 18px 6px rgba(255, 200, 70, 0.6);
+    filter: drop-shadow(0 0 8px rgba(255, 205, 80, 0.95));
   }
 }
 .ak-knopf-punkt {
   position: absolute;
-  top: -7px;
-  right: -10px;
+  top: -14px;
+  right: -14px;
   padding: 0 5px;
   height: 16px;
   border-radius: 8px;
