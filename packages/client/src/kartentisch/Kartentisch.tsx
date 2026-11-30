@@ -37,7 +37,7 @@ export { kartentischNeu } from './wunsch';
 import type { Haltung } from './pinguine';
 
 /** Spiele mit eigener Stube. */
-export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer';
+export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer' | 'poker';
 
 export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
   return (
@@ -69,12 +69,25 @@ const REQUISITEN: Record<KtSpiel, readonly { bild: string; ort: 'links' | 'recht
   ],
   // Links unten liegt beim Zauberer der Trumpf — dort bleibt die Ecke frei.
   zauberer: [{ bild: 'sanduhr', ort: 'rechts' }],
+  poker: [
+    { bild: 'jetons', ort: 'links' },
+    { bild: 'limonade', ort: 'rechts' },
+  ],
 };
 
-export function KtTisch({ spiel, szene }: { spiel: KtSpiel; szene: string }): React.JSX.Element {
+export function KtTisch({
+  spiel,
+  szene,
+  filz,
+}: {
+  spiel: KtSpiel;
+  szene: string;
+  /** Eigenes Tuch statt der Szenerie (Poker: sein gemalter Filz). */
+  filz?: string;
+}): React.JSX.Element {
   return (
     <div className="kt-tisch" aria-hidden="true">
-      <div className="kt-filz" style={{ backgroundImage: `url(${szeneBild(szene)})` }} />
+      <div className="kt-filz" style={{ backgroundImage: `url(${filz ?? szeneBild(szene)})` }} />
       {REQUISITEN[spiel].map((r) => (
         <img
           key={r.bild}
