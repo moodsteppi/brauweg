@@ -127,6 +127,7 @@ export default {
   'poker.band.ausgestiegen': 'Die anderen sind ausgestiegen.',
   'poker.band.gefoldet': 'Du hast gefoldet.',
   'poker.band.duHattest': 'Du hattest {kombi}.',
+  'poker.band.siegerMit': '{name} gewinnt: {kombi}',
 
   // Ende der Partie.
   'poker.ende.unentschieden': 'Unentschieden',

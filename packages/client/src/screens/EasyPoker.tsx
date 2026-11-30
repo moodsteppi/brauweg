@@ -1269,6 +1269,7 @@ export function EasyPoker({
             ergebnis={ergebnis}
             eigenerSitz={eigenerSitz}
             fertig={sicht.fertig}
+            siegerName={ktNeu ? namenVon : undefined}
           />
         ) : (
           /*
@@ -1501,6 +1502,8 @@ function Fremdsitz({
           <Jetonzahl wert={jetons} />
         </span>
       </div>
+      {/* Neuer Tisch: „am Zug" ausgeschrieben unter dem Goldschild (codex-Pruefung). */}
+      {ktSlot && aktiv && <em className="kt-amzug">{t('tisch.amZug')}</em>}
       <Einsatzmarke betrag={einsatz} />
       {aktion && (
         <span className="poker-sprechblase" key={`${handNr}-${aktion.art}-${revision}`}>
@@ -1566,14 +1569,25 @@ function Ergebnisband({
   ergebnis,
   eigenerSitz,
   fertig,
+  siegerName,
 }: {
   ergebnis: HandErgebnis;
   eigenerSitz: number;
   fertig: boolean;
+  /** Neuer Kartentisch: wer mit was gewonnen hat, wenn man selbst verliert. */
+  siegerName?: (sitz: number) => string;
 }): React.JSX.Element {
   const gewonnen = ergebnis.gewinner.includes(eigenerSitz);
   const geteilt = ergebnis.gewinner.length > 1;
   const kategorie = ergebnis.bewertung[eigenerSitz]?.kategorie;
+  // codex-Pruefung: Beim verlorenen Showdown stand nur die eigene Hand da —
+  // nicht, wer warum gewonnen hat.
+  const sieger = ergebnis.gewinner[0];
+  const siegerKategorie = sieger !== undefined ? ergebnis.bewertung[sieger]?.kategorie : undefined;
+  const siegerZeile =
+    siegerName && !gewonnen && !geteilt && !ergebnis.durchAufgabe && sieger !== undefined && siegerKategorie !== undefined
+      ? tf('poker.band.siegerMit', { name: siegerName(sieger), kombi: kombination(siegerKategorie) })
+      : null;
 
   return (
     <p
@@ -1598,6 +1612,7 @@ function Ergebnisband({
             ? tf('poker.band.duHattest', { kombi: kombination(kategorie) })
             : ''}
       </span>
+      {siegerZeile && <span className="poker-band-sieger">{siegerZeile}</span>}
     </p>
   );
 }
