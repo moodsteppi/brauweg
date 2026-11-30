@@ -43,7 +43,13 @@ export function Brett({ sicht: s, legal, name, onZug, verbunden = true, fehler, 
   ];
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (hilfe) dialogRef.current?.showModal();
+    // Ohne `showModal` (jsdom im Test, WebKit vor iOS 15.4) einfach offen setzen,
+    // statt mit einem TypeError die ganze Anleitung zu verlieren.
+    const dialog = dialogRef.current;
+    if (hilfe && dialog) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
   }, [hilfe]);
   const dialog = hilfe && (
     <dialog ref={dialogRef} className="bf-dialog" aria-label="Bro Bluff Anleitung"

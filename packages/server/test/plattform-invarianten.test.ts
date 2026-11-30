@@ -56,6 +56,16 @@ const STUFEN = ['anfaenger', 'standard', 'experte', 'genie'] as const;
 
 type Modul = AnyGameModule & Record<string, any>;
 
+/**
+ * Was ein Bot sieht — wie die Laufzeit (runtime/party.ts): `botViewFor`, wo
+ * das Modul es hat, sonst `viewFor`. Cambio hat seit dem 30.11.2026 eine
+ * Merkphase, in der die Spielersicht die eigenen Karten wieder verdeckt; mit
+ * `viewFor` vergassen die Bots hier alles und kein Spiel endete mehr.
+ */
+function botSicht(spiel: Modul, partie: unknown, sitz: number): unknown {
+  return spiel.botViewFor ? spiel.botViewFor(partie, sitz) : spiel.viewFor(partie, sitz);
+}
+
 function modulVon(id: string): Modul | null {
   return (registry.get(id as never) ?? null) as Modul | null;
 }
@@ -120,7 +130,7 @@ function spieleDurch(spiel: Modul, seats: number, rounds: number, seed: number, 
     const clientBautAktion =
       legal.length === 0 || spiel.meta.legalActionsUnvollstaendig === true; // Fallen 1 und 5
 
-    const sicht = spiel.viewFor(partie, sitz);
+    const sicht = botSicht(spiel, partie, sitz);
     const aktion = spiel.botAction(sicht, STUFEN[zuege % STUFEN.length]);
     assert.ok(aktion != null, `${partieBezeichnung}: botAction liefert nichts, obwohl Sitz ${sitz} handeln muss`);
 
@@ -399,7 +409,7 @@ for (const spiel of spielbare) {
         partie = spiel.advanceInterlude(partie);
         continue;
       }
-      partie = spiel.act(partie, sitz, spiel.botAction(spiel.viewFor(partie, sitz)));
+      partie = spiel.act(partie, sitz, spiel.botAction(botSicht(spiel, partie, sitz)));
     }
 
     assert.ok(spiel.isFinished(partie), `${id}: die Partie kam nach dem Ausstieg nicht zu Ende`);
@@ -460,7 +470,7 @@ for (const spiel of spielbare) {
         partie = spiel.advanceInterlude(partie);
         continue;
       }
-      partie = spiel.act(partie, sitz, spiel.botAction(spiel.viewFor(partie, sitz)));
+      partie = spiel.act(partie, sitz, spiel.botAction(botSicht(spiel, partie, sitz)));
     }
   });
 }

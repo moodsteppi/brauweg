@@ -68,7 +68,9 @@ function spieleDurch(spiel: Modul, config: unknown, seats: number, rounds: numbe
       partie = spiel.advanceInterlude!(partie);
       continue;
     }
-    const aktion = spiel.botAction(spiel.viewFor(partie, sitz), STUFEN[zuege % STUFEN.length]);
+    // Wie die Laufzeit: `botViewFor`, wo es das gibt (Cambio-Merkphase, 30.11.2026).
+    const sicht = spiel.botViewFor ? spiel.botViewFor(partie, sitz) : spiel.viewFor(partie, sitz);
+    const aktion = spiel.botAction(sicht, STUFEN[zuege % STUFEN.length]);
     partie = spiel.act(partie, sitz, aktion);
   }
   return zuege;
