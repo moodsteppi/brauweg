@@ -57,6 +57,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   const [ziel, setZiel] = useState<WurfEingabe | null>(null);
   /** Physik fehlt dauerhaft: keine Würfe und keine Vertretung mehr, bis neu geladen ist. */
   const angehalten = useRef(false);
+  const [halt, setHalt] = useState(false);
   const zaehler = useRef(0);
   const sicht = useMemo(() => sichtFuer(partie, null), [partie]);
   const dran = partie.fertig ? null : partie.amZug;
@@ -133,8 +134,9 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
     anfang.current.forEach((s, i) => {
       const b = sicht.boegen[i]!;
       const kegel: KegelPrivat = {
-        phase: dran === i ? phase : partie.fertig ? 'ende' : 'warten',
-        amZug: dran === i && !wurf && !partie.fertig,
+        // Angehalten (Physik fehlt): Kein Handy soll noch zum Werfen auffordern.
+        phase: halt ? 'warten' : dran === i ? phase : partie.fertig ? 'ende' : 'warten',
+        amZug: !halt && dran === i && !wurf && !partie.fertig,
         dran: (dran !== null ? anfang.current[dran]?.name : '')?.slice(0, 24) ?? '',
         zug: partie.protokoll.length + 1,
         stehend: partie.stehend,
@@ -150,7 +152,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
       privatRef.current(s.id, { kegel, amZug: kegel.amZug });
     });
   // Auch nach einem Wiederverbinden neu senden: Der Raum vergisst private Stände beim Abschnittswechsel.
-  }, [partie, wurf, dran, phase, platz, sicht.boegen, verbindungen]);
+  }, [partie, wurf, dran, phase, platz, sicht.boegen, verbindungen, halt]);
 
   const namen = anfang.current.map((s) => s.name);
   const farben = anfang.current.map((s) => s.farbe);
@@ -167,7 +169,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         fremdeVorschau={ziel}
         onWerfen={() => {}}
         onWurfEnde={ende}
-        onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { angehalten.current = true; wurfRef.current = null; reserviert.current = null; setWurf(null); } }}
+        onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { angehalten.current = true; setHalt(true); wurfRef.current = null; reserviert.current = null; setWurf(null); } }}
         onBack={p.zurLobby}
         schluss={partie.fertig && !wurf ? (
           <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">

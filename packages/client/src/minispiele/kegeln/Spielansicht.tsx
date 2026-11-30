@@ -153,7 +153,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
         <div className="kg-ergebnis" role="alertdialog" aria-label="Runde angehalten">
           <small>RUNDE ANGEHALTEN</small>
           <h2>Die Kegelphysik fehlt</h2>
-          <p>Sie ließ sich auf diesem Gerät nicht laden. Der Spielstand bleibt, wie er ist.</p>
+          <p>Sie ließ sich auf diesem Gerät nicht laden. Gewertet wurde nichts Falsches. {ansicht === 'fernseher' ? 'Nach dem Neuladen geht die Runde weiter.' : 'Neu laden beginnt die Runde von vorn.'}</p>
           <div className="kg-zeile"><button className="kg-gold" onClick={() => window.location.reload()}>Neu laden</button><button className="kg-zweit" onClick={onBack}>Zurück</button></div>
         </div>
       )}
