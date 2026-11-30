@@ -66,6 +66,8 @@ const ARM = 0.42;
 const SCHULTER_HOCH = KUGEL_R + ARM;
 /** Vor dem Wurf hält der Pinguin die Kugel vor der Brust. */
 const BRUST_Y = 0.46;
+/** So weit (m) reicht die Zielvorschau. */
+const VORSCHAU_BIS = 8.5;
 
 // ---------------------------------------------------------------------------
 // Leinwand
@@ -410,7 +412,9 @@ function Szene(p: BuehneProps): React.JSX.Element {
       punkte.visible = true;
       // Die Bahn nur neu rechnen, wenn sich das Ziel ändert; das Lauflicht läuft trotzdem jedes Bild.
       const v = pr.vorschau, schluessel = `${v.x}|${v.richtung}|${v.kraft}|${v.drall}`;
-      if (bahnCache.current.schluessel !== schluessel) bahnCache.current = { schluessel, bahn: ballBahn(v, 2) };
+      // Nur bis etwa zur Bahnmitte (Robin: „die Linie ist sehr lang“): Man sieht, wo die Kurve
+      // beginnt, zielt bis zu den Kegeln aber selbst.
+      if (bahnCache.current.schluessel !== schluessel) bahnCache.current = { schluessel, bahn: ballBahn(v, 2).filter((p) => p.z > -VORSCHAU_BIS) };
       bandSetzen(punkte, bahnCache.current.bahn, t);
     } else punkte.visible = false;
 
@@ -634,8 +638,13 @@ function useFiguren(): Figuren {
         // Die Kugel hängt rechts vom Pinguin (+x), die Schulter liegt über ihr.
         const imAnlauf = werferT >= 0 && werferT < ANLAUF + 0.6;
         const z = werferT >= 0 ? anlaufZ(Math.min(werferT, ANLAUF)) + 0.12 : 2.2;
-        w.position.set(x0 - 0.15, 0, z);
-        w.visible = phase === 'anlauf' || phase === 'rollen' || phase === 'fertig';
+        // Nach dem Loslassen tritt der Werfer zur Seite und ist weg, bevor die Kamera der
+        // Kugel nachfährt: Sonst flog sie mitten durch ihn, und die Mütze füllte kurz das
+        // Bild (Robin, 30.11.2026, Video von Emil; beim Vorspulen besonders sichtbar).
+        const nachWurf = werferT >= 0 ? Math.max(0, werferT - ANLAUF) : 0;
+        const beiseite = Math.min(1, nachWurf / 0.5);
+        w.position.set(x0 - 0.15 - beiseite * 0.55, 0, z);
+        w.visible = phase === 'anlauf' || phase === 'fertig' || (phase === 'rollen' && nachWurf < 0.45);
         const soll = imAnlauf && werferT < ANLAUF - 0.05;
         if (soll !== laufAktiv.current && werfer.lauf && werfer.stand) {
           laufAktiv.current = soll;
