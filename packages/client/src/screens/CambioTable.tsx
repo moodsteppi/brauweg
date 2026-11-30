@@ -21,10 +21,15 @@ import {
   TurnClock,
   Wartebereich,
   slotFor,
+  type Slot,
 } from '../tisch';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
+import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import type { Figur } from '../startseite/lobby';
 
 /**
  * Der Cambio-Tisch.
@@ -129,6 +134,34 @@ export function CambioTable({
       <span>{text}</span>
     );
 
+  /* Neuer Kartentisch (kartentisch/Kartentisch.tsx). Vor den fruehen Returns:
+     Hook-Regel. */
+  const [ktNeu] = useState(kartentischNeu);
+  const ktSitze = round?.seats ?? (table?.seats ?? []).map((x) => x.seat);
+  const ktSignale = new Map<number, SitzSignal>();
+  {
+    const ergebnis = round?.phase === 'finished' ? round.result : null;
+    const bester = ergebnis ? Math.min(...ktSitze.map((x) => ergebnis.scores[x] ?? 0)) : null;
+    for (const seat of ktSitze) {
+      ktSignale.set(seat, {
+        // Daumen hoch beim Cambio-Ruf.
+        ansagen: round?.caller === seat ? 1 : 0,
+        stiche: 0,
+        zuruf: emotes[seat] ?? null,
+        // Wenig ist gut: Wer die wenigsten Punkte hat, jubelt.
+        sieger: !!ergebnis && bester !== null && (ergebnis.scores[seat] ?? 0) === bester,
+      });
+    }
+  }
+  const ktHaltungen = useSitzHaltungen(ktSignale);
+  const ktFiguren = figurenAmTisch(
+    ktSitze.map((seat) => {
+      const x = table?.seats.find((y) => y.seat === seat);
+      // Bot heisst: kein Konto (eine kurze Bot-Uebernahme aendert die Figur nicht).
+      return { seat, isBot: !x?.accountId, skin: x?.skin };
+    }),
+  );
+
   // Wartebereich, solange der Tisch nicht voll ist.
   if (!view && table && table.status === 'waiting') {
     return (
@@ -162,6 +195,7 @@ export function CambioTable({
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
+        kt={ktNeu ? { spiel: 'cambio', figuren: ktFiguren } : undefined}
       />
     );
   }
@@ -179,8 +213,8 @@ export function CambioTable({
   const sitzzahl = round.seats.length;
 
   return (
-    <div className="doko doko--cambio">
-      <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
+    <div className={`doko doko--cambio${ktNeu ? ' kt kt--cambio' : ''}`}>
+      {ktNeu ? <KtRaum spiel="cambio" /> : <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />}
 
       <header className="doko-top">
         <button className="doko-icon" onClick={onLeave} aria-label={t('cambio.zurueck')}>
@@ -195,13 +229,37 @@ export function CambioTable({
         <span className="doko-icon is-leer" aria-hidden="true" />
       </header>
 
-      <div className="doko-felt cambio-felt">
+      <div className={`doko-felt cambio-felt seats-${sitzzahl}`}>
+        {ktNeu && <KtTisch spiel="cambio" szene={szene} />}
+        {ktNeu &&
+          round.seats
+            .filter((seat) => seat !== meinSitz)
+            .map((seat) => {
+              const h = haltungVon(ktHaltungen, seat);
+              return (
+                <KtFigur
+                  key={`fig-${seat}`}
+                  slot={slotFor(seat, meinSitz ?? 0, sitzzahl)}
+                  figur={ktFiguren.get(seat) ?? 'basis'}
+                  haltung={h.haltung}
+                  anlass={h.anlass}
+                  zustand={{
+                    aktiv: round.turn === seat && round.phase !== 'finished',
+                    partei: round.caller === seat ? 'cambio' : null,
+                    weg: view.leftSeats.includes(seat),
+                    sieger: ktSignale.get(seat)?.sieger ?? false,
+                  }}
+                />
+              );
+            })}
         {/* Mitspieler ringsum, jeder mit seinen vier Plaetzen. */}
         {round.seats
           .filter((seat) => seat !== meinSitz)
           .map((seat) => (
             <SitzPlatz
               key={seat}
+              neu={ktNeu}
+              score={view.view.scores[seat] ?? 0}
               seat={seat}
               slot={slotFor(seat, meinSitz ?? 0, sitzzahl)}
               round={round}
@@ -254,14 +312,18 @@ export function CambioTable({
       {meinSitz !== null && (
         <div className="cambio-eigene">
           <div className="cambio-eigene-kopf">
-            <Avatar
-              name={nameOf(meinSitz)}
-              seatIndex={meinSitz}
-              active={round.isMyTurn}
-              deadline={view.turnDeadline ?? null}
-              you
-              avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
-            />
+            {ktNeu ? (
+              <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={round.isMyTurn} />
+            ) : (
+              <Avatar
+                name={nameOf(meinSitz)}
+                seatIndex={meinSitz}
+                active={round.isMyTurn}
+                deadline={view.turnDeadline ?? null}
+                you
+                avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
+              />
+            )}
             <div className="cambio-eigene-text">
               <strong>{nameOf(meinSitz)}</strong>
               <span className="muted">{punkteText(view.view.scores, meinSitz)}</span>
@@ -332,6 +394,7 @@ export function CambioTable({
           view={view.view}
           deck={deck}
           nameOf={nameOf}
+          figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
           onClose={() => setAbrechnungWeg(true)}
         />
       )}
@@ -531,6 +594,8 @@ function PlatzKarte({
 
 /** Ein Mitspieler mit seinen vier Plätzen. */
 function SitzPlatz({
+  neu = false,
+  score = 0,
   seat,
   slot,
   round,
@@ -542,6 +607,9 @@ function SitzPlatz({
   onTarget,
   emote,
 }: {
+  /** Neuer Kartentisch: Pinguin hinter der Kante, die vier Plätze als 2 × 2 davor. */
+  neu?: boolean;
+  score?: number;
   seat: number;
   slot: string;
   round: CambioRoundView;
@@ -555,6 +623,45 @@ function SitzPlatz({
 }): React.JSX.Element {
   const dran = round.turn === seat && round.phase !== 'finished';
   const fertig = round.caller !== null && round.afterCall.includes(seat);
+
+  if (neu) {
+    return (
+      <KtPlatz
+        slot={slot as Slot}
+        aktiv={dran}
+        partei={round.caller === seat ? 'cambio' : null}
+        name={
+          accountId ? (
+            <button className="spielername" onClick={() => onShowProfile(accountId)}>
+              {name}
+            </button>
+          ) : (
+            <span>{name}</span>
+          )
+        }
+        punkte={score}
+        band={round.caller === seat ? <em className="kt-band kt-band--cambio">Cambio!</em> : null}
+        uhr={dran && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        marken={fertig ? <em className="doko-tag">{t('cambio.tag.fertig')}</em> : null}
+        zuruf={emote ? <EmoteBlase emote={emote} /> : null}
+        count={0}
+        deck={deck}
+        vorne={
+          <div className="cambio-plaetze cambio-plaetze--fremd kt-cambio-vier">
+            {round.hands[seat]?.map((s) => (
+              <PlatzKarte
+                key={s.index}
+                slot={s}
+                deck={deck}
+                waehlbar={istZiel(round, seat, s.index)}
+                onClick={() => onTarget(s.index)}
+              />
+            ))}
+          </div>
+        }
+      />
+    );
+  }
 
   return (
     <div className={`doko-opp at-${slot}${dran ? ' is-active' : ''}`}>
@@ -689,15 +796,27 @@ function Rundenblatt({
   view,
   deck,
   nameOf,
+  figurOf,
   onClose,
 }: {
   round: CambioRoundView;
   view: CambioGameView;
   deck: Deck;
   nameOf: (seat: number) => string;
+  /** Neuer Kartentisch: Skin-Porträt vor dem Namen. */
+  figurOf?: (seat: number) => Figur | undefined;
   onClose: () => void;
 }): React.JSX.Element {
   const r = round.result!;
+  const kopf = (seat: number): React.JSX.Element => {
+    const figur = figurOf?.(seat);
+    return (
+      <span className="cambio-abrechnung-name">
+        {figur && <KtEigenesBild figur={figur} aktiv={false} klein />}
+        {nameOf(seat)}
+      </span>
+    );
+  };
 
   return (
     <div className="doko-sheet" onClick={onClose}>
@@ -717,7 +836,7 @@ function Rundenblatt({
             .sort((a, b) => (r.scores[a] ?? 0) - (r.scores[b] ?? 0))
             .map((seat) => (
               <li key={seat}>
-                <span className="cambio-abrechnung-name">{nameOf(seat)}</span>
+                {kopf(seat)}
                 <span className="cambio-abrechnung-karten">
                   {(r.hands[seat] ?? []).map((card: Card) => (
                     <CardFront card={card} deck={deck} key={card.id} />
@@ -740,7 +859,7 @@ function Rundenblatt({
             .sort((a, b) => (view.scores[a] ?? 0) - (view.scores[b] ?? 0))
             .map((seat) => (
               <li key={seat}>
-                <span>{nameOf(seat)}</span>
+                {kopf(seat)}
                 <span>{view.scores[seat] ?? 0}</span>
               </li>
             ))}

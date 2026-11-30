@@ -37,7 +37,7 @@ export { kartentischNeu } from './wunsch';
 import type { Haltung } from './pinguine';
 
 /** Spiele mit eigener Stube. */
-export type KtSpiel = 'doko' | 'skat';
+export type KtSpiel = 'doko' | 'skat' | 'cambio';
 
 export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
   return (
@@ -62,6 +62,10 @@ const REQUISITEN: Record<KtSpiel, readonly { bild: string; ort: 'links' | 'recht
   skat: [
     { bild: 'block', ort: 'links' },
     { bild: 'tasse', ort: 'rechts' },
+  ],
+  cambio: [
+    { bild: 'kompass', ort: 'links' },
+    { bild: 'kakao', ort: 'rechts' },
   ],
 };
 
@@ -160,6 +164,7 @@ export function KtPlatz({
   count,
   deck,
   stapel,
+  vorne,
 }: {
   slot: Slot;
   aktiv: boolean;
@@ -176,6 +181,11 @@ export function KtPlatz({
   count: number;
   deck: Deck;
   stapel?: React.ReactNode;
+  /**
+   * Statt des Kartenfächers: was das Spiel vor den Pinguin legt (Cambio:
+   * vier Plätze als 2 × 2). Ohne Angabe der Fächer mit `count` Karten.
+   */
+  vorne?: React.ReactNode;
 }): React.JSX.Element {
   return (
     <div
@@ -184,7 +194,7 @@ export function KtPlatz({
       }`}
     >
       {zuruf}
-      <KtFaecher count={count} deck={deck} />
+      {vorne ?? <KtFaecher count={count} deck={deck} />}
       <div className="kt-schild">
         <span className="kt-schild-name">{name}</span>
         <span className="kt-schild-zeile">
