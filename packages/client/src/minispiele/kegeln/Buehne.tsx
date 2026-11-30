@@ -59,7 +59,7 @@ export interface BuehneProps {
 }
 
 const WERFER_URL = '/golf/neu/modelle/golf-pinguin.glb';
-/** Der Golf-Zuschauer, mit Blender auf 1320 Dreiecke verkleinert (art/kegeln/zuschauer_klein.py): ~40 Stück im Publikum. */
+/** Der Golf-Zuschauer, mit Blender auf 900 Dreiecke verkleinert (art/kegeln/zuschauer_klein.py): ~30 Stück im Publikum. */
 const ZUSCHAUER_URL = '/kegeln/zuschauer-klein.glb';
 const WERFER_GROESSE = 0.95;
 const ARM = 0.42;
@@ -80,17 +80,19 @@ export function Buehne(props: BuehneProps): React.JSX.Element {
   return (
     <Canvas
       className="kg-leinwand"
-      dpr={[1, props.ansicht === 'fernseher' ? 1.5 : 2]}
+      // Höchstens 1,5-fache Pixeldichte: Handys mit 3-fach-Bildschirm rechneten sonst die vierfache
+      // Pixelzahl; die Halle ist durch die Pixelarbeit begrenzt (gemessen, docs/KEGELN.md).
+      dpr={[1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       camera={{ fov: 55, near: 0.05, far: 60, position: [0, 1.4, 3.6] }}
-      onCreated={({ gl, scene }) => {
+      onCreated={({ gl, scene, camera }) => {
         gl.toneMapping = ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
         gl.outputColorSpace = SRGBColorSpace;
         scene.background = new Color(0x0d0716);
         scene.fog = new Fog(0x0d0716, 14, 46);
         // Nur im Dev-Server: Zeichenaufrufe und Dreiecke für die Leistungsprüfung (docs/KEGELN.md).
-        if (import.meta.env.DEV) (window as unknown as { __kegelnGl?: unknown }).__kegelnGl = gl;
+        if (import.meta.env.DEV) Object.assign(window as object, { __kegelnGl: gl, __kegelnSzene: scene, __kegelnKamera: camera });
         gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPanne('Grafikkontext verloren'); });
         // Erst ein resize am Fenster lässt R3F die echte Größe messen (CLAUDE.md).
         setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
@@ -438,8 +440,6 @@ function Szene(p: BuehneProps): React.JSX.Element {
       <pointLight position={[0, 0.65, -16.8]} intensity={3} distance={3} decay={1.4} color={0xffe2b8} />
       <pointLight position={[0, 2.6, -5]} intensity={7} distance={12} decay={1.4} color={0xffc98a} />
       <pointLight position={[0, 2.6, -11.5]} intensity={7} distance={12} decay={1.4} color={0xffc98a} />
-      <pointLight position={[-4.5, 2.2, -6]} intensity={5} distance={9} decay={1.5} color={0xff4fb3} />
-      <pointLight position={[4.5, 2.2, -6]} intensity={5} distance={9} decay={1.5} color={0x41f3e6} />
       <primitive object={welt.halle.gruppe} />
       {welt.kegel.map((k, i) => <primitive key={`k${i}`} object={k} />)}
       {welt.kegelSchatten.map((k, i) => <primitive key={`s${i}`} object={k} />)}
@@ -613,7 +613,6 @@ function useFiguren(): Figuren {
         if ((k + r * 3 + (s > 0 ? 1 : 0)) % 4 === 3) continue; // Lücken: nicht jede Bank ist voll
         plaetze.push({ x: s * (5.55 + r * 0.8), y: 0.36 * (r + 1), z: -11 + k * 1.7 + r * 0.4, dreh: -s * Math.PI / 2, phase: (k * 1.7 + r) % 6.28 });
       }
-      for (let k = 0; k < 7; k++) plaetze.push({ x: -2.7 + k * 0.9, y: 0.4, z: 7.2, dreh: Math.PI, phase: k * 0.9 });
       const netz = new InstancedMesh(q.geometry, q.material as Material, plaetze.length);
       const farben = [0xffffff, 0xf3e6ff, 0xe6f6ff, 0xfff0e0, 0xe8ffe8];
       plaetze.forEach((_, i) => netz.setColorAt(i, new Color(farben[i % farben.length]!)));

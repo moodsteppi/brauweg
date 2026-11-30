@@ -393,3 +393,9 @@ test('Pinguin-Kegeln: Würfe aus altem Abschnitt und doppelte Folgenummern errei
   a.senden('1', { art: 'eingabe', folge: 9, abschnitt: alt, aktion: wurf });
   assert.equal(a.post.filter(p => p.v === 'h' && p.n.art === 'eingabe').length, 0, 'alter Abschnitt verfällt');
 });
+
+test('Pinguin-Kegeln: Zielvorschau trägt optional ihre Wurfnummer', () => {
+  assert.deepEqual(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 3 }, 'kegeln'), { art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 3 });
+  assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 0 }, 'kegeln'), null);
+  assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 'x' }, 'kegeln'), null);
+});

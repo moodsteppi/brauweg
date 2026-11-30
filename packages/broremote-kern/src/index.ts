@@ -28,7 +28,7 @@ export type Aktion =
   | { art: 'feuer'; zug: number; winkel: number; staerke: number; waffe: number }
   | { art: 'tanksitem'; item: TanksItem; zug: number; ziel?: number }
   // Pinguin-Kegeln (docs/KEGELN.md): Zielen spiegelt die Vorschau auf den Fernseher, `kegelwurf` wirft.
-  | { art: 'kegelziel'; x: number; richtung: number; kraft: number; drall: number }
+  | { art: 'kegelziel'; x: number; richtung: number; kraft: number; drall: number; zug?: number }
   | { art: 'kegelwurf'; zug: number; x: number; richtung: number; kraft: number; drall: number }
   | { art: 'reset' };
 export type BauPrivat = { form: number; hoehe: number; restzeit: number; phase: 'countdown' | 'spiel' | 'pause' | 'ende'; countdown: number; platz: number; fertig: boolean; gewonnen: boolean; verbraucht: number; spielerzahl?: number; ziele?: string[]; zielCountdown?: number; item?: BauItem; itemIn?: number; itemBereit?: boolean; platzierung?: BauPlatzierung; eisWartet?: boolean; steinWartet?: boolean; anker?: number; schwereWartet?: boolean; gebaut?: number; verloren?: number; aufgegeben?: boolean; dauer?: number };
@@ -103,7 +103,8 @@ export function aktionLesen(a: unknown, layout: Layout): Aktion | null {
   if (layout === 'zielen' && a.art === 'tanksitem' && TANKS_ITEMS.includes(a.item as TanksItem) && ganz(a.zug, 1, 10000) && (a.item === 'teleport' ? ganz(a.ziel, 0, 63) : a.ziel === undefined)) return { art: 'tanksitem', item: a.item as TanksItem, zug: a.zug, ...(typeof a.ziel === 'number' ? { ziel: a.ziel } : {}) };
   if (layout === 'kegeln' && (a.art === 'kegelziel' || a.art === 'kegelwurf') && ganz(a.x, -440, 440) && ganz(a.richtung, -700, 700) && ganz(a.kraft, 0, 1000) && ganz(a.drall, -1000, 1000)) {
     const e = { x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall };
-    if (a.art === 'kegelziel') return { art: 'kegelziel', ...e };
+    // `zug` (optional): für welchen Wurf die Vorschau gilt; eine verspätete gerät so nicht in den nächsten.
+    if (a.art === 'kegelziel') return a.zug === undefined ? { art: 'kegelziel', ...e } : ganz(a.zug, 1, 10000) ? { art: 'kegelziel', ...e, zug: a.zug } : null;
     return ganz(a.zug, 1, 10000) ? { art: 'kegelwurf', zug: a.zug, ...e } : null;
   }
   if (a.art === 'reset') return { art: 'reset' };

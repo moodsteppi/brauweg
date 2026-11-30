@@ -33,10 +33,11 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
     // Gedrosselt: höchstens alle 100 ms, der letzte Stand kommt immer an.
     offen.current = n;
     const jetzt = performance.now();
-    const schicke = () => { if (offen.current) { senden({ art: 'kegelziel', ...offen.current }); offen.current = null; letzte.current = performance.now(); } };
+    const zug = kegel.zug;
+    const schicke = () => { if (offen.current) { senden({ art: 'kegelziel', ...offen.current, zug }); offen.current = null; letzte.current = performance.now(); } };
     if (jetzt - letzte.current > 100) schicke();
     else if (!takt.current) takt.current = setTimeout(() => { takt.current = null; schicke(); }, 100);
-  }, [darf, senden]);
+  }, [darf, senden, kegel.zug]);
   const werfen = useCallback((n: WurfEingabe) => {
     if (!darf) return;
     if (takt.current) { clearTimeout(takt.current); takt.current = null; offen.current = null; }
