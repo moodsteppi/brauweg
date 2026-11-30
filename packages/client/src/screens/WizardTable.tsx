@@ -1044,11 +1044,13 @@ function GegnerSitz({
              sich keine Karte beurteilen. Gruen, sobald sie aufgehen. */
           <span
             className={`wiz-gebot kt-ansage${gebot !== null && stiche === gebot ? ' is-genau' : ''}`}
-            title={t('zauberer.spalte.gebot')}
+            title={`${t('zauberer.spalte.gebot')} / ${t('zauberer.spalte.stiche')}`}
+            aria-label={`${t('zauberer.spalte.gebot')} ${gebot ?? '–'}, ${t('zauberer.spalte.stiche')} ${stiche}`}
           >
             {gebot === null ? '–' : gebot}
             <i>/</i>
             {stiche}
+            {gebot !== null && stiche === gebot && <b className="kt-ansage-haken" aria-hidden="true">✓</b>}
           </span>
         }
         uhr={active && deadline !== null ? <TurnClock deadline={deadline} /> : null}
