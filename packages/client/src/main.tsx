@@ -6,6 +6,7 @@ import { api } from './api';
 import { merkeHerkunft } from './herkunft';
 import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
+import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
 import { starteKlang } from './klang';
 import './styles.css';
 import './app-hintergrund.css';
@@ -21,6 +22,10 @@ starteKlang();
 // Ebenfalls vor dem ersten Bild und einmal fuer alles: Ein Knopf, von dem
 // der Finger weit weggezogen wurde, loest nicht aus (siehe druckabbruch.ts).
 installiereDruckabbruch();
+
+// Nach einem Deploy fehlen einer offenen Seite die alten Nachladeteile; dann
+// einmal neu laden statt leerer Flaeche (siehe schirmschutz.tsx).
+horcheAufNachladefehler();
 
 // Werbelink `?q=` lesen, bevor irgendein Schirm die Adresse anfasst (siehe
 // herkunft.ts). Scheitert die Meldung, faellt nur ein Besuch aus der Zaehlung
@@ -262,6 +267,7 @@ const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock 
 
 createRoot(root).render(
   <StrictMode>
+    <Schirmschutz>
     {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>BroTanks Online wird geladen…</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>Die Eisscholle wird geladen…</p>}><IceClash /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">BroRemote wird geladen…</p>}><BroRemote /></Suspense>
     ) : werkzeug ? (
@@ -272,5 +278,6 @@ createRoot(root).render(
         <FeedbackWidget />
       </>
     )}
+    </Schirmschutz>
   </StrictMode>,
 );
