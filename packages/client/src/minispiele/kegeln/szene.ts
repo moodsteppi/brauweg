@@ -14,7 +14,7 @@
  * beiden Golf-Modelle (Werfer und Zuschauer).
  */
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry,
+  AdditiveBlending, BoxGeometry, FrontSide, MeshLambertMaterial, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry,
   CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, SphereGeometry, SRGBColorSpace,
   type Texture, TextureLoader, Vector2,
@@ -197,14 +197,14 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   bahnGeo.rotateX(-Math.PI / 2);
   bahnGeo.translate(0, 0, (ANLAUF_ENDE + BETT_ENDE) / 2);
   const bahnStoff = merk(new MeshStandardMaterial({ map: holz, roughness: 0.22, metalness: 0.05 }));
-  const nachbarStoff = merk(new MeshStandardMaterial({ map: holz, roughness: 0.3, color: 0xb9a89a }));
+  const nachbarStoff = merk(new MeshLambertMaterial({ map: holz, color: 0xb9a89a }));
   const rinneGeo = merk(new CylinderGeometry(RINNE_BREITE / 2, RINNE_BREITE / 2, laenge + 1.6, 12, 1, true, -Math.PI / 2, Math.PI));
   rinneGeo.rotateX(Math.PI / 2);
   rinneGeo.translate(0, 0, (ANLAUF_ENDE + BETT_ENDE - 1.6) / 2);
   const rinneStoff = merk(new MeshStandardMaterial({ color: 0x2b2838, roughness: 0.35, metalness: 0.55, side: DoubleSide }));
   const kappeGeo = merk(new BoxGeometry(0.34, 0.06, laenge - 2.4));
   kappeGeo.translate(0, 0.0, (ANLAUF_ENDE - 2.4 + BETT_ENDE + 2.4) / 2 - 1.2);
-  const kappeStoff = merk(new MeshStandardMaterial({ color: 0x3a2d4d, roughness: 0.5 }));
+  const kappeStoff = merk(new MeshLambertMaterial({ color: 0x3a2d4d }));
   const neonT = merk(neonStreifen('#38f2e0'));
   const neonA = merk(new MeshBasicMaterial({ color: 0x41f3e6, map: neonT, toneMapped: false }));
   const neonB = merk(new MeshBasicMaterial({ color: 0xff4fb3, map: neonT, toneMapped: false }));
@@ -234,19 +234,19 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   const linkeKappe = new Mesh(kappeGeo, kappeStoff); linkeKappe.position.x = -2.5 * BAHN_ABSTAND; g.add(linkeKappe);
 
   // Anlauf-Boden quer über alle Bahnen und der Bereich dahinter
-  const boden = new Mesh(merk(new PlaneGeometry(16, HALLE_HINTEN - ANLAUF_ENDE + 0.01)), merk(new MeshStandardMaterial({ color: 0x2c1a38, roughness: 0.8 })));
+  const boden = new Mesh(merk(new PlaneGeometry(16, HALLE_HINTEN - ANLAUF_ENDE + 0.01)), merk(new MeshLambertMaterial({ color: 0x2c1a38 })));
   boden.rotation.x = -Math.PI / 2; boden.position.set(0, -0.002, (HALLE_HINTEN + ANLAUF_ENDE) / 2); g.add(boden);
-  const teppich = new Mesh(merk(new PlaneGeometry(16, 40)), merk(new MeshStandardMaterial({ color: 0x1a1028, roughness: 0.95 })));
+  const teppich = new Mesh(merk(new PlaneGeometry(16, 40)), merk(new MeshLambertMaterial({ color: 0x1a1028 })));
   teppich.rotation.x = -Math.PI / 2; teppich.position.set(0, -0.09, -8); g.add(teppich);
 
   // Grube und schwarzer Vorhang hinter dem Kegelbett
-  const vorhang = new Mesh(merk(new PlaneGeometry(BAHN_ABSTAND * 5.4, 2.2)), merk(new MeshStandardMaterial({ color: 0x07040c, roughness: 1 })));
+  const vorhang = new Mesh(merk(new PlaneGeometry(BAHN_ABSTAND * 5.4, 2.2)), merk(new MeshLambertMaterial({ color: 0x07040c })));
   vorhang.position.set(0, 0.6, BETT_ENDE - 1.55); g.add(vorhang);
-  const grube = new Mesh(merk(new PlaneGeometry(BAHN_ABSTAND * 5.4, 1.6)), merk(new MeshStandardMaterial({ color: 0x0b0610, roughness: 1 })));
+  const grube = new Mesh(merk(new PlaneGeometry(BAHN_ABSTAND * 5.4, 1.6)), merk(new MeshLambertMaterial({ color: 0x0b0610 })));
   grube.rotation.x = -Math.PI / 2; grube.position.set(0, -0.3, BETT_ENDE - 0.8); g.add(grube);
   // Seitenwände am Kegelbett
   const seite = merk(new BoxGeometry(0.05, 0.7, 2.9));
-  const seitenStoff = merk(new MeshStandardMaterial({ color: 0x1e1530, roughness: 0.6 }));
+  const seitenStoff = merk(new MeshLambertMaterial({ color: 0x1e1530 }));
   for (const n of [0, ...NACHBARN]) for (const s of [-1, 1]) {
     const w = new Mesh(seite, seitenStoff);
     w.position.set(n * BAHN_ABSTAND + s * (BAHN_HALB + RINNE_BREITE + 0.03), 0.25, BETT_ENDE - 0.2); g.add(w);
@@ -261,7 +261,7 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   const blende = new Mesh(blendeGeo, merk(new MeshBasicMaterial({ map: wand, color: wand ? 0xdddddd : 0x3a2a6a, toneMapped: false })));
   // Die Blende hängt wie in echten Hallen VOR dem Kegelbett und verdeckt den Aufsteller.
   blende.position.set(0, BLENDE_UNTEN + blendeH / 2, BLENDE_Z); g.add(blende);
-  const blendeRueck = new Mesh(merk(new BoxGeometry(blendeB, blendeH + 0.02, 0.3)), merk(new MeshStandardMaterial({ color: 0x0a0610, roughness: 1 })));
+  const blendeRueck = new Mesh(merk(new BoxGeometry(blendeB, blendeH + 0.02, 0.3)), merk(new MeshLambertMaterial({ color: 0x0a0610 })));
   blendeRueck.position.set(0, BLENDE_UNTEN + blendeH / 2, BLENDE_Z - 0.16); g.add(blendeRueck);
   const band = new Mesh(merk(new BoxGeometry(BAHN_ABSTAND * 5.4, 0.08, 0.12)), merk(new MeshBasicMaterial({ color: 0xfff3d6, toneMapped: false })));
   band.position.set(0, BLENDE_UNTEN - 0.03, BLENDE_Z + 0.02); g.add(band);
@@ -270,7 +270,7 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   const aufsteller = new Mesh(merk(new BoxGeometry(BAHN_HALB * 2 + 0.3, 0.16, 1.15)), merk(new MeshStandardMaterial({ color: 0x4a3b63, roughness: 0.4, metalness: 0.5 })));
   aufsteller.position.set(0, 1.4, -18.75); g.add(aufsteller);
   // Decke über dem Kegelbett, damit von unten kein Loch zu sehen ist
-  const bettDecke = new Mesh(merk(new PlaneGeometry(BAHN_ABSTAND * 5.4, 2.4)), merk(new MeshStandardMaterial({ color: 0x0a0610, roughness: 1 })));
+  const bettDecke = new Mesh(merk(new PlaneGeometry(BAHN_ABSTAND * 5.4, 2.4)), merk(new MeshLambertMaterial({ color: 0x0a0610 })));
   bettDecke.rotation.x = Math.PI / 2; bettDecke.position.set(0, BLENDE_UNTEN + blendeH, BLENDE_Z - 1.2); g.add(bettDecke);
   const kehrer = new Mesh(merk(new BoxGeometry(BAHN_HALB * 2 + 0.25, 0.22, 0.05)), merk(new MeshStandardMaterial({ color: 0xffc63f, roughness: 0.4, metalness: 0.3, emissive: 0x3a2400 })));
   kehrer.position.set(0, 1.4, KEHRER_Z); g.add(kehrer);
@@ -286,7 +286,7 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   g.add(nachbarKegel);
 
   // Wände, Decke, Lichterpunkte, Lichtkegel
-  const wandStoff = merk(new MeshStandardMaterial({ color: 0x251838, roughness: 0.9 }));
+  const wandStoff = merk(new MeshLambertMaterial({ color: 0x251838 }));
   for (const s of [-1, 1]) {
     const w = new Mesh(merk(new PlaneGeometry(32, DECKE + 0.5)), wandStoff);
     w.rotation.y = -s * Math.PI / 2; w.position.set(s * 7.6, DECKE / 2 - 0.1, -6); g.add(w);
@@ -295,7 +295,7 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   }
   const hinten = new Mesh(merk(new PlaneGeometry(16, DECKE + 0.5)), wandStoff);
   hinten.rotation.y = Math.PI; hinten.position.set(0, DECKE / 2, HALLE_HINTEN + 0.4); g.add(hinten);
-  const decke = new Mesh(merk(new PlaneGeometry(16, 34)), merk(new MeshStandardMaterial({ color: 0x120b1d, roughness: 1 })));
+  const decke = new Mesh(merk(new PlaneGeometry(16, 34)), merk(new MeshLambertMaterial({ color: 0x120b1d })));
   decke.rotation.x = Math.PI / 2; decke.position.set(0, DECKE, -6); g.add(decke);
   const lichtGeo = merk(new SphereGeometry(0.05, 8, 6));
   const lichtStoff = merk(new MeshBasicMaterial({ color: 0xffe3a6, toneMapped: false }));
@@ -306,8 +306,10 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
   // Weiche Lichtkegel aus der Decke (Dunst im Kinolicht)
   const kegelLichtGeo = merk(new ConeGeometry(1.1, DECKE - 0.2, 20, 1, true));
   kegelLichtGeo.translate(0, -(DECKE - 0.2) / 2, 0);
-  const kegelLichtStoff = merk(new MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.045, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, toneMapped: false }));
-  for (const [x, z] of [[0, -18.3], [0, -9], [0, -2], [-BAHN_ABSTAND * 2, -12], [BAHN_ABSTAND * 2, -12], [-3.9, 3], [3.9, 3]] as const) {
+  // Drei statt sieben Lichtkegel und nur die Vorderseite: Sie liegen groß und durchsichtig über dem
+  // halben Bild, und genau diese Überdeckung kostet am Handy die meiste Zeit (fps-Feinschliff).
+  const kegelLichtStoff = merk(new MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.06, depthWrite: false, blending: AdditiveBlending, side: FrontSide, toneMapped: false }));
+  for (const [x, z] of [[0, -18.3], [0, -9], [-BAHN_ABSTAND * 2, -12]] as const) {
     const lk = new Mesh(kegelLichtGeo, kegelLichtStoff); lk.position.set(x, DECKE, z); g.add(lk);
   }
 
@@ -327,7 +329,7 @@ export function baueHalle(kegelGeo: LatheGeometry, kegelStoff: MeshStandardMater
 
   // Tribünenstufen links und rechts
   const stufeGeo = merk(new BoxGeometry(1.0, 0.36, 16));
-  const stufeStoff = merk(new MeshStandardMaterial({ color: 0x3b2552, roughness: 0.8 }));
+  const stufeStoff = merk(new MeshLambertMaterial({ color: 0x3b2552 }));
   for (const s of [-1, 1]) for (let r = 0; r < 3; r++) {
     const st = new Mesh(stufeGeo, stufeStoff);
     st.position.set(s * (5.55 + r * 0.8), 0.18 + r * 0.36 - 0.36 + 0.36 * r * 0, -6); st.scale.y = 1 + r; st.position.y = (0.36 * (1 + r)) / 2;

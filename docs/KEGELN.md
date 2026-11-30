@@ -110,8 +110,16 @@ Ruck, und der Rest steht lange vor dem Einschlag fest. Tippen spult mit 2,6-fach
 - Publikum: Golf-Zuschauer, mit Blender auf 1 320 Dreiecke verkleinert
   (`/kegeln/zuschauer-klein.glb`, `art/kegeln/zuschauer_klein.py`), als
   ein Instanzennetz. Sie springen beim Strike und lassen bei Pech den Kopf hängen.
-- Leistung (Dev-Server, `window.__kegelnGl.info.render`): ~100 Zeichenaufrufe,
-  ~124 000 Dreiecke je Bild. Vorher waren es 397 000 mit dem Golf-Zuschauer.
+- Leistung (Dev-Server, `window.__kegelnGl.info.render`): 97 Zeichenaufrufe,
+  ~101 000 Dreiecke je Bild, 6 Lichter, Pixeldichte höchstens 1,5. Am Anfang waren es
+  397 000 Dreiecke mit dem unverkleinerten Golf-Zuschauer. Die Renderzeit wächst mit
+  der Pixelzahl (gemessen mit erzwungenem GPU-Abschluss: 2,9 ms bei Dichte 1, 4,5 ms
+  bei 2 auf der RTX 3070). Teuer sind also Pixel, nicht Dreiecke: Dichte höchstens 1,5,
+  drei einseitige Lichtkegel statt sieben, Lambert für die Hallenflächen, zwei
+  farbige Punktlichter weniger. Zuschauer auf 900 Dreiecke, keine unsichtbare Bank
+  hinter der Kamera. Im Dev-Modus liegen `__kegelnGl`, `__kegelnSzene` und
+  `__kegelnKamera` am Fenster zum Nachmessen. Eine CPU-Drosselung bietet der
+  eingebaute Browser nicht; die echte Abnahme am iPhone steht weiter aus.
   Schatten sind weiche Scheiben statt Schattenkarten.
 - Instanzennetze, deren Instanzen wandern (Vorschau, Funken, Publikum),
   brauchen `frustumCulled = false`. Sonst schneidet three sie nach der ersten
@@ -189,12 +197,11 @@ Einladungslink im zweiten Tab öffnen.
   Aufzeichnung). Bei vielen gleichzeitigen Tischen messen und gegebenenfalls in
   einen Worker verlagern. Scheitert das WebAssembly beim Start, bleibt Kegeln
   registriert, und jeder Wurf meldet „Physik nicht geladen“.
-- Restpunkte aus dem codex-Prüflauf (berühren die Wertung nicht): `kegelziel`
-  trägt keine Wurfnummer, eine verspätete Vorschau desselben Sitzes kann kurz
-  im Folgewurf erscheinen; verschwindet die Spielerliste am Fernseher ganz,
-  wird ein letzter Abgang nicht mehr verbucht; ohne Speicherstand beginnt der
-  Fernseher nach dem Neuladen eine neue Partie; fehlt die Physik dauerhaft, hält
-  die Runde lokal und am Fernseher an und bietet „Neu laden“.
+- Restpunkte aus dem codex-Prüflauf, am 30.11.2026 nachgezogen: `kegelziel` trägt
+  optional `zug`, der Fernseher verwirft Vorschauen für einen anderen Wurf; eine
+  leere Spielerliste bei bestehender Leitung zählt als „alle gegangen“; der Stand
+  des Fernsehers liegt im `localStorage` (12 h, übersteht auch ein geschlossenes
+  Fenster); fehlt die Physik dauerhaft, hält die Runde lokal und am Fernseher an.
 - BroRemote: Die Staging-Sperre ist eine Sichtbarkeitsregel im Client (Auswahl
   und Direktlink); der Raumkern nimmt `spielwahl: kegeln` an. Belohnungen gibt
   es in BroRemote nicht.
