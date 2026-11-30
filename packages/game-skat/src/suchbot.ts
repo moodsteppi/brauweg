@@ -42,12 +42,24 @@ import type { AnsageSpiel, PlayerView } from './round.js';
 export const SKAT_PARAMETER = {
   /** Ab so vielen Reststichen (laufender mitgezaehlt) exakt rechnen. */
   exaktAb: 6,
-  /** Sonst so viele Stiche nach dem laufenden, dann Schaetzung. */
-  tiefe: 2,
+  /**
+   * Sonst so viele Stiche nach dem laufenden, dann Schaetzung. Null seit dem
+   * 30.11.2026, zusammen mit dem Schaetzer `ausspielen` (siehe dort).
+   */
+  tiefe: 0,
   /** Tiefe fuer die Bewertung ganzer Spiele (Reizen, Druecken, Ansage). */
-  spielTiefe: 2,
+  spielTiefe: 0,
   /** Null: so viele Stiche nach dem laufenden; im Stich ab `exaktAb` exakt. */
   nullTiefe: 4,
+  /**
+   * Schaetzung jenseits der Suchtiefe (siehe `StichLoeser.schaetzer`).
+   *
+   * `ausspielen` mit Tiefe 0 seit dem 30.11.2026, wie beim Doppelkopf: Eine
+   * Stichprobe kostet so nur noch einen Bruchteil, und in 300 ms passen
+   * viel mehr davon. A/B gegen die vorherige Einstellung (Macht, Tiefe 2):
+   * +4,71 ± 1,57 Punkte je Gabe ueber 270 Austeilungen.
+   */
+  schaetzer: 'ausspielen' as 'macht' | 'ausspielen',
   /** Augen zaehlen neben dem Spielwert ein wenig mit (je 30 Augen). */
   augenGewicht: 2,
   /** Reizen nur, wenn das beste Spiel im Mittel mehr bringt als das. */
@@ -76,7 +88,10 @@ const loeserCache = new Map<string, StichLoeser>();
 function loeserFuer(gt: GameType): StichLoeser {
   const key = spielKey(gt);
   const da = loeserCache.get(key);
-  if (da) return da;
+  if (da) {
+    da.schaetzer = SKAT_PARAMETER.schaetzer;
+    return da;
+  }
   const nullSpiel = gt.kind === 'null';
   const trumpfZahl = deck.filter((c) => isTrump(c, gt)).length;
   const karten: StichKarte[] = deck.map((c) => {
@@ -114,6 +129,7 @@ function loeserFuer(gt: GameType): StichLoeser {
     ersterStichEntscheidet: nullSpiel,
     horizontWert: nullSpiel ? 0 : undefined,
   });
+  loeser.schaetzer = SKAT_PARAMETER.schaetzer;
   loeserCache.set(key, loeser);
   return loeser;
 }
