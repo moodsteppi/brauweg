@@ -61,11 +61,17 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
   useEffect(() => { if (!wurf) setEilig(false); }, [wurf]);
   // Fällt die 3D-Bühne aus (Grafikkontext verloren), läuft die Partie trotzdem weiter:
   // Ergebnis vom Server oder aus der Physik ohne Bild (codex-Befund: sonst hing die Runde).
+  // Ohne Physik wird kein Ergebnis erfunden: Dann wartet der Wurf auf die Bestätigung
+  // des Servers (online) bzw. die Ansicht meldet den Fehler (lokal, Fernseher).
+  const [ohnePhysik, setOhnePhysik] = useState(false);
+  useEffect(() => { if (panne) setBereit(true); }, [panne]);
   useEffect(() => {
     if (!panne || !wurf) return;
     let gef = wurf.erzwungen ?? null;
-    if (gef == null) { try { gef = physikGeladen() ? wurfRechnen(wurf.eingabe, wurf.vorher, false).gefallen : 0; } catch { gef = 0; } }
-    const t = setTimeout(() => onWurfEnde(wurf.id, gef! & wurf.vorher), 700);
+    if (gef == null && physikGeladen()) { try { gef = wurfRechnen(wurf.eingabe, wurf.vorher, false).gefallen; } catch { gef = null; } }
+    if (gef == null) { setOhnePhysik(true); return; }
+    const g = gef;
+    const t = setTimeout(() => onWurfEnde(wurf.id, g & wurf.vorher), 700);
     return () => clearTimeout(t);
   }, [panne, wurf, onWurfEnde]);
   useEffect(() => {
@@ -105,7 +111,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onBack, kopfZus
           onPhase={setPhase}
           onPanne={setPanne}
         />}
-        {panne && <div className="kg-panne" role="alert">Die 3D-Halle ließ sich nicht öffnen: {panne}. Bitte lade die Seite neu.</div>}
+        {panne && <div className="kg-panne" role="alert">{ohnePhysik ? 'Die Kegelphysik ließ sich auf diesem Gerät nicht laden. Bitte lade die Seite neu.' : `Die 3D-Halle ist ausgefallen (${panne}). Es geht ohne Bild weiter; neu laden holt sie zurück.`}</div>}
         {!bereit && !panne && <div className="kg-laden" role="status"><span className="kg-laden-kegel" aria-hidden="true" />Die Bahn wird geölt …</div>}
       </div>
 

@@ -94,8 +94,8 @@ function kasten(welt: RAPIER.World, x0: number, x1: number, y0: number, y1: numb
  */
 export class Wurf {
   private welt: RAPIER.World | null;
-  private readonly kegel: (RAPIER.RigidBody | null)[];
-  private readonly kugel: RAPIER.RigidBody;
+  private kegel: (RAPIER.RigidBody | null)[] = [];
+  private kugel!: RAPIER.RigidBody;
   private readonly bilder: number[] = [];
   private readonly getroffen = Array<number>(10).fill(-1);
   private schritt = 0;
@@ -109,6 +109,22 @@ export class Wurf {
   constructor(private readonly e: WurfEingabe, private readonly stehend: number = VOLL, private readonly aufzeichnen = true) {
     if (!geladen) throw new Error('Physik nicht geladen');
     const welt = this.welt = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    try { this.aufbauen(welt); } catch (f) { welt.free(); this.welt = null; throw f; }
+    const st = startwerte(e);
+    this.kugel = welt.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(st.x, KUGEL_R, 0).setLinvel(st.vx, 0, st.vz)
+        .lockRotations().setCcdEnabled(true).setCanSleep(false),
+    );
+    // Reibung 0 mit Regel „Minimum“: Auf der Bahn bewegen die Kugel nur Drall
+    // und Rollbremse (dieselben Formeln wie ballBahn), sonst liefe die
+    // Vorschau beim Zielen daneben.
+    welt.createCollider(
+      RAPIER.ColliderDesc.ball(KUGEL_R).setMass(KUGEL_MASSE).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(0.1),
+      this.kugel,
+    );
+  }
+
+  private aufbauen(welt: RAPIER.World): void {
     welt.timestep = DT;
     welt.numSolverIterations = 8;
     const aussen = BAHN_HALB + RINNE_BREITE;
@@ -128,24 +144,13 @@ export class Wurf {
     kasten(welt, -aussen - 0.06, aussen + 0.06, -0.5, 0.75, BETT_ENDE - 1.7, BETT_ENDE - 1.5, 0.5, 0.05);
 
     const huelle = umrissPunkte();
+    const stehend = this.stehend;
     this.kegel = KEGEL.map((k, i) => {
       if (!(stehend & (1 << i))) return null;
       const k1 = welt.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(k.x, 0, k.z).setCcdEnabled(true).setCanSleep(true));
       welt.createCollider(RAPIER.ColliderDesc.convexHull(huelle)!.setMass(KEGEL_MASSE).setFriction(KEGEL_REIBUNG).setRestitution(KEGEL_SPRUNG), k1);
       return k1;
     });
-    const st = startwerte(e);
-    this.kugel = welt.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic().setTranslation(st.x, KUGEL_R, 0).setLinvel(st.vx, 0, st.vz)
-        .lockRotations().setCcdEnabled(true).setCanSleep(false),
-    );
-    // Reibung 0 mit Regel „Minimum“: Auf der Bahn bewegen die Kugel nur Drall
-    // und Rollbremse (dieselben Formeln wie ballBahn), sonst liefe die
-    // Vorschau beim Zielen daneben.
-    welt.createCollider(
-      RAPIER.ColliderDesc.ball(KUGEL_R).setMass(KUGEL_MASSE).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(0.1),
-      this.kugel,
-    );
   }
 
   /** Wie viele Aufnahmebilder schon gerechnet sind. */

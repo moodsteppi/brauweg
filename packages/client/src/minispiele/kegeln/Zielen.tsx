@@ -90,8 +90,12 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
       onWerfen(wurf);
     }
   };
-  const abbrechen = () => { finger.current = null; setZug(null); };
-  useEffect(() => { if (!aktiv) abbrechen(); }, [aktiv]);
+  const abbrechen = (ev?: React.PointerEvent<HTMLDivElement>) => {
+    // Nur der Finger, der zieht, bricht ab; ein zweiter Finger stört nicht.
+    if (ev && finger.current && ev.pointerId !== finger.current.id) return;
+    finger.current = null; setZug(null);
+  };
+  useEffect(() => { if (!aktiv) { finger.current = null; setZug(null); } }, [aktiv]);
 
   // --- Tastatur
   useEffect(() => {

@@ -25,6 +25,8 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
   }, [geworfen, kegel.zug, kegel.amZug, kegel.phase]);
 
   useEffect(() => () => { if (takt.current) clearTimeout(takt.current); }, []);
+  // Beim Zugwechsel keine alte Vorschau mehr hinterherschicken.
+  useEffect(() => { if (takt.current) { clearTimeout(takt.current); takt.current = null; } offen.current = null; }, [kegel.zug]);
   const aendern = useCallback((n: WurfEingabe) => {
     setE(n);
     if (!darf) return;

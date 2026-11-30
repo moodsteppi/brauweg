@@ -374,3 +374,22 @@ test('Pinguin-Kegeln: Spielwahl, eigenes Layout, nur gültige Würfe und begrenz
   a.senden('h', { art: 'privat', spieler, abschnitt: a.raum.sicht().abschnitt, daten: { kegel: { ...kegel, stehend: 5000 } } });
   assert.equal(a.post.filter(x => x.v === '1' && x.n.art === 'privat').length, 0);
 });
+
+test('Pinguin-Kegeln: Würfe aus altem Abschnitt und doppelte Folgenummern erreichen den Gastgeber nicht', () => {
+  const a = aufbau(); a.gast('1');
+  a.senden('h', { art: 'spielwahl', spiel: 'kegeln' });
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen' });
+  const wurf = { art: 'kegelwurf', zug: 1, x: 0, richtung: 0, kraft: 500, drall: 0 };
+  const alt = a.raum.sicht().abschnitt;
+  a.post.length = 0;
+  a.eingabe('1', 5, wurf);
+  a.eingabe('1', 5, wurf);
+  assert.equal(a.post.filter(p => p.v === 'h' && p.n.art === 'eingabe' && p.n.aktion.art === 'kegelwurf').length, 1, 'gleiche Folge nur einmal');
+  a.senden('h', { art: 'lobby' });
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen' });
+  a.post.length = 0;
+  a.senden('1', { art: 'eingabe', folge: 9, abschnitt: alt, aktion: wurf });
+  assert.equal(a.post.filter(p => p.v === 'h' && p.n.art === 'eingabe').length, 0, 'alter Abschnitt verfällt');
+});

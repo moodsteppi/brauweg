@@ -41,9 +41,11 @@ umbenanntes Feld bricht das Übersetzen sofort.
 
 ## Physik und Gleichlauf
 
-- **Rapier läuft als WebAssembly und rechnet auf jedem Gerät bitgleich**, wenn
-  dieselbe Welt in derselben Reihenfolge entsteht (Node am Server, Safari,
-  Chrome). Die Welt wird je Wurf frisch gebaut und danach freigegeben.
+- **Rapier läuft als WebAssembly.** WebAssembly rechnet Gleitkomma nach Norm
+  gleich, also sollte dieselbe Welt in derselben Reihenfolge auf jedem Gerät
+  dasselbe ergeben. **Geprüft ist das nur in Node** (zwei Läufe bitgleich). Für die
+  Wertung ist es egal: Online gewinnt immer das Serverergebnis, eine Abweichung
+  am Gerät wäre nur in der Anzeige. Die Welt wird je Wurf frisch gebaut und freigegeben.
 - Die **Eingabe besteht aus ganzen Zahlen** (Startpunkt in mm, Richtung als
   Steigung in 1/10 000, Kraft 0–1000, Drall ±1000). Startwerte entstehen nur
   mit + − × ÷ und √, nie mit sin/cos.
@@ -62,8 +64,12 @@ umbenanntes Feld bricht das Übersetzen sofort.
   einen Split, die Tasche (≈ 6 cm neben Kegel 1, mit Haken) bringt Strikes.
   Messraster: `node packages/client/art/kegeln/raster.mjs` nach dem Bauen.
 
-**Online rechnet der Server jeden Wurf nach.** Das Gerät schickt nur
-`{ art: 'wurf', eingabe }`, `act` zählt mit `wurfRechnen`. Bot-Würfe (Bot-Sitz
+**Online rechnet der Server jeden Wurf nach.** Das Gerät schickt
+`{ art: 'wurf', eingabe, nr, anfrage }`: `nr` ist die Nummer, die der Wurf
+bekommen soll (Pflicht, sonst zählte ein wiederholter Auftrag beim nächsten Wurf
+desselben Sitzes), `anfrage` eine Kennung, an der das Gerät seinen Wurf im
+Protokoll wiedererkennt (steht nur bei Menschen im Eintrag). `act` zählt mit
+`wurfRechnen` ohne Bildaufzeichnung. Bot-Würfe (Bot-Sitz
 oder Vertretung nach der Zugzeit von 90 s) rechnet nur der Server. Der
 Werfende sieht seinen Wurf sofort. Alle anderen spielen ihn aus dem
 Protokoll nach, und dabei gewinnt das Serverergebnis (`erzwungen`): Weicht es
@@ -73,7 +79,13 @@ ab, kippt ein Kegel im Staunen noch um oder wird beim Abräumen aufgestellt.
 Das Protokoll ist append-only (`viewCursor`) und wird im Client **je
 Nachricht** im `beiSicht`-Rückruf zusammengesetzt, nicht beim Zeichnen.
 Kommen sonst zwei Nachrichten zwischen zwei Renderläufen, fehlt ein Wurf.
-Während nachgespielt wird, zeigt der Kopf den Stand vor dem Wurf.
+Eine Lücke löst einmal ein Neuverbinden aus (der Beitritt liefert die volle
+Sicht ab 0). Der Zeiger `gespielt` rückt nur über `ende` vor, genau einmal je
+Eintrag. Geworfen werden darf nur, wenn Zeiger, Puffer und Sicht übereinstimmen.
+Der eigene Wurf wird sofort gezeigt. Kommt für seine Nummer ein fremder Eintrag
+(Bot-Vertretung), wird der nachgespielt. Kommt 4 s nach dem Ende keiner
+(abgelehnt), darf man neu werfen. Während nachgespielt wird, zeigt der Kopf
+den Stand vor dem Wurf.
 
 **Kein Spiel ohne gleichzeitiges Online-Sein.** Die Plattform kennt keinen
 Briefmodus (Golf übrigens auch nicht, es ist live). Wer weg ist, wird nach 90 s
@@ -117,8 +129,14 @@ Am Raumkern (`broremote-kern`) nur die Registrierung, kein Umbau:
   geprüft und kopiert.
 
 Der Gastgeber (`KegelArena.tsx`) führt die Partie und prüft, ob der Absender
-dran ist und die Wurfnummer stimmt. Fehlt der Bro am Zug 20 s, wirft ein Bot
-für ihn. Die Länge (5/10) wählt der Gastgeber in den Rundeneinstellungen.
+dran ist und die Wurfnummer stimmt. Ein Wurf wird synchron reserviert, damit
+zwei Nachrichten vor dem nächsten Render nicht beide zählen. Fehlt der Bro am
+Zug 20 s (getrennt) bzw. 60 s (verbunden, aber untätig), wirft ein Bot für ihn.
+Geht der Werfer während der Animation, verfällt sein Wurf. Der Stand liegt im
+`sessionStorage` des Fernsehers (mit Sitzordnung) und übersteht ein Neuladen;
+ein angenommener, noch nicht gewerteter Wurf geht dabei verloren und wird
+neu geworfen. Fällt die 3D-Bühne aus, geht es ohne Bild weiter (Ergebnis aus
+der Physik bzw. vom Server); ohne Physik wird nichts erfunden, sondern ein Fehler gezeigt. Die Länge (5/10) wählt der Gastgeber in den Rundeneinstellungen.
 Sie bleibt auf dem Gastgeber und steht nicht im Raumkern. „Solo Play“ öffnet
 das Spiel an einem Gerät.
 
@@ -164,6 +182,13 @@ Einladungslink im zweiten Tab öffnen.
   wie lange fünf Durchgänge dauern.
 - Bestleistung allein liegt nur im `localStorage` (`brauweg.kegeln.best`), nicht am Konto.
 - Kein Briefmodus (siehe oben). Die Plattform müsste lange Zugzeiten ohne Bot-Vertretung kennen.
+- Server: Die Physik läuft synchron im Hauptthread (~20–80 ms je Wurf ohne
+  Aufzeichnung). Bei vielen gleichzeitigen Tischen messen und gegebenenfalls in
+  einen Worker verlagern. Scheitert das WebAssembly beim Start, bleibt Kegeln
+  registriert, und jeder Wurf meldet „Physik nicht geladen“.
+- BroRemote: Die Staging-Sperre ist eine Sichtbarkeitsregel im Client (Auswahl
+  und Direktlink); der Raumkern nimmt `spielwahl: kegeln` an. Belohnungen gibt
+  es in BroRemote nicht.
 
 ## TAFEL
 

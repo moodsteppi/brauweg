@@ -154,3 +154,19 @@ test('Sicht trägt die Rangliste des Moduls (Gleichstand teilt den Platz, wer gi
   assert.deepEqual(s.rangliste.map((r) => r.platz), [1, 1, 3]);
   assert.equal(s.rangliste[2]!.verlassen, true);
 });
+
+test('Modul: online ist die Wurfnummer Pflicht, die Anfrage-ID steht im Protokoll (nur bei Menschen)', () => {
+  let p = kegeln.createParty({ config: { durchgaenge: 5 }, seats: 2, rounds: 1, seed: 1 } as never);
+  assert.throws(() => kegeln.act(p, 0, { art: 'wurf', eingabe: E }), /Wurfnummer/);
+  p = kegeln.act(p, 0, kegeln.vomGeraet!({ art: 'wurf', eingabe: E, nr: 1, anfrage: 'abc-1', bot: true } as never));
+  assert.equal(p.protokoll[0]!.anfrage, 'abc-1');
+  assert.equal(p.protokoll[0]!.bot, undefined);
+  assert.throws(() => kegeln.act(p, 0, { art: 'wurf', eingabe: E, nr: 1 }), /älteren Stand/);
+  const s = kegeln.viewFor(p, p.amZug);
+  const b = kegeln.act(p, p.amZug, kegeln.botAction(s, 'standard'));
+  assert.equal(b.protokoll[1]!.bot, true);
+  assert.equal(b.protokoll[1]!.anfrage, undefined);
+  // Unsinnige Kennungen werden nicht übernommen
+  const q = kegeln.act(kegeln.createParty({ config: { durchgaenge: 5 }, seats: 1, rounds: 1, seed: 1 } as never), 0, { art: 'wurf', eingabe: E, nr: 1, anfrage: '<script>' });
+  assert.equal(q.protokoll[0]!.anfrage, undefined);
+});

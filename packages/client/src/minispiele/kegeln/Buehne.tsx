@@ -211,13 +211,6 @@ function Szene(p: BuehneProps): React.JSX.Element {
     };
   }, [p.wurf, physikBereit]);
 
-  // Neu aufgestellte Kegel fallen von oben auf ihren Platz
-  useEffect(() => {
-    if (lauf.current) return;
-    const neu = p.stehend & ~angezeigt.current;
-    if (neu) einblenden.current = { maske: neu, t0: uhr.current };
-    angezeigt.current = p.stehend;
-  }, [p.stehend]);
 
   const zwischen = useMemo(() => new Float32Array(BILD_LAENGE), []);
   const bahnCache = useRef<{ schluessel: string; bahn: ReturnType<typeof ballBahn> }>({ schluessel: '', bahn: [] });
@@ -318,6 +311,15 @@ function Szene(p: BuehneProps): React.JSX.Element {
         L.wurf = null;
         pr.onWurfEnde(L.roh.id, gef);
       }
+    }
+
+    // --- Im Leerlauf zeigt die Bahn immer den bestätigten Stand. Neu aufgestellte Kegel
+    // fallen von oben auf ihren Platz; weicht ein bestätigtes Ergebnis vom eigenen
+    // Abspielen ab, gleicht das hier aus (auch wenn die Zahl der Prop gleich blieb).
+    if (!L && angezeigt.current !== pr.stehend) {
+      const neu = pr.stehend & ~angezeigt.current;
+      if (neu) einblenden.current = { maske: neu, t0: t };
+      angezeigt.current = pr.stehend;
     }
 
     // --- Kegel

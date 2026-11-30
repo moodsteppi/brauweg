@@ -35,17 +35,24 @@ type Eigenschaften = {
 
 export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   // Die Sitzordnung steht mit dem Start fest; wer später geht, wird übersprungen.
-  const anfang = useRef(p.spieler);
+  // Gespeicherter Stand dieses Fernsehers (sessionStorage): Sitzordnung und Partie gehören zusammen.
+  const gespeichert = useRef<{ v: 1; sitze: Spieler[]; partie: Partie } | null | undefined>(undefined);
+  if (gespeichert.current === undefined) {
+    try {
+      const alt = JSON.parse(sessionStorage.getItem(SPEICHER + p.id) ?? 'null') as { v?: number; sitze?: Spieler[]; partie?: Partie } | null;
+      // Nur übernehmen, wenn jeder Bro im Raum auch in der gespeicherten Sitzordnung steht.
+      gespeichert.current = alt && alt.v === 1 && Array.isArray(alt.sitze) && alt.partie && Array.isArray(alt.partie.protokoll)
+        && p.spieler.every((s) => alt.sitze!.some((x) => x.id === s.id)) && alt.partie.sitze === alt.sitze.length
+        ? { v: 1, sitze: alt.sitze, partie: alt.partie } : null;
+    } catch { gespeichert.current = null; }
+  }
+  const anfang = useRef(gespeichert.current?.sitze ?? p.spieler);
   // Der Stand liegt zusätzlich im sessionStorage des Gastgebers: Lädt der Fernseher neu,
   // geht es mit derselben Partie weiter statt mit einer leeren (codex-Befund).
-  const [partie, setPartie] = useState<Partie>(() => {
-    try {
-      const alt = JSON.parse(sessionStorage.getItem(SPEICHER + p.id) ?? 'null') as Partie | null;
-      if (alt && alt.sitze === Math.max(1, anfang.current.length) && Array.isArray(alt.protokoll)) return alt;
-    } catch { /* kein Speicher: neu beginnen */ }
-    return erstellen(Math.max(1, anfang.current.length), { durchgaenge: p.durchgaenge });
-  });
-  useEffect(() => { try { sessionStorage.setItem(SPEICHER + p.id, JSON.stringify(partie)); } catch { /* voll oder gesperrt */ } }, [partie, p.id]);
+  // Ein angenommener, noch nicht gewerteter Wurf geht beim Neuladen verloren; derselbe
+  // Bro wirft dann einfach noch einmal (die Wurfnummer ist ja noch frei).
+  const [partie, setPartie] = useState<Partie>(() => gespeichert.current?.partie ?? erstellen(Math.max(1, anfang.current.length), { durchgaenge: p.durchgaenge }));
+  useEffect(() => { try { sessionStorage.setItem(SPEICHER + p.id, JSON.stringify({ v: 1, sitze: anfang.current, partie })); } catch { /* voll oder gesperrt */ } }, [partie, p.id]);
   const [wurf, setWurf] = useState<(BuehnenWurf & { sitz: number; vertreten: boolean }) | null>(null);
   const [ziel, setZiel] = useState<WurfEingabe | null>(null);
   const zaehler = useRef(0);
@@ -86,14 +93,16 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
 
   // Fehlt der Bro am Zug, wirft nach einer Weile ein Bot für ihn.
   const fehlt = dran !== null && !p.spieler.some((s) => s.id === anfang.current[dran]?.id && s.verbunden);
+  const nr = partie.protokoll.length;
   useEffect(() => {
     if (dran === null || wurf) return;
     const t = setTimeout(() => {
       const pa = werte.current.partie;
-      if (werte.current.dran === dran && !werte.current.wurf) starte(dran, botWurf(pa.stehend, pa.protokoll.length, dran, 'standard'), true);
+      // Nur für genau diesen Wurf: Hat sich inzwischen etwas getan, verfällt der Zeitgeber.
+      if (werte.current.dran === dran && !werte.current.wurf && pa.protokoll.length === nr) starte(dran, botWurf(pa.stehend, pa.protokoll.length, dran, 'standard'), true);
     }, fehlt ? VERTRETUNG_MS : UNTAETIG_MS);
     return () => clearTimeout(t);
-  }, [fehlt, dran, wurf, starte]);
+  }, [fehlt, dran, wurf, starte, nr]);
 
   const wurfRef = useRef(wurf); wurfRef.current = wurf;
   const ende = useCallback((id: number, gefallen: number) => {
@@ -117,6 +126,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   const platz = useMemo(() => rangliste(partie), [partie]);
   const privatRef = useRef(p.privat); privatRef.current = p.privat;
   const phase: KegelPrivat['phase'] = partie.fertig ? 'ende' : wurf ? 'rollen' : 'zielen';
+  const verbindungen = p.spieler.map((s) => `${s.id}:${s.verbunden ? 1 : 0}`).join(',') + (p.verbunden ? '+' : '-');
   useEffect(() => {
     anfang.current.forEach((s, i) => {
       const b = sicht.boegen[i]!;
@@ -132,11 +142,13 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         punkte: Math.min(300, b.gesamt),
         platz: Math.min(4, platz[i]?.platz ?? 1),
         spielerzahl: Math.min(4, anfang.current.length),
-        ...(partie.fertig ? { gewonnen: platz[i]?.platz === 1 } : {}),
+        // Gewonnen nur bei alleinigem Platz 1 (der Fernseher sagt sonst „Unentschieden“).
+        ...(partie.fertig ? { gewonnen: platz[i]?.platz === 1 && !platz[i]?.verlassen && platz.filter((x) => x.platz === 1 && !x.verlassen).length === 1 } : {}),
       };
       privatRef.current(s.id, { kegel, amZug: kegel.amZug });
     });
-  }, [partie, wurf, dran, phase, platz, sicht.boegen]);
+  // Auch nach einem Wiederverbinden neu senden: Der Raum vergisst private Stände beim Abschnittswechsel.
+  }, [partie, wurf, dran, phase, platz, sicht.boegen, verbindungen]);
 
   const namen = anfang.current.map((s) => s.name);
   const farben = anfang.current.map((s) => s.farbe);

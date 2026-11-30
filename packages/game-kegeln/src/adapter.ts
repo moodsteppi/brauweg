@@ -55,10 +55,13 @@ export const kegeln: GameModule<Partie, Aktion, Sicht, Regeln> = {
   act(p, sitz, aktion) {
     if (aktion?.art === 'aufgeben') return verlassen(p, sitz);
     if (aktion?.art !== 'wurf') throw new Error('Unbekannte Aktion');
-    return werfen(p, sitz, aktion.eingabe, umwerfen, aktion.bot === true, aktion.nr);
+    // Online ist die Wurfnummer Pflicht: Ohne sie könnte ein wiederholter Auftrag
+    // beim nächsten Wurf desselben Sitzes noch einmal zählen (codex-Befund).
+    if (typeof aktion.nr !== 'number') throw new Error('Wurf ohne Wurfnummer');
+    return werfen(p, sitz, aktion.eingabe, umwerfen, aktion.bot === true, aktion.nr, aktion.anfrage);
   },
   // Nur der Bot-Weg darf `bot` setzen: Ein Gerät, das es mitschickt, wirft trotzdem als Mensch.
-  vomGeraet: (a) => (a?.art === 'wurf' ? { art: 'wurf', eingabe: a.eingabe, ...(a.nr !== undefined ? { nr: a.nr } : {}) } : a),
+  vomGeraet: (a) => (a?.art === 'wurf' ? { art: 'wurf', eingabe: a.eingabe, ...(a.nr !== undefined ? { nr: a.nr } : {}), ...(a.anfrage !== undefined ? { anfrage: a.anfrage } : {}) } : a),
   currentActor: (p) => (p.fertig ? null : p.amZug),
   // Ein Wurf ist ein Punkt in einem Raum aus vier Zahlen, nicht aufzählbar;
   // der Bildschirm baut ihn aus der Wurfgeste (wie Skat beim Drücken).

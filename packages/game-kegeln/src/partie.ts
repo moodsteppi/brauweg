@@ -26,6 +26,8 @@ export interface WurfEintrag {
   readonly bot?: true;
   /** Wurf auf einen frisch gestellten Satz: nur dann sind zehn ein Strike. */
   readonly frisch: boolean;
+  /** Kennung der Anfrage des Geräts (online): Daran erkennt das Gerät seinen eigenen Wurf wieder. */
+  readonly anfrage?: string;
 }
 
 export interface Partie {
@@ -47,7 +49,7 @@ export type Aktion =
    * nächsten Wurf desselben Sitzes zählen (codex-Befund). Fehlt sie, gilt der
    * Wurf für den aktuellen Stand (lokales Spiel, ältere Geräte).
    */
-  | { readonly art: 'wurf'; readonly eingabe: WurfEingabe; readonly nr?: number; readonly bot?: true }
+  | { readonly art: 'wurf'; readonly eingabe: WurfEingabe; readonly nr?: number; readonly anfrage?: string; readonly bot?: true }
   | { readonly art: 'aufgeben' };
 
 export interface Sicht {
@@ -94,7 +96,7 @@ function naechster(p: Partie, ab: number): number | null {
  * Kegel; sie wird auf die stehenden beschnitten, damit ein fehlerhafter
  * Rechner nie mehr als zehn Kegel in einen Durchgang zählt.
  */
-export function werfen(p: Partie, sitz: number, roh: unknown, umwerfen: (e: WurfEingabe, stehend: number) => number, bot = false, nr?: unknown): Partie {
+export function werfen(p: Partie, sitz: number, roh: unknown, umwerfen: (e: WurfEingabe, stehend: number) => number, bot = false, nr?: unknown, anfrage?: unknown): Partie {
   if (p.fertig || sitz !== p.amZug) throw new Error('Du bist nicht am Zug');
   if (nr !== undefined && nr !== p.protokoll.length + 1) throw new Error('Dieser Wurf gehört zu einem älteren Stand');
   const eingabe = eingabeLesen(roh);
@@ -104,7 +106,8 @@ export function werfen(p: Partie, sitz: number, roh: unknown, umwerfen: (e: Wurf
   const n = anzahl(gefallen);
   const wuerfe = p.wuerfe.map((w, i) => i === sitz ? [...w, n] : w);
   const frisch = frischerSatz(bogen(p.wuerfe[sitz]!, p.regeln.durchgaenge), p.regeln.durchgaenge);
-  const eintrag: WurfEintrag = { nr: p.protokoll.length + 1, sitz, eingabe, vorher, gefallen, frisch, ...(bot ? { bot: true as const } : {}) };
+  const kennung = typeof anfrage === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(anfrage) ? anfrage : undefined;
+  const eintrag: WurfEintrag = { nr: p.protokoll.length + 1, sitz, eingabe, vorher, gefallen, frisch, ...(bot ? { bot: true as const } : {}), ...(kennung && !bot ? { anfrage: kennung } : {}) };
   const b = bogen(wuerfe[sitz]!, p.regeln.durchgaenge);
   const zwischen: Partie = { ...p, wuerfe, protokoll: [...p.protokoll, eintrag] };
   // Durchgang noch nicht vorbei: derselbe wirft weiter. Stehen danach
