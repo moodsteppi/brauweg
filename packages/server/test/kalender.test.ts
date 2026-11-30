@@ -81,7 +81,7 @@ test('Kalender: in der App schaltet das Tuerchen frei — ueber UMFANG und „Ba
   // obwohl die UMFANG-Zeile sie nicht nennt.
   assert.equal(freigabeAuf('golf', 'app', mitListe), 'spielbar');
   assert.equal(freigabeAuf('cambio', 'android', mitListe), 'spielbar');
-  // Zu: Mememory (Tag 3) ist in der App weg.
+  // Zu: Mememory (Tag 3) bleibt, wie UMFANG es sagt — hier nicht genannt, also aus.
   assert.equal(freigabeAuf('mememory', 'app', mitListe), 'aus');
   // Ohne Tuerchen entscheidet weiter der Umfang.
   assert.equal(freigabeAuf('doppelkopf', 'app', mitListe), 'spielbar');
@@ -91,11 +91,19 @@ test('Kalender: in der App schaltet das Tuerchen frei — ueber UMFANG und „Ba
   assert.equal(freigabeAuf('golf', 'web', mitListe), 'aus');
   const ohneListe: Umfang = { ...ALLES, kalender };
   assert.equal(freigabeAuf('mememory', 'web', ohneListe), 'spielbar');
-  assert.equal(freigabeAuf('mememory', 'app', ohneListe), 'aus');
+  // Ein geschlossenes Tuerchen nimmt nichts weg: Mememory bleibt in der App „Bald".
+  assert.equal(freigabeAuf('mememory', 'app', ohneListe), 'bald');
 
-  const app = spieleFuer('app', ohneListe).map((s) => s.meta.id);
-  assert.ok(app.includes('golf'));
-  assert.ok(!app.includes('mememory'));
+  const app = spieleFuer('app', ohneListe);
+  assert.equal(app.find((s) => s.meta.id === 'golf')?.availability, 'playable');
+  assert.equal(app.find((s) => s.meta.id === 'mememory')?.availability, 'preview');
+});
+
+test('Kalender: Tuerchen 1 Doppelkopf versteckt Doppelkopf vorher nicht (Tom, 30.11.2026)', () => {
+  const kalender = kalenderAm('doppelkopf,browort,skat,brochess,kartenmanufaktur', '2026-11-30');
+  const umfang: Umfang = { ...ALLES, kalender };
+  assert.equal(freigabeAuf('doppelkopf', 'app', umfang), 'spielbar');
+  assert.equal(freigabeAuf('skat', 'app', umfang), 'spielbar');
 });
 
 test('Kalender: ein offenes Tuerchen hebt kein „aus" und kein nurIos auf', () => {

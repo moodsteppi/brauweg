@@ -4,7 +4,7 @@
  * Gehoert zum Umfang (src/umfang.ts) und wird wie dieser ueber die Umgebung
  * gesteuert — eine zweite Variable neben `UMFANG`:
  *
- *   UMFANG_KALENDER=golf,cambio,mememory,wizard,eiland,easypoker,tafelrunde,brocooked,feldherr,kegeln
+ *   UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur
  *
  * Die Reihenfolge ist der Tag: der erste Eintrag oeffnet am 1. Dezember, der
  * zweite am 2. … Wer einen Tag bewusst setzen oder auslassen will, schreibt
@@ -13,9 +13,10 @@
  *
  * Wirkung — NUR fuer Anfragen aus der App (iOS und Android):
  *
- * - Ein Spiel hinter einem noch geschlossenen Tuerchen ist `aus`. Auch, wenn
- *   `UMFANG` es eigentlich freigibt — sonst gaebe es am Tag der Oeffnung
- *   nichts Neues.
+ * - Ein geschlossenes Tuerchen nimmt nichts weg: Was `UMFANG` und `FREIGABE`
+ *   ohnehin anbieten, bleibt (Tom, 30.11.2026 — Tuerchen 1 ist Doppelkopf,
+ *   das Herzstueck der App; ein Kalender, der es bis dahin versteckt, waere
+ *   ein Fehler, keine Spannung).
  * - Ein Spiel hinter einem offenen Tuerchen ist `spielbar`, auch wenn
  *   `UMFANG` es nicht nennt und `FREIGABE` (games/registry.ts) es in der App
  *   auf „Bald" stellt. Das ist der Sinn des Kalenders: Das Tuerchen IST die
@@ -25,6 +26,10 @@
  * Warum nur die App: Der Auftrag galt der App, und auf der Webseite laeuft
  * auf `staging` jedes Spiel — ein Kalender dort haette Golf und Kegeln bis
  * Mitte Dezember allen weggenommen, die gerade daran bauen.
+ *
+ * Ausser Spielen der Registry darf ein Tuerchen auch eine Funktion des
+ * Umfangs nennen (`browort`, `kartenmanufaktur` …). Die schaltet der
+ * Kalender nicht frei — sie steht im Kalender, wenn `UMFANG` sie anbietet.
  *
  * Ohne Variable gibt es keinen Kalender, und nichts aendert sich. Unbekannte
  * Kennungen bleiben drin (wie bei `UMFANG`): Ein Spiel, das erst im Laufe des

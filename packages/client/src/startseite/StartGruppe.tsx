@@ -7,7 +7,8 @@ import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
-import { Adventskalender, KalenderKnopf, useKalender } from './Adventskalender';
+import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
+import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
@@ -131,8 +132,11 @@ export function StartGruppe({
   onBelohnungen,
   onShop,
   onResume,
+  onSolo,
 }: {
   me: Me;
+  /** Solo-Teile ohne Tisch (Browort, Kartenmanufaktur …) — für Türchen, die keins der Registry-Spiele sind. */
+  onSolo?: (id: string) => void;
   /** Der echte Weg in ein Spiel (dessen Einstieg). */
   onPick: (gameId: string) => void;
   /** An einen laufenden Tisch — so landet die ganze Gruppe nach dem Start am selben Tisch. */
@@ -167,6 +171,23 @@ export function StartGruppe({
   // fuer diese Plattform meldet, also in der App.
   const kalender = useKalender();
   const [kalenderOffen, setKalenderOffen] = useState(false);
+  // Beim ersten Öffnen am Tag: die Tür von heute, solange sie zu ist — einmal je App-Start.
+  // Entschieden wird EINMAL, wenn der Kalender da ist: Die Startseite rendert im
+  // Gruppentakt neu, und nach dem Öffnen ist das Türchen „gesehen" — eine
+  // laufende Prüfung nähme die Tür weg, bevor man „Jetzt spielen" tippen kann.
+  const heuteTuer = kalender?.tueren.find((tuer) => tuer.zustand === 'heute');
+  const [tagestuer, setTagestuer] = useState<'offen' | 'weg' | null>(null);
+  useEffect(() => {
+    if (tagestuer === null && heuteTuer) setTagestuer(kalenderGesehen() < heuteTuer.tag ? 'offen' : 'weg');
+  }, [heuteTuer?.tag, tagestuer]);
+  const zeigeTagestuer = tagestuer === 'offen' && !kalenderOffen;
+  const setTagestuerWeg = (_: true) => setTagestuer('weg');
+  const kalenderSpielen = (spiel: string) => {
+    setKalenderOffen(false);
+    setTagestuerWeg(true);
+    if (KALENDER_SOLO[spiel]) onSolo?.(spiel);
+    else onPick(spiel);
+  };
   const [modus, setModus] = useState<{ spiel: string; art?: string }>({
     spiel: 'golf',
     art: 'burghof',
@@ -578,9 +599,17 @@ export function StartGruppe({
         <Adventskalender
           sicht={kalender}
           onZu={() => setKalenderOffen(false)}
-          onSpielen={(spiel) => {
-            setKalenderOffen(false);
-            onPick(spiel);
+          onSpielen={kalenderSpielen}
+        />
+      )}
+      {zeigeTagestuer && heuteTuer && (
+        <TagesTuer
+          tuer={heuteTuer}
+          onZu={() => setTagestuerWeg(true)}
+          onSpielen={kalenderSpielen}
+          onKalender={() => {
+            setTagestuerWeg(true);
+            setKalenderOffen(true);
           }}
         />
       )}
