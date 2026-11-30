@@ -160,3 +160,26 @@ test('Schleife: waehlt den besseren Zug, hoert bei klarem Abstand frueh auf', ()
   const gleich = pimcSuche(2, () => [1, 1], zufallAusKeim(2), { zeitMs: Infinity, maxWelten: 20, minWelten: 5 }, 1);
   assert.equal(gleich.besterIndex, 1);
 });
+
+test('Schaetzer Ausspielen: Werte im Rahmen, exakte Rechnung unberuehrt', () => {
+  const rng = zufallAusKeim(31);
+  const exakt = new StichLoeser({ spieler: 4, karten: KARTEN });
+  const aus = new StichLoeser({ spieler: 4, karten: KARTEN });
+  aus.schaetzer = 'ausspielen';
+  const gesamt = KARTEN.reduce((s, k) => s + k.wert, 0);
+  for (let fall = 0; fall < 100; fall++) {
+    const ids = KARTEN.map((_k, i) => i);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    const haende = [0, 1, 2, 3].map((p) => ids.slice(p * 3, p * 3 + 3));
+    const team = [0, 1, 0, 1];
+    exakt.setzeWelt(haende, team, 0, []);
+    aus.setzeWelt(haende, team, 0, []);
+    assert.equal(aus.lageWert(99), exakt.lageWert(99), 'bei voller Tiefe greift keine Schaetzung');
+    aus.setzeWelt(haende, team, 0, []);
+    const geschaetzt = aus.lageWert(0);
+    assert.ok(geschaetzt >= 0 && geschaetzt <= gesamt, `Fall ${fall}: ${geschaetzt}`);
+  }
+});

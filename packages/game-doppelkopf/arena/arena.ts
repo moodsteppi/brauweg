@@ -111,10 +111,10 @@ function main(): void {
   const lies = (name: string, ziel: Record<string, number | boolean>) => {
     for (const p of (arg(name, '') || '').split(',').filter(Boolean)) {
       const [k, v] = p.split('=');
-      ziel[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
+      ziel[k!] = v === 'true' ? true : v === 'false' ? false : Number.isNaN(Number(v)) ? (v as unknown as number) : Number(v);
     }
   };
-  lies('param', SUCH_PARAMETER as Record<string, number | boolean>);
+  lies('param', SUCH_PARAMETER as unknown as Record<string, number | boolean>);
   lies('neu', neuParameter);
   setzeSuchBudget(
     welten > 0

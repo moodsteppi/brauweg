@@ -52,8 +52,12 @@ import { type AbsageLevel, type Announcements, mindestAugen } from './scoring.js
 export const SUCH_PARAMETER = {
   /** Ab so vielen Reststichen (laufender mitgezaehlt) wird exakt gerechnet. */
   exaktAb: 5,
-  /** Sonst: so viele Stiche nach dem laufenden, dann Schaetzung. */
-  tiefe: 1,
+  /**
+   * Sonst: so viele Stiche nach dem laufenden, dann Schaetzung. Seit dem
+   * 30.11.2026 null — mit dem Schaetzer `ausspielen` ist eine Stichprobe so
+   * billig, dass in 300 ms ein Vielfaches davon passt (siehe `schaetzer`).
+   */
+  tiefe: 0,
   /** Augen zaehlen neben dem Spielwert ein wenig mit (je 30 Augen). */
   augenGewicht: 0.1,
   /** So viel Spielwert muss eine Ansage im Mittel bringen. */
@@ -68,8 +72,13 @@ export const SUCH_PARAMETER = {
   soloSchwelle: 1.5,
   /** Unter so vielen Truempfen wird eine Solo-Art gar nicht erst gerechnet. */
   soloMinTruempfe: 7,
-  /** Suchtiefe fuer die Solo-Bewertung (Stiche nach dem ersten). */
-  soloTiefe: 1,
+  /**
+   * Suchtiefe fuer die Solo-Bewertung (Stiche nach dem ersten). Null seit dem
+   * Schaetzer `ausspielen`: Mit Tiefe 1 brauchte eine Stichprobe ueber alle
+   * Solo-Arten bis zu einer halben Sekunde, und die Vorbehaltsabfrage lief
+   * bis 830 ms statt 300.
+   */
+  soloTiefe: 0,
   /** Solo ueber die Simulation waehlen (sonst Faustregel). */
   soloSuche: true,
   /**
@@ -89,6 +98,15 @@ export const SUCH_PARAMETER = {
    * Tisch zaehlt nur mit diesem Gewicht. 1 schaltet den Schluss ab.
    */
   schmierGewicht: 1,
+  /**
+   * Schaetzung jenseits der Suchtiefe (siehe `StichLoeser.schaetzer`).
+   *
+   * `ausspielen` seit dem 30.11.2026. Gegen exakte Werte (Lagen mit sechs
+   * Reststichen) liegt sie bei Tiefe 0 mit 13,5 Augen Streuung statt 22 (Macht),
+   * und am Tisch (300 ms) schlug Tiefe 0 mit Ausspielen den vorherigen Genie
+   * (Tiefe 1, Macht) im A/B um +1,18 ± 0,38 Punkte je Runde (136 Austeilungen).
+   */
+  schaetzer: 'ausspielen' as 'macht' | 'ausspielen',
 };
 
 const FARBE: Record<string, number> = { C: 0, S: 1, H: 2, D: 3 };
@@ -460,6 +478,7 @@ export function suchEntscheidung(
   // Spielpunkt; dem Loeser ist er `sonderGewicht` Augen wert.
   const sonder = sonderWertung(view, tisch.deck);
   tisch.loeser.stichExtra = sonder;
+  tisch.loeser.schaetzer = SUCH_PARAMETER.schaetzer;
   const sonderTeam = new Int8Array(4);
 
   const stichprobe = (rng: () => number): { werte: Float64Array; gewicht: number } | null => {
@@ -664,6 +683,7 @@ export function suchSolo(
     kandidaten.forEach((_o, i) => {
       const loeser = tische[i]!.loeser;
       loeser.stichExtra = null;
+      loeser.schaetzer = SUCH_PARAMETER.schaetzer;
       loeser.setzeWelt(haende, team, 0, []);
       // Bestes Spiel auf beiden Seiten ab dem eigenen Anspiel: eine Suche
       // fuer die ganze Lage, nicht eine je Anspielkarte.
