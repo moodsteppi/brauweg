@@ -27,6 +27,21 @@ const VERTRETUNG_MS = 20_000;
 /** Ist das Handy da, aber niemand wirft (weggelegt, eingeschlafen), springt der Bot später ein. */
 const UNTAETIG_MS = 60_000;
 const SPEICHER = 'brauweg.kegeln.broremote.';
+/**
+ * Der Stand liegt im localStorage (nicht nur sessionStorage): So übersteht er auch ein
+ * geschlossenes und wieder geöffnetes Gastgeberfenster. Ein Raum lebt höchstens zwölf
+ * Stunden (docs/BROREMOTE.md), ältere Stände werden beim Öffnen weggeräumt.
+ */
+function raeumeAlteStaende(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(SPEICHER)) continue;
+      const am = (JSON.parse(localStorage.getItem(k) ?? 'null') as { am?: number } | null)?.am ?? 0;
+      if (Date.now() - am > 12 * 3600_000) localStorage.removeItem(k);
+    }
+  } catch { /* gesperrt */ }
+}
 
 type Eigenschaften = {
   id: string; seed: number; spieler: Spieler[]; verbunden: boolean; durchgaenge: Durchgaenge;
@@ -39,7 +54,8 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   const gespeichert = useRef<{ v: 1; sitze: Spieler[]; partie: Partie } | null | undefined>(undefined);
   if (gespeichert.current === undefined) {
     try {
-      const alt = JSON.parse(sessionStorage.getItem(SPEICHER + p.id) ?? 'null') as { v?: number; sitze?: Spieler[]; partie?: Partie } | null;
+      raeumeAlteStaende();
+      const alt = JSON.parse(localStorage.getItem(SPEICHER + p.id) ?? 'null') as { v?: number; sitze?: Spieler[]; partie?: Partie } | null;
       // Nur übernehmen, wenn jeder Bro im Raum auch in der gespeicherten Sitzordnung steht.
       gespeichert.current = alt && alt.v === 1 && Array.isArray(alt.sitze) && alt.partie && Array.isArray(alt.partie.protokoll)
         && p.spieler.every((s) => alt.sitze!.some((x) => x.id === s.id)) && alt.partie.sitze === alt.sitze.length
@@ -52,7 +68,7 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   // Ein angenommener, noch nicht gewerteter Wurf geht beim Neuladen verloren; derselbe
   // Bro wirft dann einfach noch einmal (die Wurfnummer ist ja noch frei).
   const [partie, setPartie] = useState<Partie>(() => gespeichert.current?.partie ?? erstellen(Math.max(1, anfang.current.length), { durchgaenge: p.durchgaenge }));
-  useEffect(() => { try { sessionStorage.setItem(SPEICHER + p.id, JSON.stringify({ v: 1, sitze: anfang.current, partie })); } catch { /* voll oder gesperrt */ } }, [partie, p.id]);
+  useEffect(() => { try { localStorage.setItem(SPEICHER + p.id, JSON.stringify({ v: 1, am: Date.now(), sitze: anfang.current, partie })); } catch { /* voll oder gesperrt */ } }, [partie, p.id]);
   const [wurf, setWurf] = useState<(BuehnenWurf & { sitz: number; vertreten: boolean }) | null>(null);
   const [ziel, setZiel] = useState<WurfEingabe | null>(null);
   /** Physik fehlt dauerhaft: keine Würfe und keine Vertretung mehr, bis neu geladen ist. */
@@ -80,14 +96,15 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
       const { partie: pa, wurf: w, dran: d } = werte.current;
       const sitz = anfang.current.findIndex((s) => s.id === id);
       if (angehalten.current || sitz < 0 || d === null || sitz !== d || w || reserviert.current === pa.protokoll.length + 1) return;
-      if (a.art === 'kegelziel') setZiel({ x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall });
+      if (a.art === 'kegelziel') { if (a.zug === undefined || a.zug === pa.protokoll.length + 1) setZiel({ x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall }); }
       else if (a.art === 'kegelwurf' && a.zug === pa.protokoll.length + 1) starte(sitz, { x: a.x, richtung: a.richtung, kraft: a.kraft, drall: a.drall });
     };
     return () => { p.eingaben.current = null; };
   }, [p.eingaben, starte]);
 
   // Wer die Lobby verlässt, wird in der Partie übersprungen.
-  const weg = p.spieler.length ? anfang.current.filter((s) => !p.spieler.some((x) => x.id === s.id)).map((s) => anfang.current.indexOf(s)) : [];
+  // Eine leere Liste bei getrennter Leitung heißt „weiß nicht“, bei bestehender Leitung „alle weg“.
+  const weg = p.spieler.length || p.verbunden ? anfang.current.filter((s) => !p.spieler.some((x) => x.id === s.id)).map((s) => anfang.current.indexOf(s)) : [];
   const wegSchluessel = weg.join(',');
   useEffect(() => {
     if (!wegSchluessel) return;
