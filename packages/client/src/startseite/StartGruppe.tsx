@@ -7,7 +7,7 @@ import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
-import { eigeneFigur, figurVonSkin, teileVon } from '../spind/skin';
+import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
@@ -41,7 +41,7 @@ interface Mitglied {
   readonly id: string;
   readonly name: string;
   readonly figur: Figur;
-  /** Getragene Teile (Kappe, Brille, Münze) — der neue Grundpinguin ist ohne sie nackt. Bisher nur für den eigenen Pinguin bekannt. */
+  /** Getragene Teile (Kappe, Brille, Münze) — der neue Grundpinguin ist ohne sie nackt. Mitspieler bringen sie seit #504 als `zubehoer` mit. */
   readonly teile?: readonly Teil[];
   readonly ich: boolean;
   readonly bereit: boolean;
@@ -202,7 +202,7 @@ export function StartGruppe({
   const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
   const mitglieder: Mitglied[] = istEcht
     ? g
-      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : undefined, ich: m.id === g.ich, bereit: m.bereit }))
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: m.bereit }))
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
