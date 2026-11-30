@@ -27,9 +27,21 @@ type Spieler = (view: PlayerView) => PartyAction | null;
 const zeiten: number[] = [];
 const phasenZeit: Record<string, { n: number; ms: number; max: number }> = {};
 
+/** Stellschrauben nur fuer NEU (A/B-Vergleich, `--ab`). */
+const neuParameter: Record<string, number | string> = {};
+function mitNeuParametern<T>(f: () => T): T {
+  const vorher = { ...SKAT_PARAMETER };
+  Object.assign(SKAT_PARAMETER, neuParameter);
+  try {
+    return f();
+  } finally {
+    Object.assign(SKAT_PARAMETER, vorher);
+  }
+}
+
 const NEU: Spieler = (v) => {
   const t0 = jetztMs();
-  const a = botAction(v, STUFE);
+  const a = mitNeuParametern(() => botAction(v, STUFE));
   const dt = jetztMs() - t0;
   if (v.phase === 'stich') zeiten.push(dt);
   const b = (phasenZeit[v.phase] ??= { n: 0, ms: 0, max: 0 });
@@ -38,7 +50,9 @@ const NEU: Spieler = (v) => {
   b.max = Math.max(b.max, dt);
   return a;
 };
-const ALT: Spieler = (v) => heuristikAktion(v);
+const AB = process.argv.includes('--ab');
+/** Bezug: die alte Faustregel — oder mit `--ab` der Such-Bot mit Grundeinstellung. */
+const ALT: Spieler = (v) => (AB ? botAction(v, 'genie') : heuristikAktion(v));
 
 const STUFE = (process.argv.includes('--stufe') ? process.argv[process.argv.indexOf('--stufe') + 1] : 'genie') as 'standard' | 'experte' | 'genie';
 
@@ -85,10 +99,14 @@ function main(): void {
   const start = Number(arg('start', '0'));
   const ms = Number(arg('ms', '0'));
   const welten = Number(arg('welten', '0'));
-  for (const p of (arg('param', '') || '').split(',').filter(Boolean)) {
-    const [k, v] = p.split('=');
-    (SKAT_PARAMETER as Record<string, number>)[k!] = Number(v);
-  }
+  const lies = (name: string, ziel: Record<string, number | string>) => {
+    for (const p of (arg(name, '') || '').split(',').filter(Boolean)) {
+      const [k, v] = p.split('=');
+      ziel[k!] = Number.isNaN(Number(v)) ? v! : Number(v);
+    }
+  };
+  lies('param', SKAT_PARAMETER as unknown as Record<string, number | string>);
+  lies('neu', neuParameter);
   setzeSuchBudget(
     welten > 0
       ? { zeitMs: Number.POSITIVE_INFINITY, maxWelten: welten, minWelten: Math.min(welten, 24) }
