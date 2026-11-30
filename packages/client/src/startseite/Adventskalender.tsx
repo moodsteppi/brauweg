@@ -58,14 +58,46 @@ export const KALENDER_SOLO: Readonly<Record<string, { name: string; bild: string
  * eintragen ist dann eine Zeile hier.
  */
 export const KALENDER_BILDER: {
-  /** A1: Tuer geht auf, Licht faellt heraus (WebM mit Alpha + MP4-Fallback ohne). */
-  readonly oeffnen: { webm: string; mp4: string } | null;
-  /** A2: das Spiel kommt heraus, je Kennung ein Standbild 1200 × 750 (WebP). */
+  /** A1: Tuer geht auf, Licht faellt heraus — WebM mit Alpha, MP4 auf Schwarz, Startbild = geschlossene Tuer. */
+  readonly oeffnen: { webm: string; mp4: string; start: string } | null;
+  /** A2: das Spiel kommt heraus, je Kennung ein Standbild 1600 × 1000 (WebP). */
   readonly enthuellung: Readonly<Record<string, string>>;
 } = {
-  oeffnen: null,
-  enthuellung: {},
+  // Robins Lieferung vom 30.11.2026 (PR #509), abgenommen: 1600 × 1000, 1,4 s,
+  // Alpha auf Rot sauber, kein Text im Bild, Bilder unter 180 kB.
+  oeffnen: {
+    webm: '/kalender/tuer-oeffnen.webm',
+    mp4: '/kalender/tuer-oeffnen.mp4',
+    start: '/kalender/tuer-oeffnen-start.webp',
+  },
+  enthuellung: {
+    doppelkopf: '/kalender/enthuellung-doppelkopf.webp',
+    browort: '/kalender/enthuellung-browort.webp',
+    skat: '/kalender/enthuellung-skat.webp',
+    brochess: '/kalender/enthuellung-brochess.webp',
+    kartenmanufaktur: '/kalender/enthuellung-kartenmanufaktur.webp',
+  },
 };
+
+/**
+ * Welche Fassung des Tuer-Films. WebM traegt den Alphakanal — aber WebKit
+ * (Safari, die iOS-App) spielt es zwar ab, wirft den Alphakanal dabei weg, und
+ * `mix-blend-mode` auf einem <video> mischt es dort auch nicht mit dem Bild
+ * darunter: Im Simulator stand die Tuer am 30.11.2026 beide Male auf Schwarz.
+ * Darum laeuft der Film ZUERST (Tuer auf, Lichtblitz) und das Spielbild
+ * taucht erst danach aus dem Licht auf — so ist Schwarz nie zu sehen. In
+ * WebKit das MP4, weil es dort sicher spielt.
+ */
+function filmFassung(): 'webm' | 'mp4' {
+  try {
+    const ua = navigator.userAgent;
+    const webkit = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Android|Edg\//.test(ua);
+    if (webkit) return 'mp4';
+    return document.createElement('video').canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4';
+  } catch {
+    return 'mp4';
+  }
+}
 
 const spielName = (id: string): string => KALENDER_SOLO[id]?.name ?? t(`game.${id}`);
 const bildFuer = (id: string): string => KALENDER_BILDER.enthuellung[id] ?? KALENDER_SOLO[id]?.bild ?? bannerFuer(id);
@@ -146,26 +178,41 @@ function HeuteTuer({
 }): React.JSX.Element {
   const [offen, setOffen] = useState(() => kalenderGesehen() >= tuer.tag);
   const [geradeAuf, setGeradeAuf] = useState(false);
+  // Laeuft gerade Robins Tuer-Film (A1)? Dann ersetzt er das Aufschwingen der gezeichneten Tuer.
+  const [film, setFilm] = useState<'webm' | 'mp4' | null>(null);
   const oeffne = () => {
     if (offen) return;
     setOffen(true);
     setGeradeAuf(true);
+    if (KALENDER_BILDER.oeffnen) {
+      setFilm(filmFassung());
+      // Sicherung: Startet der Film nicht (Stromsparmodus, kein Autoplay), kommt das Bild trotzdem.
+      window.setTimeout(() => setFilm(null), 2500);
+    }
     merkeKalenderGesehen(tuer.tag);
     onAuf();
   };
   return (
-    <section className={`ak-heute${offen ? ' ak-heute-offen' : ''}${geradeAuf ? ' ak-heute-auf' : ''}`}>
+    <section
+      className={`ak-heute${offen ? ' ak-heute-offen' : ''}${geradeAuf ? ' ak-heute-auf' : ''}${KALENDER_BILDER.oeffnen ? ' ak-heute-film' : ''}${film ? ' ak-film-laeuft' : ''}`}
+    >
       <div className="ak-schild">
         <span aria-hidden>🎁</span> Türchen {tuer.tag}
       </div>
       <div className="ak-buehne">
         <div className="ak-inhalt">
           <Bild spiel={tuer.spiel} />
-          {geradeAuf && KALENDER_BILDER.oeffnen && (
-            <video className="ak-oeffnen-film" autoPlay muted playsInline aria-hidden>
-              <source src={KALENDER_BILDER.oeffnen.webm} type="video/webm" />
-              <source src={KALENDER_BILDER.oeffnen.mp4} type="video/mp4" />
-            </video>
+          {film && KALENDER_BILDER.oeffnen && (
+            <video
+              className="ak-oeffnen-film"
+              src={film === 'webm' ? KALENDER_BILDER.oeffnen.webm : KALENDER_BILDER.oeffnen.mp4}
+              autoPlay
+              muted
+              playsInline
+              aria-hidden
+              onEnded={() => setFilm(null)}
+              onError={() => setFilm(null)}
+            />
           )}
           <div className="ak-funken" aria-hidden>
             {Array.from({ length: 14 }, (_, i) => (
@@ -176,6 +223,7 @@ function HeuteTuer({
         <button
           type="button"
           className="ak-grosstuer"
+          style={KALENDER_BILDER.oeffnen ? { backgroundImage: `url(${KALENDER_BILDER.oeffnen.start})` } : undefined}
           onClick={oeffne}
           aria-label={offen ? undefined : `Türchen ${tuer.tag} öffnen`}
           tabIndex={offen ? -1 : 0}

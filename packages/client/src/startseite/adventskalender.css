@@ -683,10 +683,47 @@
 .ak-oeffnen-film {
   position: absolute;
   inset: 0;
+  z-index: 2;
   width: 100%;
   height: 100%;
   object-fit: cover;
   pointer-events: none;
+}
+/* Mit Robins Tuer (A1): die gemalte Tuer statt Holzverlauf; beim Oeffnen
+   uebernimmt der Film, die Tuer schwingt nicht, sondern verschwindet. */
+.ak-heute-film .ak-grosstuer {
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  box-shadow: none;
+}
+.ak-heute-film .ak-grosstuer-knauf {
+  display: none;
+}
+.ak-heute-film.ak-heute-offen .ak-grosstuer {
+  transform: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+/* Erst der Film, dann das Bild: waehrend er laeuft, wartet das Spielbild;
+   ist er fertig, faellt die Klasse weg und das Auftauchen beginnt. */
+.ak-film-laeuft .ak-inhalt .ak-bild {
+  opacity: 0;
+  animation: none !important;
+}
+.ak-heute-film.ak-heute-auf .ak-inhalt .ak-bild {
+  animation-delay: 0s;
+}
+/* Auf Robins Tuer steht unten ein Ornament: der Hinweis als Schildchen darueber. */
+.ak-heute-film .ak-tippen {
+  left: 50%;
+  right: auto;
+  bottom: 18%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: rgba(20, 10, 4, 0.7);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

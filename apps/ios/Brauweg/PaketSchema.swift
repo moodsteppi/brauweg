@@ -173,6 +173,10 @@ final class PaketSchema: NSObject, WKURLSchemeHandler {
         case "ico": return "image/x-icon"
         case "mp3": return "audio/mpeg"
         case "wav": return "audio/wav"
+        // Die Filme des Adventskalenders (public/kalender/) — ausdruecklich,
+        // damit sie nicht an UTType haengen.
+        case "mp4": return "video/mp4"
+        case "webm": return "video/webm"
         case "ogg": return "audio/ogg"
         case "woff2": return "font/woff2"
         case "woff": return "font/woff"
