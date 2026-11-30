@@ -43,6 +43,7 @@ import {
 
 import { type Card, cardKey, cardValue, createDeck } from './cards.js';
 import { type CardOrder, servingSuit } from './order.js';
+import { resolveTrick } from './trick.js';
 import type { PlayerView } from './round.js';
 import type { PartyAction } from './party.js';
 import { type AbsageLevel, type Announcements, mindestAugen } from './scoring.js';
@@ -81,6 +82,13 @@ export const SUCH_PARAMETER = {
    * Rechnung bleibt eingebaut; wer sie einschaltet, misst vorher neu.
    */
   sonderGewicht: 0,
+  /**
+   * Schmier-Schluss: Wie plausibel ist ein gezogener Tisch, auf dem ein
+   * Mitspieler zehn oder mehr Augen auf einen Stich gelegt hat, den ein
+   * GEGNER von ihm hielt? Am Tisch schmiert man dem Partner — ein solcher
+   * Tisch zaehlt nur mit diesem Gewicht. 1 schaltet den Schluss ab.
+   */
+  schmierGewicht: 1,
 };
 
 const FARBE: Record<string, number> = { C: 0, S: 1, H: 2, D: 3 };
@@ -214,6 +222,12 @@ interface Lage {
   }[];
   readonly anspieler: number;
   readonly stich: readonly number[];
+  /**
+   * Beobachtetes Schmieren: Spieler `geber` legte zehn oder mehr Augen auf
+   * einen Stich, den in dem Moment `halter` hielt (und den er damit nicht
+   * selbst an sich zog).
+   */
+  readonly schmiere: readonly { geber: number; halter: number }[];
 }
 
 function lageAus(view: PlayerView): Lage | null {
@@ -320,6 +334,21 @@ function lageAus(view: PlayerView): Lage | null {
   }
 
   const anspieler = view.currentTrick.length > 0 ? idx(view.currentTrick[0]!.seat) : ich;
+
+  // Schmier-Hinweise aus allen Stichen (auch dem laufenden).
+  const schmiere: { geber: number; halter: number }[] = [];
+  const opts = { secondDulleBeatsFirst: view.secondDulleBeatsFirst };
+  for (const played of stichListe) {
+    for (let i = 1; i < played.length; i++) {
+      const p = played[i]!;
+      if (p.seat === view.seat || cardValue(p.card) < 10) continue;
+      const vorher = resolveTrick(played.slice(0, i), view.order, opts);
+      const nachher = resolveTrick(played.slice(0, i + 1), view.order, opts);
+      if (nachher.winnerSeat === p.seat) continue; // gestochen, nicht geschmiert
+      schmiere.push({ geber: idx(p.seat), halter: idx(vorher.winnerSeat) });
+    }
+  }
+
   return {
     tisch,
     sitze,
@@ -340,6 +369,7 @@ function lageAus(view: PlayerView): Lage | null {
     })),
     anspieler,
     stich: view.currentTrick.map((p) => p.card.id),
+    schmiere,
   };
 }
 
@@ -396,6 +426,7 @@ export function suchEntscheidung(
   );
   const tiefe = rest <= SUCH_PARAMETER.exaktAb ? 99 : SUCH_PARAMETER.tiefe;
   const meineAugenProWelt: Float64Array[] = [];
+  const gewichteProWelt: number[] = [];
   const haende: number[][] = sitze.map(() => []);
   const team: number[] = [0, 0, 0, 0];
   const reListe: boolean[] = [false, false, false, false];
@@ -431,7 +462,7 @@ export function suchEntscheidung(
   tisch.loeser.stichExtra = sonder;
   const sonderTeam = new Int8Array(4);
 
-  const stichprobe = (rng: () => number): Float64Array | null => {
+  const stichprobe = (rng: () => number): { werte: Float64Array; gewicht: number } | null => {
     const z = verteileKarten(aufgabe, rng) ?? verteileKarten(locker, rng);
     if (!z) return null;
     for (let i = 0; i < 4; i++) haende[i]!.length = 0;
@@ -474,7 +505,15 @@ export function suchEntscheidung(
         (SUCH_PARAMETER.augenGewicht * (meine - 120) * (ichSolist ? 3 : 1)) / 30;
     }
     meineAugenProWelt.push(augen);
-    return nutzen;
+    // Plausibilitaet dieses Tisches: Jedes Schmieren auf einen Gegner macht
+    // ihn unwahrscheinlicher (siehe `schmierGewicht`).
+    let gewicht = 1;
+    const alpha = SUCH_PARAMETER.schmierGewicht;
+    if (alpha < 1) {
+      for (const h of lage.schmiere) if (team[h.geber] !== team[h.halter]) gewicht *= alpha;
+    }
+    gewichteProWelt.push(gewicht);
+    return { werte: nutzen, gewicht };
   };
 
   const keim = keimAus(
@@ -490,7 +529,7 @@ export function suchEntscheidung(
 
   let ansage: AbsageLevel | null = null;
   if (ansageStufe !== null && meineAugenProWelt.length > 0) {
-    ansage = lohntAnsage(meineAugenProWelt, erg.besterIndex, ansageStufe, ann, ichRe, solo)
+    ansage = lohntAnsage(meineAugenProWelt, gewichteProWelt, erg.besterIndex, ansageStufe, ann, ichRe, solo)
       ? ansageStufe
       : null;
   }
@@ -515,6 +554,7 @@ function naechsteAnsage(view: PlayerView): AbsageLevel | null {
  */
 function lohntAnsage(
   augenProWelt: readonly Float64Array[],
+  gewichte: readonly number[],
   zug: number,
   stufe: AbsageLevel,
   ann: Announcements,
@@ -531,15 +571,18 @@ function lohntAnsage(
   let ohneSumme = 0;
   let mitSumme = 0;
   let erreicht = 0;
-  for (const w of augenProWelt) {
+  let n = 0;
+  augenProWelt.forEach((w, i) => {
+    const g = gewichte[i] ?? 1;
     const meine = w[zug]!;
     const reAugen = ichRe ? meine : 240 - meine;
     const solist = solo && ichRe;
-    ohneSumme += sitzWert(reAugen, ann, ichRe, solist);
-    mitSumme += sitzWert(reAugen, mit, ichRe, solist);
-    if (meine >= ziel) erreicht++;
-  }
-  const n = augenProWelt.length;
+    ohneSumme += g * sitzWert(reAugen, ann, ichRe, solist);
+    mitSumme += g * sitzWert(reAugen, mit, ichRe, solist);
+    if (meine >= ziel) erreicht += g;
+    n += g;
+  });
+  if (n <= 0) return false;
   const quote = erreicht / n;
   const noetig = stufe === 0 ? SUCH_PARAMETER.ansageQuote : SUCH_PARAMETER.absageQuote;
   return quote >= noetig && (mitSumme - ohneSumme) / n >= SUCH_PARAMETER.ansageVorsprung;
