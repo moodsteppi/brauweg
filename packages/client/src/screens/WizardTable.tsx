@@ -29,10 +29,15 @@ import {
   Wartebereich,
   istSeitlich,
   slotFor,
+  type Slot,
 } from '../tisch';
 import { useTischklang } from '../tisch/klangtisch';
 import { DealCeremony, prefersReducedMotion } from '../DealCeremony';
 import { useTable, type TableConnection } from '../useTable';
+import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import type { Figur } from '../startseite/lobby';
 
 const ZOOM_MIN = 0.7;
 const ZOOM_MAX = 1.45;
@@ -345,6 +350,33 @@ export function ZaubererTisch({
     fehler: error,
   });
 
+  /* Neuer Kartentisch (kartentisch/Kartentisch.tsx). Vor den fruehen Returns:
+     Hook-Regel. */
+  const [ktNeu] = useState(kartentischNeu);
+  const ktSitze = view?.view.round?.seats ?? (party?.seats ?? []).map((x) => x.seat);
+  const ktSignale = new Map<number, SitzSignal>();
+  {
+    const r = view?.view.round;
+    for (const seat of ktSitze) {
+      ktSignale.set(seat, {
+        // Daumen hoch, sobald die Ansage dieses Sitzes offen liegt.
+        ansagen: r?.bids[seat] !== null && r?.bids[seat] !== undefined ? 1 : 0,
+        stiche: r?.tricks[seat] ?? 0,
+        zuruf: emotes[seat] ?? null,
+        // Wer seine Ansage genau getroffen hat, jubelt, solange die Abrechnung liegt.
+        sieger: !!abrechnung && (abrechnung.scores[seat] ?? 0) > 0,
+      });
+    }
+  }
+  const ktHaltungen = useSitzHaltungen(ktSignale);
+  const ktFiguren = figurenAmTisch(
+    ktSitze.map((seat) => {
+      const x = party?.seats.find((y) => y.seat === seat);
+      // Bot heisst: kein Konto (eine kurze Bot-Uebernahme aendert die Figur nicht).
+      return { seat, isBot: !x?.accountId, skin: x?.skin };
+    }),
+  );
+
   if (!view && table && table.status === 'waiting') {
     return (
       <Wartebereich
@@ -393,6 +425,7 @@ export function ZaubererTisch({
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
+        kt={ktNeu ? { spiel: 'zauberer', figuren: ktFiguren } : undefined}
       />
     );
   }
@@ -434,8 +467,8 @@ export function ZaubererTisch({
   const meinEmote = view.seat !== null ? emotes[view.seat] : undefined;
 
   return (
-    <div className="doko wiz" style={{ '--zoom': zoom } as React.CSSProperties}>
-      <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
+    <div className={`doko wiz${ktNeu ? ' kt kt--zauberer' : ''}`} style={{ '--zoom': zoom } as React.CSSProperties}>
+      {ktNeu ? <KtRaum spiel="zauberer" /> : <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />}
 
       <header className="doko-top">
         <button className="doko-icon" onClick={onLeave} aria-label={t('zauberer.verlassen')}>
@@ -510,9 +543,30 @@ export function ZaubererTisch({
       </header>
 
       <div className={`doko-felt seats-${seatCount}`}>
+        {ktNeu && <KtTisch spiel="zauberer" szene={szene} />}
+        {ktNeu &&
+          gegner.map((seat) => {
+            const h = haltungVon(ktHaltungen, seat);
+            return (
+              <KtFigur
+                key={`fig-${seat}`}
+                slot={slotFor(seat, base, seatCount)}
+                figur={ktFiguren.get(seat) ?? 'basis'}
+                haltung={h.haltung}
+                anlass={h.anlass}
+                zustand={{
+                  aktiv: view.currentActor === seat,
+                  partei: null,
+                  weg: view.leftSeats.includes(seat),
+                  sieger: ktSignale.get(seat)?.sieger ?? false,
+                }}
+              />
+            );
+          })}
         {gegner.map((seat) => (
           <GegnerSitz
             key={seat}
+            neu={ktNeu}
             slot={slotFor(seat, base, seatCount)}
             name={nameOf(seat)}
             accountId={seatInfo(seat)?.accountId ?? null}
@@ -589,14 +643,21 @@ export function ZaubererTisch({
       <div className="doko-me">
         <span className="doko-me-avatar">
           {meinEmote && <EmoteBlase emote={meinEmote} />}
-          <Avatar
-            name={view.seat === null ? t('zauberer.du') : nameOf(view.seat)}
-            seatIndex={view.seat ?? 0}
-            active={view.currentActor === view.seat}
-            deadline={view.currentActor === view.seat ? view.turnDeadline : null}
-            avatarUrl={view.seat === null ? null : (seatInfo(view.seat)?.avatarUrl ?? null)}
-            you
-          />
+          {ktNeu ? (
+            <KtEigenesBild
+              figur={view.seat === null ? 'basis' : (ktFiguren.get(view.seat) ?? 'basis')}
+              aktiv={view.currentActor === view.seat}
+            />
+          ) : (
+            <Avatar
+              name={view.seat === null ? t('zauberer.du') : nameOf(view.seat)}
+              seatIndex={view.seat ?? 0}
+              active={view.currentActor === view.seat}
+              deadline={view.currentActor === view.seat ? view.turnDeadline : null}
+              avatarUrl={view.seat === null ? null : (seatInfo(view.seat)?.avatarUrl ?? null)}
+              you
+            />
+          )}
         </span>
         <div className="doko-me-info">
           <strong>{view.seat === null ? t('zauberer.zuschauer') : nameOf(view.seat)}</strong>
@@ -676,6 +737,7 @@ export function ZaubererTisch({
           runde={abrechnung}
           seats={seats}
           nameOf={nameOf}
+          figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
           onClose={() => setAbrechnung(null)}
         />
       )}
@@ -912,6 +974,7 @@ function BlindKarte({
 }
 
 function GegnerSitz({
+  neu = false,
   slot,
   name,
   accountId,
@@ -933,6 +996,8 @@ function GegnerSitz({
   avatarUrl,
   deck,
 }: {
+  /** Neuer Kartentisch: Pinguin hinter der Kante (KtFigur), hier Schild, Faecher, Ansage. */
+  neu?: boolean;
   slot: string;
   name: string;
   accountId: string | null;
@@ -957,6 +1022,65 @@ function GegnerSitz({
   emote: string | null;
 }): React.JSX.Element {
   const vertical = istSeitlich(slot as never);
+
+  if (neu) {
+    return (
+      <KtPlatz
+        slot={slot as Slot}
+        aktiv={active}
+        weg={hasLeft}
+        name={
+          accountId && !isBot ? (
+            <button className="spielername" onClick={() => onShowProfile(accountId)}>
+              {name}
+            </button>
+          ) : (
+            <span>{isBot ? `Bot ${seatIndex + 1}` : name}</span>
+          )
+        }
+        punkte={score}
+        band={
+          /* Ansage und Stiche gehoeren ans Schild: Ohne diese Zahlen laesst
+             sich keine Karte beurteilen. Gruen, sobald sie aufgehen. */
+          <span
+            className={`wiz-gebot kt-ansage${gebot !== null && stiche === gebot ? ' is-genau' : ''}`}
+            title={`${t('zauberer.spalte.gebot')} / ${t('zauberer.spalte.stiche')}`}
+            aria-label={`${t('zauberer.spalte.gebot')} ${gebot ?? '–'}, ${t('zauberer.spalte.stiche')} ${stiche}`}
+          >
+            {gebot === null ? '–' : gebot}
+            <i>/</i>
+            {stiche}
+            {gebot !== null && stiche === gebot && <b className="kt-ansage-haken" aria-hidden="true">✓</b>}
+          </span>
+        }
+        uhr={active && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        marken={
+          geber || leader || hasLeft || (botTakeover && !isBot) ? (
+            <>
+              {geber && <em className="doko-tag">{t('zauberer.geber')}</em>}
+              {leader && <em className="doko-tag doko-tag--lead">{t('zauberer.aufspiel')}</em>}
+              {hasLeft && <em className="doko-tag">{t('zauberer.ausgestiegen')}</em>}
+              {!hasLeft && botTakeover && !isBot && <em className="doko-tag">{t('zauberer.botUebernimmt')}</em>}
+            </>
+          ) : null
+        }
+        zuruf={emote ? <EmoteBlase emote={emote} /> : null}
+        count={count}
+        deck={deck}
+        vorne={
+          offeneKarten ? (
+            <div className="doko-backs wiz-offen kt-wiz-offen">
+              {offeneKarten.map((card) => (
+                <div className="pc pc--back" key={card.id}>
+                  <CardFront card={card} deck={deck} />
+                </div>
+              ))}
+            </div>
+          ) : undefined
+        }
+      />
+    );
+  }
 
   return (
     <div className={`doko-opp at-${slot}${active ? ' is-active' : ''}`}>
@@ -1167,11 +1291,14 @@ export function Rundenblatt({
   runde,
   seats,
   nameOf,
+  figurOf,
   onClose,
 }: {
   runde: WizardRoundSummary;
   seats: number[];
   nameOf: (seat: number) => string;
+  /** Neuer Kartentisch: Skin-Porträt vor dem Namen. */
+  figurOf?: (seat: number) => Figur | undefined;
   onClose: () => void;
 }): React.JSX.Element {
   useEffect(() => {
@@ -1206,7 +1333,16 @@ export function Rundenblatt({
               const punkte = runde.scores[seat] ?? 0;
               return (
                 <tr key={seat} className={punkte > 0 ? 'is-treffer' : undefined}>
-                  <td>{nameOf(seat)}</td>
+                  <td>
+                    {figurOf?.(seat) ? (
+                      <span className="wiz-name">
+                        <KtEigenesBild figur={figurOf(seat)!} aktiv={false} klein />
+                        {nameOf(seat)}
+                      </span>
+                    ) : (
+                      nameOf(seat)
+                    )}
+                  </td>
                   <td>{runde.bids[seat] ?? '-'}</td>
                   <td>{runde.tricks[seat] ?? 0}</td>
                   <td className={punkte < 0 ? 'is-minus' : undefined}>
