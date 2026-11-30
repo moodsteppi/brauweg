@@ -1,0 +1,166 @@
+/* Pinguin-Kegeln — eigene Klassen mit kg-, damit keine Hub-Regel hineingreift. */
+.kg {
+  position: fixed; inset: 0; z-index: 30; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #2a1645 0%, #120a1f 55%, #07040c 100%);
+  color: #f6f1ff; font-family: 'Nunito Variable', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent; user-select: none; touch-action: none;
+}
+.kg button { font: inherit; cursor: pointer; }
+.kg-halle { position: absolute; inset: 0; }
+.kg-leinwand { position: absolute !important; inset: 0; }
+.kg-laden, .kg-panne {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+  font-weight: 800; letter-spacing: .02em; color: #ffe9b0; background: #0d0716; text-align: center; padding: 24px;
+}
+.kg-laden-kegel { width: 38px; height: 90px; border-radius: 50% 50% 40% 40% / 30% 30% 70% 70%;
+  background: linear-gradient(#fff 0 30%, #e8343f 30% 36%, #fff 36% 40%, #e8343f 40% 46%, #fff 46%); animation: kg-wackeln .7s ease-in-out infinite alternate; }
+@keyframes kg-wackeln { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+
+/* Kopf */
+.kg-kopf { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
+.kg-kopf > * { pointer-events: auto; }
+.kg-zurueck { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid #ffffff2e;
+  background: #140b22b8; backdrop-filter: blur(8px); color: #fff; }
+.kg-zurueck svg { width: 22px; height: 22px; }
+.kg-stand { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 5px; border-radius: 14px;
+  border: 1px solid #ffffff2e; background: #140b22b8; backdrop-filter: blur(8px); color: #fff; }
+.kg-stand span { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; white-space: nowrap; font-size: 13px; font-weight: 700; opacity: .78; }
+.kg-stand span.ist-dran { opacity: 1; background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffe27a88; }
+.kg-stand i, .kg-wer i, .kg-zettel-name i, .kg-ergebnis i, .kg-spielerliste i, .kg-weiterreichen > i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; display: inline-block; }
+.kg-stand b { color: #ffe27a; font-size: 15px; }
+.kg-wer { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: #140b22c4; backdrop-filter: blur(8px);
+  border: 1px solid #ffffff26; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.kg-wer b { font-weight: 700; color: #c9bdf0; font-size: 12px; }
+
+/* Ansage */
+.kg-ansage { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; font-size: clamp(40px, 13vw, 96px);
+  font-weight: 900; letter-spacing: .02em; color: #fff; text-shadow: 0 4px 0 #0008, 0 0 30px #ff4fb3; animation: kg-ansage 1.7s ease-out both; }
+.kg-ansage.ist-strike { color: #ffe27a; text-shadow: 0 5px 0 #6a3500, 0 0 40px #ffb12f, 0 0 80px #ff4fb3; animation-duration: 2.3s; }
+.kg-ansage.ist-spare { color: #7ff7ec; text-shadow: 0 5px 0 #063b44, 0 0 40px #41f3e6; }
+.kg-ansage.ist-zahl { font-size: clamp(30px, 9vw, 64px); }
+.kg-ansage.ist-pech { font-size: clamp(28px, 8vw, 56px); color: #c9bdf0; text-shadow: 0 3px 0 #0008; }
+@keyframes kg-ansage { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 14% { transform: scale(1.12) rotate(2deg); opacity: 1; } 24% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-30px) scale(1.04); opacity: 0; } }
+.kg-vorspulen { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; background: #0d0716b8; font-size: 12px; font-weight: 700; color: #e6dcff; pointer-events: none; white-space: nowrap; }
+
+/* Zielen */
+.kg-zielen { position: absolute; left: 0; right: 0; bottom: 0; top: 42%; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
+.kg-zielen.ist-aus { display: none; }
+.kg-wurfflaeche { position: relative; flex: 1; pointer-events: auto; touch-action: none; }
+/* Am Rand der Wurffläche, nicht über der Ziellinie in der Mitte (codex-Befund). */
+.kg-hinweis { position: absolute; left: 12px; right: 40px; bottom: 6px; text-align: left !important; font-size: 13px; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 2px 6px #000c; animation: kg-puls 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes kg-puls { 50% { opacity: .55; transform: translateY(6px); } }
+.kg-zugpfeil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.kg-zugpfeil line { stroke: #ffe27a; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 10; filter: drop-shadow(0 0 6px #ffb12f); }
+.kg-zugpfeil circle { fill: #ffe27a; filter: drop-shadow(0 0 8px #ffb12f); }
+.kg-kraft { position: absolute; right: 12px; top: 8px; bottom: 12px; width: 18px; border-radius: 10px; background: #0007; border: 1px solid #ffffff33; overflow: hidden; }
+.kg-kraft i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #2fd08a, #ffe27a 60%, #ff4f7b); transition: height .06s; }
+.kg-kraft b { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 9px; color: #000; font-weight: 900; }
+.kg-regler { pointer-events: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(0deg, #0d0716f2, #0d0716b0 70%, transparent); }
+.kg-regler label { display: grid; gap: 4px; font-size: 12px; font-weight: 800; color: #e6dcff; position: relative; }
+.kg-regler small { font-weight: 600; color: #b3a6d6; margin-left: 4px; }
+.kg-regler input[type=range] { width: 100%; accent-color: #ffb12f; height: 28px; }
+.kg-drall em { position: absolute; left: 0; right: 0; bottom: -2px; display: flex; justify-content: space-between; font-style: normal; color: #ffb12f; font-size: 14px; pointer-events: none; }
+.kg-zielen.ist-controller { position: relative; top: auto; height: 100%; }
+.kg-zielen.ist-controller .kg-wurfflaeche { border-radius: 22px; margin: 0 12px; background: radial-gradient(60% 50% at 50% 30%, #ffffff12, transparent), repeating-linear-gradient(90deg, #ffffff08 0 2px, transparent 2px 24px); border: 1px dashed #ffffff33; }
+
+/* Zettel */
+.kg-zettel-blatt { position: absolute; inset: 0; background: #07040cb3; display: grid; align-content: start; padding: calc(max(10px, env(safe-area-inset-top)) + 60px) 8px 20px; overflow: auto; }
+.kg-zettel { display: grid; gap: 2px; min-width: max-content; background: #f7f1e6; color: #24172f; border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px #0009; font-size: 12px; overflow-x: auto; max-width: 100%; }
+.kg-zettel-kopf, .kg-zettel-zeile { display: grid; grid-template-columns: 92px repeat(var(--dg, 10), minmax(32px, 1fr)) 40px; gap: 2px; align-items: stretch; }
+.kg-zettel-kopf span { text-align: center; font-weight: 800; color: #7b6a8c; font-size: 10px; }
+.kg-zettel-zeile.ist-dran { background: #ffe27a55; border-radius: 6px; }
+.kg-zettel-name { display: flex; align-items: center; gap: 5px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kg-durchgang { border: 1px solid #cdbfa8; border-radius: 4px; display: grid; grid-template-rows: 16px 18px; background: #fff; }
+.kg-durchgang.ist-laufend { border-color: #ff9f1a; box-shadow: 0 0 0 1px #ff9f1a; }
+.kg-wuerfe { display: flex; justify-content: flex-end; }
+.kg-wuerfe b { width: 14px; text-align: center; border-left: 1px solid #e3d8c6; border-bottom: 1px solid #e3d8c6; font-weight: 900; font-size: 11px; }
+.kg-wuerfe b[data-z='X'] { color: #d81f4a; } .kg-wuerfe b[data-z='/'] { color: #087f8c; }
+.kg-summe { text-align: center; font-weight: 800; }
+.kg-gesamt { display: grid; place-items: center; font-weight: 900; font-size: 15px; }
+.kg-zettel.ist-kompakt { font-size: 11px; }
+
+/* Dialoge */
+.kg-weiterreichen, .kg-ergebnis { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px;
+  background: #0d0716e6; backdrop-filter: blur(6px); text-align: center; }
+.kg-weiterreichen h2 { margin: 0; font-size: 40px; }
+.kg-weiterreichen > i { width: 24px; height: 24px; }
+.kg-ergebnis { overflow: auto; align-content: start; padding-top: calc(env(safe-area-inset-top) + 40px); }
+.kg-ergebnis small { letter-spacing: .2em; color: #c9bdf0; font-weight: 800; }
+.kg-ergebnis h2 { margin: 0; font-size: 34px; color: #ffe27a; text-shadow: 0 0 24px #ffb12f88; }
+.kg-ergebnis ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 260px; }
+.kg-ergebnis li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; background: #ffffff12; font-weight: 800; }
+.kg-ergebnis li strong { margin-left: auto; color: #ffe27a; font-size: 20px; }
+.kg-rekord { color: #7ff7ec; font-weight: 900; margin: 0; animation: kg-puls 1.2s infinite; }
+.kg-zeile { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.kg-gold, .kg-zweit { border: none; border-radius: 16px; padding: 14px 22px; font-weight: 900; font-size: 17px; }
+.kg-gold { background: linear-gradient(180deg, #ffe58a, #ffb12f 60%, #e08a00); color: #3a1d00; box-shadow: 0 4px 0 #9a5a00, 0 8px 22px #ffb12f55; }
+.kg-gold:disabled { filter: grayscale(.8) brightness(.7); }
+.kg-zweit { background: #ffffff1a; color: #fff; border: 1px solid #ffffff33; }
+
+/* Menü */
+/* Flex statt Grid: Eine Grid-Zeile mit aspect-ratio-Kind wurde zu niedrig, das Titelbild lag über den Knöpfen. */
+.kg-menue { overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+.kg-menue-kopf { display: flex; align-items: center; gap: 12px; }
+.kg-menue-kopf small { letter-spacing: .18em; font-weight: 800; color: #c9bdf0; font-size: 11px; }
+.kg-menue-kopf h1 { margin: 0; font-size: 28px; line-height: 1.05; background: linear-gradient(90deg, #ffe27a, #ff8fc8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kg-menue > * { flex: none; }
+.kg-held { position: relative; border-radius: 20px; overflow: hidden; aspect-ratio: 3 / 2; box-shadow: 0 12px 30px #0009; }
+.kg-held img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kg-held span { position: absolute; left: 12px; bottom: 10px; padding: 5px 10px; border-radius: 999px; background: #0d0716cc; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.kg-karte { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: #ffffff0f; border: 1px solid #ffffff1f; }
+.kg-karte h2 { margin: 0; font-size: 18px; }
+.kg-karte small { color: #b3a6d6; }
+.kg-menue .kg-gold, .kg-menue .kg-zweit { width: 100%; }
+.kg-spielerliste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kg-spielerliste li { display: flex; align-items: center; gap: 8px; }
+.kg-spielerliste input, .kg-spielerliste select, .kg-code input { min-width: 0; flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #ffffff33; background: #0d0716; color: #fff; font: inherit; }
+.kg-spielerliste select { flex: 0 0 132px; }
+.kg-weg { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #ffffff33; background: transparent; color: #fff; }
+.kg-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kg-wahl button { display: grid; gap: 2px; padding: 12px; border-radius: 14px; border: 1px solid #ffffff33; background: #0d0716; color: #fff; }
+.kg-wahl button[aria-pressed='true'] { border-color: #ffb12f; background: #ffb12f22; box-shadow: 0 0 0 1px #ffb12f; }
+.kg-code { display: flex; gap: 8px; }
+.kg-fehler { color: #ff9fb3; font-weight: 700; }
+.kg-warteplatz { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ffffff14; }
+.kg-warteplatz span { width: 10px; height: 10px; border-radius: 50%; background: #ffffff33; }
+.kg-warteplatz span.ist-da { background: #2fd08a; }
+.kg-warteplatz button { margin-left: auto; padding: 6px 10px; border-radius: 10px; border: 1px solid #ffffff33; background: transparent; color: #fff; }
+
+/* Quer: Bedienung rechts, Halle bleibt sichtbar */
+@media (orientation: landscape) and (max-height: 560px) {
+  .kg-zielen { top: 30%; left: auto; width: min(380px, 46vw); }
+  .kg-regler { grid-template-columns: 1fr; gap: 4px; }
+  .kg-ansage { top: 28%; }
+}
+.kg.ist-fernseher .kg-wer { font-size: 22px; padding: 10px 22px; }
+.kg.ist-fernseher .kg-stand span { font-size: 18px; }
+.kg.ist-fernseher .kg-stand b { font-size: 22px; }
+
+/* BroRemote: Handy als Controller */
+.kg-controller { display: grid; gap: 10px; color: #f6f1ff; font-family: 'Nunito Variable', system-ui, sans-serif; user-select: none; }
+.kg-controller-kopf { display: grid; gap: 2px; padding: 10px 14px; border-radius: 16px; background: #ffffff10; border: 1px solid #ffffff22; text-align: center; }
+.kg-controller-kopf strong { font-size: 20px; }
+.kg-controller-kopf span { font-size: 12px; color: #c9bdf0; }
+.kg-controller-kopf.ist-dran { background: linear-gradient(180deg, #ffb12f33, #ffb12f12); border-color: #ffb12f; animation: kg-puls 1.4s ease-in-out infinite; }
+.kg-controller-mitte { display: grid; grid-template-columns: 74px 1fr; gap: 8px; min-height: 380px; }
+.kg-minibahn { width: 74px; height: 100%; max-height: 420px; }
+.kg-controller-geste { position: relative; display: flex; flex-direction: column; min-height: 380px; }
+.kg-controller-geste .kg-zielen { position: relative; inset: auto; flex: 1; display: flex; }
+.kg-controller-geste .kg-zielen.ist-aus { display: none; }
+.kg-controller-geste .kg-regler { background: none; padding: 10px 4px 0; grid-template-columns: 1fr; }
+.kg-controller-warten { margin: auto; text-align: center; color: #c9bdf0; font-weight: 700; padding: 20px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .kg-controller-mitte { min-height: 240px; }
+  .kg-controller-geste { min-height: 240px; }
+  .kg-controller-geste .kg-zielen { width: auto; top: auto; left: auto; }
+}
+.kg-menue .kg-code .kg-zweit { width: auto; flex: none; padding: 10px 16px; }
+/* Zettel in Dialogen: eigener waagerechter Scrollbereich (zehn Durchgänge sind breiter als ein Handy). */
+.kg-zettel-scroll { max-width: min(100%, 92vw); overflow-x: auto; touch-action: pan-x; }
+.kg-zettel-blatt .kg-zettel-scroll { max-width: 100%; }
+.kg-wer { max-width: 92vw; }
+.kg-wer span { overflow: hidden; text-overflow: ellipsis; }
+.kg-wahl[aria-label="Spielerzahl"] { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
+.kg-wahl[aria-label="Spielerzahl"] button { padding: 10px 0; }

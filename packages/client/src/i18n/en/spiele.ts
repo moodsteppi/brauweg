@@ -34,6 +34,11 @@ export default {
   // Auftraggeber (04.11.2026) und loest die Vorschau „Drecksau“ ab.
   'game.wuerfelglanz': 'Würfelglanz',
   'game.brobluff': 'Bro Bluff',
+  'game.kegeln': 'Penguin Bowling',
+  'spielart.kegeln.kurz.name': 'Short',
+  'spielart.kegeln.kurz.text': 'Five frames, just right for a quick round.',
+  'spielart.kegeln.klassisch.name': 'Classic',
+  'spielart.kegeln.klassisch.text': 'Ten frames like on a real lane, with bonus rolls in the last one.',
   'game.dreckbro': 'DreckBro',
   'modus.mehrkampf': 'BroweG-Bock',
   'modus.prosubway': 'Pro-Subway',

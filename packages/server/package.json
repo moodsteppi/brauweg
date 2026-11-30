@@ -45,7 +45,8 @@
     "zod": "^4.4.3",
     "@brauweg/building-kern": "*",
     "@brauweg/game-wuerfelglanz": "*",
-    "@brauweg/game-brobluff": "*"
+    "@brauweg/game-brobluff": "*",
+    "@brauweg/game-kegeln": "*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",

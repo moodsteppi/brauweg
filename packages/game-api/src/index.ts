@@ -121,6 +121,13 @@ export type GameId =
    * Bis zum 04.11.2026 stand hier die Vorschau `drecksau` ohne Modul.
    */
   | 'brobluff'
+  /**
+   * Pinguin-Kegeln (seit dem 30.11.2026): Bowling reihum, die Physik ist
+   * Rapier als WebAssembly und rechnet auf jedem Geraet bitgleich. Anders als
+   * Golf rechnet deshalb auch der SERVER jeden Wurf nach (docs/KEGELN.md);
+   * `legalActions` ist leer, weil ein Wurf vier freie Zahlen ist.
+   */
+  | 'kegeln'
   | 'dreckbro'
   /**
    * Cabo/Cambio: Ablegespiel mit vier verdeckten Karten, Werte minimieren.

@@ -23,6 +23,7 @@ import { brocooked } from '@brauweg/game-brocooked';
 import { cambio } from '@brauweg/game-cambio';
 import { doppelkopf } from '@brauweg/game-doppelkopf';
 import { brobluff } from '@brauweg/game-brobluff';
+import { kegeln } from '@brauweg/game-kegeln';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
 import { eiland } from '@brauweg/game-eiland';
@@ -53,6 +54,7 @@ const MODULES: readonly AnyGameModule[] = [
   brocooked as unknown as AnyGameModule,
   brochess as unknown as AnyGameModule,
   brobluff as unknown as AnyGameModule,
+  kegeln as unknown as AnyGameModule,
   dreckbro as unknown as AnyGameModule,
   wuerfelglanz as unknown as AnyGameModule,
 ];
@@ -246,6 +248,11 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   brobluff: { web: 'spielbar', app: 'spielbar' },
   dreckbro: { web: 'spielbar', app: 'spielbar' },
   wuerfelglanz: { web: 'aus', app: 'spielbar' },
+  /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Auf der Webseite
+     spielbar, fuer die Produktion bleibt UMFANG die Obergrenze (dort steht es
+     noch nicht). In der App erst „Bald“: Die Buehne ist WebGL plus
+     WebAssembly und am echten iPhone noch nicht abgenommen. */
+  kegeln: { web: 'spielbar', app: 'bald' },
   /* Vorschau-Spiel mit Moderationsbedarf (freier Text zwischen Sitzen, siehe
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },

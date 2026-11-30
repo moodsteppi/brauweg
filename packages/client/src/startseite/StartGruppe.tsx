@@ -9,6 +9,7 @@ import { bannerFuer } from '../screens/StartNeu';
 import { GolfGruppe } from './GolfGruppe';
 import { eigeneFigur, figurVonSkin } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
+import { imUmfang } from '../umfang';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
@@ -1009,7 +1010,8 @@ function ModusBlatt({
 }): React.JSX.Element {
   const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
   const [wahl, setWahl] = useState(modus);
-  const liste = MODI.filter((m) => kat === 'alle' || m.kategorie === kat);
+  // Kegeln steht nur, wo es freigegeben ist (staging; in der Produktion fehlt es im UMFANG).
+  const liste = MODI.filter((m) => (kat === 'alle' || m.kategorie === kat) && (m.spiel !== 'kegeln' || imUmfang('kegeln')));
   const gewaehlt: Modus | undefined = MODI.find((m) => m.spiel === wahl.spiel);
   return (
     <Unterblatt

@@ -154,6 +154,17 @@ export const MODI: readonly Modus[] = [
   { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
   { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
   { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
+  {
+    spiel: 'kegeln',
+    name: 'Pinguin-Kegeln',
+    kategorie: 'echtzeit',
+    min: 1,
+    max: 8,
+    arten: [
+      { id: 'kurz', name: 'Kurz · 5' },
+      { id: 'klassisch', name: 'Klassisch · 10' },
+    ],
+  },
 ];
 
 /** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
