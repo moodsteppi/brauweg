@@ -59,20 +59,30 @@ function useUhr(): Date {
   return jetzt;
 }
 
-/** Der Knopf oben auf der Startseite: Tuerchen-Zahl, leuchtet, solange das heutige zu ist. */
+/**
+ * Der Knopf oben auf der Startseite — auf dem Platz, den bis zum 30.11.2026
+ * die Belohnungen hatten, und etwas groesser als die Pille daneben: das
+ * Tuerchen von heute, „neu", solange es zu ist.
+ */
 export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOeffne: () => void }): React.JSX.Element {
   const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
+  const naechste = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
   const neu = !!heute && kalenderGesehen() < heute.tag;
+  const zahl = heute?.tag ?? naechste?.tag;
   return (
     <button
       type="button"
-      // `sg-rund`: dieselbe gemalte Holzplatte wie der Freunde-Knopf daneben (startgruppe.css).
-      className={`sg-rund ak-knopf${neu ? ' ak-knopf-neu' : ''}`}
+      // `sg-pille`: dieselbe gemalte Holzplatte wie der Aufgaben-Knopf daneben (startgruppe.css).
+      className={`sg-pille ak-knopf${neu ? ' ak-knopf-neu' : ''}`}
       onClick={onOeffne}
       aria-label={heute ? `Adventskalender, Türchen ${heute.tag}` : 'Adventskalender'}
     >
       <span className="ak-knopf-tuer" aria-hidden>
-        <span className="ak-knopf-zahl">{heute?.tag ?? sicht.tueren.find((tuer) => tuer.zustand === 'morgen')?.tag ?? '★'}</span>
+        <span className="ak-knopf-zahl">{zahl ?? '★'}</span>
+      </span>
+      <span className="ak-knopf-text">
+        <small>Adventskalender</small>
+        <strong>{heute ? `Türchen ${heute.tag}` : naechste ? `ab ${naechste.tag}. Dez.` : 'Alle offen'}</strong>
       </span>
       {neu && <b className="ak-knopf-punkt">neu</b>}
     </button>

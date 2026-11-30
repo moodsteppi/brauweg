@@ -547,18 +547,22 @@ export function StartGruppe({
   return (
     <div className="sg" data-startseite="neu">
       <div className="sg-oben">
-        <button type="button" className="sg-pille" onClick={onHeute} aria-label="Tagesaufgaben">
+        {/* Aufgaben und Belohnungen öffnen dasselbe Blatt (Tom, 30.11.2026: „ist das
+            Gleiche") — darum EIN Knopf mit beiden Zahlen. Liegt nur eine Truhe bereit,
+            springt er gleich zu den Belohnungen. Der frei gewordene Platz gehört dem
+            Adventskalender, solange der Server ihn meldet. */}
+        <button
+          type="button"
+          className="sg-pille"
+          onClick={aufgaben === 0 && truhen > 0 ? onBelohnungen : onHeute}
+          aria-label={aufgaben + truhen > 0 ? `Aufgaben und Belohnungen, ${aufgaben + truhen} bereit` : 'Aufgaben und Belohnungen'}
+        >
           <img src="/hub/icon-aufgaben.webp" alt="" />
           <span>Aufgaben</span>
-          {aufgaben > 0 && <b className="sg-zahl">{aufgaben}</b>}
+          {aufgaben + truhen > 0 && <b className="sg-zahl">{aufgaben + truhen}</b>}
         </button>
-        <button type="button" className="sg-pille" onClick={onBelohnungen} aria-label="Belohnungen">
-          <img src="/hub/truhe-holz.webp" alt="" />
-          <span>Belohnungen</span>
-          {truhen > 0 && <b className="sg-zahl">{truhen}</b>}
-        </button>
-        <span className="sg-luft" />
         {kalender && <KalenderKnopf sicht={kalender} onOeffne={() => setKalenderOffen(true)} />}
+        <span className="sg-luft" />
         <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label="Freunde">
           <img src="/hub/icon-freunde.webp" alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}

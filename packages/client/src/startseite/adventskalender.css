@@ -523,17 +523,38 @@
 }
 
 /* ---------- Knopf auf der Startseite ---------- */
-/* Die Platte selbst kommt von `.sg-rund` (startgruppe.css, Holz wie der
-   Freunde-Knopf); hier nur das Tuerchen darauf und das Leuchten. */
-.ak-knopf {
+/* Die Platte kommt von `.sg-pille` (startgruppe.css, Holz wie der
+   Aufgaben-Knopf); hier nur Groesse, Tuerchen, Schrift und Leuchten. Etwas
+   groesser als die Pille daneben (Tom, 30.11.2026). */
+.sg .sg-oben .ak-knopf {
   position: relative;
-  padding: 0;
+  flex: 1 1 auto;
+  height: 48px;
+  gap: 7px;
+}
+.ak-knopf-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+  min-width: 0;
+}
+.ak-knopf-text small {
+  font: 800 10px var(--hb-txt, 'Nunito', system-ui, sans-serif);
+  color: var(--sg-leise, rgba(255, 246, 227, 0.7));
+  white-space: nowrap;
+}
+.ak-knopf-text strong {
+  font: 400 16px var(--hb-anz, 'Lilita One', system-ui, sans-serif);
+  color: var(--sg-gold-hell, #ffd75a);
+  white-space: nowrap;
 }
 .ak-knopf-tuer {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 28px;
+  flex: none;
+  width: 28px;
+  height: 32px;
   border-radius: 4px 4px 3px 3px;
   background: linear-gradient(180deg, #d0362c, #8f1b14);
   box-shadow: inset 0 0 0 1.5px #f5c02e, 0 2px 3px rgba(0, 0, 0, 0.5);
@@ -552,8 +573,8 @@
 }
 .ak-knopf-punkt {
   position: absolute;
-  top: -14px;
-  right: -14px;
+  top: -12px;
+  right: -8px;
   padding: 0 5px;
   height: 16px;
   border-radius: 8px;
