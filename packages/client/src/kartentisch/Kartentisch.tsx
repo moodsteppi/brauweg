@@ -37,7 +37,7 @@ export { kartentischNeu } from './wunsch';
 import type { Haltung } from './pinguine';
 
 /** Spiele mit eigener Stube. */
-export type KtSpiel = 'doko' | 'skat' | 'cambio';
+export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer';
 
 export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
   return (
@@ -67,6 +67,8 @@ const REQUISITEN: Record<KtSpiel, readonly { bild: string; ort: 'links' | 'recht
     { bild: 'kompass', ort: 'links' },
     { bild: 'kakao', ort: 'rechts' },
   ],
+  // Links unten liegt beim Zauberer der Trumpf — dort bleibt die Ecke frei.
+  zauberer: [{ bild: 'sanduhr', ort: 'rechts' }],
 };
 
 export function KtTisch({ spiel, szene }: { spiel: KtSpiel; szene: string }): React.JSX.Element {
