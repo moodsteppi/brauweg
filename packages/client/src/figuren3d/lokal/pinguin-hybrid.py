@@ -108,7 +108,10 @@ GRUEN_DUNKEL = srgb("#24532e")
 GOLD = srgb("#f0b93a")
 BRAUN = srgb("#6a3d12")
 
-m_haut = material("haut", (1, 1, 1), rauh=0.45, eckfarbe=True)
+# Rauheit 0,7 statt 0,45 (Robin, 30.11.2026, iPhone: "dunkelblauer Fleck auf
+# der Flosse"): Die Eckfarben der Flosse sind einheitlich — der Ton kam vom
+# Glanz, der die Flosse blaeulich aufhellte, waehrend die Flanke im Schatten lag.
+m_haut = material("haut", (1, 1, 1), rauh=0.7, eckfarbe=True)
 m_auge = material("pupille", SCHWARZ, rauh=0.06)
 m_licht = material("glanzpunkt", WEISS, rauh=0.05, leuchten=1.5)
 m_brille = material("brille", SCHWARZ, rauh=0.25, metall=0.2)
@@ -424,12 +427,16 @@ if not OHNE_ZUBEHOER and len(augen) == 2:
     # Naehten, ein langer, flacher Schirm, der auch von schraeg oben zu sehen
     # ist, und der Knopf obenauf.
     AUGE_Z = augen[0][0].z
-    KAPPE_UNTEN = AUGE_Z + GLAS_R + 0.07
+    # Kleiner und hoeher (30.11.2026, nach Robins Blick am iPhone): Die Kappe
+    # wirkte gross, flach und tief ins Gesicht gezogen. Jetzt sitzt sie wie eine
+    # kleine Muetze obenauf; die Kuppel hat an der Schnittkante noch gut 4 cm
+    # Luft zum Kopf (nachgerechnet mit Kopfradius 0,56), nichts sticht durch.
+    KAPPE_UNTEN = AUGE_Z + GLAS_R + 0.15
     SCHNITT_NO = (0, 0.12, 1)
     # Etwas flacher und knapper (30.11.2026): Mit voller Hoehe wirkte die Kappe
     # neben dem Gesicht zu wuchtig.
-    KR = Vector((KOPF_R * 1.03, KOPF_R * 1.02, KOPF_R * 0.90))
-    KM = KOPF_M + Vector((0, 0.01, 0.08))
+    KR = Vector((KOPF_R * 0.93, KOPF_R * 0.91, KOPF_R * 0.72))
+    KM = KOPF_M + Vector((0, 0.01, 0.22))
 
     def kappe_schnitt(o):
         anwenden(o)
@@ -469,7 +476,7 @@ if not OHNE_ZUBEHOER and len(augen) == 2:
         v.co.z -= 0.04 * v.co.x * v.co.x  # Seiten leicht gebogen
     bm.to_mesh(schirm.data)
     bm.free()
-    schirm.data.transform(Matrix.Diagonal((KOPF_R * 0.86, KOPF_R * 1.05, 1.0, 1)))
+    schirm.data.transform(Matrix.Diagonal((KOPF_R * 0.74, KOPF_R * 0.85, 1.0, 1)))
     schirm.location = (0, KOPF_M.y - KR.y * 0.78, KAPPE_UNTEN + 0.03)
     schirm.rotation_euler = (math.radians(-22), 0, 0)  # von Augenhoehe sonst nur als Kante zu sehen
     schirm.data.materials.append(m_schirm)

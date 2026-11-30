@@ -4,9 +4,9 @@ import { createPortal } from 'react-dom';
 import { ApiError, api, type Me, type Platz, type Preis, type RegalStueck, type Shop } from '../api';
 import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
-import { StueckAllein } from '../pinguin';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
+import { StueckBild } from './StueckBild';
 import { EMOTES, portraitVon, rasterVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
 import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
@@ -54,6 +54,7 @@ export function Spind({
     skins: getragenSkin,
     huete: me.avatar.hut ?? '',
     brillen: me.avatar.brille ?? 'brille-keine',
+    oberteile: me.avatar.oberteil ?? '',
     emotes: 'tanzen',
   }));
   // Die Bühne spielt die gewählte Bewegung; eine ohne Schleife einmal, dann Stand.
@@ -92,6 +93,16 @@ export function Spind({
   const emoteWaren = (shop?.tischware ?? []).filter((w) => w.art === 'lobbyemote');
   const huete = regal('hut');
   const brillen = regal('brille');
+  const oberteile = regal('oberteil');
+  /** Stücke und Platz je Reiter — eine Stelle statt verschachtelter Fragen. */
+  const fach = (r: Reiter): { platz: Platz; liste: RegalStueck[] } =>
+    r === 'skins'
+      ? { platz: 'skin', liste: skins }
+      : r === 'huete'
+        ? { platz: 'hut', liste: huete }
+        : r === 'oberteile'
+          ? { platz: 'oberteil', liste: oberteile }
+          : { platz: 'brille', liste: brillen };
 
   // Auf der Bühne steht der gewählte Skin, sonst der getragene — mit dem
   // getragenen Hut und der getragenen Brille. Im Reiter Hüte bzw. Brillen
@@ -100,6 +111,7 @@ export function Spind({
   const buehnenFigur = reiter === 'skins' ? figurVonSkin(wahl.skins) : eigeneFigur(me);
   const buehnenHut = reiter === 'huete' ? wahl.huete || undefined : me.avatar.hut;
   const buehnenBrille = reiter === 'brillen' ? wahl.brillen : me.avatar.brille;
+  const buehnenOberteil = reiter === 'oberteile' ? wahl.oberteile || undefined : me.avatar.oberteil;
 
   const melde = (err: unknown, ersatz: string): void => {
     setFehler(err instanceof ApiError ? t(err.messageKey) : ersatz);
@@ -181,8 +193,8 @@ export function Spind({
         };
       });
     }
-    const stuecke = reiter === 'skins' ? skins : reiter === 'huete' ? huete : brillen;
-    const getragen = reiter === 'skins' ? getragenSkin : reiter === 'huete' ? me.avatar.hut : (me.avatar.brille ?? 'brille-keine');
+    const { platz: fachPlatz, liste: stuecke } = fach(reiter);
+    const getragen = reiter === 'skins' ? getragenSkin : reiter === 'brillen' ? (me.avatar.brille ?? 'brille-keine') : me.avatar[fachPlatz];
     return stuecke.map((s) => ({
       id: s.id,
       name: t(s.nameKey),
@@ -200,12 +212,12 @@ export function Spind({
         reiter === 'skins' ? (
           <img src={portraitVon(figurVonSkin(s.id))} alt="" />
         ) : (
-          <StueckAllein itemId={s.id} slot={s.slot === 'skin' ? 'hut' : s.slot} groesse={4.2} />
+          <StueckBild itemId={s.id} slot={s.slot === 'skin' ? 'hut' : s.slot} groesse={4.2} />
         ),
     }));
     // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reiter, skins, huete, brillen, getragenSkin, me, shop]);
+  }, [reiter, skins, huete, brillen, oberteile, getragenSkin, me, shop]);
 
   // --- der große Knopf ------------------------------------------------------
   const knopf = ((): { text: string; aus?: boolean; tun?: () => void } => {
@@ -222,14 +234,14 @@ export function Spind({
       if (!ware && eintrag?.preis) return { text: 'Kommt bald', aus: true };
       return { text: 'Vorführen', tun: () => setBuehnenEmote(id as Emote) };
     }
-    const platz: Platz = reiter === 'skins' ? 'skin' : reiter === 'huete' ? 'hut' : 'brille';
-    const liste = reiter === 'skins' ? skins : reiter === 'huete' ? huete : brillen;
+    const { platz, liste } = fach(reiter);
     const stueck = liste.find((s) => s.id === id);
     if (!stueck) return { text: reiter === 'huete' ? 'Hut wählen' : 'Wählen', aus: true };
     const traegt = reiter === 'skins' ? getragenSkin === id : me.avatar[platz] === id;
     if (traegt) {
-      // Einen Hut legt man ab; einen Skin nicht — man zieht einen anderen an.
-      if (platz === 'hut') return { text: 'Ablegen', tun: () => anziehen('hut', null) };
+      // Hut und Oberteil legt man ab; einen Skin nicht — man zieht einen
+      // anderen an. Die Brille hat dafür ihr eigenes Stück „keine“.
+      if (platz === 'hut' || platz === 'oberteil') return { text: 'Ablegen', tun: () => anziehen(platz, null) };
       return { text: 'Angezogen ✓', aus: true };
     }
     if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen(platz, id) };
@@ -245,6 +257,7 @@ export function Spind({
     { id: 'skins', name: 'Skins', zeichen: <ZeichenSkin /> },
     { id: 'huete', name: 'Hüte', zeichen: <ZeichenHut /> },
     { id: 'brillen', name: 'Brillen', zeichen: <ZeichenBrille /> },
+    { id: 'oberteile', name: 'Oberteile', zeichen: <ZeichenOberteil /> },
     { id: 'emotes', name: 'Emotes', zeichen: <ZeichenEmote /> },
   ];
 
@@ -277,6 +290,7 @@ export function Spind({
             hoehe="96cqh"
             hut={buehnenHut}
             brille={buehnenBrille}
+            oberteil={buehnenOberteil}
             onFertig={schleife ? undefined : emoteFertig}
           />
         </button>
@@ -305,7 +319,7 @@ export function Spind({
       </nav>
 
       <div className="sp-fach">
-        {(reiter === 'huete' || reiter === 'brillen') && (
+        {(reiter === 'huete' || reiter === 'brillen' || reiter === 'oberteile') && (
           <p className="sp-hinweis">Auf dem 3D-Pinguin bald — getragen wird es schon jetzt.</p>
         )}
         {!shop && reiter !== 'emotes' && !fehler && <p className="sp-hinweis">Der Spind wird aufgeschlossen …</p>}
@@ -458,6 +472,14 @@ function ZeichenBrille(): React.JSX.Element {
       <circle cx="6.5" cy="13" r="4" />
       <circle cx="17.5" cy="13" r="4" />
       <path d="M10.5 12.5c1-1 2-1 3 0" />
+    </svg>
+  );
+}
+function ZeichenOberteil(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none" />
     </svg>
   );
 }

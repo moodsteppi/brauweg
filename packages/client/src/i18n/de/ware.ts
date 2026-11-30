@@ -44,6 +44,9 @@ export default {
 
   // --- Ausstattung. Die Kennungen kommen aus server/src/kosmetik.ts -------
   'kosmetik.hut-wollmuetze': 'Wollmütze',
+  'kosmetik.hut-bg-kappe': 'BG-Kappe',
+  'kosmetik.brille-bg-rund': 'Runde Brille',
+  'kosmetik.oberteil-bg-muenze': 'BG-Münze',
   'kosmetik.hut-strohhut': 'Strohhut',
   'kosmetik.hut-zylinder': 'Zylinder',
   'kosmetik.hut-bergsteiger': 'Bergsteigerhelm',

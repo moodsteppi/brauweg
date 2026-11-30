@@ -7,9 +7,13 @@ import {
   FUSS,
   blattVon,
   buehnenBlattVon,
+  hatTeile,
   rasterVon,
+  teilBlattVon,
+  teilBuehnenBlattVon,
   type Emote,
   type Figur,
+  type Teil,
 } from './lobby';
 
 /** Bühnenblätter, die schon geladen sind — ein zweites Mal blitzt nichts. */
@@ -20,7 +24,10 @@ const geladen = new Set<string>();
  * Blatt hergibt (Zelle mal Gerätepixel). Bis es geladen ist, bleibt das
  * normale Blatt stehen: lieber kurz weich als kurz leer.
  */
-function useBuehnenBlatt(element: React.RefObject<HTMLSpanElement | null>, url: string | null): string | null {
+function useBuehnenBlatt(element: React.RefObject<HTMLSpanElement | null>, urls: readonly string[] | null): boolean {
+  // Ein Schlüssel statt des Felds: Das Feld ist bei jedem Zeichnen neu.
+  const schluessel = urls?.join('|') ?? '';
+  const url = urls?.[0] ?? null;
   const [gross, setGross] = useState(false);
   const [, setGeladen] = useState(0);
 
@@ -39,20 +46,25 @@ function useBuehnenBlatt(element: React.RefObject<HTMLSpanElement | null>, url: 
   }, [element, url]);
 
   useEffect(() => {
-    if (!url || !gross || geladen.has(url)) return;
+    if (!schluessel || !gross) return;
     let aktiv = true;
-    const bild = new Image();
-    bild.onload = () => {
-      geladen.add(url);
-      if (aktiv) setGeladen((n) => n + 1);
-    };
-    bild.src = url;
+    // Körper und Teile zusammen: Ein scharfer Körper unter weicher Kappe sähe
+    // nach Fehler aus, also erst umschalten, wenn alle da sind.
+    for (const u of schluessel.split('|')) {
+      if (geladen.has(u)) continue;
+      const bild = new Image();
+      bild.onload = () => {
+        geladen.add(u);
+        if (aktiv) setGeladen((n) => n + 1);
+      };
+      bild.src = u;
+    }
     return () => {
       aktiv = false;
     };
-  }, [url, gross]);
+  }, [schluessel, gross]);
 
-  return url && gross && geladen.has(url) ? url : null;
+  return !!schluessel && gross && schluessel.split('|').every((u) => geladen.has(u));
 }
 
 
@@ -76,6 +88,7 @@ export function LobbyFigur({
   onFertig,
   hoehe,
   standbild: standbildWunsch,
+  teile = [],
 }: {
   figur: Figur;
   emote: Emote;
@@ -84,6 +97,8 @@ export function LobbyFigur({
   hoehe: string;
   /** Nur ein Bild zeigen (Emote-Rad): das wievielte, 0–1 der Folge. */
   standbild?: number;
+  /** Angezogene Teile (Kappe, Brille, Münze) — wirken nur beim neuen Grundpinguin. */
+  teile?: readonly Teil[];
 }): React.JSX.Element {
   const raster = rasterVon(emote);
   // Im Stand steht der Pinguin still (Robin, 29.11.2026: das leichte Dauerwippen wirkte „längender“) —
@@ -92,7 +107,11 @@ export function LobbyFigur({
   const [bild, setBild] = useState(() => (standbild === undefined ? 0 : Math.min(raster.bilder - 1, Math.round(standbild * (raster.bilder - 1)))));
   const fertig = useRef(onFertig);
   const element = useRef<HTMLSpanElement>(null);
-  const scharf = useBuehnenBlatt(element, buehnenBlattVon(figur, emote));
+  // Oben liegt, was zuerst steht: die Münze über der Brille über der Kappe
+  // spielt keine Rolle (sie berühren sich nicht), aber alle über dem Körper.
+  const getragen = hatTeile(figur) ? teile : [];
+  const koerperScharf = buehnenBlattVon(figur, emote);
+  const scharf = useBuehnenBlatt(element, koerperScharf ? [koerperScharf, ...getragen.map((t) => teilBuehnenBlattVon(t, emote))] : null);
   fertig.current = onFertig;
 
   useEffect(() => {
@@ -135,14 +154,16 @@ export function LobbyFigur({
       style={{
         height: hoehe,
         aspectRatio: String(zellBreite),
-        ...(scharf
+        // Mehrere Hintergründe mit EINER Größe und EINER Lage: Teile und
+        // Körper liegen im selben Raster, ein Wert gilt für alle Ebenen.
+        ...(scharf && koerperScharf
           ? {
-              backgroundImage: `url(${scharf})`,
+              backgroundImage: [...getragen.map((t) => teilBuehnenBlattVon(t, emote)), koerperScharf].map((u) => `url(${u})`).join(', '),
               backgroundSize: `${raster.bilder * 100}% 100%`,
               backgroundPosition: `${zeileX}% 0%`,
             }
           : {
-              backgroundImage: `url(${blattVon(figur)})`,
+              backgroundImage: [...getragen.map(teilBlattVon), blattVon(figur)].map((u) => `url(${u})`).join(', '),
               backgroundSize: `${(BLATT_SPALTEN / zellBreite) * 100}% ${BLATT_ZEILEN * 100}%`,
               backgroundPosition: `${px}% ${py}%`,
             }),

@@ -34,6 +34,9 @@ export default {
   'seltenheit.legendaer': 'Legendary',
 
   'kosmetik.hut-wollmuetze': 'Wool Beanie',
+  'kosmetik.hut-bg-kappe': 'BG Cap',
+  'kosmetik.brille-bg-rund': 'Round Glasses',
+  'kosmetik.oberteil-bg-muenze': 'BG Coin',
   'kosmetik.hut-strohhut': 'Straw Hat',
   'kosmetik.hut-zylinder': 'Top Hat',
   'kosmetik.hut-bergsteiger': 'Climbing Helmet',

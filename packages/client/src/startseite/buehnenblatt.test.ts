@@ -22,14 +22,41 @@ describe('Bühnenblatt (scharfe Figur auf der Bühne)', () => {
     expect(lobby.blattVon('eisvogel')).toBe('/start/gruppe/figuren/eisvogel.webp');
   });
 
-  it('gibt es mit Weiche nur für die neuen Fassungen', async () => {
+  it('gibt es mit Weiche für die neuen Fassungen', async () => {
     const lobby = await ladeLobby(true);
     expect(lobby.buehnenBlattVon('basis', 'stand')).toBe('/start/gruppe/buehne/basis-neu/stand.webp');
     expect(lobby.buehnenBlattVon('eisvogel', 'tanzen')).toBe('/start/gruppe/buehne/eisvogel-neu/tanzen.webp');
-    // Für die übrigen Skins liegt keine Datei bereit — kein Bild ins Leere.
-    expect(lobby.buehnenBlattVon('tom', 'stand')).toBeNull();
     expect(lobby.blattVon('eisvogel')).toBe('/start/gruppe/figuren/eisvogel-neu.webp');
     expect(lobby.portraitVon('eisvogel')).toBe('/start/gruppe/portraits/eisvogel-neu.webp');
-    expect(lobby.blattVon('tom')).toBe('/start/gruppe/figuren/tom.webp');
+  });
+
+  it('zeigt nie auf eine Datei, die es nicht gibt', async () => {
+    const { existsSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const lobby = await ladeLobby(true);
+    const oeffentlich = join(__dirname, '..', '..', 'public');
+    for (const figur of lobby.FIGUREN) {
+      for (const pfad of [lobby.blattVon(figur), lobby.portraitVon(figur)]) expect(existsSync(join(oeffentlich, pfad)), pfad).toBe(true);
+      for (const { name } of lobby.RASTER) {
+        const pfad = lobby.buehnenBlattVon(figur, name)!;
+        expect(existsSync(join(oeffentlich, pfad)), pfad).toBe(true);
+      }
+    }    for (const teil of lobby.TEILE) {
+      for (const pfad of [lobby.teilBlattVon(teil), lobby.teilBildVon(teil), ...lobby.RASTER.map((r) => lobby.teilBuehnenBlattVon(teil, r.name))]) {
+        expect(existsSync(join(oeffentlich, pfad)), pfad).toBe(true);
+      }
+    }
+  });
+
+  it('Teile (Kappe, Brille, Münze) gibt es nur beim neuen Grundpinguin', async () => {
+    expect((await ladeLobby(false)).hatTeile('basis')).toBe(false);
+    const lobby = await ladeLobby(true);
+    expect(lobby.hatTeile('basis')).toBe(true);
+    expect(lobby.hatTeile('eisvogel')).toBe(false);
+    const { teileVon, istTeil } = await import('../spind/skin');
+    expect(teileVon({ hut: 'hut-bg-kappe', brille: 'brille-keine', oberteil: 'oberteil-bg-muenze' })).toEqual(['kappe', 'muenze']);
+    expect(teileVon({})).toEqual([]);
+    expect(istTeil('brille-bg-rund')).toBe(true);
+    expect(istTeil('hut-zylinder')).toBe(false);
   });
 });
