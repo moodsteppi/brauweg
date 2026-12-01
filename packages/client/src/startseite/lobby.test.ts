@@ -11,7 +11,8 @@ describe('Bühne der Gruppe', () => {
         expect(platz.x).toBeGreaterThan(0.05);
         expect(platz.x).toBeLessThan(0.95);
         expect(platz.fuss).toBeLessThanOrEqual(1);
-        expect(platz.hoehe).toBeGreaterThan(0.2);
+        // Seit 01.12.2026 kleiner (BUEHNEN_MASS 0,6), aber nie winzig.
+        expect(platz.hoehe).toBeGreaterThan(0.14);
       }
     }
   });

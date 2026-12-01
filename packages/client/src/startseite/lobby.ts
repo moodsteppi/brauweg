@@ -261,7 +261,18 @@ export interface Platz {
   readonly hinten: boolean;
 }
 
+/**
+ * Wie groß die Pinguine auf der Bühne stehen, relativ zur früheren Größe.
+ * Tom, 01.12.2026: „ein bisschen kleiner, … halb so groß oder auch hinhauen" —
+ * die scharfen 2D-Figuren füllten die Bühne fast ganz.
+ */
+export const BUEHNEN_MASS = 0.6;
+
 export function plaetzeFuer(anzahl: number): Platz[] {
+  return plaetzeRoh(anzahl).map((p) => ({ ...p, hoehe: p.hoehe * BUEHNEN_MASS }));
+}
+
+function plaetzeRoh(anzahl: number): Platz[] {
   const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
   // Allein größer: Ohne Schild und Leiste gehört die Bühne dem eigenen Pinguin.
   if (n === 1) return [{ x: 0.5, fuss: 0.9, hoehe: 0.72, hinten: false }];

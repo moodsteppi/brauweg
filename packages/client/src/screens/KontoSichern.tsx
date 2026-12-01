@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PasswortFeld } from '../PasswortFeld';
 
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
@@ -82,9 +83,8 @@ export function KontoSichern({
             </label>
             <label>
               <span>{t('kontosichern.passwort')}</span>
-              <input
+              <PasswortFeld
                 className="hb-feld"
-                type="password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -141,8 +141,7 @@ export function KontoSichern({
             </label>
             <label>
               {t('kontosichern.passwort')}
-              <input
-                type="password"
+              <PasswortFeld
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

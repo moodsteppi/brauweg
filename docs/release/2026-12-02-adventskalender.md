@@ -11,6 +11,10 @@ Drehbuch für morgen früh. Was vorbereitet ist und was in welcher Reihenfolge p
 - iOS: Die Bilder der neuen Startseite sind im Paket, die App-Version steht auf **1.2**.
 - 2D-Startbühne vorbereitet (`PINGUIN_2D`, aus bis zur Lieferung). Die Bilder kommen aus ChatGPT: `docs/ASSETS-LOBBY-PINGUIN-2D-CHATGPT.md`.
 
+## Testphase (01.12.2026)
+
+Auf **staging** steht `UMFANG_KALENDER_HEUTE=2026-12-07`, damit Tom, Robin, Emile und Niklas in TestFlight alle 7 Spiele testen können. **Vor dem Release auf staging wieder löschen.** In der Produktion wird sie nie gesetzt, dort zählt das echte Datum.
+
 ## Morgen früh, in dieser Reihenfolge
 
 1. **2D-Lieferung aus ChatGPT einbauen** (falls da):
