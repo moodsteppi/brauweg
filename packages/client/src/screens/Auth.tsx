@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PasswortFeld } from '../PasswortFeld';
 
 import { AnbieterKnoepfe } from '../anmeldung/AnbieterKnoepfe';
 import { ApiError, api } from '../api';
@@ -292,8 +293,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
             {mode !== 'reset' && (
               <label>
                 {t('anmeldung.passwort')}
-                <input
-                  type="password"
+                <PasswortFeld
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={mode === 'register' ? 12 : 1}

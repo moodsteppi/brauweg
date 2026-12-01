@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PasswortFeld } from '../PasswortFeld';
 
 import { ApiError, api, type MailProbe, type MailVersand } from '../api';
 import { t } from '../i18n';
@@ -240,8 +241,7 @@ function NeuesPasswort({
       <h2>{t('kontolink.neuesPasswort')}</h2>
       <label>
         {t('kontolink.neuesPasswort')}
-        <input
-          type="password"
+        <PasswortFeld
           autoComplete="new-password"
           value={passwort}
           onChange={(e) => setPasswort(e.target.value)}
@@ -252,8 +252,7 @@ function NeuesPasswort({
       </label>
       <label>
         {t('kontolink.nochEinmal')}
-        <input
-          type="password"
+        <PasswortFeld
           autoComplete="new-password"
           value={wiederholung}
           onChange={(e) => setWiederholung(e.target.value)}
