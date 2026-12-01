@@ -4,7 +4,7 @@
  * Gehoert zum Umfang (src/umfang.ts) und wird wie dieser ueber die Umgebung
  * gesteuert — eine zweite Variable neben `UMFANG`:
  *
- *   UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur
+ *   UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur,cambio,dreckbro
  *
  * Die Reihenfolge ist der Tag: der erste Eintrag oeffnet am 1. Dezember, der
  * zweite am 2. … Wer einen Tag bewusst setzen oder auslassen will, schreibt

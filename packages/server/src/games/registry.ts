@@ -224,7 +224,9 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      ohne Trinkmodus steht APP_OHNE_TRINKMODUS bereit (games/app-inhalt.ts). */
   partykiste: { web: 'spielbar', app: 'bald' },
   wizard: { web: 'spielbar', app: 'bald' },
-  cambio: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 01.12.2026 in der App spielbar (Emile: „Cambio ist soweit fertig") —
+     dort ab seinem Kalender-Tuerchen (UMFANG_KALENDER, src/kalender.ts). */
+  cambio: { web: 'spielbar', app: 'spielbar' },
   easypoker: { web: 'spielbar', app: 'bald' },
   mememory: { web: 'spielbar', app: 'bald' },
   /* In der App unter dem Namen „Farbduell" (APP_NAMEN in client/src/i18n/index.ts, Emile,

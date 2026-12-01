@@ -195,11 +195,12 @@ Jeden Tag im Dezember ein neues Spiel **in der App** (Tom, 30.11.2026;
 die Spiele, die ein Türchen haben.
 
 ```
-UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur
+UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur,cambio,dreckbro
 ```
 
-(Tom, 30.11.2026: die ersten fünf Türchen für das Update zum 1.12.; die
-weiteren kommen mit dem nächsten Update.)
+(Tom, 30.11.2026: die ersten fünf Türchen für das Update zum 1.12.; am
+01.12. kamen Cambio und DreckBro als Türchen 6 und 7 dazu, Emile: fertig
+für iOS. Die weiteren kommen mit dem nächsten Update.)
 
 - **Reihenfolge = Tag.** Der erste Eintrag öffnet am 1.12., der zweite am
   2.12. … um 0 Uhr Berliner Zeit. `5:kegeln` setzt einen Tag ausdrücklich,
