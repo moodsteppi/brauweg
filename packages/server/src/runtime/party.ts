@@ -275,6 +275,13 @@ export class PartyRuntime {
   private readonly starting = new Map<string, Promise<LiveParty>>();
   private readonly listeners = new Set<RuntimeListener>();
   private readonly opts: Required<RuntimeOptions>;
+  /**
+   * Wer eine Partie gewinnt (Platz 1, echtes Konto) — für den Dezember-Kalender
+   * (src/kalender-belohnung.ts): Ein Sieg hinter einem offenen Türchen bringt
+   * eine Belohnung. Von außen gesetzt (index.ts), damit die Laufzeit den
+   * Kalender nicht kennen muss. Ein Fehler darin darf die Wertung nie stören.
+   */
+  beiSieg: ((accountId: string, gameId: string) => Promise<void>) | null = null;
 
   constructor(
     private readonly db: Db,
@@ -1483,6 +1490,9 @@ export class PartyRuntime {
       if (!accountId) continue;
 
       const keys = standing.place === 1 ? ['parties', 'wins'] : ['parties'];
+      if (standing.place === 1 && this.beiSieg) {
+        await this.beiSieg(accountId, party.gameId).catch(() => undefined);
+      }
       for (const key of keys) {
         await this.db
           .insert(s.statCounter)

@@ -285,3 +285,37 @@ export function plaetzeFuer(anzahl: number): Platz[] {
   const klein = n <= 6 ? 1 : 0.9;
   return [...reihe(hinten, 0.69, 0.28 * klein, 0.7, true), ...reihe(vorn, 0.93, 0.34 * klein, 0.84, false)];
 }
+
+
+// ---------------------------------------------------------------------------
+// 2D statt 3D (Tom, 01.12.2026, docs/ASSETS-LOBBY-PINGUIN-2D.md)
+// ---------------------------------------------------------------------------
+
+/**
+ * Welche gemalten 2D-Posen geliefert sind — je Figur. Leer heißt: diese Figur
+ * steht weiter als 3D-Blatt auf der Bühne. Eintragen erst, wenn die Datei
+ * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
+ * eine Datei, die es nicht gibt — CLAUDE.md).
+ */
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {};
+
+/** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
+export const TEILE_2D: readonly Teil[] = [];
+
+/** Leinwand der 2D-Bilder: 1200 × 1500, Füße bei 94 % (Bestellung, Regel 1 und 2). */
+export const LEINWAND_2D = { breite: 1200, hoehe: 1500, fuss: 0.94 } as const;
+
+/** Die 2D-Pose einer Figur — oder `null`, wenn diese Figur (noch) kein 2D hat. Fehlende Posen → `stand`. */
+export function pose2D(figur: Figur, emote: Emote): Emote | null {
+  const posen = PINGUIN_2D[figur];
+  if (!posen || !posen.includes('stand')) return null;
+  return posen.includes(emote) ? emote : 'stand';
+}
+
+export function bild2D(figur: Figur, pose: Emote): string {
+  return `/start/gruppe/2d/${figur}/${pose}.webp`;
+}
+
+export function teilBild2D(teil: Teil): string {
+  return `/start/gruppe/2d/teile/${teil}.webp`;
+}

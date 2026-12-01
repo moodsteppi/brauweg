@@ -31,7 +31,38 @@ export function setzeUmfang(liste: readonly string[] | null | undefined): void {
   frei = Array.isArray(liste) ? new Set(liste) : null;
 }
 
-/** Steht dieses Spiel bzw. diese Funktion im Umfang? */
+/**
+ * Der Dezember-Kalender der App (server/src/kalender.ts, Tom 01.12.2026):
+ * Solange er gilt, gibt es in der App nur, was hinter offenen Tuerchen steht —
+ * Spiele, Solo-Spiele, Arenen. `null` = kein Kalender (Webseite, oder ohne
+ * `UMFANG_KALENDER`): dann aendert sich nichts.
+ */
+let kalenderFrei: ReadonlySet<string> | null = null;
+
+/** Was die Kalender-Sperre betrifft: Spiele und Solo-Spiele — nicht Shop, Clan, Profil, Lernpfad. */
+const KEIN_SPIEL: ReadonlySet<string> = new Set([
+  'clankrieg', 'clanchat', 'shop', 'abstimmung', 'profilbild', 'figur', 'geburtstag', 'startseite-gruppe', 'lernpfad',
+]);
+
+export function setzeKalenderFrei(liste: readonly string[] | null | undefined): void {
+  kalenderFrei = Array.isArray(liste) ? new Set(liste) : null;
+}
+
+/** Gilt der Kalender gerade (App mit `UMFANG_KALENDER`)? */
+export function kalenderAktiv(): boolean {
+  return kalenderFrei !== null;
+}
+
+/**
+ * Darf dieses Spiel hier schon sein? Ohne Kalender immer ja. Mit Kalender
+ * nur hinter einem offenen Tuerchen — fuer alles, was ein Spiel ist; die
+ * Funktionen in KEIN_SPIEL fragt der Kalender nicht.
+ */
+export function imKalender(kennung: string): boolean {
+  return kalenderFrei === null || KEIN_SPIEL.has(kennung) || kalenderFrei.has(kennung);
+}
+
+/** Steht dieses Spiel bzw. diese Funktion im Umfang — und, in der App, hinter einem offenen Tuerchen? */
 export function imUmfang(kennung: string): boolean {
-  return frei === null || frei.has(kennung);
+  return (frei === null || frei.has(kennung)) && imKalender(kennung);
 }

@@ -110,6 +110,8 @@ const byId = new Map<GameId, AnyGameModule>(
  */
 export function abstimmModiFuer(plattform: Plattform, umfang: Umfang = ALLES): (Omit<GameMeta, 'id'> & { id: string })[] {
   if (!imUmfang(umfang, 'abstimmung')) return [];
+  // Mit Kalender ist in der App alles Kommende eine Ueberraschung (src/kalender.ts).
+  if (plattform !== 'web' && umfang.kalender) return [];
   return [
     { id: 'prosubway', nameKey: 'modus.prosubway', seatCounts: [1] },
   ]
@@ -268,13 +270,13 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
  * entscheiden, wie vor dem Schalter.
  */
 export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): Freigabe {
-  // Der Dezember-Kalender (src/kalender.ts) gilt nur in der App und gibt nur
-  // frei, er nimmt nie weg: Ein offenes Tuerchen macht das Spiel spielbar —
-  // auch ueber `UMFANG` und ein „Bald" in `FREIGABE` hinweg, denn das
-  // Tuerchen IST die Freigabe. Ein geschlossenes aendert nichts (Tom,
-  // 30.11.2026: Tuerchen 1 ist Doppelkopf — das darf bis dahin nicht fehlen).
+  // Der Dezember-Kalender (src/kalender.ts) gilt nur in der App, und streng
+  // (Tom, 01.12.2026): Spielbar ist dort nur, was hinter einem offenen
+  // Tuerchen steht — alles andere ist `aus`, als Ueberraschung. Das offene
+  // Tuerchen IST die Freigabe, auch ueber `UMFANG` und ein „Bald" hinweg.
   // `aus` in FREIGABE und `nurIos` bleiben.
-  const tuer = plattform === 'web' ? null : tuerZustand(umfang.kalender, id);
+  const tuer = plattform === 'web' || !umfang.kalender ? null : tuerZustand(umfang.kalender, id);
+  if (plattform !== 'web' && umfang.kalender && tuer !== 'offen') return 'aus';
   if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
   if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
   if (plattform === 'android') plattform = 'app';

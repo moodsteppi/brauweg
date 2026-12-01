@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { imKalender } from '../umfang';
 import { api, ApiError, type MarktAngebot, type Tagesmarkt, type Truhen, type Fund, type Me } from '../api';
 import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
@@ -15,6 +16,11 @@ import { bannerFuer } from './StartNeu';
 // Spielnamen sind Eigennamen; nur „Alle" und „Pinguin" werden beim Zeichnen übersetzt (`markt.filter.*`).
 const NAMEN: Record<string, string | null> = { alle: null, doppelkopf: 'Doppelkopf', skat: 'Skat', brochess: 'BroChess', allgemein: null };
 const filterName = (id: string): string => NAMEN[id] ?? t(`markt.filter.${id}`);
+/**
+ * Die Reiter: Spiele, deren Kalender-Türchen in der App noch zu ist, fehlen —
+ * ihre Angebote liefert der Server dort ohnehin nicht (Tom, 01.12.2026).
+ */
+const SPIEL_REITER = (): string[] => Object.keys(NAMEN).filter((id) => id === 'alle' || id === 'allgemein' || imKalender(id));
 export function TagesShop({ me, ziel, onGuthaben, onSammlung }: {
   me: Me; ziel: { spiel: string; artikel?: string }; onGuthaben: () => void; onSammlung: (spiel: string) => void;
 }) {
@@ -102,9 +108,9 @@ export function TagesShop({ me, ziel, onGuthaben, onSammlung }: {
         </div></section>
         <section className="markt-bereich"><h2>{t('markt.sonder.titel')}</h2><p>{t('markt.sonder.text')}</p><div className="markt-sonder">{markt.angebote.filter(a => a.stufe).map(angebot)}</div></section>
         <section className="markt-bereich"><h2>{t('markt.auswahl.titel')}</h2><p>{t('markt.auswahl.text')}</p>
-          <div className="hb-chips kategorie-register" role="tablist" aria-label={t('markt.kategorien')}>{Object.keys(NAMEN).map(id => <button key={id} role="tab" aria-selected={filter === id} className={`hb-chip${filter === id ? ' is-an' : ''}`} onClick={() => setFilter(id)}>{id === 'alle' ? <HubBildIcon motiv="collection" /> : <img src={id === 'allgemein' ? '/hub/pinguin/pinguin-basis.webp' : bannerFuer(id)} alt="" draggable={false} />}{filterName(id)}</button>)}</div>
+          <div className="hb-chips kategorie-register" role="tablist" aria-label={t('markt.kategorien')}>{SPIEL_REITER().map(id => <button key={id} role="tab" aria-selected={filter === id} className={`hb-chip${filter === id ? ' is-an' : ''}`} onClick={() => setFilter(id)}>{id === 'alle' ? <HubBildIcon motiv="collection" /> : <img src={id === 'allgemein' ? '/hub/pinguin/pinguin-basis.webp' : bannerFuer(id)} alt="" draggable={false} />}{filterName(id)}</button>)}</div>
           {ziel.artikel && <p className="markt-wunsch">{t('markt.wunsch')}</p>}
-          {Object.keys(NAMEN).filter(id => id !== 'alle' && (filter === 'alle' || filter === id)).map(id => <section key={id} className="markt-spiel"><h3>{filterName(id)}</h3><div className="markt-regulaer">{markt.angebote.filter(a => !a.stufe && a.spiel === id).map(angebot)}</div></section>)}
+          {SPIEL_REITER().filter(id => id !== 'alle' && (filter === 'alle' || filter === id)).map(id => <section key={id} className="markt-spiel"><h3>{filterName(id)}</h3><div className="markt-regulaer">{markt.angebote.filter(a => !a.stufe && a.spiel === id).map(angebot)}</div></section>)}
         </section>
       </>}
       {!markt && !fehler && <p role="status" className="markt-laden">{t('markt.vorbereitet')}</p>}

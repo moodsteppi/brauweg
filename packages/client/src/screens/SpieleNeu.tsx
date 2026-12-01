@@ -6,7 +6,7 @@ import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { inApp } from '../laufzeit';
 import { inAppSichtbar } from '../app-sichtbar';
-import { imUmfang } from '../umfang';
+import { imKalender, imUmfang, kalenderAktiv } from '../umfang';
 import { EINZELSPIELE, einzelKennung, einzelName } from '../minispiele/partykiste/einzelspiele';
 import { sitzSpanne } from '../sitzspanne';
 import { SZENEN, szeneBild } from '../szenen';
@@ -130,9 +130,10 @@ function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
  * für beide Plattformen fragen können.
  */
 export function chipsFuer(spielbar: readonly string[], app: boolean): readonly { id: string; titel: string }[] {
-  const belegt = KATEGORIEN.filter((k) => k.id === 'denken' || spielbar.some((id) => k.spiele.includes(id)));
-  const chips = [{ id: 'broremote', titel: 'BroRemote' }, ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
-  return app ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
+  // Mit Kalender (App) fehlen Arenen, BroRemote und „Kommt bald“, bis ihr Tuerchen aufgeht.
+  const belegt = KATEGORIEN.filter((k) => (k.id === 'denken' && imKalender('ice-clash')) || spielbar.some((id) => k.spiele.includes(id)));
+  const chips = [...(imKalender('broremote') ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
+  return app && !kalenderAktiv() ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
 
 /** Arenen außerhalb der Tischschicht — Ziel und Bild wie in ihren Registern. */
@@ -380,7 +381,7 @@ export function SpieleNeu({
       );
     }
     const arena = ARENEN[id];
-    if (arena) {
+    if (arena && imKalender(id)) {
       return (
         <a className="hb-sk" key={id} href={`/${id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
           <span className="hb-sk-bild" style={{ backgroundImage: `url(${arena.bild})` }} />
@@ -527,13 +528,15 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('broremote') && <section className="hb-blk"><h2 className="hb-ab"><Symbol><path d="M3 4h15v11H3z M7 20h7 M10 15v5 M19 12h4v10h-4z"/></Symbol>BroRemote<span className="hb-ab-zusatz">{broSpiele.length}</span></h2><div className="hb-reihe">{broSpiele.map(g => <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/><strong>{g.name}</strong><small>{g.spieler}</small></a>)}</div></section>}
+        {zeige('broremote') && imKalender('broremote') && <section className="hb-blk"><h2 className="hb-ab"><Symbol><path d="M3 4h15v11H3z M7 20h7 M10 15v5 M19 12h4v10h-4z"/></Symbol>BroRemote<span className="hb-ab-zusatz">{broSpiele.length}</span></h2><div className="hb-reihe">{broSpiele.map(g => <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/><strong>{g.name}</strong><small>{g.spieler}</small></a>)}</div></section>}
         {KATEGORIEN.map((k) => {
           // Reihenfolge der Kategorie, nicht die des Servers
           const liste = spielbar
             .filter((g) => k.spiele.includes(g.id))
             .sort((a, b) => k.spiele.indexOf(a.id) - k.spiele.indexOf(b.id));
-          if ((liste.length === 0 && k.id !== 'denken') || !zeige(k.id)) return null;
+          // Mit Kalender (App) gibt es die Arenen erst mit ihrem Tuerchen — dann ist „Denken“ ohne Spiel leer.
+          const arenen = k.id === 'denken' && imKalender('ice-clash');
+          if ((liste.length === 0 && !arenen) || !zeige(k.id)) return null;
           if (k.id === 'trink') {
             const party = liste[0]!;
             return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>Partykiste</h2>
@@ -547,9 +550,9 @@ export function SpieleNeu({
               <h2 className="hb-ab">
                 <Symbol>{k.icon}</Symbol>
                 {t(k.titel)}
-                <span className="hb-ab-zusatz">{liste.length + (k.id === 'denken' ? 2 : 0)}</span>
+                <span className="hb-ab-zusatz">{liste.length + (arenen ? 2 : 0)}</span>
               </h2>
-              <div className="hb-reihe">{k.id === 'denken' && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{k.id === 'denken' && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}</div>
+              <div className="hb-reihe">{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}</div>
             </section>
           );
         })}
@@ -563,7 +566,7 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('echtzeit') && <section className="hb-blk"><h2 className="hb-ab">Online-Arena</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 Spieler</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
+        {zeige('echtzeit') && imKalender('ice-clash') && <section className="hb-blk"><h2 className="hb-ab">Online-Arena</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 Spieler</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
         {zeige('solo') && soloDa && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.allein')}</h2><div className="hb-reihe">
           {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>Solo</small></button>}
           {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>Solo</small></button>}
@@ -641,7 +644,8 @@ export function SpieleNeu({
          * (Emile, 13.10.2026). Der Rest steht zugeklappt in einer eigenen
          * Kategorie: sichtbar, dass mehr kommt, ohne die Auswahl zu fluten.
          */}
-        {inApp && (filter === 'alle' || filter === 'bald') && (
+        {/* Mit Dezember-Kalender ist alles Kommende eine Überraschung — kein leeres „Kommt bald 0“. */}
+        {inApp && !kalenderAktiv() && (filter === 'alle' || filter === 'bald') && (
           <section className="hb-blk hb-kommt-bald">
             <button
               type="button"

@@ -18,6 +18,7 @@ import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
 import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
 import { umfangAusUmgebung, umfangZeile } from './umfang.js';
 import { kalenderAusUmgebung, kalenderZeile } from './kalender.js';
+import { siegMerker } from './kalender-belohnung.js';
 import { appVerknuepfungAusUmgebung } from './http/app-verknuepfung.js';
 import { Gateway } from './realtime/gateway.js';
 import { TanksOnlineGateway } from './realtime/tanks-online.js';
@@ -147,6 +148,8 @@ async function main(): Promise<void> {
   // eslint-disable-next-line no-console
   (kalenderFehler.length > 0 ? console.warn : console.info)(kalenderZeile(kalender, kalenderFehler));
   const umfang = kalender ? { ...umfangOhneKalender, kalender } : umfangOhneKalender;
+  // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
+  if (kalender) runtime.beiSieg = siegMerker(db, kalender);
   const vermittlung = new Vermittlung(db, runtime, {
     beiFehler: (gameId, fehler) =>
       // eslint-disable-next-line no-console

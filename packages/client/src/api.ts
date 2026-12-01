@@ -19,7 +19,7 @@ import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { herkunft } from './herkunft';
-import { setzeUmfang } from './umfang';
+import { setzeKalenderFrei, setzeUmfang } from './umfang';
 
 export class ApiError extends Error {
   constructor(
@@ -307,6 +307,8 @@ export interface Me {
    * nicht, und dann ist ebenfalls alles an.
    */
   umfang?: string[] | null;
+  /** Dezember-Kalender, nur App: was hinter offenen Tuerchen steht (`null` = kein Kalender). */
+  kalenderFrei?: string[] | null;
 }
 
 export interface RankingEntry {
@@ -808,6 +810,8 @@ export interface KalenderTuer {
   zustand: 'offen' | 'heute' | 'morgen' | 'zu';
   /** Nur bei offenen Tuerchen und dem naechsten — und nur, wenn der Server das Spiel kennt. */
   spiel?: string;
+  /** Belohnung fuer den ersten Sieg (server/src/kalender-belohnung.ts) — nur offene Tuerchen, angemeldet. */
+  belohnung?: { stueck: string; zustand: 'offen' | 'gewonnen' | 'abgeholt' };
 }
 
 export interface KalenderSicht {
@@ -987,6 +991,7 @@ export const api = {
   me: () =>
     request<Me>('/me').then((me) => {
       setzeUmfang(me.umfang);
+      setzeKalenderFrei(me.kalenderFrei);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */
@@ -1140,6 +1145,8 @@ export const api = {
   games: () => request<GameSummary[]>('/games'),
   /** Der Dezember-Kalender (`UMFANG_KALENDER`, server/src/kalender.ts). Nur in der App `aktiv`. */
   kalender: () => request<KalenderSicht>('/kalender'),
+  /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
+  kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
   defaults: (gameId: string) => request<GameDefaults>(`/games/${gameId}/defaults`),
   /**

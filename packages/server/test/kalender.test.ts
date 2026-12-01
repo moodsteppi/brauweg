@@ -12,18 +12,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { APP_ORIGIN, buildApp } from '../src/http/app.js';
-import { freigabeAuf, spieleFuer } from '../src/games/registry.js';
+import { abstimmModiFuer, freigabeAuf, spieleFuer } from '../src/games/registry.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import {
   berlinerDatum,
   kalenderAusUmgebung,
+  kalenderErlaubt,
+  kalenderFrei,
   kalenderSicht,
   kalenderTag,
   tuerZustand,
   type Kalender,
 } from '../src/kalender.js';
 import { ALLES, umfangAusUmgebung, type Umfang } from '../src/umfang.js';
-import { createTestContext } from './helpers.js';
+import { eq } from 'drizzle-orm';
+
+import * as schema from '../src/db/schema.js';
+import { createSession } from '../src/auth/service.js';
+import { siegMerker } from '../src/kalender-belohnung.js';
+import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 const LISTE = 'golf,cambio,mememory';
 
@@ -73,7 +80,7 @@ test('Kalender: das Tuerchen oeffnet um Mitternacht in Berlin, nicht in UTC', ()
   assert.equal(tuerZustand(spaeter, 'doppelkopf'), null);
 });
 
-test('Kalender: in der App schaltet das Tuerchen frei — ueber UMFANG und „Bald" hinweg', () => {
+test('Kalender: in der App gibt es NUR, was hinter offenen Tuerchen steht (Tom, 01.12.2026)', () => {
   const kalender = kalenderAm(LISTE, '2026-12-02');
   const mitListe: Umfang = { ...umfangAusUmgebung('doppelkopf,skat', ['doppelkopf', 'skat', 'golf']).umfang, kalender };
 
@@ -81,29 +88,36 @@ test('Kalender: in der App schaltet das Tuerchen frei — ueber UMFANG und „Ba
   // obwohl die UMFANG-Zeile sie nicht nennt.
   assert.equal(freigabeAuf('golf', 'app', mitListe), 'spielbar');
   assert.equal(freigabeAuf('cambio', 'android', mitListe), 'spielbar');
-  // Zu: Mememory (Tag 3) bleibt, wie UMFANG es sagt — hier nicht genannt, also aus.
+  // Zu: Mememory (Tag 3) ist weg — und alles ohne Tuerchen auch, selbst Doppelkopf aus UMFANG.
   assert.equal(freigabeAuf('mememory', 'app', mitListe), 'aus');
-  // Ohne Tuerchen entscheidet weiter der Umfang.
-  assert.equal(freigabeAuf('doppelkopf', 'app', mitListe), 'spielbar');
+  assert.equal(freigabeAuf('doppelkopf', 'app', mitListe), 'aus');
   assert.equal(freigabeAuf('wizard', 'app', mitListe), 'aus');
 
   // Die Webseite merkt nichts: dort gilt der Umfang wie vorher.
   assert.equal(freigabeAuf('golf', 'web', mitListe), 'aus');
+  assert.equal(freigabeAuf('doppelkopf', 'web', mitListe), 'spielbar');
   const ohneListe: Umfang = { ...ALLES, kalender };
   assert.equal(freigabeAuf('mememory', 'web', ohneListe), 'spielbar');
-  // Ein geschlossenes Tuerchen nimmt nichts weg: Mememory bleibt in der App „Bald".
-  assert.equal(freigabeAuf('mememory', 'app', ohneListe), 'bald');
+  assert.equal(freigabeAuf('mememory', 'app', ohneListe), 'aus');
 
-  const app = spieleFuer('app', ohneListe);
-  assert.equal(app.find((s) => s.meta.id === 'golf')?.availability, 'playable');
-  assert.equal(app.find((s) => s.meta.id === 'mememory')?.availability, 'preview');
+  // Die Spielauswahl der App: genau die offenen Tuerchen, keine Vorschau, keine Abstimmung.
+  assert.deepEqual(spieleFuer('app', ohneListe).map((s) => s.meta.id).sort(), ['cambio', 'golf']);
+  assert.deepEqual(abstimmModiFuer('app', ohneListe), []);
 });
 
-test('Kalender: Tuerchen 1 Doppelkopf versteckt Doppelkopf vorher nicht (Tom, 30.11.2026)', () => {
-  const kalender = kalenderAm('doppelkopf,browort,skat,brochess,kartenmanufaktur', '2026-11-30');
-  const umfang: Umfang = { ...ALLES, kalender };
-  assert.equal(freigabeAuf('doppelkopf', 'app', umfang), 'spielbar');
-  assert.equal(freigabeAuf('skat', 'app', umfang), 'spielbar');
+test('Kalender: am 1.12. nur Doppelkopf, Solo-Spiele erst mit ihrem Tuerchen', () => {
+  const liste = 'doppelkopf,browort,skat,brochess,kartenmanufaktur';
+  const vorher = kalenderAm(liste, '2026-11-30');
+  assert.equal(freigabeAuf('doppelkopf', 'app', { ...ALLES, kalender: vorher }), 'aus');
+  const erster = kalenderAm(liste, '2026-12-01');
+  assert.equal(freigabeAuf('doppelkopf', 'app', { ...ALLES, kalender: erster }), 'spielbar');
+  assert.equal(freigabeAuf('skat', 'app', { ...ALLES, kalender: erster }), 'aus');
+  assert.equal(kalenderErlaubt(erster, true, 'browort', false), false);
+  assert.equal(kalenderErlaubt(kalenderAm(liste, '2026-12-02'), true, 'browort', false), true);
+  // Was kein Spiel ist, fragt den Kalender nicht.
+  assert.equal(kalenderErlaubt(erster, true, 'shop', false), true);
+  assert.equal(kalenderErlaubt(erster, false, 'browort', false), true);
+  assert.deepEqual([...kalenderFrei(erster, true)!], ['doppelkopf']);
 });
 
 test('Kalender: ein offenes Tuerchen hebt kein „aus" und kein nurIos auf', () => {
@@ -136,7 +150,7 @@ test('Kalender: die Sicht verraet nur offene Tuerchen und das naechste', () => {
 test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', async () => {
   const ctx = await createTestContext();
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
-  const kalender = kalenderAm(LISTE, '2026-12-01');
+  const kalender = kalenderAm(`${LISTE},5:browort`, '2026-12-01');
   const app = await buildApp({
     db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30,
     umfang: { ...ALLES, kalender },
@@ -149,8 +163,56 @@ test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', 
     assert.equal(ausApp.statusCode, 200);
     const sicht = ausApp.json();
     assert.equal(sicht.aktiv, true);
-    assert.deepEqual(sicht.tueren.map((t: { zustand: string }) => t.zustand), ['heute', 'morgen', 'zu']);
+    assert.deepEqual(sicht.tueren.map((t: { zustand: string }) => t.zustand), ['heute', 'morgen', 'zu', 'zu']);
     assert.equal(sicht.tueren[2].spiel, undefined);
+
+    // Gesperrt auch per direktem Aufruf: Spielauswahl und Solo-Route der App.
+    const spiele = await app.inject({ method: 'GET', url: '/api/games', headers: { origin: APP_ORIGIN } });
+    assert.deepEqual(spiele.json().map((g: { id: string }) => g.id), ['golf']);
+    const browortApp = await app.inject({ method: 'GET', url: '/api/browort', headers: { origin: APP_ORIGIN } });
+    assert.equal(browortApp.statusCode, 404);
+    const browortWeb = await app.inject({ method: 'GET', url: '/api/browort' });
+    assert.notEqual(browortWeb.statusCode, 404);
+  } finally {
+    await app.close();
+    await ctx.close();
+  }
+});
+
+test('Kalender-Belohnung: Sieg hinter offenem Tuerchen → abholen → Stueck im Besitz, nur einmal', async () => {
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  await seedInvite(ctx.db);
+  const kalender = kalenderAm('doppelkopf,browort', '2026-12-01');
+  runtime.beiSieg = siegMerker(ctx.db, kalender);
+  const app = await buildApp({
+    db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30,
+    umfang: { ...ALLES, kalender },
+  });
+  try {
+    const anna = await createVerifiedAccount(ctx, 'Anna');
+    const token = await createSession(ctx.auth, anna.accountId);
+    const kopf = { origin: APP_ORIGIN, authorization: `Bearer ${token}` };
+    const tuer = async () => (await app.inject({ method: 'GET', url: '/api/kalender', headers: kopf })).json().tueren[0];
+
+    assert.deepEqual((await tuer()).belohnung, { stueck: 'hut-doktorhut', zustand: 'offen' });
+    // Ohne Sieg gibt es nichts.
+    const zuFrueh = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/doppelkopf', headers: kopf });
+    assert.equal(zuFrueh.statusCode, 409);
+
+    // Ein Sieg (so meldet ihn die Laufzeit) — Browort bleibt unberührt, sein Türchen ist zu.
+    await runtime.beiSieg!(anna.accountId, 'doppelkopf');
+    assert.equal((await tuer()).belohnung.zustand, 'gewonnen');
+
+    const abgeholt = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/doppelkopf', headers: kopf });
+    assert.equal(abgeholt.statusCode, 200, abgeholt.body);
+    assert.equal(abgeholt.json().tueren[0].belohnung.zustand, 'abgeholt');
+    const besitz = await ctx.db.select().from(schema.accountCosmetic).where(eq(schema.accountCosmetic.accountId, anna.accountId));
+    assert.ok(besitz.some((z) => z.itemId === 'hut-doktorhut'));
+
+    // Nochmal abholen schenkt nichts Neues und schlägt nicht fehl.
+    const nochmal = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/doppelkopf', headers: kopf });
+    assert.equal(nochmal.statusCode, 200);
   } finally {
     await app.close();
     await ctx.close();

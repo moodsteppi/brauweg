@@ -11,17 +11,28 @@
  * ihn davor (`5:kegeln`); Eintraege ohne Tag zaehlen ab dem letzten weiter.
  * Ein Tuerchen oeffnet um 0 Uhr Berliner Zeit.
  *
- * Wirkung — NUR fuer Anfragen aus der App (iOS und Android):
+ * Wirkung — NUR fuer Anfragen aus der App (iOS und Android), und STRENG
+ * (Tom, 01.12.2026: „alle anderen Spiele müssen ausgeblendet sein … erst ab
+ * dann spielbar … als Überraschung. Das gilt auch für die Angebote im Shop"):
  *
- * - Ein geschlossenes Tuerchen nimmt nichts weg: Was `UMFANG` und `FREIGABE`
- *   ohnehin anbieten, bleibt (Tom, 30.11.2026 — Tuerchen 1 ist Doppelkopf,
- *   das Herzstueck der App; ein Kalender, der es bis dahin versteckt, waere
- *   ein Fehler, keine Spannung).
- * - Ein Spiel hinter einem offenen Tuerchen ist `spielbar`, auch wenn
- *   `UMFANG` es nicht nennt und `FREIGABE` (games/registry.ts) es in der App
- *   auf „Bald" stellt. Das ist der Sinn des Kalenders: Das Tuerchen IST die
- *   Freigabe. Was `FREIGABE` in der App ganz ausblendet (`aus`, z. B.
- *   Werwolf) und was es nur auf iOS gibt, bleibt dabei, wie es ist.
+ * - Spielbar ist nur, was hinter einem OFFENEN Tuerchen steht. Jedes andere
+ *   Spiel der Registry ist in der App `aus` — hinter einem geschlossenen
+ *   Tuerchen genauso wie ganz ohne Tuerchen. Auch ueber `UMFANG` hinweg.
+ * - Ein offenes Tuerchen macht das Spiel `spielbar`, auch wenn `UMFANG` es
+ *   nicht nennt und `FREIGABE` es in der App auf „Bald" stellt. `aus` in
+ *   FREIGABE (Werwolf) und `nurIos` bleiben.
+ * - Dasselbe fuer die Solo-Spiele des Umfangs (`SPIEL_FUNKTIONEN` unten:
+ *   Browort, Kartenmanufaktur …): ohne offenes Tuerchen zu, mit offenem frei.
+ *   Funktionen, die kein Spiel sind (Shop, Clan, Profil, Lernpfad …),
+ *   beruehrt der Kalender nicht.
+ * - Angebote, die zu einem Spiel gehoeren (Tagesmarkt je Spiel,
+ *   Inhaltspakete), stehen in der App erst mit dessen Tuerchen.
+ * - Die Abstimmung ueber kommende Spiele („Kommt bald") entfaellt in der App:
+ *   Was kommt, ist eine Ueberraschung.
+ *
+ * Bis zum 01.12.2026 nahm ein geschlossenes Tuerchen nichts weg (Doppelkopf
+ * stand auf Tuerchen 1 und sollte am 30.11. nicht fehlen). Tom hat es am
+ * 1.12. umgedreht; jetzt ist Doppelkopf offen, und alles Weitere kommt Tag fuer Tag.
  *
  * Warum nur die App: Der Auftrag galt der App, und auf der Webseite laeuft
  * auf `staging` jedes Spiel — ein Kalender dort haette Golf und Kegeln bis
@@ -39,6 +50,22 @@
  * Zum Ausprobieren eines anderen Tages: `UMFANG_KALENDER_HEUTE=2026-12-05`.
  * Nur fuer Tests und Bildschirmfotos — auf keiner echten Ausgabe setzen.
  */
+
+/**
+ * Solo-Spiele des Umfangs (src/umfang.ts), die der Kalender wie Spiele
+ * behandelt: in der App erst mit ihrem Tuerchen. Alles andere in FUNKTIONEN
+ * ist kein Spiel und bleibt, wie `UMFANG` es sagt.
+ */
+export const SPIEL_FUNKTIONEN: readonly string[] = [
+  'kartenmanufaktur',
+  'browort',
+  'clanwort',
+  'flyingbro',
+  'prosubway',
+  'brosiedler',
+  // Der BroweG-Bock (Mehrkampf) — eine Serie aus mehreren Spielen.
+  'mehrkampf',
+];
 
 /** Ein Tuerchen: am `tag`. Dezember oeffnet `spiel`. */
 export interface KalenderTuer {
@@ -169,6 +196,11 @@ export interface KalenderTuerSicht {
    * Spaetere bleiben geheim: Sonst stuende der ganze Plan im Netzwerkverkehr.
    */
   readonly spiel?: string;
+  /**
+   * Die Belohnung des Tuerchens (src/kalender-belohnung.ts), nur bei offenen
+   * Tuerchen und angemeldetem Konto: das Katalogstueck und wie weit man ist.
+   */
+  readonly belohnung?: { readonly stueck: string; readonly zustand: 'offen' | 'gewonnen' | 'abgeholt' };
 }
 
 export interface KalenderSicht {
@@ -212,4 +244,27 @@ export function kalenderZeile(kalender: Kalender | undefined, fehler: readonly s
   const liste = kalender.tueren.map((t) => `${t.tag}:${t.spiel}`).join(', ');
   return `Kalender (${kalender.tueren.length} Tuerchen, nur App, heute Tag ${kalenderTag(kalender.heute())}): ${liste}` +
     (fehler.length > 0 ? `; UMFANG_KALENDER verworfen: ${fehler.join(', ')}` : '');
+}
+
+/**
+ * Was in der App gerade frei ist, solange der Kalender gilt: die Kennungen
+ * hinter offenen Tuerchen. `null` heisst: kein Kalender oder keine App — dann
+ * gilt der Umfang allein.
+ */
+export function kalenderFrei(kalender: Kalender | undefined, inApp: boolean): ReadonlySet<string> | null {
+  if (!kalender || !inApp) return null;
+  const tag = kalenderTag(kalender.heute());
+  return new Set(kalender.tueren.filter((t) => t.tag <= tag).map((t) => t.spiel));
+}
+
+/**
+ * Darf diese Kennung in der App laufen? Spiele und Solo-Spiele nur mit
+ * offenem Tuerchen; alles andere (`shop`, `clanchat` …) fragt den Kalender
+ * nicht. Ohne Kalender oder ausserhalb der App immer ja.
+ */
+export function kalenderErlaubt(kalender: Kalender | undefined, inApp: boolean, kennung: string, istSpiel: boolean): boolean {
+  const frei = kalenderFrei(kalender, inApp);
+  if (!frei) return true;
+  if (!istSpiel && !SPIEL_FUNKTIONEN.includes(kennung)) return true;
+  return frei.has(kennung);
 }

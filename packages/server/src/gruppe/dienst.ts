@@ -553,6 +553,11 @@ export class GruppenDienst {
     return this.jetzt() - (this.lebenszeichen.get(kontoId) ?? 0) <= ONLINE_MS;
   }
 
+  /** Das Spiel, das die Gruppe dieses Kontos gerade gewählt hat (für die Freigabe beim Start). */
+  modusVon(kontoId: string): string | undefined {
+    return this.gruppeVonKonto(kontoId)?.modus.spiel;
+  }
+
   private gruppeVonKonto(kontoId: string): Gruppe | undefined {
     const id = this.gruppeVon.get(kontoId);
     return id ? this.gruppen.get(id) : undefined;

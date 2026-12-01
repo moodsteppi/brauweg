@@ -448,7 +448,13 @@
 /* Offen: die Tuer steht schraeg auf, das Spiel schaut heraus. */
 .ak-tuer-offen .ak-fluegel,
 .ak-tuer-heute-auf .ak-fluegel {
-  transform: rotateY(-72deg);
+  /* Weit offen: bei -72° deckte der Fluegel Robins Pinguin zur Haelfte zu (Tom, 01.12.2026). */
+  transform: rotateY(-84deg);
+}
+/* Robins Bilder sind 16:10, die Kachel 3:4: Der mittige Ausschnitt schnitt den
+   Pinguin links ab. Etwas nach links ruecken, dort steht in allen fuenf Bildern das Motiv. */
+.ak-tuer .ak-bild {
+  background-position: 32% 50%;
 }
 /* Die Zahl auf dem aufgeklappten Fluegel waere nur noch ein Strich. */
 :is(.ak-tuer-offen, .ak-tuer-heute-auf) .ak-zahl {
@@ -763,6 +769,102 @@
 /* Ein Hauch Schnee auf dem Text der Platte. */
 .ak-knopf-text strong {
   text-shadow: 0 1px 0 #4a2208, 0 0 8px rgba(255, 215, 90, 0.35);
+}
+
+/* ---------- Belohnung je Türchen (erster Sieg → Accessoire) ---------- */
+.ak-belohnung {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1.5px solid rgba(245, 192, 46, 0.35);
+  text-align: left;
+}
+.ak-belohnung-bild {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 215, 90, 0.35), rgba(0, 0, 0, 0.2));
+}
+.ak-belohnung-offen .ak-belohnung-bild {
+  filter: grayscale(0.6) brightness(0.8);
+}
+.ak-belohnung-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ak-belohnung-text small {
+  font: 800 11px var(--ak-txt);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ak-gold-hell);
+}
+.ak-belohnung-text strong {
+  font: 800 14px/1.2 var(--ak-txt);
+  color: var(--ak-text);
+}
+.ak-belohnung-gewonnen {
+  border-color: var(--ak-gold);
+  box-shadow: 0 0 18px rgba(255, 200, 70, 0.45);
+  animation: ak-glimmen 1.8s ease-in-out infinite;
+}
+.ak-abholen {
+  flex: none;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid #8a5a10;
+  background: linear-gradient(180deg, #ffe08a, #f5c02e 55%, #d99a12);
+  color: #3a2108;
+  font: 400 16px var(--ak-anz);
+  box-shadow: 0 3px 0 #7a4a0e;
+}
+.ak-belohnung-jubel .ak-belohnung-bild {
+  animation: ak-auftauchen 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.ak-frueher {
+  margin: 0 0 12px;
+}
+.ak-frueher-tag {
+  font: 400 14px var(--ak-anz);
+  color: var(--ak-gold-hell);
+}
+.ak-frueher .ak-belohnung {
+  margin-top: 4px;
+}
+.ak-marke {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #2fbf5a;
+  color: #fff;
+  font: 900 13px var(--ak-txt);
+  box-shadow: 0 0 0 2px #22130a;
+}
+.ak-marke-offen {
+  background: rgba(20, 10, 4, 0.8);
+  box-shadow: 0 0 0 1.5px var(--ak-gold);
+  font-size: 12px;
+}
+.ak-marke-gewonnen {
+  background: var(--ak-rot);
+  animation: ak-puls 1.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

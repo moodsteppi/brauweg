@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { api, type KalenderSicht, type KalenderTuer } from '../api';
+import { api, SLOTS, type KalenderSicht, type KalenderTuer, type Slot } from '../api';
+import { StueckBild } from '../spind/StueckBild';
 import { t } from '../i18n';
 import { bannerFuer } from '../screens/StartNeu';
 import { kalenderGesehen, merkeKalenderGesehen } from './kalender-gesehen';
@@ -21,7 +22,7 @@ import './adventskalender.css';
  */
 
 /** Der Kalender vom Server; `null`, solange er laedt oder nicht aktiv ist. */
-export function useKalender(): KalenderSicht | null {
+export function useKalender(): [KalenderSicht | null, (sicht: KalenderSicht) => void] {
   const [sicht, setSicht] = useState<KalenderSicht | null>(null);
   useEffect(() => {
     let lebt = true;
@@ -36,7 +37,7 @@ export function useKalender(): KalenderSicht | null {
       lebt = false;
     };
   }, []);
-  return sicht;
+  return [sicht, setSicht];
 }
 
 /**
@@ -128,7 +129,9 @@ function useUhr(): Date {
 export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOeffne: () => void }): React.JSX.Element {
   const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
   const naechste = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
-  const neu = !!heute && kalenderGesehen() < heute.tag;
+  // Liegt irgendwo eine gewonnene Belohnung bereit, leuchtet der Knopf ebenfalls.
+  const abholbar = sicht.tueren.some((tuer) => tuer.belohnung?.zustand === 'gewonnen');
+  const neu = (!!heute && kalenderGesehen() < heute.tag) || abholbar;
   const zahl = heute?.tag ?? naechste?.tag;
   return (
     <button
@@ -146,7 +149,7 @@ export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOef
         <small>Adventskalender</small>
         <strong>{heute ? `Türchen ${heute.tag}` : naechste ? `ab ${naechste.tag}. Dez.` : 'Alle offen'}</strong>
       </span>
-      {neu && <b className="ak-knopf-punkt">neu</b>}
+      {neu && <b className="ak-knopf-punkt">{abholbar ? '🎁' : 'neu'}</b>}
     </button>
   );
 }
@@ -215,12 +218,75 @@ function Bild({ spiel, unscharf = false }: { spiel?: string; unscharf?: boolean 
   );
 }
 
+/**
+ * Die Belohnung eines Tuerchens (Tom, 01.12.2026): einmal gewinnen, dann ein
+ * Accessoire passend zum Spiel abholen. Der Server merkt sich den Sieg
+ * (kalender-belohnung.ts); hier steht nur, wie weit man ist.
+ */
+function Belohnung({
+  tuer,
+  onAbholen,
+}: {
+  tuer: KalenderTuer;
+  onAbholen: (spiel: string) => Promise<void>;
+}): React.JSX.Element | null {
+  const [laeuft, setLaeuft] = useState(false);
+  const [jubel, setJubel] = useState(false);
+  const b = tuer.belohnung;
+  if (!b || !tuer.spiel) return null;
+  const slot = (SLOTS.find((x) => b.stueck.startsWith(`${x}-`)) ?? 'hut') as Slot;
+  const name = t(`kosmetik.${b.stueck}`);
+  return (
+    <div className={`ak-belohnung ak-belohnung-${b.zustand}${jubel ? ' ak-belohnung-jubel' : ''}`}>
+      <span className="ak-belohnung-bild">
+        <StueckBild itemId={b.stueck} slot={slot} groesse={3.2} />
+      </span>
+      <span className="ak-belohnung-text">
+        {b.zustand === 'offen' && (
+          <>
+            <small>Hol dir einen Sieg</small>
+            <strong>Belohnung: {name}</strong>
+          </>
+        )}
+        {b.zustand === 'gewonnen' && (
+          <>
+            <small>Gewonnen!</small>
+            <strong>{name} wartet</strong>
+          </>
+        )}
+        {b.zustand === 'abgeholt' && (
+          <>
+            <small>Abgeholt ✓</small>
+            <strong>{name} liegt im Spind</strong>
+          </>
+        )}
+      </span>
+      {b.zustand === 'gewonnen' && (
+        <button
+          type="button"
+          className="ak-abholen"
+          disabled={laeuft}
+          onClick={() => {
+            setLaeuft(true);
+            void onAbholen(tuer.spiel!)
+              .then(() => setJubel(true))
+              .finally(() => setLaeuft(false));
+          }}
+        >
+          Abholen 🎁
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Die grosse Tuer von heute. Zu, bis man tippt — dann schwingt sie auf und das Spiel kommt heraus. */
 function HeuteTuer({
   tuer,
   onSpielen,
   onAuf,
   onWeiter,
+  onAbholen,
 }: {
   tuer: KalenderTuer;
   onSpielen: (spiel: string) => void;
@@ -228,6 +294,8 @@ function HeuteTuer({
   onAuf: () => void;
   /** Beim App-Start (TagesTuer): zweiter Knopf „Weiter zum Hauptmenü". */
   onWeiter?: () => void;
+  /** Belohnung abholen (nur im Kalender; die Tür beim App-Start zeigt sie nur an). */
+  onAbholen?: (spiel: string) => Promise<void>;
 }): React.JSX.Element {
   const [offen, setOffen] = useState(() => kalenderGesehen() >= tuer.tag);
   const [geradeAuf, setGeradeAuf] = useState(false);
@@ -296,6 +364,7 @@ function HeuteTuer({
                 Jetzt spielen
               </button>
             )}
+            <Belohnung tuer={tuer} onAbholen={onAbholen ?? (async () => undefined)} />
             {onWeiter && (
               <button type="button" className="ak-weiter" onClick={onWeiter}>
                 Weiter zum Hauptmenü
@@ -378,14 +447,36 @@ export function TagesTuer({
 }
 
 export function Adventskalender({
-  sicht,
+  sicht: start,
   onZu,
   onSpielen,
+  onNeu,
 }: {
   sicht: KalenderSicht;
   onZu: () => void;
   onSpielen: (spiel: string) => void;
+  /** Nach dem Abholen: der neue Stand, damit auch der Knopf auf der Startseite ihn kennt. */
+  onNeu?: (sicht: KalenderSicht) => void;
 }): React.JSX.Element {
+  const [sicht, setSicht] = useState(start);
+  // Beim Öffnen frisch holen: Ein Sieg seit dem Laden der Startseite soll gleich zum Abholen bereitstehen.
+  useEffect(() => {
+    let lebt = true;
+    api
+      .kalender()
+      .then((neu) => {
+        if (lebt && neu.aktiv) setSicht(neu);
+      })
+      .catch(() => undefined);
+    return () => {
+      lebt = false;
+    };
+  }, []);
+  const abholen = async (spiel: string): Promise<void> => {
+    const neu = await api.kalenderBelohnung(spiel);
+    setSicht(neu);
+    onNeu?.(neu);
+  };
   const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
   const morgen = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
   const [wackelt, setWackelt] = useState<number | null>(null);
@@ -435,7 +526,17 @@ export function Adventskalender({
       </header>
 
       <div className="ak-inhalt-scroll">
-        {heute && <HeuteTuer key={heute.tag} tuer={heute} onSpielen={onSpielen} onAuf={() => setHeuteAuf(true)} />}
+        {heute && <HeuteTuer key={heute.tag} tuer={heute} onSpielen={onSpielen} onAuf={() => setHeuteAuf(true)} onAbholen={abholen} />}
+
+        {/* Gewonnene Belohnungen früherer Türchen, die noch abzuholen sind (offene stehen als 🎁 an der Kachel). */}
+        {sicht.tueren
+          .filter((tuer) => tuer.zustand === 'offen' && tuer.belohnung?.zustand === 'gewonnen')
+          .map((tuer) => (
+            <div key={tuer.tag} className="ak-frueher">
+              <span className="ak-frueher-tag">Türchen {tuer.tag}</span>
+              <Belohnung tuer={tuer} onAbholen={abholen} />
+            </div>
+          ))}
         {morgen && <Morgen tuer={morgen} erstes={sicht.tag === 0} />}
 
         <div className="ak-wand">
@@ -457,6 +558,11 @@ export function Adventskalender({
                 </span>
                 {auf && tuer.spiel && <span className="ak-name">{spielName(tuer.spiel)}</span>}
                 {zustand === 'zu' && <span className="ak-schloss" aria-hidden>🔒</span>}
+                {tuer.belohnung?.zustand === 'gewonnen' && <span className="ak-marke ak-marke-gewonnen" aria-label="Belohnung abholen">🎁</span>}
+                {tuer.belohnung?.zustand === 'abgeholt' && <span className="ak-marke" aria-label="Belohnung abgeholt">✓</span>}
+                {tuer.belohnung?.zustand === 'offen' && zustand !== 'heute' && (
+                  <span className="ak-marke ak-marke-offen" aria-label="Belohnung: einmal gewinnen">🎁</span>
+                )}
               </button>
             );
           })}
