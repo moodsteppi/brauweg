@@ -11,10 +11,17 @@ import {
   rasterVon,
   teilBlattVon,
   teilBuehnenBlattVon,
+  LEINWAND_2D,
+  TEILE_2D,
+  bild2D,
+  pose2D,
+  teilBild2D,
+  TEILE,
   type Emote,
   type Figur,
   type Teil,
 } from './lobby';
+import { pinguinNeu } from './pinguin-schalter';
 
 /** Bühnenblätter, die schon geladen sind — ein zweites Mal blitzt nichts. */
 const geladen = new Set<string>();
@@ -98,6 +105,85 @@ export function LobbyFigur({
   /** Nur ein Bild zeigen (Emote-Rad): das wievielte, 0–1 der Folge. */
   standbild?: number;
   /** Angezogene Teile (Kappe, Brille, Münze) — wirken nur beim neuen Grundpinguin. */
+  teile?: readonly Teil[];
+}): React.JSX.Element {
+  const flach = pose2D(figur, emote);
+  if (flach) return <Figur2D figur={figur} emote={emote} pose={flach} hoehe={hoehe} onFertig={onFertig} standbild={standbildWunsch !== undefined} teile={teile} />;
+  return <Figur3D figur={figur} emote={emote} onFertig={onFertig} hoehe={hoehe} standbild={standbildWunsch} teile={teile} />;
+}
+
+/**
+ * Die gemalte 2D-Figur (Tom, 01.12.2026 — 3D-Renderings gingen nicht, der
+ * Kalender sollte in den Store). Je Pose ein Standbild; bewegt wird mit CSS
+ * (`startgruppe.css`, `.sg-figur-2d`): ein Emote hüpft bzw. wippt für die
+ * Dauer seines Rasters und meldet sich dann wie die 3D-Folge über `onFertig`.
+ * Die Teile liegen als ganze Ebenen darüber — der Kopf steht in jeder Pose an
+ * derselben Stelle (Bestellung, Regel 3); beim Verbeugen nicht, dann ohne Teile.
+ */
+function Figur2D({
+  figur,
+  emote,
+  pose,
+  hoehe,
+  onFertig,
+  standbild,
+  teile,
+}: {
+  figur: Figur;
+  emote: Emote;
+  pose: Emote;
+  hoehe: string;
+  onFertig?: () => void;
+  standbild: boolean;
+  teile: readonly Teil[];
+}): React.JSX.Element {
+  const fertig = useRef(onFertig);
+  fertig.current = onFertig;
+  const raster = rasterVon(emote);
+  useEffect(() => {
+    if (standbild || emote === 'stand' || raster.schleife) return;
+    const uhr = window.setTimeout(() => fertig.current?.(), raster.sekunden * 1000);
+    return () => window.clearTimeout(uhr);
+  }, [emote, standbild, raster]);
+  const ebenen = [
+    // Nur der Grundpinguin trägt Teile. Ohne `?pinguin=neu` (App, Produktion) trägt er
+    // Kappe, Brille und Münze fest — im alten 3D-Blatt eingebrannt —, also hier alle drei.
+    ...(figur === 'basis' && pose !== 'verbeugen'
+      ? (pinguinNeu ? teile : TEILE).filter((t) => TEILE_2D.includes(t)).map(teilBild2D)
+      : []),
+    bild2D(figur, pose),
+  ];
+  return (
+    <span
+      className="sg-figur sg-figur-2d"
+      data-emote={standbild ? 'stand' : emote}
+      aria-hidden="true"
+      style={{
+        height: hoehe,
+        aspectRatio: String(LEINWAND_2D.breite / LEINWAND_2D.hoehe),
+        backgroundImage: ebenen.map((u) => `url(${u})`).join(', '),
+        backgroundSize: '100% 100%',
+        backgroundRepeat: 'no-repeat',
+        marginBottom: `calc(${hoehe} * ${(LEINWAND_2D.fuss - 1).toFixed(3)})`,
+        ['--sg-dauer' as string]: `${raster.sekunden}s`,
+      }}
+    />
+  );
+}
+
+function Figur3D({
+  figur,
+  emote,
+  onFertig,
+  hoehe,
+  standbild: standbildWunsch,
+  teile = [],
+}: {
+  figur: Figur;
+  emote: Emote;
+  onFertig?: () => void;
+  hoehe: string;
+  standbild?: number;
   teile?: readonly Teil[];
 }): React.JSX.Element {
   const raster = rasterVon(emote);

@@ -2222,3 +2222,53 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+
+/* Gemalte 2D-Figur (LobbyFigur.tsx, Figur2D): Bewegung per CSS statt Daumenkino.
+   Im Stand still — das Dauerwippen wirkte auf Robin „längender“ (29.11.2026). */
+.sg-figur-2d {
+  display: inline-block;
+  transform-origin: 50% 94%;
+  animation: var(--sg-2d-anim, none) var(--sg-dauer, 1.2s) ease-in-out both;
+}
+.sg-figur-2d[data-emote='winken'] { --sg-2d-anim: sg2d-wippen; }
+.sg-figur-2d[data-emote='jubeln'] { --sg-2d-anim: sg2d-huepfen; }
+.sg-figur-2d[data-emote='lachen'] { --sg-2d-anim: sg2d-schuetteln; }
+.sg-figur-2d[data-emote='daumen'] { --sg-2d-anim: sg2d-nicken; }
+.sg-figur-2d[data-emote='verbeugen'] { --sg-2d-anim: sg2d-nicken; }
+.sg-figur-2d[data-emote='schneeball'] { --sg-2d-anim: sg2d-wurf; }
+.sg-figur-2d[data-emote='tanzen'] {
+  --sg-2d-anim: sg2d-tanzen;
+  animation-iteration-count: infinite;
+}
+@keyframes sg2d-wippen {
+  25% { transform: rotate(-3deg); }
+  50% { transform: rotate(2deg); }
+  75% { transform: rotate(-2deg); }
+}
+@keyframes sg2d-huepfen {
+  20% { transform: translateY(0) scale(1.04, 0.95); }
+  45% { transform: translateY(-14%) scale(0.97, 1.04); }
+  70% { transform: translateY(0) scale(1.05, 0.94); }
+  85% { transform: translateY(-4%); }
+}
+@keyframes sg2d-schuetteln {
+  15%, 45%, 75% { transform: rotate(-2.5deg) scale(1.01); }
+  30%, 60%, 90% { transform: rotate(2.5deg) scale(1.01); }
+}
+@keyframes sg2d-nicken {
+  40% { transform: scale(1.03, 0.97); }
+  70% { transform: scale(0.99, 1.01); }
+}
+@keyframes sg2d-wurf {
+  30% { transform: rotate(-6deg) translateX(-3%); }
+  55% { transform: rotate(5deg) translateX(3%); }
+}
+@keyframes sg2d-tanzen {
+  25% { transform: rotate(-5deg) translateY(-3%); }
+  50% { transform: rotate(0) translateY(0); }
+  75% { transform: rotate(5deg) translateY(-3%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-figur-2d { animation: none !important; }
+}
