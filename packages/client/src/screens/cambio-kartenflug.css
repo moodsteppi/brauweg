@@ -1,0 +1,32 @@
+.doko.doko--cambio > .cambio-flugbahn[aria-hidden] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 8;
+}
+.cambio-flugkarte {
+  position: absolute;
+  overflow: hidden;
+  border-radius: .35rem;
+  perspective: 320px;
+  box-shadow: 0 4px 10px #07171366;
+  animation: cambio-kartenflug 340ms cubic-bezier(.27,.65,.32,1) both;
+}
+.cambio-flug-inhalt { width: 100%; height: 100%; transform-style: preserve-3d; }
+.cambio-flug-inhalt.dreht { animation: cambio-wenden 340ms ease-in-out both; }
+.cambio-flug-seite { position: absolute; inset: 0; overflow: hidden; border-radius: .35rem; background: #fffaf0; backface-visibility: hidden; }
+.cambio-flug-seite.rueckseite { transform: rotateY(180deg); }
+@keyframes cambio-wenden { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
+.cambio-flug-seite > :is(.pc-img,.pc-back,.pc-text) { display: block; width: 100%; height: 100%; }
+@keyframes cambio-kartenflug {
+  from { transform: none; }
+  52% { transform: translate(var(--mitte-x), var(--mitte-y)) rotate(-5deg); }
+  to { transform: translate(var(--flug-x), var(--flug-y)) scale(var(--flug-skala)); }
+}
+.doko--cambio:has(.cambio-flugkarte[data-ziel="drawn"]) .cambio-gezogen { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .cambio-flugkarte { animation-duration: 1ms; opacity: 0; }
+}
+
+.doko--cambio.hat-kartenflug .cambio-gezogen { animation: none; }

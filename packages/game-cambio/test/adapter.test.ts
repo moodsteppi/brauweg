@@ -229,3 +229,35 @@ test('ein Aussteiger wird vermerkt, die Partie laeuft weiter', () => {
   assert.ok(cambio.standings(p).find((s) => s.seat === 2)!.left);
   assert.equal(cambio.isFinished(p), false);
 });
+
+test('Kartenbewegungen zeigen allen Sitzen dieselben Wege, aber keine verdeckten Werte', () => {
+  const p = partie();
+  const seat = cambio.currentActor(p)!;
+  const ziehen = cambio.act(p, seat, { type: 'drawStock', seat });
+  const fremd = cambio.spectatorView(ziehen).round!;
+  assert.equal(fremd.drawn, null);
+  assert.deepEqual(fremd.lastMove, { nr: 1, seat, from: 'stock', to: 'drawn' });
+  assert.deepEqual(cambio.viewFor(ziehen, seat).round!.lastMove, fremd.lastMove);
+
+  const ziel = { seat, index: 2 };
+  const tauschen = cambio.act(ziehen, seat, { type: 'swap', ...ziel });
+  assert.deepEqual(cambio.spectatorView(tauschen).round!.lastMove,
+    { nr: 2, seat, from: 'drawn', to: ziel });
+
+  const nehmen = cambio.act(p, seat, { type: 'takeDiscard', ...ziel });
+  assert.deepEqual(nehmen.current!.lastMove, { nr: 1, seat, from: 'discard', to: ziel });
+  assert.deepEqual(cambio.act(ziehen, seat, { type: 'discardDrawn', seat }).current!.lastMove,
+    { nr: 2, seat, from: 'drawn', to: 'discard' });
+});
+
+test('Nur ein ausgeführter Kartentausch veröffentlicht die beiden Plätze', () => {
+  const p = partie();
+  const seat = cambio.currentActor(p)!;
+  const a = { seat: (seat + 1) % 4, index: 1 };
+  const b = { seat, index: 1 };
+  const dame = { ...p, current: { ...p.current!, phase: 'action' as const, pendingAction: 'lookAndSwap' as const } };
+  const blick = cambio.act(dame, seat, { type: 'resolveAction', seat, targets: [a] });
+  assert.equal(cambio.spectatorView(blick).round!.lastMove, undefined);
+  const tausch = cambio.act(blick, seat, { type: 'resolveAction', seat, targets: [b] });
+  assert.deepEqual(cambio.spectatorView(tausch).round!.lastMove, { nr: 1, seat, from: a, to: b });
+});

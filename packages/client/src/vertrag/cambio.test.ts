@@ -28,6 +28,7 @@ const RUNDENFELDER = [
   'rs',
   'hands',
   'stockCount',
+  'lastMove',
   'inspection',
   'drawnEffect',
   'topDiscard',
