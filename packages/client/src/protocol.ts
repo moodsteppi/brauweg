@@ -396,7 +396,15 @@ export interface CambioTarget {
   index: number;
 }
 
+export interface CambioMove {
+  nr: number;
+  seat: number;
+  from: 'stock' | 'discard' | 'drawn' | CambioTarget;
+  to: 'discard' | 'drawn' | CambioTarget;
+}
+
 export interface CambioRoundView {
+  lastMove?: CambioMove;
   readonly inspection?: 'opening' | 'peek';
   drawnEffect?: 'peekOwn' | 'peekOther' | 'blindSwap' | 'lookAndSwap' | null;
   seat: number | null;

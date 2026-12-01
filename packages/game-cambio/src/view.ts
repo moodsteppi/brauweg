@@ -18,6 +18,7 @@
 import type { ActionKind, Card } from './cards.js';
 import {
   effectOf,
+  type CardMove,
   type Phase,
   type RoundAction,
   type RoundState,
@@ -40,6 +41,7 @@ export interface SeenSlot {
 }
 
 export interface PlayerView {
+  readonly lastMove?: CardMove;
   readonly inspection?: 'opening' | 'peek';
   /** Null bei Zuschauern. */
   readonly seat: number | null;
@@ -99,6 +101,7 @@ function sichtbareHaende(
 export function viewFor(state: RoundState, seat: number): PlayerView {
   return {
     seat,
+    lastMove: state.lastMove,
     phase: state.phase,
     seats: state.seats,
     dealer: state.dealer,
@@ -137,6 +140,7 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
 export function spectatorView(state: RoundState): PlayerView {
   return {
     seat: null,
+    lastMove: state.lastMove,
     phase: state.phase,
     seats: state.seats,
     dealer: state.dealer,
