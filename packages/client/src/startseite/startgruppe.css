@@ -2186,3 +2186,39 @@
   bottom: calc(100lvh - 100svh + env(safe-area-inset-bottom) + 12px);
   padding-bottom: 0;
 }
+
+/* Modus wählen: Spielart/Kurs und freie Plätze unter den Kacheln (30.11.2026 —
+   „Spielen“ startet nur noch, eingestellt wird hier). */
+:is(.sg, .gg) .sg-modus-einstellung {
+  display: grid;
+  grid-template-columns: 6.2em 1fr;
+  align-items: center;
+  column-gap: 8px;
+  margin: 0 0 6px;
+}
+:is(.sg, .gg) .sg-modus-einstellung h3 {
+  margin: 0;
+  font: 400 14px var(--sg-anz);
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-modus-einstellung .sg-chips {
+  margin: 0;
+  min-width: 0;
+}
+:is(.sg, .gg) .sg-modus-einstellung .sg-chips button {
+  padding-inline: 10px;
+  font-size: 13px;
+}
+/* Die Golf-Reise als leiser Link unter den Kursen, kein dritter großer Knopf. */
+:is(.sg, .gg) .sg-golfreise {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 800 12px var(--sg-txt);
+  color: var(--sg-leise);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

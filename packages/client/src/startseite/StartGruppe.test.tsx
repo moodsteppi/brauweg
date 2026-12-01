@@ -43,17 +43,19 @@ it('ein eingeladener Freund tritt bei und steht dann auf der Bühne', () => {
   expect(screen.getByRole('region', { name: /Gruppe 2 von 8/ })).toBeTruthy();
 });
 
-it('Spielen führt bei Golf in den Golf-Einstieg und von dort über die Golf-Reise ins Spiel', () => {
+it('Spielen startet direkt — Kurs und freie Plätze stehen im Modus-Menü (Tom, 30.11.2026)', () => {
   const { onPick } = zeige();
+  // Kein Zwischenschritt mehr: Spielen startet den gewählten Modus (Probe: der Einstieg des Spiels).
   fireEvent.click(screen.getByRole('button', { name: /Spielen/ }));
-  // Vorgabe ist Golf: erst die Kursauswahl mit Sternen.
-  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
-  // Allein geht es über die Golf-Reise (Story-Karte) ins Spiel.
-  fireEvent.click(screen.getByRole('button', { name: /Golf-Reise/ }));
-  expect(screen.getByRole('region', { name: 'Karte der Kurse' })).toBeTruthy();
-  const spielen = screen.getAllByRole('button', { name: /Spielen/ });
-  fireEvent.click(spielen[spielen.length - 1]!);
   expect(onPick).toHaveBeenCalledWith('golf');
+  expect(screen.queryByRole('region', { name: 'Karte der Kurse' })).toBeNull();
+  // Eingestellt wird im Modus-Menü: Kurs und, wo Plätze frei sind, Bots oder Online.
+  fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
+  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Mit Bots auffüllen' })).toBeTruthy();
+  // Die Golf-Reise bleibt erreichbar, nur nicht mehr als Pflicht.
+  fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise und Sterne ansehen' }));
+  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
 });
 
 it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {

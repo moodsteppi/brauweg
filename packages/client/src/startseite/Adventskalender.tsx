@@ -138,6 +138,7 @@ export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOef
       onClick={onOeffne}
       aria-label={heute ? `Adventskalender, Türchen ${heute.tag}` : 'Adventskalender'}
     >
+      <Girlande />
       <span className="ak-knopf-tuer" aria-hidden>
         <span className="ak-knopf-zahl">{zahl ?? '★'}</span>
       </span>
@@ -147,6 +148,58 @@ export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOef
       </span>
       {neu && <b className="ak-knopf-punkt">neu</b>}
     </button>
+  );
+}
+
+/**
+ * Schmuck um den Kalender-Knopf (Tom, 30.11.2026: „ein bisschen Tannen und
+ * eine Glocke oder Weihnachtskugel drumherum"). Gezeichnet statt bestellt,
+ * damit er mit der Platte mitwaechst; die Kugeln schaukeln leise.
+ */
+function Girlande(): React.JSX.Element {
+  // Dichte Tannenzweige entlang der Oberkante, an den Ecken etwas voller.
+  const zweige = [4, 20, 36, 52, 68, 84, 100, 116, 132, 148, 164, 180, 196];
+  const nadeln = [-70, -50, -30, -12, 6, 24, 42, 60, 78];
+  return (
+    <svg className="ak-girlande" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden>
+      <defs>
+        <radialGradient id="ak-kugel-rot" cx="35%" cy="30%" r="70%">
+          <stop offset="0" stopColor="#ff9a8a" />
+          <stop offset="0.45" stopColor="#d0281e" />
+          <stop offset="1" stopColor="#5e0b07" />
+        </radialGradient>
+        <radialGradient id="ak-kugel-gold" cx="35%" cy="30%" r="70%">
+          <stop offset="0" stopColor="#fff4c0" />
+          <stop offset="0.45" stopColor="#efb823" />
+          <stop offset="1" stopColor="#6e4206" />
+        </radialGradient>
+      </defs>
+      {zweige.map((x, i) => (
+        <g key={x} transform={`translate(${x} ${4 + (i % 3)}) rotate(${(i % 2 ? 1 : -1) * (6 + (i % 3) * 4)})`}>
+          {nadeln.map((w) => (
+            <line
+              key={w}
+              x1="0"
+              y1="0"
+              x2={Math.sin((w * Math.PI) / 180) * 12}
+              y2={Math.cos((w * Math.PI) / 180) * 9}
+              stroke={i % 3 === 0 ? '#1d5530' : i % 3 === 1 ? '#2c7d45' : '#246b3b'}
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+      ))}
+      {/* Kugeln und Glocke sitzen an der Oberkante — tiefer hängend deckten sie die Schrift zu. */}
+      <g className="ak-schaukel ak-schaukel-1"><line x1="12" y1="8" x2="12" y2="11" stroke="#e0b050" strokeWidth="1.2" /><circle cx="12" cy="16" r="6" fill="url(#ak-kugel-rot)" /><circle cx="10" cy="14" r="1.4" fill="#fff" opacity="0.7" /></g>
+      <g className="ak-schaukel ak-schaukel-2"><line x1="96" y1="8" x2="96" y2="10" stroke="#e0b050" strokeWidth="1.2" /><circle cx="96" cy="13.5" r="4.5" fill="url(#ak-kugel-gold)" /><circle cx="94.5" cy="12" r="1.1" fill="#fff" opacity="0.7" /></g>
+      <g className="ak-schaukel ak-schaukel-3"><line x1="160" y1="8" x2="160" y2="10" stroke="#e0b050" strokeWidth="1.2" /><circle cx="160" cy="14" r="5" fill="url(#ak-kugel-rot)" /><circle cx="158.5" cy="12.5" r="1.2" fill="#fff" opacity="0.7" /></g>
+      <g className="ak-schaukel ak-schaukel-2">
+        <path d="M188 8 q-1.2 9 -7.5 12 h15 q-6.3 -3 -7.5 -12 z" fill="url(#ak-kugel-gold)" stroke="#6e4206" strokeWidth="0.8" />
+        <circle cx="188" cy="21.5" r="2" fill="#6e4206" />
+        <path d="M183 6 q5 -5 10 0 M188 4.5 l-4 5 M188 4.5 l4 5" fill="none" stroke="#d0281e" strokeWidth="2.2" strokeLinecap="round" />
+      </g>
+    </svg>
   );
 }
 
