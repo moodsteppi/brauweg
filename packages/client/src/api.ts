@@ -19,7 +19,7 @@ import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { herkunft } from './herkunft';
-import { setzeUmfang } from './umfang';
+import { setzeKalenderFrei, setzeUmfang } from './umfang';
 
 export class ApiError extends Error {
   constructor(
@@ -307,6 +307,8 @@ export interface Me {
    * nicht, und dann ist ebenfalls alles an.
    */
   umfang?: string[] | null;
+  /** Dezember-Kalender, nur App: was hinter offenen Tuerchen steht (`null` = kein Kalender). */
+  kalenderFrei?: string[] | null;
 }
 
 export interface RankingEntry {
@@ -987,6 +989,7 @@ export const api = {
   me: () =>
     request<Me>('/me').then((me) => {
       setzeUmfang(me.umfang);
+      setzeKalenderFrei(me.kalenderFrei);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */

@@ -448,7 +448,13 @@
 /* Offen: die Tuer steht schraeg auf, das Spiel schaut heraus. */
 .ak-tuer-offen .ak-fluegel,
 .ak-tuer-heute-auf .ak-fluegel {
-  transform: rotateY(-72deg);
+  /* Weit offen: bei -72° deckte der Fluegel Robins Pinguin zur Haelfte zu (Tom, 01.12.2026). */
+  transform: rotateY(-84deg);
+}
+/* Robins Bilder sind 16:10, die Kachel 3:4: Der mittige Ausschnitt schnitt den
+   Pinguin links ab. Etwas nach links ruecken, dort steht in allen fuenf Bildern das Motiv. */
+.ak-tuer .ak-bild {
+  background-position: 32% 50%;
 }
 /* Die Zahl auf dem aufgeklappten Fluegel waere nur noch ein Strich. */
 :is(.ak-tuer-offen, .ak-tuer-heute-auf) .ak-zahl {

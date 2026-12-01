@@ -205,20 +205,22 @@ weiteren kommen mit dem nächsten Update.)
   2.12. … um 0 Uhr Berliner Zeit. `5:kegeln` setzt einen Tag ausdrücklich,
   Einträge danach zählen von dort weiter. Umstellen = Variable ändern, kein
   Deploy des Codes.
-- **Geschlossenes Türchen:** nimmt nichts weg. Was `UMFANG` und `FREIGABE`
-  ohnehin anbieten, bleibt — Türchen 1 ist Doppelkopf, und das darf bis
-  dahin nicht fehlen.
-- **Funktionen** (`browort`, `kartenmanufaktur` …) dürfen ein Türchen haben;
-  sie stehen im Kalender, wenn `UMFANG` sie anbietet, freigeschaltet werden
-  sie vom Kalender nicht.
-- **Beim ersten App-Start des Tages** geht, solange das heutige Türchen zu
-  ist, die Tür allein auf („Jetzt spielen" / „Weiter zum Hauptmenü").
-  Bilder und Animation dafür: `docs/ASSETS-ADVENTSKALENDER.md`.
-- **Offenes Türchen:** Das Spiel ist in der App `spielbar` — auch wenn
-  `UMFANG` es nicht nennt und `FREIGABE` es in der App auf „Bald" stellt.
-  Das Türchen **ist** die Freigabe. `aus` in `FREIGABE` (Werwolf) und
-  `nurIos` bleiben. Deshalb steht die Partykiste (Trinkspiel, Apple 1.4.3)
-  bewusst nicht in der Zeile oben.
+- **Streng (Tom, 01.12.2026):** In der App gibt es **nur**, was hinter
+  einem offenen Türchen steht. Alles andere ist ausgeblendet und gesperrt,
+  als Überraschung: Spiele der Registry, die Solo-Spiele (Browort,
+  Kartenmanufaktur, Flying Bro, Brosiedler, Bock …), Arenen und BroRemote,
+  „Kommt bald“ samt Abstimmung, die Tagesmarkt-Angebote und Inhaltspakete
+  eines Spiels. Shop, Clan, Profil und Lernpfad bleiben.
+- **Offenes Türchen:** Das Spiel ist in der App `spielbar`, auch wenn
+  `UMFANG` es nicht nennt und `FREIGABE` es dort auf „Bald“ stellt. `aus`
+  in `FREIGABE` (Werwolf) und `nurIos` bleiben.
+- Gesperrt wird im **Server** (`freigabeAuf`, preHandler der Routen,
+  Gruppenstart, `/api/tagesmarkt`, `/api/shop`). Der Client blendet nach
+  `kalenderFrei` aus `/api/me` aus (`imKalender` in `client/src/umfang.ts`).
+- **Beim ersten App-Start des Tages** erscheint, solange das heutige Türchen
+  zu ist, die Tür allein auf dem Schirm („Jetzt spielen“ / „Weiter zum
+  Hauptmenü“). Bilder und Film hat Robin geliefert:
+  `docs/ASSETS-ADVENTSKALENDER.md`.
 - **Webseite:** unverändert. Der Kalender gilt nur für Anfragen aus der App
   (iOS und Android), und `/api/kalender` meldet ihn nur dort als `aktiv`.
 - **Unbekannte Kennungen** bleiben drin: Ein Spiel, das im Dezember erst

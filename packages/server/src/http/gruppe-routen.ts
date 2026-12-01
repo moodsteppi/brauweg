@@ -28,7 +28,7 @@ import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { entitlementsFor } from '../entitlements.js';
 import { forbidden } from '../errors.js';
-import { registry } from '../games/registry.js';
+import { registry, requireSpielbar, type Plattform } from '../games/registry.js';
 import { EMOTES, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
@@ -44,6 +44,8 @@ export interface GruppenRoutenDeps {
   /** Die Mitspielersuche — ohne sie füllen nur Bots die freien Plätze. */
   readonly vermittlung?: Vermittlung;
   readonly umfang: Umfang;
+  /** Woher die Anfrage kommt (app.ts `plattformVon`) — für die Freigabe je Plattform. */
+  readonly plattform?: (request: FastifyRequest) => Plattform;
   readonly requireAccount: (request: FastifyRequest) => Promise<string>;
   readonly limitSchreiben: Grenze;
   readonly limitAllgemein: Grenze;
@@ -154,6 +156,11 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
     // Kommt der Modus mit, gilt er in diesem Aufruf (kein Wettlauf mit einem früheren PUT /modus).
     const rumpf = request.body ? startSchema.parse(request.body) : {};
     const wahl = rumpf.spiel ? { spiel: rumpf.spiel, art: rumpf.art ?? null, config: rumpf.config } : undefined;
+    // Gesperrt ist, was auf dieser Plattform nicht spielbar ist — bis zum 01.12.2026
+    // fragte der Gruppenstart das gar nicht, und mit dem strengen Kalender
+    // (src/kalender.ts) liesse sich sonst ein Spiel vor seinem Tuerchen starten.
+    const spiel = (wahl?.spiel ?? dienst.modusVon(k.id)) as GameId | undefined;
+    if (spiel && deps.plattform) requireSpielbar(spiel, deps.plattform(request), deps.umfang);
     return reply.send(await dienst.starten(k.id, k.name, wahl, rumpf.auffuellen ?? 'bots'));
   });
 

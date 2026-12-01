@@ -108,7 +108,7 @@ import {
 } from '../games/registry.js';
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
-import { kalenderSicht } from '../kalender.js';
+import { kalenderErlaubt, kalenderFrei, kalenderSicht } from '../kalender.js';
 import {
   acceptFriendship,
   listFriendships,
@@ -865,17 +865,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * Spiel ausserhalb des Umfangs ist `gameNotPlayable`, wie bisher.
    */
   app.addHook('preHandler', async (request) => {
-    if (umfang.alles) return;
+    // Der Dezember-Kalender sperrt in der App, was hinter keinem offenen
+    // Tuerchen steht (src/kalender.ts) — auch wenn der Umfang sonst alles anbietet.
+    const kalenderHier = umfang.kalender && plattformVon(request) !== 'web' ? umfang.kalender : undefined;
+    if (umfang.alles && !kalenderHier) return;
     const muster = request.routeOptions.url;
     if (!muster) return;
     const { gameId } = (request.params ?? {}) as { gameId?: unknown };
-    if (typeof gameId === 'string' && !imUmfang(umfang, gameId)) throw notFound('gameNotPlayable');
+    // Bei offenem Tuerchen zaehlt der Umfang fuer Spiele nicht (freigabeAuf) — hier ebenso.
+    const spielOk = (id: string): boolean => (kalenderHier ? kalenderErlaubt(kalenderHier, true, id, true) : imUmfang(umfang, id));
+    if (typeof gameId === 'string' && !spielOk(gameId)) throw notFound('gameNotPlayable');
     for (const [spiel, route] of SPIEL_ZU_ROUTE) {
-      if (route.test(muster) && !imUmfang(umfang, spiel)) throw notFound('gameNotPlayable');
+      if (route.test(muster) && !spielOk(spiel)) throw notFound('gameNotPlayable');
     }
     for (const [funktion, route, methode] of FUNKTION_ZU_ROUTE) {
       if (methode !== undefined && request.method !== methode) continue;
-      if (route.test(muster) && !imUmfang(umfang, funktion)) throw notFound('nichtImUmfang');
+      if (route.test(muster) && (!imUmfang(umfang, funktion) || !kalenderErlaubt(kalenderHier, true, funktion, false))) {
+        throw notFound('nichtImUmfang');
+      }
     }
   });
 
@@ -1070,7 +1077,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // BroweG-Bock: Serie aus mehreren Stationstischen — siehe src/bock/dienst.ts.
   bockRouten(app, { db: deps.db, runtime: deps.runtime, bock: deps.bock, vermittlung: deps.vermittlung, umfang, requireAccount, plattform: plattformVon, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   // Die Gruppe der neuen Startseite (src/gruppe/dienst.ts).
-  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, vermittlung: deps.vermittlung, umfang, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
+  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, vermittlung: deps.vermittlung, umfang, plattform: plattformVon, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   tanksRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   buildingRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
 
@@ -1364,6 +1371,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * trotzdem hier, siehe den preHandler-Haken oben.
        */
       umfang: umfangFuerClient(umfang),
+      /**
+       * Dezember-Kalender, nur in der App: was hinter offenen Tuerchen steht.
+       * `null` = kein Kalender. Der Client blendet danach Spiele, Solo-Teile
+       * und Angebote aus, die es noch nicht gibt (src/kalender.ts).
+       */
+      kalenderFrei: (() => {
+        const frei = kalenderFrei(umfang.kalender, plattformVon(request) !== 'web');
+        return frei ? [...frei].sort() : null;
+      })(),
       themes,
       birthday,
       daysUntilBirthday: birthday ? daysUntilBirthday(birthday) : null,
@@ -1617,7 +1633,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * Preisen, dem Kurs und dem Besitzstand des Kontos.
    */
   app.get('/api/tagesmarkt', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
-    return reply.send(await tagesmarktFuer(deps.db, await requireAccount(request)));
+    const markt = await tagesmarktFuer(deps.db, await requireAccount(request));
+    // Angebote eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
+    const kalenderHier = plattformVon(request) !== 'web' ? umfang.kalender : undefined;
+    if (!kalenderHier) return reply.send(markt);
+    return reply.send({
+      ...markt,
+      angebote: markt.angebote.filter((p) => p.spiel === 'allgemein' || kalenderErlaubt(kalenderHier, true, p.spiel, true)),
+    });
   });
   app.post('/api/tagesmarkt/:angebotId/aufdecken', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
@@ -1633,7 +1656,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/shop', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
-    return reply.send(await shopFuer(deps.db, accountId));
+    const laden = await shopFuer(deps.db, accountId);
+    // Inhaltspakete eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
+    const kalenderHier = plattformVon(request) !== 'web' ? umfang.kalender : undefined;
+    if (!kalenderHier) return reply.send(laden);
+    return reply.send({
+      ...laden,
+      tischware: laden.tischware.filter((w) => !w.inhalt || kalenderErlaubt(kalenderHier, true, w.inhalt.spiel, true)),
+    });
   });
 
   /**

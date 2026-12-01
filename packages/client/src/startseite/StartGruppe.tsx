@@ -12,7 +12,7 @@ import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
-import { imUmfang } from '../umfang';
+import { imKalender, imUmfang } from '../umfang';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
@@ -398,7 +398,11 @@ export function StartGruppe({
   const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? 'Die Gruppe';
   const allein = mitglieder.length === 1;
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
-  const sichtModus = istEcht && g ? { spiel: g.modus.spiel, art: g.modus.art ?? undefined } : modus;
+  const gewuenscht = istEcht && g ? { spiel: g.modus.spiel, art: g.modus.art ?? undefined } : modus;
+  // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
+  // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
+  const ersterFreier = MODI.find((m) => imKalender(m.spiel));
+  const sichtModus = imKalender(gewuenscht.spiel) || !ersterFreier ? gewuenscht : { spiel: ersterFreier.spiel, art: ersterFreier.arten?.[0]?.id };
   const gewaehlt = MODI.find((m) => m.spiel === sichtModus.spiel) ?? MODI[0]!;
   const passt = passtZu(gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
@@ -1085,7 +1089,9 @@ function ModusBlatt({
   const [wahl, setWahl] = useState(modus);
   const [fuellen, setFuellen] = useState(auffuellen);
   // Kegeln steht nur, wo es freigegeben ist (staging; in der Produktion fehlt es im UMFANG).
-  const liste = MODI.filter((m) => (kat === 'alle' || m.kategorie === kat) && (m.spiel !== 'kegeln' || imUmfang('kegeln')));
+  // Mit Kalender (App) nur, was hinter offenen Türchen steht — der Rest ist Überraschung.
+  const liste = MODI.filter((m) => (kat === 'alle' || m.kategorie === kat) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && imKalender(m.spiel));
+  const kategorien = KATEGORIEN.filter((k) => k.id === 'alle' || MODI.some((m) => m.kategorie === k.id && imKalender(m.spiel)));
   const gewaehlt: Modus | undefined = MODI.find((m) => m.spiel === wahl.spiel);
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
   const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
@@ -1147,7 +1153,7 @@ function ModusBlatt({
       }
     >
       <div className="sg-chips">
-        {KATEGORIEN.map((k) => (
+        {kategorien.map((k) => (
           <button key={k.id} type="button" data-an={kat === k.id || undefined} onClick={() => setKat(k.id)}>
             {k.name}
           </button>
