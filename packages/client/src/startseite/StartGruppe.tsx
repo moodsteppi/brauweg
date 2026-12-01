@@ -179,7 +179,8 @@ export function StartGruppe({
   // Entschieden wird EINMAL, wenn der Kalender da ist: Die Startseite rendert im
   // Gruppentakt neu, und nach dem Öffnen ist das Türchen „gesehen" — eine
   // laufende Prüfung nähme die Tür weg, bevor man „Jetzt spielen" tippen kann.
-  const heuteTuer = kalender?.tueren.find((tuer) => tuer.zustand === 'heute');
+  // Nur ein Türchen mit Spiel geht beim App-Start auf — Tage ohne Eintrag (Überraschung der 24er-Wand) nicht.
+  const heuteTuer = kalender?.tueren.find((tuer) => tuer.zustand === 'heute' && !!tuer.spiel);
   const [tagestuer, setTagestuer] = useState<'offen' | 'weg' | null>(null);
   useEffect(() => {
     if (tagestuer === null && heuteTuer) setTagestuer(kalenderGesehen() < heuteTuer.tag ? 'offen' : 'weg');
