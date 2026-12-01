@@ -225,18 +225,26 @@ export function kalenderSicht(
 ): KalenderSicht {
   if (!kalender || !inApp) return { aktiv: false, tag: 0, jahr: 0, tueren: [] };
   const tag = kalenderTag(kalender.heute());
-  const naechste = kalender.tueren.find((t) => t.tag > tag)?.tag;
+  // Immer die ganze Wand bis Heiligabend (Robin, 01.12.2026: „1/7 … da nochmal 24
+  // hinpacken"). Tage ohne Eintrag in UMFANG_KALENDER sind Ueberraschungs-
+  // Tuerchen ohne Spiel — sie verraten nicht, wie weit der Plan reicht.
+  const letzter = Math.max(WAND_TAGE, ...kalender.tueren.map((t) => t.tag));
+  const nachTag = new Map(kalender.tueren.map((t) => [t.tag, t.spiel]));
   return {
     aktiv: true,
     tag,
     jahr: KALENDER_JAHR,
-    tueren: kalender.tueren.map((t) => {
-      const zustand = t.tag < tag ? 'offen' : t.tag === tag ? 'heute' : t.tag === naechste ? 'morgen' : 'zu';
-      const zeigen = zustand !== 'zu' && bekannt(t.spiel);
-      return zeigen ? { tag: t.tag, zustand, spiel: t.spiel } : { tag: t.tag, zustand };
+    tueren: Array.from({ length: letzter }, (_, i) => i + 1).map((nr) => {
+      const zustand = nr < tag ? 'offen' : nr === tag ? 'heute' : nr === tag + 1 ? 'morgen' : 'zu';
+      const spiel = nachTag.get(nr);
+      const zeigen = !!spiel && zustand !== 'zu' && bekannt(spiel);
+      return zeigen ? { tag: nr, zustand, spiel } : { tag: nr, zustand };
     }),
   };
 }
+
+/** So viele Tuerchen zeigt die Wand mindestens: bis Heiligabend. */
+export const WAND_TAGE = 24;
 
 /** Eine Zeile fuer das Startprotokoll. */
 export function kalenderZeile(kalender: Kalender | undefined, fehler: readonly string[]): string {

@@ -127,7 +127,8 @@ function useUhr(): Date {
  * Tuerchen von heute, „neu", solange es zu ist.
  */
 export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOeffne: () => void }): React.JSX.Element {
-  const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
+  // Seit der 24er-Wand kann „heute" ein Türchen ohne Spiel sein — dann kein „neu".
+  const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute' && !!tuer.spiel);
   const naechste = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
   // Liegt irgendwo eine gewonnene Belohnung bereit, leuchtet der Knopf ebenfalls.
   const abholbar = sicht.tueren.some((tuer) => tuer.belohnung?.zustand === 'gewonnen');
@@ -477,7 +478,7 @@ export function Adventskalender({
     setSicht(neu);
     onNeu?.(neu);
   };
-  const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute');
+  const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute' && !!tuer.spiel);
   const morgen = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
   const [wackelt, setWackelt] = useState<number | null>(null);
   // Bis die Tuer von heute aufgemacht ist, bleibt auch ihr Tuerchen in der

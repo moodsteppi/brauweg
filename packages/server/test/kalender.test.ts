@@ -135,16 +135,22 @@ test('Kalender: die Sicht verraet nur offene Tuerchen und das naechste', () => {
   const sicht = kalenderSicht(kalender, true, bekannt);
   assert.equal(sicht.aktiv, true);
   assert.equal(sicht.tag, 2);
-  assert.deepEqual(sicht.tueren, [
+  // Immer 24 Tuerchen (Robin, 01.12.2026) — Tage ohne Spiel sind Ueberraschungen.
+  assert.equal(sicht.tueren.length, 24);
+  assert.deepEqual(sicht.tueren.slice(0, 6), [
     { tag: 1, zustand: 'offen', spiel: 'golf' },
     { tag: 2, zustand: 'heute', spiel: 'cambio' },
     { tag: 3, zustand: 'morgen', spiel: 'mememory' },
+    { tag: 4, zustand: 'zu' },
     { tag: 5, zustand: 'zu' },
     { tag: 6, zustand: 'zu' },
   ]);
+  assert.deepEqual(sicht.tueren[23], { tag: 24, zustand: 'zu' });
   // Ein Spiel, das es auf dem Server noch nicht gibt, bleibt auch offen geheim.
   const spaeter = kalenderSicht(kalenderAm('golf,cambio,mememory,5:kommtnoch,6:wizard', '2026-12-05'), true, bekannt);
-  assert.deepEqual(spaeter.tueren[3], { tag: 5, zustand: 'heute' });
+  assert.deepEqual(spaeter.tueren[4], { tag: 5, zustand: 'heute' });
+  // Morgen ohne Eintrag: trotzdem „morgen", nur ohne Spiel.
+  assert.deepEqual(spaeter.tueren[3], { tag: 4, zustand: 'offen' });
 });
 
 test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', async () => {
@@ -163,7 +169,8 @@ test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', 
     assert.equal(ausApp.statusCode, 200);
     const sicht = ausApp.json();
     assert.equal(sicht.aktiv, true);
-    assert.deepEqual(sicht.tueren.map((t: { zustand: string }) => t.zustand), ['heute', 'morgen', 'zu', 'zu']);
+    assert.deepEqual(sicht.tueren.map((t: { zustand: string }) => t.zustand).slice(0, 5), ['heute', 'morgen', 'zu', 'zu', 'zu']);
+    assert.equal(sicht.tueren.length, 24);
     assert.equal(sicht.tueren[2].spiel, undefined);
 
     // Gesperrt auch per direktem Aufruf: Spielauswahl und Solo-Route der App.
