@@ -75,7 +75,7 @@ const VERGLEICHSBILD = join(WURZEL, 'docs', 'bilder', 'tafelrunde-kamerawinkel.w
  * Ordner einer Wegwerf-Probe liegt, faellt beim naechsten Aufraeumen um; das
  * hier ist dieselbe Datei, nur an einem Platz, der ihr gehoert.
  */
-const LIZENZ_QUELLE = join(HIER, 'kaykit-adventurers-1.0-lizenz.txt');
+const LIZENZ_QUELLE = join(HIER, 'kaykit-adventurers-1.0-lizenz.txt'); // seit 28.11.2026 entfernt, siehe unten
 
 const QUELLE =
   'https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/main/addons/kaykit_character_pack_adventures';
@@ -400,13 +400,32 @@ const GRIFF_DREHUNG = [0, 1, 0, 0];
  * `minispiele/tafelrunde/bildfolge.ts`), und dort steht auch, an welcher Zahl
  * man drehen wuerde, wenn man sie doch groesser will.
  */
-const BEWEGUNGEN = [
+const KAMPF_BEWEGUNGEN = [
   { name: 'stand', bilder: 4, schleife: true, spanne: [0, 1] },
   { name: 'lauf', bilder: 6, schleife: true, spanne: [0, 1] },
   { name: 'schlag', bilder: 6, schleife: false, spanne: [0, 1] },
   { name: 'getroffen', bilder: 2, schleife: false, spanne: [0.22, 0.5] },
   { name: 'tod', bilder: 8, schleife: false, spanne: [0, 1], weite: 1.5, proZeile: 4 },
 ];
+
+/**
+ * Der Satz der Lobby-Pinguine (Startseite mit Gruppe, seit dem 29.11.2026):
+ * Emotes statt Kampf. Gerigged mit `riggen-lobby.py` (tools/3d-lokal), das
+ * genau diese Aktionen anlegt. Gewaehlt mit `--satz lobby`; ohne Schalter
+ * bleibt alles wie fuer Tafelrunde.
+ */
+const LOBBY_BEWEGUNGEN = [
+  { name: 'stand', bilder: 6, schleife: true, spanne: [0, 1] },
+  { name: 'winken', bilder: 8, schleife: false, spanne: [0, 1] },
+  { name: 'tanzen', bilder: 10, schleife: true, spanne: [0, 1], weite: 1.2 },
+  { name: 'jubeln', bilder: 8, schleife: false, spanne: [0, 1], weite: 1.2 },
+  { name: 'lachen', bilder: 8, schleife: false, spanne: [0, 1] },
+  { name: 'verbeugen', bilder: 8, schleife: false, spanne: [0, 1] },
+  { name: 'daumen', bilder: 6, schleife: false, spanne: [0, 1] },
+  { name: 'schneeball', bilder: 8, schleife: false, spanne: [0, 1], weite: 1.2 },
+];
+
+const BEWEGUNGEN = argument('--satz') === 'lobby' ? LOBBY_BEWEGUNGEN : KAMPF_BEWEGUNGEN;
 
 /**
  * Zellweite und Zeilenumbruch einer Bewegung, mit den Vorgaben.
@@ -444,8 +463,31 @@ function rasterVon(bewegungen) {
   return { je, spalten, zeilen: zeile };
 }
 
-/** Kantenlaenge eines Einzelbildes im fertigen Sheet. */
-const KANTE = 128;
+/** Wert eines Schalters `--name wert` aus der Befehlszeile, sonst undefined. */
+function argument(name) {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+/**
+ * Kantenlaenge eines Einzelbildes im fertigen Sheet.
+ *
+ * `--kante` gilt nur fuer die Stilprobe (siehe `probeModell`): Die neuen
+ * Figuren sollen 192 oder 256 Pixel bekommen, und das entscheidet sich am
+ * gerenderten Blatt. Die heutigen fuenf Blaetter bleiben bei 128, solange
+ * figuren3d.ts (FIGUREN3D_KANTE) nichts anderes sagt.
+ */
+const KANTE = Number(argument('--kante') ?? 128);
+
+/**
+ * Belichtung und Himmelslicht. Die Vorgaben (1,05 und 1,1) sind die der
+ * abgenommenen 3D-Probe fuer die KayKit-Figuren. Die KI-Figuren von Tafelrunde
+ * neu tragen ihre Farbe als eingebackene Textur und wirkten damit deutlich
+ * dunkler als im Konzeptbild (Vergleich mit dem Blender-Titelbild, 27.11.2026);
+ * fuer sie gibt es `--belichtung` und `--himmel`.
+ */
+const BELICHTUNG = Number(argument('--belichtung') ?? 1.05);
+const HIMMEL = Number(argument('--himmel') ?? 1.1);
 
 /**
  * Gerendert wird doppelt so gross und danach halbiert.
@@ -454,8 +496,26 @@ const KANTE = 128;
  * freigestellten Figur; die Umrisse blieben treppig. Zweifach rendern und mit
  * sharp verkleinern mittelt beides sauber — und kostet nichts, weil das Bild
  * ohnehin nur einmal entsteht.
+ *
+ * `--ueberabtastung` nur fuer grosse Kanten: Das Buehnenblatt der Lobby
+ * (`--kante 768`, 30.11.2026) waere zweifach 18 432 Pixel breit — mehr, als
+ * eine Leinwand im Browser fassen will. 1,5 reicht dort fuer saubere Umrisse.
  */
-const UEBERABTASTUNG = 2;
+const UEBERABTASTUNG = Number(argument('--ueberabtastung') ?? 2);
+
+/**
+ * `--ebene kappe,schirm`: nur Teile mit diesen Materialnamen bekommen Farbe,
+ * alles andere schreibt nur Tiefe. So entsteht ein Blatt NUR mit der Kappe —
+ * mit derselben Bewegung wie die Figur und richtig verdeckt, wo der Kopf
+ * davor liegt (eine Flosse vor der Brille, der Hinterkopf beim Verbeugen).
+ * Robin (30.11.2026): „Wie lege ich Mütze etc. ab?“ — der Grundpinguin ist
+ * nackt, Kappe, Brille und Münze liegen als eigene Ebenen darüber.
+ * Gemessen wird der Ausschnitt trotzdem an der ganzen Figur.
+ */
+const EBENE = argument('--ebene')?.split(',').filter(Boolean) ?? null;
+
+/** `--nur a,b`: gemessen wird an allen Modellen, gerendert nur diese. */
+const NUR = argument('--nur')?.split(',').filter(Boolean) ?? null;
 
 /**
  * Wie viele Koerperteile aus dem Original ueberleben.
@@ -866,6 +926,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const KANTE = ${KANTE * UEBERABTASTUNG};
+const EBENE = ${JSON.stringify(EBENE)};
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -874,14 +935,14 @@ renderer.setClearColor(0x000000, 0);
 // Dieselben zwei Zeilen wie in der 3D-Probe — ohne sie sind die Figuren
 // merklich blasser als dort, und abgenommen wurde die Optik an ihr.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = ${BELICHTUNG};
 document.body.appendChild(renderer.domElement);
 
 const szene = new THREE.Scene();
 // Kein Hintergrund und kein Nebel: Das Bild soll freigestellt sein. Der Nebel
 // der Probe faerbt ausserdem alles Richtung #1a1410 ein, was auf einem
 // transparenten Bild wie Schmutz im Alphakanal aussaehe.
-szene.add(new THREE.HemisphereLight('#cfe0ff', '#4a3a28', 1.1));
+szene.add(new THREE.HemisphereLight('#cfe0ff', '#4a3a28', ${HIMMEL}));
 const sonne = new THREE.DirectionalLight('#fff3dc', 2.1);
 sonne.position.set(5.5, 9, 4.5);
 szene.add(sonne);
@@ -1136,6 +1197,19 @@ window.messeRolle = async (url, bewegungen, raster, kameraKonfig) => {
 
 /** Rendert ein Blatt (eine Zeile je Bewegung) und gibt es als PNG zurueck. */
 window.rendereRolle = async (url, bewegungen, raster, kameraKonfig) => {
+  if (EBENE) {
+    // Erst NACH der Messung: das Modell liegt im Zwischenspeicher, die
+    // Messung hat die ganze Figur gesehen. renderOrder -1 laesst den Koerper
+    // zuerst zeichnen — sonst stuende eine Kappe, die vorher gezeichnet
+    // wurde, auch dort im Bild, wo der Kopf sie verdeckt.
+    (await ladeModell(url)).scene.traverse((teil) => {
+      if (!teil.isMesh) return;
+      const mats = Array.isArray(teil.material) ? teil.material : [teil.material];
+      if (mats.some((m) => EBENE.includes(m.name))) return;
+      for (const m of mats) m.colorWrite = false;
+      teil.renderOrder = -1;
+    });
+  }
   const blatt = document.createElement('canvas');
   blatt.width = raster.spalten * KANTE;
   blatt.height = raster.zeilen * KANTE;
@@ -1258,6 +1332,46 @@ async function rendereBlatt(seite, sharp, rolle, kameraKonfig) {
 
 const nurVergleich = process.argv.includes('--vergleich');
 
+/**
+ * Betriebsart C, die Stilprobe "Tafelrunde neu" (docs/ASSETS-TAFELRUNDE-NEU.md):
+ *
+ *   node bildfolgen-rendern.mjs --modell figur.glb --name dorfwache \
+ *        --ausgabe <ordner> [--kante 256]
+ *
+ * Nimmt EIN fertig gerigtes Modell, dessen fuenf Clips schon so heissen wie
+ * die Bewegungen (stand, lauf, schlag, getroffen, tod) und das einen Knochen
+ * `hips` hat, und legt das Blatt in einen beliebigen Ordner — NICHT unter
+ * `public/`. Die Kamera, das Licht und der Ausschnitt sind dieselben wie fuer
+ * die Blaetter im Spiel; genau deshalb laeuft die Probe hier durch und nicht
+ * durch einen eigenen Renderer.
+ */
+const probeModell = argument('--modell');
+const probeName = argument('--name') ?? 'probe';
+/**
+ * `--modelle <ordner>`: ALLE `<name>.glb` darin in einem Durchgang, mit EINEM
+ * gemeinsamen Ausschnitt — wie die Spielblaetter in `baueBlaetter`. Nur so
+ * sind die Figuren im Spiel gleich gross und stehen auf einer Linie; mit
+ * `--modell` je Figur bekaeme jede ihren eigenen Ausschnitt und fuellte ihre
+ * Zelle, ein Salamander waere so gross wie eine Giraffe.
+ */
+const probeOrdner = argument('--modelle');
+const probeAusgabe = argument('--ausgabe');
+if ((probeModell || probeOrdner) && !probeAusgabe) throw new Error('--modell/--modelle braucht --ausgabe <ordner>');
+/*
+ * SEIT DEM 28.11.2026 GIBT ES DIE ALTEN BLAETTER NICHT MEHR. Das alte
+ * Tafelrunde ist entfernt, mit ihm die fuenf KayKit-Blaetter unter
+ * public/tafelrunde/figuren3d/ und ihre Lizenzdatei. Was dieses Skript ohne
+ * `--modell`/`--modelle` tut (KayKit holen, Rollenblaetter schreiben,
+ * Vergleichsbild), steht noch darunter, wuerde aber in einen Ordner
+ * schreiben, den der Client nicht mehr liest. Die neuen Figuren entstehen
+ * ueber `--modelle` (docs/ASSETS-TAFELRUNDE-NEU.md, serie-final.sh).
+ */
+if (!probeModell && !probeOrdner) {
+  throw new Error(
+    'Die KayKit-Blaetter des alten Tafelrunde gibt es nicht mehr. Aufruf: --modelle <ordner> --ausgabe <ordner> (siehe docs/ASSETS-TAFELRUNDE-NEU.md).',
+  );
+}
+
 // Fester Name statt `mkdtemp`: Die 17,6 MB Originale sollen beim zweiten Lauf
 // nicht noch einmal aus dem Netz kommen (`hole()` ueberspringt, was schon da
 // ist). Wer wirklich frisch laden will, loescht den Ordner.
@@ -1265,8 +1379,23 @@ const zwischen = join(tmpdir(), 'brauweg-figuren3d');
 await mkdir(zwischen, { recursive: true });
 console.log(`Zwischenstand: ${zwischen}`);
 
-const gebraucht = nurVergleich ? VERGLEICH_ROLLEN : null;
-await baueModelle(zwischen, gebraucht);
+/** Die Namen der Probemodelle, die im Zwischenordner liegen. */
+const probeNamen = [];
+if (probeModell) {
+  await writeFile(join(zwischen, `${probeName}.glb`), await readFile(resolve(probeModell)));
+  probeNamen.push(probeName);
+} else if (probeOrdner) {
+  const { readdir } = await import('node:fs/promises');
+  for (const datei of (await readdir(resolve(probeOrdner))).filter((d) => d.endsWith('.glb')).sort()) {
+    const name = datei.slice(0, -'.glb'.length);
+    await writeFile(join(zwischen, datei), await readFile(join(resolve(probeOrdner), datei)));
+    probeNamen.push(name);
+  }
+  if (probeNamen.length === 0) throw new Error(`Keine .glb in ${probeOrdner}`);
+} else {
+  const gebraucht = nurVergleich ? VERGLEICH_ROLLEN : null;
+  await baueModelle(zwischen, gebraucht);
+}
 
 const { server, port } = await starteServer(SEITE, zwischen);
 const { chromium } = await ladePaket('playwright');
@@ -1589,7 +1718,39 @@ async function baueVergleich() {
 // Los
 // ---------------------------------------------------------------------------
 
-if (nurVergleich) {
+/**
+ * Die Stilprobe: ein Blatt als WebP und als PNG (das PNG fuer die Vorschau,
+ * die daraus bewegte Bilder schneidet), dazu die Zahlen, die figuren3d.ts
+ * spaeter braucht, als JSON daneben.
+ */
+async function baueProbe() {
+  await mkdir(resolve(probeAusgabe), { recursive: true });
+  const ausschnitt = await messeAusschnitt(seite, probeNamen, {
+    // `--grad` nur fuer die Probe: Die Lobby sieht die Figuren fast von vorn.
+    grad: Number(argument('--grad') ?? KAMERA_GRAD),
+    // `--drehung` nur fuer die Probe: Pinguine mit grossen Augen zeigen bei
+    // 17 Grad fast nur den Hinterkopf (Stilprobe 27.11.2026, Abnahme 1).
+    drehungGrad: Number(argument('--drehung') ?? DREHUNG_GRAD),
+  });
+  console.log(
+    `Ausschnitt fuer ${probeNamen.length} Modell(e): halbe Hoehe ${ausschnitt.halbeHoehe.toFixed(3)}  Mitte y ${ausschnitt.mitteY.toFixed(3)}`,
+  );
+  for (const name of probeNamen) {
+    if (NUR && !NUR.includes(name)) continue;
+    const { png, raster, laengen, fusspunkt } = await rendereBlatt(seite, sharp, name, ausschnitt);
+    const basis = join(resolve(probeAusgabe), name);
+    await writeFile(`${basis}.png`, png);
+    await sharp(png).webp({ quality: 70, alphaQuality: 100, effort: 6 }).toFile(`${basis}.webp`);
+    const groesse = (await readFile(`${basis}.webp`)).byteLength;
+    const angaben = { kante: KANTE, raster, bewegungen: BEWEGUNGEN, laengen, fusspunkt, groesse, ausschnitt };
+    await writeFile(`${basis}.json`, JSON.stringify(angaben, null, 2));
+    console.log(`${name}: ${basis}.webp (${kb(groesse)}), Fusspunkt ${fusspunkt.x.toFixed(3)}/${fusspunkt.y.toFixed(3)}`);
+  }
+}
+
+if (probeModell || probeOrdner) {
+  await baueProbe();
+} else if (nurVergleich) {
   await baueVergleich();
 } else {
   await baueBlaetter();

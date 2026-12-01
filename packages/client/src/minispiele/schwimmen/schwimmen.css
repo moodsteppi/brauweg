@@ -1,0 +1,20 @@
+.sw-tisch {position:fixed;inset:0;z-index:1100;overflow:auto;overscroll-behavior:contain;color:#fff4db;background:#102f30 url('/kartentisch/schwimmen/bootssteg.webp') center top / cover no-repeat;font-family:Nunito,system-ui,sans-serif}
+.sw-innen {max-width:680px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));box-sizing:border-box}
+.sw-tisch header,.sw-paar,.sw-zuege,.sw-mitte,.sw-karten,.sw-wertung li,.sw-eigen h2,.sw-crew li {display:flex;align-items:center;gap:8px}
+.sw-tisch header {background:#182725db;border-bottom:1px solid #e8ba72;padding:7px 12px;border-radius:8px}
+.sw-tisch h1,.sw-tisch h2,.sw-tisch p {margin:0}.sw-tisch h1 {font-size:clamp(23px,6vw,32px);flex:1}
+.sw-tisch button,.sw-tisch select,.sw-tisch input {font:inherit}.sw-tisch button,.sw-tisch select {color:#fff3d4;background:#25453e;border:1px solid #b49358;border-radius:8px;padding:8px 12px;font-weight:800;min-height:44px}
+.sw-tisch button:focus-visible {outline:3px solid #fff}.sw-tisch button:disabled {opacity:.55}.sw-tisch button.sw-gold {color:#372309;background:linear-gradient(#ffe69d,#eab75e)}
+.sw-tafel,.sw-feld,.sw-log {color:#fff4db;background:#092d2be8;border:1px solid #b2945e;border-radius:12px;padding:clamp(10px,2.4vw,20px);box-shadow:0 6px 15px #101c1b66}
+.sw-tafel {display:grid;gap:12px;margin:12px auto}.sw-aufbau {margin-top:clamp(68px,18dvh,175px);max-width:430px}.sw-aufbau label {display:grid;gap:4px;font-weight:750}.sw-aufbau input:not([type=checkbox]) {border-radius:5px;border:1px solid #947948;padding:6px;color:#192f27;background:#fff2d6}.sw-paar label {flex:1}.sw-aufbau label.sw-check {display:flex;align-items:center;gap:8px}.sw-tisch summary {cursor:pointer;font-weight:750}.sw-tisch details p {margin-top:8px}
+.sw-crew {display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:5px;padding:0;margin:10px 0;list-style:none}
+.sw-crew li {background:#122c2aeb;border:1px solid #7d7860;border-radius:7px;padding:4px;line-height:1.13;min-width:0}.sw-crew li[data-aktiv=true] {border-color:#ffcf6e;background:#405641}.sw-crew li[data-aus=true] {opacity:.68}
+.sw-crew img {width:27px;height:34px;object-fit:contain}.sw-crew span {min-width:0}.sw-crew b,.sw-crew small,.sw-wertung small {display:block;overflow-wrap:anywhere}.sw-crew small {font-size:11px;color:#e3ddbd}
+.sw-feld {display:grid;gap:12px;margin-top:clamp(8px,4dvh,40px);background:#09342de3}.sw-ansage {display:grid;gap:2px}.sw-ansage span,.sw-hinweis,.sw-log {font-size:14px}
+.sw-mitte,.sw-karten,.sw-zuege {justify-content:center}.sw-karten button,.sw-stock {position:relative;display:block;width:clamp(47px,min(16vw,10dvh),77px);aspect-ratio:0.695;border:0;border-radius:6px;min-height:0;padding:0;background:#f8efdf;box-shadow:0 3px 6px #051c1f88}
+.sw-karten button:disabled {opacity:1}.sw-karten button[aria-pressed=true] {outline:3px solid #ffd36b;transform:translateY(-4px)}
+.sw-karten img,.sw-karten svg,.sw-stock img,.sw-stock svg {width:100%;height:100%;display:block;border-radius:inherit}.sw-stock {width:clamp(38px,9vw,54px);margin-right:5px}.sw-stock b {position:absolute;bottom:-4px;right:-4px;background:#1f3630;color:#ffdf91;border-radius:4px;padding:0 4px}
+.sw-eigen {padding-top:8px;border-top:1px solid #a48b56}.sw-eigen h2 {justify-content:center;font-size:17px;margin-bottom:8px}.sw-eigen small {color:#ffe09a}
+.sw-hinweis {text-align:center}.sw-zuege {flex-wrap:wrap}.sw-zuege button {flex:1;font-size:14px;padding-inline:5px}.sw-log {margin-top:8px}.sw-log ol {padding-left:22px}
+.sw-wertung {padding:0;margin:0;list-style:none}.sw-wertung li {justify-content:space-between;border-bottom:1px solid #496052;padding:5px}.sw-wertung .sw-karten button {width:28px}.sw-geber {display:grid;gap:6px}.sw-wechsel {margin-top:14dvh;text-align:center}
+@media(prefers-reduced-motion:no-preference){.sw-mitte .sw-karten button,.sw-eigen .sw-karten button {animation:sw-tausch .28s ease-out}@keyframes sw-tausch{from{opacity:.3;translate:0 -10px;rotate:-5deg}to{opacity:1;translate:0 0;rotate:0deg}}}

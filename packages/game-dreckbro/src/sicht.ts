@@ -7,7 +7,7 @@
  */
 
 import type { Karte, KartenArt } from './karten.js';
-import { type DreckBroPartie, type Ende, type LetzterZug, type Pinguin, amZug } from './partie.js';
+import { type DreckBroPartie, type Ende, type LetzterZug, type Pinguin, amZug, platzierungen } from './partie.js';
 import { ZUG_GRENZE } from './regeln.js';
 
 export interface DreckBroSicht {
@@ -20,12 +20,13 @@ export interface DreckBroSicht {
   readonly pinguine: readonly (readonly Pinguin[])[];
   /** Die eigene Hand; leer fuer Zuschauer. */
   readonly hand: readonly Karte[];
+  readonly imZiel?: readonly number[];
   readonly handAnzahl: readonly number[];
   readonly stapel: number;
   /** Oberste Karte der Ablage. */
   readonly ablage: KartenArt | null;
   readonly letzterZug: LetzterZug | null;
-  readonly ende: Ende | null;
+  readonly ende: (Ende & { plaetze: { sitz: number; platz: number }[] }) | null;
   readonly zuege: number;
   /**
    * Nach so vielen Zuegen pfeift die Partie ab (`ZUG_GRENZE`). Steht in der
@@ -43,11 +44,13 @@ function sicht(partie: DreckBroPartie, sitz: number | null): DreckBroSicht {
     amZug: amZug(partie),
     pinguine: partie.pinguine,
     hand: sitz === null ? [] : partie.haende[sitz]!,
+    imZiel: partie.imZiel ?? [],
     handAnzahl: partie.haende.map((h) => h.length),
     stapel: partie.stapel.length,
     ablage: partie.ablage.at(-1)?.art ?? null,
     letzterZug: partie.letzterZug,
-    ende: partie.ende,
+    ende: partie.ende && { ...partie.ende, plaetze: platzierungen(partie)
+      .map(p => ({ sitz: p.seat, platz: p.place })).sort((a, b) => a.platz - b.platz) },
     zuege: partie.zuege,
     zugGrenze: ZUG_GRENZE,
   };

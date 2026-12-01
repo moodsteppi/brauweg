@@ -1,19 +1,14 @@
-import type { ActiveTable, Me } from '../api';
-import { t, zahl } from '../i18n';
-import { tf, tn } from '../i18n/einsetzen';
-import { inAppSichtbar } from '../app-sichtbar';
-import { LernKarte } from '../lernen/LernKarte';
-import { BrowortKarte } from '../browort/BrowortKarte';
-import { BIOME } from './Pfad';
+import { SozialeKanaele } from './SozialeKanaele';
+import type { Me } from '../api';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
+
+import './start-einstiege.css';
 
 /**
- * Der Start im neuen Hub (Entwurf „Nachtblau & Gold", Fassung 4 vom 26.09.2026).
- *
- * Die Startseite scrollt innerhalb des Hub-Rahmens: der
- * Trophäenweg als Held, darunter „Weiterspielen", die eigenen Spiele und der
- * Knopf „Heute", hinter dem Aufgaben und Truhen als Blatt liegen. Maße und
- * Farben kommen 1:1 aus dem Bauplan (`hub-neu.css`), damit die Seite aussieht
- * wie der Entwurf und nicht wie eine Nacherzählung davon.
+ * Start: drei Wege ins Spiel (Quick-Play, BroweG-Bock, Schild „Zu den
+ * Spielen“), dazu Lernen und Browort; Aufgaben und Truhen als Seitensymbole.
+ * Der Trophäenweg ist über den Kopf erreichbar.
  */
 
 /** Banner je Spiel. Drei Spiele heißen im Bild anders als im Code. */
@@ -21,8 +16,14 @@ export function bannerFuer(gameId: string): string {
   // DreckBro hat noch kein geliefertes Banner (Bestellung:
   // docs/ASSETS-DRECKBRO.md). Bis dahin ein gezeichnetes SVG statt eines Pfads
   // auf eine WebP, die es nicht gibt — sonst stuende ein leeres Feld da.
-  if (gameId === 'dreckbro') return '/hub/banner-dreckbro.svg';
-  const name: Record<string, string> = { wizard: 'zauberer', easypoker: 'poker', golf: 'minigolf', filler: 'farbduell' };
+  if (gameId === 'brobluff') return '/brobluff/icon.webp';
+  if (gameId === 'dreckbro') return '/broremote/ausbau/dreckbro.webp';
+  const name: Record<string, string> = {
+    wizard: 'zauberer',
+    easypoker: 'poker',
+    golf: 'minigolf',
+    filler: 'farbduell',
+  };
   return `/hub/banner-${name[gameId] ?? gameId}.webp`;
 }
 
@@ -37,184 +38,213 @@ export function sicherAb(trophies: number): number {
   return 1000 + Math.floor((trophies - 1000) / 250) * 250;
 }
 
+/**
+ * Die beiden Bilder des Umbaus (docs/ASSETS-START-NEU.md). Als Konstanten mit
+ * null-Möglichkeit, weil sie erst nach dem Code kamen: Steht hier null, zeichnet
+ * die Kachel kein `<img>` — ein weißer Kasten sähe nach Fehler aus
+ * (CLAUDE.md) —, und das Schild fällt auf seinen CSS-Holzgrund zurück.
+ */
+const BOCK_BILD: string | null = '/hub/start-einstiege/bock.webp';
+/**
+ * Der Mittelknopf „Zu den Spielen": grünes Medaillon mit goldenem Controller
+ * (Robin, 28.11.2026, Entwurf 3 von sechs; das Pfeilschild davor wirkte
+ * aufgesetzt). Ohne Schrift im Bild — der Name steht am Knopf.
+ */
+const SPIELE_BILD = '/hub/start-einstiege/spiele.webp';
+
 export function StartNeu({
   me,
-  trophies,
-  activeTable,
-  bereit,
-  wegBereit,
-  onResume,
-  onPick,
   onAlleSpiele,
   onHeute,
-  onWeg,
+  onBelohnungen,
+  onQuickPlay,
+  onZahnrad,
+  onBock,
+  bockBald,
   onLernen,
   onBrowort,
 }: {
   me: Me;
-  trophies: number;
-  activeTable: ActiveTable | null;
-  /** Truhen und Aufgaben, die abgeholt werden können. */
-  bereit: number;
-  /** Belohnungen des Trophäenwegs, die abgeholt werden können (`me.bereit.weg`). */
-  wegBereit: number;
-  onResume: (gameId: string, tableId: string) => void;
-  onPick: (gameId: string) => void;
   onAlleSpiele: () => void;
   onHeute: () => void;
-  /** Öffnet den Trophäenweg als Vollbild. */
-  onWeg: () => void;
+  onBelohnungen: () => void;
+  onQuickPlay: () => void;
+  /** Das Zahnrad der Quick-Play-Kachel: welche Spiele Quick-Play nehmen darf. */
+  onZahnrad: () => void;
+  onBock: () => void;
+  /** Den Bock gibt es noch nicht: Die Kachel trägt ehrlich „Bald“ (DESIGN.md). */
+  bockBald: boolean;
   /** „Doppelkopf lernen" — fehlt es im Umfang, steht keine Lernkarte da. */
   onLernen?: () => void;
   /** Browort — wie `onLernen` nur gesetzt, wenn es im Umfang steht. */
   onBrowort?: () => void;
 }): React.JSX.Element {
-  const stufe = [...BIOME].reverse().find((b) => trophies >= b.cp) ?? BIOME[0]!;
-  const naechstes = BIOME.find((b) => b.cp > trophies) ?? null;
-  const anteil = naechstes
-    ? Math.min(1, Math.max(0, (trophies - stufe.cp) / (naechstes.cp - stufe.cp)))
-    : 1;
-  const eigene = [...me.stats]
-    .filter((s) => inAppSichtbar(s.gameId))
-    .filter((s) => s.parties > 0 || s.trophies > 0)
-    .sort((a, b) => b.trophies - a.trophies)
-    .slice(0, 6);
-
+  const { aufgaben, truhen } = me.bereit;
   return (
     <div className="hb-start">
-      <button
-        type="button"
-        className="hb-held hb-weg"
-        style={{ backgroundImage: `url(${wegBild(stufe.datei)})` }}
-        onClick={onWeg}
-        aria-label={
-          wegBereit > 0
-            ? tn('start.weg.ariaBereit', wegBereit, { biom: stufe.name, trophaeen: trophies })
-            : tf('start.weg.aria', { biom: stufe.name, trophaeen: trophies })
-        }
-      >
-        <img className="hb-weg-marke" src="/hub/pinguin-marke.webp" alt="" />
-        {wegBereit > 0 && (
-          // Nur fürs Auge; der Vorlesetext steht im Namen des Knopfes
-          // (DESIGN.md, Bereitschaftspunkt: nicht als aria-label am Kind).
-          <span className="hb-weg-bereit" aria-hidden="true">
-            {tn('start.belohnungen', wegBereit)}
-          </span>
-        )}
-        <span className="hb-held-unten">
-          <span className="hb-label">{t('start.weg.label')}</span>
-          <strong className="hb-weg-biom">{stufe.name}</strong>
-          <span className="hb-weg-zeile">
-            <span className="hb-pk">
-              <img src="/hub/symbol-pokal.webp" alt="" />
-              {zahl(trophies)}
-            </span>
-            {naechstes ? (
-              <span>
-                {tf(naechstes.name === 'Sternenhafen' ? 'start.weg.bisZielZum' : 'start.weg.bisZiel', {
-                  zahl: zahl(naechstes.cp),
-                  ziel: naechstes.name,
-                })}
-              </span>
-            ) : (
-              <span>{t('start.weg.amZiel')}</span>
-            )}
-          </span>
-          <span className="hb-balken" aria-hidden="true">
-            <span style={{ width: `${Math.round(anteil * 100)}%` }} />
-          </span>
-          {trophies >= 100 && (
-            <span className="hb-weg-sicher">
-              <Haken />
-              {tf('start.weg.sicher', { zahl: zahl(sicherAb(trophies)) })}
-            </span>
-          )}
-        </span>
-      </button>
-
-      {activeTable && (
-        <button
-          type="button"
-          className="hb-weiter"
-          onClick={() => onResume(activeTable.gameId, activeTable.tableId)}
-        >
-          <span className="hb-weiter-bild" style={{ backgroundImage: `url(${bannerFuer(activeTable.gameId)})` }} />
-          <span className="hb-weiter-text">
-            <span className="hb-label">{t('start.weiter.label')}</span>
-            <strong>{t(`game.${activeTable.gameId}`)}</strong>
-            <span>
-              {activeTable.paused
-                ? t('start.weiter.pausiert')
-                : activeTable.status === 'waiting'
-                  ? t('start.weiter.wartet')
-                  : t('start.weiter.laeuft')}
-            </span>
-          </span>
-          <span className="hb-weiter-los" aria-hidden="true">
-            ›
-          </span>
-        </button>
-      )}
-
-      {onLernen && <LernKarte serie={me.lernen} onOeffnen={onLernen} />}
-      {onBrowort && <BrowortKarte stand={me.browort} onOeffnen={onBrowort} />}
-
-      <section className="hb-blk">
-        <h2 className="hb-ab">
-          {t('start.spiele.titel')}
-          <button type="button" className="hb-ab-mehr" onClick={onAlleSpiele}>
-            {t('start.spiele.alle')}
+      {/* Tagesaufgaben und Belohnungen als breite Knöpfe wie TikTok/Instagram,
+          über Quick-Play bzw. dem Bock (Robin, 28.11.2026 abends: „so viel
+          Platz" — die schwebenden Seitensymbole vom Mittag sind damit weg).
+          Die Zahl steht im Namen, weil die rote Marke allein nichts vorliest
+          (DESIGN.md). */}
+      <section className="hb-social start-social start-heute" aria-label={t('start.symbole')}>
+        <div className="hb-social-links">
+          <button
+            type="button"
+            className="hb-social-link start-holzrahmen start-heute-knopf"
+            onClick={onHeute}
+            aria-label={aufgaben > 0 ? tf('start.symbol.aufgabenBereit', { n: aufgaben }) : t('start.symbol.aufgaben')}
+          >
+            <img className="hb-social-logo" src="/hub/icon-aufgaben.webp" alt="" />
+            <strong>{t('start.symbol.aufgaben')}</strong>
+            {aufgaben > 0 && <b className="start-symbol-zahl" aria-hidden="true">{aufgaben}</b>}
+            <RahmenEcken />
           </button>
-        </h2>
-        <div className="hb-reihe">
-          {eigene.length === 0 ? (
-            <button type="button" className="hb-leer" onClick={onAlleSpiele}>
-              {t('start.spiele.leer')}
-            </button>
-          ) : (
-            eigene.map((s) => (
-              <button type="button" className="hb-sk" key={s.gameId} onClick={() => onPick(s.gameId)}>
-                <span className="hb-sk-bild" style={{ backgroundImage: `url(${bannerFuer(s.gameId)})` }} />
-                <strong>{t(`game.${s.gameId}`)}</strong>
-                <span className="hb-pk">
-                  <img src="/hub/symbol-pokal.webp" alt="" />
-                  {zahl(s.trophies)}
-                </span>
-              </button>
-            ))
-          )}
+          <button
+            type="button"
+            className="hb-social-link start-holzrahmen start-heute-knopf"
+            onClick={onBelohnungen}
+            aria-label={truhen > 0 ? tf('start.symbol.truhenBereit', { n: truhen }) : t('start.symbol.truhen')}
+          >
+            <img className="hb-social-logo" src="/hub/truhe-holz.webp" alt="" />
+            <strong>{t('start.symbol.truhen')}</strong>
+            {truhen > 0 && <b className="start-symbol-zahl" aria-hidden="true">{truhen}</b>}
+            <RahmenEcken />
+          </button>
         </div>
       </section>
-
-      <button
-        type="button"
-        className="hb-heute"
-        onClick={onHeute}
-        aria-label={bereit > 0 ? tf('start.heute.ariaBereit', { n: bereit }) : t('start.heute.aria')}
-      >
-        <img src="/hub/truhe-holz.webp" alt="" />
-        <span className="hb-heute-text">
-          <strong>{t('start.heute.titel')}</strong>
-          <span>{t('start.heute.text')}</span>
-        </span>
-        {bereit > 0 && (
-          <span className="hb-heute-bereit" aria-hidden="true">
-            {tf('start.heute.bereit', { n: bereit })}
+      <section className="start-mosaik" aria-label={t('start.einstiege')}>
+        {/* Zwei Knöpfe nebeneinander statt verschachtelt: Ein Knopf im Knopf
+            ist kein gültiges HTML, und das Zahnrad soll die Kachel nicht
+            auslösen (eigene Tippfläche, Plan Abschnitt 3). */}
+        <div className="start-kachel-huelle">
+          <button
+            type="button"
+            className="start-kachel start-holzrahmen start-quickplay"
+            onClick={onQuickPlay}
+            aria-label={t('start.quickplay.aria')}
+          >
+            <span className="start-kachel-text">
+              <strong>{t('start.quickplay.titel')}</strong>
+              <small>{t('start.quickplay.unter')}</small>
+            </span>
+            <img src="/hub/start-einstiege/play.webp" alt="" fetchPriority="high" />
+            <RahmenEcken />
+          </button>
+          <button
+            type="button"
+            className="start-zahnrad"
+            onClick={onZahnrad}
+            aria-label={t('start.quickplay.zahnrad')}
+          >
+            <img src="/hub/icon-einstellungen.webp" alt="" />
+          </button>
+        </div>
+        <button
+          type="button"
+          className="start-kachel start-holzrahmen start-bock"
+          onClick={onBock}
+          aria-label={t('start.bock.aria')}
+        >
+          <span className="start-kachel-text">
+            <strong>{t('start.bock.titel')}</strong>
+            <small>{t('start.bock.unter')}</small>
           </span>
-        )}
-        <span className="hb-pf" aria-hidden="true">
-          ›
-        </span>
-      </button>
+          {bockBald && <b className="start-kachel-badge start-bald">{t('start.bock.bald')}</b>}
+          {BOCK_BILD && <img src={BOCK_BILD} alt="" />}
+          <RahmenEcken />
+        </button>
+        <button
+          type="button"
+          className="start-kachel start-holzrahmen start-lernen"
+          onClick={onLernen ?? onAlleSpiele}
+          aria-label={
+            onLernen ? t('start.mosaik.lernenAria') : t('start.spielen.aria')
+          }
+        >
+          <span className="start-kachel-text">
+            <strong>
+              {t(onLernen ? 'start.mosaik.lernen' : 'start.spiele.titel')}
+            </strong>
+            <small>
+              {onLernen ? t('game.doppelkopf') : t('start.spielen.auswahl')}
+            </small>
+          </span>
+          <img src="/hub/start-einstiege/lernen.webp" alt="" />
+          <RahmenEcken />
+        </button>
+        <button
+          type="button"
+          className="start-kachel start-holzrahmen start-browort"
+          onClick={onBrowort ?? onAlleSpiele}
+          aria-label={
+            onBrowort ? t('start.mosaik.browortAria') : t('start.spielen.aria')
+          }
+        >
+          <span className="start-kachel-text">
+            <strong>
+              {onBrowort ? 'Browort' : t('start.spielen.auswahl')}
+            </strong>
+            <small>
+              {t(onBrowort ? 'start.mosaik.wort' : 'start.mosaik.entdecken')}
+            </small>
+          </span>
+          <img
+            className="start-kachel-szene"
+            src={
+              onBrowort
+                ? '/hub/start-einstiege/browort.webp'
+                : '/hub/start-einstiege/spielen.webp'
+            }
+            alt=""
+          />
+          <RahmenEcken />
+        </button>
+        {/* Mittelknopf zu den Spielen (Controller-Medaillon) — er wischt auf den
+            Spiele-Reiter wie früher der Play-Kreis. */}
+        <button
+          type="button"
+          className="start-mitte"
+          onClick={onAlleSpiele}
+          aria-label={t('start.schildName')}
+        >
+          <img src={SPIELE_BILD} alt="" draggable={false} />
+        </button>
+      </section>
 
+      {/* Weiterspielen und „Deine Spiele“ sind vom Start weg (Robin,
+          28.11.2026): Die laufende Runde melden die Pop-ups
+          (StartAblauf.tsx), die eigenen Spiele stehen oben im Spiele-Reiter.
+          Damit passt der Start ohne Rollen aufs Handy. */}
+      <SozialeKanaele kompakt />
     </div>
   );
 }
 
 export function Haken(): React.JSX.Element {
   return (
-    <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      className="hb-ic"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
+  );
+}
+
+export function RahmenEcken(): React.JSX.Element {
+  return (
+    <span className="start-rahmen-ecken" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }

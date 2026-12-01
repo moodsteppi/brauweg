@@ -13,4 +13,9 @@ paths = [
   # Produktion gehen — die Rule generic-api-key wird dort nicht aktiv, weil
   # anna@example.org nicht authentifiziert und keine echte Mail-Adresse ist.
   '''packages/server/test/.*\.test\.ts''',
+  # Brosiedler-Beispielspielstand (erzeugt von kern/demostand.test.ts): Bäume
+  # und Straßen stehen darin als Base64-Bitfeld, und dessen A-Ketten treffen
+  # zufällig das Muster aws-access-token (elf Funde am 29.11.2026). Spieldaten
+  # ohne jedes Geheimnis — der Inhalt ist eine Karte aus Nullen und Einsen.
+  '''packages/client/public/brosiedler/demo/.*\.json''',
 ]

@@ -9,6 +9,7 @@ export * from './round.js';
 export * from './party.js';
 export * from './validator.js';
 export * from './bot.js';
+export * from './suchbot.js';
 
 // Das Spielmodul selbst. Fuer die Plattform ist dies der einzige Einstieg;
 // alles darueber ist die Engine, die nur der Adapter braucht.

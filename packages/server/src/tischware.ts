@@ -43,6 +43,10 @@ export type WareArt =
   | 'blatt'
   | 'ruecken'
   | 'emote'
+  // Die Emotes der Startseite (der 3D-Pinguin tanzt, wirft einen Schneeball …).
+  // Eigene Art und nicht `emote`: Jene sind Zurufe am Tisch mit eigenem Bild —
+  // im selben Regal stünde ein Schneeball plötzlich als Sticker zur Wahl.
+  | 'lobbyemote'
   | 'wappen'
   | 'klang'
   | 'musik'
@@ -107,6 +111,7 @@ const szene = ware('szene', 'szene');
 const blatt = ware('blatt', 'blatt');
 const ruecken = ware('ruecken', 'ruecken');
 const emote = ware('emote', 'emote');
+const lobbyEmote = ware('lobbyemote', 'lobbyemote');
 /**
  * Wappen tragen ihre Kennung schon im Wert (`wappen-3`), damit sie ohne
  * Umrechnung in `club.crest` passt. Die Warenkennung heisst deshalb
@@ -219,6 +224,14 @@ export const WAREN: readonly Ware[] = [
   erspielt(ruecken('manufaktur-berg', 700, 'episch')),
   erspielt(ruecken('manufaktur-hafen', 900, 'episch')),
   erspielt(ruecken('manufaktur-palast', 1500, 'legendaer')),
+
+  // --- Lobby-Emotes -------------------------------------------------------
+  // Die Emotes des eigenen Pinguins auf der Startseite (Robin, 29.11.2026:
+  // „Emotes tanzen etc im Homescreen … kannst dann im Shop kaufen“). Die
+  // freien (Winken, Tanzen, Jubeln, Lachen, Daumen, Verbeugen) stehen nicht im
+  // Katalog — `darfBenutzen` lässt Unbekanntes durch. Gepflegt wird der
+  // Münzpreis: 1800 Münzen sind beim Kurs 15 genau 120 Edelsteine.
+  lobbyEmote('schneeball', 1800, 'selten'),
 
   // --- Emotes -------------------------------------------------------------
   // Zwei sind frei: Wer noch nie etwas gekauft hat, soll trotzdem einmal

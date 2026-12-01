@@ -40,6 +40,8 @@ export default {
   'laden.blaetter.zusatz': 'Für {doppelkopf}, {skat} und {zauberer}',
   'laden.tische.titel': 'Tische',
   'laden.tische.zusatz': 'Für alle Kartenspiele',
+  'laden.lobbyemotes.titel': 'Emotes für die Startseite',
+  'laden.lobbyemotes.zusatz': 'Dein Pinguin zeigt sie der Gruppe',
   'laden.zurufe.titel': 'Zurufe',
   'laden.zurufe.zusatz': 'Gelten an jedem Tisch',
   'laden.ruecken.titel': 'Kartenrückseiten',

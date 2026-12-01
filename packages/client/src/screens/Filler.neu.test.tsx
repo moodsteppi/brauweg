@@ -14,6 +14,9 @@ const { sucheStarten, createTable, defaults } = vi.hoisted(() => ({
 }));
 
 vi.mock('../api', () => ({
+  // Ohne Spielarten vom Server: Der Bildschirm legt `variante` dann selbst
+  // auf die Vorgabe — derselbe Regelsatz wie die Spielart des Moduls.
+  spielartenApi: { liste: () => Promise.reject(new Error('ohne Spielarten')) },
   api: {
     sucheStarten,
     sucheStand: vi.fn(() => new Promise(() => {})),
@@ -78,7 +81,7 @@ describe('Filler im neuen Hub', () => {
     expect(knopf).toHaveClass('hb-kn', 'is-gold');
     fireEvent.click(knopf);
     await durchatmen();
-    expect(sucheStarten).toHaveBeenCalledWith('filler', expect.anything());
+    expect(sucheStarten).toHaveBeenCalledWith('filler', expect.anything(), 2);
     expect(screen.getByRole('heading', { name: 'Gegner suchen' })).toBeInTheDocument();
     expect(screen.getByText(/spielst du gegen einen Bot/)).toBeInTheDocument();
   });

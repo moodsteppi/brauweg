@@ -5,6 +5,8 @@ import type { SitzungsEreignisse } from './transport';
 
 const draht = vi.hoisted(() => ({ e: null as SitzungsEreignisse | null, senden: vi.fn(() => true), schliessen: vi.fn() }));
 const bauEmpfang = vi.hoisted(() => vi.fn());
+const tanksEmpfang = vi.hoisted(() => vi.fn());
+vi.mock('./brotanks/TanksArena', () => ({ default: (p: { eingaben: { current: unknown } }) => { p.eingaben.current = tanksEmpfang; return <div>Geprüfte Insel</div>; } }));
 vi.mock('./building/BauArena', () => ({ default: (p: { eingaben: { current: unknown } }) => { p.eingaben.current = bauEmpfang; return <div>Geprüfte Bauwelt</div>; } }));
 vi.mock('./transport', () => ({
   hatLan: () => false,
@@ -22,16 +24,16 @@ const link = () => `https://staging.brauweg-spielen.de/broremote#t=relay&r=ABC12
 beforeEach(() => {
   sessionStorage.clear(); history.replaceState(null, '', '/broremote');
   draht.e = null; draht.senden.mockClear(); draht.schliessen.mockClear();
-  bauEmpfang.mockClear();
+  bauEmpfang.mockClear(); tanksEmpfang.mockClear();
   Element.prototype.scrollTo = vi.fn();
 });
 afterEach(() => cleanup());
 
 it('nimmt eine neue Einladung auch auf einer schon geöffneten BroRemote-Seite an', () => {
   render(<BroRemote />);
-  expect(screen.getByRole('heading', { name: /Großes Bild/ })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'BroRemote' })).toBeInTheDocument();
   act(() => { history.replaceState(null, '', `/broremote${new URL(link()).hash}`); window.dispatchEvent(new HashChangeEvent('hashchange')); });
-  expect(screen.getByRole('heading', { name: 'Fast dabei.' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Lobby beitreten' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Lobby eröffnen/ })).not.toBeInTheDocument();
   expect(window.location.hash).toBe('');
 });
@@ -39,6 +41,7 @@ it('nimmt eine neue Einladung auch auf einer schon geöffneten BroRemote-Seite a
 it('wechselt von Bereitstatus zum Controller und verwirft alte private Informationen', () => {
   render(<BroRemote />);
   fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Lobby beitreten/ }));
   fireEvent.change(screen.getByLabelText('Dein Spielername'), { target: { value: 'Anna' } });
   fireEvent.change(screen.getByLabelText('Einladungslink'), { target: { value: link() } });
   fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }));
@@ -67,6 +70,7 @@ it('wechselt von Bereitstatus zum Controller und verwirft alte private Informati
 it('zeigt den Baucontroller nur während einer laufenden eigenen Runde und stoppt ihn bei Pause', () => {
   render(<BroRemote />);
   fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Lobby beitreten/ }));
   fireEvent.change(screen.getByLabelText('Dein Spielername'), { target: { value: 'Anna' } });
   fireEvent.change(screen.getByLabelText('Einladungslink'), { target: { value: link() } });
   fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }));
@@ -111,7 +115,7 @@ it('der Gastgeber leitet aktuelle Eingaben mit dem richtigen Spieler in die Bauw
 it('zeigt den laufenden Ping in der Lobby und trennt ihn vom Verbindungsstatus', () => {
   render(<BroRemote />);
   fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
-  expect(screen.getByRole('button', { name: 'Solotraining starten' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Solo Play/ })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Lobby eröffnen/ }));
   act(() => { draht.e!.status('verbunden'); draht.e!.qualitaet!({ ping: 48, schwankung: 6, versuch: 0 }); });
   expect(screen.getByLabelText('Server-Ping: 48 ms')).toBeInTheDocument();
@@ -133,4 +137,102 @@ it('ein Abbruchdialog wartet auf die bewusste Auswahl und blockiert die Verbindu
   expect(screen.getByText('21 ms')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Hier bleiben'));
   expect(draht.schliessen).not.toHaveBeenCalled();
+});
+
+// BroTanks (docs/BROREMOTE-ARTILLERIE.md, Abschnitt 8): zweite Spielkarte, Spielwahl, Mindestzahl, Weiterleitung.
+const lobby = (x: Partial<RaumSicht> = {}): RaumSicht => ({ raum: 'ABC12345', phase: 'lobby', abschnitt: 1, layout: 'bauen', gesperrt: false, gastgeberDa: true, einladungBis: Date.now() + 600_000, spieler: [], ...x });
+
+it('zeigt zwei Spielkarten; BroTanks hat kein Solotraining und wählt sein Spiel in der neuen Lobby', () => {
+  render(<BroRemote />);
+  expect(screen.getByRole('button', { name: /Bro Building Battle/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /BroTanks/ }));
+  expect(screen.getByRole('heading', { name: 'BroTanks' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Solo Play/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Lobby eröffnen/ }));
+  act(() => { draht.e!.status('verbunden'); draht.e!.nachricht({ art: 'raum', sicht: lobby() }); });
+  expect(draht.senden).toHaveBeenCalledWith({ art: 'spielwahl', spiel: 'brotanks' });
+  // Einmal je Raum: Ein weiteres Raumupdate mit noch altem Spiel schickt die Wahl nicht erneut.
+  act(() => draht.e!.nachricht({ art: 'raum', sicht: lobby({ abschnitt: 2 }) }));
+  expect(draht.senden.mock.calls.filter(c => (c as unknown as [{ art: string }])[0].art === 'spielwahl')).toHaveLength(1);
+});
+
+it('ein neu geladener Gastgeber stellt eine BroTanks-Lobby beim Wiederverbinden nicht aufs Bauspiel zurück', () => {
+  sessionStorage.setItem('brauweg.broremote.sitzung.v1', JSON.stringify({ transport: 'relay', adresse: 'wss://staging.brauweg-spielen.de/ws/broremote', rolle: 'gastgeber', raum: 'ABC12345', schluessel: 'a'.repeat(32) }));
+  render(<BroRemote />); fireEvent.click(screen.getByRole('button', { name: 'Zur letzten Lobby zurück' }));
+  act(() => { draht.e!.status('verbunden'); draht.e!.nachricht({ art: 'raum', sicht: lobby({ spiel: 'brotanks' }) }); });
+  act(() => draht.e!.nachricht({ art: 'raum', sicht: lobby({ spiel: 'brotanks', abschnitt: 2 }) }));
+  expect(draht.senden).not.toHaveBeenCalledWith(expect.objectContaining({ art: 'spielwahl' }));
+  fireEvent.click(screen.getByText('Rundeneinstellungen'));
+  expect(screen.getByRole('button', { name: 'BroTanks' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('der Gastgeber schaltet in der Lobby das Spiel um; für BroTanks braucht es zwei Handys', () => {
+  render(<BroRemote />);
+  fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Lobby eröffnen/ }));
+  const anna = { id: 'anna', name: 'Anna', farbe: '#80e5cd', verbunden: true, bereit: true };
+  act(() => { draht.e!.status('verbunden'); draht.e!.nachricht({ art: 'raum', sicht: lobby({ spiel: 'building', spieler: [anna] }) }); });
+  expect(draht.senden).not.toHaveBeenCalledWith(expect.objectContaining({ art: 'spielwahl' }));
+  expect(screen.getByText('EUER SPIELMODUS')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Rundeneinstellungen'));
+  fireEvent.click(screen.getByRole('button', { name: 'BroTanks' }));
+  expect(draht.senden).toHaveBeenCalledWith({ art: 'spielwahl', spiel: 'brotanks' });
+  act(() => draht.e!.nachricht({ art: 'raum', sicht: lobby({ spiel: 'brotanks', spieler: [anna] }) }));
+  expect(screen.queryByText('EUER SPIELMODUS')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Battle starten' })).toBeDisabled();
+  expect(screen.getByText('Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.')).toBeInTheDocument();
+  act(() => draht.e!.nachricht({ art: 'raum', sicht: lobby({ spiel: 'brotanks', spieler: [anna, { ...anna, id: 'bert', name: 'Bert' }] }) }));
+  expect(screen.getByRole('button', { name: 'Battle starten' })).toBeEnabled();
+});
+
+it('der Gastgeber leitet BroTanks-Eingaben in die Insel, nicht in die Bauwelt', async () => {
+  render(<BroRemote />);
+  fireEvent.click(screen.getByRole('button', { name: /BroTanks/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Lobby eröffnen/ }));
+  const spieler = [{ id: 'anna', name: 'Anna', farbe: '#80e5cd', verbunden: true, bereit: true }, { id: 'bert', name: 'Bert', farbe: '#ff8a5c', verbunden: true, bereit: true }];
+  act(() => { draht.e!.status('verbunden'); draht.e!.nachricht({ art: 'raum', sicht: lobby({ phase: 'spiel', abschnitt: 2, layout: 'zielen', gesperrt: true, spiel: 'brotanks', spieler, partie: { id: 'insel', seed: 7, spiel: 'brotanks', modus: 'rennen' } }) }); });
+  await screen.findByText('Geprüfte Insel');
+  expect(screen.queryByText('Geprüfte Bauwelt')).not.toBeInTheDocument();
+  act(() => draht.e!.nachricht({ art: 'eingabe', spieler: 'bert', abschnitt: 2, folge: 1, aktion: { art: 'feuer', zug: 1, winkel: 45, staerke: 60, waffe: 0 } }));
+  expect(tanksEmpfang).toHaveBeenCalledWith('bert', { art: 'feuer', zug: 1, winkel: 45, staerke: 60, waffe: 0 });
+  expect(bauEmpfang).not.toHaveBeenCalled();
+});
+
+it('das Handy zeigt in BroTanks den Zielcontroller und schickt den Schuss mit der Zugnummer', () => {
+  render(<BroRemote />);
+  fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Lobby beitreten/ }));
+  fireEvent.change(screen.getByLabelText('Dein Spielername'), { target: { value: 'Anna' } });
+  fireEvent.change(screen.getByLabelText('Einladungslink'), { target: { value: link() } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }));
+  const s = lobby({ phase: 'spiel', abschnitt: 2, layout: 'zielen', gesperrt: true, spiel: 'brotanks', partie: { id: 'insel', seed: 7, spiel: 'brotanks', modus: 'rennen' }, spieler: [{ id: 'anna', name: 'Anna', farbe: '#80e5cd', verbunden: true, bereit: true }] });
+  act(() => { draht.e!.status('verbunden'); draht.e!.nachricht({ art: 'willkommen', rolle: 'spieler', raum: s.raum, schluessel: 'b'.repeat(32), spieler: 'anna' }); draht.e!.nachricht({ art: 'raum', sicht: s }); });
+  expect(screen.getByText('Gleich geht es los.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Drehen' })).not.toBeInTheDocument();
+  const arti = { phase: 'zielen' as const, amZug: true, zug: 2, rest: 20, inZuegen: 0, winkel: 70, staerke: 40, waffe: 0, munition: [-1, 3, 2, 2, 1, 2, 1, 1], lp: 100, tank: 100, wind: 3, runde: 1, platz: 1, raus: false, gewonnen: false };
+  act(() => draht.e!.nachricht({ art: 'privat', abschnitt: 2, daten: { arti } }));
+  fireEvent.click(screen.getByRole('button', { name: /FEUER/ }));
+  expect(draht.senden).toHaveBeenLastCalledWith(expect.objectContaining({ art: 'eingabe', abschnitt: 2, aktion: { art: 'feuer', zug: 2, winkel: 70, staerke: 40, waffe: 0 } }));
+});
+
+
+it.each(['building', 'brotanks'])('öffnet %s direkt aus der Games-Kategorie und zeigt vier Einstiege', (spiel) => {
+  history.replaceState(null, '', `/broremote?spiel=${spiel}`);
+  render(<BroRemote />);
+  expect(document.querySelectorAll('.br-aktionskarte')).toHaveLength(4);
+  expect(screen.queryByLabelText('Dein Spielername')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Spielanleitung/ }));
+  expect(screen.getByRole('heading', { name: 'Zusammen spielen' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Lobby eröffnen/ }));
+  act(() => { draht.e!.status('verbunden'); draht.e!.nachricht({ art: 'willkommen', rolle: 'gastgeber', raum: 'ABC12345', schluessel: 'a'.repeat(32) }); draht.e!.nachricht({ art: 'raum', sicht: lobby() }); });
+  expect(screen.getByRole('button', { name: 'Battle starten' })).toBeVisible();
+  if (spiel === 'brotanks') expect(draht.senden).toHaveBeenCalledWith({ art: 'spielwahl', spiel: 'brotanks' });
+});
+
+it('startet den Playground ohne Lobby und zeigt Gastgeberpartien als bildschirmfüllende Bühne', async () => {
+  history.replaceState(null, '', '/broremote?spiel=building');
+  render(<BroRemote />);
+  fireEvent.click(screen.getByRole('button', { name: /Solo Play/ }));
+  expect(await screen.findByText('Geprüfte Bauwelt')).toBeVisible();
+  expect(draht.e).toBeNull();
 });

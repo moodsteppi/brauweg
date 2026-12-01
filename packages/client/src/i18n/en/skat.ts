@@ -46,6 +46,7 @@ export default {
   'skat.bot': 'Bot {nummer}',
   'skat.geber': 'Dealer',
   'skat.spieler': 'Declarer',
+  'skat.alleinspieler': 'Declarer',
   'skat.punkteAugen': '{punkte} points · {augen} card points',
   'skat.keineKarten': 'No cards in hand.',
   'skat.offen': 'Face up:',

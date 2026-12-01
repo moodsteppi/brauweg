@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { KtRaum, kartentischNeu } from '../../kartentisch/Kartentisch';
 import { Brett } from '../../minispiele/dreckbro/Brett';
 import stil from '../../minispiele/dreckbro/DreckBro.module.css';
 import type { DreckBroSicht, DreckBroZug, Pinguin } from '../../minispiele/dreckbro/sicht';
@@ -28,6 +29,8 @@ interface Fall {
 }
 
 const NAMEN = ['Du', 'Mia', 'Bot 3', 'Ole', 'Bot 5'];
+/** Neuer Tisch (`?kartentisch=neu`): feste Skins je Platz. */
+const FIGUREN = ['robin', 'mia', 'tom', 'jonas', 'lea'] as const;
 
 const FAELLE: Record<string, Fall> = {
   anfang: {
@@ -166,6 +169,7 @@ export function ProbeDreckBro(): React.JSX.Element {
   const [fall, setFall] = useState(start in FAELLE ? start : 'anfang');
   const [gesendet, setGesendet] = useState<string | null>(null);
   const f = FAELLE[fall]!;
+  const [neu] = useState(kartentischNeu);
 
   return (
     // Ein Rahmen ueber den ganzen Bildschirm, im normalen Fluss: `.spe` ist wie
@@ -175,9 +179,15 @@ export function ProbeDreckBro(): React.JSX.Element {
     // `[data-probe-seite]`). Nur die Probeseite, die App bleibt unberuehrt.
     <div data-probe-seite="" style={{ minHeight: '100dvh', background: '#0b1428' }}>
     <div
-      className={`spe ${stil.tisch}`}
-      style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'linear-gradient(#09152c,#13254a)' }}
+      className={`spe ${stil.tisch}${neu ? ' kt kt--dreckbro' : ''}`}
+      style={{
+        minHeight: '100dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        ...(neu ? {} : { background: 'linear-gradient(#09152c,#13254a)' }),
+      }}
     >
+      {neu && <KtRaum spiel="dreckbro" />}
       <header className={stil.kopf}>
         <div className={stil.kopfTitel}>
           <h1>DreckBro – Probe</h1>
@@ -204,9 +214,11 @@ export function ProbeDreckBro(): React.JSX.Element {
         zuege={f.zuege}
         name={(sitz) => NAMEN[sitz] ?? `Platz ${sitz + 1}`}
         onZug={(zug) => setGesendet(JSON.stringify(zug))}
+        neu={neu}
+        figurVon={neu ? (sitz) => FIGUREN[sitz] ?? 'basis' : undefined}
       />
       {f.sicht.ende && (
-        <div className={stil.ergebnis} role="status">
+        <div className={`${stil.ergebnis}${neu ? ' db-ergebnis' : ''}`} role="status">
           <strong>{NAMEN[f.sicht.ende.sieger ?? 0]} ist der DreckBro</strong>
           <span>Alle drei Pinguine voll eingesaut.</span>
         </div>

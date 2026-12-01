@@ -13,5 +13,5 @@ export * from './ruleset.js';
 export * from './scoring.js';
 export * from './validator.js';
 export * from './view.js';
-export { botAction } from './bot.js';
+export { botAction, heuristikAktion, CAMBIO_PARAMETER } from './bot.js';
 export { cambio, type CambioView } from './adapter.js';

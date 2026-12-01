@@ -53,6 +53,7 @@ export default {
   'skat.bot': 'Bot {nummer}',
   'skat.geber': 'Geber',
   'skat.spieler': 'Spieler',
+  'skat.alleinspieler': 'Alleinspieler',
   'skat.punkteAugen': '{punkte} Punkte · {augen} Augen',
   'skat.keineKarten': 'Keine Karten auf der Hand.',
   'skat.offen': 'Offen:',

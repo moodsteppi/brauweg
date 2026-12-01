@@ -206,7 +206,9 @@ export function waehleLochwerte(partie: GolfPartie): Lochwerte | null {
  */
 export function bestleistungenJeSitz(partie: GolfPartie): GolfBestleistung[][] {
   const jeSitz = Array.from({ length: partie.sitze }, (): GolfBestleistung[] => []);
-  if (!zaehltFuerBestleistung(partie.regeln)) return jeSitz;
+  const jeBahn = zaehltFuerBestleistung(partie.regeln);
+  const kurs = partie.regeln.kurs;
+  if (!jeBahn && !kurs) return jeSitz;
   const werte = waehleLochwerte(partie);
   if (werte === null) return jeSitz;
   const tafel = werte.schlaege;
@@ -214,6 +216,24 @@ export function bestleistungenJeSitz(partie: GolfPartie): GolfBestleistung[][] {
   const ohne = new Set<number>([...partie.botSitze, ...partie.ausstiege.map((a) => a.sitz)]);
   for (let s = 0; s < partie.sitze; s += 1) {
     if (ohne.has(s)) continue;
+    /*
+     * Der Kurs als Ganzes (Golf neu, Robin 29.11.2026: Sterne je Kurs im
+     * Konto): die Summe aller Löcher als `kurs:<kennung>` — auch im
+     * Fun-Modus, weil die Sterne persönlicher Fortschritt sind und keine
+     * Bestenliste derselben Bahn. Nur, wenn JEDES Loch eingelocht ist: Ein
+     * Strafwert (Schlaglimit + 1) ist kein Ergebnis.
+     */
+    if (kurs) {
+      let summe = 0;
+      let ganz = tafel.length > 0;
+      for (let loch = 0; loch < tafel.length; loch += 1) {
+        const wert = tafel[loch]![s]!;
+        if (wert < 1 || !werte.eingelocht[loch]![s]) ganz = false;
+        summe += wert;
+      }
+      if (ganz) jeSitz[s]!.push({ inhaltId: `kurs:${kurs}`, wert: summe, richtung: 'tief' });
+    }
+    if (!jeBahn) continue;
     for (let loch = 0; loch < tafel.length; loch += 1) {
       const wert = tafel[loch]![s]!;
       const inhaltId = partie.bahnen[loch];

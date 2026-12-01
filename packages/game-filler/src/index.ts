@@ -4,6 +4,9 @@ export {
   AUSGLEICH_JE_SPIELART,
   DEFAULT_REGELN,
   SEAT_COUNTS,
+  SITZE_NUR_MIT_REGELSATZ,
+  SITZE_JE_SPIELART,
+  erlaubteSitze,
   type SpielartAufbau,
   type SpielartAusgleich,
   aufbauFuer,
@@ -26,12 +29,15 @@ export {
 export {
   GRAUTOENE,
   LEERZUEGE_MAX,
+  leerzuegeGrenze,
   MAUERFREIE_ZUEGE,
   STERNE_ANZAHL,
   STERN_BONUS,
   STERN_MAUERN,
+  type AutoEndeFeld,
   type FillerAktion,
   type FillerPartie,
+  autoEndeVerteilung,
   erlaubteZuege,
   erreichbareFreie,
   erstellePartie,
@@ -45,6 +51,7 @@ export {
   sieger,
   spiegelPlatz,
   startEcke,
+  viertelBilder,
   vonIrgendwemErreichbareFreie,
 } from './partie.js';
 export { type FillerSicht, sichtFuer, zuschauerSicht } from './sicht.js';

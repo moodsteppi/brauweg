@@ -45,6 +45,13 @@
  *   den Spielverlauf, die auch ein Heuristik-Bot nicht seriös treffen kann.
  * - **Genie** zaehlt zusaetzlich die Karten mit (siehe weiter unten).
  *
+ * **Seit dem 29.11.2026 heissen die Stufen am Tisch anders** (siehe
+ * `botAction` ganz unten): Der Kartenzaehler oben ist jetzt „Experte", und
+ * „Genie" ist der Such-Bot aus `suchbot.ts`, der Kartenverteilungen zieht und
+ * mit offenen Karten durchrechnet. Die Beschreibungen in diesem Kopf meinen
+ * die Faustregel-Stufen unter ihren alten Namen — so heissen sie weiter in
+ * `heuristikKarte` und `heuristikAktion`.
+ *
  * Zwei Festlegungen:
  *
  * 1. **Ansagen mit Augenmass.** Re und Kontra sagt nur der Experte, und nur
@@ -72,6 +79,7 @@ import { type BotLevel, DEFAULT_BOT_LEVEL } from '@brauweg/game-api';
 import { type Card, type Suit, cardKey, cardValue } from './cards.js';
 import { type CardOrder, servingSuit, strength } from './order.js';
 import { resolveTrick } from './trick.js';
+import { SUCH_PARAMETER, suchAktion, suchEntscheidung, suchSolo } from './suchbot.js';
 import type { PlayerView, RoundAction } from './round.js';
 import type { PartyAction } from './party.js';
 import type { Party } from './scoring.js';
@@ -596,7 +604,7 @@ function chooseCardGenie(view: PlayerView): Card {
   return abwurfOderStich(view, legal, winning, knappste(winning, view));
 }
 
-export function chooseCard(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): Card {
+export function heuristikKarte(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): Card {
   const legal = view.legal;
   if (legal.length === 0) throw new Error('Keine legale Karte verfuegbar');
   if (legal.length === 1) return legal[0];
@@ -705,7 +713,7 @@ function ansageReif(view: PlayerView): boolean {
   return handStrength(view) >= schwelle;
 }
 
-export function botAction(
+export function heuristikAktion(
   view: PlayerView,
   level: BotLevel = DEFAULT_BOT_LEVEL,
 ): PartyAction | null {
@@ -805,7 +813,7 @@ export function botAction(
     ) {
       return { type: 'announce', seat, level: 0 };
     }
-    return { type: 'playCard', seat, cardId: chooseCard(view, level).id };
+    return { type: 'playCard', seat, cardId: heuristikKarte(view, level).id };
   }
 
   return null;
@@ -899,4 +907,72 @@ function returnChoice(view: PlayerView): number[] {
     })
     .slice(0, view.armut.handoverSize)
     .map((c) => c.id);
+}
+
+// ---------------------------------------------------------------------------
+// Oeffentliche Stufen
+// ---------------------------------------------------------------------------
+
+/**
+ * Welche Rechnung hinter welcher Stufe steht (seit dem 29.11.2026).
+ *
+ * - Anfaenger und Standard: die Faustregeln wie bisher.
+ * - **Experte** spielt, was bis dahin „Genie" hiess: Faustregeln plus
+ *   Kartenzaehlen, Truempfe ziehen und Re/Kontra nach Blattstaerke. Der
+ *   fruehere Experte (ohne Kartenzaehlen) ist darin ganz aufgegangen — er
+ *   konnte nichts, was der Kartenzaehler nicht auch kann, und vier Stufen
+ *   bleiben es trotzdem.
+ * - **Genie** ist der Such-Bot (suchbot.ts): Kartenverteilungen ziehen, mit
+ *   offenen Karten durchrechnen, die Karte mit dem besten mittleren
+ *   Spielwert legen. Wo er die Lage nicht nachbilden kann (Vorbehalte, Armut,
+ *   ungeklaerte Hochzeit), spielt er den Experten.
+ *
+ * Die alten Stufen bleiben ueber `heuristikKarte`/`heuristikAktion` mit ihren
+ * alten Namen erreichbar — fuer die Arena und die Tests der Faustregeln.
+ */
+function heuristikStufe(level: BotLevel): BotLevel {
+  return level === 'experte' || level === 'genie' ? 'genie' : level;
+}
+
+export function chooseCard(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): Card {
+  if (level === 'genie' && view.legal.length > 1) {
+    const vorzug = heuristikKarte(view, 'genie');
+    const e = suchEntscheidung(view, vorzug);
+    if (e) return e.karte;
+    return vorzug;
+  }
+  return heuristikKarte(view, heuristikStufe(level));
+}
+
+export function botAction(
+  view: PlayerView,
+  level: BotLevel = DEFAULT_BOT_LEVEL,
+): PartyAction | null {
+  if (level === 'genie' && view.phase === 'playing' && view.isMyTurn && !view.pendingPflichtansage) {
+    const vorzug = view.legal.length > 0 ? heuristikKarte(view, 'genie') : null;
+    const a = suchAktion(view, vorzug);
+    if (a) return a;
+  }
+  if (
+    level === 'genie' &&
+    SUCH_PARAMETER.soloSuche &&
+    view.phase === 'vorbehalt' &&
+    view.vorbehaltOffen
+  ) {
+    const seat = view.seat;
+    if (view.forcedSolo) {
+      return { type: 'vorbehalt', seat, kind: 'solo', solo: suchSolo(view, true) ?? chooseSolo(view) };
+    }
+    // Was die Hand vorgibt (Schmeissen, Armut, Hochzeit), bleibt wie beim
+    // Experten — erst danach wird ein Solo gerechnet.
+    const pflichtig = (['schmeiss', 'armut', 'hochzeit'] as const).some((k) =>
+      view.allowedVorbehalte.includes(k),
+    );
+    if (!pflichtig && view.allowedVorbehalte.includes('solo')) {
+      const solo = suchSolo(view, false);
+      if (solo) return { type: 'vorbehalt', seat, kind: 'solo', solo };
+      return { type: 'vorbehalt', seat, kind: null };
+    }
+  }
+  return heuristikAktion(view, heuristikStufe(level));
 }

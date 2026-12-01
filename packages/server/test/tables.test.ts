@@ -34,7 +34,7 @@ async function ctx() {
   return context;
 }
 
-test('die Spielauswahl fuehrt Vorschau-Spiele mit, spielbar sind dreizehn', () => {
+test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen mit', () => {
   const all = registry.all();
   const playable = all.filter((meta) => meta.availability === 'playable');
   const preview = all.filter((meta) => meta.availability === 'preview');
@@ -56,7 +56,10 @@ test('die Spielauswahl fuehrt Vorschau-Spiele mit, spielbar sind dreizehn', () =
       'partykiste',
       'brocooked',
       'brochess',
+      'brobluff',
+      'kegeln',
       'dreckbro',
+      'wuerfelglanz',
     ],
   );
   assert.deepEqual(
@@ -68,7 +71,6 @@ test('die Spielauswahl fuehrt Vorschau-Spiele mit, spielbar sind dreizehn', () =
       'phase10',
       'romme',
       'schafkopf',
-      'schwimmen',
       'werwolf',
     ],
   );

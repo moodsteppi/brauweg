@@ -18,6 +18,9 @@ export const KARTEN_ARTEN = [
   'iglu',
   'tauwetter',
   'robbenklau',
+  'iglutuer',
+  'eisblitz',
+  'ableiter',
 ] as const;
 
 export type KartenArt = (typeof KARTEN_ARTEN)[number];
@@ -29,7 +32,7 @@ export interface Karte {
 }
 
 /**
- * Wie oft jede Karte im Blatt steckt (54 zusammen).
+ * Wie oft jede Karte im Blatt steckt (64 zusammen).
  *
  * Die Pfuetze ist mit Abstand die haeufigste: Drei Pinguine zu je zwei
  * Stufen sind sechs Pfuetzen, und wer keine zieht, kommt nicht voran.
@@ -44,6 +47,9 @@ export const ANZAHL: Readonly<Record<KartenArt, number>> = {
   iglu: 7,
   tauwetter: 3,
   robbenklau: 3,
+  iglutuer: 4,
+  eisblitz: 3,
+  ableiter: 3,
 };
 
 export function erstelleBlatt(): Karte[] {

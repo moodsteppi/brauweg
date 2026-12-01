@@ -150,6 +150,42 @@
   color: var(--hb-leise);
 }
 
+/* Drei-Schach: die Kronen hinter dem Namen (Kronen.tsx). Eine verlorene
+   Krone kippt und faellt ein Stueck, dann bleibt sie grau stehen — weg waere
+   sie nicht mehr zaehlbar, und „zwei von drei" liest man nur mit der dritten. */
+.kronen {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+  vertical-align: -2px;
+}
+
+.krone {
+  width: 15px;
+  height: 15px;
+  fill: var(--hb-gold, #f2c14e);
+  stroke: #00000055;
+  stroke-width: 1;
+}
+
+.kroneWeg {
+  fill: #ffffff2e;
+  stroke: #ffffff40;
+  transform: translateY(3px) rotate(-20deg);
+  animation: kroneFaellt 0.6s ease-in;
+}
+
+@keyframes kroneFaellt {
+  0% {
+    fill: var(--hb-rot, #d94b55);
+    transform: none;
+  }
+  40% {
+    fill: var(--hb-rot, #d94b55);
+    transform: translateY(-4px) rotate(10deg);
+  }
+}
+
 /* Uhr: stehend dunkel, laufend hell — wie an einer echten Schachuhr sieht
    man auf einen Blick, wessen Zeit gerade weggeht. */
 .uhr {
@@ -315,6 +351,46 @@
 
 .brett .klickbar {
   cursor: pointer;
+}
+
+/* König des Hügels: die vier Mittelfelder. Goldener Innenrand statt einer
+   Fläche — Figuren, Zielpunkte und der letzte Zug bleiben auf jedem Feld
+   lesbar, und der Ton gilt auf hellen wie dunklen Feldern. */
+.brett .huegel {
+  box-shadow: inset 0 0 0 3px rgba(245, 192, 46, 0.85), inset 0 0 14px rgba(245, 192, 46, 0.55);
+}
+
+/* Nebelschach: Felder, die der Betrachter nicht sieht. Dunkel, mit zwei
+   langsam wandernden Schwaden — ohne Rand, damit eine Nebelbank als Fläche
+   wirkt und nicht als Gitter. Die Farben gelten auf hellen wie dunklen
+   Feldern, auf einem Nebelfeld steht nie eine Figur. */
+.brett .nebel {
+  background-color: #14161d;
+  background-image:
+    radial-gradient(ellipse at 30% 40%, rgba(150, 160, 185, 0.32) 0%, rgba(150, 160, 185, 0) 65%),
+    radial-gradient(ellipse at 70% 65%, rgba(110, 120, 150, 0.28) 0%, rgba(110, 120, 150, 0) 60%);
+  background-size: 180% 180%, 160% 160%;
+  background-repeat: no-repeat;
+  animation: nebelWabern 9s ease-in-out infinite alternate;
+}
+
+.brett .nebel:nth-child(3n) {
+  animation-duration: 11s;
+  animation-delay: -3s;
+}
+
+.brett .nebel:nth-child(5n) {
+  animation-duration: 13s;
+  animation-delay: -6s;
+}
+
+@keyframes nebelWabern {
+  from {
+    background-position: 0% 20%, 100% 80%;
+  }
+  to {
+    background-position: 100% 70%, 0% 10%;
+  }
 }
 
 .brett .gewaehlt {
@@ -498,6 +574,16 @@
   inset: 5%;
   border-radius: 50%;
   border: 5px solid rgba(20, 30, 50, 0.3);
+  pointer-events: none;
+}
+
+/* Chess960-Rochade: Ziel ist der eigene Turm — goldener, gestrichelter Ring statt Schlag-Ring. */
+.zielRochade::after {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  border: 4px dashed var(--hb-gold);
   pointer-events: none;
 }
 
@@ -697,9 +783,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .brett .nebel {
+    animation: none;
+  }
   .figurGleitet {
     transition: none !important;
     transform: none !important;
+  }
+  .kroneWeg {
+    animation: none;
+    transform: none;
   }
 }
 
@@ -708,4 +801,124 @@
   flex: 1;
   overflow: auto;
   padding: 8px 16px;
+}
+
+/*
+ * Spezial-Modi (13.11.2026): der Knopf in der Lobby und das Blatt mit einer
+ * Karte je Modus (spezialmodi.ts). Der Knopf ist mit Absicht auffaellig —
+ * Secret Dame stand vorher unscheinbar im Formular und wurde nicht gefunden.
+ */
+.modiKnopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--hb-gold);
+  background: color-mix(in srgb, var(--hb-gold) 10%, var(--hb-karte));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.modiKnopf > span:nth-of-type(1) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.modiKnopf strong {
+  font: 800 16px var(--hb-txt);
+  color: var(--hb-gold);
+}
+
+.modiKnopf small {
+  font: 700 12px var(--hb-txt);
+  color: var(--hb-leise);
+}
+
+.modiKnopfAn small {
+  color: inherit;
+}
+
+.modusSymbol {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--hb-gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.modiListe {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.modusKarte {
+  border-radius: 16px;
+  border: 1.5px solid var(--hb-kontur);
+  background: var(--hb-karte);
+  overflow: hidden;
+}
+
+.modusKarteAn {
+  border: 2px solid var(--hb-gold);
+}
+
+.modusKopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.modusKopf > span:nth-of-type(1) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modusKopf strong {
+  font: 800 16px var(--hb-txt);
+}
+
+.modusKopf small {
+  font: 600 13px var(--hb-txt);
+  line-height: 1.35;
+  color: var(--hb-leise);
+}
+
+.modusHaken {
+  flex: none;
+  width: 22px;
+  font: 800 18px var(--hb-txt);
+  color: var(--hb-gold);
+  text-align: center;
+}
+
+.modusVarianten {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
+}
+
+.modusVarianten :global(.hb-klein) {
+  margin: 0;
 }

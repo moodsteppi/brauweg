@@ -3,7 +3,7 @@
  *
  * Reihum spielt jeder genau eine Karte oder wirft eine ab und zieht wieder
  * auf drei. Wer zuerst alle drei Pinguine auf „DreckBro" (Stufe 2) hat,
- * gewinnt sofort.
+ * sichert sich den nächsten Platz. Die übrigen Sitze spielen weiter.
  *
  * `erlaubteZuege` zaehlt JEDEN Zug einzeln auf, mit Ziel — und `fuehreAus`
  * nimmt nur, was in genau dieser Liste steht. So koennen Bildschirm, Bot und
@@ -18,8 +18,10 @@ import { HANDKARTEN, PINGUINE, VOLL, ZUG_GRENZE } from './regeln.js';
 export interface Pinguin {
   /** 0 blitzblank, 1 fleckig, 2 DreckBro. */
   readonly dreck: number;
-  /** Im Iglu: kein Schneeball, kein Eisregen, kein Robbenklau. */
+  /** Ein Iglu hält Eisregen ab. Die Tür schützt zusätzlich vor gezielten Angriffen. */
   readonly iglu: boolean;
+  readonly tuer?: boolean;
+  readonly ableiter?: boolean;
 }
 
 /** Ein Pinguin eines Sitzes: Sitz und Platz in dessen Reihe (0 bis 2). */
@@ -74,6 +76,7 @@ export interface DreckBroPartie {
   readonly zuege: number;
   readonly gespielt: readonly number[];
   readonly verlassen: readonly number[];
+  readonly imZiel?: readonly number[];
   readonly letzterZug: LetzterZug | null;
   readonly ende: Ende | null;
 }
@@ -101,6 +104,7 @@ export function erstellePartie(sitze: number, saat: string): DreckBroPartie {
     zuege: 0,
     gespielt: Array.from({ length: sitze }, () => 0),
     verlassen: [],
+    imZiel: [],
     letzterZug: null,
     ende: null,
   };
@@ -122,11 +126,12 @@ function zieleFuer(
   pinguine: readonly (readonly Pinguin[])[],
   sitz: number,
   art: KartenArt,
+  imZiel: readonly number[],
 ): { eigen?: number; ziel?: Ziel }[] {
   const meine = pinguine[sitz]!;
   const fremde: (Ziel & { p: Pinguin })[] = [];
   pinguine.forEach((reihe, s) => {
-    if (s === sitz) return;
+    if (s === sitz || imZiel.includes(s)) return;
     reihe.forEach((p, i) => fremde.push({ sitz: s, pinguin: i, p }));
   });
 
@@ -137,23 +142,29 @@ function zieleFuer(
       return meine.some((p) => p.dreck === 0) ? [{}] : [];
     case 'iglu':
       return meine.flatMap((p, i) => (p.iglu ? [] : [{ eigen: i }]));
+    case 'eisblitz':
+      return fremde.filter(z => z.p.iglu && !z.p.ableiter).map(z => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
+    case 'ableiter':
+      return meine.flatMap((p, i) => p.iglu && !p.ableiter ? [{ eigen: i }] : []);
+    case 'iglutuer':
+      return meine.flatMap((p, i) => p.iglu && !p.tuer ? [{ eigen: i }] : []);
     case 'schneeball':
       return fremde
-        .filter((z) => !z.p.iglu && z.p.dreck > 0)
+        .filter((z) => !z.p.tuer && z.p.dreck > 0)
         .map((z) => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
     case 'eisregen':
-      return fremde.some((z) => !z.p.iglu && z.p.dreck > 0) ? [{}] : [];
+      return pinguine.some((reihe, s) => !imZiel.includes(s) && reihe.some((p) => !p.iglu && p.dreck > 0)) ? [{}] : [];
     case 'tauwetter':
-      return fremde.filter((z) => z.p.iglu).map((z) => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
+      return fremde.filter((z) => z.p.iglu && !z.p.tuer).map((z) => ({ ziel: { sitz: z.sitz, pinguin: z.pinguin } }));
     case 'robbenklau':
       // Nur gegen einen dreckigeren Pinguin: Ein Tausch nach unten waere ein
       // Geschenk an den Gegner, und so kann er durch den Tausch auch nie
       // ploetzlich selbst fertig werden.
       return meine.flatMap((eigener, i) =>
-        eigener.iglu
+        eigener.tuer
           ? []
           : fremde
-              .filter((z) => !z.p.iglu && z.p.dreck > eigener.dreck)
+              .filter((z) => !z.p.tuer && z.p.dreck > eigener.dreck)
               .map((z) => ({ eigen: i, ziel: { sitz: z.sitz, pinguin: z.pinguin } })),
       );
   }
@@ -164,7 +175,7 @@ export function erlaubteZuege(partie: DreckBroPartie, sitz: number): DreckBroAkt
   const hand = partie.haende[sitz]!;
   const zuege: DreckBroAktion[] = [];
   for (const karte of hand) {
-    for (const z of zieleFuer(partie.pinguine, sitz, karte.art)) {
+    for (const z of zieleFuer(partie.pinguine, sitz, karte.art, partie.imZiel ?? [])) {
       zuege.push({ type: 'spielen', karte: karte.id, ...z });
     }
   }
@@ -197,6 +208,7 @@ function wirke(
   sitz: number,
   art: KartenArt,
   aktion: Spielen,
+  imZiel: readonly number[],
 ): readonly (readonly Pinguin[])[] {
   switch (art) {
     case 'pfuetze':
@@ -207,19 +219,24 @@ function wirke(
       );
     case 'iglu':
       return aendere(pinguine, sitz, aktion.eigen!, (p) => ({ ...p, iglu: true }));
+    case 'ableiter':
+      return aendere(pinguine, sitz, aktion.eigen!, p => ({ ...p, ableiter: true }));
+    case 'iglutuer':
+      return aendere(pinguine, sitz, aktion.eigen!, (p) => ({ ...p, tuer: true }));
     case 'schneeball':
       return aendere(pinguine, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ ...p, dreck: p.dreck - 1 }));
     case 'eisregen':
-      return pinguine.map((reihe, s) =>
-        s === sitz ? reihe : reihe.map((p) => (!p.iglu && p.dreck > 0 ? { ...p, dreck: p.dreck - 1 } : p)),
+      return pinguine.map((reihe, s) => imZiel.includes(s) ? reihe :
+        reihe.map((p) => (!p.iglu && p.dreck > 0 ? { ...p, dreck: p.dreck - 1 } : p)),
       );
+    case 'eisblitz':
     case 'tauwetter':
-      return aendere(pinguine, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ ...p, iglu: false }));
+      return aendere(pinguine, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ dreck: p.dreck, iglu: false }));
     case 'robbenklau': {
       const meiner = pinguine[sitz]![aktion.eigen!]!;
       const fremder = pinguine[aktion.ziel!.sitz]![aktion.ziel!.pinguin]!;
-      const getauscht = aendere(pinguine, sitz, aktion.eigen!, () => fremder);
-      return aendere(getauscht, aktion.ziel!.sitz, aktion.ziel!.pinguin, () => meiner);
+      const getauscht = aendere(pinguine, sitz, aktion.eigen!, (p) => ({ ...p, dreck: fremder.dreck }));
+      return aendere(getauscht, aktion.ziel!.sitz, aktion.ziel!.pinguin, (p) => ({ ...p, dreck: meiner.dreck }));
     }
   }
 }
@@ -258,7 +275,7 @@ export function fuehreAus(partie: DreckBroPartie, sitz: number, aktion: DreckBro
   let pinguine = partie.pinguine;
   let letzterZug: LetzterZug;
   if (aktion.type === 'spielen') {
-    pinguine = wirke(partie.pinguine, sitz, karte!.art, aktion);
+    pinguine = wirke(partie.pinguine, sitz, karte!.art, aktion, partie.imZiel ?? []);
     letzterZug = {
       sitz,
       art: karte!.art,
@@ -283,23 +300,28 @@ export function fuehreAus(partie: DreckBroPartie, sitz: number, aktion: DreckBro
   let ende: Ende | null = null;
   // Nur der Handelnde kann fertig werden: Jede Karte, die einen fremden
   // Pinguin beruehrt, macht ihn sauberer (Robbenklau nur gegen dreckigere).
-  if (istVoll(pinguine[sitz]!)) {
-    ende = { sieger: sitz, grund: 'dreckbro' };
+  const imZiel = [...(partie.imZiel ?? [])];
+  if (istVoll(pinguine[sitz]!)) imZiel.push(sitz);
+  if (imZiel.length === partie.sitze - 1) {
+    ende = { sieger: imZiel[0]!, grund: 'dreckbro' };
   } else if (zuege >= ZUG_GRENZE) {
     const summen = pinguine.map(dreckSumme);
     const best = Math.max(...summen);
     const vorn = summen.flatMap((s, i) => (s === best ? [i] : []));
-    ende = { sieger: vorn.length === 1 ? vorn[0]! : null, grund: 'zuggrenze' };
+    ende = { sieger: imZiel[0] ?? (vorn.length === 1 ? vorn[0]! : null), grund: 'zuggrenze' };
   }
 
+  let naechster = (sitz + 1) % partie.sitze;
+  while (imZiel.includes(naechster)) naechster = (naechster + 1) % partie.sitze;
   return {
     ...partie,
+    imZiel,
     pinguine,
     haende,
     stapel: vorrat.stapel,
     ablage: vorrat.ablage,
     mischungen: vorrat.mischungen,
-    amZug: ende ? partie.amZug : (sitz + 1) % partie.sitze,
+    amZug: ende ? partie.amZug : naechster,
     zuege,
     gespielt,
     letzterZug,
@@ -320,13 +342,11 @@ export function markiereVerlassen(partie: DreckBroPartie, sitz: number): DreckBr
  */
 export function platzierungen(partie: DreckBroPartie): PartyStanding[] {
   const punkte = partie.pinguine.map(dreckSumme);
-  const sieger = partie.ende?.sieger ?? null;
+  const ziel = partie.imZiel ?? (partie.ende?.sieger != null ? [partie.ende.sieger] : []);
   const rang = (s: number): number => {
-    if (sieger !== null) {
-      if (s === sieger) return 1;
-      return 2 + punkte.filter((p, i) => i !== sieger && p > punkte[s]!).length;
-    }
-    return 1 + punkte.filter((p) => p > punkte[s]!).length;
+    const platz = ziel.indexOf(s);
+    if (platz >= 0) return platz + 1;
+    return ziel.length + 1 + punkte.filter((wert, i) => !ziel.includes(i) && wert > punkte[s]!).length;
   };
   return punkte.map((p, s) => ({
     seat: s,

@@ -75,7 +75,7 @@ function farbRang(gt: GameType): Record<string, number> {
  * gewinnt Kreuz — in der Saechsischen Spitze dagegen Karo, weil dort die
  * ganze Ordnung gedreht ist. Nur fuer Truempfe aufrufen (sonst -1).
  */
-function trumpStrength(card: Card, gt: GameType): number {
+export function trumpStrength(card: Card, gt: GameType): number {
   if (!isTrump(card, gt)) return -1;
   if (isJack(card)) {
     const i = SUITS.indexOf(card.suit); // C=0 … D=3
@@ -85,7 +85,7 @@ function trumpStrength(card: Card, gt: GameType): number {
 }
 
 /** Rang einer Fehlfarbkarte innerhalb ihrer Farbe. */
-function suitStrength(card: Card, gt: GameType): number {
+export function suitStrength(card: Card, gt: GameType): number {
   return farbRang(gt)[card.rank] ?? 0;
 }
 

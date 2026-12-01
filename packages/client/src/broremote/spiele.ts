@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import type { Spiel } from "@brauweg/broremote-kern";
+import { api } from "../api";
+import { imUmfang } from "../umfang";
+
+/** Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote. */
+export const BRO_SPIELE: readonly {
+  id: Spiel;
+  name: string;
+  bild: string;
+  spieler: string;
+}[] = [
+  {
+    id: "building",
+    name: "Bro Building Battle",
+    bild: "/broremote/baumeister.webp",
+    spieler: "1–4 Spieler",
+  },
+  {
+    id: "brotanks",
+    name: "BroTanks",
+    bild: "/broremote/ausbau/tanks.webp",
+    spieler: "2–4 Spieler · Solo mit Bots",
+  },
+  {
+    id: "kegeln",
+    name: "Pinguin-Kegeln",
+    bild: "/hub/banner-kegeln.webp",
+    spieler: "1–4 Spieler · Fernseher als Bahn",
+  },
+];
+
+export function spielAusAdresse(): Spiel | null {
+  const spiel = new URLSearchParams(window.location.search).get("spiel");
+  return spiel === "building" || spiel === "brotanks" || spiel === "kegeln" ? spiel : null;
+}
+
+/**
+ * Pinguin-Kegeln ist vorerst nur auf staging freigegeben (`imUmfang('kegeln')`).
+ * BroRemote läuft auch ohne Anmeldung, und ohne `/api/me` kennt der Client den
+ * Umfang nicht (imUmfang hieße dann „alles an“). Darum: bis `/api/me`
+ * antwortet nur auf Vorschau-Adressen zeigen, danach gilt der Umfang.
+ */
+export function vorschauAdresse(): boolean {
+  return /staging|localhost|127\.0\.0\.1/.test(window.location.hostname);
+}
+export function useKegelnFrei(): boolean {
+  const [frei, setFrei] = useState(vorschauAdresse);
+  useEffect(() => {
+    let aus = false;
+    void api.me().then(() => { if (!aus) setFrei(imUmfang("kegeln")); }).catch(() => {});
+    return () => { aus = true; };
+  }, []);
+  return frei;
+}

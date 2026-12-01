@@ -78,8 +78,15 @@ enum Huelle {
         guard let link, link.scheme?.lowercased() == "https",
               let host = link.host?.lowercased(),
               linkHosts.contains(host), host == serverHost.lowercased() else { return nil }
-        if link.path == "/broremote", link.query == nil {
-            return "/broremote" + (link.fragment.map { "#" + $0 } ?? "")
+        if link.path == "/broremote" {
+            let spiel = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "spiel" })?.value
+            let auswahl = ["building", "brotanks", "kegeln"].contains(spiel ?? "") ? "?spiel=" + spiel! : ""
+            return "/broremote" + auswahl + (link.fragment.map { "#" + $0 } ?? "")
+        }
+        if ["/ice-clash", "/tanks-online"].contains(link.path) {
+            let code = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "raum" })?.value ?? ""
+            if code.range(of: "^[A-Fa-f0-9]{8}$", options: .regularExpression) != nil { return link.path + "?raum=" + code.uppercased() }
+            return link.path
         }
         return pfadFuerPfad(link.path)
     }

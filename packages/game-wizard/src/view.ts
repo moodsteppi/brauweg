@@ -50,6 +50,8 @@ export interface PlayerView {
   readonly tricks: Readonly<Record<number, number>>;
   readonly currentTrick: readonly Played[];
   readonly lastTrick: { readonly winnerSeat: number; readonly played: readonly Played[] } | null;
+  /** Alle abgeschlossenen Stiche — oeffentlich, jede Karte lag offen. */
+  readonly alleStiche: readonly { readonly winnerSeat: number; readonly played: readonly Played[] }[];
 
   readonly turn: number;
   readonly isMyTurn: boolean;
@@ -116,6 +118,7 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
     tricks: state.tricks,
     currentTrick: state.currentTrick,
     lastTrick: state.lastTrick,
+    alleStiche: state.stiche ?? [],
 
     turn: state.turn,
     isMyTurn: state.phase !== 'finished' && state.turn === seat,

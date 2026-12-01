@@ -80,6 +80,11 @@ export function trifftBall(
  * und eine Vorschau, die an einem Ball abprallt, der dort nie sein wird,
  * lügt schlimmer als eine, die ihn ignoriert. Wände, Zonen und Bumper
  * gelten dagegen ganz normal.
+ *
+ * `hoehen` (Golf neu, optional) bekommt je Vorschaupunkt die Höhe der
+ * Ballunterseite — an einer Bahn mit Höhe rollt die Vorschau Rampen hinauf
+ * und fliegt von Schanzen, und die Bühne zeichnet die Punkte dort, wo der
+ * Ball wirklich wäre. An flachen Bahnen stehen dort Nullen.
  */
 export function vorschau(
   zustand: Partiezustand,
@@ -90,8 +95,10 @@ export function vorschau(
   karten: readonly Karte[],
   ziel: number[],
   takte = VORSCHAU_TAKTE,
+  hoehen?: number[],
 ): number[] {
   ziel.length = 0;
+  if (hoehen !== undefined) hoehen.length = 0;
   if (sitz < 0 || sitz >= zustand.baelle.length) return ziel;
   const z = kopiere(zustand);
   z.botSitze = [];
@@ -110,6 +117,7 @@ export function vorschau(
     const eigen = z.baelle[sitz];
     if (eigen === undefined || !eigen.dabei || eigen.eingelocht) break;
     ziel.push(eigen.x, eigen.y);
+    if (hoehen !== undefined) hoehen.push(eigen.z ?? 0);
     if (eigen.ruht) break;
   }
   return ziel;

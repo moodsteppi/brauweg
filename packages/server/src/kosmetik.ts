@@ -43,7 +43,17 @@ import { inEdelsteine, inMuenzen, type Waehrung } from './waehrung.js';
 // Plaetze
 // ---------------------------------------------------------------------------
 
-export const SLOTS = ['hut', 'brille', 'oberteil', 'schuhe', 'hand', 'aura'] as const;
+/**
+ * `skin` ist der siebte Platz und anders als die sechs davor: Er wechselt nicht
+ * ein Stueck am gemalten Pinguin, sondern den ganzen 3D-Pinguin der Lobby und
+ * des Profils (Robin, 29.11.2026 — ein Pinguin je Spieler, Skins gegen
+ * Edelsteine). Er steht trotzdem hier und nicht in einer eigenen Tabelle:
+ * Kaufen, Besitz (`account_cosmetic`) und Anziehen (`account_avatar`) laufen
+ * damit ohne Migration ueber dieselben Wege, und der getragene Skin kommt mit
+ * `/api/me` auf jedes Geraet. Der alte Kleiderschrank kennt den Platz nicht
+ * (seine Liste steht im Client) und zeigt ihn deshalb auch nicht.
+ */
+export const SLOTS = ['hut', 'brille', 'oberteil', 'schuhe', 'hand', 'aura', 'skin'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export function istSlot(wert: string): wert is Slot {
@@ -173,6 +183,33 @@ export const KATALOG: readonly Stueck[] = [
   // Nur fuer alle Sterne (flyingbro.ts, FLYINGBRO_GOLDHELM): kaeuflich waere
   // der Erfolg fuer ein paar hundert Muenzen zu haben.
   geschenk('hut-goldhelm', 'hut', 'legendaer'),
+
+  // --- Skins --------------------------------------------------------------
+  // Der ganze Pinguin (siehe `SLOTS`). Die Kennung hinter `skin-` ist die
+  // Figur im Client (`public/start/gruppe/figuren/<figur>.webp`). `basis`
+  // ist der Start-Pinguin mit gruener Kappe, runder Brille und BG-Abzeichen —
+  // er gehoert allen, deshalb Preis 0 und keine Besitzzeile.
+  //
+  // Preise in Edelsteinen nach Seltenheit (Robin: „etwa 250–600"). Sie liegen
+  // bewusst weit ueber einem Hut (40): Ein Skin ist der ganze Pinguin, den
+  // jeder in der Lobby sieht. Wie bei jedem Stueck gilt der Muenzpreis aus dem
+  // Kurs mit — fuer Skins das 15-fache, also nur fuer sehr Fleissige.
+  frei('skin-basis', 'skin'),
+  edelsteine('skin-lea', 'skin', 250, 'selten'),
+  edelsteine('skin-mia', 'skin', 300, 'selten'),
+  edelsteine('skin-robin', 'skin', 300, 'selten'),
+  edelsteine('skin-eisvogel', 'skin', 450, 'episch'),
+  edelsteine('skin-tom', 'skin', 450, 'episch'),
+  edelsteine('skin-jonas', 'skin', 600, 'legendaer'),
+
+  // --- Teile des Grundpinguins ------------------------------------------------
+  // Robin (30.11.2026): „Wie lege ich Mütze etc. ab?“ — der neue Grundpinguin
+  // ist nackt, Kappe, Brille und BG-Münze trägt man wie jedes andere Stück.
+  // Gratis, weil sie zur Grundausstattung gehören. Gezeichnet werden sie nur
+  // auf dem Grundpinguin (Client: TEIL_STUECK in startseite/lobby.ts).
+  frei('hut-bg-kappe', 'hut'),
+  frei('brille-bg-rund', 'brille'),
+  frei('oberteil-bg-muenze', 'oberteil'),
 ];
 
 function frei(id: string, slot: Slot): Stueck {

@@ -4,18 +4,18 @@ import { setzeSprachwahl, t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
 import { istSprache } from '../../i18n/sprachen';
 import { Brett, ergebnis, statusText } from '../../minispiele/brochess/Brett';
+import { Kronen } from '../../minispiele/brochess/Kronen';
 import stil from '../../minispiele/brochess/BroChess.module.css';
 import {
-  NORMALE_SPIELART,
   figurName,
   regelText,
-  type Spielart,
   frischesEreignis,
   meldung,
   wahlHinweis,
 } from '../../minispiele/brochess/geheim';
 import type { BroChessSicht, BroChessZug, SecretDameSicht } from '../../minispiele/brochess/sicht';
-import { SpielartWahl } from '../../minispiele/brochess/ZeitWahl';
+import { SpezialModiAuswahl } from '../../minispiele/brochess/SpezialModi';
+import { type ModusWahl, waehleModus } from '../../minispiele/brochess/modusliste';
 import '../../screens/hub-neu.css';
 import '../../screens/spiel-einstieg.css';
 
@@ -34,7 +34,7 @@ import '../../screens/spiel-einstieg.css';
  * Secret Dame (spielart, figurenwahl, wahl-wartet, aufdecken, war-dame,
  * koenigsschlag); `spielart` zeigt die Wahl vor der Partie statt eines Bretts.
  * Rahmen, Meldung und Fuss sind hier nachgestellt, weil der echte Tisch
- * einen Server braucht — die Bausteine darin (Brett, SpielartWahl, Saetze
+ * einen Server braucht — die Bausteine darin (Brett, SpezialModiAuswahl, Saetze
  * aus geheim.ts) sind die echten.
  *
  * `?sprache=de|en` stellt die Sprache vor dem ersten Zeichnen um — fuer
@@ -69,6 +69,9 @@ if (istSprache(SPRACHE)) {
 }
 
 /** Figurenteil einer FEN → 64 Felder, a1 zuerst (wie `brett` in der Sicht). */
+/** Rang 5 bis 8 komplett: so sieht Weiß nach dem Anfangszug nur seine Hälfte. */
+const NEBEL_OBEN: string[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].flatMap((d) => ['5', '6', '7', '8'].map((r) => d + r));
+
 function brettAus(figuren: string): string[] {
   const brett: string[] = Array.from({ length: 64 }, () => '');
   figuren.split('/').forEach((reihe, i) => {
@@ -100,13 +103,17 @@ interface Fall {
 const GRUND = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 
 /** Was die Probe nicht zeigt: keine Uhr, keine Zugliste, nichts geschlagen. */
-const OHNE: Pick<BroChessSicht, 'verlauf' | 'uhr' | 'geschlagen' | 'vorsprung' | 'vorab' | 'secretDame'> = {
+const OHNE: Pick<BroChessSicht, 'verlauf' | 'uhr' | 'geschlagen' | 'vorsprung' | 'vorab' | 'secretDame' | 'dreiSchach' | 'chess960' | 'huegel' | 'nebel'> = {
   verlauf: [],
   uhr: null,
   geschlagen: { w: [], b: [] },
   vorsprung: 0,
   vorab: {},
   secretDame: null,
+  dreiSchach: null,
+  chess960: null,
+  huegel: null,
+  nebel: null,
 };
 
 /** Secret Dame unter Regel A, noch nichts geschehen. */
@@ -117,6 +124,7 @@ const SD: SecretDameSicht = {
   meine: null,
   bekannt: { w: null, b: null },
   ereignisse: [],
+  meineZuege: [],
 };
 
 /** Alle eigenen Figuren ausser dem König in der Grundstellung (Weiss). */
@@ -126,6 +134,125 @@ const WAHL_WEISS = [
 ];
 
 const FAELLE: Fall[] = [
+  {
+    // Aus dem Modul gespielt: 1.e4 e5 2.Lc4 Lc5 3.Lxf7+ Kxf7 4.Dh5+ Kf8 5.Dxe5 Lxf2+.
+    // Weiss hat zweimal Schach gegeben, Schwarz einmal — Weiss steht im Schach.
+    schluessel: 'drei-schach',
+    titel: 'Drei-Schach: 2 zu 1, Weiß im Schach',
+    sicht: {
+      ...OHNE,
+      verlauf: ['e4', 'e5', 'Bc4', 'Bc5', 'Bxf7+', 'Kxf7', 'Qh5+', 'Kf8', 'Qxe5', 'Bxf2+'],
+      geschlagen: { w: ['b', 'p'], b: ['p', 'p'] },
+      vorsprung: -2,
+      dreiSchach: { gegeben: { w: 2, b: 1 }, ziel: 3 },
+      zuschauer: false,
+      fen: 'rnbq1knr/pppp2pp/8/4Q3/4P3/8/PPPP1bPP/RNB1K1NR w KQ - 0 6',
+      brett: brettAus('rnbq1knr/pppp2pp/8/4Q3/4P3/8/PPPP1bPP/RNB1K1NR'),
+      amZug: 'w',
+      meineFarbe: 'w',
+      weissSitz: 0,
+      schach: true,
+      letzterZug: { von: 'c5', nach: 'f2' },
+      ende: null,
+    },
+    zuege: [z('e1', 'f1'), z('e1', 'f2'), z('e1', 'e2'), z('e1', 'd1')],
+  },
+  {
+    // Aus dem Modul gespielt (Saat 200, Nummer 100): 1.Sg3 a6. Der König auf g1 darf auf den
+    // eigenen Turm h1 ziehen — das ist die Rochade, er bleibt auf g1, der Turm geht nach f1.
+    schluessel: 'chess960',
+    titel: 'Chess960: Stellung 100, Rochade möglich',
+    sicht: {
+      ...OHNE,
+      verlauf: ['Ng3', 'a6'],
+      chess960: { nummer: 100 },
+      zuschauer: false,
+      fen: 'qbbnrnkr/1ppppppp/p7/8/8/6N1/PPPPPPPP/QBBNR1KR w HEhe - 0 2',
+      brett: brettAus('qbbnrnkr/1ppppppp/p7/8/8/6N1/PPPPPPPP/QBBNR1KR'),
+      amZug: 'w',
+      meineFarbe: 'w',
+      weissSitz: 0,
+      schach: false,
+      letzterZug: { von: 'a7', nach: 'a6' },
+      ende: null,
+    },
+    zuege: [z('g1', 'h1'), z('g1', 'f1'), z('e1', 'f1'), z('g3', 'h5'), z('g3', 'f5')],
+  },
+  {
+    // Weiß: König auf e3, darf nach d4 und e4 (beides frei) — Schwarz hat nur den Turm auf a8.
+    schluessel: 'huegel',
+    titel: 'König des Hügels: Weiß zieht den König in die Mitte',
+    sicht: {
+      ...OHNE,
+      huegel: { felder: ['d4', 'e4', 'd5', 'e5'] },
+      zuschauer: false,
+      fen: 'r3k3/8/8/8/8/4K3/3PP3/8 w - - 0 1',
+      brett: brettAus('r3k3/8/8/8/8/4K3/3PP3/8'),
+      amZug: 'w',
+      meineFarbe: 'w',
+      weissSitz: 0,
+      schach: false,
+      letzterZug: null,
+      ende: null,
+    },
+    zuege: [z('e3', 'd4'), z('e3', 'e4'), z('e3', 'f4'), z('e3', 'f3'), z('e3', 'f2'), z('d2', 'd3'), z('d2', 'd4'), z('e2', 'e4')],
+  },
+  {
+    // Weiß sieht nur die eigenen Figuren und deren Reichweite: Rang 5 bis 8 liegen im Nebel.
+    schluessel: 'nebel',
+    titel: 'Nebelschach: Weiß sieht nur die eigene Hälfte',
+    sicht: {
+      ...OHNE,
+      nebel: { verborgen: NEBEL_OBEN },
+      verlauf: ['e4', '…'],
+      zuschauer: false,
+      fen: '8/8/8/8/4P3/4K3/3P4/8 w - - 0 2',
+      brett: brettAus('8/8/8/8/4P3/4K3/3P4/8'),
+      amZug: 'w',
+      meineFarbe: 'w',
+      weissSitz: 0,
+      schach: false,
+      letzterZug: null,
+      ende: null,
+    },
+    zuege: [z('e3', 'd3'), z('e3', 'f3'), z('e3', 'f4'), z('e3', 'd4'), z('e4', 'e5'), z('d2', 'd3'), z('d2', 'd4')],
+  },
+  {
+    schluessel: 'nebel-sieg',
+    titel: 'Nebelschach: Sieg durch Königsschlag (alles aufgedeckt)',
+    sicht: {
+      ...OHNE,
+      nebel: { verborgen: [] },
+      zuschauer: false,
+      fen: '8/8/8/8/4K3/8/3PP3/8 b - - 0 1',
+      brett: brettAus('8/8/8/8/4K3/8/3PP3/8'),
+      amZug: 'b',
+      meineFarbe: 'w',
+      weissSitz: 0,
+      schach: false,
+      letzterZug: { von: 'e3', nach: 'e4' },
+      ende: { ausgang: 'koenigGeschlagen', sieger: 0 },
+    },
+    zuege: [],
+  },
+  {
+    schluessel: 'huegel-sieg',
+    titel: 'König des Hügels: Sieg durch den Hügel',
+    sicht: {
+      ...OHNE,
+      huegel: { felder: ['d4', 'e4', 'd5', 'e5'] },
+      zuschauer: false,
+      fen: 'r3k3/8/8/8/4K3/8/3PP3/8 b - - 1 1',
+      brett: brettAus('r3k3/8/8/8/4K3/8/3PP3/8'),
+      amZug: 'b',
+      meineFarbe: 'w',
+      weissSitz: 0,
+      schach: false,
+      letzterZug: { von: 'e3', nach: 'e4' },
+      ende: { ausgang: 'huegel', sieger: 0 },
+    },
+    zuege: [],
+  },
   {
     schluessel: 'grund',
     titel: 'Grundstellung, Weiß am Zug',
@@ -362,6 +489,11 @@ const feldNr = (name: string): number => (Number(name[1]) - 1) * 8 + (name.charC
 /** Kein Brett, sondern die Wahl vor der Partie. */
 const SPIELART = 'spielart';
 
+/** `?modus=dreiSchach` waehlt in der Modus-Auswahl einen anderen Modus vor (Sichtprobe). */
+function modusAusAdresse(): string {
+  return new URLSearchParams(window.location.search).get('modus') ?? 'secretDame';
+}
+
 function fallAusAdresse(): string {
   return new URLSearchParams(window.location.search).get('fall') ?? 'grund';
 }
@@ -369,7 +501,7 @@ function fallAusAdresse(): string {
 export function ProbeBroChess(): React.JSX.Element {
   const [schluessel, setSchluessel] = useState(fallAusAdresse);
   const [gesendet, setGesendet] = useState<string | null>(null);
-  const [spielart, setSpielart] = useState<Spielart>({ ...NORMALE_SPIELART, modus: 'secretDame' });
+  const [spielart, setSpielart] = useState<ModusWahl>(() => waehleModus(modusAusAdresse()));
   const fall = FAELLE.find((f) => f.schluessel === schluessel) ?? FAELLE[0]!;
   const [vorgemerkt, setVorgemerkt] = useState<string | null>(fall.wahl?.vorgemerkt ?? null);
   const nameVon = (f: 'w' | 'b'): string => (f === 'w' ? 'Anna' : 'Bert');
@@ -378,6 +510,20 @@ export function ProbeBroChess(): React.JSX.Element {
   const hinweis = wahlHinweis(fall.sicht, nameVon);
   const frisch = frischesEreignis(fall.sicht);
   const sd = fall.sicht.secretDame;
+  const drei = fall.sicht.dreiSchach;
+  // Wie die Spielerleisten am Tisch, nur Name und Kronen — oben der Gegner.
+  const leiste = (farbe: 'w' | 'b'): React.JSX.Element | null =>
+    drei && (
+      <div className={stil.leiste}>
+        <span className={stil.leisteText}>
+          <strong>
+            {nameVon(farbe)}
+            <Kronen drei={drei} farbe={farbe} />
+          </strong>
+        </span>
+      </div>
+    );
+  const unten = fall.sicht.meineFarbe ?? 'w';
 
   return (
     // Rahmen über die volle Seitenbreite nur für die Sichtprobe: Der Tisch ist fest
@@ -390,6 +536,29 @@ export function ProbeBroChess(): React.JSX.Element {
           {sd && schluessel !== SPIELART && (
             <span className={stil.kopfModus}>
               {tf('brochess.kopfModus', { modus: t('brochess.secretDame'), regel: regelText(sd.regel).kurz })}
+            </span>
+          )}
+          {fall.sicht.chess960 && schluessel !== SPIELART && (
+            <span className={stil.kopfModus}>
+              {tf('brochess.kopfModus', {
+                modus: t('brochess.chess960'),
+                regel: tf('brochess.chess960.kopf', { nummer: fall.sicht.chess960.nummer }),
+              })}
+            </span>
+          )}
+          {fall.sicht.nebel && schluessel !== SPIELART && (
+            <span className={stil.kopfModus}>
+              {tf('brochess.kopfModus', { modus: t('brochess.nebel'), regel: t('brochess.nebel.kopf') })}
+            </span>
+          )}
+          {fall.sicht.huegel && schluessel !== SPIELART && (
+            <span className={stil.kopfModus}>
+              {tf('brochess.kopfModus', { modus: t('brochess.huegel'), regel: t('brochess.huegel.kopf') })}
+            </span>
+          )}
+          {drei && schluessel !== SPIELART && (
+            <span className={stil.kopfModus}>
+              {tf('brochess.kopfModus', { modus: t('brochess.dreiSchach'), regel: t('brochess.dreiSchach.kopf') })}
             </span>
           )}
         </div>
@@ -407,12 +576,12 @@ export function ProbeBroChess(): React.JSX.Element {
               {f.titel}
             </option>
           ))}
-          <option value={SPIELART}>Secret Dame: Spielart wählen</option>
+          <option value={SPIELART}>Spezial-Modi: Auswahl</option>
         </select>
       </header>
       {schluessel === SPIELART ? (
         <div className={stil.probeSpielart}>
-          <SpielartWahl wert={spielart} onWahl={setSpielart} />
+          <SpezialModiAuswahl wahl={spielart} onWahl={setSpielart} />
         </div>
       ) : (
         <>
@@ -427,12 +596,14 @@ export function ProbeBroChess(): React.JSX.Element {
                 {meldung(frisch, fall.sicht.meineFarbe, nameVon)}
               </p>
             )}
+            {leiste(unten === 'w' ? 'b' : 'w')}
             <Brett
               sicht={fall.sicht}
               zuege={fall.zuege}
               onZug={(zug) => setGesendet(`${zug.von}-${zug.nach}${zug.umwandlung ? ` = ${zug.umwandlung}` : ''}`)}
               wahl={fall.wahl ? { felder: fall.wahl.felder, vorgemerkt, onTipp: setVorgemerkt } : undefined}
             />
+            {leiste(unten)}
           </div>
           <footer className={stil.fuss}>
             {aus ? (

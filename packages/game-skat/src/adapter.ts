@@ -40,6 +40,7 @@ import {
   upcomingBock,
 } from './party.js';
 import { botAction as engineBotAction } from './bot.js';
+import { SPIELARTEN } from './spielarten.js';
 
 const SNAPSHOT_VERSION = 1;
 
@@ -59,6 +60,8 @@ export interface SkatView {
 }
 
 const meta: GameMeta = {
+  // Normal, Klassisch, Hart — siehe spielarten.ts.
+  spielarten: SPIELARTEN,
   id: 'skat',
   nameKey: 'game.skat',
   availability: 'playable',
@@ -186,10 +189,10 @@ export const skat: GameModule<PartyState, PartyAction, SkatView, RuleSet> = {
     return wrap(party, round, true);
   },
 
-  botAction(view) {
+  botAction(view, level) {
     if (!view.round) throw new Error('Keine laufende Gabe');
     if (view.spectator) throw new Error('Bot darf nicht auf Zuschauersicht laufen');
-    const action = engineBotAction(view.round);
+    const action = engineBotAction(view.round, level);
     if (!action) throw new Error('Bot fand keine gueltige Aktion');
     return action;
   },

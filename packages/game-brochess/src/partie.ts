@@ -39,7 +39,26 @@ import {
   wahlFertig,
   wendeAnGeheim,
 } from './geheim.js';
-import { type BroChessRegeln, modusVon, schachRegelVon, zeitkontrolle } from './regeln.js';
+import {
+  type DreiSchachStand,
+  dreiSchachErreicht,
+  dreiSchachSchluessel,
+  kannSchachGeben,
+  neuerDreiSchachStand,
+  nurKoenige,
+  zaehleSchach,
+} from './dreischach.js';
+import { zugErreichtHuegel } from './huegel.js';
+import {
+  type NebelStand,
+  nebelZuege,
+  neuerNebelStand,
+  schlaegtKoenigNebel,
+  schluesselNebel,
+  standNachZugNebel,
+} from './nebel.js';
+import { nummerAusSaat, nummerVon, startFen960 } from './chess960.js';
+import { type BroChessRegeln, modusVon, schachRegelVon, zeitkontrolle, zufallAufgeloest } from './regeln.js';
 
 export interface BroChessZug {
   readonly type: 'zug';
@@ -66,8 +85,8 @@ export interface BroChessAufgabe {
  * Secret Dame: Wahl der geheimen Dame, seit dem 02.11.2026. Je Seite genau
  * einmal, vor dem ersten Zug, und beide Seiten waehlen GLEICHZEITIG —
  * `currentActor` nennt trotzdem einen Sitz (den ersten, der noch waehlen
- * muss), damit Zugzeit und Verlassen-Regel greifen (eine Bot-Uebernahme gibt es im
- * Modus noch nicht, `botAction` wirft); geprueft wird beim
+ * muss), damit Zugzeit und Verlassen-Regel greifen (seit dem 13.11.2026 auch die
+ * Bot-Uebernahme, `botAction` waehlt mit); geprueft wird beim
  * Waehlen nur, ob dieser Sitz schon gewaehlt hat (wie Eiland, CLAUDE.md).
  */
 export interface BroChessWahl {
@@ -94,7 +113,13 @@ export type Ausgang =
   | 'material'
   /** Zeit ueberschritten. Mit Sieger null: Remis, weil der Gegner nicht mattsetzen koennte. */
   | 'zeit'
-  | 'aufgabe';
+  | 'aufgabe'
+  /** Drei-Schach: Der Sieger hat dem Gegner zum dritten Mal Schach gegeben. */
+  | 'dreiSchach'
+  /** Koenig des Huegels: Der Sieger hat seinen König auf d4, e4, d5 oder e5 gezogen. */
+  | 'huegel'
+  /** Nebelschach: Der Sieger hat den König des Gegners geschlagen (es gibt kein Schach). */
+  | 'koenigGeschlagen';
 
 export interface Ende {
   readonly ausgang: Ausgang;
@@ -131,6 +156,22 @@ export interface BroChessPartie {
    * Partie, was sie vorher war, auch im Snapshot.
    */
   readonly secretDame?: SecretDameStand;
+  /**
+   * Nur im Modus 'dreiSchach': wie oft jede Farbe schon Schach gegeben hat
+   * (dreischach.ts). Fehlt sonst ganz, wie `secretDame`.
+   */
+  readonly dreiSchach?: DreiSchachStand;
+  /**
+   * Nur im Modus 'chess960': die Nummer der Grundstellung (0 bis 959, 518 ist
+   * die klassische). Fehlt sonst ganz, wie `secretDame`. Die Stellung selbst
+   * traegt die Turmlinien (`Stellung.chess960`); die Nummer ist nur zum Zeigen.
+   */
+  readonly chess960?: { readonly nummer: number };
+  /**
+   * Nur im Modus 'nebel': was jede Sicht von den Zuegen sehen darf und was
+   * genommen wurde (nebel.ts). Fehlt sonst ganz, wie `secretDame`.
+   */
+  readonly nebel?: NebelStand;
 }
 
 /**
@@ -138,21 +179,35 @@ export interface BroChessPartie {
  * zwanzig Zuege dorthin zu spielen. Der Tisch nimmt immer die Grundstellung.
  */
 export function erstellePartie(
-  regeln: BroChessRegeln,
+  gewaehlt: BroChessRegeln,
   seed: number,
   startFen: string = START_FEN,
 ): BroChessPartie {
-  const stellung = ausFen(startFen);
+  /*
+   * Die Spielart „Spezial" schickt 'zufall' — hier wird daraus EIN Modus, und
+   * nur der steht danach im Regelsatz der Partie. Sicht, Bot und Zuege lesen
+   * ihn von dort und muessen von 'zufall' nichts wissen.
+   */
+  const regeln = zufallAufgeloest(gewaehlt, seed);
+  /*
+   * Chess960: Die Nummer folgt aus der Saat (chess960.ts). Eine ausdruecklich
+   * uebergebene `startFen` (Tests) geht vor; ihre Nummer wird aus der
+   * Grundreihe gelesen, -1 fuer eine Stellung, die keine der 960 ist.
+   */
+  const ist960 = modusVon(regeln) === 'chess960';
+  const nummer960 = ist960 ? nummerAusSaat(seed) : -1;
+  const stellung = ausFen(ist960 && startFen === START_FEN ? startFen960(nummer960) : startFen);
   /*
    * Wer Weiss spielt, entscheidet die Saat und nicht die Sitzordnung: Sitz 0
    * ist der, der den Tisch aufgemacht hat, und der zoege sonst immer zuerst.
    */
   const weissSitz = Math.abs(Math.trunc(seed)) % 2;
+  const dreiSchach = modusVon(regeln) === 'dreiSchach' ? neuerDreiSchachStand() : undefined;
   return {
     regeln,
     weissSitz,
     stellung,
-    wiederholungen: { [stellungsSchluessel(stellung)]: 1 },
+    wiederholungen: { [wiederholungsSchluessel(stellung, dreiSchach)]: 1 },
     letzterZug: null,
     ende: null,
     verlassen: [],
@@ -162,7 +217,41 @@ export function erstellePartie(
       return kontrolle ? { restMs: [kontrolle.bedenkzeitMs, kontrolle.bedenkzeitMs] } : null;
     })(),
     ...(modusVon(regeln) === 'secretDame' ? { secretDame: neuerStand(schachRegelVon(regeln)) } : {}),
+    ...(dreiSchach ? { dreiSchach } : {}),
+    ...(modusVon(regeln) === 'nebel' ? { nebel: neuerNebelStand() } : {}),
+    ...(ist960
+      ? {
+          chess960: {
+            nummer:
+              startFen === START_FEN
+                ? nummer960
+                : nummerVon(stellung.brett.slice(0, 8).map((f) => f.toUpperCase()).join('')),
+          },
+        }
+      : {}),
   };
+}
+
+/**
+ * Das Zielfeld, das der Bildschirm als „zuletzt gezogen" zeigt. Gleich dem
+ * Ziel der Aktion — ausser bei der Chess960-Rochade: Dort heisst das Ziel der
+ * Aktion „eigener Turm", der König landet aber auf c oder g. Gezeigt (und
+ * gegleitet) wird die Landung des Koenigs.
+ */
+function anzeigeZiel(stellung: Stellung, zug: { von: number; nach: number }, ziel: string): string {
+  const figur = stellung.brett[zug.von]!;
+  const rochade =
+    stellung.chess960 !== undefined && figur.toLowerCase() === 'k' && stellung.brett[zug.nach] !== '' &&
+    (stellung.brett[zug.nach] === 'R' || stellung.brett[zug.nach] === 'r') &&
+    (stellung.brett[zug.nach] === 'R') === (figur === 'K');
+  if (!rochade) return ziel;
+  return feldName(Math.floor(zug.von / 8) * 8 + (zug.nach > zug.von ? 6 : 2));
+}
+
+/** Schluessel fuer die Wiederholungszaehlung; im Drei-Schach mit den Zaehlern (dreischach.ts). */
+function wiederholungsSchluessel(stellung: Stellung, dreiSchach: DreiSchachStand | undefined): string {
+  const schluessel = stellungsSchluessel(stellung);
+  return dreiSchach ? dreiSchachSchluessel(schluessel, dreiSchach) : schluessel;
 }
 
 /** Laeuft noch die Wahl der geheimen Damen? Im normalen Modus nie. */
@@ -191,11 +280,15 @@ export function amZug(partie: BroChessPartie): number | null {
 /** Alle legalen Zuege der Seite am Zug, im Secret-Dame-Modus mit den Damenzuegen. */
 function legaleZuegeDerPartie(partie: BroChessPartie): GeheimZug[] {
   if (partie.secretDame) return legaleZuegeGeheim(partie.stellung, partie.secretDame);
+  // Nebelschach: nur die Gangart, kein Schach (nebel.ts).
+  if (partie.nebel) return nebelZuege(partie.stellung).map((z) => ({ ...z, dame: false }));
   return legaleZuege(partie.stellung).map((z) => ({ ...z, dame: false }));
 }
 
 /** Steht die Seite am Zug im Schach — im Secret-Dame-Modus nach der Regel des Tisches? */
 export function schachInPartie(partie: BroChessPartie): boolean {
+  // Im Nebel gibt es kein Schach, nicht einmal als Anzeige.
+  if (partie.nebel) return false;
   return partie.secretDame
     ? imSchachGeheim(partie.stellung, partie.secretDame)
     : imSchach(partie.stellung);
@@ -269,6 +362,7 @@ export function fuehreAus(
   }
   if (aktion.type === 'wahl') return waehleGeheimeDame(partie, sitz, aktion);
   if (partie.secretDame) return zieheGeheim(partie, sitz, aktion);
+  if (partie.nebel) return zieheNebel(partie, sitz, aktion);
   if (amZug(partie) !== sitz) throw new Error('Nicht am Zug');
   if (aktion.type !== 'zug') throw new Error('Unbekannte Aktion');
   const von = feldIndex(aktion.von);
@@ -290,7 +384,11 @@ export function fuehreAus(
   if (!zug) throw new Error('Zug nicht erlaubt');
 
   const stellung = wendeAn(partie.stellung, zug);
-  const schluessel = stellungsSchluessel(stellung);
+  // Drei-Schach: Gibt dieser Zug Schach, zaehlt er fuer den, der zieht.
+  const dreiSchach = partie.dreiSchach
+    ? zaehleSchach(partie.dreiSchach, partie.stellung.amZug, imSchach(stellung))
+    : undefined;
+  const schluessel = wiederholungsSchluessel(stellung, dreiSchach);
   const wiederholt = (partie.wiederholungen[schluessel] ?? 0) + 1;
 
   // Der Zuschlag kommt NACH dem Zug (Fischer, FIDE 6.1): Er gehoert zum Zug
@@ -305,11 +403,133 @@ export function fuehreAus(
     ...partie,
     stellung,
     wiederholungen: { ...partie.wiederholungen, [schluessel]: wiederholt },
-    letzterZug: { von: aktion.von, nach: aktion.nach },
-    ende: endeNach(stellung, wiederholt, sitz),
+    letzterZug: { von: aktion.von, nach: anzeigeZiel(partie.stellung, zug, aktion.nach) },
+    ende: dreiSchach
+      ? endeNachDreiSchach(stellung, dreiSchach, wiederholt, sitz)
+      : modusVon(partie.regeln) === 'huegel'
+        ? endeNachHuegel(stellung, zugErreichtHuegel(partie.stellung.brett[von]!, nach), wiederholt, sitz)
+        : endeNach(stellung, wiederholt, sitz),
     verlauf: [...partie.verlauf, sanVon(partie.stellung, zug)],
     uhr,
+    ...(dreiSchach ? { dreiSchach } : {}),
   };
+}
+
+/**
+ * Wie `endeNach`, im Modus 'dreiSchach'. Matt geht vor (auch wenn das Matt
+ * zugleich das dritte Schach ist — gewonnen ist beides, und Matt ist der
+ * staerkere Grund), dann das dritte Schach, und zwar VOR Wiederholung und
+ * 50-Zuege-Regel: Der Zug, der das dritte Schach gibt, gewinnt, auch wenn er
+ * zugleich eine Grenze erreicht. Zu wenig Material gibt es erst, wenn nur die
+ * Könige stehen (dreischach.ts, `kannSchachGeben`).
+ */
+function endeNachDreiSchach(
+  stellung: Stellung,
+  stand: DreiSchachStand,
+  wiederholt: number,
+  zieher: number,
+): Ende | null {
+  if (legaleZuege(stellung).length === 0) {
+    return imSchach(stellung)
+      ? { ausgang: 'matt', sieger: zieher }
+      : { ausgang: 'patt', sieger: null };
+  }
+  // Der Zieher ist die Seite, die NICHT mehr am Zug ist.
+  const zieherFarbe = stellung.amZug === 'w' ? 'b' : 'w';
+  if (dreiSchachErreicht(stand, zieherFarbe)) return { ausgang: 'dreiSchach', sieger: zieher };
+  if (wiederholt >= 3) return { ausgang: 'wiederholung', sieger: null };
+  if (stellung.halbzugUhr >= 100) return { ausgang: 'fuenfzigZuege', sieger: null };
+  if (nurKoenige(stellung.brett)) return { ausgang: 'material', sieger: null };
+  return null;
+}
+
+/**
+ * Wie `endeNach`, im Modus 'huegel'. Matt geht vor (ein Zug des Koenigs auf
+ * den Huegel kann durch Abzugsschach zugleich matt setzen; Matt ist der
+ * staerkere Grund), dann der Huegel, und zwar VOR Patt, Wiederholung und
+ * 50-Zuege-Regel: Der Zug, der den Huegel erreicht, gewinnt, auch wenn er
+ * zugleich den Gegner ohne Zug stehen laesst oder eine Grenze erreicht. „Zu wenig Material" gibt es nie — ein
+ * nackter König kann immer noch zum Huegel laufen (huegel.ts).
+ */
+function endeNachHuegel(
+  stellung: Stellung,
+  erreichtHuegel: boolean,
+  wiederholt: number,
+  zieher: number,
+): Ende | null {
+  const keinZug = legaleZuege(stellung).length === 0;
+  if (keinZug && imSchach(stellung)) return { ausgang: 'matt', sieger: zieher };
+  // Der Huegel geht auch vor Patt: Der Sieger ist derselbe Koenig, der Zug war
+  // legal, und der Bot (SucheHuegel.wert) wertet ihn ebenso als Sieg — stuende
+  // hier zuerst das Patt, widersprachen sich Regel und Bot.
+  if (erreichtHuegel) return { ausgang: 'huegel', sieger: zieher };
+  if (keinZug) return { ausgang: 'patt', sieger: null };
+  if (wiederholt >= 3) return { ausgang: 'wiederholung', sieger: null };
+  if (stellung.halbzugUhr >= 100) return { ausgang: 'fuenfzigZuege', sieger: null };
+  return null;
+}
+
+/**
+ * Ein Zug im Nebelschach. Gesucht wird er in `nebelZuege`, derselben Liste wie
+ * `legalActions`; ein Schach gibt es nicht, also bleibt der eigene König
+ * stehen, wo er steht, und wer ihn nicht schuetzt, verliert ihn.
+ */
+function zieheNebel(partie: BroChessPartie, sitz: number, aktion: BroChessAktion): BroChessPartie {
+  const stand = partie.nebel!;
+  if (amZug(partie) !== sitz) throw new Error('Nicht am Zug');
+  if (aktion.type !== 'zug') throw new Error('Unbekannte Aktion');
+  const von = feldIndex(aktion.von);
+  const nach = feldIndex(aktion.nach);
+  if (von < 0 || nach < 0) throw new Error('Feld gibt es nicht');
+  if (aktion.umwandlung !== undefined && !UMWANDLUNGEN.includes(aktion.umwandlung)) {
+    throw new Error('Umwandlung gibt es nicht');
+  }
+  const zug = nebelZuege(partie.stellung).find(
+    (z) => z.von === von && z.nach === nach && z.umwandlung === aktion.umwandlung,
+  );
+  if (!zug) throw new Error('Zug nicht erlaubt');
+
+  const stellung = wendeAn(partie.stellung, zug);
+  const standDanach = standNachZugNebel(stand, partie.stellung, zug, stellung);
+  const schluessel = schluesselNebel(stellung);
+  const wiederholt = (partie.wiederholungen[schluessel] ?? 0) + 1;
+
+  const kontrolle = zeitkontrolle(partie.regeln);
+  const uhr =
+    partie.uhr && kontrolle
+      ? { restMs: partie.uhr.restMs.map((ms, s) => (s === sitz ? ms + kontrolle.zuschlagMs : ms)) }
+      : partie.uhr;
+
+  return {
+    ...partie,
+    stellung,
+    wiederholungen: { ...partie.wiederholungen, [schluessel]: wiederholt },
+    letzterZug: { von: aktion.von, nach: aktion.nach },
+    ende: endeNachNebel(stellung, schlaegtKoenigNebel(partie.stellung, zug), wiederholt, sitz),
+    // Die volle Zugliste; was davon jemand sieht, entscheidet die Sicht (sicht.ts) mit `nebel.zuege`.
+    verlauf: [...partie.verlauf, standDanach.zuege[standDanach.zuege.length - 1]!.san],
+    uhr,
+    nebel: standDanach,
+  };
+}
+
+/**
+ * Wie `endeNach`, im Nebelschach. Der Koenigsschlag geht vor allem anderen.
+ * Matt gibt es nicht; wer keinen Zug hat (alle Figuren blockiert), steht
+ * patt — Remis. „Zu wenig Material" gibt es nie: Auch ein nackter König kann
+ * den Gegner schlagen, wenn der sich ihm nähert.
+ */
+function endeNachNebel(
+  stellung: Stellung,
+  koenigGeschlagen: boolean,
+  wiederholt: number,
+  zieher: number,
+): Ende | null {
+  if (koenigGeschlagen) return { ausgang: 'koenigGeschlagen', sieger: zieher };
+  if (nebelZuege(stellung).length === 0) return { ausgang: 'patt', sieger: null };
+  if (wiederholt >= 3) return { ausgang: 'wiederholung', sieger: null };
+  if (stellung.halbzugUhr >= 100) return { ausgang: 'fuenfzigZuege', sieger: null };
+  return null;
 }
 
 function waehleGeheimeDame(partie: BroChessPartie, sitz: number, aktion: BroChessWahl): BroChessPartie {
@@ -445,6 +665,12 @@ export function verbraucheZeit(partie: BroChessPartie, sitz: number, ms: number)
       ausgang: 'zeit',
       sieger:
         kannMattsetzen(partie.stellung.brett, gegnerFarbe) ||
+        // Huegel: Der König des Gegners kann immer noch dorthin laufen.
+        modusVon(partie.regeln) === 'huegel' ||
+        // Nebel: Jeder Zug kann den König schlagen, auch der eines nackten Königs.
+        partie.nebel !== undefined ||
+        // Drei-Schach: Wer noch eine Figur hat, kann noch dreimal Schach geben.
+        (partie.dreiSchach !== undefined && kannSchachGeben(partie.stellung.brett, gegnerFarbe)) ||
         (partie.secretDame !== undefined && aktiv(partie.secretDame[gegnerFarbe]))
           ? gegner
           : null,

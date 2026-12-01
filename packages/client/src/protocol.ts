@@ -186,6 +186,9 @@ const MODULE_VERSIONS: Record<string, number> = {
   brocooked: BROCOOKED_MODULE_VERSION,
   brochess: BROCHESS_MODULE_VERSION,
   dreckbro: DRECKBRO_MODULE_VERSION,
+  wuerfelglanz: 1,
+  brobluff: 1,
+  kegeln: 1,
 };
 
 /** Version fuer den Beitritt. Unbekannte Spiele bekommen die 1. */
@@ -393,7 +396,17 @@ export interface CambioTarget {
   index: number;
 }
 
+export interface CambioMove {
+  nr: number;
+  seat: number;
+  from: 'stock' | 'discard' | 'drawn' | CambioTarget;
+  to: 'discard' | 'drawn' | CambioTarget;
+}
+
 export interface CambioRoundView {
+  lastMove?: CambioMove;
+  readonly inspection?: 'opening' | 'peek';
+  drawnEffect?: 'peekOwn' | 'peekOther' | 'blindSwap' | 'lookAndSwap' | null;
   seat: number | null;
   /** 'turn' | 'decide' | 'action' | 'finished' */
   phase: string;
@@ -596,6 +609,12 @@ export interface SeatInfo {
    * schicken das Feld nicht, deshalb optional wie `farbe`.
    */
   gast?: boolean;
+  /**
+   * Getragener Skin (`skin-<figur>`, siehe `spind/skin.ts`) oder null — damit
+   * der Kartentisch jeden als seinen Pinguin zeigt. Aeltere Server schicken
+   * das Feld nicht; dann sitzt dort der Start-Pinguin.
+   */
+  skin?: string | null;
 }
 
 /** Spielstärke der Bots eines Tisches. Spiegelbild von game-api BotLevel. */

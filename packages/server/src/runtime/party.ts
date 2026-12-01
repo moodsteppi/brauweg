@@ -46,6 +46,7 @@ import { einsatzVon, zahleAus, zieheEinsatz } from '../brojetons.js';
 import { verbucheBestleistungen } from '../bestleistung.js';
 import { spielZaehlen } from '../herkunft.js';
 import { type Ausgang, partieBeginnZaehlen, tischart, zaehle } from '../statistik.js';
+import { zuletztEintragen } from '../zuletzt.js';
 
 export interface RuntimeOptions {
   /** 60 Sekunden je Zug, serverseitig gemessen. */
@@ -106,6 +107,13 @@ export interface LiveParty {
   revision: number;
   /** Sitze, fuer die gerade ein Bot uebernimmt. Fuer alle sichtbar. */
   readonly botControlled: Set<number>;
+  /**
+   * Sitze eines Broweg-Admins, fuer den gerade VERDECKT ein Bot auf hoechster
+   * Stufe spielt (admin.ts, `vertretungAn`). Anders als `botControlled`
+   * erscheint das nirgends: nicht in `botSeats`, nicht als `isBot` am Sitz,
+   * und die Zugzeit laeuft am Bildschirm wie bei einem Menschen.
+   */
+  readonly vertreten: Set<number>;
   readonly leftSeats: Set<number>;
   /**
    * Seit wann ein Sitz weg ist, als Zeitstempel. Gesetzt beim ersten
@@ -267,6 +275,13 @@ export class PartyRuntime {
   private readonly starting = new Map<string, Promise<LiveParty>>();
   private readonly listeners = new Set<RuntimeListener>();
   private readonly opts: Required<RuntimeOptions>;
+  /**
+   * Wer eine Partie gewinnt (Platz 1, echtes Konto) — für den Dezember-Kalender
+   * (src/kalender-belohnung.ts): Ein Sieg hinter einem offenen Türchen bringt
+   * eine Belohnung. Von außen gesetzt (index.ts), damit die Laufzeit den
+   * Kalender nicht kennen muss. Ein Fehler darin darf die Wertung nie stören.
+   */
+  beiSieg: ((accountId: string, gameId: string) => Promise<void>) | null = null;
 
   constructor(
     private readonly db: Db,
@@ -349,7 +364,7 @@ export class PartyRuntime {
     if (chipFeld) {
       const buyIn = einsatzVon(rs.config, chipFeld);
       const menschen = seats
-        .filter((seat): seat is typeof seat & { accountId: string } => !!seat.accountId)
+        .filter((seat): seat is typeof seat & { accountId: string } => !!seat.accountId && !seat.isBot)
         .map((seat) => ({ accountId: seat.accountId, seat: seat.seatIndex }));
       await zieheEinsatz(this.db, tableId, menschen, buyIn);
     }
@@ -401,7 +416,8 @@ export class PartyRuntime {
        * aus der eingefrorenen `config`: Sie laesst sich waehrend des Wartens
        * noch aendern, die config nicht.
        */
-      botSeats: seats.filter((seat) => !seat.accountId).map((seat) => seat.seatIndex),
+      // Hausspieler (src/hausrunden.ts) haben ein Konto und sind trotzdem Bots.
+      botSeats: seats.filter((seat) => !seat.accountId || seat.isBot).map((seat) => seat.seatIndex),
       botLevel: tableBotLevel(table.filters),
       gastSeats,
     });
@@ -423,6 +439,8 @@ export class PartyRuntime {
 
     // Unbesetzte Plaetze uebernimmt dauerhaft ein Bot.
     const emptySeats = seats.filter((seat) => !seat.accountId).map((seat) => seat.seatIndex);
+    // Dazu die Hausspieler: Konto fuer Name und Bild, gespielt wie ein Bot.
+    const botPlaetze = seats.filter((seat) => !seat.accountId || seat.isBot).map((seat) => seat.seatIndex);
     if (emptySeats.length > 0) {
       await this.db
         .update(s.tableSeat)
@@ -443,13 +461,14 @@ export class PartyRuntime {
       seats: seats.map((seat) => ({
         index: seat.seatIndex,
         accountId: seat.accountId,
-        permanentBot: !seat.accountId,
+        permanentBot: !seat.accountId || seat.isBot,
       })),
       botLevel: tableBotLevel(table.filters),
       visibility: table.visibility,
       state,
       revision: 0,
-      botControlled: new Set(emptySeats),
+      botControlled: new Set(botPlaetze),
+      vertreten: new Set(),
       leftSeats: new Set(),
       absentSince: new Map(),
       online: new Set(),
@@ -478,11 +497,18 @@ export class PartyRuntime {
     partieBeginnZaehlen({
       spiel: liveParty.gameId,
       tischart: this.tischart(liveParty),
-      menschen: seats.filter((seat) => seat.accountId).length,
-      botStufe: emptySeats.length > 0 ? liveParty.botLevel : null,
+      menschen: seats.filter((seat) => seat.accountId && !seat.isBot).length,
+      botStufe: botPlaetze.length > 0 ? liveParty.botLevel : null,
       config: rs.config,
       vorgabe: module.defaultConfig(),
     });
+    // „Zuletzt gespielt" mit dem Zeitpunkt der Partie, nicht nur des
+    // Hinsetzens (src/zuletzt.ts). Bots und Hausspieler zaehlen nicht.
+    await zuletztEintragen(
+      this.db,
+      seats.filter((seat) => !seat.isBot).map((seat) => seat.accountId),
+      table.gameId,
+    );
     await this.persist(liveParty);
     this.schedule(liveParty);
     this.emit(tableId);
@@ -542,6 +568,7 @@ export class PartyRuntime {
       botControlled: new Set(
         seats.filter((seat) => seat.isBot).map((seat) => seat.seatIndex),
       ),
+      vertreten: new Set(),
       leftSeats: new Set(),
       absentSince: new Map(),
       online: new Set(),
@@ -707,6 +734,8 @@ export class PartyRuntime {
       // Bot den Sitz wieder frei.
       party.botControlled.delete(seat);
     }
+    // Ebenso die verdeckte Vertretung: Wer selbst zieht, spielt selbst.
+    party.vertreten.delete(seat);
 
     // Schachuhr: erst die verbrauchte Zeit buchen, dann den Zug. War das
     // Konto schon leer, bevor der Zug ankam, entscheidet die Uhr — der Zug
@@ -835,7 +864,25 @@ export class PartyRuntime {
     // sie dauerhaft, koennten nie drei Timeouts hintereinander auflaufen, und
     // die Verlassen-Regel liefe ins Leere. `botControlled` ist deshalb nur
     // eine Anzeige, kein Steuerflag.
-    const isBot = !seat || !seat.accountId || party.leftSeats.has(actor);
+    const isBot = !seat || !seat.accountId || seat.permanentBot || party.leftSeats.has(actor);
+
+    /*
+     * Verdeckte Vertretung (admin.ts): Der Bot zieht, aber nach aussen laeuft
+     * die Zugzeit wie bei einem Menschen, und er laesst sich Zeit wie einer.
+     * Eine Schachuhr gibt es an Doppelkopf-Tischen nicht; wo doch, spielt
+     * der Bot ganz normal mit der Uhr (Weg darunter), das faellt dort nicht auf.
+     */
+    if (!isBot && party.vertreten.has(actor) && this.uhrRest(party, actor) === null) {
+      const bisPhaseV = party.phaseDeadline === null ? null : Math.max(0, party.phaseDeadline - Date.now());
+      const denkzeit = this.menschlicheDenkzeit(party);
+      if (bisPhaseV === null || denkzeit <= bisPhaseV) {
+        party.turnDeadline = Date.now() + this.zugzeit(party);
+        party.timer = setTimeout(() => {
+          void this.playBot(party, actor);
+        }, denkzeit);
+        return;
+      }
+    }
 
     /*
      * Schachuhr statt Zugzeit. Die Frist ist das Ende des Zeitkontos, und
@@ -966,7 +1013,7 @@ export class PartyRuntime {
      * Bot spielt, waere eine Auskunft, die nicht stimmt.
      */
     const seat = party.seats.find((candidate) => candidate.index === actor);
-    if (seat?.accountId && !party.leftSeats.has(actor)) {
+    if (seat?.accountId && !seat.permanentBot && !party.leftSeats.has(actor)) {
       if (!party.absentSince.has(actor)) party.absentSince.set(actor, Date.now());
       const wegSeit = party.absentSince.get(actor)!;
       if (Date.now() - wegSeit >= this.opts.absenceMs) this.markLeft(party, actor);
@@ -1004,7 +1051,7 @@ export class PartyRuntime {
     // geht es ohnehin weiter.
     const botSeat = party.seats.find(
       (seat) =>
-        (!seat.accountId || party.leftSeats.has(seat.index)) &&
+        (!seat.accountId || seat.permanentBot || party.leftSeats.has(seat.index)) &&
         party.module.legalActions(party.state, seat.index).length > 0,
     );
     if (botSeat) {
@@ -1042,8 +1089,9 @@ export class PartyRuntime {
       // Der Bot bekommt ausschliesslich die gefilterte Sicht und kann deshalb
       // bauartbedingt nicht schummeln.
       const action = party.module.botAction(
-        party.module.viewFor(party.state, seat),
-        party.botLevel,
+        party.module.botViewFor?.(party.state, seat) ?? party.module.viewFor(party.state, seat),
+        // Ein Admin wird von der staerksten Stufe vertreten (admin.ts).
+        party.vertreten.has(seat) ? 'genie' : party.botLevel,
       );
       // Auch der Bot zahlt mit seiner Uhr (siehe `act`).
       const gebucht = this.bucheUhr(party, seat);
@@ -1058,6 +1106,42 @@ export class PartyRuntime {
       console.error(`Bot an Tisch ${party.tableId}, Sitz ${seat}:`, err);
       await this.finish(party, 'abgebrochen');
     }
+  }
+
+  /**
+   * Ein Admin laesst sich verdeckt vertreten (admin.ts): ab sofort zieht fuer
+   * seinen Sitz ein Bot auf hoechster Stufe, ohne dass es am Tisch zu sehen
+   * ist. Liefert, ob es gegriffen hat (laufende Partie, Konto sitzt dort).
+   */
+  vertretungAn(tableId: string, accountId: string): boolean {
+    const party = this.live.get(tableId);
+    if (!party || party.finished) return false;
+    const seat = this.seatOf(party, accountId);
+    if (seat === null || party.leftSeats.has(seat)) return false;
+    if (party.vertreten.has(seat)) return true;
+    party.vertreten.add(seat);
+    // Ist er gerade dran, zieht der Bot diesen Zug schon — nicht erst den naechsten.
+    if (party.module.currentActor(party.state) === seat) this.schedule(party);
+    return true;
+  }
+
+  /** Der Admin ist zurueck (Beitritt am Tisch): Er spielt wieder selbst. */
+  vertretungAus(tableId: string, accountId: string): void {
+    const party = this.live.get(tableId);
+    if (!party) return;
+    const seat = this.seatOf(party, accountId);
+    if (seat === null || !party.vertreten.delete(seat)) return;
+    if (party.module.currentActor(party.state) === seat) this.schedule(party);
+  }
+
+  /**
+   * Wie lange der verdeckte Bot „nachdenkt". Ohne Pause zoege er sofort und
+   * fiele auf. Im Test (`botDelayMs: 0`) ohne Pause, damit nichts wartet.
+   */
+  private menschlicheDenkzeit(party: LiveParty): number {
+    const takt = this.botTakt(party);
+    if (takt === 0) return 0;
+    return takt + 1200 + Math.floor(Math.random() * 2800);
   }
 
   /** Restzeit des Sitzes vor seinem laufenden Zug, null = ohne Schachuhr. */
@@ -1219,7 +1303,7 @@ export class PartyRuntime {
     if (hatBotSitze(party)) return;
 
     const humansOnline = party.seats.some(
-      (seat_) => seat_.accountId && party.online.has(seat_.index),
+      (seat_) => seat_.accountId && !seat_.permanentBot && party.online.has(seat_.index),
     );
     if (!humansOnline && !party.offlineTimer && !party.finished) {
       party.offlineTimer = setTimeout(() => {
@@ -1400,10 +1484,15 @@ export class PartyRuntime {
     standings: readonly PartyStanding[],
   ): Promise<void> {
     for (const standing of standings) {
-      const accountId = party.seats.find((seat) => seat.index === standing.seat)?.accountId;
+      const platz = party.seats.find((seat) => seat.index === standing.seat);
+      // Hausspieler (src/hausrunden.ts) sammeln keine Statistik.
+      const accountId = platz?.permanentBot ? null : platz?.accountId;
       if (!accountId) continue;
 
       const keys = standing.place === 1 ? ['parties', 'wins'] : ['parties'];
+      if (standing.place === 1 && this.beiSieg) {
+        await this.beiSieg(accountId, party.gameId).catch(() => undefined);
+      }
       for (const key of keys) {
         await this.db
           .insert(s.statCounter)

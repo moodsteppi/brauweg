@@ -1,0 +1,343 @@
+/**
+ * Die Daten der Klick-Probe „Startseite mit Gruppe“ (Robin, 29.11.2026):
+ * Figuren, Emotes, Spielmodi und die Beispiel-Freunde.
+ *
+ * **Eine Probe, kein Server.** Gruppe, Einladungen und Online-Stand sind hier
+ * nachgestellt, damit man den Ablauf am Handy anfassen und mit der heutigen
+ * Startseite vergleichen kann (`?startseite=neu|alt`). Echt wird das erst,
+ * wenn die Probe abgenommen ist — dann kommen Gruppe und Einladungen in den
+ * Server (die Freundschaften liegen dort schon in `friendship`).
+ *
+ * **Die Figuren** sind eigene 3D-Pinguine (codex-Konzept → TripoSG → Rig mit
+ * `riggen-lobby.py` → Bildfolgen mit `bildfolgen-rendern.mjs --satz lobby`).
+ * Das Raster unten ist eine Abschrift von `LOBBY_BEWEGUNGEN` dort; wer die
+ * Bildzahlen ändert, ändert beide (der Test `lobby.test.ts` hält die Summen
+ * gegen die Blattgröße).
+ */
+
+import { pinguinNeu } from './pinguin-schalter';
+
+export type Emote = 'stand' | 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
+
+export interface Bewegungsraster {
+  readonly name: Emote;
+  readonly bilder: number;
+  readonly schleife: boolean;
+  /** Breite einer Zelle als Vielfaches der Zellhöhe. */
+  readonly weite: number;
+  /** Länge der Bewegung in Sekunden (wie in `riggen-lobby.py`). */
+  readonly sekunden: number;
+  /** Erste Zeile im Blatt. */
+  readonly zeile: number;
+}
+
+const ROH: readonly Omit<Bewegungsraster, 'zeile'>[] = [
+  { name: 'stand', bilder: 6, schleife: true, weite: 1, sekunden: 1.6 },
+  { name: 'winken', bilder: 8, schleife: false, weite: 1, sekunden: 1.2 },
+  { name: 'tanzen', bilder: 10, schleife: true, weite: 1.2, sekunden: 1.6 },
+  { name: 'jubeln', bilder: 8, schleife: false, weite: 1.2, sekunden: 1.0 },
+  { name: 'lachen', bilder: 8, schleife: false, weite: 1, sekunden: 1.2 },
+  { name: 'verbeugen', bilder: 8, schleife: false, weite: 1, sekunden: 1.4 },
+  { name: 'daumen', bilder: 6, schleife: false, weite: 1, sekunden: 1.0 },
+  { name: 'schneeball', bilder: 8, schleife: false, weite: 1.2, sekunden: 0.9 },
+];
+
+/** Jede Bewegung steht in genau einer Zeile (kein Umbruch im Lobby-Satz). */
+export const RASTER: readonly Bewegungsraster[] = ROH.map((b, i) => ({ ...b, zeile: i }));
+
+/** Spalten des Blatts in Zellhöhen: die breiteste Zeile. */
+export const BLATT_SPALTEN = Math.max(...ROH.map((b) => b.bilder * b.weite));
+export const BLATT_ZEILEN = ROH.length;
+
+/** Wo die Füße im Bild stehen (Anteil der Zellhöhe, vom Renderer gemessen: „Fusspunkt“). */
+export const FUSS = 0.928;
+
+export function rasterVon(emote: Emote): Bewegungsraster {
+  return RASTER.find((b) => b.name === emote) ?? RASTER[0]!;
+}
+
+/**
+ * Die Figuren: `basis` ist der Start-Pinguin, den jeder hat (grüne Kappe,
+ * runde Brille, BG-Abzeichen — Robin, 29.11.2026); die übrigen sechs werden
+ * kaufbare Skins (Edelsteine). In der Probe tragen die Beispiel-Freunde sie.
+ */
+export type Figur = 'basis' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
+export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+
+/**
+ * Datei einer Figur. `basis` hat unter `?pinguin=neu` die neue Fassung
+ * (`basis-neu`, pinguin-schalter.ts) — Blatt UND Portraet, damit Kopf oben
+ * links und Figur auf der Buehne zusammenpassen.
+ */
+function datei(figur: Figur): string {
+  return pinguinNeu && NEU_FASSUNG.has(figur) ? `${figur}-neu` : figur;
+}
+
+/**
+ * Figuren, die hinter `?pinguin=neu` eine neue Fassung haben — seit dem
+ * 30.11.2026 alle: betonte Linie zwischen Weiß und Dunkel
+ * (`figuren3d/lokal/kanten-betonen.py`) und das scharfe Bühnenblatt
+ * (Robin: „schärfer, auch alle Skins“). `basis` ist dort außerdem nackt —
+ * Kappe, Brille und Münze werden Teile zum An- und Ablegen.
+ */
+const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
+
+/** Kantenlänge einer Zelle im normalen Blatt und im Bühnenblatt (Pixel). */
+export const BLATT_KANTE = 384;
+export const BUEHNE_KANTE = 768;
+
+/**
+ * Das scharfe Bühnenblatt einer Bewegung — oder `null`, wenn es keins gibt.
+ *
+ * Robin (30.11.2026, iPhone): „so richtig scharf wirkt er teils noch nicht“.
+ * Allein auf der Bühne ist die Figur dort rund 900 Gerätepixel hoch, die
+ * Zelle im Blatt hat 384 — das Bild wird mehr als doppelt hochgezogen. Ein
+ * ganzes Blatt in 768 wäre 9216 × 6144 Pixel; das will Safari nicht
+ * dekodieren. Deshalb eine Datei je Bewegung (eine Zeile, höchstens 9216 × 768),
+ * nachgeladen erst, wenn die Figur wirklich so groß steht (`LobbyFigur.tsx`).
+ * Nur für die neuen Fassungen — kein Bild auf eine Datei, die es nicht gibt.
+ */
+export function buehnenBlattVon(figur: Figur, emote: Emote): string | null {
+  if (!pinguinNeu || !NEU_FASSUNG.has(figur)) return null;
+  return `/start/gruppe/buehne/${datei(figur)}/${emote}.webp`;
+}
+
+export function blattVon(figur: Figur): string {
+  return `/start/gruppe/figuren/${datei(figur)}.webp`;
+}
+
+export function portraitVon(figur: Figur): string {
+  return `/start/gruppe/portraits/${datei(figur)}.webp`;
+}
+
+/**
+ * Teile des Grundpinguins zum An- und Ablegen (Robin, 30.11.2026: „Wie lege
+ * ich Mütze etc. ab?“). Unter `?pinguin=neu` ist `basis` nackt; Kappe, Brille
+ * und BG-Münze sind eigene Blätter mit derselben Bewegung, gerendert aus dem
+ * Modell mit Zubehör (`bildfolgen-rendern.mjs --ebene`, der Körper verdeckt
+ * dort, was hinter ihm liegt). Sie passen nur auf den Grundpinguin — die
+ * Köpfe der Skins sind anders geformt.
+ */
+export type Teil = 'kappe' | 'brille' | 'muenze';
+export const TEILE: readonly Teil[] = ['kappe', 'brille', 'muenze'];
+
+/** Katalogkennung je Teil (`packages/server/src/kosmetik.ts`). */
+export const TEIL_STUECK: Readonly<Record<Teil, string>> = {
+  kappe: 'hut-bg-kappe',
+  brille: 'brille-bg-rund',
+  muenze: 'oberteil-bg-muenze',
+};
+
+/** Hat die Figur Teile zum Ablegen? Nur der neue Grundpinguin. */
+export function hatTeile(figur: Figur): boolean {
+  return figur === 'basis' && pinguinNeu;
+}
+
+export function teilBlattVon(teil: Teil): string {
+  return `/start/gruppe/figuren/basis-${teil}.webp`;
+}
+
+export function teilBuehnenBlattVon(teil: Teil, emote: Emote): string {
+  return `/start/gruppe/buehne/basis-${teil}/${emote}.webp`;
+}
+
+/** Kachelbild im Spind: das Teil allein, aus dem Stand geschnitten. */
+export function teilBildVon(teil: Teil): string {
+  return `/start/gruppe/teile/${teil}.webp`;
+}
+
+/** Emotes fürs Rad. `preis` in Edelsteinen heißt: im Shop zu kaufen (Probe: noch gesperrt). */
+export interface EmoteEintrag {
+  readonly emote: Emote;
+  readonly name: string;
+  readonly preis?: number;
+}
+
+export const EMOTES: readonly EmoteEintrag[] = [
+  { emote: 'winken', name: 'Winken' },
+  { emote: 'tanzen', name: 'Tanzen' },
+  { emote: 'jubeln', name: 'Jubeln' },
+  { emote: 'lachen', name: 'Lachen' },
+  { emote: 'daumen', name: 'Daumen hoch' },
+  { emote: 'verbeugen', name: 'Verbeugen' },
+  { emote: 'schneeball', name: 'Schneeball', preis: 120 },
+];
+
+export type Status = 'hub' | 'spielt' | 'gruppe' | 'offline';
+
+export interface Freund {
+  readonly id: string;
+  readonly name: string;
+  readonly figur: Figur;
+  readonly stufe: number;
+  readonly status: Status;
+  /** Zweite Zeile in Listen: „Spielt Golf · Loch 4“, „vor 2 Std.“ … */
+  readonly zeile: string;
+}
+
+/** Beispiel-Freunde der Probe — keine echten Konten. */
+export const BEISPIEL_FREUNDE: readonly Freund[] = [
+  { id: 'robin', name: 'Robin', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'mia', name: 'Mia', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'tom', name: 'Tom', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
+  { id: 'lea', name: 'Lea', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
+  { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
+  { id: 'nele', name: 'Nele', figur: 'lea', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
+];
+
+/** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
+export const GRUPPE_MAX = 8;
+
+export interface Modus {
+  readonly spiel: string;
+  readonly name: string;
+  readonly kategorie: 'karten' | 'echtzeit' | 'party' | 'denken';
+  readonly min: number;
+  readonly max: number;
+  /** Unterwahl (Golf: Kurs). */
+  readonly arten?: readonly { id: string; name: string }[];
+}
+
+export const MODI: readonly Modus[] = [
+  { spiel: 'doppelkopf', name: 'Doppelkopf', kategorie: 'karten', min: 4, max: 5 },
+  { spiel: 'skat', name: 'Skat', kategorie: 'karten', min: 3, max: 3 },
+  {
+    spiel: 'golf',
+    name: 'Golf',
+    kategorie: 'echtzeit',
+    min: 1,
+    max: 8,
+    arten: [
+      { id: 'burghof', name: 'Burghof' },
+      { id: 'piratenbucht', name: 'Piratenbucht' },
+      { id: 'eisberg', name: 'Eisberg' },
+    ],
+  },
+  { spiel: 'partykiste', name: 'Partykiste', kategorie: 'party', min: 2, max: 12 },
+  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 2, max: 8 },
+  { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
+  { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
+  { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
+  // Seit 01.12.2026 auch in der App (Emile) — im Modus-Menü, sobald ihr Kalender-Türchen offen ist.
+  { spiel: 'cambio', name: 'Cambio', kategorie: 'karten', min: 2, max: 6 },
+  { spiel: 'dreckbro', name: 'DreckBro', kategorie: 'karten', min: 2, max: 5 },
+  {
+    spiel: 'kegeln',
+    name: 'Pinguin-Kegeln',
+    kategorie: 'echtzeit',
+    min: 1,
+    max: 8,
+    arten: [
+      { id: 'kurz', name: 'Kurz · 5' },
+      { id: 'klassisch', name: 'Klassisch · 10' },
+    ],
+  },
+];
+
+/** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
+export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
+  if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
+  if (gruppe < modus.min) {
+    const fehlen = modus.min - gruppe;
+    return { art: 'bots', text: fehlen === 1 ? '1 Bot füllt auf' : `${fehlen} Bots füllen auf` };
+  }
+  return { art: 'passt', text: modus.min === modus.max ? `passt: ${modus.max} Spieler` : `${modus.min}–${modus.max} Spieler` };
+}
+
+/**
+ * Wie groß die Figuren auf der Bühne stehen: Allein groß in der Mitte, ab
+ * fünf rücken sie in zwei Reihen und werden kleiner (Robin: „Gruppen können
+ * auch größer als 4 sein, dann werden sie immer kleiner und immer mehr
+ * Platz“). Zurück kommen Plätze in Bühnenbreite (0–1) und eine Höhe relativ
+ * zur Bühnenhöhe; die hintere Reihe steht höher und etwas kleiner.
+ */
+export interface Platz {
+  readonly x: number;
+  /** Fußlinie, 0 oben, 1 unten (Anteil der Bühnenhöhe). */
+  readonly fuss: number;
+  /** Figurenhöhe als Anteil der Bühnenhöhe. */
+  readonly hoehe: number;
+  readonly hinten: boolean;
+}
+
+/**
+ * Wie groß die Pinguine auf der Bühne stehen, relativ zur früheren Größe.
+ * Tom, 01.12.2026: „ein bisschen kleiner, … halb so groß oder auch hinhauen" —
+ * die scharfen 2D-Figuren füllten die Bühne fast ganz.
+ */
+export const BUEHNEN_MASS = 0.6;
+
+export function plaetzeFuer(anzahl: number): Platz[] {
+  return plaetzeRoh(anzahl).map((p) => ({ ...p, hoehe: p.hoehe * BUEHNEN_MASS }));
+}
+
+function plaetzeRoh(anzahl: number): Platz[] {
+  const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
+  // Allein größer: Ohne Schild und Leiste gehört die Bühne dem eigenen Pinguin.
+  if (n === 1) return [{ x: 0.5, fuss: 0.9, hoehe: 0.72, hinten: false }];
+  if (n <= 4) {
+    const hoehe = [0, 0, 0.5, 0.46, 0.42][n]!;
+    const breite = [0, 0, 0.42, 0.58, 0.7][n]!;
+    return Array.from({ length: n }, (_, i) => ({
+      x: 0.5 - breite / 2 + (breite * i) / (n - 1),
+      // Die Mitte steht einen Hauch weiter vorn, der Rand weiter hinten: ein Bogen statt einer Linie.
+      fuss: 0.88 - Math.abs(i - (n - 1) / 2) * 0.02,
+      hoehe,
+      hinten: false,
+    }));
+  }
+  const vorn = Math.ceil(n / 2);
+  const hinten = n - vorn;
+  const reihe = (anzahlReihe: number, fuss: number, hoehe: number, breite: number, istHinten: boolean): Platz[] =>
+    Array.from({ length: anzahlReihe }, (_, i) => ({
+      x: anzahlReihe === 1 ? 0.5 : 0.5 - breite / 2 + (breite * i) / (anzahlReihe - 1),
+      fuss,
+      hoehe,
+      hinten: istHinten,
+    }));
+  const klein = n <= 6 ? 1 : 0.9;
+  return [...reihe(hinten, 0.69, 0.28 * klein, 0.7, true), ...reihe(vorn, 0.93, 0.34 * klein, 0.84, false)];
+}
+
+
+// ---------------------------------------------------------------------------
+// 2D statt 3D (Tom, 01.12.2026, docs/ASSETS-LOBBY-PINGUIN-2D.md)
+// ---------------------------------------------------------------------------
+
+/**
+ * Welche gemalten 2D-Posen geliefert sind — je Figur. Leer heißt: diese Figur
+ * steht weiter als 3D-Blatt auf der Bühne. Eintragen erst, wenn die Datei
+ * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
+ * eine Datei, die es nicht gibt — CLAUDE.md).
+ */
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','jubeln'],'robin':['stand','winken','jubeln'],'mia':['stand','winken','jubeln'],'tom':['stand','winken','jubeln'],'lea':['stand','winken','jubeln'],'jonas':['stand','winken','jubeln']};
+
+/** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
+export const TEILE_2D: readonly Teil[] = ['kappe','brille','muenze'];
+
+/**
+ * ChatGPT-Fassung (docs/ASSETS-LOBBY-PINGUIN-2D-CHATGPT.md): Kappe, Brille und
+ * Münze sind fest im Bild des Grundpinguins, es gibt keine Teile-Ebenen. Dann
+ * zeigt die Bühne keine Ebenen darüber — sonst säße die Kappe doppelt.
+ * Setzt pinguin-2d-einbauen.mjs.
+ */
+export const TEILE_IM_BILD_2D = false;
+
+/** Leinwand der 2D-Bilder: 1200 × 1500, Füße bei 94 % (Bestellung, Regel 1 und 2). */
+export const LEINWAND_2D = { breite: 1200, hoehe: 1500, fuss: 0.94 } as const;
+
+/** Die 2D-Pose einer Figur — oder `null`, wenn diese Figur (noch) kein 2D hat. Fehlende Posen → `stand`. */
+export function pose2D(figur: Figur, emote: Emote): Emote | null {
+  const posen = PINGUIN_2D[figur];
+  if (!posen || !posen.includes('stand')) return null;
+  return posen.includes(emote) ? emote : 'stand';
+}
+
+export function bild2D(figur: Figur, pose: Emote): string {
+  return `/start/gruppe/2d/${figur}/${pose}.webp`;
+}
+
+export function teilBild2D(teil: Teil): string {
+  return `/start/gruppe/2d/teile/${teil}.webp`;
+}

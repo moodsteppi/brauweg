@@ -20,6 +20,8 @@ import { type Card, type Suit, SUITS, isJester, isSuitCard, isWizard, value } fr
 import type { RoundAction } from './round.js';
 import { type Played, leadSuit, winnerOf } from './trick.js';
 import type { PlayerView } from './view.js';
+import { type BotLevel, DEFAULT_BOT_LEVEL, stufenBudget } from '@brauweg/game-api';
+import { WIZARD_PARAMETER, suchAnsage, suchKarte } from './suchbot.js';
 
 // ---------------------------------------------------------------------------
 // Kartenstaerke
@@ -198,7 +200,7 @@ function cardFor(view: PlayerView): Card {
 // Einstieg
 // ---------------------------------------------------------------------------
 
-export function botAction(view: PlayerView): RoundAction | null {
+export function heuristikAktion(view: PlayerView): RoundAction | null {
   const seat = view.seat;
   if (seat === null) throw new Error('Bot darf nicht auf Zuschauersicht laufen');
 
@@ -223,3 +225,33 @@ export function botAction(view: PlayerView): RoundAction | null {
 
 /** Nur fuer Tests: die Farbe, die gerade bedient werden muss. */
 export const _leadSuit = leadSuit;
+
+/**
+ * Stufen (seit dem 30.11.2026): Ab „Standard" sagt der Bot ueber die
+ * Simulation an und waehlt auch die Karte so (suchbot.ts) — mit wachsendem
+ * Budget je Stufe (`stufenBudget`: Standard kurz, Experte halb, Genie voll).
+ * „Anfaenger" behaelt die reine Faustregel. Am Zauberertisch gibt es keine
+ * Stufenwahl in der Oberflaeche, jeder Tisch spielt „Standard" — so bekommt
+ * jeder Tisch die bessere Ansage.
+ */
+export function botAction(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): RoundAction | null {
+  const faust = heuristikAktion(view);
+  if (level === 'anfaenger' || !faust) return faust;
+  const budget = stufenBudget(level);
+  try {
+    if (faust.type === 'bid') {
+      const ansage = suchAnsage(view, heuristikAktion, faust.tricks, budget);
+      if (ansage !== null) return { ...faust, tricks: ansage };
+    }
+    if (faust.type === 'playCard' && WIZARD_PARAMETER.kartenSuche) {
+      const vorzug = view.legal.find((c) => c.id === faust.cardId) ?? null;
+      const karte = suchKarte(view, heuristikAktion, vorzug, budget);
+      if (karte) return { ...faust, cardId: karte.id };
+    }
+  } catch (err) {
+    // Ein Rechenfehler darf den Tisch nicht anhalten.
+    // eslint-disable-next-line no-console
+    console.error('Zauberer-Such-Bot:', err);
+  }
+  return faust;
+}

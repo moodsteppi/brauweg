@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { api, SLOTS, WAPPEN, type Kauftruhe, type Slot, type WarView, type WegGrad, type WegStufe } from '../../api';
+import { ApiError, api, SLOTS, WAPPEN, type ActiveTable, type Getragen, type Shop, type Kauftruhe, type Me, type Schnellspielstand, type Slot, type Suchstand, type WarView, type WegGrad, type WegStufe } from '../../api';
 import { GameSelect, type Tab } from '../../screens/GameSelect';
+import { EinstiegKontext, type EinstiegUmfeld } from '../../screens/EinstiegEcke';
+import { ProbeEinstieg } from './ProbeEinstieg';
 import { useSprache } from '../../i18n/useSprache';
 import { probeKonto } from '../../screens/probe-konto';
 import MARKT_PROBE from './markt-probe.json';
@@ -140,6 +142,36 @@ const TEILE: [Slot, string, number, boolean][] = [
   ['aura', 'aura-glitzer', 0, true], ['aura', 'aura-blaetter', 200, false], ['aura', 'aura-schneeflocken', 280, false], ['aura', 'aura-funken', 380, false], ['aura', 'aura-sterne', 0, false], ['aura', 'aura-konfetti', 0, false], ['aura', 'aura-kondensstreifen', 380, true],
 ];
 const preis = (coins: number) => ({ coins, gems: Math.ceil(coins / 15) });
+const SKIN_TEILE: [string, number, 'gewoehnlich' | 'selten' | 'episch' | 'legendaer'][] = [
+  ['skin-basis', 0, 'gewoehnlich'], ['skin-lea', 250, 'selten'], ['skin-mia', 300, 'selten'], ['skin-robin', 300, 'selten'],
+  ['skin-eisvogel', 450, 'episch'], ['skin-tom', 450, 'episch'], ['skin-jonas', 600, 'legendaer'],
+];
+/**
+ * Spind-Probe: Kaufen und Anziehen ohne Konto. Gekauft und getragen wird hier
+ * im Speicher; `neuLaden` holt den Stand ins Konto. Robin ist schon gekauft
+ * (wie im Entwurf), `&edelsteine=900` gibt mehr Edelsteine zum Ausprobieren.
+ */
+const spindProbe = {
+  besitz: new Set<string>(['skin-robin']),
+  avatar: { hut: 'hut-zylinder', brille: 'brille-sonnenbrille', hand: 'hand-kartenfaecher' } as Getragen,
+  gems: Number(new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('edelsteine') ?? 35),
+};
+api.wear = async (slot, itemId) => {
+  const neu: Getragen = { ...spindProbe.avatar };
+  if (itemId === null) delete neu[slot];
+  else neu[slot] = itemId;
+  spindProbe.avatar = neu;
+  return { ok: true as const, avatar: neu };
+};
+api.buyItem = async (id, waehrung) => {
+  // Kaufbare Lobby-Emotes wie im Serverkatalog (tischware.ts): Schneeball, 120 Edelsteine.
+  const skin = SKIN_TEILE.find(([k]) => k === id) ?? (id === 'lobbyemote-schneeball' ? [id, 120, 'selten'] as const : undefined);
+  if (!skin) return { itemId: id, bezahlt: 0, waehrung, stand: spindProbe.gems };
+  if (spindProbe.gems < skin[1]) throw new ApiError('gemsInsufficient', 'fehler.gemsInsufficient', 409);
+  spindProbe.gems -= skin[1];
+  spindProbe.besitz.add(id);
+  return { itemId: id, bezahlt: skin[1], waehrung, stand: spindProbe.gems };
+};
 api.shop = async () => ({
   muenzpakete: [{"id":"muenzen-klein","nameKey":"shop.muenzen-klein","gibt":{"waehrung":"coins","betrag":500},"cents":null,"gems":35,"coins":null,"bonus":null,"kaufbar":true},{"id":"muenzen-mittel","nameKey":"shop.muenzen-mittel","gibt":{"waehrung":"coins","betrag":1500},"cents":null,"gems":100,"coins":null,"bonus":5,"kaufbar":true},{"id":"muenzen-gross","nameKey":"shop.muenzen-gross","gibt":{"waehrung":"coins","betrag":4000},"cents":null,"gems":250,"coins":null,"bonus":12,"kaufbar":true}],
   jetonpakete: [{"id":"brojetons-klein","nameKey":"shop.brojetons-klein","gibt":{"waehrung":"broJetons","betrag":500},"cents":null,"gems":null,"coins":40,"bonus":null,"kaufbar":true},{"id":"brojetons-mittel","nameKey":"shop.brojetons-mittel","gibt":{"waehrung":"broJetons","betrag":1500},"cents":null,"gems":null,"coins":100,"bonus":20,"kaufbar":true},{"id":"brojetons-gross","nameKey":"shop.brojetons-gross","gibt":{"waehrung":"broJetons","betrag":5000},"cents":null,"gems":null,"coins":280,"bonus":43,"kaufbar":true}],
@@ -147,13 +179,23 @@ api.shop = async () => ({
   paesse: [{"id":"vip-pass","nameKey":"shop.vip-pass","gibt":null,"cents":499,"gems":null,"coins":null,"bonus":null,"kaufbar":false},{"id":"season-pass","nameKey":"shop.season-pass","gibt":null,"cents":null,"gems":150,"coins":null,"bonus":null,"kaufbar":false}],
   truhen: [{"id":"truhe-silber","grad":"silber","nameKey":"truhe.silber","gems":25,"von":250,"bis":500},{"id":"truhe-gold","grad":"gold","nameKey":"truhe.gold","gems":60,"von":650,"bis":1150},{"id":"truhe-diamant","grad":"diamant","nameKey":"truhe.diamant","gems":150,"von":1700,"bis":2800}] as Kauftruhe[],
   kurs: 15,
-  regale: SLOTS.map((slot) => ({
+  regale: (SLOTS.map((slot) => ({
     slot,
     stuecke: TEILE.filter(([s]) => s === slot).map(([s, id, coins, besessen]) => ({
       id, slot: s, nameKey: `kosmetik.${id}`, seltenheit: 'gewoehnlich' as const, preis: preis(coins), besessen, geschenk: false,
     })),
-  })),
+  })) as Shop['regale']).concat([{
+    // Skins wie im Serverkatalog (kosmetik.ts); Besitz aus der Spind-Probe unten.
+    slot: 'skin',
+    stuecke: SKIN_TEILE.map(([id, gems, seltenheit]) => ({
+      id, slot: 'skin' as const, nameKey: `kosmetik.${id}`, seltenheit, preis: { coins: gems * 15, gems }, besessen: gems === 0 || spindProbe.besitz.has(id), geschenk: false,
+    })),
+  }]),
   tischware: [
+    { id: 'lobbyemote-schneeball', art: 'lobbyemote' as const, wert: 'schneeball', nameKey: 'lobbyemote.schneeball', seltenheit: 'selten', preis: { coins: 1800, gems: 120 }, besessen: spindProbe.besitz.has('lobbyemote-schneeball') },
+    ...Object.entries({standard:0,eiche:200,winterhof:200,sommerwiese:200,kupferstich:300,schiefer:300,nachthimmel:400,rubin:500,smaragd:500,koeniglich:700,pinguin:900}).map(([wert,coins])=>({
+      id:`ruecken-${wert}`,art:'ruecken' as const,wert,nameKey:`ruecken.${wert}`,seltenheit:'gewoehnlich',preis:preis(coins),besessen:wert==='standard'||wert==='nachthimmel',
+    })),
     ...Object.entries(BLATT_PREIS).map(([wert, coins]) => ({
       id: `blatt-${wert}`, art: 'blatt' as const, wert, nameKey: `deck.${wert}`, seltenheit: 'gewoehnlich', preis: preis(coins), besessen: coins === 0 || EIGENE_BLAETTER.has(wert),
     })),
@@ -195,6 +237,24 @@ api.club = async () => ({
   requests: [MITGLIED('r1', 'Stieglitz', 'member', 310), MITGLIED('r2', 'Dohle', 'member', 245)],
   defaultRuleSetId: null,
 });
+// Der lokale Gestaltungs-Chat bleibt vollständig in dieser Probe, ohne echte Nachrichten.
+const probeNachrichten: import('../../api').ChatMessage[] = [{
+  id: 'probe-nachricht', kind: 'text', accountId: 'a2', displayName: 'Kiebitz',
+  hasAvatar: false, body: 'Willkommen in unserer Clanhalle!', deleted: false,
+  createdAt: new Date().toISOString(),
+}];
+api.clubMessages = async (_id, seit) => ({ messages: probeNachrichten.filter(n => !seit || n.createdAt > seit) });
+api.postClubMessage = async (_id, body) => {
+  const nachricht: import('../../api').ChatMessage = { id: `probe-${probeNachrichten.length}`, kind: 'text',
+    accountId: 'a1', displayName: 'Eisvogel', hasAvatar: false, body, deleted: false, createdAt: new Date().toISOString() };
+  probeNachrichten.push(nachricht);
+  return nachricht;
+};
+api.deleteClubMessage = async (_id, id) => {
+  const nachricht = probeNachrichten.find(n => n.id === id);
+  if (nachricht) { nachricht.deleted = true; nachricht.body = null; }
+  return { ok: true };
+};
 /*
  * Kriegsstand je nach `&krieg=`: laeuft (Standard), suche, angefragt, keiner,
  * anfrage (ein anderer Clan fordert heraus) — die vier Zustände aus
@@ -204,7 +264,7 @@ const PROBE = new URLSearchParams(typeof window === 'undefined' ? '' : window.lo
 // Eigenstaendige Vorschau fuer Bilder und Abstimmzustaende, ohne echtes Konto.
 if (PROBE.has('abstimmung')) {
   const gewaehlt = new Set<string>(['schafkopf']);
-  const geplant = ['schafkopf', 'romme', 'maumau', 'schwimmen', 'backgammon', 'bauernskat', 'phase10'];
+  const geplant = ['schafkopf', 'romme', 'maumau', 'backgammon', 'bauernskat', 'phase10'];
   api.games = async () => [
     // DreckBro steht seit dem 04.11.2026 unter den spielbaren statt unter den geplanten.
     ...['doppelkopf', 'skat', 'dreckbro'].map(id => ({ id, nameKey: `game.${id}`, availability: 'playable' as const, seatCounts: [4], votes: 0, abstimmbar: false })),
@@ -370,14 +430,133 @@ if (typeof window !== 'undefined' && PROBE.get('tipp')) {
 /* Sprachwahl ohne Server: Speichern gelingt immer, sonst stuende der Fehlersatz im Bild. */
 api.setSprache = async () => ({ ok: true });
 
+/*
+ * Startseiten-Umbau (28.11.2026): Weiterspielen, Quick-Play, Zahnrad,
+ * Favoriten und „Zuletzt gespielt" ohne Server.
+ *
+ *   &tisch=laeuft|wartet|pausiert|keiner   der Tisch, nach dem die Pop-ups fragen
+ *   &schnell=suche|tisch|arena|keins|fehler  was Quick-Play antwortet
+ *   &neu                                     Konto ohne Favoriten und Verlauf
+ *   &bock                                    Bock-Kachel verdrahtet (sonst „Bald")
+ *   &einstieg=doppelkopf|golf|…              gleich im Spieleinstieg (ProbeEinstieg.tsx)
+ *
+ * Der Stand liegt hier statt im Konto der Probe, weil `api.me` ihn frisch
+ * liefern muss — so prüft die Probe auch das Auffrischen vor dem Pop-up.
+ */
+const TISCH_ART = PROBE.get('tisch') ?? 'laeuft';
+const probeStand: {
+  tisch: ActiveTable | null;
+  favoriten: string[];
+  schnellspiel: string[] | null;
+  zuletzt: { spiel: string; am: string }[];
+} = {
+  tisch:
+    TISCH_ART === 'keiner'
+      ? null
+      : {
+          tableId: 'probe-tisch',
+          gameId: 'doppelkopf',
+          status: TISCH_ART === 'wartet' ? 'waiting' : 'running',
+          paused: TISCH_ART === 'pausiert',
+          visibility: 'public',
+          maxRounds: 8,
+          seats: 4,
+        },
+  favoriten: PROBE.has('neu') ? [] : ['doppelkopf', 'tanks-online'],
+  schnellspiel: null,
+  zuletzt: PROBE.has('neu')
+    ? []
+    : ['skat', 'browort', 'doppelkopf', 'ice-clash', 'filler', 'kartenmanufaktur'].map((spiel, i) => ({
+        spiel,
+        am: new Date(Date.now() - i * 3600000).toISOString(),
+      })),
+};
+function probeVorlieben(): Pick<Me, 'activeTable' | 'vorlieben' | 'zuletzt'> {
+  return {
+    activeTable: probeStand.tisch,
+    vorlieben: { favoriten: [...probeStand.favoriten], schnellspiel: probeStand.schnellspiel },
+    zuletzt: probeStand.zuletzt,
+  };
+}
+api.leaveTable = async () => {
+  probeStand.tisch = null;
+  return { ok: true };
+};
+api.favoritSetzen = async (spiel, an) => {
+  probeStand.favoriten = an ? [...probeStand.favoriten.filter((id) => id !== spiel), spiel] : probeStand.favoriten.filter((id) => id !== spiel);
+  return { favoriten: [...probeStand.favoriten] };
+};
+api.schnellspielKandidaten = async () => ({
+  kandidaten: [
+    { id: 'doppelkopf', art: 'tisch' as const, wartende: 3 },
+    { id: 'skat', art: 'tisch' as const, wartende: 0 },
+    { id: 'filler', art: 'tisch' as const, wartende: 1 },
+    { id: 'brochess', art: 'tisch' as const, wartende: 0 },
+    { id: 'dreckbro', art: 'tisch' as const, wartende: 0 },
+    { id: 'tanks-online', art: 'arena' as const, wartende: 2 },
+    { id: 'ice-clash', art: 'arena' as const, wartende: 0 },
+  ],
+});
+api.schnellspielAuswahl = async (spiele) => {
+  probeStand.schnellspiel = spiele;
+  return { schnellspiel: spiele };
+};
+/* Eine Suche, in die nach drei und sieben Sekunden jemand einläuft; nach 30 s steht der Tisch. */
+let sucheSeit = 0;
+const sucheJetzt = (): Suchstand => {
+  const vergangen = Date.now() - sucheSeit;
+  const wartende = [
+    { id: 'a1', name: 'Eisvogel', bildUrl: null },
+    ...(vergangen > 3000 ? [{ id: 'x1', name: 'Kiebitz', bildUrl: null }] : []),
+    ...(vergangen > 7000 ? [{ id: 'x2', name: 'Zaunkönig', bildUrl: null }] : []),
+  ];
+  return {
+    sucht: vergangen < 30000,
+    suchende: wartende.length,
+    restMs: Math.max(0, 30000 - vergangen),
+    tischId: vergangen >= 30000 ? 'probe-tisch-schnell' : null,
+    wartende,
+  };
+};
+api.schnellspielStarten = async (): Promise<Schnellspielstand> => {
+  const art = PROBE.get('schnell') ?? 'suche';
+  if (art === 'tisch') return { art: 'tisch', gameId: 'skat', tableId: 'probe-tisch-skat' };
+  if (art === 'arena') return { art: 'arena', arena: 'tanks-online' };
+  if (art === 'keins') throw new ApiError('kein_spiel', 'fehler.kein_spiel', 409);
+  if (art === 'fehler') throw new Error('Probe: Quick-Play scheitert');
+  sucheSeit = Date.now();
+  return { art: 'suche', gameId: 'doppelkopf', stand: sucheJetzt() };
+};
+api.sucheStand = async () => sucheJetzt();
+api.sucheAbbrechen = async () => ({ ok: true });
+let probeKontoJetzt: Me | null = null;
+api.me = async () => ({ ...probeKontoJetzt!, ...probeVorlieben() });
+/* Ohne lokalen Server stünde der Spiele-Reiter leer da — dann eine Auswahl wie in der App. */
+const gamesEcht = api.games;
+api.games = async () => {
+  try {
+    return await gamesEcht();
+  } catch {
+    return ['doppelkopf', 'skat', 'filler', 'brochess', 'dreckbro', 'brobluff', 'wizard', 'tafelrunde'].map((id) => ({
+      id,
+      nameKey: `game.${id}`,
+      availability: 'playable' as const,
+      seatCounts: id === 'doppelkopf' ? [4, 5] : id === 'skat' ? [3] : id === 'brochess' ? [2] : [2, 4],
+      votes: 0,
+    }));
+  }
+};
+const rankingEcht = api.ranking;
+api.ranking = async (spiel) => rankingEcht(spiel).catch(() => []);
+
 export function ProbeHub(): React.JSX.Element {
   // Wie die Wurzel App: Umschalten zeichnet das ganze Hub neu.
   useSprache();
   const [me, setMe] = useState(() => probeKonto({
     displayName: 'Eisvogel',
     coins: 2480,
-    gems: 35,
-    avatar: { hut: 'hut-zylinder', brille: 'brille-sonnenbrille', hand: 'hand-kartenfaecher' },
+    gems: spindProbe.gems,
+    avatar: spindProbe.avatar,
     level: { stufe: 12, xp: 1720, imLevel: 180, fuerLevel: 260 },
     bereit: { truhen: 1, aufgaben: 2, weg: 3 },
     stats: [
@@ -390,22 +569,29 @@ export function ProbeHub(): React.JSX.Element {
     // `&ohneclan`: die Clansuche statt der Halle.
     clubs: PROBE.has('ohneclan') ? [] : [{ id: 'probe-clan', name: 'Die Stichhaltigen' }],
     themes: { doppelkopf: { cardDeck: 'klassisch', tableScene: 'stube', cardBack: '' } },
-    activeTable: {
-      tableId: 'probe-tisch',
-      gameId: 'doppelkopf',
-      status: 'running',
-      paused: false,
-      visibility: 'public',
-      maxRounds: 8,
-      seats: 4,
-    },
+    ...probeVorlieben(),
   }));
+  // `/api/me` der Probe: das Konto mit dem Stand von oben (Tisch, Favoriten).
+  probeKontoJetzt = me;
+  /* Wie reload() in App.tsx: Nach Verlassen, Favorit oder Zahnrad kommt der neue Stand. */
+  const neuLaden = (): void => setMe((alt) => ({ ...alt, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
   const nichts = (): void => undefined;
   const suche = new URLSearchParams(window.location.search);
   const anfangsTab = (suche.get('tab') as Tab | null) ?? undefined;
   const anfangsSpiel = suche.get('spiel') ?? undefined;
   const anfangsWeg = suche.has('weg');
   const anfangsHeute = suche.has('heute');
+  /*
+   * Der Spieleinstieg hinter einem Tipp auf ein Spiel (`&einstieg=golf` öffnet
+   * ihn gleich). Zurück geht es wie in App.tsx in den Reiter „Spiele".
+   */
+  const [einstieg, setEinstieg] = useState<string | null>(() => suche.get('einstieg'));
+  const [ausEinstieg, setAusEinstieg] = useState(false);
+  const umfeld: EinstiegUmfeld = {
+    me,
+    onKontoNeu: neuLaden,
+    onSammlung: () => setEinstieg(null),
+  };
   // Im Browser gibt es keine Safe Area. Mit ?iphone stellt die Probe die eines
   // iPhone 14 (47 pt oben, 34 pt unten) nach, damit sie zum Bauplan passt.
   if (new URLSearchParams(window.location.search).has('iphone')) {
@@ -416,26 +602,44 @@ export function ProbeHub(): React.JSX.Element {
     if (!document.getElementById('probe-iphone')) {
       const stil = document.createElement('style');
       stil.id = 'probe-iphone';
-      stil.textContent = '.hb{right:auto;width:390px;max-width:390px;margin:0}';
+      // min(): Bei 375 pt (iPhone SE/mini) stünde die Probe sonst 15 pt über
+      // den Rand, und alles am rechten Rand (Seitensymbole) wäre abgeschnitten.
+      stil.textContent = '.hb{right:auto;width:min(390px,100vw);max-width:390px;margin:0}';
       document.head.appendChild(stil);
     }
   }
   // Rahmen ueber die volle Breite: Das Hub ist fest positioniert und auf dem
   // Desktop schmal — ohne ihn findet die Sichtprobe bei 1400 px kein Objekt
   // mit voller Breite (wie bei ProbeBroChess).
+  if (einstieg) {
+    return (
+      <div data-probe-seite style={{ width: '100%', minHeight: '100vh' }}>
+        <EinstiegKontext.Provider value={umfeld}>
+          <ProbeEinstieg
+            gameId={einstieg}
+            onBack={() => {
+              setAusEinstieg(true);
+              setEinstieg(null);
+            }}
+          />
+        </EinstiegKontext.Provider>
+      </div>
+    );
+  }
   return (
     <div data-probe-seite style={{ width: '100%', minHeight: '100vh' }}>
     <GameSelect
       me={me}
-      onPick={nichts}
+      onPick={setEinstieg}
       onSolo={nichts}
       onResume={nichts}
       onThemeChange={(spiel, teil) => setMe(alt => ({ ...alt, themes: { ...alt.themes, [spiel]: { ...(alt.themes[spiel] ?? { cardDeck: 'text', tableScene: 'stube', cardBack: 'standard' }), ...teil } } }))}
-      onAvatarChange={nichts}
+      onAvatarChange={neuLaden}
+      onBock={PROBE.has('bock') ? nichts : undefined}
       onShowProfile={nichts}
       onSignOut={nichts}
       onDeleted={nichts}
-      anfangsTab={anfangsTab}
+      anfangsTab={ausEinstieg ? 'spiele' : anfangsTab}
       anfangsSpiel={anfangsSpiel}
       anfangsWeg={anfangsWeg}
       anfangsHeute={anfangsHeute}

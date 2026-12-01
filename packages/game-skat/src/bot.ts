@@ -18,6 +18,8 @@ import { type GameType, isTrump, winningIndex } from './order.js';
 import { grundwert } from './spielwert.js';
 import type { PlayerView } from './round.js';
 import type { PartyAction } from './party.js';
+import { type BotLevel, type SuchBudget, DEFAULT_BOT_LEVEL, stufenBudget } from '@brauweg/game-api';
+import { reizwertVon, bewerteSpiele, skatStichEntscheidung, SKAT_PARAMETER } from './suchbot.js';
 
 /** Laengste Trumpffarbe der Hand (Buben zaehlen fuer jede Farbe mit). */
 function besteFarbe(hand: readonly Card[]): Suit {
@@ -66,7 +68,7 @@ function reizObergrenze(hand: readonly Card[]): number {
 }
 
 /** Kartenwahl beim Stich. */
-function chooseCard(view: PlayerView): Card {
+export function heuristikKarte(view: PlayerView): Card {
   const legal = view.legal;
   if (legal.length === 1) return legal[0]!;
   const gt = view.gameType!;
@@ -113,7 +115,7 @@ function chooseCard(view: PlayerView): Card {
 /**
  * Naechste Aktion des Bots, oder null, wenn er gerade nicht handeln muss.
  */
-export function botAction(view: PlayerView): PartyAction | null {
+export function heuristikAktion(view: PlayerView): PartyAction | null {
   // Zwischenpause: nicht gruebeln, "Weiter" tippen.
   if (view.phase === 'vorbei' && view.result !== null) {
     return { type: 'weiter' };
@@ -186,8 +188,104 @@ export function botAction(view: PlayerView): PartyAction | null {
     case 'stich':
       // Kontra, Re und Hirsch sagt der Bot nie: jede Stufe verdoppelt den
       // Einsatz und ist eine Einschaetzung, die er nicht treffen kann.
-      return { type: 'karte', cardId: chooseCard(view).id };
+      return { type: 'karte', cardId: heuristikKarte(view).id };
 
+    default:
+      return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Stufen (seit dem 30.11.2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Skat kannte bis zum 30.11.2026 nur einen Bot, die Faustregel oben, und die
+ * Oberflaeche bot am Skattisch bis dahin keine Stufenwahl an. Deshalb rechnet
+ * ab „Standard" der Such-Bot (suchbot.ts), mit wachsendem Budget je Stufe
+ * (`stufenBudget`: Standard kurz, Experte halb, Genie voll); nur „Anfaenger"
+ * behaelt die alte Faustregel. Ein Tisch ohne gesetzte Stufe spielt so nie
+ * schwaecher als der kurz rechnende Such-Bot.
+ */
+export function botAction(view: PlayerView, level: BotLevel = DEFAULT_BOT_LEVEL): PartyAction | null {
+  if (level === 'anfaenger') return heuristikAktion(view);
+  try {
+    const a = suchAktion(view, stufenBudget(level));
+    if (a) return a;
+  } catch (err) {
+    // Ein Rechenfehler im Such-Bot darf den Tisch nicht anhalten: Dann spielt
+    // eben die Faustregel diesen einen Zug.
+    // eslint-disable-next-line no-console
+    console.error('Skat-Such-Bot:', err);
+  }
+  return heuristikAktion(view);
+}
+
+/** Wert, bis zu dem der Such-Bot reizt (0 = passen). */
+function reizGrenze(view: PlayerView, budget: SuchBudget): number {
+  const optionen = bewerteSpiele(view, view.hand, 'reizen', 0, budget);
+  let grenze = 0;
+  for (const o of optionen) {
+    if (o.mittel < SKAT_PARAMETER.reizSchwelle) continue;
+    grenze = Math.max(grenze, reizwertVon(o.spiel, o.hand, view.hand));
+  }
+  return grenze;
+}
+
+function suchAktion(view: PlayerView, budget: SuchBudget): PartyAction | null {
+  if (!view.isMyTurn) return null;
+  const gt = view.gameType;
+  switch (view.phase) {
+    case 'reizen': {
+      const grenze = reizGrenze(view, budget);
+      if (view.reiz.rolle === 'vh') {
+        // Wie die Faustregel: Ist Ramsch aus, nimmt die Vorhand an, sonst
+        // wuerde an einem reinen Bottisch endlos neu gegeben.
+        return grenze >= 18 || !view.ramschAn ? { type: 'reizWeiter' } : { type: 'reizWeg' };
+      }
+      if (view.reiz.rolle === 'sager') {
+        const gebot = view.reiz.gebot;
+        return gebot !== null && gebot <= grenze ? { type: 'reizWeiter' } : { type: 'reizWeg' };
+      }
+      return view.reiz.wert <= grenze ? { type: 'reizWeiter' } : { type: 'reizWeg' };
+    }
+    case 'skat': {
+      // Hand nur, wenn sie klar mehr bringt als das Aufnehmen und den Reizwert traegt.
+      const optionen = bewerteSpiele(view, view.hand, 'reizen', view.reizWert, budget);
+      const mitSkat = optionen.find((o) => !o.hand);
+      const hand = optionen.find(
+        (o) => o.hand && reizwertVon(o.spiel, true, view.hand) >= view.reizWert,
+      );
+      if (hand && (!mitSkat || hand.mittel >= mitSkat.mittel + SKAT_PARAMETER.handVorsprung)) {
+        return { type: 'handSpielen' };
+      }
+      return { type: 'skatNehmen' };
+    }
+    case 'druecken': {
+      const optionen = bewerteSpiele(view, view.hand, 'druecken', view.reizWert, budget);
+      const beste = optionen[0];
+      if (!beste?.druecken) return null;
+      return { type: 'druecken', cards: [...beste.druecken] };
+    }
+    case 'ansage': {
+      if (view.saechsischAn) return null;
+      const optionen = bewerteSpiele(view, view.hand, 'ansage', view.reizWert, budget);
+      const beste = optionen[0];
+      if (!beste) return null;
+      return {
+        type: 'ansage',
+        spiel: beste.spiel,
+        patrouillen: beste.spiel === 'null' ? [] : view.meinePatrouillen,
+      };
+    }
+    case 'stich': {
+      if (!gt || gt.kind === 'ramsch' || gt.kind === 'saechsisch') return null;
+      const vorzug = view.legal.length > 0 ? heuristikKarte(view) : null;
+      const e = skatStichEntscheidung(view, vorzug, budget);
+      if (!e) return null;
+      if (e.ansage) return { type: e.ansage };
+      return { type: 'karte', cardId: e.karte.id };
+    }
     default:
       return null;
   }

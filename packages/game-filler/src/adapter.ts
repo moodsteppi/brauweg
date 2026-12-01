@@ -32,12 +32,15 @@ import {
   DEFAULT_REGELN,
   type FillerRegeln,
   SEAT_COUNTS,
+  SITZE_NUR_MIT_REGELSATZ,
+  erlaubteSitze,
   farbzahl,
   pruefeRegeln,
   rotationSize,
   suggestedRounds,
 } from './regeln.js';
 import { type FillerSicht, sichtFuer, zuschauerSicht } from './sicht.js';
+import { SPIELARTEN } from './spielarten.js';
 
 /**
  * Format des Partie-Snapshots. Steigt, sobald sich der gespeicherte Aufbau
@@ -56,10 +59,13 @@ type GespeichertePartie = FillerPartie & {
 };
 
 const meta: GameMeta = {
+  // Nebel, Klar, Build, Extreme — siehe spielarten.ts.
+  spielarten: SPIELARTEN,
   id: 'filler',
   nameKey: 'game.filler',
   availability: 'playable',
   seatCounts: SEAT_COUNTS,
+  sitzeNurMitRegelsatz: SITZE_NUR_MIT_REGELSATZ,
   rotationSize: () => rotationSize(),
   suggestedRounds: () => suggestedRounds(),
   /**
@@ -119,7 +125,11 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
     if (probleme.length > 0) return probleme;
 
     const regeln = config as FillerRegeln;
-    if (!SEAT_COUNTS.includes(seats)) {
+    /*
+     * Nach Spielart und nicht nach `SEAT_COUNTS`: Extreme geht zu zweit und
+     * zu viert, alles andere nur zu zweit, zu dritt nichts (regeln.ts).
+     */
+    if (!erlaubteSitze(regeln).includes(seats)) {
       probleme.push({ path: 'seats', messageKey: 'error.seatCountUnsupported', severity: 'error' });
     }
     /*
@@ -127,7 +137,14 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
      * waere der Zug keine Entscheidung mehr, sondern eine Pflicht — und bei
      * genau einer verbleibenden Farbe zoege die Partie sich selbst zu Ende.
      */
-    if (farbzahl(regeln) - seats < 2) {
+    /*
+     * Zu viert gilt drei statt zwei: Die zwei, die zu zweit uebrig bleiben,
+     * sind eine echte Wahl zwischen zwei Seiten des eigenen Gebiets — zu
+     * viert grenzt man an drei Gegner, und die gesperrten Farben liegen
+     * ueberall am Rand. Ein Extreme-Tisch mit ausdruecklich sechs Farben
+     * (vor dem 23.09.2026 aufgemacht) bleibt deshalb ein Zweiertisch.
+     */
+    if (farbzahl(regeln) - seats < (seats > 2 ? 3 : 2)) {
       probleme.push({ path: 'farben', messageKey: 'ruleset.zuWenigFarben', severity: 'error' });
     }
     return probleme;
@@ -209,6 +226,12 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
       mauerPause: alt.mauerPause ?? [],
       // Aufgeben gibt es seit dem 06.11.2026; vorher hat niemand aufgegeben.
       aufgegeben: alt.aufgegeben ?? null,
+      /*
+       * `autoEnde` (seit dem 23.11.2026) wird bewusst NICHT nachgeruestet:
+       * Es ist optional, und eine Partie ohne das Feld hat schlicht kein
+       * automatisches Ende erlebt. Ein `[]` hiesse etwas anderes. Eine
+       * laufende Altpartie bekommt es beim naechsten Zug, wenn es greift.
+       */
       // Fassung 4 kannte keine Sterne; keine dieser Partien hatte welche.
       sterne: alt.sterne ?? [],
       barrieren: alt.barrieren ?? [],

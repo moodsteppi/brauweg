@@ -183,6 +183,11 @@ export const account = pgTable(
      */
     isStaff: boolean().notNull().default(false),
     /**
+     * Hausspieler (24.11.2026, src/hausrunden.ts): ein Konto, hinter dem ein
+     * Bot sitzt. Nie in Suche, Ranglisten oder Freundeslisten.
+     */
+    hausspieler: boolean().notNull().default(false),
+    /**
      * Gewaehltes Kartenblatt. Reine Darstellung, deshalb bewusst nur eine
      * Kennung: Wie ein Deck aussieht, weiss allein der Client. Der Server
      * kennt die zulaessigen Kennungen (src/decks.ts), damit nichts Fremdes in
@@ -1603,6 +1608,47 @@ export const muenzCode = pgTable(
   ],
 );
 
+/**
+ * Aktionscodes (Tom, 23.11.2026, Adventskalender) — src/muenzcodes.ts.
+ * Ein Code fuer viele Konten, je Konto einmal (aktions_code_einloesung).
+ */
+export const aktionsCode = pgTable(
+  'aktions_code',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    code: text().notNull(),
+    muenzen: integer().notNull().default(0),
+    /** Kosmetik-IDs aus kosmetik.ts KATALOG. */
+    items: text().array().notNull().default(sql`'{}'::text[]`),
+    gueltigAb: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    gueltigBis: timestamp({ withTimezone: true }),
+    notiz: text(),
+    gesperrt: boolean().notNull().default(false),
+    erstellt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('aktions_code_code_key').on(t.code),
+    check(
+      'aktions_code_belohnung_check',
+      sql`${t.muenzen} >= 0 AND (${t.muenzen} > 0 OR cardinality(${t.items}) > 0)`,
+    ),
+  ],
+);
+
+export const aktionsCodeEinloesung = pgTable(
+  'aktions_code_einloesung',
+  {
+    codeId: uuid()
+      .notNull()
+      .references(() => aktionsCode.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id),
+    eingeloestAm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: 'aktions_code_einloesung_pk', columns: [t.codeId, t.accountId] })],
+);
+
 // ---------------------------------------------------------------------------
 // Browort und Clanwort (Emile, 23.10.2026) — src/browort.ts
 // ---------------------------------------------------------------------------
@@ -1622,6 +1668,13 @@ export const browortRunde = pgTable(
   },
   (t) => [primaryKey({ columns: [t.accountId, t.tag] })],
 );
+
+/** Die vier Felder teilen sich dieselbe Folge von Ratewörtern. */
+export const quadorleRunde = pgTable('quadorle_runde', {
+  accountId: uuid().notNull().references(() => account.id, { onDelete: 'cascade' }),
+  tag: date().notNull(),
+  versuche: jsonb().$type<string[]>().notNull(),
+}, (t) => [primaryKey({ columns: [t.accountId, t.tag] })]);
 
 /** Serien und Zahlen je Konto — Browort und Clanwort getrennt. */
 export const browortStand = pgTable('browort_stand', {
@@ -1779,3 +1832,148 @@ export const buildingRunde = pgTable('building_runde', {
   ergebnis: jsonb().$type<import('@brauweg/building-kern').BauErgebnis>(),
   muenzen: integer().notNull().default(0),
 }, t => [primaryKey({ columns: [t.accountId, t.partie] }), index('building_runde_konto_tag_idx').on(t.accountId, t.tag)]);
+
+/** BroTanks: idempotente Rundenwertung, auch für lokale Bot-Partien. */
+export const tanksRunde = pgTable('brotanks_runde', {
+  accountId: uuid().notNull().references(() => account.id, { onDelete: 'cascade' }),
+  partie: text().notNull(), modus: text().notNull(), start: timestamp({ withTimezone: true }).notNull(),
+  ende: timestamp({ withTimezone: true }), tag: text(),
+  ergebnis: jsonb().$type<import('@brauweg/broremote-kern').TanksErgebnis>(),
+  muenzen: integer().notNull().default(0),
+}, t => [primaryKey({ columns: [t.accountId, t.partie] }), index('brotanks_runde_konto_tag_idx').on(t.accountId, t.tag)]);
+
+// ---------------------------------------------------------------------------
+// Startseiten-Umbau (28.11.2026, Migration 0047): Vorlieben und „zuletzt
+// gespielt". Ein zusammenhaengender Block, damit parallele Arbeiten an diesem
+// Schema (BroweG-Bock) beim Zusammenfuehren nicht in dieselben Zeilen greifen.
+// ---------------------------------------------------------------------------
+
+/**
+ * Vorlieben eines Kontos: Favoriten fuer „Deine Spiele" und die Spielauswahl
+ * von Quick-Play. Am Konto und nicht im Geraet, damit App und Webseite
+ * dasselbe zeigen (Robin, B3). Keine Zeile = keine Favoriten, alle Kandidaten.
+ */
+export const kontoVorliebe = pgTable('konto_vorliebe', {
+  accountId: uuid()
+    .primaryKey()
+    .references(() => account.id, { onDelete: 'cascade' }),
+  /** Spielkennungen in der Reihenfolge des Hinzufuegens (neu hinten). */
+  favoriten: text().array().notNull().default(sql`'{}'::text[]`),
+  /** Quick-Play-Auswahl; null = alle Kandidaten der Plattform, nie leer. */
+  schnellspiel: text().array(),
+  aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Wann ein Konto ein Spiel zuletzt gespielt hat (src/zuletzt.ts). Freie
+ * Kennung: Tischspiele, Solo-Spiele und Arenen stehen nebeneinander.
+ */
+export const zuletztGespielt = pgTable(
+  'zuletzt_gespielt',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    spiel: text().notNull(),
+    am: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'zuletzt_gespielt_pk', columns: [t.accountId, t.spiel] }),
+    index('zuletzt_gespielt_konto_am_idx').on(t.accountId, t.am),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// BroweG-Bock (Migration 0048, src/bock/)
+// ---------------------------------------------------------------------------
+
+/**
+ * Ein Sitz im Bock — Mensch oder Bot, ueber alle Stationen derselbe.
+ *
+ * `plattform` ist die Herkunft des Menschen beim Eintritt (Webseite, App).
+ * Sie gehoert hierher und nicht in eine Anfrage, weil jede spaetere Station
+ * daran haengt: Gespielt wird nur, was auf ALLEN beteiligten Geraeten
+ * spielbar ist (`spielbarAuf` in games/registry.ts).
+ *
+ * Das Lebenszeichen (wer zuletzt nachgefragt hat) steht bewusst NICHT hier:
+ * Jeder Abruf setzt es, alle paar Sekunden je Spieler — als Spalte waere das
+ * ein Schreibzugriff je Abruf. Es lebt im Dienst (src/bock/dienst.ts).
+ */
+export interface BockSitz {
+  readonly kontoId: string | null;
+  readonly name: string;
+  readonly plattform: 'web' | 'app' | 'android' | null;
+  readonly bot: boolean;
+  /** Verlassen: Bot uebernimmt, im Endstand Letzter. */
+  readonly verlassen: boolean;
+}
+
+/** Je Sitz der Endwertung: Punkte, Stationssiege, Platz, Belohnung. */
+export interface BockErgebnisZeile {
+  readonly sitz: number;
+  readonly punkte: number;
+  readonly siege: number;
+  readonly platz: number;
+  readonly trophaeen: number;
+  readonly muenzen: number;
+}
+
+/** Platzierung eines Bock-Sitzes an einer Station. */
+export interface BockStationPlatz {
+  readonly sitz: number;
+  readonly platz: number;
+  readonly punkte: number;
+}
+
+export const bock = pgTable(
+  'bock',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Beitrittscode fuer „Mit Freunden"; Bocks aus der Suche haben keinen. */
+    code: text(),
+    gastgeberId: uuid().references(() => account.id, { onDelete: 'set null' }),
+    art: text().$type<'suche' | 'freunde'>().notNull(),
+    zustand: text().$type<'wartet' | 'laeuft' | 'fertig'>().notNull().default('wartet'),
+    sitze: jsonb().$type<BockSitz[]>().notNull(),
+    /**
+     * Die Stationen, wie der Gastgeber sie gewaehlt hat: je Station ein Spiel
+     * oder `null` fuer „Zufaellig". Gezogen wird erst beim Start, weil erst
+     * dann feststeht, wie viele mitspielen und auf welchen Geraeten.
+     */
+    plan: jsonb().$type<(GameId | null)[]>().notNull(),
+    /** Laufende bzw. zuletzt gespielte Station, 0 = noch keine. */
+    station: integer().notNull().default(0),
+    /** Je Sitz die Summe der Stationspunkte (Gleichstand teilt, daher Bruch). */
+    punkte: jsonb().$type<number[]>().notNull().default([]),
+    ergebnis: jsonb().$type<BockErgebnisZeile[]>(),
+    /** Ende der Pause vor der naechsten Station (Zwischenstand). */
+    weiterAb: timestamp({ withTimezone: true }),
+    erstelltAm: createdAt(),
+    aktualisiertAm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bock_code_idx').on(t.code),
+    index('bock_zustand_idx').on(t.zustand, t.aktualisiertAm),
+  ],
+);
+
+export const bockStation = pgTable(
+  'bock_station',
+  {
+    bockId: uuid()
+      .notNull()
+      .references(() => bock.id, { onDelete: 'cascade' }),
+    nr: integer().notNull(),
+    gameId: gameId(),
+    tableId: uuid().references(() => gameTable.id, { onDelete: 'set null' }),
+    /** Je Bock-Sitz der Platz am Tisch (`table_seat.seat_index`). */
+    sitzplaetze: jsonb().$type<number[]>().notNull(),
+    /** Gesetzt, sobald die Station gewertet ist — und nur einmal. */
+    platzierung: jsonb().$type<BockStationPlatz[]>(),
+    erstelltAm: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.bockId, t.nr] }),
+    index('bock_station_tisch_idx').on(t.tableId),
+  ],
+);

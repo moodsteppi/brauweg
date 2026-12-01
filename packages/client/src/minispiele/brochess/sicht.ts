@@ -22,7 +22,13 @@ export type Ausgang =
   | 'wiederholung'
   | 'material'
   | 'zeit'
-  | 'aufgabe';
+  | 'aufgabe'
+  /** Drei-Schach: Der Sieger hat zum dritten Mal Schach gegeben. */
+  | 'dreiSchach'
+  /** Koenig des Huegels: Der Sieger hat seinen König auf d4, e4, d5 oder e5 gezogen. */
+  | 'huegel'
+  /** Nebelschach: Der Sieger hat den König des Gegners geschlagen. */
+  | 'koenigGeschlagen';
 
 /** Sicht des Moduls, siehe packages/game-brochess/src/sicht.ts. */
 export interface BroChessSicht {
@@ -52,6 +58,43 @@ export interface BroChessSicht {
   vorab: Record<string, string[]>;
   /** Modus 'secretDame', sonst null (normaler Modus). */
   secretDame: SecretDameSicht | null;
+  /** Modus 'dreiSchach', sonst null. */
+  dreiSchach: DreiSchachSicht | null;
+  /** Modus 'chess960', sonst null. */
+  chess960: Chess960Sicht | null;
+  /** Modus 'huegel', sonst null. */
+  huegel: HuegelSicht | null;
+  /** Modus 'nebel', sonst null. */
+  nebel: NebelSicht | null;
+}
+
+/**
+ * Nebelschach aus der Sicht, siehe `NebelSicht` im Modul. `brett` enthaelt nur,
+ * was der Betrachter sieht; `verborgen` nennt die Felder im Nebel (leer nach
+ * dem Ende der Partie). Die Zugliste zeigt „…" fuer Zuege im Nebel.
+ */
+export interface NebelSicht {
+  verborgen: string[];
+}
+
+/** Koenig des Huegels aus der Sicht, siehe `HuegelSicht` im Modul. Nichts davon ist verdeckt. */
+export interface HuegelSicht {
+  /** Die Huegelfelder (d4, e4, d5, e5) — vom Modul, damit der Bildschirm sie nicht abschreibt. */
+  felder: string[];
+}
+
+/** Chess960 aus der Sicht, siehe `Chess960Sicht` im Modul. Nichts davon ist verdeckt. */
+export interface Chess960Sicht {
+  /** Nummer der Grundstellung, 0 bis 959 (518 = klassisch). */
+  nummer: number;
+}
+
+/** Drei-Schach aus der Sicht, siehe `DreiSchachSicht` im Modul. Nichts davon ist verdeckt. */
+export interface DreiSchachSicht {
+  /** Wie oft die Farbe dem Gegner schon Schach gegeben hat. */
+  gegeben: { w: number; b: number };
+  /** Das wievielte Schach gewinnt — vom Modul, damit der Bildschirm die 3 nicht abschreibt. */
+  ziel: number;
 }
 
 /** Muss zu `SchachDurchVerdeckte` in packages/game-brochess/src/regeln.ts passen. */
@@ -89,6 +132,12 @@ export interface SecretDameSicht {
   /** Geheime Damen, die beide kennen (aufgedeckt oder verdeckt geschlagen). */
   bekannt: { w: GeheimeDameSicht | null; b: GeheimeDameSicht | null };
   ereignisse: GeheimEreignis[];
+  /**
+   * Die eigenen erlaubten Zuege, solange man am Zug ist (dieselben wie in
+   * `legalActions`). Der Bildschirm nimmt weiter `legalActions`; das Feld ist
+   * fuer den Bot da und steht hier, damit der Vertrag es kennt.
+   */
+  meineZuege: BroChessZug[];
 }
 
 /**

@@ -48,7 +48,16 @@ export type RoundAction =
   /** Bei der Dame: nach dem Ansehen NICHT tauschen. */
   | { readonly type: 'skipAction'; readonly seat: number };
 
+/** Öffentliche Wege auf dem Tisch. Werte verdeckter Karten und Spähziele bleiben privat. */
+export interface CardMove {
+  readonly nr: number;
+  readonly seat: number;
+  readonly from: 'stock' | 'discard' | 'drawn' | Slot;
+  readonly to: 'discard' | 'drawn' | Slot;
+}
+
 export interface RoundState {
+  readonly lastMove?: CardMove;
   readonly rs: RuleSet;
   readonly seats: readonly number[];
   readonly dealer: number;
@@ -107,14 +116,14 @@ export function slotKey(seat: number, index: number): string {
 }
 
 /**
- * Startwissen: die beiden aeusseren eigenen Karten, falls die Hausregel es
+ * Startwissen: die beiden ersten eigenen Karten, falls die Hausregel es
  * erlaubt. Fremde Karten kennt zu Beginn niemand.
  */
 function startWissen(seats: readonly number[], rs: RuleSet): Record<number, string[]> {
   const known: Record<number, string[]> = {};
   for (const seat of seats) {
     known[seat] = rs.peekTwoAtStart
-      ? [slotKey(seat, 0), slotKey(seat, HAND_SIZE - 1)]
+      ? [slotKey(seat, 0), slotKey(seat, 1)]
       : [];
   }
   return known;
@@ -226,7 +235,7 @@ export function zielErlaubt(
       return true;
     case 'lookAndSwap':
       // Erst eine fremde ansehen, dann gegen eine eigene tauschen.
-      return lookedAt ? slot.seat === state.turn : slot.seat !== state.turn;
+      return lookedAt ? slot.seat === state.turn && slot.index === lookedAt.index : slot.seat !== state.turn;
   }
 }
 
@@ -291,21 +300,25 @@ function fail(msg: string): never {
   throw new Error(msg);
 }
 
+function bewegt(state: RoundState, from: CardMove['from'], to: CardMove['to'], next: RoundState): RoundState {
+  return { ...next, lastMove: { nr: (state.lastMove?.nr ?? 0) + 1, seat: state.turn, from, to } };
+}
+
 export function apply(state: RoundState, action: RoundAction): RoundState {
   if (state.phase === 'finished') fail('Runde ist beendet');
   if (action.seat !== state.turn) fail(`Sitz ${action.seat} ist nicht an der Reihe`);
 
   switch (action.type) {
     case 'drawStock':
-      return drawStock(state);
+      return bewegt(state, 'stock', 'drawn', drawStock(state));
     case 'takeDiscard':
-      return takeDiscard(state, action.index);
+      return bewegt(state, 'discard', { seat: state.turn, index: action.index }, takeDiscard(state, action.index));
     case 'callCambio':
       return callCambio(state);
     case 'swap':
-      return swap(state, action.index);
+      return bewegt(state, 'drawn', { seat: state.turn, index: action.index }, swap(state, action.index));
     case 'discardDrawn':
-      return discardDrawn(state);
+      return bewegt(state, 'drawn', 'discard', discardDrawn(state));
     case 'resolveAction':
       return resolveAction(state, action.targets);
     case 'skipAction':
@@ -512,7 +525,7 @@ function tauschen(state: RoundState, a: Slot, b: Slot): RoundState {
     known[seat] = kannteA && kannteB ? [...behalten, keyA, keyB] : behalten;
   }
 
-  return { ...state, hands, known };
+  return bewegt(state, { seat: a.seat, index: a.index }, { seat: b.seat, index: b.index }, { ...state, hands, known });
 }
 
 /**

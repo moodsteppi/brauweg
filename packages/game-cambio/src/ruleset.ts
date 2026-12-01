@@ -42,7 +42,7 @@ export interface RuleSet {
   // --- Beginn ---
 
   /**
-   * Zwei eigene Karten zu Beginn ansehen (die beiden aeusseren).
+   * Zwei eigene Karten zu Beginn ansehen (die beiden ersten).
    *
    * Aus heisst: gar keine. Dann ist die erste Runde reines Raten - manche
    * Runden spielen so, weil es die Aktionskarten aufwertet.

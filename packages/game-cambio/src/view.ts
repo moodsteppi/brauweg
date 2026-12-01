@@ -1,9 +1,8 @@
 /**
  * Sichtbarkeitsfilter.
  *
- * Hier - und nur hier - entsteht, was ein Sitz sehen darf. Der Client bekommt
- * nie den vollen Zustand und blendet nichts selbst aus. Der Bot bekommt
- * dieselbe Sicht und kann deshalb bauartbedingt nicht schummeln.
+ * Die Engine liefert das Gedächtnis eines Sitzes. Der Tischadapter lässt für
+ * Menschen nur Karten im aktuellen Blickfenster durch.
  *
  * Bei Cambio ist das strenger als bei einem Stichspiel, denn WISSEN IST DAS
  * SPIEL. Drei Dinge sind nicht verhandelbar:
@@ -16,8 +15,10 @@
  *   3. Erst nach dem Abrechnen liegen alle Haende offen.
  */
 
-import type { Card } from './cards.js';
+import type { ActionKind, Card } from './cards.js';
 import {
+  effectOf,
+  type CardMove,
   type Phase,
   type RoundAction,
   type RoundState,
@@ -40,6 +41,8 @@ export interface SeenSlot {
 }
 
 export interface PlayerView {
+  readonly lastMove?: CardMove;
+  readonly inspection?: 'opening' | 'peek';
   /** Null bei Zuschauern. */
   readonly seat: number | null;
   readonly phase: Phase;
@@ -52,9 +55,16 @@ export interface PlayerView {
 
   readonly stockCount: number;
   readonly topDiscard: Card;
+  /**
+   * Der ganze Ablagestapel, unten zuerst — oeffentlich, jede Karte lag offen.
+   * Der Bot zaehlt damit mit, welche Karten noch unbekannt im Spiel sind.
+   * Seit dem 30.11.2026.
+   */
+  readonly ablage: readonly Card[];
 
   /** Gezogene Karte - nur fuer den, der sie gerade in der Hand haelt. */
   readonly drawn: Card | null;
+  readonly drawnEffect?: ActionKind | null;
   readonly pendingAction: string | null;
   readonly lookedAt: Slot | null;
 
@@ -91,6 +101,7 @@ function sichtbareHaende(
 export function viewFor(state: RoundState, seat: number): PlayerView {
   return {
     seat,
+    lastMove: state.lastMove,
     phase: state.phase,
     seats: state.seats,
     dealer: state.dealer,
@@ -100,9 +111,11 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
 
     stockCount: state.stock.length,
     topDiscard: topDiscard(state),
+    ablage: state.discard,
 
     // Die gezogene Karte sieht nur, wer sie gezogen hat.
     drawn: state.turn === seat ? state.drawn : null,
+    drawnEffect: state.turn === seat && state.drawn ? effectOf(state.drawn, state.rs) : null,
     pendingAction: state.turn === seat ? state.pendingAction : null,
     lookedAt: state.turn === seat ? state.lookedAt : null,
 
@@ -127,6 +140,7 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
 export function spectatorView(state: RoundState): PlayerView {
   return {
     seat: null,
+    lastMove: state.lastMove,
     phase: state.phase,
     seats: state.seats,
     dealer: state.dealer,
@@ -136,6 +150,7 @@ export function spectatorView(state: RoundState): PlayerView {
 
     stockCount: state.stock.length,
     topDiscard: topDiscard(state),
+    ablage: state.discard,
 
     drawn: null,
     pendingAction: null,

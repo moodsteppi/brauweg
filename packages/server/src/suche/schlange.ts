@@ -46,6 +46,14 @@ export interface Suchstand {
   readonly sucht: boolean;
   /** Wie viele gerade in derselben Schlange stehen, er selbst mitgezaehlt. */
   readonly suchende: number;
+  /**
+   * WER da steht, als Konten in der Reihenfolge ihres Eintreffens, er selbst
+   * mitgezaehlt (seit dem 27.11.2026, Tafelrunde neu: "die Suche zeigt, wer
+   * schon da ist"). Nur Kennungen: Name und Bild haengt die Route an
+   * (`mitWartenden` in http/app.ts), die Schlange kennt keine Datenbank.
+   * `suchende` bleibt daneben stehen, damit aeltere Clients weiterzaehlen.
+   */
+  readonly wartende: readonly string[];
   /** Millisekunden bis zum Ablauf des Fensters. Ohne laufende Suche 0. */
   readonly restMs: number;
   /**
@@ -61,6 +69,12 @@ export interface Runde {
   readonly accountIds: readonly string[];
   /** Regelsatz des Fensters, oder null fuer die Vorgabe des Moduls. */
   readonly config: unknown | null;
+  /**
+   * Sitzzahl des Fensters, oder null fuer die Groesse, die das Spiel ab Werk
+   * sucht (`vollAb` in `faellig`). Gesetzt nur, wo der Suchende ausdruecklich
+   * eine andere Tischgroesse gewaehlt hat — bisher Filler Extreme zu viert.
+   */
+  readonly sitze: number | null;
 }
 
 interface Fenster {
@@ -72,6 +86,11 @@ interface Fenster {
    * `schluessel`). Null: die Vorgabe des Moduls.
    */
   readonly config: unknown | null;
+  /**
+   * Gewaehlte Sitzzahl, oder null fuer die Groesse ab Werk. Teil des
+   * Schluessels (siehe `schluessel`): Ein Fenster hat genau eine.
+   */
+  readonly sitze: number | null;
   /** Zeitpunkt des ersten Suchenden dieser Runde. */
   beginn: number;
   /** Konto -> Zeitpunkt des letzten Lebenszeichens. */
@@ -91,14 +110,23 @@ function spielartVon(config: unknown): string {
 }
 
 /**
- * Ein Topf je Spiel UND Spielart (seit dem 06.09.2026).
+ * Ein Topf je Spiel UND Spielart (seit dem 06.09.2026) UND Sitzzahl (seit
+ * dem 23.11.2026).
  *
  * Wer Filler im Nebel sucht, soll nicht an einem Extreme-Tisch landen: Zwei
  * Suchende mit verschiedener Spielart stehen in zwei Fenstern und bekommen
  * zwei Tische. Spiele ohne Spielart haben genau einen Topf, wie vorher.
+ *
+ * Dasselbe fuer die Sitzzahl (Wunsch Niklas, 21.11.2026: "1v1 oder
+ * 1v1v1v1"): Wer Extreme zu zweit sucht, darf nicht an einen Vierertisch mit
+ * drei Fremden geraten, und wer zu viert sucht, nicht nach zwei Suchenden
+ * schon losgeschickt werden. `null` (die Groesse ab Werk) bekommt einen
+ * eigenen, LEEREN Teil — die Vermittlung schreibt eine ausdrueckliche
+ * Werksgroesse als null, damit alte Clients ohne Sitzzahl und neue mit
+ * derselben Zahl im selben Topf stehen.
  */
-function schluessel(gameId: GameId, config: unknown): string {
-  return `${gameId}#${spielartVon(config)}`;
+function schluessel(gameId: GameId, config: unknown, sitze: number | null): string {
+  return `${gameId}#${spielartVon(config)}#${sitze ?? ''}`;
 }
 
 /**
@@ -148,7 +176,7 @@ export class Suchschlange {
   private readonly stilleMs: number;
   private readonly jetzt: Jetzt;
 
-  /** Schluessel: `schluessel(gameId, config)`. */
+  /** Schluessel: `schluessel(gameId, config, sitze)`. */
   private readonly fenster = new Map<string, Fenster>();
   /**
    * Fertig vermittelt: Spiel+Konto -> Tisch, bis der Spieler es abgeholt hat.
@@ -179,7 +207,7 @@ export class Suchschlange {
    */
   private readonly imBau = new Map<
     string,
-    { accountId: string; suchende: number; seit: number }
+    { accountId: string; suchende: number; wartende: readonly string[]; seit: number }
   >();
   /**
    * Konten, die waehrend des Tischbaus abgesprungen sind (seit dem
@@ -214,7 +242,12 @@ export class Suchschlange {
    * In die Schlange eintreten. Wer schon drinsteht, gibt nur ein Lebenszeichen
    * — ein zweiter Knopfdruck darf das Fenster nicht neu aufziehen.
    */
-  betritt(gameId: GameId, accountId: string, config: unknown = null): void {
+  betritt(
+    gameId: GameId,
+    accountId: string,
+    config: unknown = null,
+    sitze: number | null = null,
+  ): void {
     const jetzt = this.jetzt();
     // Ein altes Ergebnis waere sonst die Antwort auf die NEUE Suche und
     // schickte den Spieler an den Tisch von vorhin. Nur fuer DIESES Spiel,
@@ -229,18 +262,54 @@ export class Suchschlange {
     // entstehenden Tisch gehoert geraeumt, sonst wartet er leer.
     this.absprungVermerken(gameId, accountId);
 
-    const ziel = schluessel(gameId, config);
-    // Wer mit einer ANDEREN Spielart schon in diesem Spiel steht, wechselt
-    // den Topf — sonst suchte er in zweien zugleich.
+    const ziel = schluessel(gameId, config, sitze);
+    // Wer mit einer ANDEREN Spielart oder Sitzzahl schon in diesem Spiel
+    // steht, wechselt den Topf — sonst suchte er in zweien zugleich.
     const bisher = this.fensterVon(gameId, accountId);
     if (bisher && bisher.schluessel !== ziel) this.verlaesst(gameId, accountId);
 
     let fenster = this.fenster.get(ziel);
     if (!fenster) {
-      fenster = { gameId, config, beginn: jetzt, suchende: new Map() };
+      fenster = { gameId, config, sitze, beginn: jetzt, suchende: new Map() };
       this.fenster.set(ziel, fenster);
     }
     fenster.suchende.set(accountId, jetzt);
+  }
+
+  /**
+   * Eine GRUPPE tritt gemeinsam ein (Startseite mit Gruppe, 29.11.2026):
+   * Alle Mitglieder landen im selben Fenster, damit sie am selben Tisch
+   * sitzen — freie Plaetze nehmen andere Suchende, der Rest Bots.
+   *
+   * Passt die Gruppe nicht mehr in das laufende Fenster (es fasst nur
+   * `vollAb` Menschen, und `faellig` gibt ein Fenster immer GANZ an einen
+   * Tisch), bekommt sie ein eigenes daneben. Getrennt wird sie nie: Die
+   * Vermittlung setzt die Konten in der Reihenfolge des Eintreffens an den
+   * Tisch, und die Gruppe steht dabei geschlossen vor jedem spaeteren
+   * Einzelnen.
+   */
+  betrittGruppe(
+    gameId: GameId,
+    accountIds: readonly string[],
+    config: unknown,
+    sitze: number | null,
+    vollAb: number,
+  ): void {
+    const jetzt = this.jetzt();
+    for (const accountId of accountIds) {
+      this.ergebnisse.delete(kontoSchluessel(gameId, accountId));
+      this.absprungVermerken(gameId, accountId);
+      if (this.fensterVon(gameId, accountId)) this.verlaesst(gameId, accountId);
+    }
+    let ziel = schluessel(gameId, config, sitze);
+    const offen = this.fenster.get(ziel);
+    if (offen && offen.suchende.size + accountIds.length > (sitze ?? vollAb)) ziel = `${ziel}#gruppe:${accountIds[0]}`;
+    let fenster = this.fenster.get(ziel);
+    if (!fenster) {
+      fenster = { gameId, config, sitze, beginn: jetzt, suchende: new Map() };
+      this.fenster.set(ziel, fenster);
+    }
+    for (const accountId of accountIds) fenster.suchende.set(accountId, jetzt);
   }
 
   /** Das Fenster, in dem dieses Konto fuer dieses Spiel steht — es gibt hoechstens eines. */
@@ -343,24 +412,77 @@ export class Suchschlange {
   stand(gameId: GameId, accountId: string): Suchstand {
     const ergebnis = this.ergebnisse.get(kontoSchluessel(gameId, accountId));
     if (ergebnis) {
-      return { sucht: false, suchende: 0, restMs: 0, tischId: ergebnis.tischId };
+      return { sucht: false, suchende: 0, wartende: [], restMs: 0, tischId: ergebnis.tischId };
     }
     // Der Tisch entsteht gerade: Aus Sicht des Suchenden laeuft die Suche
     // weiter, nur ohne Restzeit — der naechste Abruf nennt den Tisch.
     const bau = this.imBau.get(kontoSchluessel(gameId, accountId));
     if (bau) {
-      return { sucht: true, suchende: bau.suchende, restMs: 0, tischId: null };
+      return { sucht: true, suchende: bau.suchende, wartende: bau.wartende, restMs: 0, tischId: null };
     }
     const fenster = this.fensterVon(gameId, accountId)?.fenster;
     if (!fenster) {
-      return { sucht: false, suchende: 0, restMs: 0, tischId: null };
+      return { sucht: false, suchende: 0, wartende: [], restMs: 0, tischId: null };
     }
     return {
       sucht: true,
       suchende: fenster.suchende.size,
+      // Map behaelt die Einfuegereihenfolge: Wer zuerst kam, steht vorn.
+      wartende: [...fenster.suchende.keys()],
       restMs: Math.max(0, fenster.beginn + this.fensterMs - this.jetzt()),
       tischId: null,
     };
+  }
+
+  /**
+   * Wie viele je Spiel gerade suchen, ueber alle Toepfe (Spielart, Sitzzahl)
+   * — fuer Quick-Play (seit dem 28.11.2026): „wo warten gerade Leute".
+   *
+   * Gezaehlt wird nur, wer noch lebt: Die Stillen wirft erst `faellig`
+   * hinaus, und bis dahin stuenden sie hier als Wartende, zu denen Quick-Play
+   * jemanden schickt, der dann allein vor den Bots sitzt. Wer schon im Bau
+   * ist, wartet nicht mehr — sein Tisch steht gleich. `ohne` laesst ein Konto
+   * aus (den Fragenden selbst: Er soll nicht zu sich selbst geschickt werden).
+   */
+  wartendeJeSpiel(ohne?: string): Map<GameId, number> {
+    const jetzt = this.jetzt();
+    const zahl = new Map<GameId, number>();
+    for (const fenster of this.fenster.values()) {
+      let lebende = 0;
+      for (const [accountId, gesehen] of fenster.suchende) {
+        if (accountId !== ohne && jetzt - gesehen <= this.stilleMs) lebende += 1;
+      }
+      if (lebende > 0) zahl.set(fenster.gameId, (zahl.get(fenster.gameId) ?? 0) + lebende);
+    }
+    return zahl;
+  }
+
+  /**
+   * Der Topf dieses Spiels, in dem die meisten Lebenden warten — Regelsatz und
+   * Sitzzahl, mit denen Quick-Play dort einreiht. Ohne ihn stuende ein
+   * Quick-Play-Spieler mit der Vorgabe des Moduls in einem eigenen Topf neben
+   * den Wartenden (Filler: Nebel neben Extreme), und gefunden haetten sie
+   * sich nie. Bei Gleichstand der aeltere Topf: Er geht zuerst los.
+   */
+  vollsterTopf(gameId: GameId, ohne?: string): { config: unknown | null; sitze: number | null } | null {
+    const jetzt = this.jetzt();
+    let bester: { fenster: Fenster; lebende: number } | null = null;
+    for (const fenster of this.fenster.values()) {
+      if (fenster.gameId !== gameId) continue;
+      let lebende = 0;
+      for (const [accountId, gesehen] of fenster.suchende) {
+        if (accountId !== ohne && jetzt - gesehen <= this.stilleMs) lebende += 1;
+      }
+      if (lebende === 0) continue;
+      if (
+        !bester ||
+        lebende > bester.lebende ||
+        (lebende === bester.lebende && fenster.beginn < bester.fenster.beginn)
+      ) {
+        bester = { fenster, lebende };
+      }
+    }
+    return bester ? { config: bester.fenster.config, sitze: bester.fenster.sitze } : null;
   }
 
   /**
@@ -369,7 +491,9 @@ export class Suchschlange {
    *
    * `vollAb` ist die Sitzzahl des Spiels: Sind so viele Menschen beisammen,
    * hat das Warten keinen Zweck mehr und die Runde geht sofort los, ohne die
-   * restlichen Sekunden abzusitzen.
+   * restlichen Sekunden abzusitzen. Hat das Fenster eine eigene Sitzzahl
+   * (Filler zu viert), gilt diese — sonst ginge ein Vierer-Fenster schon mit
+   * zwei Menschen los.
    *
    * Der Aufruf ist synchron und laeuft damit in einem Stueck durch. Das ist
    * kein Zufall: Zwei gleichzeitige Abrufe zweier Spieler duerfen nicht beide
@@ -393,17 +517,18 @@ export class Suchschlange {
       }
 
       const abgelaufen = jetzt - fenster.beginn >= this.fensterMs;
-      const voll = fenster.suchende.size >= vollAb(gameId);
+      const voll = fenster.suchende.size >= (fenster.sitze ?? vollAb(gameId));
       if (!abgelaufen && !voll) continue;
 
       const accountIds = [...fenster.suchende.keys()];
-      runden.push({ gameId, accountIds, config: fenster.config });
+      runden.push({ gameId, accountIds, config: fenster.config, sitze: fenster.sitze });
       this.fenster.delete(schluessel);
       // Ab jetzt bis `vermittelt`/`bauBeendet` gilt fuer sie: sucht noch.
       for (const accountId of accountIds) {
         this.imBau.set(kontoSchluessel(gameId, accountId), {
           accountId,
           suchende: accountIds.length,
+          wartende: accountIds,
           seit: jetzt,
         });
       }

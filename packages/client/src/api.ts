@@ -14,12 +14,12 @@ import type { Bemalung } from './bemalung';
 import type { Sprache } from './i18n/sprachen';
 import type { BotLevel } from './protocol';
 import type { Lektion, LernpfadAnsicht, LernserieKurz, Spieltag } from './lernen/sicht';
-import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, ClanwortAnsicht } from './browort/sicht';
+import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, QuadorleAnsicht, ClanwortAnsicht } from './browort/sicht';
 import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { herkunft } from './herkunft';
-import { setzeUmfang } from './umfang';
+import { setzeKalenderFrei, setzeUmfang } from './umfang';
 
 export class ApiError extends Error {
   constructor(
@@ -75,6 +75,38 @@ const bauAnfrage = async <T>(path: string, body?: unknown): Promise<T> => {
 const patch = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
 
+const put = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
+
+/**
+ * Die Online-Arenen ausserhalb der Tischschicht, die Quick-Play ansteuern kann
+ * (seit dem 28.11.2026). Kennungen wie die Pfade der Arenen.
+ */
+export const SCHNELLSPIEL_ARENEN = ['tanks-online', 'ice-clash'] as const;
+export type SchnellspielArena = (typeof SCHNELLSPIEL_ARENEN)[number];
+
+/** Ein Spiel, das Quick-Play auf dieser Plattform nehmen kann. */
+export interface SchnellspielKandidat {
+  /** Spielkennung (`GameSummary.id`) oder Arena (`SchnellspielArena`). */
+  id: string;
+  art: 'tisch' | 'arena';
+  /** Wie viele Menschen gerade in Suche oder offenem Tisch darauf warten. */
+  wartende: number;
+}
+
+/**
+ * Was Quick-Play entschieden hat (`POST /api/schnellspiel`):
+ * - `tisch`: an einen wartenden Tisch gesetzt — direkt dorthin.
+ * - `suche`: in die Mitspielersuche dieses Spiels eingereiht — weiter wie bei
+ *   jeder Suche mit `sucheStand`/`sucheAbbrechen`, bis `stand.tischId` steht.
+ * - `arena`: die Arena oeffnen und dort online suchen (der Server kennt deren
+ *   Raeume nur zum Zaehlen, beitreten tut die Arena selbst).
+ */
+export type Schnellspielstand =
+  | { art: 'tisch'; gameId: string; tableId: string }
+  | { art: 'suche'; gameId: string; stand: Suchstand }
+  | { art: 'arena'; arena: SchnellspielArena };
+
 export interface GameSummary {
   id: string;
   nameKey: string;
@@ -99,6 +131,17 @@ export interface Suchstand {
   restMs: number;
   /** Gesetzt heisst: Die Suche ist vorbei, dorthin geht es ohne Rueckfrage. */
   tischId: string | null;
+  /**
+   * Wer schon in derselben Schlange wartet, in der Reihenfolge des Eintreffens
+   * und man selbst mitgezaehlt (seit dem 27.11.2026, `mitWartenden` in
+   * server/src/http/app.ts). TafelrundeNeu zeigt sie, wie sie einlaufen.
+   *
+   * `bildUrl` ist null, wenn jemand kein Profilbild hat — der Bildschirm
+   * zeichnet dann ein Zeichen statt eines `<img>` (CLAUDE.md). Wer die Antwort
+   * liest, rechnet trotzdem mit einem fehlenden Feld (`?? []`): Ein Server aus
+   * der Zeit davor schickt es nicht, und `suchende` zaehlt dann weiter allein.
+   */
+  wartende: { id: string; name: string; bildUrl: string | null }[];
 }
 
 export interface ActiveTable {
@@ -121,11 +164,27 @@ export interface ActiveTable {
 export const SLOTS = ['hut', 'brille', 'oberteil', 'schuhe', 'hand', 'aura'] as const;
 export type Slot = (typeof SLOTS)[number];
 
+/**
+ * Der Skin: der ganze 3D-Pinguin der Lobby und des Profils (Robin,
+ * 29.11.2026). Am Server ist er ein siebter Platz in `SLOTS`, hier steht er
+ * bewusst daneben — `SLOTS` ist die Liste des Kleiderschranks, und der malt
+ * Stuecke am 2D-Pinguin, keinen ganzen Pinguin. Kennungen `skin-<figur>`,
+ * siehe `spind/skin.ts`.
+ */
+export const SKIN_PLATZ = 'skin' as const;
+/** Jeder Platz, den der Server kennt: die des Kleiderschranks und der Skin. */
+export type Platz = Slot | typeof SKIN_PLATZ;
+
 /** Was der Pinguin traegt. Ein leerer Platz fehlt schlicht. */
-export type Getragen = Partial<Record<Slot, string>>;
+export type Getragen = Partial<Record<Platz, string>>;
 
 export interface Me {
   id: string;
+  /**
+   * Broweg-Admin, der sich am Tisch verdeckt vom Bot vertreten lassen darf
+   * (Server: admin.ts). Fehlt bei aelteren Servern.
+   */
+  adminVertretung?: boolean;
   /**
    * Gastkonto: keine Mail, kein Passwort. Nach dem Abmelden kommt niemand
    * mehr heran, und Runden mit einem Gast am Tisch zaehlen nicht fuer die
@@ -216,6 +275,20 @@ export interface Me {
   clubs: { id: string; name: string }[];
   activeTable: ActiveTable | null;
   /**
+   * Vorlieben des Kontos (seit dem 28.11.2026, Startseiten-Umbau): Favoriten
+   * fuer „Deine Spiele" im Spiele-Tab und die Spielauswahl von Quick-Play
+   * (null = alle Kandidaten). Am Konto und nicht im Geraet, damit App und Web
+   * dasselbe zeigen (Robin). Optional wie `bereit.weg`: Ein App-Client kann
+   * an einen Server geraten, der das Feld noch nicht kennt.
+   */
+  vorlieben?: { favoriten: string[]; schnellspiel: string[] | null };
+  /**
+   * Zuletzt gespielte Spiele, neueste zuerst, hoechstens acht — Tischspiele,
+   * Solo-Spiele und Arenen (Kennungen wie in `GameSummary.id` bzw.
+   * `SCHNELLSPIEL_ARENEN`). Optional wie `vorlieben`.
+   */
+  zuletzt?: { spiel: string; am: string }[];
+  /**
    * Was dieses Konto darf. Kommt fertig vom Server — der Client rechnet
    * nichts aus Ablaufdaten aus, sonst gäbe es zwei Wahrheiten.
    */
@@ -234,6 +307,8 @@ export interface Me {
    * nicht, und dann ist ebenfalls alles an.
    */
   umfang?: string[] | null;
+  /** Dezember-Kalender, nur App: was hinter offenen Tuerchen steht (`null` = kein Kalender). */
+  kalenderFrei?: string[] | null;
 }
 
 export interface RankingEntry {
@@ -391,7 +466,7 @@ export interface Preis {
 
 export interface RegalStueck {
   id: string;
-  slot: Slot;
+  slot: Platz;
   nameKey: string;
   seltenheit: Seltenheit;
   /** 0 in beiden heißt: gehört allen. */
@@ -433,7 +508,7 @@ export interface Kauftruhe {
  * `wert` ist die Kennung ohne Praefix — so heisst sie in den Themen-
  * Einstellungen. `id` traegt das Praefix und ist die Kennung fuer den Kauf.
  */
-export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket';
+export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'lobbyemote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket';
 
 export interface RegalWare {
   id: string;
@@ -475,7 +550,7 @@ export interface Shop {
   truhen: Kauftruhe[];
   /** Münzen je Edelstein. Kommt vom Server, damit niemand falsch rechnet. */
   kurs: number;
-  regale: { slot: Slot; stuecke: RegalStueck[] }[];
+  regale: { slot: Platz; stuecke: RegalStueck[] }[];
 }
 
 /** Was ein Paketkauf gebracht hat. */
@@ -728,14 +803,37 @@ export type AnbieterAnmeldung =
   /** `namensvorschlag` fehlt bei Servern vor dem 27.10.2026. */
   | { geburtstagNoetig: true; schein: string; namensvorschlag?: string };
 
+/** Ein Tuerchen des Dezember-Kalenders, wie der Server es schickt (server/src/kalender.ts). */
+export interface KalenderTuer {
+  tag: number;
+  /** `offen` schon da, `heute` heute neu, `morgen` als naechstes, `zu` spaeter. */
+  zustand: 'offen' | 'heute' | 'morgen' | 'zu';
+  /** Nur bei offenen Tuerchen und dem naechsten — und nur, wenn der Server das Spiel kennt. */
+  spiel?: string;
+  /** Belohnung fuer den ersten Sieg (server/src/kalender-belohnung.ts) — nur offene Tuerchen, angemeldet. */
+  belohnung?: { stueck: string; zustand: 'offen' | 'gewonnen' | 'abgeholt' };
+}
+
+export interface KalenderSicht {
+  aktiv: boolean;
+  /** 0 vor dem Dezember, 1–31 im Dezember, 32 danach. */
+  tag: number;
+  jahr: number;
+  tueren: KalenderTuer[];
+}
+
 export const api = {
+  tanksStart: (partie: string, modus: import('@brauweg/broremote-kern').TanksModus) => bauAnfrage<{konto:string;partie:string}>('/brotanks/start',{partie,modus}),
+  tanksErgebnis: (partie:string, ergebnis:import('@brauweg/broremote-kern').TanksErgebnis) => bauAnfrage<{muenzen:number;wiederholt:boolean}>('/brotanks/ergebnis',{partie,ergebnis}),
+  tanksVerlauf: () => bauAnfrage<import('@brauweg/broremote-kern').TanksVerlauf>('/brotanks'),
   bauStart: (partie: string, modus: import('@brauweg/building-kern').BauModus) => bauAnfrage<{ konto: string; partie: string }>('/building/start', { partie, modus }),
   bauErgebnis: (partie: string, ergebnis: import('@brauweg/building-kern').BauErgebnis) => bauAnfrage<{ muenzen: number; abzeichen: string[]; wiederholt: boolean }>('/building/ergebnis', { partie, ergebnis }),
   bauVerlauf: () => bauAnfrage<{ konto: string; restMuenzen: number; runden: { partie: string; am: string; ergebnis: import('@brauweg/building-kern').BauErgebnis; muenzen: number }[] }>('/building'),
   /** Ein Aufruf ueber einen Werbelink `?q=` (herkunft.ts). */
   herkunftBesuch: (kennung: string) => post<{ ok: true }>('/herkunft/besuch', { kennung }),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
-  codeEinloesen: (code: string) => post<{ ok: true; muenzen: number; stand: number }>('/me/code', { code }),
+  codeEinloesen: (code: string) =>
+    post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),
 
   register: (body: {
     email: string;
@@ -893,6 +991,7 @@ export const api = {
   me: () =>
     request<Me>('/me').then((me) => {
       setzeUmfang(me.umfang);
+      setzeKalenderFrei(me.kalenderFrei);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */
@@ -1010,7 +1109,7 @@ export const api = {
    */
   buyChest: (truheId: string) => post<Kauffund>(`/shop/truhen/${truheId}/buy`),
   /** Ein Stück anziehen, oder mit `null` den Platz leer machen. */
-  wear: (slot: Slot, itemId: string | null) =>
+  wear: (slot: Platz, itemId: string | null) =>
     patch<{ ok: true; avatar: Getragen }>('/me/avatar', { slot, itemId }),
 
   /** Geburtstags-Pinguin einsammeln (nur am Geburtstag). */
@@ -1044,6 +1143,10 @@ export const api = {
     post<{ ok: true; versandt: boolean; mailVersand: 'resend' | 'log' }>('/me/loeschcode'),
 
   games: () => request<GameSummary[]>('/games'),
+  /** Der Dezember-Kalender (`UMFANG_KALENDER`, server/src/kalender.ts). Nur in der App `aktiv`. */
+  kalender: () => request<KalenderSicht>('/kalender'),
+  /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
+  kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
   defaults: (gameId: string) => request<GameDefaults>(`/games/${gameId}/defaults`),
   /**
@@ -1064,10 +1167,41 @@ export const api = {
    * — hoert der Client damit auf (Netz weg, Tab zu), faellt er von selbst aus
    * der Schlange.
    */
-  sucheStarten: (gameId: string, config?: unknown) =>
-    post<Suchstand>(`/suche/${gameId}`, config === undefined ? undefined : { config }),
+  sucheStarten: (gameId: string, config?: unknown, sitze?: number) =>
+    post<Suchstand>(
+      `/suche/${gameId}`,
+      // `sitze` nur, wenn ein Bildschirm die Tischgroesse waehlen laesst
+      // (Filler Extreme 1v1 oder 1v1v1v1); sonst sucht der Server die
+      // Groesse ab Werk, wie vorher.
+      config === undefined && sitze === undefined
+        ? undefined
+        : { config, ...(sitze === undefined ? {} : { sitze }) },
+    ),
   sucheStand: (gameId: string) => request<Suchstand>(`/suche/${gameId}`),
   sucheAbbrechen: (gameId: string) => post<{ ok: true }>(`/suche/${gameId}/abbrechen`),
+
+  /**
+   * Quick-Play (seit dem 28.11.2026): Der Server waehlt unter den erlaubten
+   * Spielen zuerst eine Suche, in der schon jemand wartet, dann einen offenen
+   * Tisch mit Menschen, sonst ein zufaelliges Spiel. `spiele` weggelassen =
+   * die gespeicherte Auswahl des Kontos (`vorlieben.schnellspiel`).
+   */
+  schnellspielStarten: (spiele?: string[]) =>
+    post<Schnellspielstand>('/schnellspiel', spiele === undefined ? undefined : { spiele }),
+  /** Was Quick-Play hier nehmen kann — fuer das Zahnrad-Blatt. */
+  schnellspielKandidaten: () => request<{ kandidaten: SchnellspielKandidat[] }>('/schnellspiel/kandidaten'),
+  /** Auswahl fuer Quick-Play speichern; null = alle Kandidaten. */
+  schnellspielAuswahl: (spiele: string[] | null) =>
+    put<{ schnellspiel: string[] | null }>('/me/schnellspiel', { spiele }),
+  /** Herz auf der Spielseite: Favorit an oder aus. Antwort ist die ganze Liste. */
+  favoritSetzen: (spiel: string, an: boolean) =>
+    post<{ favoriten: string[] }>('/me/favoriten', { spiel, an }),
+  /**
+   * „Zuletzt gespielt" fuer Spiele, die der Server nicht selbst sieht (Solo,
+   * Arenen) — der Bildschirm meldet sich beim Oeffnen. Tischspiele traegt der
+   * Server beim Hinsetzen selbst ein.
+   */
+  zuletztMelden: (spiel: string) => post<{ ok: true }>(`/zuletzt/${encodeURIComponent(spiel)}`),
 
   tables: (gameId: string) => request<TableRow[]>(`/tables?game=${gameId}`),
   createTable: (body: {
@@ -1096,6 +1230,13 @@ export const api = {
    * Bildschirm mit `anfrageStand` auf die Antwort.
    */
   joinTable: (id: string) => post<{ ok: true; angefragt?: boolean }>(`/tables/${id}/join`),
+  /**
+   * Einen Freund an den wartenden Tisch einladen (Server:
+   * tables/tischeinladung.ts). `benachrichtigt`: Die Mitteilung ging an sein
+   * Telefon; `nichtErreichbar`: keine App oder Mitteilungen aus.
+   */
+  tischEinladen: (id: string, accountId: string) =>
+    post<{ status: 'benachrichtigt' | 'nichtErreichbar' }>(`/tables/${id}/einladen`, { accountId }),
   /** Offene Beitrittsanfragen; nur der Gastgeber bekommt sie (sonst 403). */
   anfragen: (id: string) =>
     request<{ anfragen: { accountId: string; displayName: string }[] }>(`/tables/${id}/anfragen`),
@@ -1113,6 +1254,9 @@ export const api = {
   /** Uebungsrunde gegen drei Anfaenger-Bots; endet nach einer Runde. */
   lernUebung: () => post<{ tableId: string }>('/lernpfad/uebung'),
   /** Browort: heutige Runde, Serie, Zahlen (browort/sicht.ts). */
+  quadorle: () => request<QuadorleAnsicht>('/browort/quadorle'),
+  quadorleVersuch: (wort: string, tag: string, anzahl: number) =>
+    post<QuadorleAnsicht>('/browort/quadorle/versuch', { wort, tag, anzahl }),
   browort: () => request<BrowortAnsicht>('/browort'),
   /** Ein Versuch. Unbekannte Woerter kommen als `browortUnbekannt` zurueck und kosten nichts. */
   browortVersuch: (wort: string) =>
@@ -1415,7 +1559,15 @@ export const api = {
 // ---------------------------------------------------------------------------
 
 /** Kennungen wie im Server (push/kennungen.ts). Nie umbenennen. */
-export type PushAnlass = 'dran' | 'start' | 'einladung' | 'anfrage' | 'serie' | 'browort' | 'clanwort';
+export type PushAnlass =
+  | 'dran'
+  | 'start'
+  | 'einladung'
+  | 'anfrage'
+  | 'serie'
+  | 'browort'
+  | 'clanwort'
+  | 'tischeinladung';
 
 export interface PushEinstellungen {
   anlaesse: Record<PushAnlass, boolean>;
@@ -1437,4 +1589,108 @@ export const pushApi = {
       method: 'PUT',
       body: JSON.stringify(aenderung),
     }),
+};
+
+// ---------------------------------------------------------------------------
+// Spielarten (seit dem 28.11.2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Eine Spielart, wie sie das Modul liefert (`GameMeta.spielarten`). Die
+ * `config` ist ein fertiger Regelsatz samt `variante` — der Client schickt
+ * sie unveraendert an Suche und Tischbau und schreibt nichts davon ab.
+ * Name und Satz stehen im Woerterbuch (`spielart.<spiel>.<id>.name/.text`).
+ */
+export interface Spielart {
+  id: string;
+  config: Record<string, unknown>;
+  /** Rundenzahl der Suche in dieser Spielart, falls nicht die erste Vorschlagszahl. */
+  runden?: number;
+}
+
+/**
+ * Eigener Block statt eines Eintrags in `api`: Am Startseitenumbau arbeiten
+ * mehrere Zweige gleichzeitig in derselben Datei, und jeder neue Eintrag
+ * mitten in `api` waere eine Konfliktzeile mehr.
+ */
+export const spielartenApi = {
+  /** Die Spielarten eines Spiels; leer, wenn es keine hat. Die erste ist die Vorgabe. */
+  liste: (gameId: string) => request<{ spielarten: Spielart[] }>(`/games/${gameId}/spielarten`),
+};
+
+// ---------------------------------------------------------------------------
+// Die Gruppe der neuen Startseite (Server: src/gruppe/dienst.ts)
+// ---------------------------------------------------------------------------
+
+export type GruppenEmote = 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
+
+export interface GruppenSicht {
+  readonly id: string;
+  readonly code: string;
+  readonly fuehrt: string;
+  readonly ich: string;
+  readonly mitglieder: readonly {
+    id: string;
+    name: string;
+    bereit: boolean;
+    online: boolean;
+    emote: { art: GruppenEmote; nr: number } | null;
+    /** Der getragene Skin (`skin-<figur>`) oder null — `figurVonSkin` (spind/skin.ts) macht die Figur daraus. */
+    skin: string | null;
+    /**
+     * Getragenes Zubehör (Hut, Brille, Oberteil; „keine Brille“ fehlt) —
+     * `teileAus` (spind/skin.ts) macht daraus Kappe, Brille und Münze.
+     * Optional, damit ein älterer Server nicht als Fehler auffällt.
+     */
+    zubehoer?: readonly string[];
+  }[];
+  readonly modus: { spiel: string; art: string | null };
+  /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
+  readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
+  /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
+  readonly suche: { gameId: string; restMs: number; suchende: number } | null;
+}
+
+export interface GruppenAbruf {
+  readonly gruppe: GruppenSicht | null;
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: string }[];
+  /** `skin`: der getragene Skin (`skin-<figur>`) oder null — dieselben Pinguine wie auf der Bühne. */
+  readonly freunde: readonly GruppenFreund[];
+  /** Mitglieder des eigenen Clans, die keine Freunde sind — einladen darf man sie trotzdem. `null` ohne Clan. */
+  readonly clan: { readonly name: string; readonly mitglieder: readonly GruppenFreund[] } | null;
+}
+
+export interface GruppenFreund {
+  readonly id: string;
+  readonly name: string;
+  readonly online: boolean;
+  readonly inGruppe: boolean;
+  readonly gruppengroesse: number;
+  readonly mitMir: boolean;
+  readonly skin: string | null;
+  /** Wie bei den Gruppenmitgliedern. */
+  readonly zubehoer?: readonly string[];
+}
+
+/**
+ * Im Takt abgefragt — das Nachfragen ist zugleich das Lebenszeichen, aus dem
+ * „online“ entsteht (wie Suche und Bock-Lobby; der WebSocket kennt nur Tische).
+ */
+export const gruppeApi = {
+  abruf: () => request<GruppenAbruf>('/gruppe'),
+  einladen: (kontoId: string) => post<GruppenAbruf>(`/gruppe/einladen/${kontoId}`),
+  code: () => post<{ code: string }>('/gruppe/code'),
+  beitreten: (code: string) => post<GruppenAbruf>(`/gruppe/beitreten/${encodeURIComponent(code)}`),
+  annehmen: (einladungId: string) => post<GruppenAbruf>(`/gruppe/einladung/${einladungId}/annehmen`),
+  ablehnen: (einladungId: string) => post<{ ok: true }>(`/gruppe/einladung/${einladungId}/ablehnen`),
+  verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
+  bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
+  emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
+  modus: (spiel: string, art: string | null, config?: unknown) =>
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, ...(config !== undefined ? { config } : {}) }),
+  /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
+  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' = 'bots') =>
+    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen }),
+  /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
+  sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),
 };

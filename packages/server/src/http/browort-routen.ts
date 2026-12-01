@@ -22,6 +22,7 @@ import {
   clanwortRaten,
   clanwortWaehlen,
 } from '../browort/dienst.js';
+import { quadorleHeute, quadorleRaten } from '../browort/quadorle.js';
 import type { Db } from '../db/types.js';
 import type { PushAnlaesse } from '../push/anlaesse.js';
 
@@ -50,6 +51,16 @@ export function browortRouten(app: FastifyInstance, deps: BrowortRoutenDeps): vo
     const accountId = await deps.requireAccount(request);
     const { wort } = eingabe.parse(request.body ?? {});
     return reply.send(await browortRaten(deps.db, accountId, wort));
+  });
+
+  app.get('/api/browort/quadorle', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    return reply.send(await quadorleHeute(deps.db, await deps.requireAccount(request)));
+  });
+
+  app.post('/api/browort/quadorle/versuch', { config: { rateLimit: deps.limitSchreiben } }, async (request, reply) => {
+    const accountId = await deps.requireAccount(request);
+    const tipp = eingabe.extend({ tag: z.string().date(), anzahl: z.number().int().min(0).max(9) }).parse(request.body);
+    return reply.send(await quadorleRaten(deps.db, accountId, tipp));
   });
 
   app.get('/api/clanwort', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {

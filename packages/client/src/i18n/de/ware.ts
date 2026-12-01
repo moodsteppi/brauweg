@@ -44,9 +44,19 @@ export default {
 
   // --- Ausstattung. Die Kennungen kommen aus server/src/kosmetik.ts -------
   'kosmetik.hut-wollmuetze': 'Wollmütze',
+  'kosmetik.hut-bg-kappe': 'BG-Kappe',
+  'kosmetik.brille-bg-rund': 'Runde Brille',
+  'kosmetik.oberteil-bg-muenze': 'BG-Münze',
   'kosmetik.hut-strohhut': 'Strohhut',
   'kosmetik.hut-zylinder': 'Zylinder',
   'kosmetik.hut-bergsteiger': 'Bergsteigerhelm',
+  'kosmetik.skin-basis': 'Bro',
+  'kosmetik.skin-eisvogel': 'Eisvogel',
+  'kosmetik.skin-robin': 'Robin',
+  'kosmetik.skin-mia': 'Mia',
+  'kosmetik.skin-tom': 'Tom',
+  'kosmetik.skin-lea': 'Lea',
+  'kosmetik.skin-jonas': 'Jonas',
   'kosmetik.hut-krone': 'Krone',
   'kosmetik.hut-partyhut': 'Partyhut',
   'kosmetik.hut-doktorhut': 'Doko-Doktorhut',
@@ -154,4 +164,5 @@ export default {
   'deck.zauberwald': 'Zauberwald',
   'deck.zauberwald.hint':
     'Gemalt, vier Reiche: Kreuz im Wald, Pik am Berg, Herz im Feuer, Karo im Wasser. Jeder Zauberer und jeder Narr hat ein eigenes Bild.',
+  'lobbyemote.schneeball': 'Schneeball',
 } satisfies Woerterbuch;

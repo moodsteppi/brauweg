@@ -1,5 +1,10 @@
 # Bildbestellung: DreckBro
 
+> **Geliefert am 30.11.2026** (Nr. 1–11, gemalt mit codex, freigestellt von
+> Magenta): `public/kartentisch/dreckbro/`, eingebaut in `Bilder.tsx`. Das Iglu
+> ist ein offener Eisbogen und liegt **hinter** dem Pinguin, nicht darüber —
+> davor hätte er Kopf und Brust verdeckt. Details: `docs/ASSETS-KARTENTISCH.md`.
+
 DreckBro (Pinguine einsauen, 2 bis 5 Spieler, seit dem 04.11.2026) läuft
 bisher mit **gezeichneten Platzhaltern**: Pinguin, Kartenmotive und das
 Hub-Banner sind SVG im Client (`packages/client/src/minispiele/dreckbro/Bilder.tsx`,
@@ -13,7 +18,7 @@ einsauen", kein Nachbau eines Verlagsspiels. Die Bilder dürfen deshalb
 Stall, keinen Bauernhof, keinen Blitz, keine Kartenrahmen in dessen Stil.
 Unsere Welt ist Eis und Schlamm, unsere Figur der Pinguin.
 
-Zwölf Dateien.
+Fünfzehn Dateien.
 
 ---
 
@@ -90,6 +95,14 @@ ganz eingesaut und glücklich. **Die obere Hälfte ruhig halten** — dort
 liegen am Einstieg Titel und Zurück-Knopf.
 
 ---
+
+## 13 · Iglu-Tür
+
+Die geschlossene Holztür mit Metallbeschlägen im Eisbogen erscheint auf der Schutzkarte und beim geschützten Pinguin. Das Original liegt unter `kartentisch/dreckbro/karte-iglutuer.png` im lokalen Grafikarchiv. Die Spielgrafik hat einen transparenten Rand und enthält keinen Text.
+
+## 14 und 15 · Eisblitz und Blitzableiter
+
+Zwei freigestellte Kartenmotive in derselben gemalten Eiswelt. Beim Angriff schlägt ein goldener Blitz in ein Iglu mit Holztür ein. Der Schutz zeigt den montierten Kupferableiter mit blauem Isolator. Dieses Motiv markiert auch geschützte Iglus am Tisch. Beide WebPs sind 320 Pixel hoch. Die Originale liegen unter `kartentisch/dreckbro` im Grafikarchiv.
 
 ## Abnahme
 

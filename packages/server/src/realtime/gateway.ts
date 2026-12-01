@@ -7,7 +7,7 @@
  * Partiestand.
  */
 
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Server } from 'node:http';
 import type { IncomingMessage } from 'node:http';
@@ -18,7 +18,7 @@ import type { BotLevel } from '@brauweg/game-api';
 
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
-import { AppError, forbidden } from '../errors.js';
+import { AppError, conflict, forbidden } from '../errors.js';
 import { type SessionInfo, sessionFromToken } from '../auth/service.js';
 import { PartyRuntime } from '../runtime/party.js';
 import {
@@ -40,6 +40,9 @@ import {
   requireModule,
 } from '../games/registry.js';
 import { requireClubMember } from '../clubs/service.js';
+import type { AdminListe } from '../admin.js';
+import type { HausspielerTarnung } from '../hausrunden.js';
+import { APP_ORIGIN } from '../http/app.js';
 import {
   ENVELOPE_VERSION,
   type ClientMessage,
@@ -76,6 +79,19 @@ interface Connection {
   readonly accountId: string;
   /** Kam der Handshake aus der App? Siehe `GatewayOptions.appOrigins`. */
   readonly ausApp: boolean;
+  /**
+   * Kam der Handshake aus der iOS-App (Herkunft `brauweg://app`)? Nur fuer
+   * die Tarnung der Hausspieler, die dort einen eigenen Schalter hat.
+   */
+  readonly ausIos: boolean;
+  /**
+   * Broweg-Admin mit verdeckter Vertretung (admin.ts)? Beim Verbinden und bei
+   * jedem `join` nachgeschlagen (die Liste merkt es sich, das kostet nichts):
+   * Wer den Admin-Code einloest, waehrend die Verbindung offen ist, haette
+   * sonst bis zum naechsten Verbindungsaufbau keinen Knopf. Nur wahr, wo
+   * `ADMIN_VERTRETUNG` an ist.
+   */
+  admin: boolean;
   tableId: string | null;
   /** Beginn des laufenden Ratenfensters. */
   fensterStart: number;
@@ -277,6 +293,16 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('hintergrund'),
     tableId: z.string().uuid().optional(),
   }),
+  z.object({
+    v: z.literal(ENVELOPE_VERSION),
+    game: z.string().max(40).optional(),
+    /*
+     * Ein Broweg-Admin laesst sich verdeckt vom Bot vertreten (admin.ts):
+     * Knopf „Bot uebernimmt". Fuer alle anderen Konten ein Fehler.
+     */
+    type: z.literal('vertreten'),
+    tableId: z.string().uuid(),
+  }),
 ]);
 
 /** Liest das Sitzungs-Cookie aus dem Handshake. */
@@ -333,6 +359,19 @@ export interface GatewayOptions {
    * Gateway, welche Verbindung aus der App kommt — fuer `appInhalt`.
    */
   readonly appOrigins?: readonly string[];
+  readonly iosOrigin?: string;
+  /**
+   * Hausspieler (src/hausrunden.ts) am Tisch NICHT als Bot kennzeichnen.
+   * Vorgabe aus; eingeschaltet nur dort, wo `hausspielerTarnung` es sagt.
+   * Getrennt nach Webseite (mit Android) und iOS-App; `true` heisst beides.
+   */
+  readonly hausspielerTarnen?: boolean | HausspielerTarnung;
+  /**
+   * Broweg-Admins, die sich verdeckt vom Bot vertreten lassen duerfen
+   * (admin.ts). Nur uebergeben, wo `ADMIN_VERTRETUNG` an ist — fehlt es, ist
+   * niemand Admin, und `vertreten` wird abgewiesen.
+   */
+  readonly admins?: Pick<AdminListe, 'istAdmin'>;
   /**
    * Rueckweg fuer die App (`AppInhalt` in games/registry.ts): Stellt jemand
    * aus der App die Regeln eines wartenden Tisches um, wird der Regelsatz
@@ -357,6 +396,8 @@ export class Gateway {
   private readonly cookieName: string;
   private readonly lookupSession: (token: string | undefined) => Promise<SessionInfo | null>;
   private readonly appOrigins: readonly string[];
+  private readonly hausspielerTarnen: HausspielerTarnung;
+  private readonly admins: GatewayOptions['admins'];
   private readonly appInhalt: AppInhalt;
   private readonly push: GatewayOptions['push'];
 
@@ -369,7 +410,11 @@ export class Gateway {
     this.httpServer = server;
     this.cookieName = options.cookieName ?? 'brauweg_session';
     this.appOrigins = options.appOrigins ?? [];
+    const tarnung = options.hausspielerTarnen;
+    this.hausspielerTarnen =
+      typeof tarnung === 'object' ? tarnung : { web: tarnung === true, ios: tarnung === true };
     this.appInhalt = options.appInhalt ?? APP_INHALT_WIE_WEB;
+    this.admins = options.admins;
     this.push = options.push;
     this.lookupSession =
       options.lookupSession ?? ((token) => sessionFromToken(this.db, token));
@@ -440,7 +485,12 @@ export class Gateway {
       const token =
         cookieValue(request.headers.cookie, this.cookieName) ??
         protokollToken(request.headers['sec-websocket-protocol']);
-      this.accept(socket, token, herkunft !== undefined && this.appOrigins.includes(herkunft));
+      this.accept(
+        socket,
+        token,
+        herkunft !== undefined && this.appOrigins.includes(herkunft),
+        herkunft === APP_ORIGIN,
+      );
     });
     this.runtime.onUpdate((tableId, nurSicht) => {
       void this.broadcast(tableId, nurSicht);
@@ -483,7 +533,7 @@ export class Gateway {
    * Nachrichten aus der Luecke werden gepuffert und in Reihenfolge
    * nachgeholt, sobald die Sitzung steht.
    */
-  private accept(socket: WebSocket, sessionToken?: string, ausApp = false): void {
+  private accept(socket: WebSocket, sessionToken?: string, ausApp = false, ausIos = false): void {
     const queued: string[] = [];
     let connection: Connection | null = null;
     let rejected = false;
@@ -564,6 +614,8 @@ export class Gateway {
         moduleVersion: 1,
         kette: Promise.resolve(),
         ausApp,
+        ausIos,
+        admin: (await this.admins?.istAdmin(session.accountId)) ?? false,
         vordergrund: true,
       };
       this.connections.add(accepted);
@@ -575,6 +627,9 @@ export class Gateway {
   }
 
   private drop(connection: Connection): void {
+    // App weggewischt oder Verbindung tot: Fuer einen Admin uebernimmt sofort
+    // verdeckt der Bot (admin.ts), nicht erst nach der Zugzeit.
+    this.vertretenWennWeg(connection);
     if (connection.tableId) {
       const tableId = connection.tableId;
       const room = this.byTable.get(tableId);
@@ -678,6 +733,12 @@ export class Gateway {
           break;
         case 'hintergrund':
           connection.vordergrund = false;
+          this.vertretenWennWeg(connection);
+          break;
+        case 'vertreten':
+          connection.admin = (await this.admins?.istAdmin(connection.accountId)) ?? false;
+          if (!connection.admin) throw forbidden('notAdmin');
+          if (!this.runtime.vertretungAn(message.tableId, connection.accountId)) throw conflict('partyNotRunning');
           break;
         default:
           send(connection.socket, errorMessage('unknownMessageType'));
@@ -700,7 +761,9 @@ export class Gateway {
     const { table, seats } = await tableWithSeats(this.db, message.tableId);
 
     // Mindestversion wird beim Beitritt erzwungen, nicht mitten in der Partie.
-    const expected = requireModule(table.gameId).protocolVersion;
+    const module = requireModule(table.gameId);
+    if (module.meta.nurIos && !connection.ausIos) throw forbidden('gameNotPlayable');
+    const expected = module.protocolVersion;
     if (!moduleVersionAccepted(message.moduleVersion, expected)) {
       send(connection.socket, errorMessage('clientTooOld'));
       connection.socket.close();
@@ -760,6 +823,9 @@ export class Gateway {
     room.add(connection);
 
     this.runtime.setPresence(message.tableId, connection.accountId, true);
+    connection.admin = (await this.admins?.istAdmin(connection.accountId)) ?? false;
+    // Ein Admin, der zurueckkommt, spielt wieder selbst (admin.ts).
+    if (connection.admin && sitzt) this.runtime.vertretungAus(message.tableId, connection.accountId);
     // Nur wer selbst sitzt, darf einen Tisch anlaufen lassen.
     if (sitzt) await this.ensureStarted(message.tableId);
     // Wer gerade beitritt, hat womoeglich selbst einen Platz besetzt (der
@@ -1086,7 +1152,27 @@ export class Gateway {
    * dieselben — sie erneut zu schicken kostet Bytes auf der Leitung und
    * beim Empfaenger ein Neuzeichnen fuer nichts.
    */
-  private readonly zuletztGesendet = new Map<string, { tisch: string; partie: string }>();
+  private readonly zuletztGesendet = new Map<string, Map<boolean, { tisch: string; partie: string }>>();
+
+  /**
+   * Ein Admin ist vom Tisch weg (App im Hintergrund oder Verbindung zu):
+   * Hat er dort keine andere Verbindung mehr, die hinsieht, spielt ab sofort
+   * verdeckt der Bot fuer ihn (admin.ts, runtime `vertretungAn`).
+   */
+  private vertretenWennWeg(connection: Connection): void {
+    if (!connection.admin || !connection.tableId) return;
+    const tableId = connection.tableId;
+    for (const andere of this.connections) {
+      if (andere === connection || andere.accountId !== connection.accountId) continue;
+      if (andere.tableId === tableId && andere.vordergrund) return;
+    }
+    this.runtime.vertretungAn(tableId, connection.accountId);
+  }
+
+  /** Sieht diese Verbindung Hausspieler wie Menschen? Siehe `hausspielerTarnen`. */
+  private tarntFuer(connection: Connection): boolean {
+    return connection.ausIos ? this.hausspielerTarnen.ios : this.hausspielerTarnen.web;
+  }
 
   private async ladeTischDaten(tableId: string): Promise<TischDaten | null> {
     const zwischen = this.tischDaten.get(tableId);
@@ -1116,6 +1202,7 @@ export class Gateway {
               displayName: s.account.displayName,
               hasAvatar: sql<boolean>`${s.account.avatar} is not null`,
               istGast: sql<boolean>`${s.account.gastSeit} is not null`,
+              hausspieler: s.account.hausspieler,
             })
             .from(s.account)
             .where(inArray(s.account.id, accountIds))
@@ -1123,6 +1210,18 @@ export class Gateway {
     const nameOf = new Map(names.map((row) => [row.id, row.displayName]));
     const avatarOf = new Map(names.map((row) => [row.id, row.hasAvatar]));
     const gastOf = new Map(names.map((row) => [row.id, row.istGast]));
+    const hausspieler = new Set(names.filter((row) => row.hausspieler).map((row) => row.id));
+    // Der getragene Skin, damit der Kartentisch jeden als seinen Pinguin
+    // zeigt. Eine eigene kleine Abfrage: account_avatar hat eine Zeile je
+    // belegtem Platz, und ohne Skin gibt es schlicht keine.
+    const skins =
+      accountIds.length > 0
+        ? await this.db
+            .select({ id: s.accountAvatar.accountId, itemId: s.accountAvatar.itemId })
+            .from(s.accountAvatar)
+            .where(and(inArray(s.accountAvatar.accountId, accountIds), eq(s.accountAvatar.slot, 'skin')))
+        : [];
+    const skinOf = new Map(skins.map((row) => [row.id, row.itemId]));
 
     const daten: TischDaten = {
       table,
@@ -1130,6 +1229,8 @@ export class Gateway {
       nameOf,
       avatarOf,
       gastOf,
+      skinOf,
+      hausspieler,
     };
     this.tischDaten.set(tableId, daten);
     return daten;
@@ -1153,48 +1254,82 @@ export class Gateway {
   ): Promise<void> {
     const daten = await this.ladeTischDaten(tableId);
     if (!daten) return;
-    const { table, seatRows, nameOf, avatarOf, gastOf } = daten;
-
+    const { table, seatRows, nameOf, avatarOf, gastOf, skinOf, hausspieler } = daten;
     const party = this.runtime.get(tableId);
 
     // Farbwuensche haengen am Konto, nicht am Sitzindex — sie ueberleben so
     // das Umnummerieren beim Sofortstart (siehe setSeatColor).
     const farbwuensche = sitzfarbWuensche(table.filters);
 
-    const seats = seatRows.map((row) => ({
-      seat: row.seatIndex,
-      displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : null,
-      accountId: row.accountId,
-      isBot: row.isBot || (party?.botControlled.has(row.seatIndex) ?? false),
-      // Ein Bot ist kein Gast, ein leerer Platz auch nicht — nur ein Konto
-      // ohne Mail (siehe SeatInfo.gast im Protokoll).
-      gast: row.accountId ? (gastOf.get(row.accountId) ?? false) : false,
-      // Nur eine kurze URL ueber die Leitung; die Bytes holt der Browser
-      // einmal und behaelt sie im Cache.
-      avatarUrl:
-        row.accountId && avatarOf.get(row.accountId)
-          ? `/api/avatars/${row.accountId}`
-          : null,
-      farbe: row.accountId ? (farbwuensche[row.accountId] ?? null) : null,
-    }));
+    /**
+     * Getarnt: Sitze von Hausspielern erscheinen wie Menschen
+     * (src/hausrunden.ts). Ob, entscheidet die Verbindung — die iOS-App hat
+     * einen eigenen Schalter (`tarntFuer`). Am selben Tisch koennen deshalb
+     * zwei Fassungen derselben Nachricht unterwegs sein; sie werden je
+     * Fassung gebaut und je Fassung gegen den letzten Rundruf verglichen.
+     */
+    const fassung = (tarnen: boolean) => {
+      const getarnt = (konto: string | null): boolean => tarnen && konto !== null && hausspieler.has(konto);
+      const getarnteSitze = new Set(seatRows.filter((row) => getarnt(row.accountId)).map((row) => row.seatIndex));
+      const seats = seatRows.map((row) => ({
+        seat: row.seatIndex,
+        displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : null,
+        accountId: row.accountId,
+        isBot: getarnt(row.accountId) ? false : row.isBot || (party?.botControlled.has(row.seatIndex) ?? false),
+        // Ein Bot ist kein Gast, ein leerer Platz auch nicht — nur ein Konto
+        // ohne Mail (siehe SeatInfo.gast im Protokoll).
+        gast: row.accountId ? (gastOf.get(row.accountId) ?? false) : false,
+        // Nur eine kurze URL ueber die Leitung; die Bytes holt der Browser
+        // einmal und behaelt sie im Cache.
+        avatarUrl:
+          row.accountId && avatarOf.get(row.accountId)
+            ? `/api/avatars/${row.accountId}`
+            : null,
+        farbe: row.accountId ? (farbwuensche[row.accountId] ?? null) : null,
+        skin: row.accountId ? (skinOf.get(row.accountId) ?? null) : null,
+      }));
 
-    // Der Tisch selbst geht immer raus: Wer wartet, soll sehen, wer schon da
-    // ist und wie viele noch fehlen.
-    const tableMessage: ServerMessage = {
-      v: ENVELOPE_VERSION,
-      game: table.gameId,
-      type: 'table',
-      tableId,
-      status: table.status,
-      seats,
-      missing: Math.max(0, table.seats - seatRows.filter((row) => row.accountId).length),
-      rounds: table.maxRounds,
-      visibility: table.visibility,
-      paused: table.pausedAt !== null || (party?.paused ?? false),
-      botLevel: tableBotLevel(table.filters),
-      regelstand: `${table.ruleSetId}:${table.ruleSetVersion}`,
-      uebung: istUebungstisch(table.filters),
+      // Der Tisch selbst geht immer raus: Wer wartet, soll sehen, wer schon da
+      // ist und wie viele noch fehlen.
+      const tableMessage: ServerMessage = {
+        v: ENVELOPE_VERSION,
+        game: table.gameId,
+        type: 'table',
+        tableId,
+        status: table.status,
+        seats,
+        missing: Math.max(0, table.seats - seatRows.filter((row) => row.accountId).length),
+        rounds: table.maxRounds,
+        visibility: table.visibility,
+        paused: table.pausedAt !== null || (party?.paused ?? false),
+        botLevel: tableBotLevel(table.filters),
+        regelstand: `${table.ruleSetId}:${table.ruleSetVersion}`,
+        uebung: istUebungstisch(table.filters),
+      };
+      const partyMessage: ServerMessage | null = party
+        ? {
+            v: ENVELOPE_VERSION,
+            game: party.gameId,
+            type: 'party',
+            tableId,
+            standings: this.runtime.standings(party),
+            seats,
+            trophies: party.awards,
+          }
+        : null;
+      return {
+        getarnteSitze,
+        tableMessage,
+        partyMessage,
+        tischText: JSON.stringify(tableMessage),
+        partieText: partyMessage ? JSON.stringify(partyMessage) : '',
+      };
     };
+    // Beide Fassungen, auch wenn gerade nur eine gebraucht wird: Der
+    // Vergleichsstand unten muss fuer jede stimmen, sonst bekaeme jemand, der
+    // spaeter mit der anderen Fassung dazukommt, gegen einen alten Stand
+    // verglichen eine Nachricht weggekuerzt.
+    const fassungen = new Map([true, false].map((tarnen) => [tarnen, fassung(tarnen)] as const));
 
     /**
      * Beim Rundruf nach einem Zug wird nur geschickt, was sich auch geaendert
@@ -1208,28 +1343,29 @@ export class Gateway {
      * ganzen Raum (`nurSicht`), nie fuer die Antwort auf ein `join`.
      */
     const alt = this.zuletztGesendet.get(tableId);
-    const tischText = JSON.stringify(tableMessage);
-    const tischGleich = nurSicht && alt?.tisch === tischText;
-    if (!tischGleich) for (const connection of targets) send(connection.socket, tableMessage);
-
-    // Laeuft noch keine Partie, ist der Wartebereich alles, was es zu sagen gibt.
-    if (!party) {
-      if (anRaum) this.zuletztGesendet.set(tableId, { tisch: tischText, partie: '' });
-      return;
+    const gleich = (tarnen: boolean) => {
+      const f = fassungen.get(tarnen)!;
+      const vorher = alt?.get(tarnen);
+      return {
+        tisch: nurSicht && vorher?.tisch === f.tischText,
+        partie: nurSicht && vorher?.partie === f.partieText,
+      };
+    };
+    const gleichNach = new Map([true, false].map((tarnen) => [tarnen, gleich(tarnen)] as const));
+    if (anRaum) {
+      this.zuletztGesendet.set(
+        tableId,
+        new Map([...fassungen].map(([tarnen, f]) => [tarnen, { tisch: f.tischText, partie: f.partieText }] as const)),
+      );
     }
 
-    const partyMessage: ServerMessage = {
-      v: ENVELOPE_VERSION,
-      game: party.gameId,
-      type: 'party',
-      tableId,
-      standings: this.runtime.standings(party),
-      seats,
-      trophies: party.awards,
-    };
-    const partieText = JSON.stringify(partyMessage);
-    const partieGleich = nurSicht && alt?.partie === partieText;
-    if (anRaum) this.zuletztGesendet.set(tableId, { tisch: tischText, partie: partieText });
+    for (const connection of targets) {
+      const tarnen = this.tarntFuer(connection);
+      if (!gleichNach.get(tarnen)!.tisch) send(connection.socket, fassungen.get(tarnen)!.tableMessage);
+    }
+
+    // Laeuft noch keine Partie, ist der Wartebereich alles, was es zu sagen gibt.
+    if (!party) return;
 
     /**
      * Stand des anwachsenden Sichtteils VOR dem Versand einlesen: Jede
@@ -1247,9 +1383,13 @@ export class Gateway {
      */
     const aktuelleVersion = requireModule(party.gameId).protocolVersion;
     for (const connection of targets) {
+      const tarnen = this.tarntFuer(connection);
+      const { getarnteSitze, partyMessage } = fassungen.get(tarnen)!;
       const zuwachsFaehig = connection.moduleVersion >= aktuelleVersion;
       const seit = zuwachsFaehig ? (connection.sichtStand ?? 0) : 0;
-      const state = this.runtime.viewFor(party, connection.accountId, seit);
+      const roh = this.runtime.viewFor(party, connection.accountId, seit);
+      const state =
+        getarnteSitze.size > 0 ? { ...roh, botSeats: roh.botSeats.filter((sitz) => !getarnteSitze.has(sitz)) } : roh;
       connection.sichtStand = stand;
       send(connection.socket, {
         v: ENVELOPE_VERSION,
@@ -1259,7 +1399,7 @@ export class Gateway {
         ruleSetVersion: table.ruleSetVersion,
         ...state,
       });
-      if (!partieGleich) send(connection.socket, partyMessage);
+      if (!gleichNach.get(tarnen)!.partie && partyMessage) send(connection.socket, partyMessage);
     }
   }
 }
@@ -1276,6 +1416,10 @@ interface TischDaten {
   readonly avatarOf: ReadonlyMap<string, boolean>;
   /** Konto → ist Gast. Aus derselben Abfrage wie Name und Avatar. */
   readonly gastOf: ReadonlyMap<string, boolean>;
+  /** Konto → getragener Skin (`skin-<figur>`). Fehlt, wer keinen gewaehlt hat. */
+  readonly skinOf: ReadonlyMap<string, string>;
+  /** Konten der Hausspieler am Tisch (src/hausrunden.ts). */
+  readonly hausspieler: ReadonlySet<string>;
 }
 
 function send(socket: WebSocket, message: ServerMessage): void {

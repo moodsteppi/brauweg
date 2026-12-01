@@ -77,6 +77,8 @@ export default {
   'anmeldung.code.titel': 'Code einlösen',
   'anmeldung.code.feld': 'Code',
   'anmeldung.code.gutgeschrieben': '{muenzen} Münzen gutgeschrieben.',
+  'anmeldung.code.freigeschaltet': '„{name}“ freigeschaltet.',
+  'anmeldung.code.admin': 'Admin freigeschaltet: Am Tisch kann jetzt verdeckt ein Bot für dich spielen.',
   'anmeldung.code.laeuft': 'Wird eingelöst…',
   'anmeldung.code.einloesen': 'Einlösen',
 

@@ -34,9 +34,19 @@ export default {
   'seltenheit.legendaer': 'Legendary',
 
   'kosmetik.hut-wollmuetze': 'Wool Beanie',
+  'kosmetik.hut-bg-kappe': 'BG Cap',
+  'kosmetik.brille-bg-rund': 'Round Glasses',
+  'kosmetik.oberteil-bg-muenze': 'BG Coin',
   'kosmetik.hut-strohhut': 'Straw Hat',
   'kosmetik.hut-zylinder': 'Top Hat',
   'kosmetik.hut-bergsteiger': 'Climbing Helmet',
+  'kosmetik.skin-basis': 'Bro',
+  'kosmetik.skin-eisvogel': 'Kingfisher',
+  'kosmetik.skin-robin': 'Robin',
+  'kosmetik.skin-mia': 'Mia',
+  'kosmetik.skin-tom': 'Tom',
+  'kosmetik.skin-lea': 'Lea',
+  'kosmetik.skin-jonas': 'Jonas',
   'kosmetik.hut-krone': 'Crown',
   'kosmetik.hut-partyhut': 'Party Hat',
   'kosmetik.hut-doktorhut': 'Doko Mortarboard',
@@ -143,4 +153,5 @@ export default {
   'deck.zauberwald': 'Enchanted Forest',
   'deck.zauberwald.hint':
     'Painted, four realms: clubs in the forest, spades on the mountain, hearts in fire, diamonds in water. Every Zauberer and every Narr has its own picture.',
+  'lobbyemote.schneeball': 'Snowball',
 } satisfies Woerterbuch;

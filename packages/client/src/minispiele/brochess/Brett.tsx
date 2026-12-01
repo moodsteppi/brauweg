@@ -144,6 +144,10 @@ export function Brett({
   const zieleVon = (von: string | null): Set<string> =>
     waehlt ? new Set() : amZug ? zielfelder(zuege, von) : new Set(von ? (sicht.vorab?.[von] ?? []) : []);
   const marken = markierungen(sicht);
+  // König des Hügels: Die Felder nennt das Modul, der Bildschirm hebt sie nur hervor.
+  const huegel = new Set(sicht.huegel?.felder ?? []);
+  // Nebelschach: Welche Felder verdeckt sind, sagt das Modul; auf ihnen steht nie eine Figur.
+  const nebel = new Set(sicht.nebel?.verborgen ?? []);
   const ziele = zieleVon(gewaehlt);
 
   /*
@@ -220,6 +224,14 @@ export function Brett({
   const schicke = (zug: BroChessZug, gezogen: boolean): void => {
     const vonIndex = feldIndexVon(zug.von);
     const figur = sicht.brett[vonIndex] ?? '';
+    // Chess960-Rochade („König auf den eigenen Turm"): Das Zielfeld ist nicht die
+    // Landung, also nichts vorwegnehmen — die Antwort des Servers zeigt sie und gleitet.
+    const zielFigur = sicht.brett[feldIndexVon(zug.nach)] ?? '';
+    if (zielFigur !== '' && farbeDer(zielFigur) === farbeDer(figur)) {
+      setGewaehlt(null);
+      onZug(zug);
+      return;
+    }
     const neu = zug.umwandlung ? (farbeDer(figur) === 'w' ? zug.umwandlung.toUpperCase() : zug.umwandlung) : figur;
     setUnterwegs({ von: zug.von, nach: zug.nach, figur: neu });
     abgelegtAuf.current = zug.nach;
@@ -378,14 +390,25 @@ export function Brett({
           vorab && (vorab.von === name || vorab.nach === name) ? stil.vorab : '',
           index === koenigImSchach ? stil.koenigImSchach : '',
           feldMarken.includes('koenigGeschlagen') ? stil.koenigFaellt : '',
-          ziele.has(name) ? (figur ? stil.zielSchlag : stil.ziel) : '',
+          huegel.has(name) ? stil.huegel : '',
+          nebel.has(name) ? stil.nebel : '',
+          ziele.has(name)
+            ? figur
+              ? farbeDer(figur) === sicht.meineFarbe
+                ? stil.zielRochade
+                : stil.zielSchlag
+              : stil.ziel
+            : '',
           ziele.has(name) && !amZug ? stil.zielVorab : '',
         ].filter(Boolean);
         const beschriftung = [
-          figur
+          nebel.has(name)
+            ? `${name}, ${t('brochess.nebel.feld')}`
+            : figur
             ? tf(`brochess.figurAufFeld.${farbeDer(figur)}.${figur.toLowerCase()}`, { feld: name })
             : name,
           ...feldMarken.map((m) => t(`brochess.marke.${m}`)),
+          ...(huegel.has(name) ? [t('brochess.huegel.feld')] : []),
         ].join(', ');
         const gleitet = gleiten?.nach === name;
         return (
@@ -498,7 +521,7 @@ function feldIndexVon(name: string): number {
 
 /** Remisgrund und Siegesgrund je Ausgang; unbekannte Ausgänge bleiben ohne Nachsatz. */
 const REMIS_AUSGAENGE = ['patt', 'fuenfzigZuege', 'wiederholung', 'material', 'zeit'];
-const GRUND_AUSGAENGE = ['matt', 'zeit', 'aufgabe'];
+const GRUND_AUSGAENGE = ['matt', 'zeit', 'aufgabe', 'dreiSchach', 'huegel', 'koenigGeschlagen'];
 const remisGrund = (ausgang: string): string =>
   REMIS_AUSGAENGE.includes(ausgang) ? t(`brochess.remis.${ausgang}`) : '';
 const siegGrund = (ausgang: string): string =>
@@ -541,5 +564,12 @@ export function statusText(
   if (aus) return { text: aus.grund ? tf('brochess.titelGrund', { titel: aus.titel, grund: aus.grund }) : aus.titel, art: 'ende' };
   const du = sicht.meineFarbe === sicht.amZug;
   const wer = du ? t('brochess.duAmZug') : tf('brochess.amZug', { name: nameVon(sicht.amZug) });
-  return sicht.schach ? { text: tf('brochess.schach', { zug: wer }), art: 'schach' } : { text: wer, art: 'normal' };
+  if (!sicht.schach) return { text: wer, art: 'normal' };
+  // Drei-Schach: Jedes Schach zaehlt — die Zeile sagt, das wievielte es war.
+  const drei = sicht.dreiSchach;
+  if (drei) {
+    const n = drei.gegeben[sicht.amZug === 'w' ? 'b' : 'w'];
+    return { text: tf('brochess.dreiSchach.schach', { n, ziel: drei.ziel, zug: wer }), art: 'schach' };
+  }
+  return { text: tf('brochess.schach', { zug: wer }), art: 'schach' };
 }

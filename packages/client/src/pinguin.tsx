@@ -769,8 +769,12 @@ export function aussehenVon(itemId: string | undefined): Aussehen | null {
 // Anzeige
 // ---------------------------------------------------------------------------
 
-/** Eine Ebene: nachgeliefertes Bild, wenn da, sonst die Zeichnung. */
-function Ebene({ itemId }: { itemId: string | undefined }): React.JSX.Element | null {
+/**
+ * Eine Ebene: nachgeliefertes Bild, wenn da, sonst die Zeichnung. Exportiert
+ * fuer die Anprobe im Spind (`spind/AnprobeFigur.tsx`), die Hut und Brille im
+ * Rahmen 240 × 256 auf den Kopf der 3D-Figur legt.
+ */
+export function Ebene({ itemId }: { itemId: string | undefined }): React.JSX.Element | null {
   const aussehen = aussehenVon(itemId);
   if (!aussehen) return null;
   if (aussehen.bild) {

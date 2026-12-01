@@ -186,6 +186,54 @@ sie bleibt auf der Webseite an.
   `UMFANG unbekannt: …` dazu.
 - Bewusst kein Schalter in der Oberfläche und keine Einstellung je Konto.
 
+### Dezember-Kalender: `UMFANG_KALENDER`
+
+Jeden Tag im Dezember ein neues Spiel **in der App** (Tom, 30.11.2026;
+`packages/server/src/kalender.ts`, Oberfläche
+`packages/client/src/startseite/Adventskalender.tsx`). Gehört zum Umfang:
+`UMFANG` bleibt die Obergrenze für alles ohne Türchen, der Kalender regelt
+die Spiele, die ein Türchen haben.
+
+```
+UMFANG_KALENDER=doppelkopf,browort,skat,brochess,kartenmanufaktur,cambio,dreckbro
+```
+
+(Tom, 30.11.2026: die ersten fünf Türchen für das Update zum 1.12.; am
+01.12. kamen Cambio und DreckBro als Türchen 6 und 7 dazu, Emile: fertig
+für iOS. Die weiteren kommen mit dem nächsten Update.)
+
+- **Reihenfolge = Tag.** Der erste Eintrag öffnet am 1.12., der zweite am
+  2.12. … um 0 Uhr Berliner Zeit. `5:kegeln` setzt einen Tag ausdrücklich,
+  Einträge danach zählen von dort weiter. Umstellen = Variable ändern, kein
+  Deploy des Codes.
+- **Streng (Tom, 01.12.2026):** In der App gibt es **nur**, was hinter
+  einem offenen Türchen steht. Alles andere ist ausgeblendet und gesperrt,
+  als Überraschung: Spiele der Registry, die Solo-Spiele (Browort,
+  Kartenmanufaktur, Flying Bro, Brosiedler, Bock …), Arenen und BroRemote,
+  „Kommt bald“ samt Abstimmung, die Tagesmarkt-Angebote und Inhaltspakete
+  eines Spiels. Shop, Clan, Profil und Lernpfad bleiben.
+- **Offenes Türchen:** Das Spiel ist in der App `spielbar`, auch wenn
+  `UMFANG` es nicht nennt und `FREIGABE` es dort auf „Bald“ stellt. `aus`
+  in `FREIGABE` (Werwolf) und `nurIos` bleiben.
+- Gesperrt wird im **Server** (`freigabeAuf`, preHandler der Routen,
+  Gruppenstart, `/api/tagesmarkt`, `/api/shop`). Der Client blendet nach
+  `kalenderFrei` aus `/api/me` aus (`imKalender` in `client/src/umfang.ts`).
+- **Beim ersten App-Start des Tages** erscheint, solange das heutige Türchen
+  zu ist, die Tür allein auf dem Schirm („Jetzt spielen“ / „Weiter zum
+  Hauptmenü“). Bilder und Film hat Robin geliefert:
+  `docs/ASSETS-ADVENTSKALENDER.md`.
+- **Webseite:** unverändert. Der Kalender gilt nur für Anfragen aus der App
+  (iOS und Android), und `/api/kalender` meldet ihn nur dort als `aktiv`.
+- **Unbekannte Kennungen** bleiben drin: Ein Spiel, das im Dezember erst
+  ausgeliefert wird, kann schon ein Türchen haben; bis dahin zeigt der
+  Kalender eine Überraschung.
+- **Nach dem 31.12.2026** sind alle Türchen offen, auch wenn die Variable
+  stehen bleibt (`KALENDER_JAHR` in `kalender.ts`).
+- **Ausprobieren:** `UMFANG_KALENDER_HEUTE=2026-12-05` stellt den Tag fest —
+  nur lokal bzw. für Bildschirmfotos, nie auf einer echten Ausgabe.
+- Die Startzeile im Log sagt, was gilt:
+  `Kalender (10 Tuerchen, nur App, heute Tag 3): 1:golf, 2:cambio, …`.
+
 ### Moderation
 
 - **Melden und Blockieren** gibt es jetzt (Apple 1.2): im fremden Profil (am
@@ -264,6 +312,14 @@ Anderer Server oder Push an: `API_BASE=…` bzw. `PUSH=YES` in `ios-lokal.env`.
    Gruppe zuordnen. **Keine Apple-Prüfung, keine Rechtstexte nötig.**
 3. In „What to Test": Bots füllen freie Plätze; Gast-Anmeldung geht ohne Mail.
 4. Builds verfallen nach 90 Tagen.
+5. **Was auf `staging` liegt, sieht ein TestFlight-Build nur, wenn er dafür
+   gebaut ist.** Die App bringt den Client im Paket mit (Stand des Commits,
+   auf dem gebaut wurde), und ein Release-Build spricht mit der Produktion
+   (`apps/ios/project.yml`), nicht mit `staging`. Wer eine Änderung von
+   `staging` in TestFlight prüfen will, baut von diesem Stand und setzt
+   `API_BASE=https://staging.brauweg-spielen.de` in `ios-lokal.env`. Sonst
+   fehlt sie dort, obwohl sie auf `staging` im Browser zu sehen ist — so
+   gesucht am 13.11.2026 bei Secret Dame (Projekt „BroChess Spezial-Modi").
 
 ### 3.4 Einreichung im Store
 

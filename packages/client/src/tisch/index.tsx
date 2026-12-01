@@ -17,9 +17,11 @@
  */
 
 import { memo, useEffect, useState } from 'react';
+import { STUFEN_SPIELE, stufenTextSchluessel } from '../bot-stufen';
 import { Ladekreis } from '../Ladekreis';
 import { GastHinweis } from './GastHinweis';
 import { AnfragenLeiste } from './Anfragen';
+import { EinladenBlatt } from './EinladenBlatt';
 import { Einladung } from '../minispiele/partykiste/Einladung';
 
 import { api } from '../api';
@@ -38,6 +40,8 @@ import type {
 import { regelBild } from '../regelbilder';
 import { useCountdown } from '../useTable';
 import { serverAdresse } from '../laufzeit';
+import { KtRaum, KtTreppchen, type KtSpiel } from '../kartentisch/Kartentisch';
+import type { Figur } from '../startseite/lobby';
 
 export const TURN_SECONDS = 60;
 
@@ -449,10 +453,12 @@ const STUFEN: readonly BotLevel[] = ['standard', 'experte', 'genie'];
  * wie Einstellungen und Regelblatt. Eine Stufe gilt für alle Bots des Tisches.
  */
 function BotStufenBlatt({
+  spiel,
   aktuell,
   onWahl,
   onClose,
 }: {
+  spiel: string;
   aktuell: BotLevel;
   onWahl: (level: BotLevel) => void;
   onClose: () => void;
@@ -473,7 +479,7 @@ function BotStufenBlatt({
             onClick={() => onWahl(stufe)}
           >
             <strong>{stufenName(stufe)}</strong>
-            <span className="muted">{t(`tisch.botStufe.${stufe}.text`)}</span>
+            <span className="muted">{t(stufenTextSchluessel(spiel, stufe))}</span>
           </button>
         ))}
       </div>
@@ -519,6 +525,9 @@ export function Wartebereich({
   // inline: Drei Stufen mit je einem Satz Erklaerung passen nicht neben die
   // Sitzreihe, ohne den Wartebereich zu ueberladen.
   const [stufenOffen, setStufenOffen] = useState(false);
+  // Freund einladen (EinladenBlatt.tsx) — nur solange ein Platz frei ist.
+  const [einladenOffen, setEinladenOffen] = useState(false);
+  const freierPlatz = table.seats.some((s) => !s.displayName && !s.isBot);
 
   useEffect(() => {
     setBotBusy((prev) => {
@@ -574,9 +583,10 @@ export function Wartebereich({
       </header>
 
       {/* Bot-Stärke ganz oben, damit sie sichtbar ist, bevor man Bots setzt.
-          Nur beim Doppelkopf: nur dort spielen die Stufen wirklich
-          unterschiedlich, die übrigen Module ignorieren die Einstellung. */}
-      {table.game === 'doppelkopf' && (
+          Nur bei den Kartenspielen aus STUFEN_SPIELE: nur dort spielen die
+          Stufen wirklich unterschiedlich, die übrigen Module ignorieren die
+          Einstellung. */}
+      {STUFEN_SPIELE.has(table.game) && (
         <button
           type="button"
           className="doko-botstufe-knopf"
@@ -651,6 +661,12 @@ export function Wartebereich({
           </div>
         ))}
       </div>
+      {freierPlatz && (
+        <button type="button" className="doko-botstufe-knopf doko-einladen-knopf" onClick={() => setEinladenOffen(true)}>
+          <strong>{t('tisch.einladen.knopf')}</strong>
+          <span className="doko-botstufe-pfeil" aria-hidden="true">›</span>
+        </button>
+      )}
       <p className="muted doko-wait-hint">
         {table.visibility === 'public'
           ? t('tisch.warten.hinweisOeffentlich')
@@ -660,8 +676,16 @@ export function Wartebereich({
 
       {error && <p className="doko-error">{t(error)}</p>}
       {zeigeRegeln && <RegelBlatt tableId={tableId} onClose={() => setZeigeRegeln(false)} />}
+      {einladenOffen && (
+        <EinladenBlatt
+          tableId={tableId}
+          sitzende={table.seats.map((s) => s.accountId).filter((id): id is string => !!id)}
+          onClose={() => setEinladenOffen(false)}
+        />
+      )}
       {stufenOffen && (
         <BotStufenBlatt
+          spiel={table.game}
           aktuell={table.botLevel}
           onWahl={(level) => {
             setBotLevel(level);
@@ -686,12 +710,18 @@ export function PartyEnd({
   nameOf,
   spielerName,
   onLeave,
+  kt,
 }: {
   view: ViewMessage<BaseGameView>;
   party: PartyMessage | null;
   nameOf: (seat: number) => string;
   spielerName: (text: string, accountId: string | null | undefined) => React.JSX.Element;
   onLeave: () => void;
+  /**
+   * Neuer Kartentisch: Das Ende spielt in der Stube des Spiels, und die drei
+   * Besten stehen als Pinguin auf dem Treppchen (kartentisch/Kartentisch.tsx).
+   */
+  kt?: { spiel: KtSpiel; figuren: ReadonlyMap<number, Figur> };
 }): React.JSX.Element {
   const standings = [...(party?.standings ?? [])].sort((a, b) => a.place - b.place);
 
@@ -706,8 +736,18 @@ export function PartyEnd({
     party?.seats.find((s) => s.seat === seat)?.accountId;
 
   return (
-    <div className="doko doko--end">
-      <img className="doko-bg" src="/hub/bg-abschluss.webp" alt="" draggable={false} />
+    <div className={`doko doko--end${kt ? ` kt kt--${kt.spiel}` : ''}`}>
+      {kt ? <KtRaum spiel={kt.spiel} /> : <img className="doko-bg" src="/hub/bg-abschluss.webp" alt="" draggable={false} />}
+      {kt && (
+        <KtTreppchen
+          plaetze={standings.slice(0, 3).map((s) => ({
+            seat: s.seat,
+            place: s.place,
+            figur: kt.figuren.get(s.seat) ?? 'basis',
+            name: nameOf(s.seat),
+          }))}
+        />
+      )}
       <div className="doko-end-card">
         <h1>{t('tisch.ende.titel')}</h1>
         <p className="muted">{tf('tisch.ende.runden', { runden: view.view.totalRounds })}</p>

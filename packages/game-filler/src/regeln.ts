@@ -431,14 +431,49 @@ export const DEFAULT_REGELN: FillerRegeln = {
 };
 
 /**
- * Nur zu zweit.
+ * Was die Plattform als Tischgroesse ANBIETET: zwei.
  *
- * Vier Ecken gaebe vier Sitze her, aber jeder weitere Sitz sperrt eine
- * weitere Farbe: Zu viert blieben von sechs Farben zwei uebrig, und mit zwei
- * Farben ist der Zug keine Entscheidung mehr. Wer das aufmacht, braucht
- * zuerst mehr Farben.
+ * `seatCounts` verspricht, dass die Vorgabe auf jeder genannten Zahl gilt
+ * (game-api, GameMeta), und die Vorgabe ist der Nebel — zu viert gibt es den
+ * nicht. Die Vier steht deshalb in `SITZE_NUR_MIT_REGELSATZ`, nicht hier. Am
+ * 23.11.2026 stand sie einen Commit lang hier: Die Plattform-Invariante
+ * ("vollstaendige Bot-Partien", spielt jede Zahl mit der Vorgabe durch) fiel
+ * sofort, und die Suche haette ohne Sonderweg jede Filler-Suche an einen
+ * Vierertisch gesetzt.
  */
 export const SEAT_COUNTS: readonly number[] = [2];
+
+/**
+ * Tischgroessen, die nur mit passendem Regelsatz gehen: vier, nur in Extreme
+ * (`SITZE_JE_SPIELART`). Der Tischbau nimmt sie an (`sitzeNurMitRegelsatz`),
+ * ob der Regelsatz sie traegt, entscheidet `validateConfig`. So entstehen die
+ * Vierertische des Bildschirms (Freunde- und Bot-Tisch); Suche und Lobby
+ * sehen davon nichts.
+ */
+export const SITZE_NUR_MIT_REGELSATZ: readonly number[] = [4];
+
+/**
+ * Erlaubte Sitzzahlen je Spielart (Wunsch Niklas, 21.11.2026).
+ *
+ * Nur Extreme zu viert, jeder gegen jeden: Jeder Sitz sperrt eine Farbe, und
+ * erst mit den sieben Farben von Extreme bleiben zu viert drei zur Wahl —
+ * mit sechs waeren es zwei, und dann ist der Zug keine Entscheidung mehr.
+ * Zu dritt NICHT: Drei Ecken von vieren sind nicht gleich, einer saesse
+ * zwischen zwei Gegnern und einer neben der leeren Ecke. Freie Plaetze
+ * eines Vierertisches fuellen Bots, nicht ein kleinerer Tisch.
+ */
+export const SITZE_JE_SPIELART = {
+  nebel: [2],
+  klar: [2],
+  build: [2],
+  extreme: [2, 4],
+} as const satisfies Record<FillerVariante, readonly number[]>;
+
+/** Die Sitzzahlen, die ein Regelsatz zulaesst; ohne Spielart gilt der Nebel. */
+export function erlaubteSitze(regeln: Pick<FillerRegeln, 'variante'>): readonly number[] {
+  const variante = istVariante(regeln.variante) ? regeln.variante : 'nebel';
+  return SITZE_JE_SPIELART[variante];
+}
 
 /** Eine Partie ist ein Brett. Es gibt nichts zu rotieren. */
 export function rotationSize(): number {

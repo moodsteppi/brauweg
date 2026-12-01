@@ -9,13 +9,16 @@ import { inApp } from './laufzeit';
 import { imUmfang } from './umfang';
 import { deckForGame, deckMitRuecken } from './decks';
 import { Auth } from './screens/Auth';
-import { GameSelect } from './screens/GameSelect';
+import { GameSelect, type Tab } from './screens/GameSelect';
+import { EinstiegKontext, type EinstiegUmfeld } from './screens/EinstiegEcke';
+import type { SammelBereich } from './screens/SammlungVorschau';
 import { Lobby } from './screens/Lobby';
 import { AnfrageWarten } from './tisch/Anfragen';
 import { horcheAufAntippen } from './mitteilung-antippen';
 import { Startbildschirm } from './screens/Startbildschirm';
-import { Ladevorhang } from './minispiele/tafelrunde/Ladevorhang';
 import { TISCH_PARAMETER } from './minispiele/tafelrunde/tischlink';
+import { golfNeu } from './minispiele/golf/neu/schalter';
+import { Ladebild } from './minispiele/tafelrunde/neu/Ladebild';
 import {
   fehlschlagMerken,
   vorgemerkterCode,
@@ -27,6 +30,7 @@ import type { PartyMinispiel } from './minispiele/partykiste/sicht';
 import { leseKontoLink, type KontoLinkZiel } from './kontolink';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
+import { kartentischWunschMerken } from './kartentisch/wunsch';
 
 const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.Runner })));
 /** Landeseiten der Mail-Links und die Mail-Diagnose (seit dem 23.09.2026). */
@@ -44,9 +48,26 @@ const KontoLink = lazy(() =>
  * importiert, hebt die Aufteilung fuer ihn auf — Vite meldet das beim Bau
  * ("dynamic import will not move module into another chunk").
  */
+/*
+ * Tafelrunde ist seit dem 28.11.2026 nur noch die neue Oberflaeche (Robin:
+ * „altes Tafelrunde jetzt komplett entfernen"). Der Schalter `?tafelrunde=`
+ * und das alte Tafelrunde sind weg; ein gespeicherter Wert des Schalters wird
+ * unten einmal geraeumt.
+ */
 const Tafelrunde = lazy(() =>
-  import('./screens/Tafelrunde').then((m) => ({ default: m.Tafelrunde })),
+  import('./screens/TafelrundeNeu').then((m) => ({ default: m.TafelrundeNeu })),
 );
+/*
+ * Den Speicherplatz des alten Schalters (`brauweg.tafelrunde`) raeumen — er
+ * wirkt nicht mehr, und ein Rest im Speicher waere nur Ballast. Ohne Speicher
+ * (privates Fenster) gibt es nichts zu raeumen.
+ */
+try {
+  if (typeof window !== 'undefined') window.localStorage.removeItem('brauweg.tafelrunde');
+} catch {
+  /* Gesperrter Speicher: nichts zu tun. */
+}
+const BroBluffTable = lazy(() => import('./screens/BroBluffTable').then(m => ({ default: m.BroBluffTable })));
 const DreckBroTable = lazy(() =>
   import('./screens/DreckBroTable').then((m) => ({ default: m.DreckBroTable })),
 );
@@ -66,16 +87,31 @@ const Eiland = lazy(() => import('./screens/Eiland').then((m) => ({ default: m.E
 const FeldherrTisch = lazy(() =>
   import('./screens/FeldherrTisch').then((m) => ({ default: m.FeldherrTisch })),
 );
+const Wuerfelglanz = lazy(() => import('./screens/Wuerfelglanz').then(m => ({ default: m.Wuerfelglanz })));
+const Kegeln = lazy(() => import('./screens/Kegeln').then(m => ({ default: m.Kegeln })));
 const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.Filler })));
 /* Golf zieht seinen kompletten Spielkern nach (Physik, Bots, 40 Bahnen) —
    nichts davon braucht jemand, der Doppelkopf spielt. */
-const Golf = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
+const GolfAlt = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
+/*
+ * „Golf neu" (3D-Bühne, drei neue Kurse) hinter dem Schalter `?golf=neu`
+ * (minispiele/golf/neu/schalter.ts, gebaut wie einst der von Tafelrunde).
+ * Golf geht nicht in den nächsten Release: Ohne Schalter bleibt das alte
+ * Golf der Standard, unverändert. Ein eigenes Stück — wer den Schalter nicht
+ * setzt, lädt weder den neuen Bildschirm noch `three`.
+ */
+const GolfNeu = lazy(() => import('./screens/GolfNeu').then((m) => ({ default: m.GolfNeu })));
+const Golf = golfNeu ? GolfNeu : GolfAlt;
 /* BroCooked zieht Küche, Zeichner und Hilfskoch nach — nichts davon braucht,
    wer Doppelkopf spielt. */
 const BroCooked = lazy(() =>
   import('./screens/BroCooked').then((m) => ({ default: m.BroCooked })),
 );
 const Mememory = lazy(() => import('./screens/Mememory').then((m) => ({ default: m.Mememory })));
+/* BroweG-Bock (src/bock/): der Bildschirm zwischen den Stationen und das
+   Band über dem Stationstisch. */
+const BockBildschirm = lazy(() => import('./bock/BockBildschirm').then((m) => ({ default: m.BockBildschirm })));
+const BockBand = lazy(() => import('./bock/BockBand').then((m) => ({ default: m.BockBand })));
 const Partykiste = lazy(() =>
   import('./screens/Partykiste').then((m) => ({ default: m.Partykiste })),
 );
@@ -92,12 +128,20 @@ const SkatTable = lazy(() =>
   import('./screens/SkatTable').then((m) => ({ default: m.SkatTable })),
 );
 const Table = lazy(() => import('./screens/Table').then((m) => ({ default: m.Table })));
+// `?kartentisch=alt|neu` gleich beim Start merken — die Tische laden erst
+// spaeter nach (kartentisch/wunsch.ts).
+kartentischWunschMerken();
 const WizardTable = lazy(() =>
   import('./screens/WizardTable').then((m) => ({ default: m.WizardTable })),
 );
 
 type Screen =
-  | { name: 'games' }
+  /**
+   * Das Hub. `tab`, `sammlung` und `lernen` sagen, womit es öffnet — gesetzt
+   * nur auf dem Rückweg aus einem Spieleinstieg (Reiter „Spiele") und aus
+   * dessen Übersicht (Sammlung, Lernpfad). Ohne Angabe öffnet der Start.
+   */
+  | { name: 'games'; tab?: Tab; sammlung?: { spiel: string; art: SammelBereich | null }; lernen?: boolean }
   /** Minispiel: laeuft im Browser, kein Tisch, kein Spielmodul. */
   | { name: 'feldherr' }
   /**
@@ -149,6 +193,12 @@ type Screen =
   /** Solo-Endless-Runner aus der Spielauswahl. */
   | { name: 'prosubway' }
   /**
+   * BroweG-Bock: Einstieg, Lobby, Zwischenstand, Siegerehrung. `vonTisch`
+   * ist der Stationstisch, von dem man kommt — dorthin springt der
+   * Bildschirm nicht von selbst zurueck (siehe `bekannterTisch`).
+   */
+  | { name: 'bock'; vonTisch?: string | null }
+  /**
    * `vorher` merkt sich den Absprungpunkt: Wer vom Spieltisch aus ein Profil
    * oeffnet, muss an den Tisch zurueck - nicht auf die Startseite. Die
    * WebSocket-Verbindung des Tisches wird dabei getrennt und beim Zurueck neu
@@ -156,8 +206,19 @@ type Screen =
    */
   | { name: 'profil'; accountId: string; vorher: Screen };
 
+/**
+ * Zurueck aus einem Spieleinstieg: in den Reiter „Spiele", aus dem man kam
+ * (Robin, 28.11.2026 abends). Bis dahin fuehrte der Weg ueber die
+ * Uebersichtsseite des Spiels — die steht jetzt hinter dem Eckknopf im
+ * Einstieg, und ein Zurueck auf den Start liesse einen das Spiel neu suchen.
+ * Wer eine Partie am Tisch verlaesst, landet weiter auf dem Start.
+ */
+const SPIELE_REITER: Screen = { name: 'games', tab: 'spiele' };
+/** Der Start (neue Startseite mit Gruppe) — dorthin, wer eine Partie am Tisch verlässt. */
+const START_REITER: Screen = { name: 'games', tab: 'spielen' };
+
 /** Spiele, deren `lobby` die gewoehnliche Kartenlobby ist (siehe useZuruecktaste unten). */
-const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro']);
+const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff']);
 
 /**
  * Der Lade-Zustand des Clients.
@@ -244,6 +305,42 @@ export function App(): React.JSX.Element {
    */
   const kontoId = me?.id ?? null;
 
+  /**
+   * Der BroweG-Bock, in dem dieses Konto steckt. Haelt App und nicht der
+   * Bock-Bildschirm, weil das Band (BockBand) ueber den Stationstischen
+   * liegt, also gerade dann, wenn der Bildschirm nicht zu sehen ist. Beim
+   * Anmelden einmal nachgefragt, damit ein Neuladen mitten im Bock nicht aus
+   * ihm herausfuehrt.
+   */
+  const [bockId, setBockId] = useState<string | null>(null);
+  /**
+   * Golf: Der TISCH bestimmt den Bildschirm, nicht nur der Schalter
+   * `?golf=neu` (minispiele/golf/neu/filter.ts, `bahnsatzDesTisches`). Wer
+   * ohne Schalter an einen Tisch von „Golf neu" eingeladen wird, bekommt den
+   * neuen Bildschirm, wer mit Schalter an einen alten kommt, den alten.
+   * `null` = der Schalter entscheidet.
+   *
+   * Nur für diesen Besuch in Golf und NICHT gemerkt: Golf neu ist noch nicht
+   * freigegeben — eine Einladung soll niemanden dauerhaft hineinziehen (beim
+   * nächsten Öffnen stünden sonst neue Kurse im Menü und Quick-Play suchte
+   * dort), und ein alter Tisch soll keinem Tester den Schalter löschen. Nach
+   * einem Neuladen wechselt der Bildschirm am selben Tisch einfach wieder.
+   */
+  const [golfAnsicht, setGolfAnsicht] = useState<'alt' | 'neu' | null>(null);
+  useEffect(() => {
+    if (!kontoId || !imUmfang('mehrkampf')) return;
+    let lebt = true;
+    void import('./bock/api')
+      .then(({ bockApi }) => bockApi.aktiv())
+      .then(({ bockId: aktiv }) => {
+        if (lebt) setBockId(aktiv);
+      })
+      .catch(() => undefined);
+    return () => {
+      lebt = false;
+    };
+  }, [kontoId]);
+
   /*
    * Sprache. Die Wurzel haelt sie als Zustand, damit ein Umschalten den
    * ganzen Baum neu zeichnet — ohne Neuladen und ohne neu einzuhaengen (ein
@@ -320,7 +417,19 @@ export function App(): React.JSX.Element {
    */
   useEffect(() => {
     if (!kontoId || !inApp) return;
-    return horcheAufAntippen(({ tableId, gameId }) => setScreen({ name: 'table', gameId, tableId }));
+    return horcheAufAntippen(({ tableId, gameId }) => {
+      /*
+       * Erst einen Platz nehmen, dann an den Tisch: Eine Tisch-Einladung
+       * (Server: tables/tischeinladung.ts) soll mit einem Tipp am Tisch
+       * enden, nicht als Zuschauer. Wer schon sitzt (alle anderen Anlaesse),
+       * bleibt unveraendert sitzen; laeuft die Partie schon oder ist der Tisch
+       * voll, geht es trotzdem hin — dann eben zum Zusehen.
+       */
+      void api
+        .joinTable(tableId)
+        .catch(() => undefined)
+        .finally(() => setScreen({ name: 'table', gameId, tableId }));
+    });
   }, [kontoId]);
 
   /**
@@ -355,14 +464,14 @@ export function App(): React.JSX.Element {
       return true;
     }
     if (screen.name === 'lobby' && MIT_KARTENLOBBY.has(screen.gameId)) {
-      setScreen({ name: 'games' });
+      setScreen(SPIELE_REITER);
       void reload();
       return true;
     }
     return false;
   });
 
-  // Logo und Ladebild mit Prozentzahl, bis Konto und Startbilder da sind.
+  // Logo-Aufbau und Ladeanzeige, bis Konto und Startbilder da sind.
   if (!startFertig) return <Startbildschirm geladen={!loading} onFertig={() => setStartFertig(true)} />;
   if (loading) return <AppLaedt />;
 
@@ -420,13 +529,47 @@ export function App(): React.JSX.Element {
    * Zurueck in die Spielauswahl, mit frischem `me`.
    *
    * Als benannte Funktion, weil sie bei Tafelrunde an ZWEI Stellen haengt: am
-   * Schirm und am Abbrechen-Knopf seines Ladevorhangs. Zwei Kopien derselben
+   * Schirm und am Abbrechen-Knopf seines Ladebilds. Zwei Kopien derselben
    * Zeile gingen beim naechsten Zusatz (etwa einem Klang) auseinander, und
    * zwar so, dass nur der Weg ueber den Vorhang ihn nicht bekaeme.
    */
   const zurueckZuDenSpielen = (): void => {
-    setScreen({ name: 'games' });
+    setScreen(zurueckZiel());
     void reload();
+  };
+
+  /**
+   * Wohin „Zurück" aus einem Spielbildschirm führt: vom TISCH (Gruppe,
+   * Weiterspielen, Einladung) auf den Start, aus dem Einstieg in den Reiter
+   * „Spiele". Bis zum 29.11.2026 gingen alle Spiele mit eigenem Bildschirm
+   * (Golf, BroCooked, Partykiste, …) auch vom Tisch in die Spieleliste —
+   * und nach einer Gruppenpartie stand man nicht mehr in der Gruppe, die
+   * auf dem Start lebt (Robin: „nicht mehr in einer Lobby").
+   */
+  const zurueckZiel = (): Screen => (screen.name === 'table' ? START_REITER : SPIELE_REITER);
+
+  /**
+   * Was die Ecke eines Spieleinstiegs braucht (EinstiegEcke.tsx): das Konto
+   * für Herz und Übersicht und die Wege zurück ins Hub, wenn man in der
+   * Übersicht auf die Sammlung oder „Doppelkopf lernen" tippt.
+   */
+  const einstiegUmfeld: EinstiegUmfeld = {
+    me,
+    onKontoNeu: () => void reload(),
+    onSammlung: (spiel, art) => setScreen({ name: 'games', sammlung: { spiel, art: art ?? null } }),
+    onLernen: imUmfang('lernpfad') ? () => setScreen({ name: 'games', lernen: true }) : undefined,
+  };
+
+  /* Golf in diesem Besuch: der Schalter, außer ein Tisch hat anders entschieden (`golfAnsicht`). */
+  const GolfBildschirm = golfAnsicht === 'neu' ? GolfNeu : golfAnsicht === 'alt' ? GolfAlt : Golf;
+  /**
+   * Ein Golf-Bildschirm meldet einen Tisch, der ins andere gehört. Der andere
+   * übernimmt ihn als `startTisch` — beigetreten ist man schon, und der
+   * abgelöste Bildschirm verlässt den Tisch beim Abbauen nicht.
+   */
+  const golfWechsel = (tischId: string): void => {
+    setGolfAnsicht(GolfBildschirm === GolfNeu ? 'alt' : 'neu');
+    setScreen({ name: 'golf', tisch: tischId });
   };
 
   /**
@@ -441,13 +584,25 @@ export function App(): React.JSX.Element {
       return <Profile accountId={screen.accountId} onBack={() => setScreen(screen.vorher)} />;
     }
 
+    if (screen.name === 'bock') {
+      return (
+        <BockBildschirm
+          bockId={bockId}
+          bekannterTisch={screen.vonTisch ?? null}
+          onBock={setBockId}
+          onTisch={(gameId, tableId) => setScreen({ name: 'table', gameId, tableId })}
+          onZurueck={zurueckZuDenSpielen}
+        />
+      );
+    }
+
     if (screen.name === 'prosubway') {
       return (
         <Suspense fallback={<AppLaedt text="Pro-Subway…" />}>
           <Runner
             hubMode
             onBack={() => {
-              setScreen({ name: 'games' });
+              setScreen(zurueckZiel());
               void reload();
             }}
           />
@@ -473,7 +628,7 @@ export function App(): React.JSX.Element {
     if (screen.name === 'lobby' && screen.gameId === 'feldherr') {
       return (
         <FeldherrTisch
-          onBack={() => setScreen({ name: 'games' })}
+          onBack={() => setScreen(zurueckZiel())}
           onEnter={(tableId) => setScreen({ name: 'table', gameId: 'feldherr', tableId })}
         />
       );
@@ -491,7 +646,7 @@ export function App(): React.JSX.Element {
           startTisch={screen.tisch ?? null}
           istAufsicht={me.entitlements.staff}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -506,7 +661,7 @@ export function App(): React.JSX.Element {
           startTisch={screen.name === 'table' ? screen.tableId : null}
           istAufsicht={me.entitlements.staff}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -523,7 +678,7 @@ export function App(): React.JSX.Element {
         <EasyPoker
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -537,7 +692,7 @@ export function App(): React.JSX.Element {
         <EasyPoker
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -554,7 +709,7 @@ export function App(): React.JSX.Element {
         <Filler
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -568,7 +723,7 @@ export function App(): React.JSX.Element {
         <Filler
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -585,7 +740,7 @@ export function App(): React.JSX.Element {
         <Eiland
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -599,7 +754,7 @@ export function App(): React.JSX.Element {
         <Eiland
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -613,10 +768,12 @@ export function App(): React.JSX.Element {
      */
     if (screen.name === 'golf') {
       return (
-        <Golf
+        <GolfBildschirm
           startTisch={screen.tisch ?? null}
+          onAnderesGolf={golfWechsel}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setGolfAnsicht(null);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -632,7 +789,7 @@ export function App(): React.JSX.Element {
         <BroCooked
           startTisch={screen.tisch ?? null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -643,7 +800,7 @@ export function App(): React.JSX.Element {
         <BroCooked
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -651,10 +808,12 @@ export function App(): React.JSX.Element {
     }
     if ((screen.name === 'table' || screen.name === 'lobby') && screen.gameId === 'golf') {
       return (
-        <Golf
+        <GolfBildschirm
           startTisch={screen.name === 'table' ? screen.tableId : null}
+          onAnderesGolf={golfWechsel}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setGolfAnsicht(null);
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -672,7 +831,7 @@ export function App(): React.JSX.Element {
           startTisch={screen.tisch ?? null}
           einzel={screen.einzel ?? null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -683,7 +842,7 @@ export function App(): React.JSX.Element {
         <Partykiste
           startTisch={screen.name === 'table' ? screen.tableId : null}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
         />
@@ -696,16 +855,14 @@ export function App(): React.JSX.Element {
      * denselben Bildschirm.
      *
      * Als einziger Schirm bekommt Tafelrunde ein eigenes <Suspense> mit
-     * eigenem Rueckfall: seinem Ladebildschirm statt des Lade-Pinguins. Der
-     * Grund ist Robins Beschwerde vom 5.9.2026 — hier hingen zwei Vorhaenge
-     * hintereinander (erst das Paket, dann die Bilder), und der zweite zeigte
-     * einen Balken, der die erste Haelfte der Wartezeit unterschlug. Jetzt ist
-     * es ein Balken ueber beides; der Rueckfall und der nachgeladene Schirm
-     * lesen denselben Lauf mit (Ladevorhang.tsx).
+     * eigenem Rueckfall: seinem Ladebild statt des Lade-Pinguins (Robins
+     * Beschwerde vom 5.9.2026: zwei verschiedene Vorhaenge hintereinander).
+     * Das Ladebild (neu/Ladebild.tsx) steht im Hauptpaket und ist deshalb
+     * schlank; den Fortschritt der Bilder zeigt danach derselbe Baustein.
      */
     if (screen.name === 'tafelrunde') {
       return (
-        <Suspense fallback={<Ladevorhang onAbbrechen={zurueckZuDenSpielen} />}>
+        <Suspense fallback={<Ladebild onAbbrechen={zurueckZuDenSpielen} />}>
           <Tafelrunde startTisch={screen.tisch ?? null} onBack={zurueckZuDenSpielen} />
         </Suspense>
       );
@@ -715,13 +872,21 @@ export function App(): React.JSX.Element {
       screen.gameId === 'tafelrunde'
     ) {
       return (
-        <Suspense fallback={<Ladevorhang onAbbrechen={zurueckZuDenSpielen} />}>
+        <Suspense fallback={<Ladebild onAbbrechen={zurueckZuDenSpielen} />}>
           <Tafelrunde
             startTisch={screen.name === 'table' ? screen.tableId : null}
             onBack={zurueckZuDenSpielen}
           />
         </Suspense>
       );
+    }
+
+    if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kegeln') {
+      return <Kegeln kontoId={me.id} name={me.displayName || 'Du'} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={() => { setScreen(zurueckZiel()); void reload(); }} />;
+    }
+
+    if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'wuerfelglanz') {
+      return <Wuerfelglanz kontoId={me.id} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={() => { setScreen(zurueckZiel()); void reload(); }} />;
     }
 
     if (screen.name === 'table') {
@@ -742,6 +907,9 @@ export function App(): React.JSX.Element {
       // „Text" zuruecksetzen wuerde.
       // DreckBro zeichnet Pinguine und Karten selbst (minispiele/dreckbro),
       // ein Kartenblatt aus der Sammlung gibt es dafuer nicht.
+      if (screen.gameId === 'brobluff') {
+        return <BroBluffTable tableId={screen.tableId} onNeu={() => setScreen({ name: 'lobby', gameId: 'brobluff' })} onLeave={() => { setScreen({ name: 'games' }); void reload(); }} />;
+      }
       if (screen.gameId === 'dreckbro') {
         return (
           <DreckBroTable
@@ -782,6 +950,7 @@ export function App(): React.JSX.Element {
           )}
           szene={themeFuer(screen.gameId).tableScene}
           onShowProfile={zeigeProfil}
+          adminVertretung={me?.adminVertretung === true}
           // Zurueck zum Start: me neu laden, damit „Weiterspielen" den
           // echten Stand zeigt (Wartetisch weg / Partie noch offen).
           onLeave={() => {
@@ -807,7 +976,7 @@ export function App(): React.JSX.Element {
     if (screen.name === 'feldherr') {
       return (
         <FeldherrTisch
-          onBack={() => setScreen({ name: 'games' })}
+          onBack={() => setScreen(zurueckZiel())}
           onEnter={(tableId) => setScreen({ name: 'table', gameId: 'feldherr', tableId })}
         />
       );
@@ -818,7 +987,7 @@ export function App(): React.JSX.Element {
         <Lobby
           gameId={screen.gameId}
           onBack={() => {
-            setScreen({ name: 'games' });
+            setScreen(zurueckZiel());
             void reload();
           }}
           onEnter={(tableId) => setScreen({ name: 'table', gameId: screen.gameId, tableId })}
@@ -829,6 +998,9 @@ export function App(): React.JSX.Element {
     return (
       <GameSelect
         me={me}
+        anfangsTab={screen.name === 'games' ? screen.tab : undefined}
+        anfangsSammlung={screen.name === 'games' ? screen.sammlung : undefined}
+        anfangsLernen={screen.name === 'games' ? screen.lernen : undefined}
         // Feldherr und Mememory haben keine Kartenlobby: Tisch erstellen und
         // beitreten erledigt der jeweils eigene Bildschirm, fest mit zwei
         // Sitzen und einer Runde.
@@ -854,6 +1026,9 @@ export function App(): React.JSX.Element {
           if (modusId === 'prosubway' && !inApp && imUmfang('prosubway')) setScreen({ name: 'prosubway' });
         }}
         onResume={(gameId, tableId) => setScreen({ name: 'table', gameId, tableId })}
+        // Die Bock-Kachel der Startseite. Ohne `mehrkampf` im Umfang gibt es
+        // den Bock nicht — dann bleibt die Kachel ohne Ziel.
+        onBock={imUmfang('mehrkampf') ? () => setScreen({ name: 'bock' }) : undefined}
         onShowProfile={zeigeProfil}
         // Erst umschalten, dann speichern: Das Blatt wechselt ohne Wartezeit,
         // und schlaegt das Speichern fehl, holt reload() den echten Stand zurueck.
@@ -875,9 +1050,22 @@ export function App(): React.JSX.Element {
 
   return (
     <>
-      <Suspense fallback={<AppLaedt />}>{bildschirm()}</Suspense>
+      <EinstiegKontext.Provider value={einstiegUmfeld}>
+        <Suspense fallback={<AppLaedt />}>{bildschirm()}</Suspense>
+      </EinstiegKontext.Provider>
+      {/* Das Band des Bocks liegt ueber jedem anderen Bildschirm, vor allem
+          ueber den Stationstischen — die muessen so nichts vom Bock wissen. */}
+      {bockId && screen.name !== 'bock' && (
+        <Suspense fallback={null}>
+          <BockBand
+            bockId={bockId}
+            onOeffnen={(vonTisch) => setScreen({ name: 'bock', vonTisch })}
+            onVorbei={() => setBockId(null)}
+          />
+        </Suspense>
+      )}
       {/* Eigene Grenze: Waehrend der Begleiter nachlaedt, soll der Bildschirm
-          nicht auf den Ladevorhang zurueckfallen. */}
+          nicht auf das Ladebild zurueckfallen. */}
       {inApp && (
         <Suspense fallback={null}>
           <PushBegleiter kontoId={me.id} />

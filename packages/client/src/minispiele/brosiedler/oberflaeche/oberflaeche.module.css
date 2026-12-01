@@ -1,0 +1,3202 @@
+/*
+ * Brosiedler — das Aussehen der ganzen Oberfläche: Menü, Leisten, Tafeln.
+ *
+ * GESTALTUNG „Holz und Messing“ wie die übrige Plattform (docs/DESIGN.md:
+ * Holztafeln über einem gemalten Grund): dunkles Holz für alles, was über der
+ * Karte schwebt, Messing für Ränder und den einen Hauptknopf, Pergament
+ * innen in den Tafeln, weil man dort liest. Titel in Lilita One, Text in
+ * Nunito, wie Tafelrunde. Die Plakette (Holz mit Messingrand und Nieten)
+ * kommt aus Tafelrunde (`public/tafelrunde/neu/ui/plakette.webp`).
+ *
+ * HOCHKANT ZUERST: alles für 375–430 px gebaut. Quer und am PC (ab 900 px
+ * Breite oder flach) stehen die Tafeln rechts als Seitenleiste, die
+ * Bauleiste wird schmaler und mittig — siehe die @media-Blöcke am Ende.
+ *
+ * TIPPFLÄCHEN mindestens 44 px. SAFE AREAS nur über `env()`: Die iOS-Hülle hat
+ * oben die Kerbe und unten den Wischbalken.
+ *
+ * Bewegung weich und kurz (160–260 ms); mit „weniger Bewegung“ entfällt sie.
+ */
+
+:where(.wurzel, .blattGrund) {
+  --bs-holz-tief: #24150a;
+  --bs-holz-1: #3b2312;
+  --bs-holz-2: #5a3618;
+  --bs-holz-3: #7b4b22;
+  --bs-messing: #d4a24a;
+  --bs-messing-hell: #f7da8c;
+  --bs-messing-tief: #8c6120;
+  --bs-papier: #f4e5c2;
+  --bs-papier-tief: #e6cf9f;
+  --bs-tinte: #fff4dc;
+  --bs-leise: #dcc59c;
+  --bs-braun: #3b2410;
+  --bs-braun-leise: #7a5b38;
+  --bs-gruen: #5fbf55;
+  --bs-gruen-tief: #2f7d2a;
+  --bs-rot: #e4574a;
+  --bs-rot-tief: #9b2a20;
+  --bs-gelb: #f2c14e;
+  --bs-anz: 'Lilita One', system-ui, sans-serif;
+  --bs-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  --bs-holzflaeche: linear-gradient(180deg, rgba(255, 236, 200, 0.07), rgba(0, 0, 0, 0.14)),
+    repeating-linear-gradient(91deg, transparent 0 6px, rgba(0, 0, 0, 0.07) 6px 8px, rgba(255, 220, 170, 0.035) 8px 15px),
+    linear-gradient(180deg, var(--bs-holz-2), var(--bs-holz-1));
+  /* Seit dem Feinschliff am 29.11.2026 dünner und mit weniger Schatten: Der Prüfer fand das HUD
+     „optisch schwer“ (Mangel 8). Holz bleibt, aber als Leiste, nicht als Kasten. */
+  --bs-messingrand: 0 0 0 1px var(--bs-messing-tief), inset 0 0 0 1px rgba(247, 218, 140, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.2);
+  /* Seit 29.11.2026: Rahmen und Leisten in Holz, Messing nur noch für die Hauptaktion und den
+     gewählten Zustand. Vorher trug fast jede Fläche Goldrand und Glanz, und alles war gleich wichtig
+     (Prüfer, Mangel 8). */
+  --bs-holzrand: 0 0 0 1px rgba(36, 21, 10, 0.85), inset 0 0 0 1px rgba(255, 214, 160, 0.12), inset 0 1px 0 rgba(255, 236, 200, 0.08);
+  /* Ein Schatten für alles, was über der Karte schwebt — vorher hatte jedes Teil seinen eigenen, bis 16 px tief. */
+  --bs-schwebt: 0 2px 6px rgba(0, 0, 0, 0.32);
+  /* Ruhige Fläche hinter Text und Zahlen über der Karte. */
+  --bs-ruhig: rgba(26, 15, 6, 0.82);
+  --bs-plakette: url('/tafelrunde/neu/ui/plakette.webp');
+  font-family: var(--bs-txt);
+  color: var(--bs-tinte);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Wurzel und Spielfläche                                                   */
+/* ------------------------------------------------------------------------ */
+
+.wurzel {
+  position: fixed;
+  inset: 0;
+  /* Wie Flying Bro: Aus dem Hub geöffnet liegt das Spiel über Reiterleiste und Kopf. */
+  z-index: 60;
+  overflow: hidden;
+  background: #0d2a3a;
+  /* Kein Wischen der Seite, kein Doppeltipp-Zoom: Die Gesten gehören der Karte. */
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* `:where`, damit die Knopfklassen unten (Lilita für Haupt- und Zweitknöpfe) gewinnen. */
+:where(.wurzel, .blattGrund) button {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.buehnenflaeche {
+  position: absolute;
+  inset: 0;
+}
+
+/* Bis die Bühne steht: ein ruhiges Meer, kein schwarzer Kasten. */
+.buehnenErsatz {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 50% 40%, rgba(120, 200, 210, 0.35), transparent 60%),
+    repeating-radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 22px),
+    linear-gradient(180deg, #2c7a8c, #12445a 60%, #0b2b3c);
+}
+
+.buehnenErsatz::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(62vw, 420px);
+  aspect-ratio: 1.3;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border-radius: 46% 54% 50% 50% / 55% 45% 55% 45%;
+  background: radial-gradient(closest-side, #8fbf5a, #6fa24a 70%, #e2cf8d 84%, transparent 88%);
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.35));
+  opacity: 0.85;
+}
+
+.ebene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ebene > * {
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Kleinteile: Symbole, Münze, Plakette                                     */
+/* ------------------------------------------------------------------------ */
+
+.symbol,
+.symbolNackt {
+  --bs-symbol: 28px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--bs-symbol);
+  height: var(--bs-symbol);
+  font-size: calc(var(--bs-symbol) * 0.62);
+  line-height: 1;
+}
+
+.symbol {
+  border-radius: 28%;
+  background: radial-gradient(circle at 35% 30%, #6b4321, #3b2312 75%);
+  box-shadow: 0 0 0 1px var(--bs-messing-tief), inset 0 0 0 1px rgba(247, 218, 140, 0.4), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.symbol img,
+.symbolNackt img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.symbolNackt {
+  font-size: calc(var(--bs-symbol) * 0.82);
+}
+
+.muenze {
+  --bs-symbol: 18px;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: var(--bs-symbol);
+  height: var(--bs-symbol);
+  border-radius: 50%;
+  vertical-align: -0.18em;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 52%, rgba(120, 70, 10, 0.55) 54%, transparent 60%),
+    radial-gradient(circle at 35% 30%, #fff2b3, #f2c14e 45%, #b47b16 100%);
+  box-shadow: 0 0 0 1px #7a4f0c, 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.plakette {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 2px 12px;
+  box-sizing: border-box;
+  border: 7px solid transparent;
+  border-image: var(--bs-plakette) 26 fill / 7px / 0 stretch;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+  color: var(--bs-tinte);
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}
+
+/* Die Plakette selbst ist 7 px Rand; das Polster darin bleibt klein, sonst wird die Leiste zu hoch. */
+.plakette {
+  padding: 0 4px;
+}
+
+.plakette[data-knopf] {
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.plakette[data-fehlt] {
+  animation: wackeln 0.4s ease;
+}
+
+@keyframes wackeln {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Kopfleiste                                                               */
+/* ------------------------------------------------------------------------ */
+
+.oben {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+  /* Ein leichter Schatten von oben: Die Schrift steht auf hellem Strand genauso lesbar wie auf Wasser. */
+  background: linear-gradient(180deg, rgba(10, 6, 2, 0.45), transparent);
+  padding-bottom: 18px;
+}
+
+.oben > * {
+  pointer-events: auto;
+}
+
+.kopfleiste {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 4px;
+  align-items: center;
+}
+
+.talerZahl {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 19px;
+  letter-spacing: 0.01em;
+  color: var(--bs-messing-hell);
+  font-variant-numeric: tabular-nums;
+}
+
+.bilanz {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bilanz[data-ton='gut'],
+[data-ton='gut'] {
+  color: #9fe58f;
+}
+
+.bilanz[data-ton='schlecht'] {
+  color: #ff9a8a;
+}
+
+.stufenZahl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stufenZahl + .stufenZahl {
+  margin-left: 4px;
+}
+
+.knappeWare {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+  border-radius: 8px;
+  padding: 0 2px;
+}
+
+.knappeWare small {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.knappeWare[data-ernst='mittel'] small {
+  color: var(--bs-gelb);
+}
+
+.knappeWare[data-ernst='hoch'] small {
+  color: #ff8b7a;
+}
+
+.knappeWare[data-ernst='hoch'] {
+  animation: pochen 1.6s ease-in-out infinite;
+}
+
+@keyframes pochen {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.allesGut {
+  font-size: 12px;
+  color: #b9eca8;
+}
+
+.leerZustand {
+  font-size: 12px;
+  color: var(--bs-leise);
+}
+
+/* Rechte Spalte runder Knöpfe: Menü oben, darunter Ziele, Lager, Schiffe, Händler. */
+.rundknoepfe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.rundknopf {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  background: radial-gradient(circle at 40% 32%, #6a4120, #362110 72%);
+  box-shadow: 0 0 0 1px rgba(36, 21, 10, 0.9), inset 0 0 0 1px rgba(255, 214, 160, 0.16), var(--bs-schwebt);
+  transition: transform 120ms ease;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Trefferfläche über den Rand hinaus: Quer ist der Knopf nur 40 px groß, der Daumen braucht 44. */
+.rundknopf::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+
+.rundknopf:active {
+  transform: scale(0.92);
+}
+
+/*
+ * Der Name steht links neben dem Knopf als kleines Schild: nur beim ersten
+ * Start (data-namen an der Spalte), solange man lange drückt (data-halten)
+ * und am PC beim Überfahren. Darunter, wie bis zum 29.11.2026, brauchte
+ * jeder Name einen Streifen Höhe, auch wenn man ihn längst kannte.
+ */
+.rundknopf small {
+  display: none;
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--bs-ruhig);
+  box-shadow: 0 0 0 1px rgba(255, 214, 160, 0.14);
+}
+
+.seitenknoepfe[data-namen] .rundknopf small,
+.rundknopf[data-halten] small {
+  display: block;
+  animation: einblenden 160ms ease-out;
+}
+
+.rundknopf[data-punkt]::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bs-rot);
+  box-shadow: 0 0 0 2px var(--bs-holz-1);
+}
+
+.seitenknoepfe {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  /* Seit 29.11.2026 ist die Kopfleiste einzeilig: Die Spalte beginnt gleich unter dem Menüknopf. */
+  top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Tempo: Pause, ×1, ×2, ×3 als Messingschalter. */
+.tempo {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  align-items: center;
+  background: var(--bs-holzflaeche);
+  box-shadow: var(--bs-holzrand), var(--bs-schwebt);
+}
+
+.tempo button {
+  min-width: 38px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--bs-anz);
+  font-size: 15px;
+  cursor: pointer;
+  color: var(--bs-leise);
+}
+
+.tempo button[data-aktiv] {
+  color: #2a1a05;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* Eine größere Fläche zum Treffen als der sichtbare Schalter: 36 px sind am Daumen knapp. */
+.tempo button::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.tempo button {
+  position: relative;
+}
+
+/*
+ * Klein IN der Tempoleiste statt groß in der Bildmitte: Wer anhält, will
+ * meist in Ruhe bauen — und genau dort, in der Mitte, steht der Geist.
+ */
+.angehalten {
+  padding: 0 10px 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--bs-messing-hell);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Bauleiste                                                                */
+/* ------------------------------------------------------------------------ */
+
+.unten {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.unten > * {
+  pointer-events: auto;
+}
+
+.bauleiste {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.reiter {
+  display: grid;
+  /* minmax(0, …): Sonst schiebt das längste Wort („Werkstätten“) die Spalten über den Rand. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  /* Seit 29.11.2026 schlanker (vorher 54 px Knöpfe unter 6 px Polster): Die Leiste steht immer da
+     und nahm im Hochformat gut ein Zehntel der Karte. Mit 44 px bleibt sie eine sichere Tippfläche. */
+  padding: 3px max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-right));
+  background: var(--bs-holzflaeche);
+  box-shadow: inset 0 1px 0 rgba(212, 162, 74, 0.6), 0 -2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.reiter button {
+  min-height: 44px;
+  padding: 1px 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  transition: background 160ms ease, transform 120ms ease;
+}
+
+.reiter button > span {
+  font-size: 22px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+
+.reiter button small {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--bs-leise);
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+.reiter button[data-aktiv] {
+  background: radial-gradient(120% 100% at 50% 0%, rgba(247, 218, 140, 0.28), rgba(212, 162, 74, 0.1));
+  box-shadow: inset 0 0 0 1px var(--bs-messing);
+}
+
+.reiter button[data-aktiv] small {
+  color: var(--bs-messing-hell);
+}
+
+.reiter button:active {
+  transform: scale(0.94);
+}
+
+.baukarten {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  background: linear-gradient(180deg, rgba(20, 10, 2, 0), rgba(20, 10, 2, 0.6) 30%);
+  animation: hochfahren 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.baukarten::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes hochfahren {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.baukarte {
+  flex: 0 0 112px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bs-holzflaeche);
+  box-shadow: var(--bs-holzrand), var(--bs-schwebt);
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.baukarte strong {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.1;
+  text-align: center;
+  min-height: 2.2em;
+  display: grid;
+  place-items: center;
+}
+
+.baukarte:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.baukarte[data-gewaehlt] {
+  box-shadow: 0 0 0 2px var(--bs-messing-hell), 0 0 14px rgba(247, 218, 140, 0.5), var(--bs-schwebt);
+  transform: translateY(-4px);
+}
+
+.baukarte[data-gesperrt] {
+  filter: grayscale(0.85) brightness(0.75);
+  cursor: default;
+}
+
+/* Der Einstiegshinweis zeigt hierher: Reiter und Karte pulsieren in Messing, bis man tippt. */
+.reiter button[data-hervor],
+.baukarte[data-hervor] {
+  animation: hervor 1.4s ease-in-out infinite;
+}
+
+.reiter button[data-hervor] small {
+  color: var(--bs-messing-hell);
+}
+
+@keyframes hervor {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1.5px rgba(247, 218, 140, 0.35), 0 0 0 rgba(247, 218, 140, 0);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px var(--bs-messing-hell), 0 0 16px rgba(247, 218, 140, 0.75);
+  }
+}
+
+.sperre {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--bs-leise);
+  text-align: center;
+}
+
+.kosten {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.kosten > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+[data-fehlt] {
+  color: #ff8b7a;
+}
+
+.blatt [data-fehlt] {
+  color: var(--bs-rot-tief);
+}
+
+.unterhalt {
+  font-size: 10px;
+  color: var(--bs-leise);
+}
+
+/* Baumodus: Hinweiszeile und die drei Knöpfe ✓ ⟳ ✕ über der Leiste. */
+.baumodus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  animation: hochfahren 200ms ease-out;
+}
+
+.bauhinweis {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--bs-ruhig);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  text-align: center;
+  max-width: 90vw;
+}
+
+.bauhinweis[data-ton='schlecht'] {
+  color: #ffb0a4;
+  box-shadow: 0 0 0 1px rgba(228, 87, 74, 0.8);
+}
+
+.geistknoepfe {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+
+.geistknoepfe {
+  align-items: flex-end;
+}
+
+/* Bauen, Drehen, Abbrechen beschriftet über der Bauleiste (Prüfer, Mangel 2): Ein ✓ allein sagt
+   nicht, ob es baut oder nur bestätigt, und ⟳ und ✕ las man am Handy als Neuladen und Schließen. */
+.geistknoepfe button {
+  min-width: 82px;
+  height: 56px;
+  padding: 4px 10px;
+  border-radius: 16px;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: var(--bs-holzflaeche);
+  box-shadow: var(--bs-holzrand), 0 5px 10px rgba(0, 0, 0, 0.5);
+  transition: transform 120ms ease, opacity 160ms ease;
+}
+
+.geistknoepfe button small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bs-tinte);
+}
+
+/* Bauen ist die Hauptaktion: der eine Messingknopf, größer, damit der Daumen ihn blind findet. */
+.geistknoepfe button[data-art='ja'] {
+  min-width: 108px;
+  height: 66px;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing) 55%, #b9832c);
+  box-shadow: 0 4px 0 var(--bs-messing-tief), 0 8px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.geistknoepfe button[data-art='ja'] small {
+  font-family: var(--bs-anz);
+  font-size: 16px;
+  font-weight: 400;
+  color: #2e1c03;
+}
+
+.geistknoepfe button[data-art='gefahr'] {
+  min-width: 108px;
+  height: 66px;
+  background: linear-gradient(180deg, #e8705f, #b8392b);
+  box-shadow: 0 3px 0 #6e1d15, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.geistknoepfe button:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+
+.geistknoepfe button:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Blatt (Tafeln)                                                           */
+/* ------------------------------------------------------------------------ */
+
+.blattGrund {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: linear-gradient(180deg, transparent 30%, rgba(10, 5, 0, 0.35));
+  animation: einblenden 180ms ease-out;
+  touch-action: none;
+}
+
+@keyframes einblenden {
+  from {
+    opacity: 0;
+  }
+}
+
+.blatt {
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  max-height: min(82dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px 20px 0 0;
+  background: var(--bs-holzflaeche);
+  box-shadow: inset 0 1px 0 rgba(212, 162, 74, 0.7), 0 -6px 20px rgba(0, 0, 0, 0.38);
+  animation: blattHoch 260ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  overflow: hidden;
+  touch-action: auto;
+}
+
+.blatt[data-niedrig] {
+  max-height: min(58dvh, 560px);
+}
+
+@keyframes blattHoch {
+  from {
+    transform: translateY(40%);
+    opacity: 0.4;
+  }
+}
+
+.blattKopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 10px 14px;
+}
+
+.blattBild {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+.blattTitel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.blattTitel h2 {
+  margin: 0;
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1.1;
+  color: var(--bs-messing-hell);
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.6);
+}
+
+.blattTitel p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--bs-leise);
+}
+
+.schliessen,
+.zurueckknopf {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 900;
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 74, 0.55);
+}
+
+.zurueckknopf {
+  font-size: 30px;
+  line-height: 1;
+  padding-bottom: 4px;
+}
+
+/* Innen Pergament: Dort wird gelesen, und dunkle Schrift auf hellem Grund liest sich am besten. */
+.blattInhalt {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  margin: 0 8px;
+  /* Unten genug Luft: Die letzte Zeile soll ganz über dem Fuß stehen, nicht halb darunter —
+     mehr als die 20 px, auf denen die Maske unten ausblendet. */
+  padding: 12px 12px 32px;
+  scroll-padding-bottom: 32px;
+  /* Seit 29.11.2026 läuft der untere Rand weich aus: Solange noch etwas kommt, verblasst die
+     angeschnittene Zeile und sagt „hier geht es weiter“; am Ende steht die letzte Zeile ganz frei
+     darüber. Vorher sah der Prüfer eine hart abgeschnittene Zeile am festen Fuß und konnte nicht
+     sagen, ob sie sich noch hervorrollen lässt (Mangel 7). Eine Maske statt eines Verlaufs in
+     Papierfarbe: Die Maske hängt am Kasten, nicht am Inhalt, und hinterlässt bei kurzem Inhalt
+     keinen farbigen Streifen mitten im Blatt. */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), rgba(0, 0, 0, 0.12));
+  mask-image: linear-gradient(180deg, #000 calc(100% - 20px), rgba(0, 0, 0, 0.12));
+  border-radius: 12px 12px 0 0;
+  color: var(--bs-braun);
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(80% 80% at 100% 100%, rgba(160, 110, 40, 0.18), transparent 70%),
+    linear-gradient(180deg, var(--bs-papier), var(--bs-papier-tief));
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.45), inset 0 6px 10px rgba(80, 50, 10, 0.15);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.blattInhalt:last-child {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+.blattFuss {
+  padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  background: var(--bs-holzflaeche);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.25), inset 0 2px 0 rgba(212, 162, 74, 0.35);
+}
+
+.abschnitt {
+  margin-top: 14px;
+}
+
+.abschnitt h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--bs-holz-2);
+}
+
+.abschnitt h3::after {
+  content: '';
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(140, 97, 32, 0.6), transparent);
+}
+
+.abschnitt h3 small {
+  order: 2;
+  font-family: var(--bs-txt);
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--bs-braun-leise);
+}
+
+.leise {
+  font-size: 13px;
+  color: var(--bs-braun-leise);
+  margin: 6px 0;
+}
+
+.warnung {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--bs-rot-tief);
+  background: rgba(228, 87, 74, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(228, 87, 74, 0.45);
+}
+
+.zeile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 14px;
+}
+
+.zeile b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.balken {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(60, 35, 10, 0.22);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.balken span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing) 60%, var(--bs-messing-tief));
+  transition: width 400ms ease;
+}
+
+.balken[data-art='gruen'] span {
+  background: linear-gradient(180deg, #a8f08f, var(--bs-gruen) 60%, var(--bs-gruen-tief));
+}
+
+.balken[data-art='rot'] span {
+  background: linear-gradient(180deg, #ffab9f, var(--bs-rot) 60%, var(--bs-rot-tief));
+}
+
+.kennzahlen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+/* Nur die Chips selbst: Das gemalte Symbol darin ist auch ein <span> und bekäme sonst Polster und Grund. */
+.kennzahlen > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(140, 97, 32, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.35);
+}
+
+/* Knöpfe ------------------------------------------------------------------ */
+
+.knopfreihe {
+  display: flex;
+  gap: 8px;
+}
+
+.knopfreihe > * {
+  flex: 1 1 0;
+}
+
+.hauptknopf,
+.zweitknopf,
+.gefahrknopf {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  font-family: var(--bs-anz);
+  font-size: 17px;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 120ms ease, filter 120ms ease;
+  touch-action: manipulation;
+}
+
+.hauptknopf {
+  color: #2e1c03;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing) 55%, #b9832c);
+  box-shadow: 0 4px 0 var(--bs-messing-tief), 0 8px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.zweitknopf {
+  color: var(--bs-tinte);
+  background: var(--bs-holzflaeche);
+  box-shadow: var(--bs-holzrand), 0 3px 0 var(--bs-holz-tief);
+}
+
+.gefahrknopf {
+  color: #fff1ec;
+  background: linear-gradient(180deg, #e8705f, #b8392b);
+  box-shadow: 0 3px 0 #6e1d15, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.hauptknopf:active:not(:disabled),
+.zweitknopf:active:not(:disabled),
+.gefahrknopf:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.hauptknopf:disabled,
+.zweitknopf:disabled,
+.gefahrknopf:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.kleinknopf {
+  min-height: 36px;
+  min-width: 44px;
+  padding: 0 10px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--bs-braun);
+  background: rgba(140, 97, 32, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.45);
+}
+
+.rueckfrage p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--bs-braun);
+  background: rgba(140, 97, 32, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.4);
+}
+
+.chip[data-an] {
+  color: #2e1c03;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+  box-shadow: 0 2px 0 var(--bs-messing-tief);
+}
+
+/* Auf dunklem Holz (Menü, Neues Spiel) heller. */
+.holzblatt .chip {
+  color: var(--bs-tinte);
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 74, 0.55);
+}
+
+.holzblatt .chip[data-an] {
+  color: #2e1c03;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+}
+
+.schalter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  /* Ausdrücklich: styles.css färbt jedes label blassblau (auf Pergament kaum lesbar) und gibt ihm Abstand nach unten. */
+  color: inherit;
+  margin: 0;
+}
+
+.schalter input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(60, 35, 10, 0.3);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  position: relative;
+  cursor: pointer;
+  transition: background 160ms ease;
+  margin: 0;
+}
+
+.schalter input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d8, var(--bs-messing));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 180ms ease;
+}
+
+.schalter input:checked {
+  background: var(--bs-gruen);
+}
+
+.schalter input:checked::after {
+  transform: translateX(20px);
+}
+
+/* Gebäude-Tafel -------------------------------------------------------------- */
+
+.hausKopf {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.hausKopf small {
+  display: block;
+  font-size: 12px;
+  color: var(--bs-braun-leise);
+}
+
+.hausKopf b {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 18px;
+}
+
+.zufrieden small {
+  margin-bottom: 4px;
+}
+
+.zufrieden small b {
+  font-family: var(--bs-txt);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.bedarf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+
+.bedarf li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 14px;
+  background: rgba(228, 87, 74, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(228, 87, 74, 0.35);
+}
+
+.bedarf li span:nth-child(2) {
+  flex: 1;
+}
+
+.bedarf li i {
+  font-style: normal;
+  font-weight: 900;
+  color: var(--bs-rot-tief);
+}
+
+.bedarf li[data-erfuellt] {
+  background: rgba(95, 191, 85, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(47, 125, 42, 0.35);
+}
+
+.bedarf li[data-erfuellt] i {
+  color: var(--bs-gruen-tief);
+}
+
+.kostenZeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 6px 0;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.kostenZeile small {
+  font-weight: 700;
+  color: var(--bs-braun-leise);
+}
+
+.kostenZeile span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.kette {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(140, 97, 32, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.3);
+}
+
+.ketteGlied {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ketteGlied > small {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--bs-braun-leise);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.ketteGlied > div {
+  display: flex;
+  gap: 6px;
+}
+
+.ketteFeil {
+  font-size: 22px;
+  color: var(--bs-messing-tief);
+}
+
+.wareMitZahl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate {
+  font-weight: 800;
+  color: var(--bs-gruen-tief);
+}
+
+.status {
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.status[data-zustand='arbeitet'] {
+  color: var(--bs-gruen-tief);
+  background: rgba(95, 191, 85, 0.18);
+}
+
+.status[data-zustand='wartet'] {
+  color: #8a5a00;
+  background: rgba(242, 193, 78, 0.25);
+}
+
+.status[data-zustand='still'] {
+  color: var(--bs-braun-leise);
+  background: rgba(60, 35, 10, 0.12);
+}
+
+/* Listen ------------------------------------------------------------------ */
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.listenknopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--bs-braun);
+  background: rgba(140, 97, 32, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.4);
+}
+
+.listenknopf:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.listenknopf .kosten {
+  justify-content: flex-start;
+}
+
+.listenText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.listenText small {
+  font-size: 12px;
+  color: var(--bs-braun-leise);
+}
+
+.lagerliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lagerliste li {
+  display: grid;
+  grid-template-columns: auto 1fr 64px 44px 52px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border-radius: 10px;
+  font-size: 14px;
+  transition: background 300ms ease;
+}
+
+.lagerliste li[data-leer] {
+  opacity: 0.6;
+}
+
+.lagerliste li[data-hervor] {
+  opacity: 1;
+  background: rgba(242, 193, 78, 0.3);
+  box-shadow: inset 0 0 0 1.5px var(--bs-messing);
+}
+
+.lagerliste b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lagerliste small {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lagerliste small[data-ton='gut'] {
+  color: var(--bs-gruen-tief);
+}
+
+.lagerliste small[data-ton='schlecht'] {
+  color: var(--bs-rot-tief);
+}
+
+.lagerName {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lagerFuell {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(60, 35, 10, 0.18);
+  overflow: hidden;
+}
+
+.lagerFuell span {
+  display: block;
+  height: 100%;
+  background: var(--bs-messing);
+  border-radius: inherit;
+}
+
+.lagerFuell span[data-voll] {
+  background: var(--bs-gruen);
+}
+
+.inselKopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--bs-braun-leise);
+}
+
+.inselKopf b {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--bs-braun);
+}
+
+/* Schiffe und Routen -------------------------------------------------------- */
+
+.schiffKarte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(140, 97, 32, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.4);
+}
+
+.schiffKopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ladung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+
+.ladung .leise {
+  margin: 0;
+}
+
+.wareMini {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.routeZeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.routeZeile .zweitknopf {
+  min-height: 44px;
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+
+.halte {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  position: relative;
+}
+
+.halt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.45), 0 2px 4px rgba(80, 50, 10, 0.15);
+}
+
+/* Der Pfeil zwischen zwei Halten: die Fahrtrichtung. */
+.halt + .halt::before {
+  content: '⬇';
+  position: absolute;
+  top: -19px;
+  left: 22px;
+  font-size: 14px;
+  color: var(--bs-messing-tief);
+}
+
+.haltKopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.haltKopf select {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  color: var(--bs-braun);
+  background: rgba(140, 97, 32, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.45);
+}
+
+.haltNummer {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--bs-anz);
+  color: #2e1c03;
+  background: radial-gradient(circle at 35% 30%, var(--bs-messing-hell), var(--bs-messing) 70%);
+  box-shadow: 0 0 0 1.5px var(--bs-messing-tief);
+}
+
+.haltZeile {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 6px;
+  align-items: start;
+}
+
+.haltZeile > small {
+  padding-top: 10px;
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--bs-braun-leise);
+}
+
+.warenchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--bs-braun);
+  background: rgba(140, 97, 32, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.45);
+}
+
+.warenchip button {
+  min-width: 30px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.4);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.warenchip[data-neu] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(140, 97, 32, 0.6);
+  border-style: dashed;
+}
+
+.warenraster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+
+.warenraster button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  min-height: 64px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  background: rgba(140, 97, 32, 0.1);
+  color: var(--bs-braun);
+}
+
+.warenraster small {
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* Händler ---------------------------------------------------------------- */
+
+.handelsliste {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.handelsliste li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.handelsliste li:nth-child(odd) {
+  background: rgba(140, 97, 32, 0.08);
+}
+
+.handelknopf {
+  flex: 0 0 64px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.handelknopf small {
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.handelknopf[data-art='kaufen'] {
+  color: #173f12;
+  background: linear-gradient(180deg, #b9ef9f, #7cc964);
+  box-shadow: 0 2px 0 var(--bs-gruen-tief);
+}
+
+.handelknopf[data-art='verkaufen'] {
+  color: #3b2410;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+  box-shadow: 0 2px 0 var(--bs-messing-tief);
+}
+
+.handelknopf:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.handelknopf:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Aufträge an den Händler: je Ware eine Zeile, zwei Schalter mit Grenze. */
+.auftragsliste {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auftragsliste li {
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+/* Name und Vorrat untereinander. */
+.auftragsliste .lagerName {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.auftragsliste .lagerName small {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.auftragsliste li[data-aktiv] {
+  background: rgba(95, 191, 85, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(47, 125, 42, 0.3);
+}
+
+.auftragsliste li[data-offen] {
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 0 0 1.5px rgba(140, 97, 32, 0.5);
+}
+
+.regel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.regelSchalter {
+  min-height: 44px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--bs-braun-leise);
+  background: rgba(140, 97, 32, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.regelSchalter small {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+}
+
+.regel[data-an][data-art='kaufen'] .regelSchalter {
+  color: #173f12;
+  background: linear-gradient(180deg, #b9ef9f, #7cc964);
+  box-shadow: 0 2px 0 var(--bs-gruen-tief);
+}
+
+.regel[data-an][data-art='verkaufen'] .regelSchalter {
+  color: #3b2410;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+  box-shadow: 0 2px 0 var(--bs-messing-tief);
+}
+
+.regelZahl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.regelZahl button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 900;
+  cursor: pointer;
+  background: rgba(140, 97, 32, 0.16);
+  color: var(--bs-braun);
+}
+
+
+/* Ziele ------------------------------------------------------------------ */
+
+.naechstesZiel {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 14px;
+  text-align: center;
+  background: radial-gradient(120% 120% at 50% 0%, rgba(242, 193, 78, 0.45), rgba(242, 193, 78, 0.12));
+  box-shadow: inset 0 0 0 1.5px var(--bs-messing);
+}
+
+.naechstesZiel small {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bs-braun-leise);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.naechstesZiel b {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 20px;
+}
+
+.zielliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zielliste li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-weight: 700;
+  color: var(--bs-braun-leise);
+}
+
+.zielliste li > span:nth-child(2) {
+  flex: 1;
+}
+
+.zielliste li[data-erreicht] {
+  color: var(--bs-braun);
+  background: rgba(95, 191, 85, 0.12);
+}
+
+.zielliste li small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zielHaken {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(140, 97, 32, 0.5);
+}
+
+[data-erreicht] > .zielHaken {
+  background: var(--bs-gruen);
+  box-shadow: 0 0 0 1.5px var(--bs-gruen-tief);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Meldungen und Hinweise                                                   */
+/* ------------------------------------------------------------------------ */
+
+.meldungen {
+  position: absolute;
+  left: 50%;
+  /* Unter Kopfleiste und Tempo, links von den runden Knöpfen: Dort verdeckt eine Meldung nichts, was man gerade braucht. */
+  top: calc(max(8px, env(safe-area-inset-top)) + 104px);
+  transform: translateX(-50%);
+  width: min(74vw, 420px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.meldung {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  background: var(--bs-holzflaeche);
+  box-shadow: var(--bs-holzrand), var(--bs-schwebt);
+  animation: meldungRein 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.meldung[data-ton='gut'] {
+  box-shadow: 0 0 0 1px rgba(159, 229, 143, 0.65), var(--bs-schwebt);
+}
+
+.meldung[data-ton='schlecht'] {
+  background: linear-gradient(180deg, #8c2a20, #5e1912);
+  box-shadow: 0 0 0 1.5px #e4574a, var(--bs-schwebt);
+}
+
+@keyframes meldungRein {
+  from {
+    transform: translateY(-14px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+.hinweis {
+  position: absolute;
+  /* Mittig über `margin: auto` statt `translateX(-50%)`: Die Einfahr-Animation setzt `transform`
+     selbst, und solange sie läuft, stünde die Karte sonst um die halbe Breite versetzt. */
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 84px);
+  width: min(92vw, 400px);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 16px;
+  color: var(--bs-braun);
+  background: linear-gradient(180deg, var(--bs-papier), var(--bs-papier-tief));
+  box-shadow: 0 0 0 2px var(--bs-messing-tief), inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 10px 24px rgba(0, 0, 0, 0.45);
+  animation: hochfahren 300ms ease-out;
+  z-index: 12;
+}
+
+.hinweis h3 {
+  margin: 0 0 4px;
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 18px;
+}
+
+.hinweis p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.hinweis .knopfreihe button {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.hinweis .leiseKnopf {
+  flex: 0 0 auto;
+  background: none;
+  border: 0;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--bs-braun-leise);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Startmenü                                                                */
+/* ------------------------------------------------------------------------ */
+
+.menue {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.titelbild {
+  position: fixed;
+  inset: 0;
+  /* Bis das gemalte Titelbild kommt: Abendhimmel über dem Meer, eine Insel im Gegenlicht. */
+  background:
+    radial-gradient(60% 30% at 50% 62%, rgba(255, 196, 120, 0.55), transparent 70%),
+    radial-gradient(40% 14% at 50% 70%, #3c5a2a, transparent 70%),
+    linear-gradient(180deg, #24476e 0%, #6e7fa8 28%, #e7a873 52%, #f4c987 60%, #2a6c84 61%, #164a63 78%, #0c2e40 100%);
+}
+
+.titelbild[data-bild] {
+  background: var(--bs-titel) center / cover no-repeat, #0c2e40;
+}
+
+/* Eine dunkle Bahn nach unten: Die Spielstände stehen auf dem unteren Bildteil. */
+.titelbild::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 10, 20, 0.25) 0%, transparent 25%, transparent 45%, rgba(10, 6, 2, 0.75) 100%);
+}
+
+.menueInhalt {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 0 auto;
+}
+
+.logo {
+  margin: 4vh 0 1vh;
+  text-align: center;
+  animation: logoRein 700ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.logo h1 {
+  margin: 0;
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: clamp(46px, 15vw, 76px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff6d4 0%, var(--bs-messing-hell) 35%, var(--bs-messing) 62%, #9b6a1f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 #4a2c0c) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+}
+
+.logo p {
+  margin: 6px 0 0;
+  font-weight: 800;
+  font-size: 15px;
+  color: #fff3dc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes logoRein {
+  from {
+    transform: scale(0.7) translateY(-20px);
+    opacity: 0;
+  }
+}
+
+.menueLuft {
+  flex: 1 1 auto;
+  min-height: 8vh;
+}
+
+.holzblatt {
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--bs-holzflaeche);
+  box-shadow: var(--bs-messingrand), 0 10px 28px rgba(0, 0, 0, 0.5);
+  animation: hochfahren 360ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+}
+
+.holzblatt h2 {
+  margin: 0 0 10px;
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 18px;
+  color: var(--bs-messing-hell);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.plaetze {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.platz {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--bs-tinte);
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 74, 0.45);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.platz:active {
+  transform: scale(0.98);
+}
+
+.platz[data-zuletzt] {
+  box-shadow: inset 0 0 0 2px var(--bs-messing-hell), 0 0 14px rgba(247, 218, 140, 0.25);
+}
+
+.platzNummer {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--bs-anz);
+  font-size: 20px;
+  color: #2e1c03;
+  background: radial-gradient(circle at 35% 30%, var(--bs-messing-hell), var(--bs-messing) 70%);
+  box-shadow: 0 0 0 2px var(--bs-messing-tief);
+}
+
+.platz[data-leer] .platzNummer {
+  color: var(--bs-leise);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 162, 74, 0.5);
+}
+
+.platzText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.platzText b {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platzText small {
+  font-size: 12px;
+  color: var(--bs-leise);
+}
+
+.platzLoeschen {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  font-size: 18px;
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(228, 87, 74, 0.5);
+}
+
+.menueKnoepfe {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menueKnoepfe .hauptknopf {
+  min-height: 56px;
+  font-size: 21px;
+}
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.feld > span {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--bs-leise);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.feld input[type='text'],
+.feld input[type='number'] {
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--bs-braun);
+  background: linear-gradient(180deg, var(--bs-papier), var(--bs-papier-tief));
+  box-shadow: inset 0 2px 3px rgba(80, 50, 10, 0.3), 0 0 0 1.5px var(--bs-messing-tief);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.feld small {
+  font-size: 12px;
+  color: var(--bs-leise);
+}
+
+.saatZeile {
+  display: flex;
+  gap: 8px;
+}
+
+.saatZeile input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.saatZeile .zweitknopf {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+
+.ladeschirm {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+}
+
+.ladeschirm p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-weight: 800;
+  font-size: 16px;
+  text-shadow: 0 1px 3px #000;
+}
+
+.kompass {
+  position: relative;
+  z-index: 1;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 0deg, var(--bs-messing-hell) 0 8%, transparent 8% 50%, #c0392b 50% 58%, transparent 58%),
+    radial-gradient(circle, var(--bs-holz-2) 55%, var(--bs-messing) 57% 64%, var(--bs-messing-tief) 66%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  animation: drehen 1.4s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+@keyframes drehen {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wegZahlen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.wegZahlen span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(95, 191, 85, 0.12);
+}
+
+.grossZahl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-family: var(--bs-anz);
+  font-size: 32px;
+  color: var(--bs-gruen-tief);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Oberfläche 29.11.2026: feste Kopfleiste, Engpässe, Aufgaben, Ursachen     */
+/* ------------------------------------------------------------------------ */
+
+/* Feste Plätze in der Kopfleiste: keine Plakette wächst mit ihrem Inhalt, nichts springt in Zeile zwei. */
+.kopfleiste {
+  flex-wrap: nowrap;
+}
+
+.plakette[data-platz='taler'] {
+  width: 128px;
+  flex: 0 0 auto;
+}
+
+.plakette[data-platz='bewohner'] {
+  width: 84px;
+  flex: 0 0 auto;
+  justify-content: center;
+}
+
+.plakette[data-platz='engpass'] {
+  width: 70px;
+  flex: 0 0 auto;
+  justify-content: center;
+  color: inherit;
+  font: inherit;
+}
+
+.talerStapel {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+  min-width: 0;
+}
+
+.talerStapel .talerZahl {
+  font-size: 18px;
+}
+
+.talerStapel .bilanz {
+  font-size: 10.5px;
+  margin-top: 1px;
+}
+
+.bewohnerZahl {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.engpassZahl {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  background: var(--bs-rot-tief);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.4);
+}
+
+.plakette[data-ernst='mittel'] .engpassZahl {
+  color: #2e1c03;
+  background: var(--bs-gelb);
+}
+
+.plakette[data-ernst='hoch'] > :first-child {
+  animation: pochen 1.6s ease-in-out infinite;
+}
+
+/* Engpässe und Sprünge ------------------------------------------------------ */
+
+.allesGutZeile {
+  margin: 4px 0;
+  font-weight: 800;
+  color: var(--bs-gruen-tief);
+}
+
+.engpassKarte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(228, 87, 74, 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(228, 87, 74, 0.4);
+}
+
+.engpassKarte > small {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bs-rot-tief);
+}
+
+.engpassKarte[data-klein] {
+  margin-top: 10px;
+  padding: 8px 10px;
+}
+
+.engpassKopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.engpassKopf b {
+  font-size: 15px;
+}
+
+.sprungreihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sprungknopf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--bs-braun);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.5), 0 1px 2px rgba(80, 50, 10, 0.2);
+}
+
+.sprungknopf:active {
+  transform: translateY(1px);
+}
+
+.knappListe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.knappListe button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--bs-braun);
+  background: rgba(140, 97, 32, 0.08);
+}
+
+.knappListe b {
+  flex: 1;
+}
+
+.knappListe small {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--bs-braun-leise);
+}
+
+.knappListe small[data-ernst='mittel'] {
+  color: #9a6a00;
+}
+
+.knappListe small[data-ernst='hoch'] {
+  color: var(--bs-rot-tief);
+}
+
+/* Seefahrt: drei Ziele als beschriftete Zeilen. */
+.zielzeile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--bs-braun);
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(140, 97, 32, 0.4), 0 2px 4px rgba(80, 50, 10, 0.12);
+}
+
+.zielzeile .listenText {
+  flex: 1;
+}
+
+.zielzeile b {
+  font-family: var(--bs-anz);
+  font-weight: 400;
+  font-size: 17px;
+}
+
+.pfeil {
+  flex: 0 0 auto;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--bs-braun-leise);
+}
+
+/* Haus: Zufriedenheit erklärt, offene Bedürfnisse mit Grund ------------------ */
+
+.erklaerung {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--bs-braun-leise);
+}
+
+.erklaerung[data-ton='schlecht'] {
+  color: var(--bs-rot-tief);
+}
+
+.erklaerung[data-ton='gut'] {
+  color: var(--bs-gruen-tief);
+}
+
+.bedarfOffen {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bedarfOffen li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 12px;
+  background: rgba(228, 87, 74, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(228, 87, 74, 0.3);
+}
+
+.bedarfOffen .listenText {
+  flex: 1;
+}
+
+.bedarfOffen i {
+  font-style: normal;
+  font-weight: 900;
+  color: var(--bs-rot-tief);
+}
+
+/* Inselliste: die empfohlene Insel ------------------------------------------- */
+
+.inselListe li[data-empfohlen] {
+  background: rgba(242, 193, 78, 0.32);
+  box-shadow: inset 0 0 0 2px var(--bs-messing), 0 0 14px rgba(242, 193, 78, 0.45);
+}
+
+.empfohlen {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #2e1c03;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+}
+
+.empfohlenGrund {
+  font-weight: 800;
+  color: var(--bs-holz-2);
+}
+
+.kleinknopf {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kleinknopf[data-haupt] {
+  color: #2e1c03;
+  background: linear-gradient(180deg, var(--bs-messing-hell), var(--bs-messing));
+  box-shadow: 0 2px 0 var(--bs-messing-tief);
+}
+
+/* Händler: eine Zeile je Ware, Regeln erst nach Antippen --------------------- */
+
+.auftragKopf {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 8px 6px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: var(--bs-braun);
+}
+
+.auftragKopf .listenText {
+  flex: 1;
+}
+
+.auftragVorrat {
+  font-weight: 700;
+  color: var(--bs-braun-leise);
+}
+
+.auftragSatz {
+  font-weight: 800;
+}
+
+.auftragSatz[data-art='kaufen'] {
+  color: var(--bs-gruen-tief);
+}
+
+.auftragSatz[data-art='verkaufen'] {
+  color: #8a5a10;
+}
+
+.auftragRegeln {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px 46px;
+}
+
+.regel .schalter {
+  flex: 1 1 200px;
+  font-size: 13px;
+}
+
+.regel .schalter span {
+  display: flex;
+  flex-direction: column;
+}
+
+.regelPreis {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bs-braun-leise);
+}
+
+.regelZahl {
+  gap: 6px;
+}
+
+.regelZahl b {
+  min-width: 34px;
+  text-align: center;
+  font-size: 16px;
+}
+
+/* Routen-Editor: Zeilen mit Satz, Zusammenfassung ---------------------------- */
+
+.frachtliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.frachtliste li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 6px;
+  border-radius: 12px;
+  background: rgba(140, 97, 32, 0.08);
+  box-shadow: inset 3px 0 0 var(--bs-gruen);
+}
+
+.frachtliste li[data-art='entladen'] {
+  box-shadow: inset 3px 0 0 #c98a2a;
+}
+
+.frachtliste .listenText {
+  flex: 1;
+}
+
+.frachtliste .listenText b {
+  font-size: 14px;
+}
+
+.frachtWeg {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 900;
+  color: var(--bs-braun-leise);
+  background: transparent;
+}
+
+.frachtDazu {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.frachtDazu .warenchip {
+  padding: 0 12px;
+}
+
+.routeSumme {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.routeSumme li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.routeSumme .haltNummer {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+.routeSumme small {
+  font-weight: 800;
+  color: var(--bs-braun-leise);
+  font-variant-numeric: tabular-nums;
+}
+
+.routeSumme li[data-zurueck] {
+  padding-left: 30px;
+  color: var(--bs-braun-leise);
+  font-weight: 700;
+}
+
+/* Bau: was fehlt, mit dem Weg dorthin ----------------------------------------- */
+
+.fehltKarte {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(92vw, 420px);
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 16px;
+  color: var(--bs-braun);
+  background: linear-gradient(180deg, var(--bs-papier), var(--bs-papier-tief));
+  box-shadow: 0 0 0 1.5px var(--bs-holz-tief), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.fehltKarte > small {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bs-rot-tief);
+}
+
+.fehltZeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.fehltZeile > b {
+  font-size: 15px;
+  color: var(--bs-rot-tief);
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+
+.fehltZeile .sprungknopf {
+  min-height: 36px;
+  font-size: 12px;
+}
+
+/* Straßenentwurf am Finger: verwerfen oder mit Feldern und Kosten bauen. */
+.entwurfKnoepfe {
+  display: flex;
+  gap: 8px;
+  width: min(92vw, 420px);
+}
+
+.entwurfKnoepfe .zweitknopf {
+  flex: 0 0 auto;
+}
+
+.entwurfKnoepfe .hauptknopf {
+  flex: 1 1 auto;
+  font-size: 16px;
+  padding: 0 12px;
+}
+
+/* Gestenhinweis beim ersten Einsatz ------------------------------------------- */
+
+.geste {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(84vw, 360px);
+  padding: 10px 16px 10px 12px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  background: var(--bs-ruhig);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  animation: einblenden 400ms ease-out;
+}
+
+/* Ein Finger, der hin und her schiebt — die Geste selbst, ohne Worte lesbar. */
+.gesteFinger {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff, #e6d2ad);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.2);
+  animation: schieben 1.8s ease-in-out infinite;
+}
+
+@keyframes schieben {
+  0%,
+  100% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(7px);
+  }
+}
+
+/* Aufgabe statt Textblock ------------------------------------------------------ */
+
+.hinweis {
+  padding: 10px 12px 10px;
+}
+
+.hinweisKopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.hinweisText {
+  flex: 1;
+  min-width: 0;
+}
+
+.hinweisText small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bs-braun-leise);
+}
+
+.hinweis .hinweisText h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.hinweis p {
+  margin: 0 0 8px;
+}
+
+.hinweisZu {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: 900;
+  color: var(--bs-braun-leise);
+  background: rgba(140, 97, 32, 0.12);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Quer und am PC                                                           */
+/* ------------------------------------------------------------------------ */
+
+@media (min-width: 900px), (orientation: landscape) and (max-height: 560px) {
+  /* Tafeln als Seitenleiste rechts: Die Karte bleibt links ganz sichtbar und bedienbar. */
+  .blattGrund {
+    justify-content: flex-end;
+    align-items: stretch;
+    background: none;
+    pointer-events: none;
+    /* Links neben der Knopfspalte: So bleiben Menü, Ziele, Lager … bedienbar, und man springt
+       direkt von einer Tafel zur nächsten, ohne erst zu schließen. */
+    padding-right: calc(66px + env(safe-area-inset-right));
+  }
+
+  .blatt,
+  .blatt[data-niedrig] {
+    pointer-events: auto;
+    width: 400px;
+    max-width: 42vw;
+    max-height: none;
+    border-radius: 18px;
+    margin: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom));
+    box-shadow: var(--bs-messingrand), -10px 0 30px rgba(0, 0, 0, 0.45);
+    animation-name: blattSeite;
+  }
+
+  @keyframes blattSeite {
+    from {
+      transform: translateX(40%);
+      opacity: 0.4;
+    }
+  }
+
+  .bauleiste {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  /* Steht rechts eine Tafel, rückt die Bauleiste in die freie Kartenfläche links daneben. */
+  .wurzel:has(.blattGrund) .unten {
+    padding-right: min(42vw, 400px);
+    padding-right: calc(min(42vw, 400px) + 66px);
+  }
+
+  .reiter {
+    border-radius: 18px 18px 0 0;
+  }
+
+  .baukarten {
+    border-radius: 18px 18px 0 0;
+  }
+}
+
+/* Querformat am Handy: wenig Höhe — Reiter einzeilig und flach, Knöpfe näher zusammen. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .reiter button {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .reiter button span {
+    font-size: 18px;
+  }
+
+  .baukarte {
+    flex-basis: 100px;
+    padding: 6px;
+  }
+
+  /* Rechts stehen quer die runden Knöpfe über den Karten: Die letzte Karte soll man ganz sehen. */
+  .baukarten {
+    padding-right: calc(58px + env(safe-area-inset-right));
+  }
+
+  /* Quer ist die Höhe knapp: Knöpfe enger zusammen. */
+  .seitenknoepfe {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    gap: 7px;
+  }
+
+  .geste {
+    top: 40%;
+  }
+
+  .tempo {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  }
+
+  /* Quer ist die Kartenmitte knapp: Der Hinweis rückt klein nach links unten. */
+  .hinweis {
+    bottom: calc(max(6px, env(safe-area-inset-bottom)) + 60px);
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    margin: 0;
+    width: min(46vw, 360px);
+    padding: 8px 12px;
+  }
+
+  .hinweis h3 {
+    font-size: 15px;
+  }
+
+  .hinweis p {
+    font-size: 12.5px;
+    margin-bottom: 6px;
+  }
+
+  .seitenknoepfe .rundknopf {
+    width: 40px;
+    height: 40px;
+    font-size: 19px;
+  }
+
+  .meldungen {
+    top: calc(max(8px, env(safe-area-inset-top)) + 60px);
+  }
+
+  .menueInhalt {
+    max-width: 44rem;
+  }
+
+  /* Startmenü quer: links Logo und Knöpfe, rechts die Spielstände — untereinander passte nur der erste Knopf. */
+  .menueInhalt[data-start] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    row-gap: 12px;
+    align-content: center;
+    max-width: 54rem;
+  }
+
+  .menueInhalt[data-start] > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    align-self: end;
+  }
+
+  .menueInhalt[data-start] > :nth-child(2) {
+    display: none;
+  }
+
+  .menueInhalt[data-start] > :nth-child(3) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .menueInhalt[data-start] > :nth-child(4) {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
+
+  .menueInhalt[data-start] > :nth-child(5) {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .menueInhalt[data-start] .platz {
+    min-height: 60px;
+    padding: 6px 10px;
+  }
+}
+
+/* Breiter Bildschirm: Kopfleiste in einer Zeile, Tempo rückt nach oben. */
+@media (min-width: 700px) {
+  .tempo {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  }
+
+  .seitenknoepfe {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  }
+}
+
+@media (hover: hover) {
+  /* Am PC zeigt Überfahren den Namen: Dort gibt es keinen Langdruck. */
+  .rundknopf:hover small {
+    display: block;
+  }
+
+  .baukarte:hover:not(:disabled),
+  .rundknopf:hover,
+  .platz:hover {
+    filter: brightness(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wurzel *,
+  .blattGrund *,
+  .blattGrund {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Inseln                                                                   */
+/* ------------------------------------------------------------------------ */
+
+.inselListe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inselListe li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(59, 36, 16, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(122, 91, 56, 0.25);
+}
+
+.inselListe li[data-eigen] {
+  background: rgba(95, 191, 85, 0.14);
+}
+
+.inselListe li[data-frei] {
+  background: rgba(242, 193, 78, 0.16);
+}
+
+.inselListe .listenText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reiter button[data-hervor],
+  .baukarte[data-hervor] {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--bs-messing-hell);
+  }
+}

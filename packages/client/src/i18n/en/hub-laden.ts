@@ -39,6 +39,8 @@ export default {
   'laden.blaetter.zusatz': 'For {doppelkopf}, {skat} and {zauberer}',
   'laden.tische.titel': 'Tables',
   'laden.tische.zusatz': 'For all card games',
+  'laden.lobbyemotes.titel': 'Lobby emotes',
+  'laden.lobbyemotes.zusatz': 'Your penguin shows them to the party',
   'laden.zurufe.titel': 'Emotes',
   'laden.zurufe.zusatz': 'Work at every table',
   'laden.ruecken.titel': 'Card backs',

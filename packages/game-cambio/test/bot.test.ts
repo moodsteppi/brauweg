@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { botAction } from '../src/bot.js';
+import { botAction, heuristikAktion } from '../src/bot.js';
 import { createParty, standings } from '../src/party.js';
 import { apply, createRound, legalActions } from '../src/round.js';
 import { makeRuleSet } from '../src/ruleset.js';
@@ -44,7 +44,7 @@ test('der Bot tauscht eine gezogene gute Karte gegen eine bekannte schlechte', (
   const st = withStock(
     withHands(runde(), {
       0: [c('C2'), c('C3'), c('C4'), c('C5')],
-      // Platz 0 und 3 kennt er (Startblick): Pik-Koenig = 13, sehr teuer.
+      // Platz 0 und 1 kennt er (Startblick): Pik-Koenig = 13, sehr teuer.
       1: [c('S13'), c('S8'), c('S7'), c('S6')],
       2: [c('H2'), c('H3'), c('H4'), c('H5')],
       3: [c('D2'), c('D3'), c('D4'), c('D5')],
@@ -63,7 +63,7 @@ test('der Bot wirft eine gezogene schlechte Karte ab', () => {
   const st = withStock(
     withHands(runde(), {
       0: [c('C2'), c('C3'), c('C4'), c('C5')],
-      // Bekannt sind Platz 0 und 3: beide billig.
+      // Bekannt sind Platz 0 und 1: beide billig.
       1: [c('S1'), c('S8'), c('S7'), c('S2')],
       2: [c('H2'), c('H3'), c('H4'), c('H5')],
       3: [c('D2'), c('D3'), c('D4'), c('D5')],
@@ -196,4 +196,26 @@ test('beim Endstand gewinnt die NIEDRIGSTE Punktzahl', () => {
   for (const s of tabelle) {
     assert.ok(erster.points <= s.points, 'Platz 1 hat die wenigsten Punkte');
   }
+});
+
+test('Stufen: Anfaenger spielt die Faustregel, ab Standard rechnet der Bot mit und bleibt erlaubt', () => {
+  // Beide ueber ganze Runden — die rechnende Stufe darf genauso wenig etwas
+  // Unerlaubtes vorschlagen wie die Faustregel.
+  for (const stufe of ['anfaenger', 'standard', 'genie'] as const) {
+    let st = runde();
+    for (let i = 0; i < 400 && st.phase !== 'finished'; i++) {
+      const seat = st.turn;
+      const action = botAction(viewFor(st, seat), stufe);
+      if (stufe === 'anfaenger') assert.deepEqual(action, heuristikAktion(viewFor(st, seat)));
+      assert.ok(istErlaubt(st, seat, action), `${stufe}: unerlaubt in Phase ${st.phase}`);
+      st = apply(st, action!);
+    }
+  }
+});
+
+test('Die Sicht fuehrt den ganzen Ablagestapel', () => {
+  const st = runde();
+  const view = viewFor(st, 1);
+  assert.equal(view.ablage.length, 1);
+  assert.equal(view.ablage[0]!.id, view.topDiscard.id);
 });

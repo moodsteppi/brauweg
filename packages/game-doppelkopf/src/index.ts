@@ -16,6 +16,7 @@ export * from './schmeiss.js';
 export * from './round.js';
 export * from './party.js';
 export * from './bot.js';
+export * from './suchbot.js';
 // Der Lernpfad: Lektionen, deren Antworten diese Engine ausrechnet (lernen.ts).
 export * from './lernen.js';
 

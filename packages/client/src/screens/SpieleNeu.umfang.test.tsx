@@ -92,6 +92,22 @@ describe('Umfang im Client', () => {
     fireEvent.click(kopf);
     expect(screen.queryByText('Pro-Subway')).toBeNull();
     // Der Mehrkampf bleibt unabhängig vom Umfang einzelner Spiele angekündigt.
-    expect(screen.getByText('Brauweg-Bock')).toBeTruthy();
+    expect(screen.getByText('BroweG-Bock')).toBeTruthy();
+  });
+});
+
+describe('Pinguin-Kegeln als BroRemote-Spiel folgt dem Umfang', () => {
+  it('fehlt in der Produktion (Umfang ohne kegeln), steht auf staging (ohne Umfang)', async () => {
+    setzeUmfang(['doppelkopf', 'wizard']);
+    zeige();
+    fireEvent.click(await screen.findByRole('tab', { name: 'BroRemote' }));
+    expect(screen.queryByRole('link', { name: /Pinguin-Kegeln/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /BroTanks/ })).toBeTruthy();
+    cleanup();
+    setzeUmfang(null);
+    zeige();
+    fireEvent.click(await screen.findByRole('tab', { name: 'BroRemote' }));
+    expect(screen.getByRole('link', { name: /Pinguin-Kegeln/ })).toHaveAttribute('href', '/broremote?spiel=kegeln');
+    expect(imUmfang('kegeln')).toBe(true);
   });
 });

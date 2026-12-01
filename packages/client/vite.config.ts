@@ -14,7 +14,14 @@ export default defineConfig({
   resolve: {
     alias: {
       '@brauweg/building-kern': fileURLToPath(new URL('../building-kern/src/index.ts', import.meta.url)),
+      '@brauweg/broremote-kern/tanks': fileURLToPath(new URL('../broremote-kern/src/tanks', import.meta.url)),
       '@brauweg/broremote-kern': fileURLToPath(new URL('../broremote-kern/src/index.ts', import.meta.url)),
+      '@brauweg/game-wuerfelglanz': fileURLToPath(new URL('../game-wuerfelglanz/src/index.ts', import.meta.url)),
+      '@brauweg/game-brobluff': fileURLToPath(new URL('../game-brobluff/src/index.ts', import.meta.url)),
+      // Nur Unterpfade (/wertung, /partie, /bahn, /bot, /physik): Der Einstieg
+      // des Pakets laedt Rapier mit Top-Level-await und gehoert dem Server.
+      '@brauweg/game-kegeln': fileURLToPath(new URL('../game-kegeln/src', import.meta.url)),
+      '@brauweg/game-api': fileURLToPath(new URL('../game-api/src/index.ts', import.meta.url)),
       /*
        * Die Simulation der Kartenmanufaktur kommt aus ihrer QUELLE: Der
        * Client rechnet sie in jedem Bild mit, und `npm run build` im
@@ -37,6 +44,15 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    /*
+     * Schriften nie als data:-URL ins CSS einbetten. Fontsource teilt in viele
+     * kleine unicode-range-Teilschriften; Vite bettet alles unter 4096 Byte
+     * ein, und der Server sendet `font-src 'self'` (app.ts) — der Browser
+     * blockierte diese Teile (Meldung von Tom, 13.11.2026, Filler-Match-Suche).
+     * Die CSP bleibt streng; geprueft wird es in `npm run build`
+     * (werkzeug/schrift-ohne-data.mjs).
+     */
+    assetsInlineLimit: (datei: string) => (/\.(woff2?|ttf|otf)$/i.test(datei) ? false : undefined),
     rollupOptions: {
       output: {
         /**

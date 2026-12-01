@@ -78,6 +78,8 @@ export default {
   'anmeldung.code.titel': 'Redeem code',
   'anmeldung.code.feld': 'Code',
   'anmeldung.code.gutgeschrieben': '{muenzen} coins added.',
+  'anmeldung.code.freigeschaltet': '“{name}” unlocked.',
+  'anmeldung.code.admin': 'Admin unlocked: a bot can now quietly play for you at the table.',
   'anmeldung.code.laeuft': 'Redeeming…',
   'anmeldung.code.einloesen': 'Redeem',
 

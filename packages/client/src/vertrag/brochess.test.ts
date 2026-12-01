@@ -9,12 +9,17 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { type Spielart, spielartRegeln, trenneAktionen } from '../minispiele/brochess/geheim';
+import { KLASSISCH, SPEZIAL_MODI, modusFelder } from '../minispiele/brochess/modusliste';
 import type {
   BroChessAufgabe,
   BroChessSicht,
   BroChessWahl,
   BroChessZug,
+  Chess960Sicht,
+  DreiSchachSicht,
   GeheimeDameSicht,
+  HuegelSicht,
+  NebelSicht,
   SecretDameSicht,
 } from '../minispiele/brochess/sicht';
 import { ZEITKONTROLLEN, regelnFuer } from '../minispiele/brochess/zeit';
@@ -64,6 +69,18 @@ type _keinDamenfeldNurImClient = Leer<
   Exclude<keyof GeheimeDameSicht, keyof NonNullable<ModulSecretDame['meine']>>
 >;
 
+type ModulDreiSchach = NonNullable<EchteSicht['dreiSchach']>;
+type _keinDreiSchachFeldNurImClient = Leer<Exclude<keyof DreiSchachSicht, keyof ModulDreiSchach>>;
+
+type ModulChess960 = NonNullable<EchteSicht['chess960']>;
+type _keinChess960FeldNurImClient = Leer<Exclude<keyof Chess960Sicht, keyof ModulChess960>>;
+
+type ModulNebel = NonNullable<EchteSicht['nebel']>;
+type _keinNebelFeldNurImClient = Leer<Exclude<keyof NebelSicht, keyof ModulNebel>>;
+
+type ModulHuegel = NonNullable<EchteSicht['huegel']>;
+type _keinHuegelFeldNurImClient = Leer<Exclude<keyof HuegelSicht, keyof ModulHuegel>>;
+
 // ---------------------------------------------------------------------------
 // Beim Prüfen: Liefert eine echte Partie die Felder auch wirklich?
 // ---------------------------------------------------------------------------
@@ -84,6 +101,10 @@ const FELDER = [
   'vorsprung',
   'vorab',
   'secretDame',
+  'dreiSchach',
+  'chess960',
+  'huegel',
+  'nebel',
 ] as const;
 type _listeVollstaendig = Leer<Exclude<keyof BroChessSicht, (typeof FELDER)[number]>>;
 type _listeOhneKarteileichen = Leer<Exclude<(typeof FELDER)[number], keyof BroChessSicht>>;
@@ -119,11 +140,11 @@ describe('Vertrag BroChess: Zeitauswahl', () => {
 
 describe('Vertrag BroChess: Secret Dame', () => {
   /*
-   * Der Bot kann Secret Dame noch nicht (`botAction` wirft), darum spielt
-   * hier kein `felderEinerPartie`, sondern eine Handvoll Aktionen von Hand —
-   * jede aus `legalActions`, wie der Bildschirm sie auch nimmt.
+   * Hier spielt kein `felderEinerPartie`, sondern eine Handvoll Aktionen von
+   * Hand — jede aus `legalActions`, wie der Bildschirm sie auch nimmt. So
+   * steht fest, in welchem Zustand das Aufdecken geprueft wird.
    */
-  const SECRET_DAME = ['regel', 'wahlLaeuft', 'gewaehlt', 'meine', 'bekannt', 'ereignisse'] as const;
+  const SECRET_DAME = ['regel', 'wahlLaeuft', 'gewaehlt', 'meine', 'bekannt', 'ereignisse', 'meineZuege'] as const;
   type _secretListe = Leer<Exclude<keyof SecretDameSicht, (typeof SECRET_DAME)[number]>>;
 
   it('jede angebotene Spielart nimmt das Modul auch an', () => {
@@ -140,6 +161,47 @@ describe('Vertrag BroChess: Secret Dame', () => {
     // Normal schickt nichts mit: derselbe Tisch wie vor dem Modus.
     expect(spielartRegeln({ modus: 'normal', regel: 'B' })).toEqual({});
   });
+
+  it('jeder Eintrag der Spezial-Modi nimmt das Modul an — in jeder Variante, und der Bot spielt ihn', () => {
+    expect(modusFelder(KLASSISCH)).toEqual({});
+    for (const modus of SPEZIAL_MODI) {
+      const varianten = modus.varianten.length > 0 ? modus.varianten.map((v) => v.id) : [''];
+      for (const variante of varianten) {
+        const felder = modusFelder({ modus: modus.id, variante });
+        expect(felder.modus, `${modus.id}/${variante}`).toBe(modus.id);
+        expect(pruefeRegeln({ tableSize: 2, rounds: 1, ...felder }, 2, 1), `${modus.id}/${variante}`).toEqual([]);
+        // Die Lobby bietet jeden Modus auch gegen den Bot an: Er muss eine ganze Partie tragen.
+        const gesehen = felderEinerPartie(brochess as unknown as Spielmodul, {
+          sitze: 2,
+          runden: 1,
+          seed: 3,
+          config: { ...brochess.defaultConfig(), ...felder },
+          unterobjekte: ['secretDame', 'dreiSchach', 'chess960', 'huegel', 'nebel'],
+        });
+        expect(gesehen.schritte, `${modus.id}/${variante}`).toBeGreaterThan(2);
+        if (modus.id === 'secretDame') {
+          expect([...(gesehen.unter.secretDame ?? [])].sort()).toEqual([...SECRET_DAME].sort());
+        }
+        if (modus.id === 'dreiSchach') {
+          // Die Kronen lesen genau diese beiden Felder.
+          expect([...(gesehen.unter.dreiSchach ?? [])].sort()).toEqual(['gegeben', 'ziel']);
+        }
+        if (modus.id === 'chess960') {
+          // Der Tischkopf zeigt die Nummer der Grundstellung.
+          expect([...(gesehen.unter.chess960 ?? [])]).toEqual(['nummer']);
+        }
+        if (modus.id === 'nebel') {
+          // Das Brett färbt genau diese Felder als Nebel.
+          expect([...(gesehen.unter.nebel ?? [])]).toEqual(['verborgen']);
+        }
+        if (modus.id === 'huegel') {
+          // Das Brett hebt genau diese Felder hervor.
+          expect([...(gesehen.unter.huegel ?? [])]).toEqual(['felder']);
+        }
+      }
+    }
+    // Eine ganze Partie je Modus: unter Last (parallele Testdateien) reichen die 5 s Vorgabe nicht mehr.
+  }, 30_000);
 
   it('liefert Wahl, Sicht und Aufdecken mit genau den Feldern, die der Bildschirm liest', () => {
     let partie = brochess.createParty({

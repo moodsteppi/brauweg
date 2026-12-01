@@ -1,0 +1,41 @@
+/* Die gemalten DreckBro-Bilder (Bilder.tsx), alter wie neuer Tisch. */
+.db-figur {
+  position: relative;
+  display: block;
+  aspect-ratio: 300 / 421;
+}
+.db-figur-pinguin,
+.db-figur-iglu {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+.db-figur-pinguin {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+/* Das Iglu: ein Eisbogen HINTER dem Pinguin, breiter als er und so hoch wie
+   er — der Pinguin steht im Tor, seine Dreckstufe bleibt ganz zu sehen.
+   (Als Ebene davor haette der Bogen Kopf und Brust verdeckt: der Pinguin
+   ist fast anderthalbmal so hoch wie breit.) */
+.db-figur-pinguin { z-index: 1; }
+.db-figur-iglu {
+  z-index: 0;
+  left: -24%;
+  bottom: 4%;
+  width: 148%;
+  height: auto;
+  filter: drop-shadow(0 0 5px rgba(170, 225, 255, 0.9));
+}
+.db-motiv {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.db-figur-tuer { position: absolute; z-index: 2; width: 64%; bottom: 0; right: -12%; }

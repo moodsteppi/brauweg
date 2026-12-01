@@ -11,6 +11,7 @@ const SD: SecretDameSicht = {
   meine: null,
   bekannt: { w: null, b: null },
   ereignisse: [],
+  meineZuege: [],
 };
 
 function sicht(teil: Partial<BroChessSicht>): BroChessSicht {
@@ -30,6 +31,10 @@ function sicht(teil: Partial<BroChessSicht>): BroChessSicht {
     vorsprung: 0,
     vorab: {},
     secretDame: SD,
+    dreiSchach: null,
+    chess960: null,
+    huegel: null,
+    nebel: null,
     ...teil,
   };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 import { api } from '../api';
 import { CardBack, CardFront } from '../CardFace';
@@ -21,10 +21,17 @@ import {
   TurnClock,
   Wartebereich,
   slotFor,
+  type Slot,
 } from '../tisch';
-import { t } from '../i18n';
+import { cardName, t } from '../i18n';
+import { CambioKartenflug } from './CambioKartenflug';
+import { CambioAuswahl } from './CambioAuswahl';
 import { tf, tn } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
+import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
+import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import type { Figur } from '../startseite/lobby';
 
 /**
  * Der Cambio-Tisch.
@@ -96,13 +103,34 @@ export function CambioTable({
    */
   const [ersterTipp, setErsterTipp] = useState<CambioTarget | null>(null);
 
+  const [tauschAuswahl, setTauschAuswahl] = useState(false);
+  const [aktionAmTisch, setAktionAmTisch] = useState(false);
   const round: CambioRoundView | null = view?.view.round ?? null;
+  const [warteAufAbwurf, setWarteAufAbwurf] = useState(false);
+  const abwurf = round?.phase === 'action' && !round.lookedAt && round.lastMove?.to === 'discard'
+    ? round.lastMove.nr : null;
+  useLayoutEffect(() => {
+    if (abwurf === null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setWarteAufAbwurf(false);
+      return;
+    }
+    // Erst sieht man die Karte auf der Ablage landen, dann öffnet sich die Zielwahl.
+    setWarteAufAbwurf(true);
+    const timer = window.setTimeout(() => setWarteAufAbwurf(false), 340);
+    return () => window.clearTimeout(timer);
+  }, [abwurf]);
+
   const zeigeAbrechnung = round?.phase === 'finished' && !!round.result && !abrechnungWeg;
 
   // Beginnt eine neue Runde, ist das Blatt wieder frisch.
   useEffect(() => {
     if (round?.phase !== 'finished') setAbrechnungWeg(false);
   }, [round?.phase]);
+
+  useEffect(() => {
+    setTauschAuswahl(false);
+    setAktionAmTisch(false);
+  }, [round?.phase, round?.turn, round?.inspection, view?.view.roundIndex]);
 
   // Endet die Aktion, ist auch die halbe Auswahl hinfaellig.
   useEffect(() => {
@@ -128,6 +156,34 @@ export function CambioTable({
     ) : (
       <span>{text}</span>
     );
+
+  /* Neuer Kartentisch (kartentisch/Kartentisch.tsx). Vor den fruehen Returns:
+     Hook-Regel. */
+  const [ktNeu] = useState(kartentischNeu);
+  const ktSitze = round?.seats ?? (table?.seats ?? []).map((x) => x.seat);
+  const ktSignale = new Map<number, SitzSignal>();
+  {
+    const ergebnis = round?.phase === 'finished' ? round.result : null;
+    const bester = ergebnis ? Math.min(...ktSitze.map((x) => ergebnis.scores[x] ?? 0)) : null;
+    for (const seat of ktSitze) {
+      ktSignale.set(seat, {
+        // Daumen hoch beim Cambio-Ruf.
+        ansagen: round?.caller === seat ? 1 : 0,
+        stiche: 0,
+        zuruf: emotes[seat] ?? null,
+        // Wenig ist gut: Wer die wenigsten Punkte hat, jubelt.
+        sieger: !!ergebnis && bester !== null && (ergebnis.scores[seat] ?? 0) === bester,
+      });
+    }
+  }
+  const ktHaltungen = useSitzHaltungen(ktSignale);
+  const ktFiguren = figurenAmTisch(
+    ktSitze.map((seat) => {
+      const x = table?.seats.find((y) => y.seat === seat);
+      // Bot heisst: kein Konto (eine kurze Bot-Uebernahme aendert die Figur nicht).
+      return { seat, isBot: !x?.accountId, skin: x?.skin };
+    }),
+  );
 
   // Wartebereich, solange der Tisch nicht voll ist.
   if (!view && table && table.status === 'waiting') {
@@ -162,6 +218,7 @@ export function CambioTable({
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
+        kt={ktNeu ? { spiel: 'cambio', figuren: ktFiguren } : undefined}
       />
     );
   }
@@ -177,10 +234,22 @@ export function CambioTable({
 
   const meinSitz = round.seat;
   const sitzzahl = round.seats.length;
+  const auswahlOffen = round.isMyTurn && round.legal.length > 0 && (
+    (tauschAuswahl && (round.phase === 'turn' || round.phase === 'decide')) ||
+    (round.phase === 'action' && !aktionAmTisch && !warteAufAbwurf)
+  );
+  const schliesseAuswahl = () => {
+    setTauschAuswahl(false);
+    setAktionAmTisch(true);
+    setErsterTipp(null);
+  };
+  const blick = round.inspection === 'peek'
+    ? round.seats.flatMap(seat => (round.hands[seat] ?? []).filter(slot => slot.card).map(slot => ({ seat, slot })))[0]
+    : undefined;
 
   return (
-    <div className="doko doko--cambio">
-      <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
+    <div className={`doko doko--cambio${round.lastMove ? ' hat-kartenflug' : ''}${ktNeu ? ' kt kt--cambio' : ''}`}>
+      {ktNeu ? <KtRaum spiel="cambio" /> : <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />}
 
       <header className="doko-top">
         <button className="doko-icon" onClick={onLeave} aria-label={t('cambio.zurueck')}>
@@ -190,18 +259,43 @@ export function CambioTable({
           <strong>
             {tf('cambio.runde', { nr: view.view.roundIndex + 1, von: view.view.totalRounds })}
           </strong>
-          <span className="muted">{phasenText(round, meinSitz)}</span>
+          <span className="muted" role="status">{phasenText(round, meinSitz)}</span>
+          {round.inspection && <TurnClock deadline={view.interludeDeadline ?? null} />}
         </div>
         <span className="doko-icon is-leer" aria-hidden="true" />
       </header>
 
-      <div className="doko-felt cambio-felt">
+      <div className={`doko-felt cambio-felt seats-${sitzzahl}`}>
+        {ktNeu && <KtTisch spiel="cambio" szene={szene} />}
+        {ktNeu &&
+          round.seats
+            .filter((seat) => seat !== meinSitz)
+            .map((seat) => {
+              const h = haltungVon(ktHaltungen, seat);
+              return (
+                <KtFigur
+                  key={`fig-${seat}`}
+                  slot={slotFor(seat, meinSitz ?? 0, sitzzahl)}
+                  figur={ktFiguren.get(seat) ?? 'basis'}
+                  haltung={h.haltung}
+                  anlass={h.anlass}
+                  zustand={{
+                    aktiv: !round.inspection && round.turn === seat && round.phase !== 'finished',
+                    partei: round.caller === seat ? 'cambio' : null,
+                    weg: view.leftSeats.includes(seat),
+                    sieger: ktSignale.get(seat)?.sieger ?? false,
+                  }}
+                />
+              );
+            })}
         {/* Mitspieler ringsum, jeder mit seinen vier Plaetzen. */}
         {round.seats
           .filter((seat) => seat !== meinSitz)
           .map((seat) => (
             <SitzPlatz
               key={seat}
+              neu={ktNeu}
+              score={view.view.scores[seat] ?? 0}
               seat={seat}
               slot={slotFor(seat, meinSitz ?? 0, sitzzahl)}
               round={round}
@@ -213,6 +307,7 @@ export function CambioTable({
               onTarget={(index) =>
                 zielWaehlen(round, send, { seat, index }, ersterTipp, setErsterTipp)
               }
+              gewaehlt={ersterTipp?.seat === seat ? ersterTipp.index : undefined}
               emote={emotes[seat] ?? null}
             />
           ))}
@@ -227,17 +322,32 @@ export function CambioTable({
           >
             <CardBack deck={deck} />
             <span className="cambio-stapel-zahl">{round.stockCount}</span>
+            {/* Neuer Tisch: Was der Stapel kann, steht am Stapel (codex-Pruefung
+                30.11.2026: der Fusstext allein ging neben „Cambio rufen" unter). */}
+            {ktNeu && erlaubt(round, 'drawStock') && (
+              <span className="kt-cambio-ziehen">{t('cambio.stapel.ziehen')}</span>
+            )}
           </button>
 
-          <div className="cambio-stapel cambio-stapel--offen" aria-label={t('cambio.stapel.offen')}>
+          <button className="cambio-stapel cambio-stapel--offen"
+            disabled={!erlaubt(round, 'takeDiscard')} onClick={() => setTauschAuswahl(true)}
+            aria-label={tf('cambio.wahl.offen', { karte: cardName(round.topDiscard) })}>
             <CardFront card={round.topDiscard} deck={deck} />
-          </div>
+          </button>
         </div>
 
+        {blick?.slot.card && (
+          <div className="cambio-blick" role="status">
+            <span>{tf('cambio.wahl.platzVon', { name: nameOf(blick.seat), nr: blick.slot.index + 1 })}</span>
+            <strong>{cardName(blick.slot.card)}</strong>
+          </div>
+        )}
         {/* Die gezogene Karte liegt gross vor einem und will eingesetzt werden. */}
         {round.drawn && (
           <div className="cambio-gezogen">
-            <span className="cambio-gezogen-hinweis">{t('cambio.gezogen')}</span>
+            <span className="cambio-gezogen-hinweis">
+              {round.drawnEffect ? <AktionsSiegel art={round.drawnEffect} /> : t('cambio.gezogen')}
+            </span>
             <CardFront card={round.drawn} deck={deck} />
           </div>
         )}
@@ -254,14 +364,18 @@ export function CambioTable({
       {meinSitz !== null && (
         <div className="cambio-eigene">
           <div className="cambio-eigene-kopf">
-            <Avatar
-              name={nameOf(meinSitz)}
-              seatIndex={meinSitz}
-              active={round.isMyTurn}
-              deadline={view.turnDeadline ?? null}
-              you
-              avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
-            />
+            {ktNeu ? (
+              <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={round.isMyTurn} />
+            ) : (
+              <Avatar
+                name={nameOf(meinSitz)}
+                seatIndex={meinSitz}
+                active={round.isMyTurn}
+                deadline={view.turnDeadline ?? null}
+                you
+                avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
+              />
+            )}
             <div className="cambio-eigene-text">
               <strong>{nameOf(meinSitz)}</strong>
               <span className="muted">{punkteText(view.view.scores, meinSitz)}</span>
@@ -269,7 +383,7 @@ export function CambioTable({
             <TurnClock deadline={round.isMyTurn ? (view.turnDeadline ?? null) : null} />
           </div>
 
-          <div className="cambio-plaetze">
+          <div className="cambio-plaetze" data-cambio-hand={meinSitz}>
             {round.hands[meinSitz]?.map((slot) => (
               <PlatzKarte
                 key={slot.index}
@@ -294,15 +408,32 @@ export function CambioTable({
         </div>
       )}
 
+      <CambioKartenflug key={tableId + ':' + view.view.roundIndex} round={round} deck={deck} />
+
       {/* Die Schaltflaechen des Zuges. */}
       <div className="cambio-aktionen">
-        <Aktionsleiste
-          round={round}
-          send={send}
-          ersterTipp={ersterTipp}
-          onAuswahlZurueck={() => setErsterTipp(null)}
-        />
+        {round.legal.length > 0 && round.isMyTurn && (
+          <>
+            {erlaubt(round, 'drawStock') && <button className="cambio-knopf" onClick={() => sende(round, send, 'drawStock')}>{t('cambio.stapel.ziehen')}</button>}
+            {erlaubt(round, 'takeDiscard') && <button className="cambio-knopf" onClick={() => setTauschAuswahl(true)}>{t('cambio.wahl.nehmen')}</button>}
+            {erlaubt(round, 'callCambio') && <button className="cambio-knopf is-ruf" onClick={() => sende(round, send, 'callCambio')}>{t('cambio.knopf.rufen')}</button>}
+            {erlaubt(round, 'swap') && <button className="cambio-knopf" onClick={() => setTauschAuswahl(true)}>{t('cambio.wahl.eintauschen')}</button>}
+            {erlaubt(round, 'discardDrawn') && <button className="cambio-knopf" onClick={() => sende(round, send, 'discardDrawn')}>
+              {round.drawnEffect ? t(`cambio.wahl.${round.drawnEffect}`) : t('cambio.knopf.abwerfen')}
+            </button>}
+            {aktionAmTisch && erlaubt(round, 'skipAction') && <button className="cambio-knopf" onClick={() => sende(round, send, 'skipAction')}>{t('cambio.knopf.nichtTauschen')}</button>}
+            {round.phase === 'action' && <button className="cambio-knopf" onClick={() => { setWarteAufAbwurf(false); setAktionAmTisch(false); }}>{t('cambio.wahl.kartenwahl')}</button>}
+          </>
+        )}
       </div>
+      {auswahlOffen && (
+        <CambioAuswahl round={round} deck={deck} nameOf={nameOf} erster={ersterTipp} onClose={schliesseAuswahl}
+          onTarget={ziel => zielWaehlen(round, send, ziel, ersterTipp, setErsterTipp)}
+          onSkip={() => sende(round, send, 'skipAction')}
+          istZiel={ziel => istZiel(round, ziel.seat, ziel.index)}
+          titel={round.phase === 'action' ? aktionsText(round) : t('cambio.wahl.ersetzen')}
+        />
+      )}
 
       {/* Zurufe nur fuer Mitspieler — dieselbe Regel wie an den anderen Tischen. */}
       {meinSitz !== null && (
@@ -332,6 +463,7 @@ export function CambioTable({
           view={view.view}
           deck={deck}
           nameOf={nameOf}
+          figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
           onClose={() => setAbrechnungWeg(true)}
         />
       )}
@@ -386,6 +518,23 @@ function zieleVon(action: Action): CambioTarget[] {
   return (action.targets as CambioTarget[] | undefined) ?? [];
 }
 
+function AktionsSiegel({ art }: { art: NonNullable<CambioRoundView['drawnEffect']> }) {
+  const pfad = {
+    peekOwn: 'M2 12Q12 1 22 12Q12 23 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+    peekOther: 'm3 14 12-9 4 6-13 7zM15 5l2-2 5 8-3 1M10 16l-3 5m5-6 4 6',
+    blindSwap: 'M3 8h17l-4-4m4 12H3l4 4M20 8l-4 4M3 16l4-4',
+    lookAndSwap: 'm12 2 8 9-8 11-8-11zM12 3v17M5 11h14',
+  };
+  return (
+    <span className="cambio-siegel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <path d={pfad[art]} strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      {t(`cambio.siegel.${art}`)}
+    </span>
+  );
+}
+
 /**
  * Einen Platz antippen.
  *
@@ -432,8 +581,10 @@ function zielWaehlen(
             (gleich(z[0]!, ziel) && gleich(z[1]!, erster)))
         );
       });
-      if (paar) send(paar);
-      setErster(null);
+      if (paar) {
+        send(paar);
+        setErster(null);
+      }
       return;
     }
 
@@ -464,6 +615,8 @@ function punkteText(scores: Record<number, number>, seat: number): string {
 
 /** Was gerade zu tun ist, in einem Satz. */
 function phasenText(round: CambioRoundView, meinSitz: number | null): string {
+  if (round.inspection === 'opening') return t(round.seat === null ? 'cambio.merken.warten' : 'cambio.merken.start');
+  if (round.inspection === 'peek') return t('cambio.merken.blick');
   if (round.phase === 'finished') return t('cambio.phase.aufgedeckt');
   if (!round.isMyTurn) {
     return t(round.turn === meinSitz ? 'cambio.phase.duAmZug' : 'cambio.phase.andereAmZug');
@@ -520,17 +673,21 @@ function PlatzKarte({
       className={`cambio-platz${waehlbar ? ' is-waehlbar' : ''}${slot.card ? ' is-bekannt' : ''}${
         gewaehlt ? ' is-gewaehlt' : ''
       }`}
+      data-cambio-slot={slot.index}
       disabled={!waehlbar}
       onClick={onClick}
       aria-label={slot.card ? undefined : tf('cambio.platz.verdeckt', { nr: slot.index + 1 })}
     >
       {slot.card ? <CardFront card={slot.card} deck={deck} /> : <CardBack deck={deck} />}
+      {!slot.card && <span className="cambio-platz-nr" aria-hidden="true">{slot.index + 1}</span>}
     </button>
   );
 }
 
 /** Ein Mitspieler mit seinen vier Plätzen. */
 function SitzPlatz({
+  neu = false,
+  score = 0,
   seat,
   slot,
   round,
@@ -540,8 +697,12 @@ function SitzPlatz({
   deadline,
   onShowProfile,
   onTarget,
+  gewaehlt,
   emote,
 }: {
+  /** Neuer Kartentisch: Pinguin hinter der Kante, die vier Plätze als 2 × 2 davor. */
+  neu?: boolean;
+  score?: number;
   seat: number;
   slot: string;
   round: CambioRoundView;
@@ -551,10 +712,51 @@ function SitzPlatz({
   deadline: number | null;
   onShowProfile: (accountId: string) => void;
   onTarget: (index: number) => void;
+  gewaehlt?: number;
   emote: string | null;
 }): React.JSX.Element {
-  const dran = round.turn === seat && round.phase !== 'finished';
+  const dran = !round.inspection && round.turn === seat && round.phase !== 'finished';
   const fertig = round.caller !== null && round.afterCall.includes(seat);
+
+  if (neu) {
+    return (
+      <KtPlatz
+        slot={slot as Slot}
+        aktiv={dran}
+        partei={round.caller === seat ? 'cambio' : null}
+        name={
+          accountId ? (
+            <button className="spielername" onClick={() => onShowProfile(accountId)}>
+              {name}
+            </button>
+          ) : (
+            <span>{name}</span>
+          )
+        }
+        punkte={score}
+        band={round.caller === seat ? <em className="kt-band kt-band--cambio">Cambio!</em> : null}
+        uhr={dran && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        marken={fertig ? <em className="doko-tag">{t('cambio.tag.fertig')}</em> : null}
+        zuruf={emote ? <EmoteBlase emote={emote} /> : null}
+        count={0}
+        deck={deck}
+        vorne={
+          <div data-cambio-hand={seat} className="cambio-plaetze cambio-plaetze--fremd kt-cambio-vier">
+            {round.hands[seat]?.map((s) => (
+              <PlatzKarte
+                key={s.index}
+                slot={s}
+                deck={deck}
+                gewaehlt={gewaehlt === s.index}
+                waehlbar={istZiel(round, seat, s.index)}
+                onClick={() => onTarget(s.index)}
+              />
+            ))}
+          </div>
+        }
+      />
+    );
+  }
 
   return (
     <div className={`doko-opp at-${slot}${dran ? ' is-active' : ''}`}>
@@ -576,12 +778,13 @@ function SitzPlatz({
         {round.caller === seat && <em className="doko-tag">Cambio</em>}
         {fertig && <em className="doko-tag">{t('cambio.tag.fertig')}</em>}
       </div>
-      <div className="cambio-plaetze cambio-plaetze--fremd">
+      <div data-cambio-hand={seat} className="cambio-plaetze cambio-plaetze--fremd">
         {round.hands[seat]?.map((s) => (
           <PlatzKarte
             key={s.index}
             slot={s}
             deck={deck}
+            gewaehlt={gewaehlt === s.index}
             waehlbar={istZiel(round, seat, s.index)}
             onClick={() => onTarget(s.index)}
           />
@@ -592,112 +795,33 @@ function SitzPlatz({
   );
 }
 
-/**
- * Die Schaltflächen des Zuges.
- *
- * Beim Blindtausch braucht es zwei Ziele. Der erste Tipp wird hier gemerkt,
- * der zweite schickt die fertige Aktion — deshalb hat diese Leiste als
- * einzige Stelle einen eigenen Zustand.
- */
-function Aktionsleiste({
-  round,
-  send,
-  ersterTipp,
-  onAuswahlZurueck,
-}: {
-  round: CambioRoundView;
-  send: (action: Action) => void;
-  /** Beim Blindtausch der bereits angetippte Platz. */
-  ersterTipp: CambioTarget | null;
-  onAuswahlZurueck: () => void;
-}): React.JSX.Element | null {
-  if (!round.isMyTurn) return null;
-
-  if (round.phase === 'turn') {
-    return (
-      <>
-        {erlaubt(round, 'callCambio') && (
-          <button className="cambio-knopf is-ruf" onClick={() => sende(round, send, 'callCambio')}>
-            {t('cambio.knopf.rufen')}
-          </button>
-        )}
-        <span className="cambio-hinweis">{t('cambio.hinweis.turn')}</span>
-      </>
-    );
-  }
-
-  if (round.phase === 'decide') {
-    return (
-      <>
-        <button className="cambio-knopf" onClick={() => sende(round, send, 'discardDrawn')}>
-          {t('cambio.knopf.abwerfen')}
-        </button>
-        <span className="cambio-hinweis">{t('cambio.hinweis.decide')}</span>
-      </>
-    );
-  }
-
-  if (round.phase === 'action') {
-    if (round.pendingAction === 'blindSwap') {
-      return <BlindtauschLeiste erster={ersterTipp} onZurueck={onAuswahlZurueck} />;
-    }
-    return (
-      <>
-        {erlaubt(round, 'skipAction') && (
-          <button className="cambio-knopf" onClick={() => sende(round, send, 'skipAction')}>
-            {t('cambio.knopf.nichtTauschen')}
-          </button>
-        )}
-        <span className="cambio-hinweis">{aktionsText(round)}</span>
-      </>
-    );
-  }
-
-  return null;
-}
-
-/**
- * Blindtausch: zwei Ziele nacheinander.
- *
- * Die zulässigen Paare stehen fertig in `legal`; hier wird nur gemerkt, was
- * zuerst angetippt wurde, und beim zweiten Tipp das passende Paar gesucht.
- */
-function BlindtauschLeiste({
-  erster,
-  onZurueck,
-}: {
-  erster: CambioTarget | null;
-  onZurueck: () => void;
-}): React.JSX.Element {
-  return (
-    <>
-      <span className="cambio-hinweis">
-        {t(erster ? 'cambio.blind.zweite' : 'cambio.blind.erste')}
-      </span>
-      {erster && (
-        <button className="cambio-knopf" onClick={onZurueck}>
-          {t('cambio.blind.zurueck')}
-        </button>
-      )}
-    </>
-  );
-}
-
 /** Abrechnung nach einer Runde: alle Hände offen, dazu die Punktetafel. */
 function Rundenblatt({
   round,
   view,
   deck,
   nameOf,
+  figurOf,
   onClose,
 }: {
   round: CambioRoundView;
   view: CambioGameView;
   deck: Deck;
   nameOf: (seat: number) => string;
+  /** Neuer Kartentisch: Skin-Porträt vor dem Namen. */
+  figurOf?: (seat: number) => Figur | undefined;
   onClose: () => void;
 }): React.JSX.Element {
   const r = round.result!;
+  const kopf = (seat: number): React.JSX.Element => {
+    const figur = figurOf?.(seat);
+    return (
+      <span className="cambio-abrechnung-name">
+        {figur && <KtEigenesBild figur={figur} aktiv={false} klein />}
+        {nameOf(seat)}
+      </span>
+    );
+  };
 
   return (
     <div className="doko-sheet" onClick={onClose}>
@@ -717,7 +841,7 @@ function Rundenblatt({
             .sort((a, b) => (r.scores[a] ?? 0) - (r.scores[b] ?? 0))
             .map((seat) => (
               <li key={seat}>
-                <span className="cambio-abrechnung-name">{nameOf(seat)}</span>
+                {kopf(seat)}
                 <span className="cambio-abrechnung-karten">
                   {(r.hands[seat] ?? []).map((card: Card) => (
                     <CardFront card={card} deck={deck} key={card.id} />
@@ -740,7 +864,7 @@ function Rundenblatt({
             .sort((a, b) => (view.scores[a] ?? 0) - (view.scores[b] ?? 0))
             .map((seat) => (
               <li key={seat}>
-                <span>{nameOf(seat)}</span>
+                {kopf(seat)}
                 <span>{view.scores[seat] ?? 0}</span>
               </li>
             ))}

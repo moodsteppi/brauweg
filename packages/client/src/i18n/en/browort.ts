@@ -6,6 +6,16 @@ import type { Woerterbuch } from '../woerterbuch';
  * `browort.ui.deutschesWortspiel` dem Spieler.
  */
 export default {
+  'browort.ui.modus': 'Game mode',
+  'browort.ui.klassisch': 'Classic',
+  'browort.ui.vierWoerter': 'One guess for four daily words',
+  'browort.ui.vierStand': '{n}/4 solved',
+  'browort.ui.versucheStand': 'Guesses {n}/{max}',
+  'browort.ui.wortNr': 'Word {n}',
+  'browort.ui.alleVier': 'All four words solved!',
+  'browort.ui.rundeVorbei': 'Round complete.',
+  'browort.ui.tastaturFeld': 'Key colours for word {n}. Tap a word heading to switch.',
+
   'browort.ui.deutschesWortspiel': 'German word game',
 
   // Browort: Kopf, Laden

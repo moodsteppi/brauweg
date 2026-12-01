@@ -41,6 +41,9 @@ export default {
   'tisch.frei': 'frei',
   'tisch.ausgestiegen': 'ausgestiegen',
   'tisch.stichzahl': '{anzahl} Stiche gewonnen',
+  /** Punktestand am Namensschild des neuen Kartentischs (kartentisch/). */
+  'tisch.punkteKurz': '{punkte} Pkt.',
+  'tisch.amZug': 'am Zug',
   'tisch.vorgemerkt': 'Vorgemerkt',
   'tisch.sticht': 'Sticht',
   'tisch.gast': 'Ein Gast spielt mit - diese Runde zählt nicht für die Rangliste.',
@@ -62,9 +65,27 @@ export default {
   'tisch.botStufe.standard.text':
     'Solider Vereinsspieler: spielt Ässe früh, hält Trümpfe, schmiert dem Partner. Sagt nichts an.',
   'tisch.botStufe.experte.text':
-    'Zieht bei starkem Blatt die Trümpfe und sagt Re oder Kontra an, wenn die Hand es trägt.',
+    'Zählt mit, was schon gespielt wurde, zieht bei starkem Blatt die Trümpfe und sagt Re oder Kontra an, wenn die Hand es trägt.',
   'tisch.botStufe.genie.text':
-    'Zählt mit, was schon gespielt wurde, und wählt die Karte mit dem sichersten Gewinn. Richtig stark.',
+    'Rechnet vor jedem Zug viele mögliche Kartenverteilungen durch und legt die Karte mit dem besten Ergebnis. Sagt an und spielt Soli, wenn die Rechnung es trägt. Sehr stark.',
+  'tisch.botStufe.skat.standard.text':
+    'Rechnet kurz: zieht ein paar mögliche Kartenverteilungen und spielt darauf die beste Karte. Reizt, drückt und spielt auch Grand und Null.',
+  'tisch.botStufe.skat.experte.text':
+    'Rechnet gründlicher, mit mehr Kartenverteilungen. Sagt Kontra und Re, wenn die Rechnung es trägt.',
+  'tisch.botStufe.skat.genie.text':
+    'Rechnet vor jedem Zug viele mögliche Kartenverteilungen durch, beim Reizen jede Spielart samt Hand. Sehr stark.',
+  'tisch.botStufe.wizard.standard.text':
+    'Spielt die Runde vor Ansage und Karte ein paarmal mit möglichen Kartenverteilungen durch.',
+  'tisch.botStufe.wizard.experte.text':
+    'Spielt die Runde vor jeder Ansage und jeder Karte öfter durch.',
+  'tisch.botStufe.wizard.genie.text':
+    'Spielt die Runde vor jeder Ansage und Karte viele Male durch und wählt, was im Mittel am meisten bringt. Sehr stark.',
+  'tisch.botStufe.cambio.standard.text':
+    'Merkt sich den Ablagestapel und schätzt verdeckte Karten danach. Ruft Cambio nach Gefühl.',
+  'tisch.botStufe.cambio.experte.text':
+    'Merkt sich alles und rechnet kurz nach, ob sich der Ruf lohnt.',
+  'tisch.botStufe.cambio.genie.text':
+    'Merkt sich alles und ruft erst, wenn der Ruf in fast allen durchgerechneten Fällen gelingt.',
 
   'tisch.warten.titel': 'Wartet auf Mitspieler',
   'tisch.warten.voll': 'Alle Plätze belegt, es geht gleich los…',
@@ -104,4 +125,16 @@ export default {
   'tisch.anfrage.gastgeber': 'Der Gastgeber',
   'tisch.anfrage.abgelehntText': '{wer} hat abgelehnt - oder der Tisch ist inzwischen voll.',
   'tisch.anfrage.warteText': '{wer} muss dich hereinlassen. Sobald die Zusage kommt, geht es an den Tisch.',
+  'tisch.einladen.knopf': 'Freund einladen',
+  'tisch.einladen.titel': 'Freund einladen',
+  'tisch.einladen.hinweis': 'Dein Freund bekommt eine Mitteilung aufs Handy und kann sich direkt an den Tisch setzen.',
+  'tisch.einladen.leer': 'Noch keine Freunde. Füge Mitspieler über ihr Profil hinzu.',
+  'tisch.einladen.einladen': 'Einladen',
+  'tisch.einladen.laeuft': 'Lädt ein…',
+  'tisch.einladen.benachrichtigt': 'wurde benachrichtigt',
+  'tisch.einladen.nichtErreichbar': 'nicht erreichbar (keine App)',
+  'tisch.einladen.fehler': 'Hat nicht geklappt',
+  'tisch.einladen.schliessen': 'Fertig',
+  'tisch.vertreten.knopf': 'Bot übernimmt',
+  'tisch.vertreten.an': 'Bot spielt für dich',
 } satisfies Woerterbuch;

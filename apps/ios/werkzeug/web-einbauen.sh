@@ -37,12 +37,20 @@ rm -rf "$ZIEL"
 mkdir -p "$ZIEL"
 ditto "$QUELLE" "$ZIEL"
 
-# Was NICHT ins App-Paket gehoert — dieselbe Liste wie bei Android: Startbilder
-# und Homescreen-Symbole der Safari-Fassung, Entwuerfe. Zusammen mehrere
-# Megabyte, die jedes Geraet sonst mitschleppt, ohne sie je zu zeigen.
-for weg in start hub-entwuerfe icon-1024.png appicon.png; do
+# Was NICHT ins App-Paket gehoert: Startbilder und Homescreen-Symbole der
+# Safari-Fassung, Entwuerfe. Zusammen mehrere Megabyte, die jedes Geraet sonst
+# mitschleppt, ohne sie je zu zeigen.
+#
+# Von `start/` nur die Startbilder (`start/start-*.png`), NICHT der ganze
+# Ordner: Seit dem 29.11.2026 liegen unter `start/gruppe/` und `start/spind/`
+# die Bilder der neuen Startseite (Buehne, Pinguine, Holzleisten). Bis zum
+# 30.11.2026 stand hier `start` — die App zeigte die neue Startseite dann ohne
+# ein einziges Bild, weil `brauweg://app/start/gruppe/…` ehrlich 404 lieferte
+# (PaketSchema.swift).
+for weg in hub-entwuerfe icon-1024.png appicon.png; do
   rm -rf "$ZIEL/$weg"
 done
+rm -f "$ZIEL"/start/start-*.png
 
 # Welcher Stand im Paket liegt: beantwortet „laeuft da wirklich der neue
 # Client?", ohne zu raten — dieselbe Datei wie bei Android.

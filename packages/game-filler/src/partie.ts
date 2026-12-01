@@ -127,6 +127,19 @@ export const GRAUTOENE = 5;
 export const LEERZUEGE_MAX = 6;
 
 /**
+ * Die Leerzug-Grenze fuer eine Partie mit `anzahl` Sitzen: LEERZUEGE_MAX zu
+ * zweit, zu viert das Doppelte.
+ *
+ * Gemeint sind drei leere RUNDEN, nicht sechs Zuege. Zu viert waeren sechs
+ * Zuege anderthalb Runden, und die Partie endete schon, wenn zwei
+ * eingeschlossene Sitze und zwei Pechvoegel hintereinander nichts holen —
+ * waehrend um ein Feld noch gespielt wird.
+ */
+export function leerzuegeGrenze(anzahl: number): number {
+  return anzahl > 2 ? Math.ceil((LEERZUEGE_MAX * anzahl) / 2) : LEERZUEGE_MAX;
+}
+
+/**
  * So viele Zuege zu Beginn sind mauerfrei — ueber beide Sitze gezaehlt.
  *
  * Drei: der erste Zug beider und der zweite des Anfaengers. Erst der zweite
@@ -262,6 +275,63 @@ export interface FillerPartie {
    * (adapter.ts).
    */
   readonly aufgegeben: number | null;
+  /**
+   * Sitze, die zu viert aufgegeben haben und ausgeschieden sind — in der
+   * Reihenfolge, in der sie ausstiegen (Wunsch Niklas, 26.11.2026).
+   *
+   * Zu viert beendet Aufgeben nicht mehr die ganze Partie: Drei Spieler
+   * mitten im Rennen verloren sonst ihre Partie, weil einer keine Lust mehr
+   * hatte. Der Ausgeschiedene behaelt seine Felder (sie bleiben belegt),
+   * wird in der Zugfolge uebersprungen, sperrt keine Farbe mehr und erreicht
+   * nichts mehr — siehe `aktiveSitze`. Zu zweit bleibt es beim alten Ende
+   * ueber `aufgegeben`.
+   *
+   * Die Reihenfolge ist die Wertung unter ihnen: Wer spaeter ausstieg, steht
+   * besser da (`platzierungen`).
+   *
+   * Optional und NICHT nachgeruestet, aus demselben Grund wie `autoEnde`:
+   * Fehlt es, ist niemand ausgeschieden — und jeder Zustand von vorher
+   * (auch jeder Fingerabdruck einer Bot-Partie) bleibt Byte fuer Byte gleich.
+   */
+  readonly ausgeschieden?: readonly number[];
+  /**
+   * Die Felder, die das automatische Ende verteilt hat, in der Reihenfolge,
+   * in der der Bildschirm sie zeigen soll — oder nichts.
+   *
+   * Steht nur in einer Partie, die so zu Ende ging (Wunsch Niklas,
+   * 21.11.2026): Sobald kein freies Feld mehr von zwei Sitzen erreichbar ist,
+   * gibt es nichts mehr zu entscheiden, nur noch abzuholen — und das Abholen
+   * Zug um Zug waere eine Pflichtuebung, bei der der Eingeschlossene seinem
+   * Gegner minutenlang zusieht. Siehe `autoEndeVerteilung`.
+   *
+   * Optional und nicht nachgeruestet: Eine Partie ohne das Feld — jede von
+   * vor dem 23.11.2026 und jede, die anders endet — hat schlicht keines
+   * erlebt. Ein `[]` waere dagegen eine Aussage ("Auto-Ende ohne Felder"),
+   * die nie stattfand.
+   */
+  readonly autoEnde?: readonly AutoEndeFeld[];
+}
+
+/** Ein Feld, das das automatische Ende einem Sitz zugeschlagen hat. */
+export interface AutoEndeFeld {
+  readonly platz: number;
+  readonly sitz: number;
+  /**
+   * Die Farbe, die das Feld VOR der Verteilung trug.
+   *
+   * Steht hier, weil der Bildschirm das Ende abspielt (seit dem 23.11.2026)
+   * und dafuer das Brett davor zeigen muss: Im fertigen Zustand traegt das
+   * Feld schon die Gebietsfarbe, und die alte Farbe zu raten hiesse, eine
+   * Regel im Client zu bauen. Kein Geheimnis — die Liste steht erst nach dem
+   * Ende in der Sicht, und dann faellt der Nebel ohnehin.
+   */
+  readonly vorher: number;
+  /**
+   * Was das Feld seinem Sitz gebracht hat: 1, mit Stern 1 + STERN_BONUS.
+   * Damit der Zaehler beim Abspielen mitlaeuft, ohne dass der Client den
+   * Sternbonus kennen muss.
+   */
+  readonly punkte: number;
 }
 
 export type FillerAktion =
@@ -277,8 +347,9 @@ export type FillerAktion =
   /**
    * Aufgeben (seit dem 06.11.2026, wie bei BroChess). Jederzeit durch den
    * Sitz selbst, auch wenn der Gegner am Zug ist — wer aussteigen will, soll
-   * nicht erst auf seinen Zug warten muessen. Die Partie ist danach zu Ende,
-   * der Gegner hat gewonnen, unabhaengig vom Punktestand.
+   * nicht erst auf seinen Zug warten muessen. Zu zweit ist die Partie danach
+   * zu Ende, der Gegner hat gewonnen, unabhaengig vom Punktestand. Zu viert
+   * scheidet nur der Sitz aus (seit dem 26.11.2026, siehe `ausgeschieden`).
    *
    * Steht bewusst NICHT in `erlaubteZuege`: Daraus waehlt der Bot, und der
    * gibt nie auf. Der Bildschirm bietet die Aktion von sich aus an — eine
@@ -443,14 +514,47 @@ export function erstellePartie(
    * hier stehen nur noch die beiden Felder im Snapshot, und nur in den
    * Spielarten, die einen haben — eine Nebel-Partie sieht aus wie vorher.
    */
+  /*
+   * Zu viert (Extreme, seit dem 23.11.2026) OHNE Ausgleich: Die Zahlen in
+   * AUSGLEICH_JE_SPIELART sind zu zweit gemessen und gelten dem einen
+   * Nachziehenden. Zu viert gibt es drei, und wer davon wie viel braucht,
+   * misst erst die Folgekarte (werkzeug/zu-viert.mjs) — bis dahin bekommt
+   * niemand etwas, statt dass Sitz 1 zwei Mauern aus der falschen Messung
+   * erbt.
+   */
+  const mitAufbau = aufbauFuer(regeln);
+  // Auch ein ausdruecklich mitgeschickter Zuschlag faellt zu viert weg.
+  const {
+    barrierenZuschlagSitz1: _mauerZuschlag,
+    punkteZuschlagSitz1: _punktZuschlag,
+    ...ohneAusgleich
+  } = mitAufbau;
   const {
     farbenJeSpielart: _jeSpielart,
     aufbauJeSpielart: _aufbau,
     ausgleichJeSpielart: _ausgleich,
     ...ohneTabelle
-  } = ausgleichFuer(aufbauFuer(regeln));
+  } = sitze.length === 2 ? ausgleichFuer(mitAufbau) : ohneAusgleich;
+  /*
+   * Die mauerfreie Eroeffnung zaehlt Zuege ueber ALLE Sitze, gemeint ist sie
+   * aber je Spieler: In Extreme "drei Runden je Spieler, also sechs Zuege"
+   * (AUFBAU_JE_SPIELART). Zu viert waeren sechs Zuege anderthalb Runden —
+   * der dritte und vierte Sitz duerften schon in ihrem zweiten Zug mauern.
+   * Also hochrechnen, damit jeder gleich viele Runden frei hat; zu zweit
+   * bleibt die Zahl, wie sie ist (und wird auch nicht neu in den Snapshot
+   * geschrieben).
+   */
+  const eroeffnung =
+    sitze.length > 2
+      ? {
+          mauerfreieZuege: Math.ceil(
+            ((ohneTabelle.mauerfreieZuege ?? MAUERFREIE_ZUEGE) * sitze.length) / 2,
+          ),
+        }
+      : {};
   const gueltigeRegeln: FillerRegelnFest = {
     ...ohneTabelle,
+    ...eroeffnung,
     /*
      * Die Farbzahl steht ab hier fest in der Partie, die Tabelle je Spielart
      * nicht: Sie beschreibt nur, womit ein Tisch AUFGEMACHT wird, und stuende
@@ -486,11 +590,18 @@ export function erstellePartie(
    * wie davor.
    */
   const paare = gueltigeRegeln.sternPaare ?? 0;
+  /*
+   * Zu viert liegen die Sterne vierfach gespiegelt (zieheSternViertel), damit
+   * JEDE Ecke dieselben Wege hat — die Punktspiegelung allein stellt nur die
+   * zwei Ecken einer Diagonale gleich. Zu zweit bleibt alles, wie es war.
+   */
   const sterne = !mitSternen(gueltigeRegeln.variante)
     ? []
-    : paare > 0
-      ? zieheSternPaare(spalten, zeilen, sitze, paare, zufall)
-      : zieheSterne(spalten, zeilen, sitze, zufall);
+    : sitze.length === 4
+      ? zieheSternViertel(spalten, zeilen, sitze, Math.max(1, Math.ceil(paare / 2)), zufall)
+      : paare > 0
+        ? zieheSternPaare(spalten, zeilen, sitze, paare, zufall)
+        : zieheSterne(spalten, zeilen, sitze, zufall);
 
   const besitzer: (number | null)[] = new Array(feld.length).fill(null);
   const farbe: Record<number, number> = {};
@@ -506,7 +617,9 @@ export function erstellePartie(
      * Auswahl mehr als jeder folgende. Die Ecken liegen weit auseinander, das
      * Brett verbietet also nichts — hier wird eine Farbe gesucht, die weder
      * ein Nachbar noch eine andere Ecke schon traegt. Bei sechs Farben und
-     * hoechstens fuenf Sperren gibt es die immer.
+     * hoechstens fuenf Sperren gibt es die immer — zu viert (nur Extreme,
+     * sieben Farben) sind es hoechstens drei Ecken und zwei Nachbarn, also
+     * ebenfalls fuenf.
      */
     if (belegt.has(feld[ecke]!)) {
       const verboten = new Set<number>(belegt);
@@ -664,6 +777,77 @@ function zieheSternPaare(
   return sterne.sort((a, b) => a - b);
 }
 
+/**
+ * Die vier Spiegelbilder eines Platzes: er selbst, an der senkrechten
+ * Mittelachse gespiegelt, an der waagrechten, und an beiden (= an der Mitte
+ * punktgespiegelt, `spiegelPlatz`). Mehrfach, wenn er auf einer Achse liegt.
+ */
+export function viertelBilder(platz: number, spalten: number, zeilen: number): number[] {
+  const x = platz % spalten;
+  const y = Math.floor(platz / spalten);
+  const xs = spalten - 1 - x;
+  const ys = zeilen - 1 - y;
+  return [y * spalten + x, y * spalten + xs, ys * spalten + x, ys * spalten + xs];
+}
+
+/**
+ * Sterne zu viert: je ein Stern mit seinen drei Spiegelbildern
+ * (`viertelBilder`), `gruppen` Vierergruppen (seit dem 23.11.2026, Extreme
+ * zu viert).
+ *
+ * Vierfach, weil jetzt alle vier Ecken besetzt sind: Die beiden Spiegelungen
+ * an den Mittelachsen bilden jede Ecke auf jede andere ab (unten links ->
+ * unten rechts, -> oben links, -> oben rechts), und die Sternmenge bleibt
+ * unter beiden gleich. Jeder Sitz hat also zu seinen Sternen genau die Wege,
+ * die jeder andere zu seinen hat. Das 12 x 11-Brett ist nicht quadratisch,
+ * die Diagonalspiegelung gibt es deshalb nicht — und sie braucht es auch
+ * nicht, die Ecken sind schon ohne sie gleich.
+ *
+ * Wie viele: so viele Sterne wie zu zweit (vier Paare = acht Sterne = zwei
+ * Gruppen), nicht vier je Spieler. Das Brett bleibt 12 x 11 (Wunsch Niklas),
+ * jeder hat zu viert nur das halbe Revier — dieselbe Sterndichte ist dieselbe
+ * Spielart, doppelt so viele Sterne waeren eine andere.
+ *
+ * Die Bedingungen wie bei den Paaren: nicht auf oder neben einer Startecke,
+ * Abstand mindestens drei zu jedem anderen Stern, auch innerhalb der Gruppe.
+ * Dass die Pruefung gegen die bisherigen Sterne fuer die ganze Gruppe reicht,
+ * hat denselben Grund wie dort: Verbotene Ecken und Abstaende sind unter den
+ * Spiegelungen gleich, und die bisherige Sternmenge ist es auch. Innerhalb
+ * der Gruppe fallen alle Plaetze weg, die naeher als drei an einer
+ * Mittelachse liegen; auf 12 x 11 bleibt je Viertel ein Feld von 5 x 4 ohne
+ * Ecke und Eckennachbarn, also 17 Plaetze — zwei Gruppen passen immer, und
+ * mehr als vier gibt die Raute mit Radius zwei auch nicht her (die Schleife
+ * hoert dann einfach auf).
+ */
+function zieheSternViertel(
+  spalten: number,
+  zeilen: number,
+  sitze: readonly number[],
+  gruppen: number,
+  zufall: () => number,
+): number[] {
+  const verboten = eckenUndNachbarn(spalten, zeilen, sitze);
+  const bilder = (p: number): number[] => viertelBilder(p, spalten, zeilen);
+  const sterne: number[] = [];
+  let kandidaten = Array.from({ length: spalten * zeilen }, (_, p) => p).filter((p) => {
+    const gruppe = bilder(p);
+    if (gruppe.some((q) => verboten.has(q))) return false;
+    // Alle vier verschieden und paarweise mindestens drei Schritte auseinander.
+    for (let i = 0; i < gruppe.length; i++) {
+      for (let j = i + 1; j < gruppe.length; j++) {
+        if (schritte(gruppe[i]!, gruppe[j]!, spalten) < 3) return false;
+      }
+    }
+    return true;
+  });
+  while (sterne.length < gruppen * 4 && kandidaten.length > 0) {
+    const gruppe = bilder(kandidaten[Math.floor(zufall() * kandidaten.length)]!);
+    sterne.push(...gruppe);
+    kandidaten = kandidaten.filter((p) => gruppe.every((q) => schritte(p, q, spalten) >= 3));
+  }
+  return sterne.sort((a, b) => a - b);
+}
+
 // ---------------------------------------------------------------------------
 // Ablauf
 // ---------------------------------------------------------------------------
@@ -680,13 +864,46 @@ export function sitzeVon(partie: FillerPartie): number[] {
 }
 
 /**
- * Gesperrte Farben: die Gebietsfarbe JEDES Sitzes.
+ * Die Sitze, die noch mitspielen: alle ausser den ausgeschiedenen (zu viert
+ * nach einem Aufgeben, siehe `ausgeschieden`). Zu zweit immer alle.
  *
- * Auch die eines ausgestiegenen Sitzes — sein Gebiet liegt weiter auf dem
- * Brett, und wer seine Farbe waehlen duerfte, schluckte es in einem Zug.
+ * Wer den Tisch nur VERLASSEN hat (`leftSeats`), spielt weiter mit — fuer
+ * ihn zieht der Bot. Ausgeschieden ist nur, wer aufgegeben hat.
+ */
+export function aktiveSitze(partie: FillerPartie): number[] {
+  const weg = partie.ausgeschieden ?? [];
+  const alle = sitzeVon(partie);
+  return weg.length === 0 ? alle : alle.filter((s) => !weg.includes(s));
+}
+
+/**
+ * Wer nach `sitz` am Zug ist: der naechste Sitz reihum, der noch mitspielt.
+ * Ist `sitz` selbst ausgeschieden, zaehlt trotzdem seine Stelle in der
+ * Runde — der Zug geht an den, der nach ihm gekommen waere.
+ */
+function naechsterNach(partie: FillerPartie, sitz: number): number {
+  const sitze = sitzeVon(partie);
+  const weg = partie.ausgeschieden ?? [];
+  const start = sitze.indexOf(sitz);
+  for (let schritt = 1; schritt <= sitze.length; schritt++) {
+    const kandidat = sitze[(start + schritt) % sitze.length]!;
+    if (!weg.includes(kandidat)) return kandidat;
+  }
+  return sitz;
+}
+
+/**
+ * Gesperrte Farben: die Gebietsfarbe jedes Sitzes, der noch mitspielt.
+ *
+ * Auch die eines Sitzes, der nur den Tisch VERLASSEN hat — sein Gebiet waechst
+ * unter dem Bot weiter, und wer seine Farbe waehlen duerfte, schluckte ihm
+ * die Felder vor der Nase weg. Die eines AUSGESCHIEDENEN nicht mehr (seit dem
+ * 26.11.2026): Er zieht nicht mehr, seine Felder sind belegt und werden beim
+ * Schlucken nie angefasst (`schlucke` nimmt nur freie). Die Sperre naehme
+ * den Verbliebenen nur eine Farbe weg, ohne etwas zu schuetzen.
  */
 export function gesperrteFarben(partie: FillerPartie): number[] {
-  return sitzeVon(partie)
+  return aktiveSitze(partie)
     .map((sitz) => partie.farbe[sitz])
     .filter((f): f is number => f !== undefined);
 }
@@ -717,6 +934,8 @@ export function erreichbareFreie(
   sitz: number,
   sperren: ReadonlySet<string>,
 ): number {
+  // Ein Ausgeschiedener zieht nicht mehr, also holt er auch nichts mehr.
+  if ((partie.ausgeschieden ?? []).includes(sitz)) return 0;
   const { spalten, zeilen } = partie.regeln;
   const gesehen = new Set<number>();
   const rand: number[] = [];
@@ -751,8 +970,11 @@ export function vonIrgendwemErreichbareFreie(
   const { spalten, zeilen } = partie.regeln;
   const gesehen = new Set<number>();
   const rand: number[] = [];
+  // Nur von Gebieten, die noch ziehen: Ein Ausgeschiedener holt nichts mehr.
+  const weg = partie.ausgeschieden ?? [];
   for (let platz = 0; platz < partie.besitzer.length; platz++) {
-    if (partie.besitzer[platz] !== null) rand.push(platz);
+    const b = partie.besitzer[platz];
+    if (b !== null && b !== undefined && !weg.includes(b)) rand.push(platz);
   }
   let zahl = 0;
   while (rand.length > 0) {
@@ -857,7 +1079,9 @@ export function moeglicheBarrieren(
 
   const { spalten, zeilen } = partie.regeln;
   const gesetzt = new Set(partie.barrieren);
-  const sitze = sitzeVon(partie);
+  // Nur wer noch mitspielt: Ein Ausgeschiedener erreicht nichts mehr, und
+  // eine Mauer, die "ihm" einen Weg nimmt, nimmt niemandem etwas.
+  const sitze = aktiveSitze(partie);
   const vorher = new Map(sitze.map((s) => [s, erreichbareFreie(partie, s, gesetzt)]));
   // 0 oder fehlend: keine Grenze je Feld (Build, aeltere Extreme-Tische).
   const jeFeld = partie.regeln.mauernJeFeld ?? 0;
@@ -937,7 +1161,176 @@ function schlucke(
   return { besitzer, feld, gewonnen: geschluckt.length, geschluckt };
 }
 
+/**
+ * Ist kein freies Feld mehr umkaempft? Dann: wem gehoert welches.
+ *
+ * Umkaempft ist ein freies Feld, das ZWEI ODER MEHR Sitze noch erreichen —
+ * "erreichen" wie in `erreichbareFreie`: von ihrem Gebiet aus ueber freie
+ * Felder, nicht durch fremdes Gebiet, nicht durch Mauern. Gibt es keines
+ * mehr, steht das Ergebnis fest; jeder holt sich ohnehin nur noch sein
+ * eigenes Revier ab (Wunsch Niklas, 21.11.2026).
+ *
+ * Gerechnet wird ueber die ZUSAMMENHANGSKOMPONENTEN der freien Felder, nicht
+ * je Sitz einzeln: Alle Felder einer Komponente erreicht genau dieselbe Menge
+ * von Sitzen — wer an eine offene Kante der Komponente grenzt, kommt ueber
+ * freie Felder an jedes ihrer Felder. Also genuegt es, je Komponente die
+ * angrenzenden Sitze zu sammeln. Das gilt fuer beliebig viele Sitze.
+ *
+ * Rueckgabe `null`, wenn die Partie weiterlaeuft: weil eine Komponente noch
+ * an zwei Sitze grenzt — oder weil KEIN freies Feld mehr erreichbar ist.
+ * Im zweiten Fall gaebe es nichts zu verteilen; dort endet die Partie wie
+ * bisher ueber LEERZUEGE_MAX (Auftrag: bestehende Enden nicht aendern).
+ *
+ * Sonst die Zuteilung, ringweise geordnet: eine Breitensuche von ALLEN
+ * Gebieten zugleich, Abstand 1 vor Abstand 2. So kann der Bildschirm das
+ * Ende als Welle abspielen, die von jedem Gebiet aus nach aussen laeuft. Die
+ * Komponente bestimmt den Sitz, nicht die Suche — beides faellt zusammen,
+ * weil eine Komponente nur von ihrem einen Sitz aus betreten wird.
+ * Unerreichbare Felder fehlen in der Liste und bleiben Loecher.
+ *
+ * Ausgeschiedene (zu viert, seit dem 26.11.2026) zaehlen nicht als
+ * angrenzend: Ihr Gebiet ist nur noch belegter Boden. Ein Feld, das nur noch
+ * ein Ausgeschiedener erreichte, wird so zum Loch.
+ */
+export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null {
+  const { spalten, zeilen } = partie.regeln;
+  const sperren = new Set(partie.barrieren);
+  const sterne = new Set(partie.sterne);
+  const { besitzer } = partie;
+  const weg = partie.ausgeschieden ?? [];
+
+  const kompVon: number[] = new Array(besitzer.length).fill(-1);
+  /** Der einzige angrenzende Sitz je Komponente, oder null (niemand). */
+  const kompSitz: (number | null)[] = [];
+  let irgendwasErreichbar = false;
+
+  for (let start = 0; start < besitzer.length; start++) {
+    if (besitzer[start] !== null || kompVon[start] !== -1) continue;
+    const nr = kompSitz.length;
+    const angrenzend = new Set<number>();
+    const stapel = [start];
+    kompVon[start] = nr;
+    while (stapel.length > 0) {
+      const platz = stapel.pop()!;
+      for (const n of offeneNachbarn(platz, spalten, zeilen, sperren)) {
+        const b = besitzer[n];
+        if (b !== null && b !== undefined) {
+          if (!weg.includes(b)) angrenzend.add(b);
+          continue;
+        }
+        if (kompVon[n] !== -1) continue;
+        kompVon[n] = nr;
+        stapel.push(n);
+      }
+    }
+    // Ein umkaempftes Feld genuegt: Die Partie laeuft weiter.
+    if (angrenzend.size >= 2) return null;
+    const [einziger] = angrenzend;
+    kompSitz.push(einziger ?? null);
+    if (einziger !== undefined) irgendwasErreichbar = true;
+  }
+  if (!irgendwasErreichbar) return null;
+
+  // Ringweise: Breitensuche von allen Gebieten zugleich, in Platzreihenfolge
+  // angestossen — damit dieselbe Partie immer dieselbe Liste ergibt.
+  const verteilt: AutoEndeFeld[] = [];
+  const gesehen = new Set<number>();
+  let ring: number[] = [];
+  for (let platz = 0; platz < besitzer.length; platz++) {
+    const b = besitzer[platz];
+    if (b !== null && b !== undefined && !weg.includes(b)) ring.push(platz);
+  }
+  while (ring.length > 0) {
+    const naechsterRing: number[] = [];
+    for (const platz of ring) {
+      for (const n of offeneNachbarn(platz, spalten, zeilen, sperren)) {
+        if (besitzer[n] !== null || gesehen.has(n)) continue;
+        const sitz = kompSitz[kompVon[n]!];
+        if (sitz === null || sitz === undefined) continue;
+        gesehen.add(n);
+        verteilt.push({
+          platz: n,
+          sitz,
+          vorher: partie.feld[n]!,
+          punkte: 1 + (sterne.has(n) ? STERN_BONUS : 0),
+        });
+        naechsterRing.push(n);
+      }
+    }
+    ring = naechsterRing;
+  }
+  return verteilt;
+}
+
+/**
+ * Beendet die Partie, wenn kein Feld mehr umkaempft ist, und verbucht die
+ * Felder so, als haette jeder sein Revier selbst geschluckt: Besitz, Farbe
+ * des Gebiets, ein Punkt je Feld und STERN_BONUS je Stern. Mauern bringt ein
+ * Stern hier keine mehr — die Partie ist vorbei, es gibt nichts zu bauen.
+ *
+ * Laeuft nur ueber eine Partie, die nicht schon anders zu Ende ist: Die
+ * alten Enden (kein Feld frei, LEERZUEGE_MAX, Aufgeben) bleiben, wie sie
+ * sind, und tragen kein `autoEnde`.
+ */
+function mitAutoEnde(partie: FillerPartie): FillerPartie {
+  if (partie.fertig) return partie;
+  const verteilt = autoEndeVerteilung(partie);
+  if (verteilt === null) return partie;
+  return verteile(partie, verteilt);
+}
+
+/** Verbucht eine Verteilung aus `autoEndeVerteilung` und beendet die Partie. */
+function verteile(partie: FillerPartie, verteilt: AutoEndeFeld[]): FillerPartie {
+  const besitzer = [...partie.besitzer];
+  const feld = [...partie.feld];
+  const punkte: Record<number, number> = { ...partie.punkte };
+  for (const { platz, sitz, punkte: wert } of verteilt) {
+    besitzer[platz] = sitz;
+    // Gebiet traegt die Gebietsfarbe — wie nach `schlucke`, sonst zeichnete
+    // der Bildschirm das Revier bunt gescheckt.
+    const gebietsfarbe = partie.farbe[sitz];
+    if (gebietsfarbe !== undefined) feld[platz] = gebietsfarbe;
+    // Der Wert steht schon in der Liste — eine Rechnung, nicht zwei.
+    punkte[sitz] = (punkte[sitz] ?? 0) + wert;
+  }
+  return { ...partie, besitzer, feld, punkte, fertig: true, autoEnde: verteilt };
+}
+
 export function fuehreAus(
+  partie: FillerPartie,
+  sitz: number,
+  aktion: FillerAktion,
+): FillerPartie {
+  /*
+   * Das automatische Ende wird nach JEDEM Zug geprueft, Mauer wie Farbe.
+   * Nach einer Mauer greift es nach heutigen Regeln nie (Regel 2 in
+   * `moeglicheBarrieren` verbietet jede Mauer, die einem Sitz ein Feld
+   * nimmt — also auch jede, die ein umkaempftes Feld zu einem einseitigen
+   * macht). Geprueft wird trotzdem: Aendert sich die Mauerregel, soll das
+   * Ende nicht still einen Zug zu spaet kommen.
+   */
+  const danach = fuehreAusOhneAutoEnde(partie, sitz, aktion);
+  /*
+   * Zu zweit beendet Aufgeben die Partie, da gibt es nichts zu verteilen.
+   * Zu viert scheidet der Sitz nur aus — und ein Feld, um das er noch
+   * mitspielte, kann danach nur noch einem gehoeren. Also auch dann pruefen.
+   */
+  return aktion.typ === 'aufgeben' && danach.aufgegeben !== null ? danach : mitAutoEnde(danach);
+}
+
+/**
+ * Ein Zug ohne die Pruefung auf das automatische Ende — NUR fuer den
+ * Pruefstand, nie fuer den Betrieb (der Adapter ruft `fuehreAus`).
+ *
+ * Der Grund ist die Beweisfuehrung der Fingerabdruck-Tests: Sie halten fest,
+ * dass Brett, Mauerregeln und Bot unveraendert sind, und tun das am ENDSTAND
+ * einer Bot-Partie. Das Auto-Ende verschiebt jeden dieser Endstaende — einen
+ * neu erzeugten Hash saehe man nicht an, ob nur das Ende vorgezogen wurde
+ * oder auch unterwegs etwas anders lief. Mit dieser Funktion laufen die alten
+ * Abdruecke unveraendert weiter, und `auto-ende.test.ts` zeigt getrennt, dass
+ * die Partie bis zum Auto-Ende Zug fuer Zug dieselbe ist.
+ */
+export function fuehreAusOhneAutoEnde(
   partie: FillerPartie,
   sitz: number,
   aktion: FillerAktion,
@@ -950,12 +1343,13 @@ export function fuehreAus(
    */
   if (aktion.typ === 'aufgeben') {
     if (!(sitz in partie.punkte)) throw new Error('Sitz spielt nicht mit');
+    // Zu viert scheidet nur der Sitz aus, die anderen spielen weiter.
+    if (sitzeVon(partie).length > 2) return scheideAus(partie, sitz);
     return { ...partie, fertig: true, aufgegeben: sitz, mauernDiesenZug: 0 };
   }
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
 
-  const sitze = sitzeVon(partie);
-  const naechster = sitze[(sitze.indexOf(sitz) + 1) % sitze.length] ?? sitz;
+  const naechster = naechsterNach(partie, sitz);
 
   if (aktion.typ === 'barriere') {
     const erlaubt = moeglicheBarrieren(partie, sitz).some(
@@ -1040,11 +1434,48 @@ export function fuehreAus(
     dran: naechster,
     zug: partie.zug + 1,
     leerzuege,
-    fertig: !frei || leerzuege >= LEERZUEGE_MAX,
+    /*
+     * Die Grenze nach den Sitzen, die noch ziehen: Drei leere RUNDEN sind
+     * zu dritt neun Zuege, nicht zwoelf. Ohne Ausgeschiedene die alte Zahl.
+     */
+    fertig: !frei || leerzuege >= leerzuegeGrenze(aktiveSitze(partie).length),
     // Der Zug ist vorbei, der naechste faengt wieder bei null an.
     mauernDiesenZug: 0,
     mauerPause,
   };
+}
+
+/**
+ * Zu viert: der Sitz gibt auf und scheidet aus, die anderen spielen weiter
+ * (Wunsch Niklas, 26.11.2026).
+ *
+ * Bis dahin endete auch zu viert die ganze Partie — drei Spieler verloren
+ * ihr Rennen, weil einer ausstieg. Jetzt bleibt sein Gebiet liegen und
+ * zaehlt als belegt, sonst aendert sich am Brett nichts. War er gerade am
+ * Zug, geht der Zug an den naechsten, der noch mitspielt; ein halb gebauter
+ * Zug (`mauernDiesenZug`) faellt dabei auf null, seine Mauern bleiben stehen.
+ * Ist danach nur noch einer uebrig, endet die Partie: Er bekommt, was er
+ * noch erreicht, wie beim automatischen Ende.
+ *
+ * `zug` und `leerzuege` bleiben stehen — gezogen wurde nicht.
+ */
+function scheideAus(partie: FillerPartie, sitz: number): FillerPartie {
+  const bisher = partie.ausgeschieden ?? [];
+  if (bisher.includes(sitz)) throw new Error('Sitz ist schon ausgeschieden');
+  const ohneIhn: FillerPartie = { ...partie, ausgeschieden: [...bisher, sitz] };
+  const danach: FillerPartie =
+    partie.dran === sitz
+      ? { ...ohneIhn, dran: naechsterNach(ohneIhn, sitz), mauernDiesenZug: 0 }
+      : ohneIhn;
+  if (aktiveSitze(danach).length > 1) return danach;
+  /*
+   * Nur noch einer: Niemand macht ihm mehr ein Feld streitig. Er bekommt,
+   * was er noch erreicht — dieselbe Verteilung wie beim automatischen Ende,
+   * damit der Bildschirm dieselbe Welle abspielt. Erreicht er nichts mehr,
+   * endet die Partie ohne Verteilung.
+   */
+  const verteilt = autoEndeVerteilung(danach);
+  return verteilt === null ? { ...danach, fertig: true } : verteile(danach, verteilt);
 }
 
 export function markiereVerlassen(partie: FillerPartie, sitz: number): FillerPartie {
@@ -1073,7 +1504,22 @@ export function platzierungen(
    * `createParty` vergibt 0 und 1, und Sitz 0 zieht zuerst. Fehlt er im
    * Regelsatz (jeder Tisch vor dem 07.11.2026), ist er 0.
    */
-  const zuschlag = punkteZuschlagSitz1(partie.regeln);
+  // Zu viert gibt es keinen (erstellePartie laesst ihn dort weg); die
+  // Bedingung haelt das auch fuer einen von Hand gebauten Zustand fest.
+  const zuschlag = sitze.length === 2 ? punkteZuschlagSitz1(partie.regeln) : 0;
+  /*
+   * Die Stufe kommt vor den Punkten: 0 fuer alle, die bis zum Schluss
+   * mitspielten, danach die Ausgeschiedenen (zu viert) — wer spaeter
+   * ausstieg, hat laenger durchgehalten und steht weiter vorn —, ganz
+   * hinten, wer zu zweit aufgegeben hat. Auf jeder Stufe ausser 0 steht
+   * genau ein Sitz; ein Gleichstand entsteht dort also nie.
+   */
+  const weg = partie.ausgeschieden ?? [];
+  const stufe = (seat: number): number => {
+    if (seat === partie.aufgegeben) return Number.POSITIVE_INFINITY;
+    const nr = weg.indexOf(seat);
+    return nr < 0 ? 0 : weg.length - nr;
+  };
   const reihe = sitze
     .map((seat) => ({
       seat,
@@ -1085,21 +1531,17 @@ export function platzierungen(
      * danach: Die Aufgabe entscheidet die Partie, der Stand zum Zeitpunkt
      * der Aufgabe nicht. Sonst gewaenne, wer bei Vorsprung aufgibt.
      */
-    .sort(
-      (a, b) =>
-        Number(a.seat === partie.aufgegeben) - Number(b.seat === partie.aufgegeben) ||
-        b.points - a.points,
-    );
+    .sort((a, b) => stufe(a.seat) - stufe(b.seat) || b.points - a.points);
 
   let platz = 0;
-  let letzter: { points: number; aufgegeben: boolean } | null = null;
+  let letzter: { points: number; stufe: number } | null = null;
   return reihe.map((eintrag, index) => {
-    const aufgegeben = eintrag.seat === partie.aufgegeben;
+    const meine = stufe(eintrag.seat);
     const neuerPlatz =
-      letzter === null || eintrag.points !== letzter.points || aufgegeben !== letzter.aufgegeben;
+      letzter === null || eintrag.points !== letzter.points || meine !== letzter.stufe;
     if (neuerPlatz) {
       platz = index + 1;
-      letzter = { points: eintrag.points, aufgegeben };
+      letzter = { points: eintrag.points, stufe: meine };
     }
     return { ...eintrag, place: platz };
   });

@@ -9,13 +9,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * Reiter mit Start in der Mitte, der Weg über die Spielseite zu „Zum Spiel",
  * dass Weiterspielen an den Tisch führt, dass „Heute" Aufgaben abholen lässt
  * und dass im Shop auch Kartenblätter und Tische zu haben sind.
+ *
+ * Seit dem Startseiten-Umbau (28.11.2026) heißen drei Einstiege anders: Die
+ * Weiterspielen-Karte ist dem großen Pop-up gewichen, Aufgaben und Truhen
+ * sind Seitensymbole mit der Zahl im Namen, und statt des Play-Kreises führt
+ * das Schild „Zu den Spielen" zur Übersicht. Die Tests prüfen dieselben Wege
+ * unter den neuen Namen; das Neue selbst prüft StartAblauf.test.tsx.
  */
 
-const { claimQuest, vote, wegHolen, wegStand } = vi.hoisted(() => {
+const { claimQuest, vote, wegHolen, wegStand, kontoStand } = vi.hoisted(() => {
   // Der Weg ist zustandsbehaftet: Nach dem Holen liefert /api/weg die Stufe
   // als geholt, so wie der Server es täte.
   const wegStand = { geholt: false };
   return {
+    // `/api/me` holt der Start frisch, bevor er nach der Runde fragt.
+    kontoStand: { me: null as unknown },
     claimQuest: vi.fn(() => Promise.resolve({ ok: true })),
     vote: vi.fn(() => Promise.resolve({ ok: true })),
     wegStand,
@@ -42,7 +50,7 @@ vi.mock('../api', async () => {
     api: {
       ...echt.api,
       tagesmarkt: () => Promise.resolve(probeTagesmarkt()),
-      aktiveGesamt: () => Promise.resolve({ aktiv: 214 }),
+      me: () => Promise.resolve(kontoStand.me),
       games: () =>
         Promise.resolve([
           { id: 'skat', nameKey: 'game.skat', availability: 'playable', seatCounts: [3], votes: 0 },
@@ -121,6 +129,7 @@ async function zeige(konto: Me = me): Promise<{
   const onPick = vi.fn();
   const onResume = vi.fn();
   const onAvatarChange = vi.fn();
+  kontoStand.me = konto;
   render(
     <GameSelect
       me={konto}
@@ -171,7 +180,10 @@ describe('Neues Hub', () => {
   it('zeigt am Trophäenweg, dass etwas zu holen ist, und zählt es am Start-Reiter mit', async () => {
     await zeige({ ...me, bereit: { truhen: 1, aufgaben: 1, weg: 2 } });
     expect(screen.getByRole('button', { name: /^Trophäenweg öffnen.*2 Belohnungen bereit\.$/ })).toBeInTheDocument();
-    expect(screen.getByText('2 Belohnungen')).toBeInTheDocument();
+    const pokal = screen.getByRole('button', { name: /^Trophäenweg öffnen/ });
+    expect(pokal.closest('header')).not.toBeNull();
+    expect(pokal.querySelector('.hb-pokal-bereit')).toHaveTextContent('2');
+    expect(document.querySelector('.hb-start .hb-weg')).toBeNull();
     expect(within(reiter()).getByRole('button', { name: 'Start, 4 bereit' })).toBeInTheDocument();
   });
 
@@ -209,13 +221,34 @@ describe('Neues Hub', () => {
     expect(within(reiter()).getByRole('button', { name: 'Start, 2 bereit' })).toBeInTheDocument();
   });
 
-  it('führt mit „Weiterspielen" an den laufenden Tisch', async () => {
+  it('führt mit dem Weiterspielen-Pop-up an den laufenden Tisch', async () => {
     const { onResume } = await zeige();
-    fireEvent.click(screen.getByRole('button', { name: /Weiterspielen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, zurück an den Tisch' }));
     expect(onResume).toHaveBeenCalledWith('doppelkopf', 't1');
   });
 
-  it('öffnet ein Spiel erst über seine Spielseite, „Zum Spiel" führt in die Lobby', async () => {
+  it('öffnet Belohnungen direkt bei den Truhen', async () => {
+    await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Belohnungen, 1 bereit' }));
+    const titel = await screen.findByRole('heading', { name: /Truhen/ });
+    expect(titel).toHaveFocus();
+    expect(screen.getByRole('button', { name: /Tagestruhe.*öffnen/ })).toBeInTheDocument();
+  });
+
+  it('führt vom Spielen-Einstieg zur Übersicht, ohne schon ein Spiel zu starten', async () => {
+    const { onPick } = await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Zu den Spielen' }));
+    await act(async () => {});
+    expect(within(reiter()).getByRole('button', { name: 'Spiele' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'Spiele' })).toBeInTheDocument();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  // Seit dem 28.11.2026 abends führt ein Tipp direkt in den Einstieg (Robin:
+  // „möglichst wenig Klicks ins Spiel"); bis dahin kam erst die Spielseite,
+  // und „Zum Spiel" führte weiter. Die Übersicht liegt jetzt hinter dem
+  // Eckknopf im Einstieg (EinstiegEcke.test.tsx).
+  it('öffnet ein Spiel mit einem Tipp direkt in seinem Einstieg', async () => {
     const { onPick } = await zeige();
     fireEvent.click(within(reiter()).getByRole('button', { name: 'Spiele' }));
     await act(async () => {});
@@ -223,12 +256,8 @@ describe('Neues Hub', () => {
     const karten = screen.getAllByRole('button').filter((b) => /^(Doppelkopf|Skat)/.test(b.textContent ?? ''));
     expect(karten[0]).toHaveTextContent(/^Doppelkopf/);
     fireEvent.click(karten[0]!);
-    await act(async () => {});
-    expect(screen.getByRole('heading', { name: 'Doppelkopf' })).toBeInTheDocument();
-    expect(screen.getByText(/Platz 64/)).toBeInTheDocument();
-    expect(onPick).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Zum Spiel' }));
     expect(onPick).toHaveBeenCalledWith('doppelkopf');
+    expect(screen.queryByRole('button', { name: 'Zum Spiel' })).toBeNull();
   });
 
   it('lässt für kommende Spiele abstimmen', async () => {
@@ -248,15 +277,15 @@ describe('Neues Hub', () => {
     expect(screen.getByRole('button', { name: /^Browort\./ })).toBeInTheDocument();
     fireEvent.click(within(reiter()).getByRole('button', { name: 'Spiele' }));
     await act(async () => {});
-    expect(screen.getAllByText('Allein')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: /^Allein/ })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Kartenmanufaktur/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Jeden Tag ein Wort/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Browort/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Pro-Subway/ })).toBeInTheDocument();
   });
 
   it('holt in „Heute" eine fertige Aufgabe ab, Abholbares steht oben', async () => {
     await zeige();
-    fireEvent.click(screen.getByRole('button', { name: /^Heute/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tagesaufgaben, 1 bereit' }));
     await act(async () => {});
     const blatt = screen.getByRole('dialog', { name: /Heute/ });
     const knopf = within(blatt).getByRole('button', { name: /5 Münzen abholen/ });

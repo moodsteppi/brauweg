@@ -22,13 +22,16 @@ const HALTEWERT: Readonly<Record<KartenArt, number>> = {
   pfuetze: 6,
   schlammrutsche: 5,
   iglu: 4,
+  iglutuer: 4,
+  ableiter: 3,
+  eisblitz: 4,
   schneeball: 3,
   robbenklau: 3,
   eisregen: 2,
   tauwetter: 1,
 };
 
-function bewerte(aktion: DreckBroAktion, art: KartenArt, sitz: number, pinguine: readonly (readonly Pinguin[])[]): number {
+function bewerte(aktion: DreckBroAktion, art: KartenArt, sitz: number, pinguine: readonly (readonly Pinguin[])[], imZiel: readonly number[]): number {
   const meine = pinguine[sitz]!;
   // Wer vorn liegt, wird bevorzugt beschossen.
   const fuehrung = (s: number): number => dreckSumme(pinguine[s]!);
@@ -51,6 +54,8 @@ function bewerte(aktion: DreckBroAktion, art: KartenArt, sitz: number, pinguine:
       const p = meine[aktion.eigen!]!;
       return p.dreck === 0 ? 2 : 10 + p.dreck * 6;
     }
+    case 'ableiter': return 5 + meine[aktion.eigen!]!.dreck * 4;
+    case 'iglutuer': return 7 + meine[aktion.eigen!]!.dreck * 8;
     case 'schneeball': {
       const z = aktion.ziel!;
       const p = pinguine[z.sitz]![z.pinguin]!;
@@ -59,10 +64,12 @@ function bewerte(aktion: DreckBroAktion, art: KartenArt, sitz: number, pinguine:
     case 'eisregen': {
       let summe = 0;
       pinguine.forEach((reihe, s) => {
-        if (s !== sitz) for (const p of reihe) if (!p.iglu && p.dreck > 0) summe += 1 + fuehrung(s) / 3;
+        if (imZiel.includes(s)) return;
+        for (const p of reihe) if (!p.iglu && p.dreck > 0) summe += s === sitz ? -2 : 1 + fuehrung(s) / 3;
       });
       return 6 + summe * 5;
     }
+    case 'eisblitz':
     case 'tauwetter': {
       const z = aktion.ziel!;
       const p = pinguine[z.sitz]![z.pinguin]!;
@@ -92,6 +99,7 @@ export function botZug(sicht: DreckBroSicht): DreckBroAktion {
     zuege: sicht.zuege,
     gespielt: sicht.pinguine.map(() => 0),
     verlassen: [],
+    imZiel: sicht.imZiel ?? [],
     letzterZug: null,
     ende: null,
   };
@@ -100,7 +108,7 @@ export function botZug(sicht: DreckBroSicht): DreckBroAktion {
   let bestWert = -Infinity;
   for (const zug of zuege) {
     const art = sicht.hand.find((k) => k.id === zug.karte)!.art;
-    const wert = bewerte(zug, art, sitz, sicht.pinguine);
+    const wert = bewerte(zug, art, sitz, sicht.pinguine, sicht.imZiel ?? []);
     if (wert > bestWert) {
       bestWert = wert;
       beste = zug;

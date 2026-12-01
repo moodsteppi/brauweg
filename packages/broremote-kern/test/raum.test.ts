@@ -249,7 +249,7 @@ test('BroTanks: Spielwahl hebt den Bereitstatus auf, startet nicht allein und se
   a.senden('1', { art: 'bereit', bereit: true });
   a.post.length = 0; a.senden('h', { art: 'spielen' });
   assert.equal(a.raum.sicht().phase, 'lobby');
-  assert.ok(a.post.some(p => p.v === 'h' && p.n.art === 'fehler' && /mindestens zwei Handys/.test(p.n.text)));
+  assert.ok(a.post.some(p => p.v === 'h' && p.n.art === 'fehler' && /mindestens zwei Spieler oder Bots/.test(p.n.text)));
   a.gast('2'); a.senden('1', { art: 'bereit', bereit: true }); a.senden('2', { art: 'bereit', bereit: true });
   a.senden('h', { art: 'spielen' });
   const s = a.raum.sicht();
@@ -261,7 +261,7 @@ test('BroTanks: zielen und feuer nur im Layout zielen und nur mit gültigen Bere
   const ok = { art: 'zielen', winkel: 62, staerke: 71, waffe: 2 };
   assert.deepEqual(aktionLesen(ok, 'zielen'), ok);
   assert.equal(aktionLesen(ok, 'bauen'), null); assert.equal(aktionLesen(ok, 'auswahl'), null);
-  for (const falsch of [{ winkel: 181 }, { winkel: -1 }, { winkel: 10.5 }, { staerke: 101 }, { staerke: -1 }, { waffe: 8 }, { waffe: 1.5 }, { winkel: Number.NaN }, { staerke: '5' }]) assert.equal(aktionLesen({ ...ok, ...falsch }, 'zielen'), null, JSON.stringify(falsch));
+  for (const falsch of [{ winkel: 181 }, { winkel: -1 }, { winkel: 10.5 }, { staerke: 101 }, { staerke: -1 }, { waffe: 11 }, { waffe: 1.5 }, { winkel: Number.NaN }, { staerke: '5' }]) assert.equal(aktionLesen({ ...ok, ...falsch }, 'zielen'), null, JSON.stringify(falsch));
   const feuer = { art: 'feuer', zug: 4, winkel: 62, staerke: 71, waffe: 2 };
   assert.deepEqual(aktionLesen(feuer, 'zielen'), feuer);
   assert.equal(aktionLesen(feuer, 'bauen'), null);
@@ -296,11 +296,106 @@ test('BroTanks: arti wird gefiltert, begrenzt und nach Reconnect erneut zugestel
   assert.deepEqual(daten.arti, arti);
   assert.equal('versteckt' in (daten.arti as object), false);
   assert.ok(JSON.stringify(daten).length < 400);
+  const erweitert = { ...arti, spielerzahl:4, items:[1,0,1,1], itemGenutzt:true, schild:true, teleportZiele:[13,14], dauer:42, schuesse:2, treffer:1, schaden:25, serie:{runde:2,maximal:3,siege:1,fertig:false,gewonnen:false} };
+  const neu = gesendet({arti:erweitert});
+  assert.deepEqual((neu[0].n as Extract<ServerNachricht, {art:'privat'}>).daten.arti, erweitert);
   a.post.length = 0; a.anmelden('neu', { art: 'fortsetzen', schluessel: g.schluessel });
-  assert.ok(a.post.some(p => p.v === 'neu' && p.n.art === 'privat' && p.n.daten.arti?.winkel === 62));
-  for (const falsch of [{ munition: [1, 2, 3] }, { munition: [-1, 3, 2, 2, 1, 2, 1, 4] }, { munition: [-2, 3, 2, 2, 1, 2, 1, 1] }, { phase: 'gruen' }, { wind: 11 }, { rest: 21 }, { inZuegen: 4 },
-    { waffe: 8 }, { lp: 101 }, { tank: -1 }, { runde: 13 }, { platz: 5 }, { zug: 0 }, { winkel: 181 }, { amZug: 'ja' }, { gewonnen: 1 }, { raus: undefined }]) {
+  assert.ok(a.post.some(p => p.v === 'neu' && p.n.art === 'privat' && p.n.daten.arti?.serie?.runde === 2 && p.n.daten.arti.spielerzahl === 4));
+  for (const falsch of [{spielerzahl:5}, {spielerzahl:1}, {items:[99,1,1,1]}, {teleportZiele:[64]}, {serie:{runde:4,maximal:3,siege:1,fertig:false,gewonnen:false}}, { munition: [1, 2, 3] }, { munition: [-1, 3, 2, 2, 1, 2, 1, 4] }, { munition: [-2, 3, 2, 2, 1, 2, 1, 1] }, { phase: 'gruen' }, { wind: 11 }, { rest: 21 }, { inZuegen: 4 },
+    { waffe: 11 }, { lp: 101 }, { tank: -1 }, { runde: 13 }, { platz: 5 }, { zug: 0 }, { winkel: 181 }, { amZug: 'ja' }, { gewonnen: 1 }, { raus: undefined }]) {
     assert.equal(gesendet({ arti: { ...arti, ...falsch } }).length, 0, JSON.stringify(falsch));
   }
   assert.equal(gesendet({ arti: 'x' }).length, 0);
+});
+
+test('BroTanks: gewählte Welt bleibt im Partieseed; ungültige Welt startet nicht', () => {
+ for (const karte of [0, 1, 2]) {
+  const a = aufbau(); a.gast('1'); a.gast('2');
+  a.senden('h', { art: 'spielwahl', spiel: 'brotanks' });
+  a.senden('1', { art: 'bereit', bereit: true }); a.senden('2', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen', karte: 5 }); assert.equal(a.raum.sicht().phase, 'lobby');
+  a.senden('h', { art: 'spielen', karte });
+  assert.equal(a.raum.sicht().partie!.seed % 3, karte);
+  const vorher = a.raum.sicht().partie;
+  a.anmelden('h2', { art: 'gastgeber', schluessel: a.host.schluessel });
+  assert.deepEqual(a.raum.sicht().partie, vorher);
+ }
+});
+
+test('BroTanks: zwei Freunde und zwei Bots starten 2 gegen 2, behalten Einstellungen beim Reconnect',()=>{
+  const a=aufbau(),g1=a.gast('1'),g2=a.gast('2');
+  a.senden('h',{art:'spielwahl',spiel:'brotanks'});
+  a.senden('1',{art:'bot',stufe:'schwer'});assert.equal(a.raum.sicht().spieler.length,2);
+  a.senden('h',{art:'bot',stufe:'leicht'});a.senden('h',{art:'bot',stufe:'schwer'});
+  const bots=a.raum.sicht().spieler.filter(b=>b.bot);assert.equal(bots.length,2);assert.ok(bots.every(b=>b.bereit&&b.verbunden));
+  a.senden('h',{art:'bot',stufe:'mittel'});assert.equal(a.raum.sicht().spieler.length,4);
+  a.senden('h',{art:'tanksoptionen',modus:'team',serie:3,karte:4});
+  for(const g of [g1,g2])a.senden('h',{art:'tanksteam',spieler:g.spieler,team:0});
+  for(const b of bots)a.senden('h',{art:'tanksteam',spieler:b.id,team:1});
+  a.senden('1',{art:'bereit',bereit:true});a.senden('2',{art:'bereit',bereit:true});a.senden('h',{art:'spielen'});
+  const start=a.raum.sicht();assert.equal(start.phase,'spiel');assert.deepEqual(start.partie?.tanks,{modus:'team',serie:3,karte:4});
+  a.senden('h',{art:'bot',stufe:'mittel',spieler:bots[0].id});assert.equal(a.raum.sicht().spieler.find(b=>b.id===bots[0].id)?.bot,'leicht');
+  a.raum.abmelden('h');a.anmelden('neu',{art:'gastgeber',schluessel:a.raum.hostSchluessel});assert.deepEqual(a.raum.sicht().partie,start.partie);
+  a.senden('neu',{art:'lobby'});assert.ok(a.raum.sicht().spieler.filter(b=>b.bot).every(b=>b.bereit));
+  a.senden('neu',{art:'spielwahl',spiel:'building'});assert.equal(a.raum.sicht().spieler.length,2);
+});
+test('BroTanks: unausgeglichene Teams starten nicht; Item-Nachrichten und Status sind begrenzt',()=>{
+  const a=aufbau();a.gast('1');a.senden('h',{art:'spielwahl',spiel:'brotanks'});a.senden('h',{art:'bot',stufe:'mittel'});
+  a.senden('h',{art:'tanksoptionen',modus:'team',serie:3});a.senden('1',{art:'bereit',bereit:true});a.senden('h',{art:'spielen'});assert.equal(a.raum.sicht().phase,'lobby');
+  assert.deepEqual(aktionLesen({art:'tanksitem',zug:1001,item:'teleport',ziel:32},'zielen'),{art:'tanksitem',zug:1001,item:'teleport',ziel:32});
+  for(const aktion of [{art:'tanksitem',zug:1,item:'unendlich'},{art:'tanksitem',zug:1,item:'teleport',ziel:NaN},{art:'tanksitem',zug:1,item:'teleport',ziel:64},{art:'tanksitem',zug:0,item:'schild'}])assert.equal(aktionLesen(aktion,'zielen'),null);
+  assert.equal(aktionLesen({art:'tanksitem',zug:1,item:'schild'},'bauen'),null);
+});
+
+test('Pinguin-Kegeln: Spielwahl, eigenes Layout, nur gültige Würfe und begrenzter Privatstand', () => {
+  const a = aufbau(); a.gast('1');
+  a.senden('h', { art: 'spielwahl', spiel: 'kegeln' });
+  assert.equal(a.raum.sicht().spiel, 'kegeln');
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen' });
+  const s = a.raum.sicht();
+  assert.equal(s.phase, 'spiel'); assert.equal(s.layout, 'kegeln'); assert.equal(s.partie?.spiel, 'kegeln');
+  a.post.length = 0;
+  a.eingabe('1', 1, { art: 'kegelwurf', zug: 1, x: 120, richtung: -30, kraft: 600, drall: -400 });
+  assert.ok(a.post.some(p => p.v === 'h' && p.n.art === 'eingabe' && p.n.aktion.art === 'kegelwurf'));
+  a.post.length = 0;
+  a.eingabe('1', 2, { art: 'kegelwurf', zug: 1, x: 9999, richtung: 0, kraft: 600, drall: 0 });
+  a.eingabe('1', 3, { art: 'steuerung', x: 1, y: 0, tasten: ['drehen'] });
+  assert.equal(a.post.filter(p => p.n.art === 'eingabe').length, 0);
+  assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0 }, 'zielen'), null);
+  assert.deepEqual(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, extra: 'x' }, 'kegeln'), { art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0 });
+  const spieler = a.raum.sicht().spieler[0]!.id;
+  const kegel = { phase: 'zielen', amZug: true, dran: 'Spieler 1', zug: 1, stehend: 1023, durchgang: 1, durchgaenge: 5, wurfImDurchgang: 0, punkte: 0, platz: 1, spielerzahl: 1, gross: 'x'.repeat(4000) };
+  a.post.length = 0;
+  a.senden('h', { art: 'privat', spieler, abschnitt: a.raum.sicht().abschnitt, daten: { kegel } });
+  const p = a.post.find(x => x.v === '1' && x.n.art === 'privat');
+  assert.ok(p && p.n.art === 'privat' && p.n.daten.kegel && !('gross' in p.n.daten.kegel));
+  a.post.length = 0;
+  a.senden('h', { art: 'privat', spieler, abschnitt: a.raum.sicht().abschnitt, daten: { kegel: { ...kegel, stehend: 5000 } } });
+  assert.equal(a.post.filter(x => x.v === '1' && x.n.art === 'privat').length, 0);
+});
+
+test('Pinguin-Kegeln: Würfe aus altem Abschnitt und doppelte Folgenummern erreichen den Gastgeber nicht', () => {
+  const a = aufbau(); a.gast('1');
+  a.senden('h', { art: 'spielwahl', spiel: 'kegeln' });
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen' });
+  const wurf = { art: 'kegelwurf', zug: 1, x: 0, richtung: 0, kraft: 500, drall: 0 };
+  const alt = a.raum.sicht().abschnitt;
+  a.post.length = 0;
+  a.eingabe('1', 5, wurf);
+  a.eingabe('1', 5, wurf);
+  assert.equal(a.post.filter(p => p.v === 'h' && p.n.art === 'eingabe' && p.n.aktion.art === 'kegelwurf').length, 1, 'gleiche Folge nur einmal');
+  a.senden('h', { art: 'lobby' });
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen' });
+  a.post.length = 0;
+  a.senden('1', { art: 'eingabe', folge: 9, abschnitt: alt, aktion: wurf });
+  assert.equal(a.post.filter(p => p.v === 'h' && p.n.art === 'eingabe').length, 0, 'alter Abschnitt verfällt');
+});
+
+test('Pinguin-Kegeln: Zielvorschau trägt optional ihre Wurfnummer', () => {
+  assert.deepEqual(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 3 }, 'kegeln'), { art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 3 });
+  assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 0 }, 'kegeln'), null);
+  assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 'x' }, 'kegeln'), null);
 });

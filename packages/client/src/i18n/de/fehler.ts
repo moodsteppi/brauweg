@@ -21,6 +21,10 @@ export default {
   'error.keinGastkonto': 'Dieses Konto ist schon gesichert.',
   'error.tokenInvalid': 'Dieser Link ist abgelaufen oder wurde schon benutzt.',
   'error.tableFull': 'Der Tisch ist voll.',
+  'error.notFriends': 'Ihr seid nicht befreundet.',
+  'error.notAdmin': 'Das dürfen nur Admins.',
+  'error.alreadySeated': 'Sitzt schon am Tisch.',
+  'error.tableNotWaiting': 'Die Runde läuft schon.',
   'error.tableNotFull': 'Es fehlen noch Mitspieler.',
   'error.tableNotStartable': 'Dieser Tisch lässt sich nicht mehr starten.',
   'error.tableAlreadyStarted': 'Die Partie läuft bereits.',
@@ -121,6 +125,8 @@ export default {
   'error.tooManyConnections': 'Zu viele offene Verbindungen. Schließe andere Fenster.',
   'error.gameNotPlayable': 'Dieses Spiel gibt es noch nicht.',
   'error.nichtImUmfang': 'Das gibt es hier nicht.',
+  'error.keineBelohnung': 'Für dieses Türchen gibt es keine Belohnung.',
+  'error.nochKeinSieg': 'Erst gewinnen, dann abholen.',
   'error.tischNichtInDerApp': 'An diesen Tisch kommst du in der App nicht.',
   'error.loeschcodeFalsch': 'Der Code stimmt nicht oder ist abgelaufen.',
   'error.loeschcodeUnnoetig': 'Für dieses Konto gibt es keinen Löschcode.',
@@ -207,6 +213,17 @@ export default {
   'error.itemNotForSale': 'Das gibt es nicht zu kaufen, nur zu bekommen.',
   'error.itemAlreadyOwned': 'Das hast du schon.',
   'error.itemNurErspielt': 'Diesen Kartenrücken gibt es nur in der Kartenmanufaktur.',
+  // Gruppen der neuen Startseite (gruppe/dienst.ts, seit #460).
+  'error.einladungWeg': 'Diese Einladung gilt nicht mehr.',
+  'error.gruppeVoll': 'Die Gruppe ist schon voll.',
+  'error.gruppeZuGross': 'Für dieses Spiel ist die Gruppe zu groß.',
+  'error.keinFreund': 'Einladen kannst du nur Freunde und Leute aus deinem Clan.',
+  'error.keineGruppe': 'Du bist gerade in keiner Gruppe.',
+  'error.nichtFuehrend': 'Das darf nur, wer die Gruppe führt.',
+  'error.selbst': 'Dich selbst kannst du nicht einladen.',
+  'error.startLaeuft': 'Das Spiel startet gerade schon.',
+  'error.sucheLaeuft': 'Die Gruppe sucht gerade schon nach einem Spiel.',
+  'error.emoteNichtGekauft': 'Dieses Emote gibt es im Shop.',
   'error.itemNotOwned': 'Das gehört dir noch nicht.',
   'error.itemWrongSlot': 'Das gehört an eine andere Stelle.',
   'error.packUnknown': 'Dieses Angebot gibt es nicht.',
@@ -214,4 +231,10 @@ export default {
   // Zusatzpakete (22.09.2026, server/src/inhaltspakete.ts): Wer den Tisch
   // aufmacht, braucht das Paket — wer mitspielt, nicht.
   'error.inhaltspaketFehlt': 'Dieses Spielpaket gehört dir noch nicht. Du findest es im Shop unter „Spielpakete“ - mitspielen können alle ohne Kauf.',
+  // Quick-Play und Favoriten (28.11.2026, server/src/schnellspiel.ts).
+  'error.schnellspielLaufenderTisch': 'Du bist noch in einer Runde. Spiel sie erst zu Ende.',
+  'error.schnellspielKeinSpiel': 'Für Quick-Play ist hier gerade kein Spiel ausgewählt.',
+  'error.schnellspielLeer': 'Lass mindestens ein Spiel für Quick-Play an.',
+  'error.spielUnbekannt': 'Dieses Spiel gibt es nicht.',
+  'error.favoritenVoll': 'Mehr Favoriten passen nicht in die Reihe. Nimm erst einen heraus.',
 } satisfies Woerterbuch;

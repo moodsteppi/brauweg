@@ -15,7 +15,7 @@
 import type { GameId } from '@brauweg/game-api';
 
 import type { Db } from '../db/types.js';
-import { RuleSetInvalidError } from '../errors.js';
+import { RuleSetInvalidError, badRequest } from '../errors.js';
 import { requireModule } from '../games/registry.js';
 import {
   MAX_ROUNDS,
@@ -57,22 +57,72 @@ export interface VermittlungOptionen extends SchlangeOptionen {
  * Die groesste Tischgroesse, die das Spiel kann.
  *
  * Robins Wunsch ist "alle Gefundenen, Rest mit Bots" — also der groesste
- * Tisch, den das Modul zulaesst. Fuer Tafelrunde sind das acht.
+ * Tisch, den das Modul zulaesst. Ausnahme ist ein Modul mit `suchSitze`:
+ * Tafelrunde sucht seit dem 28.11.2026 vier statt acht (siehe dort).
  */
 function zielSitze(gameId: GameId): number {
-  const counts = requireModule(gameId).meta.seatCounts;
-  return Math.max(...counts);
+  const meta = requireModule(gameId).meta;
+  if (meta.suchSitze !== undefined && meta.seatCounts.includes(meta.suchSitze)) return meta.suchSitze;
+  return Math.max(...meta.seatCounts);
+}
+
+/**
+ * Die Sitzzahl, die ein Suchender ausdruecklich gewaehlt hat — oder null fuer
+ * die Groesse ab Werk (`zielSitze`). Seit dem 23.11.2026, fuer Filler
+ * Extreme "1v1 oder 1v1v1v1" (Wunsch Niklas, 21.11.2026).
+ *
+ * Erlaubt ist neben der Werksgroesse nur, was das Modul als
+ * `sitzeNurMitRegelsatz` anbietet — also nicht jede Zahl aus `seatCounts`.
+ * Das ist Absicht: Fuer alle anderen Spiele bleibt die Suche bei ihrer
+ * Werksgroesse (seit dem 28.11.2026 fuer die meisten `suchSitze: 4`, sonst die
+ * groesste Sitzzahl), auch wenn ein Client eine Zahl mitschickt. Ob der Regelsatz die Zahl traegt (zu viert nur
+ * Extreme), entscheidet danach `validateConfig` in `betritt`.
+ *
+ * Die Werksgroesse wird zu null, damit ein Client, der "2" ausdruecklich
+ * schickt, im selben Topf steht wie einer, der gar nichts schickt.
+ */
+function gewaehlteSitze(gameId: GameId, sitze: number | null | undefined): number | null {
+  if (sitze === null || sitze === undefined || sitze === zielSitze(gameId)) return null;
+  const extra = requireModule(gameId).meta.sitzeNurMitRegelsatz ?? [];
+  if (!extra.includes(sitze)) {
+    throw new RuleSetInvalidError([
+      { path: 'seats', messageKey: 'error.seatCountUnsupported', severity: 'error' },
+    ]);
+  }
+  return sitze;
 }
 
 /**
  * Eine Rundenzahl, die durch die Geberrotation aufgeht und unter der Grenze
  * bleibt. Der Vorschlag des Moduls kommt zuerst; passt keiner, tut es die
  * Rotation selbst (die geht immer auf).
+ *
+ * Seit dem 28.11.2026 davor noch die Rundenzahl der SPIELART, sofern das
+ * Modul ihr eine mitgibt (`Spielart.runden` in game-api) und sie aufgeht.
+ * Anlass ist Golf: Ein Kurs hat sechs bis neun Bahnen, der erste Vorschlag
+ * des Moduls sind zwei Loecher. Die Spielart wird ueber `variante` gefunden —
+ * dasselbe Feld, nach dem die Schlange topft; hier steht also kein Spielname.
+ *
+ * Exportiert für den Gruppenstart (gruppe/dienst.ts): Der nahm bis zum
+ * 29.11.2026 `suggestedRounds(sitze)[0]` — bei Golf zwei Löcher, und eine
+ * Gruppe spielte von jedem Kurs nur die ersten beiden Bahnen (Robin:
+ * „Eisberg kam mir sehr kurz vor").
  */
-function runden(gameId: GameId, sitze: number): number {
+export function rundenFuer(gameId: GameId, sitze: number, config: unknown = null): number {
   const meta = requireModule(gameId).meta;
   const rotation = meta.rotationSize(sitze);
   const grenze = MAX_ROUNDS.on_request;
+  const variante =
+    typeof config === 'object' && config !== null ? (config as Record<string, unknown>)['variante'] : undefined;
+  const ausSpielart = meta.spielarten?.find((art) => art.id === variante)?.runden;
+  if (
+    ausSpielart !== undefined &&
+    ausSpielart % rotation === 0 &&
+    ausSpielart >= rotation &&
+    ausSpielart <= grenze
+  ) {
+    return ausSpielart;
+  }
   const passend = meta
     .suggestedRounds(sitze)
     .find((r) => r % rotation === 0 && r >= rotation && r <= grenze);
@@ -102,15 +152,30 @@ export class Vermittlung {
    * erst beim Tischbau: Ein Regelsatz, der 30 Sekunden spaeter durchfaellt,
    * liesse den Spieler ohne Erklaerung mit "Suche beendet" zurueck. Ohne
    * `config` gilt die Vorgabe des Moduls, wie bisher.
+   *
+   * `sitze` ist die gewaehlte Tischgroesse (seit dem 23.11.2026, Filler
+   * Extreme zu viert); ohne Angabe die Groesse ab Werk. Sie trennt den Topf
+   * (siehe `schluessel` in schlange.ts) und wird ebenfalls HIER geprueft —
+   * zusammen mit dem Regelsatz, weil erst beide zusammen sagen, ob der Tisch
+   * geht: Vier Sitze im Nebel scheitern an `validateConfig`, nicht an der
+   * Zahl allein.
    */
-  async betritt(gameId: GameId, accountId: string, config: unknown = null): Promise<Suchstand> {
+  async betritt(
+    gameId: GameId,
+    accountId: string,
+    config: unknown = null,
+    sitzeWahl: number | null = null,
+  ): Promise<Suchstand> {
     // Wirft, wenn das Spiel gar nicht spielbar ist — vor dem Eintragen, damit
     // niemand in einer Schlange steht, aus der nie ein Tisch werden kann.
     const module = requireModule(gameId);
-    if (config !== null && config !== undefined) {
-      const sitze = zielSitze(gameId);
+    const gewaehlt = gewaehlteSitze(gameId, sitzeWahl);
+    // Mit gewaehlter Sitzzahl auch ohne Regelsatz pruefen: Die Vorgabe des
+    // Moduls traegt die Sonderzahl in der Regel nicht (Filler: Nebel zu viert).
+    if ((config !== null && config !== undefined) || gewaehlt !== null) {
+      const sitze = gewaehlt ?? zielSitze(gameId);
       const fehler = module
-        .validateConfig(config, sitze, runden(gameId, sitze))
+        .validateConfig(config ?? module.defaultConfig(), sitze, rundenFuer(gameId, sitze, config))
         .filter((p) => p.severity === 'error');
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
@@ -129,8 +194,30 @@ export class Vermittlung {
     // nicht als null: Der Topf haengt an der Spielart des Regelsatzes, und ein
     // alter Client ohne Rumpf soll bei den Nebel-Suchenden stehen, nicht in
     // einem eigenen Topf daneben.
-    this.schlange.betritt(gameId, accountId, config ?? module.defaultConfig());
+    this.schlange.betritt(gameId, accountId, config ?? module.defaultConfig(), gewaehlt);
     return this.abruf(gameId, accountId);
+  }
+
+  /**
+   * Eine Gruppe sucht gemeinsam (Startseite mit Gruppe): alle Mitglieder in
+   * EIN Fenster, damit sie am selben Tisch landen (`betrittGruppe` in
+   * schlange.ts). Geprueft wird wie bei `betritt` — vor dem Eintragen.
+   */
+  async betrittGruppe(gameId: GameId, accountIds: readonly string[], config: unknown = null): Promise<void> {
+    const module = requireModule(gameId);
+    const sitze = zielSitze(gameId);
+    if (accountIds.length > sitze) throw badRequest('gruppeZuGross');
+    if (config !== null && config !== undefined) {
+      const fehler = module.validateConfig(config, sitze, rundenFuer(gameId, sitze, config)).filter((p) => p.severity === 'error');
+      if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
+    }
+    for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);
+    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), null, sitze);
+  }
+
+  /** Der Suchstand eines Kontos, OHNE ein Lebenszeichen zu geben — fuer die Gruppe, die nachsieht, ob ihr Tisch steht. */
+  stand(gameId: GameId, accountId: string): Suchstand {
+    return this.schlange.stand(gameId, accountId);
   }
 
   /**
@@ -157,11 +244,33 @@ export class Vermittlung {
     this.schlange.verlaesst(gameId, accountId);
   }
 
+  /** Suchende je Spiel ueber alle Toepfe, ohne `ohne` (Quick-Play, schlange.ts). */
+  wartendeJeSpiel(ohne?: string): Map<GameId, number> {
+    return this.schlange.wartendeJeSpiel(ohne);
+  }
+
+  /**
+   * Dort einreihen, wo in diesem Spiel schon die meisten warten — mit deren
+   * Regelsatz und Sitzzahl (`vollsterTopf` in schlange.ts). Wartet niemand,
+   * gilt `ersatz` (Quick-Play: die Vorgabe-Spielart), ohne ihn die Vorgabe
+   * des Moduls, wie bei `betritt` ohne Angaben.
+   */
+  async betrittBeiDenWartenden(gameId: GameId, accountId: string, ersatz: unknown = null): Promise<Suchstand> {
+    const topf = this.schlange.vollsterTopf(gameId, accountId);
+    if (!topf) return this.betritt(gameId, accountId, ersatz, null);
+    return this.betritt(gameId, accountId, topf.config ?? null, topf.sitze ?? null);
+  }
+
   /** Alles, was jetzt losgehen kann, an Tische setzen. */
   async reife(): Promise<void> {
     for (const runde of this.schlange.faellig(zielSitze)) {
       try {
-        const beteiligte = await this.tischBauen(runde.gameId, runde.accountIds, runde.config);
+        const beteiligte = await this.tischBauen(
+          runde.gameId,
+          runde.accountIds,
+          runde.config,
+          runde.sitze,
+        );
         const geblieben = await this.abspringerHerunter(
           runde.gameId,
           beteiligte.tischId,
@@ -229,9 +338,12 @@ export class Vermittlung {
     gameId: GameId,
     accountIds: readonly string[],
     config: unknown | null,
+    gewaehlt: number | null,
   ): Promise<{ tischId: string; accountIds: string[] }> {
     const module = requireModule(gameId);
-    const sitze = zielSitze(gameId);
+    // Die Sitzzahl des Fensters; die Luecke bis dahin fuellen unten die Bots
+    // (`fillWithBots`) — zu viert also bis zu drei.
+    const sitze = gewaehlt ?? zielSitze(gameId);
 
     const [erster, ...rest] = accountIds;
     // faellig() gibt nie eine leere Runde zurueck; die Zusicherung steht
@@ -253,7 +365,7 @@ export class Vermittlung {
       gameId,
       config: tischConfig,
       seats: sitze,
-      rounds: runden(gameId, sitze),
+      rounds: rundenFuer(gameId, sitze, tischConfig),
       // Nicht `public`: Der Tisch ist bereits vergeben. Stuende er in der
       // Lobby, koennte ein Fremder in der Zehntelsekunde bis zum Start einen
       // Platz nehmen, der einem Suchenden dieser Runde gehoert.

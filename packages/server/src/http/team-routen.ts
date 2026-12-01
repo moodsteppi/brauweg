@@ -23,10 +23,12 @@ import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
+import type { AdminListe } from '../admin.js';
 import type { Db } from '../db/types.js';
 import { forbidden, notFound } from '../errors.js';
 import { erzeugeCodes, listeCodes, loeseCodeEin, MAX_ANZAHL, MAX_MUENZEN, sperreCode } from '../muenzcodes.js';
 import { teamStatistik } from '../team-statistik.js';
+import { standVon } from '../waehrung.js';
 
 type Grenze = { max: number; timeWindow: string };
 
@@ -37,6 +39,8 @@ export interface TeamRoutenDeps {
   readonly requireAccount: (request: FastifyRequest) => Promise<string>;
   readonly istApp: (origin: string | undefined) => boolean;
   readonly limitAllgemein: Grenze;
+  /** Nur wenn die Admin-Vertretung an ist (admin.ts): dann gilt auch `ADMIN_CODE`. */
+  readonly admins?: Pick<AdminListe, 'loeseCodeEin'>;
 }
 
 /**
@@ -104,6 +108,12 @@ export function teamRouten(app: FastifyInstance, deps: TeamRoutenDeps): void {
     if (deps.istApp(request.headers.origin)) throw forbidden('codeNurImWeb');
     const accountId = await deps.requireAccount(request);
     const { code } = z.object({ code: z.string().min(1).max(40) }).parse(request.body);
+    // Der Admin-Code laeuft durch dieselbe Ratengrenze wie die Muenz-Codes:
+    // Wer ihn durchprobieren will, braucht dafuer genauso lange.
+    if (await deps.admins?.loeseCodeEin(accountId, code)) {
+      const { coins } = await standVon(deps.db, accountId);
+      return reply.send({ ok: true, muenzen: 0, stand: coins, items: [], admin: true });
+    }
     return reply.send({ ok: true, ...(await loeseCodeEin(deps.db, accountId, code)) });
   });
 }

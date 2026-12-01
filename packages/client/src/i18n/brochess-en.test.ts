@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ergebnis, statusText } from '../minispiele/brochess/Brett';
 import { meldung, regelText, wahlHinweis } from '../minispiele/brochess/geheim';
-import type { BroChessSicht, SecretDameSicht } from '../minispiele/brochess/sicht';
+import type { BroChessSicht, DreiSchachSicht, SecretDameSicht } from '../minispiele/brochess/sicht';
 import { ZEITKONTROLLEN, uhrText, zeitText } from '../minispiele/brochess/zeit';
 import { de } from './de';
 import { en } from './en';
@@ -25,6 +25,7 @@ const SD: SecretDameSicht = {
   meine: null,
   bekannt: { w: null, b: null },
   ereignisse: [],
+  meineZuege: [],
 };
 
 function sicht(teil: Partial<BroChessSicht>): BroChessSicht {
@@ -43,6 +44,10 @@ function sicht(teil: Partial<BroChessSicht>): BroChessSicht {
     geschlagen: { w: [], b: [] },
     vorsprung: 0,
     secretDame: null,
+    dreiSchach: null,
+    chess960: null,
+    huegel: null,
+    nebel: null,
     ...teil,
   } as BroChessSicht;
 }
@@ -155,5 +160,110 @@ describe('BroChess auf Englisch', () => {
     for (const key of Object.keys(de['regeln-brochess'] ?? {})) {
       expect(t(key)).toBe(en['regeln-brochess']![key]);
     }
+  });
+});
+
+describe('BroChess Drei-Schach in beiden Sprachen', () => {
+  afterEach(() => setzeSprachwahl('de'));
+  const drei: DreiSchachSicht = { gegeben: { w: 2, b: 1 }, ziel: 3 };
+  // Weiss hat eben das zweite Schach gegeben, Schwarz steht im Schach.
+  const imSchach = sicht({ dreiSchach: drei, schach: true, amZug: 'b', meineFarbe: 'b' });
+  const gewonnen = sicht({
+    dreiSchach: { gegeben: { w: 3, b: 1 }, ziel: 3 },
+    ende: { ausgang: 'dreiSchach', sieger: 0 },
+  });
+
+  it('nennt das wievielte Schach und den Siegesgrund auf Deutsch', () => {
+    setzeSprachwahl('de');
+    expect(statusText(imSchach, name).text).toBe('2. Schach! Du bist am Zug.');
+    expect(ergebnis(gewonnen, name)?.grund).toBe('durch das dritte Schach');
+    expect(tf('brochess.dreiSchach.lebenAria', { rest: 1, ziel: 3 })).toBe('Noch 1 von 3 Schachs bis zur Niederlage');
+  });
+
+  it('nennt das wievielte Schach und den Siegesgrund auf Englisch', () => {
+    setzeSprachwahl('en');
+    expect(statusText(imSchach, name).text).toBe('Check no. 2! Your move.');
+    expect(ergebnis(gewonnen, name)?.grund).toBe('by the third check');
+    expect(t('brochess.modi.dreiSchach.satz')).toBe('Whoever checks the opponent for the third time wins.');
+  });
+
+  it('ohne Drei-Schach bleibt die Schachzeile dieselbe wie vorher', () => {
+    setzeSprachwahl('de');
+    const normal = sicht({ schach: true, amZug: 'b', meineFarbe: 'b' });
+    expect(statusText(normal, name).text).toBe('Schach! Du bist am Zug.');
+  });
+});
+
+describe('BroChess Chess960 in beiden Sprachen', () => {
+  afterEach(() => setzeSprachwahl('de'));
+
+  it('nennt Modus, Nummer und Rochade auf Deutsch', () => {
+    setzeSprachwahl('de');
+    expect(tf('brochess.kopfModus', { modus: t('brochess.chess960'), regel: tf('brochess.chess960.kopf', { nummer: 518 }) })).toBe(
+      'Chess960 · Stellung 518 von 960',
+    );
+    expect(t('brochess.chess960.rochade')).toBe('Rochade: König auf den eigenen Turm ziehen');
+  });
+
+  it('nennt Modus, Nummer und Rochade auf Englisch', () => {
+    setzeSprachwahl('en');
+    expect(tf('brochess.kopfModus', { modus: t('brochess.chess960'), regel: tf('brochess.chess960.kopf', { nummer: 518 }) })).toBe(
+      'Chess960 · Position 518 of 960',
+    );
+    expect(t('brochess.chess960.rochade')).toBe('Castling: move the king onto your own rook');
+    expect(t('brochess.modi.chess960.satz')).toBe('The back rank is shuffled – one of 960 starting positions.');
+  });
+});
+
+describe('BroChess König des Hügels in beiden Sprachen', () => {
+  afterEach(() => setzeSprachwahl('de'));
+  const gewonnen = sicht({
+    huegel: { felder: ['d4', 'e4', 'd5', 'e5'] },
+    ende: { ausgang: 'huegel', sieger: 0 },
+  });
+
+  it('nennt Modus, Regel und Siegesgrund auf Deutsch', () => {
+    setzeSprachwahl('de');
+    expect(tf('brochess.kopfModus', { modus: t('brochess.huegel'), regel: t('brochess.huegel.kopf') })).toBe(
+      'König des Hügels · Der König auf die Mitte gewinnt',
+    );
+    expect(ergebnis(gewonnen, name)?.grund).toBe('durch den König auf dem Hügel');
+    expect(t('brochess.huegel.feld')).toBe('Hügel');
+  });
+
+  it('nennt Modus, Regel und Siegesgrund auf Englisch', () => {
+    setzeSprachwahl('en');
+    expect(tf('brochess.kopfModus', { modus: t('brochess.huegel'), regel: t('brochess.huegel.kopf') })).toBe(
+      'King of the Hill · King to the centre wins',
+    );
+    expect(ergebnis(gewonnen, name)?.grund).toBe('by the king reaching the hill');
+    expect(t('brochess.modi.huegel.satz')).toBe('Whoever moves their king onto one of the four centre squares wins.');
+    expect(t('brochess.huegel.feld')).toBe('hill');
+  });
+});
+
+describe('BroChess Nebelschach in beiden Sprachen', () => {
+  afterEach(() => setzeSprachwahl('de'));
+  const gewonnen = sicht({
+    nebel: { verborgen: [] },
+    ende: { ausgang: 'koenigGeschlagen', sieger: 0 },
+  });
+
+  it('nennt Modus, Regel und Siegesgrund auf Deutsch', () => {
+    setzeSprachwahl('de');
+    expect(tf('brochess.kopfModus', { modus: t('brochess.nebel'), regel: t('brochess.nebel.kopf') })).toBe(
+      'Nebelschach · Du siehst nur deinen Teil des Bretts',
+    );
+    expect(ergebnis(gewonnen, name)?.grund).toBe('durch Königsschlag');
+    expect(t('brochess.nebel.feld')).toBe('Nebel');
+  });
+
+  it('nennt Modus, Regel und Siegesgrund auf Englisch', () => {
+    setzeSprachwahl('en');
+    expect(tf('brochess.kopfModus', { modus: t('brochess.nebel'), regel: t('brochess.nebel.kopf') })).toBe(
+      'Fog of War · You only see your part of the board',
+    );
+    expect(ergebnis(gewonnen, name)?.grund).toBe('by capturing the king');
+    expect(t('brochess.nebel.feld')).toBe('fog');
   });
 });

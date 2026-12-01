@@ -169,6 +169,56 @@ export type Zone =
   | ZoneDrehkreuz;
 
 /* --------------------------------------------------------------------------
+ * Höhe (Golf neu, seit dem 28.11.2026)
+ * ----------------------------------------------------------------------- */
+
+/*
+ * Höhenteile machen aus der flachen Bahn ein Höhenfeld: eine Höhe je Ort,
+ * keine Überhänge. Wie daraus Bodenhöhe und Gefälle werden, steht in
+ * hoehe.ts; wie der Ball darauf rollt, fällt und fliegt, in der Physik.
+ * Eine Bahn ohne `hoehen` ist flach und rechnet genau wie vor Golf neu.
+ */
+
+/** Ebene Fläche in der Höhe `hoch`. `x`/`y` ist die linke obere Ecke. */
+export interface Plateau {
+  art: 'plateau';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  hoch: number;
+}
+
+/**
+ * Schiefe Ebene: An der Kante, über die man hineinrollt, liegt sie auf `von`,
+ * an der gegenüberliegenden Kante in Richtung `nach` auf `bis`.
+ * `n` ist kleineres y (in der Draufsicht oben), `s` größeres, `o` größeres
+ * x, `w` kleineres.
+ */
+export interface Rampe {
+  art: 'rampe';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  nach: 'n' | 'o' | 's' | 'w';
+  von: number;
+  bis: number;
+}
+
+/** Runde Beule um `(x, y)`: `hoch` über 0 ist ein Hügel, unter 0 eine Mulde. Läuft am Rand `r` glatt aus. */
+export interface Huegel {
+  art: 'huegel';
+  x: number;
+  y: number;
+  r: number;
+  hoch: number;
+}
+
+/** Rechteckteile schichten sich (das zuletzt genannte gilt), Hügel addieren sich dazu. */
+export type Hoehenteil = Plateau | Rampe | Huegel;
+
+/* --------------------------------------------------------------------------
  * Karte
  * ----------------------------------------------------------------------- */
 
@@ -209,6 +259,16 @@ export interface Karte {
   autor?: string;
   /** Freie Schlagworte für die Filterung, z. B. `['eis', 'bumper', 'kurz']`. */
   tags?: string[];
+  /*
+   * Golf neu (seit dem 28.11.2026) — alle drei optional, und eine Bahn ohne
+   * sie verhält sich genau wie vorher. Nur die neuen Kurse setzen sie.
+   */
+  /** Höhenteile der Bahn (hoehe.ts). Ohne sie ist die Bahn flach. */
+  hoehen?: Hoehenteil[];
+  /** Orte der Kisten, an denen man im Fun-Modus eine Fähigkeit einsammelt. Fest in der Bahn, nicht gewürfelt. */
+  kisten?: [number, number][];
+  /** Kennung des neuen Kurses (`burghof`, `piratenbucht`, `eisberg`): bestimmt Kulisse, Kacheln und Licht der 3D-Bühne. */
+  kurs?: string;
 }
 
 /** Ergebnis von `loeseBahnen`: alle Bahnen oder die, die fehlen — nie eine halbe Liste. */

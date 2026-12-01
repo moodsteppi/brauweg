@@ -1,0 +1,1732 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Me } from '../api';
+import { t } from '../i18n';
+import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
+import { aktuelleSaison } from './saison';
+import { bannerFuer } from '../screens/StartNeu';
+import { GolfGruppe } from './GolfGruppe';
+import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
+import { kalenderGesehen } from './kalender-gesehen';
+import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
+import { LobbyFigur } from './LobbyFigur';
+import type { Teil } from './lobby';
+import { imKalender, imUmfang } from '../umfang';
+import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
+
+import './startgruppe.css';
+
+/**
+ * Die neue Startseite mit Gruppe — KLICK-PROBE (Robin, 29.11.2026, hinter
+ * `?startseite=neu`).
+ *
+ * Wie die Lobby großer Spiele, aber hochkant: Man steht schon in einer
+ * Gruppe. Der eigene Pinguin in der Mitte, daneben Plätze mit „+“. Freunde,
+ * die beitreten, stehen als ihre Pinguine daneben und können emoten. Wer die
+ * Gruppe führt (Krone), drückt „Spielen“, wählt den Modus, und alle spielen
+ * zusammen — danach bleibt die Gruppe für das nächste Spiel zusammen.
+ *
+ * Allein steht der Pinguin groß in der Mitte, daneben nur zwei schlichte „+“
+ * (Robin, 29.11.2026: kein Schild „Gruppe“, kein Rahmen ums Plus, keine
+ * Leiste „Freunde online“ — die Freunde hat das Freundesmenü oben rechts).
+ * Ab dem ersten Beitritt stehen alle
+ * nebeneinander, ab fünf in zwei Reihen und kleiner (`plaetzeFuer`).
+ *
+ * **Alles mit Freunden ist hier nachgestellt** (lobby.ts): Einladen,
+ * Beitreten, Online-Stand. Was echt ist: der Weg in die Spiele (`onPick`),
+ * Aufgaben und Belohnungen. Der kleine Knopf „Probe“ oben rechts schaltet
+ * Zustände um, die man sonst erst mit echten Freunden sähe.
+ */
+
+interface Mitglied {
+  readonly id: string;
+  readonly name: string;
+  readonly figur: Figur;
+  /** Getragene Teile (Kappe, Brille, Münze) — der neue Grundpinguin ist ohne sie nackt. Mitspieler bringen sie seit #504 als `zubehoer` mit. */
+  readonly teile?: readonly Teil[];
+  readonly ich: boolean;
+  readonly bereit: boolean;
+}
+
+type Blatt = 'modus' | 'einladen' | 'emote' | 'freunde' | 'probe' | null;
+
+interface Meldung {
+  readonly nr: number;
+  readonly text: string;
+  readonly figur?: Figur;
+}
+
+/** Gezeichnete Symbole statt Schriftzeichen: ‹ und × sitzen je nach Schrift nie genau mittig. */
+export function Pfeil(): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
+/** Zwei goldene Pfeile im Kreis — „Modus wechseln“ auf dem gemalten Holzknopf. */
+function Wechselpfeile(): React.JSX.Element {
+  return (
+    <svg className="sg-wechselpfeile" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="sg-gold-pfeil" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff0a8" />
+          <stop offset="0.5" stopColor="#f5c02e" />
+          <stop offset="1" stopColor="#c27a0e" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke="url(#sg-gold-pfeil)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M25.5 13A10 10 0 0 0 8 9.5" />
+        <path d="M6.5 19A10 10 0 0 0 24 22.5" />
+      </g>
+      <g fill="url(#sg-gold-pfeil)">
+        <path d="M5 5.5 11.5 6 7.5 12.2Z" />
+        <path d="M27 26.5 20.5 26 24.5 19.8Z" />
+      </g>
+    </svg>
+  );
+}
+
+/** Die Lupe im Suchfeld — gezeichnet, damit sie nicht vom Emoji-Satz des Geräts abhängt. */
+function Lupe(): React.JSX.Element {
+  return (
+    <svg className="sg-lupe" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.6" />
+      <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Kreuz(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
+/** Bild eines Modus: Golf zeigt schon das neue Titelbild (Golf neu), sonst das Banner des Spiels. */
+export function modusBild(spiel: string): string {
+  return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
+}
+
+/** Wie lange ein Beispiel-Freund braucht, um eine Einladung anzunehmen. */
+const BEITRITT_MS = [1400, 2600] as const;
+
+export function StartGruppe({
+  me,
+  onPick,
+  onHeute,
+  onBelohnungen,
+  onShop,
+  onResume,
+  onSolo,
+}: {
+  me: Me;
+  /** Solo-Teile ohne Tisch (Browort, Kartenmanufaktur …) — für Türchen, die keins der Registry-Spiele sind. */
+  onSolo?: (id: string) => void;
+  /** Der echte Weg in ein Spiel (dessen Einstieg). */
+  onPick: (gameId: string) => void;
+  /** An einen laufenden Tisch — so landet die ganze Gruppe nach dem Start am selben Tisch. */
+  onResume?: (gameId: string, tableId: string) => void;
+  onHeute: () => void;
+  onBelohnungen: () => void;
+  onShop: () => void;
+}): React.JSX.Element {
+  // Der eigene Pinguin kommt aus `me` statt aus dem Gruppenabruf: Wer im Spind
+  // den Skin wechselt, sieht ihn sofort, nicht erst nach dem nächsten Takt.
+  const eigene = eigeneFigur(me);
+  // Seit #502 sind Kappe, Brille und Münze freie Stücke. Ohne diese Liste stünde
+  // der eigene Pinguin auf der Bühne nackt da, obwohl Spind und Profil sie zeigen.
+  const eigeneTeile = useMemo(() => teileVon(me.avatar), [me.avatar.hut, me.avatar.brille, me.avatar.oberteil]);
+  const ich: Mitglied = useMemo(
+    () => ({
+      id: 'ich',
+      name: me.displayName || 'Du',
+      figur: eigene,
+      teile: eigeneTeile,
+      ich: true,
+      bereit: true,
+    }),
+    [me.displayName, eigene, eigeneTeile],
+  );
+  const [gruppe, setGruppe] = useState<Mitglied[]>([ich]);
+  const [fuehrt, setFuehrt] = useState('ich');
+  const [emotes, setEmotes] = useState<Record<string, Emote>>({});
+  const [eingeladen, setEingeladen] = useState<ReadonlySet<string>>(new Set());
+  const [blatt, setBlatt] = useState<Blatt>(null);
+  // Der Dezember-Kalender (UMFANG_KALENDER im Server) — nur, wo der Server ihn
+  // fuer diese Plattform meldet, also in der App.
+  const [kalender, setKalender] = useKalender();
+  const [kalenderOffen, setKalenderOffen] = useState(false);
+  // Freie Plätze: Bots oder Online — gewählt im Modus-Menü (Tom, 30.11.2026: „Spielen ist nur
+  // noch Bereit oder Starten, eingestellt wird alles im Modus wählen“). Ohne eigene Wahl:
+  // allein mit Bots, in der Gruppe erst online (Robin).
+  const [auffuellenWahl, setAuffuellenWahl] = useState<'bots' | 'online' | null>(() => liesAuffuellen());
+  // Beim ersten Öffnen am Tag: die Tür von heute, solange sie zu ist — einmal je App-Start.
+  // Entschieden wird EINMAL, wenn der Kalender da ist: Die Startseite rendert im
+  // Gruppentakt neu, und nach dem Öffnen ist das Türchen „gesehen" — eine
+  // laufende Prüfung nähme die Tür weg, bevor man „Jetzt spielen" tippen kann.
+  // Nur ein Türchen mit Spiel geht beim App-Start auf — Tage ohne Eintrag (Überraschung der 24er-Wand) nicht.
+  const heuteTuer = kalender?.tueren.find((tuer) => tuer.zustand === 'heute' && !!tuer.spiel);
+  const [tagestuer, setTagestuer] = useState<'offen' | 'weg' | null>(null);
+  useEffect(() => {
+    if (tagestuer === null && heuteTuer) setTagestuer(kalenderGesehen() < heuteTuer.tag ? 'offen' : 'weg');
+  }, [heuteTuer?.tag, tagestuer]);
+  const zeigeTagestuer = tagestuer === 'offen' && !kalenderOffen;
+  const setTagestuerWeg = (_: true) => setTagestuer('weg');
+  const kalenderSpielen = (spiel: string) => {
+    setKalenderOffen(false);
+    setTagestuerWeg(true);
+    if (KALENDER_SOLO[spiel]) onSolo?.(spiel);
+    else onPick(spiel);
+  };
+  const [modus, setModus] = useState<{ spiel: string; art?: string }>({
+    spiel: 'golf',
+    art: 'burghof',
+  });
+  const [meldungen, setMeldungen] = useState<Meldung[]>([]);
+  const [einladung, setEinladung] = useState<Freund | null>(null);
+  const [golfOffen, setGolfOffen] = useState(false);
+  const zaehler = useRef(0);
+  const uhren = useRef(new Set<number>());
+
+  useEffect(() => () => uhren.current.forEach((u) => window.clearTimeout(u)), []);
+  // Nur offene Uhren merken: Jede abgelaufene nimmt sich selbst wieder heraus.
+  const spaeter = useCallback((ms: number, f: () => void) => {
+    const id = window.setTimeout(() => {
+      uhren.current.delete(id);
+      f();
+    }, ms);
+    uhren.current.add(id);
+  }, []);
+
+  const melde = useCallback(
+    (text: string, figur?: Figur) => {
+      zaehler.current += 1;
+      const nr = zaehler.current;
+      setMeldungen((alt) => [...alt.slice(-2), { nr, text, figur }]);
+      spaeter(3200, () => setMeldungen((alt) => alt.filter((m) => m.nr !== nr)));
+    },
+    [spaeter],
+  );
+
+  /*
+   * Echt oder Probe: Kennt der Server die Gruppe, kommt alles mit Freunden
+   * von dort (echteGruppe.ts); sonst bleiben die Beispiel-Freunde.
+   */
+  const echt = useEchteGruppe(true);
+  const istEcht = echt.art === 'echt';
+  const g = istEcht ? (echt.abruf?.gruppe ?? null) : null;
+  const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
+  const mitglieder: Mitglied[] = istEcht
+    ? g
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: m.bereit }))
+      : [{ ...ich, id: me.id }]
+    : gruppe;
+  const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
+  const alsFreund = (f: GruppenFreund): Freund => ({
+    id: f.id,
+    name: f.name,
+    figur: figurVonSkin(f.skin),
+    stufe: 0,
+    status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
+    zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe ${f.gruppengroesse}/${GRUPPE_MAX}` : 'Online · im Hub') : 'Offline',
+  });
+  const freundeListe: readonly Freund[] = istEcht ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
+  // Der Clan im Einladen (Robin, 29.11.2026): Anfangs ist die Freundesliste oft leer, im Clan sind alle schon da.
+  const clan: { name: string; mitglieder: readonly Freund[] } | null = istEcht
+    ? echt.abruf?.clan
+      ? { name: echt.abruf.clan.name, mitglieder: echt.abruf.clan.mitglieder.map(alsFreund) }
+      : null
+    : {
+        // Probe: zwei Clan-Kameraden, die keine Freunde sind.
+        name: 'Eisbrecher',
+        mitglieder: [
+          { id: 'clan-kai', name: 'Kai', figur: 'eisvogel', stufe: 7, status: 'hub', zeile: 'Online · im Hub' },
+          { id: 'clan-ida', name: 'Ida', figur: 'mia', stufe: 4, status: 'offline', zeile: 'Offline' },
+        ],
+      };
+  const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;
+  const [code, setCode] = useState<string | null>(null);
+
+  const spiele = useCallback((id: string, emote: Emote) => setEmotes((alt) => ({ ...alt, [id]: emote })), []);
+  const zurueckAufStand = useCallback((id: string) => setEmotes((alt) => ({ ...alt, [id]: 'stand' })), []);
+
+  // Emotes der anderen: jede neue Nummer einmal abspielen. Beim ersten Stand nur merken.
+  const gesehen = useRef<Record<string, number> | null>(null);
+  /** Tische, zu denen schon gegangen wurde (oder die beim ersten Stand schon liefen). */
+  const tischeGesehen = useRef<Set<string> | null>(null);
+  const gruppeGesehen = useRef<string | null>(null);
+  const zumTisch = useCallback(
+    (t: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
+      const set = tischeGesehen.current ?? new Set<string>();
+      tischeGesehen.current = set;
+      if (set.has(t.id)) return;
+      set.add(t.id);
+      // Wer beim Start keinen Sitz bekam (später beigetreten, Beitritt fehlgeschlagen), bleibt hier.
+      if (t.teilnehmer.includes(ich)) onResume?.(t.gameId, t.id);
+    },
+    [onResume],
+  );
+  useEffect(() => {
+    if (!istEcht) return;
+    const erstes = gesehen.current === null;
+    const alt = gesehen.current ?? {};
+    const neu: Record<string, number> = {};
+    for (const m of g?.mitglieder ?? []) {
+      const nr = m.emote?.nr ?? 0;
+      neu[m.id] = nr;
+      if (!erstes && m.id !== ichId && m.emote && nr > (alt[m.id] ?? 0)) spiele(m.id, m.emote.art);
+    }
+    gesehen.current = neu;
+    // Ein neuer Gruppentisch: alle Teilnehmer gehen hin — auch wer ihn nicht gestartet hat.
+    // Was beim ersten Stand (oder nach einem Gruppenwechsel) schon lief, ist alt.
+    const t = g?.tisch ?? null;
+    const neueGruppe = (g?.id ?? null) !== gruppeGesehen.current;
+    gruppeGesehen.current = g?.id ?? null;
+    if (tischeGesehen.current === null || neueGruppe) {
+      tischeGesehen.current = new Set(t ? [t.id] : []);
+      if (neueGruppe) setEingeladen(new Set());
+    } else if (t) zumTisch(t, ichId);
+  }, [istEcht, g, ichId, spiele, zumTisch]);
+
+  // Einladungslink: einmal nach dem ersten echten Stand beitreten.
+  const linkGeprueft = useRef(false);
+  useEffect(() => {
+    if (!istEcht || linkGeprueft.current) return;
+    linkGeprueft.current = true;
+    const ausLink = codeAusLink();
+    if (ausLink)
+      gruppeApi
+        .beitreten(ausLink)
+        .then(echt.setze)
+        .catch(() => melde('Die Gruppe zu diesem Link gibt es nicht mehr'));
+  }, [istEcht, echt.setze, melde]);
+
+  const tritBei = useCallback(
+    (f: Freund) => {
+      setGruppe((alt) =>
+        alt.some((m) => m.id === f.id) || alt.length >= GRUPPE_MAX
+          ? alt
+          : [
+              ...alt,
+              {
+                id: f.id,
+                name: f.name,
+                figur: f.figur,
+                ich: false,
+                bereit: false,
+              },
+            ],
+      );
+      setEingeladen((alt) => {
+        const neu = new Set(alt);
+        neu.delete(f.id);
+        return neu;
+      });
+      melde(`${f.name} ist der Gruppe beigetreten`, f.figur);
+      spiele(f.id, 'winken');
+      // Nach einem Moment meldet sich der Neue bereit.
+      spaeter(1800, () => setGruppe((alt) => alt.map((m) => (m.id === f.id ? { ...m, bereit: true } : m))));
+    },
+    [melde, spiele, spaeter],
+  );
+
+  const lade = useCallback(
+    (f: Freund) => {
+      if (f.status === 'offline' || eingeladen.has(f.id)) return;
+      setEingeladen((alt) => new Set(alt).add(f.id));
+      if (istEcht) {
+        gruppeApi
+          .einladen(f.id)
+          .then((a) => {
+            echt.setze(a);
+            melde(`${f.name} ist eingeladen`);
+          })
+          .catch(() => {
+            setEingeladen((alt) => {
+              const neu = new Set(alt);
+              neu.delete(f.id);
+              return neu;
+            });
+            melde(`${f.name} konnte nicht eingeladen werden`);
+          });
+        return;
+      }
+      const ms = BEITRITT_MS[0] + Math.random() * (BEITRITT_MS[1] - BEITRITT_MS[0]);
+      // In der Probe nimmt jeder an, der gerade im Hub ist; wer spielt, später.
+      spaeter(f.status === 'hub' ? ms : ms + 2500, () => tritBei(f));
+    },
+    [eingeladen, spaeter, tritBei, istEcht, echt, melde],
+  );
+
+  const emote = useCallback(
+    (e: Emote) => {
+      spiele(ichId, e);
+      setBlatt(null);
+      if (istEcht) {
+        if (g && e !== 'stand') void gruppeApi.emote(e).catch(() => undefined);
+        return;
+      }
+      // Die anderen reagieren manchmal — damit man sieht, dass alle dieselbe Bühne sehen.
+      gruppe
+        .filter((m) => !m.ich)
+        .forEach((m, i) => {
+          if (Math.random() < 0.55) {
+            const antwort: Emote = (['lachen', 'jubeln', 'winken', 'daumen'] as const)[Math.floor(Math.random() * 4)]!;
+            spaeter(500 + i * 260, () => spiele(m.id, antwort));
+          }
+        });
+    },
+    [gruppe, spiele, spaeter, istEcht, g, ichId],
+  );
+
+  const ichFuehre = fuehrend === ichId;
+  const ichBereit = mitglieder.find((m) => m.ich)?.bereit ?? false;
+  const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? 'Die Gruppe';
+  const allein = mitglieder.length === 1;
+  // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
+  const gewuenscht = istEcht && g ? { spiel: g.modus.spiel, art: g.modus.art ?? undefined } : modus;
+  // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
+  // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
+  const ersterFreier = MODI.find((m) => imKalender(m.spiel));
+  const sichtModus = imKalender(gewuenscht.spiel) || !ersterFreier ? gewuenscht : { spiel: ersterFreier.spiel, art: ersterFreier.arten?.[0]?.id };
+  const gewaehlt = MODI.find((m) => m.spiel === sichtModus.spiel) ?? MODI[0]!;
+  const passt = passtZu(gewaehlt, mitglieder.length);
+  const alleBereit = mitglieder.every((m) => m.bereit);
+  const auffuellen: 'bots' | 'online' = auffuellenWahl ?? (allein ? 'bots' : 'online');
+
+  /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
+  const starteGruppe = async (spiel: string, art: string | null, auffuellen: 'bots' | 'online' = 'online'): Promise<void> => {
+    try {
+      let config: unknown;
+      if (art) {
+        const arten = await spielartenApi.liste(spiel).catch(() => null);
+        config = arten?.spielarten?.find((x: { id: string }) => x.id === art)?.config;
+      }
+      // Wahl und Start in einem Aufruf: Kein früheres Modus-Update kann dazwischenfunken.
+      // Mit der Gruppe zuerst online suchen (Robin: „mit mehreren soll er online zuerst vorschlagen“).
+      const sicht = await gruppeApi.start(spiel, art, config, auffuellen);
+      echt.neu();
+      if (sicht.tisch && !sicht.suche) zumTisch(sicht.tisch, sicht.ich);
+    } catch {
+      melde('Der Tisch für die Gruppe ließ sich nicht öffnen');
+    }
+  };
+
+  const spielen = (): void => {
+    if (!ichFuehre) {
+      // Wer nicht führt, startet nichts — er meldet sich bereit (oder nimmt es zurück).
+      if (istEcht) {
+        void gruppeApi
+          .bereit(!ichBereit)
+          .then(() => echt.neu())
+          .catch(() => undefined);
+        melde(!ichBereit ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
+        return;
+      }
+      const jetzt = !gruppe.find((m) => m.ich)?.bereit;
+      setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: jetzt } : m)));
+      melde(jetzt ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
+      return;
+    }
+    if (passt.art === 'zuviel') {
+      melde(`${gewaehlt.name}: höchstens ${gewaehlt.max} Spieler — anderen Modus wählen`);
+      setBlatt('modus');
+      return;
+    }
+    // Spielen heißt starten — Spiel, Spielart/Kurs und freie Plätze stehen schon im Modus.
+    // Auch allein über die Gruppe: Sie baut den Tisch mit Bots oder reiht online ein.
+    if (istEcht) {
+      void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen);
+      return;
+    }
+    if (!allein) melde(`Probe: Mit echter Gruppe säßen jetzt alle ${gruppe.length} am selben Tisch`);
+    onPick(modus.spiel);
+  };
+
+  const nimmEinladungAn = (): void => {
+    if (!einladung) return;
+    const tom = BEISPIEL_FREUNDE.find((f) => f.id === 'tom')!;
+    setGruppe([
+      {
+        id: einladung.id,
+        name: einladung.name,
+        figur: einladung.figur,
+        ich: false,
+        bereit: true,
+      },
+      { ...ich, bereit: false },
+      {
+        id: tom.id,
+        name: tom.name,
+        figur: tom.figur,
+        ich: false,
+        bereit: true,
+      },
+    ]);
+    setFuehrt(einladung.id);
+    setModus({ spiel: 'golf', art: 'piratenbucht' });
+    melde(`Du bist jetzt in ${einladung.name}s Gruppe`, einladung.figur);
+    spiele(einladung.id, 'jubeln');
+    setEinladung(null);
+  };
+
+  const verlasse = (): void => {
+    if (istEcht) {
+      void gruppeApi
+        .verlassen()
+        .then(() => echt.neu())
+        .catch(() => undefined);
+      setEingeladen(new Set());
+      melde('Du hast die Gruppe verlassen');
+      return;
+    }
+    setGruppe([ich]);
+    setFuehrt('ich');
+    setEmotes({});
+    setEingeladen(new Set());
+    melde('Du bist wieder allein');
+  };
+
+  const { aufgaben, truhen } = me.bereit;
+
+  /** Link (oder nur den Code) der Gruppe teilen — vom Einladen-Blatt und vom Banner der Freundesseite. */
+  const teilen = async (nurCode: boolean): Promise<void> => {
+    if (!istEcht) {
+      melde(nurCode ? 'Code kopiert' : 'Einladungslink kopiert');
+      return;
+    }
+    try {
+      const c = g?.code ?? (await gruppeApi.code()).code;
+      setCode(c);
+      echt.neu();
+      const text = nurCode ? c : linkFuer(c);
+      if (!nurCode && navigator.share) {
+        await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
+      } else {
+        // Weder Teilen noch Zwischenablage (alte Browser): dann wenigstens zeigen, statt „kopiert“ zu behaupten (codex).
+        melde(nurCode ? `Dein Code: ${c}` : `Dein Link: ${text}`);
+      }
+    } catch {
+      /* abgebrochen */
+    }
+  };
+
+  const suchBalken =
+    istEcht && g?.suche ? (
+      <SuchBalken
+        suche={g.suche}
+        fuehrt={ichFuehre}
+        gruppe={mitglieder.length}
+        onAbbrechen={() =>
+          void gruppeApi
+            .sucheAbbrechen()
+            .then(() => echt.neu())
+            .catch(() => undefined)
+        }
+        onBots={() => void starteGruppe(g.modus.spiel, g.modus.art, 'bots')}
+      />
+    ) : null;
+
+  if (golfOffen) {
+    return (
+      <GolfGruppe
+        gruppe={mitglieder.map((m) => ({
+          id: m.id,
+          name: m.name,
+          figur: m.figur,
+          teile: m.teile,
+          fuehrt: m.id === fuehrend,
+        }))}
+        onResume={istEcht ? onResume : undefined}
+        oben={suchBalken}
+        sucheLaeuft={!!(istEcht && g?.suche)}
+        kurs={sichtModus.art ?? 'burghof'}
+        onKurs={(art) => {
+          setModus({ spiel: 'golf', art });
+          if (istEcht && g && ichFuehre)
+            void gruppeApi
+              .modus('golf', art)
+              .then(() => echt.neu())
+              .catch(() => undefined);
+        }}
+        onZurueck={() => setGolfOffen(false)}
+        onLos={() => (istEcht && !allein ? void starteGruppe('golf', sichtModus.art ?? 'burghof') : onPick('golf'))}
+      />
+    );
+  }
+
+  return (
+    <div className="sg" data-startseite="neu">
+      <div className="sg-oben">
+        {/* Aufgaben und Belohnungen öffnen dasselbe Blatt (Tom, 30.11.2026: „ist das
+            Gleiche") — darum EIN Knopf mit beiden Zahlen. Liegt nur eine Truhe bereit,
+            springt er gleich zu den Belohnungen. Der frei gewordene Platz gehört dem
+            Adventskalender, solange der Server ihn meldet. */}
+        <button
+          type="button"
+          className="sg-pille"
+          onClick={aufgaben === 0 && truhen > 0 ? onBelohnungen : onHeute}
+          aria-label={aufgaben + truhen > 0 ? `Aufgaben und Belohnungen, ${aufgaben + truhen} bereit` : 'Aufgaben und Belohnungen'}
+        >
+          <img src="/hub/icon-aufgaben.webp" alt="" />
+          <span>Aufgaben</span>
+          {aufgaben + truhen > 0 && <b className="sg-zahl">{aufgaben + truhen}</b>}
+        </button>
+        {kalender && <KalenderKnopf sicht={kalender} onOeffne={() => setKalenderOffen(true)} />}
+        <span className="sg-luft" />
+        <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label="Freunde">
+          <img src="/hub/icon-freunde.webp" alt="" />
+          {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
+        </button>
+        {!istEcht && (
+          <button type="button" className="sg-probe" onClick={() => setBlatt('probe')}>
+            Probe
+          </button>
+        )}
+      </div>
+
+      {kalender && kalenderOffen && (
+        <Adventskalender
+          sicht={kalender}
+          onZu={() => setKalenderOffen(false)}
+          onSpielen={kalenderSpielen}
+          onNeu={setKalender}
+        />
+      )}
+      {zeigeTagestuer && heuteTuer && (
+        <TagesTuer
+          tuer={heuteTuer}
+          onZu={() => setTagestuerWeg(true)}
+          onSpielen={kalenderSpielen}
+          onKalender={() => {
+            setTagestuerWeg(true);
+            setKalenderOffen(true);
+          }}
+        />
+      )}
+
+      <Buehne
+        gruppe={mitglieder}
+        fuehrt={fuehrend}
+        emotes={emotes}
+        onFertig={zurueckAufStand}
+        onPlus={() => setBlatt('einladen')}
+        onIch={() => setBlatt('emote')}
+      />
+
+      {!allein && (
+        <div className="sg-status">
+          <span>
+            Gruppe {mitglieder.length}/{GRUPPE_MAX}
+          </span>
+          <span>·</span>
+          <span>{alleBereit ? 'Alle bereit' : `${mitglieder.filter((m) => m.bereit).length} bereit`}</span>
+          <button type="button" onClick={verlasse}>
+            Verlassen
+          </button>
+        </div>
+      )}
+
+      {suchBalken}
+      {/* Entwurf C (Robin, 29.11.2026): Der Modus steckt im Spielen-Knopf — rundes Spielbild links,
+          daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
+      <div className="sg-unten">
+        <div className="sg-knoepfe">
+          <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
+            <LobbyFigur figur={eigene} teile={eigeneTeile} emote="winken" hoehe="58px" standbild={0.5} />
+          </button>
+          <button
+            type="button"
+            className="sg-spielen"
+            onClick={spielen}
+            disabled={!!(istEcht && g?.suche)}
+            data-fuehrt={ichFuehre || undefined}
+            data-bereit={(!ichFuehre && ichBereit) || undefined}
+            aria-label={`${ichFuehre ? 'Spielen' : ichBereit ? 'Bereit' : 'Bereit melden'} · ${gewaehlt.name}`}
+          >
+            <span className="sg-medaillon" aria-hidden="true">
+              <i style={{ backgroundImage: `url(${modusBild(gewaehlt.spiel)})` }} />
+              <img src="/start/gruppe/ring.webp" alt="" />
+            </span>
+            <span className="sg-spielen-text">
+              <strong>{ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
+              <small>
+                {ichFuehre ? modusZeile(gewaehlt, sichtModus.art, passt.art === 'bots' || !allein ? auffuellen : null) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+              </small>
+              {passt.art !== 'passt' && <em data-art={passt.art}>{passt.text}</em>}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="sg-rund sg-wechseln"
+            onClick={() => (ichFuehre ? setBlatt('modus') : melde('Den Modus wählt, wer die Gruppe führt'))}
+            aria-label="Modus ändern"
+          >
+            <Wechselpfeile />
+          </button>
+        </div>
+      </div>
+
+      {meldungen.length > 0 && (
+        <div className="sg-meldungen" aria-live="polite">
+          {meldungen.map((m) => (
+            <div key={m.nr} className="sg-meldung">
+              {m.figur && <img src={portraitVon(m.figur)} alt="" />}
+              <span>{m.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {echteEinladung && (
+        <div className="sg-einladung" role="dialog" aria-label="Einladung">
+          <img src={portraitVon(figurVonSkin(echteEinladung.von.skin))} alt="" />
+          <div>
+            <strong>{echteEinladung.von.name} lädt dich in die Gruppe ein</strong>
+            <small>
+              Gruppe {echteEinladung.groesse}/{GRUPPE_MAX} · Modus: {MODI.find((m) => m.spiel === echteEinladung.modus)?.name ?? echteEinladung.modus}
+            </small>
+            <div className="sg-einladung-knoepfe">
+              <button
+                type="button"
+                className="sg-gold"
+                onClick={() =>
+                  void gruppeApi
+                    .annehmen(echteEinladung.id)
+                    .then((a) => {
+                      echt.setze(a);
+                      melde(`Du bist jetzt in ${echteEinladung.von.name}s Gruppe`);
+                    })
+                    .catch(() => melde('Die Gruppe gibt es nicht mehr'))
+                }
+              >
+                Beitreten
+              </button>
+              <button type="button" className="sg-holz" onClick={() => void gruppeApi.ablehnen(echteEinladung.id).then(() => echt.neu())}>
+                Ablehnen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {!echteEinladung && einladung && (
+        <div className="sg-einladung" role="dialog" aria-label="Einladung">
+          <img src={portraitVon(einladung.figur)} alt="" />
+          <div>
+            <strong>{einladung.name} lädt dich in die Gruppe ein</strong>
+            <small>Gruppe 2/{GRUPPE_MAX} · Modus: Golf · Piratenbucht</small>
+            <div className="sg-einladung-knoepfe">
+              <button type="button" className="sg-gold" onClick={nimmEinladungAn}>
+                Beitreten
+              </button>
+              <button type="button" className="sg-holz" onClick={() => setEinladung(null)}>
+                Ablehnen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {blatt === 'modus' && (
+        <ModusBlatt
+          gruppe={mitglieder.length}
+          modus={sichtModus}
+          auffuellen={auffuellen}
+          onWahl={(m, fuellen) => {
+            setModus(m);
+            setAuffuellenWahl(fuellen);
+            merkeAuffuellen(fuellen);
+            setBlatt(null);
+            if (istEcht && g)
+              void gruppeApi
+                .modus(m.spiel, m.art ?? null)
+                .then(() => echt.neu())
+                .catch(() => undefined);
+          }}
+          onGolfReise={() => {
+            setBlatt(null);
+            setGolfOffen(true);
+          }}
+          onZu={() => setBlatt(null)}
+        />
+      )}
+      {blatt === 'einladen' && (
+        <EinladenBlatt
+          freunde={freundeListe.filter((f) => !mitglieder.some((m) => m.id === f.id))}
+          clan={clan ? { name: clan.name, mitglieder: clan.mitglieder.filter((f) => !mitglieder.some((m) => m.id === f.id)) } : null}
+          eingeladen={eingeladen}
+          voll={mitglieder.length >= GRUPPE_MAX}
+          onLaden={lade}
+          code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
+          onCode={async (eingabe) => {
+            if (!istEcht) {
+              melde('In der Probe gibt es keine echten Codes');
+              return;
+            }
+            try {
+              echt.setze(await gruppeApi.beitreten(eingabe));
+              setBlatt(null);
+              melde('Du bist in der Gruppe');
+            } catch (fehler) {
+              const status = (fehler as { status?: number }).status;
+              melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
+            }
+          }}
+          onTeilen={teilen}
+          onZu={() => setBlatt(null)}
+        />
+      )}
+      {blatt === 'emote' && <EmoteRad figur={eigene} teile={eigeneTeile} echt={istEcht} onEmote={emote} onShop={onShop} onZu={() => setBlatt(null)} />}
+      {blatt === 'freunde' && (
+        <FreundeSeite
+          freunde={freundeListe}
+          echt={istEcht}
+          inGruppe={new Set(mitglieder.map((m) => m.id))}
+          eingeladen={eingeladen}
+          onLaden={lade}
+          onBeitreten={(f) => {
+            setBlatt(null);
+            setEinladung(f);
+          }}
+          onLink={() => void teilen(false)}
+          onZu={() => setBlatt(null)}
+        />
+      )}
+      {blatt === 'probe' && (
+        <ProbeBlatt
+          onEinladung={() => {
+            setBlatt(null);
+            setEinladung(BEISPIEL_FREUNDE.find((f) => f.id === 'robin')!);
+          }}
+          onAuffuellen={(n) => {
+            setBlatt(null);
+            setGruppe((alt) => {
+              const neue = [...alt];
+              const vorrat = [...BEISPIEL_FREUNDE];
+              let i = 0;
+              while (neue.length < n && i < vorrat.length * 2) {
+                const f = vorrat[i % vorrat.length]!;
+                const id = i < vorrat.length ? f.id : `${f.id}-${i}`;
+                if (!neue.some((m) => m.id === id))
+                  neue.push({
+                    id,
+                    name: i < vorrat.length ? f.name : `${f.name} ${2}`,
+                    figur: f.figur,
+                    ich: false,
+                    bereit: true,
+                  });
+                i += 1;
+              }
+              return neue.slice(0, n);
+            });
+          }}
+          onAllein={() => {
+            setBlatt(null);
+            verlasse();
+          }}
+          onZu={() => setBlatt(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Die gemeinsame Mitspielersuche der Gruppe: Restzeit, wie viele schon da
+ * sind, und für den, der führt, „Abbrechen“ und „Sofort mit Bots“.
+ */
+function SuchBalken({
+  suche,
+  fuehrt,
+  gruppe,
+  onAbbrechen,
+  onBots,
+}: {
+  suche: { gameId: string; restMs: number; suchende: number };
+  fuehrt: boolean;
+  gruppe: number;
+  onAbbrechen: () => void;
+  onBots: () => void;
+}): React.JSX.Element {
+  const sekunden = Math.ceil(suche.restMs / 1000);
+  const fremde = Math.max(0, suche.suchende - gruppe);
+  return (
+    <section className="sg-suchbalken" aria-live="polite">
+      <span className="sg-suchbalken-rad" aria-hidden="true" />
+      <span className="sg-suchbalken-text">
+        <strong>Suche Mitspieler …</strong>
+        <small>
+          {fremde > 0 ? `${fremde} Mitspieler gefunden` : 'Noch niemand dazu'}
+          {sekunden > 0 ? ` · noch ${sekunden} s, dann füllen Bots auf` : ' · der Tisch wird gebaut'}
+        </small>
+      </span>
+      {fuehrt && (
+        <span className="sg-suchbalken-knoepfe">
+          <button type="button" className="sg-gold sg-klein" onClick={onBots}>
+            Sofort mit Bots
+          </button>
+          <button type="button" className="sg-holz sg-klein" onClick={onAbbrechen} aria-label="Suche abbrechen">
+            <Kreuz />
+          </button>
+        </span>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Die gemessene Höhe eines Elements. Bewusst gemessen statt mit
+ * Container-Einheiten: In Chrome 156 (Pixel-Emulation) rechnete die
+ * Höheneinheit auf der Bühne mit 0 — die Pinguine waren unsichtbar.
+ */
+export function useHoehe<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+  const ref = useRef<T | null>(null);
+  const [hoehe, setHoehe] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setHoehe(el.clientHeight);
+    if (typeof ResizeObserver === 'undefined') return;
+    const beobachter = new ResizeObserver(() => setHoehe(el.clientHeight));
+    beobachter.observe(el);
+    return () => beobachter.disconnect();
+  }, []);
+  return [ref, hoehe];
+}
+
+function Buehne({
+  gruppe,
+  fuehrt,
+  emotes,
+  onFertig,
+  onPlus,
+  onIch,
+}: {
+  gruppe: readonly Mitglied[];
+  fuehrt: string;
+  emotes: Readonly<Record<string, Emote>>;
+  onFertig: (id: string) => void;
+  onPlus: () => void;
+  onIch: () => void;
+}): React.JSX.Element {
+  const allein = gruppe.length === 1;
+  // Allein: die eigene Figur groß in der Mitte, links und rechts ein Platz mit „+“.
+  // In der Gruppe: bis vier nebeneinander (plus ein freier Platz), ab fünf zwei Reihen.
+  const zeigePlus = !allein && gruppe.length < 4;
+  const plaetze = plaetzeFuer(zeigePlus ? gruppe.length + 1 : gruppe.length);
+  // Die eigene Figur steht in der Mitte der vorderen Reihe; die anderen drumherum.
+  const reihenfolge = useMemo(() => {
+    if (allein) return [...gruppe];
+    const ichIndex = gruppe.findIndex((m) => m.ich);
+    const andere = gruppe.filter((_, i) => i !== ichIndex);
+    // Der eigene Platz: vorn, so nah an der Mitte wie möglich.
+    let mitte = 0;
+    plaetze.slice(0, gruppe.length).forEach((p, i) => {
+      const best = plaetze[mitte]!;
+      if (!p.hinten && (best.hinten || Math.abs(p.x - 0.5) < Math.abs(best.x - 0.5))) mitte = i;
+    });
+    const ergebnis = [...andere];
+    if (ichIndex >= 0) ergebnis.splice(Math.min(mitte, ergebnis.length), 0, gruppe[ichIndex]!);
+    return ergebnis;
+  }, [gruppe, allein, plaetze]);
+  // Hintere Reihe zuerst zeichnen, damit die vordere davor steht.
+  const belegung = reihenfolge.map((m, i) => ({ m, p: plaetze[i]! }));
+  const sortiert = [...belegung].sort((a, b) => Number(b.p.hinten) - Number(a.p.hinten));
+  const [ref, h] = useHoehe<HTMLElement>();
+  const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
+
+  return (
+    <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={`Gruppe ${gruppe.length} von ${GRUPPE_MAX}`}>
+      {!allein && <div className="sg-buehne-schild">{`Gruppe ${gruppe.length}/${GRUPPE_MAX}`}</div>}
+      {allein && (
+        <>
+          <PlusPlatz x={0.15} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
+          <PlusPlatz x={0.85} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
+        </>
+      )}
+      {sortiert.map(({ m, p }) => (
+        <button
+          key={m.id}
+          type="button"
+          className="sg-platz"
+          data-hinten={p.hinten || undefined}
+          style={{
+            left: `${p.x * 100}%`,
+            top: `${p.fuss * 100}%`,
+            ['--h' as string]: px(p.hoehe),
+          }}
+          onClick={m.ich ? onIch : undefined}
+          aria-label={m.ich ? 'Dein Pinguin — Emote wählen' : m.name}
+        >
+          <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
+          <span className="sg-name" data-ich={m.ich || undefined}>
+            {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt="führt" />}
+            {m.ich ? m.name : m.name}
+            {!allein && m.bereit && (
+              <i className="sg-bereit" aria-label="bereit">
+                ✓
+              </i>
+            )}
+          </span>
+        </button>
+      ))}
+      {zeigePlus && plaetze[gruppe.length] && (
+        <PlusPlatz x={plaetze[gruppe.length]!.x} fuss={plaetze[gruppe.length]!.fuss} hoehe={px(plaetze[gruppe.length]!.hoehe)} onClick={onPlus} />
+      )}
+    </section>
+  );
+}
+
+function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe: string; onClick: () => void }): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="sg-plus"
+      style={{
+        left: `${x * 100}%`,
+        top: `${fuss * 100}%`,
+        ['--h' as string]: hoehe,
+      }}
+      onClick={onClick}
+      aria-label="Freund einladen"
+    >
+      {/* Nur das gemalte Plus und ein kleines Schild — Robin: ein Rahmen drumherum zieht den Blick vom eigenen Pinguin weg. */}
+      <img className="sg-plus-bild" src="/start/gruppe/plus.webp" alt="" />
+      <span className="sg-name">Einladen</span>
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Pop-ups an `<body>`: Der Hub schiebt seine Reiter mit `transform`, und
+ * darin ist `position: fixed` an den Reiter gebunden statt an den Bildschirm —
+ * das Emote-Rad stand 745 px links neben dem Handy. Die Hülle trägt `sg`,
+ * damit die eigenen Regeln greifen, ist selbst aber unsichtbar
+ * (`display: contents`).
+ */
+export function Ueberlage({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return createPortal(<div className="sg sg-portal">{children}</div>, document.body);
+}
+
+export function Unterblatt({
+  titel,
+  unter,
+  onZu,
+  children,
+  fuss,
+}: {
+  titel: string;
+  unter?: string;
+  onZu: () => void;
+  children: React.ReactNode;
+  fuss?: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <Ueberlage>
+      <div className="sg-schleier" onClick={onZu} role="presentation">
+        <div className="sg-blatt" role="dialog" aria-label={titel} onClick={(e) => e.stopPropagation()}>
+          <span className="sg-griff" aria-hidden="true" />
+          <header className="sg-blatt-kopf">
+            <h2>{titel}</h2>
+            {unter && <small>{unter}</small>}
+            <button type="button" className="sg-zu" onClick={onZu} aria-label="Schließen">
+              <Kreuz />
+            </button>
+          </header>
+          <div className="sg-blatt-inhalt">{children}</div>
+          {fuss && <footer className="sg-blatt-fuss">{fuss}</footer>}
+        </div>
+      </div>
+    </Ueberlage>
+  );
+}
+
+const KATEGORIEN = [
+  { id: 'alle', name: 'Alle' },
+  { id: 'karten', name: 'Karten' },
+  { id: 'echtzeit', name: 'Echtzeit' },
+  { id: 'party', name: 'Party' },
+  { id: 'denken', name: 'Denken' },
+] as const;
+
+function ModusBlatt({
+  gruppe,
+  modus,
+  auffuellen,
+  onWahl,
+  onGolfReise,
+  onZu,
+}: {
+  gruppe: number;
+  modus: { spiel: string; art?: string };
+  auffuellen: 'bots' | 'online';
+  /** Robins Golf-Reise (Story-Karte der Kurse) — früher der Zwischenschritt nach „Spielen“, jetzt freiwillig hier. */
+  onGolfReise?: () => void;
+  onWahl: (m: { spiel: string; art?: string }, auffuellen: 'bots' | 'online') => void;
+  onZu: () => void;
+}): React.JSX.Element {
+  const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
+  const [wahl, setWahl] = useState(modus);
+  const [fuellen, setFuellen] = useState(auffuellen);
+  // Kegeln steht nur, wo es freigegeben ist (staging; in der Produktion fehlt es im UMFANG).
+  // Mit Kalender (App) nur, was hinter offenen Türchen steht — der Rest ist Überraschung.
+  const liste = MODI.filter((m) => (kat === 'alle' || m.kategorie === kat) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && imKalender(m.spiel));
+  const kategorien = KATEGORIEN.filter((k) => k.id === 'alle' || MODI.some((m) => m.kategorie === k.id && imKalender(m.spiel)));
+  const gewaehlt: Modus | undefined = MODI.find((m) => m.spiel === wahl.spiel);
+  // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
+  const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
+  return (
+    <Unterblatt
+      titel="Modus wählen"
+      unter={gruppe === 1 ? 'Du spielst allein' : `Eure Gruppe: ${gruppe} Spieler`}
+      onZu={onZu}
+      fuss={
+        <>
+          {/* Im festen Fuß, nicht unter den Kacheln: dort musste man erst scrollen, um sie zu finden. */}
+      {/* Was früher erst nach „Spielen“ kam (Golf: Kurs; Gruppe: Online oder Bots), steht jetzt hier. */}
+          {gewaehlt?.arten && gewaehlt.arten.length > 0 && (
+            <div className="sg-modus-einstellung">
+              <h3>{gewaehlt.spiel === 'golf' ? 'Kurs' : 'Spielart'}</h3>
+              <div className="sg-chips" role="radiogroup" aria-label={gewaehlt.spiel === 'golf' ? 'Kurs' : 'Spielart'}>
+                {gewaehlt.arten.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={(wahl.art ?? gewaehlt.arten![0]!.id) === a.id}
+                    data-an={(wahl.art ?? gewaehlt.arten![0]!.id) === a.id || undefined}
+                    onClick={() => setWahl({ spiel: gewaehlt.spiel, art: a.id })}
+                  >
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+              {gewaehlt.spiel === 'golf' && onGolfReise && (
+                <button type="button" className="sg-golfreise" onClick={onGolfReise}>
+                  Golf-Reise und Sterne ansehen
+                </button>
+              )}
+            </div>
+          )}
+          {freiePlaetze && (
+            <div className="sg-modus-einstellung">
+              <h3>Freie Plätze</h3>
+              <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
+                <button type="button" role="radio" aria-checked={fuellen === 'bots'} data-an={fuellen === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
+                  🤖 Bots
+                </button>
+                <button type="button" role="radio" aria-checked={fuellen === 'online'} data-an={fuellen === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
+                  🌐 Online
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            className="sg-gold sg-breit"
+            onClick={() => onWahl(wahl, fuellen)}
+            disabled={!gewaehlt || passtZu(gewaehlt, gruppe).art === 'zuviel'}
+          >
+            Auswählen
+          </button>
+        </>
+      }
+    >
+      <div className="sg-chips">
+        {kategorien.map((k) => (
+          <button key={k.id} type="button" data-an={kat === k.id || undefined} onClick={() => setKat(k.id)}>
+            {k.name}
+          </button>
+        ))}
+      </div>
+      <div className="sg-modi">
+        {liste.map((m) => {
+          const p = passtZu(m, gruppe);
+          const an = wahl.spiel === m.spiel;
+          return (
+            <div key={m.spiel} className="sg-modus-zelle" data-an={an || undefined}>
+              <button
+                type="button"
+                className="sg-modus-kachel"
+                data-passt={p.art}
+                onClick={() => setWahl({ spiel: m.spiel, art: m.spiel === modus.spiel ? modus.art : m.arten?.[0]?.id })}
+              >
+                <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${modusBild(m.spiel)})` }} />
+                <strong>{m.name}</strong>
+                <em data-art={p.art}>{p.text}</em>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </Unterblatt>
+  );
+}
+
+/** Die kleine Zeile im Spielen-Knopf: Spiel, Spielart, wie aufgefüllt wird. */
+function modusZeile(modus: Modus, art: string | undefined, auffuellen: 'bots' | 'online' | null): string {
+  const teile = [modus.name];
+  const artName = modus.arten?.find((a) => a.id === art)?.name;
+  if (artName) teile.push(artName);
+  if (auffuellen) teile.push(auffuellen === 'bots' ? 'mit Bots' : 'online');
+  return teile.join(' · ');
+}
+
+const AUFFUELLEN_SCHLUESSEL = 'brauweg.start.auffuellen';
+function liesAuffuellen(): 'bots' | 'online' | null {
+  try {
+    const wert = window.localStorage.getItem(AUFFUELLEN_SCHLUESSEL);
+    return wert === 'bots' || wert === 'online' ? wert : null;
+  } catch {
+    return null;
+  }
+}
+function merkeAuffuellen(wert: 'bots' | 'online'): void {
+  try {
+    window.localStorage.setItem(AUFFUELLEN_SCHLUESSEL, wert);
+  } catch {
+    /* ohne Speicher gilt die Wahl bis zum Neuladen */
+  }
+}
+
+function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode; marke?: 'freund' | 'clan' }): React.JSX.Element {
+  return (
+    <div className="sg-freund" data-status={f.status}>
+      <span className="sg-freund-bild">
+        <img src={portraitVon(f.figur)} alt="" />
+        <i className="sg-punkt" data-status={f.status} />
+        {/* Woher man jemanden kennt — als kleine Marke am Bild statt als eigene Überschrift (Robin, 29.11.2026). */}
+        {marke && (
+          <img
+            className="sg-marke"
+            src={marke === 'clan' ? '/hub/tab-clan.webp' : '/hub/icon-freunde.webp'}
+            alt={marke === 'clan' ? 'Clan' : 'Freund'}
+            title={marke === 'clan' ? 'Aus deinem Clan' : 'Freund'}
+          />
+        )}
+      </span>
+      <span className="sg-freund-text">
+        <strong>
+          {f.name} {f.stufe > 0 && <b className="sg-stufe">{f.stufe}</b>}
+        </strong>
+        <small>{f.zeile}</small>
+      </span>
+      {rechts}
+    </div>
+  );
+}
+
+function EinladenBlatt({
+  freunde,
+  clan,
+  eingeladen,
+  voll,
+  onLaden,
+  code,
+  onTeilen,
+  onCode,
+  onZu,
+}: {
+  freunde: readonly Freund[];
+  /** Mitglieder des eigenen Clans, die (noch) keine Freunde sind — einladen darf man sie wie Freunde. */
+  clan: { name: string; mitglieder: readonly Freund[] } | null;
+  eingeladen: ReadonlySet<string>;
+  voll: boolean;
+  onLaden: (f: Freund) => void;
+  /** Code der Gruppe — `null`, solange es keine gibt (dann macht „Teilen“ eine auf). */
+  code: string | null;
+  onTeilen: (nurCode: boolean) => void;
+  /** Einen Code eingeben, den jemand anderes geteilt hat. */
+  onCode: (code: string) => void;
+  onZu: () => void;
+}): React.JSX.Element {
+  const [codeEingabe, setCodeEingabe] = useState('');
+  // EINE Liste statt Abschnitten (Robin, 29.11.2026): Freunde online, Clan online, Freunde offline,
+  // Clan offline. Woher man jemanden kennt, zeigt die Marke am Bild.
+  const an = (f: Freund): boolean => f.status !== 'offline';
+  const clanLeute = clan?.mitglieder ?? [];
+  const liste: { f: Freund; marke: 'freund' | 'clan' }[] = [
+    ...freunde.filter(an).map((f) => ({ f, marke: 'freund' as const })),
+    ...clanLeute.filter(an).map((f) => ({ f, marke: 'clan' as const })),
+    ...freunde.filter((f) => !an(f)).map((f) => ({ f, marke: 'freund' as const })),
+    ...clanLeute.filter((f) => !an(f)).map((f) => ({ f, marke: 'clan' as const })),
+  ];
+  const knopf = (f: Freund): React.ReactNode =>
+    eingeladen.has(f.id) ? (
+      <span className="sg-eingeladen">Eingeladen ✓</span>
+    ) : f.status === 'offline' ? (
+      <span className="sg-leise">offline</span>
+    ) : (
+      <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)} disabled={voll}>
+        Einladen
+      </button>
+    );
+  return (
+    <Ueberlage>
+      <div className="sg-seite" role="dialog" aria-label="In Gruppe einladen">
+        <header className="sg-seite-kopf">
+          <button type="button" className="sg-zurueck" onClick={onZu} aria-label="Zurück">
+            <Pfeil />
+          </button>
+          <h2>Einladen</h2>
+        </header>
+        <div className="sg-seite-inhalt">
+          {voll && <p className="sg-zettel">Die Gruppe ist voll ({GRUPPE_MAX}).</p>}
+          {/* Wie auf der Freundesseite: ein Banner für Link und Code (für alle, die keine Freunde sind). */}
+          <div className="sg-banner">
+            <span>
+              <strong>Freunde einladen</strong>
+              <small>Per Link oder Code, auch ohne Freundschaft</small>
+            </span>
+            <span className="sg-banner-knoepfe">
+              <button type="button" className="sg-gold sg-klein" onClick={() => onTeilen(false)}>
+                Teilen
+              </button>
+              <button type="button" className="sg-holz sg-klein" onClick={() => onTeilen(true)}>
+                {code ? `Code ${code}` : 'Code'}
+              </button>
+            </span>
+          </div>
+          {liste.length === 0 && (
+            <p className="sg-zettel">
+              {clan ? 'Noch keine Freunde und sonst niemand im Clan — teil einfach den Link.' : 'Noch keine Freunde — teil einfach den Link.'}
+            </p>
+          )}
+          {liste.map(({ f, marke }) => (
+            <FreundZeile key={`${marke}-${f.id}`} f={f} marke={clan ? marke : undefined} rechts={knopf(f)} />
+          ))}
+          {/* Selten gebraucht: Wer einen Code bekommen hat, tippt ihn ganz unten ein. */}
+          <form
+            className="sg-code-eingabe sg-code-unten"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (codeEingabe.trim().length >= 3) onCode(codeEingabe.trim());
+            }}
+          >
+            <label className="sg-suchfeld sg-code-feld">
+              <input
+                placeholder="Code eingeben"
+                aria-label="Code eingeben"
+                value={codeEingabe}
+                maxLength={8}
+                autoCapitalize="characters"
+                onChange={(e) => setCodeEingabe(e.target.value.toUpperCase())}
+              />
+            </label>
+            <button type="submit" className="sg-gold sg-klein" disabled={codeEingabe.trim().length < 3}>
+              Beitreten
+            </button>
+          </form>
+        </div>
+        <img className="sg-seite-szene" src="/start/gruppe/postbote.webp" alt="" />
+      </div>
+    </Ueberlage>
+  );
+}
+
+function EmoteRad({
+  figur,
+  teile,
+  echt,
+  onEmote,
+  onShop,
+  onZu,
+}: {
+  /** Der eigene Pinguin — das Rad zeigt jedes Emote an ihm. */
+  figur: Figur;
+  /** Was er trägt, damit das Rad ihn so zeigt wie die Bühne. */
+  teile: readonly Teil[];
+  /** Echt: Besitz und Kauf gehen an den Server (Katalog `lobbyemote`); Probe: nur ansehen. */
+  echt: boolean;
+  onEmote: (e: Emote) => void;
+  onShop: () => void;
+  onZu: () => void;
+}): React.JSX.Element {
+  const [gesperrt, setGesperrt] = useState<(typeof EMOTES)[number] | null>(null);
+  const [besessen, setBesessen] = useState<ReadonlySet<string>>(new Set());
+  const [kauft, setKauft] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  // Eine Kaufantwort nach dem Schließen spielt kein Emote mehr ab (codex: sonst flöge der Schneeball später ungefragt).
+  const offen = useRef(true);
+  useEffect(
+    () => () => {
+      offen.current = false;
+    },
+    [],
+  );
+  // Welche Kauf-Emotes schon gehören: einmal beim Öffnen, nicht im Takt — das Rad ist selten offen.
+  useEffect(() => {
+    if (!echt) return;
+    let lebt = true;
+    api
+      .shop()
+      .then((laden) => lebt && setBesessen(new Set(laden.tischware.filter((w) => w.art === 'lobbyemote' && w.besessen).map((w) => w.wert))))
+      .catch(() => undefined);
+    return () => {
+      lebt = false;
+    };
+  }, [echt]);
+  const kaufen = (e: (typeof EMOTES)[number]): void => {
+    setKauft(true);
+    setFehler(null);
+    api
+      .buyItem(`lobbyemote-${e.emote}`, 'gems')
+      .then(() => {
+        if (!offen.current) return;
+        setBesessen((alt) => new Set(alt).add(e.emote));
+        setGesperrt(null);
+        onEmote(e.emote);
+      })
+      .catch((f: unknown) => offen.current && setFehler(f instanceof ApiError ? t(f.messageKey) : 'Das hat nicht geklappt.'))
+      .finally(() => offen.current && setKauft(false));
+  };
+  // Kommt der Besitz erst nach dem Antippen an, ist das Schild „Kaufen“ hinfällig.
+  const kaufSchild = gesperrt && !besessen.has(gesperrt.emote) ? gesperrt : null;
+  return (
+    <Ueberlage>
+      <div className="sg-schleier sg-rad-schleier" onClick={onZu} role="presentation">
+        <div className="sg-rad" role="dialog" aria-label="Emote wählen" onClick={(e) => e.stopPropagation()}>
+          {EMOTES.map((e, i) => {
+            // Acht gemalte Felder (emote-rad.webp), das erste beginnt oben rechts von der Trennlinie.
+            const winkel = -90 + 22.5 + i * 45;
+            const zu = e.preis !== undefined && !besessen.has(e.emote);
+            return (
+              <button
+                key={e.emote}
+                type="button"
+                className="sg-rad-feld"
+                data-preis={zu || undefined}
+                style={{ ['--w' as string]: `${winkel}deg` }}
+                onClick={() => (zu ? setGesperrt(e) : onEmote(e.emote))}
+              >
+                <LobbyFigur figur={figur} teile={teile} emote={e.emote} hoehe="54px" standbild={0.45} />
+                <span>{e.name}</span>
+                {zu && (
+                  <em>
+                    <img src="/hub/symbol-edelstein.webp" alt="" /> {e.preis}
+                  </em>
+                )}
+              </button>
+            );
+          })}
+          <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
+            <img src="/hub/symbol-edelstein.webp" alt="" />
+            <span>Mehr</span>
+          </button>
+          <div className="sg-rad-mitte">Emote</div>
+        </div>
+        <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>
+          {kaufSchild ? (
+            <div className="sg-zettel sg-rad-kauf">
+              <strong>{kaufSchild.name}</strong>
+              {fehler && <span>{fehler}</span>}
+              {echt ? (
+                <button type="button" className="sg-gold sg-klein" disabled={kauft} onClick={() => kaufen(kaufSchild)}>
+                  {kauft ? 'Kauft …' : 'Kaufen'} <img src="/hub/symbol-edelstein.webp" alt="" /> {kaufSchild.preis}
+                </button>
+              ) : (
+                <span>In der Probe nicht kaufbar.</span>
+              )}
+            </div>
+          ) : (
+            <button type="button" className="sg-gold" onClick={onShop}>
+              Mehr Emotes im Shop
+            </button>
+          )}
+        </div>
+      </div>
+    </Ueberlage>
+  );
+}
+
+function FreundeSeite({
+  freunde,
+  echt,
+  inGruppe,
+  eingeladen,
+  onLaden,
+  onBeitreten,
+  onLink,
+  onZu,
+}: {
+  freunde: readonly Freund[];
+  /** Zum Blatt „Einladen“ mit Link und Code — für alle, die (noch) keine Freunde sind. */
+  onLink: () => void;
+  /** Echt: Anfragen und Suche gehen an den Server; Probe: Beispiele. */
+  echt: boolean;
+  inGruppe: ReadonlySet<string>;
+  eingeladen: ReadonlySet<string>;
+  onLaden: (f: Freund) => void;
+  onBeitreten: (f: Freund) => void;
+  onZu: () => void;
+}): React.JSX.Element {
+  const [reiter, setReiter] = useState<'freunde' | 'anfragen' | 'neu'>('freunde');
+  const [anfragen, setAnfragen] = useState<readonly { id: string; displayName: string }[]>([]);
+  const [suche, setSuche] = useState('');
+  const [treffer, setTreffer] = useState<readonly { id: string; displayName: string }[] | null>(null);
+  const [gesendet, setGesendet] = useState<ReadonlySet<string>>(new Set());
+  const [hinweis, setHinweis] = useState<string | null>(null);
+
+  const ladeAnfragen = useCallback(() => {
+    if (!echt) {
+      setAnfragen(
+        (['jonas', 'lea'] as const).map((id) => {
+          const f = BEISPIEL_FREUNDE.find((x) => x.id === id)!;
+          return { id: f.id, displayName: f.name };
+        }),
+      );
+      return;
+    }
+    api
+      .friends()
+      .then((l) => setAnfragen(l.incoming))
+      .catch(() => setAnfragen([]));
+  }, [echt]);
+  useEffect(ladeAnfragen, [ladeAnfragen]);
+
+  // Namenssuche mit kurzer Pause, damit nicht jeder Buchstabe eine Anfrage wird.
+  useEffect(() => {
+    const q = suche.trim();
+    if (!echt || q.length < 2) {
+      setTreffer(null);
+      return;
+    }
+    let gilt = true;
+    const uhr = window.setTimeout(() => {
+      api
+        .searchPlayers(q)
+        // Eine Antwort zu einem alten Suchwort kommt nicht mehr an.
+        .then((t) => gilt && setTreffer(t))
+        .catch(() => gilt && setTreffer([]));
+    }, 300);
+    return () => {
+      gilt = false;
+      window.clearTimeout(uhr);
+    };
+  }, [suche, echt]);
+
+  const sortiert = [...freunde].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
+  const knopf = (f: Freund): React.ReactNode => {
+    if (inGruppe.has(f.id)) return <span className="sg-eingeladen">In deiner Gruppe</span>;
+    if (f.status === 'offline') return null;
+    if (f.status === 'gruppe' && !echt)
+      return (
+        <button type="button" className="sg-gruen sg-klein" onClick={() => onBeitreten({ ...f, name: f.name })}>
+          Beitreten
+        </button>
+      );
+    if (f.status === 'spielt')
+      return (
+        <button type="button" className="sg-gruen sg-klein" disabled>
+          Spielt gerade
+        </button>
+      );
+    if (eingeladen.has(f.id)) return <span className="sg-eingeladen">Eingeladen ✓</span>;
+    return (
+      <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)}>
+        Einladen
+      </button>
+    );
+  };
+  const alsFreund = (p: { id: string; displayName: string }, zeile: string): Freund => ({
+    id: p.id,
+    name: p.displayName,
+    // Wer schon Freund ist, steht mit seinem Skin da; Fremde zeigen den Start-Pinguin (die Suche liefert keinen Skin).
+    figur: freunde.find((f) => f.id === p.id)?.figur ?? 'basis',
+    stufe: 0,
+    status: 'hub',
+    zeile,
+  });
+
+  return (
+    <Ueberlage>
+      <div className="sg-seite" role="dialog" aria-label="Freunde">
+        <header className="sg-seite-kopf">
+          <button type="button" className="sg-zurueck" onClick={onZu} aria-label="Zurück">
+            <Pfeil />
+          </button>
+          <h2>Freunde</h2>
+        </header>
+        <div className="sg-chips sg-reiter">
+          <button type="button" data-an={reiter === 'freunde' || undefined} onClick={() => setReiter('freunde')}>
+            Freunde {freunde.length}
+          </button>
+          <button type="button" data-an={reiter === 'anfragen' || undefined} onClick={() => setReiter('anfragen')}>
+            Anfragen {anfragen.length > 0 && <b className="sg-zahl">{anfragen.length}</b>}
+          </button>
+          <button type="button" data-an={reiter === 'neu' || undefined} onClick={() => setReiter('neu')}>
+            Hinzufügen
+          </button>
+        </div>
+        {/* Robin, 29.11.2026: keine leeren Flächen — wie im Entwurf füllen Banner, gemalte Zeilen und der Postbote unten die Seite, auch wenn sie leer ist. */}
+        <div className="sg-seite-inhalt">
+          {hinweis && <p className="sg-zettel">{hinweis}</p>}
+          {reiter === 'freunde' && (
+            <>
+              <button type="button" className="sg-banner" onClick={onLink}>
+                <span>
+                  <strong>Freunde einladen</strong>
+                  <small>Per Link, auch ohne Freundschaft</small>
+                </span>
+                <b className="sg-gold sg-klein">Teilen</b>
+              </button>
+              {sortiert.length === 0 && (
+                <div className="sg-zettel">
+                  <strong>Noch keine Freunde</strong>
+                  <span>Such sie über ihren Namen und schick eine Anfrage.</span>
+                  <button type="button" className="sg-gold sg-klein" onClick={() => setReiter('neu')}>
+                    Freunde finden
+                  </button>
+                </div>
+              )}
+              {sortiert.map((f) => (
+                <FreundZeile key={f.id} f={f} rechts={knopf(f)} />
+              ))}
+            </>
+          )}
+          {reiter === 'anfragen' && (
+            <>
+              {anfragen.length === 0 && (
+                <div className="sg-zettel">
+                  <strong>Keine offenen Anfragen</strong>
+                  <span>Hier landet, wer dein Freund sein möchte.</span>
+                </div>
+              )}
+              {anfragen.map((p) => (
+                <FreundZeile
+                  key={p.id}
+                  f={alsFreund(p, 'möchte dein Freund sein')}
+                  rechts={
+                    <span className="sg-zwei-klein">
+                      <button
+                        type="button"
+                        className="sg-gold sg-klein"
+                        onClick={() =>
+                          void (echt ? api.acceptFriend(p.id) : Promise.resolve()).then(() => {
+                            setHinweis(`${p.displayName} ist jetzt dein Freund`);
+                            setAnfragen((alt) => alt.filter((x) => x.id !== p.id));
+                          })
+                        }
+                      >
+                        Annehmen
+                      </button>
+                      <button
+                        type="button"
+                        className="sg-holz sg-klein"
+                        aria-label="Ablehnen"
+                        onClick={() =>
+                          void (echt ? api.removeFriend(p.id) : Promise.resolve()).then(() => setAnfragen((alt) => alt.filter((x) => x.id !== p.id)))
+                        }
+                      >
+                        <Kreuz />
+                      </button>
+                    </span>
+                  }
+                />
+              ))}
+            </>
+          )}
+          {reiter === 'neu' && (
+            <div className="sg-neu">
+              <label className="sg-suchfeld">
+                <Lupe />
+                <input placeholder="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} aria-label="Name suchen" />
+              </label>
+              {!echt && <p className="sg-zettel">In der Probe gibt es keine echte Suche.</p>}
+              {treffer?.length === 0 && <p className="sg-zettel">Niemand mit diesem Namen gefunden.</p>}
+              {treffer?.map((p) => (
+                <FreundZeile
+                  key={p.id}
+                  f={alsFreund(p, gesendet.has(p.id) ? 'Anfrage gesendet' : 'Spieler')}
+                  rechts={
+                    freunde.some((f) => f.id === p.id) ? (
+                      <span className="sg-eingeladen">Schon Freund</span>
+                    ) : gesendet.has(p.id) ? (
+                      <span className="sg-eingeladen">Gesendet ✓</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sg-gold sg-klein"
+                        onClick={() =>
+                          void api
+                            .requestFriend(p.id)
+                            .then(() => setGesendet((alt) => new Set(alt).add(p.id)))
+                            .catch(() => setHinweis('Anfrage ging nicht durch'))
+                        }
+                      >
+                        Anfragen
+                      </button>
+                    )
+                  }
+                />
+              ))}
+              <button type="button" className="sg-banner" onClick={onLink}>
+                <span>
+                  <strong>Nicht gefunden?</strong>
+                  <small>Schick einen Link, wer ihn öffnet, ist dabei</small>
+                </span>
+                <b className="sg-gold sg-klein">Teilen</b>
+              </button>
+            </div>
+          )}
+        </div>
+        <img className="sg-seite-szene" src="/start/gruppe/postbote.webp" alt="" />
+      </div>
+    </Ueberlage>
+  );
+}
+
+function ProbeBlatt({
+  onEinladung,
+  onAuffuellen,
+  onAllein,
+  onZu,
+}: {
+  onEinladung: () => void;
+  onAuffuellen: (n: number) => void;
+  onAllein: () => void;
+  onZu: () => void;
+}): React.JSX.Element {
+  return (
+    <Unterblatt titel="Probe" unter="Zustände zum Ausprobieren — Freunde sind Beispiele" onZu={onZu}>
+      <div className="sg-probe-liste">
+        <button type="button" className="sg-holz sg-breit" onClick={onEinladung}>
+          Einladung von Robin bekommen
+        </button>
+        {[2, 4, 6, 8].map((n) => (
+          <button key={n} type="button" className="sg-holz sg-breit" onClick={() => onAuffuellen(n)}>
+            Gruppe mit {n} zeigen
+          </button>
+        ))}
+        <button type="button" className="sg-holz sg-breit" onClick={onAllein}>
+          Wieder allein
+        </button>
+        <p className="sg-leise">
+          Zurück zur alten Startseite: Seite mit <code>?startseite=alt</code> öffnen.
+        </p>
+      </div>
+    </Unterblatt>
+  );
+}
