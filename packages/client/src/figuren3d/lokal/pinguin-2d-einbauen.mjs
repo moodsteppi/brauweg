@@ -86,8 +86,15 @@ async function rahmen(datei) {
   return { left: links, top: oben, width: rechts - links + 1, height: unten - oben + 1 };
 }
 
-/** Zuschneiden, skalieren, auf die Leinwand setzen (Füße auf FUSS). */
+/**
+ * Zuschneiden, skalieren, auf die Leinwand setzen (Füße auf FUSS).
+ * Liegt das Bild schon auf der Norm-Leinwand (Robins Lieferung: Kopf über alle
+ * Posen deckungsgleich eingepasst), bleibt es unverändert — ein neues
+ * Ausrichten nach dem Rahmen würde Posen mit erhobenen Flossen verschieben.
+ */
 async function ausrichten(datei) {
+  const meta = await sharp(datei).metadata();
+  if (meta.width === LEINWAND.breite && meta.height === LEINWAND.hoehe) return sharp(datei).png().toBuffer();
   const r = await rahmen(datei);
   if (!r) return null;
   const faktor = FIGUR_HOEHE / r.height;
