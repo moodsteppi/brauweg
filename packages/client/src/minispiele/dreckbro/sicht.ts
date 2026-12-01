@@ -16,6 +16,8 @@ export type KartenArt =
   | 'schneeball'
   | 'eisregen'
   | 'iglu'
+  | 'eisblitz'
+  | 'ableiter'
   | 'iglutuer'
   | 'tauwetter'
   | 'robbenklau';
@@ -30,6 +32,7 @@ export interface Pinguin {
   dreck: number;
   iglu: boolean;
   tuer?: boolean;
+  ableiter?: boolean;
 }
 
 export interface Ziel {
@@ -51,6 +54,7 @@ export interface LetzterZug {
 }
 
 export interface Ende {
+  plaetze?: { sitz: number; platz: number }[];
   sieger: number | null;
   grund: 'dreckbro' | 'zuggrenze';
 }
@@ -63,6 +67,7 @@ export interface DreckBroSicht {
   amZug: number | null;
   pinguine: Pinguin[][];
   hand: Karte[];
+  imZiel?: number[];
   handAnzahl: number[];
   stapel: number;
   ablage: KartenArt | null;

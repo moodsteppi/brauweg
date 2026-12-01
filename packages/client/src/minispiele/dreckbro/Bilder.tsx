@@ -17,12 +17,12 @@ import type { KartenArt } from './sicht';
 const ORDNER = '/kartentisch/dreckbro';
 
 /** Ein Pinguin in seiner Dreckstufe (`dreck` 0 bis 2), wahlweise im Iglu-Tor. */
-export function PinguinBild({ dreck, iglu, tuer }: { dreck: number; iglu: boolean; tuer?: boolean }): React.JSX.Element {
+export function PinguinBild({ dreck, iglu, tuer, ableiter }: { dreck: number; iglu: boolean; tuer?: boolean; ableiter?: boolean }): React.JSX.Element {
   const stufe = Math.max(0, Math.min(2, dreck));
   return (
     <span className="db-figur" data-dreck={stufe} aria-hidden="true">
       <img className="db-figur-pinguin" src={`${ORDNER}/pinguin-${stufe}.webp`} alt="" draggable={false} />
-      {iglu && <img className="db-figur-iglu" src={`${ORDNER}/iglu.webp`} alt="" draggable={false} />}
+      {iglu && <img className="db-figur-iglu" src={`${ORDNER}/${ableiter ? 'karte-ableiter' : 'iglu'}.webp`} alt="" draggable={false} />}
       {tuer && <img className="db-figur-tuer" src={`${ORDNER}/karte-iglutuer.webp`} alt="" draggable={false} />}
     </span>
   );

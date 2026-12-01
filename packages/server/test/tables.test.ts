@@ -71,7 +71,6 @@ test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen
       'phase10',
       'romme',
       'schafkopf',
-      'schwimmen',
       'werwolf',
     ],
   );

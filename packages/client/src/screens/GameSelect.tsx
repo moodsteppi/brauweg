@@ -73,6 +73,7 @@ import { BrowortImProfil } from '../browort/BrowortImProfil';
 import { Klanghalle } from './Klanghalle';
 /** „Doppelkopf lernen" — nur in der App und erst beim Oeffnen nachgeladen. */
 const Lernpfad = lazy(() => import('../lernen/Lernpfad').then((m) => ({ default: m.Lernpfad })));
+const Schwimmen = lazy(() => import('../minispiele/schwimmen/Schwimmen'));
 const Browort = lazy(() => import('../browort/Browort').then((m) => ({ default: m.Browort })));
 const Clanwort = lazy(() => import('../browort/Clanwort').then((m) => ({ default: m.Clanwort })));
 const Kartenmanufaktur = lazy(() =>
@@ -256,6 +257,7 @@ export function GameSelect({
   // gefehlt hat nur der Einstieg.
   const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen(true) : undefined;
   /** Browort und Clanwort: Vollbilder wie der Lernpfad. */
+  const [schwimmenOffen, setSchwimmenOffen] = useState(false);
   const [browortOffen, setBrowortOffen] = useState(false);
   const [clanwortOffen, setClanwortOffen] = useState(false);
   const oeffneBrowort = imUmfang('browort') ? () => setBrowortOffen(true) : undefined;
@@ -274,6 +276,7 @@ export function GameSelect({
     else if (modusId === 'flyingbro') {
       if (!inApp) setFlyingbroOffen(true);
     }
+    else if (modusId === 'schwimmen' && imUmfang('schwimmen')) setSchwimmenOffen(true);
     else if (modusId === 'browort') setBrowortOffen(true);
     // Die Sperre steht im Zweig wie bei Flying Bro: Ohne Umfang fällt die Kennung nicht bis zu onSolo durch.
     else if (modusId === 'brosiedler') {
@@ -493,6 +496,9 @@ export function GameSelect({
             />
           </Suspense>
         )}
+        {schwimmenOffen && <Suspense fallback={<SoloLaedt name="Schwimmen" onClose={() => setSchwimmenOffen(false)} />}>
+          {createPortal(<Schwimmen name={me.displayName} schliessen={() => setSchwimmenOffen(false)} />, document.body)}
+        </Suspense>}
         {browortOffen && (
           <Suspense fallback={<SoloLaedt name="Browort" onClose={() => setBrowortOffen(false)} />}>
             <Browort onClose={() => setBrowortOffen(false)} onGeaendert={onAvatarChange} />

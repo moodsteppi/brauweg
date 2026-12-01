@@ -24,6 +24,8 @@ export const KARTE: Record<KartenArt, { name: string; text: string; sorte: 'drec
   eisregen: { name: 'Eisregen', text: 'Alle Pinguine ohne Iglu werden eine Stufe sauberer, auch deine.', sorte: 'angriff' },
   iglu: { name: 'Iglu', text: 'Hält Eisregen ab. Hier kannst du eine Tür einbauen.', sorte: 'schutz' },
   iglutuer: { name: 'Iglu-Tür', text: 'Verschließt ein eigenes Iglu. Stoppt Schneeball, Robbenklau und Tauwetter.', sorte: 'schutz' },
+  eisblitz: { name: 'Eisblitz', text: 'Zerstört ein fremdes Iglu samt Tür. Ein Blitzableiter schützt davor.', sorte: 'angriff' },
+  ableiter: { name: 'Blitzableiter', text: 'Setze ihn auf dein Iglu. Er hält jeden Eisblitz ab.', sorte: 'schutz' },
   tauwetter: { name: 'Tauwetter', text: 'Schmilzt ein fremdes Iglu ohne Tür.', sorte: 'angriff' },
   robbenklau: { name: 'Robbenklau', text: 'Tausche einen eigenen Pinguin gegen einen dreckigeren.', sorte: 'angriff' },
 };
@@ -32,7 +34,7 @@ export const STUFE = ['blitzblank', 'fleckig', 'DreckBro'] as const;
 
 /** Ein Satz zum letzten Zug, fuer die Mitte des Tisches. */
 export function zugText(zug: LetzterZug | null, name: (sitz: number) => string): string {
-  if (!zug) return 'Noch kein Zug. Wer zuerst drei Pinguine voll eingesaut hat, gewinnt.';
+  if (!zug) return 'Drei voll eingesaut? Dein Platz ist sicher, die anderen spielen weiter.';
   const wer = name(zug.sitz);
   if (zug.art === 'abwerfen') return `${wer} hat ${zug.abgeworfen ? KARTE[zug.abgeworfen].name : 'eine Karte'} abgeworfen.`;
   const karte = KARTE[zug.art].name;
@@ -71,7 +73,7 @@ const gleich = (a: Ziel | null, sitz: number, pinguin: number): boolean =>
  * waechst der Bogen hoch. Verglichen wird mit dem letzten Stand dieses
  * Pinguins — beim ersten Zeichnen passiert nichts.
  */
-function DreckFigur({ dreck, iglu, tuer }: { dreck: number; iglu: boolean; tuer?: boolean }): React.JSX.Element {
+function DreckFigur({ dreck, iglu, tuer, ableiter }: { dreck: number; iglu: boolean; tuer?: boolean; ableiter?: boolean }): React.JSX.Element {
   const vorher = useRef<{ dreck: number; iglu: boolean } | null>(null);
   const [anlass, setAnlass] = useState<{ art: 'platsch' | 'schnee' | 'iglu' | null; nr: number }>({
     art: null,
@@ -86,7 +88,7 @@ function DreckFigur({ dreck, iglu, tuer }: { dreck: number; iglu: boolean; tuer?
   }, [dreck, iglu]);
   return (
     <span className="db-wackel" key={anlass.nr} data-anlass={anlass.art ?? undefined}>
-      <PinguinBild dreck={dreck} iglu={iglu} tuer={tuer} />
+      <PinguinBild dreck={dreck} iglu={iglu} tuer={tuer} ableiter={ableiter} />
       {anlass.art === 'platsch' && <span className="db-spritzer" aria-hidden="true" />}
       {anlass.art === 'schnee' && <span className="db-schneestaub" aria-hidden="true" />}
     </span>
@@ -165,15 +167,15 @@ export function Brett({
                 data-dreck={p.dreck}
                 disabled={!waehlbar}
                 onClick={() => (istEigen ? tippeEigen(i) : tippeFremd({ sitz, pinguin: i }))}
-                aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}`}
+                aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}${p.ableiter ? ', mit Blitzableiter' : ''}`}
               >
-                <DreckFigur dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} />
+                <DreckFigur dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} ableiter={p.ableiter} />
                 <span className="db-stufe">{STUFE[p.dreck]}</span>
                 {/* Das Iglu bekommt zusaetzlich eine Marke am Pinguin: Der Bogen
                     allein lag bei drei Pinguinen auf einer Scholle auch hinter
                     dem Nachbarn. */}
                 {p.iglu && (
-                  <img className="db-iglumarke" src="/kartentisch/dreckbro/karte-iglu.webp" alt="" draggable={false} />
+                  <img className="db-iglumarke" src={`/kartentisch/dreckbro/karte-${p.ableiter ? 'ableiter' : 'iglu'}.webp`} alt="" draggable={false} />
                 )}
               </button>
             );
@@ -195,9 +197,9 @@ export function Brett({
               className={`${stil.pinguin}${waehlbar ? ` ${stil.waehlbar}` : ''}${gewaehlt ? ` ${stil.gewaehlt}` : ''}${p.dreck >= 2 ? ` ${stil.voll}` : ''}`}
               disabled={!waehlbar}
               onClick={() => (istEigen ? tippeEigen(i) : tippeFremd({ sitz, pinguin: i }))}
-              aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}`}
+              aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}${p.ableiter ? ', mit Blitzableiter' : ''}`}
             >
-              <PinguinBild dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} />
+              <PinguinBild dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} ableiter={p.ableiter} />
               <span className={stil.stufe}>{STUFE[p.dreck]}</span>
             </button>
           );
@@ -217,6 +219,11 @@ export function Brett({
   else if (angebot && angebot.fremd.length > 0) hinweis = 'Tippe einen fremden Pinguin an.';
   else hinweis = 'Diese Karte passt gerade nirgends – wirf sie ab.';
 
+  const platzText = (sitz: number) => {
+    const rang = sicht.imZiel?.indexOf(sitz) ?? -1;
+    return rang < 0 ? '' : `Platz ${rang + 1} gesichert · `;
+  };
+  if (ich !== null && platzText(ich) && !sicht.ende) hinweis = platzText(ich) + 'Du schaust den übrigen Spielern zu.';
   if (neu) {
     const voll = (sitz: number): number => (sicht.pinguine[sitz] ?? []).filter((p) => p.dreck >= 2).length;
     /* codex-Pruefung: „Bot 4 spielt Pfuetze" liess offen, was daraus wurde.
@@ -228,9 +235,9 @@ export function Brett({
       const p = wer ? sicht.pinguine[wer.sitz]?.[wer.pinguin] : undefined;
       if (wer && p && z.art !== 'robbenklau') {
         folge =
-          z.art === 'iglutuer' ? `→ Das Iglu von Pinguin ${wer.pinguin + 1} ist verschlossen.` : z.art === 'iglu'
+          z.art === 'iglutuer' ? `→ Das Iglu von Pinguin ${wer.pinguin + 1} ist verschlossen.` : z.art === 'ableiter' ? '→ Dieses Iglu ist vor Eisblitzen geschützt.' : z.art === 'iglu'
             ? `→ Pinguin ${wer.pinguin + 1} sitzt jetzt im Iglu.`
-            : z.art === 'tauwetter'
+            : (z.art === 'tauwetter' || z.art === 'eisblitz')
               ? `→ Pinguin ${wer.pinguin + 1} hat kein Iglu mehr.`
               : `→ Pinguin ${wer.pinguin + 1} ist jetzt ${STUFE[p.dreck]}.`;
       }
@@ -253,7 +260,7 @@ export function Brett({
                   <span className="db-schild-text">
                     <b>{name(sitz)}</b>
                     <span>
-                      {amZug ? 'ist am Zug · ' : ''}
+                      {platzText(sitz)}{amZug ? 'ist am Zug · ' : ''}
                       {sicht.handAnzahl[sitz] ?? 0} Karten · {voll(sitz)}/3 voll
                     </span>
                   </span>
@@ -293,7 +300,7 @@ export function Brett({
               {figurVon && <KtEigenesBild figur={figurVon(ich)} aktiv={dran} klein />}
               <span className="db-schild-text">
                 <b>{name(ich)}</b>
-                <span>{voll(ich)}/3 voll</span>
+                <span>{platzText(ich)}{voll(ich)}/3 voll</span>
               </span>
             </div>
           </section>
@@ -321,7 +328,7 @@ export function Brett({
                 );
               })}
             </div>
-            <div className="db-knoepfe">
+            <div className="db-knoepfe db-zugleiste">
               {angebot?.ohneZiel && (
                 <button type="button" className="hb-kn is-gold" onClick={() => onZug(angebot.ohneZiel!)}>
                   Ausspielen
@@ -346,7 +353,7 @@ export function Brett({
           <div key={sitz} className={`${stil.gegnerZeile}${sicht.amZug === sitz && !sicht.ende ? ` ${stil.dran}` : ''}`}>
             <div className={stil.gegnerKopf}>
               <strong>{name(sitz)}</strong>
-              <span>{sicht.handAnzahl[sitz] ?? 0} Karten</span>
+              <span>{platzText(sitz)}{sicht.handAnzahl[sitz] ?? 0} Karten</span>
             </div>
             {reihe(sitz, false)}
           </div>
@@ -394,7 +401,7 @@ export function Brett({
               );
             })}
           </div>
-          <div className={stil.knoepfe}>
+          <div className={`${stil.knoepfe} db-zugleiste`}>
             {angebot?.ohneZiel && (
               <button type="button" className="hb-kn is-gold" onClick={() => onZug(angebot.ohneZiel!)}>
                 Ausspielen

@@ -51,6 +51,7 @@ const FELDER = [
   'pinguine',
   'hand',
   'handAnzahl',
+  'imZiel',
   'stapel',
   'ablage',
   'letzterZug',

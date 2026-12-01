@@ -39,10 +39,10 @@ function stellung(pinguine: Pinguin[][], hand: KartenArt[], stapel: KartenArt[] 
 
 const kartenId = (p: DreckBroPartie, art: KartenArt): number => p.haende[0]!.find((k) => k.art === art)!.id;
 
-test('Blatt: 58 Karten, ids eindeutig, Anzahl je Art wie im Katalog', () => {
+test('Blatt: 64 Karten, ids eindeutig, Anzahl je Art wie im Katalog', () => {
   const blatt = erstelleBlatt();
-  assert.equal(blatt.length, 58);
-  assert.equal(new Set(blatt.map((k) => k.id)).size, 58);
+  assert.equal(blatt.length, 64);
+  assert.equal(new Set(blatt.map((k) => k.id)).size, 64);
   for (const [art, n] of Object.entries(ANZAHL)) {
     assert.equal(blatt.filter((k) => k.art === art).length, n, art);
   }
@@ -51,7 +51,7 @@ test('Blatt: 58 Karten, ids eindeutig, Anzahl je Art wie im Katalog', () => {
 test('Aufbau: drei Karten je Hand, drei saubere Pinguine, Rest im Stapel', () => {
   const p = erstellePartie(4, 'abc');
   assert.deepEqual(p.haende.map((h) => h.length), [3, 3, 3, 3]);
-  assert.equal(p.stapel.length, 58 - 12);
+  assert.equal(p.stapel.length, 64 - 12);
   for (const reihe of p.pinguine) assert.deepEqual(reihe, [P(0), P(0), P(0)]);
   assert.ok(p.amZug >= 0 && p.amZug < 4);
 });
@@ -240,4 +240,27 @@ test('Die Tür passt nur ins eigene offene Iglu und sperrt gezielte Angriffe', (
   assert.equal(erlaubteZuege(angriff, 0).some(z => z.type === 'spielen'), false);
   const gegner = stellung([[P(0), P(0), P(0)], zu.pinguine[0]!.slice()], ['schneeball', 'robbenklau', 'tauwetter']);
   assert.ok(erlaubteZuege(gegner, 0).every(z => z.type !== 'spielen' || z.ziel?.pinguin !== 1));
+});
+
+test('Der erste Platz bleibt vor Regen und Angriffen geschützt, bis Platz zwei feststeht', () => {
+  const reihe = [P(2), P(2), P(1)];
+  let s = stellung([reihe, reihe, reihe], ['pfuetze']);
+  const pf = (sitz: number) => ({ type: 'spielen' as const, karte: s.haende[sitz]![0]!.id, eigen: 2 });
+  s = fuehreAus(s, 0, pf(0));
+  assert.equal(s.ende, null);
+  const angreifer = { ...s, haende: [s.haende[0]!, [{ id: 501, art: 'eisregen' as const }, { id: 502, art: 'schneeball' as const }], s.haende[2]!] };
+  assert.ok(erlaubteZuege(angreifer, 1).every(z => z.type !== 'spielen' || z.ziel?.sitz !== 0));
+  assert.deepEqual(fuehreAus(angreifer, 1, { type: 'spielen', karte: 501 }).pinguine[0], s.pinguine[0]);
+  s = fuehreAus(s, 1, pf(1));
+  assert.equal(s.ende?.sieger, 0);
+  assert.deepEqual(platzierungen(s).map(p => p.place), [1, 2, 3]);
+});
+
+test('Eisblitz entfernt Iglu und Tür zusammen, ein montierter Ableiter blockiert ihn', () => {
+  const offen = stellung([[P(0)], [{ ...P(2, true), tuer: true }]], ['eisblitz']);
+  const blitz = { type: 'spielen' as const, karte: kartenId(offen, 'eisblitz'), ziel: { sitz: 1, pinguin: 0 } };
+  assert.deepEqual(fuehreAus(offen, 0, blitz).pinguine[1], [P(2)]);
+  const bau = stellung([[P(2, true), P(0)], [P(0)]], ['ableiter']);
+  const schutz = fuehreAus(bau, 0, { type: 'spielen', karte: kartenId(bau, 'ableiter'), eigen: 0 });
+  assert.throws(() => fuehreAus({ ...offen, pinguine: [[P(0)], schutz.pinguine[0]!] }, 0, blitz));
 });

@@ -109,8 +109,8 @@ export function DreckBroTable({
   if (ende) {
     const grund =
       ende.grund === 'zuggrenze'
-        ? `Nach ${sicht.zugGrenze} Zügen abgepfiffen – es zählt, wer am dreckigsten ist.`
-        : 'Alle drei Pinguine voll eingesaut.';
+        ? `Nach ${sicht.zugGrenze} Zügen endet die Partie. Für offene Plätze zählen die Dreckstufen.`
+        : 'Alle Plätze stehen fest.';
     if (ende.sieger === null) ergebnis = { titel: 'Unentschieden', grund };
     else if (ende.sieger === sicht.meinSitz) ergebnis = { titel: 'Du bist der DreckBro!', grund };
     else ergebnis = { titel: `${name(ende.sieger)} ist der DreckBro`, grund };
@@ -150,6 +150,7 @@ export function DreckBroTable({
           )}
           <strong>{ergebnis.titel}</strong>
           <span>{ergebnis.grund}</span>
+          {ende?.plaetze && <ol aria-label="Platzierungen">{ende.plaetze.map(p => <li key={p.sitz}>Platz {p.platz} · {name(p.sitz)}</li>)}</ol>}
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onLeave}>
             Zur Spielauswahl
           </button>

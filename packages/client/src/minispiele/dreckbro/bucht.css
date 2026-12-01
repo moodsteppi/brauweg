@@ -559,3 +559,26 @@
   .db-scholle:not(.is-gross) .db-stufe { font-size: 8.5px; }
   .db-scholle.is-gross .db-stufe { font-size: 9px; }
 }
+
+/* Die Auswahl bleibt auf dem Brett. Nur die beiden Entscheidungen kleben am
+   unteren sichtbaren Rand, auch wenn oberhalb viele Gegner am Tisch sitzen. */
+@media (max-width: 720px), (max-height: 600px) {
+  .db-zugleiste:has(button) {
+    position: fixed;
+    z-index: 20;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    width: max-content;
+    max-width: 96vw;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: #192b34f5;
+    box-shadow: 0 2px 10px #0008;
+  }
+  .db-unten:has(.db-zugleiste button), [class*="brett"]:has(> .db-zugleiste button) {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
+}

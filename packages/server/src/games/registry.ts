@@ -71,8 +71,6 @@ const PREVIEW: readonly GameMeta[] = (
     ['schafkopf', [4]],
     ['romme', [2, 3, 4, 5, 6]],
     ['maumau', [2, 3, 4, 5]],
-    // Schwimmen ginge zu neunt, aber ein Tisch fasst hoechstens acht.
-    ['schwimmen', [2, 3, 4, 5, 6, 7, 8]],
     ['backgammon', [2]],
     ['bauernskat', [2]],
     // Party-Runde mit Rollen und Nachtphase. Braucht freien Text zwischen
@@ -139,6 +137,7 @@ export function umfangKennungen(): string[] {
     // Der BroweG-Bock (src/bock/) — kein Modul, kein angekündigter Modus mehr,
     // aber weiter eine Kennung, die der Umfang freischaltet.
     'mehrkampf',
+    'schwimmen', // Lokaler Tisch für bis zu neun Personen.
   ];
 }
 
