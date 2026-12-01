@@ -109,6 +109,7 @@ import {
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
 import { kalenderErlaubt, kalenderFrei, kalenderSicht } from '../kalender.js';
+import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
   listFriendships,
@@ -2103,16 +2104,36 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * Spielliste: Er verraet nichts ueber ein Konto. `aktiv` ist nur fuer die
    * App wahr — die Webseite fragt ihn gar nicht erst ab.
    */
+  /** Die Sicht samt Belohnungen des angemeldeten Kontos (src/kalender-belohnung.ts). */
+  const kalenderMitBelohnung = async (request: FastifyRequest) => {
+    const sicht = kalenderSicht(
+      umfang.kalender,
+      plattformVon(request) !== 'web',
+      (spiel) => isPlayable(spiel as GameId) || (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
+    );
+    if (!sicht.aktiv || !umfang.kalender) return sicht;
+    const sitzung = await sessionFromToken(deps.db, sessionToken(request));
+    if (!sitzung) return sicht;
+    const stand = await belohnungen(deps.db, umfang.kalender, sitzung.accountId);
+    return {
+      ...sicht,
+      tueren: sicht.tueren.map((t) =>
+        t.spiel && stand[t.spiel] ? { ...t, belohnung: { stueck: KALENDER_BELOHNUNG[t.spiel]!, zustand: stand[t.spiel]! } } : t,
+      ),
+    };
+  };
+
+  app.post('/api/kalender/belohnung/:spiel', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { spiel } = z.object({ spiel: z.string().min(1).max(40) }).parse(request.params);
+    if (!umfang.kalender || plattformVon(request) === 'web') throw notFound('keineBelohnung');
+    await belohnungAbholen(deps.db, umfang.kalender, accountId, spiel);
+    return reply.send(await kalenderMitBelohnung(request));
+  });
+
   app.get('/api/kalender', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return reply.send(
-      kalenderSicht(
-        umfang.kalender,
-        plattformVon(request) !== 'web',
-        // Spiele der Registry und Funktionen des Umfangs (Browort, Kartenmanufaktur …).
-        (spiel) => isPlayable(spiel as GameId) || (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
-      ),
-    );
+    return reply.send(await kalenderMitBelohnung(request));
   });
 
   app.get('/api/games', async (request, reply) => {

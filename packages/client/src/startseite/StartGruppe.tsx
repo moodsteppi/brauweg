@@ -169,7 +169,7 @@ export function StartGruppe({
   const [blatt, setBlatt] = useState<Blatt>(null);
   // Der Dezember-Kalender (UMFANG_KALENDER im Server) — nur, wo der Server ihn
   // fuer diese Plattform meldet, also in der App.
-  const kalender = useKalender();
+  const [kalender, setKalender] = useKalender();
   const [kalenderOffen, setKalenderOffen] = useState(false);
   // Freie Plätze: Bots oder Online — gewählt im Modus-Menü (Tom, 30.11.2026: „Spielen ist nur
   // noch Bereit oder Starten, eingestellt wird alles im Modus wählen“). Ohne eigene Wahl:
@@ -607,6 +607,7 @@ export function StartGruppe({
           sicht={kalender}
           onZu={() => setKalenderOffen(false)}
           onSpielen={kalenderSpielen}
+          onNeu={setKalender}
         />
       )}
       {zeigeTagestuer && heuteTuer && (

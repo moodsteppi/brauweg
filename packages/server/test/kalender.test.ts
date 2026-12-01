@@ -25,7 +25,12 @@ import {
   type Kalender,
 } from '../src/kalender.js';
 import { ALLES, umfangAusUmgebung, type Umfang } from '../src/umfang.js';
-import { createTestContext } from './helpers.js';
+import { eq } from 'drizzle-orm';
+
+import * as schema from '../src/db/schema.js';
+import { createSession } from '../src/auth/service.js';
+import { siegMerker } from '../src/kalender-belohnung.js';
+import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 const LISTE = 'golf,cambio,mememory';
 
@@ -168,6 +173,46 @@ test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', 
     assert.equal(browortApp.statusCode, 404);
     const browortWeb = await app.inject({ method: 'GET', url: '/api/browort' });
     assert.notEqual(browortWeb.statusCode, 404);
+  } finally {
+    await app.close();
+    await ctx.close();
+  }
+});
+
+test('Kalender-Belohnung: Sieg hinter offenem Tuerchen → abholen → Stueck im Besitz, nur einmal', async () => {
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  await seedInvite(ctx.db);
+  const kalender = kalenderAm('doppelkopf,browort', '2026-12-01');
+  runtime.beiSieg = siegMerker(ctx.db, kalender);
+  const app = await buildApp({
+    db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30,
+    umfang: { ...ALLES, kalender },
+  });
+  try {
+    const anna = await createVerifiedAccount(ctx, 'Anna');
+    const token = await createSession(ctx.auth, anna.accountId);
+    const kopf = { origin: APP_ORIGIN, authorization: `Bearer ${token}` };
+    const tuer = async () => (await app.inject({ method: 'GET', url: '/api/kalender', headers: kopf })).json().tueren[0];
+
+    assert.deepEqual((await tuer()).belohnung, { stueck: 'hut-doktorhut', zustand: 'offen' });
+    // Ohne Sieg gibt es nichts.
+    const zuFrueh = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/doppelkopf', headers: kopf });
+    assert.equal(zuFrueh.statusCode, 409);
+
+    // Ein Sieg (so meldet ihn die Laufzeit) — Browort bleibt unberührt, sein Türchen ist zu.
+    await runtime.beiSieg!(anna.accountId, 'doppelkopf');
+    assert.equal((await tuer()).belohnung.zustand, 'gewonnen');
+
+    const abgeholt = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/doppelkopf', headers: kopf });
+    assert.equal(abgeholt.statusCode, 200, abgeholt.body);
+    assert.equal(abgeholt.json().tueren[0].belohnung.zustand, 'abgeholt');
+    const besitz = await ctx.db.select().from(schema.accountCosmetic).where(eq(schema.accountCosmetic.accountId, anna.accountId));
+    assert.ok(besitz.some((z) => z.itemId === 'hut-doktorhut'));
+
+    // Nochmal abholen schenkt nichts Neues und schlägt nicht fehl.
+    const nochmal = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/doppelkopf', headers: kopf });
+    assert.equal(nochmal.statusCode, 200);
   } finally {
     await app.close();
     await ctx.close();

@@ -78,3 +78,29 @@ it('beim App-Start: Türchen öffnen, dann „Jetzt spielen" oder „Weiter zum 
   fireEvent.click(screen.getByRole('button', { name: 'Jetzt spielen' }));
   expect(onSpielen).toHaveBeenCalledWith('browort');
 });
+
+it('Belohnung: nach dem Sieg abholen, danach „Abgeholt" (Tom, 01.12.2026)', async () => {
+  const { api } = await import('../api');
+  window.localStorage.setItem('brauweg.kalender.gesehen', '2');
+  const mitSieg: KalenderSicht = {
+    ...SICHT,
+    tueren: [
+      { tag: 1, zustand: 'offen', spiel: 'golf', belohnung: { stueck: 'hut-doktorhut', zustand: 'offen' } },
+      { tag: 2, zustand: 'heute', spiel: 'cambio', belohnung: { stueck: 'brille-monokel', zustand: 'gewonnen' } },
+    ],
+  };
+  const abgeholt: KalenderSicht = {
+    ...mitSieg,
+    tueren: [mitSieg.tueren[0]!, { ...mitSieg.tueren[1]!, belohnung: { stueck: 'brille-monokel', zustand: 'abgeholt' } }],
+  };
+  const holen = vi.spyOn(api, 'kalenderBelohnung').mockResolvedValue(abgeholt);
+  vi.spyOn(api, 'kalender').mockRejectedValue(new Error('offline'));
+  const onNeu = vi.fn();
+  render(<Adventskalender sicht={mitSieg} onZu={vi.fn()} onSpielen={vi.fn()} onNeu={onNeu} />);
+  // Noch nicht gewonnen: als 🎁 an der Kachel des früheren Türchens.
+  expect(screen.getByLabelText('Belohnung: einmal gewinnen')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Abholen 🎁' }));
+  expect(holen).toHaveBeenCalledWith('cambio');
+  expect(await screen.findByText('Abgeholt ✓')).toBeTruthy();
+  expect(onNeu).toHaveBeenCalledWith(abgeholt);
+});

@@ -196,6 +196,11 @@ export interface KalenderTuerSicht {
    * Spaetere bleiben geheim: Sonst stuende der ganze Plan im Netzwerkverkehr.
    */
   readonly spiel?: string;
+  /**
+   * Die Belohnung des Tuerchens (src/kalender-belohnung.ts), nur bei offenen
+   * Tuerchen und angemeldetem Konto: das Katalogstueck und wie weit man ist.
+   */
+  readonly belohnung?: { readonly stueck: string; readonly zustand: 'offen' | 'gewonnen' | 'abgeholt' };
 }
 
 export interface KalenderSicht {
