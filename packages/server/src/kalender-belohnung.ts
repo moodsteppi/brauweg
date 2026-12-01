@@ -30,6 +30,9 @@ export const KALENDER_BELOHNUNG: Readonly<Record<string, string>> = {
   skat: 'oberteil-frack',
   brochess: 'brille-monokel',
   kartenmanufaktur: 'oberteil-meisterrobe',
+  // Ab 01.12.2026 (Emile: fertig fuer iOS) — Tuerchen 6 und 7.
+  cambio: 'hand-zauberstab',
+  dreckbro: 'brille-taucherbrille',
 };
 
 export const siegMarke = (spiel: string): string => `kalendersieg-${KALENDER_JAHR}-${spiel}`;

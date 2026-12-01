@@ -125,10 +125,10 @@ test('Stationen: aus Sitzzahl und Freigabe abgeleitet, nie Feldherr, Schach, Eil
       }
     }
   }
-  // Die App kann heute Doppelkopf, Skat, Farbduell, Bro Bluff und DreckBro.
-  assert.deepEqual(stationsKandidaten(3, ['app'], ALLES).sort(), ['brobluff', 'dreckbro', 'skat']);
-  assert.deepEqual(stationsKandidaten(4, ['app'], ALLES).sort(), ['brobluff', 'doppelkopf', 'dreckbro', 'filler']);
-  assert.deepEqual(stationsKandidaten(5, ['app'], ALLES).sort(), ['doppelkopf', 'dreckbro']);
+  // Die App kann heute Doppelkopf, Skat, Farbduell, Bro Bluff, DreckBro und (seit 01.12.2026) Cambio.
+  assert.deepEqual(stationsKandidaten(3, ['app'], ALLES).sort(), ['brobluff', 'cambio', 'dreckbro', 'skat']);
+  assert.deepEqual(stationsKandidaten(4, ['app'], ALLES).sort(), ['brobluff', 'cambio', 'doppelkopf', 'dreckbro', 'filler']);
+  assert.deepEqual(stationsKandidaten(5, ['app'], ALLES).sort(), ['cambio', 'doppelkopf', 'dreckbro']);
   // Gemischt gilt die Schnittmenge — die App bremst die Webseite.
   assert.deepEqual(stationsKandidaten(4, ['web', 'app'], ALLES), stationsKandidaten(4, ['app'], ALLES));
   // Bis vier: Bro Bluff und Mememory; Farbduell nur zu viert (Extreme).
@@ -262,7 +262,7 @@ test('mit Freunden: Code, Plan, Start mit Bot bis drei, alle Stationen, Trophaee
   const zuZweit = bei.json() as BockSicht;
   assert.equal(zuZweit.sitze.length, 2);
   assert.equal(zuZweit.gastgeber, false);
-  assert.deepEqual([...zuZweit.kandidaten].sort(), ['brobluff', 'dreckbro', 'skat']);
+  assert.deepEqual([...zuZweit.kandidaten].sort(), ['brobluff', 'cambio', 'dreckbro', 'skat']);
 
   // Nur der Gastgeber stellt ein, und nur Spielbares.
   const fremd = await a.app.inject({ method: 'PUT', url: `/api/bock/${lobby.id}/plan`, headers: bert!.kopf('app'), payload: { plan: ['skat', null] } });
@@ -281,8 +281,10 @@ test('mit Freunden: Code, Plan, Start mit Bot bis drei, alle Stationen, Trophaee
   assert.equal(laeuft.zustand, 'laeuft');
   assert.equal(laeuft.sitze.length, 3, 'zu zweit fuellt ein Bot bis drei');
   assert.equal(laeuft.sitze[2]!.bot, true);
-  // „Zufaellig" zieht ohne Wiederholung: Die Mitte ist weder DreckBro noch Skat.
-  assert.equal(laeuft.plan[1], 'brobluff');
+  // „Zufaellig" zieht ohne Wiederholung: Die Mitte ist weder DreckBro noch Skat
+  // (seit Cambio in der App spielbar ist, eins von beiden Uebrigen).
+  const mitte = laeuft.plan[1]!;
+  assert.ok(['brobluff', 'cambio'].includes(mitte), mitte);
 
   // Der erste Tisch: beide Menschen sitzen mit Konto, Training an.
   const [st1] = await a.ctx.db.select().from(s.bockStation).where(and(eq(s.bockStation.bockId, lobby.id), eq(s.bockStation.nr, 1)));
@@ -296,14 +298,14 @@ test('mit Freunden: Code, Plan, Start mit Bot bis drei, alle Stationen, Trophaee
   const ende = await warteAuf(a, lobby.id, anna!.id, (x) => x.zustand === 'fertig');
   assert.equal(ende.stationen.length, 3);
   assert.ok(ende.stationen.every((st) => st.fertig));
-  assert.deepEqual(ende.stationen.map((st) => st.gameId), ['dreckbro', 'brobluff', 'skat']);
+  assert.deepEqual(ende.stationen.map((st) => st.gameId), ['dreckbro', mitte, 'skat']);
   // Je Station werden zu dritt 3+1+0 = 4 Punkte verteilt (auch geteilt).
   const summe = ende.sitze.reduce((x, sitz) => x + sitz.punkte, 0);
   assert.equal(summe, 12);
 
   // Keine Spieltrophaeen an den Stationen, dafuer Bock-Trophaeen.
   const stats = await a.ctx.db.select().from(s.accountGameStat);
-  for (const gameId of ['dreckbro', 'brobluff', 'skat']) {
+  for (const gameId of ['dreckbro', mitte, 'skat']) {
     assert.equal(stats.filter((x) => x.gameId === gameId).length, 0, `${gameId}: Station zaehlte fuer das Spiel`);
   }
   const ergebnis = ende.ergebnis!;

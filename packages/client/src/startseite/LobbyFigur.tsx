@@ -13,6 +13,7 @@ import {
   teilBuehnenBlattVon,
   LEINWAND_2D,
   TEILE_2D,
+  TEILE_IM_BILD_2D,
   bild2D,
   pose2D,
   teilBild2D,
@@ -148,7 +149,7 @@ function Figur2D({
   const ebenen = [
     // Nur der Grundpinguin trägt Teile. Ohne `?pinguin=neu` (App, Produktion) trägt er
     // Kappe, Brille und Münze fest — im alten 3D-Blatt eingebrannt —, also hier alle drei.
-    ...(figur === 'basis' && pose !== 'verbeugen'
+    ...(figur === 'basis' && pose !== 'verbeugen' && !TEILE_IM_BILD_2D
       ? (pinguinNeu ? teile : TEILE).filter((t) => TEILE_2D.includes(t)).map(teilBild2D)
       : []),
     bild2D(figur, pose),

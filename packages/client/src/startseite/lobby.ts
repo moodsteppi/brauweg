@@ -219,6 +219,9 @@ export const MODI: readonly Modus[] = [
   { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
   { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
   { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
+  // Seit 01.12.2026 auch in der App (Emile) — im Modus-Menü, sobald ihr Kalender-Türchen offen ist.
+  { spiel: 'cambio', name: 'Cambio', kategorie: 'karten', min: 2, max: 6 },
+  { spiel: 'dreckbro', name: 'DreckBro', kategorie: 'karten', min: 2, max: 5 },
   {
     spiel: 'kegeln',
     name: 'Pinguin-Kegeln',
@@ -301,6 +304,14 @@ export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {}
 
 /** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
 export const TEILE_2D: readonly Teil[] = [];
+
+/**
+ * ChatGPT-Fassung (docs/ASSETS-LOBBY-PINGUIN-2D-CHATGPT.md): Kappe, Brille und
+ * Münze sind fest im Bild des Grundpinguins, es gibt keine Teile-Ebenen. Dann
+ * zeigt die Bühne keine Ebenen darüber — sonst säße die Kappe doppelt.
+ * Setzt pinguin-2d-einbauen.mjs.
+ */
+export const TEILE_IM_BILD_2D = false;
 
 /** Leinwand der 2D-Bilder: 1200 × 1500, Füße bei 94 % (Bestellung, Regel 1 und 2). */
 export const LEINWAND_2D = { breite: 1200, hoehe: 1500, fuss: 0.94 } as const;
