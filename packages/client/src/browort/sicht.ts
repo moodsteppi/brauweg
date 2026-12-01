@@ -74,3 +74,12 @@ export interface BrowortProfil {
   geloest: number;
   gespielt: number;
 }
+
+export interface QuadorleAnsicht {
+  tag: string;
+  versuche: string[];
+  maxVersuche: number;
+  fertig: boolean;
+  geloest: boolean;
+  felder: { geloest: boolean; loesung: string | null; versuche: Versuch[] }[];
+}

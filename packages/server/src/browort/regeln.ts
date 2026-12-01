@@ -79,15 +79,26 @@ export const START_TAG = '2026-10-23';
  * sich der Kalender daraus nachrechnen.
  */
 export function tageswort(tag: string, salz: string, liste: readonly string[] = LOESUNGEN): string {
+  const gemischt = wortfolge(liste, `browort:${salz}`);
+  const tage = Math.round((Date.parse(`${tag}T00:00:00Z`) - Date.parse(`${START_TAG}T00:00:00Z`)) / 86_400_000);
+  const stelle = ((tage % gemischt.length) + gemischt.length) % gemischt.length;
+  return gemischt[stelle]!;
+}
+
+function wortfolge(liste: readonly string[], schluessel: string): string[] {
   const gemischt = [...liste];
-  const naechste = zufall(hash(`browort:${salz}`));
+  const naechste = zufall(hash(schluessel));
   for (let i = gemischt.length - 1; i > 0; i -= 1) {
     const j = Math.floor(naechste() * (i + 1));
     [gemischt[i], gemischt[j]] = [gemischt[j]!, gemischt[i]!];
   }
-  const tage = Math.round((Date.parse(`${tag}T00:00:00Z`) - Date.parse(`${START_TAG}T00:00:00Z`)) / 86_400_000);
-  const stelle = ((tage % gemischt.length) + gemischt.length) % gemischt.length;
-  return gemischt[stelle]!;
+  return gemischt;
+}
+
+export const QUADORLE_VERSUCHE = 9;
+
+export function quadorleWoerter(tag: string, salz: string): string[] {
+  return wortfolge(LOESUNGEN, `quadorle:${salz}:${tag}`).slice(0, 4);
 }
 
 /**

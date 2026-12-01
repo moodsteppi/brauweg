@@ -4,7 +4,7 @@ import { ApiError } from '../api';
 import { t } from '../i18n';
 import { spiele } from '../klang';
 import { Flamme } from '../lernen/Flamme';
-import type { Farbe, Runde, Versuch } from './sicht';
+import type { Farbe, Versuch } from './sicht';
 import { TASTEN_REIHEN, buchstabeVon, tastenFarben } from './tasten';
 import { schnittZahl, tz } from './text';
 import '../lernen/lernen.css';
@@ -141,7 +141,7 @@ export function Tastatur({
  * kennt der Server das Wort nicht, wackelt die Zeile, und nichts ist
  * verbraucht.
  */
-export function useWortEingabe<T extends Runde>({
+export function useWortEingabe<T extends { versuche: readonly unknown[]; geloest: boolean }>({
   runde,
   schicke,
   onNeu,
@@ -226,7 +226,15 @@ export function useWortEingabe<T extends Runde>({
   useEffect(() => {
     const druck = (e: KeyboardEvent): void => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'Enter') taste('ENTER');
+      if (e.key === 'Enter') {
+        // Nach einem Klick auf einen Worttitel bleibt dort der Fokus. Wer
+        // anschließend ein Wort tippt, schickt mit Enter diesen Tipp ab.
+        if (e.target instanceof Element && e.target.closest('.bw-modus button, .bw-quad-kopf button')) {
+          if (!zustand.current.eingabe) return;
+          e.preventDefault();
+        }
+        taste('ENTER');
+      }
       else if (e.key === 'Backspace') taste('LOESCHEN');
       else {
         const b = buchstabeVon(e.key);

@@ -14,7 +14,7 @@ import type { Bemalung } from './bemalung';
 import type { Sprache } from './i18n/sprachen';
 import type { BotLevel } from './protocol';
 import type { Lektion, LernpfadAnsicht, LernserieKurz, Spieltag } from './lernen/sicht';
-import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, ClanwortAnsicht } from './browort/sicht';
+import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, QuadorleAnsicht, ClanwortAnsicht } from './browort/sicht';
 import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
@@ -1254,6 +1254,9 @@ export const api = {
   /** Uebungsrunde gegen drei Anfaenger-Bots; endet nach einer Runde. */
   lernUebung: () => post<{ tableId: string }>('/lernpfad/uebung'),
   /** Browort: heutige Runde, Serie, Zahlen (browort/sicht.ts). */
+  quadorle: () => request<QuadorleAnsicht>('/browort/quadorle'),
+  quadorleVersuch: (wort: string, tag: string, anzahl: number) =>
+    post<QuadorleAnsicht>('/browort/quadorle/versuch', { wort, tag, anzahl }),
   browort: () => request<BrowortAnsicht>('/browort'),
   /** Ein Versuch. Unbekannte Woerter kommen als `browortUnbekannt` zurueck und kosten nichts. */
   browortVersuch: (wort: string) =>

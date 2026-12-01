@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { Quadorle } from './Quadorle';
+import { Moduswahl } from './Moduswahl';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
 import { Schliessen, useEscape } from '../screens/HbBlatt';
@@ -27,6 +29,16 @@ export function Browort({
   useEscape(onClose);
   // „Zuletzt gespielt" (seit dem 28.11.2026): Solo-Spiele melden sich selbst.
   useZuletztMelden('browort');
+  const [modus, setModus] = useState<'klassisch' | 'quadorle'>('klassisch');
+  if (modus === 'quadorle') return <Quadorle onClose={onClose} onKlassisch={() => setModus('klassisch')} />;
+  return <Klassisch onClose={onClose} onGeaendert={onGeaendert} onQuadorle={() => setModus('quadorle')} />;
+}
+
+function Klassisch({ onClose, onGeaendert, onQuadorle }: {
+  onClose: () => void;
+  onGeaendert: () => void;
+  onQuadorle: () => void;
+}) {
   const [runde, setRunde] = useState<BrowortAnsicht | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [belohnung, setBelohnung] = useState<Belohnung | null>(null);
@@ -64,6 +76,7 @@ export function Browort({
       geschuetzt={geschuetzt}
       spiel={spiel}
       onClose={onClose}
+      onQuadorle={onQuadorle}
       onNochmal={laden}
     />
   );
@@ -85,6 +98,7 @@ export function BrowortBild({
   spiel,
   onClose,
   onNochmal,
+  onQuadorle,
 }: {
   /** null: wird noch geladen (oder `fehler`). */
   runde: BrowortAnsicht | null;
@@ -94,6 +108,7 @@ export function BrowortBild({
   spiel: WortEingabe;
   onClose: () => void;
   onNochmal: () => void;
+  onQuadorle?: () => void;
 }): React.JSX.Element {
   const statistik = runde?.statistik;
   const quote = statistik && statistik.gespielt > 0 ? Math.round((statistik.geloest / statistik.gespielt) * 100) : 0;
@@ -119,6 +134,7 @@ export function BrowortBild({
           </span>
         )}
       </header>
+      {onQuadorle && <Moduswahl quadorle={false} wechseln={onQuadorle} gesperrt={spiel.laeuft} />}
 
       {!runde ? (
         <div className="bw-mitte">

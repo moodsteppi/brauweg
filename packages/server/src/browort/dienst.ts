@@ -62,7 +62,7 @@ export function normiere(wort: string): string {
   return wort.trim().toLocaleUpperCase('de-DE');
 }
 
-function pruefeWort(wort: string): string {
+export function pruefeWort(wort: string): string {
   const normiert = normiere(wort);
   if (!wortGueltig(normiert)) throw badRequest('browortForm');
   if (!ERLAUBT.has(normiert)) throw badRequest('browortUnbekannt');

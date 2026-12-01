@@ -21,6 +21,16 @@ import type { Woerterbuch } from '../woerterbuch';
  * Datei per Regex.
  */
 export default {
+  'browort.ui.modus': 'Spielmodus',
+  'browort.ui.klassisch': 'Klassisch',
+  'browort.ui.vierWoerter': 'Ein Tipp für vier Tageswörter',
+  'browort.ui.vierStand': '{n}/4 gelöst',
+  'browort.ui.versucheStand': 'Versuche {n}/{max}',
+  'browort.ui.wortNr': 'Wort {n}',
+  'browort.ui.alleVier': 'Alle vier Wörter gefunden!',
+  'browort.ui.rundeVorbei': 'Runde beendet.',
+  'browort.ui.tastaturFeld': 'Tastenfarben für Wort {n}. Tippe auf einen Worttitel zum Wechseln.',
+
   'browort.ui.deutschesWortspiel': 'Deutsches Wortspiel',
 
   // Browort: Kopf, Laden

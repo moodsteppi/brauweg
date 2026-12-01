@@ -1669,6 +1669,13 @@ export const browortRunde = pgTable(
   (t) => [primaryKey({ columns: [t.accountId, t.tag] })],
 );
 
+/** Die vier Felder teilen sich dieselbe Folge von Ratewörtern. */
+export const quadorleRunde = pgTable('quadorle_runde', {
+  accountId: uuid().notNull().references(() => account.id, { onDelete: 'cascade' }),
+  tag: date().notNull(),
+  versuche: jsonb().$type<string[]>().notNull(),
+}, (t) => [primaryKey({ columns: [t.accountId, t.tag] })]);
+
 /** Serien und Zahlen je Konto — Browort und Clanwort getrennt. */
 export const browortStand = pgTable('browort_stand', {
   accountId: uuid()

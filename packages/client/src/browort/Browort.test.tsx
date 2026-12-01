@@ -10,11 +10,13 @@ import type { BrowortAnsicht } from './sicht';
  * Zeile bleibt stehen. Am Ende stehen Loesung, Belohnung und Zahlen da.
  */
 
-const { browort, browortVersuch } = vi.hoisted(() => ({ browort: vi.fn(), browortVersuch: vi.fn() }));
+const { browort, browortVersuch, quadorle, quadorleVersuch } = vi.hoisted(() => ({
+  browort: vi.fn(), browortVersuch: vi.fn(), quadorle: vi.fn(), quadorleVersuch: vi.fn(),
+}));
 
 vi.mock('../api', async () => {
   const echt = await vi.importActual<typeof import('../api')>('../api');
-  return { ...echt, api: { ...echt.api, browort, browortVersuch } };
+  return { ...echt, api: { ...echt.api, browort, browortVersuch, quadorle, quadorleVersuch } };
 });
 vi.mock('../klang', () => ({ spiele: vi.fn() }));
 
@@ -123,4 +125,31 @@ describe('Browort', () => {
     expect(await screen.findByText('Das Wort des Tages')).toBeTruthy();
     expect(screen.queryByText(/Deutsches Wortspiel/)).toBeNull();
   });
+  it('wertet einen Tipp auf vier Feldern aus und setzt beim Moduswechsel beide Tagesrunden fort', async () => {
+    browort.mockResolvedValue(stand());
+    const anfang = { tag: '2026-10-23', maxVersuche: 9, versuche: [], fertig: false, geloest: false,
+      felder: Array.from({ length: 4 }, () => ({ versuche: [], geloest: false, loesung: null })) };
+    const geraten = { ...anfang, versuche: ['APFEL'], felder: anfang.felder.map((_, i) => ({
+      versuche: [{ wort: 'APFEL', farben: Array(5).fill(i === 0 ? 'g' : 'x') }],
+      geloest: i === 0, loesung: i === 0 ? 'APFEL' : null,
+    })) };
+    quadorle.mockResolvedValueOnce(anfang).mockResolvedValue(geraten);
+    quadorleVersuch.mockResolvedValue(geraten);
+    render(<Browort onClose={vi.fn()} onGeaendert={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quadorle' }));
+    expect(await screen.findAllByRole('grid')).toHaveLength(4);
+    tippe('APFEL');
+    expect(screen.getAllByRole('row').filter(z => z.textContent === 'APFEL')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Raten' }));
+    await screen.findByText('1/4 gelöst');
+    expect(quadorleVersuch).toHaveBeenCalledExactlyOnceWith('APFEL', '2026-10-23', 0);
+    tippe('Q');
+    expect(screen.getAllByRole('row').filter(z => z.textContent === 'Q')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Klassisch' }));
+    await screen.findByLabelText(/Serie 2/);
+    expect(screen.getAllByRole('grid')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Quadorle' }));
+    await screen.findByText('1/4 gelöst');
+  });
+
 });
