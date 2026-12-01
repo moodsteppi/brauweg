@@ -300,10 +300,10 @@ export function plaetzeFuer(anzahl: number): Platz[] {
  * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
  * eine Datei, die es nicht gibt — CLAUDE.md).
  */
-export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {};
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','jubeln'],'robin':['stand','winken','jubeln'],'mia':['stand','winken','jubeln'],'tom':['stand','winken','jubeln'],'lea':['stand','winken','jubeln'],'jonas':['stand','winken','jubeln']};
 
 /** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
-export const TEILE_2D: readonly Teil[] = [];
+export const TEILE_2D: readonly Teil[] = ['kappe','brille','muenze'];
 
 /**
  * ChatGPT-Fassung (docs/ASSETS-LOBBY-PINGUIN-2D-CHATGPT.md): Kappe, Brille und
