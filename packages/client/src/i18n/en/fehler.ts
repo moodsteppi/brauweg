@@ -115,6 +115,8 @@ export default {
   'error.tooManyConnections': 'Too many open connections. Close other windows.',
   'error.gameNotPlayable': "This game isn't available yet.",
   'error.nichtImUmfang': "That's not available here.",
+  'error.keineBelohnung': 'There is no reward behind this door.',
+  'error.nochKeinSieg': 'Win a game first, then collect.',
   'error.tischNichtInDerApp': "You can't join this table in the app.",
   'error.loeschcodeFalsch': 'The code is wrong or has expired.',
   'error.loeschcodeUnnoetig': "This account doesn't use a deletion code.",
