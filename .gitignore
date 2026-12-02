@@ -71,4 +71,6 @@ werkzeug/app/ios-bau/
 # Ausnahme: der Tuerchen-Film des Adventskalenders gehoert in die App (je unter 1,5 MB).
 !packages/client/public/kalender/*.webm
 !packages/client/public/kalender/*.mp4
+# Ausnahme: die vorgerenderten Truhenfilme (je unter 1 MB, zusammen gut 5 MB).
+!packages/client/public/truhe/*.mp4
 werkzeug/store/clips/
