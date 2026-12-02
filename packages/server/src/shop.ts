@@ -60,6 +60,7 @@ import {
   requireStueck,
 } from './kosmetik.js';
 import { KAUFTRUHEN, type Kauftruhe } from './truhen.js';
+import { angeboteFuer, dealPreis, type AngeboteAnsicht } from './angebote.js';
 import {
   abbuchen,
   edelsteineZuMuenzen,
@@ -221,9 +222,11 @@ export interface ShopAnsicht {
   readonly kurs: number;
   /** Kosmetik, nach Platz gruppiert und in Katalogreihenfolge. */
   readonly regale: readonly { readonly slot: Slot; readonly stuecke: readonly RegalStueck[] }[];
+  /** Pakete, Tages-Deal und Startgeschenk (angebote.ts). */
+  readonly angebote: AngeboteAnsicht;
 }
 
-export async function shopFuer(db: Db, accountId: string): Promise<ShopAnsicht> {
+export async function shopFuer(db: Db, accountId: string, now = new Date()): Promise<ShopAnsicht> {
   const [konto] = await db
     .select({ premiumUntil: s.account.premiumUntil, isStaff: s.account.isStaff })
     .from(s.account)
@@ -269,6 +272,7 @@ export async function shopFuer(db: Db, accountId: string): Promise<ShopAnsicht> 
         geschenk: stueck.herkunft === 'geschenk',
       })),
     })),
+    angebote: await angeboteFuer(db, accountId, now),
   };
 }
 
@@ -306,6 +310,7 @@ export async function kaufen(
   accountId: string,
   itemId: string,
   waehrung: Waehrung = 'coins',
+  now = new Date(),
 ): Promise<Kauf> {
   // Ware fuer den Tisch (Szenerien, Rueckseiten, Zurufe, Wappen) liegt in
   // einem eigenen Katalog, teilt sich aber die Besitztabelle. Sie wird zuerst
@@ -329,7 +334,10 @@ export async function kaufen(
     throw conflict('itemAlreadyOwned');
   }
 
-  const preis = preisIn(stueck, waehrung);
+  // Der Tages-Deal (angebote.ts) gilt nur in Edelsteinen: Er ist das
+  // Sonderangebot dieser Waehrung, das der Muenzen ist der Tagesmarkt.
+  const deal = waehrung === 'gems' ? dealPreis(stueck.id, now) : null;
+  const preis = deal ?? preisIn(stueck, waehrung);
   const stand = await abbuchen(db, accountId, waehrung, preis);
 
   await db

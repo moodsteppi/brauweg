@@ -87,6 +87,7 @@ import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
 import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
 import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
+import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
 import { offeneWegBelohnungen, wegFuer, wegHolen } from '../trophaeenweg.js';
@@ -309,7 +310,7 @@ export const FUNKTION_ZU_ROUTE: readonly (readonly [Funktion, RegExp, string?])[
   ['flyingbro', /^\/api\/flyingbro(\/|$)/],
   ['clankrieg', /^\/api\/clubs\/:clubId\/war(\/|$)/],
   ['clanchat', /^\/api\/clubs\/:clubId\/messages(\/|$)/],
-  ['shop', /^\/api\/shop\/(pakete|truhen)(\/|$)/],
+  ['shop', /^\/api\/shop\/(pakete|truhen|startgeschenk)(\/|$)/],
   ['abstimmung', /^\/api\/games\/:gameId\/vote$/],
   ['profilbild', /^\/api\/me$/, 'PATCH'],
   ['figur', /^\/api\/me\/figur$/],
@@ -1694,6 +1695,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       // weiter: Der Tages-Shop kauft ueber genau diese Route.
       if (waehrung === 'gems' && !imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
       if (waehrung === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      // Edelsteine kaufen alles (Robin, 02.12.2026): jedes kaufbare Stueck
+      // jederzeit zum Katalogpreis, der Tages-Deal guenstiger. Mit Muenzen
+      // bleibt es beim Tagesmarkt — genau das unterscheidet die Waehrungen.
+      if (waehrung === 'gems') return reply.send(await kaufen(deps.db, accountId, itemId, 'gems'));
       // Klanghalle, Wappen und eigenständige Spielinhalte behalten ihren bisherigen Kaufweg.
       const ware = wareMit(itemId);
       if (ware && !['blatt', 'ruecken', 'szene'].includes(ware.art)) return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
@@ -1704,6 +1709,36 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return reply.send(await marktKaufen(deps.db, accountId, itemId, tag));
     },
   );
+
+  /**
+   * Ein Sonderangebot kaufen (angebote.ts): die Pakete gegen Edelsteine und
+   * das Paket der Woche gegen Muenzen. Dieselben Sperren wie beim
+   * Kosmetikkauf, aber an der Waehrung des Pakets: Gegen Muenzen geht es
+   * ueberall, auch in der App; gegen Edelsteine nur mit Shop im Umfang und
+   * nicht aus der App.
+   */
+  app.post(
+    '/api/shop/angebote/:angebotId/buy',
+    { config: { rateLimit: LIMIT_SCHREIBEN } },
+    async (request, reply) => {
+      const accountId = await requireAccount(request);
+      const { angebotId } = z
+        .object({ angebotId: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/) })
+        .parse(request.params);
+      if (paketWaehrung(angebotId) === 'gems') {
+        if (!imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
+        if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      }
+      return reply.send(await angebotKaufen(deps.db, accountId, angebotId));
+    },
+  );
+
+  /** Das Startgeschenk: einmal Edelsteine je Konto. Die Umfang-Sperre steht in FUNKTION_ZU_ROUTE. */
+  app.post('/api/shop/startgeschenk', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+    return reply.send(await startgeschenkHolen(deps.db, accountId));
+  });
 
   /**
    * Ein Paket gegen Edelsteine kaufen — heute die drei Muenzpakete.
