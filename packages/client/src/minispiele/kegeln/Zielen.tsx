@@ -145,6 +145,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
         onLostPointerCapture={abbrechen}
         role="application"
         aria-label="Wurffläche: nach unten ziehen und loslassen"
+        aria-describedby={aktiv && coach ? 'kg-coach' : undefined}
       >
         {zug ? (
           <svg className="kg-zugpfeil" aria-hidden="true">
@@ -153,8 +154,8 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
             <circle cx={zug.x0 - (flaeche.current?.getBoundingClientRect().left ?? 0)} cy={zug.y0 - (flaeche.current?.getBoundingClientRect().top ?? 0)} r="10" />
           </svg>
         ) : aktiv && coach ? (
-          <div className="kg-coach" aria-hidden="true">
-            <div className="kg-coach-hand"><span>👆</span></div>
+          <div className="kg-coach" id="kg-coach" role="note">
+            <div className="kg-coach-hand" aria-hidden="true"><span>👆</span></div>
             <ol>
               <li><b>Ziehen</b> nach unten wie eine Schleuder: weiter = schneller</li>
               <li><b>Seitlich</b> zielt: nach links ziehen rollt nach rechts</li>

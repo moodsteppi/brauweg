@@ -114,37 +114,54 @@ export function tonAus(): void {
 // Halle und Fanfare (fertiges Spiel, 02.12.2026)
 // ---------------------------------------------------------------------------
 
-let halle: { quelle: AudioBufferSourceNode; gain: GainNode; zeit: ReturnType<typeof setTimeout> | null } | null = null;
+let halle: { quelle: AudioBufferSourceNode; gain: GainNode } | null = null;
+let halleGewuenscht = false;
+let halleTakt: ReturnType<typeof setTimeout> | null = null;
+let halleNaechsterKlack = 0;
 
 /**
  * Leise Hallen-Atmosphäre: Gemurmel und ab und zu fallen auf einer Nachbarbahn
- * Kegel. Folgt dem Sound-Regler; bei 0 entsteht nichts.
+ * Kegel. Ein Takt alle 0,5 s hält den Pegel am Sound-Regler, startet das Gemurmel
+ * nach, sobald Ton erlaubt ist (erste Geste, Regler hoch), und plant die Nachbarbahn.
  */
 export function atmosphaere(an: boolean): void {
+  halleGewuenscht = an;
   if (!an) {
+    if (halleTakt) { clearTimeout(halleTakt); halleTakt = null; }
     if (!halle) return;
     const h = halle; halle = null;
-    if (h.zeit) clearTimeout(h.zeit);
-    try { h.gain.gain.setTargetAtTime(0, h.gain.context.currentTime, 0.3); h.quelle.stop(h.gain.context.currentTime + 1.5); } catch { /* schon aus */ }
+    // Sofort leise und weg, nicht erst nach Audiozeit (die bei angehaltenem Kontext stehen bleibt).
+    try { h.gain.gain.cancelScheduledValues(0); h.gain.gain.value = 0; h.quelle.stop(); h.gain.disconnect(); } catch { /* schon aus */ }
     return;
   }
-  const k = kontext();
-  if (!k || !rauschen || halle) return;
-  const quelle = k.createBufferSource(); quelle.buffer = rauschen; quelle.loop = true;
-  const bp = k.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.6;
-  const gain = k.createGain(); gain.gain.value = 0;
-  quelle.connect(bp).connect(gain).connect(k.destination);
-  quelle.start();
-  gain.gain.setTargetAtTime(0.06 * pegel(), k.currentTime, 1.2);
-  const h = { quelle, gain, zeit: null as ReturnType<typeof setTimeout> | null };
-  halle = h;
-  const nachbar = () => {
-    if (halle !== h) return;
-    // Ein entferntes Abräumen auf einer Nachbarbahn: viele leise Klacks kurz hintereinander.
-    for (let i = 0; i < 6; i++) klack(0.18 + Math.random() * 0.12, i * 0.025 + Math.random() * 0.06);
-    h.zeit = setTimeout(nachbar, 7000 + Math.random() * 9000);
-  };
-  h.zeit = setTimeout(nachbar, 4000 + Math.random() * 4000);
+  if (!halleTakt) takt();
+}
+
+function takt(): void {
+  halleTakt = null;
+  if (!halleGewuenscht) return;
+  const laut = holeEinstellungen().sounds > 0;
+  const k = laut ? kontext() : null;
+  if (k && rauschen && k.state === 'running') {
+    if (!halle) {
+      const quelle = k.createBufferSource(); quelle.buffer = rauschen; quelle.loop = true;
+      const bp = k.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.6;
+      const gain = k.createGain(); gain.gain.value = 0;
+      quelle.connect(bp).connect(gain).connect(k.destination);
+      quelle.start();
+      halle = { quelle, gain };
+      halleNaechsterKlack = performance.now() + 4000 + Math.random() * 4000;
+    }
+    halle.gain.gain.setTargetAtTime(0.06 * pegel(), k.currentTime, 0.6);
+    if (performance.now() > halleNaechsterKlack) {
+      // Ein entferntes Abräumen auf einer Nachbarbahn: viele leise Klacks kurz hintereinander.
+      for (let i = 0; i < 6; i++) klack(0.18 + Math.random() * 0.12, i * 0.025 + Math.random() * 0.06);
+      halleNaechsterKlack = performance.now() + 7000 + Math.random() * 9000;
+    }
+  } else if (halle && ktx) {
+    halle.gain.gain.setTargetAtTime(0, ktx.currentTime, 0.1);
+  }
+  halleTakt = setTimeout(takt, 500);
 }
 
 /** Kurze Fanfare: Strike steigt über vier Töne, Spare über zwei. */
