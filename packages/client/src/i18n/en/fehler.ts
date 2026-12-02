@@ -223,4 +223,8 @@ export default {
   'error.schnellspielLeer': 'Keep at least one game switched on for Quick Play.',
   'error.spielUnbekannt': "This game doesn't exist.",
   'error.favoritenVoll': "No more favourites fit in the row. Remove one first.",
+  'error.angebotAbgelaufen': 'This offer has ended. The shop has been refreshed.',
+  'error.angebotUnbekannt': 'This offer does not exist.',
+  'error.angebotSchonGekauft': 'You already bought this bundle.',
+  'error.startgeschenkSchonGeholt': 'You already claimed your welcome gift.',
 } satisfies Woerterbuch;

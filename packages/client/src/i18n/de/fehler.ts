@@ -237,4 +237,8 @@ export default {
   'error.schnellspielLeer': 'Lass mindestens ein Spiel für Quick-Play an.',
   'error.spielUnbekannt': 'Dieses Spiel gibt es nicht.',
   'error.favoritenVoll': 'Mehr Favoriten passen nicht in die Reihe. Nimm erst einen heraus.',
+  'error.angebotAbgelaufen': 'Dieses Angebot ist abgelaufen. Der Shop wurde erneuert.',
+  'error.angebotUnbekannt': 'Dieses Angebot gibt es nicht.',
+  'error.angebotSchonGekauft': 'Das Paket hast du schon.',
+  'error.startgeschenkSchonGeholt': 'Dein Startgeschenk hast du schon abgeholt.',
 } satisfies Woerterbuch;
