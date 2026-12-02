@@ -32,6 +32,7 @@ import {
   shopFuer,
 } from '../src/shop.js';
 import { KAUFTRUHEN } from '../src/truhen.js';
+import { dealPreis } from '../src/angebote.js';
 import { MUENZEN_JE_EDELSTEIN, gutschreiben, standVon } from '../src/waehrung.js';
 import { AppError } from '../src/errors.js';
 import {
@@ -41,6 +42,14 @@ import {
   seedInvite,
   type TestContext,
 } from './helpers.js';
+
+/** Ein Zeitpunkt, an dem dieses Stueck nicht der Tages-Deal ist. */
+function tagOhneDeal(itemId: string): Date {
+  for (let tag = 0; ; tag++) {
+    const zeit = new Date(Date.UTC(2026, 11, 1 + tag, 11));
+    if (dealPreis(itemId, zeit) === null) return zeit;
+  }
+}
 
 async function konto(): Promise<{ ctx: TestContext; accountId: string }> {
   const ctx = await createTestContext();
@@ -205,7 +214,8 @@ test('Das legendaere Stueck geht in Edelsteinen und in Muenzen', async () => {
 
     // Mit Edelsteinen geht es, und die Muenzen bleiben unberuehrt liegen.
     await gutschreiben(ctx.db, accountId, 'gems', 40);
-    const kauf = await kaufen(ctx.db, accountId, 'hut-krone', 'gems');
+    // An einem Tag, an dem die Krone nicht der Tages-Deal ist (angebote.ts).
+    const kauf = await kaufen(ctx.db, accountId, 'hut-krone', 'gems', tagOhneDeal('hut-krone'));
     assert.equal(kauf.waehrung, 'gems');
     assert.equal(kauf.bezahlt, 40);
     assert.equal(kauf.stand, 0);

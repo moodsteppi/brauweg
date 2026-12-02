@@ -109,6 +109,9 @@ import { AufgabenSeite } from '../aufgaben/AufgabenSeite';
 import { SammlungNeu } from './SammlungNeu';
 import type { SammelBereich } from './SammlungVorschau';
 import { TagesShop } from './TagesShop';
+import { ShopNeu, type ShopReiter, type ShopZiel } from './shop/ShopNeu';
+/** `?shop=alt` holt den Tagesmarkt von vor dem 02.12.2026 zurück (Rückfall, wie `?kartentisch=alt`). */
+const SHOP_ALT = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('shop') === 'alt';
 import { HbBlatt, HbSymbol, ImHub, Schliessen, Zurueck, useEscape, useRueckfrage } from './HbBlatt';
 import { bannerFuer } from './StartNeu';
 import { truhenBild } from '../truhenbild';
@@ -204,8 +207,8 @@ export function GameSelect({
   const [tab, setTab] = useState<Tab>(anfangsTab ?? (anfangsSammlung ? 'blatt' : 'spielen'));
   const [sammlungSpiel, setSammlungSpiel] = useState(anfangsSammlung?.spiel ?? 'alle');
   const [sammlungEinstieg, setSammlungEinstieg] = useState<{ spiel: string; art: SammelBereich | null } | null>(anfangsSammlung ?? null);
-  const [shopZiel, setShopZiel] = useState<{ spiel: string; artikel?: string }>({ spiel: 'alle' });
-  const zumTagesShop = (spiel: string, artikel?: string): void => { setShopZiel({ spiel: ['doppelkopf', 'skat', 'brochess', 'allgemein'].includes(spiel) ? spiel : 'alle', artikel }); setSchrankOffen(false); setTab('shop'); };
+  const [shopZiel, setShopZiel] = useState<ShopZiel>({ spiel: 'alle' });
+  const zumTagesShop = (spiel: string, artikel?: string, reiter?: ShopReiter): void => { setShopZiel({ spiel: ['doppelkopf', 'skat', 'brochess', 'allgemein'].includes(spiel) ? spiel : 'alle', artikel, reiter }); setSchrankOffen(false); setTab('shop'); };
   /** Neues Hub: das Spiel, dessen Spielseite im Reiter „Spiele" offen ist. */
   const [spielseite, setSpielseite] = useState<string | null>(anfangsSpiel ?? null);
   /** Neues Hub: der Trophäenweg als Vollbild. */
@@ -312,7 +315,12 @@ export function GameSelect({
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {
       case 'shop':
-        return <TagesShop me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={spiel => { if (['alle', 'allgemein', 'pinguin'].includes(spiel)) { setTab('profil'); setSchrankOffen(true); } else { setSammlungSpiel(spiel); setTab('blatt'); } }} />;
+      {
+        const zurSammlung = (spiel: string): void => { if (['alle', 'allgemein', 'pinguin'].includes(spiel)) { setTab('profil'); setSchrankOffen(true); } else { setSammlungSpiel(spiel); setTab('blatt'); } };
+        return SHOP_ALT
+          ? <TagesShop me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={zurSammlung} />
+          : <ShopNeu me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={zurSammlung} />;
+      }
       case 'clan':
         return (
           <Clan
@@ -580,6 +588,8 @@ export function GameSelect({
       trophies={trophies}
       onWeg={() => setWegOffen(true)}
       kaufbar={kaufbar}
+      // Edelstein-Knopf im Kopf: gleich in den Schatz (Edelsteine, Münzpakete, Truhen).
+      onGuthaben={(art) => zumTagesShop('alle', undefined, art === 'edelsteine' ? 'schatz' : 'angebote')}
       onTab={setTab}
       renderTab={renderTab}
       // Eine offene Spielseite ist eine Unterseite des Spiele-Reiters: Wischen

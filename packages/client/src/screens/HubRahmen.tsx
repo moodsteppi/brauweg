@@ -44,6 +44,7 @@ export function NeuerRahmen<T extends Reiter>({
   trophies,
   onWeg,
   kaufbar,
+  onGuthaben,
   onTab,
   renderTab,
   zurueck,
@@ -56,6 +57,8 @@ export function NeuerRahmen<T extends Reiter>({
   onWeg: () => void;
   /** Der Münz-Shop ist erreichbar; Echtgeldpakete gehören nicht in diesen Reiter. */
   kaufbar: boolean;
+  /** Tipp auf Münzen oder Edelsteine im Kopf; fehlt er, öffnet der Tipp nur den Shop-Reiter. */
+  onGuthaben?: (art: 'muenzen' | 'edelsteine') => void;
   onTab: (tab: T) => void;
   renderTab: (tab: T) => React.JSX.Element | null;
   /** Unterseite im offenen Reiter: Wisch nach rechts führt zurück statt zum Nachbarn (hub-wischen.ts). */
@@ -78,7 +81,7 @@ export function NeuerRahmen<T extends Reiter>({
   const zeigt = geladen.has(tab) ? geladen : new Set([...geladen, tab]);
   if (zeigt !== geladen) setGeladen(zeigt);
   useHubWischen(inhalt, trackRef, tab, tabFolge, seiten, onTab, vorbereiten, zurueck);
-  const zumShop = kaufbar ? () => onTab('shop' as T) : undefined;
+  const zumShop = kaufbar ? (art: 'muenzen' | 'edelsteine') => (onGuthaben ? onGuthaben(art) : onTab('shop' as T)) : undefined;
   // Der Kopf mit Spieler und Guthaben steht nur auf dem Start (Bauplan); die
   // anderen Reiter haben ihre eigene Überschrift. Er hängt im Platz des
   // Starts und zieht mit ihm zur Seite — stünde er über dem Track, spränge
@@ -118,7 +121,7 @@ export function NeuerRahmen<T extends Reiter>({
             ...(mitEdelsteinen() ? [{ wert: me.gems, bild: '/hub/symbol-edelstein.webp', name: 'edelsteine' }] : []),
           ].map(({ wert, bild, name }) =>
             zumShop ? (
-              <button type="button" key={name} className="hb-pill" onClick={zumShop} aria-label={tf(`rahmen.${name}.zumShop`, { n: wert })}>
+              <button type="button" key={name} className="hb-pill" onClick={() => zumShop(name as 'muenzen' | 'edelsteine')} aria-label={tf(`rahmen.${name}.zumShop`, { n: wert })}>
                 <img src={bild} alt="" />
                 {kopfZahl(wert)}
               </button>
