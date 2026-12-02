@@ -6,6 +6,10 @@ import { StueckBild } from '../spind/StueckBild';
 import { t } from '../i18n';
 import { bannerFuer } from '../screens/StartNeu';
 import { kalenderGesehen, merkeKalenderGesehen } from './kalender-gesehen';
+import { inApp } from '../laufzeit';
+
+/** Seit 02.12.2026 laeuft der Kalender auch auf der Webseite (UMFANG_KALENDER_WEB) — dort nicht „in der App“. */
+const NEU = inApp ? 'Neu in der App' : 'Heute neu';
 import './adventskalender.css';
 
 /**
@@ -358,7 +362,7 @@ function HeuteTuer({
       <div className="ak-heute-fuss">
         {offen ? (
           <>
-            <p className="ak-neu">Neu in der App</p>
+            <p className="ak-neu">{NEU}</p>
             <h3>{tuer.spiel ? spielName(tuer.spiel) : 'Überraschung'}</h3>
             {tuer.spiel && (
               <button type="button" className="ak-spielen" onClick={() => onSpielen(tuer.spiel!)}>
@@ -427,7 +431,7 @@ export function TagesTuer({
       </div>
       <header className="ak-tagestuer-kopf">
         <p>Adventskalender</p>
-        <h2>{auf ? 'Neu in der App!' : 'Hey, dein Türchen wartet!'}</h2>
+        <h2>{auf ? `${NEU}!` : 'Hey, dein Türchen wartet!'}</h2>
       </header>
       <div className="ak-tagestuer-mitte">
         <HeuteTuer tuer={tuer} onSpielen={onSpielen} onAuf={() => setAuf(true)} onWeiter={onZu} />

@@ -37,7 +37,7 @@ import { tafelrunde } from '@brauweg/game-tafelrunde';
 import { wizard } from '@brauweg/game-wizard';
 import { notFound } from '../errors.js';
 import { ALLES, imUmfang, type Umfang } from '../umfang.js';
-import { tuerZustand } from '../kalender.js';
+import { kalenderGilt, tuerZustand } from '../kalender.js';
 
 const MODULES: readonly AnyGameModule[] = [
   doppelkopf as unknown as AnyGameModule,
@@ -109,7 +109,7 @@ const byId = new Map<GameId, AnyGameModule>(
 export function abstimmModiFuer(plattform: Plattform, umfang: Umfang = ALLES): (Omit<GameMeta, 'id'> & { id: string })[] {
   if (!imUmfang(umfang, 'abstimmung')) return [];
   // Mit Kalender ist in der App alles Kommende eine Ueberraschung (src/kalender.ts).
-  if (plattform !== 'web' && umfang.kalender) return [];
+  if (kalenderGilt(umfang.kalender, plattform)) return [];
   return [
     { id: 'prosubway', nameKey: 'modus.prosubway', seatCounts: [1] },
   ]
@@ -276,8 +276,9 @@ export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = A
   // Tuerchen steht — alles andere ist `aus`, als Ueberraschung. Das offene
   // Tuerchen IST die Freigabe, auch ueber `UMFANG` und ein „Bald" hinweg.
   // `aus` in FREIGABE und `nurIos` bleiben.
-  const tuer = plattform === 'web' || !umfang.kalender ? null : tuerZustand(umfang.kalender, id);
-  if (plattform !== 'web' && umfang.kalender && tuer !== 'offen') return 'aus';
+  const kalenderHier = kalenderGilt(umfang.kalender, plattform);
+  const tuer = kalenderHier ? tuerZustand(umfang.kalender, id) : null;
+  if (kalenderHier && tuer !== 'offen') return 'aus';
   if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
   if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
   if (plattform === 'android') plattform = 'app';

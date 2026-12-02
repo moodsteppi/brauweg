@@ -82,8 +82,24 @@ export interface KalenderDatum {
 
 export interface Kalender {
   readonly tueren: readonly KalenderTuer[];
+  /**
+   * Gilt der Kalender auch auf der Webseite (`UMFANG_KALENDER_WEB=an`)?
+   * Robin, 02.12.2026: Die Produktion soll im Web genauso aussehen wie die
+   * App — Kalender oben, nur die Spiele hinter offenen Tuerchen. Auf
+   * `staging` bleibt die Variable aus, dort laufen alle Spiele fuer die
+   * Entwicklung weiter.
+   */
+  readonly auchWeb?: boolean;
   /** Welcher Tag gerade ist — von aussen, damit Tests die Uhr stellen koennen. */
   readonly heute: () => KalenderDatum;
+}
+
+/**
+ * Gilt der Kalender fuer Anfragen dieser Plattform? In der App immer, auf
+ * der Webseite nur mit `UMFANG_KALENDER_WEB=an` (`auchWeb`).
+ */
+export function kalenderGilt(kalender: Kalender | undefined, plattform: string): boolean {
+  return !!kalender && (plattform !== 'web' || kalender.auchWeb === true);
 }
 
 /** Wie viele Tuerchen hoechstens: der Dezember hat 31 Tage. */
@@ -250,7 +266,7 @@ export const WAND_TAGE = 24;
 export function kalenderZeile(kalender: Kalender | undefined, fehler: readonly string[]): string {
   if (!kalender) return 'Kalender: aus (UMFANG_KALENDER nicht gesetzt)';
   const liste = kalender.tueren.map((t) => `${t.tag}:${t.spiel}`).join(', ');
-  return `Kalender (${kalender.tueren.length} Tuerchen, nur App, heute Tag ${kalenderTag(kalender.heute())}): ${liste}` +
+  return `Kalender (${kalender.tueren.length} Tuerchen, ${kalender.auchWeb ? 'App und Web' : 'nur App'}, heute Tag ${kalenderTag(kalender.heute())}): ${liste}` +
     (fehler.length > 0 ? `; UMFANG_KALENDER verworfen: ${fehler.join(', ')}` : '');
 }
 
