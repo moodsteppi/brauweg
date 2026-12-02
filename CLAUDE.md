@@ -68,13 +68,14 @@ Werkzeuge stehen auf dem Rechner bereit)**.
 
 ---
 
-## Die sechs Regeln, an denen man sonst scheitert
+## Die Regeln, an denen man sonst scheitert
 
 **1. Standardmäßig gegen `staging` arbeiten.** `main` löst den Deploy in die
-Produktion aus. Ein Push nach `main` braucht keine bestimmte Person: Wer dich
-in der Sitzung anweist, gibt ihn frei — frag vorher einmal kurz zur Sicherheit
-nach (ein Prod-Deploy ist schwer rückholbar, siehe Regel 7), aber warte auf
-niemand anderen. Vor jedem Push `git pull --no-rebase origin staging` — an
+Produktion aus — und **`main` bewegt sich nur zusammen mit einer App-Version
+(Regel 8)**, nie dazwischen. Ein Release nach `main` braucht keine bestimmte
+Person: Wer dich in der Sitzung anweist, gibt ihn frei — frag vorher einmal
+kurz zur Sicherheit nach (ein Prod-Deploy ist schwer rückholbar, siehe
+Regel 7), aber warte auf niemand anderen. Vor jedem Push `git pull --no-rebase origin staging` — an
 diesem Repo arbeiten mehrere Sitzungen gleichzeitig, auch Cursor. Merges sind
 der Normalfall, kein Fehler. Nach einem Release muss `main` wieder Vorfahre
 von `staging` sein (Rückfluss als echter Merge, kein Squash). Von Hand machen
@@ -165,6 +166,46 @@ sich zwischen zwei Befehlen ändern — Index aufbauen und committen deshalb in
 git diff --cached --stat | tail -1        # "N files changed" gegen die Erwartung
 git diff --cached HEAD --diff-filter=D    # leer, wenn nichts weg soll
 ```
+
+**8. `main` ist die App-Version — Release-Takt statt Einzel-Releases.** Die
+iOS-App bündelt den Web-Client aus genau einem Commit und spricht mit dem
+Prod-Server. Geht zwischen zwei App-Versionen etwas nach `main`, laufen
+Webseite und App auseinander, und die App bekommt die Änderung erst mit der
+nächsten Apple-Prüfung (Robin, 02.12.2026). Der Ablauf:
+
+1. **Web und App entstehen zusammen auf `staging`** — es gibt keinen
+   eigenen iOS-Stand, jede Änderung ist für beide.
+2. **Release planen:** Was muss zum nächsten Update-Tag da sein (z. B.
+   Türchen 8)? Umfang, Stichtag und Update-Tag stehen vorher in
+   `docs/release/<datum>-<name>.md`. Der Stichtag liegt 2–3 Tage vor dem
+   Update-Tag, damit Apples Antwort rechtzeitig kommt.
+3. **Am Stichtag friert ein fester Zweig `release/<datum>` ein** (aus einem
+   Commit von `staging`, nicht `head=staging` — `staging` läuft weiter). Aus
+   genau diesem Commit baut Tom den iOS-Build gegen die Produktion und
+   reicht ihn ein. **`main` bleibt dabei, wo es ist.**
+4. **Lehnt Apple ab:** Korrektur auf den Release-Zweig, neu einreichen.
+   Nichts von `staging` nachziehen.
+5. **Freigabe da → am Update-Tag beides zugleich:** das App-Update in App
+   Store Connect veröffentlichen und den Release-Zweig nach `main`
+   (Prod-Deploy, Railway-Variablen, Rückfluss). Das Pflichtupdate
+   (`docs/APP-PFLICHTUPDATE.md`) holt dann alle Apps nach.
+
+- **Zwischen zwei Update-Tagen geht nichts nach `main`** — kein Web-Fix,
+  kein „schnell noch".
+- **Apple prüft gegen die Produktion, die noch den alten Stand hat.** Vor
+  dem Einreichen deshalb den Build einmal gegen den aktuellen Prod-Server
+  ansehen: Was neuen Server braucht, muss dort ausgeblendet bleiben, statt
+  in der Prüfung als Fehler aufzufallen.
+- **Variablen in Railway sind kein Code** und dürfen zwischendurch geändert
+  werden (z. B. `UMFANG_KALENDER` für neue Türchen) — sie gelten für App und
+  Webseite gleich. Was ein Spiel neu braucht, muss aber schon im
+  App-Build stecken.
+- Notfall in der Produktion (Daten, Sicherheit): nur mit Robins
+  ausdrücklichem Ja, und der Server muss mit der installierten App
+  verträglich bleiben.
+
+Der ganze Ablauf mit Reihenfolge steht in `docs/APP-RELEASE.md` unter
+„Release-Takt".
 
 ---
 

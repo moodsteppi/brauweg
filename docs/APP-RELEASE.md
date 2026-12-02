@@ -12,6 +12,30 @@ Token-Anmeldung beschreibt `docs/APPSTORE.md`.
 
 ---
 
+## 0. Release-Takt: `main` geht nur mit der App
+
+Robin, 02.12.2026: **`main` und die App im Store bleiben gleich.** Die App
+bündelt den Web-Client aus einem Commit; ein Release nach `main` zwischen zwei
+App-Versionen ließe Webseite und App auseinanderlaufen. Kurzfassung in
+`CLAUDE.md`, Regel 8. Je Release eine Datei `docs/release/<datum>-<name>.md`
+nach diesem Muster:
+
+| Wann | Was | Wer |
+| --- | --- | --- |
+| laufend | Web und App zusammen auf `staging` bauen | alle |
+| Planung | Update-Tag festlegen (was muss bis wann da sein?), Stichtag 2–3 Tage davor, Umfang und nötige Railway-Variablen in die Release-Datei | Robin, Tom |
+| Stichtag | Testvariablen auf staging zurücknehmen (z. B. `UMFANG_KALENDER_HEUTE`); fester Zweig `git push origin <sha>:refs/heads/release/<datum>`; PR `release/<datum>` → `main` anlegen, **nicht mergen**, CI muss grün werden | Claude |
+| Stichtag | Build aus genau diesem Commit gegen die Produktion (`werkzeug/app/ios-testflight.sh`, `API_BASE` leer), kurz gegen den Prod-Server ansehen, einreichen mit **manueller Veröffentlichung** | Tom |
+| Ablehnung | Korrektur auf den Release-Zweig, neuer Build, neu einreichen | Claude, Tom |
+| Update-Tag | Railway-Variablen setzen → Release-PR mergen → Deploy abwarten → App veröffentlichen → Rückfluss-PR als Merge-Commit freigeben | Claude, Tom |
+
+Zwischen zwei Update-Tagen geht kein Code nach `main`. Railway-Variablen
+(etwa neue Türchen in `UMFANG_KALENDER`) dürfen sich ändern, sie gelten für
+App und Webseite gleich — ein Spiel hinter einem neuen Türchen muss aber
+schon im Build der App stecken.
+
+---
+
 ## 1. Wie die Apps gebaut sind
 
 | | iOS | Android |
