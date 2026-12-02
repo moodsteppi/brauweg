@@ -212,6 +212,14 @@ function Szene(p: BuehneProps): React.JSX.Element {
   const ruheX = useRef(0);
   // Eröffnungsfahrt: beginnt, sobald Halle und Physik bereit sind; ein Wurf beendet sie.
   const intro = useRef<number | null>(null);
+  // Eine Stelle für Fahrt und Kegel-Einfall, egal ob zuerst ein Bild oder ein Wurf kommt (codex-Befund).
+  const introStarten = (t: number) => {
+    if (intro.current !== null) return;
+    intro.current = t;
+    einblenden.current = { maske: props.current.stehend, t0: t + 0.5 };
+  };
+  // Kamerazustand je Bühne, nicht im Modul (zwei Bühnen störten sich sonst).
+  const kam = useRef<KameraZustand>({ blick: new Vector3(0, 0.2, -12), init: false });
 
   useEffect(() => {
     const w = p.wurf;
@@ -223,8 +231,8 @@ function Szene(p: BuehneProps): React.JSX.Element {
     let neuerWurf: Wurf;
     try { neuerWurf = new Wurf(w.eingabe, w.vorher); } catch { props.current.onPanne?.('Physikfehler'); return; }
     // Während der Eröffnungsfahrt wartet der Wurf (auch der eines Bots), bis sie vorbei ist.
-    if (intro.current === null) intro.current = uhr.current;
-    const los = Math.max(uhr.current, intro.current >= 0 ? intro.current + INTRO : 0);
+    introStarten(uhr.current);
+    const los = Math.max(uhr.current, (intro.current ?? uhr.current) + INTRO);
     lauf.current = {
       wurf: neuerWurf, roh: w, plan: { start: ANLAUF, ankunft: ank }, t0: los, ende: null,
       gefallen: null, rinne: -1, getroffen: Array(10).fill(false), angesagt: false, gemeldet: false, letztePhase: null, schluss: null,
@@ -248,29 +256,32 @@ function Szene(p: BuehneProps): React.JSX.Element {
     const t = uhr.current;
     const { kegel, kegelSchatten, kugel, kugelSchatten, halle } = welt;
     // Eröffnungsfahrt starten, sobald die Physik da ist; die Kegel fallen dabei von oben ein.
-    if (intro.current === null && physikBereit) { intro.current = t; einblenden.current = { maske: pr.stehend, t0: t + 0.5 }; }
+    if (physikBereit) introStarten(t);
     const introS = intro.current === null ? 0 : (t - intro.current) / INTRO;
-    const L = lauf.current;
+    // Ein Wurf, der noch auf das Ende der Eröffnung wartet, rechnet schon voraus,
+    // zählt für Bild, Kegel und Kamera aber erst ab seiner Startzeit.
+    const L0 = lauf.current;
+    const L = L0 && t >= L0.t0 ? L0 : null;
     const fern = pr.ansicht === 'fernseher';
 
     // --- Physik voraus rechnen (Zeitbudget je Bild, damit das Handy nicht stockt)
-    if (L?.wurf && !L.wurf.fertig) {
+    if (L0?.wurf && !L0.wurf.fertig) {
       const start = performance.now();
       try {
-        while (!L.wurf.fertig && performance.now() - start < 5) L.wurf.rechne(12);
+        while (!L0.wurf.fertig && performance.now() - start < 5) L0.wurf.rechne(12);
       } catch {
         // Physik gescheitert: melden, die Ansicht beendet den Wurf ohne Bild.
-        L.wurf.verwerfen(); lauf.current = null; pr.onPanne?.('Physikfehler'); return;
+        L0.wurf.verwerfen(); lauf.current = null; pr.onPanne?.('Physikfehler'); return;
       }
-      if (L.wurf.fertig) {
-        const a = L.wurf.aufnahme();
-        L.ende = (a.anzahl - 1) * BILD_DAUER;
-        L.plan = { ...L.plan, ankunft: a.ankunft * BILD_DAUER };
-        L.gefallen = a.gefallen; L.rinne = a.rinne;
-        L.schluss = a.bilder.slice((a.anzahl - 1) * BILD_LAENGE, a.anzahl * BILD_LAENGE);
-        const gef = (L.roh.erzwungen ?? a.gefallen) & L.roh.vorher;
-        const art = ansage(L.roh.vorher, gef, L.roh.ersterWurf, a.rinne >= 0).art;
-        L.ergebnis = art === 'strike' || art === 'spare' ? art : a.rinne >= 0 && gef === 0 ? 'rinne' : 'sonst';
+      if (L0.wurf.fertig) {
+        const a = L0.wurf.aufnahme();
+        L0.ende = (a.anzahl - 1) * BILD_DAUER;
+        L0.plan = { ...L0.plan, ankunft: a.ankunft * BILD_DAUER };
+        L0.gefallen = a.gefallen; L0.rinne = a.rinne;
+        L0.schluss = a.bilder.slice((a.anzahl - 1) * BILD_LAENGE, a.anzahl * BILD_LAENGE);
+        const gef = (L0.roh.erzwungen ?? a.gefallen) & L0.roh.vorher;
+        const art = ansage(L0.roh.vorher, gef, L0.roh.ersterWurf, a.rinne >= 0).art;
+        L0.ergebnis = art === 'strike' || art === 'spare' ? art : a.rinne >= 0 && gef === 0 ? 'rinne' : 'sonst';
       }
     }
 
@@ -346,7 +357,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
     // --- Im Leerlauf zeigt die Bahn immer den bestätigten Stand. Neu aufgestellte Kegel
     // fallen von oben auf ihren Platz; weicht ein bestätigtes Ergebnis vom eigenen
     // Abspielen ab, gleicht das hier aus (auch wenn die Zahl der Prop gleich blieb).
-    if (!L && angezeigt.current !== pr.stehend) {
+    if (!L0 && angezeigt.current !== pr.stehend) {
       const neu = pr.stehend & ~angezeigt.current;
       if (neu) einblenden.current = { maske: neu, t0: t };
       angezeigt.current = pr.stehend;
@@ -447,7 +458,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
     // --- Kamera
     zielX.current = MathUtils.damp(zielX.current, ballX, 4, dt);
     const inRinne = !!L && L.rinne >= 0 && physikZeit(lt, L.plan) >= L.rinne * BILD_DAUER && (phase === 'rollen' || phase === 'einschlag');
-    kamera(camera as PerspectiveCamera, size.width / Math.max(1, size.height), L ? phase : 'fertig', ballX, ballZ, zielX.current, dt, fern, {
+    kamera(camera as PerspectiveCamera, kam.current, size.width / Math.max(1, size.height), L ? phase : 'fertig', ballX, ballZ, zielX.current, dt, fern, {
       intro: introS, ergebnis: L?.ergebnis ?? null, staunT, inRinne,
     });
   });
@@ -495,8 +506,9 @@ function easeOutBounce(x: number): number {
   return n * (x -= 2.625 / d) * x + 0.984375;
 }
 
-const kamZiel = new Vector3(), kamBlick = new Vector3(), kamBlickJetzt = new Vector3(0, 0.2, -12);
-let kamInit = false;
+// Nur Rechenhilfen; der Zustand der Kamera liegt je Bühne in `KameraZustand`.
+const kamZiel = new Vector3(), kamBlick = new Vector3();
+interface KameraZustand { blick: Vector3; init: boolean }
 const glatt = (x: number) => { const s = MathUtils.clamp(x, 0, 1); return s * s * (3 - 2 * s); };
 
 interface Regie {
@@ -514,7 +526,7 @@ function ruhePosition(zx: number, hoch: boolean): { x: number; y: number; z: num
   return { x: zx * 0.55, y: hoch ? 1.05 : 1.0, z: hoch ? 2.55 : 2.9, bx: zx * 0.2, bz: hoch ? -10 : -12 };
 }
 
-function kamera(cam: PerspectiveCamera, seiten: number, phase: Phase, bx: number, bz: number, zx: number, dt: number, fern: boolean, r: Regie): void {
+function kamera(cam: PerspectiveCamera, k: KameraZustand, seiten: number, phase: Phase, bx: number, bz: number, zx: number, dt: number, fern: boolean, r: Regie): void {
   const hoch = seiten < 1;
   const nah = phase === 'einschlag' || phase === 'nachlauf' || phase === 'staunen' || phase === 'abraeumen';
   const weit = fern ? 44 : hoch ? 62 : 46;
@@ -540,6 +552,11 @@ function kamera(cam: PerspectiveCamera, seiten: number, phase: Phase, bx: number
       fov = MathUtils.lerp(nahFov, weit, u);
     }
     sofort = true;
+  } else if (r.inRinne && (phase === 'rollen' || phase === 'einschlag')) {
+    // Rinne: seitlich und tief neben der Kugel her, damit man sieht, wie sie vorbeirollt (auch im Einschlag).
+    kamZiel.set(bx + (bx < 0 ? 0.9 : -0.9), 0.45, bz + 1.4);
+    kamBlick.set(bx, 0.05, bz - 4);
+    rate = 3.5;
   } else {
     switch (phase) {
       case 'anlauf':
@@ -549,13 +566,6 @@ function kamera(cam: PerspectiveCamera, seiten: number, phase: Phase, bx: number
         if (phase === 'anlauf') rate = 2.2;
         break;
       case 'rollen': {
-        if (r.inRinne) {
-          // Rinne: seitlich und tief neben der Kugel her, damit man sieht, wie sie vorbeirollt.
-          kamZiel.set(bx + (bx < 0 ? 0.9 : -0.9), 0.45, bz + 1.4);
-          kamBlick.set(bx, 0.05, bz - 4);
-          rate = 3.5;
-          break;
-        }
         const z = Math.max(bz + 2.4, -9.5);
         kamZiel.set(bx * 0.7, bz < -9 ? 0.95 : 1.1, z);
         kamBlick.set(bx * 0.4, 0.12, Math.min(bz - 4, -18.5));
@@ -602,14 +612,14 @@ function kamera(cam: PerspectiveCamera, seiten: number, phase: Phase, bx: number
     }
   }
   if (Math.abs(cam.fov - fov) > 0.1) { cam.fov = sofort ? fov : MathUtils.damp(cam.fov, fov, nah ? 5 : 3, dt); cam.updateProjectionMatrix(); }
-  if (!kamInit || sofort) { cam.position.copy(kamZiel); kamBlickJetzt.copy(kamBlick); kamInit = true; cam.lookAt(kamBlickJetzt); return; }
+  if (!k.init || sofort) { cam.position.copy(kamZiel); k.blick.copy(kamBlick); k.init = true; cam.lookAt(k.blick); return; }
   cam.position.x = MathUtils.damp(cam.position.x, kamZiel.x, rate, dt);
   cam.position.y = MathUtils.damp(cam.position.y, kamZiel.y, rate, dt);
   cam.position.z = MathUtils.damp(cam.position.z, kamZiel.z, rate, dt);
-  kamBlickJetzt.x = MathUtils.damp(kamBlickJetzt.x, kamBlick.x, rate * 1.3, dt);
-  kamBlickJetzt.y = MathUtils.damp(kamBlickJetzt.y, kamBlick.y, rate * 1.3, dt);
-  kamBlickJetzt.z = MathUtils.damp(kamBlickJetzt.z, kamBlick.z, rate * 1.3, dt);
-  cam.lookAt(kamBlickJetzt);
+  k.blick.x = MathUtils.damp(k.blick.x, kamBlick.x, rate * 1.3, dt);
+  k.blick.y = MathUtils.damp(k.blick.y, kamBlick.y, rate * 1.3, dt);
+  k.blick.z = MathUtils.damp(k.blick.z, kamBlick.z, rate * 1.3, dt);
+  cam.lookAt(k.blick);
 }
 
 // ---------------------------------------------------------------------------

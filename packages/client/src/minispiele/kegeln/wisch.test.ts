@@ -61,6 +61,23 @@ describe('Wischgeste', () => {
     expect(wischAuswerten(wisch(B / 2, 100, -200, 150), B, H)).toEqual({ ok: false, grund: 'runter' });
   });
 
+  it('gibt ohne Zwischenpunkte keinen Drall, auch schräg (codex-Befund)', () => {
+    const r = wischAuswerten([{ x: B / 2, y: 350, t: 0 }, { x: B / 2 + 90, y: 90, t: 120 }], B, H);
+    expect(r.ok && r.eingabe.drall).toBe(0);
+  });
+
+  it('wirft nicht, wenn der Finger oben stillhält und erst dann loslässt', () => {
+    const p = wisch(B / 2, 350, 260, 150);
+    const z = p[p.length - 1]!;
+    p.push({ x: z.x, y: z.y, t: z.t + 400 });
+    expect(wischAuswerten(p, B, H)).toEqual({ ok: false, grund: 'langsam' });
+  });
+
+  it('wirft nicht bei unbrauchbaren Maßen', () => {
+    expect(wischAuswerten(wisch(B / 2, 350, 260, 150), 0, H).ok).toBe(false);
+    expect(startAus(10, 0)).toBe(0);
+  });
+
   it('liefert nur ganze Zahlen in den Grenzen (der Server prüft genau das)', () => {
     for (let k = 0; k < 200; k++) {
       const r = wischAuswerten(wisch(Math.random() * B, 390, 50 + Math.random() * 340, 40 + Math.random() * 400, (s) => (Math.random() - 0.5) * 300 * s * s), B, H);

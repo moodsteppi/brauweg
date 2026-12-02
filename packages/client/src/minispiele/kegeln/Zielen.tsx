@@ -51,7 +51,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
   const [coach, setCoach] = useState(() => !coachGesehen());
   const [spur, setSpur] = useState<string | null>(null);
   const [hinweis, setHinweis] = useState<string | null>(null);
-  const finger = useRef<{ id: number; punkte: Punkt[]; links: number; oben: number } | null>(null);
+  const finger = useRef<{ id: number; punkte: Punkt[]; links: number; oben: number; breite: number; hoehe: number } | null>(null);
   const vorgabeRef = useRef(vorgabe); vorgabeRef.current = vorgabe;
   const melde = useRef(onAendern); melde.current = onAendern;
 
@@ -66,10 +66,11 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
 
   const runter = (ev: React.PointerEvent<HTMLDivElement>) => {
     if (!aktiv || finger.current) return;
-    (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId);
+    ev.currentTarget.setPointerCapture?.(ev.pointerId);
+    // Maße beim Aufsetzen festhalten: Ändert sich das Layout während des Wischs, rechnet der Wurf trotzdem im selben Rahmen.
     const m = masse();
     const p = { x: ev.clientX - m.links, y: ev.clientY - m.oben, t: ev.timeStamp };
-    finger.current = { id: ev.pointerId, punkte: [p], links: m.links, oben: m.oben };
+    finger.current = { id: ev.pointerId, punkte: [p], links: m.links, oben: m.oben, breite: m.breite, hoehe: m.hoehe };
     setHinweis(null);
     // Die Kugel rutscht dorthin, wo der Finger aufsetzt.
     melde.current({ ...vorgabeRef.current, x: startAus(p.x, m.breite) });
@@ -80,7 +81,8 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
     // Zwischenpunkte, die der Browser zusammengefasst hat, mitnehmen: Das Tempo am Ende wird genauer.
     const alle = typeof ev.nativeEvent.getCoalescedEvents === 'function' ? ev.nativeEvent.getCoalescedEvents() : [];
     for (const e of alle.length ? alle : [ev.nativeEvent]) f.punkte.push({ x: e.clientX - f.links, y: e.clientY - f.oben, t: e.timeStamp });
-    if (f.punkte.length > 240) f.punkte.splice(0, f.punkte.length - 240);
+    // Begrenzen, aber den Aufsetzpunkt behalten: Er ist Startpunkt und Anfang der Richtung (codex-Befund).
+    if (f.punkte.length > 1500) f.punkte.splice(1, f.punkte.length - 1500);
     setSpur(spurAus(f.punkte));
   };
   const hoch = (ev: React.PointerEvent<HTMLDivElement>) => {
@@ -90,8 +92,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
     finger.current = null;
     setSpur(null);
     if (!aktiv) return;
-    const m = masse();
-    const r = wischAuswerten(f.punkte, m.breite, m.hoehe);
+    const r = wischAuswerten(f.punkte, f.breite, f.hoehe);
     if (!r.ok) { setHinweis(HINWEIS[r.grund]); return; }
     brumm(25);
     if (coach) { coachMerken(); setCoach(false); }
