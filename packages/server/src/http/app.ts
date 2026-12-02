@@ -108,7 +108,7 @@ import {
 } from '../games/registry.js';
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
-import { kalenderErlaubt, kalenderFrei, kalenderSicht } from '../kalender.js';
+import { kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
 import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
@@ -868,7 +868,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.addHook('preHandler', async (request) => {
     // Der Dezember-Kalender sperrt in der App, was hinter keinem offenen
     // Tuerchen steht (src/kalender.ts) — auch wenn der Umfang sonst alles anbietet.
-    const kalenderHier = umfang.kalender && plattformVon(request) !== 'web' ? umfang.kalender : undefined;
+    const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
     if (umfang.alles && !kalenderHier) return;
     const muster = request.routeOptions.url;
     if (!muster) return;
@@ -1378,7 +1378,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * und Angebote aus, die es noch nicht gibt (src/kalender.ts).
        */
       kalenderFrei: (() => {
-        const frei = kalenderFrei(umfang.kalender, plattformVon(request) !== 'web');
+        const frei = kalenderFrei(umfang.kalender, kalenderGilt(umfang.kalender, plattformVon(request)));
         return frei ? [...frei].sort() : null;
       })(),
       themes,
@@ -1636,7 +1636,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/tagesmarkt', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
     const markt = await tagesmarktFuer(deps.db, await requireAccount(request));
     // Angebote eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
-    const kalenderHier = plattformVon(request) !== 'web' ? umfang.kalender : undefined;
+    const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
     if (!kalenderHier) return reply.send(markt);
     return reply.send({
       ...markt,
@@ -1659,7 +1659,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const accountId = await requireAccount(request);
     const laden = await shopFuer(deps.db, accountId);
     // Inhaltspakete eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
-    const kalenderHier = plattformVon(request) !== 'web' ? umfang.kalender : undefined;
+    const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
     if (!kalenderHier) return reply.send(laden);
     return reply.send({
       ...laden,
@@ -2108,7 +2108,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const kalenderMitBelohnung = async (request: FastifyRequest) => {
     const sicht = kalenderSicht(
       umfang.kalender,
-      plattformVon(request) !== 'web',
+      kalenderGilt(umfang.kalender, plattformVon(request)),
       (spiel) => isPlayable(spiel as GameId) || (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
     );
     if (!sicht.aktiv || !umfang.kalender) return sicht;
@@ -2126,8 +2126,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post('/api/kalender/belohnung/:spiel', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
     const { spiel } = z.object({ spiel: z.string().min(1).max(40) }).parse(request.params);
-    if (!umfang.kalender || plattformVon(request) === 'web') throw notFound('keineBelohnung');
-    await belohnungAbholen(deps.db, umfang.kalender, accountId, spiel);
+    const kalender = umfang.kalender;
+    if (!kalender || !kalenderGilt(kalender, plattformVon(request))) throw notFound('keineBelohnung');
+    await belohnungAbholen(deps.db, kalender, accountId, spiel);
     return reply.send(await kalenderMitBelohnung(request));
   });
 

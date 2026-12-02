@@ -222,8 +222,14 @@ für iOS. Die weiteren kommen mit dem nächsten Update.)
   zu ist, die Tür allein auf dem Schirm („Jetzt spielen“ / „Weiter zum
   Hauptmenü“). Bilder und Film hat Robin geliefert:
   `docs/ASSETS-ADVENTSKALENDER.md`.
-- **Webseite:** unverändert. Der Kalender gilt nur für Anfragen aus der App
-  (iOS und Android), und `/api/kalender` meldet ihn nur dort als `aktiv`.
+- **Webseite:** Ohne weitere Variable gilt der Kalender nur für Anfragen aus
+  der App (iOS und Android), und `/api/kalender` meldet ihn nur dort als
+  `aktiv`. **Mit `UMFANG_KALENDER_WEB=an` gilt er auch auf der Webseite**,
+  genauso streng (Robin, 02.12.2026: „Main soll so sein wie die App“). Das
+  heißt Kalender oben, die Tür am ersten Besuch des Tages und nur die Spiele
+  hinter offenen Türchen. **Auf der Produktion gesetzt, auf staging
+  nicht**, dort laufen für die Entwicklung weiter alle Spiele. Die
+  Startzeile sagt dann `Kalender (… Tuerchen, App und Web, heute Tag …)`.
 - **Unbekannte Kennungen** bleiben drin: Ein Spiel, das im Dezember erst
   ausgeliefert wird, kann schon ein Türchen haben; bis dahin zeigt der
   Kalender eine Überraschung.

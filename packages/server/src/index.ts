@@ -145,9 +145,11 @@ async function main(): Promise<void> {
     process.env.UMFANG_KALENDER,
     process.env.UMFANG_KALENDER_HEUTE,
   );
+  // UMFANG_KALENDER_WEB=an: der Kalender gilt auch auf der Webseite (Produktion, Robin 02.12.2026).
+  const kalenderWeb = kalender && (process.env.UMFANG_KALENDER_WEB ?? '').trim().toLowerCase() === 'an' ? { ...kalender, auchWeb: true } : kalender;
   // eslint-disable-next-line no-console
-  (kalenderFehler.length > 0 ? console.warn : console.info)(kalenderZeile(kalender, kalenderFehler));
-  const umfang = kalender ? { ...umfangOhneKalender, kalender } : umfangOhneKalender;
+  (kalenderFehler.length > 0 ? console.warn : console.info)(kalenderZeile(kalenderWeb, kalenderFehler));
+  const umfang = kalenderWeb ? { ...umfangOhneKalender, kalender: kalenderWeb } : umfangOhneKalender;
   // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
   if (kalender) runtime.beiSieg = siegMerker(db, kalender);
   const vermittlung = new Vermittlung(db, runtime, {
