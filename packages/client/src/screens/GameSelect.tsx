@@ -104,6 +104,8 @@ import { NeuerRahmen } from './HubRahmen';
 import { SpieleNeu } from './SpieleNeu';
 import { TrophaeenwegNeu } from './TrophaeenwegNeu';
 import { HeuteNeu } from './HeuteNeu';
+// Aufgabenseite der neuen Startseite (02.12.2026): hinter demselben Schalter wie Startseite und Profil.
+import { AufgabenSeite } from '../aufgaben/AufgabenSeite';
 import { SammlungNeu } from './SammlungNeu';
 import type { SammelBereich } from './SammlungVorschau';
 import { TagesShop } from './TagesShop';
@@ -437,18 +439,29 @@ export function GameSelect({
         <TrophaeenwegNeu getragen={me.avatar} trophies={trophies} onClose={() => setWegOffen(false)} onGuthaben={onAvatarChange} />
       )}
         {stufenOffen && <Stufenleiter neu onClose={() => setStufenOffen(false)} />}
-        {aufgabenOffen && (
-          <HeuteNeu
-            bereich={heuteBereich}
-            onClose={() => setAufgabenOffen(false)}
-            onGuthaben={onAvatarChange}
-            onRangliste={() => {
-              // Ein Blatt zugleich: Heute schließt, die Rangliste öffnet.
-              setAufgabenOffen(false);
-              setRanglisteOffen(true);
-            }}
-          />
-        )}
+        {aufgabenOffen &&
+          (neueStartseite ? (
+            <AufgabenSeite
+              bereich={heuteBereich}
+              onClose={() => setAufgabenOffen(false)}
+              onGuthaben={onAvatarChange}
+              onRangliste={() => {
+                setAufgabenOffen(false);
+                setRanglisteOffen(true);
+              }}
+            />
+          ) : (
+            <HeuteNeu
+              bereich={heuteBereich}
+              onClose={() => setAufgabenOffen(false)}
+              onGuthaben={onAvatarChange}
+              onRangliste={() => {
+                // Ein Blatt zugleich: Heute schließt, die Rangliste öffnet.
+                setAufgabenOffen(false);
+                setRanglisteOffen(true);
+              }}
+            />
+          ))}
         {schrankOffen && (
           <Kleiderschrank
             neu

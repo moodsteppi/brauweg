@@ -74,6 +74,17 @@ export default {
   'heute.truhen.hinweis': 'Die Tagestruhe steht jeden Tag einmal bereit. Die anderen kommen mit den Stufen, erreicht ist erreicht.',
   'heute.rangliste.titel': 'Rangliste',
   'heute.rangliste.text': 'Gesamt und je Spiel',
+  'aufgabenseite.aria': 'Aufgaben und Truhen',
+  'aufgabenseite.titel': 'Aufgaben',
+  'aufgabenseite.zurueck': 'Zurück',
+  'aufgabenseite.reiter.aufgaben': 'Aufgaben',
+  'aufgabenseite.reiter.truhen': 'Truhen',
+  'aufgabenseite.stand': '{fertig} von {anzahl} geschafft',
+  'aufgabenseite.standText': 'Heute zusammen {summe} Münzen. Neu um Mitternacht.',
+  'aufgabenseite.stufentruhen': 'Stufentruhen',
+  'aufgabenseite.spanne': '{von} bis {bis} Münzen',
+  'aufgabenseite.morgenWieder': 'Morgen steht die nächste bereit.',
+  'aufgabenseite.drin': '{coins} Münzen drin',
 
   // TrophaeenwegNeu
   'trophaeenweg.fehler.laden': 'Der Trophäenweg ließ sich nicht laden.',

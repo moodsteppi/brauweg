@@ -69,6 +69,17 @@ export default {
   'heute.truhen.hinweis': 'The daily chest is ready once a day. The others come with levels, and they’re yours to keep.',
   'heute.rangliste.titel': 'Leaderboard',
   'heute.rangliste.text': 'Overall and per game',
+  'aufgabenseite.aria': 'Quests and chests',
+  'aufgabenseite.titel': 'Quests',
+  'aufgabenseite.zurueck': 'Back',
+  'aufgabenseite.reiter.aufgaben': 'Quests',
+  'aufgabenseite.reiter.truhen': 'Chests',
+  'aufgabenseite.stand': '{fertig} of {anzahl} done',
+  'aufgabenseite.standText': '{summe} coins in total today. New at midnight.',
+  'aufgabenseite.stufentruhen': 'Level chests',
+  'aufgabenseite.spanne': '{von} to {bis} coins',
+  'aufgabenseite.morgenWieder': 'The next one is ready tomorrow.',
+  'aufgabenseite.drin': '{coins} coins inside',
 
   // TrophaeenwegNeu
   'trophaeenweg.fehler.laden': 'Couldn’t load the Trophy Road.',
