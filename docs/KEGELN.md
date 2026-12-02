@@ -1,6 +1,6 @@
 # Pinguin-Kegeln
 
-Stand: 30.11.2026. Bowling in 3D, bei dem die Kegel Pinguine sind. Drei
+Stand: 02.12.2026 (fertig für das Update am 07.12.). Bowling in 3D, bei dem die Kegel Pinguine sind. Drei
 Spielweisen mit denselben Regeln und derselben Physik:
 
 1. **An einem Gerät**: allein, gegen Bots oder mit Freunden, die sich das Handy
@@ -10,12 +10,14 @@ Spielweisen mit denselben Regeln und derselben Physik:
 3. **BroRemote**: Der Fernseher zeigt die Halle, alle werfen mit dem Handy
    (`broremote/kegeln/`).
 
-Freigegeben nur auf staging. Die Produktion hat `UMFANG` gesetzt, und dort
-steht `kegeln` nicht. Damit fehlt es in `/api/games`, in der Gruppenwahl
+Freigabe: In `FREIGABE` (`packages/server/src/games/registry.ts`) steht
+Kegeln seit dem 02.12.2026 für Web **und** App auf „spielbar“. Die Produktion
+hat `UMFANG` gesetzt; dort kommt `,kegeln` erst am Update-Tag (07.12.2026)
+dazu, zusammen mit der App 1.3 (`docs/release/2026-12-07-update.md`). Bis
+dahin fehlt es in der Produktion in `/api/games`, in der Gruppenwahl
 (`imUmfang('kegeln')` in `StartGruppe.tsx`) und in der BroRemote-Auswahl
-(`useKegelnFrei` in `broremote/spiele.ts`). Für die Freigabe genügt es, `kegeln`
-in `UMFANG` aufzunehmen. In der App steht es in `FREIGABE` auf „Bald“, weil
-WebGL und WebAssembly am echten iPhone noch nicht abgenommen sind.
+(`useKegelnFrei` in `broremote/spiele.ts`). Der Deep-Link `?spiel=kegeln`
+steht in `Huelle.swift` und braucht den nativen Build 1.3.
 
 ## Aufbau
 
@@ -151,12 +153,68 @@ und ein Fehler gezeigt. Die Länge (5/10) wählt der Gastgeber in den Rundeneins
 Sie bleibt auf dem Gastgeber und steht nicht im Raumkern. „Solo Play“ öffnet
 das Spiel an einem Gerät.
 
+## Fertiges Spiel (02.12.2026)
+
+Vom One-Shot zum Spiel fürs Update, ohne die Halle umzubauen:
+
+- **Menü** (`screens/Kegeln.tsx`): Länge oben (Standard: kurz, 5 Durchgänge),
+  darunter Quick-Play, „Allein“, „An einem Gerät“, Freundestisch, Tischcode
+  und BroRemote. Die eigene Bestleistung steht als Abzeichen im Kopf. Eine
+  aufklappbare Anleitung (`Anleitung`) erklärt Geste, Drall und Wertung.
+- **Allein** ist ein Server-Tisch mit einem Sitz (`visibility: 'on_request'`).
+  Damit zählt die Bestleistung **am Konto**: Das Modul meldet in `standings`
+  je Sitz `bestleistungen: [{ inhaltId: 'kurz' | 'klassisch', wert, richtung: 'hoch' }]`,
+  die Plattform verbucht sie in der vorhandenen Tabelle `bestleistung` (keine
+  Migration). Wer gegangen ist, meldet nichts. Am Ende vergleicht der Client
+  mit dem Stand vor der Runde und zeigt „Neue Bestleistung!“. „An einem Gerät“
+  (Bots, Weiterreichen) bleibt beim Gerätewert im `localStorage`
+  (`brauweg.kegeln.best`), weil dort mehrere Menschen an einem Konto werfen.
+- **Anleitung beim ersten Wurf** (`Zielen.tsx`): Eine Hand zeigt die Schleuder,
+  drei Zeilen erklären Ziehen, Zielen, Loslassen. Verschwindet nach dem ersten
+  echten Wurf, Merker `brauweg.kegeln.coach.v1` je Gerät.
+- **Endbildschirm** (`Endstand.tsx`), gleich für Lokal, Online und Fernseher:
+  Siegertreppchen (Zweiter, Erster, Dritter), übrige Plätze als Liste, Zettel,
+  Konfetti bei klarem Sieger bzw. neuer Bestleistung. Online allein gibt es
+  „Nochmal“ (öffnet sofort den nächsten Ein-Personen-Tisch).
+- **Ton** (`ton.ts`): leises Hallengemurmel mit gelegentlichem Abräumen auf
+  einer Nachbarbahn, eine kurze Fanfare bei Strike (vier Töne) und Spare (zwei).
+  Alles folgt dem Sound-Regler.
+- **Kachel**: `public/kegeln/kachel.webp` (codex, Golf-Pinguin mit Kugel vor
+  den Pinguin-Kegeln) für die Startseite (`bannerFuer` in `StartNeu.tsx`) und
+  die BroRemote-Auswahl.
+- **Bock** bleibt aus (`BOCK_FORMAT`). Geschätzt dauern fünf Durchgänge zu
+  viert ~6 min (je Wurf mit Abspielen 8–10 s), das würde passen. Aber es gab
+  noch keinen Abend mit echten Spielern, und die Bot-Vertretung am Online-Tisch
+  (Zugzeit) ist im Bock nicht erprobt. Einschalten nach dem ersten Abend.
+
+### Leistung am Handy (gemessen 02.12.2026)
+
+Playwright mit Handy-Emulation (390×844, Pixeldichte 3, Touch, iPhone-UA),
+Bot-Partie `/probe/kegeln?fall=bots` am **Dev-Server** (React im Dev-Modus,
+also eher zu pessimistisch für die CPU), 20 s je Stufe, CPU-Drosselung per
+CDP `Emulation.setCPUThrottlingRate`. Die Leinwand ist 585×1266 (Dichte auf
+1,5 gedeckelt).
+
+| CPU-Drosselung | Bilder/s | Median | p95 | p99 | Bilder > 33 ms |
+| --- | --- | --- | --- | --- | --- |
+| 1× | 138 | 6,9 ms | 7,0 ms | 7,1 ms | 0,2 % |
+| 4× | 119 | 7,0 ms | 13,9 ms | 34,7 ms | 1,0 % |
+| 6× | 68 | 13,8 ms | 34,8 ms | 76,5 ms | 6,2 % |
+
+Bei 4× läuft es flüssig, bei 6× (grob ein älteres Mittelklasse-Android) gibt es
+einzelne Ruckler, vermutlich beim Vorausrechnen des Wurfs. **Ehrlich dazu:**
+Die GPU war dabei ungedrosselt (RTX 3070 über ANGLE/D3D11), ein echtes iPhone
+gab es nicht. Wärme, Akku und Safari-WebGL sind damit nicht abgenommen. Das
+Messskript liegt nicht im Repo; es ist eine Schleife über `requestAnimationFrame`
+nach `Emulation.setCPUThrottlingRate`.
+
 ## Grafik
 
 | Datei | Herkunft | Größe |
 | --- | --- | --- |
 | `public/kegeln/kegel.webp` | Rundum-Textur, gerechnet aus dem codex-Konzept `art/kegeln/modelle/konzept/kegel-pinguin.png` (`art/kegeln/kegel_textur.py`) | 15 kB |
 | `public/kegeln/wand.webp` | codex, Blende über dem Kegelbett (`art/kegeln/bilder/wand.prompt.txt`) | 84 kB |
+| `public/kegeln/kachel.webp` | codex, Kachel der neuen Startseite und von BroRemote (`bilder/kachel.prompt.txt`, Stil wie `brobluff/icon.webp`) | 61 kB |
 | `public/hub/banner-kegeln.webp` | codex, Kachel und Titel (`bilder/titel.prompt.txt`) | 104 kB |
 | `public/kegeln/zuschauer-klein.glb` | Golf-Zuschauer (TripoSG), verkleinert | 157 kB |
 
@@ -187,11 +245,12 @@ Einladungslink im zweiten Tab öffnen.
 ## Offen
 
 - Abnahme am echten iPhone: fps, Wärme, Ton (WebAudio braucht eine erste Geste).
-- App: in `FREIGABE` auf „Bald“, Deep-Link `?spiel=kegeln` ist in `Huelle.swift`
-  ergänzt und braucht einen neuen nativen Build.
+  Die Messung oben ersetzt sie nicht.
+- Am Update-Tag `,kegeln` an `UMFANG` der Produktion hängen (steht in
+  `docs/release/2026-12-07-update.md`).
 - Bock: `BOCK_FORMAT` hat `aus`, bis ein Abend mit echten Spielern gezeigt hat,
-  wie lange fünf Durchgänge dauern.
-- Bestleistung allein liegt nur im `localStorage` (`brauweg.kegeln.best`), nicht am Konto.
+  wie lange fünf Durchgänge dauern (Schätzung oben).
+- „An einem Gerät“ speichert die Bestleistung weiter nur im `localStorage`.
 - Kein Briefmodus (siehe oben). Die Plattform müsste lange Zugzeiten ohne Bot-Vertretung kennen.
 - Server: Die Physik läuft synchron im Hauptthread (~20–80 ms je Wurf ohne
   Aufzeichnung). Bei vielen gleichzeitigen Tischen messen und gegebenenfalls in
@@ -212,4 +271,7 @@ Einladungslink im zweiten Tab öffnen.
   jeden Wurf nach (anders als Golf, das nur die Schlagliste hält).
 - BroRemote trägt ein drittes Spiel `kegeln` (Raumkern: Layout, zwei Aktionen,
   privater Block `kegel`).
-- Freigabe: `FREIGABE` web spielbar / app bald, Produktion über `UMFANG`.
+- Freigabe: `FREIGABE` web und app spielbar (seit 02.12.2026), Produktion über
+  `UMFANG` ab dem Update-Tag 07.12.2026.
+- Bestleistung allein am Konto: `standings[].bestleistungen` mit `kurz`/`klassisch`,
+  vorhandene Tabelle `bestleistung`, „Allein“ ist ein 1-Sitz-Tisch.

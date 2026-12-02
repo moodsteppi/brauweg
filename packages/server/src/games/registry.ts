@@ -252,11 +252,11 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   brobluff: { web: 'spielbar', app: 'spielbar' },
   dreckbro: { web: 'spielbar', app: 'spielbar' },
   wuerfelglanz: { web: 'aus', app: 'spielbar' },
-  /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Auf der Webseite
-     spielbar, fuer die Produktion bleibt UMFANG die Obergrenze (dort steht es
-     noch nicht). In der App erst „Bald“: Die Buehne ist WebGL plus
-     WebAssembly und am echten iPhone noch nicht abgenommen. */
-  kegeln: { web: 'spielbar', app: 'bald' },
+  /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
+     auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am
+     07.12., docs/release/2026-12-07-update.md). In der Produktion schaltet es
+     erst `kegeln` im UMFANG frei, das kommt am Update-Tag zusammen mit der App. */
+  kegeln: { web: 'spielbar', app: 'spielbar' },
   /* Vorschau-Spiel mit Moderationsbedarf (freier Text zwischen Sitzen, siehe
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },
