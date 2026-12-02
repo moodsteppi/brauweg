@@ -24,7 +24,7 @@ import { ballBahn, BAHN_LAENGE, DT, KEGEL, KUGEL_R, startwerte, type WurfEingabe
 import { BILD_LAENGE, physikLaden, Wurf } from '@brauweg/game-kegeln/physik';
 import { ABRAEUMEN, ANLAUF, ansage, BILD_DAUER, buehnenZeit, phaseZu, physikZeit, STAUNEN, zwischenbild, type Phase, type Zeitplan } from './abspiel';
 import { bandSetzen, baueHalle, baueKegel, BAHN_ABSTAND, KEHRER_Z, kugelNetz, kugelTextur, laden, schattenScheibe, schattenTextur, vorschauBand } from './szene';
-import { klack, publikum, quietsch, rollen, tonAus } from './ton';
+import { atmosphaere, fanfare, klack, publikum, quietsch, rollen, tonAus } from './ton';
 
 export interface BuehnenWurf {
   /** Wechselt mit jedem Wurf; daran startet die Bühne. */
@@ -77,7 +77,8 @@ export function Buehne(props: BuehneProps): React.JSX.Element {
   const [panne, setPanne] = useState<string | null>(null);
   const onPanne = useRef(props.onPanne); onPanne.current = props.onPanne;
   useEffect(() => { if (panne) onPanne.current?.(panne); }, [panne]);
-  useEffect(() => () => tonAus(), []);
+  // Hallen-Atmosphäre, solange die Bühne steht.
+  useEffect(() => { atmosphaere(true); return () => { atmosphaere(false); tonAus(); }; }, []);
   if (panne) return <div className="kg-panne" role="alert">Die 3D-Halle ließ sich auf diesem Gerät nicht öffnen ({panne}).</div>;
   return (
     <Canvas
@@ -310,7 +311,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
         const gef = (L.roh.erzwungen ?? L.gefallen) & L.roh.vorher;
         const a = ansage(L.roh.vorher, gef, L.roh.ersterWurf, L.rinne >= 0);
         pr.onAnsage?.(a);
-        if (a.art === 'strike' || a.art === 'spare') { jubel.current = { art: 'jubel', t0: t }; publikum('jubel'); }
+        if (a.art === 'strike' || a.art === 'spare') { jubel.current = { art: 'jubel', t0: t }; publikum('jubel'); fanfare(a.art); }
         else if (a.art === 'pech') { jubel.current = { art: 'raunen', t0: t }; publikum('raunen'); }
       }
       if (phase === 'fertig' && !L.gemeldet && L.gefallen !== null) {

@@ -19,7 +19,7 @@ import { erstellen, rangliste, sichtFuer, verlassen, werfen, type Partie } from 
 import { frischerSatz, type Durchgaenge } from '@brauweg/game-kegeln/wertung';
 import type { EingabeEmpfang } from '../building/BauArena';
 import type { BuehnenWurf } from '../../minispiele/kegeln/Buehne';
-import { Zettel } from '../../minispiele/kegeln/Zettel';
+import { Endstand } from '../../minispiele/kegeln/Endstand';
 import '../../minispiele/kegeln/kegeln.css';
 
 const Spielansicht = lazy(() => import('../../minispiele/kegeln/Spielansicht').then((m) => ({ default: m.Spielansicht })));
@@ -189,13 +189,13 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         onWurfAbbruch={(id) => { if (wurfRef.current?.id === id) { angehalten.current = true; setHalt(true); wurfRef.current = null; reserviert.current = null; setWurf(null); } }}
         onBack={p.zurLobby}
         schluss={partie.fertig && !wurf ? (
-          <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">
-            <small>SPIEL VORBEI</small>
-            <h2>{(() => { const s = rang.filter((r) => r.platz === 1 && !r.verlassen); return s.length === 1 ? `${namen[s[0]!.sitz]} gewinnt!` : s.length > 1 ? 'Unentschieden!' : 'Fertig!'; })()}</h2>
-            <ol>{rang.map((r) => <li key={r.sitz}><b>{r.platz}.</b><i style={{ background: farben[r.sitz] }} />{namen[r.sitz]}<strong>{r.punkte}</strong></li>)}</ol>
-            <div className="kg-zettel-scroll"><Zettel namen={namen} farben={farben} boegen={sicht.boegen} durchgaenge={partie.regeln.durchgaenge} amZug={null} kompakt /></div>
-            <button className="kg-gold" onClick={p.zurLobby}>Zurück in die Lobby</button>
-          </div>
+          <Endstand
+            titel={(() => { const s = rang.filter((r) => r.platz === 1 && !r.verlassen); return s.length === 1 ? `${namen[s[0]!.sitz]} gewinnt!` : s.length > 1 ? 'Unentschieden!' : 'Spiel vorbei'; })()}
+            feiern={rang.filter((r) => r.platz === 1 && !r.verlassen).length === 1}
+            plaetze={rang.map((r) => ({ sitz: r.sitz, name: namen[r.sitz]!, farbe: farben[r.sitz]!, punkte: r.punkte, platz: r.platz, verlassen: r.verlassen }))}
+            boegen={sicht.boegen} durchgaenge={partie.regeln.durchgaenge} namen={namen} farben={farben}
+            kinder={<button className="kg-gold" onClick={p.zurLobby}>Zurück in die Lobby</button>}
+          />
         ) : null}
       />
     </Suspense>

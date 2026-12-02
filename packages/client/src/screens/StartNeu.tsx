@@ -18,6 +18,8 @@ export function bannerFuer(gameId: string): string {
   // auf eine WebP, die es nicht gibt — sonst stuende ein leeres Feld da.
   if (gameId === 'brobluff') return '/brobluff/icon.webp';
   if (gameId === 'dreckbro') return '/broremote/ausbau/dreckbro.webp';
+  // Quadratische Kachel im neuen Look (codex, 02.12.2026); das 3:2-Banner bleibt Titelbild im Menü.
+  if (gameId === 'kegeln') return '/kegeln/kachel.webp';
   const name: Record<string, string> = {
     wizard: 'zauberer',
     easypoker: 'poker',

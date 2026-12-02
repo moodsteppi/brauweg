@@ -31,6 +31,15 @@ export interface ZielenProps {
 const klemme = (n: number, max: number, min = -max) => Math.max(min, Math.min(max, Math.round(n))) + 0;
 export const VORGABE: WurfEingabe = { x: 160, richtung: -10, kraft: 560, drall: -300 };
 
+/** Merker, ob die Wurfanleitung schon einmal gezeigt wurde (pro Gerät). */
+const COACH_MERKER = 'brauweg.kegeln.coach.v1';
+function coachGesehen(): boolean {
+  try { return localStorage.getItem(COACH_MERKER) === '1'; } catch { return true; }
+}
+function coachMerken(): void {
+  try { localStorage.setItem(COACH_MERKER, '1'); } catch { /* privates Fenster: dann eben jedes Mal */ }
+}
+
 function brumm(ms: number): void {
   try { navigator.vibrate?.(ms); } catch { /* manche Browser werfen ohne Nutzergeste */ }
 }
@@ -39,6 +48,8 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
   const [e, setE] = useState<WurfEingabe>(vorgabe);
   const [zug, setZug] = useState<{ x0: number; y0: number; dx: number; dy: number; r0: number } | null>(null);
   const flaeche = useRef<HTMLDivElement>(null);
+  // Anleitung beim allerersten Wurf: eine Hand zeigt die Schleuder, bis zum ersten echten Wurf.
+  const [coach, setCoach] = useState(() => !coachGesehen());
   const eRef = useRef(e); eRef.current = e;
   const melde = useRef(onAendern); melde.current = onAendern;
 
@@ -87,6 +98,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
       const wurf = { ...eRef.current, ...t };
       setE(wurf);
       brumm(25);
+      if (coach) { coachMerken(); setCoach(false); }
       onWerfen(wurf);
     }
   };
@@ -133,6 +145,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
         onLostPointerCapture={abbrechen}
         role="application"
         aria-label="Wurffläche: nach unten ziehen und loslassen"
+        aria-describedby={aktiv && coach ? 'kg-coach' : undefined}
       >
         {zug ? (
           <svg className="kg-zugpfeil" aria-hidden="true">
@@ -140,6 +153,15 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
               x2={zug.x0 + zug.dx - (flaeche.current?.getBoundingClientRect().left ?? 0)} y2={zug.y0 + zug.dy - (flaeche.current?.getBoundingClientRect().top ?? 0)} />
             <circle cx={zug.x0 - (flaeche.current?.getBoundingClientRect().left ?? 0)} cy={zug.y0 - (flaeche.current?.getBoundingClientRect().top ?? 0)} r="10" />
           </svg>
+        ) : aktiv && coach ? (
+          <div className="kg-coach" id="kg-coach" role="note">
+            <div className="kg-coach-hand" aria-hidden="true"><span>👆</span></div>
+            <ol>
+              <li><b>Ziehen</b> nach unten wie eine Schleuder: weiter = schneller</li>
+              <li><b>Seitlich</b> zielt: nach links ziehen rollt nach rechts</li>
+              <li><b>Loslassen</b> wirft. Drall und Start stellst du unten ein</li>
+            </ol>
+          </div>
         ) : aktiv ? <p className="kg-hinweis">Nach unten ziehen und loslassen</p> : null}
         <div className="kg-kraft" aria-label={`Kraft ${kraftProzent} %`}><i style={{ height: `${kraftProzent}%` }} /><b>{kraftProzent}</b></div>
       </div>

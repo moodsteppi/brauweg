@@ -22,7 +22,7 @@ import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
 import { FARBEN } from '../minispiele/kegeln/farben';
-import { Zettel } from '../minispiele/kegeln/Zettel';
+import { Endstand } from '../minispiele/kegeln/Endstand';
 import '../minispiele/kegeln/kegeln.css';
 
 const KegelnLokal = lazy(() => import('../minispiele/kegeln/Lokal').then((m) => ({ default: m.KegelnLokal })));
@@ -34,63 +34,115 @@ export function Kegeln({ startTisch = null, onBack, kontoId, name }: { startTisc
   const [tischId, setTischId] = useState(startTisch);
   const [lokal, setLokal] = useState(false);
   useEffect(() => { if (startTisch) setTischId(startTisch); }, [startTisch]);
-  if (tischId) return <NetzPartie tableId={tischId} kontoId={kontoId} onBack={() => setTischId(null)} />;
+  // Jeder Wechsel zählt hoch: Eine verspätete „Nochmal“-Antwort nach Zurück wird verworfen (codex-Befund).
+  const wechsel = useRef(0);
+  const nochmalLaeuft = useRef(false);
+  const geheZu = (id: string | null) => { wechsel.current++; setTischId(id); };
+  // „Nochmal“ nach einer Runde allein: Der Endstand bleibt stehen, bis der nächste Ein-Personen-Tisch da ist.
+  const nochmal = async (durchgaenge: 5 | 10): Promise<boolean> => {
+    if (nochmalLaeuft.current) return false;
+    nochmalLaeuft.current = true;
+    const vorher = wechsel.current;
+    try {
+      const t = await api.createTable({ gameId: 'kegeln', seats: 1, rounds: 1, config: { durchgaenge }, visibility: 'on_request' });
+      if (wechsel.current !== vorher) { void api.leaveTable(t.id).catch(() => {}); return false; }
+      geheZu(t.id);
+      return true;
+    } catch { return false; } finally { nochmalLaeuft.current = false; }
+  };
+  if (tischId) return <NetzPartie key={tischId} tableId={tischId} kontoId={kontoId} onBack={() => geheZu(null)} onNochmal={nochmal} />;
   if (lokal) return <Suspense fallback={<Laden />}><KegelnLokal name={name ?? 'Du'} onBack={() => setLokal(false)} /></Suspense>;
-  return <Menue onBack={onBack} onTisch={setTischId} onLokal={() => setLokal(true)} />;
+  return <Menue onBack={onBack} onTisch={geheZu} onLokal={() => setLokal(true)} />;
 }
 
 function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id: string) => void; onLokal: () => void }) {
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [sitze, setSitze] = useState(2);
-  const [lang, setLang] = useState<5 | 10>(10);
+  const [lang, setLang] = useState<5 | 10>(5);
   const [code, setCode] = useState('');
+  const [best, setBest] = useState<{ kurz?: number; klassisch?: number }>({});
   const sperre = useRef(false);
+  const lebt = useRef(true);
+  useEffect(() => { lebt.current = true; return () => { lebt.current = false; }; }, []);
   const suche = useSchnellsuche('kegeln', onTisch);
+  const gesperrt = busy || suche.startet;
+  // Bestleistung am Konto (Tabelle bestleistung, gemeldet vom Modul am Ende eines Tischs).
+  useEffect(() => {
+    void api.eigeneBestleistungen('kegeln').then((l) => setBest({
+      kurz: l.find((e) => e.inhaltId === 'kurz')?.wert, klassisch: l.find((e) => e.inhaltId === 'klassisch')?.wert,
+    })).catch(() => {});
+  }, []);
   const aktion = async (f: () => Promise<string>) => {
     if (sperre.current) return; sperre.current = true; setBusy(true); setFehler(null);
-    try { onTisch(await f()); } catch (e) { setFehler(e instanceof ApiError ? t(e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.'); }
-    finally { sperre.current = false; setBusy(false); }
+    try {
+      const id = await f();
+      // Inzwischen weg (an einem Gerät, Zurück): den Tisch nicht stehen lassen.
+      if (!lebt.current) { void api.leaveTable(id).catch(() => {}); return; }
+      onTisch(id);
+    } catch (e) { setFehler(e instanceof ApiError ? t(e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.'); }
+    finally { sperre.current = false; if (lebt.current) setBusy(false); }
   };
+  const tisch = (n: number) => void aktion(async () => (await api.createTable({ gameId: 'kegeln', seats: n, rounds: 1, config: { durchgaenge: lang }, visibility: n === 1 ? 'on_request' : 'public' })).id);
   if (suche.suchstand) return <SuchWarten gameId="kegeln" stand={suche.suchstand} unter="Pinguin-Kegeln" onAbbrechen={suche.brichAb} />;
+  const bestText = best.kurz === undefined && best.klassisch === undefined ? null
+    : [best.kurz !== undefined ? `Kurz ${best.kurz}` : null, best.klassisch !== undefined ? `Klassisch ${best.klassisch}` : null].filter(Boolean).join(' · ');
   return (
     <main className="kg kg-menue">
       <header className="kg-menue-kopf">
         <button className="kg-zurueck" onClick={onBack} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
         <div><small>STRIKE MIT PINGUINEN</small><h1>Pinguin-Kegeln</h1></div>
       </header>
-      <div className="kg-held"><img src="/hub/banner-kegeln.webp" alt="Ein Pinguin mit Schiebermütze wirft eine Kugel auf zehn nervöse Pinguin-Kegel" /><span>10 KEGEL · STRIKE · SPARE · 1–8 SPIELER</span></div>
+      <div className="kg-held">
+        <img src="/hub/banner-kegeln.webp" alt="Ein Pinguin mit Schiebermütze wirft eine Kugel auf zehn nervöse Pinguin-Kegel" />
+        <span>10 KEGEL · STRIKE · SPARE · 1–8 SPIELER</span>
+        {bestText && <strong className="kg-best" aria-label={`Deine Bestleistung: ${bestText}`}><i aria-hidden="true">🏆</i>{bestText}</strong>}
+      </div>
       {fehler && <p className="kg-fehler" role="alert">{fehler}</p>}
       {suche.fehler && <p className="kg-fehler" role="alert">{t(suche.fehler)}</p>}
-      <button className="kg-gold" data-einstieg="quickplay" disabled={busy || suche.startet} onClick={() => void suche.starte(undefined)}>{t('einstieg.quickplay')}</button>
-      <button className="kg-zweit" data-einstieg="lokal" onClick={onLokal}>An einem Gerät · allein oder weiterreichen</button>
+      <div className="kg-wahl kg-laenge" role="group" aria-label="Länge">
+        <button aria-pressed={lang === 5} onClick={() => setLang(5)}><b>Kurz</b><small>5 Durchgänge · ~4 min</small></button>
+        <button aria-pressed={lang === 10} onClick={() => setLang(10)}><b>Klassisch</b><small>10 Durchgänge · ~8 min</small></button>
+      </div>
+      <button className="kg-gold" data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(lang === 5 ? undefined : { durchgaenge: 10, variante: 'klassisch' })}>{t('einstieg.quickplay')}</button>
+      <div className="kg-zeile kg-zwei">
+        <button className="kg-zweit" data-einstieg="allein" disabled={gesperrt} onClick={() => tisch(1)}><b>Allein</b><small>um deine Bestleistung</small></button>
+        <button className="kg-zweit" data-einstieg="lokal" disabled={gesperrt} onClick={onLokal}><b>An einem Gerät</b><small>Bots · Handy weiterreichen</small></button>
+      </div>
       <section className="kg-karte">
         <h2>Mit Freunden online</h2>
-        <div className="kg-wahl" role="group" aria-label="Länge">
-          <button aria-pressed={lang === 5} onClick={() => setLang(5)}><b>Kurz</b><small>5 Durchgänge</small></button>
-          <button aria-pressed={lang === 10} onClick={() => setLang(10)}><b>Klassisch</b><small>10 Durchgänge</small></button>
-        </div>
         <div className="kg-wahl" role="group" aria-label="Spielerzahl" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
           {[2, 3, 4, 5, 6, 7, 8].map((n) => <button key={n} aria-pressed={sitze === n} onClick={() => setSitze(n)}><b>{n}</b></button>)}
         </div>
-        <button className="kg-gold" disabled={busy} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'kegeln', seats: sitze, rounds: 1, config: { durchgaenge: lang }, visibility: 'public' })).id)}>Tisch für {sitze} öffnen</button>
+        <button className="kg-gold" disabled={gesperrt} onClick={() => tisch(sitze)}>Tisch für {sitze} öffnen</button>
         <small>Ihr werft reihum. Freie Plätze kannst du am Tisch mit Bots füllen.</small>
         <form className="kg-code" onSubmit={(e) => { e.preventDefault(); void aktion(async () => { const c = code.trim().toUpperCase(); const v = await api.tischPerCode(c); if (v.gameId !== 'kegeln') throw new Error('Anderes Spiel'); const res = await api.beitretenPerCode(c); if (res.angefragt) throw new Error('Tisch wartet auf Zusage'); return res.tableId; }); }}>
           <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
-          <button className="kg-zweit" disabled={busy || code.trim().length < 4}>Beitreten</button>
+          <button className="kg-zweit" disabled={gesperrt || code.trim().length < 4}>Beitreten</button>
         </form>
       </section>
-      <a className="kg-karte" href="/broremote?spiel=kegeln" style={{ color: 'inherit', textDecoration: 'none' }}>
+      <a className="kg-karte kg-karte-bro" href="/broremote?spiel=kegeln" style={{ color: 'inherit', textDecoration: 'none' }}>
         <h2>BroRemote: Fernseher als Bahn</h2>
         <small>Die Halle läuft auf dem großen Bildschirm, alle werfen mit dem Handy.</small>
       </a>
-      <details className="kg-karte">
-        <summary><b>So spielst du</b></summary>
-        <p>Zieh auf der unteren Hälfte nach unten und lass los: Je weiter du ziehst, desto schneller die Kugel. Ziehst du nach links, rollt sie nach rechts. Die Punkte auf der Bahn zeigen, wohin sie läuft.</p>
-        <p>Mit dem Drall-Regler biegt die Kugel auf dem trockenen hinteren Teil der Bahn ab. Am meisten fällt, wenn du knapp neben den vordersten Kegel in die „Tasche“ triffst.</p>
-        <p>Gewertet wird wie beim Bowling: Strike (alle zehn mit dem ersten Wurf) zählt die nächsten zwei Würfe dazu, Spare (alle mit dem zweiten) den nächsten. Im letzten Durchgang gibt es dafür Zusatzwürfe.</p>
-      </details>
+      <Anleitung />
     </main>
+  );
+}
+
+/** Die Spielanleitung: kurz, mit kleinen Bildern statt Fließtext. */
+export function Anleitung({ offen = false }: { offen?: boolean }) {
+  return (
+    <details className="kg-karte kg-anleitung" open={offen}>
+      <summary><b>So spielst du</b></summary>
+      <ol>
+        <li><i aria-hidden="true">👇</i><span><b>Ziehen und loslassen.</b> Je weiter du nach unten ziehst, desto schneller die Kugel. Ziehst du nach links, rollt sie nach rechts. Die leuchtende Linie zeigt den Anfang der Bahn.</span></li>
+        <li><i aria-hidden="true">🌀</i><span><b>Drall.</b> Der Regler biegt die Kugel auf dem trockenen hinteren Teil der Bahn ab. Mit dem Startpunkt verschiebst du, wo du losläufst.</span></li>
+        <li><i aria-hidden="true">🎯</i><span><b>Die Tasche.</b> Am meisten fällt, wenn die Kugel knapp neben dem vordersten Kegel einschlägt, mit etwas Kurve hinein.</span></li>
+        <li><i aria-hidden="true">✖️</i><span><b>Strike</b> (alle zehn mit dem ersten Wurf) zählt die nächsten zwei Würfe dazu, <b>Spare</b> (alle mit dem zweiten) den nächsten. Im letzten Durchgang gibt es dafür Zusatzwürfe.</span></li>
+        <li><i aria-hidden="true">⏩</i><span>Während die Kugel rollt: <b>Tippen spult vor</b>. Online hast du 90 s je Wurf, danach wirft ein Bot einmal für dich.</span></li>
+      </ol>
+    </details>
   );
 }
 
@@ -98,7 +150,7 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
 // Online-Tisch
 // ---------------------------------------------------------------------------
 
-function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () => void; kontoId?: string }) {
+function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; onBack: () => void; kontoId?: string; onNochmal?: (durchgaenge: 5 | 10) => Promise<boolean> }) {
   // Das Protokoll kommt nur als Zuwachs (viewCursor) und wird je Nachricht
   // zusammengesetzt, nicht beim Zeichnen: Kommen zwei Nachrichten zwischen zwei
   // Renderläufen, sähe das Zeichnen nur die letzte, und ein Wurf fehlte.
@@ -149,6 +201,13 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const zaehler = useRef(0);
 
   useEffect(() => { void api.tischMitCode(tableId).then((x) => setCode(x.table.joinCode)).catch(() => {}); }, [tableId]);
+  // Bestleistung vor der Runde: Am Ende zeigt der Bildschirm, ob sie fiel (der Server verbucht sie selbst).
+  // Als Zustand, nicht als Ref: Kommt die Antwort nach dem letzten Bild, muss der Endstand neu zeichnen (codex-Befund).
+  const [bestVorher, setBestVorher] = useState<Record<string, number> | null>(null);
+  useEffect(() => { void api.eigeneBestleistungen('kegeln').then((l) => setBestVorher(Object.fromEntries(l.map((e) => [e.inhaltId, e.wert])))).catch(() => {}); }, []);
+  // Nur wer die Runde hier laufen sah, bekommt den Hinweis: Bei einem schon fertigen Tisch ist die Bestleistung längst verbucht.
+  const sahLaufend = useRef(false);
+  const [nochmalStand, setNochmalStand] = useState<'bereit' | 'laeuft' | 'fehler'>('bereit');
 
   const sicht = netz.view?.view ?? null;
   // Beim ersten Bild nichts nachspielen, was schon vorbei ist.
@@ -268,6 +327,10 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Rangliste aus der Sicht (dieselbe Regel wie am Server: Gleichstand teilt, wer ging steht hinten).
   const rang = (sicht.rangliste ?? []).slice().sort((a, b) => a.platz - b.platz || a.sitz - b.sitz);
   const sieger = rang.filter((r) => r.platz === 1 && !r.verlassen);
+  const meinePunkte = sicht.meinSitz !== null ? sicht.boegen[sicht.meinSitz]?.gesamt ?? 0 : 0;
+  if (!sicht.fertig) sahLaufend.current = true;
+  const altBest = bestVorher?.[sicht.regeln.durchgaenge === 5 ? 'kurz' : 'klassisch'];
+  const neueBest = sicht.fertig && sicht.meinSitz !== null && !sicht.verlassen.includes(sicht.meinSitz) && sahLaufend.current && bestVorher !== null && meinePunkte > 0 && (altBest === undefined || meinePunkte > altBest);
   return (
     <Suspense fallback={<Laden />}>
       <Spielansicht
@@ -282,14 +345,23 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
         schluss={
           <>
             {sicht.fertig && !offen && !wurf && (
-              <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">
-                <small>SPIEL VORBEI</small>
-                <h2>{sieger.length === 0 ? 'Spiel vorbei' : sieger.length > 1 ? 'Unentschieden!' : sieger[0]!.sitz === sicht.meinSitz ? 'Du gewinnst!' : `${namen[sieger[0]!.sitz]} gewinnt!`}</h2>
-                <ol>{rang.map((r) => <li key={r.sitz}><b>{r.platz}.</b><i style={{ background: FARBEN[r.sitz % FARBEN.length] }} />{namen[r.sitz]}{r.verlassen ? ' (gegangen)' : ''}<strong>{r.punkte}</strong></li>)}</ol>
-                <div className="kg-zettel-scroll"><Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={sicht.regeln.durchgaenge} amZug={null} kompakt /></div>
-                {/* Am Ende ist der Tisch schon zu, Verlassen kann scheitern: trotzdem zurück (Robin, 30.11.2026). */}
-                <button className="kg-gold" onClick={() => { void api.leaveTable(tableId).catch(() => {}); onBack(); }}>Zurück</button>
-              </div>
+              <Endstand
+                titel={sicht.sitze === 1 ? `${sicht.boegen[0]!.gesamt} Punkte!` : sieger.length === 0 ? 'Spiel vorbei' : sieger.length > 1 ? 'Unentschieden!' : sieger[0]!.sitz === sicht.meinSitz ? 'Du gewinnst!' : `${namen[sieger[0]!.sitz]} gewinnt!`}
+                untertitel={sicht.sitze === 1 ? (sicht.regeln.durchgaenge === 5 ? 'Kurze Runde' : 'Klassische Runde') : undefined}
+                hinweis={nochmalStand === 'fehler' ? 'Der neue Tisch ließ sich nicht öffnen. Bitte versuche es erneut.' : neueBest ? 'Neue Bestleistung!' : null}
+                feiern={neueBest || (sieger.length === 1 && sieger[0]!.sitz === sicht.meinSitz)}
+                plaetze={rang.map((r) => ({ sitz: r.sitz, name: namen[r.sitz] ?? '', farbe: FARBEN[r.sitz % FARBEN.length]!, punkte: r.punkte, platz: r.platz, verlassen: r.verlassen }))}
+                boegen={sicht.boegen} durchgaenge={sicht.regeln.durchgaenge} namen={namen} farben={FARBEN}
+                kinder={<>
+                  {sicht.sitze === 1 && onNochmal && <button className="kg-gold" disabled={nochmalStand === 'laeuft'} onClick={() => {
+                    setNochmalStand('laeuft');
+                    void api.leaveTable(tableId).catch(() => {});
+                    void onNochmal(sicht.regeln.durchgaenge).then((ok) => setNochmalStand(ok ? 'bereit' : 'fehler'));
+                  }}>{nochmalStand === 'laeuft' ? 'Einen Moment …' : 'Nochmal'}</button>}
+                  {/* Am Ende ist der Tisch schon zu, Verlassen kann scheitern: trotzdem zurück (Robin, 30.11.2026). */}
+                  <button className={sicht.sitze === 1 ? 'kg-zweit' : 'kg-gold'} onClick={() => { void api.leaveTable(tableId).catch(() => {}); onBack(); }}>Zurück</button>
+                </>}
+              />
             )}
             {rueckfrage}
           </>
