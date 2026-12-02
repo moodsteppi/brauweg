@@ -380,6 +380,8 @@ export interface Truhe {
   coins: number | null;
   abStufe: number | null;
   fehltStufen: number | null;
+  /** Feste Edelsteine obendrauf (nur Stufentruhen, seit 02.12.2026). */
+  edelsteine?: number;
 }
 
 export interface Truhen {
@@ -391,6 +393,8 @@ export interface Fund {
   chestId: string;
   grad: Grad;
   coins: number;
+  /** Feste Edelsteine aus einer Stufentruhe, sonst 0. */
+  gems?: number;
   /** Muenzstand nach der Gutschrift. */
   stand: number;
 }
@@ -551,6 +555,41 @@ export interface Shop {
   /** Münzen je Edelstein. Kommt vom Server, damit niemand falsch rechnet. */
   kurs: number;
   regale: { slot: Platz; stuecke: RegalStueck[] }[];
+  /** Sonderangebote (server/src/angebote.ts). Fehlt bei alten Proben. */
+  angebote?: Angebote;
+}
+
+/** Ein Paket aus dem Shop-Reiter „Angebote“: Edelsteine oder Münzen, einmal je Konto. */
+export interface PaketAngebot {
+  id: string;
+  art: 'saison' | 'start' | 'woche';
+  nameKey: string;
+  waehrung: Waehrung;
+  stuecke: { id: string; besessen: boolean }[];
+  muenzen: number;
+  /** Einzeln gekauft — steht durchgestrichen da. */
+  wert: number;
+  /** Was es dieses Konto kostet (Besitz abgezogen). Null: nichts mehr zu holen. */
+  preis: number | null;
+  gekauft: boolean;
+  endetAm: string | null;
+}
+
+export interface TagesDeal {
+  itemId: string;
+  slot: Platz;
+  seltenheit: string;
+  normalpreis: number;
+  preis: number;
+  rabatt: number;
+  besessen: boolean;
+  endetAm: string;
+}
+
+export interface Angebote {
+  pakete: PaketAngebot[];
+  deal: TagesDeal;
+  startgeschenk: { betrag: number; geholt: boolean };
 }
 
 /** Was ein Paketkauf gebracht hat. */
@@ -1101,6 +1140,13 @@ export const api = {
       `/shop/${itemId}/buy`,
       { waehrung, ...(tag ? { tag } : {}) },
     ),
+  /** Ein Sonderangebot kaufen (Paket gegen Edelsteine oder Paket der Woche gegen Münzen). */
+  buyAngebot: (angebotId: string) =>
+    post<{ angebotId: string; waehrung: Waehrung; bezahlt: number; stuecke: string[]; muenzen: number; stand: { coins: number; gems: number; broJetons: number } }>(
+      `/shop/angebote/${angebotId}/buy`,
+    ),
+  /** Das Startgeschenk (einmal Edelsteine je Konto, nur Webseite). */
+  startgeschenk: () => post<{ gems: number; stand: { coins: number; gems: number; broJetons: number } }>('/shop/startgeschenk'),
   /** Ein Paket gegen Edelsteine kaufen — heute die drei Münzpakete. */
   buyPack: (paketId: string) => post<Paketkauf>(`/shop/pakete/${paketId}/buy`),
   /**

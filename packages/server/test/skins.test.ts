@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 
+import { dealPreis } from '../src/angebote.js';
 import { SESSION_COOKIE, buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
@@ -116,8 +117,10 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
     assert.equal(arm.json().code, 'gemsInsufficient');
     assert.equal((await standVon(a.ctx.db, a.accountId)).gems, 100);
 
-    // Genug Edelsteine: kaufen bucht genau den Katalogpreis ab.
-    await gutschreiben(a.ctx.db, a.accountId, 'gems', 600);
+    // Genug Edelsteine: kaufen bucht genau den Katalogpreis ab — oder den
+    // Tages-Deal, falls Jonas heute der Deal ist (angebote.ts).
+    const preis = dealPreis('skin-jonas') ?? 600;
+    await gutschreiben(a.ctx.db, a.accountId, 'gems', preis);
     const kauf = await a.app.inject({
       method: 'POST',
       url: '/api/shop/skin-jonas/buy',
@@ -125,7 +128,7 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
       payload: { waehrung: 'gems' },
     });
     assert.equal(kauf.statusCode, 200);
-    assert.equal(kauf.json().bezahlt, 600);
+    assert.equal(kauf.json().bezahlt, preis);
     assert.equal(kauf.json().stand, 100);
 
     // Der Shop zeigt ihn jetzt als besessen, basis immer.

@@ -298,8 +298,10 @@ describe('Neues Hub', () => {
     await zeige();
     fireEvent.click(within(reiter()).getByRole('button', { name: 'Shop' }));
     await act(async () => {});
-    expect(screen.getByRole('heading', { name: 'Deine drei Sonderangebote' })).toBeInTheDocument();
+    // Seit dem 02.12.2026 der Shop mit vier Reitern; „Angebote" ist offen.
+    expect(screen.getByRole('tab', { name: 'Angebote', selected: true })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Deine Sonderangebote/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gewöhnliches Angebot aufdecken' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dein tägliches Geschenk' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gratis abholen' })).toBeInTheDocument();
   });
 });

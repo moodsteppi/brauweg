@@ -103,6 +103,28 @@ export const STUFENTRUHEN: readonly { readonly stufe: number; readonly grad: Gra
   { stufe: 50, grad: 'diamant' },
 ];
 
+/**
+ * Edelsteine in einer **Stufentruhe**, fest je Grad und ohne Wuerfeln.
+ *
+ * Seit dem 02.12.2026 (Robin, Shop-Konzept: „Erspielen, Kauf bald“) der eine
+ * gewoehnliche Weg zu Edelsteinen, solange es keinen Bezahlweg gibt. Bewusst
+ * nur in Stufentruhen: Sie kommen einmal je Stufe und nie wieder, die
+ * Erspielbarkeit ist damit gedeckelt (zusammen 96 bis Stufe 50). Die
+ * Tagestruhe bleibt ohne — taeglich Edelsteine waeren eine zweite Waehrung des
+ * Mitspielens neben den Muenzen —, und die Kauftruhe sowieso: Edelsteine fuer
+ * Edelsteine waeren ein Kreis.
+ *
+ * Fest statt gewuerfelt, weil sonst ein Zufallswurf ueber das entschiede, was
+ * am Ende echtes Geld wert ist.
+ */
+export const STUFEN_EDELSTEINE: Readonly<Record<Grad, number>> = {
+  holz: 0,
+  bronze: 3,
+  silber: 5,
+  gold: 10,
+  diamant: 20,
+};
+
 /** Der Grad der Tagestruhe. */
 export const TAGESTRUHE_GRAD: Grad = 'holz';
 
@@ -193,6 +215,8 @@ export interface TruhenAnsicht {
   readonly abStufe: number | null;
   /** Bei gesperrten Stufentruhen: wie viele Stufen noch fehlen. */
   readonly fehltStufen: number | null;
+  /** Feste Edelsteine obendrauf (nur Stufentruhen, `STUFEN_EDELSTEINE`). */
+  readonly edelsteine: number;
 }
 
 /**
@@ -238,6 +262,7 @@ export async function truhenFuer(
       coins: standVon.get(tagId) ?? null,
       abStufe: null,
       fehltStufen: null,
+      edelsteine: 0,
     },
     stufen: STUFENTRUHEN.map((eintrag) => {
       const id = stufenTruheId(eintrag.stufe);
@@ -253,6 +278,7 @@ export async function truhenFuer(
         coins: standVon.get(id) ?? null,
         abStufe: eintrag.stufe,
         fehltStufen: erreicht ? null : eintrag.stufe - stufe,
+        edelsteine: STUFEN_EDELSTEINE[eintrag.grad],
       };
     }),
   };
@@ -290,6 +316,8 @@ export interface Fund {
   readonly chestId: string;
   readonly grad: Grad;
   readonly coins: number;
+  /** Feste Edelsteine aus einer Stufentruhe, sonst 0. */
+  readonly gems: number;
   /** Muenzstand nach der Gutschrift. */
   readonly stand: number;
 }
@@ -323,7 +351,9 @@ export async function truheOeffnen(
   if (eingetragen.length === 0) throw conflict('chestAlreadyOpened');
 
   const stand = await gutschreiben(db, accountId, 'coins', coins);
-  return { chestId, grad, coins, stand };
+  const gems = chestId.startsWith('stufe-') ? STUFEN_EDELSTEINE[grad] : 0;
+  if (gems > 0) await gutschreiben(db, accountId, 'gems', gems);
+  return { chestId, grad, coins, gems, stand };
 }
 
 /**

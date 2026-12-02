@@ -1,0 +1,242 @@
+/*
+ * Shop mit vier Reitern (Robin, 02.12.2026; Entwürfe im Shop-Konzept).
+ *
+ * Derselbe gemalte Look wie Spind und Startseite: Holzleiste für Schilder und
+ * Zeilen, Tafel (Holz um Filz) für Kisten, Seltenheitskacheln für Stücke,
+ * Holz- und Goldknopf für die Reiter. Die Marktkarten (`.markt-*`) bringt
+ * tagesmarkt.css mit; hier steht nur, was neu ist. Alles hängt an `.shn` und
+ * trägt zwei Klassen Gewicht, weil im Hub `:is(.hb, .spe) button` Knöpfe leert.
+ */
+
+.shn {
+  --shn-gold: #f5c02e;
+  --shn-gold-hell: #ffd75a;
+  --shn-text: #fff6e3;
+  --shn-leise: rgba(255, 246, 227, 0.72);
+  --shn-anz: 'Lilita One', system-ui, sans-serif;
+  --shn-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  color: var(--shn-text);
+  font-family: var(--shn-txt);
+}
+.shn.shn button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shn .shn-sym { width: 16px; height: 16px; object-fit: contain; flex: 0 0 auto; }
+
+/* ---------- Kopf: Titelschild und Guthaben ---------- */
+.shn .shn-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px 6px; }
+.shn .shn-titel {
+  margin: 0;
+  padding: 6px 20px 9px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 26px/1 var(--shn-anz);
+  color: var(--shn-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+.shn .shn-gut { display: flex; gap: 6px; }
+.shn .shn-gut > span {
+  display: flex; align-items: center; gap: 5px;
+  padding: 3px 10px 3px 5px;
+  border: 1.5px solid #b88a3c; border-radius: 14px;
+  background: rgba(11, 26, 18, 0.8);
+  font-weight: 900; font-size: 14px; color: var(--shn-gold-hell);
+  font-variant-numeric: tabular-nums;
+}
+.shn .shn-gut .shn-sym { width: 22px; height: 22px; }
+
+/* ---------- Reiter: Holzknöpfe, der offene in Gold ---------- */
+.shn .shn-reiter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 2px 14px 10px; }
+.shn.shn .shn-reiter button {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  background: none;
+  font: 400 15px/1 var(--shn-anz);
+  color: var(--shn-gold-hell);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+.shn.shn .shn-reiter button.is-an { border-image-source: url('/hub/menue-knopf-gold.webp'); color: #3a2408; text-shadow: none; }
+
+.shn .shn-rolle { gap: 14px; padding-top: 2px; }
+.shn .shn-rolle > section:not(.shn-geschenk) { display: flex; flex-direction: column; gap: 10px; }
+.shn .shn-zw { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 2px 0; font: 400 21px/1.1 var(--shn-anz); color: var(--shn-text); }
+.shn .shn-zw small { font: 800 12px var(--shn-txt); color: var(--shn-leise); text-align: right; }
+.shn .shn-hinweis { margin: 0; font-size: 12.5px; line-height: 1.45; text-align: center; color: var(--shn-leise); }
+
+/* ---------- Knöpfe: Gold für Münzen, Blau für Edelsteine ---------- */
+.shn.shn .shn-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; padding: 0 14px;
+  border: 1px solid #ffebaa; border-bottom: 3px solid #b58026; border-radius: 12px;
+  background: linear-gradient(#ffdb79, #efb741);
+  color: #2b1a05; font: 900 15px var(--shn-txt);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.shn.shn .shn-knopf.is-blau { background: linear-gradient(#9ad6ff, #4aa3e8); border-color: #cdeaff; border-bottom-color: #256fae; color: #06243d; }
+.shn.shn .shn-knopf:disabled,
+.shn.shn .shn-knopf.is-aus { background: #2b4131; border-color: #607556; color: #c3d4b9; cursor: default; }
+.shn .shn-knopf .shn-sym { width: 20px; height: 20px; }
+
+/* ---------- Startgeschenk ---------- */
+.shn .shn-geschenk {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  border: 13px solid transparent;
+  border-image: url('/start/gruppe/holzleiste.webp') 44 fill / 13px / 0 stretch;
+}
+.shn .shn-geschenk > img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5)); }
+.shn .shn-geschenk strong { display: block; font: 400 17px/1.1 var(--shn-anz); }
+.shn .shn-geschenk small { font-size: 12px; color: #f0dcb8; }
+
+/* ---------- Pakete ---------- */
+.shn .shn-paket {
+  position: relative;
+  padding: 14px;
+  border-radius: 18px;
+  border: 2px solid rgba(143, 200, 255, 0.55);
+  background: linear-gradient(150deg, #244b78, #132b44 60%, #0e1f30);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.shn .shn-paket.is-start { border-color: rgba(255, 215, 90, 0.6); background: linear-gradient(150deg, #6b4a17, #3a2a10 60%, #21180a); }
+.shn .shn-paket.is-woche { border-color: rgba(255, 215, 90, 0.55); background: linear-gradient(150deg, #2f5a37, #183322 60%, #0f2216); }
+.shn .shn-paket.ist-fertig { opacity: 0.75; }
+.shn .shn-paket h3 { margin: 0; padding-right: 70px; font: 400 23px/1.05 var(--shn-anz); color: #fff; }
+.shn .shn-paket-unter { margin: 3px 0 10px; font-size: 12.5px; color: #cfe6ff; }
+.shn .shn-paket.is-start .shn-paket-unter,
+.shn .shn-paket.is-woche .shn-paket-unter { color: #f0dcb8; }
+.shn .shn-marke {
+  position: absolute; right: 12px; top: 12px;
+  padding: 3px 9px; border-radius: 10px;
+  background: #e2533f; color: #fff; font: 900 13px var(--shn-txt);
+  transform: rotate(4deg);
+}
+.shn .shn-inhalt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.shn .shn-inhalt > div {
+  position: relative; min-width: 0; aspect-ratio: 1;
+  display: grid; place-items: center;
+  border-radius: 12px; background: rgba(255, 255, 255, 0.08); overflow: hidden;
+}
+.shn .shn-inhalt > div.ist-eigen { opacity: 0.45; }
+.shn .shn-inhalt > div > img,
+.shn .shn-inhalt .shn-portrait,
+.shn .shn-inhalt .shn-emote { width: 76%; height: 76%; object-fit: contain; }
+.shn .shn-inhalt .markt-bild,
+.shn .shn-inhalt .markt-stueck { width: 80%; height: 76%; display: grid; place-items: center; }
+.shn .shn-inhalt .markt-bild img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.shn .shn-inhalt .markt-bild.art-szene img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.shn .shn-inhalt i {
+  position: absolute; left: 2px; right: 2px; bottom: 2px;
+  font: 900 10.5px/1.1 var(--shn-txt); font-style: normal; color: #fff; text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+.shn .shn-preiszeile { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shn .shn-preiszeile del { font-size: 13px; color: #b8c7d8; }
+.shn .shn-paket-hinweis { display: block; margin-top: 6px; font-size: 11.5px; color: var(--shn-leise); }
+
+/* ---------- Gratis-Münzen, Tagestruhe, Kauftruhen ---------- */
+.shn .shn-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shn .shn-truhen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.shn .shn-kiste {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 8px 4px 6px;
+  border: 18px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 18px / 0 stretch;
+  text-align: center;
+}
+.shn .shn-kiste > img { width: 56px; height: 52px; object-fit: contain; margin-top: -6px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }
+.shn .shn-kiste strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.shn .shn-truhen .shn-kiste { border-width: 14px; padding: 6px 0 4px; }
+.shn .shn-truhen .shn-kiste strong { font-size: 12.5px; }
+.shn .shn-truhen .shn-knopf { padding: 0 10px; }
+
+/* ---------- Kacheln (Seltenheit) ---------- */
+.shn .shn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.shn.shn .shn-chips button {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 36px; padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 800 13.5px var(--shn-txt); color: var(--shn-text);
+}
+.shn.shn .shn-chips button.is-an { background: var(--shn-gold); border-color: var(--shn-gold-hell); color: #2b1a05; }
+.shn .shn-chips img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
+.shn .shn-raster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.shn.shn .shn-kachel {
+  position: relative;
+  aspect-ratio: 0.86;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding: 0 6px 8%;
+  border: 0;
+  background: center / 100% 100% no-repeat;
+  text-align: center;
+  color: #fff;
+}
+.shn.shn .shn-kachel:disabled { cursor: default; }
+.shn .shn-kachel-bild { position: absolute; top: 10%; left: 16%; width: 68%; height: 48%; display: grid; place-items: center; }
+.shn .shn-kachel-bild .shn-portrait { width: 100%; height: 100%; object-fit: contain; }
+.shn .shn-kachel-bild .shn-emote { width: 86%; height: 86%; object-fit: contain; }
+.shn .shn-kachel strong {
+  position: relative; z-index: 1;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 400 14px/1.1 var(--shn-anz); text-shadow: 0 1px 0 #000, 0 0 4px #000;
+}
+.shn .shn-kachel-preis { position: relative; z-index: 1; display: flex; align-items: center; gap: 3px; font: 900 13px var(--shn-txt); text-shadow: 0 1px 2px #000; }
+.shn .shn-heute {
+  position: absolute; z-index: 1; top: 3%; left: -3px;
+  padding: 1px 6px; border-radius: 0 7px 7px 0;
+  background: var(--shn-gold); color: #2b1a05; font: 900 10px var(--shn-txt);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+.shn .shn-rabatt { position: absolute; z-index: 1; top: 2%; right: 0; padding: 1px 6px; border-radius: 8px; background: #e2533f; color: #fff; font: 900 11px var(--shn-txt); }
+
+/* Deal des Tages: Kachel links, Text rechts. */
+.shn .shn-deal { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: center; }
+.shn .shn-deal-text { display: flex; flex-direction: column; gap: 6px; }
+.shn .shn-deal-text strong { font: 400 22px/1.05 var(--shn-anz); }
+.shn .shn-deal-text span { display: flex; align-items: center; gap: 4px; font: 900 17px var(--shn-txt); color: #9ad6ff; }
+.shn .shn-deal-text del { color: var(--shn-leise); font-size: 14px; }
+.shn .shn-deal-text small { font-size: 12.5px; line-height: 1.4; color: var(--shn-leise); }
+
+/* ---------- Tischware ---------- */
+.shn .shn-waren { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.shn.shn .shn-ware {
+  display: flex; flex-direction: column; overflow: hidden;
+  padding: 0; border: 1.5px solid #6a5a3a; border-radius: 13px;
+  background: #0b1a12; color: var(--shn-text); text-align: left;
+}
+.shn.shn .shn-ware.ist-eigen { opacity: 0.6; cursor: default; }
+.shn .shn-ware .markt-bild { display: grid; place-items: center; height: 92px; margin: 0; border-radius: 0; background: linear-gradient(145deg, #29472f, #10271a); }
+.shn .shn-ware .markt-bild img { max-width: 100%; max-height: 100%; object-fit: contain; padding: 6px; box-sizing: border-box; }
+.shn .shn-ware .markt-bild.art-szene img { width: 100%; height: 100%; object-fit: cover; padding: 0; }
+.shn .shn-ware strong { padding: 6px 8px 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shn .shn-ware > span:last-child { display: flex; align-items: center; gap: 3px; padding: 3px 8px 8px; font: 900 13px var(--shn-txt); }
+
+/* ---------- Schatz: Zeilen auf der Holzleiste ---------- */
+.shn .shn-zeile {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 6px 4px;
+  border: 13px solid transparent;
+  border-image: url('/start/gruppe/holzleiste.webp') 44 fill / 13px / 0 stretch;
+}
+.shn .shn-zeile > img { width: 46px; height: 42px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5)); }
+.shn .shn-zeile strong { display: block; font: 400 17px/1.1 var(--shn-anz); }
+.shn .shn-zeile small { font-size: 12px; color: #f0dcb8; }
+.shn.shn .shn-zeile .shn-knopf.is-bald { flex-direction: column; gap: 0; padding: 2px 12px; line-height: 1.1; }
+.shn .shn-zeile .shn-knopf.is-bald small { font: 800 11px var(--shn-txt); opacity: 0.85; }
+.shn .shn-deal-text .shn-knopf { align-self: flex-start; }
+
+/* ---------- Rückfrage ---------- */
+.shn-frage .shn-frage-bild { display: grid; place-items: center; height: 120px; }
+.shn-frage .shn-frage-bild img { max-height: 120px; max-width: 160px; object-fit: contain; }
+.shn-frage .shn-inhalt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.shn-frage .shn-inhalt > div { position: relative; min-width: 0; aspect-ratio: 1; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 255, 255, 0.08); }
+.shn-frage .shn-inhalt > div > img,
+.shn-frage .shn-inhalt .shn-portrait,
+.shn-frage .shn-inhalt .shn-emote { width: 74%; height: 74%; object-fit: contain; }
+.shn-frage .shn-inhalt i { position: absolute; bottom: 2px; left: 2px; right: 2px; font: 900 10px Nunito, sans-serif; font-style: normal; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 360px) {
+  .shn.shn .shn-reiter button { font-size: 13px; }
+  .shn .shn-raster, .shn .shn-waren { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
