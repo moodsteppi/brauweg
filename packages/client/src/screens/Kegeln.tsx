@@ -136,8 +136,8 @@ export function Anleitung({ offen = false }: { offen?: boolean }) {
     <details className="kg-karte kg-anleitung" open={offen}>
       <summary><b>So spielst du</b></summary>
       <ol>
-        <li><i aria-hidden="true">👇</i><span><b>Ziehen und loslassen.</b> Je weiter du nach unten ziehst, desto schneller die Kugel. Ziehst du nach links, rollt sie nach rechts. Die leuchtende Linie zeigt den Anfang der Bahn.</span></li>
-        <li><i aria-hidden="true">🌀</i><span><b>Drall.</b> Der Regler biegt die Kugel auf dem trockenen hinteren Teil der Bahn ab. Mit dem Startpunkt verschiebst du, wo du losläufst.</span></li>
+        <li><i aria-hidden="true">👆</i><span><b>Wischen.</b> Wisch die Kugel nach oben Richtung Kegel. Je schneller der Wisch, desto fester rollt sie. Schräg wischen zielt, und wo du den Finger aufsetzt, liegt die Kugel.</span></li>
+        <li><i aria-hidden="true">🌀</i><span><b>Drall.</b> Wischst du im Bogen, dreht die Kugel auf dem trockenen hinteren Teil der Bahn in diese Richtung ein.</span></li>
         <li><i aria-hidden="true">🎯</i><span><b>Die Tasche.</b> Am meisten fällt, wenn die Kugel knapp neben dem vordersten Kegel einschlägt, mit etwas Kurve hinein.</span></li>
         <li><i aria-hidden="true">✖️</i><span><b>Strike</b> (alle zehn mit dem ersten Wurf) zählt die nächsten zwei Würfe dazu, <b>Spare</b> (alle mit dem zweiten) den nächsten. Im letzten Durchgang gibt es dafür Zusatzwürfe.</span></li>
         <li><i aria-hidden="true">⏩</i><span>Während die Kugel rollt: <b>Tippen spult vor</b>. Online hast du 90 s je Wurf, danach wirft ein Bot einmal für dich.</span></li>

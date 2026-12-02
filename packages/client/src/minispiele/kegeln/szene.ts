@@ -361,56 +361,6 @@ export function kugelNetz(textur: Texture): Mesh {
   return new Mesh(new SphereGeometry(KUGEL_R, 28, 20), new MeshStandardMaterial({ map: textur, roughness: 0.12, metalness: 0.15 }));
 }
 
-/**
- * Vorschau der Kugelbahn als leuchtendes Band (zwei Punkte je Stützstelle).
- * Erst gab es Punkte; auf dem Handy waren sie zwei Pixel groß und
- * unsichtbar. Das Band wird hinten breiter, damit es in der Ferne lesbar bleibt.
- */
-export const VORSCHAU_PUNKTE = 90;
-export function vorschauBand(): Mesh {
-  const geo = new BufferGeometry();
-  const pos = new Float32Array(VORSCHAU_PUNKTE * 2 * 3);
-  const farbe = new Float32Array(VORSCHAU_PUNKTE * 2 * 3);
-  const index: number[] = [];
-  for (let i = 0; i < VORSCHAU_PUNKTE - 1; i++) { const a = i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  geo.setAttribute('position', new BufferAttribute(pos, 3));
-  geo.setAttribute('color', new BufferAttribute(farbe, 3));
-  geo.setIndex(index);
-  geo.setDrawRange(0, 0);
-  const band = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: AdditiveBlending, toneMapped: false, side: DoubleSide, fog: false }));
-  band.frustumCulled = false;
-  band.renderOrder = 2;
-  return band;
-}
-
-/** Schreibt die Bahn ins Band; gestrichelt durch dunkle Lücken im Farbverlauf. */
-export function bandSetzen(band: Mesh, bahn: readonly { x: number; z: number; rinne: boolean }[], zeit: number): void {
-  const geo = band.geometry as BufferGeometry;
-  const pos = geo.getAttribute('position') as BufferAttribute;
-  const farbe = geo.getAttribute('color') as BufferAttribute;
-  const n = Math.min(VORSCHAU_PUNKTE, bahn.length);
-  let weg = 0;
-  for (let i = 0; i < n; i++) {
-    const p = bahn[Math.min(bahn.length - 1, Math.round((i / (n - 1)) * (bahn.length - 1)))]!;
-    const q = bahn[Math.min(bahn.length - 1, Math.round(((i + 1) / (n - 1)) * (bahn.length - 1)))] ?? p;
-    let dx = q.x - p.x, dz = q.z - p.z;
-    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    if (i > 0) weg += Math.hypot(p.x - (bahn[Math.round(((i - 1) / (n - 1)) * (bahn.length - 1))]!.x), p.z - (bahn[Math.round(((i - 1) / (n - 1)) * (bahn.length - 1))]!.z));
-    const breite = 0.02 + (-p.z / 18.3) * 0.04;
-    pos.setXYZ(i * 2, p.x - dz * breite, 0.006, p.z + dx * breite);
-    pos.setXYZ(i * 2 + 1, p.x + dz * breite, 0.006, p.z - dx * breite);
-    // Lauflicht: helle Abschnitte wandern zur Bahn hin
-    const welle = 0.55 + 0.45 * Math.sin(weg * 4.2 - zeit * 7);
-    const r = p.rinne ? 1 : 1, g = p.rinne ? 0.35 : 0.85, b2 = p.rinne ? 0.35 : 0.35;
-    // Zum Ende hin auslaufen statt hart abbrechen.
-    const auslauf = Math.min(1, (n - 1 - i) / (n * 0.35));
-    const h = Math.max(0.15, welle) * auslauf;
-    farbe.setXYZ(i * 2, r * h, g * h, b2 * h); farbe.setXYZ(i * 2 + 1, r * h, g * h, b2 * h);
-  }
-  pos.needsUpdate = true; farbe.needsUpdate = true;
-  geo.setDrawRange(0, Math.max(0, n - 1) * 6);
-}
-
 export function laden(url: string): Promise<Texture | null> {
   return new Promise((fertig) => {
     new TextureLoader().load(url, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 4; fertig(t); }, undefined, () => fertig(null));
