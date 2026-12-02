@@ -30,7 +30,7 @@ steht in `Huelle.swift` und braucht den nativen Build 1.3.
 | Bot | `game-kegeln/src/bot.ts` | zielt mit `ballBahn` auf die Tasche bzw. die stehenden Kegel, Streuung je Stufe |
 | Modul | `game-kegeln/src/adapter.ts` | `GameModule` für den Server, lädt die Physik per Top-Level-await |
 | Bühne | `client/src/minispiele/kegeln/Buehne.tsx`, `szene.ts`, `abspiel.ts` | Halle, Kamera, Abspielen mit Anlauf, Zeitlupe, Abräumen |
-| Geste | `minispiele/kegeln/Zielen.tsx` | Schleuder (ziehen und loslassen), Drall-Regler, Startpunkt |
+| Geste | `minispiele/kegeln/Zielen.tsx`, `wisch.ts` | Wischen: Aufsetzpunkt = Start, Tempo = Kraft, Schräge = Richtung, Bogen = Drall |
 | Klang | `minispiele/kegeln/ton.ts` | gerechnet per WebAudio, folgt dem Sound-Regler |
 
 Der Client importiert nur Unterpfade (`@brauweg/game-kegeln/wertung`,
@@ -97,7 +97,7 @@ Tisch (Plattformregel `absenceMs`).
 
 ## Abspielen und Bühne
 
-`abspiel.ts` ist die reine Zeitrechnung: Anlauf 1,05 s, die Kugel rollt in
+`abspiel.ts` ist die reine Zeitrechnung: Ausholen 0,32 s, die Kugel rollt in
 Echtzeit, rund um die Ankunft Zeitlupe 0,3, danach Nachlauf 1,6-fach,
 Staunen 1,5 s, Abräumen 1,7 s. Die Bühne rechnet den Wurf in Häppchen von
 höchstens 5 ms je Bild voraus. Am Handy gibt es beim Loslassen also keinen
@@ -106,9 +106,17 @@ Ruck, und der Rest steht lange vor dem Einschlag fest. Tippen spult mit 2,6-fach
 - Halle (`szene.ts`): fünf Bahnen, Neon zwischen den Bahnen, Anzeigetafel
   (Leinwand), Blende mit dem codex-Wandbild **vor** dem Kegelbett (verdeckt den
   Aufsteller), Lichtkegel als additive Kegel, Tribünen mit Publikum.
-- Werfer: der Golf-Pinguin (`/golf/neu/modelle/golf-pinguin.glb`) mit
-  Clips `stand`/`lauf`; der Armschwung wird nach dem Mischer um die Querachse
-  der Welt gedreht (Muster aus `GolfPinguin.tsx`).
+- Kein Werfer mehr (Robin, 02.12.2026: „reicht eigentlich, wenn man nur die
+  Kugel sieht“). Die Kugel liegt an der Foullinie und rutscht dorthin, wo der
+  Finger aufsetzt; beim Wurf holt sie kurz aus. Bis zum 02.12. warf der
+  Golf-Pinguin mit Anlauf (siehe Git-Verlauf von `Buehne.tsx`).
+- Zwischensequenzen (Robin: Spielstart und je Ergebnis): Zur Eröffnung fährt
+  die Kamera 3,4 s vom Kegelbett, wo die Kegel nacheinander einfallen, über die
+  Bahn zur Kugel. Würfe (auch von Bots) warten so lange. Strike schwenkt auf die
+  linke Tribüne, die springt; Spare kurz auf die rechte; bei der Rinne fährt die
+  Kamera seitlich neben der Kugel her, danach hüpfen die stehenden Kegel
+  hämisch. Das Ergebnis steht fest, sobald die Physik fertig ist
+  (`Lauf.ergebnis`), also lange vor dem Einschlag.
 - Publikum: Golf-Zuschauer, mit Blender auf 1 320 Dreiecke verkleinert
   (`/kegeln/zuschauer-klein.glb`, `art/kegeln/zuschauer_klein.py`), als
   ein Instanzennetz. Sie springen beim Strike und lassen bei Pech den Kopf hängen.
@@ -169,9 +177,19 @@ Vom One-Shot zum Spiel fürs Update, ohne die Halle umzubauen:
   mit dem Stand vor der Runde und zeigt „Neue Bestleistung!“. „An einem Gerät“
   (Bots, Weiterreichen) bleibt beim Gerätewert im `localStorage`
   (`brauweg.kegeln.best`), weil dort mehrere Menschen an einem Konto werfen.
-- **Anleitung beim ersten Wurf** (`Zielen.tsx`): Eine Hand zeigt die Schleuder,
-  drei Zeilen erklären Ziehen, Zielen, Loslassen. Verschwindet nach dem ersten
-  echten Wurf, Merker `brauweg.kegeln.coach.v1` je Gerät.
+- **Wischen statt Schleuder** (Robin, 02.12.2026): Mit Schleuder, Bahnlinie und
+  Reglern ließ sich dieselbe perfekte Einstellung immer wieder werfen. Jetzt
+  entsteht der Wurf aus einem Wisch (`wisch.ts`, mit Tests): Aufsetzpunkt =
+  Startpunkt, Tempo der letzten 90 ms = Kraft, Schräge der Sehne = Richtung
+  (in der Mitte mit Potenz 1,6 gestaucht, damit ein schiefer Daumen noch gerade
+  wirft), Winkel der zweiten Wegeshälfte gegen die erste = Drall. Keine Linie,
+  keine Regler, keine Tastatur; auch der BroRemote-Controller zeigt keine
+  Bahnlinie mehr. Zu kurz, zu langsam oder nach unten wirft nicht und zeigt
+  einen Hinweis. Der Server prüft weiter nur die Grenzen der Eingabe: Ein
+  umgebauter Client könnte perfekte Werte schicken (wie vorher auch).
+- **Anleitung beim ersten Wurf** (`Zielen.tsx`): Eine Hand zeigt den Wisch,
+  drei Zeilen erklären Wischen, Schräg, Bogen. Verschwindet nach dem ersten
+  echten Wurf, Merker `brauweg.kegeln.coach.v2` je Gerät.
 - **Endbildschirm** (`Endstand.tsx`), gleich für Lokal, Online und Fernseher:
   Siegertreppchen (Zweiter, Erster, Dritter), übrige Plätze als Liste, Zettel,
   Konfetti bei klarem Sieger bzw. neuer Bestleistung. Online allein gibt es
@@ -201,6 +219,10 @@ CDP `Emulation.setCPUThrottlingRate`. Die Leinwand ist 585×1266 (Dichte auf
 | 4× | 119 | 7,0 ms | 13,9 ms | 34,7 ms | 1,0 % |
 | 6× | 68 | 13,8 ms | 34,8 ms | 76,5 ms | 6,2 % |
 
+Ohne Werfer (gleicher Abend, nach dem Umbau aufs Wischen): 58 statt 97
+Zeichenaufrufe, ~69 000 statt ~101 000 Dreiecke; die Bildzeiten bleiben gleich
+(4×: p95 14 ms, p99 28 ms; 6×: 67 Bilder/s, p95 35 ms), sie hängen also an der CPU.
+
 Bei 4× läuft es flüssig, bei 6× (grob ein älteres Mittelklasse-Android) gibt es
 einzelne Ruckler, vermutlich beim Vorausrechnen des Wurfs. **Ehrlich dazu:**
 Die GPU war dabei ungedrosselt (RTX 3070 über ANGLE/D3D11), ein echtes iPhone
@@ -224,8 +246,8 @@ und während der Diffusion stürzte der PC mit einem Bluescreen ab (später ein
 zweiter, 0xEF, Verdacht: Lastspitze der Grafikkarte, RTX 3070 seitdem auf
 150 W begrenzt). Der Kegel ist rotationssymmetrisch. Ein Drehkörper mit dem
 gemessenen Umriss und der Rundum-Textur sieht aus wie das Konzept, passt
-genau zur Physik-Hülle und kostet nur ~2 600 Dreiecke. Werfer und Publikum
-stammen aus der TripoSG-Strecke von Golf.
+genau zur Physik-Hülle und kostet nur ~2 600 Dreiecke. Das Publikum stammt
+aus der TripoSG-Strecke von Golf.
 
 Originale liegen gitignored unter `packages/client/art/kegeln/`. Ins Archiv
 `moodsteppi/brauweg-art` sind sie noch nicht übertragen.

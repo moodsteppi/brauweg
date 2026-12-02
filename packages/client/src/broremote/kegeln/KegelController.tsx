@@ -1,12 +1,13 @@
 /**
  * Das Handy als Kegel-Controller: wer dran ist, eine kleine Bahn von oben mit
- * den stehenden Kegeln und der gezielten Kurve, darunter dieselbe Wurfgeste
+ * den stehenden Kegeln und der Kugel (ohne Bahnlinie, seit dem 02.12.2026 wird
+ * gewischt), darunter dieselbe Wurfgeste
  * wie im Spiel selbst (minispiele/kegeln/Zielen.tsx). Die Vorschau geht mit
  * höchstens zehn Nachrichten je Sekunde an den Fernseher.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Aktion, KegelPrivat } from '@brauweg/broremote-kern';
-import { BAHN_HALB, BAHN_LAENGE, ballBahn, KEGEL, type WurfEingabe } from '@brauweg/game-kegeln/bahn';
+import { BAHN_HALB, BAHN_LAENGE, KEGEL, type WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { VORGABE, Zielen } from '../../minispiele/kegeln/Zielen';
 import '../../minispiele/kegeln/kegeln.css';
 
@@ -45,7 +46,6 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
     senden({ art: 'kegelwurf', zug: kegel.zug, ...n });
   }, [darf, kegel.zug, senden]);
 
-  const bahn = ballBahn(e, 8);
   // Draufsicht: 18 m Bahn auf 260 Einheiten Höhe, Breite 3,4-fach überhöht, damit man die Kurve sieht.
   const sx = (x: number) => 50 + (x / BAHN_HALB) * 38;
   const sy = (z: number) => 272 + (z / (BAHN_LAENGE + 0.9)) * 262;
@@ -65,7 +65,6 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
           {KEGEL.map((k, i) => (
             <circle key={i} cx={sx(k.x)} cy={sy(k.z)} r="3.3" fill={kegel.stehend & (1 << i) ? '#fff' : '#ffffff22'} stroke={kegel.stehend & (1 << i) ? '#e8343f' : 'none'} strokeWidth="1.2" />
           ))}
-          {darf && <polyline fill="none" stroke="#ffe27a" strokeWidth="2.4" strokeDasharray="3 3" points={bahn.map((p) => `${sx(p.x)},${sy(p.z)}`).join(' ')} />}
           {darf && <circle cx={sx(e.x / 1000)} cy={sy(0)} r="4.2" fill="#2f6bff" stroke="#fff" strokeWidth="1" />}
         </svg>
         <div className="kg-controller-geste">
