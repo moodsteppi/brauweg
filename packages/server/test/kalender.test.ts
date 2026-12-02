@@ -19,6 +19,7 @@ import {
   kalenderAusUmgebung,
   kalenderErlaubt,
   kalenderFrei,
+  kalenderGilt,
   kalenderSicht,
   kalenderTag,
   tuerZustand,
@@ -224,4 +225,21 @@ test('Kalender-Belohnung: Sieg hinter offenem Tuerchen → abholen → Stueck im
     await app.close();
     await ctx.close();
   }
+});
+
+test('Kalender: mit UMFANG_KALENDER_WEB=an gilt er auch auf der Webseite (Robin, 02.12.2026)', () => {
+  const kalender = { ...kalenderAm(LISTE, '2026-12-02'), auchWeb: true };
+  const mitListe: Umfang = { ...umfangAusUmgebung('doppelkopf,skat', ['doppelkopf', 'skat', 'golf']).umfang, kalender };
+  assert.equal(kalenderGilt(kalender, 'web'), true);
+  assert.equal(kalenderGilt({ ...kalender, auchWeb: false }, 'web'), false);
+  assert.equal(kalenderGilt(kalender, 'app'), true);
+  assert.equal(kalenderGilt(undefined, 'app'), false);
+  // Web wie App: offene Tuerchen spielbar, alles andere weg, keine Abstimmung.
+  assert.equal(freigabeAuf('golf', 'web', mitListe), 'spielbar');
+  assert.equal(freigabeAuf('cambio', 'web', mitListe), 'spielbar');
+  assert.equal(freigabeAuf('mememory', 'web', mitListe), 'aus');
+  assert.equal(freigabeAuf('doppelkopf', 'web', mitListe), 'aus');
+  assert.deepEqual(abstimmModiFuer('web', { ...ALLES, kalender }), []);
+  assert.deepEqual([...(kalenderFrei(kalender, kalenderGilt(kalender, 'web')) ?? [])].sort(), ['cambio', 'golf']);
+  assert.equal(kalenderSicht(kalender, kalenderGilt(kalender, 'web'), () => true).aktiv, true);
 });
