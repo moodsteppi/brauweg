@@ -59,6 +59,12 @@ describe('skatTippText', () => {
     expect(text({ trick })).toContain('Augen dazu');
   });
 
+  it('im Ramsch: keine Partner, wenig Augen', () => {
+    const satz = text({ gameType: { kind: 'ramsch' }, declarer: null });
+    expect(satz).toContain('Ramsch');
+    expect(satz).not.toContain('Partner');
+  });
+
   it('nach der Abrechnung: kein Tipp', () => {
     expect(text({ phase: 'vorbei' })).toBe('');
   });

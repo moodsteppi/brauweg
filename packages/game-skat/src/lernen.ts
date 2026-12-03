@@ -281,7 +281,8 @@ function lektionKarten(): Lektion {
   const zumSieg = ZUM_SIEG;
   const reihe = karten('CA', 'CT', 'CK', 'CQ', 'CJ', 'C9', 'C8', 'C7');
   const zaehler = reihe.filter((c) => augen(c) > 0);
-  const stapel = karten('HA', 'ST', 'DK', 'C7');
+  // Ein Stich hat drei Karten — jeder legt eine.
+  const stapel = karten('HA', 'ST', 'DK');
   return {
     id: 'karten',
     titel: 'Karten & Augen',
@@ -311,17 +312,17 @@ function lektionKarten(): Lektion {
         'Wie viele Augen sind in diesem Stich?',
         sumAugen(stapel),
         [sumAugen(stapel) - 4, sumAugen(stapel) + 7, sumAugen(stapel) - 10],
-        'Ass 11, Zehn 10, König 4 — die Sieben zählt nichts.',
+        'Ass 11, Zehn 10, König 4.',
         `${sumAugen(stapel)} Augen — ein fetter Stich.`,
         stapel,
       ),
       frageZahl(
         'Gewinnen',
-        `Im ganzen Spiel stecken ${alle} Augen. Wie viele braucht der Alleinspieler zum Gewinnen?`,
+        `Im ganzen Spiel stecken ${alle} Augen. Wie viele braucht der Alleinspieler in einem Farbspiel oder Grand zum Gewinnen?`,
         zumSieg,
         [zumSieg - 1, 90, 100],
         'Mehr als die Hälfte.',
-        `${zumSieg}: Mit ${zumSieg - 1} gegen ${alle - (zumSieg - 1)} hätte er schon verloren.`,
+        `${zumSieg}: Mit ${zumSieg - 1} gegen ${alle - (zumSieg - 1)} hätte er schon verloren. (Im Nullspiel zählen keine Augen — da darf er gar keinen Stich bekommen.)`,
       ),
     ],
   };
@@ -339,7 +340,7 @@ function lektionTrumpf(): Lektion {
     schritte: [
       erklaerung(
         'Die Buben',
-        `Die vier Buben sind immer Trumpf — der höchste ist der Kreuz-Bube, dann Pik, Herz, Karo.`,
+        `In Farbspiel und Grand sind die vier Buben immer Trumpf — der höchste ist der Kreuz-Bube, dann Pik, Herz, Karo. (Nur das Nullspiel kennt keinen Trumpf; das lernst du später.)`,
         buben,
       ),
       erklaerung(
@@ -454,11 +455,11 @@ function lektionReizen(): Lektion {
       ),
       erklaerung(
         'Spitzen',
-        'Spitzen zählt man von oben, ab dem Kreuz-Buben: Hast du ihn, spielst du „mit" so vielen Trümpfen, wie du ohne Lücke von oben hast. Hast du ihn nicht, spielst du „ohne" so viele, wie dir von oben fehlen.',
+        'Spitzen zählt man von oben, ab dem Kreuz-Buben: Hast du ihn, spielst du „mit" so vielen Trümpfen, wie du ohne Lücke von oben hast. Hast du ihn nicht, spielst du „ohne" so viele, wie dir von oben fehlen. Gezählt wird mit dem Skat: Die zwei Karten darin gehören dazu.',
       ),
       frageZahl(
         'Mit einem',
-        'Du spielst Herz. Du hast den Kreuz-Buben, aber nicht den Pik-Buben. Was ist dein Spiel wert?',
+        'Du spielst Herz. Mit dem Skat hast du den Kreuz-Buben, aber nicht den Pik-Buben. Was ist dein Spiel wert?',
         mit.wert,
         [mit.wert - grundwert(herz), mit.wert + grundwert(herz), mit.wert + 2 * grundwert(herz)],
         `Mit ${mit.spitzen}, Spiel ${mit.spitzen + 1} — mal den Grundwert von Herz.`,
@@ -467,7 +468,7 @@ function lektionReizen(): Lektion {
       ),
       frageZahl(
         'Ohne drei',
-        'Du spielst Pik und hast nur den Karo-Buben. Was ist dein Spiel wert?',
+        'Du spielst Pik. Auch mit dem Skat hast du nur den Karo-Buben. Was ist dein Spiel wert?',
         ohne.wert,
         [ohne.wert - grundwert(pik), grundwert(pik) * 2, ohne.wert + grundwert(pik)],
         'Kreuz-, Pik- und Herz-Bube fehlen dir von oben.',
