@@ -8,6 +8,7 @@ import { Pinguin } from '../pinguin';
 import { Flamme } from './Flamme';
 import { LektionSpieler } from './LektionSpieler';
 import type { LernpfadAnsicht } from './sicht';
+import { LERN_SPIELE, type LernSpiel } from './spiele';
 import './lernen.css';
 
 /**
@@ -21,13 +22,18 @@ import './lernen.css';
  *
  * Wann die Serie waechst, entscheidet der Server (lernpfad.ts); hier steht nur,
  * was er sagt.
+ *
+ * Seit dem 03.12.2026 je Spiel (`spiel`, lernen/spiele.ts): eigene Lektionen,
+ * dieselbe Serie und dasselbe Outfit.
  */
 export function Lernpfad({
+  spiel = 'doppelkopf',
   deck,
   onClose,
   onUebung,
   onGeaendert,
 }: {
+  spiel?: LernSpiel;
   deck: Deck;
   onClose: () => void;
   /** Der Uebungstisch steht — an den Tisch wechseln. */
@@ -41,10 +47,10 @@ export function Lernpfad({
 
   const laden = useCallback(() => {
     api
-      .lernpfad()
+      .lernpfad(spiel)
       .then(setPfad)
       .catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Lernpfad lädt gerade nicht.'));
-  }, []);
+  }, [spiel]);
 
   useEffect(() => {
     spiele('blatt-auf');
@@ -52,7 +58,7 @@ export function Lernpfad({
   }, [laden]);
 
   const starteUebung = async (): Promise<void> => {
-    const { tableId } = await api.lernUebung();
+    const { tableId } = await api.lernUebung(spiel);
     onUebung(tableId);
   };
 
@@ -60,9 +66,10 @@ export function Lernpfad({
   const ziel = pfad?.ziel ?? 7;
   const aktuelle = pfad?.lektionen.find((l) => !l.erledigt) ?? null;
   const allesGeschafft = pfad !== null && aktuelle === null;
+  const info = LERN_SPIELE[spiel];
 
   return (
-    <div className="hb-voll ln" role="dialog" aria-modal="true" aria-label="Doppelkopf lernen">
+    <div className="hb-voll ln" role="dialog" aria-modal="true" aria-label={info.titel}>
       <header className="hb-voll-kopf">
         <button type="button" className="hb-rund" onClick={onClose} aria-label="Schließen">
           <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -70,7 +77,7 @@ export function Lernpfad({
           </svg>
         </button>
         <div className="hb-voll-titel">
-          <h1>Doppelkopf lernen</h1>
+          <h1>{info.titel}</h1>
           <span>Eine Lektion am Tag hält die Flamme am Brennen</span>
         </div>
         <span className="hb-pill is-gross ln-pill" aria-label={`Serie: ${serie?.serie ?? 0} Tage`}>
@@ -159,13 +166,17 @@ export function Lernpfad({
         {allesGeschafft && (
           <section className="ln-weiter">
             <strong>Alle Lektionen geschafft!</strong>
-            <span className="hb-klein">Halte deine Serie mit einer Übungsrunde gegen drei Bots - eine Runde reicht für heute.</span>
+            <span className="hb-klein">
+              {spiel === 'doppelkopf'
+                ? 'Halte deine Serie mit einer Übungsrunde gegen drei Bots - eine Runde reicht für heute.'
+                : `Halte deine Serie mit einer ${info.uebung} gegen drei Bots.`}
+            </span>
             <button
               type="button"
               className="hb-kn is-gold is-haupt is-breit"
               onClick={() => void starteUebung().catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Tisch ließ sich nicht öffnen.'))}
             >
-              Übungsrunde spielen
+              {info.uebung} spielen
             </button>
           </section>
         )}
@@ -177,6 +188,7 @@ export function Lernpfad({
           // den Schrittzaehler der vorigen Lektion, und die neue stand sofort
           // „am Ende" — und meldete sich als geschafft, ohne gespielt zu sein.
           key={offen}
+          spiel={spiel}
           lektionId={offen}
           deck={deck}
           onClose={() => {

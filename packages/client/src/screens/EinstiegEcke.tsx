@@ -7,6 +7,7 @@ import { tf } from '../i18n/einsetzen';
 import { useEscape } from './HbBlatt';
 import type { SammelBereich } from './SammlungVorschau';
 import './einstieg-ecke.css';
+import { type LernSpiel, hatLernpfad } from '../lernen/spiele';
 
 /**
  * Herz und Übersicht oben rechts im Spieleinstieg (Robin, 28.11.2026 abends).
@@ -28,8 +29,8 @@ export interface EinstiegUmfeld {
   onKontoNeu: () => void;
   /** In die Sammlung des Hubs, mit diesem Spiel und gegebenenfalls dem Bereich. */
   onSammlung: (spiel: string, art?: SammelBereich) => void;
-  /** „Doppelkopf lernen" — nur gesetzt, wenn der Lernpfad im Umfang steht. */
-  onLernen?: () => void;
+  /** „<Spiel> lernen" — nur gesetzt, wenn der Lernpfad im Umfang steht. */
+  onLernen?: (spiel: LernSpiel) => void;
 }
 
 export const EinstiegKontext = createContext<EinstiegUmfeld | null>(null);
@@ -170,7 +171,7 @@ function Uebersicht({
             onZurueck={onZu}
             zurueckText={t('spielwahl.uebersicht.zurueck')}
             onSammlung={(art) => umfeld.onSammlung(spiel, art)}
-            onLernen={spiel === 'doppelkopf' ? umfeld.onLernen : undefined}
+            onLernen={umfeld.onLernen && hatLernpfad(spiel) ? () => umfeld.onLernen?.(spiel) : undefined}
           />
         </Suspense>
       ) : (

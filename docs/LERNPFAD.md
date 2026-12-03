@@ -37,6 +37,37 @@ Tagen am Stück ein Pinguin-Outfit.
 
 Hochzeit, Armut und Soli werden nur erwähnt („lernst du am Tisch kennen").
 
+## Ein Pfad je Spiel (seit dem 03.12.2026)
+
+Robin: „auf Dauer für jedes Spiel ein Tutorial". Tafelrunde ist das zweite
+Spiel mit Lernpfad: fünf Lektionen (`ziel`, `laden`, `verschmelzen`,
+`aufstellen`, `marken`) und eine Übungspartie (`erste-partie`) gegen drei
+Anfänger-Bots, mit 10 Leben und 90 s zum Rüsten (`UEBUNGS_REGELN`).
+
+- **Lektionen** in `packages/game-tafelrunde/src/lernen.ts`, nach außen als
+  `TAFEL_LEKTIONEN` usw. Schritte sind nur `erklaerung` und `frage`; statt
+  Karten tragen sie `einheiten` (Katalog-Kennungen), der Client zeigt das
+  Kartenbild (`kartenBild`, grafik-neu.ts). Jede Zahl im Text kommt aus
+  `regeln.ts`, `katalog.ts` und `synergien.ts` — nichts abgetippt.
+- **Server:** `PFADE` in `lernpfad.ts` ist die Liste der Spiele mit Pfad.
+  Die Serie bleibt **eine** je Konto, das Outfit auch. Erledigte Lektionen
+  stehen in derselben Liste: Doppelkopf ohne Vorsilbe (Bestand seit Oktober),
+  jedes weitere Spiel als `spiel:lektion` — keine Migration.
+- **Endpunkte je Spiel:** `/api/lernpfad/spiel/:spiel`, `…/lektion/:id`,
+  `…/lektion/:id/fertig`, `…/uebung`. Die alten Wege bleiben als Doppelkopf,
+  und der Client fragt Doppelkopf weiter dort — die App im Store und Apples
+  Prüfung gegen die Produktion kennen nur sie.
+- **Übungspartie zählt am Ende:** Tafelrunde meldet keine Abschnitte
+  (`completedSegments` fehlt), also zählt `afterAction` die Übung, wenn die
+  Partie fertig ist. Wer vorher rausfliegt, darf zuschauen oder gehen — ein
+  Bot spielt den Sitz zu Ende, gezählt wird trotzdem das Konto.
+- **Client:** `lernen/spiele.ts` (Titel und Wörter je Spiel, `hatLernpfad`).
+  Der Knopf „<Spiel> lernen" steht auf der Seite jedes Spiels mit Pfad
+  (SpieleNeu, EinstiegEcke). Die Lernkarte auf dem Start bleibt Doppelkopf.
+- **Ein neues Spiel:** Lektionen im Modul, ein Eintrag in `PFADE` (Server)
+  samt Übungstisch in `UEBUNGSTISCH` (lernpfad-routen.ts), ein Eintrag in
+  `lernen/spiele.ts`, eine Zeile im Vertrag (`vertrag/lernpfad.test.ts`).
+
 ## Wo was steht
 
 | Teil | Ort | Warum dort |
@@ -65,6 +96,13 @@ Hochzeit, Armut und Soli werden nur erwähnt („lernst du am Tisch kennen").
   Funktionen, Endpunkte, Outfit, Erinnerung, echte Übungsrunde).
 
 ## Offen
+
+- Tafelrunde-Übung: keine Tipps am Tisch wie bei Doppelkopf (`LernTipp`
+  hängt an `Table.tsx`, Tafelrunde hat einen eigenen Bildschirm). Die
+  Einweisung beim ersten Spiel deckt das Nötigste ab, kommt aber nur einmal
+  je Gerät.
+- Das Outfit heißt weiter „Doko-Meister", auch wenn die Serie aus
+  Tafelrunde-Lektionen stammt.
 
 - Die 3D-Figur im Profil trägt das Outfit nicht — sie hat bisher nur für die
   Wollmütze ein Modell (`docs/ASSETS-3D-ZUBEHOER.md`).

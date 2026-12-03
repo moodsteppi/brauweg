@@ -14,6 +14,7 @@ import type { Bemalung } from './bemalung';
 import type { Sprache } from './i18n/sprachen';
 import type { BotLevel } from './protocol';
 import type { Lektion, LernpfadAnsicht, LernserieKurz, Spieltag } from './lernen/sicht';
+import { type LernSpiel, lernWeg } from './lernen/spiele';
 import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, QuadorleAnsicht, ClanwortAnsicht } from './browort/sicht';
 import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
@@ -1292,13 +1293,20 @@ export const api = {
     request<{ stand: 'offen' | 'angenommen' | 'abgelehnt' }>(`/tables/${id}/anfrage`),
   zieheAnfrageZurueck: (id: string) =>
     request<{ ok: true }>(`/tables/${id}/anfrage`, { method: 'DELETE' }),
-  /** Doppelkopf lernen: Pfad, erledigte Lektionen und Serie (lernen/sicht.ts). */
-  lernpfad: () => request<LernpfadAnsicht>('/lernpfad'),
-  lektion: (id: string) => request<Lektion>(`/lernpfad/lektion/${encodeURIComponent(id)}`),
+  /**
+   * Lernpfad eines Spiels: Pfad, erledigte Lektionen und Serie (lernen/sicht.ts).
+   * Doppelkopf auf den alten Wegen, alle anderen unter `/lernpfad/spiel/…`
+   * (lernen/spiele.ts) — so geht Doppelkopf auch gegen einen Server, der den
+   * neuen Weg noch nicht kennt (Apple prueft gegen die Produktion).
+   */
+  lernpfad: (spiel: LernSpiel = 'doppelkopf') => request<LernpfadAnsicht>(lernWeg(spiel)),
+  lektion: (id: string, spiel: LernSpiel = 'doppelkopf') =>
+    request<Lektion>(`${lernWeg(spiel)}/lektion/${encodeURIComponent(id)}`),
   /** Lektion geschafft — zaehlt als Spieltag der Serie. */
-  lektionFertig: (id: string) => post<Spieltag>(`/lernpfad/lektion/${encodeURIComponent(id)}/fertig`),
-  /** Uebungsrunde gegen drei Anfaenger-Bots; endet nach einer Runde. */
-  lernUebung: () => post<{ tableId: string }>('/lernpfad/uebung'),
+  lektionFertig: (id: string, spiel: LernSpiel = 'doppelkopf') =>
+    post<Spieltag>(`${lernWeg(spiel)}/lektion/${encodeURIComponent(id)}/fertig`),
+  /** Uebungstisch gegen drei Anfaenger-Bots (Doppelkopf: eine Runde, Tafelrunde: eine Partie). */
+  lernUebung: (spiel: LernSpiel = 'doppelkopf') => post<{ tableId: string }>(`${lernWeg(spiel)}/uebung`),
   /** Browort: heutige Runde, Serie, Zahlen (browort/sicht.ts). */
   quadorle: () => request<QuadorleAnsicht>('/browort/quadorle'),
   quadorleVersuch: (wort: string, tag: string, anzahl: number) =>

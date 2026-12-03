@@ -125,7 +125,8 @@ export interface LiveParty {
   segmentsWritten: number;
   /**
    * Uebungstisch aus dem Lernpfad (`istUebungstisch`): endet nach der ersten
-   * Runde, und die zaehlt fuer die Lernserie der Menschen am Tisch.
+   * Runde, und die zaehlt fuer die Lernserie der Menschen am Tisch. Ein Spiel
+   * ohne Runden (Tafelrunde) zaehlt am Ende der Partie (afterAction).
    */
   readonly uebung: boolean;
   /**
@@ -791,9 +792,16 @@ export class PartyRuntime {
   private async afterAction(party: LiveParty): Promise<void> {
     const rundeVorbei = await this.persist(party);
     await touch(this.db, party.tableId);
-    if (rundeVorbei && party.uebung) await this.uebungZaehlen(party);
+    const fertig = party.module.isFinished(party.state);
+    // Ein Spiel ohne Runden meldet keine Abschnitte (Tafelrunde: ein Turnier
+    // bis zum Letzten, `completedSegments` fehlt) — dort zaehlt die Uebung am
+    // Ende der Partie. Doppelkopf endet nach der ersten Abrechnung ohnehin
+    // (endAfterRound), zaehlt also nie doppelt.
+    if (party.uebung && (rundeVorbei || (fertig && !party.module.completedSegments))) {
+      await this.uebungZaehlen(party);
+    }
 
-    if (party.module.isFinished(party.state)) {
+    if (fertig) {
       await this.finish(party, 'abgeschlossen');
       return;
     }
@@ -1390,7 +1398,7 @@ export class PartyRuntime {
     for (const platz of party.seats) {
       if (!platz.accountId || platz.permanentBot) continue;
       try {
-        await uebungGespielt(this.db, platz.accountId);
+        await uebungGespielt(this.db, platz.accountId, new Date(), party.gameId);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error(`Lernserie an Tisch ${party.tableId}, Sitz ${platz.index}:`, err);

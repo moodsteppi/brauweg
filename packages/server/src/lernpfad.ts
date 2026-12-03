@@ -19,6 +19,14 @@
  * **Nach sieben Tagen** gibt es das Doko-Meister-Outfit (`LERN_OUTFIT`), genau
  * einmal je Konto. Die Serie zaehlt danach weiter.
  *
+ * **Ein Pfad je Spiel** (Robin, 03.12.2026: „auf Dauer für jedes Spiel ein
+ * Tutorial"): Die Lektionen kommen aus dem jeweiligen Modul (`PFADE`), die
+ * Serie bleibt EINE je Konto — wer heute Tafelrunde lernt, haelt dieselbe
+ * Flamme am Brennen wie mit Doppelkopf. Erledigte Lektionen liegen weiter in
+ * derselben Liste: Doppelkopf ohne Vorsilbe, wie sie seit Oktober in der
+ * Datenbank stehen, jedes weitere Spiel als `spiel:lektion` (`ablage`). So
+ * braucht ein neues Spiel keine Migration, und kein Bestand wandert um.
+ *
  * Die Regeln stehen als reine Funktionen vorn (`spielen`, `serieHeute`), die
  * Datenbank dahinter — so laesst sich jede Kalenderlage pruefen, ohne einen
  * Tag zu warten.
@@ -26,12 +34,55 @@
 
 import { and, eq, gt, isNull, lt, ne, or } from 'drizzle-orm';
 import { LEKTIONEN, UEBUNGS_LEKTION, lektionVon } from '@brauweg/game-doppelkopf';
+import { TAFEL_LEKTIONEN, TAFEL_UEBUNGS_LEKTION, tafelLektionVon } from '@brauweg/game-tafelrunde';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { notFound } from './errors.js';
 import { LERN_OUTFIT, schenken } from './kosmetik.js';
 import { heute } from './truhen.js';
+
+// ---------------------------------------------------------------------------
+// Pfade je Spiel
+// ---------------------------------------------------------------------------
+
+/** Was der Server von einer Lektion braucht — beide Module passen hinein. */
+interface LektionKopf {
+  readonly id: string;
+  readonly titel: string;
+  readonly kurz: string;
+  readonly uebung?: true;
+}
+
+interface Pfad {
+  readonly lektionen: readonly LektionKopf[];
+  /** Die ganze Lektion mit Schritten, so wie sie hinausgeht. */
+  readonly lektionVon: (id: string) => (LektionKopf & { readonly schritte: readonly unknown[] }) | null;
+  readonly uebungsLektion: string;
+}
+
+/** Ein neues Spiel mit Lernpfad: ein Eintrag hier, die Lektionen im Modul. */
+export const PFADE = {
+  doppelkopf: { lektionen: LEKTIONEN, lektionVon, uebungsLektion: UEBUNGS_LEKTION },
+  tafelrunde: { lektionen: TAFEL_LEKTIONEN, lektionVon: tafelLektionVon, uebungsLektion: TAFEL_UEBUNGS_LEKTION },
+} as const satisfies Record<string, Pfad>;
+
+export type LernSpiel = keyof typeof PFADE;
+export const LERN_SPIELE = Object.keys(PFADE) as LernSpiel[];
+
+export function istLernSpiel(wert: unknown): wert is LernSpiel {
+  return typeof wert === 'string' && Object.hasOwn(PFADE, wert);
+}
+
+/** Wie eine erledigte Lektion in `lernpfad.lektionen` steht (siehe Kopf). */
+export function ablage(spiel: LernSpiel, lektionId: string): string {
+  return spiel === 'doppelkopf' ? lektionId : `${spiel}:${lektionId}`;
+}
+
+/** Die Lektion eines Spiels mit Schritten, oder null. */
+export function lektionDes(spiel: LernSpiel, lektionId: string): ReturnType<Pfad['lektionVon']> {
+  return (PFADE[spiel] as Pfad).lektionVon(lektionId);
+}
 
 /** So viele Tage am Stueck bringen das Outfit. */
 export const ZIEL_TAGE = 7;
@@ -150,16 +201,22 @@ export interface LernpfadAnsicht {
   readonly outfit: readonly string[];
 }
 
-export async function lernpfadVon(db: Db, accountId: string, jetzt = new Date()): Promise<LernpfadAnsicht> {
+export async function lernpfadVon(
+  db: Db,
+  accountId: string,
+  jetzt = new Date(),
+  spiel: LernSpiel = 'doppelkopf',
+): Promise<LernpfadAnsicht> {
   const zeile = await zeileVon(db, accountId);
   const erledigt = new Set(zeile?.lektionen ?? []);
+  const lektionen: readonly LektionKopf[] = PFADE[spiel].lektionen;
   return {
-    lektionen: LEKTIONEN.map((lektion) => ({
+    lektionen: lektionen.map((lektion) => ({
       id: lektion.id,
       titel: lektion.titel,
       kurz: lektion.kurz,
       uebung: lektion.uebung === true,
-      erledigt: erledigt.has(lektion.id),
+      erledigt: erledigt.has(ablage(spiel, lektion.id)),
     })),
     serie: serieHeute(standAus(zeile), heute(jetzt)),
     ziel: ZIEL_TAGE,
@@ -189,7 +246,8 @@ export interface Spieltag {
 }
 
 /**
- * Ein Spieltag: Lektion erledigt (`lektionId`) oder Uebungsrunde gespielt.
+ * Ein Spieltag: Lektion erledigt (`lektionId`, schon als `ablage`) oder
+ * Uebungsrunde gespielt.
  * Schreibt Serie und Lektion in einem Zug und vergibt bei Tag sieben das
  * Outfit.
  */
@@ -230,15 +288,25 @@ export async function lektionAbschliessen(
   accountId: string,
   lektionId: string,
   jetzt = new Date(),
+  spiel: LernSpiel = 'doppelkopf',
 ): Promise<Spieltag> {
-  const lektion = lektionVon(lektionId);
+  const lektion = lektionDes(spiel, lektionId);
   if (!lektion || lektion.uebung) throw notFound('lektionUnbekannt');
-  return spieltagEintragen(db, accountId, lektionId, jetzt);
+  return spieltagEintragen(db, accountId, ablage(spiel, lektionId), jetzt);
 }
 
-/** Eine Uebungsrunde ist abgerechnet — zaehlt als Spieltag und erledigt die Uebungslektion. */
-export async function uebungGespielt(db: Db, accountId: string, jetzt = new Date()): Promise<Spieltag> {
-  return spieltagEintragen(db, accountId, UEBUNGS_LEKTION, jetzt);
+/**
+ * Eine Uebungsrunde ist abgerechnet — zaehlt als Spieltag und erledigt die
+ * Uebungslektion des Spiels. Ein Spiel ohne Lernpfad zaehlt nur den Tag.
+ */
+export async function uebungGespielt(
+  db: Db,
+  accountId: string,
+  jetzt = new Date(),
+  spiel: string = 'doppelkopf',
+): Promise<Spieltag> {
+  const lektion = istLernSpiel(spiel) ? ablage(spiel, PFADE[spiel].uebungsLektion) : null;
+  return spieltagEintragen(db, accountId, lektion, jetzt);
 }
 
 // ---------------------------------------------------------------------------
