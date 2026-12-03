@@ -458,7 +458,7 @@
   z-index: 70;
   display: flex;
   flex-direction: column;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   background: #150c05 url('/hub/bg-laden.webp') center / cover no-repeat;
   /* --hb-probe-oben/-unten setzt nur die Probe ?dev=hub&iphone (hub-neu.css). */
