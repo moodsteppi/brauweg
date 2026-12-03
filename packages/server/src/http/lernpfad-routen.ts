@@ -22,6 +22,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { doppelkopf } from '@brauweg/game-doppelkopf';
+import { skat } from '@brauweg/game-skat';
 import { TAFEL_UEBUNGS_REGELN, tafelrunde } from '@brauweg/game-tafelrunde';
 
 import type { Db } from '../db/types.js';
@@ -43,18 +44,27 @@ const kennung = z.object({ id: z.string().regex(/^[a-z][a-z-]{1,39}$/) });
 const spielKennung = z.object({ spiel: z.string().refine(istLernSpiel) });
 
 /**
- * Der Uebungstisch je Spiel: vier Sitze, drei Bots der leichtesten Stufe,
+ * Der Uebungstisch je Spiel: ein Sitz fuer dich, der Rest Bots der leichtesten Stufe,
  * nicht in der Lobby (`on_request`) und ohne Rangliste (`training`).
  *
  * Doppelkopf spielt EINE Runde — die Tischregel verlangt die volle
  * Geberrotation, der Tisch endet aber nach der ersten Abrechnung (`uebung`,
  * runtime/party.ts). Tafelrunde hat keine Runden zum Abrechnen; dort laeuft
  * die Partie bis zum Ende, mit dem Uebungsregelsatz des Moduls (weniger
- * Leben, mehr Zeit zum Ruesten).
+ * Leben, mehr Zeit zum Ruesten). Skat sitzt zu dritt und spielt wie
+ * Doppelkopf ein Spiel; Kontra/Re bleibt dort aus, weil der Pfad es nicht
+ * erklaert — ein Knopf, den man nicht versteht, ist am ersten Tisch nur Laerm.
+ * Ramsch bleibt an: Ohne ihn wuerde bei drei Passen neu gegeben, und die
+ * Uebung zaehlte eine Runde, in der man keine Karte gelegt hat.
  */
-const UEBUNGSTISCH: Record<LernSpiel, () => { config: object; rounds: number }> = {
-  doppelkopf: () => ({ config: { ...doppelkopf.defaultConfig(), training: true }, rounds: doppelkopf.meta.rotationSize(4) }),
-  tafelrunde: () => ({ config: { ...TAFEL_UEBUNGS_REGELN, training: true }, rounds: tafelrunde.meta.rotationSize(4) }),
+const UEBUNGSTISCH: Record<LernSpiel, () => { config: object; rounds: number; seats: number }> = {
+  doppelkopf: () => ({
+    config: { ...doppelkopf.defaultConfig(), training: true },
+    rounds: doppelkopf.meta.rotationSize(4),
+    seats: 4,
+  }),
+  tafelrunde: () => ({ config: { ...TAFEL_UEBUNGS_REGELN, training: true }, rounds: tafelrunde.meta.rotationSize(4), seats: 4 }),
+  skat: () => ({ config: { ...skat.defaultConfig(), kontraRe: false, training: true }, rounds: skat.meta.rotationSize(3), seats: 3 }),
 };
 
 export function lernpfadRouten(app: FastifyInstance, deps: LernpfadRoutenDeps): void {
@@ -82,13 +92,13 @@ export function lernpfadRouten(app: FastifyInstance, deps: LernpfadRoutenDeps): 
 
   const uebung = async (request: FastifyRequest, spiel: LernSpiel): Promise<unknown> => {
     const accountId = await deps.requireAccount(request);
-    const { config, rounds } = UEBUNGSTISCH[spiel]();
+    const { config, rounds, seats } = UEBUNGSTISCH[spiel]();
     const tisch = await createTable(deps.db, {
       accountId,
       gameId: spiel,
       name: 'Übungsrunde',
       config,
-      seats: 4,
+      seats,
       rounds,
       visibility: 'on_request',
       fillWithBots: true,

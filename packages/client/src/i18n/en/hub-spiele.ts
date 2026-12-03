@@ -77,6 +77,7 @@ export default {
   'spielwahl.seite.zumSpiel': 'Play',
   'spielwahl.seite.lernen': 'Learn Doppelkopf',
   'spielwahl.seite.lernen.tafelrunde': 'Learn Tafelrunde',
+  'spielwahl.seite.lernen.skat': 'Learn Skat',
   'spielwahl.seite.rangliste': '{spiel} leaderboard',
   'spielwahl.seite.deutschland': 'Germany',
   'spielwahl.seite.ranglisteLaedt': 'Loading leaderboard…',

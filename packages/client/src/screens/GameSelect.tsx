@@ -150,6 +150,11 @@ export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
  */
 const zeigeKaufbares = (): boolean => !inApp && imUmfang('shop');
 
+/** Aus welchem Blatt der Lernpfad seine Karten zeigt. */
+function lernDeckSpiel(spiel: LernSpiel): 'doppelkopf' | 'skat' {
+  return spiel === 'skat' ? 'skat' : 'doppelkopf';
+}
+
 export function GameSelect({
   me,
   onPick,
@@ -510,9 +515,11 @@ export function GameSelect({
           >
             <Lernpfad
               spiel={lernenOffen}
+              // Die Karten im eigenen Blatt des Spiels. Tafelrunde zeigt keine
+              // Karten und bekommt das Doppelkopf-Blatt nur, weil der Typ eins will.
               deck={deckMitRuecken(
-                deckForGame('doppelkopf', me.themes.doppelkopf?.cardDeck),
-                me.themes.doppelkopf?.cardBack,
+                deckForGame(lernDeckSpiel(lernenOffen), me.themes[lernDeckSpiel(lernenOffen)]?.cardDeck),
+                me.themes[lernDeckSpiel(lernenOffen)]?.cardBack,
               )}
               onClose={() => setLernenOffen(null)}
               onUebung={(tableId) => {

@@ -174,7 +174,7 @@ test('Tafelrunde hat einen eigenen Pfad, die Serie bleibt eine', async (t) => {
   assert.equal(falsch.statusCode, 404);
   const uebung = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/tafelrunde/lektion/erste-partie/fertig', headers: s.kopf });
   assert.equal(uebung.statusCode, 404);
-  const ohnePfad = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/skat', headers: s.kopf });
+  const ohnePfad = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/poker', headers: s.kopf });
   assert.equal(ohnePfad.statusCode, 400);
 
   // Die Uebungspartie erledigt die Uebungslektion des eigenen Spiels.
@@ -196,6 +196,37 @@ test('der Tafelrunde-Uebungstisch: Bots, weniger Leben, mehr Zeit, nicht in der 
   assert.equal(tisch!.gameId, 'tafelrunde');
   assert.equal(tisch!.visibility, 'on_request');
   assert.equal((tisch!.filters as { uebung?: boolean }).uebung, true);
+});
+
+test('Skat: eigener Pfad, Uebung zu dritt ohne Kontra und ohne Rangliste', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+
+  const pfad = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/skat', headers: s.kopf });
+  assert.equal(pfad.statusCode, 200, pfad.body);
+  const ansicht = pfad.json() as { lektionen: { id: string; uebung: boolean }[] };
+  assert.equal(ansicht.lektionen.at(-1)!.uebung, true);
+  const lektion = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/skat/lektion/reizen', headers: s.kopf });
+  assert.equal(lektion.statusCode, 200, lektion.body);
+  const fertig = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/skat/lektion/karten/fertig', headers: s.kopf });
+  assert.equal(fertig.statusCode, 200, fertig.body);
+  const [zeile] = await s.ctx.db.select().from(schema.lernpfad).where(eq(schema.lernpfad.accountId, s.id));
+  assert.deepEqual(zeile!.lektionen, ['skat:karten']);
+
+  const antwort = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/skat/uebung', headers: s.kopf });
+  assert.equal(antwort.statusCode, 200, antwort.body);
+  const { tableId } = antwort.json() as { tableId: string };
+  const [tisch] = await s.ctx.db.select().from(schema.gameTable).where(eq(schema.gameTable.id, tableId));
+  assert.equal(tisch!.gameId, 'skat');
+  assert.equal(tisch!.seats, 3);
+  assert.equal(tisch!.visibility, 'on_request');
+  const [regeln] = await s.ctx.db
+    .select()
+    .from(schema.ruleSet)
+    .where(and(eq(schema.ruleSet.id, tisch!.ruleSetId), eq(schema.ruleSet.version, tisch!.ruleSetVersion)));
+  const config = regeln!.config as { kontraRe?: boolean; training?: boolean };
+  assert.equal(config.kontraRe, false);
+  assert.equal(config.training, true);
 });
 
 test('nach sieben Tagen gibt es das Outfit — genau einmal', async (t) => {

@@ -6,7 +6,7 @@
  * einer im Server.
  */
 
-export type LernSpiel = 'doppelkopf' | 'tafelrunde';
+export type LernSpiel = 'doppelkopf' | 'tafelrunde' | 'skat';
 
 export interface LernSpielInfo {
   /** „Doppelkopf lernen" */
@@ -26,6 +26,11 @@ export const LERN_SPIELE: Readonly<Record<LernSpiel, LernSpielInfo>> = {
     titel: 'Tafelrunde lernen',
     uebung: 'Übungspartie',
     uebungText: 'Eine Partie gegen drei leichte Bots, mit mehr Zeit zum Rüsten. Wenn sie vorbei ist, zählt sie für deine Serie.',
+  },
+  skat: {
+    titel: 'Skat lernen',
+    uebung: 'Übungsrunde',
+    uebungText: 'Ein Spiel gegen zwei leichte Bots, ohne Kontra. Wenn es abgerechnet ist, zählt es für deine Serie.',
   },
 };
 
