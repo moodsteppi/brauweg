@@ -34,6 +34,7 @@
 
 import { and, eq, gt, isNull, lt, ne, or } from 'drizzle-orm';
 import { LEKTIONEN, UEBUNGS_LEKTION, lektionVon } from '@brauweg/game-doppelkopf';
+import { SKAT_LEKTIONEN, SKAT_UEBUNGS_LEKTION, skatLektionVon } from '@brauweg/game-skat';
 import { TAFEL_LEKTIONEN, TAFEL_UEBUNGS_LEKTION, tafelLektionVon } from '@brauweg/game-tafelrunde';
 
 import type { Db } from './db/types.js';
@@ -65,6 +66,7 @@ interface Pfad {
 export const PFADE = {
   doppelkopf: { lektionen: LEKTIONEN, lektionVon, uebungsLektion: UEBUNGS_LEKTION },
   tafelrunde: { lektionen: TAFEL_LEKTIONEN, lektionVon: tafelLektionVon, uebungsLektion: TAFEL_UEBUNGS_LEKTION },
+  skat: { lektionen: SKAT_LEKTIONEN, lektionVon: skatLektionVon, uebungsLektion: SKAT_UEBUNGS_LEKTION },
 } as const satisfies Record<string, Pfad>;
 
 export type LernSpiel = keyof typeof PFADE;

@@ -69,8 +69,33 @@ Anfänger-Bots, mit 10 Leben und 90 s zum Rüsten (`UEBUNGS_REGELN`).
   Der Knopf „<Spiel> lernen" steht auf der Seite jedes Spiels mit Pfad
   (SpieleNeu, EinstiegEcke). Die Lernkarte auf dem Start bleibt Doppelkopf.
 - **Ein neues Spiel:** Lektionen im Modul, ein Eintrag in `PFADE` (Server)
-  samt Übungstisch in `UEBUNGSTISCH` (lernpfad-routen.ts), ein Eintrag in
-  `lernen/spiele.ts`, eine Zeile im Vertrag (`vertrag/lernpfad.test.ts`).
+  samt Übungstisch in `UEBUNGSTISCH` (lernpfad-routen.ts, mit eigener
+  Sitzzahl), ein Eintrag in `lernen/spiele.ts`, eine Zeile im Vertrag
+  (`vertrag/lernpfad.test.ts`).
+
+### Skat (seit dem 03.12.2026 nachts)
+
+Das dritte Spiel: fünf Lektionen (`karten`, `trumpf`, `bedienen`, `reizen`,
+`spielen`) und ein Übungsspiel (`erste-runde`) zu dritt gegen zwei
+Anfänger-Bots.
+
+- **Lektionen** in `packages/game-skat/src/lernen.ts`, nach außen als
+  `SKAT_LEKTIONEN` usw. Karten wie beim Doppelkopf, die Antworten aus der
+  Engine: `augen`/`sumAugen` (Augen, 61 zum Sieg), `trumpfLeiter` (11 bzw.
+  4 Trümpfe), `legalCards` (der Bube als Trumpf, nicht als Farbe),
+  `winningIndex`, `spitzen`/`farbGrandWert` (mit 1 = 20, ohne 3 = 44),
+  `reizLeiter`/`naechsterReiz` (18, 20, …). Die Sitze heißen wie beim
+  Doppelkopf (Du, Ole, Mia), nur ohne Kai.
+- **Übungstisch:** Standardregeln ohne Kontra/Re (der Pfad erklärt es nicht),
+  Ramsch bleibt an — sonst würde bei drei Passen neu gegeben und die Übung
+  zählte eine Runde ohne gelegte Karte. Wie beim Doppelkopf endet der Tisch
+  nach dem ersten abgerechneten Spiel.
+- **Tipp am Tisch:** `lernen/SkatTipp.tsx` in `SkatTable.tsx`, nur wenn
+  `table.uebung`. Beim Reizen nennt er den höchsten Farbspielwert aus
+  `reizHilfe` (vom Server gerechnet), sonst ein Satz je Phase.
+- **Blatt:** Der Lernpfad zeigt die Karten im Skat-Blatt des Kontos
+  (`deckForGame('skat', …)` in GameSelect), Tafelrunde und Doppelkopf im
+  Doppelkopf-Blatt.
 
 ## Wo was steht
 

@@ -269,7 +269,7 @@ export function LektionSpieler({
               });
             }}
           >
-            {startet ? 'Tisch wird gedeckt…' : spiel === 'doppelkopf' ? 'Runde starten' : 'Partie starten'}
+            {startet ? 'Tisch wird gedeckt…' : spiel === 'tafelrunde' ? 'Partie starten' : 'Runde starten'}
           </button>
         )}
         {amEnde && lektion?.uebung && !mitTisch && (
