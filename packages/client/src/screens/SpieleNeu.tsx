@@ -17,7 +17,7 @@ import { bannerFuer } from './StartNeu';
 import { SammelIcon, SammlungVorschau, type SammelBereich } from './SammlungVorschau';
 import { HubBildIcon } from './HubBildIcon';
 import { Herz } from './EinstiegEcke';
-import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
+import { type LernSpiel, hatLernpfad } from '../lernen/spiele';
 
 /**
  * Der Reiter „Spiele" im neuen Hub und die Übersichtsseite eines Spiels
@@ -829,7 +829,8 @@ export function SpielSeite({
         )}
         {onLernen && (
           <button type="button" className="hb-kn is-stimme is-haupt is-breit" onClick={onLernen}>
-            {hatLernpfad(game.id) ? LERN_SPIELE[game.id].titel : t('spielwahl.seite.lernen')}
+            {/* Doppelkopf behaelt seinen Schluessel; jedes weitere Spiel `….lernen.<spiel>` (beide Sprachen). */}
+            {t(game.id === 'doppelkopf' ? 'spielwahl.seite.lernen' : `spielwahl.seite.lernen.${game.id}`)}
           </button>
         )}
 

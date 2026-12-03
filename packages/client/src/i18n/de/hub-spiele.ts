@@ -82,6 +82,7 @@ export default {
   'spielwahl.seite.tisch': 'Tisch',
   'spielwahl.seite.zumSpiel': 'Zum Spiel',
   'spielwahl.seite.lernen': 'Doppelkopf lernen',
+  'spielwahl.seite.lernen.tafelrunde': 'Tafelrunde lernen',
   'spielwahl.seite.rangliste': 'Rangliste {spiel}',
   'spielwahl.seite.deutschland': 'Deutschland',
   'spielwahl.seite.ranglisteLaedt': 'Rangliste wird geladen…',
