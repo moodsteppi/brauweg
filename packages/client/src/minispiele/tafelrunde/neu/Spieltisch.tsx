@@ -55,6 +55,7 @@ import { Abschluss } from './Abschluss';
 import { Bank } from './Bank';
 import { Einheitenblatt } from './Einheitenblatt';
 import { Einweisung, einweisungGesehen } from './Einweisung';
+import { uebungstipp } from './uebungstipp';
 import { Feld, Hexbrett, type Reichweitenwahl, Schauplatzgrund, aufBrett } from './Feld';
 import { Figur, Muenze, Sterne, uiHintergrund } from './grafik';
 import { Kampf } from './Kampf';
@@ -137,6 +138,7 @@ export function Spieltisch({
   onAktion,
   onZurueck,
   onNochmal,
+  uebung = false,
 }: {
   /** Kennung des Tisches — aus ihr kommt der Schauplatz der Partie. */
   tischKennung: string;
@@ -154,6 +156,8 @@ export function Spieltisch({
   onAktion: (aktion: Aktion) => void;
   onZurueck: () => void;
   onNochmal: () => void;
+  /** Uebungstisch aus dem Lernpfad (`uebung` in der Tischnachricht): Tipps zur Lage. */
+  uebung?: boolean;
 }): React.JSX.Element {
   const { katalog, synergieTabelle, stufenwerte, faehigkeiten } = wissen;
   const eigenes = sicht.eigenes;
@@ -782,6 +786,23 @@ export function Spieltisch({
           onFertig={() => setEinweisungWeg(true)}
         />
       )}
+      {/* Am Uebungstisch ein Satz zur Lage (uebungstipp.ts) — erst nach der
+          Einweisung, die an derselben Stelle steht, und nie ueber dem Regelblatt. */}
+      {uebung && einweisungWeg && !regelnOffen && (() => {
+        const tipp = uebungstipp({
+          phase: sicht.phase,
+          eigenes,
+          legal,
+          verschmelzZahl: sicht.verschmelzZahl,
+          nameVon: (id) => katalog[id]?.name ?? id,
+        });
+        return tipp ? (
+          <p className={stil.uebungstipp} role="status">
+            <b aria-hidden="true">?</b>
+            <span>{tz(`neu.tipp.${tipp.schluessel}`, tipp.werte)}</span>
+          </p>
+        ) : null;
+      })()}
       {regelnOffen && (
         <Regelblatt
           wissen={{ katalog, faehigkeiten, synergieTabelle, verschmelzZahl: sicht.verschmelzZahl }}

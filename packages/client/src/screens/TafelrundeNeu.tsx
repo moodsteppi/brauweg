@@ -280,6 +280,7 @@ export function TafelrundeNeu({
       onAktion={(aktion) => tisch.send(aktion)}
       onZurueck={verlasseUndZurueck}
       onNochmal={lobby.nochmal}
+      uebung={tisch.table?.uebung === true}
     />
   );
 }

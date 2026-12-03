@@ -59,7 +59,7 @@ export default {
   'kosmetik.skin-jonas': 'Jonas',
   'kosmetik.hut-krone': 'Krone',
   'kosmetik.hut-partyhut': 'Partyhut',
-  'kosmetik.hut-doktorhut': 'Doko-Doktorhut',
+  'kosmetik.hut-doktorhut': 'Doktorhut',
   'kosmetik.brille-keine': 'Ohne Brille',
   'kosmetik.brille-sonnenbrille': 'Sonnenbrille',
   'kosmetik.brille-lesebrille': 'Lesebrille',

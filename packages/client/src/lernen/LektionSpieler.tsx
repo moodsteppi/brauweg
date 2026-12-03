@@ -480,9 +480,9 @@ function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }
       {tag.belohnung ? (
         <>
           <div className="ln-feier-pinguin">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={11} titel="Pinguin als Doko-Meister" />
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={11} titel="Pinguin als Lern-Meister" />
           </div>
-          <h2>Doko-Meister!</h2>
+          <h2>Lern-Meister!</h2>
           <p>Sieben Tage am Stück - dein Pinguin hat sich Doktorhut und Meisterrobe verdient. Beides liegt jetzt in deinem Kleiderschrank.</p>
         </>
       ) : (
@@ -502,7 +502,7 @@ function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }
           </p>
           {tag.serie < ziel && !tag.pfad.belohnt && (
             <p className="hb-klein">
-              Noch {ziel - tag.serie} {ziel - tag.serie === 1 ? 'Tag' : 'Tage'} bis zum Doko-Meister-Outfit.
+              Noch {ziel - tag.serie} {ziel - tag.serie === 1 ? 'Tag' : 'Tage'} bis zum Lern-Meister-Outfit.
             </p>
           )}
         </>

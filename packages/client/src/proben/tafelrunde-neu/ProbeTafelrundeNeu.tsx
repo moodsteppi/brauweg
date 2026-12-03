@@ -12,7 +12,8 @@
  * (Marke angetippt: Ring und Pop-up), blatt (Einheitenblatt), regeln, fremd
  * (Mitspieler oben angetippt: sein Brett statt des eigenen), kampf,
  * kampfladen (Kampf mit aufgeklapptem Laden), zuschauen (eigener Kampf
- * vorbei, andere laufen noch), ende.
+ * vorbei, andere laufen noch), ende. Dazu `&uebung` fuer jeden Fall: der
+ * Tisch als Uebungstisch aus dem Lernpfad, mit Tipp zur Lage (uebungstipp.ts).
  */
 
 import { useEffect, useMemo } from 'react';
@@ -173,6 +174,7 @@ export function ProbeTafelrundeNeu(): React.JSX.Element {
       onAktion={nichts}
       onZurueck={nichts}
       onNochmal={nichts}
+      uebung={new URLSearchParams(window.location.search).has('uebung')}
     />
   );
 }

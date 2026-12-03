@@ -49,7 +49,7 @@ export default {
   'kosmetik.skin-jonas': 'Jonas',
   'kosmetik.hut-krone': 'Crown',
   'kosmetik.hut-partyhut': 'Party Hat',
-  'kosmetik.hut-doktorhut': 'Doko Mortarboard',
+  'kosmetik.hut-doktorhut': 'Mortarboard',
   'kosmetik.brille-keine': 'No Glasses',
   'kosmetik.brille-sonnenbrille': 'Sunglasses',
   'kosmetik.brille-lesebrille': 'Reading Glasses',
