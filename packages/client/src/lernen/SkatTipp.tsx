@@ -39,8 +39,8 @@ export function skatTippText(round: SkatRoundView, meinSitz: number): React.Reac
       const bestes = farben.length > 0 ? Math.max(...farben.map((z) => z.maxWert)) : 0;
       return (
         <>
-          Dein höchstes Farbspiel ist <b>{bestes}</b> wert. Reiz nicht höher — und hast du kaum Buben und Trümpfe, sag
-          lieber <b>„Weg"</b>.
+          Dein höchstes Farbspiel ist <b>{bestes}</b> wert — für ein Farbspiel reiz nicht höher. Hast du kaum Buben und
+          Trümpfe, sag lieber <b>„Weg"</b>.
         </>
       );
     }
@@ -63,6 +63,15 @@ export function skatTippText(round: SkatRoundView, meinSitz: number): React.Reac
         </>
       ) : null;
     case 'stich': {
+      // Ramsch (alle haben gepasst): kein Alleinspieler, keine Partner.
+      if (round.gameType?.kind === 'ramsch') {
+        return (
+          <>
+            <b>Ramsch:</b> Jeder spielt für sich, wer die meisten Augen hat, verliert. Wirf Asse und Zehnen ab, wenn du
+            nicht bedienen musst.
+          </>
+        );
+      }
       if (!dran) {
         return allein ? (
           <>Du spielst allein gegen beide. Schau, welche Trümpfe noch fallen.</>
