@@ -431,6 +431,31 @@ describe('Einweisung fuer Neue', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('behaelt den Schritt ueber einen Kampf hinweg (codex, 03.12.)', () => {
+    const { rerender } = tisch();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.getByRole('dialog', { name: 'Aufs Feld ziehen' })).toBeTruthy();
+    const mit = (phase: 'kampf' | 'vorbereitung') => (
+      <Spieltisch
+        tischKennung="t1"
+        sicht={ruestsicht({ phase })}
+        wissen={WISSEN}
+        legaleZuege={ZUEGE}
+        revision={6}
+        frist={null}
+        rundenfrist={null}
+        sitze={[]}
+        onAktion={() => {}}
+        onZurueck={() => {}}
+        onNochmal={() => {}}
+      />
+    );
+    rerender(mit('kampf'));
+    expect(screen.queryByRole('dialog', { name: 'Aufs Feld ziehen' })).toBeNull();
+    rerender(mit('vorbereitung'));
+    expect(screen.getByRole('dialog', { name: 'Aufs Feld ziehen' })).toBeTruthy();
+  });
+
   it('laesst sich ueberspringen und kommt im Kampf und fuer Zuschauer gar nicht', () => {
     const { unmount } = tisch({ sicht: ruestsicht({ phase: 'kampf' }) });
     expect(screen.queryByRole('dialog')).toBeNull();

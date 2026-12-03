@@ -47,11 +47,14 @@ const SCHRITTE = ['kaufen', 'aufstellen', 'verschmelzen', 'bereit'] as const;
 
 export function Einweisung({
   verschmelzZahl,
+  versteckt = false,
   onFertig,
 }: {
   verschmelzZahl: number;
+  /** Im Kampf und unter dem Regelblatt: nicht zeigen, aber den Schritt behalten. */
+  versteckt?: boolean;
   onFertig: () => void;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const [schritt, setSchritt] = useState(0);
   const name = SCHRITTE[schritt]!;
   const letzter = schritt === SCHRITTE.length - 1;
@@ -59,6 +62,7 @@ export function Einweisung({
     merkeGesehen();
     onFertig();
   };
+  if (versteckt) return null;
   return (
     <section className={stil.einweisung} role="dialog" aria-label={tz(`neu.einweisung.${name}.titel`)}>
       <h2>{tz(`neu.einweisung.${name}.titel`)}</h2>
