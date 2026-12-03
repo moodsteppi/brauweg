@@ -25,7 +25,7 @@ export const BRO_SPIELE: readonly {
   {
     id: "kegeln",
     name: "Pinguin-Kegeln",
-    bild: "/hub/banner-kegeln.webp",
+    bild: "/kegeln/kachel.webp",
     spieler: "1–4 Spieler · Fernseher als Bahn",
   },
 ];

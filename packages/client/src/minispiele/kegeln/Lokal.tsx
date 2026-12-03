@@ -10,7 +10,7 @@ import { erstellen, rangliste, sichtFuer, werfen, type Partie } from '@brauweg/g
 import { frischerSatz, type Durchgaenge } from '@brauweg/game-kegeln/wertung';
 import type { BuehnenWurf } from './Buehne';
 import { FARBEN, Spielansicht } from './Spielansicht';
-import { Zettel } from './Zettel';
+import { Endstand } from './Endstand';
 
 export interface Mitspieler { name: string; bot: BotStufe | null }
 
@@ -159,14 +159,15 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
             </div>
           )}
           {partie.fertig && !wurf && (
-            <div className="kg-ergebnis" role="dialog" aria-label="Ergebnis">
-              <small>SPIEL VORBEI</small>
-              <h2>{spieler.length === 1 ? `${sicht.boegen[0]!.gesamt} Punkte!` : platz[0] && platz.filter((p) => p.platz === 1).length === 1 ? `${namen[platz[0].sitz]} gewinnt!` : 'Unentschieden!'}</h2>
-              {rekord && <p className="kg-rekord">Neue Bestleistung!</p>}
-              <ol>{platz.map((p) => <li key={p.sitz}><b>{p.platz}.</b><i style={{ background: FARBEN[p.sitz] }} />{namen[p.sitz]}<strong>{p.punkte}</strong></li>)}</ol>
-              <div className="kg-zettel-scroll"><Zettel namen={namen} farben={FARBEN} boegen={sicht.boegen} durchgaenge={durchgaenge} amZug={null} kompakt /></div>
-              <div className="kg-zeile"><button className="kg-gold" onClick={onNochmal}>Nochmal</button><button className="kg-zweit" onClick={onNeu}>Andere Runde</button></div>
-            </div>
+            <Endstand
+              titel={spieler.length === 1 ? `${sicht.boegen[0]!.gesamt} Punkte!` : platz.filter((p) => p.platz === 1).length === 1 ? `${namen[platz[0]!.sitz]} gewinnt!` : 'Unentschieden!'}
+              untertitel={spieler.length === 1 ? (durchgaenge === 5 ? 'Kurze Runde' : 'Klassische Runde') : undefined}
+              hinweis={rekord ? 'Neue Bestleistung auf diesem Gerät!' : null}
+              feiern={rekord || platz.filter((p) => p.platz === 1).length === 1}
+              plaetze={platz.map((p) => ({ sitz: p.sitz, name: namen[p.sitz]!, farbe: FARBEN[p.sitz]!, punkte: p.punkte, platz: p.platz }))}
+              boegen={sicht.boegen} durchgaenge={durchgaenge} namen={namen} farben={FARBEN}
+              kinder={<><button className="kg-gold" onClick={onNochmal}>Nochmal</button><button className="kg-zweit" onClick={onNeu}>Andere Runde</button><button className="kg-zweit" onClick={onBack}>Zurück</button></>}
+            />
           )}
         </>
       }

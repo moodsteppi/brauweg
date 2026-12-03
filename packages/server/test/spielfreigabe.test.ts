@@ -351,7 +351,7 @@ test('Abstimmung: eine Stimme pro Konto und Spiel, nach neuem Abruf erhalten', a
   assert.ok(offen.json().every((g: { meineStimme: boolean }) => !g.meineStimme));
 });
 
-test('alle 15 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', async t => {
+test('alle 14 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', async t => {
   const s = await setup(); t.after(() => s.close());
   const bald = (await spiele(s, 'app')).filter(g => g.availability === 'preview' && g.id !== 'partykiste');
   // 18 seit dem 04.11.2026: Die Vorschau „Drecksau“ ist als DreckBro spielbar geworden.
@@ -359,8 +359,9 @@ test('alle 15 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', 
   // 18 seit dem 30.11.2026: Pinguin-Kegeln steht in der App auf „Bald“ (registry.ts, FREIGABE).
   // 16 seit dem 01.12.2026: Schwimmen ist keine Vorschau mehr, sondern ein lokaler
   // Tisch (fcf14e4e), und Cambio ist in der App spielbar (Emile: fertig).
-  // 15 seit dem 03.12.2026: Tafelrunde ist in der App spielbar (Robin).
-  assert.equal(bald.length, 15);
+  // 15 seit dem 02.12.2026: Pinguin-Kegeln ist in der App spielbar (registry.ts, FREIGABE).
+  // 14 seit dem 03.12.2026: Tafelrunde ist in der App spielbar (Robin).
+  assert.equal(bald.length, 14);
   for (const spiel of bald) {
     assert.equal(spiel.abstimmbar, true, spiel.id);
     const res = await s.app.inject({ method: 'POST', url: `/api/games/${spiel.id}/vote`, headers: s.anna('app') });

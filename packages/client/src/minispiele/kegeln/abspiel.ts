@@ -3,7 +3,7 @@
  *
  * Die Physik (game-kegeln/physik.ts) rechnet in festen Schritten und zeichnet
  * 60 Bilder je Sekunde auf. Die Bühne spielt sie nicht stur ab, sondern
- * erzählt: Anlauf des Pinguins, die Kugel rollt in Echtzeit, beim Einschlag
+ * erzählt: kurzes Ausholen, die Kugel rollt in Echtzeit, beim Einschlag
  * Zeitlupe, danach ein Moment zum Staunen und das Abräumen. Diese Datei ist
  * die reine Zeitrechnung dazu, ohne three und ohne React, damit sie sich
  * prüfen lässt.
@@ -12,8 +12,8 @@ import { AUFNAHME_JEDER, BILD_LAENGE } from '@brauweg/game-kegeln/physik';
 import { DT } from '@brauweg/game-kegeln/bahn';
 
 export const BILD_DAUER = DT * AUFNAHME_JEDER;
-/** Anlauf bis zum Loslassen (s). */
-export const ANLAUF = 1.05;
+/** Kurzes Ausholen der Kugel bis zum Start der Physik (s); seit dem 02.12.2026 ohne Werfer. */
+export const ANLAUF = 0.32;
 /** Zeitlupe: Faktor und wie lange (in Physikzeit) um die Ankunft herum. */
 export const ZEITLUPE = 0.3;
 const LUPE_VOR = 0.1;

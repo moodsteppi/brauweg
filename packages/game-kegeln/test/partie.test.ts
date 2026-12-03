@@ -170,3 +170,18 @@ test('Modul: online ist die Wurfnummer Pflicht, die Anfrage-ID steht im Protokol
   const q = kegeln.act(kegeln.createParty({ config: { durchgaenge: 5 }, seats: 1, rounds: 1, seed: 1 } as never), 0, { art: 'wurf', eingabe: E, nr: 1, anfrage: '<script>' });
   assert.equal(q.protokoll[0]!.anfrage, undefined);
 });
+
+test('Modul: fertiger Bogen meldet Bestleistung je Länge, Gegangene nicht', () => {
+  let p = kegeln.createParty({ config: { durchgaenge: 5 }, seats: 2, rounds: 1, seed: 3 } as never);
+  p = kegeln.markLeft(p, 1);
+  let n = 0;
+  while (!kegeln.isFinished(p) && n++ < 50) {
+    const s = kegeln.currentActor(p)!;
+    p = kegeln.act(p, s, kegeln.botAction(kegeln.viewFor(p, s), 'genie'));
+  }
+  const st = kegeln.standings(p) as (ReturnType<typeof kegeln.standings>[number] & { bestleistungen?: { inhaltId: string; wert: number; richtung: string }[] })[];
+  assert.deepEqual(st[0]!.bestleistungen, [{ inhaltId: 'kurz', wert: st[0]!.points, richtung: 'hoch' }]);
+  assert.equal(st[1]!.bestleistungen, undefined);
+  const laufend = kegeln.standings(kegeln.createParty({ config: { durchgaenge: 10 }, seats: 1, rounds: 1, seed: 1 } as never)) as { bestleistungen?: unknown }[];
+  assert.equal(laufend[0]!.bestleistungen, undefined);
+});
