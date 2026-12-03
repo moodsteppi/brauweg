@@ -1719,6 +1719,20 @@
   opacity: 0.3;
 }
 
+/* Kaufflug (Kaufflug.tsx): Die Einheit steht schon auf dem Platz, sichtbar
+   wird sie erst, wenn der Flieger ankommt. */
+.einheit[data-landet] {
+  visibility: hidden;
+}
+
+.kaufflug {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35));
+}
+
 .einheit[data-gewaehlt] .feldFigur {
   filter: drop-shadow(0 0 4px var(--tn-gold)) drop-shadow(0 0 2px var(--tn-gold));
 }

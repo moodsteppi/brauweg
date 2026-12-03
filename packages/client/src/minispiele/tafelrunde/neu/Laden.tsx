@@ -89,6 +89,7 @@ function Kartenbild({ einheit }: { einheit: Einheit }): React.JSX.Element {
 /** Eine Porträtkarte im Laden. */
 export function Portraetkarte({
   einheit,
+  ladenplatz,
   kaufbar,
   verschmilzt,
   trifft,
@@ -97,6 +98,8 @@ export function Portraetkarte({
   onBlatt,
 }: {
   einheit: Einheit | undefined;
+  /** Fuer den Kaufflug (Kaufflug.tsx): Von hier startet die Einheit. */
+  ladenplatz?: number;
   kaufbar: boolean;
   /** Mit diesem Kauf ist die letzte fehlende Kopie da. */
   verschmilzt: boolean;
@@ -117,6 +120,7 @@ export function Portraetkarte({
   return (
     <li
       className={stil.karte}
+      data-ladenplatz={ladenplatz}
       data-rahmen={kostenStufe(einheit.kosten)}
       /* Gibt es das Rahmenbild, traegt der Knopf keinen eigenen Rand — sonst
          saehe man zwei (Stylesheet, `.karteKnopf`). */
@@ -260,6 +264,7 @@ export function Laden({
             <Portraetkarte
               key={platz}
               einheit={einheit}
+              ladenplatz={platz}
               kaufbar={darf}
               verschmilzt={id ? fehlen(id) === 1 : false}
               trifft={trifft}

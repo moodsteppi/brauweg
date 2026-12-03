@@ -160,6 +160,7 @@ export function Einheitsbild({
   ring,
   gewaehlt,
   versteckt,
+  landet,
   spiegeln,
   klasse,
 }: {
@@ -170,6 +171,8 @@ export function Einheitsbild({
   gewaehlt: boolean;
   /** Haengt gerade am Finger — der Platz zeigt sie nur noch blass. */
   versteckt: boolean;
+  /** Fliegt gerade aus dem Laden heran (Kaufflug.tsx): noch nicht zeigen. */
+  landet?: boolean;
   spiegeln?: boolean;
   klasse?: string;
 }): React.JSX.Element {
@@ -178,6 +181,7 @@ export function Einheitsbild({
       className={`${stil.einheit} ${klasse ?? ''}`.trim()}
       data-gewaehlt={gewaehlt ? '' : undefined}
       data-versteckt={versteckt ? '' : undefined}
+      data-landet={landet ? '' : undefined}
       data-ring={ring ? '' : undefined}
       style={ring ? ({ '--ring': ring } as React.CSSProperties) : undefined}
       aria-hidden="true"

@@ -59,6 +59,7 @@ import { uebungstipp } from './uebungstipp';
 import { Feld, Hexbrett, type Reichweitenwahl, Schauplatzgrund, aufBrett } from './Feld';
 import { Figur, Muenze, Sterne, uiHintergrund } from './grafik';
 import { Kampf } from './Kampf';
+import { Kaufflug, useKaufflug } from './Kaufflug';
 import { useTafelklang } from './klaenge';
 import { Kopfband, type Sitzzeile, sitzName } from './Kopfband';
 import { Bereitknopf, Goldstand, Laden, Shopleiste } from './Laden';
@@ -227,6 +228,15 @@ export function Spieltisch({
     },
     [wartet, revision, onAktion],
   );
+
+  /* Gekauft wird mit Flug von der Ladenkarte auf den Platz (Kaufflug.tsx).
+     Gestartet wird nur, wenn der Kauf auch wirklich rausgeht. */
+  const kaufflug = useKaufflug(eigenes ?? null);
+  const kaufe = (platz: number): void => {
+    if (wartet) return;
+    kaufflug.starte(platz, eigenes?.laden[platz] ?? null);
+    schicke({ typ: 'kaufen', platz });
+  };
 
   // --- Verschmelzen sichtbar machen ----------------------------------------
 
@@ -498,6 +508,7 @@ export function Spieltisch({
       onTippe={tippeOrt}
       onNachsehen={(ort) => sieheNach(null, ort)}
       marke={marke}
+      landetAuf={kaufflug.flug?.verstecken ? kaufflug.flug.ziel : null}
     />
   ) : null;
   const bank = bankMit();
@@ -613,7 +624,7 @@ export function Spieltisch({
                     darfHandeln={darfHandeln}
                     fehlen={fehlen}
                     trifft={trifft}
-                    onKauf={(platz) => schicke({ typ: 'kaufen', platz })}
+                    onKauf={kaufe}
                     onBlatt={setLadenBlatt}
                     onZuklappen={() => setLadenOffen(false)}
                   />
@@ -708,7 +719,7 @@ export function Spieltisch({
                   darfHandeln={darfHandeln}
                   fehlen={fehlen}
                   trifft={trifft}
-                  onKauf={(platz) => schicke({ typ: 'kaufen', platz })}
+                  onKauf={kaufe}
                   onBlatt={setLadenBlatt}
                 />
               )}
@@ -759,7 +770,7 @@ export function Spieltisch({
           werte={stufenwerte[ladenEinheit.id]?.[0]}
           faehigkeit={faehigkeiten[ladenEinheit.id]}
           markennamen={namen}
-          onKaufen={kaufbar.has(ladenBlatt) && darfHandeln ? () => schicke({ typ: 'kaufen', platz: ladenBlatt }) : undefined}
+          onKaufen={kaufbar.has(ladenBlatt) && darfHandeln ? () => kaufe(ladenBlatt) : undefined}
           onMarke={(m) => setMarkePopup(m)}
           escapeAus={markePopup !== null}
           onSchliessen={() => setLadenBlatt(null)}
@@ -859,6 +870,14 @@ export function Spieltisch({
           onNochmal={onNochmal}
           onZurueck={onZurueck}
           onZusehen={endanlass === 'aus' ? () => setEndbildWeg('aus') : undefined}
+        />
+      )}
+      {kaufflug.flug && (
+        <Kaufflug
+          key={kaufflug.flug.nr}
+          flug={kaufflug.flug}
+          einheit={katalog[kaufflug.flug.einheitId]}
+          onGelandet={kaufflug.gelandet}
         />
       )}
     </main>
