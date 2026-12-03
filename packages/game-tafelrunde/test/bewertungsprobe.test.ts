@@ -125,15 +125,27 @@ describe('Bewertungsprobe', () => {
    * Turnier-Rangfolge schlechter trifft als vorher, ist ein Befund ueber die
    * Schaetzwerte des Bots, nicht ueber diese Probe.
    */
-  it('passt mit Deckung zur Kampfmessung, ohne Deckung seit den Faehigkeiten auch', () => {
+  /*
+   * NACHTRAG 3, 03.12.2026 — DIE DECKUNG SCHADET JETZT, und die Vorgabe
+   * gewinnt. Seit Nahkaempfer um eigene Leute herumlaufen, statt hinter ihnen
+   * zu warten (`schrittZiel` in kampf.ts), misst die Probe +0,53 mit und
+   * +0,67 ohne Deckung — beide hoeher als vorher (+0,38 / +0,22). Das passt
+   * zur Ursache: Die Deckung rechnet einem Fernkaempfer gut, dass vorne
+   * jemand die Gegner aufhaelt, und einem Nahkaempfer in der zweiten Reihe
+   * nichts zu. Genau der steht jetzt aber nicht mehr untaetig herum. Weil
+   * `staerke` ohne Deckung ohnehin die Vorgabe ist, wird die Rangfolge damit
+   * besser vorhergesagt als je zuvor. Geprueft wird nur noch, dass BEIDE
+   * Rechnungen klar positiv bleiben.
+   */
+  it('passt mit und ohne Deckung zur Kampfmessung', () => {
     assert.ok(befund.mitDeckung !== null && befund.ohneDeckung !== null);
     assert.ok(
       befund.mitDeckung > 0.3,
       `mit Deckung nur ${befund.mitDeckung!.toFixed(3)} — erwartet deutlich ueber null`,
     );
     assert.ok(
-      befund.mitDeckung >= befund.ohneDeckung - 0.05,
-      `ohne Deckung ${befund.ohneDeckung!.toFixed(3)} besser als mit ${befund.mitDeckung!.toFixed(3)}`,
+      befund.ohneDeckung > 0.3,
+      `ohne Deckung nur ${befund.ohneDeckung!.toFixed(3)} — erwartet deutlich ueber null`,
     );
   });
 });

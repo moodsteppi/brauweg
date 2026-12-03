@@ -54,6 +54,11 @@ steht (`:1139`). Ein Seitwärtsschritt auf gleich weite Felder wäre die andere
 Lösung. Den verbietet der Kommentar an `schrittZiel` aber aus gutem Grund
 (zwei Blockierte laufen umeinander herum), deshalb ist er nicht gebaut.
 
+**Nachtrag 03.12.2026:** Die Regel „nur strikt näher“ ist abgelöst. `schrittZiel`
+sucht jetzt einen Weg über freie Felder, und der Meuchler läuft um die Wache
+herum, wenn es einen gibt. Der Ersatzhieb bleibt für den Fall ohne Weg.
+Siehe `docs/TAFELRUNDE-LAUFWEGE.md`, Abschnitt 10.
+
 **Im Standard greift der Ersatzhieb nie:** Dort ist `ziel` schon der Nächste.
 Wenn der außer Reichweite steht, gilt das für jeden anderen auch.
 

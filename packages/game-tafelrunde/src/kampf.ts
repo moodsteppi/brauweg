@@ -62,9 +62,11 @@ import {
   faehigkeitVon,
 } from './faehigkeiten.js';
 import {
+  ARENA_FELDER,
   type Seite,
   SEITEN,
   arenaAbstand,
+  arenaNachbarn,
   arenaNachbarnFuer,
   gegenseite,
   nachArena,
@@ -1079,17 +1081,68 @@ function sucheWunde(wer: Streiter, alle: readonly Streiter[]): Streiter | null {
 }
 
 /**
- * Der Nachbarplatz, der dem Ziel naeher liegt und frei ist — oder null.
+ * Wie viele Schritte jedes freie Feld von einem Feld in Reichweite des Ziels
+ * entfernt ist — gezaehlt nur ueber freie Felder.
  *
- * Ausschliesslich STRIKT naeher. Ein Zug auf ein gleich weit entferntes Feld
- * saehe wie Ausweichen aus, fuehrt aber dazu, dass zwei blockierte Einheiten
- * bis zum Zeitablauf umeinander herumlaufen und dabei jeden Takt ein Ereignis
- * ins Protokoll schreiben. Wer nicht naeher kommt, bleibt stehen; dass eine
- * eingekeilte Einheit ihr Ziel dann womoeglich nie erreicht, faengt die
- * Hoechstdauer ab.
+ * Eine Breitensuche ruckwaerts: Sie beginnt bei allen freien Feldern, von
+ * denen aus `wer` das Ziel treffen koennte, und laeuft von dort ueber freie
+ * Felder nach aussen. Das eigene Feld von `wer` zaehlt als frei — er steht ja
+ * nur sich selbst im Weg. Was in der Karte fehlt, ist von keinem Treffplatz
+ * aus zu erreichen.
  *
- * Bei mehreren gleich guten Feldern gewinnt das erste in der Ordnung von
- * `arenaNachbarnFuer` — fest und damit wiederholbar.
+ * Die Reihenfolge der Nachbarn spielt hier keine Rolle: Die Karte ist eine
+ * Menge von Abstaenden, und die sind unter der Spiegelung von selbst gleich.
+ */
+function wegkarte(
+  wer: Streiter,
+  zielPlatz: number,
+  belegt: ReadonlyMap<number, number>,
+): Map<number, number> {
+  const frei = (platz: number) => platz === wer.platz || !belegt.has(platz);
+  const karte = new Map<number, number>();
+  let rand: number[] = [];
+  for (let platz = 0; platz < ARENA_FELDER; platz++) {
+    if (!frei(platz) || arenaAbstand(platz, zielPlatz) > wer.werte.reichweite) continue;
+    karte.set(platz, 0);
+    rand.push(platz);
+  }
+  for (let tiefe = 1; rand.length > 0; tiefe++) {
+    const naechster: number[] = [];
+    for (const platz of rand) {
+      for (const nachbar of arenaNachbarn(platz)) {
+        if (karte.has(nachbar) || !frei(nachbar)) continue;
+        karte.set(nachbar, tiefe);
+        naechster.push(nachbar);
+      }
+    }
+    rand = naechster;
+  }
+  return karte;
+}
+
+/**
+ * Das freie Nachbarfeld, das auf dem kuerzesten freien Weg zum Ziel liegt —
+ * oder null, wenn es keinen solchen Weg gibt.
+ *
+ * SEIT DEM 03.12.2026 EIN WEG UND NICHT MEHR DER GERADE SCHRITT. Vorher ging
+ * eine Einheit nur auf ein Feld, das nach Luftlinie STRIKT naeher am Ziel lag.
+ * Stand ein eigener Nahkaempfer davor, gab es so ein Feld nicht, und der
+ * zweite blieb stehen, bis der vordere fiel — Robin hat es in der ersten Runde
+ * gesehen (Schildpinguin vorn, Laternengeist dahinter, der Laternengeist
+ * 33,7 s untaetig). In 500 Bot-Partien stand in 62 % der Kaempfe mindestens
+ * eine Einheit drei Sekunden und laenger so herum, obwohl ein freier Weg um
+ * den Vordermann herum bestand.
+ *
+ * KEIN KREISLAUFEN, aus demselben Grund wie frueher das "strikt": Der Schritt
+ * geht immer auf ein Feld, dessen Wegabstand um eins KLEINER ist als der
+ * eigene. Solange sich niemand bewegt, kommt die Einheit also mit jedem
+ * Schritt an, und zwei Einheiten koennen nicht um ein Feld herum tanzen. Wer
+ * gar keinen Weg hat, bleibt stehen (die Hoechstdauer faengt den Rest ab).
+ *
+ * Bei mehreren gleich kurzen Wegen gewinnt das Feld, das nach Luftlinie
+ * naeher am Ziel liegt, dann das erste in der Ordnung von
+ * `arenaNachbarnFuer`. Ohne Hindernis ist das genau der alte gerade Schritt —
+ * der Anmarsch auf offenem Feld sieht aus wie vorher.
  *
  * DIE SEITE GEHOERT IN DIESE ZEILE, sonst waere der Kampf nicht
  * spiegelaequivariant: Die Nachbarordnung des odd-r-Rasters haengt an der
@@ -1104,14 +1157,49 @@ function schrittZiel(
   zielPlatz: number,
   belegt: ReadonlyMap<number, number>,
 ): number | null {
+  const karte = wegkarte(wer, zielPlatz, belegt);
+  const eigener = karte.get(wer.platz);
+  if (eigener === undefined) return null;
   let bestes: number | null = null;
-  let besterAbstand = arenaAbstand(wer.platz, zielPlatz);
+  let besteLuftlinie = Infinity;
   for (const platz of arenaNachbarnFuer(wer.platz, wer.seite)) {
-    if (belegt.has(platz)) continue;
+    if (belegt.has(platz) || karte.get(platz) !== eigener - 1) continue;
     const d = arenaAbstand(platz, zielPlatz);
-    if (d < besterAbstand) {
+    if (d < besteLuftlinie) {
       bestes = platz;
-      besterAbstand = d;
+      besteLuftlinie = d;
+    }
+  }
+  return bestes;
+}
+
+/**
+ * Der Gegner, den `wer` auf dem kuerzesten freien Weg erreicht, samt erstem
+ * Schritt — oder null. Gebraucht, wenn das gewaehlte Ziel rundum zugestellt
+ * ist: Dann soll die Einheit nicht neben dem Gedraenge warten, sondern den
+ * naechsten Gegner angehen, an den sie herankommt.
+ *
+ * Gleichstand: kuerzerer Weg, dann niedrigerer Rang — dieselbe feste Ordnung
+ * wie bei der Zielwahl.
+ */
+function ausweichZiel(
+  wer: Streiter,
+  alle: readonly Streiter[],
+  ausser: Streiter,
+  belegt: ReadonlyMap<number, number>,
+): { ziel: Streiter; nach: number } | null {
+  const feindSeite = gegenseite(wer.seite);
+  let bestes: { ziel: Streiter; nach: number } | null = null;
+  let besterWeg = Infinity;
+  for (const anderer of alle) {
+    if (anderer === ausser || anderer.seite !== feindSeite || anderer.leben <= 0) continue;
+    const weg = wegkarte(wer, anderer.platz, belegt).get(wer.platz);
+    if (weg === undefined) continue;
+    if (weg < besterWeg || (weg === besterWeg && bestes !== null && anderer.rang < bestes.ziel.rang)) {
+      const nach = schrittZiel(wer, anderer.platz, belegt);
+      if (nach === null) continue;
+      bestes = { ziel: anderer, nach };
+      besterWeg = weg;
     }
   }
   return bestes;
@@ -1727,25 +1815,33 @@ export function simuliereKampf(
        * nichts Neues, es bekommt nur einen anderen Zielplatz.
        */
       if (jetzt < wer.schrittFreiAb) continue;
-      const nach = schrittZiel(wer, ziel.platz, belegt);
+      let nach = schrittZiel(wer, ziel.platz, belegt);
       if (nach === null) {
         /*
-         * Eingekeilt: stehen bleiben statt im Kreis zu laufen (`schrittZiel`
-         * geht nur STRIKT naeher). Wer dabei aber einen ANDEREN Gegner in
+         * Kein freier Weg zum Ziel. Wer dabei einen ANDEREN Gegner in
          * Reichweite hat, schlaegt den — sonst stuende ein Meuchler, dessen
          * Weg zum Schuetzen die gegnerische Wache versperrt, neben genau
          * dieser Wache und taete bis zur Hoechstdauer nichts, waehrend sie
-         * auf ihn einhaut.
+         * auf ihn einhaut. Laeuft sein Angriff gerade noch nach, wartet er
+         * daneben, statt wegzulaufen.
          *
-         * IM STANDARD GREIFT DAS NIE: Dort ist `ziel` schon der Naechste, und
-         * ist der ausser Reichweite, ist es jeder andere auch.
+         * IM STANDARD GREIFT DER ERSATZHIEB NIE: Dort ist `ziel` schon der
+         * Naechste, und ist der ausser Reichweite, ist es jeder andere auch.
          */
-        if (jetzt < wer.angriffFreiAb) continue;
         const nah = sucheZiel(wer, alle);
         if (nah && nah !== ziel && arenaAbstand(wer.platz, nah.platz) <= wer.werte.reichweite) {
-          schlage(wer, nah);
+          if (jetzt >= wer.angriffFreiAb) schlage(wer, nah);
+          continue;
         }
-        continue;
+        /*
+         * Ist das Ziel rundum zugestellt — eigene und fremde Leute auf jedem
+         * Feld, von dem aus man es treffen koennte —, geht die Einheit den
+         * Gegner an, den sie erreicht (seit dem 03.12.2026; vorher wartete
+         * sie neben dem Gedraenge). Erreicht sie gar keinen, bleibt sie stehen.
+         */
+        const ausweich = ausweichZiel(wer, alle, ziel, belegt);
+        if (ausweich === null) continue;
+        nach = ausweich.nach;
       }
       const von = wer.platz;
       belegt.delete(von);
