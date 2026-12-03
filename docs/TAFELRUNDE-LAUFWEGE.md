@@ -638,3 +638,36 @@ Und `hart` gegen `normal` liegt in der langen Partie hinten (95 : 101,7).
 Der Abstand war aber schon vorher Rauschen (`gangarten.mjs` auf dem alten
 Stand: 104 : 98,7), die Probe steht deshalb als `todo` in bot.test.ts.
 Offen ist das bei den GANGARTEN in bot.ts.
+
+## 11. Fehler in Fähigkeiten und Effekten (03.12.2026)
+
+Nach dem Weg-Fix (Abschnitt 10) ist die Kampfsimulation einmal ganz
+durchgesehen worden. Die Seiten werden gleich behandelt: 300 gespiegelte
+Brettpaare liefen Ereignis für Ereignis gleich. Treffer auf Tote oder
+Verbündete und Endlosschleifen gab es nicht. Gefunden und behoben (alle mit
+Probe in `test/faehigkeiten.test.ts`, „Fehler vom 03.12.2026", jede auf dem
+alten Stand rot):
+
+| Fehler | gemessen vorher | jetzt |
+| --- | --- | --- |
+| **Brand** verlor den letzten Tick (`>` statt `>=`) | 320 von 327 Bränden mit 2 statt 3 Ticks | 3 Ticks |
+| **Brand**: jeder neue Treffer setzte den Takt neu | Ticks alle 700–800 ms statt 500 ms (Zeitraffer 2) | fester Takt, nur die Dauer verlängert |
+| **Brand**: schwächerer ersetzte stärkeren | Funkensalamander 9 statt Drachenkind 13 je Tick | der stärkere bleibt |
+| **Feuerstrahl** traf nur Gegner *zwischen* Drache und Ziel | 710 von 710 trafen genau einen | Linie durch das Ziel bis zur Reichweite (`arenaLinie`) |
+| **Schattensprung** zum „am weitesten Entfernten" | 600 von 1168 Sprüngen zurück zur Front | zum Tiefsten in der Gegnerhälfte; steht keiner tiefer, kein Sprung |
+| **Kräuterwolke** heilte nur Nachbarn, der Igelheiler hat Reichweite 2 | voller Balken in 69 von 233 Kämpfen nie gewirkt | heilt in Reichweite |
+| **Doppelpfeil** mit nur einem Ziel: 0,8 statt zweimal | schwächer als ein gewöhnlicher Schuss | beide Pfeile auf den einen |
+| **Wiederkehr**: Brand und Betäubung still zurückgesetzt | Anzeige zeigte den Zurückgekehrten weiter betäubt | Zustand mit `bisMs` = jetzt |
+| **Kampfgeist** ging nach Heilung nicht aus | Bonus blieb bis Kampfende | an und aus mit „unter halbem Leben" |
+| **Seelenraub** gegen einen Wiederkehrer | heilte 0 | rechnet am Treffer |
+
+Die Texte von Kräuterwolke, Doppelpfeil und Feuerstrahl sind mitgezogen
+(`faehigkeiten.ts`, `i18n/de` und `en`).
+
+**Balance** (`ausgewogenheit.mjs --partien 500`, vorher → nachher): Drache
+×1,20 → ×1,21, Untot bleibt das Schlusslicht (×0,80). Die Spanne ist
+praktisch unverändert. Dass der Drache vorne liegt, war schon vorher so.
+
+**Bewusst nicht geändert:** Der Schildwall der Pinguinwache bringt mit dem
+Krieger-Bonus wegen der Rüstungsobergrenze 75 nur +17 bis +27 statt +30.
+Das ist eine Frage der Abstimmung, kein Fehler im Ablauf.
