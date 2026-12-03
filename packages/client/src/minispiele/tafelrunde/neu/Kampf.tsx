@@ -43,9 +43,11 @@ import {
   zustandAktiv,
 } from './abspielen';
 import type { Schauplatz } from '../../../figuren3d/grafik-neu';
+import { spiele } from '../../../klang';
 import { Arenabild, Raster } from './Feld';
 import { Effektbild, Figur, Sterne, uiHintergrund } from './grafik';
 import { Geschossbild, type Punkt, geschosseIm } from './Geschosse';
+import { KAMPFTON_ABSTAND_MS, kampfton } from './klaenge';
 import { useZoom } from './zoom';
 import stil from './neu.module.css';
 
@@ -179,6 +181,10 @@ export function Kampf({
   const zoom = useZoom();
   const quelle = useRef(bericht);
   quelle.current = bericht;
+  /* Fuer die Kampfklaenge: Katalog und Verblassen ueber Refs, weil die Uhr
+     am Schluessel des Kampfes haengt und nicht neu startet. */
+  const tonWissen = useRef({ katalog, verblasst });
+  tonWissen.current = { katalog, verblasst };
   const nullpunkt = useRef<number | null>(null);
   const [gemeldet, setAnzeige] = useState<Anzeige | null>(null);
   const anzeige: Anzeige | null =
@@ -196,6 +202,11 @@ export function Kampf({
     if (nullpunkt.current === null) nullpunkt.current = jetzt - startVersatz(b.dauerMs, frist, jetzt);
     let stand = anfangsstandNeu(b);
     let letzterTakt = -1;
+    /* Bis wohin die Klaenge gespielt sind. Beim ersten Bild auf die Startzeit
+       gesetzt: Wer spaet dazukommt, soll nicht alles Verpasste auf einmal
+       hoeren. */
+    let gehoertBis: number | null = null;
+    let letzterTon = 0;
     let lebt = true;
     let anhalten = (): void => {};
     // Die Uhr laeuft bis zum Ende der RUNDE, nicht nur des gezeigten Kampfes.
@@ -204,6 +215,25 @@ export function Kampf({
       if (!lebt) return;
       const zeitMs = Math.max(0, Math.min(Date.now() - nullpunkt.current!, schluss));
       const neu = spieleBisNeu(stand, b, zeitMs);
+      if (gehoertBis === null) gehoertBis = zeitMs;
+      else if (zeitMs > gehoertBis) {
+        const von = gehoertBis;
+        gehoertBis = zeitMs;
+        const { katalog: kat, verblasst: blass } = tonWissen.current;
+        const jetztMs = Date.now();
+        if (!blass && jetztMs - letzterTon >= KAMPFTON_ABSTAND_MS) {
+          const frisch = b.ereignisse.filter((e) => e.zeitMs > von && e.zeitMs <= zeitMs);
+          const einheitVon = (id: number): Einheit | undefined => {
+            const f = neu.figuren.find((x) => x.id === id);
+            return f ? kat[f.einheitId] : undefined;
+          };
+          const ton = frisch.length > 0 ? kampfton(frisch, einheitVon) : null;
+          if (ton) {
+            letzterTon = jetztMs;
+            spiele(ton.name, ton.lautstaerke);
+          }
+        }
+      }
       const zeichentakt = Math.floor(zeitMs / ZEICHENTAKT_MS);
       if (neu !== stand || zeichentakt !== letzterTakt) {
         stand = neu;

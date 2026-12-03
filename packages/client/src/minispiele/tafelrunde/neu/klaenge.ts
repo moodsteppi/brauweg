@@ -22,7 +22,8 @@
 import { useEffect, useRef } from 'react';
 
 import { type Klangname, spiele } from '../../../klang';
-import type { TafelrundeSicht } from '../sicht';
+import type { Kampfereignis } from '../kampfbericht';
+import type { Einheit, TafelrundeSicht } from '../sicht';
 import { bestandVon, neuVerschmolzen } from '../zuege';
 
 /** Was von einer Sicht fuer den Vergleich gebraucht wird. */
@@ -102,4 +103,54 @@ export function useTafelklang(sicht: TafelrundeSicht): void {
     const ton = tonZwischen(alt, sicht);
     if (ton) spiele(ton.name, ton.lautstaerke);
   }, [sicht]);
+}
+
+// ---------------------------------------------------------------------------
+// Im Kampf
+// ---------------------------------------------------------------------------
+
+/*
+ * Kampfklaenge (Robin, 03.12.2026: „Kriegen wir nicht mehr Klaenge auf
+ * meinem PC?"): Kenney „Impact Sounds" und „RPG Audio", beide CC0, am PC mit
+ * ffmpeg nach dem Profil `sfx` gewandelt (docs/KLANG.md). Feuer, Blitz,
+ * Frost und Heilung sind in keinem der beiden Pakete — die stehen weiter auf
+ * der Bestellliste und klingen bis dahin mit dem allgemeinen Faehigkeitston.
+ */
+
+const KLINGE = new Set(['axtwirbel', 'klingentanz', 'speerstoss']);
+const WUCHT = new Set(['stampfer', 'kopfnuss']);
+const SCHILD = new Set(['schildwall', 'panzer', 'runenschild']);
+
+/** Zwischen zwei Kampfklaengen mindestens so lange — sonst prasselt es. */
+export const KAMPFTON_ABSTAND_MS = 90;
+
+/**
+ * Welcher Ton zu den Ereignissen gehoert, die seit dem letzten Bild gefallen
+ * sind — der wichtigste, nicht alle: ein Tod vor einer Faehigkeit vor einem
+ * Treffer. Treffer AUS einer Faehigkeit und Brand klingen nicht noch einmal,
+ * die Faehigkeit hatte ihren Ton schon beim Wirken.
+ */
+export function kampfton(
+  ereignisse: readonly Kampfereignis[],
+  einheitVon: (id: number) => Einheit | undefined,
+): Ton | null {
+  let treffer: Ton | null = null;
+  let faehigkeit: Ton | null = null;
+  for (const e of ereignisse) {
+    if (e.art === 'tod') return { name: 'kampf-fall', lautstaerke: 0.6 };
+    if (e.art === 'faehigkeit' && !faehigkeit) {
+      const name = KLINGE.has(e.faehigkeit)
+        ? 'kampf-klinge'
+        : WUCHT.has(e.faehigkeit)
+          ? 'kampf-wucht'
+          : SCHILD.has(e.faehigkeit)
+            ? 'kampf-schild'
+            : 'kampf-faehigkeit';
+      faehigkeit = { name, lautstaerke: 0.55 };
+    } else if (e.art === 'treffer' && !treffer && e.quelle === undefined && e.wer !== e.ziel) {
+      const fern = (einheitVon(e.wer)?.reichweite ?? 1) > 1;
+      treffer = { name: fern ? 'kampf-fern' : 'kampf-hieb', lautstaerke: 0.35 };
+    }
+  }
+  return faehigkeit ?? treffer;
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TafelrundeSicht } from '../sicht';
-import { tonZwischen } from './klaenge';
-import { ruestsicht } from './testdaten';
+import { kampfton, tonZwischen } from './klaenge';
+import type { Kampfereignis } from '../kampfbericht';
+import { KATALOG, ruestsicht } from './testdaten';
 
 /** Die Ruestsicht mit geaenderter eigener Haelfte. */
 function mit(teil: Partial<NonNullable<TafelrundeSicht['eigenes']>>, sicht: Partial<TafelrundeSicht> = {}): TafelrundeSicht {
@@ -58,5 +59,31 @@ describe('Klaenge der Tafelrunde', () => {
     const zu = (teil: Partial<TafelrundeSicht>) => ruestsicht({ ich: null, eigenes: null, ...teil });
     expect(tonZwischen(zu({}), zu({ phase: 'kampf' }))?.name).toBe('dran');
     expect(tonZwischen(zu({ phase: 'kampf' }), zu({ phase: 'ende', fertig: true, sieger: 1 }))).toBeNull();
+  });
+});
+
+describe('Kampfklaenge', () => {
+  // 0 ist eine Dorfwache (Nahkampf), 1 ein Sturmrufer (Fernkampf).
+  const einheitVon = (id: number) => KATALOG[id === 0 ? 'dorfwache' : 'sturmrufer'];
+  const treffer = (wer: number, quelle?: 'faehigkeit' | 'brand'): Kampfereignis => ({
+    art: 'treffer', zeitMs: 100, wer, ziel: 1 - wer, schaden: 5, lebenDanach: 50, ...(quelle ? { quelle } : {}),
+  });
+
+  it('unterscheidet Nah- und Fernkampf beim gewoehnlichen Treffer', () => {
+    expect(kampfton([treffer(0)], einheitVon)?.name).toBe('kampf-hieb');
+    expect(kampfton([treffer(1)], einheitVon)?.name).toBe('kampf-fern');
+  });
+
+  it('laesst Faehigkeitstreffer und Brand still und nimmt den wichtigsten Ton', () => {
+    expect(kampfton([treffer(0, 'faehigkeit'), treffer(1, 'brand')], einheitVon)).toBeNull();
+    const wirken: Kampfereignis = { art: 'faehigkeit', zeitMs: 100, wer: 0, faehigkeit: 'stampfer', ziele: [1] };
+    expect(kampfton([treffer(0), wirken], einheitVon)?.name).toBe('kampf-wucht');
+    const tod: Kampfereignis = { art: 'tod', zeitMs: 100, wer: 1 };
+    expect(kampfton([treffer(0), wirken, tod], einheitVon)?.name).toBe('kampf-fall');
+  });
+
+  it('gibt Faehigkeiten ohne eigenen Ton den allgemeinen', () => {
+    const feuer: Kampfereignis = { art: 'faehigkeit', zeitMs: 100, wer: 1, faehigkeit: 'feuerstrahl', ziele: [0] };
+    expect(kampfton([feuer], einheitVon)?.name).toBe('kampf-faehigkeit');
   });
 });
