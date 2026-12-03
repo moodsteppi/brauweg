@@ -792,6 +792,26 @@
   padding-top: 10px;
 }
 
+/* Einweisung (Einweisung.tsx): vier Punkte fuer die vier Karten. */
+.einweisungPunkte {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.einweisungPunkte i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.einweisungPunkte i[data-an] {
+  opacity: 1;
+}
+
 .blattFigur {
   position: relative;
   align-self: center;

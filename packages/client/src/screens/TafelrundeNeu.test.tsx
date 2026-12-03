@@ -71,6 +71,8 @@ const MIT_WISSEN = {
 
 describe('TafelrundeNeu', () => {
   beforeEach(() => {
+    // Die Einweisung fuer Neue hat ihre Proben in Spieltisch.test.tsx.
+    localStorage.setItem('tafelrunde.einweisung', '1');
     tisch.view = null;
     tisch.table = null;
     geladen.fertig = true;

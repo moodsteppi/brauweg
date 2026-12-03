@@ -84,7 +84,8 @@ Filler (in der App „Farbduell", `APP_NAMEN` in
 (Partykiste, Zauberer, Cambio, Poker, Mememory, Eiland, Feldherr, Tafelrunde, Golf,
 BroCooked); Werwolf in der App `aus`. Die App zeigt die Bald-Spiele
 zugeklappt in einer eigenen Kategorie „Kommt bald" (`SpieleNeu.tsx`). Auf
-der Webseite alles spielbar, BroChess seit #325 auch. **Ein Spiel wechselt mit einer
+der Webseite alles spielbar, BroChess seit #325 auch. **Seit dem 03.12.2026 ist auch Tafelrunde in der App
+spielbar** (im Dezember erst hinter ihrem Kalender-Türchen, `src/kalender.ts`). **Ein Spiel wechselt mit einer
 Zeile und einem Deploy in die App** — die installierten Apps richten sich
 beim nächsten Öffnen danach.
 

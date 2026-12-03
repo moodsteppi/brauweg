@@ -235,7 +235,11 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   filler: { web: 'spielbar', app: 'spielbar' },
   eiland: { web: 'spielbar', app: 'bald' },
   feldherr: { web: 'spielbar', app: 'bald' },
-  tafelrunde: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 03.12.2026 in der App spielbar (Robin: „In der App freischalten",
+     fuer das Update am 07.12.). Solange der Dezember-Kalender laeuft, steht
+     es dort trotzdem erst hinter seinem Tuerchen (UMFANG_KALENDER,
+     src/kalender.ts) — welches, legt das Team fest. */
+  tafelrunde: { web: 'spielbar', app: 'spielbar' },
   golf: { web: 'spielbar', app: 'bald' },
   brocooked: { web: 'spielbar', app: 'bald' },
   /* Seit dem 25.09.2026 im Code. Auf der Webseite erst „Bald", bis es
