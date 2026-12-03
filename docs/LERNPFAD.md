@@ -61,6 +61,10 @@ Anfänger-Bots, mit 10 Leben und 90 s zum Rüsten (`UEBUNGS_REGELN`).
   (`completedSegments` fehlt), also zählt `afterAction` die Übung, wenn die
   Partie fertig ist. Wer vorher rausfliegt, darf zuschauen oder gehen — ein
   Bot spielt den Sitz zu Ende, gezählt wird trotzdem das Konto.
+- **Tipps am Übungstisch** (seit dem 03.12.2026 abends): ein Satz zur Lage
+  oben über dem Feld, aus `minispiele/tafelrunde/neu/uebungstipp.ts` — freie
+  Plätze, Bank, Paar im Laden, Kampf, raus. Nur aus der Sicht gelesen, wie
+  `LernTipp` beim Doppelkopf. Ansehen: `/probe/tafelrunde-neu?uebung`.
 - **Client:** `lernen/spiele.ts` (Titel und Wörter je Spiel, `hatLernpfad`).
   Der Knopf „<Spiel> lernen" steht auf der Seite jedes Spiels mit Pfad
   (SpieleNeu, EinstiegEcke). Die Lernkarte auf dem Start bleibt Doppelkopf.
@@ -83,6 +87,11 @@ Anfänger-Bots, mit 10 Leben und 90 s zum Rüsten (`UEBUNGS_REGELN`).
 
 ## Die Serie — Regeln
 
+Das Outfit heißt seit dem 03.12.2026 **„Lern-Meister“** (vorher
+„Doko-Meister“; Robin, weil die Serie jetzt aus jedem Spiel mit Lernpfad
+kommt). Doktorhut und Meisterrobe bleiben, die Kennungen auch.
+
+
 - Ein **Spieltag** ist eine abgeschlossene Lektion (1–6) oder eine
   abgerechnete Übungsrunde. Mehrere am selben Tag zählen einmal.
 - Gestern gespielt → Serie + 1. **Genau ein** Tag verpasst → der
@@ -97,12 +106,6 @@ Anfänger-Bots, mit 10 Leben und 90 s zum Rüsten (`UEBUNGS_REGELN`).
 
 ## Offen
 
-- Tafelrunde-Übung: keine Tipps am Tisch wie bei Doppelkopf (`LernTipp`
-  hängt an `Table.tsx`, Tafelrunde hat einen eigenen Bildschirm). Die
-  Einweisung beim ersten Spiel deckt das Nötigste ab, kommt aber nur einmal
-  je Gerät.
-- Das Outfit heißt weiter „Doko-Meister", auch wenn die Serie aus
-  Tafelrunde-Lektionen stammt.
 
 - Die 3D-Figur im Profil trägt das Outfit nicht — sie hat bisher nur für die
   Wollmütze ein Modell (`docs/ASSETS-3D-ZUBEHOER.md`).

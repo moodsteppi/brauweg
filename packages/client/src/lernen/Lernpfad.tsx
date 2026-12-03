@@ -121,10 +121,10 @@ export function Lernpfad({
 
         {pfad && (
           <section className={`ln-belohnung${pfad.belohnt ? ' is-frei' : ''}`} aria-label="Belohnung">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={6.5} titel="Pinguin als Doko-Meister" />
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={6.5} titel="Pinguin als Lern-Meister" />
             <div>
               <span className="hb-label">{pfad.belohnt ? 'Freigeschaltet' : `Nach ${ziel} Tagen am Stück`}</span>
-              <strong>Doko-Meister</strong>
+              <strong>Lern-Meister</strong>
               <span className="hb-klein">
                 {pfad.belohnt
                   ? 'Doktorhut und Meisterrobe liegen in deinem Kleiderschrank.'

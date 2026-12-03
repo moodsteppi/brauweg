@@ -469,3 +469,24 @@ describe('Einweisung fuer Neue', () => {
     expect(localStorage.getItem(EINWEISUNG_SCHLUESSEL)).toBe('1');
   });
 });
+
+describe('Tipps am Uebungstisch (03.12.2026)', () => {
+  it('stehen nur am Uebungstisch, als Satz zur Lage', () => {
+    const { unmount } = tisch();
+    expect(document.querySelector('[role="status"] b')).toBeNull();
+    unmount();
+    tisch({ uebung: true });
+    const tipp = screen.getAllByRole('status').find((s) => s.querySelector('b')?.textContent === '?');
+    expect(tipp).toBeTruthy();
+    expect(tipp!.textContent!.length).toBeGreaterThan(10);
+  });
+
+  it('warten, bis die Einweisung weg ist', () => {
+    localStorage.removeItem(EINWEISUNG_SCHLUESSEL);
+    tisch({ uebung: true });
+    expect(screen.getByRole('dialog', { name: 'Recken kaufen' })).toBeTruthy();
+    expect(screen.queryAllByRole('status').some((s) => s.querySelector('b')?.textContent === '?')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Überspringen' }));
+    expect(screen.getAllByRole('status').some((s) => s.querySelector('b')?.textContent === '?')).toBe(true);
+  });
+});
