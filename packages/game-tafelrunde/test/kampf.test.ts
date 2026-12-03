@@ -411,9 +411,8 @@ describe('Kampf — Bewegung und Reichweite', () => {
      * waere nicht die Zielwahl gemessen, sondern die Aufstellung.
      *
      * DER SCHUETZE STEHT SEITLICH UND NICHT HINTER DER WACHE. Steht er direkt
-     * dahinter, versperrt die Wache den einzigen strikt naeheren Weg
-     * (`schrittZiel`), die Klingentaenzerin ist eingekeilt und schlaegt
-     * ersatzweise die Wache — richtig so, aber dann prueft die Probe den
+     * dahinter, kommt die Klingentaenzerin auf ihrem Weg an der Wache vorbei
+     * und koennte dort ersatzweise zuschlagen — dann prueft die Probe den
      * Ersatzhieb und nicht die Zielwahl.
      */
     const angreifer = stelleAuf([['klingentaenzerin', 1, 2, 0]]);
@@ -443,6 +442,66 @@ describe('Kampf — Bewegung und Reichweite', () => {
       meuchlerZielwahl: 'fernkaempfer',
     });
     assert.equal(ersterHieb(an), idAuf(an, 4, 1), 'mit dem Schalter der Schuetze');
+  });
+
+  it('laesst den hinteren Nahkaempfer um den vorderen herumlaufen und mitschlagen', () => {
+    /*
+     * Robins Fall vom 03.12.2026: Schildpinguin vorn, Laternengeist direkt
+     * dahinter, gegenueber eine einzige Nahkampfeinheit. Bis dahin ging ein
+     * Schritt nur STRIKT naeher, und das einzige solche Feld hielt der
+     * Vordermann — der Laternengeist stand 33,7 s untaetig, bis der
+     * Schildpinguin fiel. Jetzt laeuft er seitlich vorbei und schlaegt mit.
+     */
+    const mein = stelleAuf([
+      ['dorfwache', 1, 2, 0],
+      ['irrlicht', 1, 2, 1],
+    ]);
+    const gegner = stelleAuf([['dorfwache', 1, 2, 0]]);
+    // Ueber mehrere Saaten: Wer zuerst zieht, entscheidet, wohin die
+    // gegnerische Wache laeuft — bei manchen Saaten stuende der hintere auch
+    // mit dem geraden Schritt richtig, und die Probe pruefte nichts.
+    for (let i = 0; i < 12; i++) {
+      const bericht = simuliereKampf([mein, gegner], `flanke${i}`);
+      const hinten = bericht.start.find((k) => k.platz === nachArena(platzNummer(1, 2), 0))!;
+      const gegenueber = bericht.start.find((k) => k.seite === 1)!;
+      const hieb = bericht.ereignisse.find((e) => e.art === 'treffer' && e.wer === hinten.id);
+      assert.ok(hieb && hieb.art === 'treffer', `Saat ${i}: der hintere schlaegt ueberhaupt`);
+      assert.equal(hieb.ziel, gegenueber.id);
+      assert.ok(hieb.zeitMs < 3000, `Saat ${i}: erster Hieb erst nach ${hieb.zeitMs} ms`);
+    }
+  });
+
+  it('greift einen erreichbaren Gegner an, wenn das naechste Ziel rundum zugestellt ist', () => {
+    /*
+     * Neun Wachen gegen eine Wache und einen Schuetzen in der hinteren Ecke.
+     * Um die gegnerische Wache passen sechs Angreifer; wer danach kommt, fand
+     * bis zum 03.12.2026 keinen Weg zu ihr und wartete daneben, bis sie fiel.
+     * Jetzt geht er den Schuetzen an, solange die Wache noch steht.
+     */
+    const mein = stelleAuf([
+      ['dorfwache', 1, 0, 0],
+      ['dorfwache', 1, 1, 0],
+      ['dorfwache', 1, 2, 0],
+      ['dorfwache', 1, 3, 0],
+      ['dorfwache', 1, 4, 0],
+      ['dorfwache', 1, 1, 1],
+      ['dorfwache', 1, 2, 1],
+      ['dorfwache', 1, 3, 1],
+      ['dorfwache', 1, 2, 2],
+    ]);
+    const gegner = stelleAuf([
+      ['schildknappe', 3, 2, 0],
+      ['astschuetze', 1, 0, 3],
+    ]);
+    const bericht = simuliereKampf([mein, gegner], 'ausweichziel');
+    const wache = bericht.start.find((k) => k.seite === 1 && k.platz === nachArena(platzNummer(0, 2), 1))!;
+    const schuetze = bericht.start.find((k) => k.seite === 1 && k.id !== wache.id)!;
+    const wacheFaellt =
+      bericht.ereignisse.find((e) => e.art === 'tod' && e.wer === wache.id)?.zeitMs ?? Infinity;
+    const aufDenSchuetzen = bericht.ereignisse.find(
+      (e) => e.art === 'treffer' && e.ziel === schuetze.id && e.zeitMs < wacheFaellt,
+    );
+    assert.ok(aufDenSchuetzen, 'niemand ging den Schuetzen an, solange die Wache stand');
   });
 });
 
