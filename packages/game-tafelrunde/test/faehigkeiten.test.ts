@@ -15,6 +15,7 @@ import {
   FAEHIGKEITEN,
   KATALOG,
   type Kampfbericht,
+  STANDARD_REGLER,
   einheit,
   platzNummer,
   simuliereKampf,
@@ -186,5 +187,121 @@ describe('Markeneffekte', () => {
     const bericht = simuliereKampf([drachen, gegner], 'glut');
     assert.ok(bericht.ereignisse.some((x) => x.art === 'zustand' && x.zustand === 'brand'));
     assert.ok(bericht.ereignisse.some((x) => x.art === 'treffer' && x.quelle === 'brand'));
+  });
+});
+
+/*
+ * Fehler aus der Durchsicht vom 03.12.2026 (docs/TAFELRUNDE-LAUFWEGE.md,
+ * Abschnitt 11). Jede Probe war auf dem Stand davor rot.
+ */
+describe('Kampf — Fehler vom 03.12.2026', () => {
+  /** Eine Spielsekunde im Kampf — mit dem Zeitraffer, wie `dauer` in kampf.ts. */
+  const SEKUNDE = Math.round(1000 / STANDARD_REGLER.zeitraffer / STANDARD_REGLER.taktMs) * STANDARD_REGLER.taktMs;
+
+  it('laesst den Brand im festen Takt ticken, auch unter Dauerbeschuss', () => {
+    // Vorher setzte jeder neue Treffer den Takt neu: 700–800 ms statt jeder Sekunde.
+    const drachen = brett([
+      ['drachenkind', 1, 1],
+      ['funkenlehrling', 1, 3],
+      ['dorfwache', 0, 2],
+    ]);
+    const gegner = brett([['wurzelriese', 0, 2]]);
+    let ticks = 0;
+    for (let i = 0; i < 6; i++) {
+      const bericht = simuliereKampf([drachen, gegner], `brandtakt${i}`);
+      const zeiten = new Map<number, number[]>();
+      for (const x of bericht.ereignisse) {
+        if (x.art !== 'treffer' || x.quelle !== 'brand') continue;
+        zeiten.set(x.ziel, [...(zeiten.get(x.ziel) ?? []), x.zeitMs]);
+      }
+      for (const [, liste] of zeiten) {
+        for (let k = 1; k < liste.length; k++) {
+          ticks++;
+          assert.equal((liste[k]! - liste[k - 1]!) % SEKUNDE, 0, `Brand tickt nach ${liste[k]! - liste[k - 1]!} ms`);
+        }
+      }
+    }
+    assert.ok(ticks > 5, 'zu wenige Brandticks, die Probe prueft nichts');
+  });
+
+  it('laesst einen schwaecheren Brand den staerkeren nicht ersetzen', () => {
+    const drachen = brett([
+      ['drachenkind', 1, 1],
+      ['funkenlehrling', 1, 3],
+    ]);
+    const gegner = brett([['wurzelriese', 0, 2]]);
+    for (let i = 0; i < 6; i++) {
+      const bericht = simuliereKampf([drachen, gegner], `brandstark${i}`);
+      let hoechster = 0;
+      let vorigeZeit = -Infinity;
+      for (const x of bericht.ereignisse) {
+        if (x.art !== 'treffer' || x.quelle !== 'brand') continue;
+        // Ein durchgehender Brand (Abstand eine Sekunde) wird nie schwaecher.
+        if (x.zeitMs - vorigeZeit === SEKUNDE) {
+          assert.ok(x.schaden >= hoechster * 0.9, `Brand faellt von ${hoechster} auf ${x.schaden}`);
+        }
+        hoechster = x.zeitMs - vorigeZeit === SEKUNDE ? Math.max(hoechster, x.schaden) : x.schaden;
+        vorigeZeit = x.zeitMs;
+      }
+    }
+  });
+
+  it('laesst den Feuerstrahl durch das Ziel hindurch weitere Gegner treffen', () => {
+    // Vorher trafen 710 von 710 Feuerstrahlen genau einen.
+    // Drei Schildkroeten laufen auf das Drachenkind zu, zwei Sturmrufer
+    // bleiben an den Raendern stehen — der Strahl auf die vorderste geht dann
+    // durch weitere hindurch.
+    const drache = brett([['drachenkind', 1, 2]]);
+    const gegner = brett([
+      ['schildknappe', 0, 2],
+      ['schildknappe', 0, 1],
+      ['schildknappe', 0, 3],
+      ['sturmrufer', 0, 0],
+      ['sturmrufer', 0, 4],
+    ]);
+    let mehrere = 0;
+    for (let i = 0; i < 6; i++) {
+      const bericht = simuliereKampf([drache, gegner], `strahl${i}`);
+      for (const x of bericht.ereignisse) {
+        if (x.art === 'faehigkeit' && x.faehigkeit === 'feuerstrahl' && x.ziele.length > 1) mehrere++;
+      }
+    }
+    assert.ok(mehrere > 0, 'kein Feuerstrahl traf mehr als einen');
+  });
+
+  it('gibt dem einzigen Gegner beide Pfeile des Doppelpfeils', () => {
+    const schuetzin = brett([['bogenmeisterin', 1, 2], ['dorfwache', 0, 2]]);
+    const gegner = brett([['wurzelriese', 0, 2]]);
+    const bericht = simuliereKampf([schuetzin, gegner], 'doppelpfeil');
+    const wurf = bericht.ereignisse.find((x) => x.art === 'faehigkeit' && x.faehigkeit === 'doppelpfeil');
+    assert.ok(wurf && wurf.art === 'faehigkeit', 'kein Doppelpfeil');
+    const pfeile = bericht.ereignisse.filter(
+      (x): x is Treffer => x.art === 'treffer' && x.quelle === 'faehigkeit' && x.zeitMs === wurf.zeitMs && x.wer === wurf.wer,
+    );
+    assert.equal(pfeile.length, 2);
+  });
+
+  it('springt mit dem Schattensprung nie zurueck Richtung eigene Seite', () => {
+    // Vorher gingen 600 von 1168 Spruengen zur gegnerischen Front zurueck.
+    const meuchler = brett([['schattenklinge', 0, 1], ['schattenklinge', 0, 3], ['dorfwache', 0, 2]]);
+    const gegner = brett([
+      ['dorfwache', 0, 1],
+      ['dorfwache', 0, 2],
+      ['dorfwache', 0, 3],
+      ['astschuetze', 2, 0],
+      ['astschuetze', 3, 4],
+    ]);
+    const reihe = (platz: number) => Math.floor(platz / 5);
+    let spruenge = 0;
+    for (let i = 0; i < 8; i++) {
+      const bericht = simuliereKampf([meuchler, gegner], `schatten${i}`);
+      for (const x of bericht.ereignisse) {
+        if (x.art !== 'sprung' || x.zeitMs === 0) continue;
+        spruenge++;
+        // Seite 0 greift nach oben an: Ein Sprung darf die Reihe nicht vergroessern.
+        assert.ok(reihe(x.nach) <= reihe(x.von) + 1, `Sprung zurueck von ${x.von} nach ${x.nach}`);
+      }
+    }
+    assert.ok(spruenge > 0, 'kein Schattensprung im Kampf');
   });
 });

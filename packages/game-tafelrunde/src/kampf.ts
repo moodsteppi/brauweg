@@ -63,9 +63,11 @@ import {
 } from './faehigkeiten.js';
 import {
   ARENA_FELDER,
+  ARENA_SPALTEN,
   type Seite,
   SEITEN,
   arenaAbstand,
+  arenaLinie,
   arenaNachbarn,
   arenaNachbarnFuer,
   gegenseite,
@@ -1385,28 +1387,68 @@ export function simuliereKampf(
       if (ziel.wiederkehrProzent > 0 && !wiederkehrGenutzt[ziel.seite]) {
         wiederkehrGenutzt[ziel.seite] = true;
         ziel.leben = Math.max(1, Math.round((ziel.hoechstesLeben * ziel.wiederkehrProzent) / 100));
+        ereignisse.push({ art: 'wiederkehr', zeitMs: jetzt, wer: ziel.id, lebenDanach: ziel.leben });
+        /*
+         * Brand und Betaeubung enden mit dem Tod. Seit dem 03.12.2026 sagt
+         * das auch ein Ereignis (`bisMs` = jetzt) — vorher wurden sie nur
+         * still zurueckgesetzt, und die Anzeige zeigte den Zurueckgekehrten
+         * weiter betaeubt, waehrend er schon wieder zuschlug.
+         */
+        if (ziel.brandBis >= ziel.brandNaechster && ziel.brandBis > 0) zustand(ziel, 'brand', jetzt);
+        if (ziel.betaeubtBis > jetzt) zustand(ziel, 'betaeubt', jetzt);
         ziel.brandBis = 0;
         ziel.betaeubtBis = 0;
-        ereignisse.push({ art: 'wiederkehr', zeitMs: jetzt, wer: ziel.id, lebenDanach: ziel.leben });
+        pruefeKampfgeist(ziel);
         return;
       }
       belegt.delete(ziel.platz);
       ereignisse.push({ art: 'tod', zeitMs: jetzt, wer: ziel.id });
       return;
     }
-    if (ziel.kampfgeistProzent > 0 && !ziel.kampfgeistAn && ziel.leben * 2 < ziel.hoechstesLeben) {
-      ziel.kampfgeistAn = true;
-      zustand(ziel, 'kampfgeist', null);
-    }
+    pruefeKampfgeist(ziel);
   };
 
-  /** Brand setzen (Markeneffekt Glut). Ein neuer Brand ersetzt den alten. */
+  /**
+   * Kampfgeist (Marke Krieger) gilt UNTER halbem Leben — in beide Richtungen.
+   * Bis zum 03.12.2026 ging er nur an: Wer zurueckgeheilt wurde oder voller
+   * wiederkehrte, behielt den Bonus bis zum Kampfende, obwohl der Text
+   * „unter halbem Leben" sagt. Das Ende meldet ein Zustand mit `bisMs` =
+   * jetzt, so wie die Anzeige jeden abgelaufenen Zustand liest.
+   */
+  function pruefeKampfgeist(s: Streiter): void {
+    if (s.kampfgeistProzent <= 0 || s.leben <= 0) return;
+    const unterHalb = s.leben * 2 < s.hoechstesLeben;
+    if (unterHalb && !s.kampfgeistAn) {
+      s.kampfgeistAn = true;
+      zustand(s, 'kampfgeist', null);
+    } else if (!unterHalb && s.kampfgeistAn) {
+      s.kampfgeistAn = false;
+      zustand(s, 'kampfgeist', jetzt);
+    }
+  }
+
+  /**
+   * Brand setzen (Markeneffekt Glut). Ein neuer Treffer verlaengert den Brand.
+   *
+   * SEIT DEM 03.12.2026 IN DREI PUNKTEN ANDERS, alle drei gemessen: Ein
+   * neuer Treffer setzte den Tick-Takt jedes Mal neu (`brandNaechster =
+   * jetzt + sekunde`), unter Dauerbeschuss tickte der Brand deshalb alle
+   * 700–800 ms statt jede Sekunde. Und ein schwaecherer Brand ersetzte einen
+   * staerkeren (Funkensalamander 9 statt Drachenkind 13 je Tick). Jetzt
+   * laeuft der Takt weiter, der staerkere Brand bleibt, nur die Dauer wird
+   * verlaengert. (Der dritte Punkt, der fehlende letzte Tick, steht in der
+   * Zugschleife.)
+   */
   const entzuende = (wer: Streiter, ziel: Streiter): void => {
     if (wer.glutProzentJeSek <= 0 || !lebt(ziel)) return;
-    ziel.brandJeSek = Math.max(1, Math.round((angriffVon(wer) * wer.glutProzentJeSek) / 100));
-    ziel.brandBis = jetzt + dauer(wer.glutSek);
-    ziel.brandQuelle = wer.id;
-    ziel.brandNaechster = jetzt + sekunde;
+    const jeSek = Math.max(1, Math.round((angriffVon(wer) * wer.glutProzentJeSek) / 100));
+    const brennt = ziel.brandBis > 0 && ziel.brandBis >= ziel.brandNaechster;
+    if (!brennt) ziel.brandNaechster = jetzt + sekunde;
+    if (!brennt || jeSek >= ziel.brandJeSek) {
+      ziel.brandJeSek = jeSek;
+      ziel.brandQuelle = wer.id;
+    }
+    ziel.brandBis = Math.max(ziel.brandBis, jetzt + dauer(wer.glutSek));
     zustand(ziel, 'brand', ziel.brandBis);
   };
 
@@ -1441,6 +1483,7 @@ export function simuliereKampf(
     if (!lebt(ziel) || ziel.leben >= ziel.hoechstesLeben) return;
     const menge = Math.min(Math.max(1, roh), ziel.hoechstesLeben - ziel.leben);
     ziel.leben += menge;
+    pruefeKampfgeist(ziel);
     ereignisse.push({
       art: 'heilung',
       zeitMs: jetzt,
@@ -1491,7 +1534,20 @@ export function simuliereKampf(
   };
 
   /** Der hinterste Gegner: am weitesten weg, bei Gleichstand der niedrigere Rang. */
-  const hinterster = (wer: Streiter): Streiter | null => kleinstes(feinde(wer), (s) => -abstand(wer, s));
+  /*
+   * „Hinterster" heisst seit dem 03.12.2026: am tiefsten in der Haelfte des
+   * Gegners, von der eigenen Seite aus gesehen (`tiefe`), bei Gleichstand der
+   * Weitere. Vorher war es nur der am weitesten Entfernte — fuer den
+   * Hinterhalt vor dem Kampf dasselbe, fuer den Schattensprung mitten im
+   * Kampf nicht: Stand die Waschbaerklinge schon hinten, war der Weiteste die
+   * Front, und sie sprang zurueck (gemessen: 600 von 1168 Spruengen).
+   */
+  const tiefe = (wer: Streiter, s: Streiter): number => {
+    const reihe = Math.floor(s.platz / ARENA_SPALTEN);
+    return wer.seite === 0 ? -reihe : reihe;
+  };
+  const hinterster = (wer: Streiter): Streiter | null =>
+    kleinstes(feinde(wer), (s) => -tiefe(wer, s) * 100 - abstand(wer, s));
 
   /**
    * Wirkt die aktive Faehigkeit, wenn sie gerade etwas bewirken kann.
@@ -1557,7 +1613,10 @@ export function simuliereKampf(
         // Heilung) heilt auch keine Faehigkeit — sonst bliebe ein Rest.
         if (regler.heilungFaktor <= 0) return false;
         const verwundet = freunde(wer).filter(
-          (s) => s !== wer && abstand(wer, s) === 1 && s.leben < s.hoechstesLeben,
+          // In Reichweite und nicht nur nebenan (seit dem 03.12.2026): Der
+          // Igelheiler bleibt mit Reichweite 2 auf Abstand stehen, und mit
+          // „nur Nachbarn" lag sein voller Balken in 69 von 233 Kaempfen brach.
+          (s) => s !== wer && abstand(wer, s) <= wer.werte.reichweite && s.leben < s.hoechstesLeben,
         );
         if (verwundet.length === 0) return false;
         melde(verwundet);
@@ -1599,7 +1658,9 @@ export function simuliereKampf(
         );
         melde(zweiter ? [ziel, zweiter] : [ziel]);
         trifft(wer, ziel, WIRKUNG.doppelpfeil);
-        if (zweiter) trifft(wer, zweiter, WIRKUNG.doppelpfeil);
+        // Steht nur einer in Reichweite, bekommt er beide Pfeile — mit einem
+        // war die Faehigkeit schwaecher als ein gewoehnlicher Schuss (0,8).
+        trifft(wer, zweiter ?? ziel, WIRKUNG.doppelpfeil);
         return true;
       }
       case 'zielschuss': {
@@ -1623,7 +1684,10 @@ export function simuliereKampf(
         return true;
       }
       case 'schattensprung': {
-        const opfer = hinterster(wer);
+        // Steht kein Gegner tiefer als sie selbst, ist sie schon hinten: kein
+        // Sprung zurueck zur Front, sie trifft das Ziel vor sich.
+        const tiefster = hinterster(wer);
+        const opfer = tiefster && tiefe(wer, tiefster) > tiefe(wer, wer) ? tiefster : inReichweite ? ziel : null;
         if (!opfer) return false;
         if (abstand(wer, opfer) > 1 && !springe(wer, opfer)) return false;
         melde([opfer]);
@@ -1640,9 +1704,15 @@ export function simuliereKampf(
         return true;
       }
       case 'feuerstrahl': {
+        /*
+         * Durch das Ziel hindurch bis zur Reichweite (seit dem 03.12.2026).
+         * Vorher zaehlten nur Gegner ZWISCHEN Drachenkind und Ziel — das Ziel
+         * ist aber immer der naechste Gegner, also stand nie jemand
+         * dazwischen: 710 von 710 Feuerstrahlen trafen genau einen.
+         */
         if (!inReichweite) return false;
-        const d = abstand(wer, ziel);
-        const linie = feinde(wer).filter((s) => s === ziel || abstand(wer, s) + abstand(s, ziel) === d);
+        const felder = new Set(arenaLinie(wer.platz, ziel.platz, wer.werte.reichweite, wer.seite));
+        const linie = feinde(wer).filter((s) => s === ziel || felder.has(s.platz));
         melde(linie);
         for (const s of linie) trifft(wer, s, WIRKUNG.feuerstrahl);
         return true;
@@ -1666,9 +1736,14 @@ export function simuliereKampf(
       case 'seelenraub': {
         if (!inReichweite) return false;
         melde([ziel]);
+        // Gezaehlt am Treffer und nicht am Leben danach: Kehrt ein Untoter
+        // im selben Hieb wieder, steht er wieder mit Leben da, und die Rechnung
+        // „vorher minus nachher" ergab null geraubtes Leben.
         const vorher = ziel.leben;
+        const ab = ereignisse.length;
         trifft(wer, ziel, WIRKUNG.seelenraub);
-        const geraubt = Math.max(0, vorher - Math.max(0, ziel.leben));
+        const hieb = ereignisse.slice(ab).find((e) => e.art === 'treffer' && e.ziel === ziel.id);
+        const geraubt = hieb && hieb.art === 'treffer' ? Math.min(vorher, hieb.schaden) : 0;
         heile(wer, wer, Math.round(geraubt * WIRKUNG.seelenraubHeilAnteil), 'faehigkeit');
         return true;
       }
@@ -1732,7 +1807,9 @@ export function simuliereKampf(
     // Laufende Effekte zuerst, in Zugreihenfolge: Brand und Wachstum.
     for (const s of reihenfolge) {
       if (!lebt(s)) continue;
-      if (s.brandBis > jetzt && jetzt >= s.brandNaechster) {
+      // `>=` und nicht `>`: Ein Brand ueber drei Sekunden tickt dreimal, auch
+      // im Takt, in dem er endet (bis zum 03.12.2026 fiel der letzte weg).
+      if (s.brandBis > 0 && s.brandBis >= s.brandNaechster && jetzt >= s.brandNaechster) {
         // Der Brand steht auf dem Brennenden selbst (`wer` = Ziel): Der Drache,
         // der ihn gelegt hat, ist womoeglich schon gefallen, und ein Toter, der
         // noch Treffer austeilt, waere fuer die Anzeige ein Widerspruch.

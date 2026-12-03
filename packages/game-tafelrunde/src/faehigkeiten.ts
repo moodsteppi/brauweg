@@ -87,11 +87,11 @@ export const FAEHIGKEITEN: Readonly<Record<EinheitId, Faehigkeit | null>> = {
   funkenlehrling: aktiv('funkenwurf', 'Funkenwurf', 60, 'Wirft Funken auf das Ziel, die auf einen Nachbarn überspringen.'),
   irrlicht: null,
   gassendieb: null,
-  moosheiler: aktiv('kraeuterwolke', 'Kräuterwolke', 70, 'Heilt alle Verbündeten auf den Nachbarfeldern.'),
+  moosheiler: aktiv('kraeuterwolke', 'Kräuterwolke', 70, 'Heilt alle Verbündeten in Reichweite.'),
   // --- 2 Gold ---------------------------------------------------------------
   hainwaechterin: aktiv('speerstoss', 'Speerstoß', 60, 'Durchbohrt das Ziel und trifft auch den Gegner dahinter.'),
   grimmbart: aktiv('axtwirbel', 'Axtwirbel', 70, 'Wirbelt die Axt und trifft alle Gegner ringsum.'),
-  bogenmeisterin: aktiv('doppelpfeil', 'Doppelpfeil', 70, 'Schießt zwei Pfeile auf zwei verschiedene Ziele.'),
+  bogenmeisterin: aktiv('doppelpfeil', 'Doppelpfeil', 70, 'Schießt zwei Pfeile auf zwei Ziele, bei nur einem Gegner beide auf ihn.'),
   nachtpfeil: aktiv('zielschuss', 'Zielschuss', 70, 'Trifft den schwächsten Gegner auf dem Feld, egal wie weit weg.'),
   frostweberin: aktiv('frostring', 'Frostring', 70, 'Trifft das Ziel und verlangsamt alle Gegner drumherum.'),
   schattenklinge: aktiv('schattensprung', 'Schattensprung', 60, 'Springt zum hintersten Gegner und greift ihn an.'),
@@ -99,7 +99,7 @@ export const FAEHIGKEITEN: Readonly<Record<EinheitId, Faehigkeit | null>> = {
   runenpriester: aktiv('runenschild', 'Runenschild', 60, 'Legt dem schwächsten Verbündeten einen Schild um.'),
   // --- 3 Gold ---------------------------------------------------------------
   wurzelriese: aktiv('stampfer', 'Stampfer', 80, 'Stampft auf und betäubt alle Gegner ringsum.'),
-  drachenkind: aktiv('feuerstrahl', 'Feuerstrahl', 70, 'Speit Feuer in einer Linie bis zum Ziel.'),
+  drachenkind: aktiv('feuerstrahl', 'Feuerstrahl', 70, 'Speit Feuer in einer Linie durch das Ziel hindurch.'),
   sturmrufer: aktiv('kettenblitz', 'Kettenblitz', 80, 'Ein Blitz springt nacheinander auf drei Gegner.'),
   grabfuerstin: aktiv('seelenraub', 'Seelenraub', 70, 'Raubt dem Ziel Leben und heilt sich um die Hälfte.'),
   klingentaenzerin: aktiv('klingentanz', 'Klingentanz', 70, 'Drei schnelle Hiebe auf das Ziel, dazu einer auf jeden Nachbarn.'),
