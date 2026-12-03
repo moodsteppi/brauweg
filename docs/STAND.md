@@ -164,8 +164,12 @@ und auf der Bank umsortieren (`kampfZuege` in der eigenen Sicht, nicht in
 einer kämpfenden Einheit verschmilzt nach dem Kampf. Verschmelzen bringt
 Gold (1 auf Stufe 2, 2 auf Stufe 3, `verschmelzBonus`), dafür bringt jeder
 Verkauf einen Gold weniger als alle Kopien gekostet haben (`erloes`). Plan und Entscheidungen:
-`docs/TAFELRUNDE-NEU-UMSETZUNG.md`. In der App steht das Spiel weiter auf
-„Bald“. Der Absatz darunter beschreibt den Stand davor.
+`docs/TAFELRUNDE-NEU-UMSETZUNG.md`. Seit dem 03.12.2026 (fürs Update am
+07.12.) hat Tafelrunde Klänge aus den vorhandenen Tönen (`neu/klaenge.ts`,
+eigene Kampfklänge stehen auf der Bestellliste), eine Einweisung beim ersten
+Spiel (`neu/Einweisung.tsx`, einmal je Gerät) und steht in der App auf
+`spielbar` — im Dezember dort trotzdem erst hinter ihrem Kalender-Türchen.
+Der Absatz darunter beschreibt den Stand davor.
 
 **Tafelrunde ruhte vom 26.09. bis zum 27.11.2026.** Die letzte inhaltliche Änderung am
 Modul ist #271 (die Bot-Bewertung `staerke` sagt die Rangfolge im Kampf nicht

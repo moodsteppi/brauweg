@@ -297,6 +297,12 @@ Originale und Bildzeilen liegen im Archiv auf dem Zweig
 
 ### Klänge — Bestellliste für später (am Mac, mit dem Klangwerkzeug)
 
+**Seit dem 03.12.2026 teilweise da** (Kenney CC0, am PC gewandelt, siehe
+`docs/KLANG.md` unter „Kampfklänge der Tafelrunde"). Treffer, Schild,
+schwerer Hieb, Stampfer und der allgemeine Fähigkeitston sind abgedeckt.
+Offen bleiben `heilung`, `feuer`, `blitz`, `frost`, `sprung` und
+`wiederkehr`.
+
 Auf diesem Rechner gibt es das Klangwerkzeug nicht (`CLAUDE.md`, Regel 4).
 Deshalb steht hier nur, was gebraucht wird. Alles kurz (unter 0,6 s), als MP3
 über `~/klangwerkzeug/wandeln.mjs … sfx`.

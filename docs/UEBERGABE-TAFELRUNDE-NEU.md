@@ -46,6 +46,10 @@ Einladen; Regeln erst danach.**
 
 ## Was Robin noch nicht beantwortet hat
 
+**Stand 03.12.2026: erledigt.** Die Namen sind geblieben, die Figuren sind
+gebaut und laufen im Spiel, die Blätter liegen. Die Tabelle bleibt als Geschichte
+stehen.
+
 Diese drei Punkte standen am Ende der Abstimmung offen. Bis er etwas anderes
 sagt, gelten die Annahmen rechts — und sie gehören bei der ersten Abnahme
 noch einmal auf den Tisch.

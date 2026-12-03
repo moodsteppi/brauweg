@@ -792,6 +792,71 @@
   padding-top: 10px;
 }
 
+/* Einweisung (Einweisung.tsx): schwebende Karte unter dem Kopfband, ueber
+   dem Feld — Laden und Bank bleiben frei und bedienbar. */
+.einweisung {
+  position: fixed;
+  z-index: 34;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(max(6px, env(safe-area-inset-top)) + 104px);
+  width: min(calc(100% - 24px), 28rem);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--tn-gold);
+  background: rgba(7, 19, 47, 0.94);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--tn-tinte);
+  animation: hochfahren 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.einweisung h2 {
+  margin: 0 0 4px;
+  font-family: var(--tn-anz);
+  font-weight: 400;
+  font-size: 20px;
+}
+
+.einweisung p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.einweisungFuss {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.einweisungFuss button {
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.einweisungPunkte {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+
+.einweisungPunkte i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.einweisungPunkte i[data-an] {
+  opacity: 1;
+}
+
 .blattFigur {
   position: relative;
   align-self: center;
@@ -1692,6 +1757,66 @@
 }
 
 /* `.sockel` (Rollenzeichen am Fuss der Figur) ging am 29.11.2026: Die Rolle steht nur noch im Pop-up. */
+
+/* Die Bank-Grundregeln standen bis zum 03.12.2026 nicht mehr hier: Beim
+   Entfernen von `.sockel` (#453) ging der ganze Block mit, und die Bank
+   stand als nackte Liste 1.–8. mit riesigen Figuren da (Robin am iPhone). */
+/* Bank */
+.bank {
+  /* Keine Kaestchen mehr (Robin, 27.11.2026: „sieht komisch aus"): Die
+     Figuren stehen frei auf einer Holzleiste, die neun Stellplaetze sind nur
+     helle Flecken darauf. Ziehen und Antippen gehen wie vorher — die
+     Trefferflaeche ist der Platz, nicht der Fleck. */
+  position: relative;
+  flex: 0 0 auto;
+  list-style: none;
+  margin: 0;
+  padding: 14px 10px 6px;
+  display: grid;
+  grid-template-columns: repeat(var(--bankplaetze, 9), 1fr);
+  gap: 2px;
+  background: linear-gradient(180deg, transparent, rgba(5, 11, 29, 0.55))
+}
+
+.bankplatz {
+  position: relative;
+  aspect-ratio: 0.82;
+  touch-action: none
+}
+
+.bankplatz[role='button'] {
+  cursor: pointer;
+}
+
+.bankplatz[data-zielbar] {
+  /* Der Fleck leuchtet, wenn die gewaehlte Einheit hierhin darf. */
+  background: none
+}
+
+.bankplatz[data-zielbar]::after {
+  background: radial-gradient(closest-side, rgba(111, 220, 142, 0.85), rgba(111, 220, 142, 0.2));
+}
+
+.bankplatz[data-unter]::after {
+  background: radial-gradient(closest-side, rgba(245, 192, 46, 0.95), rgba(245, 192, 46, 0.25));
+}
+
+.bankplatz[data-unter] {
+  background: none
+}
+
+.bankEinheit .feldFigur {
+  /* Etwas groesser als auf dem Feld: Die Bank ist schmal (neun Plaetze auf
+     Handybreite), und frei stehend ohne Kasten soll man die Figur erkennen. */
+  height: 175%;
+  top: -58%
+}
+
+.bankEinheit .einheitSterne {
+  top: -46%;
+  font-size: 8px
+}
+
 
 .bankEinheit .ring {
   bottom: 2%;

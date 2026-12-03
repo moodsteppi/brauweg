@@ -32,6 +32,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { schauplatzFuerPartie } from '../../../figuren3d/grafik-neu';
+import { spiele } from '../../../klang';
 import { type Kampfpaarung, type Paarungsergebnis, abzuspielen } from '../kampfbericht';
 import { eigenerPlatz, gegnerDieseRunde } from '../platzierung';
 import type { Aktion, Einheit, Faehigkeit, Stufenwerte, TafelrundeSicht } from '../sicht';
@@ -53,9 +54,11 @@ import { VERKAUFSZIEL, useZiehen } from '../ziehen';
 import { Abschluss } from './Abschluss';
 import { Bank } from './Bank';
 import { Einheitenblatt } from './Einheitenblatt';
+import { Einweisung, einweisungGesehen } from './Einweisung';
 import { Feld, Hexbrett, type Reichweitenwahl, Schauplatzgrund, aufBrett } from './Feld';
 import { Figur, Muenze, Sterne, uiHintergrund } from './grafik';
 import { Kampf } from './Kampf';
+import { useTafelklang } from './klaenge';
 import { Kopfband, type Sitzzeile, sitzName } from './Kopfband';
 import { Bereitknopf, Goldstand, Laden, Shopleiste } from './Laden';
 import { Markenleiste, Markenpopup } from './Markenleiste';
@@ -155,6 +158,7 @@ export function Spieltisch({
   const { katalog, synergieTabelle, stufenwerte, faehigkeiten } = wissen;
   const eigenes = sicht.eigenes;
   const kampfbild = useKampfbild(sicht);
+  useTafelklang(sicht);
   /* EIN Schauplatz fuer die ganze Partie (Robin, 27.11.2026: "Map ist fuer
      das Spiel festgelegt"), aus der Tischkennung — in Ruestphase und Kampf
      derselbe, auf jedem Geraet am Tisch derselbe. */
@@ -168,6 +172,10 @@ export function Spieltisch({
   /** Im Kampf: ob der Laden aufgeklappt ist (sonst die schmale Leiste). */
   const [ladenOffen, setLadenOffen] = useState(false);
   const [regelnOffen, setRegelnOffen] = useState(false);
+  /* Die Einweisung fuer Neue (Einweisung.tsx): einmal je Geraet, nur wer
+     selbst mitspielt und nur in der Ruestphase — mitten im Kampf erklaerte
+     sie Knoepfe, die gerade nicht gehen. */
+  const [einweisungWeg, setEinweisungWeg] = useState(einweisungGesehen);
   const [endbildWeg, setEndbildWeg] = useState<'aus' | 'ende' | null>(null);
   const [gewaehlt, setGewaehlt] = useState<Ort | null>(null);
   const [blatt, setBlatt] = useState<{ sitz: number | null; ort: Ort } | null>(null);
@@ -194,7 +202,12 @@ export function Spieltisch({
   }, [revision]);
   useEffect(() => {
     if (gesendet === null) return;
-    const uhr = window.setTimeout(() => setGesendet(null), 2500);
+    /* Geht die Sperre von selbst auf, hat der Server abgelehnt: Dann gehoert
+       der Fehlerton dazu, sonst wirkt der Knopf bloss taub. */
+    const uhr = window.setTimeout(() => {
+      setGesendet(null);
+      spiele('fehler', 0.7);
+    }, 2500);
     return () => window.clearTimeout(uhr);
   }, [gesendet]);
   const wartet = gesendet !== null;
@@ -759,6 +772,9 @@ export function Spieltisch({
           ebene={blatt || ladenBlatt !== null ? 2 : 1}
           onSchliessen={() => setMarkePopup(null)}
         />
+      )}
+      {!einweisungWeg && eigenes && eigenes.ausRunde === null && sicht.phase === 'vorbereitung' && !regelnOffen && (
+        <Einweisung verschmelzZahl={sicht.verschmelzZahl} onFertig={() => setEinweisungWeg(true)} />
       )}
       {regelnOffen && (
         <Regelblatt

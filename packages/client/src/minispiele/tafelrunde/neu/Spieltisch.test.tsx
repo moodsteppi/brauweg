@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Kampfpaarung } from '../kampfbericht';
+import { EINWEISUNG_SCHLUESSEL } from './Einweisung';
 import { type Aktion, Spieltisch } from './Spieltisch';
 import { FAEHIGKEITEN, KATALOG, STUFENWERTE, TABELLE, ruestsicht } from './testdaten';
 
@@ -15,6 +16,11 @@ import { FAEHIGKEITEN, KATALOG, STUFENWERTE, TABELLE, ruestsicht } from './testd
  * Brett (ein fremdes nur nach Antippen), Verkaufen per Ziehen nach unten, im
  * Kampf Bank und Shopleiste mit den Zuegen aus `kampfZuege`.
  */
+
+/* Die Einweisung fuer Neue gilt hier als gesehen — sonst laege ihr Blatt
+   ueber jedem Test. Ihre eigenen Proben stehen unten und raeumen selbst. */
+beforeEach(() => localStorage.setItem(EINWEISUNG_SCHLUESSEL, '1'));
+afterEach(() => localStorage.removeItem(EINWEISUNG_SCHLUESSEL));
 
 const WISSEN = { katalog: KATALOG, synergieTabelle: TABELLE, stufenwerte: STUFENWERTE, faehigkeiten: FAEHIGKEITEN };
 const ZUEGE: Aktion[] = [
@@ -403,5 +409,38 @@ describe('Spieltisch', () => {
       });
       expect(screen.getByRole('status')).toHaveTextContent('Sieg!');
     });
+  });
+});
+
+describe('Einweisung fuer Neue', () => {
+  beforeEach(() => localStorage.removeItem(EINWEISUNG_SCHLUESSEL));
+
+  it('fuehrt beim ersten Mal durch vier Karten und merkt sich das', () => {
+    const { unmount } = tisch();
+    expect(screen.getByRole('dialog', { name: 'Recken kaufen' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.getByRole('dialog', { name: 'Verschmelzen' }).textContent).toContain('3 gleiche Recken');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.queryByRole('button', { name: 'Überspringen' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Los geht’s' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem(EINWEISUNG_SCHLUESSEL)).toBe('1');
+    unmount();
+    tisch();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('laesst sich ueberspringen und kommt im Kampf und fuer Zuschauer gar nicht', () => {
+    const { unmount } = tisch({ sicht: ruestsicht({ phase: 'kampf' }) });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    unmount();
+    const zuschauer = tisch({ sicht: ruestsicht({ ich: null, eigenes: null, zuschauer: true }) });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    zuschauer.unmount();
+    tisch();
+    fireEvent.click(screen.getByRole('button', { name: 'Überspringen' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem(EINWEISUNG_SCHLUESSEL)).toBe('1');
   });
 });

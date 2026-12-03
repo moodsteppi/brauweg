@@ -59,6 +59,17 @@ const DATEIEN = {
   stufe: ['stufe'],
   sieg: ['sieg'],
   niederlage: ['niederlage'],
+
+  // Kampf der Tafelrunde (03.12.2026, Kenney CC0, docs/KLANG.md). Leise und
+  // gedrosselt abgespielt (minispiele/tafelrunde/neu/klaenge.ts) — in einem
+  // Kampf fallen Dutzende Treffer.
+  'kampf-hieb': ['kampf-hieb-1', 'kampf-hieb-2', 'kampf-hieb-3'],
+  'kampf-fern': ['kampf-fern-1', 'kampf-fern-2', 'kampf-fern-3'],
+  'kampf-klinge': ['kampf-klinge-1', 'kampf-klinge-2', 'kampf-klinge-3'],
+  'kampf-schild': ['kampf-schild-1', 'kampf-schild-2'],
+  'kampf-wucht': ['kampf-wucht-1', 'kampf-wucht-2'],
+  'kampf-fall': ['kampf-fall-1', 'kampf-fall-2'],
+  'kampf-faehigkeit': ['kampf-faehigkeit'],
 } as const;
 
 export type Klangname = keyof typeof DATEIEN;
