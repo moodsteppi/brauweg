@@ -792,12 +792,57 @@
   padding-top: 10px;
 }
 
-/* Einweisung (Einweisung.tsx): vier Punkte fuer die vier Karten. */
+/* Einweisung (Einweisung.tsx): schwebende Karte unter dem Kopfband, ueber
+   dem Feld — Laden und Bank bleiben frei und bedienbar. */
+.einweisung {
+  position: fixed;
+  z-index: 34;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(max(6px, env(safe-area-inset-top)) + 104px);
+  width: min(calc(100% - 24px), 28rem);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--tn-gold);
+  background: rgba(7, 19, 47, 0.94);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--tn-tinte);
+  animation: hochfahren 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.einweisung h2 {
+  margin: 0 0 4px;
+  font-family: var(--tn-anz);
+  font-weight: 400;
+  font-size: 20px;
+}
+
+.einweisung p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.einweisungFuss {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.einweisungFuss button {
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
 .einweisungPunkte {
   display: flex;
-  justify-content: center;
   gap: 6px;
-  margin: 10px 0 0;
+  margin-right: auto;
 }
 
 .einweisungPunkte i {

@@ -8,8 +8,10 @@
  * der App oeffnet, sieht sonst einen Laden, eine Bank und ein leeres Feld und
  * keinen Hinweis, dass man zieht.
  *
- * KOMPAKTES BLATT: Die untere Haelfte, darueber bleibt das Feld sichtbar —
- * man soll sehen, wovon die Karte spricht.
+ * SCHWEBENDE KARTE OBEN, KEIN BLATT: Zuerst war es ein kompaktes Blatt von
+ * unten — das lag genau ueber Laden und Bank, von denen die Karten sprechen.
+ * Jetzt steht sie unter dem Kopfband ueber dem Feld, ohne Hintergrund, der
+ * Klicks schluckt: Man kann waehrend der Einweisung schon kaufen und ziehen.
  *
  * GEMERKT IM GERAET (localStorage), nicht am Konto: Es geht um die eine
  * Erklaerung beim ersten Hinsehen, und ein neues Handy ist ein guter Anlass,
@@ -21,7 +23,6 @@
 import { useState } from 'react';
 
 import { tz } from '../text';
-import { Blatt } from './Blatt';
 import stil from './neu.module.css';
 
 export const EINWEISUNG_SCHLUESSEL = 'tafelrunde.einweisung';
@@ -59,33 +60,24 @@ export function Einweisung({
     onFertig();
   };
   return (
-    <Blatt
-      titel={tz(`neu.einweisung.${name}.titel`)}
-      kompakt
-      onSchliessen={schliessen}
-      fuss={
-        <>
-          {!letzter && (
-            <button type="button" className={stil.zweitknopf} onClick={schliessen}>
-              {tz('neu.einweisung.ueberspringen')}
-            </button>
-          )}
-          <button
-            type="button"
-            className={stil.hauptknopf}
-            onClick={letzter ? schliessen : () => setSchritt(schritt + 1)}
-          >
-            {tz(letzter ? 'neu.einweisung.los' : 'neu.einweisung.weiter')}
-          </button>
-        </>
-      }
-    >
+    <section className={stil.einweisung} role="dialog" aria-label={tz(`neu.einweisung.${name}.titel`)}>
+      <h2>{tz(`neu.einweisung.${name}.titel`)}</h2>
       <p>{tz(`neu.einweisung.${name}.text`, { n: verschmelzZahl })}</p>
-      <p className={stil.einweisungPunkte} aria-label={tz('neu.einweisung.schritt', { n: schritt + 1, von: SCHRITTE.length })}>
-        {SCHRITTE.map((s, i) => (
-          <i key={s} data-an={i === schritt ? '' : undefined} />
-        ))}
-      </p>
-    </Blatt>
+      <div className={stil.einweisungFuss}>
+        <span className={stil.einweisungPunkte} aria-label={tz('neu.einweisung.schritt', { n: schritt + 1, von: SCHRITTE.length })}>
+          {SCHRITTE.map((s, i) => (
+            <i key={s} data-an={i === schritt ? '' : undefined} />
+          ))}
+        </span>
+        {!letzter && (
+          <button type="button" className={stil.zweitknopf} onClick={schliessen}>
+            {tz('neu.einweisung.ueberspringen')}
+          </button>
+        )}
+        <button type="button" className={stil.hauptknopf} onClick={letzter ? schliessen : () => setSchritt(schritt + 1)}>
+          {tz(letzter ? 'neu.einweisung.los' : 'neu.einweisung.weiter')}
+        </button>
+      </div>
+    </section>
   );
 }
