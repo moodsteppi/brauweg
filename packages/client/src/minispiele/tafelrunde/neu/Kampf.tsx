@@ -217,11 +217,15 @@ export function Kampf({
       const neu = spieleBisNeu(stand, b, zeitMs);
       if (gehoertBis === null) gehoertBis = zeitMs;
       else if (zeitMs > gehoertBis) {
-        const von = gehoertBis;
-        gehoertBis = zeitMs;
         const { katalog: kat, verblasst: blass } = tonWissen.current;
         const jetztMs = Date.now();
-        if (!blass && jetztMs - letzterTon >= KAMPFTON_ABSTAND_MS) {
+        if (blass) gehoertBis = zeitMs;
+        /* Gedrosselt bleibt `gehoertBis` stehen: Die Ereignisse warten bis zum
+           naechsten freien Bild und konkurrieren dann mit den neuen — sonst
+           verschluckte ein Treffer den Tod 30 ms spaeter (codex, 03.12.). */
+        else if (jetztMs - letzterTon >= KAMPFTON_ABSTAND_MS) {
+          const von = gehoertBis;
+          gehoertBis = zeitMs;
           const frisch = b.ereignisse.filter((e) => e.zeitMs > von && e.zeitMs <= zeitMs);
           const einheitVon = (id: number): Einheit | undefined => {
             const f = neu.figuren.find((x) => x.id === id);

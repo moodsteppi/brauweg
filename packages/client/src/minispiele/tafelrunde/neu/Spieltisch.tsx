@@ -773,8 +773,14 @@ export function Spieltisch({
           onSchliessen={() => setMarkePopup(null)}
         />
       )}
-      {!einweisungWeg && eigenes && eigenes.ausRunde === null && sicht.phase === 'vorbereitung' && !regelnOffen && (
-        <Einweisung verschmelzZahl={sicht.verschmelzZahl} onFertig={() => setEinweisungWeg(true)} />
+      {/* Bleibt eingehaengt, solange sie laeuft, und wird nur versteckt: Sonst
+          finge sie nach dem Regelblatt oder dem Kampf wieder bei Karte 1 an. */}
+      {!einweisungWeg && eigenes && eigenes.ausRunde === null && (
+        <Einweisung
+          verschmelzZahl={sicht.verschmelzZahl}
+          versteckt={sicht.phase !== 'vorbereitung' || regelnOffen}
+          onFertig={() => setEinweisungWeg(true)}
+        />
       )}
       {regelnOffen && (
         <Regelblatt
