@@ -195,3 +195,13 @@ export {
   FAEHIGKEIT_WERT,
   faehigkeitVon,
 } from './faehigkeiten.js';
+// Der Lernpfad: Lektionen, deren Antworten diese Engine ausrechnet (lernen.ts).
+// Unter eigenem Namen, weil der Server auch die Doppelkopf-Lektionen kennt.
+export {
+  type LernSchritt as TafelLernSchritt,
+  type Lektion as TafelLektion,
+  LEKTIONEN as TAFEL_LEKTIONEN,
+  UEBUNGS_LEKTION as TAFEL_UEBUNGS_LEKTION,
+  UEBUNGS_REGELN as TAFEL_UEBUNGS_REGELN,
+  lektionVon as tafelLektionVon,
+} from './lernen.js';

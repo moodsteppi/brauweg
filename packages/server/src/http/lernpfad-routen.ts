@@ -6,6 +6,11 @@
  *   POST /api/lernpfad/lektion/:id/fertig Lektion geschafft → Spieltag
  *   POST /api/lernpfad/uebung             Uebungstisch gegen Bots aufmachen
  *
+ * Dieselben vier gibt es je Spiel unter `/api/lernpfad/spiel/:spiel/…`
+ * (Robin, 03.12.2026: ein Lernpfad fuer jedes Spiel, Tafelrunde zuerst). Die
+ * alten Wege bleiben als Doppelkopf stehen: Die App im Store kennt nur sie,
+ * und bis zum naechsten Update fragt sie weiter dort.
+ *
  * Die Lektion geht mit ihren richtigen Antworten hinaus. Das ist Absicht: Es
  * gibt dabei nichts zu gewinnen ausser der Serie, und eine Pruefung hin und
  * her ueber die Leitung machte jeden Tipp traege — gerade das, was sich wie
@@ -16,11 +21,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import { doppelkopf, lektionVon } from '@brauweg/game-doppelkopf';
+import { doppelkopf } from '@brauweg/game-doppelkopf';
+import { TAFEL_UEBUNGS_REGELN, tafelrunde } from '@brauweg/game-tafelrunde';
 
 import type { Db } from '../db/types.js';
 import { notFound } from '../errors.js';
-import { lektionAbschliessen, lernpfadVon } from '../lernpfad.js';
+import { type LernSpiel, istLernSpiel, lektionAbschliessen, lektionDes, lernpfadVon } from '../lernpfad.js';
 import { zaehle } from '../statistik.js';
 import { createTable } from '../tables/service.js';
 
@@ -34,55 +40,83 @@ export interface LernpfadRoutenDeps {
 }
 
 const kennung = z.object({ id: z.string().regex(/^[a-z][a-z-]{1,39}$/) });
+const spielKennung = z.object({ spiel: z.string().refine(istLernSpiel) });
+
+/**
+ * Der Uebungstisch je Spiel: vier Sitze, drei Bots der leichtesten Stufe,
+ * nicht in der Lobby (`on_request`) und ohne Rangliste (`training`).
+ *
+ * Doppelkopf spielt EINE Runde — die Tischregel verlangt die volle
+ * Geberrotation, der Tisch endet aber nach der ersten Abrechnung (`uebung`,
+ * runtime/party.ts). Tafelrunde hat keine Runden zum Abrechnen; dort laeuft
+ * die Partie bis zum Ende, mit dem Uebungsregelsatz des Moduls (weniger
+ * Leben, mehr Zeit zum Ruesten).
+ */
+const UEBUNGSTISCH: Record<LernSpiel, () => { config: object; rounds: number }> = {
+  doppelkopf: () => ({ config: { ...doppelkopf.defaultConfig(), training: true }, rounds: doppelkopf.meta.rotationSize(4) }),
+  tafelrunde: () => ({ config: { ...TAFEL_UEBUNGS_REGELN, training: true }, rounds: tafelrunde.meta.rotationSize(4) }),
+};
 
 export function lernpfadRouten(app: FastifyInstance, deps: LernpfadRoutenDeps): void {
-  app.get('/api/lernpfad', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+  const pfad = async (request: FastifyRequest, spiel: LernSpiel): Promise<unknown> => {
     const accountId = await deps.requireAccount(request);
-    return reply.send(await lernpfadVon(deps.db, accountId));
-  });
+    return lernpfadVon(deps.db, accountId, new Date(), spiel);
+  };
 
-  app.get('/api/lernpfad/lektion/:id', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+  const lektion = async (request: FastifyRequest, spiel: LernSpiel): Promise<unknown> => {
     await deps.requireAccount(request);
     const { id } = kennung.parse(request.params);
-    const lektion = lektionVon(id);
-    if (!lektion) throw notFound('lektionUnbekannt');
-    return reply.send(lektion);
-  });
+    const gefunden = lektionDes(spiel, id);
+    if (!gefunden) throw notFound('lektionUnbekannt');
+    return gefunden;
+  };
 
-  app.post(
-    '/api/lernpfad/lektion/:id/fertig',
-    { config: { rateLimit: deps.limitSchreiben } },
-    async (request, reply) => {
-      const accountId = await deps.requireAccount(request);
-      const { id } = kennung.parse(request.params);
-      const spieltag = await lektionAbschliessen(deps.db, accountId, id);
-      // Ohne die Lektion: Welche es war, ist eine Frage fuer Stufe 1 (statistik.ts).
-      zaehle('lektion_fertig');
-      return reply.send({ ...spieltag, pfad: await lernpfadVon(deps.db, accountId) });
-    },
-  );
-
-  /**
-   * Der Uebungstisch: vier Sitze, drei Bots der leichtesten Stufe, nicht in
-   * der Lobby (`on_request`) und ohne Rangliste (`training`). Gespielt wird
-   * EINE Runde — die Tischregel verlangt die volle Geberrotation, der Tisch
-   * endet aber nach der ersten Abrechnung (`uebung`, runtime/party.ts).
-   */
-  app.post('/api/lernpfad/uebung', { config: { rateLimit: deps.limitSchreiben } }, async (request, reply) => {
+  const fertig = async (request: FastifyRequest, spiel: LernSpiel): Promise<unknown> => {
     const accountId = await deps.requireAccount(request);
-    const sitze = 4;
+    const { id } = kennung.parse(request.params);
+    const spieltag = await lektionAbschliessen(deps.db, accountId, id, new Date(), spiel);
+    // Ohne die Lektion: Welche es war, ist eine Frage fuer Stufe 1 (statistik.ts).
+    zaehle('lektion_fertig');
+    return { ...spieltag, pfad: await lernpfadVon(deps.db, accountId, new Date(), spiel) };
+  };
+
+  const uebung = async (request: FastifyRequest, spiel: LernSpiel): Promise<unknown> => {
+    const accountId = await deps.requireAccount(request);
+    const { config, rounds } = UEBUNGSTISCH[spiel]();
     const tisch = await createTable(deps.db, {
       accountId,
-      gameId: 'doppelkopf',
+      gameId: spiel,
       name: 'Übungsrunde',
-      config: { ...doppelkopf.defaultConfig(), training: true },
-      seats: sitze,
-      rounds: doppelkopf.meta.rotationSize(sitze),
+      config,
+      seats: 4,
+      rounds,
       visibility: 'on_request',
       fillWithBots: true,
       botLevel: 'anfaenger',
       uebung: true,
     });
-    return reply.send({ tableId: tisch.id });
-  });
+    return { tableId: tisch.id };
+  };
+
+  const spielAus = (request: FastifyRequest): LernSpiel => spielKennung.parse(request.params).spiel as LernSpiel;
+  const lesen = { config: { rateLimit: deps.limitAllgemein } };
+  const schreiben = { config: { rateLimit: deps.limitSchreiben } };
+
+  // Die alten Wege: Doppelkopf.
+  app.get('/api/lernpfad', lesen, async (request, reply) => reply.send(await pfad(request, 'doppelkopf')));
+  app.get('/api/lernpfad/lektion/:id', lesen, async (request, reply) => reply.send(await lektion(request, 'doppelkopf')));
+  app.post('/api/lernpfad/lektion/:id/fertig', schreiben, async (request, reply) => reply.send(await fertig(request, 'doppelkopf')));
+  app.post('/api/lernpfad/uebung', schreiben, async (request, reply) => reply.send(await uebung(request, 'doppelkopf')));
+
+  // Je Spiel.
+  app.get('/api/lernpfad/spiel/:spiel', lesen, async (request, reply) => reply.send(await pfad(request, spielAus(request))));
+  app.get('/api/lernpfad/spiel/:spiel/lektion/:id', lesen, async (request, reply) =>
+    reply.send(await lektion(request, spielAus(request))),
+  );
+  app.post('/api/lernpfad/spiel/:spiel/lektion/:id/fertig', schreiben, async (request, reply) =>
+    reply.send(await fertig(request, spielAus(request))),
+  );
+  app.post('/api/lernpfad/spiel/:spiel/uebung', schreiben, async (request, reply) =>
+    reply.send(await uebung(request, spielAus(request))),
+  );
 }

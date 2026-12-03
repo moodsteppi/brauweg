@@ -31,6 +31,7 @@ import { leseKontoLink, type KontoLinkZiel } from './kontolink';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
 import { kartentischWunschMerken } from './kartentisch/wunsch';
+import type { LernSpiel } from './lernen/spiele';
 
 const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.Runner })));
 /** Landeseiten der Mail-Links und die Mail-Diagnose (seit dem 23.09.2026). */
@@ -141,7 +142,7 @@ type Screen =
    * nur auf dem Rückweg aus einem Spieleinstieg (Reiter „Spiele") und aus
    * dessen Übersicht (Sammlung, Lernpfad). Ohne Angabe öffnet der Start.
    */
-  | { name: 'games'; tab?: Tab; sammlung?: { spiel: string; art: SammelBereich | null }; lernen?: boolean }
+  | { name: 'games'; tab?: Tab; sammlung?: { spiel: string; art: SammelBereich | null }; lernen?: LernSpiel }
   /** Minispiel: laeuft im Browser, kein Tisch, kein Spielmodul. */
   | { name: 'feldherr' }
   /**
@@ -551,13 +552,13 @@ export function App(): React.JSX.Element {
   /**
    * Was die Ecke eines Spieleinstiegs braucht (EinstiegEcke.tsx): das Konto
    * für Herz und Übersicht und die Wege zurück ins Hub, wenn man in der
-   * Übersicht auf die Sammlung oder „Doppelkopf lernen" tippt.
+   * Übersicht auf die Sammlung oder „<Spiel> lernen" tippt.
    */
   const einstiegUmfeld: EinstiegUmfeld = {
     me,
     onKontoNeu: () => void reload(),
     onSammlung: (spiel, art) => setScreen({ name: 'games', sammlung: { spiel, art: art ?? null } }),
-    onLernen: imUmfang('lernpfad') ? () => setScreen({ name: 'games', lernen: true }) : undefined,
+    onLernen: imUmfang('lernpfad') ? (spiel) => setScreen({ name: 'games', lernen: spiel }) : undefined,
   };
 
   /* Golf in diesem Besuch: der Schalter, außer ein Tisch hat anders entschieden (`golfAnsicht`). */

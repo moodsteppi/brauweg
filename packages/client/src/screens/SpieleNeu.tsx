@@ -17,6 +17,7 @@ import { bannerFuer } from './StartNeu';
 import { SammelIcon, SammlungVorschau, type SammelBereich } from './SammlungVorschau';
 import { HubBildIcon } from './HubBildIcon';
 import { Herz } from './EinstiegEcke';
+import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 
 /**
  * Der Reiter „Spiele" im neuen Hub und die Übersichtsseite eines Spiels
@@ -215,8 +216,11 @@ export function SpieleNeu({
    */
   onBock?: () => void;
   onSammlung: (art?: SammelBereich) => void;
-  /** „Doppelkopf lernen" auf der Doppelkopf-Seite — nur gesetzt, wenn es im Umfang steht. */
-  onLernen?: () => void;
+  /**
+   * „<Spiel> lernen" auf der Seite jedes Spiels mit Lernpfad (lernen/spiele.ts)
+   * — nur gesetzt, wenn der Lernpfad im Umfang steht.
+   */
+  onLernen?: (spiel: LernSpiel) => void;
   /** `/api/me` neu laden, nachdem sich ein Favorit geändert hat. */
   onKontoNeu?: () => void;
 }): React.JSX.Element {
@@ -312,7 +316,7 @@ export function SpieleNeu({
         onZurueck={() => onOeffne(null)}
         onZumSpiel={() => onPick(offenesSpiel.id)}
         onSammlung={onSammlung}
-        onLernen={offenesSpiel.id === 'doppelkopf' ? onLernen : undefined}
+        onLernen={onLernen && hatLernpfad(offenesSpiel.id) ? () => onLernen(offenesSpiel.id as LernSpiel) : undefined}
         favorit={favoriten.includes(offenesSpiel.id)}
         onFavorit={(an) => favoritSetzen(offenesSpiel.id, an)}
         favoritFehler={favoritFehler}
@@ -825,7 +829,7 @@ export function SpielSeite({
         )}
         {onLernen && (
           <button type="button" className="hb-kn is-stimme is-haupt is-breit" onClick={onLernen}>
-            {t('spielwahl.seite.lernen')}
+            {hatLernpfad(game.id) ? LERN_SPIELE[game.id].titel : t('spielwahl.seite.lernen')}
           </button>
         )}
 

@@ -693,3 +693,22 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Recken der Tafelrunde in einer Lektion (lernen/spiele.ts, 03.12.2026):
+   Kartenbilder nebeneinander, so gross wie die Spielkarten des Doppelkopf-Pfads. */
+.ln-recken {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.ln-recke {
+  width: min(28vw, 6.5rem);
+  /* Die Kartenbilder sind 352 × 512. */
+  aspect-ratio: 352 / 512;
+  object-fit: cover;
+  border-radius: 0.7rem;
+  border: 2px solid rgba(255, 214, 120, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+}

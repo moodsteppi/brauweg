@@ -34,6 +34,7 @@ import { inApp, serverAdresse } from '../laufzeit';
 import { inAppSichtbar } from '../app-sichtbar';
 import { imUmfang } from '../umfang';
 import { schonGefeiert } from '../lernen/gefeiert';
+import type { LernSpiel } from '../lernen/spiele';
 import {
   RUECKEN,
   cardImage,
@@ -192,8 +193,8 @@ export function GameSelect({
    * dieses Spiels, gegebenenfalls gleich mit Blatt, Tisch oder Rückseite.
    */
   anfangsSammlung?: { spiel: string; art: SammelBereich | null };
-  /** Ebenso: „Doppelkopf lernen" gleich offen. */
-  anfangsLernen?: boolean;
+  /** Ebenso: der Lernpfad dieses Spiels gleich offen. */
+  anfangsLernen?: LernSpiel;
   anfangsSpiel?: string;
   anfangsWeg?: boolean;
   anfangsHeute?: boolean;
@@ -253,14 +254,18 @@ export function GameSelect({
   /** Profil mit Spind gilt, wo die neue Startseite gilt — dieselbe Probe. */
   const profilNeu = startseiteNeu && imUmfang('startseite-gruppe');
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
-  /** Doppelkopf lernen: Lernpfad als Vollbild. */
-  const [lernenOffen, setLernenOffen] = useState(anfangsLernen === true && imUmfang('lernpfad'));
+  /** Lernpfad als Vollbild — welches Spiels, oder null (lernen/spiele.ts). */
+  const [lernenOffen, setLernenOffen] = useState<LernSpiel | null>(
+    anfangsLernen && imUmfang('lernpfad') ? anfangsLernen : null,
+  );
   // Allein der Umfang der Ausgabe entscheidet (umfang.ts): Fehlt der Teil
   // dort, fehlt sein Einstieg — die Route sperrt der Server ohnehin. Bis zum
   // 23.10.2026 stand davor `inApp`, und die Webseite hing der App hinterher
   // (docs/release/ios-web-abgleich.md); die Routen fragen keine Plattform,
   // gefehlt hat nur der Einstieg.
-  const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen(true) : undefined;
+  const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen('doppelkopf') : undefined;
+  /** Von der Seite eines Spiels: dessen Lernpfad (SpieleNeu). */
+  const oeffneLernpfad = imUmfang('lernpfad') ? (spiel: LernSpiel) => setLernenOffen(spiel) : undefined;
   /** Browort und Clanwort: Vollbilder wie der Lernpfad. */
   const [schwimmenOffen, setSchwimmenOffen] = useState(false);
   const [browortOffen, setBrowortOffen] = useState(false);
@@ -345,7 +350,7 @@ export function GameSelect({
             onBald={setBald}
             onBock={onBock}
             onSammlung={(art) => { const spiel = spielseite ?? 'doppelkopf'; setSammlungSpiel(spiel); setSammlungEinstieg({ spiel, art: art ?? null }); setTab('blatt'); }}
-            onLernen={oeffneLernen}
+            onLernen={oeffneLernpfad}
             onKontoNeu={onAvatarChange}
           />
           </div>
@@ -495,7 +500,7 @@ export function GameSelect({
           </Suspense>
         )}
         {klanghalleOffen && <Klanghalle neu onClose={() => setKlanghalleOffen(false)} />}
-        {lernenOffen && (
+        {lernenOffen !== null && (
           <Suspense
             fallback={
               <div className="doko-sheet doko-sheet--mitte">
@@ -504,14 +509,16 @@ export function GameSelect({
             }
           >
             <Lernpfad
+              spiel={lernenOffen}
               deck={deckMitRuecken(
                 deckForGame('doppelkopf', me.themes.doppelkopf?.cardDeck),
                 me.themes.doppelkopf?.cardBack,
               )}
-              onClose={() => setLernenOffen(false)}
+              onClose={() => setLernenOffen(null)}
               onUebung={(tableId) => {
-                setLernenOffen(false);
-                onResume('doppelkopf', tableId);
+                const spiel = lernenOffen;
+                setLernenOffen(null);
+                onResume(spiel, tableId);
               }}
               onGeaendert={onAvatarChange}
             />
