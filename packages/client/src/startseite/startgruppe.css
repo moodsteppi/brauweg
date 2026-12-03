@@ -562,7 +562,7 @@
 :is(.sg, .gg) .sg-blatt {
   position: relative;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
@@ -902,7 +902,7 @@
   z-index: 65;
   display: flex;
   flex-direction: column;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   background: radial-gradient(120% 50% at 50% 0%, #24432f, #0c1d15 70%);
   color: var(--sg-text);

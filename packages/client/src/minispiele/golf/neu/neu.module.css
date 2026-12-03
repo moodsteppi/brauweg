@@ -1064,7 +1064,7 @@
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
@@ -1246,7 +1246,7 @@
 
 .abschluss > * {
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   flex: 0 0 auto;
 }
 

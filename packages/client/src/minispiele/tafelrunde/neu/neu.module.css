@@ -157,7 +157,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   box-sizing: border-box;
 }
 
@@ -723,7 +723,7 @@
 .blatt {
   position: relative;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
@@ -1181,7 +1181,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   box-sizing: border-box;
 }
 
@@ -2337,7 +2337,7 @@
   z-index: 1;
   inset: 0;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   box-sizing: border-box;
   margin: 0 auto;
   display: flex;
@@ -3286,7 +3286,7 @@
   bottom: 0;
   translate: -50% 0;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   height: calc(120px + env(safe-area-inset-bottom));
   box-sizing: border-box;
   display: flex;

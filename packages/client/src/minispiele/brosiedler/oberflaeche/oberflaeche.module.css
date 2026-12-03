@@ -2066,7 +2066,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   display: flex;
   flex-direction: column;
   gap: 12px;

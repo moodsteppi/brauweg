@@ -56,8 +56,9 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
    * derselbe, den der Farbduell-Bildschirm beim Suchen schickt.
    */
   filler: { regeln: (config) => ({ ...config, variante: 'extreme' }) },
-  // Bis einer uebrig ist (~7 min); die Partie ist eine „Runde".
-  tafelrunde: {},
+  // Tom, 03.12.2026: nicht im Mehrkampf. Bis einer uebrig ist (~7 min) —
+  // zu lang fuer eine Station in einer Serie.
+  tafelrunde: { aus: 'Bis einer uebrig ist dauert es ~7 min — zu lang fuer eine Station (Tom, 03.12.2026).' },
   // Zwei Loecher (~4 min). Das Modul verlangt mindestens zwei.
   golf: { runden: () => 2 },
   dreckbro: {},

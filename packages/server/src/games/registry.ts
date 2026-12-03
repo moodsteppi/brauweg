@@ -349,8 +349,11 @@ export function spieleFuer(
  * - `feldherr`: Sein Bot gibt nur auf. Findet die Suche in 30 Sekunden
  *   niemanden, saesse der Quick-Play-Spieler vor einem geschenkten Sieg
  *   (docs/STARTSEITE-UMBAU-PLAN.md, „Selbst entschieden").
+ * - `tafelrunde`: Tom, 03.12.2026: in der App freigegeben, aber nicht fuers
+ *   Schnellspiel. Eine Partie dauert bis einer uebrig ist (~7 min) und gehoert
+ *   nicht in eine Zufallssuche.
  */
-export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId]);
+export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId, 'tafelrunde' as GameId]);
 
 // ---------------------------------------------------------------------------
 // Rueckweg fuer die App: Partykiste ohne Trinkmodus, ohne neuen Build

@@ -883,7 +883,7 @@ td {
 }
 .doko-sheet-card {
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   max-height: 85dvh;
   overflow-y: auto;
   background: var(--panel);
@@ -1315,7 +1315,7 @@ td {
   position: fixed;
   inset: 0;
   margin: 0 auto;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   z-index: 130;
   display: flex;
   flex-direction: column;
@@ -2080,7 +2080,7 @@ td {
   position: fixed;
   inset: 0;
   margin: 0 auto;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   height: 100dvh;
   max-height: 100dvh;
   display: flex;
@@ -9234,7 +9234,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .anleitung-blatt {
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   overflow-y: auto;
   padding: 0 1rem 1.4rem;
   background: linear-gradient(180deg, #1a1230 0%, #14122e 100%);
@@ -18416,4 +18416,15 @@ span.hub-angebot-art.poker-jeton-stapel {
 .passwort-feld.passwort-feld .passwort-auge.passwort-auge:hover,
 .passwort-feld.passwort-feld .passwort-auge.passwort-auge[aria-pressed='true'] {
   opacity: 1;
+}
+
+/* Tablet (iPad): Die Spalten oeffnen sich auf die volle Breite. Die Skalierung
+   selbst macht der Viewport in index.html (html.tablet, feste CSS-Breite).
+   Im Querformat bleibt eine Spalte stehen, sonst laeuft die hochkant
+   gestaltete Buehne in die Breite. */
+html.tablet {
+  --app-breite: 100vw;
+}
+html.tablet.tablet-quer {
+  --app-breite: 46rem;
 }

@@ -268,7 +268,7 @@ test('mit Freunden: Code, Plan, Start mit Bot bis drei, alle Stationen, Trophaee
   const fremd = await a.app.inject({ method: 'PUT', url: `/api/bock/${lobby.id}/plan`, headers: bert!.kopf('app'), payload: { plan: ['skat', null] } });
   assert.equal(fremd.statusCode, 403);
   const nurWeb = await a.app.inject({ method: 'PUT', url: `/api/bock/${lobby.id}/plan`, headers: anna!.kopf(), payload: { plan: ['tafelrunde', null] } });
-  assert.equal(nurWeb.statusCode, 400, 'Tafelrunde laeuft in der App nicht');
+  assert.equal(nurWeb.statusCode, 400, 'Tafelrunde ist keine Mehrkampf-Station');
   const einer = await a.app.inject({ method: 'PUT', url: `/api/bock/${lobby.id}/plan`, headers: anna!.kopf(), payload: { plan: ['skat'] } });
   assert.equal(einer.statusCode, 400, 'mindestens zwei Stationen');
   const plan = await a.app.inject({ method: 'PUT', url: `/api/bock/${lobby.id}/plan`, headers: anna!.kopf(), payload: { plan: ['dreckbro', null, 'skat'] } });
