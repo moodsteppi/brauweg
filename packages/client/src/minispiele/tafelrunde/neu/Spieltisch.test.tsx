@@ -275,6 +275,33 @@ describe('Spieltisch', () => {
     expect(screen.getByRole('button', { name: 'Tom, 9 Leben' })).toHaveTextContent('Tom');
   });
 
+  /* 04.12.2026: Ein Tipp auf den Pfeil warf die Partie ohne Frage weg — am
+     Bot-Tisch schliesst der Server sie dabei ungewertet. */
+  it('der Pfeil oben fragt nach, solange man mitspielt; Weiterspielen bleibt am Tisch', () => {
+    const onZurueck = vi.fn();
+    tisch({ onZurueck, sitze: [{ seat: 1, displayName: null, accountId: null, avatarUrl: null, isBot: true }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    const frage = screen.getByRole('dialog', { name: 'Partie verlassen?' });
+    expect(within(frage).getByText(/gegen die Bots endet/)).toBeInTheDocument();
+    fireEvent.click(within(frage).getByRole('button', { name: 'Weiterspielen' }));
+    expect(screen.queryByRole('dialog', { name: 'Partie verlassen?' })).toBeNull();
+    expect(onZurueck).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verlassen' }));
+    expect(onZurueck).toHaveBeenCalledTimes(1);
+  });
+
+  it('mit Menschen am Tisch nennt die Frage den Weg zurueck; nach dem Ende geht es ohne Frage', () => {
+    const onZurueck = vi.fn();
+    const { unmount } = tisch({ onZurueck });
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.getByText(/an den Tisch zurück/)).toBeInTheDocument();
+    unmount();
+    tisch({ onZurueck, sicht: ruestsicht({ fertig: true, sieger: 0, phase: 'ende' }) });
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Zurück' }));
+    expect(onZurueck).toHaveBeenCalledTimes(1);
+  });
+
   it('nach dem Ende der Partie steht der Abschluss mit Platz und Trophaeen', () => {
     const sicht = ruestsicht({ fertig: true, sieger: 0, phase: 'ende' });
     tisch({ sicht, trophaeen: [{ seat: 0, delta: 20 }] });
