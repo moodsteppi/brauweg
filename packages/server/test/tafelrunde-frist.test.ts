@@ -29,8 +29,12 @@ import { createVerifiedAccount } from './helpers.js';
 import { createTable, joinTable } from '../src/tables/service.js';
 import { TestClient } from './client.js';
 
-/** Zwei Sitze, zwei Menschen — damit kein Bot die Vorbereitung von selbst beendet. */
-async function tischZuZweit(h: Harness) {
+/**
+ * Vier Sitze, vier Menschen — damit kein Bot die Vorbereitung von selbst
+ * beendet. Vier, weil Tafelrunde seit dem 04.12.2026 nur noch zu viert geht;
+ * Cara und Dora sitzen nur, verbunden sind Anna und Bert.
+ */
+async function tischZuViert(h: Harness) {
   const anna = await createVerifiedAccount(h.ctx, 'Anna');
   const bert = await createVerifiedAccount(h.ctx, 'Bert');
 
@@ -39,10 +43,13 @@ async function tischZuZweit(h: Harness) {
     gameId: 'tafelrunde',
     // Weggelassen heisst: der Regelsatz des Moduls. Eine Kopie hier waere eine
     // zweite Wahrheit ueber die Frist, die dieser Test gerade misst.
-    seats: 2,
+    seats: 4,
     rounds: 1,
   });
   await joinTable(h.ctx.db, table.id, bert.accountId);
+  for (const name of ['Cara', 'Dora']) {
+    await joinTable(h.ctx.db, table.id, (await createVerifiedAccount(h.ctx, name)).accountId);
+  }
 
   return { anna, bert, table };
 }
@@ -64,7 +71,7 @@ test('die Platzierungsphase bekommt eine Frist und liefert sie aus', async (t) =
   const h = await startHarness({ phaseMaxMs: 5_000, botDelayMs: 60_000 });
   t.after(() => h.close());
 
-  const { anna, bert, table } = await tischZuZweit(h);
+  const { anna, bert, table } = await tischZuViert(h);
   const { a, b } = await stillAmTisch(h, table.id, anna.accountId, bert.accountId);
 
   const sicht = a.lastView!;
@@ -91,7 +98,7 @@ test('eine Aktion schiebt die Frist nicht auf — anders als die Zugzeit', async
   const h = await startHarness({ phaseMaxMs: 5_000, botDelayMs: 60_000 });
   t.after(() => h.close());
 
-  const { anna, bert, table } = await tischZuZweit(h);
+  const { anna, bert, table } = await tischZuViert(h);
   const { a, b } = await stillAmTisch(h, table.id, anna.accountId, bert.accountId);
 
   const vorher = a.lastView!.phaseDeadline;
@@ -117,7 +124,7 @@ test('nach Ablauf der Frist beginnt der Kampf, ohne dass jemand bereit meldet', 
   const h = await startHarness({ phaseMaxMs: 150, interludeMaxMs: 150, botDelayMs: 60_000 });
   t.after(() => h.close());
 
-  const { anna, bert, table } = await tischZuZweit(h);
+  const { anna, bert, table } = await tischZuViert(h);
   const { a, b } = await stillAmTisch(h, table.id, anna.accountId, bert.accountId);
 
   await a.waitFor(
@@ -148,7 +155,7 @@ test('waehrend der Kampfphase laeuft keine Phasenfrist', async (t) => {
   const h = await startHarness({ phaseMaxMs: 150, interludeMaxMs: 5_000, botDelayMs: 60_000 });
   t.after(() => h.close());
 
-  const { anna, bert, table } = await tischZuZweit(h);
+  const { anna, bert, table } = await tischZuViert(h);
   const { a, b } = await stillAmTisch(h, table.id, anna.accountId, bert.accountId);
 
   await a.waitFor(

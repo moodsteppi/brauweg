@@ -167,23 +167,19 @@ export const DEFAULT_REGELN: TafelrundeRegeln = {
 };
 
 /**
- * Zwei bis acht Sitze. Acht ist die Zahl aus dem Konzept und zugleich die
- * Obergrenze eines Tisches auf dieser Plattform.
+ * Genau vier Sitze (Robin, 04.12.2026: „Den Modus einfach nur für 4 Personen
+ * anbieten“).
  *
- * Nach unten sind zwei moeglich, weil jeder Sitz seinen EIGENEN Laden, seine
- * eigene Bank und sein eigenes Brett hat — es gibt nichts, was erst ab vier
- * Spielern funktioniert.
- *
- * DER NORMALFALL SIND VIER (Robin, 05.09.2026: "stell auf 4 spieler um das
- * reicht voellig"). Der Bildschirm sucht ausschliesslich Tische zu viert
- * (SITZE in Tafelrunde.tsx), die Lobby steht auf vier, und gemessen wird zu
- * viert. Die uebrigen Groessen bleiben trotzdem in der Liste: Sie sind seit dem
- * kuerzeren Lebensbalken nachweislich in Ordnung — je 500 Partien zu sechst
- * (Median 12 Runden, 9:22) und zu acht (13,5 Runden, 10:39), keine einzige an
- * der Rundengrenze. Eine Zahl aus dieser Liste zu streichen, die funktioniert,
- * verbietet nur den selbstgebauten Tisch und gewinnt nichts.
+ * Bis dahin standen zwei bis acht in der Liste. Die Regeln selbst laufen mit
+ * jeder Zahl (jeder Sitz hat seinen eigenen Laden, seine Bank und sein Brett;
+ * je 500 Partien zu sechst und zu acht liefen sauber durch). Gekippt hat es
+ * der Gruppenstart: Allein mit Bots nahm er den kleinsten Tisch, und man
+ * spielte gegen einen einzigen Gegner. Gemessen und abgestimmt ist das Spiel
+ * zu viert (Robin, 05.09.2026: „stell auf 4 spieler um das reicht voellig“),
+ * also gibt es nur noch diesen Tisch: Suche, Bot-Start, Code-Tisch und
+ * Gruppe landen alle zu viert.
  */
-export const SEAT_COUNTS: readonly number[] = [2, 3, 4, 5, 6, 7, 8];
+export const SEAT_COUNTS: readonly number[] = [4];
 
 /**
  * Eine Partie ist ein Turnier bis zum letzten Ueberlebenden, kein Reihum-Geben.

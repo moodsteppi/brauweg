@@ -30,12 +30,16 @@ function partie(seats = 2): TafelrundePartie {
 }
 
 describe('Adapter', () => {
-  it('meldet sich als spielbar fuer zwei bis acht Sitze', () => {
+  it('meldet sich als spielbar, seit dem 04.12.2026 nur zu viert', () => {
     assert.equal(tafelrunde.meta.id, 'tafelrunde');
     // Spielbar, seit der Bildschirm steht — und seit der Kampfsimulation
     // laeuft eine Runde auch vollstaendig durch.
     assert.equal(tafelrunde.meta.availability, 'playable');
     assert.deepEqual(tafelrunde.meta.seatCounts, SEAT_COUNTS);
+    assert.deepEqual(SEAT_COUNTS, [4]);
+    // Die Regeln selbst laufen weiter mit jeder Zahl (Tests unten zu zweit und
+    // zu acht); nur angeboten wird allein der Vierertisch.
+    assert.equal(tafelrunde.validateConfig(DEFAULT_REGELN, 2, 1).length, 1);
     assert.equal(tafelrunde.meta.xpBasisZaehltKarten, false);
   });
 
@@ -227,7 +231,7 @@ describe('Adapter', () => {
     const { vorbereitungMs, ...ohne } = DEFAULT_REGELN;
     const p = tafelrunde.createParty({
       config: ohne as typeof DEFAULT_REGELN,
-      seats: 2,
+      seats: 4,
       rounds: 1,
       seed: 42,
     });

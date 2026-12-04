@@ -217,7 +217,7 @@ export const MODI: readonly Modus[] = [
     ],
   },
   { spiel: 'partykiste', name: 'Partykiste', kategorie: 'party', min: 2, max: 12 },
-  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 2, max: 8 },
+  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 4, max: 4 },
   { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
   { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
   { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
