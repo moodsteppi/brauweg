@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import type { BotLevel } from '@brauweg/game-api';
 
+import { botNamenFuer } from '../botnamen.js';
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { AppError, conflict, forbidden } from '../errors.js';
@@ -1262,6 +1263,14 @@ export class Gateway {
     // das Umnummerieren beim Sofortstart (siehe setSeatColor).
     const farbwuensche = sitzfarbWuensche(table.filters);
 
+    // Namen fuer die reinen Bot-Plaetze — fest je Tisch und Platz, nie gleich
+    // einem Menschen am selben Tisch.
+    const botNamen = botNamenFuer(
+      tableId,
+      seatRows.filter((row) => row.isBot && !row.accountId).map((row) => row.seatIndex),
+      seatRows.flatMap((row) => (row.accountId ? [nameOf.get(row.accountId) ?? ''] : [])).filter(Boolean),
+    );
+
     /**
      * Getarnt: Sitze von Hausspielern erscheinen wie Menschen
      * (src/hausrunden.ts). Ob, entscheidet die Verbindung — die iOS-App hat
@@ -1274,7 +1283,9 @@ export class Gateway {
       const getarnteSitze = new Set(seatRows.filter((row) => getarnt(row.accountId)).map((row) => row.seatIndex));
       const seats = seatRows.map((row) => ({
         seat: row.seatIndex,
-        displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : null,
+        // Ein reiner Bot (ohne Konto) heisst seit dem 04.12.2026 wie ein
+        // Mensch statt „Bot 1, 2, 3" (src/botnamen.ts); `isBot` bleibt.
+        displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : (botNamen.get(row.seatIndex) ?? null),
         accountId: row.accountId,
         isBot: getarnt(row.accountId) ? false : row.isBot || (party?.botControlled.has(row.seatIndex) ?? false),
         // Ein Bot ist kein Gast, ein leerer Platz auch nicht — nur ein Konto

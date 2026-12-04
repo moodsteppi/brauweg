@@ -1056,7 +1056,7 @@ function GegnerSitz({
               {name}
             </button>
           ) : (
-            <span>{isBot ? `Bot ${seatIndex + 1}` : name}</span>
+            <span>{isBot && accountId ? `Bot ${seatIndex + 1}` : name}</span>
           )
         }
         punkte={score}
@@ -1120,7 +1120,7 @@ function GegnerSitz({
             {name}
           </button>
         ) : (
-          <span>{isBot ? `Bot ${seatIndex + 1}` : name}</span>
+          <span>{isBot && accountId ? `Bot ${seatIndex + 1}` : name}</span>
         )}
         {geber && <em className="doko-tag">{t('zauberer.geber')}</em>}
         {leader && <em className="doko-tag doko-tag--lead">{t('zauberer.aufspiel')}</em>}

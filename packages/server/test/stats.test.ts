@@ -136,10 +136,15 @@ test('die Sitze der Tischnachricht tragen die Konto-Kennung fuers Profil', async
   assert.ok(sitz);
   assert.equal(sitz.accountId, anna.accountId);
 
-  // Freie Plaetze haben keine Kennung - dort gibt es kein Profil.
-  const frei = a.lastTable!.seats.find((s) => s.displayName === null);
-  assert.ok(frei);
-  assert.equal(frei.accountId, null);
+  // Plaetze ohne Konto haben keine Kennung - dort gibt es kein Profil. Ein
+  // Bot heisst seit dem 04.12.2026 wie ein Mensch (src/botnamen.ts), traegt
+  // aber trotzdem keine Kennung.
+  const ohneKonto = a.lastTable!.seats.filter((s) => s.accountId === null);
+  assert.ok(ohneKonto.length > 0);
+  for (const platz of ohneKonto) {
+    if (platz.isBot) assert.equal(typeof platz.displayName, 'string', 'ein Bot hat einen Namen');
+    else assert.equal(platz.displayName, null, 'ein freier Platz hat keinen');
+  }
 
   a.close();
 });
