@@ -95,11 +95,11 @@ const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.F
    nichts davon braucht jemand, der Doppelkopf spielt. */
 const GolfAlt = lazy(() => import('./screens/Golf').then((m) => ({ default: m.Golf })));
 /*
- * „Golf neu" (3D-Bühne, drei neue Kurse) hinter dem Schalter `?golf=neu`
+ * „Golf neu" (3D-Bühne, drei neue Kurse), seit dem 29.11.2026 das normale
+ * Golf; das alte bleibt über `?golf=alt` erreichbar
  * (minispiele/golf/neu/schalter.ts, gebaut wie einst der von Tafelrunde).
- * Golf geht nicht in den nächsten Release: Ohne Schalter bleibt das alte
- * Golf der Standard, unverändert. Ein eigenes Stück — wer den Schalter nicht
- * setzt, lädt weder den neuen Bildschirm noch `three`.
+ * Ein eigenes Stück — wer das alte gewählt hat, lädt weder den neuen
+ * Bildschirm noch `three`.
  */
 const GolfNeu = lazy(() => import('./screens/GolfNeu').then((m) => ({ default: m.GolfNeu })));
 const Golf = golfNeu ? GolfNeu : GolfAlt;

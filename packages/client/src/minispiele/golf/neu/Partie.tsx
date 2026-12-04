@@ -24,7 +24,7 @@
  * um, und das nächste Loslassen setzt ein, statt zu schlagen.
  */
 
-import { Component, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, type ReactNode, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -51,7 +51,17 @@ import { Tischquelle } from './tischquelle';
 import { Zielflaeche, useUebersichtHalten } from './Zielflaeche';
 import { naechsterZuschauSitz, zuschaubare, zuschauSitz } from './zustandslese';
 
-const Buehnenrahmen = lazy(() => import('./Buehnenrahmen'));
+/*
+ * `memo`, weil diese Datei oft zeichnet: beim Zielen mit jedem Prozent Kraft
+ * (`beiStand`), dazu mit jeder Sekunde der Lochuhr. Ohne `memo` lief jedes
+ * dieser Male die ganze 3D-Szene durch React — Leinwand, Gelände, Mauern,
+ * Bälle —, gemessen rund viereinhalbmal je Sekunde schon ohne Finger auf dem
+ * Glas, am Handy genau dann, wenn es flüssig sein soll. Die Bühne braucht das
+ * nicht: Was sich je Bild ändert, liest sie selbst aus der Quelle und aus
+ * `ziel`. Alle Props sind darum stabil (Quelle und Rückrufe gemerkt, `ziel`
+ * ein Ref, `namen` gemerkt, `farben` vom Bildschirm gemerkt).
+ */
+const Buehnenrahmen = memo(lazy(() => import('./Buehnenrahmen')));
 
 /** So oft liest die Oberfläche den Zustand ab. Fein genug für die Uhr, grob genug für React. */
 export const ABLESE_MS = 150;
@@ -127,7 +137,8 @@ export function Partie({
   /** Die Bühne zeigt die Draufsicht statt 3D (kein WebGL, Kontext verloren). */
   const [draufsicht, setDraufsicht] = useState(false);
   const meldeBereit = useCallback((): void => setBuehneBereit(true), []);
-  const meldeRueckfall = useCallback((): void => setDraufsicht(true), []);
+  // `null` heißt: 3D ist zurück (Neuversuch nach verlorenem Kontext, Buehne.tsx).
+  const meldeRueckfall = useCallback((grund: string | null): void => setDraufsicht(grund !== null), []);
   useEffect(() => {
     const uhr = window.setTimeout(() => setBuehneBereit(true), LADEFRIST_MS);
     return () => window.clearTimeout(uhr);
