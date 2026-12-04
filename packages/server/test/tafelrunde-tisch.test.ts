@@ -101,22 +101,27 @@ test('Beitreten per Code, bis der Tisch voll ist', async (t) => {
   t.after(() => s.close());
 
   const anna = (await createVerifiedAccount(s.ctx, 'Anna')).accountId;
-  const tisch = await freundesTisch(s.ctx, anna, 2);
+  // Seit dem 04.12.2026 gibt es Tafelrunde nur noch zu viert.
+  const tisch = await freundesTisch(s.ctx, anna, 4);
   const code = tisch.joinCode!;
 
-  const bert = (await createVerifiedAccount(s.ctx, 'Bert')).accountId;
-  await joinTable(s.ctx.db, (await tischPerCode(s.ctx.db, code)).id, bert);
+  const gaeste: string[] = [];
+  for (const name of ['Bert', 'Cara', 'Dora']) {
+    const gast = (await createVerifiedAccount(s.ctx, name)).accountId;
+    await joinTable(s.ctx.db, (await tischPerCode(s.ctx.db, code)).id, gast);
+    gaeste.push(gast);
+  }
 
   const { seats } = await tableWithSeats(s.ctx.db, tisch.id);
   assert.deepEqual(
     seats.map((sitz) => sitz.accountId),
-    [anna, bert],
-    'Gastgeber auf Platz 0, der Gast auf dem naechsten freien',
+    [anna, ...gaeste],
+    'Gastgeber auf Platz 0, die Gaeste auf den naechsten freien',
   );
 
-  // Der dritte findet den Tisch noch, kommt aber nicht mehr hinein.
-  const cara = (await createVerifiedAccount(s.ctx, 'Cara')).accountId;
-  await assert.rejects(() => joinTable(s.ctx.db, tisch.id, cara), /tableFull/);
+  // Der fuenfte findet den Tisch noch, kommt aber nicht mehr hinein.
+  const emil = (await createVerifiedAccount(s.ctx, 'Emil')).accountId;
+  await assert.rejects(() => joinTable(s.ctx.db, tisch.id, emil), /tableFull/);
 });
 
 test('Ein zweites Mal beitreten aendert nichts — der Platz bleibt derselbe', async (t) => {
