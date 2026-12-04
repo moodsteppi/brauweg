@@ -225,6 +225,7 @@ export const MODI: readonly Modus[] = [
   { spiel: 'cambio', name: 'Cambio', kategorie: 'karten', min: 2, max: 6 },
   { spiel: 'wuerfelglanz', name: 'Würfelglanz', bild: '/hub/banner-wuerfelglanz.webp', kategorie: 'denken', min: 1, max: 6 },
   { spiel: 'dreckbro', name: 'DreckBro', kategorie: 'karten', min: 2, max: 5 },
+  { spiel: 'bauernskat', name: 'Bauernskat', kategorie: 'karten', min: 2, max: 2 },
   {
     spiel: 'kegeln',
     name: 'Pinguin-Kegeln',

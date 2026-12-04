@@ -1,0 +1,223 @@
+/* Bauernskat am Kartentisch (seit dem 04.12.2026).
+ *
+ * Keine Hand, sondern zwei Auslagen zu acht Stapeln. Die Karten richten sich
+ * nach der Spielfläche (container-type: size kommt aus `.kt .doko-felt`):
+ * Hochkant liegen die Stapel in zwei Reihen zu vier, quer in einer Reihe zu
+ * acht. Die Größe ergibt sich aus Höhe UND Breite, damit am kleinen Handy
+ * nichts über den Rand läuft und am PC keine Riesenkarten liegen. */
+
+.bs .doko-felt {
+  /* Kartenbreite: hochkant zwei Reihen je Auslage, also vier Stapelreihen
+     plus Stich (je Stapel 1,6 Kartenhöhen wegen der Karte darunter). */
+  --bs-k: min(calc((100cqh - var(--kt-oben)) / 8.6), calc(var(--kt-w) / 5.1), 86px);
+  --bs-h: calc(var(--bs-k) * 1.452);
+  --bs-versatz: calc(var(--bs-h) * 0.2);
+}
+@container (min-aspect-ratio: 5/4) {
+  .bs-brett { --bs-k: min(calc((100cqh - var(--kt-oben)) / 5.4), calc(var(--kt-w) / 10.5), 92px); }
+  .bs-auslage { grid-template-columns: repeat(8, var(--bs-k)); }
+}
+
+.bs-brett {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--kt-oben) + var(--kt-rand) * 0.9);
+  bottom: calc(var(--kt-rand) * 0.9);
+  left: calc(var(--kt-links) + var(--kt-rand));
+  width: calc(var(--kt-w) - var(--kt-rand) * 2);
+  --bs-h: calc(var(--bs-k) * 1.452);
+  --bs-versatz: calc(var(--bs-h) * 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.bs-karte {
+  width: var(--bs-k);
+  height: var(--bs-h);
+}
+
+/* ---- Auslage ------------------------------------------------------------ */
+
+.bs-auslage {
+  display: grid;
+  grid-template-columns: repeat(4, var(--bs-k));
+  gap: calc(var(--bs-k) * 0.12) calc(var(--bs-k) * 0.16);
+}
+.bs-stapel {
+  position: relative;
+  width: var(--bs-k);
+  height: calc(var(--bs-h) + var(--bs-versatz));
+}
+.bs-stapel > .bs-karte {
+  position: absolute;
+  left: 0;
+}
+/* Die Karte darunter schaut unten heraus — so liegt sie am echten Tisch. */
+.bs-unten { top: var(--bs-versatz); }
+.bs-oben { top: 0; z-index: 1; }
+.bs-unten.is-frei { filter: brightness(0.85); }
+
+button.bs-karte {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.bs-karte.is-spielbar {
+  box-shadow: 0 0 0 2px #ffd76a, 0 0 14px 3px rgba(255, 196, 70, 0.75);
+  transform: translateY(-4%);
+  transition: transform 0.15s;
+}
+.bs-karte.is-spielbar:hover,
+.bs-karte.is-spielbar:focus-visible { transform: translateY(-9%); outline: none; }
+.bs-stapel.is-gesperrt .bs-karte:not(.bs-unten) ,
+.bs-stapel.is-gesperrt .bs-unten.is-offen { filter: brightness(0.62) saturate(0.7); }
+
+/* ---- Stich in der Mitte ------------------------------------------------- */
+
+.bs-mitte {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: calc(var(--bs-h) * 1.05);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bs-stichkarte {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  animation: bs-fliegt 0.22s ease-out;
+}
+.bs-stichkarte.is-sein { transform: translate(-80%, -58%) rotate(-7deg); }
+.bs-stichkarte.is-mein { transform: translate(-20%, -42%) rotate(6deg); }
+.bs-mitte.is-letzter .bs-stichkarte { opacity: 0.85; }
+.bs-mitte-schild {
+  position: absolute;
+  bottom: 0;
+  font-size: 0.75rem;
+  color: #f3e7cc;
+  text-shadow: 0 1px 2px #000;
+}
+@keyframes bs-fliegt {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---- Schilder ----------------------------------------------------------- */
+
+.bs-schild {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(38, 22, 10, 0.82);
+  color: #f6ead0;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.bs-schild.is-aktiv { box-shadow: 0 0 0 2px #ffd76a, 0 2px 8px rgba(0, 0, 0, 0.5); }
+.bs-schild-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bs-schild-name .spielername { color: inherit; font: inherit; background: none; border: 0; padding: 0; }
+.bs-schild-zahl { opacity: 0.85; }
+.bs-schild-punkte { color: #ffd76a; }
+.bs-marke {
+  padding: 0 0.4rem;
+  border-radius: 0.4rem;
+  background: #a8322a;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.bs-schild .kt-ich { width: 1.7rem; height: 1.7rem; }
+.bs-zuruf { top: -0.3rem; }
+
+/* ---- Trumpf im Kopf ----------------------------------------------------- */
+
+.bs-trumpf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: #fbf3df;
+  color: #1d1a16;
+  font-weight: 800;
+  font-size: 1.05rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.bs-trumpf--H,
+.bs-trumpf--D { color: #c0281e; }
+.bs-trumpf-text { font-size: 0.72rem; font-weight: 600; color: #3b2f22; max-width: 7.5rem; white-space: normal; line-height: 1.1; }
+@media (max-width: 420px) {
+  .bs-trumpf-text { display: none; }
+}
+
+/* ---- Ansage ------------------------------------------------------------- */
+
+.bs-ansage {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.5rem max(0.6rem, env(safe-area-inset-left)) calc(0.6rem + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(30, 16, 6, 0), rgba(30, 16, 6, 0.9) 35%);
+}
+.bs-ansage-knopf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  min-height: 3.4rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: #fbf3df;
+  color: #1d1a16;
+  font: 600 0.78rem/1.1 inherit;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #b89a62, 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+.bs-ansage-knopf b { font-size: 1.5rem; line-height: 1.1; }
+.bs-ansage-knopf.bs-trumpf--H b,
+.bs-ansage-knopf.bs-trumpf--D b { color: #c0281e; }
+.bs-ansage-knopf:active { transform: translateY(2px); box-shadow: 0 1px 0 #b89a62; }
+.bs-ansage-knopf:focus-visible { outline: 3px solid #ffd76a; outline-offset: 2px; }
+
+/* ---- Abrechnung --------------------------------------------------------- */
+
+.bs-abrechnung {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(14, 8, 3, 0.55);
+}
+.bs-abrechnung-blatt {
+  width: min(22rem, 100%);
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 1rem;
+  background: #fbf3df;
+  color: #2a2016;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.bs-abrechnung-blatt h2 { margin: 0 0 0.2rem; font-size: 1.15rem; }
+.bs-abrechnung-sieger { margin: 0 0 0.6rem; font-size: 1.3rem; font-weight: 800; color: #8a2a1c; }
+.bs-abrechnung-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 0.6rem; }
+.bs-abrechnung-tabelle th,
+.bs-abrechnung-tabelle td { padding: 0.25rem 0.4rem; border-bottom: 1px solid #e3d5b5; }
+.bs-abrechnung-tabelle td { text-align: right; font-variant-numeric: tabular-nums; }
+.bs-abrechnung-tabelle tbody th { text-align: left; font-weight: 600; }
+.bs-abrechnung-wert { margin: 0 0 0.8rem; }
+.bs-abrechnung-blatt .muted { color: #6f604b; }
+.bs-weiter { min-width: 9rem; }

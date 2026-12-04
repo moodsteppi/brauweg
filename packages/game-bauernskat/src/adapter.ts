@@ -58,7 +58,7 @@ export const bauernskat: GameModule<Partie, Aktion, BauernskatSicht, Regeln> = {
     const form = shapeProblems(config, STANDARD_REGELN);
     if (form.length > 0) return form;
     const probleme: ConfigProblem[] = [];
-    if (seats !== SITZE) probleme.push({ path: 'seats', messageKey: 'error.seatCount', severity: 'error' });
+    if (seats !== SITZE) probleme.push({ path: 'seats', messageKey: 'error.seatCountUnsupported', severity: 'error' });
     if (!Number.isInteger(rounds) || rounds < 1 || rounds % SITZE !== 0) {
       // Gerade Rundenzahl: Jede Person gibt gleich oft, und Vorhand (die
       // ansagen darf) ist gleich oft dran.

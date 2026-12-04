@@ -15,6 +15,7 @@ export default {
   'einstieg.gesperrt': 'Unlock in the market',
   'einstieg.kostet': 'Costs {n} BroJetons',
   'einstieg.kurz.brobluff': 'Lay cards face down and claim they match the table symbol. Call a bluff if you doubt the last player.',
+  'einstieg.kurz.bauernskat': 'Skat for two without bidding: all cards lie in front of you, half of them face up. Take 61 points to win.',
   'einstieg.kurz.dreckbro': 'Get all three penguins muddy and protect them from the other players.',
   'einstieg.text.ohneSpielart': 'Tap Quick Play: we find you players, bots fill the empty seats.',
   'einstieg.freunde.titel': 'Play with friends',

@@ -36,6 +36,7 @@ export default {
   'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.kegeln': 'Strike mit Pinguinen',
   'spielwahl.zusatz.dreckbro': 'Pinguine einsauen',
+  'spielwahl.zusatz.bauernskat': 'Skat zu zweit',
   'spielwahl.spieler': '{spanne} Spieler',
   'spielwahl.prosubway.bald': 'Allein · Münzen fürs Hub',
   'spielwahl.mehrkampf.unter': 'Runden aus mehreren Spielen',

@@ -79,6 +79,8 @@ export interface RundenErgebnis {
   readonly gewinner: number;
   readonly schneider: boolean;
   readonly schwarz: boolean;
+  /** Grundwert der Spielart, damit die Abrechnung die Rechnung zeigen kann. */
+  readonly grundwert: number;
   readonly wert: number;
 }
 
@@ -192,8 +194,9 @@ function werte(r: Runde, spielart: Spielart, regeln: Regeln, rundeNr: number): R
   const stiche = [0, 1].map((s) => r.stiche.filter((st) => st.gewinner === s).length);
   const schneider = regeln.schneiderSchwarz && a[verlierer]! <= 30;
   const schwarz = regeln.schneiderSchwarz && stiche[verlierer] === 0;
-  const wert = grundwert(spielart) * (1 + (schneider ? 1 : 0) + (schwarz ? 1 : 0));
-  return { runde: rundeNr + 1, spielart, ansager, augen: [...a], stiche, gewinner, schneider, schwarz, wert };
+  const grund = grundwert(spielart);
+  const wert = grund * (1 + (schneider ? 1 : 0) + (schwarz ? 1 : 0));
+  return { runde: rundeNr + 1, spielart, ansager, augen: [...a], stiche, gewinner, schneider, schwarz, grundwert: grund, wert };
 }
 
 export function rundeHandeln(r: Runde, sitz: number, aktion: Aktion, regeln: Regeln, rundeNr: number): Runde {
