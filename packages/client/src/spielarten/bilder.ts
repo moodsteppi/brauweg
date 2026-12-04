@@ -61,6 +61,9 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */
 export function spielartBild(gameId: string, spielartId: string): string | null {
-  const name = `${BILD_NAME[gameId] ?? gameId}-${spielartId}`;
+  // Poker „5 Karten“ (04.12.2026) hat noch keine eigenen Bilder: Der Einsatz
+  // ist derselbe wie bei Hold'em, also zeigt die Karte dessen Bild.
+  const id = gameId === 'easypoker' ? spielartId.replace(/^fuenf-/, '') : spielartId;
+  const name = `${BILD_NAME[gameId] ?? gameId}-${id}`;
   return SPIELART_BILDER_VORHANDEN.has(name) ? `${SPIELART_BILD_WURZEL}/${name}.webp` : null;
 }

@@ -69,6 +69,8 @@ type Aktion =
   | { typ: 'mitgehen'; betrag: number }
   /** min/max kommen nur in `legalActions` mit — die Spanne fuer den Regler. */
   | { typ: 'setzen'; betrag: number; min?: number; max?: number }
+  /** Five Card Draw: diese Karten (Kennungen) abwerfen. Leer = alle behalten. */
+  | { typ: 'tauschen'; karten: number[] }
   | { typ: 'name'; name: string };
 
 // ---------------------------------------------------------------------------
@@ -151,6 +153,7 @@ const AKTIONSWORT: Record<Aktionsart, string> = {
   schieben: 'poker.zug.check',
   mitgehen: 'poker.zug.call',
   setzen: 'poker.zug.bet',
+  tauschen: 'poker.zug.tausch',
 };
 
 const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
@@ -158,6 +161,8 @@ const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
   flop: 'poker.strasse.flop',
   turn: 'poker.strasse.turn',
   river: 'poker.strasse.river',
+  tausch: 'poker.strasse.tausch',
+  nachTausch: 'poker.strasse.nachTausch',
 };
 
 type GegnerOrt = 'oben' | 'links' | 'rechts' | 'oben-links' | 'oben-rechts';
@@ -556,6 +561,12 @@ export function EasyPoker({
   const [einsatzOffen, setEinsatzOffen] = useState(false);
   /** Angetippte eigene Karte — sie hebt sich an, damit man sie besser sieht. */
   const [gehobeneKarte, setGehobeneKarte] = useState<number | null>(null);
+  /**
+   * Five Card Draw: zum Tauschen markierte Karten, mit dem Tausch, zu dem sie
+   * gehoeren (Hand und Abschnitt). Kein Effekt zum Leeren: Der Hook stuende
+   * hinter den fruehen Returns, und ein Schluessel tut es ohne.
+   */
+  const [tauschMarke, setTauschMarke] = useState<{ schluessel: string; karten: readonly number[] }>({ schluessel: '', karten: [] });
   /** Das Setzblatt (Regler fuer den Bet-Betrag) liegt offen. */
   const [setzenOffen, setSetzenOffen] = useState(false);
   /**
@@ -1119,6 +1130,29 @@ export function EasyPoker({
     setzZug && setzZug.typ === 'setzen' && setzZug.min !== undefined && setzZug.max !== undefined && setzZug.min < setzZug.max
       ? { min: setzZug.min, max: setzZug.max, vorschlag: setzZug.betrag }
       : null;
+  const fuenf = sicht.modus === 'fuenf';
+  const imTausch = fuenf && sicht.strasse === 'tausch' && meinZug;
+  /*
+   * Die Auswahl gehoert zu genau einem Tausch: Sie gilt nur, solange Hand
+   * und Abschnitt dieselben sind.
+   */
+  const tauschSchluessel = `${sicht.handNr}-${sicht.strasse}`;
+  const tauschWahl = tauschMarke.schluessel === tauschSchluessel ? tauschMarke.karten : [];
+  const tauscheKarte = (id: number): void =>
+    setTauschMarke({
+      schluessel: tauschSchluessel,
+      karten: tauschWahl.includes(id)
+        ? tauschWahl.filter((x) => x !== id)
+        : tauschWahl.length < sicht.tauschMax ? [...tauschWahl, id] : tauschWahl,
+    });
+  /** Die Auswahl muss in `legalActions` stehen — der Server zaehlt jede erlaubte auf. */
+  const tauschZug = erlaubt.find(
+    (zug) =>
+      zug.typ === 'tauschen' &&
+      zug.karten.length === tauschWahl.length &&
+      zug.karten.every((id) => tauschWahl.includes(id)),
+  );
+
   const aufBet = (zug: Aktion | undefined): void => {
     if (!zug || !meinZug || wartet) return;
     if (setzSpanne) {
@@ -1181,6 +1215,7 @@ export function EasyPoker({
             <span>{t('poker.titel')}</span>
           </strong>
           <em>
+            {fuenf && <>{t('poker.modus.fuenf')} · </>}
             {tf('poker.kopf.hand', { nr: sicht.handNr, von: sicht.handMax })} · {t(STRASSENWORT[sicht.strasse])} ·{' '}
             {sitzeAmTisch.length}
           </em>
@@ -1255,7 +1290,8 @@ export function EasyPoker({
           </b>
         </div>
 
-        <div className="poker-brett">
+        {/* Five Card Draw hat kein Brett — dort stuende eine Reihe leerer Plaetze, die nie gefuellt wird. */}
+        {!fuenf && <div className="poker-brett">
           {Array.from({ length: 5 }, (_, platz) => {
             const karte = sicht.brett[platz];
             if (!karte) return <LeererPlatz key={`leer-${platz}`} />;
@@ -1268,7 +1304,7 @@ export function EasyPoker({
               />
             );
           })}
-        </div>
+        </div>}
 
         {ergebnis ? (
           <Ergebnisband
@@ -1288,13 +1324,17 @@ export function EasyPoker({
             {sicht.meineStaerke && (
               <b>{kombination(sicht.meineStaerke.kategorie)}</b>
             )}
-            <span>{meinZug ? t('poker.duBistDran') : dranName || t('poker.wirdGezeigt')}</span>
+            <span>
+              {imTausch
+                ? tf('poker.tausch.hinweis', { max: sicht.tauschMax })
+                : meinZug ? t('poker.duBistDran') : dranName || t('poker.wirdGezeigt')}
+            </span>
           </p>
         )}
       </section>
 
       {/* --- Eigener Sitz -------------------------------------------------- */}
-      <section className="poker-sitz is-ich" data-aktiv={meinZug || undefined}>
+      <section className="poker-sitz is-ich" data-aktiv={meinZug || undefined} data-fuenf={fuenf || undefined}>
         <Einsatzmarke betrag={sicht.einsatz[eigenerSitz] ?? 0} />
         <div className="poker-sitz-text">
           <span className="poker-sitz-name">
@@ -1307,15 +1347,18 @@ export function EasyPoker({
             {sicht.grosserSitz === eigenerSitz && <b className="poker-knopfmarke">BB</b>}
           </span>
         </div>
-        <div className="poker-hand">
+        <div className="poker-hand" data-tausch={imTausch || undefined}>
           {sicht.meineKarten.map((karte, i) => (
             <Spielkarte
-              key={`${sicht.handNr}-${i}`}
+              // Mit der Karte im Schluessel: Eine getauschte Karte wird neu gegeben und fliegt ein.
+              key={fuenf ? `${sicht.handNr}-${i}-${karte.id}` : `${sicht.handNr}-${i}`}
               karte={karte}
               hervor={hervorgehoben.has(karte.id)}
-              gehoben={gehobeneKarte === karte.id}
+              gehoben={imTausch ? tauschWahl.includes(karte.id) : gehobeneKarte === karte.id}
               verzoegerung={i * 110}
-              onClick={() => setGehobeneKarte((alt) => (alt === karte.id ? null : karte.id))}
+              onClick={() =>
+                imTausch ? tauscheKarte(karte.id) : setGehobeneKarte((alt) => (alt === karte.id ? null : karte.id))
+              }
             />
           ))}
         </div>
@@ -1329,6 +1372,18 @@ export function EasyPoker({
       </div>
 
       {/* --- Aktionen ------------------------------------------------------ */}
+      {imTausch ? (
+        <footer className="poker-aktionen poker-tauschleiste" data-an={!wartet ? 'true' : undefined}>
+          <button
+            type="button"
+            className="poker-tauschknopf"
+            disabled={wartet || !tauschZug}
+            onClick={() => schicke(tauschZug)}
+          >
+            {tauschWahl.length === 0 ? t('poker.tausch.behalten') : tf('poker.tausch.knopf', { n: tauschWahl.length })}
+          </button>
+        </footer>
+      ) : (
       <footer className="poker-aktionen" data-an={meinZug && !wartet ? 'true' : undefined}>
         <Aktionsknopf
           art="fold"
@@ -1359,6 +1414,7 @@ export function EasyPoker({
           onClick={aufBet}
         />
       </footer>
+      )}
 
       {setzenOffen && setzSpanne && (
         <Setzblatt
@@ -1513,7 +1569,9 @@ function Fremdsitz({
       <Einsatzmarke betrag={einsatz} />
       {aktion && (
         <span className="poker-sprechblase" key={`${handNr}-${aktion.art}-${revision}`}>
-          {t(AKTIONSWORT[aktion.art])}
+          {aktion.art === 'tauschen'
+            ? aktion.anzahl ? tf('poker.zug.tauschtN', { n: aktion.anzahl }) : t('poker.zug.behaelt')
+            : t(AKTIONSWORT[aktion.art])}
           {aktion.betrag ? ` ${aktion.betrag}` : ''}
         </span>
       )}

@@ -161,8 +161,76 @@ function brettStaerke(sicht: EasyPokerSicht): number {
 }
 
 function staerkeVon(sicht: EasyPokerSicht): number {
+  if (sicht.modus === 'fuenf') return fuenfStaerke(sicht);
   if (sicht.strasse === 'preflop') return startStaerke(sicht.meineKarten);
   return brettStaerke(sicht);
+}
+
+// ---------------------------------------------------------------------------
+// Five Card Draw (seit dem 04.12.2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Staerke von fuenf eigenen Karten. Ohne Brett gibt es kein "spiele ich das
+ * Brett?" — dafuer zaehlt vor dem Tausch, was noch werden kann: vier zu
+ * einer Farbe oder Strasse sind fast so viel wert wie ein kleines Paar.
+ */
+function fuenfStaerke(sicht: EasyPokerSicht): number {
+  const staerke = sicht.meineStaerke ?? (sicht.meineKarten.length >= 5 ? besteHand(sicht.meineKarten) : null);
+  if (!staerke) return 0;
+  const vorTausch = sicht.strasse === 'preflop' || sicht.strasse === 'tausch';
+  let wert: number;
+  switch (staerke.kategorie) {
+    case KATEGORIE.strassenFlush: wert = 1; break;
+    case KATEGORIE.vierling: wert = 0.98; break;
+    case KATEGORIE.fullHouse: wert = 0.95; break;
+    case KATEGORIE.flush: wert = 0.9; break;
+    case KATEGORIE.strasse: wert = 0.86; break;
+    case KATEGORIE.drilling: wert = 0.8; break;
+    case KATEGORIE.zweiPaare: wert = 0.66; break;
+    case KATEGORIE.paar: wert = (staerke.werte[0] ?? 0) >= 11 ? 0.5 : 0.36; break;
+    default: wert = Math.max(...sicht.meineKarten.map((k) => rang(k.wert)), 0) >= 13 ? 0.18 : 0.08;
+  }
+  if (vorTausch && staerke.kategorie <= KATEGORIE.paar) {
+    if (hatFarbZug(sicht.meineKarten, 0)) wert = Math.max(wert, 0.42);
+    else if (hatStrassenZug(sicht.meineKarten, 0)) wert = Math.max(wert, 0.36);
+  }
+  return wert;
+}
+
+/**
+ * Welche Karten der Bot abwirft — die uebliche Faustregel: Was eine
+ * Kombination bildet, bleibt; vier zu einer Farbe oder Strasse holen die
+ * fuenfte; sonst die zwei hoechsten behalten.
+ */
+export function tauschWahl(hand: readonly Karte[], tauschMax: number): number[] {
+  if (hand.length < 5) return [];
+  const bewertung = besteHand(hand);
+  const k = bewertung.kategorie;
+  if (k >= KATEGORIE.strasse) return [];
+  const nachWert = new Map<number, Karte[]>();
+  for (const karte of hand) {
+    const r = rang(karte.wert);
+    nachWert.set(r, [...(nachWert.get(r) ?? []), karte]);
+  }
+  const mehrfach = new Set([...nachWert.values()].filter((g) => g.length >= 2).flat().map((x) => x.id));
+  if (mehrfach.size > 0) {
+    return hand.filter((x) => !mehrfach.has(x.id)).map((x) => x.id).slice(0, tauschMax);
+  }
+  // Vier einer Farbe: die fuenfte tauschen.
+  const farben = new Map<string, Karte[]>();
+  for (const karte of hand) farben.set(karte.farbe, [...(farben.get(karte.farbe) ?? []), karte]);
+  const farbe = [...farben.values()].find((g) => g.length === 4);
+  if (farbe) return hand.filter((x) => !farbe.includes(x)).map((x) => x.id);
+  // Vier in Folge: die fremde Karte tauschen.
+  for (const raus of hand) {
+    const rest = hand.filter((x) => x !== raus).map((x) => rang(x.wert)).sort((a, b) => a - b);
+    const folge = rest.every((r, i) => i === 0 || r === rest[i - 1]! + 1);
+    const radfolge = rest.join() === '2,3,4,14';
+    if (folge || radfolge) return [raus.id];
+  }
+  const geordnet = [...hand].sort((a, b) => rang(b.wert) - rang(a.wert));
+  return geordnet.slice(2).map((x) => x.id).slice(0, tauschMax);
 }
 
 // ---------------------------------------------------------------------------
@@ -194,6 +262,7 @@ function stellschrauben(level: BotLevel | undefined): {
 }
 
 export function botZug(sicht: EasyPokerSicht, level?: BotLevel): EasyPokerAktion {
+  if (sicht.strasse === 'tausch') return { typ: 'tauschen', karten: tauschWahl(sicht.meineKarten, sicht.tauschMax) };
   if (level !== 'anfaenger' && POKER_PARAMETER.rechnen) return rechnenderZug(sicht, level);
   return faustregelZug(sicht, level);
 }
@@ -271,6 +340,7 @@ export function gewinnchance(
 ): number {
   const ich = sicht.dran;
   if (ich === null || sicht.meineKarten.length < 2) return 0;
+  if (sicht.modus === 'fuenf') return gewinnchanceFuenf(sicht, stichproben, zufall);
   const bekannt = new Set<number>([...sicht.meineKarten, ...sicht.brett].map((k) => k.id));
   for (const karten of Object.values(sicht.fremdeKarten ?? {})) {
     for (const k of karten ?? []) bekannt.add(k.id);
@@ -296,6 +366,44 @@ export function gewinnchance(
     let gleich = 0;
     for (let g = 0; g < gegner.length && !besser; g++) {
       const v = vergleicheHaende(besteHand([rest[2 * g]!, rest[2 * g + 1]!, ...brett]), meine);
+      if (v > 0) besser = true;
+      else if (v === 0) gleich++;
+    }
+    if (!besser) summe += 1 / (gleich + 1);
+  }
+  return summe / stichproben;
+}
+
+/**
+ * Five Card Draw: Die Gegner bekommen fuenf Zufallskarten. Vor dem Tausch
+ * tauscht der Bot in jeder Stichprobe nach seiner eigenen Regel — die Gegner
+ * nicht, das gleicht ungefaehr aus, dass sie sich ebenso verbessern koennen
+ * wie er, aber nicht wissen, was er haelt.
+ */
+function gewinnchanceFuenf(sicht: EasyPokerSicht, stichproben: number, zufall: () => number): number {
+  const ich = sicht.dran!;
+  const rest = erstelleBlatt().filter((k) => !sicht.meineKarten.some((m) => m.id === k.id));
+  const gegner = sicht.imSpiel.filter((s) => s !== ich);
+  if (gegner.length === 0) return 1;
+  const vorTausch = sicht.strasse === 'preflop';
+  const weg = vorTausch ? new Set(tauschWahl(sicht.meineKarten, sicht.tauschMax)) : new Set<number>();
+  const noetig = gegner.length * 5 + weg.size;
+  if (rest.length < noetig) return 0.5;
+  let summe = 0;
+  for (let n = 0; n < stichproben; n++) {
+    for (let i = 0; i < noetig; i++) {
+      const j = i + Math.floor(zufall() * (rest.length - i));
+      const t = rest[i]!;
+      rest[i] = rest[j]!;
+      rest[j] = t;
+    }
+    let ersatz = gegner.length * 5;
+    const meineHand = sicht.meineKarten.map((k) => (weg.has(k.id) ? rest[ersatz++]! : k));
+    const meine = besteHand(meineHand);
+    let besser = false;
+    let gleich = 0;
+    for (let g = 0; g < gegner.length && !besser; g++) {
+      const v = vergleicheHaende(besteHand(rest.slice(g * 5, g * 5 + 5)), meine);
       if (v > 0) besser = true;
       else if (v === 0) gleich++;
     }

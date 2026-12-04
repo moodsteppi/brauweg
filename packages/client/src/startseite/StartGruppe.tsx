@@ -13,6 +13,7 @@ import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
 import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
+import { PokerModusWahl } from './PokerModusWahl';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { ModusWahl } from '../minispiele/golf/FunAnsage';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
@@ -1284,7 +1285,9 @@ function ModusBlatt({
                 <button type="button" aria-pressed={!reise} data-an={!reise || undefined} onClick={() => setWahl({...wahl, reise:false})}>Freies Spiel</button>
                 <button type="button" aria-pressed={reise} data-an={reise || undefined} onClick={() => setWahl({spiel:'golf', reise:true, art:kurs && kurs.ab <= sterne ? kurs.id : 'burghof'})}>Golf-Reise</button>
               </div>}
-              {gewaehlt.spiel === 'golf' ? (
+              {gewaehlt.spiel === 'easypoker' ? (
+                <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'easypoker', art: id })}/>
+              ) : gewaehlt.spiel === 'golf' ? (
                 <label className="sg-kurswahl">
                   Kurs
                   <select aria-label="Kurs" value={art} onChange={e => kursWaehlen(e.target.value)}>
@@ -1309,7 +1312,7 @@ function ModusBlatt({
                   </div>
                 </>
               )}
-              {art && mitVorschau && <div className="sg-artvorschau" aria-live="polite">
+              {art && mitVorschau && wahl.spiel !== 'easypoker' && <div className="sg-artvorschau" aria-live="polite">
                 {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
                   ? <Vorschaubrett variante={art} vorgabe={config ?? null}/>
                   : bild ? <img src={bild} alt=""/>

@@ -11,11 +11,37 @@
  * muesste denselben Beutel nachbauen.
  */
 
+/**
+ * Welches Poker gespielt wird (Tom, 04.12.2026).
+ *
+ * `holdem`: Texas Hold'em — zwei Handkarten, fuenf Gemeinschaftskarten.
+ * `fuenf`: Five Card Draw — fuenf eigene Karten, eine Setzrunde, einmal bis zu
+ * `TAUSCH_MAX` Karten tauschen, zweite Setzrunde, Aufdecken.
+ *
+ * Optional, weil Regelsaetze von vor diesem Tag (gespeicherte Tische,
+ * laufende Partien) das Feld nicht kennen — fehlt es, ist es Hold'em.
+ */
+export type PokerModus = 'holdem' | 'fuenf';
+export const POKER_MODI: readonly PokerModus[] = ['holdem', 'fuenf'];
+
+/**
+ * Hoechstens drei Karten tauschen. Die Zahl ist nicht frei: Zu sechst liegen
+ * nach dem Geben 30 Karten aus, mit drei Tauschkarten je Sitz hoechstens 48 —
+ * das Blatt (52) reicht ohne Neumischen der Abwuerfe. Bei vier oder fuenf
+ * muesste man mitten in der Hand neu mischen.
+ */
+export const TAUSCH_MAX = 3;
+
 export interface EasyPokerRegeln {
   /** Jetons, mit denen jeder Sitz die Partie beginnt. */
   readonly startJetons: number;
   readonly kleinerBlind: number;
   readonly grosserBlind: number;
+  readonly modus?: PokerModus;
+}
+
+export function modusVon(regeln: EasyPokerRegeln): PokerModus {
+  return regeln.modus === 'fuenf' ? 'fuenf' : 'holdem';
 }
 
 /**
@@ -97,6 +123,9 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
     if (typeof wert !== 'number' || !Number.isInteger(wert)) {
       probleme.push({ path: feld, messageKey: 'ruleset.fieldWrongType', severity: 'error' });
     }
+  }
+  if (gegeben.modus !== undefined && !POKER_MODI.includes(gegeben.modus as PokerModus)) {
+    probleme.push({ path: 'modus', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
   }
   if (probleme.length > 0) return probleme;
 

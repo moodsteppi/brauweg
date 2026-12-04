@@ -22,12 +22,14 @@ export interface Bewertung {
   karten: Karte[];
 }
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen';
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen';
 
 export interface LetzteAktion {
   sitz: number;
   art: Aktionsart;
   betrag: number | null;
+  /** Nur bei `tauschen`: wie viele Karten. */
+  anzahl?: number;
 }
 
 export interface HandErgebnis {
@@ -40,9 +42,14 @@ export interface HandErgebnis {
 }
 
 export interface EasyPokerSicht {
+  /** Hold'em oder Five Card Draw (seit dem 04.12.2026). */
+  modus: 'holdem' | 'fuenf';
+  /** Five Card Draw: getauschte Karten je Sitz in dieser Hand; fehlt = noch nicht getauscht. */
+  getauscht: Record<number, number>;
+  tauschMax: number;
   handNr: number;
   handMax: number;
-  strasse: 'preflop' | 'flop' | 'turn' | 'river';
+  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch';
   brett: Karte[];
   meineKarten: Karte[];
   gegnerKarten: Karte[] | null;

@@ -81,6 +81,12 @@ export default {
   'spielart.easypoker.abend.text': '500 BroJetons Startgeld. Kleiner und großer Pflichteinsatz: 5/10.',
   'spielart.easypoker.hoch.name': 'Hoch',
   'spielart.easypoker.hoch.text': '2.000 BroJetons Startgeld. Kleiner und großer Pflichteinsatz: 20/40.',
+  'spielart.easypoker.fuenf-locker.name': '5 Karten · Locker',
+  'spielart.easypoker.fuenf-locker.text': 'Five Card Draw. 200 BroJetons Startgeld, Pflichteinsatz 2/4.',
+  'spielart.easypoker.fuenf-abend.name': '5 Karten · Abend',
+  'spielart.easypoker.fuenf-abend.text': 'Five Card Draw. 500 BroJetons Startgeld, Pflichteinsatz 5/10.',
+  'spielart.easypoker.fuenf-hoch.name': '5 Karten · Hoch',
+  'spielart.easypoker.fuenf-hoch.text': 'Five Card Draw. 2.000 BroJetons Startgeld, Pflichteinsatz 20/40.',
 
   // Farbduell
   'spielart.filler.nebel.name': 'Nebel',

@@ -1,0 +1,56 @@
+/**
+ * Poker-Modi in der Lobby (Tom, 04.12.2026).
+ *
+ * Das Modul fuehrt je Modus und Einsatz eine eigene Spielart
+ * (packages/game-easypoker/src/spielarten.ts): `locker`, `abend`, `hoch` sind
+ * Hold'em, `fuenf-…` ist Five Card Draw. Die Lobby zeigt das als zwei Reihen —
+ * Modus und Einsatz — und setzt die Kennung hier wieder zusammen. Eine Regel
+ * steht hier nicht: Welche Kennungen es gibt, sagt die Liste vom Server; was
+ * dort fehlt, ist auch hier nicht waehlbar.
+ *
+ * `bald` sind Modi, die Tom angekuendigt hat und die noch kein Modul haben
+ * (Ghost Hold'em, Blackjack Hold'em, EX-Poker). Sie stehen sichtbar, aber
+ * gesperrt da, damit die Auswahl schon so aussieht, wie sie werden soll.
+ */
+
+export interface PokerModusAnzeige {
+  readonly id: string;
+  readonly name: string;
+  readonly text: string;
+  /** Vorsilbe der Spielart-Kennung; leer bei Hold'em. Ohne Wert: noch nicht spielbar. */
+  readonly vorsilbe?: string;
+}
+
+export const POKER_MODI_ANZEIGE: readonly PokerModusAnzeige[] = [
+  {
+    id: 'holdem',
+    name: "Texas Hold'em",
+    text: 'Zwei eigene Karten, fünf offene in der Mitte. Die beste Fünferhand gewinnt.',
+    vorsilbe: '',
+  },
+  {
+    id: 'fuenf',
+    name: '5 Karten',
+    text: 'Fünf eigene Karten, einmal bis zu drei tauschen. Kein Brett, nur deine Hand.',
+    vorsilbe: 'fuenf-',
+  },
+  { id: 'ghost', name: "Ghost Hold'em", text: 'Kommt bald.' },
+  { id: 'blackjack', name: "Blackjack Hold'em", text: 'Kommt bald.' },
+  { id: 'ex', name: 'EX-Poker', text: 'Kommt bald.' },
+];
+
+export const POKER_EINSAETZE = ['locker', 'abend', 'hoch'] as const;
+export type PokerEinsatz = (typeof POKER_EINSAETZE)[number];
+
+/** Modus und Einsatz aus einer Spielart-Kennung. Unbekanntes faellt auf Hold'em/Locker. */
+export function zerlegePokerArt(id: string | undefined): { modus: string; einsatz: PokerEinsatz } {
+  const modus = POKER_MODI_ANZEIGE.find((m) => m.vorsilbe && id?.startsWith(m.vorsilbe))?.id ?? 'holdem';
+  const vorsilbe = POKER_MODI_ANZEIGE.find((m) => m.id === modus)?.vorsilbe ?? '';
+  const rest = id?.slice(vorsilbe.length);
+  const einsatz = POKER_EINSAETZE.find((e) => e === rest) ?? 'locker';
+  return { modus, einsatz };
+}
+
+export function pokerArt(modus: string, einsatz: PokerEinsatz): string {
+  return `${POKER_MODI_ANZEIGE.find((m) => m.id === modus)?.vorsilbe ?? ''}${einsatz}`;
+}
