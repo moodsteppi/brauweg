@@ -223,7 +223,12 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      1.4.3). Zurueck in die App ist es diese eine Zeile; fuer eine Fassung
      ohne Trinkmodus steht APP_OHNE_TRINKMODUS bereit (games/app-inhalt.ts). */
   partykiste: { web: 'spielbar', app: 'bald' },
-  wizard: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 04.12.2026 in der App spielbar: Zauberer ist Tuerchen 8 des
+     Adventskalenders (08.12.) und kommt mit dem Update am 07.12. Bis dahin
+     haette es dort nur das offene Tuerchen freigeschaltet — und nach dem
+     Kalender stuende es wieder auf „Bald". Wie Cambio und Tafelrunde steht
+     es in der App trotzdem erst hinter seinem Tuerchen (UMFANG_KALENDER). */
+  wizard: { web: 'spielbar', app: 'spielbar' },
   /* Seit dem 01.12.2026 in der App spielbar (Emile: „Cambio ist soweit fertig") —
      dort ab seinem Kalender-Tuerchen (UMFANG_KALENDER, src/kalender.ts). */
   cambio: { web: 'spielbar', app: 'spielbar' },

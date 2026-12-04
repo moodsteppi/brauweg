@@ -368,6 +368,12 @@ export interface WizardRoundSummary {
   tricks: Record<number, number>;
   scores: Record<number, number>;
   totals: Record<number, number>;
+  /**
+   * Der letzte Stich der Runde. Die Sicht zeigt nach der letzten Karte schon
+   * die neue Runde (`lastTrick: null`) — ohne dieses Feld bekäme niemand die
+   * letzte Karte zu sehen. Fehlt bei Partien von vor dem 04.12.2026.
+   */
+  letzterStich?: { winnerSeat: number; played: PlayedCard[] } | null;
 }
 
 export interface WizardGameView extends BaseGameView {
