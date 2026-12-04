@@ -168,7 +168,7 @@ function rngFuer(v: BauernskatSicht, level: BotLevel, was: string): Zufallsquell
 }
 
 /** Wert einer fertig gespielten Welt aus Sicht von `ich`: Augen-Abstand plus Sieg. */
-function ausbeute(w: Welt, ich: number, ansager: number, mitWert: boolean): number {
+function ausbeute(w: Welt, ich: number, ansager: number, mitWert: boolean, schneiderSchwarz = true): number {
   const meine = w.augen[ich];
   // 60 zu 60 gewinnt der Gegner des Ansagers (partie.ts, werte).
   const sieg = meine > 60 || (meine === 60 && ich !== ansager);
@@ -176,7 +176,11 @@ function ausbeute(w: Welt, ich: number, ansager: number, mitWert: boolean): numb
   if (!mitWert) return diff + (sieg ? 40 : -40);
   const gegner = w.augen[1 - ich];
   const verlierer = sieg ? gegner : meine;
-  const stufe = 1 + (verlierer <= 30 ? 1 : 0) + ((sieg ? w.stiche[1 - ich] : w.stiche[ich]) === 0 ? 1 : 0);
+  // Ohne Schneider/Schwarz im Regelsatz zählt nur der Grundwert — sonst
+  // überschätzte der Bot den Grand und sagte ihn an, wo eine Farbe mehr brächte.
+  const stufe = schneiderSchwarz
+    ? 1 + (verlierer <= 30 ? 1 : 0) + ((sieg ? w.stiche[1 - ich] : w.stiche[ich]) === 0 ? 1 : 0)
+    : 1;
   return (sieg ? 1 : -1) * grundwert(w.spielart) * stufe;
 }
 
@@ -203,7 +207,7 @@ function ansage(v: BauernskatSicht, level: BotLevel): Spielart {
       const w = welt(v, spiel, rng);
       w.amZug = v.vorhand;
       zuEnde(w, rng);
-      summe += ausbeute(w, ich, v.vorhand, true);
+      summe += ausbeute(w, ich, v.vorhand, true, v.schneiderSchwarz);
     }
     const wert = summe / n;
     if (wert > besterWert) { besterWert = wert; beste = spiel; }

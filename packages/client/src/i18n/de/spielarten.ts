@@ -27,7 +27,7 @@ export default {
   'einstieg.gesperrt': 'Im Markt freischalten',
   'einstieg.kostet': 'Kostet {n} BroJetons',
   'einstieg.kurz.brobluff': 'Lege verdeckte Karten und behaupte, sie passen zum Tischmotiv. Wer zweifelt, ruft „Bluff!“.',
-  'einstieg.kurz.bauernskat': 'Skat zu zweit ohne Reizen: Alle Karten liegen vor euch, die Hälfte offen. Wer 61 Augen holt, gewinnt.',
+  'einstieg.kurz.bauernskat': 'Skat zu zweit ohne Reizen: Alle Karten liegen vor euch, die Hälfte offen. Wer ansagt, braucht 61 Augen.',
   'einstieg.kurz.dreckbro': 'Bring deine drei Pinguine in den Schlamm und schütze sie vor den Karten der anderen.',
   'einstieg.text.ohneSpielart': 'Tipp auf Quick-Play: Wir suchen dir Mitspieler, freie Plätze füllen Bots.',
   'einstieg.freunde.titel': 'Mit Freunden spielen',

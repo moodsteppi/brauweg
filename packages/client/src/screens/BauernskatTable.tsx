@@ -283,7 +283,9 @@ export function BauernskatTable({
           ich={ich}
           nameOf={nameOf}
           deadline={view.interludeDeadline ?? null}
-          kannWeiter={v.weiterOffen.includes(ich)}
+          // Zuschauer haben `ich` nur als Blickrichtung (Sitz 0) — ohne die
+          // Prüfung bekamen sie Sitz 0s Weiter-Knopf.
+          kannWeiter={!v.zuschauer && v.weiterOffen.includes(ich)}
           onWeiter={() => {
             sende({ type: 'weiter' });
             setAbrechnungWeg(true);
