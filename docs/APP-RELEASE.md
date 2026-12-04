@@ -150,15 +150,17 @@ UMFANG=doppelkopf,skat,filler,brochess,kartenmanufaktur,browort,clanwort,lernpfa
 
 Damit **an**:
 
-- die fünf Spiele, die in der App `spielbar` sind — Doppelkopf, Skat, Filler,
-  BroChess und DreckBro (`FREIGABE` in `registry.ts`; DreckBro seit dem
-  04.11.2026, es löst die Vorschau „Drecksau" ab — wer noch eine alte Zeile
-  mit `drecksau` gesetzt hat, sieht das Spiel nicht);
+- die sechs Spiele, die in der App `spielbar` sind — Doppelkopf, Skat, Filler,
+  BroChess, DreckBro und Bauernskat (`FREIGABE` in `registry.ts`; DreckBro
+  seit dem 04.11.2026, es löst die Vorschau „Drecksau" ab — wer noch eine
+  alte Zeile mit `drecksau` gesetzt hat, sieht das Spiel nicht; Bauernskat
+  seit dem 04.12.2026 für Türchen 23 — die Kennung stand schon als Vorschau
+  in der Zeile, deshalb ändert sich an ihr nichts);
 - die Solo-Funktionen der App: Kartenmanufaktur, Browort, Clanwort,
   Lernpfad samt Übungsrunde (hängt an `doppelkopf`);
-- die **Spielabstimmung** (`abstimmung`) unter „Kommt bald" mit acht
-  Titeln: Mehrkampf und die sieben Vorschau-Spiele Schafkopf, Rommé, Mau-Mau,
-  Schwimmen, Backgammon, Bauernskat, Phase 10
+- die **Spielabstimmung** (`abstimmung`) unter „Kommt bald" mit sieben
+  Titeln: Mehrkampf und die sechs Vorschau-Spiele Schafkopf, Rommé, Mau-Mau,
+  Schwimmen, Backgammon, Phase 10
   (`docs/APP-ABSTIMMUNG-NAVIGATION.md`). Jeder Titel braucht dafür seine
   eigene Kennung UND `abstimmung`: Ohne seine Kennung fehlt er ganz, ohne
   `abstimmung` stehen die Vorschau-Spiele ohne Stimme da und der Mehrkampf
