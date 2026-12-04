@@ -78,13 +78,14 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   wuerfelglanz: {
     aus: 'Nur iOS, und der Regelsatz nimmt kein `training` an — die Station zaehlte sonst fuer die Wuerfelglanz-Trophaeen.',
   },
+  // Nur zu zweit, der Bock hat mindestens drei Plaetze.
+  bauernskat: { aus: 'Nur zu zweit.' },
   // Vorschau-Spiele ohne Modul — sie koennen ohnehin keine Station sein.
   schafkopf: undefined,
   romme: undefined,
   maumau: undefined,
   schwimmen: undefined,
   backgammon: undefined,
-  bauernskat: undefined,
   werwolf: undefined,
   phase10: undefined,
 };

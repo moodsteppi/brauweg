@@ -174,7 +174,7 @@ test('Kandidaten je Plattform: spielbar, mehr als ein Sitz, ohne Feldherr, dazu 
   const app = await kandidaten(p, anna.kopf('app'));
   assert.deepEqual(
     app.filter((k) => k.art === 'tisch').map((k) => k.id).sort(),
-    ['brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'golf', 'kegeln', 'skat', 'wizard', 'wuerfelglanz'],
+    ['bauernskat', 'brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'golf', 'kegeln', 'skat', 'wizard', 'wuerfelglanz'],
   );
   assert.deepEqual(app.filter((k) => k.art === 'arena').map((k) => k.id), ['tanks-online', 'ice-clash']);
 
@@ -182,7 +182,7 @@ test('Kandidaten je Plattform: spielbar, mehr als ein Sitz, ohne Feldherr, dazu 
   const android = await kandidaten(p, anna.kopf('android'));
   assert.deepEqual(
     android.filter((k) => k.art === 'tisch').map((k) => k.id).sort(),
-    ['brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'golf', 'kegeln', 'skat', 'wizard'],
+    ['bauernskat', 'brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'golf', 'kegeln', 'skat', 'wizard'],
   );
 });
 

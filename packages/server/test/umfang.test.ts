@@ -509,7 +509,7 @@ const RELEASE =
  * Ohne `mehrkampf` seit dem 28.11.2026: Er ist als BroweG-Bock spielbar
  * (src/bock/) und steht nicht mehr in der Spielliste.
  */
-const RELEASE_BALD = ['backgammon', 'bauernskat', 'maumau', 'phase10', 'romme', 'schafkopf'];
+const RELEASE_BALD = ['backgammon', 'maumau', 'phase10', 'romme', 'schafkopf'];
 
 test('die Release-Zeile kennt der Start ganz — keine Kennung wird als unbekannt gemeldet', () => {
   /*
@@ -524,7 +524,7 @@ test('die Release-Zeile kennt der Start ganz — keine Kennung wird als unbekann
   assert.match(umfangZeile(lies('skat,mau-mau').umfang, ['mau-mau']), /; UMFANG unbekannt: mau-mau$/);
 });
 
-test('mit der Release-Zeile: fuenf Spiele spielbar, sechs Titel mit Stimme — auf Webseite und App', async (t) => {
+test('mit der Release-Zeile: sechs Spiele spielbar, fuenf Titel mit Stimme — auf Webseite und App', async (t) => {
   const s = await setup(RELEASE);
   t.after(() => s.close());
 
@@ -533,7 +533,7 @@ test('mit der Release-Zeile: fuenf Spiele spielbar, sechs Titel mit Stimme — a
       id: string; availability: string; abstimmbar: boolean;
     }[];
     const spielbar = liste.filter((g) => g.availability === 'playable').map((g) => g.id).sort();
-    assert.deepEqual(spielbar, ['brochess', 'doppelkopf', 'dreckbro', 'filler', 'skat'], plattform);
+    assert.deepEqual(spielbar, ['bauernskat', 'brochess', 'doppelkopf', 'dreckbro', 'filler', 'skat'], plattform);
     const bald = liste.filter((g) => g.availability === 'preview');
     assert.deepEqual(bald.map((g) => g.id).sort(), RELEASE_BALD, plattform);
     for (const titel of bald) {

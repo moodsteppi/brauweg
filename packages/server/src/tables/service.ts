@@ -806,7 +806,7 @@ const BOT_LEVELS: readonly BotLevel[] = ['anfaenger', 'standard', 'experte', 'ge
  * `STUFEN_SPIELE` (packages/client/src/bot-stufen.ts) — dort für die Wahl in
  * Lobby und Warteraum, hier für Tische, bei denen niemand gewählt hat.
  */
-const RECHNENDE_BOTS: ReadonlySet<GameId> = new Set<GameId>(['doppelkopf', 'skat', 'wizard', 'cambio']);
+const RECHNENDE_BOTS: ReadonlySet<GameId> = new Set<GameId>(['doppelkopf', 'skat', 'wizard', 'cambio', 'bauernskat']);
 
 /**
  * Stufe eines Tisches, für den der Aufruf keine nennt: bei den rechnenden

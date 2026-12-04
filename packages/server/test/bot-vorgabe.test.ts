@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { vorgabeBotStufe } from '../src/tables/service.js';
 
 test('rechnende Kartenspiele starten ohne Wahl auf Genie, die übrigen auf der Plattform-Vorgabe', () => {
-  for (const spiel of ['doppelkopf', 'skat', 'wizard', 'cambio'] as const) {
+  for (const spiel of ['doppelkopf', 'skat', 'wizard', 'cambio', 'bauernskat'] as const) {
     assert.equal(vorgabeBotStufe(spiel), 'genie', spiel);
   }
   // Mememory und Tafelrunde haben eigene Stufenregeln; dort bliebe Genie
