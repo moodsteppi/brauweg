@@ -128,6 +128,9 @@ export default {
   'error.keineBelohnung': 'Für dieses Türchen gibt es keine Belohnung.',
   'error.nochKeinSieg': 'Erst gewinnen, dann abholen.',
   'error.tischNichtInDerApp': 'An diesen Tisch kommst du in der App nicht.',
+  // Startseite, Arena in der Gruppe (gruppe/dienst.ts, http/gruppe-routen.ts).
+  'error.arenaNichtVerfuegbar': 'Die Arena ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
+  'error.spielGesperrt': 'Dieses Spiel ist heute noch hinter einem Türchen.',
   'error.loeschcodeFalsch': 'Der Code stimmt nicht oder ist abgelaufen.',
   'error.loeschcodeUnnoetig': 'Für dieses Konto gibt es keinen Löschcode.',
   'error.loeschBestaetigungFehlt': 'Tippe LÖSCHEN ein, um zu bestätigen.',

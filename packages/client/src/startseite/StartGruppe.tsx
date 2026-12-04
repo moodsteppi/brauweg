@@ -1228,7 +1228,7 @@ function ModusBlatt({
       : undefined;
     setWahl({ spiel: 'golf', art: id, reise, config });
   }
-  const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t('regel.' + key) !== 'regel.' + key);
+  const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t(`regel.${key}`) !== `regel.${key}`);
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
   const boot = schwimmStart(wahl.config);
   const anBord = (aenderung: Record<string, unknown>) => {
@@ -1332,7 +1332,7 @@ function ModusBlatt({
               <summary>Spielregeln anpassen</summary>
               <div>
                 {wahl.spiel === 'doppelkopf' && <label><input type="checkbox" checked={config.deck === 'without9'} onChange={e => setWahl({...wahl, art, config:{...config, deck:e.target.checked ? 'without9' : 'with9'}})} /> Ohne Neunen</label>}
-                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, config:{...config, [key]:e.target.checked}})} /> {t('regel.' + key)}</label>)}
+                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, config:{...config, [key]:e.target.checked}})} /> {t(`regel.${key}`)}</label>)}
               </div>
             </details>
           )}

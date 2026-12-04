@@ -118,6 +118,8 @@ export default {
   'error.keineBelohnung': 'There is no reward behind this door.',
   'error.nochKeinSieg': 'Win a game first, then collect.',
   'error.tischNichtInDerApp': "You can't join this table in the app.",
+  'error.arenaNichtVerfuegbar': 'The arena is not available right now. Please try again in a moment.',
+  'error.spielGesperrt': 'This game is still behind an Advent calendar door today.',
   'error.loeschcodeFalsch': 'The code is wrong or has expired.',
   'error.loeschcodeUnnoetig': "This account doesn't use a deletion code.",
   // Der Server prüft das deutsche Wort wörtlich (LOESCH_WORT in
