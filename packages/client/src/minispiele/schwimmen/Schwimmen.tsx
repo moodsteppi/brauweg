@@ -2,13 +2,13 @@ import type { SchwimmStart } from './startwahl';
 import { useEffect, useState } from 'react';
 import { TischPinguin } from '../../kartentisch/TischPinguin';
 import { CardBack, CardFront } from '../../CardFace';
-import { deckById } from '../../decks';
+import { deckById, type Deck } from '../../decks';
 import { cardName } from '../../i18n';
 import type { Card } from '../../protocol';
 import { beginnen, botZug, geberWaehlt, naechsteRunde, punkte, spielen, type AssRegel, type Spiel, type Zug } from './spiel';
 import './schwimmen.css';
 
-const blatt = deckById('pinguin');
+const standardBlatt = deckById('pinguin');
 const figuren = ['basis', 'mia', 'robin', 'jonas', 'lea', 'tom', 'eisvogel'] as const;
 const status = (leben: number) => leben < 0 ? 'Ausgeschieden' : leben === 0 ? 'Schwimmt' : `${leben} Leben`;
 function Sitzwahl({ titel, wert, min, max, setzen }: {
@@ -23,14 +23,14 @@ function Sitzwahl({ titel, wert, min, max, setzen }: {
   </div>;
 }
 
-function Karten({ hand, wahl, waehle, titel }: { hand: Card[]; wahl?: number | null; waehle?: (i: number) => void; titel: string }) {
+function Karten({ blatt, hand, wahl, waehle, titel }: { blatt: Deck; hand: Card[]; wahl?: number | null; waehle?: (i: number) => void; titel: string }) {
   return <div className="sw-karten" role="group" aria-label={titel}>{hand.map((k, i) =>
     <button key={k.id} aria-label={cardName(k)} aria-pressed={wahl === i} disabled={!waehle} onClick={() => waehle?.(i)}>
       <CardFront card={k} deck={blatt}/>
     </button>)}</div>;
 }
 
-export default function Schwimmen({ name, schliessen, direkt }: { direkt?: SchwimmStart; name: string; schliessen: () => void }) {
+export default function Schwimmen({ name, schliessen, direkt, blatt = standardBlatt }: { blatt?: Deck; direkt?: SchwimmStart; name: string; schliessen: () => void }) {
   const [anzahl, setAnzahl] = useState(direkt?.plaetze ?? 4);
   const [menschen, setMenschen] = useState(direkt?.menschen ?? 1);
   const [namen, setNamen] = useState<string[]>([name]);
@@ -109,19 +109,19 @@ export default function Schwimmen({ name, schliessen, direkt }: { direkt?: Schwi
         {!amTisch && plaetze}
         {!zugphase ? <section className="sw-tafel"><h2>{spiel.phase === 'ende' ? `${spiel.sitze.find(p => p.leben >= 0)!.name} gewinnt!` : 'Rundenwertung'}</h2>
           <p role="status">{spiel.log.at(-1)}</p>
-          <ol className="sw-wertung">{spiel.sitze.map((p, i) => p.hand.length > 0 && <li key={i}><div><b>{p.name}</b><small>{punkte(p.hand, asse).toLocaleString('de-DE')} Punkte · {status(p.leben)}{spiel.verluste[i]! > 0 && ` (−${spiel.verluste[i]})`}</small></div><Karten hand={p.hand} titel={p.name}/></li>)}</ol>
+          <ol className="sw-wertung">{spiel.sitze.map((p, i) => p.hand.length > 0 && <li key={i}><div><b>{p.name}</b><small>{punkte(p.hand, asse).toLocaleString('de-DE')} Punkte · {status(p.leben)}{spiel.verluste[i]! > 0 && ` (−${spiel.verluste[i]})`}</small></div><Karten blatt={blatt} hand={p.hand} titel={p.name}/></li>)}</ol>
           <button className="sw-gold" onClick={() => spiel.phase === 'ende' ? setSpiel(null) : wechsel(naechsteRunde(spiel))}>{spiel.phase === 'ende' ? 'Neue Partie' : 'Nächste Runde'}</button>
         </section> : uebergabe ? <section className="sw-tafel sw-wechsel"><h2>{spieler!.name} ist dran</h2><p>Gib das Gerät weiter, bevor die Karten aufgedeckt werden.</p><button className="sw-gold" onClick={() => setOffen(true)}>Ich bin {spieler!.name}</button></section>
         : spiel.phase === 'geberwahl' ? <section className="sw-tafel"><h2>{spieler!.name} gibt</h2>
           {spieler!.bot ? <p>Der Geber wählt seine Hand.</p> : <>{[spieler!.hand, spiel.mitte].map((gruppe, i) =>
-            <div className="sw-geber" key={i}><Karten hand={gruppe} titel={`Stapel ${i + 1}`}/><button onClick={() => wechsel(geberWaehlt(spiel, i === 1))}>Stapel {i + 1} behalten</button></div>)}</>}</section>
+            <div className="sw-geber" key={i}><Karten blatt={blatt} hand={gruppe} titel={`Stapel ${i + 1}`}/><button onClick={() => wechsel(geberWaehlt(spiel, i === 1))}>Stapel {i + 1} behalten</button></div>)}</>}</section>
         : <section className="sw-feld">
           {plaetze}
           <div className="sw-ansage" role="status"><b>{spieler!.name} ist dran</b><span>{spiel.log.at(-1)}</span></div>
           <div className="sw-mitte"><span className="sw-stock" aria-label={`Nachziehstapel mit ${spiel.stapel.length} Karten`}><CardBack deck={blatt}/><b>{spiel.stapel.length}</b></span>
-            <Karten hand={spiel.mitte} wahl={wahl?.seite === 'mitte' ? wahl.index : null} waehle={darf ? i => tippen('mitte', i) : undefined} titel="Tischmitte"/></div>
+            <Karten blatt={blatt} hand={spiel.mitte} wahl={wahl?.seite === 'mitte' ? wahl.index : null} waehle={darf ? i => tippen('mitte', i) : undefined} titel="Tischmitte"/></div>
           {(menschen === 1 || !spieler!.bot) && meineHand.length > 0 && <div className="sw-eigen"><h2>{spiel.sitze[meinPlatz]!.name} · {status(spiel.sitze[meinPlatz]!.leben)}{spiel.klopfer === meinPlatz && ' · Geklopft'} <small>{punkte(meineHand, asse).toLocaleString('de-DE')} Punkte</small></h2>
-            <Karten hand={meineHand} wahl={wahl?.seite === 'hand' ? wahl.index : null} waehle={darf ? i => tippen('hand', i) : undefined} titel="Eigene Hand"/></div>}
+            <Karten blatt={blatt} hand={meineHand} wahl={wahl?.seite === 'hand' ? wahl.index : null} waehle={darf ? i => tippen('hand', i) : undefined} titel="Eigene Hand"/></div>}
           {darf && <><p className="sw-hinweis">{wahl?.seite === 'mitte' ? 'Jetzt eine eigene Karte zum Tausch antippen.' : wahl?.seite === 'hand' ? 'Jetzt eine Karte in der Mitte antippen.' : 'Tippe zum Tauschen eine eigene Karte und eine aus der Mitte an.'}</p>
             <div className="sw-zuege"><button onClick={() => handeln({ art: 'alle' })}>Alle tauschen</button><button onClick={() => handeln({ art: 'passen' })}>Schieben</button><button className="sw-gold" disabled={spiel.klopfer !== null} onClick={() => handeln({ art: 'klopfen' })}>Klopfen</button></div></>}
         </section>}

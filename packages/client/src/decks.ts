@@ -230,7 +230,7 @@ export function deckById(id: string | null | undefined): Deck {
 
 /** Blaetter, die zu diesem Spiel passen. Das Textblatt passt immer. */
 export function decksFor(gameId: string): Deck[] {
-  return DECKS.filter((deck) => !deck.games || deck.games.includes(gameId));
+  return DECKS.filter((deck) => !deck.games || deck.games.includes(gameId === 'schwimmen' ? 'skat' : gameId));
 }
 
 /**
@@ -243,7 +243,7 @@ export function decksFor(gameId: string): Deck[] {
  */
 export function deckForGame(gameId: string, id: string | null | undefined): Deck {
   const deck = deckById(id);
-  return !deck.games || deck.games.includes(gameId) ? deck : DECKS[0]!;
+  return !deck.games || deck.games.includes(gameId === 'schwimmen' ? 'skat' : gameId) ? deck : DECKS[0]!;
 }
 
 const SUIT_DIR: Record<string, string> = {

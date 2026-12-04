@@ -528,7 +528,7 @@ export function GameSelect({
           </Suspense>
         )}
         {schwimmenOffen && <Suspense fallback={<SoloLaedt name="Schwimmen" onClose={() => setSchwimmenOffen(false)} />}>
-          {createPortal(<Schwimmen direkt={bootStart} name={me.displayName} schliessen={() => setSchwimmenOffen(false)} />, document.body)}
+          {createPortal(<Schwimmen blatt={deckMitRuecken(deckForGame('schwimmen', me.themes.schwimmen?.cardDeck ?? 'pinguin'), me.themes.schwimmen?.cardBack)} direkt={bootStart} name={me.displayName} schliessen={() => setSchwimmenOffen(false)} />, document.body)}
         </Suspense>}
         {browortOffen && (
           <Suspense fallback={<SoloLaedt name="Browort" onClose={() => setBrowortOffen(false)} />}>

@@ -325,3 +325,17 @@ test('Sprache: ohne Anmeldung laesst sie sich nicht setzen', async (t) => {
   const res = await s.app.inject({ method: 'PATCH', url: '/api/me', payload: { sprache: 'en' } });
   assert.equal(res.statusCode, 401);
 });
+
+test('Schwimmen behält sein Pinguinblatt und speichert das gewählte Design separat', async t => {
+  const s = await setup();
+  t.after(() => s.close());
+  const headers = { cookie: s.cookie };
+  const lese = async () => (await s.app.inject({ method:'GET', url:'/api/me', headers })).json().themes;
+  assert.equal((await lese()).schwimmen.cardDeck, 'pinguin');
+  for (const payload of [{cardBack:'standard'}, {cardDeck:'klassisch'}, {cardDeck:'pinguin'}]) {
+    const antwort = await s.app.inject({ method:'PATCH', url:'/api/me/themes/schwimmen', headers, payload });
+    assert.equal(antwort.statusCode, 200);
+    assert.equal((await lese()).schwimmen.cardDeck, payload.cardDeck ?? 'pinguin');
+  }
+  assert.equal((await lese()).skat.cardDeck, DEFAULT_CARD_DECK);
+});

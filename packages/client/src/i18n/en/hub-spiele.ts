@@ -88,6 +88,8 @@ export default {
 
   'einstieg.zurueck': 'Back',
 
+  'sammlung.kartenalbum': 'Card album',
+  'sammlung.kartenAnsehen': 'View cards',
   'sammlung.uebersichtText': 'Everything in its place. Open a category to change your style.',
   'sammlung.deinStil': 'Your equipped designs',
   'sammlung.aktuell': 'EQUIPPED',

@@ -94,6 +94,8 @@ export default {
 
   'einstieg.zurueck': 'Zurück',
 
+  'sammlung.kartenalbum': 'Kartenalbum',
+  'sammlung.kartenAnsehen': 'Karten ansehen',
   'sammlung.uebersichtText': 'Alles an seinem Platz. Öffne einen Bereich, um deinen Stil zu ändern.',
   'sammlung.deinStil': 'Deine ausgewählte Ausstattung',
   'sammlung.aktuell': 'AUSGEWÄHLT',

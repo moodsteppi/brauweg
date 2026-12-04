@@ -1264,12 +1264,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .where(eq(s.accountGameTheme.accountId, accountId));
     const schachPinguinErlaubt = await darfBenutzen(deps.db, accountId, 'blatt', 'schach-pinguin', entitlementsFor(account).ownsEverything);
     const themes = Object.fromEntries(
-      registry.all().map((meta) => {
-        const zeile = gespeicherte.find((z) => z.gameId === meta.id);
+      [...registry.all().map(g => g.id), 'schwimmen'].map((id) => {
+        const zeile = gespeicherte.find((z) => z.gameId === id);
         return [
-          meta.id,
+          id,
           {
-            cardDeck: zeile?.cardDeck === 'schach-pinguin' && !schachPinguinErlaubt ? DEFAULT_CARD_DECK : zeile?.cardDeck ?? DEFAULT_CARD_DECK,
+            cardDeck: zeile?.cardDeck === 'schach-pinguin' && !schachPinguinErlaubt ? DEFAULT_CARD_DECK : zeile?.cardDeck ?? (id === 'schwimmen' ? 'pinguin' : DEFAULT_CARD_DECK),
             tableScene: zeile?.tableScene ?? DEFAULT_TABLE_SCENE,
             cardBack: zeile?.cardBack ?? DEFAULT_CARD_BACK,
           },
@@ -1923,7 +1923,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .parse(request.params);
       // all() statt get(): Auch Vorschau-Spiele duerfen eingestellt werden,
       // get() kennt nur die spielbaren.
-      if (!registry.all().some((m) => m.id === gameId)) throw notFound('gameNotPlayable');
+      if (gameId !== 'schwimmen' && !registry.all().some((m) => m.id === gameId)) throw notFound('gameNotPlayable');
 
       const body = z
         .object({
@@ -1962,6 +1962,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       }
       if (
         body.cardDeck &&
+        !(gameId === 'schwimmen' && body.cardDeck === 'pinguin') &&
         !(await darfBenutzen(deps.db, accountId, 'blatt', body.cardDeck, alles))
       ) {
         throw forbidden('itemNotOwned');
@@ -1980,7 +1981,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .values({
           accountId,
           gameId: gameId as GameId,
-          ...(body.cardDeck ? { cardDeck: body.cardDeck } : {}),
+          cardDeck: body.cardDeck ?? (gameId === 'schwimmen' ? 'pinguin' : DEFAULT_CARD_DECK),
           ...(body.tableScene ? { tableScene: body.tableScene } : {}),
           ...(body.cardBack ? { cardBack: body.cardBack } : {}),
         })

@@ -267,3 +267,13 @@ it("öffnet einen gezielten Bereich erneut und lässt dort weiter auswählen", a
   expect(await screen.findByRole('heading', { name:'Figuren' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name:'Tisch' })).not.toBeInTheDocument();
 });
+
+it("zeigt gezeichnete Spielbilder auch im kleinen Register und öffnet die echten DreckBro-Karten", async () => {
+  vi.mocked(api.games).mockResolvedValue([{ id:"dreckbro", nameKey:"game.dreckbro", availability:"playable", seatCounts:[2], votes:0 }]);
+  render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} spiel="dreckbro" />);
+  const tab = await screen.findByRole("tab", {name:"DreckBro"});
+  expect(tab.querySelector("img")?.getAttribute("src")).toContain("motive/dreckbro.webp");
+  fireEvent.click(await screen.findByRole("button", {name:/Karten ansehen/}));
+  expect(await screen.findByText("Eisblitz")).toBeInTheDocument();
+  expect(screen.queryByRole("button", {name:"Blätter"})).not.toBeInTheDocument();
+});
