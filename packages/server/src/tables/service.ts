@@ -68,6 +68,13 @@ export interface CreateTableInput {
    * Steht wie die Bot-Stufe in den Tischfiltern.
    */
   readonly uebung?: boolean;
+  /**
+   * Bots dieses Tisches heissen wie Menschen (src/botnamen.ts). Nur die
+   * Mitspielersuche setzt das (Robin, 04.12.2026): Wer online sucht und am
+   * Ende Bots bekommt, soll meinen, gegen Leute zu spielen. Wer bewusst mit
+   * Bots spielt, sieht weiter „Bot 1, 2, 3".
+   */
+  readonly botNamen?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -317,6 +324,7 @@ export async function createTable(db: Db, input: CreateTableInput) {
           ? input.botLevel
           : vorgabeBotStufe(input.gameId),
         ...(input.uebung ? { uebung: true } : {}),
+        ...(input.botNamen ? { botNamen: true } : {}),
       },
     })
     .returning();
@@ -828,6 +836,11 @@ export function vorgabeBotStufe(gameId: GameId): BotLevel {
 /** Uebungstisch aus dem Lernpfad? Siehe `CreateTableInput.uebung`. */
 export function istUebungstisch(filters: unknown): boolean {
   return (filters as { uebung?: unknown } | null)?.uebung === true;
+}
+
+/** Ob die Bots dieses Tisches Namen tragen (`botNamen` beim Anlegen). */
+export function hatBotNamen(filters: unknown): boolean {
+  return (filters as { botNamen?: unknown } | null)?.botNamen === true;
 }
 
 export function tableBotLevel(filters: unknown): BotLevel {

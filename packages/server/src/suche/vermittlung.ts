@@ -375,6 +375,9 @@ export class Vermittlung {
       // Der Rest sind Bots — das ist der Kern des Wunsches: Nach 30 Sekunden
       // wird gespielt, nicht weiter gewartet.
       fillWithBots: true,
+      // … und die heissen wie Menschen: Wer online gesucht hat, soll nicht
+      // sehen, dass am Ende Bots kamen (Robin, 04.12.2026).
+      botNamen: true,
     });
 
     const beteiligte = [erster];

@@ -8,11 +8,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { type ServerMessage } from '../src/realtime/protocol.js';
 import { playerProfile } from '../src/social/service.js';
-import { schema } from './helpers.js';
+import { createTable } from '../src/tables/service.js';
+import { createVerifiedAccount, schema } from './helpers.js';
 import { startHarness, tableWithFourHumans, tableWithTwoHumans } from './harness.js';
 import { TestClient } from './client.js';
 
@@ -136,17 +137,60 @@ test('die Sitze der Tischnachricht tragen die Konto-Kennung fuers Profil', async
   assert.ok(sitz);
   assert.equal(sitz.accountId, anna.accountId);
 
-  // Plaetze ohne Konto haben keine Kennung - dort gibt es kein Profil. Ein
-  // Bot heisst seit dem 04.12.2026 wie ein Mensch (src/botnamen.ts), traegt
-  // aber trotzdem keine Kennung.
+  // Plaetze ohne Konto haben keine Kennung - dort gibt es kein Profil. Und
+  // an einem Tisch, der nicht aus der Mitspielersuche kommt, auch keinen
+  // Namen: Der Client zeigt dort „Bot N" (siehe den Test darunter).
   const ohneKonto = a.lastTable!.seats.filter((s) => s.accountId === null);
   assert.ok(ohneKonto.length > 0);
-  for (const platz of ohneKonto) {
-    if (platz.isBot) assert.equal(typeof platz.displayName, 'string', 'ein Bot hat einen Namen');
-    else assert.equal(platz.displayName, null, 'ein freier Platz hat keinen');
-  }
+  for (const platz of ohneKonto) assert.equal(platz.displayName, null);
 
   a.close();
+});
+
+/**
+ * Robin, 04.12.2026: Wer bewusst mit Bots spielt, sieht „Bot 1, 2, 3"; wer
+ * online sucht und am Ende Bots bekommt, sieht Namen wie von Menschen. Das
+ * Merkmal setzt die Vermittlung beim Bauen (`botNamen`), der Rundruf liest es.
+ */
+test('Bots heissen nur an Tischen aus der Mitspielersuche wie Menschen', async (t) => {
+  const h = await startHarness();
+  t.after(() => h.close());
+
+  const anna = await createVerifiedAccount(h.ctx, 'Anna');
+  const sitzeDerBots = async (botNamen: boolean) => {
+    const tisch = await createTable(h.ctx.db, {
+      accountId: anna.accountId,
+      gameId: 'doppelkopf',
+      seats: 4,
+      rounds: 4,
+      fillWithBots: true,
+      botNamen,
+    });
+    await h.ctx.db
+      .update(schema.tableSeat)
+      .set({ isBot: true })
+      .where(and(eq(schema.tableSeat.tableId, tisch.id), isNull(schema.tableSeat.accountId)));
+    const c = await TestClient.connect(h.wsUrl, await h.cookieFor(anna.accountId));
+    c.passive = true;
+    c.join(tisch.id);
+    await c.waitFor(() => c.lastTable?.tableId === tisch.id, 'Tischzustand');
+    const bots = c.lastTable!.seats.filter((s) => s.isBot && s.accountId === null);
+    c.close();
+    return bots;
+  };
+
+  const ausSuche = await sitzeDerBots(true);
+  assert.equal(ausSuche.length, 3);
+  const namen = ausSuche.map((s) => s.displayName);
+  for (const name of namen) {
+    assert.equal(typeof name, 'string');
+    assert.notEqual(name, 'Anna');
+  }
+  assert.equal(new Set(namen).size, 3, 'kein Name doppelt am Tisch');
+
+  const mitBots = await sitzeDerBots(false);
+  assert.equal(mitBots.length, 3);
+  for (const s of mitBots) assert.equal(s.displayName, null, 'der Client zeigt „Bot N"');
 });
 
 test('stat_counter summiert ueber mehrere Partien', async (t) => {

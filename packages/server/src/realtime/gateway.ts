@@ -23,6 +23,7 @@ import { AppError, conflict, forbidden } from '../errors.js';
 import { type SessionInfo, sessionFromToken } from '../auth/service.js';
 import { PartyRuntime } from '../runtime/party.js';
 import {
+  hatBotNamen,
   isReadyToStart,
   istUebungstisch,
   schrumpfeAufBesetzte,
@@ -1264,12 +1265,15 @@ export class Gateway {
     const farbwuensche = sitzfarbWuensche(table.filters);
 
     // Namen fuer die reinen Bot-Plaetze — fest je Tisch und Platz, nie gleich
-    // einem Menschen am selben Tisch.
-    const botNamen = botNamenFuer(
-      tableId,
-      seatRows.filter((row) => row.isBot && !row.accountId).map((row) => row.seatIndex),
-      seatRows.flatMap((row) => (row.accountId ? [nameOf.get(row.accountId) ?? ''] : [])).filter(Boolean),
-    );
+    // einem Menschen am selben Tisch. Nur an Tischen aus der Mitspielersuche
+    // (`botNamen`); wer bewusst mit Bots spielt, sieht „Bot 1, 2, 3".
+    const botNamen = hatBotNamen(table.filters)
+      ? botNamenFuer(
+          tableId,
+          seatRows.filter((row) => row.isBot && !row.accountId).map((row) => row.seatIndex),
+          seatRows.flatMap((row) => (row.accountId ? [nameOf.get(row.accountId) ?? ''] : [])).filter(Boolean),
+        )
+      : new Map<number, string>();
 
     /**
      * Getarnt: Sitze von Hausspielern erscheinen wie Menschen
@@ -1283,8 +1287,9 @@ export class Gateway {
       const getarnteSitze = new Set(seatRows.filter((row) => getarnt(row.accountId)).map((row) => row.seatIndex));
       const seats = seatRows.map((row) => ({
         seat: row.seatIndex,
-        // Ein reiner Bot (ohne Konto) heisst seit dem 04.12.2026 wie ein
-        // Mensch statt „Bot 1, 2, 3" (src/botnamen.ts); `isBot` bleibt.
+        // Ein reiner Bot (ohne Konto) heisst an Suchtischen seit dem
+        // 04.12.2026 wie ein Mensch (src/botnamen.ts), sonst bleibt der Name
+        // leer und der Client zeigt „Bot N"; `isBot` bleibt.
         displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : (botNamen.get(row.seatIndex) ?? null),
         accountId: row.accountId,
         isBot: getarnt(row.accountId) ? false : row.isBot || (party?.botControlled.has(row.seatIndex) ?? false),
