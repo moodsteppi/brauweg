@@ -129,6 +129,21 @@ describe('Zauberer: Rundenende', () => {
     expect(blattDa()).toBe(true);
   });
 
+  it('auch der letzte Stich der Partie liegt, bevor der Endstand kommt', () => {
+    const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
+    const ende = verbindung(NEU, NACHHER);
+    rerender(
+      tisch({
+        ...ende,
+        view: { ...ende.view!, finished: true, view: { ...ende.view!.view, finished: true, round: null } },
+      } as TableConnection<WizardGameView>),
+    );
+    expect(stichKarten(container)).toBe(4);
+    act(() => void vi.advanceTimersByTime(1100));
+    expect(stichKarten(container)).toBe(0);
+    expect(container.querySelector('.doko-felt')).toBeNull();
+  });
+
   it('der Knopf „Letzten Stich ansehen" zeigt zu Rundenbeginn den Stich der Vorrunde', () => {
     render(tisch(verbindung(NEU, NACHHER)));
     const knopf = screen.getByRole('button', { name: 'Letzten Stich ansehen' }) as HTMLButtonElement;

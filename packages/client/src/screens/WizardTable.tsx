@@ -429,7 +429,11 @@ export function ZaubererTisch({
   const isBotSeat = (seat: number): boolean =>
     !seatInfo(seat)?.displayName || !!seatInfo(seat)?.isBot || view.botSeats.includes(seat);
 
-  if (view.finished) {
+  const frozenActive = frozenKey !== null && frozenKey === lastKey && lastTrickNow !== null;
+
+  // Auch der allerletzte Stich der Partie liegt erst, bevor der Endstand kommt:
+  // Er entscheidet oft genug, wer gewinnt.
+  if (view.finished && !frozenActive) {
     return (
       <PartyEnd
         view={view}
@@ -461,7 +465,6 @@ export function ZaubererTisch({
   const darfVormerken = playable.size === 0 && runde?.phase === 'playing' && !runde.blind;
 
   const liveTrick = runde?.currentTrick ?? [];
-  const frozenActive = frozenKey !== null && frozenKey === lastKey && lastTrickNow !== null;
   const trick: PlayedCard[] = frozenActive ? lastTrickNow!.played : liveTrick;
 
   // Aufspiel gibt es nur im Stich. Waehrend der Ansagen ist der Sitz am Zug
