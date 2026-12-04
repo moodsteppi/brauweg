@@ -234,7 +234,8 @@ test('eine Partie: Tisch, Start, Spieler und regulaeres Ende — ohne Kennungen'
 
   assert.deepEqual(await stand(h.ctx.db), [
     'aktive_konten|||=1',
-    'bot_stufe|wizard||standard=1',
+    // Ohne Wahl spielen die rechnenden Kartenspiele seit dem 04.12.2026 auf Genie.
+    'bot_stufe|wizard||genie=1',
     'konto_erstellt||gast|=1',
     'lobby_erstellt|wizard||=1',
     'online_runde_beendet|wizard|mit_bots|abgeschlossen=1',
