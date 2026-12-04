@@ -7,21 +7,27 @@
  * nichts über den Rand läuft und am PC keine Riesenkarten liegen. */
 
 .bs .doko-felt {
+  /* Der Tisch ist nach hinten geneigt (.kt-tisch, rotateX 9°): Seine
+     gemalte Oberkante steht dadurch rund 7,5 % der Tischhöhe tiefer als
+     --kt-oben. Ohne diesen Abzug lag die obere Reihe auf dem Holzrand. */
+  --bs-neigung: calc((100cqh - var(--kt-oben)) * 0.075);
+  --bs-platz: calc(100cqh - var(--kt-oben) - var(--bs-neigung) - var(--kt-rand) * 0.9 - 4rem);
   /* Kartenbreite: hochkant zwei Reihen je Auslage, also vier Stapelreihen
-     plus Stich (je Stapel 1,6 Kartenhöhen wegen der Karte darunter). */
-  --bs-k: min(calc((100cqh - var(--kt-oben)) / 8.6), calc(var(--kt-w) / 5.1), 86px);
+     (je 1,74 Kartenbreiten hoch, die Karte darunter schaut heraus) plus
+     Stich (1,5). Abgezogen werden die Neigung (siehe --bs-neigung), der
+     untere Rand und die beiden Schilder — ohne das lief die eigene untere
+     Reihe am 390er Handy unter die Ansage-Leiste. */
+  --bs-k: min(calc(var(--bs-platz) / 8.8), calc(var(--kt-w) / 5.1), 86px);
   --bs-h: calc(var(--bs-k) * 1.452);
   --bs-versatz: calc(var(--bs-h) * 0.2);
-}
-@container (min-aspect-ratio: 5/4) {
-  .bs-brett { --bs-k: min(calc((100cqh - var(--kt-oben)) / 5.4), calc(var(--kt-w) / 10.5), 92px); }
-  .bs-auslage { grid-template-columns: repeat(8, var(--bs-k)); }
 }
 
 .bs-brett {
   position: absolute;
   z-index: 3;
-  top: calc(var(--kt-oben) + var(--kt-rand) * 0.9);
+  /* Das Gegner-Schild sitzt auf dem oberen Holzrand wie das eigene auf dem
+     unteren; die Auslage beginnt darunter auf dem Tuch. */
+  top: calc(var(--kt-oben) + var(--bs-neigung) - 0.5rem);
   bottom: calc(var(--kt-rand) * 0.9);
   left: calc(var(--kt-links) + var(--kt-rand));
   width: calc(var(--kt-w) - var(--kt-rand) * 2);
@@ -221,3 +227,48 @@ button.bs-karte {
 .bs-abrechnung-wert { margin: 0 0 0.8rem; }
 .bs-abrechnung-blatt .muted { color: #6f604b; }
 .bs-weiter { min-width: 9rem; }
+
+/* Quer: eine Reihe zu acht je Auslage, die Schilder links daneben, der
+   Stich rechts. Übereinander gestapelt (wie hochkant) blieben am quer
+   gehaltenen Handy für die Karten nur 29 px — die beiden Schilder und der
+   Stich fraßen die Höhe.
+
+   Steht am Ende der Datei, weil die Grundregeln von .bs-auslage und
+   .bs-brett sonst bei gleicher Spezifität gewinnen. */
+@container (min-aspect-ratio: 5/4) {
+  .bs-brett {
+    /* Zwei Stapelreihen (je 1,74 k) plus Abstand füllen die Höhe; die
+       Breite trägt Schild (8rem) + acht Stapel (9,3 k) + Stich (2,4 k). */
+    --bs-k: min(
+      calc((100cqh - var(--kt-oben) - var(--bs-neigung) - var(--kt-rand) * 1.8 - 1rem) / 3.6),
+      calc((var(--kt-w) - var(--kt-rand) * 2 - 9rem) / 11.9),
+      92px
+    );
+    top: calc(var(--kt-oben) + var(--bs-neigung) + var(--kt-rand) * 0.9);
+    display: grid;
+    grid-template-columns: minmax(0, 8rem) auto minmax(calc(var(--bs-k) * 2.2), 1fr);
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas:
+      'sein-schild sein mitte'
+      'mein-schild mein mitte';
+    align-items: center;
+    justify-items: center;
+    column-gap: calc(var(--bs-k) * 0.25);
+    row-gap: 0.4rem;
+  }
+  .bs-brett > :nth-child(1) { grid-area: sein-schild; }
+  .bs-brett > :nth-child(2) { grid-area: sein; }
+  .bs-brett > :nth-child(3) { grid-area: mitte; height: 100%; min-height: 0; }
+  .bs-brett > :nth-child(4) { grid-area: mein; }
+  .bs-brett > :nth-child(5) { grid-area: mein-schild; }
+  .bs-auslage { grid-template-columns: repeat(8, var(--bs-k)); }
+  /* Im schmalen Schild bricht die Zeile um, statt den Namen abzuschneiden. */
+  .bs-schild {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.1rem;
+    border-radius: 0.8rem;
+    white-space: normal;
+    text-align: center;
+  }
+}

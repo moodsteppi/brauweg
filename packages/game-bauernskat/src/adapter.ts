@@ -45,7 +45,10 @@ const meta: GameMeta = {
   availability: 'playable',
   seatCounts: [SITZE],
   rotationSize: () => SITZE,
-  suggestedRounds: () => [2, 4, STANDARD_RUNDEN, 8],
+  // Die ERSTE Zahl nimmt die Schnellpartie (rundenFuer in
+  // server/src/suche/vermittlung.ts) — mit 2 vorne waere eine Partie nach
+  // zwei Spielen vorbei gewesen.
+  suggestedRounds: () => [STANDARD_RUNDEN, 2, 4, 8],
 };
 
 export const bauernskat: GameModule<Partie, Aktion, BauernskatSicht, Regeln> = {
