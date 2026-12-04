@@ -245,7 +245,12 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      es dort trotzdem erst hinter seinem Tuerchen (UMFANG_KALENDER,
      src/kalender.ts) — welches, legt das Team fest. */
   tafelrunde: { web: 'spielbar', app: 'spielbar' },
-  golf: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 04.12.2026 in der App spielbar: Golf (das neue, 3D) oeffnet am
+     12.12. als Tuerchen 12 und muss dafuer im App-Build 1.3 stecken. Bis
+     dahin haelt der Kalender es in der App verborgen (UMFANG_KALENDER,
+     src/kalender.ts) — das offene Tuerchen hoebe ein „Bald" zwar auch auf,
+     aber die Zeile soll sagen, was gemeint ist. */
+  golf: { web: 'spielbar', app: 'spielbar' },
   brocooked: { web: 'spielbar', app: 'bald' },
   /* Seit dem 25.09.2026 im Code. Auf der Webseite erst „Bald", bis es
      jemand gespielt hat (Robin, 26.09.2026, vor dem Release). In der App

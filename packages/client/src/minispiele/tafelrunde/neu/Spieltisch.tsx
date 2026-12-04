@@ -53,6 +53,7 @@ import {
 import { VERKAUFSZIEL, useZiehen } from '../ziehen';
 import { Abschluss } from './Abschluss';
 import { Bank } from './Bank';
+import { Blatt } from './Blatt';
 import { Einheitenblatt } from './Einheitenblatt';
 import { Einweisung, einweisungGesehen } from './Einweisung';
 import { uebungstipp } from './uebungstipp';
@@ -447,6 +448,22 @@ export function Spieltisch({
       ? 'aus'
       : null;
 
+  /*
+   * Rueckfrage vor dem Verlassen, solange man noch mitspielt. Ohne sie warf
+   * EIN Tipp auf den Pfeil oben links die Partie weg: Am Bot-Tisch schliesst
+   * der Server ihn beim Verlassen (`verlasseKiTisch`), ungewertet — sieben
+   * Minuten Spiel fuer einen verrutschten Daumen. Golf fragt seit dem Umbau
+   * genauso (golf/neu/Blatt.tsx). Wer schon raus ist oder die Partie vorbei
+   * ist, geht ohne Frage.
+   */
+  const [verlassenFrage, setVerlassenFrage] = useState(false);
+  const spieltNochMit = !sicht.fertig && eigenes !== null && eigenes.ausRunde === null;
+  const gegenBots = !sitze.some((s) => s.seat !== sicht.ich && s.accountId !== null && !s.isBot);
+  const zurueck = (): void => {
+    if (spieltNochMit) setVerlassenFrage(true);
+    else onZurueck();
+  };
+
   const kampfLaeuft = kampfbild !== null;
   /* Liegt ein fremdes Brett, gehoeren auch die Marken darueber ihm. */
   const staende = eigenes && !fremd ? eigeneSynergien : (gegner?.synergien ?? OHNE_SYNERGIEN);
@@ -539,7 +556,7 @@ export function Spieltisch({
         gezeigt={kampfLaeuft ? (kampfSitz !== sicht.ich ? kampfSitz : null) : (gegner?.sitz ?? null)}
         frist={frist ?? rundenfrist}
         onWahl={waehleSitz}
-        onZurueck={onZurueck}
+        onZurueck={zurueck}
         onRegeln={() => setRegelnOffen(true)}
       />
 
@@ -814,6 +831,25 @@ export function Spieltisch({
           </p>
         ) : null;
       })()}
+      {verlassenFrage && (
+        <Blatt
+          titel={tz('neu.verlassen.titel')}
+          kompakt
+          onSchliessen={() => setVerlassenFrage(false)}
+          fuss={
+            <>
+              <button type="button" className={stil.hauptknopf} onClick={() => setVerlassenFrage(false)}>
+                {tz('neu.verlassen.nein')}
+              </button>
+              <button type="button" className={stil.verkaufknopf} data-verlassen-ja="" onClick={onZurueck}>
+                {tz('neu.verlassen.ja')}
+              </button>
+            </>
+          }
+        >
+          <p>{tz(gegenBots ? 'neu.verlassen.textBots' : 'neu.verlassen.textMenschen')}</p>
+        </Blatt>
+      )}
       {regelnOffen && (
         <Regelblatt
           wissen={{ katalog, faehigkeiten, synergieTabelle, verschmelzZahl: sicht.verschmelzZahl }}
