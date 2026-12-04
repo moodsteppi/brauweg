@@ -468,7 +468,15 @@ export class GruppenDienst {
       return this.sicht(gruppe, kontoId);
     }
     const modul = requireModule(modus.spiel);
-    const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
+    // Hat das Spiel eine Suchgröße (Tafelrunde: vier), gilt sie auch mit Bots.
+    // Sonst bekam man allein den kleinsten Tisch, bei Tafelrunde also einen
+    // einzigen Gegner (Robin, 04.12.2026). Ohne Suchgröße bleibt es beim
+    // kleinsten Tisch, in den die Gruppe passt (Schach zu zweit usw.).
+    const such = modul.meta.suchSitze;
+    const sitze =
+      such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
+        ? such
+        : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     // Dieselbe Regel wie die Suche: erst die Rundenzahl der Spielart (Golf: alle Bahnen des Kurses).
     const runden = rundenFuer(modus.spiel, sitze, modus.config ?? null);

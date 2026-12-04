@@ -160,6 +160,24 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
   assert.deepEqual(spaeter.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
 });
 
+test('Tafelrunde allein mit Bots: vier Plätze wie die Suche, nicht ein einziger Gegner', async (t) => {
+  // Robin, 04.12.2026: „Spiel ich gegen nur einen?" — der Bot-Start nahm den
+  // kleinsten Tisch (zwei), die Suche dagegen `suchSitze` (vier).
+  const a = await setup();
+  t.after(() => a.close());
+  const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'tafelrunde', art: null, auffuellen: 'bots' });
+  assert.equal(start.statusCode, 200, start.body);
+  const sicht = start.json() as GruppenSicht;
+  const { table } = await tableWithSeats(a.ctx.db, sicht.tisch!.id);
+  assert.equal(table.seats, 4);
+
+  // Ohne Suchgröße bleibt es beim kleinsten Tisch: Skat allein zu dritt.
+  const skat = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'skat', art: null, auffuellen: 'bots' });
+  assert.equal(skat.statusCode, 200, skat.body);
+  const skatTisch = await tableWithSeats(a.ctx.db, (skat.json() as GruppenSicht).tisch!.id);
+  assert.equal(skatTisch.table.seats, 3);
+});
+
 test('Golf in der Gruppe spielt alle Bahnen des Kurses, nicht zwei Löcher', async (t) => {
   // Robin, 29.11.2026: „Eisberg kam mir sehr kurz vor" — der Gruppenstart nahm
   // `suggestedRounds(sitze)[0]`, bei Golf LOECHER_MIN = 2.
