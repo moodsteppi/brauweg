@@ -58,7 +58,8 @@ export interface CreateTableInput {
   readonly fillWithBots?: boolean;
   /**
    * Spielstaerke der Bots dieses Tisches. Wandert in die Tischfilter, wird beim
-   * Partiestart uebernommen. Fehlt sie, gilt die Vorgabe (`tableBotLevel`).
+   * Partiestart uebernommen. Fehlt sie, gilt `vorgabeBotStufe` (Genie bei den
+   * rechnenden Kartenspielen).
    */
   readonly botLevel?: BotLevel;
   /**
@@ -314,7 +315,7 @@ export async function createTable(db: Db, input: CreateTableInput) {
         fillWithBots: input.fillWithBots === true,
         botLevel: BOT_LEVELS.includes(input.botLevel as BotLevel)
           ? input.botLevel
-          : DEFAULT_BOT_LEVEL,
+          : vorgabeBotStufe(input.gameId),
         ...(input.uebung ? { uebung: true } : {}),
       },
     })
@@ -790,6 +791,31 @@ export async function schrumpfeAufBesetzte(
 
 /** Gültige Bot-Stufen — Wache gegen Fremdwerte aus der Leitung. */
 const BOT_LEVELS: readonly BotLevel[] = ['anfaenger', 'standard', 'experte', 'genie'];
+
+/**
+ * Kartenspiele, deren Bots rechnen (game-api/src/suche) und deshalb je Stufe
+ * wirklich verschieden stark spielen. Dieselbe Menge steht im Client als
+ * `STUFEN_SPIELE` (packages/client/src/bot-stufen.ts) — dort für die Wahl in
+ * Lobby und Warteraum, hier für Tische, bei denen niemand gewählt hat.
+ */
+const RECHNENDE_BOTS: ReadonlySet<GameId> = new Set<GameId>(['doppelkopf', 'skat', 'wizard', 'cambio']);
+
+/**
+ * Stufe eines Tisches, für den der Aufruf keine nennt: bei den rechnenden
+ * Kartenspielen Genie, sonst die Vorgabe des Moduls.
+ *
+ * Seit dem 04.12.2026 baut die neue Startseite Tische direkt über die Gruppe,
+ * ohne Lobby und ohne Warteraum, und damit ohne Stufenwahl. Bis dahin fiel
+ * jeder solche Tisch auf `standard` — die schwächste rechnende Stufe —,
+ * obwohl Robin am 30.11.2026 festgelegt hatte, dass man gegen Bots zuerst den
+ * starken Gegner bekommt. Robin am 04.12.: Bots sollen spielen „als wären es
+ * halt auch gute Spieler“. Gilt ebenso für Mehrkampf, Quick-Play und
+ * Hausrunden; wer ausdrücklich wählt (Lobby, Lernpfad mit `anfaenger`),
+ * behält seine Wahl.
+ */
+export function vorgabeBotStufe(gameId: GameId): BotLevel {
+  return RECHNENDE_BOTS.has(gameId) ? 'genie' : DEFAULT_BOT_LEVEL;
+}
 
 /**
  * Bot-Stufe eines Tisches aus seinen Filtern lesen.

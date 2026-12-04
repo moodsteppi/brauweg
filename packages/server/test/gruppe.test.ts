@@ -16,7 +16,7 @@ import { buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { ABGANG_MS, GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
-import { tableWithSeats, tableRules } from '../src/tables/service.js';
+import { tableBotLevel, tableWithSeats, tableRules } from '../src/tables/service.js';
 import { Vermittlung } from '../src/suche/vermittlung.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 import * as schema from '../src/db/schema.js';
@@ -145,6 +145,9 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
 
   const { table, seats } = await tableWithSeats(a.ctx.db, sicht.tisch!.id);
   assert.equal(table.seats, 3, 'zu zweit: Skat zu dritt, einer ist Bot');
+  // Die Startseite fragt keine Stufe ab: Bots spielen dann wie gute Spieler
+  // (Robin, 04.12.2026) — bis dahin fiel der Gruppentisch auf `standard`.
+  assert.equal(tableBotLevel(table.filters), 'genie');
   assert.deepEqual(seats.filter((x) => x.accountId).map((x) => x.accountId).sort(), [a.anna.id, a.bert.id].sort());
 
   const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
