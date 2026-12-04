@@ -18,7 +18,10 @@ export {
 } from './karten.js';
 export {
   DEFAULT_REGELN,
+  POKER_MODI,
   SEAT_COUNTS,
+  TAUSCH_MAX,
+  type PokerModus,
   type EasyPokerRegeln,
   pruefeRegeln,
 } from './regeln.js';

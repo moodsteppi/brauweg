@@ -18428,3 +18428,32 @@ html.tablet {
 html.tablet.tablet-quer {
   --app-breite: 46rem;
 }
+
+/* ---- Poker: Five Card Draw (Tom, 04.12.2026) -------------------------------
+   Fuenf eigene Karten muessen nebeneinander in die Spaltenbreite passen; die
+   Hold'em-Kartengroesse ist fuer zwei gedacht. Gefaechert wird nur leicht. */
+.poker-sitz.is-ich[data-fuenf] {
+  --poker-kb: min(var(--poker-hand-karte, 60px), calc((min(100vw, var(--app-breite, 30rem)) - 70px) / 5));
+}
+.poker-sitz.is-ich[data-fuenf] .poker-hand { gap: 6px; }
+.poker-sitz.is-ich[data-fuenf] .poker-hand .poker-karte:first-child,
+.poker-sitz.is-ich[data-fuenf] .poker-hand .poker-karte:last-child { transform: none; }
+/* Im Tausch heben sich die markierten Karten deutlich an — sie gehen gleich weg. */
+.poker-hand[data-tausch] .poker-karte { cursor: pointer; }
+.poker-hand[data-tausch] .poker-karte[data-gehoben] {
+  transform: translateY(-18px) rotate(0deg);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.6)) brightness(0.92);
+}
+.poker-tauschleiste { grid-template-columns: 1fr; }
+.poker-tauschknopf {
+  min-height: 58px;
+  border: 0;
+  border-radius: 16px;
+  color: #08130e;
+  background: linear-gradient(180deg, #f2cf6b, #c99a2e);
+  box-shadow: 0 5px 0 #8a6516, 0 14px 26px -16px rgba(0, 0, 0, 0.9);
+  font: 800 18px/1 system-ui;
+  cursor: pointer;
+}
+.poker-tauschknopf:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a6516; }
+.poker-tauschknopf:disabled { filter: saturate(0.35) brightness(0.75); cursor: default; }

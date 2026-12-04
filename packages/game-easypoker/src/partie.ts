@@ -21,7 +21,7 @@ import {
   erstelleBlatt,
   vergleicheHaende,
 } from './karten.js';
-import type { EasyPokerRegeln } from './regeln.js';
+import { type EasyPokerRegeln, type PokerModus, TAUSCH_MAX, modusVon } from './regeln.js';
 
 // ---------------------------------------------------------------------------
 // Zufall
@@ -122,10 +122,19 @@ function mische<T>(liste: readonly T[], zufall: () => number): T[] {
 // Zustand
 // ---------------------------------------------------------------------------
 
-export type Strasse = 'preflop' | 'flop' | 'turn' | 'river';
+/**
+ * Abschnitte einer Hand. Five Card Draw nutzt `preflop` fuer die erste
+ * Setzrunde (dort heisst sie nur anders — Blinds und Reihenfolge sind
+ * dieselben), danach `tausch` (keine Setzrunde: jeder tauscht einmal) und
+ * `nachTausch` fuer die zweite Setzrunde.
+ */
+export type Strasse = 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch';
 
-/** Reihenfolge der Setzrunden. Eine Stelle, damit nichts auseinanderlaeuft. */
-const STRASSEN: readonly Strasse[] = ['preflop', 'flop', 'turn', 'river'];
+/** Reihenfolge der Abschnitte je Modus. Eine Stelle, damit nichts auseinanderlaeuft. */
+const STRASSEN: Readonly<Record<PokerModus, readonly Strasse[]>> = {
+  holdem: ['preflop', 'flop', 'turn', 'river'],
+  fuenf: ['preflop', 'tausch', 'nachTausch'],
+};
 
 /** Wie viele Karten am Anfang einer Strasse aufgedeckt werden. */
 const NEUE_BRETTKARTEN: Readonly<Record<Strasse, number>> = {
@@ -133,9 +142,14 @@ const NEUE_BRETTKARTEN: Readonly<Record<Strasse, number>> = {
   flop: 3,
   turn: 1,
   river: 1,
+  tausch: 0,
+  nachTausch: 0,
 };
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen';
+/** Handkarten je Modus. */
+const HANDKARTEN: Readonly<Record<PokerModus, number>> = { holdem: 2, fuenf: 5 };
+
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen';
 
 /**
  * Was ein Spieler tun kann.
@@ -158,6 +172,14 @@ export type EasyPokerAktion =
    * Spanne geprueft.
    */
   | { readonly typ: 'setzen'; readonly betrag: number; readonly min?: number; readonly max?: number }
+  /**
+   * Five Card Draw: diese Karten (Kennungen aus der eigenen Hand) abwerfen und
+   * ebenso viele neue ziehen. Leer heisst "keine tauschen". `legalActions`
+   * zaehlt alle erlaubten Auswahlen auf (hoechstens 26 bei fuenf Karten und
+   * drei Tauschkarten) — der Bildschirm stellt die Auswahl trotzdem selbst
+   * zusammen, geprueft wird sie hier.
+   */
+  | { readonly typ: 'tauschen'; readonly karten: readonly number[] }
   /**
    * Anzeigename fuer dieses Spiel. Kein Spielzug: steht nicht in
    * `legalActions`, aendert weder Zugrecht noch Jetons und ist deshalb auch
@@ -196,8 +218,10 @@ export function saeubereName(roh: string): string {
 export interface LetzteAktion {
   readonly sitz: number;
   readonly art: Aktionsart;
-  /** Was den Stapel verlassen hat. Bei `schieben` und `passen` null. */
+  /** Was den Stapel verlassen hat. Bei `schieben`, `passen` und `tauschen` null. */
   readonly betrag: number | null;
+  /** Nur bei `tauschen`: wie viele Karten. Die Zahl sieht jeder, die Karten nicht. */
+  readonly anzahl?: number;
 }
 
 /** Ausgang einer Hand. Liegt waehrend der Schaupause an der Partie. */
@@ -265,6 +289,17 @@ export interface EasyPokerPartie {
   readonly namen: Readonly<Record<number, string>>;
   readonly leftSeats: readonly number[];
   readonly fertig: boolean;
+  /**
+   * Five Card Draw: wie viele Karten jeder Sitz in dieser Hand getauscht hat.
+   * Wer hier steht, hat getauscht (auch 0). Am echten Tisch sieht man die
+   * Zahl, deshalb steht sie in jeder Sicht. Optional fuer Partien von vor
+   * dem 04.12.2026.
+   */
+  readonly getauscht?: Readonly<Record<number, number>>;
+}
+
+export function modusDer(partie: EasyPokerPartie): PokerModus {
+  return modusVon(partie.regeln);
 }
 
 // ---------------------------------------------------------------------------
@@ -386,8 +421,11 @@ function gibHand(partie: EasyPokerPartie): EasyPokerPartie {
   for (const sitz of alle) hand[sitz] = [];
   let naechste = 0;
   // Reihum geben, beginnend links vom Geber — wie am echten Tisch.
+  const anzahl = HANDKARTEN[modusVon(partie.regeln)];
   for (const sitz of reihumLinksVon(geber, lebende)) {
-    hand[sitz] = [blatt[naechste++]!, blatt[naechste++]!];
+    const karten: Karte[] = [];
+    for (let i = 0; i < anzahl; i++) karten.push(blatt[naechste++]!);
+    hand[sitz] = karten;
   }
 
   const kleinerSitz = kleinerBlindVon(geber, lebende);
@@ -424,6 +462,7 @@ function gibHand(partie: EasyPokerPartie): EasyPokerPartie {
     imSpiel: [...lebende],
     ergebnis: null,
     dran: null,
+    getauscht: {},
   };
 
   return starteStrasse(gegeben, 'preflop');
@@ -445,6 +484,66 @@ function starteStrasse(partie: EasyPokerPartie, strasse: Strasse): EasyPokerPart
   );
   if (dran === undefined) return schliesseStrasse(mitStrasse);
   return { ...mitStrasse, dran };
+}
+
+/**
+ * Five Card Draw: Tauschrunde. Jeder, der noch in der Hand ist, tauscht genau
+ * einmal — auch wer all-in ist, denn seine Hand zaehlt am Ende genauso.
+ * Reihenfolge wie nach dem Flop: links vom Knopf zuerst.
+ */
+function naechsterTauscher(partie: EasyPokerPartie, ab: number): number | undefined {
+  const getauscht = partie.getauscht ?? {};
+  return reihumLinksVon(ab, sitzeVon(partie)).find(
+    (sitz) => partie.imSpiel.includes(sitz) && getauscht[sitz] === undefined,
+  );
+}
+
+function starteTausch(partie: EasyPokerPartie): EasyPokerPartie {
+  const mitTausch: EasyPokerPartie = { ...partie, strasse: 'tausch', getauscht: {} };
+  const dran = naechsterTauscher(mitTausch, partie.geber);
+  if (dran === undefined) return schliesseTausch(mitTausch);
+  return { ...mitTausch, dran };
+}
+
+/** Nach dem Tausch: zweite Setzrunde, oder gleich aufdecken, wenn keiner mehr setzen kann. */
+function schliesseTausch(partie: EasyPokerPartie): EasyPokerPartie {
+  const koennenNoch = partie.imSpiel.filter((sitz) => (partie.jetons[sitz] ?? 0) > 0);
+  if (koennenNoch.length <= 1) return zahleAus({ ...partie, dran: null }, false);
+  return starteStrasse({ ...partie, dran: null }, 'nachTausch');
+}
+
+/** Alle Auswahlen von hoechstens `TAUSCH_MAX` Karten aus der Hand, kleinste zuerst. */
+function tauschAuswahlen(hand: readonly Karte[]): number[][] {
+  const ids = hand.map((k) => k.id);
+  const alle: number[][] = [[]];
+  for (const id of ids) {
+    for (const bisher of [...alle]) {
+      if (bisher.length < TAUSCH_MAX) alle.push([...bisher, id]);
+    }
+  }
+  return alle.sort((a, b) => a.length - b.length);
+}
+
+function tausche(partie: EasyPokerPartie, sitz: number, karten: readonly number[]): EasyPokerPartie {
+  const weg = new Set(karten);
+  let rest = partie.reststapel;
+  // An derselben Stelle ersetzen, damit die Hand am Bildschirm nicht springt.
+  const hand = (partie.hand[sitz] ?? []).map((karte) => {
+    if (!weg.has(karte.id)) return karte;
+    const neu = rest[0]!;
+    rest = rest.slice(1);
+    return neu;
+  });
+  const weiter: EasyPokerPartie = {
+    ...partie,
+    hand: { ...partie.hand, [sitz]: hand },
+    reststapel: rest,
+    getauscht: { ...(partie.getauscht ?? {}), [sitz]: karten.length },
+    letzteAktion: { sitz, art: 'tauschen', betrag: null, anzahl: karten.length },
+  };
+  const dran = naechsterTauscher(weiter, sitz);
+  if (dran !== undefined) return { ...weiter, dran };
+  return schliesseTausch(weiter);
 }
 
 // ---------------------------------------------------------------------------
@@ -534,6 +633,9 @@ export function setzSpanne(
 
 export function erlaubteZuege(partie: EasyPokerPartie, sitz: number): EasyPokerAktion[] {
   if (amZug(partie) !== sitz) return [];
+  if (partie.strasse === 'tausch') {
+    return tauschAuswahlen(partie.hand[sitz] ?? []).map((karten) => ({ typ: 'tauschen', karten }));
+  }
 
   const zuege: EasyPokerAktion[] = [];
   const fehlt = zuZahlen(partie, sitz);
@@ -559,6 +661,15 @@ export function erlaubteZuege(partie: EasyPokerPartie, sitz: number): EasyPokerA
 }
 
 function istErlaubt(partie: EasyPokerPartie, sitz: number, aktion: EasyPokerAktion): boolean {
+  if (aktion.typ === 'tauschen' || partie.strasse === 'tausch') {
+    if (aktion.typ !== 'tauschen' || partie.strasse !== 'tausch' || amZug(partie) !== sitz) return false;
+    if (!Array.isArray(aktion.karten) || aktion.karten.length > TAUSCH_MAX) return false;
+    const eigene = new Set((partie.hand[sitz] ?? []).map((k) => k.id));
+    return (
+      new Set(aktion.karten).size === aktion.karten.length &&
+      aktion.karten.every((id) => eigene.has(id))
+    );
+  }
   // Setzen prueft gegen die Spanne, nicht gegen den einen Vorschlag: Der
   // Spieler darf den Betrag selbst waehlen. Ganzzahlig muss er sein — ein
   // halber Jeton existiert nicht.
@@ -594,6 +705,8 @@ export function fuehreAus(
   if (partie.ergebnis !== null) throw new Error('Schaupause laeuft');
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
   if (!istErlaubt(partie, sitz, aktion)) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+
+  if (aktion.typ === 'tauschen') return tausche(partie, sitz, aktion.karten);
 
   if (aktion.typ === 'passen') {
     const imSpiel = partie.imSpiel.filter((s) => s !== sitz);
@@ -660,7 +773,12 @@ function schliesseStrasse(partie: EasyPokerPartie): EasyPokerPartie {
   const gesammelt = sammleEinsaetze(partie);
 
   const koennenNoch = gesammelt.imSpiel.filter((sitz) => (gesammelt.jetons[sitz] ?? 0) > 0);
-  const naechste = STRASSEN[STRASSEN.indexOf(gesammelt.strasse) + 1];
+  const reihe = STRASSEN[modusDer(gesammelt)];
+  const naechste = reihe[reihe.indexOf(gesammelt.strasse) + 1];
+
+  // Getauscht wird auch, wenn niemand mehr setzen kann: Die Hand eines
+  // All-in-Spielers zaehlt am Ende, und tauschen gehoert zu ihr.
+  if (naechste === 'tausch' && gesammelt.imSpiel.length >= 2) return starteTausch(gesammelt);
 
   if (koennenNoch.length <= 1 || naechste === undefined) {
     return zahleAus(deckeRestlichesBrettAuf(gesammelt), false);
@@ -700,8 +818,9 @@ function deckeAuf(partie: EasyPokerPartie, anzahl: number): EasyPokerPartie {
   };
 }
 
-/** Fuellt das Brett auf fuenf Karten auf — fuer den All-in-Fall. */
+/** Fuellt das Brett auf fuenf Karten auf — fuer den All-in-Fall. Five Card Draw hat kein Brett. */
 function deckeRestlichesBrettAuf(partie: EasyPokerPartie): EasyPokerPartie {
+  if (modusDer(partie) === 'fuenf') return partie;
   return deckeAuf(partie, 5 - partie.brett.length);
 }
 
@@ -913,6 +1032,7 @@ export function erstellePartie(
     namen: Object.fromEntries(geordnet.map((s) => [s, ''])),
     leftSeats: [],
     fertig: false,
+    getauscht: {},
   };
 
   return gibHand(grundstellung);

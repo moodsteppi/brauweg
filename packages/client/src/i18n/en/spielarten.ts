@@ -64,6 +64,12 @@ export default {
   'spielart.easypoker.abend.text': '500 BroJetons buy-in. Small and big blind: 5/10.',
   'spielart.easypoker.hoch.name': 'High',
   'spielart.easypoker.hoch.text': '2,000 BroJetons buy-in. Small and big blind: 20/40.',
+  'spielart.easypoker.fuenf-locker.name': '5 cards · Casual',
+  'spielart.easypoker.fuenf-locker.text': 'Five Card Draw. 200 BroJetons buy-in, blinds 2/4.',
+  'spielart.easypoker.fuenf-abend.name': '5 cards · Evening',
+  'spielart.easypoker.fuenf-abend.text': 'Five Card Draw. 500 BroJetons buy-in, blinds 5/10.',
+  'spielart.easypoker.fuenf-hoch.name': '5 cards · High',
+  'spielart.easypoker.fuenf-hoch.text': 'Five Card Draw. 2,000 BroJetons buy-in, blinds 20/40.',
 
   'spielart.filler.nebel.name': 'Fog',
   'spielart.filler.nebel.text': 'You only see your territory and its edge.',

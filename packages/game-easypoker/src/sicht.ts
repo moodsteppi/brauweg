@@ -25,8 +25,10 @@ import type {
   LetzteAktion,
   Strasse,
 } from './partie.js';
+import { type PokerModus, TAUSCH_MAX } from './regeln.js';
 import {
   gegnerVon,
+  modusDer,
   pauseDauerMs,
   setzKosten,
   sieger,
@@ -36,6 +38,12 @@ import {
 } from './partie.js';
 
 export interface EasyPokerSicht {
+  /** Hold'em oder Five Card Draw — bestimmt, ob ein Brett liegt und ob getauscht wird. */
+  readonly modus: PokerModus;
+  /** Five Card Draw: wie viele Karten jeder Sitz in dieser Hand getauscht hat (fehlt = noch nicht). */
+  readonly getauscht: Readonly<Record<number, number>>;
+  /** Hoechstens so viele Karten darf man tauschen. Steht hier, damit der Bildschirm die Regel nicht abschreibt. */
+  readonly tauschMax: number;
   readonly handNr: number;
   readonly handMax: number;
   readonly strasse: Strasse;
@@ -128,7 +136,8 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
   const { fremdeKarten, fremdeVerdeckt } = fremdsicht(partie, sitz);
 
   /*
-   * Die eigene Staerke erst ab dem Flop.
+   * Die eigene Staerke erst ab dem Flop (Five Card Draw: sofort, fuenf
+   * eigene Karten sind schon eine Hand).
    *
    * Vorher besteht die "beste Fuenferkombination" aus zwei Karten und ist
    * damit keine — `besteHand` verlangt aus gutem Grund mindestens fuenf.
@@ -137,6 +146,9 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
   const meineStaerke = alleEigenen.length >= 5 ? besteHand(alleEigenen) : null;
 
   return {
+    modus: modusDer(partie),
+    getauscht: partie.getauscht ?? {},
+    tauschMax: TAUSCH_MAX,
     handNr: partie.handNr,
     handMax: partie.handMax,
     strasse: partie.strasse,
