@@ -255,7 +255,7 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      muss `dreckbro` statt `drecksau` stehen. */
   brobluff: { web: 'spielbar', app: 'spielbar' },
   dreckbro: { web: 'spielbar', app: 'spielbar' },
-  wuerfelglanz: { web: 'aus', app: 'spielbar' },
+  wuerfelglanz: { web: 'spielbar', app: 'spielbar' },
   /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
      auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am
      07.12., docs/release/2026-12-07-update.md). In der Produktion schaltet es
@@ -265,6 +265,12 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },
 };
+
+// Der Würfelglanz-Webtest ist nur auf der Staging-Installation freigegeben.
+export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
+  if (!byId.get(id)?.meta.nurIos || plattform === 'app') return true;
+  return id === 'wuerfelglanz' && plattform === 'web' && process.env.RAILWAY_ENVIRONMENT_NAME === 'staging';
+}
 
 /**
  * Was ein Spiel auf dieser Plattform ist (siehe `Freigabe`).
@@ -284,7 +290,7 @@ export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = A
   const tuer = kalenderHier ? tuerZustand(umfang.kalender, id) : null;
   if (kalenderHier && tuer !== 'offen') return 'aus';
   if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
-  if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
+  if (!plattformErlaubt(id, plattform)) return 'aus';
   if (plattform === 'android') plattform = 'app';
   const eintrag = FREIGABE[id];
   if (tuer === 'offen' && byId.has(id) && eintrag?.[plattform] === 'bald') return 'spielbar';

@@ -65,3 +65,15 @@
 .wg-menue .wg-regeln summary { min-height:44px; display:flex; align-items:center; }
 .wg-code-klappe .wg-code { margin:10px 0 0; }
 .wg-unsichtbar { position:absolute!important; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+.wg.wg-menue { background: linear-gradient(#142d23e8, #10241ef7), url('/hub/szene-wirtshaus.webp') center / cover; }
+.wg-menue .wg-freunde { background: linear-gradient(135deg, #294a3b, #193329); border-color: #96805c; }
+.wg-menue .wg-held-kompakt > div { background: linear-gradient(transparent, #193329 65%); }
+.wg-menue .wg-gold, .wg-menue .wg-zweit {
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 9px / 0 stretch;
+  background: transparent;
+  color: #fff1d2;
+  box-shadow: none;
+}
+.wg-menue .wg-gold { border-image-source: url('/hub/menue-knopf-gold.webp'); color: #33200c; }
+.wg-menue button:disabled { opacity: .55; }

@@ -96,3 +96,25 @@ test('zwei echte iOS-WebSockets teilen Würfe und Zugwechsel, Android bekommt ke
     assert.equal((await android.warte(n => n.type === 'error')).code, 'gameNotPlayable');
   } finally { clients.forEach(ws => ws.terminate()); s.runtime.shutdown(); await gateway.close(); await s.close(); }
 });
+
+test('auf Railway-Staging kann auch der Browser am Würfeltisch spielen', async t => {
+  const { freigabeAuf } = await import('../src/games/registry.js');
+  const vorher = process.env.RAILWAY_ENVIRONMENT_NAME;
+  t.after(() => {
+    if (vorher === undefined) delete process.env.RAILWAY_ENVIRONMENT_NAME;
+    else process.env.RAILWAY_ENVIRONMENT_NAME = vorher;
+  });
+  process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+  assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'spielbar');
+  assert.equal(freigabeAuf('wuerfelglanz', 'android'), 'aus');
+  const s = await setup();
+  t.after(() => s.close());
+  const headers = s.header(s.tokenA, 'https://staging.brauweg-spielen.de');
+  const liste = await s.app.inject({ url: '/api/games', headers });
+  assert.ok(liste.json().some((g: { id: string }) => g.id === 'wuerfelglanz'));
+  const tisch = await s.app.inject({ method: 'POST', url: '/api/tables', headers,
+    payload: { gameId: 'wuerfelglanz', seats: 1, rounds: 1 } });
+  assert.equal(tisch.statusCode, 201, tisch.body);
+  process.env.RAILWAY_ENVIRONMENT_NAME = 'production';
+  assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'aus');
+});

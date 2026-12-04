@@ -188,7 +188,7 @@ export default function IceClash() {
     ? `${apiBase || location.origin}/ice-clash?raum=${stand.code}`
     : "";
   return (
-    <main className={"ice-app " + (spiel ? "ice-im-spiel" : "")}>
+    <main className={"ice-app " + (spiel ? "ice-im-spiel" : "ice-stube")}>
       <header className="ice-kopf">
         <button
           onClick={() => (aktiv ? verlassen() : location.assign("/"))}
