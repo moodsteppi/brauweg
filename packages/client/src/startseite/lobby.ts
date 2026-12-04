@@ -223,6 +223,7 @@ export const MODI: readonly Modus[] = [
   { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
   // Seit 01.12.2026 auch in der App (Emile) — im Modus-Menü, sobald ihr Kalender-Türchen offen ist.
   { spiel: 'cambio', name: 'Cambio', kategorie: 'karten', min: 2, max: 6 },
+  { spiel: 'wuerfelglanz', name: 'Würfelglanz', bild: '/hub/banner-wuerfelglanz.webp', kategorie: 'denken', min: 1, max: 6 },
   { spiel: 'dreckbro', name: 'DreckBro', kategorie: 'karten', min: 2, max: 5 },
   {
     spiel: 'kegeln',
