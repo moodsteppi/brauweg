@@ -186,8 +186,9 @@ export function StartGruppe({
   const [kalender, setKalender] = useKalender();
   const [kalenderOffen, setKalenderOffen] = useState(false);
   // Freie Plätze: Bots oder Online — gewählt im Modus-Menü (Tom, 30.11.2026: „Spielen ist nur
-  // noch Bereit oder Starten, eingestellt wird alles im Modus wählen“). Ohne eigene Wahl:
-  // allein mit Bots, in der Gruppe erst online (Robin).
+  // noch Bereit oder Starten, eingestellt wird alles im Modus wählen“). Ohne eigene Wahl
+  // immer online, auch allein (Robin, 04.12.2026: „standardmäßig online spielen“). Findet
+  // sich niemand, füllen nach der Wartezeit Bots mit Namen auf (server/src/botnamen.ts).
   const [auffuellenWahl, setAuffuellenWahl] = useState<'bots' | 'online' | null>(() => liesAuffuellen());
   // Beim ersten Öffnen am Tag: die Tür von heute, solange sie zu ist — einmal je App-Start.
   // Entschieden wird EINMAL, wenn der Kalender da ist: Die Startseite rendert im
@@ -445,7 +446,7 @@ export function StartGruppe({
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   const passt = passtZu(gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
-  const auffuellen: 'bots' | 'online' = g?.modus.auffuellen ?? auffuellenWahl ?? (allein ? 'bots' : 'online');
+  const auffuellen: 'bots' | 'online' = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
 
   /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
   const starteGruppe = async (spiel: string, art: string | null, auffuellen: 'bots' | 'online' = 'online', countdown = true): Promise<void> => {
@@ -951,7 +952,8 @@ function SuchBalken({
         <strong>Suche Mitspieler …</strong>
         <small>
           {fremde > 0 ? `${fremde} Mitspieler gefunden` : 'Noch niemand dazu'}
-          {sekunden > 0 ? ` · noch ${sekunden} s, dann füllen Bots auf` : ' · der Tisch wird gebaut'}
+          {/* Kein „dann füllen Bots auf“ mehr (Robin, 04.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken. */}
+          {sekunden > 0 ? ` · noch ${sekunden} s` : ' · der Tisch wird gebaut'}
         </small>
       </span>
       {fuehrt && (
@@ -1228,7 +1230,7 @@ function ModusBlatt({
       : undefined;
     setWahl({ spiel: 'golf', art: id, reise, config });
   }
-  const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t('regel.' + key) !== 'regel.' + key);
+  const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t(`regel.${key}`) !== `regel.${key}`);
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
   const boot = schwimmStart(wahl.config);
   const anBord = (aenderung: Record<string, unknown>) => {
@@ -1332,7 +1334,7 @@ function ModusBlatt({
               <summary>Spielregeln anpassen</summary>
               <div>
                 {wahl.spiel === 'doppelkopf' && <label><input type="checkbox" checked={config.deck === 'without9'} onChange={e => setWahl({...wahl, art, config:{...config, deck:e.target.checked ? 'without9' : 'with9'}})} /> Ohne Neunen</label>}
-                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, config:{...config, [key]:e.target.checked}})} /> {t('regel.' + key)}</label>)}
+                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, config:{...config, [key]:e.target.checked}})} /> {t(`regel.${key}`)}</label>)}
               </div>
             </details>
           )}
@@ -1379,7 +1381,9 @@ function modusZeile(modus: Modus, art: string | undefined, auffuellen: 'bots' | 
   return teile.join(' · ');
 }
 
-const AUFFUELLEN_SCHLUESSEL = 'brauweg.start.auffuellen';
+// Neuer Schlüssel seit dem 04.12.2026: Mit dem Wechsel auf „online“ als Vorgabe startet jeder
+// einmal online, auch wer früher „Bots“ gewählt hatte; die eigene Wahl gilt danach wieder.
+const AUFFUELLEN_SCHLUESSEL = 'brauweg.start.auffuellen.v2';
 function liesAuffuellen(): 'bots' | 'online' | null {
   try {
     const wert = window.localStorage.getItem(AUFFUELLEN_SCHLUESSEL);

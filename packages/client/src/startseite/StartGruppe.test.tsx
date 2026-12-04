@@ -79,7 +79,7 @@ it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {
 });
 
 it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-Knopf', async () => {
-  const keys = ['brauweg.heimspiel.' + probeKonto().id, 'brauweg.start.auffuellen'];
+  const keys = ['brauweg.heimspiel.' + probeKonto().id, 'brauweg.start.auffuellen.v2'];
   const vorher = keys.map(key => localStorage.getItem(key));
   try {
     zeige();
