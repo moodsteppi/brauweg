@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 /**
  * Pinguin-Kegeln: Einstieg und Online-Tisch (docs/KEGELN.md).
  *
@@ -50,7 +51,7 @@ export function Kegeln({ startTisch = null, onBack, kontoId, name }: { startTisc
       return true;
     } catch { return false; } finally { nochmalLaeuft.current = false; }
   };
-  if (tischId) return <NetzPartie key={tischId} tableId={tischId} kontoId={kontoId} onBack={() => geheZu(null)} onNochmal={nochmal} />;
+  if (tischId) return <NetzPartie key={tischId} tableId={tischId} kontoId={kontoId} onBack={() => { wechsel.current++; onBack(); }} onNochmal={nochmal} />;
   if (lokal) return <Suspense fallback={<Laden />}><KegelnLokal name={name ?? 'Du'} onBack={() => setLokal(false)} /></Suspense>;
   return <Menue onBack={onBack} onTisch={geheZu} onLokal={() => setLokal(true)} />;
 }
@@ -287,11 +288,13 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
   };
 
   if (!sicht) {
+    if (netz.table?.status !== 'waiting') {
+      return <><TischVerbindet fehler={fehler ?? netz.error} erneut={netz.reconnect} zurueck={verlassen} />{rueckfrage}</>;
+    }
     return (
       <main className="kg kg-menue">
         <header className="kg-menue-kopf"><button className="kg-zurueck" onClick={verlassen} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><div><small>DEIN KEGELTISCH</small><h1>Pinguin-Kegeln</h1></div></header>
-        {netz.table?.status === 'waiting' ? (
-          <section className="kg-karte">
+        <section className="kg-karte">
             <h2>Die Runde sammelt sich</h2>
             {code && <p>Tischcode: <b style={{ fontSize: 24, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b></p>}
             {netz.table.seats.map((s) => (
@@ -301,7 +304,6 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
             ))}
             {netz.table.seats[0]?.accountId === kontoId && <button className="kg-gold" disabled={!netz.connected} onClick={() => netz.startNow()}>Mit den Anwesenden starten</button>}
           </section>
-        ) : <p role="status">{netz.error ?? 'Der Kegeltisch wird verbunden …'}</p>}
         {(fehler || netz.error) && <p className="kg-fehler" role="alert">{fehler ?? netz.error}</p>}
         <button className="kg-zweit" onClick={netz.reconnect}>Neu verbinden</button>
         {rueckfrage}

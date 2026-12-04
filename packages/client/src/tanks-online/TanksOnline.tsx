@@ -78,6 +78,10 @@ export default function TanksOnline() {
     setOhneBots(wert);
     netz.senden({ art: 'bots', ohneBots: wert });
   };
+  const verlassen = () => {
+    netz.verlassen();
+    if (new URLSearchParams(location.search).get('heim') === '1') location.replace('/');
+  };
   const botWahl = (
     <label className="to-botwahl">
       <input
@@ -97,7 +101,7 @@ export default function TanksOnline() {
       <main className="to-partie">
         <OnlineLeinwand partie={partie} ich={stand.ich} />
         <header className="to-hud">
-          <button onClick={netz.verlassen}>{wort('Verlassen', 'Leave')}</button>
+          <button onClick={verlassen}>{wort('Verlassen', 'Leave')}</button>
           <b>
             BroTanks <span>Online</span>
           </b>
@@ -162,7 +166,7 @@ export default function TanksOnline() {
                 'Your next arena awaits.',
               )}
             </p>
-            <button onClick={netz.verlassen}>
+            <button onClick={verlassen}>
               {wort('Zur Lobby-Auswahl', 'Back to lobbies')}
             </button>
           </section>
@@ -378,7 +382,7 @@ export default function TanksOnline() {
                 )}
               </>
             )}
-            <button onClick={netz.verlassen}>
+            <button onClick={verlassen}>
               {wort('Abbrechen', 'Cancel')}
             </button>
           </section>

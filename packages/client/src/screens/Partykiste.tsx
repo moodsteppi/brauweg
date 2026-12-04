@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { api, type Me } from '../api';
@@ -522,6 +523,9 @@ export function Partykiste({
   /* ------------------------------------------------------------------ */
 
   if (!sicht) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={verlasseUndZurueck} />;
+    }
     const lobbyRunden = tisch.table?.rounds ?? runden;
     return (
       <RegelsatzKontext.Provider value={{ regeln: tischRegeln, runden: lobbyRunden }}>

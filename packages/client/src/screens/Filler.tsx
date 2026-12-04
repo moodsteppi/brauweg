@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { nachbarAn, SEITEN, type Seite } from '../minispiele/filler/nachbarn';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -537,7 +538,8 @@ export function Filler({
     setSucht(false);
     setTischId(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   /**
    * Zurueck zur Spielauswahl — und dem Server sagen, dass man weg ist.
@@ -866,6 +868,9 @@ export function Filler({
   }
 
   if (!sicht) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={brichAb} />;
+    }
     const besetzt = (tisch.table?.seats ?? []).filter((platz) => platz.accountId).length;
     // Ohne Spielart im Kopf: Der Tisch aus der Schlange traegt den Regelsatz
     // des Moduls, nicht den Schalter aus dem Menue — die Zeile haette dort

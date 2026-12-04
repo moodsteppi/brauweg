@@ -125,6 +125,7 @@ export default function IceClash() {
     clearTimeout(timer.current);
     zugang.current = null;
     sessionStorage.removeItem("ice-zugang");
+    if (new URLSearchParams(location.search).get("heim") === "1") { location.replace("/"); return; }
     setStand(null);
     setAktiv(false);
   }

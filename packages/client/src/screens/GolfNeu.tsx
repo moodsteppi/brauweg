@@ -340,7 +340,8 @@ export function GolfNeu({
     setAbschluss(null);
     setWeg(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   const verlasseUndZurueck = useCallback((): void => {
     const id = tischId;

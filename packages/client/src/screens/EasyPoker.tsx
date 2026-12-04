@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError, type Spielart } from '../api';
@@ -732,15 +733,17 @@ export function EasyPoker({
     setTischId(null);
     setFreundeTisch(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   const nochEineRunde = useCallback((): void => {
+    if (startTisch) { onBack(); return; }
     setGesendetBei(null);
     setGehobeneKarte(null);
     setTischId(null);
     setFreundeTisch(null);
     setSucht(false);
-  }, []);
+  }, [startTisch, onBack]);
 
   // -------------------------------------------------------------------------
   // Name
@@ -1001,6 +1004,9 @@ export function EasyPoker({
   // -------------------------------------------------------------------------
 
   if (!sicht) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={brichAb} />;
+    }
     const plaetze = tisch.table?.seats ?? [];
     const besetzt = plaetze.filter((platz) => platz.accountId).length;
     const mitspieler = plaetze.filter((platz) => platz.accountId || platz.isBot).length;

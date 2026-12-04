@@ -321,7 +321,7 @@ describe('GolfNeu: Wartesaal', () => {
     expect(document.querySelector('[data-gast-hinweis]')).toHaveTextContent(/zählt nicht für die Rangliste/);
   });
 
-  it('„Gruppe verlassen" verlässt den Tisch und führt zurück in den Einstieg von Golf', async () => {
+  it('„Gruppe verlassen" führt vom zugeteilten Tisch zurück nach Hause', async () => {
     const onBack = vi.fn();
     tischStand = stand([ICH, TOM, FREI]);
     render(<GolfNeu startTisch="tisch-1" onBack={onBack} />);
@@ -329,8 +329,7 @@ describe('GolfNeu: Wartesaal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gruppe verlassen' }));
     await durchatmen();
     expect(leaveTable).toHaveBeenCalledWith('tisch-1');
-    expect(onBack).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Golf' })).toBeInTheDocument();
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it('ein Tisch, der von selbst startet, zeigt das Ladebild statt eines Wartesaals', async () => {

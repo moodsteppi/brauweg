@@ -248,7 +248,7 @@ export function TafelrundeNeu({
             tisch.startNow();
           }
         }}
-        onAbbrechen={lobby.brichAb}
+        onAbbrechen={startTisch ? verlasseUndZurueck : lobby.brichAb}
       />
     );
   }
@@ -256,11 +256,11 @@ export function TafelrundeNeu({
   if (!sicht) {
     // Der Tisch der Schnellsuche oder der Bot-Tisch baut sich auf: nichts zu
     // bedienen, nur warten — mit dem Ladebild statt einer leeren Seite.
-    return <Ladebild onAbbrechen={lobby.brichAb} />;
+    return <Ladebild onAbbrechen={startTisch ? verlasseUndZurueck : lobby.brichAb} />;
   }
 
   if (!erstesBild) {
-    return <Ladebild erledigt={geladen.erledigt} gesamt={geladen.gesamt} onAbbrechen={lobby.brichAb} />;
+    return <Ladebild erledigt={geladen.erledigt} gesamt={geladen.gesamt} onAbbrechen={startTisch ? verlasseUndZurueck : lobby.brichAb} />;
   }
 
   return (

@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api, type Suchstand } from '../api';
@@ -840,7 +841,8 @@ export function Mememory({
     setSucht(false);
     setTischId(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   /**
    * Zurueck zur Spielauswahl — und dem Server sagen, dass man weg ist.
@@ -1417,6 +1419,9 @@ export function Mememory({
   // -------------------------------------------------------------------------
 
   if (!sicht) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={brichAb} />;
+    }
     const besetzt = (tisch.table?.seats ?? []).filter((platz) => platz.accountId).length;
     /** Plaetze, auf denen weder ein Mensch noch ein Bot sitzt. */
     const freiePlaetze = (tisch.table?.seats ?? []).filter(
@@ -1905,6 +1910,7 @@ export function Mememory({
               type="button"
               onClick={() => {
                 siegGespielt.current = false;
+                if (startTisch) { onBack(); return; }
                 vorigeOffen.current = [];
                 vorigePause.current = null;
                 setGetippt(null);

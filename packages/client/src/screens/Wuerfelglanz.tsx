@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Aktion, Kategorie, Sicht } from '@brauweg/game-wuerfelglanz';
 import { api, ApiError, type GameDefaults } from '../api';
@@ -53,9 +54,9 @@ function Kopf({ onBack, unter = 'FÜNF WÜRFEL. DEIN MOMENT.', ecke = false }: {
   return <header className="wg-kopf"><button className="wg-zurueck" onClick={onBack} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><div><small>{unter}</small><h1>Würfelglanz</h1></div>{ecke ? <span className="wg-ecke"><EinstiegEcke spiel="wuerfelglanz" /></span> : <span className="wg-stern" aria-hidden="true">✦</span>}</header>;
 }
 export function Wuerfelglanz({ startTisch = null, onBack, kontoId }: { startTisch?: string | null; onBack: () => void; kontoId?: string }) {
-  const [tischId, setTischId] = useState(startTisch);
-  useEffect(() => { if (startTisch) setTischId(startTisch); }, [startTisch]);
-  if (tischId) return <NetzPartie tableId={tischId} kontoId={kontoId} onBack={() => { setTischId(null); }} />;
+  const [eigenerTisch, setTischId] = useState<string | null>(null);
+  const tischId = startTisch ?? eigenerTisch;
+  if (tischId) return <NetzPartie tableId={tischId} kontoId={kontoId} onBack={onBack} />;
   return <WuerfelglanzMenue onBack={onBack} onTisch={setTischId} />;
 }
 export function WuerfelglanzMenue({ onBack, onTisch }: { onBack: () => void; onTisch: (id: string) => void }) {
@@ -121,13 +122,18 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     fragen({ titel: 'Die Runde verlassen?', text: 'Dein Platz wird als verlassen gewertet. Du kannst die laufende Runde auch geöffnet lassen und später zurückkehren.', ja: 'Runde verlassen' }, gehe);
   };
   const senden = (a: Aktion) => { if (busy || !netz.connected) return; setBusy(true); netz.send(a); };
-  if (!netz.view) return <main className="spe wg"><Kopf onBack={verlassen} unter="DEIN WÜRFELTISCH" /><div className="wg-rolle">
+  if (!netz.view) {
+    if (netz.table?.status !== 'waiting') {
+      return <><TischVerbindet fehler={aktionFehler ?? netz.error} erneut={netz.reconnect} zurueck={verlassen} />{rueckfrage}</>;
+    }
+    return <main className="spe wg"><Kopf onBack={verlassen} unter="DEIN WÜRFELTISCH" /><div className="wg-rolle">
     <img className="wg-wartebild" src="/hub/banner-wuerfelglanz.webp" alt="Pinguine am Würfeltisch" />
-    {netz.table?.status === 'waiting' ? <section className="wg-warten"><h2>Die Runde sammelt sich</h2><p>Der Tisch startet, wenn alle Plätze belegt sind.</p>{code && <button className="wg-einladung" onClick={() => void teilen()}><small>TISCHCODE {kopiert ? 'KOPIERT ✓' : 'TEILEN ODER KOPIEREN'}</small><strong>{code}</strong></button>}
+    <section className="wg-warten"><h2>Die Runde sammelt sich</h2><p>Der Tisch startet, wenn alle Plätze belegt sind.</p>{code && <button className="wg-einladung" onClick={() => void teilen()}><small>TISCHCODE {kopiert ? 'KOPIERT ✓' : 'TEILEN ODER KOPIEREN'}</small><strong>{code}</strong></button>}
       {netz.table.seats.map(s => <div key={s.seat} className="wg-warteplatz"><span className={s.accountId || s.isBot ? 'ist-da' : ''} /> <strong>{s.displayName ?? (s.isBot ? 'Würfel-Bot' : 'Freier Platz')}</strong>{netz.table?.seats[0]?.accountId === kontoId && !s.accountId && <button onClick={() => s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat)}>{s.isBot ? 'Entfernen' : 'Mit Bot füllen'}</button>}</div>)}
       {netz.table.seats[0]?.accountId === kontoId && <button className="wg-gold" disabled={!netz.connected} onClick={() => netz.startNow()}>Mit den Anwesenden starten</button>}
-    </section> : <p role="status">{netz.error ?? 'Dein Würfeltisch wird verbunden…'}</p>}{(netz.error || aktionFehler) && <p role="alert" className="wg-fehler">{aktionFehler ?? netz.error}</p>}<button className="wg-link" onClick={netz.reconnect}>Neu verbinden</button>
+    </section>{(netz.error || aktionFehler) && <p role="alert" className="wg-fehler">{aktionFehler ?? netz.error}</p>}<button className="wg-link" onClick={netz.reconnect}>Neu verbinden</button>
   </div>{rueckfrage}</main>;
+  }
   return <><WuerfelglanzPartie sicht={netz.view.view} namen={netz.table?.seats.map(s => s.displayName ?? (s.isBot ? 'Würfel-Bot' : `Spieler ${s.seat + 1}`)) ?? []} aktionen={netz.view.legalActions as unknown as Aktion[]} verbunden={netz.connected} busy={busy} fehler={aktionFehler ?? netz.error} onAktion={senden} onBack={verlassen} onNeuVerbinden={netz.reconnect} />{rueckfrage}</>;
 }
 export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true, busy = false, fehler = null, onAktion, onBack, onNeuVerbinden }: {
@@ -166,7 +172,7 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
     setTablettOben(rand !== undefined && rand <= e.currentTarget.getBoundingClientRect().top);
   }}>
     {!verbunden && <p role="status" className="wg-fehler">Verbindung wird wiederhergestellt. Dein Bogen bleibt gespeichert. <button onClick={onNeuVerbinden}>Neu verbinden</button></p>}{fehler && <p role="alert" className="wg-fehler">{fehler}</p>}
-    {s.fertig && <section className="wg-ergebnis"><span>✦</span><small>PARTIE BEENDET</small><h2>{s.ich === null ? 'Die Würfel sind gefallen' : s.sitze === 1 ? 'Dein Bogen glänzt' : s.verlassen.includes(s.ich) ? 'Runde verlassen' : platz === 1 ? 'Ganz vorne mit dabei!' : `Platz ${platz} für dich`}</h2><strong>{eigenerStand.gesamt}<small>Punkte{eigenerStand.bonus ? ' · inklusive 35 Bonuspunkten' : ''}</small></strong><button className="wg-gold" onClick={onBack}>Zurück zu Würfelglanz</button></section>}
+    {s.fertig && <section className="wg-ergebnis"><span>✦</span><small>PARTIE BEENDET</small><h2>{s.ich === null ? 'Die Würfel sind gefallen' : s.sitze === 1 ? 'Dein Bogen glänzt' : s.verlassen.includes(s.ich) ? 'Runde verlassen' : platz === 1 ? 'Ganz vorne mit dabei!' : `Platz ${platz} für dich`}</h2><strong>{eigenerStand.gesamt}<small>Punkte{eigenerStand.bonus ? ' · inklusive 35 Bonuspunkten' : ''}</small></strong><button className="wg-gold" onClick={onBack}>Zurück</button></section>}
     {!s.fertig && <><div className="wg-zugstatus" role="status"><span className={dran ? 'wg-leuchtet' : ''} />{dran ? 'Du bist am Zug' : `${name(s.amZug)} würfelt`}<b>Wurf {s.wurf}/3</b></div>
       <section ref={tablett} className="wg-wuerfeltablett" aria-label="Deine fünf Würfel">{s.wurf === 0 ? <Wuerfelbecher /> : <div className="wg-wuerfelreihe">{s.wuerfel.map((wert, index) => <Wuerfel key={index} wert={wert} index={index} gehalten={s.gehalten[index]} rollt={rollt} disabled={!dran || gesperrt || !aktionen.some(a => a.art === 'halten' && a.index === index)} onHalten={() => { spiele('tipp'); onAktion({ art: 'halten', index }); }} />)}</div>}
         <p>{!dran ? `${name(s.amZug)} ist am Zug. Du kannst die Bögen ansehen.` : s.wurf === 0 ? 'Dein erster Wurf wartet auf dich.' : s.wuerfel.every(w => w === s.wuerfel[0]) ? '✦ Fünferglanz! Fünf gleiche Würfel.' : s.wurf < 3 ? 'Tippe auf die Würfel, die du behalten möchtest.' : 'Drei Würfe geschafft. Wähle dein Wertungsfeld.'}</p>
