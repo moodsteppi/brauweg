@@ -57,13 +57,14 @@ it('Spielen startet direkt — Kurs und freie Plätze stehen im Modus-Menü (Tom
   expect(screen.queryByRole('region', { name: 'Karte der Kurse' })).toBeNull();
   // Eingestellt wird im Modus-Menü: Kurs und, wo Plätze frei sind, Bots oder Online.
   fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
-  expect(screen.getByRole('combobox', { name: 'Kurs' })).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: 'Kurs' })).toBeNull();
   expect(screen.getByRole('radio', { name: 'Mit Bots auffüllen' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name:'Einstellungen für Golf'}));
   fireEvent.change(screen.getByRole('combobox', { name: 'Kurs' }), {target:{value:'eisberg'}});
   expect(screen.getByText('Eisberg', {selector:'.sg-artvorschau strong'})).toBeTruthy();
   // Die Reise wird im selben Blatt eingestellt und startet später über Home.
   fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise' }));
-  expect(screen.getByRole('dialog', { name: 'Modus wählen' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Einstellungen für Golf' })).toBeTruthy();
   expect(screen.queryByRole('radio', { name: 'Online-Spieler suchen' })).toBeNull();
   expect(screen.getByText(/Gegen drei Expertenbots/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Freies Spiel' }));
@@ -83,7 +84,9 @@ it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-
   try {
     zeige();
     fireEvent.click(screen.getByRole('button', {name:'Modus ändern'}));
+    fireEvent.click(screen.getByRole('button', {name:'Einstellungen für Golf'}));
     fireEvent.change(screen.getByRole('combobox', {name:'Kurs'}), {target:{value:'piratenbucht'}});
+    fireEvent.click(screen.getByRole('button', {name:'Fertig'}));
     fireEvent.click(screen.getByRole('radio', {name:'Online-Spieler suchen'}));
     await act(async () => { fireEvent.click(screen.getByRole('button', {name:'Auswählen'})); });
     expect(screen.getByRole('button', {name:'Spielen · Golf'})).toHaveTextContent('Golf · Piratenbucht · online');

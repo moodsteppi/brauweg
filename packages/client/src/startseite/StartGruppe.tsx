@@ -720,9 +720,6 @@ export function StartGruppe({
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
         <div className="sg-knoepfe">
-          <button type="button" className="sg-emote-knopf" onClick={() => setBlatt('emote')} aria-label="Emote">
-            <LobbyFigur figur={eigene} teile={eigeneTeile} emote="winken" hoehe="58px" standbild={0.5} />
-          </button>
           <button
             type="button"
             className="sg-spielen"
@@ -1155,6 +1152,25 @@ const KATEGORIEN = [
   { id: 'denken', name: 'Denken' },
 ] as const;
 
+function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return () => { if (dialog.open) dialog.close?.(); };
+  }, []);
+  return <dialog ref={ref} className="sg-optionen" aria-label={`Einstellungen für ${name}`}
+    onCancel={e => { e.preventDefault(); onZu(); }}
+    onClick={e => { if (e.target === e.currentTarget) onZu(); }}>
+    <div className="sg-optionen-innen">
+      <header><img src="/hub/icon-einstellungen.webp" alt="" /><h2>{name}</h2></header>
+      <div className="sg-optionen-inhalt">{children}</div>
+      <button type="button" className="sg-gold" onClick={onZu}>Fertig</button>
+    </div>
+  </dialog>;
+}
+
 function ModusBlatt({
   fehler,
   katalog,
@@ -1174,6 +1190,8 @@ function ModusBlatt({
 }): React.JSX.Element {
   const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
   const [wahl, setWahl] = useState(modus);
+  const [optionenOffen, setOptionenOffen] = useState(false);
+  const zahnrad = useRef<HTMLButtonElement>(null);
   const [fuellen, setFuellen] = useState(auffuellen);
   // Kegeln steht nur, wo es freigegeben ist (staging; in der Produktion fehlt es im UMFANG).
   // Mit Kalender (App) nur, was hinter offenen Türchen steht — der Rest ist Überraschung.
@@ -1224,10 +1242,40 @@ function ModusBlatt({
       onZu={onZu}
       fuss={
         <>
-          <strong className="sg-modus-name">{gewaehlt?.name}</strong>
+          <div className="sg-wahlleiste">
+            <strong className="sg-modus-name">{gewaehlt?.name}</strong>
+            {freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena') && (
+              <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
+                <button type="button" role="radio" aria-checked={fuellen === 'bots'} data-an={fuellen === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
+                  Bots
+                </button>
+                <button type="button" role="radio" aria-checked={fuellen === 'online'} data-an={fuellen === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
+                  Online
+                </button>
+              </div>
+            )}
+            {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (flags.length > 0 || wahl.spiel === 'doppelkopf')) &&
+              <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
+                aria-label={`Einstellungen für ${gewaehlt?.name}`} onClick={() => setOptionenOffen(true)}>
+                <img src="/hub/icon-einstellungen.webp" alt="" />
+              </button>}
+            <button
+              type="button"
+              className="sg-gold sg-breit"
+              onClick={() => onWahl({spiel:wahl.spiel,art,config,reise}, reise ? 'bots' : fuellen)}
+              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
+            >
+              Auswählen
+            </button>
+          </div>
           {fehler && <p role="alert">{fehler}</p>}
-          {/* Im festen Fuß, nicht unter den Kacheln: dort musste man erst scrollen, um sie zu finden. */}
-      {/* Was früher erst nach „Spielen“ kam (Golf: Kurs; Gruppe: Online oder Bots), steht jetzt hier. */}
+        </>
+      }
+    >
+      {optionenOffen && gewaehlt && <Spieloptionen name={gewaehlt.name} onZu={() => {
+        setOptionenOffen(false);
+        requestAnimationFrame(() => zahnrad.current?.focus({preventScroll:true}));
+      }}>
           {gewaehlt?.arten && gewaehlt.arten.length > 0 && (
             <div className="sg-modus-einstellung">
               {gewaehlt.spiel === 'golf' && gruppe === 1 && <div className="sg-chips" role="group" aria-label="Golf-Spielweise">
@@ -1288,30 +1336,7 @@ function ModusBlatt({
               </div>
             </details>
           )}
-          {freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena') && (
-            <div className="sg-modus-einstellung">
-              <h3>Freie Plätze</h3>
-              <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
-                <button type="button" role="radio" aria-checked={fuellen === 'bots'} data-an={fuellen === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
-                  🤖 Bots
-                </button>
-                <button type="button" role="radio" aria-checked={fuellen === 'online'} data-an={fuellen === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
-                  🌐 Online
-                </button>
-              </div>
-            </div>
-          )}
-          <button
-            type="button"
-            className="sg-gold sg-breit"
-            onClick={() => onWahl({spiel:wahl.spiel,art,config,reise}, reise ? 'bots' : fuellen)}
-            disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
-          >
-            Auswählen
-          </button>
-        </>
-      }
-    >
+      </Spieloptionen>}
       <input className="sg-spielsuche" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" value={suche} onChange={e => setSuche(e.target.value)}/>
       <div className="sg-chips">
         {kategorien.map((k) => (
