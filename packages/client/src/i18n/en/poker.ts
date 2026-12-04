@@ -92,6 +92,7 @@ export default {
   'poker.strasse.flop': 'Flop',
   'poker.strasse.turn': 'Turn',
   'poker.strasse.river': 'River',
+  'poker.strasse.vorTausch': 'Before the draw',
   'poker.strasse.tausch': 'Draw',
   'poker.strasse.nachTausch': 'After the draw',
   'poker.modus.fuenf': '5 cards',
