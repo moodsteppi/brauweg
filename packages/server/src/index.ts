@@ -191,6 +191,11 @@ async function main(): Promise<void> {
     db,
     runtime,
     vermittlung,
+    arenaReservieren: (arena, namen, online) => {
+      const gateway = arena === 'tanks-online' ? arenen.tanks : arenen.ice;
+      if (!gateway) throw new Error('Arena nicht verfügbar');
+      return gateway.heimrunde(namen, online);
+    },
     arenaWartende: (arena) =>
       (arena === 'tanks-online' ? arenen.tanks : arenen.ice)?.wartendeOnline() ?? 0,
     push,

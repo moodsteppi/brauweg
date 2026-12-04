@@ -205,14 +205,16 @@ export class Vermittlung {
    */
   async betrittGruppe(gameId: GameId, accountIds: readonly string[], config: unknown = null): Promise<void> {
     const module = requireModule(gameId);
-    const sitze = zielSitze(gameId);
-    if (accountIds.length > sitze) throw badRequest('gruppeZuGross');
+    const standard = zielSitze(gameId);
+    const sitze = accountIds.length <= standard ? standard :
+      Math.min(...module.meta.seatCounts.filter(n => n >= accountIds.length));
+    if (!Number.isFinite(sitze)) throw badRequest('gruppeZuGross');
     if (config !== null && config !== undefined) {
       const fehler = module.validateConfig(config, sitze, rundenFuer(gameId, sitze, config)).filter((p) => p.severity === 'error');
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
     for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);
-    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), null, sitze);
+    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), sitze === standard ? null : sitze, sitze);
   }
 
   /** Der Suchstand eines Kontos, OHNE ein Lebenszeichen zu geben — fuer die Gruppe, die nachsieht, ob ihr Tisch steht. */

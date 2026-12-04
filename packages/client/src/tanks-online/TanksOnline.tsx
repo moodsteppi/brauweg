@@ -63,6 +63,11 @@ export default function TanksOnline() {
    */
   const [schnellGestartet, setSchnellGestartet] = useState(false);
   useEffect(() => {
+    if (netz.fortsetzen && !netz.aktiv && !schnellGestartet && name !== null && new URLSearchParams(location.search).get('heim') === '1') {
+      setSchnellGestartet(true);
+      netz.los({}, true);
+      return;
+    }
     if (schnellGestartet || name === null || netz.aktiv || netz.fortsetzen) return;
     if (new URLSearchParams(location.search).get('schnell') !== '1') return;
     setSchnellGestartet(true);
@@ -174,6 +179,9 @@ export default function TanksOnline() {
         </div>
       </main>
     );
+  }
+  if (new URLSearchParams(location.search).get('heim') === '1' && (netz.aktiv || netz.fortsetzen) && !netz.fehler) {
+    return <main className="to-menue"><p role="status">{wort('Arena wird geöffnet …', 'Opening arena…')}</p><a href="/">{wort('Startseite','Home')}</a></main>;
   }
   return (
     <main className="to-menue">

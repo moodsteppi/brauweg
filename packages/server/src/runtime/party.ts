@@ -1224,6 +1224,15 @@ export class PartyRuntime {
     this.emit(party.tableId);
   }
 
+  async verlasseLaufendenTisch(tableId: string, accountId: string): Promise<void> {
+    const party = this.get(tableId) ?? await this.resume(tableId);
+    const seat = this.seatOf(party, accountId);
+    if (seat === null) throw forbidden('notSeated');
+    if (party.finished || party.leftSeats.has(seat)) return;
+    this.markLeft(party, seat);
+    await this.afterAction(party);
+  }
+
   /** Kontoloeschung waehrend laufender Partie gilt als Verlassen. */
   async markLeftByAccount(tableId: string, accountId: string): Promise<void> {
     const party = this.live.get(tableId);

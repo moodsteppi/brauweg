@@ -2,8 +2,9 @@ import type { Woerterbuch } from '../woerterbuch';
 
 /** Englische Texte, Bereich „hub-start" — Gegenstück zu `de/hub-start.ts`. */
 export default {
-  'start.mosaik.lernen': 'Learn to play',
-  'start.mosaik.lernenAria': 'Learn Doppelkopf. Open learning path.',
+  'start.mosaik.lernen': 'Learning club',
+  'start.mosaik.kurswahl': 'Choose a course',
+  'start.mosaik.lernenAria': 'Choose a game to learn.',
   'start.mosaik.browortAria': 'Browort. Open word of the day.',
   'start.mosaik.wort': 'Your daily word',
   'start.mosaik.entdecken': 'Find your next game',
@@ -160,15 +161,15 @@ export default {
   // Startkarten Lernserie (lernen/LernKarte) und Browort (browort/BrowortKarte)
   'startkarte.serie.eins': '{n}-day streak',
   'startkarte.serie.mehr': '{n}-day streak',
-  'startkarte.lernen.label': 'Learn Doppelkopf',
+  'startkarte.lernen.label': 'Learning club',
   'startkarte.lernen.starten': 'Start your streak',
   'startkarte.lernen.meisterHeute': "Done for today. You're already a learning master.",
   'startkarte.lernen.brennen': 'Keep your flame burning.',
   'startkarte.lernen.heuteNoch': 'Done for today - {rest} more to learning master.',
   'startkarte.lernen.lektion': 'One more lesson today, or your flame goes out.',
   'startkarte.lernen.einladung': '{ziel} days in a row and you get a penguin outfit.',
-  'startkarte.lernen.aria.eins': 'Learn Doppelkopf. Streak: {n} day. {unter}',
-  'startkarte.lernen.aria.mehr': 'Learn Doppelkopf. Streak: {n} days. {unter}',
+  'startkarte.lernen.aria.eins': 'Learning club. Streak: {n} day. {unter}',
+  'startkarte.lernen.aria.mehr': 'Learning club. Streak: {n} days. {unter}',
   'startkarte.browort.label': 'Browort · Word of the day',
   'startkarte.browort.erledigt': 'Done for today - a new word comes tomorrow.',
   'startkarte.browort.wartet': "Today's word is waiting, or your flame goes out.",

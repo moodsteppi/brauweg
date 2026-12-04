@@ -169,10 +169,10 @@ export function StartNeu({
               {t(onLernen ? 'start.mosaik.lernen' : 'start.spiele.titel')}
             </strong>
             <small>
-              {onLernen ? t('game.doppelkopf') : t('start.spielen.auswahl')}
+              {onLernen ? t('start.mosaik.kurswahl') : t('start.spielen.auswahl')}
             </small>
           </span>
-          <img src="/hub/start-einstiege/lernen.webp" alt="" />
+          <img src="/hub/lernclub.webp" alt="" />
           <RahmenEcken />
         </button>
         <button

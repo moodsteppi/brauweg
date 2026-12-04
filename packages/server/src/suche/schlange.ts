@@ -97,36 +97,15 @@ interface Fenster {
   readonly suchende: Map<string, number>;
 }
 
-/**
- * Die Spielart aus einem Regelsatz, ohne das Spiel zu kennen — dasselbe
- * generische Feld `variante`, das auch die Tischliste durchreicht
- * (`varianteVon` in tables/service.ts). Kein Import von dort: Diese Datei
- * bleibt frei von Datenbank und Tischen.
- */
-function spielartVon(config: unknown): string {
-  if (typeof config !== 'object' || config === null) return '';
-  const wert = (config as Record<string, unknown>)['variante'];
-  return typeof wert === 'string' && wert.length > 0 && wert.length <= 24 ? wert : '';
-}
-
-/**
- * Ein Topf je Spiel UND Spielart (seit dem 06.09.2026) UND Sitzzahl (seit
- * dem 23.11.2026).
- *
- * Wer Filler im Nebel sucht, soll nicht an einem Extreme-Tisch landen: Zwei
- * Suchende mit verschiedener Spielart stehen in zwei Fenstern und bekommen
- * zwei Tische. Spiele ohne Spielart haben genau einen Topf, wie vorher.
- *
- * Dasselbe fuer die Sitzzahl (Wunsch Niklas, 21.11.2026: "1v1 oder
- * 1v1v1v1"): Wer Extreme zu zweit sucht, darf nicht an einen Vierertisch mit
- * drei Fremden geraten, und wer zu viert sucht, nicht nach zwei Suchenden
- * schon losgeschickt werden. `null` (die Groesse ab Werk) bekommt einen
- * eigenen, LEEREN Teil — die Vermittlung schreibt eine ausdrueckliche
- * Werksgroesse als null, damit alte Clients ohne Sitzzahl und neue mit
- * derselben Zahl im selben Topf stehen.
- */
+/** Gleiche Hausregeln teilen ein Suchfenster, auch bei unterschiedlicher Reihenfolge der JSON-Felder. */
 function schluessel(gameId: GameId, config: unknown, sitze: number | null): string {
-  return `${gameId}#${spielartVon(config)}#${sitze ?? ''}`;
+  const felder = config && typeof config === 'object' ? Object.entries(config) : [];
+  // Nur die im Heim-Menü wählbaren Regeln trennen. Ältere Clients dürfen
+  // Modulvorgaben (z. B. Fillers Farbtabellen) anders darstellen.
+  const regeln = felder.filter(([key, value]) =>
+    typeof value === 'boolean' || ['variante', 'deck', 'minispiele'].includes(key)
+  ).sort(([a], [b]) => a.localeCompare(b));
+  return `${gameId}#${JSON.stringify(regeln)}#${sitze ?? ''}`;
 }
 
 /**

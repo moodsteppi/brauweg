@@ -187,12 +187,14 @@ export const BEISPIEL_FREUNDE: readonly Freund[] = [
 ];
 
 /** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
-export const GRUPPE_MAX = 8;
+export const GRUPPE_MAX = 12;
 
 export interface Modus {
   readonly spiel: string;
   readonly name: string;
-  readonly kategorie: 'karten' | 'echtzeit' | 'party' | 'denken';
+  readonly kategorie: 'karten' | 'echtzeit' | 'party' | 'denken' | 'solo' | 'arena' | 'remote';
+  readonly ziel?: string;
+  readonly bild?: string;
   readonly min: number;
   readonly max: number;
   /** Unterwahl (Golf: Kurs). */
@@ -238,6 +240,10 @@ export const MODI: readonly Modus[] = [
 /** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
 export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
   if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
+  if (modus.ziel) {
+    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : 'Auf diesem Gerät';
+    return {art: 'passt', text};
+  }
   if (gruppe < modus.min) {
     const fehlen = modus.min - gruppe;
     return { art: 'bots', text: fehlen === 1 ? '1 Bot füllt auf' : `${fehlen} Bots füllen auf` };

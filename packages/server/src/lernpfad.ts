@@ -37,6 +37,7 @@ import { LEKTIONEN, UEBUNGS_LEKTION, lektionVon } from '@brauweg/game-doppelkopf
 import { SKAT_LEKTIONEN, SKAT_UEBUNGS_LEKTION, skatLektionVon } from '@brauweg/game-skat';
 import { TAFEL_LEKTIONEN, TAFEL_UEBUNGS_LEKTION, tafelLektionVon } from '@brauweg/game-tafelrunde';
 
+import { bauernskat, easypoker } from './quizpfade.js';
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { notFound } from './errors.js';
@@ -59,11 +60,12 @@ interface Pfad {
   readonly lektionen: readonly LektionKopf[];
   /** Die ganze Lektion mit Schritten, so wie sie hinausgeht. */
   readonly lektionVon: (id: string) => (LektionKopf & { readonly schritte: readonly unknown[] }) | null;
-  readonly uebungsLektion: string;
+  readonly uebungsLektion: string | null;
 }
 
 /** Ein neues Spiel mit Lernpfad: ein Eintrag hier, die Lektionen im Modul. */
 export const PFADE = {
+  bauernskat, easypoker,
   doppelkopf: { lektionen: LEKTIONEN, lektionVon, uebungsLektion: UEBUNGS_LEKTION },
   tafelrunde: { lektionen: TAFEL_LEKTIONEN, lektionVon: tafelLektionVon, uebungsLektion: TAFEL_UEBUNGS_LEKTION },
   skat: { lektionen: SKAT_LEKTIONEN, lektionVon: skatLektionVon, uebungsLektion: SKAT_UEBUNGS_LEKTION },
@@ -307,7 +309,8 @@ export async function uebungGespielt(
   jetzt = new Date(),
   spiel: string = 'doppelkopf',
 ): Promise<Spieltag> {
-  const lektion = istLernSpiel(spiel) ? ablage(spiel, PFADE[spiel].uebungsLektion) : null;
+  const id = istLernSpiel(spiel) && PFADE[spiel].uebungsLektion;
+  const lektion = id && istLernSpiel(spiel) ? ablage(spiel, id) : null;
   return spieltagEintragen(db, accountId, lektion, jetzt);
 }
 

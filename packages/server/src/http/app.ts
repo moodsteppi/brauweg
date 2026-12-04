@@ -71,7 +71,7 @@ import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
 import { bockRouten } from './bock-routen.js';
 import { gruppenRouten } from './gruppe-routen.js';
-import type { GruppenDienst } from '../gruppe/dienst.js';
+import type { ArenaReservieren, GruppenDienst } from '../gruppe/dienst.js';
 import type { BockDienst } from '../bock/dienst.js';
 import type { PushAnlaesse } from '../push/anlaesse.js';
 import { verifyPassword } from '../auth/secrets.js';
@@ -360,6 +360,7 @@ export interface AppDeps {
   readonly bock?: BockDienst;
   /** Die Gruppe der neuen Startseite; fehlt sie, baut `gruppenRouten` sie selbst. */
   readonly gruppe?: GruppenDienst;
+  readonly arenaReservieren?: ArenaReservieren;
   readonly cookieSecure: boolean;
   readonly sessionTtlDays: number;
   /** Verzeichnis des gebauten Clients. Fehlt es, liefert der Server nur die API. */
@@ -1079,7 +1080,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // BroweG-Bock: Serie aus mehreren Stationstischen — siehe src/bock/dienst.ts.
   bockRouten(app, { db: deps.db, runtime: deps.runtime, bock: deps.bock, vermittlung: deps.vermittlung, umfang, requireAccount, plattform: plattformVon, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   // Die Gruppe der neuen Startseite (src/gruppe/dienst.ts).
-  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, vermittlung: deps.vermittlung, umfang, plattform: plattformVon, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
+  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, arenaReservieren: deps.arenaReservieren, vermittlung: deps.vermittlung, umfang, plattform: plattformVon, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   tanksRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   buildingRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
 
@@ -2839,7 +2840,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (await verlasseKiTisch(deps.db, tableId, accountId)) {
       await deps.runtime.verwirf(tableId);
     } else {
-      await leaveLobby(deps.db, tableId, accountId);
+      const { table } = await tableWithSeats(deps.db, tableId);
+      if (table.gameId === 'wuerfelglanz' && table.status === 'running') {
+        await deps.runtime.verlasseLaufendenTisch(tableId, accountId);
+      } else if (table.gameId !== 'wuerfelglanz' || table.status === 'waiting') {
+        await leaveLobby(deps.db, tableId, accountId);
+      }
     }
     deps.runtime.notify(tableId);
     return reply.send({ ok: true });

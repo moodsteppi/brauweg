@@ -47,15 +47,27 @@ it('Spielen startet direkt — Kurs und freie Plätze stehen im Modus-Menü (Tom
   const { onPick } = zeige();
   // Kein Zwischenschritt mehr: Spielen startet den gewählten Modus (Probe: der Einstieg des Spiels).
   fireEvent.click(screen.getByRole('button', { name: /Spielen/ }));
-  expect(onPick).toHaveBeenCalledWith('golf');
+  expect(onPick).not.toHaveBeenCalled();
+  const countdown = screen.getByRole('button', {name:'Countdown abbrechen'});
+  expect(countdown.textContent).toContain('5');
+  act(() => vi.advanceTimersByTime(2000));
+  expect(countdown.textContent).toContain('3');
+  fireEvent.click(countdown);
+  expect(screen.getByRole('button', {name:/Spielen/})).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Karte der Kurse' })).toBeNull();
   // Eingestellt wird im Modus-Menü: Kurs und, wo Plätze frei sind, Bots oder Online.
   fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
-  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Kurs' })).toBeTruthy();
   expect(screen.getByRole('radio', { name: 'Mit Bots auffüllen' })).toBeTruthy();
-  // Die Golf-Reise bleibt erreichbar, nur nicht mehr als Pflicht.
-  fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise und Sterne ansehen' }));
-  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Kurs' }), {target:{value:'eisberg'}});
+  expect(screen.getByText('Eisberg', {selector:'.sg-artvorschau strong'})).toBeTruthy();
+  // Die Reise wird im selben Blatt eingestellt und startet später über Home.
+  fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise' }));
+  expect(screen.getByRole('dialog', { name: 'Modus wählen' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'Online-Spieler suchen' })).toBeNull();
+  expect(screen.getByText(/Gegen drei Expertenbots/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Freies Spiel' }));
+  expect(screen.getByRole('combobox', { name: 'Kurs' })).toBeTruthy();
 });
 
 it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {

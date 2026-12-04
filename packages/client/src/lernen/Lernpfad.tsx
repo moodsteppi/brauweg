@@ -8,7 +8,7 @@ import { Pinguin } from '../pinguin';
 import { Flamme } from './Flamme';
 import { LektionSpieler } from './LektionSpieler';
 import type { LernpfadAnsicht } from './sicht';
-import { LERN_SPIELE, type LernSpiel } from './spiele';
+import { hatLernpfad, LERN_SPIELE, type LernSpiel } from './spiele';
 import './lernen.css';
 
 /**
@@ -29,11 +29,13 @@ import './lernen.css';
 export function Lernpfad({
   spiel = 'doppelkopf',
   deck,
+  onSpielwechsel,
   onClose,
   onUebung,
   onGeaendert,
 }: {
   spiel?: LernSpiel;
+  onSpielwechsel?: (spiel: LernSpiel) => void;
   deck: Deck;
   onClose: () => void;
   /** Der Uebungstisch steht — an den Tisch wechseln. */
@@ -87,6 +89,13 @@ export function Lernpfad({
       </header>
 
       <div className="hb-voll-rolle">
+        {onSpielwechsel && <nav className="ln-kurswahl" aria-label="Spiel zum Lernen wählen">
+          {Object.keys(LERN_SPIELE).filter(hatLernpfad).map(id => (
+            <button type="button" className="hb-kn" key={id} aria-pressed={id === spiel} onClick={() => onSpielwechsel(id)}>
+              {LERN_SPIELE[id].titel.replace(/ lernen$/, '')}
+            </button>
+          ))}
+        </nav>}
         {fehler && (
           <p className="hb-fehler" role="alert">
             {fehler}
@@ -167,14 +176,12 @@ export function Lernpfad({
           <section className="ln-weiter">
             <strong>Alle Lektionen geschafft!</strong>
             <span className="hb-klein">
-              {spiel === 'doppelkopf'
-                ? 'Halte deine Serie mit einer Übungsrunde gegen drei Bots - eine Runde reicht für heute.'
-                : `Halte deine Serie mit einer ${info.uebung} gegen drei Bots.`}
+              {info.uebungText}
             </span>
             <button
               type="button"
               className="hb-kn is-gold is-haupt is-breit"
-              onClick={() => void starteUebung().catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Tisch ließ sich nicht öffnen.'))}
+              onClick={() => info.quizAbschluss ? setOffen(pfad.lektionen.at(-1)!.id) : void starteUebung().catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Tisch ließ sich nicht öffnen.'))}
             >
               {info.uebung} spielen
             </button>
@@ -208,7 +215,7 @@ export function Lernpfad({
 }
 
 function serienText(serie: LernpfadAnsicht['serie']): string {
-  if (serie.heuteGespielt) return 'Heute geschafft - morgen geht es weiter.';
+  if (serie.heuteGespielt) return 'Deine Serie zählt heute schon. Du kannst direkt weiterlernen.';
   if (serie.brauchtSchutz) return 'Gestern verpasst. Spiel heute, dann rettet dich der Wochenschutz.';
   if (serie.serie > 0) return 'Heute noch eine Lektion, sonst erlischt die Flamme.';
   return 'Mach heute deine erste Lektion und starte deine Serie.';

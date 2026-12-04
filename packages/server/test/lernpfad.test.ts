@@ -316,3 +316,29 @@ test('die Uebungsrunde endet nach einer Runde und zaehlt fuer die Serie', async 
   assert.ok(zeile?.lektionen.includes('erste-runde'), 'die Uebungslektion ist erledigt');
   a.close();
 });
+
+test('Bauernskat und Poker lassen sich an einem Tag durchlernen und teilen dieselbe Serie', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  for (const spiel of ['bauernskat', 'easypoker']) {
+    const url = '/api/lernpfad/spiel/' + spiel;
+    const anfang = await s.app.inject({ method: 'GET', url, headers: s.kopf });
+    assert.equal(anfang.statusCode, 200);
+    const { lektionen } = anfang.json() as { lektionen: { id: string; erledigt: boolean }[] };
+    assert.equal(lektionen.length, 6);
+    for (const lektion of lektionen) {
+      assert.equal(lektion.erledigt, false);
+      const weg = url + '/lektion/' + lektion.id;
+      const inhalt = await s.app.inject({ method: 'GET', url: weg, headers: s.kopf });
+      assert.equal(inhalt.statusCode, 200);
+      assert.ok(inhalt.json().schritte.length >= 3);
+      const fertig = await s.app.inject({ method: 'POST', url: weg + '/fertig', headers: s.kopf });
+      assert.equal(fertig.statusCode, 200, fertig.body);
+      assert.equal(fertig.json().serie, 1);
+    }
+    const ende = await s.app.inject({ method: 'GET', url, headers: s.kopf });
+    assert.ok(ende.json().lektionen.every((l: { erledigt: boolean }) => l.erledigt));
+    const tisch = await s.app.inject({ method: 'POST', url: url + '/uebung', headers: s.kopf });
+    assert.equal(tisch.statusCode, 404);
+  }
+});

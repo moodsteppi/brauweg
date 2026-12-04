@@ -118,3 +118,32 @@ test('auf Railway-Staging kann auch der Browser am Würfeltisch spielen', async 
   process.env.RAILWAY_ENVIRONMENT_NAME = 'production';
   assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'aus');
 });
+
+test('Zurück schließt den Solotisch und erlaubt nach dem Ende erneut zurückzugehen', async () => {
+  const s = await setup();
+  try {
+    const t = await s.app.inject({ method: 'POST', url: '/api/tables', headers: s.header(),
+      payload: { gameId: 'wuerfelglanz', seats: 1, rounds: 1 } });
+    const id = t.json().id;
+    await s.runtime.start(id);
+    for (let i = 0; i < 2; i++) {
+      const antwort = await s.app.inject({ method: 'POST', url: `/api/tables/${id}/leave`, headers: s.header() });
+      assert.equal(antwort.statusCode, 200, antwort.body);
+    }
+    assert.equal(s.runtime.get(id), undefined);
+  } finally { await s.close(); }
+});
+
+test('am gemeinsamen Würfeltisch beendet der Ausstieg die Zweierpartie', async () => {
+  const s = await setup();
+  try {
+    const t = await s.app.inject({ method: 'POST', url: '/api/tables', headers: s.header(),
+      payload: { gameId: 'wuerfelglanz', seats: 2, rounds: 1 } });
+    const id = t.json().id;
+    await s.app.inject({ method: 'POST', url: `/api/tables/${id}/join`, headers: s.header(s.tokenB) });
+    await s.runtime.start(id);
+    const antwort = await s.app.inject({ method: 'POST', url: `/api/tables/${id}/leave`, headers: s.header(s.tokenB) });
+    assert.equal(antwort.statusCode, 200, antwort.body);
+    assert.equal(s.runtime.get(id)?.finished, true);
+  } finally { await s.close(); }
+});

@@ -1,3 +1,4 @@
+import { aktiviereLernprobe, probeLerntage } from './lernprobe';
 import { useState } from 'react';
 import { ApiError, api, SLOTS, WAPPEN, type ActiveTable, type Angebote, type Getragen, type Shop, type Kauftruhe, type Me, type Schnellspielstand, type Slot, type Suchstand, type WarView, type WegGrad, type WegStufe } from '../../api';
 import { GameSelect, type Tab } from '../../screens/GameSelect';
@@ -31,6 +32,8 @@ const AUFGABE = (id: string, ziel: number, fortschritt: number, betrag: number, 
   abgeholt,
   belohnung: { waehrung: 'coins' as const, betrag },
 });
+aktiviereLernprobe();
+
 api.quests = async () => ({
   tag: '2026-09-26',
   offeneBelohnung: 10,
@@ -590,6 +593,7 @@ export function ProbeHub(): React.JSX.Element {
   // Wie die Wurzel App: Umschalten zeichnet das ganze Hub neu.
   useSprache();
   const [me, setMe] = useState(() => probeKonto({
+    lernen: {serie: probeLerntage(), heuteGespielt: probeLerntage() > 0, belohnt: false, ziel: 7},
     displayName: 'Eisvogel',
     coins: 2480,
     gems: spindProbe.gems,
@@ -611,7 +615,7 @@ export function ProbeHub(): React.JSX.Element {
   // `/api/me` der Probe: das Konto mit dem Stand von oben (Tisch, Favoriten).
   probeKontoJetzt = me;
   /* Wie reload() in App.tsx: Nach Verlassen, Favorit oder Zahnrad kommt der neue Stand. */
-  const neuLaden = (): void => setMe((alt) => ({ ...alt, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
+  const neuLaden = (): void => setMe((alt) => ({ ...alt, lernen: {serie: probeLerntage(), heuteGespielt: probeLerntage() > 0, belohnt: false, ziel: 7}, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
   const nichts = (): void => undefined;
   const suche = new URLSearchParams(window.location.search);
   const anfangsTab = (suche.get('tab') as Tab | null) ?? undefined;

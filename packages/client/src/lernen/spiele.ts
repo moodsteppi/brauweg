@@ -6,11 +6,12 @@
  * einer im Server.
  */
 
-export type LernSpiel = 'doppelkopf' | 'tafelrunde' | 'skat';
+export type LernSpiel = 'doppelkopf' | 'tafelrunde' | 'skat' | 'bauernskat' | 'easypoker';
 
 export interface LernSpielInfo {
   /** „Doppelkopf lernen" */
   readonly titel: string;
+  readonly quizAbschluss?: true;
   /** Wie die Uebung am Tisch heisst — Doppelkopf spielt eine Runde, Tafelrunde eine ganze Partie. */
   readonly uebung: string;
   readonly uebungText: string;
@@ -22,6 +23,8 @@ export const LERN_SPIELE: Readonly<Record<LernSpiel, LernSpielInfo>> = {
     uebung: 'Übungsrunde',
     uebungText: 'Eine Runde, drei Bots, und unten stehen Tipps. Wenn die Runde abgerechnet ist, zählt sie für deine Serie.',
   },
+  bauernskat: { titel: 'Bauernskat lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Spiele den letzten Stich noch einmal.' },
+  easypoker: { titel: 'Poker lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Erkenne die stärkste Pokerhand.' },
   tafelrunde: {
     titel: 'Tafelrunde lernen',
     uebung: 'Übungspartie',
@@ -35,7 +38,7 @@ export const LERN_SPIELE: Readonly<Record<LernSpiel, LernSpielInfo>> = {
 };
 
 export function hatLernpfad(spiel: string): spiel is LernSpiel {
-  return Object.hasOwn(LERN_SPIELE, spiel);
+  return spiel !== 'tafelrunde' && Object.hasOwn(LERN_SPIELE, spiel);
 }
 
 /** Die Doppelkopf-Wege gibt es seit Oktober; die App im Store kennt nur sie. */

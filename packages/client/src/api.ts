@@ -27,6 +27,7 @@ export class ApiError extends Error {
     readonly code: string,
     readonly messageKey: string,
     readonly status: number,
+    readonly problems?: readonly { messageKey: string }[],
   ) {
     super(code);
   }
@@ -54,11 +55,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = (await response.json().catch(() => ({}))) as {
       code?: string;
       messageKey?: string;
+      problems?: { messageKey: string }[];
     };
     throw new ApiError(
       body.code ?? 'internal',
       body.messageKey ?? 'error.internal',
       response.status,
+      body.problems,
     );
   }
   return (await response.json()) as T;
@@ -1698,7 +1701,11 @@ export interface GruppenSicht {
      */
     zubehoer?: readonly string[];
   }[];
-  readonly modus: { spiel: string; art: string | null };
+  readonly modus: { spiel: string; art: string | null; config?: Record<string, unknown>; auffuellen?: 'bots' | 'online' };
+  readonly arena?: 'ice-clash' | 'tanks-online';
+  readonly arenaSitz?: { spiel: 'ice-clash' | 'tanks-online'; token: string; code: string };
+  readonly countdownRest?: number | null;
+  readonly startFehler?: string;
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
   readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
@@ -1731,6 +1738,7 @@ export interface GruppenFreund {
  * „online“ entsteht (wie Suche und Bock-Lobby; der WebSocket kennt nur Tische).
  */
 export const gruppeApi = {
+  arena: (spiel: string, auffuellen: 'bots' | 'online') => put<GruppenSicht>('/gruppe/arena', {spiel, auffuellen}),
   abruf: () => request<GruppenAbruf>('/gruppe'),
   einladen: (kontoId: string) => post<GruppenAbruf>(`/gruppe/einladen/${kontoId}`),
   code: () => post<{ code: string }>('/gruppe/code'),
@@ -1740,11 +1748,12 @@ export const gruppeApi = {
   verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
   bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
-  modus: (spiel: string, art: string | null, config?: unknown) =>
-    put<GruppenSicht>('/gruppe/modus', { spiel, art, ...(config !== undefined ? { config } : {}) }),
+  modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online') =>
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}) }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
-  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' = 'bots') =>
-    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen }),
+  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' = 'bots', countdown = false) =>
+    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown }),
   /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
+  countdownAbbrechen: () => post<GruppenSicht>('/gruppe/countdown/abbrechen'),
   sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),
 };

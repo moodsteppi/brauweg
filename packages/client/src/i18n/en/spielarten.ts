@@ -59,11 +59,11 @@ export default {
   'spielart.cambio.hart.text': 'No peek at the start, a wrong call costs 10.',
 
   'spielart.easypoker.locker.name': 'Casual',
-  'spielart.easypoker.locker.text': 'Blinds 2/4.',
+  'spielart.easypoker.locker.text': '200 BroJetons buy-in. Small and big blind: 2/4.',
   'spielart.easypoker.abend.name': 'Evening',
-  'spielart.easypoker.abend.text': 'Blinds 5/10.',
+  'spielart.easypoker.abend.text': '500 BroJetons buy-in. Small and big blind: 5/10.',
   'spielart.easypoker.hoch.name': 'High',
-  'spielart.easypoker.hoch.text': 'Blinds 20/40.',
+  'spielart.easypoker.hoch.text': '2,000 BroJetons buy-in. Small and big blind: 20/40.',
 
   'spielart.filler.nebel.name': 'Fog',
   'spielart.filler.nebel.text': 'You only see your territory and its edge.',
@@ -101,7 +101,7 @@ export default {
   'spielart.brochess.bullet.name': 'Bullet',
   'spielart.brochess.bullet.text': '1 minute for the whole game.',
   'spielart.brochess.spezial.name': 'Special',
-  'spielart.brochess.spezial.text': 'A different special mode every time – Chess960, Three-check, Fog …',
+  'spielart.brochess.spezial.text': '10 minutes per player. Play a randomly chosen variant such as Chess960, Three-check or Fog of War.',
 
   'spielart.partykiste.turnier.name': 'Tournament',
   'spielart.partykiste.turnier.text': 'All minigames mixed, the loser drinks.',

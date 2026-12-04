@@ -83,6 +83,8 @@ export default {
   'spielwahl.seite.zumSpiel': 'Zum Spiel',
   'spielwahl.seite.lernen': 'Doppelkopf lernen',
   'spielwahl.seite.lernen.tafelrunde': 'Tafelrunde lernen',
+  'spielwahl.seite.lernen.bauernskat': 'Bauernskat lernen',
+  'spielwahl.seite.lernen.easypoker': 'Poker lernen',
   'spielwahl.seite.lernen.skat': 'Skat lernen',
   'spielwahl.seite.rangliste': 'Rangliste {spiel}',
   'spielwahl.seite.deutschland': 'Deutschland',

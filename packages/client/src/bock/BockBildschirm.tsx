@@ -34,6 +34,7 @@ type Api = typeof bockApi;
 
 export function BockBildschirm({
   bockId,
+  anfangsSuche,
   bekannterTisch = null,
   onBock,
   onTisch,
@@ -47,6 +48,7 @@ export function BockBildschirm({
    * zurueckgesprungen — wer vom Band aus hierher wollte, soll hier bleiben.
    * Erst ein NEUER Tisch (die naechste Station) holt einen ab.
    */
+  anfangsSuche?: BockSuchstand;
   bekannterTisch?: string | null;
   /** Ein Bock steht (gesucht, erstellt, beigetreten) — oder ist vorbei (null). */
   onBock: (id: string | null) => void;
@@ -56,13 +58,13 @@ export function BockBildschirm({
   api?: Api;
 }): React.JSX.Element {
   const [sicht, setSicht] = useState<BockSicht | null>(null);
-  const [suche, setSuche] = useState<BockSuchstand | null>(null);
+  const [suche, setSuche] = useState<BockSuchstand | null>(anfangsSuche ?? null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [frage, rueckfrage] = useRueckfrage();
   /** Bis wann der Zwischenstand laeuft, in Geraetezeit (vom Server als Rest). */
   const [weiterBis, setWeiterBis] = useState<number | null>(null);
   /** Ebenso das Ende des Suchfensters — die Uhr laeuft zwischen zwei Abrufen weiter. */
-  const [suchBis, setSuchBis] = useState<number | null>(null);
+  const [suchBis, setSuchBis] = useState<number | null>(() => anfangsSuche ? Date.now() + anfangsSuche.restMs : null);
   const [jetzt, setJetzt] = useState(() => Date.now());
   const sucheGemeldet = (stand: BockSuchstand): void => {
     setSuche(stand);

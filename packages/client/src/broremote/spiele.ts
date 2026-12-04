@@ -1,3 +1,4 @@
+import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
 import { api } from "../api";
@@ -13,19 +14,19 @@ export const BRO_SPIELE: readonly {
   {
     id: "building",
     name: "Bro Building Battle",
-    bild: "/broremote/baumeister.webp",
+    bild: zeichnung("building") ?? "/broremote/baumeister.webp",
     spieler: "1–4 Spieler",
   },
   {
     id: "brotanks",
     name: "BroTanks",
-    bild: "/broremote/ausbau/tanks.webp",
+    bild: zeichnung("brotanks") ?? "/broremote/ausbau/tanks.webp",
     spieler: "2–4 Spieler · Solo mit Bots",
   },
   {
     id: "kegeln",
     name: "Pinguin-Kegeln",
-    bild: "/kegeln/kachel.webp",
+    bild: zeichnung("kegeln") ?? "/kegeln/kachel.webp",
     spieler: "1–4 Spieler · Fernseher als Bahn",
   },
 ];

@@ -1,3 +1,4 @@
+import { zeichnung } from '../illustrationen';
 import { useEffect, useRef, useState } from 'react';
 import { api, type GameSummary, type Me, type RankingEntry } from '../api';
 import { deckForGame, rueckenBild, RUECKEN } from '../decks';
@@ -192,6 +193,7 @@ function kategorieVon(gameId: string): Kategorie | null {
 }
 
 export function SpieleNeu({
+  nurBroRemote = false,
   me,
   offen,
   onOeffne,
@@ -203,6 +205,7 @@ export function SpieleNeu({
   onLernen,
   onKontoNeu,
 }: {
+  nurBroRemote?: boolean;
   me: Me;
   /** Das Spiel, dessen Spielseite offen ist, oder null für die Übersicht. */
   offen: string | null;
@@ -299,16 +302,16 @@ export function SpieleNeu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offenBald?.id]);
 
-  if (!games) return <p className="hb-laden">{t('spielwahl.laden')}</p>;
+  if (!games && !nurBroRemote) return <p className="hb-laden">{t('spielwahl.laden')}</p>;
 
-  const spielbar = games.filter((g) => g.availability === 'playable');
+  const spielbar = (games ?? []).filter((g) => g.availability === 'playable');
   // Die Partykiste steht in der App nicht einmal unter „Kommt bald“ (app-sichtbar.ts).
-  const bald = games.filter((g) => g.availability === 'preview' && inAppSichtbar(g.id)).sort((a, b) => b.votes - a.votes);
+  const bald = (games ?? []).filter((g) => g.availability === 'preview' && inAppSichtbar(g.id)).sort((a, b) => b.votes - a.votes);
   // Nur Spielbares hat eine Spielseite. Ein „Bald"-Spiel kann trotzdem
   // ankommen — vom Start aus „Deine Spiele", wenn man es früher gespielt hat
   // (Partykiste in der App, seit 21.10.2026 „Kommt bald").
   const offenesSpiel = offen ? spielbar.find((g) => g.id === offen) : undefined;
-  if (offenesSpiel) {
+  if (offenesSpiel && !nurBroRemote) {
     return (
       <SpielSeite
         game={offenesSpiel}
@@ -421,7 +424,7 @@ export function SpieleNeu({
   const baldZeile = (g: GameSummary): React.JSX.Element => (
     <div className="hb-bald" key={g.id} role="group" aria-label={t(g.nameKey)}>
       <button type="button" className="hb-bald-flaeche" onClick={() => onBald(t(g.nameKey))}>
-        <span className="hb-bald-bild" style={{ backgroundImage: `url(${baldBild(g)})` }} />
+        <span className="hb-bald-bild" style={{ backgroundImage: `url(${(nurBroRemote && zeichnung(g.id)) || baldBild(g)})` }} />
         <span className="hb-bald-text">
           <strong>{t(g.nameKey)}</strong>
           <small>
@@ -462,6 +465,33 @@ export function SpieleNeu({
     </button>
   );
 
+  const remoteRegal = (
+    <section className="hb-blk" aria-label="BroRemote">
+      {!nurBroRemote && <h2 className="hb-ab">BroRemote</h2>}
+      <div className="hb-reihe">{broSpiele.map(g => (
+        <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}>
+          <span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' && !zeichnung(g.id) ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' && !zeichnung(g.id) ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/>
+          <strong>{g.name}</strong><small>{g.spieler}</small>
+        </a>
+      ))}</div>
+    </section>
+  );
+  if (nurBroRemote) {
+    const kandidaten = bald.filter(g => g.abstimmbar !== false && !['brocooked','prosubway','flyingbro'].includes(g.id));
+    return <div className="hb-spiele hb-einheitlich">
+      <header className="hb-kopfzeile"><h1 className="hb-titel">BroRemote</h1></header>
+      <div className="hb-spiele-rolle">
+        {imKalender('broremote') && remoteRegal}
+        {mitAbstimmung && kandidaten.length > 0 && <section className="hb-blk hb-kommt-bald">
+          <button type="button" className="hb-ab hb-ab-knopf" aria-expanded={baldOffen} onClick={() => setBaldOffen(!baldOffen)}>
+            {t('spielwahl.kategorie.bald')} <span className="hb-ab-zusatz">{t('spielwahl.stimmAb')} · {kandidaten.length}</span>
+          </button>
+          {abstimmFehler && <p role="alert">{abstimmFehler}</p>}
+          {baldOffen && <div className="hb-liste">{kandidaten.map(baldZeile)}</div>}
+        </section>}
+      </div>
+    </div>;
+  }
   const deine = deineKacheln(favoriten, (me.zuletzt ?? []).map((z) => z.spiel), deineKachel);
   /* Favoriten und „Zuletzt gespielt" als die ersten Register nach „Alle" —
      nur, wenn dahinter etwas steht (ein Chip vor einer leeren Liste wäre ein
@@ -532,7 +562,7 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('broremote') && imKalender('broremote') && <section className="hb-blk"><h2 className="hb-ab"><Symbol><path d="M3 4h15v11H3z M7 20h7 M10 15v5 M19 12h4v10h-4z"/></Symbol>BroRemote<span className="hb-ab-zusatz">{broSpiele.length}</span></h2><div className="hb-reihe">{broSpiele.map(g => <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/><strong>{g.name}</strong><small>{g.spieler}</small></a>)}</div></section>}
+        {zeige('broremote') && imKalender('broremote') && remoteRegal}
         {KATEGORIEN.map((k) => {
           // Reihenfolge der Kategorie, nicht die des Servers
           const liste = spielbar
@@ -559,7 +589,7 @@ export function SpieleNeu({
               </h2>
               <div className="hb-reihe">{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
                 <button className="hb-sk" onClick={() => onSolo('schwimmen')}>
-                  <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/bootssteg.webp)', backgroundSize: '185%', backgroundPosition: 'center 9%' }}/>
+                  <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/abend-am-see.webp)', backgroundSize: 'cover', backgroundPosition: '78% center' }}/>
                   <strong>Schwimmen</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>
                 </button>
               )}</div>

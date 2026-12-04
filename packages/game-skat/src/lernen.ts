@@ -450,6 +450,12 @@ function lektionReizen(): Lektion {
         'Vor jedem Spiel wird gereizt: Wer die höchste Zahl bietet, spielt allein gegen die beiden anderen. Er darf den Skat aufnehmen, zwei Karten wieder weglegen („drücken") und sagt dann an, was Trumpf ist.',
       ),
       erklaerung(
+        'Sagen und hören',
+        'Mittelhand bietet zuerst. Vorhand kann den Wert halten oder passen. Wer von beiden bleibt, hört anschließend das Gebot von Hinterhand. Wer passt, steigt für dieses Spiel aus dem Reizen aus.',
+      ),
+      { art: 'frage', titel: 'Du bist Vorhand', text: 'Mittelhand sagt 18. Dein geplantes Spiel ist 20 wert. Wie bleibst du im Reizen?', antworten: ['Selbst 22 bieten', 'Die 18 halten', 'Passen'], richtig: 1, hinweis: 'Als Vorhand hörst du den Wert und entscheidest, ob du ihn hältst.', merke: 'Du hältst 18. Mittelhand kann weiterbieten oder passen.' },
+      { art: 'frage', titel: 'Deine Grenze', text: 'Du hast auch 20 gehalten. Jetzt sagt Mittelhand 22. Dein Spiel kann höchstens 20 wert sein. Was tust du?', antworten: ['22 halten', 'Wieder 18 sagen', 'Passen'], richtig: 2, hinweis: 'Ein gehaltenes Gebot ist genauso bindend wie ein gesprochenes.', merke: 'Du passt. Jetzt darf Hinterhand gegen Mittelhand reizen.' },
+      erklaerung(
         'Grundwert',
         `Jede Spielart hat einen Grundwert: ${grundwerte.join(', ')}, Grand ${grundwert(GRAND)}. Der Spielwert ist der Grundwert mal der Spitzen plus eins.`,
       ),

@@ -1,3 +1,4 @@
+import { zeichnung, gezeichnet } from '../../illustrationen';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api, ApiError, SLOTS,
@@ -301,7 +302,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
         {kopfzeile(t('shopneu.heute.titel'), tf('shopneu.heute.zusatz', { zeit: uhr }))}
         <div className="shn-chips" role="tablist" aria-label={t('markt.kategorien')}>
           {['alle', ...spieleListe].map((id) => <button key={id} type="button" role="tab" aria-selected={spiel === id} className={spiel === id ? 'is-an' : undefined} onClick={() => setSpiel(id)}>
-            {id !== 'alle' && <img src={bannerFuer(id)} alt="" draggable={false} />}{SPIELNAMEN[id] ?? t('markt.filter.alle')}
+            {id !== 'alle' && <img src={zeichnung(id) ?? bannerFuer(id)} alt="" draggable={false} />}{SPIELNAMEN[id] ?? t('markt.filter.alle')}
           </button>)}
         </div>
         {heute.length ? <div className="markt-regulaer">{heute.map(marktKarte)}</div> : <p className="shn-hinweis">{t('shopneu.heute.leer')}</p>}
@@ -365,7 +366,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
     return { titel: t(kauf.paket.nameKey), bild: null, text: gibt ? `${zahl(gibt.betrag)} ${t(`waehrung.${gibt.waehrung}`)}` : '', waehrung: kauf.paket.coins !== null ? 'coins' : 'gems', betrag: kauf.paket.coins ?? kauf.paket.gems ?? 0 };
   })();
 
-  return <div className="hb-spiele tages-shop shn">
+  return <div className="hb-spiele tages-shop shn" data-gezeichnet={gezeichnet || undefined}>
     <header className="shn-kopf">
       <h1 className="shn-titel">{t('markt.titel')}</h1>
       <span className="shn-gut">

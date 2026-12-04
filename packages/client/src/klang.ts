@@ -92,6 +92,7 @@ export const MUSIK_NAMEN: Record<string, string> = {
   wiese: 'Wiesenlied',
   traeume: 'Traumfeld',
   dorf: 'Dorfruinen',
+  werkstatt: 'Werkstattwalzer',
 };
 
 /**
@@ -194,6 +195,7 @@ export function setzeEinstellungen(teil: Partial<Einstellungen>): void {
   // tragen das Paket zwar mit, aber der Speicher füllt sich sonst mit
   // Klängen, die niemand mehr hört.
   if (teil.paket !== undefined && teil.paket !== vorher.paket) puffer.clear();
+  if (teil.stueck && teil.stueck !== vorher.stueck) playlistStueck = teil.stueck;
   richteMusik();
   for (const ruf of horcher) ruf();
 }
@@ -211,7 +213,8 @@ export function setzeEinstellungen(teil: Partial<Einstellungen>): void {
  * er den Bildschirm wechselt.
  */
 function richteMusik(): void {
-  const soll = musikGewuenscht && einstellungen.musik > 0 ? einstellungen.stueck : null;
+  const soll = musikGewuenscht && !document.hidden && !probeStueck && einstellungen.musik > 0 && einstellungen.stueck
+    ? playlistStueck : null;
   spieleStueck(soll);
 }
 
@@ -369,71 +372,52 @@ let musik: HTMLAudioElement | null = null;
 let musikStueck: string | null = null;
 /** Ob der aktuelle Bildschirm überhaupt Musik will. */
 let musikGewuenscht = false;
-let blende: number | null = null;
+const reihenfolge = Object.keys(MUSIK_NAMEN);
+let playlistStueck = einstellungen.stueck && reihenfolge.includes(einstellungen.stueck)
+  ? einstellungen.stueck : reihenfolge[0]!;
 
-function legeMusikLautstaerkeAn(): void {
-  if (musik) musik.volume = verstaerkung(einstellungen.musik);
+// Die eigenständigen Arenen öffnen ein neues Dokument. Der Spielwechsel
+// soll denselben Takt fortsetzen wie ein Wechsel innerhalb des Hubs.
+let einstiegSekunden = 0;
+const musikPosition = 'brauweg.musikposition';
+function merkeMusikposition(): void {
+  if (!musik || !musikStueck) return;
+  try {
+    sessionStorage.setItem(musikPosition, JSON.stringify({
+      wahl: einstellungen.stueck, titel: musikStueck, zeit: musik.currentTime,
+    }));
+  } catch { /* Auch ohne Sitzungsspeicher läuft die Playlist. */ }
 }
 
-/**
- * Sanft überblenden statt hart umschalten. Ein Schnitt mitten in der Musik
- * beim Wechsel vom Hub an den Tisch klingt nach Fehler, nicht nach Wechsel.
- */
-function blendeAus(element: HTMLAudioElement, danach: () => void): void {
-  if (blende !== null) window.clearInterval(blende);
-  const start = element.volume;
-  let schritt = 0;
-  blende = window.setInterval(() => {
-    schritt += 1;
-    element.volume = Math.max(0, start * (1 - schritt / 12));
-    if (schritt >= 12) {
-      if (blende !== null) window.clearInterval(blende);
-      blende = null;
-      element.pause();
-      danach();
-    }
-  }, 35);
+function musikAdresse(stueck: string): string {
+  return `${MUSIK_BASIS}/klang/musik-${stueck}.mp3?v=playlist1`;
 }
 
-/**
- * Genau das Stück spielen, das laufen soll — oder gar keines.
- *
- * `stueck` ist der Dateiname ohne Endung und bewusst eine freie Zeichenkette:
- * Ein im Shop gekauftes Stück läuft damit ohne eine einzige Codeänderung.
- */
 function spieleStueck(stueck: string | null): void {
-  if (stueck === musikStueck) {
-    // Gleiches Stück, aber vielleicht kam der Regler gerade von 0 zurück.
-    if (musik && musik.paused && stueck !== null) void musik.play().catch(() => undefined);
-    if (musik) legeMusikLautstaerkeAn();
+  if (!stueck) {
+    musik?.pause();
     return;
   }
-  musikStueck = stueck;
-
-  if (stueck === null) {
-    if (musik) blendeAus(musik, () => undefined);
-    return;
-  }
-
-  const starte = (): void => {
+  if (!musik) {
     meldeTonsitzungAn();
-    if (!musik) {
-      musik = new Audio();
-      musik.loop = true;
-      musik.preload = 'none';
-      // Schon jetzt gesetzt, obwohl die Musik noch beim eigenen Ursprung
-      // liegt: Zieht sie später um, ist das eine Sache der Umgebung und
-      // nicht des Codes.
-      musik.crossOrigin = 'anonymous';
+    musik = new Audio();
+    musik.preload = 'none';
+    musik.crossOrigin = 'anonymous';
+    musik.addEventListener('ended', () => {
+      playlistStueck = reihenfolge[(reihenfolge.indexOf(playlistStueck) + 1) % reihenfolge.length]!;
+      richteMusik();
+    });
+  }
+  if (musikStueck !== stueck) {
+    musikStueck = stueck;
+    musik.src = musikAdresse(stueck);
+    if (einstiegSekunden > 0) {
+      musik.currentTime = einstiegSekunden;
+      einstiegSekunden = 0;
     }
-    musik.src = `${MUSIK_BASIS}/klang/musik-${stueck}.mp3`;
-    musik.volume = verstaerkung(einstellungen.musik);
-    // Fehlt das Stück, lehnt play() ab — dann bleibt es eben still.
-    void musik.play().catch(() => undefined);
-  };
-
-  if (musik && !musik.paused) blendeAus(musik, starte);
-  else starte();
+  }
+  musik.volume = verstaerkung(einstellungen.musik);
+  if (musik.paused) void musik.play().catch(() => undefined);
 }
 
 /**
@@ -493,15 +477,16 @@ export function probeMusik(stueck: string | null): void {
   }
   // Erst die Hintergrundmusik anhalten, sonst laufen zwei Stücke übereinander.
   musik?.pause();
-  musikStueck = null;
 
   probeStueck = stueck;
-  probe.src = `${MUSIK_BASIS}/klang/musik-${stueck}.mp3`;
+  probe.src = musikAdresse(stueck);
   // Der Regler kann auf 0 stehen: Wer vorhört, will hören. Deshalb ein fester,
   // gemäßigter Wert statt der Musiklautstärke.
   probe.volume = 0.55;
   void probe.play().catch(() => {
+    if (probeStueck !== stueck) return;
     probeStueck = null;
+    richteMusik();
     for (const ruf of horcher) ruf();
   });
   for (const ruf of horcher) ruf();
@@ -541,15 +526,30 @@ export function probePaket(paket: string | null, name: Klangname = 'karte-legen'
  * Der Horcher entfernt sich selbst — er wird genau einmal gebraucht.
  */
 export function starteKlang(): void {
+  try {
+    const position = JSON.parse(sessionStorage.getItem(musikPosition) ?? 'null');
+    if (position?.wahl === einstellungen.stueck && reihenfolge.includes(position.titel) && Number.isFinite(position.zeit)) {
+      playlistStueck = position.titel;
+      einstiegSekunden = Math.max(0, position.zeit);
+    }
+  } catch { /* Ohne gespeicherte Position beim gewählten Stück beginnen. */ }
+  window.addEventListener('pagehide', merkeMusikposition);
   meldeTonsitzungAn();
   const einmal = (): void => {
     weckeAuf();
     ladeVor();
+    richteMusik();
     window.removeEventListener('pointerdown', einmal);
     window.removeEventListener('keydown', einmal);
   };
   window.addEventListener('pointerdown', einmal, { once: true });
   window.addEventListener('keydown', einmal, { once: true });
+  // Auf Touchgeräten kann erst der abgeschlossene Tipp die Wiedergabe freigeben.
+  // Auch nach einer Systemunterbrechung kann der nächste Tipp sie fortsetzen.
+  window.addEventListener('click', () => {
+    if (musikGewuenscht && musik?.paused) richteMusik();
+  });
+
 
   /**
    * Beim Wegschalten den Ton loslassen.

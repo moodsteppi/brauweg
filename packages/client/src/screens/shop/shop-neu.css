@@ -240,3 +240,14 @@
   .shn.shn .shn-reiter button { font-size: 13px; }
   .shn .shn-raster, .shn .shn-waren { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.shn[data-gezeichnet] .shn-kopf {
+  min-height: clamp(5.5rem, 15dvh, 9.5rem);
+  align-items: flex-end;
+  padding-bottom: .65rem;
+  background: linear-gradient(0deg, #16271cd9, transparent 56%), url('/hub/shop-zeichnung.webp') center 53% / cover;
+}
+.shn[data-gezeichnet] .shn-reiter { padding-top: .5rem; }
+.shn[data-gezeichnet] .shn-rolle {
+  background: linear-gradient(160deg, #42372542, transparent 50%), #172c22;
+}

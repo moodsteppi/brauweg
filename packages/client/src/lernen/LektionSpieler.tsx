@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, api } from '../api';
+import { Lerntisch } from './Lerntisch';
 import { CardFront } from '../CardFace';
 import type { Deck } from '../decks';
 import { kartenBild } from '../figuren3d/grafik-neu';
@@ -328,6 +329,7 @@ function SchrittAnsicht({
     <div className="ln-schritt">
       <span className="hb-label">{schritt.titel}</span>
       <p className="ln-text">{schritt.text}</p>
+      {schritt.tisch && <Lerntisch tisch={schritt.tisch} deck={deck}/>}
 
       {schritt.art !== 'waehlen' && schritt.karten && schritt.karten.length > 0 && (
         <div className={`ln-reihe${schritt.karten.length > 6 ? ' is-dicht' : ''}`}>

@@ -6,8 +6,9 @@ import type { Woerterbuch } from '../woerterbuch';
  * Biom-Namen („Sternenhafen") sind Eigennamen und stehen nicht hier.
  */
 export default {
-  'start.mosaik.lernen': 'Spiel lernen',
-  'start.mosaik.lernenAria': 'Doppelkopf lernen. Lernpfad öffnen.',
+  'start.mosaik.lernen': 'Lernclub',
+  'start.mosaik.kurswahl': 'Kurs wählen',
+  'start.mosaik.lernenAria': 'Spiel und Lernpfad wählen.',
   'start.mosaik.browortAria': 'Browort. Wort des Tages öffnen.',
   'start.mosaik.wort': 'Dein Wort des Tages',
   'start.mosaik.entdecken': 'Finde dein nächstes Spiel',
@@ -165,15 +166,15 @@ export default {
   // Startkarten Lernserie (lernen/LernKarte) und Browort (browort/BrowortKarte)
   'startkarte.serie.eins': '{n} Tag Serie',
   'startkarte.serie.mehr': '{n} Tage Serie',
-  'startkarte.lernen.label': 'Doppelkopf lernen',
+  'startkarte.lernen.label': 'Lernclub',
   'startkarte.lernen.starten': 'Starte deine Serie',
   'startkarte.lernen.meisterHeute': 'Heute geschafft. Lern-Meister bist du schon.',
   'startkarte.lernen.brennen': 'Halte deine Flamme am Brennen.',
   'startkarte.lernen.heuteNoch': 'Heute geschafft - noch {rest} bis zum Lern-Meister.',
   'startkarte.lernen.lektion': 'Heute noch eine Lektion, sonst erlischt die Flamme.',
   'startkarte.lernen.einladung': '{ziel} Tage am Stück, dann gibt es ein Pinguin-Outfit.',
-  'startkarte.lernen.aria.eins': 'Doppelkopf lernen. Serie: {n} Tag. {unter}',
-  'startkarte.lernen.aria.mehr': 'Doppelkopf lernen. Serie: {n} Tage. {unter}',
+  'startkarte.lernen.aria.eins': 'Lernclub. Serie: {n} Tag. {unter}',
+  'startkarte.lernen.aria.mehr': 'Lernclub. Serie: {n} Tage. {unter}',
   'startkarte.browort.label': 'Browort · Wort des Tages',
   'startkarte.browort.erledigt': 'Für heute erledigt - morgen kommt ein neues Wort.',
   'startkarte.browort.wartet': 'Das Wort von heute wartet, sonst erlischt die Flamme.',

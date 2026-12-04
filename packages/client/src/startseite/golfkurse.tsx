@@ -72,9 +72,10 @@ function istProbe(): boolean {
  * Die Kurse mit den eigenen Bestwerten. Ohne Antwort vom Server (Probe)
  * gelten Beispielwerte; antwortet er, sind es die echten — auch null.
  */
-export function useKurse(): readonly Kurs[] {
+export function useKurse(aktiv = true): readonly Kurs[] {
   const [kurse, setKurse] = useState<readonly Kurs[]>(() => mitBestwerten(new Map()));
   useEffect(() => {
+    if (!aktiv) return;
     let lebt = true;
     Promise.resolve()
       .then(() => api.eigeneBestleistungen('golf'))
@@ -90,7 +91,7 @@ export function useKurse(): readonly Kurs[] {
     return () => {
       lebt = false;
     };
-  }, []);
+  }, [aktiv]);
   return kurse;
 }
 

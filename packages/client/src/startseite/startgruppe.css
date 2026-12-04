@@ -2191,11 +2191,33 @@
    „Spielen“ startet nur noch, eingestellt wird hier). */
 :is(.sg, .gg) .sg-modus-einstellung {
   display: grid;
-  grid-template-columns: 6.2em 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
   margin: 0 0 6px;
 }
+.sg .sg-modus-einstellung > :is(.sg-artvorschau, .gf-fun-wahl, .sg-kurswahl, [aria-label="Golf-Spielweise"]) {
+  grid-column: 1 / -1;
+}
+.sg .sg-kurswahl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .75rem;
+  margin-block: .45rem;
+  color: var(--sg-gold-hell);
+}
+.sg .sg-kurswahl select {
+  width: 100%; min-width: 0; min-height: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid #ba9453; border-radius: .4rem;
+  background: #19382e; color: #fff1d2; font: inherit;
+}
+.sg .sg-modus-einstellung > .sg-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.sg .sg-artvorschau > div:last-child { flex: 1; min-width: 0; }
 :is(.sg, .gg) .sg-modus-einstellung h3 {
   margin: 0;
   font: 400 14px var(--sg-anz);
@@ -2272,3 +2294,62 @@
 @media (prefers-reduced-motion: reduce) {
   .sg-figur-2d { animation: none !important; }
 }
+
+.sg .sg-blatt:has(.sg-modi) {
+  width: min(100%, 48rem);
+  max-width: 48rem;
+  max-height: 93dvh;
+  height: min(93dvh, 55rem);
+}
+.sg .sg-blatt:has(.sg-modi) .sg-blatt-inhalt { flex: 1; min-height: 4rem; }
+.sg .sg-blatt:has(.sg-modi) .sg-blatt-fuss { max-height: 48dvh; overflow-y: auto; }
+.sg .sg-modi { grid-template-columns: repeat(auto-fit,minmax(min(9rem,45%),1fr)); }
+.sg .sg-modus-zelle[data-an] { grid-column: auto; }
+.sg .sg-spielsuche {
+  flex: none; padding: .65rem .85rem; border: 1px solid #a87d45; border-radius: .55rem;
+  background: #261e16; color: #fff3d4; font: inherit;
+}
+.sg .sg-regelwahl { margin: .4rem 0; color: #ffdfa2; }
+.sg .sg-regelwahl summary { cursor: pointer; font-weight: bold; padding: .4rem 0; }
+.sg .sg-regelwahl div { display: grid; grid-template-columns: repeat(auto-fit,minmax(10rem,1fr)); }
+.sg .sg-regelwahl label { display: flex; align-items: center; gap: .45rem; min-height: 2.7rem; }
+.sg .sg-regelwahl input { accent-color: #efbd54; width: 1.15rem; height: 1.15rem; }
+.sg .sg-spielen[data-countdown] .sg-spielen-text strong { font-variant-numeric: tabular-nums; font-size: 2rem; }
+.sg .sg-artvorschau {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin-block: .5rem;
+  text-align: left;
+}
+.sg .sg-artvorschau > :is(img, .fl-vorschau-brett, .sg-golfminiatur) {
+  flex: 0 0 5rem;
+  width: 5rem;
+  max-height: 4.5rem;
+  object-fit: contain;
+}
+.sg .sg-artvorschau p { margin: .15rem 0; line-height: 1.35; }
+.sg .sg-artvorschau small { color: #e8c88e; }
+.sg .sg-bootwahl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem .8rem;
+  padding: .8rem;
+  border: 1px solid #aa8654;
+  border-radius: .6rem;
+  background: linear-gradient(90deg, #17362ff0, #17362fdc), url('/kartentisch/schwimmen/abend-am-see.webp') center / cover;
+  text-align: left;
+}
+.sg .sg-bootwahl label { display: grid; gap: .25rem; color: #f1e4c5; font-size: .9rem; }
+.sg .sg-bootwahl select {
+  min-width: 0; width: 100%; min-height: 2.5rem;
+  padding-inline: .5rem; border: 1px solid #967e57; border-radius: .35rem;
+  background: #19382e; color: #fff1d2; font: inherit;
+}
+.sg .sg-bootwahl small { align-self: end; padding-bottom: .6rem; color: #eee2c3; }
+.sg .sg-bootwahl .sg-geberwahl {
+  grid-column: 1 / -1; display: flex; align-items: center;
+  min-height: 2.6rem; gap: .5rem; border-top: 1px solid #827657;
+}
+.sg .sg-geberwahl input { accent-color: #dbb468; width: 1.1rem; height: 1.1rem; }
+.sg .sg-golfminiatur canvas { display: block; width: 100%; height: auto; }

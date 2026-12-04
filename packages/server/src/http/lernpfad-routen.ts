@@ -57,7 +57,7 @@ const spielKennung = z.object({ spiel: z.string().refine(istLernSpiel) });
  * Ramsch bleibt an: Ohne ihn wuerde bei drei Passen neu gegeben, und die
  * Uebung zaehlte eine Runde, in der man keine Karte gelegt hat.
  */
-const UEBUNGSTISCH: Record<LernSpiel, () => { config: object; rounds: number; seats: number }> = {
+const UEBUNGSTISCH: Partial<Record<LernSpiel, () => { config: object; rounds: number; seats: number }>> = {
   doppelkopf: () => ({
     config: { ...doppelkopf.defaultConfig(), training: true },
     rounds: doppelkopf.meta.rotationSize(4),
@@ -92,7 +92,9 @@ export function lernpfadRouten(app: FastifyInstance, deps: LernpfadRoutenDeps): 
 
   const uebung = async (request: FastifyRequest, spiel: LernSpiel): Promise<unknown> => {
     const accountId = await deps.requireAccount(request);
-    const { config, rounds, seats } = UEBUNGSTISCH[spiel]();
+    const erstelle = UEBUNGSTISCH[spiel];
+    if (!erstelle) throw notFound('lektionUnbekannt');
+    const { config, rounds, seats } = erstelle();
     const tisch = await createTable(deps.db, {
       accountId,
       gameId: spiel,

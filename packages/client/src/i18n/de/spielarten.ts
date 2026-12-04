@@ -76,11 +76,11 @@ export default {
 
   // Poker
   'spielart.easypoker.locker.name': 'Locker',
-  'spielart.easypoker.locker.text': 'Blinds 2/4.',
+  'spielart.easypoker.locker.text': '200 BroJetons Startgeld. Kleiner und großer Pflichteinsatz: 2/4.',
   'spielart.easypoker.abend.name': 'Abend',
-  'spielart.easypoker.abend.text': 'Blinds 5/10.',
+  'spielart.easypoker.abend.text': '500 BroJetons Startgeld. Kleiner und großer Pflichteinsatz: 5/10.',
   'spielart.easypoker.hoch.name': 'Hoch',
-  'spielart.easypoker.hoch.text': 'Blinds 20/40.',
+  'spielart.easypoker.hoch.text': '2.000 BroJetons Startgeld. Kleiner und großer Pflichteinsatz: 20/40.',
 
   // Farbduell
   'spielart.filler.nebel.name': 'Nebel',
@@ -122,7 +122,7 @@ export default {
   'spielart.brochess.bullet.name': 'Bullet',
   'spielart.brochess.bullet.text': '1 Minute für die ganze Partie.',
   'spielart.brochess.spezial.name': 'Spezial',
-  'spielart.brochess.spezial.text': 'Jedes Mal ein anderer Spezialmodus – Chess960, Drei-Schach, Nebel …',
+  'spielart.brochess.spezial.text': '10 Minuten pro Person. Der Zufall wählt eine Schachvariante, etwa Chess960, Drei-Schach oder Nebelschach.',
 
   // Partykiste
   'spielart.partykiste.turnier.name': 'Turnier',

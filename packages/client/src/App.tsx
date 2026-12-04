@@ -1,10 +1,10 @@
+import type { BockSuchstand } from './bock/api';
 import { Suspense, lazy, useEffect, useState } from 'react';
 
 import { ApiError, api, type Me } from './api';
 import { setzeSprachwahl, t } from './i18n';
 import { useSprache } from './i18n/useSprache';
 import { Ladekreis } from './Ladekreis';
-import { musikAn } from './klang';
 import { inApp } from './laufzeit';
 import { imUmfang } from './umfang';
 import { deckForGame, deckMitRuecken } from './decks';
@@ -198,7 +198,7 @@ type Screen =
    * ist der Stationstisch, von dem man kommt — dorthin springt der
    * Bildschirm nicht von selbst zurueck (siehe `bekannterTisch`).
    */
-  | { name: 'bock'; vonTisch?: string | null }
+  | { name: 'bock'; vonTisch?: string | null; suche?: BockSuchstand }
   /**
    * `vorher` merkt sich den Absprungpunkt: Wer vom Spieltisch aus ein Profil
    * oeffnet, muss an den Tisch zurueck - nicht auf die Startseite. Die
@@ -434,19 +434,6 @@ export function App(): React.JSX.Element {
   }, [kontoId]);
 
   /**
-   * Musik laeuft, solange jemand angemeldet ist.
-   *
-   * An genau einer Stelle statt in jedem Bildschirm: Welches Stueck spielt,
-   * steht ohnehin in den Einstellungen, und ein An-Aus je Bildschirm haette
-   * beim Wechsel Hub -> Tisch -> Hub jedes Mal neu angefangen. Vor der
-   * Anmeldung bleibt es still — wer noch tippt, wer er ist, will keine Musik.
-   */
-  useEffect(() => {
-    musikAn(me !== null);
-    return () => musikAn(false);
-  }, [me !== null]);
-
-  /**
    * Die Zurueck-Taste der Android-App (zuruecktaste.ts). Nur die zwei
    * Schritte, deren Ziel hier feststeht: aus einem Profil dorthin, wo es
    * geoeffnet wurde, und aus der Kartenlobby in die Spielauswahl — genau
@@ -589,6 +576,7 @@ export function App(): React.JSX.Element {
       return (
         <BockBildschirm
           bockId={bockId}
+          anfangsSuche={screen.suche}
           bekannterTisch={screen.vonTisch ?? null}
           onBock={setBockId}
           onTisch={(gameId, tableId) => setScreen({ name: 'table', gameId, tableId })}
@@ -1029,6 +1017,13 @@ export function App(): React.JSX.Element {
         onResume={(gameId, tableId) => setScreen({ name: 'table', gameId, tableId })}
         // Die Bock-Kachel der Startseite. Ohne `mehrkampf` im Umfang gibt es
         // den Bock nicht — dann bleibt die Kachel ohne Ziel.
+        onBockDirekt={imUmfang('mehrkampf') ? async () => {
+          const { bockApi } = await import('./bock/api');
+          const { bockId: aktiv } = await bockApi.aktiv();
+          const suche = aktiv ? undefined : await bockApi.sucheBetreten();
+          setBockId(aktiv ?? suche?.bockId ?? null);
+          setScreen({ name: 'bock', suche });
+        } : undefined}
         onBock={imUmfang('mehrkampf') ? () => setScreen({ name: 'bock' }) : undefined}
         onShowProfile={zeigeProfil}
         // Erst umschalten, dann speichern: Das Blatt wechselt ohne Wartezeit,

@@ -118,36 +118,23 @@ ist kein Randfall — dort läuft die Beta.
 
 ## Musik
 
-Vier Stücke, alle CC0 von OpenGameArt, zusammen 5,2 MB. Ausgesucht nach dem,
-was zu einem Kartenabend passt: Harfe, ruhig, ohne Gesang und ohne Bogen, der
-irgendwo hin will. Wer sie tauschen möchte, legt eine Datei desselben Namens
-hin.
+Die fünf am 04.12.2026 für die App gelieferten MP3s bilden eine gemeinsame Playlist.
+Nach dem fünften Stück beginnt die Folge von vorn. Die vier bisherigen Kennungen
+bleiben für gespeicherte Einstellungen und Käufe erhalten. Die Auslieferung
+verwendet 112 kbit/s Stereo und lädt jeweils das aktuelle Stück.
 
-Ein neues Stück ist eine Zeile und eine Datei:
+| Datei im Spiel | Gelieferte Aufnahme |
+|---|---|
+| musik-stube.mp3 | Der kleine Pinguin beim Kartentisch |
+| musik-wiese.mp3 | Warm Table Talk |
+| musik-traeume.mp3 | Browort and Quadorle |
+| musik-dorf.mp3 | Holztr Am Spieltisch |
+| musik-werkstatt.mp3 | Penguin Workshop Waltz |
 
-```
-musik('stube', 400)        →  public/klang/musik-stube.mp3
-```
+### Ablage
 
-**Kenney hat keine Schleifen**, nur Jingles, und FreePD ist inzwischen
-dauerhaft geschlossen — die Suche führt also nicht dorthin zurück.
-OpenGameArt hat eine CC0-Sammlung unter
-<https://opengameart.org/content/cc0-music-0>; sie ist nutzergepflegt,
-**deshalb die Lizenz immer auf der Einzelseite nachsehen** und nicht der
-Sammlung glauben.
-
-### Ab wann Musik nicht mehr ins Repo gehört
-
-Beschlossen ist: **je Biom eine Schleife, dazu je Spiel eigene.** Das sind
-sechs plus zwei, und damit kippt die Rechnung.
-
-| Umfang | Größe | Wo |
-|---|---|---|
-| 1–2 Stücke | bis 3 MB | Repo, `public/klang/` |
-| **3–4 Stücke** | **bis 6 MB** | **Repo — hier stehen wir gerade, bei 5,2 MB** |
-| ab 5 Stücken | 8 MB und mehr | eigener Ort |
-
-**Das nächste Stück ist also das, bei dem der Umzug ansteht.** Nicht später.
+Die fünf optimierten Dateien liegen zusammen unter 8 MB. Für zukünftige
+größere Musikpakete ist ein eigener Ablageort vorbereitet.
 
 Der Grund ist derselbe wie bei den Bildern: Railway lädt bei jedem Deploy das
 ganze Repo. 8 MB Musik, die kein Build anfasst und die die meisten Spieler nie

@@ -14,14 +14,17 @@ import './wuerfelglanz.css';
 
 const AUGEN = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 const DREHUNG: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+function Wuerfelbild({ wert }: { wert: number }) {
+  const [x, y] = DREHUNG[wert || 1]!;
+  return (<span className="wg-perspektive"><span className="wg-wuerfelkoerper" style={{ transform: `rotateX(${x}deg) rotateY(${y}deg)` }}>
+      {[1, 2, 3, 4, 5, 6].map(seite => <span key={seite} className={`wg-seite s-${seite}`} aria-hidden="true">{Array.from({ length: 9 }, (_, punkt) => <i key={punkt} className={AUGEN[seite]!.includes(punkt) ? 'punkt' : ''} />)}</span>)}
+    </span></span>);
+}
 export function Wuerfel({ wert, gehalten = false, rollt = false, disabled = false, index, onHalten }: {
   wert: number; gehalten?: boolean; rollt?: boolean; disabled?: boolean; index: number; onHalten?: () => void;
 }) {
-  const [x, y] = DREHUNG[wert || 1]!;
   return <button className={`wg-wuerfel${gehalten ? ' ist-gehalten' : ''}${rollt && !gehalten ? ' rollt' : ''}`} aria-label={`Würfel ${index + 1}: ${wert || 'noch nicht gewürfelt'}`} aria-pressed={gehalten} disabled={disabled} onClick={onHalten}>
-    <span className="wg-perspektive"><span className="wg-wuerfelkoerper" style={{ transform: `rotateX(${x}deg) rotateY(${y}deg)` }}>
-      {[1, 2, 3, 4, 5, 6].map(seite => <span key={seite} className={`wg-seite s-${seite}`} aria-hidden="true">{Array.from({ length: 9 }, (_, punkt) => <i key={punkt} className={AUGEN[seite]!.includes(punkt) ? 'punkt' : ''} />)}</span>)}
-    </span></span><span className="wg-halten">{gehalten ? 'Gehalten ✓' : wert ? 'Halten' : 'Bereit'}</span>
+    <Wuerfelbild wert={wert} /><span className="wg-halten">{gehalten ? 'Gehalten ✓' : wert ? 'Halten' : 'Bereit'}</span>
   </button>;
 }
 /** Vor jedem ersten Wurf bleiben die Würfel vollständig unter dem Becher. */
@@ -113,7 +116,8 @@ function NetzPartie({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   useEffect(() => { void api.tischMitCode(tableId).then(t => setCode(t.table.joinCode)).catch(() => {}); }, [tableId]);
   useEffect(() => { setBusy(false); }, [netz.view?.revision, netz.error, netz.connected]);
   const verlassen = () => {
-    if (netz.view?.finished || netz.table?.status === 'waiting') { gehe(); return; }
+    if (netz.view?.finished || netz.view?.view.fertig || netz.table?.status === 'finished' || netz.table?.status === 'abandoned') { onBack(); return; }
+    if (netz.table?.status === 'waiting') { gehe(); return; }
     fragen({ titel: 'Die Runde verlassen?', text: 'Dein Platz wird als verlassen gewertet. Du kannst die laufende Runde auch geöffnet lassen und später zurückkehren.', ja: 'Runde verlassen' }, gehe);
   };
   const senden = (a: Aktion) => { if (busy || !netz.connected) return; setBusy(true); netz.send(a); };
@@ -132,6 +136,9 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
 }) {
   const [bogen, setBogen] = useState(s.ich ?? s.amZug), [wahl, setWahl] = useState<Kategorie | null>(null), [rollt, setRollt] = useState(false);
   const [fragen, rueckfrage] = useRueckfrage();
+  const tablett = useRef<HTMLElement>(null);
+  const [tablettOben, setTablettOben] = useState(false);
+  const rolle = useRef<HTMLDivElement>(null);
   const vorher = useRef(`${s.zug}:${s.wurf}`);
   useEffect(() => { setWahl(null); }, [s.zug, s.wurf, bogen]);
   useEffect(() => {
@@ -140,6 +147,7 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
     setRollt(true); spiele('mischen', .4); const timer = setTimeout(() => setRollt(false), 660); return () => clearTimeout(timer);
   }, [s.zug, s.wurf]);
   useEffect(() => { if (s.fertig) spiele('runde-ende'); }, [s.fertig]);
+  useEffect(() => { if (rolle.current) rolle.current.scrollTop = 0; }, [s.zug]);
   const name = (i: number) => i === s.ich ? 'Du' : namen[i] ?? `Spieler ${i + 1}`;
   const dran = !s.fertig && s.ich !== null && s.ich === s.amZug;
   const gesperrt = busy || rollt || !verbunden;
@@ -153,14 +161,22 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
   };
   const eigenerStand = s.staende[s.ich ?? bogen]!;
   const platz = 1 + s.staende.filter((v, i) => !s.verlassen.includes(i) && v.gesamt > eigenerStand.gesamt).length;
-  return <main className="spe wg wg-spiel"><Kopf onBack={onBack} unter={s.sitze === 1 ? 'DEIN SOLO-MOMENT' : `${s.sitze} SPIELER · RUNDE ${Math.min(13, Math.floor(s.zug / s.sitze) + 1)} VON 13`} /><div className="wg-rolle">
+  return <main className="spe wg wg-spiel"><Kopf onBack={onBack} unter={s.sitze === 1 ? 'DEIN SOLO-MOMENT' : `${s.sitze} SPIELER · RUNDE ${Math.min(13, Math.floor(s.zug / s.sitze) + 1)} VON 13`} /><div className="wg-rolle" ref={rolle} onScroll={e => {
+    const rand = tablett.current?.getBoundingClientRect().bottom;
+    setTablettOben(rand !== undefined && rand <= e.currentTarget.getBoundingClientRect().top);
+  }}>
     {!verbunden && <p role="status" className="wg-fehler">Verbindung wird wiederhergestellt. Dein Bogen bleibt gespeichert. <button onClick={onNeuVerbinden}>Neu verbinden</button></p>}{fehler && <p role="alert" className="wg-fehler">{fehler}</p>}
     {s.fertig && <section className="wg-ergebnis"><span>✦</span><small>PARTIE BEENDET</small><h2>{s.ich === null ? 'Die Würfel sind gefallen' : s.sitze === 1 ? 'Dein Bogen glänzt' : s.verlassen.includes(s.ich) ? 'Runde verlassen' : platz === 1 ? 'Ganz vorne mit dabei!' : `Platz ${platz} für dich`}</h2><strong>{eigenerStand.gesamt}<small>Punkte{eigenerStand.bonus ? ' · inklusive 35 Bonuspunkten' : ''}</small></strong><button className="wg-gold" onClick={onBack}>Zurück zu Würfelglanz</button></section>}
     {!s.fertig && <><div className="wg-zugstatus" role="status"><span className={dran ? 'wg-leuchtet' : ''} />{dran ? 'Du bist am Zug' : `${name(s.amZug)} würfelt`}<b>Wurf {s.wurf}/3</b></div>
-      <section className="wg-wuerfeltablett" aria-label="Deine fünf Würfel">{s.wurf === 0 ? <Wuerfelbecher /> : <div className="wg-wuerfelreihe">{s.wuerfel.map((wert, index) => <Wuerfel key={index} wert={wert} index={index} gehalten={s.gehalten[index]} rollt={rollt} disabled={!dran || gesperrt || !aktionen.some(a => a.art === 'halten' && a.index === index)} onHalten={() => { spiele('tipp'); onAktion({ art: 'halten', index }); }} />)}</div>}
+      <section ref={tablett} className="wg-wuerfeltablett" aria-label="Deine fünf Würfel">{s.wurf === 0 ? <Wuerfelbecher /> : <div className="wg-wuerfelreihe">{s.wuerfel.map((wert, index) => <Wuerfel key={index} wert={wert} index={index} gehalten={s.gehalten[index]} rollt={rollt} disabled={!dran || gesperrt || !aktionen.some(a => a.art === 'halten' && a.index === index)} onHalten={() => { spiele('tipp'); onAktion({ art: 'halten', index }); }} />)}</div>}
         <p>{!dran ? `${name(s.amZug)} ist am Zug. Du kannst die Bögen ansehen.` : s.wurf === 0 ? 'Dein erster Wurf wartet auf dich.' : s.wuerfel.every(w => w === s.wuerfel[0]) ? '✦ Fünferglanz! Fünf gleiche Würfel.' : s.wurf < 3 ? 'Tippe auf die Würfel, die du behalten möchtest.' : 'Drei Würfe geschafft. Wähle dein Wertungsfeld.'}</p>
         <button className="wg-gold wg-wurfknopf" disabled={!dran || gesperrt || !darfWurf} onClick={() => onAktion({ art: 'wuerfeln' })}>{busy ? 'Wird bestätigt…' : rollt ? 'Die Würfel rollen…' : !dran ? 'Mitspieler am Zug' : s.wurf === 0 ? 'Würfeln' : s.wurf >= 3 ? 'Jetzt Punkte eintragen' : s.gehalten.every(Boolean) ? 'Alle Würfel gehalten' : `Noch einmal würfeln · ${3 - s.wurf} übrig`}</button>
-      </section></>}
+      </section>
+      {tablettOben && s.wurf > 0 && <div className="wg-wurfanker">
+        <button className="wg-wurfstreifen" aria-label={`Würfel: ${s.wuerfel.join(', ')}. Zurück zum Würfeltablett`} onClick={() => rolle.current?.scrollTo({ top: 0 })}>
+          {s.wuerfel.map((wert, i) => <span key={i} className={s.gehalten[i] ? 'ist-gehalten' : ''}><Wuerfelbild wert={wert} /></span>)}
+        </button>
+      </div>}</>}
     <div className="wg-boegen" role="tablist" aria-label="Wertungsbögen">{s.staende.map((stand, i) => <button role="tab" aria-selected={bogen === i} key={i} onClick={() => setBogen(i)} className={`${bogen === i ? 'ist-gewaehlt' : ''}${s.amZug === i && !s.fertig ? ' ist-am-zug' : ''}`}><span>{name(i)}{s.verlassen.includes(i) ? ' · verlassen' : ''}</span><b>{stand.gesamt}</b></button>)}</div>
     <section className="wg-wertungsbogen"><header><h2>{bogen === s.ich ? 'Dein Wertungsbogen' : `Wertungsbogen · ${name(bogen)}`}</h2><small>{s.staende[bogen]!.felder}/13 Felder</small></header>
       {s.kategorien.map((k, i) => <div key={k.id}>{i === 6 && <div className="wg-bonus"><span>Zahlenbonus <b>{s.staende[bogen]!.oben}/63</b></span><strong>{s.staende[bogen]!.bonus ? '+35 ✓' : '+35 Punkte'}</strong><i style={{ width: `${Math.min(100, s.staende[bogen]!.oben / 63 * 100)}%` }} /></div>}<button className={`wg-wertungszeile${wahl === k.id ? ' ist-vorgemerkt' : ''}${s.boegen[bogen]![k.id] !== undefined ? ' ist-fest' : ''}`} disabled={bogen !== s.ich || !dran || gesperrt || !darfEintragen(k.id)} aria-pressed={wahl === k.id} aria-label={`${k.name}: ${k.hinweis}`} onClick={() => setWahl(k.id)}><span><strong>{k.name}</strong><small>{k.hinweis}</small></span><b>{s.boegen[bogen]![k.id] ?? (bogen === s.ich && dran && s.wurf > 0 ? `+${s.moeglich[k.id] ?? 0}` : '·')}</b></button></div>)}

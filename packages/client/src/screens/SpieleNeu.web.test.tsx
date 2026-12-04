@@ -116,3 +116,17 @@ describe('Spiele auf der Webseite', () => {
     expect(screen.queryByText('BroweG-Bock')).toBeNull();
   });
 });
+
+it('trennt die drei Controller-Einstiege von Home und lässt über weitere Spiele abstimmen', async () => {
+  render(<SpieleNeu nurBroRemote me={{stats: []} as unknown as Me} offen={null} onOeffne={vi.fn()}
+    onPick={vi.fn()} onSolo={vi.fn()} onBald={vi.fn()} onSammlung={vi.fn()} />);
+  expect(screen.getAllByRole('link').map(a => a.getAttribute('href'))).toEqual([
+    '/broremote?spiel=building', '/broremote?spiel=brotanks', '/broremote?spiel=kegeln',
+  ]);
+  expect(screen.queryByText('Doppelkopf')).toBeNull();
+  fireEvent.click(await screen.findByRole('button', {name:/Kommt bald/}));
+  fireEvent.click(within(zeile('Rommé')).getByRole('button', {name:'Dafür'}));
+  await act(async () => {});
+  expect(vote).toHaveBeenCalledWith('romme');
+  expect(within(zeile('Rommé')).getByRole('button', {name:'Abgestimmt'})).toBeDisabled();
+});

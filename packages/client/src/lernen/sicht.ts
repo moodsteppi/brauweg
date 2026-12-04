@@ -15,7 +15,11 @@ export interface LernStichKarte {
   karte: Card;
 }
 
-export type LernSchritt =
+export type LernTisch =
+  | { art: 'auslage'; oben: Card[]; unten: Card[]; darunter: Card[]; obenDarunter: Card[]; antwortIndex: number[] }
+  | { art: 'board'; hand: Card[]; board: Card[] };
+
+export type LernSchritt = (
   /**
    * `karten`: Spielkarten zur Anschauung (Doppelkopf). `einheiten`: Recken aus
    * dem Tafelrunde-Katalog, der Bildschirm legt das Portraet dazu.
@@ -44,7 +48,7 @@ export type LernSchritt =
       richtig: number;
       hinweis: string;
       merke: string;
-    };
+    }) & { tisch?: LernTisch };
 
 export interface Lektion {
   id: string;

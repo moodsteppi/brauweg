@@ -661,7 +661,8 @@ export async function verlasseKiTisch(
   if (menschen.length !== 1 || menschen[0]?.accountId !== accountId) return false;
   // Ohne einen einzigen Bot ist das kein KI-Match, sondern ein Tisch, dessen
   // Mitspieler noch kommen sollen — den raeumt die Wartelogik.
-  if (!seats.some((seat) => seat.isBot)) return false;
+  const soloWuerfel = table.gameId === 'wuerfelglanz' && seats.length === 1;
+  if (!soloWuerfel && !seats.some((seat) => seat.isBot)) return false;
 
   await db
     .update(s.gameTable)

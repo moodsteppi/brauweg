@@ -1,0 +1,326 @@
+[
+  {
+    "id": "doppelkopf",
+    "name": "Doppelkopf",
+    "gruppe": "Kartenspiele",
+    "original": "/hub/banner-doppelkopf.webp"
+  },
+  {
+    "id": "skat",
+    "name": "Skat",
+    "gruppe": "Kartenspiele",
+    "original": "/hub/banner-skat.webp"
+  },
+  {
+    "id": "schwimmen",
+    "name": "Schwimmen",
+    "gruppe": "Kartenspiele",
+    "original": "/kartentisch/schwimmen/abend-am-see.webp"
+  },
+  {
+    "id": "dreckbro",
+    "name": "DreckBro",
+    "gruppe": "Kartenspiele",
+    "original": "/broremote/ausbau/dreckbro.webp"
+  },
+  {
+    "id": "brobluff",
+    "name": "Bro Bluff",
+    "gruppe": "Kartenspiele",
+    "original": "/brobluff/icon.webp"
+  },
+  {
+    "id": "wizard",
+    "name": "Zauberer",
+    "gruppe": "Kartenspiele",
+    "original": "/hub/banner-zauberer.webp"
+  },
+  {
+    "id": "cambio",
+    "name": "Cambio",
+    "gruppe": "Kartenspiele",
+    "original": "/hub/banner-cambio.webp"
+  },
+  {
+    "id": "easypoker",
+    "name": "Poker",
+    "gruppe": "Kartenspiele",
+    "original": "/hub/banner-poker.webp"
+  },
+  {
+    "id": "wuerfelglanz",
+    "name": "Würfelglanz",
+    "gruppe": "Würfelspiele",
+    "original": "/hub/banner-wuerfelglanz.webp"
+  },
+  {
+    "id": "broremote",
+    "name": "BroRemote",
+    "gruppe": "BroRemote & Online-Arena",
+    "original": "/broremote/ausbau/broremote.webp"
+  },
+  {
+    "id": "building",
+    "name": "Bro Building Battle",
+    "gruppe": "BroRemote & Online-Arena",
+    "original": "/broremote/baumeister.webp"
+  },
+  {
+    "id": "brotanks",
+    "name": "BroTanks",
+    "gruppe": "BroRemote & Online-Arena",
+    "original": "/broremote/ausbau/tanks.webp"
+  },
+  {
+    "id": "jumpjam",
+    "name": "Bro Jump Jam",
+    "gruppe": "BroRemote & Online-Arena",
+    "original": null
+  },
+  {
+    "id": "ice-clash",
+    "name": "Bro Ice Clash",
+    "gruppe": "BroRemote & Online-Arena",
+    "original": "/ice-clash/titel.webp"
+  },
+  {
+    "id": "tanks-online",
+    "name": "BroTanks Online",
+    "gruppe": "BroRemote & Online-Arena",
+    "original": "/broremote/ausbau/tanks.webp"
+  },
+  {
+    "id": "golf",
+    "name": "Golf",
+    "gruppe": "Echtzeit",
+    "original": "/hub/banner-minigolf.webp"
+  },
+  {
+    "id": "kegeln",
+    "name": "Pinguin-Kegeln",
+    "gruppe": "Echtzeit",
+    "original": "/kegeln/kachel.webp"
+  },
+  {
+    "id": "brocooked",
+    "name": "BroCooked",
+    "gruppe": "Echtzeit",
+    "original": "/hub/banner-brocooked.webp"
+  },
+  {
+    "id": "feldherr",
+    "name": "Feldherr",
+    "gruppe": "Echtzeit",
+    "original": "/hub/banner-feldherr.webp"
+  },
+  {
+    "id": "tafelrunde",
+    "name": "Tafelrunde",
+    "gruppe": "Denken & Strategie",
+    "original": "/hub/banner-tafelrunde.webp"
+  },
+  {
+    "id": "brochess",
+    "name": "BroChess",
+    "gruppe": "Denken & Strategie",
+    "original": "/hub/banner-brochess.webp"
+  },
+  {
+    "id": "eiland",
+    "name": "Eiland",
+    "gruppe": "Denken & Strategie",
+    "original": "/hub/banner-eiland.webp"
+  },
+  {
+    "id": "filler",
+    "name": "Farbduell",
+    "gruppe": "Denken & Strategie",
+    "original": "/hub/banner-farbduell.webp"
+  },
+  {
+    "id": "mememory",
+    "name": "Mememory",
+    "gruppe": "Denken & Strategie",
+    "original": "/hub/banner-mememory.webp"
+  },
+  {
+    "id": "prosubway",
+    "name": "Pro-Subway",
+    "gruppe": "Solo & Modi",
+    "original": "/hub/banner-prosubway.webp"
+  },
+  {
+    "id": "kartenmanufaktur",
+    "name": "Kartenmanufaktur",
+    "gruppe": "Solo & Modi",
+    "original": "/manufaktur/werkstatt-hero.webp"
+  },
+  {
+    "id": "flyingbro",
+    "name": "Flying Bro",
+    "gruppe": "Solo & Modi",
+    "original": "/flyingbro/bro-pelle-flug.webp"
+  },
+  {
+    "id": "browort",
+    "name": "Browort",
+    "gruppe": "Solo & Modi",
+    "original": "/hub/browort-icon.webp"
+  },
+  {
+    "id": "quadorle",
+    "name": "Quadorle",
+    "gruppe": "Solo & Modi",
+    "original": null
+  },
+  {
+    "id": "clanwort",
+    "name": "Clanwort",
+    "gruppe": "Solo & Modi",
+    "original": null
+  },
+  {
+    "id": "brosiedler",
+    "name": "Brosiedler",
+    "gruppe": "Solo & Modi",
+    "original": "/brosiedler/titel.webp"
+  },
+  {
+    "id": "mehrkampf",
+    "name": "BroweG-Bock",
+    "gruppe": "Solo & Modi",
+    "original": "/hub/banner-mehrkampf.webp"
+  },
+  {
+    "id": "partykiste",
+    "name": "Partykiste",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-partykiste.webp"
+  },
+  {
+    "id": "pk-imposter",
+    "name": "Imposter",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-imposter.webp"
+  },
+  {
+    "id": "pk-busfahrer",
+    "name": "Bus fahren",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-busfahrer.webp"
+  },
+  {
+    "id": "pk-koenigsbecher",
+    "name": "Königsbecher",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-koenigsbecher.webp"
+  },
+  {
+    "id": "pk-wahrheitpflicht",
+    "name": "Wahrheit oder Pflicht",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-wahrheitpflicht.webp"
+  },
+  {
+    "id": "pk-niemals",
+    "name": "Ich hab noch nie",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-niemals.webp"
+  },
+  {
+    "id": "pk-wereher",
+    "name": "Wer würde eher?",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-wereher.webp"
+  },
+  {
+    "id": "pk-werbinich",
+    "name": "Wer bin ich?",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-werbinich.webp"
+  },
+  {
+    "id": "pk-bombe",
+    "name": "Bombe",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-bombe.webp"
+  },
+  {
+    "id": "pk-quiz",
+    "name": "Quiz",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-quiz.webp"
+  },
+  {
+    "id": "pk-schaetzen",
+    "name": "Schätzen",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-schaetzen.webp"
+  },
+  {
+    "id": "pk-entweder",
+    "name": "Entweder oder",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-entweder.webp"
+  },
+  {
+    "id": "pk-kategorien",
+    "name": "Kategorien-Battle",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-kategorien.webp"
+  },
+  {
+    "id": "pk-mehrheit",
+    "name": "Mehrheitsraten",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-mehrheit.webp"
+  },
+  {
+    "id": "pk-zehnsekunden",
+    "name": "10 Sekunden",
+    "gruppe": "Partykiste",
+    "original": "/hub/banner-pk-zehnsekunden.webp"
+  },
+  {
+    "id": "schafkopf",
+    "name": "Schafkopf",
+    "gruppe": "Angekündigt",
+    "original": "/hub/bald-schafkopf.webp"
+  },
+  {
+    "id": "romme",
+    "name": "Rommé",
+    "gruppe": "Angekündigt",
+    "original": "/hub/bald-romme.webp"
+  },
+  {
+    "id": "maumau",
+    "name": "Mau-Mau",
+    "gruppe": "Angekündigt",
+    "original": "/hub/bald-maumau.webp"
+  },
+  {
+    "id": "backgammon",
+    "name": "Backgammon",
+    "gruppe": "Angekündigt",
+    "original": "/hub/bald-backgammon.webp"
+  },
+  {
+    "id": "bauernskat",
+    "name": "Bauernskat",
+    "gruppe": "Angekündigt",
+    "original": "/hub/bald-bauernskat.webp"
+  },
+  {
+    "id": "werwolf",
+    "name": "Werwolf",
+    "gruppe": "Angekündigt",
+    "original": "/hub/spielwahl-bald.webp"
+  },
+  {
+    "id": "phase10",
+    "name": "Stufenrommé",
+    "gruppe": "Angekündigt",
+    "original": "/hub/bald-phase10.webp"
+  }
+]

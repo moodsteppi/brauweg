@@ -170,6 +170,11 @@ export default function IceClash() {
    */
   const schnellGestartet = useRef(false);
   useEffect(() => {
+    if (fortsetzen && !aktiv && !schnellGestartet.current && kontoGeladen && new URLSearchParams(location.search).get('heim') === '1') {
+      schnellGestartet.current = true;
+      wiederaufnehmen();
+      return;
+    }
     if (schnellGestartet.current || !kontoGeladen || aktiv || fortsetzen) return;
     if (new URLSearchParams(location.search).get("schnell") !== "1") return;
     schnellGestartet.current = true;
@@ -187,6 +192,9 @@ export default function IceClash() {
   const link = stand
     ? `${apiBase || location.origin}/ice-clash?raum=${stand.code}`
     : "";
+  if (new URLSearchParams(location.search).get('heim') === '1' && (aktiv || fortsetzen) && (!stand || stand.phase === 'lobby') && !fehler) {
+    return <main className="ice-app ice-stube"><p role="status">Arena wird geöffnet …</p><a href="/">Startseite</a></main>;
+  }
   return (
     <main className={"ice-app " + (spiel ? "ice-im-spiel" : "ice-stube")}>
       <header className="ice-kopf">

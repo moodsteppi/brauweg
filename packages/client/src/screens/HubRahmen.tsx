@@ -160,7 +160,8 @@ export function NeuerRahmen<T extends Reiter>({
 
       <nav className="hb-tabs" aria-label={t('rahmen.bereiche')}>
         {tabFolge.map((r) => {
-          const label = t(`rahmen.reiter.${r}`);
+          const remote = r === 'spiele' && neuerKopf;
+          const label = remote ? 'BroRemote' : t(`rahmen.reiter.${r}`);
           const haupt = r === 'spielen';
           // Punkt am Profil: Geburtstagsgeschenk. Punkt am Start: unter „Heute"
           // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
@@ -189,6 +190,8 @@ export function NeuerRahmen<T extends Reiter>({
                 <span className="hb-tab-rund">
                   <ReiterBild reiter={r} />
                 </span>
+              ) : remote ? (
+                <img className="hb-nav-bild" src="/hub/navigation/broremote.svg" alt="" />
               ) : (
                 <ReiterBild reiter={r} />
               )}

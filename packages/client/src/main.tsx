@@ -7,7 +7,7 @@ import { merkeHerkunft } from './herkunft';
 import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
-import { starteKlang } from './klang';
+import { musikAn, starteKlang } from './klang';
 import './styles.css';
 import './app-hintergrund.css';
 import './screens/hub-holzrahmen.css';
@@ -18,6 +18,7 @@ import './screens/hub-details.css';
 // bevor irgendetwas klingt, sonst haelt iOS beim ersten Ton die Musik in
 // anderen Apps an. Geladen wird dabei noch nichts.
 starteKlang();
+musikAn(true);
 
 // Ebenfalls vor dem ersten Bild und einmal fuer alles: Ein Knopf, von dem
 // der Finger weit weggezogen wurde, loest nicht aus (siehe druckabbruch.ts).
@@ -223,7 +224,8 @@ const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) =>
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
-const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
+const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
+const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe name="Du" schliessen={() => location.assign('/?dev=hub&tab=spiele')} /> : devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
   <ProbeStart />
 ) : devHub ? (
   <ProbeHub />
