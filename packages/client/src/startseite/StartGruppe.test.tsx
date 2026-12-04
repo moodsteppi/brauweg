@@ -76,3 +76,22 @@ it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {
   expect(screen.queryByRole('button', { name: 'Belohnungen' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Tagesaufgaben' })).toBeNull();
 });
+
+it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-Knopf', async () => {
+  const keys = ['brauweg.heimspiel.' + probeKonto().id, 'brauweg.start.auffuellen'];
+  const vorher = keys.map(key => localStorage.getItem(key));
+  try {
+    zeige();
+    fireEvent.click(screen.getByRole('button', {name:'Modus ändern'}));
+    fireEvent.change(screen.getByRole('combobox', {name:'Kurs'}), {target:{value:'piratenbucht'}});
+    fireEvent.click(screen.getByRole('radio', {name:'Online-Spieler suchen'}));
+    await act(async () => { fireEvent.click(screen.getByRole('button', {name:'Auswählen'})); });
+    expect(screen.getByRole('button', {name:'Spielen · Golf'})).toHaveTextContent('Golf · Piratenbucht · online');
+  } finally {
+    keys.forEach((key, index) => {
+      const wert = vorher[index];
+      if (wert == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, wert);
+    });
+  }
+});

@@ -693,6 +693,7 @@ export function StartGruppe({
       )}
 
       <Buehne
+        suchBalken={suchBalken}
         kapazitaet={kapazitaet}
         gruppe={mitglieder}
         fuehrt={fuehrend}
@@ -715,7 +716,6 @@ export function StartGruppe({
         </div>
       )}
 
-      {suchBalken}
       {/* Entwurf C (Robin, 29.11.2026): Der Modus steckt im Spielen-Knopf — rundes Spielbild links,
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
@@ -740,9 +740,9 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, sichtModus.art, passt.art === 'bots' || !allein ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
-              {sekunden == null && passt.art !== 'passt' && <em data-art={passt.art}>{passt.art === 'bots' && auffuellen === 'online' ? 'Freie Plätze werden online besetzt' : passt.text}</em>}
+              {sekunden == null && passt.art !== 'passt' && <em data-art={passt.art}>{passt.art === 'bots' && auffuellen === 'online' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
           </button>
           <button
@@ -992,6 +992,7 @@ export function useHoehe<T extends HTMLElement>(): [React.RefObject<T | null>, n
 }
 
 function Buehne({
+  suchBalken,
   kapazitaet,
   gruppe,
   fuehrt,
@@ -1000,6 +1001,7 @@ function Buehne({
   onPlus,
   onIch,
 }: {
+  suchBalken: React.ReactNode;
   kapazitaet: number;
   gruppe: readonly Mitglied[];
   fuehrt: string;
@@ -1036,7 +1038,7 @@ function Buehne({
 
   return (
     <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={`Gruppe ${gruppe.length} von ${kapazitaet}`}>
-      {!allein && <div className="sg-buehne-schild">{`Gruppe ${gruppe.length}/${kapazitaet}`}</div>}
+      {suchBalken ?? (!allein && <div className="sg-buehne-schild">{`Gruppe ${gruppe.length}/${kapazitaet}`}</div>)}
       {allein && kapazitaet > 1 && (
         <>
           <PlusPlatz x={0.15} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />

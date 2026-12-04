@@ -2353,3 +2353,38 @@
 }
 .sg .sg-geberwahl input { accent-color: #dbb468; width: 1.1rem; height: 1.1rem; }
 .sg .sg-golfminiatur canvas { display: block; width: 100%; height: auto; }
+
+/* Die beiden äußeren Tasten behalten ihren Platz. Der Spielname erhält die
+   verbleibende Breite, auch bei langen Spielarten und Online-Besetzung. */
+.sg[data-startseite] .sg-knoepfe {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(5px, 2vw, 10px);
+}
+.sg[data-startseite] .sg-unten .sg-spielen {
+  /* Raum für Titel, Spielart und Besetzung auch während des Countdowns reservieren. */
+  min-height: calc(3.75rem + 36px);
+  min-width: 0;
+  padding-inline-start: clamp(40px, 13vw, 72px);
+}
+.sg[data-startseite] .sg-spielen .sg-medaillon {
+  width: clamp(50px, 16vw, 78px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.sg[data-startseite] .sg-spielen-text {
+  width: 100%;
+}
+.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sg[data-startseite] .sg-buehne > .sg-suchbalken {
+  position: absolute;
+  inset-inline: 14px;
+  top: 62px;
+  max-width: 32rem;
+  margin-inline: auto;
+  z-index: 4;
+}
