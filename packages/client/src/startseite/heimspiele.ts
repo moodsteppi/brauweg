@@ -8,7 +8,7 @@ import { zeichnung } from '../illustrationen';
 
 const HEIMTISCHE = new Set([
   'doppelkopf', 'wizard', 'cambio', 'feldherr', 'skat', 'mememory', 'easypoker',
-  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'dreckbro', 'wuerfelglanz',
+  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'dreckbro', 'wuerfelglanz', 'bauernskat',
 ]);
 
 export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modus[] {

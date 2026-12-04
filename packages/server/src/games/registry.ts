@@ -23,6 +23,7 @@ import { brocooked } from '@brauweg/game-brocooked';
 import { cambio } from '@brauweg/game-cambio';
 import { doppelkopf } from '@brauweg/game-doppelkopf';
 import { brobluff } from '@brauweg/game-brobluff';
+import { bauernskat } from '@brauweg/game-bauernskat';
 import { kegeln } from '@brauweg/game-kegeln';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
@@ -58,6 +59,7 @@ const MODULES: readonly AnyGameModule[] = [
   kegeln as unknown as AnyGameModule,
   dreckbro as unknown as AnyGameModule,
   wuerfelglanz as unknown as AnyGameModule,
+  bauernskat as unknown as AnyGameModule,
 ];
 
 /**
@@ -72,7 +74,7 @@ const PREVIEW: readonly GameMeta[] = (
     ['romme', [2, 3, 4, 5, 6]],
     ['maumau', [2, 3, 4, 5]],
     ['backgammon', [2]],
-    ['bauernskat', [2]],
+    // `bauernskat` stand hier bis zum 04.12.2026 — jetzt ein Modul (Tuerchen 23).
     // Party-Runde mit Rollen und Nachtphase. Braucht freien Text zwischen
     // Sitzen (Diskussion, Abstimmung) - das ist ein Moderationsfall
     // (Plan M8) und deshalb erst nach der Beta spielbar, nicht nur Vorschau.
@@ -265,6 +267,10 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      muss `dreckbro` statt `drecksau` stehen. */
   brobluff: { web: 'spielbar', app: 'spielbar' },
   dreckbro: { web: 'spielbar', app: 'spielbar' },
+  /* Seit dem 04.12.2026 im Code, fuer Tuerchen 23 des Adventskalenders
+     (Robin). Im Dezember sperrt der Kalender es ohnehin bis zu seiner Tuer;
+     danach entscheidet UMFANG, in dem `bauernskat` seit der Vorschau steht. */
+  bauernskat: { web: 'spielbar', app: 'spielbar' },
   wuerfelglanz: { web: 'spielbar', app: 'spielbar' },
   /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
      auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am

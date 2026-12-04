@@ -1,6 +1,6 @@
 # Brauweg — für Agenten
 
-Kartenspiel-Plattform, **siebzehn Spiele haben ein Modul**: Doppelkopf,
+Kartenspiel-Plattform, **neunzehn Spiele haben ein Modul**: Doppelkopf,
 Zauberer, Skat, Cambio, Poker (easypoker), Mememory, Filler (in der Oberfläche
 „Farbduell"), Eiland, Feldherr, Tafelrunde, Golf, Partykiste, BroCooked,
 BroChess (Schach zu zweit, seit dem 25.09.2026 — hält sich an jede Annahme
@@ -8,7 +8,10 @@ der Schnittstelle), DreckBro (Pinguine einsauen, 2–5 Spieler, seit dem
 04.11.2026 — ebenso) und Würfelglanz (Würfelspiel für 1–6, seit dem
 27.11.2026, **nur in der iOS-App**: `nurIos` in der Meta) und Pinguin-Kegeln
 (Bowling reihum, seit dem 30.11.2026; die Physik ist Rapier als WebAssembly,
-und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`). Daneben laufen
+und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`), BroBluff und
+Bauernskat (Skat zu zweit mit offener Auslage, seit dem 04.12.2026 für
+Türchen 23 — hält sich an jede Annahme der Schnittstelle, `legalActions` ist
+vollständig). Daneben laufen
 Spiele ohne Modul an der Tischschicht vorbei — Runner, Kartenmanufaktur,
 Browort, Flying Bro, BroRemote, Bro Ice Clash; sie stehen gesammelt im Kopf
 von `docs/STAND.md`. Nach außen heißt das Projekt seit dem 02.11.2026
@@ -307,8 +310,9 @@ nicht erst im Betrieb als leere Anzeige auffällt, hält `src/vertrag/` je
 Spiel die Client-Typen gegen die echte Modulsicht: beim Übersetzen (die
 Modulsicht muss auf den Client-Typ passen, und kein Feld darf nur noch im
 Client stehen) und beim Prüfen (eine mit Bots gespielte Partie muss jedes
-Feld auch wirklich liefern). Gedeckt sind fünfzehn der sechzehn Spiele — für
-Würfelglanz fehlt der Vertrag noch (Stand 27.11.2026). Ein neues Spiel
+Feld auch wirklich liefern). Gedeckt sind sechzehn der neunzehn Spiele — für
+Würfelglanz, Pinguin-Kegeln und BroBluff fehlt der Vertrag noch (Stand
+04.12.2026). Ein neues Spiel
 bekommt eine Datei nach demselben Muster — und beschreibt seine Sicht **nicht
 im Bildschirm**, sondern in `src/minispiele/<spiel>/sicht.ts`: Ein Vertrag,
 der aus einer `.tsx` importiert, zieht React in den Test.

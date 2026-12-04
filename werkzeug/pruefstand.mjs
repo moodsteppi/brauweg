@@ -60,6 +60,7 @@ const BEKANNT = [
   ["game-brocooked", "BroCooked"],
   ["game-brochess", "BroChess"],
   ["game-dreckbro", "DreckBro"],
+  ["game-bauernskat", "Bauernskat"],
 ];
 
 // Farbcodes fallen weg — als echte Steuerzeichen (vitest an einem Terminal)

@@ -363,7 +363,8 @@ test('alle 12 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', 
   // 14 seit dem 03.12.2026: Tafelrunde ist in der App spielbar (Robin).
   // 12 seit dem 04.12.2026: Golf (Tuerchen 12) und Zauberer (Tuerchen 8) sind
   // in der App spielbar (Update 1.3).
-  assert.equal(bald.length, 12);
+  // 11 seit dem 04.12.2026 abends: Bauernskat hat ein Modul (Tuerchen 23).
+  assert.equal(bald.length, 11);
   for (const spiel of bald) {
     assert.equal(spiel.abstimmbar, true, spiel.id);
     const res = await s.app.inject({ method: 'POST', url: `/api/games/${spiel.id}/vote`, headers: s.anna('app') });

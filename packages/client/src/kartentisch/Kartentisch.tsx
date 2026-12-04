@@ -37,7 +37,7 @@ export { kartentischNeu } from './wunsch';
 import type { Haltung } from './pinguine';
 
 /** Spiele mit eigener Stube. */
-export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer' | 'poker' | 'dreckbro' | 'brobluff';
+export type KtSpiel = 'doko' | 'skat' | 'cambio' | 'zauberer' | 'poker' | 'dreckbro' | 'brobluff' | 'bauernskat';
 
 export function KtRaum({ spiel }: { spiel: KtSpiel }): React.JSX.Element {
   return (
@@ -78,6 +78,11 @@ const REQUISITEN: Record<KtSpiel, readonly { bild: string; ort: 'links' | 'recht
   brobluff: [
     { bild: 'laterne', ort: 'links' },
     { bild: 'kakao', ort: 'rechts' },
+  ],
+  // Bauernstube (04.12.2026): Steinkrug und Apfelschale.
+  bauernskat: [
+    { bild: 'krug', ort: 'links' },
+    { bild: 'aepfel', ort: 'rechts' },
   ],
 };
 

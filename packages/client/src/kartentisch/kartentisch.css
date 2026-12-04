@@ -763,6 +763,8 @@
    ========================================================================= */
 /* Der Skat-Rand ist 800 × 797; Ecken 104 px, Randdicke 88 px. */
 .kt--skat .kt-rand { border-image-slice: 104; }
+/* Bauernstube: Kiefernrand 800 × 800, Ecken mit Eisenbeschlag bis 90 px. */
+.kt--bauernskat .kt-rand { border-image-slice: 100; }
 
 .kt .skat-info {
   position: absolute;

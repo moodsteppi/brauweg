@@ -230,7 +230,7 @@ export function deckById(id: string | null | undefined): Deck {
 
 /** Blaetter, die zu diesem Spiel passen. Das Textblatt passt immer. */
 export function decksFor(gameId: string): Deck[] {
-  return DECKS.filter((deck) => !deck.games || deck.games.includes(gameId === 'schwimmen' ? 'skat' : gameId));
+  return DECKS.filter((deck) => !deck.games || deck.games.includes(gameId === 'schwimmen' || gameId === 'bauernskat' ? 'skat' : gameId));
 }
 
 /**
