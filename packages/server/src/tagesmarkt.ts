@@ -60,9 +60,22 @@ export function marktAuswahl(accountId: string, tag: string, eigene: ReadonlySet
     platz('sonder-selten', 'alle', 'selten', 25, a => a.normalpreis >= 350 && a.normalpreis < 1000),
     platz('sonder-episch', 'alle', 'episch', 35, a => a.normalpreis >= 1000),
   ];
-  for (const [spiel, anzahl] of [['doppelkopf', 3], ['skat', 3], ['brochess', 1], ['allgemein', 3]] as const)
-    for (let i = 1; i <= anzahl; i++) auswahl.push(platz(`${spiel}-${i}`, spiel, null, 0, () => true));
+  for (let i = 1; i <= 6; i++) {
+    const angebot = platz(`tag-${i}`, 'alle', null, 0, () => true);
+    const artikel = angebot.artikelId && NACH_ID.get(angebot.artikelId);
+    if (artikel) angebot.spiel = ['allgemein', 'brochess', i % 2 ? 'doppelkopf' : 'skat'].find(spiel => marktPasst(artikel, spiel))!;
+    auswahl.push(angebot);
+  }
   return auswahl;
+}
+
+// Auch bereits gespeicherte Tage mit zehn regulären Plätzen auf sechs begrenzen.
+function sichtbarePlaetze(plaetze: s.MarktPlatz[]): s.MarktPlatz[] {
+  const passend = plaetze.filter(p => {
+    const artikel = p.artikelId && NACH_ID.get(p.artikelId);
+    return artikel ? marktPasst(artikel, p.spiel) : !p.artikelId && !!p.stufe;
+  });
+  return [...passend.filter(p => p.stufe), ...passend.filter(p => !p.stufe).slice(0, 6)];
 }
 
 async function vorbereiten(db: Db, accountId: string, now: Date) {
@@ -87,7 +100,7 @@ export async function tagesmarktFuer(db: Db, accountId: string, now = new Date()
   const [konto] = await db.select().from(s.account).where(eq(s.account.id, accountId));
   const alles = !!konto && entitlementsFor(konto).ownsEverything;
   return { tag: markt.tag, serverZeit: now.toISOString(), wechseltAm: marktWechsel(now), gratisMuenzen: { betrag: TAGESMUENZEN, geholt: markt.muenzenGeholt },
-    angebote: markt.angebote.filter(p => !p.artikelId || !!NACH_ID.get(p.artikelId) && marktPasst(NACH_ID.get(p.artikelId)!, p.spiel)).map(p => ({ id: p.id, spiel: p.spiel, stufe: p.stufe, rabatt: p.rabatt,
+    angebote: sichtbarePlaetze(markt.angebote).map(p => ({ id: p.id, spiel: p.spiel, stufe: p.stufe, rabatt: p.rabatt,
       aufgedeckt: p.aufgedeckt, leer: !p.artikelId || !NACH_ID.has(p.artikelId), artikel: p.aufgedeckt && p.artikelId ? NACH_ID.get(p.artikelId) ?? null : null,
       preis: p.aufgedeckt ? p.preis : null, normalpreis: p.aufgedeckt ? p.normalpreis : null,
       besessen: p.aufgedeckt && !!p.artikelId && (alles || eigene.has(p.artikelId)) })) };
@@ -110,8 +123,8 @@ export async function marktKaufen(db: Db, accountId: string, itemId: string, tag
   if (tag !== undefined && tag !== heute(now)) throw conflict('marktNeuerTag');
   if (!NACH_ID.has(itemId)) throw notFound('itemUnknown');
   const markt = await vorbereiten(db, accountId, now);
-  const angebot = markt.angebote.find(p => p.artikelId === itemId);
-  if (!angebot || !marktPasst(NACH_ID.get(itemId)!, angebot.spiel)) throw forbidden('marktNichtImAngebot');
+  const angebot = sichtbarePlaetze(markt.angebote).find(p => p.artikelId === itemId);
+  if (!angebot) throw forbidden('marktNichtImAngebot');
   if (!angebot.aufgedeckt) throw forbidden('marktNochVerdeckt');
   return db.transaction(async tx => {
     const [konto] = await tx.select().from(s.account).where(eq(s.account.id, accountId)).for('update');

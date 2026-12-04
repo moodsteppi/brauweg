@@ -251,3 +251,79 @@
 .shn[data-gezeichnet] .shn-rolle {
   background: linear-gradient(160deg, #42372542, transparent 50%), #172c22;
 }
+
+/* Die gezeichnete Ladenfront geht in eine gemeinsame grüne Verkaufstheke über. */
+.shn {
+  --theke: #18352b;
+  --fach: #203d31;
+  --kante: #73694a;
+  --messing: #e7c786;
+  background: #10271f;
+}
+.shn .shn-kopf, .shn[data-gezeichnet] .shn-kopf {
+  align-items: flex-end; min-height: clamp(92px, 15dvh, 136px);
+  padding: 14px clamp(14px, 4%, 28px);
+  background: linear-gradient(0deg, #10271f 0%, #10271f66 50%, transparent), url('/hub/shop-zeichnung.webp') center 53% / cover;
+}
+.shn .shn-titel { padding: 0; background: none; font-size: clamp(30px, 7vw, 40px); color: #fff3d4; }
+.shn .shn-gut > span { border: 1px solid #95815a; border-radius: 6px; background: #132d24ed; color: #fff3d4; }
+.shn.shn .shn-reiter {
+  gap: 0; padding: 0 clamp(10px, 3%, 20px);
+  background: #10271f; border-bottom: 1px solid var(--kante);
+}
+.shn.shn .shn-reiter button {
+  display: grid; place-items: center; text-align: center;
+  border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: none; color: #c3ccbb; text-shadow: none;
+}
+.shn.shn .shn-reiter button.is-an { color: #ffe4a6; border-bottom-color: var(--messing); background: #223b2e; }
+.shn .shn-rolle, .shn[data-gezeichnet] .shn-rolle {
+  background: var(--theke); gap: 22px; padding: 16px clamp(12px, 3.5%, 26px) 28px;
+}
+.shn .shn-zw { margin: 0; align-items: center; color: #fff1d2; }
+.shn .shn-zw small { max-width: 46%; color: #d3c7a6; }
+.shn .shn-zwei {
+  gap: 0; padding: 10px 0; border: 1px solid var(--kante); border-radius: 10px;
+  background: var(--fach);
+}
+.shn .shn-zwei .shn-kiste { border: 0; padding: 4px 8px; background: none; gap: 7px; }
+.shn .shn-zwei .shn-kiste + .shn-kiste { border-left: 1px solid var(--kante); }
+.shn .shn-zwei .shn-kiste > img { height: 48px; margin: 0; }
+.shn .shn-zwei .shn-knopf { margin-top: auto; }
+.shn .shn-paket, .shn .shn-paket.is-start, .shn .shn-paket.is-woche,
+.shn .shn-geschenk, .shn .shn-zeile, .shn .shn-truhen .shn-kiste,
+.shn.shn .shn-kachel, .shn.shn .shn-ware, .hb.hb .shn .markt-angebot[class] {
+  border: 1px solid var(--kante); border-radius: 10px; background: var(--fach); box-shadow: none;
+}
+.shn .shn-zeile, .shn .shn-geschenk { padding: 10px 12px; }
+.shn .shn-truhen .shn-kiste { padding: 12px 4px; }
+.hb.hb .shn .markt-angebot::before { content: none; }
+.hb.hb .shn .markt-verdeckt { min-height: 120px; }
+.hb.hb .shn .markt-verdeckt > img { height: 66px; }
+.shn .shn-paket-unter, .shn .shn-deal-text span, .shn .shn-preiszeile del { color: var(--messing); }
+.shn .shn-marke, .shn .shn-rabatt { background: #65412e; color: #ffebbf; transform: none; }
+.shn.shn .shn-knopf, .shn.shn .shn-knopf.is-blau, .hb .shn.shn .markt-angebot .markt-knopf {
+  min-height: 44px; padding: 5px 8px; border: 4px solid transparent; border-radius: 0;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 6px;
+  background: none; color: #fff1d2; text-shadow: 0 1px 2px #24170c; white-space: normal;
+}
+.shn.shn .shn-knopf:disabled, .shn.shn .shn-knopf.is-aus,
+.hb .shn.shn .markt-angebot .markt-knopf:disabled {
+  border: 1px solid #526453; border-radius: 6px; color: #c5cbbe; background: #263b30; text-shadow: none;
+}
+.shn .shn-chips { flex-wrap: nowrap; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.shn.shn .shn-chips button { flex: none; border-radius: 5px; background: #182f25; border-color: #687258; }
+.shn.shn .shn-chips button.is-an { background: #334d36; border-color: var(--messing); color: #ffe5b0; }
+.shn .shn-deal { background: var(--fach); padding: 10px; border-left: 3px solid var(--messing); }
+.shn .shn-kachel-bild { top: 5%; height: 55%; }
+.shn .shn-inhalt { grid-template-columns: repeat(auto-fit,minmax(min(55px,100%),1fr)); }
+@media (max-width: 360px) {
+  .shn .shn-geschenk, .shn .shn-zeile { grid-template-columns: 32px minmax(0,1fr) auto; gap: 5px; }
+  .shn .shn-geschenk > img, .shn .shn-zeile > img { width: 32px; }
+}
+
+.hb .shn #shn-tagesauswahl .markt-regulaer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: .6rem;
+}

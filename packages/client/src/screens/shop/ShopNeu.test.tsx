@@ -48,10 +48,10 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const zeige = (ziel: ShopZiel = { spiel: 'alle' }) =>
   render(<ShopNeu me={probeKonto({ coins: 5000, gems: 400 })} ziel={ziel} onGuthaben={vi.fn()} onSammlung={vi.fn()} />);
 
-describe('Shop mit vier Reitern', () => {
+describe('Gemeinsame Angebotsseite', () => {
   it('öffnet mit Angeboten: Startgeschenk, Pakete, Sonderangebote und Deal', async () => {
     zeige();
-    expect(screen.getByRole('tab', { name: 'Angebote', selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(await screen.findByRole('heading', { name: 'Winterpaket' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Kaminabend' })).toBeInTheDocument();
     expect(screen.getByText('50 Edelsteine geschenkt')).toBeInTheDocument();
@@ -68,22 +68,16 @@ describe('Shop mit vier Reitern', () => {
     await waitFor(() => expect(api.buyAngebot).toHaveBeenCalledExactlyOnceWith('paket-winter'));
   });
 
-  it('kauft im Reiter Pinguin jedes Stück mit Edelsteinen, den Deal zum Dealpreis', async () => {
+  it('zeigt sechs Tagesartikel mit bestätigtem Kauf zum Münzpreis', async () => {
     zeige();
-    fireEvent.click(screen.getByRole('tab', { name: 'Pinguin' }));
-    const tom = await screen.findByRole('button', { name: 'Tom für 338 Edelsteine' });
-    fireEvent.click(screen.getByRole('button', { name: 'Lea für 250 Edelsteine' }));
-    fireEvent.click(screen.getByRole('button', { name: '250 Edelsteine zahlen' }));
-    await waitFor(() => expect(api.buyItem).toHaveBeenCalledExactlyOnceWith('skin-lea', 'gems'));
-    expect(tom).toBeInTheDocument();
-  });
-
-  it('der Edelstein-Knopf im Kopf führt in den Schatz: Truhe kaufen zeigt den Fund', async () => {
-    zeige({ spiel: 'alle', reiter: 'schatz' });
-    expect(screen.getByRole('tab', { name: 'Schatz', selected: true })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: /Goldtruhe|truhe\.gold/ }));
-    fireEvent.click(screen.getByRole('button', { name: '60 Edelsteine zahlen' }));
-    expect(await screen.findByRole('dialog', { name: 'Truhenfund' })).toHaveTextContent('777 Münzen');
+    const auswahl = await screen.findByRole('region', { name: 'Heute für Münzen' });
+    const karten = within(auswahl).getAllByRole('article');
+    expect(karten).toHaveLength(6);
+    const m = probeTagesmarkt();
+    const angebot = m.angebote.find(a => !a.stufe && a.artikel && !a.besessen)!;
+    fireEvent.click(within(document.getElementById(`markt-${angebot.id}`)!).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: `${angebot.preis} Münzen zahlen` }));
+    await waitFor(() => expect(api.buyItem).toHaveBeenCalledExactlyOnceWith(angebot.artikel!.id, 'coins', m.tag));
   });
 
   it('zeigt in der App keine Edelsteine: kein Geschenk, kein Edelsteinpaket, kein Regal', async () => {
@@ -93,9 +87,7 @@ describe('Shop mit vier Reitern', () => {
     expect(screen.queryByRole('heading', { name: 'Winterpaket' })).toBeNull();
     expect(screen.queryByText('50 Edelsteine geschenkt')).toBeNull();
     expect(screen.queryByRole('heading', { name: /Edelstein-Deal/ })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Pinguin' }));
     expect(screen.queryByRole('heading', { name: /Alles für den Pinguin/ })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Schatz' }));
     expect(screen.queryByRole('heading', { name: /^Truhen/ })).toBeNull();
     expect(screen.getByRole('heading', { name: /^BroJetons/ })).toBeInTheDocument();
   });
