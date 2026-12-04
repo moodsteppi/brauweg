@@ -176,6 +176,11 @@ export function suchKarte(
   const ich = view.seat;
   if (ich === null || view.phase !== 'playing' || !view.isMyTurn || view.blind) return null;
   if (view.legal.length <= 1) return view.legal[0] ?? null;
+  // Dieselbe Probe wie bei der Ansage: Passt eine Handkarte nicht zum Blatt
+  // (Kartennummer ausserhalb 0..59, so bauen es Tests von Hand), stimmen die
+  // gezogenen Haende nicht, und die Simulation wirft mitten im Durchspielen
+  // „Keine spielbare Karte" - aufgefangen, aber jedes Mal im Fehlerprotokoll.
+  for (const c of view.hand) if (deck[c.id]?.suit !== c.suit || deck[c.id]?.rank !== c.rank) return null;
   const stiche = view.alleStiche ?? [];
   const gespielt = [...stiche.flatMap((t) => t.played), ...view.currentTrick];
 

@@ -6,7 +6,7 @@ import { inApp } from './laufzeit';
  *
  * Nur die Partykiste: Sie steht in der App auf „Kommt bald" (FREIGABE im
  * Server), und als Trinkspiel soll sie dort nirgends mehr zu sehen sein. Die
- * übrigen „Bald"-Spiele (Eiland, Zauberer …) bleiben in der Statistik — wer sie
+ * übrigen „Bald"-Spiele (Eiland, Golf …) bleiben in der Statistik — wer sie
  * auf der Webseite gespielt hat, soll seine Partien sehen.
  */
 const IN_APP_AUSGEBLENDET: ReadonlySet<string> = new Set(['partykiste']);

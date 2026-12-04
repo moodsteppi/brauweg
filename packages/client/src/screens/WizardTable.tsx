@@ -220,7 +220,14 @@ export function ZaubererTisch({
 
   // Der volle Stich bleibt eine Sekunde liegen, bevor er abgeraeumt wird. Der
   // Server raeumt sofort; hier wird der letzte Stich kurz weitergezeigt.
-  const lastTrickNow = view?.view.round?.lastTrick ?? null;
+  //
+  // Nach der LETZTEN Karte einer Runde zeigt die Sicht schon die neue Runde,
+  // deren `lastTrick` null ist. Bis zum 04.12.2026 verschwand der letzte Stich
+  // deshalb ungesehen - in Runde 1 sah man die Karte des letzten Spielers nie,
+  // auch wenn sie der Zauberer war, der einem den Stich nahm. Solange in der
+  // neuen Runde noch kein Stich liegt, gilt deshalb der aus der Abrechnung.
+  const vorigeRunde = view?.view.history?.[(view?.view.history.length ?? 0) - 1];
+  const lastTrickNow = view?.view.round?.lastTrick ?? vorigeRunde?.letzterStich ?? null;
   const lastKey = lastTrickNow ? lastTrickNow.played.map((p) => p.card.id).join('.') : null;
   const [frozenKey, setFrozenKey] = useState<string | null>(null);
   // Nach dem Liegen gleitet der Stich zum Gewinner — dieselbe Sweep-Phase wie
@@ -297,6 +304,11 @@ export function ZaubererTisch({
    */
   const historie = view?.view.history ?? [];
   const [abrechnung, setAbrechnung] = useState<WizardRoundSummary | null>(null);
+  // Stabil, denn das Blatt haengt seinen Zehn-Sekunden-Timer an `onClose`:
+  // Mit einer neuen Funktion je Darstellung lief der Timer bei jedem
+  // Serverfunk (jede Bot-Karte, jede Ansage) von vorn, und das Blatt blieb
+  // liegen, solange die Bots spielten - waehrend die eigene Zugzeit lief.
+  const schliesseAbrechnung = useCallback(() => setAbrechnung(null), []);
   const gesehen = useRef<number | null>(null);
   useEffect(() => {
     if (!view) return;
@@ -417,7 +429,11 @@ export function ZaubererTisch({
   const isBotSeat = (seat: number): boolean =>
     !seatInfo(seat)?.displayName || !!seatInfo(seat)?.isBot || view.botSeats.includes(seat);
 
-  if (view.finished) {
+  const frozenActive = frozenKey !== null && frozenKey === lastKey && lastTrickNow !== null;
+
+  // Auch der allerletzte Stich der Partie liegt erst, bevor der Endstand kommt:
+  // Er entscheidet oft genug, wer gewinnt.
+  if (view.finished && !frozenActive) {
     return (
       <PartyEnd
         view={view}
@@ -449,7 +465,6 @@ export function ZaubererTisch({
   const darfVormerken = playable.size === 0 && runde?.phase === 'playing' && !runde.blind;
 
   const liveTrick = runde?.currentTrick ?? [];
-  const frozenActive = frozenKey !== null && frozenKey === lastKey && lastTrickNow !== null;
   const trick: PlayedCard[] = frozenActive ? lastTrickNow!.played : liveTrick;
 
   // Aufspiel gibt es nur im Stich. Waehrend der Ansagen ist der Sitz am Zug
@@ -511,7 +526,7 @@ export function ZaubererTisch({
           <button
             className="doko-icon"
             onClick={() => setZeigeLetzten(true)}
-            disabled={!runde?.lastTrick}
+            disabled={!lastTrickNow}
             aria-label={t('zauberer.letzterKnopf')}
           >
             ⟲
@@ -598,7 +613,9 @@ export function ZaubererTisch({
           {!dealing && trick.length === 0 && (
             <span className="doko-trick-hint">{t(`phase.${runde?.phase ?? 'playing'}`)}</span>
           )}
-          {!dealing &&
+          {/* Der letzte Stich einer Runde liegt noch, waehrend die Sicht schon
+              neu gegeben hat: Er geht vor, das Austeilen wartet auf ihn. */}
+          {(!dealing || frozenActive) &&
             trick.map((played) => (
               <div
                 key={played.card.id}
@@ -620,7 +637,7 @@ export function ZaubererTisch({
             ))}
         </div>
 
-        {dealing && (
+        {dealing && !frozenActive && (
           <DealCeremony
             slots={LAYOUTS[seatCount] ?? ['bottom', 'left', 'top', 'right']}
             deckSize={dealSize}
@@ -732,13 +749,15 @@ export function ZaubererTisch({
         <Trumpfwahl actions={trumpfwahl} onSend={send} />
       )}
 
-      {abrechnung && (
+      {/* Erst wenn der letzte Stich abgeraeumt ist: Sonst laege das Blatt
+          ueber genau der Karte, die die Runde entschieden hat. */}
+      {abrechnung && !frozenActive && (
         <Rundenblatt
           runde={abrechnung}
           seats={seats}
           nameOf={nameOf}
           figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
-          onClose={() => setAbrechnung(null)}
+          onClose={schliesseAbrechnung}
         />
       )}
 
@@ -766,10 +785,12 @@ export function ZaubererTisch({
         </div>
       )}
 
-      {zeigeLetzten && runde?.lastTrick && (
+      {/* Zu Rundenbeginn der letzte Stich der Vorrunde - gerade der ist der,
+          den man nachsehen will. */}
+      {zeigeLetzten && lastTrickNow && (
         <LetzterStich
-          played={runde.lastTrick.played}
-          winnerSeat={runde.lastTrick.winnerSeat}
+          played={lastTrickNow.played}
+          winnerSeat={lastTrickNow.winnerSeat}
           nameOf={nameOf}
           deck={deck}
           onClose={() => setZeigeLetzten(false)}
