@@ -1216,7 +1216,7 @@ export function EasyPoker({
           </strong>
           <em>
             {fuenf && <>{t('poker.modus.fuenf')} · </>}
-            {tf('poker.kopf.hand', { nr: sicht.handNr, von: sicht.handMax })} · {t(STRASSENWORT[sicht.strasse])} ·{' '}
+            {tf('poker.kopf.hand', { nr: sicht.handNr, von: sicht.handMax })} · {t(fuenf && sicht.strasse === 'preflop' ? 'poker.strasse.vorTausch' : STRASSENWORT[sicht.strasse])} ·{' '}
             {sitzeAmTisch.length}
           </em>
         </div>
