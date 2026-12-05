@@ -65,6 +65,8 @@ const modusSchema = z.object({
   auffuellen: z.enum(['bots', 'online', 'keine']).optional(),
   // Gewünschte Tischgröße mit Bots (gruppe/dienst.ts, `modus.sitze`).
   sitze: z.number().int().min(1).max(12).optional(),
+  // Gewünschte Rundenzahl (gruppe/dienst.ts, `modus.runden`).
+  runden: z.number().int().min(1).max(100).optional(),
 });
 /** Start: Modus wie oben, dazu, wer die freien Plätze füllt. */
 const startSchema = modusSchema.partial({ spiel: true }).extend({ countdown: z.boolean().optional(), auffuellen: z.enum(['bots', 'online', 'keine']).optional() });
@@ -161,15 +163,15 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
 
   app.put('/api/gruppe/modus', schreiben, async (request, reply) => {
     const k = await konto(request);
-    const { spiel, art, config, auffuellen, sitze } = modusSchema.parse(request.body);
-    return reply.send(dienst.modus(k.id, k.name, spiel, art ?? null, config, auffuellen, sitze));
+    const { spiel, art, config, auffuellen, sitze, runden } = modusSchema.parse(request.body);
+    return reply.send(dienst.modus(k.id, k.name, spiel, art ?? null, config, auffuellen, sitze, runden));
   });
 
   app.post('/api/gruppe/start', schreiben, async (request, reply) => {
     const k = await konto(request);
     // Kommt der Modus mit, gilt er in diesem Aufruf (kein Wettlauf mit einem früheren PUT /modus).
     const rumpf = request.body ? startSchema.parse(request.body) : {};
-    const wahl = rumpf.spiel ? { spiel: rumpf.spiel, art: rumpf.art ?? null, config: rumpf.config, ...(rumpf.sitze ? { sitze: rumpf.sitze } : {}) } : undefined;
+    const wahl = rumpf.spiel ? { spiel: rumpf.spiel, art: rumpf.art ?? null, config: rumpf.config, ...(rumpf.sitze ? { sitze: rumpf.sitze } : {}), ...(rumpf.runden ? { runden: rumpf.runden } : {}) } : undefined;
     // Gesperrt ist, was auf dieser Plattform nicht spielbar ist — bis zum 01.12.2026
     // fragte der Gruppenstart das gar nicht, und mit dem strengen Kalender
     // (src/kalender.ts) liesse sich sonst ein Spiel vor seinem Tuerchen starten.
