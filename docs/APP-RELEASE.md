@@ -754,27 +754,6 @@ Neue Bibliotheken: `app-update-ktx` (Play), `Java-WebSocket`,
 `play-services-code-scanner`. **Keine neue Berechtigung** — der Scanner
 läuft in Google Play, nicht in der App. Data Safety bleibt deshalb gleich.
 
-### 4.13 Am Update-Tag in Play: gestaffelt ausrollen
-
-Ab dem Produktions-Track (nach dem geschlossenen Test) geht jedes Update
-**gestaffelt** raus, damit ein Fehler nicht alle trifft:
-
-1. Am Stichtag das AAB aus dem Release-Lauf in *Produktion → Neuer
-   Release* hochladen, **„Verwaltete Veröffentlichung"** einschalten
-   (*Veröffentlichungsübersicht*). Dann geht nach Googles Prüfung nichts
-   von selbst live — wie „manuell veröffentlichen" bei Apple.
-2. Am Update-Tag, zusammen mit App Store und `main`: veröffentlichen mit
-   **Rollout 20 %**.
-3. Nach einem Tag ohne Auffälligkeiten (Absturzberichte in *Android
-   Vitals*, Railway-Log) auf **100 %**. Bei einem Fehler: Rollout
-   **anhalten** (*Release → Rollout anhalten*), Korrektur auf den
-   Release-Zweig, neuer Lauf, neues AAB.
-
-Achtung: Das Pflichtupdate (Play In-App Updates) holt nur die Geräte nach,
-denen Play das Update schon anbietet — bei 20 % also nur jedes fünfte.
-Was der Server ab dem Update-Tag voraussetzt, muss deshalb auch mit der
-alten Android-Version gehen, bis 100 % erreicht sind.
-
 ### 4.12 Android-Start zum Update-Tag — Liste für Tom
 
 Ziel: Android geht **mit demselben Release-Zweig** wie iOS 1.3 in den
@@ -809,6 +788,28 @@ Produktion erst nach den 14 Tagen.
    Kalender, Shop ohne Edelstein-Kauf, kein Apple-/Google-Knopf, Würfelglanz,
    BroRemote mit QR, Einladungslink aus WhatsApp, Querformat auf
    BroRemote, Offline-Schild (Flugmodus), Zurück-Taste am Tisch.
+
+
+### 4.13 Am Update-Tag in Play: gestaffelt ausrollen
+
+Ab dem Produktions-Track (nach dem geschlossenen Test) geht jedes Update
+**gestaffelt** raus, damit ein Fehler nicht alle trifft:
+
+1. Am Stichtag das AAB aus dem Release-Lauf in *Produktion → Neuer
+   Release* hochladen, **„Verwaltete Veröffentlichung"** einschalten
+   (*Veröffentlichungsübersicht*). Dann geht nach Googles Prüfung nichts
+   von selbst live — wie „manuell veröffentlichen" bei Apple.
+2. Am Update-Tag, zusammen mit App Store und `main`: veröffentlichen mit
+   **Rollout 20 %**.
+3. Nach einem Tag ohne Auffälligkeiten (Absturzberichte in *Android
+   Vitals*, Railway-Log) auf **100 %**. Bei einem Fehler: Rollout
+   **anhalten** (*Release → Rollout anhalten*), Korrektur auf den
+   Release-Zweig, neuer Lauf, neues AAB.
+
+Achtung: Das Pflichtupdate (Play In-App Updates) holt nur die Geräte nach,
+denen Play das Update schon anbietet — bei 20 % also nur jedes fünfte.
+Was der Server ab dem Update-Tag voraussetzt, muss deshalb auch mit der
+alten Android-Version gehen, bis 100 % erreicht sind.
 
 ---
 
