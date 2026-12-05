@@ -578,7 +578,10 @@ export function darfImKampfHandeln(partie: TafelrundePartie, sitz: number): bool
  */
 export function amZug(partie: TafelrundePartie): number | null {
   if (partie.fertig || partie.phase !== 'vorbereitung') return null;
-  return sitzeVon(partie).find((s) => darfHandeln(partie, s)) ?? null;
+  // Verlassene Sitze überspringen: Für sie spielt seit dem 05.12.2026 kein Bot
+  // mehr (`ohneBotVertretung` in adapter.ts). Stünde einer vorne, käme die
+  // Plattform nie zu den Auffüller-Bots dahinter, und die kauften nichts.
+  return sitzeVon(partie).find((s) => darfHandeln(partie, s) && !partie.heere[s]?.verlassen) ?? null;
 }
 
 // ---------------------------------------------------------------------------
