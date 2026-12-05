@@ -178,7 +178,7 @@ export function MauMauTable({
   }
 
   return (
-    <div className="doko kt kt--skat mm">
+    <div className="doko kt kt--skat mau">
       <KtRaum spiel="skat" />
 
       <header className="doko-top">
@@ -225,7 +225,7 @@ export function MauMauTable({
               weg={v.verlassen.includes(seat)}
               name={spielerName(nameOf(seat), accountId)}
               punkte={v.punkte[seat] ?? 0}
-              band={<span className="mm-anzahl">{tf('maumau.karten', { n: anzahl })}</span>}
+              band={<span className="mau-anzahl">{tf('maumau.karten', { n: anzahl })}</span>}
               uhr={v.amZug === seat ? <TurnClock deadline={view.turnDeadline ?? null} /> : null}
               sagt={anzahl === 1 && !v.pause ? t('maumau.mau') : (emotes[seat] ?? null)}
               count={anzahl}
@@ -234,33 +234,33 @@ export function MauMauTable({
           );
         })}
 
-        <div className="mm-mitte" aria-live="polite">
-          {ereignis && <span className="mm-ereignis">{ereignis}</span>}
-          <div className="mm-stapel-reihe">
+        <div className="mau-mitte" aria-live="polite">
+          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
+          <div className="mau-stapel-reihe">
             {v.kannZiehen ? (
               <button
-                className="pc mm-karte mm-nachziehen is-spielbar"
+                className="pc mau-karte mau-nachziehen is-spielbar"
                 onClick={() => sende({ type: 'ziehen' })}
                 aria-label={v.ziehen > 0 ? tf('maumau.ziehenN', { n: v.ziehen }) : t('maumau.ziehen')}
               >
                 <CardBack deck={deck} />
               </button>
             ) : (
-              <div className="pc mm-karte mm-nachziehen" aria-label={tf('maumau.stapel', { n: v.stapel })}>
+              <div className="pc mau-karte mau-nachziehen" aria-label={tf('maumau.stapel', { n: v.stapel })}>
                 <CardBack deck={deck} />
               </div>
             )}
-            <div className="pc mm-karte mm-ablage" key={v.oben.id}>
+            <div className="pc mau-karte mau-ablage" key={v.oben.id}>
               <CardFront card={v.oben} deck={deck} />
             </div>
           </div>
-          <div className="mm-marken">
+          <div className="mau-marken">
             {v.wunsch && (
-              <span className={`mm-marke mm-wunsch mm-farbe--${v.wunsch}`}>
+              <span className={`mau-marke mau-wunsch mau-farbe--${v.wunsch}`}>
                 {tf('maumau.wunsch', { farbe: `${SYMBOL[v.wunsch]} ${t(`maumau.farbe.${v.wunsch}`)}` })}
               </span>
             )}
-            {v.ziehen > 0 && <span className="mm-marke mm-sieben">+{v.ziehen}</span>}
+            {v.ziehen > 0 && <span className="mau-marke mau-sieben">+{v.ziehen}</span>}
           </div>
         </div>
       </div>
@@ -275,12 +275,12 @@ export function MauMauTable({
           <strong>{v.zuschauer ? nameOf(ich) : t('maumau.du')}</strong>
           <span className="muted">{tf('maumau.strafpunkte', { punkte: v.punkte[ich] ?? 0 })}</span>
         </div>
-        {!v.zuschauer && v.hand.length === 1 && !v.pause && <b className="mm-mau">{t('maumau.mau')}</b>}
+        {!v.zuschauer && v.hand.length === 1 && !v.pause && <b className="mau-mau">{t('maumau.mau')}</b>}
         {ichDran && <TurnClock deadline={view.turnDeadline ?? null} />}
       </div>
 
       {ichDran && (v.kannZiehen || v.kannPassen) && (
-        <div className="mm-leiste">
+        <div className="mau-leiste">
           {v.kannZiehen && (
             <button className="primary" onClick={() => sende({ type: 'ziehen' })}>
               {v.ziehen > 0 ? tf('maumau.ziehenN', { n: v.ziehen }) : t('maumau.ziehen')}
@@ -309,14 +309,14 @@ export function MauMauTable({
       )}
 
       {bube !== null && (
-        <div className="mm-wunschblatt" role="dialog" aria-modal="true" aria-label={t('maumau.wunschWaehlen')}>
-          <div className="mm-wunschblatt-innen">
+        <div className="mau-wunschblatt" role="dialog" aria-modal="true" aria-label={t('maumau.wunschWaehlen')}>
+          <div className="mau-wunschblatt-innen">
             <h2>{t('maumau.wunschWaehlen')}</h2>
-            <div className="mm-wunsch-knoepfe">
+            <div className="mau-wunsch-knoepfe">
               {FARBEN.map((farbe) => (
                 <button
                   key={farbe}
-                  className={`mm-wunsch-knopf mm-farbe--${farbe}`}
+                  className={`mau-wunsch-knopf mau-farbe--${farbe}`}
                   onClick={() => {
                     sende({ type: 'karte', karte: bube, wunsch: farbe });
                     setBube(null);
@@ -371,15 +371,15 @@ function Abrechnung({
   const reihe = Array.from({ length: v.sitze }, (_, s) => s).sort((a, b) => (v.punkte[a] ?? 0) - (v.punkte[b] ?? 0));
   const name = (s: number): string => (s === ich && !v.zuschauer ? t('maumau.du') : nameOf(s));
   return (
-    <div className="mm-abrechnung" role="dialog" aria-modal="true">
-      <div className="mm-abrechnung-blatt">
+    <div className="mau-abrechnung" role="dialog" aria-modal="true">
+      <div className="mau-abrechnung-blatt">
         <h2>{tf('maumau.abrechnung.titel', { nr: e.runde })}</h2>
-        <p className="mm-abrechnung-sieger">
+        <p className="mau-abrechnung-sieger">
           {e.gewinner === ich && !v.zuschauer
             ? t('maumau.abrechnung.gewinnstDu')
             : tf('maumau.abrechnung.gewinnt', { name: nameOf(e.gewinner ?? 0) })}
         </p>
-        <table className="mm-abrechnung-tabelle">
+        <table className="mau-abrechnung-tabelle">
           <thead>
             <tr>
               <th />
@@ -392,9 +392,9 @@ function Abrechnung({
             {reihe.map((s) => (
               <tr key={s} className={s === e.gewinner ? 'is-sieger' : undefined}>
                 <th>{name(s)}</th>
-                <td className="mm-reste">
+                <td className="mau-reste">
                   {(e.reste[s] ?? []).map((karte) => (
-                    <span key={karte.id} className="pc mm-rest">
+                    <span key={karte.id} className="pc mau-rest">
                       <CardFront card={karte} deck={deck} />
                     </span>
                   ))}
@@ -409,7 +409,7 @@ function Abrechnung({
         </table>
         <p className="muted">{t('maumau.abrechnung.hinweis')}</p>
         {kannWeiter ? (
-          <button className="primary mm-weiter" onClick={onWeiter}>
+          <button className="primary mau-weiter" onClick={onWeiter}>
             {t('maumau.abrechnung.weiter')} <TurnClock deadline={deadline} />
           </button>
         ) : (

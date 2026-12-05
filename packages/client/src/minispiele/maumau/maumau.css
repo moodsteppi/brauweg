@@ -6,11 +6,11 @@
  * Die Kartengröße richtet sich nach der Spielfläche (container-type: size
  * kommt aus `.kt .doko-felt`). */
 
-.mm .doko-felt {
-  --mm-k: min(calc(100cqh / 4.2), calc(100cqw / 5.2), 96px);
+.mau .doko-felt {
+  --mau-k: min(calc(100cqh / 4.2), calc(100cqw / 5.2), 96px);
 }
 
-.mm-mitte {
+.mau-mitte {
   position: absolute;
   z-index: 3;
   left: 50%;
@@ -22,36 +22,36 @@
   gap: 0.35rem;
   pointer-events: none;
 }
-.mm-stapel-reihe {
+.mau-stapel-reihe {
   display: flex;
-  gap: calc(var(--mm-k) * 0.35);
+  gap: calc(var(--mau-k) * 0.35);
   pointer-events: auto;
 }
-.mm-karte {
-  width: var(--mm-k);
+.mau-karte {
+  width: var(--mau-k);
   aspect-ratio: 1 / 1.452;
   padding: 0;
   border: 0;
 }
-.mm-nachziehen.is-spielbar {
+.mau-nachziehen.is-spielbar {
   cursor: pointer;
   outline: 3px solid #ffd76a;
   outline-offset: 2px;
-  animation: mm-puls 1.6s ease-in-out infinite;
+  animation: mau-puls 1.6s ease-in-out infinite;
 }
-.mm-ablage { animation: mm-gelegt 0.25s ease-out; }
-@keyframes mm-gelegt {
+.mau-ablage { animation: mau-gelegt 0.25s ease-out; }
+@keyframes mau-gelegt {
   from { transform: translateY(-14px) rotate(-6deg); opacity: 0.4; }
   to { transform: none; opacity: 1; }
 }
-@keyframes mm-puls {
+@keyframes mau-puls {
   50% { outline-color: rgba(255, 215, 106, 0.35); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mm-ablage, .mm-nachziehen.is-spielbar { animation: none; }
+  .mau-ablage, .mau-nachziehen.is-spielbar { animation: none; }
 }
 
-.mm-ereignis {
+.mau-ereignis {
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
   background: rgba(20, 12, 4, 0.72);
@@ -59,8 +59,8 @@
   font-size: 0.8rem;
   white-space: nowrap;
 }
-.mm-marken { display: flex; gap: 0.4rem; min-height: 1.6rem; }
-.mm-marke {
+.mau-marken { display: flex; gap: 0.4rem; min-height: 1.6rem; }
+.mau-marke {
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
   background: #fbf3df;
@@ -69,12 +69,13 @@
   font-size: 0.85rem;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
-.mm-sieben { background: #c0281e; color: #fff; }
-.mm-farbe--H, .mm-farbe--D { color: #c0281e; }
-.mm-sieben.mm-farbe--H, .mm-sieben.mm-farbe--D { color: #fff; }
+.mau-sieben { background: #c0281e; color: #fff; }
+.mau-farbe--H, .mau-farbe--D,
+.mau-wunsch-knopf.mau-farbe--H, .mau-wunsch-knopf.mau-farbe--D { color: #c0281e; }
+.mau-sieben.mau-farbe--H, .mau-sieben.mau-farbe--D { color: #fff; }
 
-.mm-anzahl { font-size: 0.75rem; opacity: 0.85; }
-.mm-mau {
+.mau-anzahl { font-size: 0.75rem; opacity: 0.85; }
+.mau-mau {
   margin-left: auto;
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
@@ -82,7 +83,7 @@
   color: #3a2208;
 }
 
-.mm-leiste {
+.mau-leiste {
   position: relative;
   z-index: 5;
   display: flex;
@@ -90,12 +91,15 @@
   gap: 0.5rem;
   padding: 0.3rem 0.6rem;
 }
-.mm-leiste button { min-width: 8rem; min-height: 2.6rem; }
+.mau-leiste button { min-width: 8rem; min-height: 2.6rem; }
 
 /* ---- Wunschblatt und Abrechnung ---------------------------------------- */
 
-.mm-wunschblatt,
-.mm-abrechnung {
+/* Mit .doko.kt.mau davor: `.doko > :not(.doko-bg):not(.doko-sheet)` setzt
+   jedes direkte Kind auf `relative` und ist spezifischer als eine einzelne
+   Klasse — das Blatt stand sonst im Fluss und schob den Filz zusammen. */
+.doko.kt.mau > .mau-wunschblatt,
+.doko.kt.mau > .mau-abrechnung {
   position: absolute;
   inset: 0;
   z-index: 20;
@@ -104,8 +108,8 @@
   padding: 1rem;
   background: rgba(14, 8, 3, 0.55);
 }
-.mm-wunschblatt-innen,
-.mm-abrechnung-blatt {
+.mau-wunschblatt-innen,
+.mau-abrechnung-blatt {
   width: min(24rem, 100%);
   max-height: 90dvh;
   overflow: auto;
@@ -116,15 +120,15 @@
   text-align: center;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
-.mm-wunschblatt h2,
-.mm-abrechnung-blatt h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
-.mm-wunsch-knoepfe {
+.mau-wunschblatt h2,
+.mau-abrechnung-blatt h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
+.mau-wunsch-knoepfe {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.4rem;
   margin-bottom: 0.7rem;
 }
-.mm-wunsch-knopf {
+.mau-wunsch-knopf {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -132,21 +136,22 @@
   border: 0;
   border-radius: 0.8rem;
   background: #fff;
+  color: #1d1a16;
   font: 600 0.8rem/1.1 inherit;
   cursor: pointer;
   box-shadow: 0 3px 0 #b89a62, 0 4px 10px rgba(0, 0, 0, 0.3);
 }
-.mm-wunsch-knopf b { font-size: 1.7rem; line-height: 1.1; }
-.mm-wunsch-knopf:focus-visible { outline: 3px solid #ffd76a; outline-offset: 2px; }
+.mau-wunsch-knopf b { font-size: 1.7rem; line-height: 1.1; }
+.mau-wunsch-knopf:focus-visible { outline: 3px solid #ffd76a; outline-offset: 2px; }
 
-.mm-abrechnung-sieger { margin: 0 0 0.6rem; font-size: 1.2rem; font-weight: 800; color: #8a2a1c; }
-.mm-abrechnung-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 0.5rem; }
-.mm-abrechnung-tabelle th,
-.mm-abrechnung-tabelle td { padding: 0.25rem 0.3rem; border-bottom: 1px solid #e3d5b5; vertical-align: middle; }
-.mm-abrechnung-tabelle td { text-align: right; font-variant-numeric: tabular-nums; }
-.mm-abrechnung-tabelle tbody th { text-align: left; font-weight: 600; }
-.mm-abrechnung-tabelle tr.is-sieger th { color: #8a2a1c; }
-.mm-reste { text-align: left !important; }
-.mm-rest { display: inline-block; width: 1.5rem; aspect-ratio: 1 / 1.452; margin-right: -0.5rem; vertical-align: middle; }
-.mm-abrechnung-blatt .muted { color: #6f604b; }
-.mm-weiter { min-width: 9rem; }
+.mau-abrechnung-sieger { margin: 0 0 0.6rem; font-size: 1.2rem; font-weight: 800; color: #8a2a1c; }
+.mau-abrechnung-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 0.5rem; }
+.mau-abrechnung-tabelle th,
+.mau-abrechnung-tabelle td { padding: 0.25rem 0.3rem; border-bottom: 1px solid #e3d5b5; vertical-align: middle; }
+.mau-abrechnung-tabelle td { text-align: right; font-variant-numeric: tabular-nums; }
+.mau-abrechnung-tabelle tbody th { text-align: left; font-weight: 600; }
+.mau-abrechnung-tabelle tr.is-sieger th { color: #8a2a1c; }
+.mau-reste { text-align: left !important; }
+.mau-rest { display: inline-block; width: 1.5rem; aspect-ratio: 1 / 1.452; margin-right: -0.5rem; vertical-align: middle; }
+.mau-abrechnung-blatt .muted { color: #6f604b; }
+.mau-weiter { min-width: 9rem; }
