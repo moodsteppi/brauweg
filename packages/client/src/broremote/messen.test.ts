@@ -46,7 +46,7 @@ describe('Messung', () => {
     const e = m.eintraege[0];
     // Zeitstempel sind Gleitkommazahlen (performance.now): 9,9999… ist hier 10.
     expect(e.angewendet! - e.ankunft).toBeCloseTo(10, 6);
-    expect(e.gezeichnet! - e.angewendet!).toBe(2);
+    expect(e.gezeichnet! - e.angewendet!).toBeCloseTo(2, 6);
     expect(m.tabelle()).toContain('Druck → gezeichnet\tn=1');
   });
   it('rechnet Quantile nach dem Rangverfahren', () => {
