@@ -18,7 +18,7 @@ import { z } from 'zod';
 
 import type { Db } from '../db/types.js';
 import { flyingbroErgebnis, flyingbroKauf, flyingbroStand, flyingbroStart } from '../flyingbro.js';
-import { zaehle } from '../statistik.js';
+import { zaehleFuer } from '../statistik.js';
 
 type Grenze = { max: number; timeWindow: string };
 
@@ -65,7 +65,7 @@ export function flyingbroRouten(app: FastifyInstance, deps: FlyingbroRoutenDeps)
     const body = ergebnisKoerper.parse(request.body ?? {});
     const antwort = await flyingbroErgebnis(deps.db, accountId, body);
     // Erst nach Pruefung und Verbuchung; ohne Level und Punkte (statistik.ts).
-    zaehle('flyingbro_versuch', { ergebnis: antwort.geschafft ? 'geschafft' : 'verloren' });
+    zaehleFuer(accountId, 'flyingbro_versuch', { ergebnis: antwort.geschafft ? 'geschafft' : 'verloren' });
     return reply.send(antwort);
   });
 

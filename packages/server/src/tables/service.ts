@@ -17,7 +17,7 @@ import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { RuleSetInvalidError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { requireModule } from '../games/registry.js';
-import { tischart, zaehle } from '../statistik.js';
+import { tischart, zaehle, zaehleFuer } from '../statistik.js';
 import { einsatzVon, stakesVon, verlangen } from '../brojetons.js';
 import { verlangeInhaltspakete } from '../tischware.js';
 import { zuletztEintragen } from '../zuletzt.js';
@@ -339,7 +339,7 @@ export async function createTable(db: Db, input: CreateTableInput) {
 
   // Hier und nicht in der Route: Lobby, Mitspielersuche und Uebung legen
   // alle ueber diese Funktion an (statistik.ts).
-  zaehle('lobby_erstellt', { spiel: input.gameId });
+  zaehleFuer(input.accountId, 'lobby_erstellt', { spiel: input.gameId });
   // Aus demselben Grund „zuletzt gespielt" (src/zuletzt.ts) — Hausspieler
   // filtert die Funktion selbst heraus.
   await zuletztEintragen(db, [input.accountId], input.gameId);

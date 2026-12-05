@@ -364,7 +364,7 @@ test('Partiestart Partykiste: Minispiele, Trinkmodus, Bot-Stufe und Regelvariant
   partieBeginnZaehlen({
     spiel: 'partykiste',
     tischart: 'mit_bots',
-    menschen: 2,
+    konten: ['a', 'b'],
     botStufe: 'experte',
     config: {
       ...partykiste.defaultConfig(),

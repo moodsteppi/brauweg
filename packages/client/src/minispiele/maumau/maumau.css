@@ -192,3 +192,10 @@
 .mau-einst { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
 .mau-einst label { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .mau-einst-regelwerk summary { cursor: pointer; font-weight: 700; }
+
+/* Quer (Rechner, Handy gedreht): Der Gegner sitzt oben auf dem Holzrand,
+   und mit der Mitte auf 52 % lagen Stapel und Ablage über seinem Schild
+   (staging, 05.12.2026). Etwas tiefer passt beides. */
+@container (min-aspect-ratio: 5/4) {
+  .mau-mitte { top: 60%; }
+}

@@ -31,6 +31,7 @@ import { leseKontoLink, type KontoLinkZiel } from './kontolink';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
 import { kartentischWunschMerken } from './kartentisch/wunsch';
+import { meldeSpiel } from './statistik-ereignis';
 import type { LernSpiel } from './lernen/spiele';
 
 const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.Runner })));
@@ -933,6 +934,8 @@ export function App(): React.JSX.Element {
         // beitreten erledigt der jeweils eigene Bildschirm, fest mit zwei
         // Sitzen und einer Runde.
         onPick={(gameId) => {
+          // Tagesstatistik: welches Spiel geoeffnet wird (statistik-ereignis.ts).
+          meldeSpiel(gameId);
           if (gameId === 'feldherr') return setScreen({ name: 'feldherr' });
           if (gameId === 'mememory') return setScreen({ name: 'mememory' });
           if (gameId === 'easypoker') return setScreen({ name: 'easypoker' });
