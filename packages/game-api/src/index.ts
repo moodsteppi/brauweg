@@ -193,7 +193,11 @@ export type GameId =
 export type GameAvailability = 'playable' | 'preview';
 
 export interface GameMeta {
-  /** Produktfreigabe ausschließlich für die iOS-Hülle. */
+  /**
+   * Produktfreigabe ausschließlich für die nativen Hüllen — iOS und seit dem
+   * 05.12.2026 auch Android (registry.ts, `plattformErlaubt`). Der Name ist
+   * älter als die Android-Freigabe.
+   */
   readonly nurIos?: boolean;
   readonly id: GameId;
   /** Anzeigename, laeuft ueber die Uebersetzungsschluessel des Clients. */

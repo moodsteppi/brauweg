@@ -282,9 +282,13 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   werwolf: { web: 'bald', app: 'aus' },
 };
 
-// Der Würfelglanz-Webtest ist nur auf der Staging-Installation freigegeben.
+// `nurIos` heißt seit dem 05.12.2026 „nur in den Apps": Würfelglanz darf auch
+// in die Android-Hülle (Teamentscheid vom 04.12. zum Play-Store-Start). Der
+// Name bleibt, bis die Plattform-Liste ihn ablöst — ein Umbenennen gehört
+// nicht in das laufende Release. Der Würfelglanz-Webtest ist nur auf der
+// Staging-Installation freigegeben.
 export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
-  if (!byId.get(id)?.meta.nurIos || plattform === 'app') return true;
+  if (!byId.get(id)?.meta.nurIos || plattform === 'app' || plattform === 'android') return true;
   return id === 'wuerfelglanz' && plattform === 'web' && process.env.RAILWAY_ENVIRONMENT_NAME === 'staging';
 }
 
