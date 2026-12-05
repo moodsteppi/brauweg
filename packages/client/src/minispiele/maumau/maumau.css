@@ -155,3 +155,10 @@
 .mau-rest { display: inline-block; width: 1.5rem; aspect-ratio: 1 / 1.452; margin-right: -0.5rem; vertical-align: middle; }
 .mau-abrechnung-blatt .muted { color: #6f604b; }
 .mau-weiter { min-width: 9rem; }
+
+/* Quer (Rechner, Handy gedreht): Der Gegner sitzt oben auf dem Holzrand,
+   und mit der Mitte auf 52 % lagen Stapel und Ablage über seinem Schild
+   (staging, 05.12.2026). Etwas tiefer passt beides. */
+@container (min-aspect-ratio: 5/4) {
+  .mau-mitte { top: 60%; }
+}
