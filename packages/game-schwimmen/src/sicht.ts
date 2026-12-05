@@ -60,7 +60,7 @@ export function sichtFuer(p: Partie, ich: number | null): SchwimmenSicht {
     kannKlopfen: dran && p.phase === 'zug' && p.klopfer === null,
     wertung: p.wertung ? { ...p.wertung, haende: p.wertung.haende.map((h) => h.map(karteZu)) } : null,
     weiterOffen:
-      p.phase === 'wertung' || p.phase === 'ende' ? pauseSitze(p).filter((s) => !p.weiter.includes(s)) : [],
+      p.phase === 'wertung' ? pauseSitze(p).filter((s) => !p.weiter.includes(s)) : [],
     regeln: p.regeln,
     botSitze: p.botSitze,
     verlassen: p.verlassen,

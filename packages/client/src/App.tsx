@@ -85,6 +85,9 @@ const BauernskatTable = lazy(() =>
 const MauMauTable = lazy(() =>
   import('./screens/MauMauTable').then((m) => ({ default: m.MauMauTable })),
 );
+const SchwimmenTable = lazy(() =>
+  import('./screens/SchwimmenTable').then((m) => ({ default: m.SchwimmenTable })),
+);
 const EasyPoker = lazy(() =>
   import('./screens/EasyPoker').then((m) => ({ default: m.EasyPoker })),
 );
@@ -217,7 +220,7 @@ type Screen =
 const START_REITER: Screen = { name: 'games', tab: 'spielen' };
 
 /** Spiele, deren `lobby` die gewoehnliche Kartenlobby ist (siehe useZuruecktaste unten). */
-const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff', 'bauernskat', 'maumau']);
+const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff', 'bauernskat', 'maumau', 'schwimmen']);
 
 /**
  * Der Lade-Zustand des Clients.
@@ -841,6 +844,7 @@ export function App(): React.JSX.Element {
         skat: SkatTable as unknown as typeof Table,
         bauernskat: BauernskatTable as unknown as typeof Table,
         maumau: MauMauTable as unknown as typeof Table,
+        schwimmen: SchwimmenTable as unknown as typeof Table,
       };
       // Schach braucht weder Blatt noch Szene, aber seinen Figurensatz — der
       // steht im selben Aussehen-Feld wie das Blatt (figurensatz.ts) und darf

@@ -1,0 +1,22 @@
+/* Schwimmen am Tisch (seit dem 05.12.2026). Grundaufbau wie Mau-Mau
+ * (maumau.css: Mitte, Leiste, Abrechnung); hier nur die drei eigenen Karten
+ * und die Auswahl zum Tauschen. */
+
+.sw-online .sw-mitte { top: 50%; }
+.sw-online .sw-karte { cursor: pointer; }
+.sw-online .sw-karte:disabled { cursor: default; opacity: 1; }
+.sw-online .sw-karte.is-gewaehlt {
+  outline: 3px solid #ffd76a;
+  outline-offset: 2px;
+  transform: translateY(-6px);
+}
+.sw-hand {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem calc(0.8rem + env(safe-area-inset-bottom));
+}
+.sw-karte-gross { width: min(26vw, 110px); aspect-ratio: 1 / 1.452; padding: 0; border: 0; }
+.mau-abrechnung-tabelle tr.is-verlust th { color: #8a2a1c; }

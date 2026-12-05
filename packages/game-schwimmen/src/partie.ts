@@ -258,7 +258,11 @@ export function pauseSitze(p: Partie): number[] {
 
 export function partieAktionen(p: Partie, sitz: number): Aktion[] {
   if (p.fertig) return [];
-  if (p.phase === 'wertung' || p.phase === 'ende') {
+  // Nach der letzten Runde kein „Weiter“: Die Schlussabrechnung steht ihre
+  // Schaupause und schließt dann von selbst. Ein Tipp darauf kam sonst oft
+  // erst, als die Partie schon beendet war (`partyFinished`).
+  if (p.phase === 'ende') return [];
+  if (p.phase === 'wertung') {
     return pauseSitze(p).includes(sitz) && !p.weiter.includes(sitz) ? [{ type: 'weiter' }] : [];
   }
   return zugAktionen(p, sitz);
@@ -338,7 +342,9 @@ export function handeln(p: Partie, sitz: number, aktion: Aktion): Partie {
   if (p.fertig) throw new Regelverstoss('Die Partie ist vorbei');
   if (!aktion || typeof aktion !== 'object') throw new Regelverstoss('Keine Aktion');
   if (aktion.type === 'weiter') {
-    if (p.phase !== 'wertung' && p.phase !== 'ende') throw new Regelverstoss('Keine Abrechnung offen');
+    // Ein spätes „Weiter“ (die anderen haben schon getippt, die Runde läuft) ist
+    // kein Fehler: Zwei Menschen tippen fast gleichzeitig, einer kommt zu spät.
+    if (p.phase !== 'wertung' && p.phase !== 'ende') return p;
     if (!pauseSitze(p).includes(sitz) || p.weiter.includes(sitz)) return p;
     const weiter = [...p.weiter, sitz];
     const offen = pauseSitze(p).filter((s) => !weiter.includes(s));

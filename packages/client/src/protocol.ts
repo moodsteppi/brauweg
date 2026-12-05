@@ -191,6 +191,7 @@ const MODULE_VERSIONS: Record<string, number> = {
   kegeln: 1,
   bauernskat: 1,
   maumau: 1,
+  schwimmen: 1,
 };
 
 /** Version fuer den Beitritt. Unbekannte Spiele bekommen die 1. */
