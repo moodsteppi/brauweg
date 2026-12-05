@@ -188,6 +188,14 @@ export const account = pgTable(
      */
     hausspieler: boolean().notNull().default(false),
     /**
+     * Team-Konto (05.12.2026, src/teamkonten.ts): zaehlt in keiner
+     * Tagesstatistik mit. Gesetzt im brotool ueber die Team-Schnittstelle
+     * (`/api/team/teamkonten`). Gibt KEINE Rechte — anders als `isStaff`,
+     * das deshalb nur ueber STAFF_EMAILS kommt; ein Testkonto gilt fuer die
+     * Statistik trotzdem als Team.
+     */
+    team: boolean().notNull().default(false),
+    /**
      * Gewaehltes Kartenblatt. Reine Darstellung, deshalb bewusst nur eine
      * Kennung: Wie ein Deck aussieht, weiss allein der Client. Der Server
      * kennt die zulaessigen Kennungen (src/decks.ts), damit nichts Fremdes in

@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { bannerFuer } from '../screens/StartNeu';
 import { kalenderGesehen, merkeKalenderGesehen } from './kalender-gesehen';
 import { inApp } from '../laufzeit';
+import { meldeKalenderTuer } from '../statistik-ereignis';
 
 /** Seit 02.12.2026 laeuft der Kalender auch auf der Webseite (UMFANG_KALENDER_WEB) — dort nicht „in der App“. */
 const NEU = inApp ? 'Neu in der App' : 'Heute neu';
@@ -316,6 +317,7 @@ function HeuteTuer({
       window.setTimeout(() => setFilm(null), 2500);
     }
     merkeKalenderGesehen(tuer.tag);
+    meldeKalenderTuer(tuer.tag);
     onAuf();
   };
   return (

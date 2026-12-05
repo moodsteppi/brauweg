@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { api } from './api';
 import { merkeHerkunft } from './herkunft';
+import { meldeBesuch } from './statistik-ereignis';
 import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
@@ -34,6 +35,9 @@ horcheAufNachladefehler();
 merkeHerkunft((kennung) => {
   api.herkunftBesuch(kennung).catch(() => undefined);
 });
+
+// Ein Besuch fuer die Tagesstatistik, ohne Kennung (statistik-ereignis.ts).
+meldeBesuch();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Kein Wurzelelement gefunden');

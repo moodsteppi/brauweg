@@ -35,7 +35,7 @@ import { assertValidBirthday } from '../birthday.js';
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { AppError, badRequest, conflict, forbidden, notFound, unauthorized } from '../errors.js';
-import { zaehle } from '../statistik.js';
+import { zaehle, zaehleFuer } from '../statistik.js';
 import { createSession, type AuthDeps } from './service.js';
 
 export const ANBIETER = ['google', 'apple'] as const;
@@ -524,7 +524,7 @@ export async function verknuepfeAnbieter(
     throw err;
   }
 
-  if (sichern) zaehle('konto_upgrade');
+  if (sichern) zaehleFuer(accountId, 'konto_upgrade');
   return { gesichert: sichern };
 }
 
