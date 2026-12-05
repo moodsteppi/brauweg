@@ -1198,7 +1198,15 @@
   /* Ein Verlauf statt eines Blocks: oben dunkel genug fuer die Schrift,
      unten laeuft er ins Feld aus. */
   background: linear-gradient(180deg, rgba(5, 11, 29, 0.8) 0%, rgba(5, 11, 29, 0.55) 65%, transparent 100%);
-  z-index: 5
+  z-index: 5;
+  /* Eigene Grafikebene (Testrunde 05.12.2026, iPhone Safari UND Chrome): Im
+     Kampf ist die Arena eine eigene Ebene (Zoom-Transform, laufende
+     Einheiten), und WebKit malte sie zeitweise UEBER das Kopfband und das
+     Gold, obwohl beide den hoeheren z-index haben — oben „flackerte" es. Die
+     Marken links blieben stehen, weil sie als Scrollbereich schon eine
+     eigene Ebene haben. Genau die bekommen Kopfband und Gold jetzt auch. */
+  transform: translateZ(0);
+  will-change: transform
 }
 
 .kopfZeile {
@@ -3854,6 +3862,9 @@
 .goldRand {
   position: absolute;
   z-index: 6;
+  /* Eigene Ebene wie das Kopfband — Grund steht dort. */
+  transform: translateZ(0);
+  will-change: transform;
   top: calc(max(6px, env(safe-area-inset-top)) + 150px);
   right: max(4px, calc(50% - 15rem + 4px));
   display: flex;
