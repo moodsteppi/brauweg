@@ -159,6 +159,19 @@ export interface FreundStand {
  */
 export const ZUBEHOER_PLAETZE = ['hut', 'brille', 'oberteil', 'hals'] as const;
 
+/**
+ * Wie viele in eine Gruppe passen. Bis zum 05.12.2026 war das die Sitzzahl des
+ * gewaehlten Spiels — wer allein ein Einzelspiel eingestellt hatte, konnte
+ * niemanden einladen, und Robin und ein Freund dachten deshalb, sie koennten
+ * gar nicht zusammen spielen. Jetzt passt immer eine ganze Gruppe hinein;
+ * ist sie fuer das Spiel zu gross, muss die Fuehrung vor dem Start ein anderes
+ * waehlen (Client: `passtZu` → „zuviel“ oeffnet die Modusauswahl). Die Arena
+ * bleibt bei vier, weil sie ein fester Online-Tisch ist.
+ */
+function gruppenGrenze(gruppe: { arena?: unknown }): number {
+  return gruppe.arena ? 4 : GRUPPE_MAX;
+}
+
 /** Aus den Avatar-Zeilen eines Kontos: Skin und gezeigtes Zubehör. */
 export function aussehenAus(zeilen: readonly { slot: string | null; itemId: string | null }[]): { skin: string | null; zubehoer: string[] } {
   const getragen: Record<string, string> = {};
@@ -312,7 +325,7 @@ export class GruppenDienst {
     if (!(await this.darfEinladen(kontoId, anKonto))) throw forbidden('keinFreund');
     this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
-    if (gruppe.mitglieder.length >= (gruppe.arena ? 4 : Math.min(GRUPPE_MAX, Math.max(...requireModule(gruppe.modus.spiel).meta.seatCounts)))) throw conflict('gruppeVoll');
+    if (gruppe.mitglieder.length >= gruppenGrenze(gruppe)) throw conflict('gruppeVoll');
     if (gruppe.mitglieder.some((m) => m.kontoId === anKonto)) return this.abruf(kontoId, name);
     // Eine offene Einladung derselben Gruppe an denselben ersetzt die alte.
     this.einladungen = this.einladungen.filter((e) => !(e.an === anKonto && e.gruppeId === gruppe.id));
@@ -730,7 +743,7 @@ export class GruppenDienst {
 
   private tritt(gruppe: Gruppe, kontoId: string, name: string): void {
     if (gruppe.mitglieder.some((m) => m.kontoId === kontoId)) return;
-    if (gruppe.mitglieder.length >= (gruppe.arena ? 4 : Math.min(GRUPPE_MAX, Math.max(...requireModule(gruppe.modus.spiel).meta.seatCounts)))) throw conflict('gruppeVoll');
+    if (gruppe.mitglieder.length >= gruppenGrenze(gruppe)) throw conflict('gruppeVoll');
     if (gruppe.countdown || gruppe.startet || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
     const alte = this.gruppeVonKonto(kontoId);
     if (alte) this.entferne(alte, kontoId);

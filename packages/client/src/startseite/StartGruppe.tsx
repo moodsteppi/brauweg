@@ -465,6 +465,11 @@ export function StartGruppe({
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
   const sichtModus = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
+  // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
+  // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
+  // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
+  // dem Start die Auswahl. Wie der Server (`gruppenGrenze`): Arena vier.
+  const einladbar = g?.arena || gewaehlt.kategorie === 'arena' ? 4 : GRUPPE_MAX;
   const passt = passtZu(gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
@@ -719,6 +724,7 @@ export function StartGruppe({
       <Buehne
         suchBalken={suchBalken}
         kapazitaet={kapazitaet}
+        einladbar={einladbar}
         gruppe={mitglieder}
         fuehrt={fuehrend}
         emotes={emotes}
@@ -871,7 +877,7 @@ export function StartGruppe({
           freunde={freundeListe.filter((f) => !mitglieder.some((m) => m.id === f.id))}
           clan={clan ? { name: clan.name, mitglieder: clan.mitglieder.filter((f) => !mitglieder.some((m) => m.id === f.id)) } : null}
           eingeladen={eingeladen}
-          voll={mitglieder.length >= kapazitaet}
+          voll={mitglieder.length >= einladbar}
           onLaden={lade}
           code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
           onCode={async (eingabe) => {
@@ -1016,6 +1022,7 @@ export function useHoehe<T extends HTMLElement>(): [React.RefObject<T | null>, n
 function Buehne({
   suchBalken,
   kapazitaet,
+  einladbar,
   gruppe,
   fuehrt,
   emotes,
@@ -1025,6 +1032,8 @@ function Buehne({
 }: {
   suchBalken: React.ReactNode;
   kapazitaet: number;
+  /** Wie groß die Gruppe werden darf — fürs Plus, unabhängig vom gewählten Spiel. */
+  einladbar: number;
   gruppe: readonly Mitglied[];
   fuehrt: string;
   emotes: Readonly<Record<string, Emote>>;
@@ -1035,7 +1044,7 @@ function Buehne({
   const allein = gruppe.length === 1;
   // Allein: die eigene Figur groß in der Mitte, links und rechts ein Platz mit „+“.
   // In der Gruppe: bis vier nebeneinander (plus ein freier Platz), ab fünf zwei Reihen.
-  const zeigePlus = !allein && gruppe.length < kapazitaet;
+  const zeigePlus = !allein && gruppe.length < einladbar;
   const plaetze = plaetzeFuer(zeigePlus ? gruppe.length + 1 : gruppe.length);
   // Die eigene Figur steht in der Mitte der vorderen Reihe; die anderen drumherum.
   const reihenfolge = useMemo(() => {
@@ -1060,11 +1069,11 @@ function Buehne({
 
   return (
     <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={`Gruppe ${gruppe.length} von ${kapazitaet}`}>
-      {suchBalken ?? (!allein && <div className="sg-buehne-schild">{`Gruppe ${gruppe.length}/${kapazitaet}`}</div>)}
-      {allein && kapazitaet > 1 && (
+      {suchBalken ?? (!allein && <div className="sg-buehne-schild">{gruppe.length > kapazitaet ? `Gruppe ${gruppe.length} · Spiel wechseln` : `Gruppe ${gruppe.length}/${kapazitaet}`}</div>)}
+      {allein && (
         <>
           <PlusPlatz x={0.15} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
-          {kapazitaet > 2 && <PlusPlatz x={0.85} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />}
+          <PlusPlatz x={0.85} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
         </>
       )}
       {sortiert.map(({ m, p }) => (
