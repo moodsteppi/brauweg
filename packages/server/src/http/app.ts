@@ -65,9 +65,10 @@ import { manufakturRouten } from './manufaktur-routen.js';
 import { brosiedlerRouten } from './brosiedler-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
+import { statistikRouten } from './statistik-routen.js';
 import { teamRouten } from './team-routen.js';
 import { gastkontoZaehlen } from '../herkunft.js';
-import { zaehle } from '../statistik.js';
+import { zaehleFuer } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
 import { bockRouten } from './bock-routen.js';
@@ -1053,6 +1054,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
+  // Besuch, geoeffnetes Spiel, Kalendertuer: was nur der Client weiss — siehe dort.
+  statistikRouten(app, {
+    kontoVielleicht: async (request) =>
+      (await sessionFromToken(deps.db, sessionToken(request)).catch(() => null))?.accountId ?? null,
+  });
+
   // brotool-Dashboard und Muenz-Codes — siehe dort.
   teamRouten(app, {
     db: deps.db,
@@ -1627,7 +1634,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .parse(request.body);
     const antwort = await runnerLauf(deps.db, accountId, body);
     // Erst nach Pruefung und Verbuchung; ohne die Zahlen des Laufs (statistik.ts).
-    zaehle('runner_lauf');
+    zaehleFuer(accountId, 'runner_lauf');
     return reply.send(antwort);
   });
 

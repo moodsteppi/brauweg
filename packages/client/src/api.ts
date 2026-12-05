@@ -875,6 +875,13 @@ export const api = {
   bauVerlauf: () => bauAnfrage<{ konto: string; restMuenzen: number; runden: { partie: string; am: string; ergebnis: import('@brauweg/building-kern').BauErgebnis; muenzen: number }[] }>('/building'),
   /** Ein Aufruf ueber einen Werbelink `?q=` (herkunft.ts). */
   herkunftBesuch: (kennung: string) => post<{ ok: true }>('/herkunft/besuch', { kennung }),
+  /** Besuch, geoeffnetes Spiel, Kalendertuer — ohne Kennung (statistik-ereignis.ts). */
+  statistikEreignis: (
+    ereignis:
+      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android' }
+      | { art: 'spiel'; spiel: string }
+      | { art: 'kalender'; tag: number },
+  ) => post<{ ok: true }>('/statistik/ereignis', ereignis),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
   codeEinloesen: (code: string) =>
     post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),

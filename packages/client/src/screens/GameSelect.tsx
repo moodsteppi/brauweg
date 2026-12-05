@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import { Ladekreis } from '../Ladekreis';
+import { meldeSpiel } from '../statistik-ereignis';
 
 import {
   ApiError,
@@ -266,6 +267,8 @@ export function GameSelect({
   /** Brosiedler: das Aufbauspiel, Vollbild, Spielstände nur auf dem Gerät. */
   const [brosiedlerOffen, setBrosiedlerOffen] = useState(false);
   const soloStarten = (modusId: string, wahl?: StartWahl): void => {
+    // Tagesstatistik: auch rein lokale Spiele (statistik-ereignis.ts).
+    meldeSpiel(modusId);
     if (modusId === 'kartenmanufaktur') setManufakturOffen(true);
     // Wie in SpieleNeu.tsx (`mitFlyingbro`): Die iOS-Hülle läuft nur hochkant,
     // das Spiel quer — beide Einstiege sperren die App gleich. Die Sperre

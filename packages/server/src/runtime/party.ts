@@ -45,7 +45,12 @@ import { uebungGespielt } from '../lernpfad.js';
 import { einsatzVon, zahleAus, zieheEinsatz } from '../brojetons.js';
 import { verbucheBestleistungen } from '../bestleistung.js';
 import { spielZaehlen } from '../herkunft.js';
-import { type Ausgang, partieBeginnZaehlen, tischart, zaehle } from '../statistik.js';
+import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
+
+/** Die Menschen eines Tisches fuer den Team-Abzug der Statistik (src/teamkonten.ts). */
+function menschenAm(party: LiveParty): (string | null)[] {
+  return party.seats.filter((sitz) => !sitz.permanentBot).map((sitz) => sitz.accountId);
+}
 import { zuletztEintragen } from '../zuletzt.js';
 
 export interface RuntimeOptions {
@@ -498,7 +503,7 @@ export class PartyRuntime {
     partieBeginnZaehlen({
       spiel: liveParty.gameId,
       tischart: this.tischart(liveParty),
-      menschen: seats.filter((seat) => seat.accountId && !seat.isBot).length,
+      konten: seats.filter((seat) => seat.accountId && !seat.isBot).map((seat) => seat.accountId),
       botStufe: botPlaetze.length > 0 ? liveParty.botLevel : null,
       config: rs.config,
       vorgabe: module.defaultConfig(),
@@ -1278,7 +1283,7 @@ export class PartyRuntime {
     party.turnDeadline = null;
     party.phaseDeadline = null;
     this.live.delete(tableId);
-    zaehle('online_runde_beendet', {
+    zaehleAmTisch(menschenAm(party), 'online_runde_beendet', {
       spiel: party.gameId,
       modus: this.tischart(party),
       ergebnis: 'abgebrochen',
@@ -1438,7 +1443,7 @@ export class PartyRuntime {
     party.finished = true;
     // Vor allem anderen: Scheitert unten die Abrechnung, ist die Partie
     // trotzdem zu Ende (statistik.ts).
-    zaehle('online_runde_beendet', {
+    zaehleAmTisch(menschenAm(party), 'online_runde_beendet', {
       spiel: party.gameId,
       modus: this.tischart(party),
       ergebnis: ausgang,

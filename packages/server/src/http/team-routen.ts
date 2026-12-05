@@ -6,6 +6,8 @@
  *   GET  /api/team/codes               die letzten Codes mit Stand    (Schluessel)
  *   POST /api/team/codes               Einmal-Codes erzeugen          (Schluessel)
  *   POST /api/team/codes/:id/sperren   einen offenen Code sperren     (Schluessel)
+ *   GET  /api/team/teamkonten          Konten, die nicht mitzaehlen   (Schluessel)
+ *   POST /api/team/teamkonten          { name, team } setzen/nehmen   (Schluessel)
  *   POST /api/me/code                  einen Code einloesen           (Konto, nur Webseite)
  *
  * Die Team-Routen ruft der bro-server, kein Mensch im Browser: Schluessel
@@ -27,6 +29,7 @@ import type { AdminListe } from '../admin.js';
 import type { Db } from '../db/types.js';
 import { forbidden, notFound } from '../errors.js';
 import { erzeugeCodes, listeCodes, loeseCodeEin, MAX_ANZAHL, MAX_MUENZEN, sperreCode } from '../muenzcodes.js';
+import { teamListe, teamSetzen } from '../teamkonten.js';
 import { teamStatistik } from '../team-statistik.js';
 import { standVon } from '../waehrung.js';
 
@@ -101,6 +104,27 @@ export function teamRouten(app: FastifyInstance, deps: TeamRoutenDeps): void {
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     await sperreCode(deps.db, id);
     return reply.send({ ok: true });
+  });
+
+  /*
+   * Team-Konten (src/teamkonten.ts): nehmen sich aus der Statistik heraus,
+   * sonst nichts. Gesucht wird ueber den Anzeigenamen, weil das brotool keine
+   * Konto-Kennungen kennt und kennen soll. Die Liste nennt Namen — sie ist
+   * die einzige Team-Route, die das tut, und nennt nur Team-Konten.
+   */
+  app.get('/api/team/teamkonten', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    await nurTeam(request);
+    void reply.header('cache-control', 'no-store');
+    return reply.send({ konten: await teamListe(deps.db) });
+  });
+
+  app.post('/api/team/teamkonten', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    await nurTeam(request);
+    const { name, team } = z.object({ name: z.string().trim().min(1).max(60), team: z.boolean() }).parse(request.body);
+    const konto = await teamSetzen(deps.db, name, team);
+    // 400 statt 404: 404 heisst hier „Schluessel falsch", und das waere eine falsche Spur.
+    if (!konto) return reply.code(400).send({ code: 'kontoUnbekannt' });
+    return reply.send({ konto });
   });
 
   app.post('/api/me/code', { config: { rateLimit: LIMIT_EINLOESEN } }, async (request, reply) => {
