@@ -147,6 +147,10 @@ export default {
   'spielart.brochess.bullet.name': 'Bullet',
   'spielart.brochess.bullet.text': '1 Minute für die ganze Partie.',
   'spielart.brochess.spezial.name': 'Spezial',
+  'spielart.brochess.nebel.name': 'Nebel-Schach',
+  'spielart.brochess.nebel.text': '10 Minuten pro Person. Du siehst nur deine Figuren und die Felder, die sie erreichen. Kein Schach – wer den König schlägt, gewinnt.',
+  'spielart.brochess.secretdame.name': 'Secret Dame',
+  'spielart.brochess.secretdame.text': '10 Minuten pro Person. Vor dem ersten Zug wählst du heimlich eine Figur, die zusätzlich wie eine Dame ziehen darf. Erst ein Damenzug verrät sie.',
   'spielart.brochess.spezial.text': '10 Minuten pro Person. Der Zufall wählt eine Schachvariante, etwa Chess960, Drei-Schach oder Nebelschach.',
 
   // Partykiste

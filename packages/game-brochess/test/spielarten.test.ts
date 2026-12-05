@@ -46,3 +46,10 @@ test('ein Regelsatz ohne zufall bleibt unberuehrt', () => {
   assert.equal(zufallAufgeloest(normal, 5), normal);
   assert.equal(modusVon({ modus: 'zufall' }), 'normal');
 });
+
+test('Nebel-Schach und Secret Dame lassen sich gezielt waehlen (Tom, 05.12.2026)', () => {
+  const art = (id: string) => brochess.meta.spielarten!.find((a) => a.id === id)!.config as BroChessRegeln;
+  assert.equal(modusVon(erstellePartie(art('nebel'), 3).regeln), 'nebel');
+  assert.equal(modusVon(erstellePartie(art('secretdame'), 3).regeln), 'secretDame');
+  assert.equal(art('nebel').bedenkzeitMs, 10 * 60_000);
+});

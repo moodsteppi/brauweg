@@ -14,6 +14,7 @@ import { bannerFuer } from '../screens/StartNeu';
 import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
+import { SchachModusWahl } from './SchachModusWahl';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { ModusWahl } from '../minispiele/golf/FunAnsage';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
@@ -1328,6 +1329,8 @@ function ModusBlatt({
               </div>}
               {gewaehlt.spiel === 'easypoker' ? (
                 <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'easypoker', art: id })}/>
+              ) : gewaehlt.spiel === 'brochess' ? (
+                <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'brochess', art: id })}/>
               ) : gewaehlt.spiel === 'golf' ? (
                 <label className="sg-kurswahl">
                   Kurs
@@ -1353,7 +1356,7 @@ function ModusBlatt({
                   </div>
                 </>
               )}
-              {art && mitVorschau && wahl.spiel !== 'easypoker' && <div className="sg-artvorschau" aria-live="polite">
+              {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
                 {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
                   ? <Vorschaubrett variante={art} vorgabe={config ?? null}/>
                   : bild ? <img src={bild} alt=""/>
