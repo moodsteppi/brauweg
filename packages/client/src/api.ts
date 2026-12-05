@@ -1372,6 +1372,8 @@ export const api = {
       table: { id: string; gameId: string; status: string; joinCode: string | null };
     }>(`/tables/${encodeURIComponent(id)}`),
   leaveTable: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`),
+  /** Eine laufende Partie endgültig verlassen (Startseite): Ein Bot spielt weiter, der Tisch ist kein Weiterspielen mehr. */
+  leaveTableEndgueltig: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`, { endgueltig: true }),
   pauseTable: (id: string) => post<{ ok: true }>(`/tables/${id}/pause`),
   resumeTable: (id: string) => post<{ ok: true }>(`/tables/${id}/resume`),
   /** Der festgeschriebene Regelsatz eines Tisches, zum Nachlesen am Tisch. */

@@ -430,6 +430,11 @@ export function ZaubererTisch({
     !seatInfo(seat)?.displayName || !!seatInfo(seat)?.isBot || view.botSeats.includes(seat);
 
   const frozenActive = frozenKey !== null && frozenKey === lastKey && lastTrickNow !== null;
+  // Zwischen zwei Runden: Der letzte Stich der alten Runde liegt noch oder ihre
+  // Abrechnung ist offen, die Sicht hat aber schon neu gegeben. Bis dahin
+  // bleiben neue Hand und Trumpf verdeckt — im Test am 05.12.2026 sah man die
+  // Karten der naechsten Runde vor dem Ergebnis der alten, und das verwirrte.
+  const zwischenRunden = abrechnung !== null || (frozenActive && !view.view.round?.lastTrick);
 
   // Auch der allerletzte Stich der Partie liegt erst, bevor der Endstand kommt:
   // Er entscheidet oft genug, wer gewinnt.
@@ -607,7 +612,7 @@ export function ZaubererTisch({
 
         {/* Trumpf liegt am Tisch, nicht in einer Zeile: Wer ihn sucht, sucht
             eine Karte. Aufgedeckt wird er erst, wenn das Austeilen vorbei ist. */}
-        <TrumpfPlakette runde={runde} deck={deck} enthuellt={!dealing} />
+        <TrumpfPlakette runde={runde} deck={deck} enthuellt={!dealing && !zwischenRunden} />
 
         <div className="doko-trick">
           {!dealing && trick.length === 0 && (
@@ -637,7 +642,8 @@ export function ZaubererTisch({
             ))}
         </div>
 
-        {dealing && !frozenActive && (
+        {/* Ausgeteilt wird erst nach der Abrechnung: letzter Stich, Ergebnis, dann neue Karten. */}
+        {dealing && !frozenActive && !abrechnung && (
           <DealCeremony
             slots={LAYOUTS[seatCount] ?? ['bottom', 'left', 'top', 'right']}
             deckSize={dealSize}
@@ -689,7 +695,7 @@ export function ZaubererTisch({
         )}
       </div>
 
-      {view.seat !== null && !runde?.blind && (
+      {view.seat !== null && !runde?.blind && !zwischenRunden && (
         <div
           className="doko-hand"
           /* Der Abstand zwischen zwei Karten haengt hier an der Handgroesse:
@@ -723,7 +729,7 @@ export function ZaubererTisch({
           alle anderen, nur sich selbst nicht. Gelegt wird sie wie jede andere
           Karte - durch Antippen. Ein eigener Knopf dafuer war ein Fremdkoerper:
           Am Tisch spielt man Karten, man drueckt keine Schaltflaechen. */}
-      {view.seat !== null && runde?.blind && (
+      {view.seat !== null && runde?.blind && !zwischenRunden && (
         <div className="doko-hand wiz-blind">
           <BlindKarte deck={deck} action={blindLegen} onPlay={send} />
           <p className="muted">{t('zauberer.blindHinweis')}</p>
