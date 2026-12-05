@@ -172,19 +172,6 @@ function gruppenGrenze(gruppe: { arena?: unknown }): number {
   return gruppe.arena ? 4 : GRUPPE_MAX;
 }
 
-/**
- * Wie viele in eine Gruppe passen. Bis zum 05.12.2026 war das die Sitzzahl des
- * gewaehlten Spiels — wer allein ein Einzelspiel eingestellt hatte, konnte
- * niemanden einladen, und Robin und ein Freund dachten deshalb, sie koennten
- * gar nicht zusammen spielen. Jetzt passt immer eine ganze Gruppe hinein;
- * ist sie fuer das Spiel zu gross, muss die Fuehrung vor dem Start ein anderes
- * waehlen (Client: `passtZu` → „zuviel“ oeffnet die Modusauswahl). Die Arena
- * bleibt bei vier, weil sie ein fester Online-Tisch ist.
- */
-function gruppenGrenze(gruppe: { arena?: unknown }): number {
-  return gruppe.arena ? 4 : GRUPPE_MAX;
-}
-
 /** Aus den Avatar-Zeilen eines Kontos: Skin und gezeigtes Zubehör. */
 export function aussehenAus(zeilen: readonly { slot: string | null; itemId: string | null }[]): { skin: string | null; zubehoer: string[] } {
   const getragen: Record<string, string> = {};
