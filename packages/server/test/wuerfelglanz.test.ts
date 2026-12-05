@@ -18,15 +18,17 @@ async function setup() {
   return { ctx, anna, ben, tokenA, tokenB, runtime, app, header,
     async close() { runtime.shutdown(); await app.close(); await ctx.close(); } };
 }
-test('nur iOS sieht und startet Würfelglanz; Solo ist erlaubt, falsche Spielerzahlen nicht', async () => {
+test('nur die Apps sehen und starten Würfelglanz; Solo ist erlaubt, falsche Spielerzahlen nicht', async () => {
   const s = await setup();
   try {
+    // iOS und seit dem 05.12.2026 auch Android; die Webseite nicht.
     for (const origin of [APP_ORIGIN, APP_ORIGIN_ANDROID, 'https://www.brauweg-spielen.de']) {
+      const app = origin !== 'https://www.brauweg-spielen.de';
       const liste = await s.app.inject({ url: '/api/games', headers: s.header(s.tokenA, origin) });
       assert.equal(liste.statusCode, 200);
-      assert.equal(liste.json().some((g: { id: string }) => g.id === 'wuerfelglanz'), origin === APP_ORIGIN);
+      assert.equal(liste.json().some((g: { id: string }) => g.id === 'wuerfelglanz'), app);
       const tisch = await s.app.inject({ method: 'POST', url: '/api/tables', headers: s.header(s.tokenA, origin), payload: { gameId: 'wuerfelglanz', seats: 1, rounds: 1 } });
-      assert.equal(tisch.statusCode, origin === APP_ORIGIN ? 201 : 404, tisch.body);
+      assert.equal(tisch.statusCode, app ? 201 : 404, tisch.body);
     }
     for (const seats of [0, 7]) {
       const r = await s.app.inject({ method: 'POST', url: '/api/tables', headers: s.header(), payload: { gameId: 'wuerfelglanz', seats, rounds: 1 } });
@@ -63,7 +65,7 @@ test('vollständige Solo-Runde speichert Bogen und Bestleistung, Reconnect setzt
   } finally { zweiter?.shutdown(); await s.close(); }
 });
 
-test('zwei echte iOS-WebSockets teilen Würfe und Zugwechsel, Android bekommt keinen Tischzugang', async () => {
+test('zwei echte iOS-WebSockets teilen Würfe und Zugwechsel, Android darf an den Tisch', async () => {
   const s = await setup(); const clients: WebSocket[] = [];
   await s.app.listen({ host: '127.0.0.1', port: 0 });
   const gateway = new Gateway(s.app.server, s.ctx.db, s.runtime, { appOrigins: [APP_ORIGIN, APP_ORIGIN_ANDROID], iosOrigin: APP_ORIGIN });
