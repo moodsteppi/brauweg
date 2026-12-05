@@ -46,7 +46,10 @@ const meta: GameMeta = {
   nameKey: 'game.maumau',
   availability: 'playable',
   seatCounts: [...SITZE],
-  rotationSize: (sitze: number) => sitze,
+  // Kein fester Umlauf: Das Geben wandert im Modul selbst weiter, und jede
+  // Rundenzahl ist erlaubt (der Server verlangte sonst ein Vielfaches der
+  // Sitze, und drei Runden zu zweit gingen nicht).
+  rotationSize: () => 1,
   // Die ERSTE Zahl nimmt die Schnellpartie (server/src/suche/vermittlung.ts).
   suggestedRounds: (sitze: number) => [rundenFuer(sitze), 1, 2 * sitze],
 };
