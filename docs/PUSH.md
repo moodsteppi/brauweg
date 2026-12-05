@@ -199,7 +199,9 @@ Mitteilung.
   `Mitteilungen.swift` (Delegat) → `Huelle.tischSkript` → Ereignis
   `brauweg:push-tisch` bzw. `window.BRAUWEG_APP.pushTisch` →
   `packages/client/src/mitteilung-antippen.ts`. Auch beim Kaltstart aus der
-  Mitteilung. Android wertet die Daten noch nicht aus.
+  Mitteilung. Android seit dem 05.12.2026 ebenso: `MainActivity.tischAus`
+  liest die Extras `tableId`/`gameId` der Mitteilung, `Huelle.tischSkript`
+  meldet sie mit denselben Namen.
 - **iOS-Hülle:** Push ist seit dem 13.10.2026 an (`BRAUWEG_PUSH = YES`).
 - **Clantische** laufen über Wochen; „du bist dran" dort ist gewollt, die
   Drosselung je Minute ist für sie aber kurz. Beobachten.

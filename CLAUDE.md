@@ -185,13 +185,18 @@ nächsten Apple-Prüfung (Robin, 02.12.2026). Der Ablauf:
 3. **Am Stichtag friert ein fester Zweig `release/<datum>` ein** (aus einem
    Commit von `staging`, nicht `head=staging` — `staging` läuft weiter). Aus
    genau diesem Commit baut Tom den iOS-Build gegen die Produktion und
-   reicht ihn ein. **`main` bleibt dabei, wo es ist.**
+   reicht ihn ein — **und aus demselben Commit das Android-Bundle**: Der
+   Push auf `release/**` startet „Android-APK" von selbst, das AAB trägt
+   den Commit im Namen (seit dem 05.12.2026). **`main` bleibt dabei, wo es
+   ist.**
 4. **Lehnt Apple ab:** Korrektur auf den Release-Zweig, neu einreichen.
    Nichts von `staging` nachziehen.
-5. **Freigabe da → am Update-Tag beides zugleich:** das App-Update in App
-   Store Connect veröffentlichen und den Release-Zweig nach `main`
-   (Prod-Deploy, Railway-Variablen, Rückfluss). Das Pflichtupdate
-   (`docs/APP-PFLICHTUPDATE.md`) holt dann alle Apps nach.
+5. **Freigabe da → am Update-Tag alles zugleich:** das App-Update in App
+   Store Connect und in der Play Console veröffentlichen und den
+   Release-Zweig nach `main` (Prod-Deploy, Railway-Variablen, Rückfluss).
+   Das Pflichtupdate (`docs/APP-PFLICHTUPDATE.md`; Android: Play In-App
+   Updates) holt dann alle Apps nach. In Play gestaffelt (20 % → 100 %,
+   `docs/APP-RELEASE.md` 4.13).
 
 - **Zwischen zwei Update-Tagen geht nichts nach `main`** — kein Web-Fix,
   kein „schnell noch".

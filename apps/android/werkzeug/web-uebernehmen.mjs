@@ -21,8 +21,15 @@ const ziel = join(wurzel, 'apps', 'android', 'app', 'src', 'main', 'assets', 'we
  * Was NICHT ins App-Paket gehoert — dieselbe Liste wie bei der iOS-Huelle:
  * Startbilder und Homescreen-Symbole der Safari-Fassung, Entwuerfe. Zusammen
  * mehrere Megabyte, die jedes Geraet sonst mitschleppt, ohne sie je zu zeigen.
+ *
+ * Von `start/` nur die Startbilder (`start/start-*.png`), NICHT der ganze
+ * Ordner: Unter `start/gruppe/` und `start/spind/` liegen seit dem 29.11.2026
+ * die Bilder der neuen Startseite. iOS hat das am 30.11.2026 gelernt
+ * (web-einbauen.sh); hier stand `start` noch bis zum 05.12.2026, und die
+ * Android-App zeigte die Startseite ohne Pinguine, Ring und Plus-Knoepfe.
  */
-const WEG = ['start', 'hub-entwuerfe', 'icon-1024.png', 'appicon.png'];
+const WEG = ['hub-entwuerfe', 'icon-1024.png', 'appicon.png'];
+const START_BILD = /^start-.*\.png$/;
 
 // Vite direkt mit diesem Node starten statt ueber npx: kein Umweg ueber eine
 // Shell, und unter Windows kein npx.cmd.
@@ -36,6 +43,12 @@ execFileSync(process.execPath, [vite, 'build', '--outDir', ziel, '--emptyOutDir'
 for (const name of WEG) {
   const pfad = join(ziel, name);
   if (existsSync(pfad)) rmSync(pfad, { recursive: true, force: true });
+}
+const startOrdner = join(ziel, 'start');
+if (existsSync(startOrdner)) {
+  for (const name of readdirSync(startOrdner)) {
+    if (START_BILD.test(name)) rmSync(join(startOrdner, name), { force: true });
+  }
 }
 
 function groesse(pfad) {
