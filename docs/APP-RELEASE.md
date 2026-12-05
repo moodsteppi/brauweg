@@ -740,9 +740,40 @@ Web-Client ist ohnehin derselbe. Was dazukam:
 | Würfelglanz | ja | ja (seit 05.12.2026, `nurIos` heißt „nur in den Apps") |
 | `faehigkeiten` im Vorspann | — | `teilen`, `wachHalten`, `summen`, `pushErlauben` (mit Push), `broremote`, `pflichtUpdate` |
 
+**Im Emulator abgenommen am 05.12.2026** (Android 16, Debug-APK gegen
+staging): Anmeldung ohne Apple-Knopf, Kalender, Hub mit Startbühne, Shop
+nur mit Münzen, Würfelglanz in der Spieleliste, BroRemote-Link mit
+Querformat, LAN-Host und -Controller (Nachricht hin und zurück), QR-Scanner
+(öffnen, abbrechen), Offline-Schild und Neuladen, Antippen einer
+Mitteilung (`brauweg:push-tisch`). Gefunden und behoben: Die Bilder der
+Startseite fehlten im Paket (`web-uebernehmen.mjs`), und `lintVitalRelease`
+brach am alten `androidx.fragment` ab. Nicht geprüft: Pflicht-Update (geht
+nur bei Installation aus Play), Push (kein Firebase-Projekt).
+
 Neue Bibliotheken: `app-update-ktx` (Play), `Java-WebSocket`,
 `play-services-code-scanner`. **Keine neue Berechtigung** — der Scanner
 läuft in Google Play, nicht in der App. Data Safety bleibt deshalb gleich.
+
+### 4.13 Am Update-Tag in Play: gestaffelt ausrollen
+
+Ab dem Produktions-Track (nach dem geschlossenen Test) geht jedes Update
+**gestaffelt** raus, damit ein Fehler nicht alle trifft:
+
+1. Am Stichtag das AAB aus dem Release-Lauf in *Produktion → Neuer
+   Release* hochladen, **„Verwaltete Veröffentlichung"** einschalten
+   (*Veröffentlichungsübersicht*). Dann geht nach Googles Prüfung nichts
+   von selbst live — wie „manuell veröffentlichen" bei Apple.
+2. Am Update-Tag, zusammen mit App Store und `main`: veröffentlichen mit
+   **Rollout 20 %**.
+3. Nach einem Tag ohne Auffälligkeiten (Absturzberichte in *Android
+   Vitals*, Railway-Log) auf **100 %**. Bei einem Fehler: Rollout
+   **anhalten** (*Release → Rollout anhalten*), Korrektur auf den
+   Release-Zweig, neuer Lauf, neues AAB.
+
+Achtung: Das Pflichtupdate (Play In-App Updates) holt nur die Geräte nach,
+denen Play das Update schon anbietet — bei 20 % also nur jedes fünfte.
+Was der Server ab dem Update-Tag voraussetzt, muss deshalb auch mit der
+alten Android-Version gehen, bis 100 % erreicht sind.
 
 ### 4.12 Android-Start zum Update-Tag — Liste für Tom
 
@@ -769,7 +800,12 @@ Produktion erst nach den 14 Tagen.
 7. **Push (optional):** Firebase-Projekt (`docs/PUSH.md`), dann die vier
    `ANDROID_FIREBASE_*`-Secrets (4.10) und `FCM_SERVICE_ACCOUNT` auf dem
    Server. Ohne sie läuft die App, fragt aber nie nach Mitteilungen.
-8. **Am Handy prüfen** (aus Play installiert, nicht die Test-APK): Hub,
+8. **Größe:** Play nimmt für das Basismodul höchstens **200 MB**
+   (komprimiert). Das AAB lag am 05.12.2026 bei **175 MB** — der Lauf
+   schreibt die Zahl in seine Zusammenfassung und warnt ab 185 MB. Wird es
+   knapp: Musik auslagern (`VITE_KLANG_BASIS`, docs/KLANG.md) oder Play Asset
+   Delivery.
+9. **Am Handy prüfen** (aus Play installiert, nicht die Test-APK): Hub,
    Kalender, Shop ohne Edelstein-Kauf, kein Apple-/Google-Knopf, Würfelglanz,
    BroRemote mit QR, Einladungslink aus WhatsApp, Querformat auf
    BroRemote, Offline-Schild (Flugmodus), Zurück-Taste am Tisch.

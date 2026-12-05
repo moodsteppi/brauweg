@@ -210,6 +210,19 @@ jobs:
         working-directory: apps/android
         run: ./gradlew bundleRelease -PversionCode=${{ steps.version.outputs.code }} ${{ steps.firebase.outputs.schalter }}
 
+      # Play nimmt fuer das Basismodul hoechstens 200 MB (komprimierte
+      # Download-Groesse, Play-Console-Hilfe „App-Groessenbeschraenkungen").
+      # Der Client mit allen Bildern liegt am 05.12.2026 bei rund 175 MB —
+      # die Warnung kommt, bevor ein Upload am Stichtag abgelehnt wird.
+      - name: Groesse gegen die Play-Grenze
+        working-directory: apps/android
+        run: |
+          mb=$(( $(stat -c %s app/build/outputs/bundle/release/app-release.aab) / 1024 / 1024 ))
+          echo "**App-Bundle:** ${mb} MB (Play-Grenze Basismodul: 200 MB)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$mb" -ge 185 ]; then
+            echo "::warning title=App-Bundle fast zu gross::${mb} MB — Play nimmt fuer das Basismodul hoechstens 200 MB. Bilder/Musik auslagern (VITE_KLANG_BASIS) oder Play Asset Delivery."
+          fi
+
       - name: Signatur und Berechtigungen ansehen
         working-directory: apps/android
         env:
