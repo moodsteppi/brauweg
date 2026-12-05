@@ -3352,6 +3352,12 @@
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
+  /* UEBER der Arena (Testrunde 05.12.2026: „unten der Shop ist verdeckt").
+     Das gemalte Arenabild ist groesser als die Arena (`.arenabild`, 142 %)
+     und ragt nach unten heraus; der Rahmen liegt mit z-index 1 als eigene
+     Ebene, und ohne eigene Stapelung malte er Bank und Shopleiste zu. */
+  position: relative;
+  z-index: 2;
 }
 
 .kampfUnten .bank {
