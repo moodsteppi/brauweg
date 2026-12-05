@@ -423,6 +423,12 @@ Der Weg für neue Bilder, in dieser Reihenfolge:
 - Alle Texte laufen über `t()` aus `client/src/i18n/` (Wörterbuch je Sprache und Bereich, `i18n/de/*.ts`), der Server liefert nur
   Schlüssel. Fehlt eine Übersetzung, erscheint der rohe Schlüssel —
   sichtbar hässlich statt unsichtbar kaputt. Dieses Prinzip gilt überall.
+- **„Lea" ist als Name gesperrt** (Tom, 05.12.2026) — für Skins, Bots,
+  Beispielfreunde, Testspieler und alles, was jemand sieht. Die beiden
+  weiblichen Figuren heißen **Luisa** (türkise Bommelmütze, Kennung
+  `skin-lea`/Figur `lea`) und **Anne** (Kennung `skin-mia`/Figur `mia`).
+  Die Kennungen bleiben nur intern stehen, weil Besitz, angezogene Skins und
+  Bilderpfade daran hängen — nie als Anzeigetext.
 
 ## Code-Konventionen fürs Design
 

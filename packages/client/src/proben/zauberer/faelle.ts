@@ -37,7 +37,7 @@ export const SITZE: SeatInfo[] = [
   { seat: 0, displayName: 'Mia', accountId: null, isBot: false, avatarUrl: null },
   { seat: 1, displayName: 'Jonas', accountId: null, isBot: false, avatarUrl: null },
   { seat: 2, displayName: null, accountId: null, isBot: true, avatarUrl: null },
-  { seat: 3, displayName: 'Lea', accountId: null, isBot: false, avatarUrl: null },
+  { seat: 3, displayName: 'Ida', accountId: null, isBot: false, avatarUrl: null },
 ];
 
 const HAND: Card[] = [
