@@ -1,7 +1,7 @@
 /**
- * EasyPoker-Arena: rechnender Bot gegen die Faustregel.
+ * EasyPoker-Arena: eine Bot-Stufe gegen eine andere.
  *
- *     node dist/arena/arena.js --partien 100 --start 0 [--sitze 4] [--stufe genie]
+ *     node dist/arena/arena.js --partien 100 --start 0 [--sitze 4] [--stufe genie] [--gegen anfaenger] [--modus holdem]
  *
  * Jede Partie wird zweimal mit derselben Saat gespielt: einmal sitzen die
  * neuen Bots auf den geraden Plaetzen, einmal auf den ungeraden. Gemessen
@@ -12,8 +12,8 @@
 import type { BotLevel } from '@brauweg/game-api';
 
 import { easypoker } from '../src/adapter.js';
-import { POKER_PARAMETER, botZug, faustregelZug } from '../src/bot.js';
-import { DEFAULT_REGELN } from '../src/regeln.js';
+import { POKER_PARAMETER, botZug } from '../src/bot.js';
+import { DEFAULT_REGELN, type PokerModus } from '../src/regeln.js';
 import type { EasyPokerSicht } from '../src/sicht.js';
 
 function arg(name: string, vorgabe: string): string {
@@ -26,6 +26,8 @@ function main(): void {
   const start = Number(arg('start', '0'));
   const sitze = Number(arg('sitze', '4'));
   const stufe = arg('stufe', 'genie') as BotLevel;
+  const gegen = arg('gegen', 'anfaenger') as BotLevel;
+  const modus = arg('modus', 'holdem') as PokerModus;
   for (const p of (arg('param', '') || '').split(',').filter(Boolean)) {
     const [k, v] = p.split('=');
     (POKER_PARAMETER as Record<string, number | boolean>)[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
@@ -38,7 +40,7 @@ function main(): void {
     let diff = 0;
     for (const versatz of [0, 1]) {
       const neu = (s: number) => s % 2 === versatz;
-      let partie = easypoker.createParty({ config: DEFAULT_REGELN, seats: sitze, rounds: runden, seed: 7000 + r });
+      let partie = easypoker.createParty({ config: { ...DEFAULT_REGELN, modus }, seats: sitze, rounds: runden, seed: 7000 + r });
       for (let schritt = 0; schritt < 20000 && !easypoker.isFinished(partie); schritt++) {
         const sitz = easypoker.currentActor(partie);
         if (sitz === null) {
@@ -46,7 +48,7 @@ function main(): void {
           continue;
         }
         const sicht = easypoker.viewFor(partie, sitz) as EasyPokerSicht;
-        const aktion = neu(sitz) ? botZug(sicht, stufe) : faustregelZug(sicht, 'standard');
+        const aktion = neu(sitz) ? botZug(sicht, stufe) : botZug(sicht, gegen);
         partie = easypoker.act(partie, sitz, aktion);
       }
       const ende = easypoker.viewFor(partie, 0) as EasyPokerSicht;
@@ -59,7 +61,7 @@ function main(): void {
     n++;
   }
   const m = summe / n;
-  console.log(JSON.stringify({ partien: n, mittel: m, fehler: Math.sqrt((quadrat / n - m * m) / n), sitze, stufe, startJetons: DEFAULT_REGELN.startJetons }));
+  console.log(JSON.stringify({ partien: n, mittel: m, fehler: Math.sqrt((quadrat / n - m * m) / n), sitze, stufe, gegen, modus, startJetons: DEFAULT_REGELN.startJetons }));
 }
 
 main();

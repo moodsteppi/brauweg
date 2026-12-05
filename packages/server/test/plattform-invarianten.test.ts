@@ -21,7 +21,8 @@
  *      hängt der Tisch, sobald ein Mensch aussteigt.
  *   2. `legalActions` darf Zusatzfelder tragen. Easypoker gibt an der
  *      Setz-Aktion `min`/`max` mit; die Bot-Aktion ist dieselbe Aktion, nur
- *      konkreter. Verglichen wird deshalb feldweise, nicht auf Gleichheit.
+ *      konkreter. Verglichen wird deshalb feldweise, nicht auf Gleichheit —
+ *      und `betrag` gegen die Spanne, nicht gegen den Vorschlag.
  *   3. Punkte sagen nichts über die Rangfolge. Beim Doppelkopf gewinnt die
  *      höchste Punktzahl, bei Cambio die niedrigste. Geprüft wird nur, dass
  *      die Platzfolge in sich stimmt — die Trophäen hängen am Platz.
@@ -74,10 +75,17 @@ function modulVon(id: string): Modul | null {
 function passtZuVorlage(vorlage: unknown, aktion: unknown): boolean {
   if (typeof aktion !== 'object' || aktion === null) return vorlage === aktion;
   if (typeof vorlage !== 'object' || vorlage === null) return false;
-  return Object.entries(aktion).every(
-    ([schluessel, wert]) =>
-      JSON.stringify((vorlage as Record<string, unknown>)[schluessel]) === JSON.stringify(wert),
-  );
+  const v = vorlage as Record<string, unknown>;
+  return Object.entries(aktion).every(([schluessel, wert]) => {
+    // Nennt die Vorlage eine Spanne (Easypoker: Setzen von min bis max), ist
+    // ihr `betrag` nur ein Vorschlag. Seit dem 05.12.2026 waehlt der Poker-Bot
+    // seine Setzgroesse selbst — ein ganzzahliger Betrag in der Spanne ist
+    // dieselbe erlaubte Aktion, nur konkreter.
+    if (schluessel === 'betrag' && typeof v.min === 'number' && typeof v.max === 'number') {
+      return typeof wert === 'number' && Number.isInteger(wert) && wert >= v.min && wert <= v.max;
+    }
+    return JSON.stringify(v[schluessel]) === JSON.stringify(wert);
+  });
 }
 
 /**
