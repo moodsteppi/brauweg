@@ -14,8 +14,8 @@
  *
  * AUFBAU HOCHKANT, von oben nach unten: Kopfband (Mitspieler, Runde, Zeit),
  * Markenleiste, das gemalte Feld mit dem EIGENEN Brett, die Bank, der Laden.
- * Laden und Bank unten, in Daumenreichweite. Im Kampf nimmt die Arena die
- * Flaeche unter dem Kopfband, darunter Bank und die schmale Shopleiste.
+ * Laden und Bank unten, in Daumenreichweite. Im Kampf steht die Arena in
+ * derselben Flaeche, Bank und Laden bleiben, wo sie sind (seit 05.12.2026).
  *
  * ROBINS RUECKMELDUNG VOM IPHONE (28.11.2026), hier umgesetzt:
  * - Ruestphase nur mit der eigenen Haelfte; ein Tipp auf einen Mitspieler
@@ -63,7 +63,7 @@ import { Kampf } from './Kampf';
 import { Kaufflug, useKaufflug } from './Kaufflug';
 import { useTafelklang } from './klaenge';
 import { Kopfband, type Sitzzeile, sitzName } from './Kopfband';
-import { Bereitknopf, Goldstand, Laden, Shopleiste } from './Laden';
+import { Bereitknopf, Goldstand, Laden } from './Laden';
 import { Markenleiste, Markenpopup } from './Markenleiste';
 import stil from './neu.module.css';
 import { Regelblatt } from './Regelblatt';
@@ -175,8 +175,6 @@ export function Spieltisch({
    * Ruestphase wessen Brett STATT des eigenen liegt. Null heisst: das eigene.
    */
   const [gezeigterGegner, setGezeigterGegner] = useState<number | null>(null);
-  /** Im Kampf: ob der Laden aufgeklappt ist (sonst die schmale Leiste). */
-  const [ladenOffen, setLadenOffen] = useState(false);
   const [regelnOffen, setRegelnOffen] = useState(false);
   /* Die Einweisung fuer Neue (Einweisung.tsx): einmal je Geraet, nur wer
      selbst mitspielt und nur in der Ruestphase — mitten im Kampf erklaerte
@@ -195,7 +193,6 @@ export function Spieltisch({
      Blick aufs Nachbarbrett darf einen nicht den eigenen Kampf kosten. */
   useEffect(() => {
     setGezeigterGegner(null);
-    setLadenOffen(false);
   }, [sicht.phase]);
 
   // --- Senden mit Sperre ---------------------------------------------------
@@ -528,7 +525,6 @@ export function Spieltisch({
       landetAuf={kaufflug.flug?.verstecken ? kaufflug.flug.ziel : null}
     />
   ) : null;
-  const bank = bankMit();
   const auswahlband =
     gewaehlt && darfHandeln ? (
       <div className={stil.auswahlband} role="status">
@@ -537,6 +533,35 @@ export function Spieltisch({
           {tz('abbrechen')}
         </button>
       </div>
+    ) : null;
+
+  /* Bank (mit Bereit-Haken) und Laden — in Ruestphase UND Kampf dieselben, an
+     derselben Stelle und in derselben Groesse (05.12.2026). Im Kampf ist der
+     Haken nur Anzeige: Bereit gibt es dort nicht. */
+  const unterteil = (ruesten: boolean): React.ReactNode =>
+    eigenes ? (
+      <>
+        {bankMit(
+          <Bereitknopf
+            bereit={eigenes.bereit}
+            darf={ruesten && darfHandeln}
+            onBereit={() => schicke({ typ: 'bereit' })}
+          />,
+        )}
+        {auswahlband ?? (
+          <Laden
+            eigenes={eigenes}
+            plaetze={sicht.ladenPlaetze}
+            katalog={katalog}
+            kaufbar={kaufbar}
+            darfHandeln={darfHandeln}
+            fehlen={fehlen}
+            trifft={trifft}
+            onKauf={kaufe}
+            onBlatt={setLadenBlatt}
+          />
+        )}
+      </>
     ) : null;
 
   return (
@@ -579,7 +604,14 @@ export function Spieltisch({
       )}
 
       {kampfLaeuft ? (
-        <div className={stil.kampfFlaeche} data-unten={kampfHandel && !sicht.fertig ? '' : undefined}>
+        <>
+        {/* Seit dem 05.12.2026 derselbe Aufbau wie in der Ruestphase (Robin,
+            Testrunde: „dass sich die Ansicht praktisch nicht aendert, das
+            irritiert"): Die Arena steht in der Flaeche des Feldes, darunter
+            Bank und der volle Laden in derselben Groesse. Vorher war der Kampf
+            eine eigene Vollbild-Ebene mit schmaler Shopleiste, und beim
+            Kampfstart sprang alles. */}
+        <section className={stil.feld} data-kampf="">
           {kampf ? (
             <Kampf
               key={kampfSchluessel(kampfbild.kaempfe)}
@@ -625,37 +657,9 @@ export function Spieltisch({
               {tz('kampf.zurueckZuDeinem')}
             </button>
           )}
-          {/* Unter der Arena: die eigene Bank und der Laden — zugeklappt als
-              schmale Leiste, aufgeklappt gross (Robins Wahl, 28.11.2026). Die
-              Arena oben bleibt dabei sichtbar, sie wird nur kleiner. */}
-          {kampfHandel && eigenes && !sicht.fertig && (
-            <div className={stil.kampfUnten}>
-              {bank}
-              {auswahlband ??
-                (ladenOffen ? (
-                  <Laden
-                    eigenes={eigenes}
-                    plaetze={sicht.ladenPlaetze}
-                    katalog={katalog}
-                    kaufbar={kaufbar}
-                    darfHandeln={darfHandeln}
-                    fehlen={fehlen}
-                    trifft={trifft}
-                    onKauf={kaufe}
-                    onBlatt={setLadenBlatt}
-                    onZuklappen={() => setLadenOffen(false)}
-                  />
-                ) : (
-                  <Shopleiste
-                    eigenes={eigenes}
-                    plaetze={sicht.ladenPlaetze}
-                    katalog={katalog}
-                    onOeffnen={() => setLadenOffen(true)}
-                  />
-                ))}
-            </div>
-          )}
-        </div>
+        </section>
+        {kampfHandel && eigenes && !sicht.fertig && unterteil(false)}
+        </>
       ) : (
         <>
           <Feld
@@ -718,30 +722,7 @@ export function Spieltisch({
             )}
           </Feld>
 
-          {eigenes && eigenes.ausRunde === null && !sicht.fertig && (
-            <>
-              {bankMit(
-                <Bereitknopf
-                  bereit={eigenes.bereit}
-                  darf={darfHandeln}
-                  onBereit={() => schicke({ typ: 'bereit' })}
-                />,
-              )}
-              {auswahlband ?? (
-                <Laden
-                  eigenes={eigenes}
-                  plaetze={sicht.ladenPlaetze}
-                  katalog={katalog}
-                  kaufbar={kaufbar}
-                  darfHandeln={darfHandeln}
-                  fehlen={fehlen}
-                  trifft={trifft}
-                  onKauf={kaufe}
-                  onBlatt={setLadenBlatt}
-                />
-              )}
-            </>
-          )}
+          {eigenes && eigenes.ausRunde === null && !sicht.fertig && unterteil(true)}
           {!eigenes && <p className={stil.hinweis}>{tz('zuschauer.hinweis')}</p>}
           {eigenes && eigenes.ausRunde !== null && !sicht.fertig && (
             <p className={stil.hinweis}>{tz('ausgeschieden.hinweis', { n: eigenes.ausRunde })}</p>

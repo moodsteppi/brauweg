@@ -245,8 +245,6 @@ export default {
   'tafelrunde.ui.neu.tipp.sparen': 'Nothing fits right now. Saved gold earns interest – press Ready.',
   'tafelrunde.ui.neu.tipp.bereit': 'Board full? Melee in front, ranged behind – then press Ready.',
   'tafelrunde.ui.neu.tipp.titel': 'Tip',
-  'tafelrunde.ui.neu.ladenOeffnen': 'Open shop',
-  'tafelrunde.ui.neu.ladenZu': 'Close shop',
   'tafelrunde.ui.neu.naechsterGegner': 'Next rival: {name}',
   'tafelrunde.ui.neu.naechsterGeist': 'Next rival: copy of {name}',
   'tafelrunde.ui.neu.gold': 'gold',

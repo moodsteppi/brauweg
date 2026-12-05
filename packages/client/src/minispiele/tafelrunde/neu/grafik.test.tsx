@@ -75,10 +75,12 @@ describe('Bildbausteine von TafelrundeNeu', () => {
 
   it('Kartenrahmen: CSS-Rahmen bis zur Datei, Kostenstufe Bronze/Silber/Gold', () => {
     const { container, rerender } = render(<Kartenrahmen kosten={2} />);
-    expect(container.querySelector('img')).toBeNull();
+    expect(container.firstChild).toBeNull();
     vorhanden.dateien.add('karten/rahmen-2');
     rerender(<Kartenrahmen kosten={2} />);
-    expect(container.querySelector('img')).toHaveAttribute('src', '/tafelrunde/neu/karten/rahmen-2.webp');
+    // Seit dem 05.12.2026 als border-image (kuerzere Karten, Ecken bleiben unverzerrt).
+    const rahmen = container.firstChild as HTMLElement;
+    expect(rahmen.style.getPropertyValue('--rahmen-bild')).toBe('url(/tafelrunde/neu/karten/rahmen-2.webp)');
     expect([1, 2, 3, 4].map(kostenStufe)).toEqual(['bronze', 'silber', 'gold', 'gold']);
   });
 
