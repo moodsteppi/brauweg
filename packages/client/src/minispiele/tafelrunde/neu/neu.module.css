@@ -133,7 +133,7 @@
 .seite {
   position: fixed;
   inset: 0;
-  height: var(--hoehe-voll);
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1157,7 +1157,7 @@
      Ebenen sind auf Handybreite begrenzt, nie der Grund. */
   position: fixed;
   inset: 0;
-  height: var(--hoehe-voll);
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3599,7 +3599,7 @@
      Hinweis wirkt, sondern wie eine eigene Seite zur Einheit — oben bleibt
      ein Streifen Feld zum Wegtippen. */
   min-height: min(80dvh, 660px);
-  max-height: calc(var(--hoehe-voll) - max(16px, env(safe-area-inset-top)));
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
   padding-top: 6px;
 }
 
@@ -4069,7 +4069,7 @@
   z-index: 6;
   top: calc(max(6px, env(safe-area-inset-top)) + 150px);
   left: max(4px, calc(50% - 15rem + 4px));
-  max-height: calc(var(--hoehe-voll) - 360px);
+  max-height: calc(100dvh - 360px);
   overflow-y: auto;
   scrollbar-width: none;
   pointer-events: none;

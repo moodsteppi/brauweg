@@ -48,14 +48,14 @@
 .bt-portraet.bt-dran .bt-gesicht:after { content:''; position:absolute; inset:-5px; border-radius:50%; border:3px solid #ffd67a; border-right-color:transparent }
 .bt-portraet.bt-knapp .bt-gesicht:after { animation:bt-puls .8s ease-in-out infinite }
 .bt-portraet.bt-raus { filter:grayscale(1); opacity:.55 }
-.bt-buehne { position:relative; aspect-ratio:1200/650; max-height:none; width:min(100%,calc((var(--hoehe-voll) - 210px) * 1200 / 650)); margin:auto; background:#111c2b }
+.bt-buehne { position:relative; aspect-ratio:1200/650; max-height:none; width:min(100%,calc((100dvh - 210px) * 1200 / 650)); margin:auto; background:#111c2b }
 .bt-buehne>canvas { display:block; width:100%; height:100% }
 .bt-zuginfo { position:absolute; left:16px; bottom:14px; padding:8px 14px; border-radius:14px; background:#0e2038d9; border:1px solid #d4b16a66; color:#ffe9b6; font-weight:900; font-size:14px; pointer-events:none }
 .bt-ergebnis li span { display:flex; align-items:center; gap:8px }
 .bt-ergebnis li i { width:12px; height:12px; border-radius:50%; background:var(--spielerfarbe); display:inline-block }
 .bt-ergebnis .bt-knoepfe { display:grid; gap:8px; max-width:450px; margin:18px auto 0 }
 .bt-ergebnis .bt-knoepfe .br-knopf { margin:0 }
-.bb-kino .bt-buehne { max-height:none; width:min(100%,calc((var(--hoehe-voll) - 140px) * 1200 / 650)) }
+.bb-kino .bt-buehne { max-height:none; width:min(100%,calc((100dvh - 140px) * 1200 / 650)) }
 @keyframes bt-puls { 50% { transform:scale(1.15); opacity:.6 } }
 @media(max-width:760px) {
   .bt-zugleiste { padding:8px 12px; gap:6px }

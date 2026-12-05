@@ -67,8 +67,8 @@
 @media(prefers-reduced-motion:reduce) { .bb-item-da { animation:none }.br-controller .br-steuertaste { transition:none } }
 
 .bb-kino .bb-spielerkopf { height:116px }
-.bb-kino .bb-bahn>canvas { height:calc(var(--hoehe-voll) - 289px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
-.br-seite:has(.br-verbindungszeile) .bb-kino .bb-bahn>canvas { height:calc(var(--hoehe-voll) - 341px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
+.bb-kino .bb-bahn>canvas { height:calc(100dvh - 289px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
+.br-seite:has(.br-verbindungszeile) .bb-kino .bb-bahn>canvas { height:calc(100dvh - 341px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
 .br-eigener-controller .bb-platziert>.br-leise,.bb-training .bb-platziert>.br-leise { display:block; color:#ffe0a0; font-size:12px; margin:12px 0 }
 @media(max-width:760px) { .bb-kino .bb-buehne-3 .bb-bahn>canvas,.bb-kino .bb-buehne-4 .bb-bahn>canvas { height:260px } }
 

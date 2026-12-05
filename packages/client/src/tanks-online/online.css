@@ -231,7 +231,7 @@
   position: fixed;
   inset: 0;
   width: 100%;
-  height: var(--hoehe-voll);
+  height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
