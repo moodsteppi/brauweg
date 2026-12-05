@@ -40,6 +40,35 @@
         window.addEventListener('resize', anpassen);
       })();
     </script>
+    <!-- iOS-Homescreen-App: Mit black-translucent rechnet WebKit die Seite um
+         die Hoehe der Statusleiste zu kurz, unten bleibt ein Streifen stehen
+         (Robin, 05.12.2026). Hier wird die Luecke gemessen; der Ausgleich
+         steht in styles.css unter html.ios-luecke. Ausserhalb der
+         Homescreen-App ist die Luecke 0 und es passiert nichts. -->
+    <script>
+      (function () {
+        if (navigator.standalone !== true) return;
+        var html = document.documentElement;
+        function messen() {
+          var quer = window.innerWidth > window.innerHeight;
+          // Hochkant ist die lange Seite die Hoehe, quer die kurze.
+          var voll = quer ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+          var luecke = Math.round(voll - window.innerHeight);
+          // Nur eine Statusleisten-Hoehe ist der Fehler; mehr waere ein
+          // geteilter Bildschirm (iPad) oder eine Tastatur.
+          if (luecke > 0 && luecke <= 80) {
+            html.style.setProperty('--ios-luecke', luecke + 'px');
+            html.classList.add('ios-luecke');
+          } else {
+            html.style.removeProperty('--ios-luecke');
+            html.classList.remove('ios-luecke');
+          }
+        }
+        messen();
+        window.addEventListener('resize', messen);
+        window.addEventListener('orientationchange', function () { setTimeout(messen, 100); });
+      })();
+    </script>
     <meta name="theme-color" content="#1a3f7a" />
     <meta
       name="description"

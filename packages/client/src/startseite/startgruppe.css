@@ -1367,7 +1367,7 @@
   position: relative;
   /* So breit wie möglich, aber nie höher als der Platz zwischen Kopf und
      Spielen-Knopf — sonst läge der Knopf auf der untersten Insel. */
-  width: min(calc(100% + 28px), calc((100dvh - 360px) * 0.6667));
+  width: min(calc(100% + 28px), calc((var(--hoehe-voll) - 360px) * 0.6667));
   margin: -24px auto -8px;
   align-self: center;
   aspect-ratio: 2 / 3;

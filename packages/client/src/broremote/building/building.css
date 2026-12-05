@@ -23,7 +23,7 @@
 .bb-naechster { margin-left:auto; width:63px; flex:none; text-align:center; color:var(--spielerfarbe); padding:5px; background:#0714259c; border:1px solid #c6ab6e40; border-radius:12px; box-shadow:inset 0 1px 6px #0004 }
 .bb-naechster small { font-size:8px; letter-spacing:1px; color:#b7c8dd }
 .bb-mini { width:100%; height:42px; display:block }
-.bb-bahn>canvas { width:100%; height:clamp(330px,calc(100dvh - 325px),720px); display:block }
+.bb-bahn>canvas { width:100%; height:clamp(330px,calc(var(--hoehe-voll) - 325px),720px); display:block }
 .bb-buehne-1 .bb-bahn>canvas { max-width:620px; margin:auto }
 .bb-bahnfuss { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 16px; color:#bbd5dc; font-size:11px; background:linear-gradient(transparent,#071426b3); border-bottom:1px solid #d9bc7a22 }
 .bb-bahnfuss strong { color:var(--spielerfarbe); font-size:16px; white-space:nowrap }

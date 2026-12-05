@@ -16,6 +16,34 @@
   --blau: #5ea0f0;
   --danger: #c2564c;
   color-scheme: dark;
+  /* Volle Bildschirmhoehe. Statt `100dvh` ueberall diese Variable, weil
+     iOS sie in der Homescreen-App zu kurz rechnet (siehe `html.ios-luecke`
+     unten); ueberall sonst ist `--ios-luecke` 0 und sie ist genau 100dvh. */
+  --hoehe-voll: calc(100dvh + var(--ios-luecke, 0px));
+}
+
+/*
+ * iOS-Homescreen-App mit `black-translucent` (index.html): WebKit rechnet
+ * Layout-Viewport, `100vh`/`100dvh` und `position: fixed; bottom: 0` um die
+ * Hoehe der Statusleiste zu kurz. Unter jedem Bildschirm blieb deshalb ein
+ * rund 60 pt hoher Streifen in der Seitenfarbe stehen, in allen Spielen
+ * (Robin, iPhone, 05.12.2026). Das Skript in index.html misst die Luecke
+ * (`screen.height - innerHeight`) und setzt nur dann diese Klasse.
+ *
+ * Der Ausgleich: #root wird ein fester Kasten ueber die ganze Hoehe, mit
+ * `transform`, damit er fuer alle `position: fixed`-Bildschirme darin der
+ * Bezugsrahmen ist — sonst bezoegen sie sich weiter auf den zu kurzen
+ * Viewport. Hoehen in `--hoehe-voll` wachsen ueber `--ios-luecke` mit.
+ */
+html.ios-luecke #root {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100% + var(--ios-luecke));
+  overflow-x: hidden;
+  overflow-y: auto;
+  transform: translateZ(0);
 }
 
 * {
@@ -852,7 +880,7 @@ td {
   /* Das Blatt muss zwischen Kopfzeile und Hand passen. `85dvh` wie sonst
      waere hier zu hoch: Zusammen mit dem Abstand nach unten schoebe es sich
      oben aus dem Bild, und der obere Teil des Textes waere nicht erreichbar. */
-  max-height: calc(100dvh - var(--hw) * var(--pc-ratio) - 9rem);
+  max-height: calc(var(--hoehe-voll) - var(--hw) * var(--pc-ratio) - 9rem);
   /* Der Rahmen kommt als border-image aus dem Menueblatt und traegt seine
      eigene Flaeche. Durchscheinen laesst ihn nur die Deckkraft des ganzen
      Blattes, nicht eine Hintergrundfarbe. */
@@ -1470,7 +1498,7 @@ td {
 
 /* App-Start-Ladescreen: Vollbild, mittig, derselbe gemalte Hintergrund. */
 .app-laden {
-  min-height: 100dvh;
+  min-height: var(--hoehe-voll);
   max-width: none;
   margin: 0;
   display: flex;
@@ -2081,8 +2109,8 @@ td {
   inset: 0;
   margin: 0 auto;
   max-width: var(--app-breite, 30rem);
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--hoehe-voll);
+  max-height: var(--hoehe-voll);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2094,7 +2122,7 @@ td {
 /**
  * Startseite / Hub: Clash/Brawl-CI mit gemalter Weltkarte.
  * Filz und Wirtshaus kommen erst NACH der Spielwahl (Doko-Tisch).
- * Alles muss in eine Handy-Viewport (100dvh) passen — kein Langscroll.
+ * Alles muss in eine Handy-Viewport (var(--hoehe-voll)) passen — kein Langscroll.
  */
 .front--hub {
   /* Knalliger Himmel — näher an den Freigabe-Bildern. */
@@ -3382,7 +3410,7 @@ td {
   flex-direction: column;
   gap: 0.55rem;
 }
-/* Eigenes Profil: Je Spiel + Sammlung müssen in 100dvh passen — Inhalt rollt. */
+/* Eigenes Profil: Je Spiel + Sammlung müssen in var(--hoehe-voll) passen — Inhalt rollt. */
 .front-profil--b .hub-tab-inhalt {
   overflow-y: auto;
 }
@@ -8606,7 +8634,7 @@ span.hub-angebot-art.poker-jeton-stapel {
   display: grid;
   grid-template-rows: auto 1fr auto;
   grid-template-columns: 1fr;
-  height: 100dvh;
+  height: var(--hoehe-voll);
   background: #1a1410;
   color: #f4e9d4;
   font-family: system-ui, sans-serif;
@@ -9390,7 +9418,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 .runner {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: var(--hoehe-voll);
   overflow: hidden;
   background: #87b8d8;
   color: #f4e9d4;
@@ -15031,7 +15059,7 @@ span.hub-angebot-art.poker-jeton-stapel {
      Grenzen stehen deshalb hier, und `aspect-ratio` am Feld haelt die Zellen
      quadratisch. */
   width: min(90vw, 520px);
-  max-width: calc((100vh - 300px) * 8 / 7);
+  max-width: calc((var(--hoehe-voll) - 300px) * 8 / 7);
 }
 
 .fl-feld {
@@ -15758,7 +15786,7 @@ span.hub-angebot-art.poker-jeton-stapel {
      Beide Grenzen stehen deshalb hier, `aspect-ratio` am Feld hält die Zellen
      quadratisch. */
   width: min(94vw, 520px);
-  max-width: calc(100vh - 290px);
+  max-width: calc(var(--hoehe-voll) - 290px);
   /* Die Karte nimmt Wischgesten selbst entgegen (siehe beiZeigerZug in
      Eiland.tsx). `touch-action: none` ist dabei keine Feinheit, sondern die
      Bedingung: Sonst erklärt der Browser den zweiten Fingermillimeter zum
@@ -16458,7 +16486,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 .fl-brett-huelle[data-gross] { padding-left: 8px; padding-right: 8px; }
 .fl-brett[data-gross] {
   width: min(calc(100vw - 16px), 600px);
-  max-width: calc((100vh - 300px) * var(--fl-seiten, 12 / 11));
+  max-width: calc((var(--hoehe-voll) - 300px) * var(--fl-seiten, 12 / 11));
 }
 
 /* Groessere Sterne mit dunklem Saum: Auf einem 30-px-Feld war der Stern
@@ -17319,7 +17347,7 @@ span.hub-angebot-art.poker-jeton-stapel {
  * ========================================================================== */
 
 .pk-seite {
-  min-height: 100dvh;
+  min-height: var(--hoehe-voll);
   padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
   background: radial-gradient(120% 90% at 50% 0%, #2a1f3d 0%, #151021 62%, #0f0b18 100%);
   color: var(--text);

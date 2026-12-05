@@ -16,7 +16,7 @@
 .tisch {
   /* Kante des Bretts: so breit wie moeglich, aber nie hoeher, als neben
      Kopf, zwei Spielerleisten, Zugliste und Fuss Platz bleibt. */
-  --bc-brett: min(calc(100vw - 16px), calc(100dvh - 330px), var(--app-breite, 30rem) - 16px);
+  --bc-brett: min(calc(100vw - 16px), calc(var(--hoehe-voll) - 330px), var(--app-breite, 30rem) - 16px);
 }
 
 .laedt {
