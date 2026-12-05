@@ -164,3 +164,12 @@ test('Blackjack-Poker mit Bots zu sechst bis zum Ende: Jetons bleiben erhalten',
     assert.ok(p.fertig, `Partie ${saat} endet`);
   }
 });
+
+test('Auswertung bleibt lange genug stehen: Zeigen, Blackjack und Geist laenger als eine Aufgabe', async () => {
+  const { AUSWERTUNG_MS, pauseDauerMs } = await import('../src/partie.js');
+  const p = bisZumZeigen(gestellt({ 0: ['S9', 'H3'], 1: ['DK', 'CQ'] }, ['C9', 'D2', 'H7'], ['C4', 'D5', 'S6', 'S8']));
+  assert.equal(pauseDauerMs(p), AUSWERTUNG_MS.blackjack);
+  assert.ok(AUSWERTUNG_MS.zeigen >= 5000, 'Tom: mindestens 5–6 Sekunden');
+  assert.ok(AUSWERTUNG_MS.blackjack > AUSWERTUNG_MS.zeigen);
+  assert.ok(AUSWERTUNG_MS.geist > AUSWERTUNG_MS.zeigen);
+});
