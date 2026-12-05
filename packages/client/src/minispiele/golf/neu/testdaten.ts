@@ -16,7 +16,7 @@ import { ANZEIGE_LEER, type Anzeige } from './anzeige';
 import type { Sitzzeile } from './helfer';
 import type { Wartender } from './Suche';
 
-const NAMEN = ['Robin', 'Tom', 'Maximiliane', 'Lea', 'Emil', null, 'Annabelle', null] as const;
+const NAMEN = ['Robin', 'Tom', 'Maximiliane', 'Ida', 'Emil', null, 'Annabelle', null] as const;
 
 /** Bis zu acht Sitze: fünf Menschen mit Namen, zwei namenlose Bots, ein langer Name. */
 export function beispielSitze(anzahl = 8): Sitzzeile[] {
