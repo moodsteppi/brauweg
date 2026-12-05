@@ -12,6 +12,7 @@ import { TanksOnlineGateway } from '../src/realtime/tanks-online.js';
 import type { ArenaReservieren } from '../src/gruppe/dienst.js';
 import assert from 'node:assert/strict';
 
+import { rundenWahl } from '../src/suche/vermittlung.js';
 import { buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
@@ -190,6 +191,22 @@ test('Mau-Mau mit Bots: die gewählte Tischgröße gilt, ohne Wahl die Suchgrö�
   const vier = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'maumau', art: null, auffuellen: 'bots' });
   assert.equal(vier.statusCode, 200, vier.body);
   assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
+});
+
+test('Rundenzahl wählbar: Doppelkopf zu acht Runden, eine unpassende Zahl fällt auf die Vorgabe', async (t) => {
+  // Tom, 05.12.2026: „bei Doppelkopf … kann man nicht einstellen, wie viele Runden man spielen möchte“.
+  assert.deepEqual(rundenWahl('doppelkopf', 4), [4, 8, 12, 16, 20]);
+  assert.deepEqual(rundenWahl('skat', 3), [3, 6, 9, 12, 15, 18]);
+  assert.deepEqual(rundenWahl('brochess', 2), [], 'eine Partie ist ein Spiel');
+  assert.deepEqual(rundenWahl('golf', 4), [], 'Golf: der Kurs legt die Bahnen fest');
+  const a = await setup();
+  t.after(() => a.close());
+  const acht = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'doppelkopf', art: null, auffuellen: 'bots', runden: 8 });
+  assert.equal(acht.statusCode, 200, acht.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (acht.json() as GruppenSicht).tisch!.id)).table.maxRounds, 8);
+  const krumm = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'doppelkopf', art: null, auffuellen: 'bots', runden: 7 });
+  assert.equal(krumm.statusCode, 200, krumm.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (krumm.json() as GruppenSicht).tisch!.id)).table.maxRounds, 4);
 });
 
 test('Tafelrunde allein mit Bots: vier Plätze wie die Suche, nicht ein einziger Gegner', async (t) => {

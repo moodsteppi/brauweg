@@ -54,7 +54,8 @@ const meta: GameMeta = {
   // Sitze, und drei Runden zu zweit gingen nicht).
   rotationSize: () => 1,
   // Die ERSTE Zahl nimmt die Schnellpartie (server/src/suche/vermittlung.ts).
-  suggestedRounds: (sitze: number) => [rundenFuer(sitze), 1, 2 * sitze],
+  // Zur Wahl in der Spielwahl (Tom, 05.12.2026): eine bis zehn Runden.
+  suggestedRounds: (sitze: number) => [...new Set([rundenFuer(sitze), 1, 2, 3, 4, 6, 8, 10])],
   // Online-Suche zu viert (Tom, 05.12.2026): Wer sucht, bekommt drei Mitspieler.
   suchSitze: 4,
 };
