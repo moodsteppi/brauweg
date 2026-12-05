@@ -317,7 +317,10 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     );
   }
 
-  const namen = netz.table?.seats.map((s) => s.displayName ?? (s.isBot ? 'Kegel-Bot' : `Spieler ${s.seat + 1}`)) ?? Array.from({ length: sicht.sitze }, (_, i) => `Spieler ${i + 1}`);
+  // Bots ohne Namen werden durchgezählt („Bot 1", „Bot 2" — wie in den anderen Spielen, #546):
+  // Vier Schilder mit „Kegel-Bot" sagten nicht, wer wer ist.
+  const namenlos = netz.table?.seats.filter((s) => s.isBot && !s.displayName).map((s) => s.seat) ?? [];
+  const namen = netz.table?.seats.map((s) => s.displayName ?? (s.isBot ? `Bot ${namenlos.indexOf(s.seat) + 1}` : `Spieler ${s.seat + 1}`)) ?? Array.from({ length: sicht.sitze }, (_, i) => `Spieler ${i + 1}`);
   // Solange noch Würfe nachzuspielen sind, zeigt die Bahn den Stand davor.
   const offen = gespielt >= 0 && gespielt < sicht.wurfNr;
   const naechster = protokoll.current[gespielt];
@@ -343,7 +346,10 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     <Suspense fallback={<Laden />}>
       <Spielansicht
         lage={{ namen, farben: FARBEN, boegen, durchgaenge: sicht.regeln.durchgaenge, amZug: dran, stehend, fertig: sicht.fertig && !offen, ichDarf,
-          hinweis: !netz.connected ? 'Verbindung wird wiederhergestellt …' : luecke ? 'Stand wird neu geladen …' : null }}
+          hinweis: !netz.connected ? 'Verbindung wird wiederhergestellt …' : luecke ? 'Stand wird neu geladen …' : null,
+          bilder: netz.table?.seats.map((s) => s.avatarUrl) ?? [], ich: sicht.meinSitz,
+          // Die Frist gilt dem Sitz, den der Server am Zug sieht — während noch nachgespielt wird, nicht zeigen.
+          frist: offen || sicht.fertig ? null : netz.view?.turnDeadline ?? null }}
         kopfZusatz={!netz.connected || luecke ? <button className="kg-zurueck" onClick={netz.reconnect} aria-label="Neu verbinden" title="Neu verbinden">↻</button> : null}
         wurf={wurf}
         onWerfen={werfen}
