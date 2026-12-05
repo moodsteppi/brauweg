@@ -805,6 +805,9 @@ export class Gebaeude implements Teil {
     const grenzeMittel = budgetGrenze(this.mittelMasse, nMittel, stufen.mittelBudget + Math.min(nNah, stufen.budget));
     const grenzeOhne = budgetGrenze(this.ohneMasse, nOhne, Math.max(0, stufen.budgetOhneFern - Math.min(nNah, stufen.budget)));
     let vollFrei = stufen.budgetOhneFern;
+    // Fester Zähler zusätzlich zur Grenze: Gleich weite Häuser an der Grenze und volle Plätze von Arten
+    // ohne Mittelstufe ließen das Budget sonst überlaufen (codex-Prüflauf 05.12.2026).
+    let mittelFrei = stufen.mittelBudget;
 
     // 2. Durchgang: Stufe wählen und schreiben.
     for (let i = 0; i < liste.length; i++) {
@@ -818,7 +821,8 @@ export class Gebaeude implements Teil {
       const cy = hoeheAn(w, cx, cz);
       const dreh = (geb.drehung % 4) * (Math.PI / 2);
       const voll = !!d.voll && vollFrei > 0 && (d.fern ? m < stufen.nah && m <= grenzeNah : m <= grenzeOhne);
-      const mittel = !voll && !!d.mittel && !!d.fern && m < stufen.mittel && m <= grenzeMittel;
+      const mittel = !voll && mittelFrei > 0 && !!d.mittel && !!d.fern && m < stufen.mittel && m <= grenzeMittel;
+      if (mittel) mittelFrei--;
       const st: Stufe | null = voll ? d.voll : mittel ? d.mittel : d.fern;
       if (voll) vollFrei--;
       const modell = st ?? d.voll ?? d.fern;
