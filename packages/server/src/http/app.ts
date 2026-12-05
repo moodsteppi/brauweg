@@ -211,7 +211,7 @@ import {
   stelleAnfrage,
   zieheAnfrageZurueck,
 } from '../tables/anfragen.js';
-import type { Vermittlung } from '../suche/vermittlung.js';
+import { rundenFuer, rundenWahl, type Vermittlung } from '../suche/vermittlung.js';
 import type { Suchstand } from '../suche/schlange.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import { schnellspielRouten } from './schnellspiel-routen.js';
@@ -2307,6 +2307,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       rounds: Object.fromEntries(
         seatCounts.map((seats) => [seats, module.meta.suggestedRounds(seats)]),
       ),
+      /*
+       * Seit dem 05.12.2026: was die Spielwahl als Rundenzahl anbietet
+       * (`rundenWahl`, leer = keine Wahl) und was ohne Wahl gilt.
+       */
+      rundenWahl: Object.fromEntries(seatCounts.map((seats) => [seats, rundenWahl(gameId as GameId, seats)])),
+      rundenStandard: Object.fromEntries(seatCounts.map((seats) => [seats, rundenFuer(gameId as GameId, seats)])),
+      suchSitze: module.meta.suchSitze ?? null,
       /*
        * Seit dem 22.09.2026: Daten, mit denen ein Bildschirm den Regelsatz vor
        * der Partie einstellen laesst (Golf: Kurse und Themen), und ob er das
