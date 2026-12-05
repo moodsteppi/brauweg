@@ -204,3 +204,7 @@
 @keyframes kg-coach-zug { 0%, 12% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 55% { transform: translate(10px, -120px); opacity: 1; } 68% { transform: translate(12px, -140px); opacity: 0; } 100% { opacity: 0; } }
 @keyframes kg-coach-spur { 0%, 20% { height: 0; } 55%, 100% { height: 110px; } }
 @media (prefers-reduced-motion: reduce) { .kg-coach-hand { animation: none; } .kg-coach-hand::before { animation: none; } }
+
+/* Rückfrage „Tisch verlassen?": Das Hub-Blatt braucht `.spe` als Wurzel (Farben, Blattgestalt),
+   aber ohne den Seitengrund von `.spe` — die Bahn bleibt abgedunkelt sichtbar. Über allem in `.kg`. */
+.spe.kg-rueckfrage { position: fixed; inset: 0; z-index: 60; max-width: none; margin: 0; background: none; display: block; touch-action: manipulation; }
