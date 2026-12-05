@@ -51,11 +51,11 @@ describe('Suche', () => {
 
   it('ein ausgefallenes Profilbild wird zum Buchstaben', () => {
     const { container } = render(
-      <SucheSeite sekunden={5} suchende={1} wartende={[{ id: 'a', name: 'Lea', bildUrl: '/weg.webp' }]} onAbbrechen={() => {}} />,
+      <SucheSeite sekunden={5} suchende={1} wartende={[{ id: 'a', name: 'Ida', bildUrl: '/weg.webp' }]} onAbbrechen={() => {}} />,
     );
     fireEvent.error(container.querySelector('img')!);
     expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('[data-ersatz]')).toHaveTextContent('L');
+    expect(container.querySelector('[data-ersatz]')).toHaveTextContent('I');
   });
 });
 
