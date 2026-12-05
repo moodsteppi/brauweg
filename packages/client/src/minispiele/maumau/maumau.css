@@ -155,3 +155,40 @@
 .mau-rest { display: inline-block; width: 1.5rem; aspect-ratio: 1 / 1.452; margin-right: -0.5rem; vertical-align: middle; }
 .mau-abrechnung-blatt .muted { color: #6f604b; }
 .mau-weiter { min-width: 9rem; }
+
+/* Regelwerk (Tom, 05.12.2026: „oben die Möglichkeit, aufs Regelwerk zu klicken“). */
+.mau-regelknopf {
+  min-height: 2.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid #c9973e;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  color: #fbf3df;
+  font: 700 0.85rem/1 inherit;
+  cursor: pointer;
+}
+.mau-regelblatt { text-align: left; }
+.mau-regelblatt h2 { text-align: center; }
+.mau-regelblatt > .primary { display: block; margin: 0.6rem auto 0; min-width: 9rem; }
+.mau-regelwerk h3 { margin: 0.6rem 0 0.25rem; font-size: 0.95rem; }
+.mau-regelwerk ul { margin: 0; padding-left: 1.1rem; }
+.mau-regelwerk li { margin: 0.15rem 0; }
+.mau-regelwerk p { margin: 0; }
+
+/* „Mau!“ selbst sagen (Hausregel `mauPflicht`). */
+.mau-mau-knopf {
+  margin-left: auto;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid #ffd76a;
+  border-radius: 999px;
+  background: transparent;
+  color: #ffd76a;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mau-mau-knopf.is-gesagt { background: #ffd76a; color: #3a2208; }
+
+/* Einstellungen in der Spielwahl. */
+.mau-einst { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+.mau-einst label { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.mau-einst-regelwerk summary { cursor: pointer; font-weight: 700; }

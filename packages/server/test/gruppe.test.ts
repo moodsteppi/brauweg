@@ -180,6 +180,18 @@ test('Nur wir: Poker zu zweit ohne Bots, genau zwei Plätze; passt die Größe n
   assert.deepEqual(seats.map((x) => x.accountId).sort(), [a.anna.id, a.bert.id].sort(), 'kein Bot am Tisch');
 });
 
+test('Mau-Mau mit Bots: die gewählte Tischgröße gilt, ohne Wahl die Suchgröße vier', async (t) => {
+  // Tom, 05.12.2026: „bei den Einstellungen auswählen, wie viele Bots man mit dabei haben möchte“.
+  const a = await setup();
+  t.after(() => a.close());
+  const drei = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'maumau', art: null, auffuellen: 'bots', sitze: 3 });
+  assert.equal(drei.statusCode, 200, drei.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (drei.json() as GruppenSicht).tisch!.id)).table.seats, 3);
+  const vier = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'maumau', art: null, auffuellen: 'bots' });
+  assert.equal(vier.statusCode, 200, vier.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
+});
+
 test('Tafelrunde allein mit Bots: vier Plätze wie die Suche, nicht ein einziger Gegner', async (t) => {
   // Robin, 04.12.2026: „Spiel ich gegen nur einen?" — der Bot-Start nahm den
   // kleinsten Tisch (zwei), die Suche dagegen `suchSitze` (vier).

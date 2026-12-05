@@ -14,6 +14,7 @@ import { bannerFuer } from '../screens/StartNeu';
 import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
+import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { ModusWahl } from '../minispiele/golf/FunAnsage';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
@@ -69,7 +70,9 @@ interface Mitglied {
  * im Geraet und in der Gruppe: Tafelrunde lief nach der Umstellung auf vier
  * Ladenplaetze bei Robin weiter mit fuenf, weil seine Kopie von vorher stammte.
  */
-export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?: Record<string, unknown>; eigeneRegeln?: boolean };
+export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?: Record<string, unknown>; eigeneRegeln?: boolean;
+  /** Gewünschte Tischgröße, wenn Bots auffüllen (Mau-Mau, Tom 05.12.2026). */
+  sitze?: number };
 
 /**
  * Eine gemerkte Wahl ohne Spielart und ohne eigene Regeln traegt hoechstens
@@ -459,7 +462,7 @@ export function StartGruppe({
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
   const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
-  const gewuenscht = istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config } : modus;
+  const gewuenscht = istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
@@ -489,7 +492,8 @@ export function StartGruppe({
       // Wahl und Start in einem Aufruf: Kein früheres Modus-Update kann dazwischenfunken.
       // Mit der Gruppe zuerst online suchen (Robin: „mit mehreren soll er online zuerst vorschlagen“).
       if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen === 'keine' ? 'bots' : auffuellen);
-      const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown);
+      const sitze = sichtModus.spiel === spiel ? sichtModus.sitze : undefined;
+      const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown, sitze);
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
       if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
@@ -851,7 +855,7 @@ export function StartGruppe({
             try {
               const option = katalog.find(k => k.spiel === m.spiel);
               if (istEcht && (!option?.ziel || option.kategorie === 'arena')) {
-                const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen === 'keine' ? 'bots' : fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen);
+                const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen === 'keine' ? 'bots' : fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen, m.sitze);
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               }
               try { localStorage.setItem(wahlSchluessel, JSON.stringify(m)); } catch { /* Sitzung bleibt spielbar. */ }
@@ -1305,7 +1309,7 @@ function ModusBlatt({
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
-              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {})}, reise ? 'bots' : fuellenWirksam)}
+              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {})}, reise ? 'bots' : fuellenWirksam)}
               disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
@@ -1373,6 +1377,17 @@ function ModusBlatt({
             <small>{boot.plaetze - boot.menschen} Bots an Bord</small>
             <label className="sg-geberwahl"><input type="checkbox" checked={boot.geberwahl} onChange={e => anBord({geberwahl:e.target.checked})}/> Geber wählt zwischen zwei Händen</label>
           </div>}
+          {wahl.spiel === 'maumau' && config && (
+            <MauEinstellungen
+              config={config}
+              gruppe={gruppe}
+              // Ohne Wahl nimmt der Server die Suchgröße vier (game-maumau, `suchSitze`).
+              sitze={wahl.sitze ?? Math.min(5, Math.max(4, gruppe))}
+              mitBots={fuellenWirksam === 'bots'}
+              onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}
+              onSitze={(sitze) => setWahl({ ...wahl, art, sitze })}
+            />
+          )}
           {config && !gewaehlt?.ziel && (flags.length > 0 || wahl.spiel === 'doppelkopf') && (
             <details className="sg-regelwahl" key={wahl.spiel}>
               <summary>Spielregeln anpassen</summary>
