@@ -36,6 +36,22 @@ import {
 } from './oberflaeche/speicher';
 import { abgleichen, loescheUeberall, sichere } from './oberflaeche/wolke';
 import stil from './oberflaeche/oberflaeche.module.css';
+import { apiBase } from '../../laufzeit';
+
+/**
+ * Nur auf staging (Webseite oder App gegen den staging-Server) und lokal: Im Startmenü steht ein
+ * Knopf für die Beispielsiedlung. Robin, 05.12.2026: In der Homescreen-App lässt sich kein
+ * `?siedlerdemo` an die Adresse hängen. In der Produktion bleibt er weg.
+ */
+function aufStaging(): boolean {
+  if (import.meta.env.DEV) return true;
+  try {
+    const host = apiBase ? new URL(apiBase).hostname : window.location.hostname;
+    return host.toLowerCase().startsWith('staging.');
+  } catch {
+    return false;
+  }
+}
 
 type Schirm =
   | { art: 'menue'; fehler?: string }
@@ -86,15 +102,7 @@ export function Brosiedler({
   // `?siedlerdemo` in der Adresse kommt eine Siedlung nach fünf Spielstunden in den ersten freien
   // Platz, sonst in den letzten. Erzeugt von kern/demostand.test.ts — ein Bot hat sie gespielt.
   const [demoMeldung, setDemoMeldung] = useState<string | null>(null);
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    if (!q.has('siedlerdemo')) return;
-    q.delete('siedlerdemo');
-    // Sofort aus der Adresse: Ein Neuladen legte den Stand sonst ein zweites Mal ab.
-    const rest = q.toString();
-    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
-    // Kein Abbruch beim Aufräumen: StrictMode räumt den ersten Lauf sofort ab, und der zweite sieht
-    // den Parameter nicht mehr — abgebrochen käme der Stand nie an.
+  const legeBeispiel = useCallback(() => {
     void fetch('/brosiedler/demo/stand.json')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { kopf: { name: string; takt: number; bewohner: number; stufe: number; saat: number }; text: string }) => {
@@ -108,6 +116,17 @@ export function Brosiedler({
       })
       .catch(() => setDemoMeldung(t('brosiedler.lade.fehler')));
   }, [neuLesen]);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has('siedlerdemo')) return;
+    q.delete('siedlerdemo');
+    // Sofort aus der Adresse: Ein Neuladen legte den Stand sonst ein zweites Mal ab.
+    const rest = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    // Kein Abbruch beim Aufräumen: StrictMode räumt den ersten Lauf sofort ab, und der zweite sieht
+    // den Parameter nicht mehr — abgebrochen käme der Stand nie an.
+    legeBeispiel();
+  }, [legeBeispiel]);
 
   // CLAUDE.md: Nach dem Aufbau einmal `resize` feuern, sonst bleibt eine Leinwand beim ersten Öffnen leer.
   useEffect(() => {
@@ -206,6 +225,7 @@ export function Brosiedler({
             }}
             onEinstellungen={() => setEinstellungenOffen(true)}
             onZurueck={onSchliessen}
+            onBeispiel={aufStaging() ? legeBeispiel : undefined}
           />
           {schirm.fehler && <div className={stil.meldungen}><div className={stil.meldung} data-ton="schlecht">{schirm.fehler}</div></div>}
           {!schirm.fehler && demoMeldung && <div className={stil.meldungen}><div className={stil.meldung}>{demoMeldung}</div></div>}

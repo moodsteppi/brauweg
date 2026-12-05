@@ -57,9 +57,11 @@ interface MenueProps {
   onEinstellungen: () => void;
   /** Zurück in den Hub — nur, wenn das Spiel aus dem Hub geöffnet wurde. */
   onZurueck?: () => void;
+  /** Nur auf staging: die Beispielsiedlung in einen freien Platz legen. */
+  onBeispiel?: () => void;
 }
 
-export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onEinstellungen, onZurueck }: MenueProps): React.JSX.Element {
+export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onEinstellungen, onZurueck, onBeispiel }: MenueProps): React.JSX.Element {
   const [loeschen, setLoeschen] = useState<number | null>(null);
   const jetzt = Date.now();
   return (
@@ -130,6 +132,11 @@ export function Startmenue({ plaetze, zuletzt, onSpielen, onNeu, onLoeschen, onE
               </div>
             ))}
           </div>
+          {onBeispiel && plaetze.some((p) => p.art === 'leer') && (
+            <button type="button" className={stil.zweitknopf} style={{ width: '100%', marginTop: 10 }} onClick={onBeispiel} data-beispiel>
+              <StufenSymbol stufe="adel" groesse={20} /> {t('brosiedler.demo.knopf')}
+            </button>
+          )}
         </section>
         <div className={stil.menueKnoepfe} style={{ flexDirection: 'row' }}>
           {zuletzt >= 0 && (
