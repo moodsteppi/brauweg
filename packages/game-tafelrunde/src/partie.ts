@@ -292,8 +292,7 @@ export function zieheKarte(
 
 /**
  * Einen ganzen Laden ziehen. Die gezogenen Karten sind aus dem Vorrat heraus,
- * solange sie ausliegen — beim Neu-Wuerfeln und beim naechsten Rundenanfang
- * gehen sie zurueck.
+ * solange sie ausliegen — beim Neu-Ziehen nach einem Kauf gehen sie zurueck.
  */
 export function zieheLaden(
   vorrat: Readonly<Record<EinheitId, number>>,
@@ -331,8 +330,8 @@ function gibZurueck(
 /**
  * Den Laden eines Sitzes neu fuellen: alte Karten zurueck, neue ziehen.
  *
- * Eine Funktion fuer ALLE DREI Anlaesse — Rundenanfang, Neu-Wuerfeln und Kauf
- * —, weil ein zweiter Weg unweigerlich das Zurueckgeben vergessen wuerde.
+ * Eine Funktion fuer ALLE Anlaesse — Partiebeginn, Kauf und ein leerer Laden
+ * zum Rundenanfang (seit dem 05.12.2026 nur noch dann) —, weil ein zweiter Weg unweigerlich das Zurueckgeben vergessen wuerde.
  * Genau daran laeuft ein Vorrat leer, und zwar erst nach zwanzig Runden. Der
  * Kauf legt die gekaufte Karte vorher auf null, damit sie eben NICHT
  * zurueckgeht (siehe fuehreAus, Fall 'kaufen').
@@ -1190,12 +1189,14 @@ export function ohneKampfWeiter(partie: TafelrundePartie): TafelrundePartie {
 }
 
 /**
- * Naechste Runde: Einkommen auszahlen, Laeden neu fuellen, Bereitmeldungen
- * zuruecksetzen.
+ * Naechste Runde: Einkommen auszahlen, Bereitmeldungen zuruecksetzen.
  *
- * Der Laden wird JEDE Runde neu gezogen, ohne dass es Gold kostet. Ohne das
- * saehe man in Runde 12 noch die Einheiten aus Runde 11 und muesste fuer
- * jeden Blick auf etwas Neues bezahlen.
+ * Der Laden bleibt dabei STEHEN (Robin, 05.12.2026: „Der Shop soll sich nur
+ * beim Kaufen aktualisieren, nicht auch bei neuem Rundenstart"). Bis dahin
+ * wurde er jede Runde neu gezogen; wer sich eine Karte fuer die naechste
+ * Runde aufgespart hatte, fand sie dann nicht mehr. Neu gezogen wird er jetzt
+ * nur beim Kauf (`fuelleLaden`, Fall 'kaufen') — und hier nur, wenn er ganz
+ * leer ist, weil der Vorrat beim letzten Ziehen nichts mehr hergab.
  */
 function naechsteRunde(partie: TafelrundePartie): TafelrundePartie {
   const uebrig = lebendeSitze(partie);
@@ -1247,7 +1248,8 @@ function naechsteRunde(partie: TafelrundePartie): TafelrundePartie {
    * meldet niemand mehr "bereit" — ohne diese Zeile stuende die Partie bis zum
    * Verfall in der Vorbereitung, statt bis zur Rundengrenze durchzulaufen.
    */
-  return pruefePhase(fuelleAlleLaeden(naechste, uebrig));
+  const leer = uebrig.filter((sitz) => heerVon(naechste, sitz).laden.every((karte) => karte === null));
+  return pruefePhase(fuelleAlleLaeden(naechste, leer));
 }
 
 // ---------------------------------------------------------------------------

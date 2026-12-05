@@ -37,7 +37,7 @@
 
 import { useState } from 'react';
 
-import { kartenBild, kartenRahmen } from '../../../figuren3d/grafik-neu';
+import { kartenBild, kartenBildFokus, kartenRahmen } from '../../../figuren3d/grafik-neu';
 import type { EigeneSicht, Einheit } from '../sicht';
 import { einheitName, rollenName, tz } from '../text';
 import {
@@ -81,7 +81,16 @@ function Kartenbild({ einheit }: { einheit: Einheit }): React.JSX.Element {
   const pfad = kartenBild(einheit.id);
   const [kaputt, setKaputt] = useState<string | null>(null);
   if (pfad && pfad !== kaputt) {
-    return <img className={stil.splash} src={pfad} alt="" onError={() => setKaputt(pfad)} />;
+    const fokus = kartenBildFokus(einheit.id);
+    return (
+      <img
+        className={stil.splash}
+        src={pfad}
+        alt=""
+        style={fokus ? { objectPosition: fokus } : undefined}
+        onError={() => setKaputt(pfad)}
+      />
+    );
   }
   return <Figur einheit={einheit} klasse={stil.portraetFigur} />;
 }

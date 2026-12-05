@@ -119,6 +119,24 @@ export function kartenBild(kennung: string): string | null {
 }
 
 /**
+ * Wo das Gesicht im Splash-Bild sitzt, wenn nicht oben. Die Ladenkarte ist
+ * seit dem 05.12.2026 0,9 statt 0,6 hoch und zeigt das Bild ab der
+ * Oberkante (`object-position: center top`); unten liegt das Namensband.
+ * Bei 21 der 22 Bilder sitzt der Kopf im oberen Drittel und bleibt frei.
+ * Der Laternengeist ist eine ganze Laterne, sein Gesicht ist die Flamme in
+ * der Bildmitte, und die verschwand hinter dem Namen (Robin, iPhone,
+ * 05.12.2026). Gemessen am Kontaktbogen aller 22 Bilder mit der sichtbaren
+ * Flaeche eingezeichnet.
+ */
+const KARTEN_FOKUS: Readonly<Record<string, string>> = {
+  irrlicht: 'center 100%',
+};
+
+export function kartenBildFokus(kennung: string): string | undefined {
+  return KARTEN_FOKUS[kennung];
+}
+
+/**
  * Ein Zeichen: `rolle-<rolle>`, `marke-<marke>`, `stern`, `gold`, `leben`.
  * Null, solange es keins gibt.
  */
