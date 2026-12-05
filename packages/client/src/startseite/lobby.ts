@@ -316,12 +316,16 @@ function plaetzeRoh(anzahl: number): Platz[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Welche gemalten 2D-Posen geliefert sind — je Figur. Leer heißt: diese Figur
+ * Welche gemalten 2D-Posen geliefert sind — je Figur. Seit dem 06.12.2026
+ * haben alle Skins alle acht (codex-Bilder nach der Vorlage `stand` des Skins
+ * und der Pose des Grundpinguins, `D:/Claude/entwuerfe/skin-emotes/`): Bis
+ * dahin hatten sie nur Stand, Winken und Jubeln, und Tanzen, Lachen & Co.
+ * zeigten mit Skin nur den stehenden Pinguin (Robin: „Emotes zum Teil kaputt“). Leer heißt: diese Figur
  * steht weiter als 3D-Blatt auf der Bühne. Eintragen erst, wenn die Datei
  * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
  * eine Datei, die es nicht gibt — CLAUDE.md).
  */
-export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','jubeln'],'robin':['stand','winken','jubeln'],'mia':['stand','winken','jubeln'],'tom':['stand','winken','jubeln'],'lea':['stand','winken','jubeln'],'jonas':['stand','winken','jubeln']};
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'robin':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'mia':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'tom':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'lea':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'jonas':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball']};
 
 /** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
 export const TEILE_2D: readonly Teil[] = ['kappe','brille','muenze'];

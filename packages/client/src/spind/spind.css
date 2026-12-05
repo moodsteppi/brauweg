@@ -770,9 +770,15 @@
 
 /* Anprobe: Figur und darübergelegte Ebenen teilen sich ein Quadrat. Den Fuß-
    Versatz trägt die Hülle, die Figur darin sitzt bündig (AnprobeFigur.tsx). */
+/* Die Hülle ist so breit wie die Zelle der 3D-Bewegung (meist quadratisch),
+   die gemalte 2D-Figur aber nur 0,8 davon. Als Block klebte sie links in der
+   Hülle und stand im Profil und auf der Spind-Bühne rund 15 % zu weit links
+   (Robin, 06.12.2026: „nicht zentriert im Bild“) — also mittig setzen. */
 .sp .sp-anprobe {
   position: relative;
-  display: block;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
   flex: 0 0 auto;
 }
 .sp .sp-anprobe > .sg-figur {
