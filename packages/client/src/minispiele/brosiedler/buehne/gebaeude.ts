@@ -1,8 +1,8 @@
 /**
  * Gebäude: je Art ein Topf Instanzen (fertig) und einer für Baustellen.
  * Echte Modelle kommen in zwei Detailstufen (GLTFLoader im Hintergrund, je
- * Art genau einmal): `/brosiedler/modelle/<art>.glb` nah, `<art>-fern.glb`
- * überall sonst (siehe `STUFEN`). Das Ersatzmodell aus `modelle.ts` steht
+ * Art genau einmal): `/brosiedler/modelle/<art>.glb` nah, `<art>-mittel.glb`
+ * dahinter und `<art>-fern.glb` ganz draußen (siehe `STUFEN`). Das Ersatzmodell aus `modelle.ts` steht
  * nur, solange keine Stufe geladen ist oder das Budget erschöpft ist.
  *
  * Bauen: Das Modell wächst von unten (alles über `bau × Höhe` wird
@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+import { alsFloat } from './geometrie';
 import { hoeheAn } from './gelaende';
 import { Instanzen, entsorgeStoff, entsorgeSzene, hash01, kugelSichtbar, schreibeMatrix } from './instanzen';
 import { polstereTextur } from './polster';
@@ -138,7 +139,7 @@ interface Stufe {
   zahlSchatten: number;
 }
 
-type StufenName = 'voll' | 'fern';
+type StufenName = 'voll' | 'mittel' | 'fern';
 
 /** Was der Bau-Geist von einer Gebäudeart braucht (siehe `Gebaeude.modellFuer`). */
 export interface GeistModell {
@@ -156,6 +157,13 @@ interface ArtDaten {
   zahlBau: number;
   /** Volles Modell (`<art>.glb`, 4000–6500 Dreiecke) — nur nah und mit Budget. */
   voll: Stufe | null;
+  /**
+   * Mittelstufe (`<art>-mittel.glb`, 1800–3200 Dreiecke): das volle Modell, mit seiner Textur
+   * vereinfacht (seit 05.12.2026). Das Fernmodell ist neu eingefärbt und hat Splitter im Dach; aus
+   * mittlerer Entfernung sah man das, sobald das Budget der vollen Modelle erschöpft war.
+   */
+  mittel: Stufe | null;
+  mittelWartet: GLTF | null;
   /** Fernmodell (`<art>-fern.glb`, 800–1500 Dreiecke) — überall sonst. */
   fern: Stufe | null;
   /** Rohmaße des vollen Modells (glb-Raum); das Fernmodell wird damit eingepasst, damit es deckungsgleich steht. */
@@ -177,6 +185,7 @@ interface ArtDaten {
 /**
  * Detailstufen je Qualität. Gemessen wird `abst / √groesse` (große Gebäude wechseln später):
  * - bis `nah` steht das volle Modell, höchstens `budget` Stück (die nächsten zuerst),
+ * - bis `mittel` die Mittelstufe, höchstens `mittelBudget` Stück (wieder die nächsten zuerst),
  * - sonst das Fernmodell, bis ganz hinaus zur Weltkarte: Es hat kaum mehr Dreiecke als das
  *   Ersatzhaus (Ersatz 350–2600, fern 800–1500) und kostet genauso einen Draw Call je Art.
  * - Fehlt das Fernmodell einer Art noch, nimmt die Bühne auch in der Ferne das volle, bis
@@ -185,10 +194,10 @@ interface ArtDaten {
  * Vorher galt „nur bei abst < 26 und Kameraabstand < 32“: Im Spiel steht die Kamera fast immer
  * weiter weg, man sah die echten Modelle praktisch nie (Anspielen am 29.11.2026).
  */
-const STUFEN: Record<Qualitaet, { nah: number; budget: number; budgetOhneFern: number }> = {
-  hoch: { nah: 46, budget: 90, budgetOhneFern: 160 },
-  mittel: { nah: 32, budget: 45, budgetOhneFern: 100 },
-  niedrig: { nah: 0, budget: 0, budgetOhneFern: 60 },
+const STUFEN: Record<Qualitaet, { nah: number; budget: number; budgetOhneFern: number; mittel: number; mittelBudget: number }> = {
+  hoch: { nah: 46, budget: 90, budgetOhneFern: 160, mittel: 64, mittelBudget: 220 },
+  mittel: { nah: 32, budget: 45, budgetOhneFern: 100, mittel: 50, mittelBudget: 140 },
+  niedrig: { nah: 0, budget: 0, budgetOhneFern: 60, mittel: 34, mittelBudget: 70 },
 };
 
 const RAUCH_V = /* glsl */ `
@@ -346,6 +355,7 @@ export class Gebaeude implements Teil {
   private mass = new Float32Array(0);
   private nahMasse = new Float32Array(0);
   private ohneMasse = new Float32Array(0);
+  private mittelMasse = new Float32Array(0);
 
   constructor(g: Gemeinsam) {
     this.g = g;
@@ -439,6 +449,8 @@ export class Gebaeude implements Teil {
       zahlFertig: 0,
       zahlBau: 0,
       voll: null,
+      mittel: null,
+      mittelWartet: null,
       fern: null,
       vollRoh: null,
       vollFertig: false,
@@ -472,6 +484,9 @@ export class Gebaeude implements Teil {
       const wartet = d.fernWartet;
       d.fernWartet = null;
       if (wartet) this.fernEinbauen(art, d, wartet);
+      const mWartet = d.mittelWartet;
+      d.mittelWartet = null;
+      if (mWartet) this.mittelEinbauen(art, d, mWartet);
     };
     this.lader.load(
       `/brosiedler/modelle/${art}.glb`,
@@ -505,6 +520,39 @@ export class Gebaeude implements Teil {
       undefined,
       (fehler) => meldeFehler(`${art}-fern.glb`, fehler),
     );
+    this.lader.load(
+      `/brosiedler/modelle/${art}-mittel.glb`,
+      (gltf) => {
+        if (this.entsorgt) {
+          entsorgeSzene(gltf.scene);
+          return;
+        }
+        if (d.vollFertig) this.mittelEinbauen(art, d, gltf);
+        else d.mittelWartet = gltf;
+      },
+      undefined,
+      (fehler) => meldeFehler(`${art}-mittel.glb`, fehler),
+    );
+  }
+
+  /** Die Mittelstufe kommt aus derselben Datei wie das volle Modell und wird wie das Fernmodell eingepasst. */
+  private mittelEinbauen(art: string, d: ArtDaten, gltf: GLTF): void {
+    if (this.entsorgt) {
+      entsorgeSzene(gltf.scene);
+      return;
+    }
+    gltf.scene.updateMatrixWorld(true);
+    d.mittel = this.baueStufe(art, d, gltf, d.vollRoh ?? rohMasse(gltf), 'mittel');
+    this.schattenUeberStellvertreter(d);
+  }
+
+  /**
+   * Volle und mittlere Modelle werfen ihren Schatten über den Stellvertreter des Fernmodells
+   * (siehe `Stufe.schatten`), sobald es den gibt — sonst kostete die Schattenkarte ihre Dreiecke noch einmal.
+   */
+  private schattenUeberStellvertreter(d: ArtDaten): void {
+    if (!d.fern?.schatten.length) return;
+    for (const st of [d.voll, d.mittel]) if (st) for (const t of st.toepfe) t.fertig.mesh.castShadow = false;
   }
 
   private fernEinbauen(art: string, d: ArtDaten, gltf: GLTF): void {
@@ -513,14 +561,8 @@ export class Gebaeude implements Teil {
       return;
     }
     gltf.scene.updateMatrixWorld(true);
-    let roh = d.vollRoh;
-    if (!roh) {
-      const box = new THREE.Box3().setFromObject(gltf.scene);
-      roh = { mitte: box.getCenter(new THREE.Vector3()), boden: box.min.y, groesse: box.getSize(new THREE.Vector3()) };
-    }
-    d.fern = this.baueStufe(art, d, gltf, roh, 'fern');
-    // Ab jetzt werfen die vollen Modelle ihren Schatten über den Stellvertreter (siehe `Stufe.schatten`).
-    if (d.fern?.schatten.length && d.voll) for (const t of d.voll.toepfe) t.fertig.mesh.castShadow = false;
+    d.fern = this.baueStufe(art, d, gltf, d.vollRoh ?? rohMasse(gltf), 'fern');
+    this.schattenUeberStellvertreter(d);
   }
 
   /** Baut aus einer geladenen Szene die Töpfe einer Detailstufe (Grundfläche auf n × 0,92, Fuß auf y = 0). */
@@ -534,7 +576,7 @@ export class Gebaeude implements Teil {
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const geo = mesh.geometry.clone();
+      const geo = alsFloat(mesh.geometry.clone());
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(anpassen, mesh.matrixWorld));
       geo.computeBoundingBox();
       geo.computeBoundingSphere();
@@ -565,7 +607,7 @@ export class Gebaeude implements Teil {
       const fertigStoff = this.stoffFuer(hoehe, undefined, false, basis.clone(), art);
       const bauStoff = this.stoffFuer(hoehe, undefined, true, basis.clone());
       // Volle Modelle sind durch das Budget begrenzt; die Fernstufe trägt notfalls die ganze Weltkarte.
-      const fertig = new Instanzen(geo, fertigStoff, name === 'voll' ? 400 : 1500);
+      const fertig = new Instanzen(geo, fertigStoff, name === 'voll' ? 400 : name === 'mittel' ? 600 : 1500);
       const bau = new Instanzen(geo, bauStoff, 120);
       for (const t of [fertig, bau]) {
         t.mesh.castShadow = true;
@@ -578,7 +620,8 @@ export class Gebaeude implements Teil {
       d.stoffe.push(fertigStoff, bauStoff, tiefe);
       toepfe.push({ fertig, bau });
       if (name === 'fern') {
-        const sch = new Instanzen(geo, fertigStoff, 400);
+        // Stellvertreter für volle UND mittlere Modelle derselben Art (Budgets 90 + 220 auf „hoch“).
+        const sch = new Instanzen(geo, fertigStoff, 800);
         sch.mesh.castShadow = true;
         sch.mesh.receiveShadow = false;
         sch.mesh.name = `${art}-schatten`;
@@ -596,7 +639,7 @@ export class Gebaeude implements Teil {
    */
   modellFuer(art: string): GeistModell {
     const d = this.art(art);
-    const st = d.voll ?? d.fern;
+    const st = d.voll ?? d.mittel ?? d.fern;
     if (st) {
       return {
         geometrien: st.toepfe.map((t) => t.fertig.mesh.geometry),
@@ -609,11 +652,12 @@ export class Gebaeude implements Teil {
   }
 
   /** Zum Nachmessen: wie viele Gebäude im letzten Bild in welcher Detailstufe standen. */
-  stufenZahlen(): { voll: number; fern: number; ersatz: number } {
-    const z = { voll: 0, fern: 0, ersatz: 0 };
+  stufenZahlen(): { voll: number; mittel: number; fern: number; ersatz: number } {
+    const z = { voll: 0, mittel: 0, fern: 0, ersatz: 0 };
     for (const d of this.arten.values()) {
       z.ersatz += d.zahlFertig + d.zahlBau;
       if (d.voll) z.voll += d.voll.zahl + d.voll.zahlBau;
+      if (d.mittel) z.mittel += d.mittel.zahl + d.mittel.zahlBau;
       if (d.fern) z.fern += d.fern.zahl + d.fern.zahlBau;
     }
     return z;
@@ -710,7 +754,7 @@ export class Gebaeude implements Teil {
     for (const d of this.arten.values()) {
       d.zahlFertig = 0;
       d.zahlBau = 0;
-      for (const st of [d.voll, d.fern]) {
+      for (const st of [d.voll, d.mittel, d.fern]) {
         if (!st) continue;
         st.zahl = 0;
         st.zahlBau = 0;
@@ -731,9 +775,11 @@ export class Gebaeude implements Teil {
     if (this.nahMasse.length < liste.length) {
       this.nahMasse = new Float32Array(liste.length * 2);
       this.ohneMasse = new Float32Array(liste.length * 2);
+      this.mittelMasse = new Float32Array(liste.length * 2);
     }
     let nNah = 0;
     let nOhne = 0;
+    let nMittel = 0;
     for (let i = 0; i < liste.length; i++) {
       const geb = liste[i];
       const n = geb.groesse;
@@ -751,9 +797,12 @@ export class Gebaeude implements Teil {
       if (!d.voll) continue;
       if (d.fern) {
         if (m < stufen.nah) this.nahMasse[nNah++] = m;
+        if (d.mittel && m < stufen.mittel) this.mittelMasse[nMittel++] = m;
       } else this.ohneMasse[nOhne++] = m;
     }
     const grenzeNah = budgetGrenze(this.nahMasse, nNah, stufen.budget);
+    // Die nächsten werden voll; das Mittelbudget zählt erst dahinter.
+    const grenzeMittel = budgetGrenze(this.mittelMasse, nMittel, stufen.mittelBudget + Math.min(nNah, stufen.budget));
     const grenzeOhne = budgetGrenze(this.ohneMasse, nOhne, Math.max(0, stufen.budgetOhneFern - Math.min(nNah, stufen.budget)));
     let vollFrei = stufen.budgetOhneFern;
 
@@ -769,7 +818,8 @@ export class Gebaeude implements Teil {
       const cy = hoeheAn(w, cx, cz);
       const dreh = (geb.drehung % 4) * (Math.PI / 2);
       const voll = !!d.voll && vollFrei > 0 && (d.fern ? m < stufen.nah && m <= grenzeNah : m <= grenzeOhne);
-      const st: Stufe | null = voll ? d.voll : d.fern;
+      const mittel = !voll && !!d.mittel && !!d.fern && m < stufen.mittel && m <= grenzeMittel;
+      const st: Stufe | null = voll ? d.voll : mittel ? d.mittel : d.fern;
       if (voll) vollFrei--;
       const modell = st ?? d.voll ?? d.fern;
       const skala = st ? n / standardGroesse(geb.art) : (n / d.ersatz.groesse) * (modell ? d.ersatzGroesse : 1);
@@ -807,7 +857,7 @@ export class Gebaeude implements Teil {
           st.zahl++;
         }
         const f = d.fern;
-        if (st === d.voll && f && f.schatten.length && f.zahlSchatten < f.schatten[0].kapazitaet) {
+        if (st !== f && f && f.schatten.length && f.zahlSchatten < f.schatten[0].kapazitaet) {
           for (const t of f.schatten) t.setze(f.zahlSchatten, this.m, 0, 1, saat, aktiv, besitzer);
           f.zahlSchatten++;
         }
@@ -859,7 +909,7 @@ export class Gebaeude implements Teil {
     for (const d of this.arten.values()) {
       d.ersatzFertig.schliesse(d.zahlFertig);
       d.ersatzBau.schliesse(d.zahlBau);
-      for (const st of [d.voll, d.fern]) {
+      for (const st of [d.voll, d.mittel, d.fern]) {
         if (!st) continue;
         for (const t of st.toepfe) {
           t.fertig.schliesse(st.zahl);
@@ -885,7 +935,7 @@ export class Gebaeude implements Teil {
       d.ersatzFertig.entsorge();
       d.ersatzBau.entsorge();
       d.ersatz.geometrie.dispose();
-      for (const st of [d.voll, d.fern]) {
+      for (const st of [d.voll, d.mittel, d.fern]) {
         if (!st) continue;
         for (const t of st.toepfe) {
           t.fertig.entsorge();
@@ -895,6 +945,8 @@ export class Gebaeude implements Teil {
       }
       if (d.fernWartet) entsorgeSzene(d.fernWartet.scene, gesehen);
       d.fernWartet = null;
+      if (d.mittelWartet) entsorgeSzene(d.mittelWartet.scene, gesehen);
+      d.mittelWartet = null;
       for (const s of d.stoffe) entsorgeStoff(s, gesehen);
     }
     for (const t of [this.gerueste, this.baustellen, this.rauch, this.glut, this.laternen]) {
@@ -904,6 +956,12 @@ export class Gebaeude implements Teil {
     }
     this.huellen.clear();
   }
+}
+
+/** Rohmaße einer Szene (Mitte, Fuß, Größe), falls das volle Modell fehlt. */
+function rohMasse(gltf: GLTF): { mitte: THREE.Vector3; boden: number; groesse: THREE.Vector3 } {
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  return { mitte: box.getCenter(new THREE.Vector3()), boden: box.min.y, groesse: box.getSize(new THREE.Vector3()) };
 }
 
 /**

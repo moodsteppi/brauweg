@@ -198,8 +198,8 @@ kamen nahtlos. Gefälle = größter Unterschied der vier Viertel im Grauwert.
 
 ## 5. Geliefert: 3D-Modelle
 
-`public/brosiedler/modelle/<id>.glb` (nah) und `<id>-fern.glb` (fern), für
-alle 38 Gebäude und 3 Schiffe. Strecke und Skripte unter
+`public/brosiedler/modelle/<id>.glb` (nah), `<id>-mittel.glb` (seit 05.12.2026,
+siehe 5.5) und `<id>-fern.glb` (fern), für alle 38 Gebäude und 3 Schiffe. Strecke und Skripte unter
 `art/brosiedler/modelle/` (gitignored), abgeleitet von
 `art/golf-neu/modelle/` (Golf-Arbeitsbaum, dort unverändert):
 
@@ -209,6 +209,7 @@ teile.txt          eine Zeile je Teil mit den Schaltern für teil.sh
 alle.sh [id…]      arbeitet teile.txt ab, überspringt Fertiges (werk/<id>/fertig.txt)
 teil.sh <id> …     ein Teil: putzen, TripoSG, verkleinern, färben, Export, Vorschau
 fern.sh [id…]      Fern-Fassung aus der fertigen Form (900 Dreiecke, 256 px)
+mittel.mjs         Mittelstufe und Quantisierung aus dem fertigen glb (siehe 5.5)
 sperre.sh <befehl> führt einen Befehl unter der GPU-Sperre aus
 fern.py            (verworfen) Blender-Verkleinern des texturierten Netzes, siehe fern.sh
 seite.py           Seitenansicht auf Augenhöhe (Prüfung, ob flache Teile waagerecht liegen)
@@ -224,8 +225,9 @@ Teil warten die Skripte 20 s, damit Golf abwechselnd drankommt.
 ### 5.1 Konvention
 
 - glTF 2.0 binär, **Y oben**, ein Netz, ein Material (rau 0,85, kein
-  Metall), Grundfarbe als JPEG im glb. Kein Draco, kein Meshopt, keine
-  Quantisierung (siehe 5.4).
+  Metall), Grundfarbe als JPEG im glb. Kein Draco, kein Meshopt. Volle und
+  mittlere Fassung sind seit dem 05.12.2026 quantisiert (`KHR_mesh_quantization`,
+  siehe 5.5), die Fernfassung nicht.
 - **Eingang nach +Z** (die Seite aus dem Konzeptbild), Fuß auf y = 0, in X
   und Z mittig.
 - **Grundfläche:** Die größere Kante in X/Z ist 1, 2 oder 3 Einheiten (=
@@ -385,6 +387,43 @@ Zusammen: nah 16,1 MB, fern 2,8 MB (41 Teile).
    Imkerei, Mosterei, Felder, Gruben, Minen und Wachturm haben deshalb
    keine. Bei den 19 leuchten teils auch Messingkappen an den Dachecken als
    kleine Punkte mit.
+
+Punkt 5 ist seit dem 05.12.2026 gelöst: `alsFloat` in `buehne/geometrie.ts`
+wandelt die quantisierten Attribute vor dem Einpassen zurück in float.
+
+### 5.5 Mittelstufe (05.12.2026)
+
+Robin: „die KI-Grafik nochmal überprüfen und glätten“. Die Fernfassung aus
+`fern.sh` ist neu eingefärbt (Rückseite TripoSR, matschig) und hat Splitter und
+Löcher im Dach, weil 900 Dreiecke ohne Topologieschutz zu wenig für die Form
+sind. Man sah sie nicht nur weit draußen: Sobald die 90 vollen Modelle
+vergeben waren, stand sie schon ab Kameraabstand 10 im Bild, auf „niedrig“
+sogar überall.
+
+`mittel.mjs` vereinfacht deshalb das **fertige volle Modell mit seiner
+Textur** (meshoptimizer über gltf-transform, UV-Nähte bleiben heil) auf rund
+45 % der Dreiecke und verkleinert nur die Textur (höchstens 512 px, Leuchtkarte
+halb so groß). Farben und Rückseite sind dieselben wie nah.
+
+```
+node mittel.mjs <voll.glb> <ziel-mittel.glb> r0.45 512   # Mittelstufe
+node mittel.mjs <voll.glb> <voll.glb> 0 0                # nur quantisieren
+```
+
+- Weniger geht nicht: Der Atlas aus `faerben.py` hat so viele Inseln, dass
+  das Vereinfachen bei rund 45–50 % an den Nähten hängen bleibt. Über die
+  Nähte hinweg (meshoptimizer „Permissive“) kam man auf 30 %, die Textur
+  zerfiel dabei aber in Streifen.
+- Mittelstufe 1.800–3.200 Dreiecke, 512 px, 130–230 kB. Die Bühne zeigt sie
+  hinter den vollen Modellen bis `abst/√n` 64 (hoch), 50 (mittel) bzw. 34
+  (niedrig), höchstens 220/140/70 Stück. Ganz draußen bleibt die alte
+  Fernfassung: Dort kostete die Mittelstufe doppelt so viele Dreiecke
+  (gemessen 5,0 statt 2,4 Mio. bei Kameraabstand 90) und war nicht zu
+  unterscheiden.
+- Die vollen Modelle sind nur quantisiert (Lage 14 Bit, Normalen 10, UV 14),
+  rund 17 % kleiner. Zusammen wuchs der Ordner von 19 auf 23 MB.
+- Schatten werfen volle und mittlere Modelle über den Stellvertreter der
+  Fernfassung (`Stufe.schatten`, jetzt 800 Plätze je Art).
 
 ## 6. Archiv (gitignored, noch nicht nach `brauweg-art` übertragen)
 

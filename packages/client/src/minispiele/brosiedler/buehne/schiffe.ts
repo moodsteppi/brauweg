@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+import { alsFloat } from './geometrie';
 import { Instanzen, entsorgeStoff, entsorgeSzene, kugelSichtbar, schreibeMatrix } from './instanzen';
 import { schiffModell } from './modelle';
 import { GLSL_GEMEINSAM, patche, type Gemeinsam } from './shader';
@@ -147,7 +148,7 @@ export class Schiffe implements Teil {
           gltf.scene.traverse((o) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
-            const geo = mesh.geometry.clone();
+            const geo = alsFloat(mesh.geometry.clone());
             geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(anp, mesh.matrixWorld));
             for (const s of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) this.glbStoffe.add(s);
             const t2 = new Instanzen(geo, mesh.material as THREE.Material, 64);

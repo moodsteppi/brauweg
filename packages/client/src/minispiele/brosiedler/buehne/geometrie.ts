@@ -16,6 +16,29 @@ const _n = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 
+/**
+ * Wandelt quantisierte Attribute (KHR_mesh_quantization: Int16/Int8, normiert)
+ * in Float32 um. Muss vor `applyMatrix4` laufen: Auf normierten Int16-Werten
+ * schneidet three alles über 1 ab, ein Haus mit Grundfläche 2 bekäme sonst
+ * abgeschnittene Ecken (darum waren die Modelle bis zum 05.12.2026 float).
+ */
+export function alsFloat(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  for (const name of Object.keys(geo.attributes)) {
+    const a = geo.getAttribute(name);
+    if (a.array instanceof Float32Array && !a.normalized && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+    const k = a.itemSize;
+    const neu = new Float32Array(a.count * k);
+    for (let i = 0; i < a.count; i++) {
+      neu[i * k] = a.getX(i);
+      if (k > 1) neu[i * k + 1] = a.getY(i);
+      if (k > 2) neu[i * k + 2] = a.getZ(i);
+      if (k > 3) neu[i * k + 3] = a.getW(i);
+    }
+    geo.setAttribute(name, new THREE.BufferAttribute(neu, k));
+  }
+  return geo;
+}
+
 export interface Stil {
   glanz?: number;
   teil?: number;
