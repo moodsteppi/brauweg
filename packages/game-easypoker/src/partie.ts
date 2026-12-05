@@ -21,6 +21,7 @@ import {
   erstelleBlatt,
   vergleicheHaende,
 } from './karten.js';
+import { type BlackjackWert, blackjackWert, vergleicheBlackjack } from './blackjack.js';
 import { type EasyPokerRegeln, type PokerModus, TAUSCH_MAX, modusVon } from './regeln.js';
 
 // ---------------------------------------------------------------------------
@@ -128,12 +129,15 @@ function mische<T>(liste: readonly T[], zufall: () => number): T[] {
  * dieselben), danach `tausch` (keine Setzrunde: jeder tauscht einmal) und
  * `nachTausch` fuer die zweite Setzrunde.
  */
-export type Strasse = 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch';
+export type Strasse = 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen';
 
 /** Reihenfolge der Abschnitte je Modus. Eine Stelle, damit nichts auseinanderlaeuft. */
 const STRASSEN: Readonly<Record<PokerModus, readonly Strasse[]>> = {
   holdem: ['preflop', 'flop', 'turn', 'river'],
   fuenf: ['preflop', 'tausch', 'nachTausch'],
+  // Die Ziehphase steht nicht in der Reihe: Sie schiebt sich zwischen das
+  // Aufdecken des Flops und dessen Setzrunde (siehe `schliesseStrasse`).
+  blackjack: ['preflop', 'flop', 'turn', 'river'],
 };
 
 /** Wie viele Karten am Anfang einer Strasse aufgedeckt werden. */
@@ -144,12 +148,13 @@ const NEUE_BRETTKARTEN: Readonly<Record<Strasse, number>> = {
   river: 1,
   tausch: 0,
   nachTausch: 0,
+  ziehen: 0,
 };
 
 /** Handkarten je Modus. */
-const HANDKARTEN: Readonly<Record<PokerModus, number>> = { holdem: 2, fuenf: 5 };
+const HANDKARTEN: Readonly<Record<PokerModus, number>> = { holdem: 2, fuenf: 5, blackjack: 2 };
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen';
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen';
 
 /**
  * Was ein Spieler tun kann.
@@ -180,6 +185,14 @@ export type EasyPokerAktion =
    * zusammen, geprueft wird sie hier.
    */
   | { readonly typ: 'tauschen'; readonly karten: readonly number[] }
+  /**
+   * Blackjack-Poker, Ziehphase nach dem Flop: eine verdeckte Karte ziehen
+   * bzw. stehen bleiben. Alle ziehen GLEICHZEITIG — erlaubt ist das jedem,
+   * der noch in der Hand ist und nicht steht, nicht nur `currentActor`
+   * (dieselbe Lage wie bei Eiland, siehe CLAUDE.md).
+   */
+  | { readonly typ: 'ziehen' }
+  | { readonly typ: 'stehen' }
   /**
    * Anzeigename fuer dieses Spiel. Kein Spielzug: steht nicht in
    * `legalActions`, aendert weder Zugrecht noch Jetons und ist deshalb auch
@@ -241,6 +254,17 @@ export interface HandErgebnis {
   readonly bewertung: Readonly<Record<number, Bewertung>>;
   /** Was diese Hand je Sitz eingebracht hat, Einsaetze schon abgezogen. */
   readonly gewinn: Readonly<Record<number, number>>;
+  /**
+   * Blackjack-Poker beim Zeigen: Wert je Sitz (mit den gezogenen Karten, die
+   * jetzt offen liegen) und wer welche Haelfte gewonnen hat. Fehlt bei den
+   * anderen Modi und bei einer Aufgabe.
+   */
+  readonly blackjack?: {
+    readonly werte: Readonly<Record<number, BlackjackWert>>;
+    readonly gezogen: Readonly<Record<number, readonly Karte[]>>;
+    readonly pokerSieger: readonly number[];
+    readonly blackjackSieger: readonly number[];
+  };
 }
 
 export interface EasyPokerPartie {
@@ -296,6 +320,16 @@ export interface EasyPokerPartie {
    * dem 04.12.2026.
    */
   readonly getauscht?: Readonly<Record<number, number>>;
+  /**
+   * Blackjack-Poker: in der Ziehphase gezogene Karten je Sitz. Verdeckt —
+   * die Sicht zeigt anderen nur die Anzahl. Zaehlen nur fuer Blackjack, nie
+   * fuer die Pokerhand.
+   */
+  readonly gezogen?: Readonly<Record<number, readonly Karte[]>>;
+  /** Wer in der Ziehphase fertig ist (steht oder ueber 21). */
+  readonly fertigGezogen?: readonly number[];
+  /** Wer sich in dieser Hand ueberkauft hat — zaehlt wie Passen. */
+  readonly ueberkauft?: readonly number[];
 }
 
 export function modusDer(partie: EasyPokerPartie): PokerModus {
@@ -463,6 +497,9 @@ function gibHand(partie: EasyPokerPartie): EasyPokerPartie {
     ergebnis: null,
     dran: null,
     getauscht: {},
+    gezogen: {},
+    fertigGezogen: [],
+    ueberkauft: [],
   };
 
   return starteStrasse(gegeben, 'preflop');
@@ -544,6 +581,83 @@ function tausche(partie: EasyPokerPartie, sitz: number, karten: readonly number[
   const dran = naechsterTauscher(weiter, sitz);
   if (dran !== undefined) return { ...weiter, dran };
   return schliesseTausch(weiter);
+}
+
+/**
+ * Blackjack-Poker: Ziehphase. Alle, die noch in der Hand sind, ziehen
+ * gleichzeitig; `dran` nennt nur den ersten, der noch nicht fertig ist, damit
+ * die Plattform Zugzeit und Bot-Uebernahme an einem Sitz festmachen kann.
+ */
+function ziehenDran(partie: EasyPokerPartie): number | undefined {
+  const fertig = partie.fertigGezogen ?? [];
+  return reihumLinksVon(partie.geber, sitzeVon(partie)).find(
+    (sitz) => partie.imSpiel.includes(sitz) && !fertig.includes(sitz),
+  );
+}
+
+function starteZiehen(partie: EasyPokerPartie): EasyPokerPartie {
+  const mitZiehen: EasyPokerPartie = { ...partie, strasse: 'ziehen', gezogen: {}, fertigGezogen: [] };
+  const dran = ziehenDran(mitZiehen);
+  if (dran === undefined) return schliesseZiehen(mitZiehen);
+  return { ...mitZiehen, dran };
+}
+
+/** Ziehphase vorbei: Setzrunde des Flops — oder gleich aufdecken, wenn keiner mehr setzen kann. */
+function schliesseZiehen(partie: EasyPokerPartie): EasyPokerPartie {
+  const koennenNoch = partie.imSpiel.filter((sitz) => (partie.jetons[sitz] ?? 0) > 0);
+  if (koennenNoch.length <= 1) return zahleAus(deckeRestlichesBrettAuf({ ...partie, dran: null }), false);
+  return starteStrasse({ ...partie, dran: null }, 'flop');
+}
+
+/**
+ * Turn und River muessen nach dem Ziehen noch kommen: Zwei Karten bleiben
+ * immer im Stapel. Zu sechst liegen nach dem Flop 15 Karten aus, es bleiben
+ * also 35 zum Ziehen — gebraucht wird das nur in einem Albtraum aus Assen.
+ */
+const RESERVE_NACH_ZIEHEN = 2;
+
+function kannZiehen(partie: EasyPokerPartie, sitz: number): boolean {
+  return (
+    partie.strasse === 'ziehen' &&
+    !partie.fertig &&
+    partie.ergebnis === null &&
+    partie.imSpiel.includes(sitz) &&
+    !(partie.fertigGezogen ?? []).includes(sitz)
+  );
+}
+
+function zieheOderStehe(partie: EasyPokerPartie, sitz: number, ziehen: boolean): EasyPokerPartie {
+  let weiter: EasyPokerPartie;
+  if (ziehen) {
+    const karte = partie.reststapel[0]!;
+    const gezogen = [...(partie.gezogen?.[sitz] ?? []), karte];
+    const wert = blackjackWert(partie.hand[sitz] ?? [], gezogen);
+    weiter = {
+      ...partie,
+      reststapel: partie.reststapel.slice(1),
+      gezogen: { ...(partie.gezogen ?? {}), [sitz]: gezogen },
+      letzteAktion: { sitz, art: 'ziehen', betrag: null, anzahl: gezogen.length },
+    };
+    if (wert.bust) {
+      // Ueberkauft heisst gepasst: raus aus der Hand, der Einsatz bleibt im Topf.
+      weiter = {
+        ...weiter,
+        imSpiel: weiter.imSpiel.filter((s) => s !== sitz),
+        fertigGezogen: [...(weiter.fertigGezogen ?? []), sitz],
+        ueberkauft: [...(weiter.ueberkauft ?? []), sitz],
+      };
+      if (weiter.imSpiel.length <= 1) return beendeDurchAufgabe(weiter);
+    }
+  } else {
+    weiter = {
+      ...partie,
+      fertigGezogen: [...(partie.fertigGezogen ?? []), sitz],
+      letzteAktion: { sitz, art: 'stehen', betrag: null, anzahl: (partie.gezogen?.[sitz] ?? []).length },
+    };
+  }
+  const dran = ziehenDran(weiter);
+  if (dran !== undefined) return { ...weiter, dran };
+  return schliesseZiehen(weiter);
 }
 
 // ---------------------------------------------------------------------------
@@ -632,6 +746,13 @@ export function setzSpanne(
 }
 
 export function erlaubteZuege(partie: EasyPokerPartie, sitz: number): EasyPokerAktion[] {
+  // Ziehphase VOR der Zugpruefung: Hier ist jeder dran, der noch nicht fertig ist.
+  if (partie.strasse === 'ziehen') {
+    if (!kannZiehen(partie, sitz)) return [];
+    return partie.reststapel.length > RESERVE_NACH_ZIEHEN
+      ? [{ typ: 'ziehen' }, { typ: 'stehen' }]
+      : [{ typ: 'stehen' }];
+  }
   if (amZug(partie) !== sitz) return [];
   if (partie.strasse === 'tausch') {
     return tauschAuswahlen(partie.hand[sitz] ?? []).map((karten) => ({ typ: 'tauschen', karten }));
@@ -703,6 +824,11 @@ export function fuehreAus(
 
   if (partie.fertig) throw new Error('Partie ist zu Ende');
   if (partie.ergebnis !== null) throw new Error('Schaupause laeuft');
+  if (partie.strasse === 'ziehen' || aktion.typ === 'ziehen' || aktion.typ === 'stehen') {
+    const erlaubt = erlaubteZuege(partie, sitz).some((zug) => zug.typ === aktion.typ);
+    if (!erlaubt) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+    return zieheOderStehe(partie, sitz, aktion.typ === 'ziehen');
+  }
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
   if (!istErlaubt(partie, sitz, aktion)) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
 
@@ -779,6 +905,11 @@ function schliesseStrasse(partie: EasyPokerPartie): EasyPokerPartie {
   // Getauscht wird auch, wenn niemand mehr setzen kann: Die Hand eines
   // All-in-Spielers zaehlt am Ende, und tauschen gehoert zu ihr.
   if (naechste === 'tausch' && gesammelt.imSpiel.length >= 2) return starteTausch(gesammelt);
+  // Blackjack-Poker: Flop aufdecken, dann ziehen alle — VOR der Setzrunde des
+  // Flops und auch, wenn schon jemand all-in ist (sein Blackjack zaehlt ja).
+  if (modusDer(gesammelt) === 'blackjack' && naechste === 'flop' && gesammelt.imSpiel.length >= 2) {
+    return starteZiehen(deckeAuf(gesammelt, NEUE_BRETTKARTEN.flop));
+  }
 
   if (koennenNoch.length <= 1 || naechste === undefined) {
     return zahleAus(deckeRestlichesBrettAuf(gesammelt), false);
@@ -880,6 +1011,18 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
     }
   }
 
+  const blackjackModus = modusDer(partie) === 'blackjack';
+  const bjWerte: Record<number, BlackjackWert> = {};
+  const bjGezogen: Record<number, readonly Karte[]> = {};
+  if (blackjackModus && !durchAufgabe) {
+    for (const sitz of berechtigt) {
+      bjGezogen[sitz] = partie.gezogen?.[sitz] ?? [];
+      bjWerte[sitz] = blackjackWert(partie.hand[sitz] ?? [], bjGezogen[sitz]);
+    }
+  }
+  const pokerSieger: number[] = [];
+  const blackjackSieger: number[] = [];
+
   const stufen = [...new Set(sitze.map((s) => partie.beitrag[s] ?? 0).filter((v) => v > 0))].sort(
     (a, b) => a - b,
   );
@@ -901,21 +1044,42 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
         ? [...kandidaten]
         : besteSitze(kandidaten, bewertung);
 
+    /*
+     * Blackjack-Poker: halbe-halbe. Die (aufgerundete) Haelfte an die beste
+     * Pokerhand, die andere an den besten Blackjack-Wert. Gewinnt derselbe
+     * beides, bekommt er so den ganzen Topf — ohne eigene Regel dafuer.
+     */
+    const halbe = blackjackModus && !durchAufgabe && kandidaten.length >= 2;
+    const bjSieger = halbe ? besteBlackjack(kandidaten, bjWerte, bewertung) : [];
+
     if (kandidaten.length >= 2 || durchAufgabe) {
-      for (const sitz of siegerSitze) {
+      for (const sitz of [...siegerSitze, ...bjSieger]) {
         if (!gewinner.includes(sitz)) gewinner.push(sitz);
       }
     }
+    if (halbe) {
+      for (const s of siegerSitze) if (!pokerSieger.includes(s)) pokerSieger.push(s);
+      for (const s of bjSieger) if (!blackjackSieger.includes(s)) blackjackSieger.push(s);
+    }
 
-    const anteil = Math.floor(amount / siegerSitze.length);
-    let rest = amount - anteil * siegerSitze.length;
-    const reihenfolge = reihumLinksVon(partie.geber, sitze).filter((s) => siegerSitze.includes(s));
-    for (const sitz of reihenfolge) {
-      const extra = rest > 0 ? 1 : 0;
-      if (rest > 0) rest -= 1;
-      const teil = anteil + extra;
-      jetons[sitz] = (jetons[sitz] ?? 0) + teil;
-      erhalten[sitz] = (erhalten[sitz] ?? 0) + teil;
+    const verteile = (sieger: readonly number[], betrag: number): void => {
+      const anteil = Math.floor(betrag / sieger.length);
+      let rest = betrag - anteil * sieger.length;
+      const reihenfolge = reihumLinksVon(partie.geber, sitze).filter((s) => sieger.includes(s));
+      for (const sitz of reihenfolge) {
+        const extra = rest > 0 ? 1 : 0;
+        if (rest > 0) rest -= 1;
+        const teil = anteil + extra;
+        jetons[sitz] = (jetons[sitz] ?? 0) + teil;
+        erhalten[sitz] = (erhalten[sitz] ?? 0) + teil;
+      }
+    };
+    if (halbe) {
+      const pokerTeil = Math.ceil(amount / 2);
+      verteile(siegerSitze, pokerTeil);
+      verteile(bjSieger, amount - pokerTeil);
+    } else {
+      verteile(siegerSitze, amount);
     }
   }
 
@@ -940,8 +1104,33 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
       gezeigt,
       bewertung,
       gewinn,
+      ...(blackjackModus && !durchAufgabe
+        ? { blackjack: { werte: bjWerte, gezogen: bjGezogen, pokerSieger, blackjackSieger } }
+        : {}),
     },
   };
+}
+
+/**
+ * Bester Blackjack-Wert unter den Kandidaten. Gleichstand entscheidet die
+ * Pokerhand (Tom: „bei Blackjack-Gleichstand gewinnt die bessere Pokerhand
+ * diese Haelfte"); erst wenn auch die gleich ist, wird geteilt.
+ */
+function besteBlackjack(
+  kandidaten: readonly number[],
+  werte: Readonly<Record<number, BlackjackWert>>,
+  bewertung: Readonly<Record<number, Bewertung>>,
+): number[] {
+  let beste: number[] = [];
+  for (const sitz of kandidaten) {
+    const wert = werte[sitz];
+    if (!wert) continue;
+    const erster = beste[0];
+    const v = erster === undefined ? 1 : vergleicheBlackjack(wert, werte[erster]!);
+    if (v > 0) beste = [sitz];
+    else if (v === 0) beste.push(sitz);
+  }
+  return beste.length > 1 ? besteSitze(beste, bewertung) : beste;
 }
 
 /**

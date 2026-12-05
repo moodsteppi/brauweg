@@ -9,7 +9,7 @@
  * dort fehlt, ist auch hier nicht waehlbar.
  *
  * `bald` sind Modi, die Tom angekuendigt hat und die noch kein Modul haben
- * (Ghost Hold'em, Blackjack Hold'em, EX-Poker). Sie stehen sichtbar, aber
+ * (Ghost Hold'em, EX-Poker). Blackjack-Poker ist seit dem 05.12.2026 spielbar. Sie stehen sichtbar, aber
  * gesperrt da, damit die Auswahl schon so aussieht, wie sie werden soll.
  */
 
@@ -35,7 +35,12 @@ export const POKER_MODI_ANZEIGE: readonly PokerModusAnzeige[] = [
     vorsilbe: 'fuenf-',
   },
   { id: 'ghost', name: "Ghost Hold'em", text: 'Kommt bald.' },
-  { id: 'blackjack', name: "Blackjack Hold'em", text: 'Kommt bald.' },
+  {
+    id: 'blackjack',
+    name: 'Blackjack-Poker',
+    text: "Hold'em, und deine zwei Karten zählen auf 21. Nach dem Flop ziehen alle verdeckt nach. Halber Topf für die beste Pokerhand, halber für den besten Blackjack.",
+    vorsilbe: 'blackjack-',
+  },
   { id: 'ex', name: 'EX-Poker', text: 'Kommt bald.' },
 ];
 

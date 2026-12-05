@@ -36,3 +36,4 @@ export {
   saeubereName,
 } from './partie.js';
 export type { EasyPokerSicht } from './sicht.js';
+export { type BlackjackWert, blackjackWert, vergleicheBlackjack } from './blackjack.js';
