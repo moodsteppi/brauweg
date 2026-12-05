@@ -2066,11 +2066,26 @@
      dasselbe Format (352 x 512). */
   position: absolute;
   inset: 1.5% 2%;
+  z-index: 0;
   overflow: hidden;
   border-radius: 10px;
   background:
     radial-gradient(90% 60% at 50% 30%, color-mix(in srgb, var(--rahmen) 70%, #ffffff 20%), transparent 75%),
     linear-gradient(180deg, color-mix(in srgb, var(--rahmen) 55%, #22397a), color-mix(in srgb, var(--rahmen) 25%, #0e1a3d))
+}
+
+/* Mit Rahmenbild endet das Bild in der MITTE der Rahmenleiste, nicht am
+   Kartenrand (Robin, iPhone 05.12.2026: „Rahmen passen gerade nicht"). Die
+   Leisten der drei rahmen-*.webp liegen innen und haben runde Ecken: aussen
+   bei 4-11 px seitlich, 21-41 px oben (neben dem Edelstein) und 494 px
+   unten, innen bei 24-30, 67-80 und 461-471 px. Seit die Karte 0,9 statt
+   0,6 hoch ist, sah man das Bild deshalb an den Ecken, neben dem Edelstein
+   und unten neben dem Preisschild hervorschauen. Die Masse in `cqw`, weil
+   Kopf und Fuss des Rahmens mit der Breite skalieren (`.rahmenBild`,
+   1 px des Bildes = 100cqw / 352). */
+.karte[data-rahmenbild] .portraet {
+  inset: 14.8cqw 5.7cqw 8.5cqw;
+  border-radius: 8.5cqw;
 }
 
 /* Brustbild: die Zelle so gross und so weit oben, dass Kopf und Oberkoerper
@@ -2868,147 +2883,422 @@
 }
 
 .zahl {
+  /* In der Arena, nicht an der Figur: ueber allen Figuren und Geschossen
+     (Geschosse.tsx, `Trefferzahlbild`). Weisse Ziffer mit farbiger Kontur,
+     damit sie auf hellem Boden und vor Effekten lesbar bleibt. */
   position: absolute;
-  z-index: 6;
-  left: 50%;
-  top: -10%;
-  translate: -50% 0;
+  z-index: 70;
+  translate: calc(-50% + var(--versatz, 0px)) -100%;
   font-family: var(--tn-anz);
   font-size: 15px;
+  line-height: 1;
+  color: #fff;
+  /* Kontur aus Schatten statt `-webkit-text-stroke`: Der Strich folgt den
+     Konturen der Anzeigeschrift, und wo sich die ueberlappen, sah die Ziffer
+     gestreift aus. */
+  --kontur: #b3121f;
+  text-shadow:
+    1.5px 0 0 var(--kontur),
+    -1.5px 0 0 var(--kontur),
+    0 1.5px 0 var(--kontur),
+    0 -1.5px 0 var(--kontur),
+    1px 1px 0 var(--kontur),
+    -1px 1px 0 var(--kontur),
+    1px -1px 0 var(--kontur),
+    -1px -1px 0 var(--kontur),
+    0 2.5px 0 rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
   pointer-events: none;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
-  animation: aufsteigen 0.8s ease-out forwards;
-}
-
-.zahl[data-art='schaden'] {
-  color: #ffd2d6;
+  opacity: 0;
+  animation-name: aufsteigen;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
 }
 
 .zahl[data-art='heilung'] {
-  color: var(--tn-gruen-hell);
+  --kontur: #17803d;
 }
 
+.zahl[data-art='schild'] {
+  font-size: 12px;
+  --kontur: #2b6cb8;
+}
+
+/* Brand tickt oft und wenig: kleiner, damit er die echten Treffer nicht
+   zudeckt. */
+.zahl[data-klein] {
+  font-size: 12px;
+}
+
+/* Aufploppen am Einschlag, kurz stehen, dann hochschweben und verblassen. */
 @keyframes aufsteigen {
-  from {
+  0% {
     opacity: 1;
-    transform: translateY(0) scale(1.2);
+    transform: translateY(6px) scale(0.4);
   }
-  to {
+  14% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.25);
+  }
+  28% {
+    transform: translateY(0) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
-    transform: translateY(-120%) scale(0.9);
+    transform: translateY(-22px) scale(0.85);
   }
 }
 
-/* Effekte: gemaltes Einzelbild oder Lichtschein, im Code animiert. */
+/* Effekte: im Code gezeichnet und animiert, ohne Bilder (Robin, 05.12.2026:
+   „Die Effektbilder sind das Problem, die sind komisch, Spawnen sollte eher
+   Animationen sein"). Bis dahin poppte je Effekt ein gemaltes Einzelbild auf
+   und wuchs: eine blaue Glaskugel als Schild, eine quer liegende Flamme,
+   drei Sterne, groesser als die Figur. Jetzt besteht jeder Effekt aus einem
+   kurzen Lichtkern und ein paar Teilchen (`Effektbild` in grafik.tsx), die
+   sich je Art anders bewegen: Funken spritzen, Flammen steigen, ein Ring
+   zieht sich zusammen.
+
+   Die Box ist ein Container (`cqw`/`cqh`), damit die Teilchen mit der Figur
+   wachsen, egal wie gross die Arena gezeichnet ist. Alle Animationen sind
+   nach 0,6 s fertig: Die Liste haelt einen Effekt 700 ms (`EFFEKT_MS`), und
+   gezeichnet wird im 250-ms-Takt. Was laenger liefe, risse mittendrin ab. */
 .effekt {
   --farbe: #ffe28a;
+  --hell: #fff7d6;
   position: absolute;
   z-index: 5;
-  left: -20%;
-  right: -20%;
-  top: -40%;
-  bottom: 0;
-  display: grid;
-  place-items: center;
+  left: -25%;
+  right: -25%;
+  top: -30%;
+  bottom: -5%;
+  container-type: size;
   pointer-events: none;
-  animation: effekt 0.7s ease-out forwards;
 }
 
 .effekt[data-wirker] {
-  left: -45%;
-  right: -45%;
-  top: -60%;
-  bottom: -20%;
+  left: -35%;
+  right: -35%;
+  top: -40%;
+  bottom: -10%;
 }
 
-.effekt img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.effektErsatz {
+.effektKern,
+.effektTeil {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: block;
-  width: 70%;
+  opacity: 0;
+  pointer-events: none;
+  animation-fill-mode: forwards;
+}
+
+/* Der Kern: ein kurzer Lichtblitz in der Farbe des Effekts. */
+.effektKern {
+  width: 70cqw;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--farbe) 85%, white) 0%, var(--farbe) 35%, transparent 70%);
+  background: radial-gradient(
+    circle,
+    var(--hell) 0%,
+    color-mix(in srgb, var(--farbe) 75%, transparent) 28%,
+    transparent 68%
+  );
   mix-blend-mode: screen;
+  animation: effektKern 0.42s ease-out forwards;
 }
 
-.effekt[data-effekt='schild'] {
-  --farbe: #9fd0ff;
+.effektTeil {
+  --winkel: calc(var(--i) * 360deg / var(--n));
+  /* Fuer Reihen nebeneinander: -2, -1, 0, 1, 2 bei fuenf Teilchen. */
+  --reihe: calc(var(--i) - (var(--n) - 1) / 2);
+  width: 10cqw;
+  aspect-ratio: 1;
 }
 
-.effekt[data-effekt='schild'] .effektErsatz {
-  background: radial-gradient(circle, transparent 45%, rgba(159, 208, 255, 0.9) 58%, transparent 70%);
-}
-
-.effekt[data-effekt='heilung'] {
-  --farbe: #6fdc8e;
-}
-
-.effekt[data-effekt='blaetter'] {
-  --farbe: #9be36a;
-}
-
+/* Funken: kleine Gluehpunkte spritzen im Kreis auseinander. */
 .effekt[data-effekt='funken'] {
-  --farbe: #ffd25a;
+  --farbe: #ffc23a;
+}
+.effekt[data-effekt='funken'] .effektTeil {
+  width: 8cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe6 0 25%, var(--farbe) 50%, transparent 72%);
+  animation: effektStrahl 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
 
+/* Feuer (Brand): Flammenzungen steigen flackernd auf. */
 .effekt[data-effekt='feuer'] {
-  --farbe: #ff6a2a;
+  --farbe: #ff6a1f;
+  --hell: #ffd36b;
+}
+.effekt[data-effekt='feuer'] .effektTeil {
+  top: 62%;
+  width: 13cqw;
+  border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 50% 70%, #fff3b0 0 18%, #ffb43a 40%, #ff5a1f 68%, transparent 75%);
+  mix-blend-mode: screen;
+  animation: effektFlamme 0.55s ease-out forwards;
+  animation-delay: calc(var(--i) * 60ms);
 }
 
-/* Die gemalte Flamme liegt waagerecht (Spitze rechts). Als Brand an einer
-   Figur soll sie stehen, nicht quer ueber ihr liegen (Robin, 29.11.2026). */
-.effekt[data-effekt='feuer'] img {
-  rotate: -90deg;
-}
-
+/* Blitz: grelles Aufleuchten und ein Zickzack von oben. */
 .effekt[data-effekt='blitz'] {
-  --farbe: #b9d8ff;
+  --farbe: #9cc8ff;
+  --hell: #ffffff;
+}
+.effekt[data-effekt='blitz'] .effektTeil {
+  top: 0;
+  width: 22cqw;
+  height: 62cqh;
+  aspect-ratio: auto;
+  background: linear-gradient(180deg, #ffffff, #bfe0ff 60%, #7fb6ff);
+  clip-path: polygon(55% 0, 30% 45%, 52% 45%, 25% 100%, 78% 38%, 55% 38%, 80% 0);
+  filter: drop-shadow(0 0 3px #bfe0ff);
+  animation: effektBlitz 0.36s steps(1, end) forwards;
+  animation-delay: calc(var(--i) * 70ms);
 }
 
+/* Frost: Eissplitter fliegen heraus. */
 .effekt[data-effekt='frost'] {
   --farbe: #7fe0ff;
+  --hell: #eafcff;
+}
+.effekt[data-effekt='frost'] .effektTeil {
+  width: 9cqw;
+  aspect-ratio: 0.55;
+  background: linear-gradient(180deg, #ffffff, #9eeaff 55%, #4fb8e8);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  animation: effektStrahl 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
 
+/* Schild: zwei Ringe ziehen sich um die Figur zusammen und glimmen aus.
+   Kein Ball mehr, der die Figur verdeckt. */
+.effekt[data-effekt='schild'] {
+  --farbe: #8fc8ff;
+  --hell: #e6f3ff;
+}
+.effekt[data-effekt='schild'] .effektKern {
+  display: none;
+}
+.effekt[data-effekt='schild'] .effektTeil {
+  width: 62cqw;
+  border-radius: 50%;
+  border: 2.5cqw solid color-mix(in srgb, var(--farbe) 85%, white);
+  box-shadow:
+    0 0 6px var(--farbe),
+    inset 0 0 6px var(--farbe);
+  animation: effektRing 0.55s ease-out forwards;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+/* Heilung: gruene Kreuze steigen nebeneinander auf. */
+.effekt[data-effekt='heilung'] {
+  --farbe: #5fe08a;
+  --hell: #e5ffe9;
+}
+.effekt[data-effekt='heilung'] .effektTeil {
+  top: 62%;
+  width: 9cqw;
+  background:
+    linear-gradient(#bfffd0, #3fcf6e) center / 100% 34% no-repeat,
+    linear-gradient(#bfffd0, #3fcf6e) center / 34% 100% no-repeat;
+  filter: drop-shadow(0 0 2px #2b9e52);
+  animation: effektSteigen 0.6s ease-out forwards;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+/* Blaetter (Wachstum): Blaetter wirbeln hoch. */
+.effekt[data-effekt='blaetter'] {
+  --farbe: #8fe05a;
+  --hell: #efffe0;
+}
+.effekt[data-effekt='blaetter'] .effektTeil {
+  top: 62%;
+  width: 9cqw;
+  border-radius: 0 100% 0 100%;
+  background: linear-gradient(135deg, #c8f78a, #4fae2c);
+  animation: effektWirbeln 0.6s ease-out forwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+/* Rauch (Sprung): graue Wolken quellen auf und verwehen. */
 .effekt[data-effekt='rauch'] {
   --farbe: #8a8fa8;
 }
-
-.effekt[data-effekt='rauch'] .effektErsatz {
-  mix-blend-mode: normal;
-  background: radial-gradient(circle, rgba(60, 64, 84, 0.85) 0%, rgba(60, 64, 84, 0.5) 45%, transparent 70%);
+.effekt[data-effekt='rauch'] .effektKern {
+  display: none;
+}
+.effekt[data-effekt='rauch'] .effektTeil {
+  top: 65%;
+  width: 22cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(140, 144, 168, 0.85) 0%, rgba(90, 94, 118, 0.55) 50%, transparent 72%);
+  animation: effektWolke 0.55s ease-out forwards;
 }
 
+/* Geist (Wiederkehr): violette Schleier steigen auf. */
 .effekt[data-effekt='geist'] {
-  --farbe: #c9b3ff;
+  --farbe: #c4a8ff;
+  --hell: #f4eeff;
+}
+.effekt[data-effekt='geist'] .effektTeil {
+  top: 65%;
+  width: 16cqw;
+  aspect-ratio: 0.7;
+  border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(ellipse, rgba(240, 230, 255, 0.95) 0%, rgba(180, 150, 255, 0.6) 45%, transparent 72%);
+  animation: effektSteigen 0.6s ease-out forwards;
+  animation-delay: calc(var(--i) * 90ms);
 }
 
+/* Betaeubt: drei Sterne kreisen ueber dem Kopf. */
 .effekt[data-effekt='betaeubt'] {
-  --farbe: #ffe85a;
+  --farbe: #ffe14a;
+}
+.effekt[data-effekt='betaeubt'] .effektKern {
+  display: none;
+}
+.effekt[data-effekt='betaeubt'] .effektTeil {
+  top: 18%;
+  width: 11cqw;
+  background: linear-gradient(180deg, #fff6b0, #ffc21a);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: effektKreisen 0.6s linear forwards;
 }
 
-.effekt[data-effekt='betaeubt'] .effektErsatz {
-  background: conic-gradient(from 0deg, transparent 0 20%, #ffe85a 20% 25%, transparent 25% 45%, #ffe85a 45% 50%, transparent 50% 70%, #ffe85a 70% 75%, transparent 75%);
-  -webkit-mask: radial-gradient(circle, transparent 40%, black 42%, black 60%, transparent 62%);
-  mask: radial-gradient(circle, transparent 40%, black 42%, black 60%, transparent 62%);
-}
-
-@keyframes effekt {
+@keyframes effektKern {
   from {
     opacity: 0;
-    transform: scale(0.4) rotate(-20deg);
+    transform: translate(-50%, -50%) scale(0.3);
   }
-  30% {
+  25% {
     opacity: 1;
-    transform: scale(1.05) rotate(0deg);
+    transform: translate(-50%, -50%) scale(1);
   }
   to {
     opacity: 0;
-    transform: scale(1.3) rotate(15deg);
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes effektStrahl {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--winkel)) translateY(-4cqh) scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--winkel)) translateY(-40cqh) scale(0.3);
+  }
+}
+
+@keyframes effektFlamme {
+  from {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 11cqw), -50%) scale(0.5, 0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--reihe) * 11cqw), -80%) scale(1, 1.2);
+  }
+  60% {
+    transform: translate(calc(-50% + var(--reihe) * 9cqw), -130%) scale(0.85, 1.35);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 7cqw), -200%) scale(0.4, 0.8);
+  }
+}
+
+@keyframes effektBlitz {
+  0% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--reihe) * 14cqw), 0);
+  }
+  25% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 14cqw), 0);
+  }
+}
+
+@keyframes effektRing {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.35);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+}
+
+@keyframes effektSteigen {
+  from {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 12cqw), -20%) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 12cqw), -380%) scale(1);
+  }
+}
+
+@keyframes effektWirbeln {
+  from {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 12cqw), 0) rotate(0deg) scale(0.5);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--reihe) * 18cqw), -380%) rotate(260deg) scale(1);
+  }
+}
+
+@keyframes effektWolke {
+  from {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) rotate(var(--winkel)) translateY(-2cqh) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--winkel)) translateY(-20cqh) scale(1.5);
+  }
+}
+
+@keyframes effektKreisen {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--winkel)) translateX(16cqw) rotate(calc(-1 * var(--winkel)));
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--winkel) + 300deg)) translateX(16cqw)
+      rotate(calc(-1 * var(--winkel) - 300deg));
   }
 }
 
@@ -3170,6 +3460,8 @@
   .blatt,
   .blattGrund,
   .effekt,
+  .effektKern,
+  .effektTeil,
   .zahl,
   .ring,
   .uhr[data-knapp],

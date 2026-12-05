@@ -46,7 +46,7 @@ import type { Schauplatz } from '../../../figuren3d/grafik-neu';
 import { spiele } from '../../../klang';
 import { Arenabild, Raster } from './Feld';
 import { Effektbild, Figur, Sterne, uiHintergrund } from './grafik';
-import { Geschossbild, type Punkt, geschosseIm } from './Geschosse';
+import { Geschossbild, type Punkt, Trefferzahlbild, geschosseIm, zahlenIm } from './Geschosse';
 import { KAMPFTON_ABSTAND_MS, kampfton } from './klaenge';
 import { useZoom } from './zoom';
 import stil from './neu.module.css';
@@ -324,6 +324,7 @@ export function Kampf({
   const geschosse = ruhig
     ? []
     : geschosseIm(bericht, anzeige.stand.figuren, katalog, anzeige.zeitMs, ZEICHENTAKT_MS);
+  const zahlen = zahlenIm(bericht, anzeige.zeitMs, ZEICHENTAKT_MS);
 
   return (
     <section
@@ -382,6 +383,13 @@ export function Kampf({
                 verhaeltnis={mass.seitenverhaeltnis}
               />
             );
+          })}
+          {zahlen.map((z) => {
+            const mitte = mitteVon(z.ziel);
+            if (!mitte) return null;
+            // Ueber dem Kopf, wo der Lebensbalken sitzt.
+            const ort = { x: mitte.x, y: mitte.y - mass.wabenHoehe * 0.45 };
+            return <Trefferzahlbild key={`${schluessel}:z${z.nr}`} zahl={z} ort={ort} zeitMs={anzeige.zeitMs} />;
           })}
         </div>
       </div>
@@ -493,16 +501,6 @@ function Kampffigur({
       {effekte.map((x) => (
         <Effektbild key={x.schluessel} name={x.name} wirker={x.wirker} />
       ))}
-      {f.treffer > 0 && f.letzterSchaden > 0 && (
-        <span key={`t${f.treffer}`} className={stil.zahl} data-art="schaden" aria-hidden="true">
-          −{f.letzterSchaden}
-        </span>
-      )}
-      {f.heilungen > 0 && (
-        <span key={`h${f.heilungen}`} className={stil.zahl} data-art="heilung" aria-hidden="true">
-          +{f.letzteHeilung}
-        </span>
-      )}
     </div>
   );
 }

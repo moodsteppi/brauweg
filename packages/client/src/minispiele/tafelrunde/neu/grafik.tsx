@@ -18,7 +18,6 @@ import { useState } from 'react';
 import { aktiveSprache } from '../../../i18n';
 
 import {
-  effektBild,
   figurNeuBlatt,
   kartenRahmen,
   uiBild,
@@ -252,9 +251,25 @@ export function Kartenrahmen({ kosten }: { kosten: number }): React.JSX.Element 
 }
 
 /**
- * Ein Effekt im Kampf: das gemalte Einzelbild, im Code animiert (Groesse,
- * Drehung, Ausblenden), oder ein Lichtschein in seiner Farbe.
+ * Ein Effekt im Kampf: ein Lichtkern und ein paar Teilchen, ganz im Code
+ * gezeichnet und animiert (Stylesheet, `.effekt`). Bis zum 05.12.2026 war es
+ * ein gemaltes Einzelbild, das aufpoppte und wuchs; Robin fand die Bilder
+ * komisch und wollte Animationen. Die Zahl der Teilchen je Art steht hier,
+ * ihre Form und Bewegung im Stylesheet.
  */
+const TEILCHEN: Readonly<Record<Effektname, number>> = {
+  funken: 8,
+  feuer: 4,
+  blitz: 2,
+  frost: 6,
+  schild: 2,
+  heilung: 4,
+  blaetter: 5,
+  rauch: 6,
+  geist: 3,
+  betaeubt: 3,
+};
+
 export function Effektbild({
   name,
   wirker,
@@ -262,15 +277,13 @@ export function Effektbild({
   name: Effektname;
   wirker?: boolean;
 }): React.JSX.Element {
-  const pfad = effektBild(name);
-  const [kaputt, setKaputt] = useState<string | null>(null);
+  const n = TEILCHEN[name];
   return (
     <span className={stil.effekt} data-effekt={name} data-wirker={wirker ? '' : undefined} aria-hidden="true">
-      {pfad && pfad !== kaputt ? (
-        <img src={pfad} alt="" onError={() => setKaputt(pfad)} />
-      ) : (
-        <i className={stil.effektErsatz} />
-      )}
+      <i className={stil.effektKern} />
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className={stil.effektTeil} style={{ '--i': i, '--n': n } as React.CSSProperties} />
+      ))}
     </span>
   );
 }
