@@ -24,6 +24,7 @@ import { Leben } from './leben';
 import { Markierung } from './markierung';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { Schiffe } from './schiffe';
+import { Stadtdeko } from './stadtdeko';
 import { erzeugeGemeinsam, type Gemeinsam } from './shader';
 import { Boden } from './boden';
 import type { Bild, Teil } from './typen';
@@ -522,6 +523,7 @@ interface Teile {
   wasser: Wasser;
   vegetation: Vegetation;
   gebaeude: Gebaeude;
+  stadtdeko: Stadtdeko;
   leben: Leben;
   schiffe: Schiffe;
   wetter: Wetterlage;
@@ -570,6 +572,7 @@ function Szene({
     const wasser = new Wasser(welt, g);
     const vegetation = new Vegetation(welt, g);
     const gebaeude = new Gebaeude(g);
+    const stadtdeko = new Stadtdeko(g);
     const leben = new Leben(g);
     const schiffe = new Schiffe(g);
     const wetter = new Wetterlage(g);
@@ -577,7 +580,7 @@ function Szene({
     // Nach den Gebäuden: Das Schild sitzt auf dem Hüllquader, den `gebaeude` im selben Bild gerechnet hat.
     const warenzeichen = new Warenzeichen(g);
     warenzeichen.huelle = (id) => gebaeude.huelle(id);
-    const alle: Teil[] = [himmel, boden, wasser, vegetation, gebaeude, warenzeichen, leben, schiffe, wetter, markierung];
+    const alle: Teil[] = [himmel, boden, wasser, vegetation, gebaeude, stadtdeko, warenzeichen, leben, schiffe, wetter, markierung];
     for (const t of alle) scene.add(t.objekt);
     scene.fog = himmel.nebel;
     scene.background = null;
@@ -587,9 +590,9 @@ function Szene({
     // Kopie der vorigen Welt stehen (gleiche Version, gleiche Größe), übersah der Vergleich Änderungen.
     karte.current = { version: welt.version, hoehen: welt.hoehen.slice() };
     if (welt.aenderungen !== undefined) welt.aenderungen = [];
-    teile.current = { g, himmel, boden, wasser, vegetation, gebaeude, leben, schiffe, wetter, markierung, warenzeichen, alle };
+    teile.current = { g, himmel, boden, wasser, vegetation, gebaeude, stadtdeko, leben, schiffe, wetter, markierung, warenzeichen, alle };
     // Zum Nachmessen in der Entwicklung (Konsole): window.__brosiedlerBuehne
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__brosiedlerBuehne = { teile: teile.current, gl, scene, camera };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__brosiedlerBuehne = { teile: teile.current, gl, scene, camera, fuehrung: fuehrung.current };
     return () => {
       for (const t of alle) {
         scene.remove(t.objekt);

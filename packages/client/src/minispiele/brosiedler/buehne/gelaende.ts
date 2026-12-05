@@ -234,6 +234,18 @@ export function bodenGewichte(boden: number, hoehe: number): number[] {
     case BODEN.fels:
       g[4] = 1;
       break;
+    // Stadtbild: Der Platz ist Pflaster, weich gezeichnet wie jeder Boden (Straßen bleiben hart).
+    case BODEN.platz:
+      g[6] = 1;
+      break;
+    case BODEN.hof:
+      g[6] = 0.6;
+      g[3] = 0.4;
+      break;
+    case BODEN.garten:
+      g[5] = 0.5;
+      g[1] = 0.5;
+      break;
     default:
       g[0] = 1;
   }
