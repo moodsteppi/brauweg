@@ -237,12 +237,18 @@ export function kostenStufe(kosten: number): 'bronze' | 'silber' | 'gold' {
 /**
  * Der Rahmen einer Porträtkarte: das gemalte Bild, wenn es da ist, sonst der
  * CSS-Rahmen in Bronze, Silber oder Gold (`data-rahmen` im Stylesheet).
+ *
+ * ALS `border-image`, NICHT ALS `<img>` (seit dem 05.12.2026): Die Karten
+ * sind seither ein Drittel kürzer als das Bild (Robin, Testrunde: „die
+ * Bilder sind sehr hochkant, damit ragt der Shop recht weit rein“). Ein
+ * gestrecktes `<img>` quetschte Edelstein und Preisschild; so bleiben Kopf
+ * und Fuß des Rahmens unverzerrt, gedehnt werden nur die glatten Seiten.
+ * Die Schnittkanten stehen im Stylesheet (`.rahmenBild`).
  */
 export function Kartenrahmen({ kosten }: { kosten: number }): React.JSX.Element | null {
   const pfad = kartenRahmen(Math.min(3, Math.max(1, kosten)));
-  const [kaputt, setKaputt] = useState<string | null>(null);
-  if (pfad === null || pfad === kaputt) return null;
-  return <img className={stil.rahmenBild} src={pfad} alt="" aria-hidden="true" onError={() => setKaputt(pfad)} />;
+  if (pfad === null) return null;
+  return <span className={stil.rahmenBild} style={{ '--rahmen-bild': `url(${pfad})` } as React.CSSProperties} aria-hidden="true" />;
 }
 
 /**

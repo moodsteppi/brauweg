@@ -261,8 +261,6 @@ export default {
   'tafelrunde.ui.neu.tipp.sparen': 'Gerade passt nichts. Gespartes Gold bringt Zins – drück auf Bereit.',
   'tafelrunde.ui.neu.tipp.bereit': 'Feld voll? Nahkämpfer nach vorn, Schützen nach hinten – dann auf Bereit.',
   'tafelrunde.ui.neu.tipp.titel': 'Tipp',
-  'tafelrunde.ui.neu.ladenOeffnen': 'Laden öffnen',
-  'tafelrunde.ui.neu.ladenZu': 'Laden zuklappen',
   'tafelrunde.ui.neu.naechsterGegner': 'Nächster Gegner: {name}',
   'tafelrunde.ui.neu.naechsterGeist': 'Nächster Gegner: Abbild von {name}',
   'tafelrunde.ui.neu.gold': 'Gold',

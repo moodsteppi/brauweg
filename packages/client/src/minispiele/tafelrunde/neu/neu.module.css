@@ -367,8 +367,6 @@
 
 /* Das Titelbild bzw. sein Ersatz aus den eigenen Figuren. */
 
-
-
 .titelReihe {
   position: absolute;
   z-index: 1;
@@ -668,11 +666,15 @@
 .rahmenBild {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
   pointer-events: none;
   z-index: 2;
+  box-sizing: border-box;
+  /* rahmen-*.webp ist 352 x 512: oben 110 px Zier mit Edelstein, unten 100 px
+     Preisschild, an den Seiten 60 px glatte Leiste. Die Breiten in `cqw`
+     (die Karte ist ein Container): Kopf und Fuss behalten ihr Verhaeltnis,
+     wie hoch die Karte auch ist (Grafik.tsx, `Kartenrahmen`). */
+  border: 0 solid transparent;
+  border-image: var(--rahmen-bild) 110 60 100 60 / 31.25cqw 17cqw 28.4cqw 17cqw / 0 stretch;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -1166,7 +1168,13 @@
   padding: 0;
   max-width: none;
   background: var(--tn-grund-tief);
+  /* `clip` statt nur `hidden` (05.12.2026): Ein `hidden`-Kasten laesst sich
+     trotzdem verschieben — Fokus oder scrollIntoView auf etwas, das ueber den
+     Rand ragt (das Arenabild ist 142 % breit), schob den ganzen Tisch um ein
+     paar Dutzend Pixel. Genau so sah „die Ansicht springt" aus. `hidden`
+     bleibt als Ersatz fuer Browser ohne `clip`. */
   overflow: hidden;
+  overflow: clip;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none
@@ -1306,7 +1314,6 @@
   flex: 1 1 0;
   min-width: 84px
 }
-
 
 .spielerKachel {
   position: relative;
@@ -1839,7 +1846,6 @@
   font-size: 8px
 }
 
-
 .bankEinheit .ring {
   bottom: 2%;
   height: 22%
@@ -1885,8 +1891,6 @@
   color: var(--tn-leise);
 }
 
-
-
 .karten {
   list-style: none;
   margin: 0;
@@ -1900,7 +1904,10 @@
   position: relative;
   /* Hoeher als frueher (0,7): Das Gegnerbrett ist aus der Ruestphase weg und
      der grosse Bereit-Knopf auch — die Hoehe bekommt der Laden (Robin). */
-  aspect-ratio: 0.6;
+  /* 0,9 statt 0,6 (05.12.2026, Robin: „der Shop koennte ein bisschen kuerzer
+     sein"): zwei Drittel der alten Hoehe, die Splash-Art zeigt den oberen
+     Teil (`object-position: center top`), der Rahmen bleibt unverzerrt. */
+  aspect-ratio: 0.9;
   container-type: inline-size;
   --rahmen: var(--tn-kontur);
 }
@@ -1910,7 +1917,7 @@
    und der Platz darueber blieb sonst leerer Schauplatz. */
 @media (min-height: 760px) {
   .karte {
-    aspect-ratio: 0.52;
+    aspect-ratio: 0.78;
   }
 }
 
@@ -2035,7 +2042,8 @@
   position: absolute;
   left: 6%;
   right: 6%;
-  bottom: 11%;
+  /* Ueber dem Preisschild, das unten 28 cqw hoch ist (`.rahmenBild`). */
+  bottom: 20cqw;
   padding: 10px 1px 2px;
   /* Mit der Karte kleiner (Container-Einheit, `.karte` misst sich selbst),
      zweizeilig mit Silbentrennung — lange Einzelwoerter wurden sonst mitten
@@ -2059,8 +2067,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 1.5%;
-  height: 9%;
+  /* Mitten auf dem Preisschild, unabhaengig von der Kartenhoehe. */
+  bottom: 2cqw;
+  height: 16cqw;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -2125,7 +2134,6 @@
   position: absolute;
   inset: -10px;
 }
-
 
 .bereitknopf {
   /* Klein und rund am rechten Rand (Robin, 28.11.2026): Der Knopf ueber die
@@ -2332,31 +2340,38 @@
   overflow-wrap: anywhere
 }
 
-/* ------------------------------------------------------------------------ */
-/* Kampf                                                                     */
-/* ------------------------------------------------------------------------ */
-
-.kampfFlaeche {
-  /* Ueber die GANZE Hoehe, auch unter dem Kopfband: Die Arena wird so gross,
-     wie der Bildschirm es zulaesst, und das Kopfband liegt als Ebene
-     darueber. Oben bleibt nur so viel frei, dass die Gegnerreihe nicht unter
-     den Mitspielern verschwindet. */
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  max-width: var(--app-breite, 30rem);
-  box-sizing: border-box;
-  margin: 0 auto;
+/*
+ * Der Kampf in der Flaeche des Feldes (seit dem 05.12.2026, Robin: die
+ * Ansicht soll beim Kampfstart nicht umspringen). Die Arena steht unten
+ * buendig wie das Brett in der Ruestphase und ist genauso breit — ihre
+ * untere Haelfte liegt damit dort, wo eben noch das eigene Brett stand.
+ */
+.feld[data-kampf] {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: calc(max(6px, env(safe-area-inset-top)) + 92px) 0 max(8px, env(safe-area-inset-bottom))
 }
 
-.kampfFlaeche > .zweitknopf {
+.feld[data-kampf] > .hinweis {
+  margin: auto;
+}
+
+.feld[data-kampf] > .zweitknopf {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 10px;
+  translate: -50% 0;
   width: auto;
-  margin: 0 12px;
+}
+
+.feld[data-kampf] .arenaRahmen {
+  place-items: end center;
+  padding-bottom: 6px;
+  box-sizing: border-box;
+}
+
+.feld[data-kampf] .arena {
+  width: min(84cqw, 92cqh * var(--verhaeltnis, 0.61));
 }
 
 .kampf {
@@ -2373,9 +2388,17 @@
 }
 
 .kampfSeite {
-  position: relative;
-  z-index: 2;
-  flex: 0 0 auto;
+  /* Als Wimpel UEBER der Arena, oben und unten am Rand (05.12.2026): So
+     nehmen sie der Arena keine Hoehe, und die steht an derselben Stelle wie
+     das Brett in der Ruestphase. Eigene Grafikebene wie das Kopfband — auf
+     dem iPhone blitzten die Namen sonst nur kurz auf (Testrunde). */
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  transform: translateZ(0);
+  will-change: transform;
+  pointer-events: none;
   display: flex;
   justify-content: space-between;
   margin: 0;
@@ -2388,6 +2411,14 @@
   font-family: var(--tn-anz);
   font-weight: 400;
   font-size: 16px;
+}
+
+.kampfSeite[data-lage='oben'] {
+  top: 0;
+}
+
+.kampfSeite[data-lage='unten'] {
+  bottom: 0;
 }
 
 .kampfSeite[data-lage='unten'] strong {
@@ -3340,149 +3371,6 @@
 }
 
 /*
- * Im Kampf: unter der Arena Bank und Laden. Die Arena (`.kampf`, flex 1)
- * gibt die Hoehe ab, die beide brauchen — aufgeklappt mehr, zugeklappt nur
- * eine schmale Leiste.
- */
-.kampfFlaeche[data-unten] {
-  padding-bottom: 0;
-}
-
-.kampfUnten {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  /* UEBER der Arena (Testrunde 05.12.2026: „unten der Shop ist verdeckt").
-     Das gemalte Arenabild ist groesser als die Arena (`.arenabild`, 142 %)
-     und ragt nach unten heraus; der Rahmen liegt mit z-index 1 als eigene
-     Ebene, und ohne eigene Stapelung malte er Bank und Shopleiste zu. */
-  position: relative;
-  z-index: 2;
-}
-
-.kampfUnten .bank {
-  padding-top: 10px;
-}
-
-.shopleiste {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 56px;
-  margin: 0;
-  padding: 6px 10px max(6px, env(safe-area-inset-bottom));
-  border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(180deg, rgba(5, 11, 29, 0.7), rgba(5, 11, 29, 0.95));
-  color: var(--tn-tinte);
-  font: inherit;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.shopleisteGold {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 18px;
-}
-
-.shopleisteGold strong {
-  font-family: var(--tn-anz);
-  font-weight: 400;
-  color: var(--tn-gold-hell);
-}
-
-.shopleisteKarten {
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-}
-
-.miniKarte {
-  position: relative;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 8px;
-  --rahmen: var(--tn-kontur);
-  box-shadow: inset 0 0 0 1.5px var(--rahmen);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--rahmen) 45%, #22397a), #0e1a3d);
-}
-
-.miniKarte[data-rahmen='bronze'] {
-  --rahmen: var(--tn-bronze);
-}
-
-.miniKarte[data-rahmen='silber'] {
-  --rahmen: var(--tn-silber);
-}
-
-.miniKarte[data-rahmen='gold'] {
-  --rahmen: var(--tn-goldrahmen);
-}
-
-.miniKarte[data-leer] {
-  background: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
-}
-
-.miniFigur {
-  height: 190%;
-  top: -30%;
-}
-
-.miniKarte em {
-  position: absolute;
-  right: 3px;
-  bottom: 1px;
-  font-style: normal;
-  font-family: var(--tn-anz);
-  font-size: 12px;
-  color: #fff6d6;
-  text-shadow: 0 1px 0 #000, 0 0 3px #000;
-}
-
-.shopleistePfeil {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 16px;
-}
-
-/* Aufgeklappt im Kampf: oben ein Griff zum Zuklappen. */
-.laden[data-aufgeklappt] {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 18px 18px 0 0;
-  padding-top: 0;
-}
-
-.ladenGriff {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 26px;
-  margin: 0 0 2px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.ladenGriff i {
-  width: 44px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.45);
-}
-
-/*
  * HOLZ UND MESSING (seit dem 28.11.2026). Robin nach dem Test am iPhone:
  * Bank, Uhr, Namen und Lebensanzeigen sahen „noch so KI-generiert flau" aus
  * und brauchten eigene Grafik. Die Teile liegen freigestellt unter
@@ -3504,15 +3392,6 @@
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
-}
-
-/* Gold und Feld als eine Gruppe — ohne Plakette einfach nebeneinander. */
-.ladenPlakette {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 /* --- Spielerschild (480 × 149): runde Fassung links (Mitte bei x 70,
@@ -3799,25 +3678,6 @@
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
 }
 
-/* --- Plakette (512 × 122): Holz mit Messingrand und Eckniete. --- */
-.ladenPlakette[data-bild],
-.shopleisteGold[data-bild] {
-  box-sizing: border-box;
-  border: 0 solid transparent;
-  border-image: var(--tn-plakette) 26 fill / 9px / 0 stretch;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5));
-}
-
-.ladenPlakette[data-bild] {
-  min-height: 42px;
-  padding: 2px 14px;
-}
-
-.shopleisteGold[data-bild] {
-  min-height: 38px;
-  padding: 0 12px;
-}
-
 /*
  * Marken am linken Rand (seit dem 28.11.2026), siehe Spieltisch.tsx. Eine
  * schmale Spalte aus Chips — Zeichen oben, Zaehler darunter —, damit sie auf
@@ -3881,7 +3741,7 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 .goldRand[data-bild] {
-  /* Dieselbe Plakette wie die Goldanzeige der Shopleiste im Kampf. */
+  /* Die Plakette aus dem Bildsatz (`--tn-plakette`), wie die Knopfplatten. */
   background: none;
   box-shadow: none;
   box-sizing: border-box;
@@ -3932,7 +3792,7 @@
  * Im Kampf deckt die Arena die ganze Flaeche, wie in der Ruestphase (Robin am
  * iPhone, 28.11.2026: „nicht ausblenden, wie im Kauf vollflaechig eine
  * Grafik"). Ist die Arena durch die HOEHE begrenzt (iPhone mit
- * Sicherheitsbereichen, Bank und Shopleiste), waere das passgenaue Bild
+ * Sicherheitsbereichen, Bank und Laden), waere das passgenaue Bild
  * schmaler als der Bildschirm und seine Kanten staenden frei. Deshalb
  * mindestens 120 % der Breite und gut die Hoehe der Kampfflaeche (cq-Einheiten
  * des `.arenaRahmen`). Die Waben liegen dann auf einer etwas groesseren

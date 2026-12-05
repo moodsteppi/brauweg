@@ -14,7 +14,8 @@ import { FAEHIGKEITEN, KATALOG, STUFENWERTE, TABELLE, ruestsicht } from './testd
  *
  * Seit Robins Rueckmeldung vom 28.11.2026: in der Ruestphase nur das eigene
  * Brett (ein fremdes nur nach Antippen), Verkaufen per Ziehen nach unten, im
- * Kampf Bank und Shopleiste mit den Zuegen aus `kampfZuege`.
+ * Kampf Bank und Laden mit den Zuegen aus `kampfZuege` — seit dem 05.12.2026
+ * in derselben Groesse wie beim Ruesten.
  */
 
 /* Die Einweisung fuer Neue gilt hier als gesehen — sonst laege ihr Blatt
@@ -324,7 +325,6 @@ describe('Spieltisch', () => {
       expect(screen.getByRole('group', { name: 'Kampf' })).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Laden' })).not.toBeInTheDocument();
       expect(screen.queryByRole('list', { name: 'Reservebank' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Laden öffnen' })).not.toBeInTheDocument();
       act(() => {
         vi.advanceTimersByTime(800);
       });
@@ -332,11 +332,12 @@ describe('Spieltisch', () => {
     });
 
     /*
-     * Robins Wahl (28.11.2026): im Kampf eine schmale Shopleiste unter der
-     * Arena, aufklappbar. Gekauft und von der Bank verkauft wird mit den
-     * Zuegen aus `kampfZuege` — `legalActions` ist im Kampf leer.
+     * Seit dem 05.12.2026 (Robin, Testrunde): im Kampf derselbe Laden in
+     * derselben Groesse wie beim Ruesten, nichts klappt auf oder zu. Gekauft
+     * und von der Bank verkauft wird mit den Zuegen aus `kampfZuege` —
+     * `legalActions` ist im Kampf leer.
      */
-    it('mit kampfZuege: Bank und Shopleiste unter der Arena, aufgeklappt wird gekauft', () => {
+    it('mit kampfZuege: Bank und voller Laden unter der Arena, dort wird gekauft', () => {
       const sicht = ruestsicht({ phase: 'kampf', kaempfe: [einKampf()] });
       sicht.eigenes = {
         ...sicht.eigenes!,
@@ -349,10 +350,9 @@ describe('Spieltisch', () => {
       const { onAktion } = tisch({ sicht, legaleZuege: [] });
       expect(screen.getByRole('group', { name: 'Kampf' })).toBeInTheDocument();
       expect(screen.getByRole('list', { name: 'Reservebank' })).toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'Laden' })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Laden öffnen' }));
       const laden = screen.getByRole('region', { name: 'Laden' });
-      // Bereit meldet im Kampf niemand.
+      // Der Bereit-Haken steht wie beim Ruesten an der Bank, ist im Kampf aber gesperrt.
+      expect(screen.getByRole('button', { name: 'Bereit' })).toBeDisabled();
       expect(within(laden).queryByRole('button', { name: 'Bereit' })).not.toBeInTheDocument();
       // Kaufbar ist, was `kampfZuege` nennt — nicht, was `legalActions` (leer) sagt.
       expect(within(laden).getByRole('button', { name: /Pinguinwache, Wache/ })).toBeDisabled();

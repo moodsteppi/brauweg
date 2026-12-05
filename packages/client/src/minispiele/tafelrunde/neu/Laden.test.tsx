@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Bereitknopf, Laden, Shopleiste } from './Laden';
+import { Bereitknopf, Laden } from './Laden';
 import { KATALOG, ruestsicht } from './testdaten';
 
 /*
@@ -81,17 +81,6 @@ describe('Laden', () => {
     expect(screen.queryByText(/nächste Runde/)).not.toBeInTheDocument();
   });
 
-  // Gold steht seit dem 28.11.2026 auch im Kampf dauerhaft oben rechts am
-  // Tisch (Robin: „die sollten dauerhaft rechts bleiben"), nicht im Laden.
-  it('im Kampf aufgeklappt: Griff zum Zuklappen, kein Bereit, kein Gold', () => {
-    const onZuklappen = vi.fn();
-    laden({ onZuklappen });
-    expect(screen.queryByLabelText('5 Gold')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Bereit' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Laden zuklappen' }));
-    expect(onZuklappen).toHaveBeenCalled();
-  });
-
   /*
    * „Bereit" ist ein kleiner runder Haken (Robin, 28.11.2026): Der Zustand
    * steht in der Fuellung, in `aria-pressed` und im Vorlesenamen.
@@ -114,18 +103,6 @@ describe('Laden', () => {
     const eigenes = { ...ruestsicht().eigenes!, bereit: true };
     laden({ eigenes, darfHandeln: false });
     expect(screen.getByRole('button', { name: /Pinguinwache, Wache/ })).toBeDisabled();
-  });
-
-  it('die Shopleiste im Kampf: fuenf kleine Karten mit Preis, ein Tipp klappt auf', () => {
-    const onOeffnen = vi.fn();
-    const { container } = render(
-      <Shopleiste eigenes={ruestsicht().eigenes!} plaetze={5} katalog={KATALOG} onOeffnen={onOeffnen} />,
-    );
-    // Vier Einheiten und ein leerer Platz — wie im Laden.
-    expect(container.querySelectorAll('[data-rahmen]')).toHaveLength(4);
-    expect(container.querySelectorAll('[data-leer]')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Laden öffnen' }));
-    expect(onOeffnen).toHaveBeenCalled();
   });
 
   it('auf der Karte steht der PREIS aus dem Katalog, nicht die Kostenstufe', () => {
