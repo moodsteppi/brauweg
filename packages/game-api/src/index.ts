@@ -342,6 +342,21 @@ export interface GameMeta {
    */
   readonly zugzeitMs?: number;
   /**
+   * Für einen MENSCHEN spielt in diesem Spiel nie ein Bot — weder nach einer
+   * abgelaufenen Zugzeit noch nach dem Verlassen noch verdeckt für einen
+   * Admin (`vertretungAn`, server/src/admin.ts). Wer nicht mitspielt, tut
+   * eben nichts.
+   *
+   * Gesetzt bei Tafelrunde (Robin, Testrunde 05.12.2026: „Wenn ein Spieler
+   * nicht mitspielt, dann kauft er halt keine Truppen mehr und verliert").
+   * Dort rüsten alle gleichzeitig, die Phase hat ihre eigene Frist, und ein
+   * Bot, der für einen anwesenden Spieler mitkauft, nimmt ihm das Spiel aus
+   * der Hand. Bots auf eigenen Sitzen (Auffüller) spielen ganz normal.
+   *
+   * Fehlt das Feld, gilt die Bot-Übernahme der Plattform. Das ist der Normalfall.
+   */
+  readonly ohneBotVertretung?: boolean;
+  /**
    * Fertige Regelsaetze zur Auswahl, seit dem 28.11.2026 (Robin: „die
    * Zwischenseiten wie bei Farbduell, Spielarten als Karten"). Die ERSTE ist
    * die Vorgabe des Einstiegs. Fehlt das Feld, hat das Spiel keine Spielarten
