@@ -9,7 +9,7 @@
  */
 
 import { test } from 'node:test';
-import { SLOTS } from '../src/kosmetik.js';
+import { SLOTS, requireStueck } from '../src/kosmetik.js';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
@@ -229,8 +229,13 @@ test('Kaufen und Anziehen laufen ueber die Leitung durch', async () => {
   try {
     await gutschreiben(a.ctx.db, a.accountId, 'coins', 5000);
     const markt = (await a.app.inject({ method: 'GET', url: '/api/tagesmarkt', cookies: a.cookie })).json();
-    const angebot = markt.angebote.find((o: { aufgedeckt: boolean; artikel: { art: string } | null }) => o.aufgedeckt && o.artikel?.art === 'pinguin');
-    assert.ok(angebot);
+    // Der Tagesmarkt deckt nicht an jedem Tag ein Pinguin-Stück auf (am 06.12.2026
+    // keines — der Test war rot, ohne dass am Shop etwas falsch war). Dann der
+    // zweite Weg derselben Route: ein Skin zum Katalogpreis in Münzen.
+    const imMarkt = markt.angebote.find((o: { aufgedeckt: boolean; artikel: { art: string } | null }) => o.aufgedeckt && o.artikel?.art === 'pinguin');
+    const skin = requireStueck('skin-mia');
+    const angebot = imMarkt ?? { artikel: { id: skin.id, slot: skin.slot }, preis: skin.preis.coins };
+    assert.ok(angebot.preis <= 5000, 'das Guthaben reicht');
     const itemId = angebot.artikel.id, slot = angebot.artikel.slot;
 
     const kauf = await a.app.inject({
