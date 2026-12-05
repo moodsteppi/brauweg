@@ -263,7 +263,7 @@
 .br-seite.br-ordnung.br-gastgeber-spiel > .br-inhalt {
   width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: var(--hoehe-voll);
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
   margin: 0;
