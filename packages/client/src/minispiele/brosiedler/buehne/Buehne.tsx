@@ -592,7 +592,7 @@ function Szene({
     if (welt.aenderungen !== undefined) welt.aenderungen = [];
     teile.current = { g, himmel, boden, wasser, vegetation, gebaeude, stadtdeko, leben, schiffe, wetter, markierung, warenzeichen, alle };
     // Zum Nachmessen in der Entwicklung (Konsole): window.__brosiedlerBuehne
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__brosiedlerBuehne = { teile: teile.current, gl, scene, camera };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__brosiedlerBuehne = { teile: teile.current, gl, scene, camera, fuehrung: fuehrung.current };
     return () => {
       for (const t of alle) {
         scene.remove(t.objekt);
