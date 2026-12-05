@@ -92,8 +92,9 @@ test('zwei echte iOS-WebSockets teilen Würfe und Zugwechsel, Android bekommt ke
     assert.deepEqual(av.view!.wuerfel, bv.view!.wuerfel); assert.equal('zufall' in bv.view!, false);
     a.ws.send(JSON.stringify({ v: 1, game: 'wuerfelglanz', type: 'action', tableId: id, action: { art: 'eintragen', kategorie: 'chance' } }));
     const weiter = await b.warte(n => n.type === 'view' && n.view?.amZug === 1); assert.ok(weiter.view!.boegen[0]!.chance! > 0);
+    // Seit dem 05.12.2026 darf auch die Android-App an den Wuerfeltisch.
     const android = await verbinde(s.tokenA, APP_ORIGIN_ANDROID); android.ws.send(JSON.stringify(anmelden));
-    assert.equal((await android.warte(n => n.type === 'error')).code, 'gameNotPlayable');
+    await android.warte(n => n.type === 'view');
   } finally { clients.forEach(ws => ws.terminate()); s.runtime.shutdown(); await gateway.close(); await s.close(); }
 });
 
@@ -106,7 +107,7 @@ test('auf Railway-Staging kann auch der Browser am Würfeltisch spielen', async 
   });
   process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
   assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'spielbar');
-  assert.equal(freigabeAuf('wuerfelglanz', 'android'), 'aus');
+  assert.equal(freigabeAuf('wuerfelglanz', 'android'), 'spielbar');
   const s = await setup();
   t.after(() => s.close());
   const headers = s.header(s.tokenA, 'https://staging.brauweg-spielen.de');

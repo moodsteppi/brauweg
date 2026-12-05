@@ -125,8 +125,11 @@ test('Kalender: ein offenes Tuerchen hebt kein „aus" und kein nurIos auf', () 
   const kalender = kalenderAm('werwolf,wuerfelglanz', '2026-12-24');
   const umfang: Umfang = { ...ALLES, kalender };
   assert.equal(freigabeAuf('werwolf', 'app', umfang), 'aus');
-  assert.equal(freigabeAuf('wuerfelglanz', 'android', umfang), 'aus');
+  // nurIos gilt seit dem 05.12.2026 fuer beide Apps; die Webseite bleibt
+  // aussen vor (ohne Kalender, der nur in der App gilt).
+  assert.equal(freigabeAuf('wuerfelglanz', 'android', umfang), 'spielbar');
   assert.equal(freigabeAuf('wuerfelglanz', 'app', umfang), 'spielbar');
+  assert.equal(freigabeAuf('wuerfelglanz', 'web', umfang), 'aus');
 });
 
 test('Kalender: die Sicht verraet nur offene Tuerchen und das naechste', () => {

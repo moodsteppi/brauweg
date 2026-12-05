@@ -6,7 +6,7 @@ Zauberer, Skat, Cambio, Poker (easypoker), Mememory, Filler (in der Oberfläche
 BroChess (Schach zu zweit, seit dem 25.09.2026 — hält sich an jede Annahme
 der Schnittstelle), DreckBro (Pinguine einsauen, 2–5 Spieler, seit dem
 04.11.2026 — ebenso) und Würfelglanz (Würfelspiel für 1–6, seit dem
-27.11.2026, **nur in der iOS-App**: `nurIos` in der Meta) und Pinguin-Kegeln
+27.11.2026, **nur in den Apps** (iOS, seit dem 05.12.2026 auch Android): `nurIos` in der Meta) und Pinguin-Kegeln
 (Bowling reihum, seit dem 30.11.2026; die Physik ist Rapier als WebAssembly,
 und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`), BroBluff und
 Bauernskat (Skat zu zweit mit offener Auslage, seit dem 04.12.2026 für
