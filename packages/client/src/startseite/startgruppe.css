@@ -2405,17 +2405,25 @@
   flex: none; width: auto; margin: 0; min-height: 44px;
   padding-inline: clamp(6px, 1.5vw, 16px); font-size: clamp(12px, 3vw, 16px);
 }
+.sg .sg-wahlleiste { flex-wrap: wrap; row-gap: 8px; }
+.sg .sg-wahlknoepfe { display: flex; flex: none; gap: 8px; }
+/* Mit Regel-Knopf eine eigene Zeile, beide Knöpfe gleich breit — der Regel-Knopf
+   soll mindestens so groß sein wie „Auswählen" (Tom, 05.12.2026). */
+.sg .sg-wahlknoepfe:has(.sg-optionen-knopf) { flex: 1 1 100%; }
+.sg .sg-wahlknoepfe:has(.sg-optionen-knopf) > button { flex: 1 1 0; min-width: 0; }
 .sg .sg-optionen-knopf {
-  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
-  flex: none; width: clamp(30px, 9vw, 44px); height: 44px; padding: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  min-height: 44px; padding: 0 10px;
   border: 4px solid transparent;
   border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 5px;
   background: transparent; cursor: pointer;
+  color: #fff1d2; font: 800 clamp(13px, 3.4vw, 16px) var(--sg-txt); white-space: nowrap;
 }
 .sg .sg-optionen-knopf:active {
   border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
 }
-.sg .sg-optionen-knopf img, .sg .sg-optionen header img { width: 32px; max-width: 100%; height: 32px; object-fit: contain; }
+.sg .sg-optionen-knopf img { width: 28px; height: 28px; flex: none; object-fit: contain; }
+.sg .sg-optionen header img { width: 32px; max-width: 100%; height: 32px; object-fit: contain; }
 @media (max-width: 430px) {
   .sg .sg-blatt:has(.sg-wahlleiste) .sg-blatt-fuss { padding-inline: 5px; }
   .sg .sg-wahlleiste { gap: 2px; }

@@ -1289,10 +1289,15 @@ function ModusBlatt({
                 </button>}
               </div>
             )}
+            {/* Beide Knöpfe in einer eigenen Gruppe: Mit Regel-Knopf bekommen sie
+                eine eigene Zeile und dieselbe Breite. Das Zahnrad allein war zu
+                klein, um gefunden zu werden (Tom, 05.12.2026). */}
+            <div className="sg-wahlknoepfe">
             {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (flags.length > 0 || wahl.spiel === 'doppelkopf')) &&
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
-                aria-label={`Einstellungen für ${gewaehlt?.name}`} onClick={() => setOptionenOffen(true)}>
+                onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />
+                Regeln auswählen
               </button>}
             <button
               type="button"
@@ -1305,6 +1310,7 @@ function ModusBlatt({
             >
               Auswählen
             </button>
+            </div>
           </div>
           {fehler && <p role="alert">{fehler}</p>}
         </>
@@ -1721,7 +1727,7 @@ function FreundeSeite({
   const ladeAnfragen = useCallback(() => {
     if (!echt) {
       setAnfragen(
-        (['jonas', 'lea'] as const).map((id) => {
+        (['jonas', 'luisa'] as const).map((id) => {
           const f = BEISPIEL_FREUNDE.find((x) => x.id === id)!;
           return { id: f.id, displayName: f.name };
         }),

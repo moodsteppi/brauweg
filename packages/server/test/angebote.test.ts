@@ -113,7 +113,7 @@ test('Der Tages-Deal ist fuer alle gleich, ein Viertel billiger und wechselt mit
 test('Was schon gehoert, wird anteilig abgezogen', () => {
   const start = EDELSTEIN_PAKETE.find((p) => p.id === 'paket-start')!;
   assert.equal(preisFuer(start, new Set()), 199);
-  // Lea gehoert schon: es bleiben die Muenzen, 100 von 350 Edelsteinen Wert.
+  // Luisa (skin-lea) gehoert schon: es bleiben die Muenzen, 100 von 350 Edelsteinen Wert.
   assert.equal(preisFuer(start, new Set(['skin-lea'])), Math.ceil((199 * 100) / 350));
   const woche = WOCHEN_PAKETE[0]!;
   assert.equal(preisFuer(woche, new Set(woche.stuecke)), null, 'ganz besessen ohne Muenzen: nichts mehr zu holen');
