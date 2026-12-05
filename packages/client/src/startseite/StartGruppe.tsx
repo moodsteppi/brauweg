@@ -60,7 +60,27 @@ interface Mitglied {
   readonly bereit: boolean;
 }
 
-export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?: Record<string, unknown> };
+/**
+ * `config` geht beim Start als Regelsatz an den Server, und der schreibt ihn
+ * UNVERAENDERT als Regeln des Tisches fest (CLAUDE.md, „Was das Modul weiss,
+ * schreibt der Client nicht ab"). Deshalb steht hier nur, was eine Spielart
+ * vorgibt oder was jemand selbst eingestellt hat (`eigeneRegeln`) — nie eine
+ * blosse Kopie der Modulvorgabe. Bis zum 05.12.2026 landete genau diese Kopie
+ * im Geraet und in der Gruppe: Tafelrunde lief nach der Umstellung auf vier
+ * Ladenplaetze bei Robin weiter mit fuenf, weil seine Kopie von vorher stammte.
+ */
+export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?: Record<string, unknown>; eigeneRegeln?: boolean };
+
+/**
+ * Eine gemerkte Wahl ohne Spielart und ohne eigene Regeln traegt hoechstens
+ * eine alte Kopie der Modulvorgabe (siehe `StartWahl`) — die faellt weg, dann
+ * gilt die aktuelle Vorgabe des Moduls.
+ */
+export function ohneAlteVorgabe(wahl: StartWahl): StartWahl {
+  if (!wahl.config || wahl.art || wahl.eigeneRegeln) return wahl;
+  const { config: _alt, ...rest } = wahl;
+  return rest;
+}
 
 type Blatt = 'modus' | 'einladen' | 'emote' | 'freunde' | 'probe' | null;
 
@@ -222,7 +242,7 @@ export function StartGruppe({
   const [modus, setModus] = useState<StartWahl>(() => {
     try {
       const letzte = JSON.parse(localStorage.getItem(wahlSchluessel) ?? 'null');
-      if (letzte && typeof letzte.spiel === 'string') return letzte;
+      if (letzte && typeof letzte.spiel === 'string') return ohneAlteVorgabe(letzte);
     } catch { /* Der Speicher ist im privaten Modus optional. */ }
     return { spiel: 'golf', art: 'burghof' };
   });
@@ -1222,6 +1242,8 @@ function ModusBlatt({
   const art = varianten?.find(a => a.id === wahl.art)?.id ?? varianten?.[0]?.id;
   const basis = details?.spiel === wahl.spiel ? details.arten.find(a => a.id === art)?.config ?? details.vorgabe : null;
   const config = wahl.config ?? (basis && typeof basis === 'object' ? basis as Record<string, unknown> : undefined);
+  // Nichts eingestellt, keine Spielart: Dann ist `config` nur die Modulvorgabe zum Anzeigen.
+  const nurVorgabe = !wahl.config && !art && details?.spiel === wahl.spiel && details.vorgabe !== undefined;
   const kurs = kurse.find(k => k.id === art);
   const bild = art && (wahl.spiel === 'golf' && kurs ? inselVon(kurs.id) : spielartBild(wahl.spiel, art));
   const mitVorschau = ['easypoker','filler','eiland','brochess','kegeln','golf'].includes(wahl.spiel);
@@ -1237,7 +1259,7 @@ function ModusBlatt({
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
   const boot = schwimmStart(wahl.config);
   const anBord = (aenderung: Record<string, unknown>) => {
-    setWahl({...wahl, config: {...schwimmStart({...boot, ...aenderung})}});
+    setWahl({...wahl, eigeneRegeln: true, config: {...schwimmStart({...boot, ...aenderung})}});
   };
   const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
   // Ob es einen Tisch genau in Gruppengröße gibt, entscheidet der Server (`seatCounts`); hier
@@ -1275,7 +1297,10 @@ function ModusBlatt({
             <button
               type="button"
               className="sg-gold sg-breit"
-              onClick={() => onWahl({spiel:wahl.spiel,art,config,reise}, reise ? 'bots' : fuellenWirksam)}
+              /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
+                 Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
+                 Anzeigen der Schalter. */
+              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {})}, reise ? 'bots' : fuellenWirksam)}
               disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
@@ -1332,7 +1357,7 @@ function ModusBlatt({
                   {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
                 </div>
               </div>}
-              {wahl.spiel === 'golf' && config && !reise && <ModusWahl modus={config.modus === 'fun' ? 'fun' : 'klassisch'} onWahl={modus => setWahl({...wahl, art, config:{...config, modus}})}/>}
+              {wahl.spiel === 'golf' && config && !reise && <ModusWahl modus={config.modus === 'fun' ? 'fun' : 'klassisch'} onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>}
             </div>
           )}
           {gewaehlt?.spiel === 'schwimmen' && <div className="sg-bootwahl">
@@ -1346,8 +1371,8 @@ function ModusBlatt({
             <details className="sg-regelwahl" key={wahl.spiel}>
               <summary>Spielregeln anpassen</summary>
               <div>
-                {wahl.spiel === 'doppelkopf' && <label><input type="checkbox" checked={config.deck === 'without9'} onChange={e => setWahl({...wahl, art, config:{...config, deck:e.target.checked ? 'without9' : 'with9'}})} /> Ohne Neunen</label>}
-                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, config:{...config, [key]:e.target.checked}})} /> {t(`regel.${key}`)}</label>)}
+                {wahl.spiel === 'doppelkopf' && <label><input type="checkbox" checked={config.deck === 'without9'} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, deck:e.target.checked ? 'without9' : 'with9'}})} /> Ohne Neunen</label>}
+                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, [key]:e.target.checked}})} /> {t(`regel.${key}`)}</label>)}
               </div>
             </details>
           )}

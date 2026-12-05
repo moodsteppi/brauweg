@@ -2441,13 +2441,13 @@
 }
 
 /* Das Arenabild im Kampf GENAU wie in der Ruestphase (`data-art='haelfte'`):
-   142,86 % der Arenabreite, unten buendig und um ein Viertel nach unten
+   dieselbe Breitenformel, unten buendig und um ein Viertel nach unten
    geschoben. Vorher galt hier die Vollbild-Regel weiter unten (mindestens
    120 % der Bildschirmbreite, mittig) — gemessen bei 430 × 932 stand das Bild
    damit 112 px hoeher und 5 % groesser, und beim Kampfstart sprang die ganze
    Kulisse (05.12.2026). */
 .feld[data-kampf] .arenabild[data-art='ganz'] {
-  width: 142.86%;
+  width: max(142.86%, 100cqw, 89cqh + 8px);
   top: auto;
   bottom: 0;
   translate: -50% 25%;
@@ -2622,6 +2622,18 @@
      sein"). Deshalb ein Stueck tiefer: Die Mauer liegt hinter der Bank, das
      Brett ganz auf dem Boden der Arena. */
   translate: -50% 25%;
+  /* Vollflaechig (Robin am iPhone, 05.12.2026: „das muss vollflaechig
+     sein"): Mit Sicherheitsbereichen ist das Feld niedrig, die Arena wird
+     von der Hoehe begrenzt, und das passgenaue Bild (142,86 % der Arena) liess
+     links und rechts Rand und oben eine Luecke bis zum Kopfband. Deshalb
+     mindestens die ganze Breite des Feldes (100cqw) und so hoch, dass die
+     Oberkante das Feld oben erreicht: unten buendig, um ein Viertel
+     verschoben, sichtbar sind drei Viertel der Bildhoehe — also Hoehe
+     >= Feld / 0,75, Breite (2:3) >= 89cqh. Die gemalte Mauer steht dann ein
+     Stueck weiter aussen als die Waben, wie frueher im Kampf. Container ist
+     in beiden Phasen gleich gross (`.feld` bzw. `.arenaRahmen`), deshalb
+     dieselbe Formel auch unten fuer den Kampf. */
+  width: max(142.86%, 100cqw, 89cqh + 8px);
 }
 
 .arenaRaster {
