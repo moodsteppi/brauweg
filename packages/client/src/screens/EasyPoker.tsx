@@ -76,6 +76,8 @@ type Aktion =
   | { typ: 'stehen' }
   /** Ghost Hold'em am Ende mit liegendem Pot: „Noch eine Runde?“ */
   | { typ: 'nochEine'; ja: boolean }
+  /** Shuffle-Poker: Karten gesehen, bereit zum Mischen. */
+  | { typ: 'weiter' }
   | { typ: 'name'; name: string };
 
 // ---------------------------------------------------------------------------
@@ -162,6 +164,7 @@ const AKTIONSWORT: Record<Aktionsart, string> = {
   ziehen: 'poker.zug.zieht',
   stehen: 'poker.zug.steht',
   nochEine: 'poker.zug.nochEine',
+  weiter: 'poker.zug.weiter',
 };
 
 const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
@@ -173,6 +176,7 @@ const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
   nachTausch: 'poker.strasse.nachTausch',
   ziehen: 'poker.strasse.ziehen',
   nachfrage: 'poker.strasse.nachfrage',
+  mischen: 'poker.strasse.mischen',
 };
 
 type GegnerOrt = 'oben' | 'links' | 'rechts' | 'oben-links' | 'oben-rechts';
@@ -1157,6 +1161,10 @@ export function EasyPoker({
   };
   const ichUeberkauft = blackjack && sicht.ueberkauft.includes(eigenerSitz);
   const ghost = sicht.modus === 'ghost';
+  const shuffle = sicht.modus === 'shuffle';
+  // Shuffle-Poker: „Weiter“ tippt jeder für sich; die Frist misst der Server (Schaupause).
+  const weiterZug = erlaubt.find((zug) => zug.typ === 'weiter');
+  const imMischen = shuffle && sicht.strasse === 'mischen';
   const geistDuell = sicht.ergebnis?.geist ?? null;
   // „Noch eine Runde?“ beantwortet jeder für sich, gleichzeitig — wie das Ziehen.
   const nachfrageJa = erlaubt.find((zug) => zug.typ === 'nochEine' && zug.ja);
@@ -1253,6 +1261,7 @@ export function EasyPoker({
             {fuenf && <>{t('poker.modus.fuenf')} · </>}
             {blackjack && <>{t('poker.modus.blackjack')} · </>}
             {ghost && <>{t('poker.modus.ghost')} · </>}
+            {shuffle && <>{t('poker.modus.shuffle')} · </>}
             {tf('poker.kopf.hand', { nr: sicht.handNr, von: sicht.handMax })} · {t(fuenf && sicht.strasse === 'preflop' ? 'poker.strasse.vorTausch' : STRASSENWORT[sicht.strasse])} ·{' '}
             {sitzeAmTisch.length}
           </em>
@@ -1332,6 +1341,18 @@ export function EasyPoker({
           )}
         </div>
 
+        {/* Shuffle-Poker: Alle Handkarten fliegen in die Mitte, werden gemischt und neu verteilt.
+            Einmal je Hand — die Animation endet unsichtbar und hängt am Schlüssel der Hand. */}
+        {shuffle && sicht.gemischt && sicht.strasse === 'preflop' && (
+          <div className="poker-mischen" key={`misch-${sicht.handNr}`} aria-hidden="true">
+            {Array.from({ length: sicht.imSpiel.length * 2 }, (_, i) => (
+              <span className="poker-mischen-karte" key={i} style={{ '--i': i, '--n': sicht.imSpiel.length * 2 } as React.CSSProperties}>
+                <Kartenruecken />
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Ghost Hold'em: der Geist sitzt mit am Tisch — zwei Rückseiten, beim Duell dreht er sie um. */}
         {ghost && (sicht.geistVerdeckt > 0 || geistDuell) && (
           <div className="poker-geist" data-ausgang={geistDuell?.ausgang}>
@@ -1391,7 +1412,9 @@ export function EasyPoker({
               </b>
             )}
             <span>
-              {ichUeberkauft
+              {imMischen
+                ? weiterZug ? t('poker.shuffle.hinweis') : t('poker.shuffle.wartet')
+                : ichUeberkauft
                 ? t('poker.bj.ueberkauft')
                 : imZiehen
                   ? t('poker.bj.hinweis')
@@ -1450,7 +1473,13 @@ export function EasyPoker({
       </div>
 
       {/* --- Aktionen ------------------------------------------------------ */}
-      {imZiehen ? (
+      {imMischen && weiterZug ? (
+        <footer className="poker-aktionen poker-tauschleiste" data-an={!wartet ? 'true' : undefined}>
+          <button type="button" className="poker-tauschknopf" disabled={wartet} onClick={() => antworte(weiterZug)}>
+            {t('poker.shuffle.weiter')}
+          </button>
+        </footer>
+      ) : imZiehen ? (
         <footer className="poker-aktionen poker-ziehleiste" data-an={!wartet ? 'true' : undefined}>
           <button type="button" className="poker-tauschknopf" disabled={wartet || !ziehZug} onClick={() => schickeImZiehen(ziehZug)}>
             {t('poker.bj.ziehen')}
