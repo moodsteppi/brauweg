@@ -1,43 +1,26 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { AnprobeFigur, PinguinKopf } from './AnprobeFigur';
+import { AnprobeFigur } from './AnprobeFigur';
 
 /*
- * Sets (Robin, 05.12.2026): Die Anprobe ist immer der gemalte Grundpinguin,
- * die Teile liegen als ganze Ebenen darüber — je Platz eine, Hut zuoberst.
- * Beim Verbeugen steht der Kopf woanders, dort liegt keine Ebene.
+ * Anprobe (Robin, 29.11.2026): Hut und Brille liegen im Stand auf der Figur,
+ * bei einem Emote nicht — dort bewegt sich der Kopf, die Ebene stünde daneben.
  */
 
 afterEach(cleanup);
 
-/** Die Hintergrundbilder eines Elements, oberstes zuerst. */
-function bilder(element: Element | null): string[] {
-  const wert = (element as HTMLElement | null)?.style.backgroundImage ?? '';
-  return [...wert.matchAll(/url\("?([^")]+)"?\)/g)].map((t) => t[1]!);
-}
-
-it('legt die Teile über den Grundpinguin, Hut zuoberst', () => {
-  const { container } = render(<AnprobeFigur hoehe="100px" teile={['oberteil-robin-pullunder', 'hut-tom-fliegerhaube', 'hals-mia-schal']} />);
-  const urls = bilder(container.querySelector('[style*="background-image"]'));
-  expect(urls.slice(0, 3)).toEqual([
-    '/start/gruppe/2d/teile/hut-tom-fliegerhaube.webp',
-    '/start/gruppe/2d/teile/hals-mia-schal.webp',
-    '/start/gruppe/2d/teile/oberteil-robin-pullunder.webp',
-  ]);
-  expect(urls[3]).toContain('/start/gruppe/2d/basis/');
+it('legt im Stand Hut und Brille über die Figur', () => {
+  const { container } = render(<AnprobeFigur figur="lea" hoehe="100px" hut="hut-strohhut" brille="brille-sonnenbrille" />);
+  const ebenen = container.querySelector('.sp-anprobe-ebenen');
+  expect(ebenen).toBeTruthy();
+  expect(ebenen!.querySelectorAll(':scope > g')).toHaveLength(2);
 });
 
-it('zeigt beim Verbeugen und ohne Teile keine Ebene', () => {
-  const verbeugt = render(<AnprobeFigur emote="verbeugen" hoehe="100px" teile={['hut-mia-bluete']} />);
-  expect(bilder(verbeugt.container.querySelector('[style*="background-image"]')).some((u) => u.includes('/teile/'))).toBe(false);
+it('zeigt bei einem Emote und ohne Stücke keine Ebene', () => {
+  const tanzt = render(<AnprobeFigur figur="basis" emote="tanzen" hoehe="100px" hut="hut-strohhut" />);
+  expect(tanzt.container.querySelector('.sp-anprobe-ebenen')).toBeNull();
   cleanup();
-  const ohne = render(<AnprobeFigur hoehe="100px" teile={[]} />);
-  expect(bilder(ohne.container.querySelector('[style*="background-image"]')).some((u) => u.includes('/teile/'))).toBe(false);
-});
-
-it('der Kopf zeigt dieselben Ebenen wie die Figur', () => {
-  const { container } = render(<PinguinKopf teile={['hut-bg-kappe', 'brille-bg-rund']} />);
-  const urls = bilder(container.firstElementChild);
-  expect(urls).toEqual(['/start/gruppe/2d/teile/kappe.webp', '/start/gruppe/2d/teile/brille.webp', '/start/gruppe/2d/basis/stand.webp']);
+  const ohne = render(<AnprobeFigur figur="basis" hoehe="100px" />);
+  expect(ohne.container.querySelector('.sp-anprobe-ebenen')).toBeNull();
 });

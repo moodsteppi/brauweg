@@ -8,8 +8,8 @@ import { tf, tn } from '../i18n/einsetzen';
 /** Bis 9.999 ausgeschrieben (wie im Entwurf), darüber kurz („12K“). */
 const kopfZahl = (n: number): string => (n < 10000 ? zahl(n) : kompakteZahl(n));
 import { Pinguin } from '../pinguin';
-import { PinguinKopf } from '../spind/AnprobeFigur';
-import { eigeneTeile } from '../spind/sets';
+import { eigeneFigur } from '../spind/skin';
+import { portraitVon } from '../startseite/lobby';
 import { startseiteNeu } from '../startseite/schalter';
 import { imUmfang } from '../umfang';
 import { spiele } from '../klang';
@@ -94,8 +94,7 @@ export function NeuerRahmen<T extends Reiter>({
           {neuerKopf ? (
             // Neue Startseite: nur der Kopf des eigenen 3D-Pinguins wie im Profil (Robin, 29.11.2026) —
             // der ganze Pinguin steht ja schon groß auf der Bühne, das alte Profilbild passt nicht mehr dazu.
-            // Seit den Sets (05.12.2026) der Grundpinguin mit dem, was er trägt.
-            <PinguinKopf className="hb-ava" teile={eigeneTeile(me)} />
+            <img className="hb-ava" src={portraitVon(eigeneFigur(me))} alt="" draggable={false} />
           ) : me.avatarUrl ? (
             <img className="hb-ava" src={serverAdresse(me.avatarUrl)} alt="" draggable={false} />
           ) : (

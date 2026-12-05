@@ -4,8 +4,10 @@ import type { Me } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
 import { t, zahl } from '../i18n';
 import { LobbyFigur } from '../startseite/LobbyFigur';
-import { AnprobeFigur, PinguinKopf } from './AnprobeFigur';
-import { eigeneTeile, kachelVonTeil, platzVon } from './sets';
+import { AnprobeFigur } from './AnprobeFigur';
+import { StueckBild } from './StueckBild';
+import { portraitVon } from '../startseite/lobby';
+import { eigeneFigur } from './skin';
 import { spindGesehen, type Reiter } from './spind-merker';
 
 import './spind.css';
@@ -16,8 +18,7 @@ import './spind.css';
  * alte `ProfilTab` zum Vergleich.
  *
  * Oben Name, Stufe und XP-Balken, darunter links der eigene 3D-Pinguin auf
- * dem Podest und rechts die vier Plätze Sets, Kopf, Brille, Emote (seit den
- * Sets am 05.12.2026 der Grundpinguin mit seinen Teilen). Ein Tipp
+ * dem Podest und rechts die vier Plätze Skin, Hut, Brille, Emote. Ein Tipp
  * auf den Pinguin oder einen Platz öffnet den Spind beim passenden Reiter.
  * Darunter das Pokalregal: je Spiel die Trophäen aus `me.stats`.
  *
@@ -45,8 +46,7 @@ export function ProfilNeu({
   /** Der Konto-Bereich des Hubs (`KontoBereich` in GameSelect). */
   konto: React.ReactNode;
 }): React.JSX.Element {
-  // Seit den Sets (05.12.2026) ist jeder der Grundpinguin; was ihn ausmacht, sind seine Teile.
-  const teile = eigeneTeile(me);
+  const figur = eigeneFigur(me);
   // Das Fähnchen verschwindet, sobald der Spind einmal offen war; der Merker
   // steht im Browser, nicht am Server — er ist ein Hinweis, kein Zustand.
   const [neu, setNeu] = useState(() => !spindGesehen());
@@ -61,8 +61,8 @@ export function ProfilNeu({
     .filter((zeile) => inAppSichtbar(zeile.gameId) && (zeile.trophies > 0 || zeile.parties > 0))
     .sort((a, b) => b.trophies - a.trophies || b.parties - a.parties);
 
-  const hut = teile.find((id) => platzVon(id) === 'hut');
-  const brille = teile.find((id) => platzVon(id) === 'brille');
+  const hut = me.avatar.hut;
+  const brille = me.avatar.brille && me.avatar.brille !== 'brille-keine' ? me.avatar.brille : undefined;
 
   return (
     <div className="sp sp-profil">
@@ -74,7 +74,7 @@ export function ProfilNeu({
       </header>
 
       <button type="button" className="sp-namensleiste" onClick={onStufen} aria-label={`${me.displayName}, Stufe ${me.level.stufe}`}>
-        <PinguinKopf className="sp-namensleiste-bild" teile={teile} />
+        <img className="sp-namensleiste-bild" src={portraitVon(figur)} alt="" />
         <strong className="sp-name">{me.displayName}</strong>
         <span className="sp-stufe">{me.level.stufe}</span>
         <span className="sp-xp">
@@ -89,25 +89,25 @@ export function ProfilNeu({
 
       <section className="sp-garderobe">
         <button type="button" className="sp-figurplatz" onClick={() => onSpind('skins')} aria-label="Spind öffnen">
-          <AnprobeFigur hoehe="80cqh" teile={teile} />
+          <AnprobeFigur figur={figur} hoehe="80cqh" hut={me.avatar.hut} brille={me.avatar.brille} oberteil={me.avatar.oberteil} />
         </button>
         <div className="sp-plaetze">
           <button type="button" className="sp-platz" onClick={() => onSpind('skins')}>
             <span className="sp-platz-bild">
-              <PinguinKopf className="sp-platz-kopf" teile={teile} />
+              <img src={portraitVon(figur)} alt="" />
             </span>
-            <span className="sp-platz-name">Sets</span>
+            <span className="sp-platz-name">Skin</span>
             {neu && <em className="sp-faehnchen">Neu</em>}
           </button>
           <button type="button" className="sp-platz" onClick={() => onSpind('huete')}>
             <span className="sp-platz-bild">
-              {hut ? <img src={kachelVonTeil(hut) ?? ''} alt="" /> : <HutZeichen />}
+              {hut ? <StueckBild itemId={hut} slot="hut" groesse={3.2} /> : <HutZeichen />}
             </span>
-            <span className="sp-platz-name">Kopf</span>
+            <span className="sp-platz-name">Hut</span>
           </button>
           <button type="button" className="sp-platz" onClick={() => onSpind('brillen')}>
             <span className="sp-platz-bild">
-              {brille ? <img src={kachelVonTeil(brille) ?? ''} alt="" /> : <BrillenZeichen />}
+              {brille ? <StueckBild itemId={brille} slot="brille" groesse={3.2} /> : <BrillenZeichen />}
             </span>
             <span className="sp-platz-name">Brille</span>
           </button>
@@ -115,7 +115,7 @@ export function ProfilNeu({
             <span className="sp-platz-bild sp-platz-emote">
               {/* Winken ist eine Zelle breit und bleibt am Boden — Tanzen war 1,2 breit
                   und hing unter die Planke (Robin: „nach unten und nach rechts verzogen“). */}
-              <LobbyFigur figur="basis" teile={teile} emote="winken" hoehe="52px" standbild={0.5} />
+              <LobbyFigur figur={figur} emote="winken" hoehe="52px" standbild={0.5} />
             </span>
             <span className="sp-platz-name">Emote</span>
           </button>

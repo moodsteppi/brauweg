@@ -219,13 +219,13 @@ export const KATALOG: readonly Stueck[] = [
   // Gratis, weil sie zur Grundausstattung gehören. Gezeichnet werden sie nur
   // auf dem Grundpinguin (Client: TEIL_STUECK in startseite/lobby.ts).
   //
-  // Seit dem 05.12.2026 das Set „Bro“. Die Muenze bleibt im Platz `oberteil`
-  // (die Kennung traegt ihren Platz im Namen, und sie steht schon in Besitz-
-  // und Avatarzeilen) — sie laesst sich also mit jedem Schal kombinieren,
-  // nicht aber mit dem Pullunder.
+  // Seit dem 05.12.2026 das Set „Bro“. Die Muenze haengt am Hals und liegt
+  // deshalb im Platz `hals`; die Kennung bleibt, weil sie in Besitz- und
+  // Avatarzeilen steht (eine alte Zeile im Platz `oberteil` zeigt der Client
+  // weiter an).
   frei('hut-bg-kappe', 'hut'),
   frei('brille-bg-rund', 'brille'),
-  frei('oberteil-bg-muenze', 'oberteil'),
+  frei('oberteil-bg-muenze', 'hals'),
 
   // --- Set-Teile ------------------------------------------------------------
   // Robin (05.12.2026): Die Skins werden Sets. Jedes Teil gehoert dem, der das

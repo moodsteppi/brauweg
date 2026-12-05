@@ -3,7 +3,7 @@
  * teilen, ohne sich gegenseitig zu importieren.
  */
 
-export type Reiter = 'skins' | 'huete' | 'hals' | 'brillen' | 'oberteile' | 'emotes';
+export type Reiter = 'skins' | 'huete' | 'brillen' | 'oberteile' | 'emotes';
 
 const GESEHEN = 'brauweg.spind.gesehen';
 

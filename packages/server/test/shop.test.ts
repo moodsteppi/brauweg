@@ -62,9 +62,6 @@ async function konto(): Promise<{ ctx: TestContext; accountId: string }> {
 
 test('Jeder Platz hat mindestens ein freies Stueck', () => {
   for (const slot of SLOTS) {
-    // Der Hals (Sets, 05.12.2026) steht nicht im Kleiderschrank, nur im Spind,
-    // und dort gibt es „Nichts“ als Kachel — ein leerer Platz ist dort normal.
-    if (slot === 'hals') continue;
     const frei = KATALOG.filter(
       (stueck) =>
         stueck.slot === slot &&
