@@ -11,7 +11,7 @@
  *   POST /api/gruppe/bereit               { bereit }
  *   POST /api/gruppe/emote                { emote }
  *   PUT  /api/gruppe/modus                { spiel, art?, config? } — wer führt
- *   POST /api/gruppe/start                { spiel?, art?, config?, auffuellen? } — wer führt: ein Tisch für alle
+ *   POST /api/gruppe/start                { spiel?, art?, config?, auffuellen? (bots | online | keine) } — wer führt: ein Tisch für alle
  *   POST /api/gruppe/suche/abbrechen      wer führt: gemeinsame Mitspielersuche abbrechen
  *
  * Alle Wege hängen am Umfang `startseite-gruppe` (FUNKTION_ZU_ROUTE in
@@ -62,10 +62,10 @@ const modusSchema = z.object({
   spiel: z.enum(registry.all().map((meta) => meta.id) as [GameId, ...GameId[]]),
   art: z.string().max(40).nullable().optional(),
   config: z.unknown().optional(),
-  auffuellen: z.enum(['bots', 'online']).optional(),
+  auffuellen: z.enum(['bots', 'online', 'keine']).optional(),
 });
 /** Start: Modus wie oben, dazu, wer die freien Plätze füllt. */
-const startSchema = modusSchema.partial({ spiel: true }).extend({ countdown: z.boolean().optional(), auffuellen: z.enum(['bots', 'online']).optional() });
+const startSchema = modusSchema.partial({ spiel: true }).extend({ countdown: z.boolean().optional(), auffuellen: z.enum(['bots', 'online', 'keine']).optional() });
 
 export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): GruppenDienst {
   const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung, arenaReservieren: deps.arenaReservieren });

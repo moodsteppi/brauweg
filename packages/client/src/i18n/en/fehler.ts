@@ -191,6 +191,7 @@ export default {
   // Parties on the new start page (gruppe/dienst.ts, since #460).
   'error.einladungWeg': 'This invite is no longer valid.',
   'error.gruppeVoll': 'The party is already full.',
+  'error.gruppePasstNicht': 'This game has no table for exactly your party size. Pick bots or online.',
   'error.gruppeZuGross': 'The party is too big for this game.',
   'error.keinFreund': 'You can only invite friends and members of your clan.',
   'error.keineGruppe': "You're not in a party right now.",

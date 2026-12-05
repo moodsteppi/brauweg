@@ -160,6 +160,26 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
   assert.deepEqual(spaeter.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
 });
 
+test('Nur wir: Poker zu zweit ohne Bots, genau zwei Plätze; passt die Größe nicht, kein stiller Bot', async (t) => {
+  // Tom, 05.12.2026: „Bei Poker muss auch möglich sein nur mit Freunden zu spielen,
+  // auch mit 2-6 Freunden ohne Bots". Mit `bots` bekäme die Gruppe vier Plätze (suchSitze).
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+
+  // Skat gibt es nur zu dritt: zu zweit „nur wir“ wird abgelehnt statt mit einem Bot aufgefüllt.
+  const skat = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', art: null, auffuellen: 'keine' });
+  assert.equal(skat.statusCode, 400, skat.body);
+  assert.match(skat.body, /gruppePasstNicht/);
+
+  const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'easypoker', art: 'fuenf-locker', auffuellen: 'keine' });
+  assert.equal(start.statusCode, 200, start.body);
+  const { table, seats } = await tableWithSeats(a.ctx.db, (start.json() as GruppenSicht).tisch!.id);
+  assert.equal(table.seats, 2);
+  assert.deepEqual(seats.map((x) => x.accountId).sort(), [a.anna.id, a.bert.id].sort(), 'kein Bot am Tisch');
+});
+
 test('Tafelrunde allein mit Bots: vier Plätze wie die Suche, nicht ein einziger Gegner', async (t) => {
   // Robin, 04.12.2026: „Spiel ich gegen nur einen?" — der Bot-Start nahm den
   // kleinsten Tisch (zwei), die Suche dagegen `suchSitze` (vier).

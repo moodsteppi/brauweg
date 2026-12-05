@@ -219,6 +219,7 @@ export default {
   // Gruppen der neuen Startseite (gruppe/dienst.ts, seit #460).
   'error.einladungWeg': 'Diese Einladung gilt nicht mehr.',
   'error.gruppeVoll': 'Die Gruppe ist schon voll.',
+  'error.gruppePasstNicht': 'Dieses Spiel gibt es nicht mit genau so vielen Spielern wie euch. Wähle Bots oder Online.',
   'error.gruppeZuGross': 'Für dieses Spiel ist die Gruppe zu groß.',
   'error.keinFreund': 'Einladen kannst du nur Freunde und Leute aus deinem Clan.',
   'error.keineGruppe': 'Du bist gerade in keiner Gruppe.',
