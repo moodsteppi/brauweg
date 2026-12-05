@@ -154,7 +154,16 @@ if (typeof document !== 'undefined') {
  * mit Bruchteilen. Ohne die Nachsicht lüde jeder Abgleich denselben Stand
  * einmal hin und her.
  */
-export async function abgleichen(ablage?: Ablage | null): Promise<boolean> {
+let laufend: Promise<boolean> | null = null;
+
+export function abgleichen(ablage?: Ablage | null): Promise<boolean> {
+  // Ein Abgleich zur Zeit: Das Menü öffnet sich in der Entwicklung doppelt (StrictMode), und zwei
+  // Läufe nebeneinander lüden jeden Platz zweimal hoch.
+  if (!laufend) laufend = gleicheAb(ablage).finally(() => (laufend = null));
+  return laufend;
+}
+
+async function gleicheAb(ablage?: Ablage | null): Promise<boolean> {
   if (!kannPacken()) return false;
   let fern: Awaited<ReturnType<Leitung['plaetze']>>['plaetze'];
   try {
