@@ -28,7 +28,7 @@ import { TAFEL_UEBUNGS_REGELN, tafelrunde } from '@brauweg/game-tafelrunde';
 import type { Db } from '../db/types.js';
 import { notFound } from '../errors.js';
 import { type LernSpiel, istLernSpiel, lektionAbschliessen, lektionDes, lernpfadVon } from '../lernpfad.js';
-import { zaehle } from '../statistik.js';
+import { zaehleFuer } from '../statistik.js';
 import { createTable } from '../tables/service.js';
 
 type Grenze = { max: number; timeWindow: string };
@@ -86,7 +86,7 @@ export function lernpfadRouten(app: FastifyInstance, deps: LernpfadRoutenDeps): 
     const { id } = kennung.parse(request.params);
     const spieltag = await lektionAbschliessen(deps.db, accountId, id, new Date(), spiel);
     // Ohne die Lektion: Welche es war, ist eine Frage fuer Stufe 1 (statistik.ts).
-    zaehle('lektion_fertig');
+    zaehleFuer(accountId, 'lektion_fertig');
     return { ...spieltag, pfad: await lernpfadVon(deps.db, accountId, new Date(), spiel) };
   };
 

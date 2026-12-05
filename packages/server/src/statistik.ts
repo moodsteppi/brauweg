@@ -32,6 +32,7 @@ import { MINISPIELE, type MinispielId } from '@brauweg/game-partykiste';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
+import { istTeam, nurTeam, ohneTeam } from './teamkonten.js';
 import { heute } from './truhen.js';
 
 /** Das feste Verzeichnis. Eine neue Metrik ist eine Zeile hier, keine Migration. */
@@ -72,6 +73,16 @@ export const METRIKEN = [
   'aktionscode_eingeloest',
   /** Flying Bro: ein gemeldeter Versuch, `ergebnis` = geschafft | verloren — ohne Level, ohne Punkte. */
   'flyingbro_versuch',
+  /**
+   * Der Client ist gestartet (05.12.2026, http/statistik-routen.ts), `modus` =
+   * web | ios | android. Der einzige Zaehler, den der Client selbst ausloest —
+   * ohne Kennung, wie der Besuch bei `herkunft_zaehler`. Neuladen zaehlt neu.
+   */
+  'besuch',
+  /** Ein Spiel wurde im Hub geoeffnet, `spiel` aus dem festen Verzeichnis (statistik-routen.ts). Auch rein lokale. */
+  'spiel_geoeffnet',
+  /** Ein Kalendertuerchen ging auf diesem Geraet zum ersten Mal auf, `ergebnis` = Tag 1–24. */
+  'kalender_tuer',
 ] as const;
 export type Metrik = (typeof METRIKEN)[number];
 
@@ -116,8 +127,15 @@ export type Wortausgang = 'begonnen' | 'geloest' | 'verloren';
  * Zeichenketten aus einem Regelsatz laufen durch `regelAbweichungen`, die
  * Freitext und Kennungslisten aussiebt.
  */
+/**
+ * Eine Spielkennung aus dem Hub, gegen das feste Verzeichnis geprueft
+ * (http/statistik-routen.ts, `spielKennung`). Nur dort entsteht der Typ —
+ * so landet in `spiel` weiter nichts, was nicht im Code steht.
+ */
+export type SpielImHub = string & { readonly __imVerzeichnis: true };
+
 export interface Dimensionen {
-  readonly spiel?: GameId | MinispielId | 'browort' | 'clanwort';
+  readonly spiel?: GameId | MinispielId | 'browort' | 'clanwort' | SpielImHub;
   readonly modus?: Tischart | Kontoart | string;
   readonly ergebnis?: Ausgang | Wortausgang | BotLevel | 'an' | 'aus' | string;
 }
@@ -181,6 +199,34 @@ export function zaehle(metrik: Metrik, dim: Dimensionen = {}, n = 1, jetzt = new
     // eslint-disable-next-line no-console
     console.error(`Statistik (${metrik}):`, err);
   }
+}
+
+/**
+ * Wie `zaehle`, aber nur, wenn das Konto nicht zum Team gehoert
+ * (src/teamkonten.ts). Fuer alles, was genau einer Person geschieht.
+ */
+export function zaehleFuer(
+  accountId: string | null | undefined,
+  metrik: Metrik,
+  dim: Dimensionen = {},
+  n = 1,
+  jetzt = new Date(),
+): void {
+  if (istTeam(accountId)) return;
+  zaehle(metrik, dim, n, jetzt);
+}
+
+/**
+ * Am Tisch: nur zaehlen, wenn dort nicht ausschliesslich Team sitzt.
+ * `konten` sind die Menschen (ohne Bots und Hausspieler).
+ */
+export function zaehleAmTisch(
+  konten: readonly (string | null | undefined)[],
+  metrik: Metrik,
+  dim: Dimensionen = {},
+): void {
+  if (nurTeam(konten)) return;
+  zaehle(metrik, dim);
 }
 
 /**
@@ -261,7 +307,8 @@ export async function aktivVermerken(db: Db, accountId: string, jetzt = new Date
         ),
       )
       .returning({ id: s.account.id });
-    if (neu.length > 0) zaehle('aktive_konten', {}, 1, jetzt);
+    // `zuletzt_aktiv` ruecken auch Team-Konten nach — nur gezaehlt werden sie nicht.
+    if (neu.length > 0) zaehleFuer(accountId, 'aktive_konten', {}, 1, jetzt);
   } catch (err) {
     // Beim naechsten Mal noch einmal versuchen, statt den Tag zu verlieren.
     vermerkt.delete(accountId);
@@ -351,7 +398,8 @@ function istObjekt(wert: unknown): wert is Record<string, unknown> {
 export function partieBeginnZaehlen(start: {
   readonly spiel: GameId;
   readonly tischart: Tischart;
-  readonly menschen: number;
+  /** Konten der Menschen am Tisch (ohne Bots und Hausspieler) — nur fuer den Team-Abzug, nie gespeichert. */
+  readonly konten: readonly (string | null)[];
   /** Bot-Stufe, wenn mindestens ein Sitz von Anfang an ein Bot ist. */
   readonly botStufe: BotLevel | null;
   readonly config: unknown;
@@ -359,9 +407,11 @@ export function partieBeginnZaehlen(start: {
 }): void {
   try {
     const { spiel } = start;
+    // Ein Tisch nur mit Team ist kein Spielbetrieb (src/teamkonten.ts).
+    if (nurTeam(start.konten)) return;
     const dim = { spiel, modus: start.tischart };
     zaehle('online_runde_gestartet', dim);
-    zaehle('online_spieler', dim, start.menschen);
+    zaehle('online_spieler', dim, ohneTeam(start.konten));
     if (start.botStufe) zaehle('bot_stufe', { spiel, ergebnis: start.botStufe });
 
     for (const { schluessel, wert } of regelAbweichungen(start.config, start.vorgabe)) {
