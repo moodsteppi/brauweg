@@ -25,6 +25,7 @@
 
 import { GEBAEUDE, SCHIFFE, type Kartenstand, type Klima, type Sicht } from './kern';
 import { BAUM, BODEN, STRASSE, eckhoehenAusFeldern, type BuehnenGebaeude, type BuehnenSchiff, type WeltDaten } from './buehne/welt';
+import { BELAG, HAUS_STUFE, stadtplan, type Stadtplan } from './stadtbild';
 
 /** Höhe der flachen Wiese — dieselbe wie in der Testwelt der Bühne, damit Gebäude dort wie dort stehen. */
 export const EBENE = Math.fround(0.42);
@@ -162,6 +163,8 @@ export class Weltadapter {
   private erstGesehen = new Map<number, number>();
   private ersteAktualisierung = true;
   private gebaeudeNachId = new Map<number, BuehnenGebaeude>();
+  /** Drehung laut Kern je Gebäude; `drehung` in der Welt kann das Stadtbild zur Straße hin ändern. */
+  private kernDrehung = new Map<number, number>();
   private schiffeNachId = new Map<number, BuehnenSchiff>();
   /** Lage der Schiffe beim vorigen und beim jetzigen Takt. */
   private vorher = new Map<number, { x: number; y: number; kurs: number }>();
@@ -169,6 +172,12 @@ export class Weltadapter {
   private takt = 0;
   /** Je eigener Werkstatt der Takt, seit dem sie nicht arbeitet (für das rote Schild). */
   private ruhtSeit = new Map<number, number>();
+  /**
+   * Das Stadtbild (Plätze, Höfe, Mauer …), neu gerechnet, sobald sich Gebäude oder Straßen ändern.
+   * Bäume ändern es nicht: Ein Holzfäller fällt alle paar Sekunden einen, und der Plan kostet
+   * auf dem Beispielstand rund 9 ms.
+   */
+  private plan: Stadtplan | null = null;
 
   constructor(breite: number, hoehe: number) {
     this.welt = {
@@ -209,19 +218,29 @@ export class Weltadapter {
     const erste = this.ersteAktualisierung || fremderStand;
     // `null` = alles neu; sonst die Felder, die sich geändert haben können.
     let felder: Set<number> | null = erste ? null : new Set<number>();
+    let planNeu = erste || !this.plan;
     if (s.gebaeudeVersion !== this.gebaeudeVersion || erste) {
       const alt = this.gruende;
       this.uebernimmGebaeude(s);
       this.baueBelegung(s);
       if (felder) this.markiereGebaeude(alt, this.gruende, felder);
+      planNeu = true;
     }
     this.aktivUebernehmen(s);
     if (s.kartenVersion !== this.kartenVersion && felder) {
       // Ohne Liste (Log reicht nicht so weit, oder eine Probe ohne `seit`) wird alles verglichen.
       const liste = s.kartenAenderungen;
       if (!liste) felder = null;
-      else for (const f of liste) felder.add(f);
+      else {
+        for (const f of liste) {
+          felder.add(f);
+          // Eine neue oder abgerissene Straße verschiebt Höfe, Tore und Hausfronten.
+          if (!planNeu && !k.strasse[f] !== !this.welt.strasse[f]) planNeu = true;
+        }
+      }
     }
+    if (felder === null) planNeu = true;
+    if (planNeu) this.planeStadt(s, felder);
     if (felder === null) this.baueAlles(s);
     else if (felder.size) this.baueTeile(s, felder);
     this.kartenVersion = s.kartenVersion;
@@ -260,6 +279,7 @@ export class Weltadapter {
   private uebernimmGebaeude(s: AdapterSicht): void {
     const liste: BuehnenGebaeude[] = [];
     const neu = new Map<number, BuehnenGebaeude>();
+    const kern = new Map<number, number>();
     for (const g of s.gebaeude) {
       let b = this.gebaeudeNachId.get(g.id);
       if (!b) {
@@ -268,17 +288,24 @@ export class Weltadapter {
         if (!this.ersteAktualisierung) this.erstGesehen.set(g.id, s.takt);
       }
       // Aufstieg (Hütte → Fachwerkhaus) und Eroberung ändern Art und Besitzer am selben Eintrag.
+      // Beim Aufstieg steht das Haus kurz wieder im Gerüst: Die Stadt wächst sichtbar, statt dass
+      // ein Haus von einem Bild aufs nächste ein anderes ist.
+      if (b.art !== g.art && HAUS_STUFE[b.art] !== undefined && HAUS_STUFE[g.art] !== undefined && !this.ersteAktualisierung) {
+        this.erstGesehen.set(g.id, s.takt);
+      }
       b.art = g.art;
       b.x = g.x;
       b.y = g.y;
       b.groesse = g.groesse;
-      b.drehung = g.drehung;
+      b.drehung = this.plan?.drehung.get(g.id) ?? g.drehung;
       b.besitzer = g.besitzer;
+      kern.set(g.id, g.drehung);
       neu.set(g.id, b);
       liste.push(b);
     }
     for (const id of this.erstGesehen.keys()) if (!neu.has(id)) this.erstGesehen.delete(id);
     this.gebaeudeNachId = neu;
+    this.kernDrehung = kern;
     this.welt.gebaeude = liste;
   }
 
@@ -305,6 +332,30 @@ export class Weltadapter {
       b.still = g.stillgelegt || !g.angeschlossen || s.takt - seit >= STILL_NACH;
     }
     if (this.ruhtSeit.size > s.gebaeude.length) for (const id of this.ruhtSeit.keys()) if (!this.gebaeudeNachId.has(id)) this.ruhtSeit.delete(id);
+  }
+
+  /**
+   * Rechnet das Stadtbild neu: Belag je Feld (geänderte Felder kommen in `felder`), Höhe und
+   * Hausfront je Gebäude, die Dinge für die Bühne. Ein Aufstieg zeigt dabei wieder das Gerüst
+   * (siehe `uebernimmGebaeude`), so wächst die Stadt sichtbar.
+   */
+  private planeStadt(s: AdapterSicht, felder: Set<number> | null): void {
+    const k = s.karte;
+    const neu = stadtplan({ breite: k.breite, hoehe: k.hoehe, boden: k.boden, strasse: k.strasse, baum: k.baum, insel: k.insel }, s.gebaeude);
+    const alt = this.plan;
+    if (felder && alt) {
+      for (let i = 0; i < neu.belag.length; i++) if (neu.belag[i] !== alt.belag[i]) felder.add(i);
+    }
+    this.plan = neu;
+    for (const b of this.welt.gebaeude) {
+      const g = this.kernDrehung.get(b.id) ?? b.drehung;
+      b.drehung = neu.drehung.get(b.id) ?? g;
+      const h = neu.hoehe.get(b.id);
+      if (h === undefined) delete b.hoeheFaktor;
+      else b.hoeheFaktor = h;
+    }
+    this.welt.stadtbild = neu.deko;
+    this.welt.stadtbildVersion = (this.welt.stadtbildVersion ?? 0) + 1;
   }
 
   private uebernimmSchiffe(s: AdapterSicht): void {
@@ -441,6 +492,14 @@ export class Weltadapter {
     }
     const j = this.belegung[i];
     if (j >= 0 && this.gruende[j].boden >= 0) boden = this.gruende[j].boden;
+    else if (j < 0 && !k.strasse[i] && this.plan) {
+      const belag = this.plan.belag[i];
+      if (belag === BELAG.platz) boden = BODEN.platz;
+      else if (belag === BELAG.hof) boden = BODEN.hof;
+      else if (belag === BELAG.garten) boden = BODEN.garten;
+      // Unter einem Baum bleibt Waldboden: Ein Acker mit Baum darauf sähe nach Fehler aus.
+      else if (belag === BELAG.acker && !baum) boden = BODEN.feld;
+    }
     let strasse = 0;
     if (k.strasse[i]) {
       strasse = STRASSE.feldweg;

@@ -326,6 +326,8 @@ export class Gebaeude implements Teil {
   private laternen: Instanzen;
   private laternenOrte: THREE.Vector3[] = [];
   private laternenNeu = true;
+  /** Stand des Stadtbilds, aus dem die Laternen an Platz, Steg und Tor stammen. */
+  private laternenStadt = -1;
   private rauchLicht = new THREE.Color(0.86, 0.86, 0.84);
   private m = new Float32Array(16);
   private holzStoff: THREE.MeshStandardMaterial;
@@ -681,6 +683,22 @@ export class Gebaeude implements Teil {
         if (frei) this.laternenOrte.push(new THREE.Vector3(px, hoeheAn(w, px, pz), pz));
       }
     }
+    // Stadtbild: Laternen an den Ecken des Marktplatzes und am Ende der Stege, Fackeln an den Toren.
+    this.laternenStadt = w.stadtbildVersion ?? -1;
+    const sb = w.stadtbild;
+    if (!sb) return;
+    for (const d of sb.dinge) {
+      if (d.art !== 'laterne') continue;
+      // Am Steg steht sie auf den Planken (über dem Wasser), sonst auf dem Boden.
+      this.laternenOrte.push(new THREE.Vector3(d.x, Math.max(0.3, hoeheAn(w, d.x, d.z)), d.z));
+    }
+    for (const t of sb.tore) {
+      for (const seite of [-1, 1]) {
+        const px = t.x + (t.dreh === 0 ? seite * 0.62 : 0.3);
+        const pz = t.z + (t.dreh === 0 ? 0.3 : seite * 0.62);
+        this.laternenOrte.push(new THREE.Vector3(px, hoeheAn(w, px, pz), pz));
+      }
+    }
   }
 
   aktualisiere(b: Bild): void {
@@ -688,7 +706,7 @@ export class Gebaeude implements Teil {
     this.bildNr++;
     // Abgerissene Gebäude nicht ewig mitschleppen.
     if (this.huellen.size > w.gebaeude.length * 2 + 64) this.huellen.clear();
-    if (this.laternenNeu) this.baueLaternen(w);
+    if (this.laternenNeu || (w.stadtbildVersion ?? -1) !== this.laternenStadt) this.baueLaternen(w);
     for (const d of this.arten.values()) {
       d.zahlFertig = 0;
       d.zahlBau = 0;
@@ -758,15 +776,17 @@ export class Gebaeude implements Teil {
       // Steht noch das Ersatzhaus, wird es auf die Höhe des echten Modells gestreckt
       // (halb, damit Fenster nicht verzerren) — so springt die Silhouette beim Wechsel weniger.
       const streckY = !st && modell ? Math.sqrt((modell.hoehe * (n / standardGroesse(geb.art))) / (d.ersatz.hoehe * skala)) : 1;
-      schreibeMatrix(this.m, 0, cx, cy, cz, dreh, skala, skala * streckY);
+      // Stadtbild: Häuser am Markt etwas höher, Hütten am Rand flacher (nur in der Höhe gestreckt).
+      const hf = geb.hoeheFaktor ?? 1;
+      schreibeMatrix(this.m, 0, cx, cy, cz, dreh, skala, skala * streckY * hf);
       const bau = Math.max(0, Math.min(1, geb.bau));
       const saat = hash01(geb.id, 17);
       const besitzer = geb.besitzer === 0 ? 0 : 1;
       const aktiv = geb.aktiv ? 1 : 0;
       const abst = m * Math.sqrt(n);
       const hoeheLokal = st ? st.hoehe : d.ersatz.hoehe;
-      const geruestHoehe = Math.max(0.25, Math.min(1, bau + 0.3)) * hoeheLokal * skala * 0.95;
-      this.merkeHuelle(geb, st ? st.kasten : d.ersatzKasten, cy, bau, bau * hoeheLokal * 1.03 * skala * streckY, geruestHoehe);
+      const geruestHoehe = Math.max(0.25, Math.min(1, bau + 0.3)) * hoeheLokal * skala * 0.95 * hf;
+      this.merkeHuelle(geb, st ? st.kasten : d.ersatzKasten, cy, bau, bau * hoeheLokal * 1.03 * skala * streckY * hf, geruestHoehe);
       if (bau < 1) {
         if (st) {
           if (st.zahlBau < st.toepfe[0].bau.kapazitaet) {
@@ -802,7 +822,7 @@ export class Gebaeude implements Teil {
       // Nicht jeder Ofen brennt: etwa jeder zweite Kamin raucht.
       if (geb.aktiv && abst < 140 && kamine.length && (saat < 0.55 || d.ersatz.groesse > 1)) {
         for (const p of kamine) {
-          v.set(cx + (p.x * c + p.z * s) * k, cy + p.y * k * (echt ? 1 : streckY), cz + (-p.x * s + p.z * c) * k);
+          v.set(cx + (p.x * c + p.z * s) * k, cy + p.y * k * (echt ? 1 : streckY) * hf, cz + (-p.x * s + p.z * c) * k);
           for (let j = 0; j < rauchDichte; j++) {
             schreibeMatrix(this.m, 0, v.x, v.y, v.z, 0, 1);
             if (this.rauch.setze(nR, this.m, 0, j / rauchDichte, saat, 0.8 + k * 0.2, 0)) nR++;
@@ -815,7 +835,7 @@ export class Gebaeude implements Teil {
         // fast doppelt so groß — sie verdeckten die Fassade, an der sie hingen).
         const hof = echt ? 0.13 * k + 0.06 : 0.18 * k + 0.08;
         for (const p of lichter) {
-          v.set(cx + (p.x * c + p.z * s) * k, cy + p.y * k * (echt ? 1 : streckY), cz + (-p.x * s + p.z * c) * k);
+          v.set(cx + (p.x * c + p.z * s) * k, cy + p.y * k * (echt ? 1 : streckY) * hf, cz + (-p.x * s + p.z * c) * k);
           schreibeMatrix(this.m, 0, v.x, v.y, v.z, 0, 1);
           if (this.glut.setze(nL, this.m, 0, hof, saat, 0.75, 0)) nL++;
         }

@@ -32,6 +32,8 @@ const UFERBAU: Readonly<Record<string, { laenge: number; boote: number }>> = {
   fischer: { laenge: 3, boote: 1 },
 };
 
+import { GEBAEUDE } from './kern';
+
 /** Bodenarten des Kerns (wie `BOEDEN`): 0 Wasser, 1 Strand, 2 Wiese, 3 Hügel, 4 Berg. */
 const WASSER = 0;
 const WIESE = 2;
@@ -51,6 +53,10 @@ export const MAUER_AB = 30;
 const MAUER_ABSTAND = 2;
 /** Zwei Gebäude mit höchstens so vielen freien Feldern dazwischen gehören zur selben Siedlung. */
 const LUECKE = 3;
+/** Was höchstens so weit von einem Haus steht (Chebyshev), gehört mit in die Stadt (Werkstätten, Lager …). */
+const STADT_REICHWEITE = 6;
+/** Halbe Lücke, die beim Schließen des Mauergebiets zuwächst (Felder). */
+const SCHLIESSEN = 3;
 
 export interface StadtGebaeude {
   id: number;
@@ -538,18 +544,50 @@ export function stadtplan(k: StadtKarte, geb: readonly StadtGebaeude[]): Stadtpl
     deko.tuerme.push({ x, z });
   };
   const innen = new Uint8Array(n);
+  // Städte für Mauer und Feldring: je Besitzer und Insel alle Häuser und Dienste, dazu alles, was
+  // nahe bei ihnen steht und kein Rohstoffbetrieb ist. Die Bots mischen Wohnblöcke und Werkstätten
+  // im selben Raster; eine Mauer nur um die Wohnviertel zog sich mitten durch die Stadt.
+  const staedte = new Map<string, { insel: number; besitzer: number; haeuser: number; kern: number[] }>();
   for (const s of alle) {
-    if (s.haeuser < FELDRING_AB || s.insel < 0) continue;
-    const quellen: number[] = [];
-    for (const j of s.glieder) {
+    if (s.insel < 0) continue;
+    const key = `${s.besitzer}|${s.insel}`;
+    const st = staedte.get(key) ?? { insel: s.insel, besitzer: s.besitzer, haeuser: 0, kern: [] };
+    st.haeuser += s.haeuser;
+    st.kern.push(...s.glieder);
+    staedte.set(key, st);
+  }
+  const kacheln = (liste: Iterable<number>): number[] => {
+    const out: number[] = [];
+    for (const j of liste) {
       const g = geb[j];
-      for (let y = g.y; y < g.y + g.groesse; y++) for (let x = g.x; x < g.x + g.groesse; x++) if (imFeld(x, y)) quellen.push(y * B + x);
+      for (let y = g.y; y < g.y + g.groesse; y++) for (let x = g.x; x < g.x + g.groesse; x++) if (imFeld(x, y)) out.push(y * B + x);
+    }
+    return out;
+  };
+  for (const s of [...staedte.values()].sort((a, b) => a.kern[0] - b.kern[0])) {
+    if (s.haeuser < FELDRING_AB) continue;
+    // Schrittweise wachsen: Was nahe an einem schon dazugehörigen Gebäude steht, gehört auch dazu.
+    // Ein Gewerbeviertel weiter weg von den Häusern blieb sonst draußen, und die Mauer lief
+    // zwischen Wohn- und Gewerbeblöcken mitten durch die Stadt (Beispielstand, 05.12.2026).
+    const glieder = new Set(s.kern);
+    for (let runde = 0; runde < 40; runde++) {
+      abstandVon(k, kacheln([...glieder].sort((a, b) => a - b)), s.insel, STADT_REICHWEITE, true, d, schlange, besucht);
+      let neu = 0;
+      for (const i of besucht) {
+        const j = belegt[i];
+        if (j < 0 || glieder.has(j) || geb[j].besitzer !== s.besitzer) continue;
+        if (GEBAEUDE[geb[j].art as keyof typeof GEBAEUDE]?.gruppe === 'rohstoff') continue;
+        glieder.add(j);
+        neu++;
+      }
+      zuruecksetzen();
+      if (!neu) break;
     }
     const mauer = s.haeuser >= MAUER_AB;
     // Der Feldring liegt außerhalb der Mauer (Chebyshev-Abstand, wie die Mauer selbst).
     const ringBreite = Math.min(5, 2 + Math.floor(s.haeuser / 20));
     const innenGrenze = MAUER_ABSTAND + 2;
-    abstandVon(k, quellen, s.insel, innenGrenze + ringBreite, true, d, schlange, besucht);
+    abstandVon(k, kacheln([...glieder].sort((a, b) => a - b)), s.insel, Math.max(innenGrenze + ringBreite, MAUER_ABSTAND + SCHLIESSEN), true, d, schlange, besucht);
 
     if (mauer) mauerUm();
 
@@ -588,9 +626,31 @@ export function stadtplan(k: StadtKarte, geb: readonly StadtGebaeude[]): Stadtpl
     let y0 = H;
     let x1 = -1;
     let y1 = -1;
+    // Schließen statt nur Weiten: erst um MAUER_ABSTAND + SCHLIESSEN weiten, dann um SCHLIESSEN
+    // schrumpfen. So läuft die Mauer weiter um die Stadt, aber Lücken bis zu doppelt SCHLIESSEN
+    // zwischen zwei Vierteln wachsen zu — vorher zog sich dort eine Mauer mitten durch die Stadt.
+    const weit = (i: number) => d[i] <= MAUER_ABSTAND + SCHLIESSEN;
     for (const i of besucht) {
-      if (d[i] > MAUER_ABSTAND) continue;
-      innen[i] = 1;
+      if (!weit(i)) continue;
+      const x = i % B;
+      const y = (i - x) / B;
+      let bleibt = true;
+      for (let dy = -SCHLIESSEN; dy <= SCHLIESSEN && bleibt; dy++) {
+        for (let dx = -SCHLIESSEN; dx <= SCHLIESSEN; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (!imFeld(xx, yy)) continue;
+          const j = yy * B + xx;
+          // Wasser und fremde Inseln zählen als innen: Sonst wiche die Mauer vor jeder Küste zurück.
+          if (k.boden[j] === WASSER || weit(j)) continue;
+          bleibt = false;
+          break;
+        }
+      }
+      if (bleibt) innen[i] = 1;
+    }
+    for (const i of besucht) {
+      if (!innen[i]) continue;
       const x = i % B;
       const y = (i - x) / B;
       x0 = Math.min(x0, x);
