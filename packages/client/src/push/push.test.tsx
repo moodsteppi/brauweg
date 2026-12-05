@@ -234,7 +234,8 @@ describe('die Webseite bleibt, wie sie war', () => {
     const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8').split('\r\n').join('\n');
     expect(app).not.toMatch(/^import .* from '\.\/push\//m);
     expect(app).toContain("import('./push/PushBegleiter')");
-    expect(app).toMatch(/\{inApp && \(\n\s*<Suspense fallback=\{null\}>\n\s*<PushBegleiter/);
+    // Seit der Plattform-Liste (05.12.2026) fragt die Weiche kann('mitteilungen').
+    expect(app).toMatch(/\{kann\('mitteilungen'\) && \(\n\s*<Suspense fallback=\{null\}>\n\s*<PushBegleiter/);
   });
 
   describe('am Tisch', () => {
