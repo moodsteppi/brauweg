@@ -7,7 +7,7 @@ import { TISCH_EREIGNIS, erlauben, melde, merkeGefragt, sollFragen } from './die
 /**
  * Push in der App, unsichtbar bis zur einen Frage.
  *
- * Eingehaengt in App.tsx, und nur dort, nur in der App (`inApp`) und nur
+ * Eingehaengt in App.tsx, und nur dort, nur in der App (`kann('mitteilungen')`) und nur
  * nachgeladen — auf der Webseite kommt diese Datei nie ueber die Leitung.
  *
  * Zwei Aufgaben:

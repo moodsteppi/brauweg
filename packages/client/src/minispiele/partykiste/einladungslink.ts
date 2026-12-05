@@ -17,7 +17,7 @@
  * Verweise in index.html sind absolut — der Pfad braucht dort nichts Neues.
  */
 
-import { apiBase, inApp } from '../../laufzeit';
+import { linkBasis } from '../../laufzeit';
 
 /** Wo der Code zwischen Anmeldung und Beitritt liegt. */
 const SCHLUESSEL = 'brauweg.einladung';
@@ -40,7 +40,7 @@ export function einladungsLink(code: string): string {
    * kein anderes Handy oeffnen kann. Dort steht der Server unter `apiBase`,
    * und der liefert auch den Web-Client aus.
    */
-  const basis = inApp && apiBase ? apiBase : window.location.origin;
+  const basis = linkBasis();
   return `${basis}/beitritt/${codeNormalisieren(code)}`;
 }
 

@@ -22,7 +22,7 @@
 import type { GameId } from '@brauweg/game-api';
 
 import type { Db } from '../db/types.js';
-import { requireModule, spielbarAuf, type Plattform } from '../games/registry.js';
+import { requireModule, spielbarAuf, type PlattformMitAlias as Plattform } from '../games/registry.js';
 import { STANDARD_ANREICHERUNG } from '../suche/anreicherung.js';
 import type { Umfang } from '../umfang.js';
 

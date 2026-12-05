@@ -101,6 +101,7 @@ import {
   registry,
   requireModule,
   requireSpielbar,
+  plattformenVon,
   freigabeAuf,
   spieleFuer,
   abstimmModiFuer,
@@ -282,7 +283,7 @@ export function istAppHerkunft(origin: string | undefined): boolean {
  * der Webseite, die ohnehin jeder oeffnen kann.
  */
 export function plattformVon(request: FastifyRequest): Plattform {
-  return request.headers.origin === APP_ORIGIN_ANDROID ? 'android' : request.headers.origin === APP_ORIGIN ? 'app' : 'web';
+  return request.headers.origin === APP_ORIGIN_ANDROID ? 'android' : request.headers.origin === APP_ORIGIN ? 'ios' : 'web';
 }
 
 /**
@@ -2273,7 +2274,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/games/:gameId/defaults', async (request, reply) => {
     const { gameId } = z.object({ gameId: gameIdSchema }).parse(request.params);
     const module = requireModule(gameId as GameId);
-    if (module.meta.nurIos) requireSpielbar(gameId, plattformVon(request), umfang);
+    if (plattformenVon(module.meta)) requireSpielbar(gameId, plattformVon(request), umfang);
     const seatCounts = module.meta.seatCounts;
 
     return reply.send({
@@ -2307,7 +2308,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/games/:gameId/spielarten', async (request, reply) => {
     const { gameId } = z.object({ gameId: gameIdSchema }).parse(request.params);
     const module = requireModule(gameId as GameId);
-    if (module.meta.nurIos) requireSpielbar(gameId, plattformVon(request), umfang);
+    if (plattformenVon(module.meta)) requireSpielbar(gameId, plattformVon(request), umfang);
     return reply.send({
       spielarten: (module.meta.spielarten ?? []).map((art) => ({
         id: art.id,

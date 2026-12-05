@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { pushApi, type PushAnlass, type PushEinstellungen } from '../api';
-import { inApp } from '../laufzeit';
+import { kann } from '../plattform';
 import { beiPushToken, kannPush } from './bruecke';
 import { erlauben } from './dienst';
 
@@ -43,7 +43,7 @@ export function Mitteilungen({
   const [versuch, setVersuch] = useState(0);
 
   useEffect(() => {
-    if (!inApp) return;
+    if (!kann('mitteilungen')) return;
     let lebt = true;
     const laden = (): void => {
       pushApi
@@ -71,7 +71,7 @@ export function Mitteilungen({
     };
   }, [versuch]);
 
-  if (!inApp) return null;
+  if (!kann('mitteilungen')) return null;
   if (!stand) {
     if (!neu) return null;
     return ladeFehler ? (

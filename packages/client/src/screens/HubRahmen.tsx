@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useHubWischen } from './hub-wischen';
 import type { Me } from '../api';
-import { mitEdelsteinen, serverAdresse } from '../laufzeit';
+import { serverAdresse } from '../laufzeit';
+import { mitEdelsteinen } from '../plattform';
 import { kompakteZahl, t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 

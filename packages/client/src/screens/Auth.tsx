@@ -4,7 +4,7 @@ import { PasswortFeld } from '../PasswortFeld';
 import { AnbieterKnoepfe } from '../anmeldung/AnbieterKnoepfe';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
-import { inApp } from '../laufzeit';
+import { kann } from '../plattform';
 import '@fontsource-variable/nunito';
 import './anmeldung.css';
 
@@ -401,7 +401,7 @@ export function Rechtliches(): React.JSX.Element {
    * nichts, und genau diese Links sieht der Pruefer bei Apple als Erstes. Die
    * Seiten liegen im App-Paket und fuehren mit „Zurück zu Brauweg" zurueck.
    */
-  const neuesFenster = inApp ? {} : { target: '_blank', rel: 'noreferrer' };
+  const neuesFenster = kann('rechtstexteNeuerTab') ? { target: '_blank', rel: 'noreferrer' } : {};
   return (
     <p className="rechtliches">
       <a href="/rechtliches/impressum.html" {...neuesFenster}>

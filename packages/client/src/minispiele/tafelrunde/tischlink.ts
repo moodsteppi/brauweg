@@ -9,7 +9,7 @@
  * hebt die Aufteilung fuer Tafelrunde wieder auf.
  */
 
-import { apiBase, inApp } from '../../laufzeit';
+import { linkBasis } from '../../laufzeit';
 
 /**
  * Der Name des Suchparameters im geteilten Link.
@@ -29,6 +29,6 @@ export const TISCH_PARAMETER = 'tisch';
  * auch den Web-Client aus (dasselbe wie `einladungsLink` der Partykiste).
  */
 export function beitrittsLink(code: string): string {
-  const basis = inApp && apiBase ? apiBase : window.location.origin;
+  const basis = linkBasis();
   return `${basis}/?${TISCH_PARAMETER}=${code}`;
 }

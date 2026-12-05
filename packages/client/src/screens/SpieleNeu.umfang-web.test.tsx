@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Me } from '../api';
 import { sperrgrund } from '../inhaltspakete';
-import { mitEdelsteinen } from '../laufzeit';
+import { mitEdelsteinen } from '../plattform';
 import { setzeUmfang } from '../umfang';
 
 /*

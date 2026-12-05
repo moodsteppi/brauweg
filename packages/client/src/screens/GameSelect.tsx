@@ -30,7 +30,8 @@ import {
   type Waehrung,
   type Shop as ShopDaten,
 } from '../api';
-import { inApp, serverAdresse } from '../laufzeit';
+import { serverAdresse } from '../laufzeit';
+import { kann } from '../plattform';
 import { inAppSichtbar } from '../app-sichtbar';
 import { imUmfang } from '../umfang';
 import { schonGefeiert } from '../lernen/gefeiert';
@@ -146,7 +147,7 @@ export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
  * Auf der Webseite haengt er am Umfang (`shop`, umfang.ts). Eine Funktion,
  * weil der Umfang erst mit `/api/me` kommt — nach dem Laden dieser Datei.
  */
-const zeigeKaufbares = (): boolean => !inApp && imUmfang('shop');
+const zeigeKaufbares = (): boolean => kann('shop') && imUmfang('shop');
 
 /** Aus welchem Blatt der Lernpfad seine Karten zeigt. */
 function lernDeckSpiel(spiel: LernSpiel): 'doppelkopf' | 'skat' {
@@ -271,7 +272,7 @@ export function GameSelect({
     // das Spiel quer — beide Einstiege sperren die App gleich. Die Sperre
     // steht IM Zweig, damit „flyingbro" nicht bis zu onSolo durchfällt.
     else if (modusId === 'flyingbro') {
-      if (!inApp) setFlyingbroOffen(true);
+      if (kann('flyingbro')) setFlyingbroOffen(true);
     }
     else if (modusId === 'schwimmen' && imUmfang('schwimmen')) {
       setBootStart(wahl ? schwimmStart(wahl.config) : undefined);
@@ -686,7 +687,7 @@ function ProfilTab({
   ];
 
   // Geburtstag und Geschenk: nicht in der App (Emile, 22.10.2026) und nur im Umfang.
-  const mitGeburtstag = !inApp && imUmfang('geburtstag');
+  const mitGeburtstag = kann('geburtstag') && imUmfang('geburtstag');
   const geburtstagText = (() => {
     if (me.daysUntilBirthday === null) return t('profil.geburtstag.offen');
     if (me.daysUntilBirthday === 0) return t('profil.geburtstag.heute');
@@ -950,13 +951,13 @@ export function KontoBereich({
           <button
             type="button"
             className="hb-mg"
-            onClick={() => (inApp ? setMitteilungenOffen(true) : onBald(t('profil.benachrichtigungen')))}
+            onClick={() => (kann('mitteilungen') ? setMitteilungenOffen(true) : onBald(t('profil.benachrichtigungen')))}
           >
             <img className="hb-mg-symbol" src="/hub/icon-benachrichtigung.webp" alt="" />
             <span className="hb-mg-name">
               <strong>{t('profil.benachrichtigungen')}</strong>
             </span>
-            {inApp ? (
+            {kann('mitteilungen') ? (
               <span className="hb-pf" aria-hidden="true">
                 ›
               </span>
@@ -3124,7 +3125,7 @@ function ProfilBild({
    * Webseite ein Bild gesetzt hat, sieht es hier trotzdem. Dasselbe auf der
    * Webseite ohne `profilbild` im Umfang: Der Server nimmt dann keins an.
    */
-  if (inApp || !imUmfang('profilbild')) {
+  if (!kann('profilbildHochladen') || !imUmfang('profilbild')) {
     return (
       <span className="hub-profilbild">
         {src ? (

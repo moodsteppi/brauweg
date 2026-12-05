@@ -18,7 +18,8 @@ import { tf } from '../i18n/einsetzen';
 import { ClanChat } from './ClanChat';
 import { ClanKrieg } from './ClanKrieg';
 import { HbBlatt, Zurueck, useRueckfrage } from './HbBlatt';
-import { inApp, serverAdresse } from '../laufzeit';
+import { serverAdresse } from '../laufzeit';
+import { kann } from '../plattform';
 import { imUmfang } from '../umfang';
 
 /**
@@ -1153,7 +1154,7 @@ function ClanFelder({
             {/* In der App gibt es den Wappen-Shop nicht — dort nur, was dem
                 Konto gehört, statt Schlösser, die nirgendwohin führen. Auf
                 der Webseite ebenso ohne Shop im Umfang. */}
-            {WAPPEN.filter((w) => (!inApp && imUmfang('shop')) || meineWappen === null || meineWappen.has(w)).map((w) => {
+            {WAPPEN.filter((w) => (kann('shop') && imUmfang('shop')) || meineWappen === null || meineWappen.has(w)).map((w) => {
               const mein = meineWappen === null || meineWappen.has(w);
               return (
                 <button
@@ -1342,7 +1343,7 @@ function HalleNeu({
   useEffect(() => {
     // Clankrieg in der App vorerst raus (Emile, 22.10.2026) — dann auch nicht
     // laden. Ebenso, wenn er nicht im Umfang der Ausgabe steht (umfang.ts).
-    if (!detail || inApp || !imUmfang('clankrieg')) return;
+    if (!detail || !kann('clankrieg') || !imUmfang('clankrieg')) return;
     let lebt = true;
     void api
       .clubWar(detail.id)
@@ -1446,7 +1447,7 @@ function HalleNeu({
       <div className="hb-clan-inhalt">
         {fehler && <p className="hb-fehler">{fehler}</p>}
 
-        {!inApp && mitKrieg && (
+        {kann('clankrieg') && mitKrieg && (
         <button type="button" className="hb-krieg" onClick={() => setVoll('krieg')}>
           <span className="hb-kr-kopf">
             <strong>{t('clankrieg.titel')}</strong>

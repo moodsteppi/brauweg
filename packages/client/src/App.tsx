@@ -5,7 +5,7 @@ import { ApiError, api, type Me } from './api';
 import { setzeSprachwahl, t } from './i18n';
 import { useSprache } from './i18n/useSprache';
 import { Ladekreis } from './Ladekreis';
-import { inApp } from './laufzeit';
+import { kann } from './plattform';
 import { imUmfang } from './umfang';
 import { deckForGame, deckMitRuecken } from './decks';
 import { Auth } from './screens/Auth';
@@ -411,7 +411,7 @@ export function App(): React.JSX.Element {
    * `kontoId`, nicht am Objekt `me` — das kommt nach jedem Neuladen neu.
    */
   useEffect(() => {
-    if (!kontoId || !inApp) return;
+    if (!kontoId || !kann('mitteilungen')) return;
     return horcheAufAntippen(({ tableId, gameId }) => {
       /*
        * Erst einen Platz nehmen, dann an den Tisch: Eine Tisch-Einladung
@@ -946,7 +946,7 @@ export function App(): React.JSX.Element {
         }}
         onSolo={(modusId) => {
           // In der App kommt Pro-Subway erst spaeter (GameSelect zeigt "Bald").
-          if (modusId === 'prosubway' && !inApp && imUmfang('prosubway')) setScreen({ name: 'prosubway' });
+          if (modusId === 'prosubway' && kann('prosubway') && imUmfang('prosubway')) setScreen({ name: 'prosubway' });
         }}
         onResume={(gameId, tableId) => setScreen({ name: 'table', gameId, tableId })}
         // Die Bock-Kachel der Startseite. Ohne `mehrkampf` im Umfang gibt es
@@ -996,7 +996,7 @@ export function App(): React.JSX.Element {
       )}
       {/* Eigene Grenze: Waehrend der Begleiter nachlaedt, soll der Bildschirm
           nicht auf das Ladebild zurueckfallen. */}
-      {inApp && (
+      {kann('mitteilungen') && (
         <Suspense fallback={null}>
           <PushBegleiter kontoId={me.id} />
         </Suspense>

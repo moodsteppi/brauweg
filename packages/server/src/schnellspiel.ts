@@ -30,7 +30,7 @@ import * as s from './db/schema.js';
 import { AppError, badRequest, conflict } from './errors.js';
 import {
   OHNE_SCHNELLSPIEL,
-  type Plattform,
+  type PlattformMitAlias as Plattform,
   isPlayable,
   registry,
   requireModule,
@@ -115,7 +115,7 @@ export function arenaKandidaten(_plattform: Plattform): SchnellspielArena[] {
  */
 export function schnellspielKennungen(umfang: Umfang): string[] {
   const alle = new Set<string>();
-  for (const plattform of ['web', 'app', 'android'] as const) {
+  for (const plattform of ['web', 'ios', 'android'] as const) {
     for (const id of tischKandidaten(plattform, umfang)) alle.add(id);
     for (const id of arenaKandidaten(plattform)) alle.add(id);
   }

@@ -58,6 +58,7 @@ export default {
   'anmeldung.anbieter.appleWeiter': 'Continue with Apple',
   'anmeldung.anbieter.google': 'Sign in with Google',
   'anmeldung.anbieter.googleWeiter': 'Continue with Google',
+  'anmeldung.anbieter.googleBald': 'Sign in with Google is coming soon',
 
   'anmeldung.nachfrage.titel': 'Player name and date of birth',
   'anmeldung.nachfrage.text': "Almost done - just two more details and we'll create your account.",

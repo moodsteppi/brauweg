@@ -20,7 +20,7 @@ import { useEffect, useState } from 'react';
 
 import { api, type RegalWare } from './api';
 import { t } from './i18n';
-import { inApp } from './laufzeit';
+import { kann } from './plattform';
 import { imUmfang } from './umfang';
 
 /** Wo im Shop die Pakete stehen — derselbe Titel wie das Regal in GameSelect. */
@@ -36,7 +36,7 @@ export const SHOP_RUBRIK = 'Spielpakete';
  */
 export function sperrgrund(
   ware: Pick<RegalWare, 'preis'>,
-  ohneShop: boolean = inApp || !imUmfang('shop'),
+  ohneShop: boolean = !kann('shop') || !imUmfang('shop'),
 ): string {
   if (ohneShop) return 'Nicht freigeschaltet';
   return `${ware.preis.coins} Münzen · Im Shop ansehen: „${SHOP_RUBRIK}“`;
