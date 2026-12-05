@@ -56,7 +56,7 @@ const KATEGORIEN: readonly Kategorie[] = [
     id: 'karten',
     titel: 'spielwahl.kategorie.karten',
     einzahl: 'spielwahl.einzahl.karten',
-    spiele: ['doppelkopf', 'skat', 'bauernskat', 'schwimmen', 'dreckbro', 'brobluff', 'wizard', 'cambio', 'easypoker'],
+    spiele: ['doppelkopf', 'skat', 'bauernskat', 'maumau', 'schwimmen', 'dreckbro', 'brobluff', 'wizard', 'cambio', 'easypoker'],
     icon: <path d="M4 7.5 13 5l3 13-9 2.5z M11 4.5l7-1.5 3 13-3 .7" />,
   },
   {
@@ -87,14 +87,14 @@ const KATEGORIEN: readonly Kategorie[] = [
  * übernommen): die Spiele, für die `spielwahl.zusatz.<id>` existiert.
  */
 const ZUSATZ: ReadonlySet<string> = new Set([
-  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'bauernskat',
+  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'bauernskat', 'maumau',
 ]);
 
 /** Spiele mit Kartenblatt und Tisch aus der Sammlung. */
-const BALD_BILDER = new Set(['schafkopf', 'romme', 'maumau', 'backgammon', 'phase10']);
+const BALD_BILDER = new Set(['schafkopf', 'romme', 'backgammon', 'phase10']);
 const BESTEHENDE_BANNER = new Set(KATEGORIEN.flatMap(k => k.spiele));
 
-const MIT_THEMEN = new Set(['doppelkopf', 'skat', 'bauernskat', 'wizard', 'cambio', 'easypoker']);
+const MIT_THEMEN = new Set(['doppelkopf', 'skat', 'bauernskat', 'maumau', 'wizard', 'cambio', 'easypoker']);
 
 function Symbol({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (

@@ -65,6 +65,7 @@ export const ZUGSPIELE: ReadonlySet<string> = new Set([
   'dreckbro',
   'wuerfelglanz',
   'bauernskat',
+  'maumau',
 ]);
 
 /**
