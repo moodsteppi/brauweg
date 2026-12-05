@@ -55,6 +55,14 @@ export interface EasyPokerSicht {
   readonly fertigGezogen: readonly number[];
   /** Blackjack-Poker: wer sich in dieser Hand ueberkauft hat. */
   readonly ueberkauft: readonly number[];
+  /** Ghost Hold'em: verdeckte Karten des Geists (2 waehrend der Hand, sonst 0). Die Karten selbst erst im Ergebnis. */
+  readonly geistVerdeckt: number;
+  /** Ghost Hold'em: Geisterpot aus vorigen Haenden, der in dieser Hand mitgespielt wird. */
+  readonly uebertrag: number;
+  /** Ghost Hold'em: Antworten auf „Noch eine Runde?" (nur in `strasse: 'nachfrage'`). */
+  readonly nachfrage: Readonly<Record<number, boolean>>;
+  /** Ghost Hold'em: Am Ende verfallener Pot, sonst 0. */
+  readonly verfallen: number;
   readonly handNr: number;
   readonly handMax: number;
   readonly strasse: Strasse;
@@ -167,6 +175,10 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
     gezogenAnzahl,
     fertigGezogen: partie.fertigGezogen ?? [],
     ueberkauft: partie.ueberkauft ?? [],
+    geistVerdeckt: modusDer(partie) === 'ghost' && !partie.ergebnis && partie.strasse !== 'nachfrage' && !partie.fertig ? (partie.geist ?? []).length : 0,
+    uebertrag: partie.uebertrag ?? 0,
+    nachfrage: partie.nachfrage ?? {},
+    verfallen: partie.verfallen ?? 0,
     modus: modusDer(partie),
     getauscht: partie.getauscht ?? {},
     tauschMax: TAUSCH_MAX,

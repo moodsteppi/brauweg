@@ -22,7 +22,7 @@ export interface Bewertung {
   karten: Karte[];
 }
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen';
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen' | 'nochEine';
 
 export interface LetzteAktion {
   sitz: number;
@@ -46,6 +46,15 @@ export interface HandErgebnis {
     pokerSieger: number[];
     blackjackSieger: number[];
   };
+  /** Ghost Hold'em: das Duell des Gewinners gegen den Geist. */
+  geist?: {
+    karten: Karte[];
+    bewertung: Bewertung;
+    gegen: number[];
+    ausgang: 'spieler' | 'geist' | 'gleich';
+    uebertragVorher: number;
+    uebertragNeu: number;
+  };
 }
 
 export interface BlackjackWert {
@@ -56,7 +65,7 @@ export interface BlackjackWert {
 
 export interface EasyPokerSicht {
   /** Hold'em oder Five Card Draw (seit dem 04.12.2026). */
-  modus: 'holdem' | 'fuenf' | 'blackjack';
+  modus: 'holdem' | 'fuenf' | 'blackjack' | 'ghost';
   /** Five Card Draw: getauschte Karten je Sitz in dieser Hand; fehlt = noch nicht getauscht. */
   getauscht: Record<number, number>;
   tauschMax: number;
@@ -66,9 +75,14 @@ export interface EasyPokerSicht {
   gezogenAnzahl: Record<number, number>;
   fertigGezogen: number[];
   ueberkauft: number[];
+  /** Ghost Hold'em (seit dem 05.12.2026): Rückseiten des Geists, liegender Pot, Nachfrage am Ende. */
+  geistVerdeckt: number;
+  uebertrag: number;
+  nachfrage: Record<number, boolean>;
+  verfallen: number;
   handNr: number;
   handMax: number;
-  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen';
+  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen' | 'nachfrage';
   brett: Karte[];
   meineKarten: Karte[];
   gegnerKarten: Karte[] | null;
