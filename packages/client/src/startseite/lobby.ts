@@ -180,7 +180,7 @@ export const BEISPIEL_FREUNDE: readonly Freund[] = [
   { id: 'robin', name: 'Robin', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'mia', name: 'Mia', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'tom', name: 'Tom', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
-  { id: 'lea', name: 'Lea', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
+  { id: 'ida', name: 'Ida', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
   { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
   { id: 'nele', name: 'Nele', figur: 'lea', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },

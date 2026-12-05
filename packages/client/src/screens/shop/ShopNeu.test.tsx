@@ -18,7 +18,7 @@ const SHOP: Shop = {
   truhen: [{ id: 'truhe-gold', grad: 'gold', nameKey: 'truhe.gold', gems: 60, von: 650, bis: 1150 }],
   kurs: 15,
   regale: [{ slot: 'skin', stuecke: [
-    { id: 'skin-lea', slot: 'skin', nameKey: 'kosmetik.skin-lea', seltenheit: 'selten', preis: { coins: 3750, gems: 250 }, besessen: false, geschenk: false },
+    { id: 'skin-mia', slot: 'skin', nameKey: 'kosmetik.skin-mia', seltenheit: 'selten', preis: { coins: 4500, gems: 300 }, besessen: false, geschenk: false },
     { id: 'skin-tom', slot: 'skin', nameKey: 'kosmetik.skin-tom', seltenheit: 'episch', preis: { coins: 6750, gems: 450 }, besessen: false, geschenk: false },
   ] }],
   tischware: [{ id: 'blatt-rubin', art: 'blatt', wert: 'rubin', nameKey: 'deck.rubin', seltenheit: 'episch', preis: { coins: 1200, gems: 80 }, besessen: false }],
@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.spyOn(api, 'tagesmarkt').mockImplementation(async () => probeTagesmarkt());
   vi.spyOn(api, 'shop').mockImplementation(async () => structuredClone(SHOP));
   vi.spyOn(api, 'chests').mockImplementation(async () => structuredClone(TRUHEN));
-  vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'skin-lea', bezahlt: 250, waehrung: 'gems', stand: 150 });
+  vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'skin-mia', bezahlt: 300, waehrung: 'gems', stand: 100 });
   vi.spyOn(api, 'buyAngebot').mockResolvedValue({ angebotId: 'paket-winter', waehrung: 'gems', bezahlt: 129, stuecke: [], muenzen: 500, stand: STAND });
   vi.spyOn(api, 'startgeschenk').mockResolvedValue({ gems: 50, stand: STAND });
   vi.spyOn(api, 'buyChest').mockResolvedValue({ chestId: 'k', truheId: 'truhe-gold', grad: 'gold', coins: 777, bezahlt: 60, stand: STAND });

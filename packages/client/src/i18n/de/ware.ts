@@ -55,7 +55,7 @@ export default {
   'kosmetik.skin-robin': 'Robin',
   'kosmetik.skin-mia': 'Mia',
   'kosmetik.skin-tom': 'Tom',
-  'kosmetik.skin-lea': 'Lea',
+  'kosmetik.skin-lea': 'Bommelmütze',
   'kosmetik.skin-jonas': 'Jonas',
   'kosmetik.hut-krone': 'Krone',
   'kosmetik.hut-partyhut': 'Partyhut',
