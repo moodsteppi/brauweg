@@ -46,7 +46,7 @@ import type { Schauplatz } from '../../../figuren3d/grafik-neu';
 import { spiele } from '../../../klang';
 import { Arenabild, Raster } from './Feld';
 import { Effektbild, Figur, Sterne, uiHintergrund } from './grafik';
-import { Geschossbild, type Punkt, Trefferzahlbild, geschosseIm, zahlenIm } from './Geschosse';
+import { Geschossbild, type Punkt, geschosseIm } from './Geschosse';
 import { KAMPFTON_ABSTAND_MS, kampfton } from './klaenge';
 import { useZoom } from './zoom';
 import stil from './neu.module.css';
@@ -324,7 +324,6 @@ export function Kampf({
   const geschosse = ruhig
     ? []
     : geschosseIm(bericht, anzeige.stand.figuren, katalog, anzeige.zeitMs, ZEICHENTAKT_MS);
-  const zahlen = zahlenIm(bericht, anzeige.zeitMs, ZEICHENTAKT_MS);
 
   return (
     <section
@@ -384,13 +383,10 @@ export function Kampf({
               />
             );
           })}
-          {zahlen.map((z) => {
-            const mitte = mitteVon(z.ziel);
-            if (!mitte) return null;
-            // Ueber dem Kopf, wo der Lebensbalken sitzt.
-            const ort = { x: mitte.x, y: mitte.y - mass.wabenHoehe * 0.45 };
-            return <Trefferzahlbild key={`${schluessel}:z${z.nr}`} zahl={z} ort={ort} zeitMs={anzeige.zeitMs} />;
-          })}
+          {/* Keine Schadenszahlen (Robin, 05.12.2026: „Die Schadenszahlen
+              koennen raus, gibt ja die Lebensbalken ueber der Unit, und bei
+              vielen sieht es sonst chaotisch aus"). Den Treffer zeigen
+              Lebensbalken, Geschoss und Effekt. */}
         </div>
       </div>
       {schild(unten, 'unten')}
