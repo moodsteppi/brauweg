@@ -58,7 +58,7 @@ it('kauft einen Skin erst nach Rückfrage in Edelsteinen und zieht ihn gleich an
   const an = vi.spyOn(api, 'wear').mockResolvedValue({ ok: true, avatar: { skin: 'skin-mia' } });
   const { onGeaendert } = zeige();
 
-  fireEvent.click(await screen.findByRole('button', { name: /Mia, 300 Edelsteine/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Anne, 300 Edelsteine/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Kaufen' }));
   // Ein Tipp bucht nichts ab — erst die Rückfrage.
   expect(kauf).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ it('kauft einen Skin erst nach Rückfrage in Edelsteinen und zieht ihn gleich an
 it('ohne genug Edelsteine bleibt der Kaufknopf der Rückfrage gesperrt', async () => {
   const kauf = vi.spyOn(api, 'buyItem');
   zeige(35);
-  fireEvent.click(await screen.findByRole('button', { name: /Mia, 300 Edelsteine/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Anne, 300 Edelsteine/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Kaufen' }));
   expect(screen.getByText('Dafür reicht es noch nicht.')).toBeTruthy();
   const knopf = screen.getAllByRole('button', { name: 'Kaufen' }).at(-1)! as HTMLButtonElement;
@@ -107,7 +107,7 @@ it('einen Hut, den man nicht hat, gibt es im Tagesmarkt — zum Münzpreis', asy
 
 it('merkt sich das Öffnen, damit das Fähnchen „Neu“ im Profil verschwindet', async () => {
   zeige();
-  await screen.findByRole('button', { name: /Mia/ });
+  await screen.findByRole('button', { name: /Anne/ });
   expect(window.localStorage.getItem('brauweg.spind.gesehen')).toBe('1');
 });
 

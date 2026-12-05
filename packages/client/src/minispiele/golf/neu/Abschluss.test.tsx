@@ -14,7 +14,7 @@ import { beispielAbschluss, beispielFarben, beispielSitze } from './testdaten';
  * wenn der Server sie gebucht hat.
  *
  * Die Beispieltafel (testdaten.ts), vier Sitze, Par 18: Robin 16, Tom 17,
- * Maximiliane 16, Lea 25 — Robin und Maximiliane teilen sich Platz 1.
+ * Maximiliane 16, Ida 25 — Robin und Maximiliane teilen sich Platz 1.
  */
 
 type Zusatz = Partial<React.ComponentProps<typeof Abschluss>>;
@@ -87,9 +87,9 @@ describe('Abschluss', () => {
     // Robin: 2 3 2 4 3 2 = 16, zwei unter Par 18.
     const robin = [...zeilen[0]!.querySelectorAll('td')].map((td) => td.textContent);
     expect(robin).toEqual(['1', '2', '3', '2', '4', '3', '2', '16', '−2']);
-    // Lea: die Strafzahl 8 in Loch 3 steht roh in der Tafel, wie in der Summe.
-    const lea = [...zeilen[3]!.querySelectorAll('td')].map((td) => td.textContent);
-    expect(lea).toEqual(['4', '4', '3', '8', '4', '3', '3', '25', '+7']);
+    // Ida: die Strafzahl 8 in Loch 3 steht roh in der Tafel, wie in der Summe.
+    const ida = [...zeilen[3]!.querySelectorAll('td')].map((td) => td.textContent);
+    expect(ida).toEqual(['4', '4', '3', '8', '4', '3', '3', '25', '+7']);
 
     // Der Kopf nennt je Loch die Nummer und das Par.
     const kopf = [...container.querySelectorAll('thead th')].map((th) => th.textContent);
@@ -158,7 +158,7 @@ describe('Abschluss', () => {
 
 /*
  * Sobald der Server den Ausgang kennt, gelten SEINE Plätze. Die Beispieltafel
- * sagt lokal: Robin 16 und Maximiliane 16 auf 1, Tom 17 auf 3, Lea 25 auf 4.
+ * sagt lokal: Robin 16 und Maximiliane 16 auf 1, Tom 17 auf 3, Ida 25 auf 4.
  * Hier hat sich dieses Gerät verrechnet — der Server hält Tom für den Sieger.
  */
 describe('Abschluss mit den Plätzen des Servers', () => {

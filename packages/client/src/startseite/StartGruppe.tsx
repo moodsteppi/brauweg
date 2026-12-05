@@ -1492,7 +1492,7 @@ function FreundeSeite({
   const ladeAnfragen = useCallback(() => {
     if (!echt) {
       setAnfragen(
-        (['jonas', 'lea'] as const).map((id) => {
+        (['jonas', 'luisa'] as const).map((id) => {
           const f = BEISPIEL_FREUNDE.find((x) => x.id === id)!;
           return { id: f.id, displayName: f.name };
         }),
