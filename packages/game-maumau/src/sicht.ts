@@ -9,6 +9,11 @@
 import { type Farbe, type Karte, karteZu, sortiere } from './karten.js';
 import { type LetzterZug, type Partie, type RundenErgebnis, amZug, legbareKarten, pauseSitze } from './partie.js';
 
+/** Abrechnung einer Runde mit den Resten als Karten statt Ids. */
+export interface ErgebnisSicht extends Omit<RundenErgebnis, 'reste'> {
+  readonly reste: readonly (readonly Karte[])[];
+}
+
 export interface MauMauSicht {
   /** Eigener Sitz, null für Zuschauer. */
   readonly ich: number | null;
@@ -38,7 +43,7 @@ export interface MauMauSicht {
   /** Strafpunkte der Partie je Sitz. */
   readonly punkte: readonly number[];
   readonly verlauf: readonly RundenErgebnis[];
-  readonly ergebnis: RundenErgebnis | null;
+  readonly ergebnis: ErgebnisSicht | null;
   readonly pause: boolean;
   readonly weiterOffen: readonly number[];
   readonly siebenStapeln: boolean;
@@ -73,7 +78,7 @@ export function sichtFuer(p: Partie, ich: number | null): MauMauSicht {
     runden: p.runden,
     punkte: [...p.punkte],
     verlauf: p.verlauf,
-    ergebnis: p.pause && r?.ergebnis ? r.ergebnis : null,
+    ergebnis: p.pause && r?.ergebnis ? { ...r.ergebnis, reste: r.ergebnis.reste.map((h) => sortiere(h.map(karteZu))) } : null,
     pause: p.pause,
     weiterOffen: p.pause ? pauseSitze(p).filter((s) => !p.weiter.includes(s)) : [],
     siebenStapeln: p.regeln.siebenStapeln,
