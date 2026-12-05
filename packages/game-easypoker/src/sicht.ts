@@ -25,6 +25,7 @@ import type {
   LetzteAktion,
   Strasse,
 } from './partie.js';
+import { type BlackjackWert, blackjackWert } from './blackjack.js';
 import { type PokerModus, TAUSCH_MAX } from './regeln.js';
 import {
   gegnerVon,
@@ -44,6 +45,16 @@ export interface EasyPokerSicht {
   readonly getauscht: Readonly<Record<number, number>>;
   /** Hoechstens so viele Karten darf man tauschen. Steht hier, damit der Bildschirm die Regel nicht abschreibt. */
   readonly tauschMax: number;
+  /** Blackjack-Poker: eigene gezogene Karten (verdeckt fuer alle anderen). */
+  readonly meineGezogen: readonly Karte[];
+  /** Blackjack-Poker: Wert der eigenen Karten auf 21, sonst null. */
+  readonly meinBlackjack: BlackjackWert | null;
+  /** Blackjack-Poker: wie viele Karten jeder gezogen hat — die Zahl sieht jeder, die Karten nicht. */
+  readonly gezogenAnzahl: Readonly<Record<number, number>>;
+  /** Blackjack-Poker: wer in der Ziehphase fertig ist (steht oder ueber 21). */
+  readonly fertigGezogen: readonly number[];
+  /** Blackjack-Poker: wer sich in dieser Hand ueberkauft hat. */
+  readonly ueberkauft: readonly number[];
   readonly handNr: number;
   readonly handMax: number;
   readonly strasse: Strasse;
@@ -145,7 +156,17 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
   const alleEigenen = [...eigene, ...partie.brett];
   const meineStaerke = alleEigenen.length >= 5 ? besteHand(alleEigenen) : null;
 
+  const meineGezogen = sitz === null ? [] : (partie.gezogen?.[sitz] ?? []);
+  const gezogenAnzahl = Object.fromEntries(
+    Object.entries(partie.gezogen ?? {}).map(([s, karten]) => [Number(s), karten.length]),
+  );
   return {
+    meineGezogen,
+    meinBlackjack:
+      modusDer(partie) === 'blackjack' && eigene.length === 2 ? blackjackWert(eigene, meineGezogen) : null,
+    gezogenAnzahl,
+    fertigGezogen: partie.fertigGezogen ?? [],
+    ueberkauft: partie.ueberkauft ?? [],
     modus: modusDer(partie),
     getauscht: partie.getauscht ?? {},
     tauschMax: TAUSCH_MAX,

@@ -34,4 +34,5 @@ const EINSAETZE = [
 export const SPIELARTEN: readonly Spielart[] = [
   ...EINSAETZE.map(([id, e]) => spielartAus(id, DEFAULT_REGELN, { ...e, modus: 'holdem' as const })),
   ...EINSAETZE.map(([id, e]) => spielartAus(`fuenf-${id}`, DEFAULT_REGELN, { ...e, modus: 'fuenf' as const })),
+  ...EINSAETZE.map(([id, e]) => spielartAus(`blackjack-${id}`, DEFAULT_REGELN, { ...e, modus: 'blackjack' as const })),
 ];

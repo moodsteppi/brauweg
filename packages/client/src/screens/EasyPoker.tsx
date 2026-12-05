@@ -71,6 +71,9 @@ type Aktion =
   | { typ: 'setzen'; betrag: number; min?: number; max?: number }
   /** Five Card Draw: diese Karten (Kennungen) abwerfen. Leer = alle behalten. */
   | { typ: 'tauschen'; karten: number[] }
+  /** Blackjack-Poker: verdeckt eine Karte ziehen bzw. stehen bleiben (alle gleichzeitig). */
+  | { typ: 'ziehen' }
+  | { typ: 'stehen' }
   | { typ: 'name'; name: string };
 
 // ---------------------------------------------------------------------------
@@ -154,6 +157,8 @@ const AKTIONSWORT: Record<Aktionsart, string> = {
   mitgehen: 'poker.zug.call',
   setzen: 'poker.zug.bet',
   tauschen: 'poker.zug.tausch',
+  ziehen: 'poker.zug.zieht',
+  stehen: 'poker.zug.steht',
 };
 
 const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
@@ -163,6 +168,7 @@ const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
   river: 'poker.strasse.river',
   tausch: 'poker.strasse.tausch',
   nachTausch: 'poker.strasse.nachTausch',
+  ziehen: 'poker.strasse.ziehen',
 };
 
 type GegnerOrt = 'oben' | 'links' | 'rechts' | 'oben-links' | 'oben-rechts';
@@ -1131,6 +1137,21 @@ export function EasyPoker({
       ? { min: setzZug.min, max: setzZug.max, vorschlag: setzZug.betrag }
       : null;
   const fuenf = sicht.modus === 'fuenf';
+  const blackjack = sicht.modus === 'blackjack';
+  /*
+   * Ziehphase: Alle ziehen gleichzeitig, nicht nur wer `dran` ist. Ob ich
+   * noch darf, sagt allein `legalActions` meines Sitzes (stehen ist dort
+   * immer drin, solange ich nicht fertig bin).
+   */
+  const imZiehen = blackjack && sicht.strasse === 'ziehen' && erlaubt.some((zug) => zug.typ === 'stehen');
+  const ziehZug = erlaubt.find((zug) => zug.typ === 'ziehen');
+  const stehZug = erlaubt.find((zug) => zug.typ === 'stehen');
+  const schickeImZiehen = (zug: Aktion | undefined): void => {
+    if (!zug || !imZiehen || wartet) return;
+    setGesendetBei(revision);
+    tisch.send(zug);
+  };
+  const ichUeberkauft = blackjack && sicht.ueberkauft.includes(eigenerSitz);
   const imTausch = fuenf && sicht.strasse === 'tausch' && meinZug;
   /*
    * Die Auswahl gehoert zu genau einem Tausch: Sie gilt nur, solange Hand
@@ -1216,6 +1237,7 @@ export function EasyPoker({
           </strong>
           <em>
             {fuenf && <>{t('poker.modus.fuenf')} · </>}
+            {blackjack && <>{t('poker.modus.blackjack')} · </>}
             {tf('poker.kopf.hand', { nr: sicht.handNr, von: sicht.handMax })} · {t(fuenf && sicht.strasse === 'preflop' ? 'poker.strasse.vorTausch' : STRASSENWORT[sicht.strasse])} ·{' '}
             {sitzeAmTisch.length}
           </em>
@@ -1268,6 +1290,8 @@ export function EasyPoker({
           einsatz={sicht.einsatz[sitz] ?? 0}
           karten={sicht.fremdeKarten[sitz] ?? null}
           verdeckt={sicht.fremdeVerdeckt[sitz] ?? 0}
+          gezogen={sicht.ergebnis?.blackjack?.gezogen[sitz]?.length ? 0 : (sicht.gezogenAnzahl[sitz] ?? 0)}
+          gezogenOffen={sicht.ergebnis?.blackjack?.gezogen[sitz] ?? []}
           geber={sicht.geber === sitz}
           klein={sicht.kleinerSitz === sitz && sitzeAmTisch.length > 2}
           gross={sicht.grosserSitz === sitz}
@@ -1311,7 +1335,7 @@ export function EasyPoker({
             ergebnis={ergebnis}
             eigenerSitz={eigenerSitz}
             fertig={sicht.fertig}
-            siegerName={ktNeu ? namenVon : undefined}
+            siegerName={ktNeu || blackjack ? namenVon : undefined}
           />
         ) : (
           /*
@@ -1324,10 +1348,23 @@ export function EasyPoker({
             {sicht.meineStaerke && (
               <b>{kombination(sicht.meineStaerke.kategorie)}</b>
             )}
+            {sicht.meinBlackjack && (
+              <b className="poker-bj-wert" data-bust={sicht.meinBlackjack.bust || undefined}>
+                {sicht.meinBlackjack.natuerlich
+                  ? t('poker.bj.natuerlich')
+                  : tf('poker.bj.wert', { wert: sicht.meinBlackjack.wert })}
+              </b>
+            )}
             <span>
-              {imTausch
-                ? tf('poker.tausch.hinweis', { max: sicht.tauschMax })
-                : meinZug ? t('poker.duBistDran') : dranName || t('poker.wirdGezeigt')}
+              {ichUeberkauft
+                ? t('poker.bj.ueberkauft')
+                : imZiehen
+                  ? t('poker.bj.hinweis')
+                  : sicht.strasse === 'ziehen'
+                    ? t('poker.bj.andereZiehen')
+                    : imTausch
+                      ? tf('poker.tausch.hinweis', { max: sicht.tauschMax })
+                      : meinZug ? t('poker.duBistDran') : dranName || t('poker.wirdGezeigt')}
             </span>
           </p>
         )}
@@ -1361,6 +1398,12 @@ export function EasyPoker({
               }
             />
           ))}
+          {/* Gezogene Karten zählen nur für Blackjack: abgesetzt neben der Hand. */}
+          {sicht.meineGezogen.map((karte) => (
+            <span className="poker-gezogen" key={`z-${sicht.handNr}-${karte.id}`}>
+              <Spielkarte karte={karte} verzoegerung={0} />
+            </span>
+          ))}
         </div>
         {flug && (
           <span className="poker-flug" key={flug.id} data-plus={flug.betrag >= 0 || undefined}>
@@ -1372,7 +1415,16 @@ export function EasyPoker({
       </div>
 
       {/* --- Aktionen ------------------------------------------------------ */}
-      {imTausch ? (
+      {imZiehen ? (
+        <footer className="poker-aktionen poker-ziehleiste" data-an={!wartet ? 'true' : undefined}>
+          <button type="button" className="poker-tauschknopf" disabled={wartet || !ziehZug} onClick={() => schickeImZiehen(ziehZug)}>
+            {t('poker.bj.ziehen')}
+          </button>
+          <button type="button" className="poker-tauschknopf poker-stehknopf" disabled={wartet || !stehZug} onClick={() => schickeImZiehen(stehZug)}>
+            {t('poker.bj.stehen')}
+          </button>
+        </footer>
+      ) : imTausch ? (
         <footer className="poker-aktionen poker-tauschleiste" data-an={!wartet ? 'true' : undefined}>
           <button
             type="button"
@@ -1503,6 +1555,8 @@ function Fremdsitz({
   einsatz,
   karten,
   verdeckt,
+  gezogen,
+  gezogenOffen,
   geber,
   klein,
   gross,
@@ -1523,6 +1577,10 @@ function Fremdsitz({
   einsatz: number;
   karten: Karte[] | null;
   verdeckt: number;
+  /** Blackjack-Poker: verdeckt gezogene Karten — nur die Anzahl, als Rückseiten. */
+  gezogen: number;
+  /** Beim Zeigen liegen sie offen. */
+  gezogenOffen: Karte[];
   geber: boolean;
   klein: boolean;
   gross: boolean;
@@ -1550,6 +1608,12 @@ function Fremdsitz({
           : Array.from({ length: verdeckt }, (_, i) => (
               <Kartenruecken key={`${handNr}-${i}`} verzoegerung={i * 70} />
             ))}
+        {Array.from({ length: gezogen }, (_, i) => (
+          <Kartenruecken key={`${handNr}-z${i}`} verzoegerung={0} />
+        ))}
+        {gezogenOffen.map((karte) => (
+          <Spielkarte key={`z-${karte.id}`} karte={karte} />
+        ))}
       </div>
       <div className="poker-sitz-text">
         <span className="poker-sitz-name">
@@ -1571,7 +1635,9 @@ function Fremdsitz({
         <span className="poker-sprechblase" key={`${handNr}-${aktion.art}-${revision}`}>
           {aktion.art === 'tauschen'
             ? aktion.anzahl ? tf('poker.zug.tauschtN', { n: aktion.anzahl }) : t('poker.zug.behaelt')
-            : t(AKTIONSWORT[aktion.art])}
+            : aktion.art === 'ziehen' && aktion.anzahl
+              ? tf('poker.zug.ziehtN', { n: aktion.anzahl })
+              : t(AKTIONSWORT[aktion.art])}
           {aktion.betrag ? ` ${aktion.betrag}` : ''}
         </span>
       )}
@@ -1677,6 +1743,16 @@ function Ergebnisband({
             : ''}
       </span>
       {siegerZeile && <span className="poker-band-sieger">{siegerZeile}</span>}
+      {ergebnis.blackjack && siegerName && (
+        <span className="poker-band-sieger">
+          {tf('poker.bj.haelften', {
+            poker: ergebnis.blackjack.pokerSieger.map(siegerName).join(', '),
+            bj: ergebnis.blackjack.blackjackSieger
+              .map((s) => `${siegerName(s)} (${ergebnis.blackjack!.werte[s]?.natuerlich ? 'BJ' : ergebnis.blackjack!.werte[s]?.wert})`)
+              .join(', '),
+          })}
+        </span>
+      )}
     </p>
   );
 }

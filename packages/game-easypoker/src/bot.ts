@@ -263,6 +263,11 @@ function stellschrauben(level: BotLevel | undefined): {
 
 export function botZug(sicht: EasyPokerSicht, level?: BotLevel): EasyPokerAktion {
   if (sicht.strasse === 'tausch') return { typ: 'tauschen', karten: tauschWahl(sicht.meineKarten, sicht.tauschMax) };
+  // Blackjack-Poker: unter 17 ziehen, sonst stehen (Tom, 05.12.2026) — die uebliche Bankregel.
+  if (sicht.strasse === 'ziehen') {
+    const wert = sicht.meinBlackjack?.wert ?? 21;
+    return wert < 17 ? { typ: 'ziehen' } : { typ: 'stehen' };
+  }
   if (level !== 'anfaenger' && POKER_PARAMETER.rechnen) return rechnenderZug(sicht, level);
   return faustregelZug(sicht, level);
 }

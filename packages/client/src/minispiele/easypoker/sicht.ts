@@ -22,7 +22,7 @@ export interface Bewertung {
   karten: Karte[];
 }
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen';
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen';
 
 export interface LetzteAktion {
   sitz: number;
@@ -39,17 +39,36 @@ export interface HandErgebnis {
   gezeigt: Record<number, Karte[]>;
   bewertung: Record<number, Bewertung>;
   gewinn: Record<number, number>;
+  /** Blackjack-Poker beim Zeigen: Werte, offene gezogene Karten, Sieger je Hälfte. */
+  blackjack?: {
+    werte: Record<number, BlackjackWert>;
+    gezogen: Record<number, Karte[]>;
+    pokerSieger: number[];
+    blackjackSieger: number[];
+  };
+}
+
+export interface BlackjackWert {
+  wert: number;
+  bust: boolean;
+  natuerlich: boolean;
 }
 
 export interface EasyPokerSicht {
   /** Hold'em oder Five Card Draw (seit dem 04.12.2026). */
-  modus: 'holdem' | 'fuenf';
+  modus: 'holdem' | 'fuenf' | 'blackjack';
   /** Five Card Draw: getauschte Karten je Sitz in dieser Hand; fehlt = noch nicht getauscht. */
   getauscht: Record<number, number>;
   tauschMax: number;
+  /** Blackjack-Poker (seit dem 05.12.2026): eigene gezogene Karten, eigener Wert, Zähler der anderen. */
+  meineGezogen: Karte[];
+  meinBlackjack: BlackjackWert | null;
+  gezogenAnzahl: Record<number, number>;
+  fertigGezogen: number[];
+  ueberkauft: number[];
   handNr: number;
   handMax: number;
-  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch';
+  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen';
   brett: Karte[];
   meineKarten: Karte[];
   gegnerKarten: Karte[] | null;
