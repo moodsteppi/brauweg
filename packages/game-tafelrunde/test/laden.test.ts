@@ -74,13 +74,13 @@ describe('Vorrat', () => {
 });
 
 describe('Laden', () => {
-  it('hat fuenf Plaetze und zieht sie aus dem Vorrat', () => {
+  it('hat vier Plaetze und zieht sie aus dem Vorrat', () => {
     const partie = neu();
     const laden = partie.heere[0]!.laden;
     assert.equal(laden.length, DEFAULT_REGELN.ladenPlaetze);
     assert.ok(laden.every((k) => k !== null));
-    // Zwei Sitze mit je fuenf Karten sind zehn Karten weniger im Vorrat.
-    assert.equal(vorratGesamt(partie.vorrat), KARTEN_INSGESAMT - 10);
+    // Zwei Sitze mit je einem vollen Laden sind so viele Karten weniger im Vorrat.
+    assert.equal(vorratGesamt(partie.vorrat), KARTEN_INSGESAMT - 2 * DEFAULT_REGELN.ladenPlaetze);
   });
 
   it('zeigt auf Level 1 und 2 nur Einheiten der Kostenstufe 1', () => {
@@ -327,7 +327,7 @@ describe('Kauf zieht den ganzen Laden neu', () => {
       },
     };
     const nachher = fuehreAus(einzeln, 0, { typ: 'kaufen', platz: 0 });
-    assert.deepEqual(nachher.heere[0]!.laden, [null, null, null, null, null]);
+    assert.deepEqual(nachher.heere[0]!.laden, new Array(DEFAULT_REGELN.ladenPlaetze).fill(null));
     assert.equal(vorratGesamt(nachher.vorrat), 0);
   });
 

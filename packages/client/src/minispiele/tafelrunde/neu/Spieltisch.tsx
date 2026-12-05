@@ -57,12 +57,12 @@ import { Blatt } from './Blatt';
 import { Einheitenblatt } from './Einheitenblatt';
 import { Einweisung, einweisungGesehen } from './Einweisung';
 import { uebungstipp } from './uebungstipp';
-import { Feld, Hexbrett, type Reichweitenwahl, Schauplatzgrund, aufBrett } from './Feld';
+import { Feld, Gegnerhaelfte, Hexbrett, type Reichweitenwahl, Schauplatzgrund, aufBrett } from './Feld';
 import { Figur, Muenze, Sterne, uiHintergrund } from './grafik';
 import { Kampf } from './Kampf';
 import { Kaufflug, useKaufflug } from './Kaufflug';
 import { useTafelklang } from './klaenge';
-import { Kopfband, type Sitzzeile, sitzName } from './Kopfband';
+import { Kopfband, type Sitzzeile, Zeitbalken, sitzName } from './Kopfband';
 import { Bereitknopf, Goldstand, Laden } from './Laden';
 import { Markenleiste, Markenpopup } from './Markenleiste';
 import stil from './neu.module.css';
@@ -626,6 +626,7 @@ export function Spieltisch({
               faehigkeiten={faehigkeiten}
               frist={frist}
               nameVon={(sitz) => sitzName(zeile(sitz), sitz, sitze)}
+              lebenVon={(sitz) => zwischenstand.find((z) => z.sitz === sitz)?.leben ?? null}
               verblasst={kampfbild.verblasst}
               rundeBisMs={rundeBisMs}
               schauplatz={schauplatz}
@@ -665,7 +666,32 @@ export function Spieltisch({
           <Feld
             schauplatz={schauplatz}
             verhaeltnis={rastermass(sicht.brettReihen, sicht.brettSpalten).seitenverhaeltnis}
+            arenaVerhaeltnis={rastermass(sicht.arenaReihen, sicht.brettSpalten).seitenverhaeltnis}
             fremd={fremd !== null}
+            oben={
+              eigenes && !fremd && eigenes.ausRunde === null ? (
+                <Gegnerhaelfte
+                  reihen={sicht.brettReihen}
+                  spalten={sicht.brettSpalten}
+                  ueber={sicht.arenaReihen - sicht.brettReihen}
+                >
+                  {/* Wie viele aufs Feld duerfen, gross in der leeren
+                      Gegnerhaelfte (Robin, 05.12.2026, nach dem Vorbild). Voll
+                      wird er blass — dann gibt es nichts mehr aufzustellen. */}
+                  <p
+                    className={stil.feldzaehler}
+                    data-voll={eigenes.belegt >= eigenes.feldplaetze ? '' : undefined}
+                    aria-hidden="true"
+                  >
+                    <svg className={stil.feldzaehlerFigur} viewBox="0 0 20 24">
+                      <circle cx="10" cy="6.5" r="5.5" />
+                      <path d="M1 23c0-6 4-10 9-10s9 4 9 10z" />
+                    </svg>
+                    {eigenes.belegt}/{eigenes.feldplaetze}
+                  </p>
+                </Gegnerhaelfte>
+              ) : undefined
+            }
             kopf={
               fremd ? (
                 <div className={stil.fremdKopf}>
@@ -729,6 +755,9 @@ export function Spieltisch({
           )}
         </>
       )}
+
+      {/* Der Zeitbalken ganz unten, in beiden Phasen dieselbe Frist wie die Uhr. */}
+      {!sicht.fertig && <Zeitbalken frist={frist ?? rundenfrist} />}
 
       {/* ---- Blaetter -------------------------------------------------- */}
       {blatt && blattKaempfer && blattEinheit && (
