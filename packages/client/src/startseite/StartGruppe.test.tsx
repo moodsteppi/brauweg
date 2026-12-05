@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { probeKonto } from '../screens/probe-konto';
-import { StartGruppe } from './StartGruppe';
+import { StartGruppe, ohneAlteVorgabe } from './StartGruppe';
 
 /*
  * Die Klick-Probe der Startseite mit Gruppe: allein, einladen, beitreten,
@@ -97,4 +97,18 @@ it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-
       else localStorage.setItem(key, wert);
     });
   }
+});
+
+/*
+ * Robin, Testrunde 05.12.2026: Tafelrunde lief nach der Umstellung auf vier
+ * Ladenplaetze weiter mit fuenf — die gemerkte Wahl trug eine alte Kopie der
+ * Modulvorgabe, und der Server schreibt eine mitgeschickte `config` als
+ * Regelsatz fest.
+ */
+it('eine gemerkte Wahl verliert die alte Kopie der Modulvorgabe, eigene Regeln und Spielarten bleiben', () => {
+  expect(ohneAlteVorgabe({ spiel: 'tafelrunde', config: { ladenPlaetze: 5 } })).toEqual({ spiel: 'tafelrunde' });
+  const eigene = { spiel: 'schwimmen', config: { start: 3 }, eigeneRegeln: true };
+  expect(ohneAlteVorgabe(eigene)).toBe(eigene);
+  const art = { spiel: 'golf', art: 'burghof', config: { modus: 'fun' } };
+  expect(ohneAlteVorgabe(art)).toBe(art);
 });
