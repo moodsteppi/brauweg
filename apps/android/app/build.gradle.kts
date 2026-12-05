@@ -133,6 +133,15 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.webkit:webkit:1.14.0")
+    // Pflicht-Update ueber Play (PflichtUpdate.kt): Play zeigt den
+    // Update-Schirm selbst, die App schickt keine eigenen Daten.
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
+    // BroRemote im lokalen Netz (BroRemoteNetz.kt): WebSocket-Server und
+    // -Client in reinem Java, ohne eigene Erlaubnis ausser INTERNET.
+    implementation("org.java-websocket:Java-WebSocket:1.6.0")
+    // QR-Code fuer BroRemote: der Scanner von Google Play — eigene
+    // Oberflaeche, keine Kameraerlaubnis fuer die App.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     if (pushAn) {
         // Die Messaging-Bibliothek bringt ihre eigenen Manifest-Eintraege mit
         // (Dienst, Empfaenger, POST_NOTIFICATIONS) — sie landen nur in der
