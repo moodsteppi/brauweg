@@ -236,6 +236,8 @@ export class Weltadapter {
           felder.add(f);
           // Eine neue oder abgerissene Straße verschiebt Höfe, Tore und Hausfronten.
           if (!planNeu && !k.strasse[f] !== !this.welt.strasse[f]) planNeu = true;
+          // Ein gefällter oder gewachsener Baum im Feldring macht dort Acker oder Wiese.
+          if (!planNeu && this.plan?.feldring[f] && !k.baum[f] !== !this.welt.baum[f]) planNeu = true;
         }
       }
     }

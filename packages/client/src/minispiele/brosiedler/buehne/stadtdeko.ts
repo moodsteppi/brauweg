@@ -125,11 +125,21 @@ function bootForm(): THREE.BufferGeometry {
   const L = 0.62;
   const W = 0.24;
   const rumpf = '#7d5130';
-  // Rumpf aus zwei schrägen Seiten und einem spitzen Bug.
-  b.viereck([-W / 2, 0.1, -L / 2], [-W / 2, 0.1, L / 2 - 0.12], [-W / 4, -0.04, L / 2 - 0.12], [-W / 4, -0.04, -L / 2], rumpf, 0.9);
-  b.viereck([W / 4, -0.04, -L / 2], [W / 4, -0.04, L / 2 - 0.12], [W / 2, 0.1, L / 2 - 0.12], [W / 2, 0.1, -L / 2], rumpf, 1);
-  b.dreieck([-W / 2, 0.1, L / 2 - 0.12], [0, 0.12, L / 2], [-W / 4, -0.04, L / 2 - 0.12], rumpf, 0.95);
-  b.dreieck([W / 4, -0.04, L / 2 - 0.12], [0, 0.12, L / 2], [W / 2, 0.1, L / 2 - 0.12], rumpf, 1);
+  // Rumpf aus zwei schrägen Seiten und einem spitzen Bug — beidseitig, weil man
+  // von oben in das offene Boot hinein und von der Seite auf den Rumpf sieht
+  // (der Stoff ist einseitig, eine Windung allein verschwände je nach Blick).
+  const seite = (a: number[], b2: number[], c: number[], d: number[], hell: number) => {
+    b.viereck(a, b2, c, d, rumpf, hell);
+    b.viereck(a, d, c, b2, rumpf, hell * 0.85);
+  };
+  const bug = (a: number[], b2: number[], c: number[], hell: number) => {
+    b.dreieck(a, b2, c, rumpf, hell);
+    b.dreieck(a, c, b2, rumpf, hell * 0.85);
+  };
+  seite([-W / 2, 0.1, -L / 2], [-W / 2, 0.1, L / 2 - 0.12], [-W / 4, -0.04, L / 2 - 0.12], [-W / 4, -0.04, -L / 2], 0.9);
+  seite([W / 4, -0.04, -L / 2], [W / 4, -0.04, L / 2 - 0.12], [W / 2, 0.1, L / 2 - 0.12], [W / 2, 0.1, -L / 2], 1);
+  bug([-W / 2, 0.1, L / 2 - 0.12], [0, 0.12, L / 2], [-W / 4, -0.04, L / 2 - 0.12], 0.95);
+  bug([W / 4, -0.04, L / 2 - 0.12], [0, 0.12, L / 2], [W / 2, 0.1, L / 2 - 0.12], 1);
   b.quader(0, -0.04, -0.02, W / 2, 0.02, L - 0.12, HOLZ_D);
   b.quader(0, -0.04, -L / 2, W, 0.14, 0.02, rumpf);
   b.quader(0, 0.06, 0.02, W - 0.02, 0.025, 0.07, HOLZ_H);
@@ -294,6 +304,7 @@ export class Stadtdeko implements Teil {
   private geometrien = new Map<Form, THREE.BufferGeometry>();
   private toepfe = new Map<Form, Topf>();
   private version = -1;
+  private plan: Deko | null = null;
   private hoehenNeu = false;
 
   constructor(g: Gemeinsam) {
@@ -388,11 +399,18 @@ export class Stadtdeko implements Teil {
   aktualisiere(b: Bild): void {
     const w = b.welt;
     const sb = w.stadtbild;
-    const v = w.stadtbildVersion ?? -1;
-    if (sb && (v !== this.version || this.hoehenNeu)) {
+    // Ohne Versionszähler zählt jedes neue Plan-Objekt als neu (der Adapter setzt beide immer zusammen).
+    const v = w.stadtbildVersion ?? 0;
+    if (sb && (v !== this.version || sb !== this.plan || this.hoehenNeu)) {
       this.version = v;
+      this.plan = sb;
       this.hoehenNeu = false;
       this.baue(w, sb);
+    } else if (!sb && this.plan) {
+      // Plan weg (z. B. andere Karte geladen): nichts Altes weiterzeichnen.
+      this.plan = null;
+      this.version = -1;
+      for (const topf of this.toepfe.values()) topf.zahl = 0;
     }
     const kx = b.kameraPos.x;
     const kz = b.kameraPos.z;

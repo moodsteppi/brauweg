@@ -138,6 +138,12 @@ export interface Stadtplan {
   /** Haus-Id → Vierteldrehung, mit der die Tür zur Straße zeigt. Fehlt sie, bleibt die Drehung des Kerns. */
   drehung: Map<number, number>;
   deko: Stadtdeko;
+  /**
+   * 1, wo nur ein Baum über Acker oder Wiese im Feldring entscheidet. Fällt
+   * oder wächst dort ein Baum, muss der Plan neu — sonst stünde nach einer
+   * Teilaktualisierung Wiese, wo der Vollaufbau Acker legt.
+   */
+  feldring: Uint8Array;
   /** Zahl der Siedlungen mit mindestens `PLATZ_AB` Häusern (für Tests und Messung). */
   staedte: number;
 }
@@ -325,6 +331,7 @@ export function stadtplan(k: StadtKarte, geb: readonly StadtGebaeude[]): Stadtpl
   const H = k.hoehe;
   const n = B * H;
   const belag = new Uint8Array(n);
+  const feldring = new Uint8Array(n);
   const hoehe = new Map<number, number>();
   const drehung = new Map<number, number>();
   const deko: Stadtdeko = { mauern: [], tuerme: [], tore: [], stege: [], boote: [], dinge: [] };
@@ -593,7 +600,9 @@ export function stadtplan(k: StadtKarte, geb: readonly StadtGebaeude[]): Stadtpl
 
     for (const i of besucht) {
       const di = d[i];
-      if (di < innenGrenze || di > innenGrenze + ringBreite || !frei(i) || belag[i] || k.baum[i] || innen[i]) continue;
+      if (di < innenGrenze || di > innenGrenze + ringBreite || !frei(i) || belag[i] || innen[i]) continue;
+      feldring[i] = 1;
+      if (k.baum[i]) continue;
       if (k.boden[i] !== WIESE && k.boden[i] !== HUEGEL) continue;
       const x = i % B;
       const y = (i - x) / B;
@@ -804,5 +813,5 @@ export function stadtplan(k: StadtKarte, geb: readonly StadtGebaeude[]): Stadtpl
     ding('laterne', ax + dx * (laenge - 0.15), az + dy * (laenge - 0.15), 0);
   }
 
-  return { belag, hoehe, drehung, deko, staedte: alle.filter((s) => s.haeuser >= PLATZ_AB).length };
+  return { belag, hoehe, drehung, deko, feldring, staedte: alle.filter((s) => s.haeuser >= PLATZ_AB).length };
 }

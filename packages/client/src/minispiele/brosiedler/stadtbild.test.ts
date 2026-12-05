@@ -141,6 +141,19 @@ describe('Stadtbild', () => {
     expect(acker).toBeGreaterThan(20);
   });
 
+  it('meldet Feldring-Felder, auf denen nur ein Baum über den Acker entscheidet', () => {
+    const k = insel(80, 80);
+    const geb = stadt(k, 12, 12, 5);
+    const ohne = stadtplan(k, geb);
+    const i = ohne.belag.findIndex((b, j) => b === BELAG.acker && ohne.feldring[j] === 1);
+    expect(i).toBeGreaterThanOrEqual(0);
+    (k.baum as Uint8Array)[i] = 1;
+    const mit = stadtplan(k, geb);
+    // Der Adapter plant neu, wenn sich dort ein Baum ändert — dafür muss das Feld markiert bleiben.
+    expect(mit.belag[i]).toBe(BELAG.keiner);
+    expect(mit.feldring[i]).toBe(1);
+  });
+
   it('kleine Siedlungen bleiben ohne Mauer, ganz kleine auch ohne Feldring', () => {
     const k = insel();
     const p = stadtplan(k, stadt(k, 10, 10, 2));
