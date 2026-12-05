@@ -364,7 +364,8 @@ test('alle 12 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', 
   // 12 seit dem 04.12.2026: Golf (Tuerchen 12) und Zauberer (Tuerchen 8) sind
   // in der App spielbar (Update 1.3).
   // 11 seit dem 04.12.2026 abends: Bauernskat hat ein Modul (Tuerchen 23).
-  assert.equal(bald.length, 11);
+  // 10 seit dem 05.12.2026: Mau-Mau hat ein Modul (Tom).
+  assert.equal(bald.length, 10);
   for (const spiel of bald) {
     assert.equal(spiel.abstimmbar, true, spiel.id);
     const res = await s.app.inject({ method: 'POST', url: `/api/games/${spiel.id}/vote`, headers: s.anna('app') });

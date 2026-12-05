@@ -22,6 +22,8 @@ export function bannerFuer(gameId: string): string {
   if (gameId === 'kegeln') return '/kegeln/kachel.webp';
   // Bauernskat (04.12.2026): das gemalte Bild der Vorschau, ein eigenes Banner gibt es noch nicht.
   if (gameId === 'bauernskat') return '/hub/bald-bauernskat.webp';
+  // Mau-Mau (05.12.2026): ebenso das Bild der Vorschau.
+  if (gameId === 'maumau') return '/hub/bald-maumau.webp';
   const name: Record<string, string> = {
     wizard: 'zauberer',
     easypoker: 'poker',

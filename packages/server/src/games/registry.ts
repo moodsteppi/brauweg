@@ -24,6 +24,7 @@ import { cambio } from '@brauweg/game-cambio';
 import { doppelkopf } from '@brauweg/game-doppelkopf';
 import { brobluff } from '@brauweg/game-brobluff';
 import { bauernskat } from '@brauweg/game-bauernskat';
+import { maumau } from '@brauweg/game-maumau';
 import { kegeln } from '@brauweg/game-kegeln';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
@@ -60,6 +61,7 @@ const MODULES: readonly AnyGameModule[] = [
   dreckbro as unknown as AnyGameModule,
   wuerfelglanz as unknown as AnyGameModule,
   bauernskat as unknown as AnyGameModule,
+  maumau as unknown as AnyGameModule,
 ];
 
 /**
@@ -72,7 +74,7 @@ const PREVIEW: readonly GameMeta[] = (
   [
     ['schafkopf', [4]],
     ['romme', [2, 3, 4, 5, 6]],
-    ['maumau', [2, 3, 4, 5]],
+    // `maumau` stand hier bis zum 05.12.2026 — jetzt ein Modul (Tom).
     ['backgammon', [2]],
     // `bauernskat` stand hier bis zum 04.12.2026 — jetzt ein Modul (Tuerchen 23).
     // Party-Runde mit Rollen und Nachtphase. Braucht freien Text zwischen
@@ -271,6 +273,10 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      (Robin). Im Dezember sperrt der Kalender es ohnehin bis zu seiner Tuer;
      danach entscheidet UMFANG, in dem `bauernskat` seit der Vorschau steht. */
   bauernskat: { web: 'spielbar', app: 'spielbar' },
+  /* Seit dem 05.12.2026 (Tom: „Mau vorbereiten“, Adventskalender). Im
+     Dezember sperrt der Kalender es bis zu seiner Tuer; danach entscheidet
+     UMFANG, in dem `maumau` seit der Vorschau steht. */
+  maumau: { web: 'spielbar', app: 'spielbar' },
   wuerfelglanz: { web: 'spielbar', app: 'spielbar' },
   /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
      auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am

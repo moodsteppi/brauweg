@@ -43,6 +43,7 @@ export const SPIELNAMEN: Readonly<Record<string, string>> = {
   brochess: 'BroChess',
   dreckbro: 'DreckBro',
   bauernskat: 'Bauernskat',
+  maumau: 'Mau-Mau',
   wuerfelglanz: 'Würfelglanz',
   browort: 'Browort',
 };

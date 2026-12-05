@@ -80,10 +80,11 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   },
   // Nur zu zweit, der Bock hat mindestens drei Plaetze.
   bauernskat: { aus: 'Nur zu zweit.' },
+  // Seit dem 05.12.2026 ein Modul; als Bock-Station noch nicht ausgemessen.
+  maumau: { aus: 'Noch nicht als Station ausgemessen.' },
   // Vorschau-Spiele ohne Modul — sie koennen ohnehin keine Station sein.
   schafkopf: undefined,
   romme: undefined,
-  maumau: undefined,
   schwimmen: undefined,
   backgammon: undefined,
   werwolf: undefined,
