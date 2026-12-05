@@ -26,8 +26,9 @@ nach diesem Muster:
 | Planung | Update-Tag festlegen (was muss bis wann da sein?), Stichtag 2–3 Tage davor, Umfang und nötige Railway-Variablen in die Release-Datei | Robin, Tom |
 | Stichtag | Testvariablen auf staging zurücknehmen (z. B. `UMFANG_KALENDER_HEUTE`); fester Zweig `git push origin <sha>:refs/heads/release/<datum>`; PR `release/<datum>` → `main` anlegen, **nicht mergen**, CI muss grün werden | Claude |
 | Stichtag | Build aus genau diesem Commit gegen die Produktion (`werkzeug/app/ios-testflight.sh`, `API_BASE` leer), kurz gegen den Prod-Server ansehen, einreichen mit **manueller Veröffentlichung** | Tom |
+| Stichtag | Android: Der Push auf `release/<datum>` startet „Android-APK" von selbst; das AAB `brauweg-play-<Version>-<Lauf>-<Commit>` in Play hochladen (Test-Track bzw. Produktion mit **verwalteter Veröffentlichung**, 4.12) | Tom |
 | Ablehnung | Korrektur auf den Release-Zweig, neuer Build, neu einreichen | Claude, Tom |
-| Update-Tag | Railway-Variablen setzen → Release-PR mergen → Deploy abwarten → App veröffentlichen → Rückfluss-PR als Merge-Commit freigeben | Claude, Tom |
+| Update-Tag | Railway-Variablen setzen → Release-PR mergen → Deploy abwarten → App veröffentlichen (iOS und Android) → Rückfluss-PR als Merge-Commit freigeben | Claude, Tom |
 
 Zwischen zwei Update-Tagen geht kein Code nach `main`. Railway-Variablen
 (etwa neue Türchen in `UMFANG_KALENDER`) dürfen sich ändern, sie gelten für
@@ -414,7 +415,10 @@ GitHub → Actions → **„Android-APK" → Run workflow**. Nach ~10 Minuten li
 unter dem Lauf das Artefakt `brauweg-test-<N>` mit `app-debug.apk`. Die APK
 heißt „Brauweg Test", spricht mit **Staging** und lässt sich neben der
 Store-Fassung installieren (am Handy „Installation aus unbekannten Quellen"
-erlauben). Bewusst nur von Hand, wegen des Actions-Kontingents.
+erlauben). Von Hand — und seit dem 05.12.2026 zusätzlich von selbst bei
+jedem Push auf `release/**` (Release-Takt, Abschnitt 0); auf `staging` nicht,
+wegen des Actions-Kontingents. Die Artefakte heißen
+`brauweg-test-<Version>-<Lauf>-<Commit>` bzw. `brauweg-play-…`.
 
 Lokal geht es ebenso, sobald ein JDK 21 und das Android-SDK da sind:
 
@@ -696,8 +700,12 @@ Schlüssel da sind — Variablen, Anlässe und Prüfweg stehen in `docs/PUSH.md`
   `firebaseProjektId`, `firebaseSenderId` — als Gradle-Eigenschaften oder in
   `apps/android/firebase.properties` (ignoriert). Eine
   `google-services.json` braucht es nicht; die Hülle meldet Firebase selbst
-  an. Für die CI wären das vier weitere Secrets und eine Zeile im Workflow
-  — noch nicht verdrahtet.
+  an. In der CI seit dem 05.12.2026 verdrahtet: die vier Secrets
+  `ANDROID_FIREBASE_APP_ID`, `ANDROID_FIREBASE_API_KEY`,
+  `ANDROID_FIREBASE_PROJEKT_ID`, `ANDROID_FIREBASE_SENDER_ID` — **alle vier
+  oder keins**. Sind sie da, baut das AAB von selbst mit `-Ppush=an`; die
+  Zusammenfassung des Laufs sagt „Push: an" bzw. „Push: aus". Die Test-APK
+  bleibt ohne Push.
 - **Absprache mit dem Client** (dieselben Namen übernimmt die iOS-Hülle):
   - `window.BRAUWEG_APP.push` — `true`, wenn diese App Push kann.
   - `BrauwegNativ.pushErlauben()` — der Client bittet um Benachrichtigungen,
@@ -709,6 +717,62 @@ Schlüssel da sind — Variablen, Anlässe und Prüfweg stehen in `docs/PUSH.md`
 - **Data Safety** ändert sich mit Push: Das Token ist eine Geräte-Kennung
   („Geräte- oder andere IDs", App-Funktion, nicht geteilt). Vor dem ersten
   Build mit Push das Formular nachziehen.
+- **Antippen führt an den Tisch** (seit 05.12.2026, wie iOS): Die Hülle
+  liest `tableId`/`gameId` aus der Mitteilung und meldet sie als
+  `brauweg:push-tisch` bzw. `window.BRAUWEG_APP.pushTisch` — auch beim
+  Kaltstart.
+
+### 4.11 Android 1.3 — derselbe Stand wie iOS 1.3 (05.12.2026)
+
+Die Hülle kann seit Version 1.3 alles, was die iOS-Hülle 1.3 kann; der
+Web-Client ist ohnehin derselbe. Was dazukam:
+
+| | iOS | Android (wie) |
+| --- | --- | --- |
+| Links | `/beitritt/…`, `/broremote` (`?spiel=`, `#…`), `/ice-clash`, `/tanks-online` (`?raum=`) | dieselben Pfade, `Huelle.pfadFuerLink`; Staging-Links nur in der Staging-App |
+| Querformat | nur auf `/broremote`, `/tanks-online` | ebenso, `setzeAusrichtung` (Tablets drehen frei) |
+| Pflicht-Update | eigene Prüfung gegen den App Store | Play In-App Updates, *sofort*-Ablauf; nur bei Installation aus Play |
+| Ton ohne erstes Tippen | `mediaTypesRequiringUserActionForPlayback = []` | `mediaPlaybackRequiresUserGesture = false` |
+| Schriftgröße | fest | `textZoom = 100` (Systemschrift verzieht keine Tische) |
+| Wach-Halten | Zähler | derselbe Zähler im Vorspann |
+| BroRemote im LAN | Network.framework, QR mit Kamera | Java-WebSocket, QR über den Scanner von Google Play (**keine Kameraerlaubnis**) |
+| App im Hintergrund | `brauweg:hintergrund` | ebenso (`onStop`) |
+| Würfelglanz | ja | ja (seit 05.12.2026, `nurIos` heißt „nur in den Apps") |
+| `faehigkeiten` im Vorspann | — | `teilen`, `wachHalten`, `summen`, `pushErlauben` (mit Push), `broremote`, `pflichtUpdate` |
+
+Neue Bibliotheken: `app-update-ktx` (Play), `Java-WebSocket`,
+`play-services-code-scanner`. **Keine neue Berechtigung** — der Scanner
+läuft in Google Play, nicht in der App. Data Safety bleibt deshalb gleich.
+
+### 4.12 Android-Start zum Update-Tag — Liste für Tom
+
+Ziel: Android geht **mit demselben Release-Zweig** wie iOS 1.3 in den
+**internen Test** (sofort, ohne Prüfung) und den geschlossenen Test (4.3).
+Produktion erst nach den 14 Tagen.
+
+1. **Konto-Art klären** (Robin/Tom): privates Konto → 12 Tester, 14 Tage
+   (4.3). Organisationskonto (D-U-N-S der GmbH) → ohne diese Hürde.
+2. **Upload-Schlüssel** als die vier Secrets `ANDROID_UPLOAD_*` (4.6).
+   Ohne sie ist das AAB unsigniert, und Play nimmt es nicht.
+3. **AAB holen:** Seit dem 05.12.2026 baut „Android-APK" **von selbst bei
+   jedem Push auf `release/**`**. Unter dem Lauf liegt
+   `brauweg-play-<Version>-<Lauf>-<Commit>` — der Commit im Namen muss der
+   des Release-Zweigs sein, aus dem auch iOS gebaut ist.
+4. **Interner Test zuerst:** *Testen → Interner Test* → AAB hochladen.
+   Beim ersten Upload „Von Google generierten Schlüssel" (4.7).
+5. **Store-Eintrag, Screenshots, Data Safety (4.4), Inhaltsbewertung (4.5),
+   Zielgruppe 18+, Datenschutz-URL, App-Zugriff (Demo-Konto)** — Texte in
+   `docs/store/`.
+6. **Fingerabdruck:** SHA-256 des App-Signaturschlüssels → Railway
+   `ANDROID_SHA256` (4.7). Darf zwischendurch gesetzt werden (Regel 8:
+   Variablen sind kein Code).
+7. **Push (optional):** Firebase-Projekt (`docs/PUSH.md`), dann die vier
+   `ANDROID_FIREBASE_*`-Secrets (4.10) und `FCM_SERVICE_ACCOUNT` auf dem
+   Server. Ohne sie läuft die App, fragt aber nie nach Mitteilungen.
+8. **Am Handy prüfen** (aus Play installiert, nicht die Test-APK): Hub,
+   Kalender, Shop ohne Edelstein-Kauf, kein Apple-/Google-Knopf, Würfelglanz,
+   BroRemote mit QR, Einladungslink aus WhatsApp, Querformat auf
+   BroRemote, Offline-Schild (Flugmodus), Zurück-Taste am Tisch.
 
 ---
 
