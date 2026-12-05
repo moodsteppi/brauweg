@@ -30,12 +30,11 @@ import {
   ladeEinstellungen,
   ladePlatz,
   letzterPlatz,
-  loesche,
   plaetze as lesePlaetze,
-  speichere,
   speichereEinstellungen,
   type Einstellungen,
 } from './oberflaeche/speicher';
+import { abgleichen, loescheUeberall, sichere } from './oberflaeche/wolke';
 import stil from './oberflaeche/oberflaeche.module.css';
 
 type Schirm =
@@ -71,6 +70,18 @@ export function Brosiedler({
 
   const neuLesen = useCallback(() => setPlaetze(lesePlaetze()), []);
 
+  // Beim Öffnen mit der Sicherung am Server abgleichen (oberflaeche/wolke.ts): Eine Siedlung von
+  // einem anderen Gerät kommt so ins Menü. Bis die Antwort da ist, zeigt das Menü den Stand im Gerät.
+  useEffect(() => {
+    let aktiv = true;
+    void abgleichen().then((geaendert) => {
+      if (aktiv && geaendert) neuLesen();
+    });
+    return () => {
+      aktiv = false;
+    };
+  }, [neuLesen]);
+
   // Beispielstand zum Testen (Robin, 29.11.2026: „ein Spielstand, der etwas weiter ist“): Mit
   // `?siedlerdemo` in der Adresse kommt eine Siedlung nach fünf Spielstunden in den ersten freien
   // Platz, sonst in den letzten. Erzeugt von kern/demostand.test.ts — ein Bot hat sie gespielt.
@@ -91,7 +102,7 @@ export function Brosiedler({
         const liste = lesePlaetze();
         const frei = freierPlatz(liste);
         const platz = frei >= 0 ? frei : liste.length - 1;
-        const ok = speichere(platz, d.text, { ...d.kopf, gespeichert: Date.now() });
+        const ok = sichere(platz, d.text, { ...d.kopf, gespeichert: Date.now() });
         neuLesen();
         setDemoMeldung(ok ? tf('brosiedler.demo.gelegt', { n: platz + 1 }) : t('brosiedler.speichern.fehler'));
       })
@@ -127,7 +138,7 @@ export function Brosiedler({
           weg = { weg: nachrechnen(stand, abwesend), abwesend };
           // Sofort sichern: Sonst rechnete ein Absturz gleich danach dieselbe Zeit ein zweites Mal nach.
           const s = sichtFuer(stand, 0);
-          speichere(platz, speichern(stand), { ...p.kopf, takt: stand.takt, gespeichert: Date.now(), bewohner: s.eigen.bewohnerGesamt, stufe: STUFEN.indexOf(s.eigen.hoechsteStufe) });
+          sichere(platz, speichern(stand), { ...p.kopf, takt: stand.takt, gespeichert: Date.now(), bewohner: s.eigen.bewohnerGesamt, stufe: STUFEN.indexOf(s.eigen.hoechsteStufe) });
         }
         setSchirm({ art: 'spiel', start: { stand, platz, weg } });
       } catch {
@@ -157,7 +168,7 @@ export function Brosiedler({
             setSchirm({ art: 'neu', entwurf: e, fehler: t('brosiedler.platz.voll') });
             return;
           }
-          const ok = speichere(platz, speichern(stand), {
+          const ok = sichere(platz, speichern(stand), {
             name: e.spielerName ?? '',
             takt: 0,
             gespeichert: Date.now(),
@@ -190,7 +201,7 @@ export function Brosiedler({
             onSpielen={spielen}
             onNeu={() => setSchirm({ art: 'neu' })}
             onLoeschen={(p) => {
-              loesche(p);
+              loescheUeberall(p);
               neuLesen();
             }}
             onEinstellungen={() => setEinstellungenOffen(true)}

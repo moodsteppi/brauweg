@@ -17,6 +17,7 @@ import type { Lektion, LernpfadAnsicht, LernserieKurz, Spieltag } from './lernen
 import { type LernSpiel, lernWeg } from './lernen/spiele';
 import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, QuadorleAnsicht, ClanwortAnsicht } from './browort/sicht';
 import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
+import type { Kopfzeile as BrosiedlerKopf } from './minispiele/brosiedler/oberflaeche/speicher';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { herkunft } from './herkunft';
@@ -1332,6 +1333,16 @@ export const api = {
   flyingbroErgebnis: (m: FlyingbroMeldung) => post<FlyingbroErgebnisAntwort>('/flyingbro/ergebnis', m),
   /** Shop im Spiel: nur mit Flugmeilen, nie mit Hub-Münzen (Spezifikation, „Shop im Spiel"). */
   flyingbroKauf: (id: string) => post<FlyingbroAnsicht>('/flyingbro/kauf', { id }),
+  /** Brosiedler: Köpfe der gesicherten Spielstände (minispiele/brosiedler/oberflaeche/wolke.ts). `kopf` null = gelöscht. */
+  brosiedlerPlaetze: () =>
+    request<{ plaetze: { platz: number; kopf: BrosiedlerKopf | null; gespeichert: number }[] }>('/brosiedler'),
+  /** Brosiedler: ein gesicherter Stand, `daten` gzip in Base64. */
+  brosiedlerPlatz: (platz: number) => request<{ kopf: BrosiedlerKopf; daten: string; gespeichert: number }>(`/brosiedler/platz/${platz}`),
+  /** Brosiedler: sichern. `ok: false`, wenn der Server schon einen neueren Stand hat. `keepalive` beim Verlassen der Seite. */
+  brosiedlerSichern: (platz: number, kopf: BrosiedlerKopf, daten: string, keepalive = false) =>
+    request<{ ok: boolean }>(`/brosiedler/platz/${platz}`, { method: 'POST', body: JSON.stringify({ kopf, daten }), keepalive }),
+  brosiedlerLoeschen: (platz: number, gespeichert: number) =>
+    post<{ ok: boolean }>(`/brosiedler/platz/${platz}/loeschen`, { gespeichert }),
   /** Kartenmanufaktur: bis jetzt nachrechnen und zeigen (manufaktur/sicht.ts). */
   manufaktur: () => request<ManufakturAntwort>('/manufaktur'),
   /** Ausbauen, Meister, Schicht, Presse freischalten, Umziehen. */

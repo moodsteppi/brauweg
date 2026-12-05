@@ -1977,3 +1977,31 @@ export const bockStation = pgTable(
     index('bock_station_tisch_idx').on(t.tableId),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Brosiedler (05.12.2026) — src/http/brosiedler-routen.ts, Migration 0050
+// ---------------------------------------------------------------------------
+
+/**
+ * Die drei Spielstände von Brosiedler je Konto, als Sicherung des Geräts.
+ * Gerechnet wird nur auf dem Gerät (der Kern liegt im Client); der Server
+ * verwahrt, damit eine Siedlung einen Gerätewechsel oder ein gelöschtes
+ * Safari übersteht. `daten` ist der Stand gzip-gepackt in Base64 — der Server
+ * liest ihn nie. `kopf` null heißt gelöscht: Die Zeile bleibt als Grabstein,
+ * sonst lüde ein zweites Gerät den gelöschten Stand beim nächsten Abgleich
+ * wieder hoch. `gespeichert` ist die Uhr des Geräts in ms; der neuere gewinnt.
+ */
+export const siedlungStand = pgTable(
+  'siedlung_stand',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    platz: smallint().notNull(),
+    kopf: jsonb().$type<unknown>(),
+    daten: text(),
+    gespeichert: bigint({ mode: 'number' }).notNull(),
+    aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.platz] })],
+);
