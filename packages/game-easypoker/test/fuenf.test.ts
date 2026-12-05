@@ -122,7 +122,7 @@ test('Bot tauscht nach Faustregel', () => {
 });
 
 test('Spielarten: Hold\'em-Kennungen bleiben, Five Card Draw mit Vorsilbe, alle gueltig', () => {
-  assert.deepEqual(SPIELARTEN.map((a) => a.id), ['locker', 'abend', 'hoch', 'fuenf-locker', 'fuenf-abend', 'fuenf-hoch', 'blackjack-locker', 'blackjack-abend', 'blackjack-hoch', 'ghost-locker', 'ghost-abend', 'ghost-hoch']);
+  assert.deepEqual(SPIELARTEN.map((a) => a.id), ['locker', 'abend', 'hoch', 'fuenf-locker', 'fuenf-abend', 'fuenf-hoch', 'blackjack-locker', 'blackjack-abend', 'blackjack-hoch', 'ghost-locker', 'ghost-abend', 'ghost-hoch', 'shuffle-locker', 'shuffle-abend', 'shuffle-hoch']);
   for (const art of SPIELARTEN) assert.deepEqual(pruefeRegeln(art.config), []);
   assert.equal((SPIELARTEN[3]!.config as { modus: string }).modus, 'fuenf');
   assert.ok(pruefeRegeln({ ...DEFAULT_REGELN, modus: 'omaha' }).length > 0);

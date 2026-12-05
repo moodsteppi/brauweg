@@ -59,6 +59,8 @@ const FELDER = [
   'uebertrag',
   'nachfrage',
   'verfallen',
+  'weiter',
+  'gemischt',
   'handNr',
   'handMax',
   'strasse',

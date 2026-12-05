@@ -24,13 +24,17 @@
  * `ghost`: Ghost Hold'em (Tom, 05.12.2026) — Hold'em mit einem Geist, der
  * zwei verdeckte Karten bekommt und nicht setzt. Wer die Hand gewinnt, muss
  * danach noch den Geist schlagen; verliert er, bleibt der Topf liegen und
- * kommt in die naechste Hand.
+ * kommt in die naechste Hand. In der Oberflaeche heisst er „Geisterbro".
+ * `shuffle`: Shuffle-Poker (Tom, 05.12.2026) — jeder sieht seine zwei Karten,
+ * dann wandern alle Handkarten in die Mitte, werden gemischt und neu verteilt
+ * (man kann die eigenen zurueckbekommen). Erst danach wird gesetzt, ab da
+ * ist es Hold'em.
  *
  * Optional, weil Regelsaetze von vor diesem Tag (gespeicherte Tische,
  * laufende Partien) das Feld nicht kennen — fehlt es, ist es Hold'em.
  */
-export type PokerModus = 'holdem' | 'fuenf' | 'blackjack' | 'ghost';
-export const POKER_MODI: readonly PokerModus[] = ['holdem', 'fuenf', 'blackjack', 'ghost'];
+export type PokerModus = 'holdem' | 'fuenf' | 'blackjack' | 'ghost' | 'shuffle';
+export const POKER_MODI: readonly PokerModus[] = ['holdem', 'fuenf', 'blackjack', 'ghost', 'shuffle'];
 
 /**
  * Hoechstens drei Karten tauschen. Die Zahl ist nicht frei: Zu sechst liegen
@@ -49,7 +53,7 @@ export interface EasyPokerRegeln {
 }
 
 export function modusVon(regeln: EasyPokerRegeln): PokerModus {
-  return regeln.modus === 'fuenf' || regeln.modus === 'blackjack' || regeln.modus === 'ghost' ? regeln.modus : 'holdem';
+  return regeln.modus !== undefined && POKER_MODI.includes(regeln.modus) ? regeln.modus : 'holdem';
 }
 
 /**

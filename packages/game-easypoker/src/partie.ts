@@ -129,7 +129,7 @@ function mische<T>(liste: readonly T[], zufall: () => number): T[] {
  * dieselben), danach `tausch` (keine Setzrunde: jeder tauscht einmal) und
  * `nachTausch` fuer die zweite Setzrunde.
  */
-export type Strasse = 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen' | 'nachfrage';
+export type Strasse = 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen' | 'nachfrage' | 'mischen';
 
 /** Reihenfolge der Abschnitte je Modus. Eine Stelle, damit nichts auseinanderlaeuft. */
 const STRASSEN: Readonly<Record<PokerModus, readonly Strasse[]>> = {
@@ -139,6 +139,8 @@ const STRASSEN: Readonly<Record<PokerModus, readonly Strasse[]>> = {
   // Aufdecken des Flops und dessen Setzrunde (siehe `schliesseStrasse`).
   blackjack: ['preflop', 'flop', 'turn', 'river'],
   ghost: ['preflop', 'flop', 'turn', 'river'],
+  // Das Mischen kommt vor der ersten Setzrunde und steht deshalb nicht in der Reihe (siehe `gibHand`).
+  shuffle: ['preflop', 'flop', 'turn', 'river'],
 };
 
 /** Wie viele Karten am Anfang einer Strasse aufgedeckt werden. */
@@ -151,12 +153,13 @@ const NEUE_BRETTKARTEN: Readonly<Record<Strasse, number>> = {
   nachTausch: 0,
   ziehen: 0,
   nachfrage: 0,
+  mischen: 0,
 };
 
 /** Handkarten je Modus. */
-const HANDKARTEN: Readonly<Record<PokerModus, number>> = { holdem: 2, fuenf: 5, blackjack: 2, ghost: 2 };
+const HANDKARTEN: Readonly<Record<PokerModus, number>> = { holdem: 2, fuenf: 5, blackjack: 2, ghost: 2, shuffle: 2 };
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen' | 'nochEine';
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen' | 'nochEine' | 'weiter';
 
 /**
  * Was ein Spieler tun kann.
@@ -200,6 +203,11 @@ export type EasyPokerAktion =
    * Alle Sitze mit Jetons antworten gleichzeitig.
    */
   | { readonly typ: 'nochEine'; readonly ja: boolean }
+  /**
+   * Shuffle-Poker: „Weiter" — ich habe meine Karten gesehen. Sind alle
+   * weiter (oder ist die Frist um), wird gemischt.
+   */
+  | { readonly typ: 'weiter' }
   /**
    * Anzeigename fuer dieses Spiel. Kein Spielzug: steht nicht in
    * `legalActions`, aendert weder Zugrecht noch Jetons und ist deshalb auch
@@ -365,6 +373,10 @@ export interface EasyPokerPartie {
   readonly nachfrage?: Readonly<Record<number, boolean>>;
   /** Ghost Hold'em: Am Ende lag noch ein Pot, und keine Runde mehr — er ist verfallen. */
   readonly verfallen?: number;
+  /** Shuffle-Poker: wer in dieser Hand schon „Weiter" getippt hat. */
+  readonly weiter?: readonly number[];
+  /** Shuffle-Poker: In dieser Hand wurde schon gemischt (fuer die Animation). */
+  readonly gemischt?: boolean;
 }
 
 export function modusDer(partie: EasyPokerPartie): PokerModus {
@@ -539,8 +551,13 @@ function gibHand(partie: EasyPokerPartie): EasyPokerPartie {
     fertigGezogen: [],
     ueberkauft: [],
     geist,
+    weiter: [],
+    gemischt: false,
   };
 
+  // Shuffle-Poker: erst ansehen, mischen, neu verteilen — gesetzt wird erst danach.
+  // Die Blinds liegen schon; sie sind Pflicht, kein Setzen.
+  if (modusVon(partie.regeln) === 'shuffle') return { ...gegeben, strasse: 'mischen', dran: null };
   return starteStrasse(gegeben, 'preflop');
 }
 
@@ -785,6 +802,10 @@ export function setzSpanne(
 }
 
 export function erlaubteZuege(partie: EasyPokerPartie, sitz: number): EasyPokerAktion[] {
+  if (partie.strasse === 'mischen') {
+    const bereit = partie.weiter ?? [];
+    return !partie.fertig && partie.imSpiel.includes(sitz) && !bereit.includes(sitz) ? [{ typ: 'weiter' }] : [];
+  }
   if (partie.strasse === 'nachfrage') {
     return kannAntworten(partie, sitz) ? [{ typ: 'nochEine', ja: true }, { typ: 'nochEine', ja: false }] : [];
   }
@@ -866,6 +887,12 @@ export function fuehreAus(
 
   if (partie.fertig) throw new Error('Partie ist zu Ende');
   if (partie.ergebnis !== null) throw new Error('Schaupause laeuft');
+  if (partie.strasse === 'mischen' || aktion.typ === 'weiter') {
+    if (aktion.typ !== 'weiter' || !erlaubteZuege(partie, sitz).length) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+    const weiter = [...(partie.weiter ?? []), sitz];
+    const mitWeiter: EasyPokerPartie = { ...partie, weiter, letzteAktion: { sitz, art: 'weiter', betrag: null } };
+    return partie.imSpiel.every((s) => weiter.includes(s)) ? mischeHandkarten(mitWeiter) : mitWeiter;
+  }
   if (partie.strasse === 'nachfrage' || aktion.typ === 'nochEine') {
     if (aktion.typ !== 'nochEine' || !kannAntworten(partie, sitz)) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
     return beantworte(partie, sitz, aktion.ja === true);
@@ -1247,7 +1274,31 @@ function besteBlackjack(
  * Blaetter auf dem Tisch, und wer sie nicht sieht, versteht nicht, warum
  * sein Stapel kleiner geworden ist.
  */
+/**
+ * Shuffle-Poker: Wie lange man seine Karten ansehen darf, bevor gemischt
+ * wird (Tom: „nach höchstens 10 Sekunden geht es automatisch weiter").
+ * Gemessen wird von der Plattform als Schaupause — das Modul hat keine Uhr.
+ */
+export const MISCHEN_MS = 10_000;
+
+/**
+ * Shuffle-Poker: alle Handkarten in die Mitte, mischen, je zwei zurueck.
+ * Eigener Zufallsstrom (Handnummer weit verschoben), damit das Mischen nicht
+ * vom Geben abhaengt und trotzdem aus der Saat folgt.
+ */
+function mischeHandkarten(partie: EasyPokerPartie): EasyPokerPartie {
+  const reihe = reihumLinksVon(partie.geber, sitzeVon(partie)).filter((s) => partie.imSpiel.includes(s));
+  const mitte = reihe.flatMap((s) => partie.hand[s] ?? []);
+  const gemischt = mische(mitte, handZufall(partie.saat, partie.handNr + 0x40000000));
+  const hand: Record<number, readonly Karte[]> = { ...partie.hand };
+  reihe.forEach((s, i) => {
+    hand[s] = gemischt.slice(i * 2, i * 2 + 2);
+  });
+  return starteStrasse({ ...partie, hand, gemischt: true, weiter: [], letzteAktion: null }, 'preflop');
+}
+
 export function pauseDauerMs(partie: EasyPokerPartie): number | null {
+  if (!partie.fertig && partie.strasse === 'mischen') return MISCHEN_MS;
   if (partie.fertig || partie.ergebnis === null) return null;
   // Ghost Hold'em: Der Geist deckt auf — das braucht seine Zeit, auch nach einer Aufgabe.
   if (partie.ergebnis.geist) return 4200;
@@ -1265,6 +1316,8 @@ export function pauseDauerMs(partie: EasyPokerPartie): number | null {
  * der ersten Pleite zu Ende.
  */
 export function beendePause(partie: EasyPokerPartie): EasyPokerPartie {
+  // Shuffle-Poker: Frist um — gemischt wird auch ohne „Weiter" von allen.
+  if (!partie.fertig && partie.strasse === 'mischen') return mischeHandkarten(partie);
   if (partie.ergebnis === null || partie.fertig) return partie;
 
   const abgeschlossen = partie.abgeschlossen + 1;

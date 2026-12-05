@@ -18539,3 +18539,30 @@ html.tablet.tablet-quer {
 @media (prefers-reduced-motion: reduce) { .poker-geist-dreh { animation: none; } }
 .poker-geisterpot { display: block; font: 700 11px/1.2 system-ui; font-style: normal; color: #cfe0ff; }
 .poker-band-geist[data-ausgang='geist'] { color: #ffd36b; }
+
+/* ---- Poker: Shuffle-Poker (Tom, 05.12.2026) --------------------------------
+   Nach dem Mischen einmal je Hand: Alle Handkarten fliegen in die Mitte, werden
+   gemischt und wieder verteilt. Läuft über die Tischmitte und endet unsichtbar. */
+.poker-mischen {
+  --poker-kb: calc(var(--poker-hand-karte, 60px) * 0.5);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  animation: poker-mischen-weg 1700ms ease-in forwards;
+}
+.poker-mischen-karte {
+  grid-area: 1 / 1;
+  animation: poker-mischen-flug 1500ms cubic-bezier(0.45, 0, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 25ms);
+}
+@keyframes poker-mischen-flug {
+  0% { transform: translate(calc((var(--i) - var(--n) / 2) * 30px), 180px) rotate(0deg); opacity: 0; }
+  25% { transform: translate(0, 0) rotate(calc(var(--i) * 13deg)); opacity: 1; }
+  55% { transform: translate(calc(var(--i) * 3px - 12px), 0) rotate(calc(var(--i) * -17deg)); }
+  100% { transform: translate(calc((var(--i) - var(--n) / 2) * 40px), 260px) rotate(0deg); opacity: 0; }
+}
+@keyframes poker-mischen-weg { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .poker-mischen { display: none; } }

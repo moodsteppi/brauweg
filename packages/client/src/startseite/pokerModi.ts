@@ -9,7 +9,8 @@
  * dort fehlt, ist auch hier nicht waehlbar.
  *
  * `bald` sind Modi, die Tom angekuendigt hat und die noch kein Modul haben
- * (EX-Poker). Blackjack-Poker und Ghost Hold'em sind seit dem 05.12.2026 spielbar. Sie stehen sichtbar, aber
+ * Seit dem 05.12.2026 sind alle angekuendigten spielbar: Blackjack-Poker,
+ * Geisterbro (Ghost Hold'em) und Shuffle-Poker (vorher „EX-Poker“). Sie stehen sichtbar, aber
  * gesperrt da, damit die Auswahl schon so aussieht, wie sie werden soll.
  */
 
@@ -36,7 +37,8 @@ export const POKER_MODI_ANZEIGE: readonly PokerModusAnzeige[] = [
   },
   {
     id: 'ghost',
-    name: "Ghost Hold'em",
+    // In der App „Geisterbro“ (Tom, 05.12.2026); die Kennung bleibt `ghost`.
+    name: 'Geisterbro',
     text: "Hold'em mit einem Geist. Wer die Hand gewinnt, muss noch den Geist schlagen — sonst bleibt der Pot für die nächste Hand liegen.",
     vorsilbe: 'ghost-',
   },
@@ -46,7 +48,13 @@ export const POKER_MODI_ANZEIGE: readonly PokerModusAnzeige[] = [
     text: "Hold'em, und deine zwei Karten zählen auf 21. Nach dem Flop ziehen alle verdeckt nach. Halber Topf für die beste Pokerhand, halber für den besten Blackjack.",
     vorsilbe: 'blackjack-',
   },
-  { id: 'ex', name: 'EX-Poker', text: 'Kommt bald.' },
+  {
+    // Früher als „EX-Poker“ angekündigt (Tom, 05.12.2026: jetzt Shuffle-Poker).
+    id: 'shuffle',
+    name: 'Shuffle-Poker',
+    text: "Sieh dir deine zwei Karten an — dann werden alle Handkarten gemischt und neu verteilt. Erst danach wird gesetzt, ab da ist es Hold'em.",
+    vorsilbe: 'shuffle-',
+  },
 ];
 
 export const POKER_EINSAETZE = ['locker', 'abend', 'hoch'] as const;

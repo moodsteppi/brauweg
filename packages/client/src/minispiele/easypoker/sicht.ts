@@ -22,7 +22,7 @@ export interface Bewertung {
   karten: Karte[];
 }
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen' | 'nochEine';
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen' | 'nochEine' | 'weiter';
 
 export interface LetzteAktion {
   sitz: number;
@@ -65,7 +65,7 @@ export interface BlackjackWert {
 
 export interface EasyPokerSicht {
   /** Hold'em oder Five Card Draw (seit dem 04.12.2026). */
-  modus: 'holdem' | 'fuenf' | 'blackjack' | 'ghost';
+  modus: 'holdem' | 'fuenf' | 'blackjack' | 'ghost' | 'shuffle';
   /** Five Card Draw: getauschte Karten je Sitz in dieser Hand; fehlt = noch nicht getauscht. */
   getauscht: Record<number, number>;
   tauschMax: number;
@@ -80,9 +80,12 @@ export interface EasyPokerSicht {
   uebertrag: number;
   nachfrage: Record<number, boolean>;
   verfallen: number;
+  /** Shuffle-Poker (seit dem 05.12.2026): wer „Weiter“ getippt hat; ob in dieser Hand gemischt wurde. */
+  weiter: number[];
+  gemischt: boolean;
   handNr: number;
   handMax: number;
-  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen' | 'nachfrage';
+  strasse: 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen' | 'nachfrage' | 'mischen';
   brett: Karte[];
   meineKarten: Karte[];
   gegnerKarten: Karte[] | null;

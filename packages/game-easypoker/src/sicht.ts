@@ -63,6 +63,10 @@ export interface EasyPokerSicht {
   readonly nachfrage: Readonly<Record<number, boolean>>;
   /** Ghost Hold'em: Am Ende verfallener Pot, sonst 0. */
   readonly verfallen: number;
+  /** Shuffle-Poker: wer schon „Weiter" getippt hat (nur in `strasse: 'mischen'`). */
+  readonly weiter: readonly number[];
+  /** Shuffle-Poker: in dieser Hand wurde gemischt — die Handkarten sind die neuen. */
+  readonly gemischt: boolean;
   readonly handNr: number;
   readonly handMax: number;
   readonly strasse: Strasse;
@@ -179,6 +183,8 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
     uebertrag: partie.uebertrag ?? 0,
     nachfrage: partie.nachfrage ?? {},
     verfallen: partie.verfallen ?? 0,
+    weiter: partie.weiter ?? [],
+    gemischt: partie.gemischt ?? false,
     modus: modusDer(partie),
     getauscht: partie.getauscht ?? {},
     tauschMax: TAUSCH_MAX,
