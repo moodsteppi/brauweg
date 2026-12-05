@@ -39,7 +39,7 @@ const SITZE = [
   { seat: 0, displayName: 'Robin', accountId: 'r', avatarUrl: null, isBot: false },
   { seat: 1, displayName: 'Tom', accountId: 't', avatarUrl: null, isBot: false },
   { seat: 2, displayName: null, accountId: null, avatarUrl: null, isBot: true },
-  { seat: 3, displayName: 'Lea', accountId: 'l', avatarUrl: null, isBot: false },
+  { seat: 3, displayName: 'Ida', accountId: 'l', avatarUrl: null, isBot: false },
 ];
 
 export function probeFall(): string {
@@ -110,7 +110,7 @@ export function ProbeTafelrundeNeu(): React.JSX.Element {
         wartende={[
           { id: 'r', name: 'Robin', bildUrl: null },
           { id: 't', name: 'Tom', bildUrl: null },
-          { id: 'l', name: 'Lea', bildUrl: null },
+          { id: 'l', name: 'Ida', bildUrl: null },
           { id: 'm', name: 'Mats', bildUrl: null },
           { id: 'j', name: 'Jule', bildUrl: null },
         ]}

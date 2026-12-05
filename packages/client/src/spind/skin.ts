@@ -53,7 +53,7 @@ export function kachelBild(seltenheit: string): string {
  * Wo im Standbild einer Figur die Augen sitzen — für die Anprobe von Hut und
  * Brille (`AnprobeFigur.tsx`). Gemessen am ersten Bild der Bewegung `stand`
  * in einer Zelle von 384 × 384 (29.11.2026): Mitte zwischen den Pupillen
- * (`x`, `y`) und deren Abstand (`abstand`). Lea ist kleiner und steht tiefer,
+ * (`x`, `y`) und deren Abstand (`abstand`). Die Bommelmütze (`lea`) ist kleiner und steht tiefer,
  * Mia hat keinen Hut und den Kopf höher. Wer die Bildfolgen neu rendert,
  * misst hier nach — sonst sitzt die Brille auf der Stirn.
  */

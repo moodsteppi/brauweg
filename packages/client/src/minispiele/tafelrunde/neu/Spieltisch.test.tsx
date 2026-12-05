@@ -409,7 +409,7 @@ describe('Spieltisch', () => {
         sitze: [
           { seat: 1, displayName: 'Tom', accountId: 't', avatarUrl: null, isBot: false },
           { seat: 2, displayName: null, accountId: null, avatarUrl: null, isBot: true },
-          { seat: 3, displayName: 'Lea', accountId: 'l', avatarUrl: null, isBot: false },
+          { seat: 3, displayName: 'Ida', accountId: 'l', avatarUrl: null, isBot: false },
         ],
       });
       act(() => {
@@ -418,7 +418,7 @@ describe('Spieltisch', () => {
       const ende = screen.getByRole('status');
       expect(ende).toHaveTextContent('Sieg!');
       expect(ende).toHaveTextContent('Die anderen kämpfen noch …');
-      expect(within(ende).getByRole('button', { name: /KI 1 gegen Lea/ })).toHaveTextContent('läuft …');
+      expect(within(ende).getByRole('button', { name: /KI 1 gegen Ida/ })).toHaveTextContent('läuft …');
       fireEvent.click(within(ende).getByRole('button', { name: 'Zuschauen' }));
       // Jetzt laeuft der fremde Kampf, und das eigene Ergebnis ist weg.
       expect(screen.getByLabelText(/Sturmalbatros/)).toBeInTheDocument();
