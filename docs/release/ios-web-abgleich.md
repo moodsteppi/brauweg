@@ -1,5 +1,15 @@
 # Abgleich iOS ↔ Web (Stand `staging` 43215ba, 23.10.2026)
 
+> **Überholt seit der Plattform-Liste (05.12.2026):** Die Weichen fragen
+> nicht mehr `inApp`, sondern `kann('…')` aus
+> `packages/client/src/plattform.ts` — eine Tabelle mit je einer Zeile pro
+> Funktion und einer Spalte je Plattform (`web`, `ios`, `android`, Stufen
+> `an`/`aus`/`vorschau`). `plattform.test.ts` hält die Tabelle fest und wird
+> rot, wenn eine Datei außer der Hüllentechnik neu `inApp` importiert. Der
+> Server kennt `ios` und `android` einzeln (`plattformenVon`, Meta
+> `plattformen` statt `nurIos`); `app` bleibt als Alias gültig. Die
+> Bestandsaufnahme unten bleibt als Geschichte stehen.
+
 Projekt „Brauweg-Spielen Release-Fertig", Phase Abgleich, Aufgabe 1. Reine
 Bestandsaufnahme — es wurde kein Code geändert.
 
