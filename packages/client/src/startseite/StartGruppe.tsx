@@ -190,7 +190,7 @@ export function StartGruppe({
   // noch Bereit oder Starten, eingestellt wird alles im Modus wählen“). Ohne eigene Wahl
   // immer online, auch allein (Robin, 04.12.2026: „standardmäßig online spielen“). Findet
   // sich niemand, füllen nach der Wartezeit Bots mit Namen auf (server/src/botnamen.ts).
-  const [auffuellenWahl, setAuffuellenWahl] = useState<'bots' | 'online' | null>(() => liesAuffuellen());
+  const [auffuellenWahl, setAuffuellenWahl] = useState<Auffuellen | null>(() => liesAuffuellen());
   // Beim ersten Öffnen am Tag: die Tür von heute, solange sie zu ist — einmal je App-Start.
   // Entschieden wird EINMAL, wenn der Kalender da ist: Die Startseite rendert im
   // Gruppentakt neu, und nach dem Öffnen ist das Türchen „gesehen" — eine
@@ -447,10 +447,12 @@ export function StartGruppe({
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   const passt = passtZu(gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
-  const auffuellen: 'bots' | 'online' = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
+  const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
+  // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
+  const auffuellen: Auffuellen = auffuellenRoh === 'keine' && mitglieder.length < 2 ? 'online' : auffuellenRoh;
 
   /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
-  const starteGruppe = async (spiel: string, art: string | null, auffuellen: 'bots' | 'online' = 'online', countdown = true): Promise<void> => {
+  const starteGruppe = async (spiel: string, art: string | null, auffuellen: Auffuellen = 'online', countdown = true): Promise<void> => {
     if (beschaeftigt) return;
     setBeschaeftigt(true);
     try {
@@ -466,7 +468,7 @@ export function StartGruppe({
       }
       // Wahl und Start in einem Aufruf: Kein früheres Modus-Update kann dazwischenfunken.
       // Mit der Gruppe zuerst online suchen (Robin: „mit mehreren soll er online zuerst vorschlagen“).
-      if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen);
+      if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen === 'keine' ? 'bots' : auffuellen);
       const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown);
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
@@ -829,7 +831,7 @@ export function StartGruppe({
             try {
               const option = katalog.find(k => k.spiel === m.spiel);
               if (istEcht && (!option?.ziel || option.kategorie === 'arena')) {
-                const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen);
+                const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen === 'keine' ? 'bots' : fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen);
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               }
               try { localStorage.setItem(wahlSchluessel, JSON.stringify(m)); } catch { /* Sitzung bleibt spielbar. */ }
@@ -1187,8 +1189,8 @@ function ModusBlatt({
   katalog: readonly Modus[];
   gruppe: number;
   modus: StartWahl;
-  auffuellen: 'bots' | 'online';
-  onWahl: (m: StartWahl, auffuellen: 'bots' | 'online') => void;
+  auffuellen: Auffuellen;
+  onWahl: (m: StartWahl, auffuellen: Auffuellen) => void;
   onZu: () => void;
 }): React.JSX.Element {
   const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
@@ -1238,6 +1240,10 @@ function ModusBlatt({
     setWahl({...wahl, config: {...schwimmStart({...boot, ...aenderung})}});
   };
   const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
+  // Ob es einen Tisch genau in Gruppengröße gibt, entscheidet der Server (`seatCounts`); hier
+  // nur die Spanne aus dem Katalog, damit der Knopf nicht allein oder zu klein erscheint.
+  const nurWirMoeglich = !!gewaehlt && gruppe >= 2 && gruppe >= gewaehlt.min && gruppe <= gewaehlt.max && gewaehlt.kategorie !== 'arena';
+  const fuellenWirksam = fuellen === 'keine' && !nurWirMoeglich ? 'online' : fuellen;
   return (
     <Unterblatt
       titel="Modus wählen"
@@ -1249,12 +1255,16 @@ function ModusBlatt({
             <strong className="sg-modus-name">{gewaehlt?.name}</strong>
             {freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena') && (
               <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
-                <button type="button" role="radio" aria-checked={fuellen === 'bots'} data-an={fuellen === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
+                <button type="button" role="radio" aria-checked={fuellenWirksam === 'bots'} data-an={fuellenWirksam === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
                   Bots
                 </button>
-                <button type="button" role="radio" aria-checked={fuellen === 'online'} data-an={fuellen === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
+                <button type="button" role="radio" aria-checked={fuellenWirksam === 'online'} data-an={fuellenWirksam === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
                   Online
                 </button>
+                {/* Nur Freunde am Tisch (Tom, 05.12.2026) — wenn das Spiel genau eure Größe hat. */}
+                {nurWirMoeglich && <button type="button" role="radio" aria-checked={fuellen === 'keine'} data-an={fuellen === 'keine' || undefined} onClick={() => setFuellen('keine')} aria-label="Nur wir, ohne Bots">
+                  Nur wir
+                </button>}
               </div>
             )}
             {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (flags.length > 0 || wahl.spiel === 'doppelkopf')) &&
@@ -1265,7 +1275,7 @@ function ModusBlatt({
             <button
               type="button"
               className="sg-gold sg-breit"
-              onClick={() => onWahl({spiel:wahl.spiel,art,config,reise}, reise ? 'bots' : fuellen)}
+              onClick={() => onWahl({spiel:wahl.spiel,art,config,reise}, reise ? 'bots' : fuellenWirksam)}
               disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
@@ -1375,27 +1385,29 @@ function ModusBlatt({
 }
 
 /** Die kleine Zeile im Spielen-Knopf: Spiel, Spielart, wie aufgefüllt wird. */
-function modusZeile(modus: Modus, art: string | undefined, auffuellen: 'bots' | 'online' | null): string {
+function modusZeile(modus: Modus, art: string | undefined, auffuellen: Auffuellen | null): string {
   const teile = [modus.name];
   const einzel = art ? einzelVon(art) : null;
   const artName = einzel ? einzelName(einzel) : modus.arten?.find(a => a.id === art)?.name ?? (art ? spielartName(modus.spiel,art) : undefined);
   if (artName) teile.push(artName);
-  if (auffuellen) teile.push(auffuellen === 'bots' ? 'mit Bots' : 'online');
+  if (auffuellen) teile.push(auffuellen === 'bots' ? 'mit Bots' : auffuellen === 'keine' ? 'nur ihr' : 'online');
   return teile.join(' · ');
 }
 
 // Neuer Schlüssel seit dem 04.12.2026: Mit dem Wechsel auf „online“ als Vorgabe startet jeder
 // einmal online, auch wer früher „Bots“ gewählt hatte; die eigene Wahl gilt danach wieder.
+/** Wer freie Plätze füllt; `keine` = „Nur wir“, nur Freunde am Tisch. */
+type Auffuellen = 'bots' | 'online' | 'keine';
 const AUFFUELLEN_SCHLUESSEL = 'brauweg.start.auffuellen.v2';
-function liesAuffuellen(): 'bots' | 'online' | null {
+function liesAuffuellen(): Auffuellen | null {
   try {
     const wert = window.localStorage.getItem(AUFFUELLEN_SCHLUESSEL);
-    return wert === 'bots' || wert === 'online' ? wert : null;
+    return wert === 'bots' || wert === 'online' || wert === 'keine' ? wert : null;
   } catch {
     return null;
   }
 }
-function merkeAuffuellen(wert: 'bots' | 'online'): void {
+function merkeAuffuellen(wert: Auffuellen): void {
   try {
     window.localStorage.setItem(AUFFUELLEN_SCHLUESSEL, wert);
   } catch {

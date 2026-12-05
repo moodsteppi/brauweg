@@ -42,6 +42,9 @@ import { listFriendships, relationshipBetween } from '../social/service.js';
 import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
 /** So viele stehen höchstens zusammen — so viele, wie an einen Golftisch passen. */
+
+/** Wer freie Plätze füllt: Bots, die Mitspielersuche — oder niemand („Nur wir“, nur Freunde am Tisch). */
+export type Auffuellen = 'bots' | 'online' | 'keine';
 export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;
@@ -81,7 +84,7 @@ interface Gruppe {
   readonly code: string;
   fuehrt: string;
   mitglieder: Mitglied[];
-  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: 'bots' | 'online' };
+  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: Auffuellen };
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
   arena?: HeimArena;
@@ -90,7 +93,7 @@ interface Gruppe {
   zaehler: number;
   /** Ein Start läuft: ein zweiter (Doppeltipp, zweites Gerät) wird abgewiesen. */
   startet: boolean;
-  countdown?: { bis: number; auffuellen: 'bots' | 'online'; name: string };
+  countdown?: { bis: number; auffuellen: Auffuellen; name: string };
   startFehler?: string;
   /**
    * Die Gruppe sucht gerade gemeinsam Mitspieler (freie Plätze online
@@ -381,7 +384,7 @@ export class GruppenDienst {
     return this.sicht(gruppe, kontoId);
   }
 
-  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: 'bots' | 'online'): GruppenSicht {
+  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: Auffuellen): GruppenSicht {
     this.lebt(kontoId);
     const modul = requireModule(spiel);
     const gruppe = this.eigeneOderNeue(kontoId, name);
@@ -426,7 +429,7 @@ export class GruppenDienst {
     kontoId: string,
     name: string,
     wahl?: { spiel: GameId; art: string | null; config: unknown },
-    auffuellen: 'bots' | 'online' = 'bots',
+    auffuellen: Auffuellen = 'bots',
     mitCountdown = false,
   ): Promise<GruppenSicht> {
     this.lebt(kontoId);
@@ -473,10 +476,22 @@ export class GruppenDienst {
     // einzigen Gegner (Robin, 04.12.2026). Ohne Suchgröße bleibt es beim
     // kleinsten Tisch, in den die Gruppe passt (Schach zu zweit usw.).
     const such = modul.meta.suchSitze;
+    /*
+     * „Nur wir“ (Tom, 05.12.2026: „Bei Poker muss auch möglich sein nur mit
+     * Freunden zu spielen, auch mit 2-6 Freunden ohne Bots"): Der Tisch hat
+     * genau so viele Plätze wie die Gruppe, also bleibt keiner für einen Bot.
+     * Gibt es diese Tischgröße beim Spiel nicht (Skat zu zweit), wird nicht
+     * stillschweigend aufgefüllt, sondern abgelehnt — sonst säße doch ein Bot da.
+     */
+    if (auffuellen === 'keine' && !modul.meta.seatCounts.includes(besetzung.length)) {
+      throw badRequest('gruppePasstNicht');
+    }
     const sitze =
-      such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
-        ? such
-        : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
+      auffuellen === 'keine'
+        ? besetzung.length
+        : such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
+          ? such
+          : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     // Dieselbe Regel wie die Suche: erst die Rundenzahl der Spielart (Golf: alle Bahnen des Kurses).
     const runden = rundenFuer(modus.spiel, sitze, modus.config ?? null);
