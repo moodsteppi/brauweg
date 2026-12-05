@@ -11,8 +11,8 @@ import { Spind } from './Spind';
  * Leitung prüft — Kauf in Edelsteinen, danach Anziehen auf Platz `skin`.
  */
 
-vi.mock('../laufzeit', async (original) => ({
-  ...(await original<typeof import('../laufzeit')>()),
+vi.mock('../plattform', async (original) => ({
+  ...(await original<typeof import('../plattform')>()),
   mitEdelsteinen: () => true,
 }));
 

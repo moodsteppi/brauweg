@@ -18,8 +18,6 @@
  * laeuft. Fehlt es, ist dies ein Browser.
  */
 
-import { imUmfang } from './umfang';
-
 declare global {
   interface Window {
     BRAUWEG_APP?: {
@@ -55,18 +53,6 @@ const huelle = typeof window === 'undefined' ? undefined : window.BRAUWEG_APP;
 /** Laeuft der Client in der nativen Huelle? */
 export const inApp = huelle !== undefined;
 
-/**
- * Edelsteine zeigen? In der App vorerst nicht (Emile, 22.10.2026): Dort wird
- * nur mit erspielten Münzen gekauft. Der Server lehnt Edelstein-Käufe aus der
- * App ebenfalls ab (`nurMuenzenInApp`).
- *
- * Auf der Webseite haengt es am Umfang (`shop`, umfang.ts). Darum eine
- * Funktion und kein Wert: Der Umfang kommt erst mit `/api/me`, also nach dem
- * Laden dieser Datei — ein Wert stuende fest, bevor er bekannt ist.
- */
-export function mitEdelsteinen(): boolean {
-  return !inApp && imUmfang('shop');
-}
 
 /**
  * Die bevorzugten Sprachen des Geräts, wichtigste zuerst (z.B. `['de-DE', 'en']`).
@@ -88,6 +74,16 @@ export function geraeteSprachen(): readonly string[] {
 
 /** Vorsatz aller API-Aufrufe. Im Browser leer, also dieselbe Herkunft. */
 export const apiBase = (huelle?.apiBase ?? '').replace(/\/+$/, '');
+
+/**
+ * Anfang eines Links, den man weitergibt (Einladung, Tisch). In den Hüllen
+ * ist `location.origin` `brauweg://app` bzw. die Asset-Adresse von Android —
+ * ein Link, den kein anderes Handy öffnen kann. Dort steht der Server unter
+ * `apiBase`, und der liefert auch den Web-Client aus.
+ */
+export function linkBasis(): string {
+  return inApp && apiBase ? apiBase : window.location.origin;
+}
 
 /**
  * Eine Adresse, die der Server liefert (`avatarUrl: '/api/avatars/…'`), als

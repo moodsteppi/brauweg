@@ -108,7 +108,7 @@ const byId = new Map<GameId, AnyGameModule>(
  * noch in der Spielliste; den Einstieg macht der Hub selbst. Seine Kennung
  * im Umfang bleibt (`umfangKennungen`): Sie schaltet den Bock frei.
  */
-export function abstimmModiFuer(plattform: Plattform, umfang: Umfang = ALLES): (Omit<GameMeta, 'id'> & { id: string })[] {
+export function abstimmModiFuer(plattform: PlattformMitAlias, umfang: Umfang = ALLES): (Omit<GameMeta, 'id'> & { id: string })[] {
   if (!imUmfang(umfang, 'abstimmung')) return [];
   // Mit Kalender ist in der App alles Kommende eine Ueberraschung (src/kalender.ts).
   if (kalenderGilt(umfang.kalender, plattform)) return [];
@@ -135,7 +135,7 @@ export function abstimmModiFuer(plattform: Plattform, umfang: Umfang = ALLES): (
 export function umfangKennungen(): string[] {
   return [
     ...registry.all().map((meta) => meta.id as string),
-    ...abstimmModiFuer('app').map((modus) => modus.id),
+    ...abstimmModiFuer('ios').map((modus) => modus.id),
     // Der BroweG-Bock (src/bock/) — kein Modul, kein angekündigter Modus mehr,
     // aber weiter eine Kennung, die der Umfang freischaltet.
     'mehrkampf',
@@ -174,8 +174,32 @@ export function isPlayable(id: GameId): boolean {
  * Wo eine Anfrage herkommt. Die App erkennt der Server an ihrer Herkunft
  * (`APP_ORIGINS` in http/app.ts), alles andere ist die Webseite.
  */
-/** Historisches `app` bezeichnet iOS; Android bleibt bei seinen bisherigen App-Freigaben. */
-export type Plattform = 'web' | 'app' | 'android';
+export type Plattform = 'web' | 'ios' | 'android';
+
+/**
+ * `app` hieß iOS bis zum 05.12.2026 — aus der Zeit, als es nur eine App gab.
+ * Gespeichert steht es noch in Bock-Sitzen (`BockSitz.plattform`), und
+ * umgeschrieben wird dort nichts: Jede Funktion hier nimmt den alten Namen
+ * an und liest ihn als `ios`.
+ */
+export type PlattformMitAlias = Plattform | 'app';
+
+export function plattformNorm(plattform: PlattformMitAlias): Plattform {
+  return plattform === 'app' ? 'ios' : plattform;
+}
+
+/** Laeuft die Anfrage in einer der beiden Apps? */
+export function istApp(plattform: PlattformMitAlias): boolean {
+  return plattform !== 'web';
+}
+
+/**
+ * Auf welchen Plattformen es das Spiel ueberhaupt gibt (`meta.plattformen`,
+ * fuer Altbestand `nurIos`). `null` heisst: ueberall.
+ */
+export function plattformenVon(meta: { readonly plattformen?: readonly Plattform[]; readonly nurIos?: boolean }): readonly Plattform[] | null {
+  return meta.plattformen ?? (meta.nurIos ? ['ios', 'android'] : null);
+}
 
 /**
  * Was ein Spiel auf einer Plattform ist.
@@ -282,13 +306,14 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   werwolf: { web: 'bald', app: 'aus' },
 };
 
-// `nurIos` heißt seit dem 05.12.2026 „nur in den Apps": Würfelglanz darf auch
-// in die Android-Hülle (Teamentscheid vom 04.12. zum Play-Store-Start). Der
-// Name bleibt, bis die Plattform-Liste ihn ablöst — ein Umbenennen gehört
-// nicht in das laufende Release. Der Würfelglanz-Webtest ist nur auf der
-// Staging-Installation freigegeben.
-export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
-  if (!byId.get(id)?.meta.nurIos || plattform === 'app' || plattform === 'android') return true;
+// Gibt es das Spiel auf dieser Plattform? `meta.plattformen` (seit dem
+// 05.12.2026; davor `nurIos`, das als „beide Apps" weiter gilt). Würfelglanz
+// gibt es nur in den Apps; der Webtest ist nur auf der Staging-Installation
+// freigegeben.
+export function plattformErlaubt(id: GameId, plattform: PlattformMitAlias): boolean {
+  const meta = byId.get(id)?.meta;
+  const nur = meta ? plattformenVon(meta) : null;
+  if (!nur || nur.includes(plattformNorm(plattform))) return true;
   return id === 'wuerfelglanz' && plattform === 'web' && process.env.RAILWAY_ENVIRONMENT_NAME === 'staging';
 }
 
@@ -300,7 +325,8 @@ export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
  * `spielbar` und `bald` kennt. Die Vorgabe `ALLES` laesst `FREIGABE` allein
  * entscheiden, wie vor dem Schalter.
  */
-export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): Freigabe {
+export function freigabeAuf(id: GameId, plattformRoh: PlattformMitAlias, umfang: Umfang = ALLES): Freigabe {
+  const plattform = plattformNorm(plattformRoh);
   // Der Dezember-Kalender (src/kalender.ts) gilt nur in der App, und streng
   // (Tom, 01.12.2026): Spielbar ist dort nur, was hinter einem offenen
   // Tuerchen steht — alles andere ist `aus`, als Ueberraschung. Das offene
@@ -311,18 +337,20 @@ export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = A
   if (kalenderHier && tuer !== 'offen') return 'aus';
   if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
   if (!plattformErlaubt(id, plattform)) return 'aus';
-  if (plattform === 'android') plattform = 'app';
+  // FREIGABE kennt zwei Spalten: Webseite und Apps. iOS und Android sind
+  // dort dasselbe (Teamentscheid 04.12.2026: Android = iOS).
+  const spalte = istApp(plattform) ? 'app' : 'web';
   const eintrag = FREIGABE[id];
-  if (tuer === 'offen' && byId.has(id) && eintrag?.[plattform] === 'bald') return 'spielbar';
+  if (tuer === 'offen' && byId.has(id) && eintrag?.[spalte] === 'bald') return 'spielbar';
   if (!byId.has(id)) {
     // Ohne Modul bleibt es Vorschau; nur die App darf es ganz ausblenden.
-    return plattform === 'app' && eintrag?.app === 'aus' ? 'aus' : 'bald';
+    return spalte === 'app' && eintrag?.app === 'aus' ? 'aus' : 'bald';
   }
-  return eintrag?.[plattform] ?? 'spielbar';
+  return eintrag?.[spalte] ?? 'spielbar';
 }
 
 /** Laesst sich das Spiel auf dieser Plattform starten und betreten? */
-export function spielbarAuf(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): boolean {
+export function spielbarAuf(id: GameId, plattform: PlattformMitAlias, umfang: Umfang = ALLES): boolean {
   return byId.has(id) && freigabeAuf(id, plattform, umfang) === 'spielbar';
 }
 
@@ -335,7 +363,7 @@ export function spielbarAuf(id: GameId, plattform: Plattform, umfang: Umfang = A
  * waere keine: Ueber einen Einladungslink oder einen alten Lesezeichen-
  * Aufruf kaeme man sonst doch an den Tisch.
  */
-export function requireSpielbar(id: GameId, plattform: Plattform, umfang: Umfang = ALLES): void {
+export function requireSpielbar(id: GameId, plattform: PlattformMitAlias, umfang: Umfang = ALLES): void {
   if (!spielbarAuf(id, plattform, umfang)) throw notFound('gameNotPlayable');
 }
 
@@ -347,7 +375,7 @@ export function requireSpielbar(id: GameId, plattform: Plattform, umfang: Umfang
  * dieser Plattform, auch wenn es auf einer anderen schon spielbar ist.
  */
 export function spieleFuer(
-  plattform: Plattform,
+  plattform: PlattformMitAlias,
   umfang: Umfang = ALLES,
 ): { meta: GameMeta; availability: GameMeta['availability']; abstimmbar: boolean }[] {
   return registry.all().flatMap((meta) => {

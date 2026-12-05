@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, api } from '../api';
 import { aktiveSprache, t } from '../i18n';
-import { inApp } from '../laufzeit';
+import { kann, stufe } from '../plattform';
 import { ladeAnbieterConfig, ladeApple, ladeGoogle, type Anbieter, type AnbieterConfig } from './anbieter';
 import { appleNativAnmelden, kannAppleNativ } from './apple-nativ';
 
@@ -93,12 +93,19 @@ export function AnbieterKnoepfe({
   } | null>(null);
 
   /** In der App: der Systemdialog statt des Web-SDK (nur Huellen, die ihn melden). */
-  const appleNativ = inApp && kannAppleNativ();
+  const appleNativ = kann('appleAnmelden') && !kann('anbieterImBrowser') && kannAppleNativ();
   const zeigeGoogle = Boolean(config?.google) && (!nur || nur.includes('google'));
   const zeigeApple = (appleNativ || Boolean(config?.apple)) && (!nur || nur.includes('apple'));
+  /**
+   * Google als Vorschau (Android, bis die Client-ID da ist — plattform.ts):
+   * der Knopf steht, Tippen sagt nur „kommt bald". Nur auf der Anmeldeseite;
+   * in den Einstellungen gaebe es nichts zu verknuepfen.
+   */
+  const googleVorschau = zweck === 'anmelden' && stufe('googleAnmelden') === 'vorschau' && (!nur || nur.includes('google'));
+  const [googleHinweis, setGoogleHinweis] = useState(false);
 
   useEffect(() => {
-    if (inApp) return;
+    if (!kann('anbieterImBrowser')) return;
     let lebt = true;
     void ladeAnbieterConfig().then((c) => {
       if (lebt) setConfig(c);
@@ -284,7 +291,13 @@ export function AnbieterKnoepfe({
     })();
   };
 
-  if (!zeigeGoogle && !zeigeApple) return null;
+  if (!zeigeGoogle && !zeigeApple && !googleVorschau) return null;
+
+  const vorschauHinweis = googleHinweis && (
+    <p className="muted anbieter-vorschau-hinweis" role="status">
+      {t('anmeldung.anbieter.googleBald')}
+    </p>
+  );
 
   return (
     <>
@@ -319,6 +332,21 @@ export function AnbieterKnoepfe({
                 aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}
               />
             </div>
+          )}
+          {googleVorschau && (
+            <button
+              type="button"
+              className="anbieter-kachel anbieter-kachel-google anbieter-vorschau"
+              onClick={() => setGoogleHinweis(true)}
+              data-anbieter="google-vorschau"
+              aria-label={t('anmeldung.anbieter.google')}
+            >
+              <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                {GOOGLE_G.map(([d, farbe]) => (
+                  <path key={farbe} d={d} fill={farbe} />
+                ))}
+              </svg>
+            </button>
           )}
           {zeigeApple && (
             <button
@@ -359,8 +387,20 @@ export function AnbieterKnoepfe({
           aria-disabled={laeuft || gesperrt}
         />
       )}
+      {googleVorschau && (
+        <button
+          type="button"
+          className="anbieter-google anbieter-vorschau"
+          style={{ width: BREITE }}
+          onClick={() => setGoogleHinweis(true)}
+          data-anbieter="google-vorschau"
+        >
+          {t('anmeldung.anbieter.google')}
+        </button>
+      )}
       </div>
       )}
+      {vorschauHinweis}
     </>
   );
 }

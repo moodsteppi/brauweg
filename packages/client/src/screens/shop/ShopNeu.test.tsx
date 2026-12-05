@@ -8,7 +8,7 @@ import { ShopNeu, type ShopZiel } from './ShopNeu';
 vi.mock('../Aufgaben', () => ({ FundBlatt: ({ fund }: { fund: { coins: number } }) => <div role="dialog" aria-label="Truhenfund">{fund.coins} Münzen</div> }));
 vi.mock('../../spind/StueckBild', () => ({ StueckBild: () => <span /> }));
 const umgebung = vi.hoisted(() => ({ steine: true }));
-vi.mock('../../laufzeit', async () => ({ ...(await vi.importActual<object>('../../laufzeit')), mitEdelsteinen: () => umgebung.steine }));
+vi.mock('../../plattform', async () => ({ ...(await vi.importActual<object>('../../plattform')), mitEdelsteinen: () => umgebung.steine }));
 
 const SHOP: Shop = {
   paesse: [],

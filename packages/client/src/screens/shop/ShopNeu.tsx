@@ -7,7 +7,7 @@ import {
 } from '../../api';
 import { aktiveSprache, t, zahl } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
-import { mitEdelsteinen } from '../../laufzeit';
+import { mitEdelsteinen } from '../../plattform';
 import { spiele } from '../../klang';
 import { truhenBild } from '../../truhenbild';
 import { portraitVon } from '../../startseite/lobby';

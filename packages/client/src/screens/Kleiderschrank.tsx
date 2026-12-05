@@ -30,7 +30,7 @@ import {
   type Slot,
   type Waehrung,
 } from '../api';
-import { mitEdelsteinen } from '../laufzeit';
+import { mitEdelsteinen } from '../plattform';
 import { Pinguin, StueckAllein, StueckBild } from '../pinguin';
 import { EdelsteinIcon, Tafel } from '../hub';
 import { t, zahl } from '../i18n';

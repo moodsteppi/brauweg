@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
-import { inApp } from '../laufzeit';
+import { kann } from '../plattform';
 import { kannAppleNativ } from './apple-nativ';
 import { AnbieterKnoepfe, type AnbieterErgebnis } from './AnbieterKnoepfe';
 import { ladeAnbieterConfig, type Anbieter } from './anbieter';
@@ -40,7 +40,7 @@ export function Anmeldearten(): React.JSX.Element | null {
     // Google gar nicht (AnbieterKnoepfe). Die Web-Konfiguration gilt dort nicht.
     const [arten, config] = await Promise.all([
       api.anmeldearten(),
-      inApp ? Promise.resolve(null) : ladeAnbieterConfig(),
+      kann('anbieterImBrowser') ? ladeAnbieterConfig() : Promise.resolve(null),
     ]);
     setStand(arten);
     setAngeboten(
@@ -53,7 +53,7 @@ export function Anmeldearten(): React.JSX.Element | null {
   }, []);
 
   useEffect(() => {
-    if (inApp && !kannAppleNativ()) return;
+    if (!kann('anbieterImBrowser') && !kannAppleNativ()) return;
     laden().catch(() => setStand(null));
   }, [laden]);
 

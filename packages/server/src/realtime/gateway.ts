@@ -765,7 +765,7 @@ export class Gateway {
 
     // Mindestversion wird beim Beitritt erzwungen, nicht mitten in der Partie.
     const module = requireModule(table.gameId);
-    if (!plattformErlaubt(table.gameId, connection.ausIos ? 'app' : connection.ausApp ? 'android' : 'web')) throw forbidden('gameNotPlayable');
+    if (!plattformErlaubt(table.gameId, connection.ausIos ? 'ios' : connection.ausApp ? 'android' : 'web')) throw forbidden('gameNotPlayable');
     const expected = module.protocolVersion;
     if (!moduleVersionAccepted(message.moduleVersion, expected)) {
       send(connection.socket, errorMessage('clientTooOld'));

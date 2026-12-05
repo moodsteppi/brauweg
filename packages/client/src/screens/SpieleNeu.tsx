@@ -5,7 +5,7 @@ import { deckForGame, rueckenBild, RUECKEN } from '../decks';
 import { CardFront, CardBack } from '../CardFace';
 import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
-import { inApp } from '../laufzeit';
+import { kann } from '../plattform';
 import { inAppSichtbar } from '../app-sichtbar';
 import { imKalender, imUmfang, kalenderAktiv } from '../umfang';
 import { EINZELSPIELE, einzelKennung, einzelName } from '../minispiele/partykiste/einzelspiele';
@@ -348,7 +348,7 @@ export function SpieleNeu({
   // (docs/SPEZIFIKATION-FLYINGBRO.md, Bildschirm und Format). In der App
   // stünde deshalb für immer „Bitte Handy drehen" da — der Einstieg kommt
   // dort erst mit der Hüllen-Aufgabe.
-  const mitFlyingbro = imUmfang('flyingbro') && !inApp;
+  const mitFlyingbro = imUmfang('flyingbro') && kann('flyingbro');
   const mitProSubway = imUmfang('prosubway');
   // Brosiedler hat keine Route im Server, also auch keinen Eintrag in dessen
   // FUNKTIONEN: Ohne `UMFANG` (staging) ist es da, mit der Release-Liste der
@@ -356,8 +356,8 @@ export function SpieleNeu({
   const mitBrosiedler = imUmfang('brosiedler');
   // Pinguin-Kegeln ist ein Tischspiel, aber auch BroRemote-Spiel: dort steht es nur im Umfang (staging).
   const broSpiele = BRO_SPIELE.filter(g => g.id !== 'kegeln' || imUmfang('kegeln'));
-  const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
-  const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
+  const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (kann('prosubway') && mitProSubway);
+  const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], kann('kommtBaldListe')), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
   const mitAbstimmung = imUmfang('abstimmung');
 
@@ -400,7 +400,7 @@ export function SpieleNeu({
     }
     const solo = SOLO[id];
     const soloHier =
-      (id === 'prosubway' && !inApp && mitProSubway) ||
+      (id === 'prosubway' && kann('prosubway') && mitProSubway) ||
       (id === 'kartenmanufaktur' && mitManufaktur) ||
       (id === 'flyingbro' && mitFlyingbro) ||
       (id === 'browort' && mitBrowort) ||
@@ -608,7 +608,7 @@ export function SpieleNeu({
 
         {zeige('echtzeit') && imKalender('ice-clash') && <section className="hb-blk"><h2 className="hb-ab">Online-Arena</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 Spieler</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
         {zeige('solo') && soloDa && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.allein')}</h2><div className="hb-reihe">
-          {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>Solo</small></button>}
+          {kann('prosubway') && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>Solo</small></button>}
           {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>Solo</small></button>}
           {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>Solo</small></button>}
           {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>Solo</small></button>}
@@ -635,7 +635,7 @@ export function SpieleNeu({
           </section>
         )}
 
-        {filter === 'alle' && !inApp && (
+        {filter === 'alle' && kann('vorschauBlock') && (
           <>
             {/* Der Mehrkampf ist noch nicht gebaut: ehrliche „Bald"-Marke (DESIGN.md).
                 Kündigt der Server ihn an (seit 26.10.2026 auch auf der Webseite,
@@ -685,7 +685,7 @@ export function SpieleNeu({
          * Kategorie: sichtbar, dass mehr kommt, ohne die Auswahl zu fluten.
          */}
         {/* Mit Dezember-Kalender ist alles Kommende eine Überraschung — kein leeres „Kommt bald 0“. */}
-        {inApp && !kalenderAktiv() && (filter === 'alle' || filter === 'bald') && (
+        {kann('kommtBaldListe') && !kalenderAktiv() && (filter === 'alle' || filter === 'bald') && (
           <section className="hb-blk hb-kommt-bald">
             <button
               type="button"

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { inApp } from './laufzeit';
+import { kann } from './plattform';
 
 /**
  * Heller Schirm, dunkle Statusleiste — nur in der App.
@@ -18,7 +18,7 @@ export const HELLE_KOPFZEILE = '#eeeeee';
 
 export function HelleKopfzeile(): null {
   useEffect(() => {
-    if (!inApp) return;
+    if (!kann('helleKopfzeile')) return;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!meta) return;
     const vorher = meta.content;

@@ -18289,6 +18289,22 @@ span.hub-angebot-art.poker-jeton-stapel {
   min-height: 40px;
 }
 .anbieter-google[aria-disabled='true'] { opacity: 0.6; pointer-events: none; }
+/* Google als Vorschau (Android, plattform.ts): ein eigener Knopf im Stil von
+   Googles hellem Knopf, weil Googles Bibliothek ohne Client-ID nichts zeichnet.
+   Tippen zeigt nur den Hinweis darunter. */
+button.anbieter-google.anbieter-vorschau {
+  align-items: center;
+  height: 40px;
+  max-width: 100%;
+  padding: 0 12px;
+  margin: 0;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  background: #fff;
+  color: #3c4043;
+  font: 500 14px/1 system-ui, sans-serif;
+}
+.anbieter-vorschau-hinweis { text-align: center; margin: 0.5rem 0 0; }
 .anbieter-apple {
   display: inline-flex;
   align-items: center;

@@ -194,9 +194,15 @@ export type GameAvailability = 'playable' | 'preview';
 
 export interface GameMeta {
   /**
-   * Produktfreigabe ausschließlich für die nativen Hüllen — iOS und seit dem
-   * 05.12.2026 auch Android (registry.ts, `plattformErlaubt`). Der Name ist
-   * älter als die Android-Freigabe.
+   * Auf welchen Plattformen es das Spiel überhaupt gibt. Fehlt das Feld,
+   * gibt es es überall; dann entscheiden `FREIGABE` und `UMFANG` allein
+   * (registry.ts, `plattformErlaubt`). Würfelglanz: `['ios', 'android']`.
+   */
+  readonly plattformen?: readonly ('web' | 'ios' | 'android')[];
+  /**
+   * @deprecated Altlast, seit dem 05.12.2026 `plattformen`. Gilt weiter als
+   * `plattformen: ['ios', 'android']` — der Name ist älter als die
+   * Android-Hülle, und gemeint war schon damals „nur in den Apps".
    */
   readonly nurIos?: boolean;
   readonly id: GameId;

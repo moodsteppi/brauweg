@@ -10,7 +10,7 @@ import {
   spiele,
   type Einstellungen,
 } from '../klang';
-import { inApp } from '../laufzeit';
+import { kann } from '../plattform';
 import { HbBlatt } from './HbBlatt';
 
 /**
@@ -139,7 +139,7 @@ export function EinstellungenBlatt({
             </div>
           </section>
 
-          {inApp && (
+          {kann('mitteilungen') && (
             <Suspense fallback={null}>
               <Mitteilungen neu />
             </Suspense>
@@ -152,7 +152,7 @@ export function EinstellungenBlatt({
           </Suspense>
 
           {/* Nur auf der Webseite (Apple 3.1.1, CodeEinloesen.tsx). */}
-          {!inApp && (
+          {kann('codeEinloesen') && (
             <Suspense fallback={null}>
               <CodeEinloesenLazy onEingeloest={onGuthaben} />
             </Suspense>
@@ -207,7 +207,7 @@ export function EinstellungenBlatt({
         <h3>{t('sprache.titel')}</h3>
         <SprachWahl />
 
-        {inApp && (
+        {kann('mitteilungen') && (
           <Suspense fallback={null}>
             <Mitteilungen />
           </Suspense>

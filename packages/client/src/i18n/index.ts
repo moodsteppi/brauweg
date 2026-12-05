@@ -14,7 +14,8 @@
  * `/api/me` — und der Startbildschirm ohne Anmeldung — in ihr erscheint.
  */
 
-import { geraeteSprachen, inApp } from '../laufzeit';
+import { geraeteSprachen } from '../laufzeit';
+import { kann } from '../plattform';
 import { de } from './de';
 import { en } from './en';
 import {
@@ -148,7 +149,7 @@ const APP_NAMEN: Record<string, string> = {
 
 /** Text zu einem Schluessel. Fehlt er in jeder Sprache, steht der Schluessel selbst da. */
 export function t(key: string): string {
-  return (inApp ? APP_NAMEN[key] : undefined) ?? nachschlagen(key) ?? key;
+  return (kann('appTexte') ? APP_NAMEN[key] : undefined) ?? nachschlagen(key) ?? key;
 }
 
 const SUITS: Record<string, string> = { C: '♣', S: '♠', H: '♥', D: '♦' };

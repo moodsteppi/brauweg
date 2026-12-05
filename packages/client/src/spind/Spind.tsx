@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { ApiError, api, type Me, type Platz, type Preis, type RegalStueck, type Shop } from '../api';
 import { t, zahl } from '../i18n';
-import { mitEdelsteinen } from '../laufzeit';
+import { mitEdelsteinen } from '../plattform';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
 import { StueckBild } from './StueckBild';

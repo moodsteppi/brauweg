@@ -1902,7 +1902,8 @@ export const zuletztGespielt = pgTable(
 export interface BockSitz {
   readonly kontoId: string | null;
   readonly name: string;
-  readonly plattform: 'web' | 'app' | 'android' | null;
+  /** `app` ist der alte Name fuer iOS (bis 05.12.2026), registry.ts `plattformNorm`. */
+  readonly plattform: 'web' | 'ios' | 'app' | 'android' | null;
   readonly bot: boolean;
   /** Verlassen: Bot uebernimmt, im Endstand Letzter. */
   readonly verlassen: boolean;
