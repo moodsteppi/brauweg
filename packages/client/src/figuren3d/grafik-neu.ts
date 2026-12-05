@@ -119,21 +119,65 @@ export function kartenBild(kennung: string): string | null {
 }
 
 /**
- * Wo das Gesicht im Splash-Bild sitzt, wenn nicht oben. Die Ladenkarte ist
- * seit dem 05.12.2026 0,9 statt 0,6 hoch und zeigt das Bild ab der
- * Oberkante (`object-position: center top`); unten liegt das Namensband.
- * Bei 21 der 22 Bilder sitzt der Kopf im oberen Drittel und bleibt frei.
- * Der Laternengeist ist eine ganze Laterne, sein Gesicht ist die Flamme in
- * der Bildmitte, und die verschwand hinter dem Namen (Robin, iPhone,
- * 05.12.2026). Gemessen am Kontaktbogen aller 22 Bilder mit der sichtbaren
- * Flaeche eingezeichnet.
+ * Wo das Gesicht im Splash-Bild sitzt: die Mitte zwischen Augen und
+ * Mund/Schnabel, als Anteil der Bildhoehe (0 oben, 1 unten). Gemessen am
+ * Kontaktbogen aller 22 Bilder mit 10-%-Raster (05.12.2026).
+ *
+ * Warum je Bild: Die Ladenkarte zeigt seit dem 05.12.2026 nur noch, was
+ * innerhalb der Rahmenleiste liegt (`.karte[data-rahmenbild] .portraet`),
+ * und unten liegt das Namensband. Frei bleibt damit nur das obere Drittel
+ * der Karte. Mit einem festen Ausschnitt (oben) verschwanden die Gesichter
+ * von Geisterschildkroete, Pinguinwache, Frostpinguin und Laternengeist
+ * hinter dem Namen (Robin, iPhone). Die Gesichter liegen zwischen 28 % und
+ * 60 % der Bildhoehe — ein einziger Ausschnitt passt nicht fuer alle.
  */
-const KARTEN_FOKUS: Readonly<Record<string, string>> = {
-  irrlicht: 'center 100%',
+const GESICHT: Readonly<Record<string, number>> = {
+  astschuetze: 0.34,
+  bogenmeisterin: 0.36,
+  dorfwache: 0.45,
+  drachenkind: 0.33,
+  frostweberin: 0.48,
+  funkenlehrling: 0.34,
+  gassendieb: 0.37,
+  grabfuerstin: 0.46,
+  grimmbart: 0.34,
+  hainwaechterin: 0.41,
+  irrlicht: 0.6,
+  klingentaenzerin: 0.28,
+  knochenspaeher: 0.4,
+  lichtwahrerin: 0.39,
+  moosheiler: 0.42,
+  nachtpfeil: 0.38,
+  runenpriester: 0.36,
+  schattenklinge: 0.4,
+  // Gemessen 0,51; hoeher gesetzt, weil ihr Name zweizeilig ist und das Band hoeher reicht.
+  schildknappe: 0.55,
+  steinschleuderer: 0.45,
+  sturmrufer: 0.47,
+  wurzelriese: 0.31,
 };
 
+/*
+ * Die Rechnung, alles in Kartenbreiten (cqw), weil Karte und Rahmen nur mit
+ * der Breite skalieren: Die Karte ist 0,9 breit zu hoch, also 111 cqw hoch.
+ * Das Bild liegt in einem Kasten 88,6 breit und 87,8 hoch (14,8 oben,
+ * 8,5 unten, 5,7 seitlich, siehe `.karte[data-rahmenbild] .portraet`).
+ * `cover` macht das 11:16-Bild 88,6 breit, also 128,9 hoch, und 41,1 stehen
+ * ueber. `object-position: center p` schiebt um p * 41,1 nach oben. Das
+ * Gesicht soll bei 34 % der Kastenhoehe stehen — mitten im freien Feld
+ * zwischen Edelstein und Namensband. Wer Kartenhoehe oder Rahmenmasse
+ * aendert, muss diese vier Zahlen mitziehen.
+ */
+const BILD_HOCH = 128.9;
+const UEBERSTAND = 41.1;
+const KASTEN_HOCH = 87.8;
+const GESICHT_ZIEL = 0.34;
+
 export function kartenBildFokus(kennung: string): string | undefined {
-  return KARTEN_FOKUS[kennung];
+  const gesicht = GESICHT[kennung];
+  if (gesicht === undefined) return undefined;
+  const p = (gesicht * BILD_HOCH - GESICHT_ZIEL * KASTEN_HOCH) / UEBERSTAND;
+  return `center ${Math.round(Math.min(1, Math.max(0, p)) * 100)}%`;
 }
 
 /**
