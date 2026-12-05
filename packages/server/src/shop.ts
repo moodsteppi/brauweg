@@ -187,6 +187,8 @@ export interface RegalStueck {
   readonly besessen: boolean;
   /** Nur zu bekommen, nicht zu kaufen (Geburtstagsoutfit). */
   readonly geschenk: boolean;
+  /** Das Set (`skin-<figur>`), das dieses Teil mitbringt; fehlt bei allem anderen. */
+  readonly set?: string;
 }
 
 /** Eine Szenerie oder ein Blatt, wie der Shop sie zeigt. */
@@ -270,6 +272,9 @@ export async function shopFuer(db: Db, accountId: string, now = new Date()): Pro
         preis: stueck.preis,
         besessen: besitzt(stueck, garderobe, rechte.ownsEverything),
         geschenk: stueck.herkunft === 'geschenk',
+        // Zu welchem Set ein Teil gehoert (Sets, 05.12.2026) — der Spind
+        // ordnet damit zu, statt die Zuordnung abzuschreiben.
+        ...(stueck.set ? { set: stueck.set } : {}),
       })),
     })),
     angebote: await angeboteFuer(db, accountId, now),

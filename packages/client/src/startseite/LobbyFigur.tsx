@@ -12,17 +12,16 @@ import {
   teilBlattVon,
   teilBuehnenBlattVon,
   LEINWAND_2D,
-  TEILE_2D,
   TEILE_IM_BILD_2D,
   bild2D,
   pose2D,
-  teilBild2D,
   TEILE,
+  TEIL_STUECK,
   type Emote,
   type Figur,
   type Teil,
 } from './lobby';
-import { pinguinNeu } from './pinguin-schalter';
+import { ebenenVon } from '../spind/sets';
 
 /** Bühnenblätter, die schon geladen sind — ein zweites Mal blitzt nichts. */
 const geladen = new Set<string>();
@@ -105,8 +104,11 @@ export function LobbyFigur({
   hoehe: string;
   /** Nur ein Bild zeigen (Emote-Rad): das wievielte, 0–1 der Folge. */
   standbild?: number;
-  /** Angezogene Teile (Kappe, Brille, Münze) — wirken nur beim neuen Grundpinguin. */
-  teile?: readonly Teil[];
+  /**
+   * Getragene Teile als Katalogkennungen (`me.teile`, `zubehoer` der Gruppe) —
+   * seit den Sets (05.12.2026) trägt sie nur der Grundpinguin (`spind/sets.ts`).
+   */
+  teile?: readonly string[];
 }): React.JSX.Element {
   const flach = pose2D(figur, emote);
   if (flach) return <Figur2D figur={figur} emote={emote} pose={flach} hoehe={hoehe} onFertig={onFertig} standbild={standbildWunsch !== undefined} teile={teile} />;
@@ -136,7 +138,7 @@ function Figur2D({
   hoehe: string;
   onFertig?: () => void;
   standbild: boolean;
-  teile: readonly Teil[];
+  teile: readonly string[];
 }): React.JSX.Element {
   const fertig = useRef(onFertig);
   fertig.current = onFertig;
@@ -147,11 +149,11 @@ function Figur2D({
     return () => window.clearTimeout(uhr);
   }, [emote, standbild, raster]);
   const ebenen = [
-    // Nur der Grundpinguin trägt Teile. Ohne `?pinguin=neu` (App, Produktion) trägt er
-    // Kappe, Brille und Münze fest — im alten 3D-Blatt eingebrannt —, also hier alle drei.
-    ...(figur === 'basis' && pose !== 'verbeugen' && !TEILE_IM_BILD_2D
-      ? (pinguinNeu ? teile : TEILE).filter((t) => TEILE_2D.includes(t)).map(teilBild2D)
-      : []),
+    // Nur der Grundpinguin trägt Teile — seit den Sets (05.12.2026) genau die,
+    // die der Server als sichtbar meldet (`spind/sets.ts`). Bis dahin trug er
+    // ohne `?pinguin=neu` Kappe, Brille und Münze fest, egal was angezogen war;
+    // daneben gelegte Hüte und Brillen saßen deshalb versetzt und doppelt.
+    ...(figur === 'basis' && pose !== 'verbeugen' && !TEILE_IM_BILD_2D ? ebenenVon(teile) : []),
     bild2D(figur, pose),
   ];
   return (
@@ -185,7 +187,7 @@ function Figur3D({
   onFertig?: () => void;
   hoehe: string;
   standbild?: number;
-  teile?: readonly Teil[];
+  teile?: readonly string[];
 }): React.JSX.Element {
   const raster = rasterVon(emote);
   // Im Stand steht der Pinguin still (Robin, 29.11.2026: das leichte Dauerwippen wirkte „längender“) —
@@ -196,7 +198,8 @@ function Figur3D({
   const element = useRef<HTMLSpanElement>(null);
   // Oben liegt, was zuerst steht: die Münze über der Brille über der Kappe
   // spielt keine Rolle (sie berühren sich nicht), aber alle über dem Körper.
-  const getragen = hatTeile(figur) ? teile : [];
+  // Das 3D-Blatt kennt nur die drei Teile des Grundpinguins (Kappe, Brille, Münze).
+  const getragen: Teil[] = hatTeile(figur) ? TEILE.filter((t) => teile.includes(TEIL_STUECK[t])) : [];
   const koerperScharf = buehnenBlattVon(figur, emote);
   const scharf = useBuehnenBlatt(element, koerperScharf ? [koerperScharf, ...getragen.map((t) => teilBuehnenBlattVon(t, emote))] : null);
   fertig.current = onFertig;

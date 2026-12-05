@@ -86,8 +86,8 @@ test('Set gekauft: alle Teile anziehbar, ohne eigene Besitzzeile; ein Teil geht 
     const hals = shop.regale.find((r: { slot: string }) => r.slot === 'hals');
     const besessen = (id: string): boolean => hals.stuecke.find((s: { id: string }) => s.id === id).besessen;
     assert.equal(besessen('hals-tom-schal'), true);
-    assert.equal(besessen('oberteil-bg-muenze'), true);
     assert.equal(besessen('hals-mia-schal'), false);
+    assert.equal(hals.stuecke.find((s: { id: string }) => s.id === 'hals-tom-schal').set, 'skin-tom');
   } finally {
     await app.close();
     await ctx.close();

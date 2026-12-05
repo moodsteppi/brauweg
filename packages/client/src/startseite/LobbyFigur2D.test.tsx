@@ -32,14 +32,14 @@ afterEach(() => {
 const hintergrund = (el: ChildNode | null) => (el as HTMLElement).style.backgroundImage;
 
 it('Teile über dem Körper, fehlende Pose wird zu stand', () => {
-  const { container } = render(<LobbyFigur figur="basis" teile={['kappe', 'brille', 'muenze']} emote="jubeln" hoehe="100px" />);
+  const { container } = render(<LobbyFigur figur="basis" teile={['hut-bg-kappe', 'brille-bg-rund', 'oberteil-bg-muenze']} emote="jubeln" hoehe="100px" />);
   expect(hintergrund(container.firstChild)).toBe(
-    'url("/start/gruppe/2d/teile/kappe.webp"), url("/start/gruppe/2d/teile/brille.webp"), url("/start/gruppe/2d/basis/stand.webp")',
+    'url("/start/gruppe/2d/teile/kappe.webp"), url("/start/gruppe/2d/teile/brille.webp"), url("/start/gruppe/2d/teile/muenze.webp"), url("/start/gruppe/2d/basis/stand.webp")',
   );
 });
 
 it('beim Verbeugen ohne Teile, Figur ohne 2D bleibt 3D', () => {
-  const { container } = render(<LobbyFigur figur="basis" teile={['kappe']} emote="verbeugen" hoehe="100px" />);
+  const { container } = render(<LobbyFigur figur="basis" teile={['hut-bg-kappe']} emote="verbeugen" hoehe="100px" />);
   expect(hintergrund(container.firstChild)).toBe('url("/start/gruppe/2d/basis/verbeugen.webp")');
   cleanup();
   const { container: c3d } = render(<LobbyFigur figur="tom" emote="stand" hoehe="100px" />);

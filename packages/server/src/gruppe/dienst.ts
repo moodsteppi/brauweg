@@ -183,7 +183,7 @@ export function aussehenAus(zeilen: readonly { slot: string | null; itemId: stri
 
 export interface Abruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId | HeimArena }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null; zubehoer: readonly string[] }; groesse: number; modus: GameId | HeimArena }[];
   readonly freunde: readonly FreundStand[];
   /**
    * Die Mitglieder des eigenen Clans, die (noch) keine Freunde sind — Robin,
@@ -266,7 +266,7 @@ export class GruppenDienst {
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
       .map((e) => {
         const g = this.gruppen.get(e.gruppeId)!;
-        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
+        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null, zubehoer: this.zubehoer.get(e.von) ?? [] }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
       });
 
     return {
