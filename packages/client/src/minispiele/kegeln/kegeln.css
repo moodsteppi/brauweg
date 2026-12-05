@@ -16,22 +16,74 @@
   background: linear-gradient(#fff 0 30%, #e8343f 30% 36%, #fff 36% 40%, #e8343f 40% 46%, #fff 46%); animation: kg-wackeln .7s ease-in-out infinite alternate; }
 @keyframes kg-wackeln { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
-/* Kopf */
-.kg-kopf { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
-.kg-kopf > * { pointer-events: auto; }
+/* Menü-Kopf (Zurück im Menü und Wartesaal) */
 .kg-zurueck { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid #ffffff2e;
   background: #140b22b8; backdrop-filter: blur(8px); color: #fff; }
 .kg-zurueck svg { width: 22px; height: 22px; }
-.kg-stand { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 5px; border-radius: 14px;
-  border: 1px solid #ffffff2e; background: #140b22b8; backdrop-filter: blur(8px); color: #fff; }
-.kg-stand span { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; white-space: nowrap; font-size: 13px; font-weight: 700; opacity: .78; }
-.kg-stand span.ist-dran { opacity: 1; background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffe27a88; }
-.kg-stand i, .kg-wer i, .kg-zettel-name i, .kg-ergebnis i, .kg-spielerliste i, .kg-weiterreichen > i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; display: inline-block; }
-.kg-stand b { color: #ffe27a; font-size: 15px; }
-.kg-wer { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: #140b22c4; backdrop-filter: blur(8px);
-  border: 1px solid #ffffff26; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none; }
-.kg-wer b { font-weight: 700; color: #c9bdf0; font-size: 12px; }
+.kg-zettel-name i, .kg-ergebnis i, .kg-spielerliste i, .kg-weiterreichen > i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; display: inline-block; }
+
+/* Kopf im Spiel (seit 05.12.2026 wie Golf neu und Tafelrunde: gemalte Messingteile aus /tafelrunde/neu/ui/). */
+.kg-kopf { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; pointer-events: none; }
+.kg-kopf button { pointer-events: auto; touch-action: manipulation; }
+.kg-kopfzeile { display: flex; align-items: center; gap: 6px; }
+.kg-kopf .kg-zurueck { width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; color: #fff4dc; backdrop-filter: none;
+  background: url('/tafelrunde/neu/ui/knopf-rund.webp') center / contain no-repeat; filter: drop-shadow(0 2px 3px #0008); }
+.kg-kopf .kg-zurueck svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 0 #2a1a0c); }
+.kg-kopf .kg-zurueck:active { transform: scale(.94); }
+.kg-plakette { flex: 1 1 auto; min-width: 0; border: 9px solid transparent; border-image: url('/tafelrunde/neu/ui/plakette.webp') 26 fill / 9px / 0 stretch;
+  padding: 1px 10px 2px; line-height: 1.15; text-align: center; text-shadow: 0 1px 0 #2a1a0c; }
+.kg-plakette strong { display: block; font: 400 17px/1.1 'Lilita One', system-ui, sans-serif; color: #ffe3a5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kg-plakette small { display: block; font-weight: 800; font-size: 11px; color: #f1dfbd; white-space: nowrap; }
+.kg-uhr { flex: none; width: 46px; height: 52px; box-sizing: border-box; padding: 5px 1px 0 0; display: grid; place-items: center;
+  background: url('/tafelrunde/neu/ui/timer.webp') center / 100% 100% no-repeat; font: 400 14px/1 'Lilita One', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; color: #fff3d6; text-shadow: 0 1px 2px #000, 0 0 6px #0009; filter: drop-shadow(0 2px 2px #0008); }
+.kg-uhr[data-knapp] { color: #ff8a80; filter: drop-shadow(0 0 5px #e2483bf2); animation: kg-uhr-puls 1s ease-in-out infinite; }
+@keyframes kg-uhr-puls { 50% { transform: scale(1.08); } }
+
+/* Spielerschilder: höchstens vier Spalten, fünf bis acht Spieler in zwei Zeilen; der Name kürzt sich, die Zahl nie.
+   Vorher lief eine einzige Zeile über den Rand, ab dem dritten Namen war abgeschnitten (Robin, 05.12.2026). */
+.kg-schilder { display: grid; grid-template-columns: repeat(var(--kg-spalten, 4), minmax(0, 1fr)); gap: 4px 5px; padding: 0; margin: 0; border: 0; background: none; color: inherit; text-align: left; }
+.kg-schild { --kg-h: 30px; --kg-ball: 17px; box-sizing: border-box; min-width: 0; height: var(--kg-h); display: flex; align-items: center; gap: 4px;
+  padding: 0 calc(var(--kg-h) * 46 / 149) 0 calc(var(--kg-h) * 70.5 / 149 - var(--kg-ball) / 2);
+  border: 0 solid transparent; border-image: url('/tafelrunde/neu/ui/spielerschild.webp') 0 60 0 142 fill / 0 calc(var(--kg-h) * 60 / 149) 0 calc(var(--kg-h) * 142 / 149) / 0 stretch;
+  color: #fff3d6; font-weight: 800; font-size: 11px; line-height: 1; white-space: nowrap; filter: drop-shadow(0 2px 2px #0008); opacity: .8; transition: transform .25s, opacity .25s; }
+.kg-schild > i { flex: none; width: var(--kg-ball); height: var(--kg-ball); border-radius: 50%; border: 1.5px solid #fff4dc; box-sizing: border-box; box-shadow: inset -2px -2px 3px #0005; }
+.kg-schild-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kg-schild b { flex: none; font: 400 13px/1 'Lilita One', system-ui, sans-serif; color: #ffe3a5; font-variant-numeric: tabular-nums; }
+.kg-schild[data-ich] .kg-schild-name { color: #ffe3a5; }
+.kg-schild[data-dran] { opacity: 1; transform: scale(1.04); filter: drop-shadow(0 0 1.5px #ffe3a5) drop-shadow(0 0 6px #ffd76af2); }
+
+/* Wer dran ist: großes Schild mit Bild, auch für die Gegner. */
+.kg-dran { align-self: center; max-width: 92%; display: flex; align-items: center; gap: 8px; height: 46px; box-sizing: border-box;
+  padding: 0 calc(46px * 46 / 149) 0 calc(46px * 70.5 / 149 - 17px);
+  border: 0 solid transparent; border-image: url('/tafelrunde/neu/ui/spielerschild.webp') 0 60 0 142 fill / 0 calc(46px * 60 / 149) 0 calc(46px * 142 / 149) / 0 stretch;
+  filter: drop-shadow(0 3px 4px #0009); pointer-events: none; animation: kg-dran-rein .35s ease-out both; }
+.kg-dran[data-ich] { filter: drop-shadow(0 0 2px #ffe3a5) drop-shadow(0 0 9px #ffd76a); }
+.kg-dran-hinweis { padding: 0 18px; }
+.kg-dran-bild, .kg-wechsel-bild { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; box-sizing: border-box; border: 2.5px solid var(--kg-ring, #fff);
+  box-shadow: 0 0 8px var(--kg-ring, #fff8); background: #2a1645; display: grid; place-items: center; font: 400 17px/1 'Lilita One', system-ui, sans-serif; color: #fff3d6; }
+.kg-dran-text { min-width: 0; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; text-shadow: 0 1px 0 #2a1a0c; }
+.kg-dran-text b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 18px/1 'Lilita One', system-ui, sans-serif; color: #ffe3a5; }
+.kg-dran-text small { flex: none; font-weight: 800; font-size: 12px; color: #f1dfbd; }
+@keyframes kg-dran-rein { from { transform: translateY(-6px); opacity: 0; } }
+
+/* Banner beim Spielerwechsel und zu Beginn eines Durchgangs. */
+.kg-wechsel { position: absolute; left: 0; right: 0; top: 30%; display: grid; justify-items: center; gap: 6px; padding: 12px 16px;
+  background: linear-gradient(90deg, transparent, #120a1fe0 18%, #120a1fe0 82%, transparent); border-block: 2px solid #ffd76a99;
+  pointer-events: none; animation: kg-wechsel 1.8s cubic-bezier(.2, .8, .2, 1) both; }
+.kg-wechsel small { font: 400 15px/1 'Lilita One', system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #ffd76a; }
+.kg-wechsel.ist-nur-titel small { font-size: clamp(26px, 9vw, 44px); color: #ffe3a5; text-shadow: 0 3px 0 #0008, 0 0 18px #ffb12f99; }
+.kg-wechsel-zeile { display: flex; align-items: center; gap: 10px; max-width: 100%; }
+.kg-wechsel-zeile strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 clamp(24px, 8vw, 40px)/1.1 'Lilita One', system-ui, sans-serif; color: #fff; text-shadow: 0 3px 0 #0008, 0 0 18px #ff4fb399; }
+.kg-wechsel .kg-wechsel-bild { width: 46px; height: 46px; font-size: 22px; }
+@keyframes kg-wechsel { 0% { transform: translateX(-60%); opacity: 0; } 16% { transform: translateX(0); opacity: 1; } 82% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(40%); opacity: 0; } }
+@keyframes kg-wechsel-still { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .kg-wechsel { animation-name: kg-wechsel-still; } }
+
+/* Zeitbalken ganz unten bis zur Frist (wie Tafelrunde). */
+.kg-zeitbalken { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #0006; pointer-events: none; }
+.kg-zeitbalken span { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #ffb12f, #ffe27a); box-shadow: 0 0 8px #ffd76a; transition: transform .25s linear; }
+.kg-zeitbalken span[data-knapp] { background: linear-gradient(90deg, #e2483b, #ff8a80); box-shadow: 0 0 8px #e2483b; }
 
 /* Ansage */
 .kg-ansage { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; font-size: clamp(40px, 13vw, 96px);
@@ -125,9 +177,8 @@
   .kg-zielen { top: 30%; left: auto; width: min(380px, 46vw); }
   .kg-ansage { top: 28%; }
 }
-.kg.ist-fernseher .kg-wer { font-size: 22px; padding: 10px 22px; }
-.kg.ist-fernseher .kg-stand span { font-size: 18px; }
-.kg.ist-fernseher .kg-stand b { font-size: 22px; }
+.kg.ist-fernseher .kg-kopf { zoom: 1.6; }
+.kg.ist-fernseher .kg-wechsel { zoom: 1.4; }
 
 /* BroRemote: Handy als Controller */
 .kg-controller { display: grid; gap: 10px; color: #f6f1ff; font-family: 'Nunito Variable', system-ui, sans-serif; user-select: none; }
@@ -150,8 +201,6 @@
 /* Zettel in Dialogen: eigener waagerechter Scrollbereich (zehn Durchgänge sind breiter als ein Handy). */
 .kg-zettel-scroll { max-width: min(100%, 92vw); overflow-x: auto; touch-action: pan-x; }
 .kg-zettel-blatt .kg-zettel-scroll { max-width: 100%; }
-.kg-wer { max-width: 92vw; }
-.kg-wer span { overflow: hidden; text-overflow: ellipsis; }
 .kg-wahl[aria-label="Spielerzahl"] { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
 .kg-wahl[aria-label="Spielerzahl"] button { padding: 10px 0; }
 
