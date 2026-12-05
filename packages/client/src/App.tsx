@@ -502,7 +502,8 @@ export function App(): React.JSX.Element {
   const themeFuer = (
     gameId: string,
   ): { cardDeck: string; tableScene: string; cardBack: string } =>
-    me.themes[gameId] ?? { cardDeck: 'text', tableScene: 'stube', cardBack: 'standard' };
+    // Das Blatt ohne Wahl wie im Server (`standardBlatt` in server/src/decks.ts): Zauberer hat den Zauberwald.
+    me.themes[gameId] ?? { cardDeck: gameId === 'wizard' ? 'zauberwald' : 'text', tableScene: 'stube', cardBack: 'standard' };
 
   const zeigeProfil = (accountId: string): void =>
     setScreen({ name: 'profil', accountId, vorher: screen });

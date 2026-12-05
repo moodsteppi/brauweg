@@ -1207,6 +1207,8 @@ export async function activeTableFor(
     .where(
       and(
         eq(s.tableSeat.accountId, accountId),
+        // Ausdruecklich verlassen: Der Sitz zaehlt noch fuer Punkte und Statistik, ist aber kein Weiterspielen mehr.
+        isNull(s.tableSeat.verlassenAm),
         or(eq(s.gameTable.status, 'waiting'), eq(s.gameTable.status, 'running')),
       ),
     )

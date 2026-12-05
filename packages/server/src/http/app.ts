@@ -82,7 +82,7 @@ import {
   daysUntilBirthday,
   isBirthdayToday,
 } from '../birthday.js';
-import { CARD_BACKS, CARD_DECKS, DEFAULT_CARD_BACK, DEFAULT_CARD_DECK } from '../decks.js';
+import { CARD_BACKS, CARD_DECKS, DEFAULT_CARD_BACK, DEFAULT_CARD_DECK, standardBlatt } from '../decks.js';
 import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
@@ -1279,7 +1279,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         return [
           id,
           {
-            cardDeck: zeile?.cardDeck === 'schach-pinguin' && !schachPinguinErlaubt ? DEFAULT_CARD_DECK : zeile?.cardDeck ?? (id === 'schwimmen' ? 'pinguin' : DEFAULT_CARD_DECK),
+            cardDeck: zeile?.cardDeck === 'schach-pinguin' && !schachPinguinErlaubt ? DEFAULT_CARD_DECK : zeile?.cardDeck ?? standardBlatt(id),
             tableScene: zeile?.tableScene ?? DEFAULT_TABLE_SCENE,
             cardBack: zeile?.cardBack ?? DEFAULT_CARD_BACK,
           },
@@ -1991,7 +1991,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .values({
           accountId,
           gameId: gameId as GameId,
-          cardDeck: body.cardDeck ?? (gameId === 'schwimmen' ? 'pinguin' : DEFAULT_CARD_DECK),
+          cardDeck: body.cardDeck ?? standardBlatt(gameId),
           ...(body.tableScene ? { tableScene: body.tableScene } : {}),
           ...(body.cardBack ? { cardBack: body.cardBack } : {}),
         })
@@ -2848,12 +2848,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post('/api/tables/:tableId/leave', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
     const { tableId } = z.object({ tableId: z.string().uuid() }).parse(request.params);
+    // `endgueltig`: Die Startseite verlaesst eine LAUFENDE Partie ausdruecklich (X, „Tisch
+    // verlassen“, mit Hinweis auf die Trophaeen). Ohne die Angabe bleibt alles wie bisher —
+    // die Spielbildschirme rufen `leave` auch beim blossen Zurueck, und das darf keine laufende
+    // Partie aufgeben.
+    const { endgueltig } = z.object({ endgueltig: z.boolean().optional() }).parse(request.body ?? {});
     if (await verlasseKiTisch(deps.db, tableId, accountId)) {
       await deps.runtime.verwirf(tableId);
     } else {
       const { table } = await tableWithSeats(deps.db, tableId);
-      if (table.gameId === 'wuerfelglanz' && table.status === 'running') {
+      if (table.status === 'running' && (table.gameId === 'wuerfelglanz' || endgueltig)) {
+        // Ein Bot uebernimmt den Sitz fuer den Rest der Partie (`markLeft`), die Strafe bucht
+        // das Ende der Partie. Vermerkt wird es am Sitz, sonst boete die Startseite den Tisch
+        // gleich wieder als „Weiterspielen“ an (Test Robin und Tom, 05.12.2026).
         await deps.runtime.verlasseLaufendenTisch(tableId, accountId);
+        await deps.db
+          .update(s.tableSeat)
+          .set({ verlassenAm: new Date() })
+          .where(and(eq(s.tableSeat.tableId, tableId), eq(s.tableSeat.accountId, accountId)));
       } else if (table.gameId !== 'wuerfelglanz' || table.status === 'waiting') {
         await leaveLobby(deps.db, tableId, accountId);
       }

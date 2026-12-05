@@ -953,6 +953,14 @@ export const tableSeat = pgTable(
     /** Bot-Uebernahme ist fuer alle sichtbar. */
     isBot: boolean().notNull().default(false),
     joinedAt: createdAt(),
+    /**
+     * Wann das Konto eine LAUFENDE Partie ausdruecklich verlassen hat (Startseite,
+     * X und „Tisch verlassen“, seit dem 05.12.2026, Migration 0051). Der Sitz
+     * bleibt besetzt — die Punkte gehen ans Konto, die Statistik braucht ihn —,
+     * aber `activeTableFor` bietet den Tisch nicht mehr als „Weiterspielen“ an.
+     * Vorher blieb er nach dem Verlassen einfach stehen (Test Robin und Tom).
+     */
+    verlassenAm: timestamp({ withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.tableId, t.seatIndex] }),
