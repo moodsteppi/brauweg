@@ -39,7 +39,7 @@ it('ein eingeladener Freund tritt bei und steht dann auf der Bühne', () => {
   act(() => {
     vi.advanceTimersByTime(4000);
   });
-  expect(screen.getByText(/Robin ist der Gruppe beigetreten/)).toBeTruthy();
+  expect(screen.getByText(/Fiete ist der Gruppe beigetreten/)).toBeTruthy();
   expect(screen.getByRole('region', { name: /Gruppe 2 von 8/ })).toBeTruthy();
 });
 

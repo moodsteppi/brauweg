@@ -116,9 +116,14 @@ function woche(id: string, preis: number, stuecke: readonly string[]): Paketange
 /** Rabatt des Tages-Deals in Prozent. */
 export const DEAL_RABATT = 25;
 
-/** Was als Tages-Deal in Frage kommt: Skins und das legendaere Stueck je Platz. */
+/**
+ * Was als Tages-Deal in Frage kommt: nur Skins. Bis zum 05.12.2026 auch das
+ * legendaere Stueck je Platz — das waren gezeichnete Huete und Brillen, die
+ * nicht auf den gemalten Pinguin passten. Seitdem gibt es nur noch ganze
+ * Skins und Emotes (Robin).
+ */
 export const DEAL_KANDIDATEN: readonly Stueck[] = KATALOG.filter(
-  (stueck) => stueck.herkunft === 'shop' && stueck.preis.gems > 0 && (stueck.slot === 'skin' || stueck.seltenheit === 'legendaer'),
+  (stueck) => stueck.herkunft === 'shop' && stueck.preis.gems > 0 && stueck.slot === 'skin',
 );
 
 /** Edelsteine, die jedes Konto einmal abholen darf (web, mit Shop im Umfang). */

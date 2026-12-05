@@ -491,10 +491,6 @@ export function GameSelect({
               start={spindOffen}
               onClose={() => setSpindOffen(null)}
               onGeaendert={onAvatarChange}
-              onTagesmarkt={(itemId) => {
-                setSpindOffen(null);
-                zumTagesShop('allgemein', itemId);
-              }}
             />
           </Suspense>
         )}

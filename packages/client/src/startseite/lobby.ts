@@ -177,9 +177,9 @@ export interface Freund {
 
 /** Beispiel-Freunde der Probe — keine echten Konten. */
 export const BEISPIEL_FREUNDE: readonly Freund[] = [
-  { id: 'robin', name: 'Robin', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'robin', name: 'Fiete', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'anne', name: 'Anne', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'tom', name: 'Tom', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
+  { id: 'tom', name: 'Kalle', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
   { id: 'luisa', name: 'Luisa', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
   { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },

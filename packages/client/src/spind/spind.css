@@ -235,6 +235,33 @@
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
   text-align: center;
 }
+/* Zwei große Plätze statt vier (Robin, 05.12.2026, Entwurf A): Bild oben,
+   Name darunter, darunter klein, was drinsteckt. */
+.sp .sp-plaetze .sp-platz-gross {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+.sp .sp-platz-gross .sp-platz-bild {
+  width: 78px;
+  max-height: 84px;
+}
+.sp .sp-platz-gross .sp-platz-bild img {
+  width: 78px;
+  height: 78px;
+}
+.sp .sp-plaetze .sp-platz-gross .sp-platz-name {
+  flex: 0;
+  font-size: 24px;
+}
+.sp .sp-platz-unter {
+  display: block;
+  margin-top: 4px;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  color: #f3dfa6;
+  opacity: 0.85;
+  text-shadow: none;
+}
 /* Robins dezenter Ersatz für „Skins im Shop“: ein kleines Fähnchen. */
 .sp .sp-faehnchen {
   position: absolute;
