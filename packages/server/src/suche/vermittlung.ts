@@ -129,6 +129,31 @@ export function rundenFuer(gameId: GameId, sitze: number, config: unknown = null
   return passend ?? rotation;
 }
 
+/**
+ * Rundenzahlen, die man für einen Tisch dieser Größe wählen kann (Tom,
+ * 05.12.2026: „bei Doppelkopf … kann man nicht einstellen, wie viele Runden
+ * man spielen möchte“). Leer heißt: Eine Partie ist ein Spiel, es gibt nichts
+ * zu wählen (Schach, Filler …), oder die Spielart legt die Runden fest (Golf:
+ * die Bahnen des Kurses).
+ *
+ * Die Zahlen kommen aus dem Modul: seine Vorschläge, dazu bei Spielen mit
+ * Geberrunde jedes Vielfache des Umlaufs bis zur Grenze — beim Doppelkopf zu
+ * viert also 4, 8, 12, 16, 20. Jede Zahl ist ein ganzer Umlauf, damit alle
+ * gleich oft geben. Die Mitspielersuche nimmt weiter `rundenFuer`, damit sich
+ * die Suchenden nicht über die Rundenzahl in kleine Töpfe aufteilen.
+ */
+export function rundenWahl(gameId: GameId, sitze: number): number[] {
+  const meta = requireModule(gameId).meta;
+  if (meta.spielarten?.some((art) => art.runden !== undefined)) return [];
+  const rotation = meta.rotationSize(sitze);
+  const grenze = MAX_ROUNDS.on_request;
+  const vielfache = rotation > 1 ? Array.from({ length: Math.floor(grenze / rotation) }, (_, i) => (i + 1) * rotation) : [];
+  const alle = [...new Set([...meta.suggestedRounds(sitze), ...vielfache])]
+    .filter((r) => Number.isInteger(r) && r >= rotation && r <= grenze && r % rotation === 0)
+    .sort((a, b) => a - b);
+  return alle.length > 1 ? alle : [];
+}
+
 export class Vermittlung {
   private readonly schlange: Suchschlange;
   private readonly beiFehler: (gameId: GameId, fehler: unknown) => void;

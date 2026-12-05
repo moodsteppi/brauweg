@@ -37,7 +37,7 @@ import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound, RuleSetInvalidError } from '../errors.js';
 import { requireModule } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
-import { rundenFuer, type Vermittlung } from '../suche/vermittlung.js';
+import { rundenFuer, rundenWahl, type Vermittlung } from '../suche/vermittlung.js';
 import { listFriendships, relationshipBetween } from '../social/service.js';
 import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
@@ -89,7 +89,9 @@ interface Gruppe {
    * „bei den Einstellungen auswählen, wie viele Bots man mit dabei haben
    * möchte“). Ohne Angabe wie bisher: Suchgröße oder kleinster passender Tisch.
    */
-  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: Auffuellen; sitze?: number };
+  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: Auffuellen; sitze?: number;
+    /** Gewünschte Rundenzahl (Tom, 05.12.2026); nur wenn sie in `rundenWahl` steht, sonst die Vorgabe. */
+    runden?: number };
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
   arena?: HeimArena;
@@ -402,7 +404,7 @@ export class GruppenDienst {
     return this.sicht(gruppe, kontoId);
   }
 
-  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: Auffuellen, sitze?: number): GruppenSicht {
+  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: Auffuellen, sitze?: number, runden?: number): GruppenSicht {
     this.lebt(kontoId);
     const modul = requireModule(spiel);
     const gruppe = this.eigeneOderNeue(kontoId, name);
@@ -416,7 +418,7 @@ export class GruppenDienst {
     }
     delete gruppe.arena;
     delete gruppe.arenaStart;
-    gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}) };
+    gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) };
     return this.sicht(gruppe, kontoId);
   }
 
@@ -446,7 +448,7 @@ export class GruppenDienst {
   async starten(
     kontoId: string,
     name: string,
-    wahl?: { spiel: GameId; art: string | null; config: unknown; sitze?: number },
+    wahl?: { spiel: GameId; art: string | null; config: unknown; sitze?: number; runden?: number },
     auffuellen: Auffuellen = 'bots',
     mitCountdown = false,
   ): Promise<GruppenSicht> {
@@ -515,7 +517,11 @@ export class GruppenDienst {
           : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     // Dieselbe Regel wie die Suche: erst die Rundenzahl der Spielart (Golf: alle Bahnen des Kurses).
-    const runden = rundenFuer(modus.spiel, sitze, modus.config ?? null);
+    // Eine gewählte Rundenzahl gilt, wenn das Spiel sie für diese Tischgröße anbietet
+    // (am Freundes- und Bot-Tisch; die Suche weiter unten bleibt bei der Vorgabe).
+    const runden = modus.runden !== undefined && rundenWahl(modus.spiel, sitze).includes(modus.runden)
+      ? modus.runden
+      : rundenFuer(modus.spiel, sitze, modus.config ?? null);
 
     /*
      * Freie Plätze online auffüllen: Die ganze Gruppe tritt gemeinsam in die

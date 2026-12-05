@@ -6,7 +6,7 @@ import { schwimmStart } from '../minispiele/schwimmen/startwahl';
 import { heimspiele } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
-import type { GameSummary, Spielart } from '../api';
+import type { GameDefaults, GameSummary, Spielart } from '../api';
 import { t } from '../i18n';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
@@ -73,7 +73,9 @@ interface Mitglied {
  */
 export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?: Record<string, unknown>; eigeneRegeln?: boolean;
   /** Gewünschte Tischgröße, wenn Bots auffüllen (Mau-Mau, Tom 05.12.2026). */
-  sitze?: number };
+  sitze?: number;
+  /** Gewünschte Rundenzahl am Freundes- und Bot-Tisch (Tom, 05.12.2026). */
+  runden?: number };
 
 /**
  * Eine gemerkte Wahl ohne Spielart und ohne eigene Regeln traegt hoechstens
@@ -463,7 +465,7 @@ export function StartGruppe({
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
   const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
-  const gewuenscht = istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze } : modus;
+  const gewuenscht = istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
@@ -499,7 +501,8 @@ export function StartGruppe({
       // Mit der Gruppe zuerst online suchen (Robin: „mit mehreren soll er online zuerst vorschlagen“).
       if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen === 'keine' ? 'bots' : auffuellen);
       const sitze = sichtModus.spiel === spiel ? sichtModus.sitze : undefined;
-      const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown, sitze);
+      const runden = sichtModus.spiel === spiel ? sichtModus.runden : undefined;
+      const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown, sitze, runden);
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
       if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
@@ -862,7 +865,7 @@ export function StartGruppe({
             try {
               const option = katalog.find(k => k.spiel === m.spiel);
               if (istEcht && (!option?.ziel || option.kategorie === 'arena')) {
-                const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen === 'keine' ? 'bots' : fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen, m.sitze);
+                const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen === 'keine' ? 'bots' : fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen, m.sitze, m.runden);
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               }
               try { localStorage.setItem(wahlSchluessel, JSON.stringify(m)); } catch { /* Sitzung bleibt spielbar. */ }
@@ -1238,12 +1241,14 @@ function ModusBlatt({
   const liste = katalog.filter(m => (kat === 'alle' || m.kategorie === kat) && m.name.toLowerCase().includes(suche.trim().toLowerCase()));
   const kategorien = KATEGORIEN.filter(k => k.id === 'alle' || katalog.some(m => m.kategorie === k.id));
   const kandidat = katalog.find(m => m.spiel === wahl.spiel);
-  const [details, setDetails] = useState<{ spiel: string; arten: readonly Spielart[]; vorgabe?: Record<string, unknown> } | null>(null);
+  const [details, setDetails] = useState<{ spiel: string; arten: readonly Spielart[]; vorgabe?: Record<string, unknown>; standard?: GameDefaults } | null>(null);
   useEffect(() => {
     let aktiv = true;
     if (kandidat && !kandidat.ziel) spielartenApi.liste(kandidat.spiel).then(async a => {
-      const vorgabe = a.spielarten.length ? undefined : (await api.defaults(kandidat.spiel)).config;
-      if (aktiv) setDetails({spiel: kandidat.spiel, arten: a.spielarten, vorgabe});
+      // Die Vorgabe des Moduls trägt auch die wählbaren Rundenzahlen — darum immer holen.
+      const standard = await api.defaults(kandidat.spiel).catch(() => undefined);
+      const vorgabe = a.spielarten.length ? undefined : standard?.config;
+      if (aktiv) setDetails({spiel: kandidat.spiel, arten: a.spielarten, vorgabe, standard});
     }).catch(() => undefined);
     return () => { aktiv = false; };
   }, [kandidat?.spiel, kandidat?.ziel]);
@@ -1280,6 +1285,19 @@ function ModusBlatt({
   // nur die Spanne aus dem Katalog, damit der Knopf nicht allein oder zu klein erscheint.
   const nurWirMoeglich = !!gewaehlt && gruppe >= 2 && gruppe >= gewaehlt.min && gruppe <= gewaehlt.max && gewaehlt.kategorie !== 'arena';
   const fuellenWirksam = fuellen === 'keine' && !nurWirMoeglich ? 'online' : fuellen;
+  // Rundenzahl (Tom, 05.12.2026): was das Spiel für die Tischgröße anbietet, die der
+  // Server gleich bauen wird — dieselbe Reihenfolge wie in gruppe/dienst.ts (`starten`).
+  const standard = details?.spiel === wahl.spiel ? details.standard : undefined;
+  const tischSitze = (() => {
+    if (!standard) return undefined;
+    if (fuellenWirksam === 'keine') return gruppe;
+    if (wahl.sitze && standard.seatCounts.includes(wahl.sitze) && wahl.sitze >= gruppe) return wahl.sitze;
+    const such = standard.suchSitze ?? undefined;
+    if (such !== undefined && standard.seatCounts.includes(such) && such >= gruppe) return such;
+    return [...standard.seatCounts].sort((a, b) => a - b).find((n) => n >= gruppe);
+  })();
+  const rundenListe = tischSitze !== undefined && fuellenWirksam !== 'online' ? standard?.rundenWahl?.[tischSitze] ?? [] : [];
+  const rundenVorgabe = tischSitze !== undefined ? standard?.rundenStandard?.[tischSitze] : undefined;
   return (
     <Unterblatt
       titel="Modus wählen"
@@ -1319,7 +1337,7 @@ function ModusBlatt({
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
-              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {})}, reise ? 'bots' : fuellenWirksam)}
+              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
               disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
@@ -1389,6 +1407,22 @@ function ModusBlatt({
             <small>{boot.plaetze - boot.menschen} Bots an Bord</small>
             <label className="sg-geberwahl"><input type="checkbox" checked={boot.geberwahl} onChange={e => anBord({geberwahl:e.target.checked})}/> Geber wählt zwischen zwei Händen</label>
           </div>}
+          {rundenListe.length > 0 && (
+            <label className="sg-kurswahl sg-rundenwahl">
+              Runden
+              <select
+                aria-label="Runden"
+                value={wahl.runden && rundenListe.includes(wahl.runden) ? wahl.runden : rundenVorgabe ?? rundenListe[0]}
+                onChange={(e) => setWahl({ ...wahl, art, runden: Number(e.target.value) })}
+              >
+                {rundenListe.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {wahl.spiel === 'maumau' && config && (
             <MauEinstellungen
               config={config}
