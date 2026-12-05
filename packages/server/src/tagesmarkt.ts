@@ -15,10 +15,10 @@ export interface MarktArtikel { id: string; art: string; wert: string; nameKey: 
 export const MARKT_ARTIKEL: readonly MarktArtikel[] = [
   ...WAREN.filter(w => w.preis.coins > 0 && !w.nurErspielt && ['blatt', 'ruecken', 'szene'].includes(w.art))
     .map(w => ({ id: w.id, art: w.art, wert: w.wert, nameKey: w.nameKey, seltenheit: w.seltenheit, normalpreis: w.preis.coins })),
-  // Kein Pinguin-Stueck mehr (Robin, 05.12.2026): Die alten gezeichneten
-  // Extras sind ausgeblendet, weil sie nicht auf den gemalten Pinguin passen,
-  // und Sets samt Teilen gibt es im Spind. Ein schon gespeicherter Tag mit
-  // einem alten Extra zeigt den Platz leer (`leer`, NACH_ID kennt es nicht).
+  // Kein Pinguin-Stueck mehr (Robin, 05.12.2026): Huete und Brillen passten
+  // nicht auf den gemalten Pinguin, also gibt es nur noch ganze Skins (im
+  // Spind) und Emotes. Ein schon gespeicherter Tag mit einem alten Stueck
+  // zeigt den Platz leer (`leer`, NACH_ID kennt es nicht).
 ];
 const NACH_ID = new Map(MARKT_ARTIKEL.map(a => [a.id, a]));
 

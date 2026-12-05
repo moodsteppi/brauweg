@@ -3,7 +3,8 @@
  * teilen, ohne sich gegenseitig zu importieren.
  */
 
-export type Reiter = 'skins' | 'huete' | 'hals' | 'brillen' | 'oberteile' | 'emotes';
+/** Seit dem 05.12.2026 nur noch Skins und Emotes (Robin) — Hüte und Brillen sind raus. */
+export type Reiter = 'skins' | 'emotes';
 
 const GESEHEN = 'brauweg.spind.gesehen';
 

@@ -53,12 +53,10 @@ describe('Bühnenblatt (scharfe Figur auf der Bühne)', () => {
     const lobby = await ladeLobby(true);
     expect(lobby.hatTeile('basis')).toBe(true);
     expect(lobby.hatTeile('eisvogel')).toBe(false);
-    const { teileVon, teileAus, istTeil } = await import('../spind/skin');
-    expect(teileVon({ hut: 'hut-bg-kappe', brille: 'brille-keine', oberteil: 'oberteil-bg-muenze' })).toEqual(['kappe', 'muenze']);
-    expect(teileVon({})).toEqual([]);
-    expect(istTeil('brille-bg-rund')).toBe(true);
-    expect(teileAus(['oberteil-bg-muenze', 'hut-zylinder', 'brille-bg-rund'])).toEqual(['brille', 'muenze']);
-    expect(teileAus(undefined)).toEqual([]);
-    expect(istTeil('hut-zylinder')).toBe(false);
+    // Seit dem 05.12.2026 trägt Bro immer alle drei — Hüte und Brillen gibt es im Spind nicht mehr.
+    const { teileVon, teileAus } = await import('../spind/skin');
+    expect(teileVon({ hut: 'hut-zylinder', brille: 'brille-keine' })).toEqual(['kappe', 'brille', 'muenze']);
+    expect(teileVon({})).toEqual(['kappe', 'brille', 'muenze']);
+    expect(teileAus(undefined)).toEqual(['kappe', 'brille', 'muenze']);
   });
 });

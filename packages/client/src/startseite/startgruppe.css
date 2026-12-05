@@ -471,7 +471,7 @@
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
   animation: sg-rein 0.3s ease-out;
 }
-:is(.sg, .gg) .sg-einladung > :is(img, .sg-portraet) {
+:is(.sg, .gg) .sg-einladung > img {
   width: 64px;
   height: 64px;
   border-radius: 50%;
@@ -757,7 +757,7 @@
   position: relative;
   flex: none;
 }
-:is(.sg, .gg) .sg-freund-bild :is(img, .sg-portraet) {
+:is(.sg, .gg) .sg-freund-bild img {
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -1882,7 +1882,7 @@
   padding: 12px 20px 12px 16px;
   background: url('/start/gruppe/zeile.webp') center / 100% 100% no-repeat;
 }
-:is(.sg, .gg) .sg-seite .sg-freund-bild :is(img, .sg-portraet) {
+:is(.sg, .gg) .sg-seite .sg-freund-bild img {
   width: 50px;
   height: 50px;
 }
@@ -2482,14 +2482,4 @@
   color: #e8c88e;
   text-transform: uppercase;
   letter-spacing: .04em;
-}
-
-/* Kopfbild aus Ebenen (PinguinKopf, Sets 05.12.2026): Die Ebenen liegen als
-   Hintergrundbilder im style, ein „background“ von oben würde sie löschen —
-   deshalb nur die Farbe, und die Kante wie beim gemalten Porträt. */
-:is(.sg, .gg) :is(.sg-freund-bild, .sg-einladung) .sg-portraet.sg-portraet {
-  display: block;
-  flex: none;
-  box-sizing: border-box;
-  background-color: #2a5a42;
 }
