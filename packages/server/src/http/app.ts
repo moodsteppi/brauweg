@@ -86,7 +86,7 @@ import { CARD_BACKS, CARD_DECKS, DEFAULT_CARD_BACK, DEFAULT_CARD_DECK, standardB
 import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
-import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
+import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, sichtbareTeile, stueckMit } from '../kosmetik.js';
 import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
@@ -1354,6 +1354,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       broJetons: stand.broJetons,
       avatar: getragen,
       /**
+       * Die Teile, die man am Pinguin sieht (Sets, 05.12.2026) — dieselbe
+       * Regel wie fuer Gruppe und Freunde (`sichtbareTeile`), damit der
+       * Client sie nicht nachrechnet.
+       */
+      teile: sichtbareTeile(getragen),
+      /**
        * Die Bemalung der 3D-Figur, schon geprueft. `null` heisst: nie bemalt,
        * es gilt die Standardoptik. Kaputter Inhalt gibt ebenfalls null — eine
        * einmal falsch geschriebene Zeile darf nicht das ganze Profil sperren.
@@ -1813,7 +1819,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       if (!istSlot(body.slot)) throw badRequest('invalidInput');
 
       await anziehen(deps.db, accountId, body.slot, body.itemId);
-      return reply.send({ ok: true, avatar: await getragenVon(deps.db, accountId) });
+      const avatar = await getragenVon(deps.db, accountId);
+      return reply.send({ ok: true, avatar, teile: sichtbareTeile(avatar) });
     },
   );
 

@@ -35,6 +35,7 @@ import type { GameId } from '@brauweg/game-api';
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound, RuleSetInvalidError } from '../errors.js';
+import { sichtbareTeile } from '../kosmetik.js';
 import { requireModule } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import { rundenFuer, type Vermittlung } from '../suche/vermittlung.js';
@@ -156,18 +157,15 @@ export interface FreundStand {
  * sollen ihn so sehen, wie er sich angezogen hat). `brille-keine` ist ein
  * Stück, aber nichts zum Zeigen.
  */
-export const ZUBEHOER_PLAETZE = ['hut', 'brille', 'oberteil'] as const;
+export const ZUBEHOER_PLAETZE = ['hut', 'brille', 'oberteil', 'hals'] as const;
 
 /** Aus den Avatar-Zeilen eines Kontos: Skin und gezeigtes Zubehör. */
 export function aussehenAus(zeilen: readonly { slot: string | null; itemId: string | null }[]): { skin: string | null; zubehoer: string[] } {
-  let skin: string | null = null;
-  const zubehoer: string[] = [];
-  for (const z of zeilen) {
-    if (!z.slot || !z.itemId) continue;
-    if (z.slot === 'skin') skin = z.itemId;
-    else if ((ZUBEHOER_PLAETZE as readonly string[]).includes(z.slot) && z.itemId !== 'brille-keine') zubehoer.push(z.itemId);
-  }
-  return { skin, zubehoer: zubehoer.sort() };
+  const getragen: Record<string, string> = {};
+  for (const z of zeilen) if (z.slot && z.itemId) getragen[z.slot] = z.itemId;
+  // Seit den Sets (05.12.2026) entscheidet `sichtbareTeile`, was man sieht —
+  // auch, dass ein alter Skin sein Set zeigt und ein neues Konto „Bro“.
+  return { skin: getragen.skin ?? null, zubehoer: sichtbareTeile(getragen).sort() };
 }
 
 export interface Abruf {
