@@ -1921,6 +1921,23 @@
   background: linear-gradient(180deg, rgba(5, 11, 29, 0.6), rgba(5, 11, 29, 0.92) 40%)
 }
 
+/*
+ * Bank, Laden und Auswahlband als eigene Grafikebene (05.12.2026, Robins
+ * Bildschirmaufnahme vom iPhone): Das Arenabild liegt in der Arena, und die
+ * ist im Kampf eine eigene Ebene (Zoom per transform). Seit es vollflaechig
+ * ist, ragt es unten ueber die Bank — und WebKit malte die Holzleiste dann
+ * mal darueber, mal darunter: Sie blitzte im Kampf. Dieselbe Abhilfe wie bei
+ * Kopfband und Gold (`.kopfband`, `.goldRand`): eine eigene Ebene, und per
+ * z-index ausdruecklich ueber dem Feld.
+ */
+.bank,
+.laden,
+.auswahlband {
+  z-index: 2;
+  transform: translateZ(0);
+  will-change: transform;
+}
+
 .ladenKopf {
   display: flex;
   justify-content: space-between;
