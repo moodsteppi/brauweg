@@ -195,13 +195,7 @@ export const KATALOG: readonly Stueck[] = [
   // jeder in der Lobby sieht. Wie bei jedem Stueck gilt der Muenzpreis aus dem
   // Kurs mit — fuer Skins das 15-fache, also nur fuer sehr Fleissige.
   frei('skin-basis', 'skin'),
-  // Ausgemustert (Tom, 05.12.2026): Der alte Name darf nirgends mehr stehen
-  // (docs/DESIGN.md, Sprache).
-  // Nicht mehr kaeuflich und im Shop nur noch fuer die zu sehen, denen der Skin
-  // schon gehoert — die Kennung `skin-lea` bleibt, weil Besitz und angezogene
-  // Skins in `account_cosmetic`/`account_avatar` daran haengen. Angezeigt wird
-  // der Name aus `kosmetik.skin-lea` (i18n), nicht die Kennung.
-  geschenk('skin-lea', 'skin', 'selten'),
+  edelsteine('skin-lea', 'skin', 250, 'selten'),
   edelsteine('skin-mia', 'skin', 300, 'selten'),
   edelsteine('skin-robin', 'skin', 300, 'selten'),
   edelsteine('skin-eisvogel', 'skin', 450, 'episch'),
@@ -269,12 +263,6 @@ function geschenk(id: string, slot: Slot, seltenheit: Seltenheit): Stueck {
     preis: { coins: 0, gems: 0 },
   };
 }
-
-/**
- * Stuecke, die niemand mehr bekommt. Wer sie schon hat, behaelt sie und sieht
- * sie weiter im Schrank; alle anderen sehen sie gar nicht erst (shop.ts).
- */
-export const AUSGEMUSTERT: ReadonlySet<string> = new Set(['skin-lea']);
 
 const NACH_ID = new Map(KATALOG.map((stueck) => [stueck.id, stueck]));
 

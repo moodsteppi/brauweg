@@ -53,7 +53,6 @@ import {
   type Preis,
   type Slot,
   SLOTS,
-  AUSGEMUSTERT,
   besitzt,
   garderobeVon,
   KATALOG,
@@ -263,11 +262,7 @@ export async function shopFuer(db: Db, accountId: string, now = new Date()): Pro
     kurs: MUENZEN_JE_EDELSTEIN,
     regale: SLOTS.map((slot) => ({
       slot,
-      stuecke: KATALOG.filter((stueck) => stueck.slot === slot)
-        // Ausgemustertes nur fuer die, denen es schon gehoert — sonst stuende es
-        // als „Nur zu bekommen" im Regal, obwohl es niemand mehr bekommt.
-        .filter((stueck) => !AUSGEMUSTERT.has(stueck.id) || besitzt(stueck, garderobe, rechte.ownsEverything))
-        .map((stueck) => ({
+      stuecke: KATALOG.filter((stueck) => stueck.slot === slot).map((stueck) => ({
         id: stueck.id,
         slot: stueck.slot,
         nameKey: stueck.nameKey,

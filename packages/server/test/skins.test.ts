@@ -16,7 +16,7 @@ import { dealPreis } from '../src/angebote.js';
 import { SESSION_COOKIE, buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
-import { AUSGEMUSTERT, KATALOG, SLOTS, requireStueck } from '../src/kosmetik.js';
+import { KATALOG, SLOTS, requireStueck } from '../src/kosmetik.js';
 import { MARKT_ARTIKEL } from '../src/tagesmarkt.js';
 import { MUENZEN_JE_EDELSTEIN, gutschreiben, standVon } from '../src/waehrung.js';
 import { createTestContext, createVerifiedAccount, seedInvite, type TestContext } from './helpers.js';
@@ -64,7 +64,7 @@ test('Jede Figur hat genau einen Skin, basis ist frei, der Rest kostet 250–600
   assert.equal(basis.herkunft, 'shop');
 
   for (const skin of skins) {
-    if (skin.id === 'skin-basis' || AUSGEMUSTERT.has(skin.id)) continue;
+    if (skin.id === 'skin-basis') continue;
     assert.equal(skin.herkunft, 'shop', `${skin.id} muss kaufbar sein`);
     assert.ok(skin.preis.gems >= 250 && skin.preis.gems <= 600, `${skin.id}: ${skin.preis.gems} Edelsteine`);
     assert.equal(skin.preis.coins, skin.preis.gems * MUENZEN_JE_EDELSTEIN);

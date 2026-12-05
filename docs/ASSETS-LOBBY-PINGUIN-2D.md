@@ -43,7 +43,7 @@ Alles außer dem Teil selbst ist **transparent**. Kein Kopf darunter, kein Schat
 
 ### C — Die Freunde-Skins (Pflicht: stand und winken; jubeln gern)
 
-Je Skin `eisvogel`, `robin`, `mia`, `tom`, `lea` (interne Kennung, Anzeigename „Bommelmütze“ — „Lea“ ist als Name gesperrt, siehe `DESIGN.md`), `jonas`: **`<skin>/stand.png`**, **`<skin>/winken.png`**, optional `<skin>/jubeln.png`. Aussehen wie die heutigen Portraits (`public/start/gruppe/portraits/<skin>-neu.webp`), **mit** ihrer festen Ausstattung (die Skins tragen sie fest, keine Teile-Ebenen). Fehlende Posen ersetzt die App durch `stand`.
+Je Skin `eisvogel`, `robin`, `mia`, `tom`, `lea` (interne Kennungen; angezeigt heißen `mia` „Anne“ und `lea` „Luisa“ — „Lea“ ist als Name gesperrt, siehe `DESIGN.md`), `jonas`: **`<skin>/stand.png`**, **`<skin>/winken.png`**, optional `<skin>/jubeln.png`. Aussehen wie die heutigen Portraits (`public/start/gruppe/portraits/<skin>-neu.webp`), **mit** ihrer festen Ausstattung (die Skins tragen sie fest, keine Teile-Ebenen). Fehlende Posen ersetzt die App durch `stand`.
 
 ## Was NICHT ins Bild gehört
 

@@ -424,11 +424,11 @@ Der Weg für neue Bilder, in dieser Reihenfolge:
   Schlüssel. Fehlt eine Übersetzung, erscheint der rohe Schlüssel —
   sichtbar hässlich statt unsichtbar kaputt. Dieses Prinzip gilt überall.
 - **„Lea" ist als Name gesperrt** (Tom, 05.12.2026) — für Skins, Bots,
-  Beispielfreunde, Testspieler und alles, was jemand sieht. Der Skin mit der
-  türkisen Bommelmütze heißt in der Oberfläche „Bommelmütze" und ist nicht
-  mehr käuflich (`AUSGEMUSTERT` in `server/src/kosmetik.ts`). Die Kennungen
-  `skin-lea` und die Figur `lea` bleiben nur intern stehen, weil Besitz,
-  angezogene Skins und Bilderpfade daran hängen — nie als Anzeigetext.
+  Beispielfreunde, Testspieler und alles, was jemand sieht. Die beiden
+  weiblichen Figuren heißen **Luisa** (türkise Bommelmütze, Kennung
+  `skin-lea`/Figur `lea`) und **Anne** (Kennung `skin-mia`/Figur `mia`).
+  Die Kennungen bleiben nur intern stehen, weil Besitz, angezogene Skins und
+  Bilderpfade daran hängen — nie als Anzeigetext.
 
 ## Code-Konventionen fürs Design
 
