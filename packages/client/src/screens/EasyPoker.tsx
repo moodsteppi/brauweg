@@ -74,6 +74,8 @@ type Aktion =
   /** Blackjack-Poker: verdeckt eine Karte ziehen bzw. stehen bleiben (alle gleichzeitig). */
   | { typ: 'ziehen' }
   | { typ: 'stehen' }
+  /** Ghost Hold'em am Ende mit liegendem Pot: „Noch eine Runde?“ */
+  | { typ: 'nochEine'; ja: boolean }
   | { typ: 'name'; name: string };
 
 // ---------------------------------------------------------------------------
@@ -159,6 +161,7 @@ const AKTIONSWORT: Record<Aktionsart, string> = {
   tauschen: 'poker.zug.tausch',
   ziehen: 'poker.zug.zieht',
   stehen: 'poker.zug.steht',
+  nochEine: 'poker.zug.nochEine',
 };
 
 const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
@@ -169,6 +172,7 @@ const STRASSENWORT: Record<EasyPokerSicht['strasse'], string> = {
   tausch: 'poker.strasse.tausch',
   nachTausch: 'poker.strasse.nachTausch',
   ziehen: 'poker.strasse.ziehen',
+  nachfrage: 'poker.strasse.nachfrage',
 };
 
 type GegnerOrt = 'oben' | 'links' | 'rechts' | 'oben-links' | 'oben-rechts';
@@ -1152,6 +1156,16 @@ export function EasyPoker({
     tisch.send(zug);
   };
   const ichUeberkauft = blackjack && sicht.ueberkauft.includes(eigenerSitz);
+  const ghost = sicht.modus === 'ghost';
+  const geistDuell = sicht.ergebnis?.geist ?? null;
+  // „Noch eine Runde?“ beantwortet jeder für sich, gleichzeitig — wie das Ziehen.
+  const nachfrageJa = erlaubt.find((zug) => zug.typ === 'nochEine' && zug.ja);
+  const nachfrageNein = erlaubt.find((zug) => zug.typ === 'nochEine' && !zug.ja);
+  const antworte = (zug: Aktion | undefined): void => {
+    if (!zug || wartet) return;
+    setGesendetBei(revision);
+    tisch.send(zug);
+  };
   const imTausch = fuenf && sicht.strasse === 'tausch' && meinZug;
   /*
    * Die Auswahl gehoert zu genau einem Tausch: Sie gilt nur, solange Hand
@@ -1238,6 +1252,7 @@ export function EasyPoker({
           <em>
             {fuenf && <>{t('poker.modus.fuenf')} · </>}
             {blackjack && <>{t('poker.modus.blackjack')} · </>}
+            {ghost && <>{t('poker.modus.ghost')} · </>}
             {tf('poker.kopf.hand', { nr: sicht.handNr, von: sicht.handMax })} · {t(fuenf && sicht.strasse === 'preflop' ? 'poker.strasse.vorTausch' : STRASSENWORT[sicht.strasse])} ·{' '}
             {sitzeAmTisch.length}
           </em>
@@ -1312,7 +1327,27 @@ export function EasyPoker({
           <b>
             <Jetonzahl wert={sicht.topf} />
           </b>
+          {ghost && sicht.uebertrag > 0 && !geistDuell && (
+            <em className="poker-geisterpot">{tf('poker.geist.pot', { n: sicht.uebertrag })}</em>
+          )}
         </div>
+
+        {/* Ghost Hold'em: der Geist sitzt mit am Tisch — zwei Rückseiten, beim Duell dreht er sie um. */}
+        {ghost && (sicht.geistVerdeckt > 0 || geistDuell) && (
+          <div className="poker-geist" data-ausgang={geistDuell?.ausgang}>
+            <span className="poker-geist-name">👻 {t('poker.geist.name')}</span>
+            <div className="poker-geist-karten">
+              {geistDuell
+                ? geistDuell.karten.map((karte, i) => (
+                    <span className="poker-geist-dreh" key={`g-${sicht.handNr}-${karte.id}`} style={{ '--poker-dreh-ab': `${i * 260}ms` } as React.CSSProperties}>
+                      <Spielkarte karte={karte} verzoegerung={0} />
+                    </span>
+                  ))
+                : Array.from({ length: sicht.geistVerdeckt }, (_, i) => <Kartenruecken key={`gv-${i}`} />)}
+            </div>
+            {geistDuell && <b className="poker-geist-kombi">{kombination(geistDuell.bewertung.kategorie)}</b>}
+          </div>
+        )}
 
         {/* Five Card Draw hat kein Brett — dort stuende eine Reihe leerer Plaetze, die nie gefuellt wird. */}
         {!fuenf && <div className="poker-brett">
@@ -1486,6 +1521,27 @@ export function EasyPoker({
 
       {regelnOffen && <Regelblatt onClose={() => setRegelnOffen(false)} />}
 
+      {ghost && sicht.strasse === 'nachfrage' && !sicht.fertig && (
+        <div className="poker-ende">
+          <div className="poker-ende-blatt">
+            <h2>{t('poker.geist.nachfrageTitel')}</h2>
+            <p className="poker-ende-text">{tf('poker.geist.nachfrageText', { n: sicht.uebertrag })}</p>
+            {nachfrageJa ? (
+              <>
+                <button className="poker-hauptknopf" type="button" disabled={wartet} onClick={() => antworte(nachfrageJa)}>
+                  <span>{t('poker.geist.ja')}</span>
+                </button>
+                <button className="poker-textknopf" type="button" disabled={wartet} onClick={() => antworte(nachfrageNein)}>
+                  {t('poker.geist.nein')}
+                </button>
+              </>
+            ) : (
+              <p className="poker-ende-text">{t('poker.geist.wartet')}</p>
+            )}
+          </div>
+        </div>
+      )}
+
       {sicht.fertig && (
         <div className="poker-ende">
           <div className="poker-ende-blatt">
@@ -1509,6 +1565,7 @@ export function EasyPoker({
                   </li>
                 ))}
             </ol>
+            {sicht.verfallen > 0 && <p className="poker-ende-text">{tf('poker.geist.verfallen', { n: sicht.verfallen })}</p>}
             <p className="poker-ende-text">
               {tf('poker.ende.text', { nr: sicht.handNr, von: sicht.handMax, jetons: sicht.startJetons })}
             </p>
@@ -1743,6 +1800,15 @@ function Ergebnisband({
             : ''}
       </span>
       {siegerZeile && <span className="poker-band-sieger">{siegerZeile}</span>}
+      {ergebnis.geist && (
+        <span className="poker-band-sieger poker-band-geist" data-ausgang={ergebnis.geist.ausgang}>
+          {ergebnis.geist.ausgang === 'spieler'
+            ? t('poker.geist.geschlagen')
+            : ergebnis.geist.ausgang === 'geist'
+              ? tf('poker.geist.gewinnt', { n: ergebnis.geist.uebertragNeu })
+              : tf('poker.geist.gleich', { n: ergebnis.geist.uebertragNeu })}
+        </span>
+      )}
       {ergebnis.blackjack && siegerName && (
         <span className="poker-band-sieger">
           {tf('poker.bj.haelften', {
