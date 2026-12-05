@@ -154,37 +154,9 @@ const SKIN_TEILE: [string, number, 'gewoehnlich' | 'selten' | 'episch' | 'legend
  * im Speicher; `neuLaden` holt den Stand ins Konto. Robin ist schon gekauft
  * (wie im Entwurf), `&edelsteine=900` gibt mehr Edelsteine zum Ausprobieren.
  */
-/**
- * Set-Teile wie im Serverkatalog (kosmetik.ts, Sets 05.12.2026): Platz,
- * Kennung, Edelsteine, Set. Die Bro-Teile gehören allen.
- */
-const SET_STUECKE: [string, string, number, string | null][] = [
-  ['hut', 'hut-bg-kappe', 0, null], ['brille', 'brille-bg-rund', 0, null], ['oberteil', 'oberteil-bg-muenze', 0, null],
-  ['hut', 'hut-eisvogel-zylinder', 320, 'skin-eisvogel'], ['hals', 'hals-eisvogel-fliege', 220, 'skin-eisvogel'],
-  ['hut', 'hut-robin-schiebermuetze', 200, 'skin-robin'], ['oberteil', 'oberteil-robin-pullunder', 200, 'skin-robin'],
-  ['hut', 'hut-mia-bluete', 160, 'skin-mia'], ['hals', 'hals-mia-schal', 220, 'skin-mia'],
-  ['hut', 'hut-tom-fliegerhaube', 320, 'skin-tom'], ['hals', 'hals-tom-schal', 220, 'skin-tom'],
-  ['hut', 'hut-lea-bommelmuetze', 250, 'skin-lea'], ['hut', 'hut-jonas-dreispitz', 600, 'skin-jonas'],
-];
-const BRO_SET = ['hut-bg-kappe', 'oberteil-bg-muenze', 'brille-bg-rund'];
-const setTeilBesessen = (id: string): boolean => {
-  const eintrag = SET_STUECKE.find(([, k]) => k === id);
-  return !!eintrag && (eintrag[2] === 0 || spindProbe.besitz.has(id) || (!!eintrag[3] && spindProbe.besitz.has(eintrag[3])));
-};
-/** Was man am Pinguin sieht — dieselbe Regel wie `sichtbareTeile` am Server. */
-const probeTeile = (a: Getragen): string[] => {
-  const plaetze = ['oberteil', 'hals', 'brille', 'hut'] as const;
-  const teile = plaetze.map((p) => (a as Record<string, string | undefined>)[p]).filter((id): id is string => !!id && SET_STUECKE.some(([, k]) => k === id));
-  const hatZeilen = plaetze.some((p) => (a as Record<string, string | undefined>)[p]);
-  if (a.skin && a.skin !== 'skin-basis') return SET_STUECKE.filter(([, , , set]) => set === a.skin).map(([, k]) => k);
-  if (!a.skin && !hatZeilen) return [...BRO_SET];
-  return teile;
-};
 const spindProbe = {
-  // Robin ist gekauft und noch als alter Skin getragen — die Probe zeigt so,
-  // wie ein Bestandskonto in die Sets kommt (`&edelsteine=900` zum Kaufen).
   besitz: new Set<string>(['skin-robin']),
-  avatar: { skin: 'skin-robin' } as Getragen,
+  avatar: { hut: 'hut-zylinder', brille: 'brille-sonnenbrille', hand: 'hand-kartenfaecher' } as Getragen,
   gems: Number(new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('edelsteine') ?? 35),
 };
 api.wear = async (slot, itemId) => {
@@ -196,8 +168,7 @@ api.wear = async (slot, itemId) => {
 };
 api.buyItem = async (id, waehrung) => {
   // Kaufbare Lobby-Emotes wie im Serverkatalog (tischware.ts): Schneeball, 120 Edelsteine.
-  const setTeil = SET_STUECKE.find(([, k]) => k === id);
-  const skin = SKIN_TEILE.find(([k]) => k === id) ?? (setTeil ? [id, setTeil[2], 'selten'] as const : undefined) ?? (id === 'lobbyemote-schneeball' ? [id, 120, 'selten'] as const : undefined);
+  const skin = SKIN_TEILE.find(([k]) => k === id) ?? (id === 'lobbyemote-schneeball' ? [id, 120, 'selten'] as const : undefined);
   if (!skin) return { itemId: id, bezahlt: 0, waehrung, stand: spindProbe.gems };
   if (spindProbe.gems < skin[1]) throw new ApiError('gemsInsufficient', 'fehler.gemsInsufficient', 409);
   spindProbe.gems -= skin[1];
@@ -238,12 +209,6 @@ api.startgeschenk = async () => {
   spindProbe.gems += 50;
   return { gems: 50, stand: { coins: 2480, gems: spindProbe.gems, broJetons: 0 } };
 };
-function setRegal(slot: string) {
-  return SET_STUECKE.filter(([s]) => s === slot).map(([s, id, gems, set]) => ({
-    id, slot: s as Slot, nameKey: `kosmetik.${id}`, seltenheit: (gems === 0 ? 'gewoehnlich' : 'selten') as 'gewoehnlich' | 'selten',
-    preis: { coins: gems * 15, gems }, besessen: setTeilBesessen(id), geschenk: false, ...(set ? { set } : {}),
-  }));
-}
 api.shop = async () => ({
   muenzpakete: [{"id":"muenzen-klein","nameKey":"shop.muenzen-klein","gibt":{"waehrung":"coins","betrag":500},"cents":null,"gems":35,"coins":null,"bonus":null,"kaufbar":true},{"id":"muenzen-mittel","nameKey":"shop.muenzen-mittel","gibt":{"waehrung":"coins","betrag":1500},"cents":null,"gems":100,"coins":null,"bonus":5,"kaufbar":true},{"id":"muenzen-gross","nameKey":"shop.muenzen-gross","gibt":{"waehrung":"coins","betrag":4000},"cents":null,"gems":250,"coins":null,"bonus":12,"kaufbar":true}],
   jetonpakete: [{"id":"brojetons-klein","nameKey":"shop.brojetons-klein","gibt":{"waehrung":"broJetons","betrag":500},"cents":null,"gems":null,"coins":40,"bonus":null,"kaufbar":true},{"id":"brojetons-mittel","nameKey":"shop.brojetons-mittel","gibt":{"waehrung":"broJetons","betrag":1500},"cents":null,"gems":null,"coins":100,"bonus":20,"kaufbar":true},{"id":"brojetons-gross","nameKey":"shop.brojetons-gross","gibt":{"waehrung":"broJetons","betrag":5000},"cents":null,"gems":null,"coins":280,"bonus":43,"kaufbar":true}],
@@ -254,13 +219,10 @@ api.shop = async () => ({
   angebote: probeAngebote(),
   regale: (SLOTS.map((slot) => ({
     slot,
-    stuecke: [
-      ...TEILE.filter(([s]) => s === slot).map(([s, id, coins, besessen]) => ({
-        id, slot: s, nameKey: `kosmetik.${id}`, seltenheit: 'gewoehnlich' as const, preis: preis(coins), besessen, geschenk: false,
-      })),
-      ...setRegal(slot),
-    ],
-  })) as Shop['regale']).concat([{ slot: 'hals', stuecke: setRegal('hals') } as unknown as Shop['regale'][number], {
+    stuecke: TEILE.filter(([s]) => s === slot).map(([s, id, coins, besessen]) => ({
+      id, slot: s, nameKey: `kosmetik.${id}`, seltenheit: 'gewoehnlich' as const, preis: preis(coins), besessen, geschenk: false,
+    })),
+  })) as Shop['regale']).concat([{
     // Skins wie im Serverkatalog (kosmetik.ts); Besitz aus der Spind-Probe unten.
     slot: 'skin',
     stuecke: SKIN_TEILE.map(([id, gems, seltenheit]) => ({
@@ -636,7 +598,6 @@ export function ProbeHub(): React.JSX.Element {
     coins: 2480,
     gems: spindProbe.gems,
     avatar: spindProbe.avatar,
-    teile: probeTeile(spindProbe.avatar),
     level: { stufe: 12, xp: 1720, imLevel: 180, fuerLevel: 260 },
     bereit: { truhen: 1, aufgaben: 2, weg: 3 },
     stats: [
@@ -654,7 +615,7 @@ export function ProbeHub(): React.JSX.Element {
   // `/api/me` der Probe: das Konto mit dem Stand von oben (Tisch, Favoriten).
   probeKontoJetzt = me;
   /* Wie reload() in App.tsx: Nach Verlassen, Favorit oder Zahnrad kommt der neue Stand. */
-  const neuLaden = (): void => setMe((alt) => ({ ...alt, lernen: {serie: probeLerntage(), heuteGespielt: probeLerntage() > 0, belohnt: false, ziel: 7}, ...probeVorlieben(), avatar: spindProbe.avatar, teile: probeTeile(spindProbe.avatar), gems: spindProbe.gems }));
+  const neuLaden = (): void => setMe((alt) => ({ ...alt, lernen: {serie: probeLerntage(), heuteGespielt: probeLerntage() > 0, belohnt: false, ziel: 7}, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
   const nichts = (): void => undefined;
   const suche = new URLSearchParams(window.location.search);
   const anfangsTab = (suche.get('tab') as Tab | null) ?? undefined;

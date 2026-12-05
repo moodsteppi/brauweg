@@ -220,12 +220,12 @@ test('Mit Edelsteinen ist jedes Stueck kaufbar, nicht nur der Tagesmarkt', async
       const antwort = await a.app.inject({ method: 'POST', url: `/api/shop/${id}/buy`, cookies: a.cookies, payload: { waehrung: 'gems' } });
       assert.equal(antwort.statusCode, 200, `${id}: ${antwort.body}`);
     }
-    // Mit Muenzen bleibt es beim Tagesmarkt: Ein Hut, der heute nicht dort liegt, geht nicht.
+    // Mit Muenzen bleibt es beim Tagesmarkt — und Huete liegen dort seit dem
+    // 05.12.2026 gar nicht mehr (nur noch Skins und Emotes, Robin). Der
+    // Markt kennt den Hut also nicht: `itemUnknown`, nie kaufbar.
     await gutschreiben(a.ctx.db, a.accountId, 'coins', 10_000);
     const muenzen = await a.app.inject({ method: 'POST', url: '/api/shop/hut-bergsteiger/buy', cookies: a.cookies, payload: { waehrung: 'coins' } });
-    // Seit den Sets (05.12.2026) fuehrt der Tagesmarkt gar keine Pinguin-Stuecke
-    // mehr — der Hut ist dort unbekannt, mit Muenzen also nicht kaufbar.
-    assert.equal(muenzen.statusCode, 404);
+    assert.equal(muenzen.statusCode, 404, muenzen.body);
     assert.equal(muenzen.json().code, 'itemUnknown');
   } finally {
     await a.app.close();
