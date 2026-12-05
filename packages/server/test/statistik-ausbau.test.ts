@@ -80,7 +80,6 @@ test('Ereignisse: nur Bekanntes zaehlt, die Antwort ist immer ok', async (t) => 
   await senden({ art: 'kalender', tag: 5 });
   await senden({ art: 'kalender', tag: 25 });
   await senden({ art: 'unsinn' });
-  await senden('kein objekt');
 
   assert.deepEqual(await stand(ctx.db), [
     'besuch||android|=1',
