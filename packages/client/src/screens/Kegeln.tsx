@@ -21,6 +21,7 @@ import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { t } from '../i18n';
 import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
+import './hub-neu.css';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
 import { FARBEN } from '../minispiele/kegeln/farben';
 import { Endstand } from '../minispiele/kegeln/Endstand';
@@ -284,12 +285,17 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
   const gehe = () => { void api.leaveTable(tableId).then(onBack).catch(() => setFehler('Der Tisch ließ sich nicht verlassen. Bitte prüfe die Verbindung.')); };
   const verlassen = () => {
     if (netz.view?.finished || netz.table?.status === 'waiting') { gehe(); return; }
-    fragen({ titel: 'Den Tisch verlassen?', text: 'Dein Platz wird als verlassen gewertet. Die anderen kegeln ohne dich weiter.', ja: 'Tisch verlassen' }, gehe);
+    // Mitten in der Partie nach dem Ja sofort zurück, wie am Endstand: Scheitert das Verlassen an der
+    // Leitung, übernimmt am Tisch ein Bot — hängen bleiben wäre schlimmer (Robin, 05.12.2026).
+    fragen({ titel: 'Den Tisch verlassen?', text: 'Dein Platz wird als verlassen gewertet. Die anderen kegeln ohne dich weiter.', ja: 'Tisch verlassen', gefahr: true }, () => { void api.leaveTable(tableId).catch(() => {}); onBack(); });
   };
+  // Die Rückfrage ist ein Hub-Blatt und nur unter `.hb`/`.spe` gestaltet. Das Kegeln hat keins von beiden,
+  // ohne diese Ebene hing das Blatt ungestaltet unter der Bahn — der Zurück-Knopf tat scheinbar nichts.
+  const rueckfrageEbene = rueckfrage && <div className="spe kg-rueckfrage">{rueckfrage}</div>;
 
   if (!sicht) {
     if (netz.table?.status !== 'waiting') {
-      return <><TischVerbindet fehler={fehler ?? netz.error} erneut={netz.reconnect} zurueck={verlassen} />{rueckfrage}</>;
+      return <><TischVerbindet fehler={fehler ?? netz.error} erneut={netz.reconnect} zurueck={verlassen} />{rueckfrageEbene}</>;
     }
     return (
       <main className="kg kg-menue">
@@ -306,7 +312,7 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
           </section>
         {(fehler || netz.error) && <p className="kg-fehler" role="alert">{fehler ?? netz.error}</p>}
         <button className="kg-zweit" onClick={netz.reconnect}>Neu verbinden</button>
-        {rueckfrage}
+        {rueckfrageEbene}
       </main>
     );
   }
@@ -365,7 +371,7 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
                 </>}
               />
             )}
-            {rueckfrage}
+            {rueckfrageEbene}
           </>
         }
       />
