@@ -142,6 +142,10 @@ dependencies {
     // QR-Code fuer BroRemote: der Scanner von Google Play — eigene
     // Oberflaeche, keine Kameraerlaubnis fuer die App.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Scanner und Play-Update ziehen ein altes androidx.fragment (< 1.3) nach.
+    // Mit dem bricht registerForActivityResult still die Anfragecodes, und
+    // lintVitalRelease bricht den Release-Bau ab (CI-Lauf vom 05.12.2026).
+    implementation("androidx.fragment:fragment-ktx:1.8.9")
     if (pushAn) {
         // Die Messaging-Bibliothek bringt ihre eigenen Manifest-Eintraege mit
         // (Dienst, Empfaenger, POST_NOTIFICATIONS) — sie landen nur in der
