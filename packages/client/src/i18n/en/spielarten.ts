@@ -127,6 +127,10 @@ export default {
   'spielart.brochess.bullet.name': 'Bullet',
   'spielart.brochess.bullet.text': '1 minute for the whole game.',
   'spielart.brochess.spezial.name': 'Special',
+  'spielart.brochess.nebel.name': 'Fog of War',
+  'spielart.brochess.nebel.text': '10 minutes per player. You only see your own pieces and the squares they can reach. No check – capture the king to win.',
+  'spielart.brochess.secretdame.name': 'Secret Queen',
+  'spielart.brochess.secretdame.text': '10 minutes per player. Before the first move you secretly pick a piece that may also move like a queen. Only a queen move gives it away.',
   'spielart.brochess.spezial.text': '10 minutes per player. Play a randomly chosen variant such as Chess960, Three-check or Fog of War.',
 
   'spielart.partykiste.turnier.name': 'Tournament',
