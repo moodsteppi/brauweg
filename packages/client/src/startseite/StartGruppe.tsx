@@ -19,9 +19,10 @@ import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { ModusWahl } from '../minispiele/golf/FunAnsage';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
 import { kalenderGesehen } from './kalender-gesehen';
-import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
+import { figurVonSkin } from '../spind/skin';
+import { PinguinKopf } from '../spind/AnprobeFigur';
+import { eigeneTeile as teileVonMe } from '../spind/sets';
 import { LobbyFigur } from './LobbyFigur';
-import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
@@ -55,8 +56,12 @@ interface Mitglied {
   readonly id: string;
   readonly name: string;
   readonly figur: Figur;
-  /** Getragene Teile (Kappe, Brille, Münze) — der neue Grundpinguin ist ohne sie nackt. Mitspieler bringen sie seit #504 als `zubehoer` mit. */
-  readonly teile?: readonly Teil[];
+  /**
+   * Getragene Teile als Katalogkennungen — der Grundpinguin ist ohne sie
+   * nackt. Mitspieler bringen sie als `zubehoer` mit; seit den Sets
+   * (05.12.2026) rechnet der Server dort auch alte Skins in ihr Set um.
+   */
+  readonly teile?: readonly string[];
   readonly ich: boolean;
   readonly bereit: boolean;
 }
@@ -181,12 +186,12 @@ export function StartGruppe({
   onBelohnungen: () => void;
   onShop: () => void;
 }): React.JSX.Element {
-  // Der eigene Pinguin kommt aus `me` statt aus dem Gruppenabruf: Wer im Spind
-  // den Skin wechselt, sieht ihn sofort, nicht erst nach dem nächsten Takt.
-  const eigene = eigeneFigur(me);
-  // Seit #502 sind Kappe, Brille und Münze freie Stücke. Ohne diese Liste stünde
-  // der eigene Pinguin auf der Bühne nackt da, obwohl Spind und Profil sie zeigen.
-  const eigeneTeile = useMemo(() => teileVon(me.avatar), [me.avatar.hut, me.avatar.brille, me.avatar.oberteil]);
+  // Seit den Sets (Robin, 05.12.2026) steht jeder als derselbe Grundpinguin da,
+  // und was er trägt, sind Teile. Die eigenen kommen aus `me` statt aus dem
+  // Gruppenabruf: Wer im Spind umzieht, sieht es sofort, nicht erst nach dem
+  // nächsten Takt.
+  const eigene: Figur = 'basis';
+  const eigeneTeile = useMemo(() => teileVonMe(me), [me.teile]);
   const ich: Mitglied = useMemo(
     () => ({
       id: 'ich',
@@ -282,14 +287,15 @@ export function StartGruppe({
   const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
   const mitglieder: Mitglied[] = istEcht
     ? g
-      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: m.bereit }))
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: 'basis' as Figur, teile: m.id === g.ich ? eigeneTeile : (m.zubehoer ?? []), ich: m.id === g.ich, bereit: m.bereit }))
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
   const alsFreund = (f: GruppenFreund): Freund => ({
     id: f.id,
     name: f.name,
-    figur: figurVonSkin(f.skin),
+    figur: 'basis',
+    teile: f.zubehoer ?? [],
     stufe: 0,
     status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
     zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe mit ${f.gruppengroesse} Spielern` : 'Online · im Hub') : 'Offline',
@@ -386,6 +392,7 @@ export function StartGruppe({
                 id: f.id,
                 name: f.name,
                 figur: f.figur,
+                teile: f.teile,
                 ich: false,
                 bereit: false,
               },
@@ -798,7 +805,7 @@ export function StartGruppe({
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label="Einladung">
-          <img src={portraitVon(figurVonSkin(echteEinladung.von.skin))} alt="" />
+          <Portraet figur={figurVonSkin(echteEinladung.von.skin)} teile={echteEinladung.von.zubehoer} />
           <div>
             <strong>{echteEinladung.von.name} lädt dich in die Gruppe ein</strong>
             <small>
@@ -1458,11 +1465,21 @@ function merkeAuffuellen(wert: Auffuellen): void {
   }
 }
 
+/**
+ * Kopfbild eines Pinguins. Mit Teilen (echte Konten seit den Sets) der
+ * Grundpinguin samt Hut und Brille, sonst das gemalte Porträt der Figur — die
+ * Probe-Freunde und Fremde aus der Suche bringen keine Teile mit.
+ */
+function Portraet({ figur, teile }: { figur: Figur; teile?: readonly string[] }): React.JSX.Element {
+  if (teile) return <PinguinKopf className="sg-portraet" teile={teile} />;
+  return <img src={portraitVon(figur)} alt="" />;
+}
+
 function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode; marke?: 'freund' | 'clan' }): React.JSX.Element {
   return (
     <div className="sg-freund" data-status={f.status}>
       <span className="sg-freund-bild">
-        <img src={portraitVon(f.figur)} alt="" />
+        <Portraet figur={f.figur} teile={f.teile} />
         <i className="sg-punkt" data-status={f.status} />
         {/* Woher man jemanden kennt — als kleine Marke am Bild statt als eigene Überschrift (Robin, 29.11.2026). */}
         {marke && (
@@ -1604,7 +1621,7 @@ function EmoteRad({
   /** Der eigene Pinguin — das Rad zeigt jedes Emote an ihm. */
   figur: Figur;
   /** Was er trägt, damit das Rad ihn so zeigt wie die Bühne. */
-  teile: readonly Teil[];
+  teile: readonly string[];
   /** Echt: Besitz und Kauf gehen an den Server (Katalog `lobbyemote`); Probe: nur ansehen. */
   echt: boolean;
   onEmote: (e: Emote) => void;
@@ -1802,6 +1819,7 @@ function FreundeSeite({
     name: p.displayName,
     // Wer schon Freund ist, steht mit seinem Skin da; Fremde zeigen den Start-Pinguin (die Suche liefert keinen Skin).
     figur: freunde.find((f) => f.id === p.id)?.figur ?? 'basis',
+    teile: freunde.find((f) => f.id === p.id)?.teile,
     stufe: 0,
     status: 'hub',
     zeile,

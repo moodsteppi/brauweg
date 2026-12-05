@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { ApiError, api, type Me, type Platz, type Preis, type RegalStueck, type Shop } from '../api';
@@ -6,55 +6,71 @@ import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
-import { StueckBild } from './StueckBild';
-import { EMOTES, portraitVon, rasterVon, type Emote } from '../startseite/lobby';
+import { EMOTES, rasterVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
-import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
+import { kachelBild } from './skin';
+import { BRO_TEILE, eigeneTeile, hatEbene, kachelVonTeil, mitTeil, platzVon, type TeilPlatz } from './sets';
 import { merkeSpindGesehen, type Reiter } from './spind-merker';
 
 import './spind.css';
 
 /**
- * Der Spind (Robin, 29.11.2026, Entwurf 1 `profil-p1.png`): oben die Figur auf
- * dem Podest, darunter die Reiter Skins, Hüte, Brillen und Emotes, ein Raster
- * aus gemalten Kacheln mit Seltenheitsrahmen und unten ein großer Knopf.
+ * Der Spind mit Sets (Robin, 05.12.2026; Entwurf
+ * `D:/Claude/entwuerfe/spind-sets/entwurf-spind-sets.png`): oben der eigene
+ * Pinguin auf dem Podest, darunter die Reiter Sets, Kopf, Hals, Brille,
+ * Oberteil und Emotes, ein Raster aus gemalten Kacheln und unten ein großer
+ * Knopf.
  *
- * **Was echt ist:** Skins kaufen und anziehen läuft gegen den Server
- * (`/api/shop/skin-…/buy`, `/api/me/avatar` mit Platz `skin`). Hüte und
- * Brillen sind die Stücke des Kleiderschranks; anziehen geht hier, gekauft
- * werden sie weiter im Tagesmarkt (der Server verkauft sie nur dort).
+ * **Ein Set ist ein Look aus Teilen**, und jedes Teil lässt sich mit Teilen
+ * anderer Sets mischen. Der Pinguin darunter ist für alle derselbe. Am Server
+ * ist ein Set weiter ein Stück im Platz `skin` (Besitz, Preis), die Teile
+ * liegen in `hut`, `hals`, `brille` und `oberteil` und gehören dem, der das Set
+ * hat (`set` am Regalstück). Man kauft das ganze Set oder ein Teil einzeln.
  *
- * **Was noch nicht geht:** Hüte und Brillen sitzen noch nicht auf dem
- * 3D-Pinguin — im Spind erscheinen sie als gemaltes Bild, die 3D-Modelle sind
- * ein späterer Schritt (Robin). Emotes lassen sich vorführen, gespeichert wird
- * keines; der Schneeball ist wie im Emote-Rad noch gesperrt.
+ * **Was man sieht, sagt der Server** (`me.teile`). Wer noch einen alten Skin
+ * trägt oder nie etwas angezogen hat, sieht dessen Set bzw. „Bro“; beim
+ * ersten Umziehen schreibt der Spind deshalb `skin-basis` und alle Plätze
+ * (`anziehen`), damit aus dem gezeigten Look ein gespeicherter wird.
+ *
+ * Die alten gezeichneten Extras (Strohhut, Sonnenbrille …) stehen nicht mehr
+ * im Spind — sie passten nicht auf den gemalten Pinguin (Robin: ausblenden).
  */
 export function Spind({
   me,
   start = 'skins',
   onClose,
   onGeaendert,
-  onTagesmarkt,
 }: {
   me: Me;
   start?: Reiter;
   onClose: () => void;
   /** Nach Kauf oder Anziehen: `/api/me` neu laden (Guthaben, getragen). */
   onGeaendert: () => void;
-  /** Ein Hut oder eine Brille, die man noch nicht hat: zum Tagesmarkt. */
-  onTagesmarkt: (itemId: string) => void;
+  /** Früher: Hüte und Brillen gab es nur im Tagesmarkt. Seit den Sets kauft man im Spind. */
+  onTagesmarkt?: (itemId: string) => void;
 }): React.JSX.Element {
   const [reiter, setReiter] = useState<Reiter>(start);
   const [shop, setShop] = useState<Shop | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [frage, setFrage] = useState<Kaufziel | null>(null);
-  const getragenSkin = me.avatar.skin ?? 'skin-basis';
+  // Was der Pinguin gerade zeigt. Nach dem Anziehen gleich lokal, bis `/api/me` nachkommt.
+  const [getragen, setGetragen] = useState<readonly string[]>(() => eigeneTeile(me));
+  useEffect(() => setGetragen(eigeneTeile(me)), [me]);
+  // Was am Server steht, je Platz. Nicht `me.avatar` direkt: `/api/me` kommt
+  // erst nach dem Speichern nach, und wer in der Zeit den Hut ablegt und
+  // wieder aufsetzt, hätte sonst beim zweiten Mal nichts geschickt (der alte
+  // Stand sagt ja „Hut auf“) und stünde ohne da.
+  const amServer = useRef<Partial<Record<string, string | null>>>({});
+  useEffect(() => {
+    amServer.current = { ...me.avatar };
+  }, [me]);
   const [wahl, setWahl] = useState<Record<Reiter, string>>(() => ({
-    skins: getragenSkin,
-    huete: me.avatar.hut ?? '',
-    brillen: me.avatar.brille ?? 'brille-keine',
-    oberteile: me.avatar.oberteil ?? '',
+    skins: '',
+    huete: '',
+    hals: '',
+    brillen: '',
+    oberteile: '',
     emotes: 'tanzen',
   }));
   // Die Bühne spielt die gewählte Bewegung; eine ohne Schleife einmal, dann Stand.
@@ -84,51 +100,84 @@ export function Spind({
   }, [onClose, frage, laeuft]);
 
   const regal = (platz: Platz): RegalStueck[] => shop?.regale.find((r) => r.slot === platz)?.stuecke ?? [];
-  const skins = regal('skin');
+  const sets = regal('skin');
+  /** Alle Teile mit gemalter Ebene, quer über die Plätze — die alten Extras fallen hier heraus. */
+  const alleTeile = useMemo(
+    () => (shop?.regale ?? []).flatMap((r) => r.stuecke).filter((s) => hatEbene(s.id)),
+    [shop],
+  );
+  const teileVonSet = (setId: string): string[] =>
+    setId === 'skin-basis' ? [...BRO_TEILE] : alleTeile.filter((s) => s.set === setId).map((s) => s.id);
+  const setName = (setId: string | undefined): string | null => {
+    if (!setId) return null;
+    const set = sets.find((s) => s.id === setId);
+    return set ? t(set.nameKey) : null;
+  };
   /**
    * Kaufbare Emotes (seit #466 Ware `lobbyemote` in tischware.ts, Kennung
    * `lobbyemote-<emote>`). Die freien Emotes stehen bewusst nicht im Katalog.
    * Anziehen gibt es nicht: Ein Emote spielt man ab, man trägt es nicht.
    */
   const emoteWaren = (shop?.tischware ?? []).filter((w) => w.art === 'lobbyemote');
-  const huete = regal('hut');
-  const brillen = regal('brille');
-  const oberteile = regal('oberteil');
-  /** Stücke und Platz je Reiter — eine Stelle statt verschachtelter Fragen. */
-  const fach = (r: Reiter): { platz: Platz; liste: RegalStueck[] } =>
-    r === 'skins'
-      ? { platz: 'skin', liste: skins }
-      : r === 'huete'
-        ? { platz: 'hut', liste: huete }
-        : r === 'oberteile'
-          ? { platz: 'oberteil', liste: oberteile }
-          : { platz: 'brille', liste: brillen };
+  const PLATZ: Partial<Record<Reiter, TeilPlatz>> = { huete: 'hut', hals: 'hals', brillen: 'brille', oberteile: 'oberteil' };
+  const fachPlatz = PLATZ[reiter];
+  const fachTeile = fachPlatz ? alleTeile.filter((s) => platzVon(s.id) === fachPlatz) : [];
+  const traegtTeil = (id: string): boolean => getragen.includes(id);
+  const traegtSet = (setId: string): boolean => {
+    const teile = teileVonSet(setId);
+    return teile.length > 0 && teile.every(traegtTeil) && getragen.every((id) => teile.includes(id));
+  };
 
-  // Auf der Bühne steht der gewählte Skin, sonst der getragene — mit dem
-  // getragenen Hut und der getragenen Brille. Im Reiter Hüte bzw. Brillen
-  // probiert die Figur das angetippte Stück an, auch wenn es noch nicht
-  // gehört (wie im Kleiderschrank: anprobieren geht immer).
-  const buehnenFigur = reiter === 'skins' ? figurVonSkin(wahl.skins) : eigeneFigur(me);
-  const buehnenHut = reiter === 'huete' ? wahl.huete || undefined : me.avatar.hut;
-  const buehnenBrille = reiter === 'brillen' ? wahl.brillen : me.avatar.brille;
-  const buehnenOberteil = reiter === 'oberteile' ? wahl.oberteile || undefined : me.avatar.oberteil;
+  // Auf der Bühne: das Getragene — im Reiter Sets mit dem angetippten Set,
+  // in den Teile-Reitern mit dem angetippten Teil anprobiert (auch, wenn es
+  // noch nicht gehört; anprobieren geht immer).
+  const buehnenTeile = ((): readonly string[] => {
+    if (reiter === 'skins' && wahl.skins) return teileVonSet(wahl.skins);
+    if (fachPlatz && wahl[reiter] !== '') return mitTeil(getragen, fachPlatz, wahl[reiter] === 'nichts' ? null : wahl[reiter]!);
+    return getragen;
+  })();
 
   const melde = (err: unknown, ersatz: string): void => {
     setFehler(err instanceof ApiError ? t(err.messageKey) : ersatz);
   };
 
-  const anziehen = (platz: Platz, itemId: string | null): void => {
+  /**
+   * Einen Look speichern: `skin-basis` (falls noch ein alter Skin oder nichts
+   * gesetzt ist) und je Platz das Teil oder leer. Nur was sich ändert, geht
+   * an den Server — der Reihe nach, damit ein Fehler mittendrin nichts
+   * überspringt.
+   */
+  const speichere = async (teile: readonly string[]): Promise<void> => {
+    const stand = amServer.current;
+    if (stand.skin !== 'skin-basis') {
+      await api.wear('skin', 'skin-basis');
+      stand.skin = 'skin-basis';
+    }
+    for (const platz of ['hut', 'hals', 'brille', 'oberteil'] as const) {
+      const id = teile.find((t) => platzVon(t) === platz) ?? null;
+      const vorher = stand[platz] ?? null;
+      // „Keine Brille“ ist ein Stück, aber dasselbe wie leer.
+      if (id === vorher || (id === null && vorher === 'brille-keine')) continue;
+      await api.wear(platz, id);
+      stand[platz] = id;
+    }
+  };
+
+  const anziehen = (teile: readonly string[], jubeln = false): void => {
     if (laeuft) return;
     setLaeuft(true);
     setFehler(null);
-    void api
-      .wear(platz, itemId)
+    void speichere(teile)
       .then(() => {
-        onGeaendert();
-        if (platz === 'skin') setBuehnenEmote('jubeln');
+        setGetragen(teile);
+        setWahl((alt) => ({ ...alt, [reiter]: '' }));
+        if (jubeln) setBuehnenEmote('jubeln');
       })
       .catch((err: unknown) => melde(err, 'Anziehen hat nicht geklappt.'))
-      .finally(() => setLaeuft(false));
+      .finally(() => {
+        onGeaendert();
+        setLaeuft(false);
+      });
   };
 
   const kaufen = (ziel: Kaufziel): void => {
@@ -137,20 +186,26 @@ export function Spind({
     setFehler(null);
     void api
       .buyItem(ziel.id, edelsteine ? 'gems' : 'coins')
-      // Gekauft heißt angezogen: Wer 450 Edelsteine ausgibt, will den Pinguin
-      // nicht erst suchen (wie im Kleiderschrank). Ein Emote führt er gleich vor.
-      .then(() => (ziel.platz ? api.wear(ziel.platz, ziel.id).then(() => undefined) : undefined))
+      // Gekauft heißt angezogen: Wer 450 Edelsteine ausgibt, will den Look
+      // nicht erst suchen. Ein Emote führt er gleich vor.
+      .then(async () => {
+        if (ziel.teile) {
+          await speichere(ziel.teile);
+          setGetragen(ziel.teile);
+          setWahl((alt) => ({ ...alt, [reiter]: '' }));
+        }
+      })
       .then(() => setBuehnenEmote(ziel.emote ?? 'jubeln'))
       .catch((err: unknown) => melde(err, 'Der Kauf hat nicht geklappt.'))
       .finally(() => {
         // Auch wenn nur das Anziehen danach scheitert, ist schon abgebucht:
-        // Besitz und Guthaben in jedem Fall neu holen, sonst stünde der
-        // gekaufte Skin weiter mit Preis da.
+        // Besitz und Guthaben in jedem Fall neu holen, sonst stünde das
+        // Gekaufte weiter mit Preis da.
         setFrage(null);
         laden();
         onGeaendert();
-      })
-      .finally(() => setLaeuft(false));
+        setLaeuft(false);
+      });
   };
 
   const waehle = (id: string): void => {
@@ -161,19 +216,25 @@ export function Spind({
   };
 
   /**
-   * Skins zahlt man im Spind in Edelsteinen (in der App, wo es keine gibt, in
-   * Münzen). Hüte und Brillen verkauft der Server nur im Tagesmarkt gegen
-   * Münzen — dort steht deshalb der Münzpreis, sonst stünde an der Kachel ein
-   * Preis, zu dem man nirgends kaufen kann.
+   * Gezahlt wird in Edelsteinen (in der App, wo es keine gibt, in Münzen —
+   * der Server nimmt beide, der Münzpreis folgt aus dem Kurs).
    */
-  const inEdelsteinen = (stueck: RegalStueck): boolean => edelsteine && stueck.slot === 'skin';
-  const preisVon = (stueck: RegalStueck): number => (inEdelsteinen(stueck) ? stueck.preis.gems : stueck.preis.coins);
-  /** Was in der Rückfrage steht: Skins und Emotes zahlt man in Edelsteinen (in der App in Münzen). */
-  const zielPreis = (ziel: Kaufziel): number => (edelsteine ? ziel.preis.gems : ziel.preis.coins);
+  const preisVon = (preis: Preis): number => (edelsteine ? preis.gems : preis.coins);
+  const zielPreis = (ziel: Kaufziel): number => preisVon(ziel.preis);
   const guthaben = edelsteine ? me.gems : me.coins;
 
+  const unterVon = (s: RegalStueck, traegt: boolean): Unter =>
+    traegt
+      ? { art: 'traegt' }
+      : s.besessen
+        ? // Was nichts kostet, hat niemand gekauft — es gehört allen.
+          { art: s.preis.gems === 0 && s.preis.coins === 0 ? 'gratis' : 'gekauft' }
+        : s.geschenk
+          ? { art: 'geschenk' }
+          : { art: 'preis', betrag: preisVon(s.preis), edelsteine };
+
   // --- Raster je Reiter -----------------------------------------------------
-  const kacheln = useMemo((): KachelDaten[] => {
+  const kacheln = ((): KachelDaten[] => {
     if (reiter === 'emotes') {
       return EMOTES.map((e): KachelDaten => {
         const ware = emoteWaren.find((w) => w.wert === e.emote);
@@ -184,44 +245,47 @@ export function Spind({
           unter: ware
             ? ware.besessen
               ? { art: 'gekauft' }
-              : { art: 'preis', betrag: edelsteine ? ware.preis.gems : ware.preis.coins, edelsteine }
+              : { art: 'preis', betrag: preisVon(ware.preis), edelsteine }
             : // Ein Emote mit Preis, das der Katalog (noch) nicht führt, ist nicht zu haben.
               e.preis
               ? { art: 'bald' }
               : { art: 'frei' },
-          bild: <LobbyFigur figur={eigeneFigur(me)} emote={e.emote} hoehe="100cqh" standbild={0.45} />,
+          bild: <LobbyFigur figur="basis" teile={getragen} emote={e.emote} hoehe="100cqh" standbild={0.45} />,
         };
       });
     }
-    const { platz: fachPlatz, liste: stuecke } = fach(reiter);
-    const getragen = reiter === 'skins' ? getragenSkin : reiter === 'brillen' ? (me.avatar.brille ?? 'brille-keine') : me.avatar[fachPlatz];
-    return stuecke.map((s) => ({
-      id: s.id,
-      name: t(s.nameKey),
-      seltenheit: s.seltenheit,
-      unter:
-        s.id === getragen
-          ? { art: 'traegt' }
-          : s.besessen
-            ? // Was nichts kostet, hat niemand gekauft — es gehört allen.
-              { art: s.preis.gems === 0 && s.preis.coins === 0 ? 'gratis' : 'gekauft' }
-            : s.geschenk
-              ? { art: 'geschenk' }
-              : { art: 'preis', betrag: preisVon(s), edelsteine: inEdelsteinen(s) },
-      bild:
-        reiter === 'skins' ? (
-          <img src={portraitVon(figurVonSkin(s.id))} alt="" />
-        ) : (
-          <StueckBild itemId={s.id} slot={s.slot === 'skin' ? 'hut' : s.slot} groesse={4.2} />
-        ),
-    }));
-    // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reiter, skins, huete, brillen, oberteile, getragenSkin, me, shop]);
+    if (reiter === 'skins') {
+      return sets.map((s) => ({
+        id: s.id,
+        name: t(s.nameKey),
+        seltenheit: s.seltenheit,
+        unter: unterVon(s, traegtSet(s.id)),
+        bild: <LobbyFigur figur="basis" teile={teileVonSet(s.id)} emote="stand" hoehe="100cqh" standbild={0} />,
+      }));
+    }
+    const nichts: KachelDaten = {
+      id: 'nichts',
+      name: 'Nichts',
+      seltenheit: 'gewoehnlich',
+      unter: fachPlatz && !getragen.some((id) => platzVon(id) === fachPlatz) ? { art: 'traegt' } : { art: 'frei' },
+      bild: <span />,
+    };
+    return [
+      nichts,
+      ...fachTeile.map((s) => ({
+        id: s.id,
+        name: t(s.nameKey),
+        seltenheit: s.seltenheit,
+        unter: unterVon(s, traegtTeil(s.id)),
+        marke: setName(s.set) ?? (BRO_TEILE.includes(s.id) ? 'Bro' : undefined),
+        bild: <img src={kachelVonTeil(s.id) ?? ''} alt="" />,
+      })),
+    ];
+  })();
 
   // --- der große Knopf ------------------------------------------------------
   const knopf = ((): { text: string; aus?: boolean; tun?: () => void } => {
-    const id = wahl[reiter];
+    const id = wahl[reiter] ?? '';
     if (reiter === 'emotes') {
       const eintrag = EMOTES.find((e) => e.emote === id);
       const ware = emoteWaren.find((w) => w.wert === id);
@@ -234,35 +298,59 @@ export function Spind({
       if (!ware && eintrag?.preis) return { text: 'Kommt bald', aus: true };
       return { text: 'Vorführen', tun: () => setBuehnenEmote(id as Emote) };
     }
-    const { platz, liste } = fach(reiter);
-    const stueck = liste.find((s) => s.id === id);
-    if (!stueck) return { text: reiter === 'huete' ? 'Hut wählen' : 'Wählen', aus: true };
-    const traegt = reiter === 'skins' ? getragenSkin === id : me.avatar[platz] === id;
-    if (traegt) {
-      // Hut und Oberteil legt man ab; einen Skin nicht — man zieht einen
-      // anderen an. Die Brille hat dafür ihr eigenes Stück „keine“.
-      if (platz === 'hut' || platz === 'oberteil') return { text: 'Ablegen', tun: () => anziehen(platz, null) };
-      return { text: 'Angezogen ✓', aus: true };
+    if (reiter === 'skins') {
+      const set = sets.find((s) => s.id === id);
+      if (!set) return { text: 'Set wählen', aus: true };
+      const teile = teileVonSet(set.id);
+      if (traegtSet(set.id)) return { text: 'Angezogen ✓', aus: true };
+      if (set.besessen) return { text: 'Set anziehen', tun: () => anziehen(teile, true) };
+      return {
+        text: `Set kaufen · ${zahl(preisVon(set.preis))}`,
+        tun: () => setFrage({ id: set.id, nameKey: set.nameKey, preis: set.preis, bild: kachelVonTeil(teile[0] ?? '') ?? '', teile }),
+      };
     }
-    if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen(platz, id) };
+    if (!fachPlatz) return { text: 'Wählen', aus: true };
+    if (id === 'nichts') {
+      const leer = !getragen.some((t) => platzVon(t) === fachPlatz);
+      return leer ? { text: 'Nichts an ✓', aus: true } : { text: 'Ablegen', tun: () => anziehen(mitTeil(getragen, fachPlatz, null)) };
+    }
+    const stueck = fachTeile.find((s) => s.id === id);
+    if (!stueck) return { text: reiter === 'huete' ? 'Kopfteil wählen' : 'Wählen', aus: true };
+    if (traegtTeil(id)) return { text: 'Ablegen', tun: () => anziehen(mitTeil(getragen, fachPlatz, null)) };
+    if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen(mitTeil(getragen, fachPlatz, id)) };
     if (stueck.geschenk) return { text: 'Nur zu bekommen', aus: true };
-    if (platz !== 'skin') return { text: 'Im Tagesmarkt ansehen', tun: () => onTagesmarkt(id) };
     return {
-      text: 'Kaufen',
-      tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: portraitVon(figurVonSkin(stueck.id)), platz: 'skin' }),
+      text: `Kaufen · ${zahl(preisVon(stueck.preis))}`,
+      tun: () =>
+        setFrage({
+          id: stueck.id,
+          nameKey: stueck.nameKey,
+          preis: stueck.preis,
+          bild: kachelVonTeil(stueck.id) ?? '',
+          teile: mitTeil(getragen, fachPlatz, stueck.id),
+          set: sets.find((s) => s.id === stueck.set),
+        }),
     };
   })();
 
   const reiterListe: { id: Reiter; name: string; zeichen: React.JSX.Element }[] = [
-    { id: 'skins', name: 'Skins', zeichen: <ZeichenSkin /> },
-    { id: 'huete', name: 'Hüte', zeichen: <ZeichenHut /> },
-    { id: 'brillen', name: 'Brillen', zeichen: <ZeichenBrille /> },
-    { id: 'oberteile', name: 'Oberteile', zeichen: <ZeichenOberteil /> },
+    { id: 'skins', name: 'Sets', zeichen: <ZeichenSkin /> },
+    { id: 'huete', name: 'Kopf', zeichen: <ZeichenHut /> },
+    { id: 'hals', name: 'Hals', zeichen: <ZeichenHals /> },
+    { id: 'brillen', name: 'Brille', zeichen: <ZeichenBrille /> },
+    { id: 'oberteile', name: 'Oberteil', zeichen: <ZeichenOberteil /> },
     { id: 'emotes', name: 'Emotes', zeichen: <ZeichenEmote /> },
   ];
 
   const emoteFertig = (): void => setBuehnenEmote('stand');
   const schleife = rasterVon(buehnenEmote).schleife;
+  const hinweis: Partial<Record<Reiter, string>> = {
+    skins: 'Ein Set ist ein Look. Jedes Teil daraus kannst du danach mit anderen kombinieren.',
+    huete: 'Alle Kopfteile aus allen Sets — einzeln oder mit dem ganzen Set.',
+    hals: 'Schal, Fliege und mehr — aus allen Sets.',
+    brillen: 'Mehr Brillen kommen mit neuen Sets.',
+    oberteile: 'Kette und Pullunder — eins zur Zeit.',
+  };
 
   return createPortal(
     <div className="sp sp-spind" role="dialog" aria-modal="true" aria-label="Spind">
@@ -284,13 +372,10 @@ export function Spind({
           onClick={() => setBuehnenEmote(buehnenEmote === 'stand' ? 'winken' : buehnenEmote)}
         >
           <AnprobeFigur
-            key={`${buehnenFigur}-${buehnenEmote}`}
-            figur={buehnenFigur}
+            key={buehnenEmote}
             emote={buehnenEmote}
             hoehe="96cqh"
-            hut={buehnenHut}
-            brille={buehnenBrille}
-            oberteil={buehnenOberteil}
+            teile={buehnenTeile}
             onFertig={schleife ? undefined : emoteFertig}
           />
         </button>
@@ -319,9 +404,7 @@ export function Spind({
       </nav>
 
       <div className="sp-fach">
-        {(reiter === 'huete' || reiter === 'brillen' || reiter === 'oberteile') && (
-          <p className="sp-hinweis">Auf dem 3D-Pinguin bald — getragen wird es schon jetzt.</p>
-        )}
+        {hinweis[reiter] && <p className="sp-hinweis">{hinweis[reiter]}</p>}
         {!shop && reiter !== 'emotes' && !fehler && <p className="sp-hinweis">Der Spind wird aufgeschlossen …</p>}
         <div className="sp-raster">
           {kacheln.map((k) => (
@@ -332,8 +415,9 @@ export function Spind({
               data-gewaehlt={wahl[reiter] === k.id || undefined}
               style={{ backgroundImage: `url(${kachelBild(k.seltenheit)})` }}
               onClick={() => waehle(k.id)}
-              aria-label={`${k.name}${unterText(k.unter)}`}
+              aria-label={`${k.name}${k.marke ? ` (Set ${k.marke})` : ''}${unterText(k.unter)}`}
             >
+              {k.marke && <span className="sp-kachel-set">{k.marke}</span>}
               <span className="sp-kachel-bild">{k.bild}</span>
               <span className="sp-kachel-schild">
                 <strong>{k.name}</strong>
@@ -363,6 +447,11 @@ export function Spind({
             <p>
               Kostet <b>{zahl(zielPreis(frage))}</b> {edelsteine ? 'Edelsteine' : 'Münzen'} — du hast {zahl(guthaben)}.
             </p>
+            {frage.set && !frage.set.besessen && (
+              <p className="sp-hinweis">
+                Oder das ganze Set {t(frage.set.nameKey)} für {zahl(preisVon(frage.set.preis))}.
+              </p>
+            )}
             {guthaben < zielPreis(frage) && <p className="sp-fehler">Dafür reicht es noch nicht.</p>}
             <div className="sp-frage-knoepfe">
               {/* Fokus auf „Abbrechen“: Die Rückfrage ist der Ort, an dem man steht, und Enter kauft so nichts. */}
@@ -381,13 +470,16 @@ export function Spind({
   );
 }
 
-/** Was die Kaufrückfrage kaufen soll: ein Skin (danach anziehen) oder ein Emote (danach vorführen). */
+/** Was die Kaufrückfrage kaufen soll: ein Set oder Teil (danach anziehen) oder ein Emote (danach vorführen). */
 interface Kaufziel {
   readonly id: string;
   readonly nameKey: string;
   readonly preis: Preis;
   readonly bild: string;
-  readonly platz?: Platz;
+  /** Der Look nach dem Kauf — wird gleich angezogen. */
+  readonly teile?: readonly string[];
+  /** Bei einem Einzelteil: sein Set, als Hinweis auf den günstigeren Weg. */
+  readonly set?: RegalStueck;
   readonly emote?: Emote;
 }
 
@@ -406,6 +498,8 @@ interface KachelDaten {
   readonly seltenheit: string;
   readonly unter: Unter;
   readonly bild: React.JSX.Element;
+  /** Aus welchem Set (Schild oben links). */
+  readonly marke?: string;
 }
 
 function unterText(unter: Unter): string {
@@ -491,6 +585,13 @@ function ZeichenEmote(): React.JSX.Element {
       <circle cx="8.5" cy="10" r="1.5" fill="#3a2208" />
       <circle cx="15.5" cy="10" r="1.5" fill="#3a2208" />
       <path d="M7.5 14c1.5 3 7.5 3 9 0" stroke="#3a2208" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+function ZeichenHals(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+      <path d="M4 7c4 3 12 3 16 0l1 3c-2 2-4 3-6 3l1 8h-4l-1-6-1 6H6l1-8c-2 0-4-1-5-3z" />
     </svg>
   );
 }

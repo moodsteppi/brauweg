@@ -320,7 +320,8 @@ test('Kappe, Brille und Münze kommen mit — bei Mitgliedern und Freunden (Robi
   assert.deepEqual(
     beiAnna.gruppe?.mitglieder.map((m) => [m.name, m.skin, m.zubehoer]),
     [
-      ['Anna', null, []],
+      // Anna hat nie etwas angezogen: Sie steht als „Bro“ da (Sets, 05.12.2026).
+      ['Anna', null, ['brille-bg-rund', 'hut-bg-kappe', 'oberteil-bg-muenze']],
       ['Cara', 'skin-basis', ['hut-bg-kappe', 'oberteil-bg-muenze']],
     ],
   );

@@ -177,8 +177,10 @@ export type Slot = (typeof SLOTS)[number];
  * siehe `spind/skin.ts`.
  */
 export const SKIN_PLATZ = 'skin' as const;
-/** Jeder Platz, den der Server kennt: die des Kleiderschranks und der Skin. */
-export type Platz = Slot | typeof SKIN_PLATZ;
+/** Der Hals (Schal, Fliege, Kette) — seit den Sets (05.12.2026), nur im Spind. */
+export const HALS_PLATZ = 'hals' as const;
+/** Jeder Platz, den der Server kennt: die des Kleiderschranks, der Skin und der Hals. */
+export type Platz = Slot | typeof SKIN_PLATZ | typeof HALS_PLATZ;
 
 /** Was der Pinguin traegt. Ein leerer Platz fehlt schlicht. */
 export type Getragen = Partial<Record<Platz, string>>;
@@ -226,6 +228,12 @@ export interface Me {
   broJetons: number;
   /** Was der Pinguin gerade traegt, je Platz. */
   avatar: Getragen;
+  /**
+   * Die Teile, die man am Pinguin sieht (Sets, 05.12.2026) — der Server
+   * entscheidet das (`sichtbareTeile`): alter Skin → sein Set, nie
+   * angezogen → „Bro“. Fehlt bei einem aelteren Server.
+   */
+  teile?: string[];
   /**
    * Was bereitliegt: offene Truhen und fertige, noch nicht abgeholte Aufgaben.
    *
@@ -483,6 +491,8 @@ export interface RegalStueck {
   besessen: boolean;
   /** Nur zu bekommen, nicht zu kaufen (Geburtstagsoutfit). */
   geschenk: boolean;
+  /** Das Set (`skin-<figur>`), das dieses Teil mitbringt (Sets, 05.12.2026). */
+  set?: string;
 }
 
 export interface Paket {
@@ -1168,7 +1178,7 @@ export const api = {
   buyChest: (truheId: string) => post<Kauffund>(`/shop/truhen/${truheId}/buy`),
   /** Ein Stück anziehen, oder mit `null` den Platz leer machen. */
   wear: (slot: Platz, itemId: string | null) =>
-    patch<{ ok: true; avatar: Getragen }>('/me/avatar', { slot, itemId }),
+    patch<{ ok: true; avatar: Getragen; teile?: string[] }>('/me/avatar', { slot, itemId }),
 
   /** Geburtstags-Pinguin einsammeln (nur am Geburtstag). */
   /**
@@ -1734,7 +1744,7 @@ export interface GruppenSicht {
 
 export interface GruppenAbruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: string }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null; /** Seit den Sets (05.12.2026) — optional für einen älteren Server. */ zubehoer?: readonly string[] }; groesse: number; modus: string }[];
   /** `skin`: der getragene Skin (`skin-<figur>`) oder null — dieselben Pinguine wie auf der Bühne. */
   readonly freunde: readonly GruppenFreund[];
   /** Mitglieder des eigenen Clans, die keine Freunde sind — einladen darf man sie trotzdem. `null` ohne Clan. */

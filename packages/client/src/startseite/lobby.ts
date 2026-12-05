@@ -169,6 +169,8 @@ export interface Freund {
   readonly id: string;
   readonly name: string;
   readonly figur: Figur;
+  /** Getragene Teile (Katalogkennungen) echter Konten — dann zeigt das Bild den Grundpinguin damit. */
+  readonly teile?: readonly string[];
   readonly stufe: number;
   readonly status: Status;
   /** Zweite Zeile in Listen: „Spielt Golf · Loch 4“, „vor 2 Std.“ … */
