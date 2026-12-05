@@ -18566,3 +18566,75 @@ html.tablet.tablet-quer {
 }
 @keyframes poker-mischen-weg { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .poker-mischen { display: none; } }
+
+/* ---- Poker: Auswertung am Handende (Tom, 05.12.2026) -----------------------
+   Eine Tafel über dem Tisch: Brett, je Spieler seine Karten und Kombination,
+   der Sieger golden. Die Zeilen kommen nacheinander, der Schluss (wer was
+   bekommt) erst, wenn Blackjack-Karten und Geist umgedreht sind. */
+.poker-auswertung {
+  --poker-kb: clamp(26px, 8.5vw, 40px);
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 30;
+  width: min(92vw, 27rem);
+  max-height: 72dvh;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 207, 107, 0.55);
+  background: rgba(10, 20, 15, 0.92);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.8);
+  color: #f4efe2;
+  animation: poker-auswertung-ein 300ms ease-out both;
+  pointer-events: none;
+}
+.poker-auswertung h3 { margin: 0 0 8px; text-align: center; font: 800 15px/1 system-ui; color: #f2cf6b; letter-spacing: 0.06em; text-transform: uppercase; }
+.poker-auswertung-brett { display: flex; justify-content: center; gap: 4px; margin-bottom: 8px; }
+/* Die Karten stecken hier in einem <span> (Markierung, Umdrehen); ohne Block
+   griffe ihre Breite nicht, und eine Karte wurde so breit wie die Tafel. */
+.poker-auswertung-brett > span,
+.poker-auswertung-karten > span { display: block; }
+.poker-auswertung .poker-karte { display: block; }
+.poker-auswertung [data-gewertet] .poker-karte { outline: 2px solid #f2cf6b; outline-offset: 1px; border-radius: 4px; }
+.poker-auswertung ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.poker-auswertung li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'name bj' 'karten karten' 'kombi kombi';
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  animation: poker-auswertung-zeile 320ms ease-out both;
+  animation-delay: var(--zeile-ab, 0ms);
+}
+.poker-auswertung li[data-sieger] { animation: poker-auswertung-zeile 320ms ease-out both var(--zeile-ab, 0ms), poker-auswertung-sieger 500ms ease-out forwards var(--sieger-ab, 1400ms); }
+.poker-auswertung li[data-ich] .poker-auswertung-name::after { content: ' (du)'; opacity: 0.6; font-weight: 600; }
+.poker-auswertung-name { grid-area: name; font: 800 13px/1.2 system-ui; }
+.poker-auswertung-karten { grid-area: karten; display: flex; gap: 3px; flex-wrap: wrap; }
+.poker-auswertung-gezogen { margin-left: 6px; }
+.poker-auswertung-gezogen + .poker-auswertung-gezogen { margin-left: 0; }
+.poker-auswertung-kombi { grid-area: kombi; font: 700 12px/1.2 system-ui; color: #cfe8d8; }
+.poker-auswertung-spaet { opacity: 0; animation: poker-auswertung-zeile 300ms ease-out forwards var(--sieger-ab, 2600ms); }
+.poker-auswertung-bj { grid-area: bj; font: 800 15px/1 system-ui; color: #f6dc8c; font-variant-numeric: tabular-nums; }
+.poker-auswertung-bj[data-bust] { color: #ff8a7a; text-decoration: line-through; }
+.poker-auswertung-geist { background: rgba(160, 190, 255, 0.1) !important; color: #dfe8ff; }
+.poker-auswertung-schluss { margin-top: 10px; text-align: center; opacity: 0; animation: poker-auswertung-zeile 400ms ease-out forwards var(--sieger-ab, 1400ms); }
+.poker-auswertung-schluss p { margin: 2px 0; font: 800 14px/1.3 system-ui; color: #f2cf6b; }
+.poker-auswertung-schluss p[data-ausgang='geist'] { color: #cfe0ff; }
+@keyframes poker-auswertung-ein { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes poker-auswertung-zeile { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes poker-auswertung-sieger { to { background: rgba(242, 207, 107, 0.22); box-shadow: inset 0 0 0 2px #f2cf6b; } }
+@media (prefers-reduced-motion: reduce) {
+  .poker-auswertung, .poker-auswertung li, .poker-auswertung-schluss, .poker-auswertung-spaet { animation: none; opacity: 1; }
+}
+
+/* Karten in einem Hüll-<span> (gezogene Blackjack-Karte, Geist beim Umdrehen):
+   Ohne Block griffe die Breite aus --poker-kb nicht, und die Karte wurde so
+   groß wie der Tisch (im Simulator gesehen, 05.12.2026). */
+.poker-hand .poker-gezogen,
+.poker-geist-dreh { display: block; }
+.poker-gezogen .poker-karte,
+.poker-geist-dreh .poker-karte { display: block; }

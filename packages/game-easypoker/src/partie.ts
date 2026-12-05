@@ -1300,10 +1300,32 @@ function mischeHandkarten(partie: EasyPokerPartie): EasyPokerPartie {
 export function pauseDauerMs(partie: EasyPokerPartie): number | null {
   if (!partie.fertig && partie.strasse === 'mischen') return MISCHEN_MS;
   if (partie.fertig || partie.ergebnis === null) return null;
-  // Ghost Hold'em: Der Geist deckt auf — das braucht seine Zeit, auch nach einer Aufgabe.
-  if (partie.ergebnis.geist) return 4200;
-  return partie.ergebnis.durchAufgabe ? 1600 : 3400;
+  const e = partie.ergebnis;
+  if (e.durchAufgabe) {
+    // Ghost Hold'em: Auch nach einer Aufgabe dreht der Geist um und es gibt ein Duell.
+    return e.geist ? AUSWERTUNG_MS.geistNachAufgabe : AUSWERTUNG_MS.aufgabe;
+  }
+  if (e.blackjack) return AUSWERTUNG_MS.blackjack;
+  if (e.geist) return AUSWERTUNG_MS.geist;
+  return AUSWERTUNG_MS.zeigen;
 }
+
+/**
+ * Wie lange die Auswertung einer Hand stehen bleibt (Tom, 05.12.2026: „das
+ * finale Zeigen der Karten muss noch länger sein … auch die Auswertung beim
+ * Blackjack und Ghost soll extra Animationen bekommen und länger dauern").
+ * Bis dahin 3,4 s fuer das Zeigen — zu kurz, um fremde Blaetter zu lesen.
+ * Die Zahlen gehoeren zu den Animationen in EasyPoker.tsx (`Auswertung`):
+ * Blackjack dreht erst die gezogenen Karten um und zaehlt hoch, dann kommt
+ * die Teilung; der Geist dreht um, dann das Duell.
+ */
+export const AUSWERTUNG_MS = {
+  aufgabe: 1600,
+  zeigen: 6500,
+  blackjack: 10_000,
+  geist: 9500,
+  geistNachAufgabe: 6500,
+} as const;
 
 /**
  * Ende der Schaupause: entweder die naechste Hand oder das Ende der Partie.

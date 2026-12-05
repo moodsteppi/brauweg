@@ -1550,6 +1550,17 @@ export function EasyPoker({
 
       {regelnOffen && <Regelblatt onClose={() => setRegelnOffen(false)} />}
 
+      {/* Auswertung am Handende: alle offenen Blätter, Sieger, bei Blackjack und Geist mit eigenem Ablauf. */}
+      {ergebnis && (!ergebnis.durchAufgabe || ergebnis.geist) && !sicht.fertig && (
+        <Auswertung
+          key={`auswertung-${sicht.handNr}`}
+          ergebnis={ergebnis}
+          brett={sicht.brett}
+          eigenerSitz={eigenerSitz}
+          namenVon={namenVon}
+        />
+      )}
+
       {ghost && sicht.strasse === 'nachfrage' && !sicht.fertig && (
         <div className="poker-ende">
           <div className="poker-ende-blatt">
@@ -1849,6 +1860,158 @@ function Ergebnisband({
         </span>
       )}
     </p>
+  );
+}
+
+/** Zählt nach einer Pause von 0 auf `bis` hoch — für den Blackjack-Wert in der Auswertung. */
+function Hochzaehlen({ bis, abMs, dauerMs = 700 }: { bis: number; abMs: number; dauerMs?: number }): React.JSX.Element {
+  const [wert, setWert] = useState(0);
+  useEffect(() => {
+    let rahmen = 0;
+    const start = window.setTimeout(() => {
+      const anfang = performance.now();
+      const schritt = (jetzt: number): void => {
+        const anteil = Math.min(1, (jetzt - anfang) / dauerMs);
+        setWert(Math.round(bis * anteil));
+        if (anteil < 1) rahmen = requestAnimationFrame(schritt);
+      };
+      rahmen = requestAnimationFrame(schritt);
+    }, abMs);
+    return () => {
+      window.clearTimeout(start);
+      cancelAnimationFrame(rahmen);
+    };
+  }, [bis, abMs, dauerMs]);
+  return <>{wert}</>;
+}
+
+/**
+ * Die Auswertung am Ende einer Hand (Tom, 05.12.2026: „dass man am Ende
+ * nochmal alle Karten sieht, von denen die noch im Spiel sind … und auch die
+ * Auswertung beim Blackjack und Ghost soll extra Animationen bekommen").
+ *
+ * Eine Tafel über dem Tisch: das Brett, darunter je Spieler im Showdown seine
+ * Karten und seine Kombination, der Sieger golden. Blackjack-Poker dreht
+ * danach die gezogenen Karten um und zählt die Werte hoch, dann die Teilung.
+ * Geisterbro: Der Geist dreht um, dann das Duell. Die Zeiten passen zu
+ * `AUSWERTUNG_MS` im Modul — wie lange die Tafel steht, sagt der Server.
+ * Gerechnet wird hier nichts: Wer was gewinnt, steht im Ergebnis.
+ */
+function Auswertung({
+  ergebnis,
+  brett,
+  eigenerSitz,
+  namenVon,
+}: {
+  ergebnis: HandErgebnis;
+  brett: Karte[];
+  eigenerSitz: number;
+  namenVon: (sitz: number) => string;
+}): React.JSX.Element {
+  const sitze = Object.keys(ergebnis.gezeigt).map(Number).sort((a, b) => a - b);
+  const bj = ergebnis.blackjack;
+  const geist = ergebnis.geist;
+  const gewertet = new Set(Object.values(ergebnis.bewertung).flatMap((b) => b.karten.map((k) => k.id)));
+  const siegerKarten = new Set(
+    (bj?.pokerSieger ?? geist?.gegen ?? ergebnis.gewinner).flatMap((s) => ergebnis.bewertung[s]?.karten.map((k) => k.id) ?? []),
+  );
+  // Zeitplan (ms): Zeilen ab 0, Blackjack-Umdrehen ab 1600, Hochzählen ab 2200, Teilung ab 3800;
+  // Geist dreht ab 1800, Duell ab 3400; normal steht der Sieger ab 1400.
+  const schlussAb = bj ? 3800 : geist ? 3400 : 1400;
+  const pokerSieger = bj?.pokerSieger ?? ergebnis.gewinner;
+  const nameListe = (liste: readonly number[]): string => liste.map(namenVon).join(', ');
+  const kombiVon = (s: number | undefined): string =>
+    s !== undefined && ergebnis.bewertung[s] ? kombination(ergebnis.bewertung[s]!.kategorie) : '';
+
+  return (
+    <div className="poker-auswertung" role="status" aria-live="polite">
+      <h3>{t('poker.auswertung.titel')}</h3>
+      {brett.length > 0 && (
+        <div className="poker-auswertung-brett">
+          {brett.map((karte) => (
+            <span key={karte.id} data-gewertet={siegerKarten.has(karte.id) || undefined}>
+              <Spielkarte karte={karte} verzoegerung={0} />
+            </span>
+          ))}
+        </div>
+      )}
+      <ul>
+        {sitze.map((sitz, i) => {
+          const wert = bj?.werte[sitz];
+          const gezogen = bj?.gezogen[sitz] ?? [];
+          const sieger = (bj ? [...bj.pokerSieger, ...bj.blackjackSieger] : geist ? geist.gegen : ergebnis.gewinner).includes(sitz);
+          return (
+            <li
+              key={sitz}
+              data-sieger={sieger || undefined}
+              data-ich={sitz === eigenerSitz || undefined}
+              style={{ '--zeile-ab': `${i * 220}ms`, '--sieger-ab': `${schlussAb}ms` } as React.CSSProperties}
+            >
+              <span className="poker-auswertung-name">{namenVon(sitz)}</span>
+              <span className="poker-auswertung-karten">
+                {(ergebnis.gezeigt[sitz] ?? []).map((karte) => (
+                  <span key={karte.id} data-gewertet={gewertet.has(karte.id) && siegerKarten.has(karte.id) ? true : undefined}>
+                    <Spielkarte karte={karte} verzoegerung={0} />
+                  </span>
+                ))}
+                {gezogen.map((karte, j) => (
+                  <span className="poker-geist-dreh poker-auswertung-gezogen" key={`z-${karte.id}`} style={{ '--poker-dreh-ab': `${1600 + j * 260}ms` } as React.CSSProperties}>
+                    <Spielkarte karte={karte} verzoegerung={0} />
+                  </span>
+                ))}
+              </span>
+              <span className="poker-auswertung-kombi">{kombiVon(sitz)}</span>
+              {wert && (
+                <b className="poker-auswertung-bj" data-bust={wert.bust || undefined}>
+                  {wert.natuerlich ? 'BJ ' : ''}
+                  <Hochzaehlen bis={wert.wert} abMs={2200} />
+                </b>
+              )}
+            </li>
+          );
+        })}
+        {geist && (
+          <li className="poker-auswertung-geist" data-sieger={geist.ausgang === 'geist' || undefined} style={{ '--zeile-ab': `${sitze.length * 220}ms`, '--sieger-ab': `${schlussAb}ms` } as React.CSSProperties}>
+            <span className="poker-auswertung-name">👻 {t('poker.geist.name')}</span>
+            <span className="poker-auswertung-karten">
+              {geist.karten.map((karte, j) => (
+                <span className="poker-geist-dreh" key={`g-${karte.id}`} style={{ '--poker-dreh-ab': `${1800 + j * 320}ms` } as React.CSSProperties}>
+                  <Spielkarte karte={karte} verzoegerung={0} />
+                </span>
+              ))}
+            </span>
+            <span className="poker-auswertung-kombi poker-auswertung-spaet" style={{ '--sieger-ab': '2600ms' } as React.CSSProperties}>
+              {kombination(geist.bewertung.kategorie)}
+            </span>
+          </li>
+        )}
+      </ul>
+      <div className="poker-auswertung-schluss" style={{ '--sieger-ab': `${schlussAb}ms` } as React.CSSProperties}>
+        {bj ? (
+          <>
+            <p>{tf('poker.auswertung.halbPoker', { name: nameListe(bj.pokerSieger), kombi: kombiVon(bj.pokerSieger[0]) })}</p>
+            <p>
+              {tf('poker.auswertung.halbBj', {
+                name: nameListe(bj.blackjackSieger),
+                wert: bj.blackjackSieger[0] !== undefined && bj.werte[bj.blackjackSieger[0]]?.natuerlich
+                  ? 'Blackjack'
+                  : String(bj.werte[bj.blackjackSieger[0] ?? -1]?.wert ?? ''),
+              })}
+            </p>
+          </>
+        ) : geist ? (
+          <p data-ausgang={geist.ausgang}>
+            {geist.ausgang === 'spieler'
+              ? tf('poker.auswertung.geistGeschlagen', { name: nameListe(geist.gegen) })
+              : geist.ausgang === 'geist'
+                ? t('poker.auswertung.geistGewinnt')
+                : t('poker.auswertung.geistSplit')}
+          </p>
+        ) : (
+          <p>{tf('poker.auswertung.potAn', { name: nameListe(pokerSieger), kombi: kombiVon(pokerSieger[0]) })}</p>
+        )}
+      </div>
+    </div>
   );
 }
 
