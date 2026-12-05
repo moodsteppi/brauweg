@@ -38,3 +38,9 @@ test('die Liste hat keine doppelten Namen', () => {
   assert.equal(new Set(klein).size, BOTNAMEN.length);
   assert.ok(BOTNAMEN.length >= 100);
 });
+
+test('die Namen sind kurz genug fuer die Namensschilder', () => {
+  // Robin, 05.12.2026: Benutzernamen statt Vornamen. Laenger als 12 Zeichen
+  // wird im Kopfband von Tafelrunde abgeschnitten.
+  for (const name of BOTNAMEN) assert.ok(name.length <= 12, name);
+});

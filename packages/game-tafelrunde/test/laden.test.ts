@@ -189,20 +189,43 @@ describe('Bestimmtheit', () => {
 /*
  * Bis zum 27.11.2026 hiess diese Gruppe "Neu-Wuerfeln". Den Zug gibt es nicht
  * mehr (Robin: "Neu wuerfeln und Rang steigern gibt es nicht"); einen neuen
- * Laden bringen nur noch der Rundenwechsel und ein Kauf. Was die alten Proben
+ * Laden bringt nur noch ein Kauf (seit dem 05.12.2026 nicht mehr der
+ * Rundenwechsel, ausser der Laden ist leer). Was die alten Proben
  * zusagten — keine Karte geht verloren, ein neuer Laden ist nicht umsonst zu
  * haben —, gilt weiter und wird hier an den verbliebenen Wegen geprueft.
  */
 describe('Neuer Laden ohne Neuwuerfeln', () => {
-  it('legt beim Rundenwechsel die alten Karten in den Vorrat zurueck', () => {
+  it('laesst beim Rundenwechsel den Laden liegen', () => {
+    // Robin, 05.12.2026: Der Laden wird nur beim Kauf neu gezogen, nicht
+    // jede Runde. Die Summe bleibt trotzdem: Nichts geht verloren.
     const p = neu();
     let bereit = fuehreAus(p, 0, { typ: 'bereit' });
     bereit = fuehreAus(bereit, 1, { typ: 'bereit' });
     const nachher = ohneKampfWeiter(bereit);
-    // Zehn raus, zehn rein: Die Summe bleibt. Ohne das Zurueckgeben waere
-    // der Vorrat nach zwanzig Runden leer und der Laden bliebe leer.
-    assert.notDeepEqual(nachher.heere[0]!.laden, p.heere[0]!.laden);
+    assert.equal(nachher.runde, p.runde + 1);
+    assert.deepEqual(nachher.heere[0]!.laden, p.heere[0]!.laden);
+    assert.deepEqual(nachher.heere[1]!.laden, p.heere[1]!.laden);
     assert.equal(vorratGesamt(nachher.vorrat), vorratGesamt(p.vorrat));
+    assert.equal(vorratGesamt(nachher.vorrat) + imUmlauf(nachher), KARTEN_INSGESAMT);
+  });
+
+  it('fuellt zum Rundenwechsel nur einen ganz leeren Laden', () => {
+    // Ein leerer Laden heisst: Beim letzten Ziehen gab der Vorrat nichts
+    // her. Ohne diesen Fall bliebe er fuer immer leer, weil man ohne Karte
+    // nichts kaufen kann und nur der Kauf neu zieht.
+    const p = neu();
+    const zurueck = { ...p.vorrat } as Record<EinheitId, number>;
+    for (const karte of p.heere[0]!.laden) if (karte) zurueck[karte] = (zurueck[karte] ?? 0) + 1;
+    const leer: TafelrundePartie = {
+      ...p,
+      vorrat: zurueck,
+      heere: { ...p.heere, 0: { ...p.heere[0]!, laden: p.heere[0]!.laden.map(() => null) } },
+    };
+    let bereit = fuehreAus(leer, 0, { typ: 'bereit' });
+    bereit = fuehreAus(bereit, 1, { typ: 'bereit' });
+    const nachher = ohneKampfWeiter(bereit);
+    assert.ok(nachher.heere[0]!.laden.some((k) => k !== null));
+    assert.deepEqual(nachher.heere[1]!.laden, p.heere[1]!.laden);
     assert.equal(vorratGesamt(nachher.vorrat) + imUmlauf(nachher), KARTEN_INSGESAMT);
   });
 

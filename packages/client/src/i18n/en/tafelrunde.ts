@@ -261,7 +261,7 @@ export default {
   'tafelrunde.ui.neu.regeln.reiter.regeln': 'Rules',
   'tafelrunde.ui.neu.regeln.reiter.faehigkeiten': 'Abilities',
   'tafelrunde.ui.neu.regeln.reiter.marken': 'Traits',
-  'tafelrunde.ui.neu.regeln.laden': 'Each round the shop offers five champions. Buying costs gold - the price is on the card, the frame shows the tier.',
+  'tafelrunde.ui.neu.regeln.laden': 'The shop offers four champions. Buying costs gold - the price is on the card, the frame shows the tier. After every purchase four new ones appear; otherwise they stay into the next round.',
   'tafelrunde.ui.neu.regeln.ziehen': 'Drag a champion from the bench onto a hex - or tap it, then tap the target.',
   'tafelrunde.ui.neu.regeln.verschmelzen': 'Identical champions of the same tier merge into a stronger one on their own, which earns gold. The stars show the tier.',
   'tafelrunde.ui.neu.regeln.verschmelzenZahl': '{n} identical champions of the same tier merge into a stronger one on their own, which earns gold. The stars show the tier.',

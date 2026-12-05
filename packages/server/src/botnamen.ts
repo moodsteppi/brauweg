@@ -11,30 +11,38 @@
  * (Abzeichen, Entfernen-Knopf), entscheidet weiter dieses Merkmal, nicht der
  * Name.
  *
- * Die Liste mischt bewusst: Vornamen, Spitznamen, Namen mit Zahl, klein
- * geschrieben, ältere und jüngere. Keine echten Prominenten und keine Namen
- * aus dem Team, damit niemand glaubt, ein Kollege sitze mit am Tisch.
+ * Seit dem 05.12.2026 sind es Benutzernamen und keine Vornamen mehr (Robin:
+ * „mach da mal mehr wirklich Usernames raus, damit es nicht so sus ist").
+ * Vier Leute namens Linda, Erik und Doris an einem Tisch sahen genau nach
+ * dem aus, was sie waren. Die Liste mischt deshalb wie echte Konten: klein
+ * geschrieben, mit Zahl, Punkt oder Unterstrich, Spitznamen und Wörter.
+ * Höchstens 12 Zeichen, damit sie in die Namensschilder passen. Keine echten
+ * Prominenten, keine bekannten Figuren und keine Namen aus dem Team, damit
+ * niemand glaubt, ein Kollege sitze mit am Tisch.
  */
 
 export const BOTNAMEN: readonly string[] = [
-  'Sabine', 'Klaus_B', 'Jana', 'kartenkoenig', 'Mia2003', 'Uwe', 'Lea.S', 'Henrik',
-  'Steffi', 'Ole', 'Paulchen', 'Marlene', 'Jule_99', 'Fabian', 'oma_gerda', 'Kai',
-  'Svenja', 'Tobi', 'Hanna', 'Matze88', 'Leonie', 'Björn', 'karo_ass', 'Finn',
-  'Carla', 'Dennis', 'Nele', 'Pascal_K', 'Ronja', 'Jannik', 'Vroni', 'Ben',
-  'Ilka', 'Malte', 'Annika', 'stichfest', 'Mats', 'Greta', 'Lars', 'Jojo',
-  'Katrin', 'Moritz', 'Pia', 'Hendrik', 'Lotte', 'Felix_77', 'Ute', 'Arne',
-  'Sophie', 'Gregor', 'Wiebke', 'Nils', 'Kim', 'Bastian', 'Tante Inge', 'Lenny',
-  'Merle', 'Jakob', 'Ina', 'dieter_k', 'Clara', 'Benni', 'Frauke', 'Hannes',
-  'Linda', 'Torben', 'Josie', 'Rüdiger', 'Emma_L', 'Philipp', 'Saskia', 'Joshi',
-  'Gisela', 'Marco', 'Lina', 'trumpfsau', 'Yvonne', 'Erik', 'Maja', 'Volker',
-  'Antje', 'Luca', 'Bettina', 'Simon', 'Nina_H', 'Ferdi', 'Rike', 'Jörg',
-  'Elli', 'Marvin', 'Doris', 'Niko', 'Johanna', 'Heiko', 'Amelie', 'Oskar',
-  'Petra', 'Till', 'Mareike', 'Konrad', 'Zoe', 'Detlef', 'Sina', 'Florian',
-  'Opa Willi', 'Theo', 'Kerstin', 'Robert_H', 'Fiona', 'Achim', 'Laura', 'Mika',
-  'Herta', 'Dominik', 'Larissa', 'Gunnar', 'Tessa', 'Fritzi', 'Ingo', 'Paula',
-  'skatfuchs', 'Thea', 'Rainer', 'Melli', 'Jonte', 'Charlotte', 'Bernie', 'Alina',
-  'Kalle', 'Isabell', 'Stefan_W', 'Hilde', 'Vincent', 'Carina', 'Wolle', 'Romy',
-  'Leif', 'Biene', 'Mattis', 'Kathi', 'Horst', 'Marie_K', 'Eddi', 'Frieda',
+  'kartenhai', 'Schnitzel99', 'mxrie', 'tobi_zockt', 'Kekskrümel', 'nachteule', 'jxnas',
+  'Fabi1909', 'xMiaX', 'sunny.l', 'derbaer', 'Hasenfuss', 'Krabbe23', 'ninja_paula', 'joshixd',
+  'Brezelbub', 'lilli.k', 'Wolke7', 'mo_rtz', 'Pixelpanda', 'Seppl04', 'Taco_Tim', 'eisfee',
+  'Grummel', 'Nudelholz', 'flinkefinn', 'JayJay92', 'Kaffeetante', 'smilla', 'Blitzbirne',
+  'leo_hb', 'Muffinmann', 'zockerjule', 'Rabauke', 'Knuddelbär', 'sven.o', 'GoldGans', 'Fuchsbau',
+  'lara2k', 'Spätzle', 'nordlicht', 'MrMoe', 'kiwi_kai', 'Sternchen', 'hansdampf', 'Waldmeister',
+  'emmi_b', 'Zwiebel88', 'Funkelstern', 'dachs_dani', 'Keksdose', 'mats.ok', 'Schoko_Lina',
+  'Bergziege', 'turbotorsten', 'Holzwurm', 'paulinchen', 'Igelchen', 'Ostfriese', 'Glückspilz',
+  'GG_Gerd', 'afk_anna', 'lowkey_leni', 'Brotbox', 'Sockenschuss', 'Tischkante', 'Pommesgabel',
+  'Seeigel', 'ShadowFox', 'xXDracheXx', 'Gamer2010', 'nici.w', 'Lumpi', 'Knolle', 'Schlafmütze',
+  'Wusel', 'Toastbrot', 'der_juli', 'Mausezahn', 'henni_k', 'Ackerkönig', 'Quarki', 'Kipferl',
+  'elfi_b', 'Rotkehlchen', 'Baggerfahrer', 'lukas_lgnd', 'SuperSandra', 'Tollpatsch', 'neo_92',
+  'Frostbeule', 'marlex', 'Kuschelkatz', 'Wildfang', 'jojo.mp3', 'Bratwurst_B', 'Pustekuchen',
+  'Wetterhexe', 'timbo', 'fluffy_fee', 'Hafermilch', 'ricky_r', 'Gummibär', 'Kometenkind',
+  'nala_x', 'Schneckerl', 'Sandkorn', 'Polarfuchs', 'mika.zockt', 'Lakritz', 'Matjes',
+  'Schlitzohr', 'Herzbube', 'Pikdame', 'Kreuzbube', 'Stichkönig', 'Trumpfass', 'Joker_J',
+  'SkatSusi', 'Mischmeister', 'Hosenmatz', 'Rennmaus', 'Blaubeere', 'Zitrone', 'Kurbel',
+  'Dino_Dirk', 'Speedy_S', 'Wirbelwind', 'Morgenmuffel', 'Kichererbse', 'Sonnenkind', 'Spassvogel',
+  'Plüschi', 'Glitzer_Gabi', 'Socke77', 'Kröte', 'Nebelkrähe', 'Krawallo', 'Zuckerfee',
+  'Murmeltier', 'Tintenklecks', 'Bauklotz', 'Eichhörnchen', 'Pfeffernuss', 'Lebkuchen_L',
+  'Schneeflocke', 'Kaminfeuer', 'Bratapfel', 'Nordwind', 'Kompass_K',
 ];
 
 /** Kleiner, stabiler Streuwert aus der Tisch-Kennung (FNV-1a). */

@@ -277,7 +277,7 @@ export default {
   'tafelrunde.ui.neu.regeln.reiter.regeln': 'Regeln',
   'tafelrunde.ui.neu.regeln.reiter.faehigkeiten': 'Fähigkeiten',
   'tafelrunde.ui.neu.regeln.reiter.marken': 'Marken',
-  'tafelrunde.ui.neu.regeln.laden': 'Jede Runde legt der Laden fünf Recken aus. Kaufen kostet Gold - der Preis steht auf der Karte, der Rahmen zeigt die Stufe.',
+  'tafelrunde.ui.neu.regeln.laden': 'Der Laden legt vier Recken aus. Kaufen kostet Gold - der Preis steht auf der Karte, der Rahmen zeigt die Stufe. Nach jedem Kauf kommen vier neue, sonst bleiben sie über die Runde hinaus liegen.',
   'tafelrunde.ui.neu.regeln.ziehen': 'Zieh einen Recken von der Bank auf eine Wabe - oder tipp ihn an und dann das Ziel.',
   'tafelrunde.ui.neu.regeln.verschmelzen': 'Gleiche Recken derselben Stufe verschmelzen von selbst zu einem stärkeren – das bringt Gold. Die Sterne zeigen die Stufe.',
   'tafelrunde.ui.neu.regeln.verschmelzenZahl': '{n} gleiche Recken derselben Stufe verschmelzen von selbst zu einem stärkeren – das bringt Gold. Die Sterne zeigen die Stufe.',

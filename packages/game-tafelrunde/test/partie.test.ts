@@ -288,7 +288,7 @@ describe('Rundenwechsel', () => {
     assert.deepEqual(erlaubteZuege(beide, 0), []);
   });
 
-  it('zahlt beim Rundenwechsel Einkommen und fuellt die Laeden neu', () => {
+  it('zahlt beim Rundenwechsel Einkommen und laesst den Laden liegen', () => {
     const p = beideBereit(neu());
     const vorherGold = p.heere[0]!.gold;
     const vorherLaden = p.heere[0]!.laden;
@@ -298,8 +298,9 @@ describe('Rundenwechsel', () => {
     assert.equal(naechste.phase, 'vorbereitung');
     assert.equal(naechste.heere[0]!.gold, vorherGold + DEFAULT_REGELN.grundeinkommen);
     assert.equal(naechste.heere[0]!.bereit, false);
-    assert.equal(naechste.heere[0]!.wuerfe, 2, 'Der Laden wird jede Runde neu gezogen');
-    assert.notDeepEqual(naechste.heere[0]!.laden, vorherLaden);
+    // Seit dem 05.12.2026 zieht nur ein Kauf neu, nicht der Rundenwechsel (Robin).
+    assert.equal(naechste.heere[0]!.wuerfe, 1, 'Der Laden bleibt ueber die Runde liegen');
+    assert.deepEqual(naechste.heere[0]!.laden, vorherLaden);
   });
 
   /*
