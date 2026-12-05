@@ -24,25 +24,34 @@ function lieblingsfarbe(hand: readonly Karte[], ohne?: number): Farbe {
   return FARBEN[zaehl.indexOf(Math.max(...zaehl))]!;
 }
 
-function lege(k: Karte, hand: readonly Karte[]): Aktion {
-  return k.rank === 'J' ? { type: 'karte', karte: k.id, wunsch: lieblingsfarbe(hand, k.id) } : { type: 'karte', karte: k.id };
+/**
+ * Die Aktion für eine Karte, genau so geformt wie in `legalActions`: Wunsch
+ * nur bei einem wünschenden Buben, „Mau“ nur, wenn es fällig ist — der Bot
+ * vergisst es nie.
+ */
+function lege(k: Karte, sicht: MauMauSicht): Aktion {
+  const grund: Aktion =
+    k.rank === 'J' && sicht.regeln.bubeWuenschen
+      ? { type: 'karte', karte: k.id, wunsch: lieblingsfarbe(sicht.hand, k.id) }
+      : { type: 'karte', karte: k.id };
+  return sicht.mauFaellig ? ({ ...grund, mau: true } as Aktion) : grund;
 }
 
 export function botZug(sicht: MauMauSicht, stufe: BotLevel): Aktion {
   if (sicht.pause) return { type: 'weiter' };
   const hand = sicht.hand;
   const legbar = hand.filter((k) => sicht.legal.includes(k.id));
-  const ausweg: Aktion = sicht.kannPassen ? { type: 'passen' } : { type: 'ziehen' };
+  const ausweg: Aktion = sicht.kannAussetzen ? { type: 'aussetzen' } : sicht.kannPassen ? { type: 'passen' } : { type: 'ziehen' };
   if (legbar.length === 0) return ausweg;
 
   if (stufe === 'anfaenger') {
     const rng = zufallAusKeim(keimAus(sicht.runde, sicht.stapel, ...sicht.hand.map((k) => k.id), sicht.oben?.id ?? -1));
     const k = legbar[Math.floor(rng() * legbar.length)]!;
-    return lege(k, hand);
+    return lege(k, sicht);
   }
 
-  // Gegen eine Sieben: kontern, sonst ziehen (legbar enthält dann nur Siebenen).
-  if (sicht.ziehen > 0) return lege(legbar[0]!, hand);
+  // Gegen eine Sieben oder Acht: kontern, sonst ziehen bzw. aussetzen (legbar enthält dann nur diese).
+  if (sicht.ziehen > 0 || sicht.aussetzen) return lege(legbar[0]!, sicht);
 
   const ich = sicht.ich ?? 0;
   const naechste = sicht.anzahl[(ich + 1) % sicht.sitze] ?? 5;
@@ -61,5 +70,5 @@ export function botZug(sicht: MauMauSicht, stufe: BotLevel): Aktion {
     return { k, wert };
   });
   bewertet.sort((a, b) => b.wert - a.wert || a.k.id - b.k.id);
-  return lege(bewertet[0]!.k, hand);
+  return lege(bewertet[0]!.k, sicht);
 }
