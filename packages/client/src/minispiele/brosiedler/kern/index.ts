@@ -38,8 +38,11 @@
  *   Berg; Straßen auch auf Hügeln. Bäume unter einem Bau werden gerodet.
  * - Holzfäller brauchen beim Bauen 4 Bäume im Umkreis 5 (zum Wald siehe
  *   die Nachträge unten).
- * - Einfluss: Kontor 20, Lagerhaus und Marktplatz je 12 Felder; Dienste
- *   reichen 10 Felder, der Marktplatz 12 (auf 80er-Inseln sonst zu eng).
+ * - Einfluss: Kontor 20, Lagerhaus und Marktplatz je 18 Felder (bis zum
+ *   05.12.2026 je 12); Dienste reichen 10 Felder, der Marktplatz 12 (auf
+ *   80er-Inseln sonst zu eng). Lagerhaus und Marktplatz dürfen auch
+ *   außerhalb des Einflusses stehen, solange ihr Kreis ans Gebiet anschließt
+ *   (`ausdehnen`, Robin: „um groß zu erweitern“). Start: 1500 Taler.
  * - Straßen kosten 2 Taler je Feld. Abreißen gibt die Hälfte der Baustoffe
  *   zurück (bei aufgestiegenen Häusern die der Hütte), das letzte Kontor
  *   einer Insel lässt sich nicht abreißen. Stilllegen halbiert den Unterhalt.
