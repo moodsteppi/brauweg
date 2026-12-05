@@ -71,7 +71,8 @@ import { LagerTafel } from './LagerTafel';
 import { Meldungen, useMeldungen, type MeldungsSymbol } from './Meldungen';
 import { SchiffeTafel } from './SchiffeTafel';
 import { EinstellungenBlatt, WegBlatt } from './Startmenue';
-import { speichere, type Einstellungen } from './speicher';
+import { type Einstellungen } from './speicher';
+import { sichere } from './wolke';
 import { tageszeit, wetter } from './stimmung';
 import { Taktgeber, type Tempo } from './taktgeber';
 import { spielkuerzel } from './tasten';
@@ -332,7 +333,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     const s = sichtRef.current;
     let ok: boolean;
     try {
-      ok = speichere(start.platz, speichern(stand), {
+      ok = sichere(start.platz, speichern(stand), {
         name: s.spieler[ICH]?.name ?? '',
         takt: stand.takt,
         gespeichert: zeitkonto.current.abgerechnetBis(Date.now()),

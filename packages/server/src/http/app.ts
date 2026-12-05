@@ -62,6 +62,7 @@ import { tanksRouten } from './brotanks-routen.js';
 import { buildingRouten } from './building-routen.js';
 import { flyingbroRouten } from './flyingbro-routen.js';
 import { manufakturRouten } from './manufaktur-routen.js';
+import { brosiedlerRouten } from './brosiedler-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
 import { teamRouten } from './team-routen.js';
@@ -308,6 +309,7 @@ export const FUNKTION_ZU_ROUTE: readonly (readonly [Funktion, RegExp, string?])[
   ['lernpfad', /^\/api\/lernpfad(\/|$)/],
   ['prosubway', /^\/api\/runner(\/|$)/],
   ['flyingbro', /^\/api\/flyingbro(\/|$)/],
+  ['brosiedler', /^\/api\/brosiedler(\/|$)/],
   ['clankrieg', /^\/api\/clubs\/:clubId\/war(\/|$)/],
   ['clanchat', /^\/api\/clubs\/:clubId\/messages(\/|$)/],
   ['shop', /^\/api\/shop\/(pakete|truhen|startgeschenk)(\/|$)/],
@@ -1071,6 +1073,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Kartenmanufaktur: das Idle-Spiel — siehe dort.
   manufakturRouten(app, {
+    db: deps.db,
+    requireAccount,
+    limitSchreiben: LIMIT_SCHREIBEN,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+  });
+
+  // Brosiedler: nur die Sicherung der Spielstände, gerechnet wird auf dem Gerät.
+  brosiedlerRouten(app, {
     db: deps.db,
     requireAccount,
     limitSchreiben: LIMIT_SCHREIBEN,
