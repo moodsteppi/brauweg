@@ -18,7 +18,7 @@ export interface TafelrundeRegeln {
   readonly startLeben: number;
   /** Gold in der ersten Vorbereitung. */
   readonly startGold: number;
-  /** Plaetze im Laden. Fuenf, wie im Konzept. */
+  /** Plaetze im Laden. Vier seit dem 05.12.2026 (vorher fuenf wie im Konzept). */
   readonly ladenPlaetze: number;
   /** Plaetze auf der Reservebank. Das Konzept nennt 5 bis 9. */
   readonly bankPlaetze: number;
@@ -156,7 +156,10 @@ export const DEFAULT_REGELN: TafelrundeRegeln = {
   // 4 statt 2 seit dem 27.11.2026: Runde 1 hat zwei Feldplaetze und die
   // billigste Einheit kostet 2 — mit 2 Gold bliebe ein Platz immer leer.
   startGold: 4,
-  ladenPlaetze: 5,
+  // 4 statt 5 seit dem 05.12.2026 (Robin, Testrunde am iPhone): Vier Karten
+  // werden gross genug, dass man Figur, Name und Preis auf einen Blick sieht.
+  // Fuenf schmale Karten waren hochkant und ragten weit ins Feld.
+  ladenPlaetze: 4,
   // 8 seit dem 28.11.2026 (vorher 9): Robin wollte den aeussersten Platz weg
   // und den Bereit-Haken an seine Stelle — eine Reihe, kein Knopf darueber.
   bankPlaetze: 8,

@@ -72,6 +72,35 @@ export function useRestzeit(frist: number | null): number | null {
   return rest;
 }
 
+/**
+ * Der duenne Zeitbalken ganz unten (seit dem 05.12.2026, Robin nach dem
+ * Vorbild): Er laeuft von voll nach leer bis zur Frist. Die Sicht nennt nur
+ * die Frist, nicht die Laenge der Phase — als voll gilt deshalb, was beim
+ * ersten Blick auf diese Frist noch uebrig war. Nach einem Neuladen mitten in
+ * der Phase beginnt er also wieder voll; die Uhr oben bleibt die genaue
+ * Angabe. Am SCHLUESSEL `frist` (CLAUDE.md).
+ */
+export function Zeitbalken({ frist }: { frist: number | null }): React.JSX.Element | null {
+  const [anteil, setAnteil] = useState<number | null>(null);
+  useEffect(() => {
+    if (frist === null) {
+      setAnteil(null);
+      return;
+    }
+    const gesamt = Math.max(1, frist - Date.now());
+    const tick = (): void => setAnteil(Math.max(0, Math.min(1, (frist - Date.now()) / gesamt)));
+    tick();
+    const uhr = window.setInterval(tick, 250);
+    return () => window.clearInterval(uhr);
+  }, [frist]);
+  if (anteil === null) return null;
+  return (
+    <div className={stil.zeitbalken} aria-hidden="true">
+      <span style={{ transform: `scaleX(${anteil})` }} data-knapp={anteil < 0.15 ? '' : undefined} />
+    </div>
+  );
+}
+
 export function Kopfband({
   sicht,
   sitze,

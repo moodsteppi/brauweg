@@ -140,6 +140,7 @@ export function Kampf({
   faehigkeiten,
   frist,
   nameVon,
+  lebenVon,
   verblasst,
   rundeBisMs = 0,
   schauplatz,
@@ -158,6 +159,8 @@ export function Kampf({
   faehigkeiten: Record<string, Faehigkeit | null>;
   frist: number | null;
   nameVon: (sitz: number) => string;
+  /** Die Leben eines Sitzes fuer das Namensschild; ohne Angabe nur Name und Truppen. */
+  lebenVon?: (sitz: number) => number | null;
   verblasst?: boolean;
   /**
    * Wie lange der laengste Kampf der Runde dauert. Bis dahin laeuft die Uhr
@@ -276,8 +279,40 @@ export function Kampf({
   const stehende = (s: Seite): number => anzeige.stand.figuren.filter((f) => f.seite === s && !f.tot).length;
   const gesamt = (s: Seite): number => bericht.start.filter((f) => f.seite === s).length;
   const oben: Seite = unten === 0 ? 1 : 0;
-  // Die Seitennamen auf Wimpeln: oben der Gegner rot, unten die eigene Seite
-  // blau. Ohne Bild bleibt der Name als farbige Schrift (Stylesheet).
+  const wimpelOben = uiHintergrund('wimpel', '--tn-wimpel');
+  const wimpelUnten = uiHintergrund('wimpel-blau', '--tn-wimpel');
+  /*
+   * Die Namensschilder in den Ecken (seit dem 05.12.2026, Robin nach dem
+   * Vorbild): der Gegner oben links, die eigene Seite unten rechts — klein,
+   * damit sie der Arena nichts nehmen. Name auf dem Wimpel (rot oben, blau
+   * unten; ohne Bild farbige Schrift), daneben die Leben des Spielers und ein
+   * Balken, wie viele seiner Truppen noch stehen. Der Satz „x von y stehen"
+   * bleibt fuer Vorlesegeraete.
+   */
+  const schild = (s: Seite, lage: 'oben' | 'unten'): React.JSX.Element => {
+    const stehen = stehende(s);
+    const von = gesamt(s);
+    // Ein Abbild (Geist) hat keine eigenen Leben, die hier zaehlen.
+    const leben = s === 1 && kampf.geist ? null : (lebenVon?.(sitzVon(s)) ?? null);
+    return (
+      <div className={stil.kampfSeite} data-lage={lage}>
+        <strong {...(lage === 'oben' ? wimpelOben : wimpelUnten)}>{beschriftung(s)}</strong>
+        <span className={stil.kampfZeile}>
+          {leben !== null && (
+            <span className={stil.kampfLeben}>
+              <span aria-hidden="true">♥</span> {leben}
+            </span>
+          )}
+          <span
+            className={stil.kampfStaerke}
+            style={{ '--anteil': von > 0 ? stehen / von : 0 } as React.CSSProperties}
+            role="img"
+            aria-label={tz('kampf.stehen', { stehen, gesamt: von })}
+          />
+        </span>
+      </div>
+    );
+  };
   /* Die Mitte einer Figur in Prozent der Arena — Start und Ziel der Geschosse. */
   const mitteVon = (id: number): Punkt | null => {
     const f = anzeige.stand.figuren.find((x) => x.id === id);
@@ -289,8 +324,6 @@ export function Kampf({
   const geschosse = ruhig
     ? []
     : geschosseIm(bericht, anzeige.stand.figuren, katalog, anzeige.zeitMs, ZEICHENTAKT_MS);
-  const wimpelOben = uiHintergrund('wimpel', '--tn-wimpel');
-  const wimpelUnten = uiHintergrund('wimpel-blau', '--tn-wimpel');
 
   return (
     <section
@@ -299,10 +332,7 @@ export function Kampf({
       role="group"
       aria-label={tz('kampf.titel')}
     >
-      <p className={stil.kampfSeite} data-lage="oben">
-        <strong {...wimpelOben}>{beschriftung(oben)}</strong>
-        <span>{tz('kampf.stehen', { stehen: stehende(oben), gesamt: gesamt(oben) })}</span>
-      </p>
+      {schild(oben, 'oben')}
       {/* Der Rahmen faengt die Finger fuers Zoomen und Verschieben (zoom.ts),
           die Arena darin wird verschoben und vergroessert. */}
       <div className={stil.arenaRahmen} data-gezoomt={zoom.stand.skala > 1 ? '' : undefined} {...zoom.rufe}>
@@ -355,10 +385,7 @@ export function Kampf({
           })}
         </div>
       </div>
-      <p className={stil.kampfSeite} data-lage="unten">
-        <strong {...wimpelUnten}>{beschriftung(unten)}</strong>
-        <span>{tz('kampf.stehen', { stehen: stehende(unten), gesamt: gesamt(unten) })}</span>
-      </p>
+      {schild(unten, 'unten')}
       {anzeige.stand.ende &&
         nachEnde?.({
           sieger: anzeige.stand.ende.sieger,

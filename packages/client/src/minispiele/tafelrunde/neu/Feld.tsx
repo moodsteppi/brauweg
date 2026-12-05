@@ -272,6 +272,62 @@ function Reichweite({
   );
 }
 
+/**
+ * Die Gegnerhaelfte der Arena UEBER dem eigenen Brett, in der Ruestphase
+ * (seit dem 05.12.2026, Robin nach dem Vorbild): die Waben nur blass, damit
+ * man schon beim Aufstellen die ganze Arena sieht und der Kampf nichts
+ * verschiebt — er stellt nur die Gegner hinein. Dieselbe Geometrie wie
+ * `Reichweite` (negative Reihen ueber dem Brett, `ueber` = Arenareihen minus
+ * Brettreihen). `children` steht mittig in dieser Flaeche (der Feldzaehler).
+ */
+export function Gegnerhaelfte({
+  reihen,
+  spalten,
+  ueber,
+  children,
+}: {
+  reihen: number;
+  spalten: number;
+  ueber: number;
+  children?: React.ReactNode;
+}): React.JSX.Element | null {
+  if (ueber <= 0) return null;
+  const mass = rastermass(reihen, spalten);
+  const b = mass.wabenBreite;
+  const h = mass.wabenHoehe;
+  const polygone: React.JSX.Element[] = [];
+  for (let reihe = -ueber; reihe < 0; reihe++) {
+    for (let spalte = 0; spalte < spalten; spalte++) {
+      // Wie in `Reichweite`: der Versatz fuer negative Reihen ohne `% 2 === 1`.
+      const x = (spalte + ((reihe % 2) + 2) % 2 * 0.5) * b;
+      const y = reihe * 0.75 * h;
+      const punkte = [
+        [x + b / 2, y],
+        [x + b, y + h / 4],
+        [x + b, y + (3 * h) / 4],
+        [x + b / 2, y + h],
+        [x, y + (3 * h) / 4],
+        [x, y + h / 4],
+      ]
+        .map(([px, py]) => `${px!.toFixed(2)},${py!.toFixed(2)}`)
+        .join(' ');
+      polygone.push(<polygon key={`${reihe}:${spalte}`} points={punkte} vectorEffect="non-scaling-stroke" />);
+    }
+  }
+  return (
+    <>
+      <svg className={stil.gegnerRaster} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {polygone}
+      </svg>
+      {children && (
+        <div className={stil.gegnerFlaeche} style={{ height: `${ueber * 0.75 * h}%` }}>
+          {children}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Von welchem Brettplatz aus wie weit — und wie viele Arenareihen ueber dem Brett liegen. */
 export interface Reichweitenwahl {
   readonly platz: number;
@@ -427,7 +483,9 @@ export function aufBrett(felder: readonly (Kaempfer | null)[]): Set<string> {
  */
 export function Feld({
   verhaeltnis,
+  arenaVerhaeltnis,
   kopf,
+  oben,
   fremd,
   schauplatz,
   children,
@@ -436,8 +494,16 @@ export function Feld({
   schauplatz?: Schauplatz;
   /** Breite durch Hoehe eines Bretts (`rastermass`) — daran misst das Stylesheet das Brett. */
   verhaeltnis: number;
+  /**
+   * Breite durch Hoehe der ganzen Arena. Damit wird das Brett nie breiter,
+   * als die Arena im Kampf sein kann — sonst stuenden die Waben im Kampf
+   * kleiner als beim Ruesten, und die Ansicht spraenge doch (05.12.2026).
+   */
+  arenaVerhaeltnis?: number;
   /** Ueberschrift ueber dem Brett (Name und Zurueck), nur beim fremden. */
   kopf?: React.ReactNode;
+  /** Was ueber dem Brett in der Gegnerhaelfte steht (`Gegnerhaelfte`), nur beim eigenen. */
+  oben?: React.ReactNode;
   /** Zeigt gerade ein fremdes Brett — anders getoent, damit es niemand fuer das eigene haelt. */
   fremd?: boolean;
   /** Das Brett. */
@@ -447,7 +513,12 @@ export function Feld({
     <section
       className={stil.feld}
       data-fremd={fremd ? '' : undefined}
-      style={{ '--verhaeltnis': verhaeltnis } as React.CSSProperties}
+      style={
+        {
+          '--verhaeltnis': verhaeltnis,
+          ...(arenaVerhaeltnis ? { '--arena-verhaeltnis': arenaVerhaeltnis } : {}),
+        } as React.CSSProperties
+      }
     >
       {/* Kein eigener Grund: Der Schauplatz liegt unter dem ganzen Tisch
           (Spieltisch.tsx), das Feld ist nur die Flaeche, auf der das Brett
@@ -456,6 +527,7 @@ export function Feld({
         {kopf}
         <div className={stil.feldEigen}>
           {schauplatz && <Arenabild schauplatz={schauplatz} art="haelfte" />}
+          {oben}
           {children}
         </div>
       </div>
