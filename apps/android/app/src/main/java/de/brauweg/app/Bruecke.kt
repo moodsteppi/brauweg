@@ -20,6 +20,7 @@ import org.json.JSONObject
 class Bruecke(
     private val activity: Activity,
     private val pushErlaubnis: () -> Unit,
+    private val broremote: (String) -> Unit = {},
 ) {
 
     /** `navigator.share({title, text, url})` — der Teilen-Dialog des Systems. */
@@ -65,5 +66,17 @@ class Bruecke(
     @JavascriptInterface
     fun pushErlauben() {
         activity.runOnUiThread { pushErlaubnis() }
+    }
+
+    /**
+     * `window.BroRemoteNativ(daten)` — das lokale BroRemote-Netz (siehe
+     * [BroRemoteNetz]). Nur im Vorspann verdrahtet, wenn die Huelle es kann.
+     * Ein Befehl ist hoechstens ein paar Kilobyte; was groesser ist, ist
+     * kein BroRemote-Befehl.
+     */
+    @JavascriptInterface
+    fun broremote(daten: String) {
+        if (daten.length > 16_384) return
+        activity.runOnUiThread { broremote.invoke(daten) }
     }
 }

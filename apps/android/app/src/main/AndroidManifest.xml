@@ -45,14 +45,22 @@
               Webseite; sonst bleibt es bei der Webseite, und nichts geht
               kaputt.
             -->
+            <!--
+              Dazu dieselben Pfade wie unter iOS und wie APP_LINK_PFADE im
+              Server: BroRemote (QR-Code der Lobby), Bro Ice Clash und
+              BroTanks Online (Raumcode). Was die App daraus macht, steht in
+              Huelle.pfadFuerLink.
+            -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="www.brauweg-spielen.de"
-                    android:pathPrefix="/beitritt/" />
+                <data android:scheme="https" />
+                <data android:host="www.brauweg-spielen.de" />
+                <data android:pathPrefix="/beitritt/" />
+                <data android:path="/broremote" />
+                <data android:path="/ice-clash" />
+                <data android:path="/tanks-online" />
             </intent-filter>
         </activity>
     </application>
