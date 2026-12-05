@@ -2882,76 +2882,6 @@
   }
 }
 
-.zahl {
-  /* In der Arena, nicht an der Figur: ueber allen Figuren und Geschossen
-     (Geschosse.tsx, `Trefferzahlbild`). Weisse Ziffer mit farbiger Kontur,
-     damit sie auf hellem Boden und vor Effekten lesbar bleibt. */
-  position: absolute;
-  z-index: 70;
-  translate: calc(-50% + var(--versatz, 0px)) -100%;
-  font-family: var(--tn-anz);
-  font-size: 15px;
-  line-height: 1;
-  color: #fff;
-  /* Kontur aus Schatten statt `-webkit-text-stroke`: Der Strich folgt den
-     Konturen der Anzeigeschrift, und wo sich die ueberlappen, sah die Ziffer
-     gestreift aus. */
-  --kontur: #b3121f;
-  text-shadow:
-    1.5px 0 0 var(--kontur),
-    -1.5px 0 0 var(--kontur),
-    0 1.5px 0 var(--kontur),
-    0 -1.5px 0 var(--kontur),
-    1px 1px 0 var(--kontur),
-    -1px 1px 0 var(--kontur),
-    1px -1px 0 var(--kontur),
-    -1px -1px 0 var(--kontur),
-    0 2.5px 0 rgba(0, 0, 0, 0.45);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  animation-name: aufsteigen;
-  animation-timing-function: ease-out;
-  animation-fill-mode: forwards;
-}
-
-.zahl[data-art='heilung'] {
-  --kontur: #17803d;
-}
-
-.zahl[data-art='schild'] {
-  font-size: 12px;
-  --kontur: #2b6cb8;
-}
-
-/* Brand tickt oft und wenig: kleiner, damit er die echten Treffer nicht
-   zudeckt. */
-.zahl[data-klein] {
-  font-size: 12px;
-}
-
-/* Aufploppen am Einschlag, kurz stehen, dann hochschweben und verblassen. */
-@keyframes aufsteigen {
-  0% {
-    opacity: 1;
-    transform: translateY(6px) scale(0.4);
-  }
-  14% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.25);
-  }
-  28% {
-    transform: translateY(0) scale(1);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-22px) scale(0.85);
-  }
-}
-
 /* Effekte: im Code gezeichnet und animiert, ohne Bilder (Robin, 05.12.2026:
    „Die Effektbilder sind das Problem, die sind komisch, Spawnen sollte eher
    Animationen sein"). Bis dahin poppte je Effekt ein gemaltes Einzelbild auf
@@ -3462,7 +3392,6 @@
   .effekt,
   .effektKern,
   .effektTeil,
-  .zahl,
   .ring,
   .uhr[data-knapp],
   .wabe[data-zielbar],
