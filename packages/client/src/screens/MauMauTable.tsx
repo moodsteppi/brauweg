@@ -13,6 +13,7 @@ import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch } from '../kartentisch
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Farbe, MauMauSicht, MauMauZug } from '../minispiele/maumau/sicht';
+import { MauRegelwerk } from '../minispiele/maumau/Regelwerk';
 import '../minispiele/maumau/maumau.css';
 
 const SYMBOL: Record<Farbe, string> = { C: '♣', S: '♠', H: '♥', D: '♦' };
@@ -60,6 +61,9 @@ export function MauMauTable({
 
   // Bube angetippt: Erst die Farbe wählen, dann geht die Aktion raus.
   const [bube, setBube] = useState<number | null>(null);
+  const [regelwerk, setRegelwerk] = useState(false);
+  // „Mau“ gesagt (nur mit `mauPflicht`): gilt für die nächste gelegte Karte.
+  const [mauGesagt, setMauGesagt] = useState(false);
   const [abrechnungWeg, setAbrechnungWeg] = useState(false);
   useEffect(() => {
     if (!v?.pause) setAbrechnungWeg(false);
@@ -67,7 +71,10 @@ export function MauMauTable({
   // Ein offener Wunschdialog gilt nur, solange ich am Zug bin.
   const ichAmZug = !!v && v.ich !== null && v.amZug === v.ich;
   useEffect(() => {
-    if (!ichAmZug) setBube(null);
+    if (!ichAmZug) {
+      setBube(null);
+      setMauGesagt(false);
+    }
   }, [ichAmZug]);
 
   // Pinguine: vor den frühen Returns (Hook-Regel).
@@ -155,13 +162,20 @@ export function MauMauTable({
   const lege = (id: number): void => {
     const karte = v.hand.find((k) => k.id === id);
     if (!karte || !legal.has(id)) return;
-    if (karte.rank === 'J') setBube(id);
-    else sende({ type: 'karte', karte: id });
+    const mau = v.mauFaellig && mauGesagt ? ({ mau: true } as const) : {};
+    if (karte.rank === 'J' && v.regeln.bubeWuenschen) setBube(id);
+    else sende({ type: 'karte', karte: id, ...mau });
   };
 
   let status: string;
   if (ichDran) {
-    status = v.ziehen > 0 ? tf('maumau.zug.sieben', { n: v.ziehen }) : v.kannPassen ? t('maumau.zug.gezogen') : t('maumau.zug.du');
+    status = v.ziehen > 0
+      ? tf('maumau.zug.sieben', { n: v.ziehen })
+      : v.aussetzen
+        ? t('maumau.zug.acht')
+        : v.kannPassen
+          ? t('maumau.zug.gezogen')
+          : t('maumau.zug.du');
   } else {
     status = v.amZug !== null ? tf('maumau.zug.warte', { name: nameOf(v.amZug) }) : '';
   }
@@ -173,9 +187,12 @@ export function MauMauTable({
     if (lz.art === 'ziehen') ereignis = tf('maumau.zieht', { name: nameOf(lz.sitz), n: lz.anzahl });
     else if (lz.art === 'passen') ereignis = tf('maumau.passt', { name: nameOf(lz.sitz) });
   }
-  if (lz?.art === 'karte' && v.oben.rank === '8' && v.ziehen === 0 && v.sitze > 2) {
-    ereignis = tf('maumau.setztAus', { name: nameOf((lz.sitz + 1) % v.sitze) });
+  if (lz?.art === 'aussetzen') ereignis = tf('maumau.setztAus', { name: nameOf(lz.sitz) });
+  // Ohne Kontern setzt die nächste gleich aus — die Sicht zeigt dann schon die übernächste am Zug.
+  if (lz?.art === 'karte' && v.oben.rank === '8' && v.regeln.achtAussetzen && !v.regeln.achtKontern && v.sitze > 2) {
+    ereignis = tf('maumau.setztAus', { name: nameOf((lz.sitz + v.richtung + v.sitze) % v.sitze) });
   }
+  if (lz?.art === 'karte' && lz.strafkarte) ereignis = tf('maumau.vergessen', { name: lz.sitz === ich ? t('maumau.du') : nameOf(lz.sitz) });
 
   return (
     <div className="doko kt kt--skat mau">
@@ -191,7 +208,9 @@ export function MauMauTable({
             {status}
           </span>
         </div>
-        <span className="doko-icon is-leer" aria-hidden="true" />
+        <button className="mau-regelknopf" onClick={() => setRegelwerk(true)}>
+          {t('maumau.regelwerk')}
+        </button>
       </header>
 
       <div className={`doko-felt seats-${v.sitze}`}>
@@ -275,11 +294,22 @@ export function MauMauTable({
           <strong>{v.zuschauer ? nameOf(ich) : t('maumau.du')}</strong>
           <span className="muted">{tf('maumau.strafpunkte', { punkte: v.punkte[ich] ?? 0 })}</span>
         </div>
-        {!v.zuschauer && v.hand.length === 1 && !v.pause && <b className="mau-mau">{t('maumau.mau')}</b>}
+        {!v.zuschauer && v.hand.length === 1 && !v.pause && !v.regeln.mauPflicht && <b className="mau-mau">{t('maumau.mau')}</b>}
+        {ichDran && v.mauFaellig && (
+          <button
+            className={`mau-mau-knopf${mauGesagt ? ' is-gesagt' : ''}`}
+            aria-pressed={mauGesagt}
+            onClick={() => setMauGesagt((x) => !x)}
+          >
+            {v.hand.length === 1
+              ? t(mauGesagt ? 'maumau.maumauGesagt' : 'maumau.maumauSagen')
+              : t(mauGesagt ? 'maumau.mauGesagt' : 'maumau.mauSagen')}
+          </button>
+        )}
         {ichDran && <TurnClock deadline={view.turnDeadline ?? null} />}
       </div>
 
-      {ichDran && (v.kannZiehen || v.kannPassen) && (
+      {ichDran && (v.kannZiehen || v.kannPassen || v.kannAussetzen) && (
         <div className="mau-leiste">
           {v.kannZiehen && (
             <button className="primary" onClick={() => sende({ type: 'ziehen' })}>
@@ -287,6 +317,11 @@ export function MauMauTable({
             </button>
           )}
           {v.kannPassen && <button onClick={() => sende({ type: 'passen' })}>{t('maumau.passen')}</button>}
+          {v.kannAussetzen && (
+            <button className="primary" onClick={() => sende({ type: 'aussetzen' })}>
+              {t('maumau.aussetzen')}
+            </button>
+          )}
         </div>
       )}
 
@@ -318,7 +353,7 @@ export function MauMauTable({
                   key={farbe}
                   className={`mau-wunsch-knopf mau-farbe--${farbe}`}
                   onClick={() => {
-                    sende({ type: 'karte', karte: bube, wunsch: farbe });
+                    sende({ type: 'karte', karte: bube, wunsch: farbe, ...(v.mauFaellig && mauGesagt ? { mau: true as const } : {}) });
                     setBube(null);
                   }}
                 >
@@ -328,6 +363,18 @@ export function MauMauTable({
               ))}
             </div>
             <button onClick={() => setBube(null)}>{t('maumau.abbrechen')}</button>
+          </div>
+        </div>
+      )}
+
+      {regelwerk && (
+        <div className="mau-wunschblatt" role="dialog" aria-modal="true" aria-label={t('maumau.regelwerk.titel')}>
+          <div className="mau-wunschblatt-innen mau-regelblatt">
+            <h2>{t('maumau.regelwerk.titel')}</h2>
+            <MauRegelwerk regeln={v.regeln} />
+            <button className="primary" onClick={() => setRegelwerk(false)}>
+              {t('maumau.regelwerk.zu')}
+            </button>
           </div>
         </div>
       )}

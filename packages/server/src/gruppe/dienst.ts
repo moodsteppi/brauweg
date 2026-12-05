@@ -85,7 +85,12 @@ interface Gruppe {
   readonly code: string;
   fuehrt: string;
   mitglieder: Mitglied[];
-  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: Auffuellen };
+  /**
+   * `sitze`: gewünschte Tischgröße, wenn Bots auffüllen (Tom, 05.12.2026:
+   * „bei den Einstellungen auswählen, wie viele Bots man mit dabei haben
+   * möchte“). Ohne Angabe wie bisher: Suchgröße oder kleinster passender Tisch.
+   */
+  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: Auffuellen; sitze?: number };
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
   arena?: HeimArena;
@@ -395,7 +400,7 @@ export class GruppenDienst {
     return this.sicht(gruppe, kontoId);
   }
 
-  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: Auffuellen): GruppenSicht {
+  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: Auffuellen, sitze?: number): GruppenSicht {
     this.lebt(kontoId);
     const modul = requireModule(spiel);
     const gruppe = this.eigeneOderNeue(kontoId, name);
@@ -409,7 +414,7 @@ export class GruppenDienst {
     }
     delete gruppe.arena;
     delete gruppe.arenaStart;
-    gruppe.modus = { spiel, art, config, auffuellen };
+    gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}) };
     return this.sicht(gruppe, kontoId);
   }
 
@@ -439,7 +444,7 @@ export class GruppenDienst {
   async starten(
     kontoId: string,
     name: string,
-    wahl?: { spiel: GameId; art: string | null; config: unknown },
+    wahl?: { spiel: GameId; art: string | null; config: unknown; sitze?: number },
     auffuellen: Auffuellen = 'bots',
     mitCountdown = false,
   ): Promise<GruppenSicht> {
@@ -497,10 +502,13 @@ export class GruppenDienst {
     if (auffuellen === 'keine' && !modul.meta.seatCounts.includes(besetzung.length)) {
       throw badRequest('gruppePasstNicht');
     }
+    const gewuenscht = modus.sitze;
     const sitze =
       auffuellen === 'keine'
         ? besetzung.length
-        : such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
+        : auffuellen === 'bots' && gewuenscht !== undefined && modul.meta.seatCounts.includes(gewuenscht) && gewuenscht >= besetzung.length
+          ? gewuenscht
+          : such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
           ? such
           : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');

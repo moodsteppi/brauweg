@@ -15,9 +15,26 @@ export interface Karte {
 }
 
 export type LetzterZug =
-  | { sitz: number; art: 'karte'; karte: number; wunsch: Farbe | null }
+  | { sitz: number; art: 'karte'; karte: number; wunsch: Farbe | null; strafkarte: boolean }
   | { sitz: number; art: 'ziehen'; anzahl: number }
-  | { sitz: number; art: 'passen' };
+  | { sitz: number; art: 'passen' }
+  | { sitz: number; art: 'aussetzen' };
+
+/** Der Regelsatz des Tisches (game-maumau/src/partie.ts, `Regeln`). */
+export interface MauMauRegeln {
+  startKarten: number;
+  nachZiehenLegen: boolean;
+  siebenZiehen: boolean;
+  siebenStapeln: boolean;
+  achtAussetzen: boolean;
+  achtKontern: boolean;
+  bubeWuenschen: boolean;
+  bubeAufBube: boolean;
+  neunRichtung: boolean;
+  assNochmal: boolean;
+  mauPflicht: boolean;
+  bisPunkte: number;
+}
 
 export interface RundenErgebnis {
   runde: number;
@@ -41,12 +58,16 @@ export interface MauMauSicht {
   oben: Karte | null;
   wunsch: Farbe | null;
   ziehen: number;
+  aussetzen: boolean;
+  richtung: 1 | -1;
   stapel: number;
   geber: number;
   amZug: number | null;
   legal: number[];
   kannZiehen: boolean;
   kannPassen: boolean;
+  kannAussetzen: boolean;
+  mauFaellig: boolean;
   gezogen: Karte | null;
   letzterZug: LetzterZug | null;
   runde: number;
@@ -56,7 +77,7 @@ export interface MauMauSicht {
   ergebnis: ErgebnisSicht | null;
   pause: boolean;
   weiterOffen: number[];
-  siebenStapeln: boolean;
+  regeln: MauMauRegeln;
   botSitze: number[];
   verlassen: number[];
   fertig: boolean;
@@ -64,7 +85,8 @@ export interface MauMauSicht {
 }
 
 export type MauMauZug =
-  | { type: 'karte'; karte: number; wunsch?: Farbe }
+  | { type: 'karte'; karte: number; wunsch?: Farbe; mau?: true }
   | { type: 'ziehen' }
   | { type: 'passen' }
+  | { type: 'aussetzen' }
   | { type: 'weiter' };

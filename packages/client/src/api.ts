@@ -1731,7 +1731,7 @@ export interface GruppenSicht {
      */
     zubehoer?: readonly string[];
   }[];
-  readonly modus: { spiel: string; art: string | null; config?: Record<string, unknown>; auffuellen?: 'bots' | 'online' | 'keine' };
+  readonly modus: { spiel: string; art: string | null; config?: Record<string, unknown>; auffuellen?: 'bots' | 'online' | 'keine'; sitze?: number };
   readonly arena?: 'ice-clash' | 'tanks-online';
   readonly arenaSitz?: { spiel: 'ice-clash' | 'tanks-online'; token: string; code: string };
   readonly countdownRest?: number | null;
@@ -1778,11 +1778,11 @@ export const gruppeApi = {
   verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
   bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
-  modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine') =>
-    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}) }),
+  modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number) =>
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}), ...(sitze ? { sitze } : {}) }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
-  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false) =>
-    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown }),
+  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number) =>
+    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}) }),
   /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
   countdownAbbrechen: () => post<GruppenSicht>('/gruppe/countdown/abbrechen'),
   sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),

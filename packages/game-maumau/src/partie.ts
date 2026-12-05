@@ -1,57 +1,100 @@
 /**
  * Ablauf einer Mau-Mau-Partie.
  *
- * Die Regeln sind die verbreiteten deutschen (Tom, 05.12.2026: „Mau
- * vorbereiten“ — Hausregeln gibt es fast so viele wie Familien, siehe
- * docs/SPIELE-IDEEN.md). Gewählt wurde:
+ * Grundregeln (Tom, 05.12.2026: „Mau vorbereiten“): 32 Karten, zwei bis fünf
+ * Personen. Gelegt wird, was in Farbe oder Wert zur obersten Karte passt. Wer
+ * nicht legen kann oder will, zieht eine Karte. Wer zuerst keine Karte mehr
+ * hat, gewinnt die Runde; alle anderen schreiben ihre Reste als Strafpunkte
+ * auf (`strafwert`). Vorn liegt am Ende, wer die wenigsten hat.
  *
- * - 32 Karten, zwei bis fünf Personen, jede bekommt fünf Karten. Eine Karte
- *   liegt offen, der Rest ist der Nachziehstapel. Die offene Startkarte ist
- *   nie eine Sieben, Acht oder ein Bube, damit die erste Person nicht schon
- *   vor ihrem ersten Zug bestraft wird.
- * - Gelegt wird, was in Farbe oder Wert zur obersten Karte passt.
- * - **Sieben:** Die nächste Person zieht zwei Karten — oder legt selbst eine
- *   Sieben, dann zieht die übernächste vier, und so weiter.
- * - **Acht:** Die nächste Person setzt aus.
- * - **Bube:** passt auf alles außer auf einen Buben und wünscht eine Farbe.
- *   Danach gilt nur noch die gewünschte Farbe (oder ein weiterer Bube).
- * - Wer nicht legen kann oder will, zieht eine Karte. Passt sie, darf man sie
- *   sofort legen, sonst ist die nächste Person dran.
- * - Ist der Nachziehstapel leer, wird der Ablagestapel bis auf die oberste
- *   Karte gemischt und wird zum neuen Nachziehstapel.
- * - „Mau“ und „Mau-Mau“ ruft die Oberfläche selbst — vergessen kann man es
- *   hier nicht, also gibt es dafür auch keine Strafkarte.
+ * Hausregeln gibt es fast so viele wie Familien (docs/SPIELE-IDEEN.md). Tom
+ * wollte sie einzeln einstellbar haben („Zusehen, dass man alles individuell
+ * einstellen kann“), deshalb steht jede im Regelsatz (`Regeln`) mit einer
+ * Vorgabe, die die verbreitetste Spielweise ist. Was eine Regel bewirkt,
+ * steht an ihrem Feld; der Tisch liest den Regelsatz aus der Sicht und zeigt
+ * ihn im Regelwerk.
  *
- * Wertung: Wer zuerst keine Karte mehr hat, gewinnt die Runde. Alle anderen
- * schreiben die Karten auf ihrer Hand als Strafpunkte auf (`strafwert`). Nach
- * der letzten Runde liegt vorn, wer die wenigsten Strafpunkte hat.
+ * Die offene Startkarte wirkt nie (kein Ziehen, Aussetzen, Wunsch). Gewählt
+ * wird trotzdem bevorzugt eine gewöhnliche Karte, damit es nicht so aussieht,
+ * als hätte die erste Person eine Sieben überhört.
  */
 
 import { BLATT, type Farbe, FARBEN, type Karte, gabeRng, karteZu, mische, strafwert } from './karten.js';
 
 export const MIN_SITZE = 2;
 export const MAX_SITZE = 5;
-export const HANDKARTEN = 5;
+export const MIN_HANDKARTEN = 3;
+export const MAX_HANDKARTEN = 7;
 
 export interface Regeln {
-  /** Sieben auf Sieben gibt weiter und erhöht die Strafe (Standard: ja). */
+  /** Karten auf die Hand zu Beginn jeder Runde (3 bis 7). */
+  readonly startKarten: number;
+  /** Nach dem Ziehen darf man die gezogene Karte sofort legen. Aus: Der Zug ist vorbei. */
+  readonly nachZiehenLegen: boolean;
+  /** Sieben: Die nächste Person zieht zwei Karten. */
+  readonly siebenZiehen: boolean;
+  /** Sieben auf Sieben gibt die Strafe weiter und erhöht sie um zwei. */
   readonly siebenStapeln: boolean;
+  /** Acht: Die nächste Person setzt aus. */
+  readonly achtAussetzen: boolean;
+  /** Acht auf Acht gibt das Aussetzen an die übernächste Person weiter. */
+  readonly achtKontern: boolean;
+  /** Bube: passt auf alles und wünscht eine Farbe. Aus: ein gewöhnlicher Bube. */
+  readonly bubeWuenschen: boolean;
+  /** Ein wünschender Bube darf auch auf einen Buben gelegt werden. */
+  readonly bubeAufBube: boolean;
+  /** Neun: Die Spielrichtung dreht sich. */
+  readonly neunRichtung: boolean;
+  /** Ass: Wer es legt, ist gleich noch einmal dran. */
+  readonly assNochmal: boolean;
+  /**
+   * „Mau“ vor der letzten Karte und „Mau-Mau“ beim Ausgehen muss man sagen.
+   * Wer es vergisst, zieht eine Strafkarte (beim Ausgehen ist die Runde dann
+   * nicht vorbei). Aus: Der Tisch ruft es selbst.
+   */
+  readonly mauPflicht: boolean;
+  /** Ab so vielen Strafpunkten endet die Partie nach der Runde; 0 heißt: nur die Rundenzahl zählt. */
+  readonly bisPunkte: number;
 }
 
-export const STANDARD_REGELN: Regeln = { siebenStapeln: true };
+export const STANDARD_REGELN: Regeln = {
+  startKarten: 5,
+  nachZiehenLegen: true,
+  siebenZiehen: true,
+  siebenStapeln: true,
+  achtAussetzen: true,
+  achtKontern: false,
+  bubeWuenschen: true,
+  bubeAufBube: false,
+  neunRichtung: false,
+  assNochmal: false,
+  mauPflicht: false,
+  bisPunkte: 0,
+};
+
+/** Ein Regelsatz aus einer älteren Fassung bekommt die fehlenden Felder aus der Vorgabe. */
+export const vollstaendig = (regeln: Partial<Regeln> | null | undefined): Regeln => ({ ...STANDARD_REGELN, ...(regeln ?? {}) });
 
 export type Phase = 'spiel' | 'ende';
 
 /** Was zuletzt passiert ist — für die Anzeige am Tisch. */
 export type LetzterZug =
-  | { readonly sitz: number; readonly art: 'karte'; readonly karte: number; readonly wunsch: Farbe | null }
+  | {
+      readonly sitz: number;
+      readonly art: 'karte';
+      readonly karte: number;
+      readonly wunsch: Farbe | null;
+      /** „Mau“ oder „Mau-Mau“ vergessen: eine Strafkarte gezogen. */
+      readonly strafkarte: boolean;
+    }
   | { readonly sitz: number; readonly art: 'ziehen'; readonly anzahl: number }
-  | { readonly sitz: number; readonly art: 'passen' };
+  | { readonly sitz: number; readonly art: 'passen' }
+  | { readonly sitz: number; readonly art: 'aussetzen' };
 
 export interface RundenErgebnis {
   /** 1-basiert, für die Anzeige. */
   readonly runde: number;
-  /** Wer zuerst keine Karte mehr hatte; null, wenn die Runde festlief. */
+  /** Wer zuerst keine Karte mehr hatte (oder, wenn die Runde festlief, wer am wenigsten hielt). */
   readonly gewinner: number | null;
   /** Strafpunkte dieser Runde je Sitz. */
   readonly strafe: readonly number[];
@@ -70,12 +113,16 @@ export interface Runde {
   readonly wunsch: Farbe | null;
   /** Offene Strafe aus Siebenen: so viele Karten zieht, wer nicht kontert. */
   readonly ziehen: number;
+  /** Eine Acht liegt, und wer dran ist, muss aussetzen oder mit einer Acht kontern. */
+  readonly aussetzen: boolean;
+  /** 1 im Uhrzeigersinn, -1 nach einer Neun dagegen. */
+  readonly richtung: 1 | -1;
   readonly amZug: number;
   /** Die gerade gezogene Karte, die man noch legen darf. */
   readonly gezogen: number | null;
   /** Wie oft in dieser Runde schon gemischt wurde (Zufall fürs Mischen). */
   readonly gemischt: number;
-  /** Züge in Folge ohne gelegte Karte und ohne gezogene — Schutz vor dem Festlaufen. */
+  /** Züge in Folge ohne gelegte und ohne gezogene Karte — Schutz vor dem Festlaufen. */
   readonly stillstand: number;
   readonly letzterZug: LetzterZug | null;
   readonly ergebnis: RundenErgebnis | null;
@@ -100,24 +147,25 @@ export interface Partie {
 }
 
 export type Aktion =
-  | { readonly type: 'karte'; readonly karte: number; readonly wunsch?: Farbe }
+  | { readonly type: 'karte'; readonly karte: number; readonly wunsch?: Farbe; readonly mau?: true }
   | { readonly type: 'ziehen' }
   | { readonly type: 'passen' }
+  | { readonly type: 'aussetzen' }
   | { readonly type: 'weiter' };
 
 export class Regelverstoss extends Error {}
 
-const istSonderkarte = (k: Karte): boolean => k.rank === '7' || k.rank === '8' || k.rank === 'J';
+const istSonderkarte = (k: Karte): boolean => ['7', '8', '9', 'J', 'A'].includes(k.rank);
 
 // -- Runde ---------------------------------------------------------------------
 
-export function neueRunde(sitze: number, geber: number, rng: () => number): Runde {
+export function neueRunde(sitze: number, geber: number, rng: () => number, startKarten = STANDARD_REGELN.startKarten): Runde {
   const g = mische(BLATT.map((k) => k.id), rng);
-  const haende = Array.from({ length: sitze }, (_, s) => g.slice(s * HANDKARTEN, (s + 1) * HANDKARTEN));
-  const rest = g.slice(sitze * HANDKARTEN);
+  const haende = Array.from({ length: sitze }, (_, s) => g.slice(s * startKarten, (s + 1) * startKarten));
+  const rest = g.slice(sitze * startKarten);
   // Startkarte: die erste, die keine Sonderkarte ist. Die übersprungenen
   // bleiben in ihrer Reihenfolge im Stapel.
-  const i = rest.findIndex((id) => !istSonderkarte(karteZu(id)));
+  const i = Math.max(0, rest.findIndex((id) => !istSonderkarte(karteZu(id))));
   const start = rest[i]!;
   const stapel = [...rest.slice(0, i), ...rest.slice(i + 1)];
   return {
@@ -128,6 +176,8 @@ export function neueRunde(sitze: number, geber: number, rng: () => number): Rund
     ablage: [start],
     wunsch: null,
     ziehen: 0,
+    aussetzen: false,
+    richtung: 1,
     amZug: (geber + 1) % sitze,
     gezogen: null,
     gemischt: 0,
@@ -139,20 +189,30 @@ export function neueRunde(sitze: number, geber: number, rng: () => number): Rund
 
 export const oben = (r: Runde): Karte => karteZu(r.ablage[r.ablage.length - 1]!);
 
-/** Passt die Karte auf den Ablagestapel (ohne offene Sieben-Strafe)? */
-export function passt(r: Runde, id: number): boolean {
+/** Passt die Karte auf den Ablagestapel (ohne offene Strafe)? */
+export function passt(r: Runde, id: number, regeln: Regeln): boolean {
   const k = karteZu(id);
   const o = oben(r);
-  if (k.rank === 'J') return o.rank !== 'J';
+  if (k.rank === 'J' && regeln.bubeWuenschen) return o.rank !== 'J' || regeln.bubeAufBube;
   if (r.wunsch) return k.suit === r.wunsch;
   return k.suit === o.suit || k.rank === o.rank;
 }
 
-/** Karten-Aktionen für eine Karte: ein Bube gibt es viermal, je Wunschfarbe. */
-function legeAktionen(id: number): Aktion[] {
-  return karteZu(id).rank === 'J'
-    ? FARBEN.map((wunsch) => ({ type: 'karte', karte: id, wunsch }))
-    : [{ type: 'karte', karte: id }];
+/** Muss beim Legen dieser Karte „Mau“ bzw. „Mau-Mau“ gesagt werden? */
+const mauFaellig = (r: Runde, sitz: number, regeln: Regeln): boolean =>
+  regeln.mauPflicht && r.haende[sitz]!.length <= 2;
+
+/**
+ * Karten-Aktionen für eine Karte: Ein wünschender Bube gibt es viermal, je
+ * Wunschfarbe. Ist „Mau“ fällig, gibt es jede Aktion mit und ohne Ansage —
+ * Vergessen ist erlaubt und kostet eine Strafkarte.
+ */
+function legeAktionen(id: number, mau: boolean, regeln: Regeln): Aktion[] {
+  const grund: Aktion[] =
+    karteZu(id).rank === 'J' && regeln.bubeWuenschen
+      ? FARBEN.map((wunsch) => ({ type: 'karte', karte: id, wunsch }))
+      : [{ type: 'karte', karte: id }];
+  return mau ? grund.flatMap((a) => [{ ...a, mau: true } as Aktion, a]) : grund;
 }
 
 /** Karten-Ids, die der Sitz gerade legen darf. */
@@ -160,18 +220,22 @@ export function legbareKarten(r: Runde, sitz: number, regeln: Regeln): number[] 
   if (r.phase !== 'spiel' || r.amZug !== sitz) return [];
   const hand = r.haende[sitz]!;
   if (r.ziehen > 0) return regeln.siebenStapeln ? hand.filter((id) => karteZu(id).rank === '7') : [];
-  if (r.gezogen !== null) return passt(r, r.gezogen) ? [r.gezogen] : [];
-  return hand.filter((id) => passt(r, id));
+  if (r.aussetzen) return regeln.achtKontern ? hand.filter((id) => karteZu(id).rank === '8') : [];
+  if (r.gezogen !== null) return passt(r, r.gezogen, regeln) ? [r.gezogen] : [];
+  return hand.filter((id) => passt(r, id, regeln));
 }
 
 export function rundenAktionen(r: Runde, sitz: number, regeln: Regeln): Aktion[] {
   if (r.phase !== 'spiel' || r.amZug !== sitz) return [];
-  const legen = legbareKarten(r, sitz, regeln).flatMap(legeAktionen);
+  const mau = mauFaellig(r, sitz, regeln);
+  const legen = legbareKarten(r, sitz, regeln).flatMap((id) => legeAktionen(id, mau, regeln));
+  if (r.aussetzen) return [...legen, { type: 'aussetzen' }];
   if (r.gezogen !== null) return [...legen, { type: 'passen' }];
   return [...legen, { type: 'ziehen' }];
 }
 
-const naechster = (sitze: number, sitz: number, schritte = 1): number => (sitz + schritte) % sitze;
+const naechster = (sitze: number, sitz: number, richtung: 1 | -1, schritte = 1): number =>
+  (((sitz + richtung * schritte) % sitze) + sitze) % sitze;
 
 /** Zieht bis zu `anzahl` Karten; ist der Stapel leer, wird die Ablage gemischt. */
 function ziehe(r: Runde, sitz: number, anzahl: number, p: Partie): { runde: Runde; gezogen: number[] } {
@@ -203,46 +267,68 @@ function beende(r: Runde, gewinner: number | null, rundeNr: number): Runde {
     ...r,
     phase: 'ende',
     gezogen: null,
-    ergebnis: { runde: rundeNr + 1, gewinner: gewinner ?? sieger, strafe: strafeFinal, reste: r.haende.map((h) => [...h]) },
+    ergebnis: { runde: rundeNr + 1, gewinner: sieger, strafe: strafeFinal, reste: r.haende.map((h) => [...h]) },
   };
+}
+
+function legeKarte(r: Runde, sitz: number, aktion: Extract<Aktion, { type: 'karte' }>, p: Partie): Runde {
+  const { regeln, sitze: n } = p;
+  const id = aktion.karte;
+  if (!legbareKarten(r, sitz, regeln).includes(id)) throw new Regelverstoss('Karte passt nicht');
+  const k = karteZu(id);
+  const wuenscht = k.rank === 'J' && regeln.bubeWuenschen;
+  if (wuenscht && (!aktion.wunsch || !FARBEN.includes(aktion.wunsch))) throw new Regelverstoss('Bube braucht einen Wunsch');
+  const mauFehlt = mauFaellig(r, sitz, regeln) && aktion.mau !== true;
+
+  const hand = r.haende[sitz]!.filter((x) => x !== id);
+  let next: Runde = {
+    ...r,
+    haende: r.haende.map((h, s) => (s === sitz ? hand : h)),
+    ablage: [...r.ablage, id],
+    wunsch: wuenscht ? aktion.wunsch! : null,
+    gezogen: null,
+    stillstand: 0,
+    letzterZug: { sitz, art: 'karte', karte: id, wunsch: wuenscht ? aktion.wunsch! : null, strafkarte: mauFehlt },
+  };
+  // Vergessenes „Mau“/„Mau-Mau“: eine Strafkarte — beim Ausgehen ist die Runde dann nicht vorbei.
+  if (mauFehlt) next = ziehe(next, sitz, 1, p).runde;
+  if (next.haende[sitz]!.length === 0) return beende(next, sitz, p.rundeNr);
+
+  const weiter = (schritte = 1): number => naechster(n, sitz, next.richtung, schritte);
+  if (k.rank === '7' && regeln.siebenZiehen) return { ...next, ziehen: r.ziehen + 2, amZug: weiter() };
+  if (k.rank === '8' && regeln.achtAussetzen) {
+    // Mit Kontern entscheidet die nächste Person selbst; sonst setzt sie gleich aus.
+    // Zu zweit trifft die Acht den Gegner, und man ist selbst gleich wieder dran.
+    return regeln.achtKontern ? { ...next, aussetzen: true, amZug: weiter() } : { ...next, aussetzen: false, amZug: weiter(2) };
+  }
+  if (k.rank === '9' && regeln.neunRichtung) {
+    const richtung = (next.richtung * -1) as 1 | -1;
+    return { ...next, richtung, amZug: naechster(n, sitz, richtung) };
+  }
+  if (k.rank === 'A' && regeln.assNochmal) return { ...next, amZug: sitz };
+  return { ...next, amZug: weiter() };
 }
 
 export function rundeHandeln(r: Runde, sitz: number, aktion: Aktion, p: Partie): Runde {
   if (r.phase !== 'spiel' || sitz !== r.amZug) throw new Regelverstoss('Nicht am Zug');
   const n = p.sitze;
+  const weiter = (): number => naechster(n, sitz, r.richtung);
 
-  if (aktion.type === 'karte') {
-    const id = aktion.karte;
-    if (!legbareKarten(r, sitz, p.regeln).includes(id)) throw new Regelverstoss('Karte passt nicht');
-    const k = karteZu(id);
-    if (k.rank === 'J' && (!aktion.wunsch || !FARBEN.includes(aktion.wunsch))) throw new Regelverstoss('Bube braucht einen Wunsch');
-    const hand = r.haende[sitz]!.filter((x) => x !== id);
-    const haende = r.haende.map((h, s) => (s === sitz ? hand : h));
-    let next: Runde = {
-      ...r,
-      haende,
-      ablage: [...r.ablage, id],
-      wunsch: k.rank === 'J' ? aktion.wunsch! : null,
-      gezogen: null,
-      stillstand: 0,
-      letzterZug: { sitz, art: 'karte', karte: id, wunsch: k.rank === 'J' ? aktion.wunsch! : null },
-    };
-    if (hand.length === 0) return beende(next, sitz, p.rundeNr);
-    if (k.rank === '7') next = { ...next, ziehen: r.ziehen + 2, amZug: naechster(n, sitz) };
-    // Zu zweit trifft die Acht den Gegner, und man ist selbst gleich wieder dran.
-    else if (k.rank === '8') next = { ...next, amZug: naechster(n, sitz, 2) };
-    else next = { ...next, amZug: naechster(n, sitz) };
-    return next;
+  if (aktion.type === 'karte') return legeKarte(r, sitz, aktion, p);
+
+  if (aktion.type === 'aussetzen') {
+    if (!r.aussetzen) throw new Regelverstoss('Keine Acht offen');
+    return { ...r, aussetzen: false, amZug: weiter(), letzterZug: { sitz, art: 'aussetzen' } };
   }
 
   if (aktion.type === 'ziehen') {
-    if (r.gezogen !== null) throw new Regelverstoss('Schon gezogen');
+    if (r.gezogen !== null || r.aussetzen) throw new Regelverstoss('Ziehen geht gerade nicht');
     if (r.ziehen > 0) {
       const { runde, gezogen } = ziehe(r, sitz, r.ziehen, p);
       return {
         ...runde,
         ziehen: 0,
-        amZug: naechster(n, sitz),
+        amZug: weiter(),
         stillstand: gezogen.length === 0 ? r.stillstand + 1 : 0,
         letzterZug: { sitz, art: 'ziehen', anzahl: gezogen.length },
       };
@@ -253,17 +339,19 @@ export function rundeHandeln(r: Runde, sitz: number, aktion: Aktion, p: Partie):
     if (karte === undefined) {
       // Nichts mehr zu ziehen: weiter, und mitzählen, damit die Runde nicht festläuft.
       const stillstand = r.stillstand + 1;
-      const next = { ...runde, amZug: naechster(n, sitz), stillstand, letzterZug };
+      const next = { ...runde, amZug: weiter(), stillstand, letzterZug };
       return stillstand >= 2 * n ? beende(next, null, p.rundeNr) : next;
     }
-    // Passt die gezogene Karte nicht, ist ohne weiteren Tipp die nächste Person dran.
-    if (!passt(runde, karte)) return { ...runde, amZug: naechster(n, sitz), stillstand: 0, letzterZug };
+    // Ohne „sofort legen“ oder wenn die Karte nicht passt, ist gleich die nächste Person dran.
+    if (!p.regeln.nachZiehenLegen || !passt(runde, karte, p.regeln)) {
+      return { ...runde, amZug: weiter(), stillstand: 0, letzterZug };
+    }
     return { ...runde, gezogen: karte, stillstand: 0, letzterZug };
   }
 
   if (aktion.type === 'passen') {
     if (r.gezogen === null) throw new Regelverstoss('Erst ziehen');
-    return { ...r, gezogen: null, amZug: naechster(n, sitz), letzterZug: { sitz, art: 'passen' } };
+    return { ...r, gezogen: null, amZug: weiter(), letzterZug: { sitz, art: 'passen' } };
   }
 
   throw new Regelverstoss('Unbekannte Aktion');
@@ -272,7 +360,7 @@ export function rundeHandeln(r: Runde, sitz: number, aktion: Aktion, p: Partie):
 // -- Partie --------------------------------------------------------------------
 
 export function erstellePartie(
-  regeln: Regeln,
+  regeln: Partial<Regeln>,
   sitze: number,
   runden: number,
   seed: number,
@@ -280,7 +368,7 @@ export function erstellePartie(
   botSitze: readonly number[],
 ): Partie {
   const p: Partie = {
-    regeln,
+    regeln: vollstaendig(regeln),
     sitze,
     runden,
     seed,
@@ -303,7 +391,7 @@ export const geberVon = (sitze: number, rundeNr: number): number => (rundeNr + s
 
 function starteRunde(p: Partie): Partie {
   const rng = gabeRng(p.seed, p.seedHex, p.rundeNr);
-  return { ...p, runde: neueRunde(p.sitze, geberVon(p.sitze, p.rundeNr), rng), pause: false, weiter: [] };
+  return { ...p, runde: neueRunde(p.sitze, geberVon(p.sitze, p.rundeNr), rng, p.regeln.startKarten), pause: false, weiter: [] };
 }
 
 const alleSitze = (p: Partie): number[] => Array.from({ length: p.sitze }, (_, s) => s);
@@ -313,9 +401,15 @@ export function pauseSitze(p: Partie): number[] {
   return alleSitze(p).filter((s) => !p.botSitze.includes(s) && !p.verlassen.includes(s));
 }
 
+/** Ist die Partie nach dieser Runde vorbei — Rundenzahl erreicht oder die Punktegrenze? */
+export function letzteRunde(p: Partie): boolean {
+  if (p.rundeNr + 1 >= p.runden) return true;
+  return p.regeln.bisPunkte > 0 && Math.max(...p.punkte) >= p.regeln.bisPunkte;
+}
+
 export function beendePause(p: Partie): Partie {
   if (!p.pause) return p;
-  if (p.rundeNr + 1 >= p.runden) return { ...p, pause: false, weiter: [], fertig: true };
+  if (letzteRunde(p)) return { ...p, pause: false, weiter: [], fertig: true };
   return starteRunde({ ...p, rundeNr: p.rundeNr + 1 });
 }
 

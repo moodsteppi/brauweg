@@ -24,6 +24,8 @@ import {
   type Regeln,
   MAX_SITZE,
   MIN_SITZE,
+  MAX_HANDKARTEN,
+  MIN_HANDKARTEN,
   STANDARD_REGELN,
   amZug,
   beendePause,
@@ -31,6 +33,7 @@ import {
   handeln,
   partieAktionen,
   plaetze,
+  vollstaendig,
   verlasse,
 } from './partie.js';
 import { type MauMauSicht, sichtFuer } from './sicht.js';
@@ -52,6 +55,8 @@ const meta: GameMeta = {
   rotationSize: () => 1,
   // Die ERSTE Zahl nimmt die Schnellpartie (server/src/suche/vermittlung.ts).
   suggestedRounds: (sitze: number) => [rundenFuer(sitze), 1, 2 * sitze],
+  // Online-Suche zu viert (Tom, 05.12.2026): Wer sucht, bekommt drei Mitspieler.
+  suchSitze: 4,
 };
 
 export const maumau: GameModule<Partie, Aktion, MauMauSicht, Regeln> = {
@@ -61,9 +66,20 @@ export const maumau: GameModule<Partie, Aktion, MauMauSicht, Regeln> = {
   defaultConfig: () => STANDARD_REGELN,
 
   validateConfig(config: unknown, seats: number, rounds: number): ConfigProblem[] {
-    const form = shapeProblems(config, STANDARD_REGELN);
+    // Ein Regelsatz aus der ersten Fassung (nur `siebenStapeln`) bekommt die
+    // übrigen Schalter aus der Vorgabe, statt abgelehnt zu werden.
+    const form = shapeProblems(typeof config === 'object' && config ? vollstaendig(config) : config, STANDARD_REGELN);
     if (form.length > 0) return form;
+    const regeln = vollstaendig(config as never);
     const probleme: ConfigProblem[] = [];
+    const k = regeln.startKarten;
+    // Mindestens fünf Karten bleiben für Startkarte und Nachziehstapel.
+    if (!Number.isInteger(k) || k < MIN_HANDKARTEN || k > MAX_HANDKARTEN || k * seats > 27) {
+      probleme.push({ path: 'startKarten', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
+    }
+    if (!Number.isInteger(regeln.bisPunkte) || regeln.bisPunkte < 0) {
+      probleme.push({ path: 'bisPunkte', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
+    }
     if (seats < MIN_SITZE || seats > MAX_SITZE) probleme.push({ path: 'seats', messageKey: 'error.seatCountUnsupported', severity: 'error' });
     if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20) {
       probleme.push({ path: 'rounds', messageKey: 'error.roundsNotMultipleOfRotation', severity: 'error' });
