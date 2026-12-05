@@ -42,7 +42,7 @@ describe('sichtFuer', () => {
   it('enthält alles für die Leisten und Tafeln', () => {
     const s = neuesSpiel({ saat: 4, bots: 0 });
     const v = sichtFuer(s, 0);
-    expect(v.eigen.taler).toBe(1000);
+    expect(v.eigen.taler).toBe(1500);
     expect(v.eigen.freigeschaltet).toContain('huette');
     expect(v.eigen.freigeschaltet).not.toContain('brauerei');
     expect(Object.keys(v.eigen.aufstiegSperre)).toEqual([...STUFEN]);
