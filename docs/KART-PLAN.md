@@ -171,7 +171,14 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 8. **Piratenbucht, Eisberg, Vulkangipfel.** Damit ist Pokal Eins fertig.
 9. **Feinschliff:** Leistung am iPhone, Vorschau-Flug, Siegerpodest.
 
-**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620) und 4 (Items, Mini-Karte) sind auf staging. Weiter mit Schnitt 5.
+**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (Skin, Klang, Musik) sind auf staging. Weiter mit Schnitt 6 (Online).
+
+**Schnitt 5 im Kurzen:**
+- **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
+- **Klang** (`klang.ts`): alles WebAudio, keine Dateien. Motor nach Tempo, Drift-Quietschen, Stufen-Ping, Schub, Ampel, Items, Treffer (fremde nach Abstand), Runden, Zielfanfare.
+- **Musik:** ein Tanz in D-Dorisch als Sequencer, in der letzten Runde schneller. Während des Rennens schweigt die Plattformmusik.
+- Regler aus `brauweg.klang`. `hoerprobe()` nimmt alles offline auf (Hördatei für Robin).
+- Entwicklung: `?skin=<figur>` und `?nah` (Kamera dicht am Fahrer).
 
 **Prüfen je Schnitt:**
 - Tests grün, `tsc` sauber.

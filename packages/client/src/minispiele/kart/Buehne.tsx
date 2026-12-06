@@ -17,8 +17,8 @@
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
 
-import { useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
@@ -28,9 +28,25 @@ import { Items } from './buehne/Items';
 import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
+import { KartKlang } from './klang';
 import type { Rennen } from './rennen';
 
 export type { Anzeigestand, Steuerung };
+
+/** Hängt den Kartklang an das Bild: liest das Rennen, spielt Änderungen, räumt beim Verlassen auf. */
+function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: boolean }): null {
+  const wache = useMemo(() => new KartKlang(), []);
+  useEffect(() => {
+    const sicht = (): void => wache.pause(document.hidden);
+    document.addEventListener('visibilitychange', sicht);
+    return () => {
+      document.removeEventListener('visibilitychange', sicht);
+      wache.beenden();
+    };
+  }, [wache]);
+  useFrame(() => wache.takt(rennen.current, laeuft));
+  return null;
+}
 
 export function KartBuehne({
   rennen,
@@ -72,6 +88,8 @@ export function KartBuehne({
       <Karts rennen={rennen} figur={figur} />
       <Kamera rennen={rennen} laeuft={laeuft} />
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
+      {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
+      <Klang rennen={rennen} laeuft={laeuft} />
     </Canvas>
   );
 }

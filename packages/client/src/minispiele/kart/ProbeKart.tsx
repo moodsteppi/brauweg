@@ -17,10 +17,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { api } from '../../api';
+import { figurVonSkin } from '../../spind/skin';
+import { portraitVon } from '../../startseite/lobby';
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
 import { type Item, ITEM_NAME, ITEMS } from './items';
+import { klangWecken } from './klang';
 import { MiniKarte } from './MiniKarte';
-import { fertig, neuesRennen, plaetze, type Rennen } from './rennen';
+import { fertig, figurenVerteilen, neuesRennen, plaetze, type Rennen } from './rennen';
 import { rundeVon } from './physik';
 import { baueStrecke } from './strecke';
 import { BURGHOF_RING } from './strecken';
@@ -33,6 +37,8 @@ const SCHLUESSEL = 'brauweg.kart.lenken';
 /** `?auto`: Das eigene Kart fährt wie ein Bot und das Rennen startet sofort — zum Ansehen und Prüfen ohne Hände. */
 const AUTO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auto');
 const strecke = baueStrecke(BURGHOF_RING);
+/** `?skin=tom` zum Ansehen eines Skins ohne Anmeldung; sonst der getragene Skin aus `me`. */
+const SKIN_PROBE = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('skin') : null;
 
 function zeitText(s: number): string {
   const t = Math.max(0, s);
@@ -88,7 +94,29 @@ export function ProbeKart(): React.JSX.Element {
   const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
   const [lauf, setLauf] = useState(0);
   const hochkant = useHochkant();
-  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO));
+  const [skin, setSkin] = useState(() => figurVonSkin(SKIN_PROBE ? `skin-${SKIN_PROBE}` : null));
+  const [name, setName] = useState('Du');
+  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin));
+  // Der eigene Skin fährt. Ohne Anmeldung (Probe) bleibt es beim Start-Pinguin.
+  useEffect(() => {
+    if (SKIN_PROBE) return;
+    let weg = false;
+    api
+      .me()
+      .then((me) => {
+        if (weg) return;
+        setSkin(figurVonSkin(me.avatar.skin));
+        if (me.displayName) setName(me.displayName);
+      })
+      .catch(() => undefined);
+    return () => {
+      weg = true;
+    };
+  }, []);
+  // Kommt der Skin erst nach dem Aufbau (Netz), trägt ihn das wartende Rennen sofort.
+  useEffect(() => {
+    if (rennen.current.zeit < 0) figurenVerteilen(rennen.current, skin);
+  }, [skin]);
   // Nur in der Entwicklung: das Rennen zum Nachsehen im Browser (Lage, Höhe, Rettungen).
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { kartRennen?: () => Rennen }).kartRennen = () => rennen.current;
@@ -159,7 +187,9 @@ export function ProbeKart(): React.JSX.Element {
 
   const starten = (): void => {
     querFesthalten();
-    rennen.current = neuesRennen(strecke, 'Du', '#3d9a4a', AUTO);
+    // Der Ton braucht diese Geste: Ohne sie bleibt der AudioContext auf iOS stumm.
+    klangWecken();
+    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin);
     steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
     setLauf((n) => n + 1);
     setPhase('rennen');
@@ -329,7 +359,8 @@ export function ProbeKart(): React.JSX.Element {
               .map(({ f, platz: p }) => (
                 <li key={f.name} data-ich={f === ich ? '' : undefined}>
                   <span>{p}.</span>
-                  <i style={{ background: f.farbe }} />
+                  {/* Das Porträt des Skins, der Rand in Kartfarbe — so erkennt man sich wieder. */}
+                  <img className={stil.gesicht} src={portraitVon(figurVonSkin(`skin-${f.figur}`))} style={{ borderColor: f.farbe }} alt="" draggable={false} />
                   <b>{f.name}</b>
                   <em>{f.kart.ziel !== null ? zeitText(f.kart.ziel) : '…'}</em>
                 </li>

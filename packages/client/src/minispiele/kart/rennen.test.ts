@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { COUNTDOWN, START_FENSTER, fertig, neuesRennen, plaetze, rennenSchritt } from './rennen';
+import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, plaetze, rennenSchritt } from './rennen';
 import { PROBE_RING as BURGHOF, baueStrecke } from './strecke';
 
 const strecke = baueStrecke(BURGHOF);
@@ -88,3 +88,20 @@ describe('Rennen', () => {
   });
 });
 
+describe('Skins', () => {
+  it('der Spieler fährt seinen Skin, kein Bot trägt denselben, und keiner doppelt', () => {
+    for (const figur of ['basis', 'robin', 'tom', 'jonas']) {
+      const r = neuesRennen(strecke, 'Du', '#3d9a4a', false, figur);
+      const figuren = r.fahrer.map((f) => f.figur);
+      expect(r.fahrer[r.ich]!.figur).toBe(figur);
+      expect(new Set(figuren).size).toBe(figuren.length);
+    }
+  });
+
+  it('kommt der Skin später (übers Netz), lässt er sich vor dem Start nachtragen', () => {
+    const r = neuesRennen(strecke);
+    figurenVerteilen(r, 'robin');
+    expect(r.fahrer[r.ich]!.figur).toBe('robin');
+    expect(r.fahrer.filter((f) => f.figur === 'robin')).toHaveLength(1);
+  });
+});

@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { createPortal, useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
   type AnimationClip,
@@ -30,6 +30,7 @@ import { BILDER, Stoff, useGemalt, useKacheln } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
 import { KURS } from './gemeinsam';
+import { type Fahrerfigur as Skin, Kopfteile, kappeAb, Rumpfteile } from './Skinteile';
 
 /** Wie hoch die Möwe das Kart auf halbem Weg trägt. */
 const MOEWE_BOGEN = 7;
@@ -91,8 +92,15 @@ export function useFigur(): Figurvorlage | null {
 }
 
 /** Der Fahrer im Kart: das Golf-Modell mit Skelett, in Ruhe atmend. Fehlt es noch, ein Pinguin aus Grundkörpern. */
-function Fahrerfigur({ vorlage }: { vorlage: Figurvorlage | null }): React.JSX.Element {
-  const figur = useMemo(() => (vorlage ? klonMitSkelett(vorlage.szene) : null), [vorlage]);
+function Fahrerfigur({ vorlage, skin }: { vorlage: Figurvorlage | null; skin: Skin }): React.JSX.Element {
+  const figur = useMemo(() => {
+    if (!vorlage) return null;
+    const klon = klonMitSkelett(vorlage.szene);
+    if (skin !== 'basis') kappeAb(klon);
+    return klon;
+  }, [vorlage, skin]);
+  // Die Skin-Teile hängen an den Knochen, damit sie mit der Atemanimation mitgehen.
+  const knochen = useMemo(() => (figur ? { kopf: figur.getObjectByName('head'), rumpf: figur.getObjectByName('spine') } : null), [figur]);
   const mischer = useMemo(() => (figur ? new AnimationMixer(figur) : null), [figur]);
   useEffect(() => {
     if (!mischer || !vorlage) return;
@@ -103,7 +111,14 @@ function Fahrerfigur({ vorlage }: { vorlage: Figurvorlage | null }): React.JSX.E
     };
   }, [mischer, vorlage]);
   useFrame((_, dt) => mischer?.update(dt));
-  if (figur) return <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={[-0.22, 0.3, 0]} />;
+  if (figur)
+    return (
+      <>
+        <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={[-0.22, 0.3, 0]} />
+        {knochen?.kopf && createPortal(<Kopfteile figur={skin} />, knochen.kopf)}
+        {knochen?.rumpf && createPortal(<Rumpfteile figur={skin} />, knochen.rumpf)}
+      </>
+    );
   return (
     <group position={[-0.25, 0.3, 0]}>
       <mesh position={[0, 0.55, 0]} scale={[0.75, 1, 0.8]}>
@@ -139,7 +154,7 @@ const MESSING = { color: '#e2b25a', roughness: 0.35, metalness: 0.55, emissive: 
  * Ein Kart wie auf dem Konzeptbild: Holzwanne mit Messing, dicke Reifen,
  * vorn ein goldener Fisch. Lokal zeigt +X nach vorn.
  */
-function KartModell({ farbe, figur, vorderrad }: { farbe: string; figur: Figurvorlage | null; vorderrad: React.RefObject<(Group | null)[]> }): React.JSX.Element {
+function KartModell({ farbe, figur, skin, vorderrad }: { farbe: string; figur: Figurvorlage | null; skin: Skin; vorderrad: React.RefObject<(Group | null)[]> }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['bande']);
   return (
     <group>
@@ -203,7 +218,7 @@ function KartModell({ farbe, figur, vorderrad }: { farbe: string; figur: Figurvo
           <Rad ort={[0, 0, 0]} r={0.36} breit={0.34} />
         </group>
       ))}
-      <Fahrerfigur vorlage={figur} />
+      <Fahrerfigur vorlage={figur} skin={skin} />
     </group>
   );
 }
@@ -440,7 +455,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 t.koerper = g;
               }}
             >
-              <KartModell farbe={f.farbe} figur={figur} vorderrad={{ current: t.raeder }} />
+              <KartModell farbe={f.farbe} figur={figur} skin={f.figur as Skin} vorderrad={{ current: t.raeder }} />
               <group
                 ref={(g) => {
                   t.flammen = g;

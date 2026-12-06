@@ -310,7 +310,7 @@
 }
 .ergebnis li {
   display: grid;
-  grid-template-columns: 26px 14px 1fr auto;
+  grid-template-columns: 26px 34px 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -321,10 +321,13 @@
 .ergebnis li[data-ich] {
   background: rgba(255, 215, 90, 0.22);
 }
-.ergebnis i {
-  width: 14px;
-  height: 14px;
+.gesicht {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
+  border: 3px solid;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.85);
 }
 .ergebnis b {
   text-align: left;
