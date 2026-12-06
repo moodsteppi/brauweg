@@ -143,6 +143,8 @@ export default {
   // Schach
   'spielart.brochess.schnell.name': 'Schnell',
   'spielart.brochess.schnell.text': '10 Minuten je Spieler.',
+  'spielart.brochess.fuenf.name': '5 Minuten',
+  'spielart.brochess.fuenf.text': '5 Minuten je Spieler, ohne Zuschlag.',
   'spielart.brochess.blitz.name': 'Blitz',
   'spielart.brochess.blitz.text': '3 Minuten, 2 Sekunden Zuschlag je Zug.',
   'spielart.brochess.bullet.name': 'Bullet',

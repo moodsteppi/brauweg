@@ -122,6 +122,8 @@ export default {
 
   'spielart.brochess.schnell.name': 'Rapid',
   'spielart.brochess.schnell.text': '10 minutes per player.',
+  'spielart.brochess.fuenf.name': '5 minutes',
+  'spielart.brochess.fuenf.text': '5 minutes per player, no increment.',
   'spielart.brochess.blitz.name': 'Blitz',
   'spielart.brochess.blitz.text': '3 minutes, 2 seconds increment per move.',
   'spielart.brochess.bullet.name': 'Bullet',

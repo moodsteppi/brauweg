@@ -12,7 +12,7 @@ import { spielartBild } from '../spielarten/bilder';
  * was der Server nicht anbietet, ist gesperrt.
  */
 
-const KLASSISCH = ['schnell', 'blitz', 'bullet'] as const;
+const KLASSISCH = ['schnell', 'fuenf', 'blitz', 'bullet'] as const;
 
 const MODI: readonly { id: string; art: string | null }[] = [
   // null: Klassisch — die Spielart kommt aus der Zeit-Reihe.
