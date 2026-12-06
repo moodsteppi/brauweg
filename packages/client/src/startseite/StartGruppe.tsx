@@ -1331,6 +1331,20 @@ export function ModusBlatt({
    */
   const fillerVier = istFillerVier({ spiel: wahl.spiel, art, sitze: wahl.sitze });
   const artKnopf = fillerVier ? FILLER_VIER.knopf : art;
+  /*
+   * Das Mini-Brett je Farbduell-Kachel (Niklas, 06.12.2026: statt Wolke, Sonne,
+   * Ziegel). Jede Kachel zeichnet mit dem Regelsatz IHRER Spielart, nicht mit
+   * dem der gewählten — sonst trüge Normal die Farbzahl von Extreme, sobald
+   * Extreme gewählt ist. Nur die gewählte nimmt `config`, damit eigene Regeln
+   * (z. B. eine feste Farbzahl) auf ihrem Bild zu sehen sind.
+   */
+  const fillerBrett = (id: string, vier: boolean): React.ReactNode => {
+    if (wahl.spiel !== 'filler' || (id !== 'nebel' && id !== 'klar' && id !== 'build' && id !== 'extreme')) return undefined;
+    const gewaehltDiese = id === art && vier === fillerVier;
+    const eigene = details?.spiel === 'filler' ? details.arten.find(a => a.id === id)?.config ?? details.vorgabe : null;
+    const vorgabe = gewaehltDiese ? config ?? null : eigene && typeof eigene === 'object' ? eigene as Record<string, unknown> : null;
+    return <Vorschaubrett variante={id} vorgabe={vorgabe} vier={vier}/>;
+  };
   const kurs = kurse.find(k => k.id === art);
   const artName = gewaehlt && art && (gewaehlt.arten?.length ?? 0) > 1 ? (fillerVier ? spielartName('filler', FILLER_VIER.knopf) : varianten?.find(a => a.id === art)?.name) : undefined;
   const bild = art && (wahl.spiel === 'golf' && kurs ? inselVon(kurs.id) : spielartBild(wahl.spiel, art));
@@ -1485,21 +1499,25 @@ export function ModusBlatt({
               })}/>
             </Abschnitt>
           ) : (
-            <Abschnitt zeichen="🎲" titel="Spielart">
+            <Abschnitt zeichen="🎲" titel="Spielart" ohneKopf={gewaehlt.spiel === 'filler'}>
               <Kachelwahl label="Spielart" gewaehlt={artKnopf} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
                 kacheln={[...gewaehlt.arten.map(a => {
                   const einzel = einzelVon(a.id);
-                  return {id:a.id, name:a.name, bild:spielartBild(gewaehlt.spiel, a.id), zeichen:einzel ? MINISPIEL_ZEICHEN[einzel] ?? '🎲' : artZeichen(a.id)};
+                  return {id:a.id, name:a.name, bild:spielartBild(gewaehlt.spiel, a.id), zeichen:einzel ? MINISPIEL_ZEICHEN[einzel] ?? '🎲' : artZeichen(a.id),
+                    vorschau:fillerBrett(a.id, false)};
                 }),
                 // Farbduell zu viert als eigene fünfte Kachel (Niklas, 06.12.2026) — siehe `fillerVier`.
                 ...(gewaehlt.spiel === 'filler' && gewaehlt.arten.some(a => a.id === FILLER_VIER.art)
-                  ? [{id:FILLER_VIER.knopf, name:spielartName('filler', FILLER_VIER.knopf), zeichen:'👥'}]
+                  ? [{id:FILLER_VIER.knopf, name:spielartName('filler', FILLER_VIER.knopf), zeichen:'👥', vorschau:fillerBrett(FILLER_VIER.art, true)}]
                   : [])]}/>
             </Abschnitt>
           ))}
           {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
-            {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
-              ? <Vorschaubrett variante={art} vorgabe={config ?? null} vier={fillerVier}/>
+            {/* Farbduell zeigt sein Brett seit dem 06.12.2026 in jeder Kachel darüber
+                (`fillerBrett`). Ein zweites, kaum größeres Brett hier wäre nur dieselbe
+                Zeichnung noch einmal und schöbe den Erklärtext in eine schmale Spalte —
+                deshalb steht für Farbduell nur der Satz, über die volle Breite. */}
+            {wahl.spiel === 'filler' ? null
               : bild ? <img src={bild} alt=""/>
               : wahl.spiel === 'golf' && <Suspense fallback={null}><GolfBahnVorschau kurs={art}/></Suspense>}
             {/* Der Name steht schon auf der gewählten Kachel darüber — hier nur der Satz

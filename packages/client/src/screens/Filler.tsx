@@ -5,7 +5,7 @@ import { kopfReihenfolge, spiegelFuer, spiegle as spiegleAuf, weisseKanten } fro
 import { fuehlen, rumpeln } from '../fuehlen';
 import { figurVonSkin } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type Suchstand } from '../api';
 import { Einladung } from '../minispiele/partykiste/Einladung';
@@ -16,7 +16,8 @@ import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { FARBEN, GRAUTOENE, farbeVon, farbzahlAus } from '../minispiele/filler/farben';
 import type { FillerAufgabe, FillerSicht, Variante } from '../minispiele/filler/sicht';
-import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
+import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, useWellenTakt, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
+import { abstandJeRing, farbwelle, zurueckgefaerbt } from '../minispiele/filler/farbwelle';
 import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
 import { serverAdresse } from '../laufzeit';
@@ -1143,7 +1144,34 @@ export function Brett({
       ? welleVonMir(gesendet.autoEnde, gesendet.besitzer, eigenerSitz, gesendet.spalten, gesendet.zeilen)
       : gesendet.autoEnde;
   const abspiel = useAutoEndeAbspiel(welle);
-  const sicht = abspiel === null ? gesendet : zurueckgespult({ ...gesendet, autoEnde: welle }, abspiel);
+  /*
+   * Der Farbwechsel als Welle von der Startecke (06.12.2026, farbwelle.ts):
+   * Die Sicht des VORIGEN Zugs merkt sich ein Ref — beim ersten Bild eines
+   * neuen Zugs rückt das bisherige nach `davor`. Weitere Funksprüche im
+   * selben Zug (eine Mauer) ersetzen nur das aktuelle Bild, die Welle bleibt.
+   * Beim automatischen Ende läuft dessen eigene Welle, nicht diese.
+   */
+  const zuege = useRef<{ zug: number; jetzt: FillerSicht; davor: FillerSicht | null } | null>(null);
+  if (zuege.current === null || zuege.current.zug !== gesendet.zug) {
+    zuege.current = { zug: gesendet.zug, jetzt: gesendet, davor: zuege.current?.jetzt ?? null };
+  } else {
+    zuege.current.jetzt = gesendet;
+  }
+  const davor = zuege.current.davor;
+  const farbWelle = useMemo(
+    () => (davor && davor.zug < gesendet.zug && !abspielbar(gesendet.autoEnde) ? farbwelle(davor, gesendet) : null),
+    // Am Zug, nicht an der Sicht (CLAUDE.md): Ein Funk im selben Zug startet nichts neu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gesendet.zug, davor],
+  );
+  const farbTakt = useWellenTakt(
+    farbWelle ? `${gesendet.zug}` : '',
+    farbWelle?.ringe ?? 0,
+    abstandJeRing(farbWelle?.ringe ?? 0),
+    0,
+  );
+  const gefaerbt = farbWelle && davor && farbTakt !== null ? zurueckgefaerbt(gesendet, davor, farbWelle, farbTakt) : gesendet;
+  const sicht = abspiel === null ? gefaerbt : zurueckgespult({ ...gesendet, autoEnde: welle }, abspiel);
   /** Platz -> Stelle in der Abspielliste, fuer das Aufleuchten. */
   const abspielStelle = new Map((welle ?? []).map((e, nr) => [e.platz, nr]));
   /*

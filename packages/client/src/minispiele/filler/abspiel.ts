@@ -76,45 +76,60 @@ function bewegungReduziert(): boolean {
 }
 
 /**
- * Wie viele Felder der Liste gerade schon zu sehen sind — oder `null`, wenn
- * nichts (mehr) abzuspielen ist und der Endstand gilt.
+ * Der Takt einer Welle: wie viele ihrer Schritte gerade schon zu sehen sind,
+ * oder `null`, wenn nichts (mehr) laeuft und der Endstand gilt. Dieselbe Uhr
+ * fuer das automatische Ende (ein Schritt = ein Feld) und fuer den
+ * Farbwechsel (ein Schritt = ein Ring um die Startecke, farbwelle.ts), damit
+ * sich beides gleich anfuehlt.
  *
- * Der Effekt haengt an einem SCHLUESSEL aus der Liste und nicht an der Sicht
- * (CLAUDE.md): Jeder Serverfunk bringt ein neues Sichtobjekt, und ein daran
- * gehaengter Effekt finge die Welle bei jedem Funk von vorn an.
+ * Der Effekt haengt an einem SCHLUESSEL und nicht an der Sicht (CLAUDE.md):
+ * Jeder Serverfunk bringt ein neues Sichtobjekt, und ein daran gehaengter
+ * Effekt finge die Welle bei jedem Funk von vorn an. Ein leerer Schluessel
+ * heisst: keine Welle.
  *
  * Unter `prefers-reduced-motion` laeuft nichts: sofort der Endstand.
  */
-export function useAutoEndeAbspiel(liste: readonly AutoEndeFeld[] | undefined): number | null {
-  const spielbar = abspielbar(liste) && !bewegungReduziert();
-  const schluessel = spielbar ? liste!.map((e) => `${e.platz}:${e.sitz}`).join(',') : '';
-  const anzahl = spielbar ? liste!.length : 0;
+export function useWellenTakt(
+  schluesselRoh: string,
+  schritte: number,
+  abstand: number,
+  nachlauf: number,
+): number | null {
+  const schluessel = schritte > 0 && !bewegungReduziert() ? schluesselRoh : '';
   const [lauf, setLauf] = useState<{ schluessel: string; gezeigt: number }>({ schluessel: '', gezeigt: 0 });
   const [fertigFuer, setFertigFuer] = useState('');
 
   useEffect(() => {
     if (schluessel === '') return;
-    const abstand = abstandJeFeld(anzahl);
     const beginn = Date.now();
     const uhr = window.setInterval(() => {
       const vergangen = Date.now() - beginn;
-      // Das erste Feld sofort, dann eines je Abstand — aus der Uhr gerechnet
+      // Der erste Schritt sofort, dann einer je Abstand — aus der Uhr gerechnet
       // und nicht gezaehlt, damit ein gedrosselter Takt (Hintergrund-Tab)
-      // die Welle nicht in die Laenge zieht, sondern Felder zusammenfasst.
-      const gezeigt = Math.min(anzahl, Math.floor(vergangen / abstand) + 1);
+      // die Welle nicht in die Laenge zieht, sondern Schritte zusammenfasst.
+      const gezeigt = Math.min(schritte, Math.floor(vergangen / abstand) + 1);
       setLauf({ schluessel, gezeigt });
-      if (vergangen >= abstand * anzahl + ABSPIEL_NACHLAUF_MS) {
+      if (vergangen >= abstand * schritte + nachlauf) {
         window.clearInterval(uhr);
         setFertigFuer(schluessel);
       }
     }, 16);
     return () => window.clearInterval(uhr);
-  }, [schluessel, anzahl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schluessel]);
 
   if (schluessel === '' || fertigFuer === schluessel) return null;
-  // Vor dem ersten Takt (und beim Wechsel auf eine andere Liste) steht das
+  // Vor dem ersten Takt (und beim Wechsel auf eine andere Welle) steht das
   // Brett von davor — sonst blitzte fuer einen Takt der Endstand auf.
   return lauf.schluessel === schluessel ? lauf.gezeigt : 0;
+}
+
+/** Wie viele Felder der Liste des automatischen Endes gerade schon zu sehen sind. */
+export function useAutoEndeAbspiel(liste: readonly AutoEndeFeld[] | undefined): number | null {
+  const spielbar = abspielbar(liste);
+  const schluessel = spielbar ? liste.map((e) => `${e.platz}:${e.sitz}`).join(',') : '';
+  const anzahl = spielbar ? liste.length : 0;
+  return useWellenTakt(schluessel, anzahl, abstandJeFeld(anzahl), ABSPIEL_NACHLAUF_MS);
 }
 
 /**
