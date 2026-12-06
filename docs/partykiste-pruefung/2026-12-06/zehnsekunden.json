@@ -1,0 +1,1769 @@
+{
+  "katalog": "zehnsekunden",
+  "am": "2026-12-06",
+  "anlass": "Partykiste neu (Robin, 06.12.2026)",
+  "raus": [
+    {
+      "id": "z120",
+      "grund": "Dublette dem Sinn nach zu z053 (Essen nachts um drei aus dem Kühlschrank) — dieselben Antworten",
+      "text": "Dinge, die man um vier Uhr morgens isst"
+    }
+  ],
+  "umstufen": [
+    {
+      "id": "z096",
+      "von": 2,
+      "nach": 1,
+      "grund": "Promi-Paare aufzählen ist reines Promiwissen, nichts Anzügliches"
+    },
+    {
+      "id": "z098",
+      "von": 2,
+      "nach": 1,
+      "grund": "Pärchen-Posts auf Instagram (Urlaub, Jahrestag) gehen an jedem Tisch"
+    },
+    {
+      "id": "z100",
+      "von": 2,
+      "nach": 1,
+      "grund": "Verpasster Flug, Sonnenbrand, Streit ums Geld — harmlos"
+    },
+    {
+      "id": "z105",
+      "von": 2,
+      "nach": 1,
+      "grund": "Trauzeuge, betrunkener Onkel, Fotograf: geht mit Kollegen und Eltern"
+    },
+    {
+      "id": "z139",
+      "von": 3,
+      "nach": 2,
+      "grund": "Gründe fürs Kotzen (zu viel getrunken, Achterbahn) sind Kneipenniveau, nicht derb"
+    },
+    {
+      "id": "z140",
+      "von": 3,
+      "nach": 2,
+      "grund": "Nasebohren, Nägelkauen: eklig-albern, aber am pikanten Tisch unauffällig"
+    },
+    {
+      "id": "z141",
+      "von": 3,
+      "nach": 2,
+      "grund": "Ohren, Nase, Rücken — körperlich, aber nicht derb"
+    },
+    {
+      "id": "z142",
+      "von": 3,
+      "nach": 2,
+      "grund": "Füße, Achseln: Kneipenniveau"
+    },
+    {
+      "id": "z145",
+      "von": 3,
+      "nach": 2,
+      "grund": "Klogeräusche sind Pipi-Humor, fällt am pikanten Tisch nicht auf"
+    },
+    {
+      "id": "z157",
+      "von": 3,
+      "nach": 2,
+      "grund": "Krümel, fremde Socken, Glitzer — eher pikant als derb"
+    },
+    {
+      "id": "z159",
+      "von": 3,
+      "nach": 2,
+      "grund": "Was man nur betrunken tut: Alkohol ist laut Vorgabe pikant"
+    },
+    {
+      "id": "z164",
+      "von": 3,
+      "nach": 2,
+      "grund": "Rauch, Döner, Kater-Atem: Kneipenniveau"
+    },
+    {
+      "id": "z167",
+      "von": 3,
+      "nach": 2,
+      "grund": "Ausgesperrt, Schlüssel vergessen: Andeutung, nicht deutlich sexuell"
+    },
+    {
+      "id": "z168",
+      "von": 3,
+      "nach": 2,
+      "grund": "Daneben pinkeln ist albern, nicht derb"
+    }
+  ],
+  "umschreiben": [],
+  "stufeSetzen": [],
+  "themaSetzen": [],
+  "neu": [
+    {
+      "id": "z169",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Automarken aus Frankreich"
+    },
+    {
+      "id": "z170",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "wg-abend"
+      ],
+      "text": "Länder, die an Deutschland grenzen"
+    },
+    {
+      "id": "z171",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "weihnachten"
+      ],
+      "text": "Disney-Prinzessinnen"
+    },
+    {
+      "id": "z172",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "wg-abend"
+      ],
+      "text": "Pokémon"
+    },
+    {
+      "id": "z173",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Figuren aus „Friends\""
+    },
+    {
+      "id": "z174",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Dinge, die man im Kino kaufen kann"
+    },
+    {
+      "id": "z175",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Fußballvereine aus Spanien"
+    },
+    {
+      "id": "z176",
+      "haerte": 1,
+      "paket": [
+        "weihnachten",
+        "wg-abend",
+        "arbeit"
+      ],
+      "text": "Wintersportarten"
+    },
+    {
+      "id": "z177",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "weihnachten"
+      ],
+      "text": "Filme von Pixar"
+    },
+    {
+      "id": "z178",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Dinge, die man bei IKEA kauft"
+    },
+    {
+      "id": "z179",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Serien auf Netflix"
+    },
+    {
+      "id": "z180",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Tiere aus Australien"
+    },
+    {
+      "id": "z181",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "arbeit",
+        "weihnachten"
+      ],
+      "text": "Obstsorten, die rot sind"
+    },
+    {
+      "id": "z182",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "arbeit",
+        "weihnachten"
+      ],
+      "text": "Gemüse, das grün ist"
+    },
+    {
+      "id": "z183",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "arbeit"
+      ],
+      "text": "Dinge, die man aus Milch macht"
+    },
+    {
+      "id": "z184",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "weihnachten"
+      ],
+      "text": "Wörter, die sich auf „Haus\" reimen"
+    },
+    {
+      "id": "z185",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "wg-abend"
+      ],
+      "text": "Wörter, die mit X anfangen"
+    },
+    {
+      "id": "z186",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "jga"
+      ],
+      "text": "Länder in Afrika"
+    },
+    {
+      "id": "z187",
+      "haerte": 1,
+      "paket": [
+        "jga",
+        "wg-abend",
+        "arbeit"
+      ],
+      "text": "Inseln im Mittelmeer"
+    },
+    {
+      "id": "z188",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "wg-abend"
+      ],
+      "text": "Rapperinnen oder Rapper aus Deutschland"
+    },
+    {
+      "id": "z189",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Sängerinnen aus den USA"
+    },
+    {
+      "id": "z190",
+      "haerte": 1,
+      "paket": [
+        "jga",
+        "wg-abend",
+        "weihnachten"
+      ],
+      "text": "Lieder von ABBA"
+    },
+    {
+      "id": "z191",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "weihnachten"
+      ],
+      "text": "Figuren aus „Shrek\""
+    },
+    {
+      "id": "z192",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Figuren aus „Star Wars\""
+    },
+    {
+      "id": "z193",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "wg-abend",
+        "weihnachten"
+      ],
+      "text": "Zaubersprüche aus Harry Potter"
+    },
+    {
+      "id": "z194",
+      "haerte": 1,
+      "paket": [
+        "arbeit",
+        "wg-abend"
+      ],
+      "text": "Dinge, die in eine Brotdose gehören"
+    },
+    {
+      "id": "z195",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Fahrgeschäfte auf der Kirmes"
+    },
+    {
+      "id": "z196",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "arbeit"
+      ],
+      "text": "Gerichte mit Kartoffeln"
+    },
+    {
+      "id": "z197",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Chipssorten"
+    },
+    {
+      "id": "z198",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Sachen auf der Karte bei McDonald's"
+    },
+    {
+      "id": "z199",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "arbeit"
+      ],
+      "text": "Schokoriegel"
+    },
+    {
+      "id": "z200",
+      "haerte": 1,
+      "paket": [
+        "arbeit",
+        "studenten",
+        "wg-abend"
+      ],
+      "text": "Kaffeegetränke"
+    },
+    {
+      "id": "z201",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "jga",
+        "arbeit"
+      ],
+      "text": "Länder, in denen man Spanisch spricht"
+    },
+    {
+      "id": "z202",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "wg-abend"
+      ],
+      "text": "Hauptstädte, die mit B anfangen"
+    },
+    {
+      "id": "z203",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "jga"
+      ],
+      "text": "Bundesstaaten der USA"
+    },
+    {
+      "id": "z204",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Wörter mit doppeltem O"
+    },
+    {
+      "id": "z205",
+      "haerte": 1,
+      "paket": [
+        "arbeit",
+        "studenten",
+        "wg-abend"
+      ],
+      "text": "Berufe, die mit K anfangen"
+    },
+    {
+      "id": "z206",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "studenten"
+      ],
+      "text": "Tiere, die mit E anfangen"
+    },
+    {
+      "id": "z207",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "arbeit",
+        "weihnachten"
+      ],
+      "text": "Dinge, die Löcher haben"
+    },
+    {
+      "id": "z208",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten"
+      ],
+      "text": "Dinge, die man im Garten findet"
+    },
+    {
+      "id": "z209",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "weihnachten"
+      ],
+      "text": "Sternzeichen"
+    },
+    {
+      "id": "z210",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "weihnachten"
+      ],
+      "text": "Planeten"
+    },
+    {
+      "id": "z211",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "wg-abend",
+        "arbeit"
+      ],
+      "text": "Social-Media-Apps"
+    },
+    {
+      "id": "z212",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "wg-abend"
+      ],
+      "text": "YouTuberinnen oder YouTuber aus Deutschland"
+    },
+    {
+      "id": "z213",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "wg-abend",
+        "weihnachten"
+      ],
+      "text": "Spiele mit Super Mario"
+    },
+    {
+      "id": "z214",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "arbeit",
+        "studenten"
+      ],
+      "text": "Formel-1-Fahrer"
+    },
+    {
+      "id": "z215",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Fußball-Torhüter"
+    },
+    {
+      "id": "z216",
+      "haerte": 1,
+      "paket": [
+        "weihnachten",
+        "wg-abend",
+        "arbeit"
+      ],
+      "text": "Dinge, die man an Ostern macht"
+    },
+    {
+      "id": "z217",
+      "haerte": 1,
+      "paket": [
+        "weihnachten"
+      ],
+      "text": "Weihnachtsfilme"
+    },
+    {
+      "id": "z218",
+      "haerte": 1,
+      "paket": [
+        "weihnachten",
+        "wg-abend"
+      ],
+      "text": "Dinge, die man an Silvester macht"
+    },
+    {
+      "id": "z219",
+      "haerte": 1,
+      "paket": [
+        "weihnachten"
+      ],
+      "text": "Zutaten für Plätzchen"
+    },
+    {
+      "id": "z220",
+      "haerte": 1,
+      "paket": [
+        "arbeit"
+      ],
+      "text": "Programme von Microsoft"
+    },
+    {
+      "id": "z221",
+      "haerte": 1,
+      "paket": [
+        "arbeit",
+        "studenten"
+      ],
+      "text": "Ausreden, warum die Kamera im Videocall aus ist"
+    },
+    {
+      "id": "z222",
+      "haerte": 1,
+      "paket": [
+        "studenten"
+      ],
+      "text": "Dinge, die man in der Bibliothek tut, außer zu lernen"
+    },
+    {
+      "id": "z223",
+      "haerte": 1,
+      "paket": [
+        "jga"
+      ],
+      "text": "Lieder für den Hochzeitstanz"
+    },
+    {
+      "id": "z224",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "arbeit"
+      ],
+      "text": "Dinge, die man auf dem Flohmarkt findet"
+    },
+    {
+      "id": "z225",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "weihnachten"
+      ],
+      "text": "Kleine Hunderassen"
+    },
+    {
+      "id": "z226",
+      "haerte": 1,
+      "paket": [
+        "studenten",
+        "arbeit",
+        "wg-abend"
+      ],
+      "text": "Gerichte aus Italien außer Pizza und Pasta"
+    },
+    {
+      "id": "z227",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "studenten"
+      ],
+      "text": "Spiele, für die man nur Papier und Stift braucht"
+    },
+    {
+      "id": "z228",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Kinderserien aus den 2000ern"
+    },
+    {
+      "id": "z229",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "weihnachten"
+      ],
+      "text": "Spiele auf einem Kindergeburtstag"
+    },
+    {
+      "id": "z230",
+      "haerte": 1,
+      "paket": [
+        "arbeit",
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man auf der Autobahn sieht"
+    },
+    {
+      "id": "z231",
+      "haerte": 1,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "arbeit"
+      ],
+      "text": "Gründe, eine WhatsApp-Gruppe zu verlassen"
+    },
+    {
+      "id": "z232",
+      "haerte": 1,
+      "paket": [
+        "jga",
+        "wg-abend",
+        "arbeit"
+      ],
+      "text": "Peinliche Souvenirs aus dem Urlaub"
+    },
+    {
+      "id": "z233",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Dating-Apps"
+    },
+    {
+      "id": "z234",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Erste Nachrichten auf Tinder"
+    },
+    {
+      "id": "z235",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Sätze, die in jeder Dating-Bio stehen"
+    },
+    {
+      "id": "z236",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Orte, an denen man den Schwarm „zufällig\" trifft"
+    },
+    {
+      "id": "z237",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man nach der Trennung zurückgibt"
+    },
+    {
+      "id": "z238",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Lieder gegen Liebeskummer"
+    },
+    {
+      "id": "z239",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Cocktails mit Wodka"
+    },
+    {
+      "id": "z240",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Spiele auf einer Hausparty"
+    },
+    {
+      "id": "z241",
+      "haerte": 2,
+      "paket": [
+        "studenten",
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man auf einem Festival verliert"
+    },
+    {
+      "id": "z242",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Ausreden, warum man noch Single ist"
+    },
+    {
+      "id": "z243",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Gründe, warum der Türsteher dich nicht reinlässt"
+    },
+    {
+      "id": "z244",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Sätze, die Betrunkene im Dönerladen sagen"
+    },
+    {
+      "id": "z245",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Sätze, die man um fünf Uhr morgens auf einer Party hört"
+    },
+    {
+      "id": "z246",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Ballermann-Hits"
+    },
+    {
+      "id": "z247",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Reality-Shows übers Daten"
+    },
+    {
+      "id": "z248",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Peinliche Kosenamen"
+    },
+    {
+      "id": "z249",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Lügen im Dating-Profil"
+    },
+    {
+      "id": "z250",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Gründe, warum der Partner eifersüchtig wird"
+    },
+    {
+      "id": "z251",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "wg-abend"
+      ],
+      "text": "Typische Streitthemen von Paaren"
+    },
+    {
+      "id": "z252",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "weihnachten",
+        "wg-abend"
+      ],
+      "text": "Peinliche Momente beim ersten Treffen mit den Schwiegereltern"
+    },
+    {
+      "id": "z253",
+      "haerte": 2,
+      "paket": [
+        "jga"
+      ],
+      "text": "Dinge aus dem JGA-Bauchladen"
+    },
+    {
+      "id": "z254",
+      "haerte": 2,
+      "paket": [
+        "jga"
+      ],
+      "text": "Mutproben auf einem JGA"
+    },
+    {
+      "id": "z255",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "wg-abend"
+      ],
+      "text": "Dinge, die auf einer Hochzeit schiefgehen"
+    },
+    {
+      "id": "z256",
+      "haerte": 2,
+      "paket": [
+        "arbeit"
+      ],
+      "text": "Dinge, die man im Büro besser nicht laut sagt"
+    },
+    {
+      "id": "z257",
+      "haerte": 2,
+      "paket": [
+        "arbeit",
+        "weihnachten"
+      ],
+      "text": "Ausreden, um nicht zur Firmenfeier zu gehen"
+    },
+    {
+      "id": "z258",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "wg-abend"
+      ],
+      "text": "Lieder, bei denen die Hochzeit eskaliert"
+    },
+    {
+      "id": "z259",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "weihnachten"
+      ],
+      "text": "Getränke mit Sekt"
+    },
+    {
+      "id": "z260",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Filme mit berühmten Kussszenen"
+    },
+    {
+      "id": "z261",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Romantische Komödien"
+    },
+    {
+      "id": "z262",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Serien, in denen ständig jemand fremdgeht"
+    },
+    {
+      "id": "z263",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man heimlich im Handy des Partners checkt"
+    },
+    {
+      "id": "z264",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "weihnachten",
+        "jga"
+      ],
+      "text": "Peinliche Geschichten, die die eigene Mutter erzählt"
+    },
+    {
+      "id": "z265",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Orte für ein Date, das garantiert schiefgeht"
+    },
+    {
+      "id": "z266",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Red Flags im Dating-Profil"
+    },
+    {
+      "id": "z267",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Sätze, die man beim Schlussmachen sagt"
+    },
+    {
+      "id": "z268",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man auf der Hochzeit vom Ex anstellen würde"
+    },
+    {
+      "id": "z269",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Spiele, bei denen man knutschen muss"
+    },
+    {
+      "id": "z270",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "wg-abend"
+      ],
+      "text": "Dinge, die man auf einem Pärchenabend macht"
+    },
+    {
+      "id": "z271",
+      "haerte": 2,
+      "paket": [
+        "jga",
+        "wg-abend"
+      ],
+      "text": "Dinge, die im Pärchenurlaub nerven"
+    },
+    {
+      "id": "z272",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Typische Sätze von Betrunkenen"
+    },
+    {
+      "id": "z273",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Gründe, dem Partner den Handy-Code nicht zu verraten"
+    },
+    {
+      "id": "z274",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Dinge, die man im Fitnessstudio heimlich beobachtet"
+    },
+    {
+      "id": "z275",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Fehler beim Flirten"
+    },
+    {
+      "id": "z276",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Lieder, bei denen im Club alle die Arme hochreißen"
+    },
+    {
+      "id": "z277",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Dinge, die beim Nacktbaden schiefgehen"
+    },
+    {
+      "id": "z278",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Gründe, eine Party früh zu verlassen"
+    },
+    {
+      "id": "z279",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Dinge, die man nach dem Feiern in der Jackentasche findet"
+    },
+    {
+      "id": "z280",
+      "haerte": 2,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Sachen, die man nach einer Partynacht in der Handy-Galerie findet"
+    },
+    {
+      "id": "z281",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Wörter für Brüste"
+    },
+    {
+      "id": "z282",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Wörter für Penis"
+    },
+    {
+      "id": "z283",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Wörter für Vagina"
+    },
+    {
+      "id": "z284",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Wörter für Selbstbefriedigung"
+    },
+    {
+      "id": "z285",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Sexstellungen"
+    },
+    {
+      "id": "z286",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Sexspielzeuge"
+    },
+    {
+      "id": "z287",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Fetische"
+    },
+    {
+      "id": "z288",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Orte für Sex unter freiem Himmel"
+    },
+    {
+      "id": "z289",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Dinge, die man beim Sex sagt"
+    },
+    {
+      "id": "z290",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Gründe für einen schlechten One-Night-Stand"
+    },
+    {
+      "id": "z291",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Lebensmittel, die man im Bett benutzen kann"
+    },
+    {
+      "id": "z292",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Partydrogen"
+    },
+    {
+      "id": "z293",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Wörter für Gras"
+    },
+    {
+      "id": "z294",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Dinge, die man bekifft isst"
+    },
+    {
+      "id": "z295",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Dinge, die man auf Pilzen sieht"
+    },
+    {
+      "id": "z296",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Ausreden für rote Augen nach dem Kiffen"
+    },
+    {
+      "id": "z297",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Dinge, die man auf einem Techno-Rave erlebt"
+    },
+    {
+      "id": "z298",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Ekelhafte Dinge, die man im Hotelbett findet"
+    },
+    {
+      "id": "z299",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Peinliche Momente beim Sex"
+    },
+    {
+      "id": "z300",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Dinge, die man direkt nach dem Sex tut"
+    },
+    {
+      "id": "z301",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Pornotitel zu bekannten Filmen"
+    },
+    {
+      "id": "z302",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Erfundene Pornonamen"
+    },
+    {
+      "id": "z303",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Dinge, die man auf OnlyFans verkaufen kann"
+    },
+    {
+      "id": "z304",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Sätze, die im Porno ständig fallen"
+    },
+    {
+      "id": "z305",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Dinge, die beim ersten Sex mit jemand Neuem schiefgehen"
+    },
+    {
+      "id": "z306",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Ausreden, warum gerade kein Kondom da ist"
+    },
+    {
+      "id": "z307",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Versaute Anmachsprüche"
+    },
+    {
+      "id": "z308",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Wörter für Oralsex"
+    },
+    {
+      "id": "z309",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Gründe, warum der Nachbar nachts an die Wand klopft"
+    },
+    {
+      "id": "z310",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man nicht im Bett vom Ex finden will"
+    },
+    {
+      "id": "z311",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Outfits für eine Sexparty"
+    },
+    {
+      "id": "z312",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Ausreden für Kratzspuren auf dem Rücken"
+    },
+    {
+      "id": "z313",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Ausreden für ein Sexspielzeug im Handgepäck"
+    },
+    {
+      "id": "z314",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Ekelhafte Dinge auf einer Zugtoilette"
+    },
+    {
+      "id": "z315",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Sätze, die nach Sex klingen, aber aus der Küche kommen"
+    },
+    {
+      "id": "z316",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Sätze, die beim Sex und beim IKEA-Aufbau fallen"
+    },
+    {
+      "id": "z317",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Wörter für Orgasmus"
+    },
+    {
+      "id": "z318",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Wörter für eine Erektion"
+    },
+    {
+      "id": "z319",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Körperteile, die beim Sex im Weg sind"
+    },
+    {
+      "id": "z320",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Peinliche Sätze an der Kasse beim Kondomkauf"
+    },
+    {
+      "id": "z321",
+      "haerte": 3,
+      "paket": [
+        "studenten",
+        "wg-abend"
+      ],
+      "text": "Dinge, die man beim Sex im Zelt bereut"
+    },
+    {
+      "id": "z322",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Gründe, warum das Kondom nicht passt"
+    },
+    {
+      "id": "z323",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Begriffe aus der BDSM-Welt"
+    },
+    {
+      "id": "z324",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Sexbegriffe aus dem Englischen"
+    },
+    {
+      "id": "z325",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man im Bett mit Eiswürfeln macht"
+    },
+    {
+      "id": "z326",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Gründe, den Sex mittendrin abzubrechen"
+    },
+    {
+      "id": "z327",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Dinge, die man bekifft lustig findet"
+    },
+    {
+      "id": "z328",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die Paare im Bett mal ausprobieren wollen"
+    },
+    {
+      "id": "z329",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Gründe, warum der Partner beim Sex lacht"
+    },
+    {
+      "id": "z330",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man zu einem Sexdate mitbringt"
+    },
+    {
+      "id": "z331",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Wörter für Nippel"
+    },
+    {
+      "id": "z332",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Ausreden, wenn man beim Pornoschauen erwischt wird"
+    },
+    {
+      "id": "z333",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Sätze, die man nach einem One-Night-Stand zum Abschied sagt"
+    },
+    {
+      "id": "z334",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga"
+      ],
+      "text": "Dinge, die man in einem Darkroom ertastet"
+    },
+    {
+      "id": "z335",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Dinge, die man nur nackt tun sollte"
+    },
+    {
+      "id": "z336",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten",
+        "jga"
+      ],
+      "text": "Gründe, warum der Porno abgebrochen wurde"
+    },
+    {
+      "id": "z337",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Peinliche Dinge, die beim Ausziehen passieren"
+    },
+    {
+      "id": "z338",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Dinge, die man lieber nicht mit Gleitgel verwechselt"
+    },
+    {
+      "id": "z339",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "text": "Gründe, warum man auf der Party so lange auf dem Klo war"
+    },
+    {
+      "id": "z340",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Körperstellen für ein Intimpiercing"
+    },
+    {
+      "id": "z341",
+      "haerte": 3,
+      "paket": [
+        "wg-abend",
+        "jga",
+        "studenten"
+      ],
+      "text": "Gründe für einen Quickie"
+    }
+  ]
+}

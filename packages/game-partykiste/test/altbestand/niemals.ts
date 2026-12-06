@@ -28,7 +28,7 @@ export const NIEMALS_SPRUECHE: readonly Spruch[] = [
   { id: 'n015', text: 'Ich hab noch nie eine Hausaufgabe erst auf dem Weg zur Schule gemacht.' },
   { id: 'n016', text: 'Ich hab noch nie im Bewerbungsgespräch den Namen der Firma falsch ausgesprochen.' },
   { id: 'n017', text: 'Ich hab noch nie eine Deadline um Minuten verpasst, weil der Upload ewig dauerte.' },
-  { id: 'n018', text: 'Ich hab mich noch nie in der Kaffeeküche über einen Kollegen ausgelassen, der direkt hinter mir stand.' },
+  { id: 'n018', text: 'Ich hab noch nie über jemanden gelästert, der in dem Moment direkt hinter mir stand.' },
   { id: 'n019', text: 'Ich bin noch nie in einem Meeting oder einer Vorlesung eingenickt und beim eigenen Namen hochgeschreckt.' },
   { id: 'n020', text: 'Ich hab noch nie eine wichtige Datei kurz vor der Abgabe versehentlich überschrieben.' },
   { id: 'n021', text: 'Ich hab noch nie eine Kundin mit dem falschen Namen angesprochen.' },

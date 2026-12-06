@@ -340,14 +340,20 @@ const ZIEL_JE_STUFE: Readonly<Record<KatalogName, readonly [number, number, numb
  * auf "derb" nur so viele Fragen mit eindeutig belegter Zahl geliefert, es
  * fehlen 20 (das Regelwerk erlaubt die 30 nur bei Wer bin ich, Kategorien
  * und Quiz). Sobald das Ziel erreicht ist, verlangt der Test, dass die
- * Ausnahme hier verschwindet.
+ * Ausnahme hier verschwindet. Seit dem Inhaltseinbau vom 06.12.2026 ist
+ * keine Luecke mehr offen; die Liste bleibt fuer die naechste.
  */
-const OFFEN_JE_STUFE: Partial<Record<KatalogName, readonly [number, number, number]>> = {
-  identitaeten: [50, 48, 28],
-  schaetzen: [50, 50, 30],
-  /* Der Startstand vom 06.12.2026 — wird nach dem Inhaltseinbau angehoben. */
-  skalen: [14, 4, 2],
-};
+const OFFEN_JE_STUFE: Partial<Record<KatalogName, readonly [number, number, number]>> = {};
+
+/**
+ * Seit dem 06.12.2026 waehlen Wer bin ich, Quiz und Schaetzen nach
+ * Schwierigkeit aus (inhalte/schwierigkeit.ts); die Haerte ist dort nur noch
+ * eine OBERGRENZE. Ein derber Tisch zieht also auch harmlose Namen und
+ * Fragen — gezaehlt wird deshalb alles bis zur Stufe, nicht genau die Stufe.
+ * Ohne das verlangte der Test 50 pikante Promi-Namen, die es nach den Regeln
+ * (reale Personen sind harmlos) gar nicht geben darf.
+ */
+const HAERTE_ALS_OBERGRENZE: ReadonlySet<KatalogName> = new Set(['identitaeten', 'quiz', 'schaetzen']);
 
 /**
  * Zeitstrahl: wie viel es je Schwierigkeit braucht (Ziel 400 insgesamt, je
@@ -355,15 +361,11 @@ const OFFEN_JE_STUFE: Partial<Record<KatalogName, readonly [number, number, numb
  * also muss jede Stufe einen Abend tragen; die Haerte ist meist harmlos.
  */
 const ZEITSTRAHL_ZIEL = { gesamt: 400, jeStufe: [120, 120, 120] } as const;
-/* Der Startstand vom 06.12.2026 — wird nach dem Inhaltseinbau angehoben. */
-const ZEITSTRAHL_OFFEN = { gesamt: 20, jeStufe: [7, 8, 5] } as const;
 
 test('Zeitstrahl: genug Ereignisse je Schwierigkeit, und jede Schwierigkeit kommt vor', () => {
   const zahl = [1, 2, 3].map((s) => ZEITSTRAHL.filter((e) => (e.stufe ?? 2) === s).length);
-  assert.ok(ZEITSTRAHL.length >= ZEITSTRAHL_OFFEN.gesamt, `${ZEITSTRAHL.length} Ereignisse`);
-  zahl.forEach((n, i) => assert.ok(n >= ZEITSTRAHL_OFFEN.jeStufe[i]!, `Schwierigkeit ${i + 1}: ${n}`));
-  const erreicht = ZEITSTRAHL.length >= ZEITSTRAHL_ZIEL.gesamt && zahl.every((n, i) => n >= ZEITSTRAHL_ZIEL.jeStufe[i]!);
-  assert.ok(!erreicht, 'das Ziel ist erreicht — ZEITSTRAHL_OFFEN auf das Ziel setzen und streichen');
+  assert.ok(ZEITSTRAHL.length >= ZEITSTRAHL_ZIEL.gesamt, `${ZEITSTRAHL.length} Ereignisse`);
+  zahl.forEach((n, i) => assert.ok(n >= ZEITSTRAHL_ZIEL.jeStufe[i]!, `Schwierigkeit ${i + 1}: ${n}`));
 });
 
 test('jede Stufe traegt allein einen Abend — so viele Eintraege, wie das Regelwerk verlangt', () => {
@@ -373,7 +375,7 @@ test('jede Stufe traegt allein einen Abend — so viele Eintraege, wie das Regel
     const arten = name === 'wahrheitpflicht' ? ['wahrheit', 'pflicht'] : [null];
     const zahlen = arten.map((art) =>
       [1, 2, 3].map(
-        (h) => HEUTE[name].filter((e) => (e.haerte ?? 1) === h && (art === null || (e as { art?: string }).art === art)).length,
+        (h) => HEUTE[name].filter((e) => (HAERTE_ALS_OBERGRENZE.has(name) ? (e.haerte ?? 1) <= h : (e.haerte ?? 1) === h) && (art === null || (e as { art?: string }).art === art)).length,
       ),
     );
     for (const [i, art] of arten.entries()) {
