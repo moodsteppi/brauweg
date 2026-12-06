@@ -35,6 +35,7 @@ import {
   pruefeRegeln,
 } from '../src/regeln.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
+import { VORGABE_ALT } from './vorher.js';
 
 const SAAT = 'c0ffee1234567890abcdef0123456789';
 
@@ -113,9 +114,10 @@ describe('Ausgleich: Vorgabe und Pruefung', () => {
 });
 
 describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
-  it('Build: Sitz 0 zehn, Sitz 1 elf', () => {
+  // Seit dem 06.12.2026 sechs statt zehn (AUFBAU_JE_SPIELART.build), der Zuschlag bleibt eine.
+  it('Build: Sitz 0 sechs, Sitz 1 sieben', () => {
     const p = neu('build');
-    assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 11 });
+    assert.deepEqual(p.barrierenUebrig, { 0: 6, 1: 7 });
     assert.equal(p.regeln.barrierenZuschlagSitz1, 1);
     // Die Tabelle steht nicht im Snapshot, nur was sie festgelegt hat.
     assert.equal('ausgleichJeSpielart' in p.regeln, false);
@@ -140,13 +142,13 @@ describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
     let n = 0;
     while (!p.fertig && n++ < 600) p = fuehreAus(p, p.dran, botZug(sichtFuer(p, p.dran)));
     assert.equal(p.fertig, true);
-    const gebaut1 = 11 - p.barrierenUebrig[1]!;
-    assert.ok(gebaut1 >= 0 && gebaut1 <= 11);
+    const gebaut1 = 7 - p.barrierenUebrig[1]!;
+    assert.ok(gebaut1 >= 0 && gebaut1 <= 7);
   });
 
   it('gilt auch als Einzelfeld ohne Tabelle (ein selbstgebauter Tisch)', () => {
     const p = neu('build', { ...OHNE_AUSGLEICH, barrierenZuschlagSitz1: 2 });
-    assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 12 });
+    assert.deepEqual(p.barrierenUebrig, { 0: 6, 1: 8 });
   });
 
   it('gibt ohne Mauern keinen Vorrat aus, auch nicht mit Zuschlag', () => {
@@ -328,14 +330,38 @@ describe('Ausgleich: Fingerabdruecke der Bot-Partie mit voller Vorgabe', () => {
     'extreme/2': '4d81a676c7f86de0',
     'extreme/42': '618fcc8232c581d6',
   };
+  /*
+   * Dieselben Partien mit der Vorgabe ab dem 06.12.2026: Build mit sechs
+   * Mauern und acht freien Zuegen, gelockerte Mauerregel, `entschiedenesEnde`
+   * im Regelsatz. Klar verschiebt sich NUR ueber diesen einen neuen Schluessel
+   * in `regeln` (gespielt wird hier ohne Auto-Ende) — die Werte oben, mit der
+   * alten Vorgabe gerechnet, gelten weiter fuer jeden Tisch von vorher.
+   */
+  const ERWARTET_NEU: Record<string, string> = {
+    'klar/c0ffee1234567890abcdef0123456789': '57967b8aee925c2b',
+    'klar/1': '71960860b3ee8976',
+    'klar/2': '3a39ebabc540476c',
+    'klar/42': 'ec97935f29fbdb29',
+    'build/c0ffee1234567890abcdef0123456789': '5481385dcc667c70',
+    'build/1': '2217f27a3225ac84',
+    'build/2': '29943c57a70b596a',
+    'build/42': 'bb383d675bb85adc',
+    'extreme/c0ffee1234567890abcdef0123456789': '125c03c3e852ca5d',
+    'extreme/1': 'd608a763d0fdfa3a',
+    'extreme/2': '7485dfafa51c5d98',
+    'extreme/42': 'f30e78a210665b96',
+  };
   const hash = (x: unknown): string =>
     createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 
-  for (const [schluessel, erwartet] of Object.entries(ERWARTET)) {
-    it(`${schluessel}: dieselbe Bot-Partie`, () => {
+  for (const [vorgabe, regeln, tabelle] of [
+    ['bis 06.12.2026', VORGABE_ALT, ERWARTET],
+    ['ab 06.12.2026', DEFAULT_REGELN, ERWARTET_NEU],
+  ] as const) for (const [schluessel, erwartet] of Object.entries(tabelle)) {
+    it(`${schluessel} (Vorgabe ${vorgabe}): dieselbe Bot-Partie`, () => {
       const [variante, saatText] = schluessel.split('/') as [FillerVariante, string];
       const saat = /^\d+$/.test(saatText) ? Number(saatText) : saatText;
-      let p = erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], saat);
+      let p = erstellePartie({ ...regeln, variante }, [0, 1], saat);
       let n = 0;
       // Ohne Auto-Ende: Der Abdruck haelt den Stand von vorher fest; dass das
       // Auto-Ende nur vorwegnimmt, prueft auto-ende.test.ts.

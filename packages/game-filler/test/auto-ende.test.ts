@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 
 import { filler } from '../src/adapter.js';
 import {
-  DEFAULT_REGELN,
   type FillerPartie,
   STERN_BONUS,
   autoEndeVerteilung,
@@ -15,6 +14,8 @@ import { botZug } from '../src/bot.js';
 import { fuehreAusOhneAutoEnde } from '../src/partie.js';
 import type { FillerVariante } from '../src/regeln.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 /*
  * Automatisches Ende (Wunsch Niklas, 21.11.2026): Sobald kein freies Feld
@@ -52,7 +53,7 @@ const MAUERN_IMG1966 = [kante(2, 3), kante(8, 9), kante(14, 15), kante(15, G)];
 
 function lage({ barrieren, sterne }: Lage): FillerPartie {
   const grund = erstellePartie(
-    { ...DEFAULT_REGELN, variante: 'build', spalten: 6, zeilen: 4 },
+    { ...VORGABE_ALT, variante: 'build', spalten: 6, zeilen: 4 },
     [0, 1],
     SAAT,
   );
@@ -200,7 +201,7 @@ describe('Auto-Ende: mehr als zwei Sitze', () => {
    * (5) und an Sitz 0 (7). Mauern zu 5 und 7 lassen nur Sitz 2 uebrig.
    */
   const grund = erstellePartie(
-    { ...DEFAULT_REGELN, variante: 'build', spalten: 3, zeilen: 3 },
+    { ...VORGABE_ALT, variante: 'build', spalten: 3, zeilen: 3 },
     [0, 1, 2, 3],
     SAAT,
   );
@@ -238,7 +239,7 @@ describe('Auto-Ende nimmt das Ergebnis nur vorweg', () => {
     ['extreme', 1],
   ];
   const lauf = (variante: FillerVariante, saat: string | number, zug: typeof fuehreAus) => {
-    let p = erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], saat);
+    let p = erstellePartie({ ...VORGABE_ALT, variante }, [0, 1], saat);
     const zuege: string[] = [];
     for (let n = 0; !p.fertig && n < 600; n++) {
       const z = botZug(sichtFuer(p, p.dran));
@@ -266,7 +267,7 @@ describe('Auto-Ende nimmt das Ergebnis nur vorweg', () => {
 
 describe('Auto-Ende: Altlast', () => {
   it('laedt eine gespeicherte Partie ohne das Feld und laesst es weg', () => {
-    const partie = erstellePartie(DEFAULT_REGELN, [0, 1], SAAT);
+    const partie = erstellePartie(VORGABE_ALT, [0, 1], SAAT);
     const roh = JSON.parse(JSON.stringify(filler.serialize(partie)));
     assert.equal('autoEnde' in roh, false);
     const zurueck = filler.deserialize({ ...roh, v: 5 });

@@ -38,6 +38,19 @@ export interface FillerRegeln {
    */
   readonly farbenJeSpielart?: Readonly<Record<FillerVariante, number>>;
   /**
+   * Die Farbzahl je Spielart fuer einen Tisch ZU VIERT; gilt dort vor
+   * `farbenJeSpielart` (seit dem 06.12.2026, Extreme: neun).
+   *
+   * Eine eigene Tabelle und keine Zahl je Sitz, weil die Farbzahl am Tisch
+   * haengt und nicht an der Spielart allein: Zu viert sperrt jeder der vier
+   * Sitze eine Farbe, mit sieben blieben drei zur Wahl — und an einem Rand,
+   * der an drei Gegner grenzt, ist davon oft nur eine brauchbar. Steht in der
+   * Vorgabe, damit der Bildschirm fuer den Knopf "Zu viert" die Zahl schon
+   * vor dem ersten Tisch kennt. Fehlt sie, ist es ein Tisch von vorher, und
+   * der spielt mit der Zahl aus `farbenJeSpielart` weiter.
+   */
+  readonly farbenZuViert?: Readonly<Partial<Record<FillerVariante, number>>>;
+  /**
    * Spielart: mit Nebel oder offen.
    *
    * `nebel` ist die Abwandlung dieses Hauses (siehe sicht.ts), `klar` das
@@ -150,6 +163,20 @@ export interface FillerRegeln {
    * spielt deshalb ohne Ausgleich zu Ende — so, wie er zugesagt wurde.
    */
   readonly ausgleichJeSpielart?: Readonly<Partial<Record<FillerVariante, SpielartAusgleich>>>;
+  /**
+   * Die gelockerte Mauerregel (seit dem 06.12.2026, Build und Extreme, siehe
+   * `moeglicheBarrieren` in partie.ts). Kommt aus dem Aufbau der Spielart;
+   * fehlt sie, gilt die strenge Regel von vorher — so wurde jede Partie bis
+   * dahin gespielt, und deren Snapshot traegt das Feld nicht.
+   */
+  readonly lockereMauerregel?: boolean;
+  /**
+   * Die Partie endet, sobald der Sieg feststeht, nicht erst, wenn kein Feld
+   * mehr umkaempft ist (seit dem 06.12.2026, alle Spielarten, siehe
+   * `entschiedenVerteilung` in partie.ts). Fehlt es, ist es ein Tisch von
+   * vorher; er endet, wie er zugesagt wurde.
+   */
+  readonly entschiedenesEnde?: boolean;
 }
 
 /**
@@ -237,10 +264,32 @@ export interface SpielartAufbau {
    */
   readonly mauernJeFeld?: number;
   readonly faireEcken?: boolean;
+  /*
+   * Wahlfrei aus demselben Grund: Ein Extreme-Tisch von vor dem 06.12.2026
+   * traegt einen Eintrag ohne sie und spielt mit der strengen Regel weiter.
+   */
+  readonly lockereMauerregel?: boolean;
 }
 
 /**
- * Der Aufbau je Spielart — nur Extreme weicht ab (Wunsch Niklas, 05.11.2026).
+ * Der Aufbau je Spielart (Extreme seit dem 05.11.2026, Build seit dem
+ * 06.12.2026).
+ *
+ * Build (Niklas, 06.12.2026): das Brett von immer, aber SECHS Mauern statt
+ * zehn (der Nachziehende sieben, `AUSGLEICH_JE_SPIELART`) und eine
+ * mauerfreie Eroeffnung von ACHT Zuegen, also vier eigenen je Spieler statt
+ * drei ueber beide. Mit zehn Mauern war das 8 x 7-Brett nach der Eroeffnung
+ * vor allem ein Gitter; gebaut wird jetzt erst, wenn die Gebiete sich
+ * beruehren. Dazu die gelockerte Mauerregel wie in Extreme. Ein
+ * Build-Tisch von vorher traegt keinen Eintrag und bleibt bei zehn Mauern,
+ * drei freien Zuegen und der strengen Regel — deshalb ein Eintrag hier und
+ * keine neue Zahl in `DEFAULT_REGELN.barrieren`.
+ *
+ * Gemessen (Bot gegen Bot, Saaten saatHex(1000..1999), n = 1000,
+ * Standardfehler je etwa ±1,6; werkzeug/MESSUNG-2026-12-06-regeln.md):
+ * siehe AUSGLEICH_JE_SPIELART.
+ *
+ * Extreme:
  *
  * 12 x 11, zwanzig Mauern, bis zu zwei je Zug, vier gespiegelte Sternpaare.
  * Seit dem 06.11.2026 dazu eine laengere mauerfreie Eroeffnung: drei Runden
@@ -248,8 +297,8 @@ export interface SpielartAufbau {
  * Auf dem grossen Brett und mit zwei Mauern je Zug riegelte sonst der
  * Anfaenger schon im zweiten eigenen Zug eine Ecke ab, bevor sich die Gebiete
  * ueberhaupt beruehren.
- * Nebel, Klar und Build stehen bewusst NICHT darin: Fuer sie bleibt alles,
- * wie es war, Saat fuer Saat.
+ * Nebel und Klar stehen bewusst NICHT darin: Fuer sie bleibt alles, wie es
+ * war, Saat fuer Saat.
  */
 export const AUFBAU_JE_SPIELART = {
   extreme: {
@@ -266,6 +315,17 @@ export const AUFBAU_JE_SPIELART = {
      */
     mauernJeFeld: 2,
     faireEcken: true,
+    // Seit dem 06.12.2026, siehe `moeglicheBarrieren`.
+    lockereMauerregel: true,
+  },
+  build: {
+    spalten: 8,
+    zeilen: 7,
+    barrieren: 6,
+    mauernJeZug: 1,
+    sternPaare: 0,
+    mauerfreieZuege: 8,
+    lockereMauerregel: true,
   },
 } as const satisfies Partial<Record<FillerVariante, SpielartAufbau>>;
 
@@ -295,6 +355,9 @@ export function aufbauFuer<R extends FillerRegeln>(regeln: R): R {
      */
     ...(eintrag.mauernJeFeld !== undefined ? { mauernJeFeld: eintrag.mauernJeFeld } : {}),
     ...(eintrag.faireEcken !== undefined ? { faireEcken: eintrag.faireEcken } : {}),
+    ...(eintrag.lockereMauerregel !== undefined
+      ? { lockereMauerregel: eintrag.lockereMauerregel }
+      : {}),
   };
 }
 
@@ -353,11 +416,13 @@ export function istVariante(wert: unknown): wert is FillerVariante {
  * Nicht Geschmack, sondern die Palette: FARBEN in
  * packages/client/src/minispiele/filler/farben.ts hat sieben Eintraege, und
  * eine achte Farbnummer zeichnete `farbeVon` still als Rot — zwei Farben
- * saehen gleich aus. Bis zum 23.09.2026 liess `pruefeRegeln` acht zu. Der
+ * saehen gleich aus. Bis zum 23.09.2026 liess `pruefeRegeln` acht zu. Seit
+ * dem 06.12.2026 neun, fuer Extreme zu viert (`FARBEN_ZU_VIERT`) — die
+ * Palette bekommt dafuer Tuerkis und Pink. Der
  * Vertrag des Clients (src/vertrag/filler.test.ts) wird rot, sobald Palette
  * und diese Zahl auseinanderlaufen.
  */
-export const FARBEN_HOECHSTENS = 7;
+export const FARBEN_HOECHSTENS = 9;
 
 /**
  * Die Farbzahl je Spielart.
@@ -374,17 +439,35 @@ export const FARBEN_JE_SPIELART = {
 } as const satisfies Record<FillerVariante, number>;
 
 /**
- * Die Farbzahl eines Regelsatzes — an EINER Stelle, damit Pruefung, Aufbau
- * und Bildschirmvorgabe dieselbe Zahl sehen.
+ * Die Farbzahl zu viert je Spielart (Niklas, 06.12.2026): nur Extreme, neun.
+ *
+ * Mit sieben Farben blieben zu viert nach den vier Sperren nur drei zur
+ * Wahl, und am Rand, der an drei Gegner grenzt, brachte davon oft nur eine
+ * etwas — der Zug war keine Entscheidung mehr. Neun lassen fuenf. Mehr gibt
+ * die Palette nicht her (FARBEN_HOECHSTENS).
+ */
+export const FARBEN_ZU_VIERT = {
+  extreme: 9,
+} as const satisfies Partial<Record<FillerVariante, number>>;
+
+/**
+ * Die Farbzahl eines Regelsatzes an einem Tisch mit `sitze` Sitzen — an
+ * EINER Stelle, damit Pruefung, Aufbau und Bildschirmvorgabe dieselbe Zahl
+ * sehen.
  *
  * Eine ausdrueckliche `farben` gewinnt: Jeder Tisch von vor dem 23.09.2026
- * traegt sie, und ein Tisch behaelt, womit er aufgemacht wurde.
+ * traegt sie, und ein Tisch behaelt, womit er aufgemacht wurde. Zu viert
+ * kommt danach `farbenZuViert` (seit dem 06.12.2026); ein Vierertisch von
+ * vorher traegt die Tabelle nicht und bleibt bei sieben.
  */
 export function farbzahl(
-  regeln: Pick<FillerRegeln, 'farben' | 'farbenJeSpielart' | 'variante'>,
+  regeln: Pick<FillerRegeln, 'farben' | 'farbenJeSpielart' | 'farbenZuViert' | 'variante'>,
+  sitze = 2,
 ): number {
   if (typeof regeln.farben === 'number') return regeln.farben;
   const variante = istVariante(regeln.variante) ? regeln.variante : 'nebel';
+  const zuViert = sitze === 4 ? regeln.farbenZuViert?.[variante] : undefined;
+  if (typeof zuViert === 'number') return zuViert;
   return regeln.farbenJeSpielart?.[variante] ?? FARBEN_JE_SPIELART[variante];
 }
 
@@ -404,6 +487,8 @@ export const DEFAULT_REGELN: FillerRegeln = {
    * Zahl hier gaelte fuer jede — Extreme haette dann sechs Farben.
    */
   farbenJeSpielart: FARBEN_JE_SPIELART,
+  // Zu viert neun statt sieben (seit dem 06.12.2026, nur Extreme).
+  farbenZuViert: FARBEN_ZU_VIERT,
   /*
    * Der Nebel ist die Vorgabe, nicht die Ausnahme. Er ist der Grund, warum es
    * dieses Modul ueberhaupt gibt; wer das Vorbild will, schaltet um.
@@ -411,7 +496,8 @@ export const DEFAULT_REGELN: FillerRegeln = {
   variante: 'nebel',
   /*
    * Zehn je Spieler — seit dem 06.09.2026 auf Wunsch verdoppelt (vorher
-   * fuenf). Damit reicht der Vorrat bei acht Spalten, um eine Brettbreite
+   * fuenf). Gilt seit dem 06.12.2026 nur noch fuer Build-Tische von vorher:
+   * Neue Build-Tische nehmen sechs aus AUFBAU_JE_SPIELART. Damit reicht der Vorrat bei acht Spalten, um eine Brettbreite
    * quer zuzumauern; die Einsperr-Regel in partie.ts verhindert aber
    * weiterhin, dass der Gegner dadurch komplett abgeschnitten wird.
    */
@@ -428,6 +514,12 @@ export const DEFAULT_REGELN: FillerRegeln = {
    * Spielart, auch fuer den Nebel, fuer den es keine Messung gibt.
    */
   ausgleichJeSpielart: AUSGLEICH_JE_SPIELART,
+  /*
+   * Ende, sobald der Sieg feststeht (seit dem 06.12.2026). Hier oben und
+   * nicht je Spielart, weil es fuer alle gilt; ein Tisch von vorher traegt
+   * es nicht und spielt bis zum alten Ende.
+   */
+  entschiedenesEnde: true,
 };
 
 /**
@@ -500,7 +592,10 @@ const GRENZEN = {
 } as const satisfies Record<PflichtAufbau, readonly [number, number]>;
 
 /** Die Zahlen, die jeder Aufbau-Eintrag tragen muss. */
-type PflichtAufbau = Exclude<keyof SpielartAufbau, 'mauernJeFeld' | 'faireEcken'>;
+type PflichtAufbau = Exclude<
+  keyof SpielartAufbau,
+  'mauernJeFeld' | 'faireEcken' | 'lockereMauerregel'
+>;
 
 /**
  * Mauern je Feld: 0 heisst "keine Grenze", mehr als vier Kanten hat kein
@@ -565,13 +660,15 @@ function pruefeWahlfreie(
       severity: 'error',
     });
   }
-  const ecken = quelle['faireEcken'];
-  if (ecken !== undefined && ecken !== null && typeof ecken !== 'boolean') {
-    probleme.push({
-      path: `${pfad}faireEcken`,
-      messageKey: 'ruleset.fieldWrongType',
-      severity: 'error',
-    });
+  for (const feld of ['faireEcken', 'lockereMauerregel'] as const) {
+    const wert = quelle[feld];
+    if (wert !== undefined && wert !== null && typeof wert !== 'boolean') {
+      probleme.push({
+        path: `${pfad}${feld}`,
+        messageKey: 'ruleset.fieldWrongType',
+        severity: 'error',
+      });
+    }
   }
 }
 
@@ -640,6 +737,29 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
         }
       }
     }
+  }
+  const zuViert = gegeben['farbenZuViert'];
+  if (zuViert !== undefined && zuViert !== null) {
+    if (typeof zuViert !== 'object' || Array.isArray(zuViert)) {
+      probleme.push({ path: 'farbenZuViert', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
+    } else {
+      for (const v of VARIANTEN) {
+        const wert = (zuViert as Record<string, unknown>)[v];
+        if (wert === undefined) continue;
+        const kaputt = typeof wert !== 'number' || !Number.isInteger(wert);
+        if (kaputt || (wert as number) < 4 || (wert as number) > FARBEN_HOECHSTENS) {
+          probleme.push({
+            path: `farbenZuViert.${v}`,
+            messageKey: kaputt ? 'ruleset.fieldWrongType' : 'ruleset.farbzahlAusserhalb',
+            severity: 'error',
+          });
+        }
+      }
+    }
+  }
+  const entschieden = gegeben['entschiedenesEnde'];
+  if (entschieden !== undefined && entschieden !== null && typeof entschieden !== 'boolean') {
+    probleme.push({ path: 'entschiedenesEnde', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
   }
   for (const feld of ['mauernJeZug', 'sternPaare', 'mauerfreieZuege'] as const) {
     const wert = gegeben[feld];
