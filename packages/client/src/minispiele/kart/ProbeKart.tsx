@@ -16,7 +16,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
 import { fertig, neuesRennen, plaetze, type Rennen } from './rennen';
 import { rundeVon } from './physik';
-import { BURGHOF, baueStrecke } from './strecke';
+import { baueStrecke } from './strecke';
+import { BURGHOF_RING } from './strecken';
 import stil from './kart.module.css';
 
 type Lenkart = 'neigen' | 'tasten';
@@ -25,7 +26,7 @@ type Phase = 'start' | 'rennen' | 'ziel';
 const SCHLUESSEL = 'brauweg.kart.lenken';
 /** `?auto`: Das eigene Kart fährt wie ein Bot und das Rennen startet sofort — zum Ansehen und Prüfen ohne Hände. */
 const AUTO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auto');
-const strecke = baueStrecke(BURGHOF);
+const strecke = baueStrecke(BURGHOF_RING);
 
 function zeitText(s: number): string {
   const t = Math.max(0, s);

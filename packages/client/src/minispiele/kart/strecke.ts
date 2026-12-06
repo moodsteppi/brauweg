@@ -38,8 +38,9 @@ export interface Punkt {
  * - `gleiter`: keine Fahrbahn; wer hier fliegt, gleitet am Schirm.
  * - `luecke`: keine Fahrbahn; nur mit Schwung von der Schanze davor zu schaffen.
  * - `weg`: Feldweg aus Erde, sonst wie Feld.
+ * - `scheune`: Holzwände und Dach dicht an der Fahrbahn, Boden aus Erde (die Abkürzung).
  */
-export type Abschnittsart = 'feld' | 'platz' | 'gasse' | 'tunnel' | 'mauer' | 'bruecke' | 'kante' | 'gleiter' | 'luecke' | 'weg';
+export type Abschnittsart = 'feld' | 'platz' | 'gasse' | 'tunnel' | 'mauer' | 'bruecke' | 'kante' | 'gleiter' | 'luecke' | 'weg' | 'scheune';
 
 export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft';
 
@@ -459,6 +460,7 @@ export function randVon(art: Abschnittsart): { wand: number; faellt: boolean; gr
     case 'gasse':
       return { wand: 1.2, faellt: false, gras: false };
     case 'tunnel':
+    case 'scheune':
       return { wand: 0.5, faellt: false, gras: false };
     case 'mauer':
     case 'bruecke':
@@ -483,6 +485,7 @@ export function belagVon(art: Abschnittsart): Belag {
     case 'bruecke':
       return 'holz';
     case 'weg':
+    case 'scheune':
       return 'erde';
     case 'gleiter':
     case 'luecke':

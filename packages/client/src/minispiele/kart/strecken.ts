@@ -142,8 +142,8 @@ export const BURGHOF_RING: Streckenplan = {
       // Geradeaus durch die Scheune statt durch die Haarnadel — schmal und dunkel.
       punkte: [
         { x: -150, z: -158, y: 0.4 },
-        { x: -156, z: -125, y: 0 },
-        { x: -158, z: -95 },
+        { x: -156, z: -125, y: 0, art: 'scheune' },
+        { x: -158, z: -95, art: 'weg' },
         { x: -157, z: -62 },
         { x: -143, z: -36 },
       ],
