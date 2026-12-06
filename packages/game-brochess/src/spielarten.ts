@@ -29,6 +29,8 @@ function uhr(minuten: number, zuschlagSekunden: number): BroChessRegeln {
  */
 export const SPIELARTEN: readonly Spielart[] = [
   spielartAus('schnell', DEFAULT_REGELN, uhr(10, 0)),
+  // Fünf Minuten ohne Zuschlag (Tom, 06.12.2026: „zusätzlich noch 5 Minuten anbieten“).
+  spielartAus('fuenf', DEFAULT_REGELN, uhr(5, 0)),
   spielartAus('blitz', DEFAULT_REGELN, uhr(3, 2)),
   spielartAus('bullet', DEFAULT_REGELN, uhr(1, 0)),
   spielartAus('spezial', DEFAULT_REGELN, { ...uhr(10, 0), modus: 'zufall' }),

@@ -24,7 +24,7 @@ const SPIELARTEN: Readonly<Record<string, readonly string[]>> = {
   filler: ['nebel', 'klar', 'build', 'extreme'],
   eiland: ['klar', 'nebel'],
   golf: ['anfaengerrunde', 'wuestentour', 'eiszeit', 'wasserspiele', 'flipperhalle', 'nachtkurs', 'profi'],
-  brochess: ['schnell', 'blitz', 'bullet', 'spezial'],
+  brochess: ['schnell', 'fuenf', 'blitz', 'bullet', 'spezial'],
   partykiste: ['turnier', 'eskalation', 'themenabend', 'team'],
 };
 

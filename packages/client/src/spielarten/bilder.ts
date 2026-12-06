@@ -69,6 +69,8 @@ export function spielartBild(gameId: string, spielartId: string): string | null 
       ? spielartId.replace(/^(fuenf|blackjack|ghost|shuffle)-/, '')
       : gameId === 'brochess' && (spielartId === 'nebel' || spielartId === 'secretdame')
         ? 'spezial'
+        : gameId === 'brochess' && spielartId === 'fuenf'
+          ? 'blitz' // 5 Minuten (06.12.2026) zeigt das Blitz-Bild, bis ein eigenes kommt.
         : spielartId;
   const name = `${BILD_NAME[gameId] ?? gameId}-${id}`;
   return SPIELART_BILDER_VORHANDEN.has(name) ? `${SPIELART_BILD_WURZEL}/${name}.webp` : null;
