@@ -144,7 +144,8 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
      * ueberall am Rand. Ein Extreme-Tisch mit ausdruecklich sechs Farben
      * (vor dem 23.09.2026 aufgemacht) bleibt deshalb ein Zweiertisch.
      */
-    if (farbzahl(regeln) - seats < (seats > 2 ? 3 : 2)) {
+    // Mit der Sitzzahl: Extreme zu viert hat seit dem 06.12.2026 neun Farben.
+    if (farbzahl(regeln, seats) - seats < (seats > 2 ? 3 : 2)) {
       probleme.push({ path: 'farben', messageKey: 'ruleset.zuWenigFarben', severity: 'error' });
     }
     return probleme;

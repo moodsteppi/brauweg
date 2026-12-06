@@ -16,8 +16,9 @@ import {
   platzierungen,
   sieger,
 } from '../src/partie.js';
-import { DEFAULT_REGELN } from '../src/regeln.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 /*
  * Zu viert scheidet aus, wer aufgibt — die anderen spielen weiter (Wunsch
@@ -25,7 +26,7 @@ import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
  * halten eroeffnung-aufgeben.test.ts und die Fingerabdruecke fest.
  */
 
-const EXTREME = { ...DEFAULT_REGELN, variante: 'extreme' } as const;
+const EXTREME = { ...VORGABE_ALT, variante: 'extreme' } as const;
 const SAAT = 'c0ffee1234567890abcdef0123456789';
 const VIER = [0, 1, 2, 3] as const;
 const AUFGEBEN = { typ: 'aufgeben' } as const;
@@ -55,7 +56,7 @@ function botZieht(p: FillerPartie): FillerPartie {
  */
 function kleineLage(): FillerPartie {
   const grund = erstellePartie(
-    { ...DEFAULT_REGELN, variante: 'build', spalten: 6, zeilen: 4 },
+    { ...VORGABE_ALT, variante: 'build', spalten: 6, zeilen: 4 },
     VIER,
     SAAT,
   );

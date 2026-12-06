@@ -14886,109 +14886,137 @@ span.hub-angebot-art.poker-jeton-stapel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  /* 12 statt 8 px (06.12.2026): Unter den Namen sitzt jetzt der Balken fuer
+     den Spieler am Zug, und Spielart und Aufgeben klebten daran. */
+  gap: 12px;
 }
 
 .fl-stand {
   width: min(96vw, 560px);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   /* Platz fuer den Zurueck-Knopf, der links darueber liegt. Ohne ihn rutscht
      der eigene Punktestand unter den Knopf. */
   padding-left: 52px;
 }
 
-.fl-spieler { display: flex; align-items: center; gap: 8px; }
-/* Der Gegner steht spiegelverkehrt: Bild aussen, Zahl innen — so wie im
-   Vorbild. Beide Zahlen wandern dadurch zur Mitte und lassen sich mit einem
-   Blick vergleichen. */
-.fl-spieler:not([data-eigen]) { flex-direction: row-reverse; }
+/* Ein Aufbau fuer zwei und vier Spieler (06.12.2026): Bild und Zahl
+   nebeneinander, der Name darunter. Zu zweit fiel der Name unter 420 px weg,
+   man sah also am Handy nie, gegen wen man spielt. */
+.fl-spieler {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'bild zahl' 'name name';
+  align-items: center;
+  justify-items: center;
+  column-gap: 8px;
+  row-gap: 5px;
+  min-width: 0;
+  padding-bottom: 8px;
+  transition: opacity 200ms ease;
+}
+/* Zu zweit steht der Gegner gespiegelt: Bild aussen, Zahl innen — so wie im
+   Vorbild. Beide Zahlen zeigen zur Mitte und lassen sich mit einem Blick
+   vergleichen. */
+.fl-spieler[data-gespiegelt] { grid-template-areas: 'zahl bild' 'name name'; }
 
 .fl-avatar {
-  width: 38px;
-  height: 38px;
+  grid-area: bild;
+  width: 40px;
+  height: 40px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 50%;
   overflow: hidden;
-  background: #c7c7c7;
+  background: #e4e9ee;
   color: #ffffff;
   font: 800 16px/1 system-ui;
+  box-shadow: 0 0 0 2px #ffffff;
+  transition: box-shadow 200ms ease;
 }
+.fl-avatar strong { color: #6d6d6d; }
 .fl-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .fl-punkte {
+  grid-area: zahl;
   min-width: 46px;
   padding: 7px 10px;
   border-radius: 9px;
   text-align: center;
   font: 800 19px/1 system-ui;
   box-shadow: 0 5px 12px -8px rgba(0, 0, 0, 0.9);
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-/* Wer am Zug ist, steht ein wenig groesser da. Kein Blinken: Der Blick soll
-   am Brett bleiben, nicht am Kopf. */
-.fl-spieler[data-aktiv] .fl-punkte { transform: scale(1.09); }
 
-.fl-name { font: 700 12px/1 system-ui; color: #6d6d6d; }
-/* Auf schmalen Geraeten faellt der Name weg — die Zahl in Gebietsfarbe sagt
-   ohnehin, wer wer ist, und drei Elemente je Seite sprengen 360 px. */
-@media (max-width: 420px) { .fl-name { display: none; } }
-
-/* Zu viert (Extreme 1v1v1v1): vier gleiche Spalten statt zwei gespiegelter
-   Seiten. Bild und Zahl nebeneinander, der Name darunter — auch am Handy,
-   denn bei vier Spielern sagt die Farbe allein nicht mehr schnell genug, wer
-   wer ist. Kleiner als zu zweit, damit vier Spalten neben dem Zurueck-Knopf
-   in 360 px passen. */
-.fl-stand[data-vier] { justify-content: space-around; gap: 4px; }
-.fl-stand[data-vier] .fl-spieler {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-items: center;
-  align-items: center;
-  column-gap: 4px;
-  row-gap: 3px;
-  min-width: 0;
-}
-.fl-stand[data-vier] .fl-spieler:not([data-eigen]) { flex-direction: row; }
-.fl-stand[data-vier] .fl-avatar { width: 26px; height: 26px; font-size: 12px; }
-.fl-stand[data-vier] .fl-punkte { min-width: 34px; padding: 5px 6px; font-size: 15px; border-radius: 7px; }
-.fl-stand[data-vier] .fl-name {
+.fl-name {
+  grid-area: name;
   display: block;
-  grid-column: 1 / -1;
-  max-width: 76px;
+  max-width: 132px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font: 700 12px/1.15 system-ui;
+  color: #6d6d6d;
 }
-.fl-stand[data-vier] .fl-spieler[data-eigen] .fl-name { color: #2b2b2b; }
-.fl-stand[data-vier] .fl-spieler[data-weg] { opacity: 0.45; }
-/* Ausgeschieden (zu viert aufgegeben): Bild abgedunkelt und schraeg
-   durchgestrichen, Zahl und Name blass. Der Strich liegt IM Kreis, damit die
-   Spalte nicht breiter wird als ihre Nachbarn. Abgedunkelt wird der
-   INHALT, nicht der Kreis: Ein Filter am Kreis faerbte den Strich mit grau. */
-.fl-spieler[data-raus] .fl-avatar { position: relative; background: #7a7a7a; }
-.fl-spieler[data-raus] .fl-avatar > * { filter: grayscale(1) brightness(0.55); }
+.fl-spieler[data-eigen] .fl-name { color: #2b2b2b; }
+
+/* Wer am Zug ist (06.12.2026): Goldring ums Bild und ein Balken unter dem
+   Namen, alle anderen treten zurueck. Vorher wuchs nur die Zahl um neun
+   Prozent, und zu viert sah man nicht, wer dran ist. Kein Blinken: Der Blick
+   soll am Brett bleiben, der Kopf ist die Auskunft daneben. */
+.fl-spieler[data-aktiv] .fl-avatar {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4.5px #e2a62a, 0 0 14px 3px rgba(226, 166, 42, 0.5);
+}
+.fl-spieler::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #e2a62a;
+  transform: scaleX(0);
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.fl-spieler[data-aktiv]::after { transform: scaleX(1); }
+.fl-stand[data-laeuft] .fl-spieler:not([data-aktiv]) { opacity: 0.62; }
+
+/* Zu viert (Extreme 1v1v1v1): vier gleiche Spalten in Zugfolge, kleiner als
+   zu zweit, damit vier Spalten neben dem Zurueck-Knopf in 360 px passen
+   (je rund 70 px). */
+.fl-stand[data-vier] { justify-content: space-around; gap: 2px; }
+.fl-stand[data-vier] .fl-spieler { column-gap: 3px; row-gap: 4px; }
+.fl-stand[data-vier] .fl-avatar { width: 28px; height: 28px; font-size: 12px; }
+.fl-stand[data-vier] .fl-spieler[data-aktiv] .fl-avatar {
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3.5px #e2a62a, 0 0 10px 2px rgba(226, 166, 42, 0.5);
+}
+.fl-stand[data-vier] .fl-punkte { min-width: 34px; padding: 5px 5px; font-size: 15px; border-radius: 7px; }
+.fl-stand[data-vier] .fl-name { max-width: 70px; font-size: 10px; }
+.fl-stand .fl-spieler[data-weg] { opacity: 0.45; }
+
+/* Ausgeschieden (zu viert aufgegeben): Bild abgedunkelt mit einem Kreuz
+   ueber dem ganzen Kreis, Zahl und Name blass. Vorher war es ein duenner
+   Strich, den man im 26-px-Kreis nicht sah (06.12.2026). Abgedunkelt wird
+   der INHALT, nicht der Kreis: Ein Filter am Kreis faerbte das Kreuz mit. */
+.fl-spieler[data-raus] .fl-avatar { position: relative; background: #5d5d5d; box-shadow: 0 0 0 2px #ffffff; }
+.fl-spieler[data-raus] .fl-avatar > * { filter: grayscale(1) brightness(0.45); }
 .fl-spieler[data-raus] .fl-avatar::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to top right,
-    transparent calc(50% - 1.5px),
-    #e74c3c calc(50% - 1.5px),
-    #e74c3c calc(50% + 1.5px),
-    transparent calc(50% + 1.5px)
-  );
+  background:
+    linear-gradient(45deg, transparent calc(50% - 2px), #ffffff calc(50% - 2px), #ffffff calc(50% + 2px), transparent calc(50% + 2px)),
+    linear-gradient(-45deg, transparent calc(50% - 2px), #ffffff calc(50% - 2px), #ffffff calc(50% + 2px), transparent calc(50% + 2px));
 }
-.fl-spieler[data-raus] .fl-punkte { opacity: 0.45; }
-.fl-spieler[data-raus] .fl-name { text-decoration: line-through; opacity: 0.6; }
+.fl-stand .fl-spieler[data-raus] { opacity: 0.55; }
+.fl-spieler[data-raus] .fl-name { text-decoration: line-through; }
+.fl-spieler[data-raus]::after { display: none; }
 @media (min-width: 600px) {
-  .fl-stand[data-vier] .fl-avatar { width: 32px; height: 32px; font-size: 14px; }
+  .fl-stand[data-vier] .fl-avatar { width: 34px; height: 34px; font-size: 14px; }
   .fl-stand[data-vier] .fl-punkte { min-width: 42px; font-size: 17px; }
   .fl-stand[data-vier] .fl-name { max-width: 110px; font-size: 11px; }
 }
@@ -15421,6 +15449,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 /* Die Spielart am Tisch. Mittig UNTER der Punktereihe: Rechts oben sass sie
    auf dem Bild des Gegners, und links oben liegt der Zurueck-Knopf. */
 .fl-art {
+  margin-top: 2px;
   padding: 5px 12px;
   border-radius: 9px;
   background: rgba(0, 0, 0, 0.1);
@@ -16571,20 +16600,32 @@ span.hub-angebot-art.poker-jeton-stapel {
 .fl-kantenziel[data-quer] { height: 22px; margin-top: -11px; }
 /* Der sichtbare Strich. Als Pseudoelement, damit die Trefferflaeche gross
    bleibt und die Anzeige klein. */
+/* Seit dem 06.12.2026 dezent (Punkt 19): eine duenne helle Linie statt eines
+   hohlen Mauerumrisses an jeder erlaubten Kante — mit dem Umriss wurde das
+   ganze Brett zum Gitter, und man sah die Felder nicht mehr, um die es geht.
+   Den vollen Umriss traegt nur die Kante unter dem Finger bzw. die, an der
+   die gezogene Mauer gerade einrastet. */
 .fl-kantenziel::after {
   content: '';
   position: absolute;
   inset: 0;
   margin: auto;
-  border-radius: 3px;
-  background: rgba(29, 29, 29, 0.34);
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+  transition: width 140ms ease, height 140ms ease, background 140ms ease;
 }
-.fl-kantenziel:not([data-quer])::after { width: 5px; height: 78%; }
-.fl-kantenziel[data-quer]::after { height: 5px; width: 78%; }
+.fl-kantenziel:not([data-quer])::after { width: 2px; height: 46%; }
+.fl-kantenziel[data-quer]::after { height: 2px; width: 46%; }
 .fl-kantenziel:hover::after,
-.fl-kantenziel:focus-visible::after { background: rgba(29, 29, 29, 0.72); }
-.fl-kantenziel:active::after { background: #1d1d1d; }
+.fl-kantenziel:focus-visible::after,
+.fl-kantenziel:active::after,
+.fl-kantenziel[data-rastet]::after {
+  background: rgba(29, 29, 29, 0.35);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.fl-kantenziel:not([data-quer]):is(:hover, :focus-visible, :active, [data-rastet])::after { width: 6px; height: 82%; }
+.fl-kantenziel[data-quer]:is(:hover, :focus-visible, :active, [data-rastet])::after { height: 6px; width: 82%; }
 
 /* Solange gebaut wird, tritt das Brett zurueck — sonst konkurrieren
    sechsundfuenfzig bunte Felder mit den Kanten, die man treffen soll. */
@@ -16633,8 +16674,41 @@ span.hub-angebot-art.poker-jeton-stapel {
   box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.12);
 }
 .fl-bauknopf .fl-schlossicon { flex: none; margin: -6px 0 -6px -10px; }
-/* Der Platzhalter im Wartezustand: nimmt Raum, zeigt nichts, faengt nichts. */
-.fl-bauknopf[data-platz] { visibility: hidden; pointer-events: none; }
+/* Im Wartezustand (06.12.2026): derselbe Knopf, gedimmt, mit der echten
+   Zahl. Vorher stand hier ein unsichtbarer Platzhalter mit „0"; man sah beim
+   Gegnerzug nicht, wie viele Mauern man noch hat. Schloss und Pause bleiben
+   lesbar — nur der Grund tritt zurueck. */
+.fl-bauknopf[data-wartet]:disabled { opacity: 0.5; filter: saturate(0.6); }
+.fl-bauknopf[data-wartet][data-gesperrt]:disabled { opacity: 0.6; }
+.fl-bauknopf { position: relative; }
+
+/* Gesperrte Kante (Punkt 20a): kein Text am Brett, sondern ein kurzes rotes
+   Aufleuchten mit Kreuz ueber dem Knopf. `key` am Kreuz startet die Bewegung
+   bei jedem Fehltipp neu. */
+.fl-bauknopf-nein {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1.5px), #ffffff calc(50% - 1.5px), #ffffff calc(50% + 1.5px), transparent calc(50% + 1.5px)) center / 22px 22px no-repeat,
+    linear-gradient(-45deg, transparent calc(50% - 1.5px), #ffffff calc(50% - 1.5px), #ffffff calc(50% + 1.5px), transparent calc(50% + 1.5px)) center / 22px 22px no-repeat,
+    #d63a3a;
+  animation: fl-nein 520ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes fl-nein {
+  0% { opacity: 0; transform: translateX(0); }
+  12% { opacity: 0.95; transform: translateX(-4px); }
+  30% { transform: translateX(4px); }
+  48% { transform: translateX(-2px); }
+  62% { opacity: 0.95; transform: translateX(0); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-bauknopf-nein { animation: fl-nein-ruhig 520ms ease; }
+  @keyframes fl-nein-ruhig { 0%, 60% { opacity: 0.95; } 100% { opacity: 0; } }
+}
 .fl-bauknopf .fl-schlosszahl { fill: #ffffff; }
 
 /* Beim Bauen ruht die Farbwahl — sie ist in diesem Moment nicht der Zug, den
@@ -18860,3 +18934,112 @@ html.tablet.tablet-quer {
 .poker-geist-dreh { display: block; }
 .poker-gezogen .poker-karte,
 .poker-geist-dreh .poker-karte { display: block; }
+
+/* -- Farbduell, Ueberarbeitung vom 06.12.2026: Bewegung und Ziehen ---------- */
+
+/* Eine neue Mauer waechst aus der Kantenmitte, federt kurz nach, und die
+   Kante leuchtet einmal auf (Punkt 18) — eigene wie gegnerische. Skaliert
+   wird nur entlang der Kante, die Dicke bleibt, sonst sieht es aus wie ein
+   aufgeblasener Punkt. */
+.fl-wand[data-neu]:not([data-quer]) { animation: fl-wand-senkrecht 260ms cubic-bezier(0.34, 1.56, 0.64, 1), fl-wand-glanz 700ms ease-out; }
+.fl-wand[data-neu][data-quer] { animation: fl-wand-waagerecht 260ms cubic-bezier(0.34, 1.56, 0.64, 1), fl-wand-glanz 700ms ease-out; }
+@keyframes fl-wand-senkrecht { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes fl-wand-waagerecht { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fl-wand-glanz {
+  0%, 30% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 10px 3px rgba(255, 255, 255, 0.85); }
+  100% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9); }
+}
+
+/* Die Vorschau an der Einrast-Kante: dieselbe Mauer, halb durchsichtig, und
+   sie federt beim Einrasten ein (neues Element je Kante, darum je Kante neu). */
+.fl-wand-vorschau { opacity: 0.55; z-index: 4; }
+.fl-wand-vorschau:not([data-quer]) { animation: fl-wand-senkrecht 200ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.fl-wand-vorschau[data-quer] { animation: fl-wand-waagerecht 200ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Die gezogene Mauer ueber dem Finger: „gehoben" — groesser und mit Schatten.
+   Rastet sie ein, tritt sie zurueck (die Vorschau auf der Kante uebernimmt);
+   beim Abbruch federt sie zum Knopf zurueck und verschwindet. */
+.fl-schwebemauer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 34px;
+  height: 9px;
+  border-radius: 4px;
+  background: #1d1d1d;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 10px 18px -6px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.fl-schwebemauer[data-rastet] { opacity: 0.25; }
+.fl-schwebemauer[data-zurueck] {
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 240ms ease-in;
+}
+/* Ziehen braucht den Finger fuer sich: Ohne das scrollt der Browser an. */
+.fl-bauknopf { touch-action: none; }
+
+/* Die Mauer aus einem Stern fliegt als „+1" zum Bau-Knopf bzw. Namen (Punkt 12). */
+.fl-flugmauer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  padding: 4px 8px 4px 22px;
+  border-radius: 8px;
+  background: #1d1d1d;
+  color: #ffffff;
+  font: 800 13px/1 system-ui;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 8px 16px -8px rgba(0, 0, 0, 0.6);
+}
+.fl-flugmauer::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 10px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 1px;
+  background: #ffffff;
+  box-shadow: 0 -5px 0 -1px rgba(255, 255, 255, 0.7), 0 5px 0 -1px rgba(255, 255, 255, 0.7);
+}
+
+/* Umkaempfte Felder beim entschiedenen Ende (Punkt 24): grau und schraeg
+   schraffiert. Die Schraffur trennt sie vom Nebelgrau (glatt, heller) und
+   vom Spielgrau #3c3c3c — „niemandes Feld", nicht „unbekannt". */
+.fl-feld[data-neutral] {
+  background: repeating-linear-gradient(135deg, #8c8c8c 0 4px, #7e7e7e 4px 8px) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18) !important;
+  transition: background 300ms ease;
+}
+
+/* Das Sieg-Beben (Punkt 23): gedaempft, nur solange die Welle laeuft. */
+.fl-brett-huelle[data-beben] .fl-brett { animation: fl-beben 150ms linear infinite; }
+@keyframes fl-beben {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-0.8px, 0.4px) rotate(-0.12deg); }
+  75% { transform: translate(0.8px, -0.4px) rotate(0.12deg); }
+}
+
+/* Neun Farben (Extreme zu viert, Punkt 11) muessen auf 360 px passen. Die
+   vier gesperrten stehen klein, die fuenf waehlbaren gross genug zum Tippen:
+   5 x 37,8 + 4 x 19,8 + 8 x 5 = 308. Im Wartezustand ist nichts gesperrt,
+   dort stehen alle neun kleiner (9 x 31 + 40 = 319); die Mindesthoehe haelt
+   die Zeile gleich hoch, damit das Brett beim Zugwechsel nicht springt. */
+.fl-palette[data-neun] { gap: 5px; min-height: min(10.5vw, 48px); align-items: center; }
+.fl-palette[data-neun] .fl-farbe { width: min(10.5vw, 48px); height: min(10.5vw, 48px); }
+.fl-palette[data-neun] .fl-farbe[data-gesperrt] { width: min(5.5vw, 24px); height: min(5.5vw, 24px); }
+.fl-palette-ruht[data-neun] .fl-farbe { width: min(8.6vw, 40px); height: min(8.6vw, 40px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-wand[data-neu]:not([data-quer]),
+  .fl-wand[data-neu][data-quer],
+  .fl-wand-vorschau:not([data-quer]),
+  .fl-wand-vorschau[data-quer] { animation: fl-einblenden 160ms ease; }
+  @keyframes fl-einblenden { from { opacity: 0; } }
+  .fl-brett-huelle[data-beben] .fl-brett { animation: none; }
+  .fl-schwebemauer[data-zurueck] { transition: opacity 160ms ease; }
+}

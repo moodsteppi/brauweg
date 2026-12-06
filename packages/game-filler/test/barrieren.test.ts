@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  DEFAULT_REGELN,
   type FillerAktion,
   erlaubteZuege,
   erreichbareFreie,
@@ -15,9 +14,11 @@ import {
 } from '../src/index.js';
 import { PLATZ_WERT, WAND_SCHWELLE, bewerteWaende, botZug } from '../src/bot.js';
 import { sichtFuer } from '../src/sicht.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 const SAAT = 'b17e4c9a2f5083d6e1c7a4b90d2f6853';
-const BUILD = { ...DEFAULT_REGELN, variante: 'build', barrieren: 5 } as const;
+const BUILD = { ...VORGABE_ALT, variante: 'build', barrieren: 5 } as const;
 
 /**
  * Eine frische Baupartie, aber schon NACH der Eroeffnung: Beide haben zweimal
@@ -59,7 +60,7 @@ describe('Build: Aufbau', () => {
 
   it('gibt in den anderen Spielarten keine Barrieren aus', () => {
     for (const variante of ['nebel', 'klar'] as const) {
-      const partie = erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], SAAT);
+      const partie = erstellePartie({ ...VORGABE_ALT, variante }, [0, 1], SAAT);
       assert.equal(partie.barrierenUebrig[0], 0);
       assert.deepEqual(moeglicheBarrieren(partie, 0), []);
       assert.deepEqual(mauern(erlaubteZuege(partie, 0)), []);
@@ -97,7 +98,7 @@ describe('Build: Eroeffnung', () => {
   });
 
   it('meldet ohne Mauern keine Sperre', () => {
-    const partie = erstellePartie({ ...DEFAULT_REGELN, variante: 'klar' }, [0, 1], SAAT);
+    const partie = erstellePartie({ ...VORGABE_ALT, variante: 'klar' }, [0, 1], SAAT);
     assert.equal(sichtFuer(partie, 0).mauerSperre, 0);
   });
 });
@@ -389,7 +390,7 @@ describe('Build: Einmauern ist verboten', () => {
 
   it('haelt in jeder Saat jedes freie Feld erreichbar, auch wenn Bots alles verbauen', () => {
     for (let saat = 1; saat <= 30; saat++) {
-      let partie = erstellePartie({ ...DEFAULT_REGELN, variante: 'build', barrieren: 10 }, [0, 1], saat);
+      let partie = erstellePartie({ ...VORGABE_ALT, variante: 'build', barrieren: 10 }, [0, 1], saat);
       let schutz = 0;
       while (!partie.fertig && schutz++ < 400) {
         const sitz = partie.dran;
@@ -462,7 +463,7 @@ describe('Build: Eine ganze Partie', () => {
     // Seit der Bot mauert, kann eine Flaeche fuer BEIDE hinter Waenden liegen
     // bleiben — mehr als 56 Felder gehen aber nie weg, und leer bleibt keiner.
     const gesamt = (partie.punkte[0] ?? 0) + (partie.punkte[1] ?? 0);
-    assert.ok(gesamt <= DEFAULT_REGELN.spalten * DEFAULT_REGELN.zeilen);
+    assert.ok(gesamt <= VORGABE_ALT.spalten * VORGABE_ALT.zeilen);
     assert.ok((partie.punkte[0] ?? 0) > 0 && (partie.punkte[1] ?? 0) > 0);
   });
 
@@ -528,7 +529,7 @@ describe('Der Bot mauert in ganzen Partien', () => {
   });
 
   it(`Extreme: mauert in jeder von mehreren Saaten mindestens ${EXTREME_MAUERN_MINDESTENS}-mal`, () => {
-    const extreme = { ...DEFAULT_REGELN, variante: 'extreme' } as const;
+    const extreme = { ...VORGABE_ALT, variante: 'extreme' } as const;
     for (const saat of SAATEN) {
       const zahl = botMauernInPartie(extreme, saat);
       assert.ok(zahl >= EXTREME_MAUERN_MINDESTENS, `Extreme, Saat ${saat}: nur ${zahl} Mauern`);
@@ -642,7 +643,7 @@ describe('Build: Der Bot und die Wand', () => {
 
   it('mauert ausserhalb der Spielart Build nie', () => {
     for (const variante of ['nebel', 'klar'] as const) {
-      let partie = erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], SAAT);
+      let partie = erstellePartie({ ...VORGABE_ALT, variante }, [0, 1], SAAT);
       let schritte = 0;
       while (!partie.fertig && schritte < 500) {
         const zug = botZug(sichtFuer(partie, partie.dran));

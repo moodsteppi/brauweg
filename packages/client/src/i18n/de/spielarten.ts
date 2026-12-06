@@ -111,13 +111,15 @@ export default {
 
   // Farbduell
   'spielart.filler.nebel.name': 'Nebel',
-  'spielart.filler.nebel.text': 'Du siehst nur dein Gebiet und dessen Rand.',
+  'spielart.filler.nebel.text': 'Du siehst nur dein Gebiet und dessen Rand. Ideal zum Einstieg.',
   'spielart.filler.klar.name': 'Normal',
-  'spielart.filler.klar.text': 'Das ganze Brett liegt offen – wie im Original.',
+  'spielart.filler.klar.text': 'Das ganze Brett liegt offen. Der Standard: Reagiere auf deinen Gegner.',
   'spielart.filler.build.name': 'Build',
-  'spielart.filler.build.text': 'Offenes Brett, dazu zehn Mauern je Spieler.',
+  'spielart.filler.build.text': 'Offenes Brett mit Mauern. Herausfordernd: Blockiere deinen Gegner.',
   'spielart.filler.extreme.name': 'Extreme',
-  'spielart.filler.extreme.text': 'Großes Brett, sieben Farben, Sterne und zwanzig Mauern.',
+  'spielart.filler.extreme.text': 'Großes Brett, sieben Farben, Sterne und viele Mauern. Der schwerste Modus.',
+  'spielart.filler.vier.name': 'Zu viert',
+  'spielart.filler.vier.text': 'Extreme gegen drei Gegner, mit neun Farben. Die Königsklasse.',
 
   // Eiland
   'spielart.eiland.klar.name': 'Klar',

@@ -16,15 +16,13 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   // Die vier Spielarten: Name auf der Kachel, Satz darunter.
   'filler.spielart.nebel': 'Nebel',
-  'filler.spielart.nebel.text': 'Du siehst nur dein Gebiet und dessen Rand.',
+  'filler.spielart.nebel.text': 'Du siehst nur dein Gebiet und dessen Rand. Ideal zum Einstieg.',
   'filler.spielart.klar': 'Normal',
-  'filler.spielart.klar.text': 'Das ganze Brett liegt offen - wie im Original.',
+  'filler.spielart.klar.text': 'Das ganze Brett liegt offen. Der Standard: Reagiere auf deinen Gegner.',
   'filler.spielart.build': 'Build',
-  'filler.spielart.build.text':
-    'Offenes Brett, dazu zehn Mauern je Spieler - eine je Zug, färben darfst du danach trotzdem.',
+  'filler.spielart.build.text': 'Offenes Brett mit Mauern. Herausfordernd: Blockiere deinen Gegner.',
   'filler.spielart.extreme': 'Extreme',
-  'filler.spielart.extreme.text':
-    'Build auf großem Brett (12 × 11): sieben Farben, acht Sterne und zwanzig Mauern, bis zu zwei je Zug.',
+  'filler.spielart.extreme.text': 'Großes Brett, sieben Farben, Sterne und viele Mauern. Der schwerste Modus.',
   'filler.spielart.wischen': '← wischen zum Wechseln →',
 
   // Menü und Suche

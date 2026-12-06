@@ -4,15 +4,13 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   // Die vier Spielarten: Name auf der Kachel, Satz darunter.
   'filler.spielart.nebel': 'Fog',
-  'filler.spielart.nebel.text': 'You only see your territory and its edge.',
+  'filler.spielart.nebel.text': 'You only see your territory and its edge. Ideal for starting out.',
   'filler.spielart.klar': 'Normal',
-  'filler.spielart.klar.text': 'The whole board is open – just like the original.',
+  'filler.spielart.klar.text': 'The whole board is open. The standard: react to your opponent.',
   'filler.spielart.build': 'Build',
-  'filler.spielart.build.text':
-    'Open board plus ten walls per player – one per turn, and you still get to color afterwards.',
+  'filler.spielart.build.text': 'Open board with walls. Challenging: block your opponent.',
   'filler.spielart.extreme': 'Extreme',
-  'filler.spielart.extreme.text':
-    'Build on a large board (12 × 11): seven colors, eight stars and twenty walls, up to two per turn.',
+  'filler.spielart.extreme.text': 'Large board, seven colors, stars and many walls. The hardest mode.',
   'filler.spielart.wischen': '← swipe to switch →',
 
   // Menü und Suche

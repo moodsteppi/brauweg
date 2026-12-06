@@ -62,7 +62,7 @@ describe('Filler im neuen Hub', () => {
     expect(kachel('Nebel')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(kachel('Build'));
     expect(localStorage.getItem('filler.variante')).toBe('build');
-    expect(screen.getByText(/zehn Mauern je Spieler/)).toBeInTheDocument();
+    expect(screen.getByText(/Blockiere deinen Gegner/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gegen Bot spielen' }));
     await durchatmen();

@@ -81,6 +81,25 @@ export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?:
   runden?: number };
 
 /**
+ * Farbduell zu viert (Niklas, 06.12.2026: „eigener fünfter Knopf, kein
+ * Umschalter"). Im Modul gibt es dafür keine Spielart — es ist Extreme mit
+ * vier Sitzen, und ob vier Sitze gehen, prüft weiter der Server
+ * (`SITZE_JE_SPIELART` in packages/game-filler/src/regeln.ts). Der Client
+ * kennt nur den Knopf: `knopf` ist seine Kennung im Wörterbuch
+ * (`spielart.filler.vier.*`), gestartet wird `art` mit `sitze`.
+ */
+export const FILLER_VIER = { knopf: 'vier', art: 'extreme', sitze: 4 } as const;
+
+export function fillerVierWahl(): StartWahl {
+  return { spiel: 'filler', art: FILLER_VIER.art, sitze: FILLER_VIER.sitze };
+}
+
+/** Steht diese Wahl auf dem Knopf „Zu viert"? */
+export function istFillerVier(wahl: { spiel: string; art?: string | null; sitze?: number }): boolean {
+  return wahl.spiel === 'filler' && wahl.art === FILLER_VIER.art && wahl.sitze === FILLER_VIER.sitze;
+}
+
+/**
  * Eine gemerkte Wahl ohne Spielart und ohne eigene Regeln traegt hoechstens
  * eine alte Kopie der Modulvorgabe (siehe `StartWahl`) — die faellt weg, dann
  * gilt die aktuelle Vorgabe des Moduls.
@@ -484,7 +503,7 @@ export function StartGruppe({
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
   // dem Start die Auswahl. Wie der Server (`gruppenGrenze`): Arena vier.
   const einladbar = g?.arena || gewaehlt.kategorie === 'arena' ? 4 : GRUPPE_MAX;
-  const passt = passtZu(gewaehlt, mitglieder.length);
+  const passt = passtZu(istFillerVier(sichtModus) ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
@@ -783,7 +802,7 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
               {sekunden == null && passt.art !== 'passt' && <em data-art={passt.art}>{passt.art === 'bots' && auffuellen === 'online' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
@@ -1236,7 +1255,7 @@ function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => voi
   </dialog>;
 }
 
-function ModusBlatt({
+export function ModusBlatt({
   fehler,
   katalog,
   gruppe,
@@ -1291,12 +1310,31 @@ function ModusBlatt({
   const config = wahl.config ?? (basis && typeof basis === 'object' ? basis as Record<string, unknown> : undefined);
   // Nichts eingestellt, keine Spielart: Dann ist `config` nur die Modulvorgabe zum Anzeigen.
   const nurVorgabe = !wahl.config && !art && details?.spiel === wahl.spiel && details.vorgabe !== undefined;
+  /*
+   * Farbduell zu viert ist KEINE eigene Spielart des Moduls, sondern Extreme
+   * mit vier Sitzen (`sitzeNurMitRegelsatz`). Der fünfte Knopf setzt deshalb
+   * `art: 'extreme'` und `sitze: 4`; welcher Knopf leuchtet, folgt daraus.
+   */
+  const fillerVier = istFillerVier({ spiel: wahl.spiel, art, sitze: wahl.sitze });
+  const artKnopf = fillerVier ? FILLER_VIER.knopf : art;
   const kurs = kurse.find(k => k.id === art);
-  const artName = gewaehlt && art && (gewaehlt.arten?.length ?? 0) > 1 ? varianten?.find(a => a.id === art)?.name : undefined;
+  const artName = gewaehlt && art && (gewaehlt.arten?.length ?? 0) > 1 ? (fillerVier ? spielartName('filler', FILLER_VIER.knopf) : varianten?.find(a => a.id === art)?.name) : undefined;
   const bild = art && (wahl.spiel === 'golf' && kurs ? inselVon(kurs.id) : spielartBild(wahl.spiel, art));
   const mitVorschau = ['easypoker','filler','eiland','brochess','kegeln','golf'].includes(wahl.spiel);
   /** Eine Spielart wählen: so, wie sie zuletzt gespielt wurde, sonst mit ihrer Vorgabe. */
   function artWaehlen(spiel: string, id: string) {
+    /*
+     * „Zu viert" und Extreme sind im Modul dieselbe Spielart; das Gedächtnis
+     * führt beide unter `filler:extreme` (es merkt nach `art`). Die Kachel
+     * entscheidet deshalb allein über `sitze` — sonst holte ein Tipp auf
+     * Extreme nach einer Partie zu viert wieder vier Sitze zurück, und die
+     * falsche Kachel leuchtete.
+     */
+    if (spiel === 'filler' && (id === FILLER_VIER.knopf || id === FILLER_VIER.art)) {
+      const { sitze: _sitze, ...gemerkt } = zuletzt(gedaechtnis, spiel, FILLER_VIER.art) ?? { spiel, art: FILLER_VIER.art };
+      setWahl(id === FILLER_VIER.knopf ? { ...gemerkt, sitze: FILLER_VIER.sitze } : gemerkt);
+      return;
+    }
     setWahl(zuletzt(gedaechtnis, spiel, id) ?? { spiel, art: id });
   }
   function kursWaehlen(id: string) {
@@ -1319,10 +1357,10 @@ function ModusBlatt({
       : []),
   ];
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
-  const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
+  const freiePlaetze = !!gewaehlt && (fillerVier ? FILLER_VIER.sitze : gewaehlt.max) > gruppe;
   // Ob es einen Tisch genau in Gruppengröße gibt, entscheidet der Server (`seatCounts`); hier
   // nur die Spanne aus dem Katalog, damit der Knopf nicht allein oder zu klein erscheint.
-  const nurWirMoeglich = !!gewaehlt && gruppe >= 2 && gruppe >= gewaehlt.min && gruppe <= gewaehlt.max && gewaehlt.kategorie !== 'arena';
+  const nurWirMoeglich = !!gewaehlt && gruppe >= 2 && (fillerVier ? gruppe === FILLER_VIER.sitze : gruppe >= gewaehlt.min && gruppe <= gewaehlt.max) && gewaehlt.kategorie !== 'arena';
   const fuellenWirksam = fuellen === 'keine' && !nurWirMoeglich ? 'online' : fuellen;
   // Rundenzahl (Tom, 05.12.2026): was das Spiel für die Tischgröße anbietet, die der
   // Server gleich bauen wird — dieselbe Reihenfolge wie in gruppe/dienst.ts (`starten`).
@@ -1385,7 +1423,7 @@ function ModusBlatt({
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
               onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
-              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
+              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
             </button>
@@ -1423,20 +1461,27 @@ function ModusBlatt({
             </Abschnitt>
           ) : (
             <Abschnitt zeichen="🎲" titel="Spielart">
-              <Kachelwahl label="Spielart" gewaehlt={art} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
-                kacheln={gewaehlt.arten.map(a => {
+              <Kachelwahl label="Spielart" gewaehlt={artKnopf} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
+                kacheln={[...gewaehlt.arten.map(a => {
                   const einzel = einzelVon(a.id);
                   return {id:a.id, name:a.name, bild:spielartBild(gewaehlt.spiel, a.id), zeichen:einzel ? MINISPIEL_ZEICHEN[einzel] ?? '🎲' : artZeichen(a.id)};
-                })}/>
+                }),
+                // Farbduell zu viert als eigene fünfte Kachel (Niklas, 06.12.2026) — siehe `fillerVier`.
+                ...(gewaehlt.spiel === 'filler' && gewaehlt.arten.some(a => a.id === FILLER_VIER.art)
+                  ? [{id:FILLER_VIER.knopf, name:spielartName('filler', FILLER_VIER.knopf), zeichen:'👥'}]
+                  : [])]}/>
             </Abschnitt>
           ))}
           {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
             {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
-              ? <Vorschaubrett variante={art} vorgabe={config ?? null}/>
+              ? <Vorschaubrett variante={art} vorgabe={config ?? null} vier={fillerVier}/>
               : bild ? <img src={bild} alt=""/>
               : wahl.spiel === 'golf' && <Suspense fallback={null}><GolfBahnVorschau kurs={art}/></Suspense>}
-            <div><strong>{varianten?.find(a => a.id === art)?.name}</strong>
-              <p>{spielartText(wahl.spiel, art)}</p>
+            {/* Der Name steht schon auf der gewählten Kachel darüber — hier nur der Satz
+                (Niklas, 06.12.2026: „Modusname nicht doppelt"). Golf behält ihn: Dort
+                trägt die Vorschau Par und Sterne des Kurses, und der Name gehört dazu. */}
+            <div>{wahl.spiel === 'golf' && <strong>{varianten?.find(a => a.id === art)?.name}</strong>}
+              <p>{spielartText(wahl.spiel, artKnopf ?? art)}</p>
               {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
             </div>
           </div>}
