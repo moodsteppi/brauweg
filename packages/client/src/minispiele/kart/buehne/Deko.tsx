@@ -28,6 +28,7 @@ import { WAND } from '../physik';
 import { abtastungBei, imWasser, ortAufWeg, randVon, type Strecke } from '../strecke';
 import { gelaendeVon } from './Gelaende';
 import { Kachelschar } from './Kachelschar';
+import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
 import { QUALITAET } from './qualitaet';
 import { STROH_ABSTAND, blumenLuecke, freiVonStrecke, gradAus, zufall } from './gemeinsam';
 
@@ -595,7 +596,7 @@ const KLEINKRAM = new Set(['heu', 'blumen', 'fass', 'kisten', 'karren', 'wegweis
 const KLEIN_SICHT = 150;
 const sichtFuer = (name: string): number => (KLEINKRAM.has(name) ? Math.min(QUALITAET.sicht, KLEIN_SICHT) : QUALITAET.sicht);
 
-const KART_WUENSCHE = KART_MODELLE.map((modell) => ({ modell, ersatz: '' }));
+const KART_WUENSCHE = hdWuensche(KART_MODELLE, HD_BURGHOF);
 const GOLF_WUENSCHE = GOLF_MODELLE.map((modell) => ({ modell }));
 const HUELLE = new Box3();
 const GROESSE = new Vector3();
@@ -608,7 +609,8 @@ function miss(m: Object3D): Fuss {
 
 export function Deko({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
   // `ersatz: ''` hält useModelle davon ab, für eine fehlende Kart-Datei ein Golfmodell gleichen Namens zu nehmen.
-  const kart = useModelle(KART_WUENSCHE, KART_ORDNER);
+  const kartGeladen = useModelle(KART_WUENSCHE, KART_ORDNER);
+  const kart = useMemo(() => ({ fertig: kartGeladen.fertig, modelle: ohneHd(kartGeladen.modelle) }), [kartGeladen.fertig, kartGeladen.modelle]);
   const golf = useModelle(GOLF_WUENSCHE, '');
   const fuss = useMemo(() => {
     if (!kart.fertig) return null;
