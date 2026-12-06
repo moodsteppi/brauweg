@@ -21,6 +21,8 @@ import type {
   StapelSicht,
 } from '../minispiele/bauernskat/sicht';
 import '../minispiele/bauernskat/bauernskat.css';
+import { BauernskatRegelwerk } from '../minispiele/bauernskat/Regelwerk';
+import { RegelBlattTisch, RegelKnopf } from '../tisch-regeln/TischRegeln';
 
 /**
  * Der Bauernskat-Tisch (seit dem 04.12.2026, Türchen 23).
@@ -83,6 +85,7 @@ export function BauernskatTable({
   }, [stichZahl]);
 
   const [abrechnungWeg, setAbrechnungWeg] = useState(false);
+  const [regelnOffen, setRegelnOffen] = useState(false);
   useEffect(() => {
     if (!v?.pause) setAbrechnungWeg(false);
   }, [v?.pause]);
@@ -202,10 +205,18 @@ export function BauernskatTable({
             {SYMBOL[v.spielart]}
             <span className="bs-trumpf-text">{t(`bauernskat.trumpf.${v.spielart}`)}</span>
           </span>
-        ) : (
-          <span className="doko-icon is-leer" aria-hidden="true" />
-        )}
+        ) : null}
+        <RegelKnopf label={t('bauernskat.regelwerk')} onClick={() => setRegelnOffen(true)} />
       </header>
+      {regelnOffen && (
+        <RegelBlattTisch
+          titel={t('bauernskat.regelwerk.titel')}
+          schliessen={t('bauernskat.regelwerk.zu')}
+          onClose={() => setRegelnOffen(false)}
+        >
+          <BauernskatRegelwerk runden={v.runden} schneiderSchwarz={v.schneiderSchwarz} />
+        </RegelBlattTisch>
+      )}
 
       <div className="doko-felt seats-2">
         <KtTisch spiel="bauernskat" szene={szene} />
