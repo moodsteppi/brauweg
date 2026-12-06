@@ -12,13 +12,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
-  type BufferAttribute,
   Color,
   type Group,
   type Mesh,
+  type MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
-  type Points,
   type Sprite,
   Quaternion,
   Vector3,
@@ -29,6 +28,8 @@ import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.
 import { BILDER, useGemalt } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
+import { imWasser } from '../strecke';
+import { flammenStoff, stossen, Tempolinien, Trefferkranz, useEffektpools } from './Effekte';
 import { type Fahrerfigur as Skin, Kopfteile, Rumpfteile } from './Skinteile';
 
 /** Wie hoch die Möwe das Kart auf halbem Weg trägt. */
@@ -221,36 +222,6 @@ export function useKartVorlage(): Object3D | null {
   return kart;
 }
 
-/**
- * Spielerfarbe als Lasur aufs Holz: Der Shader erkennt Holz an seinem
- * Farbton (orange-braun, nicht metallisch) und tönt nur dort — Messing,
- * Leder und Reifen bleiben, die Maserung scheint durch. Jede Farbe braucht
- * einen eigenen Programmschlüssel: Teilen sich zwei Stoffe ein Programm,
- * ruft three `onBeforeCompile` für den zweiten nicht mehr auf, und sein
- * Lack-Uniform fehlte.
- */
-function lackieren(stoff: MeshStandardMaterial, farbe: string): void {
-  const lack = { value: new Color(farbe) };
-  stoff.onBeforeCompile = (s) => {
-    s.uniforms.lack = lack;
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 lack;\nvoid main() {').replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-      {
-        vec3 c = diffuseColor.rgb;
-        float mt = texture2D(metalnessMap, vMapUv).b;
-        float r = max(c.r, 0.001);
-        float gr = c.g / r;
-        float holz = smoothstep(0.08, 0.2, gr) * (1.0 - smoothstep(0.62, 0.85, gr))
-          * (1.0 - smoothstep(0.22, 0.4, c.b / r)) * smoothstep(0.03, 0.09, c.r) * (1.0 - smoothstep(0.35, 0.6, mt));
-        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        diffuseColor.rgb = mix(c, lack * (0.3 + l * 2.6), holz * 0.66);
-      }`,
-    );
-  };
-  stoff.customProgramCacheKey = () => `kartlack-${farbe}`;
-}
-
 interface Kartteile {
   wurzel: Object3D;
   raeder: { vorn: Object3D[]; hinten: Object3D[] };
@@ -258,16 +229,21 @@ interface Kartteile {
   lenkBasis: Quaternion;
 }
 
-function baueKart(vorlage: Object3D, farbe: string): Kartteile {
+/**
+ * Alle Karts tragen die Originalfarben aus Tripo. Bis zum 06.12.2026 tönte
+ * ein Shader das Holz in Spielerfarbe; Robin: „gibts in echt ja auch nicht“,
+ * und die Optik litt darunter. Wer welches Kart fährt, zeigen Skin, Name
+ * und Mini-Karte.
+ */
+function baueKart(vorlage: Object3D): Kartteile {
   const wurzel = vorlage.clone(true);
-  // Ein Stoff je Kart (geteilte Texturen): Lack und das Aufblitzen beim Schub gelten nur für dieses Kart.
+  // Ein Stoff je Kart (geteilte Texturen): Das Aufblitzen beim Schub gilt nur für dieses Kart.
   let stoff: MeshStandardMaterial | null = null;
   wurzel.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;
     if (!stoff) {
       stoff = (m.material as MeshStandardMaterial).clone();
-      lackieren(stoff, farbe);
       // Leuchtstärke fürs Aufblitzen beim Schub (`leuchte`): Mit 1 wurde das ganze Kart mit dem Bloom weiß.
       stoff.emissiveIntensity = 0.5;
     }
@@ -291,20 +267,18 @@ const lenkDreh = new Quaternion();
 
 function KartModell({
   vorlage,
-  farbe,
   figur,
   skin,
   teile,
   knochen,
 }: {
   vorlage: Object3D | null;
-  farbe: string;
   figur: Figurvorlage | null;
   skin: Skin;
   teile: React.RefObject<Kartteile | null>;
   knochen: { current: Fahrerknochen | null };
 }): React.JSX.Element {
-  const kart = useMemo(() => (vorlage ? baueKart(vorlage, farbe) : null), [vorlage, farbe]);
+  const kart = useMemo(() => (vorlage ? baueKart(vorlage) : null), [vorlage]);
   useEffect(() => {
     teile.current = kart;
     return () => {
@@ -459,9 +433,36 @@ function Moewe({ fluegel }: { fluegel: React.RefObject<(Group | null)[]> }): Rea
   );
 }
 
-const FUNKEN = 360;
 // Stufe 0 (Drift, noch nicht geladen) glimmt nur gelblich; danach die Farben vom Konzeptbild.
 const STUFENFARBE = ['#ffe7a3', '#59b8ff', '#ffab3d', '#c46bff'];
+
+/** Bis zu dieser Entfernung zur Kamera sprühen andere Karts Teilchen. */
+const EFFEKT_SICHT = 60;
+
+/** Neigung der Schubflamme um z: von der Öffnung schräg nach hinten oben (Kart-Raum, +X vorn). */
+const FLAMME_WINKEL = 1.15;
+
+/** Staub beim Landen an allen vier Rädern, dazu ein paar gelbe Fünkchen bei harten Landungen. */
+function staubwolke(pools: ReturnType<typeof useEffektpools>, x: number, y: number, z: number, rich: number, je: number, staub: Color, gelb: Color, wucht: number): void {
+  const vx = Math.cos(rich);
+  const vz = Math.sin(rich);
+  for (const [lx, lz] of [
+    [0.67, -0.7],
+    [0.67, 0.7],
+    [-0.67, -0.7],
+    [-0.67, 0.7],
+  ] as const) {
+    const rx = x + vx * lx - vz * lz;
+    const rz = z + vz * lx + vx * lz;
+    for (let m = 0; m < je; m += 1) {
+      const w = Math.random() * Math.PI * 2;
+      const v = 1 + Math.random() * 2.5;
+      pools.wolke.setze(rx, y + 0.12, rz, Math.cos(w) * v, 0.3 + Math.random() * 0.9, Math.sin(w) * v, staub, 0.28 + Math.random() * 0.22, 0.35 + Math.random() * 0.3, -0.5, 1.3, 4);
+    }
+    if (wucht > 0.4)
+      for (let m = 0; m < 3; m += 1) pools.glut.setze(rx, y + 0.2, rz, (Math.random() - 0.5) * 6, 2 + Math.random() * 3, (Math.random() - 0.5) * 6, gelb, 0.14, 0.3, 12);
+  }
+}
 
 /** So lange blitzt ein Kart auf, wenn ein Schub einsetzt (Sekunden). */
 const BLITZ = 0.5;
@@ -506,6 +507,16 @@ interface Teile {
   einschlag: number;
   fluegel: (Group | null)[];
   schirmAuf: number;
+  /** G4: Glühringe der Hinterräder im Drift, Sterne nach Treffern. */
+  radglut: Group | null;
+  kranz: Group | null;
+  /** Federn beim Landen: Stauchung (0 = Ruhe) und ihre Geschwindigkeit; dazu, was im letzten Bild war. */
+  feder: number;
+  federV: number;
+  luftVorher: boolean;
+  vyVorher: number;
+  dreherVorher: number;
+  rettungVorher: number;
 }
 
 export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figur: Figurvorlage | null }): React.JSX.Element {
@@ -532,17 +543,26 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       einschlag: 0,
       fluegel: [],
       schirmAuf: 0,
+      radglut: null,
+      kranz: null,
+      feder: 0,
+      federV: 0,
+      luftVorher: false,
+      vyVorher: 0,
+      dreherVorher: 0,
+      rettungVorher: 0,
     })),
   );
-  const funken = useRef<Points>(null);
-  const daten = useMemo(() => {
-    const ort = new Float32Array(FUNKEN * 3).fill(-999);
-    const farbe = new Float32Array(FUNKEN * 3);
-    const tempo = new Float32Array(FUNKEN * 3);
-    const leben = new Float32Array(FUNKEN);
-    return { ort, farbe, tempo, leben, naechster: 0 };
-  }, []);
+  const pools = useEffektpools();
+  // Zwei Flammenkegel für alle Karts: Sie unterscheiden sich nicht, und ein Stoff kompiliert nur einmal.
+  const flamme = useMemo(() => ({ aussen: flammenStoff('#ffd27a', '#ff4a12'), innen: flammenStoff('#ffffff', '#ffc040') }), []);
+  /** Schubanteil des eigenen Karts (0–1, weich) für die Tempolinien. */
+  const linien = useRef(0);
   const c = useMemo(() => new Color(), []);
+  const farben = useMemo(
+    () => ({ staub: new Color('#d9c29a'), schnee: new Color('#ffffff'), wasser: new Color('#9fd8ff'), gelb: new Color('#ffd84a'), glut: new Color('#ff9a3a') }),
+    [],
+  );
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
   useFrame(({ clock, camera }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
@@ -558,6 +578,49 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       // Nase hoch beim Sprung, sanft nach unten im Gleitflug; beim Trick einmal ganz um die Längsachse.
       g.rotation.z = k.gleiter ? -0.08 : k.luft ? Math.max(-0.3, Math.min(0.25, k.vy * 0.03)) : 0;
       g.rotation.x = k.trick > 0 ? (1 - k.trick / 0.45) * Math.PI * 2 : ort.rettung >= 0 ? Math.sin(clock.elapsedTime * 3) * 0.12 : 0;
+      const ich = i === rennen.current.ich;
+      // Teilchen nur, wo man sie sieht: Ein Kart am anderen Ende der Strecke sprüht ins Leere.
+      const nahGenug = ich || camera.position.distanceToSquared(g.position) < EFFEKT_SICHT * EFFEKT_SICHT;
+
+      // Landen: Das Kart staucht sich und federt nach (gedämpfte Feder), dazu Staub an den Rädern.
+      if (t.luftVorher && !k.luft && ort.rettung < 0) {
+        const wucht = Math.min(1, Math.abs(t.vyVorher) / 14);
+        t.federV = -1.4 * (0.25 + wucht);
+        // Staub nur nach echten Sprüngen: Der Hüpfer vor jedem Drift hätte sonst eine Dauerspur gezogen.
+        if (nahGenug && wucht > 0.3) staubwolke(pools, k.x, k.boden, k.z, k.rich, 2 + Math.round(wucht * 5), farben.staub, farben.gelb, wucht);
+        if (ich && wucht > 0.3) stossen(wucht * 0.6);
+      }
+      if (k.luft) t.vyVorher = k.vy;
+      t.luftVorher = k.luft;
+      t.federV += (-110 * t.feder - 9 * t.federV) * dt;
+      t.feder = Math.max(-0.3, Math.min(0.2, t.feder + t.federV * dt));
+      g.scale.set(1 - t.feder * 0.6, 1 + t.feder, 1 - t.feder * 0.6);
+
+      // Treffer: weiße Wolke, Sterne kreisen über dem Kopf, solange der Dreher läuft.
+      if (k.dreher > t.dreherVorher + 0.05) {
+        if (nahGenug)
+          for (let m = 0; m < 14; m += 1) {
+            const w = Math.random() * Math.PI * 2;
+            const v = 2 + Math.random() * 3;
+            pools.wolke.setze(k.x, k.y + 1.2, k.z, Math.cos(w) * v, 1 + Math.random() * 2.5, Math.sin(w) * v, farben.schnee, 0.7 + Math.random() * 0.5, 0.6 + Math.random() * 0.3, 2, 1.2, 3);
+          }
+        if (ich) stossen(0.6);
+      }
+      t.dreherVorher = k.dreher;
+      if (t.kranz) {
+        t.kranz.visible = k.dreher > 0;
+        if (k.dreher > 0) t.kranz.rotation.y = clock.elapsedTime * 7;
+      }
+
+      // Ins Wasser gefallen (die Möwe kommt): ein Platscher.
+      if (k.rettung > 0 && t.rettungVorher <= 0 && nahGenug && imWasser(rennen.current.strecke, k.x, k.z)) {
+        for (let m = 0; m < 30; m += 1) {
+          const w = Math.random() * Math.PI * 2;
+          const v = 1.5 + Math.random() * 3.5;
+          pools.wolke.setze(k.x, rennen.current.strecke.wasser + 0.2, k.z, Math.cos(w) * v, 4 + Math.random() * 5, Math.sin(w) * v, farben.wasser, 0.35 + Math.random() * 0.4, 0.9 + Math.random() * 0.4, 14, 0.5);
+        }
+      }
+      t.rettungVorher = k.rettung;
       const s = t.schatten;
       if (s) {
         const ueber = Math.max(0, ort.y - k.boden);
@@ -567,8 +630,18 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       }
       if (t.flammen) {
         t.flammen.visible = k.boost > 0;
-        t.flammen.scale.set(0.8 + Math.random() * 0.5, 1, 1);
+        // Die Länge zuckt; die Kegel liegen längs der y-Achse ihrer Gruppe.
+        if (k.boost > 0) t.flammen.scale.set(1, 0.8 + Math.random() * 0.45, 1);
       }
+      if (k.boost > 0 && nahGenug && Math.random() < dt * 40) {
+        // Glut aus dem Auspuff, die nach hinten wegfliegt.
+        const vx = Math.cos(k.rich);
+        const vz = Math.sin(k.rich);
+        const ax = k.x + vx * AUSPUFF[0] - vz * AUSPUFF[2];
+        const az = k.z + vz * AUSPUFF[0] + vx * AUSPUFF[2];
+        pools.glut.setze(ax, k.y + AUSPUFF[1] + 0.2, az, -vx * 6 + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, -vz * 6 + (Math.random() - 0.5) * 2, farben.glut, 0.12 + Math.random() * 0.1, 0.35, 3, 0, 1);
+      }
+      if (ich) linien.current += ((k.boost > 0 ? 1 : 0) - linien.current) * Math.min(1, dt * (k.boost > 0 ? 8 : 3));
       // Schub setzt ein: kurz aufblitzen, in der Farbe der Driftstufe (sonst Gold), danach flackern, solange er läuft.
       if (k.boost > t.boostVorher + 0.05) {
         t.blitz = BLITZ;
@@ -621,43 +694,55 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       if (t.fahrerKnochen.current && camera.position.distanceToSquared(g.position) < FAHRER_SICHT * FAHRER_SICHT)
         bewegeFahrer(t.fahrerKnochen.current, t.einschlag, t.lehnen, t.jubel, k.boost > 0, clock.elapsedTime + i * 1.7, k.luft ? 0 : k.tempo);
 
-      // Funken: im Drift an den Hinterrädern, in der Farbe der Stufe — nur am Boden.
+      // Drift: Die Hinterräder glühen in der Farbe der Stufe, Funken sprühen nach hinten und zur Seite,
+      // je Stufe mehr und größer; in der lila Stufe fliegen Sterne mit (Effektblatt).
       const n = k.drift !== 0 ? stufe(k.ladung) : 0;
-      if (k.drift !== 0 && !k.luft) {
+      const driftAmBoden = k.drift !== 0 && !k.luft;
+      if (t.radglut) {
+        t.radglut.visible = (driftAmBoden && n > 0);
+        if (t.radglut.visible) {
+          for (const ring of t.radglut.children) {
+            const m = (ring as Mesh).material as MeshBasicMaterial;
+            m.color.set(STUFENFARBE[n]!);
+            m.opacity = 0.65 + 0.35 * Math.sin(clock.elapsedTime * 30 + i);
+          }
+        }
+      }
+      if (driftAmBoden && nahGenug) {
         c.set(STUFENFARBE[n]!);
         const vorX = Math.cos(k.rich);
         const vorZ = Math.sin(k.rich);
         for (const seite of [-1, 1]) {
-          for (let m = 0; m < (n > 0 ? 3 : 1); m += 1) {
-            const p = daten.naechster;
-            daten.naechster = (p + 1) % FUNKEN;
+          for (let m = 0; m < (n > 0 ? 2 + n : 1); m += 1) {
             // An der Aufstandsfläche der Hinterräder (Tripo-Kart: Achse bei x −0,67, Spur ±0,7).
             const bx = k.x - vorX * 0.8 - vorZ * seite * 0.72;
             const bz = k.z - vorZ * 0.8 + vorX * seite * 0.72;
-            daten.ort.set([bx, k.y + 0.15, bz], p * 3);
-            daten.tempo.set([-vorX * 3 + (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2.5, -vorZ * 3 + (Math.random() - 0.5) * 4], p * 3);
-            daten.farbe.set([c.r, c.g, c.b], p * 3);
-            daten.leben[p] = 0.25 + Math.random() * 0.2;
+            const raus = 1 + Math.random() * 2.5;
+            pools.glut.setze(
+              bx,
+              k.y + 0.12,
+              bz,
+              -vorX * (3 + Math.random() * 4) - vorZ * seite * raus,
+              0.8 + Math.random() * 2.2,
+              -vorZ * (3 + Math.random() * 4) + vorX * seite * raus,
+              c,
+              n > 0 ? 0.14 + n * 0.05 + Math.random() * 0.08 : 0.12,
+              0.22 + Math.random() * 0.22,
+              9,
+              0,
+              2,
+            );
           }
+        }
+        if (n === 3 && Math.random() < dt * 9) {
+          const seite = Math.random() < 0.5 ? -1 : 1;
+          pools.stern.setze(k.x - vorX * 0.9 - vorZ * seite * 0.9, k.y + 0.5, k.z - vorZ * 0.9 + vorX * seite * 0.9, -vorX * 2, 1.5, -vorZ * 2, c, 0.3, 0.6, 2);
         }
       }
     });
-    for (let p = 0; p < FUNKEN; p += 1) {
-      if (daten.leben[p]! <= 0) {
-        daten.ort[p * 3 + 1] = -999;
-        continue;
-      }
-      daten.leben[p] -= dt;
-      daten.tempo[p * 3 + 1] -= 9 * dt;
-      daten.ort[p * 3] += daten.tempo[p * 3]! * dt;
-      daten.ort[p * 3 + 1] += daten.tempo[p * 3 + 1]! * dt;
-      daten.ort[p * 3 + 2] += daten.tempo[p * 3 + 2]! * dt;
-    }
-    const geo = funken.current?.geometry;
-    if (geo) {
-      (geo.getAttribute('position') as BufferAttribute).needsUpdate = true;
-      (geo.getAttribute('color') as BufferAttribute).needsUpdate = true;
-    }
+    pools.glut.schritt(dt);
+    pools.stern.schritt(dt);
+    pools.wolke.schritt(dt);
   });
   // Runde, weiche Funken statt der eckigen Standardpunkte.
   const glut = useGemalt(32, 32, (g) => {
@@ -695,7 +780,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 t.koerper = g;
               }}
             >
-              <KartModell vorlage={vorlage} farbe={f.farbe} figur={figur} skin={f.figur as Skin} teile={t.kart} knochen={t.fahrerKnochen} />
+              <KartModell vorlage={vorlage} figur={figur} skin={f.figur as Skin} teile={t.kart} knochen={t.fahrerKnochen} />
               <sprite
                 ref={(sp) => {
                   t.schein = sp;
@@ -712,12 +797,38 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 }}
                 visible={false}
               >
-                {/* Aus der Auspufföffnung, schräg nach hinten oben. */}
-                <mesh position={[AUSPUFF[0] - 0.3, AUSPUFF[1] + 0.25, AUSPUFF[2]]} rotation-z={Math.PI / 2 + 0.75}>
-                  <coneGeometry args={[0.2, 0.9, 10]} />
-                  <meshBasicMaterial color="#7fd0ff" transparent opacity={0.85} blending={AdditiveBlending} depthWrite={false} />
-                </mesh>
+                {/* Aus der Auspufföffnung schräg nach hinten oben: Die Gruppe sitzt an der Öffnung, ihre y-Achse
+                    zeigt die Flamme entlang; die Kegel stehen mit der breiten Seite an der Öffnung. */}
+                <group position={AUSPUFF} rotation-z={FLAMME_WINKEL}>
+                  <mesh position={[0, 0.8, 0]} material={flamme.aussen}>
+                    <coneGeometry args={[0.3, 1.6, 14, 1, true]} />
+                  </mesh>
+                  <mesh position={[0, 0.5, 0]} material={flamme.innen}>
+                    <coneGeometry args={[0.16, 1.0, 12, 1, true]} />
+                  </mesh>
+                </group>
               </group>
+              <group
+                ref={(g) => {
+                  t.radglut = g;
+                }}
+                visible={false}
+                userData={{ ohneGlanz: true }}
+              >
+                {/* Glühring außen an jedem Hinterrad, in der Ebene des Rads. */}
+                {[-1, 1].map((seite) => (
+                  <mesh key={seite} position={[-0.668, RAD_R.h, seite * 0.88]}>
+                    <torusGeometry args={[RAD_R.h * 0.9, 0.06, 6, 28]} />
+                    <meshBasicMaterial transparent blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+                  </mesh>
+                ))}
+              </group>
+              <Trefferkranz
+                karte={pools.sternKarte}
+                kranz={(g) => {
+                  t.kranz = g;
+                }}
+              />
               <group
                 ref={(g) => {
                   t.schirm = g;
@@ -738,13 +849,10 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
           </group>
         );
       })}
-      <points ref={funken} frustumCulled={false}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[daten.ort, 3]} />
-          <bufferAttribute attach="attributes-color" args={[daten.farbe, 3]} />
-        </bufferGeometry>
-        <pointsMaterial map={glut} size={0.26} vertexColors transparent blending={AdditiveBlending} depthWrite={false} />
-      </points>
+      <primitive object={pools.glut.punkte} />
+      <primitive object={pools.stern.punkte} />
+      <primitive object={pools.wolke.punkte} />
+      <Tempolinien an={linien} />
     </group>
   );
 }

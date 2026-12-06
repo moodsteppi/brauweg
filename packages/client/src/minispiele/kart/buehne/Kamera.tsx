@@ -14,6 +14,7 @@ import { type PerspectiveCamera, Vector3 } from 'three';
 import { stufe, winkelDiff } from '../physik';
 import { type Rennen, rennenSchritt } from '../rennen';
 import { type Anzeigestand, type Steuerung, TAKT } from './gemeinsam';
+import { kameraStoss } from './Effekte';
 import { type Anzeigeort, anzeigeOrt } from './Karts';
 
 const NAH = import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('nah');
@@ -74,6 +75,15 @@ export function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; la
     kamera.position.lerp(KAMERA_ZIEL, zug);
     blick.current.lerp(BLICK, 1 - Math.exp(-dt * 10));
     kamera.lookAt(blick.current);
+    // Kamerastoß (Landen, Treffer): kurz um Blick- und Querachse zittern, nicht verschieben —
+    // ein Versatz ließe das eigene Kart im Bild springen.
+    const st = kameraStoss.staerke;
+    if (st > 0.002) {
+      const z = clock.elapsedTime;
+      kamera.rotateZ(Math.sin(z * 53) * 0.022 * st);
+      kamera.rotateX(Math.sin(z * 41 + 1.3) * 0.018 * st);
+      kameraStoss.staerke = st * Math.exp(-dt * 7);
+    }
   });
   return null;
 }
