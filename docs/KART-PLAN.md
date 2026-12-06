@@ -187,7 +187,7 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 - **Online hält nichts an:** Hochkant zeigt nur die Bitte ums Drehen, die Uhr läuft weiter. Ein verdeckter Tab bleibt dagegen stehen, sein Kart fällt zurück (offen).
 - **Bildschirm** `screens/Kartrennen.tsx`: Quick-Play (Vierertisch, Bots füllen auf), allein gegen Bots (ohne Server, wie die Probe) und Freundestisch für 2–8 mit Code. Dazu Warteraum, Bereit-Blatt mit Aufstellung und Endstand vom Server. Bühne und Steuerung teilen Probe und Online (`Rennbild.tsx`).
 - **Spieleliste:** Echtzeit-Reihe und Moduswahl der Startseite, Banner `hub/banner-kart.webp` (aus `entwuerfe/kartrennen/roh/a-burghof.png`). `FREIGABE`: web spielbar, App bald (iPhone-Leistung erst in Schnitt 9).
-- **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys.
+- **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys. Wer neu lädt und an den Tisch zurückkehrt, startet sein Kart wieder an der Ampel: Den eigenen Stand verwahrt niemand. Abhilfe wäre ein Funkstand des Gastgebers für das zurückgekehrte Kart.
 
 **Schnitt 5 im Kurzen:**
 - **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
