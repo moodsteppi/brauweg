@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { LEER, alsListe, ausListe, lege, raeume, summe, tippe, weniger, zieleAus } from './zettel';
+import {
+  LEER,
+  alsListe,
+  ausListe,
+  bereinige,
+  lege,
+  raeume,
+  summe,
+  tippe,
+  weniger,
+  zieleAus,
+} from './zettel';
 
 const ZIELE = zieleAus({ waehlbar: [4, 5], angreifbar: [9], verstaerkbar: [1] });
 
@@ -32,6 +43,20 @@ describe('Zettel im Gebote-Modell', () => {
     expect(alsListe(z)).toEqual([4, 9]);
     expect(alsListe(weniger(z, 4))).toEqual([9]);
     expect(weniger(z, 7)).toBe(z);
+  });
+
+  it('nimmt ein Kettenfeld erst als Ziel, wenn sein vorderes Feld liegt', () => {
+    // Feld 14 haengt an 4 (Kette aus der Sicht).
+    const sicht = { waehlbar: [4, 5], kette: { 14: [4] } };
+    expect(zieleAus(sicht).has(14)).toBe(false);
+    const vorne = tippe(LEER, 4, 3, zieleAus(sicht));
+    expect(zieleAus(sicht, vorne).has(14)).toBe(true);
+    const beide = tippe(vorne, 14, 3, zieleAus(sicht, vorne));
+    expect(alsListe(beide)).toEqual([4, 14]);
+    // Vorderes Feld weg: Das hintere haengt in der Luft und faellt mit.
+    expect(alsListe(bereinige(raeume(beide, 4), sicht.kette))).toEqual([]);
+    // Solange es haengt, bleibt der Zettel derselbe.
+    expect(bereinige(beide, sicht.kette)).toBe(beide);
   });
 
   it('nimmt nichts an, was kein Ziel ist', () => {

@@ -132,6 +132,8 @@ const sicht: EilandSicht = {
   zuschauer: false,
   flussRichtungen: fluss,
   bruecke,
+  bau: new Array<number | null>(S * S).fill(null),
+  kette: {},
 };
 for (const p of waehlbar) preis[p] = gelaende[p] === 3 && !bruecke[p] ? 2 : 1;
 for (const p of angreifbar) preis[p] = bruecke[p] ? 1 : 2;
@@ -162,24 +164,24 @@ function Huelle(): React.JSX.Element {
         const posten = angreifbar[0] ?? at(5, 1);
         const felder: NonNullable<EilandSicht['letzte']>['felder'] = [];
         if (a !== undefined) {
-          felder.push({ platz: a, gebote: { [sitz]: 1 }, ergebnis: 'eingenommen', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
+          felder.push({ platz: a, gebote: { [sitz]: 1 }, ergebnis: 'eingenommen', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false }, kettenbruch: [] });
           neu.besitzer[a] = sitz;
           neu.stufe[a] = 1;
         }
         if (b !== undefined) {
-          felder.push({ platz: b, gebote: { [sitz]: 1, [gegnerVon]: 1 }, ergebnis: 'umkaempft', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: null, stufe: 0, umkaempft: true } });
+          felder.push({ platz: b, gebote: { [sitz]: 1, [gegnerVon]: 1 }, ergebnis: 'umkaempft', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: null, stufe: 0, umkaempft: true }, kettenbruch: [] });
           neu.umkaempft[b] = true;
         }
-        felder.push({ platz: posten, gebote: { [sitz]: 3, [gegnerVon]: 1 }, ergebnis: 'erobert', vorher: { besitzer: gegnerVon, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
+        felder.push({ platz: posten, gebote: { [sitz]: 3, [gegnerVon]: 1 }, ergebnis: 'erobert', vorher: { besitzer: gegnerVon, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false }, kettenbruch: [] });
         neu.besitzer[posten] = sitz;
         const v = verstaerkbar[0];
         if (v !== undefined) {
-          felder.push({ platz: v, gebote: { [sitz]: 2 }, ergebnis: 'verstaerkt', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 2, umkaempft: false } });
+          felder.push({ platz: v, gebote: { [sitz]: 2 }, ergebnis: 'verstaerkt', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 2, umkaempft: false }, kettenbruch: [] });
           neu.stufe[v] = 2;
         }
         const w2 = verstaerkbar[3];
         if (w2 !== undefined) {
-          felder.push({ platz: w2, gebote: { [sitz]: 2, [gegnerVon]: 1 }, ergebnis: 'gebrochen', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
+          felder.push({ platz: w2, gebote: { [sitz]: 2, [gegnerVon]: 1 }, ergebnis: 'gebrochen', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false }, kettenbruch: [] });
         }
         void c;
         felder.sort((x, y) => x.platz - y.platz);

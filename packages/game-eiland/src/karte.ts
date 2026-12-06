@@ -240,13 +240,27 @@ export function wuerfleKarte(regeln: EilandRegeln, zufall: () => number): Eiland
   const geschuetzt = (platz: number): boolean => eckAbstand(platz) <= 1;
   const frei = (platz: number): boolean => gelaende[platz] === GRAS && !geschuetzt(platz);
   const ziehe = (n: number): number => Math.floor(zufall() * n);
+  const lage = mittellage(regeln);
 
   // --- Seen ---------------------------------------------------------------
   for (let i = 0; i < regeln.seen; i++) {
     // Drei bis fuenf Felder je See. Groesser waere ein Meer, kleiner ein
     // Tuempel, den man nicht als Hindernis wahrnimmt.
     const groesse = 3 + ziehe(3);
-    const keim = ziehe(felder);
+    /*
+     * Gibt es Fluesse, liegt der ERSTE See in der Mitte (seit dem 06.12.2026,
+     * zweite Regelrunde): Dort muenden die Fluesse, die zwischen den
+     * Startgebieten herunterlaufen (siehe `legeFluss`). Ohne ihn muesste ein
+     * Fluss, der durch die Mitte soll, bis an den gegenueberliegenden Rand
+     * laufen — quer ueber die ganze Karte —, und fuer einen zweiten waere
+     * kein Platz mehr.
+     */
+    let keim = ziehe(felder);
+    if (i === 0 && (regeln.fluesse ?? 0) > 0) {
+      for (let anlauf = 0; anlauf < 20 && !(lage.mitte(keim) && frei(keim)); anlauf++) {
+        keim = ziehe(felder);
+      }
+    }
     if (!frei(keim)) continue;
     const see = [keim];
     gelaende[keim] = WASSER;
@@ -262,7 +276,7 @@ export function wuerfleKarte(regeln: EilandRegeln, zufall: () => number): Eiland
 
   // --- Fluesse ------------------------------------------------------------
   for (let i = 0; i < (regeln.fluesse ?? 0); i++) {
-    legeFluss(regeln, gelaende, flussRichtungen, eckAbstand, ziehe);
+    legeFluss(regeln, gelaende, flussRichtungen, eckAbstand, ziehe, lage);
   }
 
   // --- Berge --------------------------------------------------------------
@@ -287,7 +301,49 @@ export function wuerfleKarte(regeln: EilandRegeln, zufall: () => number): Eiland
 }
 
 /**
+ * Wo die Mitte ZWISCHEN den Startgebieten liegt.
+ *
+ * - `zwischen`: Felder, die von beiden Startecken (fast) gleich weit
+ *   entfernt sind — hoechstens zwei Schritte Unterschied. Auf der
+ *   quadratischen Karte ist das die Diagonale von oben links nach unten
+ *   rechts, also genau die Linie, die jeder Weg von einer Ecke zur anderen
+ *   kreuzen muss.
+ * - `mitte`: das Kartenzentrum, ein Fuenftel der Kartenseite in jede
+ *   Richtung (auf 10 × 10 die mittleren vier mal vier Felder).
+ */
+export interface Mittellage {
+  readonly zwischen: (platz: number) => boolean;
+  readonly mitte: (platz: number) => boolean;
+}
+
+export function mittellage(regeln: EilandRegeln): Mittellage {
+  const { spalten, zeilen } = regeln;
+  const a = startEcke(0, spalten, zeilen);
+  const b = startEcke(1, spalten, zeilen);
+  const cx = (spalten - 1) / 2;
+  const cy = (zeilen - 1) / 2;
+  return {
+    zwischen: (p) => Math.abs(abstand(p, a, spalten) - abstand(p, b, spalten)) <= 2,
+    mitte: (p) =>
+      Math.abs((p % spalten) - cx) <= spalten / 5 && Math.abs(Math.floor(p / spalten) - cy) <= zeilen / 5,
+  };
+}
+
+/**
  * Eine Flusskette legen — oder, wenn sie misslingt, gar keine.
+ *
+ * SEIT DEM 06.12.2026 (zweite Regelrunde, mit Niklas) laeuft ein Fluss
+ * ZWISCHEN den Startgebieten durch die Mitte. Vorher lag er irgendwo, und
+ * meistens am Rand — dort beruehrt ihn kein Weg zum Gegner, und er war
+ * Zierde. Jetzt gilt:
+ *   - er beginnt an einem Rand oder See, der zwischen den Gebieten liegt
+ *     (`Mittellage.zwischen`), oder an einem See in der Mitte;
+ *   - er laeuft bevorzugt auf dieser Linie weiter (dreifaches Gewicht);
+ *   - er muss die Mitte beruehren, und mindestens die Haelfte seiner Felder
+ *     liegt zwischen den Gebieten — sonst wird neu angesetzt.
+ * Damit kreuzt er den Weg von Ecke zu Ecke, und weil die Linie von beiden
+ * gleich weit weg ist, kostet er beide gleich viel. Ob das im Einzelfall
+ * stimmt, misst weiter die Fairnesspruefung.
  *
  * Ein Fluss beginnt am Kartenrand oder an einem See und laeuft, bis er wieder
  * auf Rand oder See trifft: Ein Band, das mitten auf der Wiese aufhoert, sieht
@@ -309,16 +365,19 @@ function legeFluss(
   richtungen: number[],
   eckAbstand: (platz: number) => number,
   ziehe: (n: number) => number,
+  lage: Mittellage,
 ): void {
   const { spalten, zeilen } = regeln;
   const felder = spalten * zeilen;
   /*
-   * Hoechstens so lang wie die laengere Kartenseite. Laenger und er maeandert
-   * quer ueber die halbe Karte; bei zwei Fluessen waere dann jeder dritte Weg
-   * doppelt so teuer, und die Fairnesspruefung fande kaum noch eine Karte.
+   * Hoechstens so lang wie die laengere Kartenseite plus zwei. Laenger und er
+   * maeandert quer ueber die halbe Karte; bei zwei Fluessen waere dann jeder
+   * dritte Weg doppelt so teuer, und die Fairnesspruefung fande kaum noch
+   * eine Karte. Die zwei sind die Treppe: Wer auf der Diagonale bleibt,
+   * braucht fuer dieselbe Strecke mehr Felder als geradeaus.
    */
   const MIN = 4;
-  const MAX = Math.max(spalten, zeilen);
+  const MAX = Math.max(spalten, zeilen) + 2;
   const xy = (p: number): [number, number] => [p % spalten, Math.floor(p / spalten)];
   const schritt = (p: number, bit: number): number | null => {
     const [x, y] = xy(p);
@@ -347,9 +406,15 @@ function legeFluss(
    * ein Feld am See (Band kommt aus dem See). Zwanzig Anlaeufe, dann faellt
    * der Fluss aus — eine Karte mit einem Fluss weniger ist immer noch eine.
    */
-  for (let anlauf = 0; anlauf < 20; anlauf++) {
+  /*
+   * Sechzig Anlaeufe statt zwanzig wie frueher: Der Anfang muss jetzt auf der
+   * Linie zwischen den Gebieten liegen, und das trifft ein gezogenes Feld nur
+   * selten.
+   */
+  for (let anlauf = 0; anlauf < 60; anlauf++) {
     const start = ziehe(felder);
     if (!taugt(start, null, new Set())) continue;
+    if (!lage.zwischen(start) && !lage.mitte(start)) continue;
     const muendungen = ALLE.filter((bit) => {
       const n = schritt(start, bit);
       return n === null || gelaende[n] === WASSER;
@@ -378,7 +443,9 @@ function legeFluss(
           const n = schritt(hier, bit);
           return n === null || gelaende[n] === WASSER;
         });
-        if (ausgaenge.length > 0 && (ziehe(2) === 0 || kette.length >= MAX)) {
+        // Erst muenden, wenn er durch die Mitte gelaufen ist.
+        const warMitte = kette.some((p) => lage.mitte(p));
+        if (warMitte && ausgaenge.length > 0 && (ziehe(2) === 0 || kette.length >= MAX)) {
           ende = ausgaenge[ziehe(ausgaenge.length)]!;
           break;
         }
@@ -391,7 +458,8 @@ function legeFluss(
         if (n === null || !taugt(n, hier, inKette)) continue;
         // Das neue Glied darf ausser `hier` kein Kettenglied beruehren.
         if (vorher !== null && nachbarn(n, spalten, zeilen).includes(vorher)) continue;
-        const gewicht = bit === laufrichtung ? 3 : 1;
+        // Auf der Linie zwischen den Gebieten bleiben: dreifach.
+        const gewicht = (bit === laufrichtung ? 3 : 1) * (lage.zwischen(n) ? 3 : 1);
         for (let g = 0; g < gewicht; g++) wahl.push(bit);
       }
       if (wahl.length === 0) break;
@@ -405,6 +473,8 @@ function legeFluss(
     }
 
     if (ende === null) continue; // Steckengeblieben: neuer Anlauf, nichts geschrieben.
+    // Zu weit vom Weg zwischen den Gebieten abgekommen: neuer Anlauf.
+    if (kette.filter((p) => lage.zwischen(p)).length * 2 < kette.length) continue;
     bits[bits.length - 1] = bits[bits.length - 1]! | ende;
     kette.forEach((p, i) => {
       gelaende[p] = FLUSS;

@@ -42,6 +42,8 @@ export interface EilandSicht {
   umkaempft: boolean[];
   /** Eingenommenes Flussfeld. Nie verstaerkbar, kein Eigenwiderstand. */
   bruecke: boolean[];
+  /** Halbe Bruecke: der Sitz mit Baufortschritt auf diesem Fluss, sonst null. */
+  bau: (number | null)[];
   punkte: Record<number, number>;
   gesammelt: Record<number, number>;
   kontingent: Record<number, number>;
@@ -53,6 +55,8 @@ export interface EilandSicht {
   angreifbar: number[];
   /** Eigene Stufe-1-Felder: verteidigen, ab zwei Kacheln verstaerken (Bruecke nur halten). */
   verstaerkbar: number[];
+  /** Kettenfelder und die vorderen Felder, an denen sie haengen (siehe zettel.ts). */
+  kette: Record<number, number[]>;
   /** Kacheln ohne Gegenwehr je Platz (Einnehmen 1, Fluss 2, Erobern 2, Bruecke 1, Verstaerken 2), sonst 0. */
   preis: number[];
   runde: number;
@@ -68,6 +72,7 @@ export interface EilandSicht {
       ergebnis: EilandErgebnis;
       vorher: { besitzer: number | null; stufe: number; umkaempft: boolean };
       nachher: { besitzer: number | null; stufe: number; umkaempft: boolean };
+      kettenbruch: number[];
     }[];
     /** Felder mit mehreren Bietern und einem Sieger; `einsatz` = Sitze, die gesetzt haben. */
     kaempfe: { platz: number; sieger: number; einsatz: number[] }[];
@@ -88,6 +93,7 @@ export interface EilandSicht {
 
 /** Wie ein Feld in der Rundenaufloesung ausging, siehe packages/game-eiland/src/partie.ts. */
 export type EilandErgebnis =
+  | 'gebaut'
   | 'eingenommen'
   | 'umkaempft'
   | 'erobert'

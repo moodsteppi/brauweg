@@ -52,6 +52,7 @@ export default {
   'eiland.feld.umkaempft': 'contested',
   'eiland.feld.befestigt': 'fortified',
   'eiland.feld.bruecke': 'with bridge',
+  'eiland.feld.halbeBruecke': 'bridge half built',
   'eiland.feld.kacheln.eins': 'one tile placed',
   'eiland.feld.kacheln.mehr': '{n} tiles placed',
   'eiland.feld.stadt': 'town',
