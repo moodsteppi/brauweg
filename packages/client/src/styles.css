@@ -16383,20 +16383,32 @@ span.hub-angebot-art.poker-jeton-stapel {
 .fl-kantenziel[data-quer] { height: 22px; margin-top: -11px; }
 /* Der sichtbare Strich. Als Pseudoelement, damit die Trefferflaeche gross
    bleibt und die Anzeige klein. */
+/* Seit dem 06.12.2026 dezent (Punkt 19): eine duenne helle Linie statt eines
+   hohlen Mauerumrisses an jeder erlaubten Kante — mit dem Umriss wurde das
+   ganze Brett zum Gitter, und man sah die Felder nicht mehr, um die es geht.
+   Den vollen Umriss traegt nur die Kante unter dem Finger bzw. die, an der
+   die gezogene Mauer gerade einrastet. */
 .fl-kantenziel::after {
   content: '';
   position: absolute;
   inset: 0;
   margin: auto;
-  border-radius: 3px;
-  background: rgba(29, 29, 29, 0.34);
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+  transition: width 140ms ease, height 140ms ease, background 140ms ease;
 }
-.fl-kantenziel:not([data-quer])::after { width: 5px; height: 78%; }
-.fl-kantenziel[data-quer]::after { height: 5px; width: 78%; }
+.fl-kantenziel:not([data-quer])::after { width: 2px; height: 46%; }
+.fl-kantenziel[data-quer]::after { height: 2px; width: 46%; }
 .fl-kantenziel:hover::after,
-.fl-kantenziel:focus-visible::after { background: rgba(29, 29, 29, 0.72); }
-.fl-kantenziel:active::after { background: #1d1d1d; }
+.fl-kantenziel:focus-visible::after,
+.fl-kantenziel:active::after,
+.fl-kantenziel[data-rastet]::after {
+  background: rgba(29, 29, 29, 0.35);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.fl-kantenziel:not([data-quer]):is(:hover, :focus-visible, :active, [data-rastet])::after { width: 6px; height: 82%; }
+.fl-kantenziel[data-quer]:is(:hover, :focus-visible, :active, [data-rastet])::after { height: 6px; width: 82%; }
 
 /* Solange gebaut wird, tritt das Brett zurueck — sonst konkurrieren
    sechsundfuenfzig bunte Felder mit den Kanten, die man treffen soll. */
@@ -18705,3 +18717,112 @@ html.tablet.tablet-quer {
 .poker-geist-dreh { display: block; }
 .poker-gezogen .poker-karte,
 .poker-geist-dreh .poker-karte { display: block; }
+
+/* -- Farbduell, Ueberarbeitung vom 06.12.2026: Bewegung und Ziehen ---------- */
+
+/* Eine neue Mauer waechst aus der Kantenmitte, federt kurz nach, und die
+   Kante leuchtet einmal auf (Punkt 18) — eigene wie gegnerische. Skaliert
+   wird nur entlang der Kante, die Dicke bleibt, sonst sieht es aus wie ein
+   aufgeblasener Punkt. */
+.fl-wand[data-neu]:not([data-quer]) { animation: fl-wand-senkrecht 260ms cubic-bezier(0.34, 1.56, 0.64, 1), fl-wand-glanz 700ms ease-out; }
+.fl-wand[data-neu][data-quer] { animation: fl-wand-waagerecht 260ms cubic-bezier(0.34, 1.56, 0.64, 1), fl-wand-glanz 700ms ease-out; }
+@keyframes fl-wand-senkrecht { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes fl-wand-waagerecht { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fl-wand-glanz {
+  0%, 30% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 10px 3px rgba(255, 255, 255, 0.85); }
+  100% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9); }
+}
+
+/* Die Vorschau an der Einrast-Kante: dieselbe Mauer, halb durchsichtig, und
+   sie federt beim Einrasten ein (neues Element je Kante, darum je Kante neu). */
+.fl-wand-vorschau { opacity: 0.55; z-index: 4; }
+.fl-wand-vorschau:not([data-quer]) { animation: fl-wand-senkrecht 200ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.fl-wand-vorschau[data-quer] { animation: fl-wand-waagerecht 200ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Die gezogene Mauer ueber dem Finger: „gehoben" — groesser und mit Schatten.
+   Rastet sie ein, tritt sie zurueck (die Vorschau auf der Kante uebernimmt);
+   beim Abbruch federt sie zum Knopf zurueck und verschwindet. */
+.fl-schwebemauer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 34px;
+  height: 9px;
+  border-radius: 4px;
+  background: #1d1d1d;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 10px 18px -6px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.fl-schwebemauer[data-rastet] { opacity: 0.25; }
+.fl-schwebemauer[data-zurueck] {
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 240ms ease-in;
+}
+/* Ziehen braucht den Finger fuer sich: Ohne das scrollt der Browser an. */
+.fl-bauknopf { touch-action: none; }
+
+/* Die Mauer aus einem Stern fliegt als „+1" zum Bau-Knopf bzw. Namen (Punkt 12). */
+.fl-flugmauer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  padding: 4px 8px 4px 22px;
+  border-radius: 8px;
+  background: #1d1d1d;
+  color: #ffffff;
+  font: 800 13px/1 system-ui;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 8px 16px -8px rgba(0, 0, 0, 0.6);
+}
+.fl-flugmauer::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 10px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 1px;
+  background: #ffffff;
+  box-shadow: 0 -5px 0 -1px rgba(255, 255, 255, 0.7), 0 5px 0 -1px rgba(255, 255, 255, 0.7);
+}
+
+/* Umkaempfte Felder beim entschiedenen Ende (Punkt 24): grau und schraeg
+   schraffiert. Die Schraffur trennt sie vom Nebelgrau (glatt, heller) und
+   vom Spielgrau #3c3c3c — „niemandes Feld", nicht „unbekannt". */
+.fl-feld[data-neutral] {
+  background: repeating-linear-gradient(135deg, #8c8c8c 0 4px, #7e7e7e 4px 8px) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18) !important;
+  transition: background 300ms ease;
+}
+
+/* Das Sieg-Beben (Punkt 23): gedaempft, nur solange die Welle laeuft. */
+.fl-brett-huelle[data-beben] .fl-brett { animation: fl-beben 150ms linear infinite; }
+@keyframes fl-beben {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-0.8px, 0.4px) rotate(-0.12deg); }
+  75% { transform: translate(0.8px, -0.4px) rotate(0.12deg); }
+}
+
+/* Neun Farben (Extreme zu viert, Punkt 11) muessen auf 360 px passen. Die
+   vier gesperrten stehen klein, die fuenf waehlbaren gross genug zum Tippen:
+   5 x 37,8 + 4 x 19,8 + 8 x 5 = 308. Im Wartezustand ist nichts gesperrt,
+   dort stehen alle neun kleiner (9 x 31 + 40 = 319); die Mindesthoehe haelt
+   die Zeile gleich hoch, damit das Brett beim Zugwechsel nicht springt. */
+.fl-palette[data-neun] { gap: 5px; min-height: min(10.5vw, 48px); align-items: center; }
+.fl-palette[data-neun] .fl-farbe { width: min(10.5vw, 48px); height: min(10.5vw, 48px); }
+.fl-palette[data-neun] .fl-farbe[data-gesperrt] { width: min(5.5vw, 24px); height: min(5.5vw, 24px); }
+.fl-palette-ruht[data-neun] .fl-farbe { width: min(8.6vw, 40px); height: min(8.6vw, 40px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-wand[data-neu]:not([data-quer]),
+  .fl-wand[data-neu][data-quer],
+  .fl-wand-vorschau:not([data-quer]),
+  .fl-wand-vorschau[data-quer] { animation: fl-einblenden 160ms ease; }
+  @keyframes fl-einblenden { from { opacity: 0; } }
+  .fl-brett-huelle[data-beben] .fl-brett { animation: none; }
+  .fl-schwebemauer[data-zurueck] { transition: opacity 160ms ease; }
+}

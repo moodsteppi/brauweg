@@ -2,7 +2,7 @@ import { TischVerbindet } from '../tisch/TischVerbindet';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { type Seite } from '../minispiele/filler/nachbarn';
 import { kopfReihenfolge, spiegelFuer, spiegle as spiegleAuf, weisseKanten } from '../minispiele/filler/brettlage';
-import { fuehlen } from '../minispiele/filler/fuehlen';
+import { fuehlen, rumpeln } from '../minispiele/filler/fuehlen';
 import { figurVonSkin } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,7 +16,7 @@ import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { FARBEN, GRAUTOENE, farbeVon, farbzahlAus } from '../minispiele/filler/farben';
 import type { FillerAufgabe, FillerSicht, Variante } from '../minispiele/filler/sicht';
-import { useAutoEndeAbspiel, zurueckgespult } from '../minispiele/filler/abspiel';
+import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
 import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
 import { serverAdresse } from '../laufzeit';
@@ -1099,6 +1099,9 @@ interface SitzZeile {
   skin?: string | null;
 }
 
+/** So weit ueber dem Finger schwebt die gezogene Mauer — und dort wird die Kante gesucht. */
+const HEBEN_PX = 36;
+
 export function Brett({
   sicht: gesendet,
   eigenerSitz,
@@ -1133,10 +1136,59 @@ export function Brett({
    * alles darunter liest weiter einfach `sicht`. Was abgespielt wird, steht
    * allein in der Liste des Servers (minispiele/filler/abspiel.ts).
    */
-  const abspiel = useAutoEndeAbspiel(gesendet.autoEnde);
-  const sicht = abspiel === null ? gesendet : zurueckgespult(gesendet, abspiel);
+  // Seit dem 06.12.2026 von MEINEM Gebiet aus nach aussen — nur umsortiert,
+  // welche Felder an wen gehen, steht weiter allein in der Liste.
+  const welle =
+    gesendet.autoEnde && abspielbar(gesendet.autoEnde)
+      ? welleVonMir(gesendet.autoEnde, gesendet.besitzer, eigenerSitz, gesendet.spalten, gesendet.zeilen)
+      : gesendet.autoEnde;
+  const abspiel = useAutoEndeAbspiel(welle);
+  const sicht = abspiel === null ? gesendet : zurueckgespult({ ...gesendet, autoEnde: welle }, abspiel);
   /** Platz -> Stelle in der Abspielliste, fuer das Aufleuchten. */
-  const abspielStelle = new Map((gesendet.autoEnde ?? []).map((e, nr) => [e.platz, nr]));
+  const abspielStelle = new Map((welle ?? []).map((e, nr) => [e.platz, nr]));
+  /*
+   * Felder, die beim entschiedenen Ende niemandem zufallen, weil sie noch
+   * umkaempft waren (Punkt 24, Modul seit dem 06.12.2026). Sie stehen grau
+   * da, sobald die Welle durch ist. Gelesen ohne festen Typ: Das Feld kommt
+   * mit Paket A (`autoEndeNeutral` in packages/game-filler), und der Vertrag
+   * unter src/vertrag/ liesse ein Feld, das das Modul noch nicht liefert,
+   * gar nicht erst in `FillerSicht`. Fehlt es, bleibt alles wie bisher.
+   */
+  const neutralListe = (gesendet as FillerSicht & { autoEndeNeutral?: readonly number[] }).autoEndeNeutral;
+  const neutral = new Set(gesendet.fertig && abspiel === null ? (neutralListe ?? []) : []);
+
+  /*
+   * Haptik am Ende (Punkte 17 und 23) — am SCHLUESSEL des Endes, nicht an der
+   * Sicht (CLAUDE.md): Jeder Serverfunk braechte sonst ein neues Beben.
+   * Gewonnen: mit Welle ein anschwellendes Rumpeln ueber ihre Dauer, ohne
+   * Welle das kurze Siegmuster. Verloren: nichts.
+   */
+  const endeSchluessel = gesendet.fertig ? `${gesendet.sieger}:${gesendet.zug}` : null;
+  const gewonnen = gesendet.fertig && gesendet.sieger === eigenerSitz && eigenerSitz >= 0;
+  useEffect(() => {
+    if (!endeSchluessel || !gewonnen) return;
+    if (welle && welle.length > 0 && abspiel !== null) {
+      rumpeln(Math.round(abstandJeFeld(welle.length) * welle.length) + 200, 0.9);
+    } else {
+      fuehlen('gewonnen');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endeSchluessel]);
+
+  /*
+   * „Du bist dran" als kurzer Schlag, nur im Vordergrund (fuehlen.ts) — am
+   * Zug als Schluessel, damit ein Serverfunk im selben Zug nicht nachsummt.
+   */
+  const dranSchluessel = !gesendet.fertig && gesendet.dran === eigenerSitz && eigenerSitz >= 0 ? gesendet.zug : null;
+  const ersterDran = useRef(true);
+  useEffect(() => {
+    // Nicht beim Oeffnen des Tisches: Da schaut man ohnehin hin.
+    if (ersterDran.current) {
+      ersterDran.current = false;
+      return;
+    }
+    if (dranSchluessel !== null) fuehlen('dran');
+  }, [dranSchluessel]);
   const [frage, rueckfrage] = useRueckfrage();
   /*
    * Aufgeben fragt nach, wie bei BroChess: Der Knopf liegt am Brettkopf, und
@@ -1183,6 +1235,180 @@ export function Brett({
     setAbgelehnt((n) => n + 1);
     fuehlen('gesperrt');
   }, []);
+  const brettRef = useRef<HTMLDivElement>(null);
+  const kopfRef = useRef<HTMLDivElement>(null);
+  const knopfRef = useRef<HTMLButtonElement>(null);
+  const schwebeRef = useRef<HTMLSpanElement>(null);
+
+  /*
+   * Mauern, die seit dem Oeffnen des Tisches dazukamen (Punkt 18): Nur sie
+   * wachsen ein. Der erste Stand wird einmal gemerkt; was danach auftaucht —
+   * eigene wie gegnerische Mauern —, bekommt `data-neu`.
+   */
+  const ersteMauern = useRef<ReadonlySet<string> | null>(null);
+  const mauernJetzt = gesendet.barrieren.map(([a, b]) => kante(a, b));
+  if (ersteMauern.current === null) ersteMauern.current = new Set(mauernJetzt);
+  const neueMauern = new Set(mauernJetzt.filter((k) => !ersteMauern.current!.has(k)));
+
+  /**
+   * Eine Mauer per Ziehen setzen (Punkt 15, seit dem 06.12.2026) — zusaetzlich
+   * zum Antippen. Finger auf den Bau-Knopf, ziehen: Die erlaubten Kanten
+   * erscheinen, eine Mauer schwebt ueber dem Finger und rastet an der Kante
+   * ein, ueber deren Raute sie gerade steht. Loslassen setzt sie, Loslassen
+   * ohne Kante bricht ab.
+   *
+   * Welche Kante getroffen ist, sagt allein das Element unter dem Punkt —
+   * dieselben `fl-kantenziel`-Rauten wie beim Antippen, die nur fuer
+   * `barrierenMoeglich` entstehen. Eine zweite Erlaubt-Rechnung gibt es nicht.
+   * Abgefragt wird ein Stueck UEBER dem Finger (`HEBEN_PX`): Dort schwebt die
+   * Mauer, und dort soll man sehen, wo sie hinkommt — unter dem Daumen saehe
+   * man nichts.
+   */
+  const [zug, setZug] = useState<{ ziel: [number, number] | null; zurueck?: boolean } | null>(null);
+  const zugRef = useRef<{ id: number; x0: number; y0: number; aktiv: boolean; ziel: [number, number] | null } | null>(
+    null,
+  );
+  const klickSchlucken = useRef(false);
+  // Die Lage steht im Ref und nicht im Zustand: Ein Neuzeichnen je
+  // Fingerbewegung waere 60-mal in der Sekunde das ganze Brett. Beim ersten
+  // Zeichnen liest das Element sie aus dem Ref, danach wird direkt gesetzt.
+  const schwebeLage = useRef('');
+  const schwebeAn = (x: number, y: number): void => {
+    schwebeLage.current = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    const el = schwebeRef.current;
+    if (el) el.style.transform = schwebeLage.current;
+  };
+  const ziehen = {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>): void => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      zugRef.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, aktiv: false, ziel: null };
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* Ohne Capture endet der Zug eben am Knopfrand. */
+      }
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>): void => {
+      const z = zugRef.current;
+      if (!z || z.id !== e.pointerId) return;
+      if (!z.aktiv) {
+        // Erst ab zehn Pixeln ist es ein Ziehen — darunter ein Tipp.
+        if (Math.hypot(e.clientX - z.x0, e.clientY - z.y0) < 10) return;
+        z.aktiv = true;
+        setBaut(true);
+        setZug({ ziel: null });
+      }
+      const x = e.clientX;
+      const y = e.clientY - HEBEN_PX;
+      schwebeAn(x, y);
+      const treffer = (document.elementsFromPoint?.(x, y) ?? []).find((el) =>
+        el.classList.contains('fl-kantenziel'),
+      ) as HTMLElement | undefined;
+      const ziel: [number, number] | null = treffer
+        ? [Number(treffer.dataset['von']), Number(treffer.dataset['nach'])]
+        : null;
+      if (ziel?.[0] === z.ziel?.[0] && ziel?.[1] === z.ziel?.[1]) return;
+      z.ziel = ziel;
+      setZug({ ziel });
+      if (ziel) fuehlen('einrasten');
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>): void => {
+      const z = zugRef.current;
+      zugRef.current = null;
+      if (!z || z.id !== e.pointerId || !z.aktiv) return;
+      // Der Klick nach dem Loslassen gehoert zum Ziehen, nicht zum Umschalten.
+      klickSchlucken.current = true;
+      if (z.ziel) {
+        setZug(null);
+        fuehlen('gesetzt');
+        onBarriere(z.ziel[0], z.ziel[1]);
+        return;
+      }
+      const brett = brettRef.current?.getBoundingClientRect();
+      const y = e.clientY - HEBEN_PX;
+      if (brett && e.clientX >= brett.left && e.clientX <= brett.right && y >= brett.top && y <= brett.bottom) {
+        // Ueber dem Brett, aber an keiner erlaubten Kante: gesperrt (20a).
+        lehneAb();
+      }
+      brichZugAb();
+    },
+    onPointerCancel: (): void => {
+      if (zugRef.current?.aktiv) brichZugAb();
+      zugRef.current = null;
+    },
+  };
+  /** Abbruch: Die Mauer federt zum Knopf zurueck, dann ist der Zug vorbei. */
+  const brichZugAb = (): void => {
+    const knopf = knopfRef.current?.getBoundingClientRect();
+    if (knopf) schwebeAn(knopf.left + knopf.width / 2, knopf.top + knopf.height / 2);
+    setZug({ ziel: null, zurueck: true });
+    window.setTimeout(() => setZug((alt) => (alt?.zurueck ? null : alt)), 260);
+  };
+
+  /*
+   * Ein geschluckter Stern bringt eine Mauer (Punkt 12): Ein Mauersymbol
+   * fliegt vom Sternfeld zum Bau-Knopf bzw. zum Namensschild des Gegners,
+   * dort „+1", das Ziel pulsiert. Ausgeloest durch den Vergleich zweier
+   * Sichten — ein Sternfeld wechselt den Besitzer UND dessen Vorrat waechst.
+   * Was ein Stern bringt, rechnet weiter allein das Modul.
+   */
+  const sternStand = useRef<{ besitz: (number | null)[]; uebrig: Record<number, number> } | null>(null);
+  const sternSchluessel = (gesendet.sterne ?? []).map((p) => gesendet.besitzer[p] ?? '-').join(',');
+  useEffect(() => {
+    const vorher = sternStand.current;
+    const jetzt = {
+      besitz: (gesendet.sterne ?? []).map((p) => gesendet.besitzer[p] ?? null),
+      uebrig: { ...gesendet.barrierenUebrig },
+    };
+    sternStand.current = jetzt;
+    if (!vorher || gesendet.fertig) return;
+    (gesendet.sterne ?? []).forEach((platz, nr) => {
+      const neu = jetzt.besitz[nr];
+      if (neu === null || neu === undefined || vorher.besitz[nr] === neu) return;
+      if ((jetzt.uebrig[neu] ?? 0) <= (vorher.uebrig[neu] ?? 0)) return;
+      if (neu === eigenerSitz) fuehlen('stern');
+      fliegeMauer(platz, neu);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sternSchluessel]);
+  const fliegeMauer = (platz: number, sitz: number): void => {
+    const start = brettRef.current?.querySelector(`[data-platz="${platz}"]`);
+    const ziel =
+      sitz === eigenerSitz && knopfRef.current
+        ? knopfRef.current
+        : kopfRef.current?.querySelector(`.fl-spieler[data-sitz="${sitz}"] .fl-name`);
+    if (!start || !ziel || typeof (ziel as HTMLElement).animate !== 'function') return;
+    const a = start.getBoundingClientRect();
+    const b = ziel.getBoundingClientRect();
+    const flieger = document.createElement('span');
+    flieger.className = 'fl-flugmauer';
+    flieger.setAttribute('aria-hidden', 'true');
+    flieger.textContent = '+1';
+    document.body.appendChild(flieger);
+    const von = `translate(${a.left + a.width / 2}px, ${a.top + a.height / 2}px) translate(-50%, -50%)`;
+    const nach = `translate(${b.left + b.width / 2}px, ${b.top + b.height / 2}px) translate(-50%, -50%)`;
+    const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const flug = ruhig
+      ? flieger.animate([{ transform: nach, opacity: 0 }, { transform: nach, opacity: 1 }, { transform: nach, opacity: 0 }], {
+          duration: 700,
+        })
+      : flieger.animate(
+          [
+            { transform: `${von} scale(0.6)`, opacity: 0 },
+            { transform: `${von} scale(1.15)`, opacity: 1, offset: 0.18 },
+            { transform: `${nach} scale(0.9)`, opacity: 1, offset: 0.85 },
+            { transform: `${nach} scale(0.6)`, opacity: 0 },
+          ],
+          { duration: 720, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+        );
+    flug.onfinish = () => flieger.remove();
+    if (!ruhig) {
+      (ziel as HTMLElement).animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }],
+        { duration: 320, delay: 600, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+      );
+    }
+  };
   const meineBarrieren = sicht.barrierenUebrig[eigenerSitz] ?? 0;
   /**
    * Darf ich JETZT mauern?
@@ -1368,7 +1594,12 @@ export function Brett({
           * beide Zahlen zur Mitte zeigen; zu viert ist es eine gleichmaessige
           * Reihe in Zugfolge (`kopfReihenfolge`).
           */}
-        <div className="fl-stand" data-vier={zuViert ? '' : undefined} data-laeuft={sicht.fertig ? undefined : ''}>
+        <div
+          ref={kopfRef}
+          className="fl-stand"
+          data-vier={zuViert ? '' : undefined}
+          data-laeuft={sicht.fertig ? undefined : ''}
+        >
           {kopfSitze.map((sitz, nr) => (
             <Spielerstand
               key={sitz}
@@ -1413,8 +1644,14 @@ export function Brett({
         )}
       </div>
 
-      <div className="fl-brett-huelle" data-gross={grossesBrett ? '' : undefined}>
+      {/* Das Brett bebt gedaempft, solange die Welle laeuft (Punkt 23). */}
+      <div
+        className="fl-brett-huelle"
+        data-gross={grossesBrett ? '' : undefined}
+        data-beben={abspiel !== null && gewonnen ? '' : undefined}
+      >
         <div
+          ref={brettRef}
           className="fl-brett"
           // Im Bau-Zustand ist jeder Tipp, der keine erlaubte Kante trifft, ein
           // Tipp auf eine gesperrte: Welche Kanten erlaubt sind, sagt allein
@@ -1452,6 +1689,8 @@ export function Brett({
               <span
                 key={platz}
                 className="fl-feld"
+                data-platz={platz}
+                data-neutral={neutral.has(platz) ? '' : undefined}
                 data-geholt={geholt ? '' : undefined}
                 data-nebel={imNebel ? '' : undefined}
                 data-eigen={besitzer === eigenerSitz ? '' : undefined}
@@ -1488,10 +1727,27 @@ export function Brett({
                 key={kante(a, b)}
                 className="fl-wand"
                 data-quer={lage.quer ? '' : undefined}
+                // Nur Mauern, die seit dem Oeffnen des Tisches dazukamen,
+                // wachsen ein — beim Laden stuende sonst das ganze Brett
+                // auf einmal in Bewegung (Punkt 18).
+                data-neu={neueMauern.has(kante(a, b)) ? '' : undefined}
                 style={lage.stil}
               />
             );
           })}
+          {/* Halbtransparente Vorschau-Mauer an der Einrast-Kante beim Ziehen (Punkt 15). */}
+          {zug?.ziel &&
+            (() => {
+              const lage = kantenLage(zug.ziel[0], zug.ziel[1]);
+              return lage ? (
+                <span
+                  key={`vorschau-${kante(zug.ziel[0], zug.ziel[1])}`}
+                  className="fl-wand fl-wand-vorschau"
+                  data-quer={lage.quer ? '' : undefined}
+                  style={lage.stil}
+                />
+              ) : null;
+            })()}
 
           {bautGerade &&
             (sicht.barrierenMoeglich ?? []).map(([a, b]) => {
@@ -1502,9 +1758,16 @@ export function Brett({
                   key={kante(a, b)}
                   type="button"
                   className="fl-kantenziel"
+                  data-von={a}
+                  data-nach={b}
                   data-quer={lage.quer ? '' : undefined}
-                  data-raute={grossesBrett ? '' : undefined}
-                  style={grossesBrett ? lage.raute : lage.stil}
+                  // Beim Ziehen auch auf dem kleinen Brett die Rauten: Sie
+                  // pflastern das Brett, und die Mauer rastet ein, sobald sie
+                  // ueber einer erlaubten Kante schwebt — nicht erst, wenn der
+                  // Punkt einen 22-px-Streifen trifft.
+                  data-raute={grossesBrett || zug !== null ? '' : undefined}
+                  data-rastet={zug?.ziel?.[0] === a && zug.ziel[1] === b ? '' : undefined}
+                  style={grossesBrett || zug !== null ? lage.raute : lage.stil}
                   onClick={() => {
                     fuehlen('gesetzt');
                     onBarriere(a, b);
@@ -1550,8 +1813,17 @@ export function Brett({
                 mauernDiesenZug={mauernDiesenZug}
                 an={bautGerade}
                 abgelehnt={abgelehnt}
+                vorlaeufig={zug !== null && !zug.zurueck}
                 disabled={!kannMauern || getippt !== null}
-                onClick={() => setBaut((an) => !an)}
+                knopfRef={knopfRef}
+                ziehen={ziehen}
+                onClick={() => {
+                  if (klickSchlucken.current) {
+                    klickSchlucken.current = false;
+                    return;
+                  }
+                  setBaut((an) => !an);
+                }}
               />
             )}
             {/*
@@ -1563,6 +1835,7 @@ export function Brett({
               className="fl-palette"
               data-ruht={bautGerade && !nochEineMauer ? '' : undefined}
               data-viele={sicht.farbzahl > 6 ? '' : undefined}
+              data-neun={sicht.farbzahl > 7 ? '' : undefined}
             >
               {Array.from({ length: sicht.farbzahl }, (_, nr) => (
                 <button
@@ -1636,6 +1909,16 @@ export function Brett({
         * (styles.css, `.fl-frage:empty`), sonst laege eine Flaeche ueber dem
         * Brett, die jeden Tipp schluckt.
         */}
+      {zug && (
+        <span
+          ref={schwebeRef}
+          style={{ transform: schwebeLage.current }}
+          className="fl-schwebemauer"
+          data-rastet={zug.ziel ? '' : undefined}
+          data-zurueck={zug.zurueck ? '' : undefined}
+          aria-hidden="true"
+        />
+      )}
       <div className="spe fl-frage">{rueckfrage}</div>
     </main>
   );
@@ -1678,6 +1961,7 @@ function Warteband({
       <div
         className="fl-palette fl-palette-ruht"
         data-viele={farbzahl > 6 ? '' : undefined}
+        data-neun={farbzahl > 7 ? '' : undefined}
         aria-hidden="true"
       >
         {Array.from({ length: farbzahl }, (_, nr) => (
@@ -1801,6 +2085,7 @@ function bildVon(zeile: SitzZeile | undefined): { portrait: string } | { buchsta
  * wer dran ist.
  */
 function Spielerstand({
+  sitz,
   zeile,
   punkte,
   farbe,
@@ -1828,6 +2113,7 @@ function Spielerstand({
   return (
     <div
       className="fl-spieler"
+      data-sitz={sitz}
       data-eigen={eigen ? '' : undefined}
       data-gespiegelt={gespiegelt ? '' : undefined}
       data-aktiv={aktiv ? '' : undefined}
