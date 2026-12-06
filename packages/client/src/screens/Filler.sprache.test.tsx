@@ -136,10 +136,10 @@ describe('Farbduell auf Englisch', () => {
     for (const name of ['Fog', 'Normal', 'Build', 'Extreme']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(screen.getByText('You only see your territory and its edge.')).toBeInTheDocument();
+    expect(screen.getByText(/You only see your territory and its edge/)).toBeInTheDocument();
     expect(screen.getByText('1 player in Filler right now')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Extreme' }));
-    expect(screen.getByText(/seven colors, eight stars/)).toBeInTheDocument();
+    expect(screen.getByText(/seven colors, stars and many walls/)).toBeInTheDocument();
     pruefeText();
 
     fireEvent.click(screen.getByRole('button', { name: /How to play Filler/ }));

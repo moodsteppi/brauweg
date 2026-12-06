@@ -216,6 +216,24 @@ test('Mau-Mau mit Bots: die gewählte Tischgröße gilt, ohne Wahl die Suchgrö�
   assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
 });
 
+test('Farbduell „Zu viert": Extreme mit vier Sitzen über die Gruppe, andere Spielarten nicht', async (t) => {
+  // Niklas, 06.12.2026: eigener fünfter Knopf im Modus-Dialog. Vier steht bei
+  // Filler nicht in `seatCounts`, sondern in `sitzeNurMitRegelsatz`.
+  const a = await setup();
+  t.after(() => a.close());
+  const arten = (await a.rufe(a.anna, 'GET', '/api/games/filler/spielarten')).json() as {
+    spielarten: { id: string; config: unknown }[];
+  };
+  const extreme = arten.spielarten.find((x) => x.id === 'extreme')!;
+  const vier = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'filler', art: 'extreme', config: extreme.config, auffuellen: 'bots', sitze: 4 });
+  assert.equal(vier.statusCode, 200, vier.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
+  // Nebel trägt keine vier Sitze — der Tischbau weist es ab, statt still zu zweit zu bauen.
+  const nebel = arten.spielarten.find((x) => x.id === 'nebel')!;
+  const falsch = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'filler', art: 'nebel', config: nebel.config, auffuellen: 'bots', sitze: 4 });
+  assert.notEqual(falsch.statusCode, 200, falsch.body);
+});
+
 test('Rundenzahl wählbar: Doppelkopf zu acht Runden, eine unpassende Zahl fällt auf die Vorgabe', async (t) => {
   // Tom, 05.12.2026: „bei Doppelkopf … kann man nicht einstellen, wie viele Runden man spielen möchte“.
   assert.deepEqual(rundenWahl('doppelkopf', 4), [4, 8, 12, 16, 20]);
