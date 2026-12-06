@@ -2,10 +2,8 @@
  * Der Bot.
  *
  * Er bekommt NICHTS ausser der gefilterten Sicht (game-api) und sieht damit
- * genau so wenig wie ein Mensch: sein Gebiet und drei Schritte darueber
- * hinaus. Das ist bei diesem Spiel keine Formalie, sondern der Grund, warum er
- * ueberhaupt fair sein kann — auf dem Partiezustand haette er die ganze Karte
- * samt aller Ornamente und wuesste immer, wohin.
+ * genau so viel wie ein Mensch: seit dem 06.12.2026 die ganze Karte, aber
+ * nie den Zettel des Gegners und nie den Hausnachschub.
  *
  * Er gibt seine ganze Runde in EINEM Zug ab. Das ist keine Bequemlichkeit,
  * sondern der Unterschied zwischen fluessig und zaeh: Die Plattform laesst
@@ -20,7 +18,7 @@
  * kaputter Experte.
  */
 
-import { GRAS } from './karte.js';
+import { istBegehbar } from './karte.js';
 import type { EilandAktion } from './partie.js';
 import type { EilandSicht } from './sicht.js';
 
@@ -86,10 +84,8 @@ export function botZug(sicht: EilandSicht): EilandAktion {
     for (const platz of mein) {
       for (const n of nachbarn(platz, spalten, zeilen)) {
         if (mein.has(n)) continue;
-        // Nebel (`null`) ist kein Grasland: Was er nicht sieht, kann er nicht
-        // nehmen. Angrenzende Felder liegen immer im Blick, dieser Zweig
-        // greift also nur bei Sichtweite 0.
-        if (gelaende[n] !== GRAS) continue;
+        // Fluss ist begehbar wie Gras (siehe istBegehbar in karte.ts).
+        if (!istBegehbar(gelaende[n])) continue;
         if (besitzer[n] !== null) continue;
         raus.add(n);
       }
@@ -116,15 +112,11 @@ export function botZug(sicht: EilandSicht): EilandAktion {
     for (const n of nachbarn(platz, spalten, zeilen)) {
       if (mein.has(n)) continue;
       const art = gelaende[n];
-      if (art === null || art === undefined) {
-        mass += 5; // Nebel: Dahinter geht es weiter.
-        continue;
-      }
       if (besitzer[n] !== null && besitzer[n] !== ich) {
         mass -= 8; // Grenze zum Gegner.
         continue;
       }
-      if (art !== GRAS) continue; // Wasser und Berg bringen nichts ein.
+      if (!istBegehbar(art)) continue; // Wasser und Berg bringen nichts ein.
       mass += 2;
       if (ornament[n] !== null && ornament[n] !== undefined) mass += 12;
     }

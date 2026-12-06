@@ -521,7 +521,7 @@ test('Home startet die eingestellten Varianten nach fünf Sekunden an einem lauf
   for (const [spiel, art] of [
     ['doppelkopf', 'normal'], ['wizard', 'profi'], ['cambio', 'hart'], ['feldherr', null],
     ['skat', 'klassisch'], ['mememory', null], ['tafelrunde', null], ['partykiste', 'turnier'],
-    ['brobluff', null], ['dreckbro', null], ['golf', 'piratenbucht'], ['filler', 'extreme'], ['eiland', 'nebel'],
+    ['brobluff', null], ['dreckbro', null], ['golf', 'piratenbucht'], ['filler', 'extreme'], ['eiland', 'klar'],
     ['easypoker', 'abend'], ['brochess', 'blitz'], ['kegeln', 'kurz'],
   ] as const) {
     await t.test(spiel, async () => {

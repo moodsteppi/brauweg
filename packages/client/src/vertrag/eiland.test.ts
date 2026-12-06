@@ -17,9 +17,9 @@ import {
  * Eiland ist der Fall, in dem die Lücke am längsten unsichtbar bliebe: Der
  * Bildschirm zeichnet ausschließlich, was in der Sicht steht — was hinter dem
  * Nebel liegt, kennt er gar nicht. Fällt `waehlbar` weg, ist kein einziges
- * Feld mehr anwählbar und der Spieler kommt nicht aus der Runde; fällt `grau`
- * weg, wird der Nebel eine Fläche statt eines Rasters. Beides sieht am Tisch
- * nach Absicht aus.
+ * Feld mehr anwählbar und der Spieler kommt nicht aus der Runde; fällt
+ * `flussRichtungen` weg, laufen die Flüsse als lose Stücke über die Karte.
+ * Beides sieht am Tisch nach Absicht aus.
  */
 
 // ---------------------------------------------------------------------------
@@ -50,13 +50,12 @@ const FELDER = [
   'ich',
   'spalten',
   'zeilen',
-  'sichtweite',
   'variante',
   'gelaende',
+  'flussRichtungen',
   'ornament',
   'bauwerk',
   'besitzer',
-  'grau',
   'punkte',
   'gesammelt',
   'kontingent',

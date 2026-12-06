@@ -31,11 +31,9 @@ describe('Adapter', () => {
     assert.ok(eiland.validateConfig(null, 2, 1).length > 0);
     assert.ok(eiland.validateConfig({ spalten: 10 }, 2, 1).length > 0);
     assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, spalten: 99 }, 2, 1).length > 0);
-    // Ungerade Feldzahl: Die Punktsymmetrie haette ein Feld, das sein eigener
-    // Spiegel ist (siehe pruefeRegeln).
-    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, spalten: 7, zeilen: 7 }, 2, 1).length > 0);
-    // Sichtweite ueber die halbe Karte hinaus waere ein offenes Brett.
-    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, sichtweite: 40 }, 2, 1).length > 0);
+    // Unbekannte Spielart und zu viele Fluesse.
+    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, variante: 'wueste' }, 2, 1).length > 0);
+    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, fluesse: 9 }, 2, 1).length > 0);
     // Mehr Hindernisse als Land.
     assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, seen: 6, berge: 12 }, 2, 1).length > 0);
     // Drei Sitze: nicht vorgesehen, die Karte kennt zwei Ecken.
@@ -88,6 +86,21 @@ describe('Adapter', () => {
     });
     assert.deepEqual(alt.letzte?.kaempfe[0], { platz: 5, sieger: 0, einsatz: [] });
     assert.deepEqual(alt.letzte?.reserve, {});
+  });
+
+  it('spielt eine Nebelpartie der vierten Fassung offen und ohne Fluss weiter', () => {
+    // Bis Version 4 gab es Nebel, Grautoene und keine Fluesse. Eine laufende
+    // Partie darf den Deploy nicht brechen: Sie bekommt leere Flussrichtungen
+    // und die offene Karte.
+    const roh = JSON.parse(JSON.stringify(eiland.serialize(partie()))) as Record<string, unknown>;
+    delete roh['flussRichtungen'];
+    const regeln = { ...(roh['regeln'] as object), variante: 'nebel', sichtweite: 3 };
+    const alt = eiland.deserialize({ ...roh, v: 4, grau: [], regeln });
+    assert.equal(alt.regeln.variante, 'klar');
+    assert.equal('sichtweite' in alt.regeln, false);
+    assert.equal('grau' in alt, false);
+    assert.equal(alt.flussRichtungen.length, alt.gelaende.length);
+    assert.ok(alt.flussRichtungen.every((r) => r === 0));
   });
 
   it('weist einen Snapshot aus einer fremden Fassung ab', () => {
