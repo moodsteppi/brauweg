@@ -1,12 +1,14 @@
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
 import { spielartBild } from '../spielarten/bilder';
+import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
 import { POKER_EINSAETZE, POKER_MODI_ANZEIGE, pokerArt, zerlegePokerArt } from './pokerModi';
 
 /**
  * Modusauswahl fuer Poker im Einstellungsdialog der Lobby (Tom, 04.12.2026):
  * oben die Modi als Karten, darunter der Einsatz als Chips. Ersetzt fuer
  * Poker die allgemeine Spielart-Reihe — sechs Chips "Locker, Abend, Hoch,
- * 5 Karten · Locker …" waeren dieselbe Wahl, nur unlesbar.
+ * 5 Karten · Locker …" waeren dieselbe Wahl, nur unlesbar. Seit dem
+ * 06.12.2026 mit den Bausteinen aus Einstellungsteile.tsx wie jedes Spiel.
  */
 export function PokerModusWahl({
   art,
@@ -21,50 +23,32 @@ export function PokerModusWahl({
   const { modus, einsatz } = zerlegePokerArt(art);
   const gewaehlt = POKER_MODI_ANZEIGE.find((m) => m.id === modus)!;
   const bild = spielartBild('easypoker', einsatz);
+  // Dieselben Bausteine wie jedes andere Spiel im Regel-Blatt (Robin, 06.12.2026).
   return (
-    <div className="sg-poker">
-      <h3>Modus</h3>
-      <div className="sg-poker-modi" role="radiogroup" aria-label="Poker-Modus">
-        {POKER_MODI_ANZEIGE.map((m) => {
-          const ziel = m.vorsilbe === undefined ? null : pokerArt(m.id, einsatz);
-          const frei = ziel !== null && verfuegbar.includes(ziel);
-          return (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              className="sg-poker-modus"
-              aria-checked={m.id === modus}
-              data-an={m.id === modus || undefined}
-              data-bald={!frei || undefined}
-              disabled={!frei}
-              onClick={() => ziel && onWahl(ziel)}
-            >
-              <strong>{m.name}</strong>
-              {!frei && <em>Bald</em>}
-            </button>
-          );
-        })}
-      </div>
-      <h3>Einsatz</h3>
-      <div className="sg-chips" role="radiogroup" aria-label="Einsatz">
-        {POKER_EINSAETZE.map((e) => {
-          const ziel = pokerArt(modus, e);
-          return (
-            <button
-              key={e}
-              type="button"
-              role="radio"
-              aria-checked={e === einsatz}
-              data-an={e === einsatz || undefined}
-              disabled={!verfuegbar.includes(ziel)}
-              onClick={() => onWahl(ziel)}
-            >
-              {spielartName('easypoker', e)}
-            </button>
-          );
-        })}
-      </div>
+    <>
+      <Abschnitt zeichen="🃏" titel="Modus">
+        <Kachelwahl
+          label="Poker-Modus"
+          gewaehlt={modus}
+          onWahl={(id) => {
+            const m = POKER_MODI_ANZEIGE.find((x) => x.id === id);
+            if (m?.vorsilbe !== undefined) onWahl(pokerArt(m.id, einsatz));
+          }}
+          kacheln={POKER_MODI_ANZEIGE.map((m) => {
+            const ziel = m.vorsilbe === undefined ? null : pokerArt(m.id, einsatz);
+            const frei = ziel !== null && verfuegbar.includes(ziel);
+            return { id: m.id, name: m.name, zeichen: MODUS_ZEICHEN[m.id] ?? '🃏', gesperrt: !frei, unter: frei ? undefined : 'Bald' };
+          })}
+        />
+      </Abschnitt>
+      <Abschnitt zeichen="🪙" titel="Einsatz">
+        <Chipwahl
+          label="Einsatz"
+          wert={einsatz}
+          werte={POKER_EINSAETZE.map((e) => ({ wert: e, name: spielartName('easypoker', e), gesperrt: !verfuegbar.includes(pokerArt(modus, e)) }))}
+          onWahl={(e) => onWahl(pokerArt(modus, e))}
+        />
+      </Abschnitt>
       <div className="sg-artvorschau" aria-live="polite">
         {bild && <img src={bild} alt="" />}
         <div>
@@ -73,6 +57,14 @@ export function PokerModusWahl({
           <small>{spielartText('easypoker', einsatz)}</small>
         </div>
       </div>
-    </div>
+    </>
   );
 }
+
+const MODUS_ZEICHEN: Readonly<Record<string, string>> = {
+  holdem: '🤠',
+  fuenf: '🖐️',
+  ghost: '👻',
+  blackjack: '🎰',
+  shuffle: '🔀',
+};
