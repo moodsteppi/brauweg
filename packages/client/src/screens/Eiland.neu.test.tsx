@@ -67,7 +67,7 @@ describe('Eiland im neuen Hub', () => {
     expect(screen.getByText('4 Spieler gerade in Eiland')).toBeInTheDocument();
   });
 
-  it('Quick-Play stellt sich mit der Spielart in die Schlange und zählt herunter', async () => {
+  it('Quick-Play stellt sich mit der Spielart in die Schlange und zeigt die geschätzte Wartezeit', async () => {
     sucheStarten.mockResolvedValue({ sucht: true, suchende: 1, restMs: 30_000, tischId: null });
     render(<Eiland onBack={() => {}} />);
     await durchatmen();
@@ -75,7 +75,7 @@ describe('Eiland im neuen Hub', () => {
     await durchatmen();
     expect(sucheStarten).toHaveBeenCalledWith('eiland', { spalten: 10, zeilen: 10, variante: 'klar' });
     expect(screen.getByRole('heading', { name: 'Gegner suchen' })).toBeInTheDocument();
-    expect(screen.getByText('30')).toBeInTheDocument();
+    expect(screen.getByText('~30 s')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await durchatmen();

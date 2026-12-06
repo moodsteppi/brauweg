@@ -140,9 +140,9 @@ describe('BockBildschirm', () => {
     render(<BockBildschirm bockId={null} {...h} />);
     fireEvent.click(screen.getByRole('button', { name: /Mitspieler suchen/ }));
     await warte();
-    expect(screen.getByRole('status').textContent).toContain('0:24');
+    expect(screen.getByRole('status').textContent).toContain('~30 s');
     // Keine Zahl, kein Wort über Bots (Robin, 06.12.2026).
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeTruthy();
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeTruthy();
     expect(screen.queryByText(/Spieler suchen/)).toBeNull();
     server.suche = { sucht: false, suchende: 0, restMs: 0, bockId: 'b0c0' };
     await act(async () => {

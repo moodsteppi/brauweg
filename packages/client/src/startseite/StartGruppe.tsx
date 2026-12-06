@@ -986,14 +986,14 @@ function SuchBalken({
   onAbbrechen: () => void;
   onBots: () => void;
 }): React.JSX.Element {
-  const sekunden = Math.ceil(suche.restMs / 1000);
   return (
     <section className="sg-suchbalken" aria-live="polite">
       <span className="sg-suchbalken-rad" aria-hidden="true" />
       <span className="sg-suchbalken-text">
         <strong>Suche Mitspieler …</strong>
         <small>
-          {sekunden > 0 ? `Noch ${sekunden} s` : 'Der Tisch wird gebaut'}
+          {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s. */}
+          Geschätzte Wartezeit ~30 s
         </small>
       </span>
       {fuehrt && (

@@ -119,14 +119,13 @@ describe('Filler: Mitspieler suchen', () => {
     sucheStand.mockResolvedValue({ sucht: true, suchende: 2, restMs: 21_400, tischId: null });
 
     await suchen();
-    expect(screen.getByText('30')).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
     // Keine Zahl, kein Wort über Bots oder KI (Robin, 06.12.2026).
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeTruthy();
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeTruthy();
 
     await einTakt();
-    // Aufgerundet, damit die Anzeige nicht bei 0 haengt, solange noch gewartet
-    // wird: 21,4 Sekunden sind "22".
-    expect(screen.getByText('22')).toBeTruthy();
+    // Die Schaetzung bleibt stehen, sie zaehlt nicht herunter (Robin, 06.12.2026).
+    expect(screen.getByText('~30 s')).toBeTruthy();
     expect(screen.queryByText(/Spieler gefunden|Bot/)).toBeNull();
   });
 

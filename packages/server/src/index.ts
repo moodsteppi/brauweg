@@ -26,6 +26,7 @@ import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
+import { zufallsFensterDauer } from './suche/schlange.js';
 import { applyStaffEmails } from './staff.js';
 import { aufraeumen } from './diagnose.js';
 import { faelligeErinnerungen } from './lernpfad.js';
@@ -154,6 +155,8 @@ async function main(): Promise<void> {
   // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
   if (kalender) runtime.beiSieg = siegMerker(db, kalender);
   const vermittlung = new Vermittlung(db, runtime, {
+    // Suche endet nach zufaellig 10–20 s, der Client zeigt die Schaetzung „~30 s“ (Robin, 06.12.2026).
+    fensterDauer: zufallsFensterDauer,
     beiFehler: (gameId, fehler) =>
       // eslint-disable-next-line no-console
       console.error(`Mitspielersuche ${gameId}: kein Tisch zustande gekommen`, fehler),

@@ -25,8 +25,8 @@ describe('Suche', () => {
         onAbbrechen={onAbbrechen}
       />,
     );
-    expect(screen.getByRole('timer')).toHaveTextContent('27');
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.getByLabelText('Geschätzte Wartezeit: etwa 30 Sekunden')).toHaveTextContent('~30 s');
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
     expect(screen.queryByText('Robin')).toBeNull();
     expect(container.querySelector('img')).toBeNull();
     expect(container.textContent).not.toMatch(/Bot|Spieler da|niemand/);
