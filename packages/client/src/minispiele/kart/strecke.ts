@@ -39,8 +39,9 @@ export interface Punkt {
  * - `luecke`: keine Fahrbahn; nur mit Schwung von der Schanze davor zu schaffen.
  * - `weg`: Feldweg aus Erde, sonst wie Feld.
  * - `scheune`: Holzwände und Dach dicht an der Fahrbahn, Boden aus Erde (die Abkürzung).
+ * - `weide`: Feldweg wie `weg`, aber statt Strohballen ein Holzzaun, dahinter Kühe.
  */
-export type Abschnittsart = 'feld' | 'platz' | 'gasse' | 'tunnel' | 'mauer' | 'bruecke' | 'kante' | 'gleiter' | 'luecke' | 'weg' | 'scheune';
+export type Abschnittsart = 'feld' | 'platz' | 'gasse' | 'tunnel' | 'mauer' | 'bruecke' | 'kante' | 'gleiter' | 'luecke' | 'weg' | 'scheune' | 'weide';
 
 export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft';
 
@@ -77,7 +78,7 @@ export interface Nebenwegplan {
   tempo?: number;
 }
 
-export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen';
+export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh';
 
 /**
  * Ein Hindernis mit festem Takt: Es hängt nur an der Rennuhr, nie am Zufall —
@@ -86,7 +87,7 @@ export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen';
 export interface Hindernisplan {
   art: Hindernisart;
   bei: number;
-  /** Bei Fallgittern die Seite (−1 links, 1 rechts), sonst die Spur. */
+  /** Bei Fallgittern die Seite (−1 links, 1 rechts), bei Kühen der Halteplatz (Anteil der halben Breite), sonst die Spur. */
   quer: number;
   /** Periode in Sekunden. */
   takt: number;
@@ -486,6 +487,7 @@ export function belagVon(art: Abschnittsart): Belag {
       return 'holz';
     case 'weg':
     case 'scheune':
+    case 'weide':
       return 'erde';
     case 'gleiter':
     case 'luecke':

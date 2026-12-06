@@ -30,14 +30,14 @@ function botRunde(k: Kart, abkuerzung = false, bis = 120) {
 }
 
 describe('Burghof-Ring (Strecke 2.0)', () => {
-  it('ist rund 1.400 Einheiten lang, und ein Bot braucht 45–65 s je Runde', () => {
-    expect(strecke.laenge).toBeGreaterThan(1250);
-    expect(strecke.laenge).toBeLessThan(1600);
+  it('ist rund 1.800 Einheiten lang (mit Kuhweide), und ein Bot braucht 58–78 s je Runde', () => {
+    expect(strecke.laenge).toBeGreaterThan(1650);
+    expect(strecke.laenge).toBeLessThan(1950);
     const k = startKart(strecke, 0);
     botRunde(k, false, 120);
     const r = botRunde(k);
-    expect(r.t).toBeGreaterThan(45);
-    expect(r.t).toBeLessThan(65);
+    expect(r.t).toBeGreaterThan(58);
+    expect(r.t).toBeLessThan(78);
   });
 
   it('die Wendel hinauf, über die Gleitrampe, am Schirm über den See — ohne Rettungsmöwe', () => {
@@ -83,8 +83,8 @@ describe('Burghof-Ring (Strecke 2.0)', () => {
   });
 
   it('übereinander (Wendel-Anfang und -Ende) entscheidet die Höhe', () => {
-    const unten = ortAufWeg(strecke, strecke.sPunkte[15]!, 0);
-    const oben = ortAufWeg(strecke, strecke.sPunkte[27]!, 0);
+    const unten = ortAufWeg(strecke, strecke.sPunkte[9]!, 0);
+    const oben = ortAufWeg(strecke, strecke.sPunkte[21]!, 0);
     expect(Math.hypot(unten.x - oben.x, unten.z - oben.z)).toBeLessThan(1);
     expect(lageAuf(strecke, unten.x, unten.z, -1, unten.y).y).toBeCloseTo(unten.y, 0);
     expect(lageAuf(strecke, oben.x, oben.z, -1, oben.y).y).toBeCloseTo(oben.y, 0);
@@ -132,5 +132,40 @@ describe('Hindernisse', () => {
       expect(f.kart.ziel).not.toBeNull();
       expect(f.kart.ziel!).toBeLessThan(220);
     }
+  });
+});
+
+describe('Kuhweide', () => {
+  const kuehe = strecke.hindernisse.filter((h) => h.plan.art === 'kuh');
+
+  it('jede Kuh steht mal mitten auf dem Weg und grast, und mal ist der Weg frei', () => {
+    expect(kuehe.length).toBeGreaterThanOrEqual(3);
+    for (const h of kuehe) {
+      let grastAufWeg = false;
+      let frei = false;
+      for (let t = 0; t < h.plan.takt * 2; t += 0.1) {
+        const st = hindernisStand(h, strecke, t);
+        if (st.scharf && st.wert === 0) grastAufWeg = true;
+        if (!st.scharf) frei = true;
+      }
+      expect(grastAufWeg).toBe(true);
+      expect(frei).toBe(true);
+    }
+  });
+
+  it('wer in eine Kuh fährt, dreht sich kurz — mit „Muh!"', () => {
+    const r = neuesRennen(strecke);
+    const kuh = kuehe[0]!;
+    let t = 0;
+    while (!(hindernisStand(kuh, strecke, t).scharf && hindernisStand(kuh, strecke, t).wert === 0)) t += 0.05;
+    r.zeit = t;
+    const ich = r.fahrer[r.ich]!;
+    const st = hindernisStand(kuh, strecke, t);
+    const o = ortAufWeg(strecke, st.s - 1, st.q);
+    const l = lageAuf(strecke, o.x, o.z, -1, o.y);
+    Object.assign(ich.kart, { x: o.x, z: o.z, y: o.y, boden: o.y, index: l.index, sAlt: l.s, sicherS: l.s, weg: l.s, rich: Math.atan2(o.tz, o.tx), fahrt: Math.atan2(o.tz, o.tx), tempo: 18 });
+    rennenSchritt(r, { lenken: 0, drift: false }, false, DT);
+    expect(ich.kart.dreher).toBeGreaterThan(0);
+    expect(ich.ansage).toBe('Muh!');
   });
 });

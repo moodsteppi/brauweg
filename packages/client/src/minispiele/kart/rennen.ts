@@ -230,6 +230,11 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
         k.z -= fl.lage.tz * 1.4;
         k.tempo = -5;
         ansagen(f, 'Fallgitter!');
+      } else if (t === 'kuh') {
+        // Eine Kuh ist weich: ein kurzer Dreher und halbes Tempo, nicht mehr.
+        k.dreher = 0.55;
+        k.tempo *= 0.5;
+        ansagen(f, 'Muh!');
       } else {
         k.dreher = t === 'fass' ? 0.9 : 0.7;
         k.tempo *= 0.4;
