@@ -53,12 +53,14 @@ function buschPlan(strecke: Strecke): { buesche: Busch[]; blueten: { x: number; 
       const y = o.y;
       const gross = 0.95 + r() * 0.35;
       buesche.push({ x: o.x, y, z: o.z, gross, dreh: r() * Math.PI * 2 });
-      const n = 3 + Math.floor(r() * 3);
+      const n = 4 + Math.floor(r() * 3);
       const farbe = BLUETEN[Math.floor(r() * BLUETEN.length)]!;
       for (let i = 0; i < n; i += 1) {
         const w = r() * Math.PI * 2;
-        const a = r() * 0.55 * gross;
-        blueten.push({ x: o.x + Math.cos(w) * a, y: y + gross * (0.55 + r() * 0.25), z: o.z + Math.sin(w) * a, farbe: r() < 0.75 ? farbe : BLUETEN[Math.floor(r() * BLUETEN.length)]! });
+        const a = r() * 0.5 * gross;
+        // Auf der Buschoberfläche (Kugel 0.6, um 0.8 gestaucht, Mitte 0.35 hoch) — vorher lagen die Blüten im Laub.
+        const oben = 0.35 + 0.48 * Math.sqrt(Math.max(0, 1 - (a / (0.6 * gross)) ** 2));
+        blueten.push({ x: o.x + Math.cos(w) * a, y: y + gross * oben + 0.04, z: o.z + Math.sin(w) * a, farbe: r() < 0.75 ? farbe : BLUETEN[Math.floor(r() * BLUETEN.length)]! });
       }
     }
   }
@@ -105,7 +107,7 @@ function Blumen({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
         <meshStandardMaterial roughness={0.95} flatShading />
       </instancedMesh>
       <instancedMesh ref={bluete} args={[undefined, undefined, plan.blueten.length]}>
-        <icosahedronGeometry args={[0.13, 0]} />
+        <icosahedronGeometry args={[0.18, 0]} />
         <meshStandardMaterial roughness={0.7} emissive="#3a2a10" emissiveIntensity={0.25} />
       </instancedMesh>
     </group>
