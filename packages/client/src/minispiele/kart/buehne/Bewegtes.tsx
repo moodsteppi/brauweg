@@ -6,7 +6,8 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, type BufferAttribute, Color, DoubleSide, type Group, type Mesh, MeshStandardMaterial, type Points } from 'three';
+import { AdditiveBlending, type BufferAttribute, type BufferGeometry, BoxGeometry, Color, ConeGeometry, DoubleSide, type Group, type Mesh, MeshStandardMaterial, type Points } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { useGemalt, useModelle } from '../../golf/neu/stoffe';
 import { hindernisStand } from '../hindernisse';
@@ -227,10 +228,23 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
   const ref = useRef<Group>(null);
   const r = rennen.current.strecke;
   const breit = h.halb + 0.4;
-  const staebe = useMemo(() => {
+  // Ein Gitter aus 25–50 Stäben, Riegeln und Spitzen: als Einzelteile je ein Zeichenaufruf (G6),
+  // darum zu EINER Geometrie verschmolzen. Bewegt wird ohnehin nur die Gruppe als Ganzes.
+  const geo = useMemo(() => {
     const n = Math.max(3, Math.round(breit / 0.55));
-    return Array.from({ length: n + 1 }, (_, i) => -breit / 2 + (i * breit) / n);
+    const teile: BufferGeometry[] = [];
+    for (let i = 0; i <= n; i += 1) {
+      const z = -breit / 2 + (i * breit) / n;
+      teile.push(new BoxGeometry(0.16, GITTER_HOCH, 0.16).translate(0, GITTER_HOCH / 2, z));
+      // Spitzen unten: Man soll sehen, dass das Ding wehtut.
+      teile.push(new ConeGeometry(0.12, 0.35, 6).rotateX(Math.PI).translate(0, -0.15, z));
+    }
+    for (const y of [0.5, 1.6, 2.7, 3.8]) teile.push(new BoxGeometry(0.2, 0.14, breit).translate(0, y, 0));
+    const ganz = mergeGeometries(teile.map((t) => (t.index ? t.toNonIndexed() : t)));
+    teile.forEach((t) => t.dispose());
+    return ganz;
   }, [breit]);
+  useEffect(() => () => geo?.dispose(), [geo]);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
@@ -241,25 +255,11 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
   });
   return (
     <group ref={ref}>
-      {staebe.map((z) => (
-        <mesh key={z} position={[0, GITTER_HOCH / 2, z]}>
-          <boxGeometry args={[0.16, GITTER_HOCH, 0.16]} />
+      {geo && (
+        <mesh geometry={geo}>
           <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
         </mesh>
-      ))}
-      {[0.5, 1.6, 2.7, 3.8].map((y) => (
-        <mesh key={y} position={[0, y, 0]}>
-          <boxGeometry args={[0.2, 0.14, breit]} />
-          <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
-        </mesh>
-      ))}
-      {/* Spitzen unten: Man soll sehen, dass das Ding wehtut. */}
-      {staebe.map((z) => (
-        <mesh key={`s${z}`} position={[0, -0.15, z]} rotation-x={Math.PI}>
-          <coneGeometry args={[0.12, 0.35, 6]} />
-          <meshStandardMaterial color="#5a5a62" metalness={0.7} roughness={0.4} />
-        </mesh>
-      ))}
+      )}
     </group>
   );
 }

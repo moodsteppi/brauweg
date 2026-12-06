@@ -44,6 +44,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 
 import type { Rennen } from '../rennen';
 import type { Abendhimmel } from './Himmel';
+import { leistung } from './Leistung';
+import { QUALITAET } from './qualitaet';
 
 /** Alle Stellschrauben der Stimmung an einem Ort — eine Welt mit anderem Licht bekommt ein eigenes Objekt. */
 export interface Stimmung {
@@ -136,20 +138,26 @@ function Nachbearbeitung({ s }: { s: Stimmung }): null {
     const c = new EffectComposer(gl);
     c.addPass(new RenderPass(scene, camera));
     // Bloom in halber Auflösung: der größte Spartrick auf dem Handy.
-    c.addPass(new UnrealBloomPass(new Vector2(size.width / 2, size.height / 2), s.bloom.staerke, s.bloom.radius, s.bloom.schwelle));
+    const bloom = new UnrealBloomPass(new Vector2(size.width / 2, size.height / 2), s.bloom.staerke, s.bloom.radius, s.bloom.schwelle);
+    c.addPass(bloom);
     c.addPass(new OutputPass());
     const farbe = new ShaderPass(Farbkorrektur);
     for (const [k, v] of Object.entries(s.farbe)) farbe.uniforms[k]!.value = v;
     c.addPass(farbe);
-    return c;
+    return { c, bloom };
   }, [gl, scene, camera, size.width, size.height, s]);
+  const dpr = useThree((z) => z.viewport.dpr);
   useEffect(() => {
-    composer.setPixelRatio(gl.getPixelRatio());
-    composer.setSize(size.width, size.height);
-    return () => composer.dispose();
-  }, [composer, gl, size]);
+    composer.c.setPixelRatio(gl.getPixelRatio());
+    composer.c.setSize(size.width, size.height);
+    return () => composer.c.dispose();
+  }, [composer, gl, size, dpr]);
   // Priorität 1: Ab jetzt zeichnet der Composer, nicht mehr R3F selbst.
-  useFrame(() => composer.render(), 1);
+  // Das Leuchten schaltet Qualitätsstufe bzw. Leistungswächter ab (G6), ohne den Composer neu zu bauen.
+  useFrame(() => {
+    composer.bloom.enabled = leistung.bloom;
+    composer.c.render();
+  }, 1);
   return null;
 }
 
@@ -173,8 +181,10 @@ function SchattenAn(): null {
         }
         // Glut, Funken und Wolken (transparent/additiv) werfen keinen Schatten.
         if (m.transparent) return;
-        o.castShadow = true;
         o.receiveShadow = true;
+        // Ferne Bäume und Häuser (Kachelschar) bleiben ohne Wurf: Ihr Schatten fiele kaum ins Bild,
+        // aber jede Kachel im Schattenkasten würde ein zweites Mal gezeichnet (G6).
+        if (!o.userData.keinSchatten) o.castShadow = true;
       });
     const t = [setTimeout(an, 500), setTimeout(an, 2500), setTimeout(an, 6000)];
     return () => t.forEach(clearTimeout);
@@ -237,8 +247,8 @@ export function Glanzlicht({ rennen, s = STIMMUNG }: { rennen: React.RefObject<R
         color={s.sonne.farbe}
         intensity={s.sonne.staerke}
         target={ziel}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
+        castShadow={QUALITAET.schatten > 0}
+        shadow-mapSize={[QUALITAET.schatten || 512, QUALITAET.schatten || 512]}
         shadow-camera-left={-34}
         shadow-camera-right={34}
         shadow-camera-top={34}

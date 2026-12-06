@@ -164,6 +164,7 @@ export function Rennbild({
   auto = false,
   online = false,
   onZiel,
+  onGeladen,
   children,
 }: {
   rennen: React.RefObject<Rennen>;
@@ -183,6 +184,8 @@ export function Rennbild({
   online?: boolean;
   /** Das eigene Kart ist im Ziel. */
   onZiel?: () => void;
+  /** Die Bühne zeichnet (Online: erst dann darf man „Bereit!“ melden). */
+  onGeladen?: () => void;
   children?: React.ReactNode;
 }): React.JSX.Element {
   const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
@@ -271,7 +274,7 @@ export function Rennbild({
   return (
     <div className={stil.seite}>
       <div className={stil.buehne}>
-        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} />
+        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} onGeladen={onGeladen} />
       </div>
 
       {zeigen && (
