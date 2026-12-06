@@ -177,6 +177,12 @@ export interface FillerRegeln {
    * vorher; er endet, wie er zugesagt wurde.
    */
   readonly entschiedenesEnde?: boolean;
+  /**
+   * Der Nachziehende startet auf einem Sternfeld (seit dem 06.12.2026, nur
+   * Build). Kommt aus dem Aufbau der Spielart; fehlt es, ist es ein Tisch von
+   * vorher. Siehe `erstellePartie` in partie.ts.
+   */
+  readonly startSternSitz1?: boolean;
 }
 
 /**
@@ -196,7 +202,8 @@ export interface SpielartAusgleich {
  * 1000..1999, n = 1000, Standardfehler je ±1,6; MESSUNG-2026-11-07-ausgleich.md):
  *
  *   Klar     +2 Punkte  44,1 zu 42,4 (vorher 57,6 zu 29,4)
- *   Build    +1 Mauer   47,2 zu 48,4 (vorher 51,9 zu 44,3)
+ *   Build    +1 Mauer   47,2 zu 48,4 (vorher 51,9 zu 44,3) — bis zum 06.12.2026,
+ *                       seitdem Startstern (AUFBAU_JE_SPIELART)
  *   Extreme  +2 Mauern  51,2 zu 47,9 (vorher 59,4 zu 39,5)
  *
  * Extreme +3 schoss auf denselben Saaten ueber (46,7 zu 52,6); die anderen
@@ -207,7 +214,13 @@ export interface SpielartAusgleich {
  */
 export const AUSGLEICH_JE_SPIELART = {
   klar: { punkteZuschlagSitz1: 2 },
-  build: { barrierenZuschlagSitz1: 1 },
+  /*
+   * Build hat seit dem 06.12.2026 KEINEN Eintrag mehr: Der Ausgleich steckt
+   * dort im Startstern des Nachziehenden (`startSternSitz1` im Aufbau, siehe
+   * AUFBAU_JE_SPIELART) — eine Mauer und ein Punkt, die man auf dem Brett
+   * sieht. Ein Build-Tisch von vorher traegt seine alte Tabelle mit der Mauer
+   * im Regelsatz und behaelt sie.
+   */
   extreme: { barrierenZuschlagSitz1: 2 },
 } as const satisfies Partial<Record<FillerVariante, SpielartAusgleich>>;
 
@@ -269,6 +282,7 @@ export interface SpielartAufbau {
    * traegt einen Eintrag ohne sie und spielt mit der strengen Regel weiter.
    */
   readonly lockereMauerregel?: boolean;
+  readonly startSternSitz1?: boolean;
 }
 
 /**
@@ -276,18 +290,33 @@ export interface SpielartAufbau {
  * 06.12.2026).
  *
  * Build (Niklas, 06.12.2026): das Brett von immer, aber SECHS Mauern statt
- * zehn (der Nachziehende sieben, `AUSGLEICH_JE_SPIELART`) und eine
- * mauerfreie Eroeffnung von ACHT Zuegen, also vier eigenen je Spieler statt
- * drei ueber beide. Mit zehn Mauern war das 8 x 7-Brett nach der Eroeffnung
- * vor allem ein Gitter; gebaut wird jetzt erst, wenn die Gebiete sich
- * beruehren. Dazu die gelockerte Mauerregel wie in Extreme. Ein
- * Build-Tisch von vorher traegt keinen Eintrag und bleibt bei zehn Mauern,
- * drei freien Zuegen und der strengen Regel — deshalb ein Eintrag hier und
- * keine neue Zahl in `DEFAULT_REGELN.barrieren`.
+ * zehn und eine mauerfreie Eroeffnung von NEUN Zuegen — fuenf eigene des
+ * Anziehenden, vier des Nachziehenden, und der Nachziehende baut die erste
+ * Mauer, wie mit den drei Zuegen vorher auch. Mit zehn Mauern war das
+ * 8 x 7-Brett nach der Eroeffnung vor allem ein Gitter; gebaut wird jetzt
+ * erst, wenn die Gebiete sich beruehren. Dazu die gelockerte Mauerregel wie
+ * in Extreme. Ein Build-Tisch von vorher traegt keinen Eintrag und bleibt bei
+ * zehn Mauern, drei freien Zuegen und der strengen Regel — deshalb ein
+ * Eintrag hier und keine neue Zahl in `DEFAULT_REGELN.barrieren`.
  *
- * Gemessen (Bot gegen Bot, Saaten saatHex(1000..1999), n = 1000,
- * Standardfehler je etwa ±1,6; werkzeug/MESSUNG-2026-12-06-regeln.md):
- * siehe AUSGLEICH_JE_SPIELART.
+ * Der Ausgleich fuer den Anzug ist der STARTSTERN des Nachziehenden
+ * (`startSternSitz1`, Niklas 06.12.2026: Bonus sichtbar machen): Seine
+ * Startecke ist ein Sternfeld und bringt, wie jeder Stern, einen Punkt und
+ * eine Mauer — also sieben Mauern gegen sechs und zwei Punkte gegen einen,
+ * ab dem ersten Zug auf dem Brett zu sehen statt als Zahl im Regelsatz.
+ *
+ * Gemessen (Bot gegen Bot, Saaten saatHex(1000..1999), n = 1000, je etwa
+ * ±1,6; werkzeug/regeln-messung.mjs, MESSUNG-2026-12-06-regeln.md):
+ *
+ *   9 freie Zuege, Startstern (gewaehlt)          48,8 zu 51,2, remis 0
+ *   8 freie Zuege (beschlossen), +1 Mauer          64,2 zu 27,3, remis 8,5
+ *   8 freie Zuege, +1 Mauer, +5 Punkte             54,5 zu 45,5
+ *   vorher (10 Mauern, 3 freie Zuege, +1 Mauer)    47,2 zu 48,4
+ *
+ * Acht freie Zuege waren beschlossen und kippten Build zum Anziehenden: Bei
+ * einer GERADEN Zahl setzt er die erste Mauer, und das entscheidet mehr als
+ * jeder Vorrat (+0 bis +3 Mauern: 63 bis 66 fuer Sitz 0). Neun hat Niklas
+ * nach der Messung gewaehlt.
  *
  * Extreme:
  *
@@ -324,8 +353,9 @@ export const AUFBAU_JE_SPIELART = {
     barrieren: 6,
     mauernJeZug: 1,
     sternPaare: 0,
-    mauerfreieZuege: 8,
+    mauerfreieZuege: 9,
     lockereMauerregel: true,
+    startSternSitz1: true,
   },
 } as const satisfies Partial<Record<FillerVariante, SpielartAufbau>>;
 
@@ -358,6 +388,7 @@ export function aufbauFuer<R extends FillerRegeln>(regeln: R): R {
     ...(eintrag.lockereMauerregel !== undefined
       ? { lockereMauerregel: eintrag.lockereMauerregel }
       : {}),
+    ...(eintrag.startSternSitz1 !== undefined ? { startSternSitz1: eintrag.startSternSitz1 } : {}),
   };
 }
 
@@ -594,7 +625,7 @@ const GRENZEN = {
 /** Die Zahlen, die jeder Aufbau-Eintrag tragen muss. */
 type PflichtAufbau = Exclude<
   keyof SpielartAufbau,
-  'mauernJeFeld' | 'faireEcken' | 'lockereMauerregel'
+  'mauernJeFeld' | 'faireEcken' | 'lockereMauerregel' | 'startSternSitz1'
 >;
 
 /**
@@ -660,7 +691,7 @@ function pruefeWahlfreie(
       severity: 'error',
     });
   }
-  for (const feld of ['faireEcken', 'lockereMauerregel'] as const) {
+  for (const feld of ['faireEcken', 'lockereMauerregel', 'startSternSitz1'] as const) {
     const wert = quelle[feld];
     if (wert !== undefined && wert !== null && typeof wert !== 'boolean') {
       probleme.push({

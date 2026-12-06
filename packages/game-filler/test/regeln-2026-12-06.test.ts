@@ -1,6 +1,7 @@
 /**
  * Die Regeln vom 06.12.2026 (docs/FILLER-UEBERARBEITUNG-2026-12-06.md,
- * Punkte 5, 11, 20, 21, 24): Build mit sechs Mauern und acht freien Zuegen,
+ * Punkte 5, 11, 20, 21, 24): Build mit sechs Mauern, neun freien Zuegen und
+ * dem Startstern des Nachziehenden (Niklas nach der Messung, 06.12.2026),
  * die gelockerte Mauerregel, neun Farben fuer Extreme zu viert und das Ende,
  * sobald der Sieg feststeht.
  *
@@ -23,6 +24,7 @@ import {
   kante,
   moeglicheBarrieren,
   sieger,
+  startEcke,
 } from '../src/partie.js';
 import {
   AUFBAU_JE_SPIELART,
@@ -63,25 +65,56 @@ function besitzAus(felder: number, je: Record<number, readonly number[]>): (numb
 // Punkte 5 und 21: Build
 // ---------------------------------------------------------------------------
 
-describe('Build ab dem 06.12.2026: sechs Mauern, acht freie Zuege', () => {
+describe('Build ab dem 06.12.2026: sechs Mauern, neun freie Zuege, Startstern', () => {
   const build = { ...DEFAULT_REGELN, variante: 'build' as const };
 
-  it('gibt Sitz 0 sechs Mauern und dem Nachziehenden sieben', () => {
+  it('gibt Sitz 0 sechs Mauern und dem Nachziehenden sieben — die siebte vom Startstern', () => {
     const p = erstellePartie(build, [0, 1], 'ab'.repeat(16));
     assert.deepEqual(p.barrierenUebrig, { 0: 6, 1: 7 });
     assert.equal(p.regeln.barrieren, 6);
+    // Kein unsichtbarer Zuschlag: Der Ausgleich steht als Stern auf dem Brett.
+    assert.equal('barrierenZuschlagSitz1' in p.regeln, false);
+    assert.equal('punkteZuschlagSitz1' in p.regeln, false);
     assert.equal(p.regeln.spalten, 8);
     assert.equal(p.regeln.zeilen, 7);
   });
 
-  it('haelt die ersten acht Zuege mauerfrei — vier eigene je Spieler', () => {
+  it('setzt den Nachziehenden auf einen Startstern: zwei Punkte, in jeder Sicht', () => {
+    const p = erstellePartie(build, [0, 1], 'ab'.repeat(16));
+    const ecke = startEcke(1, 8, 7);
+    assert.deepEqual(p.sterne, [ecke]);
+    assert.deepEqual(p.punkte, { 0: 1, 1: 2 });
+    for (const sicht of [sichtFuer(p, 0), sichtFuer(p, 1)]) {
+      assert.deepEqual(sicht.sterne, [ecke]);
+      assert.deepEqual(sicht.punkte, { 0: 1, 1: 2 });
+      assert.equal(sicht.punkteZuschlagSitz1, 0);
+    }
+    // Dasselbe Brett wie ohne Stern: Der Stern zieht nichts aus der Saat.
+    const { startSternSitz1: _weg, ...ohne } = AUFBAU_JE_SPIELART.build;
+    const ohneStern = erstellePartie(
+      { ...build, aufbauJeSpielart: { ...DEFAULT_REGELN.aufbauJeSpielart, build: ohne } },
+      [0, 1],
+      'ab'.repeat(16),
+    );
+    assert.deepEqual(ohneStern.feld, p.feld);
+    assert.deepEqual(ohneStern.sterne, []);
+  });
+
+  it('Sterne sonst nur in Extreme: Nebel und Klar ohne', () => {
+    for (const variante of ['nebel', 'klar'] as const) {
+      assert.deepEqual(erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], 5).sterne, [], variante);
+    }
+  });
+
+  it('haelt die ersten neun Zuege mauerfrei — der Nachziehende baut zuerst', () => {
     let p = erstellePartie(build, [0, 1], 'ab'.repeat(16));
-    for (let zug = 0; zug < 8; zug++) {
-      assert.equal(sichtFuer(p, p.dran).mauerSperre, 8 - zug, `Zug ${zug}`);
+    for (let zug = 0; zug < 9; zug++) {
+      assert.equal(sichtFuer(p, p.dran).mauerSperre, 9 - zug, `Zug ${zug}`);
       assert.deepEqual(moeglicheBarrieren(p, p.dran), [], `Zug ${zug}`);
       const farbe = filler.legalActions(p, p.dran).find((a) => a.typ === 'faerben')!;
       p = fuehreAusOhneAutoEnde(p, p.dran, farbe);
     }
+    assert.equal(p.dran, 1);
     assert.equal(sichtFuer(p, p.dran).mauerSperre, 0);
     assert.ok(moeglicheBarrieren(p, p.dran).length > 0);
   });
@@ -90,6 +123,7 @@ describe('Build ab dem 06.12.2026: sechs Mauern, acht freie Zuege', () => {
     const p = erstellePartie(build, [0, 1], 3);
     assert.equal(p.regeln.lockereMauerregel, true);
     assert.equal(p.regeln.entschiedenesEnde, true);
+    assert.equal(p.regeln.startSternSitz1, true);
     assert.deepEqual(pruefeRegeln(build), []);
   });
 
@@ -99,6 +133,8 @@ describe('Build ab dem 06.12.2026: sechs Mauern, acht freie Zuege', () => {
     assert.equal(p.regeln.mauerfreieZuege, undefined);
     assert.equal('lockereMauerregel' in p.regeln, false);
     assert.equal('entschiedenesEnde' in p.regeln, false);
+    assert.deepEqual(p.sterne, []);
+    assert.deepEqual(p.punkte, { 0: 1, 1: 1 });
   });
 
   it('Extreme bekommt die gelockerte Regel, ein Extreme-Tisch von vorher nicht', () => {

@@ -41,6 +41,13 @@ const SAAT = 'c0ffee1234567890abcdef0123456789';
 
 /** Die Vorgabe, wie ein Tisch von vor dem 07.11.2026 sie mitgeschickt hat. */
 const { ausgleichJeSpielart: _ausgleich, ...OHNE_AUSGLEICH } = DEFAULT_REGELN;
+/*
+ * Dasselbe fuer einen Build-Tisch von vor dem 06.12.2026: Seitdem bringt Build
+ * seinen Ausgleich als Startstern mit (AUFBAU_JE_SPIELART), und ohne Tabelle
+ * waere der Vorrat dort nicht mehr gleich. Die Mauerzuschlag-Tests halten den
+ * Tisch fest, fuer den sie geschrieben wurden.
+ */
+const { ausgleichJeSpielart: _ausgleichAlt, ...OHNE_AUSGLEICH_ALT } = VORGABE_ALT;
 void _ausgleich;
 
 function neu(variante: FillerVariante, regeln: FillerRegeln = DEFAULT_REGELN): FillerPartie {
@@ -53,14 +60,15 @@ function endstand(p: FillerPartie, null_: number, eins: number): FillerPartie {
 }
 
 describe('Ausgleich: Vorgabe und Pruefung', () => {
-  it('steht je Spielart in der Vorgabe: Klar +2 Punkte, Build +1 Mauer, Extreme +2, Nebel nichts', () => {
+  // Build seit dem 06.12.2026 ohne Eintrag: Sein Ausgleich ist der Startstern (regeln-2026-12-06.test.ts).
+  it('steht je Spielart in der Vorgabe: Klar +2 Punkte, Extreme +2 Mauern, Build und Nebel nichts', () => {
     assert.deepEqual(DEFAULT_REGELN.ausgleichJeSpielart, AUSGLEICH_JE_SPIELART);
     assert.deepEqual(AUSGLEICH_JE_SPIELART, {
       klar: { punkteZuschlagSitz1: 2 },
-      build: { barrierenZuschlagSitz1: 1 },
       extreme: { barrierenZuschlagSitz1: 2 },
     });
     assert.equal('nebel' in AUSGLEICH_JE_SPIELART, false);
+    assert.equal('build' in AUSGLEICH_JE_SPIELART, false);
     // Die Einzelfelder stehen NICHT in der Vorgabe, sonst gaelten sie ueberall.
     assert.equal('barrierenZuschlagSitz1' in DEFAULT_REGELN, false);
     assert.equal('punkteZuschlagSitz1' in DEFAULT_REGELN, false);
@@ -114,10 +122,9 @@ describe('Ausgleich: Vorgabe und Pruefung', () => {
 });
 
 describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
-  // Seit dem 06.12.2026 sechs statt zehn (AUFBAU_JE_SPIELART.build), der Zuschlag bleibt eine.
-  it('Build: Sitz 0 sechs, Sitz 1 sieben', () => {
-    const p = neu('build');
-    assert.deepEqual(p.barrierenUebrig, { 0: 6, 1: 7 });
+  it('Build-Tisch von vorher: Sitz 0 zehn, Sitz 1 elf', () => {
+    const p = neu('build', VORGABE_ALT);
+    assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 11 });
     assert.equal(p.regeln.barrierenZuschlagSitz1, 1);
     // Die Tabelle steht nicht im Snapshot, nur was sie festgelegt hat.
     assert.equal('ausgleichJeSpielart' in p.regeln, false);
@@ -147,8 +154,8 @@ describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
   });
 
   it('gilt auch als Einzelfeld ohne Tabelle (ein selbstgebauter Tisch)', () => {
-    const p = neu('build', { ...OHNE_AUSGLEICH, barrierenZuschlagSitz1: 2 });
-    assert.deepEqual(p.barrierenUebrig, { 0: 6, 1: 8 });
+    const p = neu('build', { ...OHNE_AUSGLEICH_ALT, barrierenZuschlagSitz1: 2 });
+    assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 12 });
   });
 
   it('gibt ohne Mauern keinen Vorrat aus, auch nicht mit Zuschlag', () => {
@@ -158,7 +165,7 @@ describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
 
   it('Gegenprobe: ein Tisch ohne Tabelle bleibt bei gleichem Vorrat und ohne neue Schluessel', () => {
     for (const variante of ['build', 'extreme'] as const) {
-      const p = neu(variante, OHNE_AUSGLEICH);
+      const p = neu(variante, variante === 'build' ? OHNE_AUSGLEICH_ALT : OHNE_AUSGLEICH);
       assert.equal(p.barrierenUebrig[0], p.barrierenUebrig[1], variante);
       assert.equal('barrierenZuschlagSitz1' in p.regeln, false, variante);
     }
@@ -256,7 +263,7 @@ describe('Ausgleich: Punktzuschlag fuer Sitz 1', () => {
     for (const p of [
       endstand(neu('klar', OHNE_AUSGLEICH), 28, 28),
       endstand(neu('nebel'), 28, 28),
-      endstand(neu('build'), 28, 28),
+      endstand(neu('build', VORGABE_ALT), 28, 28),
       endstand(neu('extreme'), 28, 28),
     ]) {
       assert.equal(sieger(p), null, p.regeln.variante);
@@ -332,7 +339,7 @@ describe('Ausgleich: Fingerabdruecke der Bot-Partie mit voller Vorgabe', () => {
   };
   /*
    * Dieselben Partien mit der Vorgabe ab dem 06.12.2026: Build mit sechs
-   * Mauern und acht freien Zuegen, gelockerte Mauerregel, `entschiedenesEnde`
+   * Mauern, neun freien Zuegen und Startstern, gelockerte Mauerregel, `entschiedenesEnde`
    * im Regelsatz. Klar verschiebt sich NUR ueber diesen einen neuen Schluessel
    * in `regeln` (gespielt wird hier ohne Auto-Ende) — die Werte oben, mit der
    * alten Vorgabe gerechnet, gelten weiter fuer jeden Tisch von vorher.
@@ -342,10 +349,10 @@ describe('Ausgleich: Fingerabdruecke der Bot-Partie mit voller Vorgabe', () => {
     'klar/1': '71960860b3ee8976',
     'klar/2': '3a39ebabc540476c',
     'klar/42': 'ec97935f29fbdb29',
-    'build/c0ffee1234567890abcdef0123456789': '5481385dcc667c70',
-    'build/1': '2217f27a3225ac84',
-    'build/2': '29943c57a70b596a',
-    'build/42': 'bb383d675bb85adc',
+    'build/c0ffee1234567890abcdef0123456789': 'd20aad9b12753102',
+    'build/1': '4991244eb9a19a27',
+    'build/2': '7f2fbb6afc303b5a',
+    'build/42': 'ff76c1366271f643',
     'extreme/c0ffee1234567890abcdef0123456789': '125c03c3e852ca5d',
     'extreme/1': 'd608a763d0fdfa3a',
     'extreme/2': '7485dfafa51c5d98',

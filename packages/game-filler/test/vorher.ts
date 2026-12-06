@@ -3,7 +3,8 @@
  * Tisch von VORHER festhalten.
  *
  * Am 06.12.2026 kamen in die Vorgabe: Build mit eigenem Aufbau (sechs Mauern,
- * acht freie Zuege), die gelockerte Mauerregel fuer Build und Extreme, neun
+ * neun freie Zuege, Startstern statt Mauerzuschlag), die gelockerte
+ * Mauerregel fuer Build und Extreme, neun
  * Farben fuer Extreme zu viert und das Ende, sobald der Sieg feststeht. Jede
  * dieser Regeln haengt an einem Feld des Regelsatzes, und ein Tisch, der
  * vorher aufgemacht wurde, traegt keines davon. Dass die alten Tests mit
@@ -28,4 +29,6 @@ const {
 export const VORGABE_ALT: FillerRegeln = {
   ...ohneNeues,
   aufbauJeSpielart: { extreme: extremeVorher },
+  // Build bekam am 06.12.2026 fuenf Punkte Zuschlag dazu; vorher nur die Mauer.
+  ausgleichJeSpielart: { ...ohneNeues.ausgleichJeSpielart, build: { barrierenZuschlagSitz1: 1 } },
 };

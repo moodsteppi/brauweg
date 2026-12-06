@@ -1,6 +1,6 @@
 /**
  * Filler: Bot gegen Bot mit den Regeln vom 06.12.2026 (Build mit sechs
- * Mauern und acht freien Zuegen, gelockerte Mauerregel, Ende sobald der
+ * Mauern, neun freien Zuegen und Startstern, gelockerte Mauerregel, Ende sobald der
  * Sieg feststeht) — oder zum Vergleich mit der Vorgabe von vorher.
  *
  *     npm run build      (im Wurzelverzeichnis)
@@ -13,6 +13,12 @@
  *                        Felder vom 06.12.2026 — wie test/vorher.ts, hier
  *                        abgeschrieben, weil das Skript nur `dist/src` laedt.
  *     --mauern k         Mauerzuschlag fuer Sitz 1 statt der Vorgabe.
+ *     --punkte k         Punktzuschlag fuer Sitz 1 (`punkteZuschlagSitz1`).
+ *     --barrieren k --frei k --streng --ohne-ende
+ *                        Fuer die Zerlegung, welche Aenderung was bewirkt:
+ *                        Mauervorrat bzw. mauerfreie Zuege im Aufbau der
+ *                        Spielart, strenge statt gelockerter Mauerregel,
+ *                        Ende erst wie vorher. Nur mit --vorgabe neu.
  *     --n 1000 --start 1000   Partie i spielt auf saatHex(i).
  *     --faeden 11        Arbeitsfaeden (Vorgabe: Kerne - 1).
  *     --json             Rohe Zahlen statt Tabelle.
@@ -66,12 +72,37 @@ function saatHex(i) {
 }
 
 /** Der Regelsatz des Laufs. */
-function regelnFuer(R, variante, vorgabe, mauern) {
+function regelnFuer(R, variante, vorgabe, mauern, zerlegung = {}, punkte = null) {
   let regeln = { ...R.DEFAULT_REGELN, variante };
   if (vorgabe === 'alt') {
     const { lockereMauerregel: _l, ...extremeAlt } = R.AUFBAU_JE_SPIELART.extreme;
     const { farbenZuViert: _f, entschiedenesEnde: _e, ...rest } = regeln;
-    regeln = { ...rest, aufbauJeSpielart: { extreme: extremeAlt } };
+    regeln = {
+      ...rest,
+      aufbauJeSpielart: { extreme: extremeAlt },
+      ausgleichJeSpielart: { ...rest.ausgleichJeSpielart, build: { barrierenZuschlagSitz1: 1 } },
+    };
+  }
+  const { barrieren, frei, streng, ohneEnde } = zerlegung;
+  if (vorgabe === 'neu' && (barrieren != null || frei != null || streng)) {
+    const eintrag = { ...regeln.aufbauJeSpielart[variante] };
+    if (barrieren != null) eintrag.barrieren = barrieren;
+    if (frei != null) eintrag.mauerfreieZuege = frei;
+    if (streng) delete eintrag.lockereMauerregel;
+    regeln = { ...regeln, aufbauJeSpielart: { ...regeln.aufbauJeSpielart, [variante]: eintrag } };
+  }
+  if (ohneEnde) {
+    const { entschiedenesEnde: _e, ...rest } = regeln;
+    regeln = rest;
+  }
+  if (punkte !== null) {
+    regeln = {
+      ...regeln,
+      ausgleichJeSpielart: {
+        ...regeln.ausgleichJeSpielart,
+        [variante]: { ...(regeln.ausgleichJeSpielart?.[variante] ?? {}), punkteZuschlagSitz1: punkte },
+      },
+    };
   }
   if (mauern !== null) {
     regeln = {
@@ -90,8 +121,8 @@ if (!isMainThread) {
   const R = await laden('regeln.js');
   const { sichtFuer } = await laden('sicht.js');
   const { botZug } = await laden('bot.js');
-  const { variante, vorgabe, mauern, von, bis } = workerData;
-  const regeln = regelnFuer(R, variante, vorgabe, mauern);
+  const { variante, vorgabe, mauern, zerlegung, punkte, von, bis } = workerData;
+  const regeln = regelnFuer(R, variante, vorgabe, mauern, zerlegung, punkte);
   const raus = [];
   for (let i = von; i < bis; i++) {
     let p = P.erstellePartie(regeln, [0, 1], saatHex(i));
@@ -127,6 +158,7 @@ if (!isMainThread) {
       abgeschnitten: einschluss !== null && einschluss.anderer >= ABGESCHNITTEN_AB,
       abgeschnittenZug: einschluss?.zug ?? null,
       mauernSitz1: p.regeln.barrierenZuschlagSitz1 ?? 0,
+      punkteSitz1: p.regeln.punkteZuschlagSitz1 ?? 0,
       barrieren: p.regeln.barrieren,
     });
   }
@@ -145,6 +177,13 @@ if (!isMainThread) {
   }
   const vorgabe = schalter('vorgabe') ?? 'neu';
   const mauern = zahl('mauern', null);
+  const punkte = zahl('punkte', null);
+  const zerlegung = {
+    barrieren: zahl('barrieren', null),
+    frei: zahl('frei', null),
+    streng: argv.includes('--streng'),
+    ohneEnde: argv.includes('--ohne-ende'),
+  };
   const N = zahl('n', 1000);
   const START = zahl('start', 1000);
   const FAEDEN = Math.max(1, zahl('faeden', os.cpus().length - 1));
@@ -162,7 +201,7 @@ if (!isMainThread) {
         const t = teile[naechster++];
         const r = await new Promise((ok, fehler) => {
           const w = new Worker(fileURLToPath(import.meta.url), {
-            workerData: { variante, vorgabe, mauern, ...t },
+            workerData: { variante, vorgabe, mauern, zerlegung, punkte, ...t },
           });
           w.once('message', ok);
           w.once('error', fehler);
@@ -184,10 +223,12 @@ if (!isMainThread) {
   const bericht = {
     variante,
     vorgabe,
+    zerlegung,
     n,
     start: START,
     barrieren: ergebnisse[0].barrieren,
     mauernZuschlagSitz1: ergebnisse[0].mauernSitz1,
+    punkteZuschlagSitz1: ergebnisse[0].punkteSitz1,
     sitz0: anteil(zahlVon((e) => e.sieger === 0)),
     sitz1: anteil(zahlVon((e) => e.sieger === 1)),
     remis: anteil(zahlVon((e) => e.sieger === null)),
@@ -206,7 +247,7 @@ if (!isMainThread) {
     const k = (x) => x.toFixed(1).replace('.', ',');
     console.log(
       `# Filler ${variante}, Vorgabe ${vorgabe}, Saaten ${START}..${START + n - 1} (n = ${n}), ` +
-        `${bericht.barrieren} Mauern, Sitz 1 +${bericht.mauernZuschlagSitz1}`,
+        `${bericht.barrieren} Mauern, Sitz 1 +${bericht.mauernZuschlagSitz1} Mauern +${bericht.punkteZuschlagSitz1} Punkte`,
     );
     console.log(`Sitz 0 ${f(bericht.sitz0)} | Sitz 1 ${f(bericht.sitz1)} | remis ${f(bericht.remis)}`);
     console.log(

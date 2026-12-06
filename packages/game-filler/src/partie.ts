@@ -612,13 +612,27 @@ export function erstellePartie(
    * JEDE Ecke dieselben Wege hat — die Punktspiegelung allein stellt nur die
    * zwei Ecken einer Diagonale gleich. Zu zweit bleibt alles, wie es war.
    */
-  const sterne = !mitSternen(gueltigeRegeln.variante)
+  /*
+   * Der Startstern des Nachziehenden (Build seit dem 06.12.2026, Niklas:
+   * Bonus sichtbar machen). Seine Ecke ist ein Sternfeld: Sie bringt ihm
+   * STERN_BONUS Punkte und STERN_MAUERN Mauern, wie jeder Stern, nur eben
+   * von Anfang an — der Ausgleich fuer den Anzug steht damit auf dem Brett
+   * statt unsichtbar im Regelsatz. Zu zweit, nur wo der Regelsatz es traegt;
+   * aus dem Generator wird dafuer nichts gezogen, das Brett bleibt dasselbe.
+   */
+  const startStern =
+    gueltigeRegeln.startSternSitz1 === true && sitze.length === 2 && sitze[1] !== undefined
+      ? startEcke(sitze[1], spalten, zeilen)
+      : null;
+  const zufallsSterne = !mitSternen(gueltigeRegeln.variante)
     ? []
     : sitze.length === 4
       ? zieheSternViertel(spalten, zeilen, sitze, Math.max(1, Math.ceil(paare / 2)), zufall)
       : paare > 0
         ? zieheSternPaare(spalten, zeilen, sitze, paare, zufall)
         : zieheSterne(spalten, zeilen, sitze, zufall);
+  const sterne =
+    startStern === null ? zufallsSterne : [...zufallsSterne, startStern].sort((a, b) => a - b);
 
   const besitzer: (number | null)[] = new Array(feld.length).fill(null);
   const farbe: Record<number, number> = {};
@@ -651,7 +665,8 @@ export function erstellePartie(
     belegt.add(feld[ecke]!);
     besitzer[ecke] = sitz;
     farbe[sitz] = feld[ecke]!;
-    punkte[sitz] = 1;
+    // Auf dem Startstern zaehlt die Ecke doppelt (siehe `startStern`).
+    punkte[sitz] = ecke === startStern ? 1 + STERN_BONUS : 1;
     /*
      * Der Nachziehende (`sitze[1]`, am Tisch Sitz 1) bekommt den Zuschlag:
      * Der Anfaenger hat meist auch den letzten Farbzug, und der entscheidet
@@ -660,7 +675,8 @@ export function erstellePartie(
      */
     barrierenUebrig[sitz] = mitBarrieren(gueltigeRegeln.variante)
       ? (gueltigeRegeln.barrieren ?? 0) +
-        (sitz === sitze[1] ? barrierenZuschlagSitz1(gueltigeRegeln) : 0)
+        (sitz === sitze[1] ? barrierenZuschlagSitz1(gueltigeRegeln) : 0) +
+        (ecke === startStern ? STERN_MAUERN : 0)
       : 0;
   }
 
