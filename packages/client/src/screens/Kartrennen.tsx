@@ -350,7 +350,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
 
       {!sicht.gestartet && (
         <div className={stil.blatt} data-unten="">
-          <p className={stil.oben}>Online · Burghof-Ring · {sicht.runden} Runden</p>
+          <p className={stil.oben}>Online · {(STRECKEN[sicht.strecke] ?? BURGHOF_RING).name} · {sicht.runden} Runden</p>
           <h1>{binBereit ? 'Gleich geht’s los' : 'Bereit?'}</h1>
           <ul className={stil.warte}>
             {r.fahrer.map((f, i) => {
