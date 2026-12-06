@@ -147,7 +147,10 @@ export function FeedbackWidget(): React.JSX.Element | null {
         onPointerUp={() => void onPointerUp()}
         style={{
           position: 'fixed',
-          top: position.top,
+          // Unter der Notch beginnt der Bildschirm erst bei `safe-area-inset-top`:
+          // Ohne den Zuschlag lag der Käfer in der iOS-App genau auf der Kopfzeile
+          // der Tische und halb über dem Regelknopf (Simulator, 06.12.2026).
+          top: `calc(${position.top}px + env(safe-area-inset-top, 0px))`,
           right: position.right,
           zIndex: 9999,
           width: 44,
