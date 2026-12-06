@@ -139,7 +139,7 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 ## 6. Fahrer und Karts
 
 - **Fahrer:** der eigene 3D-Pinguin mit dem Skin aus dem Spind. Die Bots tragen andere Skins.
-- **Kart:** wie im Konzeptbild: Holzwanne, Kotflügel über jedem Rad, runde Haube in Fahrerfarbe, Messinggrill, Scheinwerfer, goldener Fisch, Lenkrad, Ledersitz, zwei Auspuffrohre (`buehne/Karts.tsx`). Farbe und Teile sind später ein Shop-Thema.
+- **Kart:** seit Grafik G2 ein Tripo-Modell nach dem Kart-Blatt (Holz, Messing, goldener Fisch, Ledersitz, ein Auspuff), `public/kart/kart.glb`. Die Spielerfarbe liegt als Lasur auf dem Holz. Farbe und Teile sind später ein Shop-Thema.
 - **Fahrerwerte:** keine, alle Karts sind gleich, damit online nur das Können zählt.
 
 ## 7. Bildschirm und Klang
@@ -190,7 +190,7 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 - **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys. Wer neu lädt und an den Tisch zurückkehrt, startet sein Kart wieder an der Ampel: Den eigenen Stand verwahrt niemand. Abhilfe wäre ein Funkstand des Gastgebers für das zurückgekehrte Kart.
 
 **Schnitt 5 im Kurzen:**
-- **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
+- **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Fahrer je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Seit G3 ist der Fahrer der Werkstatt-Pinguin ohne Golfkappe; das Umfärben der Kappe (`kappeAb`) ist entfallen. Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
 - **Klang** (`klang.ts`): alles WebAudio, keine Dateien. Motor nach Tempo, Drift-Quietschen, Stufen-Ping, Schub, Ampel, Items, Treffer (fremde nach Abstand), Runden, Zielfanfare.
 - **Musik:** ein Tanz in D-Dorisch als Sequencer, in der letzten Runde schneller. Während des Rennens schweigt die Plattformmusik.
 - Regler aus `brauweg.klang`. `hoerprobe()` nimmt alles offline auf (Hördatei für Robin).
@@ -201,3 +201,38 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 - Ein ganzes Rennen mit `?auto` im Browser gefahren.
 - Bilder an Robin.
 - Am iPhone fahren kann nur Robin, das steht offen in der Meldung.
+
+## 10. Grafik-Plan (AAA-Fun-Racer-Look, ab 06.12.2026)
+
+Robin will den Look eines AAA-Fun-Racers. Fahrdynamik und Strecke bleiben, geändert wird nur die Grafik. Die Vorstellung mit allen Entscheidungen ist das Artefakt „Kartrennen: neuer Look“, Quelle und Bilder liegen unter `entwuerfe/kartrennen/vorstellung/`. Zielbilder: `roh/z1-kart-blatt.png` (Kart), `roh/z2-rennen-ziel.png` (Gesamtbild), `roh/z3-effekte.png` (Effekte).
+
+**Entschieden:** Look „weich & glänzend“ (goldene Stunde, satt, Glanz, Bloom, farbige weiche Schatten). Eigenes Holz-Messing-Kart über Tripo. Neuer Fahrer-Pinguin, erst ein Skin für alle. Drift-Funken Blau → Orange → Lila. Vermeiden fürs Handy: SSAO, SSR, DOF, Motion Blur, Schattenkaskaden.
+
+| Phase | Inhalt | Stand |
+| --- | --- | --- |
+| G1 | Licht und Nachbearbeitung | auf staging (#645) |
+| G2 | Kart über Tripo | auf staging (#646) |
+| G3 | Fahrer-Pinguin mit Rig, Bewegung im Spiel gerechnet | auf staging (siehe unten) |
+| G4 | Effekte und Kamera (Funken, Flammen, Staub, Stauchen, Blickfeld) | offen |
+| G5 | Strecke und Deko (Häuser gestaffelt, Marktstände, Pflaster) | offen |
+| G6 | iPhone-Leistung (DPR ≤ 1,5, < 150 Draw Calls, Qualitätsstufen) | offen |
+
+**G1 Licht** (`buehne/Glanzlicht.tsx`): Alle Stellschrauben stehen im Objekt `GOLDENE_STUNDE`. Im Dev-Server überschreibt `?licht={…}` Teile davon. Die erste Probe war „komisch hell“, weil viel Füllicht, früher heller Dunst und ACES zusammenkamen. Jetzt gilt: Neutral-Tonemapping, wenig und kühles Füllicht, Dunst ab 150, Farbpass mit S-Kurve und Split-Toning, Bloom erst ab 1,0. Die Himmelskuppel (`Himmel.tsx`) färbt das mittagsblaue Golf-Panorama oben in den Abendverlauf ein.
+
+**G2 Kart** (`buehne/Karts.tsx`, Modell `public/kart/kart.glb`):
+1. Tripo Mehransicht aus drei Ausschnitten des Kart-Blatts (vorn, Seite, hinten), HD v3.5 mit 4K-PBR-Textur. Den Rauch vorher wegretuschieren, aber **nicht mit einem Farbkasten**: Tripo baut den Kasten als weißen Klotz mit.
+2. In Blender (`tools/3d-lokal/blender-4.5.17…`): **erst Ecken verschweißen** (der glTF-Import trennt sie an UV-Nähten, sonst reißt das Reduzieren dort weiße Spalten auf), dann von 2 Mio. auf ~16.800 Flächen reduzieren.
+3. Teile nach Ort und Texturfarbe trennen: In die dunklen Reifenflächen je Viertel einen Kreis legen, daraus die Räder bestimmen. Dazu das Lenkrad über seine Kranzebene und den Auspuff über einen Kasten. Den Klotz löschen, den Auspuff oben glatt abschneiden und mit einem Fächer in Reifenfarbe schließen.
+4. Maßstab 2,6 (Länge wie das alte Kart), Boden auf 0, +X vorn, Räder mit Ursprung in der Nabe. Texturen als 1024er-WebP, gesamt ~670 kB.
+Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schritt1 → klassen → teile → bauen → export; `shot.cjs` macht Spielbilder per Playwright mit GPU). Die Werte (Radorte, Radien) stehen in `entwuerfe/kartrennen/tripo/kart-info.json`, das rohe HD-Modell daneben.
+- **Lack:** Ein Shader erkennt Holz am Farbton (orange-braun, nicht metallisch) und tönt nur dort in Spielerfarbe. Jede Farbe braucht einen eigenen Programmschlüssel (`customProgramCacheKey`). Sonst ruft three `onBeforeCompile` für den zweiten Stoff nicht auf, und sein Uniform fehlt.
+- **Bewegung:** Die Räder rollen nach Tempo. Vorderräder und Lenkrad schlagen nach der Drehgeschwindigkeit ein, das gilt auch für ferne Karts, deren Lenkung niemand funkt.
+
+**G3 Fahrer** (`buehne/Karts.tsx`, Modell `public/kart/fahrer.glb`, 276 kB): der Grundpinguin aus der Pinguin-Werkstatt (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern, Farben je Ecke).
+1. Skript `entwuerfe/pinguin3d/skripte/fahrer-kart.py` (Blender headless, Aufruf im Kopf der Datei): `aus/haut.ply` laden, auf 7.000 Flächen reduzieren, Augen, Glanzpunkte und Schnabel aus `aus/teile.json` mit wenigen Segmenten ins selbe Netz. Zwei Stoffe (Plüsch matt, Augen glänzend), keine Textur.
+2. Den Kopf um die Werkstatt-Kopfdrehung (3°) zurückdrehen: Im Kart schaut der Pinguin geradeaus.
+3. Fünf Knochen `wurzel`, `rumpf`, `kopf`, `flosse_l`, `flosse_r`. Die Gewichte setzt das Skript von Hand nach der bekannten Form (Kopf ab Kinnhöhe, Flossen als Kapsel um Ansatz und Spitze), weil Bone-Heat an den weich verschmolzenen Flossen unberechenbar ist.
+- **Bewegung** (`bewegeFahrer`, jedes Bild aus dem Kartzustand, nur bis 45 m zur Kamera): Flossen am Lenkrad gehen mit dem Einschlag gegenläufig auf und ab, der Rumpf lehnt in die Kurve (im Drift stärker), der Kopf schaut hinein, beim Schub lehnt er sich zurück. Bei Trick und Ziel jubelt er mit winkenden Flossen, schräg nach vorn oben: Senkrecht verschwinden sie im Kopf, der breiter ist als die Schultern, waagerecht hinter der Sitzwange.
+- **Sitz:** `FAHRER_SITZ` so, dass die Flossen den Lenkradkranz erreichen und der Kopf nicht hineinragt. Die Skin-Teile sind am Golf-Pinguin gemessen; eine Versatzgruppe je Knochen setzt sie an dieselbe Stelle am Körper.
+- **Prüfen:** `?nah` zeigt vor dem Start die Garage dicht am Fahrer. Das Startblatt deckt sie zur Hälfte ab, für Bilder blendet es das Playwright-Skript aus (`entwuerfe/kartrennen/tripo/skripte/garage.cjs`).
+
