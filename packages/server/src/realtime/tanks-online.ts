@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { TanksOnlineRaum } from '@brauweg/broremote-kern/tanks/online';
 import type { TanksEingabe } from '@brauweg/broremote-kern/tanks/partie';
+import { herkunftErlaubt } from './ws-herkunft.js';
 
 type Raum = {
   kern: TanksOnlineRaum;
@@ -93,10 +94,7 @@ export class TanksOnlineGateway {
     head: Buffer,
   ): void => {
     if (req.url?.split('?')[0] !== '/ws/tanks-online') return;
-    if (
-      this.origins.length &&
-      !this.origins.includes(req.headers.origin ?? '')
-    ) {
+    if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
