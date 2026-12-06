@@ -2356,29 +2356,30 @@
 }
 
 .sg .sg-wahlleiste {
-  display: flex; align-items: center; gap: clamp(2px, 1vw, 10px); width: 100%;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%;
 }
+/* Zwei Spalten wie ein 2×2 (Robin, 06.12.2026): Name oben über beide Spalten, dann
+   Regeln | Bots/Online und Tutorial | Auswählen. Fehlt der Nachbar in der Zeile,
+   trägt der Knopf `data-allein` und nimmt beide Spalten. */
+.sg .sg-wahlleiste > [data-allein] { grid-column: 1 / -1; }
 /* Name und Spielart untereinander. Früher `overflow-wrap: anywhere` — in der Gruppe
    (drei Chips daneben) brach „Doppelkopf“ dann mitten im Wort. Jetzt: ganze Wörter,
-   zur Not mit Pünktchen; reicht der Platz nicht, rutschen die Chips in die nächste Zeile. */
+   zur Not mit Pünktchen. */
 .sg .sg-wahlleiste .sg-modus-name {
-  flex: 1 1 7.5rem; min-width: 0; margin: 0; display: grid; line-height: 1.15;
+  grid-column: 1 / -1; min-width: 0; margin: 0; display: grid; line-height: 1.15;
 }
 .sg .sg-wahlleiste .sg-modus-name > * {
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .sg .sg-wahlleiste .sg-modus-name small { color: #e8c88e; font: 700 12px var(--sg-txt); }
-.sg .sg-wahlleiste .sg-chips { display: flex; flex: none; flex-wrap: nowrap; gap: 2px; margin: 0; }
+/* Bots/Online teilen sich genau ihre Spalte. */
+.sg .sg-wahlleiste .sg-chips { display: flex; flex-wrap: nowrap; gap: 2px; margin: 0; min-width: 0; }
+.sg .sg-wahlleiste .sg-chips button { flex: 1 1 0; min-width: 0; }
 .sg .sg-wahlleiste .sg-chips button, .sg .sg-wahlleiste .sg-gold {
-  flex: none; width: auto; margin: 0; min-height: 44px;
+  width: auto; margin: 0; min-height: 44px;
   padding-inline: clamp(6px, 1.5vw, 16px); font-size: clamp(12px, 3vw, 16px);
 }
-.sg .sg-wahlleiste { flex-wrap: wrap; row-gap: 8px; }
-.sg .sg-wahlknoepfe { display: flex; flex: none; gap: 8px; }
-/* Mit Regel-Knopf eine eigene Zeile, beide Knöpfe gleich breit — der Regel-Knopf
-   soll mindestens so groß sein wie „Auswählen" (Tom, 05.12.2026). */
-.sg .sg-wahlknoepfe:has(.sg-optionen-knopf) { flex: 1 1 100%; }
-.sg .sg-wahlknoepfe:has(.sg-optionen-knopf) > button { flex: 1 1 0; min-width: 0; }
+.sg .sg-wahlleiste > button { width: 100%; min-width: 0; }
 .sg .sg-optionen-knopf {
   display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
   min-height: 44px; padding: 0 10px;
@@ -2391,10 +2392,11 @@
   border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
 }
 .sg .sg-optionen-knopf img { width: 28px; height: 28px; flex: none; object-fit: contain; }
+.sg .sg-lern-knopf span { font-size: 22px; line-height: 1; }
 .sg .sg-optionen header img { width: 32px; max-width: 100%; height: 32px; object-fit: contain; }
 @media (max-width: 430px) {
   .sg .sg-blatt:has(.sg-wahlleiste) .sg-blatt-fuss { padding-inline: 5px; }
-  .sg .sg-wahlleiste { gap: 2px; }
+  .sg .sg-wahlleiste { gap: 6px; }
   .sg .sg-wahlleiste .sg-modus-name strong { font-size: 14px; }
   .sg .sg-wahlleiste .sg-chips button, .sg .sg-wahlleiste .sg-gold {
     border-inline-width: 5px; padding-inline: 8px;

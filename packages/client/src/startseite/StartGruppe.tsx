@@ -26,6 +26,7 @@ import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
+import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
@@ -195,8 +196,15 @@ export function StartGruppe({
   onResume,
   onSolo,
   onBock,
+  onLernen,
 }: {
   me: Me;
+  /**
+   * Das Tutorial (Lernpfad) eines Spiels — nur gesetzt, wenn der Lernpfad im
+   * Umfang steht. Seit der neuen Startseite war er sonst nirgends mehr zu
+   * erreichen (Robin, 06.12.2026).
+   */
+  onLernen?: (spiel: LernSpiel) => void;
   /** Solo-Teile ohne Tisch (Browort, Kartenmanufaktur …) — für Türchen, die keins der Registry-Spiele sind. */
   onBock?: () => void | Promise<void>;
   onSolo?: (id: string, wahl?: StartWahl) => void;
@@ -887,6 +895,8 @@ export function StartGruppe({
           modus={sichtModus}
           gedaechtnis={gedaechtnis}
           auffuellen={auffuellen}
+          // Das Blatt geht zu, sonst läge es über dem Lernpfad.
+          onLernen={onLernen && ((spiel) => { setBlatt(null); onLernen(spiel); })}
           onWahl={async (m, fuellen) => {
             if (beschaeftigt) return;
             setBeschaeftigt(true);
@@ -1264,6 +1274,7 @@ export function ModusBlatt({
   auffuellen,
   onWahl,
   onZu,
+  onLernen,
 }: {
   fehler: string;
   katalog: readonly Modus[];
@@ -1274,6 +1285,8 @@ export function ModusBlatt({
   auffuellen: Auffuellen;
   onWahl: (m: StartWahl, auffuellen: Auffuellen) => void;
   onZu: () => void;
+  /** Das Tutorial des gewählten Spiels; der Knopf fehlt, wo es keins gibt. */
+  onLernen?: (spiel: LernSpiel) => void;
 }): React.JSX.Element {
   const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
   const [wahl, setWahl] = useState(modus);
@@ -1375,6 +1388,13 @@ export function ModusBlatt({
   })();
   const rundenListe = tischSitze !== undefined && fuellenWirksam !== 'online' ? standard?.rundenWahl?.[tischSitze] ?? [] : [];
   const rundenVorgabe = tischSitze !== undefined ? standard?.rundenStandard?.[tischSitze] : undefined;
+  // Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur noch die
+  // offene Karte): Dann zeigt der Knopf ein Blatt mit einem schon gedrückten Chip.
+  // Er bleibt, wenn es Runden zu wählen gibt.
+  const mitRegeln = ((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory'));
+  const mitFuellen = freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena');
+  // Tutorial nur, wo es einen Lernpfad gibt (lernen/spiele.ts) — sonst fehlt der Knopf.
+  const lernSpiel = gewaehlt && hatLernpfad(gewaehlt.spiel) ? gewaehlt.spiel : undefined;
   return (
     <Unterblatt
       titel="Modus wählen"
@@ -1382,6 +1402,10 @@ export function ModusBlatt({
       onZu={onZu}
       fuss={
         <>
+          {/* Robin, 06.12.2026: zwei Spalten wie ein 2×2 — oben der Name, darunter
+              Regeln neben Bots/Online und das Tutorial neben „Auswählen“. Fehlt in
+              einer Zeile ein Knopf (kein Tutorial, keine freien Plätze), nimmt der
+              andere die ganze Breite, statt neben einem Loch zu stehen. */}
           <div className="sg-wahlleiste">
             {/* Name und gewählte Spielart untereinander, nie mitten im Wort umbrochen (Robin,
                 06.12.2026: in der Gruppe brach „Nur wir“ den Namen buchstabenweise). */}
@@ -1389,8 +1413,14 @@ export function ModusBlatt({
               <strong>{gewaehlt?.name}</strong>
               {artName && <small>{artName}</small>}
             </div>
-            {freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena') && (
-              <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
+            {mitRegeln &&
+              <button ref={zahnrad} type="button" className="sg-optionen-knopf" data-allein={!mitFuellen || undefined} aria-haspopup="dialog"
+                onClick={() => setOptionenOffen(true)}>
+                <img src="/hub/icon-einstellungen.webp" alt="" />
+                Regeln auswählen
+              </button>}
+            {mitFuellen && (
+              <div className="sg-chips" data-allein={!mitRegeln || undefined} role="radiogroup" aria-label="Freie Plätze">
                 <button type="button" role="radio" aria-checked={fuellenWirksam === 'bots'} data-an={fuellenWirksam === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
                   Bots
                 </button>
@@ -1403,22 +1433,17 @@ export function ModusBlatt({
                 </button>}
               </div>
             )}
-            {/* Beide Knöpfe in einer eigenen Gruppe: Mit Regel-Knopf bekommen sie
-                eine eigene Zeile und dieselbe Breite. Das Zahnrad allein war zu
-                klein, um gefunden zu werden (Tom, 05.12.2026). */}
-            <div className="sg-wahlknoepfe">
-            {/* Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur
-                noch die offene Karte): Dann zeigt der Knopf ein Blatt mit einem
-                schon gedrückten Chip. Er bleibt, wenn es Runden zu wählen gibt. */}
-            {((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory')) &&
-              <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
-                onClick={() => setOptionenOffen(true)}>
-                <img src="/hub/icon-einstellungen.webp" alt="" />
-                Regeln auswählen
-              </button>}
+            {lernSpiel && onLernen && (
+              <button type="button" className="sg-optionen-knopf sg-lern-knopf" onClick={() => onLernen(lernSpiel)}
+                aria-label={LERN_SPIELE[lernSpiel].titel}>
+                <span aria-hidden="true">🎓</span>
+                Tutorial
+              </button>
+            )}
             <button
               type="button"
               className="sg-gold sg-breit"
+              data-allein={!(lernSpiel && onLernen) || undefined}
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
@@ -1427,7 +1452,6 @@ export function ModusBlatt({
             >
               Auswählen
             </button>
-            </div>
           </div>
           {fehler && <p role="alert">{fehler}</p>}
         </>
