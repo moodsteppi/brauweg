@@ -43,7 +43,7 @@ import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.
 
 import { kursVon } from '../golf/neu/kurse3d';
 import { BILDER, Modellschar, type Scharteil, Stoff, useGemalt, useKacheln, useModelle, weltUV } from '../golf/neu/stoffe';
-import { WAND, stufe } from './physik';
+import { WAND, stufe, winkelDiff } from './physik';
 import { type Rennen, rennenSchritt } from './rennen';
 import { lageAuf, ortVon, type Strecke } from './strecke';
 
@@ -53,6 +53,7 @@ const TAKT = 1 / 60;
 export interface Steuerung {
   lenken: number;
   drift: boolean;
+  bremse: boolean;
   /** Wird von der Bühne nach dem Takt zurückgesetzt. */
   zuenden: boolean;
 }
@@ -62,6 +63,8 @@ export interface Anzeigestand {
   tempo: number;
   boost: boolean;
   driftStufe: number;
+  /** Ein Wort zum letzten Kunststück („Raketenstart!", „Trick!"), sonst leer. */
+  ansage: string;
 }
 
 /* --------------------------------------------------------------------------
@@ -694,10 +697,11 @@ function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figur: Figu
       const g = koerper.current[i];
       if (!g) return;
       const dreher = k.dreher > 0 ? k.dreher * 14 : 0;
-      g.position.set(k.x, k.y, k.z);
+      g.position.set(k.x, k.y + k.hupf, k.z);
       g.rotation.set(0, -(k.rich + k.quer + dreher), 0);
-      // Leichtes Neigen in der Kurve, Nase hoch beim Sprung.
+      // Nase hoch beim Sprung; beim Trick einmal ganz um die Längsachse.
       g.rotation.z = k.y > 0 ? Math.min(0.25, k.vy * 0.03) : 0;
+      g.rotation.x = k.trick > 0 ? (1 - k.trick / 0.45) * Math.PI * 2 : 0;
       const s = schatten.current[i];
       if (s) {
         s.position.set(k.x, 0.05, k.z);
@@ -848,7 +852,10 @@ function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: b
       kamera.fov += (fov - kamera.fov) * Math.min(1, dt * 4);
       kamera.updateProjectionMatrix();
     }
-    VORNE.set(Math.cos(k.rich), 0, Math.sin(k.rich));
+    // Die Kamera folgt der Fahrt und nur zu einem Viertel der Nase: Im Drift zeigt die Nase in die Kurve,
+    // und eine Kamera, die mitschwenkt, nimmt einem am Handy die Orientierung.
+    const sicht = k.fahrt + winkelDiff(k.rich, k.fahrt) * 0.25;
+    VORNE.set(Math.cos(sicht), 0, Math.sin(sicht));
     const abstand = hoch ? 7.4 : 7.8;
     KAMERA_ZIEL.set(k.x - VORNE.x * abstand, 3.4 + k.y * 0.6, k.z - VORNE.z * abstand);
     BLICK.set(k.x + VORNE.x * 5, 1.1 + k.y * 0.8, k.z + VORNE.z * 5);
@@ -884,7 +891,7 @@ function Takt({
     let n = 0;
     while (rest.current >= TAKT && n < 6) {
       const st = steuerung.current;
-      rennenSchritt(rennen.current, { lenken: st.lenken, drift: st.drift }, st.zuenden, TAKT);
+      rennenSchritt(rennen.current, { lenken: st.lenken, drift: st.drift, bremse: st.bremse }, st.zuenden, TAKT);
       st.zuenden = false;
       rest.current -= TAKT;
       n += 1;
@@ -893,8 +900,15 @@ function Takt({
     meldung.current += dt;
     if (meldung.current > 0.12) {
       meldung.current = 0;
-      const k = rennen.current.fahrer[rennen.current.ich]!.kart;
-      onStand({ zeit: rennen.current.zeit, tempo: k.tempo, boost: k.boost > 0, driftStufe: k.drift !== 0 ? stufe(k.ladung) : -1 });
+      const ich = rennen.current.fahrer[rennen.current.ich]!;
+      const k = ich.kart;
+      onStand({
+        zeit: rennen.current.zeit,
+        tempo: k.tempo,
+        boost: k.boost > 0,
+        driftStufe: k.drift !== 0 ? stufe(k.ladung) : -1,
+        ansage: ich.ansageUhr > 0 ? ich.ansage : '',
+      });
     }
   });
   return null;
