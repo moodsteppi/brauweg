@@ -6,7 +6,10 @@
  * einer im Server.
  */
 
-export type LernSpiel = 'doppelkopf' | 'tafelrunde' | 'skat' | 'bauernskat' | 'easypoker';
+export type LernSpiel =
+  | 'doppelkopf' | 'tafelrunde' | 'skat' | 'bauernskat' | 'easypoker'
+  // Seit dem 06.12.2026 (Robin: Tutorials über Nacht) — Quizpfade wie Bauernskat und Poker.
+  | 'wizard' | 'cambio' | 'maumau' | 'schwimmen' | 'golf' | 'kegeln';
 
 export interface LernSpielInfo {
   /** „Doppelkopf lernen" */
@@ -25,6 +28,12 @@ export const LERN_SPIELE: Readonly<Record<LernSpiel, LernSpielInfo>> = {
   },
   bauernskat: { titel: 'Bauernskat lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Spiele den letzten Stich noch einmal.' },
   easypoker: { titel: 'Poker lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Erkenne die stärkste Pokerhand.' },
+  wizard: { titel: 'Zauberer lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Sag deine Stiche richtig an.' },
+  cambio: { titel: 'Cambio lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Ruf Cambio im richtigen Moment.' },
+  maumau: { titel: 'Mau-Mau lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Werde deine letzte Karte los.' },
+  schwimmen: { titel: 'Schwimmen lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Bleib über Wasser.' },
+  golf: { titel: 'Golf lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Bring den Ball ins Loch.' },
+  kegeln: { titel: 'Kegeln lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Räum alle zehn ab.' },
   tafelrunde: {
     titel: 'Tafelrunde lernen',
     uebung: 'Übungspartie',

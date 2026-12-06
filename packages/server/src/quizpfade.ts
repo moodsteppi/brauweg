@@ -2,7 +2,7 @@ import { createDeck, type SkatLektion, type SkatLernSchritt } from '@brauweg/gam
 
 // Alle Anschauungskarten kommen auch im 32er-Blatt vor.
 const blatt = createDeck();
-function karten(...werte: string[]) {
+export function karten(...werte: string[]) {
   return werte.map(wert => {
     const karte = blatt.find(k => k.suit + k.rank === wert);
     if (!karte) throw new Error('Unbekannte Lernkarte: ' + wert);
@@ -10,13 +10,17 @@ function karten(...werte: string[]) {
   });
 }
 
-function frage(titel: string, text: string, antworten: string[], richtig: number, hinweis: string, merke: string, ...werte: string[]): SkatLernSchritt {
+export function frage(titel: string, text: string, antworten: string[], richtig: number, hinweis: string, merke: string, ...werte: string[]): SkatLernSchritt {
   return { art: 'frage', titel, text, antworten, richtig, hinweis, merke, karten: karten(...werte) };
 }
 
 type Karten = ReturnType<typeof karten>;
 type Tisch = { art: 'board'; hand: Karten; board: Karten } | { art: 'auslage'; oben: Karten; unten: Karten; darunter: Karten; obenDarunter: Karten; antwortIndex: number[] };
-type Schritt = SkatLernSchritt & { tisch?: Tisch };
+/**
+ * `bild` (Pfad unter public/) und `zeichen` (große Emoji-Zeile) für Spiele,
+ * deren Blatt der Lerntisch nicht zeichnen kann oder die keine Karten haben.
+ */
+export type Schritt = SkatLernSchritt & { tisch?: Tisch; bild?: string; zeichen?: string };
 type Kapitel = Omit<SkatLektion, 'schritte'> & { schritte: Schritt[] };
 
 function board(hand: string, offen: string): Tisch {
@@ -27,17 +31,17 @@ function amBoard(hand: string, offen: string, aufgabe: SkatLernSchritt): Schritt
   return { ...aufgabe, tisch: board(hand, offen) };
 }
 
-function legen(titel: string, text: string, angespielt: string, hand: string[], ziel: string, hinweis: string, merke: string): Schritt {
+export function legen(titel: string, text: string, angespielt: string, hand: string[], ziel: string, hinweis: string, merke: string): Schritt {
   return { art: 'waehlen', titel, text, hand: karten(...hand), stich: [{sitz: 1, karte: karten(angespielt)[0]!}],
     richtig: [karten(ziel)[0]!.id], hinweis, merke };
 }
 
-function kapitel(id: string, titel: string, kurz: string, start: string | { text: string; tisch: Tisch }, ...aufgaben: Schritt[]): Kapitel {
+export function kapitel(id: string, titel: string, kurz: string, start: string | { text: string; tisch?: Tisch; bild?: string; zeichen?: string }, ...aufgaben: Schritt[]): Kapitel {
   const einstieg = typeof start === 'string' ? {text: start} : start;
   return { id, titel, kurz, schritte: [{ art: 'erklaerung', titel, ...einstieg }, ...aufgaben] };
 }
 
-function quizpfad(...lektionen: Kapitel[]) {
+export function quizpfad(...lektionen: Kapitel[]) {
   return { lektionen, lektionVon: (id: string) => lektionen.find(l => l.id === id) ?? null, uebungsLektion: null };
 }
 

@@ -330,6 +330,8 @@ function SchrittAnsicht({
       <span className="hb-label">{schritt.titel}</span>
       <p className="ln-text">{schritt.text}</p>
       {schritt.tisch && <Lerntisch tisch={schritt.tisch} deck={deck}/>}
+      {schritt.bild && <img className="ln-bild" src={schritt.bild} alt="" />}
+      {schritt.zeichen && <p className="ln-zeichen" aria-hidden="true">{schritt.zeichen}</p>}
 
       {schritt.art !== 'waehlen' && schritt.karten && schritt.karten.length > 0 && (
         <div className={`ln-reihe${schritt.karten.length > 6 ? ' is-dicht' : ''}`}>

@@ -151,7 +151,8 @@ const zeigeKaufbares = (): boolean => !inApp && imUmfang('shop');
 
 /** Aus welchem Blatt der Lernpfad seine Karten zeigt. */
 function lernDeckSpiel(spiel: LernSpiel): 'doppelkopf' | 'skat' {
-  return spiel === 'skat' || spiel === 'bauernskat' ? 'skat' : 'doppelkopf';
+  // Mau-Mau und Schwimmen spielen mit dem 32er-Blatt, die Lernkarten sind Skatkarten.
+  return ['skat', 'bauernskat', 'maumau', 'schwimmen'].includes(spiel) ? 'skat' : 'doppelkopf';
 }
 
 export function GameSelect({

@@ -48,7 +48,16 @@ export type LernSchritt = (
       richtig: number;
       hinweis: string;
       merke: string;
-    }) & { tisch?: LernTisch };
+    }) & {
+  tisch?: LernTisch;
+  /**
+   * Für Spiele, deren Blatt der Lerntisch nicht zeichnen kann (Zauberer,
+   * Cambio) oder die gar keine Karten haben (Golf, Kegeln): ein Bild aus
+   * `public/` und eine Zeile großer Zeichen zur Anschauung (06.12.2026).
+   */
+  bild?: string;
+  zeichen?: string;
+};
 
 export interface Lektion {
   id: string;
