@@ -118,7 +118,7 @@ export function KartBuehne({
       <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
       {wolke ? (
-        <Wolkenwelt strecke={strecke} mitte={mitte} />
+        <Wolkenwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
           <Deko strecke={strecke} />

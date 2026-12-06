@@ -14,9 +14,10 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, type Group, type Object3D, PlaneGeometry, RepeatWrapping, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, type Group, type Mesh, type MeshBasicMaterial, type Object3D, PlaneGeometry, RepeatWrapping, Vector3 } from 'three';
 
 import { type Scharteil, Stoff, useGemalt, useKacheln, useModelle } from '../../golf/neu/stoffe';
+import type { Rennen } from '../rennen';
 import { type Abtastung, type Strecke, abtastungBei, lageAuf, ortAufWeg } from '../strecke';
 import { freiVonStrecke, KURS, zufall } from './gemeinsam';
 import { band, type Linie, reihe, wand } from './geometrie';
@@ -657,10 +658,16 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     setze('laterne', { x: o.x, y: o.z, boden: q.y - 0.9, mass: 4.4, dreh: zurStrasse(o, seite) });
   }
 
-  /* Kanone: steht auf der Fahrbahn an der Mündung und zielt zu den Gärten. */
+  /* Kanonen: zwei Stück links und rechts der Abschussstelle, beide zielen zu den Gärten.
+     Eine auf der Fahrbahn war schöner gedacht, aber die Kamera steckte beim Abschuss im Rohr. */
   for (const kn of strecke.kanonen) {
-    const o = ortAufWeg(strecke, kn.s - 2, 0);
-    setze('kanone', { x: o.x, y: o.z, boden: o.y - 0.1, mass: 7.5, dreh: laengs(o) });
+    const q = abtastungBei(strecke, kn.s);
+    for (const seite of [-1, 1]) {
+      // Hinter der Platzbande (halb + 4,5), sonst führe man durch die Lafette.
+      const o = ortAufWeg(strecke, kn.s - 5, seite * (q.halb + 6));
+      // Das Modell hat die Mündung hinten (−Z, erste Probe): darum um 180° gedreht.
+      setze('kanone', { x: o.x, y: o.z, boden: o.y - 0.1, mass: 6.5, dreh: laengs(o) + 180 + seite * 6 });
+    }
   }
 
   /* Hängende Gärten: Balustraden mit Blumen als Rand, Urnen, Mühle und Brunnen, der Heckengang aus Bögen. */
@@ -787,6 +794,27 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
       setze('burgturm', { x, y: z, boden: 5.84, mass: m, dreh: 20 });
     }
   }
+  // Ringmauer um die Burginsel: Erst sie macht aus dem Felsen einen Burghof. Wo die Straße
+  // hindurchführt (Zugbrücke, Burgbrücke, Turm), bleibt eine Lücke.
+  if (da('burgmauer') && da('burgturm')) {
+    const mm = 8;
+    const stueck = fuss.burgmauer!.breite * mm;
+    const rand = BURGHOF.r * 0.9;
+    const schritte = Math.floor((2 * Math.PI * rand) / stueck);
+    for (let i = 0; i < schritte; i += 1) {
+      const w = (i / schritte) * Math.PI * 2;
+      const x = BURGHOF.x + Math.cos(w) * rand;
+      const z = BURGHOF.z + Math.sin(w) * rand;
+      const l = lageAuf(strecke, x, z);
+      if (Math.abs(l.quer) < l.halb + stueck * 0.6) continue;
+      // Front nach außen: Man sieht die Mauer vom Gleitflug und von der Burgbrücke aus.
+      setze('burgmauer', { x, y: z, boden: 5.6, mass: mm, dreh: zu(Math.cos(w), Math.sin(w)) });
+      if (i % 4 === 0 && frei(x, z, 3)) {
+        merke(x, z, 3);
+        setze('burgturm', { x: BURGHOF.x + Math.cos(w) * (rand + 1), y: BURGHOF.z + Math.sin(w) * (rand + 1), boden: 5.6, mass: 15, dreh: zu(Math.cos(w), Math.sin(w)) });
+      }
+    }
+  }
   setze('wolkenburg', { x: WOLKENBURG.x, y: WOLKENBURG.z, boden: WOLKENBURG.boden, mass: WOLKENBURG.hoch, dreh: 180 });
 
   /* Ferne Inseln rundherum, damit der Horizont nicht leer ist (Robin: „offene Inseln mit Horizont“). */
@@ -809,6 +837,76 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     i += 1;
   }
   return plan;
+}
+
+/**
+ * Rauch beim Abschuss: Eine weiße Wolke quillt aus der Mündung und verweht in
+ * der ersten Viertel des Flugs. Ohne sie verschwindet das Kart einfach in der
+ * Kanone und taucht in der Luft wieder auf.
+ */
+function Kanonenrauch({ strecke, rennen }: { strecke: Strecke; rennen: React.RefObject<Rennen> }): React.JSX.Element | null {
+  const wolken = useRef<(Mesh | null)[]>([]);
+  // Je Kanone drei Wolken: über der Abschussstelle und an beiden Mündungen (Aufstellung: kn.s − 5, quer ±(halb + 6)).
+  const muendung = useMemo(
+    () =>
+      strecke.kanonen.map((kn) => {
+        const halb = abtastungBei(strecke, kn.s).halb;
+        return [ortAufWeg(strecke, kn.s + 4, 0), ortAufWeg(strecke, kn.s - 1, -(halb + 6)), ortAufWeg(strecke, kn.s - 1, halb + 6)].map((o) => ({ x: o.x, y: o.y + 4.5, z: o.z }));
+      }),
+    [strecke],
+  );
+  const bild = useGemalt(64, 64, (g) => {
+    const v = g.createRadialGradient(32, 32, 4, 32, 32, 31);
+    v.addColorStop(0, 'rgba(255,255,255,0.95)');
+    v.addColorStop(0.6, 'rgba(240,240,240,0.6)');
+    v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, 64, 64);
+  });
+  useFrame(() => {
+    strecke.kanonen.forEach((_, nr) => {
+      // Der jüngste Abschuss zählt: Fliegen zwei kurz hintereinander, quillt die Wolke neu auf.
+      let t = Infinity;
+      let flieger: { x: number; y: number; z: number } | null = null;
+      for (const f of rennen.current.fahrer) {
+        if (f.kart.kanoneNr === nr && f.kart.kanone >= 0 && f.kart.kanone < t) {
+          t = f.kart.kanone;
+          flieger = f.kart;
+        }
+      }
+      const a = t / 0.45;
+      // Die große Wolke zieht dem Kart hinterher (zwischen Mündung und Kart): An der Mündung allein
+      // lag sie schon unter dem Bildrand, sobald die Kamera mit dem Kart abhob.
+      const mitte = wolken.current[nr * 3];
+      const start = muendung[nr]?.[0];
+      if (mitte && start && flieger) mitte.position.set(start.x + (flieger.x - start.x) * 0.7, start.y + (flieger.y - 1 - start.y) * 0.7, start.z + (flieger.z - start.z) * 0.7);
+      for (let k = 0; k < 3; k += 1) {
+        const m = wolken.current[nr * 3 + k];
+        if (!m) continue;
+        m.visible = a < 1;
+        if (!m.visible) continue;
+        m.scale.setScalar((k === 0 ? 4 : 2.5) + a * (k === 0 ? 18 : 10));
+        (m.material as MeshBasicMaterial).opacity = 0.9 * (1 - a);
+      }
+    });
+  });
+  if (muendung.length === 0) return null;
+  return (
+    <group>
+      {muendung.flat().map((o, i) => (
+        <sprite
+          key={i}
+          ref={(m) => {
+            wolken.current[i] = m as unknown as Mesh | null;
+          }}
+          position={[o.x, o.y, o.z]}
+          visible={false}
+        >
+          <spriteMaterial map={bild} transparent depthWrite={false} opacity={0} />
+        </sprite>
+      ))}
+    </group>
+  );
 }
 
 /** Drei Luftschiffe ziehen langsame Kreise um die Strecke. */
@@ -844,7 +942,7 @@ function Luftschiffe({ modell, mitte }: { modell: Object3D | undefined; mitte: [
   );
 }
 
-export function Wolkenwelt({ strecke, mitte }: { strecke: Strecke; mitte: [number, number] }): React.JSX.Element {
+export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const modelle = useModelle(WUENSCHE, '/kart/wolke');
   const fuss = useMemo(() => {
     if (!modelle.fertig) return null;
@@ -869,6 +967,7 @@ export function Wolkenwelt({ strecke, mitte }: { strecke: Strecke; mitte: [numbe
           return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={name !== 'wolkenburg' && !name.startsWith('insel')} />;
         })}
       <Luftschiffe modell={modelle.modelle.luftschiff} mitte={mitte} />
+      <Kanonenrauch strecke={strecke} rennen={rennen} />
     </group>
   );
 }
