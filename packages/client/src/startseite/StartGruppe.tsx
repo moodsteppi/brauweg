@@ -966,13 +966,17 @@ export function StartGruppe({
 /* ------------------------------------------------------------------------ */
 
 /**
- * Die gemeinsame Mitspielersuche der Gruppe: Restzeit, wie viele schon da
- * sind, und für den, der führt, „Abbrechen“ und „Sofort mit Bots“.
+ * Die gemeinsame Mitspielersuche der Gruppe: Restzeit und für den, der
+ * führt, „Abbrechen“ und „Gegen Bots spielen“.
+ *
+ * Wie viele schon da sind, steht hier seit dem 06.12.2026 nicht mehr (Robin):
+ * Die Auffüller der Suche tragen Namen und sollen wie Mitspieler wirken, und
+ * wer „Noch niemand dazu“ las, ist gegangen. Der Knopf ist die bewusste Wahl
+ * — wer ihn drückt, spielt gegen „Bot 1, 2, 3“, deshalb darf er so heißen.
  */
 function SuchBalken({
   suche,
   fuehrt,
-  gruppe,
   onAbbrechen,
   onBots,
 }: {
@@ -983,22 +987,19 @@ function SuchBalken({
   onBots: () => void;
 }): React.JSX.Element {
   const sekunden = Math.ceil(suche.restMs / 1000);
-  const fremde = Math.max(0, suche.suchende - gruppe);
   return (
     <section className="sg-suchbalken" aria-live="polite">
       <span className="sg-suchbalken-rad" aria-hidden="true" />
       <span className="sg-suchbalken-text">
         <strong>Suche Mitspieler …</strong>
         <small>
-          {fremde > 0 ? `${fremde} Mitspieler gefunden` : 'Noch niemand dazu'}
-          {/* Kein „dann füllen Bots auf“ mehr (Robin, 04.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken. */}
-          {sekunden > 0 ? ` · noch ${sekunden} s` : ' · der Tisch wird gebaut'}
+          {sekunden > 0 ? `Noch ${sekunden} s` : 'Der Tisch wird gebaut'}
         </small>
       </span>
       {fuehrt && (
         <span className="sg-suchbalken-knoepfe">
           <button type="button" className="sg-gold sg-klein" onClick={onBots}>
-            Sofort mit Bots
+            Gegen Bots spielen
           </button>
           <button type="button" className="sg-holz sg-klein" onClick={onAbbrechen} aria-label="Suche abbrechen">
             <Kreuz />

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
- * Die Huelle von TafelrundeNeu: Einstieg -> Suche mit den Wartenden ->
+ * Die Huelle von TafelrundeNeu: Einstieg -> Suche (nur Restzeit) ->
  * Tisch; Bot-Tisch -> Ladebild -> Spieltisch, sobald die erste Sicht samt
  * Katalog da ist und die Bilder geladen sind. Und: welche Bilder sie holt.
  */
@@ -83,7 +83,7 @@ describe('TafelrundeNeu', () => {
     vi.clearAllMocks();
   });
 
-  it('Schnellsuche zeigt Restzeit und die Wartenden, wie sie einlaufen', async () => {
+  it('Schnellsuche zeigt Restzeit und einen neutralen Satz, keine Wartenden', async () => {
     sucheStarten.mockResolvedValue({
       sucht: true,
       suchende: 1,
@@ -106,11 +106,12 @@ describe('TafelrundeNeu', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Quick-Play' }));
     });
     expect(screen.getByRole('timer')).toHaveTextContent('30');
-    expect(screen.getByText('Robin')).toBeInTheDocument();
+    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1100);
     });
-    expect(screen.getByText('Tom')).toBeInTheDocument();
+    // Keine Wartenden, keine Zahl (Robin, 06.12.2026).
+    expect(screen.queryByText('Tom')).toBeNull();
     expect(screen.getByRole('timer')).toHaveTextContent('29');
   });
 

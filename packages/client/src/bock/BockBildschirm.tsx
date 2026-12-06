@@ -185,8 +185,8 @@ export function BockBildschirm({
           <div className="bock-tafel bock-suche" role="status">
             <strong>{t('bock.suche.titel')}</strong>
             <span className="bock-uhr">{`0:${String(rest).padStart(2, '0')}`}</span>
-            <span>{tn('bock.suche.wartende', suche!.suchende)}</span>
-            <small>{t('bock.suche.bots')}</small>
+            {/* Keine Zahl, keine Bots (Robin, 06.12.2026) — siehe SuchWarten. */}
+            <span>{t('einstieg.suche.laeuft')}</span>
           </div>
           {fehler && <p className="bock-fehler" role="alert">{fehler}</p>}
         </SpielRahmen>

@@ -1,7 +1,7 @@
 import type { Spielart, Suchstand } from '../api';
 import { AuswahlRaster } from '../hub';
 import { t } from '../i18n';
-import { tf, tn } from '../i18n/einsetzen';
+import { tf } from '../i18n/einsetzen';
 import { SpielRahmen } from '../screens/SpielEinstieg';
 import { bannerFuer } from '../screens/StartNeu';
 import { spielartBild } from './bilder';
@@ -179,9 +179,8 @@ export function SuchWarten({
         <p className="spe-countdown" aria-live="polite">
           {sekunden}
         </p>
-        <p className="spe-text">
-          {stand.suchende <= 1 ? t('einstieg.suche.allein') : tn('einstieg.suche.gefunden', stand.suchende)}
-        </p>
+        {/* Keine Zahl und kein Wort über Bots (Robin, 06.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken — wer „allein, gleich Bots“ las, ist gegangen. */}
+        <p className="spe-text">{t('einstieg.suche.laeuft')}</p>
         <div className="spe-lauf" aria-hidden="true">
           <span />
           <span />

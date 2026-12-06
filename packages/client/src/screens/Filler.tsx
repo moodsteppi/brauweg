@@ -667,7 +667,6 @@ export function Filler({
 
   if (!tischId && suchstand) {
     const sekunden = Math.ceil(suchstand.restMs / 1000);
-    const gefunden = suchstand.suchende;
     return (
       <SpielRahmen
         gameId="filler"
@@ -692,9 +691,8 @@ export function Filler({
             {sekunden}
           </p>
           <p className="spe-text">
-            {gefunden === 1
-              ? t(sitzzahl === 4 ? 'filler.suche.alleinVier' : 'filler.suche.allein')
-              : tn('filler.suche.gefunden', gefunden)}
+            {/* Keine Zahl, keine Bots (Robin, 06.12.2026) — siehe SuchWarten. */}
+            {t('einstieg.suche.laeuft')}
           </p>
           <div className="spe-lauf" aria-hidden="true">
             <span />

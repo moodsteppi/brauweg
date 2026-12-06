@@ -39,7 +39,6 @@ export default {
   // Search
   'golf.neu.suche.restzeit.eins': '{n} second left',
   'golf.neu.suche.restzeit.mehr': '{n} seconds left',
-  'golf.neu.suche.botsFuellen': 'When the time is up, the round starts. Bots take the open seats.',
 
   // Waiting room
   'golf.neu.wartesaal.verlassen': 'Leave group',
