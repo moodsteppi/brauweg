@@ -143,8 +143,12 @@ export const GOLF_MODULE_VERSION = 10;
  *
  * 4 seit dem 23.09.2026: Bombe, 10 Sekunden und Koenigsbecher mit ihren
  * Aktionen. Ein Client der Fassung 3 kennt die Runden nicht.
+ *
+ * 5 seit dem 06.12.2026: Wellenlaenge und Zeitstrahl, „Kenn ich nicht"
+ * (`kennIchNicht`), `finale` und `werBinIchThemen` in der Sicht. Ein Client
+ * der Fassung 4 kennt die zwei Runden nicht.
  */
-export const PARTYKISTE_MODULE_VERSION = 4;
+export const PARTYKISTE_MODULE_VERSION = 5;
 
 /**
  * 1 seit dem 22. September 2026 — die erste Fassung. BroCooked ist wie Golf

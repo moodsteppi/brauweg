@@ -4,6 +4,7 @@ import {
   PAKETE,
   erzeugePartie,
   SPIELMODI,
+  WER_BIN_ICH_THEMEN as MODUL_THEMEN,
   ablaufVon,
   minispielFolge,
   partykiste,
@@ -18,9 +19,10 @@ import {
   MODI,
   PAKET_NAME,
   regelsatzAus,
+  themenBekannt,
   type PartyWahl,
 } from '../minispiele/partykiste/wahl';
-import { MINISPIEL_NAME } from '../minispiele/partykiste/sicht';
+import { MINISPIEL_NAME, WER_BIN_ICH_THEMEN } from '../minispiele/partykiste/sicht';
 
 /*
  * Vertrag zwischen der Auswahl im Menue der Partykiste und dem Modul.
@@ -136,5 +138,27 @@ describe('Vertrag Partykiste-Auswahl', () => {
     });
     expect(partie.regeln.inhaltsMischung).toBe('gemischt');
     expect(partie.regeln.inhaltsHaerte).toBe(3);
+  });
+
+  /*
+   * Seit dem 06.12.2026: Themen fuer „Wer bin ich". Die Chips sind ein
+   * Spiegel von `WER_BIN_ICH_THEMEN` — ein Thema, das das Modul nicht kennt,
+   * liesse `validateConfig` den ganzen Tisch ablehnen. Und die Chips stehen
+   * nur, wenn das Modul das Feld in der Vorgabe traegt (`themenBekannt`).
+   */
+  it('die Themen-Chips sind genau die Themen des Moduls, und jede Themenwahl nimmt validateConfig an', () => {
+    expect([...WER_BIN_ICH_THEMEN]).toEqual(MODUL_THEMEN.map((t) => t.kennung));
+    expect(themenBekannt(vorgabe)).toBe(true);
+    expect(vorgabe['werBinIchThemen']).toBeNull();
+    expect(regelsatzAus(vorgabe, BASIS, KEINE_WAHL, false)['werBinIchThemen']).toBeNull();
+    for (const thema of WER_BIN_ICH_THEMEN) {
+      const config = regelsatzAus(vorgabe, BASIS, { ...KEINE_WAHL, werBinIchThemen: [thema] }, false);
+      expect(config['werBinIchThemen']).toEqual([thema]);
+      expect(probleme(config)).toEqual([]);
+    }
+    /* Ein gemerktes Thema, das es nicht mehr gibt, faellt weg — statt den Tisch zu sperren. */
+    const alt = regelsatzAus(vorgabe, BASIS, { ...KEINE_WAHL, werBinIchThemen: ['comics', 'sport'] }, false);
+    expect(alt['werBinIchThemen']).toEqual(['sport']);
+    expect(probleme(alt)).toEqual([]);
   });
 });

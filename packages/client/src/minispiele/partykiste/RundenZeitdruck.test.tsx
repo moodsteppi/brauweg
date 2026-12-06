@@ -54,6 +54,8 @@ function sicht(art: PartyMinispiel, daten: PartyMinispielSicht, teil: Partial<Pa
     gezeigt: [],
     weiterFehlen: null,
     letzterWurf: null,
+    finale: false,
+    werBinIchThemen: null,
     lager: null,
     lagerTabelle: null,
     aufstellung: null,
