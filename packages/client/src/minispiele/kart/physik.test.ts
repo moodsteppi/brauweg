@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+
+import { MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
+import { BURGHOF, baueStrecke, lageAuf, ortVon } from './strecke';
+
+const strecke = baueStrecke(BURGHOF);
+const DT = 1 / 60;
+
+function fahre(k: Kart, sekunden: number, eingabe = { lenken: 0, drift: false }): void {
+  for (let t = 0; t < sekunden; t += DT) schritt(k, eingabe, strecke, DT, t);
+}
+
+describe('Strecke', () => {
+  it('ist geschlossen und gut 500 Einheiten lang', () => {
+    expect(strecke.laenge).toBeGreaterThan(450);
+    expect(strecke.laenge).toBeLessThan(700);
+    const a = strecke.proben[0]!;
+    const z = strecke.proben[strecke.proben.length - 1]!;
+    expect(Math.hypot(a.x - z.x, a.z - z.z)).toBeLessThan(1);
+  });
+
+  it('findet jeden Ort wieder: ortVon und lageAuf passen zusammen', () => {
+    for (const anteil of [0.05, 0.3, 0.55, 0.9]) {
+      const o = ortVon(strecke, anteil, 3);
+      const l = lageAuf(strecke, o.x, o.z);
+      expect(l.s).toBeCloseTo(anteil * strecke.laenge, 0);
+      expect(l.quer).toBeCloseTo(3, 0);
+    }
+  });
+
+  it('schneidet sich nirgends: Stellen, die weit auseinander liegen, sind auch im Raum weit weg', () => {
+    const p = strecke.proben;
+    for (let i = 0; i < p.length; i += 40) {
+      for (let j = 0; j < p.length; j += 40) {
+        let d = Math.abs(p[i]!.s - p[j]!.s);
+        d = Math.min(d, strecke.laenge - d);
+        if (d < 60) continue;
+        // Zwei Fahrbahnen samt Wand dürfen sich nicht berühren.
+        expect(Math.hypot(p[i]!.x - p[j]!.x, p[i]!.z - p[j]!.z)).toBeGreaterThan(strecke.plan.breite + 6);
+      }
+    }
+  });
+});
+
+describe('Fahrphysik', () => {
+  it('gibt von selbst Gas bis zur Höchstfahrt', () => {
+    const k = startKart(strecke, 0);
+    expect(k.tempo).toBe(0);
+    fahre(k, 2.5);
+    expect(k.tempo).toBeGreaterThan(MAX * 0.9);
+  });
+
+  it('wird neben der Fahrbahn langsam', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2);
+    // Quer zur Strecke ins Gras.
+    k.rich += Math.PI / 2;
+    fahre(k, 0.8);
+    expect(Math.abs(k.abstand)).toBeGreaterThan(strecke.halb);
+    expect(k.tempo).toBeLessThan(MAX * 0.7);
+  });
+
+  it('bleibt an der Strohballenwand hängen statt durchzufahren', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2);
+    k.rich += Math.PI / 2;
+    fahre(k, 3);
+    expect(Math.abs(k.abstand)).toBeLessThanOrEqual(strecke.halb + 4.6);
+  });
+
+  it('lädt beim Driften die Stufen und gibt beim Loslassen Schub', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
+    // Einlenken setzt die Driftseite, Gegenlenken hält den Drift weit (sonst ginge es an die Wand).
+    schritt(k, { lenken: 1, drift: true }, strecke, DT);
+    fahre(k, 1.5, { lenken: -1, drift: true });
+    expect(k.drift).toBe(1);
+    expect(stufe(k.ladung)).toBe(2);
+    schritt(k, { lenken: 0, drift: false }, strecke, DT);
+    expect(k.drift).toBe(0);
+    expect(k.boost).toBeGreaterThan(0.9);
+    expect(k.schub).toBe(2);
+  });
+
+  it('driftet nicht aus dem Stand', () => {
+    const k = startKart(strecke, 0);
+    schritt(k, { lenken: 1, drift: true }, strecke, DT);
+    expect(k.drift).toBe(0);
+  });
+});
+
+describe('Bots und Runden', () => {
+  it('ein Bot fährt alle drei Runden ins Ziel, ohne an der Wand zu kleben', () => {
+    const k = startKart(strecke, 0);
+    let wand = 0;
+    let t = 0;
+    while (k.ziel === null && t < 240) {
+      schritt(k, botEingabe(k, strecke, 0), strecke, DT, t);
+      if (Math.abs(k.abstand) > strecke.halb + 4) wand += 1;
+      t += DT;
+    }
+    expect(k.ziel).not.toBeNull();
+    // Drei Runden à gut 500 Einheiten bei 24/s: rund 70 s, mit Drift-Schüben eher weniger.
+    expect(k.ziel!).toBeLessThan(110);
+    expect(wand).toBeLessThan(30);
+    expect(rundeVon(k, strecke)).toBe(3);
+  });
+
+  it('ordnet nach Zielzeit, dann nach Weg', () => {
+    const a = startKart(strecke, 0);
+    const b = startKart(strecke, 1);
+    const c = startKart(strecke, 2);
+    a.weg = 100;
+    b.weg = 300;
+    c.ziel = 80;
+    expect(reihenfolge([a, b, c])).toEqual([2, 1, 0]);
+  });
+});
