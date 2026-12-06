@@ -812,7 +812,8 @@ export function StartGruppe({
               <small>
                 {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
-              {sekunden == null && passt.art !== 'passt' && <em data-art={passt.art}>{passt.art === 'bots' && auffuellen === 'online' ? 'Mitspielersuche' : passt.text}</em>}
+              {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
+              {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
           </button>
           <button
@@ -1583,7 +1584,8 @@ export function ModusBlatt({
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
                 <strong>{m.name}</strong>
-                <em data-art={p.art}>{p.text}</em>
+                {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
+                {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
               </button>
             </div>
           );
