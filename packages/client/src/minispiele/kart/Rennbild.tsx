@@ -14,6 +14,8 @@
  * Drehen.
  */
 
+import { aktionZuTaste, controllerFrei } from '../../eingabe/belegung';
+import { kartVomPad, usePadSchleife, type KartPad } from '../../eingabe/pads';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { figurVonSkin } from '../../spind/skin';
@@ -212,10 +214,13 @@ export function Rennbild({
     steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
   }, [lauf]);
 
+  /** Was der Controller zuletzt meldete — nur Wechsel werden übernommen, sonst überschriebe er Tastatur und Finger. */
+  const pad = useRef<KartPad>({ lenken: 0, drift: false, bremse: false, item: false });
+
   const lenkenAus = useCallback(() => {
     const t = tasten.current;
     const taste = (t.rechts ? 1 : 0) - (t.links ? 1 : 0);
-    steuerung.current.lenken = taste !== 0 ? taste : lenkart === 'neigen' ? neigung.current : 0;
+    steuerung.current.lenken = taste !== 0 ? taste : pad.current.lenken !== 0 ? pad.current.lenken : lenkart === 'neigen' ? neigung.current : 0;
   }, [lenkart]);
 
   // Neigen: gamma ist das Kippen nach links/rechts im Hochformat; ±28° ist voller Einschlag.
@@ -234,15 +239,15 @@ export function Rennbild({
     return () => window.removeEventListener('deviceorientation', bei);
   }, [lenkart, lenkenAus]);
 
-  // Tastatur am Rechner.
+  // Tastatur am Rechner, nach der Tastenbelegung (Einstellungen → Tastenbelegung).
   useEffect(() => {
     const runter = (e: KeyboardEvent, an: boolean): void => {
-      const k = e.key.toLowerCase();
-      if (k === 'arrowleft' || k === 'a') tasten.current.links = an;
-      else if (k === 'arrowright' || k === 'd') tasten.current.rechts = an;
-      else if (k === ' ' || k === 'shift') steuerung.current.drift = an;
-      else if (k === 'arrowdown' || k === 's') steuerung.current.bremse = an;
-      else if ((k === 'e' || k === 'enter') && an) steuerung.current.zuenden = true;
+      const aktion = aktionZuTaste('kart', e.key);
+      if (aktion === 'links') tasten.current.links = an;
+      else if (aktion === 'rechts') tasten.current.rechts = an;
+      else if (aktion === 'drift') steuerung.current.drift = an;
+      else if (aktion === 'bremse') steuerung.current.bremse = an;
+      else if (aktion === 'item' && an) steuerung.current.zuenden = true;
       else return;
       e.preventDefault();
       lenkenAus();
@@ -256,6 +261,25 @@ export function Rennbild({
       window.removeEventListener('keyup', b);
     };
   }, [lenkenAus]);
+
+  // Controller (Xbox, PlayStation …): alle verbundenen lenken dasselbe Kart, der stärkste Ausschlag zählt.
+  usePadSchleife(controllerFrei(), (pads) => {
+    const neu: KartPad = { lenken: 0, drift: false, bremse: false, item: false };
+    for (const p of pads) {
+      const k = kartVomPad(p);
+      if (Math.abs(k.lenken) > Math.abs(neu.lenken)) neu.lenken = k.lenken;
+      neu.drift ||= k.drift;
+      neu.bremse ||= k.bremse;
+      neu.item ||= k.item;
+    }
+    const alt = pad.current;
+    if (neu.drift !== alt.drift) steuerung.current.drift = neu.drift;
+    if (neu.bremse !== alt.bremse) steuerung.current.bremse = neu.bremse;
+    // Das Item zündet an der Flanke: Gehalten bliebe es sonst jedes Bild aufs Neue scharf.
+    if (neu.item && !alt.item) steuerung.current.zuenden = true;
+    pad.current = neu;
+    if (neu.lenken !== alt.lenken) lenkenAus();
+  });
 
   const r = rennen.current;
   const strecke = r.strecke;

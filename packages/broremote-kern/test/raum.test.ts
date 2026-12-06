@@ -439,3 +439,22 @@ test('Pinguin-Kartrennen: Spielwahl, Strecke im Seed, Lenk-Layout und begrenzter
   a.eingabe('1', 1, { art: 'steuerung', x: 0.5, y: 0, tasten: ['bremse'] });
   assert.ok(a.post.some(p => p.v === 'h' && p.n.art === 'eingabe' && p.n.aktion.art === 'steuerung'));
 });
+
+test('Pinguin-Kartrennen: nur mit Controllern am Fernseher startet es ohne Handy, andere Spiele nicht', () => {
+  const a = aufbau();
+  a.senden('h', { art: 'spielwahl', spiel: 'kart' });
+  // Ohne Handy und ohne Controller bleibt es in der Lobby.
+  a.senden('h', { art: 'spielen' });
+  assert.equal(a.raum.sicht().phase, 'lobby');
+  // Mehr als vier Controller oder keine Zahl zählen nicht.
+  a.senden('h', { art: 'spielen', lokal: 5 });
+  assert.equal(a.raum.sicht().phase, 'lobby');
+  a.senden('h', { art: 'spielen', lokal: 2 });
+  assert.equal(a.raum.sicht().phase, 'spiel');
+  assert.equal(a.raum.sicht().partie?.spiel, 'kart');
+
+  const b = aufbau();
+  b.senden('h', { art: 'spielwahl', spiel: 'kegeln' });
+  b.senden('h', { art: 'spielen', lokal: 2 });
+  assert.equal(b.raum.sicht().phase, 'lobby');
+});

@@ -11,6 +11,10 @@
  *   Das Item zündet an der Flanke (Taste neu gedrückt), weil der Controller
  *   gehaltene Tasten alle 150 ms wiederholt.
  * - Fällt ein Handy weg, übernimmt ein Bot sein Kart, bis es wieder da ist.
+ * - Controller am Fernseher (Robin, 07.12.2026): In der Lobby per A
+ *   beigetreten, fahren sie wie ein Handy mit — eigener Ausschnitt, eigenes
+ *   Kart. Gelesen werden sie hier je Bild (eingabe/pads.ts), nicht über den
+ *   Raum: Sie hängen am Fernseher selbst.
  * - Der Raum (broremote-kern) setzt die Strecke in den Seed: gerade = Burghof,
  *   ungerade = Wolkeninsel.
  */
@@ -19,6 +23,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Aktion, KartPrivat, Privat, Spieler } from '@brauweg/broremote-kern';
 
 import type { EingabeEmpfang } from '../building/BauArena';
+import { kartVomPad, padNachIndex, usePadSchleife } from '../../eingabe/pads';
 import { KartBuehne, type Steuerung } from '../../minispiele/kart/Buehne';
 import { ausschnitte } from '../../minispiele/kart/buehne/Glanzlicht';
 import { ItemBild } from '../../minispiele/kart/ItemBild';
@@ -42,7 +47,12 @@ const HOECHSTENS_S = 6 * 60;
 type Eigenschaften = {
   id: string; seed: number; spieler: Spieler[]; verbunden: boolean;
   eingaben: MutableRefObject<EingabeEmpfang | null>; privat(id: string, p: Privat): void; zurLobby(): void;
+  /** Controller am Fernseher (Gamepad-Index), in der Lobby per A beigetreten. */
+  pads?: readonly number[];
 };
+
+/** Wer ein Kart lenkt: ein Handy aus dem Raum oder ein Controller am Fernseher (`pad`). */
+type Teilnehmer = { id: string; name: string; pad?: number };
 
 /** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat. */
 export function streckeZumSeed(seed: number): 'burghof' | 'wolkeninsel' {
@@ -55,7 +65,10 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
   const werte = useRef(p);
   werte.current = p;
   // Die Menschen in der Reihenfolge beim Start: Sitz i = Fahrer i, auch wenn später jemand die Verbindung verliert.
-  const menschen = useRef(p.spieler.filter((s) => !s.bot).slice(0, 4)).current;
+  const menschen = useRef<Teilnehmer[]>([
+    ...p.spieler.filter((s) => !s.bot).map((s) => ({ id: s.id, name: s.name })),
+    ...(p.pads ?? []).map((pad, n) => ({ id: `pad:${pad}`, name: `Controller ${n + 1}`, pad })),
+  ].slice(0, 4)).current;
   // Die Menschen starten hinten wie im Solo-Rennen: Die Kamera hängt 7,8 hinter dem Kart, die Reihen
   // liegen 5,5 auseinander — wer vorne steht, hat sonst beim Countdown den Helm des Hintermanns im Bild.
   const feld = Math.max(FELD, menschen.length);
@@ -119,6 +132,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
   // Wer die Verbindung verliert, wird für die Zeit zum Bot — ein stehendes Kart wäre ein Hindernis für alle.
   useEffect(() => {
     menschen.forEach((m, i) => {
+      if (m.pad !== undefined) return;
       const da = p.spieler.some((s) => s.id === m.id && s.verbunden);
       const f = rennen.current.fahrer[sitze[i]!];
       if (f) f.bot = !da;
@@ -134,6 +148,8 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
       const alleImZiel = sitze.every((sitz) => r.fahrer[sitz]!.kart.ziel !== null);
       const fertig = alleImZiel || r.zeit > HOECHSTENS_S;
       menschen.forEach((m, i) => {
+        // Ein Controller hat kein Handy, das etwas anzeigen könnte.
+        if (m.pad !== undefined) return;
         const sitz = sitze[i]!;
         const f = r.fahrer[sitz]!;
         const k = f.kart;
@@ -158,6 +174,26 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
     return () => clearInterval(t);
   }, [menschen, sitze]);
 
+  // Controller je Bild in die Tabelle des Rennens. Fehlt einer (Akku leer), fährt ein Bot, bis er zurück ist.
+  usePadSchleife(menschen.some((m) => m.pad !== undefined), () => {
+    menschen.forEach((m, i) => {
+      if (m.pad === undefined) return;
+      const sitz = sitze[i]!;
+      const f = rennen.current.fahrer[sitz];
+      const h = rennen.current.eingaben?.[sitz];
+      if (!f || !h) return;
+      const pad = padNachIndex(m.pad);
+      f.bot = !pad;
+      if (!pad) return;
+      const k = kartVomPad(pad);
+      h.eingabe.lenken = k.lenken;
+      h.eingabe.drift = k.drift;
+      h.eingabe.bremse = k.bremse;
+      if (k.item && !itemVorher.current[i]) h.zuenden = true;
+      itemVorher.current[i] = k.item;
+    });
+  });
+
   const r = rennen.current;
   const platz = plaetze(r);
   const teile = ausschnitte(sichten.length, groesse.w, groesse.h);
@@ -177,7 +213,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
               <span>{f.name}</span>
               <span style={{ font: '900 26px Nunito, sans-serif', color: '#ffd25a' }}>{platz[sichten[i]!]}.</span>
               <span style={{ opacity: 0.85 }}>{k.ziel !== null ? `Ziel · ${zeitText(k.ziel)}` : `Runde ${rundeVon(k, r.strecke)}/${r.strecke.plan.runden}`}</span>
-              {f.bot && k.ziel === null && <span style={{ color: '#ff9a8a' }}>Handy weg · Bot fährt</span>}
+              {f.bot && k.ziel === null && <span style={{ color: '#ff9a8a' }}>{menschen[i]?.pad !== undefined ? 'Controller weg' : 'Handy weg'} · Bot fährt</span>}
             </div>
             {item && item !== 'kreisel' && (
               <div style={{ position: 'absolute', right: 12, top: 10, padding: 6, borderRadius: 14, background: 'rgba(20,24,40,0.62)' }}>
