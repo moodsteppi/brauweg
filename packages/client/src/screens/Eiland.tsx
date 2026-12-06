@@ -1088,6 +1088,9 @@ export function Karte({
       bilder: Keyframe[],
       takt: { duration: number; delay: number; easing: string },
     ): void => {
+      // Ohne Web-Animations (aeltere Browser, die Pruefumgebung) bleibt die
+      // Buehne leer — das Ringen und Umschlagen der Felder laeuft trotzdem.
+      if (typeof element.animate !== 'function') return;
       buehne.appendChild(element);
       const lauf = element.animate(bilder, { ...takt, fill: 'backwards' });
       lauf.onfinish = () => element.remove();

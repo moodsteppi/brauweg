@@ -75,7 +75,7 @@ const nachbarn = (p: number): number[] => {
   return [z > 0 ? p - S : -1, z < S - 1 ? p + S : -1, s > 0 ? p - 1 : -1, s < S - 1 ? p + 1 : -1].filter((n) => n >= 0);
 };
 // Die Startecken sind befestigt (Stufe 2), wie im Modul; der Rest Stufe 1.
-const stufe = besitzer.map((b) => (b === null ? 0 : 1));
+const stufe: number[] = besitzer.map((b) => (b === null ? 0 : 1));
 for (const p of [at(9, 0), at(9, 1), at(8, 0), at(0, 9), at(0, 8), at(1, 9)]) stufe[p] = 2;
 const umkaempft = new Array<boolean>(S * S).fill(false);
 umkaempft[at(5, 5)] = true;
