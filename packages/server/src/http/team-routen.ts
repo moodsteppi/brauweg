@@ -3,6 +3,7 @@
  * Einloesen der Muenz-Codes.
  *
  *   GET  /api/team/statistik           Tagessummen + Bestandszahlen   (Schluessel)
+ *   GET  /api/team/live                wartende/laufende Tische mit Namen (Schluessel)
  *   GET  /api/team/codes               die letzten Codes mit Stand    (Schluessel)
  *   POST /api/team/codes               Einmal-Codes erzeugen          (Schluessel)
  *   POST /api/team/codes/:id/sperren   einen offenen Code sperren     (Schluessel)
@@ -31,6 +32,7 @@ import { forbidden, notFound } from '../errors.js';
 import { erzeugeCodes, listeCodes, loeseCodeEin, MAX_ANZAHL, MAX_MUENZEN, sperreCode } from '../muenzcodes.js';
 import { teamListe, teamSetzen } from '../teamkonten.js';
 import { teamStatistik } from '../team-statistik.js';
+import { teamLive } from '../team-live.js';
 import { standVon } from '../waehrung.js';
 
 type Grenze = { max: number; timeWindow: string };
@@ -73,6 +75,13 @@ export function teamRouten(app: FastifyInstance, deps: TeamRoutenDeps): void {
     const bereich = z.object({ von: TAG.optional(), bis: TAG.optional() }).parse(request.query);
     void reply.header('cache-control', 'no-store');
     return reply.send(await teamStatistik(deps.db, bereich));
+  });
+
+  // Wer gerade wo spielt (team-live.ts) — nennt Anzeigenamen, deshalb nur mit Schluessel.
+  app.get('/api/team/live', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    await nurTeam(request);
+    void reply.header('cache-control', 'no-store');
+    return reply.send(await teamLive(deps.db));
   });
 
   app.get('/api/team/codes', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
