@@ -384,9 +384,36 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ag .ag-tag[data-stand='offen'] .ag-tag-bild {
+  .ag .ag-tag[data-stand='offen'] .ag-tag-bild,
+  .ag .ag-truhe[data-stand='offen'] .ag-truhe-bild img {
     animation: none;
   }
+}
+
+/*
+ * Gegen das Flackern am iPhone (Robin, 06.12.2026: „der Hintergrund von
+ * Stufentruhen, dieser Rahmen flackert so sehr“). Die offenen Truhen wippen
+ * endlos und glühen über ihre Kante hinaus. WebKit entscheidet dann jedes
+ * Bild neu, ob es Rahmen (`border-image … fill`), Schild und Nachbarn mit
+ * der wippenden Ebene zusammen malt oder getrennt — das Hin und Her
+ * flackert. Abhilfe wie beim Kopfband der Tafelrunde (05.12.2026, dasselbe
+ * Flackern): Rahmen, Hintergrund und Scrollbereich bekommen feste eigene
+ * Ebenen und werden einmal gerastert, die wippenden Bilder ebenso. Kein
+ * `transform` auf `.ag-seite` selbst, sonst sperrt es das `position: fixed`
+ * des Fund-Blatts ein.
+ */
+.ag.ag-seite::before,
+.ag .ag-inhalt {
+  transform: translateZ(0);
+}
+.ag .ag-tag,
+.ag .ag-regal {
+  transform: translateZ(0);
+  will-change: transform;
+}
+.ag .ag-tag[data-stand='offen'] .ag-tag-bild,
+.ag .ag-truhe[data-stand='offen'] .ag-truhe-bild img {
+  will-change: transform;
 }
 .ag .ag-tag-text {
   flex: 1;
