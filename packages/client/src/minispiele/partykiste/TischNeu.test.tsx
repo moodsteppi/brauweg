@@ -62,6 +62,8 @@ function sicht(teil: Partial<PartykisteSicht>): PartykisteSicht {
     lager: null,
     lagerTabelle: null,
     aufstellung: null,
+    finale: false,
+    werBinIchThemen: null,
     ...teil,
   };
 }
@@ -104,7 +106,7 @@ describe('Kopfband', () => {
   it('lässt im Reihum-Spiel den leuchten, der dran ist — und markiert, wer beim „Weiter" fehlt', () => {
     const { rerender } = render(
       <Kopfband
-        sicht={sicht({ art: 'werbinich', daten: { art: 'werbinich', namen: [null, 'A', 'B', 'C', 'D'], amZug: 2, erfolg: [-1, -1, -1, -1, -1] } })}
+        sicht={sicht({ art: 'werbinich', daten: { art: 'werbinich', namen: [null, 'A', 'B', 'C', 'D'], amZug: 2, erfolg: [-1, -1, -1, -1, -1], getauscht: [0, 0, 0, 0, 0], tauschbar: [] } })}
         sitze={SITZE}
       />,
     );
