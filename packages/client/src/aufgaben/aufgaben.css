@@ -1,0 +1,585 @@
+/*
+ * Aufgabenseite der neuen Startseite (AufgabenSeite.tsx, Robin 02.12.2026).
+ *
+ * Dieselbe Regel wie Freunde, Profil und Spind: keine flache Farbfläche mit
+ * Rahmen — was man antippt oder was etwas trägt, ist gemalt:
+ *   Raum               → /start/gruppe/freunde-hintergrund.webp (weich, dunkel)
+ *   Titel, Zeilen      → /start/gruppe/holzleiste.webp
+ *   Kopfbanner         → /start/gruppe/banner.webp (zwei Pinguine überm Filz)
+ *   Tagestruhe, Regal  → /start/gruppe/tafel.webp (Holz um grünen Filz)
+ *   Regalbrett         → /start/gruppe/regal-brett.webp
+ *   Knöpfe             → /hub/menue-knopf-holz.webp, /start/gruppe/knopf-gold.webp
+ *
+ * Die Seite hängt per Portal an <body>; alles trägt zwei Klassen Gewicht,
+ * damit die allgemeinen Knopfregeln aus styles.css nicht durchschlagen.
+ */
+
+.ag {
+  --ag-gold: #f5c02e;
+  --ag-gold-hell: #ffd75a;
+  --ag-text: #fff6e3;
+  --ag-leise: rgba(255, 246, 227, 0.7);
+  --ag-gruen: #9fe3a8;
+  --ag-anz: 'Lilita One', system-ui, sans-serif;
+  --ag-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  color: var(--ag-text);
+  font-family: var(--ag-txt);
+}
+.ag button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ag.ag-seite {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  max-width: var(--app-breite, 30rem);
+  margin: 0 auto;
+  isolation: isolate;
+  background: #120b06;
+  padding-top: max(env(safe-area-inset-top, 0px), var(--hb-probe-oben, 0px));
+  animation: ag-auf 0.2s ease-out;
+}
+/* Der Raum wie bei den Freunden: gemalt, aber weich und dunkel, damit die Planken vorn stehen. */
+.ag.ag-seite::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  background:
+    radial-gradient(120% 75% at 50% 42%, rgba(10, 6, 2, 0.15), rgba(10, 6, 2, 0.75) 100%),
+    url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+  filter: blur(3px) brightness(0.5) saturate(0.85);
+  pointer-events: none;
+}
+@keyframes ag-auf {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---------- Kopf ---------- */
+.ag .ag-kopf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 8px 56px 2px;
+}
+.ag .ag-titel {
+  margin: 0;
+  padding: 6px 30px 8px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 26px/1 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.5px;
+}
+.ag button.ag-rund {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  background: none;
+  color: var(--ag-gold-hell);
+}
+.ag button.ag-rund:active {
+  border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
+}
+
+/* ---------- Reiter ---------- */
+.ag .ag-reiter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px 12px 4px;
+}
+.ag .ag-reiter button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 50px;
+  padding: 0 4px;
+  border: 10px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 10px / 0 stretch;
+  background: none;
+  font: 400 17px/1 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.ag .ag-reiter button[data-an] {
+  border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 10px / 0 stretch;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+.ag .ag-reiter img {
+  width: 30px;
+  height: 30px;
+  margin: -6px 0;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+.ag .ag-zahl {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #e0342c;
+  color: #fff;
+  font: 900 12px/20px var(--ag-txt);
+  text-shadow: none;
+  box-shadow: 0 0 0 2px #2e1d10;
+}
+
+/* ---------- Inhalt ---------- */
+.ag .ag-inhalt {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 12px calc(24px + env(safe-area-inset-bottom));
+}
+.ag .ag-leise {
+  margin: 2px 8px;
+  text-align: center;
+  font: 700 12px/1.4 var(--ag-txt);
+  color: var(--ag-leise);
+}
+.ag .ag-zettel {
+  margin: 0;
+  padding: 4px 8px;
+  border: 18px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 64 fill / 18px / 0 stretch;
+  text-align: center;
+  font: 700 13px var(--ag-txt);
+}
+
+/* Banner: die beiden Pinguine über dem Filz, darauf der Tagesstand. */
+.ag .ag-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  aspect-ratio: 900 / 351;
+  /* Prozent zählen von der Breite: Die Filzfläche beginnt unter den Pinguinen bei gut 40 %. */
+  padding: 17% 6.5% 3% 9.5%;
+  background: url('/start/gruppe/banner.webp') center / 100% 100% no-repeat;
+}
+.ag .ag-banner > span:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ag .ag-banner strong {
+  font: 400 21px/1.05 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.ag .ag-banner small {
+  font: 700 12px/1.3 var(--ag-txt);
+  color: var(--ag-leise);
+}
+/* Das Siegel rechts: dieselbe Goldmünze wie die Stufe im Profil. */
+.ag .ag-siegel {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fff1a8, #f2b820 55%, #a86c0c);
+  box-shadow: 0 0 0 2.5px #7a4a0a, 0 4px 8px rgba(0, 0, 0, 0.5);
+  font: 400 19px/1 var(--ag-anz);
+  color: #4a2a06;
+}
+
+/* ---------- Aufgaben: eine Planke je Aufgabe ---------- */
+.ag .ag-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ag .ag-auf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 78px;
+  padding: 2px 4px 2px 2px;
+  border: 13px solid transparent;
+  border-image: url('/start/gruppe/holzleiste.webp') 44 fill / 13px / 0 stretch;
+}
+.ag .ag-auf[data-stand='bereit'] {
+  filter: drop-shadow(0 0 7px rgba(255, 210, 80, 0.75));
+}
+.ag .ag-auf[data-stand='geholt'] {
+  filter: saturate(0.45) brightness(0.78);
+}
+.ag .ag-auf-marke {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #2f5a40, #142a1e);
+  box-shadow: 0 0 0 2.5px #c9973e, 0 3px 6px rgba(0, 0, 0, 0.5);
+  color: var(--ag-gruen);
+}
+.ag .ag-auf-marke img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.ag .ag-auf[data-stand='laeuft'] .ag-auf-marke img {
+  filter: grayscale(0.55) brightness(0.85);
+}
+.ag .ag-auf-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ag .ag-auf-text strong {
+  font: 400 17px/1.1 var(--ag-anz);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.ag .ag-auf-text small {
+  font: 700 11.5px/1.25 var(--ag-txt);
+  color: var(--ag-leise);
+}
+.ag .ag-auf-stand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ag .ag-balken {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1a0f06, #3a2412);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 0 1.5px #b9863a;
+  overflow: hidden;
+}
+.ag .ag-balken i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fff0a0, #f5c02e 50%, #c98a12);
+}
+.ag .ag-auf-stand em {
+  flex: none;
+  font: 800 11px/1 var(--ag-txt);
+  font-style: normal;
+  color: var(--ag-leise);
+}
+.ag .ag-lohn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 400 18px/1 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.ag .ag-lohn img,
+.ag .ag-gold img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.ag .ag-geholt {
+  flex: none;
+  font: 800 12px var(--ag-txt);
+  color: var(--ag-gruen);
+}
+
+/* Goldplatte: Abholen, Öffnen. */
+.ag .ag-gold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 44px;
+  padding: 0 8px;
+  border: 10px solid transparent;
+  border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 10px / 0 stretch;
+  background: none;
+  font: 400 17px/1 var(--ag-anz);
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+  white-space: nowrap;
+}
+.ag button.ag-gold:active {
+  transform: scale(0.96);
+}
+.ag button.ag-gold:disabled {
+  opacity: 0.6;
+}
+.ag .ag-gold.ag-gross {
+  height: 50px;
+  padding: 0 22px;
+  font-size: 19px;
+}
+.ag .ag-gold.ag-klein {
+  height: 34px;
+  padding: 0 6px;
+  border-width: 8px;
+  border-image-width: 8px;
+  font-size: 13px;
+}
+
+/* ---------- Truhen ---------- */
+.ag .ag-tag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 2px;
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 22px / 0 stretch;
+}
+.ag .ag-tag-bild {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  margin: -10px 0;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55));
+}
+.ag .ag-tag[data-stand='offen'] .ag-tag-bild {
+  filter: drop-shadow(0 0 14px rgba(255, 210, 80, 0.8)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5));
+  animation: ag-wippen 2.4s ease-in-out infinite;
+}
+.ag .ag-tag[data-stand='geholt'] .ag-tag-bild,
+.ag .ag-tag[data-stand='zu'] .ag-tag-bild {
+  filter: saturate(0.4) brightness(0.7) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5));
+}
+@keyframes ag-wippen {
+  50% {
+    transform: translateY(-3px) rotate(-2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag .ag-tag[data-stand='offen'] .ag-tag-bild {
+    animation: none;
+  }
+}
+.ag .ag-tag-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.ag .ag-tag-text strong {
+  font: 400 23px/1 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.ag .ag-tag-text > small {
+  font: 700 12.5px var(--ag-txt);
+  color: var(--ag-leise);
+}
+.ag .ag-tag-text .ag-gold {
+  margin-top: 4px;
+}
+.ag .ag-tag-geholt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font: 400 18px/1 var(--ag-anz);
+  color: var(--ag-gruen);
+}
+.ag .ag-tag-geholt img {
+  width: 22px;
+  height: 22px;
+}
+.ag .ag-tag-geholt small {
+  flex-basis: 100%;
+  font: 700 12px var(--ag-txt);
+  color: var(--ag-leise);
+}
+
+/* Regal: Filztafel mit Schild oben, die Truhen stehen auf Brettern. */
+.ag .ag-regal {
+  position: relative;
+  margin-top: 22px;
+  padding: 26px 2px 4px;
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 22px / 0 stretch;
+}
+.ag .ag-schild {
+  position: absolute;
+  left: 50%;
+  top: -42px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 28px 8px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  font: 400 21px/1 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+.ag .ag-truhen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 10px;
+  /* Jede Reihe steht auf einem Regalbrett; das Brett liegt als Hintergrund
+     unter den Truhen und wiederholt sich mit der Reihenhöhe. */
+}
+.ag button.ag-truhe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px 6px;
+  border: 0;
+  background: url('/start/gruppe/regal-brett.webp') center 72px / 112% 26px no-repeat;
+}
+.ag button.ag-truhe:disabled {
+  /* Gesperrt heißt hier „noch nicht“, nicht „kaputt“: die Planke bleibt voll lesbar. */
+  opacity: 1;
+  cursor: default;
+}
+.ag .ag-truhe-bild {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+}
+.ag .ag-truhe-bild img {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.55));
+}
+.ag .ag-truhe[data-stand='offen'] .ag-truhe-bild img {
+  filter: drop-shadow(0 0 10px rgba(255, 210, 80, 0.85)) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
+  animation: ag-wippen 2.4s ease-in-out infinite;
+}
+.ag .ag-truhe[data-stand='zu'] .ag-truhe-bild img,
+.ag .ag-truhe[data-stand='geholt'] .ag-truhe-bild img {
+  filter: saturate(0.45) brightness(0.72) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.55));
+}
+.ag .ag-truhe-schloss,
+.ag .ag-truhe-haken {
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #6b4428, #2e1d10);
+  box-shadow: 0 0 0 2px #c9973e, 0 2px 4px rgba(0, 0, 0, 0.5);
+  color: var(--ag-gold-hell);
+}
+.ag .ag-truhe-haken {
+  background: radial-gradient(circle at 50% 35%, #3a8a4a, #1a4a24);
+  color: #eaffea;
+}
+.ag .ag-truhe-schild {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 10px;
+  padding: 4px 3px 5px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+.ag .ag-truhe-schild b {
+  font: 400 15px/1 var(--ag-anz);
+  color: var(--ag-gold-hell);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.ag .ag-truhe-schild small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 10px/1.2 var(--ag-txt);
+  color: var(--ag-leise);
+}
+.ag .ag-truhe .ag-gold {
+  /* Über dem Fuß der Truhe statt darunter — sonst wäre die eine Reihe höher als die anderen. */
+  position: absolute;
+  left: 50%;
+  top: 50px;
+  transform: translateX(-50%);
+}
+
+/* ---------- Rangliste ---------- */
+.ag button.ag-zeile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  margin-top: 4px;
+  padding: 0 6px 0 4px;
+  border: 13px solid transparent;
+  border-image: url('/start/gruppe/holzleiste.webp') 44 fill / 13px / 0 stretch;
+  background: none;
+  text-align: left;
+}
+.ag button.ag-zeile:active {
+  filter: brightness(1.12);
+}
+.ag .ag-zeile img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -6px 0;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+.ag .ag-zeile span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ag .ag-zeile strong {
+  font: 400 17px/1.1 var(--ag-anz);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.ag .ag-zeile small {
+  font: 700 12px var(--ag-txt);
+  color: var(--ag-leise);
+}
+.ag .ag-zeile b {
+  color: var(--ag-gold-hell);
+  font: 400 22px/1 var(--ag-anz);
+}

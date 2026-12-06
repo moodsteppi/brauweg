@@ -44,7 +44,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import type { Netzdaten } from './gelaendenetz';
-import { KACHELROLLEN, type Kachelrolle, type Kurs3d } from './kurse3d';
+import { KACHELROLLEN, type Kachelrolle, type Kurs3d, kursVon } from './kurse3d';
 
 export const BILDER = '/golf/neu';
 
@@ -398,7 +398,10 @@ export function useModelle(wuensche: readonly { modell: string; ersatz?: string 
       void hole(`${kursordner(ordnerTeil)}/modelle/${name}.glb`)
         .then((m) => {
           if (m || ersatz === '') return m;
-          return hole(`${BILDER}/modelle/${ersatz}.glb`);
+          // `kurs/name` leiht bei einem anderen Kurs (kurse3d.ts, Vorratsteil.ersatz) — über dessen
+          // Ordner, denn der Burghof hat keinen eigenen Unterordner.
+          const [geliehenAus, geliehen] = ersatz.split('/');
+          return hole(geliehen ? `${kursordner(kursVon(geliehenAus).ordner)}/modelle/${geliehen}.glb` : `${BILDER}/modelle/${ersatz}.glb`);
         })
         .then((m) => {
           if (weg) return;

@@ -41,6 +41,18 @@ export type CardDeck = (typeof CARD_DECKS)[number];
 export const DEFAULT_CARD_DECK: CardDeck = 'text';
 
 /**
+ * Das Blatt eines Spiels, solange man dort nichts gewählt hat. Schwimmen hat
+ * sein Pinguinblatt, Zauberer seit dem 05.12.2026 den Zauberwald (Robin im
+ * Test: „Zauberwald mach Standard“) — er kostet nichts und ist eigens für
+ * Zauberer gemalt, das Textblatt wirkte daneben wie ein Platzhalter.
+ */
+export function standardBlatt(gameId: string): CardDeck {
+  if (gameId === 'schwimmen') return 'pinguin';
+  if (gameId === 'wizard') return 'zauberwald';
+  return DEFAULT_CARD_DECK;
+}
+
+/**
  * Zulaessige Kartenrueckseiten.
  *
  * Getrennt vom Blatt, weil die Rueckseite das ist, was alle am Tisch sehen —

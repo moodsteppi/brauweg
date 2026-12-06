@@ -1,7 +1,8 @@
 /**
- * Die 18 Bahnen der drei neuen Kurse von „Golf neu" (docs/GOLF-NEU-PLAN.md,
+ * Die 30 Bahnen der neuen Kurse von „Golf neu" (docs/GOLF-NEU-PLAN.md,
  * Abschnitt 3): Burghof, Piratenbucht, Eisberg — je sechs, von leicht bis
- * knifflig.
+ * knifflig — und seit dem 06.12.2026 die beiden Expertenkurse Wolkeninseln
+ * und Vulkangipfel (Inseln über einer Kluft, Schanzen, schmale Stege).
  *
  * **Getrennt vom alten Katalog.** `karten/index.ts` sammelt nur `kNN-*.ts`
  * ein und kennt diesen Ordner nicht; der Vertrag
@@ -40,9 +41,25 @@ import { bahn as piratenbucht3 } from './neu-piratenbucht-3-fasslager';
 import { bahn as piratenbucht4 } from './neu-piratenbucht-4-wrack';
 import { bahn as piratenbucht5 } from './neu-piratenbucht-5-kanonendeck';
 import { bahn as piratenbucht6 } from './neu-piratenbucht-6-schatzinsel';
+import { bahn as vulkangipfel1 } from './neu-vulkangipfel-1-basaltsaeulen';
+import { bahn as vulkangipfel2 } from './neu-vulkangipfel-2-drehkreuze';
+import { bahn as vulkangipfel3 } from './neu-vulkangipfel-3-obsidian';
+import { bahn as vulkangipfel4 } from './neu-vulkangipfel-4-glutportal';
+import { bahn as vulkangipfel5 } from './neu-vulkangipfel-5-glutschanze';
+import { bahn as vulkangipfel6 } from './neu-vulkangipfel-6-krater';
+import { bahn as wolkeninseln1 } from './neu-wolkeninseln-1-absprung';
+import { bahn as wolkeninseln2 } from './neu-wolkeninseln-2-haengebruecke';
+import { bahn as wolkeninseln3 } from './neu-wolkeninseln-3-windrad';
+import { bahn as wolkeninseln4 } from './neu-wolkeninseln-4-wolkentreppe';
+import { bahn as wolkeninseln5 } from './neu-wolkeninseln-5-gegenwind';
+import { bahn as wolkeninseln6 } from './neu-wolkeninseln-6-himmelsgipfel';
 
-/** Die drei neuen Kurse in der Folge, in der sie im Einstieg stehen: leicht zuerst. */
-export const NEUE_KURSFOLGE = ['burghof', 'piratenbucht', 'eisberg'] as const;
+/**
+ * Die neuen Kurse in der Folge, in der sie im Einstieg stehen: leicht zuerst.
+ * Die beiden Expertenkurse (seit dem 06.12.2026) stehen hinten — der Test
+ * verlangt, dass die mittlere Schwierigkeit von Kurs zu Kurs steigt.
+ */
+export const NEUE_KURSFOLGE = ['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel'] as const;
 export type NeuerKursKennung = (typeof NEUE_KURSFOLGE)[number];
 
 /** Die Bahnen je Kurs, in Spielfolge (Bahn 1 bis 6). */
@@ -50,9 +67,11 @@ export const NEUE_KARTEN_JE_KURS: Readonly<Record<NeuerKursKennung, readonly Kar
   burghof: [burghof1, burghof2, burghof3, burghof4, burghof5, burghof6],
   piratenbucht: [piratenbucht1, piratenbucht2, piratenbucht3, piratenbucht4, piratenbucht5, piratenbucht6],
   eisberg: [eisberg1, eisberg2, eisberg3, eisberg4, eisberg5, eisberg6],
+  wolkeninseln: [wolkeninseln1, wolkeninseln2, wolkeninseln3, wolkeninseln4, wolkeninseln5, wolkeninseln6],
+  vulkangipfel: [vulkangipfel1, vulkangipfel2, vulkangipfel3, vulkangipfel4, vulkangipfel5, vulkangipfel6],
 };
 
-/** Alle 18 neuen Bahnen in Kursfolge: Burghof 1 bis 6, Piratenbucht 1 bis 6, Eisberg 1 bis 6. */
+/** Alle 30 neuen Bahnen in Kursfolge: Burghof, Piratenbucht, Eisberg, Wolkeninseln, Vulkangipfel, je 1 bis 6. */
 export const NEUE_KARTEN: readonly Karte[] = NEUE_KURSFOLGE.flatMap((kurs) => NEUE_KARTEN_JE_KURS[kurs]);
 
 const nachId = new Map<string, Karte>(NEUE_KARTEN.map((karte) => [karte.id, karte]));

@@ -22,10 +22,17 @@ import './szenen.css';
  * `--pk-grund`) auch auf Bühne und Knöpfe — siehe `[data-szene]` in
  * szenen.css.
  */
+/*
+ * Ohne gemaltes Banner: Die Regel-Karte von Anfang an, Wellenlaenge und
+ * Zeitstrahl (06.12.2026), bis ihre Banner bestellt und geliefert sind — ein
+ * `<img>` auf eine Datei, die es nicht gibt, sieht nach Fehler aus (CLAUDE.md).
+ */
+const OHNE_BANNER: ReadonlySet<PartyMinispiel> = new Set<PartyMinispiel>(['regelkarte', 'wellenlaenge', 'zeitstrahl']);
+
 export function Szene({ art }: { art: PartyMinispiel }): React.JSX.Element {
   return (
     <div className="pk-szene" data-art={art} aria-hidden="true">
-      {art !== 'regelkarte' ? (
+      {!OHNE_BANNER.has(art) ? (
         <div className="pk-szene-bild" style={{ backgroundImage: `url(/hub/banner-pk-${art}.webp)` }} />
       ) : null}
       <Kulisse art={art} />

@@ -58,6 +58,15 @@ export function kalenderAktiv(): boolean {
  * nur hinter einem offenen Tuerchen — fuer alles, was ein Spiel ist; die
  * Funktionen in KEIN_SPIEL fragt der Kalender nicht.
  */
+/**
+ * Steht diese Kennung hinter einem OFFENEN Türchen? Anders als `imKalender`
+ * ohne Kalender nein — für Dinge, die die App nur mit Türchen zeigt
+ * (Partykiste auf Tür 24, Tom 06.12.2026).
+ */
+export function tuerOffen(kennung: string): boolean {
+  return kalenderFrei !== null && kalenderFrei.has(kennung);
+}
+
 export function imKalender(kennung: string): boolean {
   return kalenderFrei === null || KEIN_SPIEL.has(kennung) || kalenderFrei.has(kennung);
 }

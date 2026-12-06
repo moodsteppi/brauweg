@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spielbilder im Vergleich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#152a23;color:#f9f0d7;font:16px/1.4 system-ui,sans-serif}
+header,main{max-width:970px;margin:auto;padding:16px}header{position:sticky;top:0;z-index:2;background:#152a23f7;border-bottom:1px solid #75674b;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2{font-family:Georgia,serif;margin:0}h1{font-size:clamp(20px,4vw,32px)}h2{font-size:21px;margin:12px 0}
+button{color:inherit;font:inherit;cursor:pointer}nav button,dialog button{min-height:44px;background:#213e33;border:1px solid #9e8b61;border-radius:6px;padding:4px 12px}nav button[aria-pressed=true]{background:#e7c780;color:#252a20}
+.reihe{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(126px,29%),1fr));gap:7px;align-items:start;padding-bottom:13px;border-bottom:5px solid #745334}
+.kachel{position:relative;display:grid;grid-template-rows:67% 1fr;justify-items:stretch;aspect-ratio:420/433;border:0;background:transparent;padding:5% 7% 7% 9%;width:100%;max-width:180px;isolation:isolate}
+.kachel:after{content:'';position:absolute;inset:0;background:url('/start/gruppe/schachtel.webp') center/100% 100%;pointer-events:none;z-index:0}
+.kachel img{width:100%;height:100%;object-fit:cover}.kachel strong{position:relative;z-index:1;align-self:center;font-size:clamp(11px,2.4vw,15px);line-height:1.12;text-wrap:balance;color:white;text-shadow:0 1px 3px #000}.leer{align-self:center;font-size:12px}
+dialog{background:#203a2f;color:#fff4da;border:1px solid #ae996e;border-radius:8px;width:min(760px,94vw)}dialog::backdrop{background:#08160fe8}dialog header{position:static;background:none;padding:0 0 8px}article{display:flex;flex-wrap:wrap;gap:10px}figure{flex:1 1 210px;margin:10px 0}figure img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px}figcaption{font-weight:bold}button:focus-visible{outline:3px solid white}
+</style>
+<header><h1>Spielbilder im Vergleich</h1><nav aria-label="Bildstil"><button id="neu" aria-pressed="true">Gezeichnet</button> <button id="alt" aria-pressed="false">Original</button></nav></header>
+<main id="regal"></main><dialog><header><h2></h2><button autofocus>Schließen</button></header><article></article></dialog>
+<script type="module">
+import katalog from './katalog.json';
+const dialog=document.querySelector('dialog'), regal=document.querySelector('#regal');
+const neu=document.querySelector('#neu'), alt=document.querySelector('#alt');
+function element(tag,text){const el=document.createElement(tag);if(text)el.textContent=text;return el}
+function bild(pfad){if(!pfad){const text=element('span','Kein eigenes Original');text.className='leer';return text}const img=element('img');img.src=pfad;img.alt='';return img}
+function gemalt(spiel){return './motive/'+spiel.id+'.webp'}
+function vergleichen(spiel){
+ dialog.querySelector('h2').textContent=spiel.name;
+ const vergleich=dialog.querySelector('article');vergleich.replaceChildren();
+ for(const [stil,quelle] of [['Original',spiel.original],['Gezeichnet',gemalt(spiel)]]){
+ const figur=element('figure');figur.append(bild(quelle),element('figcaption',stil));vergleich.append(figur)}
+ dialog.showModal();
+}
+function anzeigen(gezeichnet){
+ neu.setAttribute('aria-pressed',String(gezeichnet));alt.setAttribute('aria-pressed',String(!gezeichnet));regal.replaceChildren();
+ for(const gruppe of new Set(katalog.map(s=>s.gruppe))){
+ const reihe=element('div');reihe.className='reihe';regal.append(element('h2',gruppe),reihe);
+ for(const spiel of katalog.filter(s=>s.gruppe===gruppe)){
+ const kachel=element('button');kachel.className='kachel';kachel.append(bild(gezeichnet?gemalt(spiel):spiel.original),element('strong',spiel.name));kachel.onclick=()=>vergleichen(spiel);reihe.append(kachel)}
+ }
+}
+neu.onclick=()=>anzeigen(true);alt.onclick=()=>anzeigen(false);dialog.querySelector('button').onclick=()=>dialog.close();anzeigen(true);
+</script></html>

@@ -43,9 +43,11 @@ import {
   zustandAktiv,
 } from './abspielen';
 import type { Schauplatz } from '../../../figuren3d/grafik-neu';
+import { spiele } from '../../../klang';
 import { Arenabild, Raster } from './Feld';
 import { Effektbild, Figur, Sterne, uiHintergrund } from './grafik';
 import { Geschossbild, type Punkt, geschosseIm } from './Geschosse';
+import { KAMPFTON_ABSTAND_MS, kampfton } from './klaenge';
 import { useZoom } from './zoom';
 import stil from './neu.module.css';
 
@@ -138,6 +140,7 @@ export function Kampf({
   faehigkeiten,
   frist,
   nameVon,
+  lebenVon,
   verblasst,
   rundeBisMs = 0,
   schauplatz,
@@ -156,6 +159,8 @@ export function Kampf({
   faehigkeiten: Record<string, Faehigkeit | null>;
   frist: number | null;
   nameVon: (sitz: number) => string;
+  /** Die Leben eines Sitzes fuer das Namensschild; ohne Angabe nur Name und Truppen. */
+  lebenVon?: (sitz: number) => number | null;
   verblasst?: boolean;
   /**
    * Wie lange der laengste Kampf der Runde dauert. Bis dahin laeuft die Uhr
@@ -179,6 +184,10 @@ export function Kampf({
   const zoom = useZoom();
   const quelle = useRef(bericht);
   quelle.current = bericht;
+  /* Fuer die Kampfklaenge: Katalog und Verblassen ueber Refs, weil die Uhr
+     am Schluessel des Kampfes haengt und nicht neu startet. */
+  const tonWissen = useRef({ katalog, verblasst });
+  tonWissen.current = { katalog, verblasst };
   const nullpunkt = useRef<number | null>(null);
   const [gemeldet, setAnzeige] = useState<Anzeige | null>(null);
   const anzeige: Anzeige | null =
@@ -196,6 +205,11 @@ export function Kampf({
     if (nullpunkt.current === null) nullpunkt.current = jetzt - startVersatz(b.dauerMs, frist, jetzt);
     let stand = anfangsstandNeu(b);
     let letzterTakt = -1;
+    /* Bis wohin die Klaenge gespielt sind. Beim ersten Bild auf die Startzeit
+       gesetzt: Wer spaet dazukommt, soll nicht alles Verpasste auf einmal
+       hoeren. */
+    let gehoertBis: number | null = null;
+    let letzterTon = 0;
     let lebt = true;
     let anhalten = (): void => {};
     // Die Uhr laeuft bis zum Ende der RUNDE, nicht nur des gezeigten Kampfes.
@@ -204,6 +218,29 @@ export function Kampf({
       if (!lebt) return;
       const zeitMs = Math.max(0, Math.min(Date.now() - nullpunkt.current!, schluss));
       const neu = spieleBisNeu(stand, b, zeitMs);
+      if (gehoertBis === null) gehoertBis = zeitMs;
+      else if (zeitMs > gehoertBis) {
+        const { katalog: kat, verblasst: blass } = tonWissen.current;
+        const jetztMs = Date.now();
+        if (blass) gehoertBis = zeitMs;
+        /* Gedrosselt bleibt `gehoertBis` stehen: Die Ereignisse warten bis zum
+           naechsten freien Bild und konkurrieren dann mit den neuen — sonst
+           verschluckte ein Treffer den Tod 30 ms spaeter (codex, 03.12.). */
+        else if (jetztMs - letzterTon >= KAMPFTON_ABSTAND_MS) {
+          const von = gehoertBis;
+          gehoertBis = zeitMs;
+          const frisch = b.ereignisse.filter((e) => e.zeitMs > von && e.zeitMs <= zeitMs);
+          const einheitVon = (id: number): Einheit | undefined => {
+            const f = neu.figuren.find((x) => x.id === id);
+            return f ? kat[f.einheitId] : undefined;
+          };
+          const ton = frisch.length > 0 ? kampfton(frisch, einheitVon) : null;
+          if (ton) {
+            letzterTon = jetztMs;
+            spiele(ton.name, ton.lautstaerke);
+          }
+        }
+      }
       const zeichentakt = Math.floor(zeitMs / ZEICHENTAKT_MS);
       if (neu !== stand || zeichentakt !== letzterTakt) {
         stand = neu;
@@ -242,8 +279,40 @@ export function Kampf({
   const stehende = (s: Seite): number => anzeige.stand.figuren.filter((f) => f.seite === s && !f.tot).length;
   const gesamt = (s: Seite): number => bericht.start.filter((f) => f.seite === s).length;
   const oben: Seite = unten === 0 ? 1 : 0;
-  // Die Seitennamen auf Wimpeln: oben der Gegner rot, unten die eigene Seite
-  // blau. Ohne Bild bleibt der Name als farbige Schrift (Stylesheet).
+  const wimpelOben = uiHintergrund('wimpel', '--tn-wimpel');
+  const wimpelUnten = uiHintergrund('wimpel-blau', '--tn-wimpel');
+  /*
+   * Die Namensschilder in den Ecken (seit dem 05.12.2026, Robin nach dem
+   * Vorbild): der Gegner oben links, die eigene Seite unten rechts — klein,
+   * damit sie der Arena nichts nehmen. Name auf dem Wimpel (rot oben, blau
+   * unten; ohne Bild farbige Schrift), daneben die Leben des Spielers und ein
+   * Balken, wie viele seiner Truppen noch stehen. Der Satz „x von y stehen"
+   * bleibt fuer Vorlesegeraete.
+   */
+  const schild = (s: Seite, lage: 'oben' | 'unten'): React.JSX.Element => {
+    const stehen = stehende(s);
+    const von = gesamt(s);
+    // Ein Abbild (Geist) hat keine eigenen Leben, die hier zaehlen.
+    const leben = s === 1 && kampf.geist ? null : (lebenVon?.(sitzVon(s)) ?? null);
+    return (
+      <div className={stil.kampfSeite} data-lage={lage}>
+        <strong {...(lage === 'oben' ? wimpelOben : wimpelUnten)}>{beschriftung(s)}</strong>
+        <span className={stil.kampfZeile}>
+          {leben !== null && (
+            <span className={stil.kampfLeben}>
+              <span aria-hidden="true">♥</span> {leben}
+            </span>
+          )}
+          <span
+            className={stil.kampfStaerke}
+            style={{ '--anteil': von > 0 ? stehen / von : 0 } as React.CSSProperties}
+            role="img"
+            aria-label={tz('kampf.stehen', { stehen, gesamt: von })}
+          />
+        </span>
+      </div>
+    );
+  };
   /* Die Mitte einer Figur in Prozent der Arena — Start und Ziel der Geschosse. */
   const mitteVon = (id: number): Punkt | null => {
     const f = anzeige.stand.figuren.find((x) => x.id === id);
@@ -255,8 +324,6 @@ export function Kampf({
   const geschosse = ruhig
     ? []
     : geschosseIm(bericht, anzeige.stand.figuren, katalog, anzeige.zeitMs, ZEICHENTAKT_MS);
-  const wimpelOben = uiHintergrund('wimpel', '--tn-wimpel');
-  const wimpelUnten = uiHintergrund('wimpel-blau', '--tn-wimpel');
 
   return (
     <section
@@ -265,10 +332,7 @@ export function Kampf({
       role="group"
       aria-label={tz('kampf.titel')}
     >
-      <p className={stil.kampfSeite} data-lage="oben">
-        <strong {...wimpelOben}>{beschriftung(oben)}</strong>
-        <span>{tz('kampf.stehen', { stehen: stehende(oben), gesamt: gesamt(oben) })}</span>
-      </p>
+      {schild(oben, 'oben')}
       {/* Der Rahmen faengt die Finger fuers Zoomen und Verschieben (zoom.ts),
           die Arena darin wird verschoben und vergroessert. */}
       <div className={stil.arenaRahmen} data-gezoomt={zoom.stand.skala > 1 ? '' : undefined} {...zoom.rufe}>
@@ -319,12 +383,13 @@ export function Kampf({
               />
             );
           })}
+          {/* Keine Schadenszahlen (Robin, 05.12.2026: „Die Schadenszahlen
+              koennen raus, gibt ja die Lebensbalken ueber der Unit, und bei
+              vielen sieht es sonst chaotisch aus"). Den Treffer zeigen
+              Lebensbalken, Geschoss und Effekt. */}
         </div>
       </div>
-      <p className={stil.kampfSeite} data-lage="unten">
-        <strong {...wimpelUnten}>{beschriftung(unten)}</strong>
-        <span>{tz('kampf.stehen', { stehen: stehende(unten), gesamt: gesamt(unten) })}</span>
-      </p>
+      {schild(unten, 'unten')}
       {anzeige.stand.ende &&
         nachEnde?.({
           sieger: anzeige.stand.ende.sieger,
@@ -432,16 +497,6 @@ function Kampffigur({
       {effekte.map((x) => (
         <Effektbild key={x.schluessel} name={x.name} wirker={x.wirker} />
       ))}
-      {f.treffer > 0 && f.letzterSchaden > 0 && (
-        <span key={`t${f.treffer}`} className={stil.zahl} data-art="schaden" aria-hidden="true">
-          −{f.letzterSchaden}
-        </span>
-      )}
-      {f.heilungen > 0 && (
-        <span key={`h${f.heilungen}`} className={stil.zahl} data-art="heilung" aria-hidden="true">
-          +{f.letzteHeilung}
-        </span>
-      )}
     </div>
   );
 }

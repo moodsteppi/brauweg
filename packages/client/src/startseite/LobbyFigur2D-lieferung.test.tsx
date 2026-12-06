@@ -22,7 +22,13 @@ it('jede eingetragene Pose und jedes Teil hat seine Datei', () => {
   for (const teil of TEILE_2D) expect(existsSync(join('public/start/gruppe/2d/teile', `${teil}.webp`)), teil).toBe(true);
 });
 
-it('ein Freund steht in 2D, eine fehlende Pose wird zu stand', () => {
+it('ein Skin tanzt in seiner eigenen 2D-Pose, nicht im Stand', () => {
+  // Bis zum 06.12.2026 hatten Skins nur Stand, Winken und Jubeln; Tanzen fiel
+  // auf `stand` zurück und der Pinguin stand nur da (Robin: „Emotes kaputt“).
   const { container } = render(<LobbyFigur figur="tom" emote="tanzen" hoehe="100px" />);
-  expect((container.firstChild as HTMLElement).style.backgroundImage).toBe('url("/start/gruppe/2d/tom/stand.webp")');
+  expect((container.firstChild as HTMLElement).style.backgroundImage).toBe('url("/start/gruppe/2d/tom/tanzen.webp")');
+});
+
+it('alle Skins haben alle acht Posen', () => {
+  for (const posen of Object.values(PINGUIN_2D)) expect(posen).toHaveLength(8);
 });

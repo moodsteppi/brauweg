@@ -18,7 +18,7 @@ export interface TafelrundeRegeln {
   readonly startLeben: number;
   /** Gold in der ersten Vorbereitung. */
   readonly startGold: number;
-  /** Plaetze im Laden. Fuenf, wie im Konzept. */
+  /** Plaetze im Laden. Vier seit dem 05.12.2026 (vorher fuenf wie im Konzept). */
   readonly ladenPlaetze: number;
   /** Plaetze auf der Reservebank. Das Konzept nennt 5 bis 9. */
   readonly bankPlaetze: number;
@@ -156,7 +156,10 @@ export const DEFAULT_REGELN: TafelrundeRegeln = {
   // 4 statt 2 seit dem 27.11.2026: Runde 1 hat zwei Feldplaetze und die
   // billigste Einheit kostet 2 — mit 2 Gold bliebe ein Platz immer leer.
   startGold: 4,
-  ladenPlaetze: 5,
+  // 4 statt 5 seit dem 05.12.2026 (Robin, Testrunde am iPhone): Vier Karten
+  // werden gross genug, dass man Figur, Name und Preis auf einen Blick sieht.
+  // Fuenf schmale Karten waren hochkant und ragten weit ins Feld.
+  ladenPlaetze: 4,
   // 8 seit dem 28.11.2026 (vorher 9): Robin wollte den aeussersten Platz weg
   // und den Bereit-Haken an seine Stelle — eine Reihe, kein Knopf darueber.
   bankPlaetze: 8,
@@ -167,23 +170,19 @@ export const DEFAULT_REGELN: TafelrundeRegeln = {
 };
 
 /**
- * Zwei bis acht Sitze. Acht ist die Zahl aus dem Konzept und zugleich die
- * Obergrenze eines Tisches auf dieser Plattform.
+ * Genau vier Sitze (Robin, 04.12.2026: „Den Modus einfach nur für 4 Personen
+ * anbieten“).
  *
- * Nach unten sind zwei moeglich, weil jeder Sitz seinen EIGENEN Laden, seine
- * eigene Bank und sein eigenes Brett hat — es gibt nichts, was erst ab vier
- * Spielern funktioniert.
- *
- * DER NORMALFALL SIND VIER (Robin, 05.09.2026: "stell auf 4 spieler um das
- * reicht voellig"). Der Bildschirm sucht ausschliesslich Tische zu viert
- * (SITZE in Tafelrunde.tsx), die Lobby steht auf vier, und gemessen wird zu
- * viert. Die uebrigen Groessen bleiben trotzdem in der Liste: Sie sind seit dem
- * kuerzeren Lebensbalken nachweislich in Ordnung — je 500 Partien zu sechst
- * (Median 12 Runden, 9:22) und zu acht (13,5 Runden, 10:39), keine einzige an
- * der Rundengrenze. Eine Zahl aus dieser Liste zu streichen, die funktioniert,
- * verbietet nur den selbstgebauten Tisch und gewinnt nichts.
+ * Bis dahin standen zwei bis acht in der Liste. Die Regeln selbst laufen mit
+ * jeder Zahl (jeder Sitz hat seinen eigenen Laden, seine Bank und sein Brett;
+ * je 500 Partien zu sechst und zu acht liefen sauber durch). Gekippt hat es
+ * der Gruppenstart: Allein mit Bots nahm er den kleinsten Tisch, und man
+ * spielte gegen einen einzigen Gegner. Gemessen und abgestimmt ist das Spiel
+ * zu viert (Robin, 05.09.2026: „stell auf 4 spieler um das reicht voellig“),
+ * also gibt es nur noch diesen Tisch: Suche, Bot-Start, Code-Tisch und
+ * Gruppe landen alle zu viert.
  */
-export const SEAT_COUNTS: readonly number[] = [2, 3, 4, 5, 6, 7, 8];
+export const SEAT_COUNTS: readonly number[] = [4];
 
 /**
  * Eine Partie ist ein Turnier bis zum letzten Ueberlebenden, kein Reihum-Geben.

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { probeKonto } from '../screens/probe-konto';
-import { StartGruppe } from './StartGruppe';
+import { StartGruppe, ohneAlteVorgabe } from './StartGruppe';
 
 /*
  * Die Klick-Probe der Startseite mit Gruppe: allein, einladen, beitreten,
@@ -39,7 +39,7 @@ it('ein eingeladener Freund tritt bei und steht dann auf der Bühne', () => {
   act(() => {
     vi.advanceTimersByTime(4000);
   });
-  expect(screen.getByText(/Robin ist der Gruppe beigetreten/)).toBeTruthy();
+  expect(screen.getByText(/Fiete ist der Gruppe beigetreten/)).toBeTruthy();
   expect(screen.getByRole('region', { name: /Gruppe 2 von 8/ })).toBeTruthy();
 });
 
@@ -47,15 +47,28 @@ it('Spielen startet direkt — Kurs und freie Plätze stehen im Modus-Menü (Tom
   const { onPick } = zeige();
   // Kein Zwischenschritt mehr: Spielen startet den gewählten Modus (Probe: der Einstieg des Spiels).
   fireEvent.click(screen.getByRole('button', { name: /Spielen/ }));
-  expect(onPick).toHaveBeenCalledWith('golf');
+  expect(onPick).not.toHaveBeenCalled();
+  const countdown = screen.getByRole('button', {name:'Countdown abbrechen'});
+  expect(countdown.textContent).toContain('5');
+  act(() => vi.advanceTimersByTime(2000));
+  expect(countdown.textContent).toContain('3');
+  fireEvent.click(countdown);
+  expect(screen.getByRole('button', {name:/Spielen/})).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Karte der Kurse' })).toBeNull();
   // Eingestellt wird im Modus-Menü: Kurs und, wo Plätze frei sind, Bots oder Online.
   fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
-  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: 'Kurs' })).toBeNull();
   expect(screen.getByRole('radio', { name: 'Mit Bots auffüllen' })).toBeTruthy();
-  // Die Golf-Reise bleibt erreichbar, nur nicht mehr als Pflicht.
-  fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise und Sterne ansehen' }));
-  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name:'Regeln auswählen'}));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Kurs' }), {target:{value:'eisberg'}});
+  expect(screen.getByText('Eisberg', {selector:'.sg-artvorschau strong'})).toBeTruthy();
+  // Die Reise wird im selben Blatt eingestellt und startet später über Home.
+  fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise' }));
+  expect(screen.getByRole('dialog', { name: 'Einstellungen für Golf' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'Online-Spieler suchen' })).toBeNull();
+  expect(screen.getByText(/Gegen drei Expertenbots/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Freies Spiel' }));
+  expect(screen.getByRole('combobox', { name: 'Kurs' })).toBeTruthy();
 });
 
 it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {
@@ -63,4 +76,39 @@ it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {
   expect(screen.getAllByRole('button', { name: /^Aufgaben und Belohnungen/ })).toHaveLength(1);
   expect(screen.queryByRole('button', { name: 'Belohnungen' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Tagesaufgaben' })).toBeNull();
+});
+
+it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-Knopf', async () => {
+  const keys = ['brauweg.heimspiel.' + probeKonto().id, 'brauweg.start.auffuellen.v2'];
+  const vorher = keys.map(key => localStorage.getItem(key));
+  try {
+    zeige();
+    fireEvent.click(screen.getByRole('button', {name:'Modus ändern'}));
+    fireEvent.click(screen.getByRole('button', {name:'Regeln auswählen'}));
+    fireEvent.change(screen.getByRole('combobox', {name:'Kurs'}), {target:{value:'piratenbucht'}});
+    fireEvent.click(screen.getByRole('button', {name:'Fertig'}));
+    fireEvent.click(screen.getByRole('radio', {name:'Online-Spieler suchen'}));
+    await act(async () => { fireEvent.click(screen.getByRole('button', {name:'Auswählen'})); });
+    expect(screen.getByRole('button', {name:'Spielen · Golf'})).toHaveTextContent('Golf · Piratenbucht · online');
+  } finally {
+    keys.forEach((key, index) => {
+      const wert = vorher[index];
+      if (wert == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, wert);
+    });
+  }
+});
+
+/*
+ * Robin, Testrunde 05.12.2026: Tafelrunde lief nach der Umstellung auf vier
+ * Ladenplaetze weiter mit fuenf — die gemerkte Wahl trug eine alte Kopie der
+ * Modulvorgabe, und der Server schreibt eine mitgeschickte `config` als
+ * Regelsatz fest.
+ */
+it('eine gemerkte Wahl verliert die alte Kopie der Modulvorgabe, eigene Regeln und Spielarten bleiben', () => {
+  expect(ohneAlteVorgabe({ spiel: 'tafelrunde', config: { ladenPlaetze: 5 } })).toEqual({ spiel: 'tafelrunde' });
+  const eigene = { spiel: 'schwimmen', config: { start: 3 }, eigeneRegeln: true };
+  expect(ohneAlteVorgabe(eigene)).toBe(eigene);
+  const art = { spiel: 'golf', art: 'burghof', config: { modus: 'fun' } };
+  expect(ohneAlteVorgabe(art)).toBe(art);
 });

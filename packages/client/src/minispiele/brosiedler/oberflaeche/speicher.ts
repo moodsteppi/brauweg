@@ -2,7 +2,7 @@
  * Brosiedler-Oberfläche: die drei Spielstände und die Einstellungen im Gerät.
  *
  * Gespeichert wird zuerst nur im Gerät (`localStorage`, docs/BROSIEDLER-
- * UMSETZUNG.md); die Server-Tabelle `siedlung_stand` kommt später. Je Platz
+ * UMSETZUNG.md); seit dem 05.12.2026 sichert wolke.ts zusätzlich am Server. Je Platz
  * liegt EIN Eintrag: vorn eine Kennung, dann die Kopfzeile (Name, Bewohner,
  * Zeitpunkt) als eine Zeile JSON, dann der Text aus `speichern` des Kerns.
  *
@@ -23,7 +23,7 @@
  * das Spiel nicht abstürzen lassen; der Aufrufer erfährt es am Rückgabewert.
  */
 
-// OFFEN: Server-Tabelle `siedlung_stand` (Plan, Abschnitt 8) — dann hier zusätzlich hochladen.
+// Am Server gesichert wird über wolke.ts (seit 05.12.2026, Tabelle `siedlung_stand`); diese Datei bleibt das Gerät.
 export const PLAETZE = 3;
 const PRAEFIX = 'brosiedler.platz.';
 const EINSTELLUNGEN = 'brosiedler.einstellungen';

@@ -13,20 +13,25 @@ import type { Woerterbuch } from '../woerterbuch';
  * sie nennt, wäre nach dem nächsten Abgleich der Werte falsch.
  */
 export default {
-  // Die drei neuen Kurse als Spielarten (Kennungen aus game-golf).
+  // Die neuen Kurse als Spielarten (Kennungen aus game-golf).
   'spielart.golf.burghof.name': 'Burghof',
   'spielart.golf.burghof.text': 'Sechs Bahnen zwischen Mauern und Toren, sanfte Rampen zum Einspielen.',
   'spielart.golf.piratenbucht.name': 'Piratenbucht',
   'spielart.golf.piratenbucht.text': 'Sand, Wasser und Stege. Wer zu mutig schlägt, geht baden.',
   'spielart.golf.eisberg.name': 'Eisberg',
   'spielart.golf.eisberg.text': 'Glattes Eis, Schanzen und Mulden. Der knifflige Kurs.',
+  // Die beiden Expertenkurse (seit dem 06.12.2026).
+  'spielart.golf.wolkeninseln.name': 'Wolkeninseln',
+  'spielart.golf.wolkeninseln.text': 'Schanzen und Stege ohne Geländer hoch über den Wolken. Für Profis.',
+  'spielart.golf.vulkangipfel.name': 'Vulkangipfel',
+  'spielart.golf.vulkangipfel.text': 'Basaltstege über der Lava, Steinkreuze und ein Glutportal. Der schwerste Kurs.',
 
   // Allgemein
   'golf.neu.schliessen': 'Schließen',
   'golf.neu.sitz.bot': 'Bot {n}',
 
   // Einstieg
-  'golf.neu.einstieg.unter': '1-8 Spieler · alle gleichzeitig · drei neue Kurse',
+  'golf.neu.einstieg.unter': '1-8 Spieler · alle gleichzeitig · fünf neue Kurse',
   'golf.neu.einstieg.text':
     'Minigolf in 3D, alle gleichzeitig auf derselben Bahn. Zieh seitlich zum Zielen und nach unten zum Ausholen, lass los und der Ball rollt. Unterwegs liegen Kisten mit Fähigkeiten. Wer nach allen Löchern die wenigsten Schläge hat, gewinnt.',
   'golf.neu.einstieg.kurse': 'Kurs',

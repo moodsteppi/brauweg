@@ -62,9 +62,13 @@ import {
   faehigkeitVon,
 } from './faehigkeiten.js';
 import {
+  ARENA_FELDER,
+  ARENA_SPALTEN,
   type Seite,
   SEITEN,
   arenaAbstand,
+  arenaLinie,
+  arenaNachbarn,
   arenaNachbarnFuer,
   gegenseite,
   nachArena,
@@ -1079,17 +1083,68 @@ function sucheWunde(wer: Streiter, alle: readonly Streiter[]): Streiter | null {
 }
 
 /**
- * Der Nachbarplatz, der dem Ziel naeher liegt und frei ist — oder null.
+ * Wie viele Schritte jedes freie Feld von einem Feld in Reichweite des Ziels
+ * entfernt ist — gezaehlt nur ueber freie Felder.
  *
- * Ausschliesslich STRIKT naeher. Ein Zug auf ein gleich weit entferntes Feld
- * saehe wie Ausweichen aus, fuehrt aber dazu, dass zwei blockierte Einheiten
- * bis zum Zeitablauf umeinander herumlaufen und dabei jeden Takt ein Ereignis
- * ins Protokoll schreiben. Wer nicht naeher kommt, bleibt stehen; dass eine
- * eingekeilte Einheit ihr Ziel dann womoeglich nie erreicht, faengt die
- * Hoechstdauer ab.
+ * Eine Breitensuche ruckwaerts: Sie beginnt bei allen freien Feldern, von
+ * denen aus `wer` das Ziel treffen koennte, und laeuft von dort ueber freie
+ * Felder nach aussen. Das eigene Feld von `wer` zaehlt als frei — er steht ja
+ * nur sich selbst im Weg. Was in der Karte fehlt, ist von keinem Treffplatz
+ * aus zu erreichen.
  *
- * Bei mehreren gleich guten Feldern gewinnt das erste in der Ordnung von
- * `arenaNachbarnFuer` — fest und damit wiederholbar.
+ * Die Reihenfolge der Nachbarn spielt hier keine Rolle: Die Karte ist eine
+ * Menge von Abstaenden, und die sind unter der Spiegelung von selbst gleich.
+ */
+function wegkarte(
+  wer: Streiter,
+  zielPlatz: number,
+  belegt: ReadonlyMap<number, number>,
+): Map<number, number> {
+  const frei = (platz: number) => platz === wer.platz || !belegt.has(platz);
+  const karte = new Map<number, number>();
+  let rand: number[] = [];
+  for (let platz = 0; platz < ARENA_FELDER; platz++) {
+    if (!frei(platz) || arenaAbstand(platz, zielPlatz) > wer.werte.reichweite) continue;
+    karte.set(platz, 0);
+    rand.push(platz);
+  }
+  for (let tiefe = 1; rand.length > 0; tiefe++) {
+    const naechster: number[] = [];
+    for (const platz of rand) {
+      for (const nachbar of arenaNachbarn(platz)) {
+        if (karte.has(nachbar) || !frei(nachbar)) continue;
+        karte.set(nachbar, tiefe);
+        naechster.push(nachbar);
+      }
+    }
+    rand = naechster;
+  }
+  return karte;
+}
+
+/**
+ * Das freie Nachbarfeld, das auf dem kuerzesten freien Weg zum Ziel liegt —
+ * oder null, wenn es keinen solchen Weg gibt.
+ *
+ * SEIT DEM 03.12.2026 EIN WEG UND NICHT MEHR DER GERADE SCHRITT. Vorher ging
+ * eine Einheit nur auf ein Feld, das nach Luftlinie STRIKT naeher am Ziel lag.
+ * Stand ein eigener Nahkaempfer davor, gab es so ein Feld nicht, und der
+ * zweite blieb stehen, bis der vordere fiel — Robin hat es in der ersten Runde
+ * gesehen (Schildpinguin vorn, Laternengeist dahinter, der Laternengeist
+ * 33,7 s untaetig). In 500 Bot-Partien stand in 62 % der Kaempfe mindestens
+ * eine Einheit drei Sekunden und laenger so herum, obwohl ein freier Weg um
+ * den Vordermann herum bestand.
+ *
+ * KEIN KREISLAUFEN, aus demselben Grund wie frueher das "strikt": Der Schritt
+ * geht immer auf ein Feld, dessen Wegabstand um eins KLEINER ist als der
+ * eigene. Solange sich niemand bewegt, kommt die Einheit also mit jedem
+ * Schritt an, und zwei Einheiten koennen nicht um ein Feld herum tanzen. Wer
+ * gar keinen Weg hat, bleibt stehen (die Hoechstdauer faengt den Rest ab).
+ *
+ * Bei mehreren gleich kurzen Wegen gewinnt das Feld, das nach Luftlinie
+ * naeher am Ziel liegt, dann das erste in der Ordnung von
+ * `arenaNachbarnFuer`. Ohne Hindernis ist das genau der alte gerade Schritt —
+ * der Anmarsch auf offenem Feld sieht aus wie vorher.
  *
  * DIE SEITE GEHOERT IN DIESE ZEILE, sonst waere der Kampf nicht
  * spiegelaequivariant: Die Nachbarordnung des odd-r-Rasters haengt an der
@@ -1104,14 +1159,49 @@ function schrittZiel(
   zielPlatz: number,
   belegt: ReadonlyMap<number, number>,
 ): number | null {
+  const karte = wegkarte(wer, zielPlatz, belegt);
+  const eigener = karte.get(wer.platz);
+  if (eigener === undefined) return null;
   let bestes: number | null = null;
-  let besterAbstand = arenaAbstand(wer.platz, zielPlatz);
+  let besteLuftlinie = Infinity;
   for (const platz of arenaNachbarnFuer(wer.platz, wer.seite)) {
-    if (belegt.has(platz)) continue;
+    if (belegt.has(platz) || karte.get(platz) !== eigener - 1) continue;
     const d = arenaAbstand(platz, zielPlatz);
-    if (d < besterAbstand) {
+    if (d < besteLuftlinie) {
       bestes = platz;
-      besterAbstand = d;
+      besteLuftlinie = d;
+    }
+  }
+  return bestes;
+}
+
+/**
+ * Der Gegner, den `wer` auf dem kuerzesten freien Weg erreicht, samt erstem
+ * Schritt — oder null. Gebraucht, wenn das gewaehlte Ziel rundum zugestellt
+ * ist: Dann soll die Einheit nicht neben dem Gedraenge warten, sondern den
+ * naechsten Gegner angehen, an den sie herankommt.
+ *
+ * Gleichstand: kuerzerer Weg, dann niedrigerer Rang — dieselbe feste Ordnung
+ * wie bei der Zielwahl.
+ */
+function ausweichZiel(
+  wer: Streiter,
+  alle: readonly Streiter[],
+  ausser: Streiter,
+  belegt: ReadonlyMap<number, number>,
+): { ziel: Streiter; nach: number } | null {
+  const feindSeite = gegenseite(wer.seite);
+  let bestes: { ziel: Streiter; nach: number } | null = null;
+  let besterWeg = Infinity;
+  for (const anderer of alle) {
+    if (anderer === ausser || anderer.seite !== feindSeite || anderer.leben <= 0) continue;
+    const weg = wegkarte(wer, anderer.platz, belegt).get(wer.platz);
+    if (weg === undefined) continue;
+    if (weg < besterWeg || (weg === besterWeg && bestes !== null && anderer.rang < bestes.ziel.rang)) {
+      const nach = schrittZiel(wer, anderer.platz, belegt);
+      if (nach === null) continue;
+      bestes = { ziel: anderer, nach };
+      besterWeg = weg;
     }
   }
   return bestes;
@@ -1297,28 +1387,68 @@ export function simuliereKampf(
       if (ziel.wiederkehrProzent > 0 && !wiederkehrGenutzt[ziel.seite]) {
         wiederkehrGenutzt[ziel.seite] = true;
         ziel.leben = Math.max(1, Math.round((ziel.hoechstesLeben * ziel.wiederkehrProzent) / 100));
+        ereignisse.push({ art: 'wiederkehr', zeitMs: jetzt, wer: ziel.id, lebenDanach: ziel.leben });
+        /*
+         * Brand und Betaeubung enden mit dem Tod. Seit dem 03.12.2026 sagt
+         * das auch ein Ereignis (`bisMs` = jetzt) — vorher wurden sie nur
+         * still zurueckgesetzt, und die Anzeige zeigte den Zurueckgekehrten
+         * weiter betaeubt, waehrend er schon wieder zuschlug.
+         */
+        if (ziel.brandBis >= ziel.brandNaechster && ziel.brandBis > 0) zustand(ziel, 'brand', jetzt);
+        if (ziel.betaeubtBis > jetzt) zustand(ziel, 'betaeubt', jetzt);
         ziel.brandBis = 0;
         ziel.betaeubtBis = 0;
-        ereignisse.push({ art: 'wiederkehr', zeitMs: jetzt, wer: ziel.id, lebenDanach: ziel.leben });
+        pruefeKampfgeist(ziel);
         return;
       }
       belegt.delete(ziel.platz);
       ereignisse.push({ art: 'tod', zeitMs: jetzt, wer: ziel.id });
       return;
     }
-    if (ziel.kampfgeistProzent > 0 && !ziel.kampfgeistAn && ziel.leben * 2 < ziel.hoechstesLeben) {
-      ziel.kampfgeistAn = true;
-      zustand(ziel, 'kampfgeist', null);
-    }
+    pruefeKampfgeist(ziel);
   };
 
-  /** Brand setzen (Markeneffekt Glut). Ein neuer Brand ersetzt den alten. */
+  /**
+   * Kampfgeist (Marke Krieger) gilt UNTER halbem Leben — in beide Richtungen.
+   * Bis zum 03.12.2026 ging er nur an: Wer zurueckgeheilt wurde oder voller
+   * wiederkehrte, behielt den Bonus bis zum Kampfende, obwohl der Text
+   * „unter halbem Leben" sagt. Das Ende meldet ein Zustand mit `bisMs` =
+   * jetzt, so wie die Anzeige jeden abgelaufenen Zustand liest.
+   */
+  function pruefeKampfgeist(s: Streiter): void {
+    if (s.kampfgeistProzent <= 0 || s.leben <= 0) return;
+    const unterHalb = s.leben * 2 < s.hoechstesLeben;
+    if (unterHalb && !s.kampfgeistAn) {
+      s.kampfgeistAn = true;
+      zustand(s, 'kampfgeist', null);
+    } else if (!unterHalb && s.kampfgeistAn) {
+      s.kampfgeistAn = false;
+      zustand(s, 'kampfgeist', jetzt);
+    }
+  }
+
+  /**
+   * Brand setzen (Markeneffekt Glut). Ein neuer Treffer verlaengert den Brand.
+   *
+   * SEIT DEM 03.12.2026 IN DREI PUNKTEN ANDERS, alle drei gemessen: Ein
+   * neuer Treffer setzte den Tick-Takt jedes Mal neu (`brandNaechster =
+   * jetzt + sekunde`), unter Dauerbeschuss tickte der Brand deshalb alle
+   * 700–800 ms statt jede Sekunde. Und ein schwaecherer Brand ersetzte einen
+   * staerkeren (Funkensalamander 9 statt Drachenkind 13 je Tick). Jetzt
+   * laeuft der Takt weiter, der staerkere Brand bleibt, nur die Dauer wird
+   * verlaengert. (Der dritte Punkt, der fehlende letzte Tick, steht in der
+   * Zugschleife.)
+   */
   const entzuende = (wer: Streiter, ziel: Streiter): void => {
     if (wer.glutProzentJeSek <= 0 || !lebt(ziel)) return;
-    ziel.brandJeSek = Math.max(1, Math.round((angriffVon(wer) * wer.glutProzentJeSek) / 100));
-    ziel.brandBis = jetzt + dauer(wer.glutSek);
-    ziel.brandQuelle = wer.id;
-    ziel.brandNaechster = jetzt + sekunde;
+    const jeSek = Math.max(1, Math.round((angriffVon(wer) * wer.glutProzentJeSek) / 100));
+    const brennt = ziel.brandBis > 0 && ziel.brandBis >= ziel.brandNaechster;
+    if (!brennt) ziel.brandNaechster = jetzt + sekunde;
+    if (!brennt || jeSek >= ziel.brandJeSek) {
+      ziel.brandJeSek = jeSek;
+      ziel.brandQuelle = wer.id;
+    }
+    ziel.brandBis = Math.max(ziel.brandBis, jetzt + dauer(wer.glutSek));
     zustand(ziel, 'brand', ziel.brandBis);
   };
 
@@ -1353,6 +1483,7 @@ export function simuliereKampf(
     if (!lebt(ziel) || ziel.leben >= ziel.hoechstesLeben) return;
     const menge = Math.min(Math.max(1, roh), ziel.hoechstesLeben - ziel.leben);
     ziel.leben += menge;
+    pruefeKampfgeist(ziel);
     ereignisse.push({
       art: 'heilung',
       zeitMs: jetzt,
@@ -1403,7 +1534,20 @@ export function simuliereKampf(
   };
 
   /** Der hinterste Gegner: am weitesten weg, bei Gleichstand der niedrigere Rang. */
-  const hinterster = (wer: Streiter): Streiter | null => kleinstes(feinde(wer), (s) => -abstand(wer, s));
+  /*
+   * „Hinterster" heisst seit dem 03.12.2026: am tiefsten in der Haelfte des
+   * Gegners, von der eigenen Seite aus gesehen (`tiefe`), bei Gleichstand der
+   * Weitere. Vorher war es nur der am weitesten Entfernte — fuer den
+   * Hinterhalt vor dem Kampf dasselbe, fuer den Schattensprung mitten im
+   * Kampf nicht: Stand die Waschbaerklinge schon hinten, war der Weiteste die
+   * Front, und sie sprang zurueck (gemessen: 600 von 1168 Spruengen).
+   */
+  const tiefe = (wer: Streiter, s: Streiter): number => {
+    const reihe = Math.floor(s.platz / ARENA_SPALTEN);
+    return wer.seite === 0 ? -reihe : reihe;
+  };
+  const hinterster = (wer: Streiter): Streiter | null =>
+    kleinstes(feinde(wer), (s) => -tiefe(wer, s) * 100 - abstand(wer, s));
 
   /**
    * Wirkt die aktive Faehigkeit, wenn sie gerade etwas bewirken kann.
@@ -1469,7 +1613,10 @@ export function simuliereKampf(
         // Heilung) heilt auch keine Faehigkeit — sonst bliebe ein Rest.
         if (regler.heilungFaktor <= 0) return false;
         const verwundet = freunde(wer).filter(
-          (s) => s !== wer && abstand(wer, s) === 1 && s.leben < s.hoechstesLeben,
+          // In Reichweite und nicht nur nebenan (seit dem 03.12.2026): Der
+          // Igelheiler bleibt mit Reichweite 2 auf Abstand stehen, und mit
+          // „nur Nachbarn" lag sein voller Balken in 69 von 233 Kaempfen brach.
+          (s) => s !== wer && abstand(wer, s) <= wer.werte.reichweite && s.leben < s.hoechstesLeben,
         );
         if (verwundet.length === 0) return false;
         melde(verwundet);
@@ -1511,7 +1658,9 @@ export function simuliereKampf(
         );
         melde(zweiter ? [ziel, zweiter] : [ziel]);
         trifft(wer, ziel, WIRKUNG.doppelpfeil);
-        if (zweiter) trifft(wer, zweiter, WIRKUNG.doppelpfeil);
+        // Steht nur einer in Reichweite, bekommt er beide Pfeile — mit einem
+        // war die Faehigkeit schwaecher als ein gewoehnlicher Schuss (0,8).
+        trifft(wer, zweiter ?? ziel, WIRKUNG.doppelpfeil);
         return true;
       }
       case 'zielschuss': {
@@ -1535,7 +1684,10 @@ export function simuliereKampf(
         return true;
       }
       case 'schattensprung': {
-        const opfer = hinterster(wer);
+        // Steht kein Gegner tiefer als sie selbst, ist sie schon hinten: kein
+        // Sprung zurueck zur Front, sie trifft das Ziel vor sich.
+        const tiefster = hinterster(wer);
+        const opfer = tiefster && tiefe(wer, tiefster) > tiefe(wer, wer) ? tiefster : inReichweite ? ziel : null;
         if (!opfer) return false;
         if (abstand(wer, opfer) > 1 && !springe(wer, opfer)) return false;
         melde([opfer]);
@@ -1552,9 +1704,15 @@ export function simuliereKampf(
         return true;
       }
       case 'feuerstrahl': {
+        /*
+         * Durch das Ziel hindurch bis zur Reichweite (seit dem 03.12.2026).
+         * Vorher zaehlten nur Gegner ZWISCHEN Drachenkind und Ziel — das Ziel
+         * ist aber immer der naechste Gegner, also stand nie jemand
+         * dazwischen: 710 von 710 Feuerstrahlen trafen genau einen.
+         */
         if (!inReichweite) return false;
-        const d = abstand(wer, ziel);
-        const linie = feinde(wer).filter((s) => s === ziel || abstand(wer, s) + abstand(s, ziel) === d);
+        const felder = new Set(arenaLinie(wer.platz, ziel.platz, wer.werte.reichweite, wer.seite));
+        const linie = feinde(wer).filter((s) => s === ziel || felder.has(s.platz));
         melde(linie);
         for (const s of linie) trifft(wer, s, WIRKUNG.feuerstrahl);
         return true;
@@ -1578,9 +1736,14 @@ export function simuliereKampf(
       case 'seelenraub': {
         if (!inReichweite) return false;
         melde([ziel]);
+        // Gezaehlt am Treffer und nicht am Leben danach: Kehrt ein Untoter
+        // im selben Hieb wieder, steht er wieder mit Leben da, und die Rechnung
+        // „vorher minus nachher" ergab null geraubtes Leben.
         const vorher = ziel.leben;
+        const ab = ereignisse.length;
         trifft(wer, ziel, WIRKUNG.seelenraub);
-        const geraubt = Math.max(0, vorher - Math.max(0, ziel.leben));
+        const hieb = ereignisse.slice(ab).find((e) => e.art === 'treffer' && e.ziel === ziel.id);
+        const geraubt = hieb && hieb.art === 'treffer' ? Math.min(vorher, hieb.schaden) : 0;
         heile(wer, wer, Math.round(geraubt * WIRKUNG.seelenraubHeilAnteil), 'faehigkeit');
         return true;
       }
@@ -1644,7 +1807,9 @@ export function simuliereKampf(
     // Laufende Effekte zuerst, in Zugreihenfolge: Brand und Wachstum.
     for (const s of reihenfolge) {
       if (!lebt(s)) continue;
-      if (s.brandBis > jetzt && jetzt >= s.brandNaechster) {
+      // `>=` und nicht `>`: Ein Brand ueber drei Sekunden tickt dreimal, auch
+      // im Takt, in dem er endet (bis zum 03.12.2026 fiel der letzte weg).
+      if (s.brandBis > 0 && s.brandBis >= s.brandNaechster && jetzt >= s.brandNaechster) {
         // Der Brand steht auf dem Brennenden selbst (`wer` = Ziel): Der Drache,
         // der ihn gelegt hat, ist womoeglich schon gefallen, und ein Toter, der
         // noch Treffer austeilt, waere fuer die Anzeige ein Widerspruch.
@@ -1727,25 +1892,33 @@ export function simuliereKampf(
        * nichts Neues, es bekommt nur einen anderen Zielplatz.
        */
       if (jetzt < wer.schrittFreiAb) continue;
-      const nach = schrittZiel(wer, ziel.platz, belegt);
+      let nach = schrittZiel(wer, ziel.platz, belegt);
       if (nach === null) {
         /*
-         * Eingekeilt: stehen bleiben statt im Kreis zu laufen (`schrittZiel`
-         * geht nur STRIKT naeher). Wer dabei aber einen ANDEREN Gegner in
+         * Kein freier Weg zum Ziel. Wer dabei einen ANDEREN Gegner in
          * Reichweite hat, schlaegt den — sonst stuende ein Meuchler, dessen
          * Weg zum Schuetzen die gegnerische Wache versperrt, neben genau
          * dieser Wache und taete bis zur Hoechstdauer nichts, waehrend sie
-         * auf ihn einhaut.
+         * auf ihn einhaut. Laeuft sein Angriff gerade noch nach, wartet er
+         * daneben, statt wegzulaufen.
          *
-         * IM STANDARD GREIFT DAS NIE: Dort ist `ziel` schon der Naechste, und
-         * ist der ausser Reichweite, ist es jeder andere auch.
+         * IM STANDARD GREIFT DER ERSATZHIEB NIE: Dort ist `ziel` schon der
+         * Naechste, und ist der ausser Reichweite, ist es jeder andere auch.
          */
-        if (jetzt < wer.angriffFreiAb) continue;
         const nah = sucheZiel(wer, alle);
         if (nah && nah !== ziel && arenaAbstand(wer.platz, nah.platz) <= wer.werte.reichweite) {
-          schlage(wer, nah);
+          if (jetzt >= wer.angriffFreiAb) schlage(wer, nah);
+          continue;
         }
-        continue;
+        /*
+         * Ist das Ziel rundum zugestellt — eigene und fremde Leute auf jedem
+         * Feld, von dem aus man es treffen koennte —, geht die Einheit den
+         * Gegner an, den sie erreicht (seit dem 03.12.2026; vorher wartete
+         * sie neben dem Gedraenge). Erreicht sie gar keinen, bleibt sie stehen.
+         */
+        const ausweich = ausweichZiel(wer, alle, ziel, belegt);
+        if (ausweich === null) continue;
+        nach = ausweich.nach;
       }
       const von = wer.platz;
       belegt.delete(von);

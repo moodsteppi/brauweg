@@ -188,6 +188,14 @@ export const account = pgTable(
      */
     hausspieler: boolean().notNull().default(false),
     /**
+     * Team-Konto (05.12.2026, src/teamkonten.ts): zaehlt in keiner
+     * Tagesstatistik mit. Gesetzt im brotool ueber die Team-Schnittstelle
+     * (`/api/team/teamkonten`). Gibt KEINE Rechte — anders als `isStaff`,
+     * das deshalb nur ueber STAFF_EMAILS kommt; ein Testkonto gilt fuer die
+     * Statistik trotzdem als Team.
+     */
+    team: boolean().notNull().default(false),
+    /**
      * Gewaehltes Kartenblatt. Reine Darstellung, deshalb bewusst nur eine
      * Kennung: Wie ein Deck aussieht, weiss allein der Client. Der Server
      * kennt die zulaessigen Kennungen (src/decks.ts), damit nichts Fremdes in
@@ -953,6 +961,14 @@ export const tableSeat = pgTable(
     /** Bot-Uebernahme ist fuer alle sichtbar. */
     isBot: boolean().notNull().default(false),
     joinedAt: createdAt(),
+    /**
+     * Wann das Konto eine LAUFENDE Partie ausdruecklich verlassen hat (Startseite,
+     * X und „Tisch verlassen“, seit dem 05.12.2026, Migration 0051). Der Sitz
+     * bleibt besetzt — die Punkte gehen ans Konto, die Statistik braucht ihn —,
+     * aber `activeTableFor` bietet den Tisch nicht mehr als „Weiterspielen“ an.
+     * Vorher blieb er nach dem Verlassen einfach stehen (Test Robin und Tom).
+     */
+    verlassenAm: timestamp({ withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.tableId, t.seatIndex] }),
@@ -1976,4 +1992,32 @@ export const bockStation = pgTable(
     primaryKey({ columns: [t.bockId, t.nr] }),
     index('bock_station_tisch_idx').on(t.tableId),
   ],
+);
+
+// ---------------------------------------------------------------------------
+// Brosiedler (05.12.2026) — src/http/brosiedler-routen.ts, Migration 0050
+// ---------------------------------------------------------------------------
+
+/**
+ * Die drei Spielstände von Brosiedler je Konto, als Sicherung des Geräts.
+ * Gerechnet wird nur auf dem Gerät (der Kern liegt im Client); der Server
+ * verwahrt, damit eine Siedlung einen Gerätewechsel oder ein gelöschtes
+ * Safari übersteht. `daten` ist der Stand gzip-gepackt in Base64 — der Server
+ * liest ihn nie. `kopf` null heißt gelöscht: Die Zeile bleibt als Grabstein,
+ * sonst lüde ein zweites Gerät den gelöschten Stand beim nächsten Abgleich
+ * wieder hoch. `gespeichert` ist die Uhr des Geräts in ms; der neuere gewinnt.
+ */
+export const siedlungStand = pgTable(
+  'siedlung_stand',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    platz: smallint().notNull(),
+    kopf: jsonb().$type<unknown>(),
+    daten: text(),
+    gespeichert: bigint({ mode: 'number' }).notNull(),
+    aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.platz] })],
 );

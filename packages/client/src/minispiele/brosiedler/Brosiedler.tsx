@@ -30,13 +30,28 @@ import {
   ladeEinstellungen,
   ladePlatz,
   letzterPlatz,
-  loesche,
   plaetze as lesePlaetze,
-  speichere,
   speichereEinstellungen,
   type Einstellungen,
 } from './oberflaeche/speicher';
+import { abgleichen, loescheUeberall, sichere } from './oberflaeche/wolke';
 import stil from './oberflaeche/oberflaeche.module.css';
+import { apiBase } from '../../laufzeit';
+
+/**
+ * Nur auf staging (Webseite oder App gegen den staging-Server) und lokal: Im Startmenü steht ein
+ * Knopf für die Beispielsiedlung. Robin, 05.12.2026: In der Homescreen-App lässt sich kein
+ * `?siedlerdemo` an die Adresse hängen. In der Produktion bleibt er weg.
+ */
+function aufStaging(): boolean {
+  if (import.meta.env.DEV) return true;
+  try {
+    const host = apiBase ? new URL(apiBase).hostname : window.location.hostname;
+    return host.toLowerCase().startsWith('staging.');
+  } catch {
+    return false;
+  }
+}
 
 type Schirm =
   | { art: 'menue'; fehler?: string }
@@ -71,10 +86,36 @@ export function Brosiedler({
 
   const neuLesen = useCallback(() => setPlaetze(lesePlaetze()), []);
 
+  // Beim Öffnen mit der Sicherung am Server abgleichen (oberflaeche/wolke.ts): Eine Siedlung von
+  // einem anderen Gerät kommt so ins Menü. Bis die Antwort da ist, zeigt das Menü den Stand im Gerät.
+  useEffect(() => {
+    let aktiv = true;
+    void abgleichen().then((geaendert) => {
+      if (aktiv && geaendert) neuLesen();
+    });
+    return () => {
+      aktiv = false;
+    };
+  }, [neuLesen]);
+
   // Beispielstand zum Testen (Robin, 29.11.2026: „ein Spielstand, der etwas weiter ist“): Mit
   // `?siedlerdemo` in der Adresse kommt eine Siedlung nach fünf Spielstunden in den ersten freien
   // Platz, sonst in den letzten. Erzeugt von kern/demostand.test.ts — ein Bot hat sie gespielt.
   const [demoMeldung, setDemoMeldung] = useState<string | null>(null);
+  const legeBeispiel = useCallback(() => {
+    void fetch('/brosiedler/demo/stand.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { kopf: { name: string; takt: number; bewohner: number; stufe: number; saat: number }; text: string }) => {
+        laden(d.text); // Nur prüfen: Ein kaputter Stand kommt gar nicht erst in einen Platz.
+        const liste = lesePlaetze();
+        const frei = freierPlatz(liste);
+        const platz = frei >= 0 ? frei : liste.length - 1;
+        const ok = sichere(platz, d.text, { ...d.kopf, gespeichert: Date.now() });
+        neuLesen();
+        setDemoMeldung(ok ? tf('brosiedler.demo.gelegt', { n: platz + 1 }) : t('brosiedler.speichern.fehler'));
+      })
+      .catch(() => setDemoMeldung(t('brosiedler.lade.fehler')));
+  }, [neuLesen]);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has('siedlerdemo')) return;
@@ -84,19 +125,8 @@ export function Brosiedler({
     window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
     // Kein Abbruch beim Aufräumen: StrictMode räumt den ersten Lauf sofort ab, und der zweite sieht
     // den Parameter nicht mehr — abgebrochen käme der Stand nie an.
-    void fetch('/brosiedler/demo/stand.json')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { kopf: { name: string; takt: number; bewohner: number; stufe: number; saat: number }; text: string }) => {
-        laden(d.text); // Nur prüfen: Ein kaputter Stand kommt gar nicht erst in einen Platz.
-        const liste = lesePlaetze();
-        const frei = freierPlatz(liste);
-        const platz = frei >= 0 ? frei : liste.length - 1;
-        const ok = speichere(platz, d.text, { ...d.kopf, gespeichert: Date.now() });
-        neuLesen();
-        setDemoMeldung(ok ? tf('brosiedler.demo.gelegt', { n: platz + 1 }) : t('brosiedler.speichern.fehler'));
-      })
-      .catch(() => setDemoMeldung(t('brosiedler.lade.fehler')));
-  }, [neuLesen]);
+    legeBeispiel();
+  }, [legeBeispiel]);
 
   // CLAUDE.md: Nach dem Aufbau einmal `resize` feuern, sonst bleibt eine Leinwand beim ersten Öffnen leer.
   useEffect(() => {
@@ -127,7 +157,7 @@ export function Brosiedler({
           weg = { weg: nachrechnen(stand, abwesend), abwesend };
           // Sofort sichern: Sonst rechnete ein Absturz gleich danach dieselbe Zeit ein zweites Mal nach.
           const s = sichtFuer(stand, 0);
-          speichere(platz, speichern(stand), { ...p.kopf, takt: stand.takt, gespeichert: Date.now(), bewohner: s.eigen.bewohnerGesamt, stufe: STUFEN.indexOf(s.eigen.hoechsteStufe) });
+          sichere(platz, speichern(stand), { ...p.kopf, takt: stand.takt, gespeichert: Date.now(), bewohner: s.eigen.bewohnerGesamt, stufe: STUFEN.indexOf(s.eigen.hoechsteStufe) });
         }
         setSchirm({ art: 'spiel', start: { stand, platz, weg } });
       } catch {
@@ -157,7 +187,7 @@ export function Brosiedler({
             setSchirm({ art: 'neu', entwurf: e, fehler: t('brosiedler.platz.voll') });
             return;
           }
-          const ok = speichere(platz, speichern(stand), {
+          const ok = sichere(platz, speichern(stand), {
             name: e.spielerName ?? '',
             takt: 0,
             gespeichert: Date.now(),
@@ -190,11 +220,12 @@ export function Brosiedler({
             onSpielen={spielen}
             onNeu={() => setSchirm({ art: 'neu' })}
             onLoeschen={(p) => {
-              loesche(p);
+              loescheUeberall(p);
               neuLesen();
             }}
             onEinstellungen={() => setEinstellungenOffen(true)}
             onZurueck={onSchliessen}
+            onBeispiel={aufStaging() ? legeBeispiel : undefined}
           />
           {schirm.fehler && <div className={stil.meldungen}><div className={stil.meldung} data-ton="schlecht">{schirm.fehler}</div></div>}
           {!schirm.fehler && demoMeldung && <div className={stil.meldungen}><div className={stil.meldung}>{demoMeldung}</div></div>}

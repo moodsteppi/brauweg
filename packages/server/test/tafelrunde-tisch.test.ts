@@ -27,7 +27,7 @@ import {
   tableWithSeats,
   tischPerCode,
 } from '../src/tables/service.js';
-import { tafelrunde } from '@brauweg/game-tafelrunde';
+import { tafelrunde, type TafelrundePartie } from '@brauweg/game-tafelrunde';
 import { botTaktMs } from '../src/runtime/party.js';
 
 const SPIEL = 'tafelrunde';
@@ -101,22 +101,27 @@ test('Beitreten per Code, bis der Tisch voll ist', async (t) => {
   t.after(() => s.close());
 
   const anna = (await createVerifiedAccount(s.ctx, 'Anna')).accountId;
-  const tisch = await freundesTisch(s.ctx, anna, 2);
+  // Seit dem 04.12.2026 gibt es Tafelrunde nur noch zu viert.
+  const tisch = await freundesTisch(s.ctx, anna, 4);
   const code = tisch.joinCode!;
 
-  const bert = (await createVerifiedAccount(s.ctx, 'Bert')).accountId;
-  await joinTable(s.ctx.db, (await tischPerCode(s.ctx.db, code)).id, bert);
+  const gaeste: string[] = [];
+  for (const name of ['Bert', 'Cara', 'Dora']) {
+    const gast = (await createVerifiedAccount(s.ctx, name)).accountId;
+    await joinTable(s.ctx.db, (await tischPerCode(s.ctx.db, code)).id, gast);
+    gaeste.push(gast);
+  }
 
   const { seats } = await tableWithSeats(s.ctx.db, tisch.id);
   assert.deepEqual(
     seats.map((sitz) => sitz.accountId),
-    [anna, bert],
-    'Gastgeber auf Platz 0, der Gast auf dem naechsten freien',
+    [anna, ...gaeste],
+    'Gastgeber auf Platz 0, die Gaeste auf den naechsten freien',
   );
 
-  // Der dritte findet den Tisch noch, kommt aber nicht mehr hinein.
-  const cara = (await createVerifiedAccount(s.ctx, 'Cara')).accountId;
-  await assert.rejects(() => joinTable(s.ctx.db, tisch.id, cara), /tableFull/);
+  // Der fuenfte findet den Tisch noch, kommt aber nicht mehr hinein.
+  const emil = (await createVerifiedAccount(s.ctx, 'Emil')).accountId;
+  await assert.rejects(() => joinTable(s.ctx.db, tisch.id, emil), /tableFull/);
 });
 
 test('Ein zweites Mal beitreten aendert nichts — der Platz bleibt derselbe', async (t) => {
@@ -278,4 +283,54 @@ test('Ein Modul ohne eigenen Takt behaelt den der Laufzeit', () => {
 test('Ein Modul kann den Takt nur kuerzen, nie verlaengern', () => {
   assert.equal(botTaktMs(0, 200), 0);
   assert.equal(botTaktMs(800, 5_000), 800);
+});
+
+test('Tafelrunde: Für Menschen spielt nie ein Bot — weder verdeckt für Admins noch nach dem Verlassen', async (t) => {
+  // Testrunde 05.12.2026: Robin (Admin-Konto) sah zwischendurch einen Bot für sich
+  // kaufen — die verdeckte Admin-Vertretung griff bei jedem Funkloch.
+  const { PartyRuntime } = await import('../src/runtime/party.js');
+  const s = await stand();
+  const runtime = new PartyRuntime(s.ctx.db, { botDelayMs: 0 });
+  t.after(async () => {
+    runtime.shutdown();
+    await s.close();
+  });
+  assert.equal(tafelrunde.meta.ohneBotVertretung, true);
+
+  const anna = (await createVerifiedAccount(s.ctx, 'Anna')).accountId;
+  const tisch = await freundesTisch(s.ctx, anna, 4);
+  const bert = (await createVerifiedAccount(s.ctx, 'Bert')).accountId;
+  await joinTable(s.ctx.db, tisch.id, bert);
+  const { seats: vorher } = await tableWithSeats(s.ctx.db, tisch.id);
+  for (const sitz of vorher) {
+    if (!sitz.accountId) await setSeatBot(s.ctx.db, tisch.id, sitz.seatIndex, true, anna);
+  }
+  await runtime.start(tisch.id);
+  const party = runtime.get(tisch.id)! as unknown as {
+    state: TafelrundePartie;
+    vertreten: Set<number>;
+    leftSeats: Set<number>;
+    botControlled: Set<number>;
+  };
+
+  assert.equal(runtime.vertretungAn(tisch.id, anna), false, 'keine verdeckte Vertretung');
+  assert.equal(party.vertreten.size, 0);
+
+  // Anna steigt aus: kein Bot-Zeichen, und sie ist nie mehr am Zug.
+  await runtime.verlasseLaufendenTisch(tisch.id, anna);
+  assert.ok(party.leftSeats.has(0));
+  assert.equal(party.botControlled.has(0), false);
+  assert.notEqual(tafelrunde.currentActor(party.state), 0);
+
+  // Bert macht sich bereit: Dann ziehen die Auffüller-Bots (Sitze 2, 3) ihre
+  // Runde durch, ohne an Annas Sitz hängen zu bleiben, und für Anna kauft niemand.
+  const goldVorher = party.state.heere[0]!.gold;
+  const brettVorher = JSON.stringify(party.state.heere[0]!.brett);
+  await runtime.act(tisch.id, bert, { typ: 'bereit' });
+  for (let i = 0; i < 200 && party.state.phase === 'vorbereitung'; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.notEqual(party.state.phase, 'vorbereitung', 'die Runde geht ohne Anna weiter');
+  assert.equal(party.state.heere[0]!.gold, goldVorher, 'für Anna hat niemand eingekauft');
+  assert.equal(JSON.stringify(party.state.heere[0]!.brett), brettVorher);
 });

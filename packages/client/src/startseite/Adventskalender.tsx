@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { bannerFuer } from '../screens/StartNeu';
 import { kalenderGesehen, merkeKalenderGesehen } from './kalender-gesehen';
 import { inApp } from '../laufzeit';
+import { meldeKalenderTuer } from '../statistik-ereignis';
 
 /** Seit 02.12.2026 laeuft der Kalender auch auf der Webseite (UMFANG_KALENDER_WEB) — dort nicht „in der App“. */
 const NEU = inApp ? 'Neu in der App' : 'Heute neu';
@@ -54,6 +55,9 @@ export const KALENDER_SOLO: Readonly<Record<string, { name: string; bild: string
   browort: { name: 'Browort', bild: '/hub/browort-hero.webp' },
   kartenmanufaktur: { name: 'Kartenmanufaktur', bild: '/manufaktur/werkstatt-hero.webp' },
   brosiedler: { name: 'Brosiedler', bild: '/brosiedler/titel.webp' },
+  // Toms Kalender vom 06.12.2026: Tür 10 und Tür 20 sind keine Tischspiele.
+  'ice-clash': { name: 'Bro Ice Clash', bild: '/ice-clash/titel.webp' },
+  building: { name: 'Bro Building Battle', bild: '/broremote/baumeister.webp' },
 };
 
 /**
@@ -316,6 +320,7 @@ function HeuteTuer({
       window.setTimeout(() => setFilm(null), 2500);
     }
     merkeKalenderGesehen(tuer.tag);
+    meldeKalenderTuer(tuer.tag);
     onAuf();
   };
   return (

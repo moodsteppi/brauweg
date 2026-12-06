@@ -205,8 +205,8 @@ export function useStartAblauf({
     setVerlassenOffen(false);
     if (!weg) return;
     setVerlassenFehler(false);
-    api
-      .leaveTable(weg.tableId)
+    // Laufend: ausdrücklich endgültig, sonst lehnt der Server ab und der Tisch bleibt stehen.
+    (weg.status === 'running' ? api.leaveTableEndgueltig(weg.tableId) : api.leaveTable(weg.tableId))
       .then(() => {
         setTisch(null);
         onKontoNeu();

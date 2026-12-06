@@ -27,7 +27,7 @@ export function LernKarte({ serie, onOeffnen, quadratisch = false }: { quadratis
 
   if (quadratisch) return (
     <button type="button" className="hb-startkachel" onClick={onOeffnen} aria-label={tn('startkarte.lernen.aria', tage, { unter })}>
-      <img src="/hub/startkacheln/doppelkopf-lernen.webp" alt="" />
+      <img src="/hub/lernclub.webp" alt="" />
       <span className="hb-startkachel-inhalt">
         <strong>{t('startkarte.lernen.label')}</strong>
         <span>{tage > 0 ? tn('startkarte.serie', tage) : t('startkarte.lernen.starten')}{heute ? ' ✓' : ''}</span>

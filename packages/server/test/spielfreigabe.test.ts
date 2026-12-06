@@ -351,7 +351,7 @@ test('Abstimmung: eine Stimme pro Konto und Spiel, nach neuem Abruf erhalten', a
   assert.ok(offen.json().every((g: { meineStimme: boolean }) => !g.meineStimme));
 });
 
-test('alle 16 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', async t => {
+test('alle 12 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', async t => {
   const s = await setup(); t.after(() => s.close());
   const bald = (await spiele(s, 'app')).filter(g => g.availability === 'preview' && g.id !== 'partykiste');
   // 18 seit dem 04.11.2026: Die Vorschau „Drecksau“ ist als DreckBro spielbar geworden.
@@ -359,7 +359,13 @@ test('alle 16 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', 
   // 18 seit dem 30.11.2026: Pinguin-Kegeln steht in der App auf „Bald“ (registry.ts, FREIGABE).
   // 16 seit dem 01.12.2026: Schwimmen ist keine Vorschau mehr, sondern ein lokaler
   // Tisch (fcf14e4e), und Cambio ist in der App spielbar (Emile: fertig).
-  assert.equal(bald.length, 16);
+  // 15 seit dem 02.12.2026: Pinguin-Kegeln ist in der App spielbar (registry.ts, FREIGABE).
+  // 14 seit dem 03.12.2026: Tafelrunde ist in der App spielbar (Robin).
+  // 12 seit dem 04.12.2026: Golf (Tuerchen 12) und Zauberer (Tuerchen 8) sind
+  // in der App spielbar (Update 1.3).
+  // 11 seit dem 04.12.2026 abends: Bauernskat hat ein Modul (Tuerchen 23).
+  // 10 seit dem 05.12.2026: Mau-Mau hat ein Modul (Tom).
+  assert.equal(bald.length, 10);
   for (const spiel of bald) {
     assert.equal(spiel.abstimmbar, true, spiel.id);
     const res = await s.app.inject({ method: 'POST', url: `/api/games/${spiel.id}/vote`, headers: s.anna('app') });
@@ -388,8 +394,15 @@ test('jedes in der App freigegebene Tischspiel startet mit Bots', async () => {
   for (const meta of registry.all().filter(m => freigabeAuf(m.id, 'app') === 'spielbar')) {
     const s = await setup();
     try {
+      // Eine Runde je Umlauf, wo das eine erlaubte Rundenzahl ist. Golf zaehlt
+      // Loecher (2 bis 15) und dreht nicht (rotationSize 1) — dort der erste
+      // Vorschlag des Moduls (seit dem 04.12.2026 in der App spielbar).
+      const sitze = meta.seatCounts[0]!;
+      const umlauf = meta.rotationSize(sitze);
+      const vorschlag = meta.suggestedRounds(sitze);
+      const rounds = vorschlag.length === 0 || vorschlag.includes(umlauf) ? umlauf : vorschlag[0];
       const res = await s.app.inject({ method: 'POST', url: '/api/tables', headers: s.anna('app'),
-        payload: { gameId: meta.id, seats: meta.seatCounts[0], rounds: meta.rotationSize(meta.seatCounts[0]!), fillWithBots: true } });
+        payload: { gameId: meta.id, seats: sitze, rounds, fillWithBots: true } });
       assert.equal(res.statusCode, 201, `${meta.id}: ${res.body}`);
       const partie = await s.runtime.start(res.json().id);
       assert.equal(partie.gameId, meta.id);

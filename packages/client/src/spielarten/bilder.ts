@@ -61,6 +61,17 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */
 export function spielartBild(gameId: string, spielartId: string): string | null {
-  const name = `${BILD_NAME[gameId] ?? gameId}-${spielartId}`;
+  // Poker „5 Karten“ (04.12.2026) hat noch keine eigenen Bilder: Der Einsatz
+  // ist derselbe wie bei Hold'em, also zeigt die Karte dessen Bild.
+  // Nebelschach und Secret Dame (05.12.2026) zeigen das Bild von „Spezial“, bis eigene kommen.
+  const id =
+    gameId === 'easypoker'
+      ? spielartId.replace(/^(fuenf|blackjack|ghost|shuffle)-/, '')
+      : gameId === 'brochess' && (spielartId === 'nebel' || spielartId === 'secretdame')
+        ? 'spezial'
+        : gameId === 'brochess' && spielartId === 'fuenf'
+          ? 'blitz' // 5 Minuten (06.12.2026) zeigt das Blitz-Bild, bis ein eigenes kommt.
+        : spielartId;
+  const name = `${BILD_NAME[gameId] ?? gameId}-${id}`;
   return SPIELART_BILDER_VORHANDEN.has(name) ? `${SPIELART_BILD_WURZEL}/${name}.webp` : null;
 }

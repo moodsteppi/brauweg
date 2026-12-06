@@ -1,0 +1,74 @@
+/**
+ * Die 3D-Bühne des Pinguin-Kartrennens (Strecke 2.0, 06.12.2026).
+ *
+ * **Golf-Welten wiederverwenden** (Robin, 06.12.2026: Strecken in den
+ * Golf-Welten): Kacheln, Panorama, Licht und Modelle kommen aus
+ * `golf/neu/kurse3d.ts` und `stoffe.tsx`. Neu gebaut ist, was es dort nicht
+ * gibt — die Teile stehen unter `buehne/`:
+ *
+ * - `Strassenbau` — Fahrbahn je Belag, Tunnel, Wehrgang, Brücken, Wasser,
+ *   Startbogen, Turbofelder, Schanzen, Aufwind
+ * - `Deko` — Stroh, Häuserzeile, Burgmauer, Türme, Bäume (als Scharen)
+ * - `Bewegtes` — Item-Würfel, Fallgitter, Fässer, Heuwagen
+ * - `Karts` — Karts, Fahrer, Funken, Gleitschirm, Rettungsmöwe
+ * - `Kamera` — Kamera und fester Takt (1/60 s, höchstens sechs Nachholschritte)
+ *
+ * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
+ */
+
+import { useMemo } from 'react';
+import { Canvas } from '@react-three/fiber';
+
+import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
+import { Deko } from './buehne/Deko';
+import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
+import { Himmel, Wolken } from './buehne/Himmel';
+import { Kamera, Takt } from './buehne/Kamera';
+import { Karts, useFigur } from './buehne/Karts';
+import { Strassenbau } from './buehne/Strassenbau';
+import type { Rennen } from './rennen';
+
+export type { Anzeigestand, Steuerung };
+
+export function KartBuehne({
+  rennen,
+  steuerung,
+  onStand,
+  laeuft,
+}: {
+  rennen: React.RefObject<Rennen>;
+  steuerung: React.RefObject<Steuerung>;
+  onStand: (s: Anzeigestand) => void;
+  laeuft: boolean;
+}): React.JSX.Element {
+  const strecke = rennen.current.strecke;
+  const figur = useFigur();
+  const mitte = useMemo<[number, number]>(() => {
+    let x = 0;
+    let z = 0;
+    for (const p of strecke.proben) {
+      x += p.x;
+      z += p.z;
+    }
+    return [x / strecke.proben.length, z / strecke.proben.length];
+  }, [strecke]);
+  const licht = KURS.licht;
+  return (
+    <Canvas dpr={[1, 1.75]} camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+      <color attach="background" args={[licht.himmelOben]} />
+      <fog attach="fog" args={[licht.dunst, 90, 400]} />
+      <hemisphereLight args={[licht.halbkugel.oben, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
+      <ambientLight color={licht.umgebung.farbe} intensity={licht.umgebung.staerke} />
+      <directionalLight color={licht.sonne.farbe} intensity={licht.sonne.staerke} position={licht.sonne.von as [number, number, number]} />
+      <Himmel mitte={mitte} />
+      <Wolken mitte={mitte} />
+      <Strassenbau strecke={strecke} />
+      <Deko strecke={strecke} />
+      <Wuerfel rennen={rennen} />
+      <Hindernisse rennen={rennen} />
+      <Karts rennen={rennen} figur={figur} />
+      <Kamera rennen={rennen} laeuft={laeuft} />
+      <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
+    </Canvas>
+  );
+}

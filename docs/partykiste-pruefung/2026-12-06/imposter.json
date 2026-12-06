@@ -1,0 +1,2382 @@
+{
+  "katalog": "imposter",
+  "am": "2026-12-06",
+  "anlass": "Partykiste neu (Robin, 06.12.2026)",
+  "raus": [
+    {
+      "id": "i171",
+      "grund": "Präsentation ist zu abstrakt, kaum etwas Eigenes dazu zu sagen",
+      "text": "Präsentation"
+    },
+    {
+      "id": "i172",
+      "grund": "Gehaltserhöhung ist zu abstrakt, ein Vorgang statt ein Ding",
+      "text": "Gehaltserhöhung"
+    },
+    {
+      "id": "i320",
+      "grund": "Sextoy-Party kennt nicht jeder am Tisch",
+      "text": "Sextoy-Party"
+    }
+  ],
+  "umstufen": [
+    {
+      "id": "i239",
+      "von": 3,
+      "nach": 2,
+      "grund": "Plüschhandschellen fallen an einem pikanten Tisch nicht auf"
+    },
+    {
+      "id": "i290",
+      "von": 3,
+      "nach": 2,
+      "grund": "Latex allein ist Andeutung, nicht deutlich sexuell"
+    },
+    {
+      "id": "i292",
+      "von": 3,
+      "nach": 2,
+      "grund": "Kamasutra ist Kneipenniveau, kein derber Begriff"
+    },
+    {
+      "id": "i268",
+      "von": 2,
+      "nach": 1,
+      "grund": "Brusthaar ist nicht anzüglich"
+    }
+  ],
+  "umschreiben": [
+    {
+      "id": "i002",
+      "alt": {
+        "id": "i002",
+        "wort": "Zahnarzt",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Wartezimmer"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Zahnarzt\""
+    },
+    {
+      "id": "i006",
+      "alt": {
+        "id": "i006",
+        "wort": "Pizza",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Etwas vom Lieferdienst"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Pizza\""
+    },
+    {
+      "id": "i012",
+      "alt": {
+        "id": "i012",
+        "wort": "Lehrer",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Kindern"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Lehrer\""
+    },
+    {
+      "id": "i013",
+      "alt": {
+        "id": "i013",
+        "wort": "Arzt",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf im Krankenhaus"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Arzt\""
+    },
+    {
+      "id": "i014",
+      "alt": {
+        "id": "i014",
+        "wort": "Polizist",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Uniform"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Polizist\""
+    },
+    {
+      "id": "i018",
+      "alt": {
+        "id": "i018",
+        "wort": "Fußball",
+        "hinweis": "Eine Sportart"
+      },
+      "neu": {
+        "hinweis": "Eine Mannschaftssportart"
+      },
+      "grund": "„Eine Sportart\" ist zu grob für „Fußball\""
+    },
+    {
+      "id": "i019",
+      "alt": {
+        "id": "i019",
+        "wort": "Tennis",
+        "hinweis": "Eine Sportart"
+      },
+      "neu": {
+        "hinweis": "Eine Sportart mit Schläger"
+      },
+      "grund": "„Eine Sportart\" ist zu grob für „Tennis\""
+    },
+    {
+      "id": "i022",
+      "alt": {
+        "id": "i022",
+        "wort": "Brot",
+        "hinweis": "Etwas zum Essen"
+      },
+      "neu": {
+        "hinweis": "Etwas vom Bäcker"
+      },
+      "grund": "„Etwas zum Essen\" ist zu grob für „Brot\""
+    },
+    {
+      "id": "i036",
+      "alt": {
+        "id": "i036",
+        "wort": "Regenschirm",
+        "hinweis": "Etwas, das man mitnimmt"
+      },
+      "neu": {
+        "hinweis": "Etwas für schlechtes Wetter"
+      },
+      "grund": "„Etwas, das man mitnimmt\" ist zu grob für „Regenschirm\""
+    },
+    {
+      "id": "i050",
+      "alt": {
+        "id": "i050",
+        "wort": "Bäcker",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Handwerk mit Lebensmitteln"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Bäcker\""
+    },
+    {
+      "id": "i051",
+      "alt": {
+        "id": "i051",
+        "wort": "Metzger",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Handwerk mit Lebensmitteln"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Metzger\""
+    },
+    {
+      "id": "i052",
+      "alt": {
+        "id": "i052",
+        "wort": "Koch",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf in der Gastronomie"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Koch\""
+    },
+    {
+      "id": "i053",
+      "alt": {
+        "id": "i053",
+        "wort": "Pilot",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf, bei dem man viel reist"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Pilot\""
+    },
+    {
+      "id": "i054",
+      "alt": {
+        "id": "i054",
+        "wort": "Kapitän",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf auf dem Wasser"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Kapitän\""
+    },
+    {
+      "id": "i055",
+      "alt": {
+        "id": "i055",
+        "wort": "Feuerwehrmann",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Blaulicht"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Feuerwehrmann\""
+    },
+    {
+      "id": "i056",
+      "alt": {
+        "id": "i056",
+        "wort": "Anwalt",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Anzug"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Anwalt\""
+    },
+    {
+      "id": "i057",
+      "alt": {
+        "id": "i057",
+        "wort": "Priester",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Robe"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Priester\""
+    },
+    {
+      "id": "i061",
+      "alt": {
+        "id": "i061",
+        "wort": "Detektiv",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf aus Krimis"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Detektiv\""
+    },
+    {
+      "id": "i063",
+      "alt": {
+        "id": "i063",
+        "wort": "Tänzer",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf auf der Bühne"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Tänzer\""
+    },
+    {
+      "id": "i064",
+      "alt": {
+        "id": "i064",
+        "wort": "Schauspieler",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Publikum"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Schauspieler\""
+    },
+    {
+      "id": "i065",
+      "alt": {
+        "id": "i065",
+        "wort": "Fotograf",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein kreativer Beruf"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Fotograf\""
+    },
+    {
+      "id": "i066",
+      "alt": {
+        "id": "i066",
+        "wort": "Schneider",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Handwerksberuf"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Schneider\""
+    },
+    {
+      "id": "i067",
+      "alt": {
+        "id": "i067",
+        "wort": "Bauer",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf auf dem Land"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Bauer\""
+    },
+    {
+      "id": "i068",
+      "alt": {
+        "id": "i068",
+        "wort": "Jäger",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf im Wald"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Jäger\""
+    },
+    {
+      "id": "i085",
+      "alt": {
+        "id": "i085",
+        "wort": "Boxen",
+        "hinweis": "Eine Sportart"
+      },
+      "neu": {
+        "hinweis": "Eine Kampfsportart"
+      },
+      "grund": "„Eine Sportart\" ist zu grob für „Boxen\""
+    },
+    {
+      "id": "i087",
+      "alt": {
+        "id": "i087",
+        "wort": "Golf",
+        "hinweis": "Eine Sportart"
+      },
+      "neu": {
+        "hinweis": "Eine Sportart mit Schläger"
+      },
+      "grund": "„Eine Sportart\" ist zu grob für „Golf\""
+    },
+    {
+      "id": "i099",
+      "alt": {
+        "id": "i099",
+        "wort": "Sushi",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Essen aus Asien"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Sushi\""
+    },
+    {
+      "id": "i100",
+      "alt": {
+        "id": "i100",
+        "wort": "Currywurst",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Etwas von der Imbissbude"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Currywurst\""
+    },
+    {
+      "id": "i101",
+      "alt": {
+        "id": "i101",
+        "wort": "Döner",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Essen für nach der Party"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Döner\""
+    },
+    {
+      "id": "i102",
+      "alt": {
+        "id": "i102",
+        "wort": "Hamburger",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Fast Food"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Hamburger\""
+    },
+    {
+      "id": "i103",
+      "alt": {
+        "id": "i103",
+        "wort": "Pommes",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Eine Beilage"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Pommes\""
+    },
+    {
+      "id": "i113",
+      "alt": {
+        "id": "i113",
+        "wort": "Krankenhaus",
+        "hinweis": "Ein großes Gebäude"
+      },
+      "neu": {
+        "hinweis": "Ein Gebäude mit vielen Betten"
+      },
+      "grund": "„Ein großes Gebäude\" ist zu grob für „Krankenhaus\""
+    },
+    {
+      "id": "i114",
+      "alt": {
+        "id": "i114",
+        "wort": "Apotheke",
+        "hinweis": "Ein Geschäft"
+      },
+      "neu": {
+        "hinweis": "Ein Geschäft für die Gesundheit"
+      },
+      "grund": "„Ein Geschäft\" ist zu grob für „Apotheke\""
+    },
+    {
+      "id": "i156",
+      "alt": {
+        "id": "i156",
+        "haerte": 1,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "arbeit"
+        ],
+        "wort": "Astronaut",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Traumberuf aus der Kindheit"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Astronaut\""
+    },
+    {
+      "id": "i157",
+      "alt": {
+        "id": "i157",
+        "haerte": 1,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "arbeit"
+        ],
+        "wort": "Tierarzt",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Tieren"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Tierarzt\""
+    },
+    {
+      "id": "i158",
+      "alt": {
+        "id": "i158",
+        "haerte": 1,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "arbeit"
+        ],
+        "wort": "Friseur",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf mit Schere"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Friseur\""
+    },
+    {
+      "id": "i159",
+      "alt": {
+        "id": "i159",
+        "haerte": 1,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "arbeit"
+        ],
+        "wort": "Spaghetti",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Essen aus Italien"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Spaghetti\""
+    },
+    {
+      "id": "i160",
+      "alt": {
+        "id": "i160",
+        "haerte": 1,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "arbeit"
+        ],
+        "wort": "Pfannkuchen",
+        "hinweis": "Etwas zu essen"
+      },
+      "neu": {
+        "hinweis": "Etwas zum Frühstück"
+      },
+      "grund": "„Etwas zu essen\" ist zu grob für „Pfannkuchen\""
+    },
+    {
+      "id": "i191",
+      "alt": {
+        "id": "i191",
+        "haerte": 1,
+        "paket": [
+          "weihnachten"
+        ],
+        "wort": "Krippe",
+        "hinweis": "Etwas aus einer Geschichte"
+      },
+      "neu": {
+        "hinweis": "Etwas aus der Weihnachtsgeschichte"
+      },
+      "grund": "„Etwas aus einer Geschichte\" ist zu grob für „Krippe\""
+    },
+    {
+      "id": "i209",
+      "alt": {
+        "id": "i209",
+        "haerte": 2,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "jga"
+        ],
+        "wort": "Heimlicher Schwarm",
+        "hinweis": "Eine Person"
+      },
+      "neu": {
+        "hinweis": "Eine Person, an die man oft denkt"
+      },
+      "grund": "„Eine Person\" ist zu grob für „Heimlicher Schwarm\""
+    },
+    {
+      "id": "i215",
+      "alt": {
+        "id": "i215",
+        "haerte": 1,
+        "paket": [
+          "wg-abend",
+          "studenten",
+          "jga"
+        ],
+        "wort": "Türsteher",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf in der Nacht"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Türsteher\""
+    },
+    {
+      "id": "i233",
+      "alt": {
+        "id": "i233",
+        "haerte": 2,
+        "paket": [
+          "jga"
+        ],
+        "wort": "Stripper",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf für Partys"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Stripper\""
+    },
+    {
+      "id": "i246",
+      "alt": {
+        "id": "i246",
+        "haerte": 3,
+        "paket": [
+          "wg-abend",
+          "jga"
+        ],
+        "wort": "Liebeskugeln",
+        "hinweis": "Etwas Rundes"
+      },
+      "neu": {
+        "hinweis": "Ein Spielzeug für Erwachsene"
+      },
+      "grund": "Etwas Rundes führte in die Irre"
+    },
+    {
+      "id": "i285",
+      "alt": {
+        "id": "i285",
+        "haerte": 3,
+        "wort": "Neunundsechzig",
+        "hinweis": "Eine Zahl"
+      },
+      "neu": {
+        "hinweis": "Eine Haltung"
+      },
+      "grund": "Eine Zahl führte in die Irre, gemeint ist die Stellung"
+    },
+    {
+      "id": "i288",
+      "alt": {
+        "id": "i288",
+        "haerte": 3,
+        "wort": "Domina",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf im Rotlicht"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Domina\""
+    },
+    {
+      "id": "i294",
+      "alt": {
+        "id": "i294",
+        "haerte": 3,
+        "wort": "Vorspiel",
+        "hinweis": "Etwas vor dem Hauptteil"
+      },
+      "neu": {
+        "hinweis": "Etwas zu zweit im Bett"
+      },
+      "grund": "Etwas vor dem Hauptteil führte in die Irre"
+    },
+    {
+      "id": "i300",
+      "alt": {
+        "id": "i300",
+        "haerte": 3,
+        "wort": "Kotzeimer",
+        "hinweis": "Etwas aus Plastik"
+      },
+      "neu": {
+        "hinweis": "Etwas für den Notfall nach der Party"
+      },
+      "grund": "„Etwas aus Plastik\" ist zu grob für „Kotzeimer\""
+    },
+    {
+      "id": "i301",
+      "alt": {
+        "id": "i301",
+        "haerte": 3,
+        "wort": "Durchfall",
+        "hinweis": "Ein Zustand"
+      },
+      "neu": {
+        "hinweis": "Etwas mit dem Bauch"
+      },
+      "grund": "„Ein Zustand\" ist zu grob für „Durchfall\""
+    },
+    {
+      "id": "i303",
+      "alt": {
+        "id": "i303",
+        "haerte": 3,
+        "wort": "Filzläuse",
+        "hinweis": "Etwas Kleines"
+      },
+      "neu": {
+        "hinweis": "Etwas, das juckt"
+      },
+      "grund": "„Etwas Kleines\" ist zu grob für „Filzläuse\""
+    },
+    {
+      "id": "i309",
+      "alt": {
+        "id": "i309",
+        "haerte": 3,
+        "wort": "Callboy",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf im Rotlicht"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Callboy\""
+    },
+    {
+      "id": "i319",
+      "alt": {
+        "id": "i319",
+        "haerte": 3,
+        "wort": "Nacktputzer",
+        "hinweis": "Ein Beruf"
+      },
+      "neu": {
+        "hinweis": "Ein Beruf im Haushalt"
+      },
+      "grund": "„Ein Beruf\" ist zu grob für „Nacktputzer\""
+    }
+  ],
+  "stufeSetzen": [],
+  "themaSetzen": [],
+  "neu": [
+    {
+      "id": "i322",
+      "haerte": 1,
+      "wort": "Lasagne",
+      "hinweis": "Ein Gericht aus dem Ofen"
+    },
+    {
+      "id": "i323",
+      "haerte": 1,
+      "wort": "Raclette",
+      "hinweis": "Ein Essen in geselliger Runde"
+    },
+    {
+      "id": "i324",
+      "haerte": 1,
+      "wort": "Burrito",
+      "hinweis": "Essen aus Mexiko"
+    },
+    {
+      "id": "i325",
+      "haerte": 1,
+      "wort": "Bratwurst",
+      "hinweis": "Etwas vom Grill"
+    },
+    {
+      "id": "i326",
+      "haerte": 1,
+      "wort": "Avocado",
+      "hinweis": "Etwas Grünes zum Essen"
+    },
+    {
+      "id": "i327",
+      "haerte": 1,
+      "wort": "Erdbeere",
+      "hinweis": "Eine Frucht aus dem Sommer"
+    },
+    {
+      "id": "i328",
+      "haerte": 1,
+      "wort": "Banane",
+      "hinweis": "Etwas Gelbes"
+    },
+    {
+      "id": "i329",
+      "haerte": 1,
+      "wort": "Wassermelone",
+      "hinweis": "Eine große Frucht"
+    },
+    {
+      "id": "i330",
+      "haerte": 1,
+      "wort": "Nutella",
+      "hinweis": "Ein Brotaufstrich"
+    },
+    {
+      "id": "i331",
+      "haerte": 1,
+      "wort": "Müsli",
+      "hinweis": "Etwas zum Frühstück"
+    },
+    {
+      "id": "i332",
+      "haerte": 1,
+      "wort": "Croissant",
+      "hinweis": "Etwas vom Bäcker"
+    },
+    {
+      "id": "i333",
+      "haerte": 1,
+      "wort": "Brezel",
+      "hinweis": "Ein Gebäck"
+    },
+    {
+      "id": "i334",
+      "haerte": 1,
+      "wort": "Spiegelei",
+      "hinweis": "Etwas aus der Pfanne"
+    },
+    {
+      "id": "i335",
+      "haerte": 1,
+      "wort": "Gummibärchen",
+      "hinweis": "Eine Süßigkeit"
+    },
+    {
+      "id": "i336",
+      "haerte": 1,
+      "wort": "Zuckerwatte",
+      "hinweis": "Etwas vom Jahrmarkt"
+    },
+    {
+      "id": "i337",
+      "haerte": 1,
+      "wort": "Energydrink",
+      "hinweis": "Ein Wachmacher"
+    },
+    {
+      "id": "i338",
+      "haerte": 1,
+      "wort": "Cola",
+      "hinweis": "Ein Getränk mit Kohlensäure"
+    },
+    {
+      "id": "i339",
+      "haerte": 1,
+      "wort": "Eistee",
+      "hinweis": "Ein kaltes Getränk"
+    },
+    {
+      "id": "i340",
+      "haerte": 1,
+      "wort": "Tiramisu",
+      "hinweis": "Ein Nachtisch"
+    },
+    {
+      "id": "i341",
+      "haerte": 1,
+      "wort": "Waffeln",
+      "hinweis": "Ein süßes Gebäck"
+    },
+    {
+      "id": "i342",
+      "haerte": 1,
+      "wort": "Käsespätzle",
+      "hinweis": "Ein deftiges Gericht"
+    },
+    {
+      "id": "i343",
+      "haerte": 1,
+      "wort": "Ramen",
+      "hinweis": "Eine Suppe"
+    },
+    {
+      "id": "i344",
+      "haerte": 1,
+      "wort": "Bubble Tea",
+      "hinweis": "Ein Trendgetränk"
+    },
+    {
+      "id": "i345",
+      "haerte": 1,
+      "wort": "Gurke",
+      "hinweis": "Ein Gemüse"
+    },
+    {
+      "id": "i346",
+      "haerte": 1,
+      "wort": "Knoblauch",
+      "hinweis": "Eine Zutat zum Würzen"
+    },
+    {
+      "id": "i347",
+      "haerte": 1,
+      "wort": "Chili",
+      "hinweis": "Etwas Scharfes"
+    },
+    {
+      "id": "i348",
+      "haerte": 1,
+      "wort": "Nachos",
+      "hinweis": "Etwas zum Knabbern"
+    },
+    {
+      "id": "i349",
+      "haerte": 1,
+      "wort": "Kartoffelsalat",
+      "hinweis": "Etwas für den Grillabend"
+    },
+    {
+      "id": "i350",
+      "haerte": 1,
+      "wort": "Kiosk",
+      "hinweis": "Ein kleiner Laden"
+    },
+    {
+      "id": "i351",
+      "haerte": 1,
+      "wort": "Fitnessstudio",
+      "hinweis": "Ein Ort zum Schwitzen"
+    },
+    {
+      "id": "i352",
+      "haerte": 1,
+      "wort": "Waschanlage",
+      "hinweis": "Ein Ort fürs Auto"
+    },
+    {
+      "id": "i353",
+      "haerte": 1,
+      "wort": "Autobahn",
+      "hinweis": "Eine Straße"
+    },
+    {
+      "id": "i354",
+      "haerte": 1,
+      "wort": "Dachboden",
+      "hinweis": "Ein Raum im Haus"
+    },
+    {
+      "id": "i355",
+      "haerte": 1,
+      "wort": "Balkon",
+      "hinweis": "Etwas an einem Haus"
+    },
+    {
+      "id": "i356",
+      "haerte": 1,
+      "wort": "Badewanne",
+      "hinweis": "Etwas aus dem Badezimmer"
+    },
+    {
+      "id": "i357",
+      "haerte": 1,
+      "wort": "Spielplatz",
+      "hinweis": "Ein Ort für Kinder"
+    },
+    {
+      "id": "i358",
+      "haerte": 1,
+      "wort": "Jugendherberge",
+      "hinweis": "Eine Unterkunft"
+    },
+    {
+      "id": "i359",
+      "haerte": 1,
+      "wort": "Kirche",
+      "hinweis": "Ein Gebäude mit Turm"
+    },
+    {
+      "id": "i360",
+      "haerte": 1,
+      "wort": "Rathaus",
+      "hinweis": "Ein Gebäude in der Stadt"
+    },
+    {
+      "id": "i361",
+      "haerte": 1,
+      "wort": "Fußballstadion",
+      "hinweis": "Ein Ort für Fans"
+    },
+    {
+      "id": "i362",
+      "haerte": 1,
+      "wort": "Festival",
+      "hinweis": "Eine Veranstaltung mit Musik"
+    },
+    {
+      "id": "i363",
+      "haerte": 1,
+      "wort": "Wohnmobil",
+      "hinweis": "Ein Fahrzeug für den Urlaub"
+    },
+    {
+      "id": "i364",
+      "haerte": 1,
+      "wort": "Ikea",
+      "hinweis": "Ein Unternehmen aus Schweden"
+    },
+    {
+      "id": "i365",
+      "haerte": 1,
+      "wort": "McDonald's",
+      "hinweis": "Eine Fast-Food-Kette"
+    },
+    {
+      "id": "i366",
+      "haerte": 1,
+      "wort": "Netflix",
+      "hinweis": "Ein Streamingdienst"
+    },
+    {
+      "id": "i367",
+      "haerte": 1,
+      "wort": "Amazon",
+      "hinweis": "Ein riesiger Konzern"
+    },
+    {
+      "id": "i368",
+      "haerte": 1,
+      "wort": "Instagram",
+      "hinweis": "Eine App"
+    },
+    {
+      "id": "i369",
+      "haerte": 1,
+      "wort": "WhatsApp",
+      "hinweis": "Eine App zum Schreiben"
+    },
+    {
+      "id": "i370",
+      "haerte": 1,
+      "wort": "TikTok",
+      "hinweis": "Eine App mit Videos"
+    },
+    {
+      "id": "i371",
+      "haerte": 1,
+      "wort": "Lego",
+      "hinweis": "Ein Spielzeug"
+    },
+    {
+      "id": "i372",
+      "haerte": 1,
+      "wort": "Playstation",
+      "hinweis": "Etwas zum Zocken"
+    },
+    {
+      "id": "i373",
+      "haerte": 1,
+      "wort": "Monopoly",
+      "hinweis": "Ein Brettspiel"
+    },
+    {
+      "id": "i374",
+      "haerte": 1,
+      "wort": "Uno",
+      "hinweis": "Ein Kartenspiel"
+    },
+    {
+      "id": "i375",
+      "haerte": 1,
+      "wort": "Mario Kart",
+      "hinweis": "Ein Videospiel"
+    },
+    {
+      "id": "i376",
+      "haerte": 1,
+      "wort": "Minecraft",
+      "hinweis": "Ein Videospiel"
+    },
+    {
+      "id": "i377",
+      "haerte": 1,
+      "wort": "Barbie",
+      "hinweis": "Eine Spielzeugfigur"
+    },
+    {
+      "id": "i378",
+      "haerte": 1,
+      "wort": "Harry Potter",
+      "hinweis": "Eine Filmreihe"
+    },
+    {
+      "id": "i379",
+      "haerte": 1,
+      "wort": "Star Wars",
+      "hinweis": "Eine Filmreihe"
+    },
+    {
+      "id": "i380",
+      "haerte": 1,
+      "wort": "Titanic",
+      "hinweis": "Ein Filmklassiker"
+    },
+    {
+      "id": "i381",
+      "haerte": 1,
+      "wort": "Der König der Löwen",
+      "hinweis": "Ein Zeichentrickfilm"
+    },
+    {
+      "id": "i382",
+      "haerte": 1,
+      "wort": "Squid Game",
+      "hinweis": "Eine Netflix-Serie"
+    },
+    {
+      "id": "i383",
+      "haerte": 1,
+      "wort": "Stranger Things",
+      "hinweis": "Eine Netflix-Serie"
+    },
+    {
+      "id": "i384",
+      "haerte": 1,
+      "wort": "Dschungelcamp",
+      "hinweis": "Eine Reality-Show"
+    },
+    {
+      "id": "i385",
+      "haerte": 1,
+      "wort": "Germany's Next Topmodel",
+      "hinweis": "Eine Castingshow"
+    },
+    {
+      "id": "i386",
+      "haerte": 1,
+      "wort": "Tatort",
+      "hinweis": "Eine Krimiserie"
+    },
+    {
+      "id": "i387",
+      "haerte": 1,
+      "wort": "Die Simpsons",
+      "hinweis": "Eine Zeichentrickserie"
+    },
+    {
+      "id": "i388",
+      "haerte": 1,
+      "wort": "SpongeBob",
+      "hinweis": "Eine Zeichentrickfigur"
+    },
+    {
+      "id": "i389",
+      "haerte": 1,
+      "wort": "Hai",
+      "hinweis": "Ein Tier aus dem Meer"
+    },
+    {
+      "id": "i390",
+      "haerte": 1,
+      "wort": "Tintenfisch",
+      "hinweis": "Ein Meerestier"
+    },
+    {
+      "id": "i391",
+      "haerte": 1,
+      "wort": "Kuh",
+      "hinweis": "Ein Tier vom Bauernhof"
+    },
+    {
+      "id": "i392",
+      "haerte": 1,
+      "wort": "Schwein",
+      "hinweis": "Ein Tier vom Bauernhof"
+    },
+    {
+      "id": "i393",
+      "haerte": 1,
+      "wort": "Hamster",
+      "hinweis": "Ein kleines Haustier"
+    },
+    {
+      "id": "i394",
+      "haerte": 1,
+      "wort": "Faultier",
+      "hinweis": "Ein Tier aus Südamerika"
+    },
+    {
+      "id": "i395",
+      "haerte": 1,
+      "wort": "Känguru",
+      "hinweis": "Ein Tier aus Australien"
+    },
+    {
+      "id": "i396",
+      "haerte": 1,
+      "wort": "Löwe",
+      "hinweis": "Ein Raubtier"
+    },
+    {
+      "id": "i397",
+      "haerte": 1,
+      "wort": "Spinne",
+      "hinweis": "Ein Krabbeltier"
+    },
+    {
+      "id": "i398",
+      "haerte": 1,
+      "wort": "Mücke",
+      "hinweis": "Ein Insekt"
+    },
+    {
+      "id": "i399",
+      "haerte": 1,
+      "wort": "Eichhörnchen",
+      "hinweis": "Ein Tier im Park"
+    },
+    {
+      "id": "i400",
+      "haerte": 1,
+      "wort": "Taube",
+      "hinweis": "Ein Vogel in der Stadt"
+    },
+    {
+      "id": "i401",
+      "haerte": 1,
+      "wort": "Schnecke",
+      "hinweis": "Ein Tier aus dem Garten"
+    },
+    {
+      "id": "i402",
+      "haerte": 1,
+      "wort": "Kellner",
+      "hinweis": "Ein Beruf in der Gastronomie"
+    },
+    {
+      "id": "i403",
+      "haerte": 1,
+      "wort": "Postbote",
+      "hinweis": "Ein Beruf, bei dem man viel läuft"
+    },
+    {
+      "id": "i404",
+      "haerte": 1,
+      "wort": "Busfahrer",
+      "hinweis": "Ein Beruf am Steuer"
+    },
+    {
+      "id": "i405",
+      "haerte": 1,
+      "wort": "Hebamme",
+      "hinweis": "Ein Beruf im Krankenhaus"
+    },
+    {
+      "id": "i406",
+      "haerte": 1,
+      "wort": "Influencer",
+      "hinweis": "Ein Job im Internet"
+    },
+    {
+      "id": "i407",
+      "haerte": 1,
+      "wort": "DJ",
+      "hinweis": "Ein Beruf für Partys"
+    },
+    {
+      "id": "i408",
+      "haerte": 1,
+      "wort": "Kassierer",
+      "hinweis": "Ein Beruf im Supermarkt"
+    },
+    {
+      "id": "i409",
+      "haerte": 1,
+      "wort": "Rettungsschwimmer",
+      "hinweis": "Ein Beruf am Wasser"
+    },
+    {
+      "id": "i410",
+      "haerte": 1,
+      "wort": "Bauarbeiter",
+      "hinweis": "Ein Beruf mit Helm"
+    },
+    {
+      "id": "i411",
+      "haerte": 1,
+      "wort": "Hausmeister",
+      "hinweis": "Ein Beruf mit Werkzeug"
+    },
+    {
+      "id": "i412",
+      "haerte": 1,
+      "wort": "Müllmann",
+      "hinweis": "Ein Beruf mit Warnweste"
+    },
+    {
+      "id": "i413",
+      "haerte": 1,
+      "wort": "Barkeeper",
+      "hinweis": "Ein Beruf in der Nacht"
+    },
+    {
+      "id": "i414",
+      "haerte": 1,
+      "wort": "Erzieher",
+      "hinweis": "Ein Beruf mit Kindern"
+    },
+    {
+      "id": "i415",
+      "haerte": 1,
+      "wort": "Tätowierer",
+      "hinweis": "Ein kreativer Beruf"
+    },
+    {
+      "id": "i416",
+      "haerte": 1,
+      "wort": "Schiedsrichter",
+      "hinweis": "Jemand beim Sport"
+    },
+    {
+      "id": "i417",
+      "haerte": 1,
+      "wort": "Sonnencreme",
+      "hinweis": "Etwas für den Strand"
+    },
+    {
+      "id": "i418",
+      "haerte": 1,
+      "wort": "Flip-Flops",
+      "hinweis": "Etwas für die Füße"
+    },
+    {
+      "id": "i419",
+      "haerte": 1,
+      "wort": "Luftmatratze",
+      "hinweis": "Etwas zum Aufblasen"
+    },
+    {
+      "id": "i420",
+      "haerte": 1,
+      "wort": "Zelt",
+      "hinweis": "Etwas zum Übernachten"
+    },
+    {
+      "id": "i421",
+      "haerte": 1,
+      "wort": "Reisepass",
+      "hinweis": "Ein Dokument"
+    },
+    {
+      "id": "i422",
+      "haerte": 1,
+      "wort": "All-inclusive",
+      "hinweis": "Eine Urlaubsart"
+    },
+    {
+      "id": "i423",
+      "haerte": 1,
+      "wort": "Sonnenbrand",
+      "hinweis": "Etwas auf der Haut"
+    },
+    {
+      "id": "i424",
+      "haerte": 1,
+      "wort": "Hängematte",
+      "hinweis": "Etwas zum Entspannen"
+    },
+    {
+      "id": "i425",
+      "haerte": 1,
+      "wort": "Souvenir",
+      "hinweis": "Etwas aus dem Urlaub"
+    },
+    {
+      "id": "i426",
+      "haerte": 1,
+      "wort": "Selfie",
+      "hinweis": "Ein Foto"
+    },
+    {
+      "id": "i427",
+      "haerte": 1,
+      "wort": "Powerbank",
+      "hinweis": "Etwas fürs Handy"
+    },
+    {
+      "id": "i428",
+      "haerte": 1,
+      "wort": "Kopfhörer",
+      "hinweis": "Etwas für die Ohren"
+    },
+    {
+      "id": "i429",
+      "haerte": 1,
+      "wort": "Fernbedienung",
+      "hinweis": "Etwas im Wohnzimmer"
+    },
+    {
+      "id": "i430",
+      "haerte": 1,
+      "wort": "Staubsauger",
+      "hinweis": "Ein Haushaltsgerät"
+    },
+    {
+      "id": "i431",
+      "haerte": 1,
+      "wort": "Mikrowelle",
+      "hinweis": "Ein Küchengerät"
+    },
+    {
+      "id": "i432",
+      "haerte": 1,
+      "wort": "Föhn",
+      "hinweis": "Etwas aus dem Badezimmer"
+    },
+    {
+      "id": "i433",
+      "haerte": 1,
+      "wort": "Pfandflasche",
+      "hinweis": "Etwas, das man sammelt"
+    },
+    {
+      "id": "i434",
+      "haerte": 1,
+      "wort": "Strafzettel",
+      "hinweis": "Etwas Ärgerliches aus Papier"
+    },
+    {
+      "id": "i435",
+      "haerte": 1,
+      "wort": "Stau",
+      "hinweis": "Etwas auf der Straße"
+    },
+    {
+      "id": "i436",
+      "haerte": 1,
+      "wort": "Blitzer",
+      "hinweis": "Etwas am Straßenrand"
+    },
+    {
+      "id": "i437",
+      "haerte": 1,
+      "wort": "Einkaufswagen",
+      "hinweis": "Etwas mit Rädern"
+    },
+    {
+      "id": "i438",
+      "haerte": 1,
+      "wort": "Schneeballschlacht",
+      "hinweis": "Etwas aus dem Winter"
+    },
+    {
+      "id": "i439",
+      "haerte": 1,
+      "wort": "Feuerwerk",
+      "hinweis": "Etwas am Himmel"
+    },
+    {
+      "id": "i440",
+      "haerte": 1,
+      "wort": "Silvester",
+      "hinweis": "Ein Fest im Jahr"
+    },
+    {
+      "id": "i441",
+      "haerte": 1,
+      "wort": "Halloween",
+      "hinweis": "Ein Fest im Herbst"
+    },
+    {
+      "id": "i442",
+      "haerte": 1,
+      "wort": "Oktoberfest",
+      "hinweis": "Ein Volksfest"
+    },
+    {
+      "id": "i443",
+      "haerte": 1,
+      "wort": "Lagerfeuer",
+      "hinweis": "Etwas für Abende draußen"
+    },
+    {
+      "id": "i444",
+      "haerte": 1,
+      "wort": "Karaoke",
+      "hinweis": "Etwas für Partys"
+    },
+    {
+      "id": "i445",
+      "haerte": 1,
+      "wort": "Konfetti",
+      "hinweis": "Etwas Buntes"
+    },
+    {
+      "id": "i446",
+      "haerte": 1,
+      "wort": "Luftballon",
+      "hinweis": "Etwas zum Aufblasen"
+    },
+    {
+      "id": "i447",
+      "haerte": 1,
+      "wort": "Montag",
+      "hinweis": "Ein Wochentag"
+    },
+    {
+      "id": "i448",
+      "haerte": 1,
+      "wort": "Wochenende",
+      "hinweis": "Eine freie Zeit"
+    },
+    {
+      "id": "i449",
+      "haerte": 1,
+      "wort": "Mittagsschlaf",
+      "hinweis": "Etwas zum Entspannen"
+    },
+    {
+      "id": "i450",
+      "haerte": 1,
+      "wort": "Umzug",
+      "hinweis": "Etwas mit vielen Helfern"
+    },
+    {
+      "id": "i451",
+      "haerte": 1,
+      "wort": "Führerschein",
+      "hinweis": "Ein Dokument"
+    },
+    {
+      "id": "i452",
+      "haerte": 1,
+      "wort": "Klassenfahrt",
+      "hinweis": "Eine Reise"
+    },
+    {
+      "id": "i453",
+      "haerte": 1,
+      "wort": "Hausaufgaben",
+      "hinweis": "Etwas aus der Schule"
+    },
+    {
+      "id": "i454",
+      "haerte": 1,
+      "wort": "Zeugnis",
+      "hinweis": "Etwas aus der Schule"
+    },
+    {
+      "id": "i455",
+      "haerte": 1,
+      "wort": "Trampolin",
+      "hinweis": "Etwas im Garten"
+    },
+    {
+      "id": "i456",
+      "haerte": 1,
+      "wort": "Wasserrutsche",
+      "hinweis": "Etwas im Schwimmbad"
+    },
+    {
+      "id": "i457",
+      "haerte": 1,
+      "wort": "Sandburg",
+      "hinweis": "Etwas am Strand"
+    },
+    {
+      "id": "i458",
+      "haerte": 1,
+      "wort": "Kuscheltier",
+      "hinweis": "Etwas aus dem Kinderzimmer"
+    },
+    {
+      "id": "i459",
+      "haerte": 1,
+      "wort": "Sprachnachricht",
+      "hinweis": "Etwas auf dem Handy"
+    },
+    {
+      "id": "i460",
+      "haerte": 1,
+      "wort": "Gruppenchat",
+      "hinweis": "Etwas mit vielen Leuten"
+    },
+    {
+      "id": "i461",
+      "haerte": 1,
+      "wort": "WLAN",
+      "hinweis": "Etwas aus der Technik"
+    },
+    {
+      "id": "i462",
+      "haerte": 1,
+      "wort": "Pflaster",
+      "hinweis": "Etwas aus dem Erste-Hilfe-Kasten"
+    },
+    {
+      "id": "i463",
+      "haerte": 1,
+      "wort": "Erkältung",
+      "hinweis": "Eine Krankheit"
+    },
+    {
+      "id": "i464",
+      "haerte": 1,
+      "wort": "Muskelkater",
+      "hinweis": "Etwas nach dem Sport"
+    },
+    {
+      "id": "i465",
+      "haerte": 1,
+      "wort": "Schluckauf",
+      "hinweis": "Etwas, das plötzlich kommt"
+    },
+    {
+      "id": "i466",
+      "haerte": 1,
+      "wort": "Bart",
+      "hinweis": "Etwas im Gesicht"
+    },
+    {
+      "id": "i467",
+      "haerte": 1,
+      "wort": "Tattoo",
+      "hinweis": "Etwas für immer"
+    },
+    {
+      "id": "i468",
+      "haerte": 1,
+      "wort": "Sommersprossen",
+      "hinweis": "Etwas auf der Haut"
+    },
+    {
+      "id": "i469",
+      "haerte": 1,
+      "wort": "Schwiegermutter",
+      "hinweis": "Eine Person aus der Familie"
+    },
+    {
+      "id": "i470",
+      "haerte": 1,
+      "wort": "Blaumachen",
+      "hinweis": "Etwas, das der Chef nicht wissen soll",
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "i471",
+      "haerte": 1,
+      "wort": "Arschbombe",
+      "hinweis": "Etwas im Schwimmbad"
+    },
+    {
+      "id": "i472",
+      "haerte": 2,
+      "wort": "Aperol Spritz",
+      "hinweis": "Ein Getränk für den Sommer"
+    },
+    {
+      "id": "i473",
+      "haerte": 2,
+      "wort": "Tequila",
+      "hinweis": "Ein Schnaps"
+    },
+    {
+      "id": "i474",
+      "haerte": 2,
+      "wort": "Jägermeister",
+      "hinweis": "Ein Schnaps"
+    },
+    {
+      "id": "i475",
+      "haerte": 2,
+      "wort": "Sangria",
+      "hinweis": "Ein Getränk aus Spanien"
+    },
+    {
+      "id": "i476",
+      "haerte": 2,
+      "wort": "Flachmann",
+      "hinweis": "Etwas für die Jackentasche"
+    },
+    {
+      "id": "i477",
+      "haerte": 2,
+      "wort": "Katerfrühstück",
+      "hinweis": "Etwas am Morgen danach"
+    },
+    {
+      "id": "i478",
+      "haerte": 2,
+      "wort": "Promille",
+      "hinweis": "Ein Wert nach dem Feiern"
+    },
+    {
+      "id": "i479",
+      "haerte": 2,
+      "wort": "Alkoholtest",
+      "hinweis": "Etwas bei einer Kontrolle"
+    },
+    {
+      "id": "i480",
+      "haerte": 2,
+      "wort": "Ausnüchterungszelle",
+      "hinweis": "Ein Raum für eine Nacht"
+    },
+    {
+      "id": "i481",
+      "haerte": 2,
+      "wort": "Club-Toilette",
+      "hinweis": "Ein Ort in der Nacht"
+    },
+    {
+      "id": "i482",
+      "haerte": 2,
+      "wort": "Schaumparty",
+      "hinweis": "Eine Party"
+    },
+    {
+      "id": "i483",
+      "haerte": 2,
+      "wort": "Wahrheit oder Pflicht",
+      "hinweis": "Ein Partyspiel"
+    },
+    {
+      "id": "i484",
+      "haerte": 2,
+      "wort": "Dixi-Klo",
+      "hinweis": "Etwas auf dem Festival"
+    },
+    {
+      "id": "i485",
+      "haerte": 2,
+      "wort": "Shisha-Bar",
+      "hinweis": "Ein Ort zum Rauchen"
+    },
+    {
+      "id": "i486",
+      "haerte": 2,
+      "wort": "Red Flag",
+      "hinweis": "Etwas beim Dating"
+    },
+    {
+      "id": "i487",
+      "haerte": 2,
+      "wort": "Sexting",
+      "hinweis": "Etwas auf dem Handy"
+    },
+    {
+      "id": "i488",
+      "haerte": 2,
+      "wort": "Booty Call",
+      "hinweis": "Ein Anruf in der Nacht"
+    },
+    {
+      "id": "i489",
+      "haerte": 2,
+      "wort": "Nachricht an den Ex",
+      "hinweis": "Etwas um drei Uhr nachts"
+    },
+    {
+      "id": "i490",
+      "haerte": 2,
+      "wort": "Netflix and Chill",
+      "hinweis": "Eine Einladung"
+    },
+    {
+      "id": "i491",
+      "haerte": 2,
+      "wort": "Fake-Profil",
+      "hinweis": "Etwas beim Online-Dating"
+    },
+    {
+      "id": "i492",
+      "haerte": 2,
+      "wort": "Beziehungsstatus",
+      "hinweis": "Etwas im Profil"
+    },
+    {
+      "id": "i493",
+      "haerte": 2,
+      "wort": "Bodycount",
+      "hinweis": "Eine Zahl"
+    },
+    {
+      "id": "i494",
+      "haerte": 2,
+      "wort": "Auberginen-Emoji",
+      "hinweis": "Etwas im Chat"
+    },
+    {
+      "id": "i495",
+      "haerte": 2,
+      "wort": "Friendzone",
+      "hinweis": "Ein Zustand"
+    },
+    {
+      "id": "i496",
+      "haerte": 2,
+      "wort": "Korb",
+      "hinweis": "Eine Antwort"
+    },
+    {
+      "id": "i497",
+      "haerte": 2,
+      "wort": "Wingman",
+      "hinweis": "Ein Freund für den Abend"
+    },
+    {
+      "id": "i498",
+      "haerte": 2,
+      "wort": "Speed-Dating",
+      "hinweis": "Eine Veranstaltung"
+    },
+    {
+      "id": "i499",
+      "haerte": 2,
+      "wort": "Schäferstündchen",
+      "hinweis": "Ein Treffen"
+    },
+    {
+      "id": "i500",
+      "haerte": 2,
+      "wort": "Eifersucht",
+      "hinweis": "Ein Gefühl"
+    },
+    {
+      "id": "i501",
+      "haerte": 2,
+      "wort": "Beziehungspause",
+      "hinweis": "Ein Zustand"
+    },
+    {
+      "id": "i502",
+      "haerte": 2,
+      "wort": "Paartherapie",
+      "hinweis": "Etwas für Paare"
+    },
+    {
+      "id": "i503",
+      "haerte": 2,
+      "wort": "Zweite Zahnbürste",
+      "hinweis": "Ein großer Schritt"
+    },
+    {
+      "id": "i504",
+      "haerte": 2,
+      "wort": "Lippenstift am Kragen",
+      "hinweis": "Ein verräterisches Zeichen"
+    },
+    {
+      "id": "i505",
+      "haerte": 2,
+      "wort": "Abtörner",
+      "hinweis": "Etwas, das die Stimmung killt"
+    },
+    {
+      "id": "i506",
+      "haerte": 2,
+      "wort": "Kopfkino",
+      "hinweis": "Etwas im Kopf"
+    },
+    {
+      "id": "i507",
+      "haerte": 2,
+      "wort": "Dünne Wände",
+      "hinweis": "Etwas in der Wohnung"
+    },
+    {
+      "id": "i508",
+      "haerte": 2,
+      "wort": "Zigarette danach",
+      "hinweis": "Etwas für danach"
+    },
+    {
+      "id": "i509",
+      "haerte": 2,
+      "wort": "Spiegel an der Decke",
+      "hinweis": "Etwas im Schlafzimmer"
+    },
+    {
+      "id": "i510",
+      "haerte": 2,
+      "wort": "Augenbinde",
+      "hinweis": "Etwas für die Augen"
+    },
+    {
+      "id": "i511",
+      "haerte": 2,
+      "wort": "Massageöl",
+      "hinweis": "Etwas aus der Flasche"
+    },
+    {
+      "id": "i512",
+      "haerte": 2,
+      "wort": "Antibabypille",
+      "hinweis": "Eine Tablette"
+    },
+    {
+      "id": "i513",
+      "haerte": 2,
+      "wort": "Kondomautomat",
+      "hinweis": "Etwas auf der Toilette"
+    },
+    {
+      "id": "i514",
+      "haerte": 2,
+      "wort": "Stripclub",
+      "hinweis": "Ein Ort für die Nacht"
+    },
+    {
+      "id": "i515",
+      "haerte": 2,
+      "wort": "Lapdance",
+      "hinweis": "Ein Tanz"
+    },
+    {
+      "id": "i516",
+      "haerte": 2,
+      "wort": "Peep-Show",
+      "hinweis": "Etwas zum Zuschauen"
+    },
+    {
+      "id": "i517",
+      "haerte": 2,
+      "wort": "Nacktmodell",
+      "hinweis": "Ein Job im Kunstkurs"
+    },
+    {
+      "id": "i518",
+      "haerte": 2,
+      "wort": "Sexy Kostüm",
+      "hinweis": "Etwas zum Verkleiden"
+    },
+    {
+      "id": "i519",
+      "haerte": 2,
+      "wort": "Push-up-BH",
+      "hinweis": "Ein Kleidungsstück"
+    },
+    {
+      "id": "i520",
+      "haerte": 2,
+      "wort": "Hotpants",
+      "hinweis": "Ein Kleidungsstück"
+    },
+    {
+      "id": "i521",
+      "haerte": 2,
+      "wort": "Ausschnitt",
+      "hinweis": "Etwas am Oberteil"
+    },
+    {
+      "id": "i522",
+      "haerte": 2,
+      "wort": "Busenblitzer",
+      "hinweis": "Ein Missgeschick"
+    },
+    {
+      "id": "i523",
+      "haerte": 2,
+      "wort": "Bauchnabelpiercing",
+      "hinweis": "Ein Körperschmuck"
+    },
+    {
+      "id": "i524",
+      "haerte": 2,
+      "wort": "Zungenpiercing",
+      "hinweis": "Ein Körperschmuck"
+    },
+    {
+      "id": "i525",
+      "haerte": 2,
+      "wort": "Schönheits-OP",
+      "hinweis": "Etwas beim Arzt"
+    },
+    {
+      "id": "i526",
+      "haerte": 2,
+      "wort": "Botox",
+      "hinweis": "Etwas aus der Spritze"
+    },
+    {
+      "id": "i527",
+      "haerte": 2,
+      "wort": "Bierbauch",
+      "hinweis": "Etwas am Körper"
+    },
+    {
+      "id": "i528",
+      "haerte": 2,
+      "wort": "Fifty Shades of Grey",
+      "hinweis": "Ein Bestseller"
+    },
+    {
+      "id": "i529",
+      "haerte": 2,
+      "wort": "Love Island",
+      "hinweis": "Eine Datingshow"
+    },
+    {
+      "id": "i530",
+      "haerte": 2,
+      "wort": "Temptation Island",
+      "hinweis": "Eine Reality-Show"
+    },
+    {
+      "id": "i531",
+      "haerte": 2,
+      "wort": "Hangover",
+      "hinweis": "Eine Filmkomödie"
+    },
+    {
+      "id": "i532",
+      "haerte": 2,
+      "wort": "American Pie",
+      "hinweis": "Eine Filmkomödie"
+    },
+    {
+      "id": "i533",
+      "haerte": 2,
+      "wort": "Magic Mike",
+      "hinweis": "Ein Film"
+    },
+    {
+      "id": "i534",
+      "haerte": 2,
+      "wort": "Mundgeruch",
+      "hinweis": "Etwas Peinliches"
+    },
+    {
+      "id": "i535",
+      "haerte": 2,
+      "wort": "Schweißflecken",
+      "hinweis": "Etwas Peinliches"
+    },
+    {
+      "id": "i536",
+      "haerte": 2,
+      "wort": "Offener Hosenstall",
+      "hinweis": "Ein Missgeschick"
+    },
+    {
+      "id": "i537",
+      "haerte": 2,
+      "wort": "Popel essen",
+      "hinweis": "Eine eklige Angewohnheit"
+    },
+    {
+      "id": "i538",
+      "haerte": 2,
+      "wort": "Pickel ausdrücken",
+      "hinweis": "Etwas vor dem Spiegel"
+    },
+    {
+      "id": "i539",
+      "haerte": 2,
+      "wort": "In den Pool pinkeln",
+      "hinweis": "Etwas Heimliches"
+    },
+    {
+      "id": "i540",
+      "haerte": 2,
+      "wort": "Haare im Abfluss",
+      "hinweis": "Etwas Ekliges im Bad",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "i541",
+      "haerte": 2,
+      "wort": "Schimmeliges Geschirr",
+      "hinweis": "Etwas aus der Spüle",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "i542",
+      "haerte": 3,
+      "wort": "Telefonsex",
+      "hinweis": "Etwas am Telefon"
+    },
+    {
+      "id": "i543",
+      "haerte": 3,
+      "wort": "Analsex",
+      "hinweis": "Etwas im Bett"
+    },
+    {
+      "id": "i544",
+      "haerte": 3,
+      "wort": "Fesselspiele",
+      "hinweis": "Etwas im Schlafzimmer"
+    },
+    {
+      "id": "i545",
+      "haerte": 3,
+      "wort": "Reiterstellung",
+      "hinweis": "Eine Haltung"
+    },
+    {
+      "id": "i546",
+      "haerte": 3,
+      "wort": "Stellungswechsel",
+      "hinweis": "Etwas im Bett"
+    },
+    {
+      "id": "i547",
+      "haerte": 3,
+      "wort": "Morgensex",
+      "hinweis": "Etwas am Morgen"
+    },
+    {
+      "id": "i548",
+      "haerte": 3,
+      "wort": "Sex im Auto",
+      "hinweis": "Etwas auf dem Parkplatz"
+    },
+    {
+      "id": "i549",
+      "haerte": 3,
+      "wort": "Sex unter der Dusche",
+      "hinweis": "Etwas im Badezimmer"
+    },
+    {
+      "id": "i550",
+      "haerte": 3,
+      "wort": "Outdoor-Sex",
+      "hinweis": "Etwas unter freiem Himmel"
+    },
+    {
+      "id": "i551",
+      "haerte": 3,
+      "wort": "Mile High Club",
+      "hinweis": "Ein exklusiver Club"
+    },
+    {
+      "id": "i552",
+      "haerte": 3,
+      "wort": "Ex-Sex",
+      "hinweis": "Ein Rückfall"
+    },
+    {
+      "id": "i553",
+      "haerte": 3,
+      "wort": "Orgie",
+      "hinweis": "Eine Feier"
+    },
+    {
+      "id": "i554",
+      "haerte": 3,
+      "wort": "Fingern",
+      "hinweis": "Etwas mit der Hand"
+    },
+    {
+      "id": "i555",
+      "haerte": 3,
+      "wort": "Zu früh kommen",
+      "hinweis": "Ein Missgeschick im Bett"
+    },
+    {
+      "id": "i556",
+      "haerte": 3,
+      "wort": "Furz beim Sex",
+      "hinweis": "Ein peinliches Geräusch"
+    },
+    {
+      "id": "i557",
+      "haerte": 3,
+      "wort": "Kondom geplatzt",
+      "hinweis": "Ein Missgeschick"
+    },
+    {
+      "id": "i558",
+      "haerte": 3,
+      "wort": "Klaps auf den Hintern",
+      "hinweis": "Etwas im Bett"
+    },
+    {
+      "id": "i559",
+      "haerte": 3,
+      "wort": "BDSM",
+      "hinweis": "Eine Vorliebe"
+    },
+    {
+      "id": "i560",
+      "haerte": 3,
+      "wort": "Notgeil",
+      "hinweis": "Ein Zustand"
+    },
+    {
+      "id": "i561",
+      "haerte": 3,
+      "wort": "Sexsucht",
+      "hinweis": "Eine Sucht"
+    },
+    {
+      "id": "i562",
+      "haerte": 3,
+      "wort": "Pornhub",
+      "hinweis": "Eine Webseite"
+    },
+    {
+      "id": "i563",
+      "haerte": 3,
+      "wort": "Pornostar",
+      "hinweis": "Ein Beruf im Film"
+    },
+    {
+      "id": "i564",
+      "haerte": 3,
+      "wort": "Sex-Tape",
+      "hinweis": "Ein Video"
+    },
+    {
+      "id": "i565",
+      "haerte": 3,
+      "wort": "Bordell",
+      "hinweis": "Ein Haus für die Nacht"
+    },
+    {
+      "id": "i566",
+      "haerte": 3,
+      "wort": "Darkroom",
+      "hinweis": "Ein Raum im Club"
+    },
+    {
+      "id": "i567",
+      "haerte": 3,
+      "wort": "Samenspender",
+      "hinweis": "Ein ungewöhnlicher Job"
+    },
+    {
+      "id": "i568",
+      "haerte": 3,
+      "wort": "Dildo",
+      "hinweis": "Ein Spielzeug"
+    },
+    {
+      "id": "i569",
+      "haerte": 3,
+      "wort": "Buttplug",
+      "hinweis": "Ein Spielzeug"
+    },
+    {
+      "id": "i570",
+      "haerte": 3,
+      "wort": "Nippelklemme",
+      "hinweis": "Etwas aus dem Sexshop"
+    },
+    {
+      "id": "i571",
+      "haerte": 3,
+      "wort": "Penispumpe",
+      "hinweis": "Ein Gerät"
+    },
+    {
+      "id": "i572",
+      "haerte": 3,
+      "wort": "Sexwürfel",
+      "hinweis": "Ein Würfelspiel"
+    },
+    {
+      "id": "i573",
+      "haerte": 3,
+      "wort": "Penisvergrößerung",
+      "hinweis": "Etwas aus der Spam-Mail"
+    },
+    {
+      "id": "i574",
+      "haerte": 3,
+      "wort": "Vorhaut",
+      "hinweis": "Ein Körperteil"
+    },
+    {
+      "id": "i575",
+      "haerte": 3,
+      "wort": "Hodensack",
+      "hinweis": "Ein Körperteil"
+    },
+    {
+      "id": "i576",
+      "haerte": 3,
+      "wort": "Klitoris",
+      "hinweis": "Ein Körperteil"
+    },
+    {
+      "id": "i577",
+      "haerte": 3,
+      "wort": "Schamlippen",
+      "hinweis": "Ein Körperteil"
+    },
+    {
+      "id": "i578",
+      "haerte": 3,
+      "wort": "G-Punkt",
+      "hinweis": "Eine Stelle am Körper"
+    },
+    {
+      "id": "i579",
+      "haerte": 3,
+      "wort": "Schamhaare",
+      "hinweis": "Etwas am Körper"
+    },
+    {
+      "id": "i580",
+      "haerte": 3,
+      "wort": "Tripper",
+      "hinweis": "Eine Krankheit"
+    },
+    {
+      "id": "i581",
+      "haerte": 3,
+      "wort": "Prostata-Untersuchung",
+      "hinweis": "Eine Untersuchung"
+    },
+    {
+      "id": "i582",
+      "haerte": 3,
+      "wort": "Sackschweiß",
+      "hinweis": "Etwas Ekliges"
+    },
+    {
+      "id": "i583",
+      "haerte": 3,
+      "wort": "In die Hose gemacht",
+      "hinweis": "Ein Missgeschick"
+    },
+    {
+      "id": "i584",
+      "haerte": 3,
+      "wort": "Ins Taxi kotzen",
+      "hinweis": "Ein Missgeschick"
+    },
+    {
+      "id": "i585",
+      "haerte": 3,
+      "wort": "Ecstasy",
+      "hinweis": "Eine Pille"
+    },
+    {
+      "id": "i586",
+      "haerte": 3,
+      "wort": "LSD",
+      "hinweis": "Eine Droge"
+    },
+    {
+      "id": "i587",
+      "haerte": 3,
+      "wort": "Crystal Meth",
+      "hinweis": "Eine Droge"
+    },
+    {
+      "id": "i588",
+      "haerte": 3,
+      "wort": "Lachgas",
+      "hinweis": "Etwas aus dem Ballon"
+    },
+    {
+      "id": "i589",
+      "haerte": 3,
+      "wort": "Bong",
+      "hinweis": "Etwas zum Rauchen"
+    },
+    {
+      "id": "i590",
+      "haerte": 3,
+      "wort": "Bekifft",
+      "hinweis": "Ein Zustand"
+    },
+    {
+      "id": "i591",
+      "haerte": 3,
+      "wort": "Fressflash",
+      "hinweis": "Ein plötzliches Verlangen"
+    },
+    {
+      "id": "i592",
+      "haerte": 3,
+      "wort": "Bad Trip",
+      "hinweis": "Etwas Unangenehmes"
+    },
+    {
+      "id": "i593",
+      "haerte": 3,
+      "wort": "Drogentest",
+      "hinweis": "Ein Test"
+    },
+    {
+      "id": "i594",
+      "haerte": 3,
+      "wort": "Dealer",
+      "hinweis": "Ein illegaler Job"
+    },
+    {
+      "id": "i595",
+      "haerte": 3,
+      "wort": "Hanfplantage",
+      "hinweis": "Etwas auf dem Dachboden"
+    }
+  ]
+}

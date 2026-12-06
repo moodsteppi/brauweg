@@ -34,15 +34,18 @@ import type { GameId } from '@brauweg/game-api';
 
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
-import { badRequest, conflict, forbidden, notFound } from '../errors.js';
+import { badRequest, conflict, forbidden, notFound, RuleSetInvalidError } from '../errors.js';
 import { requireModule } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
-import { rundenFuer, type Vermittlung } from '../suche/vermittlung.js';
+import { rundenFuer, rundenWahl, type Vermittlung } from '../suche/vermittlung.js';
 import { listFriendships, relationshipBetween } from '../social/service.js';
 import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
 /** So viele stehen höchstens zusammen — so viele, wie an einen Golftisch passen. */
-export const GRUPPE_MAX = 8;
+
+/** Wer freie Plätze füllt: Bots, die Mitspielersuche — oder niemand („Nur wir“, nur Freunde am Tisch). */
+export type Auffuellen = 'bots' | 'online' | 'keine';
+export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;
 /** Wer so lange nicht nachgefragt hat, fällt aus der Gruppe. */
@@ -73,17 +76,32 @@ interface Tisch {
   readonly am: number;
 }
 
+export type HeimArena = 'ice-clash' | 'tanks-online';
+export type ArenaSitz = { code: string; token: string };
+export type ArenaReservieren = (arena: HeimArena, namen: string[], online: boolean) => ArenaSitz[];
 interface Gruppe {
   readonly id: string;
   readonly code: string;
   fuehrt: string;
   mitglieder: Mitglied[];
-  modus: { spiel: GameId; art: string | null; config: unknown };
+  /**
+   * `sitze`: gewünschte Tischgröße, wenn Bots auffüllen (Tom, 05.12.2026:
+   * „bei den Einstellungen auswählen, wie viele Bots man mit dabei haben
+   * möchte“). Ohne Angabe wie bisher: Suchgröße oder kleinster passender Tisch.
+   */
+  modus: { spiel: GameId; art: string | null; config: unknown; auffuellen?: Auffuellen; sitze?: number;
+    /** Gewünschte Rundenzahl (Tom, 05.12.2026); nur wenn sie in `rundenWahl` steht, sonst die Vorgabe. */
+    runden?: number };
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
+  arena?: HeimArena;
+  arenaSucheSeit?: number;
+  arenaStart?: { spiel: HeimArena; am: number; sitze: Map<string, ArenaSitz> };
   zaehler: number;
   /** Ein Start läuft: ein zweiter (Doppeltipp, zweites Gerät) wird abgewiesen. */
   startet: boolean;
+  countdown?: { bis: number; auffuellen: Auffuellen; name: string };
+  startFehler?: string;
   /**
    * Die Gruppe sucht gerade gemeinsam Mitspieler (freie Plätze online
    * auffüllen). Steht der Tisch, wird daraus `tisch`.
@@ -116,10 +134,14 @@ export interface GruppenSicht {
     /** Getragenes Zubehör (Hut, Brille, Oberteil) — siehe `ZUBEHOER_PLAETZE`. */
     zubehoer: readonly string[];
   }[];
-  readonly modus: { spiel: GameId; art: string | null };
+  readonly modus: Gruppe['modus'];
+  readonly arena?: HeimArena;
+  readonly arenaSitz?: ArenaSitz & { spiel: HeimArena };
+  readonly countdownRest: number | null;
+  readonly startFehler?: string;
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
-  readonly suche: { gameId: GameId; restMs: number; suchende: number } | null;
+  readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number } | null;
 }
 
 export interface FreundStand {
@@ -143,6 +165,19 @@ export interface FreundStand {
  */
 export const ZUBEHOER_PLAETZE = ['hut', 'brille', 'oberteil'] as const;
 
+/**
+ * Wie viele in eine Gruppe passen. Bis zum 05.12.2026 war das die Sitzzahl des
+ * gewaehlten Spiels — wer allein ein Einzelspiel eingestellt hatte, konnte
+ * niemanden einladen, und Robin und ein Freund dachten deshalb, sie koennten
+ * gar nicht zusammen spielen. Jetzt passt immer eine ganze Gruppe hinein;
+ * ist sie fuer das Spiel zu gross, muss die Fuehrung vor dem Start ein anderes
+ * waehlen (Client: `passtZu` → „zuviel“ oeffnet die Modusauswahl). Die Arena
+ * bleibt bei vier, weil sie ein fester Online-Tisch ist.
+ */
+function gruppenGrenze(gruppe: { arena?: unknown }): number {
+  return gruppe.arena ? 4 : GRUPPE_MAX;
+}
+
 /** Aus den Avatar-Zeilen eines Kontos: Skin und gezeigtes Zubehör. */
 export function aussehenAus(zeilen: readonly { slot: string | null; itemId: string | null }[]): { skin: string | null; zubehoer: string[] } {
   let skin: string | null = null;
@@ -157,7 +192,7 @@ export function aussehenAus(zeilen: readonly { slot: string | null; itemId: stri
 
 export interface Abruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId | HeimArena }[];
   readonly freunde: readonly FreundStand[];
   /**
    * Die Mitglieder des eigenen Clans, die (noch) keine Freunde sind — Robin,
@@ -171,6 +206,7 @@ export interface Abruf {
 const CLAN_MERKEN_MS = 30_000;
 
 export interface GruppenOptionen {
+  readonly arenaReservieren?: ArenaReservieren;
   readonly jetzt?: () => number;
   /** Die Mitspielersuche — ohne sie gibt es nur „freie Plätze: Bots“. */
   readonly vermittlung?: Vermittlung;
@@ -197,7 +233,7 @@ export class GruppenDienst {
   constructor(
     private readonly db: Db,
     private readonly runtime: PartyRuntime,
-    optionen: GruppenOptionen = {},
+    private readonly optionen: GruppenOptionen = {},
   ) {
     this.jetzt = optionen.jetzt ?? (() => Date.now());
     this.vermittlung = optionen.vermittlung;
@@ -210,6 +246,8 @@ export class GruppenDienst {
     const gruppe = this.gruppeVonKonto(kontoId);
     const mitglied = gruppe?.mitglieder.find((m) => m.kontoId === kontoId);
     if (mitglied) mitglied.name = name;
+    if (gruppe) await this.countdownWeiter(gruppe);
+    if (gruppe?.arena && gruppe.arenaSucheSeit !== undefined) this.arenaWeiter(gruppe.arena);
     if (gruppe?.suche) await this.sucheWeiter(gruppe, kontoId);
 
     const listen = await listFriendships(this.db, kontoId);
@@ -237,7 +275,7 @@ export class GruppenDienst {
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
       .map((e) => {
         const g = this.gruppen.get(e.gruppeId)!;
-        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.modus.spiel };
+        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
       });
 
     return {
@@ -296,7 +334,7 @@ export class GruppenDienst {
     if (!(await this.darfEinladen(kontoId, anKonto))) throw forbidden('keinFreund');
     this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
-    if (gruppe.mitglieder.length >= GRUPPE_MAX) throw conflict('gruppeVoll');
+    if (gruppe.mitglieder.length >= gruppenGrenze(gruppe)) throw conflict('gruppeVoll');
     if (gruppe.mitglieder.some((m) => m.kontoId === anKonto)) return this.abruf(kontoId, name);
     // Eine offene Einladung derselben Gruppe an denselben ersetzt die alte.
     this.einladungen = this.einladungen.filter((e) => !(e.an === anKonto && e.gruppeId === gruppe.id));
@@ -366,12 +404,21 @@ export class GruppenDienst {
     return this.sicht(gruppe, kontoId);
   }
 
-  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown): GruppenSicht {
+  modus(kontoId: string, name: string, spiel: GameId, art: string | null, config: unknown, auffuellen?: Auffuellen, sitze?: number, runden?: number): GruppenSicht {
     this.lebt(kontoId);
-    requireModule(spiel);
+    const modul = requireModule(spiel);
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
-    gruppe.modus = { spiel, art, config };
+    if (gruppe.mitglieder.length > Math.max(...modul.meta.seatCounts)) throw badRequest('gruppeZuGross');
+    if (gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined || gruppe.countdown) throw conflict('startLaeuft');
+    if (config != null) {
+      const sitze = Math.min(...modul.meta.seatCounts.filter(n => n >= gruppe.mitglieder.length));
+      const fehler = modul.validateConfig(config, sitze, rundenFuer(spiel, sitze, config)).filter(p => p.severity === 'error');
+      if (fehler.length) throw new RuleSetInvalidError(fehler);
+    }
+    delete gruppe.arena;
+    delete gruppe.arenaStart;
+    gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) };
     return this.sicht(gruppe, kontoId);
   }
 
@@ -386,34 +433,95 @@ export class GruppenDienst {
    * und Besetzung werden zu Beginn festgeschrieben; ein zweiter Start
    * während des ersten wird abgewiesen.
    */
+  arenaWaehlen(kontoId: string, name: string, spiel: HeimArena, auffuellen: 'bots' | 'online'): GruppenSicht {
+    this.lebt(kontoId);
+    const gruppe = this.eigeneOderNeue(kontoId, name);
+    if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
+    if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
+    if (gruppe.mitglieder.length > 4) throw badRequest('gruppeZuGross');
+    delete gruppe.arenaStart;
+    gruppe.arena = spiel;
+    gruppe.modus.auffuellen = auffuellen;
+    return this.sicht(gruppe, kontoId);
+  }
+
   async starten(
     kontoId: string,
     name: string,
-    wahl?: { spiel: GameId; art: string | null; config: unknown },
-    auffuellen: 'bots' | 'online' = 'bots',
+    wahl?: { spiel: GameId; art: string | null; config: unknown; sitze?: number; runden?: number },
+    auffuellen: Auffuellen = 'bots',
+    mitCountdown = false,
   ): Promise<GruppenSicht> {
     this.lebt(kontoId);
     this.aufraeumen();
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
-    if (gruppe.startet) throw conflict('startLaeuft');
+    if (gruppe.startet || gruppe.countdown) throw conflict('startLaeuft');
     // Läuft eine Suche: Ein zweiter Online-Start ist ein Doppeltipp; ein Bot-Start
     // ist „Sofort mit Bots“ — die Suche endet in DIESEM Aufruf, ohne Lücke für ein zweites Gerät.
-    if (gruppe.suche) {
+    if (gruppe.suche || gruppe.arenaSucheSeit !== undefined) {
       if (auffuellen === 'online') throw conflict('sucheLaeuft');
       this.sucheBeenden(gruppe);
     }
     if (wahl) {
       requireModule(wahl.spiel);
-      gruppe.modus = { ...wahl };
+      delete gruppe.arena;
+      gruppe.modus = { ...wahl, auffuellen };
     }
     const modus = { ...gruppe.modus };
     const besetzung = gruppe.mitglieder.map((m) => m.kontoId);
+    if (mitCountdown) {
+      const countdown = { bis: this.jetzt() + 5000, auffuellen, name };
+      gruppe.countdown = countdown;
+      delete gruppe.startFehler;
+      setTimeout(() => {
+        if (gruppe.countdown === countdown) void this.countdownWeiter(gruppe);
+      }, 5000).unref();
+      return this.sicht(gruppe, kontoId);
+    }
+    if (gruppe.arena) {
+      if (!this.optionen.arenaReservieren) throw conflict('arenaNichtVerfuegbar');
+      delete gruppe.arenaStart;
+      if (auffuellen === 'online' && besetzung.length < 4) {
+        gruppe.arenaSucheSeit = this.jetzt();
+        this.arenaWeiter(gruppe.arena);
+      } else {
+        this.arenaZuteilen(gruppe.arena, [gruppe]);
+      }
+      return this.sicht(gruppe, kontoId);
+    }
     const modul = requireModule(modus.spiel);
-    const sitze = [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
+    // Hat das Spiel eine Suchgröße (Tafelrunde: vier), gilt sie auch mit Bots.
+    // Sonst bekam man allein den kleinsten Tisch, bei Tafelrunde also einen
+    // einzigen Gegner (Robin, 04.12.2026). Ohne Suchgröße bleibt es beim
+    // kleinsten Tisch, in den die Gruppe passt (Schach zu zweit usw.).
+    const such = modul.meta.suchSitze;
+    /*
+     * „Nur wir“ (Tom, 05.12.2026: „Bei Poker muss auch möglich sein nur mit
+     * Freunden zu spielen, auch mit 2-6 Freunden ohne Bots"): Der Tisch hat
+     * genau so viele Plätze wie die Gruppe, also bleibt keiner für einen Bot.
+     * Gibt es diese Tischgröße beim Spiel nicht (Skat zu zweit), wird nicht
+     * stillschweigend aufgefüllt, sondern abgelehnt — sonst säße doch ein Bot da.
+     */
+    if (auffuellen === 'keine' && !modul.meta.seatCounts.includes(besetzung.length)) {
+      throw badRequest('gruppePasstNicht');
+    }
+    const gewuenscht = modus.sitze;
+    const sitze =
+      auffuellen === 'keine'
+        ? besetzung.length
+        : auffuellen === 'bots' && gewuenscht !== undefined && modul.meta.seatCounts.includes(gewuenscht) && gewuenscht >= besetzung.length
+          ? gewuenscht
+          : such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
+          ? such
+          : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     // Dieselbe Regel wie die Suche: erst die Rundenzahl der Spielart (Golf: alle Bahnen des Kurses).
-    const runden = rundenFuer(modus.spiel, sitze, modus.config ?? null);
+    // Eine gewählte Rundenzahl gilt, wenn das Spiel sie für diese Tischgröße anbietet
+    // (am Freundes- und Bot-Tisch; die Suche weiter unten bleibt bei der Vorgabe).
+    const runden = modus.runden !== undefined && rundenWahl(modus.spiel, sitze).includes(modus.runden)
+      ? modus.runden
+      : rundenFuer(modus.spiel, sitze, modus.config ?? null);
 
     /*
      * Freie Plätze online auffüllen: Die ganze Gruppe tritt gemeinsam in die
@@ -473,6 +581,65 @@ export class GruppenDienst {
     }
   }
 
+  private async countdownWeiter(gruppe: Gruppe): Promise<void> {
+    const start = gruppe.countdown;
+    if (!start || this.jetzt() < start.bis) return;
+    delete gruppe.countdown;
+    try {
+      await this.starten(gruppe.fuehrt, start.name, undefined, start.auffuellen);
+    } catch {
+      gruppe.startFehler = 'Der Tisch konnte mit diesen Einstellungen nicht starten.';
+    }
+  }
+
+  countdownAbbrechen(kontoId: string): GruppenSicht {
+    const gruppe = this.gruppeVonKonto(kontoId);
+    if (!gruppe || gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
+    if (!gruppe.countdown || this.jetzt() >= gruppe.countdown.bis) throw conflict('startLaeuft');
+    delete gruppe.countdown;
+    return this.sicht(gruppe, kontoId);
+  }
+
+  /** Ganze Freundesgruppen bleiben zusammen. Das älteste Suchfenster bestimmt die Frist. */
+  private arenaFenster(arena: HeimArena): Gruppe[][] {
+    const wartende = [...this.gruppen.values()].filter(g => g.arena === arena && g.arenaSucheSeit !== undefined)
+      .sort((a, b) => a.arenaSucheSeit! - b.arenaSucheSeit!);
+    const fenster: Gruppe[][] = [];
+    for (const gruppe of wartende) {
+      const passt = fenster.find(f => f.reduce((n, g) => n + g.mitglieder.length, gruppe.mitglieder.length) <= 4);
+      if (passt) passt.push(gruppe);
+      else fenster.push([gruppe]);
+    }
+    return fenster;
+  }
+
+  private arenaWeiter(arena: HeimArena): void {
+    for (const gruppen of this.arenaFenster(arena)) {
+      const anzahl = gruppen.reduce((n, g) => n + g.mitglieder.length, 0);
+      if (anzahl < 4 && this.jetzt() - gruppen[0]!.arenaSucheSeit! < 30_000) continue;
+      try {
+        this.arenaZuteilen(arena, gruppen);
+      } catch {
+        for (const gruppe of gruppen) {
+          delete gruppe.arenaSucheSeit;
+          gruppe.startFehler = 'Die Arena ist gerade voll. Bitte erneut suchen.';
+        }
+      }
+    }
+  }
+
+  private arenaZuteilen(arena: HeimArena, gruppen: Gruppe[]): void {
+    const mitglieder = gruppen.flatMap(g => g.mitglieder);
+    // Die Suche ist bereits abgeschlossen. Die Arena startet beim Verbinden mit den freien Bot-Sitzen.
+    const sitze = this.optionen.arenaReservieren!(arena, mitglieder.map(m => m.name), false);
+    let i = 0;
+    for (const gruppe of gruppen) {
+      delete gruppe.arenaSucheSeit;
+      gruppe.tisch = null;
+      gruppe.arenaStart = { spiel:arena, am:this.jetzt(), sitze:new Map(gruppe.mitglieder.map(m => [m.kontoId, sitze[i++]!])) };
+    }
+  }
+
   /** Wer führt, bricht die gemeinsame Suche ab — für alle. */
   sucheAbbrechen(kontoId: string): GruppenSicht {
     this.lebt(kontoId);
@@ -484,6 +651,7 @@ export class GruppenDienst {
 
   /** Die gemeinsame Suche beenden: alle Teilnehmer aus der Schlange, die Gruppe sucht nicht mehr. */
   private sucheBeenden(gruppe: Gruppe): void {
+    delete gruppe.arenaSucheSeit;
     const suche = gruppe.suche;
     if (!suche) return;
     gruppe.suche = null;
@@ -555,7 +723,8 @@ export class GruppenDienst {
 
   /** Das Spiel, das die Gruppe dieses Kontos gerade gewählt hat (für die Freigabe beim Start). */
   modusVon(kontoId: string): string | undefined {
-    return this.gruppeVonKonto(kontoId)?.modus.spiel;
+    const gruppe = this.gruppeVonKonto(kontoId);
+    return gruppe?.arena ? undefined : gruppe?.modus.spiel;
   }
 
   private gruppeVonKonto(kontoId: string): Gruppe | undefined {
@@ -590,7 +759,8 @@ export class GruppenDienst {
 
   private tritt(gruppe: Gruppe, kontoId: string, name: string): void {
     if (gruppe.mitglieder.some((m) => m.kontoId === kontoId)) return;
-    if (gruppe.mitglieder.length >= GRUPPE_MAX) throw conflict('gruppeVoll');
+    if (gruppe.mitglieder.length >= gruppenGrenze(gruppe)) throw conflict('gruppeVoll');
+    if (gruppe.countdown || gruppe.startet || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
     const alte = this.gruppeVonKonto(kontoId);
     if (alte) this.entferne(alte, kontoId);
     gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null });
@@ -600,6 +770,8 @@ export class GruppenDienst {
 
   /** Geht einer, führt der Nächste; wer allein übrig bleibt, steht wieder ohne Gruppe da. */
   private entferne(gruppe: Gruppe, kontoId: string): void {
+    delete gruppe.countdown;
+    delete gruppe.arenaSucheSeit;
     gruppe.mitglieder = gruppe.mitglieder.filter((m) => m.kontoId !== kontoId);
     // Wer geht, sucht nicht weiter für diese Gruppe — sonst säße er an ihrem Tisch, obwohl er schon woanders ist.
     if (gruppe.suche?.teilnehmer.includes(kontoId)) {
@@ -624,6 +796,7 @@ export class GruppenDienst {
 
   /** Sitzt er am Tisch, den die Gruppe gestartet hat, und die Partie ist jung genug? */
   private amGruppentisch(gruppe: Gruppe, kontoId: string, jetzt: number): boolean {
+    if (gruppe.arenaStart?.sitze.has(kontoId) && jetzt - gruppe.arenaStart.am <= SPIEL_SCHONFRIST_MS) return true;
     const t = gruppe.tisch;
     return !!t && t.teilnehmer.includes(kontoId) && jetzt - t.am <= SPIEL_SCHONFRIST_MS;
   }
@@ -658,6 +831,8 @@ export class GruppenDienst {
   }
 
   private sicht(gruppe: Gruppe, kontoId: string): GruppenSicht {
+    const fenster = gruppe.arena && gruppe.arenaSucheSeit !== undefined
+      ? this.arenaFenster(gruppe.arena).find(f => f.includes(gruppe)) : null;
     return {
       id: gruppe.id,
       code: gruppe.code,
@@ -672,9 +847,17 @@ export class GruppenDienst {
         skin: this.skins.get(m.kontoId) ?? null,
         zubehoer: this.zubehoer.get(m.kontoId) ?? [],
       })),
-      modus: { spiel: gruppe.modus.spiel, art: gruppe.modus.art },
+      modus: { ...gruppe.modus },
+      arena: gruppe.arena,
+      ...(gruppe.arenaStart?.sitze.has(kontoId) && this.jetzt() - gruppe.arenaStart.am < 60000
+        ? { arenaSitz: { ...gruppe.arenaStart.sitze.get(kontoId)!, spiel: gruppe.arenaStart.spiel } } : {}),
+      countdownRest: gruppe.countdown ? Math.max(0, gruppe.countdown.bis - this.jetzt()) : null,
+      startFehler: gruppe.startFehler,
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
-      suche: gruppe.suche ? this.suchSicht(gruppe.suche, kontoId) : null,
+      suche: fenster && gruppe.arena ? {
+        gameId: gruppe.arena, restMs: Math.max(0, fenster[0]!.arenaSucheSeit! + 30_000 - this.jetzt()),
+        suchende: fenster.reduce((n, g) => n + g.mitglieder.length, 0),
+      } : gruppe.suche ? this.suchSicht(gruppe.suche, kontoId) : null,
     };
   }
 

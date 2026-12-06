@@ -96,3 +96,19 @@ Anfang nahtlos aneinanderpassen), `filz.webp` (Kompassrose), Kartenmotive
 `kakao` und `rettungsring` (wer ins Wasser fiel). Aussehen:
 `minispiele/brobluff/taverne.css`; Fernrohr und Platsch-Spritzer liegen nur
 im Archiv.
+
+## Bauernskat: die Bauernstube
+
+`public/kartentisch/bauernskat/`: Raum hoch (1440 × 2160) und quer
+(2160 × 1440) — Holzstube im Winter mit Sprossenfenster, rot karierten
+Vorhängen, Petroleumlampe, Kuhglocke und bemalten Tellern; `rand.webp`
+(Kiefernholz, **800 × 800, `border-image-slice: 100`** — der gemalte Rand
+belegt rund 74 px, die Ecken bis 90 px, gemessen am Alphakanal), Requisiten
+`krug` (Steinkrug, links) und `aepfel` (Apfelschale, rechts). Kein eigenes
+Tuch: Der Filz kommt wie überall aus der gewählten Szenerie. Gemalt mit
+codex nach dem Stil der vorhandenen Räume, vergrößert mit Real-ESRGAN,
+freigestellt über Magenta-Schlüssel, gewandelt mit `wandeln.mjs szene`.
+Originale samt Aufträgen unter `kartentisch-art/bauernskat`; Kerze und
+Brezel sind gemalt, aber nicht eingebaut. Aussehen:
+`minispiele/bauernskat/bauernskat.css` — hochkant zwei Reihen zu vier je
+Auslage, quer eine Reihe zu acht mit Schildern links und Stich rechts.

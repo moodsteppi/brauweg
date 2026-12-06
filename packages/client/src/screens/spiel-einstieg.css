@@ -13,7 +13,7 @@
   position: fixed;
   inset: 0;
   z-index: 5;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -23,6 +23,13 @@
   -webkit-tap-highlight-color: transparent;
   --hb-oben: env(safe-area-inset-top, 0px);
 }
+.spe.tisch-verbindet {
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  background: #102b23;
+}
+.tisch-verbindet > div:last-child { display: flex; gap: .5rem; }
 .spe-rolle {
   flex: 1;
   min-height: 0;

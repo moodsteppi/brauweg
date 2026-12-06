@@ -10,6 +10,36 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
+    <!-- Tablet (iPad): Die Oberflaeche ist fuer Handybreite gebaut. Statt
+         einer schmalen Spalte mit dunklen Raendern legen wir das Layout auf
+         eine feste CSS-Breite und lassen WebKit es auf den Bildschirm
+         skalieren. Alles waechst gleichmaessig mit, auch px-Angaben, fixe
+         Ebenen und vh/dvh. Die Spaltenbreite oeffnet sich ueber
+         html.tablet und --app-breite (styles.css). Tom, 03.12.2026. -->
+    <script>
+      (function () {
+        var KURZ = 740;
+        var meta = document.querySelector('meta[name="viewport"]');
+        function istTablet() {
+          var kurz = Math.min(screen.width, screen.height);
+          var grob = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+          return grob && kurz >= 700;
+        }
+        function anpassen() {
+          if (!meta || !istTablet()) return;
+          document.documentElement.classList.add('tablet');
+          var quer = window.innerWidth > window.innerHeight;
+          var kurz = Math.min(screen.width, screen.height);
+          var lang = Math.max(screen.width, screen.height);
+          var breite = Math.round(quer ? (KURZ * lang) / kurz : KURZ);
+          document.documentElement.classList.toggle('tablet-quer', quer);
+          meta.setAttribute('content', 'width=' + breite + ', viewport-fit=cover, user-scalable=no');
+        }
+        anpassen();
+        window.addEventListener('orientationchange', function () { setTimeout(anpassen, 50); });
+        window.addEventListener('resize', anpassen);
+      })();
+    </script>
     <meta name="theme-color" content="#1a3f7a" />
     <meta
       name="description"

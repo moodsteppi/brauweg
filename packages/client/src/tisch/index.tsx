@@ -642,7 +642,8 @@ export function Wartebereich({
                 )}
               </button>
             )}
-            {!seat.displayName && seat.isBot && (
+            {/* Am Konto, nicht am Namen: Bots heissen seit dem 04.12.2026 wie Menschen. */}
+            {!seat.accountId && seat.isBot && (
               <button
                 className="doko-seat-btn"
                 disabled={!!botBusy[seat.seat]}

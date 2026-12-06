@@ -17,7 +17,7 @@ import { MAX_PRESSEN } from '@brauweg/manufaktur-kern';
 
 import type { Db } from '../db/types.js';
 import { manufakturAktion, manufakturHeute } from '../manufaktur/dienst.js';
-import { zaehle } from '../statistik.js';
+import { zaehleFuer } from '../statistik.js';
 
 type Grenze = { max: number; timeWindow: string };
 
@@ -76,7 +76,7 @@ export function manufakturRouten(app: FastifyInstance, deps: ManufakturRoutenDep
       const geprueft = aktion.parse(request.body ?? {});
       const antwort = await manufakturAktion(deps.db, accountId, geprueft, new Date(), bei);
       // `typ` ist eines der Literale oben, also ein festes Verzeichnis (statistik.ts).
-      zaehle('manufaktur_aktion', { modus: geprueft.typ });
+      zaehleFuer(accountId, 'manufaktur_aktion', { modus: geprueft.typ });
       return reply.send(antwort);
     },
   );

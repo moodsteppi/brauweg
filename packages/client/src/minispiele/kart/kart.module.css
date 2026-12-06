@@ -1,0 +1,478 @@
+/* Probe des Pinguin-Kartrennens (ProbeKart.tsx). Schrift und Gold wie die neue Startseite. */
+.seite {
+  --k-gold: #ffd75a;
+  --k-gold-tief: #e9a91a;
+  --k-anz: 'Lilita One', system-ui, sans-serif;
+  --k-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #4f9fe3;
+  color: #fff;
+  font-family: var(--k-txt);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.buehne {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- Anzeige oben ---------- */
+.kopf {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 10px rgba(0, 0, 0, 0.35);
+}
+.platz {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--k-anz);
+}
+.platz strong {
+  font-size: 58px;
+  line-height: 1;
+  color: var(--k-gold);
+  -webkit-text-stroke: 2px #6b3d08;
+}
+.platz span {
+  font-size: 22px;
+}
+.mitte {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: rgba(20, 12, 5, 0.45);
+}
+.runde {
+  font-family: var(--k-anz);
+  font-size: 20px;
+}
+.zeit {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 14px;
+}
+.fach {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  background: rgba(20, 40, 70, 0.45);
+  box-shadow: inset 0 0 12px rgba(120, 200, 255, 0.4);
+}
+.fach[data-voll] {
+  border-color: var(--k-gold);
+  animation: fach 0.6s ease-in-out infinite alternate;
+}
+.fachZeichen {
+  font-size: 38px;
+}
+@keyframes fach {
+  to {
+    transform: scale(1.08);
+  }
+}
+
+.drift {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--k-anz);
+  font-size: 22px;
+  letter-spacing: 1px;
+  pointer-events: none;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  opacity: 0.9;
+}
+.drift[data-stufe='1'] {
+  color: #7cc8ff;
+}
+.drift[data-stufe='2'] {
+  color: #ffb24a;
+}
+.drift[data-stufe='3'] {
+  color: #d58bff;
+  font-size: 26px;
+}
+
+.ampel {
+  position: absolute;
+  top: 28%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--k-anz);
+  font-size: 110px;
+  color: var(--k-gold);
+  -webkit-text-stroke: 4px #6b3d08;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: ampel 1s ease-out infinite;
+}
+.ampel[data-los] {
+  color: #7ee36f;
+  -webkit-text-stroke-color: #1f5a17;
+  font-size: 90px;
+}
+@keyframes ampel {
+  from {
+    transform: scale(1.35);
+    opacity: 0.4;
+  }
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---------- Steuerung unten ---------- */
+.steuerung {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  padding: 0 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.steuerung button {
+  font: inherit;
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.pfeile {
+  display: flex;
+  gap: 12px;
+}
+.pfeile button {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  background: rgba(20, 12, 5, 0.38);
+  font-size: 30px;
+}
+.pfeile button:active {
+  background: rgba(255, 215, 90, 0.55);
+}
+.neigenHinweis {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(20, 12, 5, 0.38);
+  font-size: 12px;
+  font-weight: 800;
+}
+.rechts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.itemKnopf {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 3px solid var(--k-gold);
+  background: rgba(20, 40, 70, 0.5);
+  font-size: 28px;
+}
+.itemKnopf:disabled {
+  opacity: 0.35;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.steuerung .driftKnopf {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 0;
+  background: linear-gradient(180deg, var(--k-gold), var(--k-gold-tief));
+  box-shadow: 0 6px 0 #a5740c, 0 10px 20px rgba(0, 0, 0, 0.35);
+  color: #3a2208;
+  font-family: var(--k-anz);
+  font-size: 22px;
+}
+.steuerung .driftKnopf:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #a5740c;
+}
+
+/* ---------- Start und Ziel ---------- */
+/* Das Startblatt steht unten: Oben kreist die Kamera um das eigene Kart. */
+.blatt[data-unten] {
+  top: auto;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+}
+.blatt {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 24rem);
+  box-sizing: border-box;
+  padding: 22px 20px 20px;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 215, 90, 0.6);
+  background: linear-gradient(180deg, rgba(58, 34, 12, 0.94), rgba(30, 17, 6, 0.96));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+.blatt h1 {
+  margin: 2px 0 6px;
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: 34px;
+  color: var(--k-gold);
+}
+.oben {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e9d3ad;
+}
+.klein {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #f1e2c6;
+}
+.frage {
+  margin: 6px 0 8px;
+  font-weight: 800;
+}
+.wahl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.wahl button,
+.los {
+  font: inherit;
+  cursor: pointer;
+}
+.wahl button {
+  min-height: 48px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 215, 90, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-weight: 800;
+}
+.wahl button[data-an] {
+  border-color: var(--k-gold);
+  background: rgba(255, 215, 90, 0.2);
+}
+.tipps {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 12px;
+  color: #f1e2c6;
+  display: grid;
+  gap: 6px;
+}
+.blatt .los {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--k-gold), var(--k-gold-tief));
+  box-shadow: 0 5px 0 #a5740c;
+  color: #3a2208;
+  font-family: var(--k-anz);
+  font-size: 22px;
+}
+.ergebnis {
+  margin: 10px 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.ergebnis li {
+  display: grid;
+  grid-template-columns: 26px 14px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+}
+.ergebnis li[data-ich] {
+  background: rgba(255, 215, 90, 0.22);
+}
+.ergebnis i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.ergebnis b {
+  text-align: left;
+}
+.ergebnis em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Bremse und Ansagen (Schnitt 2) ---------- */
+.links {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+/* Klein und abseits: Die Bremse braucht man selten, sie soll das Lenken nicht verdrängen. */
+.steuerung .bremsKnopf {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(120, 20, 10, 0.45);
+  font-size: 20px;
+}
+.steuerung .bremsKnopf:active {
+  background: rgba(220, 60, 40, 0.7);
+}
+.ansage {
+  position: absolute;
+  top: 46%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--k-anz);
+  font-size: 30px;
+  color: #fff;
+  -webkit-text-stroke: 2px #6b3d08;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: ansage 1.4s ease-out forwards;
+}
+@keyframes ansage {
+  from {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+/* ---------- Querformat (Robin, 06.12.2026: nur quer) ---------- */
+/* Hochkant: Bitte drehen. Das Rennen hält an, solange das hier steht. */
+.drehen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: rgba(30, 17, 6, 0.92);
+  text-align: center;
+}
+.drehen b {
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: 30px;
+  color: var(--k-gold);
+}
+.drehen span:last-child {
+  font-size: 14px;
+  color: #f1e2c6;
+}
+.drehenZeichen {
+  font-size: 64px;
+  animation: drehen 1.8s ease-in-out infinite;
+}
+@keyframes drehen {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (orientation: landscape) {
+  /* Die Daumen liegen unten in den Ecken: links lenken, rechts Drift und Item nebeneinander. */
+  .steuerung {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 0 max(18px, env(safe-area-inset-left)) 0 max(18px, env(safe-area-inset-right));
+  }
+  .rechts {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .kopf {
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  .platz strong {
+    font-size: 48px;
+  }
+  .ampel {
+    top: 16%;
+    font-size: 96px;
+  }
+  .drift {
+    top: 30%;
+  }
+  .ansage {
+    top: 38%;
+  }
+  /* Das Startblatt rechts, damit links die Kamera um das Kart kreist; zu hoch für den Schirm: rollen. */
+  .blatt,
+  .blatt[data-unten] {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: min(46vw, 24rem);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 16px 18px;
+  }
+  .blatt h1 {
+    font-size: 28px;
+  }
+  .tipps {
+    margin: 10px 0;
+  }
+  /* Der Los-Knopf bleibt sichtbar, auch wenn die Tipps rollen müssen. */
+  .blatt .los {
+    position: sticky;
+    bottom: 0;
+  }
+}

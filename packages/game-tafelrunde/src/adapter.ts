@@ -221,6 +221,13 @@ const meta: GameMeta = {
    * `BOT_TAKT_MS`.
    */
   botTaktHoechstMs: BOT_TAKT_MS,
+  /*
+   * Kein Bot für Menschen (Robin, Testrunde 05.12.2026): Wer nicht mitspielt,
+   * kauft nichts und verliert. Ein verlassener Sitz ist deshalb auch nie
+   * mehr am Zug (`amZug` in partie.ts) — sonst warteten die Auffüller-Bots
+   * auf einen Sitz, für den niemand mehr handelt.
+   */
+  ohneBotVertretung: true,
 };
 
 export const tafelrunde: GameModule<

@@ -15,6 +15,10 @@ describe('Bahnen der Probe', () => {
     expect(probebahn('zonen').karte).toBe(PROBE_ZONEN);
     expect(probebahn('gibt-es-nicht')).toBe(PROBEBAHNEN.burgtor);
     expect(probebahn(null)).toBe(PROBEBAHNEN.burgtor);
+    // Geerbte Objekteinträge sind keine Bahn.
+    expect(probebahn('constructor')).toBe(PROBEBAHNEN.burgtor);
+    // Echte neue Bahnen gehen über ihre Kennung (seit dem 06.12.2026).
+    expect(probebahn('neu-vulkangipfel-1-basaltsaeulen').karte.id).toBe('neu-vulkangipfel-1-basaltsaeulen');
   });
 
   it('„zonen" enthält jede der neun Zonenarten', () => {
@@ -63,8 +67,8 @@ describe('Kurse der Bühne', () => {
     }
   });
 
-  it('die drei Kurse heißen wie im Modul', () => {
-    expect(KURSE3D.map((k) => k.kennung)).toEqual(['burghof', 'piratenbucht', 'eisberg']);
+  it('die Kurse heißen wie im Modul', () => {
+    expect(KURSE3D.map((k) => k.kennung)).toEqual(['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel']);
     expect(kursVon('eisberg').ordner).toBe('eisberg');
     expect(kursVon('burghof').ordner).toBe('');
   });
@@ -80,11 +84,16 @@ describe('Kurse der Bühne', () => {
     }
   });
 
-  it('jedes Ersatzmodell ist eines, das der Burghof wirklich hat', () => {
+  it('jedes Ersatzmodell ist eines, das der Burghof (oder der genannte Kurs) wirklich hat', () => {
     const burghof = new Set(modellwuensche(kursVon('burghof')).map((m) => m.modell));
     for (const kurs of KURSE3D) {
       for (const wunsch of modellwuensche(kurs)) {
-        if (wunsch.ersatz !== undefined) expect(burghof.has(wunsch.ersatz), `${kurs.kennung}: ${wunsch.modell} → ${wunsch.ersatz}`).toBe(true);
+        if (wunsch.ersatz === undefined) continue;
+        const [aus, name] = wunsch.ersatz.split('/');
+        // `kurs/name` leiht bei einem anderen Kurs — dann muss der es selbst führen.
+        const vorrat = name ? new Set(modellwuensche(kursVon(aus)).map((m) => m.modell)) : burghof;
+        if (name) expect(kursVon(aus).kennung, `${kurs.kennung}: Kurs ${aus}`).toBe(aus);
+        expect(vorrat.has(name ?? wunsch.ersatz), `${kurs.kennung}: ${wunsch.modell} → ${wunsch.ersatz}`).toBe(true);
       }
     }
   });

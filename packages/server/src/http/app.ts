@@ -62,16 +62,18 @@ import { tanksRouten } from './brotanks-routen.js';
 import { buildingRouten } from './building-routen.js';
 import { flyingbroRouten } from './flyingbro-routen.js';
 import { manufakturRouten } from './manufaktur-routen.js';
+import { brosiedlerRouten } from './brosiedler-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
+import { statistikRouten } from './statistik-routen.js';
 import { teamRouten } from './team-routen.js';
 import { gastkontoZaehlen } from '../herkunft.js';
-import { zaehle } from '../statistik.js';
+import { zaehleFuer } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
 import { bockRouten } from './bock-routen.js';
 import { gruppenRouten } from './gruppe-routen.js';
-import type { GruppenDienst } from '../gruppe/dienst.js';
+import type { ArenaReservieren, GruppenDienst } from '../gruppe/dienst.js';
 import type { BockDienst } from '../bock/dienst.js';
 import type { PushAnlaesse } from '../push/anlaesse.js';
 import { verifyPassword } from '../auth/secrets.js';
@@ -81,12 +83,13 @@ import {
   daysUntilBirthday,
   isBirthdayToday,
 } from '../birthday.js';
-import { CARD_BACKS, CARD_DECKS, DEFAULT_CARD_BACK, DEFAULT_CARD_DECK } from '../decks.js';
+import { CARD_BACKS, CARD_DECKS, DEFAULT_CARD_BACK, DEFAULT_CARD_DECK, standardBlatt } from '../decks.js';
 import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
 import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
 import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
+import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
 import { offeneWegBelohnungen, wegFuer, wegHolen } from '../trophaeenweg.js';
@@ -108,7 +111,7 @@ import {
 } from '../games/registry.js';
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
-import { kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
+import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
 import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
@@ -208,7 +211,7 @@ import {
   stelleAnfrage,
   zieheAnfrageZurueck,
 } from '../tables/anfragen.js';
-import type { Vermittlung } from '../suche/vermittlung.js';
+import { rundenFuer, rundenWahl, type Vermittlung } from '../suche/vermittlung.js';
 import type { Suchstand } from '../suche/schlange.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import { schnellspielRouten } from './schnellspiel-routen.js';
@@ -307,9 +310,10 @@ export const FUNKTION_ZU_ROUTE: readonly (readonly [Funktion, RegExp, string?])[
   ['lernpfad', /^\/api\/lernpfad(\/|$)/],
   ['prosubway', /^\/api\/runner(\/|$)/],
   ['flyingbro', /^\/api\/flyingbro(\/|$)/],
+  ['brosiedler', /^\/api\/brosiedler(\/|$)/],
   ['clankrieg', /^\/api\/clubs\/:clubId\/war(\/|$)/],
   ['clanchat', /^\/api\/clubs\/:clubId\/messages(\/|$)/],
-  ['shop', /^\/api\/shop\/(pakete|truhen)(\/|$)/],
+  ['shop', /^\/api\/shop\/(pakete|truhen|startgeschenk)(\/|$)/],
   ['abstimmung', /^\/api\/games\/:gameId\/vote$/],
   ['profilbild', /^\/api\/me$/, 'PATCH'],
   ['figur', /^\/api\/me\/figur$/],
@@ -359,6 +363,7 @@ export interface AppDeps {
   readonly bock?: BockDienst;
   /** Die Gruppe der neuen Startseite; fehlt sie, baut `gruppenRouten` sie selbst. */
   readonly gruppe?: GruppenDienst;
+  readonly arenaReservieren?: ArenaReservieren;
   readonly cookieSecure: boolean;
   readonly sessionTtlDays: number;
   /** Verzeichnis des gebauten Clients. Fehlt es, liefert der Server nur die API. */
@@ -1049,6 +1054,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
+  // Besuch, geoeffnetes Spiel, Kalendertuer: was nur der Client weiss — siehe dort.
+  statistikRouten(app, {
+    kontoVielleicht: async (request) =>
+      (await sessionFromToken(deps.db, sessionToken(request)).catch(() => null))?.accountId ?? null,
+  });
+
   // brotool-Dashboard und Muenz-Codes — siehe dort.
   teamRouten(app, {
     db: deps.db,
@@ -1075,10 +1086,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
+  // Brosiedler: nur die Sicherung der Spielstände, gerechnet wird auf dem Gerät.
+  brosiedlerRouten(app, {
+    db: deps.db,
+    requireAccount,
+    limitSchreiben: LIMIT_SCHREIBEN,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+  });
+
   // BroweG-Bock: Serie aus mehreren Stationstischen — siehe src/bock/dienst.ts.
   bockRouten(app, { db: deps.db, runtime: deps.runtime, bock: deps.bock, vermittlung: deps.vermittlung, umfang, requireAccount, plattform: plattformVon, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   // Die Gruppe der neuen Startseite (src/gruppe/dienst.ts).
-  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, vermittlung: deps.vermittlung, umfang, plattform: plattformVon, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
+  gruppenRouten(app, { db: deps.db, runtime: deps.runtime, gruppe: deps.gruppe, arenaReservieren: deps.arenaReservieren, vermittlung: deps.vermittlung, umfang, plattform: plattformVon, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   tanksRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   buildingRouten(app, { db: deps.db, requireAccount, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
 
@@ -1262,12 +1281,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .where(eq(s.accountGameTheme.accountId, accountId));
     const schachPinguinErlaubt = await darfBenutzen(deps.db, accountId, 'blatt', 'schach-pinguin', entitlementsFor(account).ownsEverything);
     const themes = Object.fromEntries(
-      registry.all().map((meta) => {
-        const zeile = gespeicherte.find((z) => z.gameId === meta.id);
+      [...registry.all().map(g => g.id), 'schwimmen'].map((id) => {
+        const zeile = gespeicherte.find((z) => z.gameId === id);
         return [
-          meta.id,
+          id,
           {
-            cardDeck: zeile?.cardDeck === 'schach-pinguin' && !schachPinguinErlaubt ? DEFAULT_CARD_DECK : zeile?.cardDeck ?? DEFAULT_CARD_DECK,
+            cardDeck: zeile?.cardDeck === 'schach-pinguin' && !schachPinguinErlaubt ? DEFAULT_CARD_DECK : zeile?.cardDeck ?? standardBlatt(id),
             tableScene: zeile?.tableScene ?? DEFAULT_TABLE_SCENE,
             cardBack: zeile?.cardBack ?? DEFAULT_CARD_BACK,
           },
@@ -1615,7 +1634,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .parse(request.body);
     const antwort = await runnerLauf(deps.db, accountId, body);
     // Erst nach Pruefung und Verbuchung; ohne die Zahlen des Laufs (statistik.ts).
-    zaehle('runner_lauf');
+    zaehleFuer(accountId, 'runner_lauf');
     return reply.send(antwort);
   });
 
@@ -1694,6 +1713,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       // weiter: Der Tages-Shop kauft ueber genau diese Route.
       if (waehrung === 'gems' && !imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
       if (waehrung === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      // Edelsteine kaufen alles (Robin, 02.12.2026): jedes kaufbare Stueck
+      // jederzeit zum Katalogpreis, der Tages-Deal guenstiger. Mit Muenzen
+      // bleibt es beim Tagesmarkt — genau das unterscheidet die Waehrungen.
+      if (waehrung === 'gems') return reply.send(await kaufen(deps.db, accountId, itemId, 'gems'));
       // Klanghalle, Wappen und eigenständige Spielinhalte behalten ihren bisherigen Kaufweg.
       const ware = wareMit(itemId);
       if (ware && !['blatt', 'ruecken', 'szene'].includes(ware.art)) return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
@@ -1704,6 +1727,36 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return reply.send(await marktKaufen(deps.db, accountId, itemId, tag));
     },
   );
+
+  /**
+   * Ein Sonderangebot kaufen (angebote.ts): die Pakete gegen Edelsteine und
+   * das Paket der Woche gegen Muenzen. Dieselben Sperren wie beim
+   * Kosmetikkauf, aber an der Waehrung des Pakets: Gegen Muenzen geht es
+   * ueberall, auch in der App; gegen Edelsteine nur mit Shop im Umfang und
+   * nicht aus der App.
+   */
+  app.post(
+    '/api/shop/angebote/:angebotId/buy',
+    { config: { rateLimit: LIMIT_SCHREIBEN } },
+    async (request, reply) => {
+      const accountId = await requireAccount(request);
+      const { angebotId } = z
+        .object({ angebotId: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/) })
+        .parse(request.params);
+      if (paketWaehrung(angebotId) === 'gems') {
+        if (!imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
+        if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      }
+      return reply.send(await angebotKaufen(deps.db, accountId, angebotId));
+    },
+  );
+
+  /** Das Startgeschenk: einmal Edelsteine je Konto. Die Umfang-Sperre steht in FUNKTION_ZU_ROUTE. */
+  app.post('/api/shop/startgeschenk', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+    return reply.send(await startgeschenkHolen(deps.db, accountId));
+  });
 
   /**
    * Ein Paket gegen Edelsteine kaufen — heute die drei Muenzpakete.
@@ -1887,7 +1940,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .parse(request.params);
       // all() statt get(): Auch Vorschau-Spiele duerfen eingestellt werden,
       // get() kennt nur die spielbaren.
-      if (!registry.all().some((m) => m.id === gameId)) throw notFound('gameNotPlayable');
+      if (gameId !== 'schwimmen' && !registry.all().some((m) => m.id === gameId)) throw notFound('gameNotPlayable');
 
       const body = z
         .object({
@@ -1926,6 +1979,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       }
       if (
         body.cardDeck &&
+        !(gameId === 'schwimmen' && body.cardDeck === 'pinguin') &&
         !(await darfBenutzen(deps.db, accountId, 'blatt', body.cardDeck, alles))
       ) {
         throw forbidden('itemNotOwned');
@@ -1944,7 +1998,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .values({
           accountId,
           gameId: gameId as GameId,
-          ...(body.cardDeck ? { cardDeck: body.cardDeck } : {}),
+          cardDeck: body.cardDeck ?? standardBlatt(gameId),
           ...(body.tableScene ? { tableScene: body.tableScene } : {}),
           ...(body.cardBack ? { cardBack: body.cardBack } : {}),
         })
@@ -2109,7 +2163,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const sicht = kalenderSicht(
       umfang.kalender,
       kalenderGilt(umfang.kalender, plattformVon(request)),
-      (spiel) => isPlayable(spiel as GameId) || (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
+      (spiel) =>
+        isPlayable(spiel as GameId) ||
+        KALENDER_OHNE_MODUL.includes(spiel) ||
+        (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
     );
     if (!sicht.aktiv || !umfang.kalender) return sicht;
     const sitzung = await sessionFromToken(deps.db, sessionToken(request));
@@ -2246,6 +2303,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       rounds: Object.fromEntries(
         seatCounts.map((seats) => [seats, module.meta.suggestedRounds(seats)]),
       ),
+      /*
+       * Seit dem 05.12.2026: was die Spielwahl als Rundenzahl anbietet
+       * (`rundenWahl`, leer = keine Wahl) und was ohne Wahl gilt.
+       */
+      rundenWahl: Object.fromEntries(seatCounts.map((seats) => [seats, rundenWahl(gameId as GameId, seats)])),
+      rundenStandard: Object.fromEntries(seatCounts.map((seats) => [seats, rundenFuer(gameId as GameId, seats)])),
+      suchSitze: module.meta.suchSitze ?? null,
       /*
        * Seit dem 22.09.2026: Daten, mit denen ein Bildschirm den Regelsatz vor
        * der Partie einstellen laesst (Golf: Kurse und Themen), und ob er das
@@ -2801,10 +2865,27 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post('/api/tables/:tableId/leave', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
     const { tableId } = z.object({ tableId: z.string().uuid() }).parse(request.params);
+    // `endgueltig`: Die Startseite verlaesst eine LAUFENDE Partie ausdruecklich (X, „Tisch
+    // verlassen“, mit Hinweis auf die Trophaeen). Ohne die Angabe bleibt alles wie bisher —
+    // die Spielbildschirme rufen `leave` auch beim blossen Zurueck, und das darf keine laufende
+    // Partie aufgeben.
+    const { endgueltig } = z.object({ endgueltig: z.boolean().optional() }).parse(request.body ?? {});
     if (await verlasseKiTisch(deps.db, tableId, accountId)) {
       await deps.runtime.verwirf(tableId);
     } else {
-      await leaveLobby(deps.db, tableId, accountId);
+      const { table } = await tableWithSeats(deps.db, tableId);
+      if (table.status === 'running' && (table.gameId === 'wuerfelglanz' || endgueltig)) {
+        // Ein Bot uebernimmt den Sitz fuer den Rest der Partie (`markLeft`), die Strafe bucht
+        // das Ende der Partie. Vermerkt wird es am Sitz, sonst boete die Startseite den Tisch
+        // gleich wieder als „Weiterspielen“ an (Test Robin und Tom, 05.12.2026).
+        await deps.runtime.verlasseLaufendenTisch(tableId, accountId);
+        await deps.db
+          .update(s.tableSeat)
+          .set({ verlassenAm: new Date() })
+          .where(and(eq(s.tableSeat.tableId, tableId), eq(s.tableSeat.accountId, accountId)));
+      } else if (table.gameId !== 'wuerfelglanz' || table.status === 'waiting') {
+        await leaveLobby(deps.db, tableId, accountId);
+      }
     }
     deps.runtime.notify(tableId);
     return reply.send({ ok: true });

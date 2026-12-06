@@ -33,8 +33,8 @@ export interface BuehnenrahmenProps {
   ziel: React.MutableRefObject<Zielwissen>;
   /** Die Modelle des Kurses sind geladen — das Ladebild kann weg. */
   onBereit?: () => void;
-  /** Die Bühne zeigt die Draufsicht statt 3D (kein WebGL, Kontext verloren). */
-  onRueckfall?: (grund: Rueckfallgrund) => void;
+  /** Die Bühne zeigt die Draufsicht statt 3D (kein WebGL, Kontext verloren) — `null`: wieder 3D. */
+  onRueckfall?: (grund: Rueckfallgrund | null) => void;
 }
 
 export default function Buehnenrahmen(props: BuehnenrahmenProps): React.JSX.Element {

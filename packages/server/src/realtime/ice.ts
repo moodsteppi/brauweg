@@ -8,6 +8,7 @@ type Raum = {
   spiel: EisPartie;
   host: string;
   offen: boolean;
+  heimstart?: boolean;
   seit: number;
   leerSeit: number;
   abmeldungen: Map<string, number>;
@@ -41,10 +42,11 @@ export class IceGateway {
           continue;
         }
         if (
-          r.offen &&
+          (r.offen || r.heimstart) && r.leitungen.size > 0 && !r.abmeldungen.size &&
           r.spiel.phase === "lobby" &&
-          (r.spiel.spieler.length === 4 || Date.now() - r.seit > 30000)
+          (r.heimstart || r.spiel.spieler.length === 4 || Date.now() - r.seit > 30000)
         ) {
+          r.heimstart = false;
           this.auffuellen(r);
           r.spiel.spieler.forEach((p) => (p.bereit = true));
           r.spiel.starten();
@@ -98,6 +100,43 @@ export class IceGateway {
         true,
       );
   }
+  private neuerRaum(offen: boolean): Raum {
+    if (this.raeume.size >= 100)
+      throw Error("Gerade sind alle Arenen belegt.");
+    const code = randomBytes(4).toString("hex").toUpperCase();
+    const raum: Raum = {
+      code,
+      spiel: new EisPartie(randomBytes(4).readUInt32LE()),
+      host: "",
+      offen,
+      seit: Date.now(),
+      leerSeit: Date.now(),
+      abmeldungen: new Map(),
+      leitungen: new Map(),
+      schluessel: new Map(),
+    };
+    this.raeume.set(code, raum);
+    return raum;
+  }
+
+  heimrunde(namen: string[], online: boolean) {
+    const raum = this.neuerRaum(online);
+    const sitze = namen.map(name => {
+      const id = randomBytes(8).toString('hex');
+      const token = randomBytes(24).toString('hex');
+      raum.spiel.hinzufuegen(id, name);
+      raum.host ||= id;
+      raum.schluessel.set(token, id);
+      raum.abmeldungen.set(id, Date.now());
+      const spieler = raum.spiel.spieler.find(p => p.id === id)!;
+      spieler.verbunden = false;
+      spieler.bereit = true;
+      return {code: raum.code, token};
+    });
+    raum.heimstart = !online;
+    return sitze;
+  }
+
   private verbinden(ws: WebSocket) {
     this.anschluesse.add(ws);
     let raum: Raum | undefined,
@@ -155,21 +194,7 @@ export class IceGateway {
             if (n.art === "beitreten" && !raum)
               throw Error("Diesen Raum gibt es nicht.");
             if (!raum) {
-              if (this.raeume.size >= 100)
-                throw Error("Gerade sind alle Arenen belegt.");
-              const code = randomBytes(4).toString("hex").toUpperCase();
-              raum = {
-                code,
-                spiel: new EisPartie(randomBytes(4).readUInt32LE()),
-                host: "",
-                offen: n.art === "online",
-                seit: Date.now(),
-                leerSeit: Date.now(),
-                abmeldungen: new Map(),
-                leitungen: new Map(),
-                schluessel: new Map(),
-              };
-              this.raeume.set(code, raum);
+              raum = this.neuerRaum(n.art === "online");
             }
             id = randomBytes(8).toString("hex");
             if (
@@ -198,6 +223,12 @@ export class IceGateway {
           raum.leitungen.set(id, ws);
 
           raum.spiel.spieler.find((p) => p.id === id)!.verbunden = true;
+          if (raum.heimstart && raum.spiel.spieler.every(p => p.verbunden)) {
+            this.auffuellen(raum);
+            raum.spiel.spieler.forEach(p => { p.bereit = true; });
+            raum.spiel.starten();
+            raum.heimstart = false;
+          }
           this.verteilen(raum);
           return;
         }

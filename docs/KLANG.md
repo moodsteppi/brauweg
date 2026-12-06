@@ -23,6 +23,8 @@ Seite nachgesehen, nicht der Sammlung geglaubt, in der sie stehen.
 | Casino Audio | <https://kenney.nl/assets/casino-audio> | CC0 | Karten legen, geben, mischen, Stich einziehen, Kauf, Truhe |
 | Interface Sounds | <https://kenney.nl/assets/interface-sounds> | CC0 | Dran, Ansage, Zuruf, Rundenende, Fehler, Tipp, Blatt auf/zu, Schalter, das ganze Paket „Glas" |
 | Music Jingles | <https://kenney.nl/assets/music-jingles> | CC0 | Stufenaufstieg, Sieg, Niederlage |
+| Impact Sounds | <https://kenney.nl/assets/impact-sounds> | CC0 | Tafelrunde-Kampf: Hieb, Fernschuss, Schild, Wucht, Fallen |
+| RPG Audio | <https://kenney.nl/assets/rpg-audio> | CC0 | Tafelrunde-Kampf: Klinge, allgemeiner Fähigkeitston |
 
 ### Musik — OpenGameArt
 
@@ -116,36 +118,23 @@ ist kein Randfall — dort läuft die Beta.
 
 ## Musik
 
-Vier Stücke, alle CC0 von OpenGameArt, zusammen 5,2 MB. Ausgesucht nach dem,
-was zu einem Kartenabend passt: Harfe, ruhig, ohne Gesang und ohne Bogen, der
-irgendwo hin will. Wer sie tauschen möchte, legt eine Datei desselben Namens
-hin.
+Die fünf am 04.12.2026 für die App gelieferten MP3s bilden eine gemeinsame Playlist.
+Nach dem fünften Stück beginnt die Folge von vorn. Die vier bisherigen Kennungen
+bleiben für gespeicherte Einstellungen und Käufe erhalten. Die Auslieferung
+verwendet 112 kbit/s Stereo und lädt jeweils das aktuelle Stück.
 
-Ein neues Stück ist eine Zeile und eine Datei:
+| Datei im Spiel | Gelieferte Aufnahme |
+|---|---|
+| musik-stube.mp3 | Der kleine Pinguin beim Kartentisch |
+| musik-wiese.mp3 | Warm Table Talk |
+| musik-traeume.mp3 | Browort and Quadorle |
+| musik-dorf.mp3 | Holztr Am Spieltisch |
+| musik-werkstatt.mp3 | Penguin Workshop Waltz |
 
-```
-musik('stube', 400)        →  public/klang/musik-stube.mp3
-```
+### Ablage
 
-**Kenney hat keine Schleifen**, nur Jingles, und FreePD ist inzwischen
-dauerhaft geschlossen — die Suche führt also nicht dorthin zurück.
-OpenGameArt hat eine CC0-Sammlung unter
-<https://opengameart.org/content/cc0-music-0>; sie ist nutzergepflegt,
-**deshalb die Lizenz immer auf der Einzelseite nachsehen** und nicht der
-Sammlung glauben.
-
-### Ab wann Musik nicht mehr ins Repo gehört
-
-Beschlossen ist: **je Biom eine Schleife, dazu je Spiel eigene.** Das sind
-sechs plus zwei, und damit kippt die Rechnung.
-
-| Umfang | Größe | Wo |
-|---|---|---|
-| 1–2 Stücke | bis 3 MB | Repo, `public/klang/` |
-| **3–4 Stücke** | **bis 6 MB** | **Repo — hier stehen wir gerade, bei 5,2 MB** |
-| ab 5 Stücken | 8 MB und mehr | eigener Ort |
-
-**Das nächste Stück ist also das, bei dem der Umzug ansteht.** Nicht später.
+Die fünf optimierten Dateien liegen zusammen unter 8 MB. Für zukünftige
+größere Musikpakete ist ein eigener Ablageort vorbereitet.
 
 Der Grund ist derselbe wie bei den Bildern: Railway lädt bei jedem Deploy das
 ganze Repo. 8 MB Musik, die kein Build anfasst und die die meisten Spieler nie
@@ -260,3 +249,39 @@ Mono-MP3 nach dem vorhandenen Profil `sfx`. Öffnung beim Tipp mit 75 %,
 Münzen nach 850 ms mit 60 % der eingestellten Lautstärke. Bei reduzierter
 Bewegung beginnt der Münzklang nach 80 ms. Die vorhandene Stummschaltung
 und Klangpaket-Rückfalllogik gelten weiter.
+
+## Kampfklänge der Tafelrunde (03.12.2026)
+
+Robin wollte mehr Klänge, und zwar am PC („Kriegen wir nicht mehr Klänge auf
+meinem PC?"). Das Klangwerkzeug gibt es nur auf dem Mac. Gewandelt wurde
+deshalb am Mood-XPS mit `ffmpeg` (winget, Gyan-Build 9.0.2). Eigene Zahlen
+gibt es dabei nicht: Die Einstellungen sind das Profil `sfx` von oben,
+nachgemessen an den vorhandenen Tönen (`kauf.mp3`, `stufe.mp3`,
+`truhe-auf.mp3`).
+
+- MP3, mono, 44,1 kHz, 64 kbit/s, ohne Metadaten.
+- Zwei Durchgänge, Spitze auf −1 dBFS. Dekodiert landen die Dateien bei
+  0 dB, genau wie die vom Mac: Das ist das Überschießen des MP3-Wandlers,
+  vor dem der Abschnitt „Werkzeug" warnt.
+- Stumme Dateien werden abgelehnt, und es gibt eine Warnung über 40 kB oder
+  4 s. Keine der 16 Dateien kommt in die Nähe, zusammen sind es rund 60 kB.
+
+| Kennung | Datei(en) | Quelle |
+| --- | --- | --- |
+| `kampf-hieb` | `kampf-hieb-1…3` | Impact `impactPunch_medium_000…002` |
+| `kampf-fern` | `kampf-fern-1…3` | Impact `impactGeneric_light_000…002` |
+| `kampf-schild` | `kampf-schild-1, -2` | Impact `impactPlate_heavy_000, 001` |
+| `kampf-wucht` | `kampf-wucht-1, -2` | Impact `impactWood_heavy_000, 001` |
+| `kampf-fall` | `kampf-fall-1, -2` | Impact `impactSoft_heavy_000, 001` |
+| `kampf-klinge` | `kampf-klinge-1…3` | RPG `knifeSlice`, `knifeSlice2`, `chop` |
+| `kampf-faehigkeit` | `kampf-faehigkeit` | RPG `drawKnife3` (von −11 dB angehoben) |
+
+Abgespielt wird leise, nämlich mit 35 % für Treffer und 55 bis 60 % für
+Fähigkeiten und Fallen, und gedrosselt: höchstens ein Kampfklang alle 90 ms,
+und von dem, was gleichzeitig fällt, nur der wichtigste
+(`minispiele/tafelrunde/neu/klaenge.ts`). Feuer, Blitz, Frost und Heilung
+hat keins der beiden Pakete. Die stehen weiter auf der Bestellliste in
+`docs/ASSETS-TAFELRUNDE-NEU.md` und klingen bis dahin mit dem allgemeinen
+Fähigkeitston.
+
+Originale (Ogg und Lizenztext): `brauweg-art/klang/tafelrunde-kampf/`.

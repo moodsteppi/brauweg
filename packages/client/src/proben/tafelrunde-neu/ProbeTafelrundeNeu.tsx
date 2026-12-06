@@ -12,10 +12,11 @@
  * (Marke angetippt: Ring und Pop-up), blatt (Einheitenblatt), regeln, fremd
  * (Mitspieler oben angetippt: sein Brett statt des eigenen), kampf,
  * kampfladen (Kampf mit aufgeklapptem Laden), zuschauen (eigener Kampf
- * vorbei, andere laufen noch), ende.
+ * vorbei, andere laufen noch), ende. Dazu `&uebung` fuer jeden Fall: der
+ * Tisch als Uebungstisch aus dem Lernpfad, mit Tipp zur Lage (uebungstipp.ts).
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { Einheit, TafelrundeSicht } from '../../minispiele/tafelrunde/sicht';
 import { EinstiegSeite } from '../../minispiele/tafelrunde/neu/Einstieg';
@@ -138,6 +139,8 @@ export function ProbeTafelrundeNeu(): React.JSX.Element {
   }
   if (fall === 'ladebild') return <Ladebild erledigt={7} gesamt={19} onAbbrechen={nichts} />;
 
+  if (fall === 'kauf') return <KaufProbe wissen={wissen} />;
+
   const imKampf = fall === 'kampf' || fall === 'kampfladen' || fall === 'zuschauen';
   const sicht =
     imKampf
@@ -173,6 +176,53 @@ export function ProbeTafelrundeNeu(): React.JSX.Element {
       onAktion={nichts}
       onZurueck={nichts}
       onNochmal={nichts}
+      uebung={new URLSearchParams(window.location.search).has('uebung')}
+    />
+  );
+}
+
+/**
+ * `?fall=kauf` — der Kaufflug (Kaufflug.tsx) zum Ansehen: Ein Tipp auf eine
+ * Ladenkarte legt die Einheit auf den ersten freien Bankplatz, so wie es der
+ * Server taete. NUR HIER IN DER PROBE steht diese Regel im Client — der echte
+ * Tisch bekommt den Platz mit der Sicht.
+ */
+function KaufProbe({ wissen }: { wissen: Tischwissen }): React.JSX.Element {
+  const [stand, setStand] = useState({ sicht: RUEST, revision: 1 });
+  const kaufe = (aktion: Aktion): void => {
+    if (aktion.typ !== 'kaufen') return;
+    window.setTimeout(() => {
+      setStand(({ sicht, revision }) => {
+        const eigenes = sicht.eigenes;
+        if (!eigenes) return { sicht, revision };
+        const id = eigenes.laden[aktion.platz];
+        const frei = eigenes.bank.indexOf(null);
+        if (!id || frei < 0) return { sicht, revision: revision + 1 };
+        const laden = [...eigenes.laden];
+        laden[aktion.platz] = null;
+        const bank = [...eigenes.bank];
+        bank[frei] = { id, stufe: 1 };
+        return { sicht: { ...sicht, eigenes: { ...eigenes, laden, bank } }, revision: revision + 1 };
+      });
+    }, 80);
+  };
+  const legal = useMemo(
+    () => (stand.sicht.eigenes?.laden ?? []).flatMap((id, platz) => (id ? [{ typ: 'kaufen', platz } as Aktion] : [])),
+    [stand.sicht],
+  );
+  return (
+    <Spieltisch
+      tischKennung="probe-tafelrunde"
+      sicht={stand.sicht}
+      wissen={wissen}
+      legaleZuege={legal}
+      revision={stand.revision}
+      frist={null}
+      rundenfrist={Date.now() + 42_000}
+      sitze={SITZE}
+      onAktion={kaufe}
+      onZurueck={() => {}}
+      onNochmal={() => {}}
     />
   );
 }

@@ -620,6 +620,7 @@ td {
 .pc-ecke--rot .pc-ecke-tinte {
   fill: #b2382c;
 }
+.pc-ecke--kreuz .pc-ecke-tinte { fill: #1e8f45; } /* deutlich heller als Pik (#26402c) */
 .pc-ecke--z .pc-ecke-tinte {
   fill: #c1962f;
 }
@@ -639,6 +640,10 @@ td {
 .pc-text svg { display: block; width: 100%; height: 100%; }
 .pc-text-tinte { fill: #10171b; }
 .pc-text.pc-red .pc-text-tinte { fill: #b3231b; }
+/* Kreuz dunkelgrün, damit es nicht wie Pik aussieht (06.12.2026). */
+.pc-text.pc-kreuz .pc-text-tinte { fill: #17643a; }
+/* Zahlkarte für Bildblätter ohne Sieben und Acht: helles Papier wie die Blätter. */
+.pc-zahl-papier { fill: #eef1f5; stroke: #d9dee5; stroke-width: 1; }
 .pc-text--z .pc-text-tinte { fill: #a8791d; }
 .pc-text--n .pc-text-tinte { fill: #5f3f96; }
 .pc-back {
@@ -883,7 +888,7 @@ td {
 }
 .doko-sheet-card {
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   max-height: 85dvh;
   overflow-y: auto;
   background: var(--panel);
@@ -1315,7 +1320,7 @@ td {
   position: fixed;
   inset: 0;
   margin: 0 auto;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   z-index: 130;
   display: flex;
   flex-direction: column;
@@ -2080,7 +2085,7 @@ td {
   position: fixed;
   inset: 0;
   margin: 0 auto;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   height: 100dvh;
   max-height: 100dvh;
   display: flex;
@@ -9234,7 +9239,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .anleitung-blatt {
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   overflow-y: auto;
   padding: 0 1rem 1.4rem;
   background: linear-gradient(180deg, #1a1230 0%, #14122e 100%);
@@ -18417,3 +18422,224 @@ span.hub-angebot-art.poker-jeton-stapel {
 .passwort-feld.passwort-feld .passwort-auge.passwort-auge[aria-pressed='true'] {
   opacity: 1;
 }
+
+/* Tablet (iPad): Die Spalten oeffnen sich auf die volle Breite. Die Skalierung
+   selbst macht der Viewport in index.html (html.tablet, feste CSS-Breite).
+   Im Querformat bleibt eine Spalte stehen, sonst laeuft die hochkant
+   gestaltete Buehne in die Breite. */
+html.tablet {
+  --app-breite: 100vw;
+}
+html.tablet.tablet-quer {
+  --app-breite: 46rem;
+}
+
+/* ---- Poker: Five Card Draw (Tom, 04.12.2026) -------------------------------
+   Fuenf eigene Karten muessen nebeneinander in die Spaltenbreite passen; die
+   Hold'em-Kartengroesse ist fuer zwei gedacht. Gefaechert wird nur leicht. */
+.poker-sitz.is-ich[data-fuenf] {
+  --poker-kb: min(var(--poker-hand-karte, 60px), calc((min(100vw, var(--app-breite, 30rem)) - 70px) / 5));
+}
+.poker-sitz.is-ich[data-fuenf] .poker-hand { gap: 6px; }
+.poker-sitz.is-ich[data-fuenf] .poker-hand .poker-karte:first-child,
+.poker-sitz.is-ich[data-fuenf] .poker-hand .poker-karte:last-child { transform: none; }
+/* Im Tausch heben sich die markierten Karten deutlich an — sie gehen gleich weg. */
+.poker-hand[data-tausch] .poker-karte { cursor: pointer; }
+.poker-hand[data-tausch] .poker-karte[data-gehoben] {
+  transform: translateY(-18px) rotate(0deg);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.6)) brightness(0.92);
+}
+.poker-tauschleiste { grid-template-columns: 1fr; }
+.poker-tauschknopf {
+  min-height: 58px;
+  border: 0;
+  border-radius: 16px;
+  color: #08130e;
+  background: linear-gradient(180deg, #f2cf6b, #c99a2e);
+  box-shadow: 0 5px 0 #8a6516, 0 14px 26px -16px rgba(0, 0, 0, 0.9);
+  font: 800 18px/1 system-ui;
+  cursor: pointer;
+}
+.poker-tauschknopf:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a6516; }
+.poker-tauschknopf:disabled { filter: saturate(0.35) brightness(0.75); cursor: default; }
+
+/* ---- Poker: Blackjack-Poker (Tom, 05.12.2026) ------------------------------
+   Gezogene Karten zählen nur für Blackjack: kleiner und abgesetzt neben der
+   Hand, damit niemand sie für Pokerkarten hält. */
+.poker-hand .poker-gezogen {
+  --poker-kb: calc(var(--poker-hand-karte, 60px) * 0.62);
+  align-self: flex-end;
+  margin-left: -4px;
+}
+.poker-hand .poker-gezogen:first-of-type { margin-left: 10px; }
+.poker-hand .poker-gezogen .poker-karte { transform: none; }
+.poker-bj-wert { color: #f6dc8c; }
+.poker-bj-wert[data-bust] { color: #ff8a7a; }
+.poker-ziehleiste { grid-template-columns: 1fr 1fr; }
+.poker-stehknopf {
+  background: linear-gradient(180deg, #6f8a7d, #3f574b);
+  box-shadow: 0 5px 0 #2a3d33, 0 14px 26px -16px rgba(0, 0, 0, 0.9);
+  color: #f4efe2;
+}
+
+/* ---- Poker: Ghost Hold'em (Tom, 05.12.2026) --------------------------------
+   Der Geist sitzt mitten auf dem Tisch über dem Topf. Beim Duell dreht er seine
+   zwei Karten nacheinander um. */
+.poker-geist {
+  --poker-kb: calc(var(--poker-hand-karte, 60px) * 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-block: 6px;
+  color: #dfe8ff;
+  text-shadow: 0 0 10px rgba(170, 200, 255, 0.7);
+}
+.poker-geist-name { font: 800 13px/1 system-ui; letter-spacing: 0.04em; }
+.poker-geist-karten { display: flex; gap: 6px; filter: drop-shadow(0 0 8px rgba(170, 200, 255, 0.45)); }
+.poker-geist-kombi { font: 800 12px/1 system-ui; }
+.poker-geist[data-ausgang='geist'] .poker-geist-kombi { color: #ffd36b; }
+.poker-geist-dreh {
+  display: inline-block;
+  animation: poker-geist-dreh 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: var(--poker-dreh-ab, 0ms);
+  transform-origin: 50% 50%;
+}
+@keyframes poker-geist-dreh {
+  0% { transform: perspective(400px) rotateY(180deg) scale(0.9); opacity: 0; }
+  45% { opacity: 1; }
+  100% { transform: perspective(400px) rotateY(0deg) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .poker-geist-dreh { animation: none; } }
+.poker-geisterpot { display: block; font: 700 11px/1.2 system-ui; font-style: normal; color: #cfe0ff; }
+.poker-band-geist[data-ausgang='geist'] { color: #ffd36b; }
+
+/* ---- Poker: Ghost Hold'em (Tom, 05.12.2026) --------------------------------
+   Der Geist sitzt mitten auf dem Tisch über dem Topf. Beim Duell dreht er seine
+   zwei Karten nacheinander um. */
+.poker-geist {
+  --poker-kb: calc(var(--poker-hand-karte, 60px) * 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-block: 6px;
+  color: #dfe8ff;
+  text-shadow: 0 0 10px rgba(170, 200, 255, 0.7);
+}
+.poker-geist-name { font: 800 13px/1 system-ui; letter-spacing: 0.04em; }
+.poker-geist-karten { display: flex; gap: 6px; filter: drop-shadow(0 0 8px rgba(170, 200, 255, 0.45)); }
+.poker-geist-kombi { font: 800 12px/1 system-ui; }
+.poker-geist[data-ausgang='geist'] .poker-geist-kombi { color: #ffd36b; }
+.poker-geist-dreh {
+  display: inline-block;
+  animation: poker-geist-dreh 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: var(--poker-dreh-ab, 0ms);
+}
+@keyframes poker-geist-dreh {
+  0% { transform: perspective(400px) rotateY(180deg) scale(0.9); opacity: 0; }
+  45% { opacity: 1; }
+  100% { transform: perspective(400px) rotateY(0deg) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .poker-geist-dreh { animation: none; } }
+.poker-geisterpot { display: block; font: 700 11px/1.2 system-ui; font-style: normal; color: #cfe0ff; }
+.poker-band-geist[data-ausgang='geist'] { color: #ffd36b; }
+
+/* ---- Poker: Shuffle-Poker (Tom, 05.12.2026) --------------------------------
+   Nach dem Mischen einmal je Hand: Alle Handkarten fliegen in die Mitte, werden
+   gemischt und wieder verteilt. Läuft über die Tischmitte und endet unsichtbar. */
+.poker-mischen {
+  --poker-kb: calc(var(--poker-hand-karte, 60px) * 0.5);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  animation: poker-mischen-weg 1700ms ease-in forwards;
+}
+.poker-mischen-karte {
+  grid-area: 1 / 1;
+  animation: poker-mischen-flug 1500ms cubic-bezier(0.45, 0, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 25ms);
+}
+@keyframes poker-mischen-flug {
+  0% { transform: translate(calc((var(--i) - var(--n) / 2) * 30px), 180px) rotate(0deg); opacity: 0; }
+  25% { transform: translate(0, 0) rotate(calc(var(--i) * 13deg)); opacity: 1; }
+  55% { transform: translate(calc(var(--i) * 3px - 12px), 0) rotate(calc(var(--i) * -17deg)); }
+  100% { transform: translate(calc((var(--i) - var(--n) / 2) * 40px), 260px) rotate(0deg); opacity: 0; }
+}
+@keyframes poker-mischen-weg { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .poker-mischen { display: none; } }
+
+/* ---- Poker: Auswertung am Handende (Tom, 05.12.2026) -----------------------
+   Eine Tafel über dem Tisch: Brett, je Spieler seine Karten und Kombination,
+   der Sieger golden. Die Zeilen kommen nacheinander, der Schluss (wer was
+   bekommt) erst, wenn Blackjack-Karten und Geist umgedreht sind. */
+.poker-auswertung {
+  --poker-kb: clamp(26px, 8.5vw, 40px);
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 30;
+  width: min(92vw, 27rem);
+  max-height: 72dvh;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 207, 107, 0.55);
+  background: rgba(10, 20, 15, 0.92);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.8);
+  color: #f4efe2;
+  animation: poker-auswertung-ein 300ms ease-out both;
+  pointer-events: none;
+}
+.poker-auswertung h3 { margin: 0 0 8px; text-align: center; font: 800 15px/1 system-ui; color: #f2cf6b; letter-spacing: 0.06em; text-transform: uppercase; }
+.poker-auswertung-brett { display: flex; justify-content: center; gap: 4px; margin-bottom: 8px; }
+/* Die Karten stecken hier in einem <span> (Markierung, Umdrehen); ohne Block
+   griffe ihre Breite nicht, und eine Karte wurde so breit wie die Tafel. */
+.poker-auswertung-brett > span,
+.poker-auswertung-karten > span { display: block; }
+.poker-auswertung .poker-karte { display: block; }
+.poker-auswertung [data-gewertet] .poker-karte { outline: 2px solid #f2cf6b; outline-offset: 1px; border-radius: 4px; }
+.poker-auswertung ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.poker-auswertung li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'name bj' 'karten karten' 'kombi kombi';
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  animation: poker-auswertung-zeile 320ms ease-out both;
+  animation-delay: var(--zeile-ab, 0ms);
+}
+.poker-auswertung li[data-sieger] { animation: poker-auswertung-zeile 320ms ease-out both var(--zeile-ab, 0ms), poker-auswertung-sieger 500ms ease-out forwards var(--sieger-ab, 1400ms); }
+.poker-auswertung li[data-ich] .poker-auswertung-name::after { content: ' (du)'; opacity: 0.6; font-weight: 600; }
+.poker-auswertung-name { grid-area: name; font: 800 13px/1.2 system-ui; }
+.poker-auswertung-karten { grid-area: karten; display: flex; gap: 3px; flex-wrap: wrap; }
+.poker-auswertung-gezogen { margin-left: 6px; }
+.poker-auswertung-gezogen + .poker-auswertung-gezogen { margin-left: 0; }
+.poker-auswertung-kombi { grid-area: kombi; font: 700 12px/1.2 system-ui; color: #cfe8d8; }
+.poker-auswertung-spaet { opacity: 0; animation: poker-auswertung-zeile 300ms ease-out forwards var(--sieger-ab, 2600ms); }
+.poker-auswertung-bj { grid-area: bj; font: 800 15px/1 system-ui; color: #f6dc8c; font-variant-numeric: tabular-nums; }
+.poker-auswertung-bj[data-bust] { color: #ff8a7a; text-decoration: line-through; }
+.poker-auswertung-geist { background: rgba(160, 190, 255, 0.1) !important; color: #dfe8ff; }
+.poker-auswertung-schluss { margin-top: 10px; text-align: center; opacity: 0; animation: poker-auswertung-zeile 400ms ease-out forwards var(--sieger-ab, 1400ms); }
+.poker-auswertung-schluss p { margin: 2px 0; font: 800 14px/1.3 system-ui; color: #f2cf6b; }
+.poker-auswertung-schluss p[data-ausgang='geist'] { color: #cfe0ff; }
+@keyframes poker-auswertung-ein { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes poker-auswertung-zeile { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes poker-auswertung-sieger { to { background: rgba(242, 207, 107, 0.22); box-shadow: inset 0 0 0 2px #f2cf6b; } }
+@media (prefers-reduced-motion: reduce) {
+  .poker-auswertung, .poker-auswertung li, .poker-auswertung-schluss, .poker-auswertung-spaet { animation: none; opacity: 1; }
+}
+
+/* Karten in einem Hüll-<span> (gezogene Blackjack-Karte, Geist beim Umdrehen):
+   Ohne Block griffe die Breite aus --poker-kb nicht, und die Karte wurde so
+   groß wie der Tisch (im Simulator gesehen, 05.12.2026). */
+.poker-hand .poker-gezogen,
+.poker-geist-dreh { display: block; }
+.poker-gezogen .poker-karte,
+.poker-geist-dreh .poker-karte { display: block; }

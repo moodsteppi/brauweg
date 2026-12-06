@@ -1,0 +1,42 @@
+import type { GameSummary } from '../api';
+import { inAppSichtbar } from '../app-sichtbar';
+import { imKalender, imUmfang } from '../umfang';
+import { t } from '../i18n';
+import { MODI, type Modus } from './lobby';
+
+import { zeichnung } from '../illustrationen';
+
+const HEIMTISCHE = new Set([
+  'doppelkopf', 'wizard', 'cambio', 'feldherr', 'skat', 'mememory', 'easypoker',
+  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen',
+]);
+
+export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modus[] {
+  const tische: Modus[] = spiele === null ? MODI.filter(m => HEIMTISCHE.has(m.spiel) && inAppSichtbar(m.spiel) && imKalender(m.spiel) && (m.spiel !== 'kegeln' || imUmfang('kegeln'))) :
+    spiele.filter(g => HEIMTISCHE.has(g.id) && g.availability === 'playable' && g.seatCounts.length && inAppSichtbar(g.id) && imKalender(g.id)).map(g => {
+      const bekannt = MODI.find(m => m.spiel === g.id);
+      const kategorie = ['easypoker','brobluff'].includes(g.id) ? 'karten' : g.id === 'feldherr' ? 'echtzeit' : 'denken';
+      return { ...bekannt, spiel: g.id, name: bekannt?.name ?? t(g.nameKey), kategorie: bekannt?.kategorie ?? kategorie,
+        min: Math.min(...g.seatCounts), max: Math.max(...g.seatCounts) };
+    });
+  const extras: Modus[] = [];
+  function extra(spiel: string, name: string, bild: string, ziel: string, kategorie: Modus['kategorie'] = 'solo') {
+    extras.push({spiel, name, bild, ziel, kategorie, min: 1, max: kategorie === 'arena' ? 4 : 1});
+  }
+  // Schwimmen ist seit dem 05.12.2026 ein Tisch wie die anderen Kartenspiele (game-schwimmen), nicht mehr nur ein Spiel auf einem Gerät.
+  if (imUmfang('browort')) {
+    extras.push({spiel:'browort', name:'Browort', bild:'/hub/browort-icon.webp', kategorie:'denken', ziel:'solo', min:1, max:1,
+      arten:[{id:'klassisch', name:'Klassisch'}, {id:'quadorle',name:'Quadorle'}]});
+  }
+  if (imUmfang('clanwort')) extra('clanwort', 'Clanwort', '/hub/browort-icon.webp', 'solo', 'denken');
+  if (imUmfang('kartenmanufaktur')) extra('kartenmanufaktur','Kartenmanufaktur','/manufaktur/werkstatt-hero.webp','solo');
+  if (imUmfang('brosiedler')) extra('brosiedler','Brosiedler','/brosiedler/titel.webp','solo');
+  if (mitBock && imUmfang('mehrkampf')) extra('mehrkampf','BroweG-Bock','/hub/banner-mehrkampf.webp','solo','party');
+  if (imKalender('ice-clash')) {
+    extra('ice-clash','Bro Ice Clash','/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
+    extra('tanks-online','BroTanks Online','/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');
+  }
+  return [...tische,...extras].map(m => ({
+    ...m, bild: zeichnung(m.spiel) ?? m.bild,
+  }));
+}

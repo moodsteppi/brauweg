@@ -47,6 +47,20 @@ type _keinFeldNurImClient = Leer<Exclude<keyof EasyPokerSicht, keyof EchteSicht>
  * `_listeOhneKarteileichen`, sobald hier eines steht, das es nicht mehr gibt.
  */
 const FELDER = [
+  'modus',
+  'getauscht',
+  'tauschMax',
+  'meineGezogen',
+  'meinBlackjack',
+  'gezogenAnzahl',
+  'fertigGezogen',
+  'ueberkauft',
+  'geistVerdeckt',
+  'uebertrag',
+  'nachfrage',
+  'verfallen',
+  'weiter',
+  'gemischt',
   'handNr',
   'handMax',
   'strasse',

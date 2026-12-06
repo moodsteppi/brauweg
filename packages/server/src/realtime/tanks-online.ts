@@ -8,6 +8,7 @@ import { herkunftErlaubt } from './ws-herkunft.js';
 
 type Raum = {
   kern: TanksOnlineRaum;
+  heimstart?: boolean;
   tokens: Map<string, string>;
   leitungen: Map<string, WebSocket>;
   leerSeit: number;
@@ -76,6 +77,9 @@ export class TanksOnlineGateway {
           continue;
         }
         r.kern.schritt(jetzt);
+        if (r.heimstart && r.leitungen.size && r.kern.spieler.every(p => p.verbunden)) {
+          r.heimstart = !r.kern.starten(r.kern.host);
+        }
         for (const [token, id] of r.tokens)
           if (!r.kern.spieler.some((p) => p.id === id)) r.tokens.delete(token);
         if (this.zaehler % 5 === 0) this.verteilen(r);
@@ -113,6 +117,43 @@ export class TanksOnlineGateway {
     for (const [id, ws] of r.leitungen)
       this.senden(ws, r.kern.sicht(id, Date.now()));
   }
+  private neuerRaum(offen: boolean): Raum {
+    if (this.raeume.size >= 60)
+      throw Error(
+        'Alle Arenen sind gerade belegt. Versuche es gleich noch einmal.',
+      );
+    let code: string;
+    do {
+      code = kennung();
+    } while (this.raeume.has(code));
+    const r: Raum = {
+      kern: new TanksOnlineRaum(
+        code,
+        randomBytes(4).readUInt32LE(),
+        offen,
+        Date.now(),
+      ),
+      tokens: new Map(),
+      leitungen: new Map(),
+      leerSeit: Date.now(),
+    };
+    this.raeume.set(code, r);
+    return r;
+  }
+
+  heimrunde(namen: string[], online: boolean) {
+    const raum = this.neuerRaum(online);
+    raum.heimstart = !online;
+    return namen.map(name => {
+      const id = randomBytes(12).toString('hex');
+      const token = randomBytes(24).toString('hex');
+      raum.kern.hinzufuegen(id, name);
+      raum.tokens.set(token, id);
+      raum.kern.verbindung(id, false, Date.now());
+      return {code: raum.kern.code, token};
+    });
+  }
+
   private verbinden(ws: WebSocket, ip: string): void {
     this.leitungen.add(ws);
     this.jeIp.set(ip, (this.jeIp.get(ip) ?? 0) + 1);
@@ -176,26 +217,7 @@ export class TanksOnlineGateway {
                   r.leitungen.size > 0,
               );
             if (!r) {
-              if (this.raeume.size >= 60)
-                throw Error(
-                  'Alle Arenen sind gerade belegt. Versuche es gleich noch einmal.',
-                );
-              let code: string;
-              do {
-                code = kennung();
-              } while (this.raeume.has(code));
-              r = {
-                kern: new TanksOnlineRaum(
-                  code,
-                  randomBytes(4).readUInt32LE(),
-                  n.art === 'online',
-                  Date.now(),
-                ),
-                tokens: new Map(),
-                leitungen: new Map(),
-                leerSeit: Date.now(),
-              };
-              this.raeume.set(code, r);
+              r = this.neuerRaum(n.art === 'online');
             }
             id = randomBytes(12).toString('hex');
             token = randomBytes(24).toString('hex');
@@ -214,6 +236,10 @@ export class TanksOnlineGateway {
           raum = r;
           r.leitungen.set(id, ws);
           r.kern.verbindung(id, true, Date.now());
+          if (r.heimstart && r.kern.spieler.every(p => p.verbunden)) {
+            r.kern.starten(r.kern.host);
+            r.heimstart = false;
+          }
           this.senden(ws, { art: 'zugang', code: r.kern.code, token });
           this.verteilen(r);
           return;

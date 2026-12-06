@@ -125,8 +125,11 @@ test('Kalender: ein offenes Tuerchen hebt kein „aus" und kein nurIos auf', () 
   const kalender = kalenderAm('werwolf,wuerfelglanz', '2026-12-24');
   const umfang: Umfang = { ...ALLES, kalender };
   assert.equal(freigabeAuf('werwolf', 'app', umfang), 'aus');
-  assert.equal(freigabeAuf('wuerfelglanz', 'android', umfang), 'aus');
+  // nurIos gilt seit dem 05.12.2026 fuer beide Apps; die Webseite bleibt
+  // aussen vor (ohne Kalender, der nur in der App gilt).
+  assert.equal(freigabeAuf('wuerfelglanz', 'android', umfang), 'spielbar');
   assert.equal(freigabeAuf('wuerfelglanz', 'app', umfang), 'spielbar');
+  assert.equal(freigabeAuf('wuerfelglanz', 'web', umfang), 'aus');
 });
 
 test('Kalender: die Sicht verraet nur offene Tuerchen und das naechste', () => {
@@ -181,6 +184,24 @@ test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', 
     assert.equal(browortApp.statusCode, 404);
     const browortWeb = await app.inject({ method: 'GET', url: '/api/browort' });
     assert.notEqual(browortWeb.statusCode, 404);
+  } finally {
+    await app.close();
+    await ctx.close();
+  }
+});
+
+test('Kalender: Ice Clash und Building Battle zeigen ihr offenes Tuerchen mit Spiel', async () => {
+  // Ohne Spielmodul und ohne Funktion im Umfang standen Tuer 10 und 20 offen, aber leer da.
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  const kalender = kalenderAm('ice-clash,building,unbekannt', '2026-12-03');
+  const app = await buildApp({
+    db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30,
+    umfang: { ...ALLES, kalender },
+  });
+  try {
+    const sicht = (await app.inject({ method: 'GET', url: '/api/kalender', headers: { origin: APP_ORIGIN } })).json();
+    assert.deepEqual(sicht.tueren.slice(0, 3).map((t: { spiel?: string }) => t.spiel), ['ice-clash', 'building', undefined]);
   } finally {
     await app.close();
     await ctx.close();

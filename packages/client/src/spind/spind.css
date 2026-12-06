@@ -235,6 +235,33 @@
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
   text-align: center;
 }
+/* Zwei große Plätze statt vier (Robin, 05.12.2026, Entwurf A): Bild oben,
+   Name darunter, darunter klein, was drinsteckt. */
+.sp .sp-plaetze .sp-platz-gross {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+.sp .sp-platz-gross .sp-platz-bild {
+  width: 78px;
+  max-height: 84px;
+}
+.sp .sp-platz-gross .sp-platz-bild img {
+  width: 78px;
+  height: 78px;
+}
+.sp .sp-plaetze .sp-platz-gross .sp-platz-name {
+  flex: 0;
+  font-size: 24px;
+}
+.sp .sp-platz-unter {
+  display: block;
+  margin-top: 4px;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  color: #f3dfa6;
+  opacity: 0.85;
+  text-shadow: none;
+}
 /* Robins dezenter Ersatz für „Skins im Shop“: ein kleines Fähnchen. */
 .sp .sp-faehnchen {
   position: absolute;
@@ -458,7 +485,7 @@
   z-index: 70;
   display: flex;
   flex-direction: column;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   background: #150c05 url('/hub/bg-laden.webp') center / cover no-repeat;
   /* --hb-probe-oben/-unten setzt nur die Probe ?dev=hub&iphone (hub-neu.css). */
@@ -743,9 +770,15 @@
 
 /* Anprobe: Figur und darübergelegte Ebenen teilen sich ein Quadrat. Den Fuß-
    Versatz trägt die Hülle, die Figur darin sitzt bündig (AnprobeFigur.tsx). */
+/* Die Hülle ist so breit wie die Zelle der 3D-Bewegung (meist quadratisch),
+   die gemalte 2D-Figur aber nur 0,8 davon. Als Block klebte sie links in der
+   Hülle und stand im Profil und auf der Spind-Bühne rund 15 % zu weit links
+   (Robin, 06.12.2026: „nicht zentriert im Bild“) — also mittig setzen. */
 .sp .sp-anprobe {
   position: relative;
-  display: block;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
   flex: 0 0 auto;
 }
 .sp .sp-anprobe > .sg-figur {

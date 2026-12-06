@@ -63,6 +63,11 @@ export default function TanksOnline() {
    */
   const [schnellGestartet, setSchnellGestartet] = useState(false);
   useEffect(() => {
+    if (netz.fortsetzen && !netz.aktiv && !schnellGestartet && name !== null && new URLSearchParams(location.search).get('heim') === '1') {
+      setSchnellGestartet(true);
+      netz.los({}, true);
+      return;
+    }
     if (schnellGestartet || name === null || netz.aktiv || netz.fortsetzen) return;
     if (new URLSearchParams(location.search).get('schnell') !== '1') return;
     setSchnellGestartet(true);
@@ -72,6 +77,10 @@ export default function TanksOnline() {
   const bots = (wert: boolean) => {
     setOhneBots(wert);
     netz.senden({ art: 'bots', ohneBots: wert });
+  };
+  const verlassen = () => {
+    netz.verlassen();
+    if (new URLSearchParams(location.search).get('heim') === '1') location.replace('/');
   };
   const botWahl = (
     <label className="to-botwahl">
@@ -92,7 +101,7 @@ export default function TanksOnline() {
       <main className="to-partie">
         <OnlineLeinwand partie={partie} ich={stand.ich} />
         <header className="to-hud">
-          <button onClick={netz.verlassen}>{wort('Verlassen', 'Leave')}</button>
+          <button onClick={verlassen}>{wort('Verlassen', 'Leave')}</button>
           <b>
             BroTanks <span>Online</span>
           </b>
@@ -157,7 +166,7 @@ export default function TanksOnline() {
                 'Your next arena awaits.',
               )}
             </p>
-            <button onClick={netz.verlassen}>
+            <button onClick={verlassen}>
               {wort('Zur Lobby-Auswahl', 'Back to lobbies')}
             </button>
           </section>
@@ -174,6 +183,9 @@ export default function TanksOnline() {
         </div>
       </main>
     );
+  }
+  if (new URLSearchParams(location.search).get('heim') === '1' && (netz.aktiv || netz.fortsetzen) && !netz.fehler) {
+    return <main className="to-menue"><p role="status">{wort('Arena wird geöffnet …', 'Opening arena…')}</p><a href="/">{wort('Startseite','Home')}</a></main>;
   }
   return (
     <main className="to-menue">
@@ -370,7 +382,7 @@ export default function TanksOnline() {
                 )}
               </>
             )}
-            <button onClick={netz.verlassen}>
+            <button onClick={verlassen}>
               {wort('Abbrechen', 'Cancel')}
             </button>
           </section>

@@ -25,8 +25,11 @@ import type {
   LetzteAktion,
   Strasse,
 } from './partie.js';
+import { type BlackjackWert, blackjackWert } from './blackjack.js';
+import { type PokerModus, TAUSCH_MAX } from './regeln.js';
 import {
   gegnerVon,
+  modusDer,
   pauseDauerMs,
   setzKosten,
   sieger,
@@ -36,6 +39,34 @@ import {
 } from './partie.js';
 
 export interface EasyPokerSicht {
+  /** Hold'em oder Five Card Draw — bestimmt, ob ein Brett liegt und ob getauscht wird. */
+  readonly modus: PokerModus;
+  /** Five Card Draw: wie viele Karten jeder Sitz in dieser Hand getauscht hat (fehlt = noch nicht). */
+  readonly getauscht: Readonly<Record<number, number>>;
+  /** Hoechstens so viele Karten darf man tauschen. Steht hier, damit der Bildschirm die Regel nicht abschreibt. */
+  readonly tauschMax: number;
+  /** Blackjack-Poker: eigene gezogene Karten (verdeckt fuer alle anderen). */
+  readonly meineGezogen: readonly Karte[];
+  /** Blackjack-Poker: Wert der eigenen Karten auf 21, sonst null. */
+  readonly meinBlackjack: BlackjackWert | null;
+  /** Blackjack-Poker: wie viele Karten jeder gezogen hat — die Zahl sieht jeder, die Karten nicht. */
+  readonly gezogenAnzahl: Readonly<Record<number, number>>;
+  /** Blackjack-Poker: wer in der Ziehphase fertig ist (steht oder ueber 21). */
+  readonly fertigGezogen: readonly number[];
+  /** Blackjack-Poker: wer sich in dieser Hand ueberkauft hat. */
+  readonly ueberkauft: readonly number[];
+  /** Ghost Hold'em: verdeckte Karten des Geists (2 waehrend der Hand, sonst 0). Die Karten selbst erst im Ergebnis. */
+  readonly geistVerdeckt: number;
+  /** Ghost Hold'em: Geisterpot aus vorigen Haenden, der in dieser Hand mitgespielt wird. */
+  readonly uebertrag: number;
+  /** Ghost Hold'em: Antworten auf „Noch eine Runde?" (nur in `strasse: 'nachfrage'`). */
+  readonly nachfrage: Readonly<Record<number, boolean>>;
+  /** Ghost Hold'em: Am Ende verfallener Pot, sonst 0. */
+  readonly verfallen: number;
+  /** Shuffle-Poker: wer schon „Weiter" getippt hat (nur in `strasse: 'mischen'`). */
+  readonly weiter: readonly number[];
+  /** Shuffle-Poker: in dieser Hand wurde gemischt — die Handkarten sind die neuen. */
+  readonly gemischt: boolean;
   readonly handNr: number;
   readonly handMax: number;
   readonly strasse: Strasse;
@@ -128,7 +159,8 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
   const { fremdeKarten, fremdeVerdeckt } = fremdsicht(partie, sitz);
 
   /*
-   * Die eigene Staerke erst ab dem Flop.
+   * Die eigene Staerke erst ab dem Flop (Five Card Draw: sofort, fuenf
+   * eigene Karten sind schon eine Hand).
    *
    * Vorher besteht die "beste Fuenferkombination" aus zwei Karten und ist
    * damit keine — `besteHand` verlangt aus gutem Grund mindestens fuenf.
@@ -136,7 +168,26 @@ function grundsicht(partie: EasyPokerPartie, sitz: number | null): EasyPokerSich
   const alleEigenen = [...eigene, ...partie.brett];
   const meineStaerke = alleEigenen.length >= 5 ? besteHand(alleEigenen) : null;
 
+  const meineGezogen = sitz === null ? [] : (partie.gezogen?.[sitz] ?? []);
+  const gezogenAnzahl = Object.fromEntries(
+    Object.entries(partie.gezogen ?? {}).map(([s, karten]) => [Number(s), karten.length]),
+  );
   return {
+    meineGezogen,
+    meinBlackjack:
+      modusDer(partie) === 'blackjack' && eigene.length === 2 ? blackjackWert(eigene, meineGezogen) : null,
+    gezogenAnzahl,
+    fertigGezogen: partie.fertigGezogen ?? [],
+    ueberkauft: partie.ueberkauft ?? [],
+    geistVerdeckt: modusDer(partie) === 'ghost' && !partie.ergebnis && partie.strasse !== 'nachfrage' && !partie.fertig ? (partie.geist ?? []).length : 0,
+    uebertrag: partie.uebertrag ?? 0,
+    nachfrage: partie.nachfrage ?? {},
+    verfallen: partie.verfallen ?? 0,
+    weiter: partie.weiter ?? [],
+    gemischt: partie.gemischt ?? false,
+    modus: modusDer(partie),
+    getauscht: partie.getauscht ?? {},
+    tauschMax: TAUSCH_MAX,
     handNr: partie.handNr,
     handMax: partie.handMax,
     strasse: partie.strasse,

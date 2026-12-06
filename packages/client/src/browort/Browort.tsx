@@ -19,9 +19,11 @@ import { useZuletztMelden } from '../zuletzt';
  * Runde vorbei ist (browort/dienst.ts im Server).
  */
 export function Browort({
+  startModus = 'klassisch',
   onClose,
   onGeaendert,
 }: {
+  startModus?: 'klassisch' | 'quadorle';
   onClose: () => void;
   /** Muenzen, XP oder Serie haben sich geaendert — `/api/me` neu laden. */
   onGeaendert: () => void;
@@ -29,7 +31,7 @@ export function Browort({
   useEscape(onClose);
   // „Zuletzt gespielt" (seit dem 28.11.2026): Solo-Spiele melden sich selbst.
   useZuletztMelden('browort');
-  const [modus, setModus] = useState<'klassisch' | 'quadorle'>('klassisch');
+  const [modus, setModus] = useState(startModus);
   if (modus === 'quadorle') return <Quadorle onClose={onClose} onKlassisch={() => setModus('klassisch')} />;
   return <Klassisch onClose={onClose} onGeaendert={onGeaendert} onQuadorle={() => setModus('quadorle')} />;
 }

@@ -14,8 +14,10 @@ import type { Bemalung } from './bemalung';
 import type { Sprache } from './i18n/sprachen';
 import type { BotLevel } from './protocol';
 import type { Lektion, LernpfadAnsicht, LernserieKurz, Spieltag } from './lernen/sicht';
+import { type LernSpiel, lernWeg } from './lernen/spiele';
 import type { Belohnung, BrowortAnsicht, BrowortKurz, BrowortProfil, QuadorleAnsicht, ClanwortAnsicht } from './browort/sicht';
 import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
+import type { Kopfzeile as BrosiedlerKopf } from './minispiele/brosiedler/oberflaeche/speicher';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { herkunft } from './herkunft';
@@ -26,6 +28,7 @@ export class ApiError extends Error {
     readonly code: string,
     readonly messageKey: string,
     readonly status: number,
+    readonly problems?: readonly { messageKey: string }[],
   ) {
     super(code);
   }
@@ -53,11 +56,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = (await response.json().catch(() => ({}))) as {
       code?: string;
       messageKey?: string;
+      problems?: { messageKey: string }[];
     };
     throw new ApiError(
       body.code ?? 'internal',
       body.messageKey ?? 'error.internal',
       response.status,
+      body.problems,
     );
   }
   return (await response.json()) as T;
@@ -380,6 +385,8 @@ export interface Truhe {
   coins: number | null;
   abStufe: number | null;
   fehltStufen: number | null;
+  /** Feste Edelsteine obendrauf (nur Stufentruhen, seit 02.12.2026). */
+  edelsteine?: number;
 }
 
 export interface Truhen {
@@ -391,6 +398,8 @@ export interface Fund {
   chestId: string;
   grad: Grad;
   coins: number;
+  /** Feste Edelsteine aus einer Stufentruhe, sonst 0. */
+  gems?: number;
   /** Muenzstand nach der Gutschrift. */
   stand: number;
 }
@@ -551,6 +560,41 @@ export interface Shop {
   /** Münzen je Edelstein. Kommt vom Server, damit niemand falsch rechnet. */
   kurs: number;
   regale: { slot: Platz; stuecke: RegalStueck[] }[];
+  /** Sonderangebote (server/src/angebote.ts). Fehlt bei alten Proben. */
+  angebote?: Angebote;
+}
+
+/** Ein Paket aus dem Shop-Reiter „Angebote“: Edelsteine oder Münzen, einmal je Konto. */
+export interface PaketAngebot {
+  id: string;
+  art: 'saison' | 'start' | 'woche';
+  nameKey: string;
+  waehrung: Waehrung;
+  stuecke: { id: string; besessen: boolean }[];
+  muenzen: number;
+  /** Einzeln gekauft — steht durchgestrichen da. */
+  wert: number;
+  /** Was es dieses Konto kostet (Besitz abgezogen). Null: nichts mehr zu holen. */
+  preis: number | null;
+  gekauft: boolean;
+  endetAm: string | null;
+}
+
+export interface TagesDeal {
+  itemId: string;
+  slot: Platz;
+  seltenheit: string;
+  normalpreis: number;
+  preis: number;
+  rabatt: number;
+  besessen: boolean;
+  endetAm: string;
+}
+
+export interface Angebote {
+  pakete: PaketAngebot[];
+  deal: TagesDeal;
+  startgeschenk: { betrag: number; geholt: boolean };
 }
 
 /** Was ein Paketkauf gebracht hat. */
@@ -618,6 +662,11 @@ export interface GameDefaults {
   lobby?: unknown;
   /** Ob Sitz 0 den Regelsatz in der Lobby noch ändern darf (`setRules`). */
   regelnInDerLobby?: boolean;
+  /** Wählbare Rundenzahlen je Tischgröße (leer: keine Wahl) und die Vorgabe — seit dem 05.12.2026. */
+  rundenWahl?: Record<string, number[]>;
+  rundenStandard?: Record<string, number>;
+  /** Tischgröße der Mitspielersuche, auch für Bot-Tische ohne Wahl. */
+  suchSitze?: number | null;
 }
 
 export interface PlayerRef {
@@ -831,6 +880,13 @@ export const api = {
   bauVerlauf: () => bauAnfrage<{ konto: string; restMuenzen: number; runden: { partie: string; am: string; ergebnis: import('@brauweg/building-kern').BauErgebnis; muenzen: number }[] }>('/building'),
   /** Ein Aufruf ueber einen Werbelink `?q=` (herkunft.ts). */
   herkunftBesuch: (kennung: string) => post<{ ok: true }>('/herkunft/besuch', { kennung }),
+  /** Besuch, geoeffnetes Spiel, Kalendertuer — ohne Kennung (statistik-ereignis.ts). */
+  statistikEreignis: (
+    ereignis:
+      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android' }
+      | { art: 'spiel'; spiel: string }
+      | { art: 'kalender'; tag: number },
+  ) => post<{ ok: true }>('/statistik/ereignis', ereignis),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
   codeEinloesen: (code: string) =>
     post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),
@@ -1101,6 +1157,13 @@ export const api = {
       `/shop/${itemId}/buy`,
       { waehrung, ...(tag ? { tag } : {}) },
     ),
+  /** Ein Sonderangebot kaufen (Paket gegen Edelsteine oder Paket der Woche gegen Münzen). */
+  buyAngebot: (angebotId: string) =>
+    post<{ angebotId: string; waehrung: Waehrung; bezahlt: number; stuecke: string[]; muenzen: number; stand: { coins: number; gems: number; broJetons: number } }>(
+      `/shop/angebote/${angebotId}/buy`,
+    ),
+  /** Das Startgeschenk (einmal Edelsteine je Konto, nur Webseite). */
+  startgeschenk: () => post<{ gems: number; stand: { coins: number; gems: number; broJetons: number } }>('/shop/startgeschenk'),
   /** Ein Paket gegen Edelsteine kaufen — heute die drei Münzpakete. */
   buyPack: (paketId: string) => post<Paketkauf>(`/shop/pakete/${paketId}/buy`),
   /**
@@ -1246,13 +1309,20 @@ export const api = {
     request<{ stand: 'offen' | 'angenommen' | 'abgelehnt' }>(`/tables/${id}/anfrage`),
   zieheAnfrageZurueck: (id: string) =>
     request<{ ok: true }>(`/tables/${id}/anfrage`, { method: 'DELETE' }),
-  /** Doppelkopf lernen: Pfad, erledigte Lektionen und Serie (lernen/sicht.ts). */
-  lernpfad: () => request<LernpfadAnsicht>('/lernpfad'),
-  lektion: (id: string) => request<Lektion>(`/lernpfad/lektion/${encodeURIComponent(id)}`),
+  /**
+   * Lernpfad eines Spiels: Pfad, erledigte Lektionen und Serie (lernen/sicht.ts).
+   * Doppelkopf auf den alten Wegen, alle anderen unter `/lernpfad/spiel/…`
+   * (lernen/spiele.ts) — so geht Doppelkopf auch gegen einen Server, der den
+   * neuen Weg noch nicht kennt (Apple prueft gegen die Produktion).
+   */
+  lernpfad: (spiel: LernSpiel = 'doppelkopf') => request<LernpfadAnsicht>(lernWeg(spiel)),
+  lektion: (id: string, spiel: LernSpiel = 'doppelkopf') =>
+    request<Lektion>(`${lernWeg(spiel)}/lektion/${encodeURIComponent(id)}`),
   /** Lektion geschafft — zaehlt als Spieltag der Serie. */
-  lektionFertig: (id: string) => post<Spieltag>(`/lernpfad/lektion/${encodeURIComponent(id)}/fertig`),
-  /** Uebungsrunde gegen drei Anfaenger-Bots; endet nach einer Runde. */
-  lernUebung: () => post<{ tableId: string }>('/lernpfad/uebung'),
+  lektionFertig: (id: string, spiel: LernSpiel = 'doppelkopf') =>
+    post<Spieltag>(`${lernWeg(spiel)}/lektion/${encodeURIComponent(id)}/fertig`),
+  /** Uebungstisch gegen drei Anfaenger-Bots (Doppelkopf: eine Runde, Tafelrunde: eine Partie). */
+  lernUebung: (spiel: LernSpiel = 'doppelkopf') => post<{ tableId: string }>(`${lernWeg(spiel)}/uebung`),
   /** Browort: heutige Runde, Serie, Zahlen (browort/sicht.ts). */
   quadorle: () => request<QuadorleAnsicht>('/browort/quadorle'),
   quadorleVersuch: (wort: string, tag: string, anzahl: number) =>
@@ -1275,6 +1345,16 @@ export const api = {
   flyingbroErgebnis: (m: FlyingbroMeldung) => post<FlyingbroErgebnisAntwort>('/flyingbro/ergebnis', m),
   /** Shop im Spiel: nur mit Flugmeilen, nie mit Hub-Münzen (Spezifikation, „Shop im Spiel"). */
   flyingbroKauf: (id: string) => post<FlyingbroAnsicht>('/flyingbro/kauf', { id }),
+  /** Brosiedler: Köpfe der gesicherten Spielstände (minispiele/brosiedler/oberflaeche/wolke.ts). `kopf` null = gelöscht. */
+  brosiedlerPlaetze: () =>
+    request<{ plaetze: { platz: number; kopf: BrosiedlerKopf | null; gespeichert: number }[] }>('/brosiedler'),
+  /** Brosiedler: ein gesicherter Stand, `daten` gzip in Base64. */
+  brosiedlerPlatz: (platz: number) => request<{ kopf: BrosiedlerKopf; daten: string; gespeichert: number }>(`/brosiedler/platz/${platz}`),
+  /** Brosiedler: sichern. `ok: false`, wenn der Server schon einen neueren Stand hat. `keepalive` beim Verlassen der Seite. */
+  brosiedlerSichern: (platz: number, kopf: BrosiedlerKopf, daten: string, keepalive = false) =>
+    request<{ ok: boolean }>(`/brosiedler/platz/${platz}`, { method: 'POST', body: JSON.stringify({ kopf, daten }), keepalive }),
+  brosiedlerLoeschen: (platz: number, gespeichert: number) =>
+    post<{ ok: boolean }>(`/brosiedler/platz/${platz}/loeschen`, { gespeichert }),
   /** Kartenmanufaktur: bis jetzt nachrechnen und zeigen (manufaktur/sicht.ts). */
   manufaktur: () => request<ManufakturAntwort>('/manufaktur'),
   /** Ausbauen, Meister, Schicht, Presse freischalten, Umziehen. */
@@ -1304,6 +1384,8 @@ export const api = {
       table: { id: string; gameId: string; status: string; joinCode: string | null };
     }>(`/tables/${encodeURIComponent(id)}`),
   leaveTable: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`),
+  /** Eine laufende Partie endgültig verlassen (Startseite): Ein Bot spielt weiter, der Tisch ist kein Weiterspielen mehr. */
+  leaveTableEndgueltig: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`, { endgueltig: true }),
   pauseTable: (id: string) => post<{ ok: true }>(`/tables/${id}/pause`),
   resumeTable: (id: string) => post<{ ok: true }>(`/tables/${id}/resume`),
   /** Der festgeschriebene Regelsatz eines Tisches, zum Nachlesen am Tisch. */
@@ -1644,7 +1726,11 @@ export interface GruppenSicht {
      */
     zubehoer?: readonly string[];
   }[];
-  readonly modus: { spiel: string; art: string | null };
+  readonly modus: { spiel: string; art: string | null; config?: Record<string, unknown>; auffuellen?: 'bots' | 'online' | 'keine'; sitze?: number; runden?: number };
+  readonly arena?: 'ice-clash' | 'tanks-online';
+  readonly arenaSitz?: { spiel: 'ice-clash' | 'tanks-online'; token: string; code: string };
+  readonly countdownRest?: number | null;
+  readonly startFehler?: string;
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
   readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
@@ -1677,6 +1763,7 @@ export interface GruppenFreund {
  * „online“ entsteht (wie Suche und Bock-Lobby; der WebSocket kennt nur Tische).
  */
 export const gruppeApi = {
+  arena: (spiel: string, auffuellen: 'bots' | 'online') => put<GruppenSicht>('/gruppe/arena', {spiel, auffuellen}),
   abruf: () => request<GruppenAbruf>('/gruppe'),
   einladen: (kontoId: string) => post<GruppenAbruf>(`/gruppe/einladen/${kontoId}`),
   code: () => post<{ code: string }>('/gruppe/code'),
@@ -1686,11 +1773,12 @@ export const gruppeApi = {
   verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
   bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
-  modus: (spiel: string, art: string | null, config?: unknown) =>
-    put<GruppenSicht>('/gruppe/modus', { spiel, art, ...(config !== undefined ? { config } : {}) }),
+  modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
-  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' = 'bots') =>
-    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen }),
+  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) =>
+    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}), ...(runden && spiel ? { runden } : {}) }),
   /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
+  countdownAbbrechen: () => post<GruppenSicht>('/gruppe/countdown/abbrechen'),
   sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),
 };

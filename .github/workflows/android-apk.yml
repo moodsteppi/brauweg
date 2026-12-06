@@ -31,6 +31,17 @@ name: Android-APK
 # Play verlangt fuer jeden Upload eine hoehere Nummer. "Re-run" behaelt die
 # Nummer — fuer einen neuen Upload also einen NEUEN Lauf starten.
 # versionName steht in apps/android/VERSION.
+#
+# SEIT DEM 05.12.2026 AUCH AUTOMATISCH auf jedem Push nach `release/**`: Am
+# Stichtag friert der Release-Zweig ein (CLAUDE.md, Regel 8), und aus genau
+# diesem Commit entstehen iOS-Build UND Android-Bundle. So liegt das AAB fuer
+# Play bereit, ohne dass jemand an den Knopf denken muss. Die Artefakte tragen
+# Version, Laufnummer und Commit im Namen — welches AAB zu welchem Stand
+# gehoert, steht damit am Dateinamen.
+#
+# PUSH: schaltet sich im Release-Bau von selbst ein, sobald die vier Secrets
+# ANDROID_FIREBASE_* gesetzt sind (docs/PUSH.md, „Android — FCM"). Bis dahin
+# baut das AAB ohne Push, wie bisher.
 on:
   workflow_dispatch:
     inputs:
@@ -38,6 +49,13 @@ on:
         description: "Serveradresse der TEST-APK (leer = Staging). Das AAB spricht immer mit Produktion."
         required: false
         default: ""
+  push:
+    branches:
+      - 'release/**'
+    paths:
+      - 'apps/android/**'
+      - 'packages/**'
+      - '.github/workflows/android-apk.yml'
 
 jobs:
   android:
@@ -72,9 +90,11 @@ jobs:
         id: version
         run: |
           name=$(tr -d '\r\n ' < apps/android/VERSION)
+          sha=$(git rev-parse --short=8 HEAD)
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-          echo "### Brauweg Android $name (versionCode ${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "### Brauweg Android $name (versionCode ${{ github.run_number }}, Commit $sha, Zweig ${{ github.ref_name }})" >> "$GITHUB_STEP_SUMMARY"
 
       # Der Push-Schalter ist aus und bleibt es, bis es ein Firebase-Projekt
       # gibt. Damit er bis dahin nicht verrottet, wird die Fassung MIT Push
@@ -101,7 +121,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: brauweg-test-${{ github.run_number }}
+          name: brauweg-test-${{ steps.version.outputs.name }}-${{ github.run_number }}-${{ steps.version.outputs.sha }}
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
@@ -152,11 +172,56 @@ jobs:
             echo "keyPassword=$KEY_PW"
           } > keystore.properties
 
+      # Push im Release-Bau: alle vier Firebase-Werte oder keiner — wie beim
+      # Upload-Schluessel. Die Werte landen in firebase.properties (in
+      # .gitignore), nicht auf der Befehlszeile.
+      - name: Firebase da?
+        id: firebase
+        working-directory: apps/android
+        env:
+          APP_ID: ${{ secrets.ANDROID_FIREBASE_APP_ID }}
+          API_KEY: ${{ secrets.ANDROID_FIREBASE_API_KEY }}
+          PROJEKT: ${{ secrets.ANDROID_FIREBASE_PROJEKT_ID }}
+          SENDER: ${{ secrets.ANDROID_FIREBASE_SENDER_ID }}
+        run: |
+          da=0
+          for v in "$APP_ID" "$API_KEY" "$PROJEKT" "$SENDER"; do [ -n "$v" ] && da=$((da + 1)); done
+          if [ "$da" -eq 4 ]; then
+            umask 077
+            {
+              echo "firebaseAppId=$APP_ID"
+              echo "firebaseApiKey=$API_KEY"
+              echo "firebaseProjektId=$PROJEKT"
+              echo "firebaseSenderId=$SENDER"
+            } > firebase.properties
+            echo "schalter=-Ppush=an" >> "$GITHUB_OUTPUT"
+            echo "**Push:** an (Firebase-Werte aus den Secrets)" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$da" -eq 0 ]; then
+            echo "schalter=" >> "$GITHUB_OUTPUT"
+            echo "**Push:** aus — die Secrets ANDROID_FIREBASE_* fehlen (docs/PUSH.md)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error title=Firebase unvollstaendig::Nur $da von 4 Secrets ANDROID_FIREBASE_* sind gesetzt. Alle vier oder keins (docs/PUSH.md)."
+            exit 1
+          fi
+
       # Ohne -PapiBase: Das Bundle geht zu Play und spricht mit Produktion,
       # was auch immer oben fuer die Test-APK eingetragen wurde.
       - name: App-Bundle bauen (bundleRelease)
         working-directory: apps/android
-        run: ./gradlew bundleRelease -PversionCode=${{ steps.version.outputs.code }}
+        run: ./gradlew bundleRelease -PversionCode=${{ steps.version.outputs.code }} ${{ steps.firebase.outputs.schalter }}
+
+      # Play nimmt fuer das Basismodul hoechstens 200 MB (komprimierte
+      # Download-Groesse, Play-Console-Hilfe „App-Groessenbeschraenkungen").
+      # Der Client mit allen Bildern liegt am 05.12.2026 bei rund 175 MB —
+      # die Warnung kommt, bevor ein Upload am Stichtag abgelehnt wird.
+      - name: Groesse gegen die Play-Grenze
+        working-directory: apps/android
+        run: |
+          mb=$(( $(stat -c %s app/build/outputs/bundle/release/app-release.aab) / 1024 / 1024 ))
+          echo "**App-Bundle:** ${mb} MB (Play-Grenze Basismodul: 200 MB)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$mb" -ge 185 ]; then
+            echo "::warning title=App-Bundle fast zu gross::${mb} MB — Play nimmt fuer das Basismodul hoechstens 200 MB. Bilder/Musik auslagern (VITE_KLANG_BASIS) oder Play Asset Delivery."
+          fi
 
       - name: Signatur und Berechtigungen ansehen
         working-directory: apps/android
@@ -194,7 +259,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.schluessel.outputs.signieren == 'ja'
         with:
-          name: brauweg-play-${{ steps.version.outputs.name }}-${{ github.run_number }}
+          name: brauweg-play-${{ steps.version.outputs.name }}-${{ github.run_number }}-${{ steps.version.outputs.sha }}
           path: apps/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
 
@@ -203,4 +268,4 @@ jobs:
       - name: Upload-Schluessel wegraeumen
         if: always()
         working-directory: apps/android
-        run: rm -f keystore.properties "$RUNNER_TEMP/upload.jks"
+        run: rm -f keystore.properties firebase.properties "$RUNNER_TEMP/upload.jks"

@@ -23,6 +23,9 @@ import { brocooked } from '@brauweg/game-brocooked';
 import { cambio } from '@brauweg/game-cambio';
 import { doppelkopf } from '@brauweg/game-doppelkopf';
 import { brobluff } from '@brauweg/game-brobluff';
+import { bauernskat } from '@brauweg/game-bauernskat';
+import { maumau } from '@brauweg/game-maumau';
+import { schwimmen } from '@brauweg/game-schwimmen';
 import { kegeln } from '@brauweg/game-kegeln';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
@@ -58,6 +61,9 @@ const MODULES: readonly AnyGameModule[] = [
   kegeln as unknown as AnyGameModule,
   dreckbro as unknown as AnyGameModule,
   wuerfelglanz as unknown as AnyGameModule,
+  bauernskat as unknown as AnyGameModule,
+  maumau as unknown as AnyGameModule,
+  schwimmen as unknown as AnyGameModule,
 ];
 
 /**
@@ -70,9 +76,9 @@ const PREVIEW: readonly GameMeta[] = (
   [
     ['schafkopf', [4]],
     ['romme', [2, 3, 4, 5, 6]],
-    ['maumau', [2, 3, 4, 5]],
+    // `maumau` stand hier bis zum 05.12.2026 — jetzt ein Modul (Tom).
     ['backgammon', [2]],
-    ['bauernskat', [2]],
+    // `bauernskat` stand hier bis zum 04.12.2026 — jetzt ein Modul (Tuerchen 23).
     // Party-Runde mit Rollen und Nachtphase. Braucht freien Text zwischen
     // Sitzen (Diskussion, Abstimmung) - das ist ein Moderationsfall
     // (Plan M8) und deshalb erst nach der Beta spielbar, nicht nur Vorschau.
@@ -137,7 +143,6 @@ export function umfangKennungen(): string[] {
     // Der BroweG-Bock (src/bock/) — kein Modul, kein angekündigter Modus mehr,
     // aber weiter eine Kennung, die der Umfang freischaltet.
     'mehrkampf',
-    'schwimmen', // Lokaler Tisch für bis zu neun Personen.
   ];
 }
 
@@ -223,7 +228,12 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      1.4.3). Zurueck in die App ist es diese eine Zeile; fuer eine Fassung
      ohne Trinkmodus steht APP_OHNE_TRINKMODUS bereit (games/app-inhalt.ts). */
   partykiste: { web: 'spielbar', app: 'bald' },
-  wizard: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 04.12.2026 in der App spielbar: Zauberer ist Tuerchen 8 des
+     Adventskalenders (08.12.) und kommt mit dem Update am 07.12. Bis dahin
+     haette es dort nur das offene Tuerchen freigeschaltet — und nach dem
+     Kalender stuende es wieder auf „Bald". Wie Cambio und Tafelrunde steht
+     es in der App trotzdem erst hinter seinem Tuerchen (UMFANG_KALENDER). */
+  wizard: { web: 'spielbar', app: 'spielbar' },
   /* Seit dem 01.12.2026 in der App spielbar (Emile: „Cambio ist soweit fertig") —
      dort ab seinem Kalender-Tuerchen (UMFANG_KALENDER, src/kalender.ts). */
   cambio: { web: 'spielbar', app: 'spielbar' },
@@ -235,8 +245,17 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   filler: { web: 'spielbar', app: 'spielbar' },
   eiland: { web: 'spielbar', app: 'bald' },
   feldherr: { web: 'spielbar', app: 'bald' },
-  tafelrunde: { web: 'spielbar', app: 'bald' },
-  golf: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 03.12.2026 in der App spielbar (Robin: „In der App freischalten",
+     fuer das Update am 07.12.). Solange der Dezember-Kalender laeuft, steht
+     es dort trotzdem erst hinter seinem Tuerchen (UMFANG_KALENDER,
+     src/kalender.ts) — welches, legt das Team fest. */
+  tafelrunde: { web: 'spielbar', app: 'spielbar' },
+  /* Seit dem 04.12.2026 in der App spielbar: Golf (das neue, 3D) oeffnet am
+     12.12. als Tuerchen 12 und muss dafuer im App-Build 1.3 stecken. Bis
+     dahin haelt der Kalender es in der App verborgen (UMFANG_KALENDER,
+     src/kalender.ts) — das offene Tuerchen hoebe ein „Bald" zwar auch auf,
+     aber die Zeile soll sagen, was gemeint ist. */
+  golf: { web: 'spielbar', app: 'spielbar' },
   brocooked: { web: 'spielbar', app: 'bald' },
   /* Seit dem 25.09.2026 im Code. Auf der Webseite erst „Bald", bis es
      jemand gespielt hat (Robin, 26.09.2026, vor dem Release). In der App
@@ -251,16 +270,37 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      muss `dreckbro` statt `drecksau` stehen. */
   brobluff: { web: 'spielbar', app: 'spielbar' },
   dreckbro: { web: 'spielbar', app: 'spielbar' },
-  wuerfelglanz: { web: 'aus', app: 'spielbar' },
-  /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Auf der Webseite
-     spielbar, fuer die Produktion bleibt UMFANG die Obergrenze (dort steht es
-     noch nicht). In der App erst „Bald“: Die Buehne ist WebGL plus
-     WebAssembly und am echten iPhone noch nicht abgenommen. */
-  kegeln: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 04.12.2026 im Code, fuer Tuerchen 23 des Adventskalenders
+     (Robin). Im Dezember sperrt der Kalender es ohnehin bis zu seiner Tuer;
+     danach entscheidet UMFANG, in dem `bauernskat` seit der Vorschau steht. */
+  bauernskat: { web: 'spielbar', app: 'spielbar' },
+  /* Seit dem 05.12.2026 (Tom: „Mau vorbereiten“, Adventskalender). Im
+     Dezember sperrt der Kalender es bis zu seiner Tuer; danach entscheidet
+     UMFANG, in dem `maumau` seit der Vorschau steht. */
+  maumau: { web: 'spielbar', app: 'spielbar' },
+  /* Seit dem 05.12.2026 auch am Tisch mit mehreren Geräten (Tom: „schwimmen
+     geht aktuell nicht Multiplayer“). Das Spiel auf einem Gerät bleibt im Client. */
+  schwimmen: { web: 'spielbar', app: 'spielbar' },
+  wuerfelglanz: { web: 'spielbar', app: 'spielbar' },
+  /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
+     auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am
+     07.12., docs/release/2026-12-07-update.md). In der Produktion schaltet es
+     erst `kegeln` im UMFANG frei, das kommt am Update-Tag zusammen mit der App. */
+  kegeln: { web: 'spielbar', app: 'spielbar' },
   /* Vorschau-Spiel mit Moderationsbedarf (freier Text zwischen Sitzen, siehe
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },
 };
+
+// `nurIos` heißt seit dem 05.12.2026 „nur in den Apps": Würfelglanz darf auch
+// in die Android-Hülle (Teamentscheid vom 04.12. zum Play-Store-Start). Der
+// Name bleibt, bis die Plattform-Liste ihn ablöst — ein Umbenennen gehört
+// nicht in das laufende Release. Der Würfelglanz-Webtest ist nur auf der
+// Staging-Installation freigegeben.
+export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
+  if (!byId.get(id)?.meta.nurIos || plattform === 'app' || plattform === 'android') return true;
+  return id === 'wuerfelglanz' && plattform === 'web' && process.env.RAILWAY_ENVIRONMENT_NAME === 'staging';
+}
 
 /**
  * Was ein Spiel auf dieser Plattform ist (siehe `Freigabe`).
@@ -280,7 +320,7 @@ export function freigabeAuf(id: GameId, plattform: Plattform, umfang: Umfang = A
   const tuer = kalenderHier ? tuerZustand(umfang.kalender, id) : null;
   if (kalenderHier && tuer !== 'offen') return 'aus';
   if (tuer !== 'offen' && !imUmfang(umfang, id)) return 'aus';
-  if (byId.get(id)?.meta.nurIos && plattform !== 'app') return 'aus';
+  if (!plattformErlaubt(id, plattform)) return 'aus';
   if (plattform === 'android') plattform = 'app';
   const eintrag = FREIGABE[id];
   if (tuer === 'offen' && byId.has(id) && eintrag?.[plattform] === 'bald') return 'spielbar';
@@ -345,8 +385,11 @@ export function spieleFuer(
  * - `feldherr`: Sein Bot gibt nur auf. Findet die Suche in 30 Sekunden
  *   niemanden, saesse der Quick-Play-Spieler vor einem geschenkten Sieg
  *   (docs/STARTSEITE-UMBAU-PLAN.md, „Selbst entschieden").
+ * - `tafelrunde`: Tom, 03.12.2026: in der App freigegeben, aber nicht fuers
+ *   Schnellspiel. Eine Partie dauert bis einer uebrig ist (~7 min) und gehoert
+ *   nicht in eine Zufallssuche.
  */
-export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId]);
+export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId, 'tafelrunde' as GameId]);
 
 // ---------------------------------------------------------------------------
 // Rueckweg fuer die App: Partykiste ohne Trinkmodus, ohne neuen Build

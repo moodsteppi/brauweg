@@ -69,3 +69,52 @@
 .trophaeenreise .reise-ortschild h2 { font-size: clamp(20px,5.5vw,28px); font-family: var(--hb-anz,'Lilita One',sans-serif); font-weight: 400; }
 .trophaeenreise .reise-ich::before { content: ''; position: absolute; bottom: -7px; width: 54px; height: 17px; background: #11263b80; border: 2px solid #ffe39c; border-radius: 50%; z-index: -1; }
 @media (max-width: 360px) { .trophaeenreise .reise-checkpunkt { width: 104px; transform: translate(calc(-100% - 24px),-50%); } .trophaeenreise .reise-station { gap: 6px; } .trophaeenreise .reise-lohn { padding: 8px 5px; } }
+
+/*
+ * Holzrahmen der neuen Startseite (`ist-holz`, Robin 06.12.2026: „noch so blau
+ * außen rum“). Kopf, Ziel und Fußleiste waren Nachtblau (#0a1734) und standen
+ * damit als einzige Seite neben Bühne, Aufgaben und Spind in einer anderen
+ * Welt. Jetzt dieselben Mittel wie `aufgaben.css`: weicher dunkler Raum,
+ * Titel auf der Holzleiste, Knöpfe aus Holz bzw. Gold, Tafeln in Braun. Die
+ * Landschaft selbst bleibt — Schnee darf blau sein, der Rahmen nicht.
+ */
+.trophaeenreise.ist-holz { background: #120b06; isolation: isolate; }
+.trophaeenreise.ist-holz::before { content: ''; position: absolute; inset: -12px; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 75% at 50% 42%, #0a060226, #0a0602bf 100%), url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+  filter: blur(3px) brightness(0.5) saturate(0.85); }
+.trophaeenreise.ist-holz .hb-voll-kopf { background: linear-gradient(180deg, #24150a 70%, #24150a00); }
+.trophaeenreise.ist-holz .hb-voll-titel { align-items: flex-start; }
+.trophaeenreise.ist-holz .hb-voll-titel h1 { padding: 5px 22px 7px; background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat; color: #ffd75a; text-shadow: 0 2px 0 #0000008c; }
+.trophaeenreise.ist-holz .hb-voll-titel span { color: #e9d3ad; margin: 3px 0 0 6px; }
+.trophaeenreise.ist-holz .hb-rund { border: 8px solid transparent; border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch; background: none; color: #ffd75a; box-shadow: none; }
+.trophaeenreise.ist-holz .reise-ziel { background: #24150a; box-shadow: 0 8px 20px #0006; border-bottom: 1px solid #c99a4a40; }
+.trophaeenreise.ist-holz .reise-ziel small { color: #d9c19a; }
+.trophaeenreise.ist-holz .reise-fortschritt { background: #3d2812; box-shadow: inset 0 1px 2px #0008; }
+.trophaeenreise.ist-holz .reise-karte { background: #1d1208; }
+.trophaeenreise.ist-holz .reise-navigation { background: #24150a; border-top: 1px solid #c99a4a55; }
+.trophaeenreise.ist-holz .reise-navigation > span { color: #f1e2c6; }
+.trophaeenreise.ist-holz .reise-navigation small { color: #c9b08a; }
+.trophaeenreise.ist-holz .reise-navigation button { border: 10px solid transparent; border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 10px / 0 stretch; background: none; color: #3a2208; padding: 1px 10px; text-shadow: 0 1px 0 #fff0c399; }
+.trophaeenreise.ist-holz .reise-fehler, .trophaeenreise.ist-holz .reise-laden { background: #2e1c0c; }
+
+/* Tafeln auf dem Weg: dunkles Holz mit Goldkante statt Marineblau. */
+.trophaeenreise.ist-holz .reise-ortschild { background: #2a180bdb; border-color: #e3b45f59; box-shadow: 0 4px 16px #0006; }
+.trophaeenreise.ist-holz .reise-ortschild > span { background: #1a0f06b3; border-color: #e3b45f40; }
+.trophaeenreise.ist-holz .reise-lohn { background: linear-gradient(145deg, #4a2d14f0, #24150af5); border-color: #d9a85a70; }
+.trophaeenreise.ist-holz .reise-lohn small, .trophaeenreise.ist-holz .reise-lohn em { color: #e8d4b0; }
+.trophaeenreise.ist-holz .reise-lohn.ist-bereit { background: linear-gradient(145deg, #7a5221f5, #3b230ff5); }
+.trophaeenreise.ist-holz .reise-lohn.ist-bereit em { color: #3a2208; }
+.trophaeenreise.ist-holz .reise-lohn.ist-geholt em { color: #a9e6b0; }
+.trophaeenreise.ist-holz .reise-start { background: #2a180bdb; }
+.trophaeenreise.ist-holz .reise-start small { color: #e0caa4; }
+.trophaeenreise.ist-holz .reise-marke { background: linear-gradient(#5a3a1c, #2c1a0b); border-color: #d9b47a; box-shadow: 0 5px 0 #1a0e05, 0 9px 22px #0008; }
+.trophaeenreise.ist-holz .reise-marke.ist-erreicht { color: #3a2208; background: linear-gradient(#ffe6a1, #eba731); border-color: #fff0b9; }
+.trophaeenreise.ist-holz .reise-checkpunkt > :is(button,span) { background: #33200eee; border-color: #c99a4a; }
+.trophaeenreise.ist-holz .reise-checkpunkt small { color: #dcc49c; }
+.trophaeenreise.ist-holz .reise-checkpunkt .ist-bereit { background: #7a5221f0; border-color: #ffdc88; }
+.trophaeenreise.ist-holz .reise-checkpunkt .ist-geholt { background: #2c3a1cec; }
+.trophaeenreise.ist-holz .reise-ich::before { background: #2a180b80; }
+.trophaeenreise.ist-holz .reise-ich > span { color: #3a2208; }
+.trophaeenreise.ist-holz .reise-sterne { background: radial-gradient(ellipse at 80% 30%, #34618155, transparent 65%), #1d1208; }
+/* Ein div, kein span: `.reise-ich > span` ist das Schild daneben. Unter den Füßen hat das Bild Luft (FUSS in lobby.ts) — so steht er auf dem Ring statt darüber. */
+.trophaeenreise .reise-figur { display: block; flex: none; margin-bottom: -7px; }

@@ -17,12 +17,14 @@ async function aufbau() {
   return { ctx, accountId };
 }
 
-test('13 eindeutige persönliche Plätze, Preisnachlass je Stufe und neue Auswahl am nächsten Tag', () => {
+test('9 eindeutige persönliche Plätze, Preisnachlass je Stufe und neue Auswahl am nächsten Tag', () => {
   const a = marktAuswahl('konto-a', '2026-10-27', new Set());
-  assert.equal(a.length, 13);
-  assert.equal(new Set(a.map(p => p.artikelId)).size, 13);
+  assert.equal(a.length, 9);
+  assert.equal(new Set(a.map(p => p.artikelId)).size, 9);
   assert.deepEqual(a.filter(p => p.stufe).map(p => [p.stufe, p.rabatt, p.aufgedeckt]), [['gewoehnlich', 15, false], ['selten', 25, false], ['episch', 35, false]]);
-  for (const [spiel, anzahl] of [['doppelkopf', 3], ['skat', 3], ['brochess', 1], ['allgemein', 3]] as const) assert.equal(a.filter(p => p.spiel === spiel).length, anzahl);
+  const regulaer = a.filter(p => !p.stufe);
+  assert.equal(regulaer.length, 6);
+  assert.ok(regulaer.every(p => p.aufgedeckt && p.rabatt === 0 && p.artikelId && p.preis === p.normalpreis));
   for (const p of a) assert.equal(p.preis, Math.floor(p.normalpreis * (100 - p.rabatt) / 100));
   assert.deepEqual(a, marktAuswahl('konto-a', '2026-10-27', new Set()));
   assert.notDeepEqual(a, marktAuswahl('konto-b', '2026-10-27', new Set()));

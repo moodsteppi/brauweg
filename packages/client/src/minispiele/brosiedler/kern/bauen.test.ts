@@ -58,6 +58,46 @@ describe('Lageregeln', () => {
     expect(pruefeBauen(s, 0, 'huette', draussen![0], draussen![1])).toEqual({ ok: false, grund: 'einfluss' });
   });
 
+  it('Lagerhaus und Marktplatz dürfen hinaus, wenn ihr Kreis ans Gebiet anschließt', () => {
+    // Robin, Testrunde 05.12.2026: „kann man auch außerhalb der aktuellen Reichweite platzieren, um groß zu erweitern“.
+    const s = spiel();
+    const insel = s.inseln[s.spieler[0].heimat];
+    const k = s.karte;
+    const frei = (x: number, y: number, n: number): boolean => {
+      for (let dy = 0; dy < n; dy++) {
+        for (let dx = 0; dx < n; dx++) {
+          const i = (y + dy) * k.breite + x + dx;
+          if (k.insel[i] !== insel.id || k.boden[i] !== WIESE || k.belegt[i] || k.strasse[i] || k.baum[i] || imEinfluss(s, 0, i)) return false;
+        }
+      }
+      return true;
+    };
+    let nah: [number, number] | null = null;
+    for (let y = insel.y0; y <= insel.y1 && !nah; y++) {
+      for (let x = insel.x0; x <= insel.x1 && !nah; x++) {
+        if (frei(x, y, 2) && pruefeBauen(s, 0, 'lagerhaus', x, y, false).ok) nah = [x, y];
+      }
+    }
+    expect(nah).not.toBeNull();
+    // Eine Hütte bleibt drinnen.
+    expect(pruefeBauen(s, 0, 'huette', nah![0], nah![1], false)).toEqual({ ok: false, grund: 'einfluss' });
+    // Ganz ohne Anschluss (kein Einfluss im eigenen Kreis) geht es nicht.
+    const fern = Array.from({ length: k.breite * k.hoehe }, (_, i) => i).find((i) => {
+      const x = i % k.breite;
+      const y = Math.floor(i / k.breite);
+      if (!frei(x, y, 2)) return false;
+      for (let yy = Math.max(0, y - 20); yy <= Math.min(k.hoehe - 1, y + 21); yy++) {
+        for (let xx = Math.max(0, x - 20); xx <= Math.min(k.breite - 1, x + 21); xx++) {
+          if (imEinfluss(s, 0, yy * k.breite + xx)) return false;
+        }
+      }
+      return true;
+    });
+    if (fern !== undefined) {
+      expect(pruefeBauen(s, 0, 'lagerhaus', fern % k.breite, Math.floor(fern / k.breite), false).ok).toBe(false);
+    }
+  });
+
   it('Fruchtbarkeit: kein Hopfen auf der Startinsel, Obst schon', () => {
     const s = spiel();
     s.spieler[0].hoechsteStufe = 1;

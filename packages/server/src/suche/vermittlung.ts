@@ -129,6 +129,31 @@ export function rundenFuer(gameId: GameId, sitze: number, config: unknown = null
   return passend ?? rotation;
 }
 
+/**
+ * Rundenzahlen, die man für einen Tisch dieser Größe wählen kann (Tom,
+ * 05.12.2026: „bei Doppelkopf … kann man nicht einstellen, wie viele Runden
+ * man spielen möchte“). Leer heißt: Eine Partie ist ein Spiel, es gibt nichts
+ * zu wählen (Schach, Filler …), oder die Spielart legt die Runden fest (Golf:
+ * die Bahnen des Kurses).
+ *
+ * Die Zahlen kommen aus dem Modul: seine Vorschläge, dazu bei Spielen mit
+ * Geberrunde jedes Vielfache des Umlaufs bis zur Grenze — beim Doppelkopf zu
+ * viert also 4, 8, 12, 16, 20. Jede Zahl ist ein ganzer Umlauf, damit alle
+ * gleich oft geben. Die Mitspielersuche nimmt weiter `rundenFuer`, damit sich
+ * die Suchenden nicht über die Rundenzahl in kleine Töpfe aufteilen.
+ */
+export function rundenWahl(gameId: GameId, sitze: number): number[] {
+  const meta = requireModule(gameId).meta;
+  if (meta.spielarten?.some((art) => art.runden !== undefined)) return [];
+  const rotation = meta.rotationSize(sitze);
+  const grenze = MAX_ROUNDS.on_request;
+  const vielfache = rotation > 1 ? Array.from({ length: Math.floor(grenze / rotation) }, (_, i) => (i + 1) * rotation) : [];
+  const alle = [...new Set([...meta.suggestedRounds(sitze), ...vielfache])]
+    .filter((r) => Number.isInteger(r) && r >= rotation && r <= grenze && r % rotation === 0)
+    .sort((a, b) => a - b);
+  return alle.length > 1 ? alle : [];
+}
+
 export class Vermittlung {
   private readonly schlange: Suchschlange;
   private readonly beiFehler: (gameId: GameId, fehler: unknown) => void;
@@ -205,14 +230,16 @@ export class Vermittlung {
    */
   async betrittGruppe(gameId: GameId, accountIds: readonly string[], config: unknown = null): Promise<void> {
     const module = requireModule(gameId);
-    const sitze = zielSitze(gameId);
-    if (accountIds.length > sitze) throw badRequest('gruppeZuGross');
+    const standard = zielSitze(gameId);
+    const sitze = accountIds.length <= standard ? standard :
+      Math.min(...module.meta.seatCounts.filter(n => n >= accountIds.length));
+    if (!Number.isFinite(sitze)) throw badRequest('gruppeZuGross');
     if (config !== null && config !== undefined) {
       const fehler = module.validateConfig(config, sitze, rundenFuer(gameId, sitze, config)).filter((p) => p.severity === 'error');
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
     for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);
-    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), null, sitze);
+    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), sitze === standard ? null : sitze, sitze);
   }
 
   /** Der Suchstand eines Kontos, OHNE ein Lebenszeichen zu geben — fuer die Gruppe, die nachsieht, ob ihr Tisch steht. */
@@ -373,6 +400,9 @@ export class Vermittlung {
       // Der Rest sind Bots — das ist der Kern des Wunsches: Nach 30 Sekunden
       // wird gespielt, nicht weiter gewartet.
       fillWithBots: true,
+      // … und die heissen wie Menschen: Wer online gesucht hat, soll nicht
+      // sehen, dass am Ende Bots kamen (Robin, 04.12.2026).
+      botNamen: true,
     });
 
     const beteiligte = [erster];

@@ -27,6 +27,22 @@ Farbduell, BroChess, DreckBro und Würfelglanz, alle anderen stehen auf
 „Bald". Maßgeblich ist die Tabelle `FREIGABE` in derselben Datei — ein Spiel
 wechselt mit einer Zeile dort die Plattform, ohne neuen App-Build.
 
+**Bauernskat** kam am 04.12.2026 für Türchen 23 dazu (`packages/game-bauernskat`):
+Skat zu zweit ohne Reizen, je acht Stapel (verdeckt + offen darauf), Vorhand
+sagt nach ihren ersten vier offenen Karten Farbe oder Grand an, bedient wird
+aus den offenen Karten, freigelegte Karten drehen sich erst nach dem ganzen
+Stich um. Gewertet wird der Skat-Spielwert (Grundwert × (1 + Schneider +
+Schwarz)) für die Seite mit über 60 Augen, bei 60:60 verliert der Ansager; eine
+Partie hat sechs Runden (`suggestedRounds` beginnt deshalb mit 6 — die
+Schnellpartie nimmt die erste Zahl). Die Regeln stammen aus dem bestehenden
+Lernclub-Quiz (`server/src/quizpfade.ts`). Der Bot sucht wie beim Skat per
+PIMC; `legalActions` ist vollständig, der Client baut nichts selbst. Weil die
+Pakete alphabetisch gebaut werden (`game-bauernskat` vor `game-skat`), stehen
+Karten- und Stichregeln als Kopie in `src/karten.ts` — ein Import aus
+`@brauweg/game-skat` bräche den Bau im frischen Klon. In App und Webseite
+`spielbar`; die Kennung stand schon als Vorschau in der Produktionszeile.
+Der Tisch ist die Bauernstube im Kartentisch-Kit (`docs/ASSETS-KARTENTISCH.md`).
+
 Dazu kommen **Spiele ohne Modul**, die an der Tischschicht vorbeilaufen und
 deshalb in keiner Zählung der Registrierung auftauchen: der Runner
 (Pro-Subway), die Kartenmanufaktur, Browort und Clanwort, Flying Bro, BroRemote
@@ -164,8 +180,12 @@ und auf der Bank umsortieren (`kampfZuege` in der eigenen Sicht, nicht in
 einer kämpfenden Einheit verschmilzt nach dem Kampf. Verschmelzen bringt
 Gold (1 auf Stufe 2, 2 auf Stufe 3, `verschmelzBonus`), dafür bringt jeder
 Verkauf einen Gold weniger als alle Kopien gekostet haben (`erloes`). Plan und Entscheidungen:
-`docs/TAFELRUNDE-NEU-UMSETZUNG.md`. In der App steht das Spiel weiter auf
-„Bald“. Der Absatz darunter beschreibt den Stand davor.
+`docs/TAFELRUNDE-NEU-UMSETZUNG.md`. Seit dem 03.12.2026 (fürs Update am
+07.12.) hat Tafelrunde Klänge aus den vorhandenen Tönen (`neu/klaenge.ts`,
+eigene Kampfklänge stehen auf der Bestellliste), eine Einweisung beim ersten
+Spiel (`neu/Einweisung.tsx`, einmal je Gerät) und steht in der App auf
+`spielbar` — im Dezember dort trotzdem erst hinter ihrem Kalender-Türchen.
+Der Absatz darunter beschreibt den Stand davor.
 
 **Tafelrunde ruhte vom 26.09. bis zum 27.11.2026.** Die letzte inhaltliche Änderung am
 Modul ist #271 (die Bot-Bewertung `staerke` sagt die Rangfolge im Kampf nicht

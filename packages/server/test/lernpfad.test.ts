@@ -23,6 +23,7 @@ import {
   serieHeute,
   spielen,
   spieltagEintragen,
+  uebungGespielt,
 } from '../src/lernpfad.js';
 import { LERN_OUTFIT } from '../src/kosmetik.js';
 import { createTestContext, createVerifiedAccount, schema, seedInvite } from './helpers.js';
@@ -135,6 +136,99 @@ test('Pfad, Lektion und Abschluss ueber die Endpunkte', async (t) => {
   assert.equal(ohne.statusCode, 401);
 });
 
+test('Tafelrunde hat einen eigenen Pfad, die Serie bleibt eine', async (t) => {
+  // Robin, 03.12.2026: ein Lernpfad je Spiel. Erledigt steht als
+  // `tafelrunde:<lektion>` in derselben Liste, Doppelkopf ohne Vorsilbe.
+  const s = await setup();
+  t.after(() => s.close());
+
+  const pfad = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/tafelrunde', headers: s.kopf });
+  assert.equal(pfad.statusCode, 200, pfad.body);
+  const ansicht = pfad.json() as { lektionen: { id: string; uebung: boolean }[] };
+  assert.equal(ansicht.lektionen[0]!.id, 'ziel');
+  assert.equal(ansicht.lektionen.filter((l) => l.uebung).length, 1);
+
+  const lektion = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/tafelrunde/lektion/laden', headers: s.kopf });
+  assert.equal(lektion.statusCode, 200);
+  assert.ok((lektion.json() as { schritte: { art: string }[] }).schritte.some((x) => x.art === 'frage'));
+
+  const fertig = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/tafelrunde/lektion/ziel/fertig', headers: s.kopf });
+  assert.equal(fertig.statusCode, 200, fertig.body);
+  const tag = fertig.json() as { serie: number; pfad: { lektionen: { id: string; erledigt: boolean }[] } };
+  assert.equal(tag.serie, 1);
+  assert.equal(tag.pfad.lektionen.find((l) => l.id === 'ziel')!.erledigt, true);
+
+  const [zeile] = await s.ctx.db.select().from(schema.lernpfad).where(eq(schema.lernpfad.accountId, s.id));
+  assert.deepEqual(zeile!.lektionen, ['tafelrunde:ziel']);
+
+  // Der Doppelkopf-Pfad weiss davon nichts, die Serie schon.
+  const doko = (await s.app.inject({ method: 'GET', url: '/api/lernpfad', headers: s.kopf })).json() as {
+    lektionen: { erledigt: boolean }[];
+    serie: { serie: number };
+  };
+  assert.ok(doko.lektionen.every((l) => !l.erledigt));
+  assert.equal(doko.serie.serie, 1);
+
+  // Eine Doppelkopf-Lektion gibt es unter Tafelrunde nicht, ein Spiel ohne Pfad gar nicht.
+  const falsch = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/tafelrunde/lektion/karten/fertig', headers: s.kopf });
+  assert.equal(falsch.statusCode, 404);
+  const uebung = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/tafelrunde/lektion/erste-partie/fertig', headers: s.kopf });
+  assert.equal(uebung.statusCode, 404);
+  const ohnePfad = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/poker', headers: s.kopf });
+  assert.equal(ohnePfad.statusCode, 400);
+
+  // Die Uebungspartie erledigt die Uebungslektion des eigenen Spiels.
+  await uebungGespielt(s.ctx.db, s.id, new Date(), 'tafelrunde');
+  const nachher = (await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/tafelrunde', headers: s.kopf })).json() as {
+    lektionen: { id: string; erledigt: boolean }[];
+  };
+  assert.equal(nachher.lektionen.find((l) => l.id === 'erste-partie')!.erledigt, true);
+});
+
+test('der Tafelrunde-Uebungstisch: Bots, weniger Leben, mehr Zeit, nicht in der Lobby', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+
+  const antwort = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/tafelrunde/uebung', headers: s.kopf });
+  assert.equal(antwort.statusCode, 200, antwort.body);
+  const { tableId } = antwort.json() as { tableId: string };
+  const [tisch] = await s.ctx.db.select().from(schema.gameTable).where(eq(schema.gameTable.id, tableId));
+  assert.equal(tisch!.gameId, 'tafelrunde');
+  assert.equal(tisch!.visibility, 'on_request');
+  assert.equal((tisch!.filters as { uebung?: boolean }).uebung, true);
+});
+
+test('Skat: eigener Pfad, Uebung zu dritt ohne Kontra und ohne Rangliste', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+
+  const pfad = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/skat', headers: s.kopf });
+  assert.equal(pfad.statusCode, 200, pfad.body);
+  const ansicht = pfad.json() as { lektionen: { id: string; uebung: boolean }[] };
+  assert.equal(ansicht.lektionen.at(-1)!.uebung, true);
+  const lektion = await s.app.inject({ method: 'GET', url: '/api/lernpfad/spiel/skat/lektion/reizen', headers: s.kopf });
+  assert.equal(lektion.statusCode, 200, lektion.body);
+  const fertig = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/skat/lektion/karten/fertig', headers: s.kopf });
+  assert.equal(fertig.statusCode, 200, fertig.body);
+  const [zeile] = await s.ctx.db.select().from(schema.lernpfad).where(eq(schema.lernpfad.accountId, s.id));
+  assert.deepEqual(zeile!.lektionen, ['skat:karten']);
+
+  const antwort = await s.app.inject({ method: 'POST', url: '/api/lernpfad/spiel/skat/uebung', headers: s.kopf });
+  assert.equal(antwort.statusCode, 200, antwort.body);
+  const { tableId } = antwort.json() as { tableId: string };
+  const [tisch] = await s.ctx.db.select().from(schema.gameTable).where(eq(schema.gameTable.id, tableId));
+  assert.equal(tisch!.gameId, 'skat');
+  assert.equal(tisch!.seats, 3);
+  assert.equal(tisch!.visibility, 'on_request');
+  const [regeln] = await s.ctx.db
+    .select()
+    .from(schema.ruleSet)
+    .where(and(eq(schema.ruleSet.id, tisch!.ruleSetId), eq(schema.ruleSet.version, tisch!.ruleSetVersion)));
+  const config = regeln!.config as { kontraRe?: boolean; training?: boolean };
+  assert.equal(config.kontraRe, false);
+  assert.equal(config.training, true);
+});
+
 test('nach sieben Tagen gibt es das Outfit — genau einmal', async (t) => {
   const s = await setup();
   t.after(() => s.close());
@@ -221,4 +315,30 @@ test('die Uebungsrunde endet nach einer Runde und zaehlt fuer die Serie', async 
   assert.equal(zeile?.serie, 1);
   assert.ok(zeile?.lektionen.includes('erste-runde'), 'die Uebungslektion ist erledigt');
   a.close();
+});
+
+test('Bauernskat und Poker lassen sich an einem Tag durchlernen und teilen dieselbe Serie', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  for (const spiel of ['bauernskat', 'easypoker']) {
+    const url = '/api/lernpfad/spiel/' + spiel;
+    const anfang = await s.app.inject({ method: 'GET', url, headers: s.kopf });
+    assert.equal(anfang.statusCode, 200);
+    const { lektionen } = anfang.json() as { lektionen: { id: string; erledigt: boolean }[] };
+    assert.equal(lektionen.length, 6);
+    for (const lektion of lektionen) {
+      assert.equal(lektion.erledigt, false);
+      const weg = url + '/lektion/' + lektion.id;
+      const inhalt = await s.app.inject({ method: 'GET', url: weg, headers: s.kopf });
+      assert.equal(inhalt.statusCode, 200);
+      assert.ok(inhalt.json().schritte.length >= 3);
+      const fertig = await s.app.inject({ method: 'POST', url: weg + '/fertig', headers: s.kopf });
+      assert.equal(fertig.statusCode, 200, fertig.body);
+      assert.equal(fertig.json().serie, 1);
+    }
+    const ende = await s.app.inject({ method: 'GET', url, headers: s.kopf });
+    assert.ok(ende.json().lektionen.every((l: { erledigt: boolean }) => l.erledigt));
+    const tisch = await s.app.inject({ method: 'POST', url: url + '/uebung', headers: s.kopf });
+    assert.equal(tisch.statusCode, 404);
+  }
 });

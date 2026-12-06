@@ -71,7 +71,9 @@ import { LagerTafel } from './LagerTafel';
 import { Meldungen, useMeldungen, type MeldungsSymbol } from './Meldungen';
 import { SchiffeTafel } from './SchiffeTafel';
 import { EinstellungenBlatt, WegBlatt } from './Startmenue';
-import { speichere, type Einstellungen } from './speicher';
+import { type Einstellungen } from './speicher';
+import { sichere } from './wolke';
+import { befehlsTon, klinge, wichtigsterTon } from './klaenge';
 import { tageszeit, wetter } from './stimmung';
 import { Taktgeber, type Tempo } from './taktgeber';
 import { spielkuerzel } from './tasten';
@@ -228,6 +230,14 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   const [talerFehlen, setTalerFehlen] = useState(0);
   const [aktiveInsel, setAktiveInsel] = useState(sicht.eigen.heimat);
   const { meldungen, melde, weg: meldungWeg } = useMeldungen();
+  // Blätter klingen beim Auf- und Zuklappen; ein Wechsel von Blatt zu Blatt bleibt still.
+  const tafelOffen = tafel !== null;
+  const tafelVorher = useRef(tafelOffen);
+  useEffect(() => {
+    if (tafelVorher.current === tafelOffen) return;
+    tafelVorher.current = tafelOffen;
+    klinge({ name: tafelOffen ? 'blatt-auf' : 'blatt-zu', lautstaerke: 0.4, rang: 0 });
+  }, [tafelOffen]);
   const gesehenBis = useRef(sicht.ereignisse.reduce((m, e) => Math.max(m, e.nr), 0));
   const fingerModus = useRef(true);
   const [leisteOffen, setLeisteOffen] = useState(false);
@@ -278,19 +288,24 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     const s = sichtFuer(stand, ICH, adapter.kartenStand);
     adapter.aktualisiere(s);
     setSicht(s);
+    const neu: typeof s.ereignisse = [];
     for (const e of s.ereignisse) {
       if (e.nr <= gesehenBis.current) continue;
       gesehenBis.current = e.nr;
       // Ein Händlerbesuch ohne Handel ist keine Nachricht — beim Anspielen stand „0 gekauft, 0 verkauft“ alle paar Minuten da.
       if (e.art === 'haendler_besuch' && !e.daten.gekauft && !e.daten.verkauft) continue;
+      neu.push(e);
       const ton = ereignisTon(e);
       melde(ereignisText(e, s), ton, ereignisSymbol(e, ton));
     }
+    // Ein Ton je Auffrischen, der wichtigste gewinnt (klaenge.ts).
+    klinge(wichtigsterTon(neu));
   }, [stand, adapter, melde]);
 
   const fuehreAus = useCallback(
     (b: Befehl, still = false): Ergebnis => {
       const e = kernBefehl(stand, ICH, b);
+      if (!still) klinge(befehlsTon(b, e));
       if (e.ok) auffrischen();
       else if (!still) {
         melde(grundText(e.grund), 'schlecht');
@@ -332,7 +347,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
     const s = sichtRef.current;
     let ok: boolean;
     try {
-      ok = speichere(start.platz, speichern(stand), {
+      ok = sichere(start.platz, speichern(stand), {
         name: s.spieler[ICH]?.name ?? '',
         takt: stand.takt,
         gespeichert: zeitkonto.current.abgerechnetBis(Date.now()),

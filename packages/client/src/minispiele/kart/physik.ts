@@ -1,0 +1,609 @@
+/**
+ * Fahrphysik des Pinguin-Kartrennens: Arcade, nicht Simulation.
+ *
+ * **Gas gibt das Spiel** (Robin, 06.12.2026, Konzept): Am Handy hält der
+ * Daumen das Lenken oder den Drift, nie ein Pedal. Ein Kart beschleunigt
+ * also von selbst auf seine Höchstfahrt; neben der Fahrbahn (Gras) liegt die
+ * deutlich tiefer, an der Strohballenwand prallt es ab. Mit der Bremse
+ * kommt man aus jeder Ecke rückwärts wieder heraus.
+ *
+ * **Driften** ist das Können: Drift halten und in die Kurve lenken. Das Kart
+ * hüpft kurz, dreht dann in die Kurve und lädt dabei auf — blau, orange,
+ * lila. Beim Loslassen gibt es einen Schub, je Stufe länger.
+ *
+ * Seit Robins Rückmeldung zur Probe (06.12.2026: „sehr einschneidend, wenn
+ * man es drückt") ist der Drift weich und lang: Er baut sich in einem Anlauf
+ * auf, statt sofort voll einzuschlagen, Gegenlenken macht ihn fast gerade
+ * (beendet ihn aber nie), und das Kart RUTSCHT — die Fahrt (`fahrt`) zieht
+ * der Blickrichtung (`rich`) hinterher, statt ihr starr zu folgen.
+ *
+ * **Strecke 2.0** (06.12.2026): `y` ist die echte Höhe. Am Boden folgt das
+ * Kart der Fahrbahn; fällt sie schneller ab, als die Schwerkraft mitkommt
+ * (Kuppe, Kante), hebt es ab. In Gleitabschnitten öffnet sich der Schirm.
+ * Wer im Wasser oder neben einer Kante landet, wird von der Rettungsmöwe auf
+ * die Strecke zurückgetragen. Abkürzungen sind eigene Linien; ihr Weg zählt
+ * anteilig auf die Hauptstrecke.
+ *
+ * Reine Funktion `schritt(kart, eingabe, strecke, dt)`: kein three, kein
+ * DOM, kein Zufall. Damit lässt sich jede Regel prüfen, und Bots fahren mit
+ * derselben Physik wie Menschen — sie bekommen nur eine andere Eingabe.
+ */
+
+import {
+  type Lage,
+  type Strecke,
+  hatFahrbahn,
+  imWasser,
+  lageAuf,
+  lageAufNebenweg,
+  nebenwegAufHaupt,
+  ortAufNebenweg,
+  ortAufWeg,
+  ortVon,
+  randVon,
+  wegAbstand,
+} from './strecke';
+
+export interface Eingabe {
+  /** −1 ganz links … 1 ganz rechts. */
+  lenken: number;
+  drift: boolean;
+  /** Bremsen; im Stand fährt das Kart damit rückwärts (raus aus jeder Ecke). */
+  bremse?: boolean;
+}
+
+export interface Punkt3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Kart {
+  x: number;
+  z: number;
+  /** Echte Höhe (Weltkoordinate). */
+  y: number;
+  vy: number;
+  /** In der Luft (Sprung, Kuppe, Gleitflug)? */
+  luft: boolean;
+  /** Ist der Gleitschirm offen? */
+  gleiter: boolean;
+  /** Höhe des Bodens unter dem Kart (für den Schatten). */
+  boden: number;
+  /** Blickrichtung des Karts in Bogenmaß; vorwärts ist (cos, sin) in (x, z). */
+  rich: number;
+  /** Richtung, in die es sich wirklich bewegt. Im Drift hinkt sie `rich` hinterher — das ist das Rutschen. */
+  fahrt: number;
+  /** Tempo entlang `fahrt`; negativ = rückwärts. */
+  tempo: number;
+  /** Driftseite: 0 = kein Drift, 1 = rechts herum, −1 = links herum. */
+  drift: -1 | 0 | 1;
+  /** Geladene Driftzeit (die Stufe hängt daran); Mitlenken lädt schneller als Gegenlenken. */
+  ladung: number;
+  /** 0 → 1: Wie weit der Drift schon eingesetzt hat. Er schlägt nicht sofort voll ein. */
+  anlauf: number;
+  /** Der kleine Hüpfer beim Driftbeginn (nur fürs Bild): Höhe und Steiggeschwindigkeit. */
+  hupf: number;
+  hupfV: number;
+  /** Trick in der Luft: Restzeit der Drehung fürs Bild; `trickBonus` gibt bei der Landung mehr Schub. */
+  trick: number;
+  trickBonus: boolean;
+  /** War der Drift-Knopf im letzten Takt gedrückt? Hüpfer und Trick gibt es nur beim Drücken, nicht beim Halten. */
+  driftVorher: boolean;
+  /** Restzeit des Schubs in Sekunden. */
+  boost: number;
+  /** Restzeit des Drehers nach einem Treffer. */
+  dreher: number;
+  /** Höchstfahrt-Faktor des Fahrers: 1 für Menschen, Bots streuen darunter. */
+  motor: number;
+  /** Nur für die Bühne: Wie weit der Körper beim Driften zusätzlich quer steht. */
+  quer: number;
+  /** Letzter Index auf der Hauptstrecke (Suchhinweis). */
+  index: number;
+  /** Auf welchem Nebenweg (−1 = Hauptstrecke) und dort welcher Index. */
+  neben: number;
+  nebenIndex: number;
+  /** Abstand zur Mitte des Wegs, auf dem das Kart fährt. */
+  abstand: number;
+  /** Zurückgelegter Streckenweg über alle Runden; vor der Startlinie negativ. */
+  weg: number;
+  /** Letztes `s` auf der Hauptstrecke, für den Wegzuwachs. */
+  sAlt: number;
+  /** Letzte Stelle (Weg auf der Hauptstrecke), an der das Kart sicher auf der Fahrbahn stand. */
+  sicherS: number;
+  /** Rettungsmöwe: Restzeit, und von wo nach wo sie trägt. */
+  rettung: number;
+  rettungVon: Punkt3;
+  rettungNach: Punkt3 & { rich: number };
+  /** Zeitpunkt der Zielankunft in Sekunden seit Start, sonst null. */
+  ziel: number | null;
+  /** Turbofeld, über dem das Kart zuletzt war — sonst gäbe jedes Bild auf dem Feld neuen Schub. */
+  turboFeld: number;
+  /** Wurde gerade ein Schub ausgelöst (Drift, Feld, Trick)? Nur für Klang und Funken, die Bühne setzt zurück. */
+  schub: number;
+}
+
+export const MAX = 24;
+export const BOOST_MAX = 33;
+const GRAS_MAX = 11;
+const BESCHLEUNIGUNG = 13;
+const BREMSE_GRAS = 30;
+/** Lenkrate bei voller Fahrt, Bogenmaß je Sekunde. */
+const LENKEN = 1.85;
+/**
+ * Drift dreht von selbst so stark in die Kurve, Lenken verstärkt oder lockert:
+ * voll gegen = 0,2 rad/s (fast geradeaus — so hält ein Drift eine lange,
+ * weite Kurve), voll mit = 2,1 rad/s (enger als normales Lenken).
+ */
+const DRIFT_GRUND = 1.15;
+const DRIFT_LENK = 0.95;
+/** So lange braucht der Drift, bis er voll eingesetzt hat (Sekunden). */
+const DRIFT_ANLAUF = 0.35;
+/** Wie schnell die Fahrt der Blickrichtung folgt: mit Grip fast sofort, im Drift deutlich träger (Rutschen). */
+const GRIP = 12;
+const GRIP_DRIFT = 3.2;
+/** Ab diesem Tempo greift ein Drift. */
+const DRIFT_AB = 12;
+/** Ladeschwellen der drei Stufen (geladene Zeit) und der Schub je Stufe. */
+export const STUFEN = [0.75, 1.6, 2.6] as const;
+const SCHUB = [0.6, 1.05, 1.6] as const;
+const BREMSE = 38;
+const RUECKWAERTS_MAX = 8;
+const TURBO_FELD = 1.2;
+const SCHANZE_VY = 9.5;
+const SCHWERE = 26;
+/** Am Schirm: kaum Schwerkraft, Sinken begrenzt, Aufwind hebt. */
+const SCHWERE_GLEITEN = 6;
+const SINKEN_MAX = 3.2;
+const AUFWIND = 15;
+const GLEIT_TEMPO = 23;
+const LANDE_SCHUB = 0.35;
+const TRICK_SCHUB = 0.9;
+/** So lange trägt die Rettungsmöwe. */
+export const RETTUNG = 1.9;
+/** Außerhalb dieses Abstands zur Fahrbahnkante steht die Strohballenwand (Standard-Abschnitt). */
+export const WAND = 4.5;
+
+/** Die Driftstufe 0–3 aus der Ladung. */
+export function stufe(ladung: number): number {
+  let n = 0;
+  for (const g of STUFEN) if (ladung >= g) n += 1;
+  return n;
+}
+
+/**
+ * Ein Kart auf der Startaufstellung: Reihe `reihe`, links oder rechts,
+ * hinter der Startlinie.
+ */
+export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
+  const reihe = Math.floor(platz / 2);
+  const seite = platz % 2 === 0 ? -1 : 1;
+  const zurueck = 6 + reihe * 5.5;
+  const ort = ortVon(strecke, -zurueck / strecke.laenge, seite * strecke.halb * 0.45);
+  const lage = lageAuf(strecke, ort.x, ort.z, -1, ort.y);
+  const rich = Math.atan2(ort.tz, ort.tx);
+  return {
+    x: ort.x,
+    z: ort.z,
+    y: ort.y,
+    vy: 0,
+    luft: false,
+    gleiter: false,
+    boden: ort.y,
+    rich,
+    fahrt: rich,
+    tempo: 0,
+    drift: 0,
+    ladung: 0,
+    anlauf: 0,
+    hupf: 0,
+    hupfV: 0,
+    trick: 0,
+    trickBonus: false,
+    driftVorher: false,
+    boost: 0,
+    dreher: 0,
+    motor,
+    quer: 0,
+    index: lage.index,
+    neben: -1,
+    nebenIndex: -1,
+    abstand: lage.quer,
+    weg: lage.s > strecke.laenge / 2 ? lage.s - strecke.laenge : lage.s,
+    sAlt: lage.s,
+    sicherS: lage.s,
+    rettung: 0,
+    rettungVon: { x: ort.x, y: ort.y, z: ort.z },
+    rettungNach: { x: ort.x, y: ort.y, z: ort.z, rich },
+    ziel: null,
+    turboFeld: -1,
+    schub: 0,
+  };
+}
+
+export function winkelDiff(a: number, b: number): number {
+  let d = a - b;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+
+/** Abstand entlang der Strecke von a nach b, auf eine halbe Runde gefaltet. */
+export function streckenAbstand(strecke: Strecke, a: number, b: number): number {
+  return wegAbstand(strecke, a, b);
+}
+
+/** Wie weit neben der Mitte darf man hier sein, ohne an die Wand zu stoßen? */
+function erlaubt(l: Lage): number {
+  const r = randVon(l.art);
+  return l.halb + r.wand;
+}
+
+/** Steht man hier auf Fahrbahn (oder dem Grasstreifen daneben), also auf festem Grund in Fahrbahnhöhe? */
+function aufGrund(l: Lage): boolean {
+  if (!hatFahrbahn(l.art)) return false;
+  const r = randVon(l.art);
+  return Math.abs(l.quer) <= l.halb + (r.faellt ? 0.3 : r.wand + 0.2);
+}
+
+export interface FahrLage {
+  lage: Lage;
+  /** −1 = Hauptstrecke, sonst Index des Nebenwegs. */
+  neben: number;
+  /** Weg, auf die Hauptstrecke umgerechnet. */
+  s: number;
+  /** Höchstfahrt-Faktor des Wegs (Abkürzung mit Heu). */
+  tempo: number;
+  /** Hauptstrecken-Lage (immer gerechnet, für den Suchhinweis). */
+  haupt: Lage;
+  /** Liegt die Stelle auch im erlaubten Band des jeweils anderen Wegs? Dann keine Wand. */
+  auchAnders: boolean;
+}
+
+/** Wo ist das Kart — auf der Hauptstrecke oder auf einer Abkürzung? */
+export function fahrLage(strecke: Strecke, k: Pick<Kart, 'index' | 'neben' | 'nebenIndex' | 'y'>, x: number, z: number): FahrLage {
+  const haupt = lageAuf(strecke, x, z, k.index, k.y);
+  let wahl: FahrLage = { lage: haupt, neben: -1, s: haupt.s, tempo: 1, haupt, auchAnders: false };
+  const innenH = Math.abs(haupt.quer) <= erlaubt(haupt);
+  strecke.nebenwege.forEach((nw, n) => {
+    const nah = k.neben === n || (wegAbstand(strecke, nw.sVon - 25, haupt.s) >= 0 && wegAbstand(strecke, haupt.s, nw.sBis + 25) >= 0);
+    if (!nah) return;
+    const l = lageAufNebenweg(nw, x, z, k.neben === n ? k.nebenIndex : -1, k.y);
+    const innenN = l.s > 0.5 && l.s < nw.laenge - 0.5 && Math.abs(l.quer) <= erlaubt(l);
+    if (!innenN) return;
+    const naeher = Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
+    if (!innenH || naeher) {
+      wahl = { lage: l, neben: n, s: nebenwegAufHaupt(strecke, nw, l.s), tempo: nw.plan.tempo ?? 1, haupt, auchAnders: innenH };
+    } else {
+      wahl.auchAnders = true;
+    }
+  });
+  return wahl;
+}
+
+/** Drift beenden; mit `auszahlen` gibt die erreichte Stufe Schub. */
+function driftEnde(k: Kart, auszahlen: boolean): void {
+  const n = auszahlen ? stufe(k.ladung) : 0;
+  if (n > 0) {
+    k.boost = Math.max(k.boost, SCHUB[n - 1]!);
+    k.schub = n;
+  }
+  k.drift = 0;
+  k.ladung = 0;
+  k.anlauf = 0;
+}
+
+/** Die Rettungsmöwe holt das Kart: zurück auf die Strecke, ein Stück vor der letzten sicheren Stelle. */
+export function rettungStarten(k: Kart, strecke: Strecke): void {
+  driftEnde(k, false);
+  const ziel = ortAufWeg(strecke, k.sicherS - 2, 0);
+  k.rettung = RETTUNG;
+  k.rettungVon = { x: k.x, y: k.y, z: k.z };
+  k.rettungNach = { x: ziel.x, y: ziel.y, z: ziel.z, rich: Math.atan2(ziel.tz, ziel.tx) };
+  k.tempo = 0;
+  k.boost = 0;
+  k.vy = 0;
+  k.gleiter = false;
+  k.trickBonus = false;
+}
+
+/** Ein Schritt. `zeit` ist die Rennzeit (für die Zielankunft); ändert `k` an Ort und Stelle. */
+export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zeit = 0): void {
+  // --- Rettungsmöwe: solange sie trägt, steuert niemand ---
+  if (k.rettung > 0) {
+    k.rettung = Math.max(0, k.rettung - dt);
+    k.driftVorher = ein.drift;
+    if (k.rettung > 0) return;
+    const n = k.rettungNach;
+    k.x = n.x;
+    k.z = n.z;
+    k.y = n.y;
+    k.boden = n.y;
+    k.rich = n.rich;
+    k.fahrt = n.rich;
+    k.luft = false;
+    k.neben = -1;
+    const l = lageAuf(strecke, k.x, k.z, -1, k.y);
+    k.index = l.index;
+    k.abstand = l.quer;
+    k.weg += wegAbstand(strecke, k.sAlt, l.s);
+    k.sAlt = l.s;
+    return;
+  }
+
+  const lenken = Math.max(-1, Math.min(1, ein.lenken));
+  const amBoden = !k.luft;
+  const gedrueckt = ein.drift && !k.driftVorher;
+  k.driftVorher = ein.drift;
+
+  // --- Hüpfer und Trick (beim Drücken, nicht beim Halten) ---
+  if (gedrueckt && amBoden && k.tempo > 6 && k.hupf <= 0) k.hupfV = 3.4;
+  if (gedrueckt && k.luft && !k.gleiter && k.trick <= 0 && k.dreher <= 0) {
+    k.trick = 0.45;
+    k.trickBonus = true;
+  }
+  if (k.hupfV !== 0 || k.hupf > 0) {
+    k.hupfV -= SCHWERE * dt;
+    k.hupf += k.hupfV * dt;
+    if (k.hupf <= 0) {
+      k.hupf = 0;
+      k.hupfV = 0;
+    }
+  }
+  if (k.trick > 0) k.trick = Math.max(0, k.trick - dt);
+
+  // --- Drift an und aus ---
+  // Beginnt, sobald bei gehaltenem Knopf eingelenkt wird — auch erst nach dem Hüpfer.
+  if (k.drift === 0 && ein.drift && !ein.bremse && amBoden && k.tempo > DRIFT_AB && Math.abs(lenken) > 0.15 && k.dreher <= 0) {
+    k.drift = lenken > 0 ? 1 : -1;
+    k.ladung = 0;
+    k.anlauf = 0;
+  }
+  if (k.drift !== 0 && (!ein.drift || ein.bremse || k.tempo < DRIFT_AB * 0.6 || k.dreher > 0)) {
+    driftEnde(k, !ein.bremse && k.dreher <= 0);
+  }
+
+  // --- Drehen ---
+  // Rückwärts dreht das Lenken andersherum, wie bei jedem Auto.
+  const griff = Math.min(1, Math.abs(k.tempo) / 10) * (k.tempo < 0 ? -1 : 1);
+  let dreh: number;
+  if (k.dreher > 0) {
+    dreh = 0;
+  } else if (k.gleiter) {
+    // Am Schirm lenkt man gemächlich, aber voll — man soll den Aufwind treffen können.
+    dreh = lenken * 1.25;
+  } else if (k.drift !== 0) {
+    k.anlauf = Math.min(1, k.anlauf + dt / DRIFT_ANLAUF);
+    // Weicher Einsatz: Zu Beginn lenkt das Kart noch normal, dann übernimmt der Drift.
+    const mit = lenken * k.drift;
+    const driftDreh = k.drift * (DRIFT_GRUND + DRIFT_LENK * mit);
+    const normal = lenken * LENKEN;
+    dreh = (normal + (driftDreh - normal) * k.anlauf) * griff;
+    // Mitlenken lädt schneller als Gegenlenken — wer die Kurve eng nimmt, wird belohnt.
+    k.ladung += dt * k.anlauf * (0.75 + 0.45 * Math.max(0, mit));
+  } else {
+    dreh = lenken * LENKEN * griff * (amBoden ? 1 : 0.4);
+  }
+  k.rich += dreh * dt;
+  // Die Fahrt folgt der Blickrichtung: mit Grip sofort, im Drift träge, am Schirm direkt.
+  const grip = k.gleiter ? 6 : k.drift !== 0 ? GRIP_DRIFT + (GRIP - GRIP_DRIFT) * (1 - k.anlauf) : amBoden ? GRIP : 2;
+  k.fahrt += winkelDiff(k.rich, k.fahrt) * Math.min(1, dt * grip);
+  // Der Körper steht im Drift zusätzlich etwas schräg; beruhigt sich danach weich.
+  const querZiel = k.drift * 0.22 * k.anlauf;
+  k.quer += (querZiel - k.quer) * Math.min(1, dt * 5);
+
+  // --- Tempo ---
+  const vorher = fahrLage(strecke, k, k.x, k.z);
+  const lage = vorher.lage;
+  const rand = randVon(lage.art);
+  const neben = rand.gras && Math.abs(lage.quer) > lage.halb + 0.3 && !k.luft;
+  if (k.boost > 0) k.boost = Math.max(0, k.boost - dt);
+  if (k.dreher > 0) k.dreher = Math.max(0, k.dreher - dt);
+  if (k.gleiter) {
+    // Am Schirm hält das Kart sein Tempo; Schub wirkt weiter.
+    const ziel = k.boost > 0 ? BOOST_MAX : GLEIT_TEMPO;
+    k.tempo += (ziel - k.tempo) * Math.min(1, dt * 1.5);
+  } else if (ein.bremse && k.dreher <= 0) {
+    // Erst bremsen, im Stand rückwärts.
+    if (k.tempo > 0.5) k.tempo = Math.max(0, k.tempo - BREMSE * dt);
+    else k.tempo = Math.max(-RUECKWAERTS_MAX, k.tempo - BESCHLEUNIGUNG * 0.8 * dt);
+  } else {
+    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo) * k.motor;
+    const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : hoechst;
+    if (k.tempo < ziel) {
+      // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch; aus dem Rückwärts erst kräftig abbremsen.
+      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG;
+      // In der Luft gibt es kein Gas.
+      if (!k.luft) k.tempo = Math.min(ziel, k.tempo + zug * dt);
+    } else if (!k.luft) {
+      k.tempo = Math.max(ziel, k.tempo - (neben || k.dreher > 0 ? BREMSE_GRAS : 8) * dt);
+    }
+  }
+  if (k.drift !== 0) k.tempo *= 1 - 0.03 * dt;
+
+  // --- Bewegen ---
+  k.x += Math.cos(k.fahrt) * k.tempo * dt;
+  k.z += Math.sin(k.fahrt) * k.tempo * dt;
+
+  let fl = fahrLage(strecke, k, k.x, k.z);
+  let l = fl.lage;
+
+  // --- Wand ---
+  const grenze = erlaubt(l);
+  if (Math.abs(l.quer) > grenze && !fl.auchAnders) {
+    // Zurück an die Wand, Tempo halbieren, Richtung zur Fahrbahn hin abprallen lassen.
+    const zuviel = Math.abs(l.quer) - grenze;
+    const seite = Math.sign(l.quer);
+    k.x -= -l.tz * seite * zuviel;
+    k.z -= l.tx * seite * zuviel;
+    const bahn = Math.atan2(l.tz, l.tx);
+    // Rückwärts an die Wand: nicht umdrehen, nur abbremsen.
+    if (k.tempo > 0) k.rich = bahn + winkelDiff(k.rich, bahn) * 0.3;
+    k.fahrt = k.rich;
+    k.tempo *= 0.55;
+    driftEnde(k, false);
+    fl = fahrLage(strecke, k, k.x, k.z);
+    l = fl.lage;
+  }
+
+  // --- Höhe: Boden folgen, abheben, gleiten, landen ---
+  // Unter einer Brücke oder der Wendel ist die Fahrbahn darüber kein Boden.
+  const grund = aufGrund(l) && k.y > l.y - 1.2;
+  const unten = imWasser(strecke, k.x, k.z) ? strecke.wasser : 0;
+  const boden = grund ? l.y : unten;
+  k.boden = boden;
+  const imGleitstueck = l.art === 'gleiter';
+  if (k.luft) {
+    if (imGleitstueck && !k.gleiter && k.vy < 2) k.gleiter = true;
+    if (!imGleitstueck && k.gleiter && grund) k.gleiter = false;
+    if (k.gleiter) {
+      k.vy = Math.max(-SINKEN_MAX, k.vy - SCHWERE_GLEITEN * dt);
+      for (const a of strecke.aufwinde) {
+        if ((a.x - k.x) ** 2 + (a.z - k.z) ** 2 < a.radius * a.radius) k.vy = Math.min(5, k.vy + AUFWIND * dt);
+      }
+    } else {
+      k.vy -= SCHWERE * dt;
+    }
+    k.y += k.vy * dt;
+    if (k.y <= boden) {
+      k.y = boden;
+      if (!grund) {
+        // Im Wasser oder neben der Kante gelandet: Die Rettungsmöwe kommt.
+        rettungStarten(k, strecke);
+        return;
+      }
+      k.luft = false;
+      k.gleiter = false;
+      // Saubere Landung gibt einen kleinen Schub, mit Trick einen großen.
+      k.boost = Math.max(k.boost, k.trickBonus ? TRICK_SCHUB : LANDE_SCHUB);
+      if (k.trickBonus) k.schub = 2;
+      k.trickBonus = false;
+      k.vy = 0;
+    }
+  } else if (!grund || boden < k.y - 0.05) {
+    // Der Boden fällt weg. Folgt das Kart (sanftes Gefälle) oder fliegt es (Kuppe, Kante)?
+    const vyBoden = (boden - k.y) / dt;
+    if (!grund || vyBoden < k.vy - SCHWERE * dt * 1.5) {
+      k.luft = true;
+    } else {
+      k.vy = vyBoden;
+      k.y = boden;
+    }
+  } else {
+    k.vy = Math.min(12, (boden - k.y) / dt);
+    k.y = boden;
+  }
+  // Notbremse: tief unter der letzten Fahrbahn (aus der Welt gefallen) — ebenfalls die Möwe.
+  if (k.y < Math.min(strecke.wasser, 0) - 3) {
+    rettungStarten(k, strecke);
+    return;
+  }
+
+  k.index = fl.haupt.index;
+  k.neben = fl.neben;
+  if (fl.neben >= 0) k.nebenIndex = l.index;
+  k.abstand = l.quer;
+  if (!k.luft && grund && Math.abs(l.quer) < l.halb) k.sicherS = fl.s;
+
+  if (!k.luft && fl.neben < 0) {
+    let auf = -1;
+    strecke.turbos.forEach((t, i) => {
+      const d = wegAbstand(strecke, t.s, fl.s);
+      if (Math.abs(d) < 2.6 && Math.abs(l.quer - t.quer) < 2.4) auf = i;
+    });
+    if (auf >= 0 && auf !== k.turboFeld) {
+      k.boost = Math.max(k.boost, TURBO_FELD);
+      k.schub = 3;
+    }
+    k.turboFeld = auf;
+    for (const s of strecke.schanzen) {
+      const d = wegAbstand(strecke, s.s, fl.s);
+      if (d >= 0 && d < 1.2 && Math.abs(l.quer - s.quer) < 3.5 && k.tempo > 8) {
+        k.vy = SCHANZE_VY * s.kraft * Math.min(1, k.tempo / MAX);
+        k.luft = true;
+        k.y += 0.05;
+      }
+    }
+  }
+
+  // --- Runden ---
+  k.weg += wegAbstand(strecke, k.sAlt, fl.s);
+  k.sAlt = fl.s;
+  if (k.ziel === null && k.weg >= strecke.plan.runden * strecke.laenge) k.ziel = zeit;
+}
+
+/** Die angezeigte Runde (1 bis `runden`), solange das Kart fährt. */
+export function rundeVon(k: Kart, strecke: Strecke): number {
+  return Math.max(1, Math.min(strecke.plan.runden, Math.floor(k.weg / strecke.laenge) + 1));
+}
+
+/** Platzierungen: Wer im Ziel ist, nach Zeit; sonst nach zurückgelegtem Weg. Gibt die Indizes in Reihenfolge. */
+export function reihenfolge(karts: readonly Kart[]): number[] {
+  return karts
+    .map((k, i) => i)
+    .sort((a, b) => {
+      const ka = karts[a]!;
+      const kb = karts[b]!;
+      if (ka.ziel !== null && kb.ziel !== null) return ka.ziel - kb.ziel;
+      if (ka.ziel !== null) return -1;
+      if (kb.ziel !== null) return 1;
+      return kb.weg - ka.weg;
+    });
+}
+
+/** Ein Punkt voraus auf der Linie des Bots — auf der Abkürzung, wenn er sie nimmt oder schon drauf ist. */
+function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie: number, abkuerzung: boolean): { x: number; z: number } {
+  if (k.neben >= 0) {
+    const nw = strecke.nebenwege[k.neben]!;
+    const l = lageAufNebenweg(nw, k.x, k.z, k.nebenIndex, k.y);
+    const ss = l.s + voraus;
+    if (ss < nw.laenge) return ortAufNebenweg(nw, ss, 0);
+    return ortAufWeg(strecke, nw.sBis + (ss - nw.laenge), 0);
+  }
+  if (abkuerzung) {
+    for (const nw of strecke.nebenwege) {
+      const bis = wegAbstand(strecke, s, nw.sVon);
+      if (bis >= -2 && bis < voraus) return ortAufNebenweg(nw, voraus - Math.max(0, bis), 0);
+    }
+  }
+  // Die eigene Linie, auf schmalen Stücken (Mauer, Brücke, Tunnel) zur Mitte gezogen.
+  const vorn = ortAufWeg(strecke, s + voraus, 0);
+  const halb = lageAuf(strecke, vorn.x, vorn.z, k.index, vorn.y).halb;
+  const quer = Math.max(-halb + 1.5, Math.min(halb - 1.5, linie));
+  return ortAufWeg(strecke, s + voraus, quer);
+}
+
+/**
+ * Ein Bot fährt mit derselben Physik; er schaut ein Stück voraus auf seine
+ * eigene Linie (`linie` neben der Mitte) und lenkt dorthin. In engen Kurven
+ * driftet er und lässt los, sobald die Kurve aufgeht — so holt er sich die
+ * Schübe wie ein guter Spieler. Gemessen wird an der Fahrt, nicht an der
+ * Blickrichtung: Im Drift zeigt die Nase in die Kurve, und wer danach lenkt,
+ * fährt außen in die Wand.
+ */
+export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false): Eingabe {
+  if (k.rettung > 0) return { lenken: 0, drift: false };
+  const fl = fahrLage(strecke, k, k.x, k.z);
+  const lage = fl.haupt;
+  const s = fl.s;
+  const voraus = 7 + Math.max(0, k.tempo) * 0.45;
+  const ziel = zielVoraus(strecke, k, s, voraus, linie, abkuerzung);
+  const soll = Math.atan2(ziel.z - k.z, ziel.x - k.x);
+  const diff = winkelDiff(soll, k.gleiter ? k.rich : k.fahrt);
+  if (k.luft) return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift: false };
+  // Weiter voraus: Wie stark knickt die Strecke? Danach richtet sich der Drift.
+  const fern = ortAufWeg(strecke, s + voraus * 2.2, 0);
+  const knick = winkelDiff(Math.atan2(fern.tz, fern.tx), Math.atan2(lage.tz, lage.tx));
+  // Steht der Bot verkehrt herum (nach einem Dreher an der Wand), setzt er kurz zurück.
+  const bahn = Math.atan2(fl.lage.tz, fl.lage.tx);
+  if (Math.abs(winkelDiff(k.rich, bahn)) > 2.2 && Math.abs(k.tempo) < 3) return { lenken: 1, drift: false, bremse: true };
+  // Weiter driften nur, solange die Kurve in Driftrichtung weitergeht und das Kart nicht schon zu weit
+  // eingedreht ist — sonst zieht der enge Drift es nach innen ins Gras. Auf schmalen Stücken
+  // (Mauer, Brücke, Abkürzung) driftet er nicht an.
+  const halb = fl.lage.halb;
+  const drift =
+    k.drift !== 0
+      ? knick * k.drift > 0.18 && diff * k.drift > -0.12 && Math.abs(fl.lage.quer) < halb - 1
+      : Math.abs(knick) > 0.6 && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 5 && fl.neben < 0;
+  return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift };
+}

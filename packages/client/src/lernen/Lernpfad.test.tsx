@@ -60,5 +60,20 @@ describe('Lernpfad', () => {
       fireEvent.click(knopf);
     });
     expect(onUebung).toHaveBeenCalledWith('tisch-42');
+    expect(lernUebung).toHaveBeenCalledWith('doppelkopf');
+  });
+
+  it('je Spiel: Tafelrunde fragt ihren eigenen Pfad und deckt ihren Tisch', async () => {
+    lernpfad.mockResolvedValue(pfad(7));
+    lernUebung.mockResolvedValue({ tableId: 'tisch-7' });
+    const onUebung = vi.fn();
+    render(<Lernpfad spiel="tafelrunde" deck={DECKS[0]!} onClose={vi.fn()} onUebung={onUebung} onGeaendert={vi.fn()} />);
+    expect(await screen.findByRole('heading', { name: 'Tafelrunde lernen' })).toBeTruthy();
+    expect(lernpfad).toHaveBeenCalledWith('tafelrunde');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Übungspartie spielen' }));
+    });
+    expect(lernUebung).toHaveBeenCalledWith('tafelrunde');
+    expect(onUebung).toHaveBeenCalledWith('tisch-7');
   });
 });

@@ -13,6 +13,7 @@ import { FARBEN } from './farben';
 import { physikGeladen, wurfRechnen } from '@brauweg/game-kegeln/physik';
 import { Zettel } from './Zettel';
 import type { Phase } from './abspiel';
+import { DranSchild, Kopfband, useWechselbanner, Wechselbanner, Zeitbalken } from './Kopfband';
 import './kegeln.css';
 
 export interface Lage {
@@ -26,6 +27,12 @@ export interface Lage {
   /** Darf an diesem Gerät gerade geworfen werden? */
   ichDarf: boolean;
   hinweis?: string | null;
+  /** Profilbild je Sitz (online), sonst der Anfangsbuchstabe. */
+  bilder?: readonly (string | null)[];
+  /** Eigener Sitz am Online-Tisch — dort steht „Du“ statt des eigenen Namens. */
+  ich?: number | null;
+  /** Ende der Zugzeit (online): Medaille oben, Balken unten. */
+  frist?: number | null;
 }
 
 export { FARBEN } from './farben';
@@ -103,6 +110,11 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
   const b = lage.boegen[dran];
   const durchgang = b ? Math.min(lage.durchgaenge, b.laufend + 1) : 1;
   const name = lage.namen[dran] ?? '';
+  const ichDran = lage.ich != null ? dran === lage.ich : name === 'Du';
+  const status = lage.hinweis ?? (lage.ichDarf && !wurf ? (ichDran ? 'bist dran' : 'ist dran') : (ichDran ? 'wirfst' : 'wirft'));
+  // Banner beim Wechsel: erst, wenn keine Ansage und kein Wurf mehr läuft und die Bahn steht.
+  const banner = useWechselbanner(lage.fertig || lage.amZug === null ? null : `${dran}:${durchgang}`, bereit && !ansage && !wurf);
+  const mehrere = lage.namen.length > 1;
   const tafel = { titel: lage.fertig ? 'SPIEL VORBEI' : `${name.toUpperCase()} · DURCHGANG ${durchgang}`, zeilen: lage.boegen.slice(0, 3).map((x, i) => `${lage.namen[i]}  ${x.gesamt}`) };
 
   return (
@@ -128,25 +140,23 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
       </div>
 
       <header className="kg-kopf">
-        <button className="kg-zurueck" onClick={onBack} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
-        <button className="kg-stand" onClick={() => setZettelOffen((o) => !o)} aria-expanded={zettelOffen} aria-label="Spielstand anzeigen">
-          {lage.boegen.map((x, i) => (
-            <span key={i} className={i === lage.amZug && !lage.fertig ? 'ist-dran' : ''}><i style={{ background: lage.farben[i] }} />{lage.namen[i]}<b>{x.gesamt}</b></span>
-          ))}
-        </button>
-        {kopfZusatz}
+        <Kopfband namen={lage.namen} farben={lage.farben} gesamt={lage.boegen.map((x) => x.gesamt)} amZug={lage.amZug} ich={lage.ich ?? null}
+          fertig={lage.fertig} durchgang={durchgang} durchgaenge={lage.durchgaenge} wurfImDurchgang={b?.wurfImDurchgang ?? 0}
+          frist={lage.frist ?? null} standOffen={zettelOffen} onStand={() => setZettelOffen((o) => !o)} onBack={onBack} zusatz={kopfZusatz} />
+        {!lage.fertig && mehrere && <DranSchild name={name} bild={lage.bilder?.[dran]} farbe={lage.farben[dran] ?? FARBEN[0]!} ichDran={ichDran} status={status} />}
+        {!lage.fertig && !mehrere && lage.hinweis && <div className="kg-dran kg-dran-hinweis" role="status"><span className="kg-dran-text"><small>{lage.hinweis}</small></span></div>}
       </header>
-      {!lage.fertig && (
-        <div className="kg-wer" role="status" aria-live="polite">
-          <i style={{ background: lage.farben[dran] }} />
-          <span>{lage.hinweis ?? (name === 'Du' ? (lage.ichDarf && !wurf ? 'Du bist dran' : 'Du wirfst') : lage.ichDarf && !wurf ? `${name} ist dran` : `${name} wirft`)}</span>
-          <b>Durchgang {durchgang}/{lage.durchgaenge}{b && b.wurfImDurchgang > 0 ? ` · Wurf ${b.wurfImDurchgang + 1}` : ''}</b>
-        </div>
+      {banner && !lage.fertig && (
+        <Wechselbanner key={banner.n}
+          titel={banner.neuerDurchgang ? (banner.durchgang === lage.durchgaenge ? 'Letzter Durchgang' : `Durchgang ${banner.durchgang}`) : null}
+          name={lage.namen[banner.sitz] ?? ''} bild={lage.bilder?.[banner.sitz]} farbe={lage.farben[banner.sitz] ?? FARBEN[0]!}
+          zeile={mehrere ? ((lage.ich != null ? banner.sitz === lage.ich : lage.namen[banner.sitz] === 'Du') ? 'Du bist dran' : `${lage.namen[banner.sitz]} ist dran`) : null} />
       )}
       {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><div className="kg-zettel-scroll"><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div></div>}
       {ansage && <div key={ansage.n} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
       {wurf && phase !== 'fertig' && <p className="kg-vorspulen">Tippen zum Vorspulen</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}
+      {!lage.fertig && <Zeitbalken frist={lage.frist ?? null} />}
       {schluss}
       {ohnePhysik && (
         // Ohne Physik kann diese Runde nicht weiter: kontrolliert anhalten statt denselben Zug endlos zu wiederholen.

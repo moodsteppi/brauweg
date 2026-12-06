@@ -163,7 +163,7 @@ test('Kandidaten je Plattform: spielbar, mehr als ein Sitz, ohne Feldherr, dazu 
   assert.ok(webIds.includes('wizard'));
   assert.ok(webIds.includes('brocooked'), 'BroCooked darf mit (Miteinander, Suche geht)');
   assert.ok(!webIds.includes('feldherr'), 'Feldherr: Bot gibt nur auf');
-  assert.ok(!webIds.includes('wuerfelglanz'), 'Wuerfelglanz nur in der iOS-App');
+  assert.ok(!webIds.includes('wuerfelglanz'), 'Wuerfelglanz nur in den Apps');
   assert.deepEqual(
     web.filter((k) => k.art === 'arena').map((k) => k.id),
     ['tanks-online', 'ice-clash'],
@@ -174,15 +174,15 @@ test('Kandidaten je Plattform: spielbar, mehr als ein Sitz, ohne Feldherr, dazu 
   const app = await kandidaten(p, anna.kopf('app'));
   assert.deepEqual(
     app.filter((k) => k.art === 'tisch').map((k) => k.id).sort(),
-    ['brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'skat', 'wuerfelglanz'],
+    ['bauernskat', 'brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'golf', 'kegeln', 'maumau', 'schwimmen', 'skat', 'wizard', 'wuerfelglanz'],
   );
   assert.deepEqual(app.filter((k) => k.art === 'arena').map((k) => k.id), ['tanks-online', 'ice-clash']);
 
-  // Android: wie die App, nur ohne das iOS-Spiel.
+  // Android: wie iOS, Wuerfelglanz eingeschlossen (Teamentscheid 04.12.2026).
   const android = await kandidaten(p, anna.kopf('android'));
   assert.deepEqual(
     android.filter((k) => k.art === 'tisch').map((k) => k.id).sort(),
-    ['brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'skat'],
+    ['bauernskat', 'brobluff', 'brochess', 'cambio', 'doppelkopf', 'dreckbro', 'filler', 'golf', 'kegeln', 'maumau', 'schwimmen', 'skat', 'wizard', 'wuerfelglanz'],
   );
 });
 
@@ -365,9 +365,10 @@ test('Die gespeicherte Auswahl gilt, wenn der Aufruf keine nennt', async (t) => 
   const res = await starten(p, anna.kopf());
   assert.equal(res.json().gameId, 'skat');
 
-  // In der App gibt es Zauberer nicht: Eine Auswahl nur aus Zauberer faellt
-  // dort auf alle Kandidaten zurueck, statt Quick-Play zu sperren.
-  await p.inject({ method: 'PUT', url: '/api/me/schnellspiel', headers: anna.kopf(), payload: { spiele: ['wizard'] } });
+  // In der App gibt es Poker nicht: Eine Auswahl nur aus Poker faellt dort auf
+  // alle Kandidaten zurueck, statt Quick-Play zu sperren. (Bis zum 04.12.2026
+  // stand hier Zauberer — das ist seitdem in der App spielbar.)
+  await p.inject({ method: 'PUT', url: '/api/me/schnellspiel', headers: anna.kopf(), payload: { spiele: ['easypoker'] } });
   const app = await starten(p, anna.kopf('app'));
   assert.equal(app.statusCode, 200, app.body);
   assert.equal(app.json().gameId, 'doppelkopf');

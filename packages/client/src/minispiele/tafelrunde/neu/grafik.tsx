@@ -18,7 +18,6 @@ import { useState } from 'react';
 import { aktiveSprache } from '../../../i18n';
 
 import {
-  effektBild,
   figurNeuBlatt,
   kartenRahmen,
   uiBild,
@@ -237,18 +236,40 @@ export function kostenStufe(kosten: number): 'bronze' | 'silber' | 'gold' {
 /**
  * Der Rahmen einer Porträtkarte: das gemalte Bild, wenn es da ist, sonst der
  * CSS-Rahmen in Bronze, Silber oder Gold (`data-rahmen` im Stylesheet).
+ *
+ * ALS `border-image`, NICHT ALS `<img>` (seit dem 05.12.2026): Die Karten
+ * sind seither ein Drittel kürzer als das Bild (Robin, Testrunde: „die
+ * Bilder sind sehr hochkant, damit ragt der Shop recht weit rein“). Ein
+ * gestrecktes `<img>` quetschte Edelstein und Preisschild; so bleiben Kopf
+ * und Fuß des Rahmens unverzerrt, gedehnt werden nur die glatten Seiten.
+ * Die Schnittkanten stehen im Stylesheet (`.rahmenBild`).
  */
 export function Kartenrahmen({ kosten }: { kosten: number }): React.JSX.Element | null {
   const pfad = kartenRahmen(Math.min(3, Math.max(1, kosten)));
-  const [kaputt, setKaputt] = useState<string | null>(null);
-  if (pfad === null || pfad === kaputt) return null;
-  return <img className={stil.rahmenBild} src={pfad} alt="" aria-hidden="true" onError={() => setKaputt(pfad)} />;
+  if (pfad === null) return null;
+  return <span className={stil.rahmenBild} style={{ '--rahmen-bild': `url(${pfad})` } as React.CSSProperties} aria-hidden="true" />;
 }
 
 /**
- * Ein Effekt im Kampf: das gemalte Einzelbild, im Code animiert (Groesse,
- * Drehung, Ausblenden), oder ein Lichtschein in seiner Farbe.
+ * Ein Effekt im Kampf: ein Lichtkern und ein paar Teilchen, ganz im Code
+ * gezeichnet und animiert (Stylesheet, `.effekt`). Bis zum 05.12.2026 war es
+ * ein gemaltes Einzelbild, das aufpoppte und wuchs; Robin fand die Bilder
+ * komisch und wollte Animationen. Die Zahl der Teilchen je Art steht hier,
+ * ihre Form und Bewegung im Stylesheet.
  */
+const TEILCHEN: Readonly<Record<Effektname, number>> = {
+  funken: 8,
+  feuer: 4,
+  blitz: 2,
+  frost: 6,
+  schild: 2,
+  heilung: 4,
+  blaetter: 5,
+  rauch: 6,
+  geist: 3,
+  betaeubt: 3,
+};
+
 export function Effektbild({
   name,
   wirker,
@@ -256,15 +277,13 @@ export function Effektbild({
   name: Effektname;
   wirker?: boolean;
 }): React.JSX.Element {
-  const pfad = effektBild(name);
-  const [kaputt, setKaputt] = useState<string | null>(null);
+  const n = TEILCHEN[name];
   return (
     <span className={stil.effekt} data-effekt={name} data-wirker={wirker ? '' : undefined} aria-hidden="true">
-      {pfad && pfad !== kaputt ? (
-        <img src={pfad} alt="" onError={() => setKaputt(pfad)} />
-      ) : (
-        <i className={stil.effektErsatz} />
-      )}
+      <i className={stil.effektKern} />
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className={stil.effektTeil} style={{ '--i': i, '--n': n } as React.CSSProperties} />
+      ))}
     </span>
   );
 }

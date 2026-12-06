@@ -337,6 +337,9 @@
   position: relative;
   width: 44px;
   height: 44px;
+  /* Ohne das erbte der Knopf 8px 14,4px Innenabstand einer allgemeinen Knopfregel: Für das
+     27-px-Symbol blieben 15 px, es lief rechts über und saß 6 px neben der Mitte (Robin, 05.12.2026). */
+  padding: 0;
   border-radius: 50%;
   border: 0;
   display: grid;
@@ -2066,7 +2069,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   display: flex;
   flex-direction: column;
   gap: 12px;

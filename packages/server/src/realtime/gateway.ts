@@ -16,12 +16,14 @@ import { z } from 'zod';
 
 import type { BotLevel } from '@brauweg/game-api';
 
+import { botNamenFuer } from '../botnamen.js';
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { AppError, conflict, forbidden } from '../errors.js';
 import { type SessionInfo, sessionFromToken } from '../auth/service.js';
 import { PartyRuntime } from '../runtime/party.js';
 import {
+  hatBotNamen,
   isReadyToStart,
   istUebungstisch,
   schrumpfeAufBesetzte,
@@ -37,6 +39,7 @@ import {
   APP_INHALT_WIE_WEB,
   type AppInhalt,
   appRegeln,
+  plattformErlaubt,
   requireModule,
 } from '../games/registry.js';
 import { requireClubMember } from '../clubs/service.js';
@@ -763,7 +766,7 @@ export class Gateway {
 
     // Mindestversion wird beim Beitritt erzwungen, nicht mitten in der Partie.
     const module = requireModule(table.gameId);
-    if (module.meta.nurIos && !connection.ausIos) throw forbidden('gameNotPlayable');
+    if (!plattformErlaubt(table.gameId, connection.ausIos ? 'app' : connection.ausApp ? 'android' : 'web')) throw forbidden('gameNotPlayable');
     const expected = module.protocolVersion;
     if (!moduleVersionAccepted(message.moduleVersion, expected)) {
       send(connection.socket, errorMessage('clientTooOld'));
@@ -1262,6 +1265,17 @@ export class Gateway {
     // das Umnummerieren beim Sofortstart (siehe setSeatColor).
     const farbwuensche = sitzfarbWuensche(table.filters);
 
+    // Namen fuer die reinen Bot-Plaetze — fest je Tisch und Platz, nie gleich
+    // einem Menschen am selben Tisch. Nur an Tischen aus der Mitspielersuche
+    // (`botNamen`); wer bewusst mit Bots spielt, sieht „Bot 1, 2, 3".
+    const botNamen = hatBotNamen(table.filters)
+      ? botNamenFuer(
+          tableId,
+          seatRows.filter((row) => row.isBot && !row.accountId).map((row) => row.seatIndex),
+          seatRows.flatMap((row) => (row.accountId ? [nameOf.get(row.accountId) ?? ''] : [])).filter(Boolean),
+        )
+      : new Map<number, string>();
+
     /**
      * Getarnt: Sitze von Hausspielern erscheinen wie Menschen
      * (src/hausrunden.ts). Ob, entscheidet die Verbindung — die iOS-App hat
@@ -1274,7 +1288,10 @@ export class Gateway {
       const getarnteSitze = new Set(seatRows.filter((row) => getarnt(row.accountId)).map((row) => row.seatIndex));
       const seats = seatRows.map((row) => ({
         seat: row.seatIndex,
-        displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : null,
+        // Ein reiner Bot (ohne Konto) heisst an Suchtischen seit dem
+        // 04.12.2026 wie ein Mensch (src/botnamen.ts), sonst bleibt der Name
+        // leer und der Client zeigt „Bot N"; `isBot` bleibt.
+        displayName: row.accountId ? (nameOf.get(row.accountId) ?? null) : (botNamen.get(row.seatIndex) ?? null),
         accountId: row.accountId,
         isBot: getarnt(row.accountId) ? false : row.isBot || (party?.botControlled.has(row.seatIndex) ?? false),
         // Ein Bot ist kein Gast, ein leerer Platz auch nicht — nur ein Konto

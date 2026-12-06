@@ -6,7 +6,6 @@ import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
-import { StueckBild } from './StueckBild';
 import { EMOTES, portraitVon, rasterVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
 import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
@@ -16,33 +15,29 @@ import './spind.css';
 
 /**
  * Der Spind (Robin, 29.11.2026, Entwurf 1 `profil-p1.png`): oben die Figur auf
- * dem Podest, darunter die Reiter Skins, Hüte, Brillen und Emotes, ein Raster
- * aus gemalten Kacheln mit Seltenheitsrahmen und unten ein großer Knopf.
+ * dem Podest, darunter die Reiter Skins und Emotes, ein Raster aus gemalten
+ * Kacheln mit Seltenheitsrahmen und unten ein großer Knopf.
+ *
+ * **Nur Skins und Emotes** (Robin, 05.12.2026): Hüte, Brillen und Oberteile
+ * gab es hier bis dahin auch, erst als gemalte Ebenen, dann als Teile-Sets.
+ * Auf den gemalten Skins saßen sie nie sauber, also zieht man seitdem nur
+ * noch ganze Skins an. Der Grundpinguin trägt Kappe, Brille und Münze fest.
  *
  * **Was echt ist:** Skins kaufen und anziehen läuft gegen den Server
- * (`/api/shop/skin-…/buy`, `/api/me/avatar` mit Platz `skin`). Hüte und
- * Brillen sind die Stücke des Kleiderschranks; anziehen geht hier, gekauft
- * werden sie weiter im Tagesmarkt (der Server verkauft sie nur dort).
- *
- * **Was noch nicht geht:** Hüte und Brillen sitzen noch nicht auf dem
- * 3D-Pinguin — im Spind erscheinen sie als gemaltes Bild, die 3D-Modelle sind
- * ein späterer Schritt (Robin). Emotes lassen sich vorführen, gespeichert wird
- * keines; der Schneeball ist wie im Emote-Rad noch gesperrt.
+ * (`/api/shop/skin-…/buy`, `/api/me/avatar` mit Platz `skin`), kaufbare
+ * Emotes ebenso. Vorgeführt werden Emotes nur hier; gespeichert wird keines.
  */
 export function Spind({
   me,
   start = 'skins',
   onClose,
   onGeaendert,
-  onTagesmarkt,
 }: {
   me: Me;
   start?: Reiter;
   onClose: () => void;
   /** Nach Kauf oder Anziehen: `/api/me` neu laden (Guthaben, getragen). */
   onGeaendert: () => void;
-  /** Ein Hut oder eine Brille, die man noch nicht hat: zum Tagesmarkt. */
-  onTagesmarkt: (itemId: string) => void;
 }): React.JSX.Element {
   const [reiter, setReiter] = useState<Reiter>(start);
   const [shop, setShop] = useState<Shop | null>(null);
@@ -52,9 +47,6 @@ export function Spind({
   const getragenSkin = me.avatar.skin ?? 'skin-basis';
   const [wahl, setWahl] = useState<Record<Reiter, string>>(() => ({
     skins: getragenSkin,
-    huete: me.avatar.hut ?? '',
-    brillen: me.avatar.brille ?? 'brille-keine',
-    oberteile: me.avatar.oberteil ?? '',
     emotes: 'tanzen',
   }));
   // Die Bühne spielt die gewählte Bewegung; eine ohne Schleife einmal, dann Stand.
@@ -91,27 +83,8 @@ export function Spind({
    * Anziehen gibt es nicht: Ein Emote spielt man ab, man trägt es nicht.
    */
   const emoteWaren = (shop?.tischware ?? []).filter((w) => w.art === 'lobbyemote');
-  const huete = regal('hut');
-  const brillen = regal('brille');
-  const oberteile = regal('oberteil');
-  /** Stücke und Platz je Reiter — eine Stelle statt verschachtelter Fragen. */
-  const fach = (r: Reiter): { platz: Platz; liste: RegalStueck[] } =>
-    r === 'skins'
-      ? { platz: 'skin', liste: skins }
-      : r === 'huete'
-        ? { platz: 'hut', liste: huete }
-        : r === 'oberteile'
-          ? { platz: 'oberteil', liste: oberteile }
-          : { platz: 'brille', liste: brillen };
-
-  // Auf der Bühne steht der gewählte Skin, sonst der getragene — mit dem
-  // getragenen Hut und der getragenen Brille. Im Reiter Hüte bzw. Brillen
-  // probiert die Figur das angetippte Stück an, auch wenn es noch nicht
-  // gehört (wie im Kleiderschrank: anprobieren geht immer).
+  // Auf der Bühne steht der gewählte Skin, sonst der getragene.
   const buehnenFigur = reiter === 'skins' ? figurVonSkin(wahl.skins) : eigeneFigur(me);
-  const buehnenHut = reiter === 'huete' ? wahl.huete || undefined : me.avatar.hut;
-  const buehnenBrille = reiter === 'brillen' ? wahl.brillen : me.avatar.brille;
-  const buehnenOberteil = reiter === 'oberteile' ? wahl.oberteile || undefined : me.avatar.oberteil;
 
   const melde = (err: unknown, ersatz: string): void => {
     setFehler(err instanceof ApiError ? t(err.messageKey) : ersatz);
@@ -162,12 +135,9 @@ export function Spind({
 
   /**
    * Skins zahlt man im Spind in Edelsteinen (in der App, wo es keine gibt, in
-   * Münzen). Hüte und Brillen verkauft der Server nur im Tagesmarkt gegen
-   * Münzen — dort steht deshalb der Münzpreis, sonst stünde an der Kachel ein
-   * Preis, zu dem man nirgends kaufen kann.
+   * Münzen).
    */
-  const inEdelsteinen = (stueck: RegalStueck): boolean => edelsteine && stueck.slot === 'skin';
-  const preisVon = (stueck: RegalStueck): number => (inEdelsteinen(stueck) ? stueck.preis.gems : stueck.preis.coins);
+  const preisVon = (stueck: RegalStueck): number => (edelsteine ? stueck.preis.gems : stueck.preis.coins);
   /** Was in der Rückfrage steht: Skins und Emotes zahlt man in Edelsteinen (in der App in Münzen). */
   const zielPreis = (ziel: Kaufziel): number => (edelsteine ? ziel.preis.gems : ziel.preis.coins);
   const guthaben = edelsteine ? me.gems : me.coins;
@@ -193,31 +163,24 @@ export function Spind({
         };
       });
     }
-    const { platz: fachPlatz, liste: stuecke } = fach(reiter);
-    const getragen = reiter === 'skins' ? getragenSkin : reiter === 'brillen' ? (me.avatar.brille ?? 'brille-keine') : me.avatar[fachPlatz];
-    return stuecke.map((s) => ({
+    return skins.map((s) => ({
       id: s.id,
       name: t(s.nameKey),
       seltenheit: s.seltenheit,
       unter:
-        s.id === getragen
+        s.id === getragenSkin
           ? { art: 'traegt' }
           : s.besessen
             ? // Was nichts kostet, hat niemand gekauft — es gehört allen.
               { art: s.preis.gems === 0 && s.preis.coins === 0 ? 'gratis' : 'gekauft' }
             : s.geschenk
               ? { art: 'geschenk' }
-              : { art: 'preis', betrag: preisVon(s), edelsteine: inEdelsteinen(s) },
-      bild:
-        reiter === 'skins' ? (
-          <img src={portraitVon(figurVonSkin(s.id))} alt="" />
-        ) : (
-          <StueckBild itemId={s.id} slot={s.slot === 'skin' ? 'hut' : s.slot} groesse={4.2} />
-        ),
+              : { art: 'preis', betrag: preisVon(s), edelsteine },
+      bild: <img src={portraitVon(figurVonSkin(s.id))} alt="" />,
     }));
     // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reiter, skins, huete, brillen, oberteile, getragenSkin, me, shop]);
+  }, [reiter, skins, getragenSkin, me, shop]);
 
   // --- der große Knopf ------------------------------------------------------
   const knopf = ((): { text: string; aus?: boolean; tun?: () => void } => {
@@ -234,19 +197,12 @@ export function Spind({
       if (!ware && eintrag?.preis) return { text: 'Kommt bald', aus: true };
       return { text: 'Vorführen', tun: () => setBuehnenEmote(id as Emote) };
     }
-    const { platz, liste } = fach(reiter);
-    const stueck = liste.find((s) => s.id === id);
-    if (!stueck) return { text: reiter === 'huete' ? 'Hut wählen' : 'Wählen', aus: true };
-    const traegt = reiter === 'skins' ? getragenSkin === id : me.avatar[platz] === id;
-    if (traegt) {
-      // Hut und Oberteil legt man ab; einen Skin nicht — man zieht einen
-      // anderen an. Die Brille hat dafür ihr eigenes Stück „keine“.
-      if (platz === 'hut' || platz === 'oberteil') return { text: 'Ablegen', tun: () => anziehen(platz, null) };
-      return { text: 'Angezogen ✓', aus: true };
-    }
-    if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen(platz, id) };
+    const stueck = skins.find((s) => s.id === id);
+    if (!stueck) return { text: 'Wählen', aus: true };
+    // Einen Skin legt man nicht ab — man zieht einen anderen an.
+    if (getragenSkin === id) return { text: 'Angezogen ✓', aus: true };
+    if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen('skin', id) };
     if (stueck.geschenk) return { text: 'Nur zu bekommen', aus: true };
-    if (platz !== 'skin') return { text: 'Im Tagesmarkt ansehen', tun: () => onTagesmarkt(id) };
     return {
       text: 'Kaufen',
       tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: portraitVon(figurVonSkin(stueck.id)), platz: 'skin' }),
@@ -255,9 +211,6 @@ export function Spind({
 
   const reiterListe: { id: Reiter; name: string; zeichen: React.JSX.Element }[] = [
     { id: 'skins', name: 'Skins', zeichen: <ZeichenSkin /> },
-    { id: 'huete', name: 'Hüte', zeichen: <ZeichenHut /> },
-    { id: 'brillen', name: 'Brillen', zeichen: <ZeichenBrille /> },
-    { id: 'oberteile', name: 'Oberteile', zeichen: <ZeichenOberteil /> },
     { id: 'emotes', name: 'Emotes', zeichen: <ZeichenEmote /> },
   ];
 
@@ -288,9 +241,6 @@ export function Spind({
             figur={buehnenFigur}
             emote={buehnenEmote}
             hoehe="96cqh"
-            hut={buehnenHut}
-            brille={buehnenBrille}
-            oberteil={buehnenOberteil}
             onFertig={schleife ? undefined : emoteFertig}
           />
         </button>
@@ -319,9 +269,6 @@ export function Spind({
       </nav>
 
       <div className="sp-fach">
-        {(reiter === 'huete' || reiter === 'brillen' || reiter === 'oberteile') && (
-          <p className="sp-hinweis">Auf dem 3D-Pinguin bald — getragen wird es schon jetzt.</p>
-        )}
         {!shop && reiter !== 'emotes' && !fehler && <p className="sp-hinweis">Der Spind wird aufgeschlossen …</p>}
         <div className="sp-raster">
           {kacheln.map((k) => (
@@ -456,30 +403,6 @@ function ZeichenSkin(): React.JSX.Element {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
       <path d="M8 3l-5 3 2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z" />
-    </svg>
-  );
-}
-function ZeichenHut(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
-      <path d="M6 15c0-6 2.5-9 6-9s6 3 6 9zM2 17c3 2 17 2 20 0-1 3-19 3-20 0z" />
-    </svg>
-  );
-}
-function ZeichenBrille(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4">
-      <circle cx="6.5" cy="13" r="4" />
-      <circle cx="17.5" cy="13" r="4" />
-      <path d="M10.5 12.5c1-1 2-1 3 0" />
-    </svg>
-  );
-}
-function ZeichenOberteil(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2">
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none" />
     </svg>
   );
 }

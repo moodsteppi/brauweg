@@ -12,6 +12,7 @@ import type { SeatInfo } from '../../protocol';
 import { lagerName } from './modi';
 import { Regelzeile } from './Regelzeile';
 import { namenFuer } from './Runden';
+import { Kopfband } from './TischNeu';
 import { zaehlerWort, type PartyAktion, type PartykisteSicht } from './sicht';
 import { tz } from './text';
 
@@ -42,15 +43,8 @@ export function AufstellungSeite({
 
   return (
     <main className="pk-seite pk-tisch" data-pk-aufstellung="">
-      <header className="pk-kopf">
-        {onVerlassen ? (
-          <button className="pk-zurueck is-klein" type="button" onClick={onVerlassen} aria-label={tz('verlassen')}>
-            ←
-          </button>
-        ) : null}
-        <span className="pk-rundenzahl">{tz('lager.vorRunde1')}</span>
-        <strong className="pk-spielname">{tz('lager.aufstellen')}</strong>
-      </header>
+      {/* Dasselbe Kopfband wie am Tisch (06.12.2026), mit Lagerfarbe am Gesicht. */}
+      <Kopfband sicht={sicht} sitze={sitze} titel={tz('lager.aufstellen')} unter={tz('lager.vorRunde1')} onVerlassen={onVerlassen} />
       <Regelzeile regeln={sicht} />
       <p className="pk-ansage">
         {ichStelleAuf

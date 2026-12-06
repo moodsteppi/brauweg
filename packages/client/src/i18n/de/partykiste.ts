@@ -32,6 +32,26 @@ export default {
   'partykiste.ui.verdeckteKarte': 'verdeckte Karte',
   'partykiste.ui.verlassen': 'Verlassen',
 
+  // Tisch im neuen Look (06.12.2026): Kopfband, Rundenintro, Treppchen
+  'partykiste.ui.tisch.runde': 'Runde {n}/{von}',
+  'partykiste.ui.tisch.finale': 'Finale · doppelte Punkte',
+  'partykiste.ui.tisch.stand': 'Stand anzeigen',
+  'partykiste.ui.tisch.zurRunde': 'Zurück zur Runde',
+  'partykiste.ui.tisch.spieler': 'Am Tisch',
+  'partykiste.ui.tisch.schildDu': 'Du',
+  'partykiste.ui.tisch.dran': '{name} ist dran',
+  'partykiste.ui.tisch.fertig': '{name} hat abgegeben',
+  'partykiste.ui.tisch.wartet': '{name} fehlt noch',
+  'partykiste.ui.tisch.weg': '{name} ist gegangen',
+  'partykiste.ui.tisch.punkte.eins': '{n} Punkt',
+  'partykiste.ui.tisch.punkte.mehr': '{n} Punkte',
+  'partykiste.ui.tisch.standTitel': 'Stand nach Runde {n}',
+  'partykiste.ui.tisch.vorbei': 'Turnier vorbei',
+  'partykiste.ui.tisch.endstand': 'Endstand',
+  'partykiste.ui.tisch.fertigKnopf': 'Fertig',
+  'partykiste.ui.tisch.treppchen': 'Siegertreppchen',
+  'partykiste.ui.tisch.ergebnis': 'Ergebnis der Runde',
+
   // Zähler: Schlucke im Trinkmodus, sonst Strafpunkte
   'partykiste.ui.zaehler.schluck.eins': 'Schluck',
   'partykiste.ui.zaehler.schluck.mehr': 'Schlücke',
@@ -65,6 +85,8 @@ export default {
   'partykiste.ui.minispiel.name.bombe': 'Bombe',
   'partykiste.ui.minispiel.name.zehnsekunden': '10 Sekunden',
   'partykiste.ui.minispiel.name.koenigsbecher': 'Königsbecher',
+  'partykiste.ui.minispiel.name.wellenlaenge': 'Wellenlänge',
+  'partykiste.ui.minispiel.name.zeitstrahl': 'Zeitstrahl',
 
   // Ansagen der Minispiele im Trinkmodus
   'partykiste.ui.minispiel.ansage.imposter': 'Einer hat ein anderes Wort. Reihum ein Satz - dann wird gezeigt.',
@@ -82,6 +104,8 @@ export default {
   'partykiste.ui.minispiel.ansage.bombe': 'Nenn etwas und gib weiter. Sie tickt - wer sie hält, wenn sie hochgeht, trinkt.',
   'partykiste.ui.minispiel.ansage.zehnsekunden': 'Drei Dinge in zehn Sekunden. Die Runde urteilt - nicht geschafft heißt trinken.',
   'partykiste.ui.minispiel.ansage.koenigsbecher': 'Reihum eine Karte ziehen, jede Karte ist eine Regel. Wen sie trifft, der trinkt.',
+  'partykiste.ui.minispiel.ansage.wellenlaenge': 'Einer kennt den Punkt auf der Skala und nennt ein Beispiel. Alle zeigen - wer am weitesten weg liegt, trinkt.',
+  'partykiste.ui.minispiel.ansage.zeitstrahl': 'Vier Ereignisse, keine Jahre. Vom frühesten zum spätesten - wer danebenliegt, trinkt.',
 
   // Dieselben Ansagen alkoholfrei — nur die Sätze, die vom Trinken reden
   'partykiste.ui.minispiel.ansageOhne.quiz': 'Eine Frage, vier Antworten. Falsch gibt einen Strafpunkt.',
@@ -96,6 +120,8 @@ export default {
   'partykiste.ui.minispiel.ansageOhne.bombe': 'Nenn etwas und gib weiter. Sie tickt - wer sie hält, wenn sie hochgeht, kassiert.',
   'partykiste.ui.minispiel.ansageOhne.zehnsekunden': 'Drei Dinge in zehn Sekunden. Die Runde urteilt - nicht geschafft gibt Strafpunkte.',
   'partykiste.ui.minispiel.ansageOhne.koenigsbecher': 'Reihum eine Karte ziehen, jede Karte ist eine Regel. Wen sie trifft, der kassiert.',
+  'partykiste.ui.minispiel.ansageOhne.wellenlaenge': 'Einer kennt den Punkt auf der Skala und nennt ein Beispiel. Alle zeigen - wer am weitesten weg liegt, kassiert.',
+  'partykiste.ui.minispiel.ansageOhne.zeitstrahl': 'Vier Ereignisse, keine Jahre. Vom frühesten zum spätesten - wer danebenliegt, kassiert.',
 
   // Auswahl: Modus, Themenpaket, Minispiele
   'partykiste.ui.auswahl.titel': 'Auswahl',
@@ -106,6 +132,19 @@ export default {
   'partykiste.ui.auswahl.paketAlles': 'alles',
   'partykiste.ui.auswahl.paketAllesText': 'Ohne Thema',
   'partykiste.ui.auswahl.paketMischt': 'Hat ein Paket zu wenig eigene Inhalte, mischt die Kiste allgemeine dazu.',
+  'partykiste.ui.auswahl.werBinIchThemen': 'Themen für Wer bin ich?',
+  'partykiste.ui.auswahl.themenAlle': 'alle',
+  'partykiste.ui.auswahl.themenWeich': 'Gibt ein Thema zu wenig her, mischt die Kiste andere Namen dazu.',
+  'partykiste.ui.thema.kindheit': 'Kindheit & Zeichentrick',
+  'partykiste.ui.thema.film-serie': 'Film & Serie',
+  'partykiste.ui.thema.promis-de': 'Deutsche Promis & TV',
+  'partykiste.ui.thema.musik': 'Musik & Rap',
+  'partykiste.ui.thema.netz': 'YouTube, Streamer & Netz',
+  'partykiste.ui.thema.sport': 'Sport',
+  'partykiste.ui.thema.weltstars': 'Weltstars',
+  'partykiste.ui.thema.geschichte': 'Geschichte & Köpfe',
+  'partykiste.ui.thema.maerchen': 'Märchen, Sagen & Feste',
+  'partykiste.ui.thema.games': 'Games & Internet-Figuren',
   'partykiste.ui.auswahl.paketGesperrt': 'Gesperrte Pakete braucht nur, wer die Runde aufmacht - alle anderen spielen mit.',
   'partykiste.ui.auswahl.minispiele': 'Minispiele',
   'partykiste.ui.auswahl.minispieleLaden': 'Minispiele werden geladen …',
@@ -251,6 +290,8 @@ export default {
   'partykiste.ui.werbinich.antwortet': 'Antwortet nur mit Ja oder Nein.',
   'partykiste.ui.werbinich.erraten': 'Erraten!',
   'partykiste.ui.werbinich.aufgeben': 'Aufgeben',
+  'partykiste.ui.werbinich.kennIchNicht': 'Kenn ich nicht',
+  'partykiste.ui.werbinich.kennIchNichtFuer': '{name} kenn ich nicht - anderen Namen',
 
   // Ich hab noch nie
   'partykiste.ui.niemals.getan': 'hat es getan',
@@ -417,4 +458,30 @@ export default {
   'partykiste.ui.becher.nachRunde': 'Nach dieser Runde gilt',
   'partykiste.ui.becher.letzterKoenig': 'hat den letzten König',
   'partykiste.ui.becher.gezogen': '{ist}/{soll} gezogen',
+
+  // Finale (06.12.2026): die letzte Runde zählt doppelt
+
+  // Wellenlänge (06.12.2026)
+  'partykiste.ui.welle.duGibst': 'Du gibst den Hinweis',
+  'partykiste.ui.welle.gibt': '{name} gibt den Hinweis',
+  'partykiste.ui.welle.sagBeispiel': 'Nenn laut ein Beispiel, das genau hier liegt. Nicht verraten!',
+  'partykiste.ui.welle.hinweisGesagt': 'Hinweis gesagt',
+  'partykiste.ui.welle.hoerZu': 'Hör zu - gleich kommt das Beispiel.',
+  'partykiste.ui.welle.zeigerSetzen': 'Zeiger setzen',
+  'partykiste.ui.welle.regler': 'Zeiger zwischen {links} und {rechts}',
+  'partykiste.ui.welle.deinZeiger': 'Dein Zeiger steht.',
+  'partykiste.ui.welle.ziel': 'Ziel',
+  'partykiste.ui.welle.zielLag': 'Das Ziel lag bei {n}',
+  'partykiste.ui.welle.keinZeiger': 'kein Zeiger',
+  'partykiste.ui.welle.geber': 'Hinweis',
+  'partykiste.ui.welle.abstand': '{n} daneben',
+
+  // Zeitstrahl (06.12.2026)
+  'partykiste.ui.zeitstrahl.antippen': 'Tipp die Ereignisse an - vom frühesten zum spätesten.',
+  'partykiste.ui.zeitstrahl.zuruecknehmen': 'Zurücknehmen',
+  'partykiste.ui.zeitstrahl.abgeben': 'Abgeben',
+  'partykiste.ui.zeitstrahl.abgegeben': 'Deine Reihenfolge ist abgegeben.',
+  'partykiste.ui.zeitstrahl.richtig': 'So war es richtig',
+  'partykiste.ui.zeitstrahl.treffer': '{n} von {von} richtig',
+  'partykiste.ui.zeitstrahl.nichts': 'nichts abgegeben',
 } satisfies Woerterbuch;

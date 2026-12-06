@@ -18,7 +18,10 @@ export {
 } from './karten.js';
 export {
   DEFAULT_REGELN,
+  POKER_MODI,
   SEAT_COUNTS,
+  TAUSCH_MAX,
+  type PokerModus,
   type EasyPokerRegeln,
   pruefeRegeln,
 } from './regeln.js';
@@ -33,3 +36,4 @@ export {
   saeubereName,
 } from './partie.js';
 export type { EasyPokerSicht } from './sicht.js';
+export { type BlackjackWert, blackjackWert, vergleicheBlackjack } from './blackjack.js';

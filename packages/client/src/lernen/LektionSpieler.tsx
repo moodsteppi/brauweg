@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, api } from '../api';
+import { Lerntisch } from './Lerntisch';
 import { CardFront } from '../CardFace';
 import type { Deck } from '../decks';
+import { kartenBild } from '../figuren3d/grafik-neu';
 import { t } from '../i18n';
 import { spiele } from '../klang';
 import { Pinguin } from '../pinguin';
@@ -11,6 +13,7 @@ import { imUmfang } from '../umfang';
 import { merkeGefeiert } from './gefeiert';
 import { Flamme } from './Flamme';
 import { LERN_NAMEN, type Lektion, type LernSchritt, type LernStichKarte, type Spieltag } from './sicht';
+import { LERN_SPIELE, type LernSpiel } from './spiele';
 
 /**
  * Eine Lektion des Lernpfads, Schritt fuer Schritt (Emile, 17.10.2026).
@@ -22,7 +25,8 @@ import { LERN_NAMEN, type Lektion, type LernSchritt, type LernStichKarte, type S
  * nicht was richtig ist.
  *
  * Was richtig ist, steht in der Lektion selbst (`richtig`), ausgerechnet vom
- * Modul (game-doppelkopf/src/lernen.ts). Hier wird nur verglichen.
+ * Modul (game-doppelkopf/src/lernen.ts, game-tafelrunde/src/lernen.ts). Hier
+ * wird nur verglichen.
  */
 
 /**
@@ -32,6 +36,7 @@ import { LERN_NAMEN, type Lektion, type LernSchritt, type LernStichKarte, type S
 type Antwort = { stimmt: boolean; fehlt?: boolean };
 
 export function LektionSpieler({
+  spiel = 'doppelkopf',
   lektionId,
   deck,
   onClose,
@@ -39,6 +44,7 @@ export function LektionSpieler({
   onUebung,
   onAnziehen,
 }: {
+  spiel?: LernSpiel;
   lektionId: string;
   deck: Deck;
   onClose: () => void;
@@ -65,13 +71,13 @@ export function LektionSpieler({
   useEffect(() => {
     let lebt = true;
     api
-      .lektion(lektionId)
+      .lektion(lektionId, spiel)
       .then((l) => lebt && setLektion(l))
       .catch((err: unknown) => lebt && setFehler(err instanceof ApiError ? t(err.messageKey) : 'Die Lektion lädt gerade nicht.'));
     return () => {
       lebt = false;
     };
-  }, [lektionId]);
+  }, [lektionId, spiel]);
 
   const anzahl = lektion?.schritte.length ?? 0;
   // Eine Lektion ohne Schritte ist nie „geschafft" — sonst meldete sie sich
@@ -83,7 +89,7 @@ export function LektionSpieler({
     if (!amEnde || !lektion || lektion.uebung || gemeldet.current) return;
     gemeldet.current = true;
     api
-      .lektionFertig(lektion.id)
+      .lektionFertig(lektion.id, spiel)
       .then((tag) => {
         setErgebnis(tag);
         onGeschafft(tag);
@@ -99,9 +105,10 @@ export function LektionSpieler({
   }, [amEnde, lektion?.id]);
 
   const schritt = lektion && !amEnde ? lektion.schritte[index]! : null;
-  // Die Übungsrunde ist ein Doppelkopf-Tisch: Ohne Doppelkopf im Umfang
-  // gibt es sie nicht (der Server lehnt sie dann ab, umfang.ts im Server).
-  const mitTisch = imUmfang('doppelkopf');
+  // Die Übung ist ein Tisch dieses Spiels: Ohne das Spiel im Umfang gibt es
+  // sie nicht (der Server lehnt sie dann ab, umfang.ts im Server).
+  const mitTisch = imUmfang(spiel);
+  const info = LERN_SPIELE[spiel];
 
   const pruefe = (stimmt: boolean, wert: number): void => {
     if (antwort?.stimmt) return;
@@ -194,16 +201,16 @@ export function LektionSpieler({
         )}
         {amEnde && lektion?.uebung && (
           <div className="ln-ende">
-            <img className="ln-ende-bild" src="/hub/banner-doppelkopf.webp" alt="" />
+            <img className="ln-ende-bild" src={`/hub/banner-${spiel}.webp`} alt="" />
             {mitTisch ? (
               <>
                 <h2>Bereit für den Tisch?</h2>
-                <p>Eine Runde, drei Bots, und unten stehen Tipps. Wenn die Runde abgerechnet ist, zählt sie für deine Serie.</p>
+                <p>{info.uebungText}</p>
               </>
             ) : (
               <>
                 <h2>Ende der Lektion</h2>
-                <p>Die Übungsrunde am Tisch gibt es hier nicht.</p>
+                <p>Die {info.uebung} am Tisch gibt es hier nicht.</p>
               </>
             )}
           </div>
@@ -263,7 +270,7 @@ export function LektionSpieler({
               });
             }}
           >
-            {startet ? 'Tisch wird gedeckt…' : 'Runde starten'}
+            {startet ? 'Tisch wird gedeckt…' : spiel === 'tafelrunde' ? 'Partie starten' : 'Runde starten'}
           </button>
         )}
         {amEnde && lektion?.uebung && !mitTisch && (
@@ -322,6 +329,7 @@ function SchrittAnsicht({
     <div className="ln-schritt">
       <span className="hb-label">{schritt.titel}</span>
       <p className="ln-text">{schritt.text}</p>
+      {schritt.tisch && <Lerntisch tisch={schritt.tisch} deck={deck}/>}
 
       {schritt.art !== 'waehlen' && schritt.karten && schritt.karten.length > 0 && (
         <div className={`ln-reihe${schritt.karten.length > 6 ? ' is-dicht' : ''}`}>
@@ -332,6 +340,8 @@ function SchrittAnsicht({
           ))}
         </div>
       )}
+
+      {schritt.art !== 'waehlen' && schritt.einheiten && schritt.einheiten.length > 0 && <Recken ids={schritt.einheiten} />}
 
       {(schritt.art === 'waehlen' || (schritt.art === 'frage' && schritt.stich && schritt.stich.length > 0)) && (
         <Stich
@@ -407,6 +417,22 @@ function SchrittAnsicht({
 }
 
 /**
+ * Recken der Tafelrunde zur Anschauung: das Kartenbild aus dem neuen Satz
+ * (grafik-neu.ts). Fehlt eins, bleibt der Platz leer statt eines weissen
+ * Kastens (CLAUDE.md: kein `<img>` auf eine Datei, die es nicht gibt).
+ */
+function Recken({ ids }: { ids: readonly string[] }): React.JSX.Element {
+  return (
+    <div className="ln-recken" aria-hidden="true">
+      {ids.map((id, i) => {
+        const bild = kartenBild(id);
+        return bild ? <img key={`${id}-${i}`} className="ln-recke" src={bild} alt="" /> : null;
+      })}
+    </div>
+  );
+}
+
+/**
  * Der Stich auf grünem Filz, mit Namen darunter. `mitDir`: ein Platz für deine
  * Karte — leer, bis sie richtig gewählt ist, dann liegt sie dort (`meine`).
  */
@@ -456,9 +482,9 @@ function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }
       {tag.belohnung ? (
         <>
           <div className="ln-feier-pinguin">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={11} titel="Pinguin als Doko-Meister" />
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={11} titel="Pinguin als Lern-Meister" />
           </div>
-          <h2>Doko-Meister!</h2>
+          <h2>Lern-Meister!</h2>
           <p>Sieben Tage am Stück - dein Pinguin hat sich Doktorhut und Meisterrobe verdient. Beides liegt jetzt in deinem Kleiderschrank.</p>
         </>
       ) : (
@@ -478,7 +504,7 @@ function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }
           </p>
           {tag.serie < ziel && !tag.pfad.belohnt && (
             <p className="hb-klein">
-              Noch {ziel - tag.serie} {ziel - tag.serie === 1 ? 'Tag' : 'Tage'} bis zum Doko-Meister-Outfit.
+              Noch {ziel - tag.serie} {ziel - tag.serie === 1 ? 'Tag' : 'Tage'} bis zum Lern-Meister-Outfit.
             </p>
           )}
         </>

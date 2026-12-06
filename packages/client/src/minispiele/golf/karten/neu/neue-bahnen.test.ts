@@ -1,5 +1,6 @@
 /**
- * Prüft die 18 Bahnen der drei neuen Kurse (Paket D von „Golf neu").
+ * Prüft die 30 Bahnen der neuen Kurse (Paket D von „Golf neu", seit dem
+ * 06.12.2026 mit den beiden Expertenkursen).
  *
  * Was jede Bahn erfüllen muss, steht in docs/GOLF-NEU-UMSETZUNG.md unter „D":
  * Sie besteht `pruefeKarte`, der beste Bot löst sie im Schlaglimit UND in
@@ -16,7 +17,7 @@
  *     Entwurf des Gipfels gebaut). Seit dem 29.11.2026 fragt das auch
  *     `pruefeKarte`; der Test hier nennt die Fundstellen.
  *
- * Dass Kennung, Kurs und Schwierigkeit zum Modul passen und keine der 18
+ * Dass Kennung, Kurs und Schwierigkeit zum Modul passen und keine der 30
  * fehlt, prüft der Vertrag `vertrag/golf-neu.test.ts` — der Client liest
  * außerhalb von `src/vertrag/` nichts aus den Spielpaketen.
  */
@@ -34,9 +35,9 @@ const SAATEN = [0x9017f, 1, 2, 3, 4];
 const dateien = import.meta.glob<{ bahn?: Karte }>(['./neu-*.ts', '!./*.test.ts'], { eager: true });
 
 describe('Katalog der neuen Bahnen', () => {
-  it('hat 18 Bahnen: drei Kurse zu je sechs, in Kursfolge', () => {
-    expect(NEUE_KARTEN).toHaveLength(18);
-    expect(NEUE_KURSFOLGE).toEqual(['burghof', 'piratenbucht', 'eisberg']);
+  it('hat 30 Bahnen: fünf Kurse zu je sechs, in Kursfolge', () => {
+    expect(NEUE_KARTEN).toHaveLength(30);
+    expect(NEUE_KURSFOLGE).toEqual(['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel']);
     let i = 0;
     for (const kurs of NEUE_KURSFOLGE) {
       const bahnen = NEUE_KARTEN_JE_KURS[kurs];

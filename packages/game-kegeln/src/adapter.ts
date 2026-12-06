@@ -67,7 +67,12 @@ export const kegeln: GameModule<Partie, Aktion, Sicht, Regeln> = {
   // der Bildschirm baut ihn aus der Wurfgeste (wie Skat beim Drücken).
   legalActions: () => [],
   isFinished: (p) => p.fertig,
-  standings: (p): PartyStanding[] => rangliste(p).map(r => ({ seat: r.sitz, points: r.punkte, place: r.platz, left: r.verlassen })),
+  // Bestleistung je Länge (docs/BESTLEISTUNG.md): nur am fertigen Bogen und nicht für
+  // Gegangene. Bots ohne Konto und Tische mit Gast verbucht der Server selbst nicht.
+  standings: (p): PartyStanding[] => rangliste(p).map(r => ({
+    seat: r.sitz, points: r.punkte, place: r.platz, left: r.verlassen,
+    ...(p.fertig && !r.verlassen ? { bestleistungen: [{ inhaltId: p.regeln.durchgaenge === 5 ? 'kurz' : 'klassisch', wert: r.punkte, richtung: 'hoch' as const }] } : {}),
+  })),
   markLeft: verlassen,
   viewFor: (p, sitz, seit) => sichtFuer(p, sitz, seit ?? 0),
   spectatorView: (p) => sichtFuer(p, null),

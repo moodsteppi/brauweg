@@ -29,7 +29,17 @@ function uhr(minuten: number, zuschlagSekunden: number): BroChessRegeln {
  */
 export const SPIELARTEN: readonly Spielart[] = [
   spielartAus('schnell', DEFAULT_REGELN, uhr(10, 0)),
+  // Fünf Minuten ohne Zuschlag (Tom, 06.12.2026: „zusätzlich noch 5 Minuten anbieten“).
+  spielartAus('fuenf', DEFAULT_REGELN, uhr(5, 0)),
   spielartAus('blitz', DEFAULT_REGELN, uhr(3, 2)),
   spielartAus('bullet', DEFAULT_REGELN, uhr(1, 0)),
   spielartAus('spezial', DEFAULT_REGELN, { ...uhr(10, 0), modus: 'zufall' }),
+  /*
+   * Zwei Spezialmodi zum gezielten Wählen, wie die Poker-Modi (Tom,
+   * 05.12.2026: „bei Schach die Modis Secret Dame und Nebelschach mit rein").
+   * Beide mit zehn Minuten wie „Spezial" — dieselbe Begründung oben im Kopf.
+   * Die Regeln stehen in nebel.ts und geheim.ts, hier steht nur die Wahl.
+   */
+  spielartAus('nebel', DEFAULT_REGELN, { ...uhr(10, 0), modus: 'nebel' }),
+  spielartAus('secretdame', DEFAULT_REGELN, { ...uhr(10, 0), modus: 'secretDame' }),
 ];

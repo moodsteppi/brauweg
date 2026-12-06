@@ -34,6 +34,8 @@ export default {
   'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.kegeln': 'Strikes with penguins',
   'spielwahl.zusatz.dreckbro': 'Muddy penguins',
+  'spielwahl.zusatz.bauernskat': 'Skat for two',
+  'spielwahl.zusatz.maumau': 'The classic for 2–5',
   'spielwahl.spieler': '{spanne} players',
   'spielwahl.prosubway.bald': 'Solo · coins for the hub',
   'spielwahl.mehrkampf.unter': 'Rounds from several games',
@@ -76,6 +78,10 @@ export default {
   'spielwahl.seite.tisch': 'Table',
   'spielwahl.seite.zumSpiel': 'Play',
   'spielwahl.seite.lernen': 'Learn Doppelkopf',
+  'spielwahl.seite.lernen.tafelrunde': 'Learn Tafelrunde',
+  'spielwahl.seite.lernen.bauernskat': 'Learn Bauernskat',
+  'spielwahl.seite.lernen.easypoker': 'Learn Poker',
+  'spielwahl.seite.lernen.skat': 'Learn Skat',
   'spielwahl.seite.rangliste': '{spiel} leaderboard',
   'spielwahl.seite.deutschland': 'Germany',
   'spielwahl.seite.ranglisteLaedt': 'Loading leaderboard…',
@@ -84,6 +90,8 @@ export default {
 
   'einstieg.zurueck': 'Back',
 
+  'sammlung.kartenalbum': 'Card album',
+  'sammlung.kartenAnsehen': 'View cards',
   'sammlung.uebersichtText': 'Everything in its place. Open a category to change your style.',
   'sammlung.deinStil': 'Your equipped designs',
   'sammlung.aktuell': 'EQUIPPED',

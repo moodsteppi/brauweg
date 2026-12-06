@@ -1,14 +1,17 @@
 # Brauweg — für Agenten
 
-Kartenspiel-Plattform, **siebzehn Spiele haben ein Modul**: Doppelkopf,
+Kartenspiel-Plattform, **neunzehn Spiele haben ein Modul**: Doppelkopf,
 Zauberer, Skat, Cambio, Poker (easypoker), Mememory, Filler (in der Oberfläche
 „Farbduell"), Eiland, Feldherr, Tafelrunde, Golf, Partykiste, BroCooked,
 BroChess (Schach zu zweit, seit dem 25.09.2026 — hält sich an jede Annahme
 der Schnittstelle), DreckBro (Pinguine einsauen, 2–5 Spieler, seit dem
 04.11.2026 — ebenso) und Würfelglanz (Würfelspiel für 1–6, seit dem
-27.11.2026, **nur in der iOS-App**: `nurIos` in der Meta) und Pinguin-Kegeln
+27.11.2026, **nur in den Apps** (iOS, seit dem 05.12.2026 auch Android): `nurIos` in der Meta) und Pinguin-Kegeln
 (Bowling reihum, seit dem 30.11.2026; die Physik ist Rapier als WebAssembly,
-und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`). Daneben laufen
+und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`), BroBluff und
+Bauernskat (Skat zu zweit mit offener Auslage, seit dem 04.12.2026 für
+Türchen 23 — hält sich an jede Annahme der Schnittstelle, `legalActions` ist
+vollständig). Daneben laufen
 Spiele ohne Modul an der Tischschicht vorbei — Runner, Kartenmanufaktur,
 Browort, Flying Bro, BroRemote, Bro Ice Clash; sie stehen gesammelt im Kopf
 von `docs/STAND.md`. Nach außen heißt das Projekt seit dem 02.11.2026
@@ -68,13 +71,14 @@ Werkzeuge stehen auf dem Rechner bereit)**.
 
 ---
 
-## Die sechs Regeln, an denen man sonst scheitert
+## Die Regeln, an denen man sonst scheitert
 
 **1. Standardmäßig gegen `staging` arbeiten.** `main` löst den Deploy in die
-Produktion aus. Ein Push nach `main` braucht keine bestimmte Person: Wer dich
-in der Sitzung anweist, gibt ihn frei — frag vorher einmal kurz zur Sicherheit
-nach (ein Prod-Deploy ist schwer rückholbar, siehe Regel 7), aber warte auf
-niemand anderen. Vor jedem Push `git pull --no-rebase origin staging` — an
+Produktion aus — und **`main` bewegt sich nur zusammen mit einer App-Version
+(Regel 8)**, nie dazwischen. Ein Release nach `main` braucht keine bestimmte
+Person: Wer dich in der Sitzung anweist, gibt ihn frei — frag vorher einmal
+kurz zur Sicherheit nach (ein Prod-Deploy ist schwer rückholbar, siehe
+Regel 7), aber warte auf niemand anderen. Vor jedem Push `git pull --no-rebase origin staging` — an
 diesem Repo arbeiten mehrere Sitzungen gleichzeitig, auch Cursor. Merges sind
 der Normalfall, kein Fehler. Nach einem Release muss `main` wieder Vorfahre
 von `staging` sein (Rückfluss als echter Merge, kein Squash). Von Hand machen
@@ -165,6 +169,51 @@ sich zwischen zwei Befehlen ändern — Index aufbauen und committen deshalb in
 git diff --cached --stat | tail -1        # "N files changed" gegen die Erwartung
 git diff --cached HEAD --diff-filter=D    # leer, wenn nichts weg soll
 ```
+
+**8. `main` ist die App-Version — Release-Takt statt Einzel-Releases.** Die
+iOS-App bündelt den Web-Client aus genau einem Commit und spricht mit dem
+Prod-Server. Geht zwischen zwei App-Versionen etwas nach `main`, laufen
+Webseite und App auseinander, und die App bekommt die Änderung erst mit der
+nächsten Apple-Prüfung (Robin, 02.12.2026). Der Ablauf:
+
+1. **Web und App entstehen zusammen auf `staging`** — es gibt keinen
+   eigenen iOS-Stand, jede Änderung ist für beide.
+2. **Release planen:** Was muss zum nächsten Update-Tag da sein (z. B.
+   Türchen 8)? Umfang, Stichtag und Update-Tag stehen vorher in
+   `docs/release/<datum>-<name>.md`. Der Stichtag liegt 2–3 Tage vor dem
+   Update-Tag, damit Apples Antwort rechtzeitig kommt.
+3. **Am Stichtag friert ein fester Zweig `release/<datum>` ein** (aus einem
+   Commit von `staging`, nicht `head=staging` — `staging` läuft weiter). Aus
+   genau diesem Commit baut Tom den iOS-Build gegen die Produktion und
+   reicht ihn ein — **und aus demselben Commit das Android-Bundle**: Der
+   Push auf `release/**` startet „Android-APK" von selbst, das AAB trägt
+   den Commit im Namen (seit dem 05.12.2026). **`main` bleibt dabei, wo es
+   ist.**
+4. **Lehnt Apple ab:** Korrektur auf den Release-Zweig, neu einreichen.
+   Nichts von `staging` nachziehen.
+5. **Freigabe da → am Update-Tag alles zugleich:** das App-Update in App
+   Store Connect und in der Play Console veröffentlichen und den
+   Release-Zweig nach `main` (Prod-Deploy, Railway-Variablen, Rückfluss).
+   Das Pflichtupdate (`docs/APP-PFLICHTUPDATE.md`; Android: Play In-App
+   Updates) holt dann alle Apps nach. In Play gestaffelt (20 % → 100 %,
+   `docs/APP-RELEASE.md` 4.13).
+
+- **Zwischen zwei Update-Tagen geht nichts nach `main`** — kein Web-Fix,
+  kein „schnell noch".
+- **Apple prüft gegen die Produktion, die noch den alten Stand hat.** Vor
+  dem Einreichen deshalb den Build einmal gegen den aktuellen Prod-Server
+  ansehen: Was neuen Server braucht, muss dort ausgeblendet bleiben, statt
+  in der Prüfung als Fehler aufzufallen.
+- **Variablen in Railway sind kein Code** und dürfen zwischendurch geändert
+  werden (z. B. `UMFANG_KALENDER` für neue Türchen) — sie gelten für App und
+  Webseite gleich. Was ein Spiel neu braucht, muss aber schon im
+  App-Build stecken.
+- Notfall in der Produktion (Daten, Sicherheit): nur mit Robins
+  ausdrücklichem Ja, und der Server muss mit der installierten App
+  verträglich bleiben.
+
+Der ganze Ablauf mit Reihenfolge steht in `docs/APP-RELEASE.md` unter
+„Release-Takt".
 
 ---
 
@@ -266,8 +315,9 @@ nicht erst im Betrieb als leere Anzeige auffällt, hält `src/vertrag/` je
 Spiel die Client-Typen gegen die echte Modulsicht: beim Übersetzen (die
 Modulsicht muss auf den Client-Typ passen, und kein Feld darf nur noch im
 Client stehen) und beim Prüfen (eine mit Bots gespielte Partie muss jedes
-Feld auch wirklich liefern). Gedeckt sind fünfzehn der sechzehn Spiele — für
-Würfelglanz fehlt der Vertrag noch (Stand 27.11.2026). Ein neues Spiel
+Feld auch wirklich liefern). Gedeckt sind sechzehn der neunzehn Spiele — für
+Würfelglanz, Pinguin-Kegeln und BroBluff fehlt der Vertrag noch (Stand
+04.12.2026). Ein neues Spiel
 bekommt eine Datei nach demselben Muster — und beschreibt seine Sicht **nicht
 im Bildschirm**, sondern in `src/minispiele/<spiel>/sicht.ts`: Ein Vertrag,
 der aus einer `.tsx` importiert, zieht React in den Test.

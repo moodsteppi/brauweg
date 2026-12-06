@@ -54,6 +54,8 @@ function sicht(teil: Partial<PartykisteSicht>): PartykisteSicht {
     gezeigt: [],
     weiterFehlen: [1, 2],
     letzterWurf: null,
+    finale: false,
+    werBinIchThemen: null,
     lager: null,
     lagerTabelle: null,
     aufstellung: null,

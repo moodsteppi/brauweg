@@ -24,7 +24,7 @@ import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { badRequest, notFound } from './errors.js';
 import { schenken } from './kosmetik.js';
-import { zaehle } from './statistik.js';
+import { zaehleFuer } from './statistik.js';
 import { gutschreiben, standVon } from './waehrung.js';
 
 /**
@@ -137,7 +137,7 @@ export async function loeseCodeEin(
       .returning({ muenzen: s.muenzCode.muenzen });
     if (treffer) {
       const stand = await gutschreiben(tdb, accountId, 'coins', treffer.muenzen);
-      zaehle('code_eingeloest');
+      zaehleFuer(accountId, 'code_eingeloest');
       return { muenzen: treffer.muenzen, stand, items: [] };
     }
     return loeseAktionsCodeEin(tdb, accountId, code);
@@ -179,7 +179,7 @@ async function loeseAktionsCodeEin(
     aktion.muenzen > 0
       ? await gutschreiben(tx, accountId, 'coins', aktion.muenzen)
       : (await standVon(tx, accountId)).coins;
-  zaehle('aktionscode_eingeloest');
+  zaehleFuer(accountId, 'aktionscode_eingeloest');
   return { muenzen: aktion.muenzen, stand, items: aktion.items };
 }
 

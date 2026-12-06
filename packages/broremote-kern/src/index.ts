@@ -177,6 +177,7 @@ type Sitz = Spieler & { schluessel: string; verbindung?: string; folge: number; 
 type Leitung = { spieler?: Sitz; gastgeber: boolean; gesehen: number; fenster: number; anzahl: number };
 const FARBEN = ['#70dfc4', '#ffc961', '#ad9eff', '#ff8ca5'];
 export interface RaumOptionen {
+  bauZugang?: "handypaar" | "gesperrt";
   raum: string;
   jetzt: () => number;
   zufall: () => string;
@@ -203,6 +204,7 @@ export class BroRaum {
   private gesperrt = false;
   beendet = false;
   constructor(private readonly o: RaumOptionen) {
+    if (o.bauZugang === 'gesperrt') this.spiel = 'brotanks';
     this.id = o.raum;
     this.hostSchluessel = o.zufall();
     this.einladung = o.zufall();
@@ -240,7 +242,7 @@ export class BroRaum {
     if (n.art === 'fortsetzen' && geheimnis(n.schluessel)) sitz = this.sitze.find(s => !s.bot && s.schluessel === n.schluessel);
     else if (n.art === 'beitreten' && n.einladung === this.einladung && jetzt < this.einladungBis && !this.gesperrt && this.phase === 'lobby' && this.host) {
       const anzeige = name(n.name);
-      if (!anzeige || this.sitze.length >= 4) { this.fehler(v, anzeige ? 'Die Lobby ist voll.' : 'Bitte wähle einen Namen mit 1 bis 24 Zeichen.'); return false; }
+      if (!anzeige || this.sitze.length >= (this.o.bauZugang === 'handypaar' ? 1 : 4)) { this.fehler(v, anzeige ? 'Die Lobby ist voll.' : 'Bitte wähle einen Namen mit 1 bis 24 Zeichen.'); return false; }
       const farbe = FARBEN.find(f => !this.sitze.some(s => s.farbe === f))!;
       sitz = { team: this.sitze.filter(s => s.team === 0).length <= this.sitze.filter(s => s.team === 1).length ? 0 : 1, id: this.o.zufall().slice(0, 12), name: anzeige, farbe, verbunden: false, bereit: false, schluessel: this.o.zufall(), folge: -1, letzteEingabe: 0, aktiv: false };
       this.sitze.push(sitz);
@@ -250,11 +252,14 @@ export class BroRaum {
     this.reset(sitz);
     sitz.verbindung = v;
     sitz.verbunden = true;
-    sitz.bereit = false;
+    sitz.bereit = this.o.bauZugang === 'handypaar';
     sitz.folge = -1;
     this.leitungen.set(v, { gastgeber: false, spieler: sitz, gesehen: jetzt, fenster: jetzt, anzahl: 0 });
     this.o.senden(v, { art: 'willkommen', rolle: 'spieler', schluessel: sitz.schluessel, spieler: sitz.id, raum: this.id });
     this.verteilen();
+    if (this.o.bauZugang === 'handypaar' && n.art === 'beitreten' && this.host) {
+      this.empfangen(this.host, { v: VERSION, art: 'spielen' });
+    }
     if (sitz.privat) this.o.senden(v, { art: 'privat', daten: sitz.privat, abschnitt: this.abschnitt });
     return true;
   }
@@ -311,6 +316,7 @@ export class BroRaum {
         this.baumodus = n.modus;
         for (const s of this.sitze) s.bereit = false;
       } else if (n.art === 'spielwahl' && this.phase === 'lobby' && (n.spiel === 'building' || n.spiel === 'brotanks' || n.spiel === 'kegeln')) {
+        if (this.o.bauZugang === 'handypaar' || (this.o.bauZugang === 'gesperrt' && n.spiel === 'building')) return;
         // Wie der Moduswechsel: Wer schon „bereit“ war, hat ein anderes Spiel bestätigt.
         this.spiel = n.spiel;
         if (this.spiel !== 'brotanks') for (let i = this.sitze.length - 1; i >= 0; i--) if (this.sitze[i].bot) this.sitze.splice(i, 1);
@@ -330,7 +336,7 @@ export class BroRaum {
         this.neuerAbschnitt();
       } else if (n.art === 'lobby') {
         this.phase = 'lobby'; this.partie = undefined; this.gesperrt = false; this.neuerAbschnitt();
-        for (const s of this.sitze) s.bereit = !!s.bot;
+        for (const s of this.sitze) s.bereit = this.o.bauZugang === 'handypaar' || !!s.bot;
       } else if (n.art === 'layout' && this.phase === 'test' && (n.layout === 'bauen' || n.layout === 'auswahl')) {
         this.layout = n.layout; this.neuerAbschnitt();
       } else if (n.art === 'privat' && ganz(n.abschnitt, 0, 1e9) && n.abschnitt === this.abschnitt) {

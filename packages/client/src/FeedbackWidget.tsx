@@ -39,8 +39,27 @@ async function screenshotMachen(): Promise<string> {
   return leinwand.toDataURL('image/jpeg', 0.6);
 }
 
+/**
+ * In der App steht schon beim Start fest, mit welchem Server sie spricht
+ * (`BRAUWEG_API_BASE` im Build, TestFlight: staging, Store: www). Tom,
+ * 05.12.2026: „Immer, wenn ein TestFlight gebaut wird, soll auch dieser
+ * Marienkäfer drin sein … dann weiß man, auf welcher Plattform man ist."
+ * Bis dahin erschien er erst nach der Anmeldung (`me`) — auf dem
+ * Anmeldebildschirm sah ein TestFlight-Build aus wie die Store-App.
+ */
+export function stageAusApp(apiBase: string | undefined): 'staging' | null {
+  if (!apiBase) return null;
+  try {
+    return new URL(apiBase).hostname.toLowerCase().startsWith('staging.') ? 'staging' : null;
+  } catch {
+    return null;
+  }
+}
+
 export function FeedbackWidget(): React.JSX.Element | null {
-  const [stage, setStage] = useState<'production' | 'staging' | 'development' | null>(null);
+  const [stage, setStage] = useState<'production' | 'staging' | 'development' | null>(() =>
+    stageAusApp(typeof window === 'undefined' ? undefined : window.BRAUWEG_APP?.apiBase),
+  );
   const [position, setPosition] = useState<Position>(gespeichertePosition);
   const [offen, setOffen] = useState(false);
   const [screenshot, setScreenshot] = useState<string | null>(null);
@@ -54,7 +73,8 @@ export function FeedbackWidget(): React.JSX.Element | null {
     api
       .me()
       .then((m) => setStage(m.stage))
-      .catch(() => setStage(null));
+      // Abgemeldet antwortet `me` nicht — dann bleibt, was die App-Adresse sagt.
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {

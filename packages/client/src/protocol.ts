@@ -143,8 +143,12 @@ export const GOLF_MODULE_VERSION = 10;
  *
  * 4 seit dem 23.09.2026: Bombe, 10 Sekunden und Koenigsbecher mit ihren
  * Aktionen. Ein Client der Fassung 3 kennt die Runden nicht.
+ *
+ * 5 seit dem 06.12.2026: Wellenlaenge und Zeitstrahl, „Kenn ich nicht"
+ * (`kennIchNicht`), `finale` und `werBinIchThemen` in der Sicht. Ein Client
+ * der Fassung 4 kennt die zwei Runden nicht.
  */
-export const PARTYKISTE_MODULE_VERSION = 4;
+export const PARTYKISTE_MODULE_VERSION = 5;
 
 /**
  * 1 seit dem 22. September 2026 — die erste Fassung. BroCooked ist wie Golf
@@ -189,6 +193,9 @@ const MODULE_VERSIONS: Record<string, number> = {
   wuerfelglanz: 1,
   brobluff: 1,
   kegeln: 1,
+  bauernskat: 1,
+  maumau: 1,
+  schwimmen: 1,
 };
 
 /** Version fuer den Beitritt. Unbekannte Spiele bekommen die 1. */
@@ -368,6 +375,12 @@ export interface WizardRoundSummary {
   tricks: Record<number, number>;
   scores: Record<number, number>;
   totals: Record<number, number>;
+  /**
+   * Der letzte Stich der Runde. Die Sicht zeigt nach der letzten Karte schon
+   * die neue Runde (`lastTrick: null`) — ohne dieses Feld bekäme niemand die
+   * letzte Karte zu sehen. Fehlt bei Partien von vor dem 04.12.2026.
+   */
+  letzterStich?: { winnerSeat: number; played: PlayedCard[] } | null;
 }
 
 export interface WizardGameView extends BaseGameView {

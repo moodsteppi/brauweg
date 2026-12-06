@@ -56,8 +56,9 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
    * derselbe, den der Farbduell-Bildschirm beim Suchen schickt.
    */
   filler: { regeln: (config) => ({ ...config, variante: 'extreme' }) },
-  // Bis einer uebrig ist (~7 min); die Partie ist eine „Runde".
-  tafelrunde: {},
+  // Tom, 03.12.2026: nicht im Mehrkampf. Bis einer uebrig ist (~7 min) —
+  // zu lang fuer eine Station in einer Serie.
+  tafelrunde: { aus: 'Bis einer uebrig ist dauert es ~7 min — zu lang fuer eine Station (Tom, 03.12.2026).' },
   // Zwei Loecher (~4 min). Das Modul verlangt mindestens zwei.
   golf: { runden: () => 2 },
   dreckbro: {},
@@ -77,13 +78,16 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   wuerfelglanz: {
     aus: 'Nur iOS, und der Regelsatz nimmt kein `training` an — die Station zaehlte sonst fuer die Wuerfelglanz-Trophaeen.',
   },
+  // Nur zu zweit, der Bock hat mindestens drei Plaetze.
+  bauernskat: { aus: 'Nur zu zweit.' },
+  // Seit dem 05.12.2026 ein Modul; als Bock-Station noch nicht ausgemessen.
+  maumau: { aus: 'Noch nicht als Station ausgemessen.' },
   // Vorschau-Spiele ohne Modul — sie koennen ohnehin keine Station sein.
   schafkopf: undefined,
   romme: undefined,
-  maumau: undefined,
-  schwimmen: undefined,
+  // Seit dem 05.12.2026 ein Modul; als Bock-Station noch nicht ausgemessen.
+  schwimmen: { aus: 'Noch nicht als Station ausgemessen.' },
   backgammon: undefined,
-  bauernskat: undefined,
   werwolf: undefined,
   phase10: undefined,
 };

@@ -325,3 +325,30 @@ test('Sprache: ohne Anmeldung laesst sie sich nicht setzen', async (t) => {
   const res = await s.app.inject({ method: 'PATCH', url: '/api/me', payload: { sprache: 'en' } });
   assert.equal(res.statusCode, 401);
 });
+
+test('Schwimmen behält sein Pinguinblatt und speichert das gewählte Design separat', async t => {
+  const s = await setup();
+  t.after(() => s.close());
+  const headers = { cookie: s.cookie };
+  const lese = async () => (await s.app.inject({ method:'GET', url:'/api/me', headers })).json().themes;
+  assert.equal((await lese()).schwimmen.cardDeck, 'pinguin');
+  for (const payload of [{cardBack:'standard'}, {cardDeck:'klassisch'}, {cardDeck:'pinguin'}]) {
+    const antwort = await s.app.inject({ method:'PATCH', url:'/api/me/themes/schwimmen', headers, payload });
+    assert.equal(antwort.statusCode, 200);
+    assert.equal((await lese()).schwimmen.cardDeck, payload.cardDeck ?? 'pinguin');
+  }
+  assert.equal((await lese()).skat.cardDeck, DEFAULT_CARD_DECK);
+});
+
+test('Zauberer startet mit dem Zauberwald, ein gewähltes Blatt bleibt', async t => {
+  const s = await setup();
+  t.after(() => s.close());
+  const headers = { cookie: s.cookie };
+  const lese = async () => (await s.app.inject({ method:'GET', url:'/api/me', headers })).json().themes;
+  assert.equal((await lese()).wizard.cardDeck, 'zauberwald');
+  // Nur die Szene umgestellt: Die neue Zeile bekommt trotzdem den Zauberwald, nicht das Textblatt.
+  await s.app.inject({ method:'PATCH', url:'/api/me/themes/wizard', headers, payload: { cardBack: 'standard' } });
+  assert.equal((await lese()).wizard.cardDeck, 'zauberwald');
+  await s.app.inject({ method:'PATCH', url:'/api/me/themes/wizard', headers, payload: { cardDeck: 'text' } });
+  assert.equal((await lese()).wizard.cardDeck, 'text');
+});

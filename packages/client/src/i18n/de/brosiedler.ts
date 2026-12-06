@@ -30,6 +30,7 @@ export default {
   'brosiedler.menue.einstellungen': 'Einstellungen',
   'brosiedler.menue.zurueck': 'Zurück',
   'brosiedler.demo.gelegt': 'Beispielsiedlung liegt in Platz {n}',
+  'brosiedler.demo.knopf': 'Beispielsiedlung laden (5 Spielstunden, Adel)',
   'brosiedler.menue.spielstaende': 'Spielstände',
   'brosiedler.platz.titel': 'Spielstand {n}',
   'brosiedler.platz.siedlung': 'Siedlung von {name}',

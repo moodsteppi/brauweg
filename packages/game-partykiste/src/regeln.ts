@@ -16,7 +16,7 @@
 
 import type { BotLevel } from '@brauweg/game-api';
 
-import type { Haerte, Paket } from './inhalte/typen.js';
+import type { Haerte, Paket, WerBinIchThema } from './inhalte/typen.js';
 
 // ---------------------------------------------------------------------------
 // Minispiele
@@ -67,7 +67,15 @@ export type MinispielId =
   /** 10 Sekunden: einer nennt drei Dinge, die Runde urteilt. */
   | 'zehnsekunden'
   /** Koenigsbecher: reihum Karten ziehen, jede Karte ist eine Regel. */
-  | 'koenigsbecher';
+  | 'koenigsbecher'
+  /*
+   * Die zwei vom 06.12.2026 (Robins Entscheidung). Ablauf und Begruendung in
+   * `wellenlaenge.ts` und `zeitstrahl.ts`.
+   */
+  /** Wellenlaenge: einer kennt das Ziel auf einer Skala und gibt einen Hinweis, alle zeigen. */
+  | 'wellenlaenge'
+  /** Zeitstrahl: vier Ereignisse in die richtige Reihenfolge bringen. */
+  | 'zeitstrahl';
 
 export const MINISPIELE: readonly MinispielId[] = [
   'imposter',
@@ -85,6 +93,8 @@ export const MINISPIELE: readonly MinispielId[] = [
   'bombe',
   'zehnsekunden',
   'koenigsbecher',
+  'wellenlaenge',
+  'zeitstrahl',
 ];
 
 function istMinispiel(x: unknown): x is MinispielId {
@@ -173,6 +183,14 @@ export interface PartykisteRegeln {
    * In der Eskalation zaehlt das Feld nicht: Die Kurve nimmt schon seit dem
    * 23.09.2026 genau die Stufe ihres Drittels und weicht nur nach unten aus
    * (`belegeStufenweise` in modi.ts).
+   *
+   * Fuer die Wissensspiele (Quiz, Schaetzen, Zeitstrahl) und „Wer bin ich"
+   * zaehlt das Feld seit dem 06.12.2026 gar nicht mehr (Robins Entscheidung):
+   * Dort ist die Stufe nur noch eine OBERGRENZE, auch in der Eskalation.
+   * Eine Wissensfrage wird durch „derb" nicht besser, und „genau derb"
+   * hiess bei 30 derben Quizfragen, dass dieselben dreissig jeden Abend
+   * kamen. Ausgewaehlt wird dort nach Schwierigkeit
+   * (`inhalte/schwierigkeit.ts`).
    */
   readonly inhaltsMischung?: InhaltsMischung;
   /**
@@ -191,7 +209,19 @@ export interface PartykisteRegeln {
    * Gelesen wird es deshalb nie direkt, sondern ueber `modusVon`.
    */
   readonly modus?: Spielmodus;
+  /**
+   * Die Themen fuer „Wer bin ich" (seit dem 06.12.2026, Robins Entscheidung):
+   * Kennungen aus `WER_BIN_ICH_THEMEN`. null oder fehlt = alle Themen, auch
+   * die Namen ganz ohne Thema. Sonst kommen nur Namen dieser Themen; reicht
+   * das nicht fuer eine Partie, gibt der Filter weich nach wie beim Paket
+   * (`themenAuswahl` in inhalte/schwierigkeit.ts). Optional wie `modus`: Ein
+   * Regelsatz von davor kennt das Feld nicht und spielt mit allen Namen.
+   */
+  readonly werBinIchThemen?: WerBinIchThemen;
 }
+
+/** Die Themenwahl eines Regelsatzes, wie sie ankommen kann — null und fehlt heissen „alle". */
+export type WerBinIchThemen = readonly WerBinIchThema[] | null | undefined;
 
 /**
  * Die Spielmodi. Neue kommen hinten dazu, Kennungen aendern sich nie — sie
@@ -243,6 +273,7 @@ export const DEFAULT_REGELN: PartykisteRegeln = {
   inhaltsMischung: 'genau',
   paket: null,
   modus: 'turnier',
+  werBinIchThemen: null,
 };
 
 export const SCHLUCK_FAKTOR_MIN = 1;
@@ -453,7 +484,35 @@ export type PartykisteAktion =
    * rechts. Der Bildschirm misst ihn am Pendel beim Tippen; ob der Stapel
    * haelt, rechnet das Modul (`flascheHaelt` in zeitdruck.ts).
    */
-  | { readonly art: 'legen'; readonly versatz: number };
+  | { readonly art: 'legen'; readonly versatz: number }
+  /**
+   * Wer bin ich: „Kenn ich nicht" — der Name von `sitz` wird gegen den
+   * naechsten aus dem Stapel getauscht (seit dem 06.12.2026). Jeder ausser
+   * `sitz` selbst darf, solange dessen Name offen ist, hoechstens
+   * KENN_ICH_NICHT_MAX-mal je Sitz und Runde. Steht NICHT in `legalActions`:
+   * Sie ist kein Zug, sondern eine Korrektur am Inhalt, und ein Bot, der sie
+   * zoege, tauschte Namen, die die Menschen kennen.
+   */
+  | { readonly art: 'kennIchNicht'; readonly sitz: number }
+  /** Wellenlaenge: Der Hinweisgeber hat seinen Hinweis laut gesagt. */
+  | { readonly art: 'hinweisGesagt' }
+  /** Wellenlaenge: der eigene Zeiger, 0 (ganz links) bis 100 (ganz rechts). Nicht aufzaehlbar. */
+  | { readonly art: 'zeiger'; readonly wert: number }
+  /** Zeitstrahl: die vier Kennungen vom fruehesten zum spaetesten Ereignis. Nicht aufzaehlbar. */
+  | { readonly art: 'zeitfolge'; readonly folge: readonly string[] };
+
+/** So oft darf ein Name in einer Runde „Wer bin ich" getauscht werden — je Sitz. */
+export const KENN_ICH_NICHT_MAX = 3;
+
+/** Wellenlaenge: Das Ziel liegt zwischen diesen Werten, nie ganz am Rand (dort waere jeder Hinweis „ganz links"). */
+export const WELLE_ZIEL_MIN = 5;
+export const WELLE_ZIEL_MAX = 95;
+/** Wellenlaenge: Abstaende, bis zu denen der Zeiger 3, 2 oder 1 Punkt bringt. */
+export const WELLE_NAH = 5;
+export const WELLE_MITTEL = 12;
+export const WELLE_FERN = 20;
+/** Zeitstrahl: so viele Ereignisse je Runde. */
+export const ZEITSTRAHL_ANZAHL = 4;
 
 // ---------------------------------------------------------------------------
 // Punkte und Schluecke
@@ -500,7 +559,25 @@ export const PUNKTE = {
   koenigsbecherSauber: 1,
   /** Koenigsbecher: die Neun, die Glueckskarte. */
   koenigsbecherGlueck: 1,
+  /** Wellenlaenge: Zeiger hoechstens WELLE_NAH vom Ziel. */
+  wellenNah: 3,
+  /** Wellenlaenge: hoechstens WELLE_MITTEL vom Ziel. */
+  wellenMittel: 2,
+  /** Wellenlaenge: hoechstens WELLE_FERN vom Ziel. Der Geber bekommt den gerundeten Schnitt der Rater. */
+  wellenFern: 1,
+  /** Zeitstrahl: alle vier an der richtigen Stelle. */
+  zeitstrahlAlle: 3,
+  /** Zeitstrahl: zwei oder drei an der richtigen Stelle. */
+  zeitstrahlTeil: 1,
 } as const;
+
+/**
+ * Die letzte Runde zaehlt doppelt — die Punkte, nicht die Schluecke (seit dem
+ * 06.12.2026, Robins Entscheidung). So bleibt das Finale offen, auch wenn
+ * einer vorne liegt; doppelte Schluecke dagegen traefen genau die Runde, in
+ * der ohnehin am meisten getrunken ist.
+ */
+export const FINALE_FAKTOR = 2;
 
 /**
  * Flaschenstapel im Koenigsbecher (Emile, 13.10.2026): Jede gezogene Karte
@@ -566,6 +643,14 @@ export const SCHLUECKE = {
    * FLASCHE_HOECHST_KARTEN, sonst waere ein hoher Turm ein Gelage.
    */
   koenigsbecherFlascheJeKarte: 1,
+  /** Wellenlaenge: der Rater am weitesten weg (bei Gleichstand alle so weiten). */
+  wellenWeitester: 2,
+  /** Wellenlaenge: kein Rater hoechstens WELLE_FERN vom Ziel — dann trinkt auch der Geber. */
+  wellenGeberDaneben: 2,
+  /** Zeitstrahl: kein Ereignis an der richtigen Stelle. */
+  zeitstrahlNull: 2,
+  /** Zeitstrahl: genau eines an der richtigen Stelle. */
+  zeitstrahlEins: 1,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -573,7 +658,8 @@ export const SCHLUECKE = {
 // ---------------------------------------------------------------------------
 
 /**
- * Die Partykiste wertet die Spielstaerke NUR im Quiz aus — dort gibt es eine
+ * Die Partykiste wertet die Spielstaerke NUR in den Wissensspielen aus (Quiz,
+ * seit dem 06.12.2026 auch Zeitstrahl) — dort gibt es eine
  * richtige Antwort, also auch ein Besserkoennen. Wer der Imposter ist, laesst
  * sich aus der Sicht eines Bots nicht erschliessen (genau das ist der Witz),
  * und ob jemand schon mal den Zug verpasst hat, weiss kein Bot.

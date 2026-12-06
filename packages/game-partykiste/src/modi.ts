@@ -18,6 +18,7 @@ import { haerteVon, waehlbareInhalte, type InhaltsRueckfall } from './inhalte/fi
 import type { Haerte, Inhalt, Paket } from './inhalte/typen.js';
 import {
   INHALTS_HAERTE_MAX,
+  ZEITSTRAHL_ANZAHL,
   istSpielmodus,
   type MinispielId,
   type PartykisteRegeln,
@@ -258,6 +259,12 @@ function zweckArt(zweck: string): MinispielId | null {
     case 'bombe':
     case 'zehnsekunden':
       return zweck;
+    /* Die zwei vom 06.12.2026. Der Zeitstrahl geht wie Quiz und Schaetzen
+       nicht hier durch, sondern durch `wissensStapel` (inhalte/schwierigkeit.ts);
+       er steht trotzdem hier, damit ein Ersatz-Stapel richtig zaehlt. */
+    case 'wellenlaenge':
+    case 'zeitstrahl':
+      return zweck;
     case 'koenigsbecher-regel':
       return 'koenigsbecher';
     default:
@@ -270,9 +277,11 @@ function zweckArt(zweck: string): MinispielId | null {
  * `baueRunde` bzw. `zieheAufgabe`. Wer dort die Zaehlung aendert, aendert
  * sie hier mit; der Test "Eskalation: keine Kennung zweimal" faellt sonst.
  */
-function platzeJeRunde(art: MinispielId, sitze: number): number {
+export function platzeJeRunde(art: MinispielId, sitze: number): number {
   /* Koenigsbecher: vier Regel-Karten je Runde, eine je Bube (baueRunde). */
   if (art === 'koenigsbecher') return 4;
+  /* Zeitstrahl: vier Ereignisse je Runde (ZEITSTRAHL_ANZAHL). */
+  if (art === 'zeitstrahl') return ZEITSTRAHL_ANZAHL;
   return art === 'werbinich' || art === 'wahrheitpflicht' ? sitze : 1;
 }
 
@@ -306,11 +315,16 @@ export const THEMEN_MINISPIELE: Readonly<Record<Paket, readonly MinispielId[]>> 
    * Liste, weil sie am Ende bei sechs Runden reihum nie drangekommen waeren;
    * seit dem Mischbeutel ist der Platz gleichgueltig.
    */
-  'wg-abend': ['niemals', 'wereher', 'imposter', 'bombe', 'regelkarte', 'entweder', 'koenigsbecher', 'busfahrer', 'mehrheit', 'zehnsekunden', 'wahrheitpflicht', 'schaetzen'],
-  jga: ['wahrheitpflicht', 'niemals', 'bombe', 'regelkarte', 'wereher', 'koenigsbecher', 'imposter', 'werbinich', 'zehnsekunden', 'mehrheit', 'entweder', 'busfahrer'],
-  weihnachten: ['quiz', 'werbinich', 'kategorien', 'zehnsekunden', 'schaetzen', 'imposter', 'bombe', 'mehrheit', 'entweder', 'wereher'],
-  studenten: ['busfahrer', 'niemals', 'koenigsbecher', 'quiz', 'regelkarte', 'bombe', 'wereher', 'kategorien', 'imposter', 'zehnsekunden', 'entweder', 'wahrheitpflicht'],
-  arbeit: ['quiz', 'kategorien', 'zehnsekunden', 'schaetzen', 'imposter', 'bombe', 'mehrheit', 'entweder', 'werbinich', 'wereher'],
+  /*
+   * Die zwei vom 06.12.2026: Wellenlaenge ist ein Redespiel ueber Meinungen
+   * und passt ueberall hin; der Zeitstrahl ist Wissen und gehoert zu den
+   * Abenden, die auch Quiz spielen (Weihnachten, Studenten, Arbeit).
+   */
+  'wg-abend': ['niemals', 'wereher', 'imposter', 'bombe', 'regelkarte', 'entweder', 'koenigsbecher', 'busfahrer', 'mehrheit', 'zehnsekunden', 'wahrheitpflicht', 'schaetzen', 'wellenlaenge'],
+  jga: ['wahrheitpflicht', 'niemals', 'bombe', 'regelkarte', 'wereher', 'koenigsbecher', 'imposter', 'werbinich', 'zehnsekunden', 'mehrheit', 'entweder', 'busfahrer', 'wellenlaenge'],
+  weihnachten: ['quiz', 'werbinich', 'kategorien', 'zehnsekunden', 'schaetzen', 'imposter', 'bombe', 'mehrheit', 'entweder', 'wereher', 'wellenlaenge', 'zeitstrahl'],
+  studenten: ['busfahrer', 'niemals', 'koenigsbecher', 'quiz', 'regelkarte', 'bombe', 'wereher', 'kategorien', 'imposter', 'zehnsekunden', 'entweder', 'wahrheitpflicht', 'wellenlaenge', 'zeitstrahl'],
+  arbeit: ['quiz', 'kategorien', 'zehnsekunden', 'schaetzen', 'imposter', 'bombe', 'mehrheit', 'entweder', 'werbinich', 'wereher', 'wellenlaenge', 'zeitstrahl'],
 };
 
 /**

@@ -1362,7 +1362,7 @@ const OpponentSeat = memo(function OpponentSeat({
               {name}
             </button>
           ) : (
-            <span>{isBot ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
+            <span>{isBot && accountId ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
           )
         }
         punkte={score}
@@ -1418,7 +1418,7 @@ const OpponentSeat = memo(function OpponentSeat({
             {name}
           </button>
         ) : (
-          <span>{isBot ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
+          <span>{isBot && accountId ? tf('tisch.botNummer', { nummer: seatIndex + 1 }) : name}</span>
         )}
         {leader && <em className="doko-tag doko-tag--lead">{t('doko.aufspiel')}</em>}
         {party && <em className={`doko-party doko-party--${party}`}>{partyLabel(party)}</em>}

@@ -128,6 +128,9 @@ export default {
   'error.keineBelohnung': 'Für dieses Türchen gibt es keine Belohnung.',
   'error.nochKeinSieg': 'Erst gewinnen, dann abholen.',
   'error.tischNichtInDerApp': 'An diesen Tisch kommst du in der App nicht.',
+  // Startseite, Arena in der Gruppe (gruppe/dienst.ts, http/gruppe-routen.ts).
+  'error.arenaNichtVerfuegbar': 'Die Arena ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
+  'error.spielGesperrt': 'Dieses Spiel ist heute noch hinter einem Türchen.',
   'error.loeschcodeFalsch': 'Der Code stimmt nicht oder ist abgelaufen.',
   'error.loeschcodeUnnoetig': 'Für dieses Konto gibt es keinen Löschcode.',
   'error.loeschBestaetigungFehlt': 'Tippe LÖSCHEN ein, um zu bestätigen.',
@@ -216,6 +219,7 @@ export default {
   // Gruppen der neuen Startseite (gruppe/dienst.ts, seit #460).
   'error.einladungWeg': 'Diese Einladung gilt nicht mehr.',
   'error.gruppeVoll': 'Die Gruppe ist schon voll.',
+  'error.gruppePasstNicht': 'Dieses Spiel gibt es nicht mit genau so vielen Spielern wie euch. Wähle Bots oder Online.',
   'error.gruppeZuGross': 'Für dieses Spiel ist die Gruppe zu groß.',
   'error.keinFreund': 'Einladen kannst du nur Freunde und Leute aus deinem Clan.',
   'error.keineGruppe': 'Du bist gerade in keiner Gruppe.',
@@ -237,4 +241,8 @@ export default {
   'error.schnellspielLeer': 'Lass mindestens ein Spiel für Quick-Play an.',
   'error.spielUnbekannt': 'Dieses Spiel gibt es nicht.',
   'error.favoritenVoll': 'Mehr Favoriten passen nicht in die Reihe. Nimm erst einen heraus.',
+  'error.angebotAbgelaufen': 'Dieses Angebot ist abgelaufen. Der Shop wurde erneuert.',
+  'error.angebotUnbekannt': 'Dieses Angebot gibt es nicht.',
+  'error.angebotSchonGekauft': 'Das Paket hast du schon.',
+  'error.startgeschenkSchonGeholt': 'Dein Startgeschenk hast du schon abgeholt.',
 } satisfies Woerterbuch;

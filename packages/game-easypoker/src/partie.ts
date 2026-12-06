@@ -21,7 +21,8 @@ import {
   erstelleBlatt,
   vergleicheHaende,
 } from './karten.js';
-import type { EasyPokerRegeln } from './regeln.js';
+import { type BlackjackWert, blackjackWert, vergleicheBlackjack } from './blackjack.js';
+import { type EasyPokerRegeln, type PokerModus, TAUSCH_MAX, modusVon } from './regeln.js';
 
 // ---------------------------------------------------------------------------
 // Zufall
@@ -122,10 +123,25 @@ function mische<T>(liste: readonly T[], zufall: () => number): T[] {
 // Zustand
 // ---------------------------------------------------------------------------
 
-export type Strasse = 'preflop' | 'flop' | 'turn' | 'river';
+/**
+ * Abschnitte einer Hand. Five Card Draw nutzt `preflop` fuer die erste
+ * Setzrunde (dort heisst sie nur anders — Blinds und Reihenfolge sind
+ * dieselben), danach `tausch` (keine Setzrunde: jeder tauscht einmal) und
+ * `nachTausch` fuer die zweite Setzrunde.
+ */
+export type Strasse = 'preflop' | 'flop' | 'turn' | 'river' | 'tausch' | 'nachTausch' | 'ziehen' | 'nachfrage' | 'mischen';
 
-/** Reihenfolge der Setzrunden. Eine Stelle, damit nichts auseinanderlaeuft. */
-const STRASSEN: readonly Strasse[] = ['preflop', 'flop', 'turn', 'river'];
+/** Reihenfolge der Abschnitte je Modus. Eine Stelle, damit nichts auseinanderlaeuft. */
+const STRASSEN: Readonly<Record<PokerModus, readonly Strasse[]>> = {
+  holdem: ['preflop', 'flop', 'turn', 'river'],
+  fuenf: ['preflop', 'tausch', 'nachTausch'],
+  // Die Ziehphase steht nicht in der Reihe: Sie schiebt sich zwischen das
+  // Aufdecken des Flops und dessen Setzrunde (siehe `schliesseStrasse`).
+  blackjack: ['preflop', 'flop', 'turn', 'river'],
+  ghost: ['preflop', 'flop', 'turn', 'river'],
+  // Das Mischen kommt vor der ersten Setzrunde und steht deshalb nicht in der Reihe (siehe `gibHand`).
+  shuffle: ['preflop', 'flop', 'turn', 'river'],
+};
 
 /** Wie viele Karten am Anfang einer Strasse aufgedeckt werden. */
 const NEUE_BRETTKARTEN: Readonly<Record<Strasse, number>> = {
@@ -133,9 +149,17 @@ const NEUE_BRETTKARTEN: Readonly<Record<Strasse, number>> = {
   flop: 3,
   turn: 1,
   river: 1,
+  tausch: 0,
+  nachTausch: 0,
+  ziehen: 0,
+  nachfrage: 0,
+  mischen: 0,
 };
 
-export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen';
+/** Handkarten je Modus. */
+const HANDKARTEN: Readonly<Record<PokerModus, number>> = { holdem: 2, fuenf: 5, blackjack: 2, ghost: 2, shuffle: 2 };
+
+export type Aktionsart = 'passen' | 'schieben' | 'mitgehen' | 'setzen' | 'tauschen' | 'ziehen' | 'stehen' | 'nochEine' | 'weiter';
 
 /**
  * Was ein Spieler tun kann.
@@ -158,6 +182,32 @@ export type EasyPokerAktion =
    * Spanne geprueft.
    */
   | { readonly typ: 'setzen'; readonly betrag: number; readonly min?: number; readonly max?: number }
+  /**
+   * Five Card Draw: diese Karten (Kennungen aus der eigenen Hand) abwerfen und
+   * ebenso viele neue ziehen. Leer heisst "keine tauschen". `legalActions`
+   * zaehlt alle erlaubten Auswahlen auf (hoechstens 26 bei fuenf Karten und
+   * drei Tauschkarten) — der Bildschirm stellt die Auswahl trotzdem selbst
+   * zusammen, geprueft wird sie hier.
+   */
+  | { readonly typ: 'tauschen'; readonly karten: readonly number[] }
+  /**
+   * Blackjack-Poker, Ziehphase nach dem Flop: eine verdeckte Karte ziehen
+   * bzw. stehen bleiben. Alle ziehen GLEICHZEITIG — erlaubt ist das jedem,
+   * der noch in der Hand ist und nicht steht, nicht nur `currentActor`
+   * (dieselbe Lage wie bei Eiland, siehe CLAUDE.md).
+   */
+  | { readonly typ: 'ziehen' }
+  | { readonly typ: 'stehen' }
+  /**
+   * Ghost Hold'em, Partie-Ende mit liegendem Geisterpot: „Noch eine Runde?"
+   * Alle Sitze mit Jetons antworten gleichzeitig.
+   */
+  | { readonly typ: 'nochEine'; readonly ja: boolean }
+  /**
+   * Shuffle-Poker: „Weiter" — ich habe meine Karten gesehen. Sind alle
+   * weiter (oder ist die Frist um), wird gemischt.
+   */
+  | { readonly typ: 'weiter' }
   /**
    * Anzeigename fuer dieses Spiel. Kein Spielzug: steht nicht in
    * `legalActions`, aendert weder Zugrecht noch Jetons und ist deshalb auch
@@ -196,8 +246,10 @@ export function saeubereName(roh: string): string {
 export interface LetzteAktion {
   readonly sitz: number;
   readonly art: Aktionsart;
-  /** Was den Stapel verlassen hat. Bei `schieben` und `passen` null. */
+  /** Was den Stapel verlassen hat. Bei `schieben`, `passen` und `tauschen` null. */
   readonly betrag: number | null;
+  /** Nur bei `tauschen`: wie viele Karten. Die Zahl sieht jeder, die Karten nicht. */
+  readonly anzahl?: number;
 }
 
 /** Ausgang einer Hand. Liegt waehrend der Schaupause an der Partie. */
@@ -217,6 +269,33 @@ export interface HandErgebnis {
   readonly bewertung: Readonly<Record<number, Bewertung>>;
   /** Was diese Hand je Sitz eingebracht hat, Einsaetze schon abgezogen. */
   readonly gewinn: Readonly<Record<number, number>>;
+  /**
+   * Blackjack-Poker beim Zeigen: Wert je Sitz (mit den gezogenen Karten, die
+   * jetzt offen liegen) und wer welche Haelfte gewonnen hat. Fehlt bei den
+   * anderen Modi und bei einer Aufgabe.
+   */
+  readonly blackjack?: {
+    readonly werte: Readonly<Record<number, BlackjackWert>>;
+    readonly gezogen: Readonly<Record<number, readonly Karte[]>>;
+    readonly pokerSieger: readonly number[];
+    readonly blackjackSieger: readonly number[];
+  };
+  /**
+   * Ghost Hold'em: das Duell des Gewinners gegen den Geist. `ausgang` gilt
+   * fuer den Haupttopf; bei Nebentoepfen duelliert sich deren Gewinner
+   * genauso, die Summe steht in `uebertragNeu`.
+   */
+  readonly geist?: {
+    readonly karten: readonly Karte[];
+    readonly bewertung: Bewertung;
+    /** Wer gegen den Geist angetreten ist (Gewinner des Haupttopfs). */
+    readonly gegen: readonly number[];
+    readonly ausgang: 'spieler' | 'geist' | 'gleich';
+    /** Was aus der vorigen Hand im Topf lag. */
+    readonly uebertragVorher: number;
+    /** Was jetzt in die naechste Hand wandert. */
+    readonly uebertragNeu: number;
+  };
 }
 
 export interface EasyPokerPartie {
@@ -265,6 +344,43 @@ export interface EasyPokerPartie {
   readonly namen: Readonly<Record<number, string>>;
   readonly leftSeats: readonly number[];
   readonly fertig: boolean;
+  /**
+   * Five Card Draw: wie viele Karten jeder Sitz in dieser Hand getauscht hat.
+   * Wer hier steht, hat getauscht (auch 0). Am echten Tisch sieht man die
+   * Zahl, deshalb steht sie in jeder Sicht. Optional fuer Partien von vor
+   * dem 04.12.2026.
+   */
+  readonly getauscht?: Readonly<Record<number, number>>;
+  /**
+   * Blackjack-Poker: in der Ziehphase gezogene Karten je Sitz. Verdeckt —
+   * die Sicht zeigt anderen nur die Anzahl. Zaehlen nur fuer Blackjack, nie
+   * fuer die Pokerhand.
+   */
+  readonly gezogen?: Readonly<Record<number, readonly Karte[]>>;
+  /** Wer in der Ziehphase fertig ist (steht oder ueber 21). */
+  readonly fertigGezogen?: readonly number[];
+  /** Wer sich in dieser Hand ueberkauft hat — zaehlt wie Passen. */
+  readonly ueberkauft?: readonly number[];
+  /** Ghost Hold'em: die zwei verdeckten Karten des Geists. Verlassen das Modul erst beim Duell. */
+  readonly geist?: readonly Karte[];
+  /**
+   * Ghost Hold'em: Jetons, die der Geist gewonnen hat und die in der
+   * naechsten Hand zum Haupttopf kommen. Liegen AUSSERHALB von `topf` —
+   * sie gehoeren gerade niemandem.
+   */
+  readonly uebertrag?: number;
+  /** Ghost Hold'em: Antworten auf „Noch eine Runde?" am Partie-Ende. */
+  readonly nachfrage?: Readonly<Record<number, boolean>>;
+  /** Ghost Hold'em: Am Ende lag noch ein Pot, und keine Runde mehr — er ist verfallen. */
+  readonly verfallen?: number;
+  /** Shuffle-Poker: wer in dieser Hand schon „Weiter" getippt hat. */
+  readonly weiter?: readonly number[];
+  /** Shuffle-Poker: In dieser Hand wurde schon gemischt (fuer die Animation). */
+  readonly gemischt?: boolean;
+}
+
+export function modusDer(partie: EasyPokerPartie): PokerModus {
+  return modusVon(partie.regeln);
 }
 
 // ---------------------------------------------------------------------------
@@ -386,9 +502,15 @@ function gibHand(partie: EasyPokerPartie): EasyPokerPartie {
   for (const sitz of alle) hand[sitz] = [];
   let naechste = 0;
   // Reihum geben, beginnend links vom Geber — wie am echten Tisch.
+  const anzahl = HANDKARTEN[modusVon(partie.regeln)];
   for (const sitz of reihumLinksVon(geber, lebende)) {
-    hand[sitz] = [blatt[naechste++]!, blatt[naechste++]!];
+    const karten: Karte[] = [];
+    for (let i = 0; i < anzahl; i++) karten.push(blatt[naechste++]!);
+    hand[sitz] = karten;
   }
+
+  // Ghost Hold'em: Der Geist bekommt zwei Karten nach den Spielern.
+  const geist = modusVon(partie.regeln) === 'ghost' ? [blatt[naechste++]!, blatt[naechste++]!] : [];
 
   const kleinerSitz = kleinerBlindVon(geber, lebende);
   const grosserSitz = grosserBlindVon(geber, lebende);
@@ -424,8 +546,18 @@ function gibHand(partie: EasyPokerPartie): EasyPokerPartie {
     imSpiel: [...lebende],
     ergebnis: null,
     dran: null,
+    getauscht: {},
+    gezogen: {},
+    fertigGezogen: [],
+    ueberkauft: [],
+    geist,
+    weiter: [],
+    gemischt: false,
   };
 
+  // Shuffle-Poker: erst ansehen, mischen, neu verteilen — gesetzt wird erst danach.
+  // Die Blinds liegen schon; sie sind Pflicht, kein Setzen.
+  if (modusVon(partie.regeln) === 'shuffle') return { ...gegeben, strasse: 'mischen', dran: null };
   return starteStrasse(gegeben, 'preflop');
 }
 
@@ -445,6 +577,143 @@ function starteStrasse(partie: EasyPokerPartie, strasse: Strasse): EasyPokerPart
   );
   if (dran === undefined) return schliesseStrasse(mitStrasse);
   return { ...mitStrasse, dran };
+}
+
+/**
+ * Five Card Draw: Tauschrunde. Jeder, der noch in der Hand ist, tauscht genau
+ * einmal — auch wer all-in ist, denn seine Hand zaehlt am Ende genauso.
+ * Reihenfolge wie nach dem Flop: links vom Knopf zuerst.
+ */
+function naechsterTauscher(partie: EasyPokerPartie, ab: number): number | undefined {
+  const getauscht = partie.getauscht ?? {};
+  return reihumLinksVon(ab, sitzeVon(partie)).find(
+    (sitz) => partie.imSpiel.includes(sitz) && getauscht[sitz] === undefined,
+  );
+}
+
+function starteTausch(partie: EasyPokerPartie): EasyPokerPartie {
+  const mitTausch: EasyPokerPartie = { ...partie, strasse: 'tausch', getauscht: {} };
+  const dran = naechsterTauscher(mitTausch, partie.geber);
+  if (dran === undefined) return schliesseTausch(mitTausch);
+  return { ...mitTausch, dran };
+}
+
+/** Nach dem Tausch: zweite Setzrunde, oder gleich aufdecken, wenn keiner mehr setzen kann. */
+function schliesseTausch(partie: EasyPokerPartie): EasyPokerPartie {
+  const koennenNoch = partie.imSpiel.filter((sitz) => (partie.jetons[sitz] ?? 0) > 0);
+  if (koennenNoch.length <= 1) return zahleAus({ ...partie, dran: null }, false);
+  return starteStrasse({ ...partie, dran: null }, 'nachTausch');
+}
+
+/** Alle Auswahlen von hoechstens `TAUSCH_MAX` Karten aus der Hand, kleinste zuerst. */
+function tauschAuswahlen(hand: readonly Karte[]): number[][] {
+  const ids = hand.map((k) => k.id);
+  const alle: number[][] = [[]];
+  for (const id of ids) {
+    for (const bisher of [...alle]) {
+      if (bisher.length < TAUSCH_MAX) alle.push([...bisher, id]);
+    }
+  }
+  return alle.sort((a, b) => a.length - b.length);
+}
+
+function tausche(partie: EasyPokerPartie, sitz: number, karten: readonly number[]): EasyPokerPartie {
+  const weg = new Set(karten);
+  let rest = partie.reststapel;
+  // An derselben Stelle ersetzen, damit die Hand am Bildschirm nicht springt.
+  const hand = (partie.hand[sitz] ?? []).map((karte) => {
+    if (!weg.has(karte.id)) return karte;
+    const neu = rest[0]!;
+    rest = rest.slice(1);
+    return neu;
+  });
+  const weiter: EasyPokerPartie = {
+    ...partie,
+    hand: { ...partie.hand, [sitz]: hand },
+    reststapel: rest,
+    getauscht: { ...(partie.getauscht ?? {}), [sitz]: karten.length },
+    letzteAktion: { sitz, art: 'tauschen', betrag: null, anzahl: karten.length },
+  };
+  const dran = naechsterTauscher(weiter, sitz);
+  if (dran !== undefined) return { ...weiter, dran };
+  return schliesseTausch(weiter);
+}
+
+/**
+ * Blackjack-Poker: Ziehphase. Alle, die noch in der Hand sind, ziehen
+ * gleichzeitig; `dran` nennt nur den ersten, der noch nicht fertig ist, damit
+ * die Plattform Zugzeit und Bot-Uebernahme an einem Sitz festmachen kann.
+ */
+function ziehenDran(partie: EasyPokerPartie): number | undefined {
+  const fertig = partie.fertigGezogen ?? [];
+  return reihumLinksVon(partie.geber, sitzeVon(partie)).find(
+    (sitz) => partie.imSpiel.includes(sitz) && !fertig.includes(sitz),
+  );
+}
+
+function starteZiehen(partie: EasyPokerPartie): EasyPokerPartie {
+  const mitZiehen: EasyPokerPartie = { ...partie, strasse: 'ziehen', gezogen: {}, fertigGezogen: [] };
+  const dran = ziehenDran(mitZiehen);
+  if (dran === undefined) return schliesseZiehen(mitZiehen);
+  return { ...mitZiehen, dran };
+}
+
+/** Ziehphase vorbei: Setzrunde des Flops — oder gleich aufdecken, wenn keiner mehr setzen kann. */
+function schliesseZiehen(partie: EasyPokerPartie): EasyPokerPartie {
+  const koennenNoch = partie.imSpiel.filter((sitz) => (partie.jetons[sitz] ?? 0) > 0);
+  if (koennenNoch.length <= 1) return zahleAus(deckeRestlichesBrettAuf({ ...partie, dran: null }), false);
+  return starteStrasse({ ...partie, dran: null }, 'flop');
+}
+
+/**
+ * Turn und River muessen nach dem Ziehen noch kommen: Zwei Karten bleiben
+ * immer im Stapel. Zu sechst liegen nach dem Flop 15 Karten aus, es bleiben
+ * also 35 zum Ziehen — gebraucht wird das nur in einem Albtraum aus Assen.
+ */
+const RESERVE_NACH_ZIEHEN = 2;
+
+function kannZiehen(partie: EasyPokerPartie, sitz: number): boolean {
+  return (
+    partie.strasse === 'ziehen' &&
+    !partie.fertig &&
+    partie.ergebnis === null &&
+    partie.imSpiel.includes(sitz) &&
+    !(partie.fertigGezogen ?? []).includes(sitz)
+  );
+}
+
+function zieheOderStehe(partie: EasyPokerPartie, sitz: number, ziehen: boolean): EasyPokerPartie {
+  let weiter: EasyPokerPartie;
+  if (ziehen) {
+    const karte = partie.reststapel[0]!;
+    const gezogen = [...(partie.gezogen?.[sitz] ?? []), karte];
+    const wert = blackjackWert(partie.hand[sitz] ?? [], gezogen);
+    weiter = {
+      ...partie,
+      reststapel: partie.reststapel.slice(1),
+      gezogen: { ...(partie.gezogen ?? {}), [sitz]: gezogen },
+      letzteAktion: { sitz, art: 'ziehen', betrag: null, anzahl: gezogen.length },
+    };
+    if (wert.bust) {
+      // Ueberkauft heisst gepasst: raus aus der Hand, der Einsatz bleibt im Topf.
+      weiter = {
+        ...weiter,
+        imSpiel: weiter.imSpiel.filter((s) => s !== sitz),
+        fertigGezogen: [...(weiter.fertigGezogen ?? []), sitz],
+        ueberkauft: [...(weiter.ueberkauft ?? []), sitz],
+      };
+      if (weiter.imSpiel.length <= 1) return beendeDurchAufgabe(weiter);
+    }
+  } else {
+    weiter = {
+      ...partie,
+      fertigGezogen: [...(partie.fertigGezogen ?? []), sitz],
+      letzteAktion: { sitz, art: 'stehen', betrag: null, anzahl: (partie.gezogen?.[sitz] ?? []).length },
+    };
+  }
+  const dran = ziehenDran(weiter);
+  if (dran !== undefined) return { ...weiter, dran };
+  return schliesseZiehen(weiter);
 }
 
 // ---------------------------------------------------------------------------
@@ -533,7 +802,24 @@ export function setzSpanne(
 }
 
 export function erlaubteZuege(partie: EasyPokerPartie, sitz: number): EasyPokerAktion[] {
+  if (partie.strasse === 'mischen') {
+    const bereit = partie.weiter ?? [];
+    return !partie.fertig && partie.imSpiel.includes(sitz) && !bereit.includes(sitz) ? [{ typ: 'weiter' }] : [];
+  }
+  if (partie.strasse === 'nachfrage') {
+    return kannAntworten(partie, sitz) ? [{ typ: 'nochEine', ja: true }, { typ: 'nochEine', ja: false }] : [];
+  }
+  // Ziehphase VOR der Zugpruefung: Hier ist jeder dran, der noch nicht fertig ist.
+  if (partie.strasse === 'ziehen') {
+    if (!kannZiehen(partie, sitz)) return [];
+    return partie.reststapel.length > RESERVE_NACH_ZIEHEN
+      ? [{ typ: 'ziehen' }, { typ: 'stehen' }]
+      : [{ typ: 'stehen' }];
+  }
   if (amZug(partie) !== sitz) return [];
+  if (partie.strasse === 'tausch') {
+    return tauschAuswahlen(partie.hand[sitz] ?? []).map((karten) => ({ typ: 'tauschen', karten }));
+  }
 
   const zuege: EasyPokerAktion[] = [];
   const fehlt = zuZahlen(partie, sitz);
@@ -559,6 +845,15 @@ export function erlaubteZuege(partie: EasyPokerPartie, sitz: number): EasyPokerA
 }
 
 function istErlaubt(partie: EasyPokerPartie, sitz: number, aktion: EasyPokerAktion): boolean {
+  if (aktion.typ === 'tauschen' || partie.strasse === 'tausch') {
+    if (aktion.typ !== 'tauschen' || partie.strasse !== 'tausch' || amZug(partie) !== sitz) return false;
+    if (!Array.isArray(aktion.karten) || aktion.karten.length > TAUSCH_MAX) return false;
+    const eigene = new Set((partie.hand[sitz] ?? []).map((k) => k.id));
+    return (
+      new Set(aktion.karten).size === aktion.karten.length &&
+      aktion.karten.every((id) => eigene.has(id))
+    );
+  }
   // Setzen prueft gegen die Spanne, nicht gegen den einen Vorschlag: Der
   // Spieler darf den Betrag selbst waehlen. Ganzzahlig muss er sein — ein
   // halber Jeton existiert nicht.
@@ -592,8 +887,25 @@ export function fuehreAus(
 
   if (partie.fertig) throw new Error('Partie ist zu Ende');
   if (partie.ergebnis !== null) throw new Error('Schaupause laeuft');
+  if (partie.strasse === 'mischen' || aktion.typ === 'weiter') {
+    if (aktion.typ !== 'weiter' || !erlaubteZuege(partie, sitz).length) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+    const weiter = [...(partie.weiter ?? []), sitz];
+    const mitWeiter: EasyPokerPartie = { ...partie, weiter, letzteAktion: { sitz, art: 'weiter', betrag: null } };
+    return partie.imSpiel.every((s) => weiter.includes(s)) ? mischeHandkarten(mitWeiter) : mitWeiter;
+  }
+  if (partie.strasse === 'nachfrage' || aktion.typ === 'nochEine') {
+    if (aktion.typ !== 'nochEine' || !kannAntworten(partie, sitz)) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+    return beantworte(partie, sitz, aktion.ja === true);
+  }
+  if (partie.strasse === 'ziehen' || aktion.typ === 'ziehen' || aktion.typ === 'stehen') {
+    const erlaubt = erlaubteZuege(partie, sitz).some((zug) => zug.typ === aktion.typ);
+    if (!erlaubt) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+    return zieheOderStehe(partie, sitz, aktion.typ === 'ziehen');
+  }
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
   if (!istErlaubt(partie, sitz, aktion)) throw new Error(`Zug nicht erlaubt: ${aktion.typ}`);
+
+  if (aktion.typ === 'tauschen') return tausche(partie, sitz, aktion.karten);
 
   if (aktion.typ === 'passen') {
     const imSpiel = partie.imSpiel.filter((s) => s !== sitz);
@@ -660,7 +972,17 @@ function schliesseStrasse(partie: EasyPokerPartie): EasyPokerPartie {
   const gesammelt = sammleEinsaetze(partie);
 
   const koennenNoch = gesammelt.imSpiel.filter((sitz) => (gesammelt.jetons[sitz] ?? 0) > 0);
-  const naechste = STRASSEN[STRASSEN.indexOf(gesammelt.strasse) + 1];
+  const reihe = STRASSEN[modusDer(gesammelt)];
+  const naechste = reihe[reihe.indexOf(gesammelt.strasse) + 1];
+
+  // Getauscht wird auch, wenn niemand mehr setzen kann: Die Hand eines
+  // All-in-Spielers zaehlt am Ende, und tauschen gehoert zu ihr.
+  if (naechste === 'tausch' && gesammelt.imSpiel.length >= 2) return starteTausch(gesammelt);
+  // Blackjack-Poker: Flop aufdecken, dann ziehen alle — VOR der Setzrunde des
+  // Flops und auch, wenn schon jemand all-in ist (sein Blackjack zaehlt ja).
+  if (modusDer(gesammelt) === 'blackjack' && naechste === 'flop' && gesammelt.imSpiel.length >= 2) {
+    return starteZiehen(deckeAuf(gesammelt, NEUE_BRETTKARTEN.flop));
+  }
 
   if (koennenNoch.length <= 1 || naechste === undefined) {
     return zahleAus(deckeRestlichesBrettAuf(gesammelt), false);
@@ -700,8 +1022,9 @@ function deckeAuf(partie: EasyPokerPartie, anzahl: number): EasyPokerPartie {
   };
 }
 
-/** Fuellt das Brett auf fuenf Karten auf — fuer den All-in-Fall. */
+/** Fuellt das Brett auf fuenf Karten auf — fuer den All-in-Fall. Five Card Draw hat kein Brett. */
 function deckeRestlichesBrettAuf(partie: EasyPokerPartie): EasyPokerPartie {
+  if (modusDer(partie) === 'fuenf') return partie;
   return deckeAuf(partie, 5 - partie.brett.length);
 }
 
@@ -747,12 +1070,24 @@ function besteSitze(
  * Knopf als Erstes unter den Gewinnern sitzt. Zu zweit ist das der Sitz
  * ohne Knopf — dieselbe Regel wie zuvor.
  */
-function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPartie {
+function zahleAus(vorher_: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPartie {
+  const ghostModus = modusDer(vorher_) === 'ghost';
+  // Ghost Hold'em: Auch nach einer Aufgabe tritt der Gewinner gegen den Geist
+  // an — dafuer braucht es das ganze Brett.
+  const partie = ghostModus ? deckeRestlichesBrettAuf(vorher_) : vorher_;
   const sitze = sitzeVon(partie);
   const berechtigt = partie.imSpiel;
 
   const bewertung: Record<number, Bewertung> = {};
   const gezeigt: Record<number, readonly Karte[]> = {};
+  if (ghostModus && durchAufgabe) {
+    // Der Letzte zeigt — nur ihm gegenueber, dem Geist. Die anderen haben gepasst und zeigen nichts.
+    for (const sitz of berechtigt) {
+      const eigene = partie.hand[sitz] ?? [];
+      bewertung[sitz] = besteHand([...eigene, ...partie.brett]);
+      gezeigt[sitz] = eigene;
+    }
+  }
   if (!durchAufgabe) {
     for (const sitz of berechtigt) {
       const eigene = partie.hand[sitz] ?? [];
@@ -760,6 +1095,26 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
       gezeigt[sitz] = eigene;
     }
   }
+
+  const blackjackModus = modusDer(partie) === 'blackjack';
+  const bjWerte: Record<number, BlackjackWert> = {};
+  const bjGezogen: Record<number, readonly Karte[]> = {};
+  if (blackjackModus && !durchAufgabe) {
+    for (const sitz of berechtigt) {
+      bjGezogen[sitz] = partie.gezogen?.[sitz] ?? [];
+      bjWerte[sitz] = blackjackWert(partie.hand[sitz] ?? [], bjGezogen[sitz]);
+    }
+  }
+  const pokerSieger: number[] = [];
+  const blackjackSieger: number[] = [];
+
+  const geistKarten = partie.geist ?? [];
+  const geistBewertung = ghostModus && geistKarten.length === 2 ? besteHand([...geistKarten, ...partie.brett]) : null;
+  let uebertragOffen = ghostModus ? (partie.uebertrag ?? 0) : 0;
+  const uebertragVorher = uebertragOffen;
+  let uebertragNeu = 0;
+  let geistAusgang: 'spieler' | 'geist' | 'gleich' | null = null;
+  let geistGegen: number[] = [];
 
   const stufen = [...new Set(sitze.map((s) => partie.beitrag[s] ?? 0).filter((v) => v > 0))].sort(
     (a, b) => a - b,
@@ -772,33 +1127,81 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
   let vorher = 0;
   for (const stufe of stufen) {
     const zahler = sitze.filter((s) => (partie.beitrag[s] ?? 0) >= stufe);
-    const amount = (stufe - vorher) * zahler.length;
+    let amount = (stufe - vorher) * zahler.length;
     vorher = stufe;
     const kandidaten = zahler.filter((s) => berechtigt.includes(s));
     if (kandidaten.length === 0 || amount <= 0) continue;
+    // Der Geisterpot der vorigen Hand liegt im Haupttopf (der ersten Stufe, um die gespielt wird).
+    if (uebertragOffen > 0 && zahler.length >= 2) {
+      amount += uebertragOffen;
+      uebertragOffen = 0;
+    }
 
     const siegerSitze =
       durchAufgabe || kandidaten.length === 1
         ? [...kandidaten]
         : besteSitze(kandidaten, bewertung);
 
+    /*
+     * Blackjack-Poker: halbe-halbe. Die (aufgerundete) Haelfte an die beste
+     * Pokerhand, die andere an den besten Blackjack-Wert. Gewinnt derselbe
+     * beides, bekommt er so den ganzen Topf — ohne eigene Regel dafuer.
+     */
+    const halbe = blackjackModus && !durchAufgabe && kandidaten.length >= 2;
+    const bjSieger = halbe ? besteBlackjack(kandidaten, bjWerte, bewertung) : [];
+
     if (kandidaten.length >= 2 || durchAufgabe) {
-      for (const sitz of siegerSitze) {
+      for (const sitz of [...siegerSitze, ...bjSieger]) {
         if (!gewinner.includes(sitz)) gewinner.push(sitz);
       }
     }
+    if (halbe) {
+      for (const s of siegerSitze) if (!pokerSieger.includes(s)) pokerSieger.push(s);
+      for (const s of bjSieger) if (!blackjackSieger.includes(s)) blackjackSieger.push(s);
+    }
 
-    const anteil = Math.floor(amount / siegerSitze.length);
-    let rest = amount - anteil * siegerSitze.length;
-    const reihenfolge = reihumLinksVon(partie.geber, sitze).filter((s) => siegerSitze.includes(s));
-    for (const sitz of reihenfolge) {
-      const extra = rest > 0 ? 1 : 0;
-      if (rest > 0) rest -= 1;
-      const teil = anteil + extra;
-      jetons[sitz] = (jetons[sitz] ?? 0) + teil;
-      erhalten[sitz] = (erhalten[sitz] ?? 0) + teil;
+    const verteile = (sieger: readonly number[], betrag: number): void => {
+      const anteil = Math.floor(betrag / sieger.length);
+      let rest = betrag - anteil * sieger.length;
+      const reihenfolge = reihumLinksVon(partie.geber, sitze).filter((s) => sieger.includes(s));
+      for (const sitz of reihenfolge) {
+        const extra = rest > 0 ? 1 : 0;
+        if (rest > 0) rest -= 1;
+        const teil = anteil + extra;
+        jetons[sitz] = (jetons[sitz] ?? 0) + teil;
+        erhalten[sitz] = (erhalten[sitz] ?? 0) + teil;
+      }
+    };
+    if (halbe) {
+      const pokerTeil = Math.ceil(amount / 2);
+      verteile(siegerSitze, pokerTeil);
+      verteile(bjSieger, amount - pokerTeil);
+    } else if (ghostModus && geistBewertung && zahler.length >= 2) {
+      /*
+       * Ghost Hold'em: Der Gewinner dieses Topfs muss noch den Geist
+       * schlagen. Ungerufene Jetons (nur einer hat sie gezahlt) gehen ohne
+       * Duell zurueck — um die wurde nicht gespielt.
+       */
+      const spieler = bewertung[siegerSitze[0]!]!;
+      const v = vergleicheHaende(spieler, geistBewertung);
+      const ausgang = v > 0 ? 'spieler' : v < 0 ? 'geist' : 'gleich';
+      if (geistAusgang === null) {
+        geistAusgang = ausgang;
+        geistGegen = [...siegerSitze];
+      }
+      if (ausgang === 'spieler') verteile(siegerSitze, amount);
+      else if (ausgang === 'geist') uebertragNeu += amount;
+      else {
+        const spielerTeil = Math.ceil(amount / 2);
+        verteile(siegerSitze, spielerTeil);
+        uebertragNeu += amount - spielerTeil;
+      }
+    } else {
+      verteile(siegerSitze, amount);
     }
   }
+  // Ohne umkaempften Topf (kann bei Ghost nur theoretisch passieren) bleibt der alte Pot liegen.
+  uebertragNeu += uebertragOffen;
 
   const gewinn = leereZahl(sitze);
   for (const sitz of sitze) {
@@ -808,6 +1211,7 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
   return {
     ...partie,
     jetons,
+    ...(ghostModus ? { uebertrag: uebertragNeu } : {}),
     // Ausgezahlt, also leer — dieselben Jetons duerfen nicht noch einmal im
     // Topf stehen, sonst zaehlte die Summe sie doppelt.
     topf: 0,
@@ -821,8 +1225,45 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
       gezeigt,
       bewertung,
       gewinn,
+      ...(blackjackModus && !durchAufgabe
+        ? { blackjack: { werte: bjWerte, gezogen: bjGezogen, pokerSieger, blackjackSieger } }
+        : {}),
+      ...(ghostModus && geistBewertung && geistAusgang
+        ? {
+            geist: {
+              karten: geistKarten,
+              bewertung: geistBewertung,
+              gegen: geistGegen,
+              ausgang: geistAusgang,
+              uebertragVorher,
+              uebertragNeu,
+            },
+          }
+        : {}),
     },
   };
+}
+
+/**
+ * Bester Blackjack-Wert unter den Kandidaten. Gleichstand entscheidet die
+ * Pokerhand (Tom: „bei Blackjack-Gleichstand gewinnt die bessere Pokerhand
+ * diese Haelfte"); erst wenn auch die gleich ist, wird geteilt.
+ */
+function besteBlackjack(
+  kandidaten: readonly number[],
+  werte: Readonly<Record<number, BlackjackWert>>,
+  bewertung: Readonly<Record<number, Bewertung>>,
+): number[] {
+  let beste: number[] = [];
+  for (const sitz of kandidaten) {
+    const wert = werte[sitz];
+    if (!wert) continue;
+    const erster = beste[0];
+    const v = erster === undefined ? 1 : vergleicheBlackjack(wert, werte[erster]!);
+    if (v > 0) beste = [sitz];
+    else if (v === 0) beste.push(sitz);
+  }
+  return beste.length > 1 ? besteSitze(beste, bewertung) : beste;
 }
 
 /**
@@ -833,10 +1274,58 @@ function zahleAus(partie: EasyPokerPartie, durchAufgabe: boolean): EasyPokerPart
  * Blaetter auf dem Tisch, und wer sie nicht sieht, versteht nicht, warum
  * sein Stapel kleiner geworden ist.
  */
-export function pauseDauerMs(partie: EasyPokerPartie): number | null {
-  if (partie.fertig || partie.ergebnis === null) return null;
-  return partie.ergebnis.durchAufgabe ? 1600 : 3400;
+/**
+ * Shuffle-Poker: Wie lange man seine Karten ansehen darf, bevor gemischt
+ * wird (Tom: „nach höchstens 10 Sekunden geht es automatisch weiter").
+ * Gemessen wird von der Plattform als Schaupause — das Modul hat keine Uhr.
+ */
+export const MISCHEN_MS = 10_000;
+
+/**
+ * Shuffle-Poker: alle Handkarten in die Mitte, mischen, je zwei zurueck.
+ * Eigener Zufallsstrom (Handnummer weit verschoben), damit das Mischen nicht
+ * vom Geben abhaengt und trotzdem aus der Saat folgt.
+ */
+function mischeHandkarten(partie: EasyPokerPartie): EasyPokerPartie {
+  const reihe = reihumLinksVon(partie.geber, sitzeVon(partie)).filter((s) => partie.imSpiel.includes(s));
+  const mitte = reihe.flatMap((s) => partie.hand[s] ?? []);
+  const gemischt = mische(mitte, handZufall(partie.saat, partie.handNr + 0x40000000));
+  const hand: Record<number, readonly Karte[]> = { ...partie.hand };
+  reihe.forEach((s, i) => {
+    hand[s] = gemischt.slice(i * 2, i * 2 + 2);
+  });
+  return starteStrasse({ ...partie, hand, gemischt: true, weiter: [], letzteAktion: null }, 'preflop');
 }
+
+export function pauseDauerMs(partie: EasyPokerPartie): number | null {
+  if (!partie.fertig && partie.strasse === 'mischen') return MISCHEN_MS;
+  if (partie.fertig || partie.ergebnis === null) return null;
+  const e = partie.ergebnis;
+  if (e.durchAufgabe) {
+    // Ghost Hold'em: Auch nach einer Aufgabe dreht der Geist um und es gibt ein Duell.
+    return e.geist ? AUSWERTUNG_MS.geistNachAufgabe : AUSWERTUNG_MS.aufgabe;
+  }
+  if (e.blackjack) return AUSWERTUNG_MS.blackjack;
+  if (e.geist) return AUSWERTUNG_MS.geist;
+  return AUSWERTUNG_MS.zeigen;
+}
+
+/**
+ * Wie lange die Auswertung einer Hand stehen bleibt (Tom, 05.12.2026: „das
+ * finale Zeigen der Karten muss noch länger sein … auch die Auswertung beim
+ * Blackjack und Ghost soll extra Animationen bekommen und länger dauern").
+ * Bis dahin 3,4 s fuer das Zeigen — zu kurz, um fremde Blaetter zu lesen.
+ * Die Zahlen gehoeren zu den Animationen in EasyPoker.tsx (`Auswertung`):
+ * Blackjack dreht erst die gezogenen Karten um und zaehlt hoch, dann kommt
+ * die Teilung; der Geist dreht um, dann das Duell.
+ */
+export const AUSWERTUNG_MS = {
+  aufgabe: 1600,
+  zeigen: 6500,
+  blackjack: 10_000,
+  geist: 9500,
+  geistNachAufgabe: 6500,
+} as const;
 
 /**
  * Ende der Schaupause: entweder die naechste Hand oder das Ende der Partie.
@@ -849,6 +1338,8 @@ export function pauseDauerMs(partie: EasyPokerPartie): number | null {
  * der ersten Pleite zu Ende.
  */
 export function beendePause(partie: EasyPokerPartie): EasyPokerPartie {
+  // Shuffle-Poker: Frist um — gemischt wird auch ohne „Weiter" von allen.
+  if (!partie.fertig && partie.strasse === 'mischen') return mischeHandkarten(partie);
   if (partie.ergebnis === null || partie.fertig) return partie;
 
   const abgeschlossen = partie.abgeschlossen + 1;
@@ -856,7 +1347,11 @@ export function beendePause(partie: EasyPokerPartie): EasyPokerPartie {
   const lebende = lebendeSitze(nachher);
 
   if (lebende.length < 2 || partie.handNr >= partie.handMax) {
-    return { ...nachher, fertig: true, dran: null };
+    const liegt = nachher.uebertrag ?? 0;
+    // Ghost Hold'em: Liegt noch ein Geisterpot, fragt der Tisch „Noch eine
+    // Runde?" — allein (nur einer hat Jetons) gibt es keine Runde mehr.
+    if (liegt > 0 && lebende.length >= 2) return starteNachfrage(nachher);
+    return { ...nachher, fertig: true, dran: null, ...(liegt > 0 ? { uebertrag: 0, verfallen: liegt } : {}) };
   }
 
   const naechsterGeber =
@@ -867,6 +1362,64 @@ export function beendePause(partie: EasyPokerPartie): EasyPokerPartie {
     ...nachher,
     handNr: partie.handNr + 1,
     geber: naechsterGeber,
+    ergebnis: null,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Ghost Hold'em: „Noch eine Runde? Es liegt noch ein Pot."
+// ---------------------------------------------------------------------------
+
+/** Wer gefragt wird: alle mit Jetons. Wer schon gegangen ist, zaehlt nicht. */
+function gefragte(partie: EasyPokerPartie): number[] {
+  return lebendeSitze(partie).filter((s) => !partie.leftSeats.includes(s));
+}
+
+function kannAntworten(partie: EasyPokerPartie, sitz: number): boolean {
+  return (
+    partie.strasse === 'nachfrage' &&
+    !partie.fertig &&
+    gefragte(partie).includes(sitz) &&
+    (partie.nachfrage ?? {})[sitz] === undefined
+  );
+}
+
+function nachfrageDran(partie: EasyPokerPartie): number | undefined {
+  return gefragte(partie).find((s) => (partie.nachfrage ?? {})[s] === undefined);
+}
+
+function starteNachfrage(partie: EasyPokerPartie): EasyPokerPartie {
+  const gefragt: EasyPokerPartie = { ...partie, strasse: 'nachfrage', nachfrage: {}, ergebnis: null, letzteAktion: null };
+  const dran = nachfrageDran(gefragt);
+  // Ist niemand mehr zu fragen (alle gegangen), verfaellt der Pot.
+  if (dran === undefined) return { ...gefragt, fertig: true, dran: null, uebertrag: 0, verfallen: partie.uebertrag ?? 0 };
+  return { ...gefragt, dran };
+}
+
+/**
+ * Ein Nein reicht: Wer nicht mehr will, muss nicht — dann verfaellt der Pot
+ * (Tom: „wenn nicht, ist der Pot weg"). Sagen alle ja, kommt genau eine
+ * weitere Hand; liegt danach wieder ein Pot, wird wieder gefragt.
+ */
+function beantworte(partie: EasyPokerPartie, sitz: number, ja: boolean): EasyPokerPartie {
+  const nachfrage = { ...(partie.nachfrage ?? {}), [sitz]: ja };
+  const weiter: EasyPokerPartie = {
+    ...partie,
+    nachfrage,
+    letzteAktion: { sitz, art: 'nochEine', betrag: null, anzahl: ja ? 1 : 0 },
+  };
+  if (!ja) return { ...weiter, fertig: true, dran: null, uebertrag: 0, verfallen: partie.uebertrag ?? 0 };
+  const dran = nachfrageDran(weiter);
+  if (dran !== undefined) return { ...weiter, dran };
+  const lebende = lebendeSitze(weiter);
+  const naechsterGeber =
+    reihumLinksVon(weiter.geber, sitzeVon(weiter)).find((s) => lebende.includes(s)) ?? lebende[0]!;
+  return gibHand({
+    ...weiter,
+    handMax: weiter.handMax + 1,
+    handNr: weiter.handNr + 1,
+    geber: naechsterGeber,
+    nachfrage: {},
     ergebnis: null,
   });
 }
@@ -913,6 +1466,8 @@ export function erstellePartie(
     namen: Object.fromEntries(geordnet.map((s) => [s, ''])),
     leftSeats: [],
     fertig: false,
+    getauscht: {},
+    uebertrag: 0,
   };
 
   return gibHand(grundstellung);

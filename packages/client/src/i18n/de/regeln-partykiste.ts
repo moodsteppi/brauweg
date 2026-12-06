@@ -18,6 +18,7 @@ export default {
   'ruleset.partykiste.inhaltsHaerte': 'Die Inhalte sind harmlos (1), pikant (2) oder derb (3).',
   'ruleset.partykiste.inhaltsMischung': 'Die Inhalte kommen genau aus einer Stufe oder gemischt aus allen.',
   'ruleset.partykiste.paket': 'Dieses Themenpaket gibt es nicht.',
+  'ruleset.partykiste.werBinIchThemen': 'Die Themen für Wer bin ich sind eine Liste bekannter Themen, jedes höchstens einmal.',
 
   // Spielmodi der Partykiste (22.09.2026).
   'ruleset.partykiste.modus': 'Diesen Spielmodus gibt es nicht.',
