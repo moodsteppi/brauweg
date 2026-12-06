@@ -10,6 +10,7 @@
  *   Startbogen, Turbofelder, Schanzen, Aufwind
  * - `Deko` — Stroh, Häuserzeile, Burgmauer, Türme, Bäume (als Scharen)
  * - `Bewegtes` — Item-Würfel, Fallgitter, Fässer, Heuwagen
+ * - `Items` — Schneebälle, Ölflecken, Quallen, Wolken, Schild, Wirbel
  * - `Karts` — Karts, Fahrer, Funken, Gleitschirm, Rettungsmöwe
  * - `Kamera` — Kamera und fester Takt (1/60 s, höchstens sechs Nachholschritte)
  *
@@ -23,6 +24,7 @@ import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
+import { Items } from './buehne/Items';
 import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
@@ -66,6 +68,7 @@ export function KartBuehne({
       <Deko strecke={strecke} />
       <Wuerfel rennen={rennen} />
       <Hindernisse rennen={rennen} />
+      <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
       <Kamera rennen={rennen} laeuft={laeuft} />
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
