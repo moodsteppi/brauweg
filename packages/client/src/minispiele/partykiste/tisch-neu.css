@@ -257,10 +257,9 @@
   color: #ffd76a;
 }
 .pk-tisch .pkn-intro strong {
+  /* Kein overflow: hidden — es schnitte den Schein der Schrift zu einem Kasten ab. */
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font: 400 clamp(30px, 10vw, 46px)/1.1 'Lilita One', system-ui, sans-serif;
   color: #fff;
   text-shadow: 0 3px 0 rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--pk-akzent, #ff4fb3) 60%, transparent);
@@ -353,8 +352,8 @@
   color: var(--pkn-tinte);
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
 }
-.pk-tisch .pk-buehne[data-ton='gut'] { box-shadow: inset 0 0 0 2px #48d56b99, inset 0 0 30px #48d56b40; }
-.pk-tisch .pk-buehne[data-ton='schlecht'] { box-shadow: inset 0 0 0 2px #ff6a5c99, inset 0 0 30px #ff6a5c40; }
+.pk-tisch .pk-buehne[data-ton='gut'] { box-shadow: inset 0 0 0 3px #48d56bb3, inset 0 0 40px #48d56b59; }
+.pk-tisch .pk-buehne[data-ton='schlecht'] { box-shadow: inset 0 0 0 3px #ff6a5cb3, inset 0 0 40px #ff6a5c59; }
 .pk-tisch .pk-buehne[data-ton='geheim'] {
   box-shadow: inset 0 0 0 2px #c9a8ffaa, inset 0 0 34px #a678f255;
   background: radial-gradient(90% 80% at 50% 50%, rgba(166, 120, 242, 0.16), transparent 70%);
@@ -471,13 +470,14 @@
 .pk-tisch .pk-zahl {
   box-sizing: border-box;
   min-height: 56px;
-  border: 9px solid transparent;
-  border-image: url('/tafelrunde/neu/ui/plakette.webp') 26 fill / 9px / 0 stretch;
-  border-radius: 0;
-  background: none;
+  border: 2px solid var(--pkn-messing);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #120a06, #24160a);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6);
   color: var(--pkn-gold);
   font: 400 22px/1.2 'Lilita One', system-ui, sans-serif;
 }
+.pk-tisch .pk-zahl:focus-visible { outline: 2px solid var(--pkn-gold); outline-offset: 2px; }
 .pk-tisch .pk-zahl::placeholder { color: #f1dfbd99; }
 
 /* Karten: die Rückseite in Rot und Messing statt Lila, die Haltestellen der
