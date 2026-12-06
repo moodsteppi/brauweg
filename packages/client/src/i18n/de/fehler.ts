@@ -17,6 +17,9 @@ export default {
   'error.emailTaken': 'Diese Adresse ist schon vergeben.',
   'error.displayNameTaken': 'Dieser Name ist schon vergeben.',
   'error.displayNameTooShort': 'Der Name braucht mindestens zwei Zeichen.',
+  // Namensfilter (anstand.ts im Server).
+  'error.nameUnzulaessig': 'Dieser Name ist nicht erlaubt. Bitte wähl einen anderen.',
+  'error.mottoUnzulaessig': 'Dieser Wahlspruch ist nicht erlaubt.',
   // Gastkonto sichern, obwohl es keins (mehr) ist — etwa doppelt getippt.
   'error.keinGastkonto': 'Dieses Konto ist schon gesichert.',
   'error.tokenInvalid': 'Dieser Link ist abgelaufen oder wurde schon benutzt.',

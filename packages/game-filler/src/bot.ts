@@ -1,5 +1,13 @@
 /**
- * Der Bot.
+ * Der Grundbot.
+ *
+ * Seit dem 06.12.2026 zieht am Tisch der Suchbot (suchbot.ts), nicht mehr
+ * dieser. Er bleibt aus zwei Gruenden: Er ist der Massstab, gegen den der
+ * Suchbot gemessen wird (werkzeug/suchbot-duell.mjs), und die
+ * Fingerabdruck-Tests spielen mit ihm — sie halten Brett und Mauerregeln
+ * am Endstand einer Bot-Partie fest, und ein Bot, der sich mit jeder
+ * Einstellung aendert, machte daraus Tests ueber den Bot. Wer ihn aendert,
+ * verschiebt beides.
  *
  * Er bekommt NICHTS ausser der gefilterten Sicht (game-api) und sieht damit
  * genau so wenig wie ein Mensch: sein Gebiet und dessen Rand. Das ist bei

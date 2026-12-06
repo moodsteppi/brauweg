@@ -34,7 +34,9 @@ struct Teilgut: Equatable {
 /// Die Handgriffe, die der Client nativ braucht (siehe `Huelle.vorspann`) —
 /// dieselben Namen wie `Bruecke.kt` der Android-Huelle: `teilen` und
 /// `wachHalten`, dazu `summen` (Android nimmt dafuer `navigator.vibrate` des
-/// WebViews, WebKit kennt es nicht), `pushErlauben` und — nur iOS — `appleAnmelden`.
+/// WebViews, WebKit kennt es nicht), `pushErlauben` und — nur iOS — `appleAnmelden`
+/// und `rumpeln` (das Sieg-Beben, `Rumpeln.swift`; Android kennt es nicht,
+/// der Client prueft deshalb, ob `BrauwegNativ.rumpeln` da ist).
 ///
 /// Bewusst nur das. Alles, was die Oberflaeche ausmacht, bleibt im Client —
 /// eine zweite Oberflaeche in Swift waere eine zweite Wahrheit.
@@ -56,6 +58,8 @@ final class Bruecke: NSObject, WKScriptMessageHandler {
     /// WKUserContentController), der Controller haelt den WebView.
     private weak var controller: HauptController?
     private let haptik = Haptik()
+    /// Das Sieg-Beben; faellt ohne `CHHapticEngine` auf `haptik` zurueck.
+    private lazy var rumpeln = Rumpeln(ersatz: haptik)
 
     init(controller: HauptController) {
         self.controller = controller
@@ -81,6 +85,9 @@ final class Bruecke: NSObject, WKScriptMessageHandler {
             wachHalten((daten as? Bool) ?? false)
         case "summen":
             haptik.spielen(Haptik.pulse(aus: daten))
+        case "rumpeln":
+            // `{dauerMs, staerke}` — Unsinn und Null spielen nichts (RumpelAuftrag.aus).
+            if let auftrag = RumpelAuftrag.aus(daten) { rumpeln.spielen(auftrag) }
         case "pushErlauben":
             Mitteilungen.shared.erlauben()
         case "appleAnmelden":
@@ -113,6 +120,7 @@ final class Bruecke: NSObject, WKScriptMessageHandler {
     func zuruecksetzen() {
         UIApplication.shared.isIdleTimerDisabled = false
         haptik.stoppen()
+        rumpeln.stoppen()
         controller?.broremoteStoppen()
     }
 }

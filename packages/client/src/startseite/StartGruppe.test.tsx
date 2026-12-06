@@ -112,3 +112,22 @@ it('eine gemerkte Wahl verliert die alte Kopie der Modulvorgabe, eigene Regeln u
   const art = { spiel: 'golf', art: 'burghof', config: { modus: 'fun' } };
   expect(ohneAlteVorgabe(art)).toBe(art);
 });
+
+it('Tutorial-Knopf im Modus-Blatt nur bei Spielen mit Lernpfad (Robin, 06.12.2026)', () => {
+  const onLernen = vi.fn();
+  render(<StartGruppe me={probeKonto({ displayName: 'Eisvogel' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onLernen={onLernen} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
+  // Golf hat seit dem 06.12.2026 ein Tutorial; Partykiste hat keins: kein Knopf, „Auswählen“ nimmt die ganze Zeile.
+  expect(screen.getByRole('button', { name: 'Golf lernen' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Partykiste/ }));
+  expect(screen.queryByRole('button', { name: /lernen$/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Auswählen' }).hasAttribute('data-allein')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Doppelkopf/ }));
+  const tutorial = screen.getByRole('button', { name: 'Doppelkopf lernen' });
+  expect(tutorial.textContent).toContain('Tutorial');
+  expect(screen.getByRole('button', { name: 'Auswählen' }).hasAttribute('data-allein')).toBe(false);
+  fireEvent.click(tutorial);
+  expect(onLernen).toHaveBeenCalledWith('doppelkopf');
+  // Das Blatt geht dabei zu, sonst läge es über dem Lernpfad.
+  expect(screen.queryByRole('button', { name: 'Auswählen' })).toBeNull();
+});

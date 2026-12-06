@@ -9,6 +9,7 @@ import { Flamme } from './Flamme';
 import { LektionSpieler } from './LektionSpieler';
 import type { LernpfadAnsicht } from './sicht';
 import { hatLernpfad, LERN_SPIELE, type LernSpiel } from './spiele';
+import { imUmfang } from '../umfang';
 import './lernen.css';
 
 /**
@@ -90,7 +91,7 @@ export function Lernpfad({
 
       <div className="hb-voll-rolle">
         {onSpielwechsel && <nav className="ln-kurswahl" aria-label="Spiel zum Lernen wählen">
-          {Object.keys(LERN_SPIELE).filter(hatLernpfad).map(id => (
+          {Object.keys(LERN_SPIELE).filter(hatLernpfad).filter(id => id === spiel || imUmfang(id)).map(id => (
             <button type="button" className="hb-kn" key={id} aria-pressed={id === spiel} onClick={() => onSpielwechsel(id)}>
               {LERN_SPIELE[id].titel.replace(/ lernen$/, '')}
             </button>

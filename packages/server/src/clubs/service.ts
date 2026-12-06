@@ -28,6 +28,7 @@ import * as s from '../db/schema.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { entitlementsFor } from '../entitlements.js';
 import { darfBenutzen } from '../tischware.js';
+import { istAnstoessig } from '../anstand.js';
 
 export const BETA_CLUB_NAME = 'Brauweg';
 
@@ -359,6 +360,7 @@ export async function ensureBetaClubMembership(
 function pruefeName(name: string): string {
   const sauber = name.trim().replace(/\s+/g, ' ');
   if (sauber.length < NAME_MIN || sauber.length > NAME_MAX) throw badRequest('clubNameLength');
+  if (istAnstoessig(sauber)) throw badRequest('nameUnzulaessig');
   return sauber;
 }
 
@@ -367,6 +369,7 @@ function pruefeMotto(motto: string | null | undefined): string | null {
   const sauber = motto.trim().replace(/\s+/g, ' ');
   if (sauber.length === 0) return null;
   if (sauber.length > MOTTO_MAX) throw badRequest('clubMottoLength');
+  if (istAnstoessig(sauber)) throw badRequest('mottoUnzulaessig');
   return sauber;
 }
 

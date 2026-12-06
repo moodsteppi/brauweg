@@ -38,6 +38,7 @@ import { SKAT_LEKTIONEN, SKAT_UEBUNGS_LEKTION, skatLektionVon } from '@brauweg/g
 import { TAFEL_LEKTIONEN, TAFEL_UEBUNGS_LEKTION, tafelLektionVon } from '@brauweg/game-tafelrunde';
 
 import { bauernskat, easypoker } from './quizpfade.js';
+import { cambio, golf, kegeln, maumau, schwimmen, wizard } from './quizpfade-spiele.js';
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { notFound } from './errors.js';
@@ -66,6 +67,8 @@ interface Pfad {
 /** Ein neues Spiel mit Lernpfad: ein Eintrag hier, die Lektionen im Modul. */
 export const PFADE = {
   bauernskat, easypoker,
+  // Tutorials über Nacht (06.12.2026), Quizpfade wie Bauernskat und Poker (quizpfade-spiele.ts).
+  wizard, cambio, maumau, schwimmen, golf, kegeln,
   doppelkopf: { lektionen: LEKTIONEN, lektionVon, uebungsLektion: UEBUNGS_LEKTION },
   tafelrunde: { lektionen: TAFEL_LEKTIONEN, lektionVon: tafelLektionVon, uebungsLektion: TAFEL_UEBUNGS_LEKTION },
   skat: { lektionen: SKAT_LEKTIONEN, lektionVon: skatLektionVon, uebungsLektion: SKAT_UEBUNGS_LEKTION },
