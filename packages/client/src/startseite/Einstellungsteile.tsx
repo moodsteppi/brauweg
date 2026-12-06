@@ -19,23 +19,32 @@ export function Abschnitt({
   zeichen,
   titel,
   rechts,
+  ohneKopf = false,
   children,
 }: {
   zeichen: string;
   titel: string;
+  /**
+   * Keine sichtbare Überschrift — der Titel bleibt als Name des Abschnitts für
+   * Vorleser. Farbduell nutzt das für die Spielart (Niklas, 06.12.2026): Die
+   * Kacheln tragen dort ihr eigenes Brett und stehen direkt unter dem Spielnamen.
+   */
+  ohneKopf?: boolean;
   /** Kleine Angabe rechts in der Überschrift, z. B. „5 von 12 an“. */
   rechts?: string;
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
     <section className="sg-einst" aria-label={titel}>
-      <h3>
-        <span className="sg-einst-zeichen" aria-hidden="true">
-          {zeichen}
-        </span>
-        {titel}
-        {rechts && <small>{rechts}</small>}
-      </h3>
+      {!ohneKopf && (
+        <h3>
+          <span className="sg-einst-zeichen" aria-hidden="true">
+            {zeichen}
+          </span>
+          {titel}
+          {rechts && <small>{rechts}</small>}
+        </h3>
+      )}
       {children}
     </section>
   );
@@ -83,6 +92,12 @@ export interface Kachel {
   readonly name: string;
   /** Ein Bild (Spielart, Insel) — sonst steht das Zeichen. */
   readonly bild?: string | null;
+  /**
+   * Ein gezeichnetes Bild statt Datei oder Zeichen — Farbduell legt hier sein
+   * Vorschaubrett hinein (Niklas, 06.12.2026: „das Bild von unten jeweils an
+   * die Stelle der Icons"). Gewinnt vor `bild` und `zeichen`.
+   */
+  readonly vorschau?: React.ReactNode;
   readonly zeichen?: string;
   /** Kleine Zeile darunter, z. B. Par und Sterne. */
   readonly unter?: React.ReactNode;
@@ -114,11 +129,15 @@ export function Kachelwahl({
             aria-label={k.name}
             className="sg-einst-kachel"
             data-an={an || undefined}
-            data-bild={k.bild ? '' : undefined}
+            data-bild={k.bild || k.vorschau ? '' : undefined}
             disabled={k.gesperrt}
             onClick={() => onWahl(k.id)}
           >
-            {k.bild ? (
+            {k.vorschau ? (
+              <span className="sg-einst-kachel-vorschau" aria-hidden="true">
+                {k.vorschau}
+              </span>
+            ) : k.bild ? (
               <span className="sg-einst-kachel-bild" style={{ backgroundImage: `url(${k.bild})` }} aria-hidden="true" />
             ) : (
               <span className="sg-einst-kachel-zeichen" aria-hidden="true">

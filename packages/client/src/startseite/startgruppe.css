@@ -2465,6 +2465,17 @@
   width: 100%; aspect-ratio: 4 / 3; border-radius: .5rem;
   background: center / cover no-repeat;
 }
+/*
+ * Farbduell: das Vorschaubrett (8 × 5 Felder) statt eines Zeichens. Der Slot
+ * hat ein festes Seitenverhältnis, damit alle Kacheln einer Reihe gleich hoch
+ * sind, egal ob Nebel oder Mauern darin stehen. Das Brett trägt im Menü einen
+ * 3-px-Rand und 2 px Fugen — in einer 6-rem-Kachel fräße das die Felder auf,
+ * deshalb hier dünner.
+ */
+.sg .sg-einst-kachel-vorschau { display: block; width: 100%; max-width: 6rem; }
+.sg .sg-einst-kachel-vorschau .fl-vorschau-brett { gap: 1px; border-width: 2px; border-radius: 6px; }
+.sg .sg-einst-kachel-vorschau .fl-vorschau-feld { border-radius: 2px; }
+.sg .sg-einst-kachel:not([data-an]) .sg-einst-kachel-vorschau { opacity: .8; }
 .sg .sg-einst-haken {
   position: absolute; top: -.45rem; right: -.4rem; display: none; place-items: center;
   width: 1.3rem; height: 1.3rem; border-radius: 50%;
