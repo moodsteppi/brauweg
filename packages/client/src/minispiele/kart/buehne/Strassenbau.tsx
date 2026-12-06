@@ -32,6 +32,7 @@ import { Stoff, useGemalt, useKacheln, weltUV } from '../../golf/neu/stoffe';
 import { WAND } from '../physik';
 import { type Abtastung, type Strecke, belagVon, hatFahrbahn, ortAufWeg, randVon } from '../strecke';
 import { KURS } from './gemeinsam';
+import { einfaerben, Gelaendeboden, gelaendeVon, grasStoff as grasStoffVon } from './Gelaende';
 import { band, hoeheBei, type Linie, reihe, wand } from './geometrie';
 
 const MIT_GRAS = (q: Abtastung) => randVon(q.art).gras;
@@ -109,7 +110,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: MIT_GRAS, uvQuer: 1, uvLaengs: 2 }),
       ),
       gras: seiten.map((s) =>
-        band(haupt, { von: (q) => s * (q.halb + 0.9), bis: (q) => s * (q.halb + STREIFEN), heben: 0.01, nimm: nimmGras, uvQuer: 7, uvLaengs: 7 }),
+        einfaerben(
+          band(haupt, { von: (q) => s * (q.halb + 0.9), bis: (q) => s * (q.halb + STREIFEN), heben: 0.01, nimm: nimmGras, uvQuer: 7, uvLaengs: 7 }),
+          gelaendeVon(strecke),
+        ),
       ),
       platz: seiten.map((s) =>
         band(haupt, { von: (q) => s * (q.halb + 0.9), bis: (q) => s * (q.halb + STREIFEN), heben: 0.02, nimm: (q) => q.art === 'platz', uvQuer: 4, uvLaengs: 4 }),
@@ -125,7 +129,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         }),
       ),
     };
-  }, [haupt]);
+  }, [haupt, strecke]);
   useEntsorgen(useMemo(() => [...rand.steine, ...rand.gras, ...rand.platz, ...rand.stuetz], [rand]));
 
   /* --- Gasse: Gehsteig bis zur Häuserwand --- */
@@ -256,10 +260,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     randBild.wrapT = RepeatWrapping;
     randBild.needsUpdate = true;
   }, [randBild]);
-  const umlandTon = useMemo(() => new Color(...KURS.umlandTon), []);
-  const grasStoff = (
-    <meshStandardMaterial key={kacheln.umland.bild ? 'bild' : 'farbe'} map={kacheln.umland.bild ?? undefined} color={kacheln.umland.bild ? umlandTon : kacheln.umland.farbe} roughness={1} />
-  );
+  // Derselbe Stoff wie das Gelände, mit dessen Eckfarben: Streifen und Boden gehen nahtlos ineinander.
+  const grasStoff = useMemo(() => grasStoffVon(kacheln.umland.bild, true), [kacheln.umland.bild]);
+  useEffect(() => () => grasStoff.dispose(), [grasStoff]);
 
   return (
     <group>
@@ -289,9 +292,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         </mesh>
       ))}
       {rand.gras.map((g, i) => (
-        <mesh key={`g${i}`} geometry={g} receiveShadow>
-          {grasStoff}
-        </mesh>
+        <mesh key={`g${i}`} geometry={g} material={grasStoff} receiveShadow />
       ))}
       {rand.platz.map((g, i) => (
         <mesh key={`pl${i}`} geometry={g} receiveShadow>
@@ -361,22 +362,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       <Schanzen strecke={strecke} />
       <Aufwind strecke={strecke} />
       <Wasser strecke={strecke} bild={kacheln.wasser.bild} />
-      <Boden />
+      <Gelaendeboden strecke={strecke} />
     </group>
-  );
-}
-
-/** Die Wiese bis zum Horizont. */
-function Boden(): React.JSX.Element {
-  const kacheln = useKacheln(KURS, ['umland']);
-  const boden = useMemo(() => weltUV(new PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), 1 / 7), []);
-  useEffect(() => () => boden.dispose(), [boden]);
-  const umlandTon = useMemo(() => new Color(...KURS.umlandTon), []);
-  return (
-    <mesh geometry={boden} position={[0, -0.02, -120]} receiveShadow>
-      {/* Der Schlüssel baut das Material neu, wenn das Bild kommt — sonst bleibt der Shader ohne Karte und die Wiese weiß. */}
-      <meshStandardMaterial key={kacheln.umland.bild ? 'bild' : 'farbe'} map={kacheln.umland.bild ?? undefined} color={kacheln.umland.bild ? umlandTon : kacheln.umland.farbe} roughness={1} />
-    </mesh>
   );
 }
 

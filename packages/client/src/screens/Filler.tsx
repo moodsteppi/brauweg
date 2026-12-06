@@ -2,7 +2,7 @@ import { TischVerbindet } from '../tisch/TischVerbindet';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { type Seite } from '../minispiele/filler/nachbarn';
 import { kopfReihenfolge, spiegelFuer, spiegle as spiegleAuf, weisseKanten } from '../minispiele/filler/brettlage';
-import { fuehlen, rumpeln } from '../minispiele/filler/fuehlen';
+import { fuehlen, rumpeln } from '../fuehlen';
 import { figurVonSkin } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -1170,7 +1170,7 @@ export function Brett({
     if (welle && welle.length > 0 && abspiel !== null) {
       rumpeln(Math.round(abstandJeFeld(welle.length) * welle.length) + 200, 0.9);
     } else {
-      fuehlen('gewonnen');
+      fuehlen('sieg');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endeSchluessel]);
