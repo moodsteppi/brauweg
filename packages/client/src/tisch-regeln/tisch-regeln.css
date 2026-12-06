@@ -1,0 +1,40 @@
+/* Regelknopf und Regelblatt am Tisch (TischRegeln.tsx). Optik wie
+   `.mau-regelknopf` / `.mau-regelblatt` in minispiele/maumau/maumau.css,
+   aber ohne die Mau-Mau-Tischklasse davor. */
+.tr-knopf {
+  flex: 0 0 auto;
+  min-height: 2.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid #c9973e;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  color: #fbf3df;
+  font: 700 0.85rem/1 inherit;
+  cursor: pointer;
+}
+.tr-schleier {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(14, 8, 3, 0.55);
+}
+.tr-blatt {
+  width: min(24rem, 100%);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 1rem;
+  background: #fbf3df;
+  color: #2a2016;
+  text-align: left;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.tr-blatt h2 { margin: 0 0 0.6rem; font-size: 1.15rem; text-align: center; }
+.tr-inhalt h3 { margin: 0.6rem 0 0.25rem; font-size: 0.95rem; }
+.tr-inhalt ul { margin: 0; padding-left: 1.1rem; }
+.tr-inhalt li { margin: 0.15rem 0; }
+.tr-inhalt p { margin: 0; }
+.tr-blatt > .primary { display: block; margin: 0.8rem auto 0; min-width: 9rem; }
