@@ -476,3 +476,70 @@
     bottom: 0;
   }
 }
+
+/* ---------- Items und Mini-Karte (Schnitt 4) ---------- */
+.fach {
+  position: relative;
+}
+.fach[data-dreht] .fachZeichen {
+  filter: blur(0.6px);
+  opacity: 0.85;
+}
+.fachZahl {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--k-gold);
+  color: #3a2208;
+  font-family: var(--k-anz);
+  font-size: 14px;
+  text-shadow: none;
+}
+.karte {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  left: max(12px, env(safe-area-inset-left));
+  width: 150px;
+  height: 110px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+.karteRand {
+  fill: none;
+  stroke: rgba(20, 12, 5, 0.55);
+  stroke-width: 22;
+  stroke-linejoin: round;
+}
+.karteBahn {
+  fill: none;
+  stroke: rgba(255, 246, 225, 0.92);
+  stroke-width: 11;
+  stroke-linejoin: round;
+}
+.karteNeben {
+  fill: none;
+  stroke: rgba(255, 215, 90, 0.85);
+  stroke-width: 7;
+  stroke-dasharray: 10 8;
+}
+.karteStart {
+  fill: #1d1d1d;
+  stroke: #fff;
+  stroke-width: 3;
+}
+.kartePunkt {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.karteIch {
+  stroke: var(--k-gold);
+  stroke-width: 5;
+}
+@media (orientation: portrait) {
+  .karte {
+    width: 120px;
+    height: 88px;
+  }
+}

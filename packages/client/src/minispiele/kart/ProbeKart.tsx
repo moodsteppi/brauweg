@@ -18,6 +18,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
+import { type Item, ITEM_NAME, ITEMS } from './items';
+import { MiniKarte } from './MiniKarte';
 import { fertig, neuesRennen, plaetze, type Rennen } from './rennen';
 import { rundeVon } from './physik';
 import { baueStrecke } from './strecke';
@@ -58,6 +60,23 @@ function querFesthalten(): void {
   const o = screen.orientation as ScreenOrientation & { lock?: (art: string) => Promise<void> };
   o?.lock?.('landscape').catch(() => undefined);
 }
+
+/**
+ * Zeichen fürs Item-Fach. Bis die Item-Bilder bestellt sind, ein Zeichen
+ * statt eines leeren Bilds (CLAUDE.md: kein `<img>` auf eine Datei, die es
+ * noch nicht gibt).
+ */
+const ITEM_ZEICHEN: Record<Item, string> = {
+  fisch: '🐟',
+  fisch3: '🐟',
+  schneeball: '⚪',
+  schneeball3: '⚪',
+  oel: '🛢️',
+  eisring: '💠',
+  qualle: '🪼',
+  wolke: '🌧️',
+  sturm: '🌀',
+};
 
 interface Orientierungsfrage {
   requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -189,11 +208,21 @@ export function ProbeKart(): React.JSX.Element {
               </span>
               <span className={stil.zeit}>{zeitText(stand.zeit)}</span>
             </div>
-            <div className={stil.fach} data-voll={ich.item ? '' : undefined}>
-              {/* Bis das Item-Bild bestellt ist, ein Zeichen statt eines leeren Bilds (CLAUDE.md). */}
-              {ich.item === 'fisch' && <span className={stil.fachZeichen} aria-label="Fischrakete">🐟</span>}
+            <div className={stil.fach} data-voll={ich.item || ich.kreisel > 0 ? '' : undefined} data-dreht={ich.itemDreh > 0 ? '' : undefined}>
+              {ich.item && ich.itemDreh > 0 && (
+                // Roulette: Die Zeichen laufen durch, bis das Item steht.
+                <span className={stil.fachZeichen}>{ITEM_ZEICHEN[ITEMS[Math.floor(stand.zeit * 14) % ITEMS.length]!]}</span>
+              )}
+              {ich.item && ich.itemDreh <= 0 && (
+                <span className={stil.fachZeichen} aria-label={ITEM_NAME[ich.item]}>
+                  {ITEM_ZEICHEN[ich.item]}
+                </span>
+              )}
+              {!ich.item && ich.kreisel > 0 && <span className={stil.fachZeichen} aria-label="Schneebälle">⚪</span>}
+              {(ich.vorrat > 1 || ich.kreisel > 1) && ich.itemDreh <= 0 && <span className={stil.fachZahl}>×{ich.item ? ich.vorrat : ich.kreisel}</span>}
             </div>
           </div>
+          <MiniKarte strecke={strecke} rennen={r} />
           {stand.driftStufe >= 0 && (
             <div className={stil.drift} data-stufe={stand.driftStufe}>
               {['Drift', 'Blau', 'Orange', 'Lila!'][stand.driftStufe]}
@@ -226,13 +255,13 @@ export function ProbeKart(): React.JSX.Element {
                 <button
                   type="button"
                   className={stil.itemKnopf}
-                  disabled={!ich.item}
+                  disabled={(!ich.item || ich.itemDreh > 0) && ich.kreisel <= 0}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     steuerung.current.zuenden = true;
                   }}
                 >
-                  🐟
+                  {ich.item && ich.itemDreh <= 0 ? ITEM_ZEICHEN[ich.item] : ich.kreisel > 0 ? '⚪' : '·'}
                 </button>
                 <button type="button" className={stil.driftKnopf} onPointerDown={drift(true)} onPointerUp={drift(false)} onPointerLeave={drift(false)} onPointerCancel={drift(false)}>
                   DRIFT
@@ -270,7 +299,8 @@ export function ProbeKart(): React.JSX.Element {
               <b>⏪</b> bremst und fährt rückwärts — raus aus jeder Ecke.
             </li>
             <li>
-              <b>Eiswürfel</b> einsammeln, <b>🐟</b> zündet die Fischrakete.
+              <b>Eiswürfel</b> geben ein Item — wer hinten liegt, bekommt Stärkeres. Der Item-Knopf zündet;{' '}
+              <b>Bremse dabei halten</b> wirft nach hinten.
             </li>
             <li>Orange Pfeile auf der Straße geben Turbo.</li>
           </ul>

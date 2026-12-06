@@ -11,25 +11,25 @@
  *
  * Mit Strecke 2.0 dazu: Hindernisse im festen Takt (`hindernisse.ts`) treffen
  * hier; Bots nehmen teils die Abkürzung und weichen dem Fallgitter aus.
+ *
+ * Schnitt 4: die acht Items (`items.ts`) mit Platz-Tabelle, Roulette und
+ * Geschossen; Bots setzen sie mit Absicht ein.
  */
 
 import { hindernisStand, trifft } from './hindernisse';
+import { type Geschoss, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
 import { type Eingabe, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
-/** Was ein Fahrer im Fach haben kann. Erste Fassung: nur die Fischrakete (Schub). */
-export type Item = 'fisch';
+export type { Item } from './items';
 
-export interface Fahrer {
+export interface Fahrer extends Itemstand {
   name: string;
   farbe: string;
   bot: boolean;
   /** Eigene Linie neben der Mitte (Bots). */
   linie: number;
   kart: Kart;
-  item: Item | null;
-  /** Bots zünden ihr Item nach dieser Wartezeit. */
-  itemUhr: number;
   /** Wann in der Ampelphase der Drift-Knopf zuerst gedrückt wurde (Rennzeit, negativ), sonst null. */
   startDruck: number | null;
   /** Restzeit, in der das Kart nach einem Frühstart stottert und nicht anfährt. */
@@ -57,6 +57,8 @@ export interface Rennen {
   strecke: Strecke;
   fahrer: Fahrer[];
   wuerfel: Wuerfel[];
+  /** Fliegende und liegende Items (Schneebälle, Ölflecken, Quallen, Wolken). */
+  geschosse: Geschoss[];
   /** Sekunden seit dem Ampelstart; vor dem Start negativ (Countdown). */
   zeit: number;
   /** Das eigene Kart. */
@@ -64,7 +66,6 @@ export interface Rennen {
 }
 
 export const COUNTDOWN = 3;
-const FISCH_SCHUB = 1.3;
 const WUERFEL_PAUSE = 3;
 /** Raketenstart: Drücken in diesem Fenster vor dem Start (Sekunden Rennzeit). Früher = abgewürgt. */
 export const START_FENSTER: readonly [number, number] = [-0.8, -0.05];
@@ -100,8 +101,7 @@ function neuerFahrer(name: string, farbe: string, bot: boolean, linie: number, k
     bot,
     linie,
     kart,
-    item: null,
-    itemUhr: 0,
+    ...leererItemstand(),
     startDruck: null,
     stotter: 0,
     windschatten: 0,
@@ -133,7 +133,7 @@ export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', au
       wuerfel.push({ x: o.x, y: o.y + 1.1, z: o.z, weg: 0 });
     }
   }
-  return { strecke, fahrer, wuerfel, zeit: -COUNTDOWN, ich: fahrer.length - 1 };
+  return { strecke, fahrer, wuerfel, geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
 }
 
 function ansagen(f: Fahrer, text: string): void {
@@ -214,14 +214,16 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       break;
     }
 
-    // Item zünden.
-    const willZuenden = f.bot ? f.item !== null && (f.itemUhr -= dt) <= 0 : zuenden && i === r.ich;
-    if (f.item === 'fisch' && willZuenden) {
-      k.boost = Math.max(k.boost, FISCH_SCHUB);
-      k.schub = 3;
-      f.item = null;
+    // Item zünden: der Spieler mit dem Knopf (Bremse halten = nach hinten), Bots mit Absicht.
+    if (imZiel) return;
+    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [zuenden && i === r.ich, !!eingabe.bremse];
+    if (will) {
+      const text = f.kreisel > 0 ? (kreiselWerfen(r, i, rueck), '') : itemZuenden(r, i, rueck);
+      if (text) ansagen(f, text);
     }
   });
+
+  itemsSchritt(r, dt, ansagen);
 
   // Windschatten: Wer im schmalen Kegel hinter einem anderen fährt, lädt; voll geladen gibt es Schub.
   for (const f of r.fahrer) {
@@ -260,10 +262,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       if (Math.abs(k.y + 1 - w.y) > 2 || k.rettung > 0) continue;
       if ((k.x - w.x) ** 2 + (k.z - w.z) ** 2 < 2.2 ** 2) {
         w.weg = WUERFEL_PAUSE;
-        if (f.item === null) {
-          f.item = 'fisch';
-          f.itemUhr = 0.6 + wurf() * 2.5;
-        }
+        itemGeben(r, f, platzVon(r, f), wurf());
         break;
       }
     }
@@ -341,6 +340,10 @@ function ausweichLinie(r: Rennen, f: Fahrer): number {
 
 /** Unter diesem Tempo gibt es keinen Windschatten (im Stau an der Ampel lädt niemand). */
 const MIN_WIND_TEMPO = 18;
+
+function platzVon(r: Rennen, f: Fahrer): number {
+  return reihenfolge(r.fahrer.map((x) => x.kart)).indexOf(r.fahrer.indexOf(f)) + 1;
+}
 
 /** Platz (1-basiert) jedes Fahrers. */
 export function plaetze(r: Rennen): number[] {

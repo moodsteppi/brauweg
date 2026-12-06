@@ -17,7 +17,7 @@ describe('Rennen', () => {
     expect(r.fahrer[r.ich]!.kart.tempo).toBeGreaterThan(5);
   });
 
-  it('ein Würfel gibt die Fischrakete, und Zünden gibt Schub', () => {
+  it('ein Würfel gibt ein Item; erst nach dem Roulette zündet es, die Fischrakete gibt Schub', () => {
     const r = neuesRennen(strecke);
     r.zeit = 0;
     const ich = r.fahrer[r.ich]!;
@@ -25,8 +25,14 @@ describe('Rennen', () => {
     ich.kart.x = w.x;
     ich.kart.z = w.z;
     rennenSchritt(r, STILL, false, DT);
-    expect(ich.item).toBe('fisch');
+    expect(ich.item).not.toBeNull();
+    expect(ich.itemDreh).toBeGreaterThan(0);
     expect(w.weg).toBeGreaterThan(0);
+    ich.item = 'fisch';
+    ich.vorrat = 1;
+    rennenSchritt(r, STILL, true, DT);
+    expect(ich.item).toBe('fisch');
+    ich.itemDreh = 0;
     rennenSchritt(r, STILL, true, DT);
     expect(ich.item).toBeNull();
     expect(ich.kart.boost).toBeGreaterThan(1);
