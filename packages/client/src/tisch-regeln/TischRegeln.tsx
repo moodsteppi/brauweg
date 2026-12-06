@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import './tisch-regeln.css';
 
 /**
@@ -32,7 +33,11 @@ export function RegelBlattTisch({
   schliessen?: string;
   children: ReactNode;
 }): React.JSX.Element {
-  return (
+  // Per Portal an <body>: Die Tische liegen in Containern mit transform, und
+  // darin bezieht sich `position: fixed` auf den Container statt aufs
+  // Fenster. In der iOS-Hülle stand das Blatt deshalb unten über den Rand,
+  // „Verstanden" war nicht erreichbar (Simulator, 06.12.2026).
+  return createPortal(
     <div className="tr-schleier" role="dialog" aria-modal="true" aria-label={titel} onClick={onClose}>
       <div className="tr-blatt" onClick={(e) => e.stopPropagation()}>
         <h2>{titel}</h2>
@@ -41,6 +46,7 @@ export function RegelBlattTisch({
           {schliessen}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
