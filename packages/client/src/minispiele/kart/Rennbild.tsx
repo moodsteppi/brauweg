@@ -28,6 +28,21 @@ import stil from './kart.module.css';
 
 export type Lenkart = 'neigen' | 'tasten';
 
+/**
+ * Bremspedal als gezeichnetes Symbol statt ⏪: Das Emoji ist je Gerät ein blaues Kästchen,
+ * passte nicht zu den hellen Knöpfen und saß nicht mittig (Robin, 06.12.2026).
+ */
+function Bremspedal({ gross }: { gross: number }): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 32 32" width={gross} height={gross} aria-hidden="true" style={{ display: 'block' }}>
+      <path d="M16 23v4.5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="16" cy="28" r="2.2" fill="#fff" />
+      <rect x="8.5" y="4" width="15" height="19" rx="4" fill="#fff" />
+      <path d="M12 9.5h8M12 13.5h8M12 17.5h8" stroke="#8c2a1a" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const SCHLUESSEL = 'brauweg.kart.lenken';
 
 export function lenkartLaden(): Lenkart {
@@ -110,7 +125,7 @@ export function Tipps(): React.JSX.Element {
         <b>Raketenstart:</b> Drift drücken, kurz bevor die Ampel auf LOS springt. <b>Trick:</b> Drift antippen in der Luft.
       </li>
       <li>
-        <b>⏪</b> bremst und fährt rückwärts — raus aus jeder Ecke.
+        Die <b>Bremse</b> (Pedal unten links) bremst und fährt rückwärts — raus aus jeder Ecke.
       </li>
       <li>
         <b>Eiswürfel</b> geben ein Item — wer hinten liegt, bekommt Stärkeres. Der Item-Knopf zündet; <b>Bremse dabei halten</b> wirft nach
@@ -328,7 +343,7 @@ export function Rennbild({
             <div className={stil.steuerung}>
               <div className={stil.links}>
                 <button type="button" className={stil.bremsKnopf} aria-label="Bremsen" onPointerDown={bremse(true)} onPointerUp={bremse(false)} onPointerLeave={bremse(false)} onPointerCancel={bremse(false)}>
-                  ⏪
+                  <Bremspedal gross={32} />
                 </button>
                 {lenkart === 'tasten' ? (
                   <div className={stil.pfeile}>

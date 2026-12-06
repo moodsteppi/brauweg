@@ -28,7 +28,7 @@ import { onlineRennen, plaetze, type Rennen } from '../minispiele/kart/rennen';
 import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from '../minispiele/kart/Rennbild';
 import { KART_FARBEN, type KartSicht } from '../minispiele/kart/sicht';
 import { baueStrecke } from '../minispiele/kart/strecke';
-import { BURGHOF_RING } from '../minispiele/kart/strecken';
+import { BURGHOF_RING, STRECKEN } from '../minispiele/kart/strecken';
 import stil from '../minispiele/kart/kart.module.css';
 
 const ProbeKart = lazy(() => import('../minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
@@ -112,7 +112,7 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
   return (
     <Huelle>
       <div className={stil.blatt}>
-        <p className={stil.oben}>Burghof-Ring · 3 Runden · 1–8 Fahrer</p>
+        <p className={stil.oben}>Burghof-Ring oder Wolkeninsel · 3 Runden · 1–8 Fahrer</p>
         <h1>Pinguin-Kartrennen</h1>
         {fehler && (
           <p className={stil.fehler} role="alert">
@@ -223,7 +223,8 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Das Rennen einmal aufbauen, sobald Sicht, eigener Sitz und Sitzliste da sind.
   if (!rennen.current && sicht && ich !== null && seats.length > 0) {
     const namen = namenAus(seats, sicht.sitze);
-    const strecke = baueStrecke({ ...BURGHOF_RING, runden: sicht.runden });
+    // Die Strecke steht in der Sicht (Spielart oder Zufall des Moduls); unbekannt heißt: dieser Stand ist älter als das Modul.
+    const strecke = baueStrecke({ ...(STRECKEN[sicht.strecke] ?? BURGHOF_RING), runden: sicht.runden });
     const r = onlineRennen(
       strecke,
       namen.map((name, i) => ({

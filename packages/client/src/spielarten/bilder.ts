@@ -57,6 +57,10 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'partykiste-eskalation',
   'partykiste-themenabend',
   'partykiste-team',
+  // 06.12.2026: Kartrennen-Strecken, Ausschnitte aus dem Spiel (Originale: entwuerfe/kartrennen/spielarten).
+  'kart-zufall',
+  'kart-burghof',
+  'kart-wolkeninsel',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

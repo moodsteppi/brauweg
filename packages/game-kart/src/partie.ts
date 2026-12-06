@@ -25,8 +25,21 @@
  */
 
 /** Strecken, die das Modul kennt. Der Client baut sie selbst (strecken.ts). */
-export const STRECKEN = ['burghof'] as const;
+export const STRECKEN = ['burghof', 'wolkeninsel'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
+
+/**
+ * „Zufall" ist keine Strecke, sondern ein Wunsch im Regelsatz: `createParty`
+ * zieht daraus eine echte Strecke aus der Saat (Robin, 06.12.2026: „rein
+ * Zufall, eine der Karten, oder eine spezielle"). In der Partie steht immer
+ * eine echte Strecke — die Geräte bauen sie aus der Sicht.
+ */
+export const ZUFALL = 'zufall';
+
+/** Die Strecke zu einer Saat. Aus der Saat und nicht aus Math.random: Ein Modul hat keinen eigenen Zufall. */
+export function streckeAusSaat(saat: number): Streckenname {
+  return STRECKEN[(saat >>> 0) % STRECKEN.length]!;
+}
 
 export interface KartRegeln {
   readonly strecke: Streckenname;
@@ -35,7 +48,7 @@ export interface KartRegeln {
 
 export const DEFAULT_REGELN: KartRegeln = { strecke: 'burghof', runden: 3 };
 
-/** Kürzeste glaubhafte Runde in Sekunden. Die Burghof-Runde dauert gut eine Minute, mit allen Abkürzungen und Schub über 45 s. */
+/** Kürzeste glaubhafte Runde in Sekunden. Burghof und Wolkeninsel dauern gut eine Minute, mit allen Abkürzungen und Schub über 45 s. */
 export const RUNDE_MIN = 30;
 /** So lange wartet der Start höchstens auf Geräte, die nicht „bereit" melden. */
 export const BEREIT_MS = 25_000;

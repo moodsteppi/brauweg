@@ -35,6 +35,22 @@ import { LERN_SPIELE, type LernSpiel } from './spiele';
  */
 type Antwort = { stimmt: boolean; fehlt?: boolean };
 
+/**
+ * Der Tutorial-Knopf der Startseite (Robin, 06.12.2026): Lektionen direkt
+ * hintereinander, ohne Lernpfad-Übersicht und ohne Serie/Flamme/Belohnung —
+ * „einfach direkt spielen". Gemalt wie die Startseite: das Bild des Spiels
+ * weichgezeichnet dahinter, Tafel und Holz statt flacher Farbflächen.
+ */
+export interface TutorialRahmen {
+  /** Nummer dieser Lektion, ab 1. */
+  nr: number;
+  von: number;
+  /** Bild des Spiels für den Hintergrund. */
+  bild: string;
+  /** Zur nächsten Lektion; null nach der letzten. */
+  onNaechste: (() => void) | null;
+}
+
 export function LektionSpieler({
   spiel = 'doppelkopf',
   lektionId,
@@ -43,6 +59,7 @@ export function LektionSpieler({
   onGeschafft,
   onUebung,
   onAnziehen,
+  tutorial,
 }: {
   spiel?: LernSpiel;
   lektionId: string;
@@ -54,6 +71,7 @@ export function LektionSpieler({
   onUebung: () => Promise<void>;
   /** Belohnung gleich anziehen; meldet zurueck, damit der Kopf neu laedt. */
   onAnziehen: () => void;
+  tutorial?: TutorialRahmen;
 }): React.JSX.Element {
   const [lektion, setLektion] = useState<Lektion | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -94,8 +112,9 @@ export function LektionSpieler({
         setErgebnis(tag);
         onGeschafft(tag);
         // Hier wird schon gefeiert — der Start soll es nicht noch einmal tun (Feier.tsx).
-        if (tag.belohnung) merkeGefeiert();
-        spiele(tag.belohnung ? 'truhe' : 'sieg');
+        // Das Tutorial zeigt keine Belohnung, also feiert dann der Start.
+        if (tag.belohnung && !tutorial) merkeGefeiert();
+        spiele(tag.belohnung && !tutorial ? 'truhe' : 'sieg');
       })
       .catch((err: unknown) => {
         gemeldet.current = false;
@@ -156,7 +175,13 @@ export function LektionSpieler({
   const fortschritt = anzahl === 0 ? 0 : Math.min(1, (index + (antwort?.stimmt ? 1 : 0)) / anzahl);
 
   return (
-    <div className="hb-voll ln-lektion" role="dialog" aria-modal="true" aria-label={lektion?.titel ?? 'Lektion'}>
+    <div
+      className={`hb-voll ln-lektion${tutorial ? ' ln-tut' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={lektion?.titel ?? 'Lektion'}
+      style={tutorial ? ({ '--ln-bild': `url('${tutorial.bild}')` } as React.CSSProperties) : undefined}
+    >
       <header className="ln-lektion-kopf">
         <button type="button" className="hb-rund" onClick={onClose} aria-label="Lektion schließen">
           <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -173,6 +198,11 @@ export function LektionSpieler({
         >
           <span style={{ width: `${Math.round(fortschritt * 100)}%` }} />
         </div>
+        {tutorial && (
+          <span className="ln-tut-nr" aria-label={`Lektion ${tutorial.nr} von ${tutorial.von}`}>
+            {tutorial.nr}/{tutorial.von}
+          </span>
+        )}
       </header>
 
       <div className="ln-lektion-rolle">
@@ -215,7 +245,17 @@ export function LektionSpieler({
             )}
           </div>
         )}
-        {amEnde && !lektion?.uebung && ergebnis && <Ergebnis tag={ergebnis} fehlversuche={fehlversuche} />}
+        {amEnde && !lektion?.uebung && ergebnis && !tutorial && <Ergebnis tag={ergebnis} fehlversuche={fehlversuche} />}
+        {amEnde && !lektion?.uebung && ergebnis && tutorial && (
+          <div className="ln-ende">
+            <img className="ln-ende-bild" src={tutorial.bild} alt="" />
+            <h2>{tutorial.onNaechste ? 'Lektion geschafft!' : 'Tutorial geschafft!'}</h2>
+            <p>{tutorial.onNaechste ? lektion?.titel : `Alle ${tutorial.von} Lektionen durch. Jetzt ab an den Tisch!`}</p>
+            <p className="ln-fehlerzahl">
+              {fehlversuche === 0 ? 'Ohne einen Fehler!' : `${fehlversuche} ${fehlversuche === 1 ? 'Fehlversuch' : 'Fehlversuche'}`}
+            </p>
+          </div>
+        )}
         {amEnde && !lektion?.uebung && !ergebnis && !fehler && <p className="hb-laden">Wird eingetragen…</p>}
       </div>
 
@@ -278,7 +318,12 @@ export function LektionSpieler({
             Weiter
           </button>
         )}
-        {amEnde && ergebnis && ergebnis.belohnung && (
+        {amEnde && ergebnis && tutorial && (
+          <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={tutorial.onNaechste ?? onClose}>
+            {tutorial.onNaechste ? 'Nächste Lektion' : 'Fertig'}
+          </button>
+        )}
+        {amEnde && ergebnis && ergebnis.belohnung && !tutorial && (
           <button
             type="button"
             className="hb-kn is-gold is-haupt is-breit"
@@ -292,7 +337,7 @@ export function LektionSpieler({
             Gleich anziehen
           </button>
         )}
-        {amEnde && ergebnis && (
+        {amEnde && ergebnis && !tutorial && (
           <button
             type="button"
             className={`hb-kn is-haupt is-breit${ergebnis.belohnung ? ' ln-kn-leise' : ' is-gold'}`}
