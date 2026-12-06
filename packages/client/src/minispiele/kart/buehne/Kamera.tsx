@@ -12,6 +12,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type PerspectiveCamera, Vector3 } from 'three';
 
 import { stufe, winkelDiff } from '../physik';
+import { lageAuf, randVon } from '../strecke';
 import { type Rennen, rennenSchritt } from '../rennen';
 import { type Anzeigestand, type Steuerung, TAKT } from './gemeinsam';
 import { kameraStoss } from './Effekte';
@@ -42,6 +43,8 @@ export function Kamera({
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
   /** Gleitflug-Anteil 0–1, weich — die Kamera fährt beim Öffnen des Schirms zurück. */
   const flug = useRef(0);
+  /** Abtastung, an der die Kamera zuletzt lag — Hinweis für die Suche im nächsten Bild. */
+  const hinweis = useRef(-1);
   useFrame(({ clock }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
     const k = rennen.current.fahrer[fahrer ?? rennen.current.ich]!.kart;
@@ -78,6 +81,8 @@ export function Kamera({
     // Im Flug über den Schirm hinweg (Schirmkante bei +2,9).
     const ueber = 3.4 + flug.current * 3.2;
     KAMERA_ZIEL.set(ort.x - VORNE.x * abstand, ort.y + ueber, ort.z - VORNE.z * abstand);
+    // Auf einer Abkürzung (Nebenweg) nicht: Dort zöge die Hauptstrecke die Kamera quer über die Wiese zu sich.
+    korridor(rennen.current.strecke, KAMERA_ZIEL, ort.y, hinweis, flug.current > 0.05 || k.luft || k.neben >= 0);
     // Im Gleitflug ein Stück nach unten blicken: Man soll sehen, wo man landet.
     BLICK.set(ort.x + VORNE.x * 5, ort.y + 1.1 - flug.current * 1.6, ort.z + VORNE.z * 5);
     if (!blick.current) {
@@ -144,4 +149,31 @@ export function Takt({
     }
   });
   return null;
+}
+
+/**
+ * Hält die Kamera zwischen den Wänden (Robin, 07.12.2026: in Knicken der Gasse, am Wehrgang und in
+ * der Thronhalle hing sie in Hauswänden, Türmen und Säulen). Sie hängt starr 7,8 hinter dem Kart;
+ * in einer Kurve liegt dieser Punkt außerhalb der Fahrbahn — dort, wo die Häuser stehen. Liegt er
+ * in einem Abschnitt mit Wand zu weit außen, rückt er quer zurück in den Korridor. Offene Abschnitte
+ * (Wiese, Luft, Regenbogen) bleiben frei: Dort verdeckt nichts, und das Mitschieben würde die Sicht
+ * auf den Abgrund nehmen.
+ */
+function korridor(strecke: Rennen['strecke'], ziel: Vector3, boden: number, hinweis: React.RefObject<number>, frei: boolean): void {
+  if (frei) {
+    hinweis.current = -1;
+    return;
+  }
+  const l = lageAuf(strecke, ziel.x, ziel.z, hinweis.current, boden);
+  hinweis.current = l.index;
+  const rand = randVon(l.art);
+  if (rand.faellt || rand.wand > 3) return;
+  // Bis 0,8 vor die Wand (Gasse 1,2 → halb + 0,4; Mauer 0,35 → halb − 0,45).
+  const grenze = l.halb + rand.wand - 0.8;
+  const zuviel = Math.abs(l.quer) - grenze;
+  if (zuviel <= 0) return;
+  // Rechts = Normale (−tz, tx), wie in lageAusProbe.
+  const zurueck = -Math.sign(l.quer) * zuviel;
+  ziel.x += -l.tz * zurueck;
+  ziel.z += l.tx * zurueck;
 }
