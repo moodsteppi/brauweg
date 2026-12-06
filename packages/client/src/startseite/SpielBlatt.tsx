@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { gruppeApi, type GruppenSicht } from '../api';
+import { nurNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { spielartName } from '../spielarten/SpielartKarten';
 import { useSpielarten } from '../spielarten/useSpielarten';
 import { modusBild, Unterblatt } from './StartGruppe';
@@ -34,7 +35,9 @@ export function SpielBlatt({
   onSuche?: () => void;
   onZu: () => void;
 }): React.JSX.Element {
-  const arten = useSpielarten(gameId);
+  // Golf zeigt nur die neuen Kurse (Robin, 06.12.2026: die alten Maps brauchen wir in der Auswahl nicht mehr).
+  const alleArten = useSpielarten(gameId);
+  const arten = gameId === 'golf' ? nurNeueSpielarten(alleArten) : alleArten;
   const [startet, setStartet] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const ichFuehre = gruppe.fuehrt === gruppe.ich;

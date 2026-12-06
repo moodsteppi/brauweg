@@ -64,6 +64,7 @@ export default {
   'game.wuerfelglanz': 'Würfelglanz',
   'game.brobluff': 'Bro Bluff',
   'game.kegeln': 'Pinguin-Kegeln',
+  'game.kart': 'Pinguin-Kartrennen',
   'spielart.kegeln.kurz.name': 'Kurz',
   'spielart.kegeln.kurz.text': 'Fünf Durchgänge, genau richtig für eine schnelle Runde.',
   'spielart.kegeln.klassisch.name': 'Klassisch',

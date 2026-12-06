@@ -1,5 +1,6 @@
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
 import { spielartBild } from '../spielarten/bilder';
+import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
 
 /**
  * Modusauswahl für BroChess im Einstellungsdialog der Lobby (Tom, 05.12.2026:
@@ -14,12 +15,12 @@ import { spielartBild } from '../spielarten/bilder';
 
 const KLASSISCH = ['schnell', 'fuenf', 'blitz', 'bullet'] as const;
 
-const MODI: readonly { id: string; art: string | null }[] = [
+const MODI: readonly { id: string; art: string | null; zeichen: string }[] = [
   // null: Klassisch — die Spielart kommt aus der Zeit-Reihe.
-  { id: 'klassisch', art: null },
-  { id: 'nebel', art: 'nebel' },
-  { id: 'secretdame', art: 'secretdame' },
-  { id: 'spezial', art: 'spezial' },
+  { id: 'klassisch', art: null, zeichen: '♟️' },
+  { id: 'nebel', art: 'nebel', zeichen: '🌫️' },
+  { id: 'secretdame', art: 'secretdame', zeichen: '👸' },
+  { id: 'spezial', art: 'spezial', zeichen: '✨' },
 ];
 
 const istKlassisch = (art: string | undefined): boolean => !art || (KLASSISCH as readonly string[]).includes(art);
@@ -38,51 +39,38 @@ export function SchachModusWahl({
   const zeit = klassisch ? (art ?? 'schnell') : 'schnell';
   const aktuell = klassisch ? zeit : art!;
   const bild = spielartBild('brochess', aktuell);
+  // Dieselben Bausteine wie jedes andere Spiel im Regel-Blatt (Robin, 06.12.2026).
   return (
-    <div className="sg-poker sg-schach">
-      <h3>Modus</h3>
-      <div className="sg-poker-modi" role="radiogroup" aria-label="Schach-Modus">
-        {MODI.map((m) => {
-          const ziel = m.art ?? zeit;
-          const an = m.art === null ? klassisch : art === m.art;
-          const frei = verfuegbar.includes(ziel);
-          return (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              className="sg-poker-modus"
-              aria-checked={an}
-              data-an={an || undefined}
-              data-bald={!frei || undefined}
-              disabled={!frei}
-              onClick={() => onWahl(ziel)}
-            >
-              <strong>{m.art === null ? 'Klassisch' : spielartName('brochess', m.art)}</strong>
-              {!frei && <em>Bald</em>}
-            </button>
-          );
-        })}
-      </div>
+    <>
+      <Abschnitt zeichen="♟️" titel="Modus">
+        <Kachelwahl
+          label="Schach-Modus"
+          gewaehlt={MODI.find((m) => (m.art === null ? klassisch : art === m.art))?.id}
+          onWahl={(id) => {
+            const m = MODI.find((x) => x.id === id);
+            if (m) onWahl(m.art ?? zeit);
+          }}
+          kacheln={MODI.map((m) => {
+            const frei = verfuegbar.includes(m.art ?? zeit);
+            return {
+              id: m.id,
+              name: m.art === null ? 'Klassisch' : spielartName('brochess', m.art),
+              zeichen: m.zeichen,
+              gesperrt: !frei,
+              unter: frei ? undefined : 'Bald',
+            };
+          })}
+        />
+      </Abschnitt>
       {klassisch && (
-        <>
-          <h3>Bedenkzeit</h3>
-          <div className="sg-chips" role="radiogroup" aria-label="Bedenkzeit">
-            {KLASSISCH.map((z) => (
-              <button
-                key={z}
-                type="button"
-                role="radio"
-                aria-checked={z === zeit}
-                data-an={z === zeit || undefined}
-                disabled={!verfuegbar.includes(z)}
-                onClick={() => onWahl(z)}
-              >
-                {spielartName('brochess', z)}
-              </button>
-            ))}
-          </div>
-        </>
+        <Abschnitt zeichen="⏱️" titel="Bedenkzeit">
+          <Chipwahl
+            label="Bedenkzeit"
+            wert={zeit}
+            werte={KLASSISCH.map((z) => ({ wert: z, name: spielartName('brochess', z), gesperrt: !verfuegbar.includes(z) }))}
+            onWahl={onWahl}
+          />
+        </Abschnitt>
       )}
       <div className="sg-artvorschau" aria-live="polite">
         {bild && <img src={bild} alt="" />}
@@ -91,6 +79,6 @@ export function SchachModusWahl({
           <p>{spielartText('brochess', aktuell)}</p>
         </div>
       </div>
-    </div>
+    </>
   );
 }

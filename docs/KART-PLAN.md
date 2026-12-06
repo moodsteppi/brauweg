@@ -139,7 +139,7 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 ## 6. Fahrer und Karts
 
 - **Fahrer:** der eigene 3D-Pinguin mit dem Skin aus dem Spind. Die Bots tragen andere Skins.
-- **Kart:** wie im Konzeptbild: Holzwanne, Kotflügel über jedem Rad, runde Haube in Fahrerfarbe, Messinggrill, Scheinwerfer, goldener Fisch, Lenkrad, Ledersitz, zwei Auspuffrohre (`buehne/Karts.tsx`). Farbe und Teile sind später ein Shop-Thema.
+- **Kart:** seit Grafik G2 ein Tripo-Modell nach dem Kart-Blatt (Holz, Messing, goldener Fisch, Ledersitz, ein Auspuff), `public/kart/kart.glb`. Die Spielerfarbe liegt als Lasur auf dem Holz. Farbe und Teile sind später ein Shop-Thema.
 - **Fahrerwerte:** keine, alle Karts sind gleich, damit online nur das Können zählt.
 
 ## 7. Bildschirm und Klang
@@ -177,7 +177,17 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 8. **Piratenbucht, Eisberg, Vulkangipfel.** Damit ist Pokal Eins fertig.
 9. **Feinschliff:** Leistung am iPhone, Vorschau-Flug, Siegerpodest.
 
-**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (#624, Skin, Klang, Musik) sind auf staging, dazu die längere Runde mit Kuhweide und Festschmuck. Weiter mit Schnitt 6 (Online).
+**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (#624, Skin, Klang, Musik) sind auf staging, dazu die längere Runde mit Kuhweide und Festschmuck, Hüpfer und Power-up-Bilder (#629). Schnitt 6 (Online) folgt mit dem PR `kart/online`. Weiter mit Schnitt 7 (Pokal, Zeitfahren).
+
+**Schnitt 6 im Kurzen (Online):**
+- **Modul `game-kart`** (Echtzeit wie Golf: `currentActor` null, `legalActions` leer). Es verwahrt nur Saat, Sitze, Bereit-Meldungen, Start, Zielzeiten und den Endstand. Zielzeiten prüft es: drei Runden, jede ≥ 30 s, Summe = Gesamtzeit. Bot-Ziele darf jedes Gerät melden, die erste Meldung zählt. Punkte 10-8-6-5-4-3-2-1, 30 XP je Rennen.
+- **Startfrist:** Gestartet wird, wenn alle Menschen „Bereit!“ getippt haben, spätestens nach 25 s. Die Plattform verschiebt eine einmal gestellte Schaupausenfrist nicht. Deshalb nimmt ihr Ablauf bei einem schon laufenden Rennen nur `startFrist` weg, erst danach läuft die Stillstandsfrist (2,5 min je Runde plus 2 min, bei drei Runden 9,5 min). Vorher schloss sie das Rennen drei Sekunden nach LOS ab.
+- **Kartfunk** (`kartfunk` im Gateway, am Modul vorbei): Jedes Gerät funkt sein Kart 15-mal je Sekunde (34 Zahlen je Kart, `funk.ts`). Das Gerät mit dem kleinsten menschlichen Sitz fährt die Bots und funkt sie mit. Ein Mensch, der geht, fährt dort als Bot weiter.
+- **Ferne Karts** werden mit 0,15 s Verzug zwischen zwei Funkständen eingeblendet (Uhrversatz je Absender geschätzt). Für sie rechnet das Gerät nichts: keine Treffer, kein Item, bei Stößen weicht nur das eigene Kart. Gezündete Items gehen als Ereignis mit und fliegen überall, treffen lässt sich jeder auf seinem eigenen Gerät.
+- **Online hält nichts an:** Hochkant zeigt nur die Bitte ums Drehen, die Uhr läuft weiter. Ein verdeckter Tab bleibt dagegen stehen, sein Kart fällt zurück (offen).
+- **Bildschirm** `screens/Kartrennen.tsx`: Quick-Play (Vierertisch, Bots füllen auf), allein gegen Bots (ohne Server, wie die Probe) und Freundestisch für 2–8 mit Code. Dazu Warteraum, Bereit-Blatt mit Aufstellung und Endstand vom Server. Bühne und Steuerung teilen Probe und Online (`Rennbild.tsx`).
+- **Spieleliste:** Echtzeit-Reihe und Moduswahl der Startseite, Banner `hub/banner-kart.webp` (aus `entwuerfe/kartrennen/roh/a-burghof.png`). `FREIGABE`: web spielbar, App bald (iPhone-Leistung erst in Schnitt 9).
+- **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys. Wer neu lädt und an den Tisch zurückkehrt, startet sein Kart wieder an der Ampel: Den eigenen Stand verwahrt niemand. Abhilfe wäre ein Funkstand des Gastgebers für das zurückgekehrte Kart.
 
 **Schnitt 5 im Kurzen:**
 - **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
@@ -191,3 +201,30 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 - Ein ganzes Rennen mit `?auto` im Browser gefahren.
 - Bilder an Robin.
 - Am iPhone fahren kann nur Robin, das steht offen in der Meldung.
+
+## 10. Grafik-Plan (AAA-Fun-Racer-Look, ab 06.12.2026)
+
+Robin will den Look eines AAA-Fun-Racers. Fahrdynamik und Strecke bleiben, geändert wird nur die Grafik. Die Vorstellung mit allen Entscheidungen ist das Artefakt „Kartrennen: neuer Look“, Quelle und Bilder liegen unter `entwuerfe/kartrennen/vorstellung/`. Zielbilder: `roh/z1-kart-blatt.png` (Kart), `roh/z2-rennen-ziel.png` (Gesamtbild), `roh/z3-effekte.png` (Effekte).
+
+**Entschieden:** Look „weich & glänzend“ (goldene Stunde, satt, Glanz, Bloom, farbige weiche Schatten). Eigenes Holz-Messing-Kart über Tripo. Neuer Fahrer-Pinguin, erst ein Skin für alle. Drift-Funken Blau → Orange → Lila. Vermeiden fürs Handy: SSAO, SSR, DOF, Motion Blur, Schattenkaskaden.
+
+| Phase | Inhalt | Stand |
+| --- | --- | --- |
+| G1 | Licht und Nachbearbeitung | auf staging (#645) |
+| G2 | Kart über Tripo | auf staging (siehe unten) |
+| G3 | Fahrer-Pinguin mit Rig, Bewegung im Spiel gerechnet | offen |
+| G4 | Effekte und Kamera (Funken, Flammen, Staub, Stauchen, Blickfeld) | offen |
+| G5 | Strecke und Deko (Häuser gestaffelt, Marktstände, Pflaster) | offen |
+| G6 | iPhone-Leistung (DPR ≤ 1,5, < 150 Draw Calls, Qualitätsstufen) | offen |
+
+**G1 Licht** (`buehne/Glanzlicht.tsx`): Alle Stellschrauben stehen im Objekt `GOLDENE_STUNDE`. Im Dev-Server überschreibt `?licht={…}` Teile davon. Die erste Probe war „komisch hell“, weil viel Füllicht, früher heller Dunst und ACES zusammenkamen. Jetzt gilt: Neutral-Tonemapping, wenig und kühles Füllicht, Dunst ab 150, Farbpass mit S-Kurve und Split-Toning, Bloom erst ab 1,0. Die Himmelskuppel (`Himmel.tsx`) färbt das mittagsblaue Golf-Panorama oben in den Abendverlauf ein.
+
+**G2 Kart** (`buehne/Karts.tsx`, Modell `public/kart/kart.glb`):
+1. Tripo Mehransicht aus drei Ausschnitten des Kart-Blatts (vorn, Seite, hinten), HD v3.5 mit 4K-PBR-Textur. Den Rauch vorher wegretuschieren, aber **nicht mit einem Farbkasten**: Tripo baut den Kasten als weißen Klotz mit.
+2. In Blender (`tools/3d-lokal/blender-4.5.17…`): **erst Ecken verschweißen** (der glTF-Import trennt sie an UV-Nähten, sonst reißt das Reduzieren dort weiße Spalten auf), dann von 2 Mio. auf ~16.800 Flächen reduzieren.
+3. Teile nach Ort und Texturfarbe trennen: In die dunklen Reifenflächen je Viertel einen Kreis legen, daraus die Räder bestimmen. Dazu das Lenkrad über seine Kranzebene und den Auspuff über einen Kasten. Den Klotz löschen, den Auspuff oben glatt abschneiden und mit einem Fächer in Reifenfarbe schließen.
+4. Maßstab 2,6 (Länge wie das alte Kart), Boden auf 0, +X vorn, Räder mit Ursprung in der Nabe. Texturen als 1024er-WebP, gesamt ~670 kB.
+Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schritt1 → klassen → teile → bauen → export; `shot.cjs` macht Spielbilder per Playwright mit GPU). Die Werte (Radorte, Radien) stehen in `entwuerfe/kartrennen/tripo/kart-info.json`, das rohe HD-Modell daneben.
+- **Lack:** Ein Shader erkennt Holz am Farbton (orange-braun, nicht metallisch) und tönt nur dort in Spielerfarbe. Jede Farbe braucht einen eigenen Programmschlüssel (`customProgramCacheKey`). Sonst ruft three `onBeforeCompile` für den zweiten Stoff nicht auf, und sein Uniform fehlt.
+- **Bewegung:** Die Räder rollen nach Tempo. Vorderräder und Lenkrad schlagen nach der Drehgeschwindigkeit ein, das gilt auch für ferne Karts, deren Lenkung niemand funkt.
+

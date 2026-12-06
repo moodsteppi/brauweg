@@ -52,6 +52,7 @@ import {
   type EmoteMessage,
   type ReaktionMessage,
   type ServerMessage,
+  type KartfunkMessage,
   type TaktMessage,
   errorMessage,
   moduleVersionAccepted,
@@ -77,6 +78,11 @@ const REAKTION_AB_MODULVERSION = 2;
  * geschickt hat. Lieber nichts als das Falsche.
  */
 const MOTIV_AB_MODULVERSION = 3;
+
+/** Obergrenze der Zahlen in einem Kartfunk: acht Karts zu je 40 Werten (client/src/minispiele/kart/funk.ts). */
+const KARTFUNK_WERTE = 8 * 40;
+/** Kartfunk kommt planmaessig 15-mal je Sekunde; schneller ist kein Funk mehr. */
+const KARTFUNK_ABSTAND_MS = 40;
 
 interface Connection {
   readonly socket: WebSocket;
@@ -104,6 +110,8 @@ interface Connection {
   letzterEmote: number;
   /** Wann diese Verbindung zuletzt einen Takt-Herzschlag abgesetzt hat. */
   letzterTakt: number;
+  /** Wann diese Verbindung zuletzt einen Kartfunk abgesetzt hat. */
+  letzterFunk: number;
   /** Wann diese Verbindung zuletzt eine Reaktion abgesetzt hat. */
   letzteReaktion: number;
   /**
@@ -284,6 +292,26 @@ const clientMessageSchema = z.discriminatedUnion('type', [
      * Empfaenger auf die alte Regel zurueck.
      */
     zuege: z.number().int().min(0).max(10_000_000).optional(),
+  }),
+  z.object({
+    v: z.literal(ENVELOPE_VERSION),
+    game: z.string().max(40).optional(),
+    /*
+     * Funk des Kartrennens (seit dem 06.12.2026): der Stand der Karts, die
+     * dieses Geraet faehrt (sein eigenes, beim Gastgeber dazu die Bots), und
+     * was es seit dem letzten Funk gezuendet hat. Wie der Takt KEINE Aktion
+     * — kein Partiestand, kein Schnappschuss —, nur weitergereicht. Nur
+     * Zahlen: Der Server kennt das Format nicht und braucht es nicht; er
+     * deckelt die Menge und stempelt den Sitz.
+     */
+    type: z.literal('kartfunk'),
+    tableId: z.string().uuid(),
+    /** Rennuhr des Absenders in Sekunden. */
+    zeit: z.number().finite().min(-60).max(3600),
+    /** Je Kart eine feste Zahl von Werten (client/src/minispiele/kart/funk.ts); acht Karts passen. */
+    d: z.array(z.number().finite()).max(KARTFUNK_WERTE),
+    /** Ereignisse (Item gezuendet), je eines eine kurze Zahlenreihe. */
+    e: z.array(z.array(z.number().finite()).max(8)).max(8).optional(),
   }),
   z.object({
     v: z.literal(ENVELOPE_VERSION),
@@ -613,6 +641,7 @@ export class Gateway {
         letzteReaktion: 0,
         letztesMotiv: 0,
         letzterTakt: 0,
+        letzterFunk: 0,
         sichtStand: null,
         /* Bis zum `join` gilt die vorsichtigste Annahme: alles vollstaendig. */
         moduleVersion: 1,
@@ -664,7 +693,9 @@ export class Gateway {
     // weder Datenbank noch Partie und haben in this.takt ihre eigene Bremse —
     // im Fenster erschoepften sie das Budget und die Verbindung fiele mitten
     // in der Partie.
-    const zaehlt = (roh as { type?: unknown } | null)?.type !== 'takt';
+    // Der Kartfunk ebenso (15-mal je Sekunde, eigene Bremse in `kartfunk`).
+    const art = (roh as { type?: unknown } | null)?.type;
+    const zaehlt = art !== 'takt' && art !== 'kartfunk';
     if (zaehlt) {
       const jetzt = Date.now();
       if (jetzt - connection.fensterStart > NACHRICHTEN_FENSTER_MS) {
@@ -713,6 +744,9 @@ export class Gateway {
           break;
         case 'takt':
           this.takt(connection, message);
+          break;
+        case 'kartfunk':
+          this.kartfunk(connection, message);
           break;
         case 'reaktion':
           this.reaktion(connection, message);
@@ -966,6 +1000,42 @@ export class Gateway {
     for (const ziel of this.byTable.get(message.tableId) ?? []) {
       // Der Absender kennt seinen eigenen Takt — zurueckspiegeln waere Laerm.
       if (ziel !== connection) send(ziel.socket, nachricht);
+    }
+  }
+
+  /**
+   * Kartfunk: weitergereicht wie ein Takt-Herzschlag, an alle anderen am
+   * Tisch, mit gestempeltem Sitz. Was zu schnell kommt oder nicht von einem
+   * Sitzenden, endet still — der naechste Funk ist in 66 ms da.
+   */
+  private kartfunk(
+    connection: Connection,
+    message: Extract<ClientMessage, { type: 'kartfunk' }>,
+  ): void {
+    if (connection.tableId !== message.tableId) return;
+    const jetzt = Date.now();
+    if (jetzt - connection.letzterFunk < KARTFUNK_ABSTAND_MS) return;
+    connection.letzterFunk = jetzt;
+
+    const party = this.runtime.get(message.tableId);
+    if (!party || party.gameId !== 'kart') return;
+    const seat = this.runtime.seatOf(party, connection.accountId);
+    if (seat === null) return;
+
+    const nachricht: KartfunkMessage = {
+      v: ENVELOPE_VERSION,
+      game: party.gameId,
+      type: 'kartfunk',
+      tableId: message.tableId,
+      seat,
+      zeit: message.zeit,
+      d: message.d,
+      ...(message.e ? { e: message.e } : {}),
+    };
+    // Einmal serialisieren statt je Empfaenger: Bei acht Geraeten sind das 15 Nachrichten je Sekunde und Geraet.
+    const text = JSON.stringify(nachricht);
+    for (const ziel of this.byTable.get(message.tableId) ?? []) {
+      if (ziel !== connection && ziel.socket.readyState === ziel.socket.OPEN) ziel.socket.send(text);
     }
   }
 

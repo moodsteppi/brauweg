@@ -27,6 +27,7 @@ import { bauernskat } from '@brauweg/game-bauernskat';
 import { maumau } from '@brauweg/game-maumau';
 import { schwimmen } from '@brauweg/game-schwimmen';
 import { kegeln } from '@brauweg/game-kegeln';
+import { kart } from '@brauweg/game-kart';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
 import { eiland } from '@brauweg/game-eiland';
@@ -59,6 +60,7 @@ const MODULES: readonly AnyGameModule[] = [
   brochess as unknown as AnyGameModule,
   brobluff as unknown as AnyGameModule,
   kegeln as unknown as AnyGameModule,
+  kart as unknown as AnyGameModule,
   dreckbro as unknown as AnyGameModule,
   wuerfelglanz as unknown as AnyGameModule,
   bauernskat as unknown as AnyGameModule,
@@ -287,6 +289,12 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      07.12., docs/release/2026-12-07-update.md). In der Produktion schaltet es
      erst `kegeln` im UMFANG frei, das kommt am Update-Tag zusammen mit der App. */
   kegeln: { web: 'spielbar', app: 'spielbar' },
+  /* Pinguin-Kartrennen, seit dem 06.12.2026 online (docs/KART-PLAN.md,
+     Schnitt 6). Auf der Webseite spielbar, fuer die Produktion bleibt UMFANG
+     die Obergrenze (dort steht es noch nicht). In der App erst „Bald“: Die
+     Buehne ist eine grosse WebGL-Strecke, und ob sie am echten iPhone mit
+     60 Bildern laeuft, ist noch nicht gemessen (Schnitt 9). */
+  kart: { web: 'spielbar', app: 'bald' },
   /* Vorschau-Spiel mit Moderationsbedarf (freier Text zwischen Sitzen, siehe
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },
