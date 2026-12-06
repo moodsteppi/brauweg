@@ -419,10 +419,12 @@ export class GruppenDienst {
     const modul = requireModule(spiel);
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
-    if (gruppe.mitglieder.length > Math.max(...modul.meta.seatCounts)) throw badRequest('gruppeZuGross');
+    // Eine Sonderzahl (Farbduell zu viert, `sitzeNurMitRegelsatz`) zaehlt nur, wenn sie gewaehlt ist.
+    const sonder = sonderSitze(modul.meta, sitze);
+    if (gruppe.mitglieder.length > Math.max(...modul.meta.seatCounts, sonder ?? 0)) throw badRequest('gruppeZuGross');
     if (gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined || gruppe.countdown) throw conflict('startLaeuft');
     if (config != null) {
-      const sitze = Math.min(...modul.meta.seatCounts.filter(n => n >= gruppe.mitglieder.length));
+      const sitze = sonder ?? Math.min(...modul.meta.seatCounts.filter(n => n >= gruppe.mitglieder.length));
       const fehler = modul.validateConfig(config, sitze, rundenFuer(spiel, sitze, config)).filter(p => p.severity === 'error');
       if (fehler.length) throw new RuleSetInvalidError(fehler);
     }
@@ -513,14 +515,23 @@ export class GruppenDienst {
      * Gibt es diese Tischgröße beim Spiel nicht (Skat zu zweit), wird nicht
      * stillschweigend aufgefüllt, sondern abgelehnt — sonst säße doch ein Bot da.
      */
-    if (auffuellen === 'keine' && !modul.meta.seatCounts.includes(besetzung.length)) {
+    const gewuenscht = modus.sitze;
+    /*
+     * Farbduell zu viert (06.12.2026) ist Extreme mit vier Sitzen — eine Zahl,
+     * die nicht in `seatCounts` steht, sondern in `sitzeNurMitRegelsatz`. Sie
+     * gilt hier, wenn sie ausdruecklich gewaehlt ist; ob der Regelsatz sie
+     * traegt, prueft beim Tischbau `validateConfig` (SITZE_JE_SPIELART).
+     */
+    const sonder = sonderSitze(modul.meta, gewuenscht);
+    if (auffuellen === 'keine' && !modul.meta.seatCounts.includes(besetzung.length) && sonder !== besetzung.length) {
       throw badRequest('gruppePasstNicht');
     }
-    const gewuenscht = modus.sitze;
     const sitze =
       auffuellen === 'keine'
         ? besetzung.length
-        : auffuellen === 'bots' && gewuenscht !== undefined && modul.meta.seatCounts.includes(gewuenscht) && gewuenscht >= besetzung.length
+        : sonder !== undefined && sonder >= besetzung.length
+          ? sonder
+          : auffuellen === 'bots' && gewuenscht !== undefined && modul.meta.seatCounts.includes(gewuenscht) && gewuenscht >= besetzung.length
           ? gewuenscht
           : such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
           ? such
@@ -539,13 +550,13 @@ export class GruppenDienst {
      * `sucheWeiter`, sobald ihn die Vermittlung gebaut hat. Hat das Spiel nur
      * genau so viele Plätze wie die Gruppe, gibt es nichts aufzufüllen.
      */
-    if (auffuellen === 'online' && this.vermittlung && Math.max(...modul.meta.seatCounts) > besetzung.length) {
+    if (auffuellen === 'online' && this.vermittlung && Math.max(...modul.meta.seatCounts, sitze) > besetzung.length) {
       // Vor dem ersten await reservieren: Ein Abbruch während des Einreihens trifft genau diese Suche.
       const suche = { id: randomUUID(), gameId: modus.spiel, seit: this.jetzt(), teilnehmer: [...besetzung] };
       gruppe.suche = suche;
       gruppe.startet = true;
       try {
-        await this.vermittlung.betrittGruppe(modus.spiel, besetzung, modus.config ?? null);
+        await this.vermittlung.betrittGruppe(modus.spiel, besetzung, modus.config ?? null, sonder ?? null);
       } catch (fehler) {
         if (gruppe.suche === suche) gruppe.suche = null;
         throw fehler;
@@ -878,4 +889,17 @@ export class GruppenDienst {
     const stand = this.vermittlung?.stand(suche.gameId, fragender);
     return { gameId: suche.gameId, restMs: stand?.restMs ?? 0, suchende: stand?.suchende ?? suche.teilnehmer.length };
   }
+}
+
+/**
+ * Eine gewaehlte Sitzzahl, die das Spiel nur mit passendem Regelsatz anbietet
+ * (`sitzeNurMitRegelsatz`, Farbduell zu viert) — sonst undefined. Zahlen aus
+ * `seatCounts` laufen weiter ueber die gewohnten Wege.
+ */
+function sonderSitze(
+  meta: { seatCounts: readonly number[]; sitzeNurMitRegelsatz?: readonly number[] },
+  sitze: number | undefined,
+): number | undefined {
+  if (sitze === undefined || meta.seatCounts.includes(sitze)) return undefined;
+  return (meta.sitzeNurMitRegelsatz ?? []).includes(sitze) ? sitze : undefined;
 }
