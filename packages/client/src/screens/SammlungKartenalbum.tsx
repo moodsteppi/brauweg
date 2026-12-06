@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { KATALOG } from '@brauweg/game-tafelrunde';
 import { api } from '../api';
 import { t } from '../i18n';
@@ -30,7 +31,10 @@ function MememoryAlbum({ istAufsicht }: { istAufsicht: boolean }) {
   return <>
     <button type="button" className="hb-kn is-gold sam-hochladen" onClick={() => setKasten(true)}>{t('sammlung.memeHochladen')}</button>
     <SammlungSeite grund={katalog.grund} hochgeladen={katalog.hochgeladen} namen={katalog.namen} />
-    {kasten && <Vorschlagskasten istAufsicht={istAufsicht} onFertig={() => setKasten(false)} />}
+    {/* An `body` und nicht hier: Die Reiter der Startseite schieben sich mit
+        `transform`, und darin wird `position: fixed` zum Kasten des Reiters —
+        der Kasten lag beim ersten Versuch drei Bildschirme weit links. */}
+    {kasten && createPortal(<Vorschlagskasten istAufsicht={istAufsicht} onFertig={() => setKasten(false)} />, document.body)}
   </>;
 }
 

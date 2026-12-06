@@ -422,6 +422,9 @@
 }
 .sammlung-neu .sam-albumvorschau:not(.ist-gurt) .sam-vorschaufach img { object-fit: contain; padding: 4px; }
 .sammlung-neu .sam-albumvorschau .sam-partykarte {
+  justify-self: center;
+  width: 100%;
+  max-width: 4.6rem;
   display: grid;
   place-items: center;
   aspect-ratio: 5 / 7;
@@ -434,8 +437,10 @@
   font-size: 1.4rem;
   line-height: 1;
 }
-.sammlung-neu .sam-hochladen {
-  display: flex;
+/* Doppelte Klasse wie oben: `.hb-kn` setzt sonst inline-flex ohne Rand. */
+.hb.hb .sammlung-neu .sam-hochladen {
+  display: block;
+  width: fit-content;
   margin: 0 0 14px auto;
 }
 .sammlung-neu .sam-albumraster {
