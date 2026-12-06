@@ -23,7 +23,7 @@ export default {
   'eiland.zurueckZurSpielseite': 'Zurück zu allen Spielen',
   'eiland.menue.suchen': 'Online Match suchen…',
   'eiland.menue.text':
-    'Nimm Land, sammle Ornamente und komm dem anderen zuvor. Ihr zieht gleichzeitig - und wer dasselbe Feld will, muss darum kämpfen.',
+    'Nimm Land, sammle Ornamente und komm dem anderen zuvor. Ihr setzt gleichzeitig - und wer dasselbe Feld will, muss mehr bieten.',
   'eiland.ki.spielen': 'Gegen die KI spielen',
   'eiland.anleitung': 'Anleitung',
   'eiland.anleitung.titel': 'So spielt man Eiland',
@@ -38,14 +38,12 @@ export default {
   'eiland.zurueck': 'Zurück',
   // Am Tisch steht nur die Zahl; das hier liest das Vorlesegerät.
   'eiland.runde.aria': 'Runde {n}',
-  'eiland.einsatz.aria.eins': 'Ein Feld als Einsatz',
-  'eiland.einsatz.aria.mehr': '{n} Felder als Einsatz',
-  'eiland.einsatz.text.eins': '{n} Feld als Einsatz',
-  'eiland.einsatz.text.mehr': '{n} Felder als Einsatz',
   'eiland.zugSteht': 'Dein Zug steht.',
+  'eiland.gesetzt.eins': 'Eine Kachel gesetzt',
+  'eiland.gesetzt.mehr': '{n} Kacheln gesetzt',
   'eiland.wartetAufGegner': 'Warten auf den Gegner…',
-  'eiland.offen.eins': 'Noch ein Feld',
-  'eiland.offen.mehr': 'Noch {n} Felder',
+  'eiland.offen.eins': 'Noch eine Kachel',
+  'eiland.offen.mehr': 'Noch {n} Kacheln',
   'eiland.wirdGesendet': 'Wird gesendet…',
   'eiland.passen': 'Passen',
   'eiland.abgeben': 'Abgeben',
@@ -59,6 +57,11 @@ export default {
   'eiland.feld.frei': 'frei',
   'eiland.feld.eigen': 'dein Gebiet',
   'eiland.feld.fremd': 'gegnerisches Gebiet',
+  'eiland.feld.umkaempft': 'umkämpft',
+  'eiland.feld.befestigt': 'befestigt',
+  'eiland.feld.bruecke': 'mit Brücke',
+  'eiland.feld.kacheln.eins': 'eine Kachel gelegt',
+  'eiland.feld.kacheln.mehr': '{n} Kacheln gelegt',
   'eiland.feld.stadt': 'Stadt',
   'eiland.feld.brunnen': 'Brunnen',
   'eiland.feld.bauStadt': 'mit eingesammelter Stadt',
@@ -79,19 +82,22 @@ export default {
 
   // Regelblatt
   'eiland.regel.titel': 'Regeln',
-  'eiland.regel.start': 'Jeder startet mit einem Feld in seiner Ecke der Insel.',
+  'eiland.regel.start': 'Jeder startet in seiner Ecke der Insel. Die Ecke ist befestigt und gehört ihm für immer.',
   'eiland.regel.runde':
-    'Pro Runde nimmst du ein freies Wiesenfeld, das an dein Gebiet grenzt - und ein Feld mehr für jedes Ornament, das du eingesammelt hast.',
+    'Jede Runde bekommst du Kacheln: eine, und eine mehr für jedes Ornament auf deinem Land. Du verteilst sie auf Felder an deinem Rand und auf dein eigenes Land - auch mehrere auf dasselbe Feld. Was du nicht setzt, verfällt.',
   'eiland.regel.grenze':
-    'Wasser und Berge gehören niemandem. Gegnerisches Gebiet kannst du nicht nehmen: Dort ist deine Grenze.',
+    'Wasser und Berge gehören niemandem. Ein freies Feld kostet eine Kachel, ein Flussfeld zwei - dort entsteht eine Brücke.',
   'eiland.regel.gleichzeitig':
-    'Ihr wählt <b>gleichzeitig</b>, ohne die Wahl des anderen zu sehen. Wollen beide dasselbe Feld, wird darum gekämpft - der Ausgang steht fünfzig zu fünfzig. Wer verliert, kommt an dieser Stelle nicht weiter; Felder dahinter bleiben frei.',
-  'eiland.regel.einsatz':
-    'Felder, die du in einer Runde <b>nicht setzt</b>, sind dein Einsatz: Bei jedem Streitfeld fliegt einer aufs Feld. Hat nur einer von euch einen, gewinnt er das Feld sicher; haben beide einen, entscheidet wieder der Münzwurf. Die Streitfelder kommen in zufälliger Reihenfolge dran, bis die Einsätze verbraucht sind - der Rest bleibt fünfzig zu fünfzig.',
-  'eiland.regel.ende': 'Die Partie endet, wenn keiner mehr irgendwohin kann.',
+    'Ihr setzt <b>gleichzeitig</b>, ohne die Kacheln des anderen zu sehen. Wer auf ein freies Feld mehr setzt, nimmt es. Bei Gleichstand wird es <b>umkämpft</b> - halb und halb, bis einer mehr setzt als der andere.',
+  'eiland.regel.erobern':
+    'Gegnerisches Land wehrt sich mit einer Kachel und mit allem, was sein Besitzer in dieser Runde draufgelegt hat. Wer <b>mehr</b> setzt, erobert es - samt Ornament. Eine Brücke wehrt sich nicht von selbst.',
+  'eiland.regel.verstaerken':
+    'Zwei Kacheln auf ein eigenes Feld <b>befestigen</b> es, wenn es in dieser Runde nicht angegriffen wird. Befestigtes Land kann niemand mehr erobern. Brücken lassen sich nicht befestigen.',
+  'eiland.regel.ende':
+    'Erreicht keiner mehr etwas vom anderen, wird der Rest verteilt: Jeder bekommt, was nur er erreicht. Die Partie endet auch, sobald der Sieg feststeht.',
   'eiland.regel.ornamente.titel': 'Ornamente',
   'eiland.regel.ornamente':
-    'Städte und Brunnen liegen verstreut auf der Insel. Wer das Feld nimmt, auf dem eines steht, nimmt von da an ein Feld mehr pro Runde. Es liegen immer vier auf der Karte - für jedes eingesammelte rückt eines nach.',
+    'Städte und Brunnen liegen verstreut auf der Insel. Wer das Feld nimmt, auf dem eines steht, bekommt von da an eine Kachel mehr je Runde - bis es erobert wird. Für jedes eingenommene rückt ein neues nach.',
   'eiland.regel.ziel.titel': 'Ziel',
   'eiland.regel.ziel': 'Wer am Ende die meisten Felder hält, gewinnt.',
 } satisfies Woerterbuch;

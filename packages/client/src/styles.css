@@ -15949,38 +15949,159 @@ span.hub-angebot-art.poker-jeton-stapel {
 /* Der angetippte Zug, bevor der Server geantwortet hat. */
 .ei-feld[data-getippt] { filter: brightness(1.12); }
 
-/* Wo gekämpft wurde: ein Kreuz für die Dauer einer Runde. Hell, wenn ich das
-   Feld bekommen habe, rötlich sonst — die Farbe ist die Auskunft, das Zeichen
-   nur der Anlass hinzusehen. */
-.ei-feld[data-kampf]::before {
-  content: '\2715';
+/* Stufe 2 (E4): befestigt, für immer eigen. Ein satterer Ton (eine dünne
+   Abdunklung über der Gebietsfarbe) und eine Mauer als Innenrahmen — ohne
+   Zeichen, das man erst lernen müsste. Der Rahmen liegt INNEN und als
+   eigenes Element, damit er die Wählbar-/Gewählt-Ränder des Feldes nicht
+   überschreibt. */
+.ei-feld[data-stufe='2'] {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.16));
+}
+.ei-befestigung {
   position: absolute;
-  z-index: 1;
-  font: 800 min(3.2vw, 16px)/1 system-ui;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  /* 1500 ms seit dem 04.09.: so lange wie Schein und Funken des Einschlags
-     (Eiland.tsx), damit die Marke nicht vor ihrem eigenen Feuerwerk verblasst. */
-  animation: ei-kampf 1500ms ease-out;
-  /* Die Marke wartet, bis der Einsatz gelandet ist (Eiland.tsx setzt die
-     Verzoegerung je Feld). `backwards` haelt sie bis dahin auf dem ersten
-     Bild der Animation — unsichtbar —, sonst staende das Ergebnis da, bevor
-     die Kachel ankommt. */
-  animation-delay: var(--ei-kampf-verzoegerung, 0ms);
-  animation-fill-mode: backwards;
+  inset: 12%;
+  border: 1.5px solid rgba(255, 255, 255, 0.82);
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
 }
-.ei-feld[data-kampf='sieg']::before { color: #eaffe6; }
-.ei-feld[data-kampf='verlust']::before { color: #ffd9d9; }
-@keyframes ei-kampf {
-  0% { transform: scale(2.4); opacity: 0; }
-  22% { transform: scale(1); opacity: 1; }
-  70% { transform: scale(1.08); opacity: 1; }
-  100% { transform: scale(1); opacity: 0.85; }
+/* Umkämpft: halb und halb, aufgehellt (die Farben stehen inline). Eine
+   feine Mittellinie trennt die Hälften auch dort, wo zwei Töne sich ähneln. */
+.ei-feld[data-umkaempft]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent calc(50% - 0.6px), rgba(255, 255, 255, 0.7) 50%, transparent calc(50% + 0.6px));
+  pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ei-feld[data-kampf]::before { animation: none; }
+/* Am Ende niemandes Land (autoEndeNeutral): die Zeichnung des Geländes
+   tritt zurück, es wird hier nicht mehr gekämpft. */
+.ei-feld[data-neutral] .ei-gelaende { opacity: 0.35; }
+
+/* Was auf einem Feld liegt (Gebote-Modell): Punkte unten im Feld, gefüllt
+   in der eigenen Farbe, hohl, was zum Preis noch fehlt. Weißer Saum, damit
+   sie auch auf dem eigenen Gebiet stehen. */
+.ei-gebot {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 2;
+}
+.ei-punkt {
+  width: min(1.5vw, 7px);
+  height: min(1.5vw, 7px);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.ei-punkt[data-hohl] {
+  background: rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 0 0 1.5px #fff, 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.ei-gebot-zahl {
+  min-width: 1.4em;
+  padding: 0 3px;
+  border-radius: 999px;
+  font: 800 min(2.6vw, 12px)/1.35 system-ui;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
-/* Die Buehne fuer die fliegenden Einsaetze: liegt ueber der ganzen Seite,
+/* E7 — das Ringen: Zwei Farben schieben sich über dem Feld hin und her,
+   bis es umschlägt. Beginnt erst, wenn die Kacheln gelandet sind
+   (`--ei-ringen-ab` aus Eiland.tsx); bis dahin unsichtbar. */
+.ei-feld[data-ringen]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(100deg, var(--ei-a) 0 48%, var(--ei-b) 52% 100%);
+  background-size: 220% 100%;
+  background-position: 50% 0;
+  opacity: 0;
+  animation: ei-ringen 650ms ease-in-out var(--ei-ringen-ab, 0ms) both;
+  pointer-events: none;
+}
+@keyframes ei-ringen {
+  0% { opacity: 0; background-position: 50% 0; }
+  14% { opacity: 0.92; background-position: 50% 0; }
+  34% { background-position: 30% 0; }
+  52% { background-position: 68% 0; }
+  70% { background-position: 40% 0; }
+  86% { background-position: 58% 0; }
+  100% { opacity: 0.92; background-position: 50% 0; }
+}
+
+/* E7 — das Ergebnis, einmal beim Umschlagen. */
+.ei-feld[data-ergebnis='eingenommen'],
+.ei-feld[data-ergebnis='erobert'] {
+  animation: ei-umschlag 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ei-feld[data-ergebnis='erobert'] { z-index: 2; }
+@keyframes ei-umschlag {
+  0% { transform: scale(0.82); filter: brightness(1.5); }
+  60% { transform: scale(1.06); filter: brightness(1.1); }
+  100% { transform: scale(1); filter: none; }
+}
+.ei-feld[data-ergebnis='gehalten'] { animation: ei-wanken 380ms ease-out; }
+@keyframes ei-wanken {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-6%); }
+  60% { transform: translateX(4%); }
+}
+/* Die Verstärkung baut sich auf: Der Mauerrahmen wächst von außen ein. */
+.ei-feld[data-ergebnis='verstaerkt'] .ei-befestigung {
+  animation: ei-mauer 620ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes ei-mauer {
+  0% { inset: -4%; opacity: 0; }
+  60% { opacity: 1; }
+  100% { inset: 12%; opacity: 1; }
+}
+/* … und bricht, wenn das Feld angegriffen wurde: Sie baut sich halb auf,
+   dann fällt sie auseinander. Das Feld bleibt eigen. */
+.ei-feld[data-ergebnis='gebrochen']::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 2px;
+  animation: ei-bruch 800ms ease-out both;
+  pointer-events: none;
+}
+@keyframes ei-bruch {
+  0% { inset: -4%; opacity: 0; transform: none; }
+  40% { inset: 12%; opacity: 1; transform: none; }
+  55% { transform: rotate(-4deg); }
+  70% { transform: rotate(3deg) scale(1.05); opacity: 0.8; }
+  100% { transform: rotate(8deg) scale(1.3); opacity: 0; }
+}
+.ei-feld[data-ergebnis='umkaempft'] { animation: ei-wanken 380ms ease-out; }
+
+/* E2 — das Beben, solange die Welle über die Karte läuft. */
+.ei-karte[data-bebt] { animation: ei-beben 120ms linear infinite; }
+@keyframes ei-beben {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1.5px, 1px); }
+  50% { transform: translate(1px, -1.5px); }
+  75% { transform: translate(1.5px, 1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ei-feld[data-ringen]::before,
+  .ei-feld[data-ergebnis],
+  .ei-feld[data-ergebnis] .ei-befestigung,
+  .ei-feld[data-ergebnis]::after,
+  .ei-karte[data-bebt] { animation: none; }
+}
+
+/* Die Buehne fuer die fliegenden Kacheln (E7): liegt ueber der ganzen Seite,
    faengt keine Zeiger. Die Kacheln darin werden aus Eiland.tsx erzeugt und
    nach dem Flug wieder entfernt. */
 .ei-flugbuehne {
@@ -16000,17 +16121,9 @@ span.hub-angebot-art.poker-jeton-stapel {
     0 8px 16px -6px rgba(0, 0, 0, 0.8);
   will-change: transform, opacity;
 }
-/* Der Einschlag eines Einsatzes (04.09.): ein Schein in der Farbe dessen, der
-   gezahlt hat — bei zweien die Mischung beider —, und Funken, die
-   auseinanderstieben. Beides erzeugt Eiland.tsx wie die Flugkacheln; Farbe,
-   Lage und Bahn stehen inline, hier nur die Form. */
-.ei-kampfschein {
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-radius: 50%;
-  will-change: transform, opacity;
-}
+/* Funken, solange zwei Farben auf einem Feld ringen (E7). Eiland.tsx erzeugt
+   sie wie die Flugkacheln; Farbe, Lage und Bahn stehen inline, hier nur die
+   Form. */
 .ei-funke {
   position: absolute;
   left: 0;

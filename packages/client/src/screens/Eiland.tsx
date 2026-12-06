@@ -1,26 +1,29 @@
 import { TischVerbindet } from '../tisch/TischVerbindet';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type Suchstand } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
-import { auswahlton, gebietsfarbe, kampffarbe } from '../minispiele/eiland/farben';
-import { fuehlen } from '../minispiele/eiland/fuehlen';
+import { auswahlton, gebietsfarbe, mischfarbe } from '../minispiele/eiland/farben';
+import { fuehlen, rumpeln } from '../minispiele/eiland/fuehlen';
 import { Gelaende } from '../minispiele/eiland/Gelaende';
 import { BERG, WASSER, dreheRichtungen, gelaendeArt, uferMaske } from '../minispiele/eiland/gelaendeart';
-import {
-  type Modus,
-  type Punkt,
-  haengtZusammen,
-  laufe,
-  selberFleck,
-  treffer,
-  waehlbarMit,
-  zelleVon,
-} from '../minispiele/eiland/gesten';
+import { type Modus, type Punkt, laufe, treffer, zelleVon } from '../minispiele/eiland/gesten';
 import { Ornamentbild } from '../minispiele/eiland/Ornament';
-import { type EilandSicht, neueFelder } from '../minispiele/eiland/sicht';
+import type { EilandErgebnis, EilandSicht } from '../minispiele/eiland/sicht';
 import { HakenZeichen, HausZeichen, RundenZeichen } from '../minispiele/eiland/Symbole';
+import {
+  type Zettel,
+  LEER,
+  alsListe,
+  ausListe,
+  lege,
+  raeume,
+  summe,
+  tippe,
+  weniger,
+  zieleAus,
+} from '../minispiele/eiland/zettel';
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import { portraitVon } from '../startseite/lobby';
 import { useSpielVorgabe } from '../spiel-vorgabe';
@@ -100,8 +103,9 @@ const SUCH_TAKT_MS = 1000;
  */
 const SPERRE_MAX_MS = 6000;
 
-/* Die Gelaendekennungen stehen in minispiele/eiland/gelaendeart.ts, die Regel,
-   was nehmbar ist, in minispiele/eiland/gesten.ts. */
+/* Die Gelaendekennungen stehen in minispiele/eiland/gelaendeart.ts, die
+   Bedienung des Zettels in minispiele/eiland/zettel.ts und gesten.ts. Was
+   wohin darf, sagt allein die Sicht. */
 
 /**
  * Ab hier ist die Rundenfrist knapp: Der Ring wird rot, und in den letzten
@@ -112,27 +116,136 @@ const KNAPP_AB_S = 10;
 const TICK_AB_S = 5;
 
 /**
- * Der Flug eines Einsatzes aufs Streitfeld: so lange dauert einer, und so
- * dicht folgen sie aufeinander. Schnell, weil sie eine Auskunft sind und
- * kein Schauspiel — nach der dritten Runde will das niemand mehr abwarten.
- * Die Kampfmarke auf dem Feld wartet, bis der Einsatz gelandet ist
- * (`--ei-kampf-verzoegerung`), sonst staende das Ergebnis vor der Ursache.
+ * So lange liegt der Finger auf einem belegten Feld, bevor eine Kachel
+ * zurueckgeht. Laenger als ein Tipp je dauert, kurz genug, dass niemand
+ * glaubt, es passiere nichts.
  */
-const FLUG_MS = 340;
-const FLUG_TAKT_MS = 150;
+const HALTEN_MS = 450;
 
 /**
- * Der Einschlag, wenn der Einsatz landet (04.09.2026, Nutzerwunsch: laenger
- * und mit Funken): ein Schein und Funken in der Farbe dessen, der gezahlt
- * hat — zahlen beide, tragen die Funken beide Farben und der Schein die
- * Mischung. So liest man am Feld ab, WER hier ein Feld verwettet hat, ohne
- * die Fussleiste zu suchen. Deutlich laenger als der Flug, weil er das
- * Ergebnis ist und nicht der Weg dorthin; die Kampfmarke im Stylesheet
- * (`ei-kampf`) haelt genauso lange durch.
+ * Die Schau der Aufloesung (E7, „~1,5–2 s"): Die Kacheln fliegen von den
+ * Zaehlern im Kopf aufs Feld (FLUG_MS, je Kachel KACHEL_TAKT_MS versetzt),
+ * wo zwei Farben aufeinandertreffen, ringen sie (RINGEN_MS), dann schlaegt
+ * das Feld um und zeigt sein Ergebnis (ERGEBNIS_MS). Schnell genug, dass man
+ * es nach der fuenften Runde noch abwartet; je Feld hoechstens MAX_FLUEGE
+ * Kacheln in der Luft, sonst zoege ein Feld mit sechs die ganze Schau.
  */
-const SCHEIN_MS = 900;
-const FUNKEN_MS = 1100;
-const FUNKEN_JE_FARBE = 9;
+const FLUG_MS = 420;
+const KACHEL_TAKT_MS = 70;
+const MAX_FLUEGE = 4;
+const RINGEN_MS = 650;
+const ERGEBNIS_MS = 900;
+
+/**
+ * Funken beim Ringen: wenige, kleine, ueber die Ringzeit verteilt — zehn
+ * Gefechte zugleich sollen nach Gerangel aussehen, nicht nach Feuerwerk.
+ */
+const FUNKEN_MS = 600;
+const FUNKEN_JE_FARBE = 4;
+
+/** Abstand der Wellen beim automatischen Ende (E2), wie im Farbduell. */
+const WELLE_MS = 110;
+
+/**
+ * Felder, die am Ende niemandem gehoeren (`autoEndeNeutral`): ein warmes
+ * Grau, kein Gelaende mehr — es wird dort nicht mehr gekaempft, und das soll
+ * man sehen, ohne dass es nach Wasser oder Fels aussieht.
+ */
+const NEUTRAL = '#cfc9bd';
+
+/** Ein Feld in der Schau: wer was hinschickt und wer dort ringt. */
+interface Schaufeld {
+  readonly platz: number;
+  readonly fluege: readonly { sitz: number; ab: number }[];
+  /** Die beiden Farben, die ringen (Bieter gegen Bieter oder Angreifer gegen Besitzer). */
+  readonly ringen: readonly [number, number] | null;
+  readonly ergebnis: EilandErgebnis;
+  readonly vorher: { besitzer: number | null; stufe: number; umkaempft: boolean };
+}
+
+/**
+ * Aus `letzte.felder` den Fahrplan der Schau. Nur Zeichnung: Wer gewonnen
+ * hat, steht als `ergebnis` und `nachher` in der Meldung — hier wird nichts
+ * entschieden, nur wer wann fliegt und wo zwei Farben gegeneinander stehen.
+ */
+function schauVon(letzte: EilandSicht['letzte']): {
+  felder: Schaufeld[];
+  landungMs: number;
+  umschlagMs: number;
+  ringen: boolean;
+} {
+  const felder: Schaufeld[] = [];
+  let spaetestens = -1;
+  let ringen = false;
+  for (const f of letzte?.felder ?? []) {
+    const bieter = Object.entries(f.gebote)
+      .map(([sitz, n]) => ({ sitz: Number(sitz), n }))
+      .filter((b) => b.n > 0)
+      .sort((a, b) => a.sitz - b.sitz);
+    const fluege: { sitz: number; ab: number }[] = [];
+    bieter.forEach((b, i) => {
+      for (let k = 0; k < Math.min(b.n, MAX_FLUEGE); k++) {
+        // Der zweite Bieter einen Wimpernschlag spaeter: Zwei Kacheln, die
+        // zugleich landen, saehen aus wie eine.
+        const ab = i * 60 + k * KACHEL_TAKT_MS;
+        fluege.push({ sitz: b.sitz, ab });
+        spaetestens = Math.max(spaetestens, ab);
+      }
+    });
+    const [erster, zweiter] = bieter;
+    let paar: [number, number] | null = null;
+    if (erster && zweiter) paar = [erster.sitz, zweiter.sitz];
+    else if (erster && f.vorher.besitzer !== null && f.vorher.besitzer !== erster.sitz) {
+      // Ein Angriff auf ein Feld, das der andere nicht verteidigt hat: Das
+      // Feld wehrt sich trotzdem (Eigenwiderstand), also ringen auch hier zwei.
+      paar = [erster.sitz, f.vorher.besitzer];
+    }
+    if (paar) ringen = true;
+    felder.push({ platz: f.platz, fluege, ringen: paar, ergebnis: f.ergebnis, vorher: f.vorher });
+  }
+  const landungMs = spaetestens < 0 ? 0 : spaetestens + FLUG_MS * 0.82;
+  return { felder, landungMs, umschlagMs: landungMs + (ringen ? RINGEN_MS : 160), ringen };
+}
+
+/**
+ * Ein umkaempftes Feld: halb in der einen, halb in der anderen Farbe (E4).
+ * Aufgehellt, damit es nicht wie ein Besitz aussieht — es gehoert ja keinem.
+ * Die eigene Farbe liegt unten links, wie die eigene Ecke.
+ */
+function halbUndHalb(eigen: number, fremd: number): string {
+  const hell = (sitz: number): string => mischfarbe(gebietsfarbe(sitz), '#e9e4cf');
+  return `linear-gradient(135deg, ${hell(fremd)} 0 50%, ${hell(eigen)} 50% 100%)`;
+}
+
+/**
+ * Was auf einem Feld liegt, als Punkte statt Zahl: gefuellt, was gelegt ist,
+ * hohl, was zum Preis noch fehlt (Erobern und Fluss kosten 2). So sieht man
+ * ohne Text, ob es reicht — eine Zahl muesste man erst mit dem Preis
+ * vergleichen. Ab fuenf wird es eine Zahl, weil die Punkte sonst nicht mehr
+ * ins Feld passen.
+ */
+function Gebot({ gelegt, preis, sitz }: { gelegt: number; preis: number; sitz: number }): React.JSX.Element {
+  const stellen = Math.max(gelegt, preis);
+  if (stellen > 4) {
+    return (
+      <span className="ei-gebot ei-gebot-zahl" style={{ background: gebietsfarbe(sitz) }} aria-hidden="true">
+        {gelegt}
+      </span>
+    );
+  }
+  return (
+    <span className="ei-gebot" aria-hidden="true">
+      {Array.from({ length: stellen }, (_, k) => (
+        <span
+          key={k}
+          className="ei-punkt"
+          data-hohl={k >= gelegt ? '' : undefined}
+          style={k < gelegt ? { background: gebietsfarbe(sitz) } : undefined}
+        />
+      ))}
+    </span>
+  );
+}
 
 export function Eiland({
   startTisch,
@@ -637,6 +750,12 @@ interface Geste {
   readonly modus: Modus;
   /** Zuletzt betretene Zelle (Anzeigeindex): Jede wirkt nur einmal je Betreten. */
   zelle: number;
+  /** Das Feld (Platz), das der Tipp meint — fuer Tipp, Halten und den Wischbeginn. */
+  readonly start: number;
+  /** Gewischt oder gehalten: Dann ist das Loslassen kein Tipp mehr. */
+  bewegt: boolean;
+  /** Wecker fuers Gedrueckthalten, solange er laeuft. */
+  halt: number | null;
 }
 
 export function Karte({
@@ -679,77 +798,82 @@ export function Karte({
   const gegnerSitz = gegner[0] ?? (eigenerSitz === 0 ? 1 : 0);
 
   /**
-   * Die Auswahl, die noch bei uns liegt.
+   * Der Zettel, der noch bei uns liegt: wie viele Kacheln auf welchem Feld
+   * (Gebote-Modell seit dem 06.12.2026, siehe minispiele/eiland/zettel.ts).
    *
    * Der ganze Zug wird hier zusammengestellt und erst am Ende abgeschickt —
-   * ein Umlauf je Runde statt einem je Feld. Der Preis dafuer ist, dass dieser
-   * Bildschirm EINE Regel kennen muss (siehe waehlbarMit). Das ist derselbe
-   * Weg, den Skat und der Doppelkopf gehen (der Client baut die Aktion selbst
-   * aus der Sicht, `legalActions` ist leer), und der Server prueft den
-   * fertigen Zettel ohnehin noch einmal — weicht die Rechnung hier je ab,
-   * weist er ihn ab, statt ihn falsch auszufuehren.
+   * ein Umlauf je Runde statt einem je Kachel. Wohin man legen darf, rechnet
+   * der Bildschirm NICHT aus: Die Ziele stehen fertig in der Sicht
+   * (`waehlbar`, `angreifbar`, `verstaerkbar`), und der Server prueft den
+   * Zettel ohnehin noch einmal. Bis zum 06.12. stand hier eine eigene
+   * Randrechnung (`waehlbarMit`) — mit dem Gebote-Modell haette sie Ketten
+   * erlaubt, die der Server abweist.
    *
-   * Sie steht ZWEIMAL: als Zustand fuers Zeichnen und als Ref fuer die
+   * Er steht ZWEIMAL: als Zustand fuers Zeichnen und als Ref fuer die
    * Zeigergesten. Beim Wischen kommen mehrere Bewegungen an, bevor React
-   * einmal gezeichnet hat — wer da aus dem Zustand liest, sieht die Auswahl
-   * von vor drei Feldern und haengt dasselbe Feld dreimal an. Die Ref ist die
+   * einmal gezeichnet hat — wer da aus dem Zustand liest, sieht den Zettel
+   * von vor drei Feldern und legt dreimal auf dasselbe. Die Ref ist die
    * Wahrheit waehrend der Geste, der Zustand ihr Abbild.
    */
-  const [wahl, setWahlZustand] = useState<number[]>([]);
-  const wahlRef = useRef<number[]>([]);
-  const setzeWahl = (neu: number[]): void => {
-    wahlRef.current = neu;
-    setWahlZustand(neu);
+  const [zettel, setZettelZustand] = useState<Zettel>(LEER);
+  const zettelRef = useRef<Zettel>(LEER);
+  const setzeZettel = (neu: Zettel): void => {
+    zettelRef.current = neu;
+    setZettelZustand(neu);
   };
   const geste = useRef<Geste | null>(null);
-  const letzterTipp = useRef<{ punkt: Punkt; platz: number } | null>(null);
   const karteRef = useRef<HTMLDivElement>(null);
   const flugRef = useRef<HTMLDivElement>(null);
+  const beendeGeste = (): void => {
+    const g = geste.current;
+    if (g?.halt !== null && g?.halt !== undefined) window.clearTimeout(g.halt);
+    geste.current = null;
+  };
   /*
    * Neue Runde, leerer Zettel. Am RUNDENZAEHLER aufgehaengt und nicht am
    * Sichten-Objekt: Ein Effekt mit dem Objekt in der Abhaengigkeitsliste
-   * liefe bei jedem Serverfunk neu und wuerde die halbfertige Auswahl
+   * liefe bei jedem Serverfunk neu und wuerde den halbfertigen Zettel
    * mitten im Ueberlegen wegwerfen.
    */
   useEffect(() => {
-    wahlRef.current = [];
-    setWahlZustand([]);
-    geste.current = null;
-    letzterTipp.current = null;
+    zettelRef.current = LEER;
+    setZettelZustand(LEER);
+    beendeGeste();
   }, [sicht.runde]);
 
   const kontingent = sicht.kontingent[eigenerSitz] ?? 1;
   const binBereit = sicht.bereit[eigenerSitz] === true;
+  /** Alle Felder, auf die man in dieser Runde legen darf. */
+  const ziele = useMemo(() => zieleAus(sicht), [sicht]);
+  /**
+   * Was ein Wischen belegt: nur EINNEHMEN (Spezifikation E4, „Bedienung").
+   * Wer vom eigenen Land aus ueber den Rand wischt, will Land — nicht auf
+   * jedes eigene Feld unterwegs eine Verteidigungskachel.
+   */
+  const einnehmbar = useMemo(() => new Set(sicht.waehlbar), [sicht.waehlbar]);
   /** Nach dem Abgeben zeigt die Karte, was auf dem Zettel steht. */
-  const gewaehlt = useMemo(
-    () => new Set(binBereit ? sicht.wahl : wahl),
-    [binBereit, sicht.wahl, wahl],
-  );
-  const waehlbar = useMemo(() => waehlbarMit(sicht, wahl), [sicht, wahl]);
+  const gezeigt = useMemo(() => (binBereit ? ausListe(sicht.wahl) : zettel), [binBereit, sicht.wahl, zettel]);
+  const verteilt = summe(zettel);
 
-  // -- Waehlen ---------------------------------------------------------------
+  // -- Legen -----------------------------------------------------------------
 
-  const nimm = (platz: number): boolean => {
-    const auswahl = wahlRef.current;
-    if (auswahl.length >= kontingent) return false;
-    if (!waehlbarMit(sicht, auswahl).has(platz)) return false;
-    setzeWahl([...auswahl, platz]);
-    return true;
-  };
-
-  const lass = (platz: number): boolean => {
-    const auswahl = wahlRef.current;
-    if (!auswahl.includes(platz)) return false;
-    setzeWahl(haengtZusammen(sicht, eigenerSitz, auswahl.filter((p) => p !== platz)));
+  const aendere = (neu: Zettel | null): boolean => {
+    if (neu === null || neu === zettelRef.current) return false;
+    setzeZettel(neu);
     return true;
   };
 
   const wende = (platz: number, modus: Modus): boolean =>
-    modus === 'nehmen' ? nimm(platz) : lass(platz);
+    modus === 'nehmen'
+      ? aendere(lege(zettelRef.current, platz, kontingent, ziele))
+      : aendere(raeume(zettelRef.current, platz));
+
+  const tippeAuf = (platz: number): void => {
+    aendere(tippe(zettelRef.current, platz, kontingent, ziele));
+  };
 
   const zuruecksetzen = (): void => {
-    setzeWahl([]);
-    letzterTipp.current = null;
+    setzeZettel(LEER);
   };
 
   // -- Zeiger ----------------------------------------------------------------
@@ -776,17 +900,17 @@ export function Karte({
 
   /**
    * Die Geste auf jede betretene Zelle anwenden — die Rechnung des Weges
-   * steht in gesten.ts, hier nur die Anbindung an Auswahl und Drehung.
+   * steht in gesten.ts, hier nur die Anbindung an Zettel und Drehung.
    */
   const wandere = (von: number, nach: number, modus: Modus): void => {
     const taugt = (zelle: number): boolean => {
-      const auswahl = wahlRef.current;
+      const platz = platzVon(zelle);
       return modus === 'nehmen'
-        ? waehlbarMit(sicht, auswahl).has(platzVon(zelle))
-        : auswahl.includes(platzVon(zelle));
+        ? einnehmbar.has(platz) && !zettelRef.current.has(platz)
+        : zettelRef.current.has(platz);
     };
     laufe(von, nach, sicht.spalten, taugt, (zelle) => {
-      wende(platzVon(zelle), modus);
+      if (taugt(zelle)) wende(platzVon(zelle), modus);
     });
   };
 
@@ -795,8 +919,8 @@ export function Karte({
     if (ev.button !== 0) return;
     const p = rasterPunkt(ev);
     if (!p) return;
-    const zelle = zelleVon(sicht, p);
-    if (zelle === null) return;
+    const unter = zelleVon(sicht, p);
+    if (unter === null) return;
     // Kein Fokusrahmen, kein Textmarkieren — und keine Maus-Ersatzereignisse.
     ev.preventDefault();
     try {
@@ -808,29 +932,31 @@ export function Karte({
        * endet ein Wischen am Rand der Karte — der Tipp selbst gilt trotzdem.
        */
     }
-
-    let modus: Modus;
-    const vorher = letzterTipp.current;
-    if (vorher && selberFleck(vorher.punkt, p) && wahlRef.current.includes(vorher.platz)) {
-      // Derselbe Fleck noch einmal: zuruecknehmen, was der vorige Tipp nahm.
-      lass(vorher.platz);
-      letzterTipp.current = null;
-      modus = 'lassen';
-    } else {
-      const platz = platzVon(treffer(sicht, wahlRef.current, kontingent, platzVon, p, zelle));
-      if (wahlRef.current.includes(platz)) {
-        lass(platz);
-        letzterTipp.current = null;
-        modus = 'lassen';
-      } else {
-        // Auch wenn hier nichts zu nehmen war (eigenes Land, Wasser): Die
-        // Geste ist trotzdem ein Nehmen — wer auf seinem Gebiet ansetzt und
-        // ueber den Rand hinauswischt, will Land.
-        letzterTipp.current = nimm(platz) ? { punkt: p, platz } : null;
-        modus = 'nehmen';
-      }
+    const jetzt = zettelRef.current;
+    const voll = summe(jetzt) >= kontingent;
+    const zelle = treffer(sicht, ziele, new Set(jetzt.keys()), voll, platzVon, p, unter);
+    const platz = platzVon(zelle);
+    /*
+     * Ein Wischen, das auf einem belegten Feld beginnt, waehrend alles
+     * verteilt ist, raeumt ab — genau das, was ein Tipp dort taete. Sonst
+     * legt es. So tut die Geste am Startfeld dasselbe wie ein Tipp.
+     */
+    const modus: Modus = voll && jetzt.has(platz) ? 'lassen' : 'nehmen';
+    const g: Geste = { pointerId: ev.pointerId, modus, zelle, start: platz, bewegt: false, halt: null };
+    /*
+     * Gedrueckthalten nimmt eine Kachel zurueck (E4: „ein einfacher Weg zum
+     * Verringern"). Ein kurzes Zucken in der Hand bestaetigt es, weil der
+     * Finger genau das Feld verdeckt, auf dem es passiert.
+     */
+    if (jetzt.has(platz)) {
+      g.halt = window.setTimeout(() => {
+        if (geste.current !== g || g.bewegt) return;
+        g.halt = null;
+        g.bewegt = true;
+        if (aendere(weniger(zettelRef.current, platz))) fuehlen('tick');
+      }, HALTEN_MS);
     }
-    geste.current = { pointerId: ev.pointerId, modus, zelle };
+    geste.current = g;
   };
 
   const beiZeigerZug = (ev: React.PointerEvent<HTMLDivElement>): void => {
@@ -840,8 +966,17 @@ export function Karte({
     if (!p) return;
     const zelle = zelleVon(sicht, p);
     if (zelle === null || zelle === g.zelle) return;
-    // Wer weiterzieht, wischt — der „selbe Fleck" gilt danach nicht mehr.
-    letzterTipp.current = null;
+    if (!g.bewegt) {
+      // Aus dem Tipp wird ein Wischen: Das Startfeld zaehlt mit.
+      g.bewegt = true;
+      if (g.halt !== null) window.clearTimeout(g.halt);
+      g.halt = null;
+      const taugt =
+        g.modus === 'nehmen'
+          ? einnehmbar.has(g.start) && !zettelRef.current.has(g.start)
+          : zettelRef.current.has(g.start);
+      if (taugt) wende(g.start, g.modus);
+    }
     wandere(g.zelle, zelle, g.modus);
     g.zelle = zelle;
   };
@@ -849,7 +984,16 @@ export function Karte({
   const beiZeigerAuf = (ev: React.PointerEvent<HTMLDivElement>): void => {
     const g = geste.current;
     if (!g || g.pointerId !== ev.pointerId) return;
-    geste.current = null;
+    beendeGeste();
+    // Ein Tipp wirkt beim Loslassen — erst dann steht fest, dass es kein
+    // Wischen und kein Halten war.
+    if (!g.bewegt) tippeAuf(g.start);
+  };
+
+  const beiZeigerAbbruch = (ev: React.PointerEvent<HTMLDivElement>): void => {
+    const g = geste.current;
+    if (!g || g.pointerId !== ev.pointerId) return;
+    beendeGeste();
   };
 
   /**
@@ -860,57 +1004,76 @@ export function Karte({
   const beiKlick = (ev: React.MouseEvent<HTMLButtonElement>, platz: number): void => {
     if (ev.detail !== 0) return;
     if (!darfPlanen || wartet) return;
-    if (wahlRef.current.includes(platz)) lass(platz);
-    else nimm(platz);
+    tippeAuf(platz);
   };
 
-  /**
-   * Die Kaempfe der letzten Runde. Sie liegen kurz als Marke auf dem Feld —
-   * eine Runde lang, nicht als Zustand mit eigener Uhr: Was in `sicht.letzte`
-   * steht, wird mit der naechsten Aufloesung ohnehin ersetzt.
-   */
-  const kaempfe = useMemo(() => {
-    const karte = new Map<number, { sieger: number; verzoegerung: number }>();
-    (sicht.letzte?.kaempfe ?? []).forEach((kampf, i) => {
-      // Die Marke erscheint, wenn der LETZTE Einsatz landet (der zweite
-      // fliegt 60 ms nach dem ersten, siehe unten) — ohne Einsatz sofort im
-      // Takt, damit die Reihenfolge der Entscheidung auch ohne Flug lesbar ist.
-      const landung = kampf.einsatz.length > 0 ? (kampf.einsatz.length - 1) * 60 + FLUG_MS * 0.8 : 0;
-      karte.set(kampf.platz, { sieger: kampf.sieger, verzoegerung: i * FLUG_TAKT_MS + landung });
-    });
-    return karte;
-  }, [sicht.letzte]);
+  // -- Aufloesung (E7) ---------------------------------------------------------
 
   /**
-   * Die Einsaetze fliegen aufs Streitfeld.
+   * Die Aufloesung der letzten Runde als kurze Schau (E7): Die gesetzten
+   * Kacheln fliegen von den Zaehlern im Kopf auf ihre Felder, wo zwei
+   * Farben aufeinandertreffen, ringen sie, dann schlaegt jedes Feld um.
+   * Alle Felder ZUGLEICH — nacheinander dauerte es bei zehn Gefechten zu
+   * lange, und gleichzeitig gezogen wurde ja auch.
    *
-   * Der eigene aus der Restkachel unten (dort lag er, seit man ihn nicht
-   * gesetzt hat), der des Gegners aus seinem Punktestand oben — in der
-   * Reihenfolge, in der der Server die Streitfelder entschieden hat. Es sind
-   * Kacheln in der Gebietsfarbe, ueber die Web-Animations-Schnittstelle
-   * bewegt und danach entfernt: kein Zustand, keine Uhr, und ein neuer
-   * Rundruf mitten im Flug raeumt ueber den Aufraeumer alles ab.
+   * Waehrend Flug und Ringen zeigt die Karte den Stand VOR der Aufloesung
+   * (`letzte.felder[].vorher`); die Sicht hat da schon den neuen. Ohne das
+   * stuende das Ergebnis auf dem Feld, bevor die Kachel ankommt.
    *
    * Am RUNDENZAEHLER der Meldung aufgehaengt, nicht an der Sicht: Sie kommt
-   * bei jedem Serverfunk neu, die Runde nur einmal je Aufloesung.
+   * bei jedem Serverfunk neu, die Runde nur einmal je Aufloesung. Und die
+   * Meldung, die beim Oeffnen schon da ist, wird nicht noch einmal
+   * vorgespielt — wer zurueckkommt, will die Karte sehen.
    */
   const letzteRunde = sicht.letzte?.runde ?? -1;
-  useEffect(() => {
-    const letzte = sicht.letzte;
-    const buehne = flugRef.current;
-    const karte = karteRef.current;
-    if (!letzte || !buehne || !karte) return;
-    if (!letzte.kaempfe.some((k) => k.einsatz.length > 0)) return;
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const ersteMeldung = useRef(letzteRunde);
+  const [schau, setSchau] = useState<{ runde: number; phase: 'flug' | 'ergebnis' } | null>(null);
+  const aufloesung = useMemo(() => schauVon(sicht.letzte), [sicht.letzte]);
+  /*
+   * Vor dem Zeichnen (useLayoutEffect): Sonst stuende fuer einen Bildwechsel
+   * schon der neue Stand auf der Karte, und dann spraenge sie zurueck.
+   */
+  useLayoutEffect(() => {
+    if (letzteRunde < 0 || letzteRunde === ersteMeldung.current || aufloesung.felder.length === 0) {
+      setSchau(null);
       return;
     }
-    const wurzel = buehne.getBoundingClientRect();
-    const startVon = (sitz: number): DOMRect | undefined => {
-      if (sitz === eigenerSitz) {
-        return (document.querySelector('.ei-rest') ?? document.querySelector('.ei-fuss'))?.getBoundingClientRect();
-      }
-      return document.querySelector('.ei-spieler:not([data-eigen]) .ei-punkte')?.getBoundingClientRect();
+    const ruhig =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (ruhig) {
+      setSchau({ runde: letzteRunde, phase: 'ergebnis' });
+      const w = window.setTimeout(() => setSchau(null), ERGEBNIS_MS);
+      return () => window.clearTimeout(w);
+    }
+    setSchau({ runde: letzteRunde, phase: 'flug' });
+    const wecker = [
+      window.setTimeout(() => setSchau({ runde: letzteRunde, phase: 'ergebnis' }), aufloesung.umschlagMs),
+      window.setTimeout(() => setSchau(null), aufloesung.umschlagMs + ERGEBNIS_MS),
+    ];
+    if (aufloesung.ringen) wecker.push(window.setTimeout(() => fuehlen('kampf'), aufloesung.landungMs));
+    return () => {
+      for (const w of wecker) window.clearTimeout(w);
     };
+  }, [letzteRunde]);
+  const zeigtVorher = schau?.phase === 'flug' && schau.runde === letzteRunde;
+  const zeigtErgebnis = schau?.phase === 'ergebnis' && schau.runde === letzteRunde;
+
+  /**
+   * Die fliegenden Kacheln und die Funken beim Ringen.
+   *
+   * Es sind Elemente auf der Flugbuehne, ueber die Web-Animations-
+   * Schnittstelle bewegt und danach entfernt: kein Zustand, keine Uhr, und
+   * ein neuer Rundruf mitten im Flug raeumt ueber den Aufraeumer alles ab.
+   */
+  useEffect(() => {
+    const buehne = flugRef.current;
+    const karte = karteRef.current;
+    if (!buehne || !karte || !zeigtVorher) return;
+    const wurzel = buehne.getBoundingClientRect();
+    const startVon = (sitz: number): DOMRect | undefined =>
+      document
+        .querySelector(sitz === eigenerSitz ? '.ei-spieler[data-eigen] .ei-punkte' : '.ei-spieler:not([data-eigen]) .ei-punkte')
+        ?.getBoundingClientRect();
     const gestartet: Animation[] = [];
     const wecker: number[] = [];
     /**
@@ -931,137 +1094,141 @@ export function Karte({
       wecker.push(window.setTimeout(() => element.remove(), takt.delay + takt.duration + 250));
       gestartet.push(lauf);
     };
-    letzte.kaempfe.forEach((kampf, i) => {
-      const feld = karte.children[gedreht ? plaetze - 1 - kampf.platz : kampf.platz];
-      if (!(feld instanceof HTMLElement)) return;
-      const ziel = feld.getBoundingClientRect();
+    for (const feld of aufloesung.felder) {
+      const knopf = karte.children[gedreht ? plaetze - 1 - feld.platz : feld.platz];
+      if (!(knopf instanceof HTMLElement)) continue;
+      const ziel = knopf.getBoundingClientRect();
       const x1 = ziel.left - wurzel.left;
       const y1 = ziel.top - wurzel.top;
-      kampf.einsatz.forEach((sitz, k) => {
-        const von = startVon(sitz);
-        if (!von) return;
+      const kante = ziel.width * 0.46;
+      let j = 0;
+      for (const flug of feld.fluege) {
+        const von = startVon(flug.sitz);
+        if (!von) continue;
         const kachel = document.createElement('span');
         kachel.className = 'ei-flug';
-        kachel.style.width = `${ziel.width}px`;
-        kachel.style.height = `${ziel.height}px`;
-        kachel.style.background = gebietsfarbe(sitz);
-        const x0 = von.left + von.width / 2 - ziel.width / 2 - wurzel.left;
-        const y0 = von.top + von.height / 2 - ziel.height / 2 - wurzel.top;
-        kachel.style.transform = `translate(${x0}px, ${y0}px) scale(0.7)`;
+        kachel.style.width = `${kante}px`;
+        kachel.style.height = `${kante}px`;
+        kachel.style.background = gebietsfarbe(flug.sitz);
+        const x0 = von.left + von.width / 2 - kante / 2 - wurzel.left;
+        const y0 = von.top + von.height / 2 - kante / 2 - wurzel.top;
+        // Mehrere Kacheln landen leicht versetzt: drei auf einem Feld sollen
+        // als drei zu sehen sein, nicht als eine.
+        const versatz = (j % 3) - 1;
+        j++;
+        const xz = x1 + ziel.width / 2 - kante / 2 + versatz * kante * 0.42;
+        const yz = y1 + ziel.height / 2 - kante / 2 + (versatz === 0 ? 0 : kante * 0.18);
+        kachel.style.transform = `translate(${x0}px, ${y0}px) scale(0.6)`;
         auftritt(
           kachel,
           [
-            { transform: `translate(${x0}px, ${y0}px) scale(0.7)`, opacity: 0.95 },
-            { transform: `translate(${x1}px, ${y1}px) scale(1)`, opacity: 1, offset: 0.8 },
-            { transform: `translate(${x1}px, ${y1}px) scale(1.3)`, opacity: 0 },
+            { transform: `translate(${x0}px, ${y0}px) scale(0.6)`, opacity: 0.95 },
+            { transform: `translate(${xz}px, ${yz}px) scale(1)`, opacity: 1, offset: 0.82 },
+            { transform: `translate(${xz}px, ${yz}px) scale(0.7)`, opacity: 0 },
           ],
-          {
-            duration: FLUG_MS,
-            // Der Gegner-Einsatz einen Wimpernschlag nach dem eigenen: Zwei
-            // Kacheln, die zugleich landen, saehen aus wie eine.
-            delay: i * FLUG_TAKT_MS + k * 60,
-            easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
-          },
+          { duration: FLUG_MS, delay: flug.ab, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
         );
-      });
-      if (kampf.einsatz.length === 0) return;
+      }
+      if (!feld.ringen) continue;
 
       /*
-       * Der Einschlag, sobald der letzte Einsatz gelandet ist: erst der
-       * Schein in der Kampffarbe (bei zwei Zahlern die Mischung — DAS ist der
-       * Hinweis, dass beide gesetzt haben), darueber die Funken, abwechselnd
-       * in den Farben der Zahler. Alles beginnt unsichtbar (`opacity: 0` im
-       * ersten Bild): `fill: backwards` zeigt sonst das erste Bild schon
-       * waehrend der Wartezeit, und dann laege der Einschlag auf dem Feld,
-       * bevor die Kachel ankommt.
+       * Kleine Zusammenstoesse, solange die Farben ringen: wenige Funken in
+       * beiden Farben, eher Splitter als Feuerwerk — zehn Gefechte zugleich
+       * sollen nicht nach Silvester aussehen.
        */
-      const landung = i * FLUG_TAKT_MS + (kampf.einsatz.length - 1) * 60 + FLUG_MS * 0.8;
-      const farben = kampf.einsatz.map(gebietsfarbe);
       const mitteX = x1 + ziel.width / 2;
       const mitteY = y1 + ziel.height / 2;
-
-      const schein = document.createElement('span');
-      schein.className = 'ei-kampfschein';
-      schein.style.width = `${ziel.width}px`;
-      schein.style.height = `${ziel.height}px`;
-      schein.style.background = `radial-gradient(closest-side, ${kampffarbe(kampf.einsatz)}, transparent)`;
-      schein.style.transform = `translate(${x1}px, ${y1}px) scale(0.5)`;
-      auftritt(
-        schein,
-        [
-          { transform: `translate(${x1}px, ${y1}px) scale(0.5)`, opacity: 0 },
-          { transform: `translate(${x1}px, ${y1}px) scale(1.1)`, opacity: 0.95, offset: 0.12 },
-          { transform: `translate(${x1}px, ${y1}px) scale(2.8)`, opacity: 0 },
-        ],
-        { duration: SCHEIN_MS, delay: landung, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      );
-
+      const farben = feld.ringen.map(gebietsfarbe);
       const anzahl = FUNKEN_JE_FARBE * farben.length;
       for (let f = 0; f < anzahl; f++) {
         const funke = document.createElement('span');
         funke.className = 'ei-funke';
-        const groesse = ziel.width * (0.16 + Math.random() * 0.14);
+        const groesse = ziel.width * (0.1 + Math.random() * 0.08);
         funke.style.width = `${groesse}px`;
         funke.style.height = `${groesse}px`;
         funke.style.background = farben[f % farben.length] ?? farben[0]!;
-        // Gleichmaessig um den Kreis verteilt, mit etwas Streuung — sonst
-        // saehe jeder Einschlag gleich aus. Am Ende sinken sie ein Stueck,
-        // wie Splitter, die zu Boden gehen.
-        const winkel = (f / anzahl) * Math.PI * 2 + Math.random() * 0.6;
-        const weite = ziel.width * (0.8 + Math.random() * 1.1);
+        const winkel = (f / anzahl) * Math.PI * 2 + Math.random() * 0.8;
+        const weite = ziel.width * (0.45 + Math.random() * 0.4);
         const sx = mitteX - groesse / 2;
         const sy = mitteY - groesse / 2;
         const ex = sx + Math.cos(winkel) * weite;
-        const ey = sy + Math.sin(winkel) * weite + ziel.height * 0.3;
-        const drehung = Math.round((Math.random() - 0.5) * 540);
+        const ey = sy + Math.sin(winkel) * weite + ziel.height * 0.15;
         funke.style.transform = `translate(${sx}px, ${sy}px)`;
         auftritt(
           funke,
           [
-            { transform: `translate(${sx}px, ${sy}px) rotate(0deg) scale(1)`, opacity: 0 },
-            { transform: `translate(${sx}px, ${sy}px) rotate(0deg) scale(1.15)`, opacity: 1, offset: 0.06 },
-            {
-              transform: `translate(${(sx + ex) / 2}px, ${(sy + ey) / 2 - ziel.height * 0.25}px) rotate(${drehung / 2}deg) scale(0.95)`,
-              opacity: 1,
-              offset: 0.45,
-            },
-            { transform: `translate(${ex}px, ${ey}px) rotate(${drehung}deg) scale(0.2)`, opacity: 0 },
+            { transform: `translate(${sx}px, ${sy}px) scale(1)`, opacity: 0 },
+            { transform: `translate(${sx}px, ${sy}px) scale(1.1)`, opacity: 1, offset: 0.08 },
+            { transform: `translate(${ex}px, ${ey}px) scale(0.2)`, opacity: 0 },
           ],
           {
-            duration: FUNKEN_MS + Math.random() * 300,
-            delay: landung + Math.random() * 80,
+            duration: FUNKEN_MS + Math.random() * 200,
+            // Ueber die ganze Ringzeit verteilt: Es kracht mehrmals, nicht einmal.
+            delay: aufloesung.landungMs + Math.random() * RINGEN_MS * 0.7,
             easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
           },
         );
       }
-    });
+    }
     return () => {
       for (const flug of gestartet) flug.cancel();
       for (const w of wecker) window.clearTimeout(w);
       buehne.replaceChildren();
     };
-  }, [letzteRunde]);
+  }, [zeigtVorher, letzteRunde]);
+
+  // -- Automatisches Ende (E2) -----------------------------------------------
+
+  /**
+   * Wenn niemand mehr etwas vom anderen erreicht, verteilt das Modul den
+   * Rest (`autoEnde`, mit Welle je Feld). Hier laeuft die Welle sichtbar
+   * ueber die Karte, wie im Farbduell: Wellen nacheinander, dazu ein
+   * Rumpeln in der Hand und ein kurzes Beben der Karte. Bis die Welle ein
+   * Feld erreicht, zeigt es seinen Stand von vorher (frei).
+   */
+  const autoEnde = sicht.fertig ? (sicht.autoEnde ?? []) : [];
+  const letzteWelle = autoEnde.reduce((m, f) => Math.max(m, f.welle), 0);
+  const [welleBis, setWelleBis] = useState(Number.POSITIVE_INFINITY);
+  const welleVon = useMemo(() => new Map(autoEnde.map((f) => [f.platz, f.welle])), [sicht.autoEnde, sicht.fertig]);
+  useLayoutEffect(() => {
+    if (letzteWelle === 0) {
+      setWelleBis(Number.POSITIVE_INFINITY);
+      return;
+    }
+    const ruhig =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (ruhig) return;
+    setWelleBis(0);
+    rumpeln(letzteWelle * WELLE_MS + 300, 0.9);
+    const wecker: number[] = [];
+    for (let w = 1; w <= letzteWelle; w++) wecker.push(window.setTimeout(() => setWelleBis(w), w * WELLE_MS));
+    wecker.push(window.setTimeout(() => setWelleBis(Number.POSITIVE_INFINITY), letzteWelle * WELLE_MS + 400));
+    return () => {
+      for (const w of wecker) window.clearTimeout(w);
+    };
+  }, [letzteWelle]);
+  const bebt = letzteWelle > 0 && Number.isFinite(welleBis);
 
   /*
    * Fuer die Zeichnung des Gelaendes: was an einer ANGEZEIGTEN Stelle liegt
    * (die Drehung steckt darin) und wohin ein Fluss laeuft. Nur Zeichnung,
    * keine Regel — siehe minispiele/eiland/gelaendeart.ts.
    */
-  const zusatz = neueFelder(sicht);
   const artAn = (zeile: number, spalte: number): number | null | undefined => {
     if (zeile < 0 || spalte < 0 || zeile >= sicht.zeilen || spalte >= sicht.spalten) return undefined;
     return sicht.gelaende[platzVon(zeile * sicht.spalten + spalte)];
   };
   const flussRichtung = (platz: number): number => {
-    const roh = zusatz.flussRichtungen?.[platz] ?? 0;
+    const roh = sicht.flussRichtungen[platz] ?? 0;
     return gedreht ? dreheRichtungen(roh) : roh;
   };
 
-  const offen = Math.max(0, kontingent - wahl.length);
-  /** Nach dem Abgeben: Was nicht gesetzt wurde, ist der Einsatz bei Streitfeldern. */
-  const einsatz = Math.max(0, kontingent - sicht.wahl.length);
+  const offen = Math.max(0, kontingent - verteilt);
   /** Leer, teils, voll — die Ampel des Abgabeknopfs. */
-  const stand = wahl.length === 0 ? 'leer' : offen === 0 ? 'voll' : 'teils';
+  const stand = verteilt === 0 ? 'leer' : offen === 0 ? 'voll' : 'teils';
+  const vorherVon = zeigtVorher ? new Map(aufloesung.felder.map((f) => [f.platz, f])) : null;
+  const ergebnisVon = zeigtErgebnis ? new Map(aufloesung.felder.map((f) => [f.platz, f.ergebnis])) : null;
+  const neutralAmEnde = useMemo(() => new Set(sicht.autoEndeNeutral ?? []), [sicht.autoEndeNeutral]);
   const zeile = (sitz: number): SitzZeile | undefined => sitze.find((s) => s.seat === sitz);
   /*
    * Pinguine wie an den Kartentischen und im Farbduell: Menschen tragen ihren
@@ -1137,32 +1304,63 @@ export function Karte({
         <div
           ref={karteRef}
           className="ei-karte"
+          data-bebt={bebt ? '' : undefined}
           style={{ gridTemplateColumns: `repeat(${sicht.spalten}, 1fr)` }}
           onPointerDown={beiZeigerAb}
           onPointerMove={beiZeigerZug}
           onPointerUp={beiZeigerAuf}
-          onPointerCancel={beiZeigerAuf}
-          onLostPointerCapture={beiZeigerAuf}
+          onPointerCancel={beiZeigerAbbruch}
+          onLostPointerCapture={beiZeigerAbbruch}
         >
           {Array.from({ length: plaetze }, (_, i) => {
             const platz = platzVon(i);
             const art = sicht.gelaende[platz] ?? null;
-            const besitzer = sicht.besitzer[platz] ?? null;
             const gelaende = gelaendeArt(art);
-            const mein = gewaehlt.has(platz);
-            const kannWaehlen =
-              darfPlanen && !wartet && (mein || (wahl.length < kontingent && waehlbar.has(platz)));
-            const kampf = kaempfe.get(platz);
+            /*
+             * Der Stand, den das Feld ZEIGT: waehrend der Schau der von vor
+             * der Aufloesung, waehrend der Welle am Ende frei, bis sie das
+             * Feld erreicht — sonst der aus der Sicht.
+             */
+            const frueher = vorherVon?.get(platz)?.vorher;
+            const nochFrei = (welleVon.get(platz) ?? 0) > welleBis;
+            const besitzer = nochFrei ? null : frueher ? frueher.besitzer : (sicht.besitzer[platz] ?? null);
+            const stufe = nochFrei ? 0 : frueher ? frueher.stufe : (sicht.stufe[platz] ?? 0);
+            const umkaempft = nochFrei ? false : frueher ? frueher.umkaempft : sicht.umkaempft[platz] === true;
+            const neutral = sicht.fertig && !bebt && neutralAmEnde.has(platz);
+            const gelegt = gezeigt.get(platz) ?? 0;
+            const preis = sicht.preis[platz] ?? 0;
+            const istZiel = darfPlanen && !wartet && ziele.has(platz);
+            const kannLegen = istZiel && (verteilt < kontingent || gelegt > 0);
+            /*
+             * Hervorgehoben wird, was man NEU nehmen kann (frei oder fremd) —
+             * nicht das eigene Land, auf das man auch legen darf: Sonst
+             * leuchtete jede Runde das ganze Gebiet, und der Rand, um den es
+             * geht, verschwaende darin.
+             */
+            const lockt = kannLegen && gelegt === 0 && verteilt < kontingent && besitzer !== eigenerSitz;
+            const ringen = zeigtVorher ? vorherVon?.get(platz)?.ringen : undefined;
+            const ergebnis = zeigtErgebnis ? ergebnisVon?.get(platz) : undefined;
             const ornament = sicht.ornament[platz] ?? null;
             const bauwerk = sicht.bauwerk[platz] ?? null;
-            const stil: React.CSSProperties & { '--ei-kampf-verzoegerung'?: string } = {
-              background: besitzer !== null ? gebietsfarbe(besitzer) : undefined,
-              // Gewählt heißt: in meiner Farbe getönt. Der gelbe Rahmen im
-              // Stylesheet sagt „noch nicht abgeschickt", die Tönung sagt
-              // „das soll meins werden".
-              backgroundImage: mein ? auswahlton(eigenerSitz) : undefined,
+            const stil: React.CSSProperties & Record<`--${string}`, string> = {
+              background:
+                besitzer !== null
+                  ? gebietsfarbe(besitzer)
+                  : umkaempft
+                    ? halbUndHalb(eigenerSitz, gegnerSitz)
+                    : neutral
+                      ? NEUTRAL
+                      : undefined,
+              // Belegt heisst: in meiner Farbe getoent. Der gelbe Rand im
+              // Stylesheet sagt „noch nicht abgeschickt", die Toenung sagt
+              // „hier liegt etwas von mir".
+              backgroundImage: gelegt > 0 && besitzer !== eigenerSitz ? auswahlton(eigenerSitz) : undefined,
             };
-            if (kampf) stil['--ei-kampf-verzoegerung'] = `${kampf.verzoegerung}ms`;
+            if (ringen) {
+              stil['--ei-a'] = gebietsfarbe(ringen[0]);
+              stil['--ei-b'] = gebietsfarbe(ringen[1]);
+              stil['--ei-ringen-ab'] = `${aufloesung.landungMs}ms`;
+            }
             return (
               <button
                 key={platz}
@@ -1172,38 +1370,49 @@ export function Karte({
                  * Kein `disabled`: Ein abgeschalteter Knopf verschluckt in
                  * manchen Browsern die Zeigerereignisse, die die Karte
                  * darueber auswertet — dann risse jedes Wischen an Wasser
-                 * oder Nebel ab. Fuer die Tastatur ist ein Feld, das man
-                 * nicht waehlen kann, trotzdem keine Schaltflaeche.
+                 * oder Berg ab. Fuer die Tastatur ist ein Feld, auf das man
+                 * nichts legen kann, trotzdem keine Schaltflaeche.
                  */
-                tabIndex={kannWaehlen ? 0 : -1}
-                aria-disabled={kannWaehlen ? undefined : true}
+                tabIndex={kannLegen ? 0 : -1}
+                aria-disabled={kannLegen ? undefined : true}
                 data-art={gelaende}
                 data-eigen={besitzer === eigenerSitz ? '' : undefined}
                 data-fremd={besitzer !== null && besitzer !== eigenerSitz ? '' : undefined}
-                data-waehlbar={kannWaehlen && !mein ? '' : undefined}
-                data-gewaehlt={mein ? '' : undefined}
-                data-abgegeben={mein && binBereit ? '' : undefined}
-                data-kampf={kampf === undefined ? undefined : kampf.sieger === eigenerSitz ? 'sieg' : 'verlust'}
+                data-stufe={stufe === 2 && besitzer !== null ? '2' : undefined}
+                data-umkaempft={umkaempft && besitzer === null ? '' : undefined}
+                data-neutral={neutral ? '' : undefined}
+                data-waehlbar={lockt ? '' : undefined}
+                data-gewaehlt={gelegt > 0 && !binBereit ? '' : undefined}
+                data-abgegeben={gelegt > 0 && binBereit ? '' : undefined}
+                data-ringen={ringen ? '' : undefined}
+                data-ergebnis={ergebnis}
                 style={stil}
                 onClick={(ev) => beiKlick(ev, platz)}
-                aria-label={feldName(art, besitzer, eigenerSitz, ornament, bauwerk)}
+                aria-label={feldName(art, besitzer, eigenerSitz, ornament, bauwerk, {
+                  stufe,
+                  umkaempft: umkaempft && besitzer === null,
+                  bruecke: sicht.bruecke[platz] === true,
+                  gelegt,
+                })}
               >
                 <Gelaende
                   art={gelaende}
                   platz={platz}
                   ufer={gelaende === 'wasser' ? uferMaske(Math.floor(i / sicht.spalten), i % sicht.spalten, artAn) : 0}
                   fluss={gelaende === 'fluss' ? flussRichtung(platz) : 0}
-                  bruecke={zusatz.bruecke?.[platz] === true}
+                  bruecke={sicht.bruecke[platz] === true && !nochFrei && !(frueher && frueher.besitzer === null)}
                 />
                 {ornament !== null && <Ornamentbild art={ornament} />}
                 {bauwerk !== null && <Ornamentbild art={bauwerk} eingesammelt />}
+                {stufe === 2 && besitzer !== null && <span className="ei-befestigung" aria-hidden="true" />}
+                {gelegt > 0 && <Gebot gelegt={gelegt} preis={preis} sitz={eigenerSitz} />}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Hier landen die fliegenden Einsaetze (siehe den Effekt oben). Ueber
+      {/* Hier landen die fliegenden Kacheln (siehe den Effekt oben). Ueber
           allem, ohne Zeiger — die Karte darunter bleibt bedienbar. */}
       <div ref={flugRef} className="ei-flugbuehne" aria-hidden="true" />
 
@@ -1219,25 +1428,24 @@ export function Karte({
           <>
             {/*
               Dieselben drei Bausteine wie beim Planen, nur still: So bleibt
-              die Fussleiste gleich hoch, und die Kachel zeigt, was auf dem
-              Spiel steht — die nicht gesetzten Felder sind der Einsatz bei
-              Streitfeldern, und genau von hier fliegen sie gleich los.
+              die Fussleiste gleich hoch. Die Kachel zeigt, wie viel auf dem
+              Zettel steht. Was nicht gesetzt wurde, verfaellt (Gebote-Modell
+              seit dem 06.12.2026) — es gibt keinen Einsatz mehr, der hier
+              liegen bliebe.
             */}
             <span
               className="ei-rest"
-              data-leer={einsatz === 0 ? '' : undefined}
-              style={einsatz > 0 ? { background: gebietsfarbe(eigenerSitz) } : undefined}
+              data-leer={sicht.wahl.length === 0 ? '' : undefined}
+              style={sicht.wahl.length > 0 ? { background: gebietsfarbe(eigenerSitz) } : undefined}
               role="status"
-              aria-label={tn('eiland.einsatz.aria', einsatz)}
+              aria-label={tn('eiland.gesetzt', sicht.wahl.length)}
             >
-              {einsatz}
+              {sicht.wahl.length}
             </span>
             <button type="button" className="ei-abgeben ei-wartet" data-stand="wartet" disabled>
               {t('eiland.wartetAufGegner')}
             </button>
-            <p className="ei-knopf ei-zuruecksetzen ei-zugsteht">
-              {einsatz > 0 ? tn('eiland.einsatz.text', einsatz) : t('eiland.zugSteht')}
-            </p>
+            <p className="ei-knopf ei-zuruecksetzen ei-zugsteht">{t('eiland.zugSteht')}</p>
           </>
         ) : (
           <>
@@ -1267,14 +1475,14 @@ export function Karte({
               className="ei-abgeben"
               data-stand={stand}
               disabled={wartet}
-              onClick={() => onAbgeben(wahl)}
+              onClick={() => onAbgeben(alsListe(zettel))}
             >
-              {wartet ? t('eiland.wirdGesendet') : wahl.length === 0 ? t('eiland.passen') : t('eiland.abgeben')}
+              {wartet ? t('eiland.wirdGesendet') : verteilt === 0 ? t('eiland.passen') : t('eiland.abgeben')}
             </button>
             <button
               type="button"
               className="ei-knopf ei-zuruecksetzen"
-              disabled={wahl.length === 0 || wartet}
+              disabled={verteilt === 0 || wartet}
               onClick={zuruecksetzen}
             >
               {t('eiland.zuruecksetzen')}
@@ -1293,6 +1501,7 @@ function feldName(
   eigenerSitz: number,
   ornament: number | null,
   bauwerk: number | null,
+  zustand: { stufe: number; umkaempft: boolean; bruecke: boolean; gelegt: number },
 ): string {
   /*
    * Eine Aufzaehlung, kein Satz: Die Teile stehen mit Komma hintereinander,
@@ -1316,8 +1525,12 @@ function feldName(
           : 'eiland.feld.fremd',
     ),
   ];
+  if (zustand.umkaempft) teile.push(t('eiland.feld.umkaempft'));
+  if (zustand.stufe === 2 && besitzer !== null) teile.push(t('eiland.feld.befestigt'));
+  if (zustand.bruecke) teile.push(t('eiland.feld.bruecke'));
   if (ornament !== null) teile.push(t(ornament === 0 ? 'eiland.feld.stadt' : 'eiland.feld.brunnen'));
   if (bauwerk !== null) teile.push(t(bauwerk === 0 ? 'eiland.feld.bauStadt' : 'eiland.feld.bauBrunnen'));
+  if (zustand.gelegt > 0) teile.push(tn('eiland.feld.kacheln', zustand.gelegt));
   return teile.join(', ');
 }
 
@@ -1508,7 +1721,8 @@ function Regeltext(): React.JSX.Element {
         <li>{t('eiland.regel.runde')}</li>
         <li>{t('eiland.regel.grenze')}</li>
         <li>{mitFett(t('eiland.regel.gleichzeitig'), 'strong')}</li>
-        <li>{mitFett(t('eiland.regel.einsatz'), 'strong')}</li>
+        <li>{mitFett(t('eiland.regel.erobern'), 'strong')}</li>
+        <li>{mitFett(t('eiland.regel.verstaerken'), 'strong')}</li>
         <li>{t('eiland.regel.ende')}</li>
       </ol>
       <h3>{t('eiland.regel.ornamente.titel')}</h3>
