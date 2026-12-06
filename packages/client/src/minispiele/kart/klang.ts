@@ -551,7 +551,8 @@ export class KartKlang {
 
     if (jetzt.stufe > v.stufe && jetzt.stufe >= 0) KLANG.stufe(jetzt.stufe);
     if (jetzt.boost > 0 && (v.boost <= 0 || jetzt.boost > v.boost + 0.3)) KLANG.schub(jetzt.boost > 1.2);
-    if (!v.luft && jetzt.luft && k.vy > 3) KLANG.sprung();
+    // Der flache Hüpfer beim Drift-Tippen ist kein Sprung: Er klänge sonst bei jedem Drift.
+    if (!v.luft && jetzt.luft && k.vy > 3 && !k.huepfer) KLANG.sprung();
     if (v.luft && !jetzt.luft) KLANG.landen();
     if (!v.gleiter && jetzt.gleiter) KLANG.schirm();
     if (v.rettung <= 0 && jetzt.rettung > 0) KLANG.moewe();

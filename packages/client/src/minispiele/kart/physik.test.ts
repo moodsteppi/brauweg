@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Eingabe, MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
-import { PROBE_RING as BURGHOF, baueStrecke, lageAuf, ortVon } from './strecke';
+import { PROBE_RING as BURGHOF, baueStrecke, lageAuf, ortAufWeg, ortVon } from './strecke';
+import { BURGHOF_RING } from './strecken';
 
 const strecke = baueStrecke(BURGHOF);
 const DT = 1 / 60;
 
 function fahre(k: Kart, sekunden: number, eingabe: Eingabe = { lenken: 0, drift: false }): void {
   for (let t = 0; t < sekunden; t += DT) schritt(k, eingabe, strecke, DT, t);
+}
+
+/** Drift antippen und halten, bis der Hüpfer gelandet ist und der Drift greift. */
+function driftAn(k: Kart, seite: 1 | -1): void {
+  // Die Seite gilt ab dem Antippen; in der Luft geradeaus, damit das Kart nicht schon vor dem Drift abbiegt.
+  schritt(k, { lenken: seite, drift: true }, strecke, DT);
+  for (let i = 0; i < 60 && k.drift === 0; i += 1) schritt(k, { lenken: 0, drift: true }, strecke, DT);
 }
 
 describe('Strecke', () => {
@@ -71,8 +79,8 @@ describe('Fahrphysik', () => {
   it('lädt beim Driften die Stufen und gibt beim Loslassen Schub', () => {
     const k = startKart(strecke, 0);
     fahre(k, 2.5);
-    // Einlenken setzt die Driftseite, Gegenlenken hält den Drift weit (sonst ginge es an die Wand).
-    schritt(k, { lenken: 1, drift: true }, strecke, DT);
+    // Einlenken beim Hüpfer setzt die Driftseite, Gegenlenken hält den Drift weit (sonst ginge es an die Wand).
+    driftAn(k, 1);
     fahre(k, 2.6, { lenken: -1, drift: true });
     expect(k.drift).toBe(1);
     expect(stufe(k.ladung)).toBe(2);
@@ -88,7 +96,7 @@ describe('Fahrphysik', () => {
     const mit = startKart(strecke, 0);
     for (const k of [gegen, mit]) {
       fahre(k, 2.5);
-      schritt(k, { lenken: 1, drift: true }, strecke, DT);
+      driftAn(k, 1);
     }
     const r0 = gegen.rich;
     const m0 = mit.rich;
@@ -105,6 +113,7 @@ describe('Fahrphysik', () => {
   it('setzt weich ein: in den ersten Takten dreht der Drift kaum mehr als normales Lenken', () => {
     const k = startKart(strecke, 0);
     fahre(k, 2.5);
+    driftAn(k, 1);
     const r0 = k.rich;
     for (let i = 0; i < 4; i += 1) schritt(k, { lenken: 0.5, drift: true }, strecke, DT);
     const frueh = Math.abs(k.rich - r0) / (4 * DT);
@@ -120,19 +129,51 @@ describe('Fahrphysik', () => {
   it('rutscht: im Drift zeigt die Nase weiter in die Kurve, als das Kart fährt', () => {
     const k = startKart(strecke, 0);
     fahre(k, 2.5);
-    schritt(k, { lenken: 1, drift: true }, strecke, DT);
+    driftAn(k, 1);
     fahre(k, 0.5, { lenken: 0.6, drift: true });
     expect(k.drift).toBe(1);
     expect(k.rich - k.fahrt).toBeGreaterThan(0.15);
   });
 
-  it('hüpft beim Drücken, und ein Trick in der Luft gibt bei der Landung mehr Schub', () => {
+  it('hüpft beim Antippen wirklich ab, aber ein flacher Hüpfer gibt keinen Schub', () => {
+    // Robin, 06.12.: Antippen ist ein kleiner Sprung — sonst wäre Dauertippen schneller als Fahren.
     const k = startKart(strecke, 0);
     fahre(k, 2.5);
+    const boden = k.y;
     schritt(k, { lenken: 0, drift: true }, strecke, DT);
-    schritt(k, { lenken: 0, drift: true }, strecke, DT);
-    expect(k.hupf).toBeGreaterThan(0);
-    fahre(k, 0.5);
+    schritt(k, { lenken: 0, drift: false }, strecke, DT);
+    expect(k.luft).toBe(true);
+    expect(k.huepfer).toBe(true);
+    let hoch = 0;
+    let dauer = 0;
+    while (k.luft && dauer < 2) {
+      schritt(k, { lenken: 0, drift: false }, strecke, DT);
+      hoch = Math.max(hoch, k.y - boden);
+      dauer += DT;
+    }
+    expect(hoch).toBeGreaterThan(0.3);
+    expect(dauer).toBeGreaterThan(0.25);
+    expect(dauer).toBeLessThan(0.45);
+    expect(k.boost).toBe(0);
+    // Dauertippen: kein Schub, und schneller als normales Fahren ist man damit auch nicht.
+    for (let i = 0; i < 6; i += 1) {
+      schritt(k, { lenken: 0, drift: true }, strecke, DT);
+      fahre(k, 0.4);
+    }
+    expect(k.boost).toBe(0);
+  });
+
+  it('die Driftseite steht beim Hüpfer fest, auch wenn man danach anders lenkt', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
+    schritt(k, { lenken: -1, drift: true }, strecke, DT);
+    fahre(k, 0.6, { lenken: 0.4, drift: true });
+    expect(k.drift).toBe(-1);
+  });
+
+  it('ein Trick in der Luft gibt bei der Landung mehr Schub', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
     // Absprung wie von einer Schanze, dann in der Luft antippen.
     k.y = 1;
     k.vy = 6;
@@ -190,5 +231,42 @@ describe('Bots und Runden', () => {
     b.weg = 300;
     c.ziel = 80;
     expect(reihenfolge([a, b, c])).toEqual([2, 1, 0]);
+  });
+});
+
+describe('Hüpfer an Schanze und Kante', () => {
+  const mitSchanze = baueStrecke(BURGHOF_RING);
+  // Die Kuppe auf dem Feldweg: Die erste Schanze ist die Gleitrampe, dort hebt man ohnehin an der Kante ab.
+  const schanze = mitSchanze.schanzen[1]!;
+
+  /** Fährt mit Höchstfahrt auf die Schanze zu; `tippen` = so viele Meter davor antippen (null = gar nicht). */
+  function anlauf(tippen: number | null): { hoch: number; boost: number; schub: number } {
+    const o = ortAufWeg(mitSchanze, schanze.s - 14, schanze.quer);
+    const k = startKart(mitSchanze, 0);
+    const l = lageAuf(mitSchanze, o.x, o.z, -1, o.y);
+    Object.assign(k, { x: o.x, z: o.z, y: o.y, boden: o.y, index: l.index, sAlt: l.s, sicherS: l.s, weg: l.s, rich: Math.atan2(o.tz, o.tx), fahrt: Math.atan2(o.tz, o.tx), tempo: MAX });
+    let getippt = false;
+    let hoch = 0;
+    let warLuft = false;
+    for (let t = 0; t < 4; t += DT) {
+      const d = schanze.s - lageAuf(mitSchanze, k.x, k.z, k.index, k.y).s;
+      const tipp = tippen !== null && !getippt && d < tippen;
+      if (tipp) getippt = true;
+      // Lenken auf der Linie halten; nach dem Sprung zählt nur, was bei der Landung herauskommt.
+      schritt(k, { lenken: 0, drift: tipp }, mitSchanze, DT);
+      hoch = Math.max(hoch, k.y - o.y);
+      if (k.luft && !k.huepfer) warLuft = true;
+      if (warLuft && !k.luft) return { hoch, boost: k.boost, schub: k.schub };
+    }
+    return { hoch, boost: k.boost, schub: k.schub };
+  }
+
+  it('wer auf der Schanze hüpft, fliegt höher und bekommt bei der Landung den Trick-Schub', () => {
+    const ohne = anlauf(null);
+    const mit = anlauf(2.5);
+    expect(mit.hoch).toBeGreaterThan(ohne.hoch);
+    expect(ohne.boost).toBeLessThan(0.5);
+    expect(mit.boost).toBeGreaterThan(0.8);
+    expect(mit.schub).toBe(2);
   });
 });
