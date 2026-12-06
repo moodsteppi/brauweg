@@ -79,7 +79,7 @@ describe('Mememory im neuen Hub', () => {
     await durchatmen();
     expect(sucheStarten).toHaveBeenCalledWith('mememory');
     expect(screen.getByRole('heading', { name: 'Mitspieler suchen' })).toBeInTheDocument();
-    expect(screen.getByText(/wird mit Bots aufgefüllt/)).toBeInTheDocument();
+    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
   });
 
   it('KI-Match: zwei Gegner mit eigener Stufe gehen sitzweise an den Tisch', async () => {

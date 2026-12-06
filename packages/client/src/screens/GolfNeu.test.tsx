@@ -149,12 +149,14 @@ describe('GolfNeu: Einstieg', () => {
     expect(sucheStarten.mock.calls[0]?.[1]).toBe(EISBERG.config);
     expect(createTable).not.toHaveBeenCalled();
 
-    // Die Suche zeigt die Wartenden mit Namen.
+    // Die Suche zeigt nur Restzeit und einen neutralen Satz — keine Wartenden,
+    // keine Zahl, keine Bots (Robin, 06.12.2026).
     expect(screen.getByRole('heading', { name: 'Mitspieler suchen' })).toBeInTheDocument();
     expect(screen.getByText('Golf · Eisberg')).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent('23');
-    expect(screen.getByText('Tom')).toBeInTheDocument();
-    expect(screen.getByText('2 Spieler gefunden')).toBeInTheDocument();
+    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.queryByText('Tom')).toBeNull();
+    expect(screen.queryByText(/Spieler gefunden|Bots/)).toBeNull();
   });
 
   it('die Suche verträgt einen Server, der keine Wartenden schickt', async () => {
@@ -164,7 +166,7 @@ describe('GolfNeu: Einstieg', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Quick-Play/ }));
     await durchatmen();
     expect(screen.getByRole('timer')).toHaveTextContent('30');
-    expect(document.querySelector('[data-golf-wartende]')).toHaveAttribute('data-golf-wartende', '0');
+    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
   });
 
   it('„Gegen Bots" legt den Tisch mit Kurs, Botzahl und Stärke an — der Regelsatz ist der der Spielart', async () => {

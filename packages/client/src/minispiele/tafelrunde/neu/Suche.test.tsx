@@ -5,57 +5,33 @@ import { Ladebild } from './Ladebild';
 import { SucheSeite } from './Suche';
 
 /*
- * Die Suche zeigt die Restzeit und die Wartenden mit Bild und Namen, in der
- * Reihenfolge des Eintreffens. Ohne Bild ein Buchstabe, nie ein leeres
- * `<img>`. Dazu das Ladebild, das dieselbe Wartezeit danach fortsetzt.
+ * Die Suche zeigt nur die Restzeit und einen neutralen Satz — keine
+ * Wartenden, keine Zahl, kein Wort über Bots (Robin, 06.12.2026: Wer las,
+ * dass er allein sucht und gleich Bots kommen, ist gegangen). Dazu das
+ * Ladebild, das dieselbe Wartezeit danach fortsetzt.
  */
 
 describe('Suche', () => {
-  it('Restzeit und Wartende, wie sie einlaufen', () => {
+  it('Restzeit und neutraler Satz, ohne Wartende, Zahl oder Bots', () => {
     const onAbbrechen = vi.fn();
-    const { container, rerender } = render(
+    const { container } = render(
       <SucheSeite
         sekunden={27}
-        suchende={1}
-        wartende={[{ id: 'a', name: 'Robin', bildUrl: '/bild/robin.webp' }]}
-        onAbbrechen={onAbbrechen}
-      />,
-    );
-    expect(screen.getByRole('timer')).toHaveTextContent('27');
-    expect(screen.getByText('Robin')).toBeInTheDocument();
-    expect(container.querySelector('img')).toHaveAttribute('src', '/bild/robin.webp');
-    expect(screen.getByText(/bleibt es dabei, wird mit Bots aufgefüllt/)).toBeInTheDocument();
-
-    rerender(
-      <SucheSeite
-        sekunden={21}
         suchende={2}
         wartende={[
           { id: 'a', name: 'Robin', bildUrl: '/bild/robin.webp' },
-          { id: 'b', name: 'tom', bildUrl: null },
+          { id: 'b', name: 'Tom', bildUrl: null },
         ]}
         onAbbrechen={onAbbrechen}
       />,
     );
-    const namen = screen.getAllByRole('listitem').map((li) => li.textContent);
-    expect(namen).toEqual(['Robin', 'Ttom']);
-    expect(screen.getByText('2 Spieler da')).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('27');
+    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.queryByText('Robin')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).not.toMatch(/Bot|Spieler da|niemand/);
     fireEvent.click(screen.getAllByRole('button', { name: 'Suche abbrechen' })[0]!);
     expect(onAbbrechen).toHaveBeenCalled();
-  });
-
-  it('ein Server ohne Wartende zaehlt weiter mit `suchende`', () => {
-    render(<SucheSeite sekunden={10} suchende={3} wartende={[]} onAbbrechen={() => {}} />);
-    expect(screen.getByText('3 Spieler da')).toBeInTheDocument();
-  });
-
-  it('ein ausgefallenes Profilbild wird zum Buchstaben', () => {
-    const { container } = render(
-      <SucheSeite sekunden={5} suchende={1} wartende={[{ id: 'a', name: 'Ida', bildUrl: '/weg.webp' }]} onAbbrechen={() => {}} />,
-    );
-    fireEvent.error(container.querySelector('img')!);
-    expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('[data-ersatz]')).toHaveTextContent('I');
   });
 });
 

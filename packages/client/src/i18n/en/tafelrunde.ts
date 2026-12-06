@@ -48,7 +48,6 @@ export default {
 
   // Suche
   'tafelrunde.ui.suche.abbrechen': 'Stop searching',
-  'tafelrunde.ui.suche.niemand': 'Nobody else yet - if it stays that way, bots fill in.',
 
   // Tisch erstellen
   'tafelrunde.ui.erstellen.unter': 'Tafelrunde · table with code',
@@ -211,11 +210,9 @@ export default {
   'tafelrunde.ui.neu.verlassen.ja': 'Leave',
   'tafelrunde.ui.neu.verlassen.nein': 'Keep playing',
   'tafelrunde.ui.neu.suche.titel': 'Looking for players',
-  'tafelrunde.ui.neu.suche.gefunden.eins': '{n} player here',
-  'tafelrunde.ui.neu.suche.gefunden.mehr': '{n} players here',
+  'tafelrunde.ui.neu.suche.laeuft': 'Putting your table together …',
   'tafelrunde.ui.neu.suche.restzeit': '{n} seconds left',
   'tafelrunde.ui.neu.suche.sekunden': 'seconds',
-  'tafelrunde.ui.neu.suche.botsFuellen': 'Any empty seats at the end are filled with bots.',
   'tafelrunde.ui.neu.wartesaal.codeAntippen': 'Tap the code to copy it',
   'tafelrunde.ui.neu.wartesaal.teilen': 'Share link',
   'tafelrunde.ui.neu.wartesaal.einladen': 'Invite friends',

@@ -187,9 +187,10 @@ describe('Quick-Play', () => {
     const blatt = screen.getByRole('dialog', { name: 'Quick-Play: Doppelkopf' });
     expect(within(blatt).getByText('Suche Mitspieler …')).toBeInTheDocument();
     expect(within(blatt).getByRole('timer')).toHaveTextContent('0:24');
-    // Man selbst heißt „Du", die anderen mit Namen.
-    expect(within(blatt).getByText('Du')).toBeInTheDocument();
-    expect(within(blatt).getByText('Kiebitz')).toBeInTheDocument();
+    // Keine Wartenden, keine Zahl, kein Wort über Bots (Robin, 06.12.2026).
+    expect(within(blatt).getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(within(blatt).queryByText('Kiebitz')).toBeNull();
+    expect(within(blatt).queryByText(/Bots/)).toBeNull();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);

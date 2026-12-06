@@ -59,9 +59,6 @@ export default {
   'mememory.suche.titel': 'Finding players',
   'mememory.suche.unter': 'Mememory · Online match',
   'mememory.suche.abbrechen': 'Cancel search',
-  'mememory.suche.allein': 'Nobody else yet - if it stays that way, bots fill the table.',
-  'mememory.suche.gefunden.eins': '{n} player found',
-  'mememory.suche.gefunden.mehr': '{n} players found',
 
   'mememory.fehler.suche': 'The search failed. Try again?',
   'mememory.fehler.sucheBeendet': 'The search was ended. Try again?',

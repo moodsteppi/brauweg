@@ -101,7 +101,7 @@ describe('Filler zu viert: Menue', () => {
     await durchatmen();
     expect(sucheStarten).toHaveBeenCalledWith('filler', expect.objectContaining({ variante: 'extreme' }), 4);
     expect(createTable).not.toHaveBeenCalled();
-    expect(screen.getByText(/gegen drei Bots/)).toBeInTheDocument();
+    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
   });
 
   it('Suche in Extreme 1v1 schickt zwei Sitze', async () => {
