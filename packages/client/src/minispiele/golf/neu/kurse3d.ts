@@ -43,7 +43,11 @@ export interface Kachelwahl {
 export interface Vorratsteil {
   /** Dateiname ohne Endung unter `<kurs>/modelle/`. */
   modell: string;
-  /** Burghof-Modell, das einspringt, solange das eigene fehlt. Ohne Angabe bleibt der Platz leer. */
+  /**
+   * Burghof-Modell, das einspringt, solange das eigene fehlt. Ohne Angabe bleibt der Platz leer.
+   * `kurs/name` leiht das Modell eines anderen Kurses (`piratenbucht/palme`) — seit dem
+   * 06.12.2026 für die Expertenkurse, damit dort keine Burgmauer und kein Fachwerk steht.
+   */
   ersatz?: string;
   /** Höhe in Einheiten, von–bis; der Generator würfelt dazwischen. Die Modelle sind auf Höhe 1 genormt. */
   hoehe: readonly [number, number];
@@ -56,6 +60,7 @@ export interface Vorratsteil {
 /** Ein Teil mit fester Rolle (Blickfang, Kulissenwand, Hindernisturm, Bahnmauer). */
 export interface Rollenteil {
   modell: string;
+  /** Wie bei `Vorratsteil.ersatz`: Burghof-Modell oder `kurs/name`. */
   ersatz?: string;
   /**
    * Maßstab in Einheiten. Bei Modellen auf Höhe 1 ist das die Höhe; die
@@ -409,7 +414,8 @@ const WOLKENINSELN: Kurs3d = {
     mauer: { datei: 'mauer', ersatz: 'mauer', ersatzTon: '#c4c0b8', farbe: '#a49c90' },
     sand: { datei: 'sand', ersatz: 'sand', farbe: '#ecd8a8' },
     // Die Wolkendecke in der Kluft. Ein blau getöntes Burgwasser wäre hier falsch — lieber reines Weiß.
-    wasser: { datei: 'wasser', farbe: '#f4f8fd' },
+    // Leicht abgetönt: in der hellen Mittagssonne war die Kachel sonst reines Weiß ohne Wolkenform.
+    wasser: { datei: 'wasser', farbe: '#f4f8fd', ton: '#cfd9ea' },
     eis: { datei: 'eis', farbe: '#cfeaf5' },
     dach: { datei: 'dach', ersatz: 'dach', farbe: '#b8473a' },
   },
@@ -435,8 +441,10 @@ const WOLKENINSELN: Kurs3d = {
   },
   umlandTon: [1, 1, 1],
   modelle: {
-    blickfang: { modell: 'windmuehle', ersatz: 'torhaus', mass: 7.5, breit: 1.29, tief: 0.43 },
-    kulissenwand: { modell: 'felsinsel', ersatz: 'mauerstueck', mass: 10, breit: 1, tief: 0.37 },
+    // Ohne eigene Windmühle bleibt der Platz hinter dem Loch frei — ein Burgtor im Himmel sah fremd aus.
+    blickfang: { modell: 'windmuehle', mass: 7.5, breit: 1.29, tief: 0.43 },
+    // Die Felswand der Piratenbucht statt der Burgmauer: Fels passt zu Inseln im Himmel.
+    kulissenwand: { modell: 'felsinsel', ersatz: 'piratenbucht/felswand', mass: 10, breit: 1, tief: 0.5 },
     hindernisturm: { modell: 'turm', ersatz: 'turm', mass: 2.7, breit: 0.61, tief: 0.61 },
     bahnmauer: { modell: 'bahnmauer', ersatz: 'bahnmauer' },
     gross: [
@@ -487,8 +495,9 @@ const VULKANGIPFEL: Kurs3d = {
     // Asche: derselbe Bremser wie Sand, grau.
     sand: { datei: 'sand', ersatz: 'sand', ersatzTon: '#a8a09a', farbe: '#8e8682' },
     wasser: { datei: 'wasser', ersatz: 'wasser', ersatzTon: '#ff8a2a', farbe: '#ff6a1a' },
-    // Obsidian: schwarz glänzend, muss sich klar vom grünen Bahnboden abheben.
-    eis: { datei: 'eis', farbe: '#2a2630' },
+    // Obsidian: violett glänzend, klar anders als der grüne Bahnboden — aber nicht schwarz:
+    // eine schwarze Brücke über der Lava sah in der Probe aus wie ein Loch.
+    eis: { datei: 'eis', farbe: '#6a5a8e' },
     dach: { datei: 'dach', ersatz: 'dach', farbe: '#5a2a22' },
   },
   panorama: { streifen: ['panorama-1', 'panorama-2'], ersatzTon: '#ff9a6a' },
@@ -514,12 +523,15 @@ const VULKANGIPFEL: Kurs3d = {
   },
   umlandTon: [1, 1, 1],
   modelle: {
-    blickfang: { modell: 'vulkan', ersatz: 'turm', mass: 7.5, breit: 0.61, tief: 0.61 },
-    kulissenwand: { modell: 'basaltwand', ersatz: 'mauerstueck', mass: 10, breit: 1, tief: 0.37 },
+    // Ohne eigenes Vulkanmodell bleibt der Platz hinter dem Loch frei — ein Burgturm stünde dort falsch,
+    // die Vulkane malt das Panorama.
+    blickfang: { modell: 'vulkan', mass: 7.5, breit: 0.61, tief: 0.61 },
+    // Die Felswand der Piratenbucht statt der Burgmauer.
+    kulissenwand: { modell: 'basaltwand', ersatz: 'piratenbucht/felswand', mass: 10, breit: 1, tief: 0.5 },
     hindernisturm: { modell: 'basaltsaeule', ersatz: 'turm', mass: 2.5, breit: 0.61, tief: 0.61 },
     bahnmauer: { modell: 'bahnmauer', ersatz: 'bahnmauer' },
-    // Grüne Bäume und Fachwerk stünden auf dem Vulkan falsch: ohne eigenes Modell bleibt die äußere Reihe leer.
-    gross: [{ modell: 'felsnadel', hoehe: [4, 5.5], breit: 0.8 }],
+    // Grüne Laubbäume und Fachwerk stünden auf dem Vulkan falsch; Palmen passen auf eine Vulkaninsel.
+    gross: [{ modell: 'felsnadel', ersatz: 'piratenbucht/palme', hoehe: [5.2, 6.4], breit: 0.96, baum: true }],
     mittel: [
       { modell: 'kisten', ersatz: 'kisten', hoehe: [1.1, 1.3], breit: 1.09 },
       { modell: 'faesser', ersatz: 'faesser', hoehe: [1.3, 1.5], breit: 1 },

@@ -80,11 +80,16 @@ describe('Kurse der Bühne', () => {
     }
   });
 
-  it('jedes Ersatzmodell ist eines, das der Burghof wirklich hat', () => {
+  it('jedes Ersatzmodell ist eines, das der Burghof (oder der genannte Kurs) wirklich hat', () => {
     const burghof = new Set(modellwuensche(kursVon('burghof')).map((m) => m.modell));
     for (const kurs of KURSE3D) {
       for (const wunsch of modellwuensche(kurs)) {
-        if (wunsch.ersatz !== undefined) expect(burghof.has(wunsch.ersatz), `${kurs.kennung}: ${wunsch.modell} → ${wunsch.ersatz}`).toBe(true);
+        if (wunsch.ersatz === undefined) continue;
+        const [aus, name] = wunsch.ersatz.split('/');
+        // `kurs/name` leiht bei einem anderen Kurs — dann muss der es selbst führen.
+        const vorrat = name ? new Set(modellwuensche(kursVon(aus)).map((m) => m.modell)) : burghof;
+        if (name) expect(kursVon(aus).kennung, `${kurs.kennung}: Kurs ${aus}`).toBe(aus);
+        expect(vorrat.has(name ?? wunsch.ersatz), `${kurs.kennung}: ${wunsch.modell} → ${wunsch.ersatz}`).toBe(true);
       }
     }
   });

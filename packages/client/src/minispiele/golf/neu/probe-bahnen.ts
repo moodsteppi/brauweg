@@ -16,6 +16,7 @@
  * (probe-bahnen.test.ts sagt, welche es tut).
  */
 
+import { NEUE_KARTEN } from '../karten/neu';
 import type { Karte } from '../karte';
 import { TESTBAHN_HOEHE } from '../testbahnen';
 import { BURGTOR } from './probe-bahn';
@@ -95,7 +96,14 @@ export const PROBEBAHNEN: Readonly<Record<string, Probebahn>> = {
   zonen: { karte: PROBE_ZONEN },
 };
 
-/** Die Bahn zu einer Kennung; unbekannt oder leer ist das Burgtor. */
+/**
+ * Die Bahn zu einer Kennung; unbekannt oder leer ist das Burgtor. Neben den
+ * drei Probebahnen geht jede echte neue Bahn über ihre Kennung
+ * (`?bahn=neu-vulkangipfel-1-basaltsaeulen`) — so lassen sich neue Kurse
+ * ohne Server und Tisch ansehen (seit dem 06.12.2026, für die Expertenkurse).
+ */
 export function probebahn(kennung: string | null | undefined): Probebahn {
-  return (kennung !== null && kennung !== undefined && PROBEBAHNEN[kennung]) || PROBEBAHNEN.burgtor;
+  if (kennung === null || kennung === undefined) return PROBEBAHNEN.burgtor;
+  const echt = NEUE_KARTEN.find((k) => k.id === kennung);
+  return PROBEBAHNEN[kennung] ?? (echt ? { karte: echt } : PROBEBAHNEN.burgtor);
 }
