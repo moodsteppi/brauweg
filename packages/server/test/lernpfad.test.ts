@@ -320,7 +320,8 @@ test('die Uebungsrunde endet nach einer Runde und zaehlt fuer die Serie', async 
 test('Bauernskat und Poker lassen sich an einem Tag durchlernen und teilen dieselbe Serie', async (t) => {
   const s = await setup();
   t.after(() => s.close());
-  for (const spiel of ['bauernskat', 'easypoker']) {
+  // Seit dem 06.12.2026 auch die Quizpfade für Zauberer, Cambio, Mau-Mau, Schwimmen, Golf und Kegeln.
+  for (const spiel of ['bauernskat', 'easypoker', 'wizard', 'cambio', 'maumau', 'schwimmen', 'golf', 'kegeln']) {
     const url = '/api/lernpfad/spiel/' + spiel;
     const anfang = await s.app.inject({ method: 'GET', url, headers: s.kopf });
     assert.equal(anfang.statusCode, 200);
