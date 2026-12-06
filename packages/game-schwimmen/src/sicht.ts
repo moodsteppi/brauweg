@@ -20,7 +20,14 @@ export interface SchwimmenSicht {
   readonly hand: readonly Karte[];
   /** Punkte der eigenen Hand — dieselbe Zählung wie beim Aufdecken. */
   readonly handPunkte: number;
+  /**
+   * Die offene Mitte. Während der Geberwahl leer: Dann liegt dort die zweite
+   * Hand des Gebers verdeckt, und die sieht niemand — auch der Geber nicht
+   * (Tom, 06.12.2026: „Die 3 anderen sind aber verdeckt“).
+   */
   readonly mitte: readonly Karte[];
+  /** Wie viele Karten verdeckt in der Mitte liegen (3 während der Geberwahl, sonst 0). */
+  readonly mitteVerdeckt: number;
   readonly leben: readonly number[];
   readonly klopfer: number | null;
   readonly letzterZug: LetzterZug | null;
@@ -51,7 +58,8 @@ export function sichtFuer(p: Partie, ich: number | null): SchwimmenSicht {
     amZug: zug,
     hand: hand.map(karteZu),
     handPunkte: hand.length === 3 ? punkte(hand, p.regeln.asse) : 0,
-    mitte: p.mitte.map(karteZu),
+    mitte: p.phase === 'geberwahl' ? [] : p.mitte.map(karteZu),
+    mitteVerdeckt: p.phase === 'geberwahl' ? p.mitte.length : 0,
     leben: [...p.leben],
     klopfer: p.klopfer,
     letzterZug: p.letzterZug,

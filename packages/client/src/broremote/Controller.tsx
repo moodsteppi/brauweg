@@ -122,8 +122,8 @@ export function Controller({ layout, senden, bau, gegner = [] }: { layout: Layou
         <p className="bb-itembeschreibung">{magie.beschreibung}</p>
       </> : <div className="bb-itemwartet"><ItemBild /><div><strong>Zufälliges Item in {bau.itemIn ?? 0} s</strong><small>Weiterbauen! Dein Nachschub kommt von allein.</small></div></div>}
       {bau.anker ? <p className="bb-itemaktiv"><BroIcon name="anker" /> Turmanker aktiv · {Math.ceil(bau.anker)} s</p> : null}
-      <details className="bb-itemhilfe"><summary>Welche Items gibt es?</summary><p>Ein Platz, ein zufälliges Item. Das Bauen wartet, bis du es eingesetzt hast. Dein Turm und die Gegner bewegen sich weiter. Im Solotraining erhältst du nur hilfreiche Items.</p>{Object.entries(FAHIGKEITEN).map(([art, f]) => <p key={art}><strong>{f.name}: </strong>{f.beschreibung}</p>)}</details>
+      <details className="bb-itemhilfe"><summary>Welche Items gibt es?</summary><p>Ein Platz, ein zufälliges Item. Das Bauen wartet, bis du es eingesetzt hast. Dein Turm und die Gegner bewegen sich weiter. Wenn du allein baust, erhältst du nur hilfreiche Items.</p>{Object.entries(FAHIGKEITEN).map(([art, f]) => <p key={art}><strong>{f.name}: </strong>{f.beschreibung}</p>)}</details>
     </section>}
-    <div className="br-controllerfuss"><span>{platzierung ? 'Steg auf dem großen Bildschirm ausrichten.' : 'Schau auf den großen Bildschirm.'}</span><button type="button" className="br-link" aria-pressed={summen} onClick={() => setSummen(s => !s)}>Haptik {summen ? 'an' : 'aus'}</button></div>
+    <div className="br-controllerfuss"><span>{platzierung ? 'Steg auf dem Spielfeld ausrichten.' : 'Schau auf das Spielfeld.'}</span><button type="button" className="br-link" aria-pressed={summen} onClick={() => setSummen(s => !s)}>Haptik {summen ? 'an' : 'aus'}</button></div>
   </div>;
 }

@@ -711,3 +711,24 @@
 }
 
 .br-ordnung .bt-inventar .bt-arsenal-schliessen { grid-column:1/-1; min-height:44px; color:#ffe09a; }
+
+.br-seite.br-baupaar { background: #102a20; color: #fff3da; }
+.br-baupaar .br-baukarte, .br-baupaar .br-panel, .br-baupaar .br-verbindungszeile {
+  background: #203d31; border: 1px solid #827652; color: #fff3da;
+}
+.br-baukarte, .br-baukoppeln { max-width: 32rem; margin-inline: auto; padding: 1rem; border-radius: 12px; }
+.br-baukarte { display: grid; gap: .75rem; }
+.br-baukarte h1, .br-baukarte p { margin: 0; }
+.br-bauillustration { width: 100%; aspect-ratio: 2.8; object-fit: cover; border-radius: 6px; }
+.br-baupaar .br-knopf { background: #47321e; border: 6px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 7px; color: #fff3da; }
+.br-baupaar .br-baukoppeln { text-align: center; }
+.br-baukoppeln .br-qr { max-width: 100%; background: white; }
+.br-baukoppeln input { width: 100%; box-sizing: border-box; }
+.br-baupaar .br-lobby { display: block; }
+.br-baupaar .br-marke span, .br-baupaar .br-link { color: #ebcb88; }
+.br-baupaar .br-leise, .br-baupaar .br-spieltitel p { color: #c9d6c6; }
+.br-baupaar .bb-baubuttons .br-steuertaste {
+  color: #fff3da; background: #294a38; border-color: #9c895c;
+}
+.br-baupaar .bb-baubuttons .br-gedrueckt { background: #846636; }

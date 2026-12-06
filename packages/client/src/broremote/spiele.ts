@@ -1,3 +1,4 @@
+import { hatLan } from "./transport";
 import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
@@ -15,7 +16,7 @@ export const BRO_SPIELE: readonly {
     id: "building",
     name: "Bro Building Battle",
     bild: zeichnung("building") ?? "/broremote/baumeister.webp",
-    spieler: "1–4 Spieler",
+    spieler: "2 Handys · App zu App",
   },
   {
     id: "brotanks",
@@ -54,3 +55,5 @@ export function useKegelnFrei(): boolean {
   }, []);
   return frei;
 }
+
+export const broSpielVerfuegbar = (id: Spiel): boolean => id !== "building" || hatLan();

@@ -13,10 +13,13 @@
 .sw-hand {
   position: relative;
   z-index: 4;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, min(28vw, 120px));
   justify-content: center;
   gap: 0.6rem;
   padding: 0.4rem 0.6rem calc(0.8rem + env(safe-area-inset-bottom));
 }
-.sw-karte-gross { width: min(26vw, 110px); aspect-ratio: 1 / 1.452; padding: 0; border: 0; }
+/* Feste Breite am Knopf, der Inhalt (Bild, gezeichnete Zahlkarte) füllt ihn ganz. */
+.sw-karte-gross { width: 100%; aspect-ratio: 1 / 1.452; padding: 0; border: 0; }
+.sw-online .sw-karte > :is(.pc-img, .pc-text) { display: block; width: 100%; height: 100%; }
 .mau-abrechnung-tabelle tr.is-verlust th { color: #8a2a1c; }

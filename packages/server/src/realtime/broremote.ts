@@ -69,7 +69,7 @@ export class BroRemoteGateway {
         }
         let kennung: string;
         do { kennung = randomBytes(4).toString('hex').toUpperCase(); } while (this.raeume.has(kennung));
-        raum = new BroRaum({ raum: kennung, jetzt: Date.now, zufall: () => randomBytes(16).toString('hex'), senden: this.senden, trennen: v => this.leitungen.get(v)?.close() });
+        raum = new BroRaum({ bauZugang: 'gesperrt', raum: kennung, jetzt: Date.now, zufall: () => randomBytes(16).toString('hex'), senden: this.senden, trennen: v => this.leitungen.get(v)?.close() });
         this.raeume.set(kennung, { raum, seit: jetzt });
         raum.anmelden(id, { v: 1, art: 'gastgeber', schluessel: raum.hostSchluessel });
       } else {

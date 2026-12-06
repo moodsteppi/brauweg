@@ -620,6 +620,7 @@ td {
 .pc-ecke--rot .pc-ecke-tinte {
   fill: #b2382c;
 }
+.pc-ecke--kreuz .pc-ecke-tinte { fill: #1e8f45; } /* deutlich heller als Pik (#26402c) */
 .pc-ecke--z .pc-ecke-tinte {
   fill: #c1962f;
 }
@@ -639,6 +640,10 @@ td {
 .pc-text svg { display: block; width: 100%; height: 100%; }
 .pc-text-tinte { fill: #10171b; }
 .pc-text.pc-red .pc-text-tinte { fill: #b3231b; }
+/* Kreuz dunkelgrün, damit es nicht wie Pik aussieht (06.12.2026). */
+.pc-text.pc-kreuz .pc-text-tinte { fill: #17643a; }
+/* Zahlkarte für Bildblätter ohne Sieben und Acht: helles Papier wie die Blätter. */
+.pc-zahl-papier { fill: #eef1f5; stroke: #d9dee5; stroke-width: 1; }
 .pc-text--z .pc-text-tinte { fill: #a8791d; }
 .pc-text--n .pc-text-tinte { fill: #5f3f96; }
 .pc-back {

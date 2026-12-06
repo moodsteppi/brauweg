@@ -62,6 +62,17 @@ export function SchwimmenTable({
   useEffect(() => {
     if (!ichDran) setWahl(null);
   }, [ichDran]);
+  // Was jemand getan hat, steht kurz da und verschwindet wieder (Tom, 06.12.2026:
+  // Die Meldung blieb stehen, als schon der Nächste dran war). Schlüssel ist der
+  // Zug, nicht die Sicht (CLAUDE.md: Effekte an einen Schlüssel hängen).
+  const ereignisSchluessel = v?.letzterZug ? `${v.runde}:${v.zuege}:${v.letzterZug.sitz}:${v.letzterZug.art}` : null;
+  const [ereignisZeigen, setEreignisZeigen] = useState(false);
+  useEffect(() => {
+    if (!ereignisSchluessel) return;
+    setEreignisZeigen(true);
+    const uhr = window.setTimeout(() => setEreignisZeigen(false), 1800);
+    return () => window.clearTimeout(uhr);
+  }, [ereignisSchluessel]);
 
   const sitzzahl = v?.sitze ?? table?.seats.length ?? 2;
   const sitze = Array.from({ length: sitzzahl }, (_, s) => s);
@@ -137,19 +148,22 @@ export function SchwimmenTable({
 
   const leben = (l: number): string => (l < 0 ? 'raus' : l === 0 ? 'schwimmt' : `${l} ♥`);
   let status: string;
-  if (v.phase === 'geberwahl') status = ichDran ? 'Du gibst: Behalte deine Hand oder nimm die Mitte.' : `${nameOf(v.amZug ?? v.geber)} wählt seine Hand …`;
-  else if (ichDran) status = wahl ? 'Jetzt die Karte zum Tauschen antippen.' : 'Du bist dran: tausche, schiebe oder klopfe.';
+  if (v.phase === 'geberwahl') {
+    status = ichDran
+      ? 'Du gibst: Behalte deine drei Karten oder nimm blind die drei verdeckten.'
+      : `${nameOf(v.amZug ?? v.geber)} entscheidet sich für eine Hand …`;
+  } else if (ichDran) status = wahl ? 'Jetzt die Karte zum Tauschen antippen.' : 'Du bist dran: tausche, schiebe oder mach zu.';
   else status = v.amZug !== null ? `${nameOf(v.amZug)} ist dran …` : '';
 
   const lz = v.letzterZug;
   const ereignis =
-    lz && lz.sitz !== ich
+    lz && lz.sitz !== ich && ereignisZeigen
       ? {
           tausch: `${nameOf(lz.sitz)} tauscht eine Karte`,
           alle: `${nameOf(lz.sitz)} tauscht alle drei`,
           passen: `${nameOf(lz.sitz)} schiebt`,
-          klopfen: `${nameOf(lz.sitz)} klopft!`,
-          geberwahl: `${nameOf(lz.sitz)} hat gewählt`,
+          klopfen: `${nameOf(lz.sitz)} macht zu!`,
+          geberwahl: `${nameOf(lz.sitz)} hat sich für eine Hand entschieden`,
           frisch: 'Alle haben geschoben: drei neue Karten',
         }[lz.art]
       : null;
@@ -197,7 +211,7 @@ export function SchwimmenTable({
               weg={raus || v.verlassen.includes(seat)}
               name={spielerName(nameOf(seat), accountId)}
               punkte={Math.max(0, v.leben[seat] ?? 0)}
-              band={<span className="mau-anzahl">{leben(v.leben[seat] ?? 0)}{v.klopfer === seat ? ' · geklopft' : ''}</span>}
+              band={<span className="mau-anzahl">{leben(v.leben[seat] ?? 0)}{v.klopfer === seat ? ' · hat zugemacht' : ''}</span>}
               uhr={v.amZug === seat ? <TurnClock deadline={view.turnDeadline ?? null} /> : null}
               sagt={emotes[seat] ?? null}
               count={raus ? 0 : 3}
@@ -207,8 +221,12 @@ export function SchwimmenTable({
         })}
 
         <div className="mau-mitte sw-mitte" aria-live="polite">
-          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
           <div className="mau-stapel-reihe" role="group" aria-label="Mitte">
+            {Array.from({ length: v.mitteVerdeckt }, (_, i) => (
+              <div key={`verdeckt-${i}`} className="pc mau-karte" aria-label="verdeckte Karte">
+                <CardBack deck={deck} />
+              </div>
+            ))}
             {v.mitte.map((k, i) => (
               <KartenKnopf
                 key={k.id}
@@ -220,6 +238,8 @@ export function SchwimmenTable({
               />
             ))}
           </div>
+          {/* Unter den Karten statt darüber: oben lag die Meldung auf den Namensschildern (06.12.2026). */}
+          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
         </div>
       </div>
 
@@ -232,7 +252,7 @@ export function SchwimmenTable({
         <div className="doko-me-info">
           <strong>{v.zuschauer ? nameOf(ich) : 'Du'}</strong>
           <span className="muted">
-            {leben(v.leben[ich] ?? 0)} · {v.handPunkte} Punkte{v.klopfer === ich ? ' · geklopft' : ''}
+            {leben(v.leben[ich] ?? 0)} · {v.handPunkte} Punkte{v.klopfer === ich ? ' · zugemacht' : ''}
           </span>
         </div>
         {ichDran && <TurnClock deadline={view.turnDeadline ?? null} />}
@@ -240,8 +260,8 @@ export function SchwimmenTable({
 
       {ichDran && v.phase === 'geberwahl' && (
         <div className="mau-leiste">
-          <button className="primary" onClick={() => sende({ type: 'geberwahl', zweite: false })}>Meine Hand behalten</button>
-          <button onClick={() => sende({ type: 'geberwahl', zweite: true })}>Die Mitte nehmen</button>
+          <button className="primary" onClick={() => sende({ type: 'geberwahl', zweite: false })}>Diese Karten behalten</button>
+          <button onClick={() => sende({ type: 'geberwahl', zweite: true })}>Blind die verdeckten nehmen</button>
         </div>
       )}
       {darfTauschen && (
@@ -250,12 +270,16 @@ export function SchwimmenTable({
           <button onClick={() => sende({ type: 'passen' })}>Schieben</button>
           {v.kannKlopfen && (
             <button className="primary" onClick={() => sende({ type: 'klopfen' })}>
-              Klopfen
+              Zumachen
             </button>
           )}
         </div>
       )}
 
+      {/* Drei große Karten nebeneinander, immer gleich breit (Tom, 06.12.2026:
+          „So ist eigentlich perfekt“ — die Hand aus seinem zweiten Screenshot).
+          Kaputt sah es nur aus, wenn eine Karte ohne Bild schmaler wurde; die
+          Breite hängt deshalb am Knopf, nicht am Inhalt. */}
       {!v.zuschauer && (
         <div className="sw-hand" role="group" aria-label="Deine Karten">
           {v.hand.map((k, i) => (
