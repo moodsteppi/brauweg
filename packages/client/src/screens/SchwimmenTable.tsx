@@ -5,7 +5,7 @@ import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { HandCard, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
+import { PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
 import { useTable } from '../useTable';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
@@ -276,21 +276,21 @@ export function SchwimmenTable({
         </div>
       )}
 
-      {/* Die eigene Hand wie beim Doppelkopf (Tom, 06.12.2026: Karten zu groß). */}
+      {/* Drei große Karten nebeneinander, immer gleich breit (Tom, 06.12.2026:
+          „So ist eigentlich perfekt“ — die Hand aus seinem zweiten Screenshot).
+          Kaputt sah es nur aus, wenn eine Karte ohne Bild schmaler wurde; die
+          Breite hängt deshalb am Knopf, nicht am Inhalt. */}
       {!v.zuschauer && (
-        <div className="doko-hand sw-hand" aria-label="Deine Karten" style={{ '--luecken': Math.max(1, v.hand.length - 1) } as React.CSSProperties}>
+        <div className="sw-hand" role="group" aria-label="Deine Karten">
           {v.hand.map((k, i) => (
-            <HandCard
+            <KartenKnopf
               key={k.id}
-              card={k}
+              karte={k}
               deck={deck}
-              index={i}
-              total={v.hand.length}
-              playable={darfTauschen}
-              trump={false}
-              legt={false}
-              marked={wahl?.seite === 'hand' && wahl.index === i}
-              onPlay={() => tippe('hand', i)}
+              gross
+              gewaehlt={wahl?.seite === 'hand' && wahl.index === i}
+              aktiv={darfTauschen}
+              onTipp={() => tippe('hand', i)}
             />
           ))}
         </div>
