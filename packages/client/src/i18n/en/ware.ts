@@ -114,11 +114,6 @@ export default {
   'shop.edelsteine-gross': 'Crate of Gems',
   'shop.vip-pass': 'VIP Pass',
   'shop.season-pass': 'Season Pass',
-  // Kursnamen wie Flipperhalle sind eigene Namen und bleiben, bis das
-  // Golf-Modul seine Kurse übersetzt — sonst stünde im Regal ein anderer
-  // Name als in der Lobby.
-  'golf-kurs.flipperhalle': 'Golf course Flipperhalle',
-  'golf-kurs.profi': 'Golf course Pro',
   'party-paket.weihnachten': 'Partykiste: Christmas',
   'party-paket.jga': 'Partykiste: Bachelor Party',
 
