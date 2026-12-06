@@ -85,17 +85,22 @@ Stufe.** Wer bin ich, Kategorien und Quiz dürfen auf „derb" weniger haben
 (mindestens 30), wenn es dort nicht mehr Sinnvolles gibt — dann greift der
 Rückfall auf die nächstmildere Stufe.
 
-**Neu seit dem 06.12.2026** (Robins Entscheidung): Wellenlänge und Zeitstrahl
-starten mit je 20 Einträgen; die Tests halten das als Untergrenze
-(`OFFEN_JE_STUFE`, `ZEITSTRAHL_OFFEN`) und heben sie mit dem Inhaltseinbau an.
+**Wer bin ich, Quiz und Schätzen** zählen seit dem 06.12.2026 bis zur Stufe,
+nicht genau die Stufe: Dort ist die Härte nur noch Obergrenze, ein derber
+Tisch zieht also auch harmlose Namen und Fragen. Bei Wer bin ich gibt es
+deshalb bewusst kaum pikante oder derbe Namen — reale Personen sind immer
+harmlos, pikant wird nur eine fiktive Figur, bei der schon das Erraten
+anzüglich ist.
+
+**Neu seit dem 06.12.2026** (Robins Entscheidung): Wellenlänge und Zeitstrahl.
 
 - **Skalen** (Wellenlänge): Ziel 120 harmlos, 50 pikant, 40 derb. Eine Skala
   spielt einen ganzen Abend lang neu (jedes Mal ein anderes Ziel), deshalb
-  reicht weniger als bei den Sprüchen. Heute 14/4/2.
+  reicht weniger als bei den Sprüchen.
 - **Zeitstrahl**: Ziel 400 Ereignisse, je **Schwierigkeit** 120 (leicht,
   mittel, schwer) — die Härte zählt hier kaum, fast alles ist harmlos. Eine
   Runde braucht vier Ereignisse mit paarweise verschiedenen Jahren, ein
-  Abend schnell 30 und mehr. Heute 20: 7 leicht, 8 mittel, 5 schwer.
+  Abend schnell 30 und mehr.
 
 ## Schwierigkeit (`stufe`) bei Wissensspielen
 
@@ -119,9 +124,9 @@ Seit dem 06.12.2026 trägt jeder **neue** Name (Kennung über p371) ein
 `thema` aus `WER_BIN_ICH_THEMEN` (`inhalte/typen.ts`): `kindheit`,
 `film-serie`, `promis-de`, `musik`, `netz`, `sport`, `weltstars`,
 `geschichte`, `maerchen`, `games`. Genau eins — das, unter dem der Tisch den
-Namen suchen würde. Der Altbestand bekommt sein Thema beim nächsten
-Inhaltseinbau; bis dahin spielt eine Themenwahl mit allen Namen (der Filter
-gibt weich nach). Namen, die am Tisch keiner kennt, melden sich auf staging
+Namen suchen würde. Seit dem Inhaltseinbau vom 06.12.2026 hat auch der
+Altbestand sein Thema; reicht ein gewähltes Thema für die Runde nicht, gibt
+der Filter weich nach und mischt andere Namen dazu. Namen, die am Tisch keiner kennt, melden sich auf staging
 selbst über „Kenn ich nicht“ (Grund `unbekannt`) — die Meldungen sind die
 beste Streichliste.
 
@@ -180,3 +185,30 @@ Noch unter dem Ziel — die Tests halten die heutige Zahl als Untergrenze:
 
 - **Wer bin ich**: pikant 48 (Ziel 50), derb 28 (Ziel 30).
 - **Schätzen**: derb 30 (Ziel 50).
+
+## Stand nach der zweiten Prüfung (06.12.2026)
+
+Robins Auftrag: alle Kataloge neu, mit KI-Gegenprüfung, Unbekanntes raus,
+ehrliche Stufen. Jeder Vorschlag ist eingebaut; die Protokolle mit Grund je
+Eintrag liegen unter `docs/partykiste-pruefung/2026-12-06/<katalog>.json`
+(Kennungen der neuen Einträge stehen dort mit drin). Faktenfragen (Quiz,
+Schätzen, Zeitstrahl) hat ein zweiter Durchgang gegen Quellen geprüft; was
+dabei falsch oder unscharf war, ist im Protokoll umgeschrieben.
+
+| Katalog | harmlos / pikant / derb (Härte) | gesamt |
+| --- | --- | --- |
+| Quiz | 945 / 56 / 39 — nach Schwierigkeit 385 / 382 / 273 | 1.040 |
+| Schätzen | 189 / 63 / 50 — nach Schwierigkeit 83 / 106 / 113 | 302 |
+| Wer bin ich | 592 / 22 / 6, alle mit Thema | 620 |
+| Imposter | 359 / 122 / 101 | 582 |
+| Ich hab noch nie | 215 / 203 / 205 | 623 |
+| Wer würde eher | 219 / 204 / 210 | 633 |
+| Entweder–oder | 236 / 213 / 206 | 655 |
+| Wahrheit oder Pflicht | 445 / 421 / 423 | 1.289 |
+| Wellenlänge | 147 / 55 / 50 | 252 |
+| Zeitstrahl | nach Schwierigkeit 135 / 179 / 238 | 552 |
+
+Kategorien, Mehrheitsraten, Regel-Karten und 10 Sekunden sind ebenfalls
+aufgestockt (Zahlen im jeweiligen Protokoll). Offen: Bei Wer bin ich haben
+`geschichte` (37) und `games` (33) noch keine 40 harmlosen Namen; die
+Themenwahl mischt dort bei Bedarf andere Namen dazu.

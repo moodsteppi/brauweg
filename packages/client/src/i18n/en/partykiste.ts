@@ -451,7 +451,6 @@ export default {
   'partykiste.ui.becher.gezogen': '{ist}/{soll} drawn',
 
   // Final round (06.12.2026): the last round counts double
-  'partykiste.ui.finale.hinweis': 'Final – double points',
 
   // Wavelength (06.12.2026)
   'partykiste.ui.welle.duGibst': 'You give the clue',

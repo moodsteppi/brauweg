@@ -9,7 +9,6 @@ import { AufstellungSeite } from '../minispiele/partykiste/Lager';
 import { LetzterSchicht, useNeuerWurf } from '../minispiele/partykiste/LetzterWurf';
 import { LobbyRegelzeile, RegelsatzKontext, Regelzeile } from '../minispiele/partykiste/Regelzeile';
 import { Runde } from '../minispiele/partykiste/Runden';
-import { FinaleHinweis } from '../minispiele/partykiste/KennIchNicht';
 import { Szene } from '../minispiele/partykiste/Szene';
 import { AktiveRegel } from '../minispiele/partykiste/RundenOhneUhr';
 import { PasstNicht } from '../minispiele/partykiste/PasstNicht';
@@ -592,8 +591,6 @@ export function Partykiste({
         </section>
       ) : (
         <>
-          {/* Die letzte Runde zaehlt doppelt (06.12.2026) — die Sicht sagt, wann. */}
-          <FinaleHinweis sicht={sicht} />
           <p className="pk-ansage">{ansageFuer(sicht.art, sicht.trinkmodus)}</p>
           <Runde
             sicht={sicht}

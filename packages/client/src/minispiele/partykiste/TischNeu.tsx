@@ -30,12 +30,12 @@ export const INTRO_MS = 2000;
 export const TREPPCHEN_TAKT_MS = 800;
 
 /**
- * Finale der Partie: letzte Runde, Punkte zählen doppelt. Das Feld ergänzt
- * das Modul (parallel, 06.12.2026); bis es in `PartykisteSicht` steht, wird
- * es hier vorsichtig gelesen — ein Server ohne das Feld zeigt kein Finale.
+ * Finale der Partie: letzte Runde, Punkte zählen doppelt. Das Modul sagt es
+ * in der Sicht (`finale`, seit dem 06.12.2026); `=== true`, weil ein Server
+ * von davor das Feld nicht schickt — dann zeigt der Tisch kein Finale.
  */
 export function istFinale(sicht: PartykisteSicht): boolean {
-  return (sicht as { finale?: boolean }).finale === true;
+  return sicht.finale === true;
 }
 
 /** Wer in einem Reihum-Spiel gerade dran ist — sonst null (alle gleichzeitig). */

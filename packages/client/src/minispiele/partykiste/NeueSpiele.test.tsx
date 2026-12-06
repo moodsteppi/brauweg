@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SeatInfo } from '../../protocol';
-import { FinaleHinweis } from './KennIchNicht';
 import { Runde } from './Runden';
 import { MINISPIEL_NAME, type PartyMinispiel, type PartyMinispielSicht, type PartykisteSicht } from './sicht';
 import { ThemenChips } from './ThemenChips';
@@ -182,13 +181,6 @@ describe('Zeitstrahl', () => {
 });
 
 describe('Finale und Themen', () => {
-  it('der Finale-Hinweis steht nur, wenn die Sicht es sagt', () => {
-    const { container, rerender } = render(<FinaleHinweis sicht={sicht('quiz', { art: 'quiz', frage: 'F', antworten: ['a'], meineWahl: -1, richtig: null, wahl: null })} />);
-    expect(container.textContent).toBe('');
-    rerender(<FinaleHinweis sicht={sicht('quiz', { art: 'quiz', frage: 'F', antworten: ['a'], meineWahl: -1, richtig: null, wahl: null }, { finale: true })} />);
-    expect(container.textContent).toBe('Finale – doppelte Punkte');
-  });
-
   it('die Themen-Chips stehen nur mit Wer bin ich — und der erste Tipp waehlt genau ein Thema', () => {
     const vorgabe = { minispiele: ['quiz', 'werbinich', 'imposter', 'niemals'], werBinIchThemen: null };
     const onWahl = vi.fn();

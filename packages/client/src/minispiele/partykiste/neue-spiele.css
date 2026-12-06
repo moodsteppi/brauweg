@@ -59,12 +59,3 @@
 }
 .pk-thema-chip[aria-pressed='true'] { border-color: var(--gold, #f2c14e); background: rgba(242, 193, 78, 0.16); }
 
-/* Finale-Hinweis ueber der Buehne */
-.pk-finale {
-  margin: 0 0 8px;
-  text-align: center;
-  font: 800 14px/1.3 system-ui;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pk-akzent, #f2c14e);
-}

@@ -460,7 +460,6 @@ export default {
   'partykiste.ui.becher.gezogen': '{ist}/{soll} gezogen',
 
   // Finale (06.12.2026): die letzte Runde zählt doppelt
-  'partykiste.ui.finale.hinweis': 'Finale – doppelte Punkte',
 
   // Wellenlänge (06.12.2026)
   'partykiste.ui.welle.duGibst': 'Du gibst den Hinweis',

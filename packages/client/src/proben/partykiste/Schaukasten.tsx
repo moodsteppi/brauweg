@@ -42,7 +42,6 @@ import { PartykisteBanner } from '../../minispiele/partykiste/Banner';
 import { Einstellungen, OffeneRunde } from '../../minispiele/partykiste/Einstellungen';
 import { Regelzeile } from '../../minispiele/partykiste/Regelzeile';
 import { Runde } from '../../minispiele/partykiste/Runden';
-import { FinaleHinweis } from '../../minispiele/partykiste/KennIchNicht';
 import { Szene } from '../../minispiele/partykiste/Szene';
 import { AktiveRegel } from '../../minispiele/partykiste/RundenOhneUhr';
 import { PasstNicht } from '../../minispiele/partykiste/PasstNicht';
@@ -934,7 +933,6 @@ function Kasten({ titel, text, sicht: bild, zusatz, kennung }: Bild): React.JSX.
             <Tabelle sicht={bild} sitze={SITZE} />
           ) : (
             <>
-              <FinaleHinweis sicht={bild} />
               <p className="pk-ansage">{ansageFuer(bild.art, bild.trinkmodus)}</p>
               <Runde sicht={bild} sitze={SITZE} sende={() => {}} />
               {zusatz === 'abrechnung' ? (
@@ -1223,12 +1221,12 @@ function Schaukasten(): React.JSX.Element {
           </MenueKasten>
           <MenueKasten
             fall="auswahl-gast"
-            titel="Menü - Auswahl als Gast, Modus bekannt, vier Inhalte-Kacheln"
-            text="„derb“ gesperrt mit Grund; „gemischt“ heißt für den Gast harmlos und pikant. Die vierte Kachel und die Modus-Kacheln erscheinen erst, wenn defaultConfig() die Felder inhaltsMischung und modus hat."
+            titel="Menü - Auswahl als Gast, Modus bekannt, vier Inhalte-Kacheln, Themen für Wer bin ich"
+            text="„derb“ gesperrt mit Grund; „gemischt“ heißt für den Gast harmlos und pikant. Die vierte Kachel und die Modus-Kacheln erscheinen erst, wenn defaultConfig() die Felder inhaltsMischung und modus hat; die Themen-Chips, wenn es werBinIchThemen kennt und Wer bin ich mitspielt."
           >
             <PartyAuswahl
-              vorgabe={{ minispiele: Object.keys(MINISPIEL_NAME), inhaltsHaerte: 1, inhaltsMischung: 'genau', paket: null, modus: 'turnier' }}
-              wahl={{ minispiele: null, inhaltsHaerte: 'gemischt', paket: null, modus: 'themenabend' }}
+              vorgabe={{ minispiele: Object.keys(MINISPIEL_NAME), inhaltsHaerte: 1, inhaltsMischung: 'genau', paket: null, modus: 'turnier', werBinIchThemen: null }}
+              wahl={{ minispiele: null, inhaltsHaerte: 'gemischt', paket: null, modus: 'themenabend', werBinIchThemen: ['film-serie', 'musik', 'netz'] }}
               gast
               trinkmodus={false}
               onWahl={() => {}}

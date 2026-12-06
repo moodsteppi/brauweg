@@ -265,14 +265,13 @@ ein) ziehen über den Rückfall in `wissensZug`.
 `WER_BIN_ICH_THEMEN`: Kindheit & Zeichentrick, Film & Serie, Deutsche
 Promis & TV, Musik & Rap, YouTube/Streamer & Netz, Sport, Weltstars,
 Geschichte & Köpfe, Märchen/Sagen & Feste, Games & Internet-Figuren). Für
-jeden **neuen** Namen (Kennung über p371) ist es Pflicht, der Altbestand
-bekommt es beim nächsten Inhaltseinbau. Der Tisch wählt über
+jeden **neuen** Namen (Kennung über p371) ist es Pflicht; seit dem
+Inhaltseinbau vom 06.12.2026 trägt es auch jeder alte Name. Der Tisch wählt über
 `werBinIchThemen` (null = alle); `validateConfig` meldet leere, doppelte
 oder unbekannte Listen (`ruleset.partykiste.werBinIchThemen`), `createParty`
 lässt Unbekanntes fallen. Der Filter gibt **weich** nach wie beim Paket:
 erst nur die Themen, dann zusätzlich Namen ohne Thema, dann alle
-(`themenAuswahl`). Heute trägt noch kein Name ein Thema — eine Themenwahl
-spielt deshalb vorerst mit allen. Die Sicht trägt die Wahl
+(`themenAuswahl`). Die Sicht trägt die Wahl
 (`werBinIchThemen`); einen Rückfall meldet sie noch nicht. Im Menü stehen
 die Themen als Chips, nur wenn „Wer bin ich“ mitspielt
 (`ThemenChips.tsx`, gemerkt in localStorage).
@@ -632,7 +631,10 @@ in Klammern der verbliebene Altbestand:
 
 Die offenen Lücken stehen als Ausnahme mit Untergrenze im Test
 (`OFFEN_JE_STUFE`); sobald das Ziel erreicht ist, verlangt der Test, dass
-die Ausnahme verschwindet.
+die Ausnahme verschwindet. **Seit dem Inhaltseinbau vom 06.12.2026 ist keine
+mehr offen** — die Zahlen oben sind der Stand vom September; den heutigen
+Stand je Katalog führt `docs/PARTYKISTE-INHALTE.md` („Stand nach der
+zweiten Prüfung“).
 
 Dazu seit dem 22.09.2026 die drei Kataloge ohne Uhr (#213, noch als
 TS-Quelltext unter `src/inhalte/`, nicht Teil der JSON-Umstellung) und seit

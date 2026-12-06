@@ -1,7 +1,9 @@
 /**
  * „Kenn ich nicht" bei Wer bin ich (seit dem 06.12.2026, Robins Entscheidung)
- * und der Finale-Hinweis — zwei kleine Bausteine in eigener Datei, damit die
- * parallel neu gestaltete Tischansicht sie nur einhaengen muss.
+ * — in eigener Datei, damit die parallel neu gestaltete Tischansicht ihn nur
+ * einhaengen muss. Das Finale zeigt seit dem Zusammenfuehren allein das
+ * Kopfband (TischNeu.tsx); ein zweiter Hinweis darunter sagte dasselbe noch
+ * einmal.
  *
  * Der Knopf steht an einem fremden Namen genau dann, wenn die Sicht den Sitz
  * in `tauschbar` nennt. Ob noch getauscht werden darf (hoechstens dreimal,
@@ -47,16 +49,5 @@ export function KennIchNichtKnopf({
     >
       {tz('werbinich.kennIchNicht')}
     </button>
-  );
-}
-
-/** „Finale – doppelte Punkte", solange die letzte Runde laeuft. Die Sicht sagt es (`finale`). */
-export function FinaleHinweis({ sicht }: { sicht: PartykisteSicht }): React.JSX.Element | null {
-  /* `=== true`: Ein Server von vor dem 06.12.2026 schickt das Feld nicht. */
-  if (sicht.finale !== true) return null;
-  return (
-    <p className="pk-finale" data-pk-finale="" role="status">
-      {tz('finale.hinweis')}
-    </p>
   );
 }
