@@ -12,6 +12,7 @@
  */
 
 import type { SeatInfo } from '../../protocol';
+import { SitzGesicht } from './Gesicht';
 import { LagerTabelle } from './Lager';
 import { lagerKurz } from './modi';
 import { FehlenNoch, Wartet, namenFuer } from './Runden';
@@ -42,31 +43,59 @@ export function Abrechnung({
   const schlucke = sicht.rundenSchlucke ?? [];
   const meinePunkte = punkte[sicht.sitz] ?? 0;
   const meineSchlucke = schlucke[sicht.sitz] ?? 0;
+  /*
+   * Wie eine Show (06.12.2026): Jede Zeile kommt einzeln herein, Punkte und
+   * Zähler stehen als Plaketten. Geordnet wird nur fürs Auge — wer am meisten
+   * geholt hat, zuerst; gerechnet hat das Modul (`rundenPunkte`,
+   * `rundenSchlucke`). Wer nichts bekommen hat, steht nicht in der Liste,
+   * wie bisher bei den Schlücken.
+   */
+  const zeilen = sicht.tabelle
+    .map((z) => z.sitz)
+    .filter((sitz) => !sicht.ausgestiegen.includes(sitz) && ((punkte[sitz] ?? 0) > 0 || (schlucke[sitz] ?? 0) > 0))
+    .sort((a, b) => (punkte[b] ?? 0) - (punkte[a] ?? 0) || (schlucke[a] ?? 0) - (schlucke[b] ?? 0) || a - b);
 
   return (
-    <div className="pk-abrechnung">
+    <div className="pk-abrechnung" data-pk-abrechnung="">
       <p className="pk-ausbeute">
-        <span data-gut={meinePunkte > 0 ? '' : undefined}>
+        <span className="pkn-marke is-punkte" data-gut={meinePunkte > 0 ? '' : undefined}>
           {meinePunkte > 0 ? tz('wertung.punkte', { n: meinePunkte }) : tz('wertung.keine')}
         </span>
         {meineSchlucke > 0 ? (
-          <span className="pk-schluck">
+          <span className="pkn-marke pk-schluck">
             {tz('wertung.fuerDich', { n: meineSchlucke, wort: zaehlerWort(sicht.trinkmodus, meineSchlucke) })}
           </span>
         ) : null}
       </p>
-      <ul className="pk-liste is-schmal">
-        {schlucke.map((zahl, sitz) =>
-          zahl > 0 && !sicht.ausgestiegen.includes(sitz) ? (
-            <li key={sitz}>
-              <span>{namenFuer(sitze, sitz)}</span>
-              <span className="pk-schluck">
-                {zahl} {zaehlerWort(sicht.trinkmodus, zahl)}
-              </span>
-            </li>
-          ) : null,
-        )}
-      </ul>
+      {zeilen.length > 0 ? (
+        <ul className="pk-liste is-schmal pkn-enthuellung" aria-label={tz('tisch.ergebnis')}>
+          {zeilen.map((sitz, i) => {
+            const p = punkte[sitz] ?? 0;
+            const z = schlucke[sitz] ?? 0;
+            const name = namenFuer(sitze, sitz);
+            return (
+              <li
+                key={sitz}
+                data-ich={sitz === sicht.sitz ? '' : undefined}
+                style={{ '--pkn-i': i } as React.CSSProperties}
+              >
+                <span className="pkn-zeilen-name">
+                  <SitzGesicht sitze={sitze} sitz={sitz} name={name} />
+                  <span>{sitz === sicht.sitz ? tz('tisch.schildDu') : name}</span>
+                </span>
+                <span className="pkn-marken">
+                  {p > 0 ? <span className="pkn-marke is-punkte">+{p}</span> : null}
+                  {z > 0 ? (
+                    <span className="pkn-marke pk-schluck">
+                      {z} {zaehlerWort(sicht.trinkmodus, z)}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       <div className="pk-wahl">
         <button
           type="button"
@@ -93,8 +122,17 @@ export function Abrechnung({
  * ist der ihres Lagers (so kommt er aus der Sicht) — die eigenen Punkte
  * stehen trotzdem da, sie sind ja der Beitrag zum Lager.
  */
-export function Tabelle({ sicht, sitze }: { sicht: PartykisteSicht; sitze: SeatInfo[] }): React.JSX.Element {
-  const reihen = [...sicht.tabelle].sort((a, b) => a.platz - b.platz || a.sitz - b.sitz);
+export function Tabelle({
+  sicht,
+  sitze,
+  ab = 0,
+}: {
+  sicht: PartykisteSicht;
+  sitze: SeatInfo[];
+  /** Die ersten so vielen Zeilen weglassen — im Endstand stehen sie auf dem Treppchen. */
+  ab?: number;
+}): React.JSX.Element {
+  const reihen = [...sicht.tabelle].sort((a, b) => a.platz - b.platz || a.sitz - b.sitz).slice(ab);
   return (
     <>
       <LagerTabelle sicht={sicht} sitze={sitze} />
@@ -105,7 +143,10 @@ export function Tabelle({ sicht, sitze }: { sicht: PartykisteSicht; sitze: SeatI
             data-ich={zeile.sitz === sicht.sitz ? '' : undefined}
             data-weg={sicht.ausgestiegen.includes(zeile.sitz) ? '' : undefined}
           >
-            <span className="pk-platz">{zeile.platz}</span>
+            <span className="pk-platz" data-rang={zeile.platz <= 3 ? zeile.platz : undefined}>
+              {zeile.platz}
+            </span>
+            <SitzGesicht sitze={sitze} sitz={zeile.sitz} name={namenFuer(sitze, zeile.sitz)} />
             <span className="pk-tabellenname">{namenFuer(sitze, zeile.sitz)}</span>
             {sicht.lager ? (
               <span className="pk-lagerzeichen" data-lager={sicht.lager[zeile.sitz]}>

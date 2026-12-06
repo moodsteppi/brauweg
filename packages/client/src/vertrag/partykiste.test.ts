@@ -77,6 +77,9 @@ const FELDER = [
   'gezeigt',
   'weiterFehlen',
   'letzterWurf',
+  /* Seit dem 06.12.2026 (Fassung 5). */
+  'finale',
+  'werBinIchThemen',
 ] as const;
 type _listeVollstaendig = Leer<Exclude<keyof PartykisteSicht, (typeof FELDER)[number]>>;
 type _listeOhneKarteileichen = Leer<Exclude<(typeof FELDER)[number], keyof PartykisteSicht>>;

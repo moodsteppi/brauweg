@@ -95,7 +95,7 @@ export const WER_EHER_SPRUECHE: readonly Spruch[] = [
   { id: 'w081', text: 'Wer würde eher ein Rennen ernst nehmen, das eigentlich niemand ernst gemeint hat?' },
   { id: 'w082', text: 'Wer würde eher mitten im Telefonat aus Versehen auflegen und gleich zurückrufen?' },
   { id: 'w083', text: 'Wer würde eher versuchen, den Fernseher mit einem uralten Trick zu reparieren?' },
-  { id: 'w084', text: 'Wer würde eher beim Umtrunk aus dem falschen Glas weitertrinken, ohne es zu merken?' },
+  { id: 'w084', text: 'Wer würde eher beim Anstoßen das falsche Glas erwischen und es den ganzen Abend nicht merken?' },
   { id: 'w085', text: 'Wer würde eher sich an einem kniffligen Rätsel die ganze Nacht festbeißen?' },
   { id: 'w086', text: 'Wer würde eher das letzte Stück Kuchen heimlich verschwinden lassen?' },
   { id: 'w087', text: 'Wer würde eher mit einem Umweg fest davon überzeugt sein, schneller anzukommen?' },

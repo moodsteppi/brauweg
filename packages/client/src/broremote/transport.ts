@@ -88,7 +88,7 @@ export class Verbindung implements Kanal {
   private pingZuletzt = 0;
   private proben: number[] = [];
   private readonly aufwachen = (): void => {
-    if (this.beendet || document.hidden || navigator.onLine === false) return;
+    if (this.beendet || document.hidden || (this.zugang.transport === 'relay' && navigator.onLine === false)) return;
     // Ein schlafendes WebView kann noch OPEN melden, obwohl der Router die
     // Leitung längst verworfen hat. Kein Warten auf den nächsten Timer.
     if (Date.now() - this.letzteNachricht > 10_000) this.abbruch();
@@ -96,7 +96,7 @@ export class Verbindung implements Kanal {
       clearTimeout(this.wieder); this.wieder = undefined; this.starten();
     } else this.pingen();
   };
-  private readonly offline = (): void => { if (!this.beendet) this.abbruch(); };
+  private readonly offline = (): void => { if (!this.beendet && this.zugang.transport === 'relay') this.abbruch(); };
   constructor(private zugang: Zugang, private e: SitzungsEreignisse,
     private oeffner = netzKanal) {
     window.addEventListener('online', this.aufwachen);
@@ -134,7 +134,7 @@ export class Verbindung implements Kanal {
     const lauf = ++this.lauf;
     this.letzteNachricht = Date.now(); this.pingAntwort = Date.now(); this.pingOffen = undefined;
     this.e.status(this.versuch ? 'wiederverbinden' : 'verbinden');
-    if (navigator.onLine === false) { this.abbruch(); return; }
+    if (this.zugang.transport === 'relay' && navigator.onLine === false) { this.abbruch(); return; }
     this.kanal = this.oeffner(this.zugang.adresse, this.zugang.transport === 'lan', {
       offen: () => {
         if (lauf !== this.lauf || this.beendet) return;
@@ -185,7 +185,7 @@ export class Verbindung implements Kanal {
 }
 
 /** Die lokale Autorität läuft auf dem Gastgeber, auch ohne erreichbaren API-Server. */
-export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[]) => void): Kanal {
+export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[]) => void, bauPaar = false): Kanal {
   let raum: BroRaum | undefined, beendet = false;
   const angemeldet = new Set<string>(), fristen = new Map<string, ReturnType<typeof setTimeout>>();
   const trennen = (id: string): void => { angemeldet.delete(id); nativ({ art: 'trennen', id }); };
@@ -193,7 +193,7 @@ export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[])
     if (beendet) return;
     if (n.art === 'bereit' && n.adressen?.length) {
       bereit(n.adressen);
-      raum = new BroRaum({ raum: zufall().slice(0, 8).toUpperCase(), jetzt: Date.now, zufall,
+      raum = new BroRaum({ bauZugang: bauPaar ? 'handypaar' : 'gesperrt', raum: zufall().slice(0, 8).toUpperCase(), jetzt: Date.now, zufall,
         senden(id, m) { if (id === 'host') e.nachricht(m); else nativ({ art: 'senden', id, text: JSON.stringify({ ...m, v: 1 }) }); }, trennen });
       e.status('verbunden');
       raum.anmelden('host', { v: 1, art: 'gastgeber', schluessel: raum.hostSchluessel });

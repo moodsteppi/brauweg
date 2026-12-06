@@ -22,6 +22,8 @@ import { SCHAETZ_FRAGEN } from './schaetzen.js';
 import { AUFGABEN } from './wahrheitpflicht.js';
 import { WER_EHER_SPRUECHE } from './wereher.js';
 import { ZEHN_SEKUNDEN } from './zehnsekunden.js';
+import { SKALEN } from './skalen.js';
+import { ZEITSTRAHL } from './zeitstrahl.js';
 
 /** Ein Eintrag irgendeines Katalogs — Kennung, Haerte, und woraus man ihn wiedererkennt. */
 interface Beliebig {
@@ -43,6 +45,8 @@ const KATALOGE: Readonly<Record<InhaltsKatalog, readonly Beliebig[]>> = {
   regelkarten: REGELKARTEN,
   zehnsekunden: ZEHN_SEKUNDEN,
   koenigsbecher: KOENIGSBECHER_KARTEN,
+  skalen: SKALEN,
+  zeitstrahl: ZEITSTRAHL,
 };
 
 /** Der Eintrag zu Katalog und Kennung — oder null. */
@@ -68,7 +72,11 @@ export function inhaltKurz(katalog: string, kennung: string): { readonly text: s
   const a = feld('a');
   const b = feld('b');
   const titel = feld('titel');
+  const links = feld('links');
+  const rechts = feld('rechts');
   const text =
+    /* Wellenlaenge (seit dem 06.12.2026): die Skala als „links – rechts", wie am Tisch. */
+    (links && rechts ? `${links} – ${rechts}` : null) ??
     feld('frage') ??
     (a && b ? `${a} oder ${b}` : null) ??
     (titel && feld('text') ? `${titel}: ${feld('text')}` : null) ??

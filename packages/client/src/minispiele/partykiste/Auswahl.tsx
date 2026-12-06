@@ -40,6 +40,7 @@ import {
 import { SpielAbschnitt } from '../../screens/SpielEinstieg';
 import { ansageFuer, type PartyMinispiel } from './sicht';
 import { tz } from './text';
+import { ThemenChips } from './ThemenChips';
 
 export interface PartyAuswahlStand {
   /** Regelsatz des Moduls, sobald er da ist — vorher `null`. */
@@ -187,6 +188,8 @@ export function PartyAuswahl({
         {einzel ? null : (
           <MinispielAuswahl neu vorgabe={vorgabe} wahl={wahl} trinkmodus={trinkmodus} onWahl={onWahl} />
         )}
+        {/* Seit 06.12.2026: nur, wenn „Wer bin ich" mitspielt (ThemenChips.tsx). */}
+        <ThemenChips vorgabe={vorgabe} wahl={wahl} onWahl={onWahl} hinweisKlasse="hb-klein" />
       </>
     );
   }
@@ -214,6 +217,7 @@ export function PartyAuswahl({
       ) : null}
 
       <MinispielAuswahl vorgabe={vorgabe} wahl={wahl} trinkmodus={trinkmodus} onWahl={onWahl} />
+      <ThemenChips vorgabe={vorgabe} wahl={wahl} onWahl={onWahl} />
 
       <div className="pk-aw-block" data-pk-inhalt="">
         {/* „Inhalte“, nicht „Härte“ — die Härte ist der Schluck-Regler darueber. */}

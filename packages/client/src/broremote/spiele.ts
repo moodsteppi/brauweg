@@ -15,7 +15,7 @@ export const BRO_SPIELE: readonly {
     id: "building",
     name: "Bro Building Battle",
     bild: zeichnung("building") ?? "/broremote/baumeister.webp",
-    spieler: "1–4 Spieler",
+    spieler: "2 Handys · App zu App",
   },
   {
     id: "brotanks",

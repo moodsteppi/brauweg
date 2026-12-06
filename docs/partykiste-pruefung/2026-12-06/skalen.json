@@ -1,0 +1,1435 @@
+{
+  "katalog": "skalen",
+  "am": "2026-12-06",
+  "anlass": "Partykiste neu (Robin, 06.12.2026)",
+  "raus": [
+    {
+      "id": "l024",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    },
+    {
+      "id": "l031",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    },
+    {
+      "id": "l156",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    }
+  ],
+  "umstufen": [],
+  "umschreiben": [],
+  "stufeSetzen": [],
+  "themaSetzen": [],
+  "neu": [
+    {
+      "id": "l021",
+      "links": "kalt",
+      "rechts": "heiß",
+      "haerte": 1
+    },
+    {
+      "id": "l022",
+      "links": "langweilig",
+      "rechts": "spannend",
+      "haerte": 1
+    },
+    {
+      "id": "l023",
+      "links": "Green Flag",
+      "rechts": "Red Flag",
+      "haerte": 1
+    },
+    {
+      "id": "l025",
+      "links": "normal",
+      "rechts": "Psycho",
+      "haerte": 1
+    },
+    {
+      "id": "l026",
+      "links": "billig",
+      "rechts": "teuer",
+      "haerte": 1
+    },
+    {
+      "id": "l027",
+      "links": "ungesund",
+      "rechts": "gesund",
+      "haerte": 1
+    },
+    {
+      "id": "l028",
+      "links": "hässlich",
+      "rechts": "schön",
+      "haerte": 1
+    },
+    {
+      "id": "l029",
+      "links": "winzig",
+      "rechts": "riesig",
+      "haerte": 1
+    },
+    {
+      "id": "l030",
+      "links": "out",
+      "rechts": "voll im Trend",
+      "haerte": 1
+    },
+    {
+      "id": "l032",
+      "links": "kindisch",
+      "rechts": "erwachsen",
+      "haerte": 1
+    },
+    {
+      "id": "l033",
+      "links": "Sommerding",
+      "rechts": "Winterding",
+      "haerte": 1
+    },
+    {
+      "id": "l034",
+      "links": "Morgenmensch",
+      "rechts": "Nachteule",
+      "haerte": 1
+    },
+    {
+      "id": "l035",
+      "links": "schlechter Film",
+      "rechts": "Meisterwerk",
+      "haerte": 1
+    },
+    {
+      "id": "l036",
+      "links": "schlechter Song",
+      "rechts": "Ohrwurm fürs Leben",
+      "haerte": 1
+    },
+    {
+      "id": "l037",
+      "links": "süß",
+      "rechts": "salzig",
+      "haerte": 1
+    },
+    {
+      "id": "l038",
+      "links": "weich",
+      "rechts": "hart",
+      "haerte": 1
+    },
+    {
+      "id": "l039",
+      "links": "leise",
+      "rechts": "laut",
+      "haerte": 1
+    },
+    {
+      "id": "l040",
+      "links": "lahm",
+      "rechts": "blitzschnell",
+      "haerte": 1
+    },
+    {
+      "id": "l041",
+      "links": "altmodisch",
+      "rechts": "modern",
+      "haerte": 1
+    },
+    {
+      "id": "l042",
+      "links": "Dorf",
+      "rechts": "Großstadt",
+      "haerte": 1
+    },
+    {
+      "id": "l043",
+      "links": "Snack",
+      "rechts": "Hauptmahlzeit",
+      "haerte": 1
+    },
+    {
+      "id": "l044",
+      "links": "Hobby",
+      "rechts": "Beruf",
+      "haerte": 1
+    },
+    {
+      "id": "l045",
+      "links": "kinderleicht",
+      "rechts": "unmöglich",
+      "haerte": 1
+    },
+    {
+      "id": "l046",
+      "links": "harmlos",
+      "rechts": "lebensgefährlich",
+      "haerte": 1
+    },
+    {
+      "id": "l047",
+      "links": "unbeliebt",
+      "rechts": "beliebt",
+      "haerte": 1
+    },
+    {
+      "id": "l048",
+      "links": "miese Erfindung",
+      "rechts": "geniale Erfindung",
+      "haerte": 1
+    },
+    {
+      "id": "l049",
+      "links": "schlechtes Haustier",
+      "rechts": "perfektes Haustier",
+      "haerte": 1
+    },
+    {
+      "id": "l050",
+      "links": "nutzlose Superkraft",
+      "rechts": "beste Superkraft",
+      "haerte": 1
+    },
+    {
+      "id": "l051",
+      "links": "schlechtes Geschenk",
+      "rechts": "Traumgeschenk",
+      "haerte": 1
+    },
+    {
+      "id": "l052",
+      "links": "echt",
+      "rechts": "Fake",
+      "haerte": 1
+    },
+    {
+      "id": "l053",
+      "links": "entspannend",
+      "rechts": "stressig",
+      "haerte": 1
+    },
+    {
+      "id": "l054",
+      "links": "Boomer",
+      "rechts": "Gen Z",
+      "haerte": 1
+    },
+    {
+      "id": "l055",
+      "links": "Grundbedarf",
+      "rechts": "Luxus",
+      "haerte": 1
+    },
+    {
+      "id": "l056",
+      "links": "ordentlich",
+      "rechts": "chaotisch",
+      "haerte": 1
+    },
+    {
+      "id": "l057",
+      "links": "Kunst",
+      "rechts": "Müll",
+      "haerte": 1
+    },
+    {
+      "id": "l058",
+      "links": "Mythos",
+      "rechts": "Fakt",
+      "haerte": 1
+    },
+    {
+      "id": "l059",
+      "links": "wertlos",
+      "rechts": "unbezahlbar",
+      "haerte": 1
+    },
+    {
+      "id": "l060",
+      "links": "kurz",
+      "rechts": "ewig lang",
+      "haerte": 1
+    },
+    {
+      "id": "l061",
+      "links": "nie",
+      "rechts": "jeden Tag",
+      "haerte": 1
+    },
+    {
+      "id": "l062",
+      "links": "Horror-Urlaub",
+      "rechts": "Traumziel",
+      "haerte": 1
+    },
+    {
+      "id": "l063",
+      "links": "schlechter Babyname",
+      "rechts": "schöner Babyname",
+      "haerte": 1
+    },
+    {
+      "id": "l064",
+      "links": "doofer Hundename",
+      "rechts": "toller Hundename",
+      "haerte": 1
+    },
+    {
+      "id": "l065",
+      "links": "nervig",
+      "rechts": "angenehm",
+      "haerte": 1
+    },
+    {
+      "id": "l066",
+      "links": "Kleinigkeit",
+      "rechts": "Katastrophe",
+      "haerte": 1
+    },
+    {
+      "id": "l067",
+      "links": "Fastfood",
+      "rechts": "Sterneküche",
+      "haerte": 1
+    },
+    {
+      "id": "l068",
+      "links": "Trash-TV",
+      "rechts": "Hochkultur",
+      "haerte": 1
+    },
+    {
+      "id": "l069",
+      "links": "nerdig",
+      "rechts": "sportlich",
+      "haerte": 1
+    },
+    {
+      "id": "l070",
+      "links": "analog",
+      "rechts": "digital",
+      "haerte": 1
+    },
+    {
+      "id": "l071",
+      "links": "natürlich",
+      "rechts": "künstlich",
+      "haerte": 1
+    },
+    {
+      "id": "l072",
+      "links": "ruhig",
+      "rechts": "wild",
+      "haerte": 1
+    },
+    {
+      "id": "l073",
+      "links": "schlimmster Job",
+      "rechts": "Traumjob",
+      "haerte": 1
+    },
+    {
+      "id": "l074",
+      "links": "schlecht gealtert",
+      "rechts": "gut gealtert",
+      "haerte": 1
+    },
+    {
+      "id": "l075",
+      "links": "Geheimtipp",
+      "rechts": "Mainstream",
+      "haerte": 1
+    },
+    {
+      "id": "l076",
+      "links": "trocken",
+      "rechts": "nass",
+      "haerte": 1
+    },
+    {
+      "id": "l077",
+      "links": "unnötig",
+      "rechts": "lebensnotwendig",
+      "haerte": 1
+    },
+    {
+      "id": "l078",
+      "links": "gruselig",
+      "rechts": "gemütlich",
+      "haerte": 1
+    },
+    {
+      "id": "l079",
+      "links": "vergessen",
+      "rechts": "legendär",
+      "haerte": 1
+    },
+    {
+      "id": "l080",
+      "links": "reines Glück",
+      "rechts": "reines Können",
+      "haerte": 1
+    },
+    {
+      "id": "l081",
+      "links": "kein Sport",
+      "rechts": "echter Sport",
+      "haerte": 1
+    },
+    {
+      "id": "l082",
+      "links": "Beilage",
+      "rechts": "Hauptgericht",
+      "haerte": 1
+    },
+    {
+      "id": "l083",
+      "links": "Frühstück",
+      "rechts": "Abendessen",
+      "haerte": 1
+    },
+    {
+      "id": "l084",
+      "links": "schwach",
+      "rechts": "stark",
+      "haerte": 1
+    },
+    {
+      "id": "l085",
+      "links": "dumm",
+      "rechts": "genial",
+      "haerte": 1
+    },
+    {
+      "id": "l086",
+      "links": "untypisch deutsch",
+      "rechts": "typisch deutsch",
+      "haerte": 1
+    },
+    {
+      "id": "l087",
+      "links": "schlechteste Serie",
+      "rechts": "beste Serie",
+      "haerte": 1
+    },
+    {
+      "id": "l088",
+      "links": "schlechtes Game",
+      "rechts": "bestes Game",
+      "haerte": 1
+    },
+    {
+      "id": "l089",
+      "links": "schlimmste Pizza",
+      "rechts": "beste Pizza",
+      "haerte": 1
+    },
+    {
+      "id": "l090",
+      "links": "schlimmste Eissorte",
+      "rechts": "beste Eissorte",
+      "haerte": 1
+    },
+    {
+      "id": "l091",
+      "links": "lahme Ausrede",
+      "rechts": "perfekte Ausrede",
+      "haerte": 1
+    },
+    {
+      "id": "l092",
+      "links": "schlechter Rat",
+      "rechts": "Lebensweisheit",
+      "haerte": 1
+    },
+    {
+      "id": "l093",
+      "links": "Kopfsache",
+      "rechts": "Bauchsache",
+      "haerte": 1
+    },
+    {
+      "id": "l094",
+      "links": "todernst",
+      "rechts": "zum Totlachen",
+      "haerte": 1
+    },
+    {
+      "id": "l095",
+      "links": "traurig",
+      "rechts": "fröhlich",
+      "haerte": 1
+    },
+    {
+      "id": "l096",
+      "links": "basic",
+      "rechts": "besonders",
+      "haerte": 1
+    },
+    {
+      "id": "l097",
+      "links": "schnell gemacht",
+      "rechts": "dauert ewig",
+      "haerte": 1
+    },
+    {
+      "id": "l098",
+      "links": "Hundemensch",
+      "rechts": "Katzenmensch",
+      "haerte": 1
+    },
+    {
+      "id": "l099",
+      "links": "Partykiller",
+      "rechts": "Partyretter",
+      "haerte": 1
+    },
+    {
+      "id": "l100",
+      "links": "Couchabend",
+      "rechts": "Abenteuer",
+      "haerte": 1
+    },
+    {
+      "id": "l101",
+      "links": "unbekannt",
+      "rechts": "weltberühmt",
+      "haerte": 1
+    },
+    {
+      "id": "l102",
+      "links": "Hipster",
+      "rechts": "Spießer",
+      "haerte": 1
+    },
+    {
+      "id": "l103",
+      "links": "Mama findet's gut",
+      "rechts": "Mama flippt aus",
+      "haerte": 1
+    },
+    {
+      "id": "l104",
+      "links": "schlimmste Stadt",
+      "rechts": "schönste Stadt",
+      "haerte": 1
+    },
+    {
+      "id": "l105",
+      "links": "hässliches Tier",
+      "rechts": "süßestes Tier",
+      "haerte": 1
+    },
+    {
+      "id": "l106",
+      "links": "peinliches Hobby",
+      "rechts": "cooles Hobby",
+      "haerte": 1
+    },
+    {
+      "id": "l107",
+      "links": "schlechter Snack",
+      "rechts": "bester Snack",
+      "haerte": 1
+    },
+    {
+      "id": "l108",
+      "links": "bequem",
+      "rechts": "unbequem",
+      "haerte": 1
+    },
+    {
+      "id": "l109",
+      "links": "trennt",
+      "rechts": "verbindet",
+      "haerte": 1
+    },
+    {
+      "id": "l110",
+      "links": "geht klar",
+      "rechts": "Verbrechen",
+      "haerte": 1
+    },
+    {
+      "id": "l111",
+      "links": "nutzloses Talent",
+      "rechts": "Supertalent",
+      "haerte": 1
+    },
+    {
+      "id": "l112",
+      "links": "Laientheater",
+      "rechts": "oscarreif",
+      "haerte": 1
+    },
+    {
+      "id": "l113",
+      "links": "lecker",
+      "rechts": "eklig",
+      "haerte": 1
+    },
+    {
+      "id": "l114",
+      "links": "mieser Tag",
+      "rechts": "perfekter Tag",
+      "haerte": 1
+    },
+    {
+      "id": "l115",
+      "links": "bodenständig",
+      "rechts": "abgehoben",
+      "haerte": 1
+    },
+    {
+      "id": "l116",
+      "links": "introvertiert",
+      "rechts": "extrovertiert",
+      "haerte": 1
+    },
+    {
+      "id": "l117",
+      "links": "Teamplayer",
+      "rechts": "Einzelgänger",
+      "haerte": 1
+    },
+    {
+      "id": "l118",
+      "links": "spontan",
+      "rechts": "durchgeplant",
+      "haerte": 1
+    },
+    {
+      "id": "l119",
+      "links": "Heimweh",
+      "rechts": "Fernweh",
+      "haerte": 1
+    },
+    {
+      "id": "l120",
+      "links": "stinkt",
+      "rechts": "duftet",
+      "haerte": 1
+    },
+    {
+      "id": "l121",
+      "links": "nerviges Geräusch",
+      "rechts": "schönes Geräusch",
+      "haerte": 1
+    },
+    {
+      "id": "l122",
+      "links": "schwächster Held",
+      "rechts": "stärkster Held",
+      "haerte": 1
+    },
+    {
+      "id": "l123",
+      "links": "harmloser Schurke",
+      "rechts": "Albtraum-Schurke",
+      "haerte": 1
+    },
+    {
+      "id": "l124",
+      "links": "Weihnachtsflop",
+      "rechts": "Weihnachtsmuss",
+      "haerte": 1,
+      "paket": [
+        "weihnachten"
+      ]
+    },
+    {
+      "id": "l125",
+      "links": "WG-Killer",
+      "rechts": "WG-tauglich",
+      "haerte": 1,
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "l126",
+      "links": "Büro-Albtraum",
+      "rechts": "Büro-Traum",
+      "haerte": 1,
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "l127",
+      "links": "Studentenleben",
+      "rechts": "Spießerleben",
+      "haerte": 1,
+      "paket": [
+        "studenten"
+      ]
+    },
+    {
+      "id": "l128",
+      "links": "Insta-tauglich",
+      "rechts": "bloß nicht posten",
+      "haerte": 1
+    },
+    {
+      "id": "l129",
+      "links": "Weltwunder",
+      "rechts": "Touristenfalle",
+      "haerte": 1
+    },
+    {
+      "id": "l130",
+      "links": "easy",
+      "rechts": "Mutprobe",
+      "haerte": 1
+    },
+    {
+      "id": "l131",
+      "links": "Geldverschwendung",
+      "rechts": "jeden Cent wert",
+      "haerte": 1
+    },
+    {
+      "id": "l132",
+      "links": "Kreisliga",
+      "rechts": "Weltklasse",
+      "haerte": 1
+    },
+    {
+      "id": "l133",
+      "links": "feige",
+      "rechts": "mutig",
+      "haerte": 1
+    },
+    {
+      "id": "l134",
+      "links": "zum Einschlafen",
+      "rechts": "zum Durchbingen",
+      "haerte": 1
+    },
+    {
+      "id": "l135",
+      "links": "Kindheitstrauma",
+      "rechts": "Kindheitsheld",
+      "haerte": 1
+    },
+    {
+      "id": "l136",
+      "links": "Rentner-Vibe",
+      "rechts": "Teenie-Vibe",
+      "haerte": 1
+    },
+    {
+      "id": "l137",
+      "links": "einmal reicht",
+      "rechts": "macht süchtig",
+      "haerte": 1
+    },
+    {
+      "id": "l138",
+      "links": "dreckig",
+      "rechts": "blitzsauber",
+      "haerte": 1
+    },
+    {
+      "id": "l139",
+      "links": "peinlichstes Kostüm",
+      "rechts": "bestes Kostüm",
+      "haerte": 1
+    },
+    {
+      "id": "l140",
+      "links": "Lauch",
+      "rechts": "Ehrenmann",
+      "haerte": 1
+    },
+    {
+      "id": "l141",
+      "links": "NPC",
+      "rechts": "Main Character",
+      "haerte": 1
+    },
+    {
+      "id": "l142",
+      "links": "Kitsch",
+      "rechts": "Stil",
+      "haerte": 1
+    },
+    {
+      "id": "l143",
+      "links": "umweltfreundlich",
+      "rechts": "Klimasünde",
+      "haerte": 1
+    },
+    {
+      "id": "l144",
+      "links": "unkompliziert",
+      "rechts": "Behördenhölle",
+      "haerte": 1
+    },
+    {
+      "id": "l145",
+      "links": "Zeitverschwendung",
+      "rechts": "lohnt sich",
+      "haerte": 1
+    },
+    {
+      "id": "l146",
+      "links": "Fremdscham",
+      "rechts": "Respekt",
+      "haerte": 1
+    },
+    {
+      "id": "l147",
+      "links": "Mauerblümchen",
+      "rechts": "Tanzmaschine",
+      "haerte": 1
+    },
+    {
+      "id": "l148",
+      "links": "Festival-Neuling",
+      "rechts": "Festival-Veteran",
+      "haerte": 1
+    },
+    {
+      "id": "l149",
+      "links": "Kaffeekränzchen",
+      "rechts": "Eskalation",
+      "haerte": 1
+    },
+    {
+      "id": "l150",
+      "links": "Gewinner",
+      "rechts": "Verlierer",
+      "haerte": 1
+    },
+    {
+      "id": "l151",
+      "links": "Low Budget",
+      "rechts": "Hollywood",
+      "haerte": 1
+    },
+    {
+      "id": "l152",
+      "links": "schmeckt nach nichts",
+      "rechts": "Geschmacksexplosion",
+      "haerte": 1
+    },
+    {
+      "id": "l153",
+      "links": "kommt nie wieder",
+      "rechts": "Comeback-reif",
+      "haerte": 1
+    },
+    {
+      "id": "l154",
+      "links": "Schnäppchen",
+      "rechts": "Abzocke",
+      "haerte": 1
+    },
+    {
+      "id": "l155",
+      "links": "Pflichttermin",
+      "rechts": "Lieblingstermin",
+      "haerte": 1
+    },
+    {
+      "id": "l157",
+      "links": "geht beim 1. Date",
+      "rechts": "geht gar nicht",
+      "haerte": 2
+    },
+    {
+      "id": "l158",
+      "links": "Abturner",
+      "rechts": "Anturner",
+      "haerte": 2
+    },
+    {
+      "id": "l159",
+      "links": "mieser Anmachspruch",
+      "rechts": "zieht immer",
+      "haerte": 2
+    },
+    {
+      "id": "l160",
+      "links": "Kleinigkeit",
+      "rechts": "Trennungsgrund",
+      "haerte": 2
+    },
+    {
+      "id": "l161",
+      "links": "stocknüchtern",
+      "rechts": "sturzbesoffen",
+      "haerte": 2
+    },
+    {
+      "id": "l162",
+      "links": "Affäre",
+      "rechts": "Heiratsmaterial",
+      "haerte": 2
+    },
+    {
+      "id": "l163",
+      "links": "Friendzone",
+      "rechts": "Seelenverwandt",
+      "haerte": 2
+    },
+    {
+      "id": "l164",
+      "links": "noch okay",
+      "rechts": "schon fremdgehen",
+      "haerte": 2
+    },
+    {
+      "id": "l165",
+      "links": "Kuss-Fail",
+      "rechts": "Traumkuss",
+      "haerte": 2
+    },
+    {
+      "id": "l166",
+      "links": "kein Grund",
+      "rechts": "sofort ghosten",
+      "haerte": 2
+    },
+    {
+      "id": "l167",
+      "links": "Schwiegermutter-OK",
+      "rechts": "Familienskandal",
+      "haerte": 2
+    },
+    {
+      "id": "l168",
+      "links": "Walk of Shame",
+      "rechts": "Walk of Fame",
+      "haerte": 2
+    },
+    {
+      "id": "l169",
+      "links": "nach links wischen",
+      "rechts": "nach rechts wischen",
+      "haerte": 2
+    },
+    {
+      "id": "l170",
+      "links": "prüde",
+      "rechts": "versaut",
+      "haerte": 2
+    },
+    {
+      "id": "l171",
+      "links": "unromantisch",
+      "rechts": "Hollywood-Romantik",
+      "haerte": 2
+    },
+    {
+      "id": "l172",
+      "links": "kein Flirt",
+      "rechts": "eindeutiger Flirt",
+      "haerte": 2
+    },
+    {
+      "id": "l173",
+      "links": "entspannt",
+      "rechts": "krass eifersüchtig",
+      "haerte": 2
+    },
+    {
+      "id": "l174",
+      "links": "lockeres Ding",
+      "rechts": "feste Beziehung",
+      "haerte": 2
+    },
+    {
+      "id": "l175",
+      "links": "zugeknöpft",
+      "rechts": "freizügig",
+      "haerte": 2
+    },
+    {
+      "id": "l176",
+      "links": "kleiner Korb",
+      "rechts": "gebrochenes Herz",
+      "haerte": 2
+    },
+    {
+      "id": "l177",
+      "links": "Küsschen",
+      "rechts": "wildes Rumknutschen",
+      "haerte": 2
+    },
+    {
+      "id": "l178",
+      "links": "bereue nichts",
+      "rechts": "bereue alles",
+      "haerte": 2
+    },
+    {
+      "id": "l179",
+      "links": "süßer Kosename",
+      "rechts": "cringe Kosename",
+      "haerte": 2
+    },
+    {
+      "id": "l180",
+      "links": "harmloser JGA",
+      "rechts": "JGA-Eskalation",
+      "haerte": 2,
+      "paket": [
+        "jga"
+      ]
+    },
+    {
+      "id": "l181",
+      "links": "Traumschwiegersohn",
+      "rechts": "Bad Boy",
+      "haerte": 2
+    },
+    {
+      "id": "l182",
+      "links": "nicht mein Typ",
+      "rechts": "genau mein Typ",
+      "haerte": 2
+    },
+    {
+      "id": "l183",
+      "links": "Betriebsfeier-okay",
+      "rechts": "fristlose Kündigung",
+      "haerte": 2,
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "l184",
+      "links": "süße Geste",
+      "rechts": "creepy",
+      "haerte": 2
+    },
+    {
+      "id": "l185",
+      "links": "kann jeder lesen",
+      "rechts": "Chat sofort löschen",
+      "haerte": 2
+    },
+    {
+      "id": "l186",
+      "links": "topfit",
+      "rechts": "Jahrhundertkater",
+      "haerte": 2
+    },
+    {
+      "id": "l187",
+      "links": "Pärchen-Goals",
+      "rechts": "Pärchen-Albtraum",
+      "haerte": 2
+    },
+    {
+      "id": "l188",
+      "links": "harmloses Foto",
+      "rechts": "Erpressungsmaterial",
+      "haerte": 2
+    },
+    {
+      "id": "l189",
+      "links": "erzählst du jedem",
+      "rechts": "nimmst du ins Grab",
+      "haerte": 2
+    },
+    {
+      "id": "l190",
+      "links": "ehrliches Profil",
+      "rechts": "Catfish",
+      "haerte": 2
+    },
+    {
+      "id": "l191",
+      "links": "Liebestöter",
+      "rechts": "Reizwäsche",
+      "haerte": 2
+    },
+    {
+      "id": "l192",
+      "links": "Kuscheln danach",
+      "rechts": "sofort abhauen",
+      "haerte": 2
+    },
+    {
+      "id": "l193",
+      "links": "kleiner Knutschfleck",
+      "rechts": "Rollkragen-Pflicht",
+      "haerte": 2
+    },
+    {
+      "id": "l194",
+      "links": "Flirtniete",
+      "rechts": "Flirtprofi",
+      "haerte": 2
+    },
+    {
+      "id": "l195",
+      "links": "geht im Club",
+      "rechts": "Hausverbot",
+      "haerte": 2
+    },
+    {
+      "id": "l196",
+      "links": "Ex vergessen",
+      "rechts": "Ex-Stalking",
+      "haerte": 2
+    },
+    {
+      "id": "l197",
+      "links": "Dating-Glück",
+      "rechts": "Dating-Horror",
+      "haerte": 2
+    },
+    {
+      "id": "l198",
+      "links": "ganz unschuldig",
+      "rechts": "Hintergedanken",
+      "haerte": 2
+    },
+    {
+      "id": "l199",
+      "links": "Augenkontakt",
+      "rechts": "Ausziehblick",
+      "haerte": 2
+    },
+    {
+      "id": "l200",
+      "links": "Date-Outfit Flop",
+      "rechts": "Date-Outfit Top",
+      "haerte": 2
+    },
+    {
+      "id": "l201",
+      "links": "Flirt im Büro okay",
+      "rechts": "HR-Gespräch",
+      "haerte": 2
+    },
+    {
+      "id": "l202",
+      "links": "lahme Nachricht",
+      "rechts": "heiße Nachricht",
+      "haerte": 2
+    },
+    {
+      "id": "l203",
+      "links": "romantisches Date",
+      "rechts": "Notfall-Date",
+      "haerte": 2
+    },
+    {
+      "id": "l204",
+      "links": "um 22 Uhr im Bett",
+      "rechts": "Afterhour",
+      "haerte": 2
+    },
+    {
+      "id": "l205",
+      "links": "Schwärmerei",
+      "rechts": "Obsession",
+      "haerte": 2
+    },
+    {
+      "id": "l206",
+      "links": "Strandoutfit",
+      "rechts": "Nacktbadestrand",
+      "haerte": 2
+    },
+    {
+      "id": "l207",
+      "links": "peinliche Partystory",
+      "rechts": "legendäre Partystory",
+      "haerte": 2
+    },
+    {
+      "id": "l208",
+      "links": "Blümchensex",
+      "rechts": "Pornoniveau",
+      "haerte": 3
+    },
+    {
+      "id": "l209",
+      "links": "Vanilla",
+      "rechts": "Fetisch",
+      "haerte": 3
+    },
+    {
+      "id": "l210",
+      "links": "Abtörner im Bett",
+      "rechts": "Anturner im Bett",
+      "haerte": 3
+    },
+    {
+      "id": "l211",
+      "links": "leicht eklig",
+      "rechts": "zum Kotzen",
+      "haerte": 3
+    },
+    {
+      "id": "l212",
+      "links": "perfekt für Quickie",
+      "rechts": "nie im Leben",
+      "haerte": 3
+    },
+    {
+      "id": "l213",
+      "links": "süßes Gesäusel",
+      "rechts": "Dirty Talk",
+      "haerte": 3
+    },
+    {
+      "id": "l214",
+      "links": "clean",
+      "rechts": "völlig drauf",
+      "haerte": 3
+    },
+    {
+      "id": "l215",
+      "links": "chilliger Trip",
+      "rechts": "Horrortrip",
+      "haerte": 3
+    },
+    {
+      "id": "l216",
+      "links": "streng monogam",
+      "rechts": "Swingerclub",
+      "haerte": 3
+    },
+    {
+      "id": "l217",
+      "links": "verklemmt im Bett",
+      "rechts": "hemmungslos im Bett",
+      "haerte": 3
+    },
+    {
+      "id": "l218",
+      "links": "jugendfrei",
+      "rechts": "Porno",
+      "haerte": 3
+    },
+    {
+      "id": "l219",
+      "links": "gemütliche Stellung",
+      "rechts": "Akrobatik",
+      "haerte": 3
+    },
+    {
+      "id": "l220",
+      "links": "unsexy Körperteil",
+      "rechts": "geilster Körperteil",
+      "haerte": 3
+    },
+    {
+      "id": "l221",
+      "links": "Mainstream-Porno",
+      "rechts": "verstörender Porno",
+      "haerte": 3
+    },
+    {
+      "id": "l222",
+      "links": "sicherer Sexort",
+      "rechts": "Anzeige garantiert",
+      "haerte": 3
+    },
+    {
+      "id": "l223",
+      "links": "eklig-befriedigend",
+      "rechts": "nur widerlich",
+      "haerte": 3
+    },
+    {
+      "id": "l224",
+      "links": "Einsteiger-Sextoy",
+      "rechts": "Profi-Equipment",
+      "haerte": 3
+    },
+    {
+      "id": "l225",
+      "links": "Lusttöter-Song",
+      "rechts": "perfekter Sexsong",
+      "haerte": 3
+    },
+    {
+      "id": "l226",
+      "links": "schlechter Sex",
+      "rechts": "bester Sex",
+      "haerte": 3
+    },
+    {
+      "id": "l227",
+      "links": "blank rasiert",
+      "rechts": "Urwald",
+      "haerte": 3
+    },
+    {
+      "id": "l228",
+      "links": "Bikinifoto",
+      "rechts": "Dickpic-Niveau",
+      "haerte": 3
+    },
+    {
+      "id": "l229",
+      "links": "flüsterleise",
+      "rechts": "Nachbarn klopfen",
+      "haerte": 3
+    },
+    {
+      "id": "l230",
+      "links": "frisch bezogen",
+      "rechts": "Tatort",
+      "haerte": 3
+    },
+    {
+      "id": "l231",
+      "links": "harmloses Kopfkino",
+      "rechts": "Kopfkino ab 18",
+      "haerte": 3
+    },
+    {
+      "id": "l232",
+      "links": "Sex-Sprint",
+      "rechts": "Sex-Marathon",
+      "haerte": 3
+    },
+    {
+      "id": "l233",
+      "links": "sauber",
+      "rechts": "Festivalklo Tag 4",
+      "haerte": 3
+    },
+    {
+      "id": "l234",
+      "links": "Faschingskostüm",
+      "rechts": "Sexshop-Kostüm",
+      "haerte": 3
+    },
+    {
+      "id": "l235",
+      "links": "One-Night-Stand-Flop",
+      "rechts": "Jackpot",
+      "haerte": 3
+    },
+    {
+      "id": "l236",
+      "links": "harmloser Pups",
+      "rechts": "Hose voll",
+      "haerte": 3
+    },
+    {
+      "id": "l237",
+      "links": "Sex nur im Bett",
+      "rechts": "Sex überall",
+      "haerte": 3
+    },
+    {
+      "id": "l238",
+      "links": "Sexshop-Neuling",
+      "rechts": "Sexshop-Stammkunde",
+      "haerte": 3
+    },
+    {
+      "id": "l239",
+      "links": "zu zweit",
+      "rechts": "Dreier",
+      "haerte": 3
+    },
+    {
+      "id": "l240",
+      "links": "Feierabendjoint",
+      "rechts": "Drogenkoma",
+      "haerte": 3
+    },
+    {
+      "id": "l241",
+      "links": "Vorspiel? Unnötig",
+      "rechts": "Vorspiel ist alles",
+      "haerte": 3
+    },
+    {
+      "id": "l242",
+      "links": "Lustkiller-Geruch",
+      "rechts": "Lustmacher-Geruch",
+      "haerte": 3
+    },
+    {
+      "id": "l243",
+      "links": "Mundgeruch geht noch",
+      "rechts": "Körperverletzung",
+      "haerte": 3
+    },
+    {
+      "id": "l244",
+      "links": "kein Kink",
+      "rechts": "Kink-Weltmeister",
+      "haerte": 3
+    },
+    {
+      "id": "l245",
+      "links": "Sexstory jugendfrei",
+      "rechts": "zu viele Details",
+      "haerte": 3
+    },
+    {
+      "id": "l246",
+      "links": "erste Base",
+      "rechts": "Homerun",
+      "haerte": 3
+    },
+    {
+      "id": "l247",
+      "links": "harmlose Ekel-Story",
+      "rechts": "Brechreiz-Story",
+      "haerte": 3
+    },
+    {
+      "id": "l248",
+      "links": "bleibt Fantasie",
+      "rechts": "schon getestet",
+      "haerte": 3
+    },
+    {
+      "id": "l249",
+      "links": "Knutschen",
+      "rechts": "Gruppensex",
+      "haerte": 3
+    },
+    {
+      "id": "l250",
+      "links": "Schlafzimmer",
+      "rechts": "Darkroom",
+      "haerte": 3
+    },
+    {
+      "id": "l251",
+      "links": "kleiner Sexunfall",
+      "rechts": "Sexunfall mit Arzt",
+      "haerte": 3
+    },
+    {
+      "id": "l252",
+      "links": "Sexualkunde",
+      "rechts": "Kamasutra",
+      "haerte": 3
+    },
+    {
+      "id": "l253",
+      "links": "nüchterner Sex",
+      "rechts": "Drogen-Sex",
+      "haerte": 3
+    },
+    {
+      "id": "l254",
+      "links": "Sexting brav",
+      "rechts": "Sexting ab 18",
+      "haerte": 3
+    },
+    {
+      "id": "l255",
+      "links": "Sex-Pause",
+      "rechts": "Sex-Dauerschleife",
+      "haerte": 3
+    }
+  ]
+}
