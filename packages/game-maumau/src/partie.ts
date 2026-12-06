@@ -428,7 +428,8 @@ export function handeln(p: Partie, sitz: number, aktion: Aktion): Partie {
   if (p.fertig) throw new Regelverstoss('Die Partie ist vorbei');
   if (!aktion || typeof aktion !== 'object') throw new Regelverstoss('Keine Aktion');
   if (aktion.type === 'weiter') {
-    if (!p.pause) throw new Regelverstoss('Keine Abrechnung offen');
+    // Ein spätes „Weiter“ (die Runde läuft schon) ist kein Fehler — zwei tippen fast gleichzeitig.
+    if (!p.pause) return p;
     if (!pauseSitze(p).includes(sitz) || p.weiter.includes(sitz)) return p;
     const weiter = [...p.weiter, sitz];
     const offen = pauseSitze(p).filter((s) => !weiter.includes(s));

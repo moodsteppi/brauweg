@@ -47,6 +47,7 @@ const pakete = [
   'dreckbro',
   'bauernskat',
   'maumau',
+  'schwimmen',
   'easypoker',
   'eiland',
   'feldherr',

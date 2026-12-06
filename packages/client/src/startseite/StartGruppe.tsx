@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 
 import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Me } from '../api';
-import { schwimmStart } from '../minispiele/schwimmen/startwahl';
 import { heimspiele } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
@@ -1276,10 +1275,6 @@ function ModusBlatt({
   }
   const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t(`regel.${key}`) !== `regel.${key}`);
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
-  const boot = schwimmStart(wahl.config);
-  const anBord = (aenderung: Record<string, unknown>) => {
-    setWahl({...wahl, eigeneRegeln: true, config: {...schwimmStart({...boot, ...aenderung})}});
-  };
   const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
   // Ob es einen Tisch genau in Gruppengröße gibt, entscheidet der Server (`seatCounts`); hier
   // nur die Spanne aus dem Katalog, damit der Knopf nicht allein oder zu klein erscheint.
@@ -1400,12 +1395,12 @@ function ModusBlatt({
               {wahl.spiel === 'golf' && config && !reise && <ModusWahl modus={config.modus === 'fun' ? 'fun' : 'klassisch'} onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>}
             </div>
           )}
-          {gewaehlt?.spiel === 'schwimmen' && <div className="sg-bootwahl">
-            <label>Plätze im Boot <select value={boot.plaetze} onChange={e => anBord({plaetze:Number(e.target.value)})}>{Array.from({length:8},(_,i) => <option key={i}>{i+2}</option>)}</select></label>
-            <label>Menschen am Gerät <select value={boot.menschen} onChange={e => anBord({menschen:Number(e.target.value)})}>{Array.from({length:boot.plaetze},(_,i) => <option key={i}>{i+1}</option>)}</select></label>
-            <label>Bei drei Assen <select value={boot.asse} onChange={e => anBord({asse:e.target.value})}><option value="feuer">Andere verlieren ein Leben</option><option value="verlust">Eigener Lebensverlust</option><option value="drilling">30½ Punkte</option></select></label>
-            <small>{boot.plaetze - boot.menschen} Bots an Bord</small>
-            <label className="sg-geberwahl"><input type="checkbox" checked={boot.geberwahl} onChange={e => anBord({geberwahl:e.target.checked})}/> Geber wählt zwischen zwei Händen</label>
+          {/* Schwimmen am Tisch (seit dem 05.12.2026, auch mit mehreren Geräten): Plätze
+              mit Bots und die Hausregeln des Moduls (game-schwimmen, `Regeln`). */}
+          {gewaehlt?.spiel === 'schwimmen' && config && <div className="sg-bootwahl">
+            {fuellenWirksam === 'bots' && <label>Plätze im Boot <select value={wahl.sitze ?? Math.max(4, gruppe)} onChange={e => setWahl({...wahl, art, sitze:Number(e.target.value)})}>{Array.from({length:8},(_,i) => i+2).filter(n => n >= Math.max(2, gruppe)).map(n => <option key={n} value={n}>{n} · {n - gruppe === 0 ? 'keine Bots' : n - gruppe === 1 ? '1 Bot' : `${n - gruppe} Bots`}</option>)}</select></label>}
+            <label>Bei drei Assen <select value={String(config.asse ?? 'feuer')} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, asse:e.target.value}})}><option value="feuer">Andere verlieren ein Leben</option><option value="verlust">Eigener Lebensverlust</option><option value="drilling">30½ Punkte</option></select></label>
+            <label className="sg-geberwahl"><input type="checkbox" checked={config.geberwahl === true} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, geberwahl:e.target.checked}})}/> Geber wählt zwischen zwei Händen</label>
           </div>}
           {rundenListe.length > 0 && (
             <label className="sg-kurswahl sg-rundenwahl">

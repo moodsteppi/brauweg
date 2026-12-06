@@ -62,6 +62,7 @@ test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen
       'wuerfelglanz',
       'bauernskat',
       'maumau',
+      'schwimmen',
     ],
   );
   assert.deepEqual(
