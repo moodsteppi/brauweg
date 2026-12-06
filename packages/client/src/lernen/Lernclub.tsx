@@ -7,6 +7,7 @@ const kurse: {spiel: LernSpiel; bild: string; thema: string}[] = [
   { spiel: 'skat', bild: 'banner-skat', thema: 'Reizen und allein gegen zwei spielen' },
   { spiel: 'bauernskat', bild: 'bald-bauernskat', thema: 'Die offene Auslage zu zweit' },
   { spiel: 'easypoker', bild: 'banner-poker', thema: 'Das Board lesen und Hände vergleichen' },
+  { spiel: 'tafelrunde', bild: 'banner-tafelrunde', thema: 'Rüsten, Marken sammeln und kämpfen lassen' },
 ];
 
 export function Lernclub({ waehlen, schliessen, tage }: { waehlen: (spiel: LernSpiel) => void; schliessen: () => void; tage: number }) {

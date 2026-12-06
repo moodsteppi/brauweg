@@ -17,6 +17,9 @@ export default {
   'error.emailTaken': 'This email address is already in use.',
   'error.displayNameTaken': 'This name is already taken.',
   'error.displayNameTooShort': 'Your name needs at least two characters.',
+  // Name filter (anstand.ts on the server).
+  'error.nameUnzulaessig': "This name isn't allowed. Please pick another one.",
+  'error.mottoUnzulaessig': "This motto isn't allowed.",
   'error.keinGastkonto': 'This account is already secured.',
   'error.tokenInvalid': 'This link has expired or has already been used.',
   'error.tableFull': 'The table is full.',

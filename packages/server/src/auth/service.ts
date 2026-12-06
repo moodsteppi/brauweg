@@ -13,6 +13,7 @@ import * as s from '../db/schema.js';
 import { badRequest, conflict, forbidden, unauthorized } from '../errors.js';
 import type { Mailer } from '../mail/index.js';
 import { bestaetigungsMail, passwortMail } from '../mail/texte.js';
+import { istAnstoessig } from '../anstand.js';
 import { type Sprache, textSprache } from '../sprache.js';
 import { loescheGeraeteDerSitzung, loescheGeraeteDesKontos } from '../push/geraete.js';
 import { aktivVermerken, zaehle, zaehleFuer } from '../statistik.js';
@@ -139,6 +140,7 @@ export async function register(
   const { db } = deps;
   const email = normalizeEmail(input.email);
   const displayName = input.displayName.trim();
+  if (istAnstoessig(displayName)) throw badRequest('nameUnzulaessig');
   const birthday = assertValidBirthday(input.birthday);
 
   const passwordHash = await hashPassword(input.password);
@@ -396,6 +398,7 @@ export async function gastKonto(
 ): Promise<{ token: string; accountId: string; displayName: string }> {
   const basis = wunschname.trim().slice(0, GAST_NAME_MAX);
   if (basis.length < GAST_NAME_MIN) throw badRequest('displayNameTooShort');
+  if (istAnstoessig(basis)) throw badRequest('nameUnzulaessig');
 
   for (let versuch = 0; versuch < GAST_NAME_VERSUCHE; versuch++) {
     /*

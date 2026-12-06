@@ -12,15 +12,23 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
+  BufferAttribute,
+  type BufferGeometry,
   CanvasTexture,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Euler,
   type Group,
   type InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
   Quaternion,
+  SphereGeometry,
   SRGBColorSpace,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { hindernisStand } from '../hindernisse';
 import { WAND } from '../physik';
@@ -62,16 +70,16 @@ function baueStoffe() {
       g.fill();
     }
   }
+  // Oben eine sicher weiße Leiste: Dorthin zeigen die Teile ohne Fell (Kuhgeometrie, G6).
+  if (g) {
+    g.fillStyle = '#fbf8f1';
+    g.fillRect(0, 0, 256, 4);
+  }
   const flecken = new CanvasTexture(leinwand);
   flecken.colorSpace = SRGBColorSpace;
   return {
-    fell: new MeshStandardMaterial({ map: flecken, roughness: 0.85 }),
-    weiss: new MeshStandardMaterial({ color: '#fbf8f1', roughness: 0.85 }),
-    dunkel: new MeshStandardMaterial({ color: '#2b2522', roughness: 0.8 }),
-    rosa: new MeshStandardMaterial({ color: '#f3a7b4', roughness: 0.6 }),
-    horn: new MeshStandardMaterial({ color: '#efe3c2', roughness: 0.5 }),
-    schwarz: new MeshStandardMaterial({ color: '#111111', roughness: 0.3 }),
-    glocke: new MeshStandardMaterial({ color: '#e6b33c', roughness: 0.3, metalness: 0.7, emissive: '#6b4a12', emissiveIntensity: 0.4 }),
+    // Die ganze Kuh in einem Stoff: Farbe je Ecke, Fell über die Fleckentextur (G6).
+    kuh: new MeshStandardMaterial({ map: flecken, vertexColors: true, roughness: 0.8 }),
     pfosten: new MeshStandardMaterial({ color: '#8a6038', roughness: 0.9 }),
     latte: new MeshStandardMaterial({ color: '#a77a4c', roughness: 0.9 }),
   };
@@ -93,23 +101,88 @@ interface Kuhteile {
   schwanz: Group | null;
 }
 
+/** Ein Grundkörper als Teil einer Kuhgeometrie: an seinen Platz gerückt, Farbe je Ecke. */
+function stueck(
+  geo: BufferGeometry,
+  farbe: string,
+  fell: boolean,
+  pos: [number, number, number],
+  dreh: [number, number, number] = [0, 0, 0],
+  mass: [number, number, number] = [1, 1, 1],
+): BufferGeometry {
+  const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(
+    new Matrix4().compose(new Vector3(...pos), new Quaternion().setFromEuler(new Euler(...dreh)), new Vector3(...mass)),
+  );
+  const n = g.attributes.position!.count;
+  const c = new Color(farbe);
+  const farben = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) farben.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new BufferAttribute(farben, 3));
+  // Ohne Fell zeigt das Teil auf die weiße Leiste oben in der Fleckentextur.
+  if (!fell) {
+    const uv = g.attributes.uv as BufferAttribute;
+    for (let i = 0; i < n; i += 1) uv.setXY(i, 0.5, 0.995);
+  }
+  return g;
+}
+
+const WEISS = '#fbf8f1';
+const DUNKEL = '#2b2522';
+const ROSA = '#f3a7b4';
+
+let kuhgeo: { rumpf: BufferGeometry; bein: BufferGeometry; kopf: BufferGeometry; schwanz: BufferGeometry } | null = null;
+
+/**
+ * Die Kuh in vier Geometrien statt 23 Einzelteilen (G6): Je Teil kostete ein
+ * Zeichenaufruf, die Herde allein kam so auf über 200 — fürs Handy zu viel.
+ * Getrennt bleiben nur die Teile, die sich bewegen (Rumpf, Bein, Kopf, Schwanz).
+ */
+function useKuhgeometrie() {
+  kuhgeo ??= {
+    rumpf: mergeGeometries([
+      stueck(new SphereGeometry(1, 22, 14), '#ffffff', true, [0, 1.25, 0], [0, 0, 0], [1.25, 0.68, 0.66]),
+      // Euter
+      stueck(new SphereGeometry(0.24, 12, 8), ROSA, false, [-0.35, 0.62, 0], [0, 0, 0], [1, 0.7, 1]),
+    ])!,
+    // Bein um die Hüfte, Huf dunkel.
+    bein: mergeGeometries([
+      stueck(new CylinderGeometry(0.14, 0.12, 0.8, 10), WEISS, false, [0, -0.42, 0]),
+      stueck(new CylinderGeometry(0.13, 0.15, 0.16, 10), DUNKEL, false, [0, -0.86, 0]),
+    ])!,
+    kopf: mergeGeometries([
+      stueck(new SphereGeometry(0.42, 16, 12), WEISS, false, [0.45, 0.12, 0], [0, 0, 0], [1.05, 0.85, 0.8]),
+      // Maul
+      stueck(new SphereGeometry(0.3, 14, 10), ROSA, false, [0.82, -0.02, 0], [0, 0, 0], [0.7, 0.7, 1]),
+      ...[-1, 1].flatMap((seite) => [
+        // Nüstern, Augen, Hörner, Ohren
+        stueck(new SphereGeometry(0.04, 6, 6), DUNKEL, false, [1.02, 0, seite * 0.1]),
+        stueck(new SphereGeometry(0.07, 10, 8), '#111111', false, [0.72, 0.3, seite * 0.25]),
+        stueck(new ConeGeometry(0.07, 0.3, 8), '#efe3c2', false, [0.35, 0.52, seite * 0.22], [seite * -0.5, 0, 0.2]),
+        stueck(new SphereGeometry(0.2, 10, 8), '#ffffff', true, [0.3, 0.35, seite * 0.42], [seite * 0.6, 0, 0], [0.6, 0.25, 1]),
+      ]),
+      // Glocke am Hals
+      stueck(new ConeGeometry(0.13, 0.22, 10), '#e6b33c', false, [0.15, -0.38, 0]),
+    ])!,
+    // Schwanz mit Quaste
+    schwanz: mergeGeometries([
+      stueck(new CylinderGeometry(0.035, 0.035, 0.8, 6), WEISS, false, [-0.08, -0.4, 0], [0, 0, -0.2]),
+      stueck(new SphereGeometry(0.09, 8, 6), DUNKEL, false, [-0.16, -0.82, 0]),
+    ])!,
+  };
+  return kuhgeo;
+}
+
 /**
  * Eine Kuh aus Grundkörpern. Lokal zeigt +X nach vorn (wie beim Kart).
  * `teile` bekommt die beweglichen Gruppen, damit der Aufrufer sie bewegt.
  */
 function Kuhkoerper({ teile }: { teile: React.RefObject<Kuhteile> }): React.JSX.Element {
   const s = useStoffe();
+  const geo = useKuhgeometrie();
   return (
     <group ref={(g) => void (teile.current.koerper = g)}>
-      {/* Rumpf */}
-      <mesh position={[0, 1.25, 0]} scale={[1.25, 0.68, 0.66]} material={s.fell}>
-        <sphereGeometry args={[1, 22, 14]} />
-      </mesh>
-      {/* Euter */}
-      <mesh position={[-0.35, 0.62, 0]} scale={[1, 0.7, 1]} material={s.rosa}>
-        <sphereGeometry args={[0.24, 12, 8]} />
-      </mesh>
-      {/* Beine: um die Hüfte drehbar, Hufe dunkel. */}
+      <mesh geometry={geo.rumpf} material={s.kuh} />
+      {/* Beine: um die Hüfte drehbar. */}
       {[
         [0.75, 0.33],
         [0.75, -0.33],
@@ -117,56 +190,15 @@ function Kuhkoerper({ teile }: { teile: React.RefObject<Kuhteile> }): React.JSX.
         [-0.75, -0.33],
       ].map(([x, z], i) => (
         <group key={i} position={[x!, 0.95, z!]} ref={(g) => void (teile.current.beine[i] = g)}>
-          <mesh position={[0, -0.42, 0]} material={s.weiss}>
-            <cylinderGeometry args={[0.14, 0.12, 0.8, 10]} />
-          </mesh>
-          <mesh position={[0, -0.86, 0]} material={s.dunkel}>
-            <cylinderGeometry args={[0.13, 0.15, 0.16, 10]} />
-          </mesh>
+          <mesh geometry={geo.bein} material={s.kuh} />
         </group>
       ))}
       {/* Kopf am Hals: zum Grasen senkt er sich. */}
       <group position={[1.1, 1.45, 0]} ref={(g) => void (teile.current.kopf = g)}>
-        <mesh position={[0.45, 0.12, 0]} scale={[1.05, 0.85, 0.8]} material={s.weiss}>
-          <sphereGeometry args={[0.42, 16, 12]} />
-        </mesh>
-        {/* Maul */}
-        <mesh position={[0.82, -0.02, 0]} scale={[0.7, 0.7, 1]} material={s.rosa}>
-          <sphereGeometry args={[0.3, 14, 10]} />
-        </mesh>
-        {[-1, 1].map((seite) => (
-          <group key={seite}>
-            {/* Nüstern */}
-            <mesh position={[1.02, 0, seite * 0.1]} material={s.dunkel}>
-              <sphereGeometry args={[0.04, 6, 6]} />
-            </mesh>
-            {/* Augen */}
-            <mesh position={[0.72, 0.3, seite * 0.25]} material={s.schwarz}>
-              <sphereGeometry args={[0.07, 10, 8]} />
-            </mesh>
-            {/* Hörner */}
-            <mesh position={[0.35, 0.52, seite * 0.22]} rotation={[seite * -0.5, 0, 0.2]} material={s.horn}>
-              <coneGeometry args={[0.07, 0.3, 8]} />
-            </mesh>
-            {/* Ohren */}
-            <mesh position={[0.3, 0.35, seite * 0.42]} rotation={[seite * 0.6, 0, 0]} scale={[0.6, 0.25, 1]} material={s.fell}>
-              <sphereGeometry args={[0.2, 10, 8]} />
-            </mesh>
-          </group>
-        ))}
-        {/* Glocke am Hals */}
-        <mesh position={[0.15, -0.38, 0]} material={s.glocke}>
-          <coneGeometry args={[0.13, 0.22, 10]} />
-        </mesh>
+        <mesh geometry={geo.kopf} material={s.kuh} />
       </group>
-      {/* Schwanz mit Quaste */}
       <group position={[-1.2, 1.5, 0]} ref={(g) => void (teile.current.schwanz = g)}>
-        <mesh position={[-0.08, -0.4, 0]} rotation-z={-0.2} material={s.weiss}>
-          <cylinderGeometry args={[0.035, 0.035, 0.8, 6]} />
-        </mesh>
-        <mesh position={[-0.16, -0.82, 0]} material={s.dunkel}>
-          <sphereGeometry args={[0.09, 8, 6]} />
-        </mesh>
+        <mesh geometry={geo.schwanz} material={s.kuh} />
       </group>
     </group>
   );

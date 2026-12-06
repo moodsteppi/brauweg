@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { doppelkopf } from '@brauweg/game-doppelkopf';
 import { easypoker } from '@brauweg/game-easypoker';
@@ -622,6 +622,13 @@ test('der Aktiv-Zaehler sieht auch laufende Partien - die Tischliste tut das nic
     .update(schema.gameTable)
     .set({ status: 'running' })
     .where(eq(schema.gameTable.id, laufend.id));
+  // Ein Hausspieler (hausrunden.ts) am wartenden Tisch: ein Bot mit Konto,
+  // zaehlt nicht (06.12.: 5 von 9 „Aktiven" auf staging waren Hausspieler).
+  const [haus] = await c.db.insert(schema.account).values({ displayName: 'Marie', hausspieler: true }).returning();
+  await c.db
+    .update(schema.tableSeat)
+    .set({ accountId: haus!.id, isBot: true })
+    .where(and(eq(schema.tableSeat.tableId, wartend.id), eq(schema.tableSeat.seatIndex, 3)));
 
   const app = await buildApp({
     db: c.db,

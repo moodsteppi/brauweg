@@ -18,7 +18,7 @@
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { NeutralToneMapping } from 'three';
 
@@ -34,6 +34,8 @@ import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
 import { WeideDeko } from './buehne/Weide';
+import { Leistungswaechter } from './buehne/Leistung';
+import { QUALITAET } from './buehne/qualitaet';
 import { KartKlang } from './klang';
 import type { Rennen } from './rennen';
 
@@ -54,16 +56,34 @@ function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: bo
   return null;
 }
 
+/**
+ * Meldet einmal, dass die Bühne wirklich zeichnet. Online darf man erst dann
+ * „Bereit!“ tippen (06.12.2026: Niklas' Bühne lud noch, er war schon bereit,
+ * das Rennen ging ohne ihn los). Zehn Bilder statt eines: Das erste Bild
+ * kommt oft, bevor die Shader übersetzt sind, und dann hängt es noch einmal.
+ */
+function Geladen({ onGeladen }: { onGeladen: () => void }): null {
+  const bilder = useRef(0);
+  useFrame(() => {
+    bilder.current += 1;
+    if (bilder.current === 10) onGeladen();
+  });
+  return null;
+}
+
 export function KartBuehne({
   rennen,
   steuerung,
   onStand,
   laeuft,
+  onGeladen,
 }: {
   rennen: React.RefObject<Rennen>;
   steuerung: React.RefObject<Steuerung>;
   onStand: (s: Anzeigestand) => void;
   laeuft: boolean;
+  /** Die Bühne zeichnet (einmal, nach den ersten Bildern). */
+  onGeladen?: (() => void) | undefined;
 }): React.JSX.Element {
   const strecke = rennen.current.strecke;
   const figur = useFigur();
@@ -78,8 +98,9 @@ export function KartBuehne({
   }, [strecke]);
   return (
     <Canvas
-      shadows="soft"
-      dpr={[1, 1.75]}
+      // Qualitätsstufe (G6): dpr höchstens 1,5, Schatten je nach Gerät; der Leistungswächter senkt bei Bedarf weiter.
+      shadows={QUALITAET.schatten > 0 ? 'soft' : false}
+      dpr={[1, QUALITAET.dpr]}
       camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }}
       // Neutral statt ACES: ACES entsättigt helle Flächen, das Bild wirkte milchig (Robin, 06.12.2026).
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: STIMMUNG.belichtung }}
@@ -87,6 +108,7 @@ export function KartBuehne({
       <color attach="background" args={[STIMMUNG.himmel.horizont]} />
       <fog attach="fog" args={[STIMMUNG.dunst.farbe, STIMMUNG.dunst.von, STIMMUNG.dunst.bis]} />
       <Glanzlicht rennen={rennen} />
+      <Leistungswaechter />
       <Himmel mitte={mitte} abend={STIMMUNG.himmel} />
       <Wolken mitte={mitte} />
       <Strassenbau strecke={strecke} />
@@ -102,6 +124,7 @@ export function KartBuehne({
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
       <Klang rennen={rennen} laeuft={laeuft} />
+      {onGeladen && <Geladen onGeladen={onGeladen} />}
     </Canvas>
   );
 }

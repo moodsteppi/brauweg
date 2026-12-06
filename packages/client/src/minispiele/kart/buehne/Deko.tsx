@@ -12,8 +12,9 @@
  * - **Hinten:** große Häuser, Türme und Mühlen weit draußen, die im Dunst nur
  *   noch als Silhouette stehen.
  *
- * Alles als `Modellschar` (eine Schar je Modell, CLAUDE.md „Context Lost") und
- * mit `boden`, denn die Fahrbahn liegt nicht überall auf 0. Der Plan entsteht
+ * Alles instanziert (CLAUDE.md „Context Lost“), seit G6 als `Kachelschar`: je Modell und Kachel
+ * eine Schar, damit three ganze Kacheln außer Sicht wegwirft. Dazu
+ * `boden`, denn die Fahrbahn liegt nicht überall auf 0. Der Plan entsteht
  * erst, wenn die Modelle geladen sind: Breite und Tiefe jedes Hauses werden am
  * Modell gemessen, damit die Häuserzeile ohne Lücken und ohne Überlappung steht
  * und eine nachgelieferte Datei keine Zahlentabelle veralten lässt.
@@ -22,10 +23,12 @@
 import { useMemo } from 'react';
 import { Box3, type Object3D, Vector3 } from 'three';
 
-import { Modellschar, type Scharteil, useModelle } from '../../golf/neu/stoffe';
+import { type Scharteil, useModelle } from '../../golf/neu/stoffe';
 import { WAND } from '../physik';
 import { abtastungBei, imWasser, ortAufWeg, randVon, type Strecke } from '../strecke';
 import { gelaendeVon } from './Gelaende';
+import { Kachelschar } from './Kachelschar';
+import { QUALITAET } from './qualitaet';
 import { STROH_ABSTAND, blumenLuecke, freiVonStrecke, gradAus, zufall } from './gemeinsam';
 
 /** Eigene Modelle unter `public/kart/modelle/<name>.glb`. */
@@ -59,6 +62,22 @@ const KART_MODELLE = [
   // kosteten die paar hundert Stück mehr als die ganze Stadt.
   'eiche_fern',
   'tanne_fern',
+  // Ebenso die Häuser der zweiten Reihe und des Hintergrunds (2500 statt 8000–9000, G6).
+  'haus_hoch_fern',
+  'haus_blau_fern',
+  'gildehaus_fern',
+  'taverne_fern',
+  // Leichte Fassungen (2.000 Dreiecke), die Kachelschar ab 140 Einheiten statt des vollen Modells zeigt.
+  'haus_klein_fern',
+  'baeckerei_fern',
+  'kapelle_fern',
+  'turm_fern',
+  'stand_fern',
+  'tribuene_fern',
+  // Zuschauer und Mauerstücke aus dem Golf-Burghof, auf 1.400/1.200 statt 6.000/4.000 Dreiecke
+  // verkleinert (G6): Am Start stehen fast hundert Zuschauer, das waren über eine halbe Million.
+  'zuschauer',
+  'mauerstueck',
   'sonnenblumen',
   'vogelscheuche',
   'faesser',
@@ -71,7 +90,7 @@ const KART_MODELLE = [
 type KartModell = (typeof KART_MODELLE)[number];
 
 /** Was es (noch) nicht im Kart-Stil gibt, kommt weiter aus dem Golf-Burghof. */
-const GOLF_MODELLE = ['mauerstueck', 'zuschauer', 'turm', 'zelt', 'strohballen', 'laterne', 'marktstand'] as const;
+const GOLF_MODELLE = ['turm', 'zelt', 'strohballen', 'laterne', 'marktstand'] as const;
 type GolfModell = (typeof GOLF_MODELLE)[number];
 
 /** Grundriss bei Höhe 1: Breite entlang der Front (lokal X), Tiefe (lokal Z). */
@@ -103,10 +122,10 @@ const WANDHAEUSER: readonly Wandhaus[] = [
 ];
 /** Die zweite Reihe der Gasse: höher, damit sie über die erste schaut (Häuserschlucht statt Häuserzeile). */
 const ZWEITE_REIHE: readonly Wandhaus[] = [
-  { modell: 'haus_hoch', hoehe: [12, 14.5], anteil: 3 },
-  { modell: 'haus_blau', hoehe: [12, 14.5], anteil: 3 },
-  { modell: 'gildehaus', hoehe: [10.5, 12], anteil: 2 },
-  { modell: 'taverne', hoehe: [10, 11.5], anteil: 1 },
+  { modell: 'haus_hoch_fern', hoehe: [12, 14.5], anteil: 3 },
+  { modell: 'haus_blau_fern', hoehe: [12, 14.5], anteil: 3 },
+  { modell: 'gildehaus_fern', hoehe: [10.5, 12], anteil: 2 },
+  { modell: 'taverne_fern', hoehe: [10, 11.5], anteil: 1 },
 ];
 /** Hinter den Marktständen: niedriger als in der Gasse, der Platz soll offen bleiben. */
 const MARKTHAEUSER: readonly Wandhaus[] = [
@@ -153,13 +172,13 @@ const LAND: readonly Vorratsteil[] = [
 
 /** Hinten: groß und weit weg, im Dunst nur noch Umriss. */
 const HINTEN: readonly Vorratsteil[] = [
-  { modell: 'haus_hoch', hoehe: [11, 15], ring: [34, 60], rad: 5, anteil: 2 },
-  { modell: 'haus_blau', hoehe: [11, 15], ring: [34, 60], rad: 5, anteil: 2 },
-  { modell: 'gildehaus', hoehe: [9, 12], ring: [34, 60], rad: 6, anteil: 1 },
+  { modell: 'haus_hoch_fern', hoehe: [11, 15], ring: [34, 60], rad: 5, anteil: 2 },
+  { modell: 'haus_blau_fern', hoehe: [11, 15], ring: [34, 60], rad: 5, anteil: 2 },
+  { modell: 'gildehaus_fern', hoehe: [9, 12], ring: [34, 60], rad: 6, anteil: 1 },
   { modell: 'kapelle', hoehe: [13, 17], ring: [38, 64], rad: 5, anteil: 1 },
   { modell: 'turm', hoehe: [10, 14], ring: [38, 64], rad: 6, anteil: 1 },
-  { modell: 'tanne', hoehe: [10, 15], ring: [30, 60], rad: 3.5, rund: true, anteil: 3 },
-  { modell: 'eiche', hoehe: [9, 13], ring: [30, 60], rad: 4.5, rund: true, anteil: 2 },
+  { modell: 'tanne_fern', hoehe: [10, 15], ring: [30, 60], rad: 3.5, rund: true, anteil: 3 },
+  { modell: 'eiche_fern', hoehe: [9, 13], ring: [30, 60], rad: 4.5, rund: true, anteil: 2 },
 ];
 
 /** Zieht gewichtet aus den Teilen, die wirklich geladen sind. */
@@ -275,7 +294,8 @@ function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): De
         // Mauerstücke sind breiter: nur jedes zweite Mal.
         if (Math.round(s / 2.4) % 2 !== 0 || !frei(o.x, o.z, 1.4)) continue;
         merke(o.x, o.z, 1.4);
-        g('mauerstueck', { x: o.x, y: o.z, boden: o.y - 0.2, mass: 2.6, dreh: gradAus(o.tx, o.tz) });
+        // Das Kart-Mauerstück ist auf Höhe 1 genormt, das Golf-Original auf Breite 1 (Höhe 0,61): 2,6 breit wie zuvor.
+        k('mauerstueck', { x: o.x, y: o.z, boden: o.y - 0.2, mass: 2.6 * 0.61, dreh: gradAus(o.tx, o.tz) });
         continue;
       }
       if (!frei(o.x, o.z, 0.9)) continue;
@@ -314,7 +334,7 @@ function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): De
       const o = ortAufWeg(strecke, s, seite * (wand + 2.2 + r() * 1.6));
       if (!freiVonStrecke(strecke, o.x, o.z, wand + 1.5) || !frei(o.x, o.z, 0.55)) continue;
       merke(o.x, o.z, 0.55);
-      g('zuschauer', { x: o.x, y: o.z, boden: 0, mass: 1.2 + r() * 0.12, dreh: gradAus(o.tx, o.tz) - seite * 90 });
+      k('zuschauer', { x: o.x, y: o.z, boden: 0, mass: 1.2 + r() * 0.12, dreh: gradAus(o.tx, o.tz) - seite * 90 });
     }
   }
   if (da('tribuene')) {
@@ -401,7 +421,8 @@ function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): De
         // Auf der Weide weiter weg: Dort steht die Herde (bis Wand + 18).
         const ab = q.art === 'weide' ? 21 : q.art === 'feld' ? 9 : 6;
         for (const reihe of [0, 1]) {
-          if (r() < (reihe === 0 ? 0.2 : 0.35)) continue;
+          // Die zweite Reihe dünnt die Qualitätsstufe aus (G6): Sie liegt meist schon im Dunst.
+          if (r() < (reihe === 0 ? 0.2 : 1 - 0.65 * QUALITAET.dichte)) continue;
           const o = ortAufWeg(strecke, s + (r() - 0.5) * 2, seite * (wand + ab + reihe * 6.5 + r() * 3));
           const rad = 2.2 + reihe * 0.5;
           if (!freiVonStrecke(strecke, o.x, o.z, wand + ab - 1) || !frei(o.x, o.z, rad) || imWasser(strecke, o.x, o.z)) continue;
@@ -470,7 +491,7 @@ function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): De
         const ab = gel.abstand(x, z);
         if (ab < 26 || ab > 240) continue;
         // Wald dort, wo das Rauschen hoch ist: Gruppen und Lichtungen statt gleichmäßiger Streuung.
-        const dichte = waldDichte(x, z) * Math.min(1, (ab - 26) / 30);
+        const dichte = waldDichte(x, z) * Math.min(1, (ab - 26) / 30) * QUALITAET.dichte;
         if (r() > dichte || imWasser(strecke, x, z) || !frei(x, z, 2.5)) continue;
         merke(x, z, 2.5);
         const tanne = r() < 0.5;
@@ -566,6 +587,14 @@ function wendelMitte(strecke: Strecke): { x: number; z: number; oben: number } |
   return n > 10 ? { x: x / n, z: z / n, oben } : null;
 }
 
+/**
+ * Kleinkram (unter Hüfthöhe bis Mannshöhe) sieht man jenseits von ~150 nur noch als Krümel,
+ * er kostet dort aber je Kachel einen Zeichenaufruf (G6). Darum endet seine Sicht früher.
+ */
+const KLEINKRAM = new Set(['heu', 'blumen', 'fass', 'kisten', 'karren', 'wegweiser', 'banner', 'laterne', 'faesser', 'sonnenblumen', 'vogelscheuche', 'zuschauer', 'strohballen', 'zelt', 'marktstand']);
+const KLEIN_SICHT = 150;
+const sichtFuer = (name: string): number => (KLEINKRAM.has(name) ? Math.min(QUALITAET.sicht, KLEIN_SICHT) : QUALITAET.sicht);
+
 const KART_WUENSCHE = KART_MODELLE.map((modell) => ({ modell, ersatz: '' }));
 const GOLF_WUENSCHE = GOLF_MODELLE.map((modell) => ({ modell }));
 const HUELLE = new Box3();
@@ -593,11 +622,11 @@ export function Deko({ strecke }: { strecke: Strecke }): React.JSX.Element | nul
     <group>
       {Object.entries(plan.kart).map(([name, teile]) => {
         const m = kart.modelle[name];
-        return m && teile.length > 0 ? <Modellschar key={`k-${name}`} modell={m} teile={teile} /> : null;
+        return m && teile.length > 0 ? <Kachelschar key={`k-${name}`} name={name} modell={m} fern={kart.modelle[`${name}_fern`]} teile={teile} sicht={sichtFuer(name)} schatten={!name.endsWith('_fern')} /> : null;
       })}
       {Object.entries(plan.golf).map(([name, teile]) => {
         const m = golf.modelle[name];
-        return m && teile.length > 0 ? <Modellschar key={`g-${name}`} modell={m} teile={teile} /> : null;
+        return m && teile.length > 0 ? <Kachelschar key={`g-${name}`} name={name} modell={m} teile={teile} sicht={sichtFuer(name)} /> : null;
       })}
     </group>
   );

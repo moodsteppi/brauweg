@@ -157,8 +157,9 @@ test('Hausrunden: an der Partie spielen Hausspieler als Bots, der Mensch kommt d
   assert.equal(stand!.status, 'abandoned');
 });
 
-test('Hausrunden: staging an, Produktion aus, per Umgebung umstellbar', () => {
-  assert.equal(hausrundenAn('staging', {}), true);
+test('Hausrunden: ueberall aus, nur mit HAUSRUNDEN=an', () => {
+  // Seit 06.12. ueberall aus, solange niemand HAUSRUNDEN=an setzt.
+  assert.equal(hausrundenAn('staging', {}), false);
   assert.equal(hausrundenAn('production', {}), false);
   assert.equal(hausrundenAn('production', { HAUSRUNDEN: 'an' }), true);
   assert.equal(hausrundenAn('staging', { HAUSRUNDEN: 'aus' }), false);
