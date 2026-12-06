@@ -25,6 +25,7 @@
  * Kein Pixel dieser Datei fließt je in einen Spielzustand zurück.
  */
 
+import { type Bodenrolle, bodenbilder, KACHEL_EINHEITEN } from './bodenbilder';
 import { dunkler, farbeVon, heller, mische } from './farben';
 import type { Blick } from './kamera';
 import type {
@@ -50,6 +51,7 @@ import {
   type Effektereignis,
   type Partiezustand,
 } from './physik';
+import { type Kurs3d, kursVon } from './neu/kurse3d';
 
 /* --------------------------------------------------------------------------
  * Farbstimmungen
@@ -65,6 +67,16 @@ interface Stimmung {
   wand: string;
   wandOben: string;
   loch: string;
+  /**
+   * Zonenfarben eines 3D-Kurses, solange sein Bild noch lädt (bzw. fehlt).
+   * Ohne Angabe die alten festen Farben — die Karten des alten Golf ändern
+   * sich nicht.
+   */
+  sand?: string;
+  wasser?: string;
+  eis?: string;
+  /** Wellenringe und Spritzer: Auf der Lava glühen sie, über den Wolken sind sie grau statt hellblau. */
+  welle?: string;
 }
 
 const STIMMUNGEN: Record<string, Stimmung> = {
@@ -114,7 +126,50 @@ const STIMMUNGEN: Record<string, Stimmung> = {
   },
 };
 
+/**
+ * Die Stimmung eines 3D-Kurses, aus den Kachelfarben von `kurse3d.ts`
+ * gerechnet statt als zweite Tabelle gepflegt: So sieht die Draufsicht schon
+ * nach dem Kurs aus, bevor ein Bild geladen ist, und ein neuer Kurs braucht
+ * hier keinen Eintrag.
+ */
+function kursStimmung(kurs: Kurs3d): Stimmung {
+  const k = kurs.kacheln;
+  const wasser = k.wasser.farbe;
+  // Helle Fläche (Wolken, Schnee): Ringe dunkler als der Grund, sonst sieht man sie nicht.
+  const zahl = Number.parseInt(wasser.slice(1), 16);
+  const hell = ((zahl >> 16) & 255) * 0.3 + ((zahl >> 8) & 255) * 0.59 + (zahl & 255) * 0.11 > 170;
+  return {
+    grund: k.bahn.farbe,
+    streifenHell: heller(k.bahn.farbe, 0.08),
+    streifenDunkel: dunkler(k.bahn.farbe, 0.08),
+    rahmen: k.bande.farbe,
+    rahmenHell: heller(k.bande.farbe, 0.25),
+    rahmenDunkel: dunkler(k.bande.farbe, 0.35),
+    wand: kurs.deckleiste.farbe,
+    wandOben: heller(kurs.deckleiste.farbe, 0.35),
+    loch: dunkler(k.bahn.farbe, 0.8),
+    sand: k.sand.farbe,
+    wasser,
+    eis: k.eis.farbe,
+    welle: hell ? dunkler(wasser, 0.35) : heller(wasser, 0.6),
+  };
+}
+
+const KURSSTIMMUNGEN = new Map<string, Stimmung>();
+
+/**
+ * Bahnen der neuen 3D-Kurse (`karte.kurs`) malen in den Farben ihres Kurses;
+ * vorher sah von oben jede wie eine Burgwiese aus — Lava blau, Asche beige.
+ */
 function stimmungVon(karte: Karte): Stimmung {
+  if (karte.kurs !== undefined) {
+    let s = KURSSTIMMUNGEN.get(karte.kurs);
+    if (s === undefined) {
+      s = kursStimmung(kursVon(karte.kurs));
+      KURSSTIMMUNGEN.set(karte.kurs, s);
+    }
+    return s;
+  }
   return STIMMUNGEN[karte.dekor ?? 'wiese'] ?? STIMMUNGEN.wiese;
 }
 
@@ -223,6 +278,13 @@ export class Zeichner {
   private farbwahl: readonly string[] = [];
   /** Rauschkachel für den Rasen. */
   private rauschen: HTMLCanvasElement | null = null;
+  /** Fassung der Kursbilder, mit der die statische Ebene gemalt wurde — steigt sie, wird neu gemalt. */
+  private statischFassung = 0;
+  /** Die Kachelmuster des Kurses beim Malen der statischen Ebene; leer bei Karten ohne Kurs. */
+  private boden: Partial<Record<Bodenrolle, CanvasPattern>> = {};
+  /** Farbe der Wellenringe und Spritzer der aktuellen Bahn. */
+  private welle = 'rgba(190, 228, 255, 0.4)';
+  private spritzer = '#bfe6ff';
 
   private readonly partikel: Partikel[] = [];
   private letzteUhr = 0;
@@ -348,8 +410,8 @@ export class Zeichner {
         this.ringstoss(e.x, e.y, '#ffd166', 340);
         for (let k = 0; k < 8; k += 1) this.funke(e.x, e.y, '#ffe08a', 340, 5);
       } else if (e.art === 'wasser') {
-        this.ringstoss(e.x, e.y, '#bfe6ff', 500);
-        for (let k = 0; k < 8; k += 1) this.funke(e.x, e.y, '#cfeaff', 420, 3);
+        this.ringstoss(e.x, e.y, this.spritzer, 500);
+        for (let k = 0; k < 8; k += 1) this.funke(e.x, e.y, this.spritzer, 420, 3);
       } else if (e.art === 'eingelocht') {
         // Konfetti in der Spielerfarbe — der einzige Effekt, der lange steht.
         for (let k = 0; k < 22; k += 1) this.funke(e.x, e.y, this.farbe(e.sitz), 900, 6);
@@ -378,10 +440,17 @@ export class Zeichner {
 
   /** Die Bahn wechseln — baut die statische Ebene neu auf. */
   setzeKarte(karte: Karte): void {
-    if (this.statischKarte === karte) return;
+    // Ein nachgeladenes Kursbild malt die Ebene neu; die Partikel bleiben dabei stehen.
+    const fassung = karte.kurs === undefined ? 0 : bodenbilder(karte.kurs).fassung;
+    if (this.statischKarte === karte && this.statischFassung === fassung) return;
+    const neueBahn = this.statischKarte !== karte;
     this.statischKarte = karte;
+    this.statischFassung = fassung;
+    const s = stimmungVon(karte);
+    this.welle = s.welle ?? 'rgba(190, 228, 255, 0.4)';
+    this.spritzer = s.welle ?? '#bfe6ff';
     this.baueStatisch(karte);
-    this.partikel.length = 0;
+    if (neueBahn) this.partikel.length = 0;
   }
 
   /* ------------------------------------------------------------------ */
@@ -460,6 +529,7 @@ export class Zeichner {
 
     const s = stimmungVon(karte);
     c.setTransform(pxProE, 0, 0, pxProE, d * pxProE, d * pxProE);
+    this.boden = karte.kurs === undefined ? {} : this.muster(c, karte.kurs);
 
     this.malRahmen(c, karte, s, d);
     this.malRasen(c, karte, s);
@@ -477,15 +547,37 @@ export class Zeichner {
     this.statischHoehe = weltHoehe;
   }
 
+  /**
+   * Die geladenen Kursbilder als Muster in Weltmaß: eine Kachel so groß wie
+   * auf der Bühne. Die Mustermatrix gilt im Raum der Transformation beim
+   * Füllen — hier also in Welteinheiten.
+   */
+  private muster(c: CanvasRenderingContext2D, kurs: string): Partial<Record<Bodenrolle, CanvasPattern>> {
+    const aus: Partial<Record<Bodenrolle, CanvasPattern>> = {};
+    if (typeof DOMMatrix === 'undefined') return aus;
+    const { bilder } = bodenbilder(kurs);
+    for (const rolle of Object.keys(bilder) as Bodenrolle[]) {
+      const bild = bilder[rolle];
+      if (bild === undefined) continue;
+      const m = c.createPattern(bild, 'repeat');
+      if (m === null) continue;
+      const f = KACHEL_EINHEITEN[rolle] / bild.width;
+      m.setTransform(new DOMMatrix([f, 0, 0, f, 0, 0]));
+      aus[rolle] = m;
+    }
+    return aus;
+  }
+
   private malRahmen(c: CanvasRenderingContext2D, karte: Karte, s: Stimmung, d: number): void {
-    c.fillStyle = s.rahmen;
+    c.fillStyle = this.boden.bande ?? s.rahmen;
     c.fillRect(-d, -d, karte.breite + 2 * d, karte.hoehe + 2 * d);
     // Holzmaserung: ein paar unregelmäßige Striche, damit die Leiste nicht
     // wie ein Farbbalken aussieht.
     c.strokeStyle = s.rahmenDunkel;
     c.lineWidth = 0.05;
     c.globalAlpha = 0.5;
-    for (let i = 0; i < 40; i += 1) {
+    // Mit Kursbild hat die Leiste ihre Maserung schon.
+    for (let i = 0; i < 40 && this.boden.bande === undefined; i += 1) {
       const y = -d + ((i * 3.7) % (karte.hoehe + 2 * d));
       c.beginPath();
       c.moveTo(-d, y);
@@ -503,7 +595,7 @@ export class Zeichner {
   }
 
   private malRasen(c: CanvasRenderingContext2D, karte: Karte, s: Stimmung): void {
-    c.fillStyle = s.grund;
+    c.fillStyle = this.boden.bahn ?? s.grund;
     c.fillRect(0, 0, karte.breite, karte.hoehe);
     /*
      * Mähstreifen. Breite und Richtung hängen an der Kennung der Bahn: So
@@ -520,7 +612,8 @@ export class Zeichner {
     const laenge = quer ? karte.hoehe : karte.breite;
     for (let i = 0, n = 0; i < laenge; i += bahnbreite, n += 1) {
       if (n % 2 === 0) continue;
-      c.fillStyle = s.streifenHell;
+      // Auf dem Kursbild nur ein Hauch Licht: Ein deckender Streifen würde das Bild in Balken zerschneiden.
+      c.fillStyle = this.boden.bahn ? 'rgba(255, 255, 255, 0.06)' : s.streifenHell;
       if (quer) c.fillRect(0, i, karte.breite, Math.min(bahnbreite, karte.hoehe - i));
       else c.fillRect(i, 0, Math.min(bahnbreite, karte.breite - i), karte.hoehe);
     }
@@ -613,7 +706,7 @@ export class Zeichner {
     c.fillStyle = 'rgba(0, 0, 0, 0.35)';
     this.wandPfad(c, wand, 0.14, 0.2);
     c.fill();
-    c.fillStyle = s.wand;
+    c.fillStyle = this.boden.deckel ?? s.wand;
     this.wandPfad(c, wand, 0, 0);
     c.fill();
     // Oberkante heller: Die Bande bekommt eine Höhe.
@@ -654,7 +747,7 @@ export class Zeichner {
   private malZoneStatisch(c: CanvasRenderingContext2D, zone: Zone, s: Stimmung): void {
     if (zone.art === 'sand') {
       this.flaechePfad(c, zone);
-      c.fillStyle = '#e3cf9a';
+      c.fillStyle = this.boden.sand ?? s.sand ?? '#e3cf9a';
       c.fill();
       c.save();
       c.clip();
@@ -669,7 +762,8 @@ export class Zeichner {
       const by = this.zonenOben(zone);
       const bw = this.zonenBreite(zone);
       const bh = this.zonenHoehe(zone);
-      const koerner = Math.min(1400, Math.round(bw * bh * 26));
+      // Ein Kurs hat seine Körnung im Bild; beige Körner auf Asche sähen nach Schmutz aus.
+      const koerner = s.sand === undefined ? Math.min(1400, Math.round(bw * bh * 26)) : 0;
       let r = 0x9e3779b9;
       for (let i = 0; i < koerner; i += 1) {
         r = (r * 1103515245 + 12345) & 0x7fffffff;
@@ -681,8 +775,8 @@ export class Zeichner {
       }
       // Ein weicher Schatten am oberen Rand: Die Kuhle liegt tiefer als der Rasen.
       const tiefe = c.createLinearGradient(0, by, 0, by + Math.min(0.9, bh));
-      tiefe.addColorStop(0, 'rgba(90, 68, 30, 0.4)');
-      tiefe.addColorStop(1, 'rgba(90, 68, 30, 0)');
+      tiefe.addColorStop(0, s.sand === undefined ? 'rgba(90, 68, 30, 0.4)' : 'rgba(0, 0, 0, 0.3)');
+      tiefe.addColorStop(1, s.sand === undefined ? 'rgba(90, 68, 30, 0)' : 'rgba(0, 0, 0, 0)');
       c.fillStyle = tiefe;
       c.fillRect(bx, by, bw, Math.min(0.9, bh));
       c.restore();
@@ -690,13 +784,14 @@ export class Zeichner {
     }
     if (zone.art === 'eis') {
       this.flaechePfad(c, zone);
-      c.fillStyle = 'rgba(196, 234, 246, 0.86)';
+      c.fillStyle = this.boden.eis ?? s.eis ?? 'rgba(196, 234, 246, 0.86)';
       c.fill();
       c.save();
       c.clip();
       // Glanzstreifen quer über die Fläche — sie sagen "glatt", ohne dass
       // dafür ein Wort nötig wäre.
-      c.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      // Auf einem Kursbild (Obsidian, Gletscher) leiser, sonst wird es zum Zebramuster.
+      c.strokeStyle = s.eis === undefined ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.3)';
       c.lineWidth = 0.16;
       const ex = this.zonenLinks(zone);
       const ey = this.zonenOben(zone);
@@ -713,11 +808,11 @@ export class Zeichner {
     }
     if (zone.art === 'wasser') {
       this.flaechePfad(c, zone);
-      c.fillStyle = '#1f5c94';
+      c.fillStyle = this.boden.wasser ?? s.wasser ?? '#1f5c94';
       c.fill();
       c.save();
       c.clip();
-      c.fillStyle = 'rgba(10, 40, 70, 0.55)';
+      c.fillStyle = s.wasser === undefined ? 'rgba(10, 40, 70, 0.55)' : 'rgba(0, 0, 0, 0.3)';
       c.fillRect(this.zonenLinks(zone) - 1, this.zonenOben(zone) - 1, 60, 0.4);
       c.restore();
       c.strokeStyle = 'rgba(0, 0, 0, 0.3)';
@@ -849,7 +944,7 @@ export class Zeichner {
         ctx.save();
         this.flaechePfad(ctx, zone);
         ctx.clip();
-        ctx.strokeStyle = 'rgba(190, 228, 255, 0.4)';
+        ctx.strokeStyle = this.welle;
         ctx.lineWidth = 0.08;
         const cx = istKreis(zone) ? zone.x : zone.x + zone.w / 2;
         const cy = istKreis(zone) ? zone.y : zone.y + zone.h / 2;
