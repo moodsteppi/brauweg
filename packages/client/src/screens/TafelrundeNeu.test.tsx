@@ -105,14 +105,14 @@ describe('TafelrundeNeu', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Quick-Play' }));
     });
-    expect(screen.getByRole('timer')).toHaveTextContent('30');
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.getByLabelText('Geschätzte Wartezeit: etwa 30 Sekunden')).toHaveTextContent('~30 s');
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1100);
     });
     // Keine Wartenden, keine Zahl (Robin, 06.12.2026).
     expect(screen.queryByText('Tom')).toBeNull();
-    expect(screen.getByRole('timer')).toHaveTextContent('29');
+    expect(screen.getByLabelText('Geschätzte Wartezeit: etwa 30 Sekunden')).toHaveTextContent('~30 s');
   });
 
   it('Bot-Tisch: erst das Ladebild, mit Sicht und Bildern der Spieltisch', async () => {

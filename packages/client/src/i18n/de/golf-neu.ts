@@ -40,8 +40,6 @@ export default {
   'golf.neu.bots.kurs': 'Gespielt wird der Kurs {kurs}. Einen anderen wählst du eine Seite zurück.',
 
   // Suche
-  'golf.neu.suche.restzeit.eins': 'Noch {n} Sekunde',
-  'golf.neu.suche.restzeit.mehr': 'Noch {n} Sekunden',
 
   // Wartesaal
   'golf.neu.wartesaal.verlassen': 'Gruppe verlassen',

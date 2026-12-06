@@ -153,8 +153,8 @@ describe('GolfNeu: Einstieg', () => {
     // keine Zahl, keine Bots (Robin, 06.12.2026).
     expect(screen.getByRole('heading', { name: 'Mitspieler suchen' })).toBeInTheDocument();
     expect(screen.getByText('Golf · Eisberg')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toHaveTextContent('23');
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.getByLabelText('Geschätzte Wartezeit: etwa 30 Sekunden')).toHaveTextContent('~30 s');
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
     expect(screen.queryByText('Tom')).toBeNull();
     expect(screen.queryByText(/Spieler gefunden|Bots/)).toBeNull();
   });
@@ -165,8 +165,8 @@ describe('GolfNeu: Einstieg', () => {
     await durchatmen();
     fireEvent.click(screen.getByRole('button', { name: /^Quick-Play/ }));
     await durchatmen();
-    expect(screen.getByRole('timer')).toHaveTextContent('30');
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.getByLabelText('Geschätzte Wartezeit: etwa 30 Sekunden')).toHaveTextContent('~30 s');
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
   });
 
   it('„Gegen Bots" legt den Tisch mit Kurs, Botzahl und Stärke an — der Regelsatz ist der der Spielart', async () => {

@@ -398,11 +398,6 @@ function VerlassenFrage({
   );
 }
 
-/** m:ss — die Suche dauert höchstens eine halbe Minute, Stunden gibt es nicht. */
-function uhr(sekunden: number): string {
-  return `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
-}
-
 /**
  * Das Such-Blatt im Hub: Quick-Play hat in eine Mitspielersuche eingereiht.
  *
@@ -490,7 +485,6 @@ function SchnellSuche({
   };
 
   const name = schnellName(gameId);
-  const sekunden = Math.max(0, Math.ceil((ende.current - jetzt) / 1000));
   return (
     <HbBlatt titel={tf('schnell.sucheTitel', { spiel: name })} onClose={abbrechen} klasse="start-suche">
       <div className="start-suche-inhalt">
@@ -507,8 +501,9 @@ function SchnellSuche({
             <p className="start-suche-sucht" aria-live="polite">
               {stand.tischId ? t('schnell.gefunden') : t('schnell.sucht')}
             </p>
-            <p className="start-suche-uhr" role="timer" aria-label={tf('schnell.rest', { zeit: uhr(sekunden) })}>
-              {uhr(sekunden)}
+            {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+            <p className="start-suche-uhr" aria-label={t('einstieg.suche.schaetzungLang')}>
+              {t('einstieg.suche.schaetzung')}
             </p>
             {/* Keine Wartenden, keine Zahl, kein Wort über Bots (Robin, 06.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken — wer „allein, gleich Bots“ sah, ist gegangen. */}
             <p className="hb-klein">{t('einstieg.suche.laeuft')}</p>

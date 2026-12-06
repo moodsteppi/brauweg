@@ -14,6 +14,7 @@
 
 import { useState } from 'react';
 
+import { t } from '../../../i18n';
 import { tz } from '../text';
 import stil from './neu.module.css';
 import { Seite } from './Seite';
@@ -40,7 +41,6 @@ export function Gesicht({ name, bildUrl, klasse }: { name: string; bildUrl: stri
 }
 
 export function SucheSeite({
-  sekunden,
   onAbbrechen,
 }: {
   sekunden: number;
@@ -60,9 +60,10 @@ export function SucheSeite({
         </button>
       }
     >
-      <div className={stil.restzeit} role="timer" aria-label={tz('neu.suche.restzeit', { n: sekunden })}>
-        <strong>{sekunden}</strong>
-        <span>{tz('neu.suche.sekunden')}</span>
+      {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+      <div className={stil.restzeit} aria-label={t('einstieg.suche.schaetzungLang')}>
+        <strong>{t('einstieg.suche.schaetzung')}</strong>
+        <span>{t('einstieg.suche.geschaetzt')}</span>
       </div>
       <p className={stil.klein} aria-live="polite">
         {tz('neu.suche.laeuft')}

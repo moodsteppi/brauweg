@@ -17,7 +17,6 @@
 import { useState } from 'react';
 
 import { t } from '../../../i18n';
-import { tn } from '../../../i18n/einsetzen';
 import { SpielRahmen } from '../../../screens/SpielEinstieg';
 import { AKZENT } from './Einstieg';
 import stil from './neu.module.css';
@@ -42,7 +41,6 @@ export function Gesicht({ name, bildUrl }: { name: string; bildUrl: string | nul
 }
 
 export function SucheSeite({
-  restMs,
   unter,
   onAbbrechen,
 }: {
@@ -54,7 +52,6 @@ export function SucheSeite({
   unter?: string;
   onAbbrechen: () => void;
 }): React.JSX.Element {
-  const sekunden = Math.max(0, Math.ceil(restMs / 1000));
   return (
     <SpielRahmen
       gameId="golf"
@@ -70,8 +67,9 @@ export function SucheSeite({
       }
     >
       <div className={stil.suche} data-suche="golf">
-        <p className={stil.countdown} role="timer" aria-label={tn('golf.neu.suche.restzeit', sekunden)}>
-          {sekunden}
+        {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+        <p className={stil.countdown} aria-label={t('einstieg.suche.schaetzungLang')}>
+          {t('einstieg.suche.schaetzung')}
         </p>
         <p className="spe-text" aria-live="polite">
           {t('einstieg.suche.laeuft')}

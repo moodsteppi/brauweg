@@ -160,7 +160,6 @@ export function SuchWarten({
   akzent?: string;
   onAbbrechen: () => void;
 }): React.JSX.Element {
-  const sekunden = Math.max(0, Math.ceil(stand.restMs / 1000));
   return (
     <SpielRahmen
       gameId={gameId}
@@ -176,8 +175,9 @@ export function SuchWarten({
       }
     >
       <div className="spe-warten" data-suche={gameId}>
-        <p className="spe-countdown" aria-live="polite">
-          {sekunden}
+        {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+        <p className="spe-countdown" aria-label={t('einstieg.suche.schaetzungLang')}>
+          {t('einstieg.suche.schaetzung')}
         </p>
         {/* Keine Zahl und kein Wort über Bots (Robin, 06.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken — wer „allein, gleich Bots“ las, ist gegangen. */}
         <p className="spe-text">{t('einstieg.suche.laeuft')}</p>

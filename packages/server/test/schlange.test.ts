@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { Suchschlange } from '../src/suche/schlange.js';
+import { Suchschlange, zufallsFensterDauer } from '../src/suche/schlange.js';
 
 const FENSTER_MS = 30_000;
 /** Kein Spiel wird hier voll: Jede Runde geht erst mit dem Ablauf des Fensters los. */
@@ -278,4 +278,27 @@ test('Eine neue Suche in Spiel B laesst das Ergebnis von Spiel A liegen, eine in
   schlange.betritt('filler', 'anna');
   assert.equal(schlange.stand('filler', 'anna').tischId, null);
   assert.equal(schlange.stand('filler', 'anna').sucht, true);
+});
+
+test('Gewuerfelte Fensterdauer (06.12.2026): jedes Fenster laeuft so lange, wie beim Anlegen gewuerfelt', () => {
+  let uhr = 1_000_000;
+  const dauern = [12_000, 18_000];
+  const schlange = new Suchschlange({ jetzt: () => uhr, stilleMs: 60_000, fensterDauer: () => dauern.shift()! });
+  schlange.betritt('doppelkopf', 'anna');
+  schlange.betritt('skat', 'bert');
+  assert.equal(schlange.stand('doppelkopf', 'anna').restMs, 12_000);
+  assert.equal(schlange.stand('skat', 'bert').restMs, 18_000);
+
+  uhr += 12_000;
+  const erste = schlange.faellig(NIE_VOLL);
+  assert.deepEqual(erste.map((r) => r.gameId), ['doppelkopf'], 'Doppelkopf ist reif, Skat noch nicht');
+  uhr += 6_000;
+  assert.deepEqual(schlange.faellig(NIE_VOLL).map((r) => r.gameId), ['skat']);
+});
+
+test('Die Dauer des Servers liegt zwischen 10 und 20 Sekunden', () => {
+  for (let i = 0; i < 200; i++) {
+    const d = zufallsFensterDauer();
+    assert.ok(d >= 10_000 && d <= 20_000, `außerhalb: ${d}`);
+  }
 });
