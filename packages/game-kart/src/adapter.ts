@@ -6,7 +6,7 @@
  * gleichzeitig), `legalActions` leer (Lenken entsteht auf dem Gerät).
  * Damit die Plattform trotzdem von selbst weitermacht, wenn ein Tisch
  * stillsteht, gibt es die Schaupause: vor dem Start `BEREIT_MS` (dann geht es
- * ohne die Säumigen los), danach `STILLSTAND_MS` (dann zählt, was gemeldet
+ * ohne die Säumigen los), danach `stillstandMs` (dann zählt, was gemeldet
  * ist). Der Rest steht in partie.ts und docs/KART-PLAN.md.
  */
 
@@ -19,7 +19,7 @@ import {
   type KartAktion,
   type KartPartie,
   type KartRegeln,
-  STILLSTAND_MS,
+  stillstandMs,
   STRECKEN,
   type Zielmeldung,
   ausstieg,
@@ -114,7 +114,7 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
 
   isFinished: (p) => p.ausgang !== null,
 
-  interludeMs: (p) => (p.ausgang !== null ? null : p.startFrist ? BEREIT_MS : STILLSTAND_MS),
+  interludeMs: (p) => (p.ausgang !== null ? null : p.startFrist ? BEREIT_MS : stillstandMs(p.regeln.runden)),
 
   advanceInterlude: (p) => schliesseAb(p),
 

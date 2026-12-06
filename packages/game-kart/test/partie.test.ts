@@ -83,7 +83,7 @@ describe('Kart: Ziel', () => {
     p = kart.advanceInterlude!(p);
     assert.equal(p.ausgang, null);
     assert.equal(p.gestartet, true);
-    assert.equal(kart.interludeMs?.(p), 6 * 60_000);
+    assert.equal(kart.interludeMs?.(p), 9.5 * 60_000);
   });
 
   it('schließt nach der Stillstandspause mit dem ab, was vorliegt', () => {

@@ -44,9 +44,13 @@ export const BEREIT_MS = 25_000;
  * das Rennen mit dem ab, was vorliegt. Eine Deckelung ab dem Start, keine
  * Frist „ohne Meldung": Die Plattform legt die Frist einer Schaupause beim
  * Beginn fest, und keine Aktion schiebt sie auf. Ein Rennen dauert gut drei
- * Minuten.
+ * Minuten, bis zu fünf Runden also gut sechs — darum je Runde 2,5 min und
+ * 2 min dazu (drei Runden: 9,5 min). Fest 6 min hätten ein Fünf-Runden-Rennen
+ * abgeschlossen, bevor es zu Ende war.
  */
-export const STILLSTAND_MS = 6 * 60_000;
+export function stillstandMs(runden: number): number {
+  return (runden * 150 + 120) * 1000;
+}
 /** Punkte nach Platz (die Plattform braucht eine Zahl je Sitz). */
 const PUNKTE = [10, 8, 6, 5, 4, 3, 2, 1];
 
