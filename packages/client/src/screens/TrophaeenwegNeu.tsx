@@ -8,9 +8,23 @@ import { truhenBild } from '../truhenbild';
 import { sicherAb } from './StartNeu';
 import { Schliessen, useEscape } from './HbBlatt';
 import { Pinguin } from '../pinguin';
+import { figurVonSkin, teileVon } from '../spind/skin';
+import { LobbyFigur } from '../startseite/LobbyFigur';
+import { startseiteNeu } from '../startseite/schalter';
+import { imUmfang } from '../umfang';
 import './trophaeenreise.css';
 
 const LAND_HOEHE = 540;
+
+/**
+ * Mit der neuen Startseite trägt der Weg deren Look (Robin, 06.12.2026: „noch
+ * so blau außen rum und vor allem der alte Pinguin“): Holzrahmen wie die
+ * Aufgabenseite statt Nachtblau, und auf dem Pfad steht der eigene
+ * 3D-Skin-Pinguin von der Bühne statt der alten gezeichneten Figur. Dieselbe
+ * Weiche wie der Kopf in `HubRahmen.tsx` — mit `?startseite=alt` bleibt alles,
+ * wie es war.
+ */
+const HOLZ = startseiteNeu && imUmfang('startseite-gruppe');
 
 /** Eine Reise durch sechs Landschaften. Nur der Server entscheidet über Belohnungen. */
 export function TrophaeenwegNeu({ trophies, getragen, onClose, onGuthaben }: {
@@ -108,7 +122,7 @@ export function TrophaeenwegNeu({ trophies, getragen, onClose, onGuthaben }: {
       : <div className={`reise-lohn${stufe.geholt ? ' ist-geholt' : ''}`}>{inhalt}</div>;
   };
 
-  return <div className="hb-voll trophaeenreise" role="dialog" aria-modal="true" aria-label={t('trophaeenweg.titel')}>
+  return <div className={`hb-voll trophaeenreise${HOLZ ? ' ist-holz' : ''}`} role="dialog" aria-modal="true" aria-label={t('trophaeenweg.titel')}>
     <header className="hb-voll-kopf"><Schliessen onClick={onClose} /><div className="hb-voll-titel"><h1>{t('trophaeenweg.titel')}</h1><span>{t('trophaeenweg.untertitel')}</span></div>
       <span className="hb-pill is-pk is-gross" aria-label={tf('trophaeenweg.trophaeen', { n: stand })}><img src="/hub/symbol-pokal.webp" alt="" />{zahl(stand)}</span>
     </header>
@@ -144,7 +158,9 @@ export function TrophaeenwegNeu({ trophies, getragen, onClose, onGuthaben }: {
             : <span className={s.geholt ? 'ist-geholt' : ''}>{text}</span>}</div>;
         })}
         {weiter.map(s => <div className="reise-station" key={s.schwelle} style={{ top: punktY(s.schwelle), left: `${punktX(punktY(s.schwelle)) / 4}%` }}><span className="reise-marke">{zahl(s.schwelle)}</span>{belohnung(s, tf('trophaeenweg.belohnungBei', { n: s.schwelle }))}</div>)}
-        <div className="reise-ich" style={{ top: ichY, left: `${punktX(ichY) / 4}%` }} aria-label={tf('trophaeenweg.ich.aria', { n: stand })}><Pinguin getragen={getragen} groesse={5} titel={t('trophaeenweg.ich.pinguin')} /><span>{t('trophaeenweg.ich')}<small>{zahl(stand)} 🏆</small></span></div>
+        <div className="reise-ich" style={{ top: ichY, left: `${punktX(ichY) / 4}%` }} aria-label={tf('trophaeenweg.ich.aria', { n: stand })}>{HOLZ
+          ? <div className="reise-figur" title={t('trophaeenweg.ich.pinguin')}><LobbyFigur figur={figurVonSkin(getragen.skin)} teile={teileVon()} emote="stand" hoehe="100px" /></div>
+          : <Pinguin getragen={getragen} groesse={5} titel={t('trophaeenweg.ich.pinguin')} />}<span>{t('trophaeenweg.ich')}<small>{zahl(stand)} 🏆</small></span></div>
         <div className="reise-anfang">{t('trophaeenweg.motto')}</div>
       </div>
     </div>
