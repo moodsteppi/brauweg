@@ -22,22 +22,27 @@ function vorschauFarbe(platz: number, farbzahl: number): number {
 /** Das eigene Gebiet unten links: drei Felder, wie nach dem ersten Zug. */
 const VORSCHAU_EIGEN = new Set([32, 33, 24]);
 const VORSCHAU_FREMD = new Set([7, 6, 15]);
+/*
+ * Zu viert (seit dem 06.12.2026 eine eigene Kachel „Zu viert" auf der
+ * Startseite): Die beiden anderen Ecken sind ebenfalls besetzt, in Gruen und
+ * Orange — so erkennt man am Bild, dass es vier Gegner-Ecken gibt, ohne dass
+ * die Kachel es dazuschreiben muss.
+ */
+const VORSCHAU_VIER_OL = new Set([0, 1, 8]);
+const VORSCHAU_VIER_UR = new Set([39, 38, 31]);
 const VORSCHAU_STERNE = [12, 27, 21];
-/** Build zeigt VIELE Waende — das ist die Spielart; Extreme nur drei, damit die Sterne zu sehen bleiben. */
+/**
+ * Build zeigt sechs Waende, so viele wie ein Spieler dort hat (seit dem
+ * 06.12.2026; vorher vierzehn fuer damals zehn Mauern — auf dem 80 px kleinen
+ * Brett im Modus-Dialog war das ein Gitter). Extreme nur drei, damit die
+ * Sterne zu sehen bleiben.
+ */
 const VORSCHAU_WAENDE_BUILD: [number, number][] = [
-  [1, 2],
   [9, 10],
   [10, 18],
-  [18, 19],
-  [26, 27],
-  [4, 12],
   [12, 13],
   [13, 21],
-  [21, 29],
   [29, 30],
-  [30, 31],
-  [25, 33],
-  [5, 6],
   [14, 22],
 ];
 const VORSCHAU_WAENDE_EXTREME: [number, number][] = [
@@ -46,15 +51,26 @@ const VORSCHAU_WAENDE_EXTREME: [number, number][] = [
   [13, 14],
 ];
 
+/**
+ * Dicke einer Wand als Anteil der Feldgroesse. Relativ und nicht in Pixeln:
+ * Dasselbe Brett steht im Menue rund 160 px breit und im Modus-Dialog der
+ * Startseite nur 80 px — eine feste 5-px-Wand war dort halb so dick wie ein
+ * Feld (Niklas, 06.12.2026).
+ */
+const WAND_ANTEIL = 0.26;
+
 export function Vorschaubrett({
   variante,
   vorgabe,
+  vier = false,
 }: {
   variante: Variante;
   /** Regelsatz des Moduls, sobald er da ist — fuer die Farbzahl. */
   vorgabe: Record<string, unknown> | null;
+  /** Vier besetzte Ecken (Extreme zu viert). */
+  vier?: boolean;
 }): React.JSX.Element {
-  const farbzahl = farbzahlAus(vorgabe, variante);
+  const farbzahl = farbzahlAus(vorgabe, variante, vier ? 4 : 2);
   const nebel = variante === 'nebel';
   const mauern = variante === 'build' || variante === 'extreme';
   const sterne = variante === 'extreme' ? new Set(VORSCHAU_STERNE) : new Set<number>();
@@ -80,9 +96,11 @@ export function Vorschaubrett({
     >
         {Array.from({ length: VORSCHAU_SPALTEN * VORSCHAU_ZEILEN }, (_, platz) => {
           const eigen = VORSCHAU_EIGEN.has(platz);
-          const fremd = VORSCHAU_FREMD.has(platz);
+          const ol = vier && VORSCHAU_VIER_OL.has(platz);
+          const ur = vier && VORSCHAU_VIER_UR.has(platz);
+          const fremd = VORSCHAU_FREMD.has(platz) || ol || ur;
           const verdeckt = nebel && !sichtbar.has(platz);
-          const farbe = eigen ? 0 : fremd ? 3 : vorschauFarbe(platz, farbzahl);
+          const farbe = eigen ? 0 : ol ? 1 : ur ? 6 : fremd ? 3 : vorschauFarbe(platz, farbzahl);
           return (
             <span
               key={platz}
@@ -105,8 +123,18 @@ export function Vorschaubrett({
             const links = a % VORSCHAU_SPALTEN;
             const oben = Math.floor(a / VORSCHAU_SPALTEN);
             const stil = quer
-              ? { left: `${links * breite}%`, top: `${oben * hoehe + hoehe}%`, width: `${breite}%` }
-              : { left: `${links * breite + breite}%`, top: `${oben * hoehe}%`, height: `${hoehe}%` };
+              ? {
+                  left: `${links * breite}%`,
+                  top: `${oben * hoehe + hoehe}%`,
+                  width: `${breite}%`,
+                  height: `${hoehe * WAND_ANTEIL}%`,
+                }
+              : {
+                  left: `${links * breite + breite}%`,
+                  top: `${oben * hoehe}%`,
+                  height: `${hoehe}%`,
+                  width: `${breite * WAND_ANTEIL}%`,
+                };
             return <span key={`${a}:${b}`} className="fl-wand" data-quer={quer ? '' : undefined} style={stil} />;
           })}
     </div>

@@ -2485,3 +2485,30 @@
   text-transform: uppercase;
   letter-spacing: .04em;
 }
+
+/* ---------- Spielart-Knöpfe im Modus-Dialog (Niklas, 06.12.2026) ----------
+   Der gewählte Knopf schob seine Nachbarn: Gold trug 12 px Rand statt 10 px
+   Holz, und weil die Knöpfe so breit waren wie ihr Text, wurde die ganze
+   Reihe bei jedem Tipp neu verteilt. Jetzt hat jeder Knopf dieselbe feste
+   Breite (ein Drittel der Zeile) und in beiden Zuständen dieselbe
+   Randbreite — nur die Platte wechselt. Fünf Knöpfe (Farbduell mit „Zu
+   viert") brechen als 3 + 2 um, die zweite Zeile mittig. */
+:is(.sg, .gg) .sg-modus-einstellung .sg-chips.sg-artwahl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  overflow: visible;
+}
+:is(.sg, .gg) .sg-modus-einstellung .sg-chips.sg-artwahl button,
+:is(.sg, .gg) .sg-modus-einstellung .sg-chips.sg-artwahl button[data-an] {
+  flex: 0 0 calc((100% - 12px) / 3);
+  min-width: 0;
+  height: 40px;
+  padding: 0 4px;
+  border-width: 10px;
+  border-image-width: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -228,14 +228,22 @@ export class Vermittlung {
    * EIN Fenster, damit sie am selben Tisch landen (`betrittGruppe` in
    * schlange.ts). Geprueft wird wie bei `betritt` — vor dem Eintragen.
    */
-  async betrittGruppe(gameId: GameId, accountIds: readonly string[], config: unknown = null): Promise<void> {
+  async betrittGruppe(
+    gameId: GameId,
+    accountIds: readonly string[],
+    config: unknown = null,
+    sitzeWahl: number | null = null,
+  ): Promise<void> {
     const module = requireModule(gameId);
     const standard = zielSitze(gameId);
-    const sitze = accountIds.length <= standard ? standard :
-      Math.min(...module.meta.seatCounts.filter(n => n >= accountIds.length));
+    // Eine gewaehlte Sonderzahl wie bei `betritt` (Farbduell zu viert, seit dem 06.12.2026).
+    const gewaehlt = gewaehlteSitze(gameId, sitzeWahl);
+    if (gewaehlt !== null && accountIds.length > gewaehlt) throw badRequest('gruppeZuGross');
+    const sitze = gewaehlt ?? (accountIds.length <= standard ? standard :
+      Math.min(...module.meta.seatCounts.filter(n => n >= accountIds.length)));
     if (!Number.isFinite(sitze)) throw badRequest('gruppeZuGross');
-    if (config !== null && config !== undefined) {
-      const fehler = module.validateConfig(config, sitze, rundenFuer(gameId, sitze, config)).filter((p) => p.severity === 'error');
+    if ((config !== null && config !== undefined) || gewaehlt !== null) {
+      const fehler = module.validateConfig(config ?? module.defaultConfig(), sitze, rundenFuer(gameId, sitze, config)).filter((p) => p.severity === 'error');
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
     for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);

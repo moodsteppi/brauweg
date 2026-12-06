@@ -1,6 +1,10 @@
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
-import { nachbarAn, SEITEN, type Seite } from '../minispiele/filler/nachbarn';
+import { type Seite } from '../minispiele/filler/nachbarn';
+import { kopfReihenfolge, spiegelFuer, spiegle as spiegleAuf, weisseKanten } from '../minispiele/filler/brettlage';
+import { fuehlen } from '../minispiele/filler/fuehlen';
+import { figurVonSkin } from '../spind/skin';
+import { portraitVon } from '../startseite/lobby';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, type Suchstand } from '../api';
@@ -268,13 +272,14 @@ function useWischen(onWisch: (richtung: Wischrichtung) => void): {
  */
 
 /**
- * Farben, auf denen weisse Schrift nicht mehr lesbar ist.
+ * Farben, auf denen weisse Schrift nicht mehr lesbar ist: Gruen, Gelb und
+ * (seit dem 06.12.2026) Pink.
  *
- * Ausgezaehlt und nicht gerechnet: Es sind sechs feste Werte, und eine
+ * Ausgezaehlt und nicht gerechnet: Es sind neun feste Werte, und eine
  * Helligkeitsformel im Client waere eine Zeile, die bei jedem Rendern dasselbe
  * Ergebnis ausrechnet.
  */
-const DUNKLE_SCHRIFT = new Set([1, 2]);
+const DUNKLE_SCHRIFT = new Set([1, 2, 8]);
 
 /** Kantenschluessel wie im Modul: kleinerer Platz zuerst. */
 function kante(a: number, b: number): string {
@@ -289,17 +294,11 @@ const KANTENSCHATTEN: Record<Seite, (dick: number, farbe: string) => string> = {
   rechts: (d, f) => `inset -${d}px 0 0 ${f}`,
 };
 
-/**
- * Spiegelung des Bretts je Sitz, damit die eigene Startecke unten links liegt
- * (siehe `platzVon` im Brett). Die Ecken selbst stehen in startEcke im
- * Modul; hier steht nur, wie man sie nach unten links BEWEGT. Sitz 0 und
- * Zuschauer (-1) bleiben, wie sie sind.
+/*
+ * Die Spiegelung je Sitz steht seit dem 06.12.2026 in
+ * minispiele/filler/brettlage.ts, zusammen mit den weissen Gegnerkanten —
+ * dort ist sie ohne React pruefbar (brettlage.test.ts).
  */
-const SPIEGEL_JE_SITZ: Record<number, { x: boolean; y: boolean }> = {
-  1: { x: true, y: true },
-  2: { x: false, y: true },
-  3: { x: true, y: false },
-};
 
 export function Filler({
   startTisch,
@@ -1093,6 +1092,11 @@ interface SitzZeile {
   displayName: string | null;
   avatarUrl: string | null;
   isBot: boolean;
+  /**
+   * Getragener Skin (`skin-<figur>`) oder null fuer den Grundpinguin.
+   * Fehlt das Feld ganz, ist es ein Server von vorher — dann der Buchstabe.
+   */
+  skin?: string | null;
 }
 
 export function Brett({
@@ -1168,6 +1172,17 @@ export function Brett({
    * traefe staendig eine Kante.
    */
   const [baut, setBaut] = useState(false);
+  /**
+   * Gesperrte Kante angetippt (Punkt 20a): ein Zaehler statt eines Schalters,
+   * damit jeder Fehltipp das Kreuz am Bau-Knopf neu abspielt. Bewusst KEIN
+   * Text am Brett (Niklas, 06.12.2026) — der Knopf leuchtet kurz rot, dazu
+   * ein Doppel-Tick.
+   */
+  const [abgelehnt, setAbgelehnt] = useState(0);
+  const lehneAb = useCallback((): void => {
+    setAbgelehnt((n) => n + 1);
+    fuehlen('gesperrt');
+  }, []);
   const meineBarrieren = sicht.barrierenUebrig[eigenerSitz] ?? 0;
   /**
    * Darf ich JETZT mauern?
@@ -1222,14 +1237,8 @@ export function Brett({
    * bildet die eigene Ecke auf unten links ab und laesst alle
    * Nachbarschaften stehen; Waende und Kanten folgen ueber `anzeigeIndex`.
    */
-  const spiegel = SPIEGEL_JE_SITZ[eigenerSitz] ?? { x: false, y: false };
-  const spiegle = (n: number): number => {
-    const x = n % sicht.spalten;
-    const y = Math.floor(n / sicht.spalten);
-    const sx = spiegel.x ? sicht.spalten - 1 - x : x;
-    const sy = spiegel.y ? sicht.zeilen - 1 - y : y;
-    return sy * sicht.spalten + sx;
-  };
+  const spiegel = spiegelFuer(eigenerSitz);
+  const spiegle = (n: number): number => spiegleAuf(n, spiegel, sicht.spalten, sicht.zeilen);
   const platzVon = spiegle;
   /**
    * Umkehrung: Wo auf dem Bildschirm liegt Platz n?
@@ -1253,8 +1262,8 @@ export function Brett({
   const zuViert = alleSitze.length > 2;
   const gegner = alleSitze.filter((s) => s !== eigenerSitz);
   const gegnerSitz = gegner[0] ?? (eigenerSitz === 0 ? 1 : 0);
-  /** Reihenfolge im Kopf: man selbst vorn, dann die anderen nach Sitz. */
-  const kopfSitze = eigenerSitz >= 0 ? [eigenerSitz, ...gegner] : alleSitze;
+  /** Reihenfolge im Kopf = Zugfolge, von mir aus im Kreis (brettlage.ts). */
+  const kopfSitze = kopfReihenfolge(alleSitze, eigenerSitz);
 
   // Aus der Sicht: Ein Ausgeschiedener gibt seine Farbe frei, das rechnet das
   // Modul. Ohne das Feld (Server von vorher) gilt jede Gebietsfarbe.
@@ -1269,25 +1278,12 @@ export function Brett({
    * Brett und damit auch, wo der Gegner steht. Im Nebel dagegen taucht sein
    * Gebiet nur stueckweise auf, sobald man an es heranwaechst — und ein
    * aufgedecktes Feld sieht genauso aus wie jedes andere farbige Feld.
-   *
-   * Weiss wird eine Kante, an der sich der Besitz AENDERT: Auf der einen
-   * Seite der Gegner, auf der anderen nicht. Das zeichnet einen Umriss statt
-   * eines Gitters — wuerde jede Kante eines Gegnerfeldes weiss, laege ueber
-   * seinem Gebiet ein Raster, und man saehe die Form nicht mehr.
-   *
-   * `null` auf einer Seite heisst "weiss ich nicht" und faerbt nichts: Was
-   * hinter dem Nebel liegt, darf der Bildschirm nicht erraten.
+   * Welche Kanten weiss werden, und auf welcher BILDSCHIRM-Seite, rechnet
+   * `weisseKanten` (brettlage.ts) — bis zum 06.12.2026 stand die Seite hier
+   * in Modul-Koordinaten, und bei gespiegeltem Brett sass die Linie falsch.
    */
-  const gegnerKante = (platz: number, seite: Seite): boolean => {
-    if (sicht.variante !== 'nebel') return false;
-    const n = nachbarAn(platz, seite, sicht.spalten, sicht.zeilen);
-    if (n === null) return false;
-    const hier = sicht.besitzer[platz] ?? null;
-    const dort = sicht.besitzer[n] ?? null;
-    const hierFremd = hier !== null && hier !== eigenerSitz;
-    const dortFremd = dort !== null && dort !== eigenerSitz;
-    return hierFremd !== dortFremd;
-  };
+  const gegnerKanten =
+    sicht.variante === 'nebel' ? weisseKanten(sicht, eigenerSitz) : new Map<number, Seite[]>();
 
   /**
    * Der komplette Innenschatten eines Feldes.
@@ -1302,9 +1298,7 @@ export function Brett({
     const besitzer = sicht.besitzer[platz] ?? null;
     if (besitzer === eigenerSitz) teile.push('inset 0 0 0 1px rgba(255, 255, 255, 0.55)');
     else if (besitzer !== null) teile.push('inset 0 0 0 1px rgba(0, 0, 0, 0.28)');
-    for (const seite of SEITEN) {
-      if (gegnerKante(platz, seite)) teile.push(KANTENSCHATTEN[seite](3, '#ffffff'));
-    }
+    for (const seite of gegnerKanten.get(platz) ?? []) teile.push(KANTENSCHATTEN[seite](3, '#ffffff'));
     return teile.length > 0 ? teile.join(', ') : undefined;
   };
 
@@ -1366,47 +1360,30 @@ export function Brett({
         <button className="fl-zurueck fl-zurueck-tisch" type="button" onClick={onZurueck} aria-label={t('filler.zurueck')}>
           ←
         </button>
-        {zuViert ? (
-          /*
-           * Zu viert: alle vier in einer Reihe, jeder mit Bild, Zahl in
-           * seiner Gebietsfarbe und Namen darunter. Ohne Spiegelung wie zu
-           * zweit — „Zahlen zur Mitte" gibt es bei vier nicht, und eine
-           * gleichmaessige Reihe laesst sich am schnellsten ablesen.
-           */
-          <div className="fl-stand" data-vier="">
-            {kopfSitze.map((sitz) => (
-              <Spielerstand
-                key={sitz}
-                sitz={sitz}
-                zeile={zeile(sitz)}
-                punkte={sicht.punkte[sitz] ?? 0}
-                farbe={sicht.farbe[sitz] ?? 0}
-                eigen={sitz === eigenerSitz}
-                aktiv={!sicht.fertig && sicht.dran === sitz}
-                weg={(sicht.leftSeats ?? []).includes(sitz)}
-                raus={ausgeschieden.includes(sitz)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="fl-stand">
+        {/*
+          * Ein Aufbau fuer zwei und vier (seit dem 06.12.2026): je Spieler
+          * Bild und Zahl, der Name darunter. Zu zweit fiel der Name unter
+          * 420 px weg — man sah also nie, gegen wen man spielt. Zu zweit
+          * steht der Gegner gespiegelt (Zahl innen, Bild aussen), damit
+          * beide Zahlen zur Mitte zeigen; zu viert ist es eine gleichmaessige
+          * Reihe in Zugfolge (`kopfReihenfolge`).
+          */}
+        <div className="fl-stand" data-vier={zuViert ? '' : undefined} data-laeuft={sicht.fertig ? undefined : ''}>
+          {kopfSitze.map((sitz, nr) => (
             <Spielerstand
-              sitz={eigenerSitz}
-              zeile={zeile(eigenerSitz)}
-              punkte={sicht.punkte[eigenerSitz] ?? 0}
-              farbe={sicht.farbe[eigenerSitz] ?? 0}
-              eigen
-              aktiv={!sicht.fertig && sicht.dran === eigenerSitz}
+              key={sitz}
+              sitz={sitz}
+              zeile={zeile(sitz)}
+              punkte={sicht.punkte[sitz] ?? 0}
+              farbe={sicht.farbe[sitz] ?? 0}
+              eigen={sitz === eigenerSitz}
+              gespiegelt={!zuViert && nr > 0}
+              aktiv={!sicht.fertig && sicht.dran === sitz}
+              weg={(sicht.leftSeats ?? []).includes(sitz)}
+              raus={ausgeschieden.includes(sitz)}
             />
-            <Spielerstand
-              sitz={gegnerSitz}
-              zeile={zeile(gegnerSitz)}
-              punkte={sicht.punkte[gegnerSitz] ?? 0}
-              farbe={sicht.farbe[gegnerSitz] ?? 0}
-              aktiv={!sicht.fertig && sicht.dran === gegnerSitz}
-            />
-          </div>
-        )}
+          ))}
+        </div>
         {/*
           * Woran man spielt, steht am Tisch und nicht nur im Menue: Nach einem
           * Neuladen ist die Vorwahl von vorhin keine Auskunft mehr ueber
@@ -1439,6 +1416,12 @@ export function Brett({
       <div className="fl-brett-huelle" data-gross={grossesBrett ? '' : undefined}>
         <div
           className="fl-brett"
+          // Im Bau-Zustand ist jeder Tipp, der keine erlaubte Kante trifft, ein
+          // Tipp auf eine gesperrte: Welche Kanten erlaubt sind, sagt allein
+          // `barrierenMoeglich` — eine zweite Rechnung gibt es hier nicht.
+          onClick={(e) => {
+            if (bautGerade && !(e.target as HTMLElement).closest('.fl-kantenziel')) lehneAb();
+          }}
           data-baut={bautGerade ? '' : undefined}
           data-gross={grossesBrett ? '' : undefined}
           style={
@@ -1522,7 +1505,10 @@ export function Brett({
                   data-quer={lage.quer ? '' : undefined}
                   data-raute={grossesBrett ? '' : undefined}
                   style={grossesBrett ? lage.raute : lage.stil}
-                  onClick={() => onBarriere(a, b)}
+                  onClick={() => {
+                    fuehlen('gesetzt');
+                    onBarriere(a, b);
+                  }}
                   aria-label={tf('filler.mauer.zwischen', { a: a + 1, b: b + 1 })}
                 />
               );
@@ -1556,49 +1542,17 @@ export function Brett({
               * dieser Reihenfolge steht er jetzt auch da.
               */}
             {mitMauern(sicht.variante) && (
-              <button
-                className="fl-bauknopf"
-                type="button"
-                data-an={bautGerade ? '' : undefined}
-                data-gesperrt={mauerSperre > 0 ? '' : undefined}
-                data-pause={inMauerPause ? '' : undefined}
+              <Bauknopf
+                rest={meineBarrieren}
+                mauerSperre={mauerSperre}
+                inMauerPause={inMauerPause}
+                mauernJeZug={mauernJeZug}
+                mauernDiesenZug={mauernDiesenZug}
+                an={bautGerade}
+                abgelehnt={abgelehnt}
                 disabled={!kannMauern || getippt !== null}
                 onClick={() => setBaut((an) => !an)}
-                aria-label={
-                  mauerSperre > 0
-                    ? tn('filler.mauer.gesperrt', mauerSperre)
-                    : inMauerPause
-                      ? tf('filler.mauer.pauseVorlesen', { rest: meineBarrieren })
-                      : mauernJeZug > 1
-                        ? tf('filler.mauer.bauenDoppel', {
-                            rest: meineBarrieren,
-                            zug: Math.max(0, mauernJeZug - mauernDiesenZug),
-                          })
-                        : tf('filler.mauer.bauen', { rest: meineBarrieren })
-                }
-              >
-                {/*
-                  * In der Eroeffnung liegt eine Kette ueber dem Knopf und ein
-                  * Schloss zaehlt die Zuege herunter — die Zahl kommt aus der
-                  * Sicht (`mauerSperre`), der Client rechnet sie nicht nach.
-                  */}
-                {mauerSperre > 0 ? <Schlossicon zahl={mauerSperre} /> : <Mauericon />}
-                <span>{inMauerPause ? t('filler.mauer.pause') : t('filler.mauer')}</span>
-                <em>{meineBarrieren}</em>
-                {/*
-                  * Die Mauern DIESES Zuges als Punkte: voll = noch zu setzen,
-                  * hohl = schon gesetzt. Nur wo es mehr als eine je Zug gibt
-                  * und gerade gebaut werden darf — in der Pause und in der
-                  * Eroeffnung waeren volle Punkte eine falsche Zusage.
-                  */}
-                {mauernJeZug > 1 && mauerSperre === 0 && !inMauerPause && (
-                  <span className="fl-zugmauern" aria-hidden="true">
-                    {Array.from({ length: mauernJeZug }, (_, nr) => (
-                      <i key={nr} data-gesetzt={nr < mauernDiesenZug ? '' : undefined} />
-                    ))}
-                  </span>
-                )}
-              </button>
+              />
             )}
             {/*
               * Nach der ersten von zwei Mauern ruht die Farbwahl NICHT mehr:
@@ -1655,7 +1609,22 @@ export function Brett({
           <Warteband
             gegenBot={gegenBot}
             farbzahl={sicht.farbzahl}
-            mitMauern={mitMauern(sicht.variante)}
+            bauknopf={
+              mitMauern(sicht.variante) && eigenerSitz >= 0 && !binAusgeschieden ? (
+                <Bauknopf
+                  rest={meineBarrieren}
+                  mauerSperre={mauerSperre}
+                  // Die Pause gilt fuer den NAECHSTEN eigenen Zug — genau den,
+                  // auf den man hier wartet. Deshalb steht sie schon da.
+                  inMauerPause={inMauerPause}
+                  mauernJeZug={mauernJeZug}
+                  mauernDiesenZug={0}
+                  an={false}
+                  wartet
+                  disabled
+                />
+              ) : null
+            }
           />
         )}
       </div>
@@ -1689,29 +1658,23 @@ export function Brett({
 function Warteband({
   gegenBot,
   farbzahl,
-  mitMauern,
+  bauknopf,
 }: {
   gegenBot: boolean;
   farbzahl: number;
-  /** Am Tisch gibt es Mauern: Dann steht hier ein unsichtbarer Bau-Knopf. */
-  mitMauern: boolean;
+  /**
+   * Der Bau-Knopf im Wartezustand — gedimmt, nicht klickbar, mit der echten
+   * Zahl (seit dem 06.12.2026). Bis dahin stand hier ein UNSICHTBARER Knopf
+   * mit „0", nur um die Hoehe zu halten; man sah beim Gegnerzug also nicht,
+   * wie viele Mauern man noch hat. Derselbe Knopf haelt weiter die Hoehe:
+   * Ohne ihn waere der Fuss beim Gegnerzug kuerzer, und das Brett spraenge
+   * bei jedem Zugwechsel (Handy, 06.09.).
+   */
+  bauknopf: React.ReactNode;
 }): React.JSX.Element {
   return (
     <>
-      {/*
-        * Derselbe Knopf wie beim eigenen Zug, nur unsichtbar: Er haelt die
-        * Hoehe. Ohne ihn waere der Fuss beim Gegnerzug um eine Knopfhoehe
-        * kuerzer, und das Brett spraenge bei jedem Zugwechsel (Handy, 06.09.).
-        * Ein <button> und kein <div>, weil ein div mit denselben Klassen zwei
-        * Pixel niedriger ausfiel — gemessen, nicht geraten.
-        */}
-      {mitMauern && (
-        <button className="fl-bauknopf" type="button" data-platz="" aria-hidden="true" disabled tabIndex={-1}>
-          <Mauericon />
-          <span>{t('filler.mauer')}</span>
-          <em>0</em>
-        </button>
-      )}
+      {bauknopf}
       <div
         className="fl-palette fl-palette-ruht"
         data-viele={farbzahl > 6 ? '' : undefined}
@@ -1797,23 +1760,52 @@ function Spielartwahl({
 }
 
 /**
- * Punktestand eines Sitzes: Bild, Zahl, Farbe.
+ * Wie ein Sitz heisst: sein Kontoname, sonst „KI" bzw. „Gegner".
+ *
+ * Auch der eigene Platz traegt seit dem 06.12.2026 den eigenen Namen und
+ * nicht mehr „Du" (Niklas): Unter dem eigenen Bild steht, wer man ist — die
+ * Ergebnissaetze („Du 31 · …") sagen weiter „Du". Nur wenn die Tischnachricht
+ * noch keinen Namen kennt, steht dort „Du".
+ */
+function spielerName(zeile: SitzZeile | undefined, eigen: boolean): string {
+  if (zeile?.displayName) return zeile.displayName;
+  if (eigen) return t('filler.spieler.du');
+  return zeile?.isBot ? t('filler.spieler.ki') : t('filler.spieler.gegner');
+}
+
+/**
+ * Das Bild eines Sitzes: das Portraet seines Pinguins.
+ *
+ * Wie an den Kartentischen (BroBluff, DreckBro): Menschen tragen ihren Skin,
+ * Bots den Grundpinguin (Niklas, 06.12.2026). Bis dahin stand hier der erste
+ * Buchstabe des ANGEZEIGTEN Namens — fuer sich selbst also „D" wie „Du", fuer
+ * jeden Bot „K". Nur wenn die Tischnachricht gar kein Skin-Feld traegt (ein
+ * Server von vorher), bleibt der Buchstabe — dann der des echten Kontonamens.
+ */
+function bildVon(zeile: SitzZeile | undefined): { portrait: string } | { buchstabe: string } {
+  if (zeile?.isBot) return { portrait: portraitVon('basis') };
+  if (zeile && zeile.skin !== undefined) return { portrait: portraitVon(figurVonSkin(zeile.skin)) };
+  return { buchstabe: ((zeile?.displayName ?? '?')[0] ?? '?').toUpperCase() };
+}
+
+/**
+ * Punktestand eines Sitzes: Bild, Zahl in der Gebietsfarbe, Name darunter.
  *
  * Die Zahl steht in der GEBIETSFARBE des Spielers — so wie im Vorbild. Das
  * ist keine Deko: Es ist die einzige Stelle, an der man die eigene Farbe
  * sieht, wenn das eigene Gebiet gerade vom Daumen verdeckt wird.
+ *
+ * Wer am Zug ist, traegt einen Goldring ums Bild und einen Balken unter dem
+ * Namen; alle anderen treten leicht zurueck (styles.css, `data-aktiv`). Bis
+ * zum 06.12.2026 wuchs nur die Zahl um neun Prozent — zu viert sah man nicht,
+ * wer dran ist.
  */
-/** Wie ein Sitz heisst: „Du", sein Name, sonst „KI" bzw. „Gegner". */
-function spielerName(zeile: SitzZeile | undefined, eigen: boolean): string {
-  if (eigen) return t('filler.spieler.du');
-  return zeile?.displayName ?? (zeile?.isBot ? t('filler.spieler.ki') : t('filler.spieler.gegner'));
-}
-
 function Spielerstand({
   zeile,
   punkte,
   farbe,
   eigen,
+  gespiegelt,
   aktiv,
   weg,
   raus,
@@ -1823,28 +1815,32 @@ function Spielerstand({
   punkte: number;
   farbe: number;
   eigen?: boolean;
+  /** Zu zweit der Gegner: Zahl innen, Bild aussen. */
+  gespiegelt?: boolean;
   aktiv: boolean;
   /** Hat den Tisch verlassen; der Server laesst einen Bot weiterspielen. */
   weg?: boolean;
-  /** Hat zu viert aufgegeben und ist ausgeschieden: Bild durchgestrichen. */
+  /** Hat zu viert aufgegeben und ist ausgeschieden: Bild dunkel mit Kreuz. */
   raus?: boolean;
 }): React.JSX.Element {
   const name = spielerName(zeile, !!eigen);
+  const bild = bildVon(zeile);
   return (
     <div
       className="fl-spieler"
       data-eigen={eigen ? '' : undefined}
+      data-gespiegelt={gespiegelt ? '' : undefined}
       data-aktiv={aktiv ? '' : undefined}
       data-weg={weg ? '' : undefined}
       data-raus={raus ? '' : undefined}
     >
       <span className="fl-avatar">
-        {/* Kein <img> auf eine Datei, die es nicht gibt: Ohne Bild steht der
-            Anfangsbuchstabe da. Ein weisser Kasten saehe nach Fehler aus. */}
-        {zeile?.avatarUrl ? (
-          <img src={serverAdresse(zeile.avatarUrl)} alt="" draggable={false} />
+        {/* Kein <img> auf eine Datei, die es nicht gibt: Ohne Skin-Feld steht
+            der Anfangsbuchstabe da. Ein weisser Kasten saehe nach Fehler aus. */}
+        {'portrait' in bild ? (
+          <img src={bild.portrait} alt="" draggable={false} />
         ) : (
-          <strong>{(name[0] ?? '?').toUpperCase()}</strong>
+          <strong>{bild.buchstabe}</strong>
         )}
       </span>
       <span
@@ -1934,6 +1930,106 @@ function Abschluss({
   );
 }
 
+
+/**
+ * Der Bau-Knopf: im eigenen Zug zum Antippen (und seit dem 06.12.2026 zum
+ * Ziehen, siehe `ziehen`), im Wartezustand derselbe Knopf gedimmt.
+ *
+ * Eine Komponente fuer beide Zustaende, damit sie gleich hoch bleiben — der
+ * Fuss darf beim Zugwechsel nicht springen (siehe Warteband).
+ */
+function Bauknopf({
+  rest,
+  mauerSperre,
+  inMauerPause,
+  mauernJeZug,
+  mauernDiesenZug,
+  an,
+  wartet = false,
+  abgelehnt = 0,
+  vorlaeufig = false,
+  disabled,
+  onClick,
+  ziehen,
+  knopfRef,
+}: {
+  rest: number;
+  mauerSperre: number;
+  inMauerPause: boolean;
+  mauernJeZug: number;
+  mauernDiesenZug: number;
+  an: boolean;
+  /** Der Gegner ist am Zug: gedimmt, nichts zu tippen. */
+  wartet?: boolean;
+  /**
+   * Zaehler gesperrter Tipps (Punkt 20a): Jede Erhoehung laesst den Knopf
+   * einmal rot aufleuchten — als `key` am Kreuz, damit die Bewegung bei
+   * jedem Fehltipp neu startet und nicht nur beim ersten.
+   */
+  abgelehnt?: number;
+  /** Beim Ziehen: Die Mauer ist schon „in der Hand", die Zahl zeigt eins weniger. */
+  vorlaeufig?: boolean;
+  disabled: boolean;
+  onClick?: () => void;
+  ziehen?: Pick<
+    React.DOMAttributes<HTMLButtonElement>,
+    'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'
+  >;
+  knopfRef?: React.Ref<HTMLButtonElement>;
+}): React.JSX.Element {
+  const zahl = vorlaeufig ? Math.max(0, rest - 1) : rest;
+  return (
+    <button
+      ref={knopfRef}
+      className="fl-bauknopf"
+      type="button"
+      data-an={an ? '' : undefined}
+      data-wartet={wartet ? '' : undefined}
+      data-gesperrt={mauerSperre > 0 ? '' : undefined}
+      data-pause={inMauerPause ? '' : undefined}
+      data-abgelehnt={abgelehnt > 0 ? '' : undefined}
+      disabled={disabled}
+      onClick={onClick}
+      {...ziehen}
+      aria-label={
+        mauerSperre > 0
+          ? tn('filler.mauer.gesperrt', mauerSperre)
+          : inMauerPause
+            ? tf('filler.mauer.pauseVorlesen', { rest })
+            : mauernJeZug > 1
+              ? tf('filler.mauer.bauenDoppel', {
+                  rest,
+                  zug: Math.max(0, mauernJeZug - mauernDiesenZug),
+                })
+              : tf('filler.mauer.bauen', { rest })
+      }
+    >
+      {/*
+        * In der Eroeffnung liegt eine Kette ueber dem Knopf und ein
+        * Schloss zaehlt die Zuege herunter — die Zahl kommt aus der
+        * Sicht (`mauerSperre`), der Client rechnet sie nicht nach.
+        */}
+      {mauerSperre > 0 ? <Schlossicon zahl={mauerSperre} /> : <Mauericon />}
+      <span>{inMauerPause ? t('filler.mauer.pause') : t('filler.mauer')}</span>
+      <em key={zahl} data-neu="">{zahl}</em>
+      {/*
+        * Die Mauern DIESES Zuges als Punkte: voll = noch zu setzen,
+        * hohl = schon gesetzt. Nur wo es mehr als eine je Zug gibt
+        * und gerade gebaut werden darf — in der Pause, in der
+        * Eroeffnung und beim Warten waeren volle Punkte eine falsche Zusage.
+        */}
+      {mauernJeZug > 1 && mauerSperre === 0 && !inMauerPause && !wartet && (
+        <span className="fl-zugmauern" aria-hidden="true">
+          {Array.from({ length: mauernJeZug }, (_, nr) => (
+            <i key={nr} data-gesetzt={nr < mauernDiesenZug ? '' : undefined} />
+          ))}
+        </span>
+      )}
+      {/* Gesperrte Kante (20a): kein Text am Brett, nur ein kurzes Kreuz. */}
+      {abgelehnt > 0 && <i key={abgelehnt} className="fl-bauknopf-nein" aria-hidden="true" />}
+    </button>
+  );
+}
 
 /**
  * Kette mit Vorhaengeschloss und Zahl: die Mauer-Sperre der Eroeffnung.
