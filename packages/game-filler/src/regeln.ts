@@ -175,8 +175,15 @@ export interface FillerRegeln {
    * mehr umkaempft ist (seit dem 06.12.2026, alle Spielarten, siehe
    * `entschiedenVerteilung` in partie.ts). Fehlt es, ist es ein Tisch von
    * vorher; er endet, wie er zugesagt wurde.
+   *
+   * Bewusst ein Text und kein Ja/Nein: Die Schnellsuche trennt ihre Toepfe
+   * nach jedem booleschen Feld des Regelsatzes (`schluessel` in
+   * server/src/suche/schlange.ts). Ein `true` in der Vorgabe stellte jeden
+   * Client ohne Regelsatz in einen eigenen Topf neben alle, die ihren
+   * Regelsatz schicken — der Servertest „Ohne Regelsatz steht man im Topf der
+   * Modulvorgabe" fiel genau daran.
    */
-  readonly entschiedenesEnde?: boolean;
+  readonly ende?: 'entschieden';
   /**
    * Der Nachziehende startet auf einem Sternfeld (seit dem 06.12.2026, nur
    * Build). Kommt aus dem Aufbau der Spielart; fehlt es, ist es ein Tisch von
@@ -550,7 +557,7 @@ export const DEFAULT_REGELN: FillerRegeln = {
    * nicht je Spielart, weil es fuer alle gilt; ein Tisch von vorher traegt
    * es nicht und spielt bis zum alten Ende.
    */
-  entschiedenesEnde: true,
+  ende: 'entschieden',
 };
 
 /**
@@ -788,9 +795,9 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
       }
     }
   }
-  const entschieden = gegeben['entschiedenesEnde'];
-  if (entschieden !== undefined && entschieden !== null && typeof entschieden !== 'boolean') {
-    probleme.push({ path: 'entschiedenesEnde', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
+  const ende = gegeben['ende'];
+  if (ende !== undefined && ende !== null && ende !== 'entschieden') {
+    probleme.push({ path: 'ende', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
   }
   for (const feld of ['mauernJeZug', 'sternPaare', 'mauerfreieZuege'] as const) {
     const wert = gegeben[feld];

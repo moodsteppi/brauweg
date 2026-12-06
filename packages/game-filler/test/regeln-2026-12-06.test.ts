@@ -122,9 +122,19 @@ describe('Build ab dem 06.12.2026: sechs Mauern, neun freie Zuege, Startstern', 
   it('traegt die gelockerte Mauerregel im Regelsatz der Partie', () => {
     const p = erstellePartie(build, [0, 1], 3);
     assert.equal(p.regeln.lockereMauerregel, true);
-    assert.equal(p.regeln.entschiedenesEnde, true);
+    assert.equal(p.regeln.ende, 'entschieden');
     assert.equal(p.regeln.startSternSitz1, true);
     assert.deepEqual(pruefeRegeln(build), []);
+  });
+
+  it('die Vorgabe traegt kein Ja/Nein-Feld, und `ende` kennt nur einen Wert', () => {
+    // Die Schnellsuche trennt Toepfe nach booleschen Feldern (server,
+    // suche/schlange.ts) — ein neues `true` in der Vorgabe stellte Clients
+    // ohne Regelsatz in einen eigenen Topf.
+    const jaNein = Object.entries(DEFAULT_REGELN).filter(([, w]) => typeof w === 'boolean');
+    assert.deepEqual(jaNein, []);
+    assert.equal(DEFAULT_REGELN.ende, 'entschieden');
+    assert.ok(pruefeRegeln({ ...DEFAULT_REGELN, ende: true } as never).some((p) => p.path === 'ende'));
   });
 
   it('Gegenprobe: ein Build-Tisch von vorher bleibt bei zehn Mauern, drei freien Zuegen, strenger Regel', () => {
@@ -132,7 +142,7 @@ describe('Build ab dem 06.12.2026: sechs Mauern, neun freie Zuege, Startstern', 
     assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 11 });
     assert.equal(p.regeln.mauerfreieZuege, undefined);
     assert.equal('lockereMauerregel' in p.regeln, false);
-    assert.equal('entschiedenesEnde' in p.regeln, false);
+    assert.equal('ende' in p.regeln, false);
     assert.deepEqual(p.sterne, []);
     assert.deepEqual(p.punkte, { 0: 1, 1: 1 });
   });
@@ -288,7 +298,7 @@ describe('Ende, sobald der Sieg feststeht (ab dem 06.12.2026)', () => {
     farben: 6,
     variante: 'klar',
     barrieren: 0,
-    entschiedenesEnde: true,
+    ende: 'entschieden',
   };
 
   it('endet mit einem umkaempften Feld, wenn es am Sieg nichts mehr aendert', () => {
@@ -349,8 +359,8 @@ describe('Ende, sobald der Sieg feststeht (ab dem 06.12.2026)', () => {
     assert.equal(sieger(danach), 0);
   });
 
-  it('Gegenprobe: ein Tisch ohne `entschiedenesEnde` spielt weiter', () => {
-    const { entschiedenesEnde: _weg, ...alt } = klar;
+  it('Gegenprobe: ein Tisch ohne `ende` spielt weiter', () => {
+    const { ende: _weg, ...alt } = klar;
     const besitzer = besitzAus(12, { 0: [4, 5, 6, 8, 9, 10, 11], 1: [3] });
     const p = stand(alt, [0, 1], besitzer, { dran: 1 });
     const farbe = filler.legalActions(p, 1).find((a) => a.typ === 'faerben')!;

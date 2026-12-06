@@ -76,7 +76,7 @@ function regelnFuer(R, variante, vorgabe, mauern, zerlegung = {}, punkte = null)
   let regeln = { ...R.DEFAULT_REGELN, variante };
   if (vorgabe === 'alt') {
     const { lockereMauerregel: _l, ...extremeAlt } = R.AUFBAU_JE_SPIELART.extreme;
-    const { farbenZuViert: _f, entschiedenesEnde: _e, ...rest } = regeln;
+    const { farbenZuViert: _f, ende: _e, ...rest } = regeln;
     regeln = {
       ...rest,
       aufbauJeSpielart: { extreme: extremeAlt },
@@ -92,7 +92,7 @@ function regelnFuer(R, variante, vorgabe, mauern, zerlegung = {}, punkte = null)
     regeln = { ...regeln, aufbauJeSpielart: { ...regeln.aufbauJeSpielart, [variante]: eintrag } };
   }
   if (ohneEnde) {
-    const { entschiedenesEnde: _e, ...rest } = regeln;
+    const { ende: _e, ...rest } = regeln;
     regeln = rest;
   }
   if (punkte !== null) {

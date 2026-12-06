@@ -21,7 +21,7 @@ import { AUFBAU_JE_SPIELART, DEFAULT_REGELN, type FillerRegeln } from '../src/re
 const { lockereMauerregel: _locker, ...extremeVorher } = AUFBAU_JE_SPIELART.extreme;
 const {
   farbenZuViert: _zuViert,
-  entschiedenesEnde: _entschieden,
+  ende: _ende,
   aufbauJeSpielart: _aufbau,
   ...ohneNeues
 } = DEFAULT_REGELN;

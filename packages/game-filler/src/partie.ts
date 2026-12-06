@@ -313,7 +313,7 @@ export interface FillerPartie {
   /**
    * Die freien Felder, die nach einem automatischen Ende NIEMANDEM gehoeren,
    * aufsteigend — oder nichts (seit dem 06.12.2026, nur mit
-   * `entschiedenesEnde` im Regelsatz).
+   * `ende: 'entschieden'` im Regelsatz).
    *
    * Seit die Partie endet, sobald der Sieg feststeht, bleiben Felder liegen,
    * um die noch zwei Sitze spielten: Sie werden nicht verteilt (Niklas), und
@@ -1364,7 +1364,7 @@ function ringVerteilung(partie: FillerPartie, komp: FreieKomponenten): AutoEndeF
 
 /**
  * Steht der Sieg schon fest? Dann: wem gehoert welches Feld, das nur noch
- * EINER erreicht (seit dem 06.12.2026, Regelsatz `entschiedenesEnde`).
+ * EINER erreicht (seit dem 06.12.2026, Regelsatz `ende: 'entschieden'`).
  *
  * Bis dahin endete die Partie automatisch erst, wenn kein Feld mehr
  * umkaempft war (`autoEndeVerteilung`). Oft stand der Sieger aber viel
@@ -1434,7 +1434,7 @@ function mitAutoEnde(partie: FillerPartie): FillerPartie {
    */
   const verteilt =
     autoEndeVerteilung(partie) ??
-    (partie.regeln.entschiedenesEnde === true ? entschiedenVerteilung(partie) : null);
+    (partie.regeln.ende === 'entschieden' ? entschiedenVerteilung(partie) : null);
   if (verteilt === null) return partie;
   return verteile(partie, verteilt);
 }
@@ -1459,7 +1459,7 @@ function verteile(partie: FillerPartie, verteilt: AutoEndeFeld[]): FillerPartie 
    * sie grau. Ein Tisch von vorher bekommt kein neues Feld in den Snapshot.
    */
   const neutral =
-    partie.regeln.entschiedenesEnde === true
+    partie.regeln.ende === 'entschieden'
       ? {
           autoEndeNeutral: besitzer.flatMap((b, platz) => (b === null ? [platz] : [])),
         }

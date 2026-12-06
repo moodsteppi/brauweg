@@ -339,24 +339,24 @@ describe('Ausgleich: Fingerabdruecke der Bot-Partie mit voller Vorgabe', () => {
   };
   /*
    * Dieselben Partien mit der Vorgabe ab dem 06.12.2026: Build mit sechs
-   * Mauern, neun freien Zuegen und Startstern, gelockerte Mauerregel, `entschiedenesEnde`
+   * Mauern, neun freien Zuegen und Startstern, gelockerte Mauerregel, `ende: 'entschieden'`
    * im Regelsatz. Klar verschiebt sich NUR ueber diesen einen neuen Schluessel
    * in `regeln` (gespielt wird hier ohne Auto-Ende) — die Werte oben, mit der
    * alten Vorgabe gerechnet, gelten weiter fuer jeden Tisch von vorher.
    */
   const ERWARTET_NEU: Record<string, string> = {
-    'klar/c0ffee1234567890abcdef0123456789': '57967b8aee925c2b',
-    'klar/1': '71960860b3ee8976',
-    'klar/2': '3a39ebabc540476c',
-    'klar/42': 'ec97935f29fbdb29',
-    'build/c0ffee1234567890abcdef0123456789': 'd20aad9b12753102',
-    'build/1': '4991244eb9a19a27',
-    'build/2': '7f2fbb6afc303b5a',
-    'build/42': 'ff76c1366271f643',
-    'extreme/c0ffee1234567890abcdef0123456789': '125c03c3e852ca5d',
-    'extreme/1': 'd608a763d0fdfa3a',
-    'extreme/2': '7485dfafa51c5d98',
-    'extreme/42': 'f30e78a210665b96',
+    'klar/c0ffee1234567890abcdef0123456789': '9ff39636cc1f3cf9',
+    'klar/1': 'a6b67cc2da394f3e',
+    'klar/2': '4c71ed5da95784c3',
+    'klar/42': '139174fce223b4e1',
+    'build/c0ffee1234567890abcdef0123456789': '825ca08b6c49cc93',
+    'build/1': '7e06d1ff2696667e',
+    'build/2': 'da00e1336077c0f6',
+    'build/42': '03d70049dff91fe6',
+    'extreme/c0ffee1234567890abcdef0123456789': '3c5e71dfb1b93164',
+    'extreme/1': 'a5ff5df691ae7c07',
+    'extreme/2': 'fc59c7bf5a8e597e',
+    'extreme/42': '83061520bce9d485',
   };
   const hash = (x: unknown): string =>
     createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
