@@ -1,42 +1,44 @@
 /**
  * Regelsatz von Eiland.
  *
- * Was hier NICHT hineingehoert: Einsatz, Topf, Preise (game-api, Grundsatz 4)
- * — und, wie bei Filler, die Grautoene des Nebels. Sie stehen im Zustand und
- * kommen aus der Saat; waeren sie eine Einstellung, koennte ein selbstgebauter
- * Tisch sie so waehlen, dass sie mit dem Gelaende zusammenfallen, und der
- * ganze Nebel waere hin.
+ * Was hier NICHT hineingehoert: Einsatz, Topf, Preise (game-api, Grundsatz 4).
+ *
+ * Den Nebel gibt es seit dem 06.12.2026 nicht mehr (docs/EILAND-UEBERARBEITUNG-
+ * 2026-12-06.md, E1) — mit ihm gingen `sichtweite` und die Grautoene. Ein
+ * gespeicherter Regelsatz, der `sichtweite` noch traegt, wird nicht
+ * abgewiesen; das Feld wird schlicht nicht mehr gelesen.
  */
 
 export interface EilandRegeln {
   readonly spalten: number;
   readonly zeilen: number;
   /**
-   * Seen je Kartenhaelfte.
+   * Seen auf der ganzen Karte.
    *
-   * Je HAELFTE, weil die Karte punktsymmetrisch gebaut wird (siehe karte.ts):
-   * Jeder See in der oberen Haelfte hat sein Spiegelbild in der unteren, beide
-   * Spieler bekommen also dasselbe Gelaende. Zwei Seen je Haelfte sind vier
-   * auf der Karte — genug, dass Wege sich verzweigen, zu wenig fuer ein Meer.
+   * Bis zum 06.12.2026 hiess das "je Kartenhaelfte", weil die Karte
+   * punktsymmetrisch gebaut wurde. Seitdem wird sie frei gewuerfelt
+   * (karte.ts), und die Zahl gilt fuer die ganze Karte; die Vorgabe ist von 2
+   * auf 4 gestiegen, damit die Dichte dieselbe bleibt. Ein alter Regelsatz mit
+   * 2 bekommt eben eine Karte mit zwei Seen — weniger Hindernis, kein Fehler.
    */
   readonly seen: number;
   /**
-   * Berge je Kartenhaelfte. Einzelne Felder, keine Ketten: Sie sollen den Weg
-   * verengen, nicht die Karte zerschneiden.
+   * Berge auf der ganzen Karte. Einzelne Felder, keine Ketten: Sie sollen den
+   * Weg verengen, nicht die Karte zerschneiden.
    */
   readonly berge: number;
+  /**
+   * Flussketten auf der Karte (seit dem 06.12.2026, E5). Optional, weil ein
+   * Regelsatz von vorher sie nicht kennt — dann gibt es keine Fluesse, und
+   * die Karte ist dieselbe wie gewohnt.
+   *
+   * Ein Fluss ist begehbar, kostet aber das Doppelte. Er verengt also nicht
+   * den Weg wie ein Berg, sondern verteuert ihn — und die Fairnesspruefung
+   * (fairness.ts) rechnet genau das mit.
+   */
+  readonly fluesse?: number;
   /** So viele Ornamente sollen auf der Karte liegen; eingesammelte ruecken nach. */
   readonly ornamente: number;
-  /**
-   * Wie weit ueber das eigene Gebiet hinaus man sieht, in Schritten.
-   *
-   * Drei heisst: die Nachbarn der Nachbarn der Nachbarn. Gemessen wird in
-   * Schritten ueber das Raster, nicht in Sichtlinien — ein Berg verdeckt also
-   * nichts. Das ist Absicht: Eine Sichtlinie waere eine zweite Regel, die man
-   * beim Zug mitdenken muesste, und der Nebel soll die Karte verbergen, nicht
-   * das Rechnen erschweren.
-   */
-  readonly sichtweite: number;
   /**
    * Obergrenze fuer Felder je Runde.
    *
@@ -48,22 +50,15 @@ export interface EilandRegeln {
    */
   readonly kontingentMax: number;
   /**
-   * Spielart: mit Nebel oder offen.
+   * Spielart. Seit dem 06.12.2026 gibt es nur noch eine: `klar`, die offene
+   * Karte.
    *
-   * `nebel` ist die Abwandlung dieses Hauses (siehe sicht.ts), `klar` die
-   * offene Karte. Sie steht im REGELSATZ und nicht als Einstellung im
-   * Bildschirm, und das aus zwei Gruenden — denselben wie bei Filler:
-   *
-   *   1. Sichtbarkeit entsteht in `viewFor` (game-api, Grundsatz 2). Waere die
-   *      Spielart eine Client-Einstellung, muesste der Server die ganze Karte
-   *      schicken und der Client sie ausblenden — genau das soll nie
-   *      passieren.
-   *   2. Der Regelsatz eines Tisches steht seit dem Erstellen fest. Damit kann
-   *      niemand mitten in der Partie den Nebel abschalten.
-   *
-   * Eine Zeichenkette und kein `nebel: boolean`: Der Tischliste haengt der
-   * Server sie als `variante` an (siehe tables/service.ts), und dort ist ein
-   * lesbares Wort mehr wert als ein Ja/Nein, das man erst deuten muss.
+   * Das Feld bleibt trotzdem, weil die Plattform es verlangt: Eine Spielart
+   * (`GameMeta.spielarten`) traegt ihre Kennung als `config.variante`, die
+   * Tischliste haengt sie an (tables/service.ts), und die Suchschlange fuehrt
+   * je `variante` einen Topf. Ein Spiel ohne `variante` fiele dort in den
+   * Topf ohne Spielart, und eine alte App mit Spielartauswahl fuende ihren
+   * Tisch nicht mehr.
    */
   readonly variante: EilandVariante;
   /**
@@ -87,15 +82,23 @@ export interface EilandRegeln {
 }
 
 /**
- * Die beiden Spielarten.
+ * Die Spielart: nur noch die offene Karte.
  *
- * Ausgeschrieben und nicht `boolean`, damit eine dritte (etwa "der Gegner ist
- * sichtbar, das Gelaende nicht") dazukommen kann, ohne dass irgendwo ein
- * `!nebel` steht, das dann falsch waere.
+ * Ein Typ aus einem Wort statt eines festen Strings, damit die Stellen, die
+ * eine Spielart erwarten (Sicht, Spielarten-Liste), nicht umgebaut werden
+ * muessen, falls eines Tages wieder eine dazukommt.
  */
-export type EilandVariante = 'nebel' | 'klar';
+export type EilandVariante = 'klar';
 
-export const VARIANTEN: readonly EilandVariante[] = ['nebel', 'klar'];
+export const VARIANTEN: readonly EilandVariante[] = ['klar'];
+
+/**
+ * Spielarten, die ein Regelsatz nennen DARF, ohne abgewiesen zu werden.
+ * `nebel` steht hier, weil eine App von vor dem 06.12.2026 sie noch anbietet
+ * und in die Suche schickt; ihr Tisch wird offen gespielt (`erstellePartie`
+ * schreibt `klar` fest), statt dass der Spieler eine Fehlermeldung sieht.
+ */
+const ALTE_VARIANTEN: readonly string[] = ['nebel'];
 
 export function istVariante(wert: unknown): wert is EilandVariante {
   return typeof wert === 'string' && (VARIANTEN as readonly string[]).includes(wert);
@@ -109,21 +112,22 @@ export function istVariante(wert: unknown): wert is EilandVariante {
 export const DEFAULT_REGELN: EilandRegeln = {
   spalten: 10,
   zeilen: 10,
-  seen: 2,
-  berge: 4,
-  ornamente: 4,
-  sichtweite: 3,
-  kontingentMax: 6,
   /*
-   * Der Nebel ist die Vorgabe, nicht die Ausnahme. Er ist der Grund, warum es
-   * dieses Modul ueberhaupt gibt; wer die offene Karte will, schaltet um.
+   * Vier Seen, sieben Berge, zwei Fluesse auf der ganzen Karte: dieselbe
+   * Hindernisdichte wie vorher mit 2 Seen und 4 Bergen je Haelfte — ein Berg
+   * weniger, weil die Fluesse den Weg zusaetzlich verteuern. Die Schwellen in
+   * fairness.ts sind an genau diesem Satz gemessen.
    */
-  variante: 'nebel',
+  seen: 4,
+  berge: 7,
+  fluesse: 2,
+  ornamente: 4,
+  kontingentMax: 6,
+  variante: 'klar',
   /*
    * 60 Sekunden je Runde: dieselbe Zahl wie die Zugzeit der Plattform
    * (`turnTimeoutMs`), und aus demselben Gefuehl heraus — ein Zettel sind
-   * hoechstens `kontingentMax` bedaechtige Tipps auf ein Feld, das man im
-   * Nebel erst suchen muss. Kuerzer heisst, jemandem den Zettel wegzunehmen,
+   * hoechstens `kontingentMax` bedaechtige Tipps. Kuerzer heisst, jemandem den Zettel wegzunehmen,
    * den er gerade zusammenstellt; sie ist als Deckel gegen den gedacht, der
    * nicht mehr hinsieht, nicht als Zeitdruck.
    */
@@ -133,10 +137,10 @@ export const DEFAULT_REGELN: EilandRegeln = {
 /**
  * Nur zu zweit.
  *
- * Nicht aus Bequemlichkeit: Die Karte ist punktsymmetrisch, und Punktsymmetrie
- * gibt es fuer genau zwei Startecken. Wer das aufmacht, braucht zuerst eine
- * Kartenerzeugung, die vier Ecken gleich behandelt — und eine Antwort darauf,
- * wem ein Feld gehoert, das drei Spieler zugleich wollen.
+ * Nicht aus Bequemlichkeit: Die Fairnesspruefung (fairness.ts) und die
+ * Hausregel ("gleich weit von beiden Gebieten") sind fuer genau zwei Sitze
+ * gebaut. Wer das aufmacht, braucht zuerst eine Antwort darauf, was "gleich
+ * weit" bei dreien heisst — und wem ein Feld gehoert, das drei zugleich wollen.
  */
 export const SEAT_COUNTS: readonly number[] = [2];
 
@@ -155,7 +159,7 @@ export interface RegelProblem {
   readonly severity: 'error' | 'warning';
 }
 
-const FELDER = ['spalten', 'zeilen', 'seen', 'berge', 'ornamente', 'sichtweite', 'kontingentMax'] as const;
+const FELDER = ['spalten', 'zeilen', 'seen', 'berge', 'ornamente', 'kontingentMax'] as const;
 
 /**
  * Prueft den Regelsatz. Nimmt `unknown` entgegen, weil er als JSON von aussen
@@ -182,7 +186,7 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
   if (probleme.length > 0) return probleme;
 
   const regeln = gegeben as unknown as EilandRegeln;
-  const { spalten, zeilen, seen, berge, ornamente, sichtweite, kontingentMax } = regeln;
+  const { spalten, zeilen, seen, berge, ornamente, kontingentMax } = regeln;
 
   if (spalten < 6 || spalten > 14) {
     probleme.push({ path: 'spalten', messageKey: 'ruleset.spaltenAusserhalb', severity: 'error' });
@@ -191,31 +195,17 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
     probleme.push({ path: 'zeilen', messageKey: 'ruleset.zeilenAusserhalb', severity: 'error' });
   }
   /*
-   * Ungerade Feldzahl ist verboten, nicht nur unschoen: Die Punktsymmetrie
-   * bildet Platz p auf N-1-p ab. Bei ungeradem N ist das mittlere Feld sein
-   * eigener Spiegel — dort faellt die Symmetrie in sich zusammen, und ein See,
-   * der ihn trifft, waere doppelt so gross wie sein Gegenstueck. Zwei gerade
-   * Kantenlaengen sind der einfachste Weg, das auszuschliessen.
+   * Bis 12 Seen und 24 Berge: die alten Grenzen je Haelfte, verdoppelt, weil
+   * die Zahl seit dem 06.12.2026 fuer die ganze Karte gilt.
    */
-  if ((spalten * zeilen) % 2 !== 0) {
-    probleme.push({ path: 'spalten', messageKey: 'ruleset.feldzahlUngerade', severity: 'error' });
-  }
-  if (seen < 0 || seen > 6) {
+  if (seen < 0 || seen > 12) {
     probleme.push({ path: 'seen', messageKey: 'ruleset.seenAusserhalb', severity: 'error' });
   }
-  if (berge < 0 || berge > 12) {
+  if (berge < 0 || berge > 24) {
     probleme.push({ path: 'berge', messageKey: 'ruleset.bergeAusserhalb', severity: 'error' });
   }
   if (ornamente < 1 || ornamente > 8) {
     probleme.push({ path: 'ornamente', messageKey: 'ruleset.ornamenteAusserhalb', severity: 'error' });
-  }
-  /*
-   * Sichtweite 0 waere ein Spiel, in dem man nicht einmal sieht, wohin man
-   * zieht. Nach oben deckelt die halbe Kartenbreite: Wer weiter sieht als die
-   * Karte gross ist, spielt offen — dann waere der Nebel nur noch Rechenzeit.
-   */
-  if (sichtweite < 1 || sichtweite > Math.floor((spalten + zeilen) / 2)) {
-    probleme.push({ path: 'sichtweite', messageKey: 'ruleset.sichtweiteAusserhalb', severity: 'error' });
   }
   if (kontingentMax < 1 || kontingentMax > 20) {
     probleme.push({
@@ -226,24 +216,41 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
   }
 
   /*
-   * Hindernisse duerfen die Karte nicht auffressen. Gerechnet wird gegen die
-   * HAELFTE, weil `seen` und `berge` je Haelfte gelten: Bei 50 Feldern je
-   * Haelfte und sechs Seen zu je hoechstens sechs Feldern plus zwoelf Bergen
-   * blieben rechnerisch zwei Grasfelder uebrig — die Karte waere ein Teich.
+   * Fluesse sind optional (siehe EilandRegeln.fluesse). Mehr als vier waeren
+   * auf 14 × 14 schon ein Netz, in dem jeder Weg doppelt kostet.
    */
-  const haelfte = (spalten * zeilen) / 2;
-  if (seen * 6 + berge > haelfte / 2) {
+  const fluesse = gegeben['fluesse'];
+  if (fluesse !== undefined && fluesse !== null) {
+    if (typeof fluesse !== 'number' || !Number.isInteger(fluesse)) {
+      probleme.push({ path: 'fluesse', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
+    } else if (fluesse < 0 || fluesse > 4) {
+      probleme.push({ path: 'fluesse', messageKey: 'ruleset.fluesseAusserhalb', severity: 'error' });
+    }
+  }
+
+  /*
+   * Hindernisse duerfen die Karte nicht auffressen: Seen zu hoechstens fuenf
+   * Feldern und Berge zusammen hoechstens 30 % der Karte. Darueber findet die
+   * Fairnesspruefung kaum noch eine Karte, in der beide genug Land erreichen.
+   * Die Vorgabe (4 Seen, 7 Berge) liegt mit 27 von 30 knapp darunter.
+   */
+  if (seen * 5 + berge > (spalten * zeilen * 3) / 10) {
     probleme.push({ path: 'seen', messageKey: 'ruleset.zuVieleHindernisse', severity: 'error' });
   }
 
   /*
-   * Fehlt die Spielart, ist es ein Tisch aus der ersten Fassung: Damals gab es
-   * nur den Nebel. Ihn stillschweigend anzunehmen ist deshalb kein Raten,
-   * sondern die einzige Lesart, die stimmt — und `erstellePartie` traegt ihn
-   * dann auch ein, damit die Luecke nicht in den Snapshot wandert.
+   * Fehlt die Spielart, ist es ein Tisch aus der ersten Fassung; `nebel`
+   * schickt eine App von vor dem 06.12.2026. Beides wird offen gespielt
+   * (`erstellePartie` schreibt `klar` fest) — abgewiesen wird nur, was es
+   * nie gab.
    */
   const variante = gegeben['variante'];
-  if (variante !== undefined && variante !== null && !istVariante(variante)) {
+  if (
+    variante !== undefined &&
+    variante !== null &&
+    !istVariante(variante) &&
+    !(typeof variante === 'string' && ALTE_VARIANTEN.includes(variante))
+  ) {
     probleme.push({ path: 'variante', messageKey: 'ruleset.varianteUnbekannt', severity: 'error' });
   }
 

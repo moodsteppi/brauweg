@@ -56,12 +56,12 @@ import { SPIELARTEN } from './spielarten.js';
  * aendert. Der Server kennt den Inhalt nicht, muss einen unlesbaren Snapshot
  * aber als Fehler erkennen koennen, statt ihn falsch zu deuten.
  */
-const SNAPSHOT_VERSION = 4;
+const SNAPSHOT_VERSION = 5;
 
 type GespeichertePartie = EilandPartie & { readonly v: number };
 
 const meta: GameMeta = {
-  // Offene Karte und Nebel — siehe spielarten.ts.
+  // Nur noch die offene Karte — siehe spielarten.ts.
   spielarten: SPIELARTEN,
   id: 'eiland',
   nameKey: 'game.eiland',
@@ -109,10 +109,9 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
   createParty({ config, seats, seed, seedHex }: CreatePartyOptions<EilandRegeln>) {
     const sitze = Array.from({ length: seats }, (_, i) => i);
     /*
-     * Die Hexkette, wenn es sie gibt. Wie bei Filler ist das keine Vorsicht,
-     * sondern Bedingung: Aus einem 32-Bit-Seed laesst sich die ganze Karte
-     * nachrechnen — jeder See, jeder Berg, jedes Ornament —, und dann ist vom
-     * Nebel nichts mehr uebrig (siehe baueZufall in karte.ts).
+     * Die Hexkette, wenn es sie gibt: Aus einem 32-Bit-Seed liesse sich der
+     * Hausnachschub nachrechnen — wo das naechste Haus erscheint (siehe
+     * baueZufall in karte.ts).
      */
     /*
      * `mitFrist`: Ein Tisch, der VOR dem 07.09.2026 aufgemacht wurde, hat
@@ -202,7 +201,7 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
      * wurde im Nebel gespielt. Abzuweisen waere der falsche Weg; ein Deploy
      * darf keine laufende Partie brechen.
      */
-    if (v === 1) alt = { ...alt, regeln: { ...alt.regeln, variante: 'nebel' } };
+    // (Seit Version 5 gibt es nur noch `klar`; der Nachtrag steht unten.)
     /*
      * Bis Version 2 verschwand ein eingesammeltes Ornament von der Karte.
      * Eine laufende Partie aus dieser Zeit bekommt eine leere Bauwerk-Liste:
@@ -234,6 +233,21 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
      * hier keine andere Partie ist, sondern dieselbe ohne Deckel (siehe
      * `mitFrist`).
      */
+    /*
+     * Bis Version 4 gab es Nebel und Grautoene, aber keine Fluesse. Eine
+     * laufende Partie spielt offen weiter (es gab laut Niklas keine
+     * Nebeltische mehr, aber ein Deploy darf keine Partie brechen), ohne
+     * Fluss — ihr Gelaende kennt keinen.
+     */
+    if (v < 5) {
+      const { grau: _grau, ...ohneGrau } = alt as EilandPartie & { grau?: unknown };
+      const { sichtweite: _sw, ...regeln } = ohneGrau.regeln as EilandRegeln & { sichtweite?: unknown };
+      alt = {
+        ...ohneGrau,
+        flussRichtungen: ohneGrau.gelaende.map(() => 0),
+        regeln: { ...regeln, variante: 'klar' },
+      };
+    }
     return { ...alt, regeln: mitFrist(alt.regeln) };
   },
 };

@@ -1093,7 +1093,7 @@ function Karte({
             const bauwerk = sicht.bauwerk[platz] ?? null;
             const stil: React.CSSProperties & { '--ei-kampf-verzoegerung'?: string } = {
               background: imNebel
-                ? (GRAUTOENE[sicht.grau[platz] ?? 0] ?? GRAUTOENE[0])
+                ? GRAUTOENE[0] // Nebel gibt es nicht mehr (06.12.2026); nur noch Rueckfall.
                 : besitzer !== null
                   ? gebietsfarbe(besitzer)
                   : undefined,
