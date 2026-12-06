@@ -73,7 +73,13 @@ export function Vorschaubrett({
   const farbzahl = farbzahlAus(vorgabe, variante, vier ? 4 : 2);
   const nebel = variante === 'nebel';
   const mauern = variante === 'build' || variante === 'extreme';
-  const sterne = variante === 'extreme' ? new Set(VORSCHAU_STERNE) : new Set<number>();
+  /*
+   * Build: ein Stern in der Startecke des Gegners — der Ausgleich fuer den
+   * Nachziehenden (Startfeld als Stern, +1 Punkt und +1 Mauer, seit dem
+   * 06.12.2026). Extreme: die verstreuten Sterne des grossen Bretts.
+   */
+  const sterne =
+    variante === 'extreme' ? new Set(VORSCHAU_STERNE) : variante === 'build' ? new Set([7]) : new Set<number>();
   /* Im Nebel sichtbar: das eigene Gebiet und dessen Nachbarn. */
   const sichtbar = new Set<number>();
   for (const p of VORSCHAU_EIGEN) {
