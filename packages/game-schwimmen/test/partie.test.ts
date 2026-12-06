@@ -93,3 +93,34 @@ test('Ein Spielstand übersteht Speichern und Laden', () => {
   const p = partie(4);
   assert.deepEqual(schwimmen.deserialize(JSON.parse(JSON.stringify(schwimmen.serialize(p)))), p);
 });
+
+test('Geberwahl: die zweite Hand bleibt verdeckt, bis entschieden ist (Tom, 06.12.2026)', () => {
+  let p = partie(3, 4, [], { geberwahl: true });
+  assert.equal(p.phase, 'geberwahl');
+  const geber = p.dran;
+  const erste = [...p.haende[geber]!];
+  const zweite = [...p.mitte];
+  for (const sitz of [0, 1, 2]) {
+    const sicht = schwimmen.viewFor(p, sitz);
+    assert.deepEqual(sicht.mitte, [], `Sitz ${sitz} sieht die zweite Hand nicht`);
+    assert.equal(sicht.mitteVerdeckt, 3);
+    // Keine Karte der zweiten Hand steht irgendwo in der Sicht (Hand, Mitte, Abrechnung).
+    const ids = [...sicht.hand, ...sicht.mitte].map((k) => k.id);
+    assert.ok(!zweite.some((id) => ids.includes(id)), `Sitz ${sitz}`);
+    assert.equal(sicht.wertung, null);
+  }
+  assert.deepEqual(schwimmen.viewFor(p, geber).hand.map((k) => k.id).sort(), [...erste].sort());
+  // Blind die zweite nehmen: Sie ist jetzt die Hand, die erste liegt offen in der Mitte.
+  p = schwimmen.act(p, geber, { type: 'geberwahl', zweite: true });
+  if (p.phase === 'zug') {
+    assert.deepEqual([...p.haende[geber]!].sort(), [...zweite].sort());
+    assert.deepEqual([...schwimmen.viewFor(p, 1).mitte.map((k) => k.id)].sort(), [...erste].sort());
+  }
+});
+
+test('Geberwahl: der Bot entscheidet ohne die verdeckte Hand', () => {
+  const p = partie(2, 6, [0, 1], { geberwahl: true });
+  const sicht = schwimmen.viewFor(p, p.dran);
+  const zug = schwimmen.botAction(sicht, 'standard');
+  assert.equal(zug.type, 'geberwahl');
+});

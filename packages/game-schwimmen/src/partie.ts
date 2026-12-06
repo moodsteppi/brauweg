@@ -53,7 +53,11 @@ export type AssRegel = 'feuer' | 'verlust' | 'drilling';
 export interface Regeln {
   /** Was drei Asse bedeuten. */
   readonly asse: AssRegel;
-  /** Der Geber darf zwischen seiner Hand und der Mitte wählen. */
+  /**
+   * Geberwahl: Der Geber sieht nur seine erste Hand und behält sie, oder er
+   * nimmt blind die zweite (verdeckt in der Mitte) — dann liegt die erste offen
+   * in der Mitte. Die zweite sieht er vorher nie.
+   */
   readonly geberwahl: boolean;
 }
 

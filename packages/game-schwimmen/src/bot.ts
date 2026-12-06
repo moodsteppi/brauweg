@@ -21,7 +21,8 @@ export function botZug(sicht: SchwimmenSicht, stufe: BotLevel): Aktion {
   const hand = sicht.hand.map((k) => k.id);
   const mitte = sicht.mitte.map((k) => k.id);
   const wert = (karten: number[]): number => punkte(karten, asse);
-  if (sicht.phase === 'geberwahl') return { type: 'geberwahl', zweite: wert(mitte) > wert(hand) };
+  // Die zweite Hand ist verdeckt: behalten, wenn die erste brauchbar ist, sonst blind tauschen.
+  if (sicht.phase === 'geberwahl') return { type: 'geberwahl', zweite: wert(hand) < (stufe === 'anfaenger' ? 15 : 20) };
 
   let bester = wert(hand) + (stufe === 'anfaenger' ? 1 : 0);
   let zug: Aktion = { type: 'passen' };

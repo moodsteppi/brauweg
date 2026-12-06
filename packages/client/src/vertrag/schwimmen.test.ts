@@ -29,7 +29,7 @@ type _keinFeldNurImClient = Leer<Exclude<keyof SchwimmenSicht, keyof EchteSicht>
 type _zugPasst = PasstAuf<SchwimmenZug, Beweglich<ModulZug>>;
 
 const FELDER = [
-  'ich', 'sitze', 'phase', 'runde', 'geber', 'amZug', 'hand', 'handPunkte', 'mitte', 'leben', 'klopfer',
+  'ich', 'sitze', 'phase', 'runde', 'geber', 'amZug', 'hand', 'handPunkte', 'mitte', 'mitteVerdeckt', 'leben', 'klopfer',
   'letzterZug', 'zuege', 'dran', 'kannKlopfen', 'wertung', 'weiterOffen', 'regeln', 'botSitze', 'verlassen',
   'fertig', 'zuschauer',
 ] as const;

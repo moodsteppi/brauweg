@@ -10,13 +10,8 @@
   outline-offset: 2px;
   transform: translateY(-6px);
 }
-.sw-hand {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  justify-content: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.6rem calc(0.8rem + env(safe-area-inset-bottom));
-}
-.sw-karte-gross { width: min(26vw, 110px); aspect-ratio: 1 / 1.452; padding: 0; border: 0; }
+/* Mitte so groß wie eine Handkarte beim Doppelkopf (--hw), nicht mehr nach der
+   Tischhöhe — die Karten waren am Handy viel zu groß (Tom, 06.12.2026). */
+.sw-online .sw-mitte .mau-karte { width: calc(var(--hw) * 1.1); }
+.sw-online .doko-handcard.is-vorgemerkt .pc { outline: 3px solid #ffd76a; outline-offset: 2px; }
 .mau-abrechnung-tabelle tr.is-verlust th { color: #8a2a1c; }
