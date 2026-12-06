@@ -54,6 +54,7 @@ import {
   moduleVersionAccepted,
 } from './protocol.js';
 import { EMOTE_PAUSE_MS, besitztEmote, istEmote } from '../emotes.js';
+import { herkunftErlaubt } from './ws-herkunft.js';
 
 /**
  * Ab welcher gemeldeten Modulversion ein Client Reaktionen vertraegt.
@@ -477,7 +478,7 @@ export class Gateway {
     const erlaubt = options.allowedOrigins ?? [];
     this.wss.on('connection', (socket, request) => {
       const herkunft = request.headers.origin;
-      if (erlaubt.length > 0 && herkunft && !erlaubt.includes(herkunft)) {
+      if (herkunft && !herkunftErlaubt(herkunft, request, erlaubt)) {
         socket.close();
         return;
       }
