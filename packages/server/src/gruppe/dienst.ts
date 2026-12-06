@@ -48,8 +48,18 @@ export type Auffuellen = 'bots' | 'online' | 'keine';
 export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;
-/** Wer so lange nicht nachgefragt hat, fällt aus der Gruppe. */
-export const ABGANG_MS = 60_000;
+/**
+ * Wer so lange nicht nachgefragt hat, fällt aus der Gruppe.
+ *
+ * Bis zum 06.12.2026 war das eine Minute. Robin: „wurden direkt beim
+ * Joinen in die Memory-Gruppe gekickt“. Nachgefragt wird nur vom Start-Reiter
+ * aus — wer den Link per WhatsApp verschickt, ins Mememory-Menü geht oder
+ * die App kurz in den Hintergrund legt, schweigt. Nach einer Minute flog der
+ * Einladende raus, sobald der Erste beitrat (dessen Abruf räumt auf), und
+ * mit nur noch einem Mitglied löste sich die Gruppe auf. Fünf Minuten decken
+ * das Teilen über eine andere App ab; „online“ zeigt weiter `ONLINE_MS`.
+ */
+export const ABGANG_MS = 5 * 60_000;
 /** So lange bleibt in der Gruppe, wer am gemeinsam gestarteten Tisch sitzt. */
 export const SPIEL_SCHONFRIST_MS = 90 * 60_000;
 /** Eine Einladung verfällt nach dieser Zeit. */
@@ -760,7 +770,9 @@ export class GruppenDienst {
   private tritt(gruppe: Gruppe, kontoId: string, name: string): void {
     if (gruppe.mitglieder.some((m) => m.kontoId === kontoId)) return;
     if (gruppe.mitglieder.length >= gruppenGrenze(gruppe)) throw conflict('gruppeVoll');
-    if (gruppe.countdown || gruppe.startet || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
+    // Auch während der Online-Suche der Gruppe (06.12.2026): Wer dort hineinkam, stand nicht in
+    // `suche.teilnehmer`, blieb beim fertigen Tisch zurück und sah die anderen ohne ihn losziehen.
+    if (gruppe.countdown || gruppe.startet || gruppe.arenaSucheSeit !== undefined || gruppe.suche) throw conflict('startLaeuft');
     const alte = this.gruppeVonKonto(kontoId);
     if (alte) this.entferne(alte, kontoId);
     gruppe.mitglieder.push({ kontoId, name, bereit: false, emote: null });
