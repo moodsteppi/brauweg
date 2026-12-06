@@ -20,6 +20,8 @@
 // `tischeinladung` seit dem 24.11.2026: Jemand am wartenden Tisch laedt
 // einen Freund ein (tables/tischeinladung.ts) — anders als `einladung`, das
 // dem Gastgeber meldet, dass jemand ueber den Code gekommen ist.
+// `kalender` seit dem 06.12.2026: Morgen-Erinnerung ans Adventstuerchen
+// (push/kalender-erinnerung.ts) — gehoert zu keinem Tisch.
 export const ANLAESSE = [
   'dran',
   'start',
@@ -29,6 +31,7 @@ export const ANLAESSE = [
   'browort',
   'clanwort',
   'tischeinladung',
+  'kalender',
 ] as const;
 export type Anlass = (typeof ANLAESSE)[number];
 
