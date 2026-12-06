@@ -36,6 +36,7 @@ import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { AppError, badRequest, conflict, forbidden, notFound, unauthorized } from '../errors.js';
 import { zaehle, zaehleFuer } from '../statistik.js';
+import { istAnstoessig } from '../anstand.js';
 import { createSession, type AuthDeps } from './service.js';
 
 export const ANBIETER = ['google', 'apple'] as const;
@@ -147,6 +148,7 @@ export async function schliesseAnmeldungAb(
   // falsches Datum — dafuer soll niemand noch einmal durch den Anbieter-Dialog.
   if (gewaehlt) {
     if (gewaehlt.length < 2 || gewaehlt.length > 30) throw badRequest('invalidInput');
+    if (istAnstoessig(gewaehlt)) throw badRequest('nameUnzulaessig');
     const [belegt] = await deps.db
       .select({ id: s.account.id })
       .from(s.account)
@@ -305,10 +307,11 @@ export function namensvorschlag(profil: AnbieterProfil, email: string): string {
   const aufbereitet = (wert: string | null | undefined): string =>
     (wert ?? '').replace(/\s+/g, ' ').trim().slice(0, 26).trim();
   const ausName = aufbereitet(profil.name?.split(' ')[0]);
-  if (ausName.length >= 2) return ausName;
+  // Ein anstoessiger Vorschlag faellt still weiter — der Nutzer hat ihn nicht getippt.
+  if (ausName.length >= 2 && !istAnstoessig(ausName)) return ausName;
   if (!profil.relay) {
     const ausMail = aufbereitet(email.split('@')[0]);
-    if (ausMail.length >= 2) return ausMail;
+    if (ausMail.length >= 2 && !istAnstoessig(ausMail)) return ausMail;
   }
   return 'Spieler';
 }
