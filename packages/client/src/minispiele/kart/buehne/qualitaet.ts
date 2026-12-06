@@ -23,6 +23,8 @@
  * Leuchten ab, ohne dass jemand etwas einstellen muss.
  */
 
+import { inApp } from '../../../laufzeit';
+
 export type Stufe = 'ultra' | 'hoch' | 'mittel' | 'niedrig';
 
 export interface Qualitaet {
@@ -63,6 +65,10 @@ function waehle(): Qualitaet {
     const wunsch = new URLSearchParams(location.search).get('qualitaet');
     if (wunsch === 'ultra' || wunsch === 'hoch' || wunsch === 'mittel' || wunsch === 'niedrig') stufe = wunsch;
   }
+  // In der App nie ultra: Die HD-Modelle (`*_hd.glb`) fehlen im App-Bündel (web-uebernehmen.mjs,
+  // web-einbauen.sh), sonst fehlten die Modelle ganz. Das Bündel lag schon ohne sie bei 192 MB,
+  // Play nimmt fürs Basismodul höchstens 200 MB.
+  if (inApp && stufe === 'ultra') stufe = 'hoch';
   return { stufe, ...STUFEN[stufe] };
 }
 
