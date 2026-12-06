@@ -31,6 +31,21 @@ export const BRO_SPIELE: readonly {
   },
 ];
 
+/**
+ * Welche BroRemote-Spiele es hier gerade gibt. Mit Kalender (App) hing bis
+ * zum 06.12.2026 das ganze Regal an einem Türchen `broremote` — in Toms
+ * neuer Reihenfolge gibt es das nicht mehr, und der BroRemote-Reiter der App
+ * blieb den ganzen Dezember leer. Jetzt hat jedes Spiel seine eigene Tür:
+ * Building Battle die 20, Kegeln die 19 (über den Umfang), BroTanks geht mit
+ * Building Battle auf. Ein altes `broremote`-Türchen öffnet weiter alle.
+ */
+export function broSpieleFrei(): typeof BRO_SPIELE {
+  const remote = imKalender("broremote");
+  return BRO_SPIELE.filter((g) =>
+    g.id === "kegeln" ? imUmfang("kegeln") : remote || imKalender("building"),
+  );
+}
+
 export function spielAusAdresse(): Spiel | null {
   const spiel = new URLSearchParams(window.location.search).get("spiel");
   return spiel === "building" || spiel === "brotanks" || spiel === "kegeln" ? spiel : null;
@@ -53,7 +68,7 @@ export function useBuildingFrei(): boolean {
   const [frei, setFrei] = useState(true);
   useEffect(() => {
     let aus = false;
-    void api.me().then(() => { if (!aus) setFrei(imKalender("building")); }).catch(() => {});
+    void api.me().then(() => { if (!aus) setFrei(imKalender("broremote") || imKalender("building")); }).catch(() => {});
     return () => { aus = true; };
   }, []);
   return frei;

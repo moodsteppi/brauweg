@@ -13,7 +13,7 @@ import { sitzSpanne } from '../sitzspanne';
 import { SZENEN, szeneBild } from '../szenen';
 import './spielraster.css';
 import './kategorie-register.css';
-import { BRO_SPIELE } from '../broremote/spiele';
+import { broSpieleFrei } from '../broremote/spiele';
 import { bannerFuer } from './StartNeu';
 import { SammelIcon, SammlungVorschau, type SammelBereich } from './SammlungVorschau';
 import { HubBildIcon } from './HubBildIcon';
@@ -134,7 +134,7 @@ function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
 export function chipsFuer(spielbar: readonly string[], app: boolean): readonly { id: string; titel: string }[] {
   // Mit Kalender (App) fehlen Arenen, BroRemote und „Kommt bald“, bis ihr Tuerchen aufgeht.
   const belegt = KATEGORIEN.filter((k) => (k.id === 'denken' && imKalender('ice-clash')) || spielbar.some((id) => k.spiele.includes(id)));
-  const chips = [...(imKalender('broremote') ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
+  const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
   return app && !kalenderAktiv() ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
 
@@ -355,7 +355,7 @@ export function SpieleNeu({
   // Produktion fehlt es, bis es dort ausdrücklich freigegeben wird.
   const mitBrosiedler = imUmfang('brosiedler');
   // Pinguin-Kegeln ist ein Tischspiel, aber auch BroRemote-Spiel: dort steht es nur im Umfang (staging).
-  const broSpiele = BRO_SPIELE.filter(g => g.id !== 'kegeln' || imUmfang('kegeln'));
+  const broSpiele = broSpieleFrei();
   const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
   const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
@@ -481,7 +481,7 @@ export function SpieleNeu({
     return <div className="hb-spiele hb-einheitlich">
       <header className="hb-kopfzeile"><h1 className="hb-titel">BroRemote</h1></header>
       <div className="hb-spiele-rolle">
-        {imKalender('broremote') && remoteRegal}
+        {broSpiele.length > 0 && remoteRegal}
         {mitAbstimmung && kandidaten.length > 0 && <section className="hb-blk hb-kommt-bald">
           <button type="button" className="hb-ab hb-ab-knopf" aria-expanded={baldOffen} onClick={() => setBaldOffen(!baldOffen)}>
             {t('spielwahl.kategorie.bald')} <span className="hb-ab-zusatz">{t('spielwahl.stimmAb')} · {kandidaten.length}</span>
@@ -562,7 +562,7 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('broremote') && imKalender('broremote') && remoteRegal}
+        {zeige('broremote') && broSpiele.length > 0 && remoteRegal}
         {KATEGORIEN.map((k) => {
           // Reihenfolge der Kategorie, nicht die des Servers
           const liste = spielbar
