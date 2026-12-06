@@ -114,7 +114,7 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
 
   isFinished: (p) => p.ausgang !== null,
 
-  interludeMs: (p) => (p.ausgang !== null ? null : p.gestartet ? STILLSTAND_MS : BEREIT_MS),
+  interludeMs: (p) => (p.ausgang !== null ? null : p.startFrist ? BEREIT_MS : STILLSTAND_MS),
 
   advanceInterlude: (p) => schliesseAb(p),
 

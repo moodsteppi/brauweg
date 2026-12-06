@@ -39,7 +39,13 @@ export const DEFAULT_REGELN: KartRegeln = { strecke: 'burghof', runden: 3 };
 export const RUNDE_MIN = 30;
 /** So lange wartet der Start höchstens auf Geräte, die nicht „bereit" melden. */
 export const BEREIT_MS = 25_000;
-/** Sicherheitsnetz: So lange ohne jede Meldung schließt der Server das Rennen mit dem ab, was vorliegt. */
+/**
+ * Sicherheitsnetz: So lange nach dem Ende der Startfrist schließt der Server
+ * das Rennen mit dem ab, was vorliegt. Eine Deckelung ab dem Start, keine
+ * Frist „ohne Meldung": Die Plattform legt die Frist einer Schaupause beim
+ * Beginn fest, und keine Aktion schiebt sie auf. Ein Rennen dauert gut drei
+ * Minuten.
+ */
 export const STILLSTAND_MS = 6 * 60_000;
 /** Punkte nach Platz (die Plattform braucht eine Zahl je Sitz). */
 const PUNKTE = [10, 8, 6, 5, 4, 3, 2, 1];
@@ -70,6 +76,15 @@ export interface KartPartie {
   readonly restFolge: readonly number[];
   /** Endstand: Sitze von Platz 1 abwärts. */
   readonly ausgang: { readonly folge: readonly number[] } | null;
+  /**
+   * Läuft noch die Startfrist (`BEREIT_MS`) der Plattform? Sie läuft weiter,
+   * auch wenn alle schon vorher bereit waren — die Plattform verschiebt eine
+   * einmal gestellte Frist nicht (`scheduleInterlude` in runtime/party.ts).
+   * Ohne dieses Feld schloss ihr Ablauf das gerade gestartete Rennen ab
+   * (06.12.2026: Endstand drei Sekunden nach LOS). Ihr Ablauf nimmt jetzt nur
+   * das Feld weg; erst danach beginnt die Stillstandsfrist.
+   */
+  readonly startFrist?: boolean;
   /** Zählt jede Änderung — die Marke für die Sicht (`viewCursor`). */
   readonly stand: number;
 }
@@ -101,6 +116,7 @@ export function erzeugePartie(o: { regeln: KartRegeln; saat: number; sitze: numb
     ausstiege: [],
     restFolge: [],
     ausgang: null,
+    startFrist: true,
     stand: 0,
   };
 }
@@ -202,7 +218,9 @@ export function ausstieg(p: KartPartie, sitz: number): KartPartie {
  */
 export function schliesseAb(p: KartPartie): KartPartie {
   if (p.ausgang) return p;
-  if (!p.gestartet) return { ...p, gestartet: true, stand: p.stand + 1 };
+  if (!p.gestartet) return { ...p, gestartet: true, startFrist: false, stand: p.stand + 1 };
+  // Das Rennen lief schon (alle waren früher bereit): Es endet nur die Startfrist.
+  if (p.startFrist) return { ...p, startFrist: false, stand: p.stand + 1 };
   return { ...p, ausgang: { folge: endFolge(p) }, stand: p.stand + 1 };
 }
 

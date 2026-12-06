@@ -76,9 +76,20 @@ describe('Kart: Ziel', () => {
     assert.equal(kart.standings(p).find((s) => s.seat === 1)?.left, true);
   });
 
+  it('die Startfrist beendet ein schon gestartetes Rennen nicht', () => {
+    // Alle waren vor Ablauf der 25 s bereit: Der Ablauf der Frist darf nur sie beenden, nicht das Rennen.
+    let p = gestartet(2);
+    assert.equal(kart.interludeMs?.(p), 25_000);
+    p = kart.advanceInterlude!(p);
+    assert.equal(p.ausgang, null);
+    assert.equal(p.gestartet, true);
+    assert.equal(kart.interludeMs?.(p), 6 * 60_000);
+  });
+
   it('schließt nach der Stillstandspause mit dem ab, was vorliegt', () => {
     let p = gestartet(2);
     p = kart.act(p, 0, { art: 'ziel', ...runde() });
+    p = kart.advanceInterlude!(p);
     p = kart.advanceInterlude!(p);
     assert.deepEqual(p.ausgang?.folge, [0, 1]);
     assert.equal(kart.interludeMs?.(p), null);
