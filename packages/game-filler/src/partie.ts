@@ -310,6 +310,21 @@ export interface FillerPartie {
    * die nie stattfand.
    */
   readonly autoEnde?: readonly AutoEndeFeld[];
+  /**
+   * Die freien Felder, die nach einem automatischen Ende NIEMANDEM gehoeren,
+   * aufsteigend — oder nichts (seit dem 06.12.2026, nur mit
+   * `ende: 'entschieden'` im Regelsatz).
+   *
+   * Seit die Partie endet, sobald der Sieg feststeht, bleiben Felder liegen,
+   * um die noch zwei Sitze spielten: Sie werden nicht verteilt (Niklas), und
+   * der Bildschirm zeichnet sie grau. Dazu die Loecher, die niemand mehr
+   * erreichte. Eine Liste statt eines `null`-Besitzers in `autoEnde`: Dort
+   * steht, was ein Sitz BEKAM, und ein Eintrag ohne Sitz hiesse fuer jeden
+   * Leser dieser Liste "Punkte fuer niemanden".
+   *
+   * Optional und nicht nachgeruestet, aus demselben Grund wie `autoEnde`.
+   */
+  readonly autoEndeNeutral?: readonly number[];
 }
 
 /** Ein Feld, das das automatische Ende einem Sitz zugeschlagen hat. */
@@ -531,6 +546,7 @@ export function erstellePartie(
   } = mitAufbau;
   const {
     farbenJeSpielart: _jeSpielart,
+    farbenZuViert: _zuViert,
     aufbauJeSpielart: _aufbau,
     ausgleichJeSpielart: _ausgleich,
     ...ohneTabelle
@@ -560,7 +576,8 @@ export function erstellePartie(
      * nicht: Sie beschreibt nur, womit ein Tisch AUFGEMACHT wird, und stuende
      * sonst in jedem Snapshot als zweite, ungenutzte Wahrheit.
      */
-    farben: farbzahl(regeln),
+    // Nach der Sitzzahl: Extreme zu viert hat seit dem 06.12.2026 neun.
+    farben: farbzahl(regeln, sitze.length),
     variante: istVariante(regeln.variante) ? regeln.variante : 'nebel',
     // Aus dem Aufbau, nicht aus `regeln`: Extreme ueberstimmt die Zehn mit zwanzig.
     barrieren: typeof ohneTabelle.barrieren === 'number' ? ohneTabelle.barrieren : 0,
@@ -595,13 +612,27 @@ export function erstellePartie(
    * JEDE Ecke dieselben Wege hat — die Punktspiegelung allein stellt nur die
    * zwei Ecken einer Diagonale gleich. Zu zweit bleibt alles, wie es war.
    */
-  const sterne = !mitSternen(gueltigeRegeln.variante)
+  /*
+   * Der Startstern des Nachziehenden (Build seit dem 06.12.2026, Niklas:
+   * Bonus sichtbar machen). Seine Ecke ist ein Sternfeld: Sie bringt ihm
+   * STERN_BONUS Punkte und STERN_MAUERN Mauern, wie jeder Stern, nur eben
+   * von Anfang an — der Ausgleich fuer den Anzug steht damit auf dem Brett
+   * statt unsichtbar im Regelsatz. Zu zweit, nur wo der Regelsatz es traegt;
+   * aus dem Generator wird dafuer nichts gezogen, das Brett bleibt dasselbe.
+   */
+  const startStern =
+    gueltigeRegeln.startSternSitz1 === true && sitze.length === 2 && sitze[1] !== undefined
+      ? startEcke(sitze[1], spalten, zeilen)
+      : null;
+  const zufallsSterne = !mitSternen(gueltigeRegeln.variante)
     ? []
     : sitze.length === 4
       ? zieheSternViertel(spalten, zeilen, sitze, Math.max(1, Math.ceil(paare / 2)), zufall)
       : paare > 0
         ? zieheSternPaare(spalten, zeilen, sitze, paare, zufall)
         : zieheSterne(spalten, zeilen, sitze, zufall);
+  const sterne =
+    startStern === null ? zufallsSterne : [...zufallsSterne, startStern].sort((a, b) => a - b);
 
   const besitzer: (number | null)[] = new Array(feld.length).fill(null);
   const farbe: Record<number, number> = {};
@@ -634,7 +665,8 @@ export function erstellePartie(
     belegt.add(feld[ecke]!);
     besitzer[ecke] = sitz;
     farbe[sitz] = feld[ecke]!;
-    punkte[sitz] = 1;
+    // Auf dem Startstern zaehlt die Ecke doppelt (siehe `startStern`).
+    punkte[sitz] = ecke === startStern ? 1 + STERN_BONUS : 1;
     /*
      * Der Nachziehende (`sitze[1]`, am Tisch Sitz 1) bekommt den Zuschlag:
      * Der Anfaenger hat meist auch den letzten Farbzug, und der entscheidet
@@ -643,7 +675,8 @@ export function erstellePartie(
      */
     barrierenUebrig[sitz] = mitBarrieren(gueltigeRegeln.variante)
       ? (gueltigeRegeln.barrieren ?? 0) +
-        (sitz === sitze[1] ? barrierenZuschlagSitz1(gueltigeRegeln) : 0)
+        (sitz === sitze[1] ? barrierenZuschlagSitz1(gueltigeRegeln) : 0) +
+        (ecke === startStern ? STERN_MAUERN : 0)
       : 0;
   }
 
@@ -1058,6 +1091,27 @@ export function mauernAmFeld(
  * Waende —, hat nichts mehr zu verlieren und blockiert deshalb keine Mauer
  * anderswo auf dem Brett.
  *
+ * **2 gelockert (seit dem 06.12.2026, Niklas: "kein Kinderschutz, man darf
+ * Fehler machen").** An Tischen mit `lockereMauerregel` (Build und Extreme,
+ * die ab dann aufgemacht werden) gilt statt der strengen Fassung oben nur:
+ *
+ *   a. Kein freies Feld, das vorher irgendwer erreichte, ist danach fuer
+ *      NIEMANDEN mehr erreichbar — das ist die alte Einmauer-Regel: Ein Feld,
+ *      das keiner holen kann, waere ein Loch, das die Partie bis zum Ende
+ *      traegt.
+ *   b. Kein ANDERER Sitz, der vorher noch ein freies Feld erreichte, steht
+ *      danach ohne ein einziges da — die alte Einsperr-Regel, aber nur noch
+ *      zugunsten der anderen.
+ *
+ * Erlaubt ist damit, einem Gegner einzelne Felder abzuriegeln, solange sie
+ * noch jemand erreicht, und erlaubt ist auch, sich SELBST zu schwaechen oder
+ * ganz abzuschneiden, solange der Gegner die Felder noch holen kann. Der
+ * Grund: Die strenge Regel machte jede Mauer, die wirklich etwas nimmt,
+ * unmoeglich — Mauern konnten nur noch Wege verlaengern, und Build spielte
+ * sich wie Klar mit Umwegen. Dass man sich damit selbst schaden kann, ist
+ * gewollt: Die Regel schuetzt den Gegner, nicht den, der baut. Die strenge
+ * Fassung bleibt fuer jeden Tisch, der ohne das Feld aufgemacht wurde.
+ *
  * **3. Hoechstens `mauernJeFeld` Mauern je Feld, der Rand zaehlt mit** —
  * siehe `mauernAmFeld`. Nur, wo der Regelsatz die Zahl traegt.
  *
@@ -1083,6 +1137,19 @@ export function moeglicheBarrieren(
   // eine Mauer, die "ihm" einen Weg nimmt, nimmt niemandem etwas.
   const sitze = aktiveSitze(partie);
   const vorher = new Map(sitze.map((s) => [s, erreichbareFreie(partie, s, gesetzt)]));
+  const locker = partie.regeln.lockereMauerregel === true;
+  /*
+   * Gelockerte Regel 2: nur die ANDEREN, und nur die, die noch etwas
+   * erreichen — wer schon eingeschlossen ist, kann nicht mehr abgeschnitten
+   * werden und blockiert deshalb keine Mauer anderswo.
+   */
+  const andere = sitze.filter((s) => s !== sitz && (vorher.get(s) ?? 0) > 0);
+  const irgendwerVorher = locker ? vonIrgendwemErreichbareFreie(partie, gesetzt) : 0;
+  const verboten = (probe: ReadonlySet<string>): boolean =>
+    locker
+      ? vonIrgendwemErreichbareFreie(partie, probe) < irgendwerVorher ||
+        andere.some((s) => erreichbareFreie(partie, s, probe) === 0)
+      : sitze.some((s) => erreichbareFreie(partie, s, probe) < (vorher.get(s) ?? 0));
   // 0 oder fehlend: keine Grenze je Feld (Build, aeltere Extreme-Tische).
   const jeFeld = partie.regeln.mauernJeFeld ?? 0;
   const platzFrei = (p: number): boolean =>
@@ -1104,11 +1171,11 @@ export function moeglicheBarrieren(
       if (partie.besitzer[platz] !== null && partie.besitzer[n] !== null) continue;
       // Regel 3: Beide Felder brauchen noch einen Platz.
       if (!platzFrei(platz) || !platzFrei(n)) continue;
-      // Regel 2: Niemand verliert ein Feld, das er vorher erreichte. Weil
-      // eine Mauer nur Wege wegnimmt, nie welche schafft, ist "gleich viele"
-      // dasselbe wie "dieselben".
+      // Regel 2, streng oder gelockert (`verboten`). Weil eine Mauer nur Wege
+      // wegnimmt, nie welche schafft, ist "gleich viele" dasselbe wie
+      // "dieselben".
       probe.add(schluessel);
-      const trenntAb = sitze.some((s) => erreichbareFreie(partie, s, probe) < (vorher.get(s) ?? 0));
+      const trenntAb = verboten(probe);
       probe.delete(schluessel);
       if (!trenntAb) aus.push([platz, n]);
     }
@@ -1193,6 +1260,27 @@ function schlucke(
  * ein Ausgeschiedener erreichte, wird so zum Loch.
  */
 export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null {
+  const komp = freieKomponenten(partie);
+  // Ein umkaempftes Feld genuegt: Die Partie laeuft weiter.
+  if (komp.angrenzend.some((a) => a.size >= 2)) return null;
+  if (!komp.angrenzend.some((a) => a.size === 1)) return null;
+  return ringVerteilung(partie, komp);
+}
+
+/**
+ * Die freien Felder, zerlegt in Zusammenhangskomponenten: je Komponente die
+ * angrenzenden Sitze, die noch mitspielen, und was sie an Punkten wert ist
+ * (1 je Feld, STERN_BONUS je Stern dazu). Grundlage beider automatischer
+ * Enden — warum Komponenten genuegen, steht bei `autoEndeVerteilung`.
+ */
+interface FreieKomponenten {
+  /** Komponente je Platz, -1 fuer belegte Plaetze. */
+  readonly kompVon: readonly number[];
+  readonly angrenzend: readonly ReadonlySet<number>[];
+  readonly wert: readonly number[];
+}
+
+function freieKomponenten(partie: FillerPartie): FreieKomponenten {
   const { spalten, zeilen } = partie.regeln;
   const sperren = new Set(partie.barrieren);
   const sterne = new Set(partie.sterne);
@@ -1200,22 +1288,23 @@ export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null 
   const weg = partie.ausgeschieden ?? [];
 
   const kompVon: number[] = new Array(besitzer.length).fill(-1);
-  /** Der einzige angrenzende Sitz je Komponente, oder null (niemand). */
-  const kompSitz: (number | null)[] = [];
-  let irgendwasErreichbar = false;
+  const angrenzend: Set<number>[] = [];
+  const wert: number[] = [];
 
   for (let start = 0; start < besitzer.length; start++) {
     if (besitzer[start] !== null || kompVon[start] !== -1) continue;
-    const nr = kompSitz.length;
-    const angrenzend = new Set<number>();
+    const nr = angrenzend.length;
+    const sitze = new Set<number>();
+    let summe = 0;
     const stapel = [start];
     kompVon[start] = nr;
     while (stapel.length > 0) {
       const platz = stapel.pop()!;
+      summe += 1 + (sterne.has(platz) ? STERN_BONUS : 0);
       for (const n of offeneNachbarn(platz, spalten, zeilen, sperren)) {
         const b = besitzer[n];
         if (b !== null && b !== undefined) {
-          if (!weg.includes(b)) angrenzend.add(b);
+          if (!weg.includes(b)) sitze.add(b);
           continue;
         }
         if (kompVon[n] !== -1) continue;
@@ -1223,16 +1312,27 @@ export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null 
         stapel.push(n);
       }
     }
-    // Ein umkaempftes Feld genuegt: Die Partie laeuft weiter.
-    if (angrenzend.size >= 2) return null;
-    const [einziger] = angrenzend;
-    kompSitz.push(einziger ?? null);
-    if (einziger !== undefined) irgendwasErreichbar = true;
+    angrenzend.push(sitze);
+    wert.push(summe);
   }
-  if (!irgendwasErreichbar) return null;
+  return { kompVon, angrenzend, wert };
+}
 
-  // Ringweise: Breitensuche von allen Gebieten zugleich, in Platzreihenfolge
-  // angestossen — damit dieselbe Partie immer dieselbe Liste ergibt.
+/**
+ * Verteilt jede Komponente, die an GENAU einen Sitz grenzt, an diesen —
+ * ringweise: eine Breitensuche von allen Gebieten zugleich, in
+ * Platzreihenfolge angestossen, damit dieselbe Partie immer dieselbe Liste
+ * ergibt. Komponenten, die an keinen oder an mehrere Sitze grenzen, bleiben
+ * liegen.
+ */
+function ringVerteilung(partie: FillerPartie, komp: FreieKomponenten): AutoEndeFeld[] {
+  const { spalten, zeilen } = partie.regeln;
+  const sperren = new Set(partie.barrieren);
+  const sterne = new Set(partie.sterne);
+  const { besitzer } = partie;
+  const weg = partie.ausgeschieden ?? [];
+  const einziger = komp.angrenzend.map((a) => (a.size === 1 ? [...a][0]! : null));
+
   const verteilt: AutoEndeFeld[] = [];
   const gesehen = new Set<number>();
   let ring: number[] = [];
@@ -1245,7 +1345,7 @@ export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null 
     for (const platz of ring) {
       for (const n of offeneNachbarn(platz, spalten, zeilen, sperren)) {
         if (besitzer[n] !== null || gesehen.has(n)) continue;
-        const sitz = kompSitz[kompVon[n]!];
+        const sitz = einziger[komp.kompVon[n]!];
         if (sitz === null || sitz === undefined) continue;
         gesehen.add(n);
         verteilt.push({
@@ -1263,6 +1363,58 @@ export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null 
 }
 
 /**
+ * Steht der Sieg schon fest? Dann: wem gehoert welches Feld, das nur noch
+ * EINER erreicht (seit dem 06.12.2026, Regelsatz `ende: 'entschieden'`).
+ *
+ * Bis dahin endete die Partie automatisch erst, wenn kein Feld mehr
+ * umkaempft war (`autoEndeVerteilung`). Oft stand der Sieger aber viel
+ * frueher fest — und beide zogen noch zehn Zuege um Felder, die am Ergebnis
+ * nichts mehr aendern konnten. Jetzt je Sitz s, der noch mitspielt:
+ *
+ *   Sicher(s)     = seine Punkte + die freien Felder, die NUR er erreicht
+ *   Hoechstens(s) = seine Punkte + alle freien Felder, die er erreicht
+ *
+ * jeweils mit Sternbonus und, zu zweit, mit dem Punktzuschlag fuer Sitz 1
+ * (`punkteZuschlagSitz1`, Klar). Ist fuer einen Sitz Sicher groesser als
+ * Hoechstens JEDES anderen, der noch mitspielt, kann ihn niemand mehr
+ * einholen. Das gilt, weil beide Groessen nur in eine Richtung laufen: Was
+ * einer erreicht, wird nie mehr (Felder werden belegt, Mauern nehmen nur
+ * Wege), und was nur s erreicht, kann ihm keiner nehmen — eine Mauer, die
+ * es fuer alle unerreichbar machte, verbietet `moeglicheBarrieren` (Regel 2
+ * in beiden Fassungen).
+ *
+ * Verteilt werden nur die Felder, die genau einer erreicht; UMKAEMPFTE
+ * bleiben neutral (Niklas) und zaehlen fuer niemanden, ebenso Loecher.
+ * Ausgeschiedene (zu viert) stehen in der Wertung ohnehin hinter allen, die
+ * mitspielten, und zaehlen deshalb hier nicht mit.
+ *
+ * Rueckgabe `null`, wenn die Partie weiterlaeuft — auch bei einem
+ * Gleichstand, der schon feststeht: Ein sicheres Unentschieden ist kein
+ * entschiedener Sieg, und die Regel sagt "sobald der Sieg feststeht".
+ */
+export function entschiedenVerteilung(partie: FillerPartie): AutoEndeFeld[] | null {
+  const aktiv = aktiveSitze(partie);
+  if (aktiv.length < 2) return null;
+  const komp = freieKomponenten(partie);
+  const sitze = sitzeVon(partie);
+  const zuschlag = sitze.length === 2 ? punkteZuschlagSitz1(partie.regeln) : 0;
+  const grund = (s: number): number => (partie.punkte[s] ?? 0) + (s === sitze[1] ? zuschlag : 0);
+  const sicher = new Map(aktiv.map((s) => [s, grund(s)]));
+  const hoechstens = new Map(aktiv.map((s) => [s, grund(s)]));
+  komp.angrenzend.forEach((angrenzend, nr) => {
+    const wert = komp.wert[nr]!;
+    for (const s of angrenzend) {
+      hoechstens.set(s, (hoechstens.get(s) ?? 0) + wert);
+      if (angrenzend.size === 1) sicher.set(s, (sicher.get(s) ?? 0) + wert);
+    }
+  });
+  const entschieden = aktiv.some((s) =>
+    aktiv.every((t) => t === s || (sicher.get(s) ?? 0) > (hoechstens.get(t) ?? 0)),
+  );
+  return entschieden ? ringVerteilung(partie, komp) : null;
+}
+
+/**
  * Beendet die Partie, wenn kein Feld mehr umkaempft ist, und verbucht die
  * Felder so, als haette jeder sein Revier selbst geschluckt: Besitz, Farbe
  * des Gebiets, ein Punkt je Feld und STERN_BONUS je Stern. Mauern bringt ein
@@ -1274,7 +1426,15 @@ export function autoEndeVerteilung(partie: FillerPartie): AutoEndeFeld[] | null 
  */
 function mitAutoEnde(partie: FillerPartie): FillerPartie {
   if (partie.fertig) return partie;
-  const verteilt = autoEndeVerteilung(partie);
+  /*
+   * Erst das alte Ende (kein Feld mehr umkaempft), dann das neue (Sieg steht
+   * fest) — nur an Tischen, deren Regelsatz es traegt. Die Reihenfolge
+   * aendert nichts am Ergebnis, nur an der Rechenzeit: Ist nichts mehr
+   * umkaempft, verteilen beide dieselben Felder.
+   */
+  const verteilt =
+    autoEndeVerteilung(partie) ??
+    (partie.regeln.ende === 'entschieden' ? entschiedenVerteilung(partie) : null);
   if (verteilt === null) return partie;
   return verteile(partie, verteilt);
 }
@@ -1293,7 +1453,18 @@ function verteile(partie: FillerPartie, verteilt: AutoEndeFeld[]): FillerPartie 
     // Der Wert steht schon in der Liste — eine Rechnung, nicht zwei.
     punkte[sitz] = (punkte[sitz] ?? 0) + wert;
   }
-  return { ...partie, besitzer, feld, punkte, fertig: true, autoEnde: verteilt };
+  /*
+   * Die neutralen Restfelder nur an Tischen mit dem neuen Ende: Dort kann es
+   * umkaempfte Felder geben, die liegen bleiben, und der Bildschirm zeichnet
+   * sie grau. Ein Tisch von vorher bekommt kein neues Feld in den Snapshot.
+   */
+  const neutral =
+    partie.regeln.ende === 'entschieden'
+      ? {
+          autoEndeNeutral: besitzer.flatMap((b, platz) => (b === null ? [platz] : [])),
+        }
+      : {};
+  return { ...partie, besitzer, feld, punkte, fertig: true, autoEnde: verteilt, ...neutral };
 }
 
 export function fuehreAus(
@@ -1303,11 +1474,11 @@ export function fuehreAus(
 ): FillerPartie {
   /*
    * Das automatische Ende wird nach JEDEM Zug geprueft, Mauer wie Farbe.
-   * Nach einer Mauer greift es nach heutigen Regeln nie (Regel 2 in
-   * `moeglicheBarrieren` verbietet jede Mauer, die einem Sitz ein Feld
-   * nimmt — also auch jede, die ein umkaempftes Feld zu einem einseitigen
-   * macht). Geprueft wird trotzdem: Aendert sich die Mauerregel, soll das
-   * Ende nicht still einen Zug zu spaet kommen.
+   * Nach einer Mauer greift es mit der strengen Regel 2 nie (sie verbietet
+   * jede Mauer, die einem Sitz ein Feld nimmt). Mit der gelockerten Regel
+   * (seit dem 06.12.2026) schon: Eine Mauer kann ein umkaempftes Feld zu
+   * einem einseitigen machen und damit den Sieg entscheiden — dann endet die
+   * Partie sofort, nicht erst nach dem Faerben.
    */
   const danach = fuehreAusOhneAutoEnde(partie, sitz, aktion);
   /*

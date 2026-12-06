@@ -33,11 +33,13 @@ import {
   erreichbareFreie,
   vonIrgendwemErreichbareFreie,
 } from '../src/partie.js';
-import { AUFBAU_JE_SPIELART, DEFAULT_REGELN, pruefeRegeln } from '../src/regeln.js';
+import { AUFBAU_JE_SPIELART, pruefeRegeln } from '../src/regeln.js';
 import { sichtFuer } from '../src/sicht.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 /** Wie der Bildschirm einen Extreme-Tisch aufmacht: Vorgabe plus Spielart. */
-const EXTREME = { ...DEFAULT_REGELN, variante: 'extreme' } as const;
+const EXTREME = { ...VORGABE_ALT, variante: 'extreme' } as const;
 const SAAT = 'c0ffee1234567890abcdef0123456789';
 
 /** Die Faerbe-Zuege, die gerade gehen. */
@@ -490,7 +492,7 @@ describe('Andere Spielarten unveraendert', () => {
      * Build (eine Mauer mehr fuer Sitz 1) gewollt — das haelt
      * ausgleich.test.ts fest.
      */
-    const { ausgleichJeSpielart: _ausgleich, ...ohneAusgleich } = DEFAULT_REGELN;
+    const { ausgleichJeSpielart: _ausgleich, ...ohneAusgleich } = VORGABE_ALT;
     void _ausgleich;
     let p = erstellePartie({ ...ohneAusgleich, variante }, [0, 1], saat);
     assert.equal(p.regeln.spalten, 8);
