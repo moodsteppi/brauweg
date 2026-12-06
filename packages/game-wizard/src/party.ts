@@ -11,6 +11,7 @@
 import type { Card, Suit } from './cards.js';
 import { fullRounds } from './cards.js';
 import { type Seed, dealSeed } from './deal.js';
+import type { Played } from './trick.js';
 import {
   type RoundAction,
   type RoundState,
@@ -32,6 +33,16 @@ export interface RoundSummary {
   readonly scores: Readonly<Record<number, number>>;
   /** Gesamtstand nach dieser Runde - damit die Punktetafel ohne Rechnen auskommt. */
   readonly totals: Readonly<Record<number, number>>;
+  /**
+   * Der letzte Stich der Runde. Ohne ihn sah am Tisch niemand die letzte
+   * Karte einer Runde: Der Adapter gibt sofort neu, die Sicht zeigt danach die
+   * neue Runde mit `lastTrick: null`. In Runde 1 blieb so die Karte des
+   * letzten Spielers ganz unsichtbar, auch wenn es der Zauberer war, der den
+   * Stich nahm (04.12.2026). Oeffentlich: Die Karten lagen offen.
+   *
+   * Optional, weil Spielstaende von vor dem 04.12.2026 das Feld nicht kennen.
+   */
+  readonly letzterStich?: { readonly winnerSeat: number; readonly played: readonly Played[] } | null;
 }
 
 export interface PartyState {
@@ -133,6 +144,7 @@ function finalizeRound(party: PartyState): PartyState {
     tricks: result.tricks,
     scores: result.scores,
     totals: { ...scores },
+    letzterStich: round.lastTrick,
   };
 
   const roundIndex = party.roundIndex + 1;

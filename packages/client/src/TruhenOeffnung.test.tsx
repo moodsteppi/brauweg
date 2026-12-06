@@ -1,16 +1,11 @@
-import { useEffect } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const { defekt, spiele } = vi.hoisted(() => ({ defekt: { wert: false }, spiele: vi.fn() }));
+const { spiele } = vi.hoisted(() => ({ spiele: vi.fn() }));
 vi.mock('./klang', () => ({ spiele }));
-vi.mock('./Truhe3D', () => ({ default: ({ onBereit, offen, grad }: { onBereit: () => void; offen: boolean; grad: string }) => {
-  useEffect(onBereit, [onBereit]);
-  if (defekt.wert) throw new Error('Kein WebGL');
-  return <span data-testid="3d" data-offen={String(offen)} data-grad={grad} />;
-} }));
 import { TruhenOeffnung, TRUHE_DAUER_MS } from './TruhenOeffnung';
 
-beforeEach(() => { defekt.wert = false; vi.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); });
+const film = () => document.querySelector<HTMLElement>('.truhe-film')!;
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Truhenöffnung', () => {
@@ -19,11 +14,14 @@ describe('Truhenöffnung', () => {
     render(<TruhenOeffnung grad="gold" muenzen={37} onFertig={fertig} />);
     const knopf = await screen.findByRole('button', { name: 'Truhe öffnen' });
     expect((knopf as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByTestId('3d').dataset.offen).toBe('false');
+    expect(film().dataset.bild).toBe('landen');
+    expect(document.querySelector('.truhe-film-auf')?.getAttribute('src')).toBe('/truhe/truhe-gold-auf.mp4');
+    fireEvent.ended(document.querySelector('.truhe-film-landen')!);
+    expect(film().dataset.bild).toBe('warten');
     expect(screen.getByRole('status').textContent).toBe('');
     vi.useFakeTimers();
     fireEvent.click(knopf);
-    expect(screen.getByTestId('3d').dataset.offen).toBe('true');
+    expect(film().dataset.bild).toBe('auf');
     fireEvent.click(screen.getByRole('dialog'));
     expect(fertig).not.toHaveBeenCalled();
     expect(spiele).toHaveBeenCalledExactlyOnceWith('truhe-auf', 0.75);
@@ -42,19 +40,17 @@ describe('Truhenöffnung', () => {
     expect(spiele).toHaveBeenNthCalledWith(1, 'truhe-auf', 0.75);
     expect(spiele).toHaveBeenNthCalledWith(2, 'muenzenregen', 0.6);
   });
-  it('führt auch ohne WebGL zuverlässig zur Belohnung', async () => {
-    defekt.wert = true;
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('führt auch ohne abspielbaren Film zuverlässig zur Belohnung', async () => {
     const fertig = vi.fn();
     render(<TruhenOeffnung grad="diamant" muenzen={100} onFertig={fertig} />);
+    fireEvent.error(document.querySelector('.truhe-film-landen')!);
     const knopf = await screen.findByRole('button', { name: 'Truhe öffnen' });
-    expect((knopf as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByRole('dialog').className).toContain('ist-ersatz');
+    expect(document.querySelector('video')).toBeNull();
     vi.useFakeTimers(); fireEvent.click(knopf);
     act(() => vi.advanceTimersByTime(TRUHE_DAUER_MS));
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(fertig).toHaveBeenCalledTimes(1);
-    log.mockRestore();
   });
   it('respektiert weniger Bewegung und hält den Tastaturfokus im Dialog', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));

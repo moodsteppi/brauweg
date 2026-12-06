@@ -1,0 +1,201 @@
+/* Mau-Mau am Kartentisch (seit dem 05.12.2026).
+ *
+ * Er spielt in der Skatstube (.kt--skat); hier steht nur, was Mau-Mau
+ * eigen ist: Nachziehstapel und Ablage in der Mitte, die Marken für Wunsch
+ * und Sieben, die Leiste für Ziehen/Passen, Wunschblatt und Abrechnung.
+ * Die Kartengröße richtet sich nach der Spielfläche (container-type: size
+ * kommt aus `.kt .doko-felt`). */
+
+.mau .doko-felt {
+  --mau-k: min(calc(100cqh / 4.2), calc(100cqw / 5.2), 96px);
+}
+
+.mau-mitte {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+.mau-stapel-reihe {
+  display: flex;
+  gap: calc(var(--mau-k) * 0.35);
+  pointer-events: auto;
+}
+.mau-karte {
+  width: var(--mau-k);
+  aspect-ratio: 1 / 1.452;
+  padding: 0;
+  border: 0;
+}
+.mau-nachziehen.is-spielbar {
+  cursor: pointer;
+  outline: 3px solid #ffd76a;
+  outline-offset: 2px;
+  animation: mau-puls 1.6s ease-in-out infinite;
+}
+.mau-ablage { animation: mau-gelegt 0.25s ease-out; }
+@keyframes mau-gelegt {
+  from { transform: translateY(-14px) rotate(-6deg); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes mau-puls {
+  50% { outline-color: rgba(255, 215, 106, 0.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mau-ablage, .mau-nachziehen.is-spielbar { animation: none; }
+}
+
+.mau-ereignis {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(20, 12, 4, 0.72);
+  color: #fbf3df;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.mau-marken { display: flex; gap: 0.4rem; min-height: 1.6rem; }
+.mau-marke {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #fbf3df;
+  color: #1d1a16;
+  font-weight: 800;
+  font-size: 0.85rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.mau-sieben { background: #c0281e; color: #fff; }
+.mau-farbe--H, .mau-farbe--D,
+.mau-wunsch-knopf.mau-farbe--H, .mau-wunsch-knopf.mau-farbe--D { color: #c0281e; }
+.mau-sieben.mau-farbe--H, .mau-sieben.mau-farbe--D { color: #fff; }
+
+.mau-anzahl { font-size: 0.75rem; opacity: 0.85; }
+.mau-mau {
+  margin-left: auto;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #ffd76a;
+  color: #3a2208;
+}
+
+.mau-leiste {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.6rem;
+}
+.mau-leiste button { min-width: 8rem; min-height: 2.6rem; }
+
+/* ---- Wunschblatt und Abrechnung ---------------------------------------- */
+
+/* Mit .doko.kt.mau davor: `.doko > :not(.doko-bg):not(.doko-sheet)` setzt
+   jedes direkte Kind auf `relative` und ist spezifischer als eine einzelne
+   Klasse — das Blatt stand sonst im Fluss und schob den Filz zusammen. */
+.doko.kt.mau > .mau-wunschblatt,
+.doko.kt.mau > .mau-abrechnung {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(14, 8, 3, 0.55);
+}
+.mau-wunschblatt-innen,
+.mau-abrechnung-blatt {
+  width: min(24rem, 100%);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 1rem;
+  background: #fbf3df;
+  color: #2a2016;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.mau-wunschblatt h2,
+.mau-abrechnung-blatt h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
+.mau-wunsch-knoepfe {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.7rem;
+}
+.mau-wunsch-knopf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 3.6rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: #1d1a16;
+  font: 600 0.8rem/1.1 inherit;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #b89a62, 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.mau-wunsch-knopf b { font-size: 1.7rem; line-height: 1.1; }
+.mau-wunsch-knopf:focus-visible { outline: 3px solid #ffd76a; outline-offset: 2px; }
+
+.mau-abrechnung-sieger { margin: 0 0 0.6rem; font-size: 1.2rem; font-weight: 800; color: #8a2a1c; }
+.mau-abrechnung-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 0.5rem; }
+.mau-abrechnung-tabelle th,
+.mau-abrechnung-tabelle td { padding: 0.25rem 0.3rem; border-bottom: 1px solid #e3d5b5; vertical-align: middle; }
+.mau-abrechnung-tabelle td { text-align: right; font-variant-numeric: tabular-nums; }
+.mau-abrechnung-tabelle tbody th { text-align: left; font-weight: 600; }
+.mau-abrechnung-tabelle tr.is-sieger th { color: #8a2a1c; }
+.mau-reste { text-align: left !important; }
+.mau-rest { display: inline-block; width: 1.5rem; aspect-ratio: 1 / 1.452; margin-right: -0.5rem; vertical-align: middle; }
+.mau-abrechnung-blatt .muted { color: #6f604b; }
+.mau-weiter { min-width: 9rem; }
+
+/* Regelwerk (Tom, 05.12.2026: „oben die Möglichkeit, aufs Regelwerk zu klicken“). */
+.mau-regelknopf {
+  min-height: 2.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid #c9973e;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #6b4428, #3a2312);
+  color: #fbf3df;
+  font: 700 0.85rem/1 inherit;
+  cursor: pointer;
+}
+.mau-regelblatt { text-align: left; }
+.mau-regelblatt h2 { text-align: center; }
+.mau-regelblatt > .primary { display: block; margin: 0.6rem auto 0; min-width: 9rem; }
+.mau-regelwerk h3 { margin: 0.6rem 0 0.25rem; font-size: 0.95rem; }
+.mau-regelwerk ul { margin: 0; padding-left: 1.1rem; }
+.mau-regelwerk li { margin: 0.15rem 0; }
+.mau-regelwerk p { margin: 0; }
+
+/* „Mau!“ selbst sagen (Hausregel `mauPflicht`). */
+.mau-mau-knopf {
+  margin-left: auto;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid #ffd76a;
+  border-radius: 999px;
+  background: transparent;
+  color: #ffd76a;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mau-mau-knopf.is-gesagt { background: #ffd76a; color: #3a2208; }
+
+/* Einstellungen in der Spielwahl. */
+.mau-einst { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+.mau-einst label { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.mau-einst-regelwerk summary { cursor: pointer; font-weight: 700; }
+
+/* Quer (Rechner, Handy gedreht): Der Gegner sitzt oben auf dem Holzrand,
+   und mit der Mitte auf 52 % lagen Stapel und Ablage über seinem Schild
+   (staging, 05.12.2026). Etwas tiefer passt beides. */
+@container (min-aspect-ratio: 5/4) {
+  .mau-mitte { top: 60%; }
+}

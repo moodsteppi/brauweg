@@ -33,6 +33,7 @@ export function Bank({
   onNachsehen,
   marke,
   ende,
+  landetAuf,
 }: {
   plaetze: number;
   bank: readonly (Kaempfer | null)[];
@@ -52,6 +53,8 @@ export function Bank({
    * 28.11.2026: „der aeusserste Bankplatz weg und den gruenen Haken da hin").
    */
   ende?: React.ReactNode;
+  /** Hier landet gerade eine gekaufte Einheit (Kaufflug.tsx) — bis dahin unsichtbar. */
+  landetAuf?: Ort | null;
 }): React.JSX.Element {
   const brett = uiHintergrund('bank', '--tn-bankbrett');
   return (
@@ -102,6 +105,7 @@ export function Bank({
                 ring={marke && einheit?.marken.includes(marke) ? markenFarbe(marke) : null}
                 gewaehlt={gleicherOrt(gewaehlt, ort)}
                 versteckt={gleicherOrt(ziehtVon, ort)}
+                landet={gleicherOrt(landetAuf ?? null, ort)}
                 klasse={stil.bankEinheit}
               />
             )}

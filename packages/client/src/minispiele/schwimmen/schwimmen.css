@@ -18,3 +18,64 @@
 .sw-hinweis {text-align:center}.sw-zuege {flex-wrap:wrap}.sw-zuege button {flex:1;font-size:14px;padding-inline:5px}.sw-log {margin-top:8px}.sw-log ol {padding-left:22px}
 .sw-wertung {padding:0;margin:0;list-style:none}.sw-wertung li {justify-content:space-between;border-bottom:1px solid #496052;padding:5px}.sw-wertung .sw-karten button {width:28px}.sw-geber {display:grid;gap:6px}.sw-wechsel {margin-top:14dvh;text-align:center}
 @media(prefers-reduced-motion:no-preference){.sw-mitte .sw-karten button,.sw-eigen .sw-karten button {animation:sw-tausch .28s ease-out}@keyframes sw-tausch{from{opacity:.3;translate:0 -10px;rotate:-5deg}to{opacity:1;translate:0 0;rotate:0deg}}}
+
+.sw-tisch { background: #19332d; }
+.sw-innen { max-width: 620px; }
+.sw-tisch header { background: transparent; padding-inline: 0; border-radius: 0; border-color: #9c8b62; }
+.sw-tisch h1 { font-family: Georgia, serif; font-weight: 600; letter-spacing: -.025em; }
+.sw-aufbau { margin: 14px auto; max-width: 460px; padding: 18px; overflow: hidden; background: #233d33; }
+.sw-auftakt { margin: -18px -18px 0; }
+.sw-auftakt img { display: block; width: 100%; height: clamp(145px, 24dvh, 220px); object-fit: cover; object-position: 70% 66%; }
+.sw-kurzregel { font: 500 1.12rem/1.35 Georgia, serif; color: #f7eacb; }
+.sw-feld {
+  margin-top: 12px; padding: 22px clamp(14px, 4vw, 36px);
+  background: #23462f url('/kartentisch/schwimmen/bootsfilz.webp') center / 100% 100% no-repeat;
+  border-color: #ab8753; border-radius: 22px;
+}
+.sw-feld .sw-crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; }
+.sw-feld .sw-crew li {
+  flex: 0 1 98px; flex-direction: column; gap: 1px; align-items: center;
+  text-align: center; background: #132d20bf; border: 1px solid #aeb79266;
+  border-radius: 35% 35% 8px 8px; padding: 4px 2px 6px;
+}
+.sw-feld .sw-crew img { width: 42px; height: 45px; }
+.sw-feld .sw-crew li[data-aktiv=true] { border-color: #ffcf6e; box-shadow: inset 0 -3px #edc571; }
+.sw-feld .sw-crew[data-viele=true] li { flex-basis: calc(25% - 8px); }
+.sw-feld .sw-crew[data-viele=true] img { height: 28px; }
+.sw-feld .sw-ansage { min-height: 3.2em; text-align: center; text-shadow: 0 1px 3px #11281d; }
+.sw-mitte { padding-block: 4px 12px; }
+.sw-eigen { border-top-color: #dfc89f80; }
+.sw-eigen h2 { flex-wrap: wrap; }
+.sw-zuege button:not(.sw-gold) { background: #244630; border-color: #a09670; }
+.sw-feld .sw-hinweis { color: #f4ebd0; }
+
+main.sw-tisch { max-width: none; margin: 0; padding: 0; }
+.sw-optionen { min-width: 0; margin: 0; padding: 12px; display: grid; gap: 12px; border: 1px solid #827350; border-radius: 9px; background: #193329; }
+.sw-optionen legend { padding-inline: 6px; color: #f0d39a; font: bold 1.08rem Georgia, serif; }
+.sw-optionen small { display: block; color: #d3dbca; font-weight: normal; }
+.sw-optionen .sw-paar { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr)); gap: 10px; }
+.sw-sitzwahl > span, .sw-asswahl > strong { display: block; margin-bottom: 5px; font-size: .9rem; }
+.sw-sitzwahl > div { display: flex; align-items: center; justify-content: space-between; background: #10291f; border-radius: 7px; }
+.sw-sitzwahl button { width: 40px; font-size: 19px; border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px; }
+.sw-sitzwahl output { color: #fff1ce; font-weight: 800; }
+.sw-asswahl > div { display: flex; gap: 4px; margin-bottom: 7px; }
+.sw-asswahl button { flex: 1; padding-inline: 4px; }
+.sw-asswahl button[aria-pressed=true] { color: #352509; border-image: url('/hub/menue-knopf-gold.webp') 40 fill / 9px; }
+.sw-tisch .sw-geberwahl { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 0 0; border: 0; border-top: 1px solid #736c4e; border-radius: 0; background: transparent; text-align: left; }
+.sw-geberwahl i { flex: none; width: 54px; height: 32px; background: url('/hub/menue-schalter-aus.webp') center / contain no-repeat; }
+.sw-geberwahl[aria-checked=true] i { background-image: url('/hub/menue-schalter-an.webp'); }
+.sw-an-bord { background: #294d3f url('/kartentisch/schwimmen/bootsfilz.webp') center / 100% 100% no-repeat; }
+.sw-an-bord .sw-innen { min-height: 100%; max-width: none; display: flex; flex-direction: column; gap: 8px;
+  padding: max(10px,env(safe-area-inset-top)) max(5%,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(5%,env(safe-area-inset-left)); }
+.sw-an-bord header { color: #fff6dd; background: #123026db; border-radius: 8px; padding: 4px 10px; }
+.sw-an-bord .sw-feld { flex: 1; align-content: space-evenly; margin: 0; padding: 6px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.sw-an-bord :is(.sw-crew,.sw-zuege,.sw-hinweis,.sw-log,.sw-ansage,.sw-eigen,.sw-mitte) { width: min(100%, 840px); box-sizing: border-box; margin-inline: auto; }
+.sw-an-bord .sw-tafel { width: min(100%, 680px); box-sizing: border-box; }
+.sw-an-bord .sw-log { margin-top: 0; }
+.sw-tisch .sw-crew .kt-pinguin { display: block; position: static; width: 42px; height: 42px; flex: none; background-repeat: no-repeat; }
+.sw-crew[data-viele=true] .kt-pinguin { width: 30px; height: 30px; }
+@media (min-aspect-ratio: 1/1) {
+  .sw-an-bord { background-size: cover; }
+  .sw-an-bord .sw-karten button { width: clamp(52px, 10dvh, 105px); }
+  .sw-an-bord .sw-wertung .sw-karten button { width: 32px; }
+}

@@ -144,6 +144,9 @@ export interface Zielwissen {
  */
 export type Rueckfallgrund = 'kein-webgl' | 'kontext-verloren' | 'gewuenscht' | 'fehler';
 
+/** So oft versucht die Bühne nach einem verlorenen Kontext eine neue Leinwand (je am nächsten Loch). */
+export const NEUVERSUCHE = 2;
+
 export interface BuehneProps {
   /** Die Partie (quelle.ts): örtlicher Lauf oder echter Tisch. */
   quelle: Buehnenquelle;
@@ -168,10 +171,11 @@ export interface BuehneProps {
   /** Was die Eingabe gerade will (Winkel, Kraft, Übersicht). Die Bühne schreibt nur den Winkel, wenn der Ball neu liegt. */
   ziel: React.MutableRefObject<Zielwissen>;
   /**
-   * Die Bühne zeigt die Draufsicht statt der 3D-Ansicht — einmal gemeldet,
-   * mit dem Grund. Gespielt wird trotzdem weiter.
+   * Die Bühne zeigt die Draufsicht statt der 3D-Ansicht — gemeldet mit dem
+   * Grund, und mit `null`, wenn 3D nach einem verlorenen Kontext zurückkommt
+   * (Neuversuch am nächsten Loch). Gespielt wird in beiden Fällen weiter.
    */
-  onRueckfall?: (grund: Rueckfallgrund) => void;
+  onRueckfall?: (grund: Rueckfallgrund | null) => void;
   /** Die Bühne steht: Die Modelle des Kurses sind geladen (oder durch ihren Ersatz gedeckt). Fürs Ladebild. */
   onBereit?: () => void;
   /** Erzwingt die Draufsicht (Probe, Sparschalter). */
@@ -1063,12 +1067,38 @@ function Rahmen(props: BuehneProps): React.JSX.Element {
   melde.current = onRueckfall;
   const bereit = useRef(onBereit);
   bereit.current = onBereit;
+  /* Gemeldet wird auch die Rückkehr (`null`), damit der Hinweis „von oben"
+     wieder verschwindet, wenn 3D nach einem verlorenen Kontext zurückkommt. */
+  const gemeldet = useRef<Rueckfallgrund | null>(null);
   useEffect(() => {
-    if (grund === null) return;
+    if (grund === gemeldet.current) return;
+    gemeldet.current = grund;
     melde.current?.(grund);
     // Die Draufsicht braucht nichts zu laden.
-    bereit.current?.();
+    if (grund !== null) bereit.current?.();
   }, [grund]);
+
+  /*
+   * Ein verlorener Kontext ist oft vorübergehend: iOS nimmt ihn einer App,
+   * die eine Weile im Hintergrund lag, und gibt danach gern einen neuen.
+   * Bis zum 04.12.2026 blieb die Partie dann bis zum letzten Loch in der
+   * Draufsicht. Jetzt versucht das nächste Loch eine frische Leinwand — am
+   * Lochwechsel, weil dort die Szene ohnehin neu entsteht und die
+   * Scorepause das Laden verdeckt. Höchstens `NEUVERSUCHE`-mal: Ein Gerät,
+   * dem der Speicher wirklich fehlt, verlöre ihn sonst an jedem Loch neu.
+   */
+  const versuche = useRef(0);
+  const lochBeiPanne = useRef(loch);
+  useEffect(() => {
+    if (panne !== 'kontext-verloren') {
+      lochBeiPanne.current = loch;
+      return;
+    }
+    if (loch === lochBeiPanne.current || versuche.current >= NEUVERSUCHE) return;
+    versuche.current += 1;
+    lochBeiPanne.current = loch;
+    setPanne(null);
+  }, [panne, loch]);
 
   const abbau = useRef<(() => void) | null>(null);
   useEffect(() => () => abbau.current?.(), []);
@@ -1078,7 +1108,11 @@ function Rahmen(props: BuehneProps): React.JSX.Element {
     <Leinwandwache onFehler={() => setPanne((alt) => alt ?? 'fehler')}>
       <Canvas
         gl={bauen}
-        shadows
+        /* „percentage" (PCFShadowMap) statt des bloßen `shadows`: Das setzt
+           PCFSoftShadowMap, das three seit r18x verwirft — es zeichnet dann
+           ohnehin PCF, warnt aber bei jedem Neuaufbau der Leinwand in die
+           Konsole und markiert die Schattenkarte jedes Mal als neu. */
+        shadows="percentage"
         dpr={[1, 2]}
         camera={{ fov: 68, near: 0.1, far: 260, position: [karte.breite / 2, 9, karte.hoehe + 8] }}
         onCreated={({ gl }) => {
@@ -1091,6 +1125,8 @@ function Rahmen(props: BuehneProps): React.JSX.Element {
             setPanne((alt) => alt ?? 'kontext-verloren');
           };
           leinwand.addEventListener('webglcontextlost', weg);
+          // Nach einem Neuversuch ist es eine neue Leinwand; die alte gibt ihren Händler ab.
+          abbau.current?.();
           abbau.current = () => leinwand.removeEventListener('webglcontextlost', weg);
         }}
       >

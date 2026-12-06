@@ -14,3 +14,16 @@ export * from './suchbot.js';
 // Das Spielmodul selbst. Fuer die Plattform ist dies der einzige Einstieg;
 // alles darueber ist die Engine, die nur der Adapter braucht.
 export { skat, type SkatView } from './adapter.js';
+
+// Der Lernpfad: Lektionen, deren Antworten diese Engine ausrechnet (lernen.ts).
+// Unter eigenen Namen, weil der Server die Lernpfade aller Spiele nebeneinander
+// einbindet und game-doppelkopf dieselben Bezeichner schon belegt.
+export {
+  type LernSchritt as SkatLernSchritt,
+  type Lektion as SkatLektion,
+  LEKTIONEN as SKAT_LEKTIONEN,
+  UEBUNGS_LEKTION as SKAT_UEBUNGS_LEKTION,
+  lektionVon as skatLektionVon,
+  skatKartenName,
+  SKAT_LERN_NAMEN,
+} from './lernen.js';

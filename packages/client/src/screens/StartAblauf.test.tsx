@@ -21,6 +21,7 @@ const a = vi.hoisted(() => ({
   sucheStand: vi.fn(),
   sucheAbbrechen: vi.fn(),
   leaveTable: vi.fn(),
+  leaveTableEndgueltig: vi.fn(),
 }));
 
 vi.mock('../api', async () => {
@@ -37,6 +38,7 @@ vi.mock('../api', async () => {
       sucheStand: a.sucheStand,
       sucheAbbrechen: a.sucheAbbrechen,
       leaveTable: a.leaveTable,
+      leaveTableEndgueltig: a.leaveTableEndgueltig,
       games: () => Promise.resolve([]),
     },
   };
@@ -96,6 +98,7 @@ beforeEach(() => {
   a.aktiveGesamt.mockResolvedValue({ aktiv: 5 });
   a.sucheAbbrechen.mockResolvedValue({ ok: true });
   a.leaveTable.mockResolvedValue({ ok: true });
+  a.leaveTableEndgueltig.mockResolvedValue({ ok: true });
   a.schnellspielAuswahl.mockResolvedValue({ schnellspiel: null });
   a.schnellspielKandidaten.mockResolvedValue({
     kandidaten: [
@@ -336,7 +339,9 @@ describe('Weiterspielen', () => {
     expect(a.leaveTable).not.toHaveBeenCalled();
     fireEvent.click(within(frage).getByRole('button', { name: 'Ja, verlassen' }));
     await act(async () => {});
-    expect(a.leaveTable).toHaveBeenCalledWith('t1');
+    // Laufend heißt endgültig: Ohne die Angabe lehnte der Server ab, und der Tisch blieb stehen (Test 05.12.2026).
+    expect(a.leaveTableEndgueltig).toHaveBeenCalledWith('t1');
+    expect(a.leaveTable).not.toHaveBeenCalled();
     expect(onAvatarChange).toHaveBeenCalled();
     expect(screen.queryByRole('region', { name: /Deine Runde/ })).toBeNull();
   });

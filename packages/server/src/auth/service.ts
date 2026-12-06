@@ -15,7 +15,7 @@ import type { Mailer } from '../mail/index.js';
 import { bestaetigungsMail, passwortMail } from '../mail/texte.js';
 import { type Sprache, textSprache } from '../sprache.js';
 import { loescheGeraeteDerSitzung, loescheGeraeteDesKontos } from '../push/geraete.js';
-import { aktivVermerken, zaehle } from '../statistik.js';
+import { aktivVermerken, zaehle, zaehleFuer } from '../statistik.js';
 import {
   hashPassword,
   hashToken,
@@ -478,7 +478,7 @@ export async function gastSichern(
     if (constraintOf(err) === 'account_email_key') throw conflict('emailTaken');
     throw err;
   }
-  zaehle('konto_upgrade');
+  zaehleFuer(accountId, 'konto_upgrade');
 
   // Wie bei der Registrierung: Der Versand darf das Konto nicht mehr
   // umwerfen. Wer keine Mail bekommt, fordert sie neu an — und erfaehrt es,

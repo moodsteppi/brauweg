@@ -562,7 +562,7 @@
 :is(.sg, .gg) .sg-blatt {
   position: relative;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
@@ -902,7 +902,7 @@
   z-index: 65;
   display: flex;
   flex-direction: column;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   background: radial-gradient(120% 50% at 50% 0%, #24432f, #0c1d15 70%);
   color: var(--sg-text);
@@ -1393,7 +1393,9 @@
 }
 :is(.sg, .gg) .gr-insel {
   position: absolute;
-  width: 46%;
+  /* Seit fünf Inseln auf der Karte stehen (06.12.2026) sind sie kleiner gemalt;
+     mit 46 % griffen die Tippflächen von Wolkeninseln und Eisberg ineinander. */
+  width: 40%;
   aspect-ratio: 1.3;
   transform: translate(-50%, -50%);
   border: 0;
@@ -2191,11 +2193,33 @@
    „Spielen“ startet nur noch, eingestellt wird hier). */
 :is(.sg, .gg) .sg-modus-einstellung {
   display: grid;
-  grid-template-columns: 6.2em 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
   margin: 0 0 6px;
 }
+.sg .sg-modus-einstellung > :is(.sg-artvorschau, .gf-fun-wahl, .sg-kurswahl, [aria-label="Golf-Spielweise"]) {
+  grid-column: 1 / -1;
+}
+.sg .sg-kurswahl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .75rem;
+  margin-block: .45rem;
+  color: var(--sg-gold-hell);
+}
+.sg .sg-kurswahl select {
+  width: 100%; min-width: 0; min-height: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid #ba9453; border-radius: .4rem;
+  background: #19382e; color: #fff1d2; font: inherit;
+}
+.sg .sg-modus-einstellung > .sg-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.sg .sg-artvorschau > div:last-child { flex: 1; min-width: 0; }
 :is(.sg, .gg) .sg-modus-einstellung h3 {
   margin: 0;
   font: 400 14px var(--sg-anz);
@@ -2271,4 +2295,193 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sg-figur-2d { animation: none !important; }
+}
+
+.sg .sg-blatt:has(.sg-modi) {
+  width: min(100%, 48rem);
+  max-width: 48rem;
+  max-height: 93dvh;
+  height: min(93dvh, 55rem);
+  border-bottom-width: 22px;
+  border-bottom-style: solid;
+  border-bottom-color: transparent;
+}
+.sg .sg-blatt:has(.sg-modi) .sg-blatt-inhalt { flex: 1; min-height: 4rem; }
+.sg .sg-blatt:has(.sg-modi) .sg-blatt-fuss {
+  flex: none;
+  padding-block: clamp(12px, 2dvh, 20px);
+}
+.sg .sg-modi { grid-template-columns: repeat(auto-fit,minmax(min(9rem,45%),1fr)); }
+.sg .sg-modus-zelle[data-an] { grid-column: auto; }
+.sg .sg-spielsuche {
+  flex: none; padding: .65rem .85rem; border: 1px solid #a87d45; border-radius: .55rem;
+  background: #261e16; color: #fff3d4; font: inherit;
+}
+.sg .sg-regelwahl { margin: .4rem 0; color: #ffdfa2; }
+.sg .sg-regelwahl summary { cursor: pointer; font-weight: bold; padding: .4rem 0; }
+.sg .sg-regelwahl div { display: grid; grid-template-columns: repeat(auto-fit,minmax(10rem,1fr)); }
+.sg .sg-regelwahl label { display: flex; align-items: center; gap: .45rem; min-height: 2.7rem; }
+.sg .sg-regelwahl input { accent-color: #efbd54; width: 1.15rem; height: 1.15rem; }
+.sg .sg-spielen[data-countdown] .sg-spielen-text strong { font-variant-numeric: tabular-nums; font-size: 2rem; }
+.sg .sg-artvorschau {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin-block: .5rem;
+  text-align: left;
+}
+.sg .sg-artvorschau > :is(img, .fl-vorschau-brett, .sg-golfminiatur) {
+  flex: 0 0 5rem;
+  width: 5rem;
+  max-height: 4.5rem;
+  object-fit: contain;
+}
+.sg .sg-artvorschau p { margin: .15rem 0; line-height: 1.35; }
+.sg .sg-artvorschau small { color: #e8c88e; }
+.sg .sg-bootwahl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem .8rem;
+  padding: .8rem;
+  border: 1px solid #aa8654;
+  border-radius: .6rem;
+  background: linear-gradient(90deg, #17362ff0, #17362fdc), url('/kartentisch/schwimmen/abend-am-see.webp') center / cover;
+  text-align: left;
+}
+.sg .sg-bootwahl label { display: grid; gap: .25rem; color: #f1e4c5; font-size: .9rem; }
+.sg .sg-bootwahl select {
+  min-width: 0; width: 100%; min-height: 2.5rem;
+  padding-inline: .5rem; border: 1px solid #967e57; border-radius: .35rem;
+  background: #19382e; color: #fff1d2; font: inherit;
+}
+.sg .sg-bootwahl small { align-self: end; padding-bottom: .6rem; color: #eee2c3; }
+.sg .sg-bootwahl .sg-geberwahl {
+  grid-column: 1 / -1; display: flex; align-items: center;
+  min-height: 2.6rem; gap: .5rem; border-top: 1px solid #827657;
+}
+.sg .sg-geberwahl input { accent-color: #dbb468; width: 1.1rem; height: 1.1rem; }
+.sg .sg-golfminiatur canvas { display: block; width: 100%; height: auto; }
+
+/* Der Spielname erhält den Platz neben der Moduswahl. */
+.sg[data-startseite] .sg-knoepfe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(5px, 2vw, 10px);
+}
+.sg[data-startseite] .sg-unten .sg-spielen {
+  /* Raum für Titel, Spielart und Besetzung auch während des Countdowns reservieren. */
+  min-height: calc(3.75rem + 36px);
+  min-width: 0;
+  padding-inline-start: clamp(40px, 13vw, 72px);
+}
+.sg[data-startseite] .sg-spielen .sg-medaillon {
+  width: clamp(50px, 16vw, 78px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.sg[data-startseite] .sg-spielen-text {
+  width: 100%;
+}
+.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sg[data-startseite] .sg-buehne > .sg-suchbalken {
+  position: absolute;
+  inset-inline: 14px;
+  top: 62px;
+  max-width: 32rem;
+  margin-inline: auto;
+  z-index: 4;
+}
+
+.sg .sg-wahlleiste {
+  display: flex; align-items: center; gap: clamp(2px, 1vw, 10px); width: 100%;
+}
+.sg .sg-wahlleiste .sg-modus-name {
+  flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; line-height: 1.1;
+}
+.sg .sg-wahlleiste .sg-chips { display: flex; flex: none; flex-wrap: nowrap; gap: 2px; margin: 0; }
+.sg .sg-wahlleiste .sg-chips button, .sg .sg-wahlleiste .sg-gold {
+  flex: none; width: auto; margin: 0; min-height: 44px;
+  padding-inline: clamp(6px, 1.5vw, 16px); font-size: clamp(12px, 3vw, 16px);
+}
+.sg .sg-wahlleiste { flex-wrap: wrap; row-gap: 8px; }
+.sg .sg-wahlknoepfe { display: flex; flex: none; gap: 8px; }
+/* Mit Regel-Knopf eine eigene Zeile, beide Knöpfe gleich breit — der Regel-Knopf
+   soll mindestens so groß sein wie „Auswählen" (Tom, 05.12.2026). */
+.sg .sg-wahlknoepfe:has(.sg-optionen-knopf) { flex: 1 1 100%; }
+.sg .sg-wahlknoepfe:has(.sg-optionen-knopf) > button { flex: 1 1 0; min-width: 0; }
+.sg .sg-optionen-knopf {
+  display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  min-height: 44px; padding: 0 10px;
+  border: 4px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 5px;
+  background: transparent; cursor: pointer;
+  color: #fff1d2; font: 800 clamp(13px, 3.4vw, 16px) var(--sg-txt); white-space: nowrap;
+}
+.sg .sg-optionen-knopf:active {
+  border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp');
+}
+.sg .sg-optionen-knopf img { width: 28px; height: 28px; flex: none; object-fit: contain; }
+.sg .sg-optionen header img { width: 32px; max-width: 100%; height: 32px; object-fit: contain; }
+@media (max-width: 430px) {
+  .sg .sg-blatt:has(.sg-wahlleiste) .sg-blatt-fuss { padding-inline: 5px; }
+  .sg .sg-wahlleiste { gap: 2px; }
+  .sg .sg-wahlleiste .sg-modus-name { font-size: 14px; }
+  .sg .sg-wahlleiste .sg-chips button, .sg .sg-wahlleiste .sg-gold {
+    border-inline-width: 5px; padding-inline: 3px;
+  }
+}
+.sg .sg-optionen {
+  inset: 0; margin: auto; padding: 0; width: min(29rem, calc(100% - 2rem));
+  border: 1px solid #aa8654; border-radius: .8rem; background: #19382e; color: #fff1d2;
+  box-shadow: 0 .75rem 3rem #08150ed9; font: inherit;
+}
+.sg .sg-optionen::backdrop { background: #06120cb0; }
+.sg .sg-optionen-innen { display: flex; flex-direction: column; max-height: 78dvh; padding: 1rem; gap: .75rem; }
+.sg .sg-optionen header { display: flex; align-items: center; gap: .55rem; }
+.sg .sg-optionen header h2 { margin: 0; font: 1.4rem var(--sg-anz); }
+.sg .sg-optionen-inhalt { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.sg .sg-optionen-inhalt .sg-modus-einstellung { display: flex; flex-direction: column; align-items: stretch; }
+.sg .sg-optionen-inhalt .sg-chips { flex-wrap: wrap; }
+
+/* Poker: Modus als Karten, Einsatz als Chips (PokerModusWahl.tsx, 04.12.2026). */
+.sg .sg-poker { display: grid; gap: .5rem; }
+.sg .sg-poker h3 { margin: .2rem 0 0; font: 400 14px var(--sg-anz); color: var(--sg-gold-hell); }
+.sg .sg-poker-modi {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: .45rem;
+}
+.sg .sg-poker-modus {
+  position: relative;
+  min-height: 3.4rem;
+  padding: .55rem .6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: .15rem;
+  border: 1px solid #8a6a3c;
+  border-radius: .55rem;
+  background: linear-gradient(180deg, #2c4a3c, #1d3329);
+  color: #fff1d2;
+  font: 800 14px/1.15 var(--sg-txt);
+  text-align: left;
+  cursor: pointer;
+}
+.sg .sg-poker-modus[data-an] {
+  border-color: #f2cf6b;
+  background: linear-gradient(180deg, #5d4a1e, #3a2d12);
+  box-shadow: 0 0 0 2px rgba(242, 207, 107, .45);
+}
+.sg .sg-poker-modus[data-bald] { opacity: .55; cursor: default; }
+.sg .sg-poker-modus em {
+  font: 700 11px var(--sg-txt);
+  font-style: normal;
+  color: #e8c88e;
+  text-transform: uppercase;
+  letter-spacing: .04em;
 }

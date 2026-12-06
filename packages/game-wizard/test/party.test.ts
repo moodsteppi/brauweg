@@ -131,3 +131,15 @@ test('Alle Hausregeln zusammen, soweit sie sich vertragen', () => {
   const fertig = playOut(createParty(rs, SEATS, 21));
   assert.equal(fertig.history.length, 6);
 });
+
+test('Die Abrechnung traegt den letzten Stich der Runde (sonst sieht ihn am Tisch niemand)', () => {
+  // Der Adapter gibt sofort neu, die Sicht zeigt danach `lastTrick: null`.
+  // Ohne dieses Feld blieb die letzte Karte jeder Runde unsichtbar.
+  const fertig = playOut(createParty(makeRuleSet({ rounds: 3 }), SEATS, 11));
+  for (const runde of fertig.history) {
+    const stich = runde.letzterStich;
+    assert.ok(stich, `Runde ${runde.roundNumber} ohne letzten Stich`);
+    assert.equal(stich.played.length, SEATS.length);
+    assert.ok(SEATS.includes(stich.winnerSeat));
+  }
+});

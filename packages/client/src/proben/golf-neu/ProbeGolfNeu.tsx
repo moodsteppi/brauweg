@@ -12,7 +12,7 @@
  *  - `?bahn=burgtor|hoehe|zonen` — die Bahn (probe-bahnen.ts): die flache
  *    Bahn der abgenommenen Stilprobe, jedes Höhenteil mit Kisten, alle neun
  *    Zonenarten.
- *  - `&kurs=burghof|piratenbucht|eisberg` — Kacheln, Licht und Kulisse eines
+ *  - `&kurs=burghof|piratenbucht|eisberg|wolkeninseln|vulkangipfel` — Kacheln, Licht und Kulisse eines
  *    anderen Kurses über dieselbe Bahn.
  *  - `&fall=zielen|rollen|uebersicht|jubel|eis|rueckfall` — ein fester
  *    Augenblick: ausgeholt; Ball unterwegs (`&kraft=0.85` für einen festen

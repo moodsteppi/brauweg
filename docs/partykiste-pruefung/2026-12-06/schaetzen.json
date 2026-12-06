@@ -1,0 +1,1906 @@
+{
+  "katalog": "schaetzen",
+  "am": "2026-12-06",
+  "anlass": "Partykiste neu (Robin, 06.12.2026)",
+  "raus": [
+    {
+      "id": "s005",
+      "grund": "strittig: Länge des Nils je nach Quelle 6.650 bis 7.000 km",
+      "text": "Wie lang ist der Nil?"
+    },
+    {
+      "id": "s006",
+      "grund": "strittig: Länge des Amazonas je nach Quelle 6.400 bis 7.000 km",
+      "text": "Wie lang ist der Amazonas?"
+    },
+    {
+      "id": "s007",
+      "grund": "Dublette zum Quiz q039 (206 Knochen)",
+      "text": "Wie viele Knochen hat ein erwachsener Mensch?"
+    },
+    {
+      "id": "s009",
+      "grund": "Dublette zum Quiz q099 (32 Zähne mit Weisheitszähnen)",
+      "text": "Wie viele bleibende Zähne hat ein erwachsener Mensch?"
+    },
+    {
+      "id": "s012",
+      "grund": "Dublette zum Quiz q053 (88 Klaviertasten)",
+      "text": "Wie viele Tasten hat ein klassisches Klavier?"
+    },
+    {
+      "id": "s015",
+      "grund": "Dublette zum Quiz (Kolumbus 1492), Schulbuch-Jahreszahl",
+      "text": "In welchem Jahr erreichte Kolumbus Amerika?"
+    },
+    {
+      "id": "s016",
+      "grund": "Jahreszahl ohne Reiz (Gutenberg), Schulstoff; Zeitstrahl deckt Jahreszahlen ab",
+      "text": "In welchem Jahr erfand Gutenberg den Buchdruck mit beweglichen Lettern?"
+    },
+    {
+      "id": "s017",
+      "grund": "Jahreszahl ohne Reiz (Französische Revolution), Schulstoff",
+      "text": "In welchem Jahr begann die Französische Revolution?"
+    },
+    {
+      "id": "s019",
+      "grund": "Dublette zum Quiz q038 (Erster Weltkrieg 1914)",
+      "text": "In welchem Jahr begann der Erste Weltkrieg?"
+    },
+    {
+      "id": "s021",
+      "grund": "Jahreszahl ohne Reiz (UNO-Gründung), Schulstoff",
+      "text": "In welchem Jahr wurde die UNO gegründet?"
+    },
+    {
+      "id": "s022",
+      "grund": "Jahreszahl ohne Reiz (Sowjetunion), Schulstoff",
+      "text": "In welchem Jahr zerfiel die Sowjetunion?"
+    },
+    {
+      "id": "s023",
+      "grund": "Jahreszahl ohne Reiz (erste Fußball-WM)",
+      "text": "In welchem Jahr fand die erste Fußball-Weltmeisterschaft statt?"
+    },
+    {
+      "id": "s024",
+      "grund": "Jahreszahl ohne Reiz (Gebrüder Wright), Schulstoff",
+      "text": "In welchem Jahr gelang den Brüdern Wright der erste Motorflug?"
+    },
+    {
+      "id": "s025",
+      "grund": "Dublette zum Quiz q086 (Titanic 1912)",
+      "text": "In welchem Jahr sank die Titanic?"
+    },
+    {
+      "id": "s030",
+      "grund": "Zahl ändert sich ständig (Weltbevölkerung), Schätzwert strittig",
+      "text": "Wie viele Milliarden Menschen leben laut UN-Schätzung im Jahr 2025 auf der Erde?"
+    },
+    {
+      "id": "s046",
+      "grund": "Dublette zum Quiz q188 (46 Chromosomen = 23 Paare)",
+      "text": "Wie viele Chromosomenpaare hat ein Mensch?"
+    },
+    {
+      "id": "s055",
+      "grund": "Dublette zum Quiz (Telefon-Patent), Schulbuch-Jahreszahl",
+      "text": "In welchem Jahr ließ sich Alexander Graham Bell das Telefon patentieren?"
+    },
+    {
+      "id": "s062",
+      "grund": "Jahreszahl ohne Reiz (Benz-Patent), Schulstoff",
+      "text": "In welchem Jahr meldete Carl Benz sein Patent für das erste Automobil an?"
+    },
+    {
+      "id": "s066",
+      "grund": "Dublette zum Quiz q023 (drei Herzen beim Kraken)",
+      "text": "Wie viele Herzen hat ein Krake?"
+    },
+    {
+      "id": "s071",
+      "grund": "strittig: Zeitzonen der USA je nach Zählung (mit Außengebieten) 6 bis 11",
+      "text": "Wie viele Zeitzonen haben die USA (inklusive Alaska und Hawaii)?"
+    },
+    {
+      "id": "s085",
+      "grund": "keiner hat eine Ahnung (Elbrus), kein Bezug zur Zielgruppe",
+      "text": "Wie hoch ist der Elbrus, der höchste Berg des Kaukasus?"
+    },
+    {
+      "id": "s098",
+      "grund": "Jahreszahl ohne Reiz (Luthers Thesen), Schulstoff",
+      "text": "In welchem Jahr veröffentlichte Martin Luther seine 95 Thesen?"
+    },
+    {
+      "id": "s099",
+      "grund": "Jahreszahl ohne Reiz (US-Unabhängigkeitserklärung), Schulstoff",
+      "text": "In welchem Jahr wurde die Unabhängigkeitserklärung der USA unterzeichnet?"
+    },
+    {
+      "id": "s100",
+      "grund": "Jahreszahl ohne Reiz (Grundgesetz), Schulstoff",
+      "text": "In welchem Jahr trat das Grundgesetz in Kraft?"
+    },
+    {
+      "id": "s103",
+      "grund": "Jahreszahl ohne Reiz (Mozart geboren)",
+      "text": "In welchem Jahr wurde Wolfgang Amadeus Mozart geboren?"
+    },
+    {
+      "id": "s104",
+      "grund": "Jahreszahl ohne Reiz (Goethe gestorben)",
+      "text": "In welchem Jahr starb Johann Wolfgang von Goethe?"
+    },
+    {
+      "id": "s114",
+      "grund": "Jahreszahl ohne Bezug zur Zielgruppe 18–35 (Beatles-Trennung)",
+      "text": "In welchem Jahr trennten sich die Beatles?"
+    },
+    {
+      "id": "s115",
+      "grund": "Jahreszahl doppelt mit s013 (1969), Woodstock ohne Bezug zur Zielgruppe",
+      "text": "In welchem Jahr fand das Woodstock-Festival statt?"
+    },
+    {
+      "id": "s117",
+      "grund": "Jahreszahl ohne Reiz (Kölner Dom fertiggestellt)",
+      "text": "In welchem Jahr wurde der Kölner Dom fertiggestellt?"
+    },
+    {
+      "id": "s118",
+      "grund": "Jahreszahl ohne Reiz (Eiffelturm eröffnet); Eiffelturm schon über s001 da",
+      "text": "In welchem Jahr wurde der Eiffelturm eröffnet?"
+    },
+    {
+      "id": "s119",
+      "grund": "Jahreszahl ohne Reiz (Golden Gate Bridge)",
+      "text": "In welchem Jahr wurde die Golden Gate Bridge eröffnet?"
+    },
+    {
+      "id": "s120",
+      "grund": "Jahreszahl ohne Reiz (erste Tour de France)",
+      "text": "In welchem Jahr fand die erste Tour de France statt?"
+    },
+    {
+      "id": "s121",
+      "grund": "Jahreszahl ohne Reiz (Olympia der Neuzeit), Schulstoff",
+      "text": "In welchem Jahr fanden die ersten Olympischen Spiele der Neuzeit statt?"
+    },
+    {
+      "id": "s122",
+      "grund": "interne Dublette zu s026 (Titanic-Film), Jahreszahl",
+      "text": "In welchem Jahr kam der Film „Titanic\" in die Kinos?"
+    },
+    {
+      "id": "s149",
+      "grund": "Jahreszahl ohne Reiz (Dickens)",
+      "text": "In welchem Jahr erschien Dickens' „Eine Weihnachtsgeschichte\"?"
+    },
+    {
+      "id": "s154",
+      "grund": "Jahreszahl ohne Reiz (Stille Nacht)",
+      "text": "In welchem Jahr wurde „Stille Nacht, heilige Nacht\" zum ersten Mal gesungen?"
+    },
+    {
+      "id": "s168",
+      "grund": "keiner hat eine Ahnung (Jeroboam-Flasche)",
+      "text": "Wie viele Liter fasst eine Jeroboam-Champagnerflasche?"
+    },
+    {
+      "id": "s169",
+      "grund": "Jahreszahl ohne Reiz (US-Prohibition Beginn), Schulstoff",
+      "text": "In welchem Jahr begann in den USA die Prohibition?"
+    },
+    {
+      "id": "s170",
+      "grund": "Jahreszahl ohne Reiz (US-Prohibition Ende), Schulstoff",
+      "text": "In welchem Jahr endete in den USA die Prohibition?"
+    },
+    {
+      "id": "s175",
+      "grund": "Jahreszahl ohne Bezug zur Zielgruppe (erster Playboy)",
+      "text": "In welchem Jahr erschien die erste Ausgabe des Playboy?"
+    },
+    {
+      "id": "s183",
+      "grund": "Jahreszahl zu einem Film, den 18- bis 35-Jährige kaum kennen (9½ Wochen)",
+      "text": "In welchem Jahr kam „9½ Wochen\" ins Kino?"
+    },
+    {
+      "id": "s184",
+      "grund": "Jahreszahl zu einem Film, den 18- bis 35-Jährige kaum kennen (Basic Instinct)",
+      "text": "In welchem Jahr kam „Basic Instinct\" ins Kino?"
+    },
+    {
+      "id": "s194",
+      "grund": "Jahreszahl zu einem Film, den 18- bis 35-Jährige kaum kennen (Eyes Wide Shut)",
+      "text": "In welchem Jahr kam „Eyes Wide Shut\" ins Kino?"
+    },
+    {
+      "id": "s202",
+      "grund": "Jahreszahl ohne Reiz (Prostitutionsgesetz), keiner hat eine Ahnung",
+      "text": "In welchem Jahr trat in Deutschland das Prostitutionsgesetz in Kraft?"
+    },
+    {
+      "id": "s205",
+      "grund": "Jahreszahl ohne Reiz (Jägermeister-Marktstart); Jägermeister schon über s204/s206 da",
+      "text": "In welchem Jahr kam Jägermeister auf den Markt?"
+    },
+    {
+      "id": "s208",
+      "grund": "keiner hat eine Ahnung (Nebukadnezar-Flasche)",
+      "text": "Wie viele normale Flaschen Champagner passen in eine Nebukadnezar-Flasche?"
+    },
+    {
+      "id": "s209",
+      "grund": "interne Dublette zu s178 (Fifty Shades), Jahreszahl",
+      "text": "In welchem Jahr kam „Fifty Shades of Grey\" ins Kino?"
+    },
+    {
+      "id": "s215",
+      "grund": "Jahreszahl ohne Reiz (Grindr), Dating-App-Jahre schon über s188 da",
+      "text": "In welchem Jahr ging die Dating-App Grindr online?"
+    },
+    {
+      "id": "s216",
+      "grund": "Jahreszahl ohne Reiz (Bumble), Dating-App-Jahre schon über s188 da",
+      "text": "In welchem Jahr ging die Dating-App Bumble online?"
+    },
+    {
+      "id": "s224",
+      "grund": "Jahreszahl ohne Reiz (Bikini)",
+      "text": "In welchem Jahr wurde der Bikini zum ersten Mal vorgeführt?"
+    },
+    {
+      "id": "s230",
+      "grund": "keiner hat eine Ahnung (Hoden eines Glattwals), Zahl nur grob geschätzt",
+      "text": "Wie viel wiegen die Hoden eines Glattwals zusammen ungefähr?"
+    },
+    {
+      "id": "s237",
+      "grund": "Cannabis-Besitzgrenze: Stand 12/2026 nicht sicher belegbar (KCanG in Evaluation)",
+      "text": "Wie viel Gramm Cannabis dürfen Erwachsene in Deutschland laut Cannabisgesetz unterwegs dabeihaben?"
+    },
+    {
+      "id": "s238",
+      "grund": "Cannabis-Eigenanbau: Stand 12/2026 nicht sicher belegbar (KCanG in Evaluation)",
+      "text": "Wie viele Cannabispflanzen darf ein Erwachsener in Deutschland zu Hause anbauen?"
+    },
+    {
+      "id": "s239",
+      "grund": "Jahreszahl ohne Reiz (Uruguay), keiner hat eine Ahnung",
+      "text": "In welchem Jahr legalisierte Uruguay als erstes Land Cannabis vollständig?"
+    },
+    {
+      "id": "s240",
+      "grund": "Jahreszahl zu einem Film, den die Zielgruppe nicht kennt (Deep Throat)",
+      "text": "In welchem Jahr kam der Pornofilm „Deep Throat\" ins Kino?"
+    },
+    {
+      "id": "s243",
+      "grund": "keiner hat eine Ahnung (Nervenfasern der Klitoris)",
+      "text": "Wie viele Nervenfasern zählte eine US-Studie (2022) im Hauptnerv der Klitoris?"
+    },
+    {
+      "id": "s244",
+      "grund": "Jahreszahl ohne Reiz, keiner hat eine Ahnung (Lustpille für Frauen)",
+      "text": "In welchem Jahr ließ die US-Arzneibehörde die erste Lustpille für Frauen zu?"
+    },
+    {
+      "id": "s253",
+      "grund": "Jahreszahl ohne Reiz (erster Coffeeshop); ersetzt durch Coffeeshop-Mengen",
+      "text": "In welchem Jahr eröffnete in Amsterdam der erste Coffeeshop?"
+    }
+  ],
+  "umstufen": [
+    {
+      "id": "s185",
+      "von": 2,
+      "nach": 1,
+      "grund": "Filmjahr von „American Pie“ ist nicht pikant, nur der Film"
+    },
+    {
+      "id": "s193",
+      "von": 2,
+      "nach": 1,
+      "grund": "Filmjahr von „Pretty Woman“ ist nicht pikant"
+    },
+    {
+      "id": "s214",
+      "von": 2,
+      "nach": 1,
+      "grund": "Startjahr von „Bridgerton“ ist nicht pikant"
+    },
+    {
+      "id": "s223",
+      "von": 2,
+      "nach": 1,
+      "grund": "Filmjahr von „Hangover“ ist nicht pikant"
+    }
+  ],
+  "umschreiben": [],
+  "stufeSetzen": [
+    {
+      "id": "s001",
+      "stufe": 1
+    },
+    {
+      "id": "s002",
+      "stufe": 2
+    },
+    {
+      "id": "s003",
+      "stufe": 2
+    },
+    {
+      "id": "s004",
+      "stufe": 1
+    },
+    {
+      "id": "s008",
+      "stufe": 3
+    },
+    {
+      "id": "s010",
+      "stufe": 1
+    },
+    {
+      "id": "s011",
+      "stufe": 1
+    },
+    {
+      "id": "s013",
+      "stufe": 1
+    },
+    {
+      "id": "s026",
+      "stufe": 2
+    },
+    {
+      "id": "s027",
+      "stufe": 2
+    },
+    {
+      "id": "s032",
+      "stufe": 2
+    },
+    {
+      "id": "s033",
+      "stufe": 3
+    },
+    {
+      "id": "s034",
+      "stufe": 3
+    },
+    {
+      "id": "s036",
+      "stufe": 1
+    },
+    {
+      "id": "s048",
+      "stufe": 2
+    },
+    {
+      "id": "s049",
+      "stufe": 3
+    },
+    {
+      "id": "s050",
+      "stufe": 3
+    },
+    {
+      "id": "s053",
+      "stufe": 3
+    },
+    {
+      "id": "s054",
+      "stufe": 3
+    },
+    {
+      "id": "s056",
+      "stufe": 3
+    },
+    {
+      "id": "s057",
+      "stufe": 3
+    },
+    {
+      "id": "s058",
+      "stufe": 2
+    },
+    {
+      "id": "s059",
+      "stufe": 3
+    },
+    {
+      "id": "s060",
+      "stufe": 2
+    },
+    {
+      "id": "s061",
+      "stufe": 3
+    },
+    {
+      "id": "s063",
+      "stufe": 1
+    },
+    {
+      "id": "s064",
+      "stufe": 2
+    },
+    {
+      "id": "s067",
+      "stufe": 1
+    },
+    {
+      "id": "s068",
+      "stufe": 3
+    },
+    {
+      "id": "s069",
+      "stufe": 2
+    },
+    {
+      "id": "s070",
+      "stufe": 2
+    },
+    {
+      "id": "s073",
+      "stufe": 2
+    },
+    {
+      "id": "s080",
+      "stufe": 3
+    },
+    {
+      "id": "s081",
+      "stufe": 1
+    },
+    {
+      "id": "s089",
+      "stufe": 1
+    },
+    {
+      "id": "s102",
+      "stufe": 1
+    },
+    {
+      "id": "s105",
+      "stufe": 1
+    },
+    {
+      "id": "s107",
+      "stufe": 1
+    },
+    {
+      "id": "s128",
+      "stufe": 1
+    },
+    {
+      "id": "s129",
+      "stufe": 1
+    },
+    {
+      "id": "s131",
+      "stufe": 1
+    },
+    {
+      "id": "s135",
+      "stufe": 1
+    },
+    {
+      "id": "s141",
+      "stufe": 1
+    },
+    {
+      "id": "s142",
+      "stufe": 1
+    },
+    {
+      "id": "s143",
+      "stufe": 1
+    },
+    {
+      "id": "s148",
+      "stufe": 1
+    },
+    {
+      "id": "s152",
+      "stufe": 1
+    },
+    {
+      "id": "s159",
+      "stufe": 1
+    },
+    {
+      "id": "s165",
+      "stufe": 1
+    },
+    {
+      "id": "s188",
+      "stufe": 1
+    },
+    {
+      "id": "s206",
+      "stufe": 1
+    },
+    {
+      "id": "s221",
+      "stufe": 1
+    },
+    {
+      "id": "s225",
+      "stufe": 1
+    },
+    {
+      "id": "s246",
+      "stufe": 1
+    },
+    {
+      "id": "s251",
+      "stufe": 1
+    }
+  ],
+  "themaSetzen": [],
+  "neu": [
+    {
+      "id": "s254",
+      "frage": "Wie viele Minuten dauert „Avengers: Endgame“?",
+      "antwort": 181,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Kinofassung 181 min (Marvel/Disney)"
+    },
+    {
+      "id": "s255",
+      "frage": "Wie viele Minuten dauert der erste „Shrek“-Film?",
+      "antwort": 90,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Laufzeit 90 min (DreamWorks, 2001)"
+    },
+    {
+      "id": "s256",
+      "frage": "Wie viele Minuten dauert „Kevin – Allein zu Haus“?",
+      "antwort": 103,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "paket": [
+        "weihnachten"
+      ],
+      "beleg": "Laufzeit 103 min (1990)"
+    },
+    {
+      "id": "s257",
+      "frage": "Wie viele Minuten dauert der Silvester-Klassiker „Dinner for One“ ungefähr?",
+      "antwort": 18,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "NDR-Aufzeichnung 1963, rund 18 min"
+    },
+    {
+      "id": "s258",
+      "frage": "Den wievielten Geburtstag feiert Miss Sophie in „Dinner for One“?",
+      "antwort": 90,
+      "einheit": "Jahre",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Sketch: 90. Geburtstag"
+    },
+    {
+      "id": "s259",
+      "frage": "Wie viele Minuten dauert „Dirty Dancing“?",
+      "antwort": 100,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Laufzeit 100 min (1987)"
+    },
+    {
+      "id": "s260",
+      "frage": "Wie viele Kapitel hat „Harry Potter und der Stein der Weisen“?",
+      "antwort": 17,
+      "einheit": "Kapitel",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Roman, 17 Kapitel"
+    },
+    {
+      "id": "s261",
+      "frage": "Von welchem Gleis fährt der Hogwarts-Express ab?",
+      "antwort": 9.75,
+      "einheit": "Gleis",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Gleis 9 3/4, Bahnhof King's Cross"
+    },
+    {
+      "id": "s262",
+      "frage": "Wie viele Kinder haben Molly und Arthur Weasley?",
+      "antwort": 7,
+      "einheit": "Kinder",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Bill, Charlie, Percy, Fred, George, Ron, Ginny"
+    },
+    {
+      "id": "s263",
+      "frage": "Wie viele Staffeln hat „How I Met Your Mother“?",
+      "antwort": 9,
+      "einheit": "Staffeln",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "CBS, 2005–2014, 9 Staffeln"
+    },
+    {
+      "id": "s264",
+      "frage": "Wie viele Staffeln hat „Stranger Things“?",
+      "antwort": 5,
+      "einheit": "Staffeln",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Netflix, abgeschlossen mit Staffel 5 (2025)"
+    },
+    {
+      "id": "s265",
+      "frage": "Wie viele Spieler treten in „Squid Game“ (Staffel 1) zu den Spielen an?",
+      "antwort": 456,
+      "einheit": "Spieler",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Spieler 001 bis 456"
+    },
+    {
+      "id": "s266",
+      "frage": "Wie oft heiratet Ross in „Friends“?",
+      "antwort": 3,
+      "einheit": "Mal",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Carol, Emily, Rachel"
+    },
+    {
+      "id": "s267",
+      "frage": "Wie viele Finger hat Homer Simpson an einer Hand?",
+      "antwort": 4,
+      "einheit": "Finger",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Simpsons-Figuren haben vier Finger"
+    },
+    {
+      "id": "s268",
+      "frage": "Wie viele Jahre sitzt Andy Dufresne in „Die Verurteilten“ im Gefängnis?",
+      "antwort": 19,
+      "einheit": "Jahre",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Film 1994: 1947 bis 1966"
+    },
+    {
+      "id": "s269",
+      "frage": "Wie viele Meilen pro Stunde muss der DeLorean in „Zurück in die Zukunft“ für die Zeitreise fahren?",
+      "antwort": 88,
+      "einheit": "Meilen pro Stunde",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "88 mph"
+    },
+    {
+      "id": "s270",
+      "frage": "Wie viele Episoden hat die „Star Wars“-Skywalker-Saga im Kino?",
+      "antwort": 9,
+      "einheit": "Filme",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Episode I bis IX"
+    },
+    {
+      "id": "s271",
+      "frage": "Wie viele Infinity-Steine gibt es im Marvel-Universum?",
+      "antwort": 6,
+      "einheit": "Steine",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Raum, Geist, Realität, Macht, Zeit, Seele"
+    },
+    {
+      "id": "s272",
+      "frage": "Wie viele Pokémon gab es in der ersten Generation (Rot und Blau)?",
+      "antwort": 151,
+      "einheit": "Pokémon",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Pokédex Nr. 1 bis 151"
+    },
+    {
+      "id": "s273",
+      "frage": "Wie viele Minuten dauert ein Tag-Nacht-Wechsel in Minecraft?",
+      "antwort": 20,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "24.000 Ticks = 20 min"
+    },
+    {
+      "id": "s274",
+      "frage": "Wie viele Spieler starten in einer klassischen Battle-Royale-Runde „Fortnite“?",
+      "antwort": 100,
+      "einheit": "Spieler",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Epic Games, 100 Spieler"
+    },
+    {
+      "id": "s275",
+      "frage": "Wie viele Sterne kann man in „Super Mario 64“ sammeln?",
+      "antwort": 120,
+      "einheit": "Sterne",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Nintendo 64, 120 Power-Sterne"
+    },
+    {
+      "id": "s276",
+      "frage": "Wie viele verschiedene Steinformen gibt es in „Tetris“?",
+      "antwort": 7,
+      "einheit": "Formen",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "I, O, T, S, Z, J, L"
+    },
+    {
+      "id": "s277",
+      "frage": "Wie viele Felder hat ein Schachbrett?",
+      "antwort": 64,
+      "einheit": "Felder",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "8 × 8"
+    },
+    {
+      "id": "s278",
+      "frage": "Wie viele Figuren hat jeder Spieler beim Schach zu Beginn?",
+      "antwort": 16,
+      "einheit": "Figuren",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "8 Bauern + 8 Figuren"
+    },
+    {
+      "id": "s279",
+      "frage": "Wie viele Felder hat ein Sudoku?",
+      "antwort": 81,
+      "einheit": "Felder",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "9 × 9"
+    },
+    {
+      "id": "s280",
+      "frage": "Wie viele Noppen hat ein klassischer 2×4-Legostein?",
+      "antwort": 8,
+      "einheit": "Noppen",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "2 × 4"
+    },
+    {
+      "id": "s281",
+      "frage": "Wie viele Fragen muss man bei „Wer wird Millionär?“ für die Million richtig beantworten?",
+      "antwort": 15,
+      "einheit": "Fragen",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Klassische Fragenleiter mit 15 Stufen"
+    },
+    {
+      "id": "s282",
+      "frage": "Um wie viele Minuten Sendezeit spielen Joko und Klaas bei „Joko & Klaas gegen ProSieben“?",
+      "antwort": 15,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Gewinn: 15 Minuten Live-Sendezeit"
+    },
+    {
+      "id": "s283",
+      "frage": "Wie viele Minuten dauert die Tagesschau um 20 Uhr?",
+      "antwort": 15,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "ARD, 15 min"
+    },
+    {
+      "id": "s284",
+      "frage": "Wie viele Punkte vergibt eine Jury beim ESC an ihr Lieblingslied?",
+      "antwort": 12,
+      "einheit": "Punkte",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "„douze points“"
+    },
+    {
+      "id": "s285",
+      "frage": "Wie viele Punkte holte Lena 2010 mit „Satellite“ beim ESC-Sieg?",
+      "antwort": 246,
+      "einheit": "Punkte",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "ESC Oslo 2010, 246 Punkte"
+    },
+    {
+      "id": "s286",
+      "frage": "Wie viele Zeichen durfte ein Tweet ursprünglich höchstens haben?",
+      "antwort": 140,
+      "einheit": "Zeichen",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Twitter bis 2017: 140 Zeichen"
+    },
+    {
+      "id": "s287",
+      "frage": "Wie viele Sekunden durfte ein Video auf Vine lang sein?",
+      "antwort": 6,
+      "einheit": "Sekunden",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Vine 2013–2017: 6 s"
+    },
+    {
+      "id": "s288",
+      "frage": "Wie viele Zeichen passen in eine SMS?",
+      "antwort": 160,
+      "einheit": "Zeichen",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "GSM-Standard 160 Zeichen"
+    },
+    {
+      "id": "s289",
+      "frage": "Wie viele Songs passten laut Apple auf den ersten iPod (2001)?",
+      "antwort": 1000,
+      "einheit": "Songs",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "„1,000 songs in your pocket“"
+    },
+    {
+      "id": "s290",
+      "frage": "Wie viele Megapixel hatte die Kamera des ersten iPhones?",
+      "antwort": 2,
+      "einheit": "Megapixel",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "iPhone 2007: 2 MP"
+    },
+    {
+      "id": "s291",
+      "frage": "Für wie viele Bitcoin kaufte ein Mann 2010 zwei Pizzen?",
+      "antwort": 10000,
+      "einheit": "Bitcoin",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Bitcoin Pizza Day, 22.05.2010"
+    },
+    {
+      "id": "s292",
+      "frage": "Für wie viele Milliarden Dollar kaufte Elon Musk Twitter?",
+      "antwort": 44,
+      "einheit": "Milliarden Dollar",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Übernahme 2022, 44 Mrd. $"
+    },
+    {
+      "id": "s293",
+      "frage": "Wie viel kostete das Deutschlandticket bei seinem Start 2023 im Monat?",
+      "antwort": 49,
+      "einheit": "Euro",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Start 01.05.2023, 49 €"
+    },
+    {
+      "id": "s294",
+      "frage": "Wie hoch ist die Chance auf sechs Richtige mit Superzahl im Lotto: 1 zu wie vielen Millionen?",
+      "antwort": 140,
+      "einheit": "Millionen",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "1 : 139.838.160"
+    },
+    {
+      "id": "s295",
+      "frage": "Wie viele Ecken hat ein Stoppschild?",
+      "antwort": 8,
+      "einheit": "Ecken",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Achteck"
+    },
+    {
+      "id": "s296",
+      "frage": "Wie viele Urlaubstage stehen einem bei einer Fünf-Tage-Woche gesetzlich mindestens zu?",
+      "antwort": 20,
+      "einheit": "Tage",
+      "haerte": 1,
+      "stufe": 1,
+      "paket": [
+        "arbeit"
+      ],
+      "beleg": "BUrlG: 24 Werktage bei 6-Tage-Woche = 20 Arbeitstage"
+    },
+    {
+      "id": "s297",
+      "frage": "Wie viele Punkte in Flensburg kosten einen den Führerschein?",
+      "antwort": 8,
+      "einheit": "Punkte",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Fahreignungs-Bewertungssystem seit 2014"
+    },
+    {
+      "id": "s298",
+      "frage": "Wie viele Jahre dauert die Probezeit nach dem ersten Führerschein?",
+      "antwort": 2,
+      "einheit": "Jahre",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "§ 2a StVG"
+    },
+    {
+      "id": "s299",
+      "frage": "Wie viele Sitze hat der Bundestag seit der Wahl 2025?",
+      "antwort": 630,
+      "einheit": "Sitze",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Wahlrechtsreform 2023, feste Größe 630"
+    },
+    {
+      "id": "s300",
+      "frage": "Wie viele Minuten dauert das akademische Viertel?",
+      "antwort": 15,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 1,
+      "paket": [
+        "studenten"
+      ],
+      "beleg": "c. t. = 15 min später"
+    },
+    {
+      "id": "s301",
+      "frage": "Wie viele Milligramm Koffein stecken in einer Dose Red Bull (250 ml)?",
+      "antwort": 80,
+      "einheit": "Milligramm",
+      "haerte": 1,
+      "stufe": 2,
+      "paket": [
+        "studenten"
+      ],
+      "beleg": "Herstellerangabe 80 mg"
+    },
+    {
+      "id": "s302",
+      "frage": "Wie viel Gramm Zucker stecken in einem Liter Coca-Cola (klassisch)?",
+      "antwort": 106,
+      "einheit": "Gramm",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "10,6 g je 100 ml (Nährwertangabe DE)"
+    },
+    {
+      "id": "s303",
+      "frage": "Wie viele Zentimeter Durchmesser darf eine echte neapolitanische Pizza höchstens haben?",
+      "antwort": 35,
+      "einheit": "Zentimeter",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "AVPN-Regelwerk: höchstens 35 cm"
+    },
+    {
+      "id": "s304",
+      "frage": "Wie viel Prozent Alkohol darf alkoholfreies Bier in Deutschland höchstens haben?",
+      "antwort": 0.5,
+      "einheit": "Prozent",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Lebensmittelrecht: unter 0,5 % vol."
+    },
+    {
+      "id": "s305",
+      "frage": "Wie lang ist ein Fußballfeld bei einer WM?",
+      "antwort": 105,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "FIFA-Standardmaß 105 × 68 m"
+    },
+    {
+      "id": "s306",
+      "frage": "Wie viele Minuten dauert die Halbzeitpause im Fußball?",
+      "antwort": 15,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "IFAB-Regel 7: höchstens 15 min"
+    },
+    {
+      "id": "s307",
+      "frage": "In welcher Minute schoss Mario Götze das Siegtor im WM-Finale 2014?",
+      "antwort": 113,
+      "einheit": "Minute",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Finale Deutschland–Argentinien, 113. Minute"
+    },
+    {
+      "id": "s308",
+      "frage": "Nach wie vielen Minuten führte Deutschland beim 7:1 gegen Brasilien (2014) schon 5:0?",
+      "antwort": 29,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Tore 11., 23., 24., 26., 29. Minute"
+    },
+    {
+      "id": "s309",
+      "frage": "Wie viele Bundesliga-Tore schoss Robert Lewandowski in seiner Rekordsaison 2020/21?",
+      "antwort": 41,
+      "einheit": "Tore",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Rekord, löste Gerd Müllers 40 ab"
+    },
+    {
+      "id": "s310",
+      "frage": "Wie viele Bundesliga-Tore schoss Gerd Müller insgesamt?",
+      "antwort": 365,
+      "einheit": "Tore",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Ewiger Rekord, 365 Tore in 427 Spielen"
+    },
+    {
+      "id": "s311",
+      "frage": "Wie viele Tore schoss Miroslav Klose bei Weltmeisterschaften insgesamt?",
+      "antwort": 16,
+      "einheit": "Tore",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "WM 2002–2014, 16 Tore"
+    },
+    {
+      "id": "s312",
+      "frage": "Wie viel wiegt die Meisterschale der Bundesliga?",
+      "antwort": 11,
+      "einheit": "Kilogramm",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "DFB: rund 11 kg"
+    },
+    {
+      "id": "s313",
+      "frage": "Wie viele Mannschaften spielten bei der Fußball-WM 2026 mit?",
+      "antwort": 48,
+      "einheit": "Mannschaften",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Erste WM mit 48 Teams (USA, Kanada, Mexiko)"
+    },
+    {
+      "id": "s314",
+      "frage": "In wie vielen Sekunden lief Usain Bolt den Weltrekord über 100 Meter?",
+      "antwort": 9.58,
+      "einheit": "Sekunden",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Berlin 2009"
+    },
+    {
+      "id": "s315",
+      "frage": "Wie weit ist der Weltrekord im Weitsprung der Männer?",
+      "antwort": 8.95,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Mike Powell, Tokio 1991"
+    },
+    {
+      "id": "s316",
+      "frage": "Wie viele Minuten dauerte das längste Tennismatch der Geschichte (Isner gegen Mahut, Wimbledon 2010)?",
+      "antwort": 665,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "11 Stunden 5 Minuten"
+    },
+    {
+      "id": "s317",
+      "frage": "Aus wie vielen Kilometern Höhe sprang Felix Baumgartner 2012 ab?",
+      "antwort": 39,
+      "einheit": "Kilometer",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Red Bull Stratos, 38.969 m"
+    },
+    {
+      "id": "s318",
+      "frage": "Wie lang ist ein olympisches Schwimmbecken?",
+      "antwort": 50,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "World Aquatics, 50 m"
+    },
+    {
+      "id": "s319",
+      "frage": "Wie hoch ist der höchste Sprungturm beim olympischen Turmspringen?",
+      "antwort": 10,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Turmspringen 10 m"
+    },
+    {
+      "id": "s320",
+      "frage": "Wie viele Sekunden hat ein Basketballteam für einen Angriff?",
+      "antwort": 24,
+      "einheit": "Sekunden",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "24-Sekunden-Regel (FIBA, NBA)"
+    },
+    {
+      "id": "s321",
+      "frage": "Wie viele WM-Titel gewann Michael Schumacher in der Formel 1?",
+      "antwort": 7,
+      "einheit": "Titel",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "1994, 1995, 2000–2004"
+    },
+    {
+      "id": "s322",
+      "frage": "Wie oft schlägt das Herz eines Erwachsenen ungefähr an einem Tag?",
+      "antwort": 100000,
+      "einheit": "Mal",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "~70/min × 1440 min"
+    },
+    {
+      "id": "s323",
+      "frage": "Wie viel Blut hat ein Erwachsener ungefähr im Körper?",
+      "antwort": 5,
+      "einheit": "Liter",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Rund 7–8 % des Körpergewichts, etwa 5 l"
+    },
+    {
+      "id": "s324",
+      "frage": "Wie viele Haare hat ein Mensch ungefähr auf dem Kopf?",
+      "antwort": 100000,
+      "einheit": "Haare",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Dermatologie: rund 100.000"
+    },
+    {
+      "id": "s325",
+      "frage": "Wie alt wurde Jeanne Calment, der älteste Mensch mit belegtem Alter?",
+      "antwort": 122,
+      "einheit": "Jahre",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "1875–1997, Guinness"
+    },
+    {
+      "id": "s326",
+      "frage": "Wie groß war Robert Wadlow, der größte Mensch der Geschichte?",
+      "antwort": 272,
+      "einheit": "Zentimeter",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Guinness: 2,72 m"
+    },
+    {
+      "id": "s327",
+      "frage": "Wie alt wurde Creme Puff, die älteste Katze der Welt?",
+      "antwort": 38,
+      "einheit": "Jahre",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Guinness, 1967–2005"
+    },
+    {
+      "id": "s328",
+      "frage": "Wie viele Augen hat eine Honigbiene?",
+      "antwort": 5,
+      "einheit": "Augen",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "2 Facettenaugen + 3 Punktaugen"
+    },
+    {
+      "id": "s329",
+      "frage": "Wie viele Mägen hat eine Kuh?",
+      "antwort": 4,
+      "einheit": "Mägen",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Pansen, Netzmagen, Blättermagen, Labmagen"
+    },
+    {
+      "id": "s330",
+      "frage": "Wie viele Halswirbel hat eine Giraffe?",
+      "antwort": 7,
+      "einheit": "Wirbel",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Wie fast alle Säugetiere: 7"
+    },
+    {
+      "id": "s331",
+      "frage": "Wie viele Beine hat der Tausendfüßer-Rekordhalter, der 2021 in Australien entdeckt wurde?",
+      "antwort": 1306,
+      "einheit": "Beine",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Eumillipes persephone, Scientific Reports 2021"
+    },
+    {
+      "id": "s332",
+      "frage": "Wie viel wog das Herz eines Blauwals, das 2014 in Kanada geborgen wurde?",
+      "antwort": 180,
+      "einheit": "Kilogramm",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Royal Ontario Museum: rund 180 kg"
+    },
+    {
+      "id": "s333",
+      "frage": "Wie viele Liter Wasser stecken in der Herstellung von einem Kilo Rindfleisch?",
+      "antwort": 15400,
+      "einheit": "Liter",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Water Footprint Network: 15.415 l/kg"
+    },
+    {
+      "id": "s334",
+      "frage": "Wie viel wiegt eine 1-Euro-Münze?",
+      "antwort": 7.5,
+      "einheit": "Gramm",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "EZB: 7,50 g"
+    },
+    {
+      "id": "s335",
+      "frage": "Wie hoch ist die Elbphilharmonie in Hamburg?",
+      "antwort": 110,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "110 m"
+    },
+    {
+      "id": "s336",
+      "frage": "Wie hoch ist das Brandenburger Tor?",
+      "antwort": 26,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "26 m mit Quadriga"
+    },
+    {
+      "id": "s337",
+      "frage": "Wie hoch ist der Londoner Uhrturm mit Big Ben?",
+      "antwort": 96,
+      "einheit": "Meter",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Elizabeth Tower, 96 m"
+    },
+    {
+      "id": "s338",
+      "frage": "Wie weit ist Berlin von München entfernt (Luftlinie)?",
+      "antwort": 504,
+      "einheit": "Kilometer",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Luftlinie rund 504 km"
+    },
+    {
+      "id": "s339",
+      "frage": "Wie lang ist der Äquator?",
+      "antwort": 40075,
+      "einheit": "Kilometer",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "40.075 km"
+    },
+    {
+      "id": "s340",
+      "frage": "Wie viele Minuten braucht das Sonnenlicht bis zur Erde?",
+      "antwort": 8.3,
+      "einheit": "Minuten",
+      "haerte": 1,
+      "stufe": 1,
+      "beleg": "Rund 8 min 20 s"
+    },
+    {
+      "id": "s341",
+      "frage": "Wie viele Erdtage dauert ein Jahr auf dem Mars?",
+      "antwort": 687,
+      "einheit": "Tage",
+      "haerte": 1,
+      "stufe": 3,
+      "beleg": "Umlaufzeit 687 Tage"
+    },
+    {
+      "id": "s342",
+      "frage": "Wie viele Menschen standen bisher auf dem Mond?",
+      "antwort": 12,
+      "einheit": "Menschen",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Apollo 11–17, 1969–1972"
+    },
+    {
+      "id": "s343",
+      "frage": "Wie schnell fliegt die Raumstation ISS ungefähr?",
+      "antwort": 28000,
+      "einheit": "Kilometer pro Stunde",
+      "haerte": 1,
+      "stufe": 2,
+      "beleg": "Rund 27.600 km/h"
+    },
+    {
+      "id": "s344",
+      "frage": "Wie viel Prozent Alkohol hat Oktoberfestbier ungefähr?",
+      "antwort": 6,
+      "einheit": "Prozent",
+      "haerte": 2,
+      "stufe": 1,
+      "beleg": "Wiesn-Festbiere der Münchner Brauereien 5,8–6,4 % vol."
+    },
+    {
+      "id": "s345",
+      "frage": "Wie viel Prozent Alkohol muss Wodka in der EU mindestens haben?",
+      "antwort": 37.5,
+      "einheit": "Prozent",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "EU-Spirituosenverordnung 2019/787"
+    },
+    {
+      "id": "s346",
+      "frage": "Wie viel Prozent Alkohol hat Baileys?",
+      "antwort": 17,
+      "einheit": "Prozent",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "Herstellerangabe 17 % vol."
+    },
+    {
+      "id": "s347",
+      "frage": "Wie viel Prozent Alkohol hat ein Kleiner Feigling?",
+      "antwort": 20,
+      "einheit": "Prozent",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "Herstellerangabe 20 % vol."
+    },
+    {
+      "id": "s348",
+      "frage": "Wie viel Prozent Alkohol muss Glühwein laut EU-Recht mindestens haben?",
+      "antwort": 7,
+      "einheit": "Prozent",
+      "haerte": 2,
+      "stufe": 3,
+      "paket": [
+        "weihnachten"
+      ],
+      "beleg": "VO (EU) 251/2014, Anhang II: mindestens 7 % vol."
+    },
+    {
+      "id": "s349",
+      "frage": "Wie viele Zentiliter passen in ein typisches Pinnchen?",
+      "antwort": 2,
+      "einheit": "Zentiliter",
+      "haerte": 2,
+      "stufe": 1,
+      "beleg": "Schnapsglas mit 2-cl-Eichstrich"
+    },
+    {
+      "id": "s350",
+      "frage": "Wie viele Flaschen stehen in einem klassischen Bierkasten?",
+      "antwort": 20,
+      "einheit": "Flaschen",
+      "haerte": 2,
+      "stufe": 1,
+      "paket": [
+        "wg-abend"
+      ],
+      "beleg": "Standardkasten 20 × 0,5 l"
+    },
+    {
+      "id": "s351",
+      "frage": "Wie viele Liter fasst ein kleines Partyfass Bier?",
+      "antwort": 5,
+      "einheit": "Liter",
+      "haerte": 2,
+      "stufe": 1,
+      "paket": [
+        "wg-abend"
+      ],
+      "beleg": "Standard-Partyfass 5 l"
+    },
+    {
+      "id": "s352",
+      "frage": "Mit wie vielen Bechern pro Seite spielt man klassisch Beerpong?",
+      "antwort": 10,
+      "einheit": "Becher",
+      "haerte": 2,
+      "stufe": 1,
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ],
+      "beleg": "Dreieck 4-3-2-1"
+    },
+    {
+      "id": "s353",
+      "frage": "Wie viele Bläschen steigen laut einer Studie ungefähr aus einem Glas Champagner?",
+      "antwort": 1000000,
+      "einheit": "Bläschen",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Liger-Belair (Uni Reims): rund 1 Million je Flöte"
+    },
+    {
+      "id": "s354",
+      "frage": "Wie oft hatten Erwachsene in den USA laut großer Studie (2017) im Schnitt pro Jahr Sex?",
+      "antwort": 54,
+      "einheit": "Mal",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Twenge u. a., Archives of Sexual Behavior 2017 (General Social Survey 2010–14)"
+    },
+    {
+      "id": "s355",
+      "frage": "Wie viele Milliarden Bakterien fand eine Studie (2017) in einem Kubikzentimeter Küchenschwamm?",
+      "antwort": 54,
+      "einheit": "Milliarden",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Cardinale u. a., Scientific Reports 2017: bis 5,4 × 10^10 je cm³"
+    },
+    {
+      "id": "s356",
+      "frage": "Wie viel Preisgeld bekommt das Siegerpaar bei „Love Island“ in Deutschland?",
+      "antwort": 50000,
+      "einheit": "Euro",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "RTLZWEI, 50.000 € je Staffel"
+    },
+    {
+      "id": "s357",
+      "frage": "Wie viele Tage hielt die Ehe von Kim Kardashian und Kris Humphries?",
+      "antwort": 72,
+      "einheit": "Tage",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "Hochzeit 20.08.2011, Trennung nach 72 Tagen"
+    },
+    {
+      "id": "s358",
+      "frage": "Wie viele Kilometer weit kann man bei Tinder höchstens nach Leuten suchen?",
+      "antwort": 161,
+      "einheit": "Kilometer",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Suchradius bis 100 Meilen = 161 km"
+    },
+    {
+      "id": "s359",
+      "frage": "Wie viele Stunden hat man bei Bumble nach einem Match Zeit, bevor es verfällt?",
+      "antwort": 24,
+      "einheit": "Stunden",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "Bumble: Match läuft nach 24 h ab"
+    },
+    {
+      "id": "s360",
+      "frage": "Wie viele Monate muss man in Deutschland getrennt leben, bevor man sich einvernehmlich scheiden lassen kann?",
+      "antwort": 12,
+      "einheit": "Monate",
+      "haerte": 2,
+      "stufe": 1,
+      "beleg": "§ 1566 BGB, Trennungsjahr"
+    },
+    {
+      "id": "s361",
+      "frage": "Wie lange dauerte der längste Kuss der Welt laut Guinness-Buch?",
+      "antwort": 58,
+      "einheit": "Stunden",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Thailand 2013: 58 h 35 min"
+    },
+    {
+      "id": "s362",
+      "frage": "Wie viele Bakterien werden bei einem zehn Sekunden langen Zungenkuss laut Studie übertragen?",
+      "antwort": 80,
+      "einheit": "Millionen",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Kort u. a., Microbiome 2014: rund 80 Millionen"
+    },
+    {
+      "id": "s363",
+      "frage": "Wie viele Minuten dauert der Film „Fifty Shades of Grey“?",
+      "antwort": 125,
+      "einheit": "Minuten",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Laufzeit 125 min (2015)"
+    },
+    {
+      "id": "s364",
+      "frage": "Wie viele Millionen Dollar kostete die Produktion von „Magic Mike“?",
+      "antwort": 7,
+      "einheit": "Millionen Dollar",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Budget rund 7 Mio. $, Einspiel 167 Mio. $"
+    },
+    {
+      "id": "s365",
+      "frage": "Wie viele Stufen hat die Kinsey-Skala der sexuellen Orientierung?",
+      "antwort": 7,
+      "einheit": "Stufen",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Stufen 0 bis 6"
+    },
+    {
+      "id": "s366",
+      "frage": "Wie viel Prozent der Einnahmen behält OnlyFans von den Creatorn ein?",
+      "antwort": 20,
+      "einheit": "Prozent",
+      "haerte": 2,
+      "stufe": 2,
+      "beleg": "OnlyFans: Creator erhalten 80 %"
+    },
+    {
+      "id": "s367",
+      "frage": "Wie viele Sekunden braucht ein Säugetier laut Ig-Nobel-Studie im Schnitt zum Pinkeln?",
+      "antwort": 21,
+      "einheit": "Sekunden",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Yang u. a., PNAS 2014, Ig-Nobelpreis 2015"
+    },
+    {
+      "id": "s368",
+      "frage": "Wie viele Eisprünge hat eine Frau im Leben ungefähr?",
+      "antwort": 400,
+      "einheit": "Eisprünge",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Gynäkologie: rund 400–500 Zyklen mit Eisprung"
+    },
+    {
+      "id": "s369",
+      "frage": "Wie viel Blut verliert eine Frau bei einer Periode im Schnitt?",
+      "antwort": 35,
+      "einheit": "Milliliter",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Gynäkologie: im Mittel 30–40 ml"
+    },
+    {
+      "id": "s370",
+      "frage": "Wie viele Tage am Stück nimmt man die klassische Antibabypille bis zur Pause?",
+      "antwort": 21,
+      "einheit": "Tage",
+      "haerte": 2,
+      "stufe": 1,
+      "beleg": "21 + 7 Tage Pause"
+    },
+    {
+      "id": "s371",
+      "frage": "Bis zu wie vielen Stunden nach dem Sex wirkt die „Pille danach“ mit Ulipristal noch?",
+      "antwort": 120,
+      "einheit": "Stunden",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "Fachinformation ellaOne: bis 120 h"
+    },
+    {
+      "id": "s372",
+      "frage": "Wie lang muss ein Kondom laut ISO-Norm mindestens sein?",
+      "antwort": 16,
+      "einheit": "Zentimeter",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "ISO 4074: mindestens 160 mm"
+    },
+    {
+      "id": "s373",
+      "frage": "Wie viele Liter Luft muss ein normales Kondom laut ISO-Norm fassen, bevor es platzt?",
+      "antwort": 18,
+      "einheit": "Liter",
+      "haerte": 2,
+      "stufe": 3,
+      "beleg": "ISO 4074: Berstvolumen ≥ 18 l bei 50–56 mm Breite"
+    },
+    {
+      "id": "s374",
+      "frage": "Wie lang ist ein Penis im schlaffen Zustand laut großer Auswertung (2015) im Schnitt?",
+      "antwort": 9.2,
+      "einheit": "Zentimeter",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Veale u. a., BJU International 2015: 9,16 cm"
+    },
+    {
+      "id": "s375",
+      "frage": "Wie viel Prozent der heterosexuellen Frauen kommen laut US-Studie (2018) beim Sex meistens zum Orgasmus?",
+      "antwort": 65,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Frederick u. a., Archives of Sexual Behavior 2018"
+    },
+    {
+      "id": "s376",
+      "frage": "Wie viel Prozent der lesbischen Frauen kommen laut US-Studie (2018) beim Sex meistens zum Orgasmus?",
+      "antwort": 86,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Frederick u. a., Archives of Sexual Behavior 2018"
+    },
+    {
+      "id": "s377",
+      "frage": "Wie viel Prozent der Männer haben laut US-Studie (2010) schon mal einen Orgasmus vorgetäuscht?",
+      "antwort": 28,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Muehlenhard & Shippee, Journal of Sex Research 2010"
+    },
+    {
+      "id": "s378",
+      "frage": "Nach wie vielen Minuten gilt ein Samenerguss laut Fachgesellschaft ISSM als vorzeitig?",
+      "antwort": 1,
+      "einheit": "Minuten",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "ISSM-Definition 2014: innerhalb etwa einer Minute"
+    },
+    {
+      "id": "s379",
+      "frage": "Wie viele Erektionen hat ein gesunder Mann im Schlaf pro Nacht ungefähr?",
+      "antwort": 4,
+      "einheit": "Erektionen",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Urologie: 3–5 nächtliche Erektionen"
+    },
+    {
+      "id": "s380",
+      "frage": "Wie viele Minuten vor dem Sex soll man Viagra laut Beipackzettel nehmen?",
+      "antwort": 60,
+      "einheit": "Minuten",
+      "haerte": 3,
+      "stufe": 1,
+      "beleg": "Gebrauchsinformation Viagra: etwa eine Stunde vorher"
+    },
+    {
+      "id": "s381",
+      "frage": "Wie viele Minuten dauerte Sex in einer kanadischen Studie (2013) im Schnitt, Vorspiel eingeschlossen?",
+      "antwort": 25,
+      "einheit": "Minuten",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Frappier u. a., PLoS ONE 2013: 24,7 min"
+    },
+    {
+      "id": "s382",
+      "frage": "Um wie viel Prozent sank die Spermienzahl westlicher Männer laut großer Studie (2017) seit 1973?",
+      "antwort": 52,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Levine u. a., Human Reproduction Update 2017: Konzentration −52,4 %"
+    },
+    {
+      "id": "s383",
+      "frage": "Wie viele Minuten dauerte ein Besuch auf Pornhub laut Jahresrückblick 2019 im Schnitt?",
+      "antwort": 10.5,
+      "einheit": "Minuten",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Pornhub Year in Review 2019: 10:28 min"
+    },
+    {
+      "id": "s384",
+      "frage": "Wie viele Milliarden Besuche zählte Pornhub im Jahr 2019?",
+      "antwort": 42,
+      "einheit": "Milliarden",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Pornhub Year in Review 2019"
+    },
+    {
+      "id": "s385",
+      "frage": "Wie viel Prozent der Pornhub-Besucher waren laut Jahresrückblick 2019 Frauen?",
+      "antwort": 32,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Pornhub Year in Review 2019"
+    },
+    {
+      "id": "s386",
+      "frage": "Wie lang war der Penis der Argentinischen Ruderente, den „Nature“ 2001 vorstellte?",
+      "antwort": 42.5,
+      "einheit": "Zentimeter",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "McCracken u. a., Nature 2001"
+    },
+    {
+      "id": "s387",
+      "frage": "Wie viel Mal so lang wie ihr Körper kann der Penis einer Seepocke werden?",
+      "antwort": 8,
+      "einheit": "Mal",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Zoologie: bis zum Achtfachen der Körperlänge"
+    },
+    {
+      "id": "s388",
+      "frage": "Wie viele Köpfe hat der Penis eines Ameisenigels?",
+      "antwort": 4,
+      "einheit": "Köpfe",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Johnston u. a., Journal of Mammalogy 2007"
+    },
+    {
+      "id": "s389",
+      "frage": "Wie viele Penisse hat eine männliche Schlange?",
+      "antwort": 2,
+      "einheit": "Penisse",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Hemipenes, paarig"
+    },
+    {
+      "id": "s390",
+      "frage": "Wie viele Vaginen hat ein Känguru-Weibchen?",
+      "antwort": 3,
+      "einheit": "Vaginen",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Beuteltiere: zwei seitliche Vaginen + mittlerer Geburtskanal"
+    },
+    {
+      "id": "s391",
+      "frage": "Wie viele Mikrogramm LSD nahm Albert Hofmann bei seinem ersten Selbstversuch 1943?",
+      "antwort": 250,
+      "einheit": "Mikrogramm",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Selbstversuch 19.04.1943 („Bicycle Day“)"
+    },
+    {
+      "id": "s392",
+      "frage": "Wie viel Gramm Cannabis darf ein Coffeeshop in den Niederlanden pro Person und Tag verkaufen?",
+      "antwort": 5,
+      "einheit": "Gramm",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Niederländische Duldungsregeln (AHOJG-Kriterien): 5 g"
+    },
+    {
+      "id": "s393",
+      "frage": "Wie viel Prozent von Kot ist Wasser?",
+      "antwort": 75,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 2,
+      "beleg": "Physiologie: rund drei Viertel Wasser"
+    },
+    {
+      "id": "s394",
+      "frage": "Wie viele Sekunden dauert bei Säugetieren laut einer Studie (2017) das große Geschäft im Schnitt?",
+      "antwort": 12,
+      "einheit": "Sekunden",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Yang u. a., Soft Matter 2017 (Georgia Tech): rund 12 s"
+    },
+    {
+      "id": "s395",
+      "frage": "Wie lang kann ein Rinderbandwurm im menschlichen Darm werden?",
+      "antwort": 10,
+      "einheit": "Meter",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "RKI/Parasitologie: 4–10 m"
+    },
+    {
+      "id": "s396",
+      "frage": "Bei wie viel Prozent der Erwachsenen leben laut Studie (2014) Milben in den Gesichtsporen?",
+      "antwort": 100,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Thoemmes u. a., PLoS ONE 2014: Demodex bei allen Erwachsenen nachgewiesen"
+    },
+    {
+      "id": "s397",
+      "frage": "Ab wie vielen Insektenteilen pro 100 Gramm Schokolade greift die US-Lebensmittelbehörde ein?",
+      "antwort": 60,
+      "einheit": "Insektenteile",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "FDA Defect Levels Handbook: im Schnitt 60 oder mehr je 100 g"
+    },
+    {
+      "id": "s398",
+      "frage": "Auf wie viel Prozent der Handys fand eine britische Studie (2011) Kotkeime?",
+      "antwort": 16,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "London School of Hygiene & Tropical Medicine 2011: jedes sechste Handy"
+    },
+    {
+      "id": "s399",
+      "frage": "Wie lang sind die Spermien der Fruchtfliege Drosophila bifurca, etwa 20-mal so lang wie die Fliege?",
+      "antwort": 5.8,
+      "einheit": "Zentimeter",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "Pitnick u. a., Nature 1995: 5,8 cm"
+    },
+    {
+      "id": "s400",
+      "frage": "Wie lang ist die Klitoris mit ihren inneren Teilen ungefähr?",
+      "antwort": 10,
+      "einheit": "Zentimeter",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "O'Connell u. a., Journal of Urology 2005: rund 9–11 cm"
+    },
+    {
+      "id": "s401",
+      "frage": "Wie viel Prozent THC darf Nutzhanf in der EU höchstens enthalten?",
+      "antwort": 0.3,
+      "einheit": "Prozent",
+      "haerte": 3,
+      "stufe": 3,
+      "beleg": "GAP-Verordnung (EU) 2021/2115, seit 2023: 0,3 %"
+    }
+  ]
+}

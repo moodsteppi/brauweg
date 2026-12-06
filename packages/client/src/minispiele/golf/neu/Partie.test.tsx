@@ -12,13 +12,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * (verdeckter Tab).
  */
 
+/** Wie oft die Attrappe gezeichnet wurde — die echte Bühne ist die ganze 3D-Szene. */
+const buehne = vi.hoisted(() => ({ gezeichnet: 0 }));
+
 vi.mock('./Buehnenrahmen', () => ({
-  default: ({ onBereit, onRueckfall }: { onBereit?: () => void; onRueckfall?: (grund: string) => void }) => (
-    <div data-buehne-attrappe="">
-      <button type="button" data-attrappe-bereit="" onClick={() => onBereit?.()} />
-      <button type="button" data-attrappe-rueckfall="" onClick={() => onRueckfall?.('kein-webgl')} />
-    </div>
-  ),
+  default: ({ onBereit, onRueckfall }: { onBereit?: () => void; onRueckfall?: (grund: string | null) => void }) => {
+    buehne.gezeichnet += 1;
+    return (
+      <div data-buehne-attrappe="">
+        <button type="button" data-attrappe-bereit="" onClick={() => onBereit?.()} />
+        <button type="button" data-attrappe-rueckfall="" onClick={() => onRueckfall?.('kein-webgl')} />
+        <button type="button" data-attrappe-zurueck="" onClick={() => onRueckfall?.(null)} />
+      </div>
+    );
+  },
 }));
 
 vi.mock('../../../api', () => ({
@@ -198,6 +205,26 @@ describe('Partie von Golf neu', () => {
     expect(container.querySelector('[data-golf-draufsicht]')).toBeNull();
     fireEvent.click(container.querySelector('[data-attrappe-rueckfall]') as HTMLElement);
     expect(container.querySelector('[data-golf-draufsicht]')).toHaveTextContent(/von oben/);
+    // Kommt 3D nach einem verlorenen Kontext zurück (Neuversuch am nächsten Loch), geht der Hinweis.
+    fireEvent.click(container.querySelector('[data-attrappe-zurueck]') as HTMLElement);
+    expect(container.querySelector('[data-golf-draufsicht]')).toBeNull();
+  });
+
+  it('zeichnet die 3D-Bühne beim Zielen nicht neu (sie liest Kraft und Winkel selbst)', async () => {
+    const { container } = aufbau();
+    await durchatmen();
+    const flaeche = container.querySelector('[data-golf-zielflaeche]') as HTMLElement;
+    const vorher = buehne.gezeichnet;
+    expect(vorher).toBeGreaterThan(0);
+    // Jeder Schritt ändert die Kraft um mehrere Prozent und zeichnet damit
+    // Partie und Kraftanzeige neu — bis zum 04.12.2026 jedes Mal auch die
+    // ganze Szene, am Handy mitten im Ausholen.
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 100, clientY: 100 });
+    for (let i = 1; i <= 8; i += 1) {
+      fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: 100, clientY: 100 + ZUG_TOT_PX + i * 12 });
+    }
+    expect(container.querySelector('[data-golf-kraft]')).not.toBeNull();
+    expect(buehne.gezeichnet).toBe(vorher);
   });
 
   it('rechnet die Partie auch ohne ein einziges Bild zu Ende und meldet sie einmal', async () => {

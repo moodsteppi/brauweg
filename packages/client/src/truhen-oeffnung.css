@@ -1,42 +1,76 @@
-/* Nachtblau, warmes Metall und ruhige Bühne; die eigentliche Bewegung geschieht im 3D-Raum. */
+/* Die Bewegung steckt im Film; hier liegen nur Bühne, Karte und Knöpfe darüber.
+   Hintergrund oben/unten = Randfarbe der Filme, damit Balken auf hohen Handys
+   und breiten Bildschirmen nicht als Kante auffallen. */
 .truhe-oeffnung {
-  position: fixed; inset: 0; z-index: 300; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; overflow: hidden; padding: max(22px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+  position: fixed; inset: 0; z-index: 300; box-sizing: border-box; overflow: hidden;
   color: #f5f1e8; font-family: 'Nunito Variable', sans-serif; text-align: center;
-  background: radial-gradient(ellipse at 50% 44%, #1e345b 0%, #101e3d 40%, #080f23 84%);
-  isolation: isolate; overscroll-behavior: contain; touch-action: manipulation;
+  background: linear-gradient(#00071e, #03091f 50%, #051426);
+  isolation: isolate; overscroll-behavior: contain; touch-action: manipulation; cursor: pointer;
 }
-.truhe-titel { flex: none; position: relative; z-index: 2; }
+/* Genau so groß wie der Film (9:16), damit die Ränder des Films selbst ausblenden. */
+.truhe-film {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  width: min(100vw, calc(100svh * 9 / 16)); aspect-ratio: 9 / 16; pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 5%, #000 95%, transparent), linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(transparent, #000 5%, #000 95%, transparent), linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-composite: intersect;
+}
+.truhe-film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+/* Beim Tipp liegt „auf" über „warten": Hat der Öffnungsfilm sein erstes Bild noch
+   nicht, steht darunter die ruhende Truhe statt eines schwarzen Blitzes. */
+.truhe-film[data-bild="landen"] .truhe-film-landen,
+.truhe-film:is([data-bild="warten"], [data-bild="auf"]) .truhe-film-warten,
+.truhe-film[data-bild="auf"] .truhe-film-auf { opacity: 1; }
+.truhe-film-auf { z-index: 1; }
+.truhe-ersatz { position: absolute; left: 20%; width: 60%; top: 47%; height: 30%; object-fit: contain; filter: drop-shadow(0 20px 18px #03081788); }
+
+.truhe-titel { position: absolute; left: 0; right: 0; top: max(28px, calc(env(safe-area-inset-top) + 14px)); z-index: 2; pointer-events: none; }
 .truhe-titel > span { font-size: 11px; font-weight: 900; letter-spacing: .22em; color: #c4ae7d; }
-.truhe-titel h2 { font: 400 clamp(28px, 7vw, 38px)/1.2 'Lilita One', sans-serif; margin: 7px 0 5px; text-shadow: 0 3px 12px #050a18; }
-.truhe-titel i { color: var(--glut); font-size: 18px; font-style: normal; }
-.truhe-buehne { position: relative; width: min(96vw, 640px); height: min(43svh, 410px); min-height: 220px; flex: 0 1 auto; }
-.truhe-modell { position: absolute; inset: -8% -3%; z-index: 2; pointer-events: none; }
-.truhe-modell canvas { display: block; width: 100%; height: 100%; }
-.truhe-ersatz { position: absolute; width: 56%; height: 70%; object-fit: contain; left: 22%; top: 15%; filter: drop-shadow(0 20px 18px #03081788); }
-.truhe-aura { position: absolute; width: 90%; aspect-ratio: 1; left: 5%; top: 50%; transform: translateY(-50%); border-radius: 50%; background: radial-gradient(circle, var(--glut), transparent 66%); opacity: .07; }
-.truhe-strahlen { position: absolute; inset: -28% -10%; opacity: 0; background: repeating-conic-gradient(from 5deg, transparent 0deg 15deg, var(--glut) 16deg 20deg, transparent 21deg 30deg); mask: radial-gradient(ellipse, transparent 10%, #000 25%, transparent 65%); pointer-events: none; }
-.truhe-oeffnung:not(.ist-zu) .truhe-aura { animation: truhe-licht 2.5s ease-out .68s both; }
-.truhe-oeffnung:not(.ist-zu) .truhe-strahlen { animation: truhe-lichtstrahlen 2.8s ease-out .68s both; }
-.truhe-belohnung { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 86px; margin-top: -28px; opacity: 0; transform: translateY(18px) scale(.88); pointer-events: none; }
-.truhe-betrag { display: flex; align-items: center; gap: 10px; }
-.truhe-betrag img { width: 42px; height: 42px; filter: drop-shadow(0 4px 6px #0005); }
-.truhe-betrag strong { font: 400 clamp(38px, 10vw, 54px)/1.1 'Lilita One', sans-serif; color: #ffda83; font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 #664b32, 0 6px 22px #0006; }
-.truhe-belohnung > span:last-child { font-size: 16px; font-weight: 800; color: #d7e0f4; }
-.truhe-oeffnung:not(.ist-zu) .truhe-belohnung { animation: truhe-betrag 650ms cubic-bezier(.16, 1, .3, 1) var(--verzoegerung) both; }
-.truhe-oeffnung .truhe-weiter { position: relative; z-index: 3; min-height: 52px; min-width: min(260px, 80vw); padding: 12px 24px; border: 1px solid #ffdb7b; border-bottom: 4px solid #b98424; border-radius: 16px; background: linear-gradient(#ffda6d, #f4ba31); color: #13213e; font: 900 18px/1.2 'Nunito Variable', sans-serif; cursor: pointer; box-shadow: 0 8px 25px #030a1e66; }
-.truhe-oeffnung .truhe-weiter:is(:disabled, [aria-disabled="true"]) { cursor: default; background: #1c3054; color: #b6c4df; border-color: #364d73; box-shadow: none; }
+.truhe-titel h2 { font: 400 clamp(28px, 7vw, 38px)/1.2 'Lilita One', sans-serif; margin: 6px 0 0; text-shadow: 0 3px 12px #050a18; }
+
+/* Belohnungskarte wie in Clash: fliegt aus der Truhe, federt, zählt hoch. */
+.truhe-belohnung {
+  position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none;
+  width: min(100vw, calc(100svh * 9 / 16)); aspect-ratio: 9 / 16; translate: -50% -50%;
+}
+.truhe-karte {
+  position: absolute; left: 50%; top: 29%; width: 58%; translate: -50% -50%;
+  display: flex; flex-direction: column; align-items: center; opacity: 0;
+}
+.truhe-karte-strahlen {
+  position: absolute; left: 50%; top: 36%; width: 170%; aspect-ratio: 1; translate: -50% -50%; z-index: -1; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, transparent 0deg 11deg, var(--glut) 12deg 18deg, transparent 19deg 30deg);
+  mask: radial-gradient(circle, #000 8%, transparent 62%); -webkit-mask: radial-gradient(circle, #000 8%, transparent 62%); opacity: .38;
+}
+.truhe-haufen { width: 82%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 10px 14px #0009); }
+.truhe-betrag {
+  margin-top: -10%; font: 400 clamp(44px, 13vw, 66px)/1 'Lilita One', sans-serif; color: #fff; font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 6px #3a2410; paint-order: stroke fill; text-shadow: 0 4px 0 #3a2410, 0 8px 24px #000a;
+}
+.truhe-art { margin-top: 4px; font-weight: 900; font-size: 18px; letter-spacing: .04em; color: #fff; -webkit-text-stroke: 4px #3a2410; paint-order: stroke fill; text-shadow: 0 3px 0 #3a2410, 0 4px 12px #000a; }
+.truhe-oeffnung:not(.ist-zu) .truhe-karte { animation: truhe-karte 720ms cubic-bezier(.2, 1.5, .4, 1) var(--verzoegerung) both; }
+.truhe-oeffnung:not(.ist-zu) .truhe-karte-strahlen { animation: truhe-drehen 9s linear infinite; }
+.truhe-oeffnung:not(.ist-zu) .truhe-haufen { animation: truhe-haufen 900ms ease-out calc(var(--verzoegerung) + 120ms) both; }
+.truhe-oeffnung:not(.ist-zu) .truhe-betrag { animation: truhe-zahl 380ms cubic-bezier(.2, 1.8, .4, 1) calc(var(--verzoegerung) + 1.2s) both; }
+
+.truhe-unten { position: absolute; left: 0; right: 0; bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.truhe-oeffnung .truhe-weiter { min-height: 52px; min-width: min(260px, 80vw); padding: 12px 24px; border: 1px solid #ffdb7b; border-bottom: 4px solid #b98424; border-radius: 16px; background: linear-gradient(#ffda6d, #f4ba31); color: #13213e; font: 900 18px/1.2 'Nunito Variable', sans-serif; cursor: pointer; box-shadow: 0 8px 25px #030a1e66; }
+.truhe-oeffnung .truhe-weiter[aria-disabled="true"] { cursor: default; background: #1c3054cc; color: #b6c4df; border-color: #364d73; box-shadow: none; }
 .truhe-oeffnung .truhe-weiter:focus-visible { outline: 3px solid #fff1bb; outline-offset: 5px; }
-.truhe-oeffnung .truhe-weiter:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); }
-.truhe-hinweis { min-height: 18px; margin: 0; color: #acbad7; font-size: 13px; }
+.truhe-oeffnung .truhe-weiter:active:not([aria-disabled="true"]) { transform: translateY(2px); }
+.truhe-oeffnung.ist-zu .truhe-weiter { animation: truhe-atmen 1.6s ease-in-out infinite; }
+.truhe-hinweis { min-height: 18px; margin: 0; color: #acbad7; font-size: 13px; text-shadow: 0 1px 4px #000; }
 .truhe-ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .truhe-oeffnung.ist-ersatz:not(.ist-zu) .truhe-ersatz { animation: truhe-ersatz-heben 1s ease-in-out both; }
-@keyframes truhe-licht { 0% { opacity: .07; transform: translateY(-50%) scale(.7); } 25% { opacity: .55; transform: translateY(-50%) scale(1.1); } 100% { opacity: .20; transform: translateY(-50%) scale(1); } }
-@keyframes truhe-lichtstrahlen { 0% { opacity: 0; transform: scale(.7) rotate(-15deg); } 22% { opacity: .25; } 100% { opacity: .08; transform: scale(1.2) rotate(12deg); } }
-@keyframes truhe-betrag { to { opacity: 1; transform: translateY(0) scale(1); } }
+
+@keyframes truhe-karte { 0% { opacity: 0; transform: translateY(60%) scale(.25); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes truhe-haufen { 0% { transform: rotate(-8deg) scale(.8); } 45% { transform: rotate(4deg) scale(1.06); } 100% { transform: none; } }
+@keyframes truhe-zahl { 0% { transform: scale(1); } 50% { transform: scale(1.22); color: #fff3b8; } 100% { transform: scale(1); } }
+@keyframes truhe-drehen { to { rotate: 360deg; } }
+@keyframes truhe-atmen { 50% { transform: scale(1.04); } }
 @keyframes truhe-ersatz-heben { 30% { transform: rotate(-4deg) scale(.96); } 65% { transform: translateY(-8px) rotate(3deg) scale(1.04); } 100% { transform: none; } }
+
 .truhe-oeffnung.ist-ruhig * { animation: none !important; }
-.truhe-oeffnung.ist-ruhig:not(.ist-zu) .truhe-belohnung { opacity: 1; transform: none; }
-.truhe-oeffnung.ist-ruhig:not(.ist-zu) .truhe-aura { opacity: .2; }
-@media (max-height: 620px) { .truhe-oeffnung { gap: 6px; } .truhe-buehne { min-height: 170px; height: 38svh; } .truhe-titel h2 { font-size: 27px; } .truhe-belohnung { min-height: 64px; margin-top: -16px; } .truhe-betrag strong { font-size: 36px; } }
+.truhe-oeffnung.ist-ruhig:not(.ist-zu) .truhe-karte { opacity: 1; }
+@media (max-height: 620px) { .truhe-titel h2 { font-size: 26px; } .truhe-betrag { font-size: 40px; } }

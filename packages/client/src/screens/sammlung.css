@@ -368,3 +368,52 @@
     display: none;
   }
 }
+
+.hb .sammlung-neu[data-gezeichnet] .sam-icon.sam-bildicon {
+  background-image: url('/hub/zierwerk/sammel-icons-gezeichnet.webp');
+}
+.sammlung-neu .sam-albumlink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  padding: .8rem 1rem;
+  border: 1px solid #ae925e;
+  border-radius: .65rem;
+  background: #254136;
+  color: #fff0cb;
+  font: inherit;
+  cursor: pointer;
+}
+.sammlung-neu .sam-albumraster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: clamp(.5rem, 2vw, 1rem);
+}
+.sammlung-neu .sam-albumraster :is(article, figure) {
+  margin: 0;
+  padding: .7rem;
+  border: 1px solid #536c56;
+  border-radius: .6rem;
+  background: #20382c;
+  color: #fff0cb;
+  overflow-wrap: anywhere;
+}
+.sammlung-neu .sam-albumraster figure img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.sammlung-neu .sam-albumraster p { font-size: .86rem; line-height: 1.45; }
+.sammlung-neu .ist-spielblatt { grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); }
+.sammlung-neu .sam-partykarte { padding: .7rem; background: #f4e9ce; border-radius: .4rem; color: #28382f; font: bold 1.25rem Georgia, serif; }
+.sammlung-neu .sam-partykarte[data-rot="true"] { color: #a13735; }
+@media (max-width: 420px) {
+  .hb.hb .sammlung-neu .sam-kachelkopf { display: flex; flex-direction: column; }
+  .sammlung-neu .sam-kachelkopf strong { overflow-wrap: anywhere; }
+}
+@media (min-width: 700px) {
+  .hb.hb .sammlung-neu .sam-raster { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+}
+@media (min-width: 700px) {
+  .hb:has(.hb-reiterplatz:not([inert]) .sammlung-neu) {
+    max-width: min(100%, 68rem);
+  }
+  .sammlung-neu .sam-rolle { padding-inline: clamp(1rem, 3vw, 2.5rem); }
+}

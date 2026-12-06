@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, type TableRow } from '../api';
@@ -957,6 +958,13 @@ export function FeldherrTisch({
   if (tableId) {
     /** Noch keine Partie: Wartebereich mit Sitzliste. */
     if (!sicht) {
+      const verlassen = () => {
+        void api.leaveTable(tableId).catch(() => {});
+        onBack();
+      };
+      if (tisch.table?.status !== 'waiting') {
+        return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={verlassen} />;
+      }
       const sitze = tisch.table?.seats ?? [];
       return (
         <SpielRahmen
@@ -964,11 +972,7 @@ export function FeldherrTisch({
           titel={t('feldherr.warten.titel')}
           unter={t('feldherr.warten.unter')}
           akzent={FELDHERR_AKZENT}
-          onBack={() => {
-            // Wer den Wartebereich verlaesst, gibt den Platz frei (siehe unten).
-            void api.leaveTable(tableId).catch(() => {});
-            onBack();
-          }}
+          onBack={verlassen}
           zurueckText={t('feldherr.zurueck')}
         >
           <p className={tisch.error ? 'hb-fehler' : 'spe-text'}>

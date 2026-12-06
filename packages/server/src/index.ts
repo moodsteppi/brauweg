@@ -31,6 +31,7 @@ import { aufraeumen } from './diagnose.js';
 import { faelligeErinnerungen } from './lernpfad.js';
 import { faelligeBrowortErinnerungen } from './browort/dienst.js';
 import { statistikSchreiben } from './statistik.js';
+import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
 import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './hausrunden.js';
 import { AdminListe, adminVertretungAn } from './admin.js';
@@ -191,6 +192,11 @@ async function main(): Promise<void> {
     db,
     runtime,
     vermittlung,
+    arenaReservieren: (arena, namen, online) => {
+      const gateway = arena === 'tanks-online' ? arenen.tanks : arenen.ice;
+      if (!gateway) throw new Error('Arena nicht verfügbar');
+      return gateway.heimrunde(namen, online);
+    },
     arenaWartende: (arena) =>
       (arena === 'tanks-online' ? arenen.tanks : arenen.ice)?.wartendeOnline() ?? 0,
     push,
@@ -287,7 +293,12 @@ async function main(): Promise<void> {
 
   // Tagesstatistik (statistik.ts): Gezaehlt wird im Speicher, abgelegt im
   // Minutentakt. Ein Absturz kostet so hoechstens eine Minute Zaehlung.
-  const statistikTakt = setInterval(() => void statistikSchreiben(db), MINUTE);
+  // Im selben Takt der Satz der Team-Konten, die nicht mitzaehlen (teamkonten.ts).
+  void teamKontenLaden(db);
+  const statistikTakt = setInterval(() => {
+    void statistikSchreiben(db);
+    void teamKontenLaden(db);
+  }, MINUTE);
 
   // Hausrunden (src/hausrunden.ts): immer ein paar offene Doppelkopf-Tische.
   // Vorgabe staging an, Produktion aus (HAUSRUNDEN=an|aus stellt um).

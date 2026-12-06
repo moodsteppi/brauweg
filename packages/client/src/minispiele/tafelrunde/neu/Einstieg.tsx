@@ -187,14 +187,17 @@ export function ErstellenSeite({
           {fehler}
         </p>
       )}
-      <Abschnitt titel={tz('erstellen.plaetze')}>
-        <Wahl
-          name={tz('erstellen.plaetze')}
-          werte={sitzWahl.map((n) => ({ wert: n, text: String(n) }))}
-          wert={sitze}
-          onWahl={onSitze}
-        />
-      </Abschnitt>
+      {/* Nur eine Sitzzahl (seit dem 04.12.2026 vier): keine Wahl anbieten. */}
+      {sitzWahl.length > 1 && (
+        <Abschnitt titel={tz('erstellen.plaetze')}>
+          <Wahl
+            name={tz('erstellen.plaetze')}
+            werte={sitzWahl.map((n) => ({ wert: n, text: String(n) }))}
+            wert={sitze}
+            onWahl={onSitze}
+          />
+        </Abschnitt>
+      )}
       <Abschnitt titel={tz('erstellen.fuerWen')}>
         <Wahl
           name={tz('erstellen.fuerWen')}

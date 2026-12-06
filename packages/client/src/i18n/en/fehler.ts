@@ -118,6 +118,8 @@ export default {
   'error.keineBelohnung': 'There is no reward behind this door.',
   'error.nochKeinSieg': 'Win a game first, then collect.',
   'error.tischNichtInDerApp': "You can't join this table in the app.",
+  'error.arenaNichtVerfuegbar': 'The arena is not available right now. Please try again in a moment.',
+  'error.spielGesperrt': 'This game is still behind an Advent calendar door today.',
   'error.loeschcodeFalsch': 'The code is wrong or has expired.',
   'error.loeschcodeUnnoetig': "This account doesn't use a deletion code.",
   // Der Server prüft das deutsche Wort wörtlich (LOESCH_WORT in
@@ -189,6 +191,7 @@ export default {
   // Parties on the new start page (gruppe/dienst.ts, since #460).
   'error.einladungWeg': 'This invite is no longer valid.',
   'error.gruppeVoll': 'The party is already full.',
+  'error.gruppePasstNicht': 'This game has no table for exactly your party size. Pick bots or online.',
   'error.gruppeZuGross': 'The party is too big for this game.',
   'error.keinFreund': 'You can only invite friends and members of your clan.',
   'error.keineGruppe': "You're not in a party right now.",
@@ -223,4 +226,8 @@ export default {
   'error.schnellspielLeer': 'Keep at least one game switched on for Quick Play.',
   'error.spielUnbekannt': "This game doesn't exist.",
   'error.favoritenVoll': "No more favourites fit in the row. Remove one first.",
+  'error.angebotAbgelaufen': 'This offer has ended. The shop has been refreshed.',
+  'error.angebotUnbekannt': 'This offer does not exist.',
+  'error.angebotSchonGekauft': 'You already bought this bundle.',
+  'error.startgeschenkSchonGeholt': 'You already claimed your welcome gift.',
 } satisfies Woerterbuch;

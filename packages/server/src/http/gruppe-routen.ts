@@ -11,7 +11,7 @@
  *   POST /api/gruppe/bereit               { bereit }
  *   POST /api/gruppe/emote                { emote }
  *   PUT  /api/gruppe/modus                { spiel, art?, config? } — wer führt
- *   POST /api/gruppe/start                { spiel?, art?, config?, auffuellen? } — wer führt: ein Tisch für alle
+ *   POST /api/gruppe/start                { spiel?, art?, config?, auffuellen? (bots | online | keine) } — wer führt: ein Tisch für alle
  *   POST /api/gruppe/suche/abbrechen      wer führt: gemeinsame Mitspielersuche abbrechen
  *
  * Alle Wege hängen am Umfang `startseite-gruppe` (FUNKTION_ZU_ROUTE in
@@ -27,6 +27,8 @@ import type { GameId } from '@brauweg/game-api';
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { entitlementsFor } from '../entitlements.js';
+import { kalenderErlaubt, kalenderGilt } from '../kalender.js';
+import type { ArenaReservieren } from '../gruppe/dienst.js';
 import { forbidden } from '../errors.js';
 import { registry, requireSpielbar, type Plattform } from '../games/registry.js';
 import { EMOTES, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
@@ -41,6 +43,7 @@ export interface GruppenRoutenDeps {
   readonly db: Db;
   readonly runtime: PartyRuntime;
   readonly gruppe?: GruppenDienst;
+  readonly arenaReservieren?: ArenaReservieren;
   /** Die Mitspielersuche — ohne sie füllen nur Bots die freien Plätze. */
   readonly vermittlung?: Vermittlung;
   readonly umfang: Umfang;
@@ -59,12 +62,17 @@ const modusSchema = z.object({
   spiel: z.enum(registry.all().map((meta) => meta.id) as [GameId, ...GameId[]]),
   art: z.string().max(40).nullable().optional(),
   config: z.unknown().optional(),
+  auffuellen: z.enum(['bots', 'online', 'keine']).optional(),
+  // Gewünschte Tischgröße mit Bots (gruppe/dienst.ts, `modus.sitze`).
+  sitze: z.number().int().min(1).max(12).optional(),
+  // Gewünschte Rundenzahl (gruppe/dienst.ts, `modus.runden`).
+  runden: z.number().int().min(1).max(100).optional(),
 });
 /** Start: Modus wie oben, dazu, wer die freien Plätze füllt. */
-const startSchema = modusSchema.partial({ spiel: true }).extend({ auffuellen: z.enum(['bots', 'online']).optional() });
+const startSchema = modusSchema.partial({ spiel: true }).extend({ countdown: z.boolean().optional(), auffuellen: z.enum(['bots', 'online', 'keine']).optional() });
 
 export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): GruppenDienst {
-  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung });
+  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung, arenaReservieren: deps.arenaReservieren });
 
   /**
    * Konto, Anzeigename, getragener Skin und Zubehör — der Name steht auf dem
@@ -145,23 +153,36 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
     return reply.send(dienst.emote(k.id, emote as (typeof EMOTES)[number]));
   });
 
+  app.put('/api/gruppe/arena', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { spiel, auffuellen } = z.object({spiel:z.enum(['ice-clash','tanks-online']), auffuellen:z.enum(['bots','online'])}).parse(request.body);
+    const kalender = deps.umfang.kalender;
+    if (!kalenderErlaubt(kalender, kalenderGilt(kalender, deps.plattform?.(request) ?? 'web'), 'ice-clash', true)) throw forbidden('spielGesperrt');
+    return reply.send(dienst.arenaWaehlen(k.id, k.name, spiel, auffuellen));
+  });
+
   app.put('/api/gruppe/modus', schreiben, async (request, reply) => {
     const k = await konto(request);
-    const { spiel, art, config } = modusSchema.parse(request.body);
-    return reply.send(dienst.modus(k.id, k.name, spiel, art ?? null, config));
+    const { spiel, art, config, auffuellen, sitze, runden } = modusSchema.parse(request.body);
+    return reply.send(dienst.modus(k.id, k.name, spiel, art ?? null, config, auffuellen, sitze, runden));
   });
 
   app.post('/api/gruppe/start', schreiben, async (request, reply) => {
     const k = await konto(request);
     // Kommt der Modus mit, gilt er in diesem Aufruf (kein Wettlauf mit einem früheren PUT /modus).
     const rumpf = request.body ? startSchema.parse(request.body) : {};
-    const wahl = rumpf.spiel ? { spiel: rumpf.spiel, art: rumpf.art ?? null, config: rumpf.config } : undefined;
+    const wahl = rumpf.spiel ? { spiel: rumpf.spiel, art: rumpf.art ?? null, config: rumpf.config, ...(rumpf.sitze ? { sitze: rumpf.sitze } : {}), ...(rumpf.runden ? { runden: rumpf.runden } : {}) } : undefined;
     // Gesperrt ist, was auf dieser Plattform nicht spielbar ist — bis zum 01.12.2026
     // fragte der Gruppenstart das gar nicht, und mit dem strengen Kalender
     // (src/kalender.ts) liesse sich sonst ein Spiel vor seinem Tuerchen starten.
     const spiel = (wahl?.spiel ?? dienst.modusVon(k.id)) as GameId | undefined;
     if (spiel && deps.plattform) requireSpielbar(spiel, deps.plattform(request), deps.umfang);
-    return reply.send(await dienst.starten(k.id, k.name, wahl, rumpf.auffuellen ?? 'bots'));
+    return reply.send(await dienst.starten(k.id, k.name, wahl, rumpf.auffuellen ?? 'bots', rumpf.countdown));
+  });
+
+  app.post('/api/gruppe/countdown/abbrechen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    return reply.send(dienst.countdownAbbrechen(k.id));
   });
 
   app.post('/api/gruppe/suche/abbrechen', schreiben, async (request, reply) => {

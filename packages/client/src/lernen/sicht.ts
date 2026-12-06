@@ -1,7 +1,8 @@
 /**
- * Doppelkopf lernen — was der Client vom Lernpfad zu sehen bekommt.
+ * Lernpfad — was der Client davon zu sehen bekommt.
  *
- * Der Inhalt der Lektionen steht im Modul (game-doppelkopf/src/lernen.ts),
+ * Der Inhalt der Lektionen steht im Modul (game-doppelkopf/src/lernen.ts,
+ * game-tafelrunde/src/lernen.ts),
  * die Serie im Server (lernpfad.ts). Der Client beschreibt beides hier ein
  * zweites Mal, wie jede Sicht (CLAUDE.md), und `vertrag/lernpfad.test.ts`
  * haelt die Beschreibung gegen das Modul.
@@ -14,8 +15,16 @@ export interface LernStichKarte {
   karte: Card;
 }
 
-export type LernSchritt =
-  | { art: 'erklaerung'; titel: string; text: string; karten?: Card[] }
+export type LernTisch =
+  | { art: 'auslage'; oben: Card[]; unten: Card[]; darunter: Card[]; obenDarunter: Card[]; antwortIndex: number[] }
+  | { art: 'board'; hand: Card[]; board: Card[] };
+
+export type LernSchritt = (
+  /**
+   * `karten`: Spielkarten zur Anschauung (Doppelkopf). `einheiten`: Recken aus
+   * dem Tafelrunde-Katalog, der Bildschirm legt das Portraet dazu.
+   */
+  | { art: 'erklaerung'; titel: string; text: string; karten?: Card[]; einheiten?: string[] }
   | {
       art: 'waehlen';
       titel: string;
@@ -33,12 +42,13 @@ export type LernSchritt =
       titel: string;
       text: string;
       karten?: Card[];
+      einheiten?: string[];
       stich?: LernStichKarte[];
       antworten: string[];
       richtig: number;
       hinweis: string;
       merke: string;
-    };
+    }) & { tisch?: LernTisch };
 
 export interface Lektion {
   id: string;

@@ -46,3 +46,18 @@ test('ein Regelsatz ohne zufall bleibt unberuehrt', () => {
   assert.equal(zufallAufgeloest(normal, 5), normal);
   assert.equal(modusVon({ modus: 'zufall' }), 'normal');
 });
+
+test('Nebel-Schach und Secret Dame lassen sich gezielt waehlen (Tom, 05.12.2026)', () => {
+  const art = (id: string) => brochess.meta.spielarten!.find((a) => a.id === id)!.config as BroChessRegeln;
+  assert.equal(modusVon(erstellePartie(art('nebel'), 3).regeln), 'nebel');
+  assert.equal(modusVon(erstellePartie(art('secretdame'), 3).regeln), 'secretDame');
+  assert.equal(art('nebel').bedenkzeitMs, 10 * 60_000);
+});
+
+test('5 Minuten: fünf Minuten je Seite ohne Zuschlag, klassisches Schach (Tom, 06.12.2026)', () => {
+  const fuenf = brochess.meta.spielarten!.find((a) => a.id === 'fuenf')!.config as BroChessRegeln;
+  assert.equal(fuenf.bedenkzeitMs, 5 * 60_000);
+  assert.equal(fuenf.zuschlagMs, 0);
+  assert.equal(modusVon(erstellePartie(fuenf, 1).regeln), 'normal');
+  assert.deepEqual(brochess.meta.spielarten!.map((a) => a.id).slice(0, 4), ['schnell', 'fuenf', 'blitz', 'bullet']);
+});

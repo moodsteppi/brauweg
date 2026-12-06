@@ -12,6 +12,8 @@
  * Wasserspiegel liegt bei Y = 0.
  */
 
+import type { Stadtdeko } from '../stadtbild';
+
 /** Bodenarten. 0–4 sind dieselben Nummern wie `BOEDEN` im Kern. */
 export const BODEN = {
   wasser: 0,
@@ -27,6 +29,12 @@ export const BODEN = {
   erde: 7,
   /** Nackter Fels. */
   fels: 8,
+  /** Stadtplatz: Pflaster mit weichem Rand (Stadtbild, reine Optik). */
+  platz: 9,
+  /** Hof hinter dem Haus: Pflaster und gestampfte Erde. */
+  hof: 10,
+  /** Hausgarten: Beete und dunkles Gras. */
+  garten: 11,
 } as const;
 export type BodenArt = (typeof BODEN)[keyof typeof BODEN];
 
@@ -63,6 +71,11 @@ export interface BuehnenGebaeude {
   ware?: string;
   /** Optional: Der Betrieb steht still (Schild rot umrandet). */
   still?: boolean;
+  /**
+   * Optional: Höhe gegenüber dem Modell (Stadtbild: Häuser am Markt höher, Hütten am Rand flach).
+   * Fehlt er, gilt 1.
+   */
+  hoeheFaktor?: number;
 }
 
 export interface BuehnenSchiff {
@@ -128,6 +141,12 @@ export interface WeltDaten {
   schiffe: BuehnenSchiff[];
   /** Optional: Leute aus dem Kern. Ohne Liste erzeugt die Bühne selbst welche. */
   leute?: BuehnenPerson[];
+  /**
+   * Optional: Mauer, Stege, Boote und Kleinkram des Stadtbilds (`stadtbild.ts`). Die Bühne baut
+   * ihre Netze neu, wenn `stadtbildVersion` hochzählt.
+   */
+  stadtbild?: Stadtdeko;
+  stadtbildVersion?: number;
 }
 
 /**

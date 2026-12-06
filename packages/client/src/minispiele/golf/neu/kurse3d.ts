@@ -43,7 +43,11 @@ export interface Kachelwahl {
 export interface Vorratsteil {
   /** Dateiname ohne Endung unter `<kurs>/modelle/`. */
   modell: string;
-  /** Burghof-Modell, das einspringt, solange das eigene fehlt. Ohne Angabe bleibt der Platz leer. */
+  /**
+   * Burghof-Modell, das einspringt, solange das eigene fehlt. Ohne Angabe bleibt der Platz leer.
+   * `kurs/name` leiht das Modell eines anderen Kurses (`piratenbucht/palme`) — seit dem
+   * 06.12.2026 für die Expertenkurse, damit dort keine Burgmauer und kein Fachwerk steht.
+   */
   ersatz?: string;
   /** Höhe in Einheiten, von–bis; der Generator würfelt dazwischen. Die Modelle sind auf Höhe 1 genormt. */
   hoehe: readonly [number, number];
@@ -56,6 +60,7 @@ export interface Vorratsteil {
 /** Ein Teil mit fester Rolle (Blickfang, Kulissenwand, Hindernisturm, Bahnmauer). */
 export interface Rollenteil {
   modell: string;
+  /** Wie bei `Vorratsteil.ersatz`: Burghof-Modell oder `kurs/name`. */
   ersatz?: string;
   /**
    * Maßstab in Einheiten. Bei Modellen auf Höhe 1 ist das die Höhe; die
@@ -386,7 +391,164 @@ const EISBERG: Kurs3d = {
   deckleiste: { ton: '#ffffff', farbe: '#eef7fd' },
 };
 
-export const KURSE3D: readonly Kurs3d[] = [BURGHOF, PIRATENBUCHT, EISBERG];
+/* --------------------------------------------------------------------------
+ * Wolkeninseln — Expertenkurs (seit dem 06.12.2026): heller, windiger Tag
+ * hoch über einer Wolkendecke.
+ *
+ * Die Kluft zwischen den Inseln ist physikalisch Wasser (Strafschlag, zurück
+ * an die Stelle davor) und hier als Wolkendecke gemalt: `wasser` ist die
+ * Wolkenkachel, `mauer` die Felsunterseite der Inseln, `umland` die
+ * Wolkendecke rund um den Platz, auf der die Klumpen wie Wolkenbäusche liegen.
+ * ----------------------------------------------------------------------- */
+
+const WOLKENINSELN: Kurs3d = {
+  kennung: 'wolkeninseln',
+  ordner: 'wolkeninseln',
+  kacheln: {
+    bahn: { datei: 'bahn', ersatz: 'burgrasen', ersatzTon: '#f2ffe6', farbe: '#5cad4c' },
+    // Ohne eigene Datei eine helle Fläche: Die Burgwiese sähe aus, als stünde der Platz auf festem Land.
+    umland: { datei: 'umland', farbe: '#eef5fd' },
+    platz: { datei: 'platz', ersatz: 'pflaster', ersatzTon: '#eef2f6', farbe: '#c9cdd2' },
+    bande: { datei: 'bande', ersatz: 'holz', ersatzTon: '#f3e2c8', farbe: '#9a6a3a' },
+    // Die Unterseite der Inseln: grauer Fels mit Moos.
+    mauer: { datei: 'mauer', ersatz: 'mauer', ersatzTon: '#c4c0b8', farbe: '#a49c90' },
+    sand: { datei: 'sand', ersatz: 'sand', farbe: '#ecd8a8' },
+    // Die Wolkendecke in der Kluft. Ein blau getöntes Burgwasser wäre hier falsch — lieber reines Weiß.
+    // Leicht abgetönt: in der hellen Mittagssonne war die Kachel sonst reines Weiß ohne Wolkenform.
+    wasser: { datei: 'wasser', farbe: '#f4f8fd', ton: '#cfd9ea' },
+    eis: { datei: 'eis', farbe: '#cfeaf5' },
+    dach: { datei: 'dach', ersatz: 'dach', farbe: '#b8473a' },
+  },
+  panorama: { streifen: ['panorama-1', 'panorama-2'], ersatzTon: '#dcecff' },
+  licht: {
+    sonne: { farbe: '#fff6e2', staerke: 2.0, von: [-11, 22, 9] },
+    umgebung: { farbe: '#f2f8ff', staerke: 0.85 },
+    halbkugel: { oben: '#d8ecff', unten: '#c8d6e6', staerke: 0.7 },
+    himmelOben: '#4b9de8',
+    dunst: '#e6f2fc',
+    nebel: [55, 175],
+    wolken: 1,
+    wolkenfarbe: '#ffffff',
+    laternenAn: false,
+    laternenfarbe: '#ffd27a',
+    glitzer: false,
+  },
+  umland: {
+    // Wolkenbäusche statt Halme.
+    form: 'klumpen',
+    farben: ['#ffffff', '#f4f8fd', '#eaf2fb', '#fbfdff'],
+    tupfen: ['#ffffff', '#fff6d8', '#e6f0ff'],
+  },
+  umlandTon: [1, 1, 1],
+  modelle: {
+    // Ohne eigene Windmühle bleibt der Platz hinter dem Loch frei — ein Burgtor im Himmel sah fremd aus.
+    blickfang: { modell: 'windmuehle', mass: 7.5, breit: 1.29, tief: 0.43 },
+    // Die Felswand der Piratenbucht statt der Burgmauer: Fels passt zu Inseln im Himmel.
+    kulissenwand: { modell: 'felsinsel', ersatz: 'piratenbucht/felswand', mass: 10, breit: 1, tief: 0.5 },
+    hindernisturm: { modell: 'turm', ersatz: 'turm', mass: 2.7, breit: 0.61, tief: 0.61 },
+    bahnmauer: { modell: 'bahnmauer', ersatz: 'bahnmauer' },
+    gross: [
+      { modell: 'bluetenbaum', ersatz: 'baum', hoehe: [4.4, 5.4], breit: 0.87, baum: true },
+      { modell: 'baum', ersatz: 'baum', hoehe: [4.6, 5.6], breit: 0.87, baum: true },
+    ],
+    mittel: [
+      { modell: 'faesser', ersatz: 'faesser', hoehe: [1.3, 1.5], breit: 1 },
+      { modell: 'kisten', ersatz: 'kisten', hoehe: [1.1, 1.3], breit: 1.09 },
+      { modell: 'wegweiser', ersatz: 'wegweiser', hoehe: [1.9, 2.1], breit: 0.75 },
+      { modell: 'busch', ersatz: 'busch', hoehe: [1, 1.25], breit: 1.16 },
+      { modell: 'bank', ersatz: 'bank', hoehe: [1.2, 1.3], breit: 1.3 },
+    ],
+    klein: [
+      { modell: 'blumenbeet', ersatz: 'blumenbeet', hoehe: [0.46, 0.54], breit: 2.73 },
+      { modell: 'busch', ersatz: 'busch', hoehe: [0.9, 1.1], breit: 1.16 },
+    ],
+    zuschauer: { modell: 'zuschauer', ersatz: 'zuschauer', hoehe: [1.2, 1.3], breit: 0.95 },
+    licht: { modell: 'laterne', ersatz: 'laterne', hoehe: [2.8, 3], breit: 0.29 },
+  },
+  fahnen: ['#ff6f6f', '#ffffff', '#4f9fe3'],
+  wimpel: ['#ff6f6f', '#ffd84a', '#4f9fe3', '#ffffff', '#7fd06b'],
+  lochfahne: '#d8322b',
+  matte: ['#f2f6fb', '#2f7a3c'],
+  deckleiste: { ton: '#f6dcb4', farbe: '#b98850' },
+};
+
+/* --------------------------------------------------------------------------
+ * Vulkangipfel — Expertenkurs (seit dem 06.12.2026): Abenddämmerung über
+ * einem Lavasee, warmes Glühen von unten.
+ *
+ * Die Lava ist physikalisch Wasser; `wasser` ist die Lavakachel, `mauer` die
+ * Basaltsäulen, `eis` glattes schwarzes Obsidian, `sand` ein Aschefeld. Die
+ * Laternen bleiben aus — das Abendlicht mit Laternen gehört der Piratenbucht
+ * (probe-bahnen.test.ts), hier leuchtet die Lava.
+ * ----------------------------------------------------------------------- */
+
+const VULKANGIPFEL: Kurs3d = {
+  kennung: 'vulkangipfel',
+  ordner: 'vulkangipfel',
+  kacheln: {
+    bahn: { datei: 'bahn', ersatz: 'burgrasen', ersatzTon: '#e8f0c8', farbe: '#5a8a3c' },
+    // Dunkler Basalt; die Burgwiese wäre falsch, das Pflaster dunkel getönt kommt dem nahe.
+    umland: { datei: 'umland', ersatz: 'pflaster', ersatzTon: '#6a5e58', farbe: '#3e3534' },
+    platz: { datei: 'platz', ersatz: 'pflaster', ersatzTon: '#8a7e78', farbe: '#5a504c' },
+    bande: { datei: 'bande', ersatz: 'holz', ersatzTon: '#c8a888', farbe: '#6a4a30' },
+    mauer: { datei: 'mauer', ersatz: 'mauer', ersatzTon: '#6a605c', farbe: '#4a4240' },
+    // Asche: derselbe Bremser wie Sand, grau.
+    sand: { datei: 'sand', ersatz: 'sand', ersatzTon: '#a8a09a', farbe: '#8e8682' },
+    wasser: { datei: 'wasser', ersatz: 'wasser', ersatzTon: '#ff8a2a', farbe: '#ff6a1a' },
+    // Obsidian: violett glänzend, klar anders als der grüne Bahnboden — aber nicht schwarz:
+    // eine schwarze Brücke über der Lava sah in der Probe aus wie ein Loch.
+    eis: { datei: 'eis', farbe: '#6a5a8e' },
+    dach: { datei: 'dach', ersatz: 'dach', farbe: '#5a2a22' },
+  },
+  panorama: { streifen: ['panorama-1', 'panorama-2'], ersatzTon: '#ff9a6a' },
+  licht: {
+    // Tief und rot aus dem Westen, dazu ein warmes Glühen von unten (Halbkugel).
+    sonne: { farbe: '#ffa060', staerke: 2.1, von: [-14, 10, -12] },
+    umgebung: { farbe: '#ffc0a0', staerke: 0.6 },
+    halbkugel: { oben: '#b48ab8', unten: '#ff7a30', staerke: 0.8 },
+    himmelOben: '#5a3a7a',
+    dunst: '#e8906a',
+    nebel: [45, 160],
+    wolken: 0.6,
+    wolkenfarbe: '#ffb08a',
+    laternenAn: false,
+    laternenfarbe: '#ffb85a',
+    glitzer: false,
+  },
+  umland: {
+    // Basaltbrocken, dazwischen glühende Funken.
+    form: 'klumpen',
+    farben: ['#3a3234', '#4a403e', '#2e282a', '#54484a'],
+    tupfen: ['#ff7a2a', '#ffb040', '#ff5a1a'],
+  },
+  umlandTon: [1, 1, 1],
+  modelle: {
+    // Ohne eigenes Vulkanmodell bleibt der Platz hinter dem Loch frei — ein Burgturm stünde dort falsch,
+    // die Vulkane malt das Panorama.
+    blickfang: { modell: 'vulkan', mass: 7.5, breit: 0.61, tief: 0.61 },
+    // Die Felswand der Piratenbucht statt der Burgmauer.
+    kulissenwand: { modell: 'basaltwand', ersatz: 'piratenbucht/felswand', mass: 10, breit: 1, tief: 0.5 },
+    hindernisturm: { modell: 'basaltsaeule', ersatz: 'turm', mass: 2.5, breit: 0.61, tief: 0.61 },
+    bahnmauer: { modell: 'bahnmauer', ersatz: 'bahnmauer' },
+    // Grüne Laubbäume und Fachwerk stünden auf dem Vulkan falsch; Palmen passen auf eine Vulkaninsel.
+    gross: [{ modell: 'felsnadel', ersatz: 'piratenbucht/palme', hoehe: [5.2, 6.4], breit: 0.96, baum: true }],
+    mittel: [
+      { modell: 'kisten', ersatz: 'kisten', hoehe: [1.1, 1.3], breit: 1.09 },
+      { modell: 'faesser', ersatz: 'faesser', hoehe: [1.3, 1.5], breit: 1 },
+      { modell: 'wegweiser', ersatz: 'wegweiser', hoehe: [1.9, 2.1], breit: 0.75 },
+    ],
+    klein: [{ modell: 'farn', ersatz: 'busch', hoehe: [0.7, 0.9], breit: 1.16 }],
+    zuschauer: { modell: 'zuschauer', ersatz: 'zuschauer', hoehe: [1.2, 1.3], breit: 0.95 },
+    licht: { modell: 'laterne', ersatz: 'laterne', hoehe: [2.8, 3], breit: 0.29 },
+  },
+  fahnen: ['#d8322b', '#1f1a1c', '#f2a23a'],
+  wimpel: ['#d8322b', '#f2a23a', '#1f1a1c', '#f2a23a', '#d8322b'],
+  lochfahne: '#d8322b',
+  matte: ['#3a3234', '#2f6a38'],
+  deckleiste: { ton: '#d8b898', farbe: '#7a5a3e' },
+};
+
+export const KURSE3D: readonly Kurs3d[] = [BURGHOF, PIRATENBUCHT, EISBERG, WOLKENINSELN, VULKANGIPFEL];
 
 /** Der Kurs einer Bahn. Ohne Angabe oder bei unbekannter Kennung der Burghof — die Bühne steht immer. */
 export function kursVon(kennung: string | undefined): Kurs3d {

@@ -351,6 +351,27 @@
       "when": 1796108400000,
       "tag": "0049_quadorle",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796472000000,
+      "tag": "0050_siedlung_stand",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796490000000,
+      "tag": "0051_sitz_verlassen",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796508000000,
+      "tag": "0052_team_konto",
+      "breakpoints": true
     }
   ]
 }

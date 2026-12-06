@@ -4,10 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { api } from './api';
 import { merkeHerkunft } from './herkunft';
+import { meldeBesuch } from './statistik-ereignis';
 import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
-import { starteKlang } from './klang';
+import { musikAn, starteKlang } from './klang';
 import './styles.css';
 import './app-hintergrund.css';
 import './screens/hub-holzrahmen.css';
@@ -18,6 +19,7 @@ import './screens/hub-details.css';
 // bevor irgendetwas klingt, sonst haelt iOS beim ersten Ton die Musik in
 // anderen Apps an. Geladen wird dabei noch nichts.
 starteKlang();
+musikAn(true);
 
 // Ebenfalls vor dem ersten Bild und einmal fuer alles: Ein Knopf, von dem
 // der Finger weit weggezogen wurde, loest nicht aus (siehe druckabbruch.ts).
@@ -33,6 +35,9 @@ horcheAufNachladefehler();
 merkeHerkunft((kennung) => {
   api.herkunftBesuch(kennung).catch(() => undefined);
 });
+
+// Ein Besuch fuer die Tagesstatistik, ohne Kennung (statistik-ereignis.ts).
+meldeBesuch();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Kein Wurzelelement gefunden');
@@ -119,6 +124,8 @@ const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
 const probeGolfNeu = istProbe('golf-neu');
 const probeGolfNeuUi = istProbe('golf-neu-ui');
+// Pinguin-Kartrennen, erster Schnitt ohne Netz (Robin, 06.12.2026) — auch auf staging, damit es am Handy fahrbar ist.
+const probeKart = istProbe('kart');
 const probeBrosiedler = istProbe('brosiedler');
 /** Pinguin-Kegeln ohne Server: `/probe/kegeln?fall=menue|spiel|bots|kurz` (nur im Dev-Server). */
 const probeKegeln = import.meta.env.DEV && istProbe('kegeln');
@@ -211,6 +218,7 @@ const ProbeTafelrundeNeu = lazy(() =>
 );
 /* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
    `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
+const ProbeKart = lazy(() => import('./minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
 const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
 const ProbeGolfNeuUi = lazy(() =>
   import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
@@ -223,12 +231,15 @@ const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) =>
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
-const werkzeug = devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
+const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
+const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe name="Du" schliessen={() => location.assign('/?dev=hub&tab=spiele')} /> : devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
   <ProbeStart />
 ) : devHub ? (
   <ProbeHub />
 ) : probeTafelrundeNeu ? (
   <ProbeTafelrundeNeu />
+) : probeKart ? (
+  <ProbeKart />
 ) : probeGolfNeu ? (
   <ProbeGolfNeu />
 ) : probeGolfNeuUi ? (

@@ -31,7 +31,9 @@ export const BOT_SITZE = 4;
  * Vertrag `tafelrunde-tisch.test.ts` haelt dieselbe Liste des alten
  * Bildschirms fest — diese hier zieht ein eigener Test nach.
  */
-export const SITZ_WAHL = [2, 3, 4, 6, 8] as const;
+// Seit dem 04.12.2026 nur noch vier (SEAT_COUNTS); der Einstieg blendet die
+// Wahl dann aus, weil es nichts zu wählen gibt.
+export const SITZ_WAHL = [4] as const;
 
 /** Takt der Suchabfrage: eine Sekunde, weil daneben die Restzeit laeuft. */
 const SUCH_TAKT_MS = 1000;

@@ -273,7 +273,9 @@ describe('Neues Hub', () => {
     // Bis zum 23.10.2026 hingen diese Einstiege an `inApp` und fehlten hier
     // (docs/release/ios-web-abgleich.md). Diese Datei laeuft ohne Huelle.
     await zeige();
-    expect(screen.getByRole('button', { name: /^Doppelkopf lernen\./ })).toBeInTheDocument();
+    // Seit Emils neuer Startseite (Dezember 2026) fuehrt ein gemeinsamer
+    // Einstieg zu Spiel und Lernpfad statt eines eigenen Doppelkopf-Knopfs.
+    expect(screen.getByRole('button', { name: /^Spiel und Lernpfad wählen\./ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Browort\./ })).toBeInTheDocument();
     fireEvent.click(within(reiter()).getByRole('button', { name: 'Spiele' }));
     await act(async () => {});
@@ -298,8 +300,11 @@ describe('Neues Hub', () => {
     await zeige();
     fireEvent.click(within(reiter()).getByRole('button', { name: 'Shop' }));
     await act(async () => {});
-    expect(screen.getByRole('heading', { name: 'Deine drei Sonderangebote' })).toBeInTheDocument();
+    // Seit Emils Umbau (Dezember 2026) eine einzige Angebotsseite ohne
+    // Reiter, wie in ShopNeu.test.tsx.
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('heading', { name: /^Deine Sonderangebote/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gewöhnliches Angebot aufdecken' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dein tägliches Geschenk' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gratis abholen' })).toBeInTheDocument();
   });
 });

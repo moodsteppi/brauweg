@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '../api';
@@ -582,7 +583,8 @@ export function BroCooked({
     netzRef.current = null;
     lokalUhr.current = 0;
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   const beiEnde = useCallback((stand: Lauf) => {
     setAbschluss(stand);
@@ -636,6 +638,9 @@ export function BroCooked({
   }
 
   if (modus.art === 'tisch' && tisch.view === null) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={verlassen} />;
+    }
     return (
       <BroCookedGruppe
         plaetze={tisch.table?.seats ?? []}

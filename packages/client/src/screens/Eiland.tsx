@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type Suchstand } from '../api';
@@ -310,7 +311,8 @@ export function Eiland({
     setSucht(false);
     setTischId(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   /**
    * Zurueck zur Spielauswahl — und dem Server sagen, dass man weg ist.
@@ -545,6 +547,9 @@ export function Eiland({
   // -------------------------------------------------------------------------
 
   if (!sicht) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={brichAb} />;
+    }
     const besetzt = (tisch.table?.seats ?? []).filter((platz) => platz.accountId).length;
     return (
       <SpielRahmen

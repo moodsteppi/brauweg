@@ -35,7 +35,11 @@ import { SCHAETZ_FRAGEN } from './schaetzen.js';
 import { AUFGABEN } from './wahrheitpflicht.js';
 import { WER_EHER_SPRUECHE } from './wereher.js';
 
-export const ALTBESTAND: Readonly<Record<KatalogName, readonly Inhalt[]>> = {
+/**
+ * Die acht Kataloge, die es am 22.09.2026 gab. Skalen und Zeitstrahl kamen am
+ * 06.12.2026 dazu und haben keinen Altbestand — deshalb Partial.
+ */
+export const ALTBESTAND: Readonly<Partial<Record<KatalogName, readonly Inhalt[]>>> = {
   quiz: QUIZ_FRAGEN,
   imposter: IMPOSTER_WOERTER,
   identitaeten: IDENTITAETEN,

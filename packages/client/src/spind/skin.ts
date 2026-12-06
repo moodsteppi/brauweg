@@ -15,7 +15,7 @@
  */
 
 import type { Getragen } from '../api';
-import { FIGUREN, TEILE, TEIL_STUECK, type Figur, type Teil } from '../startseite/lobby';
+import { FIGUREN, TEILE, type Figur, type Teil } from '../startseite/lobby';
 import { pinguinNeu } from '../startseite/pinguin-schalter';
 
 /** Kennung im Katalog: `skin-<figur>`. */
@@ -82,26 +82,19 @@ export function augenVon(figur: Figur): Augen {
 }
 
 /**
- * Welche Teile des Grundpinguins jemand trägt (Kappe, Brille, BG-Münze) —
- * aus Hut, Brille und Oberteil. Fürs Spielfeld, Profil und Spind; wirkt nur
- * beim neuen Grundpinguin (`hatTeile` in lobby.ts). Nichts angezogen heißt
- * nackt: Ablegen ist am Server `itemId: null`, eine Vorgabe „trägt die Kappe,
- * solange nichts gewählt ist“ ließe sich nie ablegen.
+ * Welche Teile des Grundpinguins jemand trägt (Kappe, Brille, BG-Münze):
+ * immer alle drei. Seit dem 05.12.2026 gibt es keine Hüte und Brillen mehr
+ * im Spind (Robin: „nur Emotes und Skins“), also auch kein Ablegen — Bro ist
+ * immer der ganze Bro. Die Parameter bleiben, damit die Aufrufer (Startseite,
+ * Spind, Emote-Rad) unverändert weiterlaufen; ein alter Konto-Stand ohne
+ * Kappe ließ ihn sonst im Probebetrieb (`?pinguin=neu`) nackt dastehen.
  */
-export function teileVon(getragen: { readonly hut?: string; readonly brille?: string; readonly oberteil?: string }): Teil[] {
-  const ids = [getragen.hut, getragen.brille, getragen.oberteil];
-  return TEILE.filter((t) => ids.includes(TEIL_STUECK[t]));
+export function teileVon(_getragen?: { readonly hut?: string; readonly brille?: string; readonly oberteil?: string }): Teil[] {
+  return [...TEILE];
 }
 
-/**
- * Dasselbe für Mitspieler: Der Gruppenabruf schickt je Mitglied und Freund
- * die getragenen Stücke als Liste (`zubehoer`, gruppe/dienst.ts am Server).
- */
-export function teileAus(zubehoer: readonly string[] | undefined): Teil[] {
-  return TEILE.filter((t) => (zubehoer ?? []).includes(TEIL_STUECK[t]));
+/** Dasselbe für Mitspieler (`zubehoer` vom Gruppenabruf): auch dort immer alle drei. */
+export function teileAus(_zubehoer?: readonly string[]): Teil[] {
+  return [...TEILE];
 }
 
-/** Ist das Stück ein Teil des Grundpinguins (dann gibt es keine gemalte Ebene)? */
-export function istTeil(itemId: string | undefined): boolean {
-  return !!itemId && (Object.values(TEIL_STUECK) as string[]).includes(itemId);
-}

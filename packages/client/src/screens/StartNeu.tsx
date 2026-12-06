@@ -18,6 +18,12 @@ export function bannerFuer(gameId: string): string {
   // auf eine WebP, die es nicht gibt — sonst stuende ein leeres Feld da.
   if (gameId === 'brobluff') return '/brobluff/icon.webp';
   if (gameId === 'dreckbro') return '/broremote/ausbau/dreckbro.webp';
+  // Quadratische Kachel im neuen Look (codex, 02.12.2026); das 3:2-Banner bleibt Titelbild im Menü.
+  if (gameId === 'kegeln') return '/kegeln/kachel.webp';
+  // Bauernskat (04.12.2026): das gemalte Bild der Vorschau, ein eigenes Banner gibt es noch nicht.
+  if (gameId === 'bauernskat') return '/hub/bald-bauernskat.webp';
+  // Mau-Mau (05.12.2026): ebenso das Bild der Vorschau.
+  if (gameId === 'maumau') return '/hub/bald-maumau.webp';
   const name: Record<string, string> = {
     wizard: 'zauberer',
     easypoker: 'poker',
@@ -167,10 +173,10 @@ export function StartNeu({
               {t(onLernen ? 'start.mosaik.lernen' : 'start.spiele.titel')}
             </strong>
             <small>
-              {onLernen ? t('game.doppelkopf') : t('start.spielen.auswahl')}
+              {onLernen ? t('start.mosaik.kurswahl') : t('start.spielen.auswahl')}
             </small>
           </span>
-          <img src="/hub/start-einstiege/lernen.webp" alt="" />
+          <img src="/hub/lernclub.webp" alt="" />
           <RahmenEcken />
         </button>
         <button

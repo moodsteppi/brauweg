@@ -259,6 +259,15 @@ export function kalenderSicht(
   };
 }
 
+/**
+ * Kalenderspiele ohne Spielmodul und ohne eigene Funktion im Umfang: die
+ * Arena Bro Ice Clash (realtime/ice.ts) und Bro Building Battle (ein Teil von
+ * BroRemote). Ohne diese Liste kennt `bekannt` sie nicht, und ihre Tuerchen
+ * (10 und 20, Toms Reihenfolge vom 06.12.2026) standen offen, aber leer da —
+ * ohne Name, Bild und Spielen-Knopf, obwohl der Client sie freischaltet.
+ */
+export const KALENDER_OHNE_MODUL: readonly string[] = ['ice-clash', 'building'];
+
 /** So viele Tuerchen zeigt die Wand mindestens: bis Heiligabend. */
 export const WAND_TAGE = 24;
 

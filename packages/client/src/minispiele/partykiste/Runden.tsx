@@ -36,9 +36,13 @@ import {
   type WerEherSicht,
 } from './sicht';
 import { Buslinie } from './Buslinie';
+import { SitzGesicht } from './Gesicht';
 import { tz, tzAnzahl, zahl } from './text';
 import { KategorienRunde, MehrheitRunde, RegelkartenRunde } from './RundenOhneUhr';
 import { BombeRunde, KoenigsbecherRunde, ZehnSekundenRunde } from './RundenZeitdruck';
+import { KennIchNichtKnopf } from './KennIchNicht';
+import { WellenlaengeRunde } from './Wellenlaenge';
+import { ZeitstrahlRunde } from './Zeitstrahl';
 
 export interface RundenProps {
   sicht: PartykisteSicht;
@@ -50,6 +54,11 @@ export interface RundenProps {
    * dem Server; bei der Bombe schickt er sie absichtlich nicht.
    */
   frist?: number | null;
+  /**
+   * Nur auf staging (seit 06.12.2026): meldet einen Namen bei „Kenn ich nicht"
+   * still als unbekannt (`api.partykisteMelden`). Fehlt sie, wird nur getauscht.
+   */
+  meldeUnbekannt?: (name: string) => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -186,7 +195,10 @@ export function Leute({
           disabled={gesperrt}
           onClick={() => beiWahl(ziel)}
         >
-          {namenFuer(sitze, ziel)}
+          {/* Seit 06.12.2026 als kleines Schild mit Gesicht (tisch-neu.css).
+              Das Gesicht ist aria-hidden: Der Knopf heisst weiter wie der Mensch. */}
+          <SitzGesicht sitze={sitze} sitz={ziel} name={namenFuer(sitze, ziel)} />
+          <span className="pk-person-name">{namenFuer(sitze, ziel)}</span>
         </button>
       ))}
     </div>
@@ -387,7 +399,7 @@ function QuizRunde({ sicht, sitze, sende }: RundenProps): React.JSX.Element {
  * Wer bin ich
  * ----------------------------------------------------------------------- */
 
-function WerBinIchRunde({ sicht, sitze, sende }: RundenProps): React.JSX.Element {
+function WerBinIchRunde({ sicht, sitze, sende, meldeUnbekannt }: RundenProps): React.JSX.Element {
   const daten = sicht.daten as WerBinIchSicht;
   const binDran = sicht.amZug === sicht.sitz;
   const auf = sicht.phase === 'ergebnis';
@@ -422,6 +434,8 @@ function WerBinIchRunde({ sicht, sitze, sende }: RundenProps): React.JSX.Element
             >
               <span className="pk-stirn-name">{name ?? '? ? ?'}</span>
               <span className="pk-stirn-wer">{namenFuer(sitze, sitz)}</span>
+              {/* Seit 06.12.2026: an jedem fremden Namen, den die Sicht als tauschbar nennt. */}
+              <KennIchNichtKnopf sicht={sicht} sitz={sitz} wer={namenFuer(sitze, sitz)} sende={sende} melde={meldeUnbekannt} />
             </div>
           ),
         )}
@@ -868,5 +882,10 @@ export function Runde(props: RundenProps): React.JSX.Element {
       return <ZehnSekundenRunde {...props} />;
     case 'koenigsbecher':
       return <KoenigsbecherRunde {...props} />;
+    /* Die zwei vom 06.12.2026 — der Schluessel wirft Regler und Antippen je Runde weg. */
+    case 'wellenlaenge':
+      return <WellenlaengeRunde key={props.sicht.rundeNr} {...props} />;
+    case 'zeitstrahl':
+      return <ZeitstrahlRunde key={props.sicht.rundeNr} {...props} />;
   }
 }

@@ -36,6 +36,8 @@ export default {
   'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.kegeln': 'Strike mit Pinguinen',
   'spielwahl.zusatz.dreckbro': 'Pinguine einsauen',
+  'spielwahl.zusatz.bauernskat': 'Skat zu zweit',
+  'spielwahl.zusatz.maumau': 'Der Klassiker für 2–5',
   'spielwahl.spieler': '{spanne} Spieler',
   'spielwahl.prosubway.bald': 'Allein · Münzen fürs Hub',
   'spielwahl.mehrkampf.unter': 'Runden aus mehreren Spielen',
@@ -82,6 +84,10 @@ export default {
   'spielwahl.seite.tisch': 'Tisch',
   'spielwahl.seite.zumSpiel': 'Zum Spiel',
   'spielwahl.seite.lernen': 'Doppelkopf lernen',
+  'spielwahl.seite.lernen.tafelrunde': 'Tafelrunde lernen',
+  'spielwahl.seite.lernen.bauernskat': 'Bauernskat lernen',
+  'spielwahl.seite.lernen.easypoker': 'Poker lernen',
+  'spielwahl.seite.lernen.skat': 'Skat lernen',
   'spielwahl.seite.rangliste': 'Rangliste {spiel}',
   'spielwahl.seite.deutschland': 'Deutschland',
   'spielwahl.seite.ranglisteLaedt': 'Rangliste wird geladen…',
@@ -90,6 +96,8 @@ export default {
 
   'einstieg.zurueck': 'Zurück',
 
+  'sammlung.kartenalbum': 'Kartenalbum',
+  'sammlung.kartenAnsehen': 'Karten ansehen',
   'sammlung.uebersichtText': 'Alles an seinem Platz. Öffne einen Bereich, um deinen Stil zu ändern.',
   'sammlung.deinStil': 'Deine ausgewählte Ausstattung',
   'sammlung.aktuell': 'AUSGEWÄHLT',

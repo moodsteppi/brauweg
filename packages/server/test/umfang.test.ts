@@ -96,12 +96,13 @@ test('ausserhalb des Umfangs ist ein Spiel auf beiden Plattformen aus, innerhalb
   assert.equal(freigabeAuf('skat', 'web', nurDoko), 'aus');
   assert.equal(freigabeAuf('skat', 'app', nurDoko), 'aus');
   assert.equal(freigabeAuf('doppelkopf', 'web', nurDoko), freigabeAuf('doppelkopf', 'web', ALLES));
-  // Der Umfang nimmt nur weg: Zauberer steht in der App auf bald und bleibt
+  // Der Umfang nimmt nur weg: Eiland steht in der App auf bald und bleibt
   // es, auch wenn es im Umfang steht. (Bis zum 23.10.2026 stand hier BroChess
-  // auf der Webseite — das ist dort seitdem spielbar.)
-  const mitZauberer = lies('wizard').umfang;
-  assert.equal(freigabeAuf('wizard', 'app', mitZauberer), 'bald');
-  assert.equal(freigabeAuf('wizard', 'app', mitZauberer), freigabeAuf('wizard', 'app', ALLES));
+  // auf der Webseite, bis zum 04.12.2026 Zauberer in der App — beide sind
+  // dort seitdem spielbar.)
+  const mitEiland = lies('eiland').umfang;
+  assert.equal(freigabeAuf('eiland', 'app', mitEiland), 'bald');
+  assert.equal(freigabeAuf('eiland', 'app', mitEiland), freigabeAuf('eiland', 'app', ALLES));
 });
 
 // ---------------------------------------------------------------------------
@@ -221,6 +222,8 @@ const AUFRUFE: readonly { funktion: string; method: 'GET' | 'POST' | 'PATCH'; ur
   { funktion: 'flyingbro', method: 'POST', url: '/api/flyingbro/kauf', payload: { id: 'fernrohr' } },
   // Die Ergebnis-Route traegt die Muenzen und Meilen — ihre Sperre darf nicht ungeprueft bleiben.
   { funktion: 'flyingbro', method: 'POST', url: '/api/flyingbro/ergebnis', payload: { levelId: 'w1-01', geschafft: true, punkte: 1000, verschossen: 1 } },
+  { funktion: 'brosiedler', method: 'GET', url: '/api/brosiedler' },
+  { funktion: 'brosiedler', method: 'POST', url: '/api/brosiedler/platz/0', payload: { kopf: { name: 'a', takt: 0, gespeichert: 1, bewohner: 0, stufe: 0, saat: 1 }, daten: 'eA==' } },
   { funktion: 'clankrieg', method: 'GET', url: '/api/clubs/00000000-0000-0000-0000-000000000000/war' },
   { funktion: 'clankrieg', method: 'POST', url: '/api/clubs/00000000-0000-0000-0000-000000000000/war/search' },
   { funktion: 'clanchat', method: 'GET', url: '/api/clubs/00000000-0000-0000-0000-000000000000/messages' },
@@ -508,7 +511,7 @@ const RELEASE =
  * Ohne `mehrkampf` seit dem 28.11.2026: Er ist als BroweG-Bock spielbar
  * (src/bock/) und steht nicht mehr in der Spielliste.
  */
-const RELEASE_BALD = ['backgammon', 'bauernskat', 'maumau', 'phase10', 'romme', 'schafkopf'];
+const RELEASE_BALD = ['backgammon', 'phase10', 'romme', 'schafkopf'];
 
 test('die Release-Zeile kennt der Start ganz — keine Kennung wird als unbekannt gemeldet', () => {
   /*
@@ -523,7 +526,7 @@ test('die Release-Zeile kennt der Start ganz — keine Kennung wird als unbekann
   assert.match(umfangZeile(lies('skat,mau-mau').umfang, ['mau-mau']), /; UMFANG unbekannt: mau-mau$/);
 });
 
-test('mit der Release-Zeile: fuenf Spiele spielbar, sechs Titel mit Stimme — auf Webseite und App', async (t) => {
+test('mit der Release-Zeile: acht Spiele spielbar, vier Titel mit Stimme — auf Webseite und App', async (t) => {
   const s = await setup(RELEASE);
   t.after(() => s.close());
 
@@ -532,7 +535,7 @@ test('mit der Release-Zeile: fuenf Spiele spielbar, sechs Titel mit Stimme — a
       id: string; availability: string; abstimmbar: boolean;
     }[];
     const spielbar = liste.filter((g) => g.availability === 'playable').map((g) => g.id).sort();
-    assert.deepEqual(spielbar, ['brochess', 'doppelkopf', 'dreckbro', 'filler', 'skat'], plattform);
+    assert.deepEqual(spielbar, ['bauernskat', 'brochess', 'doppelkopf', 'dreckbro', 'filler', 'maumau', 'schwimmen', 'skat'], plattform);
     const bald = liste.filter((g) => g.availability === 'preview');
     assert.deepEqual(bald.map((g) => g.id).sort(), RELEASE_BALD, plattform);
     for (const titel of bald) {

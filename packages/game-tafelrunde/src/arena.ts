@@ -183,6 +183,49 @@ export function arenaAbstand(a: number, b: number): number {
 }
 
 /**
+ * Die Felder auf der Geraden von `von` durch `durch`, `laenge` Schritte weit
+ * (ohne `von` selbst), soweit sie in der Arena liegen — fuer den Feuerstrahl.
+ *
+ * Gerechnet in Kubus-Koordinaten (wie `hexAbstand`): je Schritt ein Punkt auf
+ * der Geraden, auf das naechste Feld gerundet. Auf exakt halben Werten haengt
+ * das Runden an der Richtung, deshalb rechnet Seite 1 gespiegelt — aus
+ * demselben Grund wie bei `arenaNachbarnFuer`, sonst traefe der Strahl der
+ * einen Seite andere Felder als der gespiegelte der anderen.
+ */
+export function arenaLinie(von: number, durch: number, laenge: number, seite: Seite): number[] {
+  if (seite === 1) {
+    return arenaLinie(gespiegelterPlatz(von), gespiegelterPlatz(durch), laenge, 0).map(gespiegelterPlatz);
+  }
+  const kubus = (platz: number): [number, number] => {
+    const reihe = Math.floor(platz / ARENA_SPALTEN);
+    return [(platz % ARENA_SPALTEN) - Math.floor(reihe / 2), reihe];
+  };
+  const d = arenaAbstand(von, durch);
+  if (d === 0 || laenge <= 0) return [];
+  const [q0, r0] = kubus(von);
+  const [q1, r1] = kubus(durch);
+  const raus: number[] = [];
+  for (let k = 1; k <= laenge; k++) {
+    const q = q0 + ((q1 - q0) * k) / d;
+    const r = r0 + ((r1 - r0) * k) / d;
+    const s = -q - r;
+    let rq = Math.round(q);
+    let rr = Math.round(r);
+    const rs = Math.round(s);
+    const dq = Math.abs(rq - q);
+    const dr = Math.abs(rr - r);
+    const ds = Math.abs(rs - s);
+    if (dq > dr && dq > ds) rq = -rr - rs;
+    else if (dr > ds) rr = -rq - rs;
+    if (rr < 0 || rr >= ARENA_REIHEN) break;
+    const spalte = rq + Math.floor(rr / 2);
+    if (spalte < 0 || spalte >= ARENA_SPALTEN) break;
+    raus.push(rr * ARENA_SPALTEN + spalte);
+  }
+  return raus;
+}
+
+/**
  * Wo ein Brettplatz dieser Seite in der Arena liegt.
  *
  * Seite 0 rutscht hinter Haelfte und Luecke nach unten, Seite 1 wird

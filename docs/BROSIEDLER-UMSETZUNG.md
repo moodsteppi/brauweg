@@ -58,8 +58,19 @@ ein Paket ist später reines Verschieben. Der Grund: Ein neues Workspace-Paket
 braucht `npm install` auf jedem Rechner (CLAUDE.md, fehlender Symlink). Das
 war für eine Nacht ohne Aufsicht zu riskant.
 
-Gespeichert wird zuerst **auf dem Gerät** (`localStorage`, drei Plätze). Die
-Server-Tabelle `siedlung_stand` aus dem Plan kommt danach.
+Gespeichert wird **auf dem Gerät** (`localStorage`, drei Plätze). Seit dem
+05.12.2026 sichert `oberflaeche/wolke.ts` zusätzlich am Server (Tabelle
+`siedlung_stand`, Migration 0050, Route `/api/brosiedler` als Funktion
+`brosiedler` im Umfang). Das Gerät bleibt maßgeblich: Hochgeladen wird 20 s
+nach einer Sicherung und sofort beim Wechsel in den Hintergrund, gzip-gepackt
+(Demo-Siedlung: 535 kB roh, 60 kB gepackt). Beim Öffnen des Menüs gewinnt je
+Platz der neuere Stand; Löschen bleibt am Server als Grabstein, damit ein
+zweites Gerät den Platz nicht wieder hochlädt. Anders als im Plan: Der Stand
+liegt als gepackter Text, nicht als jsonb — der Server liest ihn nie.
+
+Klänge (`oberflaeche/klaenge.ts`, seit 05.12.2026) nehmen nur vorhandene Töne
+aus `klang.ts`: Bauen, Abriss, Fehler, Blätter, Aufstieg, Inseln, Piraten. Je
+Auffrischen klingt nur der wichtigste Ton, derselbe höchstens alle 1,5 s.
 
 ## Ordner
 

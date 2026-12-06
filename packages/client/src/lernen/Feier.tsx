@@ -7,7 +7,8 @@ import { merkeGefeiert } from './gefeiert';
 import './lernen.css';
 
 /**
- * Die Feier zum Doko-Meister — einmal je Geraet.
+ * Die Feier zum Lern-Meister (bis 03.12.2026 „Doko-Meister“, seit es den
+ * Lernpfad je Spiel gibt, neutral — Robin) — einmal je Geraet.
  *
  * Das Outfit kann auf zwei Wegen kommen: am Ende einer Lektion (dann feiert
  * LektionSpieler.tsx selbst) oder am Ende einer Uebungsrunde. Im zweiten Fall
@@ -33,13 +34,13 @@ export function MeisterFeier({ outfit, onClose, onAngezogen }: { outfit: readonl
   };
 
   return (
-    <div className="hb-voll ln-lektion" role="dialog" aria-modal="true" aria-label="Doko-Meister">
+    <div className="hb-voll ln-lektion" role="dialog" aria-modal="true" aria-label="Lern-Meister">
       <div className="ln-lektion-rolle">
         <div className="ln-ende ln-feier">
           <div className="ln-feier-pinguin">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={13} titel="Pinguin als Doko-Meister" />
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={13} titel="Pinguin als Lern-Meister" />
           </div>
-          <h2>Doko-Meister!</h2>
+          <h2>Lern-Meister!</h2>
           <p>Sieben Tage am Stück Doppelkopf gelernt. Dein Pinguin hat sich Doktorhut und Meisterrobe verdient - beides liegt jetzt in deinem Kleiderschrank.</p>
         </div>
       </div>

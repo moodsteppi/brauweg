@@ -60,14 +60,15 @@ test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen
       'kegeln',
       'dreckbro',
       'wuerfelglanz',
+      'bauernskat',
+      'maumau',
+      'schwimmen',
     ],
   );
   assert.deepEqual(
     preview.map((meta) => meta.id).sort(),
     [
       'backgammon',
-      'bauernskat',
-      'maumau',
       'phase10',
       'romme',
       'schafkopf',

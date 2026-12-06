@@ -177,9 +177,9 @@ export interface Freund {
 
 /** Beispiel-Freunde der Probe — keine echten Konten. */
 export const BEISPIEL_FREUNDE: readonly Freund[] = [
-  { id: 'robin', name: 'Robin', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'robin', name: 'Fiete', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'anne', name: 'Anne', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'tom', name: 'Tom', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
+  { id: 'tom', name: 'Kalle', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
   { id: 'luisa', name: 'Luisa', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
   { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
   { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
@@ -187,12 +187,14 @@ export const BEISPIEL_FREUNDE: readonly Freund[] = [
 ];
 
 /** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
-export const GRUPPE_MAX = 8;
+export const GRUPPE_MAX = 12;
 
 export interface Modus {
   readonly spiel: string;
   readonly name: string;
-  readonly kategorie: 'karten' | 'echtzeit' | 'party' | 'denken';
+  readonly kategorie: 'karten' | 'echtzeit' | 'party' | 'denken' | 'solo' | 'arena' | 'remote';
+  readonly ziel?: string;
+  readonly bild?: string;
   readonly min: number;
   readonly max: number;
   /** Unterwahl (Golf: Kurs). */
@@ -212,16 +214,22 @@ export const MODI: readonly Modus[] = [
       { id: 'burghof', name: 'Burghof' },
       { id: 'piratenbucht', name: 'Piratenbucht' },
       { id: 'eisberg', name: 'Eisberg' },
+      { id: 'wolkeninseln', name: 'Wolkeninseln' },
+      { id: 'vulkangipfel', name: 'Vulkangipfel' },
     ],
   },
   { spiel: 'partykiste', name: 'Partykiste', kategorie: 'party', min: 2, max: 12 },
-  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 2, max: 8 },
+  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 4, max: 4 },
   { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
   { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
   { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
   // Seit 01.12.2026 auch in der App (Emile) — im Modus-Menü, sobald ihr Kalender-Türchen offen ist.
   { spiel: 'cambio', name: 'Cambio', kategorie: 'karten', min: 2, max: 6 },
+  { spiel: 'wuerfelglanz', name: 'Würfelglanz', bild: '/hub/banner-wuerfelglanz.webp', kategorie: 'denken', min: 1, max: 6 },
   { spiel: 'dreckbro', name: 'DreckBro', kategorie: 'karten', min: 2, max: 5 },
+  { spiel: 'bauernskat', name: 'Bauernskat', kategorie: 'karten', min: 2, max: 2 },
+  { spiel: 'schwimmen', name: 'Schwimmen', kategorie: 'karten', min: 2, max: 9, bild: '/kartentisch/schwimmen/abend-am-see.webp' },
+  { spiel: 'maumau', name: 'Mau-Mau', kategorie: 'karten', min: 2, max: 5 },
   {
     spiel: 'kegeln',
     name: 'Pinguin-Kegeln',
@@ -238,6 +246,10 @@ export const MODI: readonly Modus[] = [
 /** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
 export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
   if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
+  if (modus.ziel) {
+    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : 'Auf diesem Gerät';
+    return {art: 'passt', text};
+  }
   if (gruppe < modus.min) {
     const fehlen = modus.min - gruppe;
     return { art: 'bots', text: fehlen === 1 ? '1 Bot füllt auf' : `${fehlen} Bots füllen auf` };
@@ -306,12 +318,16 @@ function plaetzeRoh(anzahl: number): Platz[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Welche gemalten 2D-Posen geliefert sind — je Figur. Leer heißt: diese Figur
+ * Welche gemalten 2D-Posen geliefert sind — je Figur. Seit dem 06.12.2026
+ * haben alle Skins alle acht (codex-Bilder nach der Vorlage `stand` des Skins
+ * und der Pose des Grundpinguins, `D:/Claude/entwuerfe/skin-emotes/`): Bis
+ * dahin hatten sie nur Stand, Winken und Jubeln, und Tanzen, Lachen & Co.
+ * zeigten mit Skin nur den stehenden Pinguin (Robin: „Emotes zum Teil kaputt“). Leer heißt: diese Figur
  * steht weiter als 3D-Blatt auf der Bühne. Eintragen erst, wenn die Datei
  * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
  * eine Datei, die es nicht gibt — CLAUDE.md).
  */
-export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','jubeln'],'robin':['stand','winken','jubeln'],'mia':['stand','winken','jubeln'],'tom':['stand','winken','jubeln'],'lea':['stand','winken','jubeln'],'jonas':['stand','winken','jubeln']};
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'robin':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'mia':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'tom':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'lea':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'jonas':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball']};
 
 /** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
 export const TEILE_2D: readonly Teil[] = ['kappe','brille','muenze'];

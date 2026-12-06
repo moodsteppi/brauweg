@@ -46,11 +46,10 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function zeige(gems = 500): { onGeaendert: ReturnType<typeof vi.fn>; onTagesmarkt: ReturnType<typeof vi.fn> } {
+function zeige(gems = 500): { onGeaendert: ReturnType<typeof vi.fn> } {
   const onGeaendert = vi.fn();
-  const onTagesmarkt = vi.fn();
-  render(<Spind me={probeKonto({ gems, avatar: {} })} onClose={vi.fn()} onGeaendert={onGeaendert} onTagesmarkt={onTagesmarkt} />);
-  return { onGeaendert, onTagesmarkt };
+  render(<Spind me={probeKonto({ gems, avatar: {} })} onClose={vi.fn()} onGeaendert={onGeaendert} />);
+  return { onGeaendert };
 }
 
 it('kauft einen Skin erst nach Rückfrage in Edelsteinen und zieht ihn gleich an', async () => {
@@ -86,7 +85,7 @@ it('zieht einen schon gekauften Skin ohne Kauf an', async () => {
   const kauf = vi.spyOn(api, 'buyItem');
   const an = vi.spyOn(api, 'wear').mockResolvedValue({ ok: true, avatar: { skin: 'skin-robin' } });
   zeige();
-  fireEvent.click(await screen.findByRole('button', { name: /Robin, gekauft/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Fiete, gekauft/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Anziehen' }));
   await waitFor(() => expect(an).toHaveBeenCalledWith('skin', 'skin-robin'));
   expect(kauf).not.toHaveBeenCalled();
@@ -97,12 +96,13 @@ it('der Start-Pinguin gehört allen und ist ohne Skin angezogen', async () => {
   expect(await screen.findByRole('button', { name: 'Bro, angezogen' })).toBeTruthy();
 });
 
-it('einen Hut, den man nicht hat, gibt es im Tagesmarkt — zum Münzpreis', async () => {
-  const { onTagesmarkt } = zeige();
-  fireEvent.click(screen.getByRole('button', { name: 'Hüte' }));
-  fireEvent.click(await screen.findByRole('button', { name: /120 Münzen/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Im Tagesmarkt ansehen' }));
-  expect(onTagesmarkt).toHaveBeenCalledWith('hut-strohhut');
+it('hat nur noch die Reiter Skins und Emotes', async () => {
+  // Seit dem 05.12.2026 (Robin): Hüte, Brillen und Oberteile sind raus, auch
+  // wenn der Shop sie noch als Regal schickt.
+  zeige();
+  await screen.findByRole('button', { name: /Anne/ });
+  const reiter = screen.getByRole('navigation', { name: 'Fächer' });
+  expect([...reiter.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Skins', 'Emotes']);
 });
 
 it('merkt sich das Öffnen, damit das Fähnchen „Neu“ im Profil verschwindet', async () => {

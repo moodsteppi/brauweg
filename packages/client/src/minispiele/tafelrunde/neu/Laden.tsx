@@ -8,9 +8,9 @@
  * bekommen. Ob man bereit ist, sagt die Fuellung (gruen = bereit) und das
  * `aria-label`, nicht mehr eine Beschriftung.
  *
- * IM KAMPF gibt es den Laden zweimal (Robin: „schmale Leiste, aufklappbar"):
- * zugeklappt als `Shopleiste` — die fuenf Karten klein, ein Tipp klappt auf —
- * und aufgeklappt als dieser Laden ohne Bereit-Haken, mit Zuklappen-Griff.
+ * IM KAMPF ist es derselbe Laden in derselben Groesse (seit dem 05.12.2026,
+ * Robin: die Ansicht soll beim Kampfstart nicht umspringen). Die schmale,
+ * aufklappbare Shopleiste davor ist weg.
  *
  * SEIT DEM 27.11.2026 ABENDS (Robin nach dem Spiel am iPhone) gibt es weder
  * „Neu wuerfeln" noch „Rang steigern": Die Feldplaetze wachsen mit der Runde
@@ -37,7 +37,7 @@
 
 import { useState } from 'react';
 
-import { kartenBild, kartenRahmen } from '../../../figuren3d/grafik-neu';
+import { kartenBild, kartenBildFokus, kartenRahmen } from '../../../figuren3d/grafik-neu';
 import type { EigeneSicht, Einheit } from '../sicht';
 import { einheitName, rollenName, tz } from '../text';
 import {
@@ -81,7 +81,16 @@ function Kartenbild({ einheit }: { einheit: Einheit }): React.JSX.Element {
   const pfad = kartenBild(einheit.id);
   const [kaputt, setKaputt] = useState<string | null>(null);
   if (pfad && pfad !== kaputt) {
-    return <img className={stil.splash} src={pfad} alt="" onError={() => setKaputt(pfad)} />;
+    const fokus = kartenBildFokus(einheit.id);
+    return (
+      <img
+        className={stil.splash}
+        src={pfad}
+        alt=""
+        style={fokus ? { objectPosition: fokus } : undefined}
+        onError={() => setKaputt(pfad)}
+      />
+    );
   }
   return <Figur einheit={einheit} klasse={stil.portraetFigur} />;
 }
@@ -89,6 +98,7 @@ function Kartenbild({ einheit }: { einheit: Einheit }): React.JSX.Element {
 /** Eine Porträtkarte im Laden. */
 export function Portraetkarte({
   einheit,
+  ladenplatz,
   kaufbar,
   verschmilzt,
   trifft,
@@ -97,6 +107,8 @@ export function Portraetkarte({
   onBlatt,
 }: {
   einheit: Einheit | undefined;
+  /** Fuer den Kaufflug (Kaufflug.tsx): Von hier startet die Einheit. */
+  ladenplatz?: number;
   kaufbar: boolean;
   /** Mit diesem Kauf ist die letzte fehlende Kopie da. */
   verschmilzt: boolean;
@@ -117,6 +129,7 @@ export function Portraetkarte({
   return (
     <li
       className={stil.karte}
+      data-ladenplatz={ladenplatz}
       data-rahmen={kostenStufe(einheit.kosten)}
       /* Gibt es das Rahmenbild, traegt der Knopf keinen eigenen Rand — sonst
          saehe man zwei (Stylesheet, `.karteKnopf`). */
@@ -224,7 +237,6 @@ export function Laden({
   trifft,
   onKauf,
   onBlatt,
-  onZuklappen,
 }: {
   eigenes: EigeneSicht;
   plaetze: number;
@@ -236,17 +248,10 @@ export function Laden({
   trifft: (marke: string, einheitId?: string) => boolean;
   onKauf: (platz: number) => void;
   onBlatt: (platz: number) => void;
-  /** Nur im Kampf, aufgeklappt: zurueck zur schmalen Leiste. */
-  onZuklappen?: () => void;
 }): React.JSX.Element {
   const bankVoll = !eigenes.bank.includes(null);
   return (
-    <section className={stil.laden} aria-label={tz('laden.titel')} data-aufgeklappt={onZuklappen ? '' : undefined}>
-      {onZuklappen && (
-        <button type="button" className={stil.ladenGriff} onClick={onZuklappen} aria-label={tz('neu.ladenZu')}>
-          <i aria-hidden="true" />
-        </button>
-      )}
+    <section className={stil.laden} aria-label={tz('laden.titel')}>
       {/* Seit dem 28.11.2026 keine Kopfzeile mehr (Robin: „brauchen wir doch
           beides nicht"): Gold steht dauerhaft oben rechts am Tisch, auch im
           Kampf („die sollten dauerhaft rechts bleiben"), „Feld 6/6" im
@@ -260,6 +265,7 @@ export function Laden({
             <Portraetkarte
               key={platz}
               einheit={einheit}
+              ladenplatz={platz}
               kaufbar={darf}
               verschmilzt={id ? fehlen(id) === 1 : false}
               trifft={trifft}
@@ -271,47 +277,5 @@ export function Laden({
         })}
       </ol>
     </section>
-  );
-}
-
-/**
- * Der zugeklappte Laden im Kampf: die fuenf Karten klein, Gold daneben, das
- * Ganze EIN Knopf, der aufklappt. Gekauft wird hier nicht — eine 40 px
- * schmale Karte ist zu klein, um sie sicher zu treffen, und ein Fehlkauf
- * kostet Gold. Die Arena darueber bleibt dabei moeglichst gross.
- */
-export function Shopleiste({
-  eigenes,
-  plaetze,
-  katalog,
-  onOeffnen,
-}: {
-  eigenes: EigeneSicht;
-  plaetze: number;
-  katalog: Record<string, Einheit>;
-  onOeffnen: () => void;
-}): React.JSX.Element {
-  return (
-    <button type="button" className={stil.shopleiste} onClick={onOeffnen} aria-label={tz('neu.ladenOeffnen')}>
-      <span className={stil.shopleisteKarten} aria-hidden="true">
-        {Array.from({ length: plaetze }, (_, platz) => {
-          const id = eigenes.laden[platz] ?? null;
-          const einheit = id ? katalog[id] : undefined;
-          return (
-            <span key={platz} className={stil.miniKarte} data-rahmen={einheit ? kostenStufe(einheit.kosten) : undefined} data-leer={einheit ? undefined : ''}>
-              {einheit && (
-                <>
-                  <Figur einheit={einheit} klasse={stil.miniFigur} />
-                  <em>{preisVon(einheit)}</em>
-                </>
-              )}
-            </span>
-          );
-        })}
-      </span>
-      <span className={stil.shopleistePfeil} aria-hidden="true">
-        ▴
-      </span>
-    </button>
   );
 }

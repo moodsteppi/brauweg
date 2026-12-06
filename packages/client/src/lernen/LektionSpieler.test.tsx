@@ -116,7 +116,7 @@ describe('LektionSpieler', () => {
     expect(await screen.findByText('Lektion geschafft!')).toBeTruthy();
     expect(screen.getByText('1 Fehlversuch')).toBeTruthy();
     expect(lektionFertig).toHaveBeenCalledTimes(1);
-    expect(lektionFertig).toHaveBeenCalledWith('probe');
+    expect(lektionFertig).toHaveBeenCalledWith('probe', 'doppelkopf');
     expect(onGeschafft).toHaveBeenCalledWith(TAG);
   });
 
@@ -163,6 +163,55 @@ describe('LektionSpieler', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onUebung).not.toHaveBeenCalled();
+  });
+
+  it('Tafelrunde: Recken als Bild, Abschluss auf dem eigenen Weg, Partie statt Runde', async () => {
+    // Robin, 03.12.2026: ein Lernpfad je Spiel. Statt Karten zeigt ein Schritt
+    // Recken; die Uebung ist eine ganze Partie.
+    lektion.mockResolvedValue({
+      ...LEKTION,
+      id: 'ziel',
+      schritte: [{ art: 'erklaerung', titel: 'Deine Truppe', text: 'Lies.', einheiten: ['dorfwache', 'gibtsnicht'] }],
+    });
+    const { container } = render(
+      <LektionSpieler
+        spiel="tafelrunde"
+        lektionId="ziel"
+        deck={DECKS[0]!}
+        onClose={vi.fn()}
+        onGeschafft={vi.fn()}
+        onUebung={vi.fn(() => Promise.resolve())}
+        onAnziehen={vi.fn()}
+      />,
+    );
+    await screen.findByText('Deine Truppe');
+    expect(lektion).toHaveBeenCalledWith('ziel', 'tafelrunde');
+    // Nur der Recke mit Bild — fuer den unbekannten bleibt der Platz leer.
+    const bilder = [...container.querySelectorAll<HTMLImageElement>('.ln-recke')].map((b) => b.getAttribute('src'));
+    expect(bilder).toEqual(['/tafelrunde/neu/karten/bild/dorfwache.webp']);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    });
+    expect(lektionFertig).toHaveBeenCalledWith('ziel', 'tafelrunde');
+  });
+
+  it('die Tafelrunde-Uebung startet eine Partie', async () => {
+    lektion.mockResolvedValue({ ...LEKTION, id: 'erste-partie', uebung: true, schritte: [LEKTION.schritte[0]!] });
+    const onUebung = vi.fn(() => Promise.resolve());
+    render(
+      <LektionSpieler
+        spiel="tafelrunde"
+        lektionId="erste-partie"
+        deck={DECKS[0]!}
+        onClose={vi.fn()}
+        onGeschafft={vi.fn()}
+        onUebung={onUebung}
+        onAnziehen={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Partie starten' }));
+    expect(onUebung).toHaveBeenCalledTimes(1);
   });
 
   it('eine Lektion ohne Schritte meldet sich nicht als geschafft', async () => {

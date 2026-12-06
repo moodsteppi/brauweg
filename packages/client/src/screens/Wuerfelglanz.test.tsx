@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { erstelle, handeln, sicht, erlaubt, type Partie } from '@brauweg/game-wuerfelglanz';
 import { api } from '../api';
-import { WuerfelglanzMenue, WuerfelglanzPartie, Wuerfel } from './Wuerfelglanz';
+import * as netz from '../useTable';
+import { Wuerfelglanz, WuerfelglanzMenue, WuerfelglanzPartie, Wuerfel } from './Wuerfelglanz';
 vi.mock('../klang', () => ({ spiele: vi.fn() }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 beforeEach(() => {
@@ -96,4 +97,25 @@ it('verdeckt die Würfel vor jedem ersten Wurf und zeigt erst danach echte Augen
   rerender(<WuerfelglanzPartie {...props} sicht={sicht(neuerZug, 0)} aktionen={erlaubt(neuerZug, 0)} />);
   expect(screen.getByRole('img', { name: 'Würfelbecher mit fünf verdeckten Würfeln' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Würfel 1:/ })).not.toBeInTheDocument();
+});
+
+it('führt vom zugeteilten Tisch nach bestätigtem Verlassen direkt nach Hause', async () => {
+  const parti = erstelle(1, 21);
+  const onBack = vi.fn();
+  const socket = vi.spyOn(netz, 'useTable');
+  const verbindung = { table: { status: 'running', seats: [] }, connected: true };
+  socket.mockReturnValue({ ...verbindung, view: null } as unknown as ReturnType<typeof netz.useTable>);
+  vi.spyOn(api, 'tischMitCode').mockResolvedValue({ table: { joinCode: 'GLANZ5' } } as Awaited<ReturnType<typeof api.tischMitCode>>);
+  vi.spyOn(api, 'leaveTable').mockResolvedValue({ ok: true });
+  const spiel = <Wuerfelglanz startTisch="runde" onBack={onBack} />;
+  const { rerender } = render(spiel);
+  expect(screen.getByRole('status')).toHaveTextContent('Tisch wird aufgebaut');
+  expect(screen.queryByText('Allein spielen')).toBeNull();
+  socket.mockReturnValue({ ...verbindung, view: { view: sicht(parti, 0), legalActions: erlaubt(parti, 0) } } as unknown as ReturnType<typeof netz.useTable>);
+  rerender(<Wuerfelglanz startTisch="runde" onBack={onBack} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Runde verlassen' }));
+  await waitFor(() => expect(onBack).toHaveBeenCalledOnce());
+  expect(api.leaveTable).toHaveBeenCalledWith('runde');
+  expect(screen.queryByText('Allein spielen')).toBeNull();
 });

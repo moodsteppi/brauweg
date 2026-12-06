@@ -198,8 +198,8 @@ kamen nahtlos. Gefälle = größter Unterschied der vier Viertel im Grauwert.
 
 ## 5. Geliefert: 3D-Modelle
 
-`public/brosiedler/modelle/<id>.glb` (nah) und `<id>-fern.glb` (fern), für
-alle 38 Gebäude und 3 Schiffe. Strecke und Skripte unter
+`public/brosiedler/modelle/<id>.glb` (nah), `<id>-mittel.glb` (seit 05.12.2026,
+siehe 5.5) und `<id>-fern.glb` (fern), für alle 38 Gebäude und 3 Schiffe. Strecke und Skripte unter
 `art/brosiedler/modelle/` (gitignored), abgeleitet von
 `art/golf-neu/modelle/` (Golf-Arbeitsbaum, dort unverändert):
 
@@ -209,6 +209,7 @@ teile.txt          eine Zeile je Teil mit den Schaltern für teil.sh
 alle.sh [id…]      arbeitet teile.txt ab, überspringt Fertiges (werk/<id>/fertig.txt)
 teil.sh <id> …     ein Teil: putzen, TripoSG, verkleinern, färben, Export, Vorschau
 fern.sh [id…]      Fern-Fassung aus der fertigen Form (900 Dreiecke, 256 px)
+mittel.mjs         Mittelstufe und Quantisierung aus dem fertigen glb (siehe 5.5)
 sperre.sh <befehl> führt einen Befehl unter der GPU-Sperre aus
 fern.py            (verworfen) Blender-Verkleinern des texturierten Netzes, siehe fern.sh
 seite.py           Seitenansicht auf Augenhöhe (Prüfung, ob flache Teile waagerecht liegen)
@@ -224,8 +225,9 @@ Teil warten die Skripte 20 s, damit Golf abwechselnd drankommt.
 ### 5.1 Konvention
 
 - glTF 2.0 binär, **Y oben**, ein Netz, ein Material (rau 0,85, kein
-  Metall), Grundfarbe als JPEG im glb. Kein Draco, kein Meshopt, keine
-  Quantisierung (siehe 5.4).
+  Metall), Grundfarbe als JPEG im glb. Kein Draco, kein Meshopt. Volle und
+  mittlere Fassung sind seit dem 05.12.2026 quantisiert (`KHR_mesh_quantization`,
+  siehe 5.5), die Fernfassung nicht.
 - **Eingang nach +Z** (die Seite aus dem Konzeptbild), Fuß auf y = 0, in X
   und Z mittig.
 - **Grundfläche:** Die größere Kante in X/Z ist 1, 2 oder 3 Einheiten (=
@@ -355,6 +357,9 @@ Zusammen: nah 16,1 MB, fern 2,8 MB (41 Teile).
    reißt an ihnen. Aus Spielentfernung fällt es kaum auf, von nah schon. Mehr
    Startwerte oder ein Konzept mit schlichterem Dach (ohne Knauf und
    Gaube an der Spitze) wären der nächste Versuch.
+   **Seit dem 05.12.2026 für Fachwerkhaus, Bürgerhaus, Goldschmied und
+   Wirtshaus gelöst** (Abschnitt 5.6). Der Kerzenzieher sah von nah sauber
+   genug aus und blieb, wie er war.
 2. **Rückseiten sind gespiegelt** (Vorgabe von `faerben.py`). Viele
    Gebäude haben deshalb hinten eine zweite Tür. Die Rückseite ist außerdem
    unschärfer, wo TripoSR färbt: Netze am Fischer, Seitenwände vom Lagerhaus,
@@ -385,6 +390,93 @@ Zusammen: nah 16,1 MB, fern 2,8 MB (41 Teile).
    Imkerei, Mosterei, Felder, Gruben, Minen und Wachturm haben deshalb
    keine. Bei den 19 leuchten teils auch Messingkappen an den Dachecken als
    kleine Punkte mit.
+
+Punkt 5 ist seit dem 05.12.2026 gelöst: `alsFloat` in `buehne/geometrie.ts`
+wandelt die quantisierten Attribute vor dem Einpassen zurück in float.
+
+### 5.5 Mittelstufe (05.12.2026)
+
+Robin: „die KI-Grafik nochmal überprüfen und glätten“. Die Fernfassung aus
+`fern.sh` ist neu eingefärbt (Rückseite TripoSR, matschig) und hat Splitter und
+Löcher im Dach, weil 900 Dreiecke ohne Topologieschutz zu wenig für die Form
+sind. Man sah sie nicht nur weit draußen: Sobald die 90 vollen Modelle
+vergeben waren, stand sie schon ab Kameraabstand 10 im Bild, auf „niedrig“
+sogar überall.
+
+`mittel.mjs` vereinfacht deshalb das **fertige volle Modell mit seiner
+Textur** (meshoptimizer über gltf-transform, UV-Nähte bleiben heil) auf rund
+45 % der Dreiecke und verkleinert nur die Textur (höchstens 512 px, Leuchtkarte
+halb so groß). Farben und Rückseite sind dieselben wie nah.
+
+```
+node mittel.mjs <voll.glb> <ziel-mittel.glb> r0.45 512   # Mittelstufe
+node mittel.mjs <voll.glb> <voll.glb> 0 0                # nur quantisieren
+```
+
+- Weniger geht nicht: Der Atlas aus `faerben.py` hat so viele Inseln, dass
+  das Vereinfachen bei rund 45–50 % an den Nähten hängen bleibt. Über die
+  Nähte hinweg (meshoptimizer „Permissive“) kam man auf 30 %, die Textur
+  zerfiel dabei aber in Streifen.
+- Mittelstufe 1.800–3.200 Dreiecke, 512 px, 130–230 kB. Die Bühne zeigt sie
+  hinter den vollen Modellen bis `abst/√n` 64 (hoch), 50 (mittel) bzw. 34
+  (niedrig), höchstens 220/140/70 Stück. Ganz draußen bleibt die alte
+  Fernfassung: Dort kostete die Mittelstufe doppelt so viele Dreiecke
+  (gemessen 5,0 statt 2,4 Mio. bei Kameraabstand 90) und war nicht zu
+  unterscheiden.
+- Die vollen Modelle sind nur quantisiert (Lage 14 Bit, Normalen 10, UV 14),
+  rund 17 % kleiner. Zusammen wuchs der Ordner von 19 auf 23 MB.
+- Schatten werfen volle und mittlere Modelle über den Stellvertreter der
+  Fernfassung (`Stufe.schatten`, jetzt 800 Plätze je Art).
+
+### 5.6 Glatte Dächer (05.12.2026)
+
+Robin: „Dachsplitter Brosiedler“. Die Splitter aus 5.4 Punkt 1 stecken schon
+in der rohen TripoSG-Form: Sie baut Schindeldächer als Buckel, Spalten und
+lose Balken, und das Vereinfachen auf 4000–5000 Dreiecke macht daraus
+Scherben, an denen die Textur reißt.
+
+`modelle/dach.py` ersetzt deshalb vor dem Vereinfachen die Dachhaut durch ein
+glattes Walmdach und lässt den Rest der Form stehen:
+
+1. Grundriss: kleinstes umschließendes Rechteck der oberen Hälfte, daraus
+   Lage und Drehung des Daches.
+2. Traufe: Von der obersten Schicht, die mindestens 80 % der größten Breite
+   hat, nach unten, solange die Form noch breiter wird. (Von 50 % aus blieb
+   die Suche am Schornstein hängen, und beim Goldschmied ist das Schild
+   breiter als das Haus.) `--traufe X` setzt sie von Hand als Anteil der Höhe.
+3. Neigung: aus einer Höhenkarte (80 × 80, Median 7 × 7) je Richtungspaar
+   symmetrisch geschätzt und auf ±30 % der mittleren Neigung begrenzt. Vier
+   freie Neigungen machten das Dach schief (2,19 gegen 0,58).
+4. Alles, was im neuen Dach oder knapp darüber liegt, fliegt raus, dazu flache
+   Reste dicht unter der Dachfläche. Von den abgetrennten Teilen bleibt nur,
+   was deutlich übersteht und überwiegend senkrecht ist (Schornsteine,
+   Türmchen); Gauben und Giebelbrocken verschwinden. `--hart` schneidet in
+   einem breiteren Band (Bürgerhaus mit Stufengiebel).
+5. Dachflächen, Traufbrett und Unterseite werden neu gebaut, fein unterteilt
+   (Kante höchstens 4 % der kurzen Seite), damit `faerben.py` genug Texel hat.
+   Gauben und Stufengiebel kommen danach als Farbe aus dem Konzeptbild zurück.
+
+In `teile.txt` heißt das `--dach` (dazu `--dach-traufe X`, `--dach-hart`);
+`teil.sh` legt `form-dach.obj` neben `form.obj`, und `fern.sh` nimmt sie, wenn
+sie da ist. Neu gebaut sind voll, mittel und fern für Fachwerkhaus,
+Bürgerhaus, Goldschmied und Wirtshaus (voll 309–396 kB, mittel 163–186 kB,
+fern 66–70 kB). Die alten Werkstände liegen unter `werk/<name>-vordach/`.
+
+Was nicht geholfen hat:
+
+- **Andere Startwerte.** 22–39 Startwerte je Haus durchprobiert: Die Splitter
+  wandern, sie verschwinden nicht.
+- **Voxel-Remesh** vor dem Vereinfachen: glättet, reißt aber Löcher in dünne
+  Wände.
+- **Glätten (Taubin) vor dem Vereinfachen:** Die Spalten bleiben, nur weicher.
+
+Offen:
+
+- An manchen Traufen bleibt ein heller Saum (kommt aus `faerben.py`, steht
+  so an allen Modellen).
+- Die Rückseite des Goldschmieds ist etwas blass (TripoSR).
+- Der Knauf auf der Spitze des Fachwerkhauses ist weg.
+- Am iPhone noch nicht angesehen.
 
 ## 6. Archiv (gitignored, noch nicht nach `brauweg-art` übertragen)
 

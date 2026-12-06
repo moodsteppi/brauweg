@@ -1,5 +1,6 @@
+import { aktiviereLernprobe, probeLerntage } from './lernprobe';
 import { useState } from 'react';
-import { ApiError, api, SLOTS, WAPPEN, type ActiveTable, type Getragen, type Shop, type Kauftruhe, type Me, type Schnellspielstand, type Slot, type Suchstand, type WarView, type WegGrad, type WegStufe } from '../../api';
+import { ApiError, api, SLOTS, WAPPEN, type ActiveTable, type Angebote, type Getragen, type Shop, type Kauftruhe, type Me, type Schnellspielstand, type Slot, type Suchstand, type WarView, type WegGrad, type WegStufe } from '../../api';
 import { GameSelect, type Tab } from '../../screens/GameSelect';
 import { EinstiegKontext, type EinstiegUmfeld } from '../../screens/EinstiegEcke';
 import { ProbeEinstieg } from './ProbeEinstieg';
@@ -31,6 +32,8 @@ const AUFGABE = (id: string, ziel: number, fortschritt: number, betrag: number, 
   abgeholt,
   belohnung: { waehrung: 'coins' as const, betrag },
 });
+aktiviereLernprobe();
+
 api.quests = async () => ({
   tag: '2026-09-26',
   offeneBelohnung: 10,
@@ -172,6 +175,40 @@ api.buyItem = async (id, waehrung) => {
   spindProbe.besitz.add(id);
   return { itemId: id, bezahlt: skin[1], waehrung, stand: spindProbe.gems };
 };
+/**
+ * Sonderangebote wie `server/src/angebote.ts` im Advent: Winterpaket und
+ * Startpaket gegen Edelsteine, Paket der Woche gegen Münzen, Deal des Tages.
+ * Gekauft wird im Speicher wie im Spind.
+ */
+const angeboteProbe = { gekauft: new Set<string>(), start: false };
+const probeAngebote = (): Angebote => {
+  const hat = (id: string) => ({ id, besessen: spindProbe.besitz.has(id) });
+  return {
+    pakete: [
+      { id: 'paket-winter', art: 'saison', nameKey: 'angebot.paket-winter', waehrung: 'gems', stuecke: ['aura-schneeflocken', 'schuhe-schlittschuhe', 'lobbyemote-schneeball'].map(hat), muenzen: 500, wert: 192, preis: 129, gekauft: angeboteProbe.gekauft.has('paket-winter'), endetAm: '2027-01-06T23:00:00.000Z' },
+      { id: 'paket-start', art: 'start', nameKey: 'angebot.paket-start', waehrung: 'gems', stuecke: [hat('skin-lea')], muenzen: 1500, wert: 350, preis: 199, gekauft: angeboteProbe.gekauft.has('paket-start'), endetAm: null },
+      { id: 'woche-kaminabend', art: 'woche', nameKey: 'angebot.woche-kaminabend', waehrung: 'coins', stuecke: ['blatt-eiche', 'szene-kaminzimmer', 'ruecken-schiefer'].map(hat), muenzen: 0, wert: 1065, preis: 799, gekauft: angeboteProbe.gekauft.has('woche-kaminabend'), endetAm: '2026-12-13T23:00:00.000Z' },
+    ],
+    deal: { itemId: 'skin-tom', slot: 'skin', seltenheit: 'episch', normalpreis: 450, preis: 338, rabatt: 25, besessen: spindProbe.besitz.has('skin-tom'), endetAm: '2026-12-10T23:00:00.000Z' },
+    startgeschenk: { betrag: 50, geholt: angeboteProbe.start },
+  };
+};
+api.buyAngebot = async (angebotId) => {
+  const paket = probeAngebote().pakete.find((p) => p.id === angebotId);
+  if (!paket || paket.preis === null) throw new ApiError('angebotUnbekannt', 'error.angebotUnbekannt', 404);
+  if (paket.waehrung === 'gems') {
+    if (spindProbe.gems < paket.preis) throw new ApiError('gemsInsufficient', 'fehler.gemsInsufficient', 409);
+    spindProbe.gems -= paket.preis;
+  }
+  angeboteProbe.gekauft.add(angebotId);
+  for (const s of paket.stuecke) spindProbe.besitz.add(s.id);
+  return { angebotId, waehrung: paket.waehrung, bezahlt: paket.preis, stuecke: paket.stuecke.map((s) => s.id), muenzen: paket.muenzen, stand: { coins: 2480, gems: spindProbe.gems, broJetons: 0 } };
+};
+api.startgeschenk = async () => {
+  angeboteProbe.start = true;
+  spindProbe.gems += 50;
+  return { gems: 50, stand: { coins: 2480, gems: spindProbe.gems, broJetons: 0 } };
+};
 api.shop = async () => ({
   muenzpakete: [{"id":"muenzen-klein","nameKey":"shop.muenzen-klein","gibt":{"waehrung":"coins","betrag":500},"cents":null,"gems":35,"coins":null,"bonus":null,"kaufbar":true},{"id":"muenzen-mittel","nameKey":"shop.muenzen-mittel","gibt":{"waehrung":"coins","betrag":1500},"cents":null,"gems":100,"coins":null,"bonus":5,"kaufbar":true},{"id":"muenzen-gross","nameKey":"shop.muenzen-gross","gibt":{"waehrung":"coins","betrag":4000},"cents":null,"gems":250,"coins":null,"bonus":12,"kaufbar":true}],
   jetonpakete: [{"id":"brojetons-klein","nameKey":"shop.brojetons-klein","gibt":{"waehrung":"broJetons","betrag":500},"cents":null,"gems":null,"coins":40,"bonus":null,"kaufbar":true},{"id":"brojetons-mittel","nameKey":"shop.brojetons-mittel","gibt":{"waehrung":"broJetons","betrag":1500},"cents":null,"gems":null,"coins":100,"bonus":20,"kaufbar":true},{"id":"brojetons-gross","nameKey":"shop.brojetons-gross","gibt":{"waehrung":"broJetons","betrag":5000},"cents":null,"gems":null,"coins":280,"bonus":43,"kaufbar":true}],
@@ -179,6 +216,7 @@ api.shop = async () => ({
   paesse: [{"id":"vip-pass","nameKey":"shop.vip-pass","gibt":null,"cents":499,"gems":null,"coins":null,"bonus":null,"kaufbar":false},{"id":"season-pass","nameKey":"shop.season-pass","gibt":null,"cents":null,"gems":150,"coins":null,"bonus":null,"kaufbar":false}],
   truhen: [{"id":"truhe-silber","grad":"silber","nameKey":"truhe.silber","gems":25,"von":250,"bis":500},{"id":"truhe-gold","grad":"gold","nameKey":"truhe.gold","gems":60,"von":650,"bis":1150},{"id":"truhe-diamant","grad":"diamant","nameKey":"truhe.diamant","gems":150,"von":1700,"bis":2800}] as Kauftruhe[],
   kurs: 15,
+  angebote: probeAngebote(),
   regale: (SLOTS.map((slot) => ({
     slot,
     stuecke: TEILE.filter(([s]) => s === slot).map(([s, id, coins, besessen]) => ({
@@ -306,7 +344,9 @@ if (PROBE.has('markt')) {
     }) });
   api.marktAufdecken = async id => { aufgedeckt.add(id); return api.tagesmarkt(); };
   api.marktGratis = async () => { gratis = true; return { coins: 25, stand: 2505 }; };
-  api.buyItem = async (id, waehrung) => { gekauft.add(id); return { itemId: id, bezahlt: MARKT_PROBE.find(a => a.artikel?.id === id)?.preis ?? 0, waehrung, stand: 1000 }; };
+  // Edelsteine gehen an den Spind-Kauf oben (Besitz und Stand im Speicher), Münzen an den Markt.
+  const kaufMitSteinen = api.buyItem;
+  api.buyItem = async (id, waehrung, tag) => { if (waehrung === 'gems') return kaufMitSteinen(id, waehrung, tag); gekauft.add(id); return { itemId: id, bezahlt: MARKT_PROBE.find(a => a.artikel?.id === id)?.preis ?? 0, waehrung, stand: 1000 }; };
   const truhenVorher = api.chests;
   api.chests = async () => { const truhen = await truhenVorher(); return { ...truhen, tag: { ...truhen.tag, geholt: holz } }; };
   api.openChest = async () => { holz = true; return { chestId: 'tag', grad: 'holz', coins: 3, stand: 2483 }; };
@@ -553,6 +593,7 @@ export function ProbeHub(): React.JSX.Element {
   // Wie die Wurzel App: Umschalten zeichnet das ganze Hub neu.
   useSprache();
   const [me, setMe] = useState(() => probeKonto({
+    lernen: {serie: probeLerntage(), heuteGespielt: probeLerntage() > 0, belohnt: false, ziel: 7},
     displayName: 'Eisvogel',
     coins: 2480,
     gems: spindProbe.gems,
@@ -574,7 +615,7 @@ export function ProbeHub(): React.JSX.Element {
   // `/api/me` der Probe: das Konto mit dem Stand von oben (Tisch, Favoriten).
   probeKontoJetzt = me;
   /* Wie reload() in App.tsx: Nach Verlassen, Favorit oder Zahnrad kommt der neue Stand. */
-  const neuLaden = (): void => setMe((alt) => ({ ...alt, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
+  const neuLaden = (): void => setMe((alt) => ({ ...alt, lernen: {serie: probeLerntage(), heuteGespielt: probeLerntage() > 0, belohnt: false, ziel: 7}, ...probeVorlieben(), avatar: spindProbe.avatar, gems: spindProbe.gems }));
   const nichts = (): void => undefined;
   const suche = new URLSearchParams(window.location.search);
   const anfangsTab = (suche.get('tab') as Tab | null) ?? undefined;

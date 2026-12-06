@@ -45,7 +45,12 @@ import { uebungGespielt } from '../lernpfad.js';
 import { einsatzVon, zahleAus, zieheEinsatz } from '../brojetons.js';
 import { verbucheBestleistungen } from '../bestleistung.js';
 import { spielZaehlen } from '../herkunft.js';
-import { type Ausgang, partieBeginnZaehlen, tischart, zaehle } from '../statistik.js';
+import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
+
+/** Die Menschen eines Tisches fuer den Team-Abzug der Statistik (src/teamkonten.ts). */
+function menschenAm(party: LiveParty): (string | null)[] {
+  return party.seats.filter((sitz) => !sitz.permanentBot).map((sitz) => sitz.accountId);
+}
 import { zuletztEintragen } from '../zuletzt.js';
 
 export interface RuntimeOptions {
@@ -125,7 +130,8 @@ export interface LiveParty {
   segmentsWritten: number;
   /**
    * Uebungstisch aus dem Lernpfad (`istUebungstisch`): endet nach der ersten
-   * Runde, und die zaehlt fuer die Lernserie der Menschen am Tisch.
+   * Runde, und die zaehlt fuer die Lernserie der Menschen am Tisch. Ein Spiel
+   * ohne Runden (Tafelrunde) zaehlt am Ende der Partie (afterAction).
    */
   readonly uebung: boolean;
   /**
@@ -497,7 +503,7 @@ export class PartyRuntime {
     partieBeginnZaehlen({
       spiel: liveParty.gameId,
       tischart: this.tischart(liveParty),
-      menschen: seats.filter((seat) => seat.accountId && !seat.isBot).length,
+      konten: seats.filter((seat) => seat.accountId && !seat.isBot).map((seat) => seat.accountId),
       botStufe: botPlaetze.length > 0 ? liveParty.botLevel : null,
       config: rs.config,
       vorgabe: module.defaultConfig(),
@@ -791,9 +797,16 @@ export class PartyRuntime {
   private async afterAction(party: LiveParty): Promise<void> {
     const rundeVorbei = await this.persist(party);
     await touch(this.db, party.tableId);
-    if (rundeVorbei && party.uebung) await this.uebungZaehlen(party);
+    const fertig = party.module.isFinished(party.state);
+    // Ein Spiel ohne Runden meldet keine Abschnitte (Tafelrunde: ein Turnier
+    // bis zum Letzten, `completedSegments` fehlt) — dort zaehlt die Uebung am
+    // Ende der Partie. Doppelkopf endet nach der ersten Abrechnung ohnehin
+    // (endAfterRound), zaehlt also nie doppelt.
+    if (party.uebung && (rundeVorbei || (fertig && !party.module.completedSegments))) {
+      await this.uebungZaehlen(party);
+    }
 
-    if (party.module.isFinished(party.state)) {
+    if (fertig) {
       await this.finish(party, 'abgeschlossen');
       return;
     }
@@ -864,7 +877,10 @@ export class PartyRuntime {
     // sie dauerhaft, koennten nie drei Timeouts hintereinander auflaufen, und
     // die Verlassen-Regel liefe ins Leere. `botControlled` ist deshalb nur
     // eine Anzeige, kein Steuerflag.
-    const isBot = !seat || !seat.accountId || seat.permanentBot || party.leftSeats.has(actor);
+    // Spiele ohne Bot-Vertretung (`meta.ohneBotVertretung`, Tafelrunde): Ein
+    // Menschensitz wird nie von einem Bot gespielt, auch nicht nach dem Verlassen.
+    const menschOhneBot = ohneBotVertretung(party) && !!seat?.accountId && !seat.permanentBot;
+    const isBot = !menschOhneBot && (!seat || !seat.accountId || seat.permanentBot || party.leftSeats.has(actor));
 
     /*
      * Verdeckte Vertretung (admin.ts): Der Bot zieht, aber nach aussen laeuft
@@ -872,7 +888,7 @@ export class PartyRuntime {
      * Eine Schachuhr gibt es an Doppelkopf-Tischen nicht; wo doch, spielt
      * der Bot ganz normal mit der Uhr (Weg darunter), das faellt dort nicht auf.
      */
-    if (!isBot && party.vertreten.has(actor) && this.uhrRest(party, actor) === null) {
+    if (!isBot && !menschOhneBot && party.vertreten.has(actor) && this.uhrRest(party, actor) === null) {
       const bisPhaseV = party.phaseDeadline === null ? null : Math.max(0, party.phaseDeadline - Date.now());
       const denkzeit = this.menschlicheDenkzeit(party);
       if (bisPhaseV === null || denkzeit <= bisPhaseV) {
@@ -1051,7 +1067,7 @@ export class PartyRuntime {
     // geht es ohnehin weiter.
     const botSeat = party.seats.find(
       (seat) =>
-        (!seat.accountId || seat.permanentBot || party.leftSeats.has(seat.index)) &&
+        (!seat.accountId || seat.permanentBot || (party.leftSeats.has(seat.index) && !ohneBotVertretung(party))) &&
         party.module.legalActions(party.state, seat.index).length > 0,
     );
     if (botSeat) {
@@ -1118,6 +1134,8 @@ export class PartyRuntime {
     if (!party || party.finished) return false;
     const seat = this.seatOf(party, accountId);
     if (seat === null || party.leftSeats.has(seat)) return false;
+    // Tafelrunde & Co.: Auch ein Admin wird nicht vertreten (`meta.ohneBotVertretung`).
+    if (ohneBotVertretung(party)) return false;
     if (party.vertreten.has(seat)) return true;
     party.vertreten.add(seat);
     // Ist er gerade dran, zieht der Bot diesen Zug schon — nicht erst den naechsten.
@@ -1190,6 +1208,14 @@ export class PartyRuntime {
     if (party.finished || !this.live.has(party.tableId)) return;
 
     if (!party.absentSince.has(seat)) party.absentSince.set(seat, Date.now());
+    if (ohneBotVertretung(party)) {
+      // Kein Bot für Menschen: Die Zeit zählt nur als Abwesenheit, und der
+      // Tisch wartet weiter (die Phasenfrist des Spiels kommt ohnehin früher).
+      const weg = party.absentSince.get(seat)!;
+      if (Date.now() - weg >= this.opts.absenceMs) this.markLeft(party, seat);
+      this.schedule(party);
+      return;
+    }
     party.botControlled.add(seat);
 
     const wegSeit = party.absentSince.get(seat)!;
@@ -1210,10 +1236,20 @@ export class PartyRuntime {
   markLeft(party: LiveParty, seat: number): void {
     if (party.leftSeats.has(seat)) return;
     party.leftSeats.add(seat);
-    party.botControlled.add(seat);
+    // Ohne Bot-Vertretung spielt niemand für den Sitz — dann auch kein Bot-Zeichen.
+    if (!ohneBotVertretung(party)) party.botControlled.add(seat);
     party.state = party.module.markLeft(party.state, seat);
     if (!hatBotSitze(party)) party.endAfterRound = true;
     this.emit(party.tableId);
+  }
+
+  async verlasseLaufendenTisch(tableId: string, accountId: string): Promise<void> {
+    const party = this.get(tableId) ?? await this.resume(tableId);
+    const seat = this.seatOf(party, accountId);
+    if (seat === null) throw forbidden('notSeated');
+    if (party.finished || party.leftSeats.has(seat)) return;
+    this.markLeft(party, seat);
+    await this.afterAction(party);
   }
 
   /** Kontoloeschung waehrend laufender Partie gilt als Verlassen. */
@@ -1247,7 +1283,7 @@ export class PartyRuntime {
     party.turnDeadline = null;
     party.phaseDeadline = null;
     this.live.delete(tableId);
-    zaehle('online_runde_beendet', {
+    zaehleAmTisch(menschenAm(party), 'online_runde_beendet', {
       spiel: party.gameId,
       modus: this.tischart(party),
       ergebnis: 'abgebrochen',
@@ -1390,7 +1426,7 @@ export class PartyRuntime {
     for (const platz of party.seats) {
       if (!platz.accountId || platz.permanentBot) continue;
       try {
-        await uebungGespielt(this.db, platz.accountId);
+        await uebungGespielt(this.db, platz.accountId, new Date(), party.gameId);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error(`Lernserie an Tisch ${party.tableId}, Sitz ${platz.index}:`, err);
@@ -1407,7 +1443,7 @@ export class PartyRuntime {
     party.finished = true;
     // Vor allem anderen: Scheitert unten die Abrechnung, ist die Partie
     // trotzdem zu Ende (statistik.ts).
-    zaehle('online_runde_beendet', {
+    zaehleAmTisch(menschenAm(party), 'online_runde_beendet', {
       spiel: party.gameId,
       modus: this.tischart(party),
       ergebnis: ausgang,
@@ -1738,4 +1774,9 @@ export class PartyRuntime {
     if (!party) throw notFound('partyNotRunning');
     return party;
   }
+}
+
+/** Spielt in diesem Spiel nie ein Bot für einen Menschen? Siehe `GameMeta.ohneBotVertretung`. */
+function ohneBotVertretung(party: LiveParty): boolean {
+  return party.module.meta.ohneBotVertretung === true;
 }

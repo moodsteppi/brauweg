@@ -11,6 +11,8 @@ import { anfangsstandNeu, wendeAnNeu } from './abspielen';
 import { FLUG_MS, geschosseIm } from './Geschosse';
 import { KATALOG } from './testdaten';
 import { ZOOM_MAX, begrenze } from './zoom';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 describe('Reichweite beim Ziehen', () => {
   it('zeigt bei Reichweite 1 genau die Nachbarn, ohne das eigene Feld', () => {
@@ -97,5 +99,20 @@ describe('Zoomen', () => {
     expect(begrenze({ skala: 1, x: 80, y: -40 }, 300, 500)).toEqual({ skala: 1, x: 0, y: 0 });
     // Doppelt: auf jeder Seite ragt eine halbe Arena ueber.
     expect(begrenze({ skala: 2, x: 999, y: -999 }, 300, 500)).toEqual({ skala: 2, x: 150, y: -250 });
+  });
+});
+
+describe('Stilblatt', () => {
+  it('hat die Grundregeln der Bank — ohne sie steht sie als nackte Liste da', () => {
+    // Am 29.11.2026 ging der ganze Block mit `.sockel` verloren (#453), und am
+    // iPhone stand die Bank als 1.–8. mit riesigen Figuren (Robin, 03.12.).
+    // Von der Platte gelesen (wie App.pakete.test.ts): Vitest liefert ein
+    // `.module.css` auch mit `?raw` nicht als Text.
+    const zeilen = readFileSync(resolve(process.cwd(), 'src/minispiele/tafelrunde/neu/neu.module.css'), 'utf8')
+      .split(/\r?\n/)
+      .map((z) => z.trimEnd());
+    for (const regel of ['.bank {', '.bankplatz {', '.bankEinheit .feldFigur {']) {
+      expect(zeilen).toContain(regel);
+    }
   });
 });

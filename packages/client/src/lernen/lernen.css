@@ -693,3 +693,71 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Recken der Tafelrunde in einer Lektion (lernen/spiele.ts, 03.12.2026):
+   Kartenbilder nebeneinander, so gross wie die Spielkarten des Doppelkopf-Pfads. */
+.ln-recken {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.ln-recke {
+  width: min(28vw, 6.5rem);
+  /* Die Kartenbilder sind 352 × 512. */
+  aspect-ratio: 352 / 512;
+  object-fit: cover;
+  border-radius: 0.7rem;
+  border: 2px solid rgba(255, 214, 120, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.ln-kurswahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-bottom: 1rem;
+}
+.ln-kurswahl .hb-kn { min-height: 44px; padding: .45rem .8rem; }
+.ln-kurswahl .hb-kn[aria-pressed="true"] { border-color: #e8ba67; color: #ffe4a9; background: #384939; }
+
+/* Ein grünes Spieltuch für Kursauswahl, Kapitel und Kartenübungen. */
+:is(.hb,.spe) .hb-voll:is(.ln,.ln-lektion) {
+  --hb-grund: #193d32;
+  --hb-grund-tief: #102a24;
+  --hb-karte: #214638;
+  --hb-karte-hoch: #305747;
+  --hb-kontur: #597362;
+  --hb-leise: #c4d2c3;
+  --hb-tinte: #fff3d8;
+  --hb-gesperrt: #acc1ae;
+  background: radial-gradient(ellipse at 30% 0%, #315442, #18392e 58%, #102c25);
+  color: var(--hb-tinte);
+}
+.ln-club-kopf, .ln .ln-kurs { display:flex; align-items:center; gap:1rem; text-align:left; }
+.ln-club-kopf { margin: .4rem 0 1.2rem; font: 700 1.2rem var(--hb-txt); }
+.ln-club-kopf img { width:4.7rem; border:2px solid #ac925e; border-radius:12px; }
+:is(.hb,.spe) .ln .ln-kurs { width:100%; min-height:76px; margin-bottom:.55rem; padding:0 .9rem 0 0; border:1px solid #6d795d; border-radius:8px; overflow:hidden; background:#203e31; color:#fff2d6; }
+.ln-kurs img { width:25%; max-width:110px; height:76px; object-fit:cover; }
+.ln-kurs span { flex:1; }
+.ln-kurs strong,.ln-kurs small { display:block; }
+.ln-kurs strong { font:400 1.22rem var(--hb-anz); }
+.ln-kurs small { margin-top:.25rem; color:#d5dfcc; }
+.ln-kurs b { color:#dfbe7c; }
+.ln .ln-pfad { gap:0; border-left:2px solid #a48b56; margin:1.5rem .3rem 1rem 1.4rem; }
+.ln .ln-station { padding: .8rem 0 .8rem .75rem; margin-left:-1.6rem; }
+:is(.hb,.spe) .ln .ln-knoten { width:44px; height:58px; border-radius:5px; background:#e9d8ae; color:#244638; box-shadow:2px 3px 0 #79674b; border:2px solid #b89a5d; }
+:is(.hb,.spe) .ln .ln-knoten.is-erledigt { background:#356948; color:white; }
+:is(.hb,.spe) .ln .ln-knoten.is-gesperrt { background:#244236; color:#afbeae; border-color:#607060; }
+:is(.hb,.spe) .ln .ln-knoten.is-aktuell::after { animation:none; border:1px solid #e8c880; inset:3px; border-radius:2px; }
+.ln .ln-start { top:auto; bottom:-6px; padding:1px 5px; font-size:10px; background:#edcf82; color:#193829; }
+.ln .ln-start::after { display:none; }
+.ln-demotisch { background:#1b4936; border:2px solid #8a7453; border-radius:12px; padding:12px; text-align:center; }
+.ln-demotisch strong { display:block; margin:.5em 0; color:#eed9a7; }
+.ln-demotisch .pc { display:block; position:relative; --ln-k:clamp(35px,10vw,62px); }
+.ln-auslage { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; max-width:320px; margin:auto; }
+.ln-auslage > * { position:relative; margin:auto; width:fit-content; padding:3px 5px 5px 0; color:inherit; border:0; background:none; }
+.ln-auslage .ln-ruecken { position:absolute; left:5px; top:7px; transform:rotate(5deg); }
+.ln-stapel-hinweis { position:absolute; right:0; bottom:0; border-radius:4px; background:#f7d88e; color:#214336; font-weight:bold; }
+.ln-ausgespielt { display:flex; align-items:center; gap:12px; margin:12px auto 0; max-width:320px; text-align:left; }

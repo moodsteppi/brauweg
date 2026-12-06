@@ -42,7 +42,7 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   overflow: hidden;
   background: radial-gradient(120% 55% at 50% 0%, #1b2f6e 0%, var(--hb-grund) 58%);
@@ -3610,7 +3610,7 @@
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 30rem;
+  max-width: var(--app-breite, 30rem);
   margin: 0 auto;
   padding: 22px 18px calc(16px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;

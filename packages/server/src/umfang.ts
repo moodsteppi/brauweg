@@ -61,6 +61,11 @@ export const FUNKTIONEN = [
   'prosubway',
   /** Flying Bro, das Schleuderspiel allein (packages/flyingbro-kern, src/flyingbro.ts). */
   'flyingbro',
+  /**
+   * Brosiedler, das Aufbauspiel allein. Gerechnet wird auf dem Gerät; die
+   * Route ist nur die Sicherung der Spielstände (http/brosiedler-routen.ts).
+   */
+  'brosiedler',
   /** Clankrieg: Suche, Herausforderung, Stand. */
   'clankrieg',
   /** Der Clan-Chat. */

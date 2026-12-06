@@ -518,7 +518,12 @@ test('legalActions nennt nur Aktionen, die act auch annimmt', () => {
          (Koenigsbecher) koennen ihre Aktion nicht aufzaehlen — der Bot muss
          trotzdem eine liefern, die `act` annimmt. */
       const legen = partie.runde.art === 'koenigsbecher' && partie.runde.offeneKarte !== null;
-      assert.ok(partie.runde.art === 'schaetzen' || legen, `Sitz ${sitz} ist am Zug, darf aber nichts (${partie.runde.art})`);
+      /* Seit dem 06.12.2026 ebenso: der Zeiger der Wellenlaenge (0–100) und die Zeitfolge (eine von 24). */
+      const zeigen = partie.runde.art === 'wellenlaenge' && partie.runde.schritt === 'raten';
+      assert.ok(
+        partie.runde.art === 'schaetzen' || legen || zeigen || partie.runde.art === 'zeitstrahl',
+        `Sitz ${sitz} ist am Zug, darf aber nichts (${partie.runde.art})`,
+      );
       partie = verarbeite(partie, sitz, partykiste.botAction(sichtFuer(partie, sitz)));
       continue;
     }
@@ -963,6 +968,10 @@ function kennungen(runde: Runde): Array<[string, string]> {
       return [['zehnsekunden', runde.aufgabeId]];
     case 'koenigsbecher':
       return runde.regelVorrat.map((r) => ['koenigsbecher-regeln', r.karteId]);
+    case 'wellenlaenge':
+      return [['skalen', runde.skalaId]];
+    case 'zeitstrahl':
+      return runde.ereignisse.map((e) => ['zeitstrahl', e.id]);
   }
 }
 
@@ -1005,8 +1014,10 @@ test('ueber eine ganze Partie kommt keine Kennung zweimal — auch zu zwoelft in
        damit das naechste Minispiel diese Zeile nicht bricht. */
     const wieOft = (art: MinispielId): number =>
       minispielFolge(partie.regeln, partie.saat, 15).filter((a) => a === art).length;
-    assert.equal(gesehen.get('identitaeten')?.length, 12 * wieOft('werbinich'), 'Wer bin ich zu zwoelft');
-    assert.equal(gesehen.get('aufgaben')?.length, 12 * wieOft('wahrheitpflicht'), 'Wahrheit oder Pflicht zu zwoelft');
+    /* Seit dem 06.12.2026 sind es siebzehn Minispiele — in fuenfzehn Runden
+       kann eins fehlen, dann zaehlt es null statt gar nicht. */
+    assert.equal(gesehen.get('identitaeten')?.length ?? 0, 12 * wieOft('werbinich'), 'Wer bin ich zu zwoelft');
+    assert.equal(gesehen.get('aufgaben')?.length ?? 0, 12 * wieOft('wahrheitpflicht'), 'Wahrheit oder Pflicht zu zwoelft');
     keineDoppelten(gesehen, `Saat ${saat}`);
   }
   /* Und eine Reihe, in der beide Wiederholungsfehler mehrfach drankaemen. */

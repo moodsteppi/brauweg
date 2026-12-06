@@ -1,7 +1,7 @@
 /**
- * GolfNeu — die neue Oberfläche von Golf, hinter dem Schalter `?golf=neu`
- * (minispiele/golf/neu/schalter.ts). Ohne Schalter bleibt screens/Golf.tsx
- * der Standard, unverändert (docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 3).
+ * GolfNeu — die Oberfläche von Golf, seit dem 29.11.2026 der Standard. Das
+ * alte screens/Golf.tsx bleibt über `?golf=alt` erreichbar
+ * (minispiele/golf/neu/schalter.ts, docs/GOLF-NEU-UMSETZUNG.md, Abschnitt 3).
  *
  * DIESE DATEI IST DIE HÜLLE: Tisch halten (`useTable`), die Brücke zum
  * Gleichschritt (`Golfnetz`), Suche, Tische aufmachen, Ergebnis melden,
@@ -20,7 +20,7 @@
  * liefert — eine eigene Kopie ginge am Modul vorbei (CLAUDE.md, Tafelrunde).
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type Me, type Spielart } from '../api';
 import { t } from '../i18n';
@@ -166,7 +166,12 @@ export function GolfNeu({
   const eigenerSitz = tisch.view?.seat ?? -1;
   const tischSitze = tisch.table?.seats ?? tisch.party?.seats ?? [];
   const farbnummern = farbenDerSitze(tischSitze, sicht?.sitze ?? tischSitze.length);
-  const farben = farbnummern.map(farbeAus);
+  /* Gemerkt an den Nummern, nicht neu je Zeichnen: Jede Sicht (jeder Schlag
+     am Tisch) zeichnet diesen Bildschirm neu, und ein neues Feld liefe sonst
+     bis in die 3D-Bühne durch (Partie.tsx, `memo` am Bühnenrahmen). */
+  const farbSchluessel = farbnummern.join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Der Schlüssel IST der Inhalt von farbnummern.
+  const farben = useMemo(() => farbnummern.map(farbeAus), [farbSchluessel]);
   const gastAmTisch = tischSitze.some((s) => s.gast === true);
 
   /*
@@ -340,7 +345,8 @@ export function GolfNeu({
     setAbschluss(null);
     setWeg(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   const verlasseUndZurueck = useCallback((): void => {
     const id = tischId;

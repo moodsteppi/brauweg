@@ -65,3 +65,51 @@
 .wg-menue .wg-regeln summary { min-height:44px; display:flex; align-items:center; }
 .wg-code-klappe .wg-code { margin:10px 0 0; }
 .wg-unsichtbar { position:absolute!important; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+.wg.wg-menue { background: linear-gradient(#142d23e8, #10241ef7), url('/hub/szene-wirtshaus.webp') center / cover; }
+.wg-menue .wg-freunde { background: linear-gradient(135deg, #294a3b, #193329); border-color: #96805c; }
+.wg-menue .wg-held-kompakt > div { background: linear-gradient(transparent, #193329 65%); }
+.wg-menue .wg-gold, .wg-menue .wg-zweit {
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 9px / 0 stretch;
+  background: transparent;
+  color: #fff1d2;
+  box-shadow: none;
+}
+.wg-menue .wg-gold { border-image-source: url('/hub/menue-knopf-gold.webp'); color: #33200c; }
+.wg-menue button:disabled { opacity: .55; }
+
+/* Das große Tablett rollt aus dem Bild. Nur der aktuelle Wurf bleibt am Blattrand. */
+.wg-spiel .wg-wuerfeltablett { position: relative; top: auto; z-index: auto; }
+.wg-wurfanker { position: sticky; top: 0; height: 0; z-index: 2; }
+.wg-spiel .wg-wurfstreifen {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; margin: auto; padding: 3px 14px;
+  background: #19392f; border: 1px solid #aa915b; border-radius: 12px;
+  box-shadow: 0 3px 8px #0004;
+}
+.wg-wurfstreifen > span { display: grid; place-content: center; width: 30px; height: 32px; }
+.wg-wurfstreifen .wg-perspektive { transform: scale(.54) rotateX(-10deg) rotateY(-10deg); }
+.wg-spiel .wg-rolle { scroll-padding-top: 48px; }
+.wg-spiel .wg-eintragen { background: #18392e; border-color: #708a62; }
+.wg-eintragen .wg-gold { background: linear-gradient(#487a50, #315c3f); border-color: #9cb381; border-bottom-color: #203d2a; color: #fff8df; }
+.wg-eintragen .wg-gold:disabled { background: #304d3c; border-color: #536e57; color: #d3ddce; }
+.wg-spiel .wg-wertungsbogen {
+  --handschrift: 'Noteworthy', 'Bradley Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  color: #253a52; border: 1px solid #ddd7c8; border-radius: 3px 8px 4px 3px;
+  background: linear-gradient(90deg, transparent 10px, #dfaaa7 10px 11px, transparent 11px), #fffdf6;
+  box-shadow: 2px 3px 0 #dbd7cc, 3px 5px 0 #f3efe3, 0 8px 16px #0004;
+}
+.wg-wertungsbogen > header, .wg-wertungsbogen > footer { padding-left: 22px; background: transparent; border-color: #9daebd; }
+.wg-wertungsbogen h2, .wg-wertungsbogen .wg-wertungszeile strong,
+.wg-wertungsbogen .wg-wertungszeile b, .wg-wertungsbogen footer strong { font-family: var(--handschrift); }
+.wg-wertungsbogen .wg-wertungszeile { color: #28394a; padding-left: 22px; border-bottom: 1px solid #c1d0da; }
+.wg-wertungsbogen .wg-wertungszeile strong { font-size: 18px; }
+.wg-wertungsbogen .wg-wertungszeile small, .wg-wertungsbogen > header small,
+.wg-wertungsbogen > footer small { color: #54636e; }
+.wg-wertungsbogen .wg-wertungszeile b { color: #476d60; font-size: 23px; border-left: 1px solid #ccd5dc; }
+.wg-wertungsbogen .wg-wertungszeile.ist-fest { background: transparent; }
+.wg-wertungsbogen .wg-wertungszeile.ist-fest b, .wg-wertungsbogen > footer strong { color: #233f71; }
+.wg-wertungsbogen .wg-wertungszeile.ist-vorgemerkt { background: #ffeea9; box-shadow: inset 3px 0 #996a23; }
+.wg-wertungsbogen .wg-wertungszeile.ist-vorgemerkt b { color: #694411; }
+.wg-wertungsbogen .wg-bonus { padding-left: 22px; background: #e5eee0; }
+.wg-wertungsbogen .wg-bonus strong, .wg-wertungsbogen .wg-bonus b { color: #345743; }

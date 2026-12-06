@@ -5,24 +5,30 @@
  */
 
 import { test } from 'node:test';
+import { once } from 'node:events';
+import { WebSocket } from 'ws';
+import { IceGateway } from '../src/realtime/ice.js';
+import { TanksOnlineGateway } from '../src/realtime/tanks-online.js';
+import type { ArenaReservieren } from '../src/gruppe/dienst.js';
 import assert from 'node:assert/strict';
 
+import { rundenWahl } from '../src/suche/vermittlung.js';
 import { buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { ABGANG_MS, GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
-import { tableWithSeats } from '../src/tables/service.js';
+import { tableBotLevel, tableWithSeats, tableRules } from '../src/tables/service.js';
 import { Vermittlung } from '../src/suche/vermittlung.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 import * as schema from '../src/db/schema.js';
 
-async function setup() {
+async function setup(arenaReservieren?: ArenaReservieren) {
   const ctx = await createTestContext();
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0, interludeMaxMs: 0, phaseMaxMs: 5 });
   let zeit = Date.now();
   const vermittlung = new Vermittlung(ctx.db, runtime, { jetzt: () => zeit });
-  const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit, vermittlung });
+  const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit, vermittlung, arenaReservieren });
   const app = await buildApp({ db: ctx.db, runtime, gruppe, vermittlung, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30 });
   const konten: { id: string; kopf: Record<string, string> }[] = [];
   for (const name of ['Anna', 'Bert', 'Cara']) {
@@ -140,6 +146,9 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
 
   const { table, seats } = await tableWithSeats(a.ctx.db, sicht.tisch!.id);
   assert.equal(table.seats, 3, 'zu zweit: Skat zu dritt, einer ist Bot');
+  // Die Startseite fragt keine Stufe ab: Bots spielen dann wie gute Spieler
+  // (Robin, 04.12.2026) — bis dahin fiel der Gruppentisch auf `standard`.
+  assert.equal(tableBotLevel(table.filters), 'genie');
   assert.deepEqual(seats.filter((x) => x.accountId).map((x) => x.accountId).sort(), [a.anna.id, a.bert.id].sort());
 
   const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
@@ -150,6 +159,72 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
   a.spule(ABGANG_MS * 3);
   const spaeter = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
   assert.deepEqual(spaeter.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+});
+
+test('Nur wir: Poker zu zweit ohne Bots, genau zwei Plätze; passt die Größe nicht, kein stiller Bot', async (t) => {
+  // Tom, 05.12.2026: „Bei Poker muss auch möglich sein nur mit Freunden zu spielen,
+  // auch mit 2-6 Freunden ohne Bots". Mit `bots` bekäme die Gruppe vier Plätze (suchSitze).
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+
+  // Skat gibt es nur zu dritt: zu zweit „nur wir“ wird abgelehnt statt mit einem Bot aufgefüllt.
+  const skat = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', art: null, auffuellen: 'keine' });
+  assert.equal(skat.statusCode, 400, skat.body);
+  assert.match(skat.body, /gruppePasstNicht/);
+
+  const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'easypoker', art: 'fuenf-locker', auffuellen: 'keine' });
+  assert.equal(start.statusCode, 200, start.body);
+  const { table, seats } = await tableWithSeats(a.ctx.db, (start.json() as GruppenSicht).tisch!.id);
+  assert.equal(table.seats, 2);
+  assert.deepEqual(seats.map((x) => x.accountId).sort(), [a.anna.id, a.bert.id].sort(), 'kein Bot am Tisch');
+});
+
+test('Mau-Mau mit Bots: die gewählte Tischgröße gilt, ohne Wahl die Suchgröße vier', async (t) => {
+  // Tom, 05.12.2026: „bei den Einstellungen auswählen, wie viele Bots man mit dabei haben möchte“.
+  const a = await setup();
+  t.after(() => a.close());
+  const drei = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'maumau', art: null, auffuellen: 'bots', sitze: 3 });
+  assert.equal(drei.statusCode, 200, drei.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (drei.json() as GruppenSicht).tisch!.id)).table.seats, 3);
+  const vier = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'maumau', art: null, auffuellen: 'bots' });
+  assert.equal(vier.statusCode, 200, vier.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
+});
+
+test('Rundenzahl wählbar: Doppelkopf zu acht Runden, eine unpassende Zahl fällt auf die Vorgabe', async (t) => {
+  // Tom, 05.12.2026: „bei Doppelkopf … kann man nicht einstellen, wie viele Runden man spielen möchte“.
+  assert.deepEqual(rundenWahl('doppelkopf', 4), [4, 8, 12, 16, 20]);
+  assert.deepEqual(rundenWahl('skat', 3), [3, 6, 9, 12, 15, 18]);
+  assert.deepEqual(rundenWahl('brochess', 2), [], 'eine Partie ist ein Spiel');
+  assert.deepEqual(rundenWahl('golf', 4), [], 'Golf: der Kurs legt die Bahnen fest');
+  const a = await setup();
+  t.after(() => a.close());
+  const acht = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'doppelkopf', art: null, auffuellen: 'bots', runden: 8 });
+  assert.equal(acht.statusCode, 200, acht.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (acht.json() as GruppenSicht).tisch!.id)).table.maxRounds, 8);
+  const krumm = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'doppelkopf', art: null, auffuellen: 'bots', runden: 7 });
+  assert.equal(krumm.statusCode, 200, krumm.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (krumm.json() as GruppenSicht).tisch!.id)).table.maxRounds, 4);
+});
+
+test('Tafelrunde allein mit Bots: vier Plätze wie die Suche, nicht ein einziger Gegner', async (t) => {
+  // Robin, 04.12.2026: „Spiel ich gegen nur einen?" — der Bot-Start nahm den
+  // kleinsten Tisch (zwei), die Suche dagegen `suchSitze` (vier).
+  const a = await setup();
+  t.after(() => a.close());
+  const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'tafelrunde', art: null, auffuellen: 'bots' });
+  assert.equal(start.statusCode, 200, start.body);
+  const sicht = start.json() as GruppenSicht;
+  const { table } = await tableWithSeats(a.ctx.db, sicht.tisch!.id);
+  assert.equal(table.seats, 4);
+
+  // Ohne Suchgröße bleibt es beim kleinsten Tisch: Skat allein zu dritt.
+  const skat = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'skat', art: null, auffuellen: 'bots' });
+  assert.equal(skat.statusCode, 200, skat.body);
+  const skatTisch = await tableWithSeats(a.ctx.db, (skat.json() as GruppenSicht).tisch!.id);
+  assert.equal(skatTisch.table.seats, 3);
 });
 
 test('Golf in der Gruppe spielt alle Bahnen des Kurses, nicht zwei Löcher', async (t) => {
@@ -318,4 +393,128 @@ test('Clan-Mitglieder stehen im Abruf und lassen sich ohne Freundschaft einladen
   const beiCara = (await a.rufe(a.cara, 'GET', '/api/gruppe')).json() as Abruf;
   const drin = (await a.rufe(a.cara, 'POST', `/api/gruppe/einladung/${beiCara.einladungen[0]!.id}/annehmen`)).json() as Abruf;
   assert.deepEqual(drin.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Cara']);
+});
+
+test('Drei Konten bestätigen dieselbe Spielwahl und starten nach abbrechbarem Countdown gemeinsam', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  for (const gast of [a.bert, a.cara]) {
+    await befreunden(a, a.anna, gast);
+    await a.rufe(a.anna, 'POST', '/api/gruppe/einladen/' + gast.id);
+    const einladung = (await a.rufe(gast, 'GET', '/api/gruppe')).json().einladungen[0];
+    assert.equal((await a.rufe(gast, 'POST', '/api/gruppe/einladung/' + einladung.id + '/annehmen')).statusCode, 200);
+  }
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' });
+  const start = () => a.rufe(a.anna, 'POST', '/api/gruppe/start', { countdown: true });
+  assert.equal((await start()).json().countdownRest, 5000);
+  assert.equal((await a.rufe(a.bert, 'POST', '/api/gruppe/countdown/abbrechen')).statusCode, 403);
+  assert.equal((await a.rufe(a.cara, 'GET', '/api/gruppe')).json().gruppe.countdownRest, 5000);
+  await a.rufe(a.anna, 'POST', '/api/gruppe/countdown/abbrechen');
+  a.spule(6000);
+  assert.equal((await a.rufe(a.bert, 'GET', '/api/gruppe')).json().gruppe.tisch, null);
+  await start();
+  a.spule(4999);
+  assert.equal((await a.rufe(a.cara, 'GET', '/api/gruppe')).json().gruppe.countdownRest, 1);
+  a.spule(1);
+  const { tisch } = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json().gruppe;
+  assert.equal(tisch.gameId, 'skat');
+  const { seats } = await tableWithSeats(a.ctx.db, tisch.id);
+  assert.deepEqual(seats.map(s => s.accountId).sort(), [a.anna.id, a.bert.id, a.cara.id].sort());
+  assert.equal((await a.rufe(a.cara, 'GET', '/api/gruppe')).json().gruppe.tisch.id, tisch.id);
+});
+
+for (const arena of ['ice-clash', 'tanks-online'] as const) {
+  test(arena + ': zwei Home-Gruppen suchen 30 Sekunden und starten gemeinsam mit Bots', {timeout: 12000}, async t => {
+    const a = await setup((_, namen, online) => gateway.heimrunde(namen, online));
+    const gateway = arena === 'ice-clash' ? new IceGateway(a.app.server) : new TanksOnlineGateway(a.app.server);
+    const url = await a.app.listen({host: '127.0.0.1', port: 0});
+    t.after(async () => { await gateway.close(); await a.close(); });
+    const wahl = await a.rufe(a.anna, 'PUT', '/api/gruppe/arena', {spiel:arena, auffuellen:'online'});
+    assert.equal(wahl.statusCode, 200);
+    const beitritt = await a.rufe(a.bert, 'PUT', '/api/gruppe/arena', {spiel:arena, auffuellen:'online'});
+    assert.equal(beitritt.statusCode, 200, beitritt.body);
+    const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', {countdown:true, auffuellen:'online'});
+    assert.equal(start.json().countdownRest, 5000, start.body);
+    await a.rufe(a.bert, 'POST', '/api/gruppe/start', {countdown:true, auffuellen:'online'});
+    a.spule(5000);
+    for (const konto of [a.anna, a.bert]) {
+      const sicht = (await a.rufe(konto, 'GET', '/api/gruppe')).json().gruppe;
+      assert.equal(sicht.arenaSitz, undefined);
+      assert.equal(sicht.suche.restMs, 30_000);
+    }
+    a.spule(29_999);
+    const suche = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json().gruppe.suche;
+    assert.equal(suche.suchende, 2);
+    assert.equal(suche.restMs, 1);
+    a.spule(1);
+    const sitze = [];
+    for (const konto of [a.anna, a.bert]) {
+      const sicht = (await a.rufe(konto, 'GET', '/api/gruppe')).json().gruppe;
+      assert.ok(sicht.arenaSitz, JSON.stringify(sicht));
+      assert.equal(sicht.arenaSitz.spiel, arena);
+      sitze.push(sicht.arenaSitz);
+    }
+    assert.equal(sitze[0].code, sitze[1].code);
+    assert.notEqual(sitze[0].token, sitze[1].token);
+    const runden = await Promise.all(sitze.map(async sitz => {
+      const ws = new WebSocket(url.replace('http:', 'ws:') + (arena === 'ice-clash' ? '/ws/ice' : '/ws/tanks-online'));
+      await once(ws,'open');
+      const runde = new Promise<string[]>((resolve,reject) => {
+        ws.on('error',reject);
+        ws.on('message', raw => {
+          const n = JSON.parse(raw.toString());
+          if (n.art === 'fehler') reject(new Error(n.text));
+          if (n.art === 'stand' && (n.partie || n.phase === 'planung')) resolve(n.spieler.map((p: {name:string}) => p.name));
+        });
+      });
+      ws.send(JSON.stringify({...sitz, art:'weiter', version: arena === 'ice-clash' ? 2 : 1}));
+      try { return await runde; } finally { ws.close(); }
+    }));
+    assert.deepEqual(runden[0],runden[1]);
+    assert.equal(runden[0]?.length, 4);
+    assert.ok(runden[0]?.includes('Anna') && runden[0]?.includes('Bert'));
+  });
+}
+
+test('Doppelkopf übernimmt die vom Host gespeicherten Hausregeln bis an den Tisch', async t => {
+  const a = await setup();
+  t.after(() => a.close());
+  const arten = (await a.rufe(a.anna, 'GET', '/api/games/doppelkopf/spielarten')).json().spielarten;
+  const standard = arten[0];
+  const config = { ...standard.config, countPoints: !standard.config.countPoints };
+  const wahl = await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'doppelkopf', art: standard.id, config, auffuellen: 'bots' });
+  assert.equal(wahl.statusCode, 200, wahl.body);
+  const beiBert = (await a.rufe(a.bert, 'POST', '/api/gruppe/beitreten/' + wahl.json().code)).json();
+  assert.equal(beiBert.gruppe.modus.config.countPoints, config.countPoints);
+  await a.rufe(a.anna, 'POST', '/api/gruppe/start', { countdown: true });
+  a.spule(5000);
+  const { tisch } = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json().gruppe;
+  assert.equal((await tableRules(a.ctx.db, tisch.id)).countPoints, config.countPoints);
+});
+
+test('Home startet die eingestellten Varianten nach fünf Sekunden an einem laufenden Tisch', async t => {
+  const a = await setup();
+  t.after(() => a.close());
+  for (const [spiel, art] of [
+    ['doppelkopf', 'normal'], ['wizard', 'profi'], ['cambio', 'hart'], ['feldherr', null],
+    ['skat', 'klassisch'], ['mememory', null], ['tafelrunde', null], ['partykiste', 'turnier'],
+    ['brobluff', null], ['dreckbro', null], ['golf', 'piratenbucht'], ['filler', 'extreme'], ['eiland', 'nebel'],
+    ['easypoker', 'abend'], ['brochess', 'blitz'], ['kegeln', 'kurz'],
+  ] as const) {
+    await t.test(spiel, async () => {
+      const arten = (await a.rufe(a.anna, 'GET', `/api/games/${spiel}/spielarten`)).json().spielarten;
+      const config = art ? arten.find((variante: { id: string }) => variante.id === art).config
+        : (await a.rufe(a.anna, 'GET', `/api/games/${spiel}/defaults`)).json().config;
+      if (spiel === 'golf') config.modus = 'klassisch';
+      const wahl = await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel, art, config, auffuellen: 'bots' });
+      assert.equal(wahl.statusCode, 200, wahl.body);
+      const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { countdown: true, auffuellen: 'bots' });
+      assert.equal(start.json().countdownRest, 5000, start.body);
+      a.spule(5000);
+      const gruppe = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json().gruppe;
+      assert.equal(gruppe.tisch?.gameId, spiel, gruppe.startFehler);
+      assert.equal((await tableWithSeats(a.ctx.db, gruppe.tisch.id)).table.status, 'running');
+      assert.deepEqual(await tableRules(a.ctx.db, gruppe.tisch.id), config);
+    });
+  }
 });

@@ -693,3 +693,34 @@
     font-size: 10px;
   }
 }
+
+/* Die Eisgrafiken bleiben das Spielmotiv, die Lobby nutzt die Materialien des Hubs. */
+.ice-stube {
+  color: #fff5df;
+  background: linear-gradient(#10291fd9, #10241ef2), url('/hub/szene-berghuette.webp') center / cover;
+}
+.ice-stube .ice-kopf {
+  background: #152e25;
+  border-bottom: 1px solid #aa8952;
+}
+.ice-stube .ice-kopf span, .ice-stube .ice-lobbytitel span { color: #f0cb87; }
+.ice-stube .ice-startwahl, .ice-stube .ice-lobby, .ice-stube .ice-warten, .ice-stube .ice-regeln {
+  color: #fff5df;
+  background: linear-gradient(145deg, #27473a, #152e25);
+  border: 1px solid #9a8054;
+  border-radius: 18px;
+}
+.ice-stube .ice-startwahl { padding: clamp(14px, 3vw, 30px); }
+.ice-stube .ice-titelbild { border: 1px solid #b39a69; }
+.ice-stube .ice-sitze article { background: linear-gradient(#365849, #1d382d); }
+.ice-stube .ice-startwahl label, .ice-stube .ice-startwahl p, .ice-stube .ice-lobby p { color: #d3ddc9; }
+.ice-stube input { background: #142b22; color: #fff5df; border-color: #8a9c83; }
+.ice-stube input::placeholder { color: #b6c4ae; }
+.ice-stube button {
+  background: transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 9px / 0 stretch;
+  color: #fff2d6;
+  box-shadow: none;
+}
+.ice-stube button:active:enabled { border-image-source: url('/hub/menue-knopf-holz-gedrueckt.webp'); }
+.ice-stube button.ice-gold { border-image-source: url('/hub/menue-knopf-gold.webp'); color: #33200c; }

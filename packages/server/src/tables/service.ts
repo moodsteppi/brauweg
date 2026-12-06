@@ -17,7 +17,7 @@ import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { RuleSetInvalidError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { requireModule } from '../games/registry.js';
-import { tischart, zaehle } from '../statistik.js';
+import { tischart, zaehle, zaehleFuer } from '../statistik.js';
 import { einsatzVon, stakesVon, verlangen } from '../brojetons.js';
 import { verlangeInhaltspakete } from '../tischware.js';
 import { zuletztEintragen } from '../zuletzt.js';
@@ -58,7 +58,8 @@ export interface CreateTableInput {
   readonly fillWithBots?: boolean;
   /**
    * Spielstaerke der Bots dieses Tisches. Wandert in die Tischfilter, wird beim
-   * Partiestart uebernommen. Fehlt sie, gilt die Vorgabe (`tableBotLevel`).
+   * Partiestart uebernommen. Fehlt sie, gilt `vorgabeBotStufe` (Genie bei den
+   * rechnenden Kartenspielen).
    */
   readonly botLevel?: BotLevel;
   /**
@@ -67,6 +68,13 @@ export interface CreateTableInput {
    * Steht wie die Bot-Stufe in den Tischfiltern.
    */
   readonly uebung?: boolean;
+  /**
+   * Bots dieses Tisches heissen wie Menschen (src/botnamen.ts). Nur die
+   * Mitspielersuche setzt das (Robin, 04.12.2026): Wer online sucht und am
+   * Ende Bots bekommt, soll meinen, gegen Leute zu spielen. Wer bewusst mit
+   * Bots spielt, sieht weiter „Bot 1, 2, 3".
+   */
+  readonly botNamen?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -314,8 +322,9 @@ export async function createTable(db: Db, input: CreateTableInput) {
         fillWithBots: input.fillWithBots === true,
         botLevel: BOT_LEVELS.includes(input.botLevel as BotLevel)
           ? input.botLevel
-          : DEFAULT_BOT_LEVEL,
+          : vorgabeBotStufe(input.gameId),
         ...(input.uebung ? { uebung: true } : {}),
+        ...(input.botNamen ? { botNamen: true } : {}),
       },
     })
     .returning();
@@ -330,7 +339,7 @@ export async function createTable(db: Db, input: CreateTableInput) {
 
   // Hier und nicht in der Route: Lobby, Mitspielersuche und Uebung legen
   // alle ueber diese Funktion an (statistik.ts).
-  zaehle('lobby_erstellt', { spiel: input.gameId });
+  zaehleFuer(input.accountId, 'lobby_erstellt', { spiel: input.gameId });
   // Aus demselben Grund „zuletzt gespielt" (src/zuletzt.ts) — Hausspieler
   // filtert die Funktion selbst heraus.
   await zuletztEintragen(db, [input.accountId], input.gameId);
@@ -661,7 +670,8 @@ export async function verlasseKiTisch(
   if (menschen.length !== 1 || menschen[0]?.accountId !== accountId) return false;
   // Ohne einen einzigen Bot ist das kein KI-Match, sondern ein Tisch, dessen
   // Mitspieler noch kommen sollen — den raeumt die Wartelogik.
-  if (!seats.some((seat) => seat.isBot)) return false;
+  const soloWuerfel = table.gameId === 'wuerfelglanz' && seats.length === 1;
+  if (!soloWuerfel && !seats.some((seat) => seat.isBot)) return false;
 
   await db
     .update(s.gameTable)
@@ -791,6 +801,31 @@ export async function schrumpfeAufBesetzte(
 const BOT_LEVELS: readonly BotLevel[] = ['anfaenger', 'standard', 'experte', 'genie'];
 
 /**
+ * Kartenspiele, deren Bots rechnen (game-api/src/suche) und deshalb je Stufe
+ * wirklich verschieden stark spielen. Dieselbe Menge steht im Client als
+ * `STUFEN_SPIELE` (packages/client/src/bot-stufen.ts) — dort für die Wahl in
+ * Lobby und Warteraum, hier für Tische, bei denen niemand gewählt hat.
+ */
+const RECHNENDE_BOTS: ReadonlySet<GameId> = new Set<GameId>(['doppelkopf', 'skat', 'wizard', 'cambio', 'bauernskat']);
+
+/**
+ * Stufe eines Tisches, für den der Aufruf keine nennt: bei den rechnenden
+ * Kartenspielen Genie, sonst die Vorgabe des Moduls.
+ *
+ * Seit dem 04.12.2026 baut die neue Startseite Tische direkt über die Gruppe,
+ * ohne Lobby und ohne Warteraum, und damit ohne Stufenwahl. Bis dahin fiel
+ * jeder solche Tisch auf `standard` — die schwächste rechnende Stufe —,
+ * obwohl Robin am 30.11.2026 festgelegt hatte, dass man gegen Bots zuerst den
+ * starken Gegner bekommt. Robin am 04.12.: Bots sollen spielen „als wären es
+ * halt auch gute Spieler“. Gilt ebenso für Mehrkampf, Quick-Play und
+ * Hausrunden; wer ausdrücklich wählt (Lobby, Lernpfad mit `anfaenger`),
+ * behält seine Wahl.
+ */
+export function vorgabeBotStufe(gameId: GameId): BotLevel {
+  return RECHNENDE_BOTS.has(gameId) ? 'genie' : DEFAULT_BOT_LEVEL;
+}
+
+/**
  * Bot-Stufe eines Tisches aus seinen Filtern lesen.
  *
  * Die Stufe liegt bewusst im `filters`-jsonb und nicht in einer eigenen Spalte:
@@ -801,6 +836,11 @@ const BOT_LEVELS: readonly BotLevel[] = ['anfaenger', 'standard', 'experte', 'ge
 /** Uebungstisch aus dem Lernpfad? Siehe `CreateTableInput.uebung`. */
 export function istUebungstisch(filters: unknown): boolean {
   return (filters as { uebung?: unknown } | null)?.uebung === true;
+}
+
+/** Ob die Bots dieses Tisches Namen tragen (`botNamen` beim Anlegen). */
+export function hatBotNamen(filters: unknown): boolean {
+  return (filters as { botNamen?: unknown } | null)?.botNamen === true;
 }
 
 export function tableBotLevel(filters: unknown): BotLevel {
@@ -1167,6 +1207,8 @@ export async function activeTableFor(
     .where(
       and(
         eq(s.tableSeat.accountId, accountId),
+        // Ausdruecklich verlassen: Der Sitz zaehlt noch fuer Punkte und Statistik, ist aber kein Weiterspielen mehr.
+        isNull(s.tableSeat.verlassenAm),
         or(eq(s.gameTable.status, 'waiting'), eq(s.gameTable.status, 'running')),
       ),
     )

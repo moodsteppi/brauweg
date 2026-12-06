@@ -28,6 +28,7 @@ import {
   ZEHN_SEKUNDEN,
   PAKETE,
   SCHLUECKE,
+  FINALE_FAKTOR,
   SITZE,
   THEMEN_MINISPIELE,
   amZug,
@@ -126,7 +127,10 @@ test('Eskalation: die Haerte der Schluecke steigt mit der Runde, die Punkte nich
     for (const schlucke of runde.schlucke) {
       assert.ok(schlucke === 0 || schlucke === SCHLUECKE.quizFalsch * stufe, `Runde ${nr}: ${schlucke} Schluecke`);
     }
-    for (const punkte of runde.punkte) assert.ok(punkte === 0 || punkte === 2, `Runde ${nr}: ${punkte} Punkte`);
+    /* Seit dem 06.12.2026 zaehlt die LETZTE Runde doppelt (FINALE_FAKTOR) —
+       das ist das Finale, nicht die Eskalation; die Schluecke bleiben einfach. */
+    const finale = nr === 5 ? FINALE_FAKTOR : 1;
+    for (const punkte of runde.punkte) assert.ok(punkte === 0 || punkte === 2 * finale, `Runde ${nr}: ${punkte} Punkte`);
   }
 });
 

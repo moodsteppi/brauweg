@@ -1,3 +1,7 @@
+import { gezeichnet, zeichnung } from "../illustrationen";
+import { imUmfang, imKalender } from "../umfang";
+import { inAppSichtbar } from "../app-sichtbar";
+import { lazy, Suspense } from "react";
 import { HubBildIcon } from './HubBildIcon';
 import { useEffect, useRef, useState } from "react";
 import { api, type Me, type Shop, type RegalWare } from "../api";
@@ -18,7 +22,11 @@ import "./tagesmarkt.css";
 import "./sammlung.css";
 import "./kategorie-register.css";
 
-type Offen = { spiel: string; art: SammelBereich };
+const Kartenalbum = lazy(() => import("./SammlungKartenalbum"));
+const albumSpiele = new Set(["dreckbro", "brobluff", "mememory", "feldherr", "tafelrunde", "partykiste"]);
+const designSpiele = new Set(["doppelkopf", "skat", "wizard", "cambio", "easypoker", "brochess"]);
+const bildFuer = (id: string) => zeichnung(id) ?? bannerFuer(id);
+type Offen = { spiel: string; art: SammelBereich | "album" };
 /** Spielübersicht → aktuell ausgerüstete Bereiche → gezielte Auswahl. Kaufen bleibt im Shop. */
 export function SammlungNeu({
   me,
@@ -82,16 +90,11 @@ export function SammlungNeu({
           .filter(
             (g) =>
               g.availability === "playable" &&
-              [
-                "doppelkopf",
-                "skat",
-                "brochess",
-                "wizard",
-                "cambio",
-                "easypoker",
-              ].includes(g.id),
+              inAppSichtbar(g.id) && imKalender(g.id) &&
+              (designSpiele.has(g.id) || albumSpiele.has(g.id)),
           )
           .map((g) => g.id);
+        if (imUmfang("schwimmen")) ids.push("schwimmen");
         if (ids.length) setSpiele(ids);
       })
       .catch(() => {});
@@ -125,7 +128,7 @@ export function SammlungNeu({
           () => onShop?.(gameId, w.id),
         );
   const bereiche = (id: string): SammelBereich[] =>
-    id === "brochess" ? ["blatt"] : ["blatt", "szene", "ruecken"];
+    albumSpiele.has(id) ? [] : id === "schwimmen" ? ["blatt", "ruecken"] : id === "brochess" ? ["blatt"] : ["blatt", "szene", "ruecken"];
   const bereichName = (id: string, art: SammelBereich) =>
     t(
       art === "szene"
@@ -142,7 +145,7 @@ export function SammlungNeu({
       ? thema?.tableScene || "stube"
       : art === "ruecken"
         ? thema?.cardBack || "standard"
-        : thema?.cardDeck || "text";
+        : thema?.cardDeck || (id === "schwimmen" ? "pinguin" : "text");
   };
   const auswahlName = (id: string, art: SammelBereich, wert: string) =>
     id === "brochess"
@@ -177,7 +180,7 @@ export function SammlungNeu({
   const oeffnen = (
     e: React.MouseEvent<HTMLButtonElement>,
     id: string,
-    art: SammelBereich,
+    art: Offen["art"],
   ) => {
     position.current = rolle.current?.scrollTop ?? 0;
     rueckkehr.current = e.currentTarget;
@@ -192,7 +195,7 @@ export function SammlungNeu({
     />
   );
   return (
-    <div className="hb-spiele sammlung-neu">
+    <div className="hb-spiele sammlung-neu" data-gezeichnet={gezeichnet || undefined}>
       <header className="hb-kopfzeile">
         <h1 className="hb-titel">{t("sammlung.titel")}</h1>
         <button
@@ -218,7 +221,7 @@ export function SammlungNeu({
             {id === "alle" || id === "pinguin" ? (
               <SammelIcon art={id} />
             ) : (
-              <img src={bannerFuer(id)} alt="" />
+              <img src={bildFuer(id)} alt="" />
             )}
             {id === "alle"
               ? t("sammlung.alle")
@@ -240,16 +243,15 @@ export function SammlungNeu({
           <>
             <p className="sam-hinweis">{t("sammlung.uebersichtText")}</p>
 
-            {shop &&
-              spiele
-                .filter((id) => filter === "alle" || filter === id)
+            {spiele
+                .filter((id) => (shop || albumSpiele.has(id)) && (filter === "alle" || filter === id))
                 .map((gameId) => (
                   <section className="sam-spiel" key={gameId}>
                     <h2 className="sam-spieltitel">
-                      <img src={bannerFuer(gameId)} alt="" />
+                      <img src={bildFuer(gameId)} alt="" />
                       <span>
                         {t(`game.${gameId}`)}
-                        <small>{t("sammlung.deinStil")}</small>
+                        <small>{t(albumSpiele.has(gameId) ? "sammlung.kartenalbum" : "sammlung.deinStil")}</small>
                       </span>
                     </h2>
                     <div
@@ -258,6 +260,9 @@ export function SammlungNeu({
                         spiel: t(`game.${gameId}`),
                       })}
                     >
+                      {albumSpiele.has(gameId) && <button type="button" className="sam-albumlink" id={`sam-einstieg-${gameId}-album`} onClick={e => oeffnen(e, gameId, "album")}>
+                        <SammelIcon art="blatt" /> {t("sammlung.kartenAnsehen")} <span aria-hidden="true">›</span>
+                      </button>}
                       {bereiche(gameId).map((art) => {
                         const wert = gewaehlt(gameId, art),
                           name = bereichName(gameId, art);
@@ -290,7 +295,12 @@ export function SammlungNeu({
 
           </>
         )}
-        {offen && shop && (
+        {offen?.art === "album" && <section>
+          <button className="sam-zurueck" onClick={() => setOffen(null)}>‹ {t("sammlung.zurUebersicht")}</button>
+          <h2 className="sam-spieltitel" ref={titel} tabIndex={-1}><img src={bildFuer(offen.spiel)} alt="" />{t(`game.${offen.spiel}`)}</h2>
+          <Suspense fallback={<p role="status">{t("sammlung.laedt")}</p>}><Kartenalbum spiel={offen.spiel} /></Suspense>
+        </section>}
+        {offen && offen.art !== "album" && shop && (
           <section className="sam-auswahl">
             <button className="sam-zurueck" onClick={() => setOffen(null)}>
               ‹ {t("sammlung.zurUebersicht")}
@@ -330,11 +340,13 @@ export function SammlungNeu({
               className={`sam-raster${offen.art === "szene" ? " ist-tische" : ""}`}
             >
               {liste(offen.spiel, offen.art).map((wert) => {
-                const w = ware(offen.art, wert),
+                const auswahlArt = offen.art;
+                if (auswahlArt === "album") return null;
+                const w = ware(auswahlArt, wert),
                   klassisch = offen.spiel === "brochess" && wert === "text";
                 if (!w && !klassisch) return null;
-                const aktiv = gewaehlt(offen.spiel, offen.art) === wert,
-                  besessen = klassisch || w?.besessen;
+                const aktiv = gewaehlt(offen.spiel, auswahlArt) === wert,
+                  besessen = klassisch || (offen.spiel === "schwimmen" && auswahlArt === "blatt" && wert === "pinguin") || w?.besessen;
                 return (
                   <button
                     type="button"
@@ -343,15 +355,15 @@ export function SammlungNeu({
                     aria-pressed={aktiv}
                     onClick={() =>
                       besessen
-                        ? waehlen(offen.spiel, offen.art, wert)
+                        ? waehlen(offen.spiel, auswahlArt, wert)
                         : w && imShop(offen.spiel, w)
                     }
                   >
-                    {vorschau(offen.spiel, offen.art, wert)}
+                    {vorschau(offen.spiel, auswahlArt, wert)}
                     <strong>
                       {w
                         ? marktName(w)
-                        : auswahlName(offen.spiel, offen.art, wert)}
+                        : auswahlName(offen.spiel, auswahlArt, wert)}
                     </strong>
                     <small>
                       {aktiv

@@ -1,3 +1,4 @@
+import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, type Me } from '../api';
@@ -456,7 +457,8 @@ export function Golf({
     setTischId(null);
     setAbschluss(null);
     if (id) void api.leaveTable(id).catch(() => {});
-  }, [tischId]);
+    if (startTisch) onBack();
+  }, [tischId, startTisch, onBack]);
 
   const verlasseUndZurueck = useCallback((): void => {
     const id = tischId;
@@ -741,6 +743,9 @@ export function Golf({
   /* ---------------------------------------------------------------- */
 
   if (sicht === null) {
+    if (tisch.table?.status !== 'waiting') {
+      return <TischVerbindet fehler={tisch.error} erneut={tisch.reconnect} zurueck={verlasseUndZurueck} />;
+    }
     return (
       <Lobby
         sitze={tisch.table?.seats ?? []}

@@ -268,8 +268,9 @@ export function kursMitKennung(kennung: unknown): Kurs | undefined {
 }
 
 /*
- * Golf neu (seit dem 28.11.2026, docs/GOLF-NEU-PLAN.md): drei Themen-Kurse
- * mit je sechs durchgestalteten Bahnen — Hoehe, Kisten, 3D-Buehne.
+ * Golf neu (seit dem 28.11.2026, docs/GOLF-NEU-PLAN.md): Themen-Kurse mit je
+ * sechs durchgestalteten Bahnen — Hoehe, Kisten, 3D-Buehne. Erst drei, seit
+ * dem 06.12.2026 dazu die beiden Expertenkurse.
  *
  * EINE EIGENE LISTE, nicht hinten an `KURSE`: Die alte Lobby zeigt jeden
  * Eintrag aus `KURSE` als Kachel (`lobbyDaten`), und der Vertrag
@@ -322,6 +323,38 @@ export const NEUE_KURSE: readonly Kurs[] = [
       'neu-eisberg-4-schanze',
       'neu-eisberg-5-kolonie',
       'neu-eisberg-6-gipfel',
+    ],
+  },
+  /*
+   * Die beiden Expertenkurse (seit dem 06.12.2026): Inseln und Saeulen ueber
+   * einer Kluft, ueber die man springt oder auf schmalen Stegen balanciert.
+   * Wer hineinfaellt, bekommt den Strafschlag des Wassers — die Wolken und
+   * die Lava sind physikalisch Wasser mit anderem Bild.
+   */
+  {
+    kennung: 'wolkeninseln',
+    name: 'Wolkeninseln',
+    beschreibung: 'Schanzen, Stege ohne Geländer und ein Wolkentor: Wer daneben springt, fällt in die Wolken.',
+    bahnen: [
+      'neu-wolkeninseln-1-absprung',
+      'neu-wolkeninseln-2-haengebruecke',
+      'neu-wolkeninseln-3-windrad',
+      'neu-wolkeninseln-4-wolkentreppe',
+      'neu-wolkeninseln-5-gegenwind',
+      'neu-wolkeninseln-6-himmelsgipfel',
+    ],
+  },
+  {
+    kennung: 'vulkangipfel',
+    name: 'Vulkangipfel',
+    beschreibung: 'Basaltstege über der Lava, Steinkreuze und ein Glutportal: der schwerste Kurs von allen.',
+    bahnen: [
+      'neu-vulkangipfel-1-basaltsaeulen',
+      'neu-vulkangipfel-2-drehkreuze',
+      'neu-vulkangipfel-3-obsidian',
+      'neu-vulkangipfel-4-glutportal',
+      'neu-vulkangipfel-5-glutschanze',
+      'neu-vulkangipfel-6-krater',
     ],
   },
 ];

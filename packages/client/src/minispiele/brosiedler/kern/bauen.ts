@@ -112,10 +112,18 @@ export function pruefeBauen(
   } else if (insel.besitzer !== spieler) {
     return { ok: false, grund: 'fremde_insel' };
   } else {
-    for (let dy = 0; dy < n; dy++) {
+    let draussen = false;
+    for (let dy = 0; dy < n && !draussen; dy++) {
       for (let dx = 0; dx < n; dx++) {
-        if (!imEinfluss(stand, spieler, (y + dy) * k.breite + x + dx)) return { ok: false, grund: 'einfluss' };
+        if (!imEinfluss(stand, spieler, (y + dy) * k.breite + x + dx)) {
+          draussen = true;
+          break;
+        }
       }
+    }
+    // Marktplatz und Lagerhaus dürfen hinaus, solange ihr Kreis ans Gebiet anschließt (`ausdehnen`).
+    if (draussen && !(def.ausdehnen && anschluss(stand, spieler, inselId, x + n / 2, y + n / 2, def.einfluss ?? 0))) {
+      return { ok: false, grund: 'einfluss' };
     }
   }
 
@@ -384,3 +392,28 @@ export function stilllegen(
 }
 
 export { mitte };
+
+/**
+ * Schließt ein Einflusskreis um (cx, cy) mit Radius r an das eigene Gebiet auf
+ * dieser Insel an? Mindestens ein Feld darin muss schon im Einfluss liegen —
+ * sonst entstünde eine Enklave, zu der keine Straße führt.
+ */
+function anschluss(stand: Spielstand, spieler: number, insel: number, cx: number, cy: number, r: number): boolean {
+  if (r <= 0) return false;
+  const k = stand.karte;
+  const r2 = r * r;
+  const xa = Math.max(0, Math.floor(cx - r));
+  const xb = Math.min(k.breite - 1, Math.ceil(cx + r));
+  const ya = Math.max(0, Math.floor(cy - r));
+  const yb = Math.min(k.hoehe - 1, Math.ceil(cy + r));
+  for (let y = ya; y <= yb; y++) {
+    for (let x = xa; x <= xb; x++) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      if (dx * dx + dy * dy > r2) continue;
+      const i = y * k.breite + x;
+      if (k.insel[i] === insel && imEinfluss(stand, spieler, i)) return true;
+    }
+  }
+  return false;
+}

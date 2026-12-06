@@ -1,3 +1,5 @@
+import type { StartWahl } from '../startseite/StartGruppe';
+import { schwimmStart, type SchwimmStart } from '../minispiele/schwimmen/startwahl';
 import { createPortal } from 'react-dom';
 import { SozialeKanaele } from './SozialeKanaele';
 import {
@@ -11,14 +13,13 @@ import {
 } from 'react';
 
 import { Ladekreis } from '../Ladekreis';
+import { meldeSpiel } from '../statistik-ereignis';
 
 import {
   ApiError,
   SLOTS,
   api,
-  gruppeApi,
   type FriendLists,
-  type GruppenSicht,
   type GameSummary,
   type Kauffund,
   type Kauftruhe,
@@ -34,6 +35,7 @@ import { inApp, serverAdresse } from '../laufzeit';
 import { inAppSichtbar } from '../app-sichtbar';
 import { imUmfang } from '../umfang';
 import { schonGefeiert } from '../lernen/gefeiert';
+import type { LernSpiel } from '../lernen/spiele';
 import {
   RUECKEN,
   cardImage,
@@ -72,6 +74,7 @@ import { KontoSichern } from './KontoSichern';
 import { BrowortImProfil } from '../browort/BrowortImProfil';
 import { Klanghalle } from './Klanghalle';
 /** „Doppelkopf lernen" — nur in der App und erst beim Oeffnen nachgeladen. */
+const Lernclub = lazy(() => import('../lernen/Lernclub').then(m => ({ default: m.Lernclub })));
 const Lernpfad = lazy(() => import('../lernen/Lernpfad').then((m) => ({ default: m.Lernpfad })));
 const Schwimmen = lazy(() => import('../minispiele/schwimmen/Schwimmen'));
 const Browort = lazy(() => import('../browort/Browort').then((m) => ({ default: m.Browort })));
@@ -81,9 +84,6 @@ const Kartenmanufaktur = lazy(() =>
 );
 /** Flying Bro: eigenes Bündel, rapier (WebAssembly) lädt erst darin nach. */
 const FlyingBro = lazy(() => import('../flyingbro/FlyingBro').then((m) => ({ default: m.FlyingBro })));
-/* Die neue Startseite mit Gruppe (Klick-Probe hinter `?startseite=neu`): nur
-   nachgeladen, wenn der Schalter an ist — sonst kostet sie niemanden etwas. */
-const SpielBlatt = lazy(() => import('../startseite/SpielBlatt').then((m) => ({ default: m.SpielBlatt })));
 const StartGruppe = lazy(() => import('../startseite/StartGruppe').then((m) => ({ default: m.StartGruppe })));
 // Profil mit Spind (29.11.2026): wie die Startseite hinter `startseiteNeu`.
 const ProfilNeu = lazy(() => import('../spind/ProfilNeu').then((m) => ({ default: m.ProfilNeu })));
@@ -104,9 +104,14 @@ import { NeuerRahmen } from './HubRahmen';
 import { SpieleNeu } from './SpieleNeu';
 import { TrophaeenwegNeu } from './TrophaeenwegNeu';
 import { HeuteNeu } from './HeuteNeu';
+// Aufgabenseite der neuen Startseite (02.12.2026): hinter demselben Schalter wie Startseite und Profil.
+import { AufgabenSeite } from '../aufgaben/AufgabenSeite';
 import { SammlungNeu } from './SammlungNeu';
 import type { SammelBereich } from './SammlungVorschau';
 import { TagesShop } from './TagesShop';
+import { ShopNeu, type ShopReiter, type ShopZiel } from './shop/ShopNeu';
+/** `?shop=alt` holt den Tagesmarkt von vor dem 02.12.2026 zurück (Rückfall, wie `?kartentisch=alt`). */
+const SHOP_ALT = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('shop') === 'alt';
 import { HbBlatt, HbSymbol, ImHub, Schliessen, Zurueck, useEscape, useRueckfrage } from './HbBlatt';
 import { bannerFuer } from './StartNeu';
 import { truhenBild } from '../truhenbild';
@@ -144,6 +149,11 @@ export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
  */
 const zeigeKaufbares = (): boolean => !inApp && imUmfang('shop');
 
+/** Aus welchem Blatt der Lernpfad seine Karten zeigt. */
+function lernDeckSpiel(spiel: LernSpiel): 'doppelkopf' | 'skat' {
+  return spiel === 'skat' || spiel === 'bauernskat' ? 'skat' : 'doppelkopf';
+}
+
 export function GameSelect({
   me,
   onPick,
@@ -161,6 +171,7 @@ export function GameSelect({
   anfangsSammlung,
   anfangsLernen,
   onBock,
+  onBockDirekt,
 }: {
   me: Me;
   onPick: (gameId: string) => void;
@@ -187,8 +198,8 @@ export function GameSelect({
    * dieses Spiels, gegebenenfalls gleich mit Blatt, Tisch oder Rückseite.
    */
   anfangsSammlung?: { spiel: string; art: SammelBereich | null };
-  /** Ebenso: „Doppelkopf lernen" gleich offen. */
-  anfangsLernen?: boolean;
+  /** Ebenso: der Lernpfad dieses Spiels gleich offen. */
+  anfangsLernen?: LernSpiel;
   anfangsSpiel?: string;
   anfangsWeg?: boolean;
   anfangsHeute?: boolean;
@@ -198,39 +209,20 @@ export function GameSelect({
    * Knopfs (DESIGN.md).
    */
   onBock?: () => void;
+  onBockDirekt?: () => Promise<void>;
 }): React.JSX.Element {
   const [tab, setTab] = useState<Tab>(anfangsTab ?? (anfangsSammlung ? 'blatt' : 'spielen'));
   const [sammlungSpiel, setSammlungSpiel] = useState(anfangsSammlung?.spiel ?? 'alle');
   const [sammlungEinstieg, setSammlungEinstieg] = useState<{ spiel: string; art: SammelBereich | null } | null>(anfangsSammlung ?? null);
-  const [shopZiel, setShopZiel] = useState<{ spiel: string; artikel?: string }>({ spiel: 'alle' });
-  const zumTagesShop = (spiel: string, artikel?: string): void => { setShopZiel({ spiel: ['doppelkopf', 'skat', 'brochess', 'allgemein'].includes(spiel) ? spiel : 'alle', artikel }); setSchrankOffen(false); setTab('shop'); };
+  const [shopZiel, setShopZiel] = useState<ShopZiel>({ spiel: 'alle' });
+  const zumTagesShop = (spiel: string, artikel?: string, reiter?: ShopReiter): void => { setShopZiel({ spiel: ['doppelkopf', 'skat', 'brochess', 'allgemein'].includes(spiel) ? spiel : 'alle', artikel, reiter }); setSchrankOffen(false); setTab('shop'); };
   /** Neues Hub: das Spiel, dessen Spielseite im Reiter „Spiele" offen ist. */
   const [spielseite, setSpielseite] = useState<string | null>(anfangsSpiel ?? null);
   /** Neues Hub: der Trophäenweg als Vollbild. */
   const [wegOffen, setWegOffen] = useState(anfangsWeg ?? false);
   /** Name des angetippten Noch-nicht-Bereichs, fuer das "Kommt bald"-Blatt. */
   const [bald, setBald] = useState<string | null>(null);
-  /*
-   * Spiele-Reiter mit Gruppe (neue Startseite): Wer in einer Gruppe steht,
-   * bekommt beim Tipp aufs Spiel ein kleines Blatt („Mit Gruppe spielen“);
-   * allein geht es wie bisher direkt in den Einstieg. Gefragt wird einmal
-   * beim Öffnen des Reiters — der Takt läuft auf der Startseite.
-   */
   const neueStartseite = startseiteNeu && imUmfang('startseite-gruppe');
-  const [spielGruppe, setSpielGruppe] = useState<GruppenSicht | null>(null);
-  const [spielBlatt, setSpielBlatt] = useState<{ id: string; name: string } | null>(null);
-  const spielName = (id: string): string => t(`game.${id}`);
-  useEffect(() => {
-    if (!neueStartseite || tab !== 'spiele') return;
-    let lebt = true;
-    gruppeApi
-      .abruf()
-      .then((a) => lebt && setSpielGruppe(a.gruppe && a.gruppe.mitglieder.length > 1 ? a.gruppe : null))
-      .catch(() => lebt && setSpielGruppe(null));
-    return () => {
-      lebt = false;
-    };
-  }, [neueStartseite, tab]);
   const [ranglisteOffen, setRanglisteOffen] = useState(false);
   const [stufenOffen, setStufenOffen] = useState(false);
   /**
@@ -248,15 +240,21 @@ export function GameSelect({
   /** Profil mit Spind gilt, wo die neue Startseite gilt — dieselbe Probe. */
   const profilNeu = startseiteNeu && imUmfang('startseite-gruppe');
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
-  /** Doppelkopf lernen: Lernpfad als Vollbild. */
-  const [lernenOffen, setLernenOffen] = useState(anfangsLernen === true && imUmfang('lernpfad'));
+  /** Lernpfad als Vollbild — welches Spiels, oder null (lernen/spiele.ts). */
+  const [lernenOffen, setLernenOffen] = useState<LernSpiel | 'club' | null>(
+    anfangsLernen && imUmfang('lernpfad') ? (anfangsLernen === 'tafelrunde' ? 'club' : anfangsLernen) : null,
+  );
   // Allein der Umfang der Ausgabe entscheidet (umfang.ts): Fehlt der Teil
   // dort, fehlt sein Einstieg — die Route sperrt der Server ohnehin. Bis zum
   // 23.10.2026 stand davor `inApp`, und die Webseite hing der App hinterher
   // (docs/release/ios-web-abgleich.md); die Routen fragen keine Plattform,
   // gefehlt hat nur der Einstieg.
-  const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen(true) : undefined;
+  const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen('club') : undefined;
+  /** Von der Seite eines Spiels: dessen Lernpfad (SpieleNeu). */
+  const oeffneLernpfad = imUmfang('lernpfad') ? (spiel: LernSpiel) => setLernenOffen(spiel) : undefined;
   /** Browort und Clanwort: Vollbilder wie der Lernpfad. */
+  const [bootStart, setBootStart] = useState<SchwimmStart>();
+  const [wortStart, setWortStart] = useState<'klassisch' | 'quadorle'>('klassisch');
   const [schwimmenOffen, setSchwimmenOffen] = useState(false);
   const [browortOffen, setBrowortOffen] = useState(false);
   const [clanwortOffen, setClanwortOffen] = useState(false);
@@ -268,7 +266,9 @@ export function GameSelect({
   const [flyingbroOffen, setFlyingbroOffen] = useState(false);
   /** Brosiedler: das Aufbauspiel, Vollbild, Spielstände nur auf dem Gerät. */
   const [brosiedlerOffen, setBrosiedlerOffen] = useState(false);
-  const soloStarten = (modusId: string): void => {
+  const soloStarten = (modusId: string, wahl?: StartWahl): void => {
+    // Tagesstatistik: auch rein lokale Spiele (statistik-ereignis.ts).
+    meldeSpiel(modusId);
     if (modusId === 'kartenmanufaktur') setManufakturOffen(true);
     // Wie in SpieleNeu.tsx (`mitFlyingbro`): Die iOS-Hülle läuft nur hochkant,
     // das Spiel quer — beide Einstiege sperren die App gleich. Die Sperre
@@ -276,8 +276,15 @@ export function GameSelect({
     else if (modusId === 'flyingbro') {
       if (!inApp) setFlyingbroOffen(true);
     }
-    else if (modusId === 'schwimmen' && imUmfang('schwimmen')) setSchwimmenOffen(true);
-    else if (modusId === 'browort') setBrowortOffen(true);
+    else if (modusId === 'schwimmen' && imUmfang('schwimmen')) {
+      setBootStart(wahl ? schwimmStart(wahl.config) : undefined);
+      setSchwimmenOffen(true);
+    }
+    else if (modusId === 'browort') {
+      setWortStart(wahl?.art === 'quadorle' ? 'quadorle' : 'klassisch');
+      setBrowortOffen(true);
+    }
+    else if (modusId === 'clanwort') oeffneClanwort?.();
     // Die Sperre steht im Zweig wie bei Flying Bro: Ohne Umfang fällt die Kennung nicht bis zu onSolo durch.
     else if (modusId === 'brosiedler') {
       if (imUmfang('brosiedler')) setBrosiedlerOffen(true);
@@ -310,7 +317,12 @@ export function GameSelect({
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {
       case 'shop':
-        return <TagesShop me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={spiel => { if (['alle', 'allgemein', 'pinguin'].includes(spiel)) { setTab('profil'); setSchrankOffen(true); } else { setSammlungSpiel(spiel); setTab('blatt'); } }} />;
+      {
+        const zurSammlung = (spiel: string): void => { if (['alle', 'allgemein', 'pinguin'].includes(spiel)) { setTab('profil'); setSchrankOffen(true); } else { setSammlungSpiel(spiel); setTab('blatt'); } };
+        return SHOP_ALT
+          ? <TagesShop me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={zurSammlung} />
+          : <ShopNeu me={me} ziel={shopZiel} onGuthaben={onAvatarChange} onSammlung={zurSammlung} />;
+      }
       case 'clan':
         return (
           <Clan
@@ -328,14 +340,15 @@ export function GameSelect({
           <div data-spiele-regal={neueStartseite || undefined} style={{ display: 'contents' }}>
           <SpieleNeu
             me={me}
-            offen={spielseite}
+            nurBroRemote={neueStartseite}
+            offen={neueStartseite ? null : spielseite}
             onOeffne={setSpielseite}
-            onPick={(id) => (spielGruppe ? setSpielBlatt({ id, name: spielName(id) }) : onPick(id))}
+            onPick={onPick}
             onSolo={soloStarten}
             onBald={setBald}
             onBock={onBock}
             onSammlung={(art) => { const spiel = spielseite ?? 'doppelkopf'; setSammlungSpiel(spiel); setSammlungEinstieg({ spiel, art: art ?? null }); setTab('blatt'); }}
-            onLernen={oeffneLernen}
+            onLernen={oeffneLernpfad}
             onKontoNeu={onAvatarChange}
           />
           </div>
@@ -348,6 +361,7 @@ export function GameSelect({
           return (
             <Suspense fallback={<div className="hb-start" />}>
               <StartGruppe
+                onBock={onBockDirekt ?? onBock}
                 me={me}
                 onPick={onPick}
                 onHeute={() => { setHeuteBereich('aufgaben'); setAufgabenOffen(true); }}
@@ -437,18 +451,29 @@ export function GameSelect({
         <TrophaeenwegNeu getragen={me.avatar} trophies={trophies} onClose={() => setWegOffen(false)} onGuthaben={onAvatarChange} />
       )}
         {stufenOffen && <Stufenleiter neu onClose={() => setStufenOffen(false)} />}
-        {aufgabenOffen && (
-          <HeuteNeu
-            bereich={heuteBereich}
-            onClose={() => setAufgabenOffen(false)}
-            onGuthaben={onAvatarChange}
-            onRangliste={() => {
-              // Ein Blatt zugleich: Heute schließt, die Rangliste öffnet.
-              setAufgabenOffen(false);
-              setRanglisteOffen(true);
-            }}
-          />
-        )}
+        {aufgabenOffen &&
+          (neueStartseite ? (
+            <AufgabenSeite
+              bereich={heuteBereich}
+              onClose={() => setAufgabenOffen(false)}
+              onGuthaben={onAvatarChange}
+              onRangliste={() => {
+                setAufgabenOffen(false);
+                setRanglisteOffen(true);
+              }}
+            />
+          ) : (
+            <HeuteNeu
+              bereich={heuteBereich}
+              onClose={() => setAufgabenOffen(false)}
+              onGuthaben={onAvatarChange}
+              onRangliste={() => {
+                // Ein Blatt zugleich: Heute schließt, die Rangliste öffnet.
+                setAufgabenOffen(false);
+                setRanglisteOffen(true);
+              }}
+            />
+          ))}
         {schrankOffen && (
           <Kleiderschrank
             neu
@@ -466,15 +491,14 @@ export function GameSelect({
               start={spindOffen}
               onClose={() => setSpindOffen(null)}
               onGeaendert={onAvatarChange}
-              onTagesmarkt={(itemId) => {
-                setSpindOffen(null);
-                zumTagesShop('allgemein', itemId);
-              }}
             />
           </Suspense>
         )}
         {klanghalleOffen && <Klanghalle neu onClose={() => setKlanghalleOffen(false)} />}
-        {lernenOffen && (
+        {lernenOffen === 'club' && <Suspense fallback={<Ladekreis text={t('hubgeruest.lernpfadLaedt')} />}>
+          <Lernclub waehlen={setLernenOffen} schliessen={() => setLernenOffen(null)} tage={me.lernen?.serie ?? 0}/>
+        </Suspense>}
+        {lernenOffen !== null && lernenOffen !== 'club' && (
           <Suspense
             fallback={
               <div className="doko-sheet doko-sheet--mitte">
@@ -483,25 +507,31 @@ export function GameSelect({
             }
           >
             <Lernpfad
+              key={lernenOffen}
+              onSpielwechsel={setLernenOffen}
+              spiel={lernenOffen}
+              // Die Karten im eigenen Blatt des Spiels. Tafelrunde zeigt keine
+              // Karten und bekommt das Doppelkopf-Blatt nur, weil der Typ eins will.
               deck={deckMitRuecken(
-                deckForGame('doppelkopf', me.themes.doppelkopf?.cardDeck),
-                me.themes.doppelkopf?.cardBack,
+                deckForGame(lernDeckSpiel(lernenOffen), me.themes[lernDeckSpiel(lernenOffen)]?.cardDeck),
+                me.themes[lernDeckSpiel(lernenOffen)]?.cardBack,
               )}
-              onClose={() => setLernenOffen(false)}
+              onClose={() => setLernenOffen('club')}
               onUebung={(tableId) => {
-                setLernenOffen(false);
-                onResume('doppelkopf', tableId);
+                const spiel = lernenOffen;
+                setLernenOffen(null);
+                onResume(spiel, tableId);
               }}
               onGeaendert={onAvatarChange}
             />
           </Suspense>
         )}
         {schwimmenOffen && <Suspense fallback={<SoloLaedt name="Schwimmen" onClose={() => setSchwimmenOffen(false)} />}>
-          {createPortal(<Schwimmen name={me.displayName} schliessen={() => setSchwimmenOffen(false)} />, document.body)}
+          {createPortal(<Schwimmen blatt={deckMitRuecken(deckForGame('schwimmen', me.themes.schwimmen?.cardDeck ?? 'pinguin'), me.themes.schwimmen?.cardBack)} direkt={bootStart} name={me.displayName} schliessen={() => setSchwimmenOffen(false)} />, document.body)}
         </Suspense>}
         {browortOffen && (
           <Suspense fallback={<SoloLaedt name="Browort" onClose={() => setBrowortOffen(false)} />}>
-            <Browort onClose={() => setBrowortOffen(false)} onGeaendert={onAvatarChange} />
+            <Browort startModus={wortStart} onClose={() => setBrowortOffen(false)} onGeaendert={onAvatarChange} />
           </Suspense>
         )}
         {clanwortOffen && (
@@ -512,23 +542,6 @@ export function GameSelect({
         {manufakturOffen && (
           <Suspense fallback={<SoloLaedt name="Kartenmanufaktur" onClose={() => setManufakturOffen(false)} />}>
             <Kartenmanufaktur onClose={() => setManufakturOffen(false)} onGeaendert={onAvatarChange} getragen={me.avatar} />
-          </Suspense>
-        )}
-        {spielBlatt && spielGruppe && (
-          <Suspense fallback={null}>
-            <SpielBlatt
-              gameId={spielBlatt.id}
-              name={spielBlatt.name}
-              gruppe={spielGruppe}
-              onEinstieg={() => {
-                const id = spielBlatt.id;
-                setSpielBlatt(null);
-                onPick(id);
-              }}
-              onResume={onResume}
-              onSuche={() => setTab('spielen')}
-              onZu={() => setSpielBlatt(null)}
-            />
           </Suspense>
         )}
         {flyingbroOffen && (
@@ -567,11 +580,13 @@ export function GameSelect({
       trophies={trophies}
       onWeg={() => setWegOffen(true)}
       kaufbar={kaufbar}
+      // Edelstein-Knopf im Kopf: gleich in den Schatz (Edelsteine, Münzpakete, Truhen).
+      onGuthaben={(art) => zumTagesShop('alle', undefined, art === 'edelsteine' ? 'schatz' : 'angebote')}
       onTab={setTab}
       renderTab={renderTab}
       // Eine offene Spielseite ist eine Unterseite des Spiele-Reiters: Wischen
       // führt zur Übersicht zurück, nicht in den Nachbarreiter.
-      zurueck={tab === 'profil' ? () => setTab('spielen') : tab === 'spiele' && spielseite ? () => setSpielseite(null) : undefined}
+      zurueck={tab === 'profil' ? () => setTab('spielen') : tab === 'spiele' && !neueStartseite && spielseite ? () => setSpielseite(null) : undefined}
     >
       {overlays}
     </NeuerRahmen>

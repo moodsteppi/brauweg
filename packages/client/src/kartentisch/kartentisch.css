@@ -763,6 +763,8 @@
    ========================================================================= */
 /* Der Skat-Rand ist 800 × 797; Ecken 104 px, Randdicke 88 px. */
 .kt--skat .kt-rand { border-image-slice: 104; }
+/* Bauernstube: Kiefernrand 800 × 800, Ecken mit Eisenbeschlag bis 90 px. */
+.kt--bauernskat .kt-rand { border-image-slice: 100; }
 
 .kt .skat-info {
   position: absolute;
@@ -1481,3 +1483,11 @@
 /* Skat: der Ramsch-Hinweis war dunkelrot auf Braun. */
 .kt .skat-blatt .skat-schlecht { color: #ff9b90; }
 .kt .skat-blatt .skat-gut { color: #8fe3b0; }
+
+/* Poker „5 Karten“ (04.12.2026): Die Hold'em-Masse sind für zwei Karten gerechnet.
+   Eigene Hand: fünf nebeneinander in der Breite. Fremde: fächerartig übereinander,
+   sonst ragen fünf Rückseiten über den Platz hinaus. */
+.kt .poker-tischflaeche .poker-sitz.is-ich[data-fuenf] { --poker-kb: min(var(--poker-hand-karte), 14cqh, 17cqw); }
+.kt .poker-tischflaeche .poker-sitz.is-ich[data-fuenf] .poker-hand { gap: 1.2cqw; }
+.kt .kt-poker-platz .poker-sitz-karten:has(> :nth-child(3)) > * + * { margin-left: calc(var(--poker-kb) * -0.62); }
+.kt .kt-poker-platz .poker-sitz-karten:has(> :nth-child(3)) > * { transform: none; }

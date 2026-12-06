@@ -30,6 +30,7 @@ import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/ha
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Figur } from '../startseite/lobby';
 import { prefersReducedMotion } from '../DealCeremony';
+import { SkatTipp } from '../lernen/SkatTipp';
 
 /** Grenzen der Tischgroesse — dieselben wie am Doppelkopf- und Zaubertisch. */
 const ZOOM_MIN = 0.7;
@@ -575,6 +576,9 @@ export function SkatTable({
         <StichStapel count={round.trickCounts[meinSitz] ?? 0} />
         {round.isMyTurn && deadline !== null && <TurnClock deadline={deadline} />}
       </div>
+
+      {/* Uebungsrunde aus dem Lernpfad: ein Satz zur Lage (lernen/SkatTipp.tsx). */}
+      {table?.uebung === true && view.seat !== null && <SkatTipp round={round} meinSitz={meinSitz} />}
 
       <div
         className="doko-hand"

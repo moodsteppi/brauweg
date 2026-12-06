@@ -1,3 +1,4 @@
+import { zeichnung } from '../illustrationen';
 import { useEffect, useRef, useState } from 'react';
 import { api, type GameSummary, type Me, type RankingEntry } from '../api';
 import { deckForGame, rueckenBild, RUECKEN } from '../decks';
@@ -12,11 +13,12 @@ import { sitzSpanne } from '../sitzspanne';
 import { SZENEN, szeneBild } from '../szenen';
 import './spielraster.css';
 import './kategorie-register.css';
-import { BRO_SPIELE } from '../broremote/spiele';
+import { broSpieleFrei } from '../broremote/spiele';
 import { bannerFuer } from './StartNeu';
 import { SammelIcon, SammlungVorschau, type SammelBereich } from './SammlungVorschau';
 import { HubBildIcon } from './HubBildIcon';
 import { Herz } from './EinstiegEcke';
+import { type LernSpiel, hatLernpfad } from '../lernen/spiele';
 
 /**
  * Der Reiter „Spiele" im neuen Hub und die Übersichtsseite eines Spiels
@@ -54,7 +56,7 @@ const KATEGORIEN: readonly Kategorie[] = [
     id: 'karten',
     titel: 'spielwahl.kategorie.karten',
     einzahl: 'spielwahl.einzahl.karten',
-    spiele: ['doppelkopf', 'skat', 'schwimmen', 'dreckbro', 'brobluff', 'wizard', 'cambio', 'easypoker'],
+    spiele: ['doppelkopf', 'skat', 'bauernskat', 'maumau', 'schwimmen', 'dreckbro', 'brobluff', 'wizard', 'cambio', 'easypoker'],
     icon: <path d="M4 7.5 13 5l3 13-9 2.5z M11 4.5l7-1.5 3 13-3 .7" />,
   },
   {
@@ -85,14 +87,14 @@ const KATEGORIEN: readonly Kategorie[] = [
  * übernommen): die Spiele, für die `spielwahl.zusatz.<id>` existiert.
  */
 const ZUSATZ: ReadonlySet<string> = new Set([
-  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln',
+  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'bauernskat', 'maumau',
 ]);
 
 /** Spiele mit Kartenblatt und Tisch aus der Sammlung. */
-const BALD_BILDER = new Set(['schafkopf', 'romme', 'maumau', 'backgammon', 'bauernskat', 'phase10']);
+const BALD_BILDER = new Set(['schafkopf', 'romme', 'backgammon', 'phase10']);
 const BESTEHENDE_BANNER = new Set(KATEGORIEN.flatMap(k => k.spiele));
 
-const MIT_THEMEN = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'easypoker']);
+const MIT_THEMEN = new Set(['doppelkopf', 'skat', 'bauernskat', 'maumau', 'wizard', 'cambio', 'easypoker']);
 
 function Symbol({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
@@ -132,7 +134,7 @@ function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
 export function chipsFuer(spielbar: readonly string[], app: boolean): readonly { id: string; titel: string }[] {
   // Mit Kalender (App) fehlen Arenen, BroRemote und „Kommt bald“, bis ihr Tuerchen aufgeht.
   const belegt = KATEGORIEN.filter((k) => (k.id === 'denken' && imKalender('ice-clash')) || spielbar.some((id) => k.spiele.includes(id)));
-  const chips = [...(imKalender('broremote') ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
+  const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
   return app && !kalenderAktiv() ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
 
@@ -191,6 +193,7 @@ function kategorieVon(gameId: string): Kategorie | null {
 }
 
 export function SpieleNeu({
+  nurBroRemote = false,
   me,
   offen,
   onOeffne,
@@ -202,6 +205,7 @@ export function SpieleNeu({
   onLernen,
   onKontoNeu,
 }: {
+  nurBroRemote?: boolean;
   me: Me;
   /** Das Spiel, dessen Spielseite offen ist, oder null für die Übersicht. */
   offen: string | null;
@@ -215,8 +219,11 @@ export function SpieleNeu({
    */
   onBock?: () => void;
   onSammlung: (art?: SammelBereich) => void;
-  /** „Doppelkopf lernen" auf der Doppelkopf-Seite — nur gesetzt, wenn es im Umfang steht. */
-  onLernen?: () => void;
+  /**
+   * „<Spiel> lernen" auf der Seite jedes Spiels mit Lernpfad (lernen/spiele.ts)
+   * — nur gesetzt, wenn der Lernpfad im Umfang steht.
+   */
+  onLernen?: (spiel: LernSpiel) => void;
   /** `/api/me` neu laden, nachdem sich ein Favorit geändert hat. */
   onKontoNeu?: () => void;
 }): React.JSX.Element {
@@ -295,16 +302,16 @@ export function SpieleNeu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offenBald?.id]);
 
-  if (!games) return <p className="hb-laden">{t('spielwahl.laden')}</p>;
+  if (!games && !nurBroRemote) return <p className="hb-laden">{t('spielwahl.laden')}</p>;
 
-  const spielbar = games.filter((g) => g.availability === 'playable');
+  const spielbar = (games ?? []).filter((g) => g.availability === 'playable');
   // Die Partykiste steht in der App nicht einmal unter „Kommt bald“ (app-sichtbar.ts).
-  const bald = games.filter((g) => g.availability === 'preview' && inAppSichtbar(g.id)).sort((a, b) => b.votes - a.votes);
+  const bald = (games ?? []).filter((g) => g.availability === 'preview' && inAppSichtbar(g.id)).sort((a, b) => b.votes - a.votes);
   // Nur Spielbares hat eine Spielseite. Ein „Bald"-Spiel kann trotzdem
   // ankommen — vom Start aus „Deine Spiele", wenn man es früher gespielt hat
   // (Partykiste in der App, seit 21.10.2026 „Kommt bald").
   const offenesSpiel = offen ? spielbar.find((g) => g.id === offen) : undefined;
-  if (offenesSpiel) {
+  if (offenesSpiel && !nurBroRemote) {
     return (
       <SpielSeite
         game={offenesSpiel}
@@ -312,7 +319,7 @@ export function SpieleNeu({
         onZurueck={() => onOeffne(null)}
         onZumSpiel={() => onPick(offenesSpiel.id)}
         onSammlung={onSammlung}
-        onLernen={offenesSpiel.id === 'doppelkopf' ? onLernen : undefined}
+        onLernen={onLernen && hatLernpfad(offenesSpiel.id) ? () => onLernen(offenesSpiel.id as LernSpiel) : undefined}
         favorit={favoriten.includes(offenesSpiel.id)}
         onFavorit={(an) => favoritSetzen(offenesSpiel.id, an)}
         favoritFehler={favoritFehler}
@@ -348,7 +355,7 @@ export function SpieleNeu({
   // Produktion fehlt es, bis es dort ausdrücklich freigegeben wird.
   const mitBrosiedler = imUmfang('brosiedler');
   // Pinguin-Kegeln ist ein Tischspiel, aber auch BroRemote-Spiel: dort steht es nur im Umfang (staging).
-  const broSpiele = BRO_SPIELE.filter(g => g.id !== 'kegeln' || imUmfang('kegeln'));
+  const broSpiele = broSpieleFrei();
   const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
   const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
@@ -417,7 +424,7 @@ export function SpieleNeu({
   const baldZeile = (g: GameSummary): React.JSX.Element => (
     <div className="hb-bald" key={g.id} role="group" aria-label={t(g.nameKey)}>
       <button type="button" className="hb-bald-flaeche" onClick={() => onBald(t(g.nameKey))}>
-        <span className="hb-bald-bild" style={{ backgroundImage: `url(${baldBild(g)})` }} />
+        <span className="hb-bald-bild" style={{ backgroundImage: `url(${(nurBroRemote && zeichnung(g.id)) || baldBild(g)})` }} />
         <span className="hb-bald-text">
           <strong>{t(g.nameKey)}</strong>
           <small>
@@ -458,6 +465,33 @@ export function SpieleNeu({
     </button>
   );
 
+  const remoteRegal = (
+    <section className="hb-blk" aria-label="BroRemote">
+      {!nurBroRemote && <h2 className="hb-ab">BroRemote</h2>}
+      <div className="hb-reihe">{broSpiele.map(g => (
+        <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}>
+          <span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' && !zeichnung(g.id) ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' && !zeichnung(g.id) ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/>
+          <strong>{g.name}</strong><small>{g.spieler}</small>
+        </a>
+      ))}</div>
+    </section>
+  );
+  if (nurBroRemote) {
+    const kandidaten = bald.filter(g => g.abstimmbar !== false && !['brocooked','prosubway','flyingbro'].includes(g.id));
+    return <div className="hb-spiele hb-einheitlich">
+      <header className="hb-kopfzeile"><h1 className="hb-titel">BroRemote</h1></header>
+      <div className="hb-spiele-rolle">
+        {broSpiele.length > 0 && remoteRegal}
+        {mitAbstimmung && kandidaten.length > 0 && <section className="hb-blk hb-kommt-bald">
+          <button type="button" className="hb-ab hb-ab-knopf" aria-expanded={baldOffen} onClick={() => setBaldOffen(!baldOffen)}>
+            {t('spielwahl.kategorie.bald')} <span className="hb-ab-zusatz">{t('spielwahl.stimmAb')} · {kandidaten.length}</span>
+          </button>
+          {abstimmFehler && <p role="alert">{abstimmFehler}</p>}
+          {baldOffen && <div className="hb-liste">{kandidaten.map(baldZeile)}</div>}
+        </section>}
+      </div>
+    </div>;
+  }
   const deine = deineKacheln(favoriten, (me.zuletzt ?? []).map((z) => z.spiel), deineKachel);
   /* Favoriten und „Zuletzt gespielt" als die ersten Register nach „Alle" —
      nur, wenn dahinter etwas steht (ein Chip vor einer leeren Liste wäre ein
@@ -528,7 +562,7 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('broremote') && imKalender('broremote') && <section className="hb-blk"><h2 className="hb-ab"><Symbol><path d="M3 4h15v11H3z M7 20h7 M10 15v5 M19 12h4v10h-4z"/></Symbol>BroRemote<span className="hb-ab-zusatz">{broSpiele.length}</span></h2><div className="hb-reihe">{broSpiele.map(g => <a className="hb-sk" key={g.id} href={`/broremote?spiel=${g.id}`} style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:g.id === 'building' ? `url(${g.bild}), url(/broremote/bauwelt.webp)` : `url(${g.bild})`,backgroundSize:g.id === 'building' ? 'auto 95%, cover' : 'cover',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}/><strong>{g.name}</strong><small>{g.spieler}</small></a>)}</div></section>}
+        {zeige('broremote') && broSpiele.length > 0 && remoteRegal}
         {KATEGORIEN.map((k) => {
           // Reihenfolge der Kategorie, nicht die des Servers
           const liste = spielbar
@@ -555,7 +589,7 @@ export function SpieleNeu({
               </h2>
               <div className="hb-reihe">{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
                 <button className="hb-sk" onClick={() => onSolo('schwimmen')}>
-                  <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/bootssteg.webp)', backgroundSize: '185%', backgroundPosition: 'center 9%' }}/>
+                  <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/abend-am-see.webp)', backgroundSize: 'cover', backgroundPosition: '78% center' }}/>
                   <strong>Schwimmen</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>
                 </button>
               )}</div>
@@ -825,7 +859,8 @@ export function SpielSeite({
         )}
         {onLernen && (
           <button type="button" className="hb-kn is-stimme is-haupt is-breit" onClick={onLernen}>
-            {t('spielwahl.seite.lernen')}
+            {/* Doppelkopf behaelt seinen Schluessel; jedes weitere Spiel `….lernen.<spiel>` (beide Sprachen). */}
+            {t(game.id === 'doppelkopf' ? 'spielwahl.seite.lernen' : `spielwahl.seite.lernen.${game.id}`)}
           </button>
         )}
 

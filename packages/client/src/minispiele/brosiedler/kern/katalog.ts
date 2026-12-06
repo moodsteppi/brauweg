@@ -397,6 +397,13 @@ export interface GebaeudeDef {
   betrieb?: { ware: Ware; rohstoffe: Ware[]; takte: number };
   dienst?: { dienst: Dienst; reichweite: number };
   einfluss?: number;
+  /**
+   * Darf AUSSERHALB des eigenen Einflusses stehen, solange sein eigener
+   * Einflusskreis an das bestehende Gebiet anschließt (`anschluss` in
+   * bauen.ts). Robin, Testrunde 05.12.2026: Marktplatz und Lagerhaus sollen
+   * „groß erweitern“, statt dass man sich Feld für Feld an den Rand schiebt.
+   */
+  ausdehnen?: boolean;
   /** Lagerplatz je Ware, den das Gebäude der Insel gibt. */
   lager?: number;
   haus?: Stufe;
@@ -441,8 +448,8 @@ const LISTE: GebaeudeDef[] = [
   // Öffentlich. Das Kontor kostet keinen Unterhalt: Es ist die Verwaltung,
   // und ein Unterhalt hier hätte die abgestimmte Probe-Bilanz verschoben.
   { id: 'kontor', name: 'Kontor', gruppe: 'oeffentlich', groesse: 3, kosten: k(300, 6, 6), unterhalt: 0, stufe: 'bauern', baubar: true, lage: { ufer: true }, einfluss: 20, lager: 40 },
-  { id: 'lagerhaus', name: 'Lagerhaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(80, 4, 2), unterhalt: 1, stufe: 'bauern', baubar: true, lage: {}, einfluss: 12, lager: 30 },
-  { id: 'marktplatz', name: 'Marktplatz', gruppe: 'oeffentlich', groesse: 3, kosten: k(100, 4, 2), unterhalt: 2.5, stufe: 'bauern', baubar: true, lage: {}, einfluss: 12, dienst: { dienst: 'marktplatz', reichweite: 12 } },
+  { id: 'lagerhaus', name: 'Lagerhaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(80, 4, 2), unterhalt: 1, stufe: 'bauern', baubar: true, lage: {}, einfluss: 18, ausdehnen: true, lager: 30 },
+  { id: 'marktplatz', name: 'Marktplatz', gruppe: 'oeffentlich', groesse: 3, kosten: k(100, 4, 2), unterhalt: 2.5, stufe: 'bauern', baubar: true, lage: {}, einfluss: 18, ausdehnen: true, dienst: { dienst: 'marktplatz', reichweite: 12 } },
   { id: 'kapelle', name: 'Kapelle', gruppe: 'oeffentlich', groesse: 2, kosten: k(150, 4, 5), unterhalt: 5, stufe: 'bauern', baubar: true, lage: {}, dienst: { dienst: 'kapelle', reichweite: 10 } },
   { id: 'wirtshaus', name: 'Wirtshaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(250, 0, 6, 4), unterhalt: 8, stufe: 'buerger', baubar: true, lage: {}, dienst: { dienst: 'wirtshaus', reichweite: 10 } },
   { id: 'badehaus', name: 'Badehaus', gruppe: 'oeffentlich', groesse: 2, kosten: k(400, 0, 6, 6, 2, 4), unterhalt: 12, stufe: 'kaufleute', baubar: true, lage: {}, dienst: { dienst: 'badehaus', reichweite: 10 } },
@@ -564,7 +571,8 @@ export const SCHIFFE: Record<Schiffsart, SchiffDef> = {
 
 export const WERTE = {
   start: {
-    taler: 1000,
+    // 1500 statt 1000 (Robin, Testrunde 05.12.2026: „anfangs etwas zu wenig Geld“).
+    taler: 1500,
     /** Wie in der Probe: Ein kleiner Vorrat, damit die ersten Bauern nicht gleich hungern. */
     lager: { fisch: 6, most: 6, holz: 40, bretter: 20 } as Partial<Record<Ware, number>>,
   },

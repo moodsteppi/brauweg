@@ -36,6 +36,9 @@ export const KURS_DATEN: readonly KursDaten[] = [
   { id: 'burghof', name: 'Burghof', par: 18, ab: 0 },
   { id: 'piratenbucht', name: 'Piratenbucht', par: 19, ab: 1 },
   { id: 'eisberg', name: 'Eisberg', par: 18, ab: 4 },
+  // Die Expertenkurse (seit dem 06.12.2026): erst mit Sternen von den drei Inseln davor.
+  { id: 'wolkeninseln', name: 'Wolkeninseln', par: 21, ab: 7 },
+  { id: 'vulkangipfel', name: 'Vulkangipfel', par: 21, ab: 10 },
 ];
 
 export function zieleVon(par: number): readonly [number, number, number] {
@@ -72,9 +75,10 @@ function istProbe(): boolean {
  * Die Kurse mit den eigenen Bestwerten. Ohne Antwort vom Server (Probe)
  * gelten Beispielwerte; antwortet er, sind es die echten — auch null.
  */
-export function useKurse(): readonly Kurs[] {
+export function useKurse(aktiv = true): readonly Kurs[] {
   const [kurse, setKurse] = useState<readonly Kurs[]>(() => mitBestwerten(new Map()));
   useEffect(() => {
+    if (!aktiv) return;
     let lebt = true;
     Promise.resolve()
       .then(() => api.eigeneBestleistungen('golf'))
@@ -90,7 +94,7 @@ export function useKurse(): readonly Kurs[] {
     return () => {
       lebt = false;
     };
-  }, []);
+  }, [aktiv]);
   return kurse;
 }
 

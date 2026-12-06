@@ -40,10 +40,10 @@ function zug(takt: number, extra: Record<string, unknown> = {}): GolfAktion {
 // Daten
 // ---------------------------------------------------------------------------
 
-test('neue Kurse: burghof, piratenbucht, eisberg — je sechs Bahnen mit der Kennung neu-<kurs>-<nr>-<name>', () => {
+test('neue Kurse: burghof, piratenbucht, eisberg, wolkeninseln, vulkangipfel — je sechs Bahnen mit der Kennung neu-<kurs>-<nr>-<name>', () => {
   assert.deepEqual(
     NEUE_KURSE.map((k) => k.kennung),
-    ['burghof', 'piratenbucht', 'eisberg'],
+    ['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel'],
   );
   for (const kurs of NEUE_KURSE) {
     assert.equal(kurs.bahnen.length, 6, kurs.kennung);
@@ -59,7 +59,7 @@ test('neue Kurse: burghof, piratenbucht, eisberg — je sechs Bahnen mit der Ken
 test('neue Bahnen: jede Kurs-Bahn steht mit ihrer Stufe in NEUE_BAHNEN, und umgekehrt', () => {
   const stufe = new Map(NEUE_BAHNEN.map((b) => [b.id, b.schwierigkeit]));
   assert.equal(stufe.size, NEUE_BAHNEN.length, 'Kennung doppelt');
-  assert.equal(NEUE_BAHNEN.length, 18);
+  assert.equal(NEUE_BAHNEN.length, 30);
   const inKursen = NEUE_KURSE.flatMap((k) => k.bahnen);
   assert.deepEqual([...inKursen].sort(), [...stufe.keys()].sort());
   // Nach Kennung geordnet, wie der alte Katalog.
