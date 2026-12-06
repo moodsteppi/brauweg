@@ -56,12 +56,12 @@ import { SPIELARTEN } from './spielarten.js';
  * aendert. Der Server kennt den Inhalt nicht, muss einen unlesbaren Snapshot
  * aber als Fehler erkennen koennen, statt ihn falsch zu deuten.
  */
-const SNAPSHOT_VERSION = 4;
+const SNAPSHOT_VERSION = 5;
 
 type GespeichertePartie = EilandPartie & { readonly v: number };
 
 const meta: GameMeta = {
-  // Offene Karte und Nebel — siehe spielarten.ts.
+  // Nur noch die offene Karte — siehe spielarten.ts.
   spielarten: SPIELARTEN,
   id: 'eiland',
   nameKey: 'game.eiland',
@@ -109,10 +109,9 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
   createParty({ config, seats, seed, seedHex }: CreatePartyOptions<EilandRegeln>) {
     const sitze = Array.from({ length: seats }, (_, i) => i);
     /*
-     * Die Hexkette, wenn es sie gibt. Wie bei Filler ist das keine Vorsicht,
-     * sondern Bedingung: Aus einem 32-Bit-Seed laesst sich die ganze Karte
-     * nachrechnen — jeder See, jeder Berg, jedes Ornament —, und dann ist vom
-     * Nebel nichts mehr uebrig (siehe baueZufall in karte.ts).
+     * Die Hexkette, wenn es sie gibt: Aus einem 32-Bit-Seed liesse sich der
+     * Hausnachschub nachrechnen — wo das naechste Haus erscheint (siehe
+     * baueZufall in karte.ts).
      */
     /*
      * `mitFrist`: Ein Tisch, der VOR dem 07.09.2026 aufgemacht wurde, hat
@@ -202,7 +201,7 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
      * wurde im Nebel gespielt. Abzuweisen waere der falsche Weg; ein Deploy
      * darf keine laufende Partie brechen.
      */
-    if (v === 1) alt = { ...alt, regeln: { ...alt.regeln, variante: 'nebel' } };
+    // (Seit Version 5 gibt es nur noch `klar`; der Nachtrag steht unten.)
     /*
      * Bis Version 2 verschwand ein eingesammeltes Ornament von der Karte.
      * Eine laufende Partie aus dieser Zeit bekommt eine leere Bauwerk-Liste:
@@ -225,6 +224,66 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
           reserve: letzte.reserve ?? {},
           kaempfe: letzte.kaempfe.map((k) => ({ ...k, einsatz: k.einsatz ?? [] })),
         },
+      };
+    }
+    /*
+     * Version 5 (06.12.2026) ist das Gebote-Modell: Stufen, Umkaempft,
+     * Bruecken, Kacheln statt Felder, kein Muenzwurf mehr. Eine Partie, die
+     * den Deploy im Snapshot ueberlebt, wird UMGEZOGEN und nicht beendet —
+     * das geht verlustfrei, weil der alte Stand eine Teilmenge des neuen ist:
+     * Jedes besetzte Feld ist ein eingenommenes (Stufe 1), es gab weder
+     * Umkaempftes noch Bruecken (Fluesse kamen erst mit derselben Fassung),
+     * und das Einkommen sind die Haeuser auf eigenem Land, die frueher
+     * `gesammelt` hiessen. Zwei Dinge fallen weg: der Zettel der laufenden
+     * Runde (er war nach den alten Regeln gefuellt — mit Vorstoessen ueber
+     * mehrere Felder, die es nicht mehr gibt; abgeben muss man neu) und die
+     * letzte Rundenmeldung (ohne `felder`, die der Bildschirm jetzt liest).
+     * Ein Tisch, der mitten in der Partie abstuerzt, waere schlimmer als
+     * eine Runde, die man noch einmal abgibt.
+     */
+    if (v < 5) {
+      const { kaempfe: _k, kampfZeiger: _z, ...ohneMuenzen } = alt as EilandPartie & {
+        kaempfe?: unknown;
+        kampfZeiger?: unknown;
+      };
+      const sitze = Object.keys(alt.punkte).map(Number);
+      const wahl: Record<number, readonly number[]> = {};
+      const bereit: Record<number, boolean> = {};
+      const gesammelt: Record<number, number> = {};
+      for (const s of sitze) {
+        wahl[s] = [];
+        bereit[s] = false;
+        gesammelt[s] = 0;
+      }
+      alt.besitzer.forEach((wem, platz) => {
+        if (wem !== null && alt.bauwerk[platz] !== null && gesammelt[wem] !== undefined) {
+          gesammelt[wem]!++;
+        }
+      });
+      alt = {
+        ...ohneMuenzen,
+        stufe: alt.besitzer.map((b) => (b === null ? 0 : 1)),
+        umkaempft: alt.besitzer.map(() => false),
+        bruecke: alt.besitzer.map(() => false),
+        wahl,
+        bereit,
+        gesammelt,
+        letzte: null,
+      };
+    }
+    /*
+     * Bis Version 4 gab es Nebel und Grautoene, aber keine Fluesse. Eine
+     * laufende Partie spielt offen weiter (es gab laut Niklas keine
+     * Nebeltische mehr, aber ein Deploy darf keine Partie brechen), ohne
+     * Fluss — ihr Gelaende kennt keinen.
+     */
+    if (v < 5) {
+      const { grau: _grau, ...ohneGrau } = alt as EilandPartie & { grau?: unknown };
+      const { sichtweite: _sw, ...regeln } = ohneGrau.regeln as EilandRegeln & { sichtweite?: unknown };
+      alt = {
+        ...ohneGrau,
+        flussRichtungen: ohneGrau.gelaende.map(() => 0),
+        regeln: { ...regeln, variante: 'klar' },
       };
     }
     /*
