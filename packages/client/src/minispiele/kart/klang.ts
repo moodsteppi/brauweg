@@ -53,8 +53,9 @@ function kontext(): AudioContext | null {
     musikWeg.connect(ktx.destination);
   }
   // Regler können sich während des Rennens ändern (Einstellungsblatt).
-  sfxWeg!.gain.value = pegel(e.sounds) * 0.9;
-  musikWeg!.gain.value = pegel(e.musik) * 0.55;
+  sfxWeg!.gain.value = pegel(e.sounds);
+  // Die Musik leiser als die Töne: Schub und Treffer müssen über den Tanz hinweg zu hören sein.
+  musikWeg!.gain.value = pegel(e.musik) * 0.3;
   if (ktx.state === 'suspended') void ktx.resume();
   return ktx;
 }
@@ -632,4 +633,64 @@ export class KartKlang {
     this.dauer = null;
     musikAn(true);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Hörprobe (nur Entwicklung)
+// ---------------------------------------------------------------------------
+
+/**
+ * Nimmt die Musik und danach alle Einzelklänge offline auf — zum Anhören
+ * außerhalb des Spiels (Hörprobe für Robin), ohne dass der Testbrowser
+ * laut wird. Leiht sich dafür kurz den Tonweg: Alle Helfer rechnen mit
+ * `ktx.currentTime + verz`, offline ist `currentTime` 0, also wird `verz`
+ * zur Zeit im Stück.
+ */
+export async function hoerprobe(musikSekunden = 28): Promise<AudioBuffer> {
+  const klaenge: [number, () => void][] = [];
+  let t = musikSekunden + 0.6;
+  const dazu = (dauer: number, f: () => void): void => {
+    klaenge.push([t, f]);
+    t += dauer;
+  };
+  dazu(0.6, KLANG.ampel);
+  dazu(0.6, KLANG.ampel);
+  dazu(0.6, KLANG.ampel);
+  dazu(1, KLANG.los);
+  [0, 1, 2].forEach((s) => dazu(0.4, () => KLANG.stufe(s)));
+  dazu(1, () => KLANG.schub(true));
+  dazu(0.5, KLANG.wuerfel);
+  dazu(0.5, KLANG.itemDa);
+  for (const f of [KLANG.rakete, KLANG.werfen, KLANG.oel, KLANG.eisring, KLANG.qualleWurf, () => KLANG.quallePlatzt(1), KLANG.wolke, KLANG.donner, KLANG.sturm, () => KLANG.treffer(1), KLANG.abwehr, KLANG.sprung, KLANG.landen, KLANG.schirm, KLANG.moewe, KLANG.runde, KLANG.letzteRunde])
+    dazu(1.1, f);
+  dazu(2, () => KLANG.ziel(1));
+  const rate = 32000;
+  const off = new OfflineAudioContext(1, Math.ceil((t + 0.5) * rate), rate);
+  const alt = { ktx, rauschen, sfxWeg, musikWeg };
+  const k = off as unknown as AudioContext;
+  ktx = k;
+  rauschen = off.createBuffer(1, rate * 2, rate);
+  const d = rauschen.getChannelData(0);
+  for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+  sfxWeg = off.createGain();
+  sfxWeg.gain.value = 1;
+  sfxWeg.connect(off.destination);
+  musikWeg = off.createGain();
+  musikWeg.gain.value = 0.3;
+  musikWeg.connect(off.destination);
+  try {
+    const leute = new Spielleute();
+    const achtel = 60 / BPM / 2;
+    for (let i = 0; i * achtel < musikSekunden; i += 1)
+      (leute as unknown as { achtelSpielen: (i: number, v: number, a: number) => void }).achtelSpielen(i % MELODIE_NOTEN.length, i * achtel, achtel);
+    // Die Einzelklänge: kurz die Uhr verstellen, damit `verz` 0 auf ihren Platz fällt.
+    for (const [wann, f] of klaenge) {
+      Object.defineProperty(off, 'currentTime', { value: wann, configurable: true });
+      f();
+    }
+    Object.defineProperty(off, 'currentTime', { value: 0, configurable: true });
+  } finally {
+    ({ ktx, rauschen, sfxWeg, musikWeg } = alt);
+  }
+  return off.startRendering();
 }

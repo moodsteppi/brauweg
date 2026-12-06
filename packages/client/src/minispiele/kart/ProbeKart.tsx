@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '../../api';
 import { figurVonSkin } from '../../spind/skin';
+import { portraitVon } from '../../startseite/lobby';
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
 import { type Item, ITEM_NAME, ITEMS } from './items';
 import { klangWecken } from './klang';
@@ -358,7 +359,8 @@ export function ProbeKart(): React.JSX.Element {
               .map(({ f, platz: p }) => (
                 <li key={f.name} data-ich={f === ich ? '' : undefined}>
                   <span>{p}.</span>
-                  <i style={{ background: f.farbe }} />
+                  {/* Das Porträt des Skins, der Rand in Kartfarbe — so erkennt man sich wieder. */}
+                  <img className={stil.gesicht} src={portraitVon(figurVonSkin(`skin-${f.figur}`))} style={{ borderColor: f.farbe }} alt="" draggable={false} />
                   <b>{f.name}</b>
                   <em>{f.kart.ziel !== null ? zeitText(f.kart.ziel) : '…'}</em>
                 </li>
