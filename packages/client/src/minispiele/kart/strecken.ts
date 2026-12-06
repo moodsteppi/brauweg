@@ -199,4 +199,144 @@ export const BURGHOF_RING: Streckenplan = {
   ],
 };
 
-export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING };
+/*
+ * Wolkeninsel (Robin, 06.12.2026, Planblatt „Wolkeninsel“). Vier schwebende
+ * Inseln über dem Wolkenmeer, rund 1.800 Einheiten, gut 70 Sekunden je Runde.
+ *
+ * Das Prinzip: ein riesiges, immer sichtbares Ziel, die Wolkenburg, auf das
+ * man vom Start an zufährt und in das man am Ende hineinfährt. Der Start liegt
+ * deshalb am Marktplatz mit Blick nach Norden auf die Burg.
+ *
+ * Himmelsstadt (Häuserschlucht) → Messingkanone (Flug ohne Steuern) →
+ * Hängende Gärten (Terrassen, Heckentunnel) → Regenbogenbrücke (kein
+ * Geländer) → Ruine (eingestürzte Halle, rollende Säulentrommeln) → Schanze
+ * und Gleitflug mit Aufwind → Wolkenburg (Zugbrücke, Torhaus, Thronhalle,
+ * Turm-Wendel, Wehrgang) → Burgbrücke hinunter in die Stadt → Ziel.
+ *
+ * Wer von einer Kante fällt, sieht sich ins Wolkenmeer stürzen (`abgrund`),
+ * dann holt ihn die Rettungsmöwe.
+ */
+const TURM = wendel(196, -374, 21, -90, 270, 6, 22, 30, { art: 'mauer', breite: 11, neigung: 0.12 });
+
+/** Indizes der Abschnitte, damit Orte unten lesbar bleiben. */
+const WI = {
+  stadt: 2,
+  vorplatz: 8,
+  kanone: 10,
+  garten: 12,
+  hecke: 16,
+  regenbogen: 21,
+  ruine: 27,
+  halle: 29,
+  gleiten: 33,
+  zugbruecke: 36,
+  thron: 39,
+  turm: 42,
+} as const;
+/** Erster Punkt der Burgbrücke. */
+const WB = WI.turm + TURM.length + 2;
+
+export const WOLKENINSEL: Streckenplan = {
+  kennung: 'wolkeninsel',
+  name: 'Wolkeninsel',
+  welt: 'wolke',
+  breite: 16,
+  runden: 3,
+  abgrund: -30,
+  punkte: [
+    // Marktplatz mit Start/Ziel: Die Gerade zielt nach Norden, auf die Wolkenburg.
+    { x: 0, z: 0, y: 0, breite: 20, art: 'platz' },
+    { x: 0, z: -34 },
+    // Himmelsstadt: Häuserschlucht mit S-Kurve.
+    { x: -6, z: -62, breite: 13, art: 'stadt' },
+    { x: -26, z: -79 },
+    { x: -52, z: -83 },
+    { x: -70, z: -66 },
+    { x: -75, z: -41 },
+    { x: -91, z: -24 },
+    // Kanonenvorplatz an der Inselkante
+    { x: -117, z: -24, breite: 16, art: 'platz' },
+    { x: -139, z: -31 },
+    // Die Messingkanone schießt über die Lücke zu den Gärten.
+    { x: -152, z: -37, art: 'kanone', breite: 14 },
+    { x: -193, z: -52, y: 2 },
+    // Hängende Gärten: Terrassen hinauf, Heckentunnel.
+    { x: -232, z: -69, y: 4, breite: 15, art: 'garten' },
+    { x: -254, z: -93, y: 5 },
+    { x: -259, z: -123, y: 7 },
+    { x: -241, z: -145, y: 9 },
+    { x: -214, z: -151, y: 10, breite: 10, art: 'tunnel' },
+    { x: -189, z: -160, y: 11 },
+    { x: -179, z: -185, y: 12, breite: 14, art: 'garten' },
+    { x: -195, z: -211, y: 13 },
+    { x: -216, z: -229, y: 14 },
+    // Regenbogenbrücke: kein Geländer, ein Bogen hinauf und wieder hinunter.
+    { x: -224, z: -256, y: 15, breite: 13, art: 'regenbogen' },
+    { x: -211, z: -286, y: 17.5 },
+    { x: -178, z: -302, y: 19 },
+    { x: -145, z: -301, y: 18.5 },
+    { x: -122, z: -316, y: 16.5 },
+    { x: -112, z: -338, y: 13.5 },
+    // Ruine: zerbrochene Platten, eingestürzte Halle, Säulentrommeln rollen.
+    { x: -104, z: -359, y: 10, breite: 16, art: 'ruine' },
+    { x: -83, z: -377 },
+    { x: -57, z: -378, breite: 12, art: 'tunnel' },
+    { x: -35, z: -371 },
+    { x: -13, z: -374, breite: 16, art: 'ruine' },
+    { x: 4, z: -380, y: 10.5 },
+    // Schanze an der Kante, dann Gleitflug mit Aufwind hinüber zur Burg.
+    { x: 19, z: -385, y: 12, breite: 22, art: 'gleiter' },
+    { x: 50, z: -393, y: 9 },
+    { x: 75, z: -403, y: 7 },
+    // Wolkenburg: Zugbrücke, Torhaus, Thronhalle, Turm-Wendel, Wehrgang.
+    { x: 93, z: -409, y: 6, breite: 11, art: 'bruecke' },
+    { x: 112, z: -412, breite: 11, art: 'tunnel' },
+    { x: 129, z: -412 },
+    { x: 148, z: -411, breite: 18, art: 'burg' },
+    { x: 166, z: -404 },
+    { x: 179, z: -397 },
+    ...TURM,
+    { x: 218, z: -385, y: 22, breite: 10, art: 'mauer', neigung: 0 },
+    { x: 227, z: -359, y: 22 },
+    // Burgbrücke: in weiten Bögen hinunter in die Stadt.
+    { x: 222, z: -329, y: 21, breite: 12, art: 'bruecke' },
+    { x: 196, z: -284, y: 18 },
+    { x: 160, z: -247, y: 14 },
+    { x: 142, z: -202, y: 10 },
+    { x: 147, z: -157, y: 7 },
+    { x: 127, z: -112, y: 4 },
+    // Zurück in die Himmelsstadt, die Zielkurve auf den Marktplatz.
+    { x: 96, z: -79, y: 1.5, breite: 13, art: 'stadt' },
+    { x: 75, z: -45, y: 0 },
+    { x: 64, z: -6 },
+    { x: 50, z: 27 },
+    { x: 27, z: 45 },
+    { x: 6, z: 36, breite: 20, art: 'platz' },
+    { x: 0, z: 17 },
+  ],
+  kanonen: [{ bei: WI.kanone - 0.2, bis: WI.garten + 0.25, hoehe: 26, dauer: 2.6 }],
+  turbos: [
+    { bei: WI.stadt + 2.5, quer: 0 },
+    { bei: WI.garten + 1.5, quer: -2.5 },
+    { bei: WI.regenbogen + 1.6, quer: 0 },
+    { bei: WI.ruine + 4.4, quer: 2.5 },
+    { bei: WB + 1.4, quer: 0 },
+    { bei: WB + 4.5, quer: -2.5 },
+  ],
+  wuerfel: [{ bei: WI.stadt + 0.6 }, { bei: WI.garten + 0.6 }, { bei: WI.regenbogen + 3.5 }, { bei: WI.ruine + 0.5 }, { bei: WI.thron + 0.5 }, { bei: WB + 3.2 }],
+  schanzen: [
+    // Die Gleitrampe an der Ruinenkante.
+    { bei: WI.gleiten - 0.6, quer: 0, kraft: 1.5 },
+  ],
+  aufwinde: [{ bei: WI.gleiten + 1.2, quer: 0, radius: 7 }],
+  hindernisse: [
+    // Säulentrommeln rollen quer durch die Ruine (wie die Fässer am Burghof).
+    { art: 'fass', bei: WI.ruine + 1.3, quer: -3, takt: 5, versatz: 0 },
+    { art: 'fass', bei: WI.ruine + 1.3, quer: 3, takt: 5, versatz: 2.5 },
+    // Fallgitter im Torhaus der Wolkenburg.
+    { art: 'fallgitter', bei: WI.zugbruecke + 1.5, quer: -1, takt: 5, versatz: 0 },
+    { art: 'fallgitter', bei: WI.zugbruecke + 1.5, quer: 1, takt: 5, versatz: 2.5 },
+  ],
+};
+
+export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL };

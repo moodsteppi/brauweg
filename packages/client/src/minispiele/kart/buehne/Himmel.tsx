@@ -91,9 +91,11 @@ function panoramaStoff(t: Texture, h: Abendhimmel): ShaderMaterial {
   });
 }
 
-export function Himmel({ mitte, abend }: { mitte: [number, number]; abend: Abendhimmel }): React.JSX.Element {
+export function Himmel({ mitte, abend, panorama = true }: { mitte: [number, number]; abend: Abendhimmel; panorama?: boolean }): React.JSX.Element {
   const [bilder, setBilder] = useState<Texture[]>([]);
   useEffect(() => {
+    // Über den Wolken gibt es kein Land am Horizont (Wolkeninsel): nur Kuppel und Wolkenmeer.
+    if (!panorama) return;
     let weg = false;
     const geladen: Texture[] = [];
     void Promise.all(
@@ -118,7 +120,7 @@ export function Himmel({ mitte, abend }: { mitte: [number, number]; abend: Abend
       weg = true;
       geladen.forEach((t) => t.dispose());
     };
-  }, []);
+  }, [panorama]);
   const R = 360;
   const teil = (2 * Math.PI) / Math.max(1, bilder.length);
   // Die Streifen sind 3378 × 639: auf ihrem Bogen bleibt das Seitenverhältnis gewahrt.
@@ -138,7 +140,7 @@ export function Himmel({ mitte, abend }: { mitte: [number, number]; abend: Abend
 }
 
 /** Ein paar gemalte Wolken über dem Panorama — im Hochformat sieht man viel Himmel. */
-export function Wolken({ mitte }: { mitte: [number, number] }): React.JSX.Element {
+export function Wolken({ mitte, tief = false }: { mitte: [number, number]; tief?: boolean }): React.JSX.Element {
   const bild = useGemalt(256, 128, (g) => {
     const ballen: [number, number, number][] = [
       [70, 78, 42],
@@ -157,12 +159,22 @@ export function Wolken({ mitte }: { mitte: [number, number] }): React.JSX.Elemen
   });
   const lage = useMemo(() => {
     const r = zufall(77);
-    return Array.from({ length: 14 }, (_, i) => {
+    const hoch = Array.from({ length: 14 }, (_, i) => {
       const w = (i / 14) * Math.PI * 2 + r() * 0.3;
       const d = 230 + r() * 70;
       return { x: mitte[0] + Math.cos(w) * d, z: mitte[1] + Math.sin(w) * d, y: 70 + r() * 60, g: 70 + r() * 50 };
     });
-  }, [mitte]);
+    if (!tief) return hoch;
+    // Wolkeninsel: dazu Wolkenbänke auf Höhe der Inseln und darunter — man fährt zwischen ihnen,
+    // nicht unter ihnen. Weiter draußen als die Strecke (sonst fährt man mitten hindurch).
+    const tiefe = Array.from({ length: 22 }, (_, i) => {
+      const w = (i / 22) * Math.PI * 2 + r() * 0.25;
+      // Die Strecke reicht bis gut 300 um ihre Mitte: Darunter fuhr man durch weiße Wände (erste Probe, 06.12.).
+      const d = 440 + r() * 180;
+      return { x: mitte[0] + Math.cos(w) * d, z: mitte[1] + Math.sin(w) * d, y: -20 + r() * 34, g: 70 + r() * 80 };
+    });
+    return [...hoch, ...tiefe];
+  }, [mitte, tief]);
   return (
     <group>
       {lage.map((l, i) => (

@@ -128,6 +128,16 @@ export interface Kart {
   rettung: number;
   rettungVon: Punkt3;
   rettungNach: Punkt3 & { rich: number };
+  /**
+   * Kanonenflug (Wolkeninsel): Fortschritt 0–1, sonst −1. Solange er läuft,
+   * steuert niemand; das Kart folgt der festen Bahn (Robin, 06.12.2026:
+   * „Kanone ohne Steuern, reine Show“).
+   */
+  kanone: number;
+  /** Welche Kanone, und wie weit neben der Mitte das Kart in die Mündung fuhr. */
+  kanoneNr: number;
+  kanoneQuer: number;
+  kanoneY: number;
   /** Zeitpunkt der Zielankunft in Sekunden seit Start, sonst null. */
   ziel: number | null;
   /** Turbofeld, über dem das Kart zuletzt war — sonst gäbe jedes Bild auf dem Feld neuen Schub. */
@@ -239,6 +249,10 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     rettung: 0,
     rettungVon: { x: ort.x, y: ort.y, z: ort.z },
     rettungNach: { x: ort.x, y: ort.y, z: ort.z, rich },
+    kanone: -1,
+    kanoneNr: -1,
+    kanoneQuer: 0,
+    kanoneY: ort.y,
     ziel: null,
     turboFeld: -1,
     schub: 0,
@@ -333,6 +347,48 @@ export function rettungStarten(k: Kart, strecke: Strecke): void {
   k.driftWunsch = 0;
 }
 
+/**
+ * Ein Schritt im Kanonenflug. Die Bahn folgt der Mittellinie (so stimmen
+ * Rundenweg, Mini-Karte und Bots auch in der Luft), die Querlage läuft zur
+ * Mitte, darüber ein Bogen. Am Ende setzt das Kart sauber auf, mit
+ * Landeschub.
+ */
+function kanonenFlug(k: Kart, strecke: Strecke, dt: number, zeit: number): void {
+  const kn = strecke.kanonen[k.kanoneNr]!;
+  const spanne = wegAbstand(strecke, kn.s, kn.sBis);
+  k.kanone = Math.min(1, k.kanone + dt / kn.dauer);
+  const t = k.kanone;
+  const sNeu = kn.s + spanne * t;
+  const ort = ortAufWeg(strecke, sNeu, k.kanoneQuer * (1 - t));
+  const ziel = ortAufWeg(strecke, kn.sBis, 0);
+  const yNeu = k.kanoneY + (ziel.y - k.kanoneY) * t + 4 * kn.hoehe * t * (1 - t);
+  k.vy = (yNeu - k.y) / dt;
+  k.x = ort.x;
+  k.z = ort.z;
+  k.y = yNeu;
+  k.rich = Math.atan2(ort.tz, ort.tx);
+  k.fahrt = k.rich;
+  k.quer = 0;
+  k.luft = true;
+  k.gleiter = false;
+  const l = lageAuf(strecke, k.x, k.z, k.index, k.y);
+  k.index = l.index;
+  k.abstand = l.quer;
+  k.weg += wegAbstand(strecke, k.sAlt, l.s);
+  k.sAlt = l.s;
+  if (t < 1) return;
+  // Gelandet: Tempo halten, kleiner Schub wie nach jedem sauberen Sprung.
+  k.kanone = -1;
+  k.luft = false;
+  k.vy = 0;
+  k.boden = k.y;
+  k.sicherS = l.s;
+  k.tempo = Math.max(k.tempo, MAX * 0.85);
+  k.boost = Math.max(k.boost, LANDE_SCHUB);
+  k.schub = 1;
+  if (k.ziel === null && k.weg >= strecke.plan.runden * strecke.laenge) k.ziel = zeit;
+}
+
 /** Ein Schritt. `zeit` ist die Rennzeit (für die Zielankunft); ändert `k` an Ort und Stelle. */
 export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zeit = 0): void {
   // --- Rettungsmöwe: solange sie trägt, steuert niemand ---
@@ -354,6 +410,11 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.abstand = l.quer;
     k.weg += wegAbstand(strecke, k.sAlt, l.s);
     k.sAlt = l.s;
+    return;
+  }
+  if (k.kanone >= 0) {
+    k.driftVorher = ein.drift;
+    kanonenFlug(k, strecke, dt, zeit);
     return;
   }
 
@@ -485,7 +546,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   // --- Höhe: Boden folgen, abheben, gleiten, landen ---
   // Unter einer Brücke oder der Wendel ist die Fahrbahn darüber kein Boden.
   const grund = aufGrund(l) && k.y > l.y - 1.2;
-  const unten = imWasser(strecke, k.x, k.z) ? strecke.wasser : 0;
+  const unten = imWasser(strecke, k.x, k.z) ? strecke.wasser : strecke.abgrund;
   const boden = grund ? l.y : unten;
   k.boden = boden;
   const imGleitstueck = l.art === 'gleiter';
@@ -539,7 +600,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.y = boden;
   }
   // Notbremse: tief unter der letzten Fahrbahn (aus der Welt gefallen) — ebenfalls die Möwe.
-  if (k.y < Math.min(strecke.wasser, 0) - 3) {
+  if (k.y < Math.min(strecke.wasser, strecke.abgrund) - 3) {
     rettungStarten(k, strecke);
     return;
   }
@@ -563,6 +624,20 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       k.schub = 3;
     }
     k.turboFeld = auf;
+    // Kanonen: Wer am Boden durch die Mündung fährt, wird hinübergeschossen.
+    if (!k.luft) {
+      strecke.kanonen.forEach((kn, i) => {
+        const d = wegAbstand(strecke, kn.s, fl.s);
+        if (d >= -1.5 && d < 1.5 && Math.abs(l.quer) < l.halb + 0.5 && k.tempo > 2) {
+          driftEnde(k, false);
+          k.kanone = 0;
+          k.kanoneNr = i;
+          k.kanoneQuer = l.quer;
+          k.kanoneY = k.y;
+          k.schub = 3;
+        }
+      });
+    }
     for (const s of strecke.schanzen) {
       const d = wegAbstand(strecke, s.s, fl.s);
       if (d >= 0 && d < 1.2 && Math.abs(l.quer - s.quer) < 3.5 && k.tempo > 8 && k.vy < SCHANZE_VY * s.kraft * 0.5) {
@@ -634,7 +709,7 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
  * fährt außen in die Wand.
  */
 export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false): Eingabe {
-  if (k.rettung > 0) return { lenken: 0, drift: false };
+  if (k.rettung > 0 || k.kanone >= 0) return { lenken: 0, drift: false };
   const fl = fahrLage(strecke, k, k.x, k.z);
   const lage = fl.haupt;
   const s = fl.s;

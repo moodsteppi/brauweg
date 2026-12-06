@@ -15,14 +15,16 @@ import { klangWecken } from './klang';
 import { figurenVerteilen, neuesRennen, plaetze, type Rennen } from './rennen';
 import { Ergebnisliste, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from './Rennbild';
 import { baueStrecke } from './strecke';
-import { BURGHOF_RING } from './strecken';
+import { BURGHOF_RING, STRECKEN } from './strecken';
 import stil from './kart.module.css';
 
 type Phase = 'start' | 'rennen' | 'ziel';
 
 /** `?auto`: Das eigene Kart fährt wie ein Bot und das Rennen startet sofort — zum Ansehen und Prüfen ohne Hände. */
 const AUTO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auto');
-const strecke = baueStrecke(BURGHOF_RING);
+// `?strecke=wolkeninsel` wählt eine andere Strecke aus `STRECKEN` (Probe der Wolkeninsel, 06.12.2026).
+const STRECKE_PROBE = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('strecke') : null;
+const strecke = baueStrecke((STRECKE_PROBE && STRECKEN[STRECKE_PROBE]) || BURGHOF_RING);
 /** `?skin=tom` zum Ansehen eines Skins ohne Anmeldung; sonst der getragene Skin aus `me`. */
 const SKIN_PROBE = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('skin') : null;
 
