@@ -333,3 +333,53 @@
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Bremse und Ansagen (Schnitt 2) ---------- */
+.links {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+/* Klein und abseits: Die Bremse braucht man selten, sie soll das Lenken nicht verdrängen. */
+.steuerung .bremsKnopf {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(120, 20, 10, 0.45);
+  font-size: 20px;
+}
+.steuerung .bremsKnopf:active {
+  background: rgba(220, 60, 40, 0.7);
+}
+.ansage {
+  position: absolute;
+  top: 46%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--k-anz);
+  font-size: 30px;
+  color: #fff;
+  -webkit-text-stroke: 2px #6b3d08;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: ansage 1.4s ease-out forwards;
+}
+@keyframes ansage {
+  from {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}

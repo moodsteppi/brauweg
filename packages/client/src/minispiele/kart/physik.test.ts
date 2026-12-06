@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
+import { type Eingabe, MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
 import { BURGHOF, baueStrecke, lageAuf, ortVon } from './strecke';
 
 const strecke = baueStrecke(BURGHOF);
 const DT = 1 / 60;
 
-function fahre(k: Kart, sekunden: number, eingabe = { lenken: 0, drift: false }): void {
+function fahre(k: Kart, sekunden: number, eingabe: Eingabe = { lenken: 0, drift: false }): void {
   for (let t = 0; t < sekunden; t += DT) schritt(k, eingabe, strecke, DT, t);
 }
 
@@ -73,13 +73,89 @@ describe('Fahrphysik', () => {
     fahre(k, 2.5);
     // Einlenken setzt die Driftseite, Gegenlenken hält den Drift weit (sonst ginge es an die Wand).
     schritt(k, { lenken: 1, drift: true }, strecke, DT);
-    fahre(k, 1.5, { lenken: -1, drift: true });
+    fahre(k, 2.6, { lenken: -1, drift: true });
     expect(k.drift).toBe(1);
     expect(stufe(k.ladung)).toBe(2);
     schritt(k, { lenken: 0, drift: false }, strecke, DT);
     expect(k.drift).toBe(0);
     expect(k.boost).toBeGreaterThan(0.9);
     expect(k.schub).toBe(2);
+  });
+
+  it('Gegenlenken hält den Drift lange und fast gerade, Mitlenken dreht eng und lädt schneller', () => {
+    // Robin zur Probe: „lange gegensteuern und lange driften" statt eines Drifts, der sofort scharf einreißt.
+    const gegen = startKart(strecke, 0);
+    const mit = startKart(strecke, 0);
+    for (const k of [gegen, mit]) {
+      fahre(k, 2.5);
+      schritt(k, { lenken: 1, drift: true }, strecke, DT);
+    }
+    const r0 = gegen.rich;
+    const m0 = mit.rich;
+    for (let t = 0; t < 0.8; t += DT) {
+      schritt(gegen, { lenken: -1, drift: true }, strecke, DT);
+      schritt(mit, { lenken: 1, drift: true }, strecke, DT);
+    }
+    expect(gegen.drift).toBe(1);
+    expect(Math.abs(gegen.rich - r0)).toBeLessThan(0.45);
+    expect(Math.abs(mit.rich - m0)).toBeGreaterThan(1.1);
+    expect(mit.ladung).toBeGreaterThan(gegen.ladung * 1.3);
+  });
+
+  it('setzt weich ein: in den ersten Takten dreht der Drift kaum mehr als normales Lenken', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
+    const r0 = k.rich;
+    for (let i = 0; i < 4; i += 1) schritt(k, { lenken: 0.5, drift: true }, strecke, DT);
+    const frueh = Math.abs(k.rich - r0) / (4 * DT);
+    const r1 = k.rich;
+    for (let i = 0; i < 30; i += 1) schritt(k, { lenken: 0.5, drift: true }, strecke, DT);
+    const r2 = k.rich;
+    for (let i = 0; i < 4; i += 1) schritt(k, { lenken: 0.5, drift: true }, strecke, DT);
+    const spaet = Math.abs(k.rich - r2) / (4 * DT);
+    expect(r1).not.toBe(r0);
+    expect(frueh).toBeLessThan(spaet);
+  });
+
+  it('rutscht: im Drift zeigt die Nase weiter in die Kurve, als das Kart fährt', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
+    schritt(k, { lenken: 1, drift: true }, strecke, DT);
+    fahre(k, 0.5, { lenken: 0.6, drift: true });
+    expect(k.drift).toBe(1);
+    expect(k.rich - k.fahrt).toBeGreaterThan(0.15);
+  });
+
+  it('hüpft beim Drücken, und ein Trick in der Luft gibt bei der Landung mehr Schub', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
+    schritt(k, { lenken: 0, drift: true }, strecke, DT);
+    schritt(k, { lenken: 0, drift: true }, strecke, DT);
+    expect(k.hupf).toBeGreaterThan(0);
+    fahre(k, 0.5);
+    // Absprung wie von einer Schanze, dann in der Luft antippen.
+    k.y = 1;
+    k.vy = 6;
+    schritt(k, { lenken: 0, drift: false }, strecke, DT);
+    schritt(k, { lenken: 0, drift: true }, strecke, DT);
+    expect(k.trickBonus).toBe(true);
+    fahre(k, 1);
+    expect(k.y).toBe(0);
+    expect(k.trickBonus).toBe(false);
+    expect(k.schub).toBe(2);
+  });
+
+  it('bremst und fährt im Stand rückwärts', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2.5);
+    fahre(k, 1.5, { lenken: 0, drift: false, bremse: true });
+    expect(k.tempo).toBeLessThan(-3);
+    const x = k.x;
+    const z = k.z;
+    fahre(k, 0.5, { lenken: 0, drift: false, bremse: true });
+    // Rückwärts heißt: gegen die Blickrichtung.
+    const zurueck = (k.x - x) * Math.cos(k.rich) + (k.z - z) * Math.sin(k.rich);
+    expect(zurueck).toBeLessThan(-1);
   });
 
   it('driftet nicht aus dem Stand', () => {

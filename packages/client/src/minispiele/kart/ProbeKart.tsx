@@ -41,10 +41,10 @@ interface Orientierungsfrage {
 export function ProbeKart(): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>(AUTO ? 'rennen' : 'start');
   const [lenkart, setLenkart] = useState<Lenkart>(() => (localStorage.getItem(SCHLUESSEL) === 'neigen' ? 'neigen' : 'tasten'));
-  const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1 });
+  const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
   const [lauf, setLauf] = useState(0);
   const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO));
-  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, zuenden: false });
+  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
   const neigung = useRef(0);
 
@@ -75,6 +75,7 @@ export function ProbeKart(): React.JSX.Element {
       if (k === 'arrowleft' || k === 'a') tasten.current.links = an;
       else if (k === 'arrowright' || k === 'd') tasten.current.rechts = an;
       else if (k === ' ' || k === 'shift') steuerung.current.drift = an;
+      else if (k === 'arrowdown' || k === 's') steuerung.current.bremse = an;
       else if ((k === 'e' || k === 'enter') && an) steuerung.current.zuenden = true;
       else return;
       e.preventDefault();
@@ -107,7 +108,7 @@ export function ProbeKart(): React.JSX.Element {
 
   const starten = (): void => {
     rennen.current = neuesRennen(strecke, 'Du', '#3d9a4a', AUTO);
-    steuerung.current = { lenken: 0, drift: false, zuenden: false };
+    steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
     setLauf((n) => n + 1);
     setPhase('rennen');
   };
@@ -127,6 +128,10 @@ export function ProbeKart(): React.JSX.Element {
   const drift = (an: boolean) => (e: React.PointerEvent): void => {
     e.preventDefault();
     steuerung.current.drift = an;
+  };
+  const bremse = (an: boolean) => (e: React.PointerEvent): void => {
+    e.preventDefault();
+    steuerung.current.bremse = an;
   };
 
   const ampel = stand.zeit < 0 && phase === 'rennen' ? Math.ceil(-stand.zeit) : null;
@@ -161,11 +166,16 @@ export function ProbeKart(): React.JSX.Element {
               {['Drift', 'Blau', 'Orange', 'Lila!'][stand.driftStufe]}
             </div>
           )}
+          {stand.ansage && <div className={stil.ansage}>{stand.ansage}</div>}
           {ampel !== null && <div className={stil.ampel}>{ampel}</div>}
           {geradeLos && <div className={stil.ampel} data-los="">LOS!</div>}
 
           {phase === 'rennen' && (
             <div className={stil.steuerung}>
+              <div className={stil.links}>
+              <button type="button" className={stil.bremsKnopf} aria-label="Bremsen" onPointerDown={bremse(true)} onPointerUp={bremse(false)} onPointerLeave={bremse(false)} onPointerCancel={bremse(false)}>
+                ⏪
+              </button>
               {lenkart === 'tasten' ? (
                 <div className={stil.pfeile}>
                   <button type="button" aria-label="Links" onPointerDown={halte('links', true)} onPointerUp={halte('links', false)} onPointerLeave={halte('links', false)} onPointerCancel={halte('links', false)}>
@@ -178,6 +188,7 @@ export function ProbeKart(): React.JSX.Element {
               ) : (
                 <div className={stil.neigenHinweis}>📱 Handy kippen zum Lenken</div>
               )}
+              </div>
               <div className={stil.rechts}>
                 <button
                   type="button"
@@ -215,7 +226,15 @@ export function ProbeKart(): React.JSX.Element {
           </div>
           <ul className={stil.tipps}>
             <li>
-              <b>Drift</b> halten und in die Kurve lenken: Funken werden blau, orange, lila. Loslassen = Schub.
+              <b>Drift</b> halten und in die Kurve lenken: Funken werden blau, orange, lila. Gegenlenken macht den Drift weit,
+              loslassen = Schub.
+            </li>
+            <li>
+              <b>Raketenstart:</b> Drift drücken, kurz bevor die Ampel auf LOS springt. <b>Trick:</b> Drift antippen in der
+              Luft.
+            </li>
+            <li>
+              <b>⏪</b> bremst und fährt rückwärts — raus aus jeder Ecke.
             </li>
             <li>
               <b>Eiswürfel</b> einsammeln, <b>🐟</b> zündet die Fischrakete.
