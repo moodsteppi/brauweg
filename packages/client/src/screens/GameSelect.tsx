@@ -242,16 +242,23 @@ export function GameSelect({
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
   /** Lernpfad als Vollbild — welches Spiels, oder null (lernen/spiele.ts). */
   const [lernenOffen, setLernenOffen] = useState<LernSpiel | 'club' | null>(
-    anfangsLernen && imUmfang('lernpfad') ? (anfangsLernen === 'tafelrunde' ? 'club' : anfangsLernen) : null,
+    anfangsLernen && imUmfang('lernpfad') ? anfangsLernen : null,
   );
   // Allein der Umfang der Ausgabe entscheidet (umfang.ts): Fehlt der Teil
   // dort, fehlt sein Einstieg — die Route sperrt der Server ohnehin. Bis zum
   // 23.10.2026 stand davor `inApp`, und die Webseite hing der App hinterher
   // (docs/release/ios-web-abgleich.md); die Routen fragen keine Plattform,
   // gefehlt hat nur der Einstieg.
-  const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen('club') : undefined;
+  const oeffneLernen = imUmfang('lernpfad') ? () => { setLernZumClub(true); setLernenOffen('club'); } : undefined;
   /** Von der Seite eines Spiels: dessen Lernpfad (SpieleNeu). */
-  const oeffneLernpfad = imUmfang('lernpfad') ? (spiel: LernSpiel) => setLernenOffen(spiel) : undefined;
+  const oeffneLernpfad = imUmfang('lernpfad') ? (spiel: LernSpiel) => { setLernZumClub(true); setLernenOffen(spiel); } : undefined;
+  /*
+   * Aus dem Modus-Blatt der neuen Startseite (Knopf „Tutorial“): Wer dort ein
+   * Spiel lernen wollte, landet beim Schließen wieder auf dem Start, nicht im
+   * Lernclub, den er nie geöffnet hat.
+   */
+  const [lernZumClub, setLernZumClub] = useState(true);
+  const oeffneTutorial = imUmfang('lernpfad') ? (spiel: LernSpiel) => { setLernZumClub(false); setLernenOffen(spiel); } : undefined;
   /** Browort und Clanwort: Vollbilder wie der Lernpfad. */
   const [bootStart, setBootStart] = useState<SchwimmStart>();
   const [wortStart, setWortStart] = useState<'klassisch' | 'quadorle'>('klassisch');
@@ -369,6 +376,7 @@ export function GameSelect({
                 onShop={() => zumTagesShop('allgemein')}
                 onResume={onResume}
                 onSolo={soloStarten}
+                onLernen={oeffneTutorial}
               />
             </Suspense>
           );
@@ -516,7 +524,7 @@ export function GameSelect({
                 deckForGame(lernDeckSpiel(lernenOffen), me.themes[lernDeckSpiel(lernenOffen)]?.cardDeck),
                 me.themes[lernDeckSpiel(lernenOffen)]?.cardBack,
               )}
-              onClose={() => setLernenOffen('club')}
+              onClose={() => setLernenOffen(lernZumClub ? 'club' : null)}
               onUebung={(tableId) => {
                 const spiel = lernenOffen;
                 setLernenOffen(null);
