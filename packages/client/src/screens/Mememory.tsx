@@ -14,14 +14,17 @@ import { KiMatch } from '../minispiele/mememory/KiMatch';
 import { MehrSeite } from '../minispiele/mememory/MehrSeite';
 import type { MememorySicht } from '../minispiele/mememory/sicht';
 import { SammlungSeite } from '../minispiele/mememory/SammlungSeite';
-import {
-  Stufenregler,
-  botLevelAus,
-  stufenName,
-  stufenSatz,
-  type Stufe,
-} from '../minispiele/mememory/Stufenregler';
+import type { Stufe } from '../minispiele/mememory/Stufenregler';
 import { Vorschlagskasten } from '../minispiele/mememory/Vorschlagskasten';
+import {
+  GURTFACH,
+  WURF_CHANCE,
+  ZWISCHENRUF_CHANCE,
+  ZWISCHENRUF_TAKT_MS,
+  anlassNachPaar,
+  darfWerfen,
+  type BotAnlass,
+} from '../minispiele/mememory/botmemes';
 import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
@@ -98,9 +101,6 @@ const SUCH_TAKT_MS = 1000;
  */
 const REAKTIONEN = ['😂', '😮', '😎', '😭', '🔥'] as const;
 
-/** Viermal je Sekunde, so wie es der Server auch deckelt. */
-const REAKTION_PAUSE_MS = 250;
-
 /**
  * Ein Meme je Sekunde und Spieler.
  *
@@ -130,17 +130,11 @@ const MISCH_SAMMELN_MS = 820;
 /** So viele Emojis duerfen hoechstens gleichzeitig fliegen. */
 const FLIEGER_MAX = 12;
 
-/**
- * Wie oft gefragt wird, ob ein Bot dazwischenruft — und wie oft er es tut.
- *
- * 35 % alle dreieinhalb Sekunden sind im Schnitt ein Zwischenruf je zehn
- * Sekunden, also etwa ein halbes Dutzend in einer Partie. Genug, dass der
- * Gegner lebendig wirkt; wenig genug, dass niemand deswegen ein Paar
- * vergisst. Gewuerfelt wird und kein fester Takt: Ein Meme alle zehn
- * Sekunden auf die Sekunde genau ist eine Uhr, kein Gegenueber.
+/*
+ * Wann ein Bot wirft (Anlaesse, Wahrscheinlichkeiten, Salvenbremse), steht
+ * seit dem 06.12.2026 in minispiele/mememory/botmemes.ts — vorher hier als
+ * fester Zwischenruftakt von 35 % alle 3,5 s.
  */
-const SPAM_TAKT_MS = 3500;
-const SPAM_CHANCE = 0.35;
 
 /**
  * Die drei Memes eines Bots.
@@ -216,14 +210,12 @@ export function Mememory({
   const [fehler, setFehler] = useState<string | null>(null);
   /** Das Einstellungsfenster liegt ueber dem Menue, sobald es offen ist. */
   const [einstellungenOffen, setEinstellungenOffen] = useState(false);
-  /**
-   * Die Staerke, mit der ein wartender Tisch aufgefuellt wird.
-   *
-   * Sie lebt nur in diesem Bildschirm: Am Tisch steht sie in den Filtern
-   * (`setBotLevel`), und dort ist sie die Wahrheit — hier steht nur, was der
-   * Regler zeigen soll.
+  /*
+   * Bis zum 06.12.2026 stand hier `fuellStufe` mit einem Regler im
+   * Wartebereich. Die Bot-Staerke stellt man seitdem im Zahnrad der
+   * Startseite ein (`MememoryBotStaerke`); beim Auffuellen hier gilt die
+   * Vorgabe des Moduls, und die ist „schwer" (`stufeAusBotLevel`).
    */
-  const [fuellStufe, setFuellStufe] = useState<Stufe>('mittel');
   /** Der Vorschlagskasten liegt ueber dem Menue, sobald er offen ist. */
   const [kastenOffen, setKastenOffen] = useState(false);
   /** Wie viele Vorschlaege warten. Nur die Aufsicht bekommt die Zahl. */
@@ -267,10 +259,12 @@ export function Mememory({
   } | null>(null);
   const blitzNr = useRef(0);
   /**
-   * Die bis zu drei gewaehlten Motive. Sind welche da, ersetzen sie den
-   * Emoji-Knopf am Tisch — so hat der Nutzer es sich gewuenscht. Ist der Gurt
-   * leer (frisches Konto, nichts gewaehlt), bleibt es beim Emoji: lieber der
-   * alte Knopf als gar keine Reaktion.
+   * Die bis zu drei gewaehlten Motive, je ein Knopf am Tisch.
+   *
+   * Ist der Gurt leer, gibt es seit dem 06.12.2026 GAR KEINEN Knopf — vorher
+   * sprang ein wanderndes Emoji ein, und das sah neben den Memes nach
+   * Baukasten aus. Leer bleibt er kaum: Die ersten drei gesammelten Memes
+   * legt der Server von selbst hinein (`merkeGesehen`, Migration 0053).
    */
   const [gurt, setGurt] = useState<string[]>([]);
   /** Der Bildschirm "KI-Match erstellen" liegt STATT des Menues da. */
@@ -348,15 +342,6 @@ export function Mememory({
   /** Emojis, die gerade ueber den Tisch fliegen. */
   const [flieger, setFlieger] = useState<readonly Flieger[]>([]);
   const fliegerNr = useRef(0);
-  const letzteReaktion = useRef(0);
-  /**
-   * Das Zeichen, das der Knopf gerade anbietet.
-   *
-   * Es wandert von selbst weiter (siehe unten). Gesendet wird GENAU dieses —
-   * der erste Anlauf wuerfelte beim Tippen, und dann stand auf dem Knopf
-   * etwas anderes, als beim Gegner ankam.
-   */
-  const [angeboten, setAngeboten] = useState(0);
   const letzteMotivReaktion = useRef(0);
   /**
    * Laeuft die Sperre nach einem geworfenen Meme gerade?
@@ -367,7 +352,6 @@ export function Mememory({
    * abzunehmen.
    */
   const [kuehlt, setKuehlt] = useState(false);
-  const knopfRef = useRef<HTMLButtonElement | null>(null);
   /**
    * Ecke eines Sitzes — als Ref, weil die Antwort erst feststeht, wenn der
    * Tisch da ist, und `beiReaktion` VOR dem Tisch gebaut werden muss (es
@@ -478,20 +462,36 @@ export function Mememory({
     );
   }, [tischId, sicht?.motive.length, stufenListe]);
 
+  /** Zeitpunkte der Wuerfe je Bot — fuer die Salvenbremse (botmemes.ts). */
+  const botWuerfe = useRef<Record<number, number[]>>({});
+
   /**
-   * Ein Bot wirft eines seiner drei Memes.
+   * Ein Bot wirft — wenn der Anlass reicht und er nicht gerade erst drei
+   * hintereinander geworfen hat.
    *
    * Ohne Gurt passiert nichts — dann sitzt an diesem Platz ein Mensch, oder
    * die Motive der Partie waren beim Ziehen noch nicht da.
    */
   const wirfBotMeme = useCallback(
-    (sitz: number, anlass: keyof BotGurt): void => {
-      const kennung = botGurte.current[sitz]?.[anlass];
+    (sitz: number, anlass: BotAnlass): void => {
+      const kennung = botGurte.current[sitz]?.[GURTFACH[anlass]];
       if (!kennung) return;
+      if (Math.random() >= WURF_CHANCE[anlass]) return;
+      const jetzt = Date.now();
+      const bisher = botWuerfe.current[sitz] ?? [];
+      if (!darfWerfen(bisher, jetzt)) return;
+      botWuerfe.current[sitz] = [...bisher, jetzt].slice(-6);
       zeigeFlieger(0, eckeRef.current(sitz), kennung);
     },
     [zeigeFlieger],
   );
+
+  /**
+   * Paare in Folge je Sitz — der Anlass „Serie". Ein Fehlgriff setzt den
+   * Zaehler des Greifenden zurueck; die Schaupause nach einem Treffer
+   * gehoert noch zum selben Zug.
+   */
+  const serie = useRef<{ sitz: number; n: number } | null>(null);
 
   /**
    * Der Zwischenruf: waehrend ANDERE am Zug sind, immer mal wieder eines.
@@ -505,13 +505,14 @@ export function Mememory({
   useEffect(() => {
     if (!sicht || fertig) return;
     const takt = window.setInterval(() => {
-      if (Math.random() > SPAM_CHANCE) return;
+      // Grundlos nur selten: einer in rund hundert Sekunden (botmemes.ts).
+      if (Math.random() >= ZWISCHENRUF_CHANCE) return;
       const wartende = Object.keys(botGurte.current)
         .map(Number)
         .filter((sitz) => sitz !== dranJetzt);
       const wer = wartende[Math.floor(Math.random() * wartende.length)];
-      if (wer !== undefined) wirfBotMeme(wer, 'spam');
-    }, SPAM_TAKT_MS);
+      if (wer !== undefined) wirfBotMeme(wer, 'zwischenruf');
+    }, ZWISCHENRUF_TAKT_MS);
     return () => window.clearInterval(takt);
   }, [sicht !== null, fertig, dranJetzt, wirfBotMeme]);
 
@@ -535,7 +536,7 @@ export function Mememory({
       .map(Number)
       .map((sitz, i) =>
         window.setTimeout(
-          () => wirfBotMeme(sitz, sitz === sieger ? 'gut' : 'schlecht'),
+          () => wirfBotMeme(sitz, sitz === sieger ? 'sieg' : 'niederlage'),
           260 + i * 380,
         ),
       );
@@ -915,7 +916,14 @@ export function Mememory({
   const melde = useCallback((kennung: string): void => {
     const stapel = [...new Set([kennung, ...nachtrag.current])].slice(-40);
     nachtrag.current = [];
-    void api.mememoryGesehen(stapel).catch(() => {
+    void api
+      .mememoryGesehen(stapel)
+      .then((antwort) => {
+        // Die ersten drei Memes legt der Server selbst in den Gurt — dann
+        // erscheinen die Knoepfe noch in dieser Partie und nicht erst danach.
+        if (antwort.gurt) setGurt(antwort.gurt);
+      })
+      .catch(() => {
       nachtrag.current = [...new Set([...stapel, ...nachtrag.current])].slice(-40);
     });
   }, []);
@@ -940,6 +948,39 @@ export function Mememory({
     );
     if (topf.length > 0) void ladeMemeToene(topf);
   }, [sicht?.motive.join(','), gurtJetzt]);
+
+  /**
+   * „<Name> beginnt" — einmal je Tisch, wenn die Partie frisch ist und ein
+   * anderer den ersten Zug hat.
+   *
+   * Seit dem 06.12.2026, zusammen mit der Startpause des Moduls
+   * (`startpauseMs`): Vorher zog der Bot, waehrend das Brett noch aufgebaut
+   * wurde, und man sah seine erste Karte kaum. Jetzt wartet er 2,5 s, und
+   * diese Zeile sagt in der Zeit, worauf man wartet. Frisch heisst: noch keine
+   * Karte offen, kein Paar vergeben — so zeigt auch ein Neuladen vor dem
+   * ersten Zug die Zeile, danach nie wieder.
+   */
+  const [beginnt, setBeginnt] = useState<number | null>(null);
+  const beginntGezeigt = useRef<string | null>(null);
+  const frisch =
+    !!sicht &&
+    !sicht.fertig &&
+    sicht.offen.length === 0 &&
+    sicht.besitzer.every((b) => b === null) &&
+    Object.values(sicht.punkte).every((p) => !p);
+  const ersterAmZug = frisch ? sicht.dran : null;
+  useEffect(() => {
+    if (!tischId || ersterAmZug === null || beginntGezeigt.current === tischId) return;
+    beginntGezeigt.current = tischId;
+    if (ersterAmZug === eigenerSitz) return;
+    setBeginnt(ersterAmZug);
+    const uhr = window.setTimeout(() => setBeginnt(null), 2300);
+    return () => window.clearTimeout(uhr);
+  }, [tischId, ersterAmZug, eigenerSitz]);
+  // Sobald die erste Karte offen liegt, hat die Zeile ihren Zweck erfuellt.
+  useEffect(() => {
+    if (!frisch) setBeginnt(null);
+  }, [frisch]);
 
   /** Klangausloeser. Verglichen wird gegen den vorigen Stand, nicht gegen die Zeit. */
   const vorigeOffen = useRef<number[]>([]);
@@ -972,13 +1013,25 @@ export function Mememory({
         spieleKlang(meins ? 'treffer' : 'gefunden');
 
         /*
-         * Geht das Paar an einen Bot, wirft er sein Jubel-Meme.
+         * Geht das Paar an einen Bot, jubelt er vielleicht — sicher erst bei
+         * einer Serie oder einem deutlichen Vorsprung (botmemes.ts).
          *
          * Der Anlass ist der Besitzer des Platzes und nicht `dran`: Beides
          * sagt waehrend der Schaupause dasselbe, aber der Besitzer sagt es
          * ueber die KARTE — und die ist es, um die es geht.
          */
-        if (wer !== null && !meins) wirfBotMeme(wer, 'gut');
+        if (wer !== null) {
+          serie.current = serie.current?.sitz === wer ? { sitz: wer, n: serie.current.n + 1 } : { sitz: wer, n: 1 };
+          if (!meins) {
+            const bester = Math.max(
+              0,
+              ...Object.entries(sicht.punkte)
+                .filter(([sitz]) => Number(sitz) !== wer)
+                .map(([, p]) => p ?? 0),
+            );
+            wirfBotMeme(wer, anlassNachPaar(serie.current.n, (sicht.punkte[wer] ?? 0) - bester));
+          }
+        }
 
         /*
          * Gesammelt wird NUR das selbst geholte Paar.
@@ -1003,6 +1056,13 @@ export function Mememory({
         }
       } else if (sicht.pause === 'daneben') {
         spieleKlang('daneben');
+        serie.current = null;
+        // Der Gegner patzt: Einer der WARTENDEN Bots lacht vielleicht.
+        const wartende = Object.keys(botGurte.current)
+          .map(Number)
+          .filter((sitz) => sitz !== sicht.dran);
+        const wer = wartende[Math.floor(Math.random() * wartende.length)];
+        if (wer !== undefined) window.setTimeout(() => wirfBotMeme(wer, 'patzer'), 350);
       } else if (sicht.pause === 'mischen') {
         // Dasselbe Geraeusch wie beim Umdrehen: Es ist derselbe Vorgang,
         // nur mit dem ganzen Brett auf einmal.
@@ -1047,26 +1107,6 @@ export function Mememory({
     const uhr = window.setTimeout(() => setKuehlt(false), MOTIV_PAUSE_MS);
     return () => window.clearTimeout(uhr);
   }, [kuehlt]);
-
-  /**
-   * Das Angebot wandert im Zweisekundentakt weiter.
-   *
-   * Damit ist der Knopf ein kleines Spiel im Spiel: Wer ein bestimmtes Zeichen
-   * schicken will, muss den Moment abpassen. Der Reihe nach und nicht
-   * gewuerfelt — nur so laesst sich abwarten, dass das gewuenschte Zeichen
-   * gleich kommt.
-   *
-   * Laeuft nur am Brett: Im Menue gibt es keinen Knopf, und ein Takt, der
-   * dort weiterliefe, zeichnete den Bildschirm alle zwei Sekunden umsonst neu.
-   */
-  useEffect(() => {
-    if (!sicht) return;
-    const takt = window.setInterval(
-      () => setAngeboten((n) => (n + 1) % REAKTIONEN.length),
-      2000,
-    );
-    return () => window.clearInterval(takt);
-  }, [sicht !== null]);
 
   // -------------------------------------------------------------------------
   // Mischen
@@ -1425,12 +1465,8 @@ export function Mememory({
     const freiePlaetze = (tisch.table?.seats ?? []).filter(
       (platz) => !platz.accountId && !platz.isBot,
     );
-    /**
-     * Auffuellen: erst die Stufe, dann die Bots — sie liegt danach am Tisch
-     * und gilt fuer die Partie, die gleich startet.
-     */
+    /** Auffuellen mit der Vorgabestaerke des Moduls (schwer). */
     const fuelleAuf = (): void => {
-      tisch.setBotLevel(botLevelAus(fuellStufe));
       for (const platz of freiePlaetze) tisch.addBot(platz.seat);
     };
     const kannFuellen = freiePlaetze.length > 0 && (tisch.table?.seats.length ?? 2) > 2;
@@ -1471,21 +1507,6 @@ export function Mememory({
           </div>
           <GastHinweis sitze={tisch.table?.seats ?? []} className="spe-text" />
         </div>
-        {kannFuellen && (
-          <SpielAbschnitt titel={t('mememory.warten.botStaerke')}>
-            <div className="mm-gegner">
-              <Stufenregler
-                wert={fuellStufe}
-                onWert={(stufe) => {
-                  setFuellStufe(stufe);
-                  tisch.setBotLevel(botLevelAus(stufe));
-                }}
-                beschriftung={t('mememory.warten.botStaerke')}
-              />
-              <p className="mm-stufensatz">{stufenSatz(fuellStufe)}</p>
-            </div>
-          </SpielAbschnitt>
-        )}
       </SpielRahmen>
     );
   }
@@ -1575,38 +1596,6 @@ export function Mememory({
     tisch.sendeReaktion(0, kennung);
   };
 
-  const reagiere = (): void => {
-    const jetzt = Date.now();
-    // Die Bremse steht auch hier, nicht nur im Server: Was ohnehin verworfen
-    // wuerde, muss die Leitung gar nicht erst belasten.
-    if (jetzt - letzteReaktion.current < REAKTION_PAUSE_MS) return;
-    letzteReaktion.current = jetzt;
-
-    // Genau das, was auf dem Knopf steht. Beide Seiten schlagen dieselbe
-    // Nummer im selben Vorrat nach, also fliegt drueben dasselbe Zeichen.
-    const zeichen = angeboten;
-    zeigeFlieger(zeichen, eigeneEcke);
-    tisch.sendeReaktion(zeichen);
-
-    /*
-     * Der Knopfdruck wird ueber die Web-Animations-Schnittstelle gespielt und
-     * nicht ueber CSS: Eine CSS-Animation startet nur dann neu, wenn sich der
-     * Animationsname aendert oder das Element neu entsteht — beim vierten
-     * Tipp je Sekunde also gar nicht. `animate()` beginnt jedes Mal von vorn.
-     */
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      knopfRef.current?.animate(
-        [
-          { transform: 'scale(1)' },
-          { transform: 'scale(.86)', offset: 0.35 },
-          { transform: 'scale(1.06)', offset: 0.7 },
-          { transform: 'scale(1)' },
-        ],
-        { duration: 280, easing: 'cubic-bezier(.2,.8,.25,1)' },
-      );
-    }
-  };
-
   /**
    * Am Tisch steht der Name des KONTOS, nicht ein selbstgewaehlter.
    *
@@ -1619,8 +1608,9 @@ export function Mememory({
   const namenVon = (sitz: number): string => {
     const platz = tisch.table?.seats.find((eintrag) => eintrag.seat === sitz);
     if (platz?.displayName) return platz.displayName;
-    // Ein Bot hat keinen Anzeigenamen. "Sitz 2" waere richtig und nichtssagend
-    // — an der Ecke soll stehen, gegen WEN man spielt.
+    // Seit dem 06.12.2026 liefert der Server fuer Bots einen Namen
+    // (`meta.botsMitNamen`). Fehlt er doch (alter Tisch), steht „Gegner" da
+    // und nicht mehr „KI".
     if (platz?.isBot) return t('mememory.tisch.ki');
     return sitz === eigenerSitz ? t('mememory.tisch.du') : tf('mememory.tisch.sitz', { n: sitz + 1 });
   };
@@ -1666,7 +1656,6 @@ export function Mememory({
         eigenerSitz={eigenerSitz}
         punkte={sicht.punkte}
         nameVon={namenVon}
-        stufeVon={(sitz) => stufenName(sicht.stufen?.[sitz])}
         dran={sicht.fertig ? null : sicht.dran}
       />
 
@@ -1748,6 +1737,12 @@ export function Mememory({
         </div>
       </div>
 
+      {beginnt !== null && (
+        <div className="mm-beginnt" role="status">
+          <span>{tf('mememory.tisch.beginnt', { name: namenVon(beginnt) })}</span>
+        </div>
+      )}
+
       {/*
         * Der Name des gefundenen Paares.
         *
@@ -1770,22 +1765,13 @@ export function Mememory({
         </div>
       )}
 
-      {/* Reaktionen: ein Tipp, ein Emoji, kein Menue. Der Knopf bietet alle
-          zwei Sekunden ein anderes Zeichen an — wer ein bestimmtes schicken
-          will, passt den Moment ab. Eine Auswahlliste waere mitten in der
-          Partie zu lange Beschaeftigung, ein fester Zufall waere Willkuer. */}
       {/*
-        * Die Leiste zeigt den GURT, wenn einer belegt ist — bis zu drei
-        * gesammelte Memes, jedes ein eigener Knopf. Ist er leer (frisches
-        * Konto, noch nichts gewaehlt), bleibt es beim wandernden Emoji:
-        * lieber der alte Knopf als gar keine Reaktion.
+        * Die Leiste zeigt den GURT — bis zu drei gesammelte Memes, jedes ein
+        * eigener Knopf. Am Tisch gilt der Gurt DIESER Partie, wenn einer
+        * gezogen wurde, sonst der gespeicherte. Ist er leer, steht hier
+        * nichts (siehe `gurt`).
         */}
-      {/*
-        * Am Tisch gilt der Gurt DIESER Partie, wenn einer gezogen wurde —
-        * sonst der gespeicherte. Beides ist dieselbe Leiste; nur die Liste
-        * dahinter wechselt.
-        */}
-      {(partieGurt ?? gurt).length > 0 ? (
+      {(partieGurt ?? gurt).length > 0 && (
         <div className="mm-reaktionsleiste" data-gurt="">
           {(partieGurt ?? gurt).map((kennung) => (
             <button
@@ -1828,27 +1814,6 @@ export function Mememory({
             </button>
           ))}
         </div>
-      ) : (
-      <div className="mm-reaktionsleiste">
-        <button
-          ref={knopfRef}
-          className="mm-reaktion"
-          type="button"
-          onClick={reagiere}
-          aria-label={tf('mememory.tisch.reaktion', { zeichen: REAKTIONEN[angeboten] ?? '' })}
-        >
-          {/*
-           * Das Zeichen sitzt in einem eigenen Kasten, der den Knopf ganz
-           * ausfuellt, und wird DARIN zentriert — nicht vom Knopf selbst.
-           * Ein <button> bringt eine eigene Polsterung mit und legt seinen
-           * Inhalt in einen anonymen Kasten; beides zusammen hat das Emoji
-           * sichtbar aus der Mitte geschoben.
-           */}
-          <span className="mm-reaktion-zeichen" aria-hidden="true">
-            {REAKTIONEN[angeboten] ?? REAKTIONEN[0]}
-          </span>
-        </button>
-      </div>
       )}
 
       {/*

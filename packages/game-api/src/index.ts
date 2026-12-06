@@ -322,6 +322,29 @@ export interface GameMeta {
    */
   readonly botTaktHoechstMs?: number;
   /**
+   * Wie lange ein Bot vor dem ALLERERSTEN Zug einer Partie wartet, in
+   * Millisekunden.
+   *
+   * Mit dem Takt der Plattform (0,8 s) zog der Bot bei Mememory, waehrend
+   * der Client das Brett noch aufbaute — die erste aufgedeckte Karte war
+   * etwa 0,2 s zu sehen. Gilt nur, solange die Partie noch keinen Zug hat
+   * (auch nach einem Neustart des Servers, weil das an der Revision haengt
+   * und nicht an einem Merker im Speicher).
+   *
+   * Verlaengert nur, nie kuerzt es — und steht die Laufzeit auf
+   * `botDelayMs: 0` (Tests), entfaellt es ganz, aus demselben Grund wie bei
+   * `botTaktHoechstMs`. Fehlt das Feld, gilt der Takt der Plattform.
+   */
+  readonly startpauseMs?: number;
+  /**
+   * Reine Bot-Sitze bekommen IMMER einen Namen aus der Namensliste des
+   * Servers (`server/src/botnamen.ts`), nicht nur an Tischen aus der
+   * Mitspielersuche. Mememory setzt es: Dort spielt man meist allein gegen
+   * einen Bot, und „KI" am Gegner machte aus dem Duell eine Uebung.
+   * `isBot` am Sitz bleibt davon unberuehrt.
+   */
+  readonly botsMitNamen?: boolean;
+  /**
    * Zugzeit eines MENSCHEN in diesem Spiel, in Millisekunden.
    *
    * Die Plattform gibt 60 Sekunden je Zug vor (`turnTimeoutMs`), danach zieht

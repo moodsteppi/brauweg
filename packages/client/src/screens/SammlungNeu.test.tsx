@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, type Shop } from "../api";
-import { SammlungNeu } from "./SammlungNeu";
+import { SammlungNeu, albumSpiele } from "./SammlungNeu";
 import { probeKonto } from "./probe-konto";
 let shop: Shop;
 beforeEach(() => {
@@ -273,7 +273,30 @@ it("zeigt gezeichnete Spielbilder auch im kleinen Register und öffnet die echte
   render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} spiel="dreckbro" />);
   const tab = await screen.findByRole("tab", {name:"DreckBro"});
   expect(tab.querySelector("img")?.getAttribute("src")).toContain("motive/dreckbro.webp");
-  fireEvent.click(await screen.findByRole("button", {name:/Karten ansehen/}));
+  // Seit dem 06.12.2026 steht das Album im eigenen Reiter sofort da, ohne
+  // Knopf „Karten ansehen".
   expect(await screen.findByText("Eisblitz")).toBeInTheDocument();
+  expect(screen.queryByRole("button", {name:/Karten ansehen/})).not.toBeInTheDocument();
   expect(screen.queryByRole("button", {name:"Blätter"})).not.toBeInTheDocument();
+});
+
+it("führt Feldherr nicht in der Sammlung", async () => {
+  expect(albumSpiele.has("feldherr")).toBe(false);
+  vi.mocked(api.games).mockResolvedValue(["feldherr", "dreckbro"].map((id) => ({ id, nameKey:`game.${id}`, availability:"playable", seatCounts:[2], votes:0 })));
+  render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} />);
+  expect(await screen.findByRole("tab", {name:"DreckBro"})).toBeInTheDocument();
+  expect(screen.queryByRole("tab", {name:"Feldherr"})).not.toBeInTheDocument();
+});
+
+it("zeigt im Reiter „Alle“ die drei Gurt-Memes und führt beim Antippen in den Mememory-Reiter", async () => {
+  vi.mocked(api.games).mockResolvedValue([{ id:"mememory", nameKey:"game.mememory", availability:"playable", seatCounts:[2], votes:0 }]);
+  vi.spyOn(api, "mememorySammlung").mockResolvedValue({ gesammelt: [], gurt: ["frosch", "katze"], gesperrt: [], zufall: false, hoechstens: 3 });
+  vi.spyOn(api, "mememoryMotive").mockResolvedValue({ grund: ["frosch"], hochgeladen: [], namen: {} } as Awaited<ReturnType<typeof api.mememoryMotive>>);
+  const wechsel = vi.fn();
+  render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} onSpiel={wechsel} />);
+  const kachel = await screen.findByRole("button", {name:"Mememory"});
+  await waitFor(() => expect(kachel.querySelectorAll("img")).toHaveLength(2));
+  expect(screen.queryByText(/Alles an seinem Platz/)).not.toBeInTheDocument();
+  fireEvent.click(kachel);
+  expect(wechsel).toHaveBeenCalledWith("mememory");
 });

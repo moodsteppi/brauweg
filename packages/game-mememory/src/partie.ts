@@ -400,7 +400,9 @@ export function erstellePartie(
   const botStufen =
     Object.keys(ausConfig).length > 0
       ? ausConfig
-      : Object.fromEntries(botSitze.map((sitz) => [sitz, stufeAusBotLevel(botLevel)]));
+      : Object.fromEntries(
+          botSitze.map((sitz) => [sitz, istStufe(regeln.botStufe) ? regeln.botStufe : stufeAusBotLevel(botLevel)]),
+        );
   const wirksam: MememoryRegeln = { ...regeln, botStufen };
 
   const zufall = baueZufall(saat);
@@ -527,7 +529,9 @@ export function fuehreAus(
  * Fehlgriff muss der Gegner Zeit haben, sich die beiden Karten zu merken.
  */
 export function pauseDauerMs(partie: MememoryPartie): number | null {
-  if (partie.pause === 'treffer') return 650;
+  // 900 statt 650 seit dem 06.12.2026: Auch ein Paar des Bots soll man
+  // sehen, nicht nur ahnen.
+  if (partie.pause === 'treffer') return 900;
   if (partie.pause === 'daneben') return partie.regeln.merkzeitMs;
   // Zusammenschieben, mischen, austeilen — die Bewegung braucht ihre Zeit,
   // und waehrend sie laeuft, darf niemand tippen. Der Client rechnet mit

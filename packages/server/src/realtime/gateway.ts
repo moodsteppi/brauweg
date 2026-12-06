@@ -1266,9 +1266,11 @@ export class Gateway {
     const farbwuensche = sitzfarbWuensche(table.filters);
 
     // Namen fuer die reinen Bot-Plaetze — fest je Tisch und Platz, nie gleich
-    // einem Menschen am selben Tisch. Nur an Tischen aus der Mitspielersuche
-    // (`botNamen`); wer bewusst mit Bots spielt, sieht „Bot 1, 2, 3".
-    const botNamen = hatBotNamen(table.filters)
+    // einem Menschen am selben Tisch. An Tischen aus der Mitspielersuche
+    // (`botNamen`); wer bewusst mit Bots spielt, sieht „Bot 1, 2, 3" — ausser
+    // das Spiel will seine Bots immer benannt (`meta.botsMitNamen`, Mememory
+    // seit dem 06.12.2026: Dort stand „KI" am Gegner).
+    const botNamen = hatBotNamen(table.filters) || requireModule(table.gameId).meta.botsMitNamen === true
       ? botNamenFuer(
           tableId,
           seatRows.filter((row) => row.isBot && !row.accountId).map((row) => row.seatIndex),
