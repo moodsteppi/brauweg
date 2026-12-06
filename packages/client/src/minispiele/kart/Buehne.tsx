@@ -21,12 +21,12 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { NeutralToneMapping } from 'three';
+import { NeutralToneMapping, PerspectiveCamera } from 'three';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
+import { GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
@@ -79,6 +79,7 @@ export function KartBuehne({
   onStand,
   laeuft,
   onGeladen,
+  geteilt,
 }: {
   rennen: React.RefObject<Rennen>;
   steuerung: React.RefObject<Steuerung>;
@@ -86,6 +87,8 @@ export function KartBuehne({
   laeuft: boolean;
   /** Die Bühne zeichnet (einmal, nach den ersten Bildern). */
   onGeladen?: (() => void) | undefined;
+  /** BroRemote am Fernseher: je Eintrag ein Ausschnitt, der diesem Fahrerindex folgt. */
+  geteilt?: readonly number[] | undefined;
 }): React.JSX.Element {
   const strecke = rennen.current.strecke;
   const figur = useFigur();
@@ -101,6 +104,8 @@ export function KartBuehne({
   // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
   const wolke = strecke.plan.welt === 'wolke';
   const s = wolke ? WOLKENTAG : STIMMUNG;
+  const anzahl = geteilt?.length ?? 0;
+  const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
     <Canvas
       // Qualitätsstufe (G6): dpr höchstens 1,5, Schatten je nach Gerät; der Leistungswächter senkt bei Bedarf weiter.
@@ -112,7 +117,8 @@ export function KartBuehne({
     >
       <color attach="background" args={[s.himmel.horizont]} />
       <fog attach="fog" args={[s.dunst.farbe, s.dunst.von, s.dunst.bis]} />
-      <Glanzlicht rennen={rennen} s={s} />
+      <Glanzlicht rennen={rennen} s={s} geteilt={!!geteilt} />
+      {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
       <Leistungswaechter />
       <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} />
       <Wolken mitte={mitte} tief={wolke} />
@@ -131,7 +137,7 @@ export function KartBuehne({
       <Hindernisse rennen={rennen} />
       <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
-      <Kamera rennen={rennen} laeuft={laeuft} />
+      {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
       <Klang rennen={rennen} laeuft={laeuft} />

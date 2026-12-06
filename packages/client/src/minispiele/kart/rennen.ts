@@ -73,6 +73,18 @@ export interface Rennen {
   ich: number;
   /** Online: der Anschluss ans Netz (funk.ts). Ohne ihn fährt das Rennen allein auf dem Gerät. */
   netz?: Netzanschluss;
+  /**
+   * BroRemote: mehrere Menschen an EINEM Gerät (Fernseher), je Fahrerindex eine eigene
+   * Eingabe von ihrem Handy. Ohne die Tabelle bekommt jeder Mensch die eine `eingabe`
+   * aus `rennenSchritt` — so bleiben Allein und Online unverändert.
+   */
+  eingaben?: (Handeingabe | undefined)[];
+}
+
+/** Eingabe eines Menschen am geteilten Bildschirm; `zuenden` ist eine Flanke und wird nach dem Takt gelöscht. */
+export interface Handeingabe {
+  eingabe: Eingabe;
+  zuenden: boolean;
 }
 
 /**
@@ -230,9 +242,13 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
 
   if (!los) {
     // Ampelphase: Nur das erste Drücken zählt, Bots haben ihren Zeitpunkt schon.
-    if (!ich.bot && eingabe.drift && ich.startDruck === null) ich.startDruck = r.zeit;
-    // Der Knopf zählt für den Drift erst nach dem Start — sonst hüpft das Kart schon an der Ampel.
-    ich.kart.driftVorher = eingabe.drift;
+    // Am geteilten Bildschirm (BroRemote) gilt das für jeden Menschen mit seiner eigenen Eingabe.
+    const menschen = r.eingaben ? r.fahrer.map((f, i) => [f, r.eingaben![i]?.eingabe] as const).filter(([f, e]) => !f.bot && e) : [[ich, eingabe] as const];
+    for (const [f, e] of menschen) {
+      if (!f.bot && e!.drift && f.startDruck === null) f.startDruck = r.zeit;
+      // Der Knopf zählt für den Drift erst nach dem Start — sonst hüpft das Kart schon an der Ampel.
+      f.kart.driftVorher = e!.drift;
+    }
     r.netz?.nachher(r);
     return;
   }
@@ -265,7 +281,9 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     if (f.trefferPause > 0) f.trefferPause = Math.max(0, f.trefferPause - dt);
     // Im Ziel rollt man aus und fährt als Bot weiter, damit niemand mitten auf der Strecke stehen bleibt.
     const imZiel = k.ziel !== null;
-    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung) : eingabe;
+    const hand = r.eingaben?.[i];
+    const eigen = hand ? hand.eingabe : eingabe;
+    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung) : eigen;
     const luftVorher = k.luft && k.trickBonus;
     schritt(k, e, r.strecke, dt, r.zeit);
     if (luftVorher && !k.luft) ansagen(f, 'Trick!');
@@ -304,7 +322,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
 
     // Item zünden: der Spieler mit dem Knopf (Bremse halten = nach hinten), Bots mit Absicht.
     if (imZiel) return;
-    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [zuenden && i === r.ich, !!eingabe.bremse];
+    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [hand ? hand.zuenden : zuenden && i === r.ich, !!eigen.bremse];
     if (will) {
       const was = f.kreisel > 0 ? 'kreisel' : f.item;
       const vorher = itemZeichen(f);
