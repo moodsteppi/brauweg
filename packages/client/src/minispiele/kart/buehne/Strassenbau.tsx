@@ -225,6 +225,22 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     return out;
   }, [neben]);
 
+  /* --- Torbögen: Mauer über jeder Tunneleinfahrt, damit man von weitem ein Tor sieht --- */
+  const boegen = useMemo(() => {
+    const out: { x: number; y: number; z: number; breit: number; dreh: number }[] = [];
+    const p = strecke.proben;
+    for (let i = 0; i < p.length; i += 1) {
+      const a = p[(i - 1 + p.length) % p.length]!;
+      const q = p[i]!;
+      const rein = q.art === 'tunnel' && a.art !== 'tunnel';
+      const raus = a.art === 'tunnel' && q.art !== 'tunnel';
+      if (!rein && !raus) continue;
+      const o = rein ? q : a;
+      out.push({ x: o.x, y: o.y, z: o.z, breit: o.halb * 2 + 3.2, dreh: -Math.atan2(o.tz, o.tx) });
+    }
+    return out;
+  }, [strecke]);
+
   /* --- Randsteine rot-weiß --- */
   const randBild = useGemalt(8, 64, (g) => {
     g.fillStyle = '#f4efe4';
@@ -315,6 +331,20 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
             <mesh key={s} position={[0, 1.1, (s * sc.breit) / 4]} rotation-x={s * 0.72}>
               <boxGeometry args={[sc.laenge, 0.25, sc.breit * 0.72]} />
               <Stoff kachel={kacheln.dach} rau={0.8} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {boegen.map((b, i) => (
+        <group key={`tb${i}`} position={[b.x, b.y, b.z]} rotation-y={b.dreh}>
+          <mesh position={[0, TUNNEL_HOCH + 1.6, 0]}>
+            <boxGeometry args={[1.4, 3.2, b.breit]} />
+            <Stoff kachel={kacheln.mauer} rau={0.95} ton="#e3d6bd" />
+          </mesh>
+          {Array.from({ length: Math.floor(b.breit / 1.7) }, (_, k) => (
+            <mesh key={k} position={[0, TUNNEL_HOCH + 3.65, -b.breit / 2 + 0.6 + k * 1.7]}>
+              <boxGeometry args={[1.5, 0.9, 0.9]} />
+              <Stoff kachel={kacheln.mauer} rau={0.95} ton="#e3d6bd" />
             </mesh>
           ))}
         </group>
@@ -509,9 +539,10 @@ function Schanzen({ strecke }: { strecke: Strecke }): React.JSX.Element {
 function Aufwind({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
   const ringe = useRef<(InstancedMesh | null)[]>([]);
   const bild = useGemalt(64, 64, (g) => {
-    const v = g.createRadialGradient(32, 32, 18, 32, 32, 31);
+    // Ein dünner Ring: Breite Ringe fluten im Vorbeiflug das ganze Bild weiß.
+    const v = g.createRadialGradient(32, 32, 25, 32, 32, 31);
     v.addColorStop(0, 'rgba(255,255,255,0)');
-    v.addColorStop(0.7, 'rgba(210,240,255,0.8)');
+    v.addColorStop(0.5, 'rgba(210,240,255,0.55)');
     v.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = v;
     g.fillRect(0, 0, 64, 64);
@@ -548,7 +579,7 @@ function Aufwind({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
           args={[geo, undefined, N]}
           frustumCulled={false}
         >
-          <meshBasicMaterial map={bild} transparent depthWrite={false} blending={AdditiveBlending} side={DoubleSide} opacity={0.7} />
+          <meshBasicMaterial map={bild} transparent depthWrite={false} blending={AdditiveBlending} side={DoubleSide} opacity={0.4} />
         </instancedMesh>
       ))}
     </group>

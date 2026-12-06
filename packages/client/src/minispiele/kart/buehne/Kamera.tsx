@@ -54,7 +54,8 @@ export function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; la
     const sicht = ort.rettung >= 0 ? ort.rich : k.fahrt + winkelDiff(k.rich, k.fahrt) * 0.25;
     VORNE.set(Math.cos(sicht), 0, Math.sin(sicht));
     const abstand = (hoch ? 7.4 : 7.8) + flug.current * 3.5;
-    const ueber = 3.4 + flug.current * 2.2;
+    // Im Flug über den Schirm hinweg (Schirmkante bei +2,9).
+    const ueber = 3.4 + flug.current * 3.2;
     KAMERA_ZIEL.set(ort.x - VORNE.x * abstand, ort.y + ueber, ort.z - VORNE.z * abstand);
     // Im Gleitflug ein Stück nach unten blicken: Man soll sehen, wo man landet.
     BLICK.set(ort.x + VORNE.x * 5, ort.y + 1.1 - flug.current * 1.6, ort.z + VORNE.z * 5);

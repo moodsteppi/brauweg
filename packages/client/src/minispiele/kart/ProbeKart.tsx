@@ -9,6 +9,10 @@
  *
  * Neigen braucht auf iOS eine Erlaubnis, und die darf nur aus einem Tippen
  * heraus gefragt werden — darum fragt erst der Knopf „Neigen".
+ *
+ * **Nur quer** (Robin, 06.12.2026): Man sieht mehr Strecke, links wird
+ * gelenkt, rechts gedriftet. Hochkant hält das Rennen an und bittet ums
+ * Drehen.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,6 +39,26 @@ function zeitText(s: number): string {
   return `${m}:${rest.toFixed(2).padStart(5, '0')}`;
 }
 
+/** Steht das Gerät hochkant? (Dann hält das Rennen an.) */
+function useHochkant(): boolean {
+  const frage = '(orientation: portrait)';
+  const [hoch, setHoch] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(frage).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(frage);
+    if (!m) return;
+    const bei = (): void => setHoch(m.matches);
+    m.addEventListener('change', bei);
+    return () => m.removeEventListener('change', bei);
+  }, []);
+  return hoch;
+}
+
+/** Querformat festhalten, wo das Gerät es erlaubt (Android im Vollbild); iOS lehnt still ab. */
+function querFesthalten(): void {
+  const o = screen.orientation as ScreenOrientation & { lock?: (art: string) => Promise<void> };
+  o?.lock?.('landscape').catch(() => undefined);
+}
+
 interface Orientierungsfrage {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
@@ -44,7 +68,12 @@ export function ProbeKart(): React.JSX.Element {
   const [lenkart, setLenkart] = useState<Lenkart>(() => (localStorage.getItem(SCHLUESSEL) === 'neigen' ? 'neigen' : 'tasten'));
   const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
   const [lauf, setLauf] = useState(0);
+  const hochkant = useHochkant();
   const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO));
+  // Nur in der Entwicklung: das Rennen zum Nachsehen im Browser (Lage, Höhe, Rettungen).
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { kartRennen?: () => Rennen }).kartRennen = () => rennen.current;
+  }, []);
   const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
   const neigung = useRef(0);
@@ -60,7 +89,9 @@ export function ProbeKart(): React.JSX.Element {
     if (lenkart !== 'neigen') return;
     const bei = (e: DeviceOrientationEvent): void => {
       const quer = window.matchMedia?.('(orientation: landscape)').matches;
-      const winkel = (quer ? e.beta : e.gamma) ?? 0;
+      // Quer gehalten kippt man wie ein Lenkrad um beta; liegt die Ladebuchse links (Winkel 270), dreht sich das Vorzeichen.
+      const winkelLage = screen.orientation?.angle ?? 90;
+      const winkel = (quer ? (winkelLage === 270 ? -1 : 1) * (e.beta ?? 0) : e.gamma) ?? 0;
       const tot = Math.abs(winkel) < 3 ? 0 : winkel - Math.sign(winkel) * 3;
       neigung.current = Math.max(-1, Math.min(1, tot / 25));
       lenkenAus();
@@ -108,6 +139,7 @@ export function ProbeKart(): React.JSX.Element {
   };
 
   const starten = (): void => {
+    querFesthalten();
     rennen.current = neuesRennen(strecke, 'Du', '#3d9a4a', AUTO);
     steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
     setLauf((n) => n + 1);
@@ -141,7 +173,7 @@ export function ProbeKart(): React.JSX.Element {
   return (
     <div className={stil.seite}>
       <div className={stil.buehne}>
-        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={phase === 'rennen'} />
+        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={phase === 'rennen' && (!hochkant || AUTO)} />
       </div>
 
       {phase !== 'start' && (
@@ -245,6 +277,14 @@ export function ProbeKart(): React.JSX.Element {
           <button type="button" className={stil.los} onClick={starten}>
             Los geht's
           </button>
+        </div>
+      )}
+
+      {hochkant && !AUTO && (
+        <div className={stil.drehen}>
+          <span className={stil.drehenZeichen}>📱</span>
+          <b>Handy quer drehen</b>
+          <span>Das Kartrennen fährt man im Querformat.</span>
         </div>
       )}
 

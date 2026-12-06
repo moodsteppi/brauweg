@@ -220,9 +220,10 @@ function Gleitschirm({ farbe }: { farbe: string }): React.JSX.Element {
     }
   });
   return (
-    <group position={[-0.1, 3.4, 0]}>
-      {/* Eine flache Kugelkappe, quer gestreckt: Spannweite quer zur Fahrt. */}
-      <mesh scale={[1.1, 0.5, 2]}>
+    <group position={[-0.1, 2.9, 0]}>
+      {/* Eine flache Kugelkappe, quer gestreckt: Spannweite quer zur Fahrt. Die Kappe sitzt tiefer,
+          als die Kamera hängt, sonst sieht man von hinten nur Leinen ins Leere. */}
+      <mesh position={[0, -0.9, 0]} scale={[0.9, 0.55, 1.6]}>
         <sphereGeometry args={[1.6, 24, 8, 0, Math.PI * 2, 0, 0.95]} />
         <meshStandardMaterial map={streifen} side={2} roughness={0.7} />
       </mesh>
@@ -238,13 +239,13 @@ function Gleitschirm({ farbe }: { farbe: string }): React.JSX.Element {
 
 /** Vier Leinen vom Schirmrand (oben) zum Sitz (unten), im Schirm-Raum. */
 const LEINEN = [
-  [0.9, 2.6],
-  [0.9, -2.6],
-  [-0.9, 2.6],
-  [-0.9, -2.6],
+  [0.8, 2.2],
+  [0.8, -2.2],
+  [-0.8, 2.2],
+  [-0.8, -2.2],
 ].map(([x, z]) => {
-  const oben = new Vector3(x!, 0.15, z!);
-  const unten = new Vector3(x! * 0.35, -2.7, z! * 0.25);
+  const oben = new Vector3(x!, 0.05, z!);
+  const unten = new Vector3(x! * 0.35, -2.2, z! * 0.25);
   const weg = unten.clone().sub(oben);
   return {
     mitte: oben.clone().add(unten).multiplyScalar(0.5),
@@ -322,7 +323,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
   }, []);
   const c = useMemo(() => new Color(), []);
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
-  useFrame(({ clock }, dtRoh) => {
+  useFrame(({ clock, camera }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
     fahrer.forEach((f, i) => {
       const k = f.kart;
@@ -350,7 +351,9 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       // Der Schirm klappt auf und wieder zu, statt zu springen.
       t.schirmAuf += ((k.gleiter ? 1 : 0) - t.schirmAuf) * Math.min(1, dt * 9);
       if (t.schirm) {
-        t.schirm.visible = t.schirmAuf > 0.03;
+        // Fliegt ein anderer knapp hinter einem, hinge sein Schirm mitten im Bild: dann lieber ausblenden.
+        const nah = i !== rennen.current.ich && camera.position.distanceToSquared(g.position) < 8 * 8;
+        t.schirm.visible = t.schirmAuf > 0.03 && !nah;
         t.schirm.scale.set(t.schirmAuf, t.schirmAuf, t.schirmAuf);
       }
       if (t.moewe) {
