@@ -20,7 +20,7 @@ import type { Mitteilung, PushSender, Zustellung } from '../src/push/sender.js';
 import { mitteilungstext } from '../src/push/texte.js';
 import { siegMarke } from '../src/kalender-belohnung.js';
 import type { Kalender } from '../src/kalender.js';
-import { createTestContext, createVerifiedAccount, schema } from './helpers.js';
+import { createTestContext, createVerifiedAccount, schema, seedInvite } from './helpers.js';
 
 const still = (): void => {};
 
@@ -46,6 +46,7 @@ class Attrappe implements PushSender {
 
 async function setup() {
   const ctx = await createTestContext();
+  await seedInvite(ctx.db);
   const anna = await createVerifiedAccount(ctx, 'Anna');
   const bert = await createVerifiedAccount(ctx, 'Bert');
   const cleo = await createVerifiedAccount(ctx, 'Cleo');
