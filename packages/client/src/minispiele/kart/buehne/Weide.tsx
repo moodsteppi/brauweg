@@ -27,6 +27,7 @@ import { WAND } from '../physik';
 import type { Rennen } from '../rennen';
 import { type Abtastung, abtastungBei, type Hindernis, imWasser, ortAufWeg, type Strecke } from '../strecke';
 import { freiVonStrecke, zufall } from './gemeinsam';
+import { gelaendeVon } from './Gelaende';
 
 // ---------------------------------------------------------------------------
 // Stoffe (einmal für alle Kühe)
@@ -245,7 +246,7 @@ export interface Zaunplan {
 
 interface Weideplan extends Zaunplan {
   herde: { x: number; y: number; z: number; dreh: number; versatz: number }[];
-  muehle: { x: number; z: number; dreh: number } | null;
+  muehle: { x: number; y: number; z: number; dreh: number } | null;
 }
 
 /** Abstand der Zaunpfosten. */
@@ -305,7 +306,7 @@ function weideplan(strecke: Strecke): Weideplan {
     const o = ortAufWeg(strecke, s, seite * (wand + 4 + r() * 14));
     if (!freiVonStrecke(strecke, o.x, o.z, wand + 3) || imWasser(strecke, o.x, o.z)) continue;
     letzte = s;
-    plan.herde.push({ x: o.x, y: 0, z: o.z, dreh: r() * Math.PI * 2, versatz: r() * 20 });
+    plan.herde.push({ x: o.x, y: gelaendeVon(strecke).hoehe(o.x, o.z), z: o.z, dreh: r() * Math.PI * 2, versatz: r() * 20 });
   }
   // Die Mühle: außen an der Haarnadel, dort wo die Weide am weitesten nach Westen reicht.
   let westen: { s: number; x: number } | null = null;
@@ -318,7 +319,8 @@ function weideplan(strecke: Strecke): Weideplan {
     for (const seite of [-1, 1]) {
       const o = ortAufWeg(strecke, westen.s, seite * (q.halb + WAND + 16));
       if (o.x < q.x && freiVonStrecke(strecke, o.x, o.z, q.halb + WAND + 8)) {
-        plan.muehle = { x: o.x, z: o.z, dreh: Math.atan2(o.z - q.z, o.x - q.x) };
+        // Auf den Hang gestellt, eine Spur eingesenkt: Der Turm ist breit, der Boden darunter nicht eben.
+        plan.muehle = { x: o.x, y: gelaendeVon(strecke).hoehe(o.x, o.z) - 0.4, z: o.z, dreh: Math.atan2(o.z - q.z, o.x - q.x) };
         break;
       }
     }
@@ -374,13 +376,13 @@ export function Zaun({ plan }: { plan: Zaunplan }): React.JSX.Element {
 }
 
 /** Die Windmühle: Steinturm, Spitzdach, vier Flügel, die sich gemächlich drehen. */
-function Muehle({ x, z, dreh }: { x: number; z: number; dreh: number }): React.JSX.Element {
+function Muehle({ x, y, z, dreh }: { x: number; y: number; z: number; dreh: number }): React.JSX.Element {
   const fluegel = useRef<Group>(null);
   useFrame((_, dt) => {
     if (fluegel.current) fluegel.current.rotation.x += dt * 0.6;
   });
   return (
-    <group position={[x, 0, z]} rotation-y={-dreh + Math.PI}>
+    <group position={[x, y, z]} rotation-y={-dreh + Math.PI}>
       <mesh position={[0, 5, 0]}>
         <cylinderGeometry args={[2.4, 3.3, 10, 18]} />
         <meshStandardMaterial color="#e9dcc3" roughness={0.9} />
