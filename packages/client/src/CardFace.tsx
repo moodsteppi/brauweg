@@ -98,7 +98,10 @@ function TextKarte({ card }: { card: { suit: string; rank: string } }): React.JS
   const wert = rankLabel(card.rank);
   // Die viewBox folgt --pc-ratio (1.452): 100 breit, 145 hoch.
   return (
-    <span className={`pc-text${rot ? ' pc-red' : ''}`} aria-label={cardName(card)}>
+    // Kreuz in Dunkelgrün (Tom, 06.12.2026: „Pik und Kreuz sind viel zu gleich“) —
+    // wie beim Vierfarbenblatt, damit die beiden schwarzen Farben auf einen Blick
+    // auseinanderzuhalten sind.
+    <span className={`pc-text${rot ? ' pc-red' : ''}${card.suit === 'C' ? ' pc-kreuz' : ''}`} aria-label={cardName(card)}>
       <svg viewBox="0 0 100 145" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <g className="pc-text-tinte">
           {/* Index oben links: Wert ueber Farbzeichen, beides im sichtbaren
@@ -114,7 +117,7 @@ function TextKarte({ card }: { card: { suit: string; rank: string } }): React.JS
           >
             {wert}
           </text>
-          <text x="15" y="60" textAnchor="middle" fontSize="24">
+          <text x="15" y="62" textAnchor="middle" fontSize="28">
             {zeichen}
           </text>
           {/* Grosses Zeichen fuer frei liegende Karten — unten rechts, weit
@@ -157,7 +160,7 @@ function EckenChip({ card }: { card: Card }): React.JSX.Element {
     );
   }
   return (
-    <span className={`pc-ecke${isRed(card) ? ' pc-ecke--rot' : ''}`} aria-hidden="true">
+    <span className={`pc-ecke${isRed(card) ? ' pc-ecke--rot' : ''}${card.suit === 'C' ? ' pc-ecke--kreuz' : ''}`} aria-hidden="true">
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
         <text x="50" y="48" textAnchor="middle" fontSize="46" fontWeight="800" className="pc-ecke-tinte">
           {rankLabel(card.rank)}

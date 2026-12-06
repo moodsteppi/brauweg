@@ -41,6 +41,7 @@ export interface SchwimmenSicht {
   hand: Karte[];
   handPunkte: number;
   mitte: Karte[];
+  mitteVerdeckt: number;
   leben: number[];
   klopfer: number | null;
   letzterZug: LetzterZug | null;

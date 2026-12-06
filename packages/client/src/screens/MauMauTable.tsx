@@ -64,6 +64,16 @@ export function MauMauTable({
   const [regelwerk, setRegelwerk] = useState(false);
   // „Mau“ gesagt (nur mit `mauPflicht`): gilt für die nächste gelegte Karte.
   const [mauGesagt, setMauGesagt] = useState(false);
+  // Meldungen („Bot 3 zieht 2“) stehen kurz und verschwinden wieder (Tom, 06.12.2026).
+  // Schlüssel: der Zug selbst, nicht die Sicht.
+  const ereignisSchluessel = v?.letzterZug ? `${v.runde}:${JSON.stringify(v.letzterZug)}:${v.oben?.id}:${v.anzahl.join(',')}` : null;
+  const [ereignisZeigen, setEreignisZeigen] = useState(false);
+  useEffect(() => {
+    if (!ereignisSchluessel) return;
+    setEreignisZeigen(true);
+    const uhr = window.setTimeout(() => setEreignisZeigen(false), 1800);
+    return () => window.clearTimeout(uhr);
+  }, [ereignisSchluessel]);
   const [abrechnungWeg, setAbrechnungWeg] = useState(false);
   useEffect(() => {
     if (!v?.pause) setAbrechnungWeg(false);
@@ -193,6 +203,8 @@ export function MauMauTable({
     ereignis = tf('maumau.setztAus', { name: nameOf((lz.sitz + v.richtung + v.sitze) % v.sitze) });
   }
   if (lz?.art === 'karte' && lz.strafkarte) ereignis = tf('maumau.vergessen', { name: lz.sitz === ich ? t('maumau.du') : nameOf(lz.sitz) });
+
+  if (!ereignisZeigen) ereignis = null;
 
   return (
     <div className="doko kt kt--skat mau">
