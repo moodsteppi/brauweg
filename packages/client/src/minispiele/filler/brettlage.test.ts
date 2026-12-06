@@ -70,3 +70,19 @@ describe('Reihenfolge im Kopf', () => {
     expect(kopfReihenfolge([2, 0, 3, 1], -1)).toEqual([0, 1, 2, 3]);
   });
 });
+
+describe('Sieg-Welle von meinem Gebiet aus', () => {
+  it('sortiert nach Abstand zum eigenen Gebiet, Gleichstand in Server-Reihenfolge', async () => {
+    const { welleVonMir } = await import('./abspiel');
+    // 4 x 1: Feld 0 gehoert mir, 1–3 werden verteilt (der Server schickt sie verkehrt herum).
+    const liste = [
+      { platz: 3, sitz: 1, vorher: 0, punkte: 1 },
+      { platz: 2, sitz: 0, vorher: 0, punkte: 1 },
+      { platz: 1, sitz: 0, vorher: 0, punkte: 1 },
+    ];
+    const besitzer = [0, 0, 0, 1];
+    expect(welleVonMir(liste, besitzer, 0, 4, 1).map((e) => e.platz)).toEqual([1, 2, 3]);
+    // Ein Zuschauer sieht die Liste, wie sie kam.
+    expect(welleVonMir(liste, besitzer, -1, 4, 1).map((e) => e.platz)).toEqual([3, 2, 1]);
+  });
+});
