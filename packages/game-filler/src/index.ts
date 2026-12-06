@@ -58,3 +58,11 @@ export {
 } from './partie.js';
 export { type FillerSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 export { botZug } from './bot.js';
+export {
+  KNOTEN,
+  PERSOENLICHKEITEN,
+  type Persoenlichkeit,
+  type SuchOptionen,
+  persoenlichkeitVon,
+  suchZug,
+} from './suchbot.js';
