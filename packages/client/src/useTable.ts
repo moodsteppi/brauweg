@@ -47,6 +47,7 @@ import {
   type ServerMessage,
   type TableMessage,
   type ReaktionMessage,
+  type KartfunkMessage,
   type TaktMessage,
   type ViewMessage,
   moduleVersionFor,
@@ -112,6 +113,12 @@ export interface TableConnection<V = GameView> {
    */
   sendTakt(daten: { takt: number; grenzTakt: number; pruef: string }): void;
   /**
+   * Kartfunk absetzen (Pinguin-Kartrennen). Ohne Warteschlange wie der Takt:
+   * Ein Stand von vor dem Wiederverbinden beschreibt ein Kart, das längst
+   * woanders fährt.
+   */
+  sendeFunk(zeit: number, d: readonly number[], e: readonly (readonly number[])[]): void;
+  /**
    * Eine Reaktion absetzen (Nummer im Zeichenvorrat des Spiels).
    *
    * Wie der Zuruf ohne Warteschlange: Ein Emoji, das nach dem
@@ -163,6 +170,11 @@ export function useTable<V = GameView>(
    * Bildschirm neu — fuer etwas, das nur eine Animation auszuloesen hat.
    */
   beiReaktion?: (nachricht: ReaktionMessage) => void,
+  /**
+   * Eingehender Kartfunk. Als Rückruf aus demselben Grund wie der Takt: Er
+   * kommt 15-mal je Sekunde und Gerät und betrifft nur die Bühne.
+   */
+  beiFunk?: (nachricht: KartfunkMessage) => void,
 ): TableConnection<V> {
   const [view, setView] = useState<ViewMessage<V> | null>(null);
   const [party, setParty] = useState<PartyMessage | null>(null);
@@ -209,6 +221,8 @@ export function useTable<V = GameView>(
    */
   const beiTaktRef = useRef(beiTakt);
   beiTaktRef.current = beiTakt;
+  const beiFunkRef = useRef(beiFunk);
+  beiFunkRef.current = beiFunk;
   const beiSichtRef = useRef(beiSicht);
   beiSichtRef.current = beiSicht;
   const beiAbweisungRef = useRef(beiAbweisung);
@@ -358,6 +372,10 @@ export function useTable<V = GameView>(
       }
       if (message.type === 'takt') {
         beiTaktRef.current?.(message);
+        return;
+      }
+      if (message.type === 'kartfunk') {
+        beiFunkRef.current?.(message);
         return;
       }
       if (message.type === 'reaktion') {
@@ -601,6 +619,15 @@ export function useTable<V = GameView>(
     [tableId, gameId],
   );
 
+  const sendeFunk = useCallback(
+    (zeit: number, d: readonly number[], e: readonly (readonly number[])[]) => {
+      const socket = socketRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN || !tableId) return;
+      socket.send(JSON.stringify({ v: ENVELOPE_VERSION, game: gameId, type: 'kartfunk', tableId, zeit, d, ...(e.length > 0 ? { e } : {}) }));
+    },
+    [tableId, gameId],
+  );
+
   const sendeReaktion = useCallback(
     (zeichen: number, motiv?: string) => {
       const socket = socketRef.current;
@@ -707,6 +734,7 @@ export function useTable<V = GameView>(
     setSeatColor,
     setRules,
     sendTakt,
+    sendeFunk,
     sendeReaktion,
     reconnect,
   };

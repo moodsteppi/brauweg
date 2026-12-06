@@ -17,7 +17,7 @@
  */
 
 import { hindernisStand, trifft } from './hindernisse';
-import { type Geschoss, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
+import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
 import { type Eingabe, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
@@ -45,6 +45,12 @@ export interface Fahrer extends Itemstand {
   abkuerzung: boolean;
   /** Nach einem Treffer kurz unverwundbar, sonst trifft dasselbe Hindernis jedes Bild. */
   trefferPause: number;
+  /**
+   * Fährt auf einem anderen Gerät (online): Sein Stand kommt über den Funk
+   * (funk.ts), hier wird für ihn nichts gerechnet — kein Lenken, kein
+   * Treffer, kein Item. Ob ihn etwas trifft, entscheidet sein eigenes Gerät.
+   */
+  fern: boolean;
 }
 
 export interface Wuerfel {
@@ -65,6 +71,22 @@ export interface Rennen {
   zeit: number;
   /** Das eigene Kart. */
   ich: number;
+  /** Online: der Anschluss ans Netz (funk.ts). Ohne ihn fährt das Rennen allein auf dem Gerät. */
+  netz?: Netzanschluss;
+}
+
+/**
+ * Was das Rennen vom Netz braucht. Drei Haken statt einer eigenen
+ * Online-Fassung von `rennenSchritt`: Die Regeln sollen allein und online
+ * dieselben bleiben.
+ */
+export interface Netzanschluss {
+  /** Vor jedem Takt: die fremden Karts auf ihren gefunkten Stand setzen. */
+  vorher(r: Rennen): void;
+  /** Nach jedem Takt: funken, Ziele melden. */
+  nachher(r: Rennen): void;
+  /** Ein Kart, das dieses Gerät fährt, hat ein Item gezündet (oder einen Ball aus dem Dreier geworfen). */
+  gezuendet(r: Rennen, i: number, item: Item | 'kreisel', rueck: boolean): void;
 }
 
 export const COUNTDOWN = 3;
@@ -118,6 +140,7 @@ function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, l
     ansageUhr: 0,
     abkuerzung: false,
     trefferPause: 0,
+    fern: false,
   };
 }
 
@@ -126,6 +149,19 @@ function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, l
  * Reihe nach. Auch nachträglich aufrufbar, solange die Ampel steht — der
  * eigene Skin kommt übers Netz und kann nach dem Aufbau eintreffen.
  */
+function wuerfelAufbauen(strecke: Strecke): Wuerfel[] {
+  const wuerfel: Wuerfel[] = [];
+  for (const s of strecke.wuerfel) {
+    // Vier Würfel quer über die Fahrbahn, nach der Breite an dieser Stelle verteilt.
+    const halb = abtastungBei(strecke, s).halb;
+    for (const t of [-0.62, -0.21, 0.21, 0.62]) {
+      const o = ortAufWeg(strecke, s, t * halb);
+      wuerfel.push({ x: o.x, y: o.y + 1.1, z: o.z, weg: 0 });
+    }
+  }
+  return wuerfel;
+}
+
 export function figurenVerteilen(r: Rennen, figur: string): void {
   const botFiguren = BOT_FIGUREN.filter((b) => b !== figur);
   let n = 0;
@@ -146,16 +182,7 @@ export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', au
   const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, BOTS.length));
   if (autopilot) ich.startDruck = -0.3;
   fahrer.push(ich);
-  const wuerfel: Wuerfel[] = [];
-  for (const s of strecke.wuerfel) {
-    // Vier Würfel quer über die Fahrbahn, nach der Breite an dieser Stelle verteilt.
-    const halb = abtastungBei(strecke, s).halb;
-    for (const t of [-0.62, -0.21, 0.21, 0.62]) {
-      const o = ortAufWeg(strecke, s, t * halb);
-      wuerfel.push({ x: o.x, y: o.y + 1.1, z: o.z, weg: 0 });
-    }
-  }
-  const r: Rennen = { strecke, fahrer, wuerfel, geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
+  const r: Rennen = { strecke, fahrer, wuerfel: wuerfelAufbauen(strecke), geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
   figurenVerteilen(r, figur);
   return r;
 }
@@ -165,6 +192,33 @@ function ansagen(f: Fahrer, text: string): void {
   f.ansageUhr = 1.4;
 }
 
+/** Ein Platz am Online-Tisch, so wie der Bildschirm ihn aus der Sitzliste kennt. */
+export interface Startplatz {
+  name: string;
+  farbe: string;
+  figur: string;
+  bot: boolean;
+}
+
+/**
+ * Ein Online-Rennen: Jeder Sitz bekommt sein Kart in der Startaufstellung
+ * nach Sitznummer, `ich` ist der eigene Sitz. Wer fern fährt, setzt erst der
+ * Netzanschluss (funk.ts) — er weiß, wer gerade die Bots fährt.
+ */
+export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], ich: number): Rennen {
+  const fahrer = plaetze.map((p, i) => {
+    // Bots nach festem Plan je Sitz: Linie, Motor, Startdruck und Abkürzung wie in der Probe, reihum.
+    const b = BOTS[i % BOTS.length]!;
+    const f = neuerFahrer(p.name, p.farbe, p.figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1));
+    if (p.bot) {
+      f.startDruck = b.start;
+      f.abkuerzung = b.abkuerzung;
+    }
+    return f;
+  });
+  return { strecke, fahrer, wuerfel: wuerfelAufbauen(strecke), geschosse: [], zeit: -COUNTDOWN, ich };
+}
+
 /** Ein Takt. `eingabe` ist die des Spielers; `zuenden` = Item-Knopf in diesem Takt gedrückt. */
 export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt: number): void {
   const vorher = r.zeit;
@@ -172,19 +226,22 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
   const los = r.zeit >= 0;
   const wurf = zufall(Math.floor(r.zeit * 60) + 7);
   const ich = r.fahrer[r.ich]!;
+  r.netz?.vorher(r);
 
   if (!los) {
     // Ampelphase: Nur das erste Drücken zählt, Bots haben ihren Zeitpunkt schon.
     if (!ich.bot && eingabe.drift && ich.startDruck === null) ich.startDruck = r.zeit;
     // Der Knopf zählt für den Drift erst nach dem Start — sonst hüpft das Kart schon an der Ampel.
     ich.kart.driftVorher = eingabe.drift;
+    r.netz?.nachher(r);
     return;
   }
   if (vorher < 0) {
     // Der Startschuss: Raketenstart oder Abwürgen.
     for (const f of r.fahrer) {
       const d = f.startDruck;
-      if (d === null) continue;
+      // Ferne Karts starten auf ihrem eigenen Gerät; ihr Raketenstart kommt mit dem Funk.
+      if (d === null || f.fern) continue;
       if (d >= START_FENSTER[0] && d <= START_FENSTER[1]) {
         f.kart.boost = START_SCHUB;
         f.kart.schub = 2;
@@ -199,6 +256,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
   r.fahrer.forEach((f, i) => {
     const k = f.kart;
     if (f.ansageUhr > 0) f.ansageUhr = Math.max(0, f.ansageUhr - dt);
+    if (f.fern) return;
     if (f.stotter > 0) {
       f.stotter = Math.max(0, f.stotter - dt);
       k.tempo = 0;
@@ -248,8 +306,12 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     if (imZiel) return;
     const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [zuenden && i === r.ich, !!eingabe.bremse];
     if (will) {
+      const was = f.kreisel > 0 ? 'kreisel' : f.item;
+      const vorher = itemZeichen(f);
       const text = f.kreisel > 0 ? (kreiselWerfen(r, i, rueck), '') : itemZuenden(r, i, rueck);
       if (text) ansagen(f, text);
+      // Online erfahren die anderen davon; nur was wirklich gezündet hat (in der Rettung zündet nichts).
+      if (r.netz && was && itemZeichen(f) !== vorher) r.netz.gezuendet(r, i, was, rueck);
     }
   });
 
@@ -257,6 +319,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
 
   // Windschatten: Wer im schmalen Kegel hinter einem anderen fährt, lädt; voll geladen gibt es Schub.
   for (const f of r.fahrer) {
+    if (f.fern) continue;
     const k = f.kart;
     let drin = false;
     if (k.tempo > MIN_WIND_TEMPO && k.boost <= 0 && !k.luft) {
@@ -292,7 +355,8 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       if (Math.abs(k.y + 1 - w.y) > 2 || k.rettung > 0) continue;
       if ((k.x - w.x) ** 2 + (k.z - w.z) ** 2 < 2.2 ** 2) {
         w.weg = WUERFEL_PAUSE;
-        itemGeben(r, f, platzVon(r, f), wurf());
+        // Ein fernes Kart nimmt den Würfel nur weg; sein Item würfelt sein eigenes Gerät.
+        if (!f.fern) itemGeben(r, f, platzVon(r, f), wurf());
         break;
       }
     }
@@ -302,23 +366,35 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
   const n = r.fahrer.length;
   for (let a = 0; a < n; a += 1) {
     for (let b = a + 1; b < n; b += 1) {
-      const ka = r.fahrer[a]!.kart;
-      const kb = r.fahrer[b]!.kart;
+      const fa = r.fahrer[a]!;
+      const fb = r.fahrer[b]!;
+      // Zwei ferne Karts regeln ihren Stoß auf ihren Geräten.
+      if (fa.fern && fb.fern) continue;
+      const ka = fa.kart;
+      const kb = fb.kart;
       const dx = kb.x - ka.x;
       const dz = kb.z - ka.z;
       const d = Math.hypot(dx, dz);
       const min = 1.7;
       if (d >= min || d === 0 || Math.abs(ka.y - kb.y) > 1 || ka.rettung > 0 || kb.rettung > 0) continue;
-      const schub = (min - d) / 2;
-      ka.x -= (dx / d) * schub;
-      ka.z -= (dz / d) * schub;
-      kb.x += (dx / d) * schub;
-      kb.z += (dz / d) * schub;
+      // Ist einer fern, weicht nur der eigene — und zwar ganz: Den fernen schiebt sein Gerät.
+      const schubA = fb.fern ? min - d : fa.fern ? 0 : (min - d) / 2;
+      const schubB = fa.fern ? min - d : fb.fern ? 0 : (min - d) / 2;
+      ka.x -= (dx / d) * schubA;
+      ka.z -= (dz / d) * schubA;
+      kb.x += (dx / d) * schubB;
+      kb.z += (dz / d) * schubB;
       const mittel = (ka.tempo + kb.tempo) / 2;
-      ka.tempo = ka.tempo * 0.85 + mittel * 0.15;
-      kb.tempo = kb.tempo * 0.85 + mittel * 0.15;
+      if (!fa.fern) ka.tempo = ka.tempo * 0.85 + mittel * 0.15;
+      if (!fb.fern) kb.tempo = kb.tempo * 0.85 + mittel * 0.15;
     }
   }
+  r.netz?.nachher(r);
+}
+
+/** Kurzer Abdruck des Item-Stands: Ändert er sich beim Zünden, hat es wirklich gezündet. */
+function itemZeichen(f: Fahrer): string {
+  return `${f.item}|${f.vorrat}|${f.kreisel}|${f.schild}|${f.sturm}`;
 }
 
 /**

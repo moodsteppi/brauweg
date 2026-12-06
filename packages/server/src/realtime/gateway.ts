@@ -79,8 +79,8 @@ const REAKTION_AB_MODULVERSION = 2;
  */
 const MOTIV_AB_MODULVERSION = 3;
 
-/** Obergrenze der Zahlen in einem Kartfunk: acht Karts zu je 32 Werten. */
-const KARTFUNK_WERTE = 8 * 32;
+/** Obergrenze der Zahlen in einem Kartfunk: acht Karts zu je 40 Werten (client/src/minispiele/kart/funk.ts). */
+const KARTFUNK_WERTE = 8 * 40;
 /** Kartfunk kommt planmaessig 15-mal je Sekunde; schneller ist kein Funk mehr. */
 const KARTFUNK_ABSTAND_MS = 40;
 
