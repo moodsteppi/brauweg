@@ -503,7 +503,7 @@ export function StartGruppe({
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
   // dem Start die Auswahl. Wie der Server (`gruppenGrenze`): Arena vier.
   const einladbar = g?.arena || gewaehlt.kategorie === 'arena' ? 4 : GRUPPE_MAX;
-  const passt = passtZu(istFillerVier(sichtModus) ? { ...gewaehlt, max: FILLER_VIER.sitze } : gewaehlt, mitglieder.length);
+  const passt = passtZu(istFillerVier(sichtModus) ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
@@ -1420,7 +1420,7 @@ export function ModusBlatt({
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
               onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
-              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
+              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
             </button>
