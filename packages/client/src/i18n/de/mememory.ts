@@ -69,9 +69,6 @@ export default {
   'mememory.suche.titel': 'Mitspieler suchen',
   'mememory.suche.unter': 'Mememory · Online Match',
   'mememory.suche.abbrechen': 'Suche abbrechen',
-  'mememory.suche.allein': 'Noch niemand sonst - bleibt es dabei, wird mit Bots aufgefüllt.',
-  'mememory.suche.gefunden.eins': '{n} Spieler gefunden',
-  'mememory.suche.gefunden.mehr': '{n} Spieler gefunden',
 
   'mememory.fehler.suche': 'Die Suche ist fehlgeschlagen. Noch einmal versuchen?',
   'mememory.fehler.sucheBeendet': 'Die Suche wurde beendet. Noch einmal versuchen?',

@@ -42,7 +42,6 @@ export default {
   // Suche
   'golf.neu.suche.restzeit.eins': 'Noch {n} Sekunde',
   'golf.neu.suche.restzeit.mehr': 'Noch {n} Sekunden',
-  'golf.neu.suche.botsFuellen': 'Läuft die Zeit ab, geht es los. Freie Plätze übernehmen Bots.',
 
   // Wartesaal
   'golf.neu.wartesaal.verlassen': 'Gruppe verlassen',

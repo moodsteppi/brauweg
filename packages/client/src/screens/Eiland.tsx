@@ -412,7 +412,6 @@ export function Eiland({
 
   if (!tischId && suchstand) {
     const sekunden = Math.ceil(suchstand.restMs / 1000);
-    const gefunden = suchstand.suchende;
     return (
       <SpielRahmen
         gameId="eiland"
@@ -435,9 +434,8 @@ export function Eiland({
             {sekunden}
           </p>
           <p className="spe-text">
-            {gefunden === 1
-              ? t('eiland.suche.allein')
-              : tn('eiland.suche.gefunden', gefunden)}
+            {/* Keine Zahl, keine KI (Robin, 06.12.2026) — siehe SuchWarten. */}
+            {t('einstieg.suche.laeuft')}
           </p>
           <div className="spe-lauf" aria-hidden="true">
             <span />

@@ -1263,7 +1263,6 @@ export function Mememory({
 
   if (!tischId && suchstand) {
     const sekunden = Math.ceil(suchstand.restMs / 1000);
-    const gefunden = suchstand.suchende;
     return (
       <SpielRahmen
         gameId="mememory"
@@ -1286,9 +1285,8 @@ export function Mememory({
             {sekunden}
           </p>
           <p className="spe-text">
-            {gefunden === 1
-              ? t('mememory.suche.allein')
-              : tn('mememory.suche.gefunden', gefunden)}
+            {/* Keine Zahl, keine Bots (Robin, 06.12.2026) — siehe SuchWarten. */}
+            {t('einstieg.suche.laeuft')}
           </p>
           <div className="spe-lauf" aria-hidden="true">
             <span />
