@@ -105,5 +105,7 @@ export const PROBEBAHNEN: Readonly<Record<string, Probebahn>> = {
 export function probebahn(kennung: string | null | undefined): Probebahn {
   if (kennung === null || kennung === undefined) return PROBEBAHNEN.burgtor;
   const echt = NEUE_KARTEN.find((k) => k.id === kennung);
-  return PROBEBAHNEN[kennung] ?? (echt ? { karte: echt } : PROBEBAHNEN.burgtor);
+  // Nur eigene Einträge: `?bahn=constructor` darf nicht den geerbten Objekteintrag liefern.
+  if (Object.hasOwn(PROBEBAHNEN, kennung)) return PROBEBAHNEN[kennung];
+  return echt ? { karte: echt } : PROBEBAHNEN.burgtor;
 }

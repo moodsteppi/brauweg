@@ -15,6 +15,10 @@ describe('Bahnen der Probe', () => {
     expect(probebahn('zonen').karte).toBe(PROBE_ZONEN);
     expect(probebahn('gibt-es-nicht')).toBe(PROBEBAHNEN.burgtor);
     expect(probebahn(null)).toBe(PROBEBAHNEN.burgtor);
+    // Geerbte Objekteinträge sind keine Bahn.
+    expect(probebahn('constructor')).toBe(PROBEBAHNEN.burgtor);
+    // Echte neue Bahnen gehen über ihre Kennung (seit dem 06.12.2026).
+    expect(probebahn('neu-vulkangipfel-1-basaltsaeulen').karte.id).toBe('neu-vulkangipfel-1-basaltsaeulen');
   });
 
   it('„zonen" enthält jede der neun Zonenarten', () => {
