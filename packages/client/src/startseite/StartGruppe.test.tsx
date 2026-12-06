@@ -59,7 +59,7 @@ it('Spielen startet direkt — Kurs und freie Plätze stehen im Modus-Menü (Tom
   fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
   expect(screen.queryByRole('radiogroup', { name: 'Kurs' })).toBeNull();
   expect(screen.getByRole('radio', { name: 'Mit Bots auffüllen' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', {name:'Regeln auswählen'}));
+  fireEvent.click(screen.getByRole('button', {name:'Regeln/Map'}));
   fireEvent.click(screen.getByRole('radio', { name: 'Eisberg' }));
   expect(screen.getByText('Eisberg', {selector:'.sg-artvorschau strong'})).toBeTruthy();
   // Die Reise wird im selben Blatt eingestellt und startet später über Home.
@@ -84,7 +84,7 @@ it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-
   try {
     zeige();
     fireEvent.click(screen.getByRole('button', {name:'Modus ändern'}));
-    fireEvent.click(screen.getByRole('button', {name:'Regeln auswählen'}));
+    fireEvent.click(screen.getByRole('button', {name:'Regeln/Map'}));
     fireEvent.click(screen.getByRole('radio', {name:'Piratenbucht'}));
     fireEvent.click(screen.getByRole('button', {name:'Fertig'}));
     fireEvent.click(screen.getByRole('radio', {name:'Online-Spieler suchen'}));

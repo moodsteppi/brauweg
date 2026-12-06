@@ -179,6 +179,14 @@ export function Kreuz(): React.JSX.Element {
   );
 }
 
+/**
+ * Spiele, deren Regel-Blatt auch die Karte wählt: Golf den Kurs, Kartrennen die
+ * Strecke. Dort heißt der Knopf „Regeln/Map“ (Robin, 06.12.2026): Wer nicht
+ * weiß, dass die Karte unter den Regeln steckt, findet sie sonst nicht, und
+ * ohne „auswählen“ passt der Name in die halbe Breite.
+ */
+const MIT_MAP: ReadonlySet<string> = new Set(['golf', 'kart']);
+
 /** Bild eines Modus: Golf zeigt schon das neue Titelbild (Golf neu), sonst das Banner des Spiels. */
 export function modusBild(spiel: string): string {
   return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
@@ -1418,7 +1426,7 @@ export function ModusBlatt({
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" data-allein={!mitFuellen || undefined} aria-haspopup="dialog"
                 onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />
-                Regeln auswählen
+                {gewaehlt && MIT_MAP.has(gewaehlt.spiel) ? 'Regeln/Map' : 'Regeln auswählen'}
               </button>}
             {mitFuellen && (
               <div className="sg-chips" data-allein={!mitRegeln || undefined} role="radiogroup" aria-label="Freie Plätze">
