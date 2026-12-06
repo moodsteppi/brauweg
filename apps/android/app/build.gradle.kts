@@ -154,4 +154,7 @@ dependencies {
         implementation("com.google.firebase:firebase-messaging")
     }
     testImplementation("junit:junit:4.13.2")
+    // org.json ist in den JVM-Proben nur ein Stummel ("not mocked"); die echte
+    // Bibliothek liest vertrag.json im BrueckeVertragTest.
+    testImplementation("org.json:json:20240303")
 }
