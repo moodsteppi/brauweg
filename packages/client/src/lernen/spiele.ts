@@ -37,8 +37,9 @@ export const LERN_SPIELE: Readonly<Record<LernSpiel, LernSpielInfo>> = {
   },
 };
 
+/** Tafelrunde gehört seit dem 06.12.2026 wieder dazu (Robin: die Ausnahme war alt). */
 export function hatLernpfad(spiel: string): spiel is LernSpiel {
-  return spiel !== 'tafelrunde' && Object.hasOwn(LERN_SPIELE, spiel);
+  return Object.hasOwn(LERN_SPIELE, spiel);
 }
 
 /** Die Doppelkopf-Wege gibt es seit Oktober; die App im Store kennt nur sie. */

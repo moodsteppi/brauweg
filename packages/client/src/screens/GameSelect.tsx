@@ -242,7 +242,7 @@ export function GameSelect({
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
   /** Lernpfad als Vollbild — welches Spiels, oder null (lernen/spiele.ts). */
   const [lernenOffen, setLernenOffen] = useState<LernSpiel | 'club' | null>(
-    anfangsLernen && imUmfang('lernpfad') ? (anfangsLernen === 'tafelrunde' ? 'club' : anfangsLernen) : null,
+    anfangsLernen && imUmfang('lernpfad') ? anfangsLernen : null,
   );
   // Allein der Umfang der Ausgabe entscheidet (umfang.ts): Fehlt der Teil
   // dort, fehlt sein Einstieg — die Route sperrt der Server ohnehin. Bis zum
