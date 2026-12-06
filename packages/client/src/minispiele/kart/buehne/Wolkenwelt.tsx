@@ -66,7 +66,11 @@ const MODELLE = [
   'luftschiff',
 ] as const;
 type Modell = (typeof MODELLE)[number];
-const FERN: readonly Modell[] = ['haus_breit', 'haus_schmal', 'haus_laden', 'eckhaus', 'haus_turm'];
+// Leichte Fassungen ab 140 Abstand (Kachelschar). Die Terrassen säumen die Gärten dicht an dicht und
+// waren mit ~360k Dreiecken der größte Posten (Messung 06.12. abends); die Ferninseln sieht man nur von weit.
+const FERN: readonly Modell[] = ['haus_breit', 'haus_schmal', 'haus_laden', 'eckhaus', 'haus_turm', 'terrasse', 'insel_baum', 'insel_platte'];
+/** Werfen keinen Schatten: niedrige Balustraden und Kleinkram — der Schattendurchgang zeichnet sonst alles ein zweites Mal. */
+const OHNE_SCHATTEN: ReadonlySet<Modell> = new Set(['wolkenburg', 'insel_baum', 'insel_haus', 'insel_platte', 'terrasse', 'urne', 'laterne', 'wimpelmast']);
 const WUENSCHE = [...MODELLE.map((modell) => ({ modell, ersatz: '' })), ...FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 /** Was man aus jeder Entfernung sehen soll: die Burg, der Turm, die fernen Inseln. */
 const IMMER: ReadonlySet<Modell> = new Set(['wolkenburg', 'burgturm', 'insel_baum', 'insel_haus', 'insel_platte', 'muehle', 'torhaus']);
@@ -345,7 +349,8 @@ function kegelPlan(strecke: Strecke): { x: number; z: number; r: number; oben: n
   bei(560, 12, 24, true);
   bei(812, 6, 18, true);
   bei(898, -6, 20, true);
-  out.push({ x: BURGHOF.x, z: BURGHOF.z, r: BURGHOF.r, oben: 5.84, saat: 9.1, gras: false });
+  // Rasen statt Stein: Die Fahrbahn bekommt ihren Steinrand ohnehin (Inseln, Oberseiten-Bänder), der Hof wirkt grün belebter.
+  out.push({ x: BURGHOF.x, z: BURGHOF.z, r: BURGHOF.r, oben: 5.84, saat: 9.1, gras: true });
   return out;
 }
 
@@ -538,9 +543,15 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
           <Stoff kachel={kacheln.umland} rau={1} ton="#4f8f3c" beidseitig />
         </mesh>
       ))}
-      {[...geos.wand, ...geos.wandAussen, ...geos.dach].map((g, i) => (
+      {[...geos.wand, ...geos.wandAussen].map((g, i) => (
         <mesh key={`w${i}`} geometry={g} receiveShadow castShadow>
           <Stoff kachel={kacheln.mauer} rau={0.95} ton="#efe3cf" />
+        </mesh>
+      ))}
+      {/* Blauer Schiefer wie die Turmdächer der Burg: Vom Gleitflug aus war das Dach eine graue Fläche. */}
+      {geos.dach.map((g, i) => (
+        <mesh key={`dd${i}`} geometry={g} receiveShadow castShadow>
+          <Stoff kachel={kacheln.mauer} rau={0.8} ton="#5a74b8" />
         </mesh>
       ))}
       {geos.decke.map((g, i) => (
@@ -561,7 +572,9 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * Aufstellung der Modelle
  * ------------------------------------------------------------------------ */
 
-type Plan = Partial<Record<Modell, Scharteil[]>>;
+type Leicht = `${(typeof FERN)[number]}_fern`;
+/** Je Modell die Teile; `<name>_fern` steht für Teile, die gleich die leichte Fassung zeigen. */
+type Plan = Partial<Record<Modell | Leicht, Scharteil[]>>;
 
 function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Plan {
   const plan: Plan = {};
@@ -569,6 +582,10 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   const da = (m: Modell) => fuss[m] !== undefined;
   const setze = (m: Modell, t: Scharteil) => {
     if (da(m)) (plan[m] ??= []).push(t);
+  };
+  /** Gleich die leichte Fassung: für Kleines, das man nur von oben und im Vorbeifahren sieht (Beete im Burghof). */
+  const setzeLeicht = (m: (typeof FERN)[number], t: Scharteil) => {
+    if (da(m)) (plan[`${m}_fern`] ??= []).push(t);
   };
   const belegt: { x: number; z: number; r: number }[] = [];
   const frei = (x: number, z: number, rad: number) => belegt.every((b) => (b.x - x) ** 2 + (b.z - z) ** 2 > (b.r + rad) ** 2);
@@ -815,6 +832,74 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
       }
     }
   }
+  /* Burghof innen: Vom Gleitflug aus sah man eine leere Steinfläche (Probe 06.12. abends). Jetzt
+     Rasen mit Häusern an der Mauer, einem Brunnen, Ständen, Beeten und Wimpeln dazwischen. */
+  {
+    const B = 5.84;
+    const zurMitte = (x: number, z: number) => zu(BURGHOF.x - x, BURGHOF.z - z);
+    // Neben der Fahrbahn bleibt Luft: Thronhalle und Wehrgang stehen bis halb + 3, dazu der Sturzraum.
+    const abseits = (x: number, z: number, rand: number) => {
+      const l = lageAuf(strecke, x, z);
+      return Math.abs(l.quer) > l.halb + rand && freiVonStrecke(strecke, x, z, l.halb + rand);
+    };
+    const KLEIN = (['haus_breit', 'haus_schmal', 'haus_laden', 'eckhaus'] as const).filter(da);
+    for (let w = 0.1; KLEIN.length > 0 && w < Math.PI * 2; ) {
+      const m = KLEIN[Math.floor(r() * KLEIN.length)]!;
+      const hoch = 10 + r() * 4;
+      const f = fuss[m]!;
+      const breite = f.breite * hoch;
+      const rr = BURGHOF.r * 0.9 - 1.5 - (f.tiefe * hoch) / 2;
+      const x = BURGHOF.x + Math.cos(w) * rr;
+      const z = BURGHOF.z + Math.sin(w) * rr;
+      if (abseits(x, z, breite * 0.5 + 3) && frei(x, z, breite * 0.45)) {
+        merke(x, z, breite * 0.45);
+        // Volle Fassung: Aus dem Hof heraus fährt man nah an ihnen vorbei, die leichte wirkte dort zerknittert.
+        setze(m, { x, y: z, boden: B - 0.1, mass: hoch, dreh: zurMitte(x, z) });
+      }
+      w += (breite + 0.4) / rr;
+    }
+    // Der Brunnen steht möglichst mittig: der erste freie Platz, von der Hofmitte nach außen gesucht.
+    if (da('brunnen')) {
+      suche: for (let d = 0; d < BURGHOF.r * 0.6; d += 4) {
+        for (let k = 0; k < 12; k += 1) {
+          const x = BURGHOF.x + Math.cos((k / 12) * Math.PI * 2) * d;
+          const z = BURGHOF.z + Math.sin((k / 12) * Math.PI * 2) * d;
+          if (abseits(x, z, 7) && frei(x, z, 5)) {
+            merke(x, z, 6);
+            setze('brunnen', { x, y: z, boden: B - 0.05, mass: 4.5, dreh: r() * 360 });
+            break suche;
+          }
+        }
+      }
+    }
+    const DEKO: readonly { m: Modell; mass: number; rad: number; gewicht: number }[] = [
+      { m: 'marktstand', mass: 3.4, rad: 2.6, gewicht: 3 },
+      { m: 'terrasse', mass: 2.6, rad: 2.4, gewicht: 3 },
+      { m: 'wimpelmast', mass: 7, rad: 1.2, gewicht: 2 },
+      { m: 'urne', mass: 1.8, rad: 1, gewicht: 2 },
+      { m: 'laterne', mass: 4.4, rad: 0.9, gewicht: 2 },
+      { m: 'ritter', mass: 5.5, rad: 1.4, gewicht: 1 },
+    ];
+    const da2 = DEKO.filter((d) => da(d.m));
+    const summe2 = da2.reduce((a, d) => a + d.gewicht, 0);
+    // Raster 9: Bei 7 stand der Hof voll, und nahe der Burg kam das Bild über 1 Mio. Dreiecke.
+    for (let gx = -BURGHOF.r; gx <= BURGHOF.r; gx += 9) {
+      for (let gz = -BURGHOF.r; gz <= BURGHOF.r; gz += 9) {
+        const x = BURGHOF.x + gx + (r() - 0.5) * 4;
+        const z = BURGHOF.z + gz + (r() - 0.5) * 4;
+        if (Math.hypot(x - BURGHOF.x, z - BURGHOF.z) > BURGHOF.r * 0.68 || r() < 0.2) continue;
+        let k = r() * summe2;
+        const d = da2.find((e) => (k -= e.gewicht) <= 0);
+        if (!d || !abseits(x, z, 3 + d.rad) || !frei(x, z, d.rad)) continue;
+        merke(x, z, d.rad);
+        // Stände und Statuen schauen zum Brunnen in der Mitte, der Rest steht, wie er fällt.
+        const dreh = d.m === 'marktstand' || d.m === 'ritter' ? zurMitte(x, z) : r() * 360;
+        // Die Beete gleich leicht: Mit vollen Terrassen kostete der Hof ~300k Dreiecke (Messung 06.12.).
+        if (d.m === 'terrasse') setzeLeicht('terrasse', { x, y: z, boden: B - 0.05, mass: d.mass, dreh });
+        else setze(d.m, { x, y: z, boden: B - 0.05, mass: d.mass, dreh });
+      }
+    }
+  }
   setze('wolkenburg', { x: WOLKENBURG.x, y: WOLKENBURG.z, boden: WOLKENBURG.boden, mass: WOLKENBURG.hoch, dreh: 180 });
 
   /* Ferne Inseln rundherum, damit der Horizont nicht leer ist (Robin: „offene Inseln mit Horizont“). */
@@ -960,11 +1045,12 @@ export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte
       <Inseln strecke={strecke} />
       <Bauten strecke={strecke} />
       {plan &&
-        (Object.entries(plan) as [Modell, Scharteil[]][]).map(([name, teile]) => {
+        (Object.entries(plan) as [Modell | Leicht, Scharteil[]][]).map(([name, teile]) => {
           const modell = modelle.modelle[name];
           if (!modell || teile.length === 0) return null;
-          const sicht = IMMER.has(name) ? 2000 : QUALITAET.sicht;
-          return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={name !== 'wolkenburg' && !name.startsWith('insel')} />;
+          const grund = name.replace(/_fern$/, '') as Modell;
+          const sicht = IMMER.has(grund) ? 2000 : QUALITAET.sicht;
+          return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={!OHNE_SCHATTEN.has(grund)} />;
         })}
       <Luftschiffe modell={modelle.modelle.luftschiff} mitte={mitte} />
       <Kanonenrauch strecke={strecke} rennen={rennen} />
