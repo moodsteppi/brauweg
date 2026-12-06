@@ -21,6 +21,7 @@ import { api } from '../../api';
 import { figurVonSkin } from '../../spind/skin';
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
 import { type Item, ITEM_NAME, ITEMS } from './items';
+import { klangWecken } from './klang';
 import { MiniKarte } from './MiniKarte';
 import { fertig, figurenVerteilen, neuesRennen, plaetze, type Rennen } from './rennen';
 import { rundeVon } from './physik';
@@ -185,6 +186,8 @@ export function ProbeKart(): React.JSX.Element {
 
   const starten = (): void => {
     querFesthalten();
+    // Der Ton braucht diese Geste: Ohne sie bleibt der AudioContext auf iOS stumm.
+    klangWecken();
     rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin);
     steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
     setLauf((n) => n + 1);
