@@ -268,6 +268,8 @@ const TREFFER_TEXT: Record<Trefferart, string> = {
 export function treffen(f: Fahrer, art: Trefferart, ansagen: (f: Fahrer, t: string) => void): boolean {
   const k = f.kart;
   if (f.sturm > 0 || k.rettung > 0) return false;
+  // Ein fernes Kart entscheidet auf seinem Gerät, ob es getroffen ist; hier nur, ob das Geschoss verbraucht ist.
+  if (f.fern) return f.schild <= 0;
   if (art !== 'wolke' && f.trefferPause > 0) return false;
   if (f.schild > 0) {
     f.schild = 0;
@@ -420,7 +422,8 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
           g.x = zk.x;
           g.z = zk.z;
           g.y = zk.y + 5;
-          if (ziel.regen <= 0) g.leben = 0;
+          // Über einem fernen Kart regnet sie die volle Zeit: Sein Regen kommt erst mit dem nächsten Funk.
+          if (ziel.regen <= 0 && !ziel.fern) g.leben = 0;
           break;
         }
         const dx = zk.x - g.x;
@@ -460,7 +463,7 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
     if (f.sturm > 0) {
       fahrer.forEach((o, j) => {
         if (j === i || !nah(o.kart, k.x, k.y + 0.6, k.z, 2.6, 2)) return;
-        if (treffen(o, 'sturm', ansagen)) {
+        if (treffen(o, 'sturm', ansagen) && !o.fern) {
           // Zur Seite geschoben, weg vom Stürmer.
           const dx = o.kart.x - k.x;
           const dz = o.kart.z - k.z;

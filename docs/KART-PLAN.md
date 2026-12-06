@@ -177,7 +177,17 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 8. **Piratenbucht, Eisberg, Vulkangipfel.** Damit ist Pokal Eins fertig.
 9. **Feinschliff:** Leistung am iPhone, Vorschau-Flug, Siegerpodest.
 
-**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (#624, Skin, Klang, Musik) sind auf staging, dazu die längere Runde mit Kuhweide und Festschmuck. Weiter mit Schnitt 6 (Online).
+**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (#624, Skin, Klang, Musik) sind auf staging, dazu die längere Runde mit Kuhweide und Festschmuck, Hüpfer und Power-up-Bilder (#629). Schnitt 6 (Online) folgt mit dem PR `kart/online`. Weiter mit Schnitt 7 (Pokal, Zeitfahren).
+
+**Schnitt 6 im Kurzen (Online):**
+- **Modul `game-kart`** (Echtzeit wie Golf: `currentActor` null, `legalActions` leer). Es verwahrt nur Saat, Sitze, Bereit-Meldungen, Start, Zielzeiten und den Endstand. Zielzeiten prüft es: drei Runden, jede ≥ 30 s, Summe = Gesamtzeit. Bot-Ziele darf jedes Gerät melden, die erste Meldung zählt. Punkte 10-8-6-5-4-3-2-1, 30 XP je Rennen.
+- **Startfrist:** Gestartet wird, wenn alle Menschen „Bereit!“ getippt haben, spätestens nach 25 s. Die Plattform verschiebt eine einmal gestellte Schaupausenfrist nicht. Deshalb nimmt ihr Ablauf bei einem schon laufenden Rennen nur `startFrist` weg, erst danach läuft die Stillstandsfrist (2,5 min je Runde plus 2 min, bei drei Runden 9,5 min). Vorher schloss sie das Rennen drei Sekunden nach LOS ab.
+- **Kartfunk** (`kartfunk` im Gateway, am Modul vorbei): Jedes Gerät funkt sein Kart 15-mal je Sekunde (34 Zahlen je Kart, `funk.ts`). Das Gerät mit dem kleinsten menschlichen Sitz fährt die Bots und funkt sie mit. Ein Mensch, der geht, fährt dort als Bot weiter.
+- **Ferne Karts** werden mit 0,15 s Verzug zwischen zwei Funkständen eingeblendet (Uhrversatz je Absender geschätzt). Für sie rechnet das Gerät nichts: keine Treffer, kein Item, bei Stößen weicht nur das eigene Kart. Gezündete Items gehen als Ereignis mit und fliegen überall, treffen lässt sich jeder auf seinem eigenen Gerät.
+- **Online hält nichts an:** Hochkant zeigt nur die Bitte ums Drehen, die Uhr läuft weiter. Ein verdeckter Tab bleibt dagegen stehen, sein Kart fällt zurück (offen).
+- **Bildschirm** `screens/Kartrennen.tsx`: Quick-Play (Vierertisch, Bots füllen auf), allein gegen Bots (ohne Server, wie die Probe) und Freundestisch für 2–8 mit Code. Dazu Warteraum, Bereit-Blatt mit Aufstellung und Endstand vom Server. Bühne und Steuerung teilen Probe und Online (`Rennbild.tsx`).
+- **Spieleliste:** Echtzeit-Reihe und Moduswahl der Startseite, Banner `hub/banner-kart.webp` (aus `entwuerfe/kartrennen/roh/a-burghof.png`). `FREIGABE`: web spielbar, App bald (iPhone-Leistung erst in Schnitt 9).
+- **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys. Wer neu lädt und an den Tisch zurückkehrt, startet sein Kart wieder an der Ampel: Den eigenen Stand verwahrt niemand. Abhilfe wäre ein Funkstand des Gastgebers für das zurückgekehrte Kart.
 
 **Schnitt 5 im Kurzen:**
 - **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
