@@ -773,9 +773,12 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     const q = abtastungBei(strecke, s);
     if (q.art !== 'burg') continue;
     for (const seite of [-1, 1]) {
-      const o = ortAufWeg(strecke, s, seite * (q.halb + 1.75));
-      setze('saeule', { x: o.x, y: o.z, boden: q.y - 0.05, mass: 11.8, dreh: zurStrasse(o, seite) });
-      const b = ortAufWeg(strecke, s + 3.5, seite * (q.halb + 2.3));
+      // Die Säule ist 0,42 ihrer Höhe breit: bei 10 hoch ein Sockel von gut 2 Halbmesser. Sie steht so weit
+      // außen, dass der Sockel vor der Fahrbahn endet — bei halb + 1,75 und 11,8 hoch ragte er 0,75 hinein
+      // und füllte am Handy das halbe Bild (Robin, 07.12.2026).
+      const o = ortAufWeg(strecke, s, seite * (q.halb + 2.4));
+      setze('saeule', { x: o.x, y: o.z, boden: q.y - 0.05, mass: 10, dreh: zurStrasse(o, seite) });
+      const b = ortAufWeg(strecke, s + 3.5, seite * (q.halb + 2.6));
       setze('banner', { x: b.x, y: b.z, boden: q.y + 4.2, mass: 5.5, dreh: zurStrasse(b, seite) });
     }
     if (n % 2 === 0) {
@@ -807,7 +810,9 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
       x /= unten.length;
       z /= unten.length;
       let innen = Infinity;
-      for (const q of unten) innen = Math.min(innen, Math.hypot(q.x - x, q.z - z) - q.halb - 0.8);
+      // 2,5 Luft zur Fahrbahn: Mit 0,8 klebte der Turm samt Blumen und Erkern an der Straße und füllte am
+      // Handy das rechte Drittel, sobald die Kamera um ihn herumfuhr (Robin, 07.12.2026).
+      for (const q of unten) innen = Math.min(innen, Math.hypot(q.x - x, q.z - z) - q.halb - 2.5);
       const m = Math.min(62, (2 * innen) / fuss.burgturm!.breite);
       setze('burgturm', { x, y: z, boden: 5.84, mass: m, dreh: 20 });
     }
@@ -827,9 +832,16 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
       if (Math.abs(l.quer) < l.halb + stueck * 0.6) continue;
       // Front nach außen: Man sieht die Mauer vom Gleitflug und von der Burgbrücke aus.
       setze('burgmauer', { x, y: z, boden: 5.6, mass: mm, dreh: zu(Math.cos(w), Math.sin(w)) });
-      if (i % 4 === 0 && frei(x, z, 3)) {
+      const tx = BURGHOF.x + Math.cos(w) * (rand + 1);
+      const tz = BURGHOF.z + Math.sin(w) * (rand + 1);
+      // Der Eckturm ist 15 hoch und endet damit genau auf Höhe des Wehrgangs (22). Stand er neben dem
+      // Wehrgang, schob sich seine Krone samt Blumen als rosa Klotz ins Bild (Robin, 07.12.2026) —
+      // deshalb mit seinem halben Durchmesser und 3 Luft Abstand zur Fahrbahn.
+      const lt = lageAuf(strecke, tx, tz);
+      const turmFrei = Math.abs(lt.quer) > lt.halb + (fuss.burgturm!.breite * 15) / 2 + 3;
+      if (i % 4 === 0 && turmFrei && frei(x, z, 3)) {
         merke(x, z, 3);
-        setze('burgturm', { x: BURGHOF.x + Math.cos(w) * (rand + 1), y: BURGHOF.z + Math.sin(w) * (rand + 1), boden: 5.6, mass: 15, dreh: zu(Math.cos(w), Math.sin(w)) });
+        setze('burgturm', { x: tx, y: tz, boden: 5.6, mass: 15, dreh: zu(Math.cos(w), Math.sin(w)) });
       }
     }
   }
