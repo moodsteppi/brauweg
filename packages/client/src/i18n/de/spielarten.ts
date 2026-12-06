@@ -168,4 +168,11 @@ export default {
   'spielart.partykiste.themenabend.text': 'Ein Themenpaket bestimmt Fragen und Spiele.',
   'spielart.partykiste.team.name': 'Team',
   'spielart.partykiste.team.text': 'Zwei Lager, die Punkte zählen fürs Lager.',
+  // Pinguin-Kartrennen: die Strecken als Spielarten (06.12.2026).
+  'spielart.kart.zufall.name': 'Zufall',
+  'spielart.kart.zufall.text': 'Der Zufall wählt die Strecke: Burghof-Ring oder Wolkeninsel.',
+  'spielart.kart.burghof.name': 'Burghof-Ring',
+  'spielart.kart.burghof.text': 'Durchs Burgtor, über den Wehrgang und quer über die Kuhweide.',
+  'spielart.kart.wolkeninsel.name': 'Wolkeninsel',
+  'spielart.kart.wolkeninsel.text': 'Himmelsstadt, Regenbogenbrücke und eine Kanone, die dich zur Wolkenburg schießt.',
 } satisfies Woerterbuch;
