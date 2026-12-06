@@ -23,10 +23,25 @@ import "./sammlung.css";
 import "./kategorie-register.css";
 
 const Kartenalbum = lazy(() => import("./SammlungKartenalbum"));
-const albumSpiele = new Set(["dreckbro", "brobluff", "mememory", "feldherr", "tafelrunde", "partykiste"]);
+const AlbumVorschau = lazy(() => import("./SammlungKartenalbum").then((m) => ({ default: m.AlbumVorschau })));
+/**
+ * Spiele, deren Sammlung ein Album ist und keine Designbereiche.
+ *
+ * Feldherr stand bis zum 06.12.2026 mit drin: Dort gibt es nichts zu sammeln
+ * (das Album zeigte nur die Kartentexte), und im Adventskalender-Update ist
+ * Feldherr nicht dabei.
+ */
+export const albumSpiele = new Set(["dreckbro", "brobluff", "mememory", "tafelrunde", "partykiste"]);
 const designSpiele = new Set(["doppelkopf", "skat", "wizard", "cambio", "easypoker", "brochess"]);
 const bildFuer = (id: string) => zeichnung(id) ?? bannerFuer(id);
-type Offen = { spiel: string; art: SammelBereich | "album" };
+/*
+ * Ein Album-Spiel hat seit dem 06.12.2026 keinen eigenen „offen"-Zustand
+ * mehr: Im eigenen Reiter steht das Album sofort da, im Reiter „Alle" eine
+ * Vorschau, die zum Reiter fuehrt. Ein Knopf „Karten ansehen" mit „Zur
+ * Übersicht" zurueck war ein Umweg ueber eine Seite, die nur diesen Knopf
+ * enthielt.
+ */
+type Offen = { spiel: string; art: SammelBereich };
 /** Spielübersicht → aktuell ausgerüstete Bereiche → gezielte Auswahl. Kaufen bleibt im Shop. */
 export function SammlungNeu({
   me,
@@ -241,17 +256,42 @@ export function SammlungNeu({
         {!shop && !fehler && <p role="status">{t("sammlung.laedt")}</p>}
         {!offen && (
           <>
-            <p className="sam-hinweis">{t("sammlung.uebersichtText")}</p>
-
             {spiele
                 .filter((id) => (shop || albumSpiele.has(id)) && (filter === "alle" || filter === id))
-                .map((gameId) => (
+                .map((gameId) => albumSpiele.has(gameId) ? (
                   <section className="sam-spiel" key={gameId}>
                     <h2 className="sam-spieltitel">
                       <img src={bildFuer(gameId)} alt="" />
                       <span>
                         {t(`game.${gameId}`)}
-                        <small>{t(albumSpiele.has(gameId) ? "sammlung.kartenalbum" : "sammlung.deinStil")}</small>
+                        <small>{t("sammlung.kartenalbum")}</small>
+                      </span>
+                    </h2>
+                    {filter === gameId ? (
+                      <Suspense fallback={<p role="status">{t("sammlung.laedt")}</p>}>
+                        <Kartenalbum spiel={gameId} istAufsicht={me.entitlements.staff} />
+                      </Suspense>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sam-albumkachel"
+                        aria-label={t(`game.${gameId}`)}
+                        onClick={() => gewechselt(gameId)}
+                      >
+                        <Suspense fallback={<span className="sam-albumvorschau" />}>
+                          <AlbumVorschau spiel={gameId} />
+                        </Suspense>
+                        <span className="sam-albumpfeil" aria-hidden="true">›</span>
+                      </button>
+                    )}
+                  </section>
+                ) : (
+                  <section className="sam-spiel" key={gameId}>
+                    <h2 className="sam-spieltitel">
+                      <img src={bildFuer(gameId)} alt="" />
+                      <span>
+                        {t(`game.${gameId}`)}
+                        <small>{t("sammlung.deinStil")}</small>
                       </span>
                     </h2>
                     <div
@@ -260,9 +300,6 @@ export function SammlungNeu({
                         spiel: t(`game.${gameId}`),
                       })}
                     >
-                      {albumSpiele.has(gameId) && <button type="button" className="sam-albumlink" id={`sam-einstieg-${gameId}-album`} onClick={e => oeffnen(e, gameId, "album")}>
-                        <SammelIcon art="blatt" /> {t("sammlung.kartenAnsehen")} <span aria-hidden="true">›</span>
-                      </button>}
                       {bereiche(gameId).map((art) => {
                         const wert = gewaehlt(gameId, art),
                           name = bereichName(gameId, art);
@@ -295,12 +332,7 @@ export function SammlungNeu({
 
           </>
         )}
-        {offen?.art === "album" && <section>
-          <button className="sam-zurueck" onClick={() => setOffen(null)}>‹ {t("sammlung.zurUebersicht")}</button>
-          <h2 className="sam-spieltitel" ref={titel} tabIndex={-1}><img src={bildFuer(offen.spiel)} alt="" />{t(`game.${offen.spiel}`)}</h2>
-          <Suspense fallback={<p role="status">{t("sammlung.laedt")}</p>}><Kartenalbum spiel={offen.spiel} /></Suspense>
-        </section>}
-        {offen && offen.art !== "album" && shop && (
+        {offen && shop && (
           <section className="sam-auswahl">
             <button className="sam-zurueck" onClick={() => setOffen(null)}>
               ‹ {t("sammlung.zurUebersicht")}
@@ -341,7 +373,6 @@ export function SammlungNeu({
             >
               {liste(offen.spiel, offen.art).map((wert) => {
                 const auswahlArt = offen.art;
-                if (auswahlArt === "album") return null;
                 const w = ware(auswahlArt, wert),
                   klassisch = offen.spiel === "brochess" && wert === "text";
                 if (!w && !klassisch) return null;

@@ -48,14 +48,16 @@ export function stufeAusBotLevel(level: string | undefined): MememoryStufe {
   switch (level) {
     case 'anfaenger':
       return 'leicht';
-    case 'experte':
-      return 'schwer';
     case 'genie':
       return 'experte';
     default:
-      // 'standard' und alles Unbekannte. Die Mitte ist der richtige Fehlwert:
-      // Wer nichts einstellt, soll weder ueberrannt noch gelangweilt werden.
-      return 'mittel';
+      // 'standard', 'experte' und alles Unbekannte. Bis zum 06.12.2026 war
+      // die Mitte der Fehlwert; Niklas will gegen den Bot zuerst einen
+      // ernsten Gegner — wie bei den rechnenden Bots der anderen Spiele
+      // (`vorgabeBotStufe` im Server). 'standard' ist die Vorgabe der
+      // Plattform und landet deshalb hier. 'mittel' gibt es weiter, aber nur
+      // ausdruecklich (`botStufe` bzw. `botStufen` in der config).
+      return 'schwer';
   }
 }
 

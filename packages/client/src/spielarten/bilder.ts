@@ -31,7 +31,8 @@ const BILD_NAME: Readonly<Record<string, string>> = {
  * gegen den Ordner.
  */
 export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
-  // 28.11.2026: alle 25 bestellten, 256 × 256, zusammen 672 kB.
+  // 28.11.2026: alle 25 bestellten, 256 × 256, zusammen 672 kB. 06.12.2026:
+  // eiland-nebel entfernt — die Spielart gibt es nicht mehr (Original im Archiv).
   'doppelkopf-anfaenger',
   'doppelkopf-normal',
   'doppelkopf-standard',
@@ -48,8 +49,6 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'poker-abend',
   'poker-hoch',
   'eiland-klar',
-  // eiland-nebel entfällt: Seit E-Karte (06.12.2026) gibt es den Nebel nicht mehr,
-  // und ein Bild ohne Spielart dahinter lässt spielarten.test.ts scheitern.
   'brochess-bullet',
   'brochess-blitz',
   'brochess-schnell',

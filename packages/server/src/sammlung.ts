@@ -69,7 +69,7 @@ export async function merkeGesehen(
   db: Db,
   accountId: string,
   kennungen: readonly string[],
-): Promise<{ neu: number; gesamt: number }> {
+): Promise<{ neu: number; gesamt: number; gurt?: string[] }> {
   const sauber = [...new Set(kennungen)].filter((k) => KENNUNG_MUSTER.test(k));
   if (sauber.length === 0) return { neu: 0, gesamt: await anzahl(db, accountId) };
 
@@ -82,7 +82,37 @@ export async function merkeGesehen(
     .onConflictDoNothing()
     .returning({ kennung: s.mememorySammlung.kennung });
 
-  return { neu: eingefuegt.length, gesamt: bisher + eingefuegt.length };
+  const ergebnis = { neu: eingefuegt.length, gesamt: bisher + eingefuegt.length };
+  /*
+   * Die ersten drei Memes wandern von selbst in den Gurt (06.12.2026).
+   * Seitdem zeigt der Tisch bei leerem Gurt keinen Knopf mehr — ohne das
+   * hier saehe ein neues Konto nie, dass es Memes werfen kann. Nur solange
+   * die Sammlung noch kleiner als der Gurt WAR: Danach entscheidet der
+   * Spieler selbst, und ein bewusst geleertes Fach bleibt leer. Bestehende
+   * Konten hat die Migration 0053 einmalig nachgezogen.
+   */
+  if (bisher < GURT_MAX && eingefuegt.length > 0) {
+    const gurt = await gurtNachfuellen(db, accountId, eingefuegt.map((zeile) => zeile.kennung));
+    return { ...ergebnis, gurt };
+  }
+  return ergebnis;
+}
+
+/** Freie Gurtfaecher mit den uebergebenen Kennungen belegen, in dieser Reihenfolge. */
+async function gurtNachfuellen(db: Db, accountId: string, kennungen: readonly string[]): Promise<string[]> {
+  const belegt = await db
+    .select({ platz: s.mememorySammlung.platz })
+    .from(s.mememorySammlung)
+    .where(and(eq(s.mememorySammlung.accountId, accountId), isNotNull(s.mememorySammlung.platz)));
+  const besetzt = new Set(belegt.map((zeile) => zeile.platz));
+  const frei = Array.from({ length: GURT_MAX }, (_, i) => i + 1).filter((platz) => !besetzt.has(platz));
+  for (const [i, kennung] of kennungen.slice(0, frei.length).entries()) {
+    await db
+      .update(s.mememorySammlung)
+      .set({ platz: frei[i]! })
+      .where(and(eq(s.mememorySammlung.accountId, accountId), eq(s.mememorySammlung.kennung, kennung)));
+  }
+  return gurtVon(db, accountId);
 }
 
 async function anzahl(db: Db, accountId: string): Promise<number> {
