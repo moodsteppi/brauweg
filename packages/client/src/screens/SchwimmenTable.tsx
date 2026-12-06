@@ -221,7 +221,6 @@ export function SchwimmenTable({
         })}
 
         <div className="mau-mitte sw-mitte" aria-live="polite">
-          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
           <div className="mau-stapel-reihe" role="group" aria-label="Mitte">
             {Array.from({ length: v.mitteVerdeckt }, (_, i) => (
               <div key={`verdeckt-${i}`} className="pc mau-karte" aria-label="verdeckte Karte">
@@ -239,6 +238,8 @@ export function SchwimmenTable({
               />
             ))}
           </div>
+          {/* Unter den Karten statt darüber: oben lag die Meldung auf den Namensschildern (06.12.2026). */}
+          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
         </div>
       </div>
 

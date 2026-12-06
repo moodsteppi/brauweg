@@ -46,7 +46,60 @@ export function CardFront({
       </>
     );
   }
+  // Ein Bildblatt ohne diese Karte (fast alle Blätter reichen nur von Neun bis
+  // Ass): eine gezeichnete Zahlkarte im selben Format statt der schlichten
+  // Textkarte. Die sah in einer Bildhand wie ein Fehler aus (Tom, 06.12.2026,
+  // Schwimmen: „die 7 ist verbuggt“).
+  if (deck.dir && /^[2-9]$|^10$|^T$/.test(card.rank) && ['C', 'S', 'H', 'D'].includes(card.suit)) {
+    return <ZahlKarte card={card} />;
+  }
   return <TextKarte card={card} />;
+}
+
+/** Augen einer Zahlkarte im üblichen Bild: Spalte links, rechts und in der Mitte (x, y in 0–100 × 0–145). */
+const AUGEN: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  '7': [[32, 38], [68, 38], [50, 56], [32, 72], [68, 72], [32, 106], [68, 106]],
+  '8': [[32, 38], [68, 38], [50, 56], [32, 72], [68, 72], [50, 89], [32, 106], [68, 106]],
+  '9': [[32, 36], [68, 36], [32, 60], [68, 60], [50, 72], [32, 84], [68, 84], [32, 108], [68, 108]],
+  '10': [[32, 36], [68, 36], [50, 48], [32, 60], [68, 60], [32, 84], [68, 84], [50, 96], [32, 108], [68, 108]],
+};
+
+function ZahlKarte({ card }: { card: Card }): React.JSX.Element {
+  const rot = isRed(card);
+  const zeichen = suitSymbol(card.suit);
+  const wert = rankLabel(card.rank);
+  const augen = AUGEN[card.rank === 'T' ? '10' : card.rank] ?? [];
+  return (
+    <span
+      className={`pc-text pc-zahl${rot ? ' pc-red' : ''}${card.suit === 'C' ? ' pc-kreuz' : ''}`}
+      aria-label={cardName(card)}
+    >
+      <svg viewBox="0 0 100 145" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <rect className="pc-zahl-papier" x="5" y="5" width="90" height="135" rx="7" />
+        <g className="pc-text-tinte">
+          <text x="14" y="26" textAnchor="middle" fontSize={wert.length > 1 ? 16 : 20} fontWeight="800">
+            {wert}
+          </text>
+          <text x="14" y="42" textAnchor="middle" fontSize="16">
+            {zeichen}
+          </text>
+          {augen.map(([x, y], i) => (
+            <text key={i} x={x} y={y + 6} textAnchor="middle" fontSize="18" transform={y > 72 ? `rotate(180 ${x} ${y})` : undefined}>
+              {zeichen}
+            </text>
+          ))}
+          <g transform="rotate(180 50 72.5)">
+            <text x="14" y="26" textAnchor="middle" fontSize={wert.length > 1 ? 16 : 20} fontWeight="800">
+              {wert}
+            </text>
+            <text x="14" y="42" textAnchor="middle" fontSize="16">
+              {zeichen}
+            </text>
+          </g>
+        </g>
+      </svg>
+    </span>
+  );
 }
 
 /**

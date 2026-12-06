@@ -266,7 +266,6 @@ export function MauMauTable({
         })}
 
         <div className="mau-mitte" aria-live="polite">
-          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
           <div className="mau-stapel-reihe">
             {v.kannZiehen ? (
               <button
@@ -285,6 +284,8 @@ export function MauMauTable({
               <CardFront card={v.oben} deck={deck} />
             </div>
           </div>
+          {/* Unter den Karten statt darüber: oben lag die Meldung auf den Namensschildern (06.12.2026). */}
+          {ereignis && <span className="mau-ereignis">{ereignis}</span>}
           <div className="mau-marken">
             {v.wunsch && (
               <span className={`mau-marke mau-wunsch mau-farbe--${v.wunsch}`}>
