@@ -1393,7 +1393,9 @@
 }
 :is(.sg, .gg) .gr-insel {
   position: absolute;
-  width: 46%;
+  /* Seit fünf Inseln auf der Karte stehen (06.12.2026) sind sie kleiner gemalt;
+     mit 46 % griffen die Tippflächen von Wolkeninseln und Eisberg ineinander. */
+  width: 40%;
   aspect-ratio: 1.3;
   transform: translate(-50%, -50%);
   border: 0;
