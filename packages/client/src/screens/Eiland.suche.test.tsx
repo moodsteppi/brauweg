@@ -139,12 +139,12 @@ describe('Eiland: Mitspieler suchen', () => {
     sucheStand.mockResolvedValue({ sucht: true, suchende: 2, restMs: 21_400, tischId: null });
 
     await suchen();
-    expect(screen.getByText('30')).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
     // Keine Zahl, kein Wort über Bots oder KI (Robin, 06.12.2026).
-    expect(screen.getByText('Wir stellen den Tisch zusammen …')).toBeTruthy();
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeTruthy();
 
     await einTakt();
-    expect(screen.getByText('22')).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
     expect(screen.queryByText(/Spieler gefunden|KI|Bot/)).toBeNull();
   });
 

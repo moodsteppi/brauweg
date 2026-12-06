@@ -228,7 +228,6 @@ export default {
   'schnell.titel': 'Quick-Play',
   'schnell.sucheTitel': 'Quick-Play: {spiel}',
   'schnell.sucht': 'Suche Mitspieler …',
-  'schnell.rest': 'noch {zeit}',
   'schnell.abbrechen': 'Suche abbrechen',
   'schnell.gefunden': 'Tisch gefunden – los geht’s!',
   'schnell.vorbei': 'Die Suche ist abgelaufen, ohne dass ein Tisch zustande kam.',

@@ -223,7 +223,6 @@ export default {
   'schnell.titel': 'Quick Play',
   'schnell.sucheTitel': 'Quick Play: {spiel}',
   'schnell.sucht': 'Looking for players …',
-  'schnell.rest': '{zeit} left',
   'schnell.abbrechen': 'Cancel search',
   'schnell.gefunden': 'Table found – let’s go!',
   'schnell.vorbei': 'The search ran out without a table.',

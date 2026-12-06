@@ -8,7 +8,7 @@
  * von Tischen ausser deren Kennung.
  *
  * **Warum im Arbeitsspeicher und nicht in der Datenbank.** Eine Suche lebt
- * 30 Sekunden und ueberlebt einen Serverneustart bewusst nicht: Nach einem
+ * hoechstens 20 Sekunden und ueberlebt einen Serverneustart bewusst nicht: Nach einem
  * Deploy sitzt niemand mehr davor, und ein wiederauferstandenes Fenster
  * wuerde einen Tisch fuer Leute bauen, die laengst weg sind. Ein Neustart
  * loescht die Schlange — der Client merkt es beim naechsten Abruf und faengt
@@ -28,6 +28,19 @@ export interface SchlangeOptionen {
    * lange. Er hat als Erster gewartet, also geht er als Erster los.
    */
   readonly fensterMs?: number;
+  /**
+   * Wuerfelt die Dauer eines neuen Fensters (seit dem 06.12.2026). Der
+   * Server setzt `zufallsFensterDauer` (10 bis 20 Sekunden, `index.ts`);
+   * ohne diese Angabe gilt `fensterMs` bzw. fest 30 Sekunden, damit die
+   * Proben nicht vom Zufall abhaengen.
+   *
+   * Robin: Die Suche zeigt nur noch die Schaetzung „ca. 30 Sekunden“, und
+   * nach 10 bis 20 Sekunden sitzt man am Tisch — die Auffueller tragen Namen
+   * und sollen wie Mitspieler wirken, die eben dazugekommen sind.
+   * Zufaellig, damit es nicht nach Uhrwerk aussieht. Je Fenster einmal gewuerfelt: Wer spaeter dazukommt, geht mit
+   * dem Ersten los (siehe `fensterMs`).
+   */
+  readonly fensterDauer?: () => number;
   /**
    * Ohne Lebenszeichen fliegt man aus der Schlange.
    *
@@ -93,6 +106,8 @@ interface Fenster {
   readonly sitze: number | null;
   /** Zeitpunkt des ersten Suchenden dieser Runde. */
   beginn: number;
+  /** Wie lange dieses Fenster laeuft, beim Anlegen gewuerfelt (`fensterDauer`). */
+  readonly dauer: number;
   /** Konto -> Zeitpunkt des letzten Lebenszeichens. */
   readonly suchende: Map<string, number>;
 }
@@ -139,6 +154,13 @@ function kontoSchluessel(gameId: GameId, accountId: string): string {
 const ERGEBNIS_FRIST_MS = 60_000;
 
 const FENSTER_MS = 30_000;
+
+/** Die zufaellige Fensterdauer des Servers: 10 bis 20 Sekunden (siehe `fensterDauer`). */
+const FENSTER_MIN_MS = 10_000;
+const FENSTER_MAX_MS = 20_000;
+export function zufallsFensterDauer(): number {
+  return FENSTER_MIN_MS + Math.floor(Math.random() * (FENSTER_MAX_MS - FENSTER_MIN_MS + 1));
+}
 const STILLE_MS = 8_000;
 
 /**
@@ -151,7 +173,7 @@ const STILLE_MS = 8_000;
 const BAU_FRIST_MS = 60_000;
 
 export class Suchschlange {
-  private readonly fensterMs: number;
+  private readonly fensterDauer: () => number;
   private readonly stilleMs: number;
   private readonly jetzt: Jetzt;
 
@@ -212,7 +234,8 @@ export class Suchschlange {
   private readonly abgesprungen = new Map<string, number>();
 
   constructor(optionen: SchlangeOptionen = {}) {
-    this.fensterMs = optionen.fensterMs ?? FENSTER_MS;
+    const fest = optionen.fensterMs;
+    this.fensterDauer = optionen.fensterDauer ?? (() => fest ?? FENSTER_MS);
     this.stilleMs = optionen.stilleMs ?? STILLE_MS;
     this.jetzt = optionen.jetzt ?? Date.now;
   }
@@ -249,7 +272,7 @@ export class Suchschlange {
 
     let fenster = this.fenster.get(ziel);
     if (!fenster) {
-      fenster = { gameId, config, sitze, beginn: jetzt, suchende: new Map() };
+      fenster = { gameId, config, sitze, beginn: jetzt, dauer: this.fensterDauer(), suchende: new Map() };
       this.fenster.set(ziel, fenster);
     }
     fenster.suchende.set(accountId, jetzt);
@@ -285,7 +308,7 @@ export class Suchschlange {
     if (offen && offen.suchende.size + accountIds.length > (sitze ?? vollAb)) ziel = `${ziel}#gruppe:${accountIds[0]}`;
     let fenster = this.fenster.get(ziel);
     if (!fenster) {
-      fenster = { gameId, config, sitze, beginn: jetzt, suchende: new Map() };
+      fenster = { gameId, config, sitze, beginn: jetzt, dauer: this.fensterDauer(), suchende: new Map() };
       this.fenster.set(ziel, fenster);
     }
     for (const accountId of accountIds) fenster.suchende.set(accountId, jetzt);
@@ -408,7 +431,7 @@ export class Suchschlange {
       suchende: fenster.suchende.size,
       // Map behaelt die Einfuegereihenfolge: Wer zuerst kam, steht vorn.
       wartende: [...fenster.suchende.keys()],
-      restMs: Math.max(0, fenster.beginn + this.fensterMs - this.jetzt()),
+      restMs: Math.max(0, fenster.beginn + fenster.dauer - this.jetzt()),
       tischId: null,
     };
   }
@@ -495,7 +518,7 @@ export class Suchschlange {
         continue;
       }
 
-      const abgelaufen = jetzt - fenster.beginn >= this.fensterMs;
+      const abgelaufen = jetzt - fenster.beginn >= fenster.dauer;
       const voll = fenster.suchende.size >= (fenster.sitze ?? vollAb(gameId));
       if (!abgelaufen && !voll) continue;
 

@@ -26,10 +26,12 @@ import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
+import { zufallsFensterDauer } from './suche/schlange.js';
 import { applyStaffEmails } from './staff.js';
 import { aufraeumen } from './diagnose.js';
 import { faelligeErinnerungen } from './lernpfad.js';
 import { faelligeBrowortErinnerungen } from './browort/dienst.js';
+import { faelligeKalenderErinnerungen } from './push/kalender-erinnerung.js';
 import { statistikSchreiben } from './statistik.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
@@ -154,6 +156,8 @@ async function main(): Promise<void> {
   // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
   if (kalender) runtime.beiSieg = siegMerker(db, kalender);
   const vermittlung = new Vermittlung(db, runtime, {
+    // Suche endet nach zufaellig 10–20 s, der Client zeigt die Schaetzung „~30 s“ (Robin, 06.12.2026).
+    fensterDauer: zufallsFensterDauer,
     beiFehler: (gameId, fehler) =>
       // eslint-disable-next-line no-console
       console.error(`Mitspielersuche ${gameId}: kein Tisch zustande gekommen`, fehler),
@@ -289,6 +293,13 @@ async function main(): Promise<void> {
       .then((konten) => push.browortErinnern(konten))
       // eslint-disable-next-line no-console
       .catch((err) => console.error('Erinnerung (Browort):', err));
+    // Ab 9 Uhr ans heutige Adventstuerchen (push/kalender-erinnerung.ts), einmal je Konto und Tag.
+    void faelligeKalenderErinnerungen(db, kalender)
+      .then((e) => {
+        if (e) push.kalenderErinnern(e.tag, e.spiel, e.konten);
+      })
+      // eslint-disable-next-line no-console
+      .catch((err) => console.error('Erinnerung (Adventstuerchen):', err));
   }, 15 * MINUTE);
 
   // Tagesstatistik (statistik.ts): Gezaehlt wird im Speicher, abgelegt im
