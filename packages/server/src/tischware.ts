@@ -141,7 +141,7 @@ const musik = ware('musik', 'musik');
  * Zusatzpakete. Die Liste selbst steht in `inhaltspakete.ts` — dort, wo
  * auch steht, welches Regelsatzfeld sie tragen; hier werden sie nur zu Ware.
  * Derselbe Bauer wie oben, damit Kennung und Edelsteinpreis nach derselben
- * Regel entstehen (`golf-kurs-profi`, aufgerundet nach Kurs).
+ * Regel entstehen (`party-paket-jga`, aufgerundet nach Kurs).
  */
 function inhaltsware(paket: Inhaltspaket): Ware {
   const grund = ware('inhaltspaket', paket.praefix)(paket.wert, paket.muenzen, paket.seltenheit);
