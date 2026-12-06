@@ -12,6 +12,7 @@ import { useGemalt, useModelle } from '../../golf/neu/stoffe';
 import { hindernisStand } from '../hindernisse';
 import type { Rennen } from '../rennen';
 import type { Hindernis } from '../strecke';
+import { Kuh } from './Weide';
 
 export function Wuerfel({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const gruppen = useRef<(Group | null)[]>([]);
@@ -188,6 +189,8 @@ export function Hindernisse({ rennen }: { rennen: React.RefObject<Rennen> }): Re
           <Fallgitter key={i} h={h} rennen={rennen} />
         ) : h.plan.art === 'fass' ? (
           <Fass key={i} h={h} rennen={rennen} />
+        ) : h.plan.art === 'kuh' ? (
+          <Kuh key={i} h={h} rennen={rennen} />
         ) : (
           <Heuwagen key={i} h={h} rennen={rennen} />
         ),

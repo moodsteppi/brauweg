@@ -22,12 +22,14 @@ import { Canvas, useFrame } from '@react-three/fiber';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
+import { Festschmuck } from './buehne/Festschmuck';
 import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
 import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
+import { WeideDeko } from './buehne/Weide';
 import { KartKlang } from './klang';
 import type { Rennen } from './rennen';
 
@@ -47,6 +49,14 @@ function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: bo
   useFrame(() => wache.takt(rennen.current, laeuft));
   return null;
 }
+
+/**
+ * Goldeneres Licht als beim Golf-Burghof (Vergleich mit dem Konzeptbild,
+ * 06.12.2026): Dort liegt warmes Nachmittagslicht auf Stein und Wiese, bei
+ * uns wirkte alles kühl-mittäglich. Nur die Farben, die Stärken bleiben die
+ * des Kurses — Golf behält sein Licht.
+ */
+const WARM = { sonne: '#ffd9a0', umgebung: '#fff0d8', halbkugel: '#ffe9c8' } as const;
 
 export function KartBuehne({
   rennen,
@@ -75,13 +85,15 @@ export function KartBuehne({
     <Canvas dpr={[1, 1.75]} camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[licht.himmelOben]} />
       <fog attach="fog" args={[licht.dunst, 90, 400]} />
-      <hemisphereLight args={[licht.halbkugel.oben, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
-      <ambientLight color={licht.umgebung.farbe} intensity={licht.umgebung.staerke} />
-      <directionalLight color={licht.sonne.farbe} intensity={licht.sonne.staerke} position={licht.sonne.von as [number, number, number]} />
+      <hemisphereLight args={[WARM.halbkugel, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
+      <ambientLight color={WARM.umgebung} intensity={licht.umgebung.staerke} />
+      <directionalLight color={WARM.sonne} intensity={licht.sonne.staerke + 0.2} position={licht.sonne.von as [number, number, number]} />
       <Himmel mitte={mitte} />
       <Wolken mitte={mitte} />
       <Strassenbau strecke={strecke} />
       <Deko strecke={strecke} />
+      <WeideDeko strecke={strecke} />
+      <Festschmuck strecke={strecke} />
       <Wuerfel rennen={rennen} />
       <Hindernisse rennen={rennen} />
       <Items rennen={rennen} />

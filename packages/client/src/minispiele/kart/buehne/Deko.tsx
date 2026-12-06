@@ -46,7 +46,8 @@ function dekoplan(strecke: Strecke): Dekoplan {
   // Ränder: Stroh, wo man ins Gras rutschen kann; auf dem erhöhten Hof Burgmauer.
   for (let s = 0; s < L; s += 2.4) {
     const q = abtastungBei(strecke, s);
-    if (!randVon(q.art).gras) continue;
+    // Auf der Weide steht statt Stroh ein Holzzaun (Weide.tsx).
+    if (!randVon(q.art).gras || q.art === 'weide') continue;
     const mauer = q.art === 'platz' && q.y > ERHOEHT;
     for (const seite of [-1, 1]) {
       const wand = q.halb + WAND + 0.6;
@@ -94,10 +95,33 @@ function dekoplan(strecke: Strecke): Dekoplan {
     ...KURS.modelle.gross.map((v) => ({ ...v, ring: [12, 30] as const, rad: 3.4 })),
     ...KURS.modelle.mittel.map((v) => ({ ...v, ring: [7, 13] as const, rad: 1.6 })),
   ];
+  // Auf der Weide nur Ländliches und lockerer: Marktstände und Fachwerk mitten
+  // zwischen den Kühen sahen in der ersten Probe falsch aus, und die Herde braucht Platz.
+  const LAENDLICH = new Set(['baum', 'busch', 'strohballen', 'heuwagen']);
+  const land = vorrat.filter((v) => LAENDLICH.has(v.modell));
+
+  // Markt: eine Reihe Stände und Zelte gleich hinter der Wand, die Front zur Fahrbahn —
+  // im Konzeptbild ist der Platz von Markisen gesäumt, nicht von Wiese.
+  for (let s = 0; s < L; s += 7.5) {
+    const q = abtastungBei(strecke, s);
+    if (q.art !== 'platz' || q.y > ERHOEHT) continue;
+    for (const seite of [-1, 1]) {
+      const wand = q.halb + WAND + 0.6;
+      const o = ortAufWeg(strecke, s, seite * (wand + 3.2));
+      if (!freiVonStrecke(strecke, o.x, o.z, wand + 2) || !frei(o.x, o.z, 2.2) || imWasser(strecke, o.x, o.z)) continue;
+      merke(o.x, o.z, 2.2);
+      const zelt = Math.round(s / 7.5) % 3 === 2;
+      dazu(zelt ? 'zelt' : 'marktstand', { x: o.x, y: o.z, boden: 0, mass: zelt ? 3.8 : 3.2, dreh: gradAus(o.tx, o.tz) - seite * 90 });
+    }
+  }
+
   for (let s = 0; s < L; s += 4.2) {
     const q = abtastungBei(strecke, s);
+    const weide = q.art === 'weide';
     for (const seite of [-1, 1]) {
-      const v = vorrat[Math.floor(r() * vorrat.length)]!;
+      if (weide && r() < 0.5) continue;
+      const liste = weide ? land : vorrat;
+      const v = liste[Math.floor(r() * liste.length)]!;
       const wand = q.halb + WAND + 0.6;
       const quer = seite * (wand + v.ring[0] + r() * (v.ring[1] - v.ring[0]));
       const o = ortAufWeg(strecke, s, quer);
@@ -129,11 +153,11 @@ function blickfaenge(strecke: Strecke): Record<string, Scharteil[]> {
   return { turm };
 }
 
-/** Wo der erste Tunnel beginnt, der von einem Feldstück kommt — das Torhaus. */
+/** Wo der erste Tunnel der Runde beginnt — das Torhaus (seit dem 06.12. gleich hinter dem Start). */
 function torS(strecke: Strecke): number | null {
   const p = strecke.proben;
   for (let i = 1; i < p.length; i += 1) {
-    if (p[i]!.art === 'tunnel' && p[i - 1]!.art === 'feld') return p[i]!.s;
+    if (p[i]!.art === 'tunnel' && p[i - 1]!.art !== 'tunnel') return p[i]!.s;
   }
   return null;
 }

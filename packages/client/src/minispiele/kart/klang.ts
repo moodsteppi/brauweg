@@ -184,6 +184,29 @@ const KLANG = {
     ton(950, 0.3, 0.18 * laut, 'square', 0, 320);
     rausch(0.2, 0.3 * laut, 'lowpass', 400);
   },
+  /** In eine Kuh gefahren: ein beleidigtes Muh (Sägezahn durch einen Mundfilter, leicht fallend). */
+  muh: () => {
+    const k = ktx;
+    if (!k || !sfxWeg) return;
+    const t = k.currentTime;
+    const o = k.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.linearRampToValueAtTime(175, t + 0.25);
+    o.frequency.exponentialRampToValueAtTime(105, t + 0.9);
+    const f = k.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(400, t);
+    f.frequency.linearRampToValueAtTime(900, t + 0.3);
+    f.frequency.linearRampToValueAtTime(350, t + 0.9);
+    const g = k.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+    o.connect(f).connect(g).connect(sfxWeg);
+    o.start(t);
+    o.stop(t + 1.05);
+  },
   abwehr: () => {
     ton(2400, 0.2, 0.12, 'sine', 0, 1200);
     rausch(0.15, 0.15, 'highpass', 4000);
@@ -532,7 +555,10 @@ export class KartKlang {
     if (v.luft && !jetzt.luft) KLANG.landen();
     if (!v.gleiter && jetzt.gleiter) KLANG.schirm();
     if (v.rettung <= 0 && jetzt.rettung > 0) KLANG.moewe();
-    if (v.dreher <= 0 && jetzt.dreher > 0) KLANG.treffer();
+    if (v.dreher <= 0 && jetzt.dreher > 0) {
+      if (f.ansage === 'Muh!') KLANG.muh();
+      else KLANG.treffer();
+    }
     if (v.schild > 0 && jetzt.schild <= 0 && v.schild > 0.2) KLANG.abwehr();
 
     // Items des Spielers.
@@ -661,7 +687,7 @@ export async function hoerprobe(musikSekunden = 28): Promise<AudioBuffer> {
   dazu(1, () => KLANG.schub(true));
   dazu(0.5, KLANG.wuerfel);
   dazu(0.5, KLANG.itemDa);
-  for (const f of [KLANG.rakete, KLANG.werfen, KLANG.oel, KLANG.eisring, KLANG.qualleWurf, () => KLANG.quallePlatzt(1), KLANG.wolke, KLANG.donner, KLANG.sturm, () => KLANG.treffer(1), KLANG.abwehr, KLANG.sprung, KLANG.landen, KLANG.schirm, KLANG.moewe, KLANG.runde, KLANG.letzteRunde])
+  for (const f of [KLANG.rakete, KLANG.werfen, KLANG.oel, KLANG.eisring, KLANG.qualleWurf, () => KLANG.quallePlatzt(1), KLANG.wolke, KLANG.donner, KLANG.sturm, () => KLANG.treffer(1), KLANG.muh, KLANG.abwehr, KLANG.sprung, KLANG.landen, KLANG.schirm, KLANG.moewe, KLANG.runde, KLANG.letzteRunde])
     dazu(1.1, f);
   dazu(2, () => KLANG.ziel(1));
   const rate = 32000;
