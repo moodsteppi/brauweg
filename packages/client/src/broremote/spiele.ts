@@ -2,7 +2,7 @@ import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
 import { api } from "../api";
-import { imUmfang } from "../umfang";
+import { imKalender, imUmfang } from "../umfang";
 
 /** Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote. */
 export const BRO_SPIELE: readonly {
@@ -45,6 +45,20 @@ export function spielAusAdresse(): Spiel | null {
 export function vorschauAdresse(): boolean {
   return /staging|localhost|127\.0\.0\.1/.test(window.location.hostname);
 }
+/**
+ * Bro Building Battle steht auf Türchen 20 (Tom, 06.12.2026). In der App mit
+ * Kalender erst ab dieser Tür, sonst immer (imKalender ist ohne Kalender ja).
+ */
+export function useBuildingFrei(): boolean {
+  const [frei, setFrei] = useState(true);
+  useEffect(() => {
+    let aus = false;
+    void api.me().then(() => { if (!aus) setFrei(imKalender("building")); }).catch(() => {});
+    return () => { aus = true; };
+  }, []);
+  return frei;
+}
+
 export function useKegelnFrei(): boolean {
   const [frei, setFrei] = useState(vorschauAdresse);
   useEffect(() => {

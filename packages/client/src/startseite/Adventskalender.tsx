@@ -55,6 +55,9 @@ export const KALENDER_SOLO: Readonly<Record<string, { name: string; bild: string
   browort: { name: 'Browort', bild: '/hub/browort-hero.webp' },
   kartenmanufaktur: { name: 'Kartenmanufaktur', bild: '/manufaktur/werkstatt-hero.webp' },
   brosiedler: { name: 'Brosiedler', bild: '/brosiedler/titel.webp' },
+  // Toms Kalender vom 06.12.2026: Tür 10 und Tür 20 sind keine Tischspiele.
+  'ice-clash': { name: 'Bro Ice Clash', bild: '/ice-clash/titel.webp' },
+  building: { name: 'Bro Building Battle', bild: '/broremote/baumeister.webp' },
 };
 
 /**

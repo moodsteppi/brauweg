@@ -24,7 +24,7 @@ import { TanksGarage, TanksWertung } from './brotanks/TanksGarage';
 import { TanksSolo } from './brotanks/TanksSolo';
 import { TanksEinstellungen, BOT_STUFEN, TanksAusstattung } from './brotanks/TanksWerkstatt';
 import { BroEinstieg } from './BroEinstieg';
-import { BRO_SPIELE, spielAusAdresse, useKegelnFrei } from './spiele';
+import { BRO_SPIELE, spielAusAdresse, useBuildingFrei, useKegelnFrei } from './spiele';
 import { KegelController } from './kegeln/KegelController';
 import './ordnung.css';
 
@@ -70,7 +70,10 @@ export function BroRemote(): React.JSX.Element {
   const [kegelLaenge, setKegelLaenge] = useState<5 | 10>(5);
   const kegelnFrei = useKegelnFrei();
   // Auch der direkte Link ?spiel=kegeln führt außerhalb der Freigabe zum Bauspiel (codex-Befund).
-  useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt('building'); }, [kegelnFrei, gewaehlt]);
+  const buildingFrei = useBuildingFrei();
+  useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt(buildingFrei ? 'building' : 'brotanks'); }, [kegelnFrei, buildingFrei, gewaehlt]);
+  // Bro Building Battle erst ab seinem Türchen (20); bis dahin BroTanks.
+  useEffect(() => { if (!buildingFrei && gewaehlt === 'building') setGewaehlt('brotanks'); }, [buildingFrei, gewaehlt]);
   const spielEingaben = useRef<EingabeEmpfang | null>(null);
   // Nur eine frisch eröffnete Lobby übernimmt die Karte der Startseite. Bei einer Wiederverbindung
   // („Zur letzten Lobby zurück“ nach einem Neuladen) steht hier null: Dann gilt, was der Raum sagt —
@@ -232,7 +235,7 @@ export function BroRemote(): React.JSX.Element {
 
       {!aktiv && !sicht && !spiel && <>
         <h1>BroRemote</h1><p className="br-leise">Ein Bildschirm fürs Spiel. Eure Handys als Controller.</p>
-        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => g.id !== 'kegeln' || kegelnFrei).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
+        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => (g.id !== 'kegeln' || kegelnFrei) && (g.id !== 'building' || buildingFrei)).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
       </>}
 
       {!aktiv && bauMenue && <section className="br-baukarte">

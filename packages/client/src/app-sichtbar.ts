@@ -1,4 +1,5 @@
 import { inApp } from './laufzeit';
+import { tuerOffen } from './umfang';
 
 /**
  * Spiele, die in der App gar nicht auftauchen sollen — auch nicht in der
@@ -15,5 +16,7 @@ export function inAppSichtbar(gameId: string): boolean {
   // In beiden Apps sichtbar (Android seit dem 05.12.2026, wie der Server in
   // `plattformErlaubt`), auf der Webseite nur auf Staging.
   if (gameId === 'wuerfelglanz') return inApp || window.location.hostname === 'staging.brauweg-spielen.de';
-  return !inApp || !IN_APP_AUSGEBLENDET.has(gameId);
+  // Seit dem 06.12.2026 steht die Partykiste auf Türchen 24 (Toms Kalender):
+  // Öffnet der Server diese Tür, erscheint sie auch in der App — vorher nicht.
+  return !inApp || !IN_APP_AUSGEBLENDET.has(gameId) || tuerOffen(gameId);
 }
