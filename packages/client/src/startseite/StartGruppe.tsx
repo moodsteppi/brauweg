@@ -1424,7 +1424,8 @@ function ModusBlatt({
               {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
             </div>
           </div>}
-          {wahl.spiel === 'golf' && config && !reise && <Abschnitt zeichen="🎉" titel={t('golf.fun.modus')}>
+          {/* „Modus“ statt des Wörterbuch-Titels „Spielart“ — der Kurs steht schon darüber. */}
+          {wahl.spiel === 'golf' && config && !reise && <Abschnitt zeichen="🎉" titel="Modus">
             <Chipwahl label={t('golf.fun.modus')} wert={config.modus === 'fun' ? 'fun' : 'klassisch'}
               werte={(['klassisch', 'fun'] as const).map(m => ({wert:m, name:t(`golf.fun.${m}`)}))}
               onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>
