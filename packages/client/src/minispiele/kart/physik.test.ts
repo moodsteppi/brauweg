@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Eingabe, MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
-import { PROBE_RING as BURGHOF, baueStrecke, lageAuf, ortAufWeg, ortVon } from './strecke';
+import { type Eingabe, KART_HALB, MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
+import { PROBE_RING as BURGHOF, baueStrecke, lageAuf, ortAufWeg, ortVon, randVon } from './strecke';
 import { BURGHOF_RING } from './strecken';
 
 const strecke = baueStrecke(BURGHOF);
@@ -74,6 +74,48 @@ describe('Fahrphysik', () => {
     k.rich += Math.PI / 2;
     fahre(k, 3);
     expect(Math.abs(k.abstand)).toBeLessThanOrEqual(strecke.halb + 4.6);
+  });
+
+  it('schleift bei flachem Winkel an der Hauswand entlang, statt kleben zu bleiben', () => {
+    // In der Gasse steht die Wand direkt an der Fahrbahn (neben der Strohballenwand liegt Gras, das ohnehin bremst).
+    const ring = baueStrecke(BURGHOF_RING);
+    // Ein gerades Stück der Gasse: Richtung 15 voraus fast gleich, und dort noch Gasse.
+    const gerade = (sv: number) => {
+      const a = ortAufWeg(ring, sv, 0);
+      const b = ortAufWeg(ring, sv + 15, 0);
+      return Math.abs(Math.atan2(a.tz, a.tx) - Math.atan2(b.tz, b.tx)) < 0.03;
+    };
+    const q = ring.proben.find((p) => p.art === 'gasse' && ring.proben.some((r) => r.art === 'gasse' && r.s > p.s + 15) && gerade(p.s))!;
+    const grenze = q.halb + randVon('gasse').wand - KART_HALB;
+    const o = ortAufWeg(ring, q.s, grenze - 0.4);
+    const k = startKart(ring, 0);
+    Object.assign(k, { x: o.x, z: o.z, y: o.y, boden: o.y, index: -1, tempo: MAX * 0.9 });
+    // Gut 11° zur Wand hin (rechts).
+    k.rich = Math.atan2(o.tz, o.tx) + 0.2;
+    k.fahrt = k.rich;
+    const vorher = k.tempo;
+    let beruehrt = 0;
+    for (let t = 0; t < 0.6; t += DT) {
+      schritt(k, { lenken: 0, drift: false }, ring, DT, t);
+      if (Math.abs(k.abstand) >= grenze - 0.01) beruehrt += 1;
+    }
+    expect(beruehrt).toBeGreaterThan(5);
+    expect(k.tempo).toBeGreaterThan(vorher * 0.8);
+  });
+
+  it('kracht frontal in die Wand und steht fast, kommt aber wieder weg', () => {
+    const k = startKart(strecke, 0);
+    fahre(k, 2);
+    k.rich += Math.PI / 2;
+    k.fahrt = k.rich;
+    let tiefst = Infinity;
+    for (let t = 0; t < 4; t += DT) {
+      schritt(k, { lenken: 0, drift: false }, strecke, DT, t);
+      if (Math.abs(k.abstand) > strecke.halb + 2) tiefst = Math.min(tiefst, k.tempo);
+    }
+    expect(tiefst).toBeLessThan(4);
+    // Nach dem Krachen dreht die Nase zur Wand: Mit Gas fährt das Kart danach wieder an.
+    expect(k.tempo).toBeGreaterThan(5);
   });
 
   it('lädt beim Driften die Stufen und gibt beim Loslassen Schub', () => {
