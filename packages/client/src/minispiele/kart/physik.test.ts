@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Eingabe, MAX, botEingabe, reihenfolge, rundeVon, schritt, startKart, stufe, type Kart } from './physik';
-import { BURGHOF, baueStrecke, lageAuf, ortVon } from './strecke';
+import { PROBE_RING as BURGHOF, baueStrecke, lageAuf, ortVon } from './strecke';
 
 const strecke = baueStrecke(BURGHOF);
 const DT = 1 / 60;
