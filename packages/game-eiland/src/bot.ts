@@ -2,25 +2,33 @@
  * Der Bot.
  *
  * Er bekommt NICHTS ausser der gefilterten Sicht (game-api) und sieht damit
- * genau so wenig wie ein Mensch: sein Gebiet und drei Schritte darueber
- * hinaus. Das ist bei diesem Spiel keine Formalie, sondern der Grund, warum er
- * ueberhaupt fair sein kann — auf dem Partiezustand haette er die ganze Karte
- * samt aller Ornamente und wuesste immer, wohin.
+ * genau so viel wie ein Mensch. Bei diesem Spiel ist das keine Formalie: Auf
+ * dem Partiezustand saehe er den Zettel des Gegners, und ein Bietspiel gegen
+ * jemanden, der die Gebote kennt, ist keines.
  *
- * Er gibt seine ganze Runde in EINEM Zug ab. Das ist keine Bequemlichkeit,
- * sondern der Unterschied zwischen fluessig und zaeh: Die Plattform laesst
- * zwischen zwei Botzuegen 0,8 Sekunden vergehen, und solange sie laufen,
- * sitzt der Mensch vor einem Brett, auf dem nichts passiert. Feld fuer Feld
- * waeren das bei einem Kontingent von sechs fast fuenf Sekunden je Runde —
- * genau das Stocken, das man beim Spielen merkt.
+ * Er gibt seine ganze Runde in EINEM Zug ab — ein Umlauf je Runde, sonst
+ * saesse der Mensch vor einem Brett, auf dem waehrend der Bedenkzeit des Bots
+ * nichts passiert.
+ *
+ * Seit dem 06.12.2026 (Gebote-Modell) verteilt er Kacheln statt Felder. Er
+ * denkt in Vorhaben — Einnehmen, Erobern, Verteidigen/Verstaerken —, jedes
+ * mit Preis und Wert, und nimmt die besten, bis das Kontingent aufgebraucht
+ * ist. Was er ueber den Gegner weiss, ist dasselbe wie ein Mensch: wo dessen
+ * Rand liegt und wie viele Kacheln er hat. Daraus schaetzt er, wo es eine
+ * Kachel mehr braucht.
+ *
+ * ZUFALL: Ein reines Bietspiel gegen einen Bot, der immer gleich bietet, ist
+ * nach drei Partien geloest — man legt einfach eine Kachel mehr, wo er immer
+ * eine legt. Deshalb streut er seine Bewertung ein wenig. Der Zufall kommt
+ * aus der Sicht selbst (Rundennummer, Sitz, Brett) und damit mittelbar aus
+ * der Saat der Partie: Dieselbe Partie ergibt denselben Bot (Grundsatz 1),
+ * zwei Partien ergeben verschiedene.
  *
  * Die Spielstaerke (`level`) wertet er nicht aus — ausdruecklich erlaubt (siehe
- * BotLevel in game-api) und hier auch ehrlich: Ein schwaecherer Bot muesste
- * absichtlich in Sackgassen laufen, und das ist kein Anfaenger, sondern ein
- * kaputter Experte.
+ * BotLevel in game-api).
  */
 
-import { GRAS } from './karte.js';
+import { istBegehbar } from './karte.js';
 import type { EilandAktion } from './partie.js';
 import type { EilandSicht } from './sicht.js';
 
@@ -36,122 +44,202 @@ function nachbarn(platz: number, spalten: number, zeilen: number): number[] {
   return raus;
 }
 
+/**
+ * Ein kleiner Zufallsgenerator, gesaet aus der Sicht.
+ *
+ * FNV ueber Runde, Sitz und Besitz, dann mulberry32. Der Besitz geht mit ein,
+ * damit zwei Partien, die in derselben Runde stehen, nicht dieselbe Streuung
+ * bekommen; die Rundennummer, damit sie innerhalb einer Partie wechselt.
+ */
+function streuung(sicht: EilandSicht, ich: number): () => number {
+  let h = 0x811c9dc5;
+  const misch = (n: number): void => {
+    h ^= n & 0xff;
+    h = Math.imul(h, 0x01000193);
+  };
+  misch(sicht.runde);
+  misch(sicht.runde >> 8);
+  misch(ich);
+  sicht.besitzer.forEach((b, i) => misch((b === null ? 7 : b) * 31 + i));
+  sicht.ornament.forEach((o, i) => misch(o === null ? 0 : i));
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface Vorhaben {
+  readonly platz: number;
+  /** Kacheln, die er dafuer legen will. */
+  readonly kacheln: number;
+  readonly wert: number;
+}
+
 export function botZug(sicht: EilandSicht): EilandAktion {
-  const { spalten, zeilen, gelaende, ornament, besitzer } = sicht;
+  const { spalten, zeilen, gelaende, ornament, bauwerk, besitzer } = sicht;
   const ich = sicht.ich ?? 0;
+  const gegner = Object.keys(sicht.kontingent)
+    .map(Number)
+    .filter((s) => s !== ich);
+  const meinBudget = sicht.kontingent[ich] ?? 1;
+  const ihrBudget = Math.max(0, ...gegner.map((s) => sicht.kontingent[s] ?? 0));
+  const zufall = streuung(sicht, ich);
 
-  /** Alles, was schon mir gehoert oder in dieser Runde dazukommen soll. */
-  const mein = new Set<number>(sicht.wahl);
-  for (let platz = 0; platz < besitzer.length; platz++) {
-    if (besitzer[platz] === ich) mein.add(platz);
+  const istGegner = (p: number): boolean => {
+    const wem = besitzer[p];
+    return wem !== null && wem !== undefined && wem !== ich;
+  };
+  const amGegner = (p: number): boolean =>
+    nachbarn(p, spalten, zeilen).some((n) => istGegner(n));
+  const freiesLand = (p: number): boolean =>
+    besitzer[p] === null && istBegehbar(gelaende[p]);
+  const haus = (p: number): boolean =>
+    (ornament[p] !== null && ornament[p] !== undefined) ||
+    (bauwerk[p] !== null && bauwerk[p] !== undefined);
+  /** Wie viel freies Land um ein Feld liegt: Wachstum, das es eroeffnet. */
+  const offenheit = (p: number): number =>
+    nachbarn(p, spalten, zeilen).filter((n) => freiesLand(n)).length;
+
+  /*
+   * GEDAECHTNIS: Was in der letzten Runde auf jedem Feld lag. Ohne das
+   * verbeissen sich zwei Bots: Beide greifen das Haus des anderen mit drei
+   * an und verstaerken das eigene mit drei, Runde fuer Runde, und nichts
+   * aendert sich, bis die Notbremse zieht (in der Simulation jede vierte
+   * Partie). Mit Gedaechtnis rechnet er damit, dass der andere wieder so viel
+   * legt wie zuletzt — ein Angriff gegen eine Verteidigung, die er sich nicht
+   * leisten kann, unterbleibt, und die Verstaerkung kommt durch.
+   */
+  const zuletzt = new Map<number, Readonly<Record<number, number>>>();
+  for (const f of sicht.letzte?.felder ?? []) zuletzt.set(f.platz, f.gebote);
+  const zuletztVon = (p: number, wer: (s: number) => boolean): number => {
+    let hoch = 0;
+    for (const [s, n] of Object.entries(zuletzt.get(p) ?? {})) if (wer(Number(s))) hoch = Math.max(hoch, n);
+    return hoch;
+  };
+
+  const vorhaben: Vorhaben[] = [];
+
+  /*
+   * EINNEHMEN. Ein Haus schlaegt alles: Es ist eine Kachel mehr in JEDER
+   * folgenden Runde. Grenzt das Feld an den Gegner, kann er mitbieten — dann
+   * eine Kachel mehr als noetig, sonst endet es im Gleichstand (umkaempft),
+   * und bei einem umkaempften erst recht.
+   */
+  for (const p of sicht.waehlbar) {
+    const grund = sicht.preis[p] ?? 1;
+    const strittig = amGegner(p) || sicht.umkaempft[p] === true;
+    let wert = 3 + offenheit(p);
+    if (haus(p)) wert += 30;
+    if (strittig) wert += 2; // Was er nicht nimmt, nimmt der andere.
+    const extra = strittig ? (haus(p) && ihrBudget >= 2 ? 2 : 1) : 0;
+    vorhaben.push({ platz: p, kacheln: grund + extra, wert });
   }
 
   /*
-   * Das erste Feld steht als `waehlbar` in der Sicht — der Server hat es
-   * gerade erst ausgerechnet. Ab dem zweiten muss der Bot selbst weiter
-   * rechnen: Was nach dem ersten Feld anwaehlbar ist, haengt an einer Wahl,
-   * die der Server noch gar nicht kennt. Die Regel dafuer ist EINE Zeile —
-   * frei, Gras, grenzt an das eigene Gebiet einschliesslich der eben
-   * gewaehlten Felder — und `fuehreAus` prueft die fertige Auswahl ohnehin
-   * noch einmal.
+   * EROBERN. Ein erobertes Feld zaehlt doppelt — eines mehr fuer ihn, eines
+   * weniger fuer den anderen. Ein Haus des Gegners verteidigt der mit einiger
+   * Wahrscheinlichkeit; dort plant er eine Kachel Gegenwehr ein. Bruecken
+   * sind billig und deshalb das bevorzugte Ziel.
    */
-  const genommen: number[] = [...sicht.wahl];
-  const offen = Math.max(0, (sicht.kontingent[ich] ?? 1) - genommen.length);
-
-  for (let i = 0; i < offen; i++) {
-    const kandidaten = i === 0 ? [...sicht.waehlbar] : nachschub();
-    if (kandidaten.length === 0) break;
-
-    let bester = -1;
-    let bestesMass = -Infinity;
-    for (const platz of kandidaten.sort((a, b) => a - b)) {
-      const mass = bewerte(platz);
-      // Gleichstand geht an die kleinere Platznummer, weil die Liste sortiert
-      // ist und nur ein echtes ">" gewinnt. Ein Bot ohne Zufall muss bei
-      // Gleichstand irgendetwas nehmen, und "irgendetwas" soll wiederholbar
-      // sein: Ein Modul kennt keinen Zufall ausser dem Seed (Grundsatz 1).
-      if (mass > bestesMass) {
-        bestesMass = mass;
-        bester = platz;
-      }
-    }
-    if (bester < 0) break;
-    mein.add(bester);
-    genommen.push(bester);
-  }
-
-  /** Was nach den bisher gewaehlten Feldern anwaehlbar ist. */
-  function nachschub(): number[] {
-    const raus = new Set<number>();
-    for (const platz of mein) {
-      for (const n of nachbarn(platz, spalten, zeilen)) {
-        if (mein.has(n)) continue;
-        // Nebel (`null`) ist kein Grasland: Was er nicht sieht, kann er nicht
-        // nehmen. Angrenzende Felder liegen immer im Blick, dieser Zweig
-        // greift also nur bei Sichtweite 0.
-        if (gelaende[n] !== GRAS) continue;
-        if (besitzer[n] !== null) continue;
-        raus.add(n);
-      }
-    }
-    return [...raus];
-  }
-
-  /**
-   * Was ein Feld wert ist.
-   *
-   * Ein Ornament schlaegt alles: Es ist ein Feld mehr in JEDER folgenden
-   * Runde, waehrend ein gewoehnliches Feld einmal zaehlt. Danach zaehlt, wie
-   * viel Unbekanntes dahinter liegt — wer sich in eine Sackgasse baut, hat in
-   * fuenf Runden nichts mehr zu waehlen.
-   *
-   * Der Abzug an der Grenze ist die einzige Stelle, an der er den Gegner
-   * einrechnet: Ein Feld direkt an dessen Gebiet will der andere mit einiger
-   * Wahrscheinlichkeit auch, und ein verlorener Muenzwurf nimmt nicht nur
-   * dieses Feld, sondern alles, was in diesem Zug dahinter liegen sollte.
-   */
-  function bewerte(platz: number): number {
-    let mass = 0;
-    if (ornament[platz] !== null && ornament[platz] !== undefined) mass += 60;
-    for (const n of nachbarn(platz, spalten, zeilen)) {
-      if (mein.has(n)) continue;
-      const art = gelaende[n];
-      if (art === null || art === undefined) {
-        mass += 5; // Nebel: Dahinter geht es weiter.
-        continue;
-      }
-      if (besitzer[n] !== null && besitzer[n] !== ich) {
-        mass -= 8; // Grenze zum Gegner.
-        continue;
-      }
-      if (art !== GRAS) continue; // Wasser und Berg bringen nichts ein.
-      mass += 2;
-      if (ornament[n] !== null && ornament[n] !== undefined) mass += 12;
-    }
-    return mass;
+  for (const p of sicht.angreifbar) {
+    const grund = sicht.preis[p] ?? 2;
+    let wert = 4 + offenheit(p);
+    if (haus(p)) wert += 30;
+    if (sicht.bruecke[p]) wert += 2;
+    const geschaetzt = haus(p) && ihrBudget >= 2 ? 1 : 0;
+    const gegenwehr = Math.max(geschaetzt, zuletztVon(p, (s) => s === besitzer[p]));
+    vorhaben.push({ platz: p, kacheln: grund + gegenwehr, wert });
   }
 
   /*
-   * Ein Feld zurueckhalten, wenn es Streit geben kann.
-   *
-   * Was ein Sitz nicht setzt, setzt er auf die Streitfelder (siehe loeseAuf):
-   * Wer allein einen Einsatz hat, gewinnt das Feld sicher. Grenzt eines der
-   * gewaehlten Felder an den Gegner, kann der es ebenfalls wollen — dann ist
-   * ein zurueckgehaltenes Feld mehr wert als das letzte, schwaechste Feld der
-   * Liste. Das LETZTE, weil kein frueher gewaehltes Feld je an einem spaeteren
-   * haengt (Kandidaten grenzen immer an das, was schon da war): Es ist das
-   * einzige, das ohne Loch im Zettel wegkann. Bei einem Kontingent von eins
-   * hiesse Zurueckhalten Passen — dann lieber das Feld.
+   * VERTEIDIGEN UND VERSTAERKEN. Zwei Kacheln auf ein eigenes Feld tun
+   * beides: Kommt kein Angriff, ist es fuer immer sicher; kommt einer, muss
+   * er mehr als drei bringen. Lohnend ist das an der Front und unter einem
+   * Haus — mitten im eigenen Land waere es verschenkt. Eine Bruecke laesst
+   * sich nicht verstaerken, nur halten: eine Kachel mehr, als der Gegner
+   * vermutlich legt.
    */
-  if (genommen.length >= 2) {
-    const amGegner = genommen.some((platz) =>
-      nachbarn(platz, spalten, zeilen).some((n) => besitzer[n] !== null && besitzer[n] !== ich),
-    );
-    if (amGegner) genommen.pop();
+  for (const p of sicht.verstaerkbar) {
+    const front = amGegner(p);
+    const naheFront =
+      front || nachbarn(p, spalten, zeilen).some((n) => freiesLand(n) && amGegner(n));
+    // Wer hier zuletzt angegriffen hat, tut es vermutlich wieder: Gleich
+    // viel dagegen haelt (Widerstand 1 + Verteidigung, Bruecke ohne die 1).
+    const angriffZuletzt = zuletztVon(p, (s) => s !== ich);
+    if (sicht.bruecke[p]) {
+      if (!front) continue;
+      /*
+       * Eine Bruecke zu halten kostet jede Runde aufs Neue, und sie bringt
+       * nie mehr als ein Feld. Verteidigt wird sie darum nur, wo zuletzt
+       * angegriffen wurde oder ein Haus steht — sonst verbraucht die Front
+       * aus Bruecken jede Kachel, die ins Freie gehoert (in der Simulation
+       * war das jede dritte gesetzte Kachel).
+       */
+      if (!haus(p) && angriffZuletzt === 0) continue;
+      const kacheln = Math.max(1, angriffZuletzt);
+      vorhaben.push({ platz: p, kacheln, wert: haus(p) ? 30 : 4 });
+      continue;
+    }
+    let wert = 0;
+    if (haus(p)) wert += front ? 34 : naheFront ? 16 : 4;
+    if (front) wert += 5;
+    else if (naheFront) wert += 1.5;
+    if (wert <= 0) continue;
+    // Gegen ein grosses Kontingent reichen zwei nicht: Dann ein Haus mit drei.
+    const kacheln = Math.max(front && haus(p) && ihrBudget >= 4 ? 3 : 2, angriffZuletzt);
+    vorhaben.push({ platz: p, kacheln, wert });
   }
 
-  // Eine leere Liste ist das Passen. Von selbst kommt der Bot da kaum je an —
-  // ein Sitz ohne waehlbare Felder gilt bereits als bereit und wird gar nicht
-  // erst gefragt (siehe istBereit).
-  return { typ: 'plan', felder: genommen };
+  /*
+   * Auswahl nach Wert je Kachel, mit etwas Streuung. Was nicht mehr ganz
+   * passt, faellt aus — ein halb bezahltes Vorhaben bewirkt hier nichts.
+   */
+  const gereiht = vorhaben
+    .map((v) => ({ ...v, schluessel: (v.wert / v.kacheln) * (0.75 + 0.5 * zufall()) }))
+    .sort((a, b) => b.schluessel - a.schluessel || a.platz - b.platz);
+
+  const zettel = new Map<number, number>();
+  let rest = meinBudget;
+  for (const v of gereiht) {
+    if (v.kacheln <= 0 || v.kacheln > rest) continue;
+    zettel.set(v.platz, v.kacheln);
+    rest -= v.kacheln;
+  }
+
+  /*
+   * Uebrige Kacheln verfallen sonst. Erst zusaetzlich auf strittige
+   * Vorhaben (eine mehr gewinnt einen Gleichstand), dann auf eigene
+   * Frontfelder als Verteidigung.
+   */
+  const verstaerke = (plaetze: readonly number[]): void => {
+    for (const p of plaetze) {
+      if (rest <= 0) return;
+      zettel.set(p, (zettel.get(p) ?? 0) + 1);
+      rest--;
+    }
+  };
+  const strittig = [...zettel.keys()].filter((p) => amGegner(p)).sort((a, b) => a - b);
+  verstaerke(strittig);
+  if (rest > 0) {
+    verstaerke(sicht.verstaerkbar.filter((p) => amGegner(p) && !zettel.has(p)));
+  }
+  if (rest > 0) verstaerke(strittig);
+
+  // Kein Haus, kein Wert: Sicherheitsnetz, falls die Liste oben leer blieb.
+  if (zettel.size === 0 && sicht.waehlbar.length > 0 && rest > 0) {
+    const p = [...sicht.waehlbar].sort(
+      (a, b) => (sicht.preis[a] ?? 1) - (sicht.preis[b] ?? 1) || a - b,
+    )[0]!;
+    if ((sicht.preis[p] ?? 1) <= rest) zettel.set(p, sicht.preis[p] ?? 1);
+  }
+
+  const felder: number[] = [];
+  for (const [p, n] of [...zettel].sort((a, b) => a[0] - b[0])) {
+    for (let i = 0; i < n; i++) felder.push(p);
+  }
+  // Eine leere Liste ist das Passen.
+  return { typ: 'plan', felder };
 }

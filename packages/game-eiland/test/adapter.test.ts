@@ -31,11 +31,9 @@ describe('Adapter', () => {
     assert.ok(eiland.validateConfig(null, 2, 1).length > 0);
     assert.ok(eiland.validateConfig({ spalten: 10 }, 2, 1).length > 0);
     assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, spalten: 99 }, 2, 1).length > 0);
-    // Ungerade Feldzahl: Die Punktsymmetrie haette ein Feld, das sein eigener
-    // Spiegel ist (siehe pruefeRegeln).
-    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, spalten: 7, zeilen: 7 }, 2, 1).length > 0);
-    // Sichtweite ueber die halbe Karte hinaus waere ein offenes Brett.
-    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, sichtweite: 40 }, 2, 1).length > 0);
+    // Unbekannte Spielart und zu viele Fluesse.
+    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, variante: 'wueste' }, 2, 1).length > 0);
+    assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, fluesse: 9 }, 2, 1).length > 0);
     // Mehr Hindernisse als Land.
     assert.ok(eiland.validateConfig({ ...DEFAULT_REGELN, seen: 6, berge: 12 }, 2, 1).length > 0);
     // Drei Sitze: nicht vorgesehen, die Karte kennt zwei Ecken.
@@ -74,20 +72,60 @@ describe('Adapter', () => {
     assert.ok(alt.bauwerk.every((b) => b === null));
   });
 
-  it('traegt einem Snapshot der dritten Fassung leere Einsaetze nach', () => {
-    // Bis Version 3 kannte ein Kampf keinen Einsatz; die Rundenmeldung einer
-    // laufenden Partie bekommt ihn leer nachgetragen.
-    const roh = JSON.parse(JSON.stringify(eiland.serialize(partie()))) as Record<
-      string,
-      unknown
-    >;
+  it('zieht eine laufende Partie der vierten Fassung ins Gebote-Modell um', () => {
+    /*
+     * Vor dem 06.12.2026: kein Stufe, kein Umkaempft, keine Bruecke, dafuer
+     * ein Muenzvorrat. Eine Partie aus dieser Zeit stuerzt nicht ab, sie wird
+     * umgezogen (Begruendung in deserialize).
+     */
+    const roh = JSON.parse(JSON.stringify(eiland.serialize(partie()))) as Record<string, unknown>;
+    delete roh['stufe'];
+    delete roh['umkaempft'];
+    delete roh['bruecke'];
+    const besitzer = [...(roh['besitzer'] as (number | null)[])];
+    const bauwerk = [...(roh['bauwerk'] as (number | null)[])];
+    const nachbar = besitzer.findIndex((b) => b === null);
+    besitzer[nachbar] = 0;
+    bauwerk[nachbar] = 1;
     const alt = eiland.deserialize({
       ...roh,
-      v: 3,
-      letzte: { runde: 1, kaempfe: [{ platz: 5, sieger: 0 }], genommen: {}, verfallen: {}, ornamente: {} },
+      v: 4,
+      besitzer,
+      bauwerk,
+      kaempfe: [0, 1, 0],
+      kampfZeiger: 1,
+      wahl: { 0: [5, 6], 1: [] },
+      bereit: { 0: true, 1: false },
+      gesammelt: { 0: 3, 1: 0 },
+      letzte: { runde: 1, kaempfe: [], reserve: {}, genommen: {}, verfallen: {}, ornamente: {} },
     });
-    assert.deepEqual(alt.letzte?.kaempfe[0], { platz: 5, sieger: 0, einsatz: [] });
-    assert.deepEqual(alt.letzte?.reserve, {});
+    assert.equal(alt.stufe[nachbar], 1, 'besetzt heisst Stufe 1');
+    assert.equal(alt.stufe.filter((s) => s > 0).length, alt.besitzer.filter((b) => b !== null).length);
+    assert.ok(alt.umkaempft.every((u) => !u));
+    assert.ok(alt.bruecke.every((b) => !b));
+    assert.deepEqual(alt.wahl, { 0: [], 1: [] }, 'der alte Zettel wird nicht verbucht');
+    assert.deepEqual(alt.bereit, { 0: false, 1: false });
+    assert.deepEqual(alt.gesammelt, { 0: 1, 1: 0 }, 'Einkommen = Haeuser auf eigenem Land');
+    assert.equal(alt.letzte, null);
+    assert.ok(!('kaempfe' in alt) && !('kampfZeiger' in alt));
+    // Und sie laeuft weiter.
+    const weiter = eiland.act(alt, 0, eiland.botAction(eiland.viewFor(alt, 0)));
+    assert.ok(weiter.bereit[0]);
+  });
+
+  it('spielt eine Nebelpartie der vierten Fassung offen und ohne Fluss weiter', () => {
+    // Bis Version 4 gab es Nebel, Grautoene und keine Fluesse. Eine laufende
+    // Partie darf den Deploy nicht brechen: Sie bekommt leere Flussrichtungen
+    // und die offene Karte.
+    const roh = JSON.parse(JSON.stringify(eiland.serialize(partie()))) as Record<string, unknown>;
+    delete roh['flussRichtungen'];
+    const regeln = { ...(roh['regeln'] as object), variante: 'nebel', sichtweite: 3 };
+    const alt = eiland.deserialize({ ...roh, v: 4, grau: [], regeln });
+    assert.equal(alt.regeln.variante, 'klar');
+    assert.equal('sichtweite' in alt.regeln, false);
+    assert.equal('grau' in alt, false);
+    assert.equal(alt.flussRichtungen.length, alt.gelaende.length);
+    assert.ok(alt.flussRichtungen.every((r) => r === 0));
   });
 
   it('weist einen Snapshot aus einer fremden Fassung ab', () => {

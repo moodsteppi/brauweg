@@ -10,9 +10,9 @@
  * Zweitbeschreibung mit Absicht; warum, steht in src/vertrag/README.md.
  *
  * Seit dem 06.12.2026 (E1, nur noch die offene Karte) liest der Client
- * `variante`, `sichtweite` und `grau` nicht mehr. Dass das Modul sie bis zum
- * Umbau noch schickt, stoert den Vertrag nicht: Er verlangt nur, dass jedes
- * Client-Feld im Modul steht, nicht umgekehrt.
+ * `variante` nicht mehr. Dass das Modul es weiter schickt (die Spielart-
+ * Mechanik der Plattform verlangt `config.variante`), stoert den Vertrag
+ * nicht: Er verlangt nur, dass jedes Client-Feld im Modul steht.
  */
 
 /** Sicht des Moduls, siehe packages/game-eiland/src/sicht.ts. */
@@ -20,22 +20,56 @@ export interface EilandSicht {
   ich: number | null;
   spalten: number;
   zeilen: number;
-  /** 0 Gras, 1 Wasser, 2 Berg (3 Fluss, siehe `gelaendeart.ts`). `null` nur noch von alten Tischen. */
+  /**
+   * 0 Gras, 1 Wasser, 2 Berg, 3 Fluss. Ohne Nebel (seit dem 06.12.2026) nie
+   * null; der Typ laesst null zu, damit die Zeichnung fuer alte Daten
+   * weiter greift.
+   */
   gelaende: (number | null)[];
+  /**
+   * Flussband je Platz als Bitmaske: 1 oben, 2 rechts, 4 unten, 8 links,
+   * 0 ohne Fluss. Ein Bit ueber den Rand oder auf einen See ist eine
+   * Muendung. Siehe packages/game-eiland/src/sicht.ts.
+   */
+  flussRichtungen: number[];
   ornament: (number | null)[];
   /** Eingesammelte Ornamente, die als Bauwerk stehen geblieben sind. */
   bauwerk: (number | null)[];
   besitzer: (number | null)[];
+  /** 0 frei, 1 eingenommen, 2 verstaerkt (fuer immer eigen). Seit 06.12.2026. */
+  stufe: number[];
+  /** Frei, aber halb/halb: das letzte Gebot ging unentschieden aus. */
+  umkaempft: boolean[];
+  /** Eingenommenes Flussfeld. Nie verstaerkbar, kein Eigenwiderstand. */
+  bruecke: boolean[];
   punkte: Record<number, number>;
   gesammelt: Record<number, number>;
   kontingent: Record<number, number>;
   bereit: Record<number, boolean>;
   wahl: number[];
+  /** Einnehmen: freie oder umkaempfte Felder am eigenen Rand. */
   waehlbar: number[];
+  /** Erobern: gegnerische Stufe-1-Felder am eigenen Rand. */
+  angreifbar: number[];
+  /** Eigene Stufe-1-Felder: verteidigen, ab zwei Kacheln verstaerken (Bruecke nur halten). */
+  verstaerkbar: number[];
+  /** Kacheln ohne Gegenwehr je Platz (Einnehmen 1, Fluss 2, Erobern 2, Bruecke 1, Verstaerken 2), sonst 0. */
+  preis: number[];
   runde: number;
   letzte: {
     runde: number;
-    /** In Entscheidungsreihenfolge; `einsatz` = Sitze, die ein Feld darauf gesetzt haben. */
+    /**
+     * Jedes Feld, auf das jemand gesetzt hat (aufsteigend): Kacheln je Sitz,
+     * Ergebnis, Zustand vorher und nachher — fuer die Kampfanimation.
+     */
+    felder: {
+      platz: number;
+      gebote: Record<number, number>;
+      ergebnis: EilandErgebnis;
+      vorher: { besitzer: number | null; stufe: number; umkaempft: boolean };
+      nachher: { besitzer: number | null; stufe: number; umkaempft: boolean };
+    }[];
+    /** Felder mit mehreren Bietern und einem Sieger; `einsatz` = Sitze, die gesetzt haben. */
     kaempfe: { platz: number; sieger: number; einsatz: number[] }[];
     reserve: Record<number, number>;
     genommen: Record<number, number[]>;
@@ -45,35 +79,19 @@ export interface EilandSicht {
   fertig: boolean;
   sieger: number | null;
   leftSeats: number[];
+  /** Was das automatische Ende verteilt hat (Welle ab 1), sonst null. */
+  autoEnde: { platz: number; sitz: number; welle: number }[] | null;
+  /** Freie Felder, die nach dem automatischen Ende niemandem gehoeren, sonst null. */
+  autoEndeNeutral: number[] | null;
   zuschauer: boolean;
 }
 
-/**
- * Was die Ueberarbeitung vom 06.12.2026 der Sicht hinzufuegt (E2, E4, E5) —
- * Namen nach dem Vertrag in docs/EILAND-UEBERARBEITUNG-2026-12-06.md.
- *
- * Absichtlich NICHT in `EilandSicht`: Der Vertrag (`vertrag/eiland.test.ts`)
- * laesst kein Feld zu, das das Modul noch nicht liefert, und die
- * Modul-Pakete bauen parallel. Der Bildschirm liest die Felder deshalb
- * duldsam ueber `neueFelder` — fehlt eines, bleibt es beim alten Bild.
- * Sobald das Modul sie liefert, wandern sie nach oben in `EilandSicht` und
- * in die Feldliste des Vertrags.
- */
-export interface EilandSichtNeu {
-  /** E5: je Platz die Richtungen, in die das Flussband weiterlaeuft (oben 1, rechts 2, unten 4, links 8). */
-  flussRichtungen?: readonly number[];
-  /** E5: auf diesem Flussfeld steht eine Bruecke. */
-  bruecke?: readonly boolean[];
-  /** E4: 0 frei, 1 eingenommen, 2 verstaerkt. */
-  stufe?: readonly number[];
-  /** E4: halb/halb in beiden Farben. */
-  umkaempft?: readonly boolean[];
-  /** E2: automatisch verteilte Restfelder, in der Reihenfolge der Welle. */
-  autoEnde?: readonly number[];
-  /** E2: freie Felder, die nach dem automatischen Ende niemandem gehoeren. */
-  autoEndeNeutral?: readonly number[];
-}
-
-export function neueFelder(sicht: EilandSicht): EilandSichtNeu {
-  return sicht as unknown as EilandSichtNeu;
-}
+/** Wie ein Feld in der Rundenaufloesung ausging, siehe packages/game-eiland/src/partie.ts. */
+export type EilandErgebnis =
+  | 'eingenommen'
+  | 'umkaempft'
+  | 'erobert'
+  | 'gehalten'
+  | 'verstaerkt'
+  | 'gebrochen'
+  | 'nichts';
