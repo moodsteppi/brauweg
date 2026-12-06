@@ -15,6 +15,7 @@ const ZEILEN: readonly { anlass: PushAnlass; name: string; hinweis: string }[] =
   { anlass: 'serie', name: 'Lernserie', hinweis: 'Abends, wenn du heute noch keine Lektion gemacht hast' },
   { anlass: 'browort', name: 'Browort', hinweis: 'Abends, wenn das Wort von heute noch offen ist' },
   { anlass: 'clanwort', name: 'Clanwort', hinweis: 'Wenn du ausgelost bist, das Clanwort zu wählen' },
+  { anlass: 'kalender', name: 'Adventskalender', hinweis: 'Morgens, wenn ein neues Türchen offen ist' },
 ];
 
 /**

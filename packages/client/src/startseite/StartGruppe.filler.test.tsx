@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { Modus } from './lobby';
-import { ModusBlatt, istFillerVier } from './StartGruppe';
+import { ModusBlatt, istFillerVier, type StartWahl } from './StartGruppe';
 
 /*
  * Farbduell im Dialog „Modus wählen" (Ueberarbeitung vom 06.12.2026):
@@ -29,7 +29,7 @@ const FILLER: Modus = {
   ],
 };
 
-function zeige(gruppe = 1): ReturnType<typeof vi.fn> {
+function zeige(gruppe = 1, gedaechtnis: Record<string, StartWahl> = {}): ReturnType<typeof vi.fn> {
   const onWahl = vi.fn();
   render(
     <ModusBlatt
@@ -37,6 +37,7 @@ function zeige(gruppe = 1): ReturnType<typeof vi.fn> {
       katalog={[FILLER]}
       gruppe={gruppe}
       modus={{ spiel: 'filler', art: 'nebel' }}
+      gedaechtnis={gedaechtnis}
       auffuellen="bots"
       onWahl={onWahl}
       onZu={() => {}}
@@ -48,8 +49,8 @@ function zeige(gruppe = 1): ReturnType<typeof vi.fn> {
 
 it('„Zu viert" ist der fuenfte Knopf und startet Extreme mit vier Sitzen', () => {
   const onWahl = zeige();
-  const knoepfe = screen.getAllByRole('radio').filter((k) => k.closest('.sg-artwahl'));
-  expect(knoepfe.map((k) => k.textContent)).toEqual(['Nebel', 'Normal', 'Build', 'Extreme', 'Zu viert']);
+  const knoepfe = screen.getAllByRole('radio').filter((k) => k.closest('[aria-label="Spielart"]'));
+  expect(knoepfe.map((k) => k.getAttribute('aria-label'))).toEqual(['Nebel', 'Normal', 'Build', 'Extreme', 'Zu viert']);
 
   fireEvent.click(screen.getByRole('radio', { name: 'Zu viert' }));
   expect(screen.getByRole('radio', { name: 'Zu viert' })).toHaveAttribute('aria-checked', 'true');
@@ -83,4 +84,17 @@ it('die Vorschau nennt die Spielart nicht noch einmal (der Knopf traegt sie scho
   zeige();
   expect(document.querySelector('.sg-artvorschau strong')).toBeNull();
   expect(document.querySelector('.sg-artvorschau p')?.textContent).toMatch(/Ideal zum Einstieg/);
+});
+
+it('das Regelgedaechtnis trennt Extreme und „Zu viert" nur ueber die Sitze', () => {
+  // Zuletzt zu viert mit eigenen Regeln gespielt: Beides liegt unter `filler:extreme`.
+  const gemerkt: StartWahl = { spiel: 'filler', art: 'extreme', sitze: 4, eigeneRegeln: true, config: { farbenZuViert: { extreme: 9 } } };
+  const onWahl = zeige(1, { 'filler:extreme': gemerkt });
+  fireEvent.click(screen.getByRole('radio', { name: 'Extreme' }));
+  expect(screen.getByRole('radio', { name: 'Extreme' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('radio', { name: 'Zu viert' })).toHaveAttribute('aria-checked', 'false');
+  fireEvent.click(screen.getByRole('radio', { name: 'Zu viert' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Auswählen' }));
+  expect(onWahl).toHaveBeenCalledWith(expect.objectContaining({ art: 'extreme', sitze: 4, eigeneRegeln: true }), 'bots');
 });

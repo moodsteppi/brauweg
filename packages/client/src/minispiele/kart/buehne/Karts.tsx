@@ -12,15 +12,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
-  type AnimationClip,
-  AnimationMixer,
-  type BufferAttribute,
   Color,
   type Group,
   type Mesh,
+  type MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
-  type Points,
   type Sprite,
   Quaternion,
   Vector3,
@@ -28,11 +25,12 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import { BILDER, type Kachel, Stoff, useGemalt, useKacheln } from '../../golf/neu/stoffe';
+import { BILDER, useGemalt } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
-import { KURS } from './gemeinsam';
-import { type Fahrerfigur as Skin, Kopfteile, kappeAb, Rumpfteile } from './Skinteile';
+import { imWasser } from '../strecke';
+import { flammenStoff, stossen, Tempolinien, Trefferkranz, useEffektpools } from './Effekte';
+import { type Fahrerfigur as Skin, Kopfteile, Rumpfteile } from './Skinteile';
 
 /** Wie hoch die Möwe das Kart auf halbem Weg trägt. */
 const MOEWE_BOGEN = 7;
@@ -71,17 +69,26 @@ export function anzeigeOrt(k: Kart, aus: Anzeigeort): Anzeigeort {
 
 export interface Figurvorlage {
   szene: Object3D;
-  clips: AnimationClip[];
 }
+
+/**
+ * Der Fahrer (Grafik-Plan G3): der Grundpinguin aus der Pinguin-Werkstatt
+ * (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern), in Blender auf
+ * ~7.500 Dreiecke reduziert, Augen und Schnabel im selben Netz, Farben je
+ * Ecke statt Textur. Fünf Knochen — wurzel, rumpf, kopf, flosse_l,
+ * flosse_r —, bewegt nur von `bewegeFahrer`: Eine Animation aus der Datei
+ * wüsste nichts von Lenkung, Drift und Ziel. Ablauf in `docs/KART-PLAN.md`.
+ */
+const FAHRER_DATEI = '/kart/fahrer.glb';
 
 export function useFigur(): Figurvorlage | null {
   const [figur, setFigur] = useState<Figurvorlage | null>(null);
   useEffect(() => {
     let weg = false;
     new GLTFLoader().load(
-      `${BILDER}/modelle/golf-pinguin.glb`,
+      FAHRER_DATEI,
       (g) => {
-        if (!weg) setFigur({ szene: g.scene, clips: g.animations });
+        if (!weg) setFigur({ szene: g.scene });
       },
       undefined,
       () => undefined,
@@ -93,32 +100,76 @@ export function useFigur(): Figurvorlage | null {
   return figur;
 }
 
-/** Der Fahrer im Kart: das Golf-Modell mit Skelett, in Ruhe atmend. Fehlt es noch, ein Pinguin aus Grundkörpern. */
-function Fahrerfigur({ vorlage, skin }: { vorlage: Figurvorlage | null; skin: Skin }): React.JSX.Element {
-  const figur = useMemo(() => {
-    if (!vorlage) return null;
-    const klon = klonMitSkelett(vorlage.szene);
-    if (skin !== 'basis') kappeAb(klon);
-    return klon;
-  }, [vorlage, skin]);
-  // Die Skin-Teile hängen an den Knochen, damit sie mit der Atemanimation mitgehen.
-  const knochen = useMemo(() => (figur ? { kopf: figur.getObjectByName('head'), rumpf: figur.getObjectByName('spine') } : null), [figur]);
-  const mischer = useMemo(() => (figur ? new AnimationMixer(figur) : null), [figur]);
+/** Die Knochen eines Fahrers und ihre Ruhelage — `bewegeFahrer` dreht immer von der Ruhelage aus. */
+interface Fahrerknochen {
+  rumpf: Object3D;
+  kopf: Object3D;
+  flossen: [Object3D, Object3D];
+  ruhe: Quaternion[];
+}
+
+/**
+ * Die Skin-Teile sind am Golf-Pinguin gemessen (`Skinteile.tsx`, Raum der
+ * Knochen `head`/`spine`). Beim Werkstatt-Pinguin beginnt der Kopfknochen
+ * 0,13 tiefer und der Rumpfknochen schon an der Hüfte (0,30 statt 0,85).
+ * Die Gruppen setzen die Teile an dieselbe Stelle am Körper, statt jedes
+ * Teil neu zu vermessen. Am Bild nachgestellt (06.12.2026): Mit dem reinen
+ * Knochenabstand schwebten Hüte eine Handbreit über dem Kopf.
+ */
+/** Ort der Figur in der Fahrergruppe (die selbst bei x −0,3, y 0,32 im Kart steht). */
+const FAHRER_SITZ = [-0.02, 0.4, 0] as const;
+
+const KOPFTEILE_VERSATZ = [0, 0.02, 0] as const;
+const KOPFTEILE_MASS = 1.04;
+const RUMPFTEILE_VERSATZ = [0, 0.53, 0.03] as const;
+
+/** Der Fahrer im Kart, mit Skin-Teilen an Kopf und Rumpf. Fehlt das Modell noch, ein Pinguin aus Grundkörpern. */
+function Fahrerfigur({
+  vorlage,
+  skin,
+  knochen,
+}: {
+  vorlage: Figurvorlage | null;
+  skin: Skin;
+  knochen: { current: Fahrerknochen | null };
+}): React.JSX.Element {
+  const figur = useMemo(() => (vorlage ? klonMitSkelett(vorlage.szene) : null), [vorlage]);
+  const teile = useMemo(() => {
+    if (!figur) return null;
+    const n = (name: string): Object3D | undefined => figur.getObjectByName(name);
+    const rumpf = n('rumpf');
+    const kopf = n('kopf');
+    const fl = n('flosse_l');
+    const fr = n('flosse_r');
+    if (!rumpf || !kopf || !fl || !fr) return null;
+    return { rumpf, kopf, flossen: [fl, fr] as [Object3D, Object3D], ruhe: [rumpf, kopf, fl, fr].map((o) => o.quaternion.clone()) };
+  }, [figur]);
   useEffect(() => {
-    if (!mischer || !vorlage) return;
-    const clip = vorlage.clips.find((c) => c.name === 'stand') ?? vorlage.clips[0];
-    if (clip) mischer.clipAction(clip).play();
+    knochen.current = teile;
     return () => {
-      mischer.stopAllAction();
+      knochen.current = null;
     };
-  }, [mischer, vorlage]);
-  useFrame((_, dt) => mischer?.update(dt));
+  }, [teile, knochen]);
   if (figur)
     return (
       <>
-        <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={[-0.22, 0.3, 0]} />
-        {knochen?.kopf && createPortal(<Kopfteile figur={skin} />, knochen.kopf)}
-        {knochen?.rumpf && createPortal(<Rumpfteile figur={skin} />, knochen.rumpf)}
+        {/* Sitzhöhe und Abstand zum Lenkrad (Kart-Raum: Nabe x 0,165, y 1,32) so, dass die Flossen den Kranz
+            erreichen, ohne dass der große Kopf hineinragt. */}
+        <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={FAHRER_SITZ} />
+        {teile &&
+          createPortal(
+            <group position={KOPFTEILE_VERSATZ} scale={KOPFTEILE_MASS}>
+              <Kopfteile figur={skin} />
+            </group>,
+            teile.kopf,
+          )}
+        {teile &&
+          createPortal(
+            <group position={RUMPFTEILE_VERSATZ}>
+              <Rumpfteile figur={skin} />
+            </group>,
+            teile.rumpf,
+          )}
       </>
     );
   return (
@@ -135,208 +186,164 @@ function Fahrerfigur({ vorlage, skin }: { vorlage: Figurvorlage | null; skin: Sk
   );
 }
 
-function Rad({ ort, r, breit, seite }: { ort: [number, number, number]; r: number; breit: number; seite: number }): React.JSX.Element {
-  return (
-    <group position={ort}>
-      <mesh rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[r, r, breit, 20]} />
-        <meshStandardMaterial color="#2a2522" roughness={0.9} />
-      </mesh>
-      {/* Messingfelge mit Ring, nach außen gewölbt wie im Konzeptbild. */}
-      <mesh rotation-x={Math.PI / 2} position={[0, 0, seite * 0.02]}>
-        <cylinderGeometry args={[r * 0.52, r * 0.52, breit + 0.02, 14]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-      <mesh position={[0, 0, seite * (breit / 2 + 0.02)]}>
-        <torusGeometry args={[r * 0.62, r * 0.09, 6, 18]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-    </group>
-  );
+/**
+ * Das Kart aus Tripo (Grafik-Plan G2, Robin 06.12.2026: „wirklich perfekt
+ * so“): aus dem Kart-Blatt `entwuerfe/kartrennen/roh/z1-kart-blatt.png` per
+ * Mehransicht erzeugt, in Blender auf ~15.000 Dreiecke reduziert und in
+ * Karosserie, vier Räder, Lenkrad und Auspuff getrennt (Ablauf in
+ * `docs/KART-PLAN.md`, Abschnitt Grafik). Lokal zeigt +X nach vorn, der
+ * Boden liegt auf y = 0, die Räder haben ihren Ursprung in der Nabe.
+ */
+const KART_DATEI = '/kart/kart.glb';
+
+/** Radien aus Blender (`kart-info.json`): vorn kleiner als hinten, wie beim Blatt. */
+const RAD_R = { v: 0.42, h: 0.474 } as const;
+/** Achse des Lenkrads (Normale der Kranzebene) im Kart-Raum. */
+const LENK_ACHSE = new Vector3(0.8, -0.6, 0).normalize();
+/** Wo die Auspufföffnung sitzt — dort kommen beim Schub die Flammen raus. */
+export const AUSPUFF: [number, number, number] = [-1.06, 1.36, 0.6];
+
+export function useKartVorlage(): Object3D | null {
+  const [kart, setKart] = useState<Object3D | null>(null);
+  useEffect(() => {
+    let weg = false;
+    new GLTFLoader().load(
+      KART_DATEI,
+      (g) => {
+        if (!weg) setKart(g.scene);
+      },
+      undefined,
+      () => undefined,
+    );
+    return () => {
+      weg = true;
+    };
+  }, []);
+  return kart;
 }
 
-const MESSING = { color: '#e2b25a', roughness: 0.35, metalness: 0.55, emissive: '#6b4a12', emissiveIntensity: 0.5 } as const;
-const LEDER = { color: '#6b3b1d', roughness: 0.6 } as const;
-
-/** Holzkotflügel über einem Rad: eine halbe Röhre, darauf eine Messingleiste. */
-function Kotfluegel({ ort, r, breit, holz }: { ort: [number, number, number]; r: number; breit: number; holz: Kachel }): React.JSX.Element {
-  return (
-    <group position={ort}>
-      {/* Ein Bogen über dem Rad (gut 130°, nicht die ganze obere Hälfte), Achse quer (z):
-          Als volle Halbröhre sahen die Kotflügel von hinten wie Fässer aus. */}
-      <mesh rotation-x={-Math.PI / 2}>
-        <cylinderGeometry args={[r + 0.07, r + 0.07, breit + 0.06, 14, 1, true, -Math.PI * 0.37, Math.PI * 0.74]} />
-        <Stoff kachel={holz} rau={0.75} beidseitig />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[0, 0, s * (breit / 2 + 0.03)]} rotation-z={Math.PI * 0.13}>
-          <torusGeometry args={[r + 0.07, 0.03, 6, 14, Math.PI * 0.74]} />
-          <meshStandardMaterial {...MESSING} />
-        </mesh>
-      ))}
-    </group>
-  );
+interface Kartteile {
+  wurzel: Object3D;
+  raeder: { vorn: Object3D[]; hinten: Object3D[] };
+  lenkrad: Object3D | null;
+  lenkBasis: Quaternion;
 }
 
 /**
- * Ein Kart wie auf dem Konzeptbild (06.12. abends nachgeschärft): Holzwanne
- * mit Kotflügeln über jedem Rad, runde Motorhaube in Fahrerfarbe,
- * Messinggrill mit Stäben, Scheinwerfer in Messingringen, Lenkrad, goldener
- * Fisch auf der Haube, hinten Messingachse und zwei Auspuffrohre. Lokal
- * zeigt +X nach vorn.
- *
- * Sparsam mit Teilen: Jedes ist ein Zeichenaufruf, und es fahren vier Karts.
+ * Alle Karts tragen die Originalfarben aus Tripo. Bis zum 06.12.2026 tönte
+ * ein Shader das Holz in Spielerfarbe; Robin: „gibts in echt ja auch nicht“,
+ * und die Optik litt darunter. Wer welches Kart fährt, zeigen Skin, Name
+ * und Mini-Karte.
  */
-function KartModell({ farbe, figur, skin, vorderrad }: { farbe: string; figur: Figurvorlage | null; skin: Skin; vorderrad: React.RefObject<(Group | null)[]> }): React.JSX.Element {
-  const kacheln = useKacheln(KURS, ['bande']);
+function baueKart(vorlage: Object3D): Kartteile {
+  const wurzel = vorlage.clone(true);
+  // Ein Stoff je Kart (geteilte Texturen): Das Aufblitzen beim Schub gilt nur für dieses Kart.
+  let stoff: MeshStandardMaterial | null = null;
+  wurzel.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    if (!stoff) {
+      stoff = (m.material as MeshStandardMaterial).clone();
+      // Leuchtstärke fürs Aufblitzen beim Schub (`leuchte`): Mit 1 wurde das ganze Kart mit dem Bloom weiß.
+      stoff.emissiveIntensity = 0.5;
+    }
+    m.material = stoff;
+  });
+  const teil = (n: string): Object3D | null => wurzel.getObjectByName(n) ?? null;
+  // Räder: erst um die Achse drehen (z), dann lenken (y) — Reihenfolge YZX heißt R = Ry · Rz.
+  const raeder = { vorn: [teil('rad_vl'), teil('rad_vr')], hinten: [teil('rad_hl'), teil('rad_hr')] };
+  for (const r of [...raeder.vorn, ...raeder.hinten]) if (r) r.rotation.order = 'YZX';
+  const lenkrad = teil('lenkrad');
+  return {
+    wurzel,
+    raeder: { vorn: raeder.vorn.filter((r): r is Object3D => r !== null), hinten: raeder.hinten.filter((r): r is Object3D => r !== null) },
+    lenkrad,
+    lenkBasis: lenkrad ? lenkrad.quaternion.clone() : new Quaternion(),
+  };
+}
+
+/** Lenkrad-Drehung um seine eigene Achse, ohne Hilfsobjekte. */
+const lenkDreh = new Quaternion();
+
+function KartModell({
+  vorlage,
+  figur,
+  skin,
+  teile,
+  knochen,
+}: {
+  vorlage: Object3D | null;
+  figur: Figurvorlage | null;
+  skin: Skin;
+  teile: React.RefObject<Kartteile | null>;
+  knochen: { current: Fahrerknochen | null };
+}): React.JSX.Element {
+  const kart = useMemo(() => (vorlage ? baueKart(vorlage) : null), [vorlage]);
+  useEffect(() => {
+    teile.current = kart;
+    return () => {
+      teile.current = null;
+    };
+  }, [kart, teile]);
   return (
     <group>
-      {/* Wanne */}
-      <mesh position={[-0.15, 0.44, 0]}>
-        <boxGeometry args={[1.75, 0.4, 1.08]} />
-        <Stoff kachel={kacheln.bande} rau={0.75} />
-      </mesh>
-      {/* Seitenleisten in Fahrerfarbe mit Messingkante */}
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[-0.2, 0.52, s * 0.56]}>
-            <boxGeometry args={[1.45, 0.24, 0.08]} />
-            <meshStandardMaterial color={farbe} roughness={0.45} />
-          </mesh>
-          <mesh position={[-0.2, 0.66, s * 0.57]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.035, 0.035, 1.45, 6]} />
-            <meshStandardMaterial {...MESSING} />
-          </mesh>
-        </group>
-      ))}
-      {/* Runde Motorhaube */}
-      <mesh position={[0.72, 0.56, 0]} rotation-z={Math.PI / 2} scale={[0.8, 1, 1.45]}>
-        <capsuleGeometry args={[0.32, 0.42, 6, 14]} />
-        <meshStandardMaterial color={farbe} roughness={0.4} metalness={0.1} />
-      </mesh>
-      {/* Grill: Messingrahmen, dunkle Stäbe */}
-      <mesh position={[1.27, 0.52, 0]}>
-        <boxGeometry args={[0.1, 0.4, 0.6]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-      <mesh position={[1.325, 0.52, 0]}>
-        <boxGeometry args={[0.02, 0.3, 0.48]} />
-        <meshStandardMaterial color="#2b1d14" roughness={0.8} />
-      </mesh>
-      {[-0.16, 0, 0.16].map((z) => (
-        <mesh key={z} position={[1.34, 0.52, z]}>
-          <boxGeometry args={[0.03, 0.3, 0.04]} />
-          <meshStandardMaterial {...MESSING} />
-        </mesh>
-      ))}
-      {/* Scheinwerfer in Messingringen */}
-      {[-1, 1].map((s) => (
-        <group key={`l${s}`} position={[1.18, 0.62, s * 0.4]} rotation-y={Math.PI / 2}>
-          <mesh>
-            <torusGeometry args={[0.12, 0.04, 6, 16]} />
-            <meshStandardMaterial {...MESSING} />
-          </mesh>
-          <mesh>
-            <sphereGeometry args={[0.1, 12, 8]} />
-            <meshStandardMaterial color="#fff3c4" emissive="#ffd36b" emissiveIntensity={1.4} />
-          </mesh>
-        </group>
-      ))}
-      {/* Stoßstange */}
-      <mesh position={[1.38, 0.3, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.06, 0.06, 1.25, 8]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-      {/* Goldener Fisch auf einem Stiel */}
-      <group position={[0.95, 0.98, 0]}>
-        <mesh position={[0, -0.1, 0]}>
-          <cylinderGeometry args={[0.025, 0.04, 0.16, 6]} />
-          <meshStandardMaterial {...MESSING} />
-        </mesh>
-        <mesh scale={[1.6, 0.9, 0.55]}>
-          <sphereGeometry args={[0.12, 14, 10]} />
-          <meshStandardMaterial color="#f2c230" roughness={0.3} metalness={0.5} emissive="#7a5a10" emissiveIntensity={0.4} />
-        </mesh>
-        <mesh position={[-0.22, 0, 0]} rotation-z={Math.PI / 2}>
-          <coneGeometry args={[0.09, 0.14, 3]} />
-          <meshStandardMaterial color="#f2c230" roughness={0.3} metalness={0.5} />
-        </mesh>
-      </group>
-      {/* Lenkrad: Kranz, Speichen, Säule — schräg zum Fahrer hin */}
-      <group position={[0.36, 0.98, 0]} rotation-z={0.55}>
-        <mesh rotation-y={Math.PI / 2}>
-          <torusGeometry args={[0.2, 0.035, 8, 20]} />
-          <meshStandardMaterial {...LEDER} />
-        </mesh>
-        <mesh>
-          <boxGeometry args={[0.03, 0.38, 0.03]} />
-          <meshStandardMaterial {...MESSING} />
-        </mesh>
-        <mesh position={[0.2, 0, 0]} rotation-z={Math.PI / 2}>
-          <cylinderGeometry args={[0.03, 0.03, 0.4, 6]} />
-          <meshStandardMaterial {...MESSING} />
-        </mesh>
-      </group>
-      {/* Sitzlehne aus Leder: niedrig, sonst verdeckt sie von hinten den ganzen Pinguin. */}
-      <mesh position={[-0.8, 0.8, 0]}>
-        <boxGeometry args={[0.16, 0.42, 0.82]} />
-        <meshStandardMaterial {...LEDER} />
-      </mesh>
-      <mesh position={[-0.8, 1.01, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.08, 0.08, 0.82, 10]} />
-        <meshStandardMaterial {...LEDER} />
-      </mesh>
-      {/* Heck: Messingleiste, Achse mit Trommel, zwei Auspuffrohre */}
-      <mesh position={[-1.04, 0.62, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.05, 0.05, 1.1, 8]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-      <mesh position={[-0.72, 0.44, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.07, 0.07, 1.5, 8]} />
-        <meshStandardMaterial color="#5b5048" roughness={0.5} metalness={0.6} />
-      </mesh>
-      <mesh position={[-0.98, 0.36, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.17, 0.17, 0.5, 14]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <group key={`a${s}`} position={[-1.2, 0.68, s * 0.42]} rotation-z={Math.PI / 2 - 0.3}>
-          <mesh>
-            <cylinderGeometry args={[0.08, 0.11, 0.55, 10]} />
-            <meshStandardMaterial {...MESSING} />
-          </mesh>
-          <mesh position={[0, 0.28, 0]} rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.08, 0.025, 6, 12]} />
-            <meshStandardMaterial color="#3a2a1a" roughness={0.6} />
-          </mesh>
-        </group>
-      ))}
-      {/* Räder mit Kotflügeln; die vorderen lenken mit. */}
-      {[0.78, -0.78].map((z) => (
-        <group key={`h${z}`}>
-          <Rad ort={[-0.72, 0.44, z]} r={0.44} breit={0.42} seite={Math.sign(z)} />
-          <Kotfluegel ort={[-0.72, 0.44, z]} r={0.44} breit={0.42} holz={kacheln.bande} />
-        </group>
-      ))}
-      {[0.78, -0.78].map((z, i) => (
-        <group key={z}>
-          <group
-            position={[0.78, 0.36, z]}
-            ref={(g) => {
-              vorderrad.current[i] = g;
-            }}
-          >
-            <Rad ort={[0, 0, 0]} r={0.36} breit={0.34} seite={Math.sign(z)} />
-          </group>
-          <Kotfluegel ort={[0.78, 0.36, z]} r={0.36} breit={0.34} holz={kacheln.bande} />
-        </group>
-      ))}
+      {kart && <primitive object={kart.wurzel} />}
       {/* Der Fahrer gehört nicht zum Glanz beim Schub: Seine Stoffe teilen sich alle Pinguine. */}
-      <group userData={{ ohneGlanz: true }}>
-        <Fahrerfigur vorlage={figur} skin={skin} />
+      <group userData={{ ohneGlanz: true }} position={[-0.3, 0.32, 0]}>
+        <Fahrerfigur vorlage={figur} skin={skin} knochen={knochen} />
       </group>
     </group>
   );
+}
+
+/** Räder rollen, Vorderräder und Lenkrad schlagen ein. `einschlag` in Bogenmaß, positiv = links. */
+function bewegeKart(k: Kartteile, rollen: number, einschlag: number): void {
+  for (const r of k.raeder.hinten) r.rotation.z -= rollen / RAD_R.h;
+  for (const r of k.raeder.vorn) {
+    r.rotation.z -= rollen / RAD_R.v;
+    r.rotation.y = einschlag;
+  }
+  if (k.lenkrad) k.lenkrad.quaternion.copy(k.lenkBasis).multiply(lenkDreh.setFromAxisAngle(LENK_ACHSE, -einschlag * 2.4));
+}
+
+/** Ab dieser Entfernung zur Kamera bleibt der Fahrer in der letzten Haltung: Knochen dreht man nur, wo man sie sieht. */
+const FAHRER_SICHT = 45;
+
+const KX = new Vector3(1, 0, 0);
+const KY = new Vector3(0, 1, 0);
+const KZ = new Vector3(0, 0, 1);
+const qa = new Quaternion();
+const qb = new Quaternion();
+
+/** Dreht `o` aus der Ruhelage `ruhe` um Achsen im Raum des Elternknochens (Figurraum: y oben, z vorn, x links). */
+function stelle(o: Object3D, ruhe: Quaternion, ...drehungen: [Vector3, number][]): void {
+  qa.identity();
+  for (const [achse, w] of drehungen) qa.premultiply(qb.setFromAxisAngle(achse, w));
+  o.quaternion.copy(ruhe).premultiply(qa);
+}
+
+/**
+ * Die Haltung des Fahrers, jedes Bild aus dem Kartzustand gerechnet (G3):
+ * Die Flossen liegen am Lenkrad und gehen mit dem Einschlag gegenläufig auf
+ * und ab, der Rumpf lehnt in die Kurve, der Kopf schaut hinein. Beim Jubel
+ * (Trick, Ziel) fliegen beide Flossen hoch. Dazu ein leichtes Rütteln mit
+ * dem Tempo — ein Kart auf Pflaster sitzt nie ganz still.
+ */
+function bewegeFahrer(f: Fahrerknochen, einschlag: number, lehnen: number, jubel: number, schub: boolean, zeit: number, tempo: number): void {
+  const [rumpf, kopf, fl, fr] = f.ruhe as [Quaternion, Quaternion, Quaternion, Quaternion];
+  const ruetteln = Math.sin(zeit * 31) * Math.min(1, Math.abs(tempo) / 30) * 0.025;
+  // Vorzeichen im Figurraum: um z positiv kippt nach rechts, um y positiv schaut nach links, um x positiv nickt vor.
+  stelle(f.rumpf, rumpf, [KZ, -lehnen * 0.55], [KX, 0.12 + ruetteln + (schub ? -0.1 : 0)]);
+  stelle(f.kopf, kopf, [KY, einschlag * 0.9], [KZ, lehnen * 0.3], [KX, schub ? -0.12 : 0.04]);
+  // Flossen nach vorn ans Lenkrad (um x), etwas zur Mitte (um y). Lenkt er links, geht die linke
+  // Flosse am Kranz nach unten und die rechte nach oben. Beim Jubel hoch und winkend.
+  const winken = Math.sin(zeit * 14) * 0.35 * jubel;
+  const vor = -1.15 * (1 - jubel);
+  const lenk = einschlag * 0.9 * (1 - jubel);
+  // Jubeln: schräg nach vorn oben, nicht senkrecht — der Kopf ist breiter als die Schultern, senkrecht
+  // hoch verschwanden die Flossen in ihm, waagerecht hinter der Sitzwange.
+  stelle(f.flossen[0], fl, [KY, -0.35 * (1 - jubel)], [KX, vor + lenk - 1.1 * jubel], [KZ, jubel * (1.25 + winken)]);
+  stelle(f.flossen[1], fr, [KY, 0.35 * (1 - jubel)], [KX, vor - lenk - 1.1 * jubel], [KZ, -jubel * (1.25 + winken)]);
 }
 
 /**
@@ -426,9 +433,36 @@ function Moewe({ fluegel }: { fluegel: React.RefObject<(Group | null)[]> }): Rea
   );
 }
 
-const FUNKEN = 360;
 // Stufe 0 (Drift, noch nicht geladen) glimmt nur gelblich; danach die Farben vom Konzeptbild.
 const STUFENFARBE = ['#ffe7a3', '#59b8ff', '#ffab3d', '#c46bff'];
+
+/** Bis zu dieser Entfernung zur Kamera sprühen andere Karts Teilchen. */
+const EFFEKT_SICHT = 60;
+
+/** Neigung der Schubflamme um z: von der Öffnung schräg nach hinten oben (Kart-Raum, +X vorn). */
+const FLAMME_WINKEL = 1.15;
+
+/** Staub beim Landen an allen vier Rädern, dazu ein paar gelbe Fünkchen bei harten Landungen. */
+function staubwolke(pools: ReturnType<typeof useEffektpools>, x: number, y: number, z: number, rich: number, je: number, staub: Color, gelb: Color, wucht: number): void {
+  const vx = Math.cos(rich);
+  const vz = Math.sin(rich);
+  for (const [lx, lz] of [
+    [0.67, -0.7],
+    [0.67, 0.7],
+    [-0.67, -0.7],
+    [-0.67, 0.7],
+  ] as const) {
+    const rx = x + vx * lx - vz * lz;
+    const rz = z + vz * lx + vx * lz;
+    for (let m = 0; m < je; m += 1) {
+      const w = Math.random() * Math.PI * 2;
+      const v = 1 + Math.random() * 2.5;
+      pools.wolke.setze(rx, y + 0.12, rz, Math.cos(w) * v, 0.3 + Math.random() * 0.9, Math.sin(w) * v, staub, 0.28 + Math.random() * 0.22, 0.35 + Math.random() * 0.3, -0.5, 1.3, 4);
+    }
+    if (wucht > 0.4)
+      for (let m = 0; m < 3; m += 1) pools.glut.setze(rx, y + 0.2, rz, (Math.random() - 0.5) * 6, 2 + Math.random() * 3, (Math.random() - 0.5) * 6, gelb, 0.14, 0.3, 12);
+  }
+}
 
 /** So lange blitzt ein Kart auf, wenn ein Schub einsetzt (Sekunden). */
 const BLITZ = 0.5;
@@ -463,13 +497,31 @@ interface Teile {
   flammen: Group | null;
   schirm: Group | null;
   moewe: Group | null;
-  raeder: (Group | null)[];
+  kart: { current: Kartteile | null };
+  fahrerKnochen: { current: Fahrerknochen | null };
+  /** Fahrerhaltung, geglättet: Lehnen in die Kurve und Jubel (0–1). */
+  lehnen: number;
+  jubel: number;
+  /** Blickrichtung im letzten Bild und geglätteter Einschlag — daraus lenken Räder und Lenkrad, auch bei fernen Karts. */
+  richVorher: number;
+  einschlag: number;
   fluegel: (Group | null)[];
   schirmAuf: number;
+  /** G4: Glühringe der Hinterräder im Drift, Sterne nach Treffern. */
+  radglut: Group | null;
+  kranz: Group | null;
+  /** Federn beim Landen: Stauchung (0 = Ruhe) und ihre Geschwindigkeit; dazu, was im letzten Bild war. */
+  feder: number;
+  federV: number;
+  luftVorher: boolean;
+  vyVorher: number;
+  dreherVorher: number;
+  rettungVorher: number;
 }
 
 export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figur: Figurvorlage | null }): React.JSX.Element {
   const fahrer = rennen.current.fahrer;
+  const vorlage = useKartVorlage();
   const teile = useRef<Teile[]>(
     fahrer.map(() => ({
       koerper: null,
@@ -483,20 +535,34 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       flammen: null,
       schirm: null,
       moewe: null,
-      raeder: [],
+      kart: { current: null },
+      fahrerKnochen: { current: null },
+      lehnen: 0,
+      jubel: 0,
+      richVorher: Number.NaN,
+      einschlag: 0,
       fluegel: [],
       schirmAuf: 0,
+      radglut: null,
+      kranz: null,
+      feder: 0,
+      federV: 0,
+      luftVorher: false,
+      vyVorher: 0,
+      dreherVorher: 0,
+      rettungVorher: 0,
     })),
   );
-  const funken = useRef<Points>(null);
-  const daten = useMemo(() => {
-    const ort = new Float32Array(FUNKEN * 3).fill(-999);
-    const farbe = new Float32Array(FUNKEN * 3);
-    const tempo = new Float32Array(FUNKEN * 3);
-    const leben = new Float32Array(FUNKEN);
-    return { ort, farbe, tempo, leben, naechster: 0 };
-  }, []);
+  const pools = useEffektpools();
+  // Zwei Flammenkegel für alle Karts: Sie unterscheiden sich nicht, und ein Stoff kompiliert nur einmal.
+  const flamme = useMemo(() => ({ aussen: flammenStoff('#ffd27a', '#ff4a12'), innen: flammenStoff('#ffffff', '#ffc040') }), []);
+  /** Schubanteil des eigenen Karts (0–1, weich) für die Tempolinien. */
+  const linien = useRef(0);
   const c = useMemo(() => new Color(), []);
+  const farben = useMemo(
+    () => ({ staub: new Color('#d9c29a'), schnee: new Color('#ffffff'), wasser: new Color('#9fd8ff'), gelb: new Color('#ffd84a'), glut: new Color('#ff9a3a') }),
+    [],
+  );
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
   useFrame(({ clock, camera }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
@@ -512,6 +578,49 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       // Nase hoch beim Sprung, sanft nach unten im Gleitflug; beim Trick einmal ganz um die Längsachse.
       g.rotation.z = k.gleiter ? -0.08 : k.luft ? Math.max(-0.3, Math.min(0.25, k.vy * 0.03)) : 0;
       g.rotation.x = k.trick > 0 ? (1 - k.trick / 0.45) * Math.PI * 2 : ort.rettung >= 0 ? Math.sin(clock.elapsedTime * 3) * 0.12 : 0;
+      const ich = i === rennen.current.ich;
+      // Teilchen nur, wo man sie sieht: Ein Kart am anderen Ende der Strecke sprüht ins Leere.
+      const nahGenug = ich || camera.position.distanceToSquared(g.position) < EFFEKT_SICHT * EFFEKT_SICHT;
+
+      // Landen: Das Kart staucht sich und federt nach (gedämpfte Feder), dazu Staub an den Rädern.
+      if (t.luftVorher && !k.luft && ort.rettung < 0) {
+        const wucht = Math.min(1, Math.abs(t.vyVorher) / 14);
+        t.federV = -1.4 * (0.25 + wucht);
+        // Staub nur nach echten Sprüngen: Der Hüpfer vor jedem Drift hätte sonst eine Dauerspur gezogen.
+        if (nahGenug && wucht > 0.3) staubwolke(pools, k.x, k.boden, k.z, k.rich, 2 + Math.round(wucht * 5), farben.staub, farben.gelb, wucht);
+        if (ich && wucht > 0.3) stossen(wucht * 0.6);
+      }
+      if (k.luft) t.vyVorher = k.vy;
+      t.luftVorher = k.luft;
+      t.federV += (-110 * t.feder - 9 * t.federV) * dt;
+      t.feder = Math.max(-0.3, Math.min(0.2, t.feder + t.federV * dt));
+      g.scale.set(1 - t.feder * 0.6, 1 + t.feder, 1 - t.feder * 0.6);
+
+      // Treffer: weiße Wolke, Sterne kreisen über dem Kopf, solange der Dreher läuft.
+      if (k.dreher > t.dreherVorher + 0.05) {
+        if (nahGenug)
+          for (let m = 0; m < 14; m += 1) {
+            const w = Math.random() * Math.PI * 2;
+            const v = 2 + Math.random() * 3;
+            pools.wolke.setze(k.x, k.y + 1.2, k.z, Math.cos(w) * v, 1 + Math.random() * 2.5, Math.sin(w) * v, farben.schnee, 0.7 + Math.random() * 0.5, 0.6 + Math.random() * 0.3, 2, 1.2, 3);
+          }
+        if (ich) stossen(0.6);
+      }
+      t.dreherVorher = k.dreher;
+      if (t.kranz) {
+        t.kranz.visible = k.dreher > 0;
+        if (k.dreher > 0) t.kranz.rotation.y = clock.elapsedTime * 7;
+      }
+
+      // Ins Wasser gefallen (die Möwe kommt): ein Platscher.
+      if (k.rettung > 0 && t.rettungVorher <= 0 && nahGenug && imWasser(rennen.current.strecke, k.x, k.z)) {
+        for (let m = 0; m < 30; m += 1) {
+          const w = Math.random() * Math.PI * 2;
+          const v = 1.5 + Math.random() * 3.5;
+          pools.wolke.setze(k.x, rennen.current.strecke.wasser + 0.2, k.z, Math.cos(w) * v, 4 + Math.random() * 5, Math.sin(w) * v, farben.wasser, 0.35 + Math.random() * 0.4, 0.9 + Math.random() * 0.4, 14, 0.5);
+        }
+      }
+      t.rettungVorher = k.rettung;
       const s = t.schatten;
       if (s) {
         const ueber = Math.max(0, ort.y - k.boden);
@@ -521,8 +630,18 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       }
       if (t.flammen) {
         t.flammen.visible = k.boost > 0;
-        t.flammen.scale.set(0.8 + Math.random() * 0.5, 1, 1);
+        // Die Länge zuckt; die Kegel liegen längs der y-Achse ihrer Gruppe.
+        if (k.boost > 0) t.flammen.scale.set(1, 0.8 + Math.random() * 0.45, 1);
       }
+      if (k.boost > 0 && nahGenug && Math.random() < dt * 40) {
+        // Glut aus dem Auspuff, die nach hinten wegfliegt.
+        const vx = Math.cos(k.rich);
+        const vz = Math.sin(k.rich);
+        const ax = k.x + vx * AUSPUFF[0] - vz * AUSPUFF[2];
+        const az = k.z + vz * AUSPUFF[0] + vx * AUSPUFF[2];
+        pools.glut.setze(ax, k.y + AUSPUFF[1] + 0.2, az, -vx * 6 + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, -vz * 6 + (Math.random() - 0.5) * 2, farben.glut, 0.12 + Math.random() * 0.1, 0.35, 3, 0, 1);
+      }
+      if (ich) linien.current += ((k.boost > 0 ? 1 : 0) - linien.current) * Math.min(1, dt * (k.boost > 0 ? 8 : 3));
       // Schub setzt ein: kurz aufblitzen, in der Farbe der Driftstufe (sonst Gold), danach flackern, solange er läuft.
       if (k.boost > t.boostVorher + 0.05) {
         t.blitz = BLITZ;
@@ -562,46 +681,68 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
           if (fl) fl.rotation.x = (j === 0 ? -1 : 1) * schlag;
         });
       }
-      // Die Vorderräder zeigen, wohin gelenkt wird (beim Drift in die Kurve).
-      const einschlag = k.drift !== 0 ? k.drift * 0.35 : 0;
-      for (const r of t.raeder) if (r) r.rotation.y = -einschlag;
+      // Einschlag aus der Drehgeschwindigkeit (gilt auch für ferne Karts, deren Lenkung niemand funkt);
+      // im Drift zusätzlich in die Kurve.
+      const gier = Number.isNaN(t.richVorher) || dt <= 0 ? 0 : winkelDiff(k.rich, t.richVorher) / dt;
+      t.richVorher = k.rich;
+      const ziel = Math.max(-0.5, Math.min(0.5, -gier * 0.28 - (k.drift !== 0 ? k.drift * 0.25 : 0)));
+      t.einschlag += (ziel - t.einschlag) * Math.min(1, dt * 10);
+      if (t.kart.current) bewegeKart(t.kart.current, k.luft ? 0 : k.tempo * dt, t.einschlag);
+      // Fahrer: lehnt sich in die Kurve (im Drift kräftiger), jubelt beim Trick und im Ziel.
+      t.lehnen += (t.einschlag + (k.drift !== 0 ? -k.drift * 0.25 : 0) - t.lehnen) * Math.min(1, dt * 6);
+      t.jubel += ((k.ziel !== null || k.trick > 0 ? 1 : 0) - t.jubel) * Math.min(1, dt * 8);
+      if (t.fahrerKnochen.current && camera.position.distanceToSquared(g.position) < FAHRER_SICHT * FAHRER_SICHT)
+        bewegeFahrer(t.fahrerKnochen.current, t.einschlag, t.lehnen, t.jubel, k.boost > 0, clock.elapsedTime + i * 1.7, k.luft ? 0 : k.tempo);
 
-      // Funken: im Drift an den Hinterrädern, in der Farbe der Stufe — nur am Boden.
+      // Drift: Die Hinterräder glühen in der Farbe der Stufe, Funken sprühen nach hinten und zur Seite,
+      // je Stufe mehr und größer; in der lila Stufe fliegen Sterne mit (Effektblatt).
       const n = k.drift !== 0 ? stufe(k.ladung) : 0;
-      if (k.drift !== 0 && !k.luft) {
+      const driftAmBoden = k.drift !== 0 && !k.luft;
+      if (t.radglut) {
+        t.radglut.visible = (driftAmBoden && n > 0);
+        if (t.radglut.visible) {
+          for (const ring of t.radglut.children) {
+            const m = (ring as Mesh).material as MeshBasicMaterial;
+            m.color.set(STUFENFARBE[n]!);
+            m.opacity = 0.65 + 0.35 * Math.sin(clock.elapsedTime * 30 + i);
+          }
+        }
+      }
+      if (driftAmBoden && nahGenug) {
         c.set(STUFENFARBE[n]!);
         const vorX = Math.cos(k.rich);
         const vorZ = Math.sin(k.rich);
         for (const seite of [-1, 1]) {
-          for (let m = 0; m < (n > 0 ? 3 : 1); m += 1) {
-            const p = daten.naechster;
-            daten.naechster = (p + 1) % FUNKEN;
-            const bx = k.x - vorX * 1.1 - vorZ * seite * 0.8;
-            const bz = k.z - vorZ * 1.1 + vorX * seite * 0.8;
-            daten.ort.set([bx, k.y + 0.15, bz], p * 3);
-            daten.tempo.set([-vorX * 3 + (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2.5, -vorZ * 3 + (Math.random() - 0.5) * 4], p * 3);
-            daten.farbe.set([c.r, c.g, c.b], p * 3);
-            daten.leben[p] = 0.25 + Math.random() * 0.2;
+          for (let m = 0; m < (n > 0 ? 2 + n : 1); m += 1) {
+            // An der Aufstandsfläche der Hinterräder (Tripo-Kart: Achse bei x −0,67, Spur ±0,7).
+            const bx = k.x - vorX * 0.8 - vorZ * seite * 0.72;
+            const bz = k.z - vorZ * 0.8 + vorX * seite * 0.72;
+            const raus = 1 + Math.random() * 2.5;
+            pools.glut.setze(
+              bx,
+              k.y + 0.12,
+              bz,
+              -vorX * (3 + Math.random() * 4) - vorZ * seite * raus,
+              0.8 + Math.random() * 2.2,
+              -vorZ * (3 + Math.random() * 4) + vorX * seite * raus,
+              c,
+              n > 0 ? 0.14 + n * 0.05 + Math.random() * 0.08 : 0.12,
+              0.22 + Math.random() * 0.22,
+              9,
+              0,
+              2,
+            );
           }
+        }
+        if (n === 3 && Math.random() < dt * 9) {
+          const seite = Math.random() < 0.5 ? -1 : 1;
+          pools.stern.setze(k.x - vorX * 0.9 - vorZ * seite * 0.9, k.y + 0.5, k.z - vorZ * 0.9 + vorX * seite * 0.9, -vorX * 2, 1.5, -vorZ * 2, c, 0.3, 0.6, 2);
         }
       }
     });
-    for (let p = 0; p < FUNKEN; p += 1) {
-      if (daten.leben[p]! <= 0) {
-        daten.ort[p * 3 + 1] = -999;
-        continue;
-      }
-      daten.leben[p] -= dt;
-      daten.tempo[p * 3 + 1] -= 9 * dt;
-      daten.ort[p * 3] += daten.tempo[p * 3]! * dt;
-      daten.ort[p * 3 + 1] += daten.tempo[p * 3 + 1]! * dt;
-      daten.ort[p * 3 + 2] += daten.tempo[p * 3 + 2]! * dt;
-    }
-    const geo = funken.current?.geometry;
-    if (geo) {
-      (geo.getAttribute('position') as BufferAttribute).needsUpdate = true;
-      (geo.getAttribute('color') as BufferAttribute).needsUpdate = true;
-    }
+    pools.glut.schritt(dt);
+    pools.stern.schritt(dt);
+    pools.wolke.schritt(dt);
   });
   // Runde, weiche Funken statt der eckigen Standardpunkte.
   const glut = useGemalt(32, 32, (g) => {
@@ -639,7 +780,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 t.koerper = g;
               }}
             >
-              <KartModell farbe={f.farbe} figur={figur} skin={f.figur as Skin} vorderrad={{ current: t.raeder }} />
+              <KartModell vorlage={vorlage} figur={figur} skin={f.figur as Skin} teile={t.kart} knochen={t.fahrerKnochen} />
               <sprite
                 ref={(sp) => {
                   t.schein = sp;
@@ -656,13 +797,38 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 }}
                 visible={false}
               >
-                {[-0.42, 0.42].map((z) => (
-                  <mesh key={z} position={[-1.55, 0.72, z]} rotation-z={Math.PI / 2}>
-                    <coneGeometry args={[0.2, 1.1, 10]} />
-                    <meshBasicMaterial color="#7fd0ff" transparent opacity={0.85} blending={AdditiveBlending} depthWrite={false} />
+                {/* Aus der Auspufföffnung schräg nach hinten oben: Die Gruppe sitzt an der Öffnung, ihre y-Achse
+                    zeigt die Flamme entlang; die Kegel stehen mit der breiten Seite an der Öffnung. */}
+                <group position={AUSPUFF} rotation-z={FLAMME_WINKEL}>
+                  <mesh position={[0, 0.8, 0]} material={flamme.aussen}>
+                    <coneGeometry args={[0.3, 1.6, 14, 1, true]} />
+                  </mesh>
+                  <mesh position={[0, 0.5, 0]} material={flamme.innen}>
+                    <coneGeometry args={[0.16, 1.0, 12, 1, true]} />
+                  </mesh>
+                </group>
+              </group>
+              <group
+                ref={(g) => {
+                  t.radglut = g;
+                }}
+                visible={false}
+                userData={{ ohneGlanz: true }}
+              >
+                {/* Glühring außen an jedem Hinterrad, in der Ebene des Rads. */}
+                {[-1, 1].map((seite) => (
+                  <mesh key={seite} position={[-0.668, RAD_R.h, seite * 0.88]}>
+                    <torusGeometry args={[RAD_R.h * 0.9, 0.06, 6, 28]} />
+                    <meshBasicMaterial transparent blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
                   </mesh>
                 ))}
               </group>
+              <Trefferkranz
+                karte={pools.sternKarte}
+                kranz={(g) => {
+                  t.kranz = g;
+                }}
+              />
               <group
                 ref={(g) => {
                   t.schirm = g;
@@ -683,13 +849,10 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
           </group>
         );
       })}
-      <points ref={funken} frustumCulled={false}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[daten.ort, 3]} />
-          <bufferAttribute attach="attributes-color" args={[daten.farbe, 3]} />
-        </bufferGeometry>
-        <pointsMaterial map={glut} size={0.26} vertexColors transparent blending={AdditiveBlending} depthWrite={false} />
-      </points>
+      <primitive object={pools.glut.punkte} />
+      <primitive object={pools.stern.punkte} />
+      <primitive object={pools.wolke.punkte} />
+      <Tempolinien an={linien} />
     </group>
   );
 }

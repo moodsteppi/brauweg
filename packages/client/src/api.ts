@@ -1649,7 +1649,8 @@ export type PushAnlass =
   | 'serie'
   | 'browort'
   | 'clanwort'
-  | 'tischeinladung';
+  | 'tischeinladung'
+  | 'kalender';
 
 export interface PushEinstellungen {
   anlaesse: Record<PushAnlass, boolean>;
