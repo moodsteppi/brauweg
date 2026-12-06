@@ -1510,7 +1510,7 @@ function ModusBlatt({
                 type="button"
                 className="sg-modus-kachel"
                 data-passt={p.art}
-                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
+                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
                 <strong>{m.name}</strong>

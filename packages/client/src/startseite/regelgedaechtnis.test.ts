@@ -22,6 +22,17 @@ describe('Regeln wie zuletzt gespielt (Robin, 06.12.2026)', () => {
     expect(zumMerken({ spiel: 'skat', config: { ramsch: false }, eigeneRegeln: true })).toEqual({ spiel: 'skat', config: { ramsch: false }, eigeneRegeln: true });
   });
 
+  it('vergisst eine gemerkte Spielart, die es nicht mehr gibt (Eiland ohne Nebel)', () => {
+    merkeRegeln(KONTO, { spiel: 'eiland', art: 'nebel', config: { variante: 'nebel' }, eigeneRegeln: true });
+    const g = liesGedaechtnis(KONTO);
+    expect(zuletzt(g, 'eiland', undefined, ['klar'])).toBeUndefined();
+    // Ohne Liste (oder ohne Spielarten) bleibt alles, wie es war.
+    expect(zuletzt(g, 'eiland')?.art).toBe('nebel');
+    expect(zuletzt(g, 'eiland', undefined, [])?.art).toBe('nebel');
+    merkeRegeln(KONTO, { spiel: 'eiland', art: 'klar' });
+    expect(zuletzt(liesGedaechtnis(KONTO), 'eiland', undefined, ['klar'])?.art).toBe('klar');
+  });
+
   it('kaputter Speicher ist einfach leer', () => {
     localStorage.setItem(`brauweg.start.regeln.v1.${KONTO}`, '{"doppelkopf": 5, "skat": {"spiel": "skat"}');
     expect(liesGedaechtnis(KONTO)).toEqual({});

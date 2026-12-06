@@ -61,7 +61,21 @@ export function merkeRegeln(konto: string, wahl: StartWahl): Gedaechtnis {
   return neu;
 }
 
-/** Die zuletzt gespielte Wahl für ein Spiel bzw. eine Spielart, sonst nichts. */
-export function zuletzt(gedaechtnis: Gedaechtnis, spiel: string, art?: string): StartWahl | undefined {
-  return art === undefined ? gedaechtnis[spiel] : gedaechtnis[`${spiel}:${art}`];
+/**
+ * Die zuletzt gespielte Wahl für ein Spiel bzw. eine Spielart, sonst nichts.
+ *
+ * `arten` sind die Spielarten, die es HEUTE gibt. Eine gemerkte Wahl mit einer
+ * Spielart, die weggefallen ist, gilt als nicht gemerkt — sonst führte sie ins
+ * Leere: Eiland hatte bis zum 06.12.2026 `nebel`, und wer zuletzt im Nebel
+ * gespielt hatte, bekam beim Antippen von Eiland eine Wahl ohne Spielart-Chip.
+ */
+export function zuletzt(
+  gedaechtnis: Gedaechtnis,
+  spiel: string,
+  art?: string,
+  arten?: readonly string[],
+): StartWahl | undefined {
+  const wahl = art === undefined ? gedaechtnis[spiel] : gedaechtnis[`${spiel}:${art}`];
+  if (wahl?.art !== undefined && arten !== undefined && arten.length > 0 && !arten.includes(wahl.art)) return undefined;
+  return wahl;
 }
