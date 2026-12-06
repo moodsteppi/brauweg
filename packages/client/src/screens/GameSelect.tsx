@@ -76,6 +76,7 @@ import { Klanghalle } from './Klanghalle';
 /** „Doppelkopf lernen" — nur in der App und erst beim Oeffnen nachgeladen. */
 const Lernclub = lazy(() => import('../lernen/Lernclub').then(m => ({ default: m.Lernclub })));
 const Lernpfad = lazy(() => import('../lernen/Lernpfad').then((m) => ({ default: m.Lernpfad })));
+const Tutorial = lazy(() => import('../lernen/Tutorial').then((m) => ({ default: m.Tutorial })));
 const Schwimmen = lazy(() => import('../minispiele/schwimmen/Schwimmen'));
 const Browort = lazy(() => import('../browort/Browort').then((m) => ({ default: m.Browort })));
 const Clanwort = lazy(() => import('../browort/Clanwort').then((m) => ({ default: m.Clanwort })));
@@ -507,7 +508,29 @@ export function GameSelect({
         {lernenOffen === 'club' && <Suspense fallback={<Ladekreis text={t('hubgeruest.lernpfadLaedt')} />}>
           <Lernclub waehlen={setLernenOffen} schliessen={() => setLernenOffen(null)} tage={me.lernen?.serie ?? 0}/>
         </Suspense>}
-        {lernenOffen !== null && lernenOffen !== 'club' && (
+        {lernenOffen !== null && lernenOffen !== 'club' && !lernZumClub && (
+          <Suspense fallback={<Ladekreis text={t('hubgeruest.lernpfadLaedt')} />}>
+            {/* Tutorial-Knopf der Startseite: sofort die nächste Lektion, ohne
+                Übersicht und Serie (Robin, 06.12.2026). */}
+            <Tutorial
+              key={lernenOffen}
+              spiel={lernenOffen}
+              bild={lernenOffen === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(lernenOffen)}
+              deck={deckMitRuecken(
+                deckForGame(lernDeckSpiel(lernenOffen), me.themes[lernDeckSpiel(lernenOffen)]?.cardDeck),
+                me.themes[lernDeckSpiel(lernenOffen)]?.cardBack,
+              )}
+              onClose={() => setLernenOffen(null)}
+              onUebung={(tableId) => {
+                const spiel = lernenOffen;
+                setLernenOffen(null);
+                onResume(spiel, tableId);
+              }}
+              onGeaendert={onAvatarChange}
+            />
+          </Suspense>
+        )}
+        {lernenOffen !== null && lernenOffen !== 'club' && lernZumClub && (
           <Suspense
             fallback={
               <div className="doko-sheet doko-sheet--mitte">
@@ -527,7 +550,7 @@ export function GameSelect({
                 deckForGame(lernDeckSpiel(lernenOffen), me.themes[lernDeckSpiel(lernenOffen)]?.cardDeck),
                 me.themes[lernDeckSpiel(lernenOffen)]?.cardBack,
               )}
-              onClose={() => setLernenOffen(lernZumClub ? 'club' : null)}
+              onClose={() => setLernenOffen('club')}
               onUebung={(tableId) => {
                 const spiel = lernenOffen;
                 setLernenOffen(null);
