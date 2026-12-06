@@ -74,7 +74,6 @@ export default {
   'maumau.einst.startKarten': "Startkarten",
   'maumau.einst.bisPunkte': "Partie endet bei",
   'maumau.einst.bisPunkteAus': "nur nach Runden",
-  'maumau.einst.punkte': "{n} Strafpunkten",
   'maumau.einst.spieler': "Spieler am Tisch",
   'maumau.einst.bots': "{n} Bots",
   'maumau.einst.bot': "1 Bot",
