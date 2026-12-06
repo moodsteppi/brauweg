@@ -14,7 +14,7 @@ afterEach(() => {
 const ids = () => broSpieleFrei().map((g) => g.id);
 
 it('BroRemote: ohne Kalender alle Spiele', () => {
-  expect(ids()).toEqual(['building', 'brotanks', 'kegeln']);
+  expect(ids()).toEqual(['building', 'brotanks', 'kegeln', 'kart']);
 });
 
 it('BroRemote: mit Kalender je Spiel ab seinem Türchen', () => {

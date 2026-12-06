@@ -27,10 +27,11 @@ import {
   BackSide,
   BoxGeometry,
   Color,
-  type DirectionalLight,
+  DirectionalLight,
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  type PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
   Scene,
@@ -246,7 +247,93 @@ function Umgebung({ staerke }: { staerke: number }): null {
   return null;
 }
 
-export function Glanzlicht({ rennen, s = STIMMUNG }: { rennen: React.RefObject<Rennen>; s?: Stimmung }): React.JSX.Element {
+/** Ausschnitt der Leinwand in CSS-Pixeln, y von unten (wie gl.setViewport). */
+export interface Ausschnitt {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Aufteilung für den geteilten Bildschirm (BroRemote, Robin 06.12.2026: „Fernseher mit PC,
+ * Handys sind Controller“): einer voll, zwei übereinander wie bei Kart-Spielen am Fernseher
+ * üblich, drei und vier im Viereck (bei drei zeigt das vierte Feld die Führung).
+ */
+export function ausschnitte(anzahl: number, breite: number, hoehe: number): Ausschnitt[] {
+  if (anzahl <= 1) return [{ x: 0, y: 0, w: breite, h: hoehe }];
+  const h2 = Math.floor(hoehe / 2);
+  if (anzahl === 2) return [{ x: 0, y: hoehe - h2, w: breite, h: h2 }, { x: 0, y: 0, w: breite, h: hoehe - h2 }];
+  const b2 = Math.floor(breite / 2);
+  return [
+    { x: 0, y: hoehe - h2, w: b2, h: h2 },
+    { x: b2, y: hoehe - h2, w: breite - b2, h: h2 },
+    { x: 0, y: 0, w: b2, h: hoehe - h2 },
+    { x: b2, y: 0, w: breite - b2, h: hoehe - h2 },
+  ].slice(0, anzahl);
+}
+
+/**
+ * Geteilter Bildschirm: Je Ausschnitt eine eigene Kamera und eine eigene Nachbearbeitung
+ * (Leuchten, Farbkorrektur), gezeichnet nacheinander in dieselbe Leinwand. Vor jedem
+ * Ausschnitt springt die Sonne samt Schattenkasten zu dessen Kart — sonst hätten alle außer
+ * dem ersten keinen Schatten unter sich (der Kasten ist nur 68 breit).
+ */
+export function GeteilteSicht({ rennen, s, kameras, fahrer }: { rennen: React.RefObject<Rennen>; s: Stimmung; kameras: readonly PerspectiveCamera[]; fahrer: readonly number[] }): null {
+  const { gl, scene, size } = useThree();
+  const dpr = useThree((z) => z.viewport.dpr);
+  const teile = useMemo(() => ausschnitte(kameras.length, size.width, size.height), [kameras.length, size.width, size.height]);
+  const composer = useMemo(
+    () =>
+      kameras.map((kamera, i) => {
+        const t = teile[i]!;
+        kamera.aspect = t.w / Math.max(1, t.h);
+        kamera.updateProjectionMatrix();
+        const c = new EffectComposer(gl);
+        c.addPass(new RenderPass(scene, kamera));
+        const bloom = new UnrealBloomPass(new Vector2(t.w / 2, t.h / 2), s.bloom.staerke, s.bloom.radius, s.bloom.schwelle);
+        c.addPass(bloom);
+        c.addPass(new OutputPass());
+        const farbe = new ShaderPass(Farbkorrektur);
+        for (const [k, v] of Object.entries(s.farbe)) farbe.uniforms[k]!.value = v;
+        c.addPass(farbe);
+        return { c, bloom };
+      }),
+    [gl, scene, kameras, teile, s],
+  );
+  useEffect(() => {
+    for (const [i, { c }] of composer.entries()) {
+      c.setPixelRatio(gl.getPixelRatio());
+      c.setSize(teile[i]!.w, teile[i]!.h);
+    }
+    return () => composer.forEach(({ c }) => c.dispose());
+  }, [composer, gl, teile, dpr]);
+  const sonne = useRef<DirectionalLight | null>(null);
+  useFrame(() => {
+    if (!sonne.current) scene.traverse((o) => { if (!sonne.current && o instanceof DirectionalLight && o.castShadow) sonne.current = o; });
+    const r = rennen.current;
+    gl.setScissorTest(true);
+    composer.forEach(({ c, bloom }, i) => {
+      const k = r.fahrer[fahrer[i] ?? 0]?.kart;
+      const l = sonne.current;
+      if (k && l) {
+        l.position.set(k.x + s.sonne.von[0], k.y + s.sonne.von[1], k.z + s.sonne.von[2]);
+        l.target.position.set(k.x, k.y, k.z);
+        l.target.updateMatrixWorld();
+      }
+      const t = teile[i]!;
+      gl.setViewport(t.x, t.y, t.w, t.h);
+      gl.setScissor(t.x, t.y, t.w, t.h);
+      bloom.enabled = leistung.bloom;
+      c.render();
+    });
+    gl.setScissorTest(false);
+    gl.setViewport(0, 0, size.width, size.height);
+  }, 1);
+  return null;
+}
+
+export function Glanzlicht({ rennen, s = STIMMUNG, geteilt = false }: { rennen: React.RefObject<Rennen>; s?: Stimmung; geteilt?: boolean }): React.JSX.Element {
   const sonne = useRef<DirectionalLight>(null);
   const ziel = useMemo(() => new Object3D(), []);
   useFrame(() => {
@@ -281,7 +368,8 @@ export function Glanzlicht({ rennen, s = STIMMUNG }: { rennen: React.RefObject<R
       <hemisphereLight args={[s.halbkugel.oben, s.halbkugel.unten, s.halbkugel.staerke]} />
       <Umgebung staerke={s.glanz} />
       <SchattenAn />
-      <Nachbearbeitung s={s} />
+      {/* Geteilt zeichnet GeteilteSicht je Ausschnitt mit eigener Nachbearbeitung. */}
+      {!geteilt && <Nachbearbeitung s={s} />}
     </>
   );
 }

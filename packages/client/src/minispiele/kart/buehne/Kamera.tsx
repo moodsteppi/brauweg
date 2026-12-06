@@ -22,8 +22,21 @@ const VORNE = new Vector3();
 const KAMERA_ZIEL = new Vector3();
 const BLICK = new Vector3();
 
-export function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: boolean }): null {
-  const kamera = useThree((s) => s.camera) as PerspectiveCamera;
+export function Kamera({
+  rennen,
+  laeuft,
+  fahrer,
+  kamera: eigene,
+}: {
+  rennen: React.RefObject<Rennen>;
+  laeuft: boolean;
+  /** Geteilter Bildschirm: welchem Fahrer diese Kamera folgt (sonst dem eigenen Kart). */
+  fahrer?: number;
+  /** Geteilter Bildschirm: eigene Kamera je Ausschnitt statt der Standardkamera. */
+  kamera?: PerspectiveCamera;
+}): null {
+  const standard = useThree((s) => s.camera) as PerspectiveCamera;
+  const kamera = eigene ?? standard;
   const groesse = useThree((s) => s.size);
   const blick = useRef<Vector3 | null>(null);
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
@@ -31,7 +44,7 @@ export function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; la
   const flug = useRef(0);
   useFrame(({ clock }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
-    const k = rennen.current.fahrer[rennen.current.ich]!.kart;
+    const k = rennen.current.fahrer[fahrer ?? rennen.current.ich]!.kart;
     anzeigeOrt(k, ort);
     if (!laeuft && rennen.current.zeit < 0) {
       // Vor dem Start kreist die Kamera um das eigene Kart wie in einer Garage. Der Blick zielt unter
@@ -49,7 +62,7 @@ export function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; la
       return;
     }
     // Hochformat: weiter Blickwinkel, sonst sieht man am Handy nur einen Streifen Strecke.
-    const hoch = groesse.height > groesse.width;
+    const hoch = eigene ? eigene.aspect < 1 : groesse.height > groesse.width;
     const grund = hoch ? 78 : 60;
     const fov = grund + (k.boost > 0 ? 9 : 0);
     if (Math.abs(kamera.fov - fov) > 0.05) {
@@ -110,6 +123,8 @@ export function Takt({
       const st = steuerung.current;
       rennenSchritt(rennen.current, { lenken: st.lenken, drift: st.drift, bremse: st.bremse }, st.zuenden, TAKT);
       st.zuenden = false;
+      // Geteilter Bildschirm: Jeder Item-Druck gilt genau einen Takt, wie `st.zuenden` oben.
+      for (const h of rennen.current.eingaben ?? []) if (h) h.zuenden = false;
       rest.current -= TAKT;
       n += 1;
     }

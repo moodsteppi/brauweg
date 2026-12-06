@@ -29,6 +29,12 @@ export const BRO_SPIELE: readonly {
     bild: zeichnung("kegeln") ?? "/kegeln/kachel.webp",
     spieler: "1–4 Spieler · Fernseher als Bahn",
   },
+  {
+    id: "kart",
+    name: "Pinguin-Kartrennen",
+    bild: "/hub/banner-kart.webp",
+    spieler: "1–4 Spieler · geteilter Fernseher",
+  },
 ];
 
 /**
@@ -42,13 +48,13 @@ export const BRO_SPIELE: readonly {
 export function broSpieleFrei(): typeof BRO_SPIELE {
   const remote = imKalender("broremote");
   return BRO_SPIELE.filter((g) =>
-    g.id === "kegeln" ? imUmfang("kegeln") : remote || imKalender("building"),
+    g.id === "kegeln" ? imUmfang("kegeln") : g.id === "kart" ? imUmfang("kart") : remote || imKalender("building"),
   );
 }
 
 export function spielAusAdresse(): Spiel | null {
   const spiel = new URLSearchParams(window.location.search).get("spiel");
-  return spiel === "building" || spiel === "brotanks" || spiel === "kegeln" ? spiel : null;
+  return spiel === "building" || spiel === "brotanks" || spiel === "kegeln" || spiel === "kart" ? spiel : null;
 }
 
 /**
@@ -79,6 +85,17 @@ export function useKegelnFrei(): boolean {
   useEffect(() => {
     let aus = false;
     void api.me().then(() => { if (!aus) setFrei(imUmfang("kegeln")); }).catch(() => {});
+    return () => { aus = true; };
+  }, []);
+  return frei;
+}
+
+/** Kartrennen in BroRemote: wie Kegeln an den Umfang gebunden (`imUmfang('kart')`), vorher nur auf Vorschau-Adressen. */
+export function useKartFrei(): boolean {
+  const [frei, setFrei] = useState(vorschauAdresse);
+  useEffect(() => {
+    let aus = false;
+    void api.me().then(() => { if (!aus) setFrei(imUmfang("kart")); }).catch(() => {});
     return () => { aus = true; };
   }, []);
   return frei;
