@@ -869,17 +869,27 @@ describe('Ende', () => {
   });
 
   it('beendet einen Patt nach LEERRUNDEN_MAX Runden ohne Aenderung', () => {
-    // Bruecke gegen Bruecke, jede Runde gehalten: Nichts aendert sich.
+    /*
+     * Bruecke gegen Bruecke, jeder haelt seine: Nichts aendert sich. Zwei zu
+     * zwei Felder — bei einem Vorsprung stuende der Sieg fest
+     * (`siegStehtFest`), und die Partie endete schon nach der ersten Runde.
+     */
     const front = brett(
-      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, bruecke: true }, 2: { sitz: 1, stufe: 2 } },
+      {
+        0: { sitz: 0, stufe: 2 },
+        1: { sitz: 0, bruecke: true },
+        2: { sitz: 1, bruecke: true },
+        3: { sitz: 1, stufe: 2 },
+      },
       { gesammelt: { 0: 2, 1: 2 } },
     );
     // Alles uebrige Land unter Wasser, damit niemand ausweichen kann.
-    const gelaende = front.gelaende.map((g, p) => (p < 3 ? g : WASSER));
+    const gelaende = front.gelaende.map((g, p) => (p < 4 ? g : WASSER));
     let stand: EilandPartie = { ...front, gelaende };
+    assert.ok(!siegStehtFest(stand));
     for (let i = 0; i < LEERRUNDEN_MAX; i++) {
       assert.ok(!stand.fertig, `schon nach ${i} Runden zu Ende`);
-      stand = runde(stand, [1], [1]);
+      stand = runde(stand, [1], [2]);
     }
     assert.ok(stand.fertig);
     assert.equal(stand.leerrunden, LEERRUNDEN_MAX, 'die Notbremse, nicht die Beruehrung');
@@ -1098,6 +1108,20 @@ describe('Bot', () => {
     }
     assert.ok(zettel.size > 1, 'immer derselbe Zettel');
     assert.deepEqual(botZug(sicht), botZug(sicht));
+  });
+
+  it('nimmt ein Haus hinter dem Rand per Kette mit', () => {
+    // Sitz 0 in der Ecke oben links, Sitz 1 weit weg; das Haus liegt zwei
+    // Felder tief. Frueher kam er dort erst in der zweiten Runde hin.
+    const roh = brett({ 0: { sitz: 0, stufe: 2 }, 99: { sitz: 1, stufe: 2 } });
+    const ornament = [...roh.ornament];
+    ornament[2 * spalten] = 0;
+    const partie = { ...roh, ornament };
+    const zug = botZug(sichtFuer(partie, 0));
+    assert.ok(zug.felder.includes(2 * spalten), 'das Haus per Kette');
+    assert.ok(zug.felder.includes(spalten), 'samt vorderem Feld');
+    const stand = plan(plan(partie, 0, zug.felder), 1, []);
+    assert.equal(stand.besitzer[2 * spalten], 0);
   });
 
   it('laeuft auch, wenn nichts mehr zu holen ist', () => {

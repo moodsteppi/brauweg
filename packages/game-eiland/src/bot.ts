@@ -174,7 +174,7 @@ export function botZug(sicht: EilandSicht): EilandAktion {
    * scheitert.
    */
   const kette = new Map<number, number[]>();
-  for (const [platz, anker] of Object.entries(sicht.kette ?? {})) kette.set(Number(platz), [...anker]);
+  for (const [platz, anker] of Object.entries(sicht.kette)) kette.set(Number(platz), [...anker]);
   for (const [p, anker] of kette) {
     if (amGegner(p) || sicht.umkaempft[p] === true) continue;
     const sichererAnker = anker.find(
@@ -250,25 +250,20 @@ export function botZug(sicht: EilandSicht): EilandAktion {
     .sort((a, b) => b.schluessel - a.schluessel || a.platz - b.platz);
 
   /*
-   * Je Feld zaehlt nur das erste (beste) Vorhaben; ein Kettenfeld wartet,
-   * bis sein vorderes Feld auf dem Zettel steht — deshalb mehrere Durchlaeufe,
-   * solange sich etwas tut.
+   * Je Feld zaehlt nur das erste (beste) Vorhaben. Ein Kettenfeld bringt
+   * sein vorderes Feld mit, falls das noch nicht auf dem Zettel steht — und
+   * kostet dann beides zusammen.
    */
   const zettel = new Map<number, number>();
   let rest = meinBudget;
-  const erledigt = new Set<Vorhaben>();
-  for (let weiter = true; weiter; ) {
-    weiter = false;
-    for (const v of gereiht) {
-      if (erledigt.has(v) || zettel.has(v.platz)) continue;
-      if (v.kacheln <= 0 || v.kacheln > rest) continue;
-      if (v.anker !== undefined && !zettel.has(v.anker)) continue;
-      zettel.set(v.platz, v.kacheln);
-      erledigt.add(v);
-      rest -= v.kacheln;
-      weiter = v.anker === undefined; // Ein neues vorderes Feld kann eine Kette freigeben.
-      if (weiter) break;
-    }
+  for (const v of gereiht) {
+    if (zettel.has(v.platz) || v.kacheln <= 0) continue;
+    const vorne = v.anker !== undefined && !zettel.has(v.anker) ? v.anker : null;
+    const vornePreis = vorne === null ? 0 : (sicht.preis[vorne] ?? 1);
+    if (v.kacheln + vornePreis > rest) continue;
+    if (vorne !== null) zettel.set(vorne, vornePreis);
+    zettel.set(v.platz, v.kacheln);
+    rest -= v.kacheln + vornePreis;
   }
 
   /*
