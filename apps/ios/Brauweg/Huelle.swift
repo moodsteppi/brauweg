@@ -151,6 +151,10 @@ enum Huelle {
             "    teilen: function (daten) { senden('teilen', String(daten)); },",
             "    wachHalten: function (an) { senden('wachHalten', !!an); },",
             "    summen: function (muster) { senden('summen', muster); },",
+            // Nur iOS: Der Client erkennt das Beben an `typeof BrauwegNativ.rumpeln`
+            // und nimmt sonst gebuendelte `vibrate`-Ticks. Nur die zwei Zahlen
+            // gehen durch, damit kein fremdes Objekt in die Bruecke wandert.
+            "    rumpeln: function (d) { d = d || {}; senden('rumpeln', { dauerMs: d.dauerMs, staerke: d.staerke }); },",
             "    pushErlauben: function () { senden('pushErlauben', null); },",
             "    appleAnmelden: function (nonce) { senden('appleAnmelden', String(nonce)); }",
             "  };",
