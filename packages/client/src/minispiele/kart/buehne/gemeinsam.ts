@@ -56,3 +56,18 @@ export function freiVonStrecke(strecke: Strecke, x: number, z: number, abstand: 
   }
   return true;
 }
+
+/** Abstand der Strohballen am Rand (Deko.tsx) — die Blumenbüsche (Rand.tsx) teilen sich dasselbe Raster. */
+export const STROH_ABSTAND = 2.4;
+
+/**
+ * Steht an dieser Stelle der Strohreihe statt eines Ballens ein Blumenbusch?
+ * Jeder dritte Platz auf Feld, Weg und Markt, nicht am Start (Zuschauer).
+ * Hinter den Ballen verschwanden die Büsche aus der Fahrersicht ganz;
+ * im Konzeptbild wechseln Stroh und Blumen sich ab.
+ */
+export function blumenLuecke(s: number, laenge: number, art: string, y: number): boolean {
+  if (s < 40 || s > laenge - 40) return false;
+  if (art !== 'feld' && art !== 'weg' && !(art === 'platz' && y <= 1)) return false;
+  return Math.round(s / STROH_ABSTAND) % 3 === 1;
+}

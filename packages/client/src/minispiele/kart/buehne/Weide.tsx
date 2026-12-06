@@ -25,7 +25,7 @@ import {
 import { hindernisStand } from '../hindernisse';
 import { WAND } from '../physik';
 import type { Rennen } from '../rennen';
-import { abtastungBei, type Hindernis, imWasser, ortAufWeg, type Strecke } from '../strecke';
+import { type Abtastung, abtastungBei, type Hindernis, imWasser, ortAufWeg, type Strecke } from '../strecke';
 import { freiVonStrecke, zufall } from './gemeinsam';
 
 // ---------------------------------------------------------------------------
@@ -238,9 +238,12 @@ function Herdenkuh({ x, y, z, dreh, versatz }: { x: number; y: number; z: number
 // Zaun, Herde, Mühle
 // ---------------------------------------------------------------------------
 
-interface Weideplan {
+export interface Zaunplan {
   pfosten: { x: number; y: number; z: number }[];
   latten: { x: number; y: number; z: number; laenge: number; winkel: number }[];
+}
+
+interface Weideplan extends Zaunplan {
   herde: { x: number; y: number; z: number; dreh: number; versatz: number }[];
   muehle: { x: number; z: number; dreh: number } | null;
 }
@@ -248,26 +251,28 @@ interface Weideplan {
 /** Abstand der Zaunpfosten. */
 const PFOSTEN = 3.2;
 
-function weideplan(strecke: Strecke): Weideplan {
-  const r = zufall(4711);
-  const plan: Weideplan = { pfosten: [], latten: [], herde: [], muehle: null };
-  const L = strecke.laenge;
-  // Zaun auf beiden Seiten, wo die Strecke Weide ist — dort, wo sonst die Strohballen stünden.
+/**
+ * Ein Holzzaun auf beiden Seiten, wo `nimm` gilt, im Abstand `quer` zur
+ * Mitte. Auch die Felder nutzen ihn (Rand.tsx), dort hinter dem Stroh.
+ */
+export function zaunPlan(strecke: Strecke, nimm: (q: Abtastung, s: number) => boolean, quer: (q: Abtastung) => number): Zaunplan {
+  const plan: Zaunplan = { pfosten: [], latten: [] };
   for (const seite of [-1, 1]) {
     let vorher: { x: number; y: number; z: number } | null = null;
-    for (let s = 0; s < L; s += PFOSTEN) {
+    for (let s = 0; s < strecke.laenge; s += PFOSTEN) {
       const q = abtastungBei(strecke, s);
-      if (q.art !== 'weide') {
+      if (!nimm(q, s)) {
         vorher = null;
         continue;
       }
-      const wand = q.halb + WAND + 0.6;
+      const wand = quer(q);
       const o = ortAufWeg(strecke, s, seite * wand);
-      if (!freiVonStrecke(strecke, o.x, o.z, wand - 0.5)) {
+      if (!freiVonStrecke(strecke, o.x, o.z, wand - 0.5) || imWasser(strecke, o.x, o.z)) {
         vorher = null;
         continue;
       }
-      const p = { x: o.x, y: o.y, z: o.z };
+      // Der Zaun steht auf dem Grasstreifen in Fahrbahnhöhe, weiter draußen auf dem Boden.
+      const p = { x: o.x, y: wand > q.halb + WAND + 1.5 ? 0 : o.y, z: o.z };
       plan.pfosten.push(p);
       if (vorher) {
         const dx = p.x - vorher.x;
@@ -279,6 +284,17 @@ function weideplan(strecke: Strecke): Weideplan {
       vorher = p;
     }
   }
+  return plan;
+}
+
+function weideplan(strecke: Strecke): Weideplan {
+  const r = zufall(4711);
+  const plan: Weideplan = { pfosten: [], latten: [], herde: [], muehle: null };
+  const L = strecke.laenge;
+  // Zaun auf beiden Seiten, wo die Strecke Weide ist — dort, wo sonst die Strohballen stünden.
+  const zaun = zaunPlan(strecke, (q) => q.art === 'weide', (q) => q.halb + WAND + 0.6);
+  plan.pfosten = zaun.pfosten;
+  plan.latten = zaun.latten;
   // Die Herde: hinter dem Zaun verstreut, nie im Fluss und nie auf der Fahrbahn.
   let letzte = -Infinity;
   for (let s = 0; s < L; s += 9) {
@@ -317,7 +333,7 @@ const MASS = new Vector3(1, 1, 1);
 const OBEN = new Vector3(0, 1, 0);
 
 /** Der Holzzaun als zwei Instanzenscharen: Pfosten und je zwei Latten. */
-function Zaun({ plan }: { plan: Weideplan }): React.JSX.Element {
+export function Zaun({ plan }: { plan: Zaunplan }): React.JSX.Element {
   const s = useStoffe();
   const pfosten = useRef<InstancedMesh>(null);
   const latten = useRef<InstancedMesh>(null);

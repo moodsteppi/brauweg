@@ -13,7 +13,7 @@ import { useMemo } from 'react';
 import { Modellschar, type Scharteil, useModelle } from '../../golf/neu/stoffe';
 import { WAND } from '../physik';
 import { abtastungBei, imWasser, ortAufWeg, randVon, type Strecke } from '../strecke';
-import { KURS, freiVonStrecke, gradAus, zufall } from './gemeinsam';
+import { KURS, STROH_ABSTAND, blumenLuecke, freiVonStrecke, gradAus, zufall } from './gemeinsam';
 
 interface Dekoplan {
   scharen: Record<string, Scharteil[]>;
@@ -44,10 +44,12 @@ function dekoplan(strecke: Strecke): Dekoplan {
   }
 
   // Ränder: Stroh, wo man ins Gras rutschen kann; auf dem erhöhten Hof Burgmauer.
-  for (let s = 0; s < L; s += 2.4) {
+  for (let s = 0; s < L; s += STROH_ABSTAND) {
     const q = abtastungBei(strecke, s);
     // Auf der Weide steht statt Stroh ein Holzzaun (Weide.tsx).
     if (!randVon(q.art).gras || q.art === 'weide') continue;
+    // Hier steht ein Blumenbusch (Rand.tsx).
+    if (blumenLuecke(s, L, q.art, q.y)) continue;
     const mauer = q.art === 'platz' && q.y > ERHOEHT;
     for (const seite of [-1, 1]) {
       const wand = q.halb + WAND + 0.6;

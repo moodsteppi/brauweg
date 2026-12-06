@@ -162,14 +162,15 @@ const LEDER = { color: '#6b3b1d', roughness: 0.6 } as const;
 function Kotfluegel({ ort, r, breit, holz }: { ort: [number, number, number]; r: number; breit: number; holz: Kachel }): React.JSX.Element {
   return (
     <group position={ort}>
-      {/* Obere Hälfte einer offenen Röhre, Achse quer (z). */}
+      {/* Ein Bogen über dem Rad (gut 130°, nicht die ganze obere Hälfte), Achse quer (z):
+          Als volle Halbröhre sahen die Kotflügel von hinten wie Fässer aus. */}
       <mesh rotation-x={-Math.PI / 2}>
-        <cylinderGeometry args={[r + 0.1, r + 0.1, breit + 0.12, 16, 1, true, -Math.PI / 2, Math.PI]} />
+        <cylinderGeometry args={[r + 0.07, r + 0.07, breit + 0.06, 14, 1, true, -Math.PI * 0.37, Math.PI * 0.74]} />
         <Stoff kachel={holz} rau={0.75} beidseitig />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[0, 0, s * (breit / 2 + 0.06)]}>
-          <torusGeometry args={[r + 0.1, 0.035, 6, 16, Math.PI]} />
+        <mesh key={s} position={[0, 0, s * (breit / 2 + 0.03)]} rotation-z={Math.PI * 0.13}>
+          <torusGeometry args={[r + 0.07, 0.03, 6, 14, Math.PI * 0.74]} />
           <meshStandardMaterial {...MESSING} />
         </mesh>
       ))}
@@ -444,7 +445,7 @@ function leuchte(o: Object3D, wirk: number, farbe: Color): void {
   if (m instanceof MeshStandardMaterial) {
     const basis = (m.userData.basis ??= { farbe: m.emissive.clone(), staerke: m.emissiveIntensity }) as { farbe: Color; staerke: number };
     m.emissive.copy(basis.farbe).lerp(farbe, wirk);
-    m.emissiveIntensity = wirk > 0 ? Math.max(basis.staerke, 1) : basis.staerke;
+    m.emissiveIntensity = wirk > 0 ? Math.max(basis.staerke, 0.8) : basis.staerke;
   }
   for (const kind of o.children) leuchte(kind, wirk, farbe);
 }
@@ -531,8 +532,9 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       t.stufeVorher = k.drift !== 0 ? stufe(k.ladung) : 0;
       t.blitz = Math.max(0, t.blitz - dt);
       const frisch = t.blitz / BLITZ;
-      const flackern = k.boost > 0 ? 0.25 + 0.25 * Math.sin(clock.elapsedTime * 38) : 0;
-      const wirk = Math.min(1, frisch * 0.9 + flackern);
+      const flackern = k.boost > 0 ? 0.1 + 0.12 * Math.sin(clock.elapsedTime * 38) : 0;
+      // „Ein bisschen aufblinken“: nie ganz weiß, das Kart soll erkennbar bleiben.
+      const wirk = Math.min(0.55, frisch * 0.42 + flackern);
       if (wirk > 0 || t.glanzAn) {
         leuchte(g, wirk, t.blitzFarbe);
         t.glanzAn = wirk > 0;
@@ -540,10 +542,10 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       if (t.schein) {
         t.schein.visible = wirk > 0.02;
         // Der Schein wächst beim Einsatz auf und verblasst; solange der Schub läuft, glimmt er weiter.
-        t.schein.scale.setScalar(3.2 + (1 - frisch) * 2.4 * (frisch > 0 ? 1 : 0));
+        t.schein.scale.setScalar(2.6 + (1 - frisch) * 1.6 * (frisch > 0 ? 1 : 0));
         const sm = t.schein.material;
         sm.color.copy(t.blitzFarbe);
-        sm.opacity = Math.min(0.85, frisch * 0.85 + flackern * 0.5);
+        sm.opacity = Math.min(0.6, frisch * 0.6 + flackern * 0.4);
       }
       // Der Schirm klappt auf und wieder zu, statt zu springen.
       t.schirmAuf += ((k.gleiter ? 1 : 0) - t.schirmAuf) * Math.min(1, dt * 9);
