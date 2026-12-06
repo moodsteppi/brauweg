@@ -81,8 +81,9 @@ export default {
   'mememory.warten.verbindung': 'Verbindung wird aufgebaut…',
   'mememory.warten.botStaerke': 'Spielstärke der Bots',
 
-  'mememory.tisch.ki': 'KI',
+  'mememory.tisch.ki': 'Gegner',
   'mememory.tisch.du': 'Du',
+  'mememory.tisch.beginnt': '{name} beginnt',
   'mememory.tisch.sitz': 'Sitz {n}',
   'mememory.tisch.verlassen': 'Spiel verlassen',
   'mememory.tisch.stapel': 'Karten warten auf dem Stapel',

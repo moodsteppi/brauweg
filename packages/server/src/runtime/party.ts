@@ -249,6 +249,21 @@ export function botTaktMs(plattform: number, modul: number | undefined): number 
   return modul === undefined ? plattform : Math.min(plattform, modul);
 }
 
+/**
+ * Wartezeit vor einem Botzug, mit der Startpause des Moduls
+ * (`meta.startpauseMs`, game-api) vor dem ersten Zug der Partie.
+ *
+ * `ersterZug` haengt an der Revision: Der Start schreibt genau einen
+ * Snapshot (Revision 1), jeder Zug einen weiteren. So greift die Pause auch,
+ * wenn der Server zwischen Start und erstem Zug neu startet. Steht die
+ * Laufzeit auf 0 (Tests), bleibt es bei 0 — sonst warteten alle
+ * Mememory-Tests zweieinhalb Sekunden je Partie.
+ */
+export function botWarteMs(takt: number, plattform: number, startpause: number | undefined, ersterZug: boolean): number {
+  if (!ersterZug || startpause === undefined || plattform <= 0) return takt;
+  return Math.max(takt, startpause);
+}
+
 const DEFAULTS = {
   turnTimeoutMs: 60_000,
   // 0,8 s zwischen den Botzuegen: schnell genug, dass der Tisch fliesst,
@@ -948,7 +963,7 @@ export class PartyRuntime {
     if (isBot) {
       party.timer = setTimeout(() => {
         void this.playBot(party, actor);
-      }, this.botTakt(party));
+      }, botWarteMs(this.botTakt(party), this.opts.botDelayMs, party.module.meta.startpauseMs, party.revision <= 1));
       return;
     }
 

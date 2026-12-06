@@ -97,7 +97,8 @@ describe('Mememory im neuen Hub', () => {
       gameId: 'mememory',
       seats: 3,
       fillWithBots: true,
-      config: { paare: 12, botStufen: { 1: 'mittel', 2: 'experte' } },
+      // Vorgabe seit dem 06.12.2026: schwer.
+      config: { paare: 12, botStufen: { 1: 'schwer', 2: 'experte' } },
     });
   });
 

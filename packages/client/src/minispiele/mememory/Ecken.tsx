@@ -28,7 +28,6 @@ export function Ecken({
   eigenerSitz,
   punkte,
   nameVon,
-  stufeVon,
   dran,
 }: {
   /** Die Sitze des Tisches, aufsteigend. */
@@ -37,15 +36,11 @@ export function Ecken({
   eigenerSitz: number;
   punkte: Readonly<Record<number, number>>;
   nameVon: (sitz: number) => string;
-  /**
-   * Die Spielstaerke eines Bots, fertig zum Anzeigen — oder null fuer einen
-   * Menschen.
-   *
-   * Sie steht NEBEN dem Namen und nicht darin: Am Namen haengt das
-   * Abschneiden bei zu wenig Platz (`text-overflow`), und ein abgeschnittenes
-   * „KI · Schw…" waere schlechter als gar keine Stufe.
+  /*
+   * Bis zum 06.12.2026 stand hier `stufeVon`: die Spielstaerke als
+   * Schildchen neben dem Bot. Seit die Bots echte Namen tragen, verriet
+   * genau das Schildchen den Bot — die Stufe bleibt intern.
    */
-  stufeVon?: (sitz: number) => string | null;
   /** Wer am Zug ist, oder null waehrend einer Schaupause bzw. am Ende. */
   dran: number | null;
 }): React.JSX.Element {
@@ -131,14 +126,6 @@ export function Ecken({
           )}
           <span className="mm-ecke-zeile">
             <span className="mm-ecke-name">{nameVon(sitz)}</span>
-            {/*
-              * Die Stufe steht nur da, wo ein Bot sitzt. An einem Menschen
-              * gaebe es nichts anzuzeigen, und ein leeres Schildchen waere
-              * eine Zeile, die bei zwei Sitzen verschieden hoch ist.
-              */}
-            {stufeVon?.(sitz) && (
-              <span className="mm-ecke-stufe">{stufeVon(sitz)}</span>
-            )}
             <span className="mm-ecke-trenner" aria-hidden="true">
               ·
             </span>
