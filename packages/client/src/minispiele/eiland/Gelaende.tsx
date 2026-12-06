@@ -164,6 +164,42 @@ const FLUSS_UFER = 'rgba(40, 60, 20, 0.22)';
 const HOLZ = '#a7784a';
 const HOLZ_DUNKEL = '#6d4a2b';
 
+const STEIN = '#8c8273';
+
+/**
+ * Wie die Bruecke liegt, als Drehung der waagrechten Grundform in Grad.
+ *
+ * Sie fuehrt immer QUER ueber den Lauf, von Ufer zu Ufer:
+ * - gerader Lauf oben–unten: waagrecht (0), links–rechts: senkrecht (90);
+ * - am Knick diagonal ueber die Biegung, von der Innen- zur Aussenecke.
+ *   Bis zum 06.12.2026 lag sie dort waagrecht und endete mit einem Ende
+ *   mitten im abgehenden Arm — eine Bruecke, die ins Wasser fuehrt. Ueber
+ *   das gerade Stueck eines Arms gelegt passte sie nicht aufs Feld: Der Arm
+ *   ist nur halb so lang wie die Bruecke.
+ * - Quelle (ein Arm) wie der gerade Lauf in dessen Richtung.
+ * - Gabelung (drei, vier Arme): quer zum durchgehenden Lauf. Sauber geht
+ *   es dort nicht; die Karte legt den Fluss als einen Lauf ohne Abzweig.
+ */
+export function brueckenlage(richtungen: number): 0 | 90 | 45 | -45 {
+  const senkrecht = (richtungen & (OBEN | UNTEN)) !== 0;
+  const waagrecht = (richtungen & (LINKS | RECHTS)) !== 0;
+  if (senkrecht && waagrecht && anzahlBits(richtungen) === 2) {
+    // Biegung oben–rechts oder unten–links: von links unten nach rechts oben.
+    return richtungen === (OBEN | RECHTS) || richtungen === (UNTEN | LINKS) ? -45 : 45;
+  }
+  // Durchgehend links–rechts (gerade oder mit Abzweig nach einer Seite).
+  const durchWaagrecht = (richtungen & (LINKS | RECHTS)) === (LINKS | RECHTS);
+  const durchSenkrecht = (richtungen & (OBEN | UNTEN)) === (OBEN | UNTEN);
+  if (waagrecht && (!senkrecht || (durchWaagrecht && !durchSenkrecht))) return 90;
+  return 0;
+}
+
+function anzahlBits(n: number): number {
+  let k = 0;
+  for (let m = n; m > 0; m >>= 1) k += m & 1;
+  return k;
+}
+
 /**
  * Ein Fluss: ein Band von der Mitte zu jeder Seite, zu der er weiterlaeuft.
  * Weil jedes Nachbarfeld sein Band bis an dieselbe Kante zieht, schliessen
@@ -181,8 +217,7 @@ function Fluss({ richtungen, bruecke }: { richtungen: number; bruecke: boolean }
     return stuecke;
   };
   const weiher = richtungen === 0;
-  // Die Bruecke liegt QUER zum Lauf: Fliesst er waagrecht, steht sie senkrecht.
-  const waagrecht = (richtungen & (LINKS | RECHTS)) !== 0 && (richtungen & (OBEN | UNTEN)) === 0;
+  const lage = brueckenlage(richtungen);
   return (
     <>
       <g fill={FLUSS_UFER}>
@@ -194,7 +229,11 @@ function Fluss({ richtungen, bruecke }: { richtungen: number; bruecke: boolean }
         <circle cx="12" cy="12" r={weiher ? 5.2 : 3} />
       </g>
       {bruecke && (
-        <g transform={waagrecht ? 'rotate(90 12 12)' : undefined}>
+        <g transform={lage === 0 ? undefined : `rotate(${lage} 12 12)`}>
+          {/* Widerlager: ein Steinsockel an jedem Ufer, damit die Bruecke
+              sichtbar AUFLIEGT statt ueber dem Gras zu schweben. */}
+          <rect x="2.9" y="8.2" width="2.6" height="7.6" rx="0.6" fill={STEIN} />
+          <rect x="18.5" y="8.2" width="2.6" height="7.6" rx="0.6" fill={STEIN} />
           <rect x="4.2" y="8.6" width="15.6" height="6.8" rx="0.8" fill={HOLZ} />
           {/* Bohlen: drei Fugen quer zur Fahrbahn. */}
           <path d="M8 8.6v6.8M12 8.6v6.8M16 8.6v6.8" stroke={HOLZ_DUNKEL} strokeOpacity=".55" strokeWidth=".7" />
