@@ -211,6 +211,12 @@ export class PushAnlaesse {
     this.merke(this.zustellen('browort', konten, null, 'browort', null));
   }
 
+  /** Morgen-Erinnerung ans Adventstuerchen (push/kalender-erinnerung.ts). */
+  kalenderErinnern(tag: number, spiel: string, konten: readonly string[]): void {
+    if (this.aus.has('kalender') || konten.length === 0) return;
+    this.merke(this.zustellen('kalender', konten, null, spiel, null, { tag }));
+  }
+
   /** Das ausgeloste Mitglied waehlt heute das Clanwort. */
   clanwortWaehlen(konto: string): void {
     if (this.aus.has('clanwort')) return;
@@ -265,7 +271,7 @@ export class PushAnlaesse {
     tableId: string | null,
     gameId: string,
     name: string | null,
-    { trotzVordergrund = false }: { trotzVordergrund?: boolean } = {},
+    { trotzVordergrund = false, tag }: { trotzVordergrund?: boolean; tag?: number } = {},
   ): Promise<void> {
     if (this.aus.has(anlass)) return;
     const jetzt = this.jetzt();
@@ -291,7 +297,7 @@ export class PushAnlaesse {
     // Englisch nebeneinander, und dieselbe Mitteilung geht an beide.
     const sprachen = await this.sprachenDer([...new Set(geraete.map((g) => g.accountId))]);
     const mitteilungIn = (sprache: Sprache): Mitteilung => {
-      const { titel, text } = mitteilungstext(anlass, { gameId, name }, sprache);
+      const { titel, text } = mitteilungstext(anlass, { gameId, name, tag }, sprache);
       return {
         titel,
         text,
