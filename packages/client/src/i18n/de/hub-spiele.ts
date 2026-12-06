@@ -27,7 +27,7 @@ export default {
   'spielwahl.zusatz.mememory': 'Meme-Memory',
   'spielwahl.zusatz.easypoker': 'Hold’em',
   'spielwahl.zusatz.filler': 'Flächen im Nebel',
-  'spielwahl.zusatz.eiland': 'Landnahme im Nebel',
+  'spielwahl.zusatz.eiland': 'Landnahme zu zweit',
   'spielwahl.zusatz.golf': 'Minigolf in Echtzeit',
   'spielwahl.zusatz.brocooked': 'Küche in Echtzeit',
   'spielwahl.zusatz.tafelrunde': 'Auto-Battler',

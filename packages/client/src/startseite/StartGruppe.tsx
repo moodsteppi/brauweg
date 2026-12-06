@@ -1407,7 +1407,10 @@ export function ModusBlatt({
                 eine eigene Zeile und dieselbe Breite. Das Zahnrad allein war zu
                 klein, um gefunden zu werden (Tom, 05.12.2026). */}
             <div className="sg-wahlknoepfe">
-            {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory')) &&
+            {/* Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur
+                noch die offene Karte): Dann zeigt der Knopf ein Blatt mit einem
+                schon gedrückten Chip. Er bleibt, wenn es Runden zu wählen gibt. */}
+            {((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory')) &&
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
                 onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />
@@ -1552,7 +1555,7 @@ export function ModusBlatt({
                 type="button"
                 className="sg-modus-kachel"
                 data-passt={p.art}
-                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
+                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
                 <strong>{m.name}</strong>

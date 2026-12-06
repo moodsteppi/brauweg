@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  type Gestenkarte,
-  SELBER_FLECK,
-  haengtZusammen,
-  laufe,
-  selberFleck,
-  treffer,
-  waehlbarMit,
-  zelleVon,
-} from './gesten';
+import { type Gestenkarte, laufe, treffer, zelleVon } from './gesten';
 
 /*
  * Die Karte fuer alle Proben: 5 x 5, Sitz 0 haelt die Ecke unten links (20),
@@ -21,77 +12,40 @@ import {
  *   5  6  7  8  9
  *  10 11 12 13 14
  *  15 16 17 18 19
- *  20 21 ~~ 23 24     20 = eigen, 22 = Wasser
+ *  20 21 ~~ 23 24     20 = eigen, 22 = Wasser; Ziele 15, 21 (Rand) und 20 (eigen)
  */
-const GRAS = 0;
-const WASSER = 1;
 const spalten = 5;
-const zeilen = 5;
-const gelaende = Array.from({ length: 25 }, (_, i) => (i === 22 ? WASSER : GRAS));
-const besitzer = Array.from({ length: 25 }, (_, i) => (i === 20 ? 0 : null));
-const karte: Gestenkarte = { spalten, zeilen, gelaende, besitzer, waehlbar: [15, 21] };
+const karte: Gestenkarte = { spalten, zeilen: 5 };
+const ziele = new Set([15, 20, 21]);
 const gleich = (zelle: number): number => zelle;
 const mitte = (zelle: number) => ({ u: (zelle % spalten) + 0.5, v: Math.floor(zelle / spalten) + 0.5 });
 
-describe('waehlbarMit', () => {
-  it('nimmt den Rand des Gebiets und den Rand der Auswahl, nie die Auswahl selbst', () => {
-    expect([...waehlbarMit(karte, [])].sort()).toEqual([15, 21]);
-    // 21 auf dem Zettel: 16 und 22 grenzen daran — 22 ist Wasser und faellt weg.
-    expect([...waehlbarMit(karte, [21])].sort()).toEqual([15, 16]);
-  });
-});
-
-describe('haengtZusammen', () => {
-  it('laesst fallen, was nur ueber das abgewaehlte Feld erreichbar war', () => {
-    // 21 -> 16 -> 17 ist ein Vorstoss; ohne 16 haengt 17 in der Luft.
-    expect(haengtZusammen(karte, 0, [21, 17])).toEqual([21]);
-    expect(haengtZusammen(karte, 0, [21, 16, 17])).toEqual([21, 16, 17]);
-  });
-});
-
 describe('treffer — die gewichteten Trefferflaechen', () => {
-  it('trifft in der Mitte eines gewaehlten Feldes das Feld selbst', () => {
-    expect(treffer(karte, [21], 6, gleich, mitte(21), 21)).toBe(21);
+  it('trifft in der Mitte eines Ziels das Ziel selbst', () => {
+    expect(treffer(karte, ziele, new Set(), false, gleich, mitte(21), 21)).toBe(21);
   });
 
-  it('meint am Rand eines gewaehlten Feldes den waehlbaren Nachbarn', () => {
-    // Finger bei 88 % der Breite von 21, Richtung 16 liegt oben: rechts ist
-    // Wasser (tot), oben 16 ist waehlbar. Oben-Rand von 21 -> 16.
-    expect(treffer(karte, [21], 6, gleich, { u: 1.5, v: 4.12 }, 21)).toBe(16);
-    // Rechts-Rand von 21 -> bleibt 21: 22 ist Wasser und zieht nicht.
-    expect(treffer(karte, [21], 6, gleich, { u: 1.88, v: 4.5 }, 21)).toBe(21);
-  });
-
-  it('haelt die inneren zwei Drittel eines gewaehlten Feldes frei', () => {
-    // Bei 1 gegen 0,5 liegt die Grenze ein Drittel Feldbreite von der Mitte
-    // entfernt: Der Nachbar reicht also ein Sechstel weit hinein.
-    expect(treffer(karte, [21], 6, gleich, { u: 1.5, v: 4.2 }, 21)).toBe(21);
-    expect(treffer(karte, [21], 6, gleich, { u: 1.5, v: 4.14 }, 21)).toBe(16);
-  });
-
-  it('laesst ein waehlbares Feld in ein totes hineinreichen', () => {
-    // Tipp knapp im Wasser (22), links davon liegt das waehlbare 21.
-    expect(treffer(karte, [], 6, gleich, { u: 2.15, v: 4.5 }, 22)).toBe(21);
+  it('laesst ein Ziel in ein totes Feld hineinreichen', () => {
+    // Tipp knapp im Wasser (22), links davon liegt das Ziel 21.
+    expect(treffer(karte, ziele, new Set(), false, gleich, { u: 2.15, v: 4.5 }, 22)).toBe(21);
     // Mitten im Wasser bleibt es Wasser — dort passiert dann nichts.
-    expect(treffer(karte, [], 6, gleich, mitte(22), 22)).toBe(22);
+    expect(treffer(karte, ziele, new Set(), false, gleich, mitte(22), 22)).toBe(22);
   });
 
-  it('zieht nicht mehr zum Nachbarn, wenn das Kontingent voll ist', () => {
-    // Mit vollem Zettel ist kein Nachbar mehr waehlbar; der Rand von 21
-    // gehoert wieder 21 — ein Tipp dort will abwaehlen.
-    expect(treffer(karte, [21], 1, gleich, { u: 1.5, v: 4.12 }, 21)).toBe(21);
+  it('meint bei vollem Zettel nur noch belegte Felder', () => {
+    // Am oberen Rand von 21 liegt 16 (kein Ziel): bleibt 21.
+    expect(treffer(karte, ziele, new Set([21]), true, gleich, { u: 1.5, v: 4.12 }, 21)).toBe(21);
+    // Knapp in 16 hinein, 21 belegt und alles verteilt: 21 zieht.
+    expect(treffer(karte, ziele, new Set([21]), true, gleich, { u: 1.5, v: 3.85 }, 16)).toBe(21);
+    // Am Rand zwischen 15 (frei) und 20 (belegt) gewinnt bei vollem Zettel 20.
+    expect(treffer(karte, ziele, new Set([20]), true, gleich, { u: 0.5, v: 3.9 }, 15)).toBe(20);
   });
 
   it('rechnet mit der Drehung der Karte fuer Sitz 1', () => {
-    // Fuer Sitz 1 ist Anzeigeindex i der Platz 24 - i. Der Rand liegt dann
-    // bei den Anzeigeindizes 9 (Platz 15) und 3 (Platz 21).
+    // Fuer Sitz 1 ist Anzeigeindex i der Platz 24 - i: Platz 21 liegt bei 3.
     const gedreht = (zelle: number): number => 24 - zelle;
-    // Tipp am unteren Rand der Anzeigezelle 8 (= Platz 16, waehlbar nach 21):
-    // darunter liegt Anzeigezelle 13 (Platz 11, tot) — es bleibt 8.
-    expect(treffer(karte, [21], 6, gedreht, { u: 3.5, v: 1.9 }, 8)).toBe(8);
-    // Tipp am oberen Rand von Anzeigezelle 3 (= Platz 21, gewaehlt): darueber
-    // liegt nichts — es bleibt bei 3, dem Abwaehlen.
-    expect(treffer(karte, [21], 6, gedreht, { u: 3.5, v: 0.1 }, 3)).toBe(3);
+    // Knapp unter Anzeigezelle 3, in Zelle 8 (Platz 16, tot): 3 zieht.
+    expect(treffer(karte, ziele, new Set(), false, gedreht, { u: 3.5, v: 1.15 }, 8)).toBe(3);
   });
 });
 
@@ -139,12 +93,7 @@ describe('laufe — ein Wischen ueber die Karte', () => {
   });
 });
 
-describe('selberFleck und zelleVon', () => {
-  it('erkennt einen zweiten Tipp an derselben Stelle', () => {
-    expect(selberFleck({ u: 1.8, v: 4.5 }, { u: 1.9, v: 4.6 })).toBe(true);
-    expect(selberFleck({ u: 1.8, v: 4.5 }, { u: 1.8 + SELBER_FLECK, v: 4.5 })).toBe(false);
-  });
-
+describe('zelleVon', () => {
   it('findet die Zelle unter dem Finger und nichts ausserhalb der Karte', () => {
     expect(zelleVon(karte, { u: 1.2, v: 4.9 })).toBe(21);
     expect(zelleVon(karte, { u: -0.1, v: 2 })).toBeNull();

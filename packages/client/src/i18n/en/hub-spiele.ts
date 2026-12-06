@@ -25,7 +25,7 @@ export default {
   'spielwahl.zusatz.mememory': 'Meme memory',
   'spielwahl.zusatz.easypoker': 'Hold’em',
   'spielwahl.zusatz.filler': 'Territory in the fog',
-  'spielwahl.zusatz.eiland': 'Land grab in the fog',
+  'spielwahl.zusatz.eiland': 'Land grab for two',
   'spielwahl.zusatz.golf': 'Real-time mini golf',
   'spielwahl.zusatz.brocooked': 'Real-time kitchen chaos',
   'spielwahl.zusatz.tafelrunde': 'Auto battler',

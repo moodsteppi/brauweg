@@ -8,6 +8,11 @@
  * will.
  *
  * Zweitbeschreibung mit Absicht; warum, steht in src/vertrag/README.md.
+ *
+ * Seit dem 06.12.2026 (E1, nur noch die offene Karte) liest der Client
+ * `variante` nicht mehr. Dass das Modul es weiter schickt (die Spielart-
+ * Mechanik der Plattform verlangt `config.variante`), stoert den Vertrag
+ * nicht: Er verlangt nur, dass jedes Client-Feld im Modul steht.
  */
 
 /** Sicht des Moduls, siehe packages/game-eiland/src/sicht.ts. */
@@ -15,8 +20,6 @@ export interface EilandSicht {
   ich: number | null;
   spalten: number;
   zeilen: number;
-  /** Seit dem 06.12.2026 immer 'klar' — siehe packages/game-eiland/src/regeln.ts. */
-  variante: EilandVariante;
   /**
    * 0 Gras, 1 Wasser, 2 Berg, 3 Fluss. Ohne Nebel (seit dem 06.12.2026) nie
    * null; der Typ laesst null zu, damit die Zeichnung fuer alte Daten
@@ -92,6 +95,3 @@ export type EilandErgebnis =
   | 'verstaerkt'
   | 'gebrochen'
   | 'nichts';
-
-/** Die beiden Spielarten, siehe packages/game-eiland/src/regeln.ts. */
-export type EilandVariante = 'nebel' | 'klar';

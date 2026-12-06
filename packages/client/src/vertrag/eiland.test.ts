@@ -15,11 +15,14 @@ import {
  * Vertrag zwischen der Client-Sicht von Eiland und dem Modul.
  *
  * Eiland ist der Fall, in dem die Lücke am längsten unsichtbar bliebe: Der
- * Bildschirm zeichnet ausschließlich, was in der Sicht steht — was hinter dem
- * Nebel liegt, kennt er gar nicht. Fällt `waehlbar` weg, ist kein einziges
- * Feld mehr anwählbar und der Spieler kommt nicht aus der Runde; fällt
- * `flussRichtungen` weg, laufen die Flüsse als lose Stücke über die Karte.
- * Beides sieht am Tisch nach Absicht aus.
+ * Bildschirm zeichnet ausschließlich, was in der Sicht steht. Fällt
+ * `waehlbar` weg, ist kein einziges Feld mehr anwählbar und der Spieler kommt
+ * nicht aus der Runde; fällt `flussRichtungen` weg, laufen die Flüsse als
+ * lose Stücke über die Karte. Beides sieht am Tisch nach Absicht aus.
+ *
+ * `variante`, `sichtweite` und `grau` stehen seit dem 06.12.2026 nicht mehr
+ * in der Liste: Mit dem Nebel (E1) liest der Bildschirm sie nicht mehr
+ * (`variante` schickt das Modul weiter, siehe minispiele/eiland/sicht.ts).
  */
 
 // ---------------------------------------------------------------------------
@@ -50,7 +53,6 @@ const FELDER = [
   'ich',
   'spalten',
   'zeilen',
-  'variante',
   'gelaende',
   'flussRichtungen',
   'ornament',
