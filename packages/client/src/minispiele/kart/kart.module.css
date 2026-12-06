@@ -484,6 +484,12 @@
 .fach {
   position: relative;
 }
+.fachZeichen,
+.itemKnopf {
+  /* Die Item-Bilder sind SVG (ItemBild.tsx), keine Schrift: mittig setzen statt nach der Grundlinie. */
+  display: grid;
+  place-items: center;
+}
 .fach[data-dreht] .fachZeichen {
   filter: blur(0.6px);
   opacity: 0.85;

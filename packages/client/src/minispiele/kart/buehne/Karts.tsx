@@ -18,15 +18,17 @@ import {
   Color,
   type Group,
   type Mesh,
+  MeshStandardMaterial,
   type Object3D,
   type Points,
+  type Sprite,
   Quaternion,
   Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import { BILDER, Stoff, useGemalt, useKacheln } from '../../golf/neu/stoffe';
+import { BILDER, type Kachel, Stoff, useGemalt, useKacheln } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
 import { KURS } from './gemeinsam';
@@ -48,7 +50,7 @@ export interface Anzeigeort {
 export function anzeigeOrt(k: Kart, aus: Anzeigeort): Anzeigeort {
   if (k.rettung <= 0) {
     aus.x = k.x;
-    aus.y = k.y + k.hupf;
+    aus.y = k.y;
     aus.z = k.z;
     aus.rich = k.rich;
     aus.rettung = -1;
@@ -133,92 +135,206 @@ function Fahrerfigur({ vorlage, skin }: { vorlage: Figurvorlage | null; skin: Sk
   );
 }
 
-function Rad({ ort, r, breit }: { ort: [number, number, number]; r: number; breit: number }): React.JSX.Element {
+function Rad({ ort, r, breit, seite }: { ort: [number, number, number]; r: number; breit: number; seite: number }): React.JSX.Element {
   return (
     <group position={ort}>
       <mesh rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[r, r, breit, 18]} />
+        <cylinderGeometry args={[r, r, breit, 20]} />
         <meshStandardMaterial color="#2a2522" roughness={0.9} />
       </mesh>
-      <mesh rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[r * 0.5, r * 0.5, breit + 0.02, 12]} />
-        <meshStandardMaterial color="#e2b25a" roughness={0.35} metalness={0.55} emissive="#6b4a12" emissiveIntensity={0.5} />
+      {/* Messingfelge mit Ring, nach außen gewölbt wie im Konzeptbild. */}
+      <mesh rotation-x={Math.PI / 2} position={[0, 0, seite * 0.02]}>
+        <cylinderGeometry args={[r * 0.52, r * 0.52, breit + 0.02, 14]} />
+        <meshStandardMaterial {...MESSING} />
+      </mesh>
+      <mesh position={[0, 0, seite * (breit / 2 + 0.02)]}>
+        <torusGeometry args={[r * 0.62, r * 0.09, 6, 18]} />
+        <meshStandardMaterial {...MESSING} />
       </mesh>
     </group>
   );
 }
 
 const MESSING = { color: '#e2b25a', roughness: 0.35, metalness: 0.55, emissive: '#6b4a12', emissiveIntensity: 0.5 } as const;
+const LEDER = { color: '#6b3b1d', roughness: 0.6 } as const;
+
+/** Holzkotflügel über einem Rad: eine halbe Röhre, darauf eine Messingleiste. */
+function Kotfluegel({ ort, r, breit, holz }: { ort: [number, number, number]; r: number; breit: number; holz: Kachel }): React.JSX.Element {
+  return (
+    <group position={ort}>
+      {/* Ein Bogen über dem Rad (gut 130°, nicht die ganze obere Hälfte), Achse quer (z):
+          Als volle Halbröhre sahen die Kotflügel von hinten wie Fässer aus. */}
+      <mesh rotation-x={-Math.PI / 2}>
+        <cylinderGeometry args={[r + 0.07, r + 0.07, breit + 0.06, 14, 1, true, -Math.PI * 0.37, Math.PI * 0.74]} />
+        <Stoff kachel={holz} rau={0.75} beidseitig />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, 0, s * (breit / 2 + 0.03)]} rotation-z={Math.PI * 0.13}>
+          <torusGeometry args={[r + 0.07, 0.03, 6, 14, Math.PI * 0.74]} />
+          <meshStandardMaterial {...MESSING} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 
 /**
- * Ein Kart wie auf dem Konzeptbild: Holzwanne mit Messing, dicke Reifen,
- * vorn ein goldener Fisch. Lokal zeigt +X nach vorn.
+ * Ein Kart wie auf dem Konzeptbild (06.12. abends nachgeschärft): Holzwanne
+ * mit Kotflügeln über jedem Rad, runde Motorhaube in Fahrerfarbe,
+ * Messinggrill mit Stäben, Scheinwerfer in Messingringen, Lenkrad, goldener
+ * Fisch auf der Haube, hinten Messingachse und zwei Auspuffrohre. Lokal
+ * zeigt +X nach vorn.
+ *
+ * Sparsam mit Teilen: Jedes ist ein Zeichenaufruf, und es fahren vier Karts.
  */
 function KartModell({ farbe, figur, skin, vorderrad }: { farbe: string; figur: Figurvorlage | null; skin: Skin; vorderrad: React.RefObject<(Group | null)[]> }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['bande']);
   return (
     <group>
-      <mesh position={[0, 0.42, 0]}>
-        <boxGeometry args={[2.1, 0.42, 1.25]} />
+      {/* Wanne */}
+      <mesh position={[-0.15, 0.44, 0]}>
+        <boxGeometry args={[1.75, 0.4, 1.08]} />
         <Stoff kachel={kacheln.bande} rau={0.75} />
       </mesh>
-      <mesh position={[0.95, 0.5, 0]}>
-        <boxGeometry args={[0.75, 0.36, 1.1]} />
-        <meshStandardMaterial color={farbe} roughness={0.45} metalness={0.1} />
-      </mesh>
+      {/* Seitenleisten in Fahrerfarbe mit Messingkante */}
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[-0.1, 0.5, s * 0.68]}>
-          <boxGeometry args={[1.5, 0.3, 0.12]} />
-          <meshStandardMaterial color={farbe} roughness={0.45} />
+        <group key={s}>
+          <mesh position={[-0.2, 0.52, s * 0.56]}>
+            <boxGeometry args={[1.45, 0.24, 0.08]} />
+            <meshStandardMaterial color={farbe} roughness={0.45} />
+          </mesh>
+          <mesh position={[-0.2, 0.66, s * 0.57]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.035, 0.035, 1.45, 6]} />
+            <meshStandardMaterial {...MESSING} />
+          </mesh>
+        </group>
+      ))}
+      {/* Runde Motorhaube */}
+      <mesh position={[0.72, 0.56, 0]} rotation-z={Math.PI / 2} scale={[0.8, 1, 1.45]}>
+        <capsuleGeometry args={[0.32, 0.42, 6, 14]} />
+        <meshStandardMaterial color={farbe} roughness={0.4} metalness={0.1} />
+      </mesh>
+      {/* Grill: Messingrahmen, dunkle Stäbe */}
+      <mesh position={[1.27, 0.52, 0]}>
+        <boxGeometry args={[0.1, 0.4, 0.6]} />
+        <meshStandardMaterial {...MESSING} />
+      </mesh>
+      <mesh position={[1.325, 0.52, 0]}>
+        <boxGeometry args={[0.02, 0.3, 0.48]} />
+        <meshStandardMaterial color="#2b1d14" roughness={0.8} />
+      </mesh>
+      {[-0.16, 0, 0.16].map((z) => (
+        <mesh key={z} position={[1.34, 0.52, z]}>
+          <boxGeometry args={[0.03, 0.3, 0.04]} />
+          <meshStandardMaterial {...MESSING} />
         </mesh>
       ))}
-      {/* Sitzlehne: niedrig, sonst verdeckt sie von hinten den ganzen Pinguin. */}
-      <mesh position={[-0.78, 0.76, 0]}>
-        <boxGeometry args={[0.14, 0.36, 0.86]} />
-        <meshStandardMaterial color="#6b3b1d" roughness={0.6} />
-      </mesh>
-      <mesh position={[0.35, 0.95, 0]} rotation-z={-0.9}>
-        <torusGeometry args={[0.2, 0.04, 8, 20]} />
-        <meshStandardMaterial color="#6b3b1d" />
-      </mesh>
-      <mesh position={[-1.12, 0.38, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.08, 0.08, 1.5, 10]} />
+      {/* Scheinwerfer in Messingringen */}
+      {[-1, 1].map((s) => (
+        <group key={`l${s}`} position={[1.18, 0.62, s * 0.4]} rotation-y={Math.PI / 2}>
+          <mesh>
+            <torusGeometry args={[0.12, 0.04, 6, 16]} />
+            <meshStandardMaterial {...MESSING} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.1, 12, 8]} />
+            <meshStandardMaterial color="#fff3c4" emissive="#ffd36b" emissiveIntensity={1.4} />
+          </mesh>
+        </group>
+      ))}
+      {/* Stoßstange */}
+      <mesh position={[1.38, 0.3, 0]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.06, 0.06, 1.25, 8]} />
         <meshStandardMaterial {...MESSING} />
       </mesh>
-      <mesh position={[-1.05, 0.72, 0.42]} rotation-z={Math.PI / 2 + 0.35}>
-        <cylinderGeometry args={[0.09, 0.12, 0.5, 10]} />
-        <meshStandardMaterial {...MESSING} />
-      </mesh>
-      <group position={[1.15, 0.8, 0]}>
+      {/* Goldener Fisch auf einem Stiel */}
+      <group position={[0.95, 0.98, 0]}>
+        <mesh position={[0, -0.1, 0]}>
+          <cylinderGeometry args={[0.025, 0.04, 0.16, 6]} />
+          <meshStandardMaterial {...MESSING} />
+        </mesh>
         <mesh scale={[1.6, 0.9, 0.55]}>
-          <sphereGeometry args={[0.13, 14, 10]} />
+          <sphereGeometry args={[0.12, 14, 10]} />
           <meshStandardMaterial color="#f2c230" roughness={0.3} metalness={0.5} emissive="#7a5a10" emissiveIntensity={0.4} />
         </mesh>
-        <mesh position={[-0.24, 0, 0]} rotation-z={Math.PI / 2}>
-          <coneGeometry args={[0.1, 0.16, 3]} />
+        <mesh position={[-0.22, 0, 0]} rotation-z={Math.PI / 2}>
+          <coneGeometry args={[0.09, 0.14, 3]} />
           <meshStandardMaterial color="#f2c230" roughness={0.3} metalness={0.5} />
         </mesh>
       </group>
-      {[-1, 1].map((s) => (
-        <mesh key={`l${s}`} position={[1.33, 0.55, s * 0.38]}>
-          <sphereGeometry args={[0.1, 10, 8]} />
-          <meshStandardMaterial color="#fff3c4" emissive="#ffd36b" emissiveIntensity={1.2} />
+      {/* Lenkrad: Kranz, Speichen, Säule — schräg zum Fahrer hin */}
+      <group position={[0.36, 0.98, 0]} rotation-z={0.55}>
+        <mesh rotation-y={Math.PI / 2}>
+          <torusGeometry args={[0.2, 0.035, 8, 20]} />
+          <meshStandardMaterial {...LEDER} />
         </mesh>
-      ))}
-      <Rad ort={[-0.72, 0.44, 0.78]} r={0.44} breit={0.42} />
-      <Rad ort={[-0.72, 0.44, -0.78]} r={0.44} breit={0.42} />
-      {[0.78, -0.78].map((z, i) => (
-        <group
-          key={z}
-          position={[0.78, 0.36, z]}
-          ref={(g) => {
-            vorderrad.current[i] = g;
-          }}
-        >
-          <Rad ort={[0, 0, 0]} r={0.36} breit={0.34} />
+        <mesh>
+          <boxGeometry args={[0.03, 0.38, 0.03]} />
+          <meshStandardMaterial {...MESSING} />
+        </mesh>
+        <mesh position={[0.2, 0, 0]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.03, 0.03, 0.4, 6]} />
+          <meshStandardMaterial {...MESSING} />
+        </mesh>
+      </group>
+      {/* Sitzlehne aus Leder: niedrig, sonst verdeckt sie von hinten den ganzen Pinguin. */}
+      <mesh position={[-0.8, 0.8, 0]}>
+        <boxGeometry args={[0.16, 0.42, 0.82]} />
+        <meshStandardMaterial {...LEDER} />
+      </mesh>
+      <mesh position={[-0.8, 1.01, 0]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.08, 0.08, 0.82, 10]} />
+        <meshStandardMaterial {...LEDER} />
+      </mesh>
+      {/* Heck: Messingleiste, Achse mit Trommel, zwei Auspuffrohre */}
+      <mesh position={[-1.04, 0.62, 0]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.05, 0.05, 1.1, 8]} />
+        <meshStandardMaterial {...MESSING} />
+      </mesh>
+      <mesh position={[-0.72, 0.44, 0]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.07, 0.07, 1.5, 8]} />
+        <meshStandardMaterial color="#5b5048" roughness={0.5} metalness={0.6} />
+      </mesh>
+      <mesh position={[-0.98, 0.36, 0]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.17, 0.17, 0.5, 14]} />
+        <meshStandardMaterial {...MESSING} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={`a${s}`} position={[-1.2, 0.68, s * 0.42]} rotation-z={Math.PI / 2 - 0.3}>
+          <mesh>
+            <cylinderGeometry args={[0.08, 0.11, 0.55, 10]} />
+            <meshStandardMaterial {...MESSING} />
+          </mesh>
+          <mesh position={[0, 0.28, 0]} rotation-x={Math.PI / 2}>
+            <torusGeometry args={[0.08, 0.025, 6, 12]} />
+            <meshStandardMaterial color="#3a2a1a" roughness={0.6} />
+          </mesh>
         </group>
       ))}
-      <Fahrerfigur vorlage={figur} skin={skin} />
+      {/* Räder mit Kotflügeln; die vorderen lenken mit. */}
+      {[0.78, -0.78].map((z) => (
+        <group key={`h${z}`}>
+          <Rad ort={[-0.72, 0.44, z]} r={0.44} breit={0.42} seite={Math.sign(z)} />
+          <Kotfluegel ort={[-0.72, 0.44, z]} r={0.44} breit={0.42} holz={kacheln.bande} />
+        </group>
+      ))}
+      {[0.78, -0.78].map((z, i) => (
+        <group key={z}>
+          <group
+            position={[0.78, 0.36, z]}
+            ref={(g) => {
+              vorderrad.current[i] = g;
+            }}
+          >
+            <Rad ort={[0, 0, 0]} r={0.36} breit={0.34} seite={Math.sign(z)} />
+          </group>
+          <Kotfluegel ort={[0.78, 0.36, z]} r={0.36} breit={0.34} holz={kacheln.bande} />
+        </group>
+      ))}
+      {/* Der Fahrer gehört nicht zum Glanz beim Schub: Seine Stoffe teilen sich alle Pinguine. */}
+      <group userData={{ ohneGlanz: true }}>
+        <Fahrerfigur vorlage={figur} skin={skin} />
+      </group>
     </group>
   );
 }
@@ -314,8 +430,35 @@ const FUNKEN = 360;
 // Stufe 0 (Drift, noch nicht geladen) glimmt nur gelblich; danach die Farben vom Konzeptbild.
 const STUFENFARBE = ['#ffe7a3', '#59b8ff', '#ffab3d', '#c46bff'];
 
+/** So lange blitzt ein Kart auf, wenn ein Schub einsetzt (Sekunden). */
+const BLITZ = 0.5;
+
+/**
+ * Lässt die Kartteile in `farbe` aufleuchten (`wirk` 0–1) und stellt sie bei 0
+ * wieder her. Robin (06.12.): Beim Schub „blinkt man so ein bisschen auf" —
+ * man soll ihn nicht nur an den Düsen sehen. Der Fahrer bleibt aus: Seine
+ * Stoffe teilen sich alle Pinguine, er würde bei jedem Schub überall blinken.
+ */
+function leuchte(o: Object3D, wirk: number, farbe: Color): void {
+  if (o.userData.ohneGlanz) return;
+  const m = (o as Mesh).material;
+  if (m instanceof MeshStandardMaterial) {
+    const basis = (m.userData.basis ??= { farbe: m.emissive.clone(), staerke: m.emissiveIntensity }) as { farbe: Color; staerke: number };
+    m.emissive.copy(basis.farbe).lerp(farbe, wirk);
+    m.emissiveIntensity = wirk > 0 ? Math.max(basis.staerke, 0.8) : basis.staerke;
+  }
+  for (const kind of o.children) leuchte(kind, wirk, farbe);
+}
+
 interface Teile {
   koerper: Group | null;
+  schein: Sprite | null;
+  /** Restzeit des Aufblitzens, die Farbe dazu, und was im letzten Bild war (um den Einsatz zu erkennen). */
+  blitz: number;
+  blitzFarbe: Color;
+  boostVorher: number;
+  stufeVorher: number;
+  glanzAn: boolean;
   schatten: Mesh | null;
   flammen: Group | null;
   schirm: Group | null;
@@ -327,7 +470,24 @@ interface Teile {
 
 export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figur: Figurvorlage | null }): React.JSX.Element {
   const fahrer = rennen.current.fahrer;
-  const teile = useRef<Teile[]>(fahrer.map(() => ({ koerper: null, schatten: null, flammen: null, schirm: null, moewe: null, raeder: [], fluegel: [], schirmAuf: 0 })));
+  const teile = useRef<Teile[]>(
+    fahrer.map(() => ({
+      koerper: null,
+      schein: null,
+      blitz: 0,
+      blitzFarbe: new Color('#ffd25a'),
+      boostVorher: 0,
+      stufeVorher: 0,
+      glanzAn: false,
+      schatten: null,
+      flammen: null,
+      schirm: null,
+      moewe: null,
+      raeder: [],
+      fluegel: [],
+      schirmAuf: 0,
+    })),
+  );
   const funken = useRef<Points>(null);
   const daten = useMemo(() => {
     const ort = new Float32Array(FUNKEN * 3).fill(-999);
@@ -362,6 +522,30 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       if (t.flammen) {
         t.flammen.visible = k.boost > 0;
         t.flammen.scale.set(0.8 + Math.random() * 0.5, 1, 1);
+      }
+      // Schub setzt ein: kurz aufblitzen, in der Farbe der Driftstufe (sonst Gold), danach flackern, solange er läuft.
+      if (k.boost > t.boostVorher + 0.05) {
+        t.blitz = BLITZ;
+        t.blitzFarbe.set(t.stufeVorher > 0 ? STUFENFARBE[t.stufeVorher]! : '#ffd25a');
+      }
+      t.boostVorher = k.boost;
+      t.stufeVorher = k.drift !== 0 ? stufe(k.ladung) : 0;
+      t.blitz = Math.max(0, t.blitz - dt);
+      const frisch = t.blitz / BLITZ;
+      const flackern = k.boost > 0 ? 0.1 + 0.12 * Math.sin(clock.elapsedTime * 38) : 0;
+      // „Ein bisschen aufblinken“: nie ganz weiß, das Kart soll erkennbar bleiben.
+      const wirk = Math.min(0.55, frisch * 0.42 + flackern);
+      if (wirk > 0 || t.glanzAn) {
+        leuchte(g, wirk, t.blitzFarbe);
+        t.glanzAn = wirk > 0;
+      }
+      if (t.schein) {
+        t.schein.visible = wirk > 0.02;
+        // Der Schein wächst beim Einsatz auf und verblasst; solange der Schub läuft, glimmt er weiter.
+        t.schein.scale.setScalar(2.6 + (1 - frisch) * 1.6 * (frisch > 0 ? 1 : 0));
+        const sm = t.schein.material;
+        sm.color.copy(t.blitzFarbe);
+        sm.opacity = Math.min(0.6, frisch * 0.6 + flackern * 0.4);
       }
       // Der Schirm klappt auf und wieder zu, statt zu springen.
       t.schirmAuf += ((k.gleiter ? 1 : 0) - t.schirmAuf) * Math.min(1, dt * 9);
@@ -456,6 +640,16 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
               }}
             >
               <KartModell farbe={f.farbe} figur={figur} skin={f.figur as Skin} vorderrad={{ current: t.raeder }} />
+              <sprite
+                ref={(sp) => {
+                  t.schein = sp;
+                }}
+                position={[0, 0.8, 0]}
+                visible={false}
+                userData={{ ohneGlanz: true }}
+              >
+                <spriteMaterial map={glut} transparent blending={AdditiveBlending} depthWrite={false} opacity={0} />
+              </sprite>
               <group
                 ref={(g) => {
                   t.flammen = g;

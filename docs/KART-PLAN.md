@@ -40,6 +40,8 @@ Bisher reißt der Drift sofort scharf ein. Neu soll er so laufen:
 - **Gas automatisch.** Dazu ein kleiner Knopf zum **Bremsen und Rückwärtsfahren**, damit man an einer Wand nie feststeckt.
 - **Gelände:** Neben der Strecke bremsen Gras, Sand und Schnee, auf Eis gibt es weniger Grip. Wer in Lava, Wasser oder Wolkenloch fällt, wird von der **Rettungsmöwe** zurückgetragen (rund 2 s Verlust).
 - **Sprünge:** Absprung von Kanten und Schanzen. Wer in der Luft den Drift-Knopf antippt, macht einen **Trick** und bekommt bei der Landung Schub.
+- **Hüpfer (seit 06.12. abends):** Drift antippen ist ein echter kleiner Sprung (rund 0,3 s Luft, `HUEPF_VY`), die Driftseite steht beim Abheben fest. Ein flacher Hüpfer gibt keinen Schub. Wer aber an einer Schanze oder Kante hüpft, fliegt höher und bekommt bei der Landung den Trick-Schub. Bots nutzen das an den Schanzen der Hauptstrecke.
+- **Aufblitzen beim Schub:** Setzt ein Schub ein, leuchtet das Kart kurz in der Farbe der Driftstufe (sonst Gold) auf, mit einem Schein drumherum; solange er läuft, flackert es leicht. Der Fahrer leuchtet nicht mit, weil sich alle Pinguine seine Stoffe teilen.
 - **Gleiter:** An großen Abgründen geht ein Rampenring auf, darüber klappt ein **Pinguin-Gleitschirm** aus. Man lenkt in der Luft, steigt über Aufwindfelder auf und landet weich.
 - **Windschatten:** Wer dicht hinter einem anderen fährt, lädt einen kleinen Schub.
 - **Startturbo:** Wer im richtigen Moment der Ampel Gas gibt, bekommt Schub, wer zu früh drückt, dreht durch.
@@ -88,6 +90,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
    - **Kuhweide** (Robin: „Felder mit Weiden … die Kühe"): zwei Kuppen, Holzzaun statt Stroh, Kühe trotten über den Weg und grasen mitten darauf (Treffer = kurzer Dreher, „Muh!"), Herde hinter dem Zaun, Windmühle an der Haarnadel (`buehne/Weide.tsx`).
    - Holzbrücke über den Fluss, Marktplatz mit Ständen, Gassen-Schikane, bergauf zum Vorplatz mit rollenden Fässern.
    - Festschmuck wie im Konzeptbild: Wimpelketten über Vorplatz, Markt und Gasse, Fahnenmasten mit Bannern (`buehne/Festschmuck.tsx`), goldeneres Licht als beim Golf-Burghof.
+   - Dichtere Ränder (`buehne/Rand.tsx`): Jeder dritte Platz der Strohreihe auf Feld, Weg und Markt ist ein Blumenbusch, die Felder säumt dahinter ein Holzzaun.
 2. **Piratenbucht:**
    - Strandkurven, Holzstege über Wasser, Kanonenkugeln.
    - Abkürzung durch die Schmugglerhöhle.
@@ -111,7 +114,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
 
 ## 4. Items (eigene, 8 Stück)
 
-Die Item-Würfel sind Eiskristalle. Wer weiter hinten fährt, bekommt stärkere Items, und je Platz gilt eine eigene Tabelle.
+Die Item-Würfel sind Eiskristalle: gemalte Seiten mit Kristallkante und Eisblume, glühender Kern, Lichtfleck auf der Fahrbahn und Glitzerfunken (`buehne/Bewegtes.tsx`). Im Item-Fach und auf dem Item-Knopf stehen gezeichnete Bilder nach dem Konzeptbild (`ItemBild.tsx`, SVG), keine Emojis. Wer weiter hinten fährt, bekommt stärkere Items, und je Platz gilt eine eigene Tabelle.
 
 | Item | Wirkung | Wer bekommt es |
 | --- | --- | --- |
@@ -136,7 +139,7 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 ## 6. Fahrer und Karts
 
 - **Fahrer:** der eigene 3D-Pinguin mit dem Skin aus dem Spind. Die Bots tragen andere Skins.
-- **Kart:** Grundkart wie in der Probe. Farbe und Teile sind später ein Shop-Thema.
+- **Kart:** wie im Konzeptbild: Holzwanne, Kotflügel über jedem Rad, runde Haube in Fahrerfarbe, Messinggrill, Scheinwerfer, goldener Fisch, Lenkrad, Ledersitz, zwei Auspuffrohre (`buehne/Karts.tsx`). Farbe und Teile sind später ein Shop-Thema.
 - **Fahrerwerte:** keine, alle Karts sind gleich, damit online nur das Können zählt.
 
 ## 7. Bildschirm und Klang

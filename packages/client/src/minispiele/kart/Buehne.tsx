@@ -9,6 +9,7 @@
  * - `Strassenbau` — Fahrbahn je Belag, Tunnel, Wehrgang, Brücken, Wasser,
  *   Startbogen, Turbofelder, Schanzen, Aufwind
  * - `Deko` — Stroh, Häuserzeile, Burgmauer, Türme, Bäume (als Scharen)
+ * - `Weide`, `Festschmuck`, `Rand` — Kuhweide, Wimpel und Fahnen, Blumenbüsche und Feldzaun
  * - `Bewegtes` — Item-Würfel, Fallgitter, Fässer, Heuwagen
  * - `Items` — Schneebälle, Ölflecken, Quallen, Wolken, Schild, Wirbel
  * - `Karts` — Karts, Fahrer, Funken, Gleitschirm, Rettungsmöwe
@@ -26,6 +27,7 @@ import { Festschmuck } from './buehne/Festschmuck';
 import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
+import { Rand } from './buehne/Rand';
 import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
@@ -94,6 +96,7 @@ export function KartBuehne({
       <Deko strecke={strecke} />
       <WeideDeko strecke={strecke} />
       <Festschmuck strecke={strecke} />
+      <Rand strecke={strecke} />
       <Wuerfel rennen={rennen} />
       <Hindernisse rennen={rennen} />
       <Items rennen={rennen} />
