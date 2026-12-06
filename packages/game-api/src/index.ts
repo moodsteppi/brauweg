@@ -337,14 +337,6 @@ export interface GameMeta {
    */
   readonly startpauseMs?: number;
   /**
-   * Reine Bot-Sitze bekommen IMMER einen Namen aus der Namensliste des
-   * Servers (`server/src/botnamen.ts`), nicht nur an Tischen aus der
-   * Mitspielersuche. Mememory setzt es: Dort spielt man meist allein gegen
-   * einen Bot, und „KI" am Gegner machte aus dem Duell eine Uebung.
-   * `isBot` am Sitz bleibt davon unberuehrt.
-   */
-  readonly botsMitNamen?: boolean;
-  /**
    * Zugzeit eines MENSCHEN in diesem Spiel, in Millisekunden.
    *
    * Die Plattform gibt 60 Sekunden je Zug vor (`turnTimeoutMs`), danach zieht

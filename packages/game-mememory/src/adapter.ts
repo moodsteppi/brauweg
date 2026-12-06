@@ -77,11 +77,10 @@ const meta: GameMeta = {
   xpBasisZaehltKarten: false,
   /**
    * Vor dem ersten Zug wartet ein Bot 2,5 s statt 0,8 s: Der Client baut das
-   * Brett auf und zeigt „<Name> beginnt"; vorher war die erste Karte des
+   * Brett auf und zeigt „<Name> beginnt" bzw. „Gegner beginnt"; vorher war die erste Karte des
    * Bots kaum eine Viertelsekunde zu sehen (06.12.2026).
    */
   startpauseMs: 2500,
-  botsMitNamen: true,
 };
 
 export const mememory: GameModule<

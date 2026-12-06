@@ -35,7 +35,6 @@ test('die Startpause verkuerzt nie', () => {
   assert.equal(botWarteMs(800, 800, 100, true), 800);
 });
 
-test('Mememory nennt eine Startpause und benannte Bots', () => {
+test('Mememory nennt eine Startpause', () => {
   assert.ok((mememory.meta.startpauseMs ?? 0) >= 2000);
-  assert.equal(mememory.meta.botsMitNamen, true);
 });

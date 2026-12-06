@@ -1624,9 +1624,9 @@ export function Mememory({
   const namenVon = (sitz: number): string => {
     const platz = tisch.table?.seats.find((eintrag) => eintrag.seat === sitz);
     if (platz?.displayName) return platz.displayName;
-    // Seit dem 06.12.2026 liefert der Server fuer Bots einen Namen
-    // (`meta.botsMitNamen`). Fehlt er doch (alter Tisch), steht „Gegner" da
-    // und nicht mehr „KI".
+    // Liefert der Server keinen Namen (Bots tragen bisher nur an Tischen aus
+    // der Mitspielersuche einen), steht seit dem 06.12.2026 „Gegner" da und
+    // nicht mehr „KI".
     if (platz?.isBot) return t('mememory.tisch.ki');
     return sitz === eigenerSitz ? t('mememory.tisch.du') : tf('mememory.tisch.sitz', { n: sitz + 1 });
   };
