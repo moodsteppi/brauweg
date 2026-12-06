@@ -28,6 +28,7 @@
  * BotLevel in game-api).
  */
 
+import { istBegehbar } from './karte.js';
 import type { EilandAktion } from './partie.js';
 import type { EilandSicht } from './sicht.js';
 
@@ -94,7 +95,7 @@ export function botZug(sicht: EilandSicht): EilandAktion {
   const amGegner = (p: number): boolean =>
     nachbarn(p, spalten, zeilen).some((n) => istGegner(n));
   const freiesLand = (p: number): boolean =>
-    besitzer[p] === null && (gelaende[p] === 0 || gelaende[p] === 3);
+    besitzer[p] === null && istBegehbar(gelaende[p]);
   const haus = (p: number): boolean =>
     (ornament[p] !== null && ornament[p] !== undefined) ||
     (bauwerk[p] !== null && bauwerk[p] !== undefined);
@@ -170,8 +171,16 @@ export function botZug(sicht: EilandSicht): EilandAktion {
     const angriffZuletzt = zuletztVon(p, (s) => s !== ich);
     if (sicht.bruecke[p]) {
       if (!front) continue;
-      const kacheln = Math.max(1, Math.min(2, ihrBudget), angriffZuletzt);
-      vorhaben.push({ platz: p, kacheln, wert: haus(p) ? 30 : 5 });
+      /*
+       * Eine Bruecke zu halten kostet jede Runde aufs Neue, und sie bringt
+       * nie mehr als ein Feld. Verteidigt wird sie darum nur, wo zuletzt
+       * angegriffen wurde oder ein Haus steht — sonst verbraucht die Front
+       * aus Bruecken jede Kachel, die ins Freie gehoert (in der Simulation
+       * war das jede dritte gesetzte Kachel).
+       */
+      if (!haus(p) && angriffZuletzt === 0) continue;
+      const kacheln = Math.max(1, angriffZuletzt);
+      vorhaben.push({ platz: p, kacheln, wert: haus(p) ? 30 : 4 });
       continue;
     }
     let wert = 0;

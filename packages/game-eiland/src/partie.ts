@@ -34,6 +34,11 @@
  * Gleichzeitig ziehen beide nach wie vor: Beide fuellen ihren Zettel, ohne den
  * des anderen zu sehen; erst wenn beide abgegeben haben, wird aufgeloest.
  *
+ * Die Karte ist eine FAIRE ZUFALLSKARTE: Das Gelaende wird frei gewuerfelt und
+ * danach vermessen (fairness.ts); Haeuser liegen nur dort, wo beide Gebiete
+ * gleich weit hinkommen. Den Nebel gibt es seit dem 06.12.2026 nicht mehr —
+ * beide sehen die ganze Karte.
+ *
  * Warum `currentActor` trotz Gleichzeitigkeit einen Sitz nennt (siehe amZug):
  * Die Plattform haengt Zugzeit, Bot-Uebernahme und die Verlassen-Regel daran.
  * Ein Modul, das dauerhaft `null` meldet, bekommt von ihr keinen einzigen
@@ -43,6 +48,7 @@
  * solange sein Zettel noch nicht abgegeben ist.
  */
 
+import { baueFaireKarte, gebietsKosten, hausDifferenz } from './fairness.js';
 import {
   BERG,
   FLUSS,
@@ -51,42 +57,57 @@ import {
   type Saat,
   WASSER,
   abstand,
-  baueKarte,
   baueZufall,
+  istBegehbar,
   mischeplaetze,
   nachbarn,
-  spiegel,
   startEcke,
 } from './karte.js';
-import { type EilandRegeln, istVariante } from './regeln.js';
+import type { EilandRegeln } from './regeln.js';
 
 export { BERG, FLUSS, GRAS, WASSER, nachbarn, startEcke };
 
 /**
- * So viele Graustufen gibt es fuer verdeckte Felder.
- *
- * Sie sind reine Zeichnung: Ohne sie waere der Nebel eine einzige graue
- * Flaeche, und man saehe nicht mehr, dass darunter EINZELNE Felder liegen.
- * Die Zahl ist bewusst nicht die Zahl der Gelaendearten — sonst laege der
- * Verdacht nahe, Grauton n stehe fuer Gelaende n, und wer das an ein paar
- * aufgedeckten Feldern nachprueft, haette die ganze Karte.
- */
-export const GRAUTOENE = 5;
-
-/**
  * Notbremse gegen eine Partie, die sich nicht selbst beendet.
  *
- * Mit dem Gebote-Modell gibt es einen echten Patt, den es vorher nicht gab:
- * Eine Bruecke laesst sich nie verstaerken, und wer sie jede Runde mit einer
- * Kachel mehr verteidigt, als der andere angreift, haelt sie fuer immer —
- * waehrend sonst nichts mehr zu holen ist. Das automatische Ende greift dann
- * nicht, weil die beiden Gebiete sich ueber die Bruecke beruehren. Gezaehlt
- * werden Runden, in denen sich auf dem Brett NICHTS aenderte (kein Besitz,
- * keine Stufe, kein Umkaempft); vier davon in Folge beenden die Partie. Zwei
- * Spieler, die noch freies Land vor sich haben, kommen nicht dahin: Wer nur
- * eine Kachel ins Freie setzt, aendert etwas.
+ * Mit dem Gebote-Modell gibt es Kaempfe, die nie entschieden werden: Eine
+ * Bruecke laesst sich nicht verstaerken und fuer eine Kachel erobern, und
+ * zwei Spieler koennen sie sich Runde um Runde abnehmen. Auf den Flusskarten
+ * vom 06.12.2026 liegen oft ganze Fronten aus Bruecken; in der Simulation
+ * (Bot gegen Bot) liefen so 5 von 500 Partien ueber 500 Runden. Das
+ * automatische Ende greift dort nicht, weil die Gebiete sich ueber die
+ * Bruecken beruehren.
+ *
+ * Gezaehlt werden deshalb Runden OHNE FORTSCHRITT: kein freies Feld
+ * eingenommen oder umkaempft geworden, nichts verstaerkt, kein Nicht-
+ * Brueckenfeld erobert. Ein Brueckenwechsel ist kein Fortschritt, er ist
+ * morgen wieder rueckgaengig. Vier solche Runden in Folge beenden die
+ * Partie. Wer noch freies Land vor sich hat, kommt nicht dahin — eine
+ * Kachel ins Freie ist Fortschritt.
  */
 export const LEERRUNDEN_MAX = 4;
+
+/**
+ * Und der Deckel darueber: Nach so vielen Runden ist Schluss, egal was
+ * geschieht. 100 Felder, und eine Partie braucht im Mittel 25 bis 45 Runden
+ * (werkzeug/eiland-simulation.mjs); bei 60 Sekunden je Runde waeren 100
+ * Runden ueber anderthalb Stunden — wer bis dahin nicht fertig ist, spielt
+ * Pingpong. Ohne Deckel haette eine Partie, in der jede Runde irgendein
+ * Feld hin und her wechselt, kein Ende.
+ */
+export const RUNDEN_MAX = 100;
+
+/**
+ * Kacheln je Runde ohne ein einziges Haus.
+ *
+ * Zwei und nicht eins, wie es bis zum 06.12.2026 hiess: Seit ein Fluss zwei
+ * Kacheln kostet, saesse ein Spieler ohne Haus hinter einem Fluss fest — er
+ * koennte ihn nie ueberqueren, waehrend der andere mit seinen Haeusern
+ * alles einsammelt. In der Simulation (Bot gegen Bot) endete so jede dritte
+ * Partie mit einem Spieler, der ab Runde zehn kein Feld mehr bekam; der
+ * mittlere Abstand am Ende lag bei 48 Feldern.
+ */
+export const GRUNDKONTINGENT = 2;
 
 // ---------------------------------------------------------------------------
 // Zustand
@@ -185,26 +206,16 @@ export interface EilandAutoEndeFeld {
 
 export interface EilandPartie {
   readonly regeln: EilandRegeln;
-  /**
-   * Gelaende je Platz: GRAS, WASSER, BERG oder FLUSS.
-   *
-   * Verlaesst diese Datei NIE ungefiltert — das ist zusammen mit den
-   * Ornamenten das ganze Geheimnis der Karte (siehe sicht.ts).
-   */
+  /** Gelaende je Platz: GRAS, WASSER, BERG oder FLUSS (karte.ts). */
   readonly gelaende: readonly number[];
   /**
-   * Grauton je Platz, 0 bis GRAUTOENE-1. Reine Zeichnung fuer verdeckte
-   * Felder, unabhaengig aus der Saat gezogen und deshalb ungefaehrlich: Er
-   * darf in jeder Sicht stehen.
+   * Richtungsbits je Flussfeld (OBEN 1, RECHTS 2, UNTEN 4, LINKS 8 aus
+   * karte.ts), 0 sonst. Reine Zeichnung — wohin das Band weiterlaeuft —,
+   * aber im Zustand und nicht in der Sicht errechnet: Aus dem Gelaende allein
+   * liesse sich nicht sagen, ob zwei benachbarte Flussfelder zu EINEM Fluss
+   * gehoeren oder wo ein Fluss in den Rand muendet.
    */
-  readonly grau: readonly number[];
-  /**
-   * Richtungen, in die das Flussband eines Flussfeldes weiterlaeuft, als
-   * Bitmaske (1 oben, 2 rechts, 4 unten, 8 links), 0 ohne Fluss. Reine
-   * Zeichnung; die Karte (E-Karte) legt sie an. Optional, weil Partien von
-   * vor dem 06.12.2026 keine Fluesse kennen.
-   */
-  readonly flussRichtungen?: readonly number[];
+  readonly flussRichtungen: readonly number[];
   /** Wem ein Platz gehoert, sonst null. */
   readonly besitzer: readonly (number | null)[];
   /**
@@ -237,7 +248,9 @@ export interface EilandPartie {
   /**
    * Gemischte Plaetze, aus denen nachrueckende Ornamente gezogen werden, und
    * der Zeiger darauf. Beides bleibt im Zustand und geht nie in eine Sicht —
-   * wer die Liste haette, wuesste, wo das naechste Ornament erscheint.
+   * wer die Liste haette, wuesste, wo das naechste Ornament erscheint. Welche
+   * Plaetze ueberhaupt in Frage kommen, entscheidet die Wegfairness (siehe
+   * `legeEines`); die Liste bestimmt nur die Reihenfolge darunter.
    */
   readonly nachschub: readonly number[];
   readonly nachschubZeiger: number;
@@ -257,7 +270,7 @@ export interface EilandPartie {
   /** Gehaltene Felder je Sitz. Zugleich die Punktzahl. */
   readonly punkte: Readonly<Record<number, number>>;
   readonly runde: number;
-  /** Runden in Folge, in denen sich auf dem Brett nichts aenderte. */
+  /** Runden in Folge ohne Fortschritt (siehe LEERRUNDEN_MAX). */
   readonly leerrunden: number;
   /** Ausgang der letzten Runde, fuer die Anzeige. */
   readonly letzte: EilandAusgang | null;
@@ -290,10 +303,12 @@ export interface EilandPartie {
  */
 export type EilandAktion = { readonly typ: 'plan'; readonly felder: readonly number[] };
 
-/** Einnehmbares Land: Gras und Fluss. */
-export function istLand(art: number | null | undefined): boolean {
-  return art === GRAS || art === FLUSS;
-}
+/**
+ * Einnehmbares Land: Gras und Fluss. Dieselbe Frage wie `istBegehbar` in
+ * karte.ts — hier unter dem Namen, den die Regeln benutzen, und mit genau
+ * einer Antwort, damit Karte und Regeln nie verschieden zaehlen.
+ */
+export const istLand = istBegehbar;
 
 // ---------------------------------------------------------------------------
 // Aufbau
@@ -308,14 +323,12 @@ export function erstellePartie(
   const { spalten, zeilen } = regeln;
   const felder = spalten * zeilen;
 
-  const gelaende = baueKarte(regeln, zufall);
   /*
-   * Die Grautoene NACH der Karte und aus demselben Generator, aber als eigene
-   * Zuege: Es sind unabhaengige Ziehungen, aus einem Grauton laesst sich also
-   * kein Gelaende herleiten. Wer sie stattdessen aus dem Gelaende ableitete,
-   * haette den ganzen Nebel in einer Zeile verschenkt.
+   * Die Karte zieht genau vier Zahlen aus `zufall` (die Basis ihrer
+   * abgeleiteten Saaten), egal wie oft sie neu wuerfelt — siehe
+   * baueFaireKarte. Der Nachschub haengt damit nicht an der Karte.
    */
-  const grau = gelaende.map(() => Math.floor(zufall() * GRAUTOENE));
+  const { gelaende, flussRichtungen } = baueFaireKarte(regeln, zufall);
   const nachschub = mischeplaetze(felder, zufall);
 
   const besitzer: (number | null)[] = new Array(felder).fill(null);
@@ -344,32 +357,31 @@ export function erstellePartie(
   }
 
   /*
-   * Die ersten Ornamente liegen PAARWEISE punktsymmetrisch, so wie das
-   * Gelaende. Damit hat zu Beginn keiner den kuerzeren Weg zum ersten
-   * Ornament — und weil das erste Ornament das Kontingent verdoppelt, waere
-   * genau das der groesste Vorsprung, den dieses Spiel zu vergeben hat.
-   * Nachruecken werden sie spaeter einzeln (siehe legeNach): Dann stehen die
-   * Gebiete ohnehin verschieden, eine Spiegelung waere nur noch Zierde.
+   * Die ersten Haeuser: jedes gleich weit von beiden Startecken (±1 Schritt),
+   * und die kleinen Abweichungen gleichen sich aus — liegt eines einen
+   * Schritt naeher an Sitz 0, darf das naechste nicht noch einmal naeher an
+   * Sitz 0 liegen (`schieflage`). Bis zum 06.12.2026 lagen sie paarweise
+   * gespiegelt; das ging nur, solange die Karte selbst gespiegelt war.
    */
-  const paare = Math.floor(regeln.ornamente / 2);
   let zeiger = 0;
-  for (let i = 0; i < paare; i++) {
-    zeiger = setzePaar(gelaende, ornament, besitzer, nachschub, zeiger, regeln);
-  }
-  if (regeln.ornamente % 2 === 1) {
-    zeiger = legeEines(gelaende, ornament, besitzer, nachschub, zeiger, regeln);
+  let schieflage = 0;
+  for (let i = 0; i < regeln.ornamente; i++) {
+    const gelegt = legeEines(gelaende, ornament, besitzer, nachschub, zeiger, regeln, sitze, schieflage);
+    if (gelegt === null) break;
+    zeiger = gelegt.zeiger;
+    schieflage += gelegt.differenz;
   }
 
   return {
     /*
-     * Die Spielart wird HIER festgeschrieben und nicht erst beim Lesen der
-     * Sicht ergaenzt. Ein Tisch aus der ersten Fassung hat sie nicht in der
-     * `config`; ohne diese Zeile stuende im Snapshot ein `undefined`, und jede
-     * spaetere Stelle muesste raten, was es bedeutet.
+     * Die Spielart wird HIER festgeschrieben: Es gibt nur noch `klar`. Ein
+     * Regelsatz ohne sie (erste Fassung) oder mit `nebel` (App von vor dem
+     * 06.12.2026) wird offen gespielt — ohne diese Zeile stuende im Snapshot
+     * eine Spielart, die es nicht mehr gibt.
      */
-    regeln: istVariante(regeln.variante) ? regeln : { ...regeln, variante: 'nebel' },
+    regeln: regeln.variante === 'klar' ? regeln : { ...regeln, variante: 'klar' },
     gelaende,
-    grau,
+    flussRichtungen,
     besitzer,
     stufe,
     umkaempft: new Array(felder).fill(false),
@@ -393,11 +405,12 @@ export function erstellePartie(
 /**
  * Darf hier ein Ornament liegen?
  *
- * Nicht auf Wasser oder Berg, nicht auf besetztem Land, nicht auf einem Feld,
- * das schon eines traegt — und nicht direkt neben einem Gebiet. Der Abstand
- * ist die einzige Bedingung, die nicht offensichtlich ist: Ein Ornament, das
- * unmittelbar neben mir auftaucht, ist ein Geschenk und keine Entscheidung.
- * Mit einem Feld Abstand muss wenigstens jemand hinlaufen.
+ * Nur auf Gras — nicht auf Wasser, Berg oder Fluss (ein Haus auf einer
+ * Bruecke saehe aus wie ein Zeichenfehler) —, nicht auf besetztem Land,
+ * nicht auf einem Feld, das schon eines traegt, und nicht direkt neben einem
+ * Gebiet. Ein Ornament, das unmittelbar neben mir auftaucht, ist ein Geschenk
+ * und keine Entscheidung. Mit einem Feld Abstand muss wenigstens jemand
+ * hinlaufen.
  */
 function taugtFuerOrnament(
   gelaende: readonly number[],
@@ -423,7 +436,29 @@ function taugtFuerOrnament(
   return true;
 }
 
-/** Ein Ornament aus dem Vorrat legen. Gibt den neuen Zeigerstand zurueck. */
+/**
+ * Ein Ornament (Haus) legen — und zwar FAIR.
+ *
+ * Bis zum 06.12.2026 kam das naechste Haus einfach vom Stapel (`nachschub`):
+ * Wer Glueck hatte, bekam es vor die Tuer. Jetzt kommt nur ein Feld in
+ * Frage, das von beiden GEBIETEN (nicht Startecken: nachgerueckt wird mitten
+ * in der Partie) hoechstens einen Schritt verschieden weit entfernt ist —
+ * gemessen in Wegkosten, Fluss doppelt, durch gegnerisches Land kein Weg
+ * (fairness.ts). Der Stapel bestimmt nur noch, welches der fairen Felder es
+ * wird, damit die Haeuser nicht immer auf derselben Mittellinie liegen.
+ *
+ * `schieflage` ist die Summe der Abweichungen der schon gelegten Haeuser
+ * (nur beim Aufbau, sonst 0). Ein Feld, das sie ueber ±1 hinaus triebe, wird
+ * uebergangen — sonst laegen zu Beginn alle vier Haeuser je einen Schritt
+ * naeher an demselben Spieler.
+ *
+ * Findet sich kein Feld mit ±1: das naechstbeste (kleinste Abweichung, bei
+ * Gleichstand das erste im Stapel). Ein Feld, das einer gar nicht erreicht,
+ * bekommt nie ein Haus — es waere ein Geschenk an den anderen.
+ *
+ * Gibt den neuen Zeigerstand und die Abweichung zurueck, oder null, wenn
+ * kein Platz mehr taugt.
+ */
 function legeEines(
   gelaende: readonly number[],
   ornament: (number | null)[],
@@ -431,46 +466,41 @@ function legeEines(
   nachschub: readonly number[],
   zeiger: number,
   regeln: EilandRegeln,
-): number {
+  sitze: readonly number[],
+  schieflage = 0,
+): { zeiger: number; differenz: number } | null {
+  /*
+   * Die Quellen sind die Gebiete. Zu Beginn sind das die beiden Startecken;
+   * ein Sitz ohne Feld (kann es nicht geben, aber ein Test baut so etwas)
+   * hat keine Quelle und erreicht dann nichts — dann gibt es eben kein Haus.
+   */
+  const kosten = gebietsKosten(gelaende, besitzer, sitze, regeln);
+  let bester: { stelle: number; differenz: number; mass: number } | null = null;
   for (let i = 0; i < nachschub.length; i++) {
     const stelle = (zeiger + i) % nachschub.length;
     const platz = nachschub[stelle]!;
     if (!taugtFuerOrnament(gelaende, ornament, besitzer, platz, regeln)) continue;
-    // Die Art ist reine Zeichnung — Stadt oder Brunnen aendern nichts an der
-    // Wirkung. Aus dem Platz abgeleitet und nicht gewuerfelt, damit das
-    // Nachlegen ohne einen zweiten Zufallsstrom auskommt.
-    ornament[platz] = platz % ORNAMENTARTEN;
-    return (stelle + 1) % nachschub.length;
+    const differenz = sitze.length === 2 ? hausDifferenz(kosten, platz) : 0;
+    if (differenz === Infinity) continue;
+    // Das Mass: zuerst die eigene Abweichung ueber ±1 hinaus (die Regel),
+    // dann, wie weit die Schieflage danach ueber ±1 hinausginge (der
+    // Ausgleich unter gleich guten Feldern). 0 heisst: genau richtig.
+    const mass =
+      Math.max(0, Math.abs(differenz) - 1) * 100 + Math.max(0, Math.abs(schieflage + differenz) - 1);
+    if (bester === null || mass < bester.mass) {
+      bester = { stelle, differenz, mass };
+      if (mass === 0) break;
+    }
   }
   // Kein Platz mehr frei genug: Dann liegen eben weniger Ornamente auf der
   // Karte. Gegen Ende ist das der Normalfall und kein Fehler.
-  return zeiger;
-}
-
-/** Zwei Ornamente, punktsymmetrisch zueinander. Nur beim Aufbau. */
-function setzePaar(
-  gelaende: readonly number[],
-  ornament: (number | null)[],
-  besitzer: readonly (number | null)[],
-  nachschub: readonly number[],
-  zeiger: number,
-  regeln: EilandRegeln,
-): number {
-  const felder = gelaende.length;
-  for (let i = 0; i < nachschub.length; i++) {
-    const stelle = (zeiger + i) % nachschub.length;
-    const platz = nachschub[stelle]!;
-    const gegen = spiegel(platz, felder);
-    if (platz === gegen) continue;
-    if (!taugtFuerOrnament(gelaende, ornament, besitzer, platz, regeln)) continue;
-    if (!taugtFuerOrnament(gelaende, ornament, besitzer, gegen, regeln)) continue;
-    ornament[platz] = platz % ORNAMENTARTEN;
-    // Beide Ornamente eines Paares tragen dieselbe Art: Das Spiegelbild soll
-    // als Spiegelbild erkennbar sein.
-    ornament[gegen] = platz % ORNAMENTARTEN;
-    return (stelle + 1) % nachschub.length;
-  }
-  return zeiger;
+  if (bester === null) return null;
+  const platz = nachschub[bester.stelle]!;
+  // Die Art ist reine Zeichnung — Stadt oder Brunnen aendern nichts an der
+  // Wirkung. Aus dem Platz abgeleitet und nicht gewuerfelt, damit das
+  // Nachlegen ohne einen zweiten Zufallsstrom auskommt.
+  ornament[platz] = platz % ORNAMENTARTEN;
+  return { zeiger: (bester.stelle + 1) % nachschub.length, differenz: bester.differenz };
 }
 
 // ---------------------------------------------------------------------------
@@ -485,12 +515,12 @@ export function sitzeVon(partie: EilandPartie): number[] {
 }
 
 /**
- * Wie viele Kacheln dieser Sitz in dieser Runde setzen darf: eine, plus eine
- * je Haus auf eigenem Land, hoechstens `kontingentMax`.
+ * Wie viele Kacheln dieser Sitz in dieser Runde setzen darf: GRUNDKONTINGENT,
+ * plus eine je Haus auf eigenem Land, hoechstens `kontingentMax`.
  */
 export function kontingent(partie: EilandPartie, sitz: number): number {
   const haeuser = partie.gesammelt[sitz] ?? 0;
-  return Math.min(1 + haeuser, partie.regeln.kontingentMax);
+  return Math.min(GRUNDKONTINGENT + haeuser, partie.regeln.kontingentMax);
 }
 
 /** Kostet das Einnehmen dieses Feldes den Brueckenzoll? */
@@ -843,13 +873,14 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
     for (const [s, n] of [...feld].sort((a, b) => a[0] - b[0])) gebotsliste[s] = n;
     felder.push({ platz, gebote: gebotsliste, ergebnis: nach.ergebnis, vorher, nachher });
 
-    if (
-      nachher.besitzer !== vorher.besitzer ||
-      nachher.stufe !== vorher.stufe ||
-      nachher.umkaempft !== vorher.umkaempft
-    ) {
-      wechsel++;
-    }
+    // Fortschritt im Sinne von LEERRUNDEN_MAX: alles ausser dem Hin und Her
+    // um eine Bruecke und dem, was ohnehin nichts aendert.
+    const fortschritt =
+      nach.ergebnis === 'eingenommen' ||
+      nach.ergebnis === 'verstaerkt' ||
+      (nach.ergebnis === 'umkaempft' && !vorher.umkaempft) ||
+      (nach.ergebnis === 'erobert' && !partie.bruecke[platz]);
+    if (fortschritt) wechsel++;
     besitzer[platz] = nach.besitzer;
     stufe[platz] = nach.stufe;
     umkaempft[platz] = nach.umkaempft;
@@ -884,22 +915,23 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
 
   // Nachlegen, bis das Soll wieder steht. Was eingesammelt wurde, ist damit
   // ersetzt — die Karte traegt in jeder Runde gleich viele Ziele.
+  // Gemessen wird gegen die Gebiete NACH dieser Runde (`besitzer`), denn
+  // von dort laufen beide zum neuen Haus los.
   let zeiger = partie.nachschubZeiger;
   let liegen = ornament.filter((o) => o !== null).length;
   while (liegen < partie.regeln.ornamente) {
-    const vorher = zeiger;
-    zeiger = legeEines(
+    const gelegt = legeEines(
       partie.gelaende,
       ornament,
       besitzer,
       partie.nachschub,
       zeiger,
       partie.regeln,
+      sitze,
     );
-    // Der Zeiger bewegt sich nur, wenn tatsaechlich etwas gelegt wurde. Steht
-    // er still, ist kein Platz mehr frei genug, und ein weiterer Durchlauf
-    // liefe endlos.
-    if (zeiger === vorher) break;
+    // Kein Platz mehr frei genug: aufhoeren, sonst liefe die Schleife endlos.
+    if (gelegt === null) break;
+    zeiger = gelegt.zeiger;
     liegen++;
   }
 
@@ -937,9 +969,14 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
     },
   };
 
-  const ende = pruefeEnde(naechste);
-  if (ende) return ende;
-  return leerrunden >= LEERRUNDEN_MAX ? { ...naechste, fertig: true } : naechste;
+  /*
+   * Auch die Notbremse verteilt: Was nur einer erreicht, bekommt er — sonst
+   * entschiede ein Brueckenpatt darueber, ob ein Spieler sein freies
+   * Hinterland noch abholen darf. Was beide erreichen, bleibt neutral, wie
+   * beim vorzeitigen Ende.
+   */
+  const deckel = leerrunden >= LEERRUNDEN_MAX || naechste.runde > RUNDEN_MAX;
+  return pruefeEnde(naechste, deckel) ?? naechste;
 }
 
 /** Punkte (Felder) und Haeuser je Sitz, frisch gezaehlt. */
@@ -1014,10 +1051,13 @@ export function reichweite(partie: EilandPartie, sitz: number): Set<number> {
  *      eingeschlossen). Der Sieger bleibt dabei Sieger: Er bekommt
  *      mindestens sein Sicheres, die anderen hoechstens ihr Hoechstens.
  *
+ * Und ein dritter, wenn `erzwingen` gesetzt ist: die Notbremse
+ * (LEERRUNDEN_MAX, RUNDEN_MAX). Sie verteilt genauso wie Fall 2.
+ *
  * Mit Erobern zaehlt als erreichbar auch ein gegnerisches Stufe-1-Feld —
  * deshalb endet eine Partie mit offener Front erst, wenn sie entschieden ist.
  */
-function pruefeEnde(partie: EilandPartie): EilandPartie | null {
+function pruefeEnde(partie: EilandPartie, erzwingen = false): EilandPartie | null {
   const sitze = sitzeVon(partie);
   const reich = new Map(sitze.map((s) => [s, reichweite(partie, s)]));
   const wieOft = new Map<number, number>();
@@ -1031,7 +1071,7 @@ function pruefeEnde(partie: EilandPartie): EilandPartie | null {
     const andere = sitze.filter((t) => t !== s).map((t) => reich.get(t)!.size);
     if (andere.length > 0 && sicher > Math.max(...andere)) steht = true;
   }
-  if (beruehrung && !steht) return null;
+  if (beruehrung && !steht && !erzwingen) return null;
 
   const { spalten, zeilen } = partie.regeln;
   const besitzer = [...partie.besitzer];
@@ -1115,8 +1155,8 @@ export function markiereVerlassen(partie: EilandPartie, sitz: number): EilandPar
  * Platzierungen.
  *
  * Gleichstand ergibt zweimal Platz 1. Anders als bei einem Kartenspiel ist das
- * hier ein realistischer Ausgang: Zwei gleich gute Spieler koennen
- * tatsaechlich gleich viel Land halten.
+ * hier ein realistischer Ausgang: Auf einer fair vermessenen Karte koennen
+ * zwei gleich gute Spieler tatsaechlich gleich viel Land halten.
  */
 export function platzierungen(
   partie: EilandPartie,

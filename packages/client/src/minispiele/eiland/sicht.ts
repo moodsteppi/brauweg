@@ -15,11 +15,20 @@ export interface EilandSicht {
   ich: number | null;
   spalten: number;
   zeilen: number;
-  sichtweite: number;
-  /** 'nebel' oder 'klar' — siehe packages/game-eiland/src/regeln.ts. */
+  /** Seit dem 06.12.2026 immer 'klar' — siehe packages/game-eiland/src/regeln.ts. */
   variante: EilandVariante;
-  /** 0 Gras, 1 Wasser, 2 Berg, 3 Fluss — oder null, solange das Feld im Nebel liegt. */
+  /**
+   * 0 Gras, 1 Wasser, 2 Berg, 3 Fluss. Ohne Nebel (seit dem 06.12.2026) nie
+   * null; der Typ laesst null zu, damit die Zeichnung fuer alte Daten
+   * weiter greift.
+   */
   gelaende: (number | null)[];
+  /**
+   * Flussband je Platz als Bitmaske: 1 oben, 2 rechts, 4 unten, 8 links,
+   * 0 ohne Fluss. Ein Bit ueber den Rand oder auf einen See ist eine
+   * Muendung. Siehe packages/game-eiland/src/sicht.ts.
+   */
+  flussRichtungen: number[];
   ornament: (number | null)[];
   /** Eingesammelte Ornamente, die als Bauwerk stehen geblieben sind. */
   bauwerk: (number | null)[];
@@ -30,10 +39,6 @@ export interface EilandSicht {
   umkaempft: boolean[];
   /** Eingenommenes Flussfeld. Nie verstaerkbar, kein Eigenwiderstand. */
   bruecke: boolean[];
-  /** Bandrichtungen je Flussfeld: Bitmaske 1 oben, 2 rechts, 4 unten, 8 links. */
-  flussRichtungen: number[];
-  /** Grauton je Platz — nur Zeichnung, verraet nichts. */
-  grau: number[];
   punkte: Record<number, number>;
   gesammelt: Record<number, number>;
   kontingent: Record<number, number>;

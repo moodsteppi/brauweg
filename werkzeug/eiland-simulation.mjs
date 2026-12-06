@@ -11,6 +11,8 @@
  */
 import {
   DEFAULT_REGELN,
+  LEERRUNDEN_MAX,
+  RUNDEN_MAX,
   botZug,
   erstellePartie,
   fuehreAus,
@@ -39,6 +41,7 @@ for (let s = 0; s < partien; s++) {
     runden++;
   }
   if (!stand.fertig) enden.deckel++;
+  else if (stand.leerrunden >= LEERRUNDEN_MAX || stand.runde > RUNDEN_MAX) enden.leerrunden++;
   else if (stand.autoEnde) {
     if ((stand.autoEndeNeutral ?? []).length > 0) enden.vorzeitig++;
     else enden.auto++;
@@ -56,6 +59,6 @@ const pz = (n) => ((100 * n) / partien).toFixed(1) + ' %';
 console.log(`Partien: ${partien}`);
 console.log(`Siege Sitz 0: ${siege[0]} (${pz(siege[0])}), Sitz 1: ${siege[1]} (${pz(siege[1])}), Remis: ${siege.remis} (${pz(siege.remis)})`);
 console.log(`Runden: Mittel ${mittel.toFixed(1)}, Median ${laengen[Math.floor(laengen.length / 2)]}, Min ${laengen[0]}, Max ${laengen[laengen.length - 1]}`);
-console.log(`Ende: automatisch ${enden.auto}, mit neutralen Restfeldern (meist: Sieg stand fest) ${enden.vorzeitig}, Leerrunden ${enden.leerrunden}, ohne Ende ${enden.deckel}`);
+console.log(`Ende: automatisch ${enden.auto}, mit neutralen Restfeldern (meist: Sieg stand fest) ${enden.vorzeitig}, Notbremse ${enden.leerrunden}, ohne Ende ${enden.deckel}`);
 console.log(`Mittlerer Abstand: ${(differenz / partien).toFixed(1)} Felder`);
 console.log(`Feldergebnisse: ${JSON.stringify(ergebnisse)}`);
