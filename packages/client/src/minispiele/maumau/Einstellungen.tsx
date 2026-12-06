@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { Abschnitt, Chipwahl } from '../../startseite/Einstellungsteile';
 import { tf } from '../../i18n/einsetzen';
 import { MauRegelwerk } from './Regelwerk';
 import type { MauMauRegeln } from './sicht';
@@ -6,7 +7,8 @@ import type { MauMauRegeln } from './sicht';
 /**
  * Mau-Mau im Einstellungsblatt der Spielwahl (Tom, 05.12.2026): wie viele am
  * Tisch sitzen (der Rest sind Bots), Startkarten, Punktegrenze und das
- * Regelwerk zum Nachlesen. Die Schalter der Hausregeln (Sieben, Acht, Bube …)
+ * Regelwerk zum Nachlesen. Seit dem 06.12.2026 mit den Bausteinen aus
+ * startseite/Einstellungsteile.tsx (Chips statt Auswahllisten). Die Schalter der Hausregeln (Sieben, Acht, Bube …)
  * kommen wie bei jedem Spiel aus den Wahrheitswerten des Regelsatzes
  * („Spielregeln anpassen“ in StartGruppe.tsx).
  *
@@ -33,51 +35,48 @@ export function MauEinstellungen({
   const tisch = mitBots ? sitze : gruppe;
   const maxKarten = Math.min(7, Math.floor(27 / Math.max(2, tisch)));
   const plaetze = [2, 3, 4, 5].filter((n) => n >= Math.max(2, gruppe));
+  const bots = sitze - gruppe;
+  // Dieselben Bausteine wie jede andere Einstellung im Regel-Blatt (Robin, 06.12.2026):
+  // Abschnitt mit Zeichen, Zahlen als Chips statt Auswahllisten.
   return (
-    <div className="mau-einst">
+    <>
       {mitBots && (
-        <label>
-          {t('maumau.einst.spieler')}
-          <select value={sitze} onChange={(e) => onSitze(Number(e.target.value))}>
-            {plaetze.map((n) => {
-              const bots = n - gruppe;
-              const zusatz = bots === 0 ? t('maumau.einst.keinBot') : bots === 1 ? t('maumau.einst.bot') : tf('maumau.einst.bots', { n: bots });
-              return (
-                <option key={n} value={n}>
-                  {n} · {zusatz}
-                </option>
-              );
-            })}
-          </select>
-        </label>
-      )}
-      <label>
-        {t('maumau.einst.startKarten')}
-        <select
-          value={Math.min(regeln.startKarten, maxKarten)}
-          onChange={(e) => onConfig({ ...config, startKarten: Number(e.target.value) })}
+        <Abschnitt
+          zeichen="👥"
+          titel={t('maumau.einst.spieler')}
+          rechts={bots === 0 ? t('maumau.einst.keinBot') : bots === 1 ? t('maumau.einst.bot') : tf('maumau.einst.bots', { n: bots })}
         >
-          {Array.from({ length: maxKarten - 2 }, (_, i) => i + 3).map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {t('maumau.einst.bisPunkte')}
-        <select value={regeln.bisPunkte} onChange={(e) => onConfig({ ...config, bisPunkte: Number(e.target.value) })}>
-          {[0, 50, 100, 150, 200].map((n) => (
-            <option key={n} value={n}>
-              {n === 0 ? t('maumau.einst.bisPunkteAus') : tf('maumau.einst.punkte', { n })}
-            </option>
-          ))}
-        </select>
-      </label>
-      <details className="mau-einst-regelwerk">
-        <summary>{t('maumau.regelwerk')}</summary>
+          <Chipwahl
+            label={t('maumau.einst.spieler')}
+            wert={sitze}
+            werte={plaetze.map((n) => ({ wert: n, name: String(n) }))}
+            onWahl={onSitze}
+          />
+        </Abschnitt>
+      )}
+      <Abschnitt zeichen="🃏" titel={t('maumau.einst.startKarten')}>
+        <Chipwahl
+          label={t('maumau.einst.startKarten')}
+          wert={Math.min(regeln.startKarten, maxKarten)}
+          werte={Array.from({ length: maxKarten - 2 }, (_, i) => i + 3).map((n) => ({ wert: n, name: String(n) }))}
+          onWahl={(n) => onConfig({ ...config, startKarten: n })}
+        />
+      </Abschnitt>
+      <Abschnitt zeichen="🏁" titel={t('maumau.einst.bisPunkte')}>
+        <Chipwahl
+          label={t('maumau.einst.bisPunkte')}
+          wert={regeln.bisPunkte}
+          werte={[0, 50, 100, 150, 200].map((n) => ({
+            wert: n,
+            name: n === 0 ? t('maumau.einst.bisPunkteAus') : String(n),
+          }))}
+          onWahl={(n) => onConfig({ ...config, bisPunkte: n })}
+        />
+      </Abschnitt>
+      <details className="mau-einst-regelwerk sg-einst-mehr">
+        <summary>📖 {t('maumau.regelwerk')}</summary>
         <MauRegelwerk regeln={regeln} />
       </details>
-    </div>
+    </>
   );
 }
