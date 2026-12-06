@@ -1,4 +1,3 @@
-import { hatLan } from "./transport";
 import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
@@ -55,5 +54,3 @@ export function useKegelnFrei(): boolean {
   }, []);
   return frei;
 }
-
-export const broSpielVerfuegbar = (id: Spiel): boolean => id !== "building" || hatLan();

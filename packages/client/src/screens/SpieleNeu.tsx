@@ -13,7 +13,7 @@ import { sitzSpanne } from '../sitzspanne';
 import { SZENEN, szeneBild } from '../szenen';
 import './spielraster.css';
 import './kategorie-register.css';
-import { BRO_SPIELE, broSpielVerfuegbar } from '../broremote/spiele';
+import { BRO_SPIELE } from '../broremote/spiele';
 import { bannerFuer } from './StartNeu';
 import { SammelIcon, SammlungVorschau, type SammelBereich } from './SammlungVorschau';
 import { HubBildIcon } from './HubBildIcon';
@@ -355,7 +355,7 @@ export function SpieleNeu({
   // Produktion fehlt es, bis es dort ausdrücklich freigegeben wird.
   const mitBrosiedler = imUmfang('brosiedler');
   // Pinguin-Kegeln ist ein Tischspiel, aber auch BroRemote-Spiel: dort steht es nur im Umfang (staging).
-  const broSpiele = BRO_SPIELE.filter(g => broSpielVerfuegbar(g.id) && (g.id !== 'kegeln' || imUmfang('kegeln')));
+  const broSpiele = BRO_SPIELE.filter(g => g.id !== 'kegeln' || imUmfang('kegeln'));
   const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
   const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.

@@ -24,7 +24,7 @@ import { TanksGarage, TanksWertung } from './brotanks/TanksGarage';
 import { TanksSolo } from './brotanks/TanksSolo';
 import { TanksEinstellungen, BOT_STUFEN, TanksAusstattung } from './brotanks/TanksWerkstatt';
 import { BroEinstieg } from './BroEinstieg';
-import { BRO_SPIELE, broSpielVerfuegbar, spielAusAdresse, useKegelnFrei } from './spiele';
+import { BRO_SPIELE, spielAusAdresse, useKegelnFrei } from './spiele';
 import { KegelController } from './kegeln/KegelController';
 import './ordnung.css';
 
@@ -232,7 +232,7 @@ export function BroRemote(): React.JSX.Element {
 
       {!aktiv && !sicht && !spiel && <>
         <h1>BroRemote</h1><p className="br-leise">Ein Bildschirm fürs Spiel. Eure Handys als Controller.</p>
-        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => broSpielVerfuegbar(g.id) && (g.id !== 'kegeln' || kegelnFrei)).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
+        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => g.id !== 'kegeln' || kegelnFrei).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
       </>}
 
       {!aktiv && bauMenue && <section className="br-baukarte">
