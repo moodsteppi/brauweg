@@ -17,6 +17,7 @@ export default {
   'ruleset.partykiste.inhaltsHaerte': 'Content is mild (1), spicy (2) or raunchy (3).',
   'ruleset.partykiste.inhaltsMischung': 'Content comes from exactly one level or mixed from all.',
   'ruleset.partykiste.paket': "This theme pack doesn't exist.",
+  'ruleset.partykiste.werBinIchThemen': 'The topics for Who am I must be a list of known topics, each at most once.',
 
   // Spielmodi der Partykiste (22.09.2026).
   'ruleset.partykiste.modus': "This game mode doesn't exist.",

@@ -73,6 +73,8 @@ Selbstverletzung, Suizid.
 | Mehrheitsraten | Echte Meinungsfrage, bei der der Tisch sich uneinig ist | Eine Antwort ist klar |
 | 10 Sekunden | Drei Dinge nennbar, aber nicht trivial | Zu leicht oder unmöglich in zehn Sekunden |
 | Königsbecher, Regel-Karte | Regel sofort klar, am Tisch spielbar, lustig | Unklar, wann sie greift |
+| Wellenlänge (Skalen) | Zwei Pole, zwischen denen es ein echtes Spektrum gibt und zu denen jedem sofort Beispiele einfallen („Unterschätzt – Überschätzt“, „Kindisch – Erwachsen“); beide Pole kurz | Ja/Nein statt Spektrum; Pole, die dasselbe meinen oder nicht entgegengesetzt sind; Fachbegriffe |
+| Zeitstrahl | Ein Ereignis, dessen Jahr eindeutig ist und das jeder grob einordnen kann; kurz, ohne Jahreszahl im Text | Strittiges Jahr (Erfindung vs. Markteinführung ohne Angabe), Jahr steht schon im Text, Ereignisse ohne Bezug zum Alltag |
 
 ## Wie viel es je Stufe braucht
 
@@ -82,6 +84,46 @@ mindestens 80 Einträge je Stufe; alle übrigen Kataloge mindestens 50 je
 Stufe.** Wer bin ich, Kategorien und Quiz dürfen auf „derb" weniger haben
 (mindestens 30), wenn es dort nicht mehr Sinnvolles gibt — dann greift der
 Rückfall auf die nächstmildere Stufe.
+
+**Neu seit dem 06.12.2026** (Robins Entscheidung): Wellenlänge und Zeitstrahl
+starten mit je 20 Einträgen; die Tests halten das als Untergrenze
+(`OFFEN_JE_STUFE`, `ZEITSTRAHL_OFFEN`) und heben sie mit dem Inhaltseinbau an.
+
+- **Skalen** (Wellenlänge): Ziel 120 harmlos, 50 pikant, 40 derb. Eine Skala
+  spielt einen ganzen Abend lang neu (jedes Mal ein anderes Ziel), deshalb
+  reicht weniger als bei den Sprüchen. Heute 14/4/2.
+- **Zeitstrahl**: Ziel 400 Ereignisse, je **Schwierigkeit** 120 (leicht,
+  mittel, schwer) — die Härte zählt hier kaum, fast alles ist harmlos. Eine
+  Runde braucht vier Ereignisse mit paarweise verschiedenen Jahren, ein
+  Abend schnell 30 und mehr. Heute 20: 7 leicht, 8 mittel, 5 schwer.
+
+## Schwierigkeit (`stufe`) bei Wissensspielen
+
+Seit dem 06.12.2026 wählt die Kiste Quiz, Schätzen und Zeitstrahl nach
+**Schwierigkeit**: erst leicht, dann mittel, am Ende schwer
+(`docs/PARTYKISTE.md`, „Schwierigkeit der Wissensspiele“). Die Härte ist bei
+diesen drei nur noch Obergrenze. Deshalb trägt jeder **neue** Eintrag dort
+eine `stufe` (Zeitstrahl immer, der Test verlangt es):
+
+- **1 leicht** — weiß fast jeder am Tisch, oder man kommt mit gesundem
+  Menschenverstand drauf.
+- **2 mittel** — die Hälfte des Tisches weiß es, der Rest rät plausibel.
+- **3 schwer** — weiß kaum einer, aber die Auflösung ist ein „Ach was!“, kein
+  „Woher soll man das wissen?“.
+
+Ohne `stufe` zählt ein Eintrag als mittel.
+
+## Themen bei „Wer bin ich“
+
+Seit dem 06.12.2026 trägt jeder **neue** Name (Kennung über p371) ein
+`thema` aus `WER_BIN_ICH_THEMEN` (`inhalte/typen.ts`): `kindheit`,
+`film-serie`, `promis-de`, `musik`, `netz`, `sport`, `weltstars`,
+`geschichte`, `maerchen`, `games`. Genau eins — das, unter dem der Tisch den
+Namen suchen würde. Der Altbestand bekommt sein Thema beim nächsten
+Inhaltseinbau; bis dahin spielt eine Themenwahl mit allen Namen (der Filter
+gibt weich nach). Namen, die am Tisch keiner kennt, melden sich auf staging
+selbst über „Kenn ich nicht“ (Grund `unbekannt`) — die Meldungen sind die
+beste Streichliste.
 
 ## Vorschläge der Vorprüfung
 

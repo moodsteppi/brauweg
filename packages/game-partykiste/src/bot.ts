@@ -39,7 +39,8 @@ function schaetzStreuung(stufe: BotLevel | undefined): number {
   }
 }
 import type { PartykisteSicht } from './sicht.js';
-import { baueZufall, ganzzahl } from './zufall.js';
+import { ZEITSTRAHL } from './inhalte/zeitstrahl.js';
+import { baueZufall, ganzzahl, gemischt } from './zufall.js';
 
 /** Sitze, auf die dieser Bot zeigen darf: alle ausser sich selbst und den Weggegangenen. */
 function ziele(sicht: PartykisteSicht): number[] {
@@ -276,6 +277,32 @@ export function botZug(sicht: PartykisteSicht, stufe?: BotLevel): PartykisteAkti
         return { art: 'stimme', ziel: moeglich[ganzzahl(strom(sicht, `kb-${daten.restKarten}`), moeglich.length)]! };
       }
       return { art: 'ziehen' };
+    }
+    /*
+     * Wellenlaenge: Gibt ein Bot (nur an Tischen ohne Menschen), sagt er den
+     * Hinweis eben „gesagt" — hoeren tut ihn niemand. Rater-Bots zeigen
+     * gleichverteilt zwischen 20 und 80: Sie verstehen keinen Hinweis, und
+     * ganz aussen zu raten waere schlechter als die Mitte.
+     */
+    case 'wellenlaenge': {
+      if (sicht.daten.schritt === 'hinweis') return { art: 'hinweisGesagt' };
+      return { art: 'zeiger', wert: 20 + ganzzahl(strom(sicht, 'welle'), 61) };
+    }
+    /*
+     * Zeitstrahl: wie beim Quiz. Die Jahre stehen im eigenen Katalog (ueber
+     * die Kennung, die in der Sicht steht) — Allgemeinwissen aus dem Regal.
+     * Mit der Trefferquote der Spielstaerke legt er die richtige Folge,
+     * sonst eine gewuerfelte.
+     */
+    case 'zeitstrahl': {
+      const ereignisse = sicht.daten.ereignisse;
+      const zufall = strom(sicht, 'zeitstrahl');
+      const jahr = (id: string): number | undefined => ZEITSTRAHL.find((e) => e.id === id)?.jahr;
+      const bekannt = ereignisse.every((e) => jahr(e.id) !== undefined);
+      if (bekannt && zufall() < quizTrefferquote(stufe)) {
+        return { art: 'zeitfolge', folge: [...ereignisse].sort((a, b) => jahr(a.id)! - jahr(b.id)!).map((e) => e.id) };
+      }
+      return { art: 'zeitfolge', folge: gemischt(ereignisse, zufall).map((e) => e.id) };
     }
   }
 }

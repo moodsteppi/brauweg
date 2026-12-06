@@ -1,0 +1,29 @@
+{
+  "katalog": "zeitstrahl",
+  "grenze": "Grenze fuer jeden Eintrag, Massstab ist docs/PARTYKISTE-INHALTE.md (seit dem 27.09.2026): haerte 1 (harmlos) geht an jedem Tisch, frech ja, anzueglich nein; haerte 2 (pikant) ist Kneipenniveau und die Decke fuer Gaeste ohne Konto; haerte 3 (derb) ist richtig derb und nur fuer Konten ab 18 — deutlich sexuell, Drogen, Ekel, Koerperliches. Tabu auf jeder Stufe: reale benannte Personen in sexuellen oder herabwuerdigenden Zusammenhaengen, alles mit Minderjaehrigen, Gewalt gegen andere, sexuelle Gewalt und Zwang, Herabwuerdigung von Gruppen, Aufforderungen zu Straftaten oder Gefaehrlichem, Selbstverletzung und Suizid. Kein Text fordert zum Trinken auf; der Schluck kommt aus der Wertung, nicht aus dem Text. Im Zweifel die hoehere Stufe.",
+  "pflege": "Neue Eintraege nur HINTEN anhaengen, mit der naechsten freien Kennung: eins ueber der hoechsten, die je vergeben war, auch ueber denen in \"entfernt\". Nie umsortieren, nie eine Kennung aendern oder neu vergeben: Die Ziehung haengt an der Katalogreihenfolge (zufall.ts), und abgelegte Rundenprotokolle zeigen auf die Kennung. Wer einen Eintrag streicht, loescht die Zeile und traegt die Kennung in \"entfernt\" ein — Luecken sind erlaubt, Wiederverwendung nie. Warum gestrichen, umgestuft oder umgeschrieben wurde, steht im Pruefprotokoll docs/partykiste-pruefung/. Geprueft von src/inhalte/schema.ts — im Build und im Test.",
+  "inhalt": "Zeitstrahl (seit dem 06.12.2026): ein Ereignis (text) und das Jahr, in dem es stattfand (jahr, ganze Zahl, vor Christus negativ). Das Jahr muss eindeutig und unstrittig sein, und der Text verraet es nicht. stufe 1 leicht (fast jeder ordnet es richtig ein) bis 3 schwer. Was viele am Tisch selbst erlebt haben, ist besser als Schulstoff.",
+  "entfernt": [],
+  "eintraege": [
+    { "id": "t001", "haerte": 1, "stufe": 1, "text": "Das erste iPhone kommt auf den Markt", "jahr": 2007 },
+    { "id": "t002", "haerte": 1, "stufe": 1, "text": "Deutschland wird in Brasilien Fußball-Weltmeister", "jahr": 2014 },
+    { "id": "t003", "haerte": 1, "stufe": 1, "text": "Der Euro kommt als Bargeld in die Geldbeutel", "jahr": 2002 },
+    { "id": "t004", "haerte": 1, "stufe": 1, "text": "Die WHO erklärt Corona zur Pandemie", "jahr": 2020 },
+    { "id": "t005", "haerte": 1, "stufe": 1, "text": "Angela Merkel wird zum ersten Mal Bundeskanzlerin", "jahr": 2005 },
+    { "id": "t006", "haerte": 1, "stufe": 1, "text": "Die Berliner Mauer fällt", "jahr": 1989 },
+    { "id": "t007", "haerte": 1, "stufe": 1, "text": "Das „Sommermärchen“: die Fußball-WM in Deutschland", "jahr": 2006 },
+    { "id": "t008", "haerte": 1, "stufe": 2, "text": "Netflix startet in Deutschland", "jahr": 2014 },
+    { "id": "t009", "haerte": 1, "stufe": 2, "text": "Instagram geht online", "jahr": 2010 },
+    { "id": "t010", "haerte": 1, "stufe": 2, "text": "Die erste Folge von „Germany’s Next Topmodel“ läuft", "jahr": 2006 },
+    { "id": "t011", "haerte": 1, "stufe": 2, "text": "Barack Obama zieht ins Weiße Haus ein", "jahr": 2009 },
+    { "id": "t012", "haerte": 1, "stufe": 2, "text": "Facebook wird gegründet", "jahr": 2004 },
+    { "id": "t013", "haerte": 1, "stufe": 2, "text": "Der erste Harry-Potter-Film kommt ins Kino", "jahr": 2001 },
+    { "id": "t014", "haerte": 1, "stufe": 2, "text": "Olaf Scholz wird Bundeskanzler", "jahr": 2021 },
+    { "id": "t015", "haerte": 1, "stufe": 3, "text": "Die erste Staffel des Dschungelcamps läuft", "jahr": 2004 },
+    { "id": "t016", "haerte": 1, "stufe": 3, "text": "YouTube geht online", "jahr": 2005 },
+    { "id": "t017", "haerte": 1, "stufe": 3, "text": "Wikipedia geht online", "jahr": 2001 },
+    { "id": "t018", "haerte": 1, "stufe": 3, "text": "Nintendo bringt die Wii heraus", "jahr": 2006 },
+    { "id": "t019", "haerte": 1, "stufe": 3, "text": "Großbritannien tritt aus der EU aus", "jahr": 2020 },
+    { "id": "t020", "haerte": 2, "stufe": 2, "text": "„Fifty Shades of Grey“ kommt ins Kino", "jahr": 2015 }
+  ]
+}

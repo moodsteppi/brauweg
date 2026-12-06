@@ -76,21 +76,44 @@ import {
   type KoenigsbecherRunde,
   type ZehnSekundenRunde,
 } from './zeitdruck.js';
-import { MINDESTMENGE, hatErlaubtenVorrat, type InhaltsRueckfall } from './inhalte/filter.js';
+import { MINDESTMENGE, haerteVon, hatErlaubtenVorrat, type InhaltsRueckfall } from './inhalte/filter.js';
 import { inhaltsStapel } from './inhalte/stapel.js';
-import type { Aufgabe, Haerte, Inhalt } from './inhalte/typen.js';
+import { SKALEN } from './inhalte/skalen.js';
+import { ZEITSTRAHL } from './inhalte/zeitstrahl.js';
+import {
+  grenzeDerRunde,
+  themenAuswahl,
+  wissensStapel,
+  wissensZug,
+  type WissensStapel,
+} from './inhalte/schwierigkeit.js';
+import { istWerBinIchThema, type Aufgabe, type Haerte, type Identitaet, type Inhalt } from './inhalte/typen.js';
 import {
   DEFAULT_REGELN,
+  FINALE_FAKTOR,
   INHALTS_HAERTE_GAST_MAX,
   INHALTS_HAERTE_VORGABE,
+  KENN_ICH_NICHT_MAX,
   MAX_REDERUNDEN,
   MINISPIELE,
   PUNKTE,
+  RUNDEN_MAX,
   SCHLUECKE,
+  WELLE_ZIEL_MAX,
+  WELLE_ZIEL_MIN,
+  ZEITSTRAHL_ANZAHL,
   type MinispielId,
   type PartykisteAktion,
   type PartykisteRegeln,
 } from './regeln.js';
+import {
+  wellenAmZug,
+  wellenSchritt,
+  wellenZug,
+  werteWelle,
+  type WellenlaengeRunde,
+} from './wellenlaenge.js';
+import { werteZeitstrahl, zeitstrahlZug, type ZeitstrahlRunde } from './zeitstrahl.js';
 import { baueZufall, ganzzahl, gemischt, rundenSaat } from './zufall.js';
 import { tippeWeiter, type LetzterWurf } from './weiter-warten.js';
 import {
@@ -199,6 +222,14 @@ export interface WerBinIchRunde extends RundenBasis {
   readonly amZug: number;
   /** Je Sitz: 1 erraten, 0 aufgegeben, -1 noch nicht dran gewesen. */
   readonly erfolg: readonly number[];
+  /**
+   * „Kenn ich nicht" (seit dem 06.12.2026): je Sitz, wie oft sein Name in
+   * dieser Runde getauscht wurde, und welche Kennungen dabei rausflogen — die
+   * kommen in dieser Runde nicht wieder. Optional, weil Snapshots von davor
+   * die Felder nicht haben.
+   */
+  readonly getauscht?: readonly number[];
+  readonly verworfen?: readonly string[];
 }
 
 export interface NiemalsRunde extends RundenBasis {
@@ -293,7 +324,10 @@ export type Runde =
   /* Die drei mit Uhr — Typen und Regeln in zeitdruck.ts. */
   | BombeRunde
   | ZehnSekundenRunde
-  | KoenigsbecherRunde;
+  | KoenigsbecherRunde
+  /* Die zwei vom 06.12.2026 — wellenlaenge.ts und zeitstrahl.ts. */
+  | WellenlaengeRunde
+  | ZeitstrahlRunde;
 
 /** Was nach der Runde im Partieprotokoll landet (completedSegments). */
 export interface Rundenprotokoll {
@@ -488,6 +522,8 @@ const VORRAT: Readonly<Record<MinispielId, readonly (readonly Inhalt[])[]>> = {
   bombe: [KATEGORIEN],
   zehnsekunden: [ZEHN_SEKUNDEN],
   koenigsbecher: [REGELKARTEN],
+  wellenlaenge: [SKALEN],
+  zeitstrahl: [ZEITSTRAHL],
 };
 
 /** Kann dieses Minispiel unter dieser Haerte spielen? */
@@ -612,6 +648,70 @@ function aufgabenStapel(
 }
 
 /**
+ * Die GEPLANTE Minispielfolge des ganzen Abends als Nachschlagefunktion — fuer
+ * `wissensStapel`, das die Plaetze aller Runden einer Art zaehlt. Ohne
+ * Rundenzahl (Tests, alte Aufrufer) so lang wie der laengste Abend.
+ */
+function planFuer(regeln: PartykisteRegeln, saat: string, runden: number | undefined): (nr: number) => MinispielId {
+  const laenge = runden !== undefined && Number.isFinite(runden) && runden > 0 ? runden : RUNDEN_MAX;
+  const folge = minispielFolge(regeln, saat, laenge);
+  return (nr) => folge[nr] ?? minispielFuer(regeln, saat, nr);
+}
+
+/**
+ * Der Stapel eines Wissensspiels (Quiz, Schaetzen, Zeitstrahl) oder von „Wer
+ * bin ich" — seit dem 06.12.2026 nach Schwierigkeit und mit der Haerte als
+ * Obergrenze (inhalte/schwierigkeit.ts). `grund` ist der Regelsatz der
+ * PARTIE: Die Grenze jeder Runde rechnet `wissensStapel` selbst, weil es die
+ * Plaetze aller Runden auf einmal belegt.
+ */
+function wissen<T extends Inhalt & { readonly stufe?: unknown }>(
+  katalog: readonly T[],
+  grund: PartykisteRegeln,
+  saat: string,
+  sitze: number,
+  runden: number | undefined,
+  art: MinispielId,
+  jeRunde: number,
+  mitSchwierigkeit: boolean,
+  mindestens: number = MINDESTMENGE,
+  vertraeglich?: (a: T, b: T) => boolean,
+): WissensStapel<T> {
+  return wissensStapel({
+    katalog,
+    regeln: grund,
+    saat,
+    sitze,
+    zweck: art,
+    art,
+    runden,
+    jeRunde,
+    artDerRunde: planFuer(grund, saat, runden),
+    mitSchwierigkeit,
+    mindestens,
+    vertraeglich,
+  });
+}
+
+/** Die Obergrenze der Partie — in der Eskalation die Decke, sonst die eingestellte Stufe. */
+function deckeVon(regeln: PartykisteRegeln): Haerte {
+  return regeln.inhaltsHaerte === 1 || regeln.inhaltsHaerte === 2 || regeln.inhaltsHaerte === 3 ? regeln.inhaltsHaerte : 1;
+}
+
+/**
+ * Die Namen fuer „Wer bin ich": erst die Themenwahl (weich wie beim Paket),
+ * dann der Stapel ohne Schwierigkeit. Mindestens so viele Namen wie Sitze,
+ * sonst saessen zwei Leute in derselben Runde unter demselben.
+ */
+function namenStapel(grund: PartykisteRegeln, saat: string, sitze: number, runden: number | undefined): WissensStapel<Identitaet> {
+  const mindestens = Math.max(MINDESTMENGE, sitze);
+  const roh = grund.werBinIchThemen;
+  const themen = Array.isArray(roh) ? roh.filter(istWerBinIchThema) : null;
+  const katalog = themenAuswahl(IDENTITAETEN, themen, deckeVon(grund), mindestens);
+  return wissen(katalog, grund, saat, sitze, runden, 'werbinich', sitze, false, mindestens);
+}
+
+/**
  * Was `baueRunde` ausser Regelsatz und Saat wissen muss — beides optional,
  * weil Tests und alte Aufrufer eine Runde auch ohne bauen.
  */
@@ -673,6 +773,8 @@ export function baueRunde(
     art === minispielFuer(rundenRegeln, saat, nr) ? rundenRegeln : { ...rundenRegeln, eskalation: undefined };
   const wievielte = nummerDerArt(regeln, saat, nr);
   const basis = { fertig: [], punkte: nullen(sitze), schlucke: nullen(sitze) } as const;
+  /* Die Haertegrenze dieser Runde — fuer die Wissensspiele die Obergrenze (schwierigkeit.ts). */
+  const grenze = deckeVon(regeln);
 
   switch (art) {
     case 'imposter': {
@@ -710,8 +812,9 @@ export function baueRunde(
       };
     }
     case 'quiz': {
-      const fragen = stapel(QUIZ_FRAGEN, regeln, saat, sitze, 'quiz');
-      const frage = an(fragen.stapel, wievielte);
+      /* Nach Schwierigkeit, die Haerte nur als Obergrenze (seit dem 06.12.2026). */
+      const fragen = wissen(QUIZ_FRAGEN, grundRegeln, saat, sitze, kontext.runden, 'quiz', 1, true);
+      const frage = wissensZug(fragen, nr, 0, grenze, wievielte);
       /*
        * Die Antworten werden noch einmal gemischt. Sonst stuende die richtige
        * ueber alle Tische hinweg an derselben Stelle wie im Katalog — und wer
@@ -737,11 +840,11 @@ export function baueRunde(
        * und nahm die ersten `sitze` Namen — zwei Runden "Wer bin ich" konnten
        * so denselben Namen bringen, und wer ihn schon einmal erraten hatte,
        * kannte ihn. Jetzt ein Stapel fuer die ganze Partie, und jede Runde
-       * nimmt die naechsten `sitze` Karten. Mindestens so viele Namen wie
-       * Sitze, sonst saessen zwei Leute in derselben Runde unter demselben.
+       * nimmt die naechsten `sitze` Karten. Seit dem 06.12.2026 ueber
+       * `namenStapel`: Themenwahl davor, die Haerte nur als Obergrenze.
        */
-      const namen = stapel(IDENTITAETEN, regeln, saat, sitze, 'werbinich', Math.max(MINDESTMENGE, sitze));
-      const gezogen = Array.from({ length: sitze }, (_, s) => an(namen.stapel, wievielte * sitze + s));
+      const namen = namenStapel(grundRegeln, saat, sitze, kontext.runden);
+      const gezogen = Array.from({ length: sitze }, (_, s) => wissensZug(namen, nr, s, grenze, wievielte * sitze + s));
       return {
         ...basis,
         art: 'werbinich',
@@ -750,6 +853,8 @@ export function baueRunde(
         namen: gezogen.map((i) => i.name),
         amZug: ersterLebender(sitze, ausgestiegen, kontext.folge),
         erfolg: offene(sitze),
+        getauscht: nullen(sitze),
+        verworfen: [],
         inhaltsRueckfall: namen.rueckfall,
       };
     }
@@ -796,8 +901,8 @@ export function baueRunde(
       };
     }
     case 'schaetzen': {
-      const fragen = stapel(SCHAETZ_FRAGEN, regeln, saat, sitze, 'schaetzen');
-      const frage = an(fragen.stapel, wievielte);
+      const fragen = wissen(SCHAETZ_FRAGEN, grundRegeln, saat, sitze, kontext.runden, 'schaetzen', 1, true);
+      const frage = wissensZug(fragen, nr, 0, grenze, wievielte);
       return {
         ...basis,
         art: 'schaetzen',
@@ -965,7 +1070,100 @@ export function baueRunde(
         inhaltsRueckfall: regelkarten.rueckfall,
       };
     }
+    case 'wellenlaenge': {
+      /* Kein Wissensspiel: Die Skala zieht wie jeder Spruch nach Schaerfe. */
+      const skalen = stapel(SKALEN, regeln, saat, sitze, 'wellenlaenge');
+      const skala = an(skalen.stapel, wievielte);
+      const ziel =
+        WELLE_ZIEL_MIN + ganzzahl(baueZufall(rundenSaat(saat, nr, 'wellen-ziel')), WELLE_ZIEL_MAX - WELLE_ZIEL_MIN + 1);
+      /* Der Geber wie der Sprecher bei „10 Sekunden": ein Mensch, reihum, Versatz einmal je Partie. */
+      const versatz = ganzzahl(baueZufall(rundenSaat(saat, 0, 'wellen-geber')), Math.max(1, sitze));
+      return {
+        ...basis,
+        art: 'wellenlaenge',
+        phase: 'spiel',
+        skalaId: skala.id,
+        links: skala.links,
+        rechts: skala.rechts,
+        ziel,
+        geber: zehnSprecher(sitze, ausgestiegen, kontext.botSitze ?? [], versatz, wievielte),
+        schritt: 'hinweis',
+        zeiger: Array.from({ length: sitze }, () => null),
+        inhaltsRueckfall: skalen.rueckfall,
+      };
+    }
+    case 'zeitstrahl': {
+      /* Vier Ereignisse mit paarweise verschiedenen Jahren — sonst gaebe es keine eindeutige Reihenfolge. */
+      const ereignisse = wissen(ZEITSTRAHL, grundRegeln, saat, sitze, kontext.runden, 'zeitstrahl', ZEITSTRAHL_ANZAHL, true, MINDESTMENGE, (a, b) => a.jahr !== b.jahr);
+      const karten = Array.from({ length: ZEITSTRAHL_ANZAHL }, (_, k) =>
+        wissensZug(ereignisse, nr, k, grenze, wievielte * ZEITSTRAHL_ANZAHL + k),
+      );
+      /* Angezeigt gemischt: Die Belegung ist nach Schwierigkeit sortiert, nicht nach Jahr, aber eben auch nicht zufaellig. */
+      const anzeige = gemischt(karten, baueZufall(rundenSaat(saat, nr, 'zeitstrahl-anzeige')));
+      return {
+        ...basis,
+        art: 'zeitstrahl',
+        phase: 'spiel',
+        ereignisse: anzeige.map((e) => ({ id: e.id, text: e.text, jahr: e.jahr })),
+        folgen: Array.from({ length: sitze }, () => null),
+        inhaltsRueckfall: ereignisse.rueckfall,
+      };
+    }
   }
+}
+
+/**
+ * „Kenn ich nicht" bei Wer bin ich (seit dem 06.12.2026, Robins Entscheidung):
+ * Ein Mitspieler kennt den Namen auf der Stirn von `ziel` nicht — dann laesst
+ * sich nicht sinnvoll Ja oder Nein sagen, und die Runde fuer `ziel` ist
+ * verloren, bevor sie anfaengt. Der Name wird sofort gegen den naechsten
+ * getauscht.
+ *
+ * WOHER der Ersatz kommt: aus dem Vorrat derselben Filter (Themen, Paket,
+ * Grenze der Runde), aber ohne jeden Namen, den die Belegung des Abends
+ * schon vorsieht — sonst stuende er in einer spaeteren Runde wieder da —,
+ * ohne die Namen dieser Runde und ohne die schon verworfenen. Die Stelle
+ * haengt an Runde, Sitz und Zahl der Tausche, nicht an der Uhr: Ein Snapshot
+ * tauscht genauso.
+ *
+ * Darf: jeder ausser `ziel` (den eigenen Namen kennt man nicht, also auch
+ * nicht ob man ihn kennt), solange der Name offen ist und hoechstens
+ * KENN_ICH_NICHT_MAX-mal je Sitz und Runde. Nicht in `legalActions`, Bots
+ * nutzen es nie (regeln.ts).
+ */
+function kennIchNicht(partie: PartykistePartie, sitz: number, ziel: number): PartykistePartie {
+  const runde = partie.runde;
+  if (runde.art !== 'werbinich' || runde.phase !== 'spiel') verstoss('„Kenn ich nicht" gibt es nur bei Wer bin ich');
+  if (!Number.isInteger(ziel) || ziel < 0 || ziel >= partie.sitze) verstoss('diesen Sitz gibt es nicht');
+  if (ziel === sitz) verstoss('den eigenen Namen kennt man nicht');
+  if (partie.ausgestiegen.includes(ziel)) verstoss('dieser Sitz ist nicht mehr dabei');
+  if (runde.erfolg[ziel] !== OFFEN) verstoss('dieser Name ist schon erraten oder aufgegeben');
+  const getauscht = runde.getauscht ? [...runde.getauscht] : nullen(partie.sitze);
+  const schon = getauscht[ziel] ?? 0;
+  if (schon >= KENN_ICH_NICHT_MAX) verstoss(`ein Name wird hoechstens ${KENN_ICH_NICHT_MAX}-mal getauscht`);
+
+  const grenze = grenzeDerRunde(partie.regeln, partie.rundeNr, partie.runden);
+  const namen = namenStapel(partie.regeln, partie.saat, partie.sitze, partie.runden);
+  const verworfen = runde.verworfen ?? [];
+  const belegt = new Set([...namen.stapel.map((e) => e.id), ...runde.identitaeten, ...verworfen]);
+  const frei = (e: Identitaet): boolean => haerteVon(e) <= grenze && !runde.identitaeten.includes(e.id) && !verworfen.includes(e.id);
+  const reserve = namen.vorrat.filter((e) => frei(e) && !belegt.has(e.id));
+  /* Ist die Reserve leer (kleiner Vorrat), dann eben ein Name, der spaeter noch einmal kommen koennte. */
+  const liste = reserve.length > 0 ? reserve : namen.vorrat.filter(frei);
+  if (liste.length === 0) verstoss('es gibt keinen anderen Namen mehr');
+  const wievielte = nummerDerArt(partie.regeln, partie.saat, partie.rundeNr);
+  const neu = an(liste, (wievielte * partie.sitze + ziel) * KENN_ICH_NICHT_MAX + schon);
+
+  const identitaeten = [...runde.identitaeten];
+  const namenListe = [...runde.namen];
+  const alt = identitaeten[ziel] ?? '';
+  identitaeten[ziel] = neu.id;
+  namenListe[ziel] = neu.name;
+  getauscht[ziel] = schon + 1;
+  return {
+    ...partie,
+    runde: { ...runde, identitaeten, namen: namenListe, getauscht, verworfen: alt ? [...verworfen, alt] : verworfen },
+  };
 }
 
 /**
@@ -1138,6 +1336,8 @@ export function amZug(partie: PartykistePartie): number | null {
   }
   /* Die drei mit Uhr haben je einen eigenen Ablauf (zeitdruck.ts). */
   if (istZeitdruck(runde)) return zeitdruckAmZug(partie, runde);
+  /* Wellenlaenge: erst der Geber, dann alle anderen gleichzeitig (wellenlaenge.ts). */
+  if (runde.art === 'wellenlaenge') return wellenAmZug(partie, runde);
   if (istReihum(runde.art)) {
     const sitz = reihumSitz(runde);
     return partie.ausgestiegen.includes(sitz) || reihumGespielt(runde, sitz) ? null : sitz;
@@ -1383,6 +1583,16 @@ function werteAus(partie: PartykistePartie): PartykistePartie {
       neueRunde = { ...runde, phase: 'ergebnis', fertig: [], punkte, schlucke };
       break;
     }
+    case 'wellenlaenge': {
+      werteWelle(runde, dabei, (w) => mitSchluck(faktor, w), punkte, schlucke);
+      neueRunde = { ...runde, phase: 'ergebnis', fertig: [], punkte, schlucke };
+      break;
+    }
+    case 'zeitstrahl': {
+      werteZeitstrahl(runde, dabei, (w) => mitSchluck(faktor, w), punkte, schlucke);
+      neueRunde = { ...runde, phase: 'ergebnis', fertig: [], punkte, schlucke };
+      break;
+    }
   }
 
   /*
@@ -1412,6 +1622,17 @@ function werteAus(partie: PartykistePartie): PartykistePartie {
       : bubenRegel
         ? neueRegel(partie, { ...bubenRegel, bis: regelBis(partie.rundeNr) })
         : nachRegel;
+
+  /*
+   * Das Finale zaehlt doppelt (seit dem 06.12.2026, FINALE_FAKTOR): die
+   * Punkte der letzten Runde samt Regel-Karte, nicht die Schluecke. Hier,
+   * NACH allem, was Punkte setzt, und auf demselben Feld wie in `neueRunde` —
+   * so stehen die doppelten Punkte in der Abrechnung, im Turnierstand und
+   * im Protokoll gleich.
+   */
+  if (partie.rundeNr === partie.runden - 1) {
+    for (let s = 0; s < punkte.length; s++) punkte[s] = (punkte[s] ?? 0) * FINALE_FAKTOR;
+  }
 
   /*
    * Ein Schluck, der schon VOR der Auswertung in der Runde stand: der Letzte
@@ -1503,6 +1724,12 @@ export function weiter(partie: PartykistePartie): PartykistePartie {
       const schritt = zeitdruckSchritt(stand, runde);
       if (schritt === 'ruhe') return stand;
       stand = schritt === 'werten' ? werteAus(stand) : schritt;
+      continue;
+    }
+
+    if (runde.art === 'wellenlaenge') {
+      if (wellenSchritt(stand, runde) === 'ruhe') return stand;
+      stand = werteAus(stand);
       continue;
     }
 
@@ -1644,6 +1871,8 @@ export function verarbeite(
    * er vor allen Phasenpruefungen (ohne-uhr.ts, meldeVerstoss).
    */
   if (aktion.art === 'verstoss') return nachOhneUhr(partie, meldeVerstoss(partie, sitz, aktion.ziel));
+  /* „Kenn ich nicht" darf jeder, nicht nur der Sitz am Zug — wie der Verstoss. */
+  if (aktion.art === 'kennIchNicht') return kennIchNicht(partie, sitz, aktion.sitz);
 
   /* Ergebnisphase: nur "Weiter", und nur einmal. */
   if (runde.phase === 'ergebnis') {
@@ -1796,6 +2025,11 @@ export function verarbeite(
       return nachOhneUhr(partie, zehnZug(partie, runde, sitz, aktion));
     case 'koenigsbecher':
       return nachOhneUhr(partie, koenigsbecherZug(partie, runde, sitz, aktion));
+    /* Die zwei vom 06.12.2026 — derselbe Vertrag: Zeichenkette = Verstoss, dasselbe Objekt = wirkungslos. */
+    case 'wellenlaenge':
+      return nachOhneUhr(partie, wellenZug(partie, runde, sitz, aktion));
+    case 'zeitstrahl':
+      return nachOhneUhr(partie, zeitstrahlZug(partie, runde, sitz, aktion));
   }
 }
 

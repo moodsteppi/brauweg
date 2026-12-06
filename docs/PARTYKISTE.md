@@ -26,7 +26,10 @@ nächsten Mischung. Gewürfelt wird nur mit der Saat der Partie
 (`minispielFolge` in `partie.ts`), also ist die Folge nach einer
 Wiederaufnahme dieselbe. „Dreimal Quiz hintereinander“ bleibt ein Fehler.
 
-## Die fünfzehn Minispiele
+## Die siebzehn Minispiele
+
+Bis zum 06.12.2026 waren es fünfzehn; Wellenlänge und Zeitstrahl kamen an
+dem Tag dazu (Robins Entscheidung, siehe „Neuerungen vom 06.12.2026“).
 
 | Minispiel | Ablauf | Punkte | Schlücke |
 | --- | --- | --- | --- |
@@ -45,6 +48,8 @@ Wiederaufnahme dieselbe. „Dreimal Quiz hintereinander“ bleibt ein Fehler.
 | **Bombe** | Reihum laut etwas aus einer Kategorie nennen und weitergeben. Sie geht nach einer verdeckten Zeit (8–25 s, aus der Saat) hoch — die Uhr läuft auf dem Server. | nicht gehalten +1 | wer sie hält 2 |
 | **10 Sekunden** | Einer nennt drei Dinge („Nenne drei: Automarken") in zehn Sekunden auf der Uhr des Servers, danach urteilen die anderen Menschen. Gleichstand geht an den Sprecher. | geschafft +2 | nicht geschafft 2 |
 | **Königsbecher** | Reihum zwei Karten je Kopf aus dem 52er-Blatt, jede Karte ist eine Regel (2 du wählst, 3 du selbst, 7 Hand hoch, Bube neue Regel-Karte, König füllt den Becher …). Seit 13.10.2026 kommt jede gezogene Karte erst auf die **Flasche** (pendelnde Karte, Tippen legt sie ab; Aktion `legen` mit `versatz` −1…1, `legalActions` dabei leer wie beim Schätzen), danach gilt ihre Regel. Ob der Stapel hält, rechnet `flascheHaelt` (Zahlen: `FLASCHE_*` in regeln.ts). | ohne Schluck +1, Neun +1 | je Treffer 1, letzter König den Becher; Stapel umgeworfen: je Karte 1 (höchstens 6) |
+| **Wellenlänge** | Eine Skala mit zwei Polen, ein geheimes Ziel (5–95). Ein **Mensch** gibt reihum den Hinweis: Nur er sieht das Ziel, nennt laut ein Beispiel und tippt „Hinweis gesagt“ (`hinweisGesagt`); dann stellen alle anderen gleichzeitig den Zeiger (`zeiger` 0–100, `legalActions` leer wie beim Schätzen). | Abstand ≤ 5 +3, ≤ 12 +2, ≤ 20 +1; der Geber bekommt den gerundeten Schnitt seiner Rater | der weiteste Rater 2; lag niemand innerhalb von 20, auch der Geber 2 |
+| **Zeitstrahl** | Vier Ereignisse ohne Jahr (Jahre paarweise verschieden), alle sortieren gleichzeitig vom frühesten zum spätesten (`zeitfolge`, `legalActions` leer). Die Jahre kommen erst mit dem Ergebnis. Gezählt werden Stellen, nicht Paare. | alle 4 richtig +3, 2–3 richtig +1 | 1 richtig 1, 0 richtig 2 |
 
 ## Tischoptionen
 
@@ -224,6 +229,80 @@ Sitz die andere Art wählt — dafür hängt die Stelle nicht an fremden Wahlen.
 Wiederholt wird erst, wenn ein Stapel aufgebraucht ist (zu zwölft: nach elf
 Runden „Wer bin ich“ bzw. fünf Runden W/P, alle derselben Art).
 
+## Neuerungen vom 06.12.2026
+
+Alles in diesem Abschnitt ist Robins Entscheidung vom 06.12.2026.
+`protocolVersion` steht seitdem auf 5 (Client: `PARTYKISTE_MODULE_VERSION`).
+
+### Schwierigkeit der Wissensspiele
+
+**Was:** Quiz, Schätzen und Zeitstrahl wählen nach **Schwierigkeit**
+(`stufe` am Eintrag, 1 leicht bis 3 schwer, ohne Angabe 2). Die Kurve ist
+dieselbe wie bei der Eskalation (`eskalationsStufe`): erstes Drittel des
+Abends leicht, zweites mittel, letztes schwer. Ist eine Schwierigkeit
+erschöpft, kommt die Nachbarstufe (1 → 2 → 3, 2 → 1 → 3, 3 → 2 → 1).
+`inhaltsHaerte` ist für diese drei — und für „Wer bin ich“ — nur noch
+**Obergrenze** („bis“), auch in der Eskalation; „genau“ gilt dort nicht.
+
+**Warum:** Bei Wissensfragen ist die Härte selten der Witz — eine derbe
+Quizfrage ist meist nur eine Quizfrage mit Schimpfwort. Was einen
+Wissensabend trägt, ist die Steigerung: erst Fragen, die jeder kann, am Ende
+die harten. Mit „genau derb“ kamen bis dahin nur die 30 derben Schätzfragen,
+und der Rest des Abends fiel auf pikant zurück.
+
+**Wie:** `inhalte/schwierigkeit.ts`. Je Partie EIN gemischter Vorrat
+(`rundenSaat(saat, 0, zweck)`), gefiltert wie immer (`waehlbareInhalte`, Lesart
+„bis“), mildere Auswahlen hinten angehängt. `belegeNachSchwierigkeit` geht
+über alle Plätze der geplanten Folge (`minispielFolge`) und nimmt je Platz
+den ersten unbenutzten Eintrag mit `haerte` ≤ Grenze der Runde in der
+Wunschstufe, sonst in der Nachbarstufe. Deterministisch, kein Eintrag
+doppelt, solange der Vorrat reicht. Ersatzrunden (ein Wissensspiel springt
+ein) ziehen über den Rückfall in `wissensZug`.
+
+### Wer bin ich: Themen und „Kenn ich nicht“
+
+**Themen.** Jeder Name kann ein `thema` tragen (zehn Themen in
+`WER_BIN_ICH_THEMEN`: Kindheit & Zeichentrick, Film & Serie, Deutsche
+Promis & TV, Musik & Rap, YouTube/Streamer & Netz, Sport, Weltstars,
+Geschichte & Köpfe, Märchen/Sagen & Feste, Games & Internet-Figuren). Für
+jeden **neuen** Namen (Kennung über p371) ist es Pflicht, der Altbestand
+bekommt es beim nächsten Inhaltseinbau. Der Tisch wählt über
+`werBinIchThemen` (null = alle); `validateConfig` meldet leere, doppelte
+oder unbekannte Listen (`ruleset.partykiste.werBinIchThemen`), `createParty`
+lässt Unbekanntes fallen. Der Filter gibt **weich** nach wie beim Paket:
+erst nur die Themen, dann zusätzlich Namen ohne Thema, dann alle
+(`themenAuswahl`). Heute trägt noch kein Name ein Thema — eine Themenwahl
+spielt deshalb vorerst mit allen. Die Sicht trägt die Wahl
+(`werBinIchThemen`); einen Rückfall meldet sie noch nicht. Im Menü stehen
+die Themen als Chips, nur wenn „Wer bin ich“ mitspielt
+(`ThemenChips.tsx`, gemerkt in localStorage).
+
+**„Kenn ich nicht“.** Wer einen fremden Namen nicht kennt, tauscht ihn sofort
+(`kennIchNicht { sitz }`) — höchstens dreimal je Sitz und Runde
+(`KENN_ICH_NICHT_MAX`), nicht den eigenen (den kennt man ja nicht), nicht
+nach dem Erraten. Ein Name, den keiner kennt, macht die Runde für den
+Betroffenen unspielbar; bis dahin blieb nur Aufgeben, und das kostet zwei
+Schlücke. Der Ersatz kommt aus derselben Auswahl, aber ohne alle Namen, die
+der Abend noch vorsieht, die aktuellen und die verworfenen. Die Aktion
+steht nicht in `legalActions`, Bots nutzen sie nie. Die Sicht nennt je
+Betrachter die tauschbaren Sitze (`tauschbar`), der Bildschirm zeigt den
+Knopf genau dort. Der eigene Name bleibt unsichtbar, auch der neue. Auf
+staging meldet der Bildschirm den Namen zusätzlich still mit Grund
+`unbekannt` (wie „Passt nicht“) — so sieht man, welche Namen raus sollten.
+
+### Wellenlänge und Zeitstrahl
+
+Regeln in der Tabelle oben, Code in `src/wellenlaenge.ts` und
+`src/zeitstrahl.ts`, Kataloge `skalen.json` und `zeitstrahl.json` (je 20
+Starteinträge). **Wellenlänge:** Der Geber ist ein Mensch (reihum wie bei
+„10 Sekunden“, `zehnSprecher`) — ein Bot kann keinen Hinweis sagen; nur ein
+Tisch ganz ohne Menschen lässt einen Bot geben. Geht der Geber vor dem
+Hinweis, wird die Runde nicht gewertet. Bots raten zufällig zwischen 20 und
+80. **Zeitstrahl:** Bots sortieren mit der Trefferquote ihrer Stufe
+(`quizTrefferquote`) richtig, sonst gemischt. Beide Spiele sind
+gleichzeitig, `legalActions` ist (außer „Hinweis gesagt“) leer. Banner gibt
+es für beide noch nicht — `Szene.tsx` zeigt dort keins (`OHNE_BANNER`).
+
 ## Spielmodi
 
 Seit dem 22.09.2026 (Robins Entscheidung): neben dem Turnier drei Modi —
@@ -291,6 +370,14 @@ seinem Lager hilft. Gezählt wird wie die Plattform zählt — das Siegerlager
 auf 1, das andere auf „Größe des Siegerlagers + 1“; mit „2“ verteilte
 `awardForParty` die Plätze falsch, und die Nullsumme wäre hin.
 `standings[i].points` bleiben die eigenen Punkte.
+
+**Finale** (seit dem 06.12.2026, Robins Entscheidung): Die Punkte der
+letzten Runde zählen doppelt (`FINALE_FAKTOR`), die Schlücke nicht. Ein
+Abend, der nach der vorletzten Runde entschieden ist, wird sonst in der
+letzten nur noch abgesessen. Verdoppelt wird in `werteAus` **nach** allem,
+was Punkte setzt (auch Regel-Karte), auf demselben Feld — so stimmen
+Abrechnung, Turnierstand und Protokoll überein. Die Sicht sagt es als
+`finale`; der Bildschirm rechnet nicht `rundeNr` gegen `runden`.
 
 Die reinen Trinkrunden („Ich hab noch nie“, „Wer würde eher“) geben bewusst
 nur einen Punkt. Bei „Ich hab noch nie“ kann man lügen und den Punkt
@@ -565,7 +652,8 @@ ein Eintrag ohne Feld gilt als harmlos, allgemein, ab vier Sitzen:
 | `haerte` | 1 harmlos, 2 pikant, 3 derb | 1 |
 | `paket` | Liste aus `PAKETE` (`wg-abend`, `jga`, `weihnachten`, `studenten`, `arbeit`) | Allgemeingut, spielt in jedem Paket mit |
 | `minSitze` | Zahl | immer |
-| `stufe` | 1–3, nur Quiz und Schätzen | ohne Angabe (filtert noch nichts) |
+| `stufe` | 1–3 = leicht, mittel, schwer; Quiz, Schätzen, Zeitstrahl | mittel (2) — seit 06.12.2026 wählt die Kiste danach, siehe „Schwierigkeit der Wissensspiele" |
+| `thema` | nur „Wer bin ich“, eins aus `WER_BIN_ICH_THEMEN` | kein Thema — Pflicht für jeden Namen über p371 (`IDENTITAETEN_OHNE_THEMA_BIS`) |
 
 ```json
 { "id": "n111", "haerte": 2, "paket": ["wg-abend", "studenten"], "text": "Ich hab noch nie …" }
@@ -602,15 +690,25 @@ Prüfprotokoll ab); die neuen Einträge tragen alle eine.
 3. Sicht in `src/sicht.ts` — und dabei zuerst entscheiden, was **nicht**
    mitfährt.
 4. Bot in `src/bot.ts`, Ansicht in
-   `packages/client/src/minispiele/partykiste/Runden.tsx`, Spiegelbild der
-   Sicht in dessen `sicht.ts`.
+   `packages/client/src/minispiele/partykiste/Runden.tsx` (seit dem
+   06.12.2026 gern als eigene Datei, die die Weiche dort nur einhängt — wie
+   `Wellenlaenge.tsx`, `Zeitstrahl.tsx`), Spiegelbild der Sicht in dessen
+   `sicht.ts` (`PartyMinispiel`, `MINISPIEL_ARTEN`, Aktionen). Ohne
+   gemaltes Banner kommt das Spiel in `OHNE_BANNER` in `Szene.tsx`, Farben in
+   `szenen.css`.
 5. Punkte und Schlücke in `PUNKTE`/`SCHLUECKE` eintragen — sie stehen
    absichtlich an einer Stelle, damit man das Turnier dort austariert.
 6. In `src/modi.ts` den Stapel-Zweck in `zweckArt` (und die Plätze je Runde
    in `platzeJeRunde`) — sonst wiederholt die Eskalation Inhalte über die
    Stufen — und das Minispiel in die passenden `THEMEN_MINISPIELE`, mitten in
    die Liste. Im Client `MINISPIEL_NAME`/`MINISPIEL_ANSAGE` in `sicht.ts`,
-   `MINISPIEL_ABLAUF`/`MINISPIEL_ZEICHEN` in `wahl.ts`.
+   `MINISPIEL_ABLAUF`/`MINISPIEL_ZEICHEN` in `wahl.ts`, die Texte
+   (`minispiel.name/ansage/ansageOhne.<id>`) in `i18n/de` **und** `i18n/en`.
+7. Hat es einen Katalog: `KATALOGE` in `inhalte/schema.ts`, `INHALTS_KATALOGE`
+   in `sicht.ts` (sonst kann „Passt nicht“ ihn nicht melden), `VORRAT` in
+   `partie.ts`, Ziele in `test/inhalte-json.test.ts`.
+8. `protocolVersion` im Adapter und `PARTYKISTE_MODULE_VERSION` im Client
+   hochzählen — ein alter Client kennt die Runde sonst nicht.
 
 Der Vertrag (`packages/client/src/vertrag/partykiste.test.ts`) bricht den
 Client-Bau, wenn Sicht und Beschreibung auseinanderlaufen. Der Schaukasten

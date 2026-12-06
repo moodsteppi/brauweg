@@ -9,6 +9,7 @@ import { AufstellungSeite } from '../minispiele/partykiste/Lager';
 import { LetzterSchicht, useNeuerWurf } from '../minispiele/partykiste/LetzterWurf';
 import { LobbyRegelzeile, RegelsatzKontext, Regelzeile } from '../minispiele/partykiste/Regelzeile';
 import { Runde } from '../minispiele/partykiste/Runden';
+import { FinaleHinweis } from '../minispiele/partykiste/KennIchNicht';
 import { Szene } from '../minispiele/partykiste/Szene';
 import { AktiveRegel } from '../minispiele/partykiste/RundenOhneUhr';
 import { PasstNicht } from '../minispiele/partykiste/PasstNicht';
@@ -591,8 +592,16 @@ export function Partykiste({
         </section>
       ) : (
         <>
+          {/* Die letzte Runde zaehlt doppelt (06.12.2026) — die Sicht sagt, wann. */}
+          <FinaleHinweis sicht={sicht} />
           <p className="pk-ansage">{ansageFuer(sicht.art, sicht.trinkmodus)}</p>
-          <Runde sicht={sicht} sitze={sitze} sende={sende} frist={tisch.view?.phaseDeadline ?? null} />
+          <Runde
+            sicht={sicht}
+            sitze={sitze}
+            sende={sende}
+            frist={tisch.view?.phaseDeadline ?? null}
+            meldeUnbekannt={ich?.stage === 'staging' ? (name) => meldeUnbekannt(sicht, name, tischId) : undefined}
+          />
           {/*
            * „Passt nicht" (27.09.2026): nur auf staging, wie der Bug-Knopf
            * (`me.stage`); ob die Runde einen Eintrag zeigt, entscheidet der
@@ -613,6 +622,30 @@ export function Partykiste({
       )}
     </main>
   );
+}
+
+/**
+ * „Kenn ich nicht" auf staging: den getauschten Namen still als „unbekannt"
+ * melden (06.12.2026, Robins Entscheidung) — so sammelt sich, welche Namen am
+ * Tisch keiner kennt, ohne dass jemand das Blatt von „Passt nicht" aufmacht.
+ * Die Kennung kommt aus `gezeigt` (das Modul fuehrt fremde Namen dort mit),
+ * nicht aus einer Abschrift des Katalogs. Ein Fehler beim Melden bleibt
+ * still: Der Tausch selbst geht als Aktion ueber den Tisch und haengt nicht
+ * daran.
+ */
+function meldeUnbekannt(sicht: PartykisteSicht, name: string, tischId: string | null): void {
+  const eintrag = (sicht.gezeigt ?? []).find((g) => g.katalog === 'identitaeten' && g.text === name);
+  if (!eintrag) return;
+  const stufe = sicht.eskalation?.inhaltsHaerte ?? sicht.inhaltsHaerte ?? null;
+  void api
+    .partykisteMelden({
+      katalog: eintrag.katalog,
+      kennung: eintrag.kennung,
+      grund: 'unbekannt',
+      ...(tischId ? { tischId } : {}),
+      ...(stufe === 1 || stufe === 2 || stufe === 3 ? { stufe } : {}),
+    })
+    .catch(() => undefined);
 }
 
 /* --------------------------------------------------------------------------

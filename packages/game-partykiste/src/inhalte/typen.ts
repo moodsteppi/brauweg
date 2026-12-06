@@ -27,7 +27,15 @@
  */
 export type Haerte = 1 | 2 | 3;
 
-/** Schwierigkeit bei Quiz und Schaetzen: 1 leicht, 2 mittel, 3 schwer. */
+/**
+ * Schwierigkeit bei Quiz, Schaetzen und Zeitstrahl: 1 leicht, 2 mittel, 3 schwer.
+ *
+ * Seit dem 06.12.2026 (Robins Entscheidung) waehlt sie aus: Die Wissensspiele
+ * laufen nach Schwierigkeit statt nach Schaerfe, und die Schwierigkeit steigt
+ * ueber den Abend (`inhalte/schwierigkeit.ts`). Ein Eintrag ohne Angabe zaehlt
+ * als mittel — der Altbestand ist nie durchgehend eingestuft worden, und in
+ * der Mitte faellt ein falsch geschaetzter Eintrag am wenigsten auf.
+ */
 export type Schwierigkeit = 1 | 2 | 3;
 
 /**
@@ -67,7 +75,7 @@ export interface QuizFrage extends Inhalt {
   readonly antworten: readonly [string, string, string, string];
   /** Stelle der richtigen Antwort in `antworten`. */
   readonly richtig: 0 | 1 | 2 | 3;
-  /** Schwierigkeit — noch ohne Regel, die danach filtert; steht fuer die Pflege bereit. */
+  /** Schwierigkeit — fehlt = mittel (`schwierigkeitVon` in schwierigkeit.ts). */
   readonly stufe?: Schwierigkeit;
 }
 
@@ -85,9 +93,41 @@ export interface ImposterWort extends Inhalt {
   readonly hinweis: string;
 }
 
+/**
+ * Die Themen von „Wer bin ich" (seit dem 06.12.2026, Robins Entscheidung:
+ * „~600 bekannte Namen in Themen, vor dem Spiel waehlbar"). Kennung und
+ * deutscher Anzeigename; der Client spiegelt die Liste (Vertrag
+ * `vertrag/partykiste-auswahl.test.ts`). Neue Themen kommen hinten dazu, die
+ * Kennungen stehen in abgelegten Regelsaetzen und aendern sich nie.
+ */
+export const WER_BIN_ICH_THEMEN = [
+  { kennung: 'kindheit', name: 'Kindheit & Zeichentrick' },
+  { kennung: 'film-serie', name: 'Film & Serie' },
+  { kennung: 'promis-de', name: 'Deutsche Promis & TV' },
+  { kennung: 'musik', name: 'Musik & Rap' },
+  { kennung: 'netz', name: 'YouTube, Streamer & Netz' },
+  { kennung: 'sport', name: 'Sport' },
+  { kennung: 'weltstars', name: 'Weltstars & Promis weltweit' },
+  { kennung: 'geschichte', name: 'Geschichte & Köpfe' },
+  { kennung: 'maerchen', name: 'Märchen, Sagen & Feste' },
+  { kennung: 'games', name: 'Games & Internet-Figuren' },
+] as const;
+export type WerBinIchThema = (typeof WER_BIN_ICH_THEMEN)[number]['kennung'];
+
+export function istWerBinIchThema(x: unknown): x is WerBinIchThema {
+  return typeof x === 'string' && WER_BIN_ICH_THEMEN.some((t) => t.kennung === x);
+}
+
 /** Eine Person oder Figur fuer "Wer bin ich". */
 export interface Identitaet extends Inhalt {
   readonly name: string;
+  /**
+   * Das Thema (seit dem 06.12.2026). Pflicht fuer jeden Eintrag jenseits des
+   * Bestands von dem Tag (schema.ts), beim Altbestand optional — der
+   * Inhaltseinbau setzt es nach. Ohne Thema gehoert ein Name zu keinem
+   * gewaehlten Thema (`werBinIchThemen` in regeln.ts).
+   */
+  readonly thema?: WerBinIchThema;
 }
 
 /** Ein Spruch fuer "Ich hab noch nie" bzw. "Wer wuerde eher". */
@@ -114,4 +154,25 @@ export interface EntwederOder extends Inhalt {
 export interface Aufgabe extends Inhalt {
   readonly art: 'wahrheit' | 'pflicht';
   readonly text: string;
+}
+
+/**
+ * Eine Skala fuer „Wellenlaenge" (seit dem 06.12.2026): zwei Pole, zwischen
+ * denen der Hinweisgeber ein Beispiel nennt. Die Haerte gilt wie ueberall —
+ * „unsexy – sexy" ist pikant, auch wenn es nur zwei Woerter sind.
+ */
+export interface Skala extends Inhalt {
+  readonly links: string;
+  readonly rechts: string;
+}
+
+/**
+ * Ein Ereignis fuer den „Zeitstrahl" (seit dem 06.12.2026). `jahr` ist eine
+ * ganze Zahl (vor Christus negativ) und geht erst im Ergebnis ueber die
+ * Leitung (sicht.ts). Schwierigkeit wie beim Quiz.
+ */
+export interface ZeitstrahlEreignis extends Inhalt {
+  readonly text: string;
+  readonly jahr: number;
+  readonly stufe?: Schwierigkeit;
 }

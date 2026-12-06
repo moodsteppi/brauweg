@@ -32,8 +32,10 @@ import {
   QUIZ_FRAGEN,
   REGELKARTEN,
   SCHAETZ_FRAGEN,
+  SKALEN,
   WER_EHER_SPRUECHE,
   ZEHN_SEKUNDEN,
+  ZEITSTRAHL,
   amZug,
   erzeugePartie,
   gibtInhalt,
@@ -66,6 +68,8 @@ const KATALOG: Partial<Record<InhaltsKatalog, readonly Inhalt[]>> = {
   mehrheit: MEHRHEITSFRAGEN,
   regelkarten: REGELKARTEN,
   zehnsekunden: ZEHN_SEKUNDEN,
+  skalen: SKALEN,
+  zeitstrahl: ZEITSTRAHL,
 };
 
 function haerteDer(katalog: InhaltsKatalog, kennung: string): Haerte {
@@ -159,10 +163,20 @@ test('genau: ein derber Tisch zieht nur Derbes, solange der Katalog Derbes hat',
   }
 });
 
+/*
+ * Die Wissensspiele und „Wer bin ich" lesen die Stufe seit dem 06.12.2026 nur
+ * noch als OBERGRENZE (Robins Entscheidung, inhalte/schwierigkeit.ts) — sie
+ * waehlen nach Schwierigkeit. Bis dahin hielt dieser Test fest, dass auch
+ * dort genau die Stufe kam; jetzt gilt das nur noch fuer alle anderen, und
+ * fuer die vier Kataloge hier „nie derber".
+ */
+const NUR_OBERGRENZE: ReadonlySet<InhaltsKatalog> = new Set(['quiz', 'schaetzen', 'zeitstrahl', 'identitaeten']);
+
 test('genau: ein pikanter Abend mit allen Minispielen bringt weder Harmloses noch Derbes', () => {
   for (const saat of [1, 2, 4711]) {
     const partie = erzeugePartie({ regeln: regeln(2, 'genau', [...DEFAULT_REGELN.minispiele]), saat, sitze: 8, runden: 15, gastSitze: [] });
-    const falsch = gezogeneInhalte(partie).filter((e) => e.haerte !== 2);
+    const gezogen = gezogeneInhalte(partie);
+    const falsch = gezogen.filter((e) => (NUR_OBERGRENZE.has(e.katalog) ? e.haerte > 2 : e.haerte !== 2));
     assert.deepEqual(falsch, [], `Saat ${saat}`);
   }
 });
@@ -191,15 +205,52 @@ test('genau: ist die Stufe erschoepft, kommt die naechst mildere — nie eine de
   assert.equal(inhaltsStapel(katalog(20, 0, 20), { inhaltsHaerte: 3, inhaltsMischung: 'genau', paket: null }, 's', 6, 'x').rueckfall, null);
 });
 
-test('genau: mit echtem Katalog und zu wenig Derbem (Schaetzen) weicht die Partie aus, ohne Wiederholung', () => {
-  /* Seit der Inhaltspruefung (27.09.2026) hat Schaetzen 30 derbe Fragen; die Probe gilt fuer jede Zahl: erst alle derben, dann pikant. */
-  const derbe = Math.min(15, SCHAETZ_FRAGEN.filter((f) => haerteVon(f) === 3).length);
-  const partie = erzeugePartie({ regeln: regeln(3, 'genau', ['schaetzen']), saat: 9, sitze: 6, runden: 15, gastSitze: [] });
-  const gezogen = gezogeneInhalte(partie);
-  assert.equal(gezogen.length, 15);
-  assert.deepEqual(gezogen.slice(0, derbe).map((e) => e.haerte), Array.from({ length: derbe }, () => 3), 'erst alle derben');
-  assert.ok(gezogen.slice(derbe).every((e) => e.haerte === 2), 'danach pikant — nicht harmlos, solange es Pikantes gibt');
-  keineDoppelten(gezogen, 'Schaetzen derb');
+/*
+ * Bis zum 06.12.2026 stand hier „genau derb beim Schaetzen: erst alle derben
+ * Fragen, dann pikante". Seitdem waehlen die Wissensspiele nach
+ * Schwierigkeit, und die Stufe ist nur Obergrenze (Robins Entscheidung,
+ * inhalte/schwierigkeit.ts). Festgehalten wird jetzt die Kurve: erstes
+ * Drittel leicht, zweites mittel, letztes schwer — solange die
+ * Schwierigkeit reicht —, nie derber als eingestellt, nichts zweimal.
+ */
+function schwierigkeitDer(katalog: InhaltsKatalog, kennung: string): number {
+  const e = KATALOG[katalog]?.find((x) => x.id === kennung) as { stufe?: number } | undefined;
+  return e?.stufe ?? 2;
+}
+
+test('Wissensspiele: die Schwierigkeit steigt ueber den Abend, die Stufe ist nur Obergrenze, nichts zweimal', () => {
+  for (const [art, katalogName, liste] of [
+    ['schaetzen', 'schaetzen', SCHAETZ_FRAGEN],
+    ['quiz', 'quiz', QUIZ_FRAGEN],
+  ] as const) {
+    for (const [haerte, mischung] of [[3, 'genau'], [2, 'gemischt'], [1, 'genau']] as const) {
+      const partie = erzeugePartie({ regeln: regeln(haerte, mischung, [art]), saat: 9, sitze: 6, runden: 15, gastSitze: [] });
+      const gezogen = gezogeneInhalte(partie).filter((e) => e.katalog === katalogName);
+      assert.equal(gezogen.length, 15);
+      assert.ok(gezogen.every((e) => e.haerte <= haerte), `${art} ${haerte}: derber als eingestellt`);
+      keineDoppelten(gezogen, `${art} ${haerte}`);
+      /* Je Drittel die Wunschstufe — wenn der Vorrat bis zur Stufe genug davon hat. */
+      const vorrat = [1, 2, 3].map(
+        (s) => liste.filter((e) => haerteVon(e) <= haerte && (('stufe' in e ? e.stufe : undefined) ?? 2) === s).length,
+      );
+      gezogen.forEach((e, nr) => {
+        const wunsch = Math.floor((nr * 3) / 15) + 1;
+        if (vorrat[wunsch - 1]! >= 5) {
+          assert.equal(schwierigkeitDer(e.katalog, e.kennung), wunsch, `${art} ${haerte}, Runde ${nr + 1}`);
+        }
+      });
+    }
+  }
+});
+
+test('Wissensspiele in der Eskalation: die Stufe der Runde ist Obergrenze, nicht Pflicht', () => {
+  const partie = erzeugePartie({ regeln: regeln(1, 'genau', ['quiz'], { modus: 'eskalation' }), saat: 3, sitze: 6, runden: 6, gastSitze: [] });
+  const gezogen = gezogeneInhalte(partie).filter((e) => e.katalog === 'quiz');
+  assert.equal(gezogen.length, 6);
+  /* Die Kurve 1,1,2,2,3,3 deckelt — mehr nicht. Bis zum 06.12.2026 kam im letzten Drittel GENAU Derbes. */
+  const decke = [1, 1, 2, 2, 3, 3];
+  gezogen.forEach((e, nr) => assert.ok(e.haerte <= decke[nr]!, `Runde ${nr + 1}: ${e.haerte} > ${decke[nr]}`));
+  keineDoppelten(gezogen, 'Quiz Eskalation');
 });
 
 // ---------------------------------------------------------------------------

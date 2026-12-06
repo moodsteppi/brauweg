@@ -42,6 +42,7 @@ import { PartykisteBanner } from '../../minispiele/partykiste/Banner';
 import { Einstellungen, OffeneRunde } from '../../minispiele/partykiste/Einstellungen';
 import { Regelzeile } from '../../minispiele/partykiste/Regelzeile';
 import { Runde } from '../../minispiele/partykiste/Runden';
+import { FinaleHinweis } from '../../minispiele/partykiste/KennIchNicht';
 import { Szene } from '../../minispiele/partykiste/Szene';
 import { AktiveRegel } from '../../minispiele/partykiste/RundenOhneUhr';
 import { PasstNicht } from '../../minispiele/partykiste/PasstNicht';
@@ -176,6 +177,8 @@ function sicht(teil: Partial<PartykisteSicht> & Pick<PartykisteSicht, 'art' | 'd
     gezeigt: [],
     weiterFehlen: null,
     letzterWurf: null,
+    finale: false,
+    werBinIchThemen: null,
     lager: null,
     lagerTabelle: null,
     aufstellung: null,
@@ -362,6 +365,9 @@ const BILDER: Bild[] = [
         namen: [null, 'Pippi Langstrumpf', 'Sherlock Holmes', 'Albert Einstein', 'Darth Vader', 'Mary Poppins'],
         amZug: 0,
         erfolg: [-1, -1, -1, -1, -1, -1],
+        getauscht: [0, 0, 0, 0, 0, 0],
+        /* „Kenn ich nicht" (06.12.2026) an jedem fremden Namen, den die Sicht nennt. */
+        tauschbar: [1, 2, 3, 4, 5],
       },
     }),
   },
@@ -377,6 +383,140 @@ const BILDER: Bild[] = [
         namen: [null, 'Pippi Langstrumpf', 'Sherlock Holmes', 'Albert Einstein', 'Darth Vader', 'Mary Poppins'],
         amZug: 2,
         erfolg: [1, 0, -1, -1, -1, -1],
+        /* Toms Name wurde schon dreimal getauscht — sein Knopf ist weg, wie bei den Erratenen. */
+        getauscht: [0, 0, 3, 1, 0, 0],
+        tauschbar: [3, 4, 5],
+      },
+    }),
+  },
+  {
+    titel: 'Wellenlänge - du gibst den Hinweis',
+    text: 'Nur der Geber sieht das Ziel. Er sagt laut ein Beispiel und tippt dann.',
+    sicht: sicht({
+      art: 'wellenlaenge',
+      phase: 'spiel',
+      amZug: 0,
+      daten: {
+        art: 'wellenlaenge',
+        links: 'Unterschätzt',
+        rechts: 'Überschätzt',
+        geber: 0,
+        schritt: 'hinweis',
+        ziel: 72,
+        meinZeiger: null,
+        abgegeben: [],
+        zeiger: null,
+      },
+    }),
+  },
+  {
+    titel: 'Wellenlänge - zeigen',
+    text: 'Alle anderen stellen gleichzeitig den Regler. Das Ziel haben sie nicht.',
+    sicht: sicht({
+      art: 'wellenlaenge',
+      phase: 'spiel',
+      amZug: null,
+      daten: {
+        art: 'wellenlaenge',
+        links: 'Unterschätzt',
+        rechts: 'Überschätzt',
+        geber: 1,
+        schritt: 'raten',
+        ziel: null,
+        meinZeiger: null,
+        abgegeben: [2, 4],
+        zeiger: null,
+      },
+    }),
+  },
+  {
+    titel: 'Wellenlänge - aufgelöst',
+    text: 'Ziel und alle Zeiger. Der Geber bekommt den Schnitt seiner Rater.',
+    sicht: sicht({
+      art: 'wellenlaenge',
+      phase: 'ergebnis',
+      rundenPunkte: [2, 2, 3, 0, 1, 0],
+      rundenSchlucke: [0, 0, 0, 2, 0, 0],
+      daten: {
+        art: 'wellenlaenge',
+        links: 'Unterschätzt',
+        rechts: 'Überschätzt',
+        geber: 1,
+        schritt: 'raten',
+        ziel: 64,
+        meinZeiger: 55,
+        abgegeben: [0, 2, 3, 4, 5],
+        zeiger: [55, null, 61, 12, 80, null],
+      },
+    }),
+  },
+  {
+    titel: 'Zeitstrahl - sortieren',
+    text: 'Antippen in der Reihenfolge, die man für richtig hält. Zurücknehmen geht bis zum Abgeben.',
+    sicht: sicht({
+      art: 'zeitstrahl',
+      phase: 'spiel',
+      amZug: null,
+      daten: {
+        art: 'zeitstrahl',
+        ereignisse: [
+          { id: 't004', text: 'Die WHO erklärt Corona zur Pandemie' },
+          { id: 't001', text: 'Die Berliner Mauer fällt' },
+          { id: 't010', text: 'Das erste iPhone kommt auf den Markt' },
+          { id: 't007', text: 'Der Euro wird Bargeld' },
+        ],
+        meineFolge: null,
+        abgegeben: [1, 3],
+        richtig: null,
+        folgen: null,
+        treffer: null,
+      },
+    }),
+  },
+  {
+    titel: 'Zeitstrahl - aufgelöst',
+    text: 'Erst jetzt kommen die Jahre über die Leitung. Darunter: wie viele Stellen je Spieler stimmten.',
+    sicht: sicht({
+      art: 'zeitstrahl',
+      phase: 'ergebnis',
+      rundenPunkte: [3, 1, 0, 1, 0, 3],
+      rundenSchlucke: [0, 0, 1, 0, 2, 0],
+      daten: {
+        art: 'zeitstrahl',
+        ereignisse: [
+          { id: 't004', text: 'Die WHO erklärt Corona zur Pandemie' },
+          { id: 't001', text: 'Die Berliner Mauer fällt' },
+          { id: 't010', text: 'Das erste iPhone kommt auf den Markt' },
+          { id: 't007', text: 'Der Euro wird Bargeld' },
+        ],
+        meineFolge: ['t001', 't007', 't010', 't004'],
+        abgegeben: [0, 1, 2, 3, 4, 5],
+        richtig: [
+          { id: 't001', text: 'Die Berliner Mauer fällt', jahr: 1989 },
+          { id: 't007', text: 'Der Euro wird Bargeld', jahr: 2002 },
+          { id: 't010', text: 'Das erste iPhone kommt auf den Markt', jahr: 2007 },
+          { id: 't004', text: 'Die WHO erklärt Corona zur Pandemie', jahr: 2020 },
+        ],
+        folgen: null,
+        treffer: [4, 2, 1, 2, 0, 4],
+      },
+    }),
+  },
+  {
+    titel: 'Finale - doppelte Punkte',
+    text: 'In der letzten Runde zählen die Punkte doppelt, die Schlücke nicht. Die Sicht sagt es (`finale`).',
+    sicht: sicht({
+      art: 'quiz',
+      phase: 'spiel',
+      rundeNr: 5,
+      finale: true,
+      daten: {
+        art: 'quiz',
+        frage: 'Welcher Fluss fließt durch Wien?',
+        antworten: ['Donau', 'Rhein', 'Elbe', 'Weichsel'],
+        meineWahl: -1,
+        richtig: null,
+        wahl: null,
       },
     }),
   },
@@ -794,6 +934,7 @@ function Kasten({ titel, text, sicht: bild, zusatz, kennung }: Bild): React.JSX.
             <Tabelle sicht={bild} sitze={SITZE} />
           ) : (
             <>
+              <FinaleHinweis sicht={bild} />
               <p className="pk-ansage">{ansageFuer(bild.art, bild.trinkmodus)}</p>
               <Runde sicht={bild} sitze={SITZE} sende={() => {}} />
               {zusatz === 'abrechnung' ? (

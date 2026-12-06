@@ -1,0 +1,70 @@
+/*
+ * Wellenlaenge, Zeitstrahl, „Kenn ich nicht" und der Finale-Hinweis (seit dem
+ * 06.12.2026). Absichtlich schlicht und in eigener Datei: Die Tischansicht
+ * wird parallel neu gestaltet, die Klassen hier sind Haken zum Ueberschreiben,
+ * kein Design. Farben nur ueber `--pk-akzent` wie in szenen.css.
+ */
+
+/* Wellenlaenge: Pole, Leiste mit Ziel und Zeigern, Regler */
+.pk-welle { width: 100%; display: grid; gap: 8px; }
+.pk-welle-pole { display: flex; justify-content: space-between; gap: 12px; font: 700 14px/1.2 system-ui; }
+.pk-welle-pole span:last-child { text-align: right; }
+.pk-welle-leiste {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.28));
+}
+.pk-welle-ziel,
+.pk-welle-marke {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.pk-welle-ziel { width: 22px; height: 22px; background: var(--pk-akzent, #4fd1c5); box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.25); }
+.pk-welle-marke { width: 12px; height: 12px; background: #fff; opacity: 0.8; }
+.pk-welle-marke[data-ich] { width: 16px; height: 16px; opacity: 1; box-shadow: 0 0 0 2px var(--pk-akzent, #4fd1c5); }
+.pk-welle-regler { width: 100%; accent-color: var(--pk-akzent, #4fd1c5); }
+
+/* Zeitstrahl: Knoepfe mit Stelle, Aufloesung mit Jahren */
+.pk-zeitstrahl { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; text-align: left; }
+.pk-zeitstrahl-ereignis { font: 500 15px/1.3 system-ui; }
+.pk-zeitstrahl-jahr { color: var(--pk-akzent, #c9a0ff); margin-right: 6px; }
+.pk-zeitstrahl-knopf { text-align: left; }
+.pk-zeitstrahl-stelle { color: var(--pk-akzent, #c9a0ff); margin-right: 4px; }
+
+/* „Kenn ich nicht" an der Stirn eines Mitspielers */
+.pk-kenn-ich-nicht {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 600 11px/1.4 system-ui;
+  cursor: pointer;
+}
+
+/* Themen-Chips fuer „Wer bin ich" im Menue */
+.pk-themen-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-thema-chip {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1.3 system-ui;
+  cursor: pointer;
+}
+.pk-thema-chip[aria-pressed='true'] { border-color: var(--gold, #f2c14e); background: rgba(242, 193, 78, 0.16); }
+
+/* Finale-Hinweis ueber der Buehne */
+.pk-finale {
+  margin: 0 0 8px;
+  text-align: center;
+  font: 800 14px/1.3 system-ui;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pk-akzent, #f2c14e);
+}

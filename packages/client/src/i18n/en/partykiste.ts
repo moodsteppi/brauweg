@@ -76,6 +76,8 @@ export default {
   'partykiste.ui.minispiel.name.bombe': 'Bomb',
   'partykiste.ui.minispiel.name.zehnsekunden': '10 seconds',
   'partykiste.ui.minispiel.name.koenigsbecher': "King's cup",
+  'partykiste.ui.minispiel.name.wellenlaenge': 'Wavelength',
+  'partykiste.ui.minispiel.name.zeitstrahl': 'Timeline',
 
   // Ansagen der Minispiele im Trinkmodus
   'partykiste.ui.minispiel.ansage.imposter': 'One of you has a different word. One sentence each - then point.',
@@ -93,6 +95,8 @@ export default {
   'partykiste.ui.minispiel.ansage.bombe': "Name something and pass it on. It's ticking - whoever holds it when it blows drinks.",
   'partykiste.ui.minispiel.ansage.zehnsekunden': 'Three things in ten seconds. The group judges - fail and you drink.',
   'partykiste.ui.minispiel.ansage.koenigsbecher': 'Take turns drawing a card, every card is a rule. Whoever it hits drinks.',
+  'partykiste.ui.minispiel.ansage.wellenlaenge': 'One player knows the spot on the scale and names an example. Everyone points - whoever is furthest off drinks.',
+  'partykiste.ui.minispiel.ansage.zeitstrahl': 'Four events, no years. Earliest to latest - whoever gets it wrong drinks.',
 
   // Dieselben Ansagen alkoholfrei
   'partykiste.ui.minispiel.ansageOhne.quiz': 'One question, four answers. Wrong gets you a penalty.',
@@ -107,6 +111,8 @@ export default {
   'partykiste.ui.minispiel.ansageOhne.bombe': "Name something and pass it on. It's ticking - whoever holds it when it blows takes a penalty.",
   'partykiste.ui.minispiel.ansageOhne.zehnsekunden': 'Three things in ten seconds. The group judges - fail and you take penalties.',
   'partykiste.ui.minispiel.ansageOhne.koenigsbecher': 'Take turns drawing a card, every card is a rule. Whoever it hits takes a penalty.',
+  'partykiste.ui.minispiel.ansageOhne.wellenlaenge': 'One player knows the spot on the scale and names an example. Everyone points - whoever is furthest off takes a penalty.',
+  'partykiste.ui.minispiel.ansageOhne.zeitstrahl': 'Four events, no years. Earliest to latest - whoever gets it wrong takes a penalty.',
 
   // Auswahl: Modus, Themenpaket, Minispiele
   'partykiste.ui.auswahl.titel': 'Setup',
@@ -117,6 +123,19 @@ export default {
   'partykiste.ui.auswahl.paketAlles': 'everything',
   'partykiste.ui.auswahl.paketAllesText': 'No theme',
   'partykiste.ui.auswahl.paketMischt': 'If a pack runs short, the box mixes in general content.',
+  'partykiste.ui.auswahl.werBinIchThemen': 'Topics for Who am I?',
+  'partykiste.ui.auswahl.themenAlle': 'all',
+  'partykiste.ui.auswahl.themenWeich': 'If a topic runs short, the box mixes in other names.',
+  'partykiste.ui.thema.kindheit': 'Childhood & cartoons',
+  'partykiste.ui.thema.film-serie': 'Film & TV series',
+  'partykiste.ui.thema.promis-de': 'German celebs & TV',
+  'partykiste.ui.thema.musik': 'Music & rap',
+  'partykiste.ui.thema.netz': 'YouTube, streamers & web',
+  'partykiste.ui.thema.sport': 'Sports',
+  'partykiste.ui.thema.weltstars': 'Global stars',
+  'partykiste.ui.thema.geschichte': 'History & famous minds',
+  'partykiste.ui.thema.maerchen': 'Fairy tales, legends & holidays',
+  'partykiste.ui.thema.games': 'Games & internet characters',
   'partykiste.ui.auswahl.paketGesperrt': 'Only the host needs locked packs - everyone else just plays along.',
   'partykiste.ui.auswahl.minispiele': 'Minigames',
   'partykiste.ui.auswahl.minispieleLaden': 'Loading minigames …',
@@ -262,6 +281,8 @@ export default {
   'partykiste.ui.werbinich.antwortet': 'Answer only with yes or no.',
   'partykiste.ui.werbinich.erraten': 'Got it!',
   'partykiste.ui.werbinich.aufgeben': 'Give up',
+  'partykiste.ui.werbinich.kennIchNicht': "Don't know them",
+  'partykiste.ui.werbinich.kennIchNichtFuer': "Don't know {name} - another name",
 
   // Ich hab noch nie
   'partykiste.ui.niemals.getan': 'has done it',
@@ -428,4 +449,31 @@ export default {
   'partykiste.ui.becher.nachRunde': 'After this round',
   'partykiste.ui.becher.letzterKoenig': 'has the last king',
   'partykiste.ui.becher.gezogen': '{ist}/{soll} drawn',
+
+  // Final round (06.12.2026): the last round counts double
+  'partykiste.ui.finale.hinweis': 'Final – double points',
+
+  // Wavelength (06.12.2026)
+  'partykiste.ui.welle.duGibst': 'You give the clue',
+  'partykiste.ui.welle.gibt': '{name} gives the clue',
+  'partykiste.ui.welle.sagBeispiel': "Name an example out loud that sits exactly here. Don't give it away!",
+  'partykiste.ui.welle.hinweisGesagt': 'Clue given',
+  'partykiste.ui.welle.hoerZu': 'Listen - the example is coming.',
+  'partykiste.ui.welle.zeigerSetzen': 'Set pointer',
+  'partykiste.ui.welle.regler': 'Pointer between {links} and {rechts}',
+  'partykiste.ui.welle.deinZeiger': 'Your pointer is set.',
+  'partykiste.ui.welle.ziel': 'Target',
+  'partykiste.ui.welle.zielLag': 'The target was at {n}',
+  'partykiste.ui.welle.keinZeiger': 'no pointer',
+  'partykiste.ui.welle.geber': 'Clue',
+  'partykiste.ui.welle.abstand': '{n} off',
+
+  // Timeline (06.12.2026)
+  'partykiste.ui.zeitstrahl.antippen': 'Tap the events - earliest to latest.',
+  'partykiste.ui.zeitstrahl.zuruecknehmen': 'Undo',
+  'partykiste.ui.zeitstrahl.abgeben': 'Submit',
+  'partykiste.ui.zeitstrahl.abgegeben': 'Your order is in.',
+  'partykiste.ui.zeitstrahl.richtig': 'The right order',
+  'partykiste.ui.zeitstrahl.treffer': '{n} of {von} right',
+  'partykiste.ui.zeitstrahl.nichts': 'nothing submitted',
 } satisfies Woerterbuch;
