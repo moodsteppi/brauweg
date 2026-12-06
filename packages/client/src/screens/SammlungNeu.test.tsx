@@ -275,10 +275,12 @@ it("zeigt gezeichnete Spielbilder auch im kleinen Register und öffnet die echte
   expect(tab.querySelector("img")?.getAttribute("src")).toContain("motive/dreckbro.webp");
   // Seit dem 06.12.2026 steht das Album im eigenen Reiter sofort da, ohne
   // Knopf „Karten ansehen".
-  expect(await screen.findByText("Eisblitz")).toBeInTheDocument();
+  // Das Album kommt als eigener Block nach (lazy); im kalten Testlauf dauert
+  // das ueber die Sekunde, die findBy sonst wartet.
+  expect(await screen.findByText("Eisblitz", {}, { timeout: 8000 })).toBeInTheDocument();
   expect(screen.queryByRole("button", {name:/Karten ansehen/})).not.toBeInTheDocument();
   expect(screen.queryByRole("button", {name:"Blätter"})).not.toBeInTheDocument();
-});
+}, 15_000);
 
 it("führt Feldherr nicht in der Sammlung", async () => {
   expect(albumSpiele.has("feldherr")).toBe(false);
@@ -295,8 +297,8 @@ it("zeigt im Reiter „Alle“ die drei Gurt-Memes und führt beim Antippen in d
   const wechsel = vi.fn();
   render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} onSpiel={wechsel} />);
   const kachel = await screen.findByRole("button", {name:"Mememory"});
-  await waitFor(() => expect(kachel.querySelectorAll("img")).toHaveLength(2));
+  await waitFor(() => expect(kachel.querySelectorAll("img")).toHaveLength(2), { timeout: 8000 });
   expect(screen.queryByText(/Alles an seinem Platz/)).not.toBeInTheDocument();
   fireEvent.click(kachel);
   expect(wechsel).toHaveBeenCalledWith("mememory");
-});
+}, 15_000);

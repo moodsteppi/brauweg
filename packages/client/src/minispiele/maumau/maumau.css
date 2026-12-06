@@ -189,8 +189,6 @@
 .mau-mau-knopf.is-gesagt { background: #ffd76a; color: #3a2208; }
 
 /* Einstellungen in der Spielwahl. */
-.mau-einst { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
-.mau-einst label { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .mau-einst-regelwerk summary { cursor: pointer; font-weight: 700; }
 
 /* Quer (Rechner, Handy gedreht): Der Gegner sitzt oben auf dem Holzrand,

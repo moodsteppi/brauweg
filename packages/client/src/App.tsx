@@ -100,6 +100,7 @@ const FeldherrTisch = lazy(() =>
 );
 const Wuerfelglanz = lazy(() => import('./screens/Wuerfelglanz').then(m => ({ default: m.Wuerfelglanz })));
 const Kegeln = lazy(() => import('./screens/Kegeln').then(m => ({ default: m.Kegeln })));
+const Kartrennen = lazy(() => import('./screens/Kartrennen').then(m => ({ default: m.Kartrennen })));
 const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.Filler })));
 /* Golf zieht seinen kompletten Spielkern nach (Physik, Bots, 40 Bahnen) —
    nichts davon braucht jemand, der Doppelkopf spielt. */
@@ -825,6 +826,10 @@ export function App(): React.JSX.Element {
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kegeln') {
       return <Kegeln kontoId={me.id} name={me.displayName || 'Du'} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
+    }
+
+    if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kart') {
+      return <Kartrennen kontoId={me.id} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'wuerfelglanz') {

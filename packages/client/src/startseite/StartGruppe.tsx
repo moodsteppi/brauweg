@@ -14,9 +14,12 @@ import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
 import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
+import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
+import { istNeueSpielart } from '../minispiele/golf/neu/filter';
+import { Abschnitt, artZeichen, Chipwahl, Kachelwahl, Regelkacheln } from './Einstellungsteile';
+import { liesGedaechtnis, merkeRegeln, zuletzt } from './regelgedaechtnis';
 import { SchachModusWahl } from './SchachModusWahl';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
-import { ModusWahl } from '../minispiele/golf/FunAnsage';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
 import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
@@ -248,6 +251,8 @@ export function StartGruppe({
   const [wahlFehler, setWahlFehler] = useState('');
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   const wahlSchluessel = 'brauweg.heimspiel.' + me.id;
+  // Je Spiel und Spielart die Regeln, wie zuletzt gespielt (regelgedaechtnis.ts).
+  const [gedaechtnis, setGedaechtnis] = useState(() => liesGedaechtnis(me.id));
   const [modus, setModus] = useState<StartWahl>(() => {
     try {
       const letzte = JSON.parse(localStorage.getItem(wahlSchluessel) ?? 'null');
@@ -861,6 +866,7 @@ export function StartGruppe({
           katalog={katalog}
           gruppe={mitglieder.length}
           modus={sichtModus}
+          gedaechtnis={gedaechtnis}
           auffuellen={auffuellen}
           onWahl={async (m, fuellen) => {
             if (beschaeftigt) return;
@@ -872,6 +878,7 @@ export function StartGruppe({
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               }
               try { localStorage.setItem(wahlSchluessel, JSON.stringify(m)); } catch { /* Sitzung bleibt spielbar. */ }
+              setGedaechtnis(merkeRegeln(me.id, m));
               setModus(m);
               setAuffuellenWahl(fuellen);
               merkeAuffuellen(fuellen);
@@ -1234,6 +1241,7 @@ function ModusBlatt({
   katalog,
   gruppe,
   modus,
+  gedaechtnis,
   auffuellen,
   onWahl,
   onZu,
@@ -1242,6 +1250,8 @@ function ModusBlatt({
   katalog: readonly Modus[];
   gruppe: number;
   modus: StartWahl;
+  /** Wie jedes Spiel zuletzt eingestellt war — beim Wechsel kommt das zurück, nicht die Vorgabe. */
+  gedaechtnis: Readonly<Record<string, StartWahl>>;
   auffuellen: Auffuellen;
   onWahl: (m: StartWahl, auffuellen: Auffuellen) => void;
   onZu: () => void;
@@ -1264,7 +1274,9 @@ function ModusBlatt({
       // Die Vorgabe des Moduls trägt auch die wählbaren Rundenzahlen — darum immer holen.
       const standard = await api.defaults(kandidat.spiel).catch(() => undefined);
       const vorgabe = a.spielarten.length ? undefined : standard?.config;
-      if (aktiv) setDetails({spiel: kandidat.spiel, arten: a.spielarten, vorgabe, standard});
+      // Golf nur mit den neuen Kursen (Robin, 06.12.2026: die alten Maps brauchen wir nicht mehr).
+      const arten = kandidat.spiel === 'golf' ? a.spielarten.filter(istNeueSpielart) : a.spielarten;
+      if (aktiv) setDetails({spiel: kandidat.spiel, arten, vorgabe, standard});
     }).catch(() => undefined);
     return () => { aktiv = false; };
   }, [kandidat?.spiel, kandidat?.ziel]);
@@ -1280,8 +1292,13 @@ function ModusBlatt({
   // Nichts eingestellt, keine Spielart: Dann ist `config` nur die Modulvorgabe zum Anzeigen.
   const nurVorgabe = !wahl.config && !art && details?.spiel === wahl.spiel && details.vorgabe !== undefined;
   const kurs = kurse.find(k => k.id === art);
+  const artName = gewaehlt && art && (gewaehlt.arten?.length ?? 0) > 1 ? varianten?.find(a => a.id === art)?.name : undefined;
   const bild = art && (wahl.spiel === 'golf' && kurs ? inselVon(kurs.id) : spielartBild(wahl.spiel, art));
   const mitVorschau = ['easypoker','filler','eiland','brochess','kegeln','golf'].includes(wahl.spiel);
+  /** Eine Spielart wählen: so, wie sie zuletzt gespielt wurde, sonst mit ihrer Vorgabe. */
+  function artWaehlen(spiel: string, id: string) {
+    setWahl(zuletzt(gedaechtnis, spiel, id) ?? { spiel, art: id });
+  }
   function kursWaehlen(id: string) {
     const vorgabe = details?.spiel === 'golf' ? details.arten.find(a => a.id === id)?.config : undefined;
     const modus = wahl.config?.modus;
@@ -1291,6 +1308,16 @@ function ModusBlatt({
     setWahl({ spiel: 'golf', art: id, reise, config });
   }
   const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t(`regel.${key}`) !== `regel.${key}`);
+  // Die Ja/Nein-Regeln als Kacheln. „Ohne Neunen“ (Doppelkopf) ist im Regelsatz die
+  // Blattwahl `deck`, fühlt sich aber wie ein Schalter an — wie früher in der Lobby vorneweg.
+  const regeln = [
+    ...(wahl.spiel === 'doppelkopf' && config ? [{ key: 'scharf', name: 'Ohne Neunen', an: config.deck === 'without9' }] : []),
+    ...flags.map(([key, value]) => ({ key, name: t(`regel.${key}`), an: value === true })),
+    // Schwimmen: die Geberwahl hat keinen `regel.*`-Text im Wörterbuch, darum steht sie hier.
+    ...(wahl.spiel === 'schwimmen' && config && !flags.some(([key]) => key === 'geberwahl')
+      ? [{ key: 'geberwahl', name: 'Geber wählt zwischen zwei Händen', an: config.geberwahl === true }]
+      : []),
+  ];
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
   const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
   // Ob es einen Tisch genau in Gruppengröße gibt, entscheidet der Server (`seatCounts`); hier
@@ -1318,7 +1345,12 @@ function ModusBlatt({
       fuss={
         <>
           <div className="sg-wahlleiste">
-            <strong className="sg-modus-name">{gewaehlt?.name}</strong>
+            {/* Name und gewählte Spielart untereinander, nie mitten im Wort umbrochen (Robin,
+                06.12.2026: in der Gruppe brach „Nur wir“ den Namen buchstabenweise). */}
+            <div className="sg-modus-name">
+              <strong>{gewaehlt?.name}</strong>
+              {artName && <small>{artName}</small>}
+            </div>
             {freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena') && (
               <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
                 <button type="button" role="radio" aria-checked={fuellenWirksam === 'bots'} data-an={fuellenWirksam === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
@@ -1337,7 +1369,7 @@ function ModusBlatt({
                 eine eigene Zeile und dieselbe Breite. Das Zahnrad allein war zu
                 klein, um gefunden zu werden (Tom, 05.12.2026). */}
             <div className="sg-wahlknoepfe">
-            {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (flags.length > 0 || wahl.spiel === 'doppelkopf' || wahl.spiel === 'mememory')) &&
+            {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory')) &&
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
                 onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />
@@ -1364,76 +1396,79 @@ function ModusBlatt({
         setOptionenOffen(false);
         requestAnimationFrame(() => zahnrad.current?.focus({preventScroll:true}));
       }}>
-          {gewaehlt?.arten && gewaehlt.arten.length > 0 && (
-            <div className="sg-modus-einstellung">
-              {gewaehlt.spiel === 'golf' && gruppe === 1 && <div className="sg-chips" role="group" aria-label="Golf-Spielweise">
-                <button type="button" aria-pressed={!reise} data-an={!reise || undefined} onClick={() => setWahl({...wahl, reise:false})}>Freies Spiel</button>
-                <button type="button" aria-pressed={reise} data-an={reise || undefined} onClick={() => setWahl({spiel:'golf', reise:true, art:kurs && kurs.ab <= sterne ? kurs.id : 'burghof'})}>Golf-Reise</button>
-              </div>}
-              {gewaehlt.spiel === 'easypoker' ? (
-                <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'easypoker', art: id })}/>
-              ) : gewaehlt.spiel === 'brochess' ? (
-                <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'brochess', art: id })}/>
-              ) : gewaehlt.spiel === 'golf' ? (
-                <label className="sg-kurswahl">
-                  Kurs
-                  <select aria-label="Kurs" value={art} onChange={e => kursWaehlen(e.target.value)}>
-                    {gewaehlt.arten.map(a => {
-                      const schwelle = reise ? kurse.find(k => k.id === a.id)?.ab ?? 0 : 0;
-                      return <option key={a.id} value={a.id} disabled={schwelle > sterne}>
-                        {a.name}{schwelle > sterne && ` · ${schwelle} ★`}
-                      </option>;
-                    })}
-                  </select>
-                </label>
-              ) : (
-                <>
-                  <h3>Spielart</h3>
-                  <div className="sg-chips" role="radiogroup" aria-label="Spielart">
-                    {gewaehlt.arten.map(a => (
-                      <button key={a.id} type="button" role="radio" aria-checked={art === a.id}
-                        data-an={art === a.id || undefined} onClick={() => setWahl({ spiel: gewaehlt.spiel, art: a.id })}>
-                        {a.name}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
-                {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
-                  ? <Vorschaubrett variante={art} vorgabe={config ?? null}/>
-                  : bild ? <img src={bild} alt=""/>
-                  : wahl.spiel === 'golf' && <Suspense fallback={null}><GolfBahnVorschau kurs={art}/></Suspense>}
-                <div><strong>{varianten?.find(a => a.id === art)?.name}</strong>
-                  <p>{spielartText(wahl.spiel, art)}</p>
-                  {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
-                </div>
-              </div>}
-              {wahl.spiel === 'golf' && config && !reise && <ModusWahl modus={config.modus === 'fun' ? 'fun' : 'klassisch'} onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>}
+          {/* Robin, 06.12.2026: jede Einstellung als Abschnitt mit Zeichen — Kacheln für
+              Spielart, Kurs und Regeln, Chips für Zahlen (Einstellungsteile.tsx). */}
+          {gewaehlt.spiel === 'golf' && gruppe === 1 && <Abschnitt zeichen="🧭" titel="Spielweise">
+            <Chipwahl label="Golf-Spielweise" wert={reise ? 'reise' : 'frei'}
+              werte={[{wert:'frei', name:'Freies Spiel'}, {wert:'reise', name:'Golf-Reise'}]}
+              onWahl={w => w === 'reise'
+                ? setWahl({spiel:'golf', reise:true, art:kurs && kurs.ab <= sterne ? kurs.id : 'burghof'})
+                : setWahl({...wahl, reise:false})}/>
+          </Abschnitt>}
+          {gewaehlt.arten && gewaehlt.arten.length > 0 && (gewaehlt.spiel === 'easypoker' ? (
+            <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('easypoker', id)}/>
+          ) : gewaehlt.spiel === 'brochess' ? (
+            <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('brochess', id)}/>
+          ) : gewaehlt.spiel === 'golf' ? (
+            <Abschnitt zeichen="⛳" titel="Kurs" rechts={reise ? `${sterne} ★` : undefined}>
+              <Kachelwahl label="Kurs" gewaehlt={art} onWahl={kursWaehlen} kacheln={gewaehlt.arten.map(a => {
+                const k = kurse.find(x => x.id === a.id);
+                const schwelle = reise ? k?.ab ?? 0 : 0;
+                return {id:a.id, name:a.name, bild:k ? inselVon(k.id) : null, zeichen:'⛳', gesperrt:schwelle > sterne,
+                  unter: schwelle > sterne ? `🔒 ab ${schwelle} ★` : k ? <Sterne n={k.sterne}/> : undefined};
+              })}/>
+            </Abschnitt>
+          ) : (
+            <Abschnitt zeichen="🎲" titel="Spielart">
+              <Kachelwahl label="Spielart" gewaehlt={art} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
+                kacheln={gewaehlt.arten.map(a => {
+                  const einzel = einzelVon(a.id);
+                  return {id:a.id, name:a.name, bild:spielartBild(gewaehlt.spiel, a.id), zeichen:einzel ? MINISPIEL_ZEICHEN[einzel] ?? '🎲' : artZeichen(a.id)};
+                })}/>
+            </Abschnitt>
+          ))}
+          {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
+            {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
+              ? <Vorschaubrett variante={art} vorgabe={config ?? null}/>
+              : bild ? <img src={bild} alt=""/>
+              : wahl.spiel === 'golf' && <Suspense fallback={null}><GolfBahnVorschau kurs={art}/></Suspense>}
+            <div><strong>{varianten?.find(a => a.id === art)?.name}</strong>
+              <p>{spielartText(wahl.spiel, art)}</p>
+              {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
             </div>
-          )}
+          </div>}
+          {/* „Modus“ statt des Wörterbuch-Titels „Spielart“ — der Kurs steht schon darüber. */}
+          {wahl.spiel === 'golf' && config && !reise && <Abschnitt zeichen="🎉" titel="Modus">
+            <Chipwahl label={t('golf.fun.modus')} wert={config.modus === 'fun' ? 'fun' : 'klassisch'}
+              werte={(['klassisch', 'fun'] as const).map(m => ({wert:m, name:t(`golf.fun.${m}`)}))}
+              onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>
+            <p className="sg-einst-text">{t(config.modus === 'fun' ? 'golf.fun.funText' : 'golf.fun.klassischText')}</p>
+          </Abschnitt>}
           {/* Schwimmen am Tisch (seit dem 05.12.2026, auch mit mehreren Geräten): Plätze
               mit Bots und die Hausregeln des Moduls (game-schwimmen, `Regeln`). */}
-          {gewaehlt?.spiel === 'schwimmen' && config && <div className="sg-bootwahl">
-            {fuellenWirksam === 'bots' && <label>Plätze im Boot <select value={wahl.sitze ?? Math.max(4, gruppe)} onChange={e => setWahl({...wahl, art, sitze:Number(e.target.value)})}>{Array.from({length:8},(_,i) => i+2).filter(n => n >= Math.max(2, gruppe)).map(n => <option key={n} value={n}>{n} · {n - gruppe === 0 ? 'keine Bots' : n - gruppe === 1 ? '1 Bot' : `${n - gruppe} Bots`}</option>)}</select></label>}
-            <label>Bei drei Assen <select value={String(config.asse ?? 'feuer')} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, asse:e.target.value}})}><option value="feuer">Andere verlieren ein Leben</option><option value="verlust">Eigener Lebensverlust</option><option value="drilling">30½ Punkte</option></select></label>
-            <label className="sg-geberwahl"><input type="checkbox" checked={config.geberwahl === true} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, geberwahl:e.target.checked}})}/> Geber wählt zwischen zwei Händen</label>
-          </div>}
+          {gewaehlt.spiel === 'schwimmen' && config && <>
+            {fuellenWirksam === 'bots' && (() => {
+              const sitze = wahl.sitze ?? Math.max(4, gruppe);
+              const bots = sitze - gruppe;
+              return <Abschnitt zeichen="🛶" titel="Plätze im Boot" rechts={bots === 0 ? 'keine Bots' : bots === 1 ? '1 Bot' : `${bots} Bots`}>
+                <Chipwahl label="Plätze im Boot" wert={sitze}
+                  werte={Array.from({length:8},(_,i) => i+2).filter(n => n >= Math.max(2, gruppe)).map(n => ({wert:n, name:String(n)}))}
+                  onWahl={n => setWahl({...wahl, art, sitze:n})}/>
+              </Abschnitt>;
+            })()}
+            <Abschnitt zeichen="🂡" titel="Bei drei Assen">
+              <Chipwahl label="Bei drei Assen" wert={String(config.asse ?? 'feuer')}
+                werte={[{wert:'feuer', name:'Andere verlieren ein Leben'}, {wert:'verlust', name:'Eigener Lebensverlust'}, {wert:'drilling', name:'30½ Punkte'}]}
+                onWahl={asse => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, asse}})}/>
+            </Abschnitt>
+          </>}
           {rundenListe.length > 0 && (
-            <label className="sg-kurswahl sg-rundenwahl">
-              Runden
-              <select
-                aria-label="Runden"
-                value={wahl.runden && rundenListe.includes(wahl.runden) ? wahl.runden : rundenVorgabe ?? rundenListe[0]}
-                onChange={(e) => setWahl({ ...wahl, art, runden: Number(e.target.value) })}
-              >
-                {rundenListe.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Abschnitt zeichen="🔁" titel="Runden">
+              <Chipwahl label="Runden"
+                wert={wahl.runden && rundenListe.includes(wahl.runden) ? wahl.runden : rundenVorgabe ?? rundenListe[0]!}
+                werte={rundenListe.map(n => ({wert:n, name:String(n)}))}
+                onWahl={runden => setWahl({ ...wahl, art, runden })}/>
+            </Abschnitt>
           )}
           {wahl.spiel === 'mememory' && config && <MememoryBotStaerke config={config} onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}/>}
           {wahl.spiel === 'maumau' && config && (
@@ -1447,14 +1482,11 @@ function ModusBlatt({
               onSitze={(sitze) => setWahl({ ...wahl, art, sitze })}
             />
           )}
-          {config && !gewaehlt?.ziel && (flags.length > 0 || wahl.spiel === 'doppelkopf') && (
-            <details className="sg-regelwahl" key={wahl.spiel}>
-              <summary>Spielregeln anpassen</summary>
-              <div>
-                {wahl.spiel === 'doppelkopf' && <label><input type="checkbox" checked={config.deck === 'without9'} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, deck:e.target.checked ? 'without9' : 'with9'}})} /> Ohne Neunen</label>}
-                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, [key]:e.target.checked}})} /> {t(`regel.${key}`)}</label>)}
-              </div>
-            </details>
+          {config && !gewaehlt.ziel && regeln.length > 0 && (
+            <Abschnitt zeichen="📜" titel="Hausregeln" rechts={`${regeln.filter(r => r.an).length} von ${regeln.length} an`}>
+              <Regelkacheln regeln={regeln} onUmschalten={(key, an) => setWahl({...wahl, art, eigeneRegeln: true,
+                config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : {...config, [key]: an}})}/>
+            </Abschnitt>
           )}
       </Spieloptionen>}
       <input className="sg-spielsuche" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" value={suche} onChange={e => setSuche(e.target.value)}/>
@@ -1475,7 +1507,7 @@ function ModusBlatt({
                 type="button"
                 className="sg-modus-kachel"
                 data-passt={p.art}
-                onClick={() => setWahl(m.spiel === modus.spiel ? modus : { spiel: m.spiel, art: m.arten?.[0]?.id })}
+                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
                 <strong>{m.name}</strong>

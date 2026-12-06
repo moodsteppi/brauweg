@@ -230,6 +230,8 @@ export const MODI: readonly Modus[] = [
   { spiel: 'bauernskat', name: 'Bauernskat', kategorie: 'karten', min: 2, max: 2 },
   { spiel: 'schwimmen', name: 'Schwimmen', kategorie: 'karten', min: 2, max: 9, bild: '/kartentisch/schwimmen/abend-am-see.webp' },
   { spiel: 'maumau', name: 'Mau-Mau', kategorie: 'karten', min: 2, max: 5 },
+  // Seit 06.12.2026 (Schnitt 6): online gegeneinander, Bots fährt das Gerät mit dem kleinsten Sitz.
+  { spiel: 'kart', name: 'Pinguin-Kartrennen', kategorie: 'echtzeit', min: 1, max: 8 },
   {
     spiel: 'kegeln',
     name: 'Pinguin-Kegeln',

@@ -33,6 +33,7 @@ export default {
   'spielwahl.zusatz.brochess': 'Chess',
   'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.kegeln': 'Strikes with penguins',
+  'spielwahl.zusatz.kart': 'Drifts, items, up to eight',
   'spielwahl.zusatz.dreckbro': 'Muddy penguins',
   'spielwahl.zusatz.bauernskat': 'Skat for two',
   'spielwahl.zusatz.maumau': 'The classic for 2–5',

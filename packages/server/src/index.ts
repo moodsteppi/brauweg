@@ -31,6 +31,7 @@ import { applyStaffEmails } from './staff.js';
 import { aufraeumen } from './diagnose.js';
 import { faelligeErinnerungen } from './lernpfad.js';
 import { faelligeBrowortErinnerungen } from './browort/dienst.js';
+import { faelligeKalenderErinnerungen } from './push/kalender-erinnerung.js';
 import { statistikSchreiben } from './statistik.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
@@ -292,6 +293,13 @@ async function main(): Promise<void> {
       .then((konten) => push.browortErinnern(konten))
       // eslint-disable-next-line no-console
       .catch((err) => console.error('Erinnerung (Browort):', err));
+    // Ab 9 Uhr ans heutige Adventstuerchen (push/kalender-erinnerung.ts), einmal je Konto und Tag.
+    void faelligeKalenderErinnerungen(db, kalender)
+      .then((e) => {
+        if (e) push.kalenderErinnern(e.tag, e.spiel, e.konten);
+      })
+      // eslint-disable-next-line no-console
+      .catch((err) => console.error('Erinnerung (Adventstuerchen):', err));
   }, 15 * MINUTE);
 
   // Tagesstatistik (statistik.ts): Gezaehlt wird im Speicher, abgelegt im

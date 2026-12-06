@@ -44,9 +44,16 @@ export const SPIELNAMEN: Readonly<Record<string, string>> = {
   dreckbro: 'DreckBro',
   bauernskat: 'Bauernskat',
   maumau: 'Mau-Mau',
+  kart: 'Kartrennen',
   schwimmen: 'Schwimmen',
   wuerfelglanz: 'Würfelglanz',
   browort: 'Browort',
+  // Tuerchen-Spiele ohne Modul (push/kalender-erinnerung.ts): sonst stuende „Brauweg" da.
+  kartenmanufaktur: 'Kartenmanufaktur',
+  flyingbro: 'Flying Bro',
+  brosiedler: 'Brosiedler',
+  kegeln: 'Pinguin-Kegeln',
+  brobluff: 'BroBluff',
 };
 
 /**
@@ -89,7 +96,7 @@ export interface Textbaustein {
   readonly text: string;
 }
 
-/** Das Woerterbuch je Sprache. `{spiel}` und `{name}` werden eingesetzt. */
+/** Das Woerterbuch je Sprache. `{spiel}`, `{name}` und `{tag}` (Adventstuerchen) werden eingesetzt. */
 export const TEXTE: Readonly<Record<Sprache, Readonly<Record<Anlass, Textbaustein>>>> = {
   de: {
     dran: {
@@ -123,6 +130,10 @@ export const TEXTE: Readonly<Record<Sprache, Readonly<Record<Anlass, Textbaustei
     tischeinladung: {
       titel: '{name} lädt dich ein',
       text: '{spiel}: Ein Platz am Tisch ist für dich frei. Tipp, um mitzuspielen.',
+    },
+    kalender: {
+      titel: 'Türchen {tag} ist offen 🎄',
+      text: 'Heute wartet {spiel}. Gewinn eine Runde und hol dir deine Belohnung.',
     },
   },
   en: {
@@ -158,18 +169,23 @@ export const TEXTE: Readonly<Record<Sprache, Readonly<Record<Anlass, Textbaustei
       titel: '{name} invited you',
       text: '{spiel}: A seat at the table is waiting for you. Tap to join.',
     },
+    kalender: {
+      titel: 'Door {tag} is open 🎄',
+      text: "Today it's {spiel}. Win a round and claim your reward.",
+    },
   },
 };
 
 export function mitteilungstext(
   anlass: Anlass,
-  werte: { readonly gameId: string; readonly name?: string | null },
+  werte: { readonly gameId: string; readonly name?: string | null; readonly tag?: number },
   sprache: Sprache = SERVER_VORGABE,
 ): Textbaustein {
   const baustein = TEXTE[sprache][anlass];
   const setze = (vorlage: string): string =>
     vorlage
       .replace('{spiel}', spielname(werte.gameId, sprache))
-      .replace('{name}', sichererName(werte.name, sprache));
+      .replace('{name}', sichererName(werte.name, sprache))
+      .replace('{tag}', String(werte.tag ?? ''));
   return { titel: setze(baustein.titel), text: setze(baustein.text) };
 }

@@ -46,6 +46,8 @@ const fehlt = (e: unknown): boolean =>
   e instanceof AppError && e.status === 403 && e.code === 'inhaltspaketFehlt' && e.messageKey === 'error.inhaltspaketFehlt';
 
 const PROFI = { kurs: 'profi', variante: 'Profi' };
+const party = (paket: string | null): object => ({ ...(partykiste.defaultConfig() as object), paket });
+const JGA = party('jga');
 
 async function anzahlRegelsaetze(c: Ctx): Promise<number> {
   return (await c.db.select({ id: s.ruleSet.id }).from(s.ruleSet)).length;
@@ -76,9 +78,9 @@ test('jedes Bezahlpaket nennt einen Wert, den das Modul kennt und annimmt', () =
 });
 
 test('der Grundbestand bleibt frei: je Spiel mehr freie als bezahlte Inhalte', () => {
-  const bezahlteKurse = BEZAHLPAKETE.filter((p) => p.spiel === 'golf').length;
+  // Golf hat keine Bezahlkurse mehr (Robin, 06.12.2026): Profi und Flipperhalle waren alte Kurse.
+  assert.equal(BEZAHLPAKETE.filter((p) => p.spiel === 'golf').length, 0);
   const bezahltePakete = BEZAHLPAKETE.filter((p) => p.spiel === 'partykiste').length;
-  assert.ok(KURSE.length - bezahlteKurse > bezahlteKurse, 'mehr Kurse frei als bezahlt');
   assert.ok(PAKETE.length - bezahltePakete > bezahltePakete, 'mehr Themenpakete frei als bezahlt');
   // Der Einstiegskurs ist nie Ware — wer Golf zum ersten Mal oeffnet, soll ihn spielen.
   assert.deepEqual(bezahlpaketeIm('golf', { kurs: 'anfaengerrunde' }), []);
@@ -104,7 +106,7 @@ test('bezahlpaketeIm wirft nie und findet nur, was wirklich im Regelsatz steht',
   }
   // Das Feld gehoert zum Spiel: `kurs: 'profi'` bei der Partykiste kostet nichts.
   assert.deepEqual(bezahlpaketeIm('partykiste', PROFI), []);
-  assert.deepEqual(bezahlpaketeIm('golf', PROFI).map(inhaltspaketId), ['golf-kurs-profi']);
+  assert.deepEqual(bezahlpaketeIm('golf', PROFI), []);
   assert.deepEqual(bezahlpaketeIm('partykiste', { paket: 'jga' }).map(inhaltspaketId), ['party-paket-jga']);
 });
 
@@ -112,13 +114,13 @@ test('bezahlpaketeIm wirft nie und findet nur, was wirklich im Regelsatz steht',
 // Tisch anlegen
 // ---------------------------------------------------------------------------
 
-test('ohne Besitz kein Tisch mit Bezahlkurs — 403, und nichts bleibt liegen', async (t) => {
+test('ohne Besitz kein Tisch mit Bezahlpaket — 403, und nichts bleibt liegen', async (t) => {
   const c = await ctx(t);
   const anna = await createVerifiedAccount(c, 'Anna');
   const vorher = await anzahlRegelsaetze(c);
 
   await assert.rejects(
-    () => createTable(c.db, { accountId: anna.accountId, gameId: 'golf', seats: 4, rounds: 9, config: PROFI, fillWithBots: true }),
+    () => createTable(c.db, { accountId: anna.accountId, gameId: 'partykiste', seats: 4, rounds: 3, config: JGA, fillWithBots: true }),
     fehlt,
   );
   assert.equal(await anzahlRegelsaetze(c), vorher, 'eine Absage hinterlaesst keinen Regelsatz');
@@ -138,7 +140,7 @@ test('ohne Besitz kein Partykiste-Tisch mit Bezahlpaket', async (t) => {
 test('Freies bleibt frei: freie Kurse und Pakete, Zufall und Vorgabe gehen ohne Kauf', async (t) => {
   const c = await ctx(t);
   const anna = await createVerifiedAccount(c, 'Anna');
-  for (const config of [undefined, {}, { kurs: 'nachtkurs', variante: 'Nachtkurs' }, { kurs: 'anfaengerrunde' }]) {
+  for (const config of [undefined, {}, { kurs: 'nachtkurs', variante: 'Nachtkurs' }, { kurs: 'anfaengerrunde' }, PROFI, { kurs: 'flipperhalle' }]) {
     const tisch = await createTable(c.db, { accountId: anna.accountId, gameId: 'golf', seats: 4, rounds: 9, ...(config ? { config } : {}) });
     assert.ok(tisch.id);
   }
@@ -159,12 +161,12 @@ test('mit Besitz geht es — gekauft in Muenzen', async (t) => {
   const anna = await createVerifiedAccount(c, 'Anna');
   await gib(c, anna.accountId, { coins: 5000 });
 
-  const kauf = await kaufen(c.db, anna.accountId, 'golf-kurs-profi', 'coins');
+  const kauf = await kaufen(c.db, anna.accountId, 'party-paket-weihnachten', 'coins');
   assert.equal(kauf.waehrung, 'coins');
-  assert.equal(kauf.bezahlt, wareMit('golf-kurs-profi')!.preis.coins);
+  assert.equal(kauf.bezahlt, wareMit('party-paket-weihnachten')!.preis.coins);
 
-  const tisch = await createTable(c.db, { accountId: anna.accountId, gameId: 'golf', seats: 4, rounds: 9, config: PROFI });
-  assert.equal((await tableRules(c.db, tisch.id)).kurs, 'profi');
+  const tisch = await createTable(c.db, { accountId: anna.accountId, gameId: 'partykiste', seats: 4, rounds: 3, config: party('weihnachten') });
+  assert.equal((await tableRules(c.db, tisch.id)).paket, 'weihnachten');
 });
 
 test('mit Besitz geht es — gekauft in Edelsteinen', async (t) => {
@@ -216,7 +218,7 @@ test('ein Testkonto hat alles und braucht keinen Kauf', async (t) => {
   const c = await ctx(t);
   const chef = await createVerifiedAccount(c, 'Chef');
   await c.db.update(s.account).set({ isStaff: true }).where(eq(s.account.id, chef.accountId));
-  const tisch = await createTable(c.db, { accountId: chef.accountId, gameId: 'golf', seats: 4, rounds: 9, config: PROFI });
+  const tisch = await createTable(c.db, { accountId: chef.accountId, gameId: 'partykiste', seats: 4, rounds: 3, config: JGA });
   assert.ok(tisch.id);
 });
 
@@ -232,42 +234,32 @@ async function golfgruppe(c: Ctx) {
   return { anna, bea, tisch };
 }
 
-test('Umstellen auf einen Bezahlkurs ohne Besitz: 403, der Regelsatz bleibt', async (t) => {
+// Nur Golf stellt Regeln in der Lobby um (`regelnInDerLobby`), und Golf hat
+// seit dem 06.12.2026 keine Bezahlkurse mehr. Was frueher gekauft werden
+// musste, geht jetzt ohne Kauf — die Sperre selbst prueft der Test darunter.
+test('Umstellen auf die frueheren Bezahlkurse geht ohne Kauf', async (t) => {
   const c = await ctx(t);
   const { anna, tisch } = await golfgruppe(c);
-  await assert.rejects(() => setzeTischregeln(c.db, tisch.id, PROFI, anna.accountId), fehlt);
-  assert.deepEqual(await tableRules(c.db, tisch.id), {});
-  // Auf einen freien Kurs geht es weiter ohne Kauf.
-  await setzeTischregeln(c.db, tisch.id, { kurs: 'eiszeit', variante: 'Eiszeit' }, anna.accountId);
-  assert.equal((await tableRules(c.db, tisch.id)).kurs, 'eiszeit');
-});
-
-test('Umstellen mit Besitz geht, und die Mitspielerin spielt ohne Kauf mit', async (t) => {
-  const c = await ctx(t);
-  const { anna, bea, tisch } = await golfgruppe(c);
-  await gib(c, anna.accountId, { coins: 5000 });
-  await kaufen(c.db, anna.accountId, 'golf-kurs-flipperhalle');
-
+  await setzeTischregeln(c.db, tisch.id, PROFI, anna.accountId);
+  assert.equal((await tableRules(c.db, tisch.id)).kurs, 'profi');
   await setzeTischregeln(c.db, tisch.id, { kurs: 'flipperhalle', variante: 'Flipperhalle' }, anna.accountId);
   assert.equal((await tableRules(c.db, tisch.id)).kurs, 'flipperhalle');
-  const plaetze = await c.db.select().from(s.tableSeat).where(eq(s.tableSeat.tableId, tisch.id));
-  assert.ok(plaetze.some((p) => p.accountId === bea.accountId));
 });
 
 test('was schon am Tisch steht, wird nicht noch einmal verlangt', async (t) => {
   const c = await ctx(t);
   const bea = await createVerifiedAccount(c, 'Bea');
-  // Bea besitzt den Profi-Kurs nicht; er steht aber schon im bisherigen Regelsatz.
-  await verlangeInhaltspakete(c.db, bea.accountId, 'golf', { ...PROFI, training: false }, PROFI);
-  // Ein NEUES Bezahlpaket daneben wird trotzdem verlangt.
-  await assert.rejects(() => verlangeInhaltspakete(c.db, bea.accountId, 'golf', { kurs: 'flipperhalle' }, PROFI), fehlt);
+  // Bea besitzt das JGA-Paket nicht; es steht aber schon im bisherigen Regelsatz.
+  await verlangeInhaltspakete(c.db, bea.accountId, 'partykiste', { ...JGA, training: false }, JGA);
+  // Ein ANDERES Bezahlpaket wird trotzdem verlangt.
+  await assert.rejects(() => verlangeInhaltspakete(c.db, bea.accountId, 'partykiste', party('weihnachten'), JGA), fehlt);
 });
 
 // ---------------------------------------------------------------------------
 // Ueber HTTP und im Woerterbuch
 // ---------------------------------------------------------------------------
 
-test('POST /api/tables mit Bezahlkurs ohne Besitz antwortet 403 mit Schluessel', async (t) => {
+test('POST /api/tables mit Bezahlpaket ohne Besitz antwortet 403 mit Schluessel', async (t) => {
   const c = await ctx(t);
   const anna = await createVerifiedAccount(c, 'Anna');
   const app = await buildApp({ db: c.db, runtime: new PartyRuntime(c.db), auth: c.auth, cookieSecure: false, sessionTtlDays: 30 });
@@ -278,7 +270,7 @@ test('POST /api/tables mit Bezahlkurs ohne Besitz antwortet 403 mit Schluessel',
     method: 'POST',
     url: '/api/tables',
     headers: { cookie: `${SESSION_COOKIE}=${encodeURIComponent(token)}`, 'content-type': 'application/json' },
-    payload: { gameId: 'golf', seats: 4, rounds: 9, visibility: 'on_request', config: PROFI },
+    payload: { gameId: 'partykiste', seats: 4, rounds: 3, visibility: 'on_request', config: JGA },
   });
   assert.equal(antwort.statusCode, 403, antwort.body);
   assert.deepEqual(antwort.json(), { code: 'inhaltspaketFehlt', messageKey: 'error.inhaltspaketFehlt' });

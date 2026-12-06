@@ -16,9 +16,11 @@
 
 import { t } from '../i18n';
 import { STUFEN, type Stufe } from '../minispiele/mememory/Stufenregler';
+import { Abschnitt, Chipwahl } from './Einstellungsteile';
 
 const VORGABE: Stufe = 'schwer';
 
+/** Dieselben Bausteine wie jede andere Einstellung im Regel-Blatt (Einstellungsteile.tsx). */
 export function MememoryBotStaerke({
   config,
   onConfig,
@@ -27,23 +29,15 @@ export function MememoryBotStaerke({
   onConfig: (neu: Record<string, unknown>) => void;
 }): React.JSX.Element {
   const jetzt = (STUFEN as readonly unknown[]).includes(config.botStufe) ? (config.botStufe as Stufe) : VORGABE;
+  const titel = t('mememory.warten.botStaerke');
   return (
-    <div className="sg-modus-einstellung">
-      <h3>{t('mememory.warten.botStaerke')}</h3>
-      <div className="sg-chips" role="radiogroup" aria-label={t('mememory.warten.botStaerke')}>
-        {STUFEN.map((stufe) => (
-          <button
-            key={stufe}
-            type="button"
-            role="radio"
-            aria-checked={jetzt === stufe}
-            data-an={jetzt === stufe || undefined}
-            onClick={() => onConfig({ ...config, botStufe: stufe })}
-          >
-            {t(`mememory.stufe.${stufe}`)}
-          </button>
-        ))}
-      </div>
-    </div>
+    <Abschnitt zeichen="🤖" titel={titel}>
+      <Chipwahl
+        label={titel}
+        werte={STUFEN.map((stufe) => ({ wert: stufe, name: t(`mememory.stufe.${stufe}`) }))}
+        wert={jetzt}
+        onWahl={(stufe) => onConfig({ ...config, botStufe: stufe })}
+      />
+    </Abschnitt>
   );
 }

@@ -46,21 +46,22 @@ export interface Inhaltspaket {
 /**
  * Die kostenpflichtigen Pakete.
  *
- * VORSCHLAG — Robin legt fest, welche und zu welchem Preis. Die Auswahl
- * folgt seiner Vorgabe: je Spiel zwei, der Rest bleibt frei. Bei Golf die
- * zwei „besonderen" Kurse (Profi: die schwersten neun; Flipperhalle: die
- * Bahn spielt mit), bei der Partykiste zwei Anlaesse, fuer die man die Kiste
- * eigens aufmacht (JGA, Weihnachten). Frei bleiben Anfaengerrunde,
- * Wuestentour, Eiszeit, Wasserspiele, Nachtkurs sowie WG-Abend, Studenten
- * und Arbeit — genug, dass niemand ohne Kauf vor einem leeren Menue steht.
+ * VORSCHLAG — Robin legt fest, welche und zu welchem Preis. Bei der
+ * Partykiste zwei Anlaesse, fuer die man die Kiste eigens aufmacht (JGA,
+ * Weihnachten). Frei bleiben WG-Abend, Studenten und Arbeit — genug, dass
+ * niemand ohne Kauf vor einem leeren Menue steht.
+ *
+ * **Golf hat keine Bezahlkurse mehr** (Robin, 06.12.2026): Profi und
+ * Flipperhalle gehoerten zu den alten Kursen, die nur noch hinter
+ * `?golf=alt` stehen; sie sind aus dem Shop raus und damit frei. Wer sie
+ * gekauft hat, behaelt den Eintrag in `account_cosmetic` — er sperrt nur
+ * nichts mehr. Der Praefix `golf-kurs` bleibt deshalb im Typ.
  *
  * Die Preise (VORSCHLAG, Robin legt fest) liegen im Band der Kartenblaetter
- * (600–2000): Ein Kurs ist ein ganzes Match Inhalt, mehr als eine Szenerie
+ * (600–2000): Ein Paket ist ein ganzes Match Inhalt, mehr als eine Szenerie
  * (250–900), aber nichts, was man am Tisch dauernd sieht.
  */
 export const BEZAHLPAKETE: readonly Inhaltspaket[] = [
-  { spiel: 'golf', feld: 'kurs', wert: 'flipperhalle', praefix: 'golf-kurs', muenzen: 800, seltenheit: 'selten' },
-  { spiel: 'golf', feld: 'kurs', wert: 'profi', praefix: 'golf-kurs', muenzen: 1200, seltenheit: 'episch' },
   { spiel: 'partykiste', feld: 'paket', wert: 'weihnachten', praefix: 'party-paket', muenzen: 600, seltenheit: 'gewoehnlich' },
   { spiel: 'partykiste', feld: 'paket', wert: 'jga', praefix: 'party-paket', muenzen: 800, seltenheit: 'selten' },
 ];

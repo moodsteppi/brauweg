@@ -49,7 +49,8 @@
     "@brauweg/building-kern": "*",
     "@brauweg/game-wuerfelglanz": "*",
     "@brauweg/game-brobluff": "*",
-    "@brauweg/game-kegeln": "*"
+    "@brauweg/game-kegeln": "*",
+    "@brauweg/game-kart": "*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",
