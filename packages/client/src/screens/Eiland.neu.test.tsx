@@ -29,10 +29,8 @@ vi.mock('../api', () => ({
   spielartenApi: {
     liste: () =>
       Promise.resolve({
-        spielarten: [
-          { id: 'klar', config: { spalten: 10, zeilen: 10, variante: 'klar' } },
-          { id: 'nebel', config: { spalten: 10, zeilen: 10, variante: 'nebel' } },
-        ],
+        // Seit dem 06.12.2026 (E1) nur noch die offene Karte.
+        spielarten: [{ id: 'klar', config: { spalten: 10, zeilen: 10, variante: 'klar' } }],
       }),
   },
 }));
@@ -83,14 +81,13 @@ describe('Eiland im neuen Hub', () => {
     expect(screen.getByRole('button', { name: /^Quick-Play/ })).toBeInTheDocument();
   });
 
-  it('der KI-Tisch nimmt die gewählte Spielart', async () => {
+  it('zeigt bei nur einer Spielart keine Auswahl, der KI-Tisch nimmt sie trotzdem', async () => {
     createTable.mockResolvedValue({ id: 'tisch-9', joinCode: null });
     render(<Eiland onBack={() => {}} />);
     await durchatmen();
-    // Vorgabe ist die offene Karte (Nutzerwunsch vom 04.09.2026) — die erste Spielart des Moduls.
-    expect(screen.getByRole('button', { name: 'Klar' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Nebel' }));
-    expect(screen.getByRole('button', { name: 'Nebel' })).toHaveAttribute('aria-pressed', 'true');
+    // Eine einzige, schon gewählte Karte ist keine Auswahl (E1, 06.12.2026).
+    expect(screen.queryByRole('button', { name: 'Klar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nebel' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Gegen Bots' }));
     await durchatmen();
     expect(createTable).toHaveBeenCalledTimes(1);
@@ -98,7 +95,7 @@ describe('Eiland im neuen Hub', () => {
       gameId: 'eiland',
       seats: 2,
       fillWithBots: true,
-      config: { spalten: 10, zeilen: 10, variante: 'nebel' },
+      config: { spalten: 10, zeilen: 10, variante: 'klar' },
     });
   });
 

@@ -17,17 +17,10 @@ export default {
   'eiland.menue.suchen': 'Find online match…',
   'eiland.menue.text':
     'Claim land, collect ornaments and beat the other player to it. You both move at the same time – and whoever wants the same field has to fight for it.',
-  'eiland.ki.titel': 'Against the AI',
-  'eiland.ki.hinweis': 'Choose the game mode here.',
   'eiland.ki.spielen': 'Play against the AI',
-  'eiland.spielart': 'Game mode',
-  'eiland.spielart.klar': 'Open map',
-  'eiland.spielart.nebel': 'In the fog',
-  'eiland.spielart.klar.text': 'The whole island lies open – for both of you.',
-  'eiland.spielart.nebel.text': 'You see your territory and three fields beyond it.',
   'eiland.anleitung': 'How to play',
   'eiland.anleitung.titel': 'How to play Eiland',
-  'eiland.anleitung.unter': 'Rules, ornaments, two game modes',
+  'eiland.anleitung.unter': 'Rules and ornaments',
 
   // Tisch wird aufgebaut
   'eiland.aufbau.titel': 'Setting up the table',
@@ -36,8 +29,7 @@ export default {
 
   // Karte
   'eiland.zurueck': 'Back',
-  'eiland.runde.nebel': 'Fog · Round',
-  'eiland.runde.offen': 'Open · Round',
+  'eiland.runde.aria': 'Round {n}',
   'eiland.einsatz.aria.eins': 'One field at stake',
   'eiland.einsatz.aria.mehr': '{n} fields at stake',
   'eiland.einsatz.text.eins': '{n} field at stake',
@@ -52,10 +44,10 @@ export default {
   'eiland.zuruecksetzen': 'Reset',
 
   // Felder für Vorlesegeräte
-  'eiland.feld.unbekannt': 'Unknown field',
   'eiland.feld.wasser': 'Water',
   'eiland.feld.berg': 'Mountain',
   'eiland.feld.wiese': 'Meadow',
+  'eiland.feld.fluss': 'River',
   'eiland.feld.frei': 'free',
   'eiland.feld.eigen': 'your territory',
   'eiland.feld.fremd': "opponent's territory",
@@ -68,7 +60,10 @@ export default {
   'eiland.du': 'You',
   'eiland.ki': 'AI',
   'eiland.gegner': 'Opponent',
-  'eiland.jeRunde': '{n}/round',
+  'eiland.jeRunde': '{n} fields per round',
+  'eiland.haeuser.eins': '{n} house',
+  'eiland.haeuser.mehr': '{n} houses',
+  'eiland.hatAbgegeben': 'has submitted',
   'eiland.unentschieden': 'Draw',
   'eiland.gewonnen': 'You won!',
   'eiland.verloren': 'You lost',
@@ -89,9 +84,6 @@ export default {
   'eiland.regel.ornamente.titel': 'Ornaments',
   'eiland.regel.ornamente':
     'Towns and wells are scattered across the island. Whoever takes the field one stands on takes one more field per round from then on. There are always four on the map – for each one collected, a new one appears.',
-  'eiland.regel.spielarten.titel': 'Two game modes',
-  'eiland.regel.spielarten':
-    "<b>In the fog</b> you see your territory and three fields beyond it; everything else lies grey – for your opponent too. On the <b>open map</b> you both see the whole island. What's on the other player's slip stays secret either way.",
   'eiland.regel.ziel.titel': 'Goal',
   'eiland.regel.ziel': 'Whoever holds the most fields at the end wins.',
 } satisfies Woerterbuch;

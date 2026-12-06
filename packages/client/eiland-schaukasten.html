@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Schaukasten — Eiland</title>
+    <!--
+      Eigene Seite neben der App, nur fuer die Entwicklung (wie
+      sprachprobe-filler.html): die Karte von Eiland mit einer festen Sicht,
+      ohne Anmeldung und ohne Tisch — fuer die Sichtprobe von Gelaende, Kopf
+      und Kampf. Aufruf: `npx vite --port 5199` in packages/client, dann
+      http://localhost:5199/eiland-schaukasten.html
+      Wird beim `vite build` NICHT mitgebaut (die Rollup-Eingabe ist
+      index.html), geht also nicht mit ins Betriebspaket.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/proben/eiland/Probe.tsx"></script>
+  </body>
+</html>

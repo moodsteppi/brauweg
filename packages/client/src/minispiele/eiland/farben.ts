@@ -15,17 +15,6 @@
  */
 export const GEBIET = ['#e2603f', '#7b4fd0'] as const;
 
-/**
- * Die Graustufen des Nebels.
- *
- * Sie muessen zwei Dinge zugleich: sich untereinander unterscheiden (sonst
- * sieht man das Raster nicht mehr) und sich klar vom Gelaende abheben. Deshalb
- * liegen sie alle im mittleren Band, weit weg von Gruen, Blau und Braun.
- *
- * Die Anzahl muss zu GRAUTOENE in packages/game-eiland/src/partie.ts passen.
- */
-export const GRAUTOENE = ['#9a9a9a', '#a6a6a6', '#b1b1b1', '#bcbcbc', '#c6c6c6'] as const;
-
 export function gebietsfarbe(sitz: number): string {
   return GEBIET[sitz % GEBIET.length] ?? GEBIET[0];
 }

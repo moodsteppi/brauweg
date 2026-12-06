@@ -24,17 +24,10 @@ export default {
   'eiland.menue.suchen': 'Online Match suchen…',
   'eiland.menue.text':
     'Nimm Land, sammle Ornamente und komm dem anderen zuvor. Ihr zieht gleichzeitig - und wer dasselbe Feld will, muss darum kämpfen.',
-  'eiland.ki.titel': 'Gegen die KI',
-  'eiland.ki.hinweis': 'Hier wählst du die Spielart.',
   'eiland.ki.spielen': 'Gegen die KI spielen',
-  'eiland.spielart': 'Spielart',
-  'eiland.spielart.klar': 'Offene Karte',
-  'eiland.spielart.nebel': 'Im Nebel',
-  'eiland.spielart.klar.text': 'Die ganze Insel liegt offen - für euch beide.',
-  'eiland.spielart.nebel.text': 'Du siehst dein Gebiet und drei Felder darüber hinaus.',
   'eiland.anleitung': 'Anleitung',
   'eiland.anleitung.titel': 'So spielt man Eiland',
-  'eiland.anleitung.unter': 'Regeln, Ornamente, zwei Spielarten',
+  'eiland.anleitung.unter': 'Regeln und Ornamente',
 
   // Tisch wird aufgebaut
   'eiland.aufbau.titel': 'Tisch wird aufgebaut',
@@ -43,9 +36,8 @@ export default {
 
   // Karte
   'eiland.zurueck': 'Zurück',
-  // Davor steht die Rundenzahl als eigenes, hervorgehobenes Element.
-  'eiland.runde.nebel': 'Nebel · Runde',
-  'eiland.runde.offen': 'Offen · Runde',
+  // Am Tisch steht nur die Zahl; das hier liest das Vorlesegerät.
+  'eiland.runde.aria': 'Runde {n}',
   'eiland.einsatz.aria.eins': 'Ein Feld als Einsatz',
   'eiland.einsatz.aria.mehr': '{n} Felder als Einsatz',
   'eiland.einsatz.text.eins': '{n} Feld als Einsatz',
@@ -60,10 +52,10 @@ export default {
   'eiland.zuruecksetzen': 'Zurücksetzen',
 
   // Felder für Vorlesegeräte; die Teile stehen durch Komma getrennt hintereinander.
-  'eiland.feld.unbekannt': 'Unbekanntes Feld',
   'eiland.feld.wasser': 'Wasser',
   'eiland.feld.berg': 'Berg',
   'eiland.feld.wiese': 'Wiese',
+  'eiland.feld.fluss': 'Fluss',
   'eiland.feld.frei': 'frei',
   'eiland.feld.eigen': 'dein Gebiet',
   'eiland.feld.fremd': 'gegnerisches Gebiet',
@@ -76,7 +68,10 @@ export default {
   'eiland.du': 'Du',
   'eiland.ki': 'KI',
   'eiland.gegner': 'Gegner',
-  'eiland.jeRunde': '{n}/Runde',
+  'eiland.jeRunde': '{n} Felder je Runde',
+  'eiland.haeuser.eins': '{n} Haus',
+  'eiland.haeuser.mehr': '{n} Häuser',
+  'eiland.hatAbgegeben': 'hat abgegeben',
   'eiland.unentschieden': 'Unentschieden',
   'eiland.gewonnen': 'Gewonnen!',
   'eiland.verloren': 'Verloren',
@@ -97,9 +92,6 @@ export default {
   'eiland.regel.ornamente.titel': 'Ornamente',
   'eiland.regel.ornamente':
     'Städte und Brunnen liegen verstreut auf der Insel. Wer das Feld nimmt, auf dem eines steht, nimmt von da an ein Feld mehr pro Runde. Es liegen immer vier auf der Karte - für jedes eingesammelte rückt eines nach.',
-  'eiland.regel.spielarten.titel': 'Zwei Spielarten',
-  'eiland.regel.spielarten':
-    '<b>Im Nebel</b> siehst du dein Gebiet und drei Felder darüber hinaus; alles andere liegt grau - auch für den Gegner. Auf der <b>offenen Karte</b> seht ihr beide die ganze Insel. Was auf dem Zettel des anderen steht, bleibt in beiden Fällen geheim.',
   'eiland.regel.ziel.titel': 'Ziel',
   'eiland.regel.ziel': 'Wer am Ende die meisten Felder hält, gewinnt.',
 } satisfies Woerterbuch;

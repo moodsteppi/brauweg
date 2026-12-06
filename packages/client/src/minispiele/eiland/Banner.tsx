@@ -4,7 +4,7 @@
  *
  * Wie bei Filler ist das Motiv das Spiel selbst — nur steht es hier nicht
  * still. Zwei Gebiete wachsen aus ihren Ecken aufeinander zu, sammeln
- * Ornamente ein, der Nebel weicht vor ihnen zurueck, und wenn keiner mehr
+ * Ornamente ein, und wenn keiner mehr
  * irgendwohin kann, bleibt die Karte einen Moment stehen und eine neue
  * beginnt. Das ist das Spiel in einer halben Minute erzaehlt, ohne ein Wort.
  *
@@ -21,7 +21,7 @@
  * Spielmodule nicht (er kennt nur das Protokoll, siehe package.json), und
  * ein Banner, das die echte Engine laedt, braechte die Regeln in die
  * Spielauswahl. Die Abschrift hier ist bewusst grob — Muenzwurf, Kontingent,
- * Nachlegen, Sichtweite —, gerade genug, dass es aussieht wie das Spiel.
+ * Nachlegen —, gerade genug, dass es aussieht wie das Spiel.
  * Wer eine Regel im Modul aendert, muss hier nichts nachziehen: Das Banner
  * verspricht ein Bild, keine Simulation.
  *
@@ -33,7 +33,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { spielBanner } from '../../hub';
-import { GEBIET, GRAUTOENE, gebietsfarbe } from './farben';
+import { GEBIET, gebietsfarbe } from './farben';
+import { Gelaende } from './Gelaende';
+import { gelaendeArt, uferMaske } from './gelaendeart';
 import { Ornamentbild } from './Ornament';
 
 /** Dieselbe Karte wie im Vorgabe-Regelsatz (DEFAULT_REGELN im Modul). */
@@ -43,7 +45,6 @@ const FELDER = SPALTEN * ZEILEN;
 const SEEN = 2;
 const BERGE = 4;
 const ORNAMENTE = 4;
-const SICHTWEITE = 3;
 const KONTINGENT_MAX = 6;
 
 const GRAS = 0;
@@ -57,7 +58,6 @@ const ENDE_MS = 2600;
 
 interface Stand {
   readonly gelaende: readonly number[];
-  readonly grau: readonly number[];
   readonly besitzer: readonly (number | null)[];
   readonly ornament: readonly (number | null)[];
   readonly bauwerk: readonly (number | null)[];
@@ -184,7 +184,6 @@ function neuePartie(): Stand {
   legeNach(gelaende, besitzer, ornament);
   return {
     gelaende,
-    grau: gelaende.map(() => wuerfel(GRAUTOENE.length)),
     besitzer,
     ornament,
     bauwerk: new Array<number | null>(FELDER).fill(null),
@@ -286,27 +285,6 @@ function spieleRunde(stand: Stand): Stand {
   return { ...naechster, fertig: keinerKann || neu.size === 0 };
 }
 
-/** Was mindestens einer der beiden sieht: sein Gebiet und drei Schritte darueber hinaus. */
-function sichtbarePlaetze(stand: Stand): boolean[] {
-  const sichtbar = stand.besitzer.map((b) => b !== null);
-  let rand: number[] = [];
-  sichtbar.forEach((s, p) => {
-    if (s) rand.push(p);
-  });
-  for (let schritt = 0; schritt < SICHTWEITE; schritt++) {
-    const naechster: number[] = [];
-    for (const p of rand) {
-      for (const n of nachbarn(p)) {
-        if (sichtbar[n]) continue;
-        sichtbar[n] = true;
-        naechster.push(n);
-      }
-    }
-    rand = naechster;
-  }
-  return sichtbar;
-}
-
 /** Die unscharfen Riesenfelder hinter der Titelzone: Lage in Prozent, Farbe. */
 const KULISSE: readonly { links: number; oben: number; farbe: string }[] = [
   { links: -8, oben: -30, farbe: '#a9c46c' },
@@ -363,7 +341,9 @@ export function EilandBanner(): React.JSX.Element {
   }
 
   const s = stand.current;
-  const sichtbar = sichtbarePlaetze(s);
+  // Seit dem 06.12.2026 ohne Nebel (E1): Die Karte liegt offen wie im Spiel.
+  const artAn = (zeile: number, spalte: number): number | undefined =>
+    zeile < 0 || spalte < 0 || zeile >= ZEILEN || spalte >= SPALTEN ? undefined : s.gelaende[zeile * SPALTEN + spalte];
   return (
     <span className="ei-banner" aria-hidden="true">
       <span className="ei-banner-schein" />
@@ -374,7 +354,7 @@ export function EilandBanner(): React.JSX.Element {
       </span>
       <span className="ei-banner-karte" style={{ gridTemplateColumns: `repeat(${SPALTEN}, 1fr)` }}>
         {s.gelaende.map((art, platz) => {
-          const imNebel = !sichtbar[platz];
+          const gelaende = gelaendeArt(art);
           const besitzer = s.besitzer[platz] ?? null;
           const ornament = s.ornament[platz] ?? null;
           const bauwerk = s.bauwerk[platz] ?? null;
@@ -382,19 +362,24 @@ export function EilandBanner(): React.JSX.Element {
             <span
               key={platz}
               className="ei-feld ei-banner-feld"
-              data-art={imNebel ? 'nebel' : art === WASSER ? 'wasser' : art === BERG ? 'berg' : 'gras'}
-              data-eigen={!imNebel && besitzer !== null ? '' : undefined}
-              data-neu={!imNebel && s.neu.has(platz) ? '' : undefined}
+              data-art={gelaende}
+              data-eigen={besitzer !== null ? '' : undefined}
+              data-neu={s.neu.has(platz) ? '' : undefined}
               style={{
-                background: imNebel
-                  ? (GRAUTOENE[s.grau[platz] ?? 0] ?? GRAUTOENE[0])
-                  : besitzer !== null
+                background: besitzer !== null
                     ? gebietsfarbe(besitzer)
                     : undefined,
               }}
             >
-              {!imNebel && ornament !== null && <Ornamentbild art={ornament} />}
-              {!imNebel && bauwerk !== null && <Ornamentbild art={bauwerk} eingesammelt />}
+              <Gelaende
+                art={gelaende}
+                platz={platz}
+                ufer={
+                  gelaende === 'wasser' ? uferMaske(Math.floor(platz / SPALTEN), platz % SPALTEN, artAn) : 0
+                }
+              />
+              {ornament !== null && <Ornamentbild art={ornament} />}
+              {bauwerk !== null && <Ornamentbild art={bauwerk} eingesammelt />}
             </span>
           );
         })}

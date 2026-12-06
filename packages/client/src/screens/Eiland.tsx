@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Suchstand } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
-import { GRAUTOENE, auswahlton, gebietsfarbe, kampffarbe } from '../minispiele/eiland/farben';
+import { auswahlton, gebietsfarbe, kampffarbe } from '../minispiele/eiland/farben';
+import { fuehlen } from '../minispiele/eiland/fuehlen';
+import { Gelaende } from '../minispiele/eiland/Gelaende';
+import { BERG, WASSER, dreheRichtungen, gelaendeArt, uferMaske } from '../minispiele/eiland/gelaendeart';
 import {
   type Modus,
   type Punkt,
@@ -16,10 +19,12 @@ import {
   zelleVon,
 } from '../minispiele/eiland/gesten';
 import { Ornamentbild } from '../minispiele/eiland/Ornament';
-import type { EilandSicht, EilandVariante } from '../minispiele/eiland/sicht';
+import { type EilandSicht, neueFelder } from '../minispiele/eiland/sicht';
+import { HakenZeichen, HausZeichen, RundenZeichen } from '../minispiele/eiland/Symbole';
+import { figurenAmTisch } from '../kartentisch/pinguine';
+import { portraitVon } from '../startseite/lobby';
 import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
-import { serverAdresse } from '../laufzeit';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { mitFett } from './ClanTeile';
 import { HbBlatt } from './HbBlatt';
@@ -46,8 +51,8 @@ const AKZENT = '#a9c46c';
  *
  * Arbeitsteilung mit dem Spielmodul: Der Bildschirm bildet KEINE Regel nach.
  * Welche Felder anwaehlbar sind, rechnet er nicht aus — sie stehen als
- * `sicht.waehlbar` in der Sicht. Was hinter dem Nebel liegt, weiss er gar
- * nicht: Dort steht `null`, und ein `null` wird grau gezeichnet.
+ * `sicht.waehlbar` in der Sicht. Den Nebel gibt es seit dem 06.12.2026 nicht
+ * mehr (E1 der Ueberarbeitung): Die Karte liegt fuer beide offen.
  */
 
 /*
@@ -95,10 +100,16 @@ const SUCH_TAKT_MS = 1000;
  */
 const SPERRE_MAX_MS = 6000;
 
-/* GRAS (0) braucht dieser Bildschirm nicht mehr selbst — die Regel, was
-   nehmbar ist, liegt in minispiele/eiland/gesten.ts. */
-const WASSER = 1;
-const BERG = 2;
+/* Die Gelaendekennungen stehen in minispiele/eiland/gelaendeart.ts, die Regel,
+   was nehmbar ist, in minispiele/eiland/gesten.ts. */
+
+/**
+ * Ab hier ist die Rundenfrist knapp: Der Ring wird rot, und in den letzten
+ * Sekunden tickt es leicht in der Hand (E9). Zehn Sekunden reichen, um noch
+ * abzugeben; frueher rot waere Daueralarm bei kurzen Runden.
+ */
+const KNAPP_AB_S = 10;
+const TICK_AB_S = 5;
 
 /**
  * Der Flug eines Einsatzes aufs Streitfeld: so lange dauert einer, und so
@@ -140,23 +151,15 @@ export function Eiland({
   const [fehler, setFehler] = useState<string | null>(null);
   const [regelnOffen, setRegelnOffen] = useState(false);
   /**
-   * Spielart des KI-Tisches. Nur eine Vorauswahl fuers Menue — am Tisch gilt,
-   * was in dessen Regelsatz steht (siehe regeln.ts).
+   * Die Spielart, wie das Modul sie meldet.
    *
-   * Vorgabe ist seit dem 04.09.2026 die offene Karte (Nutzerwunsch): Sie ist
-   * die Spielart, die man ohne Erklaerung versteht, der Nebel die fuer den
-   * zweiten Abend.
-   *
-   * Vom 06.09. bis zum 28.11.2026 galt sie nur fuer den KI-Knopf: Die Suche
-   * baute ihren Tisch mit `defaultConfig()` des Moduls, also immer im Nebel.
-   * Seitdem sind Klar und Nebel Spielarten des Moduls (`GameMeta.spielarten`,
-   * Klar vorn), die Karten kommen vom Server, und Quick-Play schickt die
-   * gewaehlte mit — die Schlange fuehrt je Spielart einen Topf. Der
-   * Widerspruch zum Nutzerwunsch ist damit aufgeloest.
+   * Seit dem 06.12.2026 (E1) gibt es nur noch die offene Karte; der Nebel ist
+   * weg. Gefragt wird trotzdem weiter beim Server: Quick-Play schickt die
+   * Spielart mit, und die Schlange fuehrt je Spielart einen Topf. Eine
+   * Auswahl zeigt das Menue erst wieder, wenn es mehr als eine gibt.
    */
   const spielartwahl = useSpielarten('eiland');
   const art = spielartwahl.gewaehlt;
-  const variante: EilandVariante = art?.id === 'nebel' ? 'nebel' : 'klar';
   /** Der Freundestisch, den ich aufgemacht habe — dort steht die Einladung. */
   const [freundeTisch, setFreundeTisch] = useState<string | null>(null);
 
@@ -284,9 +287,10 @@ export function Eiland({
       try {
         const { id } = await api.createTable({
           gameId: 'eiland',
-          // Die Spielart des Moduls; ohne Antwort vom Server die Vorgabe mit
-          // der Kennung darauf, wie bis zum 28.11.2026.
-          config: art?.config ?? { ...(await holeVorgabe()), variante },
+          // Die Spielart des Moduls; ohne Antwort vom Server seine Vorgabe.
+          // Bis zum 06.12.2026 stand hier noch `variante` obendrauf — mit dem
+          // Nebel ist das Feld im Modul weggefallen.
+          config: art?.config ?? (await holeVorgabe()),
           seats: 2,
           rounds: 1,
           visibility: 'on_request',
@@ -300,7 +304,7 @@ export function Eiland({
         setSucht(false);
       }
     },
-    [holeVorgabe, variante, art],
+    [holeVorgabe, art],
   );
   const gegenKi = useCallback((): Promise<void> => tischAufmachen(true), [tischAufmachen]);
   /** Mit Freunden: Tisch fuer zwei ohne Bot, im Wartebereich die Einladung. */
@@ -453,9 +457,11 @@ export function Eiland({
 
   if (!tischId) {
     /*
-     * Der Spieleinstieg wie bei Farbduell (28.11.2026): Spielart-Karten (Klar,
-     * Nebel), darunter Quick-Play in Gold, Gegen Bots und Mit Freunden in
-     * Blau — alle drei mit der gewaehlten Spielart.
+     * Der Spieleinstieg wie bei Farbduell (28.11.2026): Spielart-Karten,
+     * darunter Quick-Play in Gold, Gegen Bots und Mit Freunden in Blau — alle
+     * drei mit der gewaehlten Spielart. Die Karten nur, wenn es etwas zu
+     * waehlen gibt: Eine einzelne Karte, die schon gewaehlt ist, ist keine
+     * Auswahl, sondern ein Kasten, der fragt, ob man etwas uebersehen hat.
      */
     const unterQuick = quickplayUnter('eiland', art);
     return (
@@ -506,7 +512,7 @@ export function Eiland({
       >
         <p className="spe-text">{t('eiland.menue.text')}</p>
         {fehler && <p className="hb-fehler">{fehler}</p>}
-        {spielartwahl.spielarten && spielartwahl.spielarten.length > 0 && (
+        {spielartwahl.spielarten && spielartwahl.spielarten.length > 1 && (
           <SpielAbschnitt titel={t('einstieg.spielart')}>
             <SpielartKarten
               gameId="eiland"
@@ -593,6 +599,10 @@ export function Eiland({
       sicht={sicht}
       eigenerSitz={eigenerSitz}
       sitze={tisch.table?.seats ?? tisch.party?.seats ?? []}
+      // Die Rundenfrist (`phaseMs` des Moduls). `turnDeadline` nur als
+      // Rueckfall: Es nennt den Sitz aus `currentActor` und faellt bei jeder
+      // Abgabe zurueck — fuer einen gleichzeitigen Zug ist es die falsche Uhr.
+      frist={tisch.view?.phaseDeadline ?? tisch.view?.turnDeadline ?? null}
       darfPlanen={darfPlanen}
       wartet={gesendet !== null}
       onAbgeben={gibAb}
@@ -610,6 +620,11 @@ interface SitzZeile {
   displayName: string | null;
   avatarUrl: string | null;
   isBot: boolean;
+  /**
+   * Getragener Skin (`skin-<figur>`) oder null fuer den Grundpinguin. Fehlt
+   * das Feld ganz, ist es ein Server von vorher — dann der Buchstabe.
+   */
+  skin?: string | null;
 }
 
 /**
@@ -624,10 +639,11 @@ interface Geste {
   zelle: number;
 }
 
-function Karte({
+export function Karte({
   sicht,
   eigenerSitz,
   sitze,
+  frist,
   darfPlanen,
   wartet,
   onAbgeben,
@@ -636,6 +652,8 @@ function Karte({
   sicht: EilandSicht;
   eigenerSitz: number;
   sitze: readonly SitzZeile[];
+  /** Ende der Rundenfrist (Serverzeit in ms) oder null. */
+  frist: number | null;
   darfPlanen: boolean;
   wartet: boolean;
   onAbgeben: (felder: readonly number[]) => void;
@@ -1024,12 +1042,53 @@ function Karte({
     };
   }, [letzteRunde]);
 
+  /*
+   * Fuer die Zeichnung des Gelaendes: was an einer ANGEZEIGTEN Stelle liegt
+   * (die Drehung steckt darin) und wohin ein Fluss laeuft. Nur Zeichnung,
+   * keine Regel — siehe minispiele/eiland/gelaendeart.ts.
+   */
+  const zusatz = neueFelder(sicht);
+  const artAn = (zeile: number, spalte: number): number | null | undefined => {
+    if (zeile < 0 || spalte < 0 || zeile >= sicht.zeilen || spalte >= sicht.spalten) return undefined;
+    return sicht.gelaende[platzVon(zeile * sicht.spalten + spalte)];
+  };
+  const flussRichtung = (platz: number): number => {
+    const roh = zusatz.flussRichtungen?.[platz] ?? 0;
+    return gedreht ? dreheRichtungen(roh) : roh;
+  };
+
   const offen = Math.max(0, kontingent - wahl.length);
   /** Nach dem Abgeben: Was nicht gesetzt wurde, ist der Einsatz bei Streitfeldern. */
   const einsatz = Math.max(0, kontingent - sicht.wahl.length);
   /** Leer, teils, voll — die Ampel des Abgabeknopfs. */
   const stand = wahl.length === 0 ? 'leer' : offen === 0 ? 'voll' : 'teils';
   const zeile = (sitz: number): SitzZeile | undefined => sitze.find((s) => s.seat === sitz);
+  /*
+   * Pinguine wie an den Kartentischen und im Farbduell: Menschen tragen ihren
+   * Skin, Bots eine Figur, die am Tisch noch niemand traegt — so sitzt einem
+   * nie der eigene Pinguin gegenueber.
+   */
+  const figuren = useMemo(() => figurenAmTisch(sitze), [sitze]);
+  const bildVon = (sitz: number): { portrait: string } | { buchstabe: string } => {
+    const z = zeile(sitz);
+    const figur = figuren.get(sitz);
+    if (z && figur && (z.isBot || z.skin !== undefined)) return { portrait: portraitVon(figur) };
+    // Ein Server von vorher schickt kein Skin-Feld: dann der Anfangsbuchstabe
+    // des ECHTEN Namens — nicht „D" wie „Du".
+    return { buchstabe: ((z?.displayName ?? '?')[0] ?? '?').toUpperCase() };
+  };
+
+  const rundenfrist = useRundenfrist(sicht.fertig ? null : frist);
+  /*
+   * Die letzten Sekunden ticken leicht in der Hand — nur bei dem, der noch
+   * planen darf. Wer abgegeben hat, wartet nur noch, dem tickt nichts.
+   */
+  const restSekunden = rundenfrist === null ? null : Math.ceil(rundenfrist.restMs / 1000);
+  useEffect(() => {
+    if (!darfPlanen || restSekunden === null) return;
+    if (restSekunden > 0 && restSekunden <= TICK_AB_S) fuehlen('tick');
+  }, [restSekunden, darfPlanen]);
+  const knapp = restSekunden !== null && restSekunden <= KNAPP_AB_S;
 
   return (
     <main className="ei-seite ei-tisch">
@@ -1046,14 +1105,25 @@ function Karte({
           <Spielerstand
             sitz={eigenerSitz}
             zeile={zeile(eigenerSitz)}
+            bild={bildVon(eigenerSitz)}
             sicht={sicht}
+            frist={rundenfrist}
+            knapp={knapp}
             eigen
           />
-          <span className="ei-runde">
-            {sicht.variante === 'nebel' ? t('eiland.runde.nebel') : t('eiland.runde.offen')}
-            <strong>{sicht.runde}</strong>
+          {/* Nur die Zahl (E11): Dass oben in der Mitte die Runde steht, liest
+              man nach dem ersten Wechsel von selbst. */}
+          <span className="ei-runde" aria-label={tf('eiland.runde.aria', { n: sicht.runde })}>
+            {sicht.runde}
           </span>
-          <Spielerstand sitz={gegnerSitz} zeile={zeile(gegnerSitz)} sicht={sicht} />
+          <Spielerstand
+            sitz={gegnerSitz}
+            zeile={zeile(gegnerSitz)}
+            bild={bildVon(gegnerSitz)}
+            sicht={sicht}
+            frist={rundenfrist}
+            knapp={knapp}
+          />
         </div>
       </div>
 
@@ -1076,15 +1146,9 @@ function Karte({
         >
           {Array.from({ length: plaetze }, (_, i) => {
             const platz = platzVon(i);
-            const art = sicht.gelaende[platz];
-            const besitzer = sicht.besitzer[platz];
-            /*
-             * `null` heisst Nebel und wird grau gezeichnet. Der Client kennt
-             * das Gelaende dahinter GAR NICHT — es gibt hier nichts
-             * auszublenden, und genau deshalb hilft die Entwicklerkonsole
-             * niemandem.
-             */
-            const imNebel = art === null || art === undefined;
+            const art = sicht.gelaende[platz] ?? null;
+            const besitzer = sicht.besitzer[platz] ?? null;
+            const gelaende = gelaendeArt(art);
             const mein = gewaehlt.has(platz);
             const kannWaehlen =
               darfPlanen && !wartet && (mein || (wahl.length < kontingent && waehlbar.has(platz)));
@@ -1092,11 +1156,7 @@ function Karte({
             const ornament = sicht.ornament[platz] ?? null;
             const bauwerk = sicht.bauwerk[platz] ?? null;
             const stil: React.CSSProperties & { '--ei-kampf-verzoegerung'?: string } = {
-              background: imNebel
-                ? (GRAUTOENE[sicht.grau[platz] ?? 0] ?? GRAUTOENE[0])
-                : besitzer !== null
-                  ? gebietsfarbe(besitzer)
-                  : undefined,
+              background: besitzer !== null ? gebietsfarbe(besitzer) : undefined,
               // Gewählt heißt: in meiner Farbe getönt. Der gelbe Rahmen im
               // Stylesheet sagt „noch nicht abgeschickt", die Tönung sagt
               // „das soll meins werden".
@@ -1117,7 +1177,7 @@ function Karte({
                  */
                 tabIndex={kannWaehlen ? 0 : -1}
                 aria-disabled={kannWaehlen ? undefined : true}
-                data-art={imNebel ? 'nebel' : art === WASSER ? 'wasser' : art === BERG ? 'berg' : 'gras'}
+                data-art={gelaende}
                 data-eigen={besitzer === eigenerSitz ? '' : undefined}
                 data-fremd={besitzer !== null && besitzer !== eigenerSitz ? '' : undefined}
                 data-waehlbar={kannWaehlen && !mein ? '' : undefined}
@@ -1126,8 +1186,15 @@ function Karte({
                 data-kampf={kampf === undefined ? undefined : kampf.sieger === eigenerSitz ? 'sieg' : 'verlust'}
                 style={stil}
                 onClick={(ev) => beiKlick(ev, platz)}
-                aria-label={feldName(art ?? null, besitzer ?? null, eigenerSitz, ornament, bauwerk)}
+                aria-label={feldName(art, besitzer, eigenerSitz, ornament, bauwerk)}
               >
+                <Gelaende
+                  art={gelaende}
+                  platz={platz}
+                  ufer={gelaende === 'wasser' ? uferMaske(Math.floor(i / sicht.spalten), i % sicht.spalten, artAn) : 0}
+                  fluss={gelaende === 'fluss' ? flussRichtung(platz) : 0}
+                  bruecke={zusatz.bruecke?.[platz] === true}
+                />
                 {ornament !== null && <Ornamentbild art={ornament} />}
                 {bauwerk !== null && <Ornamentbild art={bauwerk} eingesammelt />}
               </button>
@@ -1227,13 +1294,20 @@ function feldName(
   ornament: number | null,
   bauwerk: number | null,
 ): string {
-  if (art === null) return t('eiland.feld.unbekannt');
   /*
    * Eine Aufzaehlung, kein Satz: Die Teile stehen mit Komma hintereinander,
    * und das traegt in jeder Sprache — anders als ein Satz aus Bruchstuecken.
    */
   const teile = [
-    t(art === WASSER ? 'eiland.feld.wasser' : art === BERG ? 'eiland.feld.berg' : 'eiland.feld.wiese'),
+    t(
+      art === WASSER
+        ? 'eiland.feld.wasser'
+        : art === BERG
+          ? 'eiland.feld.berg'
+          : gelaendeArt(art) === 'fluss'
+            ? 'eiland.feld.fluss'
+            : 'eiland.feld.wiese',
+    ),
     t(
       besitzer === null
         ? 'eiland.feld.frei'
@@ -1248,44 +1322,141 @@ function feldName(
 }
 
 /**
- * Punktestand eines Sitzes: Bild, Felder, Kontingent.
+ * Die Rundenfrist, wie der Kopf sie braucht: Restzeit und Anteil fuer den
+ * Ring (E9).
+ *
+ * Die Gesamtdauer steht nirgends in der Sicht. Sie wird beim ersten Blick auf
+ * eine neue Frist gemessen — jede Runde bringt eine neue, und wer mitten in
+ * der Runde neu laedt, sieht den Ring eben ab dort voll statt angebrochen.
+ * Das ist ehrlicher als eine abgeschriebene Rundendauer aus dem Regelsatz,
+ * die beim naechsten Umstellen im Modul still falsch wuerde.
+ *
+ * Getaktet mit 250 ms und nicht je Bild: Der Ring gleitet ueber eine
+ * CSS-Uebergang zwischen den Schritten, und der ganze Tisch muss nicht 60-mal
+ * je Sekunde neu rechnen.
+ */
+interface Rundenfrist {
+  restMs: number;
+  /** 1 = volle Zeit, 0 = abgelaufen. */
+  anteil: number;
+}
+
+function useRundenfrist(frist: number | null): Rundenfrist | null {
+  const gesamt = useRef<{ frist: number; ms: number } | null>(null);
+  const [jetzt, setJetzt] = useState(() => Date.now());
+  useEffect(() => {
+    if (frist === null) return;
+    setJetzt(Date.now());
+    const takt = window.setInterval(() => setJetzt(Date.now()), 250);
+    return () => window.clearInterval(takt);
+  }, [frist]);
+  if (frist === null) return null;
+  if (gesamt.current?.frist !== frist) gesamt.current = { frist, ms: Math.max(1000, frist - Date.now()) };
+  const restMs = Math.max(0, frist - jetzt);
+  return { restMs, anteil: Math.min(1, restMs / gesamt.current.ms) };
+}
+
+/**
+ * Der Name ueber dem Pinguin: der eigene Name statt „Du" (E8) — man spielt
+ * als jemand, und so heisst man auch am Tisch des anderen. „Du" nur, wenn der
+ * Server keinen Namen schickt.
+ */
+function spielerName(zeile: SitzZeile | undefined, eigen: boolean): string {
+  if (zeile?.displayName) return zeile.displayName;
+  if (eigen) return t('eiland.du');
+  return zeile?.isBot ? t('eiland.ki') : t('eiland.gegner');
+}
+
+/** Umfang des Frist-Rings (r = 22 im 48er-Feld), fuer `stroke-dasharray`. */
+const RING_UMFANG = 2 * Math.PI * 22;
+
+/**
+ * Punktestand eines Sitzes: Pinguin, Name darunter, daneben Felder und
+ * Wachstum.
  *
  * Die Zahl steht in der GEBIETSFARBE des Spielers. Das ist keine Deko: Sie ist
  * die einzige Stelle, an der man seine Farbe sieht, wenn das eigene Gebiet
- * gerade vom Daumen verdeckt wird. Darunter steht, wie viele Felder er je
- * Runde nimmt — die Auskunft, die sagt, wie schnell er gerade waechst.
+ * gerade vom Daumen verdeckt wird.
+ *
+ * Weil beide gleichzeitig ziehen, gibt es kein „ist dran". Markiert wird
+ * stattdessen, wer SCHON ABGEGEBEN hat: ein Haken am Bild, der Pinguin ruht
+ * (E8). Wer noch plant, traegt den Ring der Rundenfrist (E9), der sich leert
+ * und zum Schluss rot wird.
  */
 function Spielerstand({
   sitz,
   zeile,
+  bild,
   sicht,
+  frist,
+  knapp,
   eigen,
 }: {
   sitz: number;
   zeile: SitzZeile | undefined;
+  bild: { portrait: string } | { buchstabe: string };
   sicht: EilandSicht;
+  frist: Rundenfrist | null;
+  knapp: boolean;
   eigen?: boolean;
 }): React.JSX.Element {
-  const name = eigen ? t('eiland.du') : (zeile?.displayName ?? (zeile?.isBot ? t('eiland.ki') : t('eiland.gegner')));
+  const name = spielerName(zeile, !!eigen);
   const bereit = sicht.bereit[sitz] === true && !sicht.fertig;
+  const weg = sicht.leftSeats.includes(sitz);
+  const mitRing = frist !== null && !bereit && !sicht.fertig;
   return (
-    <div className="ei-spieler" data-eigen={eigen ? '' : undefined} data-bereit={bereit ? '' : undefined}>
-      <span className="ei-avatar">
-        {/* Kein <img> auf eine Datei, die es nicht gibt: Ohne Bild steht der
-            Anfangsbuchstabe da. Ein weisser Kasten saehe nach Fehler aus. */}
-        {zeile?.avatarUrl ? (
-          <img src={serverAdresse(zeile.avatarUrl)} alt="" draggable={false} />
-        ) : (
-          <strong>{(name[0] ?? '?').toUpperCase()}</strong>
-        )}
+    <div
+      className="ei-spieler"
+      data-eigen={eigen ? '' : undefined}
+      data-bereit={bereit ? '' : undefined}
+      data-weg={weg ? '' : undefined}
+    >
+      <span className="ei-person">
+        <span className="ei-portrait">
+          {mitRing && (
+            <svg className="ei-ring" viewBox="0 0 48 48" data-knapp={knapp ? '' : undefined} aria-hidden="true">
+              <circle cx="24" cy="24" r="22" className="ei-ring-spur" />
+              <circle
+                cx="24"
+                cy="24"
+                r="22"
+                className="ei-ring-rest"
+                strokeDasharray={RING_UMFANG}
+                strokeDashoffset={RING_UMFANG * (1 - frist.anteil)}
+              />
+            </svg>
+          )}
+          <span className="ei-avatar">
+            {/* Kein <img> auf eine Datei, die es nicht gibt: Ohne Skin-Feld
+                steht der Anfangsbuchstabe da. Ein weisser Kasten saehe nach
+                Fehler aus. */}
+            {'portrait' in bild ? (
+              <img src={bild.portrait} alt="" draggable={false} />
+            ) : (
+              <strong>{bild.buchstabe}</strong>
+            )}
+          </span>
+          {bereit && (
+            <span className="ei-haken" role="img" aria-label={t('eiland.hatAbgegeben')}>
+              <HakenZeichen />
+            </span>
+          )}
+        </span>
+        <span className="ei-name">{name}</span>
       </span>
       <span className="ei-zahlen">
         <span className="ei-punkte" style={{ background: gebietsfarbe(sitz) }}>
           {sicht.punkte[sitz] ?? 0}
         </span>
         <span className="ei-tempo">
-          {tf('eiland.jeRunde', { n: sicht.kontingent[sitz] ?? 1 })}
-          {(sicht.gesammelt[sitz] ?? 0) > 0 ? ` · ${sicht.gesammelt[sitz]} ⌂` : ''}
+          {/* „+6" mit Kreispfeil statt „6/Runde", die Haeuser mit Haus (E10). */}
+          <span aria-label={tf('eiland.jeRunde', { n: sicht.kontingent[sitz] ?? 1 })}>
+            <RundenZeichen />+{sicht.kontingent[sitz] ?? 1}
+          </span>
+          <span aria-label={tn('eiland.haeuser', sicht.gesammelt[sitz] ?? 0)}>
+            <HausZeichen />
+            {sicht.gesammelt[sitz] ?? 0}
+          </span>
         </span>
       </span>
     </div>
@@ -1342,8 +1513,6 @@ function Regeltext(): React.JSX.Element {
       </ol>
       <h3>{t('eiland.regel.ornamente.titel')}</h3>
       <p>{t('eiland.regel.ornamente')}</p>
-      <h3>{t('eiland.regel.spielarten.titel')}</h3>
-      <p>{mitFett(t('eiland.regel.spielarten'), 'strong')}</p>
       <h3>{t('eiland.regel.ziel.titel')}</h3>
       <p>{t('eiland.regel.ziel')}</p>
     </>

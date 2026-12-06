@@ -15598,9 +15598,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .ei-probe span[data-art='gras'] { background: #a9c46c; }
 .ei-probe span[data-art='wasser'] { background: #6aa7cf; }
-/* Der Berg wird unten bei `.ei-feld[data-art='berg']` gezeichnet — ein
-   Selektor fuer Karte und Kostprobe, damit beide dieselbe Form zeigen. */
-.ei-probe span[data-art='nebel'] { background: #b1b1b1; }
+/* Der Berg der Kostprobe steht unten bei `.ei-gelaende`. */
 
 .ei-suchen {
   width: 100%;
@@ -15688,56 +15686,153 @@ span.hub-angebot-art.poker-jeton-stapel {
   padding-left: 52px;
 }
 
+/* Die Runde: nur die Zahl (E11). Ruhig und groß genug, dass man sie
+   zwischen zwei Blicken auf die Karte erfasst — kein Etikett, kein Kasten. */
 .ei-runde {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: #8a8072;
-  font: 700 10px/1.3 system-ui;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  flex: none;
+  min-width: 28px;
+  align-self: flex-start;
+  margin-top: 14px;
+  color: #5c5346;
+  text-align: center;
+  font: 800 20px/1 system-ui;
+  font-variant-numeric: tabular-nums;
 }
-.ei-runde strong { font: 800 17px/1.2 system-ui; color: #5c5346; }
 
-.ei-spieler { display: flex; align-items: center; gap: 8px; }
-/* Der Gegner steht spiegelverkehrt: Bild außen, Zahlen innen — so wandern
-   beide Punktestände zur Mitte und lassen sich mit einem Blick vergleichen. */
+/* Ein Spieler: Pinguin mit Namen darunter, daneben die Zahlen. Der Gegner
+   steht spiegelverkehrt — Bild außen, Zahlen innen —, so wandern beide
+   Punktestände zur Mitte und lassen sich mit einem Blick vergleichen. */
+.ei-spieler { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .ei-spieler:not([data-eigen]) { flex-direction: row-reverse; }
 .ei-spieler:not([data-eigen]) .ei-zahlen { align-items: flex-end; }
 
-.ei-avatar {
-  width: 38px;
-  height: 38px;
+.ei-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Das Porträt mit Platz für den Fristring rundherum. Fest gemessen, damit
+   der Kopf nicht springt, wenn der Ring nach dem Abgeben verschwindet. */
+.ei-portrait {
+  position: relative;
+  width: 52px;
+  height: 52px;
   flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.ei-avatar {
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
   border-radius: 50%;
   overflow: hidden;
   background: #c7c1b5;
   color: #ffffff;
-  font: 800 16px/1 system-ui;
-  transition: box-shadow 200ms ease;
+  font: 800 17px/1 system-ui;
+  transition: filter 200ms ease, opacity 200ms ease;
 }
 .ei-avatar img { width: 100%; height: 100%; object-fit: cover; }
-/* Wer seinen Zettel abgegeben hat, bekommt einen Ring. Kein Blinken: Der
-   Blick soll auf der Karte bleiben, nicht am Kopf. */
-.ei-spieler[data-bereit] .ei-avatar { box-shadow: 0 0 0 3px #5aa86a; }
+.ei-spieler[data-weg] .ei-avatar { filter: grayscale(1); opacity: 0.55; }
 
-.ei-zahlen { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+/* Die Rundenfrist als Ring ums Bild (E9): leert sich von oben im
+   Uhrzeigersinn, in den letzten Sekunden rot. Die Spur darunter ist kaum
+   sichtbar — sie zeigt nur, wie viel schon weg ist. */
+.ei-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.ei-ring circle { fill: none; stroke-width: 3; }
+.ei-ring-spur { stroke: rgba(92, 83, 70, 0.14); }
+.ei-ring-rest {
+  stroke: #5c8a4a;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 250ms linear, stroke 200ms ease;
+}
+.ei-ring[data-knapp] .ei-ring-rest { stroke: #d2402f; }
+.ei-spieler[data-eigen] .ei-ring[data-knapp] { animation: ei-ring-puls 1s ease-in-out infinite; }
+@keyframes ei-ring-puls {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ei-spieler[data-eigen] .ei-ring[data-knapp] { animation: none; }
+}
+
+/* Abgegeben (E8): Weil beide gleichzeitig ziehen, gibt es kein „ist dran".
+   Markiert wird, wer SCHON fertig ist — ein Haken unten am Bild, mit hellem
+   Rand, damit er auf jedem Pinguin steht. Kein Blinken: Der Blick soll auf
+   der Karte bleiben. */
+.ei-haken {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  background: #4f8a43;
+  box-shadow: 0 0 0 2px #f0ece4;
+  animation: ei-haken-rein 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ei-haken svg { width: 13px; height: 13px; }
+@keyframes ei-haken-rein {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Der Name unter dem Bild — schmal genug, dass zwei lange Namen und die
+   Rundenzahl auf 375 px nebeneinander passen. */
+.ei-name {
+  max-width: 76px;
+  overflow: hidden;
+  color: #5c5346;
+  font: 700 11px/1.2 system-ui;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ei-zahlen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 5px;
+}
 
 .ei-punkte {
-  min-width: 42px;
-  padding: 5px 9px;
+  min-width: 44px;
+  padding: 6px 9px;
   border-radius: 9px;
   color: #ffffff;
   text-align: center;
-  font: 800 18px/1 system-ui;
+  font: 800 19px/1 system-ui;
+  font-variant-numeric: tabular-nums;
   box-shadow: 0 5px 12px -8px rgba(0, 0, 0, 0.9);
 }
 
-/* Wie schnell jemand wächst — die einzige Auskunft über den Gegner, die
-   nicht verrät, WO er wächst. */
-.ei-tempo { color: #8a8072; font: 700 11px/1 system-ui; white-space: nowrap; }
+/* Wachstum je Runde und gesammelte Häuser, je eine Zahl mit Zeichen (E10). */
+.ei-tempo {
+  display: flex;
+  gap: 8px;
+  color: #7a7062;
+  font: 700 12px/1 system-ui;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ei-tempo > span { display: inline-flex; align-items: center; gap: 2px; }
+.ei-zeichen { width: 12px; height: 12px; flex: none; }
 
 .ei-karte-huelle {
   flex: 1;
@@ -15798,33 +15893,28 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 .ei-feld[data-art='gras'] { background: #a9c46c; }
 .ei-feld[data-art='wasser'] { background: #6aa7cf; }
-/* Berg und Wasser bekommen eine Struktur, damit sie sich auch für jemanden
-   unterscheiden, der Blau und Grau schlecht trennt: das Wasser eine Welle,
-   der Berg einen Kegel mit Schneekappe.
-
-   Die Kappe ist seit dem 02.09. da, weil das Berggrau (#9a9187) mitten im
-   Nebel-Band (#9a9a9a bis #c6c6c6) lag und die alte, halb durchsichtige
-   Spitze auf dem Handy nicht reichte: Man hielt Berge für Nebel. Jetzt ist
-   der Grund wärmer und dunkler als jeder Nebelton, der Kegel dunkel, die
-   Kappe weiß — drei Kontraste statt einem. Als SVG-Hintergrund und nicht
-   als ::after, damit die Kostprobe im Menü und das Banner dieselbe Zeichnung
-   bekommen, ohne die Pseudo-Elemente der Felder zu belegen.
-   Die Farben müssen zu BERG in scripts/eiland-banner-zeichnen.py passen. */
 .ei-feld[data-art='berg'],
-.ei-probe span[data-art='berg'] {
-  background-color: #8f857a;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.5 20.5 12 4.5l9.5 16z' fill='%23574e45' fill-opacity='.72'/%3E%3Cpath d='M12 4.5 15.6 10.6 14.3 9.7 13.1 11.1 12 9.9 10.9 11.1 9.7 9.7 8.4 10.6z' fill='%23fff' fill-opacity='.96'/%3E%3C/svg%3E");
-  background-size: 80% 80%;
-  background-position: center 58%;
-  background-repeat: no-repeat;
-}
-.ei-feld[data-art='wasser']::after {
-  content: '';
+.ei-feld[data-art='fluss'] { background: #a9c46c; }
+/* Gelände wird seit dem 06.12.2026 gezeichnet (E6, minispiele/eiland/
+   Gelaende.tsx): der Berg als Gipfel auf der Wiese statt grauer Kasten, das
+   Wasser mit Flachwasser und Sandsaum zum Land, der Fluss als Band, das an
+   die Nachbarn anschließt. Die Zeichnung liegt UNTER Ornament und Marken und
+   fängt keine Zeiger — die Karte wertet sie selbst aus. */
+.ei-gelaende {
   position: absolute;
-  width: 52%;
-  height: 0;
-  border-top: 2px solid rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Die Kostprobe im Menü zeichnet den Berg weiter als Hintergrund. Dieselben
+   Töne wie Gelaende.tsx; sie müssen zu BERG in
+   scripts/eiland-banner-zeichnen.py passen. */
+.ei-probe span[data-art='berg'] {
+  background-color: #a9c46c;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 20.5 12 3.8v16.7z' fill='%23a39684'/%3E%3Cpath d='M12 3.8 21 20.5H12z' fill='%23786c5f'/%3E%3Cpath d='M12 3.8 9.6 8.3l1.3-.6 1.1 1.4 1.3-1.2 1.2.6z' fill='%23f5f2ea'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 }
 
 /* Das eigene Gebiet bekommt einen Innenschimmer statt eines Rahmens: Ein
