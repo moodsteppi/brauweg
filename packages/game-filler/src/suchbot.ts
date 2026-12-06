@@ -23,7 +23,9 @@
  *    aus. Gleiche Partie, gleiche Lage → gleicher Zug.
  * 3. **Er hat eine Persoenlichkeit** je Sitz, ebenfalls aus den Grautoenen:
  *    Blocker, Gierig, Sternjaeger, Mauersparer. Sie verschieben Gewichte der
- *    Bewertung, keine Regeln — jede spielt stark, nur anders.
+ *    Bewertung, keine Regeln. Alle schlagen den Grundbot, aber verschieden
+ *    deutlich — Mauern zurueckzuhalten kostet in Extreme Partien (Zahlen in
+ *    werkzeug/MESSUNG-2026-12-06-suchbot.md).
  *
  * Was er NICHT tut: Regeln nachrechnen, die die Sicht schon beantwortet.
  * Welche Mauer erlaubt ist (gelockerte Mauerregel, Grenze je Feld, Pause,
@@ -42,8 +44,12 @@
  * Gegner der Vorausschau: zu zweit der volle Gegenzug (Minimax), zu dritt
  * und zu viert ziehen die anderen gierig — Minimax ueber vier Sitze waere
  * paranoid und teuer, und gierig ist, wie Menschen dort meist spielen.
- * Gegnerische Mauern spielt die Vorausschau nicht durch; dass der Gegner
- * welche HAT, zaehlt die Bewertung ueber den Mauervorrat.
+ * Gegnerische Mauern spielt die Vorausschau zu zweit im ersten Gegenzug
+ * mit (`drohungen`), tiefer nicht; dass der Gegner welche HAT, zaehlt
+ * ausserdem die Bewertung ueber den Mauervorrat.
+ *
+ * Die Spielstaerke (`level`) wertet er nicht aus, wie schon der Grundbot:
+ * Er spielt immer, so gut er kann.
  */
 
 import { type FillerAktion, STERN_BONUS, STERN_MAUERN, baueZufall, startEcke } from './partie.js';
@@ -94,7 +100,7 @@ interface Gewichte {
 
 /*
  * Die Zahlen sind mit werkzeug/suchbot-duell.mjs gegen den Grundbot
- * eingestellt (siehe MESSUNG-2026-12-06-suchbot.md). Grundwerte: Gebiet
+ * eingestellt (siehe werkzeug/MESSUNG-2026-12-06-suchbot.md). Grundwerte: Gebiet
  * zaehlt weniger als ein gehaltenes Feld, weil es nur "zuerst erreichbar"
  * heisst und nicht "sicher"; eine Mauer im Vorrat ist am Anfang mehr wert als
  * am Ende, weil sie dann noch einen ganzen Weg umleiten kann.
@@ -166,7 +172,6 @@ const MAUER_TIEFE = 3;
 
 /** Tiefer als so viele Halbzuege sucht er nie, auch wenn das Budget reicht. */
 const TIEFE_MAX = 10;
-/** Im Nebel nur die eigenen Zuege, und nicht weiter als bis hier. */
 /**
  * Im Nebel genau ein Zug — plus der Erwartungswert des Verdeckten, siehe
  * `bewerte`. Tiefer war gemessen schlechter (06.12.2026, 200 Partien: Tiefe 2
@@ -186,7 +191,8 @@ const GLEICH_GUT = 0.34;
 /**
  * Im Nebel enger: Dort unterscheiden sich Zuege oft nur im Randterm (ein
  * halbes verdecktes Feld), und ein Fenster von einem Drittel Feld machte
- * den gezielten Zug zum Muenzwurf — gemessen 14 % statt 51 % Siege.
+ * den gezielten Zug zum Muenzwurf — gemessen bei sonst gleichen
+ * Einstellungen 14 % statt 32 % Siege gegen den Grundbot.
  */
 const GLEICH_GUT_NEBEL = 0.05;
 const fenster = (b: { readonly nebel: boolean }) => (b.nebel ? GLEICH_GUT_NEBEL : GLEICH_GUT);
@@ -206,16 +212,17 @@ const WEG_TIEFE = 4;
 const WEG_GEWICHT = 0.3;
 
 /**
- * Zu dritt und zu viert zaehlen die Gegner als HALBE SUMME (1,5 x Schnitt
- * bei drei Gegnern). Gemessen gegen drei Grundbots, 120 Partien: der
- * staerkste allein 37,5 %, Schnitt 44 %, halbe Summe 50 % Siege.
+ * Zu dritt und zu viert zaehlen die Gegner mit dem 1,5-fachen ihres
+ * Schnitts (bei drei Gegnern: die halbe Summe). Gemessen gegen drei
+ * Grundbots, 120 Partien: der staerkste allein 37,5 %, der Schnitt 44 %,
+ * 1,5 x Schnitt 50 %, 2 x Schnitt 42 % Siege.
  */
 const GEGNER_ANTEIL = 1.5;
 
 export interface SuchOptionen {
   /** Feste Persoenlichkeit statt der aus der Saat (Tests, Messung). */
   readonly persoenlichkeit?: Persoenlichkeit;
-  /** Knotenbudget der Farbsuche (Messung); Mauerkandidaten bekommen ein Viertel. */
+  /** Knotenbudget des ganzen Zuges statt KNOTEN (Tests, Messung). */
   readonly knoten?: number;
 }
 
