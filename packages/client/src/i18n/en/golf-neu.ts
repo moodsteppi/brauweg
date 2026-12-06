@@ -5,25 +5,30 @@ import type { Woerterbuch } from '../woerterbuch';
  * neue Oberfläche von Golf hinter dem Schalter `?golf=neu`. Vollständig gegen
  * die deutsche Datei, sonst wird `i18n.test.ts` rot.
  *
- * Die Kursnamen bleiben, wie sie heißen (Burghof, Piratenbucht, Eisberg):
+ * Die Kursnamen bleiben, wie sie heißen (Burghof, Piratenbucht, Eisberg …):
  * Es sind Namen von Orten im Spiel, wie die Bahnnamen (Kopf von
  * `../sprachen.ts`). Der Satz darunter ist übersetzt.
  */
 export default {
-  // The three new courses as modes (ids from game-golf).
+  // The new courses as modes (ids from game-golf).
   'spielart.golf.burghof.name': 'Burghof',
   'spielart.golf.burghof.text': 'Six holes between walls and gates, gentle ramps to warm up.',
   'spielart.golf.piratenbucht.name': 'Piratenbucht',
   'spielart.golf.piratenbucht.text': 'Sand, water and jetties. Hit too boldly and you go for a swim.',
   'spielart.golf.eisberg.name': 'Eisberg',
   'spielart.golf.eisberg.text': 'Slick ice, jumps and hollows. The tricky course.',
+  // The two expert courses (since 06.12.2026).
+  'spielart.golf.wolkeninseln.name': 'Wolkeninseln',
+  'spielart.golf.wolkeninseln.text': 'Jumps and railless bridges high above the clouds. For pros.',
+  'spielart.golf.vulkangipfel.name': 'Vulkangipfel',
+  'spielart.golf.vulkangipfel.text': 'Basalt bridges over lava, stone turnstiles and a fire portal. The hardest course.',
 
   // General
   'golf.neu.schliessen': 'Close',
   'golf.neu.sitz.bot': 'Bot {n}',
 
   // Entry
-  'golf.neu.einstieg.unter': '1-8 players · all at once · three new courses',
+  'golf.neu.einstieg.unter': '1-8 players · all at once · five new courses',
   'golf.neu.einstieg.text':
     'Mini golf in 3D, everyone at once on the same hole. Drag sideways to aim and down to wind up, let go and the ball rolls. Crates with abilities lie along the way. Whoever has the fewest strokes after all holes wins.',
   'golf.neu.einstieg.kurse': 'Course',

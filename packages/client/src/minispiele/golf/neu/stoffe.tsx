@@ -398,7 +398,9 @@ export function useModelle(wuensche: readonly { modell: string; ersatz?: string 
       void hole(`${kursordner(ordnerTeil)}/modelle/${name}.glb`)
         .then((m) => {
           if (m || ersatz === '') return m;
-          return hole(`${BILDER}/modelle/${ersatz}.glb`);
+          // `kurs/name` leiht bei einem anderen Kurs (kurse3d.ts, Vorratsteil.ersatz).
+          const [geliehenAus, geliehen] = ersatz.split('/');
+          return hole(geliehen ? `${BILDER}/${geliehenAus}/modelle/${geliehen}.glb` : `${BILDER}/modelle/${ersatz}.glb`);
         })
         .then((m) => {
           if (weg) return;

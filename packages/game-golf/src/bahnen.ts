@@ -112,8 +112,8 @@ export const BAHNEN_KATALOG: readonly Bahneintrag[] = [
  * Geometrie noch die Physik mit Hoehe kennt. Gespielt werden diese Bahnen
  * nur als Kurs (`NEUE_KURSE` in kurse.ts).
  *
- * **Fuer Paket D (die 18 Bahnen):** Die Zeilen stehen, die Geometrien noch
- * nicht. Wer eine Bahn baut, benutzt genau die Kennung hier und dieselbe
+ * **Fuer Paket D (die 18 Bahnen, mit den Expertenkursen seit dem 06.12.2026
+ * 30):** Wer eine Bahn baut, benutzt genau die Kennung hier und dieselbe
  * Schwierigkeit; der Vertrag `packages/client/src/vertrag/golf-neu.test.ts`
  * fuehrt die Liste der Bahnen, die noch fehlen. Ein anderer Name fuer eine
  * Bahn heisst: hier, in `NEUE_KURSE` und dort aendern.
@@ -137,6 +137,18 @@ export const NEUE_BAHNEN: readonly Bahneintrag[] = [
   { id: 'neu-piratenbucht-4-wrack', schwierigkeit: 3 },
   { id: 'neu-piratenbucht-5-kanonendeck', schwierigkeit: 3 },
   { id: 'neu-piratenbucht-6-schatzinsel', schwierigkeit: 4 },
+  { id: 'neu-vulkangipfel-1-basaltsaeulen', schwierigkeit: 4 },
+  { id: 'neu-vulkangipfel-2-drehkreuze', schwierigkeit: 5 },
+  { id: 'neu-vulkangipfel-3-obsidian', schwierigkeit: 5 },
+  { id: 'neu-vulkangipfel-4-glutportal', schwierigkeit: 5 },
+  { id: 'neu-vulkangipfel-5-glutschanze', schwierigkeit: 5 },
+  { id: 'neu-vulkangipfel-6-krater', schwierigkeit: 5 },
+  { id: 'neu-wolkeninseln-1-absprung', schwierigkeit: 3 },
+  { id: 'neu-wolkeninseln-2-haengebruecke', schwierigkeit: 4 },
+  { id: 'neu-wolkeninseln-3-windrad', schwierigkeit: 4 },
+  { id: 'neu-wolkeninseln-4-wolkentreppe', schwierigkeit: 4 },
+  { id: 'neu-wolkeninseln-5-gegenwind', schwierigkeit: 5 },
+  { id: 'neu-wolkeninseln-6-himmelsgipfel', schwierigkeit: 5 },
 ];
 
 /**
