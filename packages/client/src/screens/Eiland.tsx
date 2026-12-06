@@ -1070,10 +1070,24 @@ export function Karte({
     const karte = karteRef.current;
     if (!buehne || !karte || !zeigtVorher) return;
     const wurzel = buehne.getBoundingClientRect();
-    const startVon = (sitz: number): DOMRect | undefined =>
-      document
-        .querySelector(sitz === eigenerSitz ? '.ei-spieler[data-eigen] .ei-punkte' : '.ei-spieler:not([data-eigen]) .ei-punkte')
-        ?.getBoundingClientRect();
+    /*
+     * Woher eine Kachel kommt: die EIGENEN von unten, aus dem Vorrat in der
+     * Fussleiste — von dort hat man sie ja gelegt —, die des Gegners von oben,
+     * von seinem Kopf. Bis zum 06.12.2026 kamen beide aus dem Kopf, und dort
+     * stehen beide Spieler nebeneinander: Man sah nicht, welche Seite kommt.
+     */
+    const startVon = (sitz: number): DOMRect | undefined => {
+      if (sitz === eigenerSitz) {
+        const vorrat = document.querySelector('.ei-fuss .ei-rest')?.getBoundingClientRect();
+        if (vorrat && vorrat.width > 0) return vorrat;
+        // Am Ende steht kein Vorrat mehr da: dann von der unteren Kante.
+        return new DOMRect(wurzel.left + wurzel.width / 2 - 20, wurzel.bottom - 40, 40, 40);
+      }
+      return (
+        document.querySelector('.ei-spieler:not([data-eigen]) .ei-portrait') ??
+        document.querySelector('.ei-spieler:not([data-eigen]) .ei-punkte')
+      )?.getBoundingClientRect();
+    };
     const gestartet: Animation[] = [];
     const wecker: number[] = [];
     /**
@@ -1231,6 +1245,10 @@ export function Karte({
   const stand = verteilt === 0 ? 'leer' : offen === 0 ? 'voll' : 'teils';
   const vorherVon = zeigtVorher ? new Map(aufloesung.felder.map((f) => [f.platz, f])) : null;
   const ergebnisVon = zeigtErgebnis ? new Map(aufloesung.felder.map((f) => [f.platz, f.ergebnis])) : null;
+  const schauVonPlatz = useMemo(
+    () => new Map((sicht.letzte?.felder ?? []).map((f) => [f.platz, f])),
+    [sicht.letzte],
+  );
   const neutralAmEnde = useMemo(() => new Set(sicht.autoEndeNeutral ?? []), [sicht.autoEndeNeutral]);
   const zeile = (sitz: number): SitzZeile | undefined => sitze.find((s) => s.seat === sitz);
   /*
@@ -1330,7 +1348,20 @@ export function Karte({
             const stufe = nochFrei ? 0 : frueher ? frueher.stufe : (sicht.stufe[platz] ?? 0);
             const umkaempft = nochFrei ? false : frueher ? frueher.umkaempft : sicht.umkaempft[platz] === true;
             const neutral = sicht.fertig && !bebt && neutralAmEnde.has(platz);
-            const gelegt = gezeigt.get(platz) ?? 0;
+            /*
+             * Waehrend der Schau ist der Zettel schon geleert (neue Runde),
+             * das Feld soll aber zeigen, was man gesetzt HATTE: Bis zum
+             * 06.12.2026 stand es nach dem Abgeben leer da und wurde erst
+             * nach der Schau gefaerbt — das sah kaputt aus. Die Toenung
+             * bleibt im Flug; im Ergebnis nur dort, wo das Feld jetzt mir
+             * gehoert, damit die Gebietsfarbe darunter einblenden kann
+             * (verfestigen). Verloren oder umkaempft: das Ringen erzaehlt es.
+             */
+            const schaufeld = zeigtVorher || zeigtErgebnis ? schauVonPlatz.get(platz) : undefined;
+            const hatteGesetzt = schaufeld ? (schaufeld.gebote[eigenerSitz] ?? 0) : 0;
+            const verfestigt = zeigtErgebnis && hatteGesetzt > 0 && schaufeld?.nachher.besitzer === eigenerSitz;
+            const gelegt = schaufeld ? 0 : (gezeigt.get(platz) ?? 0);
+            const getoent = gelegt > 0 || (zeigtVorher && hatteGesetzt > 0) || verfestigt;
             const preis = sicht.preis[platz] ?? 0;
             const istZiel = darfPlanen && !wartet && ziele.has(platz);
             const kannLegen = istZiel && (verteilt < kontingent || gelegt > 0);
@@ -1356,8 +1387,9 @@ export function Karte({
               // Belegt heisst: in meiner Farbe getoent. Der gelbe Rand im
               // Stylesheet sagt „noch nicht abgeschickt", die Toenung sagt
               // „hier liegt etwas von mir".
-              backgroundImage:
-                gelegt > 0 && besitzer !== eigenerSitz
+              backgroundImage: verfestigt
+                ? auswahlton(eigenerSitz)
+                : getoent && besitzer !== eigenerSitz
                   ? umkaempft
                     ? `${auswahlton(eigenerSitz)}, ${halbUndHalb(eigenerSitz, gegnerSitz)}`
                     : auswahlton(eigenerSitz)
@@ -1392,7 +1424,8 @@ export function Karte({
                 data-neutral={neutral ? '' : undefined}
                 data-waehlbar={lockt ? '' : undefined}
                 data-gewaehlt={gelegt > 0 && !binBereit ? '' : undefined}
-                data-abgegeben={gelegt > 0 && binBereit ? '' : undefined}
+                data-abgegeben={(gelegt > 0 && binBereit) || (zeigtVorher && hatteGesetzt > 0) ? '' : undefined}
+                data-verfestigt={verfestigt ? '' : undefined}
                 data-ringen={ringen ? '' : undefined}
                 data-ergebnis={ergebnis}
                 style={stil}

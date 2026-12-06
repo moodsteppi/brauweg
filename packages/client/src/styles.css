@@ -16092,6 +16092,18 @@ span.hub-angebot-art.poker-jeton-stapel {
   60% { transform: scale(1.06); filter: brightness(1.1); }
   100% { transform: scale(1); filter: none; }
 }
+/* Verfestigen: Ein Feld, das man gesetzt UND bekommen hat, springt nicht
+   erst leer und dann voll, sondern die Gebietsfarbe läuft unter der Tönung
+   der Auswahl ein (Eiland.tsx hält die Tönung dafür im Ergebnis fest). Ohne
+   Umschlag-Sprung: Das Feld war ja schon meins, es wird nur fest. */
+.ei-feld[data-verfestigt] {
+  transition: background-color 360ms ease-out, box-shadow 160ms ease;
+  animation: ei-verfestigen 420ms ease-out;
+}
+@keyframes ei-verfestigen {
+  0% { filter: brightness(1.18) saturate(0.85); }
+  100% { filter: none; }
+}
 .ei-feld[data-ergebnis='gehalten'] { animation: ei-wanken 380ms ease-out; }
 @keyframes ei-wanken {
   0%, 100% { transform: none; }
@@ -16139,6 +16151,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 @media (prefers-reduced-motion: reduce) {
   .ei-feld[data-ringen]::before,
   .ei-feld[data-ergebnis],
+  .ei-feld[data-verfestigt],
   .ei-feld[data-ergebnis] .ei-befestigung,
   .ei-feld[data-ergebnis]::after,
   .ei-karte[data-bebt] { animation: none; }
