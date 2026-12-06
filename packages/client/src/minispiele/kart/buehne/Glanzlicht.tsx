@@ -1,17 +1,24 @@
 /**
- * PROBE (nicht für staging gedacht): der „Glanz"-Look für das Kartrennen,
- * eingeschaltet mit `?look`. Er zeigt, was Licht und Nachbearbeitung allein
- * bringen, bevor Kart, Fahrer und Strecke neu entstehen (Grafik-Plan,
- * 06.12.2026). Was hier steht, wird nach Robins Zusage sauber in die Bühne
- * übernommen:
+ * Licht und Nachbearbeitung des Kartrennens: der Look „weich & glänzend"
+ * (Grafik-Plan G1, Robin 06.12.2026). Maßstab ist das Zielbild
+ * `entwuerfe/kartrennen/roh/z2-rennen-ziel.png`: goldene Stunde, satte
+ * Farben, Kontrast, Glanz auf Lack und Messing, farbige weiche Schatten.
  *
- * - Sonne mit echtem Schatten, deren Schattenkasten dem eigenen Kart folgt
- *   (Spiele machen es genauso: ein enger Kasten, statt die ganze Strecke).
- * - Umgebungskarte aus Lichtflächen: Lack und Messing glänzen statt zu
- *   leuchten.
- * - Bläuliches Umgebungslicht, damit Schatten farbig statt grau wirken.
- * - Bloom auf allem, was hell ist (Funken, Boost, Sonne im Lack), und eine
- *   Farbkorrektur mit etwas Sättigung, Kontrast und Vignette.
+ * Robin fand die erste Probe „komisch hell". Ursache waren drei Dinge, die
+ * sich addierten: viel Füll- und Halbkugellicht (Schatten kaum dunkler als
+ * Sonne), ein heller Dunst ab 110 Einheiten (alles in der Ferne milchig) und
+ * ACES, das helle Flächen entsättigt. Deshalb jetzt: weniger Füllicht, das
+ * dafür kühl-violett (Schatten werden farbig statt grau), Dunst warm und
+ * später, Tonemapping „Neutral" (hält die Farbtöne) und ein Farbpass mit
+ * S-Kurve und Split-Toning (Lichter orange, Tiefen violett).
+ *
+ * Was sonst noch drinsteckt (Mobil-Recherche, sortiert nach Wirkung):
+ * - Sonne mit echtem Schatten, deren Schattenkasten dem eigenen Kart folgt —
+ *   ein enger Kasten statt der ganzen Strecke, wie in Spielen üblich.
+ * - Umgebungskarte aus Lichtflächen (PMREM, einmal gerechnet): Lack und
+ *   Messing glänzen, statt flach zu wirken.
+ * - Bloom in halber Auflösung mit hoher Schwelle: nur, was wirklich leuchtet
+ *   (Funken, Schub, Scheinwerfer), nicht jede helle Wand.
  */
 
 import { useEffect, useMemo, useRef } from 'react';
@@ -36,49 +43,121 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import type { Rennen } from '../rennen';
+import type { Abendhimmel } from './Himmel';
 
-export const LOOK = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('look');
+/** Alle Stellschrauben der Stimmung an einem Ort — eine Welt mit anderem Licht bekommt ein eigenes Objekt. */
+export interface Stimmung {
+  belichtung: number;
+  sonne: { farbe: string; staerke: number; von: [number, number, number] };
+  /** Kühles Füllicht: färbt die Schatten. */
+  fuell: { farbe: string; staerke: number };
+  halbkugel: { oben: string; unten: string; staerke: number };
+  /** Stärke der Umgebungskarte (Glanz auf Lack und Messing). */
+  glanz: number;
+  dunst: { farbe: string; von: number; bis: number };
+  /** Kuppel und Tönung des gemalten Panoramas (es ist mittagsblau gemalt). */
+  himmel: Abendhimmel;
+  bloom: { staerke: number; radius: number; schwelle: number };
+  farbe: { saett: number; kurve: number; warm: number; kuehl: number; vignette: number };
+}
 
-/** Sättigung, Kontrast, warme Lichter, kühle Tiefen, Vignette — ein kleiner Farbkorrektur-Pass. */
+export const GOLDENE_STUNDE: Stimmung = {
+  belichtung: 1.0,
+  sonne: { farbe: '#ffcc8c', staerke: 3.1, von: [-34, 26, 22] },
+  fuell: { farbe: '#c0b8e0', staerke: 0.55 },
+  halbkugel: { oben: '#ffd2a0', unten: '#4b5a34', staerke: 0.45 },
+  glanz: 0.55,
+  dunst: { farbe: '#e0a888', von: 150, bis: 520 },
+  himmel: { oben: '#5d6fc0', mitte: '#eaa6b4', horizont: '#ffc488', sonne: '#ffb060', richtung: [-34, 10, 22] },
+  bloom: { staerke: 0.5, radius: 0.5, schwelle: 1.0 },
+  farbe: { saett: 1.12, kurve: 0.38, warm: 0.035, kuehl: 0.02, vignette: 0.36 },
+};
+
+/**
+ * Zum Abstimmen im Browser: `?licht={"belichtung":0.9,…}` überschreibt Teile
+ * der Stimmung — nur im Entwicklungsserver, damit niemand draußen ein
+ * kaputtes Bild per Link bekommt.
+ */
+function mitProbe(s: Stimmung): Stimmung {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return s;
+  const roh = new URLSearchParams(window.location.search).get('licht');
+  if (!roh) return s;
+  try {
+    const p = JSON.parse(roh) as Record<string, unknown>;
+    const neu = { ...s } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(p)) {
+      const alt = neu[k];
+      neu[k] = v && typeof v === 'object' && !Array.isArray(v) && alt && typeof alt === 'object' ? { ...alt, ...v } : v;
+    }
+    return neu as unknown as Stimmung;
+  } catch {
+    return s;
+  }
+}
+
+export const STIMMUNG = mitProbe(GOLDENE_STUNDE);
+
+/**
+ * Farbpass nach dem Tonemapping (also im Bildraum): Sättigung, eine weiche
+ * S-Kurve statt linearem Kontrast (der hätte Lichter abgeschnitten),
+ * Split-Toning und eine Vignette, die zum Rand hin warm abdunkelt.
+ */
 const Farbkorrektur = {
-  uniforms: { tDiffuse: { value: null }, saett: { value: 1.25 }, kontrast: { value: 1.12 }, vignette: { value: 0.32 } },
+  uniforms: {
+    tDiffuse: { value: null },
+    saett: { value: 1 },
+    kurve: { value: 0 },
+    warm: { value: 0 },
+    kuehl: { value: 0 },
+    vignette: { value: 0 },
+  },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float saett; uniform float kontrast; uniform float vignette; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float saett; uniform float kurve; uniform float warm; uniform float kuehl; uniform float vignette;
+    varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(l), c.rgb, saett);
-      c.rgb = (c.rgb - 0.5) * kontrast + 0.5;
-      // Lichter etwas wärmer, Tiefen etwas kühler (goldene Stunde).
-      c.rgb += mix(vec3(-0.015, -0.005, 0.03), vec3(0.03, 0.012, -0.02), smoothstep(0.2, 0.8, l));
-      float d = distance(vUv, vec2(0.5));
-      c.rgb *= 1.0 - vignette * smoothstep(0.45, 0.85, d);
+      c.rgb = clamp(c.rgb, 0.0, 1.0);
+      c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), kurve);
+      float h = smoothstep(0.25, 0.85, l);
+      c.rgb += vec3(0.9, 0.35, -0.55) * warm * h;
+      c.rgb += vec3(-0.25, -0.35, 0.9) * kuehl * (1.0 - h) * smoothstep(0.0, 0.25, l);
+      float d = distance(vUv, vec2(0.5)) * 1.15;
+      c.rgb *= mix(vec3(1.0), vec3(0.78, 0.62, 0.6), vignette * smoothstep(0.4, 0.95, d) * 2.0);
       gl_FragColor = c;
     }`,
 };
 
-function Nachbearbeitung(): null {
+function Nachbearbeitung({ s }: { s: Stimmung }): null {
   const { gl, scene, camera, size } = useThree();
   const composer = useMemo(() => {
     const c = new EffectComposer(gl);
     c.addPass(new RenderPass(scene, camera));
     // Bloom in halber Auflösung: der größte Spartrick auf dem Handy.
-    c.addPass(new UnrealBloomPass(new Vector2(size.width / 2, size.height / 2), 0.55, 0.45, 0.82));
+    c.addPass(new UnrealBloomPass(new Vector2(size.width / 2, size.height / 2), s.bloom.staerke, s.bloom.radius, s.bloom.schwelle));
     c.addPass(new OutputPass());
-    c.addPass(new ShaderPass(Farbkorrektur));
+    const farbe = new ShaderPass(Farbkorrektur);
+    for (const [k, v] of Object.entries(s.farbe)) farbe.uniforms[k]!.value = v;
+    c.addPass(farbe);
     return c;
-  }, [gl, scene, camera, size.width, size.height]);
+  }, [gl, scene, camera, size.width, size.height, s]);
   useEffect(() => {
     composer.setPixelRatio(gl.getPixelRatio());
     composer.setSize(size.width, size.height);
+    return () => composer.dispose();
   }, [composer, gl, size]);
   // Priorität 1: Ab jetzt zeichnet der Composer, nicht mehr R3F selbst.
   useFrame(() => composer.render(), 1);
   return null;
 }
 
-/** Schalter für Schatten: Alles wirft und empfängt — für die Probe genügt das; Modelle kommen später nach. */
+/**
+ * Schatten an und Panorama aus dem Tonemapping: Alles Feste wirft und
+ * empfängt Schatten. Modelle laden nach, deshalb läuft der Durchgang ein paar
+ * Mal in den ersten Sekunden.
+ */
 function SchattenAn(): null {
   const scene = useThree((s) => s.scene);
   useEffect(() => {
@@ -86,13 +165,13 @@ function SchattenAn(): null {
       scene.traverse((o: Object3D) => {
         if (!(o instanceof Mesh)) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
-        // Himmel, Wolken, Glut und Funken (Basic/additiv) bleiben ohne Schatten.
         if (!m) return;
-        // Das gemalte Panorama ist schon fertig belichtet — ACES würde es ein zweites Mal verwaschen.
+        // Das gemalte Panorama ist schon fertig belichtet — das Tonemapping würde es ein zweites Mal verwaschen.
         if (m.type === 'MeshBasicMaterial') {
           m.toneMapped = false;
           return;
         }
+        // Glut, Funken und Wolken (transparent/additiv) werfen keinen Schatten.
         if (m.transparent) return;
         o.castShadow = true;
         o.receiveShadow = true;
@@ -109,44 +188,44 @@ function SchattenAn(): null {
  * within the Canvas"), weil sein Portal eine eigene Fiber-Kopie erwischt —
  * der PMREM-Weg kommt ohne Portal aus und kostet pro Bild nichts.
  */
-function Umgebung(): null {
+function Umgebung({ staerke }: { staerke: number }): null {
   const { gl, scene } = useThree();
   useEffect(() => {
     const raum = new Scene();
-    // Innen ein Himmelsblau — Lack spiegelt so Himmel, Sonne und Wiese.
-    raum.add(new Mesh(new BoxGeometry(40, 40, 40), new MeshBasicMaterial({ color: new Color('#5f86b8'), side: BackSide })));
-    const flaeche = (farbe: string, staerke: number, pos: [number, number, number], gr: [number, number]): void => {
-      const m = new Mesh(new PlaneGeometry(gr[0], gr[1]), new MeshBasicMaterial({ color: new Color(farbe).multiplyScalar(staerke) }));
+    // Innen ein Abendblau — Lack spiegelt so Himmel, tiefe Sonne und Wiese.
+    raum.add(new Mesh(new BoxGeometry(40, 40, 40), new MeshBasicMaterial({ color: new Color('#6a78b0'), side: BackSide })));
+    const flaeche = (farbe: string, st: number, pos: [number, number, number], gr: [number, number]): void => {
+      const m = new Mesh(new PlaneGeometry(gr[0], gr[1]), new MeshBasicMaterial({ color: new Color(farbe).multiplyScalar(st) }));
       m.position.set(...pos);
       m.lookAt(0, 0, 0);
       raum.add(m);
     };
-    flaeche('#ffd9a0', 6, [-12, 8, 10], [14, 8]); // Sonne, warm, schräg
-    flaeche('#bcd8ff', 1.6, [0, 19, 0.01], [36, 36]); // Himmel
-    flaeche('#6f8f45', 0.8, [0, -19, 0.01], [36, 36]); // Wiese
-    flaeche('#ffffff', 3, [14, 6, -12], [5, 5]); // Glanzpunkt
+    flaeche('#ffc080', 4.5, [-14, 6, 10], [16, 6]); // tiefe Sonne, orange, schräg
+    flaeche('#f0b8c8', 1.4, [0, 19, 0.01], [36, 36]); // Abendhimmel
+    flaeche('#5f7a3c', 0.7, [0, -19, 0.01], [36, 36]); // Wiese
+    flaeche('#ffffff', 3, [14, 7, -12], [5, 5]); // Glanzpunkt
     const pmrem = new PMREMGenerator(gl);
     const rt = pmrem.fromScene(raum, 0.04);
     scene.environment = rt.texture;
-    scene.environmentIntensity = 0.7;
+    scene.environmentIntensity = staerke;
     return () => {
       scene.environment = null;
       rt.dispose();
       pmrem.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, staerke]);
   return null;
 }
 
-export function Glanzlicht({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
+export function Glanzlicht({ rennen, s = STIMMUNG }: { rennen: React.RefObject<Rennen>; s?: Stimmung }): React.JSX.Element {
   const sonne = useRef<DirectionalLight>(null);
   const ziel = useMemo(() => new Object3D(), []);
   useFrame(() => {
-    const s = sonne.current;
-    if (!s) return;
+    const l = sonne.current;
+    if (!l) return;
     const k = rennen.current.fahrer[rennen.current.ich]!.kart;
-    // Tiefe, warme Sonne von schräg hinten links; der Schattenkasten wandert mit dem Kart.
-    s.position.set(k.x - 34, k.y + 30, k.z + 22);
+    // Tiefe Sonne von schräg hinten links; der Schattenkasten wandert mit dem Kart.
+    l.position.set(k.x + s.sonne.von[0], k.y + s.sonne.von[1], k.z + s.sonne.von[2]);
     ziel.position.set(k.x, k.y, k.z);
     ziel.updateMatrixWorld();
   });
@@ -155,8 +234,8 @@ export function Glanzlicht({ rennen }: { rennen: React.RefObject<Rennen> }): Rea
       <primitive object={ziel} />
       <directionalLight
         ref={sonne}
-        color="#ffd08a"
-        intensity={2.4}
+        color={s.sonne.farbe}
+        intensity={s.sonne.staerke}
         target={ziel}
         castShadow
         shadow-mapSize={[2048, 2048]}
@@ -169,12 +248,11 @@ export function Glanzlicht({ rennen }: { rennen: React.RefObject<Rennen> }): Rea
         shadow-bias={-0.0004}
         shadow-normalBias={0.04}
       />
-      {/* Kühles Füllicht: Was im Schatten liegt, wird bläulich statt grau. */}
-      <ambientLight color="#8fa8ff" intensity={0.22} />
-      <hemisphereLight args={['#ffe2b8', '#5d6b45', 0.3]} />
-      <Umgebung />
+      <ambientLight color={s.fuell.farbe} intensity={s.fuell.staerke} />
+      <hemisphereLight args={[s.halbkugel.oben, s.halbkugel.unten, s.halbkugel.staerke]} />
+      <Umgebung staerke={s.glanz} />
       <SchattenAn />
-      <Nachbearbeitung />
+      <Nachbearbeitung s={s} />
     </>
   );
 }
