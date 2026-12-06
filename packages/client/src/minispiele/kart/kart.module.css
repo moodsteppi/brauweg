@@ -350,7 +350,10 @@
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.6);
   background: rgba(120, 20, 10, 0.45);
-  font-size: 20px;
+  /* Mittig ohne Zutun der Schrift: Das Pedal ist ein Bild, kein Zeichen mit Unterlänge. */
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 .steuerung .bremsKnopf:active {
   background: rgba(220, 60, 40, 0.7);

@@ -21,6 +21,8 @@ import {
   type KartRegeln,
   stillstandMs,
   STRECKEN,
+  streckeAusSaat,
+  ZUFALL,
   type Zielmeldung,
   ausstieg,
   erzeugePartie,
@@ -59,6 +61,8 @@ const meta: GameMeta = {
   suggestedRounds: () => [1],
   // xpBasis ist hier „ein Rennen", keine Kartenzahl.
   xpBasisZaehltKarten: false,
+  // Die Strecken als Spielarten (wie die Kurse bei Golf): Zufall zuerst, er ist die Vorgabe des Einstiegs.
+  spielarten: [ZUFALL, ...STRECKEN].map((id) => ({ id, config: { strecke: id, runden: DEFAULT_REGELN.runden, variante: id } })),
 };
 
 function istRegelsatz(x: unknown): x is KartRegeln {
@@ -84,7 +88,7 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
       return probleme;
     }
     const c = config as unknown as Record<string, unknown>;
-    if (c.strecke !== undefined && !(STRECKEN as readonly unknown[]).includes(c.strecke)) probleme.push({ path: 'strecke', messageKey: 'ruleset.invalid', severity: 'error' });
+    if (c.strecke !== undefined && c.strecke !== ZUFALL && !(STRECKEN as readonly unknown[]).includes(c.strecke)) probleme.push({ path: 'strecke', messageKey: 'ruleset.invalid', severity: 'error' });
     if (c.runden !== undefined && (typeof c.runden !== 'number' || !Number.isInteger(c.runden) || c.runden < 1 || c.runden > 5)) {
       probleme.push({ path: 'runden', messageKey: 'ruleset.invalid', severity: 'error' });
     }
@@ -96,7 +100,8 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
   createParty(o: CreatePartyOptions<KartRegeln>): KartPartie {
     const c = istRegelsatz(o.config) ? o.config : DEFAULT_REGELN;
     return erzeugePartie({
-      regeln: { strecke: c.strecke ?? DEFAULT_REGELN.strecke, runden: c.runden ?? DEFAULT_REGELN.runden },
+      // „Zufall" wird hier zur echten Strecke: Partie und Sicht kennen nur Strecken, die die Geräte bauen können.
+      regeln: { strecke: (c.strecke as string) === ZUFALL ? streckeAusSaat(o.seed) : (c.strecke ?? DEFAULT_REGELN.strecke), runden: c.runden ?? DEFAULT_REGELN.runden },
       saat: o.seed,
       sitze: o.seats,
       ...(o.botSeats ? { botSitze: o.botSeats } : {}),
