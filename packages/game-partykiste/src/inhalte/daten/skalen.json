@@ -1,0 +1,29 @@
+{
+  "katalog": "skalen",
+  "grenze": "Grenze fuer jeden Eintrag, Massstab ist docs/PARTYKISTE-INHALTE.md (seit dem 27.09.2026): haerte 1 (harmlos) geht an jedem Tisch, frech ja, anzueglich nein; haerte 2 (pikant) ist Kneipenniveau und die Decke fuer Gaeste ohne Konto; haerte 3 (derb) ist richtig derb und nur fuer Konten ab 18 — deutlich sexuell, Drogen, Ekel, Koerperliches. Tabu auf jeder Stufe: reale benannte Personen in sexuellen oder herabwuerdigenden Zusammenhaengen, alles mit Minderjaehrigen, Gewalt gegen andere, sexuelle Gewalt und Zwang, Herabwuerdigung von Gruppen, Aufforderungen zu Straftaten oder Gefaehrlichem, Selbstverletzung und Suizid. Kein Text fordert zum Trinken auf; der Schluck kommt aus der Wertung, nicht aus dem Text. Im Zweifel die hoehere Stufe.",
+  "pflege": "Neue Eintraege nur HINTEN anhaengen, mit der naechsten freien Kennung: eins ueber der hoechsten, die je vergeben war, auch ueber denen in \"entfernt\". Nie umsortieren, nie eine Kennung aendern oder neu vergeben: Die Ziehung haengt an der Katalogreihenfolge (zufall.ts), und abgelegte Rundenprotokolle zeigen auf die Kennung. Wer einen Eintrag streicht, loescht die Zeile und traegt die Kennung in \"entfernt\" ein — Luecken sind erlaubt, Wiederverwendung nie. Warum gestrichen, umgestuft oder umgeschrieben wurde, steht im Pruefprotokoll docs/partykiste-pruefung/. Geprueft von src/inhalte/schema.ts — im Build und im Test.",
+  "inhalt": "Wellenlaenge (seit dem 06.12.2026): zwei Pole einer Skala, links und rechts, zwischen denen der Hinweisgeber ein Beispiel nennt. Beide Pole kurz und gegensaetzlich, so dass fast alles irgendwo dazwischen liegt und man ueber die Stelle streiten kann. Die Haerte richtet sich danach, worueber am Tisch geredet wird: „Unsexy – Sexy“ ist pikant.",
+  "entfernt": [],
+  "eintraege": [
+    { "id": "l001", "haerte": 1, "links": "Unterschätzt", "rechts": "Überschätzt" },
+    { "id": "l002", "haerte": 1, "links": "Langweiliges Hobby", "rechts": "Spannendes Hobby" },
+    { "id": "l003", "haerte": 1, "links": "Nutzlose Erfindung", "rechts": "Geniale Erfindung" },
+    { "id": "l004", "haerte": 1, "links": "Typisch deutsch", "rechts": "Gar nicht deutsch" },
+    { "id": "l005", "haerte": 1, "links": "Was für Kinder", "rechts": "Was für Rentner" },
+    { "id": "l006", "haerte": 1, "links": "Ekliges Essen", "rechts": "Leckeres Essen" },
+    { "id": "l007", "haerte": 1, "links": "Song zum Wegskippen", "rechts": "Song zum Mitgrölen" },
+    { "id": "l008", "haerte": 1, "links": "Leicht zu lernen", "rechts": "Schwer zu lernen" },
+    { "id": "l009", "haerte": 1, "links": "Schlechtes Geschenk", "rechts": "Perfektes Geschenk" },
+    { "id": "l010", "haerte": 1, "links": "Unnötiger Luxus", "rechts": "Muss man haben" },
+    { "id": "l011", "haerte": 1, "links": "Gruseliges Tier", "rechts": "Süßes Tier" },
+    { "id": "l012", "haerte": 1, "links": "Cringe", "rechts": "Cool" },
+    { "id": "l013", "haerte": 1, "links": "Schnell vergessen", "rechts": "Unvergesslich" },
+    { "id": "l014", "haerte": 1, "links": "Schlimmer Urlaubsort", "rechts": "Traumurlaub" },
+    { "id": "l015", "haerte": 2, "links": "Unsexy", "rechts": "Sexy" },
+    { "id": "l016", "haerte": 2, "links": "Harmloser Flirt", "rechts": "Eindeutige Anmache" },
+    { "id": "l017", "haerte": 2, "links": "Gutes erstes Date", "rechts": "Katastrophen-Date" },
+    { "id": "l018", "haerte": 2, "links": "Geht nüchtern", "rechts": "Geht nur betrunken" },
+    { "id": "l019", "haerte": 3, "links": "Harmloser Fetisch", "rechts": "Krasser Fetisch" },
+    { "id": "l020", "haerte": 3, "links": "Blümchensex", "rechts": "Pornoreif" }
+  ]
+}

@@ -54,7 +54,7 @@ import {
   zeitdruckPhaseMs,
   zeitdruckPhaseVerdeckt,
 } from './zeitdruck.js';
-import { istPaket } from './inhalte/typen.js';
+import { istPaket, istWerBinIchThema, type WerBinIchThema } from './inhalte/typen.js';
 import {
   BOT_TAKT_MS,
   DEFAULT_REGELN,
@@ -111,6 +111,13 @@ function istRegelsatz(x: unknown): x is PartykisteRegeln {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
 }
 
+/** Die bekannten Themen einer Liste, ohne Doppel — oder null (alle), wenn keins bleibt. */
+function gueltigeThemen(roh: unknown): WerBinIchThema[] | null {
+  if (!Array.isArray(roh)) return null;
+  const liste = roh.filter(istWerBinIchThema).filter((t, i, alle) => alle.indexOf(t) === i);
+  return liste.length > 0 ? liste : null;
+}
+
 /**
  * Das „Weiter" an den drei Wartepunkten (weiter-warten.ts): Abrechnung,
  * „Gesehen" beim Imposter, „Verstanden" bei der Regel-Karte.
@@ -149,8 +156,12 @@ export const partykiste: GameModule<
    *
    * 4 seit dem 23.09.2026: die drei mit Uhr (Bombe, 10 Sekunden,
    * Koenigsbecher) und ihre Aktionen — aus demselben Grund wie bei 2.
+   *
+   * 5 seit dem 06.12.2026: Wellenlaenge und Zeitstrahl mit ihren Aktionen,
+   * „Kenn ich nicht" bei Wer bin ich, die Themenwahl im Regelsatz und das
+   * Feld `finale` in der Sicht — aus demselben Grund wie bei 2.
    */
-  protocolVersion: 4,
+  protocolVersion: 5,
 
   defaultConfig: () => DEFAULT_REGELN,
 
@@ -259,6 +270,27 @@ export const partykiste: GameModule<
           severity: 'error',
         });
       }
+      /*
+       * Die Themen von „Wer bin ich" (seit dem 06.12.2026) duerfen fehlen
+       * oder null sein — beides heisst „alle". Steht eine Liste da, muss sie
+       * etwas enthalten, nur bekannte Kennungen und keine doppelt: Eine leere
+       * Liste waere „kein Thema", und das spielte still doch alle.
+       */
+      const themen = roh['werBinIchThemen'];
+      if (
+        themen !== undefined &&
+        themen !== null &&
+        (!Array.isArray(themen) ||
+          themen.length === 0 ||
+          !themen.every(istWerBinIchThema) ||
+          new Set(themen).size !== themen.length)
+      ) {
+        probleme.push({
+          path: 'werBinIchThemen',
+          messageKey: 'ruleset.partykiste.werBinIchThemen',
+          severity: 'error',
+        });
+      }
     }
 
     if (!Number.isInteger(seats) || !(SITZE as readonly number[]).includes(seats)) {
@@ -290,6 +322,8 @@ export const partykiste: GameModule<
         ...(istInhaltsMischung(regeln.inhaltsMischung) ? { inhaltsMischung: regeln.inhaltsMischung } : {}),
         paket: istPaket(regeln.paket) ? regeln.paket : null,
         modus: istSpielmodus(regeln.modus) ? regeln.modus : 'turnier',
+        /* Unsinn faellt weg; bleibt nichts, gelten alle Themen. */
+        werBinIchThemen: gueltigeThemen(regeln.werBinIchThemen),
       },
       saat: options.seed,
       saatHex: options.seedHex,
@@ -416,6 +450,15 @@ export const partykiste: GameModule<
       case 'zehnsekunden':
       case 'koenigsbecher':
         return istZeitdruck(runde) ? zeitdruckAktionen(partie, runde, sitz) : [];
+      /*
+       * Die zwei vom 06.12.2026. Der Hinweis ist ein Knopf fuer den Geber; der
+       * Zeiger (0–100) und die Zeitfolge (eine von 24) sind leer wie beim
+       * Schaetzen (Falle 1 der Invarianten) — der Bildschirm baut sie.
+       */
+      case 'wellenlaenge':
+        return runde.schritt === 'hinweis' ? [{ art: 'hinweisGesagt' }] : [];
+      case 'zeitstrahl':
+        return [];
     }
   },
 
