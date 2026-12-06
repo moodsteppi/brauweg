@@ -36,6 +36,7 @@ import {
   type WerEherSicht,
 } from './sicht';
 import { Buslinie } from './Buslinie';
+import { SitzGesicht } from './Gesicht';
 import { tz, tzAnzahl, zahl } from './text';
 import { KategorienRunde, MehrheitRunde, RegelkartenRunde } from './RundenOhneUhr';
 import { BombeRunde, KoenigsbecherRunde, ZehnSekundenRunde } from './RundenZeitdruck';
@@ -186,7 +187,10 @@ export function Leute({
           disabled={gesperrt}
           onClick={() => beiWahl(ziel)}
         >
-          {namenFuer(sitze, ziel)}
+          {/* Seit 06.12.2026 als kleines Schild mit Gesicht (tisch-neu.css).
+              Das Gesicht ist aria-hidden: Der Knopf heisst weiter wie der Mensch. */}
+          <SitzGesicht sitze={sitze} sitz={ziel} name={namenFuer(sitze, ziel)} />
+          <span className="pk-person-name">{namenFuer(sitze, ziel)}</span>
         </button>
       ))}
     </div>

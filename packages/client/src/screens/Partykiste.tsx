@@ -12,6 +12,8 @@ import { Runde } from '../minispiele/partykiste/Runden';
 import { Szene } from '../minispiele/partykiste/Szene';
 import { AktiveRegel } from '../minispiele/partykiste/RundenOhneUhr';
 import { PasstNicht } from '../minispiele/partykiste/PasstNicht';
+import { Kopfband, RundenIntro, Siegertreppchen, useRundenIntro } from '../minispiele/partykiste/TischNeu';
+import { tz } from '../minispiele/partykiste/text';
 import {
   MINISPIEL_NAME,
   ansageFuer,
@@ -367,6 +369,9 @@ export function Partykiste({
   /* Die Ansage fuer den Letzten beim „Weiter" — hier oben, weil der letzte
      Wurf des Abends mit dem Umschalten auf den Endstand zusammenfaellt. */
   const { angesagt, schliessen } = useNeuerWurf(tischId, sicht !== null, sicht?.letzterWurf ?? null);
+  /* Rundenintro „Runde 5 · Imposter" — am Schlüssel Rundennummer, nicht an der Sicht (CLAUDE.md).
+     Nicht während der Lager-Aufstellung und nicht im Endstand. */
+  const intro = useRundenIntro(sicht && !sicht.fertig && !sicht.aufstellung ? sicht.rundeNr : null);
 
   /* ------------------------------------------------------------------ */
   /* Menü                                                                */
@@ -560,7 +565,15 @@ export function Partykiste({
     <main className="pk-seite pk-tisch" data-szene={sicht.art}>
       {/* Kulisse je Minispiel (Szene.tsx) — hinter allem, nimmt keine Tipps an. */}
       <Szene art={sicht.art} />
-      <TischKopf sicht={sicht} tafel={tafel} onTafel={() => setTafel((an) => !an)} onVerlassen={verlasseUndZurueck} />
+      <TischKopf
+        sicht={sicht}
+        sitze={sitze}
+        tafel={tafel}
+        onTafel={() => setTafel((an) => !an)}
+        onVerlassen={verlasseUndZurueck}
+        frist={tisch.view?.phaseDeadline ?? null}
+      />
+      {intro !== null ? <RundenIntro sicht={sicht} /> : null}
       <LetzterSchicht wurf={angesagt} sitze={sitze} ich={sicht.sitz} trinkmodus={sicht.trinkmodus} onZu={schliessen} />
       {/* Die Sicht traegt den Regelsatz selbst — sie passt auf PartyRegelsatz. */}
       <Regelzeile regeln={sicht} />
@@ -572,7 +585,10 @@ export function Partykiste({
       ) : null}
 
       {tafel ? (
-        <Tabelle sicht={sicht} sitze={sitze} />
+        <section className="pkn-stand" aria-label={tz('tisch.standTitel', { n: sicht.rundeNr + 1 })}>
+          <h2 className="pkn-stand-titel">{tz('tisch.standTitel', { n: sicht.rundeNr + 1 })}</h2>
+          <Tabelle sicht={sicht} sitze={sitze} />
+        </section>
       ) : (
         <>
           <p className="pk-ansage">{ansageFuer(sicht.art, sicht.trinkmodus)}</p>
@@ -610,28 +626,23 @@ export function Partykiste({
 
 export function TischKopf({
   sicht,
+  sitze = [],
   tafel,
   onTafel,
   onVerlassen,
+  frist = null,
 }: {
   sicht: PartykisteSicht;
+  sitze?: readonly SeatInfo[];
   tafel: boolean;
   onTafel: () => void;
   onVerlassen: () => void;
+  frist?: number | null;
 }): React.JSX.Element {
+  /* Seit 06.12.2026 das Kopfband mit Messingteilen und Spielerschildern
+     (minispiele/partykiste/TischNeu.tsx) — wie Kegeln, Golf und Tafelrunde. */
   return (
-    <header className="pk-kopf">
-      <button className="pk-zurueck is-klein" type="button" onClick={onVerlassen} aria-label="Verlassen">
-        ←
-      </button>
-      <span className="pk-rundenzahl">
-        Runde {sicht.rundeNr + 1}/{sicht.runden}
-      </span>
-      <strong className="pk-spielname">{MINISPIEL_NAME[sicht.art]}</strong>
-      <button className="pk-tafelknopf" type="button" aria-pressed={tafel} onClick={onTafel}>
-        {tafel ? 'Zurück' : 'Stand'}
-      </button>
-    </header>
+    <Kopfband sicht={sicht} sitze={sitze} tafel={tafel} onTafel={onTafel} onVerlassen={onVerlassen} frist={frist} />
   );
 }
 
@@ -641,24 +652,38 @@ export function Endstand({
   wurf,
   onZu,
   onFertig,
+  sofort,
 }: {
   sicht: PartykisteSicht;
   sitze: SeatInfo[];
   wurf: PartyLetzterWurf | null;
   onZu: () => void;
   onFertig: () => void;
+  /** Treppchen ohne Aufdecken — für den Schaukasten. */
+  sofort?: boolean;
 }): React.JSX.Element {
+  /*
+   * Im Team-Abend kommt der Platz aus dem Lager (Wertung.tsx): Das halbe
+   * Siegerlager stünde auf Platz 1 — ein Treppchen mit drei Ersten erzählt
+   * nichts. Dort bleibt es bei der Lager- und der Personentabelle.
+   */
+  const treppchen = !sicht.lager;
   return (
-    <main className="pk-seite pk-tisch">
-      <header className="pk-kopf">
-        <span className="pk-rundenzahl">Turnier vorbei</span>
-      </header>
+    <main className="pk-seite pk-tisch pkn-endstand" data-szene="endstand">
+      <Kopfband
+        sicht={sicht}
+        sitze={sitze}
+        titel={tz('tisch.endstand')}
+        unter={tz('tisch.vorbei')}
+        onVerlassen={onFertig}
+      />
       <LetzterSchicht wurf={wurf} sitze={sitze} ich={sicht.sitz} trinkmodus={sicht.trinkmodus} onZu={onZu} />
-      <h2 className="pk-endtitel">Endstand</h2>
-      <Tabelle sicht={sicht} sitze={sitze} />
-      <div className="pk-wahl">
+      <h2 className="pk-endtitel">{tz('tisch.endstand')}</h2>
+      {treppchen ? <Siegertreppchen sicht={sicht} sitze={sitze} sofort={sofort} /> : null}
+      <Tabelle sicht={sicht} sitze={sitze} ab={treppchen ? 3 : 0} />
+      <div className="pk-wahl pkn-fuss">
         <button className="pk-knopf is-haupt" type="button" onClick={onFertig}>
-          Fertig
+          {tz('tisch.fertigKnopf')}
         </button>
       </div>
     </main>

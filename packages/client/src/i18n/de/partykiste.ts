@@ -32,6 +32,26 @@ export default {
   'partykiste.ui.verdeckteKarte': 'verdeckte Karte',
   'partykiste.ui.verlassen': 'Verlassen',
 
+  // Tisch im neuen Look (06.12.2026): Kopfband, Rundenintro, Treppchen
+  'partykiste.ui.tisch.runde': 'Runde {n}/{von}',
+  'partykiste.ui.tisch.finale': 'Finale · doppelte Punkte',
+  'partykiste.ui.tisch.stand': 'Stand anzeigen',
+  'partykiste.ui.tisch.zurRunde': 'Zurück zur Runde',
+  'partykiste.ui.tisch.spieler': 'Am Tisch',
+  'partykiste.ui.tisch.schildDu': 'Du',
+  'partykiste.ui.tisch.dran': '{name} ist dran',
+  'partykiste.ui.tisch.fertig': '{name} hat abgegeben',
+  'partykiste.ui.tisch.wartet': '{name} fehlt noch',
+  'partykiste.ui.tisch.weg': '{name} ist gegangen',
+  'partykiste.ui.tisch.punkte.eins': '{n} Punkt',
+  'partykiste.ui.tisch.punkte.mehr': '{n} Punkte',
+  'partykiste.ui.tisch.standTitel': 'Stand nach Runde {n}',
+  'partykiste.ui.tisch.vorbei': 'Turnier vorbei',
+  'partykiste.ui.tisch.endstand': 'Endstand',
+  'partykiste.ui.tisch.fertigKnopf': 'Fertig',
+  'partykiste.ui.tisch.treppchen': 'Siegertreppchen',
+  'partykiste.ui.tisch.ergebnis': 'Ergebnis der Runde',
+
   // Zähler: Schlucke im Trinkmodus, sonst Strafpunkte
   'partykiste.ui.zaehler.schluck.eins': 'Schluck',
   'partykiste.ui.zaehler.schluck.mehr': 'Schlücke',

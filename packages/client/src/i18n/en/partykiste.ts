@@ -23,6 +23,26 @@ export default {
   'partykiste.ui.verdeckteKarte': 'face-down card',
   'partykiste.ui.verlassen': 'Leave',
 
+  // Table in the new look (06.12.2026): header band, round intro, podium
+  'partykiste.ui.tisch.runde': 'Round {n}/{von}',
+  'partykiste.ui.tisch.finale': 'Final · double points',
+  'partykiste.ui.tisch.stand': 'Show standings',
+  'partykiste.ui.tisch.zurRunde': 'Back to the round',
+  'partykiste.ui.tisch.spieler': 'At the table',
+  'partykiste.ui.tisch.schildDu': 'You',
+  'partykiste.ui.tisch.dran': "It's {name}'s turn",
+  'partykiste.ui.tisch.fertig': '{name} is done',
+  'partykiste.ui.tisch.wartet': '{name} is still missing',
+  'partykiste.ui.tisch.weg': '{name} has left',
+  'partykiste.ui.tisch.punkte.eins': '{n} point',
+  'partykiste.ui.tisch.punkte.mehr': '{n} points',
+  'partykiste.ui.tisch.standTitel': 'Standings after round {n}',
+  'partykiste.ui.tisch.vorbei': 'Tournament over',
+  'partykiste.ui.tisch.endstand': 'Final standings',
+  'partykiste.ui.tisch.fertigKnopf': 'Done',
+  'partykiste.ui.tisch.treppchen': 'Podium',
+  'partykiste.ui.tisch.ergebnis': 'Result of the round',
+
   // Zähler: Schlucke im Trinkmodus, sonst Strafpunkte
   'partykiste.ui.zaehler.schluck.eins': 'sip',
   'partykiste.ui.zaehler.schluck.mehr': 'sips',
