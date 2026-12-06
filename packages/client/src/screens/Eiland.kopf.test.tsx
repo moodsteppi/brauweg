@@ -219,7 +219,7 @@ describe('Eiland — Gebote auf der Karte', () => {
     expect(feld(container, 12).querySelector('.ei-befestigung')).not.toBeNull();
     expect(feld(container, 12)).toHaveAccessibleName(/befestigt/);
     expect(feld(container, 9)).toHaveAttribute('data-umkaempft');
-    expect(feld(container, 9).style.background).toContain('linear-gradient');
+    expect(feld(container, 9).style.backgroundImage).toContain('linear-gradient');
   });
 
   it('spielt eine neue Auflösung vor: erst der alte Stand, dann das Ergebnis', () => {

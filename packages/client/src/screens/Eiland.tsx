@@ -1343,18 +1343,24 @@ export function Karte({
             const ornament = sicht.ornament[platz] ?? null;
             const bauwerk = sicht.bauwerk[platz] ?? null;
             const stil: React.CSSProperties & Record<`--${string}`, string> = {
-              background:
-                besitzer !== null
-                  ? gebietsfarbe(besitzer)
-                  : umkaempft
-                    ? halbUndHalb(eigenerSitz, gegnerSitz)
-                    : neutral
-                      ? NEUTRAL
-                      : undefined,
+              /*
+               * Farbe und Verlauf GETRENNT als Langform: Mischt man die
+               * Kurzform `background` mit `backgroundImage`, setzt React die
+               * Langform hinterher zurueck, und der Verlauf eines umkaempften
+               * Feldes war weg (06.12.2026, im Schaukasten gesehen).
+               */
+              backgroundColor: besitzer !== null ? gebietsfarbe(besitzer) : neutral ? NEUTRAL : undefined,
               // Belegt heisst: in meiner Farbe getoent. Der gelbe Rand im
               // Stylesheet sagt „noch nicht abgeschickt", die Toenung sagt
               // „hier liegt etwas von mir".
-              backgroundImage: gelegt > 0 && besitzer !== eigenerSitz ? auswahlton(eigenerSitz) : undefined,
+              backgroundImage:
+                gelegt > 0 && besitzer !== eigenerSitz
+                  ? umkaempft
+                    ? `${auswahlton(eigenerSitz)}, ${halbUndHalb(eigenerSitz, gegnerSitz)}`
+                    : auswahlton(eigenerSitz)
+                  : umkaempft && besitzer === null
+                    ? halbUndHalb(eigenerSitz, gegnerSitz)
+                    : undefined,
             };
             if (ringen) {
               stil['--ei-a'] = gebietsfarbe(ringen[0]);

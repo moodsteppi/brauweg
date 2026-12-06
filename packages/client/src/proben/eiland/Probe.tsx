@@ -81,8 +81,8 @@ const umkaempft = new Array<boolean>(S * S).fill(false);
 umkaempft[at(5, 5)] = true;
 umkaempft[at(5, 6)] = true;
 // Ein vorgeschobener Posten des Gegners, den man angreifen kann.
-besitzer[at(5, 4)] = gegnerVon === 1 ? 1 : 0;
-stufe[at(5, 4)] = 1;
+besitzer[at(5, 1)] = gegnerVon;
+stufe[at(5, 1)] = 1;
 const angreifbar: number[] = [];
 const verstaerkbar: number[] = [];
 for (let p = 0; p < S * S; p++) {
@@ -157,7 +157,7 @@ function Huelle(): React.JSX.Element {
       neu.runde = 8;
       if (mitSchau) {
         const [a, b, c] = waehlbar;
-        const posten = angreifbar[0] ?? at(5, 4);
+        const posten = angreifbar[0] ?? at(5, 1);
         const felder: NonNullable<EilandSicht['letzte']>['felder'] = [];
         if (a !== undefined) {
           felder.push({ platz: a, gebote: { [sitz]: 1 }, ergebnis: 'eingenommen', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
