@@ -2260,11 +2260,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .select({ anzahl: sql<number>`count(distinct ${s.tableSeat.accountId})::int` })
       .from(s.tableSeat)
       .innerJoin(s.gameTable, eq(s.tableSeat.tableId, s.gameTable.id))
+      // Hausspieler (hausrunden.ts) sind Bots mit Konto — keine Aktiven.
+      .innerJoin(s.account, eq(s.tableSeat.accountId, s.account.id))
       .where(
         and(
           eq(s.gameTable.gameId, gameId),
           sql`${s.gameTable.status} in ('waiting','running')`,
-          sql`${s.tableSeat.accountId} is not null`,
+          eq(s.account.hausspieler, false),
         ),
       );
     return reply.send({ aktiv: zeile?.anzahl ?? 0 });
@@ -2280,10 +2282,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .select({ anzahl: sql<number>`count(distinct ${s.tableSeat.accountId})::int` })
       .from(s.tableSeat)
       .innerJoin(s.gameTable, eq(s.tableSeat.tableId, s.gameTable.id))
+      .innerJoin(s.account, eq(s.tableSeat.accountId, s.account.id))
       .where(
         and(
           sql`${s.gameTable.status} in ('waiting','running')`,
-          sql`${s.tableSeat.accountId} is not null`,
+          eq(s.account.hausspieler, false),
         ),
       );
     return reply.send({ aktiv: zeile?.anzahl ?? 0 });

@@ -253,12 +253,19 @@ export async function pflegeHausrunden(
   return geaendert;
 }
 
-/** Staging an, Produktion aus - beides per Umgebung umstellbar. */
-export function hausrundenAn(stage: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  const wert = env.HAUSRUNDEN?.trim().toLowerCase();
-  if (wert === 'an') return true;
-  if (wert === 'aus') return false;
-  return stage === 'staging';
+/**
+ * Ueberall aus, nur mit `HAUSRUNDEN=an` an (Robin, 06.12.2026).
+ *
+ * Bis dahin lief es auf staging von selbst. Seit der Online-Suche zeigt die
+ * App keine offenen Tische mehr, und die Suche setzt niemanden an einen Tisch
+ * nur mit Hausspielern (schnellspiel.ts zaehlt sie als Bots) — die Haustische
+ * sah also niemand mehr. Sie blaehten nur `/api/aktiv` auf: Am Abend des
+ * 06.12. zeigte staging 9 Aktive, davon 5 Hausspieler. Der Code bleibt, falls
+ * die Lobby zurueckkommt. `stage` bleibt in der Unterschrift, damit die
+ * Aufrufer sich nicht aendern.
+ */
+export function hausrundenAn(_stage: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.HAUSRUNDEN?.trim().toLowerCase() === 'an';
 }
 
 /**
