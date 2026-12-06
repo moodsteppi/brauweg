@@ -190,7 +190,7 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 - **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys. Wer neu lädt und an den Tisch zurückkehrt, startet sein Kart wieder an der Ampel: Den eigenen Stand verwahrt niemand. Abhilfe wäre ein Funkstand des Gastgebers für das zurückgekehrte Kart.
 
 **Schnitt 5 im Kurzen:**
-- **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
+- **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Fahrer je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Seit G3 ist der Fahrer der Werkstatt-Pinguin ohne Golfkappe; das Umfärben der Kappe (`kappeAb`) ist entfallen. Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
 - **Klang** (`klang.ts`): alles WebAudio, keine Dateien. Motor nach Tempo, Drift-Quietschen, Stufen-Ping, Schub, Ampel, Items, Treffer (fremde nach Abstand), Runden, Zielfanfare.
 - **Musik:** ein Tanz in D-Dorisch als Sequencer, in der letzten Runde schneller. Während des Rennens schweigt die Plattformmusik.
 - Regler aus `brauweg.klang`. `hoerprobe()` nimmt alles offline auf (Hördatei für Robin).
@@ -211,8 +211,8 @@ Robin will den Look eines AAA-Fun-Racers. Fahrdynamik und Strecke bleiben, geän
 | Phase | Inhalt | Stand |
 | --- | --- | --- |
 | G1 | Licht und Nachbearbeitung | auf staging (#645) |
-| G2 | Kart über Tripo | auf staging (siehe unten) |
-| G3 | Fahrer-Pinguin mit Rig, Bewegung im Spiel gerechnet | offen |
+| G2 | Kart über Tripo | auf staging (#646) |
+| G3 | Fahrer-Pinguin mit Rig, Bewegung im Spiel gerechnet | auf staging (siehe unten) |
 | G4 | Effekte und Kamera (Funken, Flammen, Staub, Stauchen, Blickfeld) | offen |
 | G5 | Strecke und Deko (Häuser gestaffelt, Marktstände, Pflaster) | offen |
 | G6 | iPhone-Leistung (DPR ≤ 1,5, < 150 Draw Calls, Qualitätsstufen) | offen |
@@ -227,4 +227,12 @@ Robin will den Look eines AAA-Fun-Racers. Fahrdynamik und Strecke bleiben, geän
 Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schritt1 → klassen → teile → bauen → export; `shot.cjs` macht Spielbilder per Playwright mit GPU). Die Werte (Radorte, Radien) stehen in `entwuerfe/kartrennen/tripo/kart-info.json`, das rohe HD-Modell daneben.
 - **Lack:** Ein Shader erkennt Holz am Farbton (orange-braun, nicht metallisch) und tönt nur dort in Spielerfarbe. Jede Farbe braucht einen eigenen Programmschlüssel (`customProgramCacheKey`). Sonst ruft three `onBeforeCompile` für den zweiten Stoff nicht auf, und sein Uniform fehlt.
 - **Bewegung:** Die Räder rollen nach Tempo. Vorderräder und Lenkrad schlagen nach der Drehgeschwindigkeit ein, das gilt auch für ferne Karts, deren Lenkung niemand funkt.
+
+**G3 Fahrer** (`buehne/Karts.tsx`, Modell `public/kart/fahrer.glb`, 276 kB): der Grundpinguin aus der Pinguin-Werkstatt (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern, Farben je Ecke).
+1. Skript `entwuerfe/pinguin3d/skripte/fahrer-kart.py` (Blender headless, Aufruf im Kopf der Datei): `aus/haut.ply` laden, auf 7.000 Flächen reduzieren, Augen, Glanzpunkte und Schnabel aus `aus/teile.json` mit wenigen Segmenten ins selbe Netz. Zwei Stoffe (Plüsch matt, Augen glänzend), keine Textur.
+2. Den Kopf um die Werkstatt-Kopfdrehung (3°) zurückdrehen: Im Kart schaut der Pinguin geradeaus.
+3. Fünf Knochen `wurzel`, `rumpf`, `kopf`, `flosse_l`, `flosse_r`. Die Gewichte setzt das Skript von Hand nach der bekannten Form (Kopf ab Kinnhöhe, Flossen als Kapsel um Ansatz und Spitze), weil Bone-Heat an den weich verschmolzenen Flossen unberechenbar ist.
+- **Bewegung** (`bewegeFahrer`, jedes Bild aus dem Kartzustand, nur bis 45 m zur Kamera): Flossen am Lenkrad gehen mit dem Einschlag gegenläufig auf und ab, der Rumpf lehnt in die Kurve (im Drift stärker), der Kopf schaut hinein, beim Schub lehnt er sich zurück. Bei Trick und Ziel jubelt er mit winkenden Flossen, schräg nach vorn oben: Senkrecht verschwinden sie im Kopf, der breiter ist als die Schultern, waagerecht hinter der Sitzwange.
+- **Sitz:** `FAHRER_SITZ` so, dass die Flossen den Lenkradkranz erreichen und der Kopf nicht hineinragt. Die Skin-Teile sind am Golf-Pinguin gemessen; eine Versatzgruppe je Knochen setzt sie an dieselbe Stelle am Körper.
+- **Prüfen:** `?nah` zeigt vor dem Start die Garage dicht am Fahrer. Das Startblatt deckt sie zur Hälfte ab, für Bilder blendet es das Playwright-Skript aus (`entwuerfe/kartrennen/tripo/skripte/garage.cjs`).
 

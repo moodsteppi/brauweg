@@ -12,8 +12,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
-  type AnimationClip,
-  AnimationMixer,
   type BufferAttribute,
   Color,
   type Group,
@@ -31,7 +29,7 @@ import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.
 import { BILDER, useGemalt } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
-import { type Fahrerfigur as Skin, Kopfteile, kappeAb, Rumpfteile } from './Skinteile';
+import { type Fahrerfigur as Skin, Kopfteile, Rumpfteile } from './Skinteile';
 
 /** Wie hoch die Möwe das Kart auf halbem Weg trägt. */
 const MOEWE_BOGEN = 7;
@@ -70,17 +68,26 @@ export function anzeigeOrt(k: Kart, aus: Anzeigeort): Anzeigeort {
 
 export interface Figurvorlage {
   szene: Object3D;
-  clips: AnimationClip[];
 }
+
+/**
+ * Der Fahrer (Grafik-Plan G3): der Grundpinguin aus der Pinguin-Werkstatt
+ * (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern), in Blender auf
+ * ~7.500 Dreiecke reduziert, Augen und Schnabel im selben Netz, Farben je
+ * Ecke statt Textur. Fünf Knochen — wurzel, rumpf, kopf, flosse_l,
+ * flosse_r —, bewegt nur von `bewegeFahrer`: Eine Animation aus der Datei
+ * wüsste nichts von Lenkung, Drift und Ziel. Ablauf in `docs/KART-PLAN.md`.
+ */
+const FAHRER_DATEI = '/kart/fahrer.glb';
 
 export function useFigur(): Figurvorlage | null {
   const [figur, setFigur] = useState<Figurvorlage | null>(null);
   useEffect(() => {
     let weg = false;
     new GLTFLoader().load(
-      `${BILDER}/modelle/golf-pinguin.glb`,
+      FAHRER_DATEI,
       (g) => {
-        if (!weg) setFigur({ szene: g.scene, clips: g.animations });
+        if (!weg) setFigur({ szene: g.scene });
       },
       undefined,
       () => undefined,
@@ -92,32 +99,76 @@ export function useFigur(): Figurvorlage | null {
   return figur;
 }
 
-/** Der Fahrer im Kart: das Golf-Modell mit Skelett, in Ruhe atmend. Fehlt es noch, ein Pinguin aus Grundkörpern. */
-function Fahrerfigur({ vorlage, skin }: { vorlage: Figurvorlage | null; skin: Skin }): React.JSX.Element {
-  const figur = useMemo(() => {
-    if (!vorlage) return null;
-    const klon = klonMitSkelett(vorlage.szene);
-    if (skin !== 'basis') kappeAb(klon);
-    return klon;
-  }, [vorlage, skin]);
-  // Die Skin-Teile hängen an den Knochen, damit sie mit der Atemanimation mitgehen.
-  const knochen = useMemo(() => (figur ? { kopf: figur.getObjectByName('head'), rumpf: figur.getObjectByName('spine') } : null), [figur]);
-  const mischer = useMemo(() => (figur ? new AnimationMixer(figur) : null), [figur]);
+/** Die Knochen eines Fahrers und ihre Ruhelage — `bewegeFahrer` dreht immer von der Ruhelage aus. */
+interface Fahrerknochen {
+  rumpf: Object3D;
+  kopf: Object3D;
+  flossen: [Object3D, Object3D];
+  ruhe: Quaternion[];
+}
+
+/**
+ * Die Skin-Teile sind am Golf-Pinguin gemessen (`Skinteile.tsx`, Raum der
+ * Knochen `head`/`spine`). Beim Werkstatt-Pinguin beginnt der Kopfknochen
+ * 0,13 tiefer und der Rumpfknochen schon an der Hüfte (0,30 statt 0,85).
+ * Die Gruppen setzen die Teile an dieselbe Stelle am Körper, statt jedes
+ * Teil neu zu vermessen. Am Bild nachgestellt (06.12.2026): Mit dem reinen
+ * Knochenabstand schwebten Hüte eine Handbreit über dem Kopf.
+ */
+/** Ort der Figur in der Fahrergruppe (die selbst bei x −0,3, y 0,32 im Kart steht). */
+const FAHRER_SITZ = [-0.02, 0.4, 0] as const;
+
+const KOPFTEILE_VERSATZ = [0, 0.02, 0] as const;
+const KOPFTEILE_MASS = 1.04;
+const RUMPFTEILE_VERSATZ = [0, 0.53, 0.03] as const;
+
+/** Der Fahrer im Kart, mit Skin-Teilen an Kopf und Rumpf. Fehlt das Modell noch, ein Pinguin aus Grundkörpern. */
+function Fahrerfigur({
+  vorlage,
+  skin,
+  knochen,
+}: {
+  vorlage: Figurvorlage | null;
+  skin: Skin;
+  knochen: { current: Fahrerknochen | null };
+}): React.JSX.Element {
+  const figur = useMemo(() => (vorlage ? klonMitSkelett(vorlage.szene) : null), [vorlage]);
+  const teile = useMemo(() => {
+    if (!figur) return null;
+    const n = (name: string): Object3D | undefined => figur.getObjectByName(name);
+    const rumpf = n('rumpf');
+    const kopf = n('kopf');
+    const fl = n('flosse_l');
+    const fr = n('flosse_r');
+    if (!rumpf || !kopf || !fl || !fr) return null;
+    return { rumpf, kopf, flossen: [fl, fr] as [Object3D, Object3D], ruhe: [rumpf, kopf, fl, fr].map((o) => o.quaternion.clone()) };
+  }, [figur]);
   useEffect(() => {
-    if (!mischer || !vorlage) return;
-    const clip = vorlage.clips.find((c) => c.name === 'stand') ?? vorlage.clips[0];
-    if (clip) mischer.clipAction(clip).play();
+    knochen.current = teile;
     return () => {
-      mischer.stopAllAction();
+      knochen.current = null;
     };
-  }, [mischer, vorlage]);
-  useFrame((_, dt) => mischer?.update(dt));
+  }, [teile, knochen]);
   if (figur)
     return (
       <>
-        <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={[-0.22, 0.3, 0]} />
-        {knochen?.kopf && createPortal(<Kopfteile figur={skin} />, knochen.kopf)}
-        {knochen?.rumpf && createPortal(<Rumpfteile figur={skin} />, knochen.rumpf)}
+        {/* Sitzhöhe und Abstand zum Lenkrad (Kart-Raum: Nabe x 0,165, y 1,32) so, dass die Flossen den Kranz
+            erreichen, ohne dass der große Kopf hineinragt. */}
+        <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={FAHRER_SITZ} />
+        {teile &&
+          createPortal(
+            <group position={KOPFTEILE_VERSATZ} scale={KOPFTEILE_MASS}>
+              <Kopfteile figur={skin} />
+            </group>,
+            teile.kopf,
+          )}
+        {teile &&
+          createPortal(
+            <group position={RUMPFTEILE_VERSATZ}>
+              <Rumpfteile figur={skin} />
+            </group>,
+            teile.rumpf,
+          )}
       </>
     );
   return (
@@ -244,12 +295,14 @@ function KartModell({
   figur,
   skin,
   teile,
+  knochen,
 }: {
   vorlage: Object3D | null;
   farbe: string;
   figur: Figurvorlage | null;
   skin: Skin;
   teile: React.RefObject<Kartteile | null>;
+  knochen: { current: Fahrerknochen | null };
 }): React.JSX.Element {
   const kart = useMemo(() => (vorlage ? baueKart(vorlage, farbe) : null), [vorlage, farbe]);
   useEffect(() => {
@@ -263,7 +316,7 @@ function KartModell({
       {kart && <primitive object={kart.wurzel} />}
       {/* Der Fahrer gehört nicht zum Glanz beim Schub: Seine Stoffe teilen sich alle Pinguine. */}
       <group userData={{ ohneGlanz: true }} position={[-0.3, 0.32, 0]}>
-        <Fahrerfigur vorlage={figur} skin={skin} />
+        <Fahrerfigur vorlage={figur} skin={skin} knochen={knochen} />
       </group>
     </group>
   );
@@ -277,6 +330,46 @@ function bewegeKart(k: Kartteile, rollen: number, einschlag: number): void {
     r.rotation.y = einschlag;
   }
   if (k.lenkrad) k.lenkrad.quaternion.copy(k.lenkBasis).multiply(lenkDreh.setFromAxisAngle(LENK_ACHSE, -einschlag * 2.4));
+}
+
+/** Ab dieser Entfernung zur Kamera bleibt der Fahrer in der letzten Haltung: Knochen dreht man nur, wo man sie sieht. */
+const FAHRER_SICHT = 45;
+
+const KX = new Vector3(1, 0, 0);
+const KY = new Vector3(0, 1, 0);
+const KZ = new Vector3(0, 0, 1);
+const qa = new Quaternion();
+const qb = new Quaternion();
+
+/** Dreht `o` aus der Ruhelage `ruhe` um Achsen im Raum des Elternknochens (Figurraum: y oben, z vorn, x links). */
+function stelle(o: Object3D, ruhe: Quaternion, ...drehungen: [Vector3, number][]): void {
+  qa.identity();
+  for (const [achse, w] of drehungen) qa.premultiply(qb.setFromAxisAngle(achse, w));
+  o.quaternion.copy(ruhe).premultiply(qa);
+}
+
+/**
+ * Die Haltung des Fahrers, jedes Bild aus dem Kartzustand gerechnet (G3):
+ * Die Flossen liegen am Lenkrad und gehen mit dem Einschlag gegenläufig auf
+ * und ab, der Rumpf lehnt in die Kurve, der Kopf schaut hinein. Beim Jubel
+ * (Trick, Ziel) fliegen beide Flossen hoch. Dazu ein leichtes Rütteln mit
+ * dem Tempo — ein Kart auf Pflaster sitzt nie ganz still.
+ */
+function bewegeFahrer(f: Fahrerknochen, einschlag: number, lehnen: number, jubel: number, schub: boolean, zeit: number, tempo: number): void {
+  const [rumpf, kopf, fl, fr] = f.ruhe as [Quaternion, Quaternion, Quaternion, Quaternion];
+  const ruetteln = Math.sin(zeit * 31) * Math.min(1, Math.abs(tempo) / 30) * 0.025;
+  // Vorzeichen im Figurraum: um z positiv kippt nach rechts, um y positiv schaut nach links, um x positiv nickt vor.
+  stelle(f.rumpf, rumpf, [KZ, -lehnen * 0.55], [KX, 0.12 + ruetteln + (schub ? -0.1 : 0)]);
+  stelle(f.kopf, kopf, [KY, einschlag * 0.9], [KZ, lehnen * 0.3], [KX, schub ? -0.12 : 0.04]);
+  // Flossen nach vorn ans Lenkrad (um x), etwas zur Mitte (um y). Lenkt er links, geht die linke
+  // Flosse am Kranz nach unten und die rechte nach oben. Beim Jubel hoch und winkend.
+  const winken = Math.sin(zeit * 14) * 0.35 * jubel;
+  const vor = -1.15 * (1 - jubel);
+  const lenk = einschlag * 0.9 * (1 - jubel);
+  // Jubeln: schräg nach vorn oben, nicht senkrecht — der Kopf ist breiter als die Schultern, senkrecht
+  // hoch verschwanden die Flossen in ihm, waagerecht hinter der Sitzwange.
+  stelle(f.flossen[0], fl, [KY, -0.35 * (1 - jubel)], [KX, vor + lenk - 1.1 * jubel], [KZ, jubel * (1.25 + winken)]);
+  stelle(f.flossen[1], fr, [KY, 0.35 * (1 - jubel)], [KX, vor - lenk - 1.1 * jubel], [KZ, -jubel * (1.25 + winken)]);
 }
 
 /**
@@ -404,6 +497,10 @@ interface Teile {
   schirm: Group | null;
   moewe: Group | null;
   kart: { current: Kartteile | null };
+  fahrerKnochen: { current: Fahrerknochen | null };
+  /** Fahrerhaltung, geglättet: Lehnen in die Kurve und Jubel (0–1). */
+  lehnen: number;
+  jubel: number;
   /** Blickrichtung im letzten Bild und geglätteter Einschlag — daraus lenken Räder und Lenkrad, auch bei fernen Karts. */
   richVorher: number;
   einschlag: number;
@@ -428,6 +525,9 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       schirm: null,
       moewe: null,
       kart: { current: null },
+      fahrerKnochen: { current: null },
+      lehnen: 0,
+      jubel: 0,
       richVorher: Number.NaN,
       einschlag: 0,
       fluegel: [],
@@ -515,6 +615,11 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       const ziel = Math.max(-0.5, Math.min(0.5, -gier * 0.28 - (k.drift !== 0 ? k.drift * 0.25 : 0)));
       t.einschlag += (ziel - t.einschlag) * Math.min(1, dt * 10);
       if (t.kart.current) bewegeKart(t.kart.current, k.luft ? 0 : k.tempo * dt, t.einschlag);
+      // Fahrer: lehnt sich in die Kurve (im Drift kräftiger), jubelt beim Trick und im Ziel.
+      t.lehnen += (t.einschlag + (k.drift !== 0 ? -k.drift * 0.25 : 0) - t.lehnen) * Math.min(1, dt * 6);
+      t.jubel += ((k.ziel !== null || k.trick > 0 ? 1 : 0) - t.jubel) * Math.min(1, dt * 8);
+      if (t.fahrerKnochen.current && camera.position.distanceToSquared(g.position) < FAHRER_SICHT * FAHRER_SICHT)
+        bewegeFahrer(t.fahrerKnochen.current, t.einschlag, t.lehnen, t.jubel, k.boost > 0, clock.elapsedTime + i * 1.7, k.luft ? 0 : k.tempo);
 
       // Funken: im Drift an den Hinterrädern, in der Farbe der Stufe — nur am Boden.
       const n = k.drift !== 0 ? stufe(k.ladung) : 0;
@@ -590,7 +695,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 t.koerper = g;
               }}
             >
-              <KartModell vorlage={vorlage} farbe={f.farbe} figur={figur} skin={f.figur as Skin} teile={t.kart} />
+              <KartModell vorlage={vorlage} farbe={f.farbe} figur={figur} skin={f.figur as Skin} teile={t.kart} knochen={t.fahrerKnochen} />
               <sprite
                 ref={(sp) => {
                   t.schein = sp;
