@@ -5,10 +5,12 @@ import { figurenAmTisch } from '../kartentisch/pinguine';
 import { spiele } from '../klang';
 import { Ladekreis } from '../Ladekreis';
 import { Brett } from '../minispiele/dreckbro/Brett';
+import { DreckBroRegelwerk } from '../minispiele/dreckbro/Regelwerk';
 import stil from '../minispiele/dreckbro/DreckBro.module.css';
 import type { DreckBroSicht, DreckBroZug } from '../minispiele/dreckbro/sicht';
 import { szeneBild } from '../szenen';
 import { TurnClock, Wartebereich } from '../tisch';
+import { RegelBlattTisch, RegelKnopf } from '../tisch-regeln/TischRegeln';
 import { useTable } from '../useTable';
 import './hub-neu.css';
 import './spiel-einstieg.css';
@@ -46,6 +48,7 @@ export function DreckBroTable({
   /* Neuer Kartentisch: die Schlammbucht (kartentisch/Kartentisch.tsx,
      minispiele/dreckbro/bucht.css). Vor den fruehen Returns: Hook-Regel. */
   const [ktNeu] = useState(kartentischNeu);
+  const [regelnOffen, setRegelnOffen] = useState(false);
   const ktFiguren = figurenAmTisch(
     Array.from({ length: view?.view.sitze ?? table?.seats.length ?? 0 }, (_, seat) => {
       const x = table?.seats.find((y) => y.seat === seat);
@@ -130,7 +133,13 @@ export function DreckBroTable({
           <span>{sicht.sitze} Spieler · Pinguine einsauen</span>
         </div>
         <span style={{ marginLeft: 'auto' }}>{!ende && <TurnClock deadline={view.turnDeadline} />}</span>
+        <RegelKnopf onClick={() => setRegelnOffen(true)} />
       </header>
+      {regelnOffen && (
+        <RegelBlattTisch titel="DreckBro – Regeln" onClose={() => setRegelnOffen(false)}>
+          <DreckBroRegelwerk />
+        </RegelBlattTisch>
+      )}
 
       <Brett
         sicht={sicht}

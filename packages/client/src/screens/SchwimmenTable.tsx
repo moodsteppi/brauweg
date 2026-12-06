@@ -13,6 +13,8 @@ import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Karte, SchwimmenSicht, SchwimmenZug } from '../minispiele/schwimmen/sicht';
 import '../minispiele/maumau/maumau.css';
 import '../minispiele/schwimmen/schwimmen-tisch.css';
+import { SchwimmenRegelwerk } from '../minispiele/schwimmen/Regelwerk';
+import { RegelBlattTisch, RegelKnopf } from '../tisch-regeln/TischRegeln';
 
 /**
  * Schwimmen am Tisch mit mehreren Geräten (seit dem 05.12.2026, Tom:
@@ -54,6 +56,7 @@ export function SchwimmenTable({
 
   const [wahl, setWahl] = useState<{ seite: 'hand' | 'mitte'; index: number } | null>(null);
   const [abrechnungWeg, setAbrechnungWeg] = useState(false);
+  const [regelnOffen, setRegelnOffen] = useState(false);
   const inWertung = v?.phase === 'wertung' || v?.phase === 'ende';
   useEffect(() => {
     if (!inWertung) setAbrechnungWeg(false);
@@ -182,8 +185,13 @@ export function SchwimmenTable({
             {status}
           </span>
         </div>
-        <span className="doko-icon is-leer" aria-hidden="true" />
+        <RegelKnopf onClick={() => setRegelnOffen(true)} />
       </header>
+      {regelnOffen && (
+        <RegelBlattTisch titel="Schwimmen – Regeln" onClose={() => setRegelnOffen(false)}>
+          <SchwimmenRegelwerk regeln={v.regeln} />
+        </RegelBlattTisch>
+      )}
 
       <div className={`doko-felt seats-${Math.min(v.sitze, 6)}`}>
         <KtTisch spiel="skat" szene={szene} />
