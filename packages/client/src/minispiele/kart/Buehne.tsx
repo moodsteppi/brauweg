@@ -20,10 +20,12 @@
 
 import { useEffect, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { ACESFilmicToneMapping } from 'three';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
+import { Glanzlicht, LOOK } from './buehne/Glanzlicht';
 import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
@@ -84,12 +86,23 @@ export function KartBuehne({
   }, [strecke]);
   const licht = KURS.licht;
   return (
-    <Canvas dpr={[1, 1.75]} camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+    <Canvas
+      shadows={LOOK ? 'soft' : false}
+      dpr={[1, 1.75]}
+      camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }}
+      gl={{ antialias: true, powerPreference: 'high-performance', ...(LOOK ? { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.92 } : {}) }}
+    >
       <color attach="background" args={[licht.himmelOben]} />
-      <fog attach="fog" args={[licht.dunst, 90, 400]} />
-      <hemisphereLight args={[WARM.halbkugel, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
-      <ambientLight color={WARM.umgebung} intensity={licht.umgebung.staerke} />
-      <directionalLight color={WARM.sonne} intensity={licht.sonne.staerke + 0.2} position={licht.sonne.von as [number, number, number]} />
+      <fog attach="fog" args={[LOOK ? '#e9c9a0' : licht.dunst, LOOK ? 110 : 90, 420]} />
+      {LOOK ? (
+        <Glanzlicht rennen={rennen} />
+      ) : (
+        <>
+          <hemisphereLight args={[WARM.halbkugel, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
+          <ambientLight color={WARM.umgebung} intensity={licht.umgebung.staerke} />
+          <directionalLight color={WARM.sonne} intensity={licht.sonne.staerke + 0.2} position={licht.sonne.von as [number, number, number]} />
+        </>
+      )}
       <Himmel mitte={mitte} />
       <Wolken mitte={mitte} />
       <Strassenbau strecke={strecke} />
