@@ -1,0 +1,420 @@
+/**
+ * Die Kuhweide am Burghof-Ring (Robin, 06.12.2026: „Felder mit Weiden …
+ * die Kühe"): Kühe, die über den Weg trotten, eine Herde hinter dem Zaun,
+ * der Holzzaun selbst und die Windmühle an der Haarnadel.
+ *
+ * Es gibt kein Kuh-Modell im Golf-Satz; die Kuh ist aus Grundkörpern
+ * gebaut — rund und freundlich wie die Pinguine. Alle Kühe teilen sich
+ * ihre Stoffe (eine gemalte Fleckentextur für alle, CLAUDE.md „Context
+ * Lost"), der Zaun ist eine Instanzenschar.
+ */
+
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import {
+  CanvasTexture,
+  type Group,
+  type InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
+
+import { hindernisStand } from '../hindernisse';
+import { WAND } from '../physik';
+import type { Rennen } from '../rennen';
+import { abtastungBei, type Hindernis, imWasser, ortAufWeg, type Strecke } from '../strecke';
+import { freiVonStrecke, zufall } from './gemeinsam';
+
+// ---------------------------------------------------------------------------
+// Stoffe (einmal für alle Kühe)
+// ---------------------------------------------------------------------------
+
+let stoffe: ReturnType<typeof baueStoffe> | null = null;
+
+function baueStoffe() {
+  const leinwand = document.createElement('canvas');
+  leinwand.width = 256;
+  leinwand.height = 128;
+  const g = leinwand.getContext('2d');
+  if (g) {
+    g.fillStyle = '#fbf8f1';
+    g.fillRect(0, 0, 256, 128);
+    // Große, weiche Flecken — fest verteilt, damit jede Kuh gleich gescheckt ist.
+    g.fillStyle = '#2b2522';
+    const r = zufall(77);
+    for (let i = 0; i < 9; i += 1) {
+      const x = r() * 256;
+      const y = 20 + r() * 88;
+      g.beginPath();
+      for (let k = 0; k < 7; k += 1) {
+        const w = (k / 7) * Math.PI * 2;
+        const rad = 14 + r() * 14;
+        const px = x + Math.cos(w) * rad * 1.3;
+        const py = y + Math.sin(w) * rad * 0.8;
+        if (k === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.closePath();
+      g.fill();
+    }
+  }
+  const flecken = new CanvasTexture(leinwand);
+  flecken.colorSpace = SRGBColorSpace;
+  return {
+    fell: new MeshStandardMaterial({ map: flecken, roughness: 0.85 }),
+    weiss: new MeshStandardMaterial({ color: '#fbf8f1', roughness: 0.85 }),
+    dunkel: new MeshStandardMaterial({ color: '#2b2522', roughness: 0.8 }),
+    rosa: new MeshStandardMaterial({ color: '#f3a7b4', roughness: 0.6 }),
+    horn: new MeshStandardMaterial({ color: '#efe3c2', roughness: 0.5 }),
+    schwarz: new MeshStandardMaterial({ color: '#111111', roughness: 0.3 }),
+    glocke: new MeshStandardMaterial({ color: '#e6b33c', roughness: 0.3, metalness: 0.7, emissive: '#6b4a12', emissiveIntensity: 0.4 }),
+    pfosten: new MeshStandardMaterial({ color: '#8a6038', roughness: 0.9 }),
+    latte: new MeshStandardMaterial({ color: '#a77a4c', roughness: 0.9 }),
+  };
+}
+
+function useStoffe() {
+  stoffe ??= baueStoffe();
+  return stoffe;
+}
+
+// ---------------------------------------------------------------------------
+// Die Kuh
+// ---------------------------------------------------------------------------
+
+interface Kuhteile {
+  koerper: Group | null;
+  kopf: Group | null;
+  beine: (Group | null)[];
+  schwanz: Group | null;
+}
+
+/**
+ * Eine Kuh aus Grundkörpern. Lokal zeigt +X nach vorn (wie beim Kart).
+ * `teile` bekommt die beweglichen Gruppen, damit der Aufrufer sie bewegt.
+ */
+function Kuhkoerper({ teile }: { teile: React.RefObject<Kuhteile> }): React.JSX.Element {
+  const s = useStoffe();
+  return (
+    <group ref={(g) => void (teile.current.koerper = g)}>
+      {/* Rumpf */}
+      <mesh position={[0, 1.25, 0]} scale={[1.25, 0.68, 0.66]} material={s.fell}>
+        <sphereGeometry args={[1, 22, 14]} />
+      </mesh>
+      {/* Euter */}
+      <mesh position={[-0.35, 0.62, 0]} scale={[1, 0.7, 1]} material={s.rosa}>
+        <sphereGeometry args={[0.24, 12, 8]} />
+      </mesh>
+      {/* Beine: um die Hüfte drehbar, Hufe dunkel. */}
+      {[
+        [0.75, 0.33],
+        [0.75, -0.33],
+        [-0.75, 0.33],
+        [-0.75, -0.33],
+      ].map(([x, z], i) => (
+        <group key={i} position={[x!, 0.95, z!]} ref={(g) => void (teile.current.beine[i] = g)}>
+          <mesh position={[0, -0.42, 0]} material={s.weiss}>
+            <cylinderGeometry args={[0.14, 0.12, 0.8, 10]} />
+          </mesh>
+          <mesh position={[0, -0.86, 0]} material={s.dunkel}>
+            <cylinderGeometry args={[0.13, 0.15, 0.16, 10]} />
+          </mesh>
+        </group>
+      ))}
+      {/* Kopf am Hals: zum Grasen senkt er sich. */}
+      <group position={[1.1, 1.45, 0]} ref={(g) => void (teile.current.kopf = g)}>
+        <mesh position={[0.45, 0.12, 0]} scale={[1.05, 0.85, 0.8]} material={s.weiss}>
+          <sphereGeometry args={[0.42, 16, 12]} />
+        </mesh>
+        {/* Maul */}
+        <mesh position={[0.82, -0.02, 0]} scale={[0.7, 0.7, 1]} material={s.rosa}>
+          <sphereGeometry args={[0.3, 14, 10]} />
+        </mesh>
+        {[-1, 1].map((seite) => (
+          <group key={seite}>
+            {/* Nüstern */}
+            <mesh position={[1.02, 0, seite * 0.1]} material={s.dunkel}>
+              <sphereGeometry args={[0.04, 6, 6]} />
+            </mesh>
+            {/* Augen */}
+            <mesh position={[0.72, 0.3, seite * 0.25]} material={s.schwarz}>
+              <sphereGeometry args={[0.07, 10, 8]} />
+            </mesh>
+            {/* Hörner */}
+            <mesh position={[0.35, 0.52, seite * 0.22]} rotation={[seite * -0.5, 0, 0.2]} material={s.horn}>
+              <coneGeometry args={[0.07, 0.3, 8]} />
+            </mesh>
+            {/* Ohren */}
+            <mesh position={[0.3, 0.35, seite * 0.42]} rotation={[seite * 0.6, 0, 0]} scale={[0.6, 0.25, 1]} material={s.fell}>
+              <sphereGeometry args={[0.2, 10, 8]} />
+            </mesh>
+          </group>
+        ))}
+        {/* Glocke am Hals */}
+        <mesh position={[0.15, -0.38, 0]} material={s.glocke}>
+          <coneGeometry args={[0.13, 0.22, 10]} />
+        </mesh>
+      </group>
+      {/* Schwanz mit Quaste */}
+      <group position={[-1.2, 1.5, 0]} ref={(g) => void (teile.current.schwanz = g)}>
+        <mesh position={[-0.08, -0.4, 0]} rotation-z={-0.2} material={s.weiss}>
+          <cylinderGeometry args={[0.035, 0.035, 0.8, 6]} />
+        </mesh>
+        <mesh position={[-0.16, -0.82, 0]} material={s.dunkel}>
+          <sphereGeometry args={[0.09, 8, 6]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function neueTeile(): Kuhteile {
+  return { koerper: null, kopf: null, beine: [], schwanz: null };
+}
+
+/** Bewegt eine Kuh: Beine im Schritt, Kopf beim Grasen unten, Schwanz pendelt immer. */
+function bewege(t: Kuhteile, zeit: number, laeuft: number, versatz: number): void {
+  const schritt = Math.sin(zeit * 7 + versatz) * 0.45 * laeuft;
+  t.beine.forEach((b, i) => {
+    if (b) b.rotation.z = i === 0 || i === 3 ? schritt : -schritt;
+  });
+  if (t.koerper) t.koerper.position.y = Math.abs(Math.sin(zeit * 7 + versatz)) * 0.05 * laeuft;
+  if (t.kopf) {
+    // Grasen: Kopf weit nach unten, dabei leise kauen.
+    const unten = (1 - laeuft) * (0.95 + Math.sin(zeit * 2.2 + versatz) * 0.05);
+    t.kopf.rotation.z = -unten;
+    t.kopf.position.y = 1.45 - unten * 0.25;
+  }
+  if (t.schwanz) t.schwanz.rotation.x = Math.sin(zeit * 2.6 + versatz * 2) * 0.35;
+}
+
+/** Eine Kuh als Hindernis: Ort und Haltung kommen aus der Rennuhr. */
+export function Kuh({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
+  const ref = useRef<Group>(null);
+  const teile = useRef<Kuhteile>(neueTeile());
+  const strecke = rennen.current.strecke;
+  const laeuft = useRef(1);
+  useFrame(({ clock }, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const st = hindernisStand(h, strecke, Math.max(0, rennen.current.zeit));
+    g.position.set(st.x, st.y, st.z);
+    g.rotation.y = -st.rich;
+    // Weich zwischen Gehen und Grasen wechseln, sonst schnappt der Kopf.
+    laeuft.current += (st.wert - laeuft.current) * Math.min(1, dt * 5);
+    bewege(teile.current, clock.elapsedTime, laeuft.current, h.s);
+  });
+  return (
+    <group ref={ref} scale={1.15}>
+      <Kuhkoerper teile={teile} />
+    </group>
+  );
+}
+
+/** Eine grasende Kuh der Herde hinter dem Zaun: hebt ab und zu den Kopf und schaut. */
+function Herdenkuh({ x, y, z, dreh, versatz }: { x: number; y: number; z: number; dreh: number; versatz: number }): React.JSX.Element {
+  const teile = useRef<Kuhteile>(neueTeile());
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + versatz;
+    // Alle paar Sekunden kurz aufschauen, sonst grasen.
+    const schaut = Math.sin(t * 0.35) > 0.75 ? 1 : 0;
+    bewege(teile.current, t, 0, versatz);
+    if (teile.current.kopf && schaut) {
+      teile.current.kopf.rotation.z = 0.1;
+      teile.current.kopf.position.y = 1.45;
+    }
+  });
+  return (
+    <group position={[x, y, z]} rotation-y={dreh} scale={1.1}>
+      <Kuhkoerper teile={teile} />
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Zaun, Herde, Mühle
+// ---------------------------------------------------------------------------
+
+interface Weideplan {
+  pfosten: { x: number; y: number; z: number }[];
+  latten: { x: number; y: number; z: number; laenge: number; winkel: number }[];
+  herde: { x: number; y: number; z: number; dreh: number; versatz: number }[];
+  muehle: { x: number; z: number; dreh: number } | null;
+}
+
+/** Abstand der Zaunpfosten. */
+const PFOSTEN = 3.2;
+
+function weideplan(strecke: Strecke): Weideplan {
+  const r = zufall(4711);
+  const plan: Weideplan = { pfosten: [], latten: [], herde: [], muehle: null };
+  const L = strecke.laenge;
+  // Zaun auf beiden Seiten, wo die Strecke Weide ist — dort, wo sonst die Strohballen stünden.
+  for (const seite of [-1, 1]) {
+    let vorher: { x: number; y: number; z: number } | null = null;
+    for (let s = 0; s < L; s += PFOSTEN) {
+      const q = abtastungBei(strecke, s);
+      if (q.art !== 'weide') {
+        vorher = null;
+        continue;
+      }
+      const wand = q.halb + WAND + 0.6;
+      const o = ortAufWeg(strecke, s, seite * wand);
+      if (!freiVonStrecke(strecke, o.x, o.z, wand - 0.5)) {
+        vorher = null;
+        continue;
+      }
+      const p = { x: o.x, y: o.y, z: o.z };
+      plan.pfosten.push(p);
+      if (vorher) {
+        const dx = p.x - vorher.x;
+        const dz = p.z - vorher.z;
+        const laenge = Math.hypot(dx, dz);
+        // Nur benachbarte Pfosten verbinden; in engen Innenkurven springen die Orte.
+        if (laenge < PFOSTEN * 2.2) plan.latten.push({ x: (p.x + vorher.x) / 2, y: (p.y + vorher.y) / 2, z: (p.z + vorher.z) / 2, laenge, winkel: Math.atan2(dz, dx) });
+      }
+      vorher = p;
+    }
+  }
+  // Die Herde: hinter dem Zaun verstreut, nie im Fluss und nie auf der Fahrbahn.
+  let letzte = -Infinity;
+  for (let s = 0; s < L; s += 9) {
+    const q = abtastungBei(strecke, s);
+    if (q.art !== 'weide' || s - letzte < 18) continue;
+    const seite = r() < 0.5 ? -1 : 1;
+    const wand = q.halb + WAND + 0.6;
+    const o = ortAufWeg(strecke, s, seite * (wand + 4 + r() * 14));
+    if (!freiVonStrecke(strecke, o.x, o.z, wand + 3) || imWasser(strecke, o.x, o.z)) continue;
+    letzte = s;
+    plan.herde.push({ x: o.x, y: 0, z: o.z, dreh: r() * Math.PI * 2, versatz: r() * 20 });
+  }
+  // Die Mühle: außen an der Haarnadel, dort wo die Weide am weitesten nach Westen reicht.
+  let westen: { s: number; x: number } | null = null;
+  for (let s = 0; s < L; s += 4) {
+    const q = abtastungBei(strecke, s);
+    if (q.art === 'weide' && (!westen || q.x < westen.x)) westen = { s, x: q.x };
+  }
+  if (westen) {
+    const q = abtastungBei(strecke, westen.s);
+    for (const seite of [-1, 1]) {
+      const o = ortAufWeg(strecke, westen.s, seite * (q.halb + WAND + 16));
+      if (o.x < q.x && freiVonStrecke(strecke, o.x, o.z, q.halb + WAND + 8)) {
+        plan.muehle = { x: o.x, z: o.z, dreh: Math.atan2(o.z - q.z, o.x - q.x) };
+        break;
+      }
+    }
+  }
+  return plan;
+}
+
+const M = new Matrix4();
+const Q = new Quaternion();
+const POS = new Vector3();
+const MASS = new Vector3(1, 1, 1);
+const OBEN = new Vector3(0, 1, 0);
+
+/** Der Holzzaun als zwei Instanzenscharen: Pfosten und je zwei Latten. */
+function Zaun({ plan }: { plan: Weideplan }): React.JSX.Element {
+  const s = useStoffe();
+  const pfosten = useRef<InstancedMesh>(null);
+  const latten = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const p = pfosten.current;
+    if (p) {
+      plan.pfosten.forEach((o, i) => {
+        M.compose(POS.set(o.x, o.y + 0.65, o.z), Q.identity(), MASS.set(1, 1, 1));
+        p.setMatrixAt(i, M);
+      });
+      p.instanceMatrix.needsUpdate = true;
+    }
+    const l = latten.current;
+    if (l) {
+      plan.latten.forEach((o, i) => {
+        Q.setFromAxisAngle(OBEN, -o.winkel);
+        for (const [n, h] of [
+          [0, 0.45],
+          [1, 0.95],
+        ] as const) {
+          M.compose(POS.set(o.x, o.y + h, o.z), Q, MASS.set(o.laenge, 1, 1));
+          l.setMatrixAt(i * 2 + n, M);
+        }
+      });
+      l.instanceMatrix.needsUpdate = true;
+    }
+  }, [plan]);
+  return (
+    <group>
+      <instancedMesh ref={pfosten} args={[undefined, s.pfosten, plan.pfosten.length]}>
+        <boxGeometry args={[0.22, 1.3, 0.22]} />
+      </instancedMesh>
+      <instancedMesh ref={latten} args={[undefined, s.latte, plan.latten.length * 2]}>
+        <boxGeometry args={[1, 0.14, 0.08]} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/** Die Windmühle: Steinturm, Spitzdach, vier Flügel, die sich gemächlich drehen. */
+function Muehle({ x, z, dreh }: { x: number; z: number; dreh: number }): React.JSX.Element {
+  const fluegel = useRef<Group>(null);
+  useFrame((_, dt) => {
+    if (fluegel.current) fluegel.current.rotation.x += dt * 0.6;
+  });
+  return (
+    <group position={[x, 0, z]} rotation-y={-dreh + Math.PI}>
+      <mesh position={[0, 5, 0]}>
+        <cylinderGeometry args={[2.4, 3.3, 10, 18]} />
+        <meshStandardMaterial color="#e9dcc3" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 11.4, 0]}>
+        <coneGeometry args={[3, 3, 18]} />
+        <meshStandardMaterial color="#b4472f" roughness={0.7} />
+      </mesh>
+      {/* Tür und Fenster, zur Strecke hin. */}
+      <mesh position={[3.05, 1.2, 0]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[1.4, 2.4]} />
+        <meshStandardMaterial color="#6b4022" roughness={0.8} />
+      </mesh>
+      <mesh position={[2.62, 6.5, 0]} rotation-y={Math.PI / 2}>
+        <circleGeometry args={[0.55, 16]} />
+        <meshStandardMaterial color="#ffd77a" emissive="#ffb84a" emissiveIntensity={0.6} />
+      </mesh>
+      <group position={[2.9, 9, 0]} ref={fluegel}>
+        <mesh rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.35, 0.35, 0.8, 12]} />
+          <meshStandardMaterial color="#5a3a20" />
+        </mesh>
+        {[0, 1, 2, 3].map((n) => (
+          <group key={n} rotation-x={(n * Math.PI) / 2}>
+            <mesh position={[0.4, 3.6, 0]}>
+              <boxGeometry args={[0.12, 7, 0.18]} />
+              <meshStandardMaterial color="#5a3a20" />
+            </mesh>
+            <mesh position={[0.42, 4.1, 0.65]}>
+              <boxGeometry args={[0.05, 5.6, 1.2]} />
+              <meshStandardMaterial color="#f4ead2" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/** Alles Weide-Beiwerk, das nicht über die Strecke läuft. */
+export function WeideDeko({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
+  const plan = useMemo(() => weideplan(strecke), [strecke]);
+  if (plan.pfosten.length === 0) return null;
+  return (
+    <group>
+      <Zaun plan={plan} />
+      {plan.herde.map((k, i) => (
+        <Herdenkuh key={i} {...k} />
+      ))}
+      {plan.muehle && <Muehle {...plan.muehle} />}
+    </group>
+  );
+}

@@ -19,7 +19,7 @@ export interface Hindernisstand {
   z: number;
   /** Ausrichtung in Bogenmaß (wie `rich` beim Kart). */
   rich: number;
-  /** Fallgitter: 0 = oben, 1 = ganz unten. Fass: Drehwinkel. Heuwagen: unbenutzt. */
+  /** Fallgitter: 0 = oben, 1 = ganz unten. Fass: Drehwinkel. Heuwagen: unbenutzt. Kuh: 1 = läuft, 0 = grast. */
   wert: number;
   /** Fallgitter: Zittern vor dem Fallen (0–1). */
   warnung: number;
@@ -45,6 +45,13 @@ const FASS_WEG = 40;
 const FASS_TEMPO = 10;
 /** Heuwagen kreuzen mit 4,5 Einheiten je Sekunde. */
 const WAGEN_TEMPO = 4.5;
+/**
+ * Kühe trotten mit 2,6 Einheiten je Sekunde über den Weg, bleiben an ihrem
+ * Halteplatz `KUH_GRASEN` Sekunden stehen und trotten weiter. Langsam genug,
+ * dass man sie früh sieht und vorbeikommt; im Weg stehen sie trotzdem.
+ */
+const KUH_TEMPO = 2.6;
+const KUH_GRASEN = 3.2;
 
 export function hindernisStand(h: Hindernis, strecke: Strecke, zeit: number): Hindernisstand {
   const p = phase(h, zeit) / h.plan.takt;
@@ -94,6 +101,46 @@ export function hindernisStand(h: Hindernis, strecke: Strecke, zeit: number): Hi
         q,
       };
     }
+    case 'kuh': {
+      const t = phase(h, zeit);
+      const spanne = h.halb + 6;
+      const halt = h.plan.quer * h.halb;
+      // Wie der Heuwagen hin und her, damit nicht immer dieselbe Seite frei ist.
+      const runde = Math.floor((zeit + h.plan.versatz) / h.plan.takt);
+      const hin = runde % 2 === 0;
+      const ziel = hin ? halt : -halt;
+      const anfang = hin ? -spanne : spanne;
+      const ende = -anfang;
+      const t1 = Math.abs(ziel - anfang) / KUH_TEMPO;
+      const t2 = t1 + KUH_GRASEN;
+      const t3 = t2 + Math.abs(ende - ziel) / KUH_TEMPO;
+      let q: number;
+      let laeuft = 1;
+      if (t < t1) q = anfang + Math.sign(ziel - anfang) * t * KUH_TEMPO;
+      else if (t < t2) {
+        q = ziel;
+        laeuft = 0;
+      } else if (t < t3) q = ziel + Math.sign(ende - ziel) * (t - t2) * KUH_TEMPO;
+      else {
+        // Drüben angekommen: grasen neben dem Weg bis zum nächsten Takt.
+        q = ende;
+        laeuft = 0;
+      }
+      const o = ortAufHaupt(strecke, h.s, q);
+      return {
+        x: o.x,
+        y: o.y,
+        z: o.z,
+        rich: rich + (hin ? Math.PI / 2 : -Math.PI / 2),
+        wert: laeuft,
+        warnung: 0,
+        scharf: Math.abs(q) < h.halb + 1.2,
+        laengs: 0.8,
+        quer: 1.5,
+        s: h.s,
+        q,
+      };
+    }
   }
 }
 
@@ -114,7 +161,7 @@ function ortAufHaupt(strecke: Strecke, s: number, quer: number) {
   return { x: a.x + a.tx * r - a.tz * quer, y: a.y - a.neigung * quer, z: a.z + a.tz * r + a.tx * quer };
 }
 
-export type Treffer = 'gitter' | 'fass' | 'wagen' | null;
+export type Treffer = 'gitter' | 'fass' | 'wagen' | 'kuh' | null;
 
 /**
  * Trifft das Hindernis ein Kart an Lage (s, quer, y)? Gerechnet in
@@ -135,5 +182,8 @@ export function trifft(h: Hindernis, st: Hindernisstand, strecke: Strecke, s: nu
     case 'heuwagen':
       // Der Wagen fährt quer: seine Länge liegt quer zur Strecke.
       return Math.abs(ds) < st.laengs + 0.8 && Math.abs(dq) < st.quer + 0.8 ? 'wagen' : null;
+    case 'kuh':
+      // Die Kuh steht quer zur Fahrt: ihre Länge liegt quer zur Strecke.
+      return Math.abs(ds) < st.laengs + 0.8 && Math.abs(dq) < st.quer + 0.7 ? 'kuh' : null;
   }
 }

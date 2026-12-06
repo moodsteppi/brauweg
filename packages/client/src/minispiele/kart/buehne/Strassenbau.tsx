@@ -89,9 +89,12 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
 
   /* --- Fahrbahn je Belag --- */
   const belaege = useMemo(() => {
+    // In Tunnel und Scheune reicht der Boden bis unter die Wände (sie stehen bei halb + 0,5):
+    // Sonst blieb dazwischen ein Spalt, durch den unten die Wiese grün durchschien (Robin, 06.12.).
+    const rand = (q: Abtastung) => (q.art === 'tunnel' || q.art === 'scheune' ? 0.95 : 0);
     const mach = (b: string) =>
       alle.map((l) =>
-        band(l, { von: (q) => -q.halb, bis: (q) => q.halb, heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b, uvQuer: 4, uvLaengs: 4 }),
+        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b, uvQuer: 4, uvLaengs: 4 }),
       );
     return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde') };
   }, [alle]);

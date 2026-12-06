@@ -89,18 +89,20 @@ describe('Items', () => {
   it('Ölfleck nach hinten: wer drüberfährt, rutscht', () => {
     const r = aufgestellt();
     const ich = r.fahrer[r.ich]!;
-    setze(r, r.ich, 60, 0, 0);
+    // Auf dem Burghof: dort steht kein Fallgitter im Weg.
+    const B = strecke.sPunkte[4]!;
+    setze(r, r.ich, B + 20, 0, 0);
     ich.stotter = 0;
     ich.item = 'oel';
     ich.vorrat = 1;
     laufe(r, DT, true);
     expect(r.geschosse.some((g) => g.art === 'oel')).toBe(true);
     // Das eigene Kart weg, sonst steht es im Weg; Kalle kommt von hinten genau auf der Linie.
-    setze(r, r.ich, 200, 0, 0);
+    setze(r, r.ich, B + 200, 0, 0);
     const kalle = r.fahrer[0]!;
     kalle.stotter = 0;
     kalle.linie = 0;
-    setze(r, 0, 40, 0, 20);
+    setze(r, 0, B, 0, 20);
     laufe(r, 1.6);
     expect(kalle.kart.dreher > 0 || kalle.trefferPause > 0).toBe(true);
     expect(r.geschosse.some((g) => g.art === 'oel')).toBe(false);

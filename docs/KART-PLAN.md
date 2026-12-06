@@ -78,13 +78,16 @@ Eine Strecke bleibt eine Spline, bekommt aber mehr Möglichkeiten.
 Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht etwa 1.200–1.600 Einheiten Weg. Ein Rennen hat 3 Runden und dauert also rund 3 Minuten.
 
 ### Die Strecken (Golf-Welten)
-1. **Burghof-Ring** (Neubau, länger):
-   - Start auf dem Marktplatz, durch die Gassen mit Marktständen.
+1. **Burghof-Ring** (Neubau, länger; seit dem Abend des 06.12. rund 1.800 Einheiten, gut 65 s je Runde):
+   - Start auf dem Vorplatz, die Startgerade zielt aufs Burgtor (Robin: „man fährt erst Richtung Burg").
    - Durchs Burgtor, durch den Burghof und durch die Halle mit Rittern als Zuschauern (Tunnel).
    - Aus dem Turmfenster über eine Schanze auf die Mauerkrone.
    - Spirale runter, über die Zugbrücke mit Fallgitter.
    - Gleiter über den Burggraben.
    - Feldweg mit Heuwagen und Abkürzung durch die Scheune.
+   - **Kuhweide** (Robin: „Felder mit Weiden … die Kühe"): zwei Kuppen, Holzzaun statt Stroh, Kühe trotten über den Weg und grasen mitten darauf (Treffer = kurzer Dreher, „Muh!"), Herde hinter dem Zaun, Windmühle an der Haarnadel (`buehne/Weide.tsx`).
+   - Holzbrücke über den Fluss, Marktplatz mit Ständen, Gassen-Schikane, bergauf zum Vorplatz mit rollenden Fässern.
+   - Festschmuck wie im Konzeptbild: Wimpelketten über Vorplatz, Markt und Gasse, Fahnenmasten mit Bannern (`buehne/Festschmuck.tsx`), goldeneres Licht als beim Golf-Burghof.
 2. **Piratenbucht:**
    - Strandkurven, Holzstege über Wasser, Kanonenkugeln.
    - Abkürzung durch die Schmugglerhöhle.
@@ -171,7 +174,7 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 8. **Piratenbucht, Eisberg, Vulkangipfel.** Damit ist Pokal Eins fertig.
 9. **Feinschliff:** Leistung am iPhone, Vorschau-Flug, Siegerpodest.
 
-**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (Skin, Klang, Musik) sind auf staging. Weiter mit Schnitt 6 (Online).
+**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (#624, Skin, Klang, Musik) sind auf staging, dazu die längere Runde mit Kuhweide und Festschmuck. Weiter mit Schnitt 6 (Online).
 
 **Schnitt 5 im Kurzen:**
 - **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Golf-Pinguin je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Die fest eingebaute Golfkappe wird für alle Skins außer `basis` in den Kopf gezogen und über Eckfarben auf Kopffarbe umgefärbt (`kappeAb`). Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
