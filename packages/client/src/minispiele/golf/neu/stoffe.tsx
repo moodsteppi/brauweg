@@ -48,8 +48,13 @@ import { KACHELROLLEN, type Kachelrolle, type Kurs3d, kursVon } from './kurse3d'
 
 export const BILDER = '/golf/neu';
 
-/** Ordner eines Kurses unter `/golf/neu`; der Burghof liegt direkt darin. */
+/**
+ * Ordner eines Kurses unter `/golf/neu`; der Burghof liegt direkt darin.
+ * Ein Ordner mit führendem `/` gilt absolut. Das Kartrennen lädt so seine eigenen
+ * Modelle aus `/kart/modelle` über `useModelle`, ohne einen Golfkurs zu sein.
+ */
 export function kursordner(ordner: string): string {
+  if (ordner.startsWith('/')) return ordner;
   return ordner === '' ? BILDER : `${BILDER}/${ordner}`;
 }
 
