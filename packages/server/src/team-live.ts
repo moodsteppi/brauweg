@@ -29,6 +29,8 @@ export interface LiveSitz {
   readonly bot: boolean;
   /** Teamkonto (zaehlt nicht in den Statistiken). */
   readonly team: boolean;
+  /** Hausspieler der Hausrunden (hausrunden.ts): ein Konto mit Namen, am Tisch immer ein Bot. */
+  readonly haus: boolean;
   /** Hat die laufende Partie ausdruecklich verlassen (Sitz bleibt fuer die Punkte). */
   readonly verlassen: boolean;
 }
@@ -53,9 +55,13 @@ export interface TeamLive {
     readonly tische: number;
     readonly laufend: number;
     readonly wartend: number;
-    /** Verschiedene Konten an allen Tischen, ohne Bots, die niemanden vertreten. */
+    /**
+     * Verschiedene echte Konten an allen Tischen — OHNE Hausspieler. `/api/aktiv`
+     * zaehlt sie mit (am 06.12. waren 5 der 9 „Aktiven" auf staging Hausspieler).
+     */
     readonly menschen: number;
     readonly gaeste: number;
+    readonly hausspieler: number;
   };
   /** Je Spiel: wie viele Tische laufen/warten. */
   readonly spiele: Record<string, { readonly laufend: number; readonly wartend: number }>;
@@ -95,6 +101,7 @@ export async function teamLive(db: Db, jetzt = new Date()): Promise<TeamLive> {
             name: s.account.displayName,
             gastSeit: s.account.gastSeit,
             team: s.account.team,
+            haus: s.account.hausspieler,
           })
           .from(s.tableSeat)
           .leftJoin(s.account, eq(s.tableSeat.accountId, s.account.id))
@@ -104,6 +111,7 @@ export async function teamLive(db: Db, jetzt = new Date()): Promise<TeamLive> {
   const sitzeJeTisch = new Map<string, LiveSitz[]>();
   const menschen = new Set<string>();
   const gaeste = new Set<string>();
+  const haus = new Set<string>();
   for (const z of sitzZeilen) {
     const liste = sitzeJeTisch.get(z.tisch) ?? [];
     liste.push({
@@ -112,10 +120,12 @@ export async function teamLive(db: Db, jetzt = new Date()): Promise<TeamLive> {
       gast: z.gastSeit != null,
       bot: z.bot,
       team: z.team ?? false,
+      haus: z.haus ?? false,
       verlassen: z.verlassenAm != null,
     });
     sitzeJeTisch.set(z.tisch, liste);
-    if (z.konto) {
+    if (z.konto && z.haus) haus.add(z.konto);
+    else if (z.konto) {
       menschen.add(z.konto);
       if (z.gastSeit != null) gaeste.add(z.konto);
     }
@@ -145,7 +155,7 @@ export async function teamLive(db: Db, jetzt = new Date()): Promise<TeamLive> {
   const laufend = tische.filter((t) => t.status === 'running').length;
   return {
     stand: jetzt.toISOString(),
-    summe: { tische: tische.length, laufend, wartend: tische.length - laufend, menschen: menschen.size, gaeste: gaeste.size },
+    summe: { tische: tische.length, laufend, wartend: tische.length - laufend, menschen: menschen.size, gaeste: gaeste.size, hausspieler: haus.size },
     spiele,
     tische,
   };

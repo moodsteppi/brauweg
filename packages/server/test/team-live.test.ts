@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
@@ -44,6 +44,9 @@ test('GET /api/team/live: nur mit Schluessel, Tische mit Sitzen und Namen', asyn
   const tisch = await createTable(ctx.db, { accountId: anna.accountId, gameId: 'partykiste', seats: 4, rounds: 3 });
   await joinTable(ctx.db, tisch.id, anna.accountId);
   await joinTable(ctx.db, tisch.id, gast!.id);
+  // Ein Hausspieler (hausrunden.ts) sitzt als Bot mit Konto am Tisch — kein Mensch.
+  const [haus] = await ctx.db.insert(schema.account).values({ displayName: 'Marie', hausspieler: true }).returning();
+  await ctx.db.update(schema.tableSeat).set({ accountId: haus!.id, isBot: true }).where(and(eq(schema.tableSeat.tableId, tisch.id), eq(schema.tableSeat.seatIndex, 3)));
   // Ein beendeter Tisch gehoert nicht in den Live-Blick.
   // Von Bert: Wer einen neuen Tisch aufmacht, verlaesst seinen wartenden.
   const bert = await createVerifiedAccount(ctx, 'Bert');
@@ -64,13 +67,14 @@ test('GET /api/team/live: nur mit Schluessel, Tische mit Sitzen und Namen', asyn
   assert.equal(lt!.status, 'waiting');
   const besetzt = lt!.sitze.filter((z) => z.name);
   assert.deepEqual(
-    besetzt.map((z) => [z.name, z.gast]).sort(),
+    besetzt.map((z) => [z.name, z.gast, z.haus]).sort(),
     [
-      ['Anna', false],
-      ['Laufkunde', true],
+      ['Anna', false, false],
+      ['Laufkunde', true, false],
+      ['Marie', false, true],
     ],
   );
-  assert.deepEqual(live.summe, { tische: 1, laufend: 0, wartend: 1, menschen: 2, gaeste: 1 });
+  assert.deepEqual(live.summe, { tische: 1, laufend: 0, wartend: 1, menschen: 2, gaeste: 1, hausspieler: 1 });
   assert.deepEqual(live.spiele, { partykiste: { laufend: 0, wartend: 1 } });
   assert.doesNotMatch(mit.body, /@/, 'keine Mail-Adressen');
 });
