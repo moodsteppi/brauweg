@@ -26,6 +26,8 @@ export type { Item } from './items';
 export interface Fahrer extends Itemstand {
   name: string;
   farbe: string;
+  /** Spind-Skin als Figur (`basis`, `eisvogel`, …) — bestimmt Hut und Schal des Fahrers. */
+  figur: string;
   bot: boolean;
   /** Eigene Linie neben der Mitte (Bots). */
   linie: number;
@@ -88,16 +90,23 @@ function zufall(saat: number): () => number {
   };
 }
 
+/**
+ * Skins, die Bots tragen, in dieser Reihenfolge; die Figur des Spielers wird
+ * übersprungen, damit niemand gegen sich selbst fährt.
+ */
+const BOT_FIGUREN = ['robin', 'tom', 'mia', 'jonas', 'lea', 'eisvogel', 'basis'];
+
 const BOTS = [
   { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4, abkuerzung: true },
   { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, motor: 0.97, start: null, abkuerzung: false },
   { name: 'Ida', farbe: '#8e44c9', linie: -0.4, motor: 0.985, start: -0.3, abkuerzung: true },
 ];
 
-function neuerFahrer(name: string, farbe: string, bot: boolean, linie: number, kart: Kart): Fahrer {
+function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, linie: number, kart: Kart): Fahrer {
   return {
     name,
     farbe,
+    figur,
     bot,
     linie,
     kart,
@@ -112,16 +121,29 @@ function neuerFahrer(name: string, farbe: string, bot: boolean, linie: number, k
   };
 }
 
+/**
+ * Verteilt die Skins: Der Spieler trägt seinen, die Bots die übrigen der
+ * Reihe nach. Auch nachträglich aufrufbar, solange die Ampel steht — der
+ * eigene Skin kommt übers Netz und kann nach dem Aufbau eintreffen.
+ */
+export function figurenVerteilen(r: Rennen, figur: string): void {
+  const botFiguren = BOT_FIGUREN.filter((b) => b !== figur);
+  let n = 0;
+  r.fahrer.forEach((f, i) => {
+    f.figur = i === r.ich ? figur : (botFiguren[n++ % botFiguren.length] ?? 'basis');
+  });
+}
+
 /** Ein neues Rennen: der Spieler startet hinten (Platz 4), damit man sich nach vorn fahren muss. */
-export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false): Rennen {
+export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis'): Rennen {
   const fahrer: Fahrer[] = BOTS.map((b, i) => {
-    const f = neuerFahrer(b.name, b.farbe, true, b.linie, startKart(strecke, i, b.motor));
+    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, b.motor));
     // Bots starten verschieden gut — ein fester Plan, damit die Probe bei jedem Öffnen gleich läuft.
     f.startDruck = b.start;
     f.abkuerzung = b.abkuerzung;
     return f;
   });
-  const ich = neuerFahrer(name, farbe, autopilot, 0.8, startKart(strecke, BOTS.length));
+  const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, BOTS.length));
   if (autopilot) ich.startDruck = -0.3;
   fahrer.push(ich);
   const wuerfel: Wuerfel[] = [];
@@ -133,7 +155,9 @@ export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', au
       wuerfel.push({ x: o.x, y: o.y + 1.1, z: o.z, weg: 0 });
     }
   }
-  return { strecke, fahrer, wuerfel, geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
+  const r: Rennen = { strecke, fahrer, wuerfel, geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
+  figurenVerteilen(r, figur);
+  return r;
 }
 
 function ansagen(f: Fahrer, text: string): void {

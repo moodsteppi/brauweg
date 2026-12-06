@@ -16,6 +16,7 @@ import { type Rennen, rennenSchritt } from '../rennen';
 import { type Anzeigestand, type Steuerung, TAKT } from './gemeinsam';
 import { type Anzeigeort, anzeigeOrt } from './Karts';
 
+const NAH = import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('nah');
 const VORNE = new Vector3();
 const KAMERA_ZIEL = new Vector3();
 const BLICK = new Vector3();
@@ -35,8 +36,14 @@ export function Kamera({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; la
       // Vor dem Start kreist die Kamera um das eigene Kart wie in einer Garage. Der Blick zielt unter
       // das Kart, damit es in der oberen Hälfte steht — unten liegt das Startblatt.
       const w = clock.elapsedTime * 0.35;
-      kamera.position.set(k.x + Math.cos(w) * 7, k.y + 2.8, k.z + Math.sin(w) * 7);
-      kamera.lookAt(k.x, k.y - 1.2, k.z);
+      if (NAH) {
+        // Nur in der Entwicklung (`?nah`): dicht an den Fahrer, um Skin-Teile zu prüfen.
+        kamera.position.set(k.x + Math.cos(w) * 3, k.y + 2.1, k.z + Math.sin(w) * 3);
+        kamera.lookAt(k.x - 0.2, k.y + 1.5, k.z);
+      } else {
+        kamera.position.set(k.x + Math.cos(w) * 7, k.y + 2.8, k.z + Math.sin(w) * 7);
+        kamera.lookAt(k.x, k.y - 1.2, k.z);
+      }
       blick.current = null;
       return;
     }
