@@ -58,6 +58,7 @@
       "@brauweg/game-dreckbro": ["../game-dreckbro/src/index.ts"],
       "@brauweg/game-bauernskat": ["../game-bauernskat/src/index.ts"],
       "@brauweg/game-maumau": ["../game-maumau/src/index.ts"],
+      "@brauweg/game-schwimmen": ["../game-schwimmen/src/index.ts"],
       "@brauweg/game-easypoker": ["../game-easypoker/src/index.ts"],
       "@brauweg/game-eiland": ["../game-eiland/src/index.ts"],
       "@brauweg/game-feldherr": ["../game-feldherr/src/index.ts"],

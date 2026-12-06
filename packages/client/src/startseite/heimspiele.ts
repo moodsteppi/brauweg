@@ -8,7 +8,7 @@ import { zeichnung } from '../illustrationen';
 
 const HEIMTISCHE = new Set([
   'doppelkopf', 'wizard', 'cambio', 'feldherr', 'skat', 'mememory', 'easypoker',
-  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau',
+  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen',
 ]);
 
 export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modus[] {
@@ -23,7 +23,7 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   function extra(spiel: string, name: string, bild: string, ziel: string, kategorie: Modus['kategorie'] = 'solo') {
     extras.push({spiel, name, bild, ziel, kategorie, min: 1, max: kategorie === 'arena' ? 4 : 1});
   }
-  if (imUmfang('schwimmen')) extra('schwimmen','Schwimmen','/kartentisch/schwimmen/abend-am-see.webp','solo','karten');
+  // Schwimmen ist seit dem 05.12.2026 ein Tisch wie die anderen Kartenspiele (game-schwimmen), nicht mehr nur ein Spiel auf einem Gerät.
   if (imUmfang('browort')) {
     extras.push({spiel:'browort', name:'Browort', bild:'/hub/browort-icon.webp', kategorie:'denken', ziel:'solo', min:1, max:1,
       arten:[{id:'klassisch', name:'Klassisch'}, {id:'quadorle',name:'Quadorle'}]});

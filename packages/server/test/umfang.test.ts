@@ -526,7 +526,7 @@ test('die Release-Zeile kennt der Start ganz — keine Kennung wird als unbekann
   assert.match(umfangZeile(lies('skat,mau-mau').umfang, ['mau-mau']), /; UMFANG unbekannt: mau-mau$/);
 });
 
-test('mit der Release-Zeile: sieben Spiele spielbar, vier Titel mit Stimme — auf Webseite und App', async (t) => {
+test('mit der Release-Zeile: acht Spiele spielbar, vier Titel mit Stimme — auf Webseite und App', async (t) => {
   const s = await setup(RELEASE);
   t.after(() => s.close());
 
@@ -535,7 +535,7 @@ test('mit der Release-Zeile: sieben Spiele spielbar, vier Titel mit Stimme — a
       id: string; availability: string; abstimmbar: boolean;
     }[];
     const spielbar = liste.filter((g) => g.availability === 'playable').map((g) => g.id).sort();
-    assert.deepEqual(spielbar, ['bauernskat', 'brochess', 'doppelkopf', 'dreckbro', 'filler', 'maumau', 'skat'], plattform);
+    assert.deepEqual(spielbar, ['bauernskat', 'brochess', 'doppelkopf', 'dreckbro', 'filler', 'maumau', 'schwimmen', 'skat'], plattform);
     const bald = liste.filter((g) => g.availability === 'preview');
     assert.deepEqual(bald.map((g) => g.id).sort(), RELEASE_BALD, plattform);
     for (const titel of bald) {

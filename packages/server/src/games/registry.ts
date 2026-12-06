@@ -25,6 +25,7 @@ import { doppelkopf } from '@brauweg/game-doppelkopf';
 import { brobluff } from '@brauweg/game-brobluff';
 import { bauernskat } from '@brauweg/game-bauernskat';
 import { maumau } from '@brauweg/game-maumau';
+import { schwimmen } from '@brauweg/game-schwimmen';
 import { kegeln } from '@brauweg/game-kegeln';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
@@ -62,6 +63,7 @@ const MODULES: readonly AnyGameModule[] = [
   wuerfelglanz as unknown as AnyGameModule,
   bauernskat as unknown as AnyGameModule,
   maumau as unknown as AnyGameModule,
+  schwimmen as unknown as AnyGameModule,
 ];
 
 /**
@@ -141,7 +143,6 @@ export function umfangKennungen(): string[] {
     // Der BroweG-Bock (src/bock/) — kein Modul, kein angekündigter Modus mehr,
     // aber weiter eine Kennung, die der Umfang freischaltet.
     'mehrkampf',
-    'schwimmen', // Lokaler Tisch für bis zu neun Personen.
   ];
 }
 
@@ -277,6 +278,9 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      Dezember sperrt der Kalender es bis zu seiner Tuer; danach entscheidet
      UMFANG, in dem `maumau` seit der Vorschau steht. */
   maumau: { web: 'spielbar', app: 'spielbar' },
+  /* Seit dem 05.12.2026 auch am Tisch mit mehreren Geräten (Tom: „schwimmen
+     geht aktuell nicht Multiplayer“). Das Spiel auf einem Gerät bleibt im Client. */
+  schwimmen: { web: 'spielbar', app: 'spielbar' },
   wuerfelglanz: { web: 'spielbar', app: 'spielbar' },
   /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
      auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am
