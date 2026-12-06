@@ -365,7 +365,8 @@ test('alle 12 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', 
   // in der App spielbar (Update 1.3).
   // 11 seit dem 04.12.2026 abends: Bauernskat hat ein Modul (Tuerchen 23).
   // 10 seit dem 05.12.2026: Mau-Mau hat ein Modul (Tom).
-  assert.equal(bald.length, 10);
+  // 11 seit dem 06.12.2026: Das Kartrennen steht in der App auf „Bald“ (registry.ts, FREIGABE).
+  assert.equal(bald.length, 11);
   for (const spiel of bald) {
     assert.equal(spiel.abstimmbar, true, spiel.id);
     const res = await s.app.inject({ method: 'POST', url: `/api/games/${spiel.id}/vote`, headers: s.anna('app') });

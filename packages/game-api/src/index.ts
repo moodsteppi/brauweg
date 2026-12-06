@@ -128,6 +128,13 @@ export type GameId =
    * `legalActions` ist leer, weil ein Wurf vier freie Zahlen ist.
    */
   | 'kegeln'
+  /**
+   * Pinguin-Kartrennen (seit dem 06.12.2026): Echtzeit wie Golf und
+   * Feldherr — `currentActor` immer null, `legalActions` leer. Gefahren wird
+   * auf den Geräten, die Stände gehen als `kartfunk` am Modul vorbei über das
+   * Gateway; das Modul verwahrt Start und Zielzeiten (docs/KART-PLAN.md).
+   */
+  | 'kart'
   | 'dreckbro'
   /**
    * Cabo/Cambio: Ablegespiel mit vier verdeckten Karten, Werte minimieren.

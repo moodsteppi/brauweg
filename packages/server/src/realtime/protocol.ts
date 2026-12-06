@@ -146,6 +146,16 @@ export type ClientMessage =
   | {
       readonly v: number;
       readonly game: GameId;
+      /** Kartfunk (siehe gateway.ts): Stand der eigenen Karts, nur weitergereicht. */
+      readonly type: 'kartfunk';
+      readonly tableId: string;
+      readonly zeit: number;
+      readonly d: readonly number[];
+      readonly e?: readonly (readonly number[])[];
+    }
+  | {
+      readonly v: number;
+      readonly game: GameId;
       /**
        * Reaktion: ein Emoji ueber den Tisch. Wie der Takt bewusst KEINE
        * Aktion — kein Partiestand, kein Schnappschuss, kein Sicht-Rundruf.
@@ -400,12 +410,29 @@ export interface TaktMessage {
   readonly zuege?: number;
 }
 
+/**
+ * Weitergereichter Kartfunk (Pinguin-Kartrennen): der Stand der Karts eines
+ * Geraets. Ein Moment, kein Zustand — wie der Takt.
+ */
+export interface KartfunkMessage {
+  readonly v: number;
+  readonly game: GameId;
+  readonly type: 'kartfunk';
+  readonly tableId: string;
+  /** Sitz des Absenders — vom Server gestempelt, nie vom Client behauptet. */
+  readonly seat: number;
+  readonly zeit: number;
+  readonly d: readonly number[];
+  readonly e?: readonly (readonly number[])[];
+}
+
 export type ServerMessage =
   | ViewMessage
   | PartyMessage
   | TableMessage
   | EmoteMessage
   | TaktMessage
+  | KartfunkMessage
   | ReaktionMessage
   | ErrorMessage;
 

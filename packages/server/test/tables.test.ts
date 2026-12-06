@@ -58,6 +58,7 @@ test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen
       'brochess',
       'brobluff',
       'kegeln',
+      'kart',
       'dreckbro',
       'wuerfelglanz',
       'bauernskat',
