@@ -610,20 +610,30 @@ export function Mememory({
    * Zustand mit zweitausend Eintraegen loeste bei jeder Antwort ein
    * ueberfluessiges Neuzeichnen des Bretts aus.
    */
+  /*
+   * Auch beim ERSTEN Aufschlagen mit Tisch (`startTisch`, z. B. aus der
+   * Startseite): Bis zum 06.12.2026 lud der Bildschirm den Gurt nur im Menue,
+   * und wer direkt an den Tisch kam, bekam das Emoji. Seit es den Emoji-Knopf
+   * nicht mehr gibt, staende dort sonst gar nichts.
+   */
+  const sammlungGeladen = useRef(false);
+  const [sammlungStand, setSammlungStand] = useState(0);
   useEffect(() => {
-    if (tischId) return;
+    if (tischId && sammlungGeladen.current) return;
     let lebt = true;
     void api
       .mememorySammlung()
       .then((antwort) => {
         if (!lebt) return;
+        sammlungGeladen.current = true;
         setGurt(antwort.gurt);
         zufall.current = antwort.zufall === true;
         schloesser.current = antwort.gesperrt ?? [];
         gesammelt.current = new Set(antwort.gesammelt.map((zeile) => zeile.kennung));
+        setSammlungStand((n) => n + 1);
       })
       .catch(() => {
-        /* Ohne Gurt bleibt der Emoji-Knopf. */
+        /* Ohne Gurt gibt es keinen Knopf — die Partie laeuft trotzdem. */
       });
     return () => {
       lebt = false;
@@ -665,7 +675,9 @@ export function Mememory({
       gezogen.push(frei[Math.floor(Math.random() * frei.length)] ?? '');
     }
     setPartieGurt(gezogen.filter(Boolean));
-  }, [tischId]);
+    // `sammlungStand`: Kam man direkt an den Tisch, ist die Sammlung beim
+    // ersten Lauf noch nicht da — gezogen wird, sobald sie es ist.
+  }, [tischId, sammlungStand]);
 
   /**
    * Die Zahl am Briefkasten: wie viele Vorschlaege warten.
