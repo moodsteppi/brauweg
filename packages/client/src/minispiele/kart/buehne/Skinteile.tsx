@@ -3,19 +3,20 @@
  *
  * Die Skins gibt es nur als 2D-Bildfolgen (`public/start/gruppe/2d/`), im
  * Kart sitzt aber ein 3D-Pinguin — und der wird von hinten gesehen, wo ein
- * Frontbild nichts taugt. Also bekommt der Golf-Pinguin das, woran man jeden
+ * Frontbild nichts taugt. Also bekommt der Fahrer das, woran man jeden
  * Skin auf einen Blick erkennt, als kleine Körper: Zylinder und Fliege,
  * Schiebermütze (der Pulli war als Ring um den Bauch nicht zu erkennen), Blume und Schal, Fliegerkappe mit Brille, Bommelmütze,
- * Dreispitz. Sie hängen an den Knochen `head` und `spine`, wackeln also mit
- * der Atemanimation mit.
+ * Dreispitz. Sie hängen an den Knochen `kopf` und `rumpf` des Fahrers und
+ * gehen mit Lenken und Lehnen mit (`bewegeFahrer` in `Karts.tsx`).
  *
  * Maße im Raum des jeweiligen Knochens (vor der Figurskalierung): Der Kopf
  * hat seine Mitte etwa 0,35 über dem Kopfknochen, Halbmesser ~0,47, vorn ist
- * +Z (Schnabel). Gemessen an `golf-pinguin.glb` am 06.12.2026 — wer das
- * Modell tauscht, misst hier nach.
+ * +Z (Schnabel). Gemessen an `golf-pinguin.glb` am 06.12.2026. Seit dem
+ * Werkstatt-Pinguin (G3) gleicht `Fahrerfigur` den Unterschied mit einer
+ * Versatzgruppe aus, statt hier jedes Maß neu zu setzen.
  */
 
-import { BufferAttribute, type BufferGeometry, DoubleSide, type Material, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three';
+import { DoubleSide } from 'three';
 
 /** Kennungen wie in `startseite/lobby.ts` (`FIGUREN`); hier als Zeichenkette, damit die Bühne die Lobby nicht nachzieht. */
 export type Fahrerfigur = 'basis' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
@@ -222,109 +223,4 @@ export function Rumpfteile({ figur }: { figur: Fahrerfigur }): React.JSX.Element
     default:
       return null;
   }
-}
-
-// ---------------------------------------------------------------------------
-// Die Golfkappe weg
-// ---------------------------------------------------------------------------
-
-/** Mitte des Kopfes im Modellraum und sein Halbmesser (gemessen, siehe oben). */
-const KOPF_MITTE = { x: 0, y: 1.3, z: 0 };
-const KOPF_RADIUS = 0.46;
-/** Wohin die Kappenschale gezogen wird — knapp unter die Kopfhaut. */
-const KAPPE_INNEN = 0.43;
-/** Ab hier gehört Rot zur Kappe; darunter liegt die rote Weste, die bleibt. */
-const KAPPE_AB = 1.22;
-/** Ab hier wird der Schirm in den Kopf gezogen. */
-const SCHIRM_AB = 1.4;
-/** Kopffarbe des Pinguins (sRGB), auf die die Kappe umgefärbt wird. */
-const KOPF_FARBE = [0.16, 0.19, 0.29] as const;
-
-const umgeformt = new Map<string, BufferGeometry>();
-const umgefaerbt = new Map<string, Material>();
-
-const linear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-
-/** Die Textur als Pixelfeld, um die Farbe unter einer Ecke nachzusehen. */
-function texel(stoff: MeshStandardMaterial): ((u: number, v: number) => [number, number, number]) | null {
-  const bild = stoff.map?.image as CanvasImageSource & { width: number; height: number };
-  if (!bild?.width) return null;
-  const leinwand = document.createElement('canvas');
-  leinwand.width = bild.width;
-  leinwand.height = bild.height;
-  const g = leinwand.getContext('2d', { willReadFrequently: true });
-  if (!g) return null;
-  g.drawImage(bild, 0, 0);
-  const d = g.getImageData(0, 0, bild.width, bild.height).data;
-  return (u, v) => {
-    // glTF-Texturen stehen ungespiegelt (flipY = false): v zählt von oben.
-    const x = Math.min(bild.width - 1, Math.max(0, Math.floor(u * bild.width)));
-    const y = Math.min(bild.height - 1, Math.max(0, Math.floor(v * bild.height)));
-    const i = (y * bild.width + x) * 4;
-    return [d[i]! / 255, d[i + 1]! / 255, d[i + 2]! / 255];
-  };
-}
-
-/**
- * Der Golf-Pinguin trägt eine weinrote Kappe — fest im Modell und in
- * derselben Textur wie die Weste, also nicht einfach abnehmbar. Für jeden
- * Skin außer `basis` wird sie deshalb entfernt: Der Schirm wird auf die
- * Kopfkugel gezogen, und jede rote Ecke am Kopf bekommt eine Eckfarbe, die
- * mit der Textur multipliziert genau die Kopffarbe ergibt. Ohne diesen
- * Schritt saß der Zylinder auf der Golfkappe.
- *
- * Geometrie und Stoff entstehen je Vorlage einmal und werden von allen
- * Karts geteilt — die Textur selbst wird nie kopiert (CLAUDE.md „Context Lost").
- */
-export function kappeAb(figur: Object3D): void {
-  figur.traverse((o) => {
-    const m = o as SkinnedMesh;
-    if (!m.isSkinnedMesh) return;
-    const alt = m.geometry;
-    const stoffAlt = m.material as MeshStandardMaterial;
-    let neu = umgeformt.get(alt.uuid);
-    if (!neu) {
-      const farbeBei = texel(stoffAlt);
-      neu = alt.clone();
-      const pos = neu.getAttribute('position') as BufferAttribute;
-      const uv = neu.getAttribute('uv') as BufferAttribute | undefined;
-      const farbe = new Float32Array(pos.count * 3).fill(1);
-      const ziel = KOPF_FARBE.map(linear);
-      for (let i = 0; i < pos.count; i += 1) {
-        const y = pos.getY(i);
-        if (y < KAPPE_AB) continue;
-        const dx = pos.getX(i) - KOPF_MITTE.x;
-        const dy = y - KOPF_MITTE.y;
-        const dz = pos.getZ(i) - KOPF_MITTE.z;
-        const r = Math.hypot(dx, dy, dz);
-        if (y >= SCHIRM_AB && r > KOPF_RADIUS) {
-          const f = KOPF_RADIUS / r;
-          pos.setXYZ(i, KOPF_MITTE.x + dx * f, KOPF_MITTE.y + dy * f, KOPF_MITTE.z + dz * f);
-        }
-        if (!farbeBei || !uv) continue;
-        const [rot, gruen, blau] = farbeBei(uv.getX(i), uv.getY(i));
-        // Weinrot: kräftig rot, wenig Grün und Blau. Augen, Schnabel und Gesicht bleiben unberührt.
-        if (rot < 0.35 || gruen > 0.3 || blau > 0.33 || rot < gruen * 1.8) continue;
-        // Die Kappe ist eine Schale über dem Kopf: Sie wird knapp unter die Kopfhaut gezogen, sonst bleibt ein Wulst.
-        if (r > KAPPE_INNEN) {
-          const f = KAPPE_INNEN / r;
-          pos.setXYZ(i, KOPF_MITTE.x + dx * f, KOPF_MITTE.y + dy * f, KOPF_MITTE.z + dz * f);
-        }
-        const quelle = [linear(rot), linear(gruen), linear(blau)];
-        for (let k = 0; k < 3; k += 1) farbe[i * 3 + k] = Math.min(12, ziel[k]! / Math.max(quelle[k]!, 0.01));
-      }
-      neu.setAttribute('color', new BufferAttribute(farbe, 3));
-      neu.computeBoundingSphere();
-      umgeformt.set(alt.uuid, neu);
-    }
-    m.geometry = neu;
-    let stoff = umgefaerbt.get(stoffAlt.uuid);
-    if (!stoff) {
-      const kopie = stoffAlt.clone();
-      kopie.vertexColors = true;
-      stoff = kopie;
-      umgefaerbt.set(stoffAlt.uuid, stoff);
-    }
-    m.material = stoff;
-  });
 }

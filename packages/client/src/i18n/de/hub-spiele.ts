@@ -98,10 +98,9 @@ export default {
   'einstieg.zurueck': 'Zurück',
 
   'sammlung.kartenalbum': 'Kartenalbum',
-  'sammlung.kartenAnsehen': 'Karten ansehen',
-  'sammlung.uebersichtText': 'Alles an seinem Platz. Öffne einen Bereich, um deinen Stil zu ändern.',
   'sammlung.deinStil': 'Deine ausgewählte Ausstattung',
   'sammlung.aktuell': 'AUSGEWÄHLT',
+  'sammlung.memeHochladen': 'Meme hochladen',
   'sammlung.zurUebersicht': 'Zur Übersicht',
   'sammlung.auswahlText': 'Wähle ein Design aus deiner Sammlung. Weitere Designs findest du im Shop.',
   'sammlung.titel': 'Sammlung',

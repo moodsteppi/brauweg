@@ -372,18 +372,76 @@
 .hb .sammlung-neu[data-gezeichnet] .sam-icon.sam-bildicon {
   background-image: url('/hub/zierwerk/sammel-icons-gezeichnet.webp');
 }
-.sammlung-neu .sam-albumlink {
+/*
+ * Album-Spiele im Reiter „Alle" (06.12.2026): eine Kachel mit drei Bildern
+ * statt eines Knopfs „Karten ansehen". Dieselbe Flaeche wie die
+ * Bereichskacheln der Design-Spiele, damit beide Arten nebeneinander wie
+ * eine Sammlung aussehen.
+ */
+.sammlung-neu .sam-albumkachel {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: .55rem;
-  padding: .8rem 1rem;
-  border: 1px solid #ae925e;
-  border-radius: .65rem;
-  background: #254136;
-  color: #fff0cb;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px 10px 10px;
+  border: 1px solid #58765c;
+  border-radius: 18px;
+  background: linear-gradient(150deg, #2c4b38, #142c20 85%);
+  box-shadow: 0 5px 0 #071b1066;
+  color: #f4f7ff;
   font: inherit;
   cursor: pointer;
+}
+.sammlung-neu .sam-albumkachel:hover {
+  border-color: #e6c479;
+  background: linear-gradient(150deg, #365b40, #1a3828);
+}
+.sammlung-neu .sam-albumkachel:focus-visible {
+  outline: 3px solid #ffdc83;
+  outline-offset: 3px;
+}
+.sammlung-neu .sam-albumvorschau {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 4.5rem;
+}
+.sammlung-neu .sam-vorschaufach {
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f2218;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+.sammlung-neu .sam-vorschaufach img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sammlung-neu .sam-albumvorschau:not(.ist-gurt) .sam-vorschaufach img { object-fit: contain; padding: 4px; }
+.sammlung-neu .sam-albumvorschau .sam-partykarte {
+  justify-self: center;
+  width: 100%;
+  max-width: 4.6rem;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  font-size: 1.05rem;
+}
+.sammlung-neu .sam-albumpfeil {
+  flex: none;
+  color: #e6c479;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+/* Doppelte Klasse wie oben: `.hb-kn` setzt sonst inline-flex ohne Rand. */
+.hb.hb .sammlung-neu .sam-hochladen {
+  display: block;
+  width: fit-content;
+  margin: 0 0 14px auto;
 }
 .sammlung-neu .sam-albumraster {
   display: grid;

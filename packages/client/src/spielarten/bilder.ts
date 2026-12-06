@@ -31,8 +31,8 @@ const BILD_NAME: Readonly<Record<string, string>> = {
  * gegen den Ordner.
  */
 export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
-  // 28.11.2026: alle 25 bestellten, 256 × 256, zusammen 672 kB. Seit dem
-  // 06.12.2026 ohne `eiland-nebel`: Die Spielart gibt es nicht mehr (E1).
+  // 28.11.2026: alle 25 bestellten, 256 × 256, zusammen 672 kB. 06.12.2026:
+  // eiland-nebel entfernt — die Spielart gibt es nicht mehr (Original im Archiv).
   'doppelkopf-anfaenger',
   'doppelkopf-normal',
   'doppelkopf-standard',

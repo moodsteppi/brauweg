@@ -29,6 +29,7 @@ import { imUmfang } from '../umfang';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
+import { MememoryBotStaerke } from './MememoryBotStaerke';
 
 const GolfBahnVorschau = lazy(() => import('./GolfBahnVorschau'));
 
@@ -1371,7 +1372,7 @@ function ModusBlatt({
             {/* Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur
                 noch die offene Karte): Dann zeigt der Knopf ein Blatt mit einem
                 schon gedrückten Chip. Er bleibt, wenn es Runden zu wählen gibt. */}
-            {((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && regeln.length > 0) &&
+            {((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory')) &&
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
                 onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />
@@ -1472,6 +1473,7 @@ function ModusBlatt({
                 onWahl={runden => setWahl({ ...wahl, art, runden })}/>
             </Abschnitt>
           )}
+          {wahl.spiel === 'mememory' && config && <MememoryBotStaerke config={config} onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}/>}
           {wahl.spiel === 'maumau' && config && (
             <MauEinstellungen
               config={config}

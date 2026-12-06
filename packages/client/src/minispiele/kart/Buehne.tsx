@@ -20,11 +20,13 @@
 
 import { useEffect, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { NeutralToneMapping } from 'three';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
+import { Glanzlicht, STIMMUNG } from './buehne/Glanzlicht';
+import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
 import { Rand } from './buehne/Rand';
@@ -52,14 +54,6 @@ function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: bo
   return null;
 }
 
-/**
- * Goldeneres Licht als beim Golf-Burghof (Vergleich mit dem Konzeptbild,
- * 06.12.2026): Dort liegt warmes Nachmittagslicht auf Stein und Wiese, bei
- * uns wirkte alles kühl-mittäglich. Nur die Farben, die Stärken bleiben die
- * des Kurses — Golf behält sein Licht.
- */
-const WARM = { sonne: '#ffd9a0', umgebung: '#fff0d8', halbkugel: '#ffe9c8' } as const;
-
 export function KartBuehne({
   rennen,
   steuerung,
@@ -82,15 +76,18 @@ export function KartBuehne({
     }
     return [x / strecke.proben.length, z / strecke.proben.length];
   }, [strecke]);
-  const licht = KURS.licht;
   return (
-    <Canvas dpr={[1, 1.75]} camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
-      <color attach="background" args={[licht.himmelOben]} />
-      <fog attach="fog" args={[licht.dunst, 90, 400]} />
-      <hemisphereLight args={[WARM.halbkugel, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
-      <ambientLight color={WARM.umgebung} intensity={licht.umgebung.staerke} />
-      <directionalLight color={WARM.sonne} intensity={licht.sonne.staerke + 0.2} position={licht.sonne.von as [number, number, number]} />
-      <Himmel mitte={mitte} />
+    <Canvas
+      shadows="soft"
+      dpr={[1, 1.75]}
+      camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }}
+      // Neutral statt ACES: ACES entsättigt helle Flächen, das Bild wirkte milchig (Robin, 06.12.2026).
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: STIMMUNG.belichtung }}
+    >
+      <color attach="background" args={[STIMMUNG.himmel.horizont]} />
+      <fog attach="fog" args={[STIMMUNG.dunst.farbe, STIMMUNG.dunst.von, STIMMUNG.dunst.bis]} />
+      <Glanzlicht rennen={rennen} />
+      <Himmel mitte={mitte} abend={STIMMUNG.himmel} />
       <Wolken mitte={mitte} />
       <Strassenbau strecke={strecke} />
       <Deko strecke={strecke} />

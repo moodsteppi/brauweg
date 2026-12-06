@@ -92,10 +92,9 @@ export default {
   'einstieg.zurueck': 'Back',
 
   'sammlung.kartenalbum': 'Card album',
-  'sammlung.kartenAnsehen': 'View cards',
-  'sammlung.uebersichtText': 'Everything in its place. Open a category to change your style.',
   'sammlung.deinStil': 'Your equipped designs',
   'sammlung.aktuell': 'EQUIPPED',
+  'sammlung.memeHochladen': 'Upload meme',
   'sammlung.zurUebersicht': 'Back to overview',
   'sammlung.auswahlText': 'Choose a design from your collection. Find more designs in the shop.',
   'sammlung.titel': 'Collection',
