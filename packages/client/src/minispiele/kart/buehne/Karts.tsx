@@ -516,6 +516,8 @@ interface Teile {
   luftVorher: boolean;
   vyVorher: number;
   dreherVorher: number;
+  /** Tempo im letzten Bild — bricht es schlagartig ein, ist das Kart in eine Wand gekracht. */
+  tempoVorher: number;
   rettungVorher: number;
 }
 
@@ -550,6 +552,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       luftVorher: false,
       vyVorher: 0,
       dreherVorher: 0,
+      tempoVorher: 0,
       rettungVorher: 0,
     })),
   );
@@ -607,6 +610,14 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
         if (ich) stossen(0.6);
       }
       t.dreherVorher = k.dreher;
+      // Wandcrash (physik.ts: frontal bleiben höchstens 45 % vom Tempo): Staub und ein Stoß, damit man ihn spürt.
+      // Nur am eigenen Kart: Fremde Karts kommen über den Funk, deren Tempo springt auch beim Angleichen.
+      if (ich && !k.luft && k.dreher <= 0 && ort.rettung < 0 && t.tempoVorher - k.tempo > 9) {
+        const wucht = Math.min(1, (t.tempoVorher - k.tempo) / 20);
+        staubwolke(pools, k.x, k.boden, k.z, k.rich, 3 + Math.round(wucht * 5), farben.staub, farben.gelb, wucht);
+        stossen(0.35 + wucht * 0.4);
+      }
+      t.tempoVorher = k.tempo;
       if (t.kranz) {
         t.kranz.visible = k.dreher > 0;
         if (k.dreher > 0) t.kranz.rotation.y = clock.elapsedTime * 7;

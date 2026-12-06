@@ -195,6 +195,12 @@ const HUEPF_LENKEN = 0.5;
 export const RETTUNG = 1.9;
 /** Außerhalb dieses Abstands zur Fahrbahnkante steht die Strohballenwand (Standard-Abschnitt). */
 export const WAND = 4.5;
+/** Halbe Kartbreite: Die Wand stößt an der Flanke an, nicht an der Kartmitte. */
+export const KART_HALB = 0.8;
+/** Bis zu diesem Einfallswinkel (rad, ~29°) schleift das Kart an der Wand entlang, darüber kracht es. */
+export const SCHLEIF_WINKEL = 0.5;
+/** Tempoverlust je Sekunde, solange das Kart an der Wand entlangschleift. */
+const SCHLEIF_REIBUNG = 5;
 
 /** Die Driftstufe 0–3 aus der Ladung. */
 export function stufe(ladung: number): number {
@@ -526,19 +532,39 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   let l = fl.lage;
 
   // --- Wand ---
-  const grenze = erlaubt(l);
+  // Gemessen an der Flanke: Mit der Kartmitte steckte das Kart halb in der Wand, bevor es anstieß.
+  const grenze = erlaubt(l) - KART_HALB;
   if (Math.abs(l.quer) > grenze && !fl.auchAnders) {
-    // Zurück an die Wand, Tempo halbieren, Richtung zur Fahrbahn hin abprallen lassen.
     const zuviel = Math.abs(l.quer) - grenze;
     const seite = Math.sign(l.quer);
     k.x -= -l.tz * seite * zuviel;
     k.z -= l.tx * seite * zuviel;
     const bahn = Math.atan2(l.tz, l.tx);
-    // Rückwärts an die Wand: nicht umdrehen, nur abbremsen.
-    if (k.tempo > 0) k.rich = bahn + winkelDiff(k.rich, bahn) * 0.3;
-    k.fahrt = k.rich;
-    k.tempo *= 0.55;
-    driftEnde(k, false);
+    // Die Wandrichtung, die der Fahrt am nächsten liegt — man kann auch rückwärts an der Wand entlang.
+    const entlang = Math.abs(winkelDiff(k.fahrt, bahn)) <= Math.PI / 2 ? bahn : bahn + Math.PI;
+    // 0 = parallel zur Wand, π/2 = frontal.
+    const einfall = Math.abs(winkelDiff(k.fahrt, entlang));
+    // Robin, 07.12.2026: „wenn man leicht berührt, schleift man dran, bei frontal oder sehr rein Crash und
+    // stehen“. Vorher halbierte jede Berührung das Tempo — in jedem Bild, also klebte man sofort fest.
+    if (einfall < SCHLEIF_WINKEL) {
+      // Schleifen: Die Fahrt läuft an der Wand entlang, verloren geht nur der Anteil in die Wand hinein
+      // und etwas Reibung. Die Nase dreht weich mit, sonst schnappte das Kart sichtbar in die Wandrichtung.
+      k.fahrt = entlang;
+      k.rich = entlang + winkelDiff(k.rich, entlang) * 0.6;
+      k.tempo *= 1 - Math.sin(einfall) * 0.8;
+      k.tempo = Math.sign(k.tempo) * Math.max(0, Math.abs(k.tempo) - SCHLEIF_REIBUNG * dt);
+      if (einfall > 0.25) driftEnde(k, false);
+    } else {
+      // Krachen: fast stehen, ein Stück zurückfedern und die Nase halb zur Wand drehen, damit man
+      // ohne Rückwärtsgang wieder wegkommt (im Stand lenkt das Kart kaum, siehe `griff`).
+      const steil = (einfall - SCHLEIF_WINKEL) / (Math.PI / 2 - SCHLEIF_WINKEL);
+      k.tempo *= 0.45 - 0.35 * steil;
+      k.x -= -l.tz * seite * 0.3;
+      k.z -= l.tx * seite * 0.3;
+      if (k.tempo >= 0) k.rich = entlang + winkelDiff(k.rich, entlang) * 0.5;
+      k.fahrt = entlang;
+      driftEnde(k, false);
+    }
     fl = fahrLage(strecke, k, k.x, k.z);
     l = fl.lage;
   }
