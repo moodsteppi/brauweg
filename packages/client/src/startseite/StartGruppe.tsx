@@ -1368,7 +1368,10 @@ function ModusBlatt({
                 eine eigene Zeile und dieselbe Breite. Das Zahnrad allein war zu
                 klein, um gefunden zu werden (Tom, 05.12.2026). */}
             <div className="sg-wahlknoepfe">
-            {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && regeln.length > 0) &&
+            {/* Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur
+                noch die offene Karte): Dann zeigt der Knopf ein Blatt mit einem
+                schon gedrückten Chip. Er bleibt, wenn es Runden zu wählen gibt. */}
+            {((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && regeln.length > 0) &&
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
                 onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />

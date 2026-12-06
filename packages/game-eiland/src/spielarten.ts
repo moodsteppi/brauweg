@@ -1,20 +1,18 @@
 /**
- * Die Spielarten von Eiland — offene Karte und Nebel (Robin, 28.11.2026;
- * `GameMeta.spielarten` in game-api). Die erste ist die Vorgabe des
- * Einstiegs.
+ * Die Spielarten von Eiland — seit dem 06.12.2026 nur noch die offene Karte.
  *
- * Bis hierher spielte die Mitspielersuche immer im Nebel: Sie baute ihren
- * Tisch mit `defaultConfig()`, und dort steht `variante: 'nebel'`. Jetzt
- * schickt der Bildschirm die gewaehlte Spielart mit, und die Schlange fuehrt
- * je `variante` einen Topf. `klar` steht vorn, weil der Nutzerwunsch vom
- * 04.09.2026 die offene Karte als Einstieg will (Eiland.tsx).
+ * Bis dahin gab es daneben den Nebel (Robin, 28.11.2026). Er ist gestrichen
+ * (docs/EILAND-UEBERARBEITUNG-2026-12-06.md, E1): Seit die Karte frei
+ * gewuerfelt und auf Fairness geprueft wird, soll man sie auch sehen.
+ *
+ * Die Liste bleibt trotzdem, mit einem Eintrag: Die Plattform fuehrt je
+ * Spielart einen Topf in der Suche und zeigt die Spielart am Tisch, und ein
+ * Spiel, das seine einzige Spielart nicht mehr nennt, fiele dort in den Topf
+ * ohne Spielart — getrennt von jeder App, die noch `klar` schickt.
  */
 
 import { type Spielart, spielartAus } from '@brauweg/game-api';
 
 import { DEFAULT_REGELN } from './regeln.js';
 
-export const SPIELARTEN: readonly Spielart[] = [
-  spielartAus('klar', DEFAULT_REGELN),
-  spielartAus('nebel', DEFAULT_REGELN),
-];
+export const SPIELARTEN: readonly Spielart[] = [spielartAus('klar', DEFAULT_REGELN)];

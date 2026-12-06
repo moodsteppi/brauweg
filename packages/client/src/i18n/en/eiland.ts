@@ -16,18 +16,11 @@ export default {
   'eiland.zurueckZurSpielseite': 'Back to all games',
   'eiland.menue.suchen': 'Find online match…',
   'eiland.menue.text':
-    'Claim land, collect ornaments and beat the other player to it. You both move at the same time – and whoever wants the same field has to fight for it.',
-  'eiland.ki.titel': 'Against the AI',
-  'eiland.ki.hinweis': 'Choose the game mode here.',
+    'Claim land, collect ornaments and beat the other player to it. You both move at the same time – and whoever wants the same field has to outbid the other.',
   'eiland.ki.spielen': 'Play against the AI',
-  'eiland.spielart': 'Game mode',
-  'eiland.spielart.klar': 'Open map',
-  'eiland.spielart.nebel': 'In the fog',
-  'eiland.spielart.klar.text': 'The whole island lies open – for both of you.',
-  'eiland.spielart.nebel.text': 'You see your territory and three fields beyond it.',
   'eiland.anleitung': 'How to play',
   'eiland.anleitung.titel': 'How to play Eiland',
-  'eiland.anleitung.unter': 'Rules, ornaments, two game modes',
+  'eiland.anleitung.unter': 'Rules and ornaments',
 
   // Tisch wird aufgebaut
   'eiland.aufbau.titel': 'Setting up the table',
@@ -36,29 +29,31 @@ export default {
 
   // Karte
   'eiland.zurueck': 'Back',
-  'eiland.runde.nebel': 'Fog · Round',
-  'eiland.runde.offen': 'Open · Round',
-  'eiland.einsatz.aria.eins': 'One field at stake',
-  'eiland.einsatz.aria.mehr': '{n} fields at stake',
-  'eiland.einsatz.text.eins': '{n} field at stake',
-  'eiland.einsatz.text.mehr': '{n} fields at stake',
+  'eiland.runde.aria': 'Round {n}',
   'eiland.zugSteht': 'Your move is in.',
+  'eiland.gesetzt.eins': 'One tile placed',
+  'eiland.gesetzt.mehr': '{n} tiles placed',
   'eiland.wartetAufGegner': 'Waiting for your opponent…',
-  'eiland.offen.eins': 'One field left',
-  'eiland.offen.mehr': '{n} fields left',
+  'eiland.offen.eins': 'One tile left',
+  'eiland.offen.mehr': '{n} tiles left',
   'eiland.wirdGesendet': 'Sending…',
   'eiland.passen': 'Pass',
   'eiland.abgeben': 'Submit',
   'eiland.zuruecksetzen': 'Reset',
 
   // Felder für Vorlesegeräte
-  'eiland.feld.unbekannt': 'Unknown field',
   'eiland.feld.wasser': 'Water',
   'eiland.feld.berg': 'Mountain',
   'eiland.feld.wiese': 'Meadow',
+  'eiland.feld.fluss': 'River',
   'eiland.feld.frei': 'free',
   'eiland.feld.eigen': 'your territory',
   'eiland.feld.fremd': "opponent's territory",
+  'eiland.feld.umkaempft': 'contested',
+  'eiland.feld.befestigt': 'fortified',
+  'eiland.feld.bruecke': 'with bridge',
+  'eiland.feld.kacheln.eins': 'one tile placed',
+  'eiland.feld.kacheln.mehr': '{n} tiles placed',
   'eiland.feld.stadt': 'town',
   'eiland.feld.brunnen': 'well',
   'eiland.feld.bauStadt': 'with collected town',
@@ -68,7 +63,10 @@ export default {
   'eiland.du': 'You',
   'eiland.ki': 'AI',
   'eiland.gegner': 'Opponent',
-  'eiland.jeRunde': '{n}/round',
+  'eiland.jeRunde': '{n} fields per round',
+  'eiland.haeuser.eins': '{n} house',
+  'eiland.haeuser.mehr': '{n} houses',
+  'eiland.hatAbgegeben': 'has submitted',
   'eiland.unentschieden': 'Draw',
   'eiland.gewonnen': 'You won!',
   'eiland.verloren': 'You lost',
@@ -76,22 +74,22 @@ export default {
 
   // Regelblatt
   'eiland.regel.titel': 'Rules',
-  'eiland.regel.start': 'Each player starts with one field in their corner of the island.',
+  'eiland.regel.start': 'Each player starts in their corner of the island. The corner is fortified and stays theirs for good.',
   'eiland.regel.runde':
-    'Each round you take one free meadow field bordering your territory – plus one more field for every ornament you have collected.',
+    "Each round you get tiles: one, plus one for every ornament on your land. Place them on fields at your border and on your own land - several on the same field if you like. Tiles you don't place are lost.",
   'eiland.regel.grenze':
-    "Water and mountains belong to no one. You can't take your opponent's territory: that's where your border is.",
+    'Water and mountains belong to no one. A free field costs one tile, a river field two - a bridge goes up there.',
   'eiland.regel.gleichzeitig':
-    "You both choose <b>at the same time</b>, without seeing the other's choice. If both want the same field, there's a fight for it – the odds are fifty-fifty. Whoever loses gets no further at that spot; fields behind it stay free.",
-  'eiland.regel.einsatz':
-    "Fields you <b>don't place</b> in a round are your stake: one of them flies onto each contested field. If only one of you has one, they win the field for sure; if both do, it's a coin toss again. Contested fields are resolved in random order until the stakes run out – the rest stays fifty-fifty.",
-  'eiland.regel.ende': 'The game ends when no one can go anywhere anymore.',
+    "You place <b>at the same time</b>, without seeing the other's tiles. Whoever puts more on a free field takes it. On a tie it becomes <b>contested</b> - half and half, until one of you puts more than the other.",
+  'eiland.regel.erobern':
+    'Enemy land defends itself with one tile plus everything its owner placed on it this round. Whoever puts <b>more</b> conquers it - ornament included. A bridge has no defence of its own.',
+  'eiland.regel.verstaerken':
+    "Two tiles on one of your fields <b>fortify</b> it, as long as it isn't attacked this round. No one can conquer fortified land. Bridges can't be fortified.",
+  'eiland.regel.ende':
+    "Once neither of you can reach anything of the other's, the rest is shared out: each gets what only they can reach. The game also ends as soon as the win is certain.",
   'eiland.regel.ornamente.titel': 'Ornaments',
   'eiland.regel.ornamente':
-    'Towns and wells are scattered across the island. Whoever takes the field one stands on takes one more field per round from then on. There are always four on the map – for each one collected, a new one appears.',
-  'eiland.regel.spielarten.titel': 'Two game modes',
-  'eiland.regel.spielarten':
-    "<b>In the fog</b> you see your territory and three fields beyond it; everything else lies grey – for your opponent too. On the <b>open map</b> you both see the whole island. What's on the other player's slip stays secret either way.",
+    'Towns and wells are scattered across the island. Whoever takes the field one stands on gets one more tile per round from then on - until it is conquered. For every one taken, a new one appears.',
   'eiland.regel.ziel.titel': 'Goal',
   'eiland.regel.ziel': 'Whoever holds the most fields at the end wins.',
 } satisfies Woerterbuch;
