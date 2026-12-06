@@ -95,6 +95,11 @@ export const GRAS = 0;
 export const WASSER = 1;
 /** Berg. Wie Wasser — nur zum Ansehen anders. */
 export const BERG = 2;
+/**
+ * Fluss. Einnehmbares Land wie Gras, aber wer es frisch nimmt, baut eine
+ * Bruecke und zahlt dafuer eine Kachel mehr (Regeln in partie.ts).
+ */
+export const FLUSS = 3;
 
 /** So viele Ornamentarten gibt es: Stadt und Brunnen. Reine Zeichnung. */
 export const ORNAMENTARTEN = 2;

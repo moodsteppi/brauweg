@@ -23,12 +23,15 @@
 
 import {
   type EilandAusgang,
+  type EilandAutoEndeFeld,
   type EilandPartie,
   istBereit,
   kontingent,
+  preis,
   sieger,
   sitzeVon,
   waehlbare,
+  ziele,
 } from './partie.js';
 import type { EilandVariante } from './regeln.js';
 
@@ -54,7 +57,7 @@ export interface EilandSicht {
    * welchem Tisch man eigentlich sitzt.
    */
   readonly variante: EilandVariante;
-  /** Gelaende je Platz (0 Gras, 1 Wasser, 2 Berg), null im Nebel. */
+  /** Gelaende je Platz (0 Gras, 1 Wasser, 2 Berg, 3 Fluss), null im Nebel. */
   readonly gelaende: readonly (number | null)[];
   /** Ornamentart je Platz, null wenn keins da ist ODER das Feld im Nebel liegt. */
   readonly ornament: readonly (number | null)[];
@@ -66,6 +69,20 @@ export interface EilandSicht {
   readonly bauwerk: readonly (number | null)[];
   /** Wem ein Platz gehoert — nur fuer sichtbare Plaetze, sonst null. */
   readonly besitzer: readonly (number | null)[];
+  /**
+   * Stufe je Platz: 0 frei, 1 eingenommen, 2 verstaerkt (fuer immer eigen).
+   * Gefiltert wie `besitzer` (0 im Nebel). Seit dem 06.12.2026.
+   */
+  readonly stufe: readonly number[];
+  /** Umkaempft (halb/halb) je Platz. Gefiltert wie `besitzer`. */
+  readonly umkaempft: readonly boolean[];
+  /** Bruecke je Platz: ein eingenommenes Flussfeld. Gefiltert wie `besitzer`. */
+  readonly bruecke: readonly boolean[];
+  /**
+   * Bandrichtungen je Flussfeld, Bitmaske 1 oben, 2 rechts, 4 unten,
+   * 8 links; 0 ohne Fluss oder im Nebel. Reine Zeichnung.
+   */
+  readonly flussRichtungen: readonly number[];
   /** Grauton je Platz, fuer die Zeichnung verdeckter Felder. */
   readonly grau: readonly number[];
   readonly punkte: Readonly<Record<number, number>>;
@@ -75,14 +92,38 @@ export interface EilandSicht {
   readonly bereit: Readonly<Record<number, boolean>>;
   /** Die eigene, noch geheime Auswahl. Bei Zuschauern leer. */
   readonly wahl: readonly number[];
-  /** Was jetzt anwaehlbar waere. Der Client rechnet das nicht selbst aus. */
+  /**
+   * Freie oder umkaempfte Felder am eigenen Rand: Einnehmen. Der Client
+   * rechnet das nicht selbst aus. Leer nach der Abgabe und fuer Zuschauer.
+   */
   readonly waehlbar: readonly number[];
+  /** Gegnerische Stufe-1-Felder am eigenen Rand: Erobern (Bruecken eingeschlossen). */
+  readonly angreifbar: readonly number[];
+  /**
+   * Eigene Stufe-1-Felder: Kacheln darauf verteidigen, ab zwei verstaerken
+   * sie (ausser auf einer Bruecke — dort nur Verteidigung).
+   */
+  readonly verstaerkbar: readonly number[];
+  /**
+   * Was ein Feld den eigenen Sitz ohne Gegenwehr kostet, damit etwas geschieht
+   * (Einnehmen 1, Fluss ohne Bruecke 2, Erobern 2, Bruecke 1, Verstaerken 2),
+   * 0 wo man nichts bewirkt. Je Platz; bei Zuschauern ueberall 0.
+   */
+  readonly preis: readonly number[];
   readonly runde: number;
   /** Ausgang der letzten Runde, auf das Sichtbare beschnitten. */
   readonly letzte: EilandAusgang | null;
   readonly fertig: boolean;
   readonly sieger: number | null;
   readonly leftSeats: readonly number[];
+  /**
+   * Was das automatische Ende verteilt hat, in Wellen (E2) — nur nach einem
+   * solchen Ende, sonst null. Wie bei Filler: Die Partie ist entschieden, der
+   * Rest wird abgeholt, und der Bildschirm spielt das als Welle ab.
+   */
+  readonly autoEnde: readonly EilandAutoEndeFeld[] | null;
+  /** Freie Felder, die nach dem automatischen Ende niemandem gehoeren; sonst null. */
+  readonly autoEndeNeutral: readonly number[] | null;
   /** true = neutrale Zuschauersicht. */
   readonly zuschauer: boolean;
 }
@@ -153,9 +194,10 @@ function beschneide(ausgang: EilandAusgang, sichtbar: readonly boolean[]): Eilan
   };
   return {
     runde: ausgang.runde,
+    felder: ausgang.felder.filter((f) => sichtbar[f.platz]),
     kaempfe: ausgang.kaempfe.filter((k) => sichtbar[k.platz]),
-    // Die Einsaetze bleiben vollstaendig: dass der Gegner Felder
-    // zurueckgehalten hat, sieht man an seinem Kontingent ohnehin.
+    // Die verfallenen Kacheln bleiben vollstaendig: wie viele der Gegner
+    // gesetzt hat, sieht man an seinem Kontingent ohnehin.
     reserve: ausgang.reserve,
     genommen: filterKarte(ausgang.genommen),
     verfallen: filterKarte(ausgang.verfallen),
@@ -169,12 +211,46 @@ function beschneide(ausgang: EilandAusgang, sichtbar: readonly boolean[]): Eilan
   };
 }
 
+/**
+ * Stufe, Umkaempft, Bruecke und Flussband — gefiltert wie der Besitz.
+ *
+ * Die Flussrichtungen gehen mit dem Gelaende: Ein Band im Nebel verriete,
+ * wo ein Fluss liegt.
+ */
+function brettLagen(
+  partie: EilandPartie,
+  sichtbar: readonly boolean[],
+): Pick<EilandSicht, 'stufe' | 'umkaempft' | 'bruecke' | 'flussRichtungen'> {
+  const fluss = partie.flussRichtungen;
+  return {
+    stufe: partie.stufe.map((s, platz) => (sichtbar[platz] ? s : 0)),
+    umkaempft: partie.umkaempft.map((u, platz) => sichtbar[platz] === true && u),
+    bruecke: partie.bruecke.map((b, platz) => sichtbar[platz] === true && b),
+    flussRichtungen: partie.gelaende.map((_, platz) =>
+      sichtbar[platz] ? (fluss?.[platz] ?? 0) : 0,
+    ),
+  };
+}
+
 function grundsicht(
   partie: EilandPartie,
   ich: number | null,
 ): Omit<
   EilandSicht,
-  'gelaende' | 'ornament' | 'bauwerk' | 'besitzer' | 'wahl' | 'waehlbar' | 'letzte'
+  | 'gelaende'
+  | 'ornament'
+  | 'bauwerk'
+  | 'besitzer'
+  | 'stufe'
+  | 'umkaempft'
+  | 'bruecke'
+  | 'flussRichtungen'
+  | 'wahl'
+  | 'waehlbar'
+  | 'angreifbar'
+  | 'verstaerkbar'
+  | 'preis'
+  | 'letzte'
 > {
   const kontingente: Record<number, number> = {};
   const bereit: Record<number, boolean> = {};
@@ -197,6 +273,12 @@ function grundsicht(
     fertig: partie.fertig,
     sieger: sieger(partie),
     leftSeats: partie.leftSeats,
+    /*
+     * Nach dem Ende ohne Filter: Die Verteilung betrifft das Brett, das ab
+     * jetzt ohnehin jeder sieht, und eine halbe Welle ergaebe kein Bild.
+     */
+    autoEnde: partie.autoEnde ?? null,
+    autoEndeNeutral: partie.autoEndeNeutral ?? null,
     zuschauer: ich === null,
   };
 }
@@ -216,8 +298,12 @@ export function sichtFuer(partie: EilandPartie, sitz: number): EilandSicht {
     ornament: partie.ornament.map((o, platz) => (sichtbar[platz] ? o : null)),
     bauwerk: partie.bauwerk.map((b, platz) => (sichtbar[platz] ? b : null)),
     besitzer: partie.besitzer.map((b, platz) => (sichtbar[platz] ? b : null)),
+    ...brettLagen(partie, sichtbar),
     wahl: partie.wahl[sitz] ?? [],
     waehlbar: waehlbare(partie, sitz),
+    angreifbar: partie.bereit[sitz] ? [] : [...ziele(partie, sitz).angreifen],
+    verstaerkbar: partie.bereit[sitz] ? [] : [...ziele(partie, sitz).eigene],
+    preis: partie.gelaende.map((_, platz) => (sichtbar[platz] ? preis(partie, sitz, platz) : 0)),
     letzte: partie.letzte ? beschneide(partie.letzte, sichtbar) : null,
   };
 }
@@ -243,8 +329,12 @@ export function zuschauerSicht(partie: EilandPartie): EilandSicht {
     ornament: partie.ornament.map((o, platz) => (besetzt[platz] ? o : null)),
     bauwerk: partie.bauwerk.map((b, platz) => (besetzt[platz] ? b : null)),
     besitzer: partie.besitzer,
+    ...brettLagen(partie, besetzt),
     wahl: [],
     waehlbar: [],
+    angreifbar: [],
+    verstaerkbar: [],
+    preis: partie.gelaende.map(() => 0),
     letzte: partie.letzte ? beschneide(partie.letzte, besetzt) : null,
   };
 }

@@ -11,6 +11,7 @@ export {
 } from './regeln.js';
 export {
   BERG,
+  FLUSS,
   GRAS,
   ORNAMENTARTEN,
   WASSER,
@@ -27,18 +28,26 @@ export {
   LEERRUNDEN_MAX,
   type EilandAktion,
   type EilandAusgang,
+  type EilandAutoEndeFeld,
+  type EilandErgebnis,
+  type EilandFeldAusgang,
   type EilandPartie,
+  type EilandZiele,
   amZug,
   erlaubteZuege,
   erstellePartie,
   fristAbgelaufen,
   fuehreAus,
   istBereit,
+  istLand,
   kontingent,
   platzierungen,
+  preis,
+  reichweite,
   sieger,
   sitzeVon,
   waehlbare,
+  ziele,
 } from './partie.js';
 export { type EilandSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 export { botZug } from './bot.js';

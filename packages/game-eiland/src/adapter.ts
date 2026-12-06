@@ -56,7 +56,7 @@ import { SPIELARTEN } from './spielarten.js';
  * aendert. Der Server kennt den Inhalt nicht, muss einen unlesbaren Snapshot
  * aber als Fehler erkennen koennen, statt ihn falsch zu deuten.
  */
-const SNAPSHOT_VERSION = 4;
+const SNAPSHOT_VERSION = 5;
 
 type GespeichertePartie = EilandPartie & { readonly v: number };
 
@@ -225,6 +225,51 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
           reserve: letzte.reserve ?? {},
           kaempfe: letzte.kaempfe.map((k) => ({ ...k, einsatz: k.einsatz ?? [] })),
         },
+      };
+    }
+    /*
+     * Version 5 (06.12.2026) ist das Gebote-Modell: Stufen, Umkaempft,
+     * Bruecken, Kacheln statt Felder, kein Muenzwurf mehr. Eine Partie, die
+     * den Deploy im Snapshot ueberlebt, wird UMGEZOGEN und nicht beendet —
+     * das geht verlustfrei, weil der alte Stand eine Teilmenge des neuen ist:
+     * Jedes besetzte Feld ist ein eingenommenes (Stufe 1), es gab weder
+     * Umkaempftes noch Bruecken (Fluesse kamen erst mit derselben Fassung),
+     * und das Einkommen sind die Haeuser auf eigenem Land, die frueher
+     * `gesammelt` hiessen. Zwei Dinge fallen weg: der Zettel der laufenden
+     * Runde (er war nach den alten Regeln gefuellt — mit Vorstoessen ueber
+     * mehrere Felder, die es nicht mehr gibt; abgeben muss man neu) und die
+     * letzte Rundenmeldung (ohne `felder`, die der Bildschirm jetzt liest).
+     * Ein Tisch, der mitten in der Partie abstuerzt, waere schlimmer als
+     * eine Runde, die man noch einmal abgibt.
+     */
+    if (v < 5) {
+      const { kaempfe: _k, kampfZeiger: _z, ...ohneMuenzen } = alt as EilandPartie & {
+        kaempfe?: unknown;
+        kampfZeiger?: unknown;
+      };
+      const sitze = Object.keys(alt.punkte).map(Number);
+      const wahl: Record<number, readonly number[]> = {};
+      const bereit: Record<number, boolean> = {};
+      const gesammelt: Record<number, number> = {};
+      for (const s of sitze) {
+        wahl[s] = [];
+        bereit[s] = false;
+        gesammelt[s] = 0;
+      }
+      alt.besitzer.forEach((wem, platz) => {
+        if (wem !== null && alt.bauwerk[platz] !== null && gesammelt[wem] !== undefined) {
+          gesammelt[wem]!++;
+        }
+      });
+      alt = {
+        ...ohneMuenzen,
+        stufe: alt.besitzer.map((b) => (b === null ? 0 : 1)),
+        umkaempft: alt.besitzer.map(() => false),
+        bruecke: alt.besitzer.map(() => false),
+        wahl,
+        bereit,
+        gesammelt,
+        letzte: null,
       };
     }
     /*
