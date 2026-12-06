@@ -2,7 +2,7 @@ import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
 import { api } from "../api";
-import { imUmfang } from "../umfang";
+import { imKalender, imUmfang } from "../umfang";
 
 /** Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote. */
 export const BRO_SPIELE: readonly {
@@ -31,6 +31,21 @@ export const BRO_SPIELE: readonly {
   },
 ];
 
+/**
+ * Welche BroRemote-Spiele es hier gerade gibt. Mit Kalender (App) hing bis
+ * zum 06.12.2026 das ganze Regal an einem Türchen `broremote` — in Toms
+ * neuer Reihenfolge gibt es das nicht mehr, und der BroRemote-Reiter der App
+ * blieb den ganzen Dezember leer. Jetzt hat jedes Spiel seine eigene Tür:
+ * Building Battle die 20, Kegeln die 19 (über den Umfang), BroTanks geht mit
+ * Building Battle auf. Ein altes `broremote`-Türchen öffnet weiter alle.
+ */
+export function broSpieleFrei(): typeof BRO_SPIELE {
+  const remote = imKalender("broremote");
+  return BRO_SPIELE.filter((g) =>
+    g.id === "kegeln" ? imUmfang("kegeln") : remote || imKalender("building"),
+  );
+}
+
 export function spielAusAdresse(): Spiel | null {
   const spiel = new URLSearchParams(window.location.search).get("spiel");
   return spiel === "building" || spiel === "brotanks" || spiel === "kegeln" ? spiel : null;
@@ -45,6 +60,20 @@ export function spielAusAdresse(): Spiel | null {
 export function vorschauAdresse(): boolean {
   return /staging|localhost|127\.0\.0\.1/.test(window.location.hostname);
 }
+/**
+ * Bro Building Battle steht auf Türchen 20 (Tom, 06.12.2026). In der App mit
+ * Kalender erst ab dieser Tür, sonst immer (imKalender ist ohne Kalender ja).
+ */
+export function useBuildingFrei(): boolean {
+  const [frei, setFrei] = useState(true);
+  useEffect(() => {
+    let aus = false;
+    void api.me().then(() => { if (!aus) setFrei(imKalender("broremote") || imKalender("building")); }).catch(() => {});
+    return () => { aus = true; };
+  }, []);
+  return frei;
+}
+
 export function useKegelnFrei(): boolean {
   const [frei, setFrei] = useState(vorschauAdresse);
   useEffect(() => {

@@ -231,7 +231,10 @@ export function StartGruppe({
   const kalenderSpielen = (spiel: string) => {
     setKalenderOffen(false);
     setTagestuerWeg(true);
-    if (KALENDER_SOLO[spiel]) onSolo?.(spiel);
+    // Tür 10 und 20 (06.12.2026): Arena und BroRemote haben eigene Seiten.
+    if (spiel === 'ice-clash') window.location.assign('/ice-clash?schnell=1');
+    else if (spiel === 'building') window.location.assign('/broremote?spiel=building');
+    else if (KALENDER_SOLO[spiel]) onSolo?.(spiel);
     else onPick(spiel);
   };
   const [spieleliste, setSpieleliste] = useState<GameSummary[] | null>(null);

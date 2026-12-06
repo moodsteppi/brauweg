@@ -111,7 +111,7 @@ import {
 } from '../games/registry.js';
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
-import { kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
+import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
 import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
@@ -2163,7 +2163,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const sicht = kalenderSicht(
       umfang.kalender,
       kalenderGilt(umfang.kalender, plattformVon(request)),
-      (spiel) => isPlayable(spiel as GameId) || (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
+      (spiel) =>
+        isPlayable(spiel as GameId) ||
+        KALENDER_OHNE_MODUL.includes(spiel) ||
+        (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
     );
     if (!sicht.aktiv || !umfang.kalender) return sicht;
     const sitzung = await sessionFromToken(deps.db, sessionToken(request));

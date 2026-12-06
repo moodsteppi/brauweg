@@ -190,6 +190,24 @@ test('Kalender: /api/kalender ist fuer die App aktiv, fuer die Webseite nicht', 
   }
 });
 
+test('Kalender: Ice Clash und Building Battle zeigen ihr offenes Tuerchen mit Spiel', async () => {
+  // Ohne Spielmodul und ohne Funktion im Umfang standen Tuer 10 und 20 offen, aber leer da.
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  const kalender = kalenderAm('ice-clash,building,unbekannt', '2026-12-03');
+  const app = await buildApp({
+    db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30,
+    umfang: { ...ALLES, kalender },
+  });
+  try {
+    const sicht = (await app.inject({ method: 'GET', url: '/api/kalender', headers: { origin: APP_ORIGIN } })).json();
+    assert.deepEqual(sicht.tueren.slice(0, 3).map((t: { spiel?: string }) => t.spiel), ['ice-clash', 'building', undefined]);
+  } finally {
+    await app.close();
+    await ctx.close();
+  }
+});
+
 test('Kalender-Belohnung: Sieg hinter offenem Tuerchen → abholen → Stueck im Besitz, nur einmal', async () => {
   const ctx = await createTestContext();
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
