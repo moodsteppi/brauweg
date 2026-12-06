@@ -215,7 +215,8 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
 
     // Hindernisse.
     for (const h of r.strecke.hindernisse) {
-      if (h.plan.art === 'fass' && k.luft) continue;
+      // Über rollende Fässer springt man nur richtig (Schanze, Kuppe), nicht mit dem flachen Hüpfer.
+      if (h.plan.art === 'fass' && k.luft && !k.huepfer) continue;
       const st = hindernisStand(h, r.strecke, r.zeit);
       const fl = fahrLage(r.strecke, k, k.x, k.z);
       const t = trifft(h, st, r.strecke, fl.s, fl.lage.quer, k.y);

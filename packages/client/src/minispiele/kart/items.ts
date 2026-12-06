@@ -378,7 +378,8 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
       }
       case 'oel':
         for (const o of fahrer) {
-          if (o.kart.luft || !nah(o.kart, g.x, g.y, g.z, 1.7, 2.2)) continue;
+          // Nur ein richtiger Sprung trägt über den Ölfleck, der flache Hüpfer nicht.
+          if ((o.kart.luft && !o.kart.huepfer) || !nah(o.kart, g.x, g.y, g.z, 1.7, 2.2)) continue;
           // Der Leger selbst ist in der ersten Sekunde sicher, sonst fährt er sofort drüber.
           if (fahrer.indexOf(o) === g.von && g.alter < 1) continue;
           // Weg ist er so oder so: Auch der Eisring wischt ihn auf.

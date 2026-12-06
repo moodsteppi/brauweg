@@ -83,7 +83,7 @@ describe('Filler im neuen Hub', () => {
     await durchatmen();
     expect(sucheStarten).toHaveBeenCalledWith('filler', expect.anything(), 2);
     expect(screen.getByRole('heading', { name: 'Gegner suchen' })).toBeInTheDocument();
-    expect(screen.getByText(/spielst du gegen einen Bot/)).toBeInTheDocument();
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
   });
 
   it('Wischen wechselt weiter die Spielart', async () => {

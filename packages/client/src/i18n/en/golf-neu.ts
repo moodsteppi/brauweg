@@ -37,9 +37,6 @@ export default {
   'golf.neu.bots.kurs': 'You play the course {kurs}. Pick a different one on the previous page.',
 
   // Search
-  'golf.neu.suche.restzeit.eins': '{n} second left',
-  'golf.neu.suche.restzeit.mehr': '{n} seconds left',
-  'golf.neu.suche.botsFuellen': 'When the time is up, the round starts. Bots take the open seats.',
 
   // Waiting room
   'golf.neu.wartesaal.verlassen': 'Leave group',

@@ -33,11 +33,12 @@ describe('Probe /probe/golf-neu-ui', () => {
     }
   });
 
-  it('Suche: die Wartenden stehen mit Namen da', () => {
+  it('Suche: Restzeit und neutraler Satz, keine Wartenden (Robin, 06.12.2026)', () => {
     oeffne('?fall=suche');
     render(<ProbeGolfNeuUi />);
-    expect(screen.getByRole('timer')).toHaveTextContent('23');
-    expect(screen.getByText('Maximiliane')).toBeInTheDocument();
+    expect(screen.getByLabelText('Geschätzte Wartezeit: etwa 30 Sekunden')).toHaveTextContent('~30 s');
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
+    expect(screen.queryByText('Maximiliane')).toBeNull();
   });
 
   it('Wartesaal: Code, Link teilen, Einladen und der Startknopf des Gastgebers', () => {

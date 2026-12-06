@@ -162,7 +162,6 @@ export function BockBildschirm({
       );
     }
     if (sucht) {
-      const rest = Math.max(0, Math.ceil(((suchBis ?? jetzt) - jetzt) / 1000));
       return (
         <SpielRahmen
           gameId="mehrkampf"
@@ -184,9 +183,10 @@ export function BockBildschirm({
         >
           <div className="bock-tafel bock-suche" role="status">
             <strong>{t('bock.suche.titel')}</strong>
-            <span className="bock-uhr">{`0:${String(rest).padStart(2, '0')}`}</span>
-            <span>{tn('bock.suche.wartende', suche!.suchende)}</span>
-            <small>{t('bock.suche.bots')}</small>
+            {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+            <span className="bock-uhr" aria-label={t('einstieg.suche.schaetzungLang')}>{t('einstieg.suche.schaetzung')}</span>
+            {/* Keine Zahl, keine Bots (Robin, 06.12.2026) — siehe SuchWarten. */}
+            <span>{t('einstieg.suche.laeuft')}</span>
           </div>
           {fehler && <p className="bock-fehler" role="alert">{fehler}</p>}
         </SpielRahmen>

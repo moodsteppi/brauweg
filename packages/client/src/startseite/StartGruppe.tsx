@@ -379,7 +379,7 @@ export function StartGruppe({
       gruppeApi
         .beitreten(ausLink)
         .then(echt.setze)
-        .catch(() => melde('Die Gruppe zu diesem Link gibt es nicht mehr'));
+        .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe zu diesem Link gibt es nicht mehr')));
   }, [istEcht, echt.setze, melde]);
 
   const tritBei = useCallback(
@@ -824,7 +824,7 @@ export function StartGruppe({
                       echt.setze(a);
                       melde(`Du bist jetzt in ${echteEinladung.von.name}s Gruppe`);
                     })
-                    .catch(() => melde('Die Gruppe gibt es nicht mehr'))
+                    .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe gibt es nicht mehr')))
                 }
               >
                 Beitreten
@@ -900,8 +900,7 @@ export function StartGruppe({
               setBlatt(null);
               melde('Du bist in der Gruppe');
             } catch (fehler) {
-              const status = (fehler as { status?: number }).status;
-              melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
+              melde(beitrittsFehler(fehler, 'Diesen Code gibt es nicht'));
             }
           }}
           onTeilen={teilen}
@@ -966,13 +965,30 @@ export function StartGruppe({
 /* ------------------------------------------------------------------------ */
 
 /**
- * Die gemeinsame Mitspielersuche der Gruppe: Restzeit, wie viele schon da
- * sind, und für den, der führt, „Abbrechen“ und „Sofort mit Bots“.
+ * Was beim Beitreten schiefging, in Worten (06.12.2026). Bis dahin hieß jeder
+ * 409 „Die Gruppe ist voll“ und jeder Fehler beim Link „gibt es nicht mehr“ —
+ * auch wenn die Gruppe nur gerade startete oder online suchte. Das sah aus wie
+ * ein Rauswurf, dabei hilft es, es gleich noch einmal zu versuchen.
+ */
+function beitrittsFehler(fehler: unknown, sonst: string): string {
+  const code = fehler instanceof ApiError ? fehler.code : (fehler as { code?: string } | null)?.code;
+  if (code === 'startLaeuft') return 'Die Gruppe startet gerade – versuch es gleich nochmal';
+  if (code === 'gruppeVoll') return 'Die Gruppe ist voll';
+  return sonst;
+}
+
+/**
+ * Die gemeinsame Mitspielersuche der Gruppe: Restzeit und für den, der
+ * führt, „Abbrechen“ und „Gegen Bots spielen“.
+ *
+ * Wie viele schon da sind, steht hier seit dem 06.12.2026 nicht mehr (Robin):
+ * Die Auffüller der Suche tragen Namen und sollen wie Mitspieler wirken, und
+ * wer „Noch niemand dazu“ las, ist gegangen. Der Knopf ist die bewusste Wahl
+ * — wer ihn drückt, spielt gegen „Bot 1, 2, 3“, deshalb darf er so heißen.
  */
 function SuchBalken({
   suche,
   fuehrt,
-  gruppe,
   onAbbrechen,
   onBots,
 }: {
@@ -982,23 +998,20 @@ function SuchBalken({
   onAbbrechen: () => void;
   onBots: () => void;
 }): React.JSX.Element {
-  const sekunden = Math.ceil(suche.restMs / 1000);
-  const fremde = Math.max(0, suche.suchende - gruppe);
   return (
     <section className="sg-suchbalken" aria-live="polite">
       <span className="sg-suchbalken-rad" aria-hidden="true" />
       <span className="sg-suchbalken-text">
         <strong>Suche Mitspieler …</strong>
         <small>
-          {fremde > 0 ? `${fremde} Mitspieler gefunden` : 'Noch niemand dazu'}
-          {/* Kein „dann füllen Bots auf“ mehr (Robin, 04.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken. */}
-          {sekunden > 0 ? ` · noch ${sekunden} s` : ' · der Tisch wird gebaut'}
+          {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s. */}
+          Geschätzte Wartezeit ~30 s
         </small>
       </span>
       {fuehrt && (
         <span className="sg-suchbalken-knoepfe">
           <button type="button" className="sg-gold sg-klein" onClick={onBots}>
-            Sofort mit Bots
+            Gegen Bots spielen
           </button>
           <button type="button" className="sg-holz sg-klein" onClick={onAbbrechen} aria-label="Suche abbrechen">
             <Kreuz />

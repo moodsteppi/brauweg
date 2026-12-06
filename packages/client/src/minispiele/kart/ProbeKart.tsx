@@ -21,7 +21,8 @@ import { api } from '../../api';
 import { figurVonSkin } from '../../spind/skin';
 import { portraitVon } from '../../startseite/lobby';
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
-import { type Item, ITEM_NAME, ITEMS } from './items';
+import { ItemBild } from './ItemBild';
+import { ITEM_NAME, ITEMS } from './items';
 import { klangWecken } from './klang';
 import { MiniKarte } from './MiniKarte';
 import { fertig, figurenVerteilen, neuesRennen, plaetze, type Rennen } from './rennen';
@@ -66,23 +67,6 @@ function querFesthalten(): void {
   const o = screen.orientation as ScreenOrientation & { lock?: (art: string) => Promise<void> };
   o?.lock?.('landscape').catch(() => undefined);
 }
-
-/**
- * Zeichen fürs Item-Fach. Bis die Item-Bilder bestellt sind, ein Zeichen
- * statt eines leeren Bilds (CLAUDE.md: kein `<img>` auf eine Datei, die es
- * noch nicht gibt).
- */
-const ITEM_ZEICHEN: Record<Item, string> = {
-  fisch: '🐟',
-  fisch3: '🐟',
-  schneeball: '⚪',
-  schneeball3: '⚪',
-  oel: '🛢️',
-  eisring: '💠',
-  qualle: '🪼',
-  wolke: '🌧️',
-  sturm: '🌀',
-};
 
 interface Orientierungsfrage {
   requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -240,15 +224,21 @@ export function ProbeKart(): React.JSX.Element {
             </div>
             <div className={stil.fach} data-voll={ich.item || ich.kreisel > 0 ? '' : undefined} data-dreht={ich.itemDreh > 0 ? '' : undefined}>
               {ich.item && ich.itemDreh > 0 && (
-                // Roulette: Die Zeichen laufen durch, bis das Item steht.
-                <span className={stil.fachZeichen}>{ITEM_ZEICHEN[ITEMS[Math.floor(stand.zeit * 14) % ITEMS.length]!]}</span>
+                // Roulette: Die Bilder laufen durch, bis das Item steht.
+                <span className={stil.fachZeichen}>
+                  <ItemBild item={ITEMS[Math.floor(stand.zeit * 14) % ITEMS.length]!} gross={44} />
+                </span>
               )}
               {ich.item && ich.itemDreh <= 0 && (
                 <span className={stil.fachZeichen} aria-label={ITEM_NAME[ich.item]}>
-                  {ITEM_ZEICHEN[ich.item]}
+                  <ItemBild item={ich.item} gross={44} />
                 </span>
               )}
-              {!ich.item && ich.kreisel > 0 && <span className={stil.fachZeichen} aria-label="Schneebälle">⚪</span>}
+              {!ich.item && ich.kreisel > 0 && (
+                <span className={stil.fachZeichen} aria-label="Schneebälle">
+                  <ItemBild item="schneeball" gross={44} />
+                </span>
+              )}
               {(ich.vorrat > 1 || ich.kreisel > 1) && ich.itemDreh <= 0 && <span className={stil.fachZahl}>×{ich.item ? ich.vorrat : ich.kreisel}</span>}
             </div>
           </div>
@@ -291,7 +281,7 @@ export function ProbeKart(): React.JSX.Element {
                     steuerung.current.zuenden = true;
                   }}
                 >
-                  {ich.item && ich.itemDreh <= 0 ? ITEM_ZEICHEN[ich.item] : ich.kreisel > 0 ? '⚪' : '·'}
+                  {ich.item && ich.itemDreh <= 0 ? <ItemBild item={ich.item} gross={36} /> : ich.kreisel > 0 ? <ItemBild item="schneeball" gross={36} /> : '·'}
                 </button>
                 <button type="button" className={stil.driftKnopf} onPointerDown={drift(true)} onPointerUp={drift(false)} onPointerLeave={drift(false)} onPointerCancel={drift(false)}>
                   DRIFT

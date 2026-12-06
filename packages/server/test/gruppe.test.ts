@@ -128,6 +128,29 @@ test('wer lange nicht nachfragt, fällt aus der Gruppe', async (t) => {
   assert.deepEqual(stand.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert'], 'Cara hat seit dem Beitritt nicht mehr nachgefragt');
 });
 
+test('Einladender teilt den Code über eine andere App: eine Minute Stille wirft ihn nicht raus, wenn jemand beitritt (06.12.2026)', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  // Anna ist zum Teilen in WhatsApp, ihr Start-Reiter fragt nicht nach.
+  a.spule(90_000);
+  assert.equal((await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
+  a.spule(10_000);
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(beiBert.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert'], 'Anna ist noch da, die Gruppe besteht');
+});
+
+test('Während die Gruppe online sucht, kommt niemand mehr herein — sonst bliebe er beim fertigen Tisch zurück', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 200);
+  const beitritt = await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal(beitritt.statusCode, 409);
+  assert.match(beitritt.body, /startLaeuft/);
+});
+
 test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle sehen den Tisch', async (t) => {
   const a = await setup();
   t.after(() => a.close());

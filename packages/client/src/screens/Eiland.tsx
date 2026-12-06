@@ -411,8 +411,6 @@ export function Eiland({
   );
 
   if (!tischId && suchstand) {
-    const sekunden = Math.ceil(suchstand.restMs / 1000);
-    const gefunden = suchstand.suchende;
     return (
       <SpielRahmen
         gameId="eiland"
@@ -431,13 +429,13 @@ export function Eiland({
         }
       >
         <div className="spe-warten">
-          <p className="spe-countdown" aria-live="polite">
-            {sekunden}
+          {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+          <p className="spe-countdown" aria-label={t('einstieg.suche.schaetzungLang')}>
+            {t('einstieg.suche.schaetzung')}
           </p>
           <p className="spe-text">
-            {gefunden === 1
-              ? t('eiland.suche.allein')
-              : tn('eiland.suche.gefunden', gefunden)}
+            {/* Keine Zahl, keine KI (Robin, 06.12.2026) — siehe SuchWarten. */}
+            {t('einstieg.suche.laeuft')}
           </p>
           <div className="spe-lauf" aria-hidden="true">
             <span />

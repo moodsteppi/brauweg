@@ -1,11 +1,12 @@
 /**
- * Die Schnellsuche: Restzeit und die Wartenden, wie sie einlaufen.
+ * Die Schnellsuche: nur die Restzeit und ein neutraler Satz.
  *
- * Die Wartenden kommen seit dem 27.11.2026 mit Name und Bild aus dem
- * Suchstand (`wartende`, Reihenfolge des Eintreffens, man selbst inklusive).
- * Jeder bekommt seine Kachel mit einer Einlauf-Bewegung — sie haengt am
- * SCHLUESSEL (der Kennung), also laeuft sie fuer jeden genau einmal, auch
- * wenn der Stand jede Sekunde neu kommt.
+ * Bis zum 06.12.2026 liefen hier die Wartenden mit Gesicht ein, dazu „N
+ * Spieler da" und „Wer bis zum Ende fehlt, wird durch Bots ersetzt". Robin:
+ * Wer sah, dass er allein sucht und gleich gegen Bots spielt, ist gegangen —
+ * die Auffueller tragen Namen und sollen wie Mitspieler wirken. Die Felder
+ * `wartende` und `suchende` bleiben im Typ, weil die Aufrufer sie liefern.
+ * `Gesicht` bleibt exportiert, andere Teile zeigen damit Spieler.
  *
  * Ohne Bild steht ein Anfangsbuchstabe auf einem Farbkreis statt eines
  * `<img>` — ein leerer Kasten saehe nach Fehler aus (CLAUDE.md).
@@ -13,7 +14,8 @@
 
 import { useState } from 'react';
 
-import { tz, tzAnzahl } from '../text';
+import { t } from '../../../i18n';
+import { tz } from '../text';
 import stil from './neu.module.css';
 import { Seite } from './Seite';
 
@@ -39,9 +41,6 @@ export function Gesicht({ name, bildUrl, klasse }: { name: string; bildUrl: stri
 }
 
 export function SucheSeite({
-  sekunden,
-  wartende,
-  suchende,
   onAbbrechen,
 }: {
   sekunden: number;
@@ -50,11 +49,9 @@ export function SucheSeite({
   suchende: number;
   onAbbrechen: () => void;
 }): React.JSX.Element {
-  const anzahl = Math.max(wartende.length, suchende);
   return (
     <Seite
       titel={tz('neu.suche.titel')}
-      unter={tzAnzahl('neu.suche.gefunden', anzahl)}
       zurueckText={tz('suche.abbrechen')}
       onZurueck={onAbbrechen}
       fuss={
@@ -63,19 +60,14 @@ export function SucheSeite({
         </button>
       }
     >
-      <div className={stil.restzeit} role="timer" aria-label={tz('neu.suche.restzeit', { n: sekunden })}>
-        <strong>{sekunden}</strong>
-        <span>{tz('neu.suche.sekunden')}</span>
+      {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+      <div className={stil.restzeit} aria-label={t('einstieg.suche.schaetzungLang')}>
+        <strong>{t('einstieg.suche.schaetzung')}</strong>
+        <span>{t('einstieg.suche.geschaetzt')}</span>
       </div>
-      <ul className={stil.wartende} aria-live="polite">
-        {wartende.map((w) => (
-          <li key={w.id} className={stil.wartender}>
-            <Gesicht name={w.name} bildUrl={w.bildUrl} />
-            <span>{w.name}</span>
-          </li>
-        ))}
-      </ul>
-      <p className={stil.klein}>{anzahl <= 1 ? tz('suche.niemand') : tz('neu.suche.botsFuellen')}</p>
+      <p className={stil.klein} aria-live="polite">
+        {tz('neu.suche.laeuft')}
+      </p>
     </Seite>
   );
 }
