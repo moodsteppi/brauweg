@@ -30,6 +30,13 @@ const ziel = join(wurzel, 'apps', 'android', 'app', 'src', 'main', 'assets', 'we
  */
 const WEG = ['hub-entwuerfe', 'icon-1024.png', 'appicon.png'];
 const START_BILD = /^start-.*\.png$/;
+/**
+ * HD-Fassungen der Kart-Modelle (`*_hd.glb`, seit dem 06.12.2026 ~62 MB): Nur die
+ * PC-Stufe „ultra“ lädt sie, und die gibt es in der App nicht (kart/buehne/qualitaet.ts).
+ * Das Bündel lag ohne sie schon bei 192 MB — Play nimmt fürs Basismodul höchstens 200.
+ */
+const NUR_PC = ['kart/modelle', 'kart/wolke/modelle'];
+const HD_MODELL = /_hd\.glb$/;
 
 // Vite direkt mit diesem Node starten statt ueber npx: kein Umweg ueber eine
 // Shell, und unter Windows kein npx.cmd.
@@ -48,6 +55,14 @@ const startOrdner = join(ziel, 'start');
 if (existsSync(startOrdner)) {
   for (const name of readdirSync(startOrdner)) {
     if (START_BILD.test(name)) rmSync(join(startOrdner, name), { force: true });
+  }
+}
+
+for (const ordner of NUR_PC) {
+  const pfad = join(ziel, ordner);
+  if (!existsSync(pfad)) continue;
+  for (const name of readdirSync(pfad)) {
+    if (HD_MODELL.test(name)) rmSync(join(pfad, name), { force: true });
   }
 }
 

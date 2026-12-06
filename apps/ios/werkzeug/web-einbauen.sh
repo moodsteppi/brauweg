@@ -51,6 +51,9 @@ for weg in hub-entwuerfe icon-1024.png appicon.png; do
   rm -rf "$ZIEL/$weg"
 done
 rm -f "$ZIEL"/start/start-*.png
+# HD-Fassungen der Kart-Modelle (seit dem 06.12.2026 ~62 MB): Nur die PC-Stufe
+# „ultra“ lädt sie, und die gibt es in der App nicht (kart/buehne/qualitaet.ts).
+rm -f "$ZIEL"/kart/modelle/*_hd.glb "$ZIEL"/kart/wolke/modelle/*_hd.glb
 
 # Welcher Stand im Paket liegt: beantwortet „laeuft da wirklich der neue
 # Client?", ohne zu raten — dieselbe Datei wie bei Android.
