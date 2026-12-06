@@ -1,0 +1,257 @@
+/**
+ * Probe des Pinguin-Kartrennens: `/probe/kart` (Robin, 06.12.2026: „wenn du
+ * das kochst wär genial").
+ *
+ * Erster Schnitt ohne Netz: Burghof-Ring, drei Bots, Driften, Turbofelder,
+ * Schanze, Item-Würfel mit der Fischrakete. Gelenkt wird wahlweise durch
+ * Neigen (Gyro) oder mit zwei Tasten; am Rechner mit den Pfeiltasten,
+ * Leertaste = Drift, E = Item.
+ *
+ * Neigen braucht auf iOS eine Erlaubnis, und die darf nur aus einem Tippen
+ * heraus gefragt werden — darum fragt erst der Knopf „Neigen".
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
+import { fertig, neuesRennen, plaetze, type Rennen } from './rennen';
+import { rundeVon } from './physik';
+import { BURGHOF, baueStrecke } from './strecke';
+import stil from './kart.module.css';
+
+type Lenkart = 'neigen' | 'tasten';
+type Phase = 'start' | 'rennen' | 'ziel';
+
+const SCHLUESSEL = 'brauweg.kart.lenken';
+/** `?auto`: Das eigene Kart fährt wie ein Bot und das Rennen startet sofort — zum Ansehen und Prüfen ohne Hände. */
+const AUTO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auto');
+const strecke = baueStrecke(BURGHOF);
+
+function zeitText(s: number): string {
+  const t = Math.max(0, s);
+  const m = Math.floor(t / 60);
+  const rest = t - m * 60;
+  return `${m}:${rest.toFixed(2).padStart(5, '0')}`;
+}
+
+interface Orientierungsfrage {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
+}
+
+export function ProbeKart(): React.JSX.Element {
+  const [phase, setPhase] = useState<Phase>(AUTO ? 'rennen' : 'start');
+  const [lenkart, setLenkart] = useState<Lenkart>(() => (localStorage.getItem(SCHLUESSEL) === 'neigen' ? 'neigen' : 'tasten'));
+  const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1 });
+  const [lauf, setLauf] = useState(0);
+  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO));
+  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, zuenden: false });
+  const tasten = useRef({ links: false, rechts: false });
+  const neigung = useRef(0);
+
+  const lenkenAus = useCallback(() => {
+    const t = tasten.current;
+    const taste = (t.rechts ? 1 : 0) - (t.links ? 1 : 0);
+    steuerung.current.lenken = taste !== 0 ? taste : lenkart === 'neigen' ? neigung.current : 0;
+  }, [lenkart]);
+
+  // Neigen: gamma ist das Kippen nach links/rechts im Hochformat; ±28° ist voller Einschlag.
+  useEffect(() => {
+    if (lenkart !== 'neigen') return;
+    const bei = (e: DeviceOrientationEvent): void => {
+      const quer = window.matchMedia?.('(orientation: landscape)').matches;
+      const winkel = (quer ? e.beta : e.gamma) ?? 0;
+      const tot = Math.abs(winkel) < 3 ? 0 : winkel - Math.sign(winkel) * 3;
+      neigung.current = Math.max(-1, Math.min(1, tot / 25));
+      lenkenAus();
+    };
+    window.addEventListener('deviceorientation', bei);
+    return () => window.removeEventListener('deviceorientation', bei);
+  }, [lenkart, lenkenAus]);
+
+  // Tastatur am Rechner.
+  useEffect(() => {
+    const runter = (e: KeyboardEvent, an: boolean): void => {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowleft' || k === 'a') tasten.current.links = an;
+      else if (k === 'arrowright' || k === 'd') tasten.current.rechts = an;
+      else if (k === ' ' || k === 'shift') steuerung.current.drift = an;
+      else if ((k === 'e' || k === 'enter') && an) steuerung.current.zuenden = true;
+      else return;
+      e.preventDefault();
+      lenkenAus();
+    };
+    const a = (e: KeyboardEvent): void => runter(e, true);
+    const b = (e: KeyboardEvent): void => runter(e, false);
+    window.addEventListener('keydown', a);
+    window.addEventListener('keyup', b);
+    return () => {
+      window.removeEventListener('keydown', a);
+      window.removeEventListener('keyup', b);
+    };
+  }, [lenkenAus]);
+
+  const waehle = async (art: Lenkart): Promise<void> => {
+    if (art === 'neigen') {
+      const frage = (window.DeviceOrientationEvent as unknown as Orientierungsfrage | undefined)?.requestPermission;
+      if (frage) {
+        try {
+          if ((await frage()) !== 'granted') art = 'tasten';
+        } catch {
+          art = 'tasten';
+        }
+      }
+    }
+    localStorage.setItem(SCHLUESSEL, art);
+    setLenkart(art);
+  };
+
+  const starten = (): void => {
+    rennen.current = neuesRennen(strecke, 'Du', '#3d9a4a', AUTO);
+    steuerung.current = { lenken: 0, drift: false, zuenden: false };
+    setLauf((n) => n + 1);
+    setPhase('rennen');
+  };
+
+  const r = rennen.current;
+  const ich = r.fahrer[r.ich]!;
+  const platz = plaetze(r)[r.ich] ?? r.fahrer.length;
+  useEffect(() => {
+    if (phase === 'rennen' && fertig(r)) setPhase('ziel');
+  }, [phase, stand, r]);
+
+  const halte = (seite: 'links' | 'rechts', an: boolean) => (e: React.PointerEvent): void => {
+    e.preventDefault();
+    tasten.current[seite] = an;
+    lenkenAus();
+  };
+  const drift = (an: boolean) => (e: React.PointerEvent): void => {
+    e.preventDefault();
+    steuerung.current.drift = an;
+  };
+
+  const ampel = stand.zeit < 0 && phase === 'rennen' ? Math.ceil(-stand.zeit) : null;
+  const geradeLos = phase === 'rennen' && stand.zeit >= 0 && stand.zeit < 0.8;
+
+  return (
+    <div className={stil.seite}>
+      <div className={stil.buehne}>
+        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={phase === 'rennen'} />
+      </div>
+
+      {phase !== 'start' && (
+        <>
+          <div className={stil.kopf}>
+            <div className={stil.platz}>
+              <strong>{platz}</strong>
+              <span>/{r.fahrer.length}</span>
+            </div>
+            <div className={stil.mitte}>
+              <span className={stil.runde}>
+                Runde {rundeVon(ich.kart, strecke)}/{strecke.plan.runden}
+              </span>
+              <span className={stil.zeit}>{zeitText(stand.zeit)}</span>
+            </div>
+            <div className={stil.fach} data-voll={ich.item ? '' : undefined}>
+              {/* Bis das Item-Bild bestellt ist, ein Zeichen statt eines leeren Bilds (CLAUDE.md). */}
+              {ich.item === 'fisch' && <span className={stil.fachZeichen} aria-label="Fischrakete">🐟</span>}
+            </div>
+          </div>
+          {stand.driftStufe >= 0 && (
+            <div className={stil.drift} data-stufe={stand.driftStufe}>
+              {['Drift', 'Blau', 'Orange', 'Lila!'][stand.driftStufe]}
+            </div>
+          )}
+          {ampel !== null && <div className={stil.ampel}>{ampel}</div>}
+          {geradeLos && <div className={stil.ampel} data-los="">LOS!</div>}
+
+          {phase === 'rennen' && (
+            <div className={stil.steuerung}>
+              {lenkart === 'tasten' ? (
+                <div className={stil.pfeile}>
+                  <button type="button" aria-label="Links" onPointerDown={halte('links', true)} onPointerUp={halte('links', false)} onPointerLeave={halte('links', false)} onPointerCancel={halte('links', false)}>
+                    ◀
+                  </button>
+                  <button type="button" aria-label="Rechts" onPointerDown={halte('rechts', true)} onPointerUp={halte('rechts', false)} onPointerLeave={halte('rechts', false)} onPointerCancel={halte('rechts', false)}>
+                    ▶
+                  </button>
+                </div>
+              ) : (
+                <div className={stil.neigenHinweis}>📱 Handy kippen zum Lenken</div>
+              )}
+              <div className={stil.rechts}>
+                <button
+                  type="button"
+                  className={stil.itemKnopf}
+                  disabled={!ich.item}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    steuerung.current.zuenden = true;
+                  }}
+                >
+                  🐟
+                </button>
+                <button type="button" className={stil.driftKnopf} onPointerDown={drift(true)} onPointerUp={drift(false)} onPointerLeave={drift(false)} onPointerCancel={drift(false)}>
+                  DRIFT
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {phase === 'start' && (
+        <div className={stil.blatt} data-unten="">
+          <p className={stil.oben}>Probe · Pinguin-Kartrennen</p>
+          <h1>Burghof-Ring</h1>
+          <p className={stil.klein}>3 Runden gegen Kalle, Fiete und Ida. Gas gibt das Kart selbst.</p>
+          <p className={stil.frage}>Wie willst du lenken?</p>
+          <div className={stil.wahl}>
+            <button type="button" data-an={lenkart === 'neigen' ? '' : undefined} onClick={() => void waehle('neigen')}>
+              📱 Neigen
+            </button>
+            <button type="button" data-an={lenkart === 'tasten' ? '' : undefined} onClick={() => void waehle('tasten')}>
+              ◀ ▶ Tasten
+            </button>
+          </div>
+          <ul className={stil.tipps}>
+            <li>
+              <b>Drift</b> halten und in die Kurve lenken: Funken werden blau, orange, lila. Loslassen = Schub.
+            </li>
+            <li>
+              <b>Eiswürfel</b> einsammeln, <b>🐟</b> zündet die Fischrakete.
+            </li>
+            <li>Orange Pfeile auf der Straße geben Turbo.</li>
+          </ul>
+          <button type="button" className={stil.los} onClick={starten}>
+            Los geht's
+          </button>
+        </div>
+      )}
+
+      {phase === 'ziel' && (
+        <div className={stil.blatt}>
+          <p className={stil.oben}>Ziel!</p>
+          <h1>{platz === 1 ? 'Gewonnen!' : `Platz ${platz}`}</h1>
+          <ol className={stil.ergebnis}>
+            {r.fahrer
+              .map((f, i) => ({ f, platz: plaetze(r)[i]! }))
+              .sort((a, b) => a.platz - b.platz)
+              .map(({ f, platz: p }) => (
+                <li key={f.name} data-ich={f === ich ? '' : undefined}>
+                  <span>{p}.</span>
+                  <i style={{ background: f.farbe }} />
+                  <b>{f.name}</b>
+                  <em>{f.kart.ziel !== null ? zeitText(f.kart.ziel) : '…'}</em>
+                </li>
+              ))}
+          </ol>
+          <button type="button" className={stil.los} onClick={starten}>
+            Nochmal
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ProbeKart;
