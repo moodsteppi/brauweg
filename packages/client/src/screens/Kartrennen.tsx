@@ -199,6 +199,8 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const [code, setCode] = useState<string | null>(null);
   const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
   const [bereit, setBereit] = useState(false);
+  /** Steht die Bühne? Vorher bleibt „Bereit!“ gesperrt. */
+  const [geladen, setGeladen] = useState(false);
   const [imZiel, setImZiel] = useState(false);
   const [gehen, setGehen] = useState(false);
   const [, setStand] = useState(0);
@@ -332,7 +334,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i) && !sicht.ausstiege.includes(i));
 
   return (
-    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={0} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setImZiel(true)}>
+    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={0} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setImZiel(true)} onGeladen={() => setGeladen(true)}>
       {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
       {sicht.gestartet && !endstand && (
         <button
@@ -370,8 +372,9 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
               {menschen.filter((i) => !sicht.bereit.includes(i)).length ? ' Fahrer …' : ' …'}
             </p>
           ) : (
-            <button type="button" className={stil.los} disabled={!netz.connected} onClick={meldeBereit}>
-              Bereit!
+            // Erst wenn die Bühne zeichnet: Wer vorher „bereit“ ist, startet das Rennen, das er noch nicht sieht.
+            <button type="button" className={stil.los} disabled={!netz.connected || !geladen} onClick={meldeBereit}>
+              {geladen ? 'Bereit!' : 'Lädt …'}
             </button>
           )}
           <button type="button" className={stil.zurueck} onClick={verlassen}>

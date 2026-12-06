@@ -36,6 +36,8 @@ const VERZUG = 0.15;
 const VORAUS_MAX = 0.3;
 /** Ohne Funk so lange gilt ein Mensch als weg — dann fährt ein anderer die Bots. */
 const STILLE = 3;
+/** So lange hört ein Gerät zu Beginn auf Funk zu den Bots, bevor es sie selbst fährt (Sekunden). */
+const LAUSCHEN = 0.5;
 /** Kode im Ereignis für „einen Ball aus dem Dreier geworfen". */
 const KREISEL = 9;
 
@@ -169,6 +171,8 @@ export class Funk implements Netzanschluss {
   private proben = new Map<number, Probe[]>();
   /** Absenderzeit minus eigene Zeit, je Sitz des Absenders. */
   private versatz = new Map<number, number>();
+  /** Derselbe Versatz ungeglättet, aus dem jeweils letzten Funk: Maß für `uhrAngleichen`. */
+  private versatzRoh = new Map<number, number>();
   /** Sitz eines Karts → Sitz des Geräts, das es zuletzt funkte. */
   private quelle = new Map<number, number>();
   /** Wann (eigene Uhr, performance.now) zuletzt Funk von diesem Gerät kam. */
@@ -179,6 +183,8 @@ export class Funk implements Netzanschluss {
   /** Je Sitz die Zeitpunkte, an denen er eine Runde vollendet hat (eigene Uhr). */
   private runden = new Map<number, number[]>();
   private gemeldet = new Set<number>();
+  /** Stehen die Bots hier schon einmal auf einem gefunkten Stand (siehe `botsUebernehmbar`)? */
+  private botsAufStand = false;
   /** Wann dieses Gerät zum ersten Mal fragte, wer Gastgeber ist. */
   private beginn: number | undefined;
 
@@ -194,7 +200,7 @@ export class Funk implements Netzanschluss {
     this.beginn ??= t;
     for (const s of this.menschen) {
       if (this.weg.has(s)) continue;
-      if (s === this.ich) return true;
+      if (s === this.ich) return this.botsUebernehmbar(t);
       const g = this.gehoert.get(s);
       // Ein kleinerer Sitz, von dem gerade Funk kommt, fährt die Bots. Hat man noch
       // nie von ihm gehört, gilt er anfangs als da — sonst führen in den ersten
@@ -204,10 +210,25 @@ export class Funk implements Netzanschluss {
     return true;
   }
 
+  /**
+   * Darf dieses Gerät die Bots jetzt fahren? Lädt der kleinste Sitz spät
+   * (06.12.2026), fährt längst ein anderes Gerät die Bots. Würde er sofort
+   * übernehmen, schickte er sie aus seiner Startaufstellung neu los, und auf
+   * allen Geräten sprängen sie zurück an den Start. Darum erst zuhören: Kommt
+   * Funk zu den Bots, übernimmt er sie, sobald sie einmal auf dem gefunkten
+   * Stand stehen; kommt keiner, nach `LAUSCHEN` (dann ist sonst niemand da).
+   */
+  private botsUebernehmbar(t: number): boolean {
+    if (this.botsAufStand) return true;
+    for (const b of this.bots) if (this.proben.has(b)) return false;
+    return t - (this.beginn ?? t) >= LAUSCHEN;
+  }
+
   /** Eingehender Funk eines anderen Geräts (Sitz `von`). */
   empfange(r: Rennen, von: number, zeit: number, d: readonly number[], e: readonly (readonly number[])[] | undefined): void {
     this.gehoert.set(von, this.jetzt());
     const neu = zeit - r.zeit;
+    this.versatzRoh.set(von, neu);
     const alt = this.versatz.get(von);
     // Gleitend schätzen; ein großer Sprung (verdeckter Tab, neue Ampel) setzt neu.
     this.versatz.set(von, alt === undefined || Math.abs(neu - alt) > 1 ? neu : alt + (neu - alt) * 0.05);
@@ -226,7 +247,40 @@ export class Funk implements Netzanschluss {
     for (const x of e ?? []) this.eingang.push({ von, e: [...x] });
   }
 
+  /**
+   * Holt die eigene Rennuhr nach, wenn sie hinter den anderen liegt.
+   *
+   * Jedes Gerät zählt seine Uhr selbst, ab der Ampel in seiner Sicht, und nur,
+   * solange es zeichnet. Wer spät lädt, den Tab kurz verdeckt oder neu
+   * verbindet, fuhr deshalb in einer eigenen, späteren Uhr und meldete eine
+   * zu kleine Zielzeit (06.12.2026: Niklas lud spät und gewann). Jetzt
+   * springt seine Uhr auf die der anderen: Er startet mit Rückstand, wie im
+   * echten Rennen. Vorstellen geht nur vorwärts, und maßgeblich ist der
+   * Median der anderen, damit ein einzelnes Gerät mit falscher Uhr nicht alle
+   * mitzieht.
+   */
+  private uhrAngleichen(r: Rennen): void {
+    const t = this.jetzt();
+    const werte: number[] = [];
+    // Ungeglättet: Der gleitende Versatz läuft einem großen Rückstand nur langsam nach,
+    // und unter der Schwelle bliebe ein Rest von einer halben Sekunde stehen.
+    for (const [von, v] of this.versatzRoh) {
+      const g = this.gehoert.get(von);
+      if (von === this.ich || this.weg.has(von) || g === undefined || t - g > STILLE) continue;
+      werte.push(v);
+    }
+    if (werte.length === 0) return;
+    werte.sort((a, b) => a - b);
+    const mitte = werte[Math.floor(werte.length / 2)]!;
+    // Unter einer halben Sekunde ist es Funklaufzeit und Bildtakt, kein Rückstand.
+    if (mitte < 0.5) return;
+    r.zeit += mitte;
+    for (const [von, v] of this.versatz) this.versatz.set(von, v - mitte);
+    for (const [von, v] of this.versatzRoh) this.versatzRoh.set(von, v - mitte);
+  }
+
   vorher(r: Rennen): void {
+    this.uhrAngleichen(r);
     const gast = this.gastgeber();
     r.fahrer.forEach((f, i) => {
       if (i === this.ich) {
@@ -237,6 +291,7 @@ export class Funk implements Netzanschluss {
       if (this.weg.has(i)) f.bot = true;
       f.fern = !(f.bot && gast);
       if (f.fern) this.mische(r, i);
+      if (f.fern && this.bots.has(i) && this.proben.has(i)) this.botsAufStand = true;
     });
     // Nachgezündete Items der anderen.
     for (const { e } of this.eingang.splice(0)) {

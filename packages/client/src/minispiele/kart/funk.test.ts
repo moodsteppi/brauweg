@@ -66,21 +66,60 @@ function tisch(verzug = 6): { a: Geraet; b: Geraet; lauf: (takte: number) => voi
 }
 
 describe('Kartfunk', () => {
+  /** Nur dieses Gerät rechnet: das andere hat seine Bühne noch nicht (lädt, Tab verdeckt). */
+  const allein = (g: Geraet, takte: number): void => {
+    for (let n = 0; n < takte; n += 1) {
+      const k = g.r.fahrer[g.r.ich]!.kart;
+      rennenSchritt(g.r, botEingabe(k, g.r.strecke, 0.8, false), false, TAKT);
+    }
+  };
+
+  it('wer spät lädt, fährt in der Uhr der anderen weiter, nicht ab seiner eigenen Ampel', () => {
+    // 06.12.2026: Niklas lud spät, kam nebeneinander sitzend 3 s später ins Ziel und gewann trotzdem.
+    const { a, b, lauf } = tisch();
+    allein(b, 600);
+    lauf(20);
+    expect(b.r.zeit).toBeGreaterThan(6);
+    expect(Math.abs(a.r.zeit - b.r.zeit)).toBeLessThan(0.3);
+    // Wer vorn lag, wird nicht zurückgestellt.
+    expect(b.r.zeit).toBeGreaterThan(6.9);
+  });
+
+  it('lädt der kleinste Sitz spät, übernimmt er die Bots, wo sie gerade fahren', () => {
+    const { a, b, lauf } = tisch();
+    allein(b, 600);
+    // B hat A nie gehört und fährt die Bots längst selbst.
+    expect(b.funk.gastgeber()).toBe(true);
+    const vorher = { ...b.r.fahrer[2]!.kart };
+    lauf(30);
+    // A hört erst zu und übernimmt dann wieder (kleinster Sitz) – aber vom gefunkten Stand aus.
+    expect(a.funk.gastgeber()).toBe(true);
+    expect(b.funk.gastgeber()).toBe(false);
+    const ka = a.r.fahrer[2]!.kart;
+    expect(Math.hypot(ka.x - vorher.x, ka.z - vorher.z)).toBeLessThan(25);
+    expect(Math.hypot(ka.x - a.r.strecke.proben[0]!.x, ka.z - a.r.strecke.proben[0]!.z)).toBeGreaterThan(40);
+  });
+
   it('packt ein Kart in genau WERTE Zahlen', () => {
     const { a } = tisch();
     // Das Gateway nimmt höchstens 40 Zahlen je Kart (KARTFUNK_WERTE).
     expect(WERTE).toBeLessThanOrEqual(40);
     // Gastgeber: eigenes Kart und beide Bots.
     const gesendet: number[][] = [];
-    const f = new Funk(0, { funke: (_z, dd) => gesendet.push(dd), melde: () => undefined }, () => 0);
+    let uhr = 0;
+    const f = new Funk(0, { funke: (_z, dd) => gesendet.push(dd), melde: () => undefined }, () => uhr);
     f.menschen = [0, 1];
+    // Erst zuhören (LAUSCHEN), dann fährt der kleinste Sitz die Bots.
+    f.gastgeber();
+    uhr = 1;
     f.nachher(a.r);
     expect(gesendet[0]!.length).toBe(3 * WERTE);
   });
 
   it('der kleinste Sitz fährt die Bots, beim anderen fahren sie fern', () => {
     const { a, b, lauf } = tisch();
-    lauf(5);
+    // Gut eine halbe Sekunde: so lange hört der kleinste Sitz erst zu (LAUSCHEN).
+    lauf(40);
     expect(a.funk.gastgeber()).toBe(true);
     expect(b.funk.gastgeber()).toBe(false);
     expect(a.r.fahrer[2]!.fern).toBe(false);
