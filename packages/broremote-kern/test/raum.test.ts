@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BroRaum, lesen, aktionLesen, einladungLesen, einladungsLink, lokaleAdresse, EINLADUNG_MS, type Nachricht, type ServerNachricht } from '../src/index.js';
 
-function aufbau() {
+function aufbau(bauZugang?: 'gesperrt' | 'handypaar') {
   let zeit = 100_000, zaehler = 1;
   const post: { v: string; n: ServerNachricht }[] = [], getrennt: string[] = [];
-  const raum = new BroRaum({ raum: 'A12BC345', jetzt: () => zeit,
+  const raum = new BroRaum({ bauZugang, raum: 'A12BC345', jetzt: () => zeit,
     zufall: () => (zaehler++).toString(16).padStart(8, '0').padEnd(32, '0'), senden: (v, n) => post.push({ v, n }), trennen: v => getrennt.push(v) });
   const anmelden = (v: string, n: Nachricht): boolean => raum.anmelden(v, { v: 1, ...n });
   const senden = (v: string, n: Nachricht): void => raum.empfangen(v, { v: 1, ...n });
@@ -398,4 +398,26 @@ test('Pinguin-Kegeln: Zielvorschau trägt optional ihre Wurfnummer', () => {
   assert.deepEqual(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 3 }, 'kegeln'), { art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 3 });
   assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 0 }, 'kegeln'), null);
   assert.equal(aktionLesen({ art: 'kegelziel', x: 0, richtung: 0, kraft: 500, drall: 0, zug: 'x' }, 'kegeln'), null);
+});
+
+test('Handypaar startet beim Beitritt, hält den Platz beim Wiederverbinden und erlaubt eine Revanche', () => {
+  const a = aufbau('handypaar');
+  const gast = a.gast('eins');
+  const partie = a.raum.sicht().partie;
+  assert.equal(partie?.spiel, 'building');
+  a.raum.abmelden('eins');
+  assert.equal(a.anmelden('wieder', { art: 'fortsetzen', schluessel: gast.schluessel }), true);
+  assert.deepEqual(a.raum.sicht().partie, partie);
+  a.senden('h', { art: 'lobby' });
+  assert.equal(a.anmelden('zwei', { art: 'beitreten', einladung: a.host.einladung, name: 'Anderer' }), false);
+  a.senden('h', { art: 'spielwahl', spiel: 'brotanks' });
+  a.senden('h', { art: 'spielen' });
+  assert.equal(a.raum.sicht().partie?.spiel, 'building');
+  assert.notEqual(a.raum.sicht().partie?.id, partie?.id);
+});
+
+test('Allgemeine BroRemote-Räume erlauben keinen Wechsel zu Building Battle', () => {
+  const a = aufbau('gesperrt');
+  a.senden('h', { art: 'spielwahl', spiel: 'building' });
+  assert.equal(a.raum.sicht().spiel, 'brotanks');
 });

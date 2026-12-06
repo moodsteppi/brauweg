@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { FORMEN, MODI, type BauModus } from '@brauweg/building-kern';
+import { FORMEN, MODI } from '@brauweg/building-kern';
 import { einladungLesen, einladungsLink, type Aktion, type Privat, type RaumSicht, type ServerNachricht, type Spiel, type Taste } from '@brauweg/broremote-kern';
+import { api } from '../api';
 import { apiBase } from '../laufzeit';
 import { qrMatrix } from '../minispiele/partykiste/qr';
 import { Controller } from './Controller';
@@ -23,7 +24,7 @@ import { TanksGarage, TanksWertung } from './brotanks/TanksGarage';
 import { TanksSolo } from './brotanks/TanksSolo';
 import { TanksEinstellungen, BOT_STUFEN, TanksAusstattung } from './brotanks/TanksWerkstatt';
 import { BroEinstieg } from './BroEinstieg';
-import { BRO_SPIELE, spielAusAdresse, useKegelnFrei } from './spiele';
+import { BRO_SPIELE, broSpielVerfuegbar, spielAusAdresse, useKegelnFrei } from './spiele';
 import { KegelController } from './kegeln/KegelController';
 import './ordnung.css';
 
@@ -37,7 +38,6 @@ const SPIELE: Record<Spiel, { name: string; kicker: string }> = {
   brotanks: { name: 'BroTanks', kicker: 'BROTANKS' },
   kegeln: { name: 'Pinguin-Kegeln', kicker: 'PINGUIN-KEGELN' },
 };
-const TRAININGSSPIELER = [{ id: 'training', name: 'Du', farbe: '#70dfc4', verbunden: true, bereit: true }];
 
 const SPEICHER = 'brauweg.broremote.sitzung.v1';
 type TestStand = { x: number; y: number; winkel: number; gefallen: number; tasten: Taste[]; wahl?: number; zahl?: number; bestaetigt?: boolean };
@@ -50,6 +50,8 @@ export function BroRemote(): React.JSX.Element {
   const [gewaehlt, setGewaehlt] = useState<Spiel>(spielAusAdresse() ?? 'building');
   const [eintrag, setEintrag] = useState(window.location.hash ? `${apiBase || window.location.origin}/broremote${window.location.hash}` : '');
   const [nurBeitritt, setNurBeitritt] = useState(!!window.location.hash);
+  const [bauScan, setBauScan] = useState(false);
+  const [gescannt, setGescannt] = useState('');
   const [name, setName] = useState('');
   const [fehler, setFehler] = useState('');
   const [hinweis, setHinweis] = useState('');
@@ -69,7 +71,6 @@ export function BroRemote(): React.JSX.Element {
   const kegelnFrei = useKegelnFrei();
   // Auch der direkte Link ?spiel=kegeln führt außerhalb der Freigabe zum Bauspiel (codex-Befund).
   useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt('building'); }, [kegelnFrei, gewaehlt]);
-  const [training, setTraining] = useState<{ seed: number; modus: BauModus } | null>(null);
   const spielEingaben = useRef<EingabeEmpfang | null>(null);
   // Nur eine frisch eröffnete Lobby übernimmt die Karte der Startseite. Bei einer Wiederverbindung
   // („Zur letzten Lobby zurück“ nach einem Neuladen) steht hier null: Dann gilt, was der Raum sagt —
@@ -83,7 +84,7 @@ export function BroRemote(): React.JSX.Element {
   const seite = useRef<HTMLElement>(null);
   useEffect(() => { seite.current?.scrollTo({ top: 0 }); }, [sicht?.phase, spiel]);
   const aktiv = status !== 'beendet';
-  useBroWache(aktiv || !!training);
+  useBroWache(aktiv);
   const senden = (n: Record<string, unknown>): void => {
     if (!kanal.current?.senden(n)) setFehler('Noch keine Verbindung. Bitte warte kurz.');
   };
@@ -106,7 +107,8 @@ export function BroRemote(): React.JSX.Element {
     einladungUebernehmen();
     window.addEventListener('hashchange', einladungUebernehmen);
     const t = setInterval(() => setZeit(Date.now()), 1000);
-    const aus = nativLauschen(e => { if (e.art === 'scan' && e.text) { setSpiel(true); setNurBeitritt(true); setEintrag(e.text); setFehler(''); } });
+    if (hatLan()) void api.me().then(m => setName(alt => alt || m.displayName)).catch(() => {});
+    const aus = nativLauschen(e => { if (e.art === 'scan' && e.text) { setSpiel(true); setNurBeitritt(true); setEintrag(e.text); setGescannt(e.text); setFehler(''); } });
     return () => { lauf.current++; clearInterval(t); aus(); window.removeEventListener('hashchange', einladungUebernehmen); kanal.current?.schliessen(); messung?.trennen(); };
   }, []);
 
@@ -160,22 +162,29 @@ export function BroRemote(): React.JSX.Element {
         });
       },
     };
-    if (lokalHost) { vergessen(); kanal.current = lanGastgeber(e, a => { setAdresse(a[0]); setAdressen(a); }); }
+    if (lokalHost) { vergessen(); kanal.current = lanGastgeber(e, a => { setAdresse(a[0]); setAdressen(a); }, gewaehlt === 'building'); }
     else kanal.current = new Verbindung(z, e);
     messung?.verbinden(n => lauf.current === generation && (kanal.current?.senden(n) ?? false));
   };
   const gastgeber = (): void => {
     const basis = apiBase || window.location.origin;
-    starten({ transport: art, adresse: `${basis.replace(/^http/, 'ws')}/ws/broremote`, rolle: 'gastgeber' }, art === 'lan');
+    const transport = gewaehlt === 'building' ? 'lan' : art;
+    starten({ transport, adresse: `${basis.replace(/^http/, 'ws')}/ws/broremote`, rolle: 'gastgeber' }, transport === 'lan');
     spielwahlNachziehen.current = gewaehlt;
   };
-  const beitreten = (): void => {
-    const e = einladungLesen(eintrag);
+  const beitreten = (text = eintrag, bau = false): void => {
+    const e = einladungLesen(text);
     if (!e) { setFehler('Dieser Einladungslink ist ungültig oder abgelaufen. Bitte scanne den aktuellen QR-Code.'); return; }
     if (e.transport === 'lan' && !hatLan()) { setFehler('Eine lokale Lobby erreichst du über den QR-Scanner in der iOS-App.'); return; }
-    if (!name.trim()) { setFehler('Trage zuerst deinen Spielernamen ein.'); return; }
-    starten({ transport: e.transport, adresse: e.adresse, rolle: 'spieler', raum: e.raum, einladung: e.schluessel, name: name.trim() });
+    if (bau && (e.transport !== 'lan' || !hatLan() || new URLSearchParams(new URL(text).hash.slice(1)).get('spiel') !== 'building')) { setFehler('Scanne den QR-Code aus Bro Building Battle.'); return; }
+    if (!bau && !name.trim()) { setFehler('Trage zuerst deinen Spielernamen ein.'); return; }
+    starten({ transport: e.transport, adresse: e.adresse, rolle: 'spieler', raum: e.raum, einladung: e.schluessel, name: name.trim().slice(0, 24) || 'Baumeister' });
   };
+  useEffect(() => {
+    if (!gescannt) return;
+    setGescannt('');
+    if (bauScan) beitreten(gescannt, true);
+  }, [gescannt, bauScan]);
   const eingabeSenden = (aktion: Aktion): void => {
     const s = sichtRef.current;
     if (s && status === 'verbunden' && s.gastgeberDa) {
@@ -184,7 +193,7 @@ export function BroRemote(): React.JSX.Element {
       kanal.current?.senden({ art: 'eingabe', abschnitt: s.abschnitt, folge: folge.current, aktion });
     }
   };
-  const link = sicht && rolle === 'gastgeber' && adresse && einladung ? einladungsLink({ transport: art, adresse, raum: sicht.raum, schluessel: einladung, bis: sicht.einladungBis }) + (messung ? '&m=1' : '') : '';
+  const link = sicht && rolle === 'gastgeber' && adresse && einladung ? einladungsLink({ transport: art, adresse, raum: sicht.raum, schluessel: einladung, bis: sicht.einladungBis }) + (sicht.spiel === 'building' && art === 'lan' ? '&spiel=building' : '') + (messung ? '&m=1' : '') : '';
   const verbunden = status === 'verbunden';
   const meiner = sicht?.spieler.find(s => s.id === spieler);
   const bereit = !!sicht?.spieler.length && sicht.spieler.every(s => s.bereit && s.verbunden);
@@ -206,27 +215,39 @@ export function BroRemote(): React.JSX.Element {
     if ((sicht.spiel ?? 'building') !== wunsch) kanal.current?.senden({ art: 'spielwahl', spiel: wunsch });
   }, [rolle, sicht, verbunden]);
 
+  const bauMenue = !sicht && spiel && gewaehlt === 'building' && (!nurBeitritt || bauScan);
+  const bauRaum = sicht?.spiel === 'building' && art === 'lan';
   if (kegelSolo) return <Suspense fallback={<p>Die Kegelhalle wird geladen.</p>}><KegelnLokal onBack={() => setKegelSolo(false)} /></Suspense>;
   if (tanksSolo) return <main className="br-seite br-ordnung br-spielt"><div className="br-inhalt"><TanksSolo zurueck={() => setTanksSolo(false)}/></div></main>;
 
-  return <main className={`br-seite br-ordnung${sicht?.phase === 'spiel' || training ? ' br-spielt' : ''}${sicht?.phase === 'spiel' && rolle === 'gastgeber' ? ' br-gastgeber-spiel' : ''}${sicht?.phase === 'spiel' && rolle === 'spieler' ? ' br-controlleransicht' : ''}`} ref={seite}>
+  return <main className={`br-seite br-ordnung${bauMenue || bauRaum ? ' br-baupaar' : ''}${sicht?.phase === 'spiel' ? ' br-spielt' : ''}${sicht?.phase === 'spiel' && rolle === 'gastgeber' ? ' br-gastgeber-spiel' : ''}${sicht?.phase === 'spiel' && rolle === 'spieler' ? ' br-controlleransicht' : ''}`} ref={seite}>
     <div className="br-inhalt">
       <header className="br-kopf"><a href="/" className="br-zurueck" aria-label="Zurück zur App" onClick={e => { if (aktiv) { e.preventDefault(); setFrage({ text: 'BroRemote verlassen?', bestaetigen: 'Verlassen', ausfuehren: () => { schliessen(); window.location.assign('/'); } }); } }}><BroIcon name="links" /></a>
-        <a href="/broremote" onClick={e => { e.preventDefault(); if (!aktiv && !training) setSpiel(false); }} className="br-marke">Bro<span>Remote</span></a>
+        <a href="/broremote" onClick={e => { e.preventDefault(); if (!aktiv) setSpiel(false); }} className="br-marke">Bro<span>Remote</span></a>
 
       </header>
       {(aktiv || sicht) && <div className="br-verbindungszeile">{rolle === 'spieler' && sicht?.phase === 'spiel' && <button className="br-minizurueck" aria-label="Lobby verlassen" onClick={() => setFrage({ text: 'Lobby verlassen?', bestaetigen: 'Verlassen', ausfuehren: schliessen })}><BroIcon name="links" /></button>}<span><BroIcon name={rolle === 'gastgeber' ? 'bildschirm' : 'handy'} />{rolle === 'gastgeber' ? 'Gastgeber' : 'Dein Controller'}{sicht && <small>LOBBY {sicht.raum}</small>}</span><Verbindungsanzeige status={status} werte={netz} art={art} lokalHost={art === 'lan' && rolle === 'gastgeber'} /></div>}
       {fehler && <div className="br-meldung" role="alert">{fehler}</div>}
       {hinweis && <p className="br-meldung" role="status">{hinweis}</p>}
 
-      {!aktiv && !sicht && !spiel && !training && <>
+      {!aktiv && !sicht && !spiel && <>
         <h1>BroRemote</h1><p className="br-leise">Ein Bildschirm fürs Spiel. Eure Handys als Controller.</p>
-        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => g.id !== 'kegeln' || kegelnFrei).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
+        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => broSpielVerfuegbar(g.id) && (g.id !== 'kegeln' || kegelnFrei)).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
       </>}
 
-      {!aktiv && !sicht && spiel && !training && <>
+      {!aktiv && bauMenue && <section className="br-baukarte">
+        <img className="br-bauillustration" src={BRO_SPIELE[0].bild} alt="" />
+        <h1>Bro Building Battle</h1>
+        {hatLan() ? <>
+          <p>Ein Handy zeigt den Turm, das zweite steuert. Verbindet beide mit demselben WLAN oder Hotspot.</p>
+          <button className="br-knopf" onClick={gastgeber}><BroIcon name="bildschirm" /> Spielfeld öffnen</button>
+          <button className="br-knopf br-sekundaer" onClick={() => { setBauScan(true); nativ({ art: 'scannen' }); }}><BroIcon name="qr" /> Controller verbinden</button>
+          {bauScan && <details><summary>Einladungslink einfügen</summary><label className="br-feld">Einladungslink<input value={eintrag} onChange={e => setEintrag(e.target.value)} /></label><button className="br-knopf" onClick={() => beitreten(eintrag, true)}>Verbinden</button></details>}
+        </> : <p>Öffne Bro Building Battle in der Brauweg-App auf beiden Handys.</p>}
+      </section>}
+      {!aktiv && !sicht && spiel && !bauMenue && <>
         <div className="br-spieltitel"><h1>{nurBeitritt ? 'Lobby beitreten' : SPIELE[gewaehlt].name}</h1><p>{nurBeitritt ? 'Scanne den QR-Code oder öffne den Einladungslink.' : 'Wie möchtest du spielen?'}</p></div>
-        {!nurBeitritt ? <BroEinstieg spiel={gewaehlt} eroeffnen={gastgeber} beitreten={() => setNurBeitritt(true)} solo={() => gewaehlt === 'brotanks' ? setTanksSolo(true) : gewaehlt === 'kegeln' ? setKegelSolo(true) : setTraining({ seed: crypto.getRandomValues(new Uint32Array(1))[0], modus: 'rennen' })} netzwerk={<>
+        {!nurBeitritt ? <BroEinstieg spiel={gewaehlt} eroeffnen={gastgeber} beitreten={() => setNurBeitritt(true)} solo={() => gewaehlt === 'brotanks' ? setTanksSolo(true) : setKegelSolo(true)} netzwerk={<>
           <div className="br-modus"><button type="button" aria-pressed={art === 'relay'} onClick={() => setArt('relay')}>Online</button><button type="button" aria-pressed={art === 'lan'} disabled={!hatLan()} onClick={() => setArt('lan')}>WLAN / Hotspot</button></div>
           <p className="br-leise">{art === 'lan' ? 'Alle Geräte im selben WLAN oder Hotspot. Scanne den QR-Code in der iOS-App.' : 'Browser oder App als Gastgeber. Alle Geräte brauchen Internet.'}</p>
         </>} /> : <form className="br-panel br-beitrittsformular" onSubmit={e => { e.preventDefault(); beitreten(); }}>
@@ -237,8 +258,7 @@ export function BroRemote(): React.JSX.Element {
           <button type="button" className="br-link" onClick={() => setNurBeitritt(false)}>Zurück zur Auswahl</button>
         </form>}
       </>}
-      {!aktiv && !sicht && !training && gespeichert && <button type="button" className="br-knopf br-sekundaer br-fortsetzen" onClick={() => starten(gespeichert)}>Zur letzten Lobby zurück</button>}
-      {training && <Suspense fallback={<p>Die Bauwelt wird geladen.</p>}><BauArena id={`training-${training.seed}`} seed={training.seed} modus={training.modus} spieler={TRAININGSSPIELER} verbunden eingaben={spielEingaben} privat={() => undefined} zurLobby={() => setTraining(null)} training /></Suspense>}
+      {!aktiv && !sicht && gespeichert && <button type="button" className="br-knopf br-sekundaer br-fortsetzen" onClick={() => starten(gespeichert)}>Zur letzten Lobby zurück</button>}
 
       {aktiv && !sicht && <section className="br-panel br-zentriert"><div className="br-signal" /><h1>Verbindung wird aufgebaut</h1><p>{art === 'lan' ? 'Erlaube den Zugriff auf dein lokales Netzwerk, wenn iOS danach fragt.' : 'Deine Lobby wird vorbereitet.'}</p><button type="button" className="br-link" onClick={schliessen}>Abbrechen</button></section>}
 
@@ -246,7 +266,16 @@ export function BroRemote(): React.JSX.Element {
         <div className="br-spieltitel br-raumtitel"><div><h1>{SPIELE[raumSpiel].name}</h1>{sicht.phase === 'lobby' && <p>Lobby {sicht.raum}</p>}</div></div>
         {(!verbunden || !sicht.gastgeberDa) && <div className="br-wiederverbinden" role="status"><BroIcon name="signal" /><div><strong>{status === 'beendet' ? 'Die Verbindung wurde beendet.' : 'Wir verbinden euch wieder.'}</strong><p>{status === 'beendet' ? 'Öffne die Lobby erneut oder starte mit einer neuen Einladung.' : 'Dein Platz bleibt erhalten. Die Steuerung pausiert, bis alle wieder verbunden sind.'}</p>{status === 'beendet' && gespeichert && <button className="br-knopf br-sekundaer" onClick={() => starten(gespeichert)}>Erneut verbinden</button>}</div></div>}
         <div className={rolle === 'gastgeber' && sicht.phase === 'lobby' ? `br-lobby${tanks?' bt-lobby':''}` : ''}>
-          {rolle === 'gastgeber' && sicht.phase === 'lobby' && <section className="br-panel br-einladung"><h2>Freunde einladen</h2>
+          {bauRaum && sicht.phase === 'lobby' && <section className="br-panel br-baukoppeln">
+            {rolle === 'gastgeber' && !sicht.spieler.length ? <>
+              <h2>Controller verbinden</h2>
+              <p>Öffne Building Battle auf dem zweiten Handy und tippe auf „Controller verbinden“. Nach dem Scan startet die Runde.</p>
+              {abgelaufen ? <button className="br-knopf" onClick={() => senden({ art: 'einladen' })}>QR-Code erneuern</button> : link && <Qr text={link} />}
+              <details><summary>Spielmodus · {MODI[sicht.baumodus ?? 'rennen'].name}</summary><div className="br-modus">{(['rennen', 'standfest'] as const).map(modus => <button key={modus} aria-pressed={modus === sicht.baumodus} onClick={() => senden({ art: 'baumodus', modus })}>{MODI[modus].name}</button>)}</div></details>
+              <details><summary>Einladungslink anzeigen</summary><input aria-label="Einladungslink" readOnly value={link} onFocus={e => e.target.select()} /></details>
+            </> : rolle === 'gastgeber' ? <button className="br-knopf" disabled={!bereit || !verbunden} onClick={() => senden({ art: 'spielen' })}>Nächste Runde starten</button> : <p>Controller verbunden. Dein Spielfeld ist auf dem anderen Handy.</p>}
+          </section>}
+          {!bauRaum && rolle === 'gastgeber' && sicht.phase === 'lobby' && <section className="br-panel br-einladung"><h2>Freunde einladen</h2>
             {!sicht.gesperrt && !abgelaufen && verbunden ? <Qr text={link} /> : <div className="br-qr-pause">{abgelaufen ? 'Einladung abgelaufen' : 'Neue Beitritte gesperrt'}</div>}
             <p className="br-leise">{art === 'lan' ? `In der iOS-App: BroRemote → ${SPIELE[raumSpiel].name} → QR-Code scannen. Alle Geräte müssen im selben Netzwerk sein.` : 'Mit der Handykamera oder dem QR-Scanner in der iOS-App scannen.'}</p>
             {!abgelaufen && <p className="br-leise">Gültig für {Math.min(10, Math.max(0, Math.ceil((sicht.einladungBis - zeit) / 60_000)))} Minuten</p>}
@@ -257,7 +286,7 @@ export function BroRemote(): React.JSX.Element {
             }}><BroIcon name="kopieren" /> Link kopieren</button><button type="button" className="br-link" disabled={!verbunden} onClick={() => senden({ art: 'einladen' })}><BroIcon name="drehen" /> Neuer QR-Code</button></div>
             <details><summary>Einladungslink anzeigen</summary><input aria-label="Einladungslink zum Kopieren" readOnly value={link} onFocus={e => e.target.select()} /></details>
           </section>}
-          {sicht.phase === 'lobby' && <section className="br-panel br-crew"><div className="br-zeile"><h2>{rolle === 'gastgeber' ? 'Spieler' : 'Eure Lobby'}</h2><span>{sicht.spieler.length}/4</span></div>
+          {!bauRaum && sicht.phase === 'lobby' && <section className="br-panel br-crew"><div className="br-zeile"><h2>{rolle === 'gastgeber' ? 'Spieler' : 'Eure Lobby'}</h2><span>{sicht.spieler.length}/4</span></div>
             <div className="br-plaetze">{Array.from({ length: 4 }, (_, i) => { const s = sicht.spieler[i]; return <div className={`br-platz${s ? ' belegt' : ''}`} key={s?.id ?? i} style={s ? { borderColor: `${s.farbe}66` } : undefined}>
               <div className="br-avatar" style={s ? { background: `${s.farbe}26` } : undefined}>{s ? <img src={tanks ? '/broremote/ausbau/panzer.webp' : '/hub/pinguin/pinguin-basis.webp'} alt="" /> : <span>+</span>}</div>
               <div><strong>{s ? `${s.name}${s.id === spieler ? ' (du)' : ''}` : `Platz ${i + 1}`}</strong><small>{s?.bot ? `Bot · ${BOT_STUFEN.find(b=>b.id===s.bot)?.name}` : s ? !s.verbunden ? 'Verbindung unterbrochen' : sicht.phase === 'test' ? 'Controller verbunden' : s.bereit ? 'Bereit ✓' : 'Noch nicht bereit' : 'Wartet auf einen Controller'}</small></div>
@@ -266,7 +295,7 @@ export function BroRemote(): React.JSX.Element {
               {s && rolle === 'gastgeber' && <button type="button" className="br-entfernen" aria-label={`${s.name} entfernen`} disabled={!verbunden} onClick={() => { setFrage({ text: `${s.name} aus der Lobby entfernen?`, bestaetigen: 'Entfernen', ausfuehren: () => senden({ art: 'entfernen', spieler: s.id }) }); }}>×</button>}
             </div>; })}</div>
             {rolle === 'gastgeber' && sicht.phase === 'lobby' && <>
-              <details className="br-optionen"><summary>Rundeneinstellungen</summary><div className="bb-moduswahl"><span className="br-kicker">SPIEL</span><div className="br-modus">{(kegelnFrei ? ['building', 'brotanks', 'kegeln'] as const : ['building', 'brotanks'] as const).map(g => <button key={g} disabled={!verbunden} aria-pressed={raumSpiel === g} onClick={() => { setGewaehlt(g); senden({ art: 'spielwahl', spiel: g }); }}>{SPIELE[g].name}</button>)}</div></div>
+              <details className="br-optionen"><summary>Rundeneinstellungen</summary><div className="bb-moduswahl"><span className="br-kicker">SPIEL</span><div className="br-modus">{(kegelnFrei ? ['brotanks', 'kegeln'] as const : ['brotanks'] as const).map(g => <button key={g} disabled={!verbunden} aria-pressed={raumSpiel === g} onClick={() => { setGewaehlt(g); senden({ art: 'spielwahl', spiel: g }); }}>{SPIELE[g].name}</button>)}</div></div>
               {tanks && <TanksEinstellungen wert={sicht.tanks??{modus:'einzel',serie:1}} aendern={v=>senden({art:'tanksoptionen',...v,karte:v.karte??-1})} gesperrt={!verbunden}/>}
               {kegeln && <div className="bb-moduswahl"><span className="br-kicker">WIE LANG?</span><div className="br-modus">{([5, 10] as const).map(d => <button key={d} aria-pressed={kegelLaenge === d} onClick={() => setKegelLaenge(d)}>{d === 5 ? 'Kurz · 5 Durchgänge' : 'Klassisch · 10'}</button>)}</div><p className="br-leise">Der Fernseher zeigt die Bahn, alle werfen reihum mit dem Handy.</p></div>}
               {!tanks && !kegeln && <div className="bb-moduswahl"><span className="br-kicker">EUER SPIELMODUS</span><div className="br-modus">{(['rennen', 'standfest'] as const).map(m => <button key={m} disabled={!verbunden} aria-pressed={(sicht.baumodus ?? 'rennen') === m} onClick={() => senden({ art: 'baumodus', modus: m })}>{MODI[m].name}</button>)}</div><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></div>}
