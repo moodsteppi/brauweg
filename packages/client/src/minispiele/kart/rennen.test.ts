@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { COUNTDOWN, START_FENSTER, fertig, neuesRennen, plaetze, rennenSchritt } from './rennen';
-import { BURGHOF, baueStrecke } from './strecke';
+import { PROBE_RING as BURGHOF, baueStrecke } from './strecke';
 
 const strecke = baueStrecke(BURGHOF);
 const DT = 1 / 60;

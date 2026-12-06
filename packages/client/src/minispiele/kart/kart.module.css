@@ -383,3 +383,96 @@
     transform: translateY(-20px);
   }
 }
+
+/* ---------- Querformat (Robin, 06.12.2026: nur quer) ---------- */
+/* Hochkant: Bitte drehen. Das Rennen hält an, solange das hier steht. */
+.drehen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: rgba(30, 17, 6, 0.92);
+  text-align: center;
+}
+.drehen b {
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: 30px;
+  color: var(--k-gold);
+}
+.drehen span:last-child {
+  font-size: 14px;
+  color: #f1e2c6;
+}
+.drehenZeichen {
+  font-size: 64px;
+  animation: drehen 1.8s ease-in-out infinite;
+}
+@keyframes drehen {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (orientation: landscape) {
+  /* Die Daumen liegen unten in den Ecken: links lenken, rechts Drift und Item nebeneinander. */
+  .steuerung {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 0 max(18px, env(safe-area-inset-left)) 0 max(18px, env(safe-area-inset-right));
+  }
+  .rechts {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .kopf {
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  .platz strong {
+    font-size: 48px;
+  }
+  .ampel {
+    top: 16%;
+    font-size: 96px;
+  }
+  .drift {
+    top: 30%;
+  }
+  .ansage {
+    top: 38%;
+  }
+  /* Das Startblatt rechts, damit links die Kamera um das Kart kreist; zu hoch für den Schirm: rollen. */
+  .blatt,
+  .blatt[data-unten] {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: min(46vw, 24rem);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 16px 18px;
+  }
+  .blatt h1 {
+    font-size: 28px;
+  }
+  .tipps {
+    margin: 10px 0;
+  }
+  /* Der Los-Knopf bleibt sichtbar, auch wenn die Tipps rollen müssen. */
+  .blatt .los {
+    position: sticky;
+    bottom: 0;
+  }
+}

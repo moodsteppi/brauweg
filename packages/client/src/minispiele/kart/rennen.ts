@@ -8,10 +8,14 @@
  * Seit dem zweiten Schnitt (06.12.2026) dazu:
  * - **Raketenstart:** Wer den Drift-Knopf in der letzten Ampelsekunde drückt, schießt los. Wer zu früh drückt, würgt ab.
  * - **Windschatten:** Wer dicht hinter einem anderen fährt, lädt einen kleinen Schub.
+ *
+ * Mit Strecke 2.0 dazu: Hindernisse im festen Takt (`hindernisse.ts`) treffen
+ * hier; Bots nehmen teils die Abkürzung und weichen dem Fallgitter aus.
  */
 
-import { type Eingabe, type Kart, botEingabe, reihenfolge, schritt, startKart, winkelDiff } from './physik';
-import { type Strecke, ortVon } from './strecke';
+import { hindernisStand, trifft } from './hindernisse';
+import { type Eingabe, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
+import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
 /** Was ein Fahrer im Fach haben kann. Erste Fassung: nur die Fischrakete (Schub). */
 export type Item = 'fisch';
@@ -35,10 +39,15 @@ export interface Fahrer {
   /** Ein kurzes Wort für die Anzeige („Raketenstart!") und wie lange es noch steht. */
   ansage: string;
   ansageUhr: number;
+  /** Nimmt dieser Bot die Abkürzung? */
+  abkuerzung: boolean;
+  /** Nach einem Treffer kurz unverwundbar, sonst trifft dasselbe Hindernis jedes Bild. */
+  trefferPause: number;
 }
 
 export interface Wuerfel {
   x: number;
+  y: number;
   z: number;
   /** Sekunden, bis der Würfel nach dem Einsammeln wieder da ist. */
   weg: number;
@@ -79,13 +88,28 @@ function zufall(saat: number): () => number {
 }
 
 const BOTS = [
-  { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4 },
-  { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, motor: 0.97, start: null },
-  { name: 'Ida', farbe: '#8e44c9', linie: -0.4, motor: 0.985, start: -0.3 },
+  { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4, abkuerzung: true },
+  { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, motor: 0.97, start: null, abkuerzung: false },
+  { name: 'Ida', farbe: '#8e44c9', linie: -0.4, motor: 0.985, start: -0.3, abkuerzung: true },
 ];
 
 function neuerFahrer(name: string, farbe: string, bot: boolean, linie: number, kart: Kart): Fahrer {
-  return { name, farbe, bot, linie, kart, item: null, itemUhr: 0, startDruck: null, stotter: 0, windschatten: 0, ansage: '', ansageUhr: 0 };
+  return {
+    name,
+    farbe,
+    bot,
+    linie,
+    kart,
+    item: null,
+    itemUhr: 0,
+    startDruck: null,
+    stotter: 0,
+    windschatten: 0,
+    ansage: '',
+    ansageUhr: 0,
+    abkuerzung: false,
+    trefferPause: 0,
+  };
 }
 
 /** Ein neues Rennen: der Spieler startet hinten (Platz 4), damit man sich nach vorn fahren muss. */
@@ -94,16 +118,19 @@ export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', au
     const f = neuerFahrer(b.name, b.farbe, true, b.linie, startKart(strecke, i, b.motor));
     // Bots starten verschieden gut — ein fester Plan, damit die Probe bei jedem Öffnen gleich läuft.
     f.startDruck = b.start;
+    f.abkuerzung = b.abkuerzung;
     return f;
   });
   const ich = neuerFahrer(name, farbe, autopilot, 0.8, startKart(strecke, BOTS.length));
   if (autopilot) ich.startDruck = -0.3;
   fahrer.push(ich);
   const wuerfel: Wuerfel[] = [];
-  for (const anteil of strecke.plan.wuerfel) {
-    for (const quer of [-4.5, -1.5, 1.5, 4.5]) {
-      const o = ortVon(strecke, anteil, quer);
-      wuerfel.push({ x: o.x, z: o.z, weg: 0 });
+  for (const s of strecke.wuerfel) {
+    // Vier Würfel quer über die Fahrbahn, nach der Breite an dieser Stelle verteilt.
+    const halb = abtastungBei(strecke, s).halb;
+    for (const t of [-0.62, -0.21, 0.21, 0.62]) {
+      const o = ortAufWeg(strecke, s, t * halb);
+      wuerfel.push({ x: o.x, y: o.y + 1.1, z: o.z, weg: 0 });
     }
   }
   return { strecke, fahrer, wuerfel, zeit: -COUNTDOWN, ich: fahrer.length - 1 };
@@ -153,12 +180,39 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       k.tempo = 0;
       return;
     }
+    if (f.trefferPause > 0) f.trefferPause = Math.max(0, f.trefferPause - dt);
     // Im Ziel rollt man aus und fährt als Bot weiter, damit niemand mitten auf der Strecke stehen bleibt.
     const imZiel = k.ziel !== null;
-    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, f.linie) : eingabe;
-    const luftVorher = k.y > 0 && k.trickBonus;
+    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung) : eingabe;
+    const luftVorher = k.luft && k.trickBonus;
     schritt(k, e, r.strecke, dt, r.zeit);
-    if (luftVorher && k.y <= 0) ansagen(f, 'Trick!');
+    if (luftVorher && !k.luft) ansagen(f, 'Trick!');
+    if (k.rettung > 0 || f.trefferPause > 0) return;
+
+    // Hindernisse.
+    for (const h of r.strecke.hindernisse) {
+      if (h.plan.art === 'fass' && k.luft) continue;
+      const st = hindernisStand(h, r.strecke, r.zeit);
+      const fl = fahrLage(r.strecke, k, k.x, k.z);
+      const t = trifft(h, st, r.strecke, fl.s, fl.lage.quer, k.y);
+      if (!t) continue;
+      f.trefferPause = 1;
+      k.drift = 0;
+      k.ladung = 0;
+      k.anlauf = 0;
+      if (t === 'gitter') {
+        // Vom Gitter zurückgeworfen.
+        k.x -= fl.lage.tx * 1.4;
+        k.z -= fl.lage.tz * 1.4;
+        k.tempo = -5;
+        ansagen(f, 'Fallgitter!');
+      } else {
+        k.dreher = t === 'fass' ? 0.9 : 0.7;
+        k.tempo *= 0.4;
+        ansagen(f, t === 'fass' ? 'Fass!' : 'Heuwagen!');
+      }
+      break;
+    }
 
     // Item zünden.
     const willZuenden = f.bot ? f.item !== null && (f.itemUhr -= dt) <= 0 : zuenden && i === r.ich;
@@ -173,7 +227,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
   for (const f of r.fahrer) {
     const k = f.kart;
     let drin = false;
-    if (k.tempo > MIN_WIND_TEMPO && k.boost <= 0 && k.y <= 0) {
+    if (k.tempo > MIN_WIND_TEMPO && k.boost <= 0 && !k.luft) {
       for (const o of r.fahrer) {
         if (o === f) continue;
         const dx = o.kart.x - k.x;
@@ -203,7 +257,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     }
     for (const f of r.fahrer) {
       const k = f.kart;
-      if (k.y > 1.2) continue;
+      if (Math.abs(k.y + 1 - w.y) > 2 || k.rettung > 0) continue;
       if ((k.x - w.x) ** 2 + (k.z - w.z) ** 2 < 2.2 ** 2) {
         w.weg = WUERFEL_PAUSE;
         if (f.item === null) {
@@ -225,7 +279,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       const dz = kb.z - ka.z;
       const d = Math.hypot(dx, dz);
       const min = 1.7;
-      if (d >= min || d === 0 || Math.abs(ka.y - kb.y) > 1) continue;
+      if (d >= min || d === 0 || Math.abs(ka.y - kb.y) > 1 || ka.rettung > 0 || kb.rettung > 0) continue;
       const schub = (min - d) / 2;
       ka.x -= (dx / d) * schub;
       ka.z -= (dz / d) * schub;
@@ -236,6 +290,53 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       kb.tempo = kb.tempo * 0.85 + mittel * 0.15;
     }
   }
+}
+
+/**
+ * Bots weichen aus: Steht ein Hindernis bei ihrer Ankunft auf ihrer Linie
+ * (Fallgitter unten, Fass auf der Spur, Heuwagen quer), nehmen sie die
+ * Spur mit dem meisten Abstand. Sonst ihre eigene Linie.
+ */
+function ausweichLinie(r: Rennen, f: Fahrer): number {
+  const k = f.kart;
+  let fl: ReturnType<typeof fahrLage> | null = null;
+  for (const h of r.strecke.hindernisse) {
+    fl ??= fahrLage(r.strecke, k, k.x, k.z);
+    if (h.plan.art === 'fass') {
+      // Fässer kommen entgegen: Zählt nur, was jetzt vor dem Bot auf seiner Spur rollt.
+      const st = hindernisStand(h, r.strecke, r.zeit);
+      const vor = wegAbstand(r.strecke, fl.s, st.s);
+      if (st.scharf && vor > 0 && vor < 40 && Math.abs(st.q - f.linie) < 2.8) return st.q > 0 ? -h.halb * 0.55 : h.halb * 0.55;
+      continue;
+    }
+    const ds = wegAbstand(r.strecke, fl.s, h.s);
+    if (ds < -3 || ds > 45) continue;
+    const an = r.zeit + Math.max(0, ds) / Math.max(8, k.tempo);
+    const spuren = [-0.62, 0, 0.62].map((t) => t * h.halb);
+    let best = f.linie;
+    let bestFrei = -Infinity;
+    let blockiert = false;
+    for (const zeit of [an - 0.3, an, an + 0.3]) {
+      const st = hindernisStand(h, r.strecke, zeit);
+      if (!st.scharf && st.warnung <= 0) continue;
+      if (Math.abs(st.q - f.linie) < st.quer + 1.8) blockiert = true;
+    }
+    if (!blockiert) continue;
+    for (const q of spuren) {
+      let frei = Infinity;
+      for (const zeit of [an - 0.3, an, an + 0.3]) {
+        const st = hindernisStand(h, r.strecke, zeit);
+        if (!st.scharf && st.warnung <= 0) continue;
+        frei = Math.min(frei, Math.abs(st.q - q) - st.quer);
+      }
+      if (frei > bestFrei) {
+        bestFrei = frei;
+        best = q;
+      }
+    }
+    return best;
+  }
+  return f.linie;
 }
 
 /** Unter diesem Tempo gibt es keinen Windschatten (im Stau an der Ampel lädt niemand). */
