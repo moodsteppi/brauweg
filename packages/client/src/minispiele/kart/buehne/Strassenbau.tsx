@@ -411,7 +411,8 @@ function Wasser({ strecke, bild }: { strecke: Strecke; bild: Texture | null }): 
     <group position={[0, strecke.wasser, 0]}>
       {geos.map((g, i) => (
         <mesh key={i} geometry={g} receiveShadow>
-          <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color={eigen ? '#d5ecff' : '#3f8fd0'} roughness={0.25} metalness={0.1} />
+          {/* Rauer als glatt: Die tiefe Sonne spiegelte sich sonst als riesiger Bloom-Fleck (Grafik-Plan G1). */}
+          <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color={eigen ? '#c2dcf0' : '#3f8fd0'} roughness={0.5} metalness={0.05} />
         </mesh>
       ))}
     </group>
