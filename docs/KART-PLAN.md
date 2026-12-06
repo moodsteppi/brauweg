@@ -12,6 +12,7 @@ Entwurf vom 06.12.2026 nach der ersten Probe (#616). Das hier ist der Bau-Prompt
 - **Items:** die 8 aus Abschnitt 4.
 - **Musik:** selbst komponiert per Code (WebAudio), eine Melodie je Welt.
 - **Bremse:** kleiner Knopf, der auch rückwärts fährt.
+- **Format:** nur quer (Pop-up 06.12. mittags). Links lenken, rechts Drift und Item. Hochkant hält das Rennen an und bittet ums Drehen.
 - **Freigaben:** Robin will keine einzelnen Freigaben. Wir bauen durch, zeigen Proben und Bilder und fragen per Pop-up.
 
 ## 1. Was es werden soll
@@ -170,7 +171,9 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 8. **Piratenbucht, Eisberg, Vulkangipfel.** Damit ist Pokal Eins fertig.
 9. **Feinschliff:** Leistung am iPhone, Vorschau-Flug, Siegerpodest.
 
-Prüfen je Schnitt:**
+**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620) und 4 (Items, Mini-Karte) sind auf staging. Weiter mit Schnitt 5.
+
+**Prüfen je Schnitt:**
 - Tests grün, `tsc` sauber.
 - Ein ganzes Rennen mit `?auto` im Browser gefahren.
 - Bilder an Robin.
