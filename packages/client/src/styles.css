@@ -11783,6 +11783,38 @@ span.hub-angebot-art.poker-jeton-stapel {
    auf einem Telefon sichtbar, gerade während das Brett gleichzeitig Karten
    dreht. */
 
+/*
+ * „<Name> beginnt" vor dem ersten Zug (seit dem 06.12.2026). Ruhiger als der
+ * Namensblitz: ein Schild, das 2,3 s steht und wieder geht — es meldet nur,
+ * worauf man in der Startpause wartet.
+ */
+.mm-beginnt {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.mm-beginnt span {
+  padding: 10px 20px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(14, 10, 26, 0.78);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  font: 800 clamp(17px, 4.6vw, 22px)/1.2 system-ui;
+  letter-spacing: -0.01em;
+  animation: mm-beginnt 2300ms ease both;
+}
+@keyframes mm-beginnt {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  14%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-beginnt span { animation-name: mm-name-ruhig; }
+}
+
 .mm-namensblitz {
   position: fixed;
   inset: 0;
@@ -12043,24 +12075,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   color: #fff;
   font: 800 14px/1.2 system-ui;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
-}
-/*
- * Die Spielstaerke des Bots, als kleines Schildchen neben dem Namen.
- *
- * Klein und grau: Sie beantwortet eine Frage, die man einmal je Partie hat
- * („gegen wen spiele ich hier?"), und darf dem Stand nicht die Aufmerksamkeit
- * nehmen. `flex: none`, damit sie beim engen Platz nicht der Name ist, der
- * gequetscht wird — der hat sein eigenes Abschneiden.
- */
-.mm-ecke-stufe {
-  flex: 0 0 auto;
-  padding: 1px 6px;
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.13);
-  font: 800 10px/1.5 system-ui;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .mm-ecke-trenner {
   flex: 0 0 auto;

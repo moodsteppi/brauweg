@@ -72,6 +72,15 @@ export interface MememoryRegeln {
    * koennte ein eigener Client ohnehin mitschreiben.
    */
   readonly botStufen?: Readonly<Record<number, MememoryStufe>>;
+  /**
+   * Eine Stufe fuer ALLE Bot-Sitze, die `botStufen` nicht nennt.
+   *
+   * Seit dem 06.12.2026: Die Startseite baut Tische ueber die Gruppe und
+   * weiss beim Einstellen noch nicht, auf welchen Plaetzen spaeter Bots
+   * sitzen — eine Liste je Sitz kann sie also nicht schicken. Hat Vorrang vor
+   * der Tischeinstellung `botLevel`, weil sie ausdruecklich gewaehlt ist.
+   */
+  readonly botStufe?: MememoryStufe;
 }
 
 /**
@@ -112,7 +121,11 @@ const SITZ_MAX = 7;
 export const DEFAULT_REGELN: MememoryRegeln = {
   spalten: 4,
   zeilen: 6,
-  merkzeitMs: 1100,
+  // 1100 bis zum 06.12.2026. Mit der Vorgabe „schwer" merkt sich der Bot
+  // jede Karte, die zweite Karte eines Fehlgriffs lag fuer Menschen aber nur
+  // gut eine Sekunde offen — das war gegen einen Bot, der nichts vergisst,
+  // nicht zu gewinnen. Alte Tische behalten ihren Wert (er steht im Zustand).
+  merkzeitMs: 1800,
 };
 
 /**
@@ -200,6 +213,11 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
     if (kaputt) {
       probleme.push({ path: 'zusatz', messageKey: 'ruleset.zusatzUngueltig', severity: 'error' });
     }
+  }
+
+  const botStufe = gegeben['botStufe'];
+  if (botStufe !== undefined && botStufe !== null && !istStufe(botStufe)) {
+    probleme.push({ path: 'botStufe', messageKey: 'ruleset.botStufeUngueltig', severity: 'error' });
   }
 
   const botStufen = gegeben['botStufen'];

@@ -99,7 +99,6 @@ test('Dasselbe Motiv zaehlt nur einmal', async (t) => {
 
   const stand = await lesen(app, token);
   assert.equal(stand.json().gesammelt.length, 3);
-  assert.deepEqual(stand.json().gurt, []);
 });
 
 test('Unsinnige Kennungen fallen still durch', async (t) => {
@@ -124,10 +123,11 @@ test('In den Gurt kommt nur, was gesammelt ist', async (t) => {
   const { app, token } = await aufbau(t);
   await melden(app, token, ['apfel', 'birne', 'kiwi', 'melone']);
 
+  const vorher = (await lesen(app, token)).json().gurt;
   const fremd = await gurtSetzen(app, token, ['apfel', 'nie-gesehen']);
   assert.equal(fremd.statusCode, 400);
   assert.equal(fremd.json().code, 'nichtGesammelt');
-  assert.deepEqual((await lesen(app, token)).json().gurt, [], 'nichts halb gesetzt');
+  assert.deepEqual((await lesen(app, token)).json().gurt, vorher, 'nichts halb gesetzt');
 
   const gut = await gurtSetzen(app, token, ['birne', 'apfel']);
   assert.equal(gut.statusCode, 200);
@@ -165,6 +165,43 @@ test('Eine leere Liste raeumt den Gurt', async (t) => {
   assert.deepEqual(geraeumt.json().gurt, []);
   // Gesammelt bleibt gesammelt — nur der Gurt ist leer.
   assert.equal((await lesen(app, token)).json().gesammelt.length, 2);
+});
+
+// ---------------------------------------------------------------------------
+// Auto-Gurt (06.12.2026): Die ersten drei Memes landen von selbst im Gurt,
+// weil der Tisch bei leerem Gurt keinen Knopf mehr zeigt.
+// ---------------------------------------------------------------------------
+
+test('Die ersten drei gesammelten Memes kommen von selbst in den Gurt', async (t) => {
+  const { app, token } = await aufbau(t);
+
+  const erste = await melden(app, token, ['apfel']);
+  assert.deepEqual(erste.json().gurt, ['apfel'], 'die Meldung sagt dem Tisch gleich Bescheid');
+  await melden(app, token, ['birne', 'kiwi']);
+  // Das vierte ist nicht mehr unter den ersten drei.
+  const vierte = await melden(app, token, ['melone']);
+  assert.equal(vierte.json().gurt, undefined);
+
+  assert.deepEqual((await lesen(app, token)).json().gurt, ['apfel', 'birne', 'kiwi']);
+});
+
+test('Ein bewusst geleerter Gurt bleibt leer', async (t) => {
+  const { app, token } = await aufbau(t);
+  await melden(app, token, ['a', 'b', 'c']);
+  await gurtSetzen(app, token, []);
+  await melden(app, token, ['d']);
+  assert.deepEqual((await lesen(app, token)).json().gurt, []);
+});
+
+test('Wer mitten im Auffuellen schon gewaehlt hat, behaelt seine Wahl', async (t) => {
+  const { app, token } = await aufbau(t);
+  await melden(app, token, ['a']);
+  await gurtSetzen(app, token, []);
+  // Noch unter drei gesammelt: Freie Faecher fuellen sich weiter, aber das
+  // gewaehlte bleibt, wo es ist.
+  await gurtSetzen(app, token, ['a']);
+  const zweite = await melden(app, token, ['b']);
+  assert.deepEqual(zweite.json().gurt, ['a', 'b']);
 });
 
 // ---------------------------------------------------------------------------

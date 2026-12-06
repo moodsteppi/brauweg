@@ -75,6 +75,12 @@ const meta: GameMeta = {
    * vierzig Treffern — dieselbe Ueberlegung wie bei Feldherr.
    */
   xpBasisZaehltKarten: false,
+  /**
+   * Vor dem ersten Zug wartet ein Bot 2,5 s statt 0,8 s: Der Client baut das
+   * Brett auf und zeigt „<Name> beginnt" bzw. „Gegner beginnt"; vorher war die erste Karte des
+   * Bots kaum eine Viertelsekunde zu sehen (06.12.2026).
+   */
+  startpauseMs: 2500,
 };
 
 export const mememory: GameModule<

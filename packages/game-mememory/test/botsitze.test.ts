@@ -22,7 +22,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_REGELN } from '../src/regeln.js';
+import { DEFAULT_REGELN, pruefeRegeln } from '../src/regeln.js';
 import { erstellePartie, fuehreAus } from '../src/partie.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
 import { stufeAusBotLevel } from '../src/stufen.js';
@@ -37,15 +37,26 @@ test('aus Bot-Sitzen und Tischstufe werden botStufen', () => {
   assert.deepEqual(Object.keys(partie.erinnerung).sort(), ['1', '2']);
 });
 
-test('die vier Stufen der Plattform gehen auf die vier des Spiels', () => {
+test('die Stufen der Plattform gehen auf die des Spiels, Vorgabe schwer', () => {
   assert.equal(stufeAusBotLevel('anfaenger'), 'leicht');
-  assert.equal(stufeAusBotLevel('standard'), 'mittel');
   assert.equal(stufeAusBotLevel('experte'), 'schwer');
   assert.equal(stufeAusBotLevel('genie'), 'experte');
-  // Fehlt sie oder ist sie unbekannt, gilt die Mitte: Wer nichts einstellt,
-  // soll weder ueberrannt noch gelangweilt werden.
-  assert.equal(stufeAusBotLevel(undefined), 'mittel');
-  assert.equal(stufeAusBotLevel('quatsch'), 'mittel');
+  // Seit dem 06.12.2026: Wer nichts einstellt ('standard' ist die Vorgabe der
+  // Plattform), spielt gegen „schwer", nicht mehr gegen die Mitte.
+  assert.equal(stufeAusBotLevel('standard'), 'schwer');
+  assert.equal(stufeAusBotLevel(undefined), 'schwer');
+  assert.equal(stufeAusBotLevel('quatsch'), 'schwer');
+});
+
+test('botStufe in der config gilt fuer alle Bot-Sitze und schlaegt die Tischeinstellung', () => {
+  const regeln = { ...DEFAULT_REGELN, botStufe: 'mittel' as const };
+  const partie = erstellePartie(regeln, SITZE, 'saat-3', [1, 2], 'genie');
+  assert.deepEqual(partie.regeln.botStufen, { 1: 'mittel', 2: 'mittel' });
+});
+
+test('eine unbekannte botStufe faellt bei der Pruefung durch', () => {
+  assert.ok(pruefeRegeln({ ...DEFAULT_REGELN, botStufe: 'gott' }).length > 0);
+  assert.equal(pruefeRegeln({ ...DEFAULT_REGELN, botStufe: 'experte' }).length, 0);
 });
 
 test('was in der config steht, schlaegt die Tischeinstellung', () => {
