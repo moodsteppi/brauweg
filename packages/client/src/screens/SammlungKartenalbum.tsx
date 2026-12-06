@@ -47,7 +47,7 @@ export default function SammlungKartenalbum({ spiel, istAufsicht = false }: { sp
   </figure>)}</div>;
 }
 
-function bildMotive(spiel: string): { name: string; bild: string; text: string }[] {
+function bildMotive(spiel: string): { name: string; bild: string | null; text: string }[] {
   return spiel === 'dreckbro'
     ? Object.entries(KARTE).map(([id,k]) => ({ name:k.name, bild:'/kartentisch/dreckbro/karte-' + id + '.webp', text:k.text }))
     : spiel === 'tafelrunde' ? KATALOG.map(k => ({ name:k.name, bild:kartenBild(k.id), text:'' }))
@@ -83,5 +83,5 @@ export function AlbumVorschau({ spiel }: { spiel: string }) {
   if (spiel === 'partykiste') return <span className="sam-albumvorschau ist-spielblatt">{[[12, 0], [11, 1], [10, 2]].map(([r, f]) =>
     <span key={r} className="sam-partykarte" data-rot={f! < 2}>{rangName(r! + 2)} {FARBZEICHEN[f!]}</span>)}</span>;
   return <span className="sam-albumvorschau">{bildMotive(spiel).slice(0, 3).map(k =>
-    <span key={k.name} className="sam-vorschaufach"><img loading="lazy" src={k.bild} alt="" /></span>)}</span>;
+    <span key={k.name} className="sam-vorschaufach">{k.bild && <img loading="lazy" src={k.bild} alt="" />}</span>)}</span>;
 }

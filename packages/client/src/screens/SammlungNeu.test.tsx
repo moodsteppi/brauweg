@@ -291,7 +291,7 @@ it("führt Feldherr nicht in der Sammlung", async () => {
 it("zeigt im Reiter „Alle“ die drei Gurt-Memes und führt beim Antippen in den Mememory-Reiter", async () => {
   vi.mocked(api.games).mockResolvedValue([{ id:"mememory", nameKey:"game.mememory", availability:"playable", seatCounts:[2], votes:0 }]);
   vi.spyOn(api, "mememorySammlung").mockResolvedValue({ gesammelt: [], gurt: ["frosch", "katze"], gesperrt: [], zufall: false, hoechstens: 3 });
-  vi.spyOn(api, "mememoryMotive").mockResolvedValue({ grund: ["frosch"], hochgeladen: [], namen: {} } as Awaited<ReturnType<typeof api.mememoryMotive>>);
+  vi.spyOn(api, "mememoryMotive").mockResolvedValue({ grund: ["frosch"], hochgeladen: [], namen: {}, toene: [] } as Awaited<ReturnType<typeof api.mememoryMotive>>);
   const wechsel = vi.fn();
   render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} onSpiel={wechsel} />);
   const kachel = await screen.findByRole("button", {name:"Mememory"});
