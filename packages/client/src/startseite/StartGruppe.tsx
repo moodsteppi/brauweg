@@ -379,7 +379,7 @@ export function StartGruppe({
       gruppeApi
         .beitreten(ausLink)
         .then(echt.setze)
-        .catch(() => melde('Die Gruppe zu diesem Link gibt es nicht mehr'));
+        .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe zu diesem Link gibt es nicht mehr')));
   }, [istEcht, echt.setze, melde]);
 
   const tritBei = useCallback(
@@ -824,7 +824,7 @@ export function StartGruppe({
                       echt.setze(a);
                       melde(`Du bist jetzt in ${echteEinladung.von.name}s Gruppe`);
                     })
-                    .catch(() => melde('Die Gruppe gibt es nicht mehr'))
+                    .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe gibt es nicht mehr')))
                 }
               >
                 Beitreten
@@ -900,8 +900,7 @@ export function StartGruppe({
               setBlatt(null);
               melde('Du bist in der Gruppe');
             } catch (fehler) {
-              const status = (fehler as { status?: number }).status;
-              melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
+              melde(beitrittsFehler(fehler, 'Diesen Code gibt es nicht'));
             }
           }}
           onTeilen={teilen}
@@ -964,6 +963,19 @@ export function StartGruppe({
 }
 
 /* ------------------------------------------------------------------------ */
+
+/**
+ * Was beim Beitreten schiefging, in Worten (06.12.2026). Bis dahin hieß jeder
+ * 409 „Die Gruppe ist voll“ und jeder Fehler beim Link „gibt es nicht mehr“ —
+ * auch wenn die Gruppe nur gerade startete oder online suchte. Das sah aus wie
+ * ein Rauswurf, dabei hilft es, es gleich noch einmal zu versuchen.
+ */
+function beitrittsFehler(fehler: unknown, sonst: string): string {
+  const code = fehler instanceof ApiError ? fehler.code : (fehler as { code?: string } | null)?.code;
+  if (code === 'startLaeuft') return 'Die Gruppe startet gerade – versuch es gleich nochmal';
+  if (code === 'gruppeVoll') return 'Die Gruppe ist voll';
+  return sonst;
+}
 
 /**
  * Die gemeinsame Mitspielersuche der Gruppe: Restzeit und für den, der
