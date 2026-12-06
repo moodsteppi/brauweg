@@ -193,6 +193,39 @@ test('Bots heissen nur an Tischen aus der Mitspielersuche wie Menschen', async (
   for (const s of mitBots) assert.equal(s.displayName, null, 'der Client zeigt „Bot N"');
 });
 
+/**
+ * Mememory (06.12.2026): Dort spielt man meist allein gegen einen Bot, und an
+ * der Ecke stand „KI". Das Modul setzt `meta.botsMitNamen`, also tragen seine
+ * Bots auch ohne Mitspielersuche einen Namen.
+ */
+test('Mememory-Bots heissen immer wie Menschen', async (t) => {
+  const h = await startHarness();
+  t.after(() => h.close());
+
+  const anna = await createVerifiedAccount(h.ctx, 'Anna');
+  const { mememory } = await import('@brauweg/game-mememory');
+  const tisch = await createTable(h.ctx.db, {
+    accountId: anna.accountId,
+    gameId: 'mememory',
+    config: mememory.defaultConfig(),
+    seats: 2,
+    rounds: 1,
+    fillWithBots: true,
+  });
+  await h.ctx.db
+    .update(schema.tableSeat)
+    .set({ isBot: true })
+    .where(and(eq(schema.tableSeat.tableId, tisch.id), isNull(schema.tableSeat.accountId)));
+  const c = await TestClient.connect(h.wsUrl, await h.cookieFor(anna.accountId));
+  c.passive = true;
+  c.join(tisch.id);
+  await c.waitFor(() => c.lastTable?.tableId === tisch.id, 'Tischzustand');
+  const bots = c.lastTable!.seats.filter((s) => s.isBot && s.accountId === null);
+  c.close();
+  assert.equal(bots.length, 1);
+  assert.equal(typeof bots[0]!.displayName, 'string');
+});
+
 test('stat_counter summiert ueber mehrere Partien', async (t) => {
   const h = await startHarness();
   t.after(() => h.close());

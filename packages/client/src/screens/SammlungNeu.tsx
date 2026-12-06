@@ -269,7 +269,7 @@ export function SammlungNeu({
                     </h2>
                     {filter === gameId ? (
                       <Suspense fallback={<p role="status">{t("sammlung.laedt")}</p>}>
-                        <Kartenalbum spiel={gameId} />
+                        <Kartenalbum spiel={gameId} istAufsicht={me.entitlements.staff} />
                       </Suspense>
                     ) : (
                       <button

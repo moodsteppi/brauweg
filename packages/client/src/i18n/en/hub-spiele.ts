@@ -93,6 +93,7 @@ export default {
   'sammlung.kartenalbum': 'Card album',
   'sammlung.deinStil': 'Your equipped designs',
   'sammlung.aktuell': 'EQUIPPED',
+  'sammlung.memeHochladen': 'Upload meme',
   'sammlung.zurUebersicht': 'Back to overview',
   'sammlung.auswahlText': 'Choose a design from your collection. Find more designs in the shop.',
   'sammlung.titel': 'Collection',

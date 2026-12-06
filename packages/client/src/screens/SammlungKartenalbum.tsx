@@ -6,9 +6,16 @@ import { kartenBild } from '../figuren3d/grafik-neu';
 import { KARTE } from '../minispiele/dreckbro/Brett';
 import { motivBildPfad } from '../minispiele/mememory/bildpfad';
 import { SammlungSeite } from '../minispiele/mememory/SammlungSeite';
+import { Vorschlagskasten } from '../minispiele/mememory/Vorschlagskasten';
 import { FARBZEICHEN, rangName } from '../minispiele/partykiste/sicht';
 
-function MememoryAlbum() {
+function MememoryAlbum({ istAufsicht }: { istAufsicht: boolean }) {
+  /*
+   * „Meme hochladen" (06.12.2026) oeffnet den vorhandenen Vorschlagskasten
+   * (docs/MEMEMORY-VORSCHLAGSKASTEN.md) — derselbe Weg wie im Mememory-Menue,
+   * nur ohne Umweg dorthin. Freigeben bleibt Sache der Aufsicht.
+   */
+  const [kasten, setKasten] = useState(false);
   const [katalog, setKatalog] = useState<Awaited<ReturnType<typeof api.mememoryMotive>>>();
   const [fehler, setFehler] = useState(false);
   const [versuch, setVersuch] = useState(0);
@@ -20,11 +27,15 @@ function MememoryAlbum() {
   }, [versuch]);
   if (fehler) return <p role="alert">{t('sammlung.ladeFehler')} <button onClick={() => setVersuch(n => n + 1)}>{t('sammlung.erneut')}</button></p>;
   if (!katalog) return <p role="status">{t('sammlung.laedt')}</p>;
-  return <SammlungSeite grund={katalog.grund} hochgeladen={katalog.hochgeladen} namen={katalog.namen} />;
+  return <>
+    <button type="button" className="hb-kn is-gold sam-hochladen" onClick={() => setKasten(true)}>{t('sammlung.memeHochladen')}</button>
+    <SammlungSeite grund={katalog.grund} hochgeladen={katalog.hochgeladen} namen={katalog.namen} />
+    {kasten && <Vorschlagskasten istAufsicht={istAufsicht} onFertig={() => setKasten(false)} />}
+  </>;
 }
 
-export default function SammlungKartenalbum({ spiel }: { spiel: string }) {
-  if (spiel === 'mememory') return <MememoryAlbum />;
+export default function SammlungKartenalbum({ spiel, istAufsicht = false }: { spiel: string; istAufsicht?: boolean }) {
+  if (spiel === 'mememory') return <MememoryAlbum istAufsicht={istAufsicht} />;
   // Feldherr stand hier bis zum 06.12.2026: Dort gibt es nichts zu sammeln,
   // und das Album zeigte nur die Kartentexte des Regelwerks.
   if (spiel === 'partykiste') return <div className="sam-albumraster ist-spielblatt">{FARBZEICHEN.flatMap((farbe, i) =>

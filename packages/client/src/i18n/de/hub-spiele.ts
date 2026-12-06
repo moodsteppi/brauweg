@@ -99,6 +99,7 @@ export default {
   'sammlung.kartenalbum': 'Kartenalbum',
   'sammlung.deinStil': 'Deine ausgewählte Ausstattung',
   'sammlung.aktuell': 'AUSGEWÄHLT',
+  'sammlung.memeHochladen': 'Meme hochladen',
   'sammlung.zurUebersicht': 'Zur Übersicht',
   'sammlung.auswahlText': 'Wähle ein Design aus deiner Sammlung. Weitere Designs findest du im Shop.',
   'sammlung.titel': 'Sammlung',

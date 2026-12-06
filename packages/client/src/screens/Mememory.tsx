@@ -29,6 +29,7 @@ import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
+import { fuehlen } from '../fuehlen';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { SpielAbschnitt, SpielRahmen } from './SpielEinstieg';
 import './spiel-einstieg-mini.css';
@@ -1011,6 +1012,8 @@ export function Mememory({
         const wer = platz === undefined ? null : sicht.besitzer[platz];
         const meins = wer !== null && wer === eigenerSitz;
         spieleKlang(meins ? 'treffer' : 'gefunden');
+        // Das eigene Paar spuert man auch (iOS-App: Taptic Engine).
+        if (meins) fuehlen('paar');
 
         /*
          * Geht das Paar an einen Bot, jubelt er vielleicht — sicher erst bei
@@ -1075,6 +1078,7 @@ export function Mememory({
       siegGespielt.current = true;
       if (sicht.sieger !== null) {
         spieleKlang(sicht.sieger === eigenerSitz ? 'sieg' : 'niederlage');
+        if (sicht.sieger === eigenerSitz) fuehlen('sieg');
       }
     }
   }, [sicht, eigenerSitz, motivNamen, melde, wirfBotMeme]);
