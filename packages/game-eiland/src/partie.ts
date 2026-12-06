@@ -26,10 +26,20 @@
  *     bricht die Verstaerkung, das Feld bleibt Stufe 1. Bruecken nie.
  *   - HAEUSER wechseln mit dem Feld den Besitzer und mit ihnen das Einkommen.
  *
- * Nicht gesetzte Kacheln verfallen. Geboten werden darf nur am eigenen Rand,
- * so wie er zu RUNDENBEGINN war — ein Vorstoss ueber mehrere Felder in einer
- * Runde ist damit vorbei, und das ist Absicht: Jedes Feld wird einzeln und
- * gleichzeitig entschieden, keines haengt am Ausgang eines anderen.
+ * Nicht gesetzte Kacheln verfallen. Geboten werden darf am eigenen Rand, so
+ * wie er zu RUNDENBEGINN war — und seit der zweiten Regelrunde (06.12.2026,
+ * abends, mit Niklas) ein Feld dahinter: KETTE. Ein freies Feld, das an ein
+ * Randziel desselben Zettels grenzt, darf mitgeboten werden; es zaehlt nur,
+ * wenn das vordere Feld in dieser Runde wirklich an den Bieter geht. Sonst
+ * verfallen seine Kacheln dort. Weiter als zwei Felder in die Tiefe geht es
+ * nicht.
+ *
+ * Ebenfalls seit der zweiten Regelrunde:
+ *   - UEBERSCHUSS: Mehr Kacheln auf einem freien Feld als noetig, und der
+ *     Gegner bietet dort gar nicht — dann ist es sofort Stufe 2.
+ *   - BRUECKENBAU: Eine einzelne Kachel auf einem Fluss verfaellt nicht mehr,
+ *     sie bleibt als Baufortschritt liegen (`bau`). Dann reicht beim
+ *     naechsten Mal eine Kachel fuer die fertige Bruecke.
  *
  * Gleichzeitig ziehen beide nach wie vor: Beide fuellen ihren Zettel, ohne den
  * des anderen zu sehen; erst wenn beide abgegeben haben, wird aufgeloest.
@@ -126,10 +136,19 @@ export const GRUNDKONTINGENT = 2;
  *   jetzt Stufe 2.
  * - `gebrochen`: eigenes Feld, mindestens zwei Kacheln zum Verstaerken, aber
  *   angegriffen. Gehalten, doch die Verstaerkung bricht (E7 zeigt das).
- * - `nichts`: Kacheln lagen dort, bewirkt haben sie nichts (eine einzelne
- *   Kachel auf einem Fluss ohne Bruecke, eine auf dem eigenen Feld, ...).
+ * - `gebaut`: eine einzelne Kachel auf einem Fluss ohne Bruecke, und sonst
+ *   niemand dort — sie bleibt als Baufortschritt liegen (seit dem 06.12.2026,
+ *   zweite Regelrunde; vorher war das `nichts`).
+ * - `nichts`: Kacheln lagen dort, bewirkt haben sie nichts (eine auf dem
+ *   eigenen Feld, je eine auf demselben Fluss, ein Kettenfeld, dessen
+ *   vorderes Feld nicht genommen wurde, ...).
+ *
+ * Ein freies Feld, das mit Ueberschuss und ohne Gegengebot genommen wurde,
+ * heisst weiter `eingenommen` — dass es gleich Stufe 2 ist, steht in
+ * `nachher.stufe`.
  */
 export type EilandErgebnis =
+  | 'gebaut'
   | 'eingenommen'
   | 'umkaempft'
   | 'erobert'
@@ -156,6 +175,13 @@ export interface EilandFeldAusgang {
     readonly stufe: number;
     readonly umkaempft: boolean;
   };
+  /**
+   * Sitze, deren Kacheln hier als KETTE lagen und nichts zaehlten, weil das
+   * vordere Feld nicht an sie ging (seit dem 06.12.2026, zweite
+   * Regelrunde). Ihre Kacheln stehen trotzdem in `gebote` — geflogen sind
+   * sie. Meist leer.
+   */
+  readonly kettenbruch: readonly number[];
 }
 
 /** Was in einer Runde geschehen ist. Der Client zeichnet es nach. */
@@ -233,6 +259,21 @@ export interface EilandPartie {
    * stehen — die Bruecke gehoert dem Feld, nicht dem Erbauer.
    */
   readonly bruecke: readonly boolean[];
+  /**
+   * Baufortschritt je Flussfeld ohne Bruecke: der Sitz, der dort schon eine
+   * Kachel liegen hat, sonst null (seit dem 06.12.2026, zweite Regelrunde).
+   *
+   * Die halbe Bruecke gehoert dem BAUHERRN, nicht dem Feld: Nur fuer ihn
+   * entfaellt der Zoll. Sonst koennte der Gegner fuer eine einzige Kachel die
+   * Arbeit des anderen uebernehmen — wer zuerst baut, waere der Dumme.
+   *
+   * Sie verfaellt, sobald das Feld jemandem gehoert (dann steht die Bruecke)
+   * oder nicht mehr am Gebiet des Bauherrn liegt (siehe `pflegeBau`).
+   *
+   * Optional, weil ein Snapshot von vorher das Feld nicht kennt; fehlt es,
+   * baut niemand (`bauVon`).
+   */
+  readonly bau?: readonly (number | null)[];
   /** Ornamentart je Platz (0 Stadt, 1 Brunnen), sonst null. */
   readonly ornament: readonly (number | null)[];
   /**
@@ -386,6 +427,7 @@ export function erstellePartie(
     stufe,
     umkaempft: new Array(felder).fill(false),
     bruecke: new Array(felder).fill(false),
+    bau: new Array(felder).fill(null),
     ornament,
     bauwerk,
     nachschub,
@@ -523,9 +565,18 @@ export function kontingent(partie: EilandPartie, sitz: number): number {
   return Math.min(GRUNDKONTINGENT + haeuser, partie.regeln.kontingentMax);
 }
 
-/** Kostet das Einnehmen dieses Feldes den Brueckenzoll? */
-function zoll(partie: EilandPartie, platz: number): number {
-  return partie.gelaende[platz] === FLUSS && !partie.bruecke[platz] ? 1 : 0;
+/** Wer auf diesem Flussfeld schon eine Kachel Baufortschritt liegen hat. */
+export function bauVon(partie: EilandPartie, platz: number): number | null {
+  return partie.bau?.[platz] ?? null;
+}
+
+/**
+ * Kostet das Einnehmen dieses Feldes DIESEN Sitz den Brueckenzoll? Wer dort
+ * schon gebaut hat, hat ihn bezahlt.
+ */
+function zoll(partie: EilandPartie, platz: number, sitz: number): number {
+  if (partie.gelaende[platz] !== FLUSS || partie.bruecke[platz]) return 0;
+  return bauVon(partie, platz) === sitz ? 0 : 1;
 }
 
 /** Plaetze, die an das Gebiet dieses Sitzes grenzen (ohne das Gebiet selbst). */
@@ -549,6 +600,17 @@ export interface EilandZiele {
   readonly angreifen: readonly number[];
   /** Eigene Stufe-1-Felder: verstaerken (keine Bruecke) oder verteidigen. */
   readonly eigene: readonly number[];
+  /**
+   * KETTE: freies Land eine Reihe hinter dem Rand, je Feld die Randziele
+   * (`einnehmen` oder `angreifen`), an denen es haengt. Erlaubt ist ein
+   * Kettenfeld nur, wenn mindestens eines davon auf demselben Zettel steht,
+   * und es zaehlt nur, wenn eines davon in der Runde an den Bieter geht.
+   *
+   * Als Zuordnung und nicht als Liste, damit der Bildschirm beim Wischen
+   * nachschlagen kann, ob das hintere Feld jetzt dran ist — ohne selbst
+   * Nachbarn zu zaehlen (CLAUDE.md: der Client bildet keine Regel nach).
+   */
+  readonly kette: Readonly<Record<number, readonly number[]>>;
 }
 
 /**
@@ -563,7 +625,7 @@ export interface EilandZiele {
  */
 export function ziele(partie: EilandPartie, sitz: number): EilandZiele {
   if (partie.fertig || partie.punkte[sitz] === undefined) {
-    return { einnehmen: [], angreifen: [], eigene: [] };
+    return { einnehmen: [], angreifen: [], eigene: [], kette: {} };
   }
   const einnehmen: number[] = [];
   const angreifen: number[] = [];
@@ -578,10 +640,36 @@ export function ziele(partie: EilandPartie, sitz: number): EilandZiele {
     if (partie.besitzer[platz] === sitz && partie.stufe[platz] === 1) eigene.push(platz);
   }
   const auf = (a: number, b: number): number => a - b;
+  einnehmen.sort(auf);
+  angreifen.sort(auf);
+
+  /*
+   * Kettenfelder: frei, Land, nicht selbst am Rand — sonst waeren sie ein
+   * gewoehnliches Ziel — und neben einem Randziel. Nur EINE Reihe tief:
+   * "zwei Felder hintereinander", wie mit Niklas besprochen. Tiefer hiesse
+   * mit sechs Kacheln sechs Felder in einer Runde, und der Gegner saehe eine
+   * Front, die es zu Rundenbeginn noch gar nicht gab.
+   */
+  const { spalten, zeilen } = partie.regeln;
+  const randZiele = new Set<number>([...einnehmen, ...angreifen]);
+  const anker = new Map<number, number[]>();
+  for (const vorne of [...einnehmen, ...angreifen]) {
+    for (const n of nachbarn(vorne, spalten, zeilen)) {
+      if (randZiele.has(n) || !istLand(partie.gelaende[n])) continue;
+      if (partie.besitzer[n] !== null && partie.besitzer[n] !== undefined) continue;
+      const liste = anker.get(n) ?? [];
+      liste.push(vorne);
+      anker.set(n, liste);
+    }
+  }
+  const kette: Record<number, readonly number[]> = {};
+  for (const platz of [...anker.keys()].sort(auf)) kette[platz] = anker.get(platz)!.sort(auf);
+
   return {
-    einnehmen: einnehmen.sort(auf),
-    angreifen: angreifen.sort(auf),
+    einnehmen,
+    angreifen,
     eigene: eigene.sort(auf),
+    kette,
   };
 }
 
@@ -600,7 +688,8 @@ export function waehlbare(partie: EilandPartie, sitz: number): number[] {
 
 /**
  * Was ein Feld diesen Sitz OHNE Gegenwehr kostet, damit etwas geschieht:
- * Einnehmen 1 (Fluss ohne Bruecke 2), Erobern 2 (Bruecke 1), Verstaerken 2.
+ * Einnehmen 1 (Fluss ohne Bruecke 2, mit eigenem Baufortschritt wieder 1),
+ * Erobern 2 (Bruecke 1), Verstaerken 2.
  * 0, wo dieser Sitz nichts bewirken kann (eigene Bruecke, Stufe 2, Wasser).
  *
  * Steht in der Sicht, damit Oberflaeche und Bot die Preise nicht nachbauen.
@@ -608,7 +697,7 @@ export function waehlbare(partie: EilandPartie, sitz: number): number[] {
 export function preis(partie: EilandPartie, sitz: number, platz: number): number {
   if (!istLand(partie.gelaende[platz])) return 0;
   const wem = partie.besitzer[platz];
-  if (wem === null || wem === undefined) return 1 + zoll(partie, platz);
+  if (wem === null || wem === undefined) return 1 + zoll(partie, platz, sitz);
   if (partie.stufe[platz] !== 1) return 0;
   if (wem === sitz) return partie.bruecke[platz] ? 0 : 2;
   return partie.bruecke[platz] ? 1 : 2;
@@ -693,8 +782,11 @@ function pruefeWahl(partie: EilandPartie, sitz: number, felder: readonly number[
   }
   const z = ziele(partie, sitz);
   const erlaubt = new Set<number>([...z.einnehmen, ...z.angreifen, ...z.eigene]);
+  const gewaehlt = new Set(felder);
   for (const platz of felder) {
     if (erlaubt.has(platz)) continue;
+    // Kettenfeld: nur mit seinem vorderen Feld auf demselben Zettel.
+    if (z.kette[platz]?.some((vorne) => gewaehlt.has(vorne))) continue;
     if (!istLand(partie.gelaende[platz])) throw new Error('Kein Land');
     if (partie.stufe[platz] === 2) throw new Error('Feld ist verstaerkt');
     throw new Error('Feld liegt nicht am eigenen Rand');
@@ -759,11 +851,18 @@ function entscheide(
   partie: EilandPartie,
   platz: number,
   gebote: ReadonlyMap<number, number>,
-): { ergebnis: EilandErgebnis; besitzer: number | null; stufe: number; umkaempft: boolean } {
+): {
+  ergebnis: EilandErgebnis;
+  besitzer: number | null;
+  stufe: number;
+  umkaempft: boolean;
+  bau: number | null;
+} {
   const wem = partie.besitzer[platz] ?? null;
   const stufe = partie.stufe[platz] ?? 0;
   const umkaempft = partie.umkaempft[platz] ?? false;
-  const unveraendert = { besitzer: wem, stufe, umkaempft };
+  const bauJetzt = bauVon(partie, platz);
+  const unveraendert = { besitzer: wem, stufe, umkaempft, bau: bauJetzt };
 
   /** Der Sitz mit dem eindeutig hoechsten Wert, oder null bei Gleichstand. */
   const allein = (werte: [number, number][]): { sitz: number | null; hoch: number } => {
@@ -783,18 +882,51 @@ function entscheide(
   if (wem === null) {
     /*
      * Freies oder umkaempftes Feld. Auf einem Fluss ohne Bruecke zahlt jeder
-     * Bieter den Zoll: Wirksam ist, was nach der Bruecke uebrig bleibt. Zwei,
-     * die je eine Kachel auf einen Fluss legen, bewirken darum beide nichts —
-     * und nicht etwa ein Unentschieden.
+     * Bieter den Zoll: Wirksam ist, was nach der Bruecke uebrig bleibt — nur
+     * wer dort schon Baufortschritt hat, hat ihn bezahlt. Zwei, die je eine
+     * Kachel auf einen Fluss legen, bewirken darum beide nichts — und nicht
+     * etwa ein Unentschieden.
      */
-    const z = zoll(partie, platz);
-    const wirksam: [number, number][] = [...gebote].map(([s, n]) => [s, Math.max(0, n - z)]);
+    const wirksam: [number, number][] = [...gebote].map(([s, n]) => [
+      s,
+      Math.max(0, n - zoll(partie, platz, s)),
+    ]);
     const { sitz, hoch } = allein(wirksam);
-    if (hoch === 0) return { ergebnis: 'nichts', ...unveraendert };
-    if (sitz === null) {
-      return { ergebnis: 'umkaempft', besitzer: null, stufe: 0, umkaempft: true };
+    const fluss = partie.gelaende[platz] === FLUSS && !partie.bruecke[platz];
+    if (hoch === 0) {
+      /*
+       * BRUECKE ANFANGEN: Genau ein Sitz hat hier gelegt, und noch baut
+       * niemand. Dann bleibt seine Kachel liegen. Haben beide gelegt, baut
+       * keiner — wem gehoerte sonst die halbe Bruecke? Und auf eine halbe
+       * Bruecke des anderen legt man keine eigene dazu: Die Kachel des
+       * Gegners ist dort ein Gebot ohne Wirkung, kein zweiter Bau.
+       */
+      const bieter = [...gebote].filter(([, n]) => n > 0).map(([s]) => s);
+      if (fluss && bauJetzt === null && bieter.length === 1) {
+        return { ergebnis: 'gebaut', ...unveraendert, bau: bieter[0]! };
+      }
+      return { ergebnis: 'nichts', ...unveraendert };
     }
-    return { ergebnis: 'eingenommen', besitzer: sitz, stufe: 1, umkaempft: false };
+    if (sitz === null) {
+      // Gleichstand: umkaempft. Ein Baufortschritt bleibt, wem er gehoert.
+      return { ergebnis: 'umkaempft', besitzer: null, stufe: 0, umkaempft: true, bau: bauJetzt };
+    }
+    /*
+     * UEBERSCHUSS: Mehr als die eine noetige Kachel, und der Gegner hat hier
+     * gar nichts gelegt — dann ist das Feld sofort Stufe 2, als haette man es
+     * in derselben Runde schon verstaerkt. Bietet er (auch nur eine Kachel),
+     * zaehlt alles als Gebot im Kampf, und das Feld ist Stufe 1. Nie auf
+     * einem Fluss: Eine Bruecke laesst sich nicht verstaerken.
+     */
+    const alleinGeboten = [...gebote].every(([s, n]) => s === sitz || n === 0);
+    const befestigt = hoch >= 2 && alleinGeboten && partie.gelaende[platz] !== FLUSS;
+    return {
+      ergebnis: 'eingenommen',
+      besitzer: sitz,
+      stufe: befestigt ? 2 : 1,
+      umkaempft: false,
+      bau: null,
+    };
   }
 
   const eigen = gebote.get(wem) ?? 0;
@@ -808,14 +940,14 @@ function entscheide(
     const widerstand = (bruecke ? 0 : 1) + eigen;
     const { sitz, hoch } = allein(angriffe);
     if (sitz !== null && hoch > widerstand) {
-      return { ergebnis: 'erobert', besitzer: sitz, stufe: 1, umkaempft: false };
+      return { ergebnis: 'erobert', besitzer: sitz, stufe: 1, umkaempft: false, bau: null };
     }
     // Angegriffen und gehalten: Wer verstaerken wollte, hat verteidigt.
     const ergebnis: EilandErgebnis = eigen >= 2 && !bruecke ? 'gebrochen' : 'gehalten';
     return { ergebnis, ...unveraendert };
   }
   if (eigen >= 2 && !bruecke) {
-    return { ergebnis: 'verstaerkt', besitzer: wem, stufe: 2, umkaempft: false };
+    return { ergebnis: 'verstaerkt', besitzer: wem, stufe: 2, umkaempft: false, bau: null };
   }
   return { ergebnis: 'nichts', ...unveraendert };
 }
@@ -827,18 +959,32 @@ function entscheide(
 function loeseAuf(partie: EilandPartie): EilandPartie {
   const sitze = sitzeVon(partie);
 
+  /*
+   * Gebote getrennt nach Rand und Kette. Ein Randgebot steht fest; ein
+   * Kettengebot gilt erst, wenn sein vorderes Feld im ersten Durchgang an
+   * den Bieter gegangen ist. Dasselbe Feld kann fuer den einen Rand und fuer
+   * den anderen Kette sein — getrennt wird je Sitz, nicht je Feld.
+   */
   const gebote = new Map<number, Map<number, number>>();
+  const kettenGebote: { platz: number; sitz: number; n: number; anker: readonly number[] }[] = [];
   const reserve: Record<number, number> = {};
+  const biete = (platz: number, sitz: number, n: number): void => {
+    let feld = gebote.get(platz);
+    if (!feld) {
+      feld = new Map();
+      gebote.set(platz, feld);
+    }
+    feld.set(sitz, n);
+  };
   for (const sitz of sitze) {
     const wahl = partie.wahl[sitz] ?? [];
     reserve[sitz] = Math.max(0, kontingent(partie, sitz) - wahl.length);
+    const z = ziele(partie, sitz);
+    const rand = new Set<number>([...z.einnehmen, ...z.angreifen, ...z.eigene]);
     for (const [platz, n] of zaehle(wahl)) {
-      let feld = gebote.get(platz);
-      if (!feld) {
-        feld = new Map();
-        gebote.set(platz, feld);
-      }
-      feld.set(sitz, n);
+      const anker = z.kette[platz];
+      if (!rand.has(platz) && anker) kettenGebote.push({ platz, sitz, n, anker });
+      else biete(platz, sitz, n);
     }
   }
 
@@ -846,6 +992,7 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
   const stufe = [...partie.stufe];
   const umkaempft = [...partie.umkaempft];
   const bruecke = [...partie.bruecke];
+  const bau: (number | null)[] = partie.bau ? [...partie.bau] : partie.besitzer.map(() => null);
   const ornament = [...partie.ornament];
   const bauwerk = [...partie.bauwerk];
   const genommen: Record<number, number[]> = {};
@@ -860,8 +1007,11 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
   const kaempfe: { platz: number; sieger: number; einsatz: number[] }[] = [];
   let wechsel = 0;
 
-  for (const platz of [...gebote.keys()].sort((a, b) => a - b)) {
-    const feld = gebote.get(platz)!;
+  /** Kacheln, die auf einem Kettenfeld ohne Wirkung blieben, je Platz und Sitz. */
+  const kettenbruch = new Map<number, Map<number, number>>();
+
+  const entscheideFeld = (platz: number): void => {
+    const feld = gebote.get(platz) ?? new Map<number, number>();
     const vorher = {
       besitzer: partie.besitzer[platz] ?? null,
       stufe: partie.stufe[platz] ?? 0,
@@ -869,9 +1019,24 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
     };
     const nach = entscheide(partie, platz, feld);
     const nachher = { besitzer: nach.besitzer, stufe: nach.stufe, umkaempft: nach.umkaempft };
+    /*
+     * In der Meldung stehen ALLE gelegten Kacheln, auch die einer
+     * gescheiterten Kette — sie sind ja geflogen. Welche davon nicht
+     * zaehlten, sagt `kettenbruch`.
+     */
+    const bruch = kettenbruch.get(platz) ?? new Map<number, number>();
     const gebotsliste: Record<number, number> = {};
-    for (const [s, n] of [...feld].sort((a, b) => a[0] - b[0])) gebotsliste[s] = n;
-    felder.push({ platz, gebote: gebotsliste, ergebnis: nach.ergebnis, vorher, nachher });
+    const alle = new Map(feld);
+    for (const [s, n] of bruch) alle.set(s, (alle.get(s) ?? 0) + n);
+    for (const [s, n] of [...alle].sort((a, b) => a[0] - b[0])) gebotsliste[s] = n;
+    felder.push({
+      platz,
+      gebote: gebotsliste,
+      ergebnis: nach.ergebnis,
+      vorher,
+      nachher,
+      kettenbruch: [...bruch.keys()].sort((a, b) => a - b),
+    });
 
     // Fortschritt im Sinne von LEERRUNDEN_MAX: alles ausser dem Hin und Her
     // um eine Bruecke und dem, was ohnehin nichts aendert.
@@ -879,11 +1044,13 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
       nach.ergebnis === 'eingenommen' ||
       nach.ergebnis === 'verstaerkt' ||
       (nach.ergebnis === 'umkaempft' && !vorher.umkaempft) ||
+      nach.ergebnis === 'gebaut' ||
       (nach.ergebnis === 'erobert' && !partie.bruecke[platz]);
     if (fortschritt) wechsel++;
     besitzer[platz] = nach.besitzer;
     stufe[platz] = nach.stufe;
     umkaempft[platz] = nach.umkaempft;
+    bau[platz] = nach.bau;
 
     const bieter = [...feld.keys()].sort((a, b) => a - b);
     if (bieter.length > 1 && nach.besitzer !== null) {
@@ -894,9 +1061,11 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
     for (const s of bieter) {
       if (s === vorher.besitzer) continue; // Verteidigung/Verstaerkung ist kein Gewinnversuch.
       if (s === gewinner) genommen[s]!.push(platz);
-      else verfallen[s]!.push(platz);
+      // Ein angefangener Brueckenbau ist nicht verloren, er liegt noch da.
+      else if (nach.bau !== s) verfallen[s]!.push(platz);
     }
-    if (gewinner === null) continue;
+    for (const s of bruch.keys()) if (!verfallen[s]!.includes(platz)) verfallen[s]!.push(platz);
+    if (gewinner === null) return;
 
     // Eine Bruecke entsteht, wo ein Fluss eingenommen wird, und bleibt stehen.
     if (partie.gelaende[platz] === FLUSS) bruecke[platz] = true;
@@ -911,7 +1080,33 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
       // Erobertes Haus: Es wechselt mit dem Feld, samt Einkommen.
       ornamenteRunde[gewinner] = (ornamenteRunde[gewinner] ?? 0) + 1;
     }
+  };
+
+  /*
+   * Erster Durchgang: alles, worauf keine Kette zielt. Zweiter: die Felder
+   * mit Kettengeboten — erst jetzt steht fest, ob das vordere Feld genommen
+   * wurde. Ein Kettenfeld haengt nur am Rand, nie an einem anderen
+   * Kettenfeld (eine Reihe tief, siehe `ziele`); zwei Durchgaenge genuegen
+   * also, und innerhalb eines Durchgangs spielt die Reihenfolge keine Rolle.
+   */
+  const kettenPlaetze = new Set(kettenGebote.map((k) => k.platz));
+  for (const platz of [...gebote.keys()].sort((a, b) => a - b)) {
+    if (!kettenPlaetze.has(platz)) entscheideFeld(platz);
   }
+  for (const k of kettenGebote) {
+    if (k.anker.some((vorne) => besitzer[vorne] === k.sitz)) {
+      biete(k.platz, k.sitz, k.n);
+    } else {
+      // Das vordere Feld ging nicht an ihn: Die Kacheln hier sind weg.
+      const bruch = kettenbruch.get(k.platz) ?? new Map<number, number>();
+      bruch.set(k.sitz, k.n);
+      kettenbruch.set(k.platz, bruch);
+    }
+  }
+  for (const platz of [...kettenPlaetze].sort((a, b) => a - b)) entscheideFeld(platz);
+  felder.sort((a, b) => a.platz - b.platz);
+
+  pflegeBau(partie, bau, besitzer);
 
   // Nachlegen, bis das Soll wieder steht. Was eingesammelt wurde, ist damit
   // ersetzt — die Karte traegt in jeder Runde gleich viele Ziele.
@@ -950,6 +1145,7 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
     stufe,
     umkaempft,
     bruecke,
+    bau,
     ornament,
     bauwerk,
     ...zaehleStand(sitze, besitzer, bauwerk),
@@ -977,6 +1173,36 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
    */
   const deckel = leerrunden >= LEERRUNDEN_MAX || naechste.runde > RUNDEN_MAX;
   return pruefeEnde(naechste, deckel) ?? naechste;
+}
+
+/**
+ * Baufortschritt aufraeumen, nachdem die Runde entschieden ist.
+ *
+ * Eine halbe Bruecke verfaellt, wenn
+ *   - das Feld jetzt jemandem gehoert (dann steht dort eine ganze Bruecke,
+ *     oder der Gegner hat den Fluss mit vollem Zoll genommen), oder
+ *   - das Feld nicht mehr an das Gebiet des Bauherrn grenzt — er hat das
+ *     Feld davor verloren, oder es war ein Kettenfeld, dessen vorderes Feld
+ *     nicht an ihn ging. Ein Bau, an den man nicht mehr herankommt, waere
+ *     eine Kachel, die als Versprechen auf der Karte liegt und nie eingeloest
+ *     werden kann.
+ *
+ * Nimmt der Gegner nur ein NACHBARFELD, bleibt der Bau, solange der
+ * Bauherr selbst noch angrenzt — das ist der einfache, faire Fall: Der Bau
+ * haengt am eigenen Zugang, nicht daran, was der andere ringsum tut.
+ */
+function pflegeBau(
+  partie: EilandPartie,
+  bau: (number | null)[],
+  besitzer: readonly (number | null)[],
+): void {
+  const { spalten, zeilen } = partie.regeln;
+  for (let platz = 0; platz < bau.length; platz++) {
+    const wer = bau[platz];
+    if (wer === null || wer === undefined) continue;
+    const zugang = nachbarn(platz, spalten, zeilen).some((n) => besitzer[n] === wer);
+    if (besitzer[platz] !== null || partie.bruecke[platz] || !zugang) bau[platz] = null;
+  }
 }
 
 /** Punkte (Felder) und Haeuser je Sitz, frisch gezaehlt. */
@@ -1037,6 +1263,51 @@ export function reichweite(partie: EilandPartie, sitz: number): Set<number> {
 }
 
 /**
+ * Steht der Sieger schon fest?
+ *
+ * Ja, wenn ein Sitz mehr Felder hat, als jeder andere haette, bekaeme der
+ * ALLES freie Land, das er noch erreichen kann (auch umkaempftes und Fluesse
+ * mit oder ohne halbe Bruecke).
+ *
+ * BIS ZUR ZWEITEN REGELRUNDE (06.12.2026) stand hier eine strengere Rechnung:
+ * Jedes gegnerische Stufe-1-Feld zaehlte als "kann er noch bekommen", und
+ * die Flutung lief durch sie hindurch ins Hinterland. Damit zaehlte praktisch
+ * das ganze Gebiet des Fuehrenden als moeglicher Besitz des anderen — sicher
+ * war nur, was verstaerkt war. Auf Staging stand so eine Partie bei 25 zu 52,
+ * mit ein paar Randfeldern Rest, und lief weiter, weil der Bot wenig
+ * verstaerkt: 52 Felder, aber kaum Stufe 2, gegen 25 plus "alles Eroberbare".
+ *
+ * Eroberungen zaehlen deshalb nicht mehr mit. Das ist eine Entscheidung und
+ * kein Versehen: Erobern ist ein Tausch an der Front, kein Landgewinn, den
+ * man vorausberechnen kann — und wer ihn einrechnet, bekommt nie ein Ende,
+ * solange irgendwo ein Stufe-1-Feld steht. Rechnerisch fest heisst: Selbst
+ * wenn das ganze uebrige Land an den Hinteren ginge, reichte es nicht.
+ *
+ * Der Sieger bleibt bei der Verteilung danach Sieger: Er behaelt seine
+ * Felder und bekommt Freies dazu, der andere bekommt hoechstens sein
+ * erreichbares freies Land — und das reicht nach Voraussetzung nicht.
+ */
+export function siegStehtFest(
+  partie: EilandPartie,
+  reich: ReadonlyMap<number, ReadonlySet<number>> = new Map(
+    sitzeVon(partie).map((s) => [s, reichweite(partie, s)]),
+  ),
+): boolean {
+  const sitze = sitzeVon(partie);
+  if (sitze.length < 2) return false;
+  const freiErreichbar = (t: number): number => {
+    let n = 0;
+    for (const p of reich.get(t) ?? []) if (partie.besitzer[p] === null) n++;
+    return n;
+  };
+  return sitze.some((s) =>
+    sitze
+      .filter((t) => t !== s)
+      .every((t) => (partie.punkte[s] ?? 0) > (partie.punkte[t] ?? 0) + freiErreichbar(t)),
+  );
+}
+
+/**
  * Das automatische Ende, wenn es eines gibt — sonst null.
  *
  * Zwei Faelle, beide wie bei Filler (E2):
@@ -1044,9 +1315,9 @@ export function reichweite(partie: EilandPartie, sitz: number): Set<number> {
  *   1. KEINE BERUEHRUNG MEHR: Kein Feld ist von zwei Sitzen aus erreichbar.
  *      Dann steht jedes Ergebnis fest — jeder bekommt, was nur er erreicht,
  *      und es gibt nichts mehr zu entscheiden, nur noch abzuholen.
- *   2. SIEG STEHT FEST: Was einem Sitz sicher ist (eigenes, das kein anderer
- *      erreicht, plus Freies, das nur er erreicht), uebersteigt alles, was
- *      jeder andere hoechstens noch bekommen kann. Dann wird ebenso verteilt;
+ *   2. SIEG STEHT FEST (`siegStehtFest`): Der Fuehrende hat mehr Felder, als
+ *      jeder andere mit allem noch erreichbaren freien Land haette. Dann wird
+ *      ebenso verteilt;
  *      was mehrere erreichen, bleibt neutral (umkaempfte Restfelder
  *      eingeschlossen). Der Sieger bleibt dabei Sieger: Er bekommt
  *      mindestens sein Sicheres, die anderen hoechstens ihr Hoechstens.
@@ -1064,13 +1335,7 @@ function pruefeEnde(partie: EilandPartie, erzwingen = false): EilandPartie | nul
   for (const r of reich.values()) for (const p of r) wieOft.set(p, (wieOft.get(p) ?? 0) + 1);
 
   const beruehrung = [...wieOft.values()].some((n) => n > 1);
-  let steht = false;
-  for (const s of sitze) {
-    let sicher = 0;
-    for (const p of reich.get(s)!) if (wieOft.get(p) === 1) sicher++;
-    const andere = sitze.filter((t) => t !== s).map((t) => reich.get(t)!.size);
-    if (andere.length > 0 && sicher > Math.max(...andere)) steht = true;
-  }
+  const steht = siegStehtFest(partie, reich);
   if (beruehrung && !steht && !erzwingen) return null;
 
   const { spalten, zeilen } = partie.regeln;
@@ -1136,6 +1401,8 @@ function pruefeEnde(partie: EilandPartie, erzwingen = false): EilandPartie | nul
     ornament,
     bauwerk,
     ...zaehleStand(sitze, besitzer, bauwerk),
+    // Halbe Bruecken haben nach dem Ende keine Bedeutung mehr.
+    bau: besitzer.map(() => null),
     autoEnde,
     autoEndeNeutral,
     fertig: true,

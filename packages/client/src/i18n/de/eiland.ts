@@ -60,6 +60,7 @@ export default {
   'eiland.feld.umkaempft': 'umkämpft',
   'eiland.feld.befestigt': 'befestigt',
   'eiland.feld.bruecke': 'mit Brücke',
+  'eiland.feld.halbeBruecke': 'Brücke halb gebaut',
   'eiland.feld.kacheln.eins': 'eine Kachel gelegt',
   'eiland.feld.kacheln.mehr': '{n} Kacheln gelegt',
   'eiland.feld.stadt': 'Stadt',

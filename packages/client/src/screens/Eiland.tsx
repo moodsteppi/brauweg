@@ -17,6 +17,7 @@ import {
   LEER,
   alsListe,
   ausListe,
+  bereinige,
   lege,
   raeume,
   summe,
@@ -843,14 +844,27 @@ export function Karte({
 
   const kontingent = sicht.kontingent[eigenerSitz] ?? 1;
   const binBereit = sicht.bereit[eigenerSitz] === true;
-  /** Alle Felder, auf die man in dieser Runde legen darf. */
-  const ziele = useMemo(() => zieleAus(sicht), [sicht]);
+  /**
+   * Alle Felder, auf die man in dieser Runde legen darf — mit den
+   * Kettenfeldern hinter dem, was schon auf dem Zettel steht (`sicht.kette`).
+   * Zum Zeichnen aus dem Zustand; waehrend einer Geste zaehlt `zieleJetzt`.
+   */
+  const ziele = useMemo(() => zieleAus(sicht, zettel), [sicht, zettel]);
+  const zieleJetzt = (): Set<number> => zieleAus(sicht, zettelRef.current);
   /**
    * Was ein Wischen belegt: nur EINNEHMEN (Spezifikation E4, „Bedienung").
    * Wer vom eigenen Land aus ueber den Rand wischt, will Land — nicht auf
    * jedes eigene Feld unterwegs eine Verteidigungskachel.
    */
   const einnehmbar = useMemo(() => new Set(sicht.waehlbar), [sicht.waehlbar]);
+  /**
+   * Einnehmbar MIT Kette: Wer ueber das Randfeld hinaus ins Freie wischt,
+   * legt auch auf das Feld dahinter, sobald das vordere auf dem Zettel steht
+   * (zweite Regelrunde, 06.12.2026). Nachgeschlagen in der Sicht, aus der
+   * Ref — beim Wischen ist der Zustand noch nicht nachgezogen.
+   */
+  const nimmbar = (platz: number): boolean =>
+    einnehmbar.has(platz) || (sicht.kette[platz]?.some((v) => zettelRef.current.has(v)) ?? false);
   /** Nach dem Abgeben zeigt die Karte, was auf dem Zettel steht. */
   const gezeigt = useMemo(() => (binBereit ? ausListe(sicht.wahl) : zettel), [binBereit, sicht.wahl, zettel]);
   const verteilt = summe(zettel);
@@ -859,17 +873,18 @@ export function Karte({
 
   const aendere = (neu: Zettel | null): boolean => {
     if (neu === null || neu === zettelRef.current) return false;
-    setzeZettel(neu);
+    // Ein Kettenfeld ohne sein vorderes Feld wiese der Server ab.
+    setzeZettel(bereinige(neu, sicht.kette));
     return true;
   };
 
   const wende = (platz: number, modus: Modus): boolean =>
     modus === 'nehmen'
-      ? aendere(lege(zettelRef.current, platz, kontingent, ziele))
+      ? aendere(lege(zettelRef.current, platz, kontingent, zieleJetzt()))
       : aendere(raeume(zettelRef.current, platz));
 
   const tippeAuf = (platz: number): void => {
-    aendere(tippe(zettelRef.current, platz, kontingent, ziele));
+    aendere(tippe(zettelRef.current, platz, kontingent, zieleJetzt()));
   };
 
   const zuruecksetzen = (): void => {
@@ -906,7 +921,7 @@ export function Karte({
     const taugt = (zelle: number): boolean => {
       const platz = platzVon(zelle);
       return modus === 'nehmen'
-        ? einnehmbar.has(platz) && !zettelRef.current.has(platz)
+        ? nimmbar(platz) && !zettelRef.current.has(platz)
         : zettelRef.current.has(platz);
     };
     laufe(von, nach, sicht.spalten, taugt, (zelle) => {
@@ -973,7 +988,7 @@ export function Karte({
       g.halt = null;
       const taugt =
         g.modus === 'nehmen'
-          ? einnehmbar.has(g.start) && !zettelRef.current.has(g.start)
+          ? nimmbar(g.start) && !zettelRef.current.has(g.start)
           : zettelRef.current.has(g.start);
       if (taugt) wende(g.start, g.modus);
     }
@@ -1345,6 +1360,8 @@ export function Karte({
             const ergebnis = zeigtErgebnis ? ergebnisVon?.get(platz) : undefined;
             const ornament = sicht.ornament[platz] ?? null;
             const bauwerk = sicht.bauwerk[platz] ?? null;
+            // Halbe Bruecke (Baufortschritt): wem sie gehoert, aus der Sicht.
+            const bauherr = besitzer === null && !nochFrei ? (sicht.bau[platz] ?? null) : null;
             const stil: React.CSSProperties & Record<`--${string}`, string> = {
               /*
                * Farbe und Verlauf GETRENNT als Langform: Mischt man die
@@ -1389,6 +1406,7 @@ export function Karte({
                 data-fremd={besitzer !== null && besitzer !== eigenerSitz ? '' : undefined}
                 data-stufe={stufe === 2 && besitzer !== null ? '2' : undefined}
                 data-umkaempft={umkaempft && besitzer === null ? '' : undefined}
+                data-bau={bauherr === null ? undefined : bauherr === eigenerSitz ? 'eigen' : 'fremd'}
                 data-neutral={neutral ? '' : undefined}
                 data-waehlbar={lockt ? '' : undefined}
                 data-gewaehlt={gelegt > 0 && !binBereit ? '' : undefined}
@@ -1401,6 +1419,7 @@ export function Karte({
                   stufe,
                   umkaempft: umkaempft && besitzer === null,
                   bruecke: sicht.bruecke[platz] === true,
+                  halbeBruecke: bauherr !== null,
                   gelegt,
                 })}
               >
@@ -1414,6 +1433,13 @@ export function Karte({
                 {ornament !== null && <Ornamentbild art={ornament} />}
                 {bauwerk !== null && <Ornamentbild art={bauwerk} eingesammelt />}
                 {stufe === 2 && besitzer !== null && <span className="ei-befestigung" aria-hidden="true" />}
+                {bauherr !== null && (
+                  <span
+                    className="ei-halbbruecke"
+                    aria-hidden="true"
+                    style={{ '--ei-bau': gebietsfarbe(bauherr) } as React.CSSProperties}
+                  />
+                )}
                 {gelegt > 0 && <Gebot gelegt={gelegt} preis={preis} sitz={eigenerSitz} />}
               </button>
             );
@@ -1510,7 +1536,7 @@ function feldName(
   eigenerSitz: number,
   ornament: number | null,
   bauwerk: number | null,
-  zustand: { stufe: number; umkaempft: boolean; bruecke: boolean; gelegt: number },
+  zustand: { stufe: number; umkaempft: boolean; bruecke: boolean; halbeBruecke: boolean; gelegt: number },
 ): string {
   /*
    * Eine Aufzaehlung, kein Satz: Die Teile stehen mit Komma hintereinander,
@@ -1537,6 +1563,7 @@ function feldName(
   if (zustand.umkaempft) teile.push(t('eiland.feld.umkaempft'));
   if (zustand.stufe === 2 && besitzer !== null) teile.push(t('eiland.feld.befestigt'));
   if (zustand.bruecke) teile.push(t('eiland.feld.bruecke'));
+  if (zustand.halbeBruecke) teile.push(t('eiland.feld.halbeBruecke'));
   if (ornament !== null) teile.push(t(ornament === 0 ? 'eiland.feld.stadt' : 'eiland.feld.brunnen'));
   if (bauwerk !== null) teile.push(t(bauwerk === 0 ? 'eiland.feld.bauStadt' : 'eiland.feld.bauBrunnen'));
   if (zustand.gelegt > 0) teile.push(tn('eiland.feld.kacheln', zustand.gelegt));
