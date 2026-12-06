@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { EisPartie } from "./ice-kern.js";
+import { herkunftErlaubt } from "./ws-herkunft.js";
 type Raum = {
   code: string;
   spiel: EisPartie;
@@ -63,10 +64,7 @@ export class IceGateway {
     head: Buffer,
   ) => {
     if (req.url?.split("?")[0] !== "/ws/ice") return;
-    if (
-      this.origins.length &&
-      !this.origins.includes(req.headers.origin ?? "")
-    ) {
+    if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
       socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }
