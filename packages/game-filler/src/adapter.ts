@@ -17,7 +17,6 @@ import type {
   PartyStanding,
 } from '@brauweg/game-api';
 
-import { botZug } from './bot.js';
 import {
   type FillerAktion,
   type FillerPartie,
@@ -41,6 +40,7 @@ import {
 } from './regeln.js';
 import { type FillerSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 import { SPIELARTEN } from './spielarten.js';
+import { suchZug } from './suchbot.js';
 
 /**
  * Format des Partie-Snapshots. Steigt, sobald sich der gespeicherte Aufbau
@@ -180,7 +180,13 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
 
   botAction(sicht) {
     if (sicht.zuschauer) throw new Error('Bot darf nicht auf Zuschauersicht laufen');
-    return botZug(sicht);
+    /*
+     * Der Suchbot (seit dem 06.12.2026), nicht mehr der Grundbot aus bot.ts:
+     * Der rechnet nur einen Zug weit und zieht aus derselben Lage immer
+     * dasselbe. Die Spielstaerke (`level`) wertet auch der Suchbot nicht
+     * aus — "normal" ist hier die volle Staerke, siehe suchbot.ts.
+     */
+    return suchZug(sicht);
   },
 
   /**
