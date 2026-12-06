@@ -63,8 +63,8 @@ describe('Kurse der Bühne', () => {
     }
   });
 
-  it('die drei Kurse heißen wie im Modul', () => {
-    expect(KURSE3D.map((k) => k.kennung)).toEqual(['burghof', 'piratenbucht', 'eisberg']);
+  it('die Kurse heißen wie im Modul', () => {
+    expect(KURSE3D.map((k) => k.kennung)).toEqual(['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel']);
     expect(kursVon('eisberg').ordner).toBe('eisberg');
     expect(kursVon('burghof').ordner).toBe('');
   });

@@ -214,6 +214,8 @@ export const MODI: readonly Modus[] = [
       { id: 'burghof', name: 'Burghof' },
       { id: 'piratenbucht', name: 'Piratenbucht' },
       { id: 'eisberg', name: 'Eisberg' },
+      { id: 'wolkeninseln', name: 'Wolkeninseln' },
+      { id: 'vulkangipfel', name: 'Vulkangipfel' },
     ],
   },
   { spiel: 'partykiste', name: 'Partykiste', kategorie: 'party', min: 2, max: 12 },

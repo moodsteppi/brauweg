@@ -30,6 +30,8 @@ const ORTE: Readonly<Record<string, { x: number; y: number; schild: number; figu
   burghof: { x: 0.56, y: 0.77, schild: 0.9, figur: { x: 0.44, y: 0.81 } },
   piratenbucht: { x: 0.29, y: 0.45, schild: 0.57, figur: { x: 0.33, y: 0.5 } },
   eisberg: { x: 0.69, y: 0.2, schild: 0.33, figur: { x: 0.6, y: 0.26 } },
+  wolkeninseln: { x: 0.3, y: 0.2, schild: 0.33, figur: { x: 0.3, y: 0.26 } },
+  vulkangipfel: { x: 0.5, y: 0.08, schild: 0.15, figur: { x: 0.5, y: 0.12 } },
 };
 
 export function GolfReise({

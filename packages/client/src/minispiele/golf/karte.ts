@@ -267,7 +267,7 @@ export interface Karte {
   hoehen?: Hoehenteil[];
   /** Orte der Kisten, an denen man im Fun-Modus eine Fähigkeit einsammelt. Fest in der Bahn, nicht gewürfelt. */
   kisten?: [number, number][];
-  /** Kennung des neuen Kurses (`burghof`, `piratenbucht`, `eisberg`): bestimmt Kulisse, Kacheln und Licht der 3D-Bühne. */
+  /** Kennung des neuen Kurses (`burghof`, `piratenbucht`, `eisberg`, `wolkeninseln`, `vulkangipfel`): bestimmt Kulisse, Kacheln und Licht der 3D-Bühne. */
   kurs?: string;
 }
 

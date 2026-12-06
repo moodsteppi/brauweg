@@ -36,6 +36,9 @@ export const KURS_DATEN: readonly KursDaten[] = [
   { id: 'burghof', name: 'Burghof', par: 18, ab: 0 },
   { id: 'piratenbucht', name: 'Piratenbucht', par: 19, ab: 1 },
   { id: 'eisberg', name: 'Eisberg', par: 18, ab: 4 },
+  // Die Expertenkurse (seit dem 06.12.2026): erst mit Sternen von den drei Inseln davor.
+  { id: 'wolkeninseln', name: 'Wolkeninseln', par: 21, ab: 7 },
+  { id: 'vulkangipfel', name: 'Vulkangipfel', par: 21, ab: 10 },
 ];
 
 export function zieleVon(par: number): readonly [number, number, number] {

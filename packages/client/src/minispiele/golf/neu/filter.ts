@@ -28,8 +28,8 @@
 import type { Spielart } from '../../../api';
 import type { Spielartwahl } from '../../../spielarten/useSpielarten';
 
-/** Die drei neuen Kurse, leicht zuerst. Die Kennung steht auch in `Karte.kurs`. */
-export const NEUE_KURSE = ['burghof', 'piratenbucht', 'eisberg'] as const;
+/** Die neuen Kurse, leicht zuerst (seit dem 06.12.2026 mit den beiden Expertenkursen). Die Kennung steht auch in `Karte.kurs`. */
+export const NEUE_KURSE = ['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel'] as const;
 export type NeuerKurs = (typeof NEUE_KURSE)[number];
 
 /** Bahnkennungen der neuen Kurse beginnen so (`neu-<kurs>-<nr>-<name>`). */
