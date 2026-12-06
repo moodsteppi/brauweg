@@ -4,11 +4,18 @@
  * **Gas gibt das Spiel** (Robin, 06.12.2026, Konzept): Am Handy hält der
  * Daumen das Lenken oder den Drift, nie ein Pedal. Ein Kart beschleunigt
  * also von selbst auf seine Höchstfahrt; neben der Fahrbahn (Gras) liegt die
- * deutlich tiefer, an der Strohballenwand prallt es ab.
+ * deutlich tiefer, an der Strohballenwand prallt es ab. Mit der Bremse
+ * kommt man aus jeder Ecke rückwärts wieder heraus.
  *
  * **Driften** ist das Können: Drift halten und in die Kurve lenken. Das Kart
- * dreht dann enger, als es greifen könnte, und lädt dabei auf — blau,
- * orange, lila. Beim Loslassen gibt es einen Schub, je Stufe länger.
+ * hüpft kurz, dreht dann in die Kurve und lädt dabei auf — blau, orange,
+ * lila. Beim Loslassen gibt es einen Schub, je Stufe länger.
+ *
+ * Seit Robins Rückmeldung zur Probe (06.12.2026: „sehr einschneidend, wenn
+ * man es drückt") ist der Drift weich und lang: Er baut sich in einem Anlauf
+ * auf, statt sofort voll einzuschlagen, Gegenlenken macht ihn fast gerade
+ * (beendet ihn aber nie), und das Kart RUTSCHT — die Fahrt (`fahrt`) zieht
+ * der Blickrichtung (`rich`) hinterher, statt ihr starr zu folgen.
  *
  * Reine Funktion `schritt(kart, eingabe, strecke, dt)`: kein three, kein
  * DOM, kein Zufall. Damit lässt sich jede Regel prüfen, und Bots fahren mit
@@ -21,6 +28,8 @@ export interface Eingabe {
   /** −1 ganz links … 1 ganz rechts. */
   lenken: number;
   drift: boolean;
+  /** Bremsen; im Stand fährt das Kart damit rückwärts (raus aus jeder Ecke). */
+  bremse?: boolean;
 }
 
 export interface Kart {
@@ -29,20 +38,33 @@ export interface Kart {
   /** Höhe über der Fahrbahn (Schanze). */
   y: number;
   vy: number;
-  /** Fahrtrichtung in Bogenmaß; vorwärts ist (cos, sin) in (x, z). */
+  /** Blickrichtung des Karts in Bogenmaß; vorwärts ist (cos, sin) in (x, z). */
   rich: number;
+  /** Richtung, in die es sich wirklich bewegt. Im Drift hinkt sie `rich` hinterher — das ist das Rutschen. */
+  fahrt: number;
+  /** Tempo entlang `fahrt`; negativ = rückwärts. */
   tempo: number;
   /** Driftseite: 0 = kein Drift, 1 = rechts herum, −1 = links herum. */
   drift: -1 | 0 | 1;
-  /** Wie lange schon gedriftet wird, in Sekunden (die Stufe hängt daran). */
+  /** Geladene Driftzeit (die Stufe hängt daran); Mitlenken lädt schneller als Gegenlenken. */
   ladung: number;
+  /** 0 → 1: Wie weit der Drift schon eingesetzt hat. Er schlägt nicht sofort voll ein. */
+  anlauf: number;
+  /** Der kleine Hüpfer beim Driftbeginn (nur fürs Bild): Höhe und Steiggeschwindigkeit. */
+  hupf: number;
+  hupfV: number;
+  /** Trick in der Luft: Restzeit der Drehung fürs Bild; `trickBonus` gibt bei der Landung mehr Schub. */
+  trick: number;
+  trickBonus: boolean;
+  /** War der Drift-Knopf im letzten Takt gedrückt? Hüpfer und Trick gibt es nur beim Drücken, nicht beim Halten. */
+  driftVorher: boolean;
   /** Restzeit des Schubs in Sekunden. */
   boost: number;
   /** Restzeit des Drehers nach einem Treffer. */
   dreher: number;
   /** Höchstfahrt-Faktor des Fahrers: 1 für Menschen, Bots streuen darunter. */
   motor: number;
-  /** Nur für die Bühne: Wie weit der Körper beim Driften quer steht. */
+  /** Nur für die Bühne: Wie weit der Körper beim Driften zusätzlich quer steht. */
   quer: number;
   /** Letzter Streckenindex (Suchhinweis). */
   index: number;
@@ -56,7 +78,7 @@ export interface Kart {
   ziel: number | null;
   /** Turbofeld, über dem das Kart zuletzt war — sonst gäbe jedes Bild auf dem Feld neuen Schub. */
   turboFeld: number;
-  /** Wurde gerade ein Schub ausgelöst (Drift oder Feld)? Nur für Klang und Funken, die Bühne setzt zurück. */
+  /** Wurde gerade ein Schub ausgelöst (Drift, Feld, Trick)? Nur für Klang und Funken, die Bühne setzt zurück. */
   schub: number;
 }
 
@@ -67,17 +89,30 @@ const BESCHLEUNIGUNG = 13;
 const BREMSE_GRAS = 30;
 /** Lenkrate bei voller Fahrt, Bogenmaß je Sekunde. */
 const LENKEN = 1.85;
-/** Drift dreht von selbst so stark in die Kurve, Lenken verstärkt oder lockert. */
-const DRIFT_GRUND = 1.25;
+/**
+ * Drift dreht von selbst so stark in die Kurve, Lenken verstärkt oder lockert:
+ * voll gegen = 0,2 rad/s (fast geradeaus — so hält ein Drift eine lange,
+ * weite Kurve), voll mit = 2,1 rad/s (enger als normales Lenken).
+ */
+const DRIFT_GRUND = 1.15;
 const DRIFT_LENK = 0.95;
+/** So lange braucht der Drift, bis er voll eingesetzt hat (Sekunden). */
+const DRIFT_ANLAUF = 0.35;
+/** Wie schnell die Fahrt der Blickrichtung folgt: mit Grip fast sofort, im Drift deutlich träger (Rutschen). */
+const GRIP = 12;
+const GRIP_DRIFT = 3.2;
 /** Ab diesem Tempo greift ein Drift. */
 const DRIFT_AB = 12;
-/** Ladezeiten der drei Stufen und der Schub je Stufe. */
-export const STUFEN = [0.7, 1.45, 2.3] as const;
-const SCHUB = [0.55, 1.0, 1.5] as const;
+/** Ladeschwellen der drei Stufen (geladene Zeit) und der Schub je Stufe. */
+export const STUFEN = [0.75, 1.6, 2.6] as const;
+const SCHUB = [0.6, 1.05, 1.6] as const;
+const BREMSE = 38;
+const RUECKWAERTS_MAX = 8;
 const TURBO_FELD = 1.2;
 const SCHANZE_VY = 9.5;
 const SCHWERE = 26;
+const LANDE_SCHUB = 0.35;
+const TRICK_SCHUB = 0.9;
 /** Außerhalb dieses Abstands zur Fahrbahnkante steht die Strohballenwand. */
 export const WAND = 4.5;
 
@@ -98,15 +133,23 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
   const zurueck = 6 + reihe * 5.5;
   const ort = ortVon(strecke, -zurueck / strecke.laenge, seite * strecke.halb * 0.45);
   const lage = lageAuf(strecke, ort.x, ort.z);
+  const rich = Math.atan2(ort.tz, ort.tx);
   return {
     x: ort.x,
     z: ort.z,
     y: 0,
     vy: 0,
-    rich: Math.atan2(ort.tz, ort.tx),
+    rich,
+    fahrt: rich,
     tempo: 0,
     drift: 0,
     ladung: 0,
+    anlauf: 0,
+    hupf: 0,
+    hupfV: 0,
+    trick: 0,
+    trickBonus: false,
+    driftVorher: false,
     boost: 0,
     dreher: 0,
     motor,
@@ -121,7 +164,7 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
   };
 }
 
-function winkelDiff(a: number, b: number): number {
+export function winkelDiff(a: number, b: number): number {
   let d = a - b;
   while (d > Math.PI) d -= 2 * Math.PI;
   while (d < -Math.PI) d += 2 * Math.PI;
@@ -129,74 +172,118 @@ function winkelDiff(a: number, b: number): number {
 }
 
 /** Abstand entlang der Strecke von a nach b, auf eine halbe Runde gefaltet. */
-function streckenAbstand(strecke: Strecke, a: number, b: number): number {
+export function streckenAbstand(strecke: Strecke, a: number, b: number): number {
   let d = b - a;
   if (d > strecke.laenge / 2) d -= strecke.laenge;
   if (d < -strecke.laenge / 2) d += strecke.laenge;
   return d;
 }
 
+/** Drift beenden; mit `auszahlen` gibt die erreichte Stufe Schub. */
+function driftEnde(k: Kart, auszahlen: boolean): void {
+  const n = auszahlen ? stufe(k.ladung) : 0;
+  if (n > 0) {
+    k.boost = Math.max(k.boost, SCHUB[n - 1]!);
+    k.schub = n;
+  }
+  k.drift = 0;
+  k.ladung = 0;
+  k.anlauf = 0;
+}
+
 /** Ein Schritt. `zeit` ist die Rennzeit (für die Zielankunft); ändert `k` an Ort und Stelle. */
 export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zeit = 0): void {
   const lenken = Math.max(-1, Math.min(1, ein.lenken));
   const amBoden = k.y <= 0;
+  const gedrueckt = ein.drift && !k.driftVorher;
+  k.driftVorher = ein.drift;
+
+  // --- Hüpfer und Trick (beim Drücken, nicht beim Halten) ---
+  if (gedrueckt && amBoden && k.tempo > 6 && k.hupf <= 0) k.hupfV = 3.4;
+  if (gedrueckt && !amBoden && k.y > 0.4 && k.trick <= 0 && k.dreher <= 0) {
+    k.trick = 0.45;
+    k.trickBonus = true;
+  }
+  if (k.hupfV !== 0 || k.hupf > 0) {
+    k.hupfV -= SCHWERE * dt;
+    k.hupf += k.hupfV * dt;
+    if (k.hupf <= 0) {
+      k.hupf = 0;
+      k.hupfV = 0;
+    }
+  }
+  if (k.trick > 0) k.trick = Math.max(0, k.trick - dt);
 
   // --- Drift an und aus ---
-  if (k.drift === 0 && ein.drift && amBoden && k.tempo > DRIFT_AB && Math.abs(lenken) > 0.2 && k.dreher <= 0) {
+  // Beginnt, sobald bei gehaltenem Knopf eingelenkt wird — auch erst nach dem Hüpfer.
+  if (k.drift === 0 && ein.drift && !ein.bremse && amBoden && k.tempo > DRIFT_AB && Math.abs(lenken) > 0.15 && k.dreher <= 0) {
     k.drift = lenken > 0 ? 1 : -1;
     k.ladung = 0;
+    k.anlauf = 0;
   }
-  if (k.drift !== 0 && (!ein.drift || k.tempo < DRIFT_AB * 0.6 || k.dreher > 0)) {
-    const n = k.dreher > 0 ? 0 : stufe(k.ladung);
-    if (n > 0) {
-      k.boost = Math.max(k.boost, SCHUB[n - 1]!);
-      k.schub = n;
-    }
-    k.drift = 0;
-    k.ladung = 0;
+  if (k.drift !== 0 && (!ein.drift || ein.bremse || k.tempo < DRIFT_AB * 0.6 || k.dreher > 0)) {
+    driftEnde(k, !ein.bremse && k.dreher <= 0);
   }
 
   // --- Drehen ---
-  const griff = Math.min(1, k.tempo / 10);
+  // Rückwärts dreht das Lenken andersherum, wie bei jedem Auto.
+  const griff = Math.min(1, Math.abs(k.tempo) / 10) * (k.tempo < 0 ? -1 : 1);
   let dreh: number;
   if (k.dreher > 0) {
     dreh = 0;
   } else if (k.drift !== 0) {
-    // Gegenlenken lockert den Drift, Mitlenken zieht ihn zu — eng ist er immer.
-    dreh = k.drift * (DRIFT_GRUND + DRIFT_LENK * lenken * k.drift) * griff;
-    k.ladung += dt;
+    k.anlauf = Math.min(1, k.anlauf + dt / DRIFT_ANLAUF);
+    // Weicher Einsatz: Zu Beginn lenkt das Kart noch normal, dann übernimmt der Drift.
+    const mit = lenken * k.drift;
+    const driftDreh = k.drift * (DRIFT_GRUND + DRIFT_LENK * mit);
+    const normal = lenken * LENKEN;
+    dreh = (normal + (driftDreh - normal) * k.anlauf) * griff;
+    // Mitlenken lädt schneller als Gegenlenken — wer die Kurve eng nimmt, wird belohnt.
+    k.ladung += dt * k.anlauf * (0.75 + 0.45 * Math.max(0, mit));
   } else {
     dreh = lenken * LENKEN * griff * (amBoden ? 1 : 0.4);
   }
   k.rich += dreh * dt;
-  // Der Körper steht im Drift schräg zur Fahrt; beruhigt sich danach weich.
-  const querZiel = k.drift * 0.42;
-  k.quer += (querZiel - k.quer) * Math.min(1, dt * 8);
+  // Die Fahrt folgt der Blickrichtung: mit Grip fast sofort, im Drift träge.
+  const grip = k.drift !== 0 ? GRIP_DRIFT + (GRIP - GRIP_DRIFT) * (1 - k.anlauf) : amBoden ? GRIP : 2;
+  k.fahrt += winkelDiff(k.rich, k.fahrt) * Math.min(1, dt * grip);
+  // Der Körper steht im Drift zusätzlich etwas schräg; beruhigt sich danach weich.
+  const querZiel = k.drift * 0.22 * k.anlauf;
+  k.quer += (querZiel - k.quer) * Math.min(1, dt * 5);
 
   // --- Tempo ---
   const lage = lageAuf(strecke, k.x, k.z, k.index);
   const neben = Math.abs(lage.quer) > strecke.halb + 0.3;
   if (k.boost > 0) k.boost = Math.max(0, k.boost - dt);
   if (k.dreher > 0) k.dreher = Math.max(0, k.dreher - dt);
-  const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : (neben ? GRAS_MAX : MAX) * k.motor;
-  if (k.tempo < ziel) {
-    // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch.
-    k.tempo = Math.min(ziel, k.tempo + (k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG) * dt);
+  if (ein.bremse && k.dreher <= 0) {
+    // Erst bremsen, im Stand rückwärts.
+    if (k.tempo > 0.5) k.tempo = Math.max(0, k.tempo - BREMSE * dt);
+    else k.tempo = Math.max(-RUECKWAERTS_MAX, k.tempo - BESCHLEUNIGUNG * 0.8 * dt);
   } else {
-    k.tempo = Math.max(ziel, k.tempo - (neben || k.dreher > 0 ? BREMSE_GRAS : 8) * dt);
+    const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : (neben ? GRAS_MAX : MAX) * k.motor;
+    if (k.tempo < ziel) {
+      // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch; aus dem Rückwärts erst kräftig abbremsen.
+      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG;
+      k.tempo = Math.min(ziel, k.tempo + zug * dt);
+    } else {
+      k.tempo = Math.max(ziel, k.tempo - (neben || k.dreher > 0 ? BREMSE_GRAS : 8) * dt);
+    }
   }
-  if (k.drift !== 0) k.tempo *= 1 - 0.04 * dt;
+  if (k.drift !== 0) k.tempo *= 1 - 0.03 * dt;
 
   // --- Bewegen ---
-  k.x += Math.cos(k.rich) * k.tempo * dt;
-  k.z += Math.sin(k.rich) * k.tempo * dt;
+  k.x += Math.cos(k.fahrt) * k.tempo * dt;
+  k.z += Math.sin(k.fahrt) * k.tempo * dt;
   if (!amBoden || k.vy > 0) {
     k.vy -= SCHWERE * dt;
     k.y = Math.max(0, k.y + k.vy * dt);
     if (k.y <= 0) {
       k.vy = 0;
-      // Saubere Landung gibt einen kleinen Schub.
-      k.boost = Math.max(k.boost, 0.35);
+      // Saubere Landung gibt einen kleinen Schub, mit Trick einen großen.
+      k.boost = Math.max(k.boost, k.trickBonus ? TRICK_SCHUB : LANDE_SCHUB);
+      if (k.trickBonus) k.schub = 2;
+      k.trickBonus = false;
     }
   }
 
@@ -210,10 +297,11 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.x -= -neu.tz * seite * zuviel;
     k.z -= neu.tx * seite * zuviel;
     const bahn = Math.atan2(neu.tz, neu.tx);
-    k.rich = bahn + winkelDiff(k.rich, bahn) * 0.3;
+    // Rückwärts an die Wand: nicht umdrehen, nur abbremsen.
+    if (k.tempo > 0) k.rich = bahn + winkelDiff(k.rich, bahn) * 0.3;
+    k.fahrt = k.rich;
     k.tempo *= 0.55;
-    k.drift = 0;
-    k.ladung = 0;
+    driftEnde(k, false);
   }
   k.index = neu.index;
   k.abstand = neu.quer;
@@ -267,22 +355,27 @@ export function reihenfolge(karts: readonly Kart[]): number[] {
  * Ein Bot fährt mit derselben Physik; er schaut ein Stück voraus auf seine
  * eigene Linie (`linie` neben der Mitte) und lenkt dorthin. In engen Kurven
  * driftet er und lässt los, sobald die Kurve aufgeht — so holt er sich die
- * Schübe wie ein guter Spieler.
+ * Schübe wie ein guter Spieler. Gemessen wird an der Fahrt, nicht an der
+ * Blickrichtung: Im Drift zeigt die Nase in die Kurve, und wer danach lenkt,
+ * fährt außen in die Wand.
  */
 export function botEingabe(k: Kart, strecke: Strecke, linie: number): Eingabe {
   const lage = lageAuf(strecke, k.x, k.z, k.index);
-  const voraus = 7 + k.tempo * 0.45;
+  const voraus = 7 + Math.max(0, k.tempo) * 0.45;
   const ziel = ortVon(strecke, (lage.s + voraus) / strecke.laenge, linie);
   const soll = Math.atan2(ziel.z - k.z, ziel.x - k.x);
-  const diff = winkelDiff(soll, k.rich);
+  const diff = winkelDiff(soll, k.fahrt);
   // Weiter voraus: Wie stark knickt die Strecke? Danach richtet sich der Drift.
   const fern = ortVon(strecke, (lage.s + voraus * 2.2) / strecke.laenge, 0);
   const knick = winkelDiff(Math.atan2(fern.tz, fern.tx), Math.atan2(lage.tz, lage.tx));
+  // Steht der Bot verkehrt herum (nach einem Dreher an der Wand), setzt er kurz zurück.
+  const bahn = Math.atan2(lage.tz, lage.tx);
+  if (Math.abs(winkelDiff(k.rich, bahn)) > 2.2 && Math.abs(k.tempo) < 3) return { lenken: 1, drift: false, bremse: true };
   // Weiter driften nur, solange die Kurve in Driftrichtung weitergeht und das Kart nicht schon zu weit
   // eingedreht ist — sonst zieht der enge Drift es nach innen ins Gras.
   const drift =
     k.drift !== 0
-      ? knick * k.drift > 0.18 && diff * k.drift > -0.08 && Math.abs(lage.quer) < strecke.halb - 1
+      ? knick * k.drift > 0.18 && diff * k.drift > -0.12 && Math.abs(lage.quer) < strecke.halb - 1
       : Math.abs(knick) > 0.6 && k.tempo > 16 && Math.abs(lage.quer) < strecke.halb - 2;
   return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift };
 }
