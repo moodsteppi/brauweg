@@ -517,7 +517,9 @@ export function GameSelect({
           >
             <Lernpfad
               key={lernenOffen}
-              onSpielwechsel={setLernenOffen}
+              /* Keine Spielleiste mehr oben (Robin, 06.12.2026): Mit elf Pfaden fraß sie ein
+                 Drittel des Bildschirms, und gewählt ist das Spiel schon — über den
+                 Tutorial-Knopf, die Spielseite oder den Lernclub, in den „Schließen“ zurückführt. */
               spiel={lernenOffen}
               // Die Karten im eigenen Blatt des Spiels. Tafelrunde zeigt keine
               // Karten und bekommt das Doppelkopf-Blatt nur, weil der Typ eins will.
