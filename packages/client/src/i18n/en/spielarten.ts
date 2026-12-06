@@ -146,4 +146,10 @@ export default {
   'spielart.partykiste.themenabend.text': 'A theme pack decides questions and games.',
   'spielart.partykiste.team.name': 'Team',
   'spielart.partykiste.team.text': 'Two camps, points count for the camp.',
+  'spielart.kart.zufall.name': 'Random',
+  'spielart.kart.zufall.text': 'Chance picks the track: Castle Ring or Cloud Island.',
+  'spielart.kart.burghof.name': 'Castle Ring',
+  'spielart.kart.burghof.text': 'Through the castle gate, along the battlements and across the cow pasture.',
+  'spielart.kart.wolkeninsel.name': 'Cloud Island',
+  'spielart.kart.wolkeninsel.text': 'Sky town, rainbow bridge and a cannon that fires you to the cloud castle.',
 } satisfies Woerterbuch;
