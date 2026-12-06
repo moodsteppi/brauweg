@@ -59,3 +59,18 @@ export {
 } from './inhalte/koenigsbecher.js';
 export { flascheHaelt, zuendzeit } from './zeitdruck.js';
 export type { BombeRunde, FlaschenSturz, GezogeneKarte, KoenigsbecherRunde, ZehnSekundenRunde } from './zeitdruck.js';
+/*
+ * Die zwei vom 06.12.2026: Kataloge, Rundentypen, die Schwierigkeitskurve der
+ * Wissensspiele und die Themen von „Wer bin ich" (der Client spiegelt sie,
+ * Vertrag `partykiste-auswahl.test.ts`).
+ */
+export { SKALEN } from './inhalte/skalen.js';
+export { ZEITSTRAHL } from './inhalte/zeitstrahl.js';
+export type { Skala, WerBinIchThema, ZeitstrahlEreignis } from './inhalte/typen.js';
+export { WER_BIN_ICH_THEMEN, istWerBinIchThema } from './inhalte/typen.js';
+export * from './inhalte/schwierigkeit.js';
+export { IDENTITAETEN_OHNE_THEMA_BIS } from './inhalte/schema.js';
+export type { WellenlaengeRunde } from './wellenlaenge.js';
+export { wellenPunkte } from './wellenlaenge.js';
+export type { ZeitstrahlRunde } from './zeitstrahl.js';
+export { richtigeFolge, zeitstrahlTreffer } from './zeitstrahl.js';

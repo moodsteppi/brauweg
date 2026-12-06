@@ -1,0 +1,3753 @@
+{
+  "katalog": "zeitstrahl",
+  "am": "2026-12-06",
+  "anlass": "Partykiste neu (Robin, 06.12.2026)",
+  "raus": [
+    {
+      "id": "t150",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    },
+    {
+      "id": "t178",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    },
+    {
+      "id": "t344",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    },
+    {
+      "id": "t463",
+      "grund": "Dublette eines Startereintrags aus dem Modul (vor Veröffentlichung gestrichen)"
+    }
+  ],
+  "umstufen": [],
+  "umschreiben": [],
+  "stufeSetzen": [],
+  "themaSetzen": [],
+  "neu": [
+    {
+      "id": "t021",
+      "text": "Die Titanic sinkt",
+      "jahr": 1912,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t022",
+      "text": "Coca-Cola wird erfunden",
+      "jahr": 1886,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t023",
+      "text": "Wunder von Bern: Deutschland erstmals Fußball-Weltmeister",
+      "jahr": 1954,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t024",
+      "text": "Der Lego-Stein wird patentiert",
+      "jahr": 1958,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t025",
+      "text": "Die erste Barbie-Puppe kommt auf den Markt",
+      "jahr": 1959,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t026",
+      "text": "Bau der Berliner Mauer",
+      "jahr": 1961,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t027",
+      "text": "Die Antibabypille kommt in Westdeutschland auf den Markt",
+      "jahr": 1961,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t028",
+      "text": "Erste Mondlandung mit Neil Armstrong",
+      "jahr": 1969,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t029",
+      "text": "Woodstock-Festival",
+      "jahr": 1969,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t030",
+      "text": "Die Beatles trennen sich",
+      "jahr": 1970,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t031",
+      "text": "Erster „Tatort“ im Fernsehen",
+      "jahr": 1970,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t032",
+      "text": "Erste „Sendung mit der Maus“",
+      "jahr": 1971,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t033",
+      "text": "Erster McDonald’s in Deutschland eröffnet",
+      "jahr": 1971,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t034",
+      "text": "Das Videospiel Pong erscheint",
+      "jahr": 1972,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t035",
+      "text": "Deutschland wird im eigenen Land Fußball-Weltmeister",
+      "jahr": 1974,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t036",
+      "text": "ABBA gewinnt den Eurovision Song Contest mit „Waterloo“",
+      "jahr": 1974,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t037",
+      "text": "Der erste VW Golf kommt auf den Markt",
+      "jahr": 1974,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t038",
+      "text": "Der erste Star-Wars-Film startet in den USA",
+      "jahr": 1977,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t039",
+      "text": "Elvis Presley stirbt",
+      "jahr": 1977,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t040",
+      "text": "Sony bringt den ersten Walkman heraus",
+      "jahr": 1979,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t041",
+      "text": "Das Videospiel Pac-Man erscheint",
+      "jahr": 1980,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t042",
+      "text": "Michael Jackson veröffentlicht „Thriller“",
+      "jahr": 1982,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t043",
+      "text": "Kinostart: E.T. – Der Außerirdische",
+      "jahr": 1982,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t044",
+      "text": "Nena: „99 Luftballons“ erscheint",
+      "jahr": 1983,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t045",
+      "text": "Das erste Handy (Motorola DynaTAC) wird in den USA zugelassen",
+      "jahr": 1983,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t046",
+      "text": "Tetris wird erfunden",
+      "jahr": 1984,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t047",
+      "text": "Apple stellt den ersten Macintosh vor",
+      "jahr": 1984,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t048",
+      "text": "Kinostart: Zurück in die Zukunft",
+      "jahr": 1985,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t049",
+      "text": "Super Mario Bros. erscheint in Japan",
+      "jahr": 1985,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t050",
+      "text": "Boris Becker gewinnt mit 17 Wimbledon",
+      "jahr": 1985,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t051",
+      "text": "Erste Folge „Lindenstraße“",
+      "jahr": 1985,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t052",
+      "text": "Reaktorunglück von Tschernobyl",
+      "jahr": 1986,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t053",
+      "text": "Rick Astley: „Never Gonna Give You Up“ erscheint",
+      "jahr": 1987,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t054",
+      "text": "Steffi Graf gewinnt den Golden Slam",
+      "jahr": 1988,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t055",
+      "text": "Fall der Berliner Mauer",
+      "jahr": 1989,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t056",
+      "text": "Erste Folge der Simpsons läuft in den USA",
+      "jahr": 1989,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t057",
+      "text": "Erste Loveparade in Berlin",
+      "jahr": 1989,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t058",
+      "text": "Deutsche Wiedervereinigung",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t059",
+      "text": "Deutschland wird in Italien Fußball-Weltmeister",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t060",
+      "text": "Kinostart: Kevin – Allein zu Haus",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t061",
+      "text": "Kinostart: Pretty Woman",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t062",
+      "text": "„Der Prinz von Bel-Air“ startet in den USA",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t063",
+      "text": "Nelson Mandela kommt nach 27 Jahren frei",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t064",
+      "text": "Das Weltraumteleskop Hubble startet ins All",
+      "jahr": 1990,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t065",
+      "text": "Die Sowjetunion zerfällt",
+      "jahr": 1991,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t066",
+      "text": "Sonic the Hedgehog erscheint",
+      "jahr": 1991,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t067",
+      "text": "Nirvana: „Smells Like Teen Spirit“ erscheint",
+      "jahr": 1991,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t068",
+      "text": "Kinostart: Terminator 2",
+      "jahr": 1991,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t069",
+      "text": "Der ICE fährt erstmals im Linienbetrieb",
+      "jahr": 1991,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t070",
+      "text": "Erste Folge „Gute Zeiten, schlechte Zeiten“",
+      "jahr": 1992,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t071",
+      "text": "Die erste SMS der Welt wird verschickt",
+      "jahr": 1992,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t072",
+      "text": "Olympische Sommerspiele in Barcelona",
+      "jahr": 1992,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t073",
+      "text": "Dänemark wird überraschend Fußball-Europameister",
+      "jahr": 1992,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t074",
+      "text": "Das Super Nintendo kommt nach Europa",
+      "jahr": 1992,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t075",
+      "text": "Kinostart: Basic Instinct",
+      "jahr": 1992,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t076",
+      "text": "Kinostart: Jurassic Park",
+      "jahr": 1993,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t077",
+      "text": "Deutschland bekommt fünfstellige Postleitzahlen",
+      "jahr": 1993,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t078",
+      "text": "Der Vertrag von Maastricht tritt in Kraft, die EU entsteht",
+      "jahr": 1993,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t079",
+      "text": "Culture Beat: „Mr. Vain“ erscheint",
+      "jahr": 1993,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t080",
+      "text": "Michael Jordan beendet zum ersten Mal seine Karriere",
+      "jahr": 1993,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t081",
+      "text": "Kinostart: Der König der Löwen (Zeichentrick)",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t082",
+      "text": "Kinostart: Forrest Gump",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t083",
+      "text": "Kinostart: Pulp Fiction",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t084",
+      "text": "„Friends“ startet in den USA",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t085",
+      "text": "Michael Schumacher wird erstmals Formel-1-Weltmeister",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t086",
+      "text": "Amazon wird gegründet",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t087",
+      "text": "Die erste PlayStation erscheint in Japan",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t088",
+      "text": "Nelson Mandela wird Präsident Südafrikas",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t089",
+      "text": "Kurt Cobain stirbt",
+      "jahr": 1994,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t090",
+      "text": "Windows 95 erscheint",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t091",
+      "text": "Die PlayStation kommt nach Europa",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t092",
+      "text": "eBay wird gegründet",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t093",
+      "text": "Coolio: „Gangsta’s Paradise“ erscheint",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t094",
+      "text": "„Toy Story“ startet in den USA (erster Pixar-Film)",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t095",
+      "text": "Kinostart: GoldenEye mit Pierce Brosnan",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t096",
+      "text": "Bosman-Urteil: Fußballer dürfen ablösefrei wechseln",
+      "jahr": 1995,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t097",
+      "text": "Klonschaf Dolly wird geboren",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t098",
+      "text": "Spice Girls: „Wannabe“ erscheint",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t099",
+      "text": "Deutschland wird in England Fußball-Europameister",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t100",
+      "text": "Kinostart: Independence Day",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t101",
+      "text": "Das Tamagotchi erscheint in Japan",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t102",
+      "text": "Pokémon Rot und Grün erscheinen in Japan",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t103",
+      "text": "Das Nintendo 64 erscheint in Japan",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t104",
+      "text": "Läden in Deutschland dürfen bis 20 Uhr öffnen",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t105",
+      "text": "Tupac Shakur stirbt",
+      "jahr": 1996,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t106",
+      "text": "Prinzessin Diana stirbt in Paris",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t107",
+      "text": "Der erste Harry-Potter-Band erscheint in England",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t108",
+      "text": "Kinostart: Men in Black",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t109",
+      "text": "Hongkong geht von Großbritannien an China zurück",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t110",
+      "text": "Elton John: „Candle in the Wind 1997“ erscheint",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t111",
+      "text": "Netflix wird als DVD-Verleih gegründet",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t112",
+      "text": "Robbie Williams: „Angels“ erscheint",
+      "jahr": 1997,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t113",
+      "text": "Titanic läuft in den deutschen Kinos an",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t114",
+      "text": "Google wird gegründet",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t115",
+      "text": "Gerhard Schröder wird Bundeskanzler",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t116",
+      "text": "Frankreich wird im eigenen Land Fußball-Weltmeister",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t117",
+      "text": "Britney Spears: „…Baby One More Time“ erscheint",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t118",
+      "text": "Cher: „Believe“ erscheint",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t119",
+      "text": "„Sex and the City“ startet in den USA",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t120",
+      "text": "Viagra kommt in den USA auf den Markt",
+      "jahr": 1998,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t121",
+      "text": "Die neue Rechtschreibung tritt in Kraft",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t122",
+      "text": "Kinostart: Lola rennt",
+      "jahr": 1998,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t123",
+      "text": "Pokémon Rot und Blau erscheinen in Deutschland",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t124",
+      "text": "Kinostart: Matrix",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t125",
+      "text": "Kinostart: Star Wars – Episode I",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t126",
+      "text": "Totale Sonnenfinsternis über Süddeutschland",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t127",
+      "text": "„Wer wird Millionär?“ startet in Deutschland",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t128",
+      "text": "Lou Bega: „Mambo No. 5“ erscheint",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t129",
+      "text": "SpongeBob Schwammkopf startet in den USA",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t130",
+      "text": "Die Tauschbörse Napster startet",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t131",
+      "text": "Der Euro wird Buchgeld (noch ohne Scheine und Münzen)",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t132",
+      "text": "Der Bundestag zieht von Bonn nach Berlin",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t133",
+      "text": "„TV total“ mit Stefan Raab startet",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t134",
+      "text": "Backstreet Boys: „I Want It That Way“ erscheint",
+      "jahr": 1999,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t135",
+      "text": "„Big Brother“ startet in Deutschland",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t136",
+      "text": "Die PlayStation 2 erscheint",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t137",
+      "text": "Das Nokia 3310 kommt auf den Markt",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t138",
+      "text": "Expo 2000 in Hannover",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t139",
+      "text": "Kinostart: Gladiator",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t140",
+      "text": "Eminem: „The Real Slim Shady“ erscheint",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t141",
+      "text": "Olympische Sommerspiele in Sydney",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t142",
+      "text": "Stefan Raab tritt beim ESC mit „Wadde hadde dudde da?“ an",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t143",
+      "text": "Die erste Crew zieht auf die Raumstation ISS",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t144",
+      "text": "DJ Ötzi: „Hey Baby“ erscheint",
+      "jahr": 2000,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t145",
+      "text": "Anschläge vom 11. September in New York",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t146",
+      "text": "Kinostart: Harry Potter und der Stein der Weisen",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t147",
+      "text": "Kinostart: Der Herr der Ringe – Die Gefährten",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t148",
+      "text": "Kinostart: Shrek",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t149",
+      "text": "Kinostart: Der Schuh des Manitu",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t151",
+      "text": "Apple bringt den ersten iPod heraus",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t152",
+      "text": "Kinostart: The Fast and the Furious (erster Teil)",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t153",
+      "text": "Kinostart: Die fabelhafte Welt der Amélie",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t154",
+      "text": "Der Game Boy Advance erscheint",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t155",
+      "text": "No Angels: „Daylight in Your Eyes“ erscheint",
+      "jahr": 2001,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t156",
+      "text": "Der Euro wird Bargeld in Deutschland",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t157",
+      "text": "Deutschland verliert das WM-Finale gegen Brasilien",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t158",
+      "text": "„Deutschland sucht den Superstar“ startet",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t159",
+      "text": "Kinostart: Ice Age",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t160",
+      "text": "Kinostart: Spider-Man mit Tobey Maguire",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t161",
+      "text": "Jahrhunderthochwasser an der Elbe",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t162",
+      "text": "Eminem: „Lose Yourself“ erscheint",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t163",
+      "text": "Die Xbox kommt nach Europa",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t164",
+      "text": "Las Ketchup: „Aserejé“ erscheint",
+      "jahr": 2002,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t165",
+      "text": "Kinostart: Findet Nemo",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t166",
+      "text": "Kinostart: Fluch der Karibik",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t167",
+      "text": "Kinostart: Good Bye, Lenin!",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t168",
+      "text": "Beginn des Irakkriegs",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t169",
+      "text": "Dosenpfand wird in Deutschland eingeführt",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t170",
+      "text": "Beyoncé: „Crazy in Love“ erscheint",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t171",
+      "text": "Skype startet",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t172",
+      "text": "Myspace startet",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t173",
+      "text": "Arnold Schwarzenegger wird Gouverneur von Kalifornien",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t174",
+      "text": "Die Concorde fliegt zum letzten Mal",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t175",
+      "text": "OutKast: „Hey Ya!“ erscheint",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t176",
+      "text": "Bushido: „Vom Bordstein bis zur Skyline“ erscheint",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t177",
+      "text": "„Der Bachelor“ startet in Deutschland",
+      "jahr": 2003,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t179",
+      "text": "Das Dschungelcamp startet",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t180",
+      "text": "Griechenland wird überraschend Fußball-Europameister",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t181",
+      "text": "Tsunami im Indischen Ozean",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t182",
+      "text": "Kinostart: Shrek 2",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t183",
+      "text": "Gmail startet",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t184",
+      "text": "Kinostart: Der Untergang",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t185",
+      "text": "„Lost“ startet in den USA",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t186",
+      "text": "Kinostart: Harry Potter und der Gefangene von Askaban",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t187",
+      "text": "Zehn Länder treten der EU bei",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t188",
+      "text": "Juli: „Perfekte Welle“ erscheint",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t189",
+      "text": "Sido: „Mein Block“ erscheint",
+      "jahr": 2004,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t190",
+      "text": "Angela Merkel wird Bundeskanzlerin",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t191",
+      "text": "YouTube wird gegründet",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t192",
+      "text": "„Wir sind Papst“: Benedikt XVI. wird gewählt",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t193",
+      "text": "Hartz IV wird eingeführt",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t194",
+      "text": "Die Xbox 360 erscheint",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t195",
+      "text": "Das Nintendo DS kommt nach Europa",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t196",
+      "text": "Crazy Frog: „Axel F“ erscheint",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t197",
+      "text": "Tokio Hotel: „Durch den Monsun“ erscheint",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t198",
+      "text": "„How I Met Your Mother“ startet in den USA",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t199",
+      "text": "Kinostart: Star Wars – Episode III",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t200",
+      "text": "Hurrikan Katrina verwüstet New Orleans",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t201",
+      "text": "„Grey’s Anatomy“ startet in den USA",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t202",
+      "text": "„Prison Break“ startet in den USA",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t203",
+      "text": "StudiVZ wird gegründet",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t204",
+      "text": "„Bauer sucht Frau“ startet in Deutschland",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t205",
+      "text": "Gorillaz: „Feel Good Inc.“ erscheint",
+      "jahr": 2005,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t206",
+      "text": "Sommermärchen: Fußball-WM in Deutschland",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t207",
+      "text": "Italien wird Weltmeister, Zidanes Kopfstoß im Finale",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t208",
+      "text": "„Germany’s Next Topmodel“ startet",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t209",
+      "text": "Twitter startet",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t210",
+      "text": "Die Nintendo Wii erscheint",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t211",
+      "text": "Pluto verliert seinen Status als Planet",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t212",
+      "text": "Shakira: „Hips Don’t Lie“ erscheint",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t213",
+      "text": "„Schlag den Raab“ startet",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t214",
+      "text": "Kinostart: Casino Royale mit Daniel Craig",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t215",
+      "text": "Kinostart: Borat",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t216",
+      "text": "Gnarls Barkley: „Crazy“ erscheint",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t217",
+      "text": "„Hannah Montana“ startet in den USA",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t218",
+      "text": "„Dexter“ startet in den USA",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t219",
+      "text": "Sportfreunde Stiller: „’54, ’74, ’90, 2006“ erscheint",
+      "jahr": 2006,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t220",
+      "text": "Apple stellt das erste iPhone vor",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t221",
+      "text": "Der letzte Harry-Potter-Band erscheint",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t222",
+      "text": "Kinostart: Die Simpsons – Der Film",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t223",
+      "text": "Rihanna: „Umbrella“ erscheint",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t224",
+      "text": "„The Big Bang Theory“ startet in den USA",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t225",
+      "text": "„Keeping Up with the Kardashians“ startet",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t226",
+      "text": "Britney Spears rasiert sich eine Glatze",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t227",
+      "text": "Die Mehrwertsteuer steigt auf 19 Prozent",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t228",
+      "text": "Das Elterngeld wird eingeführt",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t229",
+      "text": "Die PlayStation 3 kommt nach Europa",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t230",
+      "text": "Eisbär Knut wird zum Star im Berliner Zoo",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t231",
+      "text": "Das Video „Leave Britney Alone!“ geht viral",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t232",
+      "text": "Das erste Assassin’s Creed erscheint",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t233",
+      "text": "Das Video „Charlie bit my finger“ wird auf YouTube hochgeladen",
+      "jahr": 2007,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t234",
+      "text": "Pornhub geht online",
+      "jahr": 2007,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t235",
+      "text": "Barack Obama gewinnt die US-Präsidentschaftswahl",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t236",
+      "text": "Pleite von Lehman Brothers, die Finanzkrise eskaliert",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t237",
+      "text": "„Breaking Bad“ startet in den USA",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t238",
+      "text": "Kinostart: The Dark Knight",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t239",
+      "text": "Kinostart: Iron Man (Beginn des Marvel-Kinouniversums)",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t240",
+      "text": "Deutschland verliert das EM-Finale gegen Spanien",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t241",
+      "text": "Olympische Sommerspiele in Peking",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t242",
+      "text": "Katy Perry: „I Kissed a Girl“ erscheint",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t243",
+      "text": "Apple öffnet den App Store",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t244",
+      "text": "Spotify startet in Schweden",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t245",
+      "text": "Das erste Android-Handy kommt auf den Markt",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t246",
+      "text": "Lady Gaga: „Just Dance“ erscheint",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t247",
+      "text": "Kinostart: Mamma Mia!",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t248",
+      "text": "Peter Fox veröffentlicht das Album „Stadtaffe“",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t249",
+      "text": "Charlotte Roches Roman „Feuchtgebiete“ erscheint",
+      "jahr": 2008,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t250",
+      "text": "Erste Umweltzonen in deutschen Städten",
+      "jahr": 2008,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t251",
+      "text": "Kinostart: Avatar – Aufbruch nach Pandora",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t252",
+      "text": "Michael Jackson stirbt",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t253",
+      "text": "WhatsApp wird gegründet",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t254",
+      "text": "Die erste Version von Minecraft erscheint",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t255",
+      "text": "Kinostart: Hangover",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t256",
+      "text": "Black Eyed Peas: „I Gotta Feeling“ erscheint",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t257",
+      "text": "Kanye West unterbricht Taylor Swift bei den VMAs",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t258",
+      "text": "Schweinegrippe-Pandemie",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t259",
+      "text": "Abwrackprämie für alte Autos",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t260",
+      "text": "League of Legends erscheint",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t261",
+      "text": "Der erste Bitcoin wird erzeugt",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t262",
+      "text": "Barack Obama bekommt den Friedensnobelpreis",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t263",
+      "text": "Kinostart: Inglourious Basterds",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t264",
+      "text": "Uber wird gegründet",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t265",
+      "text": "Lady Gaga: „Bad Romance“ erscheint",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t266",
+      "text": "„The Vampire Diaries“ startet in den USA",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t267",
+      "text": "Die Dating-App Grindr startet",
+      "jahr": 2009,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t268",
+      "text": "Die EU beginnt mit dem Glühbirnen-Verbot",
+      "jahr": 2009,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t269",
+      "text": "Lena gewinnt den ESC mit „Satellite“",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t270",
+      "text": "Apple bringt das erste iPad heraus",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t271",
+      "text": "Instagram startet",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t272",
+      "text": "Fußball-WM in Südafrika mit Vuvuzelas",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t273",
+      "text": "Krake Paul sagt WM-Ergebnisse voraus",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t274",
+      "text": "Kinostart: Inception",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t275",
+      "text": "Justin Bieber: „Baby“ erscheint",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t276",
+      "text": "Vulkan auf Island legt den Flugverkehr in Europa lahm",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t277",
+      "text": "„The Walking Dead“ startet",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t278",
+      "text": "Ölpest nach der Explosion der Deepwater Horizon",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t279",
+      "text": "Kinostart: Toy Story 3",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t280",
+      "text": "Kinostart: Harry Potter und die Heiligtümer des Todes – Teil 1",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t281",
+      "text": "Das erste Samsung Galaxy S kommt auf den Markt",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t282",
+      "text": "Sebastian Vettel wird erstmals Formel-1-Weltmeister",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t283",
+      "text": "Der Personalausweis wird scheckkartengroß",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t284",
+      "text": "Microsoft bringt Kinect für die Xbox 360",
+      "jahr": 2010,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t285",
+      "text": "Atomkatastrophe von Fukushima",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t286",
+      "text": "„Game of Thrones“ startet",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t287",
+      "text": "Die Wehrpflicht wird ausgesetzt",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t288",
+      "text": "Hochzeit von Prinz William und Kate",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t289",
+      "text": "Steve Jobs stirbt",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t290",
+      "text": "Kinostart: Harry Potter und die Heiligtümer des Todes – Teil 2",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t291",
+      "text": "Snapchat wird gegründet",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t292",
+      "text": "Guttenberg tritt wegen seiner abgeschriebenen Doktorarbeit zurück",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t293",
+      "text": "Deutschland beschließt den Atomausstieg",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t294",
+      "text": "Adele veröffentlicht das Album „21“",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t295",
+      "text": "LMFAO: „Party Rock Anthem“ erscheint",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t296",
+      "text": "Osama bin Laden wird getötet",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t297",
+      "text": "Siri kommt mit dem iPhone 4S",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t298",
+      "text": "Skyrim erscheint",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t299",
+      "text": "Twitch geht online",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t300",
+      "text": "Nyan Cat geht viral",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t301",
+      "text": "Rebecca Black: „Friday“ erscheint",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t302",
+      "text": "Dirk Nowitzki wird NBA-Champion",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t303",
+      "text": "Gotye: „Somebody That I Used to Know“ erscheint",
+      "jahr": 2011,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t304",
+      "text": "Psy: „Gangnam Style“ erscheint",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t305",
+      "text": "Weltuntergang laut Maya-Kalender bleibt aus",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t306",
+      "text": "Felix Baumgartner springt aus der Stratosphäre",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t307",
+      "text": "Tinder startet",
+      "jahr": 2012,
+      "haerte": 2,
+      "stufe": 1
+    },
+    {
+      "id": "t308",
+      "text": "Spotify startet in Deutschland",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t309",
+      "text": "Kinostart in Deutschland: Ziemlich beste Freunde",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t310",
+      "text": "Kinostart: The Avengers",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t311",
+      "text": "„Finale dahoam“: Bayern verliert gegen Chelsea",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t312",
+      "text": "Facebook kauft Instagram",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t313",
+      "text": "„Shades of Grey“ erscheint auf Deutsch",
+      "jahr": 2012,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t314",
+      "text": "Olympische Sommerspiele in London",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t315",
+      "text": "Facebook geht an die Börse",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t316",
+      "text": "Der Mars-Rover Curiosity landet",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t317",
+      "text": "Kinostart: Skyfall",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t318",
+      "text": "Kinostart: Der Hobbit – Eine unerwartete Reise",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t319",
+      "text": "Spanien wird erneut Fußball-Europameister",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t320",
+      "text": "Macklemore: „Thrift Shop“ erscheint",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t321",
+      "text": "Grumpy Cat wird berühmt",
+      "jahr": 2012,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t322",
+      "text": "Kinostart: Fack ju Göhte",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t323",
+      "text": "Kinostart: Die Eiskönigin",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t324",
+      "text": "GTA V erscheint",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t325",
+      "text": "Die PlayStation 4 erscheint",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t326",
+      "text": "Papst Franziskus wird gewählt",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t327",
+      "text": "Edward Snowden enthüllt die NSA-Überwachung",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t328",
+      "text": "Bayern gewinnt die Champions League gegen Dortmund",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t329",
+      "text": "Merkel nennt das Internet „Neuland“",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t330",
+      "text": "Der Harlem Shake geht viral",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t331",
+      "text": "Miley Cyrus: „Wrecking Ball“ erscheint",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t332",
+      "text": "Die letzte Folge von „Breaking Bad“ läuft",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t333",
+      "text": "Daft Punk: „Get Lucky“ erscheint",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t334",
+      "text": "„Peaky Blinders“ startet",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t335",
+      "text": "„Orange Is the New Black“ startet",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t336",
+      "text": "Der Rundfunkbeitrag wird pro Haushalt fällig",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t337",
+      "text": "Pferdefleischskandal um Fertiglasagne",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t338",
+      "text": "Avicii: „Wake Me Up“ erscheint",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t339",
+      "text": "„Circus HalliGalli“ mit Joko und Klaas startet",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t340",
+      "text": "Das Doge-Meme geht viral",
+      "jahr": 2013,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t341",
+      "text": "Deutschland wird in Brasilien Weltmeister (7:1 gegen Brasilien)",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t342",
+      "text": "Ice Bucket Challenge",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t343",
+      "text": "Conchita Wurst gewinnt den ESC",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t345",
+      "text": "Facebook kauft WhatsApp",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t346",
+      "text": "Flappy Bird verschwindet aus den App Stores",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t347",
+      "text": "Taylor Swift: „Shake It Off“ erscheint",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t348",
+      "text": "Letzte Folge „Wetten, dass..?“",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t349",
+      "text": "Kinostart: Interstellar",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t350",
+      "text": "Russland annektiert die Krim",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t351",
+      "text": "Andreas Bourani: „Auf uns“ erscheint",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t352",
+      "text": "„Die Höhle der Löwen“ startet",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t353",
+      "text": "Der Loom-Bänder-Hype",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t354",
+      "text": "Pegida-Demonstrationen beginnen in Dresden",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t355",
+      "text": "Mark Forster: „Au Revoir“ erscheint",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t356",
+      "text": "Die Sonde Philae landet auf einem Kometen",
+      "jahr": 2014,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t357",
+      "text": "Das Kleid: blau-schwarz oder weiß-gold?",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t358",
+      "text": "Der Mindestlohn wird in Deutschland eingeführt",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t359",
+      "text": "Kinostart: Star Wars – Das Erwachen der Macht",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t360",
+      "text": "Kinostart: Minions",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t361",
+      "text": "„Wir schaffen das“: Merkel öffnet die Grenzen für Flüchtlinge",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t362",
+      "text": "VW-Abgasskandal fliegt auf",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t363",
+      "text": "Adele: „Hello“ erscheint",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t364",
+      "text": "Kinostart: Fifty Shades of Grey",
+      "jahr": 2015,
+      "haerte": 2,
+      "stufe": 2
+    },
+    {
+      "id": "t365",
+      "text": "Die Apple Watch kommt in den Handel",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t366",
+      "text": "Jürgen Klopp wird Trainer in Liverpool",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t367",
+      "text": "Pariser Klimaabkommen",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t368",
+      "text": "Windows 10 erscheint",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t369",
+      "text": "Kinostart: Jurassic World",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t370",
+      "text": "Drake: „Hotline Bling“ erscheint",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t371",
+      "text": "„Narcos“ startet",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t372",
+      "text": "Stefan Raab beendet (vorerst) seine TV-Karriere",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t373",
+      "text": "Donald Trump kündigt seine Präsidentschaftskandidatur an",
+      "jahr": 2015,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t374",
+      "text": "Pokémon Go erscheint",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t375",
+      "text": "Donald Trump gewinnt die US-Präsidentschaftswahl",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t376",
+      "text": "Die Briten stimmen für den Brexit",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t377",
+      "text": "„Stranger Things“ startet",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t378",
+      "text": "Leonardo DiCaprio gewinnt endlich einen Oscar",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t379",
+      "text": "Die Mannequin Challenge geht viral",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t380",
+      "text": "Bibis „How It Is (wap bap …)“ wird zum Hassvideo",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t381",
+      "text": "Kinostart: Deadpool",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t382",
+      "text": "Leicester City wird sensationell englischer Meister",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t383",
+      "text": "Portugal wird Fußball-Europameister",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t384",
+      "text": "Die Bottle Flip Challenge",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t385",
+      "text": "Gorilla Harambe wird zum Meme",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t386",
+      "text": "Instagram führt Stories ein",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t387",
+      "text": "Bob Dylan bekommt den Literaturnobelpreis",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t388",
+      "text": "Nico Rosberg wird Formel-1-Weltmeister",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t389",
+      "text": "Drake: „One Dance“ erscheint",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t390",
+      "text": "Apple bringt die ersten AirPods heraus",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t391",
+      "text": "OnlyFans wird gegründet",
+      "jahr": 2016,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t392",
+      "text": "Olympische Sommerspiele in Rio de Janeiro",
+      "jahr": 2016,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t393",
+      "text": "Die Nintendo Switch erscheint",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t394",
+      "text": "Der Fidget-Spinner-Hype",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t395",
+      "text": "Ed Sheeran: „Shape of You“ erscheint",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t396",
+      "text": "Luis Fonsi: „Despacito“ erscheint",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t397",
+      "text": "Fortnite erscheint",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t398",
+      "text": "Der Bundestag beschließt die Ehe für alle",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t399",
+      "text": "#MeToo-Bewegung beginnt",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t400",
+      "text": "„Haus des Geldes“ startet in Spanien",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t401",
+      "text": "Kinostart: Es (Stephen King)",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t402",
+      "text": "„Dark“ startet als erste deutsche Netflix-Serie",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t403",
+      "text": "Das iPhone X mit Face ID erscheint",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t404",
+      "text": "Bitcoin knackt erstmals 10.000 Dollar",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t405",
+      "text": "Die AfD zieht erstmals in den Bundestag ein",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t406",
+      "text": "Kinostart: Fack ju Göhte 3",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t407",
+      "text": "Salt Bae wird zum Meme",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t408",
+      "text": "Das „Distracted Boyfriend“-Meme geht viral",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t409",
+      "text": "G20-Gipfel in Hamburg mit Krawallen",
+      "jahr": 2017,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t410",
+      "text": "„Love Island“ startet in Deutschland",
+      "jahr": 2017,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t411",
+      "text": "Musical.ly wird zu TikTok",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t412",
+      "text": "Deutschland scheidet bei der WM in der Vorrunde aus",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t413",
+      "text": "Die DSGVO gilt ab sofort in der ganzen EU",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t414",
+      "text": "Hochzeit von Prinz Harry und Meghan Markle",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t415",
+      "text": "Kinostart: Avengers – Infinity War",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t416",
+      "text": "Kinostart: Bohemian Rhapsody",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t417",
+      "text": "Greta Thunberg streikt zum ersten Mal vor dem Parlament",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t418",
+      "text": "Yanny oder Laurel?",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t419",
+      "text": "Elon Musk schießt einen Tesla ins All",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t420",
+      "text": "Frankreich wird Fußball-Weltmeister in Russland",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t421",
+      "text": "Kinostart: A Star Is Born mit Lady Gaga",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t422",
+      "text": "Red Dead Redemption 2 erscheint",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t423",
+      "text": "Ariana Grande: „thank u, next“ erscheint",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t424",
+      "text": "Der Echo-Musikpreis wird abgeschafft",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t425",
+      "text": "Merkel kündigt ihren Rückzug vom CDU-Vorsitz an",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t426",
+      "text": "Der Dürresommer in Deutschland",
+      "jahr": 2018,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t427",
+      "text": "Die letzte Staffel „Game of Thrones“ läuft",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t428",
+      "text": "Kinostart: Avengers – Endgame",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t429",
+      "text": "Notre-Dame in Paris brennt",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t430",
+      "text": "Kinostart: Joker mit Joaquin Phoenix",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t431",
+      "text": "Rezo: „Die Zerstörung der CDU“",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t432",
+      "text": "Billie Eilish: „bad guy“ erscheint",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t433",
+      "text": "Apache 207: „Roller“ erscheint",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t434",
+      "text": "Ein Foto eines Eis wird der meistgelikte Instagram-Post",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t435",
+      "text": "Das erste Foto eines Schwarzen Lochs",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t436",
+      "text": "Kinostart: Der König der Löwen (Neuverfilmung)",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t437",
+      "text": "Rammstein: „Deutschland“ erscheint",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t438",
+      "text": "Millionen wollen Area 51 stürmen",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t439",
+      "text": "„OK Boomer“ wird zum Meme",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t440",
+      "text": "„The Witcher“ startet als Serie",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t441",
+      "text": "Das Ibiza-Video stürzt Österreichs Regierung",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t442",
+      "text": "Greta Thunberg segelt nach New York",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t443",
+      "text": "„Sex Education“ startet",
+      "jahr": 2019,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t444",
+      "text": "Liverpool gewinnt die Champions League unter Klopp",
+      "jahr": 2019,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t445",
+      "text": "Erster Corona-Lockdown in Deutschland",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t446",
+      "text": "Hamsterkäufe von Klopapier",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t447",
+      "text": "Die PlayStation 5 erscheint",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t448",
+      "text": "Animal Crossing: New Horizons erscheint",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t449",
+      "text": "„Tiger King“ läuft auf Netflix",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t450",
+      "text": "Disney+ startet in Deutschland",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t451",
+      "text": "Joe Biden gewinnt die US-Präsidentschaftswahl",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t452",
+      "text": "Maskenpflicht in Bus, Bahn und Geschäften",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t453",
+      "text": "Bayern gewinnt die Champions League im Geisterfinale",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t454",
+      "text": "Erster Corona-Impfstoff (Biontech) wird zugelassen",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t455",
+      "text": "Großbritannien verlässt die EU",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t456",
+      "text": "„Das Damengambit“ startet",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t457",
+      "text": "„Bridgerton“ startet",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t458",
+      "text": "Cyberpunk 2077 erscheint",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t459",
+      "text": "Wirecard ist pleite",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t460",
+      "text": "Skater mit Cranberrysaft und „Dreams“ geht viral",
+      "jahr": 2020,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t461",
+      "text": "Cardi B: „WAP“ erscheint",
+      "jahr": 2020,
+      "haerte": 2,
+      "stufe": 3
+    },
+    {
+      "id": "t462",
+      "text": "„Squid Game“ startet",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t464",
+      "text": "Facebook benennt sich in Meta um",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t465",
+      "text": "Sturm aufs US-Kapitol",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t466",
+      "text": "Hochwasser im Ahrtal",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t467",
+      "text": "Die Ever Given blockiert den Suezkanal",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t468",
+      "text": "Italien wird Fußball-Europameister",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t469",
+      "text": "Olympische Spiele in Tokio, ein Jahr später als geplant",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t470",
+      "text": "Messi wechselt von Barcelona zu Paris",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t471",
+      "text": "Kinostart: Spider-Man – No Way Home",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t472",
+      "text": "Olivia Rodrigo: „drivers license“ erscheint",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t473",
+      "text": "Shirin David: „Bauch Beine Po“ erscheint",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t474",
+      "text": "Der Clubhouse-Hype",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t475",
+      "text": "Bernie Sanders mit Fäustlingen wird zum Meme",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t476",
+      "text": "Der GameStop-Aktienhype",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t477",
+      "text": "Seemannslied „Wellerman“ geht auf TikTok viral",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t478",
+      "text": "Kinostart: Dune",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t479",
+      "text": "Max Verstappen wird erstmals Formel-1-Weltmeister",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t480",
+      "text": "Jogi Löw hört als Bundestrainer auf",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t481",
+      "text": "Lil Nas X: „Montero“ erscheint",
+      "jahr": 2021,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t482",
+      "text": "ChatGPT wird veröffentlicht",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t483",
+      "text": "Russland greift die Ukraine an",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t484",
+      "text": "Will Smith ohrfeigt Chris Rock bei den Oscars",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t485",
+      "text": "Queen Elizabeth II. stirbt",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t486",
+      "text": "Das 9-Euro-Ticket",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t487",
+      "text": "Argentinien wird in Katar Weltmeister",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t488",
+      "text": "Elon Musk kauft Twitter",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t489",
+      "text": "Der Wordle-Hype",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t490",
+      "text": "„Wednesday“ startet",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t491",
+      "text": "Kinostart: Top Gun – Maverick",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t492",
+      "text": "Der Ballermann-Hit „Layla“ sorgt für Streit",
+      "jahr": 2022,
+      "haerte": 2,
+      "stufe": 2
+    },
+    {
+      "id": "t493",
+      "text": "Nina Chuba: „Wildberry Lillet“ erscheint",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t494",
+      "text": "Die App BeReal wird zum Hype",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t495",
+      "text": "Harry Styles: „As It Was“ erscheint",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t496",
+      "text": "„Running Up That Hill“ wird durch Stranger Things wieder ein Hit",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t497",
+      "text": "Kinostart: Avatar – The Way of Water",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t498",
+      "text": "Ein Salat überdauert die britische Premierministerin Liz Truss",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t499",
+      "text": "Plastiktüten werden in deutschen Geschäften verboten",
+      "jahr": 2022,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t500",
+      "text": "Barbenheimer: Barbie und Oppenheimer starten am selben Tag",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t501",
+      "text": "Das Deutschlandticket startet",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t502",
+      "text": "Twitter wird zu X",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t503",
+      "text": "Shakira rechnet im Song mit Piqué ab",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t504",
+      "text": "Harry Kane wechselt zum FC Bayern",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t505",
+      "text": "Die letzten deutschen Atomkraftwerke gehen vom Netz",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t506",
+      "text": "Miley Cyrus: „Flowers“ erscheint",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t507",
+      "text": "Kinostart: Der Super Mario Bros. Film",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t508",
+      "text": "Messi wechselt zu Inter Miami",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t509",
+      "text": "Angebliche Löwin in Kleinmachnow ist ein Wildschwein",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t510",
+      "text": "Krönung von König Charles III.",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t511",
+      "text": "Taylor Swift startet die Eras Tour",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t512",
+      "text": "Apple stellt die Vision Pro vor",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t513",
+      "text": "Meta startet Threads",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t514",
+      "text": "KI-Bild vom Papst in weißer Daunenjacke geht viral",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t515",
+      "text": "Zelda: Tears of the Kingdom erscheint",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t516",
+      "text": "Baldur’s Gate 3 erscheint",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t517",
+      "text": "Julian Nagelsmann wird Bundestrainer",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t518",
+      "text": "Der „Roman Empire“-Trend auf TikTok",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t519",
+      "text": "OpenAI feuert Sam Altman und holt ihn zurück",
+      "jahr": 2023,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t520",
+      "text": "Heim-EM in Deutschland, Spanien wird Europameister",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t521",
+      "text": "Kiffen wird in Deutschland teilweise legal",
+      "jahr": 2024,
+      "haerte": 2,
+      "stufe": 1
+    },
+    {
+      "id": "t522",
+      "text": "Bayer Leverkusen wird ungeschlagen Meister",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t523",
+      "text": "Olympische Sommerspiele in Paris",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t524",
+      "text": "Donald Trump gewinnt zum zweiten Mal die Wahl",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t525",
+      "text": "Die Ampel-Koalition zerbricht",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t526",
+      "text": "Taylor Swift spielt in Gelsenkirchen („Swiftkirchen“)",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t527",
+      "text": "Toni Kroos beendet seine Karriere",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t528",
+      "text": "Zwergflusspferd Moo Deng wird zum Internetstar",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t529",
+      "text": "Jürgen Klopp verlässt Liverpool",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t530",
+      "text": "Der „Brat Summer“",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t531",
+      "text": "Kinostart: Dune – Teil 2",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t532",
+      "text": "Kinostart: Deadpool & Wolverine",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t533",
+      "text": "Kinostart: Alles steht Kopf 2",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t534",
+      "text": "Thomas Müller tritt aus der Nationalmannschaft zurück",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t535",
+      "text": "Sabrina Carpenter: „Espresso“ erscheint",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t536",
+      "text": "IT-Panne bei Crowdstrike legt weltweit Computer lahm",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t537",
+      "text": "„Very demure, very mindful“ wird zum Trend",
+      "jahr": 2024,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t538",
+      "text": "Friedrich Merz wird Bundeskanzler",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t539",
+      "text": "Die Nintendo Switch 2 erscheint",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t540",
+      "text": "Leo XIV. wird erster Papst aus den USA",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t541",
+      "text": "Kinostart: Ein Minecraft Film",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t542",
+      "text": "Der Labubu-Hype",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t543",
+      "text": "Taylor Swift verlobt sich mit Travis Kelce",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t544",
+      "text": "Italian Brainrot (Tralalero Tralala) geht viral",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t545",
+      "text": "Vorgezogene Bundestagswahl",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t546",
+      "text": "Thomas Müller verlässt den FC Bayern",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t547",
+      "text": "Harry Kane gewinnt mit Bayern seinen ersten Titel",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t548",
+      "text": "Oasis gehen wieder auf Tour",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t549",
+      "text": "Juwelenraub im Louvre",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t550",
+      "text": "„KPop Demon Hunters“ startet auf Netflix",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t551",
+      "text": "Lewis Hamilton fährt für Ferrari",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t552",
+      "text": "Die letzte Staffel „Stranger Things“ startet",
+      "jahr": 2025,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t553",
+      "text": "Fußball-WM in den USA, Kanada und Mexiko mit 48 Teams",
+      "jahr": 2026,
+      "haerte": 1,
+      "stufe": 1
+    },
+    {
+      "id": "t554",
+      "text": "Olympische Winterspiele in Mailand und Cortina",
+      "jahr": 2026,
+      "haerte": 1,
+      "stufe": 2
+    },
+    {
+      "id": "t555",
+      "text": "Die USA feiern ihren 250. Geburtstag",
+      "jahr": 2026,
+      "haerte": 1,
+      "stufe": 3
+    },
+    {
+      "id": "t556",
+      "text": "Bad Bunny spielt die Halbzeitshow beim Super Bowl",
+      "jahr": 2026,
+      "haerte": 1,
+      "stufe": 3
+    }
+  ]
+}

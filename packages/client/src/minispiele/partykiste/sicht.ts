@@ -53,7 +53,10 @@ export type PartyMinispiel =
   | 'regelkarte'
   | 'bombe'
   | 'zehnsekunden'
-  | 'koenigsbecher';
+  | 'koenigsbecher'
+  /* Seit dem 06.12.2026 (Robins Entscheidung) — Ansichten in Wellenlaenge.tsx und Zeitstrahl.tsx. */
+  | 'wellenlaenge'
+  | 'zeitstrahl';
 
 export type PartyPhase = 'sehen' | 'spiel' | 'ergebnis';
 
@@ -107,6 +110,43 @@ export interface WerBinIchSicht {
   namen: (string | null)[];
   amZug: number;
   erfolg: number[];
+  /** „Kenn ich nicht" (seit 06.12.2026): je Sitz, wie oft sein Name diese Runde getauscht wurde. */
+  getauscht: number[];
+  /** Wessen Namen ICH gerade tauschen darf — der Knopf steht genau dort, die Regel steht im Modul. */
+  tauschbar: number[];
+}
+
+/** Wellenlaenge (seit 06.12.2026). Das Ziel kommt nur zum Geber — und im Ergebnis zu allen. */
+export interface WellenlaengeSicht {
+  art: 'wellenlaenge';
+  links: string;
+  rechts: string;
+  geber: number;
+  schritt: 'hinweis' | 'raten';
+  ziel: number | null;
+  meinZeiger: number | null;
+  abgegeben: number[];
+  /** Erst im Ergebnis: alle Zeiger, null = keiner (der Geber hat nie einen). */
+  zeiger: (number | null)[] | null;
+}
+
+/** Ein Ereignis mit Jahr — erst in der Aufloesung. */
+export interface PartyZeitstrahlKarte {
+  id: string;
+  text: string;
+  jahr: number;
+}
+
+/** Zeitstrahl (seit 06.12.2026). Die Jahre gehen erst im Ergebnis ueber die Leitung. */
+export interface ZeitstrahlSicht {
+  art: 'zeitstrahl';
+  ereignisse: { id: string; text: string }[];
+  meineFolge: string[] | null;
+  abgegeben: number[];
+  richtig: PartyZeitstrahlKarte[] | null;
+  folgen: (string[] | null)[] | null;
+  /** Je Sitz die richtigen Stellen, -1 = nichts abgegeben. */
+  treffer: number[] | null;
 }
 
 export interface NiemalsSicht {
@@ -178,7 +218,9 @@ export type PartyMinispielSicht =
   | RegelkartenSicht
   | BombeSicht
   | ZehnSekundenSicht
-  | KoenigsbecherSicht;
+  | KoenigsbecherSicht
+  | WellenlaengeSicht
+  | ZeitstrahlSicht;
 
 export interface PartyPlatzierung {
   sitz: number;
@@ -242,7 +284,42 @@ export interface PartykisteSicht {
   weiterFehlen: number[] | null;
   /** Der letzte Wurf fuer den, der zuletzt tippte — angesagt, wenn `nr` neu ist. */
   letzterWurf: PartyLetzterWurf | null;
+  /**
+   * Laeuft die letzte Runde? Dann zaehlen ihre Punkte doppelt, die Schluecke
+   * nicht (seit 06.12.2026). Das Modul sagt es — der Bildschirm rechnet nicht
+   * `rundeNr` gegen `runden`.
+   */
+  finale: boolean;
+  /** Themen fuer „Wer bin ich", null = alle (seit 06.12.2026). */
+  werBinIchThemen: PartyWerBinIchThema[] | null;
 }
+
+/** Die Themen fuer „Wer bin ich" — Spiegel von `WER_BIN_ICH_THEMEN` (inhalte/typen.ts im Modul). */
+export type PartyWerBinIchThema =
+  | 'kindheit'
+  | 'film-serie'
+  | 'promis-de'
+  | 'musik'
+  | 'netz'
+  | 'sport'
+  | 'weltstars'
+  | 'geschichte'
+  | 'maerchen'
+  | 'games';
+
+/** In der Reihenfolge des Moduls — die Chips im Menue stehen so. */
+export const WER_BIN_ICH_THEMEN: readonly PartyWerBinIchThema[] = [
+  'kindheit',
+  'film-serie',
+  'promis-de',
+  'musik',
+  'netz',
+  'sport',
+  'weltstars',
+  'geschichte',
+  'maerchen',
+  'games',
+];
 
 /** Spiegel von `LetzterWurf` (weiter-warten.ts im Modul). */
 export interface PartyLetzterWurf {
@@ -312,7 +389,12 @@ export type PartyAktion =
   | { art: 'erledigt'; ja: boolean }
   | OhneUhrAktion
   | { art: 'lagerwechsel'; sitz: number }
-  | ZeitdruckAktion;
+  | ZeitdruckAktion
+  /* Seit 06.12.2026: „Kenn ich nicht" bei Wer bin ich, Wellenlaenge, Zeitstrahl. */
+  | { art: 'kennIchNicht'; sitz: number }
+  | { art: 'hinweisGesagt' }
+  | { art: 'zeiger'; wert: number }
+  | { art: 'zeitfolge'; folge: string[] };
 
 // ---------------------------------------------------------------------------
 // Anzeigetexte — an einer Stelle, weil sie an drei Stellen gebraucht werden
@@ -335,6 +417,8 @@ const MINISPIEL_ARTEN: readonly PartyMinispiel[] = [
   'bombe',
   'zehnsekunden',
   'koenigsbecher',
+  'wellenlaenge',
+  'zeitstrahl',
 ];
 
 /**
@@ -374,6 +458,8 @@ const MIT_ANSAGE_OHNE: ReadonlySet<PartyMinispiel> = new Set<PartyMinispiel>([
   'bombe',
   'zehnsekunden',
   'koenigsbecher',
+  'wellenlaenge',
+  'zeitstrahl',
 ]);
 
 /**
@@ -419,6 +505,8 @@ export interface PartyRegelsatz {
   inhaltsHaerte?: 1 | 2 | 3;
   inhaltsMischung?: PartyInhaltsMischung;
   inhaltsHaerteGewollt?: 1 | 2 | 3 | null;
+  /* Seit dem 06.12.2026, optional wie die anderen: fehlt oder null = alle Themen. */
+  werBinIchThemen?: PartyWerBinIchThema[] | null;
 }
 
 /**
@@ -464,7 +552,15 @@ export function liesRegelsatz(config: Record<string, unknown>): PartyRegelsatz |
     schluckFaktor: faktor,
     ...(typeof modus === 'string' && (PARTY_MODI as readonly string[]).includes(modus) ? { modus: modus as PartyModus } : {}),
     ...(typeof paket === 'string' && (PARTY_PAKETE as readonly string[]).includes(paket) ? { paket: paket as PartyPaket } : {}),
+    ...themenAusRegelsatz(config['werBinIchThemen']),
   };
+}
+
+/* Nur bekannte Themen; bleibt keins, fehlt das Feld — wie im Modul (createParty) heisst das „alle". */
+function themenAusRegelsatz(roh: unknown): { werBinIchThemen?: PartyWerBinIchThema[] } {
+  if (!Array.isArray(roh)) return {};
+  const themen = roh.filter((x): x is PartyWerBinIchThema => typeof x === 'string' && (WER_BIN_ICH_THEMEN as readonly string[]).includes(x));
+  return themen.length > 0 ? { werBinIchThemen: themen } : {};
 }
 
 /** Alle Modi und Pakete, fuer `liesRegelsatz` und das Menue. */

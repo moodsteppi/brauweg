@@ -56,6 +56,7 @@ import {
 import { Abrechnung, Tabelle } from '../../minispiele/partykiste/Wertung';
 import { AufstellungSeite } from '../../minispiele/partykiste/Lager';
 import { LetzterSchicht } from '../../minispiele/partykiste/LetzterWurf';
+import { RundenIntro } from '../../minispiele/partykiste/TischNeu';
 import type { SeatInfo } from '../../protocol';
 import { bilderOhneUhr } from './bilder-ohne-uhr';
 import { bilderZeitdruck } from './bilder-zeitdruck';
@@ -127,8 +128,15 @@ const SITZE: SeatInfo[] = LEUTE.map((name, seat) => ({
   displayName: name,
   accountId: seat === 0 ? 'ich' : `konto-${seat}`,
   isBot: seat >= 4,
-  avatarUrl: null,
+  /* Ein Sitz mit Profilbild, damit Schilder und Treppchen beide Fassungen
+     zeigen (Bild und Anfangsbuchstabe). */
+  avatarUrl: seat === 1 ? '/icon-192.png' : null,
 }));
+
+/** Zwölf Leute — die Obergrenze; das Kopfband muss sie ohne Überlauf tragen. */
+const ZWOELF: SeatInfo[] = ['Robin', 'Jan', 'Tom', 'Emil', 'Niklas', 'Anni', 'Luisa', 'Anne', 'Fiete', 'Kalle', 'Udo', 'Jochen'].map(
+  (name, seat) => ({ seat, displayName: name, accountId: seat === 0 ? 'ich' : `konto-${seat}`, isBot: seat >= 8, avatarUrl: null }),
+);
 
 /** Das Geruest jeder Sicht. Nur `art`, `phase` und `daten` unterscheiden sich. */
 function sicht(teil: Partial<PartykisteSicht> & Pick<PartykisteSicht, 'art' | 'daten'>): PartykisteSicht {
@@ -168,6 +176,8 @@ function sicht(teil: Partial<PartykisteSicht> & Pick<PartykisteSicht, 'art' | 'd
     gezeigt: [],
     weiterFehlen: null,
     letzterWurf: null,
+    finale: false,
+    werBinIchThemen: null,
     lager: null,
     lagerTabelle: null,
     aufstellung: null,
@@ -354,6 +364,9 @@ const BILDER: Bild[] = [
         namen: [null, 'Pippi Langstrumpf', 'Sherlock Holmes', 'Albert Einstein', 'Darth Vader', 'Mary Poppins'],
         amZug: 0,
         erfolg: [-1, -1, -1, -1, -1, -1],
+        getauscht: [0, 0, 0, 0, 0, 0],
+        /* „Kenn ich nicht" (06.12.2026) an jedem fremden Namen, den die Sicht nennt. */
+        tauschbar: [1, 2, 3, 4, 5],
       },
     }),
   },
@@ -369,6 +382,140 @@ const BILDER: Bild[] = [
         namen: [null, 'Pippi Langstrumpf', 'Sherlock Holmes', 'Albert Einstein', 'Darth Vader', 'Mary Poppins'],
         amZug: 2,
         erfolg: [1, 0, -1, -1, -1, -1],
+        /* Toms Name wurde schon dreimal getauscht — sein Knopf ist weg, wie bei den Erratenen. */
+        getauscht: [0, 0, 3, 1, 0, 0],
+        tauschbar: [3, 4, 5],
+      },
+    }),
+  },
+  {
+    titel: 'Wellenlänge - du gibst den Hinweis',
+    text: 'Nur der Geber sieht das Ziel. Er sagt laut ein Beispiel und tippt dann.',
+    sicht: sicht({
+      art: 'wellenlaenge',
+      phase: 'spiel',
+      amZug: 0,
+      daten: {
+        art: 'wellenlaenge',
+        links: 'Unterschätzt',
+        rechts: 'Überschätzt',
+        geber: 0,
+        schritt: 'hinweis',
+        ziel: 72,
+        meinZeiger: null,
+        abgegeben: [],
+        zeiger: null,
+      },
+    }),
+  },
+  {
+    titel: 'Wellenlänge - zeigen',
+    text: 'Alle anderen stellen gleichzeitig den Regler. Das Ziel haben sie nicht.',
+    sicht: sicht({
+      art: 'wellenlaenge',
+      phase: 'spiel',
+      amZug: null,
+      daten: {
+        art: 'wellenlaenge',
+        links: 'Unterschätzt',
+        rechts: 'Überschätzt',
+        geber: 1,
+        schritt: 'raten',
+        ziel: null,
+        meinZeiger: null,
+        abgegeben: [2, 4],
+        zeiger: null,
+      },
+    }),
+  },
+  {
+    titel: 'Wellenlänge - aufgelöst',
+    text: 'Ziel und alle Zeiger. Der Geber bekommt den Schnitt seiner Rater.',
+    sicht: sicht({
+      art: 'wellenlaenge',
+      phase: 'ergebnis',
+      rundenPunkte: [2, 2, 3, 0, 1, 0],
+      rundenSchlucke: [0, 0, 0, 2, 0, 0],
+      daten: {
+        art: 'wellenlaenge',
+        links: 'Unterschätzt',
+        rechts: 'Überschätzt',
+        geber: 1,
+        schritt: 'raten',
+        ziel: 64,
+        meinZeiger: 55,
+        abgegeben: [0, 2, 3, 4, 5],
+        zeiger: [55, null, 61, 12, 80, null],
+      },
+    }),
+  },
+  {
+    titel: 'Zeitstrahl - sortieren',
+    text: 'Antippen in der Reihenfolge, die man für richtig hält. Zurücknehmen geht bis zum Abgeben.',
+    sicht: sicht({
+      art: 'zeitstrahl',
+      phase: 'spiel',
+      amZug: null,
+      daten: {
+        art: 'zeitstrahl',
+        ereignisse: [
+          { id: 't004', text: 'Die WHO erklärt Corona zur Pandemie' },
+          { id: 't001', text: 'Die Berliner Mauer fällt' },
+          { id: 't010', text: 'Das erste iPhone kommt auf den Markt' },
+          { id: 't007', text: 'Der Euro wird Bargeld' },
+        ],
+        meineFolge: null,
+        abgegeben: [1, 3],
+        richtig: null,
+        folgen: null,
+        treffer: null,
+      },
+    }),
+  },
+  {
+    titel: 'Zeitstrahl - aufgelöst',
+    text: 'Erst jetzt kommen die Jahre über die Leitung. Darunter: wie viele Stellen je Spieler stimmten.',
+    sicht: sicht({
+      art: 'zeitstrahl',
+      phase: 'ergebnis',
+      rundenPunkte: [3, 1, 0, 1, 0, 3],
+      rundenSchlucke: [0, 0, 1, 0, 2, 0],
+      daten: {
+        art: 'zeitstrahl',
+        ereignisse: [
+          { id: 't004', text: 'Die WHO erklärt Corona zur Pandemie' },
+          { id: 't001', text: 'Die Berliner Mauer fällt' },
+          { id: 't010', text: 'Das erste iPhone kommt auf den Markt' },
+          { id: 't007', text: 'Der Euro wird Bargeld' },
+        ],
+        meineFolge: ['t001', 't007', 't010', 't004'],
+        abgegeben: [0, 1, 2, 3, 4, 5],
+        richtig: [
+          { id: 't001', text: 'Die Berliner Mauer fällt', jahr: 1989 },
+          { id: 't007', text: 'Der Euro wird Bargeld', jahr: 2002 },
+          { id: 't010', text: 'Das erste iPhone kommt auf den Markt', jahr: 2007 },
+          { id: 't004', text: 'Die WHO erklärt Corona zur Pandemie', jahr: 2020 },
+        ],
+        folgen: null,
+        treffer: [4, 2, 1, 2, 0, 4],
+      },
+    }),
+  },
+  {
+    titel: 'Finale - doppelte Punkte',
+    text: 'In der letzten Runde zählen die Punkte doppelt, die Schlücke nicht. Die Sicht sagt es (`finale`).',
+    sicht: sicht({
+      art: 'quiz',
+      phase: 'spiel',
+      rundeNr: 5,
+      finale: true,
+      daten: {
+        art: 'quiz',
+        frage: 'Welcher Fluss fließt durch Wien?',
+        antworten: ['Donau', 'Rhein', 'Elbe', 'Weichsel'],
+        meineWahl: -1,
+        richtig: null,
+        wahl: null,
       },
     }),
   },
@@ -779,7 +926,7 @@ function Kasten({ titel, text, sicht: bild, zusatz, kennung }: Bild): React.JSX.
         <main className="pk-seite pk-tisch" data-szene={bild.art}>
           <Szene art={bild.art} />
           {/* Der echte Kopf des Bildschirms statt einer Abschrift — eine Abschrift bliebe beim Uebersetzen deutsch. */}
-          <TischKopf sicht={bild} tafel={zusatz === 'tabelle'} onTafel={() => {}} onVerlassen={() => {}} />
+          <TischKopf sicht={bild} sitze={SITZE} tafel={zusatz === 'tabelle'} onTafel={() => {}} onVerlassen={() => {}} />
           <Regelzeile regeln={bild} />
           <AktiveRegel sicht={bild} sitze={SITZE} sende={() => {}} />
           {zusatz === 'tabelle' ? (
@@ -871,6 +1018,57 @@ const ENDSTAND = sicht({
   fertig: true,
   daten: { art: 'quiz', frage: '', antworten: [], meineWahl: -1, richtig: null, wahl: null },
 });
+
+/** Das Intro einer Runde (Imposter, Runde 4). */
+const INTRO = sicht({
+  art: 'imposter',
+  rundeNr: 3,
+  phase: 'sehen',
+  gehandelt: [1, 3],
+  daten: {
+    art: 'imposter',
+    meinWort: 'Schwimmbad',
+    hinweis: null,
+    reihenfolge: [2, 0, 5, 3, 1, 4],
+    redeRunde: 1,
+    nochmal: [],
+    nochmalMoeglich: true,
+    binImposter: false,
+    abgestimmt: [],
+    stimmen: null,
+    imposter: null,
+    echtesWort: null,
+    ertappt: null,
+  },
+});
+
+/**
+ * Das Finale (Feld `finale` ergänzt das Modul parallel, 06.12.2026) mit zwölf
+ * Leuten: Bus fahren, Fiete ist dran.
+ */
+const FINALE = {
+  ...sicht({
+    art: 'busfahrer',
+    rundeNr: 11,
+    runden: 12,
+    sitze: 12,
+    botSitze: [8, 9, 10, 11],
+    punkte: [14, 9, 11, 16, 7, 12, 8, 10, 13, 6, 9, 15],
+    schlucke: new Array<number>(12).fill(2),
+    tabelle: [14, 9, 11, 16, 7, 12, 8, 10, 13, 6, 9, 15].map((punkte, sitz) => ({ sitz, punkte, schlucke: 2, platz: sitz + 1 })),
+    amZug: 8,
+    gehandelt: [0, 1, 2, 3, 4, 5, 6, 7],
+    daten: {
+      art: 'busfahrer',
+      amZug: 8,
+      stufe: 1,
+      offen: [{ rang: 9, farbe: 2 }],
+      treffer: [3, 1, 2, 0, 3, 1, 2, 0, -1, -1, -1, -1],
+      letzter: null,
+    },
+  }),
+  finale: true,
+} as PartykisteSicht;
 
 /** Der Wartesaal mit dem Regelsatz, den der Bildschirm sonst vom Server liest. */
 function Wartesaal(props: Omit<React.ComponentProps<typeof Lobby>, 'onStart' | 'onZurueck'>): React.JSX.Element {
@@ -964,8 +1162,35 @@ function Schaukasten(): React.JSX.Element {
           >
             <Wartesaal sitze={lobbySitze(6)} meineKennung="konto-2" verbunden runden={6} />
           </Figur>
-          <Figur titel="Bildschirm - Endstand" text="Turnier vorbei: die Tabelle und „Fertig“." fall="endstand">
+          <Figur
+            titel="Bildschirm - Endstand"
+            text="Turnier vorbei: Siegertreppchen (Platz 3, 2, 1 nacheinander), darunter die übrige Tabelle und „Fertig“."
+            fall="endstand"
+          >
             <Endstand sicht={ENDSTAND} sitze={SITZE} wurf={null} onZu={() => {}} onFertig={() => {}} />
+          </Figur>
+          <Figur
+            titel="Am Tisch - Rundenintro"
+            text="Beim Wechsel in eine neue Runde zwei Sekunden lang: Runde, Minispiel, Einzeiler-Regel. Hier fest im Fluss."
+            fall="intro"
+          >
+            <main className="pk-seite pk-tisch" data-szene={INTRO.art}>
+              <Szene art={INTRO.art} />
+              <TischKopf sicht={INTRO} sitze={SITZE} tafel={false} onTafel={() => {}} onVerlassen={() => {}} />
+              <RundenIntro sicht={INTRO} fest />
+            </main>
+          </Figur>
+          <Figur
+            titel="Am Tisch - Finale mit zwölf Leuten"
+            text="Letzte Runde, Punkte doppelt: Schleife unter der Plakette und im Intro. Zwölf Schilder in drei Zeilen ohne Überlauf; Bots haben abgegeben, Fiete ist dran."
+            fall="finale-zwoelf"
+          >
+            <main className="pk-seite pk-tisch" data-szene={FINALE.art}>
+              <Szene art={FINALE.art} />
+              <TischKopf sicht={FINALE} sitze={ZWOELF} tafel={false} onTafel={() => {}} onVerlassen={() => {}} />
+              <RundenIntro sicht={FINALE} fest />
+              <Runde sicht={FINALE} sitze={ZWOELF} sende={() => {}} />
+            </main>
           </Figur>
           <MenueKasten
             fall="einstellungen-trinkspiel"
@@ -996,12 +1221,12 @@ function Schaukasten(): React.JSX.Element {
           </MenueKasten>
           <MenueKasten
             fall="auswahl-gast"
-            titel="Menü - Auswahl als Gast, Modus bekannt, vier Inhalte-Kacheln"
-            text="„derb“ gesperrt mit Grund; „gemischt“ heißt für den Gast harmlos und pikant. Die vierte Kachel und die Modus-Kacheln erscheinen erst, wenn defaultConfig() die Felder inhaltsMischung und modus hat."
+            titel="Menü - Auswahl als Gast, Modus bekannt, vier Inhalte-Kacheln, Themen für Wer bin ich"
+            text="„derb“ gesperrt mit Grund; „gemischt“ heißt für den Gast harmlos und pikant. Die vierte Kachel und die Modus-Kacheln erscheinen erst, wenn defaultConfig() die Felder inhaltsMischung und modus hat; die Themen-Chips, wenn es werBinIchThemen kennt und Wer bin ich mitspielt."
           >
             <PartyAuswahl
-              vorgabe={{ minispiele: Object.keys(MINISPIEL_NAME), inhaltsHaerte: 1, inhaltsMischung: 'genau', paket: null, modus: 'turnier' }}
-              wahl={{ minispiele: null, inhaltsHaerte: 'gemischt', paket: null, modus: 'themenabend' }}
+              vorgabe={{ minispiele: Object.keys(MINISPIEL_NAME), inhaltsHaerte: 1, inhaltsMischung: 'genau', paket: null, modus: 'turnier', werBinIchThemen: null }}
+              wahl={{ minispiele: null, inhaltsHaerte: 'gemischt', paket: null, modus: 'themenabend', werBinIchThemen: ['film-serie', 'musik', 'netz'] }}
               gast
               trinkmodus={false}
               onWahl={() => {}}
@@ -1082,10 +1307,7 @@ function Schaukasten(): React.JSX.Element {
             <Figur key={a.kennung} titel={a.titel} text={a.text} fall={a.kennung} kennung={a.kennung}>
               <main className="pk-seite pk-tisch">
                 <LetzterSchicht wurf={a.wurf} sitze={SITZE} ich={0} trinkmodus onZu={() => {}} fest />
-                <header className="pk-kopf">
-                  <span className="pk-rundenzahl">Runde 4/6</span>
-                  <strong className="pk-spielname">Imposter</strong>
-                </header>
+                <TischKopf sicht={INTRO} sitze={SITZE} tafel={false} onTafel={() => {}} onVerlassen={() => {}} />
               </main>
             </Figur>
           ))}

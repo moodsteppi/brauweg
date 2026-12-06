@@ -26,7 +26,8 @@
  * docs/PARTYKISTE-INHALTE.md auf "derb"), und sechs davon sind BEWUSST
  * gestrichen (n102, n103, n110, w103, w106, w107 — Dubletten und
  * Unverstaendliches, Gruende in docs/partykiste-pruefung/): Jeder ist da
- * oder steht unter "entfernt", keiner verschwindet still.
+ * oder steht unter "entfernt", keiner verschwindet still. Am 06.12.2026 ist
+ * w108 dazugekommen (zu austauschbar, Grund im Protokoll 2026-12-06).
  */
 
 import test from 'node:test';
@@ -96,7 +97,7 @@ test('die Kiffer-Sprueche sind da oder bewusst gestrichen, derb, und sagen nicht
     ...NIEMALS_SPRUECHE.filter((s) => n.includes(s.id)),
     ...WER_EHER_SPRUECHE.filter((s) => w.includes(s.id)),
   ];
-  assert.ok(sprueche.length >= 12, `nur noch ${sprueche.length} Kiffer-Sprueche`);
+  assert.ok(sprueche.length >= 11, `nur noch ${sprueche.length} Kiffer-Sprueche`);
   assert.deepEqual(sprueche.filter((s) => s.haerte !== 3).map((s) => s.id), [], 'Drogen sind derb');
   /* Hier gilt sogar Stufe 1: Diese Sprueche reden vom Kiffen, und zwar NUR davon. */
   const treffer = sprueche.filter((s) => s && TRINKWORT.test(s.text)).map((s) => s!.id);

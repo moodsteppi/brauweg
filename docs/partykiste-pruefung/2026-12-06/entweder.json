@@ -1,0 +1,2616 @@
+{
+  "katalog": "entweder",
+  "am": "2026-12-06",
+  "anlass": "Partykiste neu (Robin, 06.12.2026)",
+  "raus": [
+    {
+      "id": "e037",
+      "grund": "Tee süß | Tee pur: zu dünn, Fast-Dublette zu e002 Kaffee | Tee — löst am Tisch nichts aus",
+      "text": "Tee süß | Tee pur"
+    },
+    {
+      "id": "e059",
+      "grund": "Popcorn süß | Popcorn salzig: dem Sinn nach Dublette zu e011 Süß | Salzig",
+      "text": "Popcorn süß | Popcorn salzig"
+    },
+    {
+      "id": "e283",
+      "grund": "Spucken | Schlucken: schlägt den Trinkwort-Test an („schluck“); Oralsex steckt schon in e267 und e293",
+      "text": "Spucken | Schlucken"
+    }
+  ],
+  "umstufen": [
+    {
+      "id": "e194",
+      "von": 2,
+      "nach": 1,
+      "grund": "Liebe auf den ersten/zweiten Blick ist nicht anzüglich — harmlos"
+    },
+    {
+      "id": "e236",
+      "von": 3,
+      "nach": 2,
+      "grund": "Sex bei Licht/im Dunkeln fiele an einem pikanten Tisch nicht auf"
+    },
+    {
+      "id": "e237",
+      "von": 3,
+      "nach": 2,
+      "grund": "Sex morgens/nachts: Andeutung, nicht derb"
+    },
+    {
+      "id": "e238",
+      "von": 3,
+      "nach": 2,
+      "grund": "Schnell und wild | langsam und zärtlich: Kneipenniveau"
+    },
+    {
+      "id": "e242",
+      "von": 3,
+      "nach": 2,
+      "grund": "Im Bett laut/leise: Andeutung"
+    },
+    {
+      "id": "e244",
+      "von": 3,
+      "nach": 2,
+      "grund": "Rollenspiel | ganz normal: zahm"
+    },
+    {
+      "id": "e245",
+      "von": 3,
+      "nach": 2,
+      "grund": "Porno | Erotikroman: Kneipenniveau"
+    },
+    {
+      "id": "e248",
+      "von": 3,
+      "nach": 2,
+      "grund": "Sex am ersten/dritten Date ist eine Dating-Frage — pikant"
+    },
+    {
+      "id": "e250",
+      "von": 3,
+      "nach": 2,
+      "grund": "Sex im Freien | im eigenen Bett: zahm"
+    },
+    {
+      "id": "e268",
+      "von": 3,
+      "nach": 2,
+      "grund": "Nie wieder Sex | nie wieder Alkohol: Klassiker auf Kneipenniveau"
+    },
+    {
+      "id": "e270",
+      "von": 3,
+      "nach": 2,
+      "grund": "Filmriss | jedes Detail wissen: Alkohol/Peinliches, nicht derb"
+    },
+    {
+      "id": "e274",
+      "von": 3,
+      "nach": 2,
+      "grund": "Stöhnende Nachbarn | schnarchender Mitbewohner: Andeutung"
+    },
+    {
+      "id": "e275",
+      "von": 3,
+      "nach": 2,
+      "grund": "Sexting | Telefonsex: Andeutung, nichts Deutliches"
+    },
+    {
+      "id": "e277",
+      "von": 3,
+      "nach": 2,
+      "grund": "Kotzen und fit | Kater: Alkohol, Kneipenniveau"
+    },
+    {
+      "id": "e281",
+      "von": 3,
+      "nach": 2,
+      "grund": "Busen | Hintern: leicht anzüglich"
+    },
+    {
+      "id": "e286",
+      "von": 3,
+      "nach": 2,
+      "grund": "Nicht duschen/Zähne putzen ist laut Vorgabe harmlos bis pikant"
+    },
+    {
+      "id": "e287",
+      "von": 3,
+      "nach": 2,
+      "grund": "Fremde Zahnbürste/Unterhose: Ekel light, pikant"
+    },
+    {
+      "id": "e288",
+      "von": 3,
+      "nach": 2,
+      "grund": "Viel/keine Erfahrung: Andeutung"
+    },
+    {
+      "id": "e292",
+      "von": 3,
+      "nach": 2,
+      "grund": "Dessous-/Sextoy-Shopping: leicht anzüglich"
+    },
+    {
+      "id": "e294",
+      "von": 3,
+      "nach": 2,
+      "grund": "Mundgeruch/Spucke beim Küssen: pikant"
+    },
+    {
+      "id": "e295",
+      "von": 3,
+      "nach": 2,
+      "grund": "Ständig/gar keine Lust: Andeutung"
+    },
+    {
+      "id": "e297",
+      "von": 3,
+      "nach": 2,
+      "grund": "Lack und Leder | Spitzen-Dessous: Kneipenniveau"
+    },
+    {
+      "id": "e298",
+      "von": 3,
+      "nach": 2,
+      "grund": "Wadenkrampf/aus dem Bett fallen: Slapstick, nicht derb"
+    },
+    {
+      "id": "e299",
+      "von": 3,
+      "nach": 2,
+      "grund": "Gleitgel | Massageöl: leicht anzüglich"
+    },
+    {
+      "id": "e300",
+      "von": 3,
+      "nach": 2,
+      "grund": "Schwiegereltern/Mitbewohner hören euch: Andeutung"
+    },
+    {
+      "id": "e301",
+      "von": 3,
+      "nach": 2,
+      "grund": "Tantra-Workshop | Nackt-Yoga: pikant"
+    }
+  ],
+  "umschreiben": [
+    {
+      "id": "e223",
+      "alt": {
+        "id": "e223",
+        "haerte": 1,
+        "paket": [
+          "jga"
+        ],
+        "a": "Tanzen mit der Braut",
+        "b": "Tanzen mit dem Bräutigam"
+      },
+      "neu": {
+        "a": "Erster Tanz einstudiert",
+        "b": "Erster Tanz ganz spontan"
+      },
+      "grund": "Tanzen mit Braut/Bräutigam hing am eigenen Geschlecht — keine echte Wahl"
+    },
+    {
+      "id": "e249",
+      "alt": {
+        "id": "e249",
+        "haerte": 3,
+        "paket": [
+          "jga"
+        ],
+        "a": "Wilde Hochzeitsnacht",
+        "b": "Nach der Hochzeit einfach schlafen"
+      },
+      "neu": {
+        "a": "Hochzeitsnacht: Die Trauzeugen hören alles mit",
+        "b": "Hochzeitsnacht: Der Zimmerservice platzt mitten rein"
+      },
+      "grund": "„Wilde Hochzeitsnacht | einfach schlafen“ war zahm für derb"
+    },
+    {
+      "id": "e284",
+      "alt": {
+        "id": "e284",
+        "haerte": 3,
+        "a": "Kiffen",
+        "b": "Saufen"
+      },
+      "neu": {
+        "a": "Bekifft zum Familienessen",
+        "b": "Sturzbetrunken zum Familienessen"
+      },
+      "grund": "„Saufen“ schlägt den Trinkwort-Test an; außerdem schärfer als zwei Konsumarten nebeneinander"
+    }
+  ],
+  "stufeSetzen": [],
+  "themaSetzen": [],
+  "neu": [
+    {
+      "id": "e302",
+      "haerte": 1,
+      "a": "Nie wieder Musik hören",
+      "b": "Nie wieder Filme schauen"
+    },
+    {
+      "id": "e303",
+      "haerte": 1,
+      "a": "Immer nur 10 % Akku",
+      "b": "Immer nur langsames WLAN"
+    },
+    {
+      "id": "e304",
+      "haerte": 1,
+      "a": "Jeden Tag dasselbe Essen",
+      "b": "Jeden Tag ein Gericht nach Zufall"
+    },
+    {
+      "id": "e305",
+      "haerte": 1,
+      "a": "Mit Tieren sprechen können",
+      "b": "Jede Sprache der Welt sprechen"
+    },
+    {
+      "id": "e306",
+      "haerte": 1,
+      "a": "Teleportieren können",
+      "b": "Die Zeit anhalten können"
+    },
+    {
+      "id": "e307",
+      "haerte": 1,
+      "a": "Nie wieder im Stau stehen",
+      "b": "Nie wieder in einer Schlange anstehen"
+    },
+    {
+      "id": "e308",
+      "haerte": 1,
+      "a": "Jedes Filmende vorher kennen",
+      "b": "Nie ein Filmende sehen"
+    },
+    {
+      "id": "e309",
+      "haerte": 1,
+      "a": "Ein Jahr kein Social Media",
+      "b": "Ein Jahr kein Streaming"
+    },
+    {
+      "id": "e310",
+      "haerte": 1,
+      "a": "Immer Sand in den Schuhen",
+      "b": "Immer eine nasse Socke"
+    },
+    {
+      "id": "e311",
+      "haerte": 1,
+      "a": "Nur noch Sommerklamotten",
+      "b": "Nur noch Winterklamotten"
+    },
+    {
+      "id": "e312",
+      "haerte": 1,
+      "a": "Pizza Hawaii",
+      "b": "Pizza Tonno"
+    },
+    {
+      "id": "e313",
+      "haerte": 1,
+      "a": "Ein eigener Koch",
+      "b": "Eine eigene Putzkraft"
+    },
+    {
+      "id": "e314",
+      "haerte": 1,
+      "a": "Roadtrip im alten Bulli",
+      "b": "Kreuzfahrt"
+    },
+    {
+      "id": "e315",
+      "haerte": 1,
+      "a": "All-inclusive-Hotel",
+      "b": "Ferienwohnung mit Selbstversorgung"
+    },
+    {
+      "id": "e316",
+      "haerte": 1,
+      "a": "Zwei Wochen Urlaub mit den Eltern",
+      "b": "Zwei Wochen Urlaub ganz allein"
+    },
+    {
+      "id": "e317",
+      "haerte": 1,
+      "a": "Schneller als jeder Mensch",
+      "b": "Stärker als jeder Mensch"
+    },
+    {
+      "id": "e318",
+      "haerte": 1,
+      "a": "Durch Wände gehen",
+      "b": "Unter Wasser atmen"
+    },
+    {
+      "id": "e319",
+      "haerte": 1,
+      "a": "Nie wieder krank",
+      "b": "Nie wieder müde"
+    },
+    {
+      "id": "e320",
+      "haerte": 1,
+      "a": "Immer schlagfertig sein",
+      "b": "Immer gut aussehen"
+    },
+    {
+      "id": "e321",
+      "haerte": 1,
+      "a": "Einen Tag als Vogel",
+      "b": "Einen Tag als Delfin"
+    },
+    {
+      "id": "e322",
+      "haerte": 1,
+      "a": "Eine Million mit 70",
+      "b": "100.000 Euro sofort"
+    },
+    {
+      "id": "e323",
+      "haerte": 1,
+      "a": "Mitbewohner, der nie putzt",
+      "b": "Mitbewohner, der ständig Besuch hat",
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ]
+    },
+    {
+      "id": "e324",
+      "haerte": 1,
+      "a": "Mitbewohner, der dein Essen isst",
+      "b": "Mitbewohner, der um sechs Uhr laut Musik hört",
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ]
+    },
+    {
+      "id": "e325",
+      "haerte": 1,
+      "a": "Hausparty",
+      "b": "Club"
+    },
+    {
+      "id": "e326",
+      "haerte": 1,
+      "a": "Als Erster auf der Party",
+      "b": "Als Letzter von der Party"
+    },
+    {
+      "id": "e327",
+      "haerte": 1,
+      "a": "Spieleabend",
+      "b": "Filmabend"
+    },
+    {
+      "id": "e328",
+      "haerte": 1,
+      "a": "Für Gäste selbst kochen",
+      "b": "Für Gäste Essen bestellen"
+    },
+    {
+      "id": "e329",
+      "haerte": 1,
+      "a": "Kalte Pizza am nächsten Morgen",
+      "b": "Aufgewärmte Pizza am nächsten Morgen"
+    },
+    {
+      "id": "e330",
+      "haerte": 1,
+      "a": "Zehn Jahre jünger",
+      "b": "Eine Million auf dem Konto"
+    },
+    {
+      "id": "e331",
+      "haerte": 1,
+      "a": "Bei jeder Feier eine Rede halten müssen",
+      "b": "Bei jeder Feier ein Lied singen müssen"
+    },
+    {
+      "id": "e332",
+      "haerte": 1,
+      "a": "Nie wieder „Last Christmas\" hören",
+      "b": "Nie wieder „Atemlos\" hören"
+    },
+    {
+      "id": "e333",
+      "haerte": 1,
+      "a": "Zwei Wochen Dschungelcamp",
+      "b": "Zwei Wochen Big-Brother-Haus"
+    },
+    {
+      "id": "e334",
+      "haerte": 1,
+      "a": "Bei „Wer wird Millionär\" sitzen",
+      "b": "Bei „Schlag den Star\" antreten"
+    },
+    {
+      "id": "e335",
+      "haerte": 1,
+      "a": "Eine Rolle in einer Netflix-Serie",
+      "b": "Ein eigener Song in den Charts"
+    },
+    {
+      "id": "e336",
+      "haerte": 1,
+      "a": "Hitzewelle ohne Ventilator",
+      "b": "Kältewelle ohne Heizung"
+    },
+    {
+      "id": "e337",
+      "haerte": 1,
+      "a": "Im Kino neben einem Schmatzer",
+      "b": "Im Flugzeug neben einem Schnarcher"
+    },
+    {
+      "id": "e338",
+      "haerte": 1,
+      "a": "Die ganze Zugfahrt tritt jemand gegen deinen Sitz",
+      "b": "Die ganze Zugfahrt telefoniert jemand laut"
+    },
+    {
+      "id": "e339",
+      "haerte": 1,
+      "a": "Nur noch Emojis schreiben",
+      "b": "Nur noch Sprachnachrichten schicken"
+    },
+    {
+      "id": "e340",
+      "haerte": 1,
+      "a": "Handydisplay gesprungen",
+      "b": "Handyakku hält nur zwei Stunden"
+    },
+    {
+      "id": "e341",
+      "haerte": 1,
+      "a": "Ein Jahr nur vegetarisch",
+      "b": "Ein Jahr kein Zucker"
+    },
+    {
+      "id": "e342",
+      "haerte": 1,
+      "a": "Nie wieder Brot",
+      "b": "Nie wieder Nudeln"
+    },
+    {
+      "id": "e343",
+      "haerte": 1,
+      "a": "Nie wieder Kaffee",
+      "b": "Nie wieder ausschlafen"
+    },
+    {
+      "id": "e344",
+      "haerte": 1,
+      "a": "Jedes Lied mitsingen müssen",
+      "b": "Bei jedem Lied mittanzen müssen"
+    },
+    {
+      "id": "e345",
+      "haerte": 1,
+      "a": "Jedes Gericht perfekt kochen können",
+      "b": "Jedes Instrument spielen können"
+    },
+    {
+      "id": "e346",
+      "haerte": 1,
+      "a": "Mit 40 in Rente, aber wenig Geld",
+      "b": "Bis 67 arbeiten, aber im Traumjob"
+    },
+    {
+      "id": "e347",
+      "haerte": 1,
+      "a": "Eigener Pool",
+      "b": "Eigene Sauna"
+    },
+    {
+      "id": "e348",
+      "haerte": 1,
+      "a": "Ein Jahr Weltreise allein",
+      "b": "Drei Wochen Urlaub mit der ganzen Clique"
+    },
+    {
+      "id": "e349",
+      "haerte": 1,
+      "a": "Nur noch mit Stäbchen essen",
+      "b": "Nur noch mit den Händen essen"
+    },
+    {
+      "id": "e350",
+      "haerte": 1,
+      "a": "Eine Woche Stromausfall",
+      "b": "Einen Monat kein Internet"
+    },
+    {
+      "id": "e351",
+      "haerte": 1,
+      "a": "Partner, der laut schnarcht",
+      "b": "Partner, der die ganze Decke klaut"
+    },
+    {
+      "id": "e352",
+      "haerte": 1,
+      "a": "Partner, der Reality-TV liebt",
+      "b": "Partner, der nur für Fußball lebt"
+    },
+    {
+      "id": "e353",
+      "haerte": 1,
+      "a": "Club mit mieser Musik und netten Leuten",
+      "b": "Club mit geiler Musik und Gedränge"
+    },
+    {
+      "id": "e354",
+      "haerte": 1,
+      "a": "Auf einer Party nur den Gastgeber kennen",
+      "b": "Auf einer Party niemanden kennen"
+    },
+    {
+      "id": "e355",
+      "haerte": 1,
+      "a": "Immer die Playlist auf der Party bestimmen",
+      "b": "Immer den Grill auf der Party übernehmen"
+    },
+    {
+      "id": "e356",
+      "haerte": 1,
+      "a": "Für immer 25",
+      "b": "Für immer der Wissensstand von 60"
+    },
+    {
+      "id": "e357",
+      "haerte": 1,
+      "a": "Ein Jahr nur Döner",
+      "b": "Ein Jahr nur Pizza"
+    },
+    {
+      "id": "e358",
+      "haerte": 1,
+      "a": "Superkraft: nie verlaufen",
+      "b": "Superkraft: nie etwas verlieren"
+    },
+    {
+      "id": "e359",
+      "haerte": 1,
+      "a": "Bei jedem Anruf rangehen müssen",
+      "b": "Nie mehr telefonieren dürfen"
+    },
+    {
+      "id": "e360",
+      "haerte": 1,
+      "a": "Nur noch Nachrichten mit Tippfehlern",
+      "b": "Nur noch Nachrichten in Großbuchstaben"
+    },
+    {
+      "id": "e361",
+      "haerte": 1,
+      "a": "Gruppenchat mit 200 ungelesenen Nachrichten",
+      "b": "Postfach mit 2.000 ungelesenen Mails"
+    },
+    {
+      "id": "e362",
+      "haerte": 1,
+      "a": "Dein Leben als Reality-Show",
+      "b": "Dein Tagebuch als Buch veröffentlicht"
+    },
+    {
+      "id": "e363",
+      "haerte": 1,
+      "a": "Wichteln mit Scherzgeschenken",
+      "b": "Wichteln mit Wunschzettel",
+      "paket": [
+        "weihnachten"
+      ]
+    },
+    {
+      "id": "e364",
+      "haerte": 1,
+      "a": "Silvester auf einer großen Party",
+      "b": "Silvester auf dem Sofa mit Raclette"
+    },
+    {
+      "id": "e365",
+      "haerte": 1,
+      "a": "Partner mit schlechtem Musikgeschmack",
+      "b": "Partner mit schlechtem Klamottenstil"
+    },
+    {
+      "id": "e366",
+      "haerte": 2,
+      "a": "Dein Ex ist dein neuer Kollege",
+      "b": "Dein Ex ist dein neuer Nachbar"
+    },
+    {
+      "id": "e367",
+      "haerte": 2,
+      "a": "Deine Eltern lesen deine Chats",
+      "b": "Dein Chef liest deine Chats"
+    },
+    {
+      "id": "e368",
+      "haerte": 2,
+      "a": "Mit dem Ex in den Urlaub",
+      "b": "Mit dem Chef in den Urlaub"
+    },
+    {
+      "id": "e369",
+      "haerte": 2,
+      "a": "Dating-Profil von deiner Mutter geschrieben",
+      "b": "Dating-Profil von deinem Ex geschrieben"
+    },
+    {
+      "id": "e370",
+      "haerte": 2,
+      "a": "Date, das nur von seinem Ex redet",
+      "b": "Date, das nur von seiner Mutter redet"
+    },
+    {
+      "id": "e371",
+      "haerte": 2,
+      "a": "Date kommt eine Stunde zu spät",
+      "b": "Date hat das Portemonnaie vergessen"
+    },
+    {
+      "id": "e372",
+      "haerte": 2,
+      "a": "Geghostet werden",
+      "b": "Eine brutal ehrliche Absage bekommen"
+    },
+    {
+      "id": "e373",
+      "haerte": 2,
+      "a": "Traumpartner, der schlecht küsst",
+      "b": "Durchschnittstyp, der perfekt küsst"
+    },
+    {
+      "id": "e374",
+      "haerte": 2,
+      "a": "Am Morgen danach heimlich abhauen",
+      "b": "Am Morgen danach Frühstück machen"
+    },
+    {
+      "id": "e375",
+      "haerte": 2,
+      "a": "Walk of Shame im Abendkleid",
+      "b": "Walk of Shame in geliehenen Klamotten"
+    },
+    {
+      "id": "e376",
+      "haerte": 2,
+      "a": "Beim Flirten über die eigenen Füße fallen",
+      "b": "Beim Flirten Spinat zwischen den Zähnen haben"
+    },
+    {
+      "id": "e377",
+      "haerte": 2,
+      "a": "Der Schwarm liest dein altes Tagebuch",
+      "b": "Die Eltern lesen deinen Chat mit dem Schwarm"
+    },
+    {
+      "id": "e378",
+      "haerte": 2,
+      "a": "Ex hat einen neuen Partner, der heißer ist als du",
+      "b": "Ex ist wieder Single und will dich zurück"
+    },
+    {
+      "id": "e379",
+      "haerte": 2,
+      "a": "Beim ersten Date einladen",
+      "b": "Beim ersten Date getrennt zahlen"
+    },
+    {
+      "id": "e380",
+      "haerte": 2,
+      "a": "Kater mit Kopfschmerzen",
+      "b": "Kater mit Übelkeit"
+    },
+    {
+      "id": "e381",
+      "haerte": 2,
+      "a": "Als Einziger betrunken",
+      "b": "Als Einziger nüchtern"
+    },
+    {
+      "id": "e382",
+      "haerte": 2,
+      "a": "Peinliche Sprachnachricht an den Schwarm",
+      "b": "Peinliche Sprachnachricht an die Familiengruppe"
+    },
+    {
+      "id": "e383",
+      "haerte": 2,
+      "a": "Betrunken online shoppen",
+      "b": "Betrunken einen Flug buchen"
+    },
+    {
+      "id": "e384",
+      "haerte": 2,
+      "a": "Partner, der jedes Wochenende feiern will",
+      "b": "Partner, der jedes Wochenende Netflix will"
+    },
+    {
+      "id": "e385",
+      "haerte": 2,
+      "a": "In den besten Freund verlieben",
+      "b": "In den Ex der besten Freundin verlieben"
+    },
+    {
+      "id": "e386",
+      "haerte": 2,
+      "a": "Mit dem Ex in einer WG",
+      "b": "Mit dem Schwarm in einer WG",
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ]
+    },
+    {
+      "id": "e387",
+      "haerte": 2,
+      "a": "Mitbewohner bringt jede Woche jemand Neues mit",
+      "b": "Mitbewohner hat eine Beziehung, die quasi mitwohnt",
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ]
+    },
+    {
+      "id": "e388",
+      "haerte": 2,
+      "a": "Dünne Wände in der WG",
+      "b": "Kein Schloss an der Badtür",
+      "paket": [
+        "wg-abend",
+        "studenten"
+      ]
+    },
+    {
+      "id": "e389",
+      "haerte": 2,
+      "a": "Auf der Weihnachtsfeier mit einem Kollegen knutschen",
+      "b": "Auf der Weihnachtsfeier mit dem Chef tanzen",
+      "paket": [
+        "weihnachten",
+        "arbeit"
+      ]
+    },
+    {
+      "id": "e390",
+      "haerte": 2,
+      "a": "Flirt im Fitnessstudio",
+      "b": "Flirt im Supermarkt"
+    },
+    {
+      "id": "e391",
+      "haerte": 2,
+      "a": "Urlaubsflirt",
+      "b": "Büroflirt"
+    },
+    {
+      "id": "e392",
+      "haerte": 2,
+      "a": "Urlaubsromanze, die nie wieder schreibt",
+      "b": "Urlaubsromanze, die plötzlich vor deiner Tür steht"
+    },
+    {
+      "id": "e393",
+      "haerte": 2,
+      "a": "Dein Date ist der Ex deiner Schwester",
+      "b": "Dein Date ist dein neuer Chef"
+    },
+    {
+      "id": "e394",
+      "haerte": 2,
+      "a": "Komplimente für deinen Körper",
+      "b": "Komplimente für deinen Humor"
+    },
+    {
+      "id": "e395",
+      "haerte": 2,
+      "a": "Erster Kuss auf der Tanzfläche",
+      "b": "Erster Kuss vor der Haustür"
+    },
+    {
+      "id": "e396",
+      "haerte": 2,
+      "a": "Flirtnachricht auf dem Handy des Partners finden",
+      "b": "Dating-App auf dem Handy des Partners finden"
+    },
+    {
+      "id": "e397",
+      "haerte": 2,
+      "a": "Strip-Poker mit Freunden",
+      "b": "Karaoke vor Fremden"
+    },
+    {
+      "id": "e398",
+      "haerte": 2,
+      "a": "Löffelchen einschlafen",
+      "b": "Jeder auf seiner Bettseite"
+    },
+    {
+      "id": "e399",
+      "haerte": 2,
+      "a": "Wingman sein",
+      "b": "Einen Wingman brauchen"
+    },
+    {
+      "id": "e400",
+      "haerte": 2,
+      "a": "Immer wissen, wer auf dich steht",
+      "b": "Jeden mit einem Satz rumkriegen"
+    },
+    {
+      "id": "e401",
+      "haerte": 2,
+      "a": "Beim Date die Gedanken des anderen hören",
+      "b": "Beim Date sagst du alle deine Gedanken laut"
+    },
+    {
+      "id": "e402",
+      "haerte": 2,
+      "a": "Offene Beziehung",
+      "b": "Beziehung mit geteiltem Standort rund um die Uhr"
+    },
+    {
+      "id": "e403",
+      "haerte": 2,
+      "a": "Dein peinlichstes Foto wird ein Meme",
+      "b": "Deine peinlichste Sprachnachricht wird ein TikTok-Sound"
+    },
+    {
+      "id": "e404",
+      "haerte": 2,
+      "a": "Auf dem Klo vergessen abzuschließen",
+      "b": "Nach dem Duschen kein Handtuch da"
+    },
+    {
+      "id": "e405",
+      "haerte": 2,
+      "a": "Nach der Party im Flur aufwachen",
+      "b": "Nach der Party in der Badewanne aufwachen"
+    },
+    {
+      "id": "e406",
+      "haerte": 2,
+      "a": "Mit Kater ins Montagsmeeting",
+      "b": "Mit Kater zur Familienfeier"
+    },
+    {
+      "id": "e407",
+      "haerte": 2,
+      "a": "Zweites Date nach einem perfekten ersten",
+      "b": "Zweites Date nach einem chaotischen ersten"
+    },
+    {
+      "id": "e408",
+      "haerte": 2,
+      "a": "Partner, der ständig flirtet",
+      "b": "Partner, der nie Komplimente macht"
+    },
+    {
+      "id": "e409",
+      "haerte": 2,
+      "a": "Dein Schwarm sieht deine Suchanfragen",
+      "b": "Dein Schwarm sieht deine Spotify-Playlist"
+    },
+    {
+      "id": "e410",
+      "haerte": 2,
+      "a": "Mit dem Partner der besten Freundin flirten",
+      "b": "Die beste Freundin flirtet mit deinem Partner"
+    },
+    {
+      "id": "e411",
+      "haerte": 2,
+      "a": "Betrunken Liebeserklärung",
+      "b": "Betrunken Wutrede"
+    },
+    {
+      "id": "e412",
+      "haerte": 2,
+      "a": "Dein Ex heiratet zuerst",
+      "b": "Dein Ex bekommt den Traumjob"
+    },
+    {
+      "id": "e413",
+      "haerte": 2,
+      "a": "Bei Tinder nur Fake-Profile",
+      "b": "Bei Tinder nur Leute aus deinem Büro"
+    },
+    {
+      "id": "e414",
+      "haerte": 2,
+      "a": "Der Ex sitzt als Gast auf deiner Hochzeit",
+      "b": "Du sitzt als Gast auf der Hochzeit vom Ex",
+      "paket": [
+        "jga"
+      ]
+    },
+    {
+      "id": "e415",
+      "haerte": 2,
+      "a": "Erstes Date beim Escape Room",
+      "b": "Erstes Date beim Kochkurs"
+    },
+    {
+      "id": "e416",
+      "haerte": 2,
+      "a": "Beim Date versehentlich rülpsen",
+      "b": "Beim Date versehentlich den Namen vom Ex sagen"
+    },
+    {
+      "id": "e417",
+      "haerte": 2,
+      "a": "Ex nach Jahren als Match auf Tinder",
+      "b": "Lehrer von früher als Match auf Tinder"
+    },
+    {
+      "id": "e418",
+      "haerte": 2,
+      "a": "Der Partner entdeckt deinen alten Tumblr",
+      "b": "Der Partner entdeckt deine alten Liebesbriefe"
+    },
+    {
+      "id": "e419",
+      "haerte": 2,
+      "a": "Jeden Abend Party, aber nie Liebe",
+      "b": "Große Liebe, aber nie wieder Party"
+    },
+    {
+      "id": "e420",
+      "haerte": 2,
+      "a": "Beim Feiern das Handy verlieren",
+      "b": "Beim Feiern den Schlüssel verlieren"
+    },
+    {
+      "id": "e421",
+      "haerte": 2,
+      "a": "Nach dem Club zum Ex",
+      "b": "Nach dem Club allein zum Dönerladen"
+    },
+    {
+      "id": "e422",
+      "haerte": 2,
+      "a": "Auf der Party den Schwarm treffen",
+      "b": "Auf der Party den Ex treffen"
+    },
+    {
+      "id": "e423",
+      "haerte": 2,
+      "a": "Ein Jahr Single bleiben müssen",
+      "b": "Ein Jahr mit dem nächsten Match zusammen sein müssen"
+    },
+    {
+      "id": "e424",
+      "haerte": 2,
+      "a": "Liebesgeständnis per Sprachnachricht",
+      "b": "Liebesgeständnis per Brief"
+    },
+    {
+      "id": "e425",
+      "haerte": 2,
+      "a": "Ein Date mit jemandem, der zu viel redet",
+      "b": "Ein Date mit jemandem, der gar nichts sagt"
+    },
+    {
+      "id": "e426",
+      "haerte": 2,
+      "a": "Partner mit Sixpack",
+      "b": "Partner, der perfekt kocht"
+    },
+    {
+      "id": "e427",
+      "haerte": 2,
+      "a": "Heiße Stimme",
+      "b": "Heißer Körper"
+    },
+    {
+      "id": "e428",
+      "haerte": 2,
+      "a": "Groß und schlaksig",
+      "b": "Klein und muskulös"
+    },
+    {
+      "id": "e429",
+      "haerte": 2,
+      "a": "Tattoos überall",
+      "b": "Kein einziges Tattoo"
+    },
+    {
+      "id": "e430",
+      "haerte": 2,
+      "a": "Beim Küssen beißen",
+      "b": "Beim Küssen zu viel Zunge"
+    },
+    {
+      "id": "e431",
+      "haerte": 2,
+      "a": "Vorher Händchenhalten",
+      "b": "Gleich knutschen"
+    },
+    {
+      "id": "e432",
+      "haerte": 2,
+      "a": "Zu zweit in die Badewanne",
+      "b": "Zu zweit in den Whirlpool"
+    },
+    {
+      "id": "e433",
+      "haerte": 2,
+      "a": "Nackt schlafen",
+      "b": "Im Pyjama schlafen"
+    },
+    {
+      "id": "e434",
+      "haerte": 2,
+      "a": "Unterwäsche passend zum Date",
+      "b": "Unterwäsche, die schon bessere Tage gesehen hat"
+    },
+    {
+      "id": "e435",
+      "haerte": 2,
+      "a": "Boxershorts",
+      "b": "Slip"
+    },
+    {
+      "id": "e436",
+      "haerte": 2,
+      "a": "Rücken massiert bekommen",
+      "b": "Füße massiert bekommen"
+    },
+    {
+      "id": "e437",
+      "haerte": 2,
+      "a": "Im Club angetanzt werden",
+      "b": "Selbst jemanden antanzen"
+    },
+    {
+      "id": "e438",
+      "haerte": 2,
+      "a": "Knutschfleck am Hals vor dem Familienessen",
+      "b": "Knutschfleck am Hals vor dem Bewerbungsgespräch"
+    },
+    {
+      "id": "e439",
+      "haerte": 2,
+      "a": "Dein Schwarm sieht dich in Unterwäsche",
+      "b": "Dein Chef sieht dich in Unterwäsche"
+    },
+    {
+      "id": "e440",
+      "haerte": 2,
+      "a": "Nacktbilder vom Ex auf deinem Handy finden",
+      "b": "Deine Nacktbilder auf dem Handy vom Ex wissen"
+    },
+    {
+      "id": "e441",
+      "haerte": 2,
+      "a": "Mit dem Ex befreundet bleiben, aber nie wieder küssen",
+      "b": "Ein letztes Mal mit dem Ex knutschen, dann Funkstille"
+    },
+    {
+      "id": "e442",
+      "haerte": 2,
+      "a": "Partner, der auf jeder Party einschläft",
+      "b": "Partner, der auf jeder Party auf dem Tisch tanzt"
+    },
+    {
+      "id": "e443",
+      "haerte": 2,
+      "a": "Am Strand oben ohne",
+      "b": "Am Strand im Ganzkörperanzug"
+    },
+    {
+      "id": "e444",
+      "haerte": 2,
+      "a": "Einmal Nacktwandern",
+      "b": "Einmal FKK-Strand"
+    },
+    {
+      "id": "e445",
+      "haerte": 2,
+      "a": "Im Urlaub mit Fremden in einem Hostelzimmer",
+      "b": "Im Urlaub mit dem Ex in einem Doppelzimmer"
+    },
+    {
+      "id": "e446",
+      "haerte": 2,
+      "a": "Gin Tonic",
+      "b": "Aperol Spritz"
+    },
+    {
+      "id": "e447",
+      "haerte": 2,
+      "a": "Rotwein",
+      "b": "Weißwein"
+    },
+    {
+      "id": "e448",
+      "haerte": 2,
+      "a": "Rotwein-Kater",
+      "b": "Tequila-Kater"
+    },
+    {
+      "id": "e449",
+      "haerte": 2,
+      "a": "Vorglühen bei dir",
+      "b": "Vorglühen bei jemand anderem"
+    },
+    {
+      "id": "e450",
+      "haerte": 2,
+      "a": "Der Barkeeper flirtet mit dir",
+      "b": "Der Barkeeper gibt dir einen aus"
+    },
+    {
+      "id": "e451",
+      "haerte": 2,
+      "a": "Betrunken die Eltern anrufen",
+      "b": "Betrunken die Oma anrufen"
+    },
+    {
+      "id": "e452",
+      "haerte": 2,
+      "a": "Betrunken die Lieblingsserie spoilern",
+      "b": "Betrunken das Geheimnis der besten Freundin ausplaudern"
+    },
+    {
+      "id": "e453",
+      "haerte": 2,
+      "a": "Den ganzen Abend mit dem Schwarm reden",
+      "b": "Den ganzen Abend mit dem Schwarm tanzen"
+    },
+    {
+      "id": "e454",
+      "haerte": 2,
+      "a": "Nach drei Bier ehrlich",
+      "b": "Nach drei Bier sentimental"
+    },
+    {
+      "id": "e455",
+      "haerte": 2,
+      "a": "Auf der Party einschlafen",
+      "b": "Auf der Party als Letzter noch tanzen"
+    },
+    {
+      "id": "e456",
+      "haerte": 2,
+      "a": "Mit dem Kater ins Freibad",
+      "b": "Mit dem Kater in die Sauna"
+    },
+    {
+      "id": "e457",
+      "haerte": 2,
+      "a": "Brautjungfer, die mit dem Trauzeugen knutscht",
+      "b": "Trauzeuge, der die Rede verbockt",
+      "paket": [
+        "jga"
+      ]
+    },
+    {
+      "id": "e458",
+      "haerte": 2,
+      "a": "JGA mit Bauchladen in der Fußgängerzone",
+      "b": "JGA mit peinlichem Kostüm im Club",
+      "paket": [
+        "jga"
+      ]
+    },
+    {
+      "id": "e459",
+      "haerte": 2,
+      "a": "Bei der Hochzeit den Brautstrauß fangen",
+      "b": "Bei der Hochzeit das Strumpfband fangen",
+      "paket": [
+        "jga"
+      ]
+    },
+    {
+      "id": "e460",
+      "haerte": 2,
+      "a": "Heimlich verknallt in den Kollegen",
+      "b": "Heimlich verknallt in den Mitbewohner"
+    },
+    {
+      "id": "e461",
+      "haerte": 2,
+      "a": "Mit Ex zusammen auf eine Party",
+      "b": "Mit Ex zusammen auf eine Hochzeit"
+    },
+    {
+      "id": "e462",
+      "haerte": 2,
+      "a": "Liebesbrief vorlesen vor allen",
+      "b": "Erstes Date nacherzählen vor allen"
+    },
+    {
+      "id": "e463",
+      "haerte": 2,
+      "a": "Geburtstagsüberraschung: Stripper",
+      "b": "Geburtstagsüberraschung: Flashmob"
+    },
+    {
+      "id": "e464",
+      "haerte": 2,
+      "a": "Beim Videocall merken, dass die Kamera an war",
+      "b": "Beim Videocall merken, dass das Mikro an war"
+    },
+    {
+      "id": "e465",
+      "haerte": 2,
+      "a": "Eine Beziehung, in der ihr nur streitet",
+      "b": "Eine Beziehung, in der ihr nie streitet"
+    },
+    {
+      "id": "e466",
+      "haerte": 2,
+      "a": "Datingshow im Fernsehen",
+      "b": "Blind Date mit Kamerateam"
+    },
+    {
+      "id": "e467",
+      "haerte": 2,
+      "a": "Bei „Love Island\" mitmachen",
+      "b": "Bei „Der Bachelor\" mitmachen"
+    },
+    {
+      "id": "e468",
+      "haerte": 2,
+      "a": "Bei „Temptation Island\" der Partner",
+      "b": "Bei „Temptation Island\" der Verführer"
+    },
+    {
+      "id": "e469",
+      "haerte": 2,
+      "a": "Schwarm mag deine Freunde nicht",
+      "b": "Deine Freunde mögen deinen Schwarm nicht"
+    },
+    {
+      "id": "e470",
+      "haerte": 2,
+      "a": "Partner zieht für dich in eine andere Stadt",
+      "b": "Du ziehst für den Partner in eine andere Stadt"
+    },
+    {
+      "id": "e471",
+      "haerte": 2,
+      "a": "Heiße Nachbarin auf dem Balkon",
+      "b": "Heißer Paketbote an der Tür"
+    },
+    {
+      "id": "e472",
+      "haerte": 2,
+      "a": "Flirten mit der Bedienung",
+      "b": "Flirten mit dem Taxifahrer"
+    },
+    {
+      "id": "e473",
+      "haerte": 2,
+      "a": "Mit Kater zum ersten Date",
+      "b": "Mit Kater zum Treffen mit den Schwiegereltern"
+    },
+    {
+      "id": "e474",
+      "haerte": 2,
+      "a": "Peinlichster Rausch auf Video",
+      "b": "Peinlichster Rausch nur in Erzählungen der anderen"
+    },
+    {
+      "id": "e475",
+      "haerte": 2,
+      "a": "Nachricht an den Schwarm gelesen, keine Antwort",
+      "b": "Nachricht an den Schwarm gar nicht gelesen"
+    },
+    {
+      "id": "e476",
+      "haerte": 2,
+      "a": "Alle deine Ex-Partner beim selben Abendessen",
+      "b": "Alle deine Schwärme beim selben Abendessen"
+    },
+    {
+      "id": "e477",
+      "haerte": 2,
+      "a": "Der Partner liest deine alten Chats mit dem Ex",
+      "b": "Der Ex liest deine neuen Chats mit dem Partner"
+    },
+    {
+      "id": "e478",
+      "haerte": 2,
+      "a": "Ex als Trauzeuge",
+      "b": "Ex als Hochzeitsfotograf",
+      "paket": [
+        "jga"
+      ]
+    },
+    {
+      "id": "e479",
+      "haerte": 2,
+      "a": "Den Schwarm unter dem Mistelzweig erwischen",
+      "b": "Den Chef unter dem Mistelzweig erwischen",
+      "paket": [
+        "weihnachten"
+      ]
+    },
+    {
+      "id": "e480",
+      "haerte": 2,
+      "a": "Silvesterkuss mit Fremden",
+      "b": "Silvesterkuss mit dem besten Freund"
+    },
+    {
+      "id": "e481",
+      "haerte": 2,
+      "a": "WG-Party-Knutscher, danach zusammen abwaschen",
+      "b": "WG-Party-Knutscher, danach nie wieder ein Wort",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e482",
+      "haerte": 2,
+      "a": "Ein Partner, der jeden Tag schreibt",
+      "b": "Ein Partner, der sich nur alle drei Tage meldet"
+    },
+    {
+      "id": "e483",
+      "haerte": 2,
+      "a": "Im Club von der Ex-Schwiegermutter erkannt werden",
+      "b": "Im Club von deinem Lehrer von früher erkannt werden"
+    },
+    {
+      "id": "e484",
+      "haerte": 2,
+      "a": "Bei der Firmenfeier zu viel erzählen",
+      "b": "Bei der Firmenfeier zu viel tanzen",
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "e485",
+      "haerte": 2,
+      "a": "Mit dem Ex zurück, aber er ist pleite",
+      "b": "Mit dem Ex zurück, aber er wohnt bei seiner Mutter"
+    },
+    {
+      "id": "e486",
+      "haerte": 2,
+      "a": "Treffen nach drei Tagen Chatten",
+      "b": "Treffen nach drei Monaten Chatten"
+    },
+    {
+      "id": "e487",
+      "haerte": 2,
+      "a": "Date mit Mundgeruch",
+      "b": "Date mit lautem Schmatzen"
+    },
+    {
+      "id": "e488",
+      "haerte": 2,
+      "a": "Dein Date bestellt für dich",
+      "b": "Dein Date schaut dauernd aufs Handy"
+    },
+    {
+      "id": "e489",
+      "haerte": 2,
+      "a": "Liebeskummer mit Eiscreme auf dem Sofa",
+      "b": "Liebeskummer mit Absturz im Club"
+    },
+    {
+      "id": "e490",
+      "haerte": 2,
+      "a": "Schluss machen per Nachricht",
+      "b": "Schluss gemacht bekommen vor Publikum"
+    },
+    {
+      "id": "e491",
+      "haerte": 2,
+      "a": "Partner, der deine Mutter mehr mag als dich",
+      "b": "Partner, dessen Mutter dich hasst"
+    },
+    {
+      "id": "e492",
+      "haerte": 2,
+      "a": "Beim Sexting Autokorrektur-Fehler",
+      "b": "Beim Sexting an die falsche Person"
+    },
+    {
+      "id": "e493",
+      "haerte": 2,
+      "a": "Sexszene im Film neben den Eltern",
+      "b": "Sexszene im Film beim ersten Date"
+    },
+    {
+      "id": "e494",
+      "haerte": 2,
+      "a": "Den Schwarm ansprechen nüchtern",
+      "b": "Den Schwarm ansprechen mit drei Bier Mut"
+    },
+    {
+      "id": "e495",
+      "haerte": 2,
+      "a": "Beim Feiern verloren und allein nach Hause",
+      "b": "Beim Feiern mit lauter Fremden im Taxi"
+    },
+    {
+      "id": "e496",
+      "haerte": 2,
+      "a": "Einen Abend lang jeden Flirt annehmen",
+      "b": "Einen Abend lang jeden Flirt abblocken"
+    },
+    {
+      "id": "e497",
+      "haerte": 2,
+      "a": "In der Sauna den Chef treffen",
+      "b": "In der Sauna den Ex treffen"
+    },
+    {
+      "id": "e498",
+      "haerte": 2,
+      "a": "Mit dem Partner Händchen halten im Büro",
+      "b": "Mit dem Partner knutschen vor den Eltern"
+    },
+    {
+      "id": "e499",
+      "haerte": 2,
+      "a": "Paarkostüm an Karneval",
+      "b": "Paartattoo nach drei Monaten"
+    },
+    {
+      "id": "e500",
+      "haerte": 2,
+      "a": "Betrunken weinen",
+      "b": "Betrunken Liebesschwüre an alle"
+    },
+    {
+      "id": "e501",
+      "haerte": 2,
+      "a": "Morgens neben einer fremden Person aufwachen",
+      "b": "Morgens in einer fremden Wohnung aufwachen, ganz allein"
+    },
+    {
+      "id": "e502",
+      "haerte": 2,
+      "a": "Beim Flaschendrehen die Ex erwischen",
+      "b": "Beim Flaschendrehen die beste Freundin erwischen"
+    },
+    {
+      "id": "e503",
+      "haerte": 3,
+      "a": "Für immer nur Missionarsstellung",
+      "b": "Für immer nur Doggystyle"
+    },
+    {
+      "id": "e504",
+      "haerte": 3,
+      "a": "Jeder Sex dauert genau zwei Minuten",
+      "b": "Jeder Sex dauert genau zwei Stunden"
+    },
+    {
+      "id": "e505",
+      "haerte": 3,
+      "a": "Der beste Sex deines Lebens mit dem Ex",
+      "b": "Mittelmäßiger Sex mit der großen Liebe"
+    },
+    {
+      "id": "e506",
+      "haerte": 3,
+      "a": "Sex nur noch einmal im Jahr, aber perfekt",
+      "b": "Jeden Tag Sex, aber immer nur mittelmäßig"
+    },
+    {
+      "id": "e507",
+      "haerte": 3,
+      "a": "Beim Sex vom Mitbewohner erwischt werden",
+      "b": "Beim Sex vom Paketboten durchs Fenster gesehen werden"
+    },
+    {
+      "id": "e508",
+      "haerte": 3,
+      "a": "Dein Sexleben als Podcast",
+      "b": "Deine Sexgeräusche als dein Klingelton"
+    },
+    {
+      "id": "e509",
+      "haerte": 3,
+      "a": "Deine Eltern finden deinen Vibrator",
+      "b": "Deine Eltern finden deine Handschellen"
+    },
+    {
+      "id": "e510",
+      "haerte": 3,
+      "a": "Beim Sex läuft aus Versehen dein Spotify laut",
+      "b": "Beim Sex klingelt die Mutter per Videoanruf"
+    },
+    {
+      "id": "e511",
+      "haerte": 3,
+      "a": "Sex mit Socken",
+      "b": "Sex mit Strumpfhose"
+    },
+    {
+      "id": "e512",
+      "haerte": 3,
+      "a": "Beim Sex lachen müssen",
+      "b": "Beim Sex anfangen zu weinen"
+    },
+    {
+      "id": "e513",
+      "haerte": 3,
+      "a": "Partner stöhnt wie im Porno",
+      "b": "Partner gibt keinen Mucks von sich"
+    },
+    {
+      "id": "e514",
+      "haerte": 3,
+      "a": "Partner mit Mini-Penis und Topskills",
+      "b": "Partner mit Riesenpenis und null Ahnung"
+    },
+    {
+      "id": "e515",
+      "haerte": 3,
+      "a": "Sex mit der Person, die du am Tisch am heißesten findest",
+      "b": "Ein Kuss mit der Person, die du am wenigsten heiß findest"
+    },
+    {
+      "id": "e516",
+      "haerte": 3,
+      "a": "Ein Dreier mit zwei Fremden",
+      "b": "Ein Dreier mit deinem Partner und deinem Ex"
+    },
+    {
+      "id": "e517",
+      "haerte": 3,
+      "a": "Dein Partner will einen Dreier mit deinem besten Freund",
+      "b": "Dein Partner will einen Dreier mit deiner Chefin"
+    },
+    {
+      "id": "e518",
+      "haerte": 3,
+      "a": "Sexvideo von dir geht in der Familie rum",
+      "b": "Deine Sexchats gehen in der Firma rum"
+    },
+    {
+      "id": "e519",
+      "haerte": 3,
+      "a": "Sexspielzeug beim Flughafen-Check auspacken müssen",
+      "b": "Sexspielzeug im Familienurlaub aus dem Koffer fallen lassen"
+    },
+    {
+      "id": "e520",
+      "haerte": 3,
+      "a": "Sex im Flugzeugklo",
+      "b": "Sex in der Bahn-Toilette"
+    },
+    {
+      "id": "e521",
+      "haerte": 3,
+      "a": "Sex in der Sauna",
+      "b": "Sex im Whirlpool"
+    },
+    {
+      "id": "e522",
+      "haerte": 3,
+      "a": "Sex auf dem Balkon",
+      "b": "Sex im Aufzug"
+    },
+    {
+      "id": "e523",
+      "haerte": 3,
+      "a": "Sex am Strand mit Sand überall",
+      "b": "Sex im Wald mit Mücken überall"
+    },
+    {
+      "id": "e524",
+      "haerte": 3,
+      "a": "Kondom reißt",
+      "b": "Kondom verschwindet und taucht nicht mehr auf"
+    },
+    {
+      "id": "e525",
+      "haerte": 3,
+      "a": "Nur noch Sex mit Licht an und Spiegel an der Decke",
+      "b": "Nur noch Sex im Stockdunkeln"
+    },
+    {
+      "id": "e526",
+      "haerte": 3,
+      "a": "Fußfetisch beim Partner",
+      "b": "Achselfetisch beim Partner"
+    },
+    {
+      "id": "e527",
+      "haerte": 3,
+      "a": "Dein Partner will beim Sex „Chef\" genannt werden",
+      "b": "Dein Partner will, dass du ihn beim Sex siezt"
+    },
+    {
+      "id": "e528",
+      "haerte": 3,
+      "a": "Intim komplett rasiert",
+      "b": "Intim natürlich behaart"
+    },
+    {
+      "id": "e529",
+      "haerte": 3,
+      "a": "Brustwarzen-Piercing",
+      "b": "Intim-Piercing"
+    },
+    {
+      "id": "e530",
+      "haerte": 3,
+      "a": "Sex mit jemandem, der Liebe schwört",
+      "b": "Sex mit jemandem, der dich danach nie wieder anruft"
+    },
+    {
+      "id": "e531",
+      "haerte": 3,
+      "a": "Beim Sex an den Chef denken müssen",
+      "b": "Beim Sex an die Schwiegermutter denken müssen"
+    },
+    {
+      "id": "e532",
+      "haerte": 3,
+      "a": "Zu laut beim Sex in der Wohnung der Eltern",
+      "b": "Zu laut beim Sex im Zelt auf dem Festival"
+    },
+    {
+      "id": "e533",
+      "haerte": 3,
+      "a": "Einmal Domina sein",
+      "b": "Einmal Sklave sein"
+    },
+    {
+      "id": "e534",
+      "haerte": 3,
+      "a": "Beim Blowjob einen Zahn erwischen",
+      "b": "Beim Lecken einen Krampf in der Zunge kriegen"
+    },
+    {
+      "id": "e535",
+      "haerte": 3,
+      "a": "Vibrator mit Bluetooth, den der Nachbar steuert",
+      "b": "Vibrator, der beim Familienessen losgeht"
+    },
+    {
+      "id": "e536",
+      "haerte": 3,
+      "a": "Ein Jahr Sex nur mit dir selbst",
+      "b": "Ein Jahr Sex nur mit dem Ex"
+    },
+    {
+      "id": "e537",
+      "haerte": 3,
+      "a": "Analplug beim Bewerbungsgespräch",
+      "b": "Liebeskugeln beim Kundentermin"
+    },
+    {
+      "id": "e538",
+      "haerte": 3,
+      "a": "Morgens Sex mit Mundgeruch",
+      "b": "Abends Sex mit Schweißfüßen"
+    },
+    {
+      "id": "e539",
+      "haerte": 3,
+      "a": "Beim Sex fällt dir das Gebiss raus",
+      "b": "Beim Sex fällt dir die Perücke runter"
+    },
+    {
+      "id": "e540",
+      "haerte": 3,
+      "a": "Mit dem Partner einen Porno drehen",
+      "b": "Mit dem Partner einen Porno zusammen schauen"
+    },
+    {
+      "id": "e541",
+      "haerte": 3,
+      "a": "Jedes Mal beim Orgasmus niesen",
+      "b": "Jedes Mal beim Orgasmus Nasenbluten"
+    },
+    {
+      "id": "e542",
+      "haerte": 3,
+      "a": "Beim Sex Gesicht wie ein Frosch",
+      "b": "Beim Sex Geräusche wie ein Esel"
+    },
+    {
+      "id": "e543",
+      "haerte": 3,
+      "a": "Nacktputzen in der WG",
+      "b": "Nackt kochen für die WG",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e544",
+      "haerte": 3,
+      "a": "WG-Mitbewohner hört deine Sexgeräusche",
+      "b": "WG-Mitbewohner sieht dein Sexspielzeug in der Spülmaschine",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e545",
+      "haerte": 3,
+      "a": "Morgenlatte beim Familienfrühstück",
+      "b": "Feuchter Traum im Gästezimmer der Schwiegereltern"
+    },
+    {
+      "id": "e546",
+      "haerte": 3,
+      "a": "Beim Sex auf der Couch einschlafen",
+      "b": "Beim Sex einen Krampf im Hintern"
+    },
+    {
+      "id": "e547",
+      "haerte": 3,
+      "a": "Die erste Nacht mit dem Partner: schlechter Sex",
+      "b": "Die erste Nacht mit dem Partner: gar kein Sex, nur Kotzen"
+    },
+    {
+      "id": "e548",
+      "haerte": 3,
+      "a": "Ein Leben lang nur noch Handjob",
+      "b": "Ein Leben lang nur noch Oralsex"
+    },
+    {
+      "id": "e549",
+      "haerte": 3,
+      "a": "Sex in der Gondel vom Riesenrad",
+      "b": "Sex auf dem Hochsitz im Wald"
+    },
+    {
+      "id": "e550",
+      "haerte": 3,
+      "a": "Einen Teelöffel Ohrenschmalz essen",
+      "b": "An einem fremden Fußnagel lutschen"
+    },
+    {
+      "id": "e551",
+      "haerte": 3,
+      "a": "Einen Kaugummi vom Bahnhofsboden kauen",
+      "b": "Den Popel deines Sitznachbarn essen"
+    },
+    {
+      "id": "e552",
+      "haerte": 3,
+      "a": "In der Bahn in die Hose machen",
+      "b": "Auf dem ersten Date in die Hose machen"
+    },
+    {
+      "id": "e553",
+      "haerte": 3,
+      "a": "Kein Klopapier da: die Socke nehmen",
+      "b": "Kein Klopapier da: die Hand nehmen"
+    },
+    {
+      "id": "e554",
+      "haerte": 3,
+      "a": "Dixi-Klo am dritten Festivaltag",
+      "b": "Bahnhofsklo um vier Uhr nachts"
+    },
+    {
+      "id": "e555",
+      "haerte": 3,
+      "a": "Jeder Furz ist laut",
+      "b": "Jeder Furz stinkt bestialisch"
+    },
+    {
+      "id": "e556",
+      "haerte": 3,
+      "a": "Im Badewasser deines Mitbewohners baden",
+      "b": "Das verschwitzte Sporthandtuch deines Mitbewohners benutzen",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e557",
+      "haerte": 3,
+      "a": "Ein benutztes Pflaster im Döner",
+      "b": "Ein abgekauter Fingernagel auf der Pizza"
+    },
+    {
+      "id": "e558",
+      "haerte": 3,
+      "a": "Die Kotze deines Dates wegwischen",
+      "b": "Dein Date wischt deine Kotze weg"
+    },
+    {
+      "id": "e559",
+      "haerte": 3,
+      "a": "Mit eitrigem Pickel auf der Nase zum Date",
+      "b": "Mit Herpes auf der Lippe zum Date"
+    },
+    {
+      "id": "e560",
+      "haerte": 3,
+      "a": "Ein Jahr lang Schweißfüße",
+      "b": "Ein Jahr lang Mundgeruch"
+    },
+    {
+      "id": "e561",
+      "haerte": 3,
+      "a": "Den WG-Kühlschrank nach drei Monaten Urlaub öffnen",
+      "b": "Den Haarklumpen aus dem WG-Abfluss ziehen",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e562",
+      "haerte": 3,
+      "a": "Zehennägel vom Mitbewohner in deinem Bett",
+      "b": "Schamhaare vom Mitbewohner auf deiner Seife",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e563",
+      "haerte": 3,
+      "a": "Dem Partner die Mitesser am Rücken ausdrücken",
+      "b": "Vom Partner die Mitesser ausgedrückt bekommen"
+    },
+    {
+      "id": "e564",
+      "haerte": 3,
+      "a": "Einen Monat ohne Klopapier",
+      "b": "Einen Monat ohne Deo"
+    },
+    {
+      "id": "e565",
+      "haerte": 3,
+      "a": "Pups mit Nachschlag im Büro",
+      "b": "Pups mit Nachschlag beim Date"
+    },
+    {
+      "id": "e566",
+      "haerte": 3,
+      "a": "Deine Darmspiegelung macht dein Ex",
+      "b": "Deine Darmspiegelung macht dein Schwarm"
+    },
+    {
+      "id": "e567",
+      "haerte": 3,
+      "a": "Im eigenen Erbrochenen aufwachen",
+      "b": "In einem nassen Bett aufwachen, und es war nicht Schweiß"
+    },
+    {
+      "id": "e568",
+      "haerte": 3,
+      "a": "Ein benutztes Kondom im Hotelbett",
+      "b": "Fremde Zehennägel im Hotelbett"
+    },
+    {
+      "id": "e569",
+      "haerte": 3,
+      "a": "Sex während der Periode",
+      "b": "Sex mit Rotznase und Erkältung"
+    },
+    {
+      "id": "e570",
+      "haerte": 3,
+      "a": "Läuse",
+      "b": "Krätze"
+    },
+    {
+      "id": "e571",
+      "haerte": 3,
+      "a": "Eine Woche Blähungen",
+      "b": "Eine Woche Verstopfung"
+    },
+    {
+      "id": "e572",
+      "haerte": 3,
+      "a": "Mitbewohner rasiert sich untenrum mit deinem Rasierer",
+      "b": "Mitbewohner putzt mit deiner Zahnbürste das Klo",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e573",
+      "haerte": 3,
+      "a": "Einmal über einen Kloring lecken",
+      "b": "Einen Döner vom Bahnhofsboden essen"
+    },
+    {
+      "id": "e574",
+      "haerte": 3,
+      "a": "Ein gebrauchtes Sextoy vom Flohmarkt",
+      "b": "Eine getragene Unterhose vom Flohmarkt"
+    },
+    {
+      "id": "e575",
+      "haerte": 3,
+      "a": "Oralsex nach dem Fitnessstudio ohne Dusche",
+      "b": "Oralsex nach drei Tagen Festival ohne Dusche"
+    },
+    {
+      "id": "e576",
+      "haerte": 3,
+      "a": "Spermafleck auf dem Anzug im Meeting",
+      "b": "Spermafleck auf dem Kleid bei der Hochzeit"
+    },
+    {
+      "id": "e577",
+      "haerte": 3,
+      "a": "Mit der Person links von dir knutschen",
+      "b": "Mit der Person rechts von dir knutschen"
+    },
+    {
+      "id": "e578",
+      "haerte": 3,
+      "a": "Mit der Person gegenüber nackt in die Sauna",
+      "b": "Mit der Person neben dir eine Nacht nackt kuscheln"
+    },
+    {
+      "id": "e579",
+      "haerte": 3,
+      "a": "Die Person rechts von dir sieht deinen Browserverlauf",
+      "b": "Die Person links von dir sieht deine Nacktbilder"
+    },
+    {
+      "id": "e580",
+      "haerte": 3,
+      "a": "Alle am Tisch sehen dich nackt",
+      "b": "Du siehst alle am Tisch nackt"
+    },
+    {
+      "id": "e581",
+      "haerte": 3,
+      "a": "Alle am Tisch hören dich beim Sex",
+      "b": "Du hörst alle am Tisch beim Sex"
+    },
+    {
+      "id": "e582",
+      "haerte": 3,
+      "a": "Mit dem Ex von jemandem hier am Tisch schlafen",
+      "b": "Mit dem Bruder oder der Schwester von jemandem hier am Tisch schlafen"
+    },
+    {
+      "id": "e583",
+      "haerte": 3,
+      "a": "Alle hier erfahren deinen Bodycount",
+      "b": "Alle hier erfahren deinen peinlichsten Sex"
+    },
+    {
+      "id": "e584",
+      "haerte": 3,
+      "a": "Vor diesem Tisch strippen",
+      "b": "Jemandem an diesem Tisch einen Lapdance geben"
+    },
+    {
+      "id": "e585",
+      "haerte": 3,
+      "a": "Die Person am Tisch mit dem besten Körper für eine Nacht",
+      "b": "Die Person am Tisch mit dem besten Humor für eine Nacht"
+    },
+    {
+      "id": "e586",
+      "haerte": 3,
+      "a": "Bekifft zum Vorstellungsgespräch",
+      "b": "Bekifft zum Zahnarzt"
+    },
+    {
+      "id": "e587",
+      "haerte": 3,
+      "a": "Fressflash und nichts im Kühlschrank",
+      "b": "Lachflash beim Elternbesuch"
+    },
+    {
+      "id": "e588",
+      "haerte": 3,
+      "a": "Auf Pilzen durch IKEA",
+      "b": "Auf Ecstasy im Wartezimmer beim Arzt"
+    },
+    {
+      "id": "e589",
+      "haerte": 3,
+      "a": "Zwölf Stunden Horrortrip",
+      "b": "Drei Tage Kater"
+    },
+    {
+      "id": "e590",
+      "haerte": 3,
+      "a": "Mit den Eltern kiffen",
+      "b": "Mit den Eltern in den Technoclub"
+    },
+    {
+      "id": "e591",
+      "haerte": 3,
+      "a": "Aus Versehen einen Space-Cookie vor dem Meeting",
+      "b": "Aus Versehen einen Space-Cookie vor dem Flug"
+    },
+    {
+      "id": "e592",
+      "haerte": 3,
+      "a": "Ein Joint mit dem Chef",
+      "b": "Ein Joint mit der Schwiegermutter"
+    },
+    {
+      "id": "e593",
+      "haerte": 3,
+      "a": "Dein Dealer ist dein neuer Kollege",
+      "b": "Dein Dealer ist dein Ex"
+    },
+    {
+      "id": "e594",
+      "haerte": 3,
+      "a": "Beim Kiffen den Rauchmelder auslösen",
+      "b": "Beim Kiffen per Videoanruf von den Eltern erwischt"
+    },
+    {
+      "id": "e595",
+      "haerte": 3,
+      "a": "Auf Koks die ganze Nacht reden müssen",
+      "b": "Auf Gras die ganze Nacht nur kichern"
+    },
+    {
+      "id": "e596",
+      "haerte": 3,
+      "a": "Bekifft im Kino beim Horrorfilm",
+      "b": "Bekifft auf der Hochzeit beim Ringtausch"
+    },
+    {
+      "id": "e597",
+      "haerte": 3,
+      "a": "Nach einer Drogennacht auf dem Sofa der Eltern aufwachen",
+      "b": "Nach einer Drogennacht auf dem Sofa vom Chef aufwachen"
+    },
+    {
+      "id": "e598",
+      "haerte": 3,
+      "a": "Den Partner beim Sex mit jemand anderem erwischen",
+      "b": "Beim Sex mit jemand anderem erwischt werden"
+    },
+    {
+      "id": "e599",
+      "haerte": 3,
+      "a": "Mit dem besten Freund des Partners fremdgehen",
+      "b": "Der Partner geht mit deinem besten Freund fremd"
+    },
+    {
+      "id": "e600",
+      "haerte": 3,
+      "a": "Dein One-Night-Stand ist dein neuer Chef",
+      "b": "Dein One-Night-Stand ist der neue Partner deiner Mutter"
+    },
+    {
+      "id": "e601",
+      "haerte": 3,
+      "a": "Dein Ex schreibt eine Google-Bewertung über euren Sex",
+      "b": "Dein Ex erzählt deinen Eltern von eurem Sex"
+    },
+    {
+      "id": "e602",
+      "haerte": 3,
+      "a": "Im Swingerclub die Schwiegereltern treffen",
+      "b": "Im Swingerclub den Chef treffen"
+    },
+    {
+      "id": "e603",
+      "haerte": 3,
+      "a": "Die Eltern erzählen beim Essen von ihrem Sexleben",
+      "b": "Die Großeltern erzählen beim Essen von ihrem Sexleben"
+    },
+    {
+      "id": "e604",
+      "haerte": 3,
+      "a": "Das Sexspielzeug der Eltern finden",
+      "b": "Das Sexvideo der Eltern finden"
+    },
+    {
+      "id": "e605",
+      "haerte": 3,
+      "a": "Einen Tag lang Dauerlatte",
+      "b": "Einen Tag lang bei jeder Berührung ein Orgasmus"
+    },
+    {
+      "id": "e606",
+      "haerte": 3,
+      "a": "Partner will Sex im Clownskostüm",
+      "b": "Partner will Sex im Weihnachtsmannkostüm"
+    },
+    {
+      "id": "e607",
+      "haerte": 3,
+      "a": "Nur noch Sex mit Schlager im Hintergrund",
+      "b": "Nur noch Sex mit Death Metal im Hintergrund"
+    },
+    {
+      "id": "e608",
+      "haerte": 3,
+      "a": "Sex auf der laufenden Waschmaschine",
+      "b": "Sex im wackligen Hochbett"
+    },
+    {
+      "id": "e609",
+      "haerte": 3,
+      "a": "Partner kommentiert beim Sex wie ein Fußballreporter",
+      "b": "Partner gibt nach dem Sex eine Schulnote"
+    },
+    {
+      "id": "e610",
+      "haerte": 3,
+      "a": "Kondome gibt es nur noch in XXS",
+      "b": "Kondome gibt es nur noch mit Knoblauchgeschmack"
+    },
+    {
+      "id": "e611",
+      "haerte": 3,
+      "a": "Kein Gleitgel da: Spucke",
+      "b": "Kein Gleitgel da: Butter"
+    },
+    {
+      "id": "e612",
+      "haerte": 3,
+      "a": "Das erste Mal Sex erst mit 30",
+      "b": "Das letzte Mal Sex schon mit 30"
+    },
+    {
+      "id": "e613",
+      "haerte": 3,
+      "a": "Dein Partner war früher Pornodarsteller",
+      "b": "Dein Partner war früher Escort"
+    },
+    {
+      "id": "e614",
+      "haerte": 3,
+      "a": "Für eine Million in einem Porno mitspielen",
+      "b": "Für eine Million zehn Jahre keinen Sex"
+    },
+    {
+      "id": "e615",
+      "haerte": 3,
+      "a": "Einen Tag lang riesige Brüste",
+      "b": "Einen Tag lang einen riesigen Penis"
+    },
+    {
+      "id": "e616",
+      "haerte": 3,
+      "a": "Nur noch Hentai",
+      "b": "Nur noch Amateurpornos"
+    },
+    {
+      "id": "e617",
+      "haerte": 3,
+      "a": "Du erfährst den Pornogeschmack deines Partners",
+      "b": "Dein Partner erfährt deinen Pornogeschmack"
+    },
+    {
+      "id": "e618",
+      "haerte": 3,
+      "a": "Deine Lieblings-Pornokategorie steht auf deinem Shirt",
+      "b": "Deine Lieblings-Pornokategorie ist dein WLAN-Name"
+    },
+    {
+      "id": "e619",
+      "haerte": 3,
+      "a": "Partner, der nach dem Sex sofort schnarcht",
+      "b": "Partner, der nach dem Sex eine Stunde reden will"
+    },
+    {
+      "id": "e620",
+      "haerte": 3,
+      "a": "Dem Ex eine Chlamydien-Nachricht schreiben müssen",
+      "b": "Vom Ex eine Chlamydien-Nachricht bekommen"
+    },
+    {
+      "id": "e621",
+      "haerte": 3,
+      "a": "Dein peinlichster Sex wird bei deiner Hochzeit erzählt",
+      "b": "Dein peinlichster Sex wird bei der Weihnachtsfeier erzählt"
+    },
+    {
+      "id": "e622",
+      "haerte": 3,
+      "a": "Ein Jahr Sex nur im Auto",
+      "b": "Ein Jahr Sex nur im Zelt"
+    },
+    {
+      "id": "e623",
+      "haerte": 3,
+      "a": "Partner will eure Sexvideos auf OnlyFans stellen",
+      "b": "Partner hat heimlich schon ein OnlyFans"
+    },
+    {
+      "id": "e624",
+      "haerte": 3,
+      "a": "Sex auf der Clubtoilette",
+      "b": "Sex auf der Toilette bei einer Hochzeit"
+    },
+    {
+      "id": "e625",
+      "haerte": 3,
+      "a": "Dein Ex schläft jetzt mit deinem besten Freund",
+      "b": "Dein Ex schläft jetzt mit deinem Chef"
+    },
+    {
+      "id": "e626",
+      "haerte": 3,
+      "a": "Beim Masturbieren von den Eltern erwischt",
+      "b": "Beim Masturbieren läuft aus Versehen die Kamera im Teams-Call"
+    },
+    {
+      "id": "e627",
+      "haerte": 3,
+      "a": "Einen Porno mit den Eltern schauen",
+      "b": "Einen Porno mit dem Chef schauen"
+    },
+    {
+      "id": "e628",
+      "haerte": 3,
+      "a": "Dein Kink ist dem Partner peinlich",
+      "b": "Der Kink deines Partners ist dir peinlich"
+    },
+    {
+      "id": "e629",
+      "haerte": 3,
+      "a": "Sex nur noch nach Plan, dienstags um 21 Uhr",
+      "b": "Sex nur noch, wenn ihr beide betrunken seid"
+    },
+    {
+      "id": "e630",
+      "haerte": 3,
+      "a": "Im Porno deinen Ex entdecken",
+      "b": "Im Porno deinen Doppelgänger entdecken"
+    },
+    {
+      "id": "e631",
+      "haerte": 3,
+      "a": "Endlich mit dem Schwarm im Bett, aber du hast Durchfall",
+      "b": "Endlich mit dem Schwarm im Bett, aber er schläft sofort ein"
+    },
+    {
+      "id": "e632",
+      "haerte": 3,
+      "a": "Einmal nackt auf der eigenen Hochzeit",
+      "b": "Einmal nackt auf dem Familienfoto"
+    },
+    {
+      "id": "e633",
+      "haerte": 3,
+      "a": "Sex mit jemandem, der beim Küssen sabbert",
+      "b": "Sex mit jemandem, der beim Sex über die Arbeit redet"
+    },
+    {
+      "id": "e634",
+      "haerte": 3,
+      "a": "Bei jedem Sex Muskelkater am nächsten Tag",
+      "b": "Bei jedem Sex blaue Flecken am nächsten Tag"
+    },
+    {
+      "id": "e635",
+      "haerte": 3,
+      "a": "Sexting mit dem Schwarm und die Mutter liest mit",
+      "b": "Sexting mit dem Schwarm und es geht an den Chef"
+    },
+    {
+      "id": "e636",
+      "haerte": 3,
+      "a": "Beim Oralsex niesen",
+      "b": "Beim Oralsex rülpsen"
+    },
+    {
+      "id": "e637",
+      "haerte": 3,
+      "a": "Eine Nacht mit deinem Lieblingspromi, alle wissen es",
+      "b": "Eine Nacht mit deinem Lieblingspromi, keiner glaubt dir"
+    },
+    {
+      "id": "e638",
+      "haerte": 3,
+      "a": "Sex nur noch stehend",
+      "b": "Sex nur noch in der Badewanne"
+    },
+    {
+      "id": "e639",
+      "haerte": 3,
+      "a": "Dein Sextoy landet ausgepackt beim Nachbarn",
+      "b": "Dein Sextoy liegt bei Mama unterm Weihnachtsbaum",
+      "paket": [
+        "weihnachten"
+      ]
+    },
+    {
+      "id": "e640",
+      "haerte": 3,
+      "a": "Sex im Schlafsack",
+      "b": "Sex im Etagenbett im Hostel"
+    },
+    {
+      "id": "e641",
+      "haerte": 3,
+      "a": "Nach dem Sex merken, dass das Fenster offen war",
+      "b": "Nach dem Sex merken, dass der Videocall noch lief"
+    },
+    {
+      "id": "e642",
+      "haerte": 3,
+      "a": "Mit dem Ex nur noch Sex, keine Gefühle",
+      "b": "Mit dem Ex nur noch Gefühle, kein Sex"
+    },
+    {
+      "id": "e643",
+      "haerte": 3,
+      "a": "Nach dem One-Night-Stand die Unterhose vergessen",
+      "b": "Nach dem One-Night-Stand das Handy vergessen"
+    },
+    {
+      "id": "e644",
+      "haerte": 3,
+      "a": "Beim Dreier ignoriert werden",
+      "b": "Beim Dreier die ganze Arbeit machen"
+    },
+    {
+      "id": "e645",
+      "haerte": 3,
+      "a": "Partner rasiert dich untenrum",
+      "b": "Du rasierst den Partner untenrum"
+    },
+    {
+      "id": "e646",
+      "haerte": 3,
+      "a": "Ein Wochenende in einem Sexhotel",
+      "b": "Ein Wochenende im FKK-Camp"
+    },
+    {
+      "id": "e647",
+      "haerte": 3,
+      "a": "Den Sexchat des Mitbewohners am offenen Laptop lesen",
+      "b": "Den Mitbewohner beim Sex mit deinem Kissen erwischen",
+      "paket": [
+        "wg-abend"
+      ]
+    },
+    {
+      "id": "e648",
+      "haerte": 3,
+      "a": "Im Pornoladen die Nachbarin treffen",
+      "b": "Im Pornoladen den Ex-Lehrer treffen"
+    },
+    {
+      "id": "e649",
+      "haerte": 3,
+      "a": "Ein Mal Sex wie im Porno",
+      "b": "Ein Mal Sex wie im Liebesfilm"
+    },
+    {
+      "id": "e650",
+      "haerte": 3,
+      "a": "Bei jedem Sex läuft die Tagesschau",
+      "b": "Bei jedem Sex ist die Schwiegermutter auf Lautsprecher"
+    },
+    {
+      "id": "e651",
+      "haerte": 3,
+      "a": "Mit der besten Freundin vom Partner im Bett aufwachen",
+      "b": "Mit dem Partner der besten Freundin im Bett aufwachen"
+    },
+    {
+      "id": "e652",
+      "haerte": 3,
+      "a": "Deine Nacktbilder im Netz, aber niemand erkennt dich",
+      "b": "Keine Nacktbilder im Netz, aber alle glauben, es gibt welche"
+    },
+    {
+      "id": "e653",
+      "haerte": 3,
+      "a": "Den Partner mit einer Sexpuppe erwischen",
+      "b": "Den Partner mit deinem Foto und einer Packung Taschentücher erwischen"
+    },
+    {
+      "id": "e654",
+      "haerte": 3,
+      "a": "Vor den Kollegen in der Sauna einen Ständer kriegen",
+      "b": "Vor den Kollegen in der Sauna laut pupsen",
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "e655",
+      "haerte": 3,
+      "a": "Im Teams-Call steht der Dildo im Regal hinter dir",
+      "b": "Im Teams-Call steht die Bong im Regal hinter dir",
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "e656",
+      "haerte": 3,
+      "a": "Deine schmutzigsten Gedanken stehen auf deiner Stirn",
+      "b": "Du hörst die schmutzigsten Gedanken aller über dich"
+    },
+    {
+      "id": "e657",
+      "haerte": 3,
+      "a": "Einmal Tripper",
+      "b": "Für immer Herpes"
+    },
+    {
+      "id": "e658",
+      "haerte": 3,
+      "a": "Sex mit einem perfekten Roboter",
+      "b": "Sex mit einem mittelmäßigen Menschen"
+    },
+    {
+      "id": "e659",
+      "haerte": 3,
+      "a": "Beim Sex einschlafen",
+      "b": "Der Partner schläft beim Sex ein"
+    },
+    {
+      "id": "e660",
+      "haerte": 3,
+      "a": "Ein Leben lang Sex ohne Orgasmus",
+      "b": "Ein Leben lang Orgasmen ohne Sex"
+    },
+    {
+      "id": "e661",
+      "haerte": 3,
+      "a": "Beim Lecken einen Furz ins Gesicht",
+      "b": "Beim Blasen ein Schamhaar im Hals"
+    },
+    {
+      "id": "e662",
+      "haerte": 3,
+      "a": "Dein Kumpel erzählt Sexdetails von deiner Schwester",
+      "b": "Deine Schwester erzählt Sexdetails von deinem Kumpel"
+    },
+    {
+      "id": "e663",
+      "haerte": 3,
+      "a": "Deine Mutter gibt dir Sextipps",
+      "b": "Dein Vater gibt dir Sextipps"
+    },
+    {
+      "id": "e664",
+      "haerte": 3,
+      "a": "Der Chef bietet dir auf der Firmenfeier Koks an",
+      "b": "Die Oma bietet dir beim Familienfest einen Joint an"
+    },
+    {
+      "id": "e665",
+      "haerte": 3,
+      "a": "Auf Ecstasy dem Chef deine Liebe gestehen",
+      "b": "Auf Ecstasy dem Ex deine Liebe gestehen"
+    },
+    {
+      "id": "e666",
+      "haerte": 3,
+      "a": "Beim Händeschütteln mit dem Chef klebt dein Popel dran",
+      "b": "Beim Knutschen hängt dir ein Popel aus der Nase"
+    },
+    {
+      "id": "e667",
+      "haerte": 3,
+      "a": "Benutzte Taschentücher unterm Bett vom Date",
+      "b": "Benutzte Kondome unterm Bett vom Date"
+    },
+    {
+      "id": "e668",
+      "haerte": 3,
+      "a": "Beim Date: Bettwäsche seit drei Monaten nicht gewaschen",
+      "b": "Beim Date: Klo seit drei Monaten nicht geputzt"
+    },
+    {
+      "id": "e669",
+      "haerte": 3,
+      "a": "Deine letzte Sexnachricht laut vorlesen",
+      "b": "Deine letzten zehn Fotos am Tisch rumzeigen"
+    },
+    {
+      "id": "e670",
+      "haerte": 3,
+      "a": "Vor allen dein Orgasmusgeräusch nachmachen",
+      "b": "Vor allen dein Sexgesicht nachmachen"
+    },
+    {
+      "id": "e671",
+      "haerte": 3,
+      "a": "Den Rest des Abends in Unterwäsche",
+      "b": "Den Rest des Abends in der Unterhose von jemandem hier"
+    },
+    {
+      "id": "e672",
+      "haerte": 3,
+      "a": "Deine schlimmste Sexnacht erzählen",
+      "b": "Die schlimmste Sexnacht deines Sitznachbarn anhören"
+    },
+    {
+      "id": "e673",
+      "haerte": 3,
+      "a": "Beim Orgasmus deinen eigenen Namen rufen",
+      "b": "Beim Orgasmus „Tor!\" rufen"
+    },
+    {
+      "id": "e674",
+      "haerte": 3,
+      "a": "Vor der Familie eine Sexszene vorlesen",
+      "b": "Vor den Kollegen eine Sexszene vorlesen"
+    },
+    {
+      "id": "e675",
+      "haerte": 3,
+      "a": "Deine Stuhlprobe fällt in der vollen Bahn runter",
+      "b": "Deine Urinprobe läuft in der Handtasche aus"
+    },
+    {
+      "id": "e676",
+      "haerte": 3,
+      "a": "Deine Eltern suchen deinen nächsten Sexpartner aus",
+      "b": "Die Leute hier am Tisch suchen deinen nächsten Sexpartner aus"
+    },
+    {
+      "id": "e677",
+      "haerte": 3,
+      "a": "Beim ersten Sex merkt das Date deine Hämorrhoiden",
+      "b": "Beim ersten Sex merkst du den Fußpilz vom Date"
+    },
+    {
+      "id": "e678",
+      "haerte": 3,
+      "a": "Sex mit jemandem, der nach Zwiebeln riecht",
+      "b": "Sex mit jemandem, der nach Fußschweiß riecht"
+    },
+    {
+      "id": "e679",
+      "haerte": 3,
+      "a": "Den ganzen Tag ohne Unterhose im Büro",
+      "b": "Den ganzen Tag mit Liebeskugeln im Büro",
+      "paket": [
+        "arbeit"
+      ]
+    },
+    {
+      "id": "e680",
+      "haerte": 3,
+      "a": "Nach dem One-Night-Stand fragt die Person nach deinem Namen",
+      "b": "Nach dem One-Night-Stand weißt du ihren Namen nicht mehr"
+    },
+    {
+      "id": "e681",
+      "haerte": 3,
+      "a": "Ein Sexvideo, in dem man nur dein Gesicht sieht",
+      "b": "Ein Sexvideo, in dem man alles außer deinem Gesicht sieht"
+    },
+    {
+      "id": "e682",
+      "haerte": 3,
+      "a": "Den Partner beim Pornoschauen erwischen",
+      "b": "Vom Partner beim Pornoschauen erwischt werden"
+    },
+    {
+      "id": "e683",
+      "haerte": 3,
+      "a": "Partner denkt beim Sex an deinen besten Freund",
+      "b": "Partner nennt dich nach dem Sex „Kumpel\""
+    },
+    {
+      "id": "e684",
+      "haerte": 3,
+      "a": "Bester Sex deines Lebens, aber du weißt nichts mehr",
+      "b": "Mieser Sex, an den du dich ewig erinnerst"
+    }
+  ]
+}

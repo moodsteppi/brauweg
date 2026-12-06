@@ -23,7 +23,7 @@
  *   (`vertrag/partykiste-auswahl.test.ts`) haelt sie gegen das Modul.
  */
 
-import { MINISPIEL_NAME, type PartyMinispiel } from './sicht';
+import { MINISPIEL_NAME, WER_BIN_ICH_THEMEN, type PartyMinispiel, type PartyWerBinIchThema } from './sicht';
 import { tz } from './text';
 
 // ---------------------------------------------------------------------------
@@ -56,6 +56,9 @@ export const MINISPIEL_ABLAUF: Partial<Record<PartyMinispiel, 'gleichzeitig' | '
   bombe: 'reihum',
   zehnsekunden: 'gleichzeitig',
   koenigsbecher: 'reihum',
+  /* Seit 06.12.2026: Bei Wellenlaenge spricht zwar einer, aber gezeigt wird zugleich. */
+  wellenlaenge: 'gleichzeitig',
+  zeitstrahl: 'gleichzeitig',
 };
 
 /**
@@ -79,6 +82,8 @@ export const MINISPIEL_ZEICHEN: Partial<Record<PartyMinispiel, string>> = {
   bombe: '💣',
   zehnsekunden: '⏱️',
   koenigsbecher: '👑',
+  wellenlaenge: '📡',
+  zeitstrahl: '⏳',
 };
 
 /** Name eines Minispiels — auch fuer eines, das der Client noch nicht beschreibt. */
@@ -191,6 +196,7 @@ export const SCHLUESSEL_MINISPIELE = 'partykiste.minispiele';
 export const SCHLUESSEL_INHALT = 'partykiste.inhaltsHaerte';
 export const SCHLUESSEL_PAKET = 'partykiste.paket';
 export const SCHLUESSEL_MODUS = 'partykiste.modus';
+export const SCHLUESSEL_THEMEN = 'partykiste.werBinIchThemen';
 
 /**
  * Was der Nutzer selbst gewaehlt hat. `null` heisst jeweils: nie angefasst,
@@ -209,9 +215,14 @@ export interface PartyWahl {
   /** Eine Paketkennung oder `PAKET_ALLES`. */
   paket: string | null;
   modus: string | null;
+  /**
+   * Die Themen fuer „Wer bin ich" (seit 06.12.2026). `null` oder fehlt = alle —
+   * optional, damit eine Wahl von davor (und jeder Test, der eine baut) gilt.
+   */
+  werBinIchThemen?: string[] | null;
 }
 
-export const KEINE_WAHL: PartyWahl = { minispiele: null, inhaltsHaerte: null, paket: null, modus: null };
+export const KEINE_WAHL: PartyWahl = { minispiele: null, inhaltsHaerte: null, paket: null, modus: null, werBinIchThemen: null };
 
 function lies(schluessel: string): string | null {
   try {
@@ -239,6 +250,13 @@ export function gemerkteWahl(): PartyWahl {
   } catch {
     minispiele = null;
   }
+  let werBinIchThemen: string[] | null = null;
+  try {
+    const roh: unknown = JSON.parse(lies(SCHLUESSEL_THEMEN) ?? 'null');
+    if (Array.isArray(roh) && roh.every((x) => typeof x === 'string') && roh.length > 0) werBinIchThemen = roh;
+  } catch {
+    werBinIchThemen = null;
+  }
   const inhalt = lies(SCHLUESSEL_INHALT);
   const stufe = Number(inhalt);
   return {
@@ -246,6 +264,7 @@ export function gemerkteWahl(): PartyWahl {
     inhaltsHaerte: inhalt === INHALT_GEMISCHT ? INHALT_GEMISCHT : stufe === 1 || stufe === 2 || stufe === 3 ? stufe : null,
     paket: lies(SCHLUESSEL_PAKET),
     modus: lies(SCHLUESSEL_MODUS),
+    werBinIchThemen,
   };
 }
 
@@ -254,6 +273,7 @@ export function merkeWahl(wahl: PartyWahl): void {
   schreib(SCHLUESSEL_INHALT, wahl.inhaltsHaerte === null ? null : String(wahl.inhaltsHaerte));
   schreib(SCHLUESSEL_PAKET, wahl.paket);
   schreib(SCHLUESSEL_MODUS, wahl.modus);
+  schreib(SCHLUESSEL_THEMEN, wahl.werBinIchThemen ? JSON.stringify(wahl.werBinIchThemen) : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -388,6 +408,49 @@ export function wirksamerModus(vorgabe: Record<string, unknown> | null, wahl: Pa
   return vorgabe!['modus'] as string;
 }
 
+// ---------------------------------------------------------------------------
+// Themen fuer „Wer bin ich" (seit dem 06.12.2026, Robins Entscheidung)
+// ---------------------------------------------------------------------------
+
+/**
+ * Kennt das Modul die Themen? `defaultConfig()` traegt seit Fassung 5
+ * `werBinIchThemen: null`. Derselbe Gedanke wie bei `modusBekannt`: Ein
+ * Server von davor ignorierte das Feld still, die Chips versprachen dann
+ * etwas, das niemand tut.
+ */
+export function themenBekannt(vorgabe: Record<string, unknown> | null): boolean {
+  return vorgabe !== null && 'werBinIchThemen' in vorgabe;
+}
+
+/** Die Chips stehen nur da, wenn „Wer bin ich" ueberhaupt mitspielt. */
+export function themenSichtbar(vorgabe: Record<string, unknown> | null, minispiele: readonly string[] | null): boolean {
+  return themenBekannt(vorgabe) && (minispiele ?? []).includes('werbinich');
+}
+
+/**
+ * Die Themen, wie sie gelten: die gemerkte Wahl, bereinigt um alles, was das
+ * Modul nicht kennt — `null` heisst alle. Bereinigt wird gegen den Spiegel
+ * `WER_BIN_ICH_THEMEN` (sicht.ts), den der Vertrag gegen das Modul haelt.
+ */
+export function wirksameThemen(wahl: PartyWahl): PartyWerBinIchThema[] | null {
+  const roh = wahl.werBinIchThemen ?? null;
+  if (!roh) return null;
+  const sauber = WER_BIN_ICH_THEMEN.filter((t) => roh.includes(t));
+  return sauber.length > 0 && sauber.length < WER_BIN_ICH_THEMEN.length ? sauber : null;
+}
+
+/**
+ * Ein Thema an- oder abwaehlen. Ausgangspunkt „alle" (null): Der erste Tipp
+ * waehlt GENAU dieses Thema — so meint man es, wenn man auf „Sport" tippt.
+ * Wird das letzte abgewaehlt oder sind wieder alle an, heisst es wieder „alle".
+ */
+export function themaUmschalten(wahl: PartyWahl, thema: PartyWerBinIchThema): string[] | null {
+  const jetzt = wirksameThemen(wahl);
+  if (jetzt === null) return [thema];
+  const neu = jetzt.includes(thema) ? jetzt.filter((t) => t !== thema) : [...jetzt, thema];
+  return neu.length === 0 || neu.length === WER_BIN_ICH_THEMEN.length ? null : WER_BIN_ICH_THEMEN.filter((t) => neu.includes(t));
+}
+
 /**
  * Der Regelsatz, der beim Tischanlegen als `config` geht.
  *
@@ -430,5 +493,7 @@ export function regelsatzAus(
      */
     config['variante'] = modus;
   }
+  /* Die Themen nur, wenn das Modul sie kennt; null = alle, wie in der Vorgabe. */
+  if (themenBekannt(vorgabe)) config['werBinIchThemen'] = wirksameThemen(wahl);
   return config;
 }

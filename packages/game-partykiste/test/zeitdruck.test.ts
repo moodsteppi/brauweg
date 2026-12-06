@@ -26,6 +26,7 @@ import {
   KOENIGSBECHER_KARTEN,
   KOENIGSBECHER_KARTEN_JE_SITZ,
   MINDESTMENGE,
+  MINISPIELE,
   PAKETE,
   PUNKTE,
   SCHLUECKE,
@@ -391,9 +392,13 @@ test('Koenigsbecher: der Bube bringt nach der Runde eine Regel-Karte, der letzte
 // ---------------------------------------------------------------------------
 
 test('mit Bots laufen alle fuenfzehn Minispiele durch, auch ohne Uhr', () => {
+  /* Fuenfzehn Runden mit genau den fuenfzehn Minispielen von vor dem
+     06.12.2026 — seitdem sind es siebzehn, und mit allen kaeme nicht jedes in
+     fuenfzehn Runden dran. Die zwei neuen laufen in partykiste.test.ts durch. */
+  const fuenfzehn = MINISPIELE.filter((art) => art !== 'wellenlaenge' && art !== 'zeitstrahl');
   for (const sitze of [4, 7, 12]) {
     const p = erzeugePartie({
-      regeln: DEFAULT_REGELN,
+      regeln: { ...DEFAULT_REGELN, minispiele: fuenfzehn },
       saat: sitze * 13,
       sitze,
       runden: 15,

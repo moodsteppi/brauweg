@@ -18,7 +18,7 @@
  *      Spieler; ein Zuschauer mit Imposter-Wissen waere der perfekte Komplize.
  */
 
-import { MAX_REDERUNDEN, type MinispielId } from './regeln.js';
+import { KENN_ICH_NICHT_MAX, MAX_REDERUNDEN, type MinispielId } from './regeln.js';
 import type {
   BusTipp,
   Karte,
@@ -28,7 +28,9 @@ import type {
 import { amZug, mitSchluck, platzierungen, type Platzierung } from './partie.js';
 import { meldenMoeglich, noetigJeSitz } from './ohne-uhr.js';
 import { wartepunkt, type LetzterWurf } from './weiter-warten.js';
-import type { Haerte, Paket } from './inhalte/typen.js';
+import { istWerBinIchThema, type Haerte, type Paket, type WerBinIchThema } from './inhalte/typen.js';
+import { wellenSicht, type WellenlaengeSicht } from './wellenlaenge.js';
+import { zeitstrahlSicht, type ZeitstrahlSicht } from './zeitstrahl.js';
 import {
   TISCHOEFFNER,
   eskalationsStufe,
@@ -74,6 +76,8 @@ import {
 } from './zeitdruck.js';
 
 export type { BombeSicht, KoenigsbecherSicht, ZehnSekundenSicht } from './zeitdruck.js';
+export type { WellenlaengeSicht } from './wellenlaenge.js';
+export type { ZeitstrahlSicht, ZeitstrahlKarte } from './zeitstrahl.js';
 
 // ---------------------------------------------------------------------------
 // Die Daten des laufenden Minispiels
@@ -126,6 +130,14 @@ export interface WerBinIchSicht {
   readonly amZug: number;
   /** Je Sitz: 1 erraten, 0 aufgegeben, -1 noch nicht dran gewesen. */
   readonly erfolg: readonly number[];
+  /** „Kenn ich nicht" (seit dem 06.12.2026): je Sitz, wie oft sein Name diese Runde getauscht wurde. */
+  readonly getauscht: readonly number[];
+  /**
+   * Die Sitze, deren Namen DIESER Betrachter gerade tauschen darf — der
+   * Bildschirm zeigt den Knopf genau dort und rechnet die Regel nicht nach.
+   * Leer beim Zuschauer und ausserhalb der Spielphase.
+   */
+  readonly tauschbar: readonly number[];
 }
 
 export interface NiemalsSicht {
@@ -270,7 +282,10 @@ export type MinispielSicht =
   /* Die drei mit Uhr — beschrieben in zeitdruck.ts. */
   | BombeSicht
   | ZehnSekundenSicht
-  | KoenigsbecherSicht;
+  | KoenigsbecherSicht
+  /* Die zwei vom 06.12.2026 — beschrieben in wellenlaenge.ts und zeitstrahl.ts. */
+  | WellenlaengeSicht
+  | ZeitstrahlSicht;
 
 // ---------------------------------------------------------------------------
 // Die ganze Sicht
@@ -364,6 +379,15 @@ export interface PartykisteSicht {
    * ist. Kein Geheimnis, also auch beim Zuschauer.
    */
   readonly letzterWurf: LetzterWurf | null;
+  /**
+   * Laeuft die letzte Runde? Dann zaehlen ihre Punkte doppelt (seit dem
+   * 06.12.2026, FINALE_FAKTOR in regeln.ts). Ein eigenes Feld, damit der
+   * Bildschirm nicht `rundeNr` gegen `runden` rechnet — die Regel steht im
+   * Modul.
+   */
+  readonly finale: boolean;
+  /** Die Themen fuer „Wer bin ich", null = alle (seit dem 06.12.2026). Kein Geheimnis. */
+  readonly werBinIchThemen: readonly WerBinIchThema[] | null;
 }
 
 /**
@@ -386,6 +410,8 @@ export const INHALTS_KATALOGE = [
   'regelkarten',
   'zehnsekunden',
   'koenigsbecher',
+  'skalen',
+  'zeitstrahl',
 ] as const;
 export type InhaltsKatalog = (typeof INHALTS_KATALOGE)[number];
 
@@ -446,6 +472,19 @@ function minispielSicht(partie: PartykistePartie, sitz: number): MinispielSicht 
         namen: runde.namen.map((name, s) => (zuschauer && !auf ? null : s === sitz && !auf ? null : name)),
         amZug: runde.amZug,
         erfolg: runde.erfolg,
+        getauscht: runde.getauscht ?? runde.namen.map(() => 0),
+        tauschbar:
+          zuschauer || runde.phase !== 'spiel' || partie.fertig
+            ? []
+            : runde.namen
+                .map((_, s) => s)
+                .filter(
+                  (s) =>
+                    s !== sitz &&
+                    !partie.ausgestiegen.includes(s) &&
+                    runde.erfolg[s] === -1 &&
+                    (runde.getauscht?.[s] ?? 0) < KENN_ICH_NICHT_MAX,
+                ),
       };
     case 'niemals':
       return {
@@ -539,6 +578,11 @@ function minispielSicht(partie: PartykistePartie, sitz: number): MinispielSicht 
     case 'zehnsekunden':
     case 'koenigsbecher':
       return zeitdruckSicht(partie, runde, sitz, (w) => mitSchluck(partie.regeln.schluckFaktor, w));
+    /* Was dort NICHT mitfaehrt: das Ziel der Wellenlaenge (ausser fuer den Geber) und die Jahre des Zeitstrahls. */
+    case 'wellenlaenge':
+      return wellenSicht(runde, sitz, auf);
+    case 'zeitstrahl':
+      return zeitstrahlSicht(runde, sitz, auf);
   }
 }
 
@@ -602,7 +646,15 @@ export function sichtFuer(partie: PartykistePartie, sitz: number): PartykisteSic
     gezeigt: gezeigteInhalte(partie, daten),
     weiterFehlen: wartepunkt(partie)?.fehlen ?? null,
     letzterWurf: partie.letzterWurf ?? null,
+    finale: !partie.fertig && partie.rundeNr === partie.runden - 1,
+    werBinIchThemen: themenDerSicht(partie.regeln.werBinIchThemen),
   };
+}
+
+function themenDerSicht(roh: unknown): WerBinIchThema[] | null {
+  if (!Array.isArray(roh)) return null;
+  const liste = roh.filter(istWerBinIchThema);
+  return liste.length > 0 ? liste : null;
 }
 
 /**
@@ -666,6 +718,13 @@ function gezeigteInhalte(partie: PartykistePartie, daten: MinispielSicht): Gezei
         dazu('koenigsbecher', daten.letzte.kartenId, `${daten.letzte.titel}: ${daten.letzte.text}`);
       }
       if (runde.neueRegel) dazu('regelkarten', runde.neueRegel.karteId, runde.neueRegel.text);
+      break;
+    case 'wellenlaenge':
+      dazu('skalen', runde.skalaId, `${runde.links} – ${runde.rechts}`);
+      break;
+    case 'zeitstrahl':
+      /* Der Text ohne Jahr — genau das, was auf dem Schirm steht. */
+      for (const e of runde.ereignisse) dazu('zeitstrahl', e.id, e.text);
       break;
   }
   /* Die geltende Regel-Karte steht ueber jeder Runde — auch sie kann man melden. */

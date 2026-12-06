@@ -1,6 +1,7 @@
 /**
- * Das Schema der Inhaltskataloge — der eine Pruefer fuer alle acht JSON-Dateien
- * unter `daten/`.
+ * Das Schema der Inhaltskataloge — der eine Pruefer fuer alle JSON-Dateien
+ * unter `daten/` (acht seit dem 22.09.2026, dazu seit dem 06.12.2026 Skalen
+ * fuer Wellenlaenge und Ereignisse fuer den Zeitstrahl).
  *
  * Seit dem 22.09.2026 (Entscheidung P4) liegen die Inhalte als JSON im Repo
  * und nicht mehr als TS-Quelltext. JSON prueft der Uebersetzer nicht: Ein
@@ -35,7 +36,7 @@
  *     niemand loescht sie beim Aufraeumen, ohne dass der Build es merkt.
  */
 
-import { PAKETE, type Inhalt } from './typen.js';
+import { PAKETE, istWerBinIchThema, type Inhalt } from './typen.js';
 
 export const KATALOGE = [
   'quiz',
@@ -46,6 +47,8 @@ export const KATALOGE = [
   'schaetzen',
   'entweder',
   'wahrheitpflicht',
+  'skalen',
+  'zeitstrahl',
 ] as const;
 export type KatalogName = (typeof KATALOGE)[number];
 
@@ -59,8 +62,10 @@ interface KatalogArt {
   readonly praefix: string;
   /** Pflichtfelder des Inhalts (ohne id und Metadaten). */
   readonly felder: Readonly<Record<string, FeldPruefer>>;
-  /** Darf `stufe` tragen (nur Quiz und Schaetzen). */
+  /** Darf `stufe` tragen (Quiz, Schaetzen, Zeitstrahl). */
   readonly mitStufe: boolean;
+  /** Felder, die fehlen duerfen; stehen sie da, prueft sie dieser Pruefer. */
+  readonly kann?: Readonly<Record<string, FeldPruefer>>;
   /** Zusaetzliche Pruefung ueber mehrere Felder. */
   readonly quer?: (e: Roh) => string | null;
   /** Der Text, an dem eine Dublette erkannt wird. */
@@ -84,6 +89,18 @@ const stelle: FeldPruefer = (w) => (w === 0 || w === 1 || w === 2 || w === 3 ? n
 
 const zahl: FeldPruefer = (w) => (typeof w === 'number' && Number.isFinite(w) ? null : 'ist keine endliche Zahl');
 
+const ganzeZahl: FeldPruefer = (w) => (typeof w === 'number' && Number.isInteger(w) ? null : 'ist keine ganze Zahl');
+
+const thema: FeldPruefer = (w) => (istWerBinIchThema(w) ? null : 'ist kein Thema aus WER_BIN_ICH_THEMEN');
+
+/**
+ * Die hoechste Kennung von „Wer bin ich" am 06.12.2026, als die Themen kamen.
+ * Was darueber liegt, braucht ein Thema — ein neuer Name ohne Thema waere in
+ * jeder Themenwahl unsichtbar und fiele nur bei „alle Themen" auf. Der
+ * Altbestand bis hier bekommt sein Thema mit dem Inhaltseinbau nachgetragen.
+ */
+export const IDENTITAETEN_OHNE_THEMA_BIS = 371;
+
 const art: FeldPruefer = (w) => (w === 'wahrheit' || w === 'pflicht' ? null : "muss 'wahrheit' oder 'pflicht' sein");
 
 const ARTEN: Readonly<Record<KatalogName, KatalogArt>> = {
@@ -105,7 +122,14 @@ const ARTEN: Readonly<Record<KatalogName, KatalogArt>> = {
   identitaeten: {
     praefix: 'p',
     felder: { name: text },
+    kann: { thema },
     mitStufe: false,
+    quer: (e) => {
+      const n = nummerVon('p', e.id);
+      return n !== null && n > IDENTITAETEN_OHNE_THEMA_BIS && !('thema' in e)
+        ? `thema fehlt — Pflicht fuer jeden Namen ueber p${IDENTITAETEN_OHNE_THEMA_BIS}`
+        : null;
+    },
     vergleich: (e) => String(e.name),
   },
   niemals: {
@@ -139,6 +163,22 @@ const ARTEN: Readonly<Record<KatalogName, KatalogArt>> = {
     felder: { art, text },
     mitStufe: false,
     /* Ueber beide Arten: Derselbe Satz als Wahrheit UND als Pflicht ist auch doppelt. */
+    vergleich: (e) => String(e.text),
+  },
+  skalen: {
+    praefix: 'l',
+    felder: { links: text, rechts: text },
+    mitStufe: false,
+    quer: (e) => (normalisiere(String(e.links)) === normalisiere(String(e.rechts)) ? 'links und rechts sind gleich' : null),
+    /* "Kalt – Heiss" und "Heiss – Kalt" sind dieselbe Skala, nur gespiegelt. */
+    vergleich: (e) => [normalisiere(String(e.links)), normalisiere(String(e.rechts))].sort().join(' | '),
+  },
+  zeitstrahl: {
+    praefix: 't',
+    /* Ganze Jahre: Der Zeitstrahl ordnet nach Jahren, und ein „2007,5" liesse
+       zwei Ereignisse im selben Jahr verschieden aussehen. */
+    felder: { text, jahr: ganzeZahl },
+    mitStufe: true,
     vergleich: (e) => String(e.text),
   },
 };
@@ -247,7 +287,7 @@ function pruefeMetadaten(e: Roh, mitStufe: boolean): string[] {
     if (typeof m !== 'number' || !Number.isInteger(m) || m < 4 || m > 12) f.push('minSitze muss eine ganze Zahl von 4 bis 12 sein');
   }
   if ('stufe' in e) {
-    if (!mitStufe) f.push('stufe gibt es nur bei Quiz und Schaetzen');
+    if (!mitStufe) f.push('stufe gibt es nur bei Quiz, Schaetzen und Zeitstrahl');
     else if (e.stufe !== 1 && e.stufe !== 2 && e.stufe !== 3) f.push('stufe muss 1, 2 oder 3 sein');
   }
   return f;
@@ -279,7 +319,14 @@ export function pruefeKatalog(katalog: KatalogName, roh: unknown): string[] {
     }
     const wo = typeof e.id === 'string' ? e.id : `Stelle ${index + 1}`;
     const f: string[] = [];
-    for (const k of Object.keys(e)) if (!METADATEN.has(k) && !(k in def.felder)) f.push(`unbekanntes Feld ${JSON.stringify(k)}`);
+    for (const k of Object.keys(e))
+      if (!METADATEN.has(k) && !(k in def.felder) && !(def.kann && k in def.kann)) f.push(`unbekanntes Feld ${JSON.stringify(k)}`);
+    for (const [feld, pruefer] of Object.entries(def.kann ?? {})) {
+      if (feld in e) {
+        const m = pruefer(e[feld]);
+        if (m) f.push(`${feld} ${m}`);
+      }
+    }
     for (const [feld, pruefer] of Object.entries(def.felder)) {
       if (!(feld in e)) f.push(`${feld} fehlt`);
       else {
