@@ -22,15 +22,17 @@ import {
   startEcke,
   viertelBilder,
 } from '../src/partie.js';
-import { AUFBAU_JE_SPIELART, DEFAULT_REGELN, SITZE_JE_SPIELART } from '../src/regeln.js';
+import { AUFBAU_JE_SPIELART, SITZE_JE_SPIELART } from '../src/regeln.js';
 import { sichtFuer } from '../src/sicht.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 /*
  * Extreme zu viert, jeder gegen jeden (Wunsch Niklas, 21.11.2026). Das
  * Brett bleibt 12 x 11, zu dritt gibt es nicht, freie Plaetze fuellen Bots.
  */
 
-const EXTREME = { ...DEFAULT_REGELN, variante: 'extreme' } as const;
+const EXTREME = { ...VORGABE_ALT, variante: 'extreme' } as const;
 const SAAT = 'c0ffee1234567890abcdef0123456789';
 const VIER = [0, 1, 2, 3] as const;
 
@@ -53,7 +55,7 @@ describe('Zu viert: welche Tische es gibt', () => {
 
   it('die anderen Spielarten bleiben bei zwei', () => {
     for (const variante of ['nebel', 'klar', 'build'] as const) {
-      const config = { ...DEFAULT_REGELN, variante };
+      const config = { ...VORGABE_ALT, variante };
       assert.deepEqual(filler.validateConfig(config, 2, 1), [], variante);
       assert.ok(
         filler.validateConfig(config, 4, 1).some((p) => p.path === 'seats'),
@@ -297,7 +299,7 @@ describe('Zu viert: Bot und Ende', () => {
    */
   it('greift, sobald kein Feld mehr zwischen zwei von vieren umkaempft ist', () => {
     const grund = erstellePartie(
-      { ...DEFAULT_REGELN, variante: 'build', spalten: 6, zeilen: 4 },
+      { ...VORGABE_ALT, variante: 'build', spalten: 6, zeilen: 4 },
       VIER,
       SAAT,
     );

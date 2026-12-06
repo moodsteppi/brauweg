@@ -30,17 +30,18 @@ import {
 } from '../src/partie.js';
 import {
   AUFBAU_JE_SPIELART,
-  DEFAULT_REGELN,
   type FillerVariante,
   pruefeRegeln,
 } from '../src/regeln.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 const SAAT = 'c0ffee1234567890abcdef0123456789';
 const AUFGEBEN: FillerAktion = { typ: 'aufgeben' };
 
 function partie(variante: FillerVariante, saat: string | number = SAAT): FillerPartie {
-  return erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], saat);
+  return erstellePartie({ ...VORGABE_ALT, variante }, [0, 1], saat);
 }
 
 function farbzug(p: FillerPartie): FillerAktion {
@@ -108,7 +109,7 @@ describe('Mauerfreie Eroeffnung', () => {
   });
 
   it('Gegenprobe: ein Extreme-Tisch ohne Aufbau-Tabelle behaelt drei', () => {
-    const extreme = { ...DEFAULT_REGELN, variante: 'extreme' as const };
+    const extreme = { ...VORGABE_ALT, variante: 'extreme' as const };
     const { aufbauJeSpielart: _weg, ...damals } = extreme;
     void _weg;
     const p = erstellePartie(damals, [0, 1], SAAT);
@@ -120,7 +121,7 @@ describe('Mauerfreie Eroeffnung', () => {
     const extreme = AUFBAU_JE_SPIELART.extreme;
     for (const falsch of [-1, 13, 2.5, '6']) {
       const probleme = pruefeRegeln({
-        ...DEFAULT_REGELN,
+        ...VORGABE_ALT,
         aufbauJeSpielart: { extreme: { ...extreme, mauerfreieZuege: falsch } },
       });
       assert.ok(
@@ -131,10 +132,10 @@ describe('Mauerfreie Eroeffnung', () => {
     const { mauerfreieZuege: _weg, ...ohne } = extreme;
     void _weg;
     assert.ok(
-      pruefeRegeln({ ...DEFAULT_REGELN, aufbauJeSpielart: { extreme: ohne } }).length > 0,
+      pruefeRegeln({ ...VORGABE_ALT, aufbauJeSpielart: { extreme: ohne } }).length > 0,
       'ein Aufbau-Eintrag ohne die Zahl ist unvollstaendig',
     );
-    assert.deepEqual(pruefeRegeln({ ...DEFAULT_REGELN, mauerfreieZuege: 13 }).length, 1);
+    assert.deepEqual(pruefeRegeln({ ...VORGABE_ALT, mauerfreieZuege: 13 }).length, 1);
   });
 });
 
@@ -375,7 +376,7 @@ describe('Wertung ohne Aufgabe unveraendert', () => {
       aufbauJeSpielart: _weg,
       ausgleichJeSpielart: _ausgleich,
       ...regeln
-    } = { ...DEFAULT_REGELN, variante };
+    } = { ...VORGABE_ALT, variante };
     void _weg;
     void _ausgleich;
     let p = erstellePartie(regeln, [0, 1], saat);

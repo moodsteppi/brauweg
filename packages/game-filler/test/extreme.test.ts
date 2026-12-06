@@ -90,7 +90,9 @@ describe('Extreme: Aufbau', () => {
   });
 
   it('laesst die anderen Spielarten unberuehrt: keine Sterne, gleiches Brett aus gleicher Saat', () => {
-    for (const variante of ['nebel', 'klar', 'build'] as const) {
+    // Build hat seit dem 06.12.2026 den Startstern des Nachziehenden
+    // (regeln-2026-12-06.test.ts) — Zufallssterne gibt es dort weiter nicht.
+    for (const variante of ['nebel', 'klar'] as const) {
       const partie = erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], SAAT);
       assert.deepEqual([...partie.sterne], []);
     }

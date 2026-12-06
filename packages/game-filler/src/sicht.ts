@@ -175,6 +175,18 @@ export interface FillerSicht {
    * dazugehoeren, rechnet allein das Modul.
    */
   readonly autoEnde?: readonly AutoEndeFeld[];
+  /**
+   * Die freien Felder, die nach dem automatischen Ende niemandem gehoeren,
+   * aufsteigend (seit dem 06.12.2026) — nur neben `autoEnde`, nur an Tischen
+   * mit dem Ende "sobald der Sieg feststeht" und erst nach dem Ende.
+   *
+   * Seitdem bleiben umkaempfte Felder liegen (Niklas: sie werden nicht
+   * verteilt), dazu die Loecher, die niemand mehr erreichte. Der Bildschirm
+   * zeichnet sie grau. Er koennte sie auch aus `besitzer` lesen — aber nur,
+   * weil am Ende zufaellig der Nebel faellt; welche Felder als neutral
+   * gelten, sagt das Modul.
+   */
+  readonly autoEndeNeutral?: readonly number[];
 }
 
 /**
@@ -238,6 +250,9 @@ function grundsicht(
     // Nie vor dem Ende, auch wenn das Feld nur am fertigen Zustand haengt:
     // Die Sicht ist die einzige Stelle, an der der Nebel gehalten wird.
     ...(partie.fertig && partie.autoEnde !== undefined ? { autoEnde: partie.autoEnde } : {}),
+    ...(partie.fertig && partie.autoEndeNeutral !== undefined
+      ? { autoEndeNeutral: partie.autoEndeNeutral }
+      : {}),
   };
 }
 
