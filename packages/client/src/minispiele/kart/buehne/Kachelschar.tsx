@@ -19,6 +19,7 @@ import { useFrame } from '@react-three/fiber';
 import { type BufferGeometry, type Group, InstancedMesh, type Material, Matrix4, Mesh, type Object3D, Quaternion, Vector3 } from 'three';
 
 import { type Scharteil } from '../../golf/neu/stoffe';
+import { QUALITAET } from './qualitaet';
 
 /** Kantenlänge einer Kachel. Größer heißt weniger Zeichenaufrufe, kleiner heißt genaueres Culling. */
 const KACHEL = 70;
@@ -36,7 +37,7 @@ const GANZ = new Matrix4();
  * Die nächste Instanz einer solchen Kachel steht dann mindestens ~65 entfernt, wo man an einem
  * Haus mit 2.000 statt 8.000 Dreiecken keinen Unterschied mehr sieht.
  */
-const NAH_BIS = 140;
+const NAH_BIS = QUALITAET.nahBis;
 
 interface Kachel {
   nah: Group | null;

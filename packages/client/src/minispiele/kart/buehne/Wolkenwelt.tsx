@@ -21,6 +21,7 @@ import type { Rennen } from '../rennen';
 import { type Abtastung, type Strecke, abtastungBei, lageAuf, ortAufWeg } from '../strecke';
 import { freiVonStrecke, KURS, zufall } from './gemeinsam';
 import { band, type Linie, reihe, wand } from './geometrie';
+import { HD_WOLKE, hdWuensche, ohneHd } from './hd';
 import { Kachelschar } from './Kachelschar';
 import { QUALITAET } from './qualitaet';
 import { umfeldVon } from './wolke';
@@ -71,7 +72,7 @@ type Modell = (typeof MODELLE)[number];
 const FERN: readonly Modell[] = ['haus_breit', 'haus_schmal', 'haus_laden', 'eckhaus', 'haus_turm', 'terrasse', 'insel_baum', 'insel_platte'];
 /** Werfen keinen Schatten: niedrige Balustraden und Kleinkram — der Schattendurchgang zeichnet sonst alles ein zweites Mal. */
 const OHNE_SCHATTEN: ReadonlySet<Modell> = new Set(['wolkenburg', 'insel_baum', 'insel_haus', 'insel_platte', 'terrasse', 'urne', 'laterne', 'wimpelmast']);
-const WUENSCHE = [...MODELLE.map((modell) => ({ modell, ersatz: '' })), ...FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
+const WUENSCHE = [...hdWuensche(MODELLE, HD_WOLKE), ...FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 /** Was man aus jeder Entfernung sehen soll: die Burg, der Turm, die fernen Inseln. */
 const IMMER: ReadonlySet<Modell> = new Set(['wolkenburg', 'burgturm', 'insel_baum', 'insel_haus', 'insel_platte', 'muehle', 'torhaus']);
 
@@ -1028,7 +1029,8 @@ function Luftschiffe({ modell, mitte }: { modell: Object3D | undefined; mitte: [
 }
 
 export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
-  const modelle = useModelle(WUENSCHE, '/kart/wolke');
+  const geladen = useModelle(WUENSCHE, '/kart/wolke');
+  const modelle = useMemo(() => ({ fertig: geladen.fertig, modelle: ohneHd(geladen.modelle) }), [geladen.fertig, geladen.modelle]);
   const fuss = useMemo(() => {
     if (!modelle.fertig) return null;
     const out: Partial<Record<Modell, Fuss>> = {};
@@ -1050,7 +1052,7 @@ export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte
           if (!modell || teile.length === 0) return null;
           const grund = name.replace(/_fern$/, '') as Modell;
           const sicht = IMMER.has(grund) ? 2000 : QUALITAET.sicht;
-          return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={!OHNE_SCHATTEN.has(grund)} />;
+          return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={QUALITAET.alleSchatten ? grund !== 'wolkenburg' : !OHNE_SCHATTEN.has(grund)} />;
         })}
       <Luftschiffe modell={modelle.modelle.luftschiff} mitte={mitte} />
       <Kanonenrauch strecke={strecke} rennen={rennen} />
