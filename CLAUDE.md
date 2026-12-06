@@ -37,9 +37,15 @@ Sitz nur, damit Zugzeit, Bot-Übernahme und die Verlassen-Regel greifen (ohne
 ihn bekäme ein Tisch von der Plattform keinen einzigen Timer). Wer handeln
 darf, entscheidet allein `amZug` in `packages/game-eiland/src/partie.ts`: jeder,
 dessen Zettel noch offen ist. Auch dort ist `legalActions` leer, und aus dem
-Skat-Grund: Eine Aktion ist eine MENGE von Feldern, die sich nicht aufzählen
-lässt — der Bildschirm stellt sie selbst zusammen und schickt sie als einen
-Zettel. **BroCooked** (hektische Küche, seit dem 22.09.2026) geht denselben Weg wie
+Skat-Grund: Eine Aktion ist eine Verteilung von Kacheln auf Felder, die sich
+nicht aufzählen lässt — der Bildschirm stellt sie selbst zusammen und schickt
+sie als einen Zettel (`felder` als Multimenge: ein Platz je Kachel). Seit dem
+06.12.2026 ist Eiland ein **Bietspiel ohne Zufall** (Gebote-Modell,
+`docs/EILAND-UEBERARBEITUNG-2026-12-06.md`): kein Münzwurf, Gleichstand macht
+ein Feld `umkaempft`, gegnerische Stufe-1-Felder lassen sich erobern, zwei
+Kacheln ohne Angriff verstärken auf Stufe 2, Flüsse kosten eine Brücke, und
+die Partie endet automatisch, sobald sich die Gebiete nicht mehr berühren oder
+der Sieg feststeht (`autoEnde`, wie Filler). **BroCooked** (hektische Küche, seit dem 22.09.2026) geht denselben Weg wie
 Golf — Eingaben über die Leitung, Küche auf den Geräten
 (`docs/SPEZIFIKATION-BROCOOKED.md`) —, ist aber das erste **Miteinander**:
 Es gibt EINE Punktzahl, und `standings` setzt alle auf Platz 1. Wer dort eine

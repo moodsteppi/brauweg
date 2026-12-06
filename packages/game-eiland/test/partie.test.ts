@@ -7,6 +7,7 @@ import {
   type EilandPartie,
   FLUSS,
   GRAS,
+  GRUNDKONTINGENT,
   LINKS,
   OBEN,
   RECHTS,
@@ -22,14 +23,19 @@ import {
   hausDifferenz,
   istBegehbar,
   istBereit,
+  istLand,
   istFair,
   kartenKennzahlen,
   kontingent,
+  LEERRUNDEN_MAX,
   nachbarn,
   platzierungen,
+  preis,
+  reichweite,
   sieger,
   startEcke,
   waehlbare,
+  ziele,
 } from '../src/index.js';
 import { botZug } from '../src/bot.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
@@ -277,13 +283,13 @@ describe('Ornamente', () => {
     ornament[ziel] = 0;
     const gestellt: EilandPartie = { ...partie, ornament };
 
-    assert.equal(kontingent(gestellt, 0), 1);
+    assert.equal(kontingent(gestellt, 0), GRUNDKONTINGENT);
     let stand = plan(gestellt, 0, [ziel]);
     stand = plan(stand, 1, []);
 
     assert.equal(stand.besitzer[ziel], 0);
     assert.equal(stand.gesammelt[0], 1);
-    assert.equal(kontingent(stand, 0), 2, 'ein Ornament ist ein Feld mehr je Runde');
+    assert.equal(kontingent(stand, 0), GRUNDKONTINGENT + 1, 'ein Haus ist eine Kachel mehr je Runde');
     assert.equal(stand.ornament[ziel], null, 'das eingesammelte liegt nicht mehr da');
     assert.equal(stand.bauwerk[ziel], 0, 'als Bauwerk bleibt es auf dem Feld stehen');
     const liegen = stand.ornament.filter((o) => o !== null).length;
@@ -297,8 +303,83 @@ describe('Ornamente', () => {
   });
 });
 
-describe('Zug', () => {
-  it('laesst nur freies Grasland am eigenen Rand waehlen', () => {
+/**
+ * Ein gestelltes Brett: lauter Gras, keine Haeuser, die genannten Felder
+ * vergeben. Gebaut und nicht gespielt — auf einer zufaelligen Karte dauert es
+ * zwanzig Runden, bis sich zwei Gebiete beruehren, und welche Felder dann wem
+ * gehoeren, haengt an jeder Zeile des Bots.
+ */
+function brett(
+  felder: Record<number, { sitz: number; stufe?: number; bruecke?: boolean; haus?: boolean }>,
+  extra: Partial<EilandPartie> = {},
+): EilandPartie {
+  const partie = neu();
+  const besitzer: (number | null)[] = new Array(FELDER).fill(null);
+  const stufe: number[] = new Array(FELDER).fill(0);
+  const bruecke: boolean[] = new Array(FELDER).fill(false);
+  const bauwerk: (number | null)[] = new Array(FELDER).fill(null);
+  const gelaende: number[] = new Array(FELDER).fill(GRAS);
+  const gesammelt: Record<number, number> = { 0: 0, 1: 0 };
+  const punkte: Record<number, number> = { 0: 0, 1: 0 };
+  for (const [platz, f] of Object.entries(felder)) {
+    const p = Number(platz);
+    besitzer[p] = f.sitz;
+    stufe[p] = f.stufe ?? 1;
+    punkte[f.sitz]!++;
+    if (f.bruecke) {
+      bruecke[p] = true;
+      gelaende[p] = FLUSS;
+    }
+    if (f.haus) {
+      bauwerk[p] = 0;
+      gesammelt[f.sitz]!++;
+    }
+  }
+  return {
+    ...partie,
+    gelaende,
+    besitzer,
+    stufe,
+    bruecke,
+    umkaempft: new Array(FELDER).fill(false),
+    ornament: new Array(FELDER).fill(null),
+    bauwerk,
+    punkte,
+    gesammelt,
+    wahl: { 0: [], 1: [] },
+    bereit: { 0: false, 1: false },
+    ...extra,
+  };
+}
+
+/** Beide Zettel abgeben und die Rundenmeldung des Feldes holen. */
+function runde(
+  partie: EilandPartie,
+  null_: readonly number[],
+  eins: readonly number[],
+): EilandPartie {
+  return plan(plan(partie, 0, null_), 1, eins);
+}
+
+function ergebnis(stand: EilandPartie, platz: number): string | undefined {
+  return stand.letzte?.felder.find((f) => f.platz === platz)?.ergebnis;
+}
+
+/*
+ * Zwei Gebiete in der obersten Zeile, dazwischen ein freies Feld:
+ * 0 (Sitz 0) | 1 (frei) | 2 (Sitz 1). Die tiefere Zeile bleibt frei, damit
+ * keine der Proben am automatischen Ende haengt.
+ */
+const STREIT = 1;
+function streit(kontingentNull = GRUNDKONTINGENT, kontingentEins = GRUNDKONTINGENT): EilandPartie {
+  return brett(
+    { 0: { sitz: 0, stufe: 2 }, 2: { sitz: 1, stufe: 2 } },
+    { gesammelt: { 0: kontingentNull - GRUNDKONTINGENT, 1: kontingentEins - GRUNDKONTINGENT } },
+  );
+}
+
+describe('Zettel', () => {
+  it('laesst nur freies Land am eigenen Rand einnehmen', () => {
     const partie = neu();
     const ecke = startEcke(0, spalten, zeilen);
     const erlaubt = waehlbare(partie, 0);
@@ -308,7 +389,6 @@ describe('Zug', () => {
       assert.equal(partie.besitzer[platz], null);
       assert.ok(nachbarn(ecke, spalten, zeilen).includes(platz));
     }
-    // Wasser und Berge stehen nie zur Wahl.
     for (let platz = 0; platz < FELDER; platz++) {
       if (!istBegehbar(partie.gelaende[platz])) assert.ok(!erlaubt.includes(platz));
     }
@@ -316,83 +396,49 @@ describe('Zug', () => {
 
   it('weist ein Feld ab, das nicht an das eigene Gebiet grenzt', () => {
     const partie = neu();
-    const fern = startEcke(1, spalten, zeilen);
-    assert.throws(() => plan(partie, 0, [fern]));
+    assert.throws(() => plan(partie, 0, [startEcke(1, spalten, zeilen)]), /Rand|verstaerkt/);
   });
 
-  it('weist gegnerisches Gebiet ab — auch am eigenen Rand', () => {
-    /*
-     * Der Kern der Regel "auf einen Gegner treffen heisst: hier ist Schluss".
-     * Gebaut wird ein Feld neben Sitz 0, das Sitz 1 gehoert.
-     */
-    const partie = neu();
-    const ecke = startEcke(0, spalten, zeilen);
-    const nachbar = nachbarn(ecke, spalten, zeilen).find((n) => partie.gelaende[n] === GRAS)!;
-    const besitzer = [...partie.besitzer];
-    besitzer[nachbar] = 1;
-    const gestellt: EilandPartie = { ...partie, besitzer };
-    assert.ok(!waehlbare(gestellt, 0).includes(nachbar));
-    assert.throws(() => plan(gestellt, 0, [nachbar]));
+  it('kennt keinen Vorstoss mehr: der Rand gilt, wie er zu Rundenbeginn war', () => {
+    // Bis zum 06.12.2026 liess sich ein Feld HINTER einem gewaehlten nehmen.
+    // Jetzt wird jedes Feld fuer sich entschieden, und dafuer muss jedes am
+    // Gebiet liegen, das schon steht.
+    const partie = streit(3, 2);
+    const dahinter = STREIT + spalten; // unter dem freien Feld 1
+    assert.ok(!waehlbare(partie, 0).includes(dahinter));
+    assert.throws(() => plan(partie, 0, [STREIT, dahinter]), /Rand/);
   });
 
-  it('nimmt hoechstens so viele Felder wie das Kontingent hergibt', () => {
-    const partie = neu();
-    const ecke = startEcke(0, spalten, zeilen);
-    const erstes = waehlbare(partie, 0)[0]!;
-    const stand = plan(partie, 0, [erstes]);
-    // Kontingent 1: Nach einem Feld ist der Zettel abgegeben.
+  it('legt mehrere Kacheln auf ein Feld, als Multimenge', () => {
+    const partie = streit(3, 2);
+    const stand = plan(partie, 0, [STREIT, STREIT, spalten]);
+    assert.deepEqual(stand.wahl[0], [STREIT, STREIT, spalten]);
     assert.ok(istBereit(stand, 0));
-    assert.deepEqual(waehlbare(stand, 0), []);
-    assert.deepEqual(erlaubteZuege(stand, 0), []);
-    assert.ok(nachbarn(ecke, spalten, zeilen).includes(erstes));
-
-    /*
-     * Die Startecke hat zwei Nachbarn, das Kontingent ist eins: Das zweite
-     * Feld steht danach nicht mehr zur Wahl. Ein Tipp darauf ist kein
-     * Regelverstoss, sondern ein zu spaeter Tipp — er bleibt wirkungslos, und
-     * die Plattform verbucht ihn deshalb gar nicht erst.
-     */
-    assert.equal(waehlbare(partie, 0).length, 2);
-    const anderes = waehlbare(partie, 0).find((p) => p !== erstes)!;
-    assert.equal(plan(stand, 0, [anderes]), stand);
   });
 
-  it('erlaubt einen Vorstoss ueber mehrere Felder, aber keine Insel', () => {
-    const partie = neu();
-    const drei: EilandPartie = { ...partie, gesammelt: { 0: 2, 1: 0 } };
-    assert.equal(kontingent(drei, 0), 3);
-
-    // Kette: erstes Feld am Rand, zweites daran. Genau das baut der Bildschirm
-    // zusammen, bevor er den Zettel abschickt.
-    const ecke = startEcke(0, spalten, zeilen);
-    const erstes = waehlbare(drei, 0)[0]!;
-    const zweites = nachbarn(erstes, spalten, zeilen).find(
-      (p) =>
-        p !== ecke &&
-        drei.gelaende[p] === GRAS &&
-        drei.besitzer[p] === null &&
-        !nachbarn(ecke, spalten, zeilen).includes(p),
-    )!;
-    assert.ok(zweites !== undefined, 'hinter dem ersten Feld geht es weiter');
-
-    // Die Reihenfolge im Zettel darf nichts aendern: Geprueft wird die Menge.
-    assert.doesNotThrow(() => plan(drei, 0, [erstes, zweites]));
-    assert.doesNotThrow(() => plan(drei, 0, [zweites, erstes]));
-
-    // Ohne das Zwischenfeld ist es eine Insel.
-    assert.ok(!waehlbare(drei, 0).includes(zweites));
-    assert.throws(() => plan(drei, 0, [zweites]), /grenzt nicht/);
+  it('nimmt hoechstens so viele Kacheln wie das Kontingent hergibt', () => {
+    const partie = streit(2, 2);
+    assert.equal(kontingent(partie, 0), 2);
+    assert.throws(() => plan(partie, 0, [STREIT, STREIT, STREIT]), /Zu viele/);
+    assert.doesNotThrow(() => plan(partie, 0, [STREIT]));
+    assert.doesNotThrow(() => plan(partie, 0, []));
   });
 
-  it('nimmt einen Zettel mit weniger Feldern an', () => {
-    // Passen und Untermass sind erlaubt: Wer nur zwei von drei Feldern nehmen
-    // will, soll das duerfen — die Obergrenze ist eine Grenze, keine Pflicht.
-    const partie = neu();
-    const drei: EilandPartie = { ...partie, gesammelt: { 0: 2, 1: 0 } };
-    const eins = plan(drei, 0, [waehlbare(drei, 0)[0]!]);
-    assert.equal(eins.wahl[0]?.length, 1);
-    assert.ok(istBereit(eins, 0));
-    assert.deepEqual(plan(drei, 0, []).wahl[0], []);
+  it('weist ein verstaerktes Feld ab — eigenes wie gegnerisches', () => {
+    const partie = brett({ 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, stufe: 2 } });
+    assert.throws(() => plan(partie, 0, [1]), /verstaerkt/);
+    assert.throws(() => plan(partie, 0, [0]), /verstaerkt/);
+  });
+
+  it('erlaubt Angriff am Rand und Kacheln auf eigene Stufe-1-Felder', () => {
+    const partie = brett({ 0: { sitz: 0, stufe: 2 }, 10: { sitz: 0 }, 1: { sitz: 1 } });
+    const z = ziele(partie, 0);
+    assert.deepEqual(z.angreifen, [1]);
+    assert.deepEqual(z.eigene, [10]);
+    assert.ok(z.einnehmen.includes(20));
+    assert.equal(preis(partie, 0, 1), 2, 'erobern kostet unverteidigt zwei');
+    assert.equal(preis(partie, 0, 10), 2, 'verstaerken kostet zwei');
+    assert.equal(preis(partie, 0, 20), 1, 'einnehmen kostet eine');
   });
 
   it('verbucht einen zweiten Zettel nicht', () => {
@@ -401,6 +447,7 @@ describe('Zug', () => {
     const partie = neu();
     const stand = plan(partie, 0, []);
     assert.equal(plan(stand, 0, []), stand);
+    assert.deepEqual(erlaubteZuege(stand, 0), []);
   });
 });
 
@@ -435,162 +482,252 @@ describe('Gleichzeitigkeit', () => {
     const zielEins = waehlbare(nachNull, 1)[0]!;
     const aufgeloest = plan(nachNull, 1, [zielEins]);
     assert.equal(aufgeloest.besitzer[zielNull], 0);
+    assert.equal(aufgeloest.stufe[zielNull], 1, 'frisch eingenommen ist Stufe 1');
     assert.equal(aufgeloest.besitzer[zielEins], 1);
     assert.equal(aufgeloest.runde, 2);
     assert.deepEqual(aufgeloest.wahl[0], [], 'die Zettel sind wieder leer');
   });
+
+  it('haengt nicht davon ab, wer zuerst abgegeben hat', () => {
+    const partie = streit(2, 2);
+    const a = plan(plan(partie, 0, [STREIT, STREIT]), 1, [STREIT]);
+    const b = plan(plan(partie, 1, [STREIT]), 0, [STREIT, STREIT]);
+    assert.deepEqual(a, b);
+  });
 });
 
-describe('Kampf', () => {
-  /**
-   * Ein gestellter Zustand, in dem beide Gebiete an dasselbe freie Feld
-   * grenzen. Gebaut und nicht gespielt: Auf einer zufaelligen Karte dauert es
-   * zwanzig Runden, bis sich zwei Gebiete beruehren.
-   */
-  function streitStand(kampfWurf: number): { partie: EilandPartie; strittig: number } {
-    const partie = neu();
-    const gelaende = new Array(FELDER).fill(GRAS);
-    const besitzer: (number | null)[] = new Array(FELDER).fill(null);
-    // Drei Felder nebeneinander in der obersten Zeile: 0 | 1 (strittig) | 2.
-    besitzer[0] = 0;
-    besitzer[2] = 1;
-    return {
-      partie: {
-        ...partie,
-        gelaende,
-        besitzer,
-        ornament: new Array(FELDER).fill(null),
-        punkte: { 0: 1, 1: 1 },
-        gesammelt: { 0: 0, 1: 0 },
-        wahl: { 0: [], 1: [] },
-        bereit: { 0: false, 1: false },
-        kaempfe: new Array(FELDER * 2).fill(kampfWurf),
-        kampfZeiger: 0,
-      },
-      strittig: 1,
-    };
-  }
-
-  it('entscheidet ein umstrittenes Feld per Muenzwurf', () => {
-    for (const [wurf, erwartet] of [
-      [0, 0],
-      [1, 1],
-    ] as const) {
-      const { partie, strittig } = streitStand(wurf);
-      let stand = plan(partie, 0, [strittig]);
-      stand = plan(stand, 1, [strittig]);
-      assert.equal(stand.besitzer[strittig], erwartet, `Wurf ${wurf}`);
-      assert.equal(stand.letzte?.kaempfe.length, 1);
-      assert.equal(stand.letzte?.kaempfe[0]?.platz, strittig);
-      assert.equal(stand.letzte?.kaempfe[0]?.sieger, erwartet);
-      // Der Verlierer bekommt nichts — und zaehlt das Feld auch nicht mit.
-      const verlierer = erwartet === 0 ? 1 : 0;
-      assert.equal(stand.punkte[verlierer], 1);
-      assert.equal(stand.punkte[erwartet], 2);
-    }
+describe('Gebote', () => {
+  it('freies Feld: wer mehr setzt, nimmt es', () => {
+    const stand = runde(streit(2, 2), [STREIT, STREIT], [STREIT]);
+    assert.equal(stand.besitzer[STREIT], 0);
+    assert.equal(ergebnis(stand, STREIT), 'eingenommen');
+    assert.deepEqual(stand.letzte?.felder.find((f) => f.platz === STREIT)?.gebote, { 0: 2, 1: 1 });
+    assert.deepEqual(stand.letzte?.genommen[0], [STREIT]);
+    assert.deepEqual(stand.letzte?.verfallen[1], [STREIT]);
+    assert.deepEqual(stand.letzte?.kaempfe, [{ platz: STREIT, sieger: 0, einsatz: [0, 1] }]);
   });
 
-  it('wer allein ein Feld zurueckhaelt, gewinnt den Streit sicher', () => {
-    // Sitz 0 darf zwei Felder setzen (ein Ornament gesammelt), setzt aber nur
-    // das strittige — das zweite ist sein Einsatz. Sitz 1 hat nichts
-    // zurueckzuhalten. Der Wurf steht auf 1 (= Sitz 1 gewaenne) und zaehlt nicht.
-    const { partie, strittig } = streitStand(1);
-    const mitReserve: EilandPartie = { ...partie, gesammelt: { 0: 1, 1: 0 } };
-    let stand = plan(mitReserve, 0, [strittig]);
-    stand = plan(stand, 1, [strittig]);
-    assert.equal(stand.besitzer[strittig], 0);
-    assert.deepEqual(stand.letzte?.kaempfe[0]?.einsatz, [0]);
-    assert.deepEqual(stand.letzte?.reserve, { 0: 1, 1: 0 });
+  it('Gleichstand macht das Feld umkaempft — kein Muenzwurf mehr', () => {
+    const stand = runde(streit(), [STREIT], [STREIT]);
+    assert.equal(stand.besitzer[STREIT], null);
+    assert.equal(stand.umkaempft[STREIT], true);
+    assert.equal(ergebnis(stand, STREIT), 'umkaempft');
+    assert.deepEqual(stand.letzte?.kaempfe, [], 'ohne Sieger kein Kampf in der alten Liste');
   });
 
-  it('halten beide zurueck, entscheidet wieder der Muenzwurf', () => {
-    for (const [wurf, erwartet] of [
-      [0, 0],
-      [1, 1],
-    ] as const) {
-      const { partie, strittig } = streitStand(wurf);
-      const beide: EilandPartie = { ...partie, gesammelt: { 0: 1, 1: 1 } };
-      let stand = plan(beide, 0, [strittig]);
-      stand = plan(stand, 1, [strittig]);
-      assert.equal(stand.besitzer[strittig], erwartet, `Wurf ${wurf}`);
-      assert.deepEqual(stand.letzte?.kaempfe[0]?.einsatz, [0, 1]);
-    }
+  it('umkaempft: wer allein weiter investiert, nimmt es; sonst bleibt es umkaempft', () => {
+    const umk = runde(streit(), [STREIT], [STREIT]);
+    // Keiner setzt: bleibt umkaempft.
+    const still = runde(umk, [], []);
+    assert.equal(still.umkaempft[STREIT], true);
+    // Beide setzen gleich viel: bleibt umkaempft.
+    const wieder = runde(umk, [STREIT], [STREIT]);
+    assert.equal(wieder.umkaempft[STREIT], true);
+    // Nur einer: nimmt es.
+    const allein = runde(umk, [], [STREIT]);
+    assert.equal(allein.besitzer[STREIT], 1);
+    assert.equal(allein.umkaempft[STREIT], false);
   });
 
-  it('jeder Einsatz gilt fuer genau ein Streitfeld, der Rest ist Muenzwurf', () => {
-    /*
-     * Zwei Streitfelder (1 und 11), Sitz 0 haelt EIN Feld zurueck, Sitz 1
-     * keines, und der Wurf steht auf 1 (= Sitz 1 gewinnt jeden Muenzwurf).
-     * Erwartung: Genau ein Feld geht per Einsatz an Sitz 0, das andere per
-     * Wurf an Sitz 1 — welches, entscheidet die gemischte Reihenfolge.
-     */
-    const { partie } = streitStand(1);
-    const besitzer = [...partie.besitzer];
-    besitzer[spalten] = 0; //     unter Sitz 0
-    besitzer[spalten + 2] = 1; // unter Sitz 1
-    const zwei: EilandPartie = {
-      ...partie,
-      besitzer,
-      punkte: { 0: 2, 1: 2 },
-      gesammelt: { 0: 2, 1: 1 },
-    };
-    let stand = plan(zwei, 0, [1, spalten + 1]); // Kontingent 3, zwei gesetzt
-    stand = plan(stand, 1, [1, spalten + 1]); //   Kontingent 2, beide gesetzt
-    const kaempfe = stand.letzte?.kaempfe ?? [];
-    assert.equal(kaempfe.length, 2);
-    const mitEinsatz = kaempfe.filter((k) => k.einsatz.length > 0);
-    assert.equal(mitEinsatz.length, 1, 'ein Einsatz, ein Streitfeld');
-    assert.deepEqual(mitEinsatz[0]?.einsatz, [0]);
-    assert.equal(mitEinsatz[0]?.sieger, 0);
-    const ohne = kaempfe.find((k) => k.einsatz.length === 0)!;
-    assert.equal(ohne.sieger, 1, 'ohne Einsatz gilt der Wurf');
-    assert.equal(stand.punkte[0], 3);
-    assert.equal(stand.punkte[1], 3);
+  it('nicht gesetzte Kacheln verfallen und geben keinen Vorteil', () => {
+    // Das alte "nicht gesetzt ist Einsatz" ist weg: Sitz 0 haelt zwei
+    // Kacheln zurueck und gewinnt damit nichts — eine gegen eine ist
+    // umkaempft, und wer nichts setzt, verliert das Feld.
+    const stand = runde(streit(3, 2), [STREIT], [STREIT]);
+    assert.equal(stand.umkaempft[STREIT], true);
+    assert.deepEqual(stand.letzte?.reserve, { 0: 2, 1: 1 });
+    const zwei = runde(streit(3, 2), [], [STREIT]);
+    assert.equal(zwei.besitzer[STREIT], 1);
   });
 
-  it('mischt die Streitfelder aus der Saat, nicht nach Platznummer', () => {
-    // Mit lauter Nullen im Vorrat tauscht Fisher-Yates jedes Feld an den
-    // Anfang: Die Reihenfolge ist dann die umgekehrte Platzreihenfolge. Nicht
-    // die Zahl ist der Punkt, sondern dass sie aus dem Vorrat kommt und
-    // fuer beide Sitze dieselbe ist.
-    const { partie } = streitStand(0);
-    const besitzer = [...partie.besitzer];
-    besitzer[spalten] = 0;
-    besitzer[spalten + 2] = 1;
-    const zwei: EilandPartie = { ...partie, besitzer, punkte: { 0: 2, 1: 2 }, gesammelt: { 0: 1, 1: 1 } };
-    const a = plan(plan(zwei, 0, [1, spalten + 1]), 1, [1, spalten + 1]);
-    const b = plan(plan(zwei, 1, [1, spalten + 1]), 0, [1, spalten + 1]);
-    assert.deepEqual(
-      a.letzte?.kaempfe.map((k) => k.platz),
-      [spalten + 1, 1],
+  it('Fluss: Einnehmen kostet eine Kachel mehr und baut eine Bruecke', () => {
+    const fluss = streit(2, 2);
+    const gelaende = [...fluss.gelaende];
+    gelaende[STREIT] = FLUSS;
+    const partie = { ...fluss, gelaende };
+    assert.equal(preis(partie, 0, STREIT), 2);
+    // Eine Kachel bewirkt nichts — auch kein Unentschieden.
+    const eine = runde(partie, [STREIT], [STREIT]);
+    assert.equal(eine.besitzer[STREIT], null);
+    assert.equal(eine.umkaempft[STREIT], false);
+    assert.equal(ergebnis(eine, STREIT), 'nichts');
+    // Zwei: Bruecke.
+    const zwei = runde(partie, [STREIT, STREIT], [STREIT]);
+    assert.equal(zwei.besitzer[STREIT], 0);
+    assert.equal(zwei.bruecke[STREIT], true);
+    // Zwei gegen zwei: umkaempft, keine Bruecke.
+    const patt = runde(partie, [STREIT, STREIT], [STREIT, STREIT]);
+    assert.equal(patt.umkaempft[STREIT], true);
+    assert.equal(patt.bruecke[STREIT], false);
+  });
+
+  it('Erobern: Angriff muss den Widerstand 1 + Verteidigung uebertreffen', () => {
+    // 0 (Sitz 0, Stufe 2) | 1 (Sitz 1, Stufe 1) | 2 (Sitz 1, Stufe 2)
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1 }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 2, 1: 2 } },
     );
-    assert.deepEqual(a.letzte?.kaempfe, b.letzte?.kaempfe);
+    const eins = runde(front, [1], []);
+    assert.equal(eins.besitzer[1], 1, 'eine Kachel reicht nicht');
+    assert.equal(ergebnis(eins, 1), 'gehalten');
+    const zwei = runde(front, [1, 1], []);
+    assert.equal(zwei.besitzer[1], 0, 'unverteidigt kostet Erobern zwei');
+    assert.equal(zwei.stufe[1], 1);
+    assert.equal(ergebnis(zwei, 1), 'erobert');
+    assert.equal(zwei.punkte[0], 2);
+    assert.equal(zwei.punkte[1], 1);
+    const verteidigt = runde(front, [1, 1], [1]);
+    assert.equal(verteidigt.besitzer[1], 1, 'zwei gegen 1 + 1 reicht nicht');
+    const drei = runde(front, [1, 1, 1], [1]);
+    assert.equal(drei.besitzer[1], 0, 'drei gegen 1 + 1 erobert');
   });
 
-  it('haengt nicht davon ab, wer zuerst getippt hat', () => {
-    // Sonst waere der Schnellere im Vorteil, und das gleichzeitige Spiel waere
-    // ein Wettrennen mit Zufallsanstrich.
-    const { partie, strittig } = streitStand(0);
-    const erstNull = plan(plan(partie, 0, [strittig]), 1, [strittig]);
-    const erstEins = plan(plan(partie, 1, [strittig]), 0, [strittig]);
-    assert.equal(erstNull.besitzer[strittig], erstEins.besitzer[strittig]);
+  it('Bruecke: kein Eigenwiderstand, nie verstaerkbar', () => {
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, bruecke: true }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 2, 1: 2 } },
+    );
+    assert.equal(preis(front, 0, 1), 1);
+    assert.equal(preis(front, 1, 1), 0, 'die eigene Bruecke laesst sich nur halten');
+    assert.equal(runde(front, [1], []).besitzer[1], 0, 'unverteidigt faellt sie fuer eine');
+    assert.equal(runde(front, [1], [1]).besitzer[1], 1, 'eine gegen eine haelt');
+    const nie = runde(front, [], [1, 1]);
+    assert.equal(nie.stufe[1], 1);
+    assert.equal(ergebnis(nie, 1), 'nichts');
+    // Erobert bleibt die Bruecke eine Bruecke.
+    assert.equal(runde(front, [1], []).bruecke[1], true);
   });
 
-  it('laesst hinter einem verlorenen Kampf alles verfallen', () => {
+  it('Verstaerken: zwei Kacheln ohne Angriff machen Stufe 2, mit Angriff bricht es', () => {
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1 }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 2, 1: 2 } },
+    );
+    const ruhig = runde(front, [], [1, 1]);
+    assert.equal(ruhig.stufe[1], 2);
+    assert.equal(ergebnis(ruhig, 1), 'verstaerkt');
+    assert.ok(!ziele(ruhig, 0).angreifen.includes(1), 'Stufe 2 ist nicht mehr angreifbar');
+    const gestoert = runde(front, [1], [1, 1]);
+    assert.equal(gestoert.stufe[1], 1);
+    assert.equal(gestoert.besitzer[1], 1);
+    assert.equal(ergebnis(gestoert, 1), 'gebrochen');
+  });
+
+  it('ein Feld wird in einer Runde eingenommen ODER verstaerkt', () => {
+    // Was diese Runde erst genommen wird, ist noch kein eigenes Feld.
+    const partie = streit(3, 2);
+    assert.ok(!ziele(partie, 0).eigene.includes(STREIT));
+    const stand = runde(partie, [STREIT, STREIT, STREIT], []);
+    assert.equal(stand.stufe[STREIT], 1);
+  });
+
+  it('ein erobertes Haus wechselt den Besitzer samt Einkommen', () => {
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, haus: true }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 1, 1: 1 } },
+    );
+    assert.equal(kontingent(front, 1), GRUNDKONTINGENT + 1);
+    const stand = runde(front, [1, 1], []);
+    assert.equal(stand.besitzer[1], 0);
+    assert.equal(stand.gesammelt[0], 1, 'das Haus zaehlt jetzt fuer den Eroberer');
+    assert.equal(stand.gesammelt[1], 0);
+    assert.equal(kontingent(stand, 1), GRUNDKONTINGENT);
+    assert.equal(stand.letzte?.ornamente[0], 1);
+  });
+
+  it('ein eingesammeltes Haus wird zum Bauwerk und rueckt nach', () => {
+    const partie = neu();
+    const ecke = startEcke(0, spalten, zeilen);
+    const ziel = nachbarn(ecke, spalten, zeilen).find((n) => istLand(partie.gelaende[n]))!;
+    const ornament = [...partie.ornament];
+    ornament[ziel] = 0;
+    const stand = runde({ ...partie, ornament }, [ziel], []);
+    assert.equal(stand.besitzer[ziel], 0);
+    assert.equal(stand.gesammelt[0], 1);
+    assert.equal(kontingent(stand, 0), GRUNDKONTINGENT + 1);
+    assert.equal(stand.ornament[ziel], null);
+    assert.equal(stand.bauwerk[ziel], 0);
+    assert.equal(stand.ornament.filter((o) => o !== null).length, DEFAULT_REGELN.ornamente);
+  });
+});
+
+describe('Ende', () => {
+  it('verteilt automatisch, sobald sich die Gebiete nicht mehr beruehren', () => {
     /*
-     * Sitz 0 stoesst ueber das strittige Feld hinaus vor und verliert den
-     * Kampf. Das Feld dahinter ist damit unerreichbar und faellt zurueck ins
-     * Freie — sonst stuende dort eine Insel mitten im fremden Land.
+     * Eine Wasserwand in Spalte 5 trennt die Karte. Links Sitz 0, rechts
+     * Sitz 1, je ein Feld. Nach einer Runde (beide passen) gibt es nichts
+     * mehr zu entscheiden: Jeder bekommt seine Haelfte, in Wellen.
      */
-    const { partie, strittig } = streitStand(1); // Wurf 1 = Sitz 1 gewinnt
-    const dahinter = strittig + spalten;
-    const mitKontingent: EilandPartie = { ...partie, gesammelt: { 0: 1, 1: 0 } };
-    let stand = plan(mitKontingent, 0, [strittig, dahinter]);
-    stand = plan(stand, 1, [strittig]);
-    assert.equal(stand.besitzer[strittig], 1);
-    assert.equal(stand.besitzer[dahinter], null, 'das Feld dahinter bleibt frei');
-    assert.deepEqual(stand.letzte?.verfallen[0], [dahinter]);
-    assert.deepEqual(stand.letzte?.genommen[0], []);
+    const partie = brett({ 0: { sitz: 0, stufe: 2 }, 9: { sitz: 1, stufe: 2 } });
+    const gelaende = partie.gelaende.map((g, p) => (p % spalten === 5 ? WASSER : g));
+    const stand = runde({ ...partie, gelaende }, [], []);
+    assert.ok(stand.fertig);
+    const links = 5 * zeilen; // Spalten 0..4
+    const rechts = 4 * zeilen; // Spalten 6..9
+    assert.equal(stand.punkte[0], links);
+    assert.equal(stand.punkte[1], rechts);
+    assert.equal(stand.autoEnde?.length, links + rechts - 2);
+    assert.deepEqual(stand.autoEndeNeutral, []);
+    // Welle: Nachbarn des Startfeldes zuerst.
+    const erste = stand.autoEnde!.filter((f) => f.welle === 1 && f.sitz === 0).map((f) => f.platz);
+    assert.deepEqual(erste.sort((a, b) => a - b), [1, spalten]);
+    assert.equal(sieger(stand), 0);
+    assert.equal(amZug(stand), null);
+  });
+
+  it('endet vorzeitig, wenn der Sieg rechnerisch feststeht; Strittiges bleibt neutral', () => {
+    /*
+     * Sitz 0 haelt die oberen neun Zeilen bis auf Spalte 9 verstaerkt (81
+     * Felder), Sitz 1 die Spalte 9 darueber, das unterste davon nur Stufe 1.
+     * Unten rechts liegt eine Ecke, an die Sitz 1 direkt grenzt und Sitz 0
+     * nur ueber das eroberbare Stufe-1-Feld: Beruehrung besteht noch, aber
+     * Sitz 1 kann hoechstens 10 Felder bekommen, Sitz 0 hat 89 sicher.
+     */
+    const felder: Record<number, { sitz: number; stufe?: number }> = {};
+    for (let y = 0; y < zeilen - 1; y++) {
+      for (let x = 0; x < spalten - 1; x++) felder[y * spalten + x] = { sitz: 0, stufe: 2 };
+      felder[y * spalten + spalten - 1] = { sitz: 1, stufe: 2 };
+    }
+    const unten = (zeilen - 1) * spalten;
+    felder[unten - 1] = { sitz: 1, stufe: 1 };
+    const roh = brett(felder);
+    const gelaende = roh.gelaende.map((g, p) => (p === FELDER - 2 ? WASSER : g));
+    const partie = { ...roh, gelaende };
+    assert.ok(reichweite(partie, 0).has(FELDER - 1), 'Beruehrung besteht');
+    const stand = runde(partie, [], []);
+    assert.ok(stand.fertig);
+    assert.equal(sieger(stand), 0);
+    // Die unterste Zeile bis vor das Wasser erreicht nur Sitz 0.
+    for (let x = 0; x < spalten - 2; x++) assert.equal(stand.besitzer[unten + x], 0);
+    assert.equal(stand.besitzer[unten - 1], 1, 'das eroberbare Feld bleibt, wem es gehoert');
+    // Die Ecke unten rechts grenzt an beide: neutral.
+    assert.deepEqual(stand.autoEndeNeutral, [FELDER - 1]);
+    assert.equal(stand.besitzer[FELDER - 1], null);
+  });
+
+  it('beendet einen Patt nach LEERRUNDEN_MAX Runden ohne Aenderung', () => {
+    // Bruecke gegen Bruecke, jede Runde gehalten: Nichts aendert sich.
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, bruecke: true }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 2, 1: 2 } },
+    );
+    // Alles uebrige Land unter Wasser, damit niemand ausweichen kann.
+    const gelaende = front.gelaende.map((g, p) => (p < 3 ? g : WASSER));
+    let stand: EilandPartie = { ...front, gelaende };
+    for (let i = 0; i < LEERRUNDEN_MAX; i++) {
+      assert.ok(!stand.fertig, `schon nach ${i} Runden zu Ende`);
+      stand = runde(stand, [1], [1]);
+    }
+    assert.ok(stand.fertig);
+    assert.equal(stand.leerrunden, LEERRUNDEN_MAX, 'die Notbremse, nicht die Beruehrung');
+    assert.deepEqual(stand.autoEnde, [], 'auch sie verteilt — hier gibt es nichts');
+  });
+
+  it('kennt die Reichweite: freies Land und gegnerische Stufe-1-Felder', () => {
+    const partie = brett({ 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1 }, 2: { sitz: 1, stufe: 2 } });
+    const r = reichweite(partie, 0);
+    assert.ok(r.has(1), 'Stufe 1 laesst sich erobern');
+    assert.ok(!r.has(2), 'Stufe 2 nie');
   });
 });
 
@@ -698,21 +835,16 @@ describe('Partie', () => {
         const felder = stand.besitzer.filter((b) => b === sitz).length;
         assert.equal(stand.punkte[sitz], felder, `Saat ${s}, Sitz ${sitz}`);
       }
-      // Wasser und Berge gehoeren niemandem — nie.
       for (let platz = 0; platz < FELDER; platz++) {
         if (!istBegehbar(stand.gelaende[platz])) {
           assert.equal(stand.besitzer[platz], null, `Saat ${s}: Hindernis ${platz} besetzt`);
         }
+        // Besitz und Stufe passen zusammen, umkaempft ist nur Freies.
+        assert.equal(stand.besitzer[platz] === null, stand.stufe[platz] === 0, `Saat ${s}: Stufe ${platz}`);
+        if (stand.umkaempft[platz]) assert.equal(stand.besitzer[platz], null);
       }
       assert.equal(amZug(stand), null);
     }
-  });
-
-  it('endet, wenn keiner mehr irgendwo hin kann', () => {
-    let stand = erstellePartie(DEFAULT_REGELN, [0, 1], 3);
-    while (!stand.fertig) stand = rundeMitBot(stand);
-    assert.deepEqual(waehlbare(stand, 0), []);
-    assert.deepEqual(waehlbare(stand, 1), []);
   });
 
   it('kuert den mit dem meisten Land', () => {
@@ -743,62 +875,66 @@ describe('Partie', () => {
 });
 
 describe('Bot', () => {
-  it('gibt seine ganze Runde in einem Zug ab', () => {
-    /*
-     * Der Grund steht in bot.ts: Die Plattform laesst zwischen zwei Botzuegen
-     * 0,8 Sekunden vergehen. Feld fuer Feld waeren das bei einem Kontingent
-     * von sechs fast fuenf Sekunden, in denen der Mensch vor einem Brett
-     * sitzt, auf dem nichts passiert.
-     */
+  it('gibt seine ganze Runde in einem Zug ab, gueltig und im Kontingent', () => {
     const partie = neu();
     const drei: EilandPartie = { ...partie, gesammelt: { 0: 2, 1: 0 } };
     const aktion = botZug(sichtFuer(drei, 0));
-    assert.equal(aktion.felder.length, 3);
+    assert.ok(aktion.felder.length > 0 && aktion.felder.length <= 3);
     const stand = fuehreAus(drei, 0, aktion);
     assert.ok(istBereit(stand, 0));
-    assert.equal(stand.wahl[0]?.length, 3);
   });
 
-  it('nimmt das Ornament, wenn eines in Reichweite liegt', () => {
+  it('nimmt das Haus, wenn eines in Reichweite liegt', () => {
     const partie = neu();
     const ecke = startEcke(0, spalten, zeilen);
-    const kandidaten = nachbarn(ecke, spalten, zeilen).filter(
-      (n) => partie.gelaende[n] === GRAS,
-    );
-    // Auf den zweiten Nachbarn, damit nicht zufaellig der erste ohnehin
-    // gewaehlt wuerde — der Bot sortiert bei Gleichstand nach Platznummer.
+    const kandidaten = nachbarn(ecke, spalten, zeilen).filter((n) => istLand(partie.gelaende[n]));
     const ziel = kandidaten[kandidaten.length - 1]!;
     const ornament = [...partie.ornament];
     ornament[ziel] = 0;
-    const gestellt: EilandPartie = { ...partie, ornament };
-    const aktion = botZug(sichtFuer(gestellt, 0));
-    assert.deepEqual(aktion, { typ: 'plan', felder: [ziel] });
+    const aktion = botZug(sichtFuer({ ...partie, ornament }, 0));
+    assert.ok(aktion.felder.includes(ziel), `Haus liegen gelassen: ${JSON.stringify(aktion.felder)}`);
   });
 
-  it('haelt ein Feld zurueck, wenn ein gewaehltes Feld an den Gegner grenzt', () => {
-    // Drei Felder in der obersten Zeile: 0 (Sitz 0) | 1 (frei) | 2 (Sitz 1).
-    // Auf 1 liegt ein Ornament, sonst mieden ihn die Grenz-Strafpunkte. Mit
-    // Kontingent 2 nimmt der Bot das strittige Feld 1 — und haelt das zweite
-    // als Einsatz zurueck, statt es zu setzen.
-    const partie = neu();
-    const besitzer: (number | null)[] = new Array(FELDER).fill(null);
-    besitzer[0] = 0;
-    besitzer[2] = 1;
-    const ornament: (number | null)[] = new Array(FELDER).fill(null);
-    ornament[1] = 0;
-    const kontakt: EilandPartie = {
-      ...partie,
-      gelaende: new Array(FELDER).fill(GRAS),
-      besitzer,
-      ornament,
-      punkte: { 0: 1, 1: 1 },
-      gesammelt: { 0: 1, 1: 0 },
-    };
-    const aktion = botZug(sichtFuer(kontakt, 0));
-    assert.deepEqual(aktion.felder, [1], 'das Ornamentfeld gesetzt, das zweite als Einsatz');
-    // Ohne Kontakt setzt er alles — sonst verschenkte er jede Runde ein Feld.
-    const allein: EilandPartie = { ...kontakt, besitzer: besitzer.map((b) => (b === 1 ? null : b)) };
-    assert.equal(botZug(sichtFuer(allein, 0)).felder.length, 2);
+  it('verteidigt ein bedrohtes Haus an der Front', () => {
+    // 0 (Sitz 0, Stufe 2) | 1 (Sitz 0, Haus, Stufe 1) | 2 (Sitz 1, Stufe 2)
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 0, haus: true }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 1, 1: 2 } },
+    );
+    const aktion = botZug(sichtFuer(front, 0));
+    assert.ok(
+      aktion.felder.filter((p) => p === 1).length >= 2,
+      `Haus nicht gesichert: ${JSON.stringify(aktion.felder)}`,
+    );
+  });
+
+  it('greift eine unverteidigte Bruecke an', () => {
+    const front = brett(
+      { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, bruecke: true }, 2: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 0, 1: 0 } },
+    );
+    // Alles andere Wasser: Die Bruecke ist das einzige Ziel.
+    const gelaende = front.gelaende.map((g, p) => (p < 3 ? g : WASSER));
+    const aktion = botZug(sichtFuer({ ...front, gelaende }, 0));
+    assert.ok(aktion.felder.length > 0 && aktion.felder.every((p) => p === 1));
+  });
+
+  it('streut seine Gebote, aber nur aus der Sicht heraus', () => {
+    /*
+     * Ein Bot, der in derselben Lage immer gleich bietet, ist nach drei
+     * Partien geloest. Dieselbe Lage in einer anderen Runde (die Rundenzahl
+     * geht in seine Streuung ein) muss deshalb mindestens einmal anders
+     * bieten — und dieselbe Sicht immer gleich (Grundsatz 1).
+     */
+    let stand = neu();
+    for (let i = 0; i < 8 && !stand.fertig; i++) stand = rundeMitBot(stand);
+    const sicht = sichtFuer({ ...stand, gesammelt: { 0: 4, 1: 4 } }, 0);
+    const zettel = new Set<string>();
+    for (let runde = 1; runde <= 30; runde++) {
+      zettel.add(JSON.stringify(botZug({ ...sicht, runde }).felder));
+    }
+    assert.ok(zettel.size > 1, 'immer derselbe Zettel');
+    assert.deepEqual(botZug(sicht), botZug(sicht));
   });
 
   it('laeuft auch, wenn nichts mehr zu holen ist', () => {
