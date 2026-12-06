@@ -5,7 +5,7 @@ import { api, type Suchstand } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { auswahlton, gebietsfarbe, mischfarbe } from '../minispiele/eiland/farben';
-import { fuehlen, rumpeln } from '../minispiele/eiland/fuehlen';
+import { fuehlen, rumpeln } from '../fuehlen';
 import { Gelaende } from '../minispiele/eiland/Gelaende';
 import { BERG, WASSER, dreheRichtungen, gelaendeArt, uferMaske } from '../minispiele/eiland/gelaendeart';
 import { type Modus, type Punkt, laufe, treffer, zelleVon } from '../minispiele/eiland/gesten';
