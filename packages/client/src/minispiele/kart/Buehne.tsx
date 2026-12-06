@@ -14,6 +14,7 @@
  * - `Items` — Schneebälle, Ölflecken, Quallen, Wolken, Schild, Wirbel
  * - `Karts` — Karts, Fahrer, Funken, Gleitschirm, Rettungsmöwe
  * - `Kamera` — Kamera und fester Takt (1/60 s, höchstens sechs Nachholschritte)
+ * - `Wolkenwelt` — die ganze Welt der Wolkeninsel (statt Deko, Weide, Festschmuck, Rand)
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
@@ -25,7 +26,7 @@ import { NeutralToneMapping } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { Glanzlicht, STIMMUNG } from './buehne/Glanzlicht';
+import { Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
@@ -34,6 +35,7 @@ import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
 import { WeideDeko } from './buehne/Weide';
+import { Wolkenwelt } from './buehne/Wolkenwelt';
 import { Leistungswaechter } from './buehne/Leistung';
 import { QUALITAET } from './buehne/qualitaet';
 import { KartKlang } from './klang';
@@ -96,6 +98,9 @@ export function KartBuehne({
     }
     return [x / strecke.proben.length, z / strecke.proben.length];
   }, [strecke]);
+  // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
+  const wolke = strecke.plan.welt === 'wolke';
+  const s = wolke ? WOLKENTAG : STIMMUNG;
   return (
     <Canvas
       // Qualitätsstufe (G6): dpr höchstens 1,5, Schatten je nach Gerät; der Leistungswächter senkt bei Bedarf weiter.
@@ -103,19 +108,25 @@ export function KartBuehne({
       dpr={[1, QUALITAET.dpr]}
       camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }}
       // Neutral statt ACES: ACES entsättigt helle Flächen, das Bild wirkte milchig (Robin, 06.12.2026).
-      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: STIMMUNG.belichtung }}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: s.belichtung }}
     >
-      <color attach="background" args={[STIMMUNG.himmel.horizont]} />
-      <fog attach="fog" args={[STIMMUNG.dunst.farbe, STIMMUNG.dunst.von, STIMMUNG.dunst.bis]} />
-      <Glanzlicht rennen={rennen} />
+      <color attach="background" args={[s.himmel.horizont]} />
+      <fog attach="fog" args={[s.dunst.farbe, s.dunst.von, s.dunst.bis]} />
+      <Glanzlicht rennen={rennen} s={s} />
       <Leistungswaechter />
-      <Himmel mitte={mitte} abend={STIMMUNG.himmel} />
-      <Wolken mitte={mitte} />
+      <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} />
+      <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
-      <Deko strecke={strecke} />
-      <WeideDeko strecke={strecke} />
-      <Festschmuck strecke={strecke} />
-      <Rand strecke={strecke} />
+      {wolke ? (
+        <Wolkenwelt strecke={strecke} mitte={mitte} />
+      ) : (
+        <>
+          <Deko strecke={strecke} />
+          <WeideDeko strecke={strecke} />
+          <Festschmuck strecke={strecke} />
+          <Rand strecke={strecke} />
+        </>
+      )}
       <Wuerfel rennen={rennen} />
       <Hindernisse rennen={rennen} />
       <Items rennen={rennen} />

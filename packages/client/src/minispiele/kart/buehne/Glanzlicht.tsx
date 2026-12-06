@@ -100,6 +100,25 @@ function mitProbe(s: Stimmung): Stimmung {
 export const STIMMUNG = mitProbe(GOLDENE_STUNDE);
 
 /**
+ * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst
+ * hat die Farbe des Horizonts und setzt spät ein — man soll die Wolkenburg
+ * vom Start aus sehen, und das Wolkenmeer läuft nahtlos in den Himmel über.
+ * Die Halbkugel ist unten hell: Das Licht kommt von den Wolken zurück.
+ */
+export const WOLKENTAG: Stimmung = mitProbe({
+  belichtung: 1.0,
+  sonne: { farbe: '#fff0d8', staerke: 3.0, von: [-30, 40, 18] },
+  fuell: { farbe: '#c4d8ff', staerke: 0.6 },
+  halbkugel: { oben: '#d2e8ff', unten: '#f4ead6', staerke: 0.6 },
+  glanz: 0.6,
+  dunst: { farbe: '#e4eff9', von: 240, bis: 950 },
+  himmel: { oben: '#3c78d2', mitte: '#8cc0ee', horizont: '#e4eff9', sonne: '#fff2cc', richtung: [-30, 22, 18] },
+  // Schwach und erst spät: Das sonnige Wolkenmeer ist überall hell, mit dem Burghof-Glühen wurde alles milchig.
+  bloom: { staerke: 0.22, radius: 0.4, schwelle: 1.4 },
+  farbe: { saett: 1.1, kurve: 0.34, warm: 0.02, kuehl: 0.025, vignette: 0.28 },
+});
+
+/**
  * Farbpass nach dem Tonemapping (also im Bildraum): Sättigung, eine weiche
  * S-Kurve statt linearem Kontrast (der hätte Lichter abgeschnitten),
  * Split-Toning und eine Vignette, die zum Rand hin warm abdunkelt.
