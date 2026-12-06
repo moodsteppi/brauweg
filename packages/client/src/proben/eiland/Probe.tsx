@@ -4,7 +4,7 @@
  * Eine Karte gibt es nur mit Tisch, und den kann die Sichtprobe weder
  * aufmachen noch bespielen. Deshalb zeichnet diese Seite die ECHTE Karte des
  * Bildschirms mit einer festen Sicht: 10 × 10 mit See, Bergen, einem Fluss
- * mit Bruecke, zwei Gebieten und zwei Haeusern, mitten in Runde 7.
+ * mit zwei Bruecken (gerade und am Knick), zwei Gebieten und zwei Haeusern, mitten in Runde 7.
  *
  *   sitz    0 · 1 — als Sitz 1 steht die Karte gedreht (eigene Ecke unten links)
  *   frist   Sekunden bis zum Rundenende (Vorgabe 40; 6 zeigt den roten Ring)
@@ -60,6 +60,8 @@ for (const [z, s, b] of lauf) {
   fluss[at(z, s)] = b;
 }
 bruecke[at(2, 6)] = true;
+// Und eine am Knick: Sie muss diagonal von Ufer zu Ufer fuehren.
+bruecke[at(3, 6)] = true;
 for (let z = 6; z < 10; z++) for (let s = 0; s < 4; s++) if (gelaende[at(z, s)] === 0) besitzer[at(z, s)] = 0;
 for (let z = 0; z < 3; z++) for (let s = 7; s < 10; s++) if (gelaende[at(z, s)] === 0) besitzer[at(z, s)] = 1;
 besitzer[at(2, 6)] = 1;
