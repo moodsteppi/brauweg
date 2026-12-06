@@ -42,6 +42,8 @@ let kalenderFrei: ReadonlySet<string> | null = null;
 /** Was die Kalender-Sperre betrifft: Spiele und Solo-Spiele — nicht Shop, Clan, Profil, Lernpfad. */
 const KEIN_SPIEL: ReadonlySet<string> = new Set([
   'clankrieg', 'clanchat', 'shop', 'abstimmung', 'profilbild', 'figur', 'geburtstag', 'startseite-gruppe', 'lernpfad',
+  // Controller (eingabe/belegung.ts) sind kein Spiel, sondern eine Eingabeart; nur der Umfang schaltet sie.
+  'controller',
 ]);
 
 export function setzeKalenderFrei(liste: readonly string[] | null | undefined): void {

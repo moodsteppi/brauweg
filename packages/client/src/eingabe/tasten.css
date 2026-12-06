@@ -1,0 +1,41 @@
+/* Tastenbelegung (eingabe/Tastenbelegung.tsx): die Knöpfe sind die gemalten
+   Hub-Knöpfe (.hb-kn), hier steht nur die Anordnung. */
+.tb-spiele {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tb-tabelle {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.tb-zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.tb-tabelle.is-ohne-pad .tb-zeile {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.tb-kopf {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.tb-zeile > span:first-child {
+  font-weight: 800;
+}
+:is(.hb, .spe) .hb-kn.tb-taste {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.hb, .spe) .hb-kn.tb-zurueck {
+  width: 100%;
+}

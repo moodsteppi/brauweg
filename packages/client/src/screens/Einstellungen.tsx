@@ -12,6 +12,7 @@ import {
 } from '../klang';
 import { inApp } from '../laufzeit';
 import { HbBlatt } from './HbBlatt';
+import { TastenbelegungAbschnitt } from '../eingabe/Tastenbelegung';
 
 /**
  * Anmeldearten (Apple, Google) — nachgeladen: Dieses Blatt haengt am
@@ -138,6 +139,9 @@ export function EinstellungenBlatt({
               <SprachWahl neu />
             </div>
           </section>
+
+          {/* Robin, 07.12.2026: Tasten und Controller je Spiel umbelegen (eingabe/). */}
+          <TastenbelegungAbschnitt />
 
           {inApp && (
             <Suspense fallback={null}>

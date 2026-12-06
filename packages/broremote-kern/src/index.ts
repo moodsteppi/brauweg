@@ -336,7 +336,10 @@ export class BroRaum {
         if (this.spiel !== 'brotanks') for (let i = this.sitze.length - 1; i >= 0; i--) if (this.sitze[i].bot) this.sitze.splice(i, 1);
         for (const s of this.sitze) s.bereit = !!s.bot;
       } else if ((n.art === 'starten' || n.art === 'spielen') && this.phase === 'lobby') {
-        if (!this.sitze.length || this.sitze.some(s => !s.bereit || !s.verbunden)) { this.fehler(v, 'Alle verbundenen Spieler müssen bereit sein.'); return; }
+        // Kartrennen fährt auch nur mit Controllern am Fernseher (`lokal`, Robin 07.12.2026): Die hängen am
+        // Gastgeber und haben keinen Sitz im Raum, also darf der Raum dann leer sein.
+        const nurPads = n.art === 'spielen' && this.spiel === 'kart' && ganz(n.lokal, 1, 4);
+        if ((!this.sitze.length && !nurPads) || this.sitze.some(s => !s.bereit || !s.verbunden)) { this.fehler(v, 'Alle verbundenen Spieler müssen bereit sein.'); return; }
         const tanks = n.art === 'spielen' && this.spiel === 'brotanks';
         if (tanks && this.sitze.length < 2) { this.fehler(v, 'Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.'); return; }
         if (tanks && n.karte !== undefined && !ganz(n.karte, 0, 4)) { this.fehler(v, 'Unbekanntes Schlachtfeld.'); return; }

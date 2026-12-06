@@ -1,0 +1,92 @@
+/**
+ * Controller lesen (Gamepad-Schnittstelle des Browsers, siehe belegung.ts).
+ *
+ * Die Schnittstelle meldet nichts von selbst, man fragt sie je Bild ab. Ein
+ * Controller taucht außerdem erst auf, nachdem einmal ein Knopf gedrückt
+ * wurde — das ist Absicht des Browsers (sonst ließe sich ein Gerät daran
+ * wiedererkennen), deshalb heißt es überall „drück einen Knopf".
+ */
+
+import { useEffect, useRef } from 'react';
+
+import { belegung, type PadTaste } from './belegung';
+
+/** Unter diesem Ausschlag zählt ein Stick als Mitte — alte Controller zittern. */
+const TOTZONE = 0.18;
+
+export function padsJetzt(): Gamepad[] {
+  try {
+    return [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
+  } catch {
+    return [];
+  }
+}
+
+export function padNachIndex(index: number): Gamepad | null {
+  return padsJetzt().find((p) => p.index === index) ?? null;
+}
+
+/** Wie weit ist eine Belegung gedrückt, 0 bis 1 (Sticks stufenlos, Knöpfe 0 oder 1, Trigger dazwischen). */
+export function staerke(pad: Gamepad, t: PadTaste): number {
+  if ('knopf' in t) {
+    const k = pad.buttons[t.knopf];
+    // Trigger melden ihren Weg in `value`; ein Knopf ohne Wert (manche Controller) zählt über `pressed`.
+    return k ? (k.value > 0 ? k.value : k.pressed ? 1 : 0) : 0;
+  }
+  const wert = (pad.axes[t.achse] ?? 0) * t.richtung;
+  return wert <= TOTZONE ? 0 : Math.min(1, (wert - TOTZONE) / (1 - TOTZONE));
+}
+
+export function gedrueckt(pad: Gamepad, liste: readonly PadTaste[]): boolean {
+  return liste.some((t) => staerke(pad, t) > 0.5);
+}
+
+/** Irgendeine Eingabe am Controller — fürs Neu-Belegen in den Einstellungen. */
+export function ersteEingabe(pad: Gamepad): PadTaste | null {
+  for (let k = 0; k < pad.buttons.length; k++) if (pad.buttons[k]!.pressed) return { knopf: k };
+  for (let a = 0; a < pad.axes.length; a++) {
+    const v = pad.axes[a] ?? 0;
+    if (Math.abs(v) > 0.7) return { achse: a, richtung: v < 0 ? -1 : 1 };
+  }
+  return null;
+}
+
+export interface KartPad {
+  /** −1 bis 1, stufenlos am Stick. */
+  lenken: number;
+  drift: boolean;
+  bremse: boolean;
+  item: boolean;
+}
+
+/** Was ein Controller gerade fürs Kartrennen meldet, nach der eingestellten Belegung. */
+export function kartVomPad(pad: Gamepad): KartPad {
+  const b = belegung('kart');
+  const links = Math.max(0, ...b.links!.pad.map((t) => staerke(pad, t)));
+  const rechts = Math.max(0, ...b.rechts!.pad.map((t) => staerke(pad, t)));
+  return {
+    lenken: Math.max(-1, Math.min(1, rechts - links)),
+    drift: gedrueckt(pad, b.drift!.pad),
+    bremse: gedrueckt(pad, b.bremse!.pad),
+    item: gedrueckt(pad, b.item!.pad),
+  };
+}
+
+/**
+ * Einmal je Bild die Controller abfragen, solange `an`. Der Rückruf steht in
+ * einem Ref: Ein neuer Rückruf je Rendern startete sonst die Schleife neu.
+ */
+export function usePadSchleife(an: boolean, jeBild: (pads: Gamepad[]) => void): void {
+  const rueckruf = useRef(jeBild);
+  rueckruf.current = jeBild;
+  useEffect(() => {
+    if (!an || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    let bild = 0;
+    const lauf = (): void => {
+      rueckruf.current(padsJetzt());
+      bild = requestAnimationFrame(lauf);
+    };
+    bild = requestAnimationFrame(lauf);
+    return () => cancelAnimationFrame(bild);
+  }, [an]);
+}
