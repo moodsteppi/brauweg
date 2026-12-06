@@ -277,4 +277,36 @@ describe('LektionSpieler', () => {
     expect(screen.getByText('Richtig!')).toBeTruthy();
     expect(screen.getByText('Beide Pik-Karten gehen.')).toBeTruthy();
   });
+
+  it('Tutorial: ohne Serie und Belohnung, weiter zur nächsten Lektion', async () => {
+    lektionFertig.mockResolvedValue({ ...TAG, belohnung: true });
+    const onNaechste = vi.fn();
+    render(
+      <LektionSpieler
+        lektionId="probe"
+        deck={DECKS[0]!}
+        onClose={vi.fn()}
+        onGeschafft={vi.fn()}
+        onUebung={vi.fn()}
+        onAnziehen={vi.fn()}
+        tutorial={{ nr: 2, von: 7, bild: '/hub/banner-doppelkopf.webp', onNaechste }}
+      />,
+    );
+    expect(await screen.findByText('Erst lesen.')).toBeTruthy();
+    expect(screen.getByLabelText('Lektion 2 von 7')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    fireEvent.click(screen.getByRole('group', { name: 'Deine Karten' }).querySelectorAll('button')[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    });
+
+    expect(await screen.findByText('Lektion geschafft!')).toBeTruthy();
+    // Keine Flamme, keine Serie, kein Lern-Meister — auch wenn der Server eine Belohnung meldet.
+    expect(screen.queryByText(/Serie|Tage am Stück|Lern-Meister/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gleich anziehen' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nächste Lektion' }));
+    expect(onNaechste).toHaveBeenCalledTimes(1);
+  });
 });

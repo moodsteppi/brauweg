@@ -16,13 +16,57 @@ export type Zettel = ReadonlyMap<number, number>;
 
 export const LEER: Zettel = new Map();
 
-/** Die Felder, auf die man in dieser Runde legen darf — fertig aus der Sicht. */
-export function zieleAus(sicht: {
-  readonly waehlbar: readonly number[];
-  readonly angreifbar?: readonly number[];
-  readonly verstaerkbar?: readonly number[];
-}): Set<number> {
-  return new Set([...sicht.waehlbar, ...(sicht.angreifbar ?? []), ...(sicht.verstaerkbar ?? [])]);
+/** Kettenfelder aus der Sicht: Feld -> vordere Felder, an denen es haengt. */
+export type Kette = Readonly<Record<number, readonly number[]>>;
+
+/**
+ * Die Felder, auf die man in dieser Runde legen darf — fertig aus der Sicht.
+ *
+ * Mit `zettel` kommen die KETTENFELDER dazu, deren vorderes Feld schon auf
+ * dem Zettel steht (seit dem 06.12.2026, zweite Regelrunde). Welche das
+ * sind, sagt die Sicht (`kette`); hier wird nur nachgeschlagen, nicht
+ * gezaehlt.
+ */
+export function zieleAus(
+  sicht: {
+    readonly waehlbar: readonly number[];
+    readonly angreifbar?: readonly number[];
+    readonly verstaerkbar?: readonly number[];
+    readonly kette?: Kette;
+  },
+  zettel: Zettel = LEER,
+): Set<number> {
+  const raus = new Set([...sicht.waehlbar, ...(sicht.angreifbar ?? []), ...(sicht.verstaerkbar ?? [])]);
+  for (const platz of kettenZiele(sicht.kette, zettel)) raus.add(platz);
+  return raus;
+}
+
+/** Die Kettenfelder, die mit diesem Zettel gerade Ziel sind. */
+export function kettenZiele(kette: Kette | undefined, zettel: Zettel): number[] {
+  const raus: number[] = [];
+  for (const [platz, vorne] of Object.entries(kette ?? {})) {
+    if (vorne.some((v) => zettel.has(v))) raus.push(Number(platz));
+  }
+  return raus;
+}
+
+/**
+ * Kettenfelder ohne vorderes Feld vom Zettel nehmen.
+ *
+ * Wer das vordere Feld abraeumt, dem haengt das hintere in der Luft — der
+ * Server wiese den ganzen Zettel ab („Feld liegt nicht am eigenen Rand").
+ * Lieber hier still mitnehmen, was ohnehin nicht gelten koennte.
+ */
+export function bereinige(zettel: Zettel, kette: Kette | undefined): Zettel {
+  if (!kette) return zettel;
+  let neu: Map<number, number> | null = null;
+  for (const platz of zettel.keys()) {
+    const vorne = kette[platz];
+    if (!vorne || vorne.some((v) => zettel.has(v))) continue;
+    neu ??= new Map(zettel);
+    neu.delete(platz);
+  }
+  return neu ?? zettel;
 }
 
 export function summe(zettel: Zettel): number {

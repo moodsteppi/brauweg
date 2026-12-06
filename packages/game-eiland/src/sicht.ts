@@ -89,6 +89,12 @@ export interface EilandSicht {
   readonly umkaempft: readonly boolean[];
   /** Bruecke je Platz: ein eingenommenes Flussfeld. */
   readonly bruecke: readonly boolean[];
+  /**
+   * Halbe Bruecke je Platz: der Sitz, der auf diesem Fluss schon eine Kachel
+   * Baufortschritt liegen hat, sonst null (zweite Regelrunde, 06.12.2026).
+   * Beide sehen ihn — er liegt offen auf der Karte, wie jede Bruecke.
+   */
+  readonly bau: readonly (number | null)[];
   readonly punkte: Readonly<Record<number, number>>;
   readonly gesammelt: Readonly<Record<number, number>>;
   /** Felder je Runde, je Sitz. Oeffentlich, siehe oben. */
@@ -108,6 +114,14 @@ export interface EilandSicht {
    * sie (ausser auf einer Bruecke — dort nur Verteidigung).
    */
   readonly verstaerkbar: readonly number[];
+  /**
+   * KETTE: freies Land eine Reihe hinter dem Rand, je Feld die Randziele, an
+   * denen es haengt (siehe `ziele` in partie.ts). Ein Kettenfeld ist Ziel,
+   * sobald eines seiner vorderen Felder auf dem Zettel steht — der
+   * Bildschirm schlaegt das hier nach, statt Nachbarn zu zaehlen. Leer nach
+   * der Abgabe und fuer Zuschauer.
+   */
+  readonly kette: Readonly<Record<number, readonly number[]>>;
   /**
    * Was ein Feld den eigenen Sitz ohne Gegenwehr kostet, damit etwas geschieht
    * (Einnehmen 1, Fluss ohne Bruecke 2, Erobern 2, Bruecke 1, Verstaerken 2),
@@ -137,7 +151,7 @@ function grundsicht(
   ich: number | null,
 ): Omit<
   EilandSicht,
-  'wahl' | 'waehlbar' | 'angreifbar' | 'verstaerkbar' | 'preis'
+  'wahl' | 'waehlbar' | 'angreifbar' | 'verstaerkbar' | 'kette' | 'preis'
 > {
   const kontingente: Record<number, number> = {};
   const bereit: Record<number, boolean> = {};
@@ -158,6 +172,7 @@ function grundsicht(
     stufe: partie.stufe,
     umkaempft: partie.umkaempft,
     bruecke: partie.bruecke,
+    bau: partie.bau ?? partie.besitzer.map(() => null),
     letzte: partie.letzte,
     punkte: partie.punkte,
     gesammelt: partie.gesammelt,
@@ -185,6 +200,7 @@ export function sichtFuer(partie: EilandPartie, sitz: number): EilandSicht {
     waehlbar: waehlbare(partie, sitz),
     angreifbar: partie.bereit[sitz] ? [] : [...ziele(partie, sitz).angreifen],
     verstaerkbar: partie.bereit[sitz] ? [] : [...ziele(partie, sitz).eigene],
+    kette: partie.bereit[sitz] ? {} : ziele(partie, sitz).kette,
     preis: partie.gelaende.map((_, platz) => preis(partie, sitz, platz)),
   };
 }
@@ -201,6 +217,7 @@ export function zuschauerSicht(partie: EilandPartie): EilandSicht {
     waehlbar: [],
     angreifbar: [],
     verstaerkbar: [],
+    kette: {},
     preis: partie.gelaende.map(() => 0),
   };
 }

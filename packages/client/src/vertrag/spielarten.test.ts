@@ -5,6 +5,7 @@ import { easypoker } from '@brauweg/game-easypoker';
 import { eiland } from '@brauweg/game-eiland';
 import { filler } from '@brauweg/game-filler';
 import { golf } from '@brauweg/game-golf';
+import { kart } from '@brauweg/game-kart';
 import { partykiste } from '@brauweg/game-partykiste';
 import { skat } from '@brauweg/game-skat';
 import { wizard } from '@brauweg/game-wizard';
@@ -27,7 +28,7 @@ import { SPIELART_BILDER_VORHANDEN, spielartBild } from '../spielarten/bilder';
  * dort); hier kommen Englisch und die Bilder dazu.
  */
 
-const MODULE = [brochess, cambio, doppelkopf, easypoker, eiland, filler, golf, partykiste, skat, wizard];
+const MODULE = [brochess, cambio, doppelkopf, easypoker, eiland, filler, golf, kart, partykiste, skat, wizard];
 
 /** Spiele, deren Karte gezeichnet wird statt geladen (Vorschaubrett, Bahnminiatur). */
 const GEZEICHNET = new Set(['filler', 'golf']);

@@ -4,7 +4,7 @@
  * Eine Karte gibt es nur mit Tisch, und den kann die Sichtprobe weder
  * aufmachen noch bespielen. Deshalb zeichnet diese Seite die ECHTE Karte des
  * Bildschirms mit einer festen Sicht: 10 × 10 mit See, Bergen, einem Fluss
- * mit Bruecke, zwei Gebieten und zwei Haeusern, mitten in Runde 7.
+ * mit zwei Bruecken (gerade und am Knick), zwei Gebieten und zwei Haeusern, mitten in Runde 7.
  *
  *   sitz    0 · 1 — als Sitz 1 steht die Karte gedreht (eigene Ecke unten links)
  *   frist   Sekunden bis zum Rundenende (Vorgabe 40; 6 zeigt den roten Ring)
@@ -60,6 +60,8 @@ for (const [z, s, b] of lauf) {
   fluss[at(z, s)] = b;
 }
 bruecke[at(2, 6)] = true;
+// Und eine am Knick: Sie muss diagonal von Ufer zu Ufer fuehren.
+bruecke[at(3, 6)] = true;
 for (let z = 6; z < 10; z++) for (let s = 0; s < 4; s++) if (gelaende[at(z, s)] === 0) besitzer[at(z, s)] = 0;
 for (let z = 0; z < 3; z++) for (let s = 7; s < 10; s++) if (gelaende[at(z, s)] === 0) besitzer[at(z, s)] = 1;
 besitzer[at(2, 6)] = 1;
@@ -130,6 +132,8 @@ const sicht: EilandSicht = {
   zuschauer: false,
   flussRichtungen: fluss,
   bruecke,
+  bau: new Array<number | null>(S * S).fill(null),
+  kette: {},
 };
 for (const p of waehlbar) preis[p] = gelaende[p] === 3 && !bruecke[p] ? 2 : 1;
 for (const p of angreifbar) preis[p] = bruecke[p] ? 1 : 2;
@@ -160,24 +164,24 @@ function Huelle(): React.JSX.Element {
         const posten = angreifbar[0] ?? at(5, 1);
         const felder: NonNullable<EilandSicht['letzte']>['felder'] = [];
         if (a !== undefined) {
-          felder.push({ platz: a, gebote: { [sitz]: 1 }, ergebnis: 'eingenommen', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
+          felder.push({ platz: a, gebote: { [sitz]: 1 }, ergebnis: 'eingenommen', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false }, kettenbruch: [] });
           neu.besitzer[a] = sitz;
           neu.stufe[a] = 1;
         }
         if (b !== undefined) {
-          felder.push({ platz: b, gebote: { [sitz]: 1, [gegnerVon]: 1 }, ergebnis: 'umkaempft', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: null, stufe: 0, umkaempft: true } });
+          felder.push({ platz: b, gebote: { [sitz]: 1, [gegnerVon]: 1 }, ergebnis: 'umkaempft', vorher: { besitzer: null, stufe: 0, umkaempft: false }, nachher: { besitzer: null, stufe: 0, umkaempft: true }, kettenbruch: [] });
           neu.umkaempft[b] = true;
         }
-        felder.push({ platz: posten, gebote: { [sitz]: 3, [gegnerVon]: 1 }, ergebnis: 'erobert', vorher: { besitzer: gegnerVon, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
+        felder.push({ platz: posten, gebote: { [sitz]: 3, [gegnerVon]: 1 }, ergebnis: 'erobert', vorher: { besitzer: gegnerVon, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false }, kettenbruch: [] });
         neu.besitzer[posten] = sitz;
         const v = verstaerkbar[0];
         if (v !== undefined) {
-          felder.push({ platz: v, gebote: { [sitz]: 2 }, ergebnis: 'verstaerkt', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 2, umkaempft: false } });
+          felder.push({ platz: v, gebote: { [sitz]: 2 }, ergebnis: 'verstaerkt', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 2, umkaempft: false }, kettenbruch: [] });
           neu.stufe[v] = 2;
         }
         const w2 = verstaerkbar[3];
         if (w2 !== undefined) {
-          felder.push({ platz: w2, gebote: { [sitz]: 2, [gegnerVon]: 1 }, ergebnis: 'gebrochen', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false } });
+          felder.push({ platz: w2, gebote: { [sitz]: 2, [gegnerVon]: 1 }, ergebnis: 'gebrochen', vorher: { besitzer: sitz, stufe: 1, umkaempft: false }, nachher: { besitzer: sitz, stufe: 1, umkaempft: false }, kettenbruch: [] });
         }
         void c;
         felder.sort((x, y) => x.platz - y.platz);

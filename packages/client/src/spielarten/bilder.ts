@@ -57,6 +57,11 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'partykiste-eskalation',
   'partykiste-themenabend',
   'partykiste-team',
+  // 06.12.2026: Kartrennen-Strecken, gemalte Symbole wie die übrigen Spielarten (ChatGPT über codex exec,
+  // Originale: entwuerfe/kartrennen/spielarten/chatgpt). Die ersten Spielausschnitte passten nicht zum Rest.
+  'kart-zufall',
+  'kart-burghof',
+  'kart-wolkeninsel',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

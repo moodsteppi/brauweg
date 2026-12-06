@@ -24,11 +24,19 @@
  * der Saat der Partie: Dieselbe Partie ergibt denselben Bot (Grundsatz 1),
  * zwei Partien ergeben verschiedene.
  *
+ * Seit der zweiten Regelrunde (06.12.2026, abends) nutzt er auch die neuen
+ * Wege: KETTE (ein freies Feld hinter einem, das er einnimmt — aber nur, wo
+ * das vordere Feld nicht strittig ist, sonst sind die Kacheln dahinter
+ * verschenkt), BRUECKENBAU (eine Kachel auf einen Fluss, wenn die zweite
+ * nicht mehr in die Runde passt; der Preis in der Sicht kennt den eigenen
+ * Fortschritt) und UEBERSCHUSS (eine Kachel mehr auf ein freies Feld fern
+ * vom Gegner macht es sofort Stufe 2 — lohnend unter einem Haus).
+ *
  * Die Spielstaerke (`level`) wertet er nicht aus — ausdruecklich erlaubt (siehe
  * BotLevel in game-api).
  */
 
-import { istBegehbar } from './karte.js';
+import { FLUSS, istBegehbar } from './karte.js';
 import type { EilandAktion } from './partie.js';
 import type { EilandSicht } from './sicht.js';
 
@@ -76,6 +84,8 @@ interface Vorhaben {
   /** Kacheln, die er dafuer legen will. */
   readonly kacheln: number;
   readonly wert: number;
+  /** Nur bei einem Kettenfeld: das vordere Feld, das dafuer auf dem Zettel stehen muss. */
+  readonly anker?: number;
 }
 
 export function botZug(sicht: EilandSicht): EilandAktion {
@@ -136,6 +146,44 @@ export function botZug(sicht: EilandSicht): EilandAktion {
     if (strittig) wert += 2; // Was er nicht nimmt, nimmt der andere.
     const extra = strittig ? (haus(p) && ihrBudget >= 2 ? 2 : 1) : 0;
     vorhaben.push({ platz: p, kacheln: grund + extra, wert });
+    /*
+     * UEBERSCHUSS: Ein Haus abseits der Front gleich mit zwei Kacheln — ohne
+     * Gegengebot ist es dann sofort Stufe 2 und fuer immer seins. Nicht auf
+     * einem Fluss (Bruecken werden nie Stufe 2) und nicht, wo der Gegner
+     * mitbieten kann: Dort ist die zweite Kachel ohnehin schon eingeplant.
+     */
+    if (haus(p) && !strittig && gelaende[p] !== FLUSS) {
+      vorhaben.push({ platz: p, kacheln: grund + 1, wert: wert + 8 });
+    }
+    /*
+     * BRUECKENBAU: Ein Fluss kostet zwei. Eine Kachel darauf bleibt als
+     * Fortschritt liegen — so kommt er auch dann ueber den Fluss, wenn in
+     * dieser Runde nur eine uebrig ist. Etwas weniger wert als die ganze
+     * Bruecke, damit er sie nicht absichtlich streckt.
+     */
+    if (grund >= 2 && !strittig) {
+      vorhaben.push({ platz: p, kacheln: 1, wert: (wert * 0.6) / grund });
+    }
+  }
+
+  /*
+   * KETTE: ein freies Feld hinter einem Randziel. Lohnend, wo dahinter ein
+   * Haus liegt oder viel offenes Land. Nur an einem vorderen Feld, das er
+   * sicher bekommt — nicht strittig, kein Fluss ohne eigene Planung —, und
+   * nur als Zusatz: Die Kacheln dahinter verfallen, wenn das vordere Feld
+   * scheitert.
+   */
+  const kette = new Map<number, number[]>();
+  for (const [platz, anker] of Object.entries(sicht.kette)) kette.set(Number(platz), [...anker]);
+  for (const [p, anker] of kette) {
+    if (amGegner(p) || sicht.umkaempft[p] === true) continue;
+    const sichererAnker = anker.find(
+      (a) => freiesLand(a) && !amGegner(a) && sicht.umkaempft[a] !== true && (sicht.preis[a] ?? 1) === 1,
+    );
+    if (sichererAnker === undefined) continue;
+    let wert = 2 + offenheit(p);
+    if (haus(p)) wert += 30;
+    vorhaben.push({ platz: p, kacheln: sicht.preis[p] ?? 1, wert, anker: sichererAnker });
   }
 
   /*
@@ -201,12 +249,21 @@ export function botZug(sicht: EilandSicht): EilandAktion {
     .map((v) => ({ ...v, schluessel: (v.wert / v.kacheln) * (0.75 + 0.5 * zufall()) }))
     .sort((a, b) => b.schluessel - a.schluessel || a.platz - b.platz);
 
+  /*
+   * Je Feld zaehlt nur das erste (beste) Vorhaben. Ein Kettenfeld bringt
+   * sein vorderes Feld mit, falls das noch nicht auf dem Zettel steht — und
+   * kostet dann beides zusammen.
+   */
   const zettel = new Map<number, number>();
   let rest = meinBudget;
   for (const v of gereiht) {
-    if (v.kacheln <= 0 || v.kacheln > rest) continue;
+    if (zettel.has(v.platz) || v.kacheln <= 0) continue;
+    const vorne = v.anker !== undefined && !zettel.has(v.anker) ? v.anker : null;
+    const vornePreis = vorne === null ? 0 : (sicht.preis[vorne] ?? 1);
+    if (v.kacheln + vornePreis > rest) continue;
+    if (vorne !== null) zettel.set(vorne, vornePreis);
     zettel.set(v.platz, v.kacheln);
-    rest -= v.kacheln;
+    rest -= v.kacheln + vornePreis;
   }
 
   /*

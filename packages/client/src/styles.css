@@ -16010,6 +16010,23 @@ span.hub-angebot-art.poker-jeton-stapel {
     inset 0 0 0 1px rgba(0, 0, 0, 0.18);
   pointer-events: none;
 }
+/* Halbe Brücke (Baufortschritt, zweite Regelrunde 06.12.2026): ein Steg in
+   der Farbe des Bauherrn quer über die halbe Feldbreite — angefangen, nicht
+   fertig. Die Farbe steht inline (--ei-bau). Platzhalter, bis die
+   Brückengrafik eine halbe Fassung bekommt. */
+.ei-halbbruecke {
+  position: absolute;
+  left: 8%;
+  width: 46%;
+  top: 42%;
+  height: 16%;
+  background: var(--ei-bau, #b08850);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-left: none;
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
 /* Umkämpft: halb und halb, aufgehellt (die Farben stehen inline). Eine
    feine Mittellinie trennt die Hälften auch dort, wo zwei Töne sich ähneln. */
 .ei-feld[data-umkaempft]::after {
@@ -16092,6 +16109,18 @@ span.hub-angebot-art.poker-jeton-stapel {
   60% { transform: scale(1.06); filter: brightness(1.1); }
   100% { transform: scale(1); filter: none; }
 }
+/* Verfestigen: Ein Feld, das man gesetzt UND bekommen hat, springt nicht
+   erst leer und dann voll, sondern die Gebietsfarbe läuft unter der Tönung
+   der Auswahl ein (Eiland.tsx hält die Tönung dafür im Ergebnis fest). Ohne
+   Umschlag-Sprung: Das Feld war ja schon meins, es wird nur fest. */
+.ei-feld[data-verfestigt] {
+  transition: background-color 360ms ease-out, box-shadow 160ms ease;
+  animation: ei-verfestigen 420ms ease-out;
+}
+@keyframes ei-verfestigen {
+  0% { filter: brightness(1.18) saturate(0.85); }
+  100% { filter: none; }
+}
 .ei-feld[data-ergebnis='gehalten'] { animation: ei-wanken 380ms ease-out; }
 @keyframes ei-wanken {
   0%, 100% { transform: none; }
@@ -16139,6 +16168,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 @media (prefers-reduced-motion: reduce) {
   .ei-feld[data-ringen]::before,
   .ei-feld[data-ergebnis],
+  .ei-feld[data-verfestigt],
   .ei-feld[data-ergebnis] .ei-befestigung,
   .ei-feld[data-ergebnis]::after,
   .ei-karte[data-bebt] { animation: none; }
