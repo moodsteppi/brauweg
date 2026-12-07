@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { Spielart } from '../api';
 import { t } from '../i18n';
-import { SpielartKarten } from './SpielartKarten';
+import { SpielartKarten, bekannteSpielarten } from './SpielartKarten';
 
 /*
  * Spielartkarten nach Bildschirmhöhe (Robin, 28.11.2026 abends): klein eine
@@ -47,5 +47,18 @@ describe('Spielartkarten', () => {
     const raster = screen.getByRole('group', { name: 'Spielart' });
     expect(raster).toHaveClass('is-wisch');
     expect(raster).not.toHaveClass('is-fest');
+  });
+});
+
+describe('bekannteSpielarten', () => {
+  it('blendet Spielarten aus, die der Client nicht beschriften kann', () => {
+    // So kam es am 07.12.2026 in der App an: Server mit neuer Strecke, Client ohne deren Namen.
+    const liste = [{ id: 'burghof' }, { id: 'gibtsnochnicht' }];
+    expect(bekannteSpielarten('kart', liste).map((a) => a.id)).toEqual(['burghof']);
+  });
+
+  it('lässt die Liste stehen, wenn er keine einzige kennt', () => {
+    const liste = [{ id: 'a' }, { id: 'b' }];
+    expect(bekannteSpielarten('gibtsnicht', liste)).toEqual(liste);
   });
 });
