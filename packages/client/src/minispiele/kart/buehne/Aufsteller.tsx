@@ -43,6 +43,22 @@ export interface Aufstellung {
   dreh?: number;
 }
 
+/**
+ * Fußhöhe eines Aufstellers am Hang: die tiefste Geländehöhe unter seiner ganzen Breite, nicht nur unter der
+ * Mitte. Das Bild dreht sich zur Kamera, und von der Seite gesehen hing die hangabwärts liegende Hälfte in der
+ * Luft — in der Bucht ein halber Ruinenbogen gleich am Start (Robin, 07.12.2026).
+ */
+export function fussAmHang(hoehe: (x: number, z: number) => number, x: number, z: number, halbeBreite: number): number {
+  let tief = hoehe(x, z);
+  for (const anteil of [0.5, 1]) {
+    for (let k = 0; k < 8; k += 1) {
+      const w = (k / 8) * Math.PI * 2;
+      tief = Math.min(tief, hoehe(x + Math.cos(w) * halbeBreite * anteil, z + Math.sin(w) * halbeBreite * anteil));
+    }
+  }
+  return tief;
+}
+
 function billboardStoff(t: Texture): MeshBasicMaterial {
   const m = new MeshBasicMaterial({ map: t, alphaTest: 0.5, fog: true });
   m.onBeforeCompile = (s) => {
