@@ -22,6 +22,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import { eckeVon, farbeVon } from './eckenplan';
+import { rechteckImLayout } from '../../pc-gross';
 
 export function Ecken({
   sitze,
@@ -61,7 +62,7 @@ export function Ecken({
       letzterOrt.current = null;
       return;
     }
-    const kasten = puck.getBoundingClientRect();
+    const kasten = rechteckImLayout(puck);
     const jetzt = { x: kasten.left, y: kasten.top };
     const vorher = letzterOrt.current;
     letzterOrt.current = jetzt;

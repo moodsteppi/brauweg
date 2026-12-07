@@ -133,6 +133,12 @@
      Hintergrund sein“): kein Kasten, randlos über die ganze Breite, unter die
      Knöpfe oben gezogen, und an allen Kanten weich ausgeblendet. */
   margin: -56px -14px -18px;
+  /* Seitlich abschneiden, nach oben nicht: Die Kachel des Pinguins ist mit
+     ihrem durchsichtigen Rand breiter als die Spalte (allein bis 1,45 × Breite,
+     lobby.ts). Ohne das bekam die rollende Seite eine Ueberbreite, und sobald
+     ein Knopf den Fokus bekam, rollte der ganze Start seitlich weg (07.12.).
+     `clip` statt `hidden`, weil hidden senkrecht mit abschnitte. */
+  overflow-x: clip;
 }
 :is(.sg, .gg) .sg-buehne::before {
   content: '';

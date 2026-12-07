@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { startAus, wischAuswerten, type Punkt } from './wisch';
+import { pcZoom } from '../../pc-gross';
 
 export interface ZielenProps {
   aktiv: boolean;
@@ -62,7 +63,8 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
     const b = flaeche.current?.getBoundingClientRect();
     return { links: b?.left ?? 0, oben: b?.top ?? 0, breite: b?.width ?? 360, hoehe: b?.height ?? 400 };
   };
-  const spurAus = (p: readonly Punkt[]) => p.slice(-24).map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ');
+  // Punkte in Bildschirmpixeln, die Spur-SVG zeichnet in Layout-Pixeln (PC-Zoom, pc-gross.ts).
+  const spurAus = (p: readonly Punkt[]) => { const z = pcZoom(); return p.slice(-24).map((q) => `${(q.x / z).toFixed(1)},${(q.y / z).toFixed(1)}`).join(' '); };
 
   const runter = (ev: React.PointerEvent<HTMLDivElement>) => {
     if (!aktiv || finger.current) return;

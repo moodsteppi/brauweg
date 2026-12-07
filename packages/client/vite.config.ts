@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+import { pcGrossPostcss } from './pc-gross.postcss';
+
 /**
  * Im Betrieb liefert der Server die gebauten Dateien selbst aus, dann gibt es
  * keinen zweiten Ursprung. In der Entwicklung laeuft Vite auf 5173 und reicht
@@ -11,6 +13,8 @@ import react from '@vitejs/plugin-react';
  */
 export default defineConfig({
   plugins: [react()],
+  // Bildschirmeinheiten durch den PC-Zoom teilen — Warum: pc-gross.postcss.ts.
+  css: { postcss: { plugins: [pcGrossPostcss()] } },
   resolve: {
     alias: {
       '@brauweg/building-kern': fileURLToPath(new URL('../building-kern/src/index.ts', import.meta.url)),

@@ -24,6 +24,7 @@ import { serverAdresse } from '../laufzeit';
 import { HelleKopfzeile } from '../kopfzeile';
 import { TurnClock } from '../tisch';
 import { GastHinweis } from '../tisch/GastHinweis';
+import { pcZoom, rechteckImLayout } from '../pc-gross';
 import { mitFett } from './ClanTeile';
 import { HbBlatt, useRueckfrage } from './HbBlatt';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
@@ -1311,7 +1312,10 @@ export function Brett({
   // Zeichnen liest das Element sie aus dem Ref, danach wird direkt gesetzt.
   const schwebeLage = useRef('');
   const schwebeAn = (x: number, y: number): void => {
-    schwebeLage.current = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    // x/y kommen in Bildschirmpixeln (Zeiger, Rechteck); gesetzt wird im
+    // am PC gezoomten Baum (pc-gross.ts).
+    const z = pcZoom();
+    schwebeLage.current = `translate(${x / z}px, ${y / z}px) translate(-50%, -50%)`;
     const el = schwebeRef.current;
     if (el) el.style.transform = schwebeLage.current;
   };
@@ -1415,8 +1419,9 @@ export function Brett({
         ? knopfRef.current
         : kopfRef.current?.querySelector(`.fl-spieler[data-sitz="${sitz}"] .fl-name`);
     if (!start || !ziel || typeof (ziel as HTMLElement).animate !== 'function') return;
-    const a = start.getBoundingClientRect();
-    const b = ziel.getBoundingClientRect();
+    // Layout-Pixel: Der Flieger haengt im (am PC gezoomten) Body.
+    const a = rechteckImLayout(start);
+    const b = rechteckImLayout(ziel);
     const flieger = document.createElement('span');
     flieger.className = 'fl-flugmauer';
     flieger.setAttribute('aria-hidden', 'true');

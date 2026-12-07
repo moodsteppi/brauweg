@@ -40,6 +40,44 @@
         window.addEventListener('resize', anpassen);
       })();
     </script>
+    <!-- PC: Die Handyspalte bleibt intern 30rem breit, waechst aber als Ganzes
+         mit der Fensterhoehe — sonst wird sie auf einem hohen Bildschirm zum
+         Handtuch (480 x 1300), und alles, was sich an der Hoehe ausrichtet
+         (Pinguin auf der Buehne), geraet ausser Verhaeltnis (Robin, 07.12.2026).
+         Ziel ist das iPhone-Verhaeltnis 9 : 19,5, also 1040 px Hoehe je 480 px
+         Breite. Verkleinert wird nie, und Handy, Tablet und App bleiben
+         unberuehrt (grober Zeiger). Ausschalten: ?pcgross=aus (bleibt gemerkt),
+         wieder an mit ?pcgross=an. Was CSS-zoom am Rest kostet, steht in
+         src/pc-gross.ts. -->
+    <script>
+      (function () {
+        var GRUND_HOEHE = 1040;
+        var html = document.documentElement;
+        try {
+          var wahl = new URLSearchParams(location.search).get('pcgross');
+          if (wahl === 'aus') localStorage.setItem('brauweg.pcgross', 'aus');
+          if (wahl === 'an') localStorage.removeItem('brauweg.pcgross');
+          if (localStorage.getItem('brauweg.pcgross') === 'aus') return;
+        } catch (e) {}
+        function anpassen() {
+          var pc = window.matchMedia && matchMedia('(pointer: fine) and (hover: hover)').matches;
+          var faktor = 1;
+          if (pc && !html.classList.contains('tablet') && window.innerWidth >= 700) {
+            faktor = Math.min(1.8, window.innerHeight / GRUND_HOEHE, (window.innerWidth * 0.95) / 480);
+            faktor = Math.floor(faktor * 100) / 100;
+          }
+          if (faktor < 1.04) faktor = 1;
+          var alt = html.style.getPropertyValue('--pc-zoom');
+          if (alt === String(faktor) || (!alt && faktor === 1)) return;
+          html.classList.toggle('pc-gross', faktor > 1);
+          html.style.zoom = faktor > 1 ? String(faktor) : '';
+          if (faktor > 1) html.style.setProperty('--pc-zoom', String(faktor));
+          else html.style.removeProperty('--pc-zoom');
+        }
+        anpassen();
+        window.addEventListener('resize', anpassen);
+      })();
+    </script>
     <meta name="theme-color" content="#1a3f7a" />
     <meta
       name="description"
