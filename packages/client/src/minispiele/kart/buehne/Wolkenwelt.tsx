@@ -539,6 +539,28 @@ export function torAnfang(strecke: Strecke): Abtastung | null {
   return p[k]!;
 }
 
+/**
+ * Stirnwand am Ende der Thronhalle mit einem Tor, so breit wie die Fahrbahn. Bis zum 08.12.2026 hörten Wände, Decke
+ * und Dach dort einfach auf: Man sah aus der Halle auf Himmel und Stadt, und von der Wendel aus standen die
+ * Hallenwände als dünne Scheiben da („wände fehlen“, Robin). Drei Flächen: links und rechts vom Tor, darüber der Sturz.
+ */
+function stirnwand(strecke: Strecke): BufferGeometry[] {
+  let ende: Abtastung | null = null;
+  for (const q of strecke.proben) if (q.art === 'burg') ende = q;
+  if (!ende) return [];
+  const e = ende;
+  // Linie quer über die Fahrbahn, von links nach rechts; ihr „quer“ zeigt dann längs der Strecke.
+  const aussen = e.halb + 3.1;
+  const tor = e.halb + 0.7;
+  const punkt = (quer: number, s: number): Abtastung => ({ ...e, x: e.x - e.tz * quer, z: e.z + e.tx * quer, tx: -e.tz, tz: e.tx, s, neigung: 0 });
+  const stueck = (von: number, bis: number, unten: number) =>
+    wand(
+      { proben: [punkt(von, 0), punkt(bis, bis - von)], ring: false, laenge: bis - von },
+      { quer: () => 0, unten: () => e.y + unten, oben: () => e.y + 12.6, nimm: () => true, uvLaengs: 4, uvHoch: 4 },
+    );
+  return [stueck(-aussen, -tor, -0.5), stueck(tor, aussen, -0.5), stueck(-tor, tor, 8.6)];
+}
+
 function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['umland', 'bande', 'mauer']);
   const haupt: Linie = useMemo(() => ({ proben: strecke.proben, ring: true, laenge: strecke.laenge }), [strecke]);
@@ -555,6 +577,7 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
       // „gegenüber vom Thron eine grüne Grasfläche, gehört da nicht hin“ (Robin, 07.12.2026).
       boden: [band(haupt, { von: (q) => -(q.halb + 2.5), bis: (q) => q.halb + 2.5, heben: 0.035, nimm: halle, uvQuer: 4, uvLaengs: 4 })],
       laeufer: [band(haupt, { von: () => -2.2, bis: () => 2.2, heben: 0.06, nimm: (q) => halle(q) || (q.art === 'tunnel' && torgang !== null && q.s >= torgang.s), uvQuer: 4, uvLaengs: 4 })],
+      stirn: stirnwand(strecke),
     };
   }, [haupt, strecke]);
   useEffect(
@@ -566,6 +589,11 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   );
   return (
     <group>
+      {geos.stirn.map((g, i) => (
+        <mesh key={`st${i}`} geometry={g} receiveShadow castShadow>
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton="#efe3cf" beidseitig />
+        </mesh>
+      ))}
       {[...geos.wand, ...geos.wandAussen].map((g, i) => (
         <mesh key={`w${i}`} geometry={g} receiveShadow castShadow>
           <Stoff kachel={kacheln.mauer} rau={0.95} ton="#efe3cf" />
@@ -746,7 +774,9 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     // auf der Fahrbahn, und die Kamera fuhr im Rundgang (07.12.) sekundenlang durch Laub und Topf.
     // Nur in die Breite ziehen, bis die Öffnung die Fahrbahn freigibt; Höhe und Tiefe bleiben.
     const breit = (2 * (q.halb + 0.4)) / BOGEN_OFFEN / (m * fuss.heckenbogen!.breite);
-    setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.1, mass: m, dreh: laengs(o), breit: Math.max(1, breit), lang: 1 });
+    // 0,5 tief: Der Belag fällt zum Rand hin ab, und die Kübel standen außen mit einem Lichtspalt darunter
+    // („schweben alle“, Robin, 08.12.2026).
+    setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.5, mass: m, dreh: laengs(o), breit: Math.max(1, breit), lang: 1 });
   }
   const garten = (s: number, quer: number, modell: Modell, m: number) => {
     const o = ortAufWeg(strecke, s, quer);
@@ -791,7 +821,10 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   if (tor && da('torhaus')) {
     const m = (2 * tor.halb + 4) / (0.62 * fuss.torhaus!.breite);
     const zurueck = zu(-tor.tx, -tor.tz);
-    setze('torhaus', { x: tor.x, y: tor.z, boden: tor.y - 0.15, mass: m, dreh: zurueck });
+    // 1,9 tiefer: Zugbrücke und Bohlenboden im Tor lagen sonst bis 1,8 über der Fahrbahn, und das Kart fuhr in
+    // ihnen statt auf ihnen („hat keine Hitbox“, Robin, 08.12.2026). Das Torhaus steht dafür tiefer im Boden, was
+    // man am Sockel nicht sieht.
+    setze('torhaus', { x: tor.x, y: tor.z, boden: tor.y - 2.05, mass: m, dreh: zurueck });
     const breit = fuss.torhaus!.breite * m;
     if (da('burgmauer')) {
       const mm = 11;
@@ -1095,7 +1128,9 @@ function wolkenAufsteller(strecke: Strecke, mitte: [number, number], plan: Plan,
     const teil = Math.floor(r() * 5);
     // Höchstens 70 % der Plattenbreite, sonst ragt das Bild seitlich über die Kante in die Luft.
     const hoehe = Math.min(10 + r() * 8, (t.mass * breite * 0.7) / WOLKE_ATLAS[teil]!.seiten);
-    aus.push({ x: t.x, z: t.y, y: (t.boden ?? 0) + t.mass - 0.4, teil, hoehe, spiegel: r() < 0.5 });
+    // Die Steinfläche der Platte liegt bei 0,64 ihrer Höhe, darüber stehen nur die Blumenbüsche. Mit „Höhe − 0,4“
+    // stand das Bild auf den Büschen, und der Tempel schwebte über der Platte (Robin, 08.12.2026: „schwebt“).
+    aus.push({ x: t.x, z: t.y, y: (t.boden ?? 0) + t.mass * 0.62, teil, hoehe, spiegel: r() < 0.5 });
   }
   for (let i = 0, versuch = 0; i < 30 && versuch < 400; versuch += 1) {
     const w = r() * Math.PI * 2;

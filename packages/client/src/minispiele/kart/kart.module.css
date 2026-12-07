@@ -172,6 +172,37 @@
 .pfeile button:active {
   background: rgba(255, 215, 90, 0.55);
 }
+/* Joystick: heller Ring, darin eine waagrechte Spur und der goldene Knauf. touch-action none, sonst scrollt iOS. */
+.knaufRing {
+  position: relative;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  background: rgba(20, 12, 5, 0.38);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.knaufSpur {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.knauf {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--k-gold), var(--k-gold-tief));
+  box-shadow: 0 4px 0 #a5740c, 0 8px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
 .neigenHinweis {
   padding: 8px 12px;
   border-radius: 12px;
