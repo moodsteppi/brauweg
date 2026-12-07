@@ -9,7 +9,8 @@ import { beginnen, botZug, geberWaehlt, naechsteRunde, punkte, spielen, type Ass
 import './schwimmen.css';
 
 const standardBlatt = deckById('pinguin');
-const figuren = ['basis', 'mia', 'robin', 'jonas', 'lea', 'tom', 'eisvogel'] as const;
+// Seit 07.12.2026 nur die drei Tripo-Bros; die alten Figuren gibt es als Skin nicht mehr.
+const figuren = ['basis', 'lebkuchen', 'astronaut'] as const;
 const status = (leben: number) => leben < 0 ? 'Ausgeschieden' : leben === 0 ? 'Schwimmt' : `${leben} Leben`;
 function Sitzwahl({ titel, wert, min, max, setzen }: {
   titel: string; wert: number; min: number; max: number; setzen: (n: number) => void;
