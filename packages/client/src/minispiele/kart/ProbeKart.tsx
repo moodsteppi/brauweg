@@ -34,6 +34,7 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
   const [lauf, setLauf] = useState(0);
   const [skin, setSkin] = useState(() => figurVonSkin(SKIN_PROBE ? `skin-${SKIN_PROBE}` : null));
   const [name, setName] = useState('Du');
+  const [geflogen, setGeflogen] = useState(AUTO);
   const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin));
   // Der eigene Skin fährt. Ohne Anmeldung (Probe) bleibt es beim Start-Pinguin.
   useEffect(() => {
@@ -73,11 +74,11 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
   const platz = plaetze(r)[r.ich] ?? r.fahrer.length;
 
   return (
-    <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={() => setPhase((p) => (p === 'rennen' ? 'ziel' : p))}>
-      {phase === 'start' && (
+    <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={() => setPhase((p) => (p === 'rennen' ? 'ziel' : p))} vorspann={{ ober: onZurueck ? 'Allein' : 'Probe' }} onVorspannEnde={() => setGeflogen(true)}>
+      {phase === 'start' && geflogen && (
         <div className={stil.blatt} data-unten="">
           <p className={stil.oben}>{onZurueck ? 'Allein · Pinguin-Kartrennen' : 'Probe · Pinguin-Kartrennen'}</p>
-          <h1>Burghof-Ring</h1>
+          <h1>{strecke.plan.name}</h1>
           <p className={stil.klein}>3 Runden gegen Kalle, Fiete und Ida. Gas gibt das Kart selbst.</p>
           <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />
           <Tipps />

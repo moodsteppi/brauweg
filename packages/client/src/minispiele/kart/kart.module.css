@@ -337,6 +337,52 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Start-Kameraflug: Cup und Strecke unten links, wie bei Mario Kart (07.12.2026) ---------- */
+.vorspann {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(30, 17, 6, 0.85), rgba(30, 17, 6, 0.55) 60%, rgba(30, 17, 6, 0));
+  pointer-events: none;
+  animation: vorspannRein 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.vorspann img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+.vorspann div {
+  display: grid;
+  text-align: left;
+}
+.vorspann small {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e9d3ad;
+}
+.vorspann strong {
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: 30px;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+@keyframes vorspannRein {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
 /* ---------- Cup: Zwischen- und Endwertung (07.12.2026) ---------- */
 /* Wie bei Mario Kart rechts über die ganze Höhe, die Bühne bleibt links sichtbar. Im Querformat sind nur
    ~390 px Höhe da: Kopf und Zeilen knapp, und bei acht Fahrern darf das Blatt scrollen statt den Knopf zu decken. */

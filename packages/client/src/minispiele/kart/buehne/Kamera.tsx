@@ -13,11 +13,110 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type PerspectiveCamera, Vector3 } from 'three';
 
 import { stufe, winkelDiff } from '../physik';
-import { lageAuf, randVon } from '../strecke';
+import { type Abschnittsart, lageAuf, ortAufWeg, randVon, type Strecke } from '../strecke';
 import { type Rennen, rennenSchritt } from '../rennen';
 import { type Anzeigestand, type Steuerung, TAKT } from './gemeinsam';
 import { kameraStoss } from './Effekte';
 import { type Anzeigeort, anzeigeOrt } from './Karts';
+
+/**
+ * Start-Kameraflug (Robin, 07.12.2026, nach Mario Kart: vor dem Rennen fliegt die Kamera über die Strecke, unten
+ * stehen Cup und Streckenname). Drei Einstellungen mit harten Schnitten: Überblick, Tiefflug an einem offenen
+ * Stück entlang, Anfahrt auf die Startaufstellung, die in die Garagenkamera übergeht. So lange in Sekunden.
+ */
+export const START_FLUG = 8.5;
+const SCHNITT_A = 3.2;
+const SCHNITT_B = 6.2;
+/** Wo der Tiefflug nicht hin darf: unter Dächer und in Hallen, die Kamera säße in der Decke. */
+const ZU: ReadonlySet<Abschnittsart> = new Set<Abschnittsart>(['tunnel', 'scheune', 'burg', 'kanone', 'luecke', 'gleiter']);
+
+interface Flugrahmen {
+  mx: number;
+  my: number;
+  mz: number;
+  /** Höchster Punkt der Fahrbahn: Der Überblick fliegt darüber (im Bergwerk verdeckte sonst ein Fels alles). */
+  oben: number;
+  /** Abstand der Überblickskamera von der Mitte. */
+  weit: number;
+  /** Erster Blickwinkel des Überblicks: von der Seite gegenüber dem Start, damit die Aufstellung im Bild liegt. */
+  winkel: number;
+  /** Beginn des Tiefflugs (Weg). */
+  tief: number;
+}
+
+function flugrahmen(strecke: Strecke): Flugrahmen {
+  const p = strecke.proben;
+  let mx = 0;
+  let my = 0;
+  let mz = 0;
+  for (const q of p) {
+    mx += q.x;
+    my += q.y;
+    mz += q.z;
+  }
+  mx /= p.length;
+  my /= p.length;
+  mz /= p.length;
+  let r = 0;
+  let oben = -Infinity;
+  for (const q of p) {
+    r = Math.max(r, Math.hypot(q.x - mx, q.z - mz));
+    oben = Math.max(oben, q.y);
+  }
+  const start = p[0]!;
+  // Tiefflug: ab einem Drittel der Strecke das erste offene Stück von 80 m.
+  const schritt = p.length > 1 ? Math.max(1e-3, p[1]!.s - p[0]!.s) : 1;
+  const fenster = Math.ceil(80 / schritt);
+  let tief = strecke.laenge * 0.3;
+  for (let i = Math.floor(p.length * 0.3); i < p.length - fenster; i += 1) {
+    let frei = true;
+    for (let j = i; j < i + fenster && frei; j += 1) if (ZU.has(p[j]!.art)) frei = false;
+    if (frei) {
+      tief = p[i]!.s;
+      break;
+    }
+  }
+  // Nicht weiter als der Dunst erlaubt (Landluft bis ~760, Nacht bis 400): sonst sieht man Nebel statt Strecke.
+  return { mx, my, mz, oben, weit: Math.min(230, Math.max(90, r * 0.8)), winkel: Math.atan2(start.z - mz, start.x - mx) + Math.PI * 0.75, tief };
+}
+
+const FLUG_A = new Vector3();
+const FLUG_B = new Vector3();
+const FLUG_C = new Vector3();
+const FLUG_D = new Vector3();
+const glatt = (p: number): number => p * p * (3 - 2 * p);
+
+/** Die Kamera im Start-Kameraflug zur Zeit `t` (Sekunden ab Beginn). `ende` = Garagenkamera, in die er mündet. */
+function startflug(kamera: PerspectiveCamera, strecke: Strecke, rahmen: Flugrahmen, t: number, endePos: Vector3, endeBlick: Vector3): void {
+  if (t < SCHNITT_A) {
+    // Überblick: hoch über der Strecke, langsam herum.
+    const w = rahmen.winkel + (t / SCHNITT_A) * 0.55;
+    // Steil von oben statt flach von der Seite: Im Bergwerk stand sonst ein Fels zwischen Kamera und Strecke.
+    kamera.position.set(rahmen.mx + Math.cos(w) * rahmen.weit * 0.6, Math.max(rahmen.my + rahmen.weit * 0.55, rahmen.oben + 60), rahmen.mz + Math.sin(w) * rahmen.weit * 0.6);
+    kamera.lookAt(rahmen.mx, rahmen.my, rahmen.mz);
+    return;
+  }
+  if (t < SCHNITT_B) {
+    // Tiefflug: über der Fahrbahnmitte mitfliegen und nach vorn schauen, wie ein Kart, das voraus ist. Seitlich
+    // versetzt (erster Versuch) stand die Kamera im Bergdorf in einer Hauswand; über der Mitte ist immer Luft.
+    const s = rahmen.tief + (t - SCHNITT_A) * 24;
+    const o = ortAufWeg(strecke, s, 0);
+    kamera.position.set(o.x, o.y + 5.5, o.z);
+    const v = ortAufWeg(strecke, s + 24, 0);
+    kamera.lookAt(v.x, v.y + 1, v.z);
+    return;
+  }
+  // Anfahrt: von hoch über der Aufstellung herab hinter das eigene Kart in die Garagenkamera. Von vorn flach
+  // (erster Versuch) stand die Kamera im Burghof mitten im Torturm; so hoch steht dort nichts.
+  const p = glatt(Math.min(1, (t - SCHNITT_B) / (START_FLUG - SCHNITT_B - 0.4)));
+  const s0 = ortAufWeg(strecke, 0, 0);
+  FLUG_A.set(endeBlick.x - s0.tx * 16, endeBlick.y + 28, endeBlick.z - s0.tz * 16);
+  FLUG_B.set(s0.x + s0.tx * 6, s0.y, s0.z + s0.tz * 6);
+  FLUG_C.copy(FLUG_A).lerp(endePos, p);
+  FLUG_D.copy(FLUG_B).lerp(endeBlick, p);
+  kamera.position.copy(FLUG_C);
+  kamera.lookAt(FLUG_D);
+}
 
 const NAH = import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('nah');
 const VORNE = new Vector3();
@@ -27,11 +126,14 @@ const BLICK = new Vector3();
 export function Kamera({
   rennen,
   laeuft,
+  vorspann = false,
   fahrer,
   kamera: eigene,
 }: {
   rennen: React.RefObject<Rennen>;
   laeuft: boolean;
+  /** Vor dem Start erst der Kameraflug über die Strecke (nur mit einer Kamera, nicht im geteilten Bild). */
+  vorspann?: boolean;
   /** Geteilter Bildschirm: welchem Fahrer diese Kamera folgt (sonst dem eigenen Kart). */
   fahrer?: number;
   /** Geteilter Bildschirm: eigene Kamera je Ausschnitt statt der Standardkamera. */
@@ -47,6 +149,13 @@ export function Kamera({
   /** Abtastung, an der die Kamera zuletzt lag — Hinweis für die Suche im nächsten Bild. */
   const hinweis = useRef(-1);
   const warZurueck = useRef(false);
+  const rahmen = useMemo(() => flugrahmen(rennen.current.strecke), [rennen]);
+  const flugBeginn = useRef(-1);
+  /** Bilder seit dem Aufbau: Der Flug beginnt beim zehnten, wie `Geladen` in Buehne.tsx — vorher kompiliert die
+   *  Bühne noch, und eine Uhr ab dem ersten Bild war beim ersten Versuch schon im zweiten Schnitt, als man etwas sah. */
+  const bilder = useRef(0);
+  const endePos = useMemo(() => new Vector3(), []);
+  const endeBlick = useMemo(() => new Vector3(), []);
   useFrame(({ clock }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
     const f = rennen.current.fahrer[fahrer ?? rennen.current.ich]!;
@@ -56,6 +165,16 @@ export function Kamera({
       // Vor dem Start kreist die Kamera um das eigene Kart wie in einer Garage. Der Blick zielt unter
       // das Kart, damit es in der oberen Hälfte steht — unten liegt das Startblatt.
       const w = clock.elapsedTime * 0.35;
+      if (vorspann && !eigene && !NAH) {
+        bilder.current += 1;
+        if (flugBeginn.current < 0 && bilder.current >= 10) flugBeginn.current = clock.elapsedTime;
+        // Die Garagenkamera, in die der Flug mündet — sie kreist schon weiter, damit der Übergang nicht ruckt.
+        endePos.set(k.x + Math.cos(w) * 7, k.y + 2.8, k.z + Math.sin(w) * 7);
+        endeBlick.set(k.x, k.y - 1.2, k.z);
+        startflug(kamera, rennen.current.strecke, rahmen, flugBeginn.current < 0 ? 0 : clock.elapsedTime - flugBeginn.current, endePos, endeBlick);
+        blick.current = null;
+        return;
+      }
       if (NAH) {
         // Nur in der Entwicklung (`?nah`): dicht an den Fahrer, um Skin-Teile zu prüfen.
         kamera.position.set(k.x + Math.cos(w) * 3, k.y + 2.1, k.z + Math.sin(w) * 3);

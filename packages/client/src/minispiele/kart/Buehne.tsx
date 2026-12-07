@@ -103,6 +103,7 @@ export function KartBuehne({
   steuerung,
   onStand,
   laeuft,
+  vorspann = false,
   onGeladen,
   geteilt,
 }: {
@@ -110,6 +111,8 @@ export function KartBuehne({
   steuerung: React.RefObject<Steuerung>;
   onStand: (s: Anzeigestand) => void;
   laeuft: boolean;
+  /** Vor dem Start der Kameraflug über die Strecke (Kamera.tsx, `START_FLUG`). */
+  vorspann?: boolean;
   /** Die Bühne zeichnet (einmal, nach den ersten Bildern). */
   onGeladen?: (() => void) | undefined;
   /** BroRemote am Fernseher: je Eintrag ein Ausschnitt, der diesem Fahrerindex folgt. */
@@ -212,7 +215,7 @@ export function KartBuehne({
       <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
       {s.nacht && <Scheinwerfer rennen={rennen} />}
-      {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} />}
+      {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} vorspann={vorspann} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
       <Klang rennen={rennen} laeuft={laeuft} />
