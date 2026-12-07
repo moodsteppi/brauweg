@@ -47,6 +47,8 @@ import { freiVonStrecke, zufall } from './gemeinsam';
 import { HD_BUCHT, hdWuensche, ohneHd } from './hd';
 import { maulVon, unterSchaedel } from './maul';
 import { Kachelschar } from './Kachelschar';
+import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { BUCHT_ATLAS } from './atlas';
 import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } from './welthelfer';
 import { eigenePalme, eigenerBusch } from './palme';
 import { QUALITAET } from './qualitaet';
@@ -886,6 +888,48 @@ function Segler({ modell, mitte }: { modell: Object3D | undefined; mitte: [numbe
  * Die Welt
  * ------------------------------------------------------------------------ */
 
+/**
+ * Gemalte Aufsteller im Inselinneren (Robin, 07.12.): Von oben war die Insel eine große, leere
+ * Wiese zwischen den Fahrbahnen. Palmengruppen, Dschungelfelsen und Ruinen füllen sie, ohne
+ * tausende Dreiecke — ab 26 neben jeder Fahrbahn, damit man an keinem davon nah vorbeifährt
+ * und sieht, dass er flach ist. Teil 3 (Ruine) und 5 (Ausguck) sind Landmarken und seltener.
+ */
+function buchtAufsteller(strecke: Strecke, boden: Inselboden, innen: (x: number, z: number) => boolean): Aufstellung[] {
+  const r = zufall(4242);
+  const maul = maulVon(strecke);
+  const p = strecke.proben;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  for (const q of p) {
+    x0 = Math.min(x0, q.x);
+    x1 = Math.max(x1, q.x);
+    z0 = Math.min(z0, q.z);
+    z1 = Math.max(z1, q.z);
+  }
+  const aus: Aufstellung[] = [];
+  const RASTER = 13;
+  for (let x = x0 - 60; x < x1 + 60; x += RASTER) {
+    for (let z = z0 - 60; z < z1 + 60; z += RASTER) {
+      const px = x + (r() - 0.5) * RASTER * 0.9;
+      const pz = z + (r() - 0.5) * RASTER * 0.9;
+      const y = boden.hoehe(px, pz);
+      // Nur auf Land (über dem Strand) und nicht unter dem Schädel.
+      if (y < 1.6 || (maul && unterSchaedel(maul, px, pz)) || !freiVonStrecke(strecke, px, pz, 26)) continue;
+      // Außerhalb der Schleife ist nur nahe den Gassen Land; dort dünner.
+      if (!innen(px, pz) && r() < 0.5) continue;
+      if (r() < 0.25) continue;
+      const w = r();
+      const teil = w < 0.3 ? 0 : w < 0.5 ? 2 : w < 0.68 ? 1 : w < 0.84 ? 4 : w < 0.94 ? 3 : 5;
+      const roh = teil === 0 ? 15 + r() * 7 : teil === 2 ? 8 + r() * 4 : teil === 5 ? 13 + r() * 3 : 11 + r() * 8;
+      const hoehe = Math.min(roh, 30 / BUCHT_ATLAS[teil]!.seiten);
+      aus.push({ x: px, z: pz, y: y - 0.8, teil, hoehe, spiegel: r() < 0.5 });
+    }
+  }
+  return aus;
+}
+
 export function Buchtwelt({ strecke, mitte }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const neu = useModelle(WUENSCHE_NEU, '/kart/bucht');
   const golf = useModelle(WUENSCHE_GOLF, BUCHT_KURS.ordner);
@@ -916,6 +960,7 @@ export function Buchtwelt({ strecke, mitte }: { strecke: Strecke; mitte: [number
     }
     return aufstellung(strecke, fuss, boden, innen);
   }, [fertig, modelle, strecke, boden, innen]);
+  const aufsteller = useMemo(() => buchtAufsteller(strecke, boden, innen), [strecke, boden, innen]);
   return (
     <group>
       <Meer mitte={mitte} />
@@ -932,6 +977,7 @@ export function Buchtwelt({ strecke, mitte }: { strecke: Strecke; mitte: [number
           return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} />;
         })}
       <Segler modell={modelle.galeone} mitte={mitte} />
+      <Aufsteller bild="/kart/bucht/kulisse/aufsteller.webp" atlas={BUCHT_ATLAS} orte={aufsteller} />
     </group>
   );
 }
