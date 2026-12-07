@@ -39,6 +39,7 @@ export default {
   'anmeldung.neuerLink': 'Request a new link',
   'anmeldung.gastHinweis':
     "Without email and password you can't get back into this account after signing out, and games with guests don't count for the leaderboard.",
+  'anmeldung.gastHinweisKisten': "Without email and password you can't get back into this account after signing out.",
   'anmeldung.email': 'Email',
   'anmeldung.passwort': 'Password',
   'anmeldung.passwortMindestlaenge': 'At least twelve characters.',

@@ -20,7 +20,7 @@ import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
-import { conflict, notFound } from './errors.js';
+import { conflict, forbidden, notFound } from './errors.js';
 import { entitlementsFor } from './entitlements.js';
 import { KATALOG } from './kosmetik.js';
 import { erfuellteAufgaben } from './quests.js';
@@ -63,12 +63,26 @@ function sammelSkins() {
   return KATALOG.filter((st) => st.slot === 'skin' && st.herkunft === 'shop' && st.preis.gems > 0);
 }
 
-/** Emotes, die man sammeln kann: alle, die etwas kosten. */
+/**
+ * Emotes, die man sammeln kann: alle, die man auch kaufen könnte. Nur
+ * erspielbare gehören nicht dazu — sonst ließen sie sich über Teile und
+ * Auffüllen doch kaufen (codex-Prüfung zu #710).
+ */
 function sammelEmotes() {
-  return WAREN.filter((w) => w.art === 'emote' && !istFrei(w));
+  return WAREN.filter((w) => w.art === 'emote' && !istFrei(w) && !w.nurErspielt && w.preis.gems > 0);
 }
 
 type Tx = Db;
+
+/**
+ * Die Kontozeile sperren. Jede Transaktion, die Kisten, Teile oder Geld eines
+ * Kontos ändert, tut das ZUERST — auch der Trophäenweg. Sperrt einer erst eine
+ * andere Zeile und dann das Konto, während ein zweiter es umgekehrt tut, warten
+ * beide aufeinander, bis Postgres einen abbricht (codex-Prüfung zu #710).
+ */
+export async function kontoSperren(tx: Tx, accountId: string) {
+  return sperren(tx, accountId);
+}
 
 async function sperren(tx: Tx, accountId: string) {
   const [konto] = await tx.select().from(s.account).where(eq(s.account.id, accountId)).for('update');
@@ -197,13 +211,14 @@ async function sofortOeffnen(
   ownsEverything: boolean,
   zufall: Zufall,
   extraEdelsteine = 0,
+  herkunft: string | null = null,
 ): Promise<Omit<KistenFund, 'stand'>> {
   const stand = await sammelstandVon(tx, accountId, ownsEverything);
   const inhalt = inhaltWuerfeln(art, stand, zufall);
   const fertig = await inhaltAnwenden(tx, accountId, inhalt, extraEdelsteine);
   const [zeile] = await tx
     .insert(s.kiste)
-    .values({ accountId, art, quelle, inhalt: { ...inhalt, extraEdelsteine, fertig }, geoeffnetAm: new Date() })
+    .values({ accountId, art, quelle, herkunft, inhalt: { ...inhalt, extraEdelsteine, fertig }, geoeffnetAm: new Date() })
     .returning({ id: s.kiste.id });
   return { kisteId: zeile!.id, art, quelle, inhalt, extraEdelsteine, fertig };
 }
@@ -225,11 +240,24 @@ export async function siegesKisteVergeben(
   db: Db,
   accountId: string,
   verteilung: 'menschen' | 'bots',
+  herkunft: string,
   zufall: Zufall = Math.random,
 ): Promise<SiegesErgebnis> {
   return db.transaction(async (transaktion) => {
     const tx = transaktion as unknown as Tx;
+    // Das Partie-Ende wartet auf diese Transaktion. Hängt die Kontozeile (ein
+    // anderer Aufruf hält sie), soll sie nach kurzer Zeit aufgeben, statt das
+    // Partie-Ende mitzureißen: Eine fehlende Kiste ist ein Ärgernis, ein Tisch
+    // ohne Schlussmeldung ein Ausfall (codex-Prüfung zu #710).
+    await tx.execute(sql`set local lock_timeout = '2s'`);
     await sperren(tx, accountId);
+    // Dieselbe Partie und derselbe Sitz bringen höchstens eine Kiste, auch wenn
+    // die Abrechnung ein zweites Mal läuft (etwa nach einem Neustart).
+    const [schon] = await tx
+      .select({ art: s.kiste.art, platz: s.kiste.platz })
+      .from(s.kiste)
+      .where(and(eq(s.kiste.accountId, accountId), eq(s.kiste.herkunft, herkunft)));
+    if (schon) return { art: schon.art as SiegesArt, platz: schon.platz ?? 0 };
     const belegt = await tx
       .select({ platz: s.kiste.platz })
       .from(s.kiste)
@@ -238,7 +266,7 @@ export async function siegesKisteVergeben(
     const platz = Array.from({ length: REGAL_PLAETZE }, (_, i) => i).find((i) => !besetzt.has(i));
     if (platz === undefined) return { voll: true as const };
     const art = siegesKisteWuerfeln(verteilung, zufall);
-    await tx.insert(s.kiste).values({ accountId, art, quelle: verteilung === 'bots' ? 'sieg-bots' : 'sieg', platz });
+    await tx.insert(s.kiste).values({ accountId, art, quelle: verteilung === 'bots' ? 'sieg-bots' : 'sieg', platz, herkunft });
     return { art, platz };
   });
 }
@@ -334,17 +362,21 @@ async function regalKisteOeffnen(
   accountId: string,
   kisteId: string,
   abkuerzen: boolean,
-  now: Date,
+  zeitpunkt: Date | undefined,
   zufall: Zufall,
 ): Promise<KistenFund> {
-  const ergebnis = await db.transaction(async (transaktion) => {
+  return db.transaction(async (transaktion) => {
     const tx = transaktion as unknown as Tx;
     const konto = await sperren(tx, accountId);
     const zeile = await regalKisteLesen(tx, accountId, kisteId);
+    // Die Uhr erst NACH der Sperre lesen: Wer auf die Kontozeile gewartet hat,
+    // während die Kiste fertig wurde, zahlt sonst für Zeit, die schon vorbei ist.
+    const now = zeitpunkt ?? new Date();
     const ansicht = regalZeile(zeile, now);
     if (abkuerzen) {
-      if (ansicht.zustand === 'fertig') throw conflict('kisteSchonFertig');
-      await abbuchen(tx, accountId, 'gems', ansicht.abkuerzenPreis);
+      // Inzwischen fertig: einfach öffnen, ohne Edelsteine und ohne Fehler —
+      // der Spieler wollte die Kiste offen haben, und das ist sie jetzt.
+      if (ansicht.zustand !== 'fertig') await abbuchen(tx, accountId, 'gems', ansicht.abkuerzenPreis);
     } else if (ansicht.zustand !== 'fertig') {
       throw conflict('kisteNochZu');
     }
@@ -357,18 +389,19 @@ async function regalKisteOeffnen(
       .update(s.kiste)
       .set({ inhalt: { ...inhalt, extraEdelsteine: 0, fertig }, geoeffnetAm: now, fertigAb: zeile.fertigAb ?? now })
       .where(eq(s.kiste.id, kisteId));
-    return { kisteId, art, quelle: zeile.quelle, inhalt, extraEdelsteine: 0, fertig };
+    // Der Stand in derselben Transaktion: Ein Fehler beim Lesen danach meldete
+    // sonst einen Fehlschlag für etwas, das längst gebucht ist.
+    return { kisteId, art, quelle: zeile.quelle, inhalt, extraEdelsteine: 0, fertig, stand: await standVon(tx, accountId) };
   });
-  return { ...ergebnis, stand: await standVon(db, accountId) };
 }
 
 /** Eine fertige Kiste aus dem Regal öffnen. */
-export function kisteOeffnen(db: Db, accountId: string, kisteId: string, now = new Date(), zufall: Zufall = Math.random): Promise<KistenFund> {
+export function kisteOeffnen(db: Db, accountId: string, kisteId: string, now?: Date, zufall: Zufall = Math.random): Promise<KistenFund> {
   return regalKisteOeffnen(db, accountId, kisteId, false, now, zufall);
 }
 
 /** Mit Edelsteinen abkürzen und sofort öffnen (1 je angefangene 10 Minuten, mindestens 1). */
-export function kisteAbkuerzen(db: Db, accountId: string, kisteId: string, now = new Date(), zufall: Zufall = Math.random): Promise<KistenFund> {
+export function kisteAbkuerzen(db: Db, accountId: string, kisteId: string, now?: Date, zufall: Zufall = Math.random): Promise<KistenFund> {
   return regalKisteOeffnen(db, accountId, kisteId, true, now, zufall);
 }
 
@@ -408,7 +441,7 @@ async function einmaligOeffnen(
   extraEdelsteine: number,
   zufall: Zufall,
 ): Promise<KistenFund> {
-  const ergebnis = await db.transaction(async (transaktion) => {
+  return db.transaction(async (transaktion) => {
     const tx = transaktion as unknown as Tx;
     const konto = await sperren(tx, accountId);
     // Die Sperre zuerst: Nur wer die Zeile anlegt, würfelt.
@@ -423,22 +456,52 @@ async function einmaligOeffnen(
       .update(s.chestClaim)
       .set({ coins: fund.inhalt.muenzen })
       .where(and(eq(s.chestClaim.accountId, accountId), eq(s.chestClaim.chestId, chestId)));
-    return fund;
+    return { ...fund, stand: await standVon(tx, accountId) };
   });
-  return { ...ergebnis, stand: await standVon(db, accountId) };
 }
 
-/** Eine Kauf-Kiste gegen Edelsteine: sofort offen, Inhalt wie erspielt. */
-export async function kisteKaufen(db: Db, accountId: string, art: string, zufall: Zufall = Math.random): Promise<KistenFund> {
-  const preis = KAUF_KISTEN[art as KistenArt];
-  if (preis === undefined) throw notFound('chestUnknown');
-  const ergebnis = await db.transaction(async (transaktion) => {
+/** Die Arten, die man kaufen kann — eigene Schlüssel, kein `constructor` aus dem Prototyp. */
+export function istKaufArt(art: string): art is KistenArt {
+  return Object.hasOwn(KAUF_KISTEN, art);
+}
+
+/**
+ * Eine Kauf-Kiste gegen Edelsteine: sofort offen, Inhalt wie erspielt.
+ *
+ * `anfrage` ist eine Kennung, die der Bildschirm je Kauf einmal würfelt und
+ * bei einer Wiederholung gleich lässt. Kam die erste Antwort nie an (Funkloch),
+ * bucht die Wiederholung nicht ein zweites Mal ab, sondern liefert dieselbe
+ * Kiste noch einmal (codex-Prüfung zu #710).
+ */
+export async function kisteKaufen(db: Db, accountId: string, art: string, zufall: Zufall = Math.random, anfrage?: string): Promise<KistenFund> {
+  if (!istKaufArt(art)) throw notFound('chestUnknown');
+  const preis = KAUF_KISTEN[art]!;
+  const herkunft = anfrage ? `kauf:${anfrage}` : null;
+  return db.transaction(async (transaktion) => {
     const tx = transaktion as unknown as Tx;
     const konto = await sperren(tx, accountId);
+    if (herkunft) {
+      const [schon] = await tx
+        .select()
+        .from(s.kiste)
+        .where(and(eq(s.kiste.accountId, accountId), eq(s.kiste.herkunft, herkunft)));
+      if (schon) {
+        const gespeichert = schon.inhalt as KistenInhalt & { extraEdelsteine?: number; fertig?: string[] };
+        return {
+          kisteId: schon.id,
+          art: schon.art as KistenArt,
+          quelle: schon.quelle,
+          inhalt: gespeichert,
+          extraEdelsteine: gespeichert.extraEdelsteine ?? 0,
+          fertig: gespeichert.fertig ?? [],
+          stand: await standVon(tx, accountId),
+        };
+      }
+    }
     await abbuchen(tx, accountId, 'gems', preis);
-    return sofortOeffnen(tx, accountId, art as KistenArt, 'kauf', entitlementsFor(konto).ownsEverything, zufall);
+    const fund = await sofortOeffnen(tx, accountId, art, 'kauf', entitlementsFor(konto).ownsEverything, zufall, 0, herkunft);
+    return { ...fund, stand: await standVon(tx, accountId) };
   });
-  return { ...ergebnis, stand: await standVon(db, accountId) };
 }
 
 /**
@@ -495,7 +558,11 @@ export async function jokerEinsetzen(db: Db, accountId: string, ziel: string, an
 export async function teileAuffuellen(db: Db, accountId: string, ziel: string): Promise<{ readonly bezahlt: number; readonly stand: Stand }> {
   const bedarf = benoetigtFuer(ziel);
   if (!bedarf) throw notFound('itemUnknown');
-  const bezahlt = await db.transaction(async (transaktion) => {
+  // Ohne Edelsteinpreis gibt es nichts anteilig zu rechnen: Auffüllen hieße
+  // dann „gratis" (codex-Prüfung zu #710). `sammelEmotes` lässt solche Stücke
+  // schon nicht herein; die Prüfung hier hält auch, wenn sich das einmal ändert.
+  if (!(bedarf.direktpreis > 0)) throw forbidden('itemNotForSale');
+  return db.transaction(async (transaktion) => {
     const tx = transaktion as unknown as Tx;
     await sperren(tx, accountId);
     const hat = await besitzOderTeile(tx, accountId, ziel);
@@ -503,9 +570,8 @@ export async function teileAuffuellen(db: Db, accountId: string, ziel: string): 
     const preis = auffuellenPreis(bedarf.direktpreis, bedarf.benoetigt, hat);
     await abbuchen(tx, accountId, 'gems', preis);
     await besitzEintragen(tx, accountId, ziel);
-    return preis;
+    return { bezahlt: preis, stand: await standVon(tx, accountId) };
   });
-  return { bezahlt, stand: await standVon(db, accountId) };
 }
 
 async function besitzOderTeile(tx: Tx, accountId: string, ziel: string): Promise<number | 'besitzt'> {

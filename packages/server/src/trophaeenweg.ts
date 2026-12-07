@@ -29,7 +29,7 @@ import * as s from './db/schema.js';
 import { conflict, notFound } from './errors.js';
 import { SPANNE, wuerfeln, type Grad, type Spanne } from './truhen.js';
 import { gutschreiben, standVon } from './waehrung.js';
-import { wegKisteOeffnen, type KistenFund } from './kisten-dienst.js';
+import { kontoSperren, wegKisteOeffnen, type KistenFund } from './kisten-dienst.js';
 import type { Zufall } from './kisten.js';
 import {
   wegSichtbarBis,
@@ -225,6 +225,11 @@ export async function wegKisteHolen(db: Db, accountId: string, schwelle: number,
 
   const ergebnis = await db.transaction(async (transaktion) => {
     const tx = transaktion as unknown as Db;
+    // Das Konto ZUERST sperren, wie jede Kisten-Transaktion. Vorher stand hier
+    // erst `weg_abholung` und der Gegenstand und dann (in der Kiste) das Konto;
+    // lief zugleich eine Kiste, die erst das Konto und dann denselben
+    // Gegenstand anfasst, warteten beide aufeinander (codex-Prüfung zu #710).
+    await kontoSperren(tx, accountId);
     const eingetragen = await tx
       .insert(s.wegAbholung)
       .values({ accountId, schwelle, grade: grad, coins: fest, itemId: stufe.gegenstand })
@@ -248,9 +253,9 @@ export async function wegKisteHolen(db: Db, accountId: string, schwelle: number,
       .update(s.wegAbholung)
       .set({ coins })
       .where(and(eq(s.wegAbholung.accountId, accountId), eq(s.wegAbholung.schwelle, schwelle)));
-    return { coins, gegenstandNeu, kiste };
+    return { coins, gegenstandNeu, kiste, stand: (await standVon(tx, accountId)).coins };
   });
 
-  const stand = (await standVon(db, accountId)).coins;
+  const stand = ergebnis.stand;
   return { schwelle, grad, coins: ergebnis.coins, gegenstand: stufe.gegenstand, gegenstandNeu: ergebnis.gegenstandNeu, stand, kiste: ergebnis.kiste };
 }

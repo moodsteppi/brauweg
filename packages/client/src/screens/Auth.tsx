@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { inApp } from '../laufzeit';
 import '@fontsource-variable/nunito';
 import './anmeldung.css';
+import { imUmfang } from '../umfang';
 
 /**
  * `wahl` ist die Eingangsseite (Entwurf „Nachtblau & Gold", 26.09.2026):
@@ -277,7 +278,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
             />
             {/* Ein Satz, keine Warnliste: Wer ohne Konto spielt, hat es eilig,
                 nicht Lust auf einen Absatz Kleingedrucktes. */}
-            <span className="muted">{t('anmeldung.gastHinweis')}</span>
+            <span className="muted">{t(imUmfang('kisten') ? 'anmeldung.gastHinweisKisten' : 'anmeldung.gastHinweis')}</span>
           </label>
         ) : (
           <>

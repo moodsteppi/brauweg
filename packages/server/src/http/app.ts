@@ -102,6 +102,7 @@ import {
   stufenKisteOeffnen,
   tagesKisteOeffnen,
   teileAuffuellen,
+  istKaufArt,
 } from '../kisten-dienst.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
 import { offeneWegBelohnungen, wegFuer, wegHolen, wegKisteHolen } from '../trophaeenweg.js';
@@ -1603,8 +1604,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    */
   app.post('/api/kisten/kauf/:art', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
-    const { art } = z.object({ art: z.string().min(1).max(20).regex(/^[a-z]+$/) }).parse(request.params);
-    return reply.send(await kisteKaufen(deps.db, accountId, art));
+    const { art } = z.object({ art: z.string().min(1).max(20).regex(/^[a-z]+$/).refine(istKaufArt) }).parse(request.params);
+    // `anfrage`: je Kauf einmal gewürfelt; eine Wiederholung nach Funkloch bucht nicht doppelt.
+    const { anfrage } = z.object({ anfrage: z.string().uuid().optional() }).parse(request.body ?? {});
+    return reply.send(await kisteKaufen(deps.db, accountId, art, Math.random, anfrage));
   });
 
   const zielSchema = z.string().min(1).max(60).regex(/^[a-z0-9-]+$/);

@@ -572,11 +572,18 @@ export const kiste = pgTable(
     aufschliessenAb: timestamp({ withTimezone: true }),
     fertigAb: timestamp({ withTimezone: true }),
     inhalt: jsonb(),
+    /**
+     * Was die Kiste ausgelöst hat, eindeutig je Konto: `sieg:<partie>:<sitz>`,
+     * `kauf:<anfrage>`. Leer bei Kisten, die schon anders gesperrt sind
+     * (Tag, Stufe, Weg über `chest_claim` und `weg_abholung`).
+     */
+    herkunft: text(),
     geoeffnetAm: timestamp({ withTimezone: true }),
     erstelltAm: createdAt(),
   },
   (t) => [
     index('kiste_konto_idx').on(t.accountId, t.geoeffnetAm),
+    uniqueIndex('kiste_herkunft_key').on(t.accountId, t.herkunft).where(sql`${t.herkunft} is not null`),
     uniqueIndex('kiste_regal_platz_key')
       .on(t.accountId, t.platz)
       .where(sql`${t.geoeffnetAm} is null and ${t.platz} is not null`),
