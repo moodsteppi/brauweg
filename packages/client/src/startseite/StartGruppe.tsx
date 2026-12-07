@@ -757,6 +757,19 @@ export function StartGruppe({
   // Entwurf Kistenregal (07.12.2026): nur mit Umfang `kisten`. Die Plätze sind bis zur
   // Abnahme Beispieldaten aus `?regal=`, angeschlossen wird in PR 3.
   const regalAn = imUmfang('kisten');
+  const buehne = (
+    <Buehne
+      suchBalken={null}
+      kapazitaet={kapazitaet}
+      einladbar={einladbar}
+      gruppe={mitglieder}
+      fuehrt={fuehrend}
+      emotes={emotes}
+      onFertig={zurueckAufStand}
+      onPlus={() => sekunden == null && setBlatt('einladen')}
+      onIch={() => setBlatt('emote')}
+    />
+  );
   return (
     <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
@@ -807,19 +820,18 @@ export function StartGruppe({
         />
       )}
 
-      <Buehne
-        suchBalken={null}
-        kapazitaet={kapazitaet}
-        einladbar={einladbar}
-        gruppe={mitglieder}
-        fuehrt={fuehrend}
-        emotes={emotes}
-        onFertig={zurueckAufStand}
-        onPlus={() => sekunden == null && setBlatt('einladen')}
-        onIch={() => setBlatt('emote')}
-      />
-
-      {regalAn && <KistenRegal plaetze={entwurfsRegal()} />}
+      {/* Mit Regal liegt EIN Bild unter Bühne und Regal (buehne-regal.webp, oben
+          pixelgleich die alte Bühne, darunter das gemalte Brett). Zwei Bilder in
+          zwei Kästen lägen bei jeder Bildschirmbreite anders übereinander, und
+          die Kisten schwebten neben dem Brett statt darauf zu stehen. */}
+      {regalAn ? (
+        <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
+          {buehne}
+          <KistenRegal plaetze={entwurfsRegal()} />
+        </div>
+      ) : (
+        buehne
+      )}
 
       {!allein && (
         <div className="sg-status">

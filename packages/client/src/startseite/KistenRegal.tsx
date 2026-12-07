@@ -6,19 +6,26 @@
  * sich jeder Zustand für ein Vorschaubild einstellen lässt. Angeschlossen an
  * `GET /api/kisten` wird erst nach der Abnahme (PR 3).
  *
- * Bilder sind die heutigen Truhenbilder als Platzhalter, bis die Bestellung
- * `docs/ASSETS-KISTEN.md` geliefert ist.
+ * Holz, Silber, Gold und Diamant sind die vorhandenen Truhenbilder — Robin hat sie
+ * bewusst nicht neu malen lassen. Neu aus der Lieferung (brauweg-art, `kisten/`) sind
+ * nur die Tageskiste und der leere Platz. Das Brett steht nicht hier, es ist in
+ * `buehne-regal.webp` eingemalt; wo die Kisten darauf stehen, regelt kistenregal.css.
  */
 
-export type KistenArt = 'holz' | 'silber' | 'gold' | 'diamant';
+export type KistenArt = 'holz' | 'silber' | 'gold' | 'diamant' | 'tag';
 export type Platz =
   | { zustand: 'leer' }
   | { zustand: 'wartet'; art: KistenArt; stunden: number }
   | { zustand: 'schliesst'; art: KistenArt; restMin: number; edelsteine: number }
   | { zustand: 'fertig'; art: KistenArt };
 
-const ARTEN: readonly KistenArt[] = ['holz', 'silber', 'gold', 'diamant'];
-const STUNDEN: Record<KistenArt, number> = { holz: 3, silber: 6, gold: 12, diamant: 12 };
+const ARTEN: readonly KistenArt[] = ['holz', 'silber', 'gold', 'diamant', 'tag'];
+const STUNDEN: Record<KistenArt, number> = { holz: 3, silber: 6, gold: 12, diamant: 12, tag: 0 };
+
+/** Die Tageskiste ist die einzige neu gemalte; die anderen vier sind die Truhen von heute. */
+function kistenBild(art: KistenArt): string {
+  return art === 'tag' ? '/kisten/kiste-tag.webp' : `/hub/truhe-${art}.webp`;
+}
 
 /**
  * `?regal=schliesst-holz,wartet-silber,fertig-gold,leer` — fehlt der Parameter,
@@ -52,24 +59,23 @@ export function KistenRegal({ plaetze, onPlatz }: { plaetze: Platz[]; onPlatz?: 
             onClick={() => onPlatz?.(i)} disabled={p.zustand === 'leer'}
             aria-label={p.zustand === 'leer' ? 'Leerer Kistenplatz' : `${p.art}-Kiste, ${p.zustand === 'fertig' ? 'öffnen' : p.zustand === 'wartet' ? 'antippen zum Aufschließen' : 'schließt auf'}`}>
             {p.zustand === 'leer' ? (
-              <span className="kr-leer" aria-hidden="true">
-                <span className="kr-leer-umriss" />
-                <small>Sieg = Kiste</small>
+              <span className="kr-fach" aria-hidden="true">
+                <img className="kr-leer" src="/kisten/kistenplatz-leer.webp" alt="" />
               </span>
             ) : (
-              <>
+              <span className="kr-fach">
                 {p.zustand === 'fertig' && <span className="kr-glanz" aria-hidden="true" />}
-                <img className="kr-kiste" src={`/hub/truhe-${p.art}.webp`} alt="" />
+                <img className="kr-kiste" src={kistenBild(p.art)} alt="" />
                 {p.zustand === 'schliesst' && <span className="kr-schloss" aria-hidden="true" />}
                 {p.zustand === 'schliesst' && (
                   <span className="kr-uhr" aria-hidden="true">
                     <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2.4 1.6" /></svg>
                   </span>
                 )}
-              </>
+              </span>
             )}
             <span className="kr-schild">
-              {p.zustand === 'leer' && <b>Leer</b>}
+              {p.zustand === 'leer' && (<><b>Leer</b><small>Sieg = Kiste</small></>)}
               {p.zustand === 'wartet' && (<><b>Antippen</b><small>{p.stunden} Std</small></>)}
               {p.zustand === 'schliesst' && (
                 <>
@@ -85,7 +91,6 @@ export function KistenRegal({ plaetze, onPlatz }: { plaetze: Platz[]; onPlatz?: 
           </button>
         ))}
       </div>
-      <img className="kr-brett" src="/start/gruppe/regal-brett.webp" alt="" />
     </section>
   );
 }
