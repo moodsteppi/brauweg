@@ -292,7 +292,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
           wert = (q.y - 0.12) * (1 - w) + wert * w;
           if (rand < flach + 2) {
             fest[k] = 1;
-            a = q.art === 'stadt' || q.art === 'platz' ? 2 : 1;
+            // Am Weg nur eine schmale Bankette aus Erde: Ein 9 breiter Erdstreifen färbte im Rundgang (07.12.)
+            // die ganze Passstraße in einem Ton mit der Fahrbahn — eben bleibt der Rand trotzdem.
+            a = q.art === 'stadt' || q.art === 'platz' ? 2 : q.art === 'weg' && rand > 3.5 ? 0 : 1;
           }
         }
       }
@@ -377,7 +379,10 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       else if (a === 4) c.copy(GEROELL);
       // Unten Wald und Wiese, darüber eine gelbliche Alm, dann Fels — das liest man als Höhenstufen.
       else c.copy(WIESE).lerp(WALD, fbm(x / 23, z / 23) * 0.9).lerp(ALM, glatt(18, 32, yl) * 0.7);
-      if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), glatt(28, 44, yl) * 0.85));
+      // Über der Waldgrenze Flecken: mal Fels, mal Almwiese. Gleichmäßig 85 % Fels war im Rundgang (07.12.) der
+      // kahle braune Hang, an dem die Passstraße eintönig wurde.
+      const flecken = 0.45 + 0.75 * fbm(x / 31 + 4, z / 31 - 7);
+      if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), Math.min(0.9, glatt(28, 44, yl) * 0.85 * flecken)));
       // Schnee liegt oben, aber nicht an senkrechten Wänden (und nie auf der Fahrbahn).
       if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(1.2, 2.2, steil) * 0.7));
       farbe.set([c.r, c.g, c.b], k * 3);
@@ -969,6 +974,23 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       return innen(p.x, p.z) ? -1 : 1;
     };
     const felsFuss = fuss.felswand;
+    /** Seite, auf der der Hang ansteigt. */
+    const bergSeite = (s: number) => {
+      const q = abtastungBei(strecke, s);
+      const a = ortAufWeg(strecke, s, q.halb + 14);
+      const b = ortAufWeg(strecke, s, -(q.halb + 14));
+      return boden.hoehe(a.x, a.z) >= boden.hoehe(b.x, b.z) ? 1 : -1;
+    };
+    /** Holzgeländer am Rand (Pfosten alle 2, ein Holm): nur wo der Hang neben der Straße wirklich abfällt. */
+    const gelaender = (s: number, seite: number) => {
+      const q = abtastungBei(strecke, s);
+      const o = ortAufWeg(strecke, s, seite * (q.halb + 1.1));
+      const tal = ortAufWeg(strecke, s, seite * (q.halb + 10));
+      if (boden.hoehe(tal.x, tal.z) > q.y - 1.5 || !freiVonStrecke(strecke, o.x, o.z, q.halb + 0.8)) return;
+      const d = laengsDreh(q);
+      holz.push({ x: o.x, y: q.y + 0.55, z: o.z, sx: 0.3, sy: 1.2, sz: 0.3, dreh: d });
+      holz.push({ x: o.x, y: q.y + 1.05, z: o.z, sx: 2.1, sy: 0.22, sz: 0.2, dreh: d });
+    };
     const stelle = (m: Modell, s: number, quer: number, mass: number, rad: number, dreh?: number, tiefer = 0.3) => {
       const o = ortAufWeg(strecke, s, quer);
       const q = abtastungBei(strecke, s);
@@ -986,16 +1008,17 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       const aussen = gleisSeite(s);
       const innenSeite = -aussen;
       const i = Math.round(s / 2);
+      if (z !== 'ort' && z !== 'hoehe') gelaender(s, -bergSeite(s));
 
       if (z === 'holz') {
         // Holzplatz: Stammstapel (3-2-1) längs der Straße an der Innenseite, dazwischen Karren und Kisten.
         if (i % 13 === 0) {
-          const o = ortAufWeg(strecke, s, innenSeite * (q.halb + 3.6));
+          const o = ortAufWeg(strecke, s, innenSeite * (q.halb + 4));
           if (freiVonStrecke(strecke, o.x, o.z, q.halb + 2) && frei(o.x, o.z, 3)) {
             merke(o.x, o.z, 3);
             const y = boden.hoehe(o.x, o.z);
-            for (const [lage, quer] of [[0, -0.75], [0, 0], [0, 0.75], [1, -0.38], [1, 0.38], [2, 0]] as const) {
-              holz.push({ x: o.x - q.tz * quer * innenSeite, y: y + 0.35 + lage * 0.66, z: o.z + q.tx * quer * innenSeite, sx: 5.2, sy: 0.7, sz: 0.7, dreh: d });
+            for (const [lage, quer] of [[0, -1], [0, 0], [0, 1], [1, -0.5], [1, 0.5], [2, 0]] as const) {
+              holz.push({ x: o.x - q.tz * quer * innenSeite, y: y + 0.48 + lage * 0.85, z: o.z + q.tx * quer * innenSeite, sx: 6.5, sy: 0.95, sz: 0.95, dreh: d });
             }
           }
         } else if (i % 13 === 6) {
@@ -1006,15 +1029,17 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       }
 
       if (z === 'schlucht' || z === 'galerie') {
-        // Felsschlucht: innen Felswand bis an den Fahrbahnrand, außen hinter dem Gleis — eine Gasse aus Fels.
+        // Felsschlucht: An der Bergseite Fels dicht an dicht bis an den Fahrbahnrand, an der Talseite ein
+        // Holzgeländer. Erst stand der Fels „innen" — das war oft der Talhang, und er verschwand unter der Straße.
+        const berg = bergSeite(s);
         if (felsFuss && i % 2 === 0) {
-          const mass = 8 + r() * 7;
+          const mass = 9 + r() * 8;
           const rad = (felsFuss.breite * mass) / 2;
-          stelle('felswand', s + r() * 2, innenSeite * (q.halb + 0.9 + rad * 0.8), mass, rad * 0.7, r() * 360, 1);
+          stelle('felswand', s + r() * 2, berg * (q.halb + 0.6 + rad * 0.75), mass, rad * 0.6, r() * 360, 0.6);
           if (i % 4 === 0) {
-            const m2 = 9 + r() * 8;
+            const m2 = 12 + r() * 10;
             const r2 = (felsFuss.breite * m2) / 2;
-            stelle('felswand', s + r() * 2, aussen * (q.halb + 8.5 + r2 * 0.8), m2, r2 * 0.7, r() * 360, 1);
+            stelle('felswand', s + r() * 3, berg * (q.halb + 6 + r2), m2, r2 * 0.6, r() * 360, 0.6);
           }
         }
       }
