@@ -113,12 +113,14 @@ export function KartBuehne({
   }, [strecke]);
   // Das Bergwerk reicht mit der Passstraße bis 372 aus der Mitte — weiter als das Panorama (360): Auf der Passhöhe
   // fuhr man sonst durch die gemalten Felder. Dort steht es 150 hinter dem fernsten Punkt (Sichtweite 1000: 372 + 522 bleibt darunter).
-  const panoramaWeit = useMemo(() => {
-    if (strecke.plan.welt !== 'berg') return 360;
+  const fernster = useMemo(() => {
     let weit = 0;
     for (const p of strecke.proben) weit = Math.max(weit, Math.hypot(p.x - mitte[0], p.z - mitte[1]));
-    return Math.min(950 - weit, Math.max(360, weit + 150));
+    return weit;
   }, [strecke, mitte]);
+  // Seit dem Kulissenring (07.12.) noch weiter hinaus: Der Ring steht 110 hinter dem fernsten Punkt (näher stand
+  // eine bemalte Felswand wie ein Vorhang über der Abfahrt), das Panorama 100 dahinter.
+  const panoramaWeit = strecke.plan.welt === 'berg' ? Math.min(950 - fernster, Math.max(360, fernster + 210)) : 360;
   // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
   const wolke = strecke.plan.welt === 'wolke';
   const bucht = strecke.plan.welt === 'bucht';
@@ -152,7 +154,7 @@ export function KartBuehne({
         // „im Hintergrund dasselbe Panorama wie im Burghof“), davor der gemalte Ring mit Felsflanken und Fördertürmen.
         <>
           <Himmel mitte={mitte} abend={s.himmel} radius={panoramaWeit} toenen={0.2} streifen={BERG_STREIFEN} />
-          <Kulissenring mitte={mitte} radius={panoramaWeit - 90} streifen={BERG_RING} hoehe={95} fuss={-12} />
+          <Kulissenring mitte={mitte} radius={fernster + 110} streifen={BERG_RING} hoehe={75} fuss={-10} />
         </>
       ) : (
         <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />
