@@ -207,6 +207,24 @@ describe('Mauerregel 20 gelockert (Build und Extreme ab dem 06.12.2026)', () => 
     assert.equal(darf(p, 1, 8, 9), false);
   });
 
+  it('verbietet einen Kaefig: der Andere behaelt Felder, aber keinen Kontakt mehr (07.12.2026)', () => {
+    // Sitz 0 auf 8, Feld 4 bei ihm; 0:4 und 4:5 stehen. 8:9 sperrte ihn mit
+    // Feld 4 ein, das sonst keiner erreicht — einmauern, nur mit Futter.
+    const besitzer = besitzAus(12, { 0: [8], 1: [3] });
+    const p = stand(locker, [0, 1], besitzer, { barrieren: ['0:4', '4:5'], dran: 1 });
+    assert.equal(darf(p, 1, 8, 9), false);
+    // Sich selbst so einzusperren bleibt erlaubt.
+    assert.equal(darf({ ...p, dran: 0 }, 0, 8, 9), true);
+  });
+
+  it('laesst eine Mauer zu, wenn der Andere schon vorher keinen Kontakt hatte', () => {
+    // Sitz 0 ist schon mit Feld 4 allein (0:4, 4:5, 8:9); eine Mauer am
+    // anderen Ende des Bretts nimmt ihm nichts, was er noch haette.
+    const besitzer = besitzAus(12, { 0: [8], 1: [3] });
+    const p = stand(locker, [0, 1], besitzer, { barrieren: ['0:4', '4:5', '8:9'], dran: 1 });
+    assert.equal(darf(p, 1, 2, 3), true);
+  });
+
   it('erlaubt, dem Gegner ein einzelnes Feld abzuriegeln, das ich noch erreiche', () => {
     // Sitz 0 haelt 4 und 8; Feld 0 erreicht er ueber 4, Sitz 1 ueber 1.
     const besitzer = besitzAus(12, { 0: [4, 8], 1: [3] });
