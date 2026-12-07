@@ -295,6 +295,14 @@ export interface FillerPartie {
    */
   readonly ausgeschieden?: readonly number[];
   /**
+   * Der Nachziehende zu zweit, wenn er NICHT Sitz 1 ist (seit dem 07.12.2026,
+   * Niklas: gegen den Bot fing immer derselbe an). Wer anfaengt, losen
+   * `createParty` aus der Saat; der andere bekommt den Ausgleich (Startstern,
+   * Mauer- und Punktzuschlag). Fehlt das Feld, ist es wie vorher Sitz 1 —
+   * jeder alte Zustand und jeder Fingerabdruck bleibt Byte fuer Byte gleich.
+   */
+  readonly nachziehender?: number;
+  /**
    * Die Felder, die das automatische Ende verteilt hat, in der Reihenfolge,
    * in der der Bildschirm sie zeigen soll — oder nichts.
    *
@@ -510,7 +518,15 @@ export function erstellePartie(
   regeln: FillerRegeln,
   sitze: readonly number[],
   saat: Saat,
+  /** Wer zu zweit anfaengt; ohne Angabe `sitze[0]` wie bisher. */
+  anfang?: number,
 ): FillerPartie {
+  // Nur zu zweit und nur, wenn wirklich der andere Sitz anfaengt: Dann
+  // tauschen Anzug und Ausgleich. Das Brett bleibt dasselbe (es haengt an
+  // `sitze`, nicht an der Reihenfolge).
+  const getauscht = sitze.length === 2 && anfang !== undefined && anfang === sitze[1];
+  const erster = getauscht ? sitze[1]! : sitze[0];
+  const zweiter = getauscht ? sitze[0] : sitze[1];
   const zufall = baueZufall(saat);
   /*
    * Fehlende Felder EINMAL hier ergaenzen und nicht an jeder Lesestelle.
@@ -621,8 +637,8 @@ export function erstellePartie(
    * aus dem Generator wird dafuer nichts gezogen, das Brett bleibt dasselbe.
    */
   const startStern =
-    gueltigeRegeln.startSternSitz1 === true && sitze.length === 2 && sitze[1] !== undefined
-      ? startEcke(sitze[1], spalten, zeilen)
+    gueltigeRegeln.startSternSitz1 === true && sitze.length === 2 && zweiter !== undefined
+      ? startEcke(zweiter, spalten, zeilen)
       : null;
   const zufallsSterne = !mitSternen(gueltigeRegeln.variante)
     ? []
@@ -675,7 +691,7 @@ export function erstellePartie(
      */
     barrierenUebrig[sitz] = mitBarrieren(gueltigeRegeln.variante)
       ? (gueltigeRegeln.barrieren ?? 0) +
-        (sitz === sitze[1] ? barrierenZuschlagSitz1(gueltigeRegeln) : 0) +
+        (sitz === zweiter ? barrierenZuschlagSitz1(gueltigeRegeln) : 0) +
         (ecke === startStern ? STERN_MAUERN : 0)
       : 0;
   }
@@ -695,7 +711,8 @@ export function erstellePartie(
     besitzer,
     farbe,
     punkte,
-    dran: sitze[0] ?? 0,
+    dran: erster ?? 0,
+    ...(getauscht && zweiter !== undefined ? { nachziehender: zweiter } : {}),
     zug: 0,
     leerzuege: 0,
     leftSeats: [],
@@ -1465,7 +1482,8 @@ export function entschiedenVerteilung(partie: FillerPartie): AutoEndeFeld[] | nu
   const komp = freieKomponenten(partie);
   const sitze = sitzeVon(partie);
   const zuschlag = sitze.length === 2 ? punkteZuschlagSitz1(partie.regeln) : 0;
-  const grund = (s: number): number => (partie.punkte[s] ?? 0) + (s === sitze[1] ? zuschlag : 0);
+  const nach = partie.nachziehender ?? sitze[1];
+  const grund = (s: number): number => (partie.punkte[s] ?? 0) + (s === nach ? zuschlag : 0);
   const sicher = new Map(aktiv.map((s) => [s, grund(s)]));
   const hoechstens = new Map(aktiv.map((s) => [s, grund(s)]));
   komp.angrenzend.forEach((angrenzend, nr) => {
@@ -1761,7 +1779,7 @@ export function platzierungen(
   const reihe = sitze
     .map((seat) => ({
       seat,
-      points: (partie.punkte[seat] ?? 0) + (seat === sitze[1] ? zuschlag : 0),
+      points: (partie.punkte[seat] ?? 0) + (seat === (partie.nachziehender ?? sitze[1]) ? zuschlag : 0),
       left: partie.leftSeats.includes(seat),
     }))
     /*
