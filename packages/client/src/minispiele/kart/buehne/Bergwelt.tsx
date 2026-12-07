@@ -48,6 +48,8 @@ import { KAVERNE } from '../strecken';
 import { KURS, freiVonStrecke, zufall } from './gemeinsam';
 import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
 import { Kachelschar } from './Kachelschar';
+import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { BERG_ATLAS } from './atlas';
 import { QUALITAET } from './qualitaet';
 import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } from './welthelfer';
 
@@ -772,6 +774,7 @@ interface Aufbau {
   blau: Kristall[];
   lila: Kristall[];
   turm: { x: number; z: number; boden: number; dreh: number } | null;
+  aufsteller: Aufstellung[];
 }
 
 /** Drehwinkel (Bogenmaß, um die Hochachse) für einen Kasten, dessen x-Achse längs der Fahrbahn liegen soll. */
@@ -1295,7 +1298,47 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
-  return { plan, holz, eisen, erz, fels, lampen, blau, lila, turm };
+  /* Gemalte Aufsteller an den Hängen: ab 36 Einheiten neben der Fahrbahn bis weit hinaus, am kahlen Pass am
+   * dichtesten. Robin (07.12.): Die Hänge am Pass waren leere, einfarbige Flächen mit vereinzelten Felsbüschen —
+   * gemalte Felsnadeln und Tannengruppen füllen sie, ohne tausende Dreiecke. Die Teile 0, 2, 4 sind Fels (auch
+   * über der Waldgrenze), 1 und 3 Tannen (nur darunter), 5 ein Karren zwischen Felsen (nur in Wegnähe). */
+  const aufsteller: Aufstellung[] = [];
+  for (let s = 0; s < L; s += 6) {
+    const q = abtastungBei(strecke, s);
+    if (q.art !== 'weg' || imStollen(s)) continue;
+    const pass = q.y > 9;
+    for (const seite of [-1, 1]) {
+      for (const [ab, chance] of [
+        [36, pass ? 0.7 : 0.3],
+        [52, pass ? 0.8 : 0.4],
+        [70, pass ? 0.8 : 0.5],
+        [92, 0.6],
+        [120, 0.55],
+        [150, 0.45],
+      ] as const) {
+        if (r() > chance) continue;
+        const o = ortAufWeg(strecke, s + r() * 5, seite * (q.halb + ab + r() * 14));
+        // 24 von jeder Fahrbahn: In den Kehren liegt die Strecke auf beiden Seiten, mit 30 blieb der Hang dazwischen leer.
+        if (!freiVonStrecke(strecke, o.x, o.z, 24) || imKrater(o.x, o.z, 10) || !frei(o.x, o.z, 3)) continue;
+        const y = boden.hoehe(o.x, o.z);
+        // Auch an steilen Hängen (die steilen sind die leersten); der Fuß sinkt dafür tiefer ein.
+        if (y < -3 || boden.steil(o.x, o.z) > 2.2) continue;
+        const kahl = boden.lage(o.x, o.z) > 0.3 || y > 34;
+        const wahl = r();
+        const teil = kahl ? [0, 2, 4][Math.floor(wahl * 3)]! : ab < 60 && wahl < 0.12 ? 5 : [0, 1, 2, 3, 1, 3, 4][Math.floor(wahl * 7)]!;
+        // Tannengruppen so hoch wie die 3D-Tannen davor (~10–16), Felsen deutlich größer: Sie sind die Landmarken am Hang.
+        // Weiter draußen etwas größer (sonst wirken die Hänge wie Modellbahn), aber nie breiter als 34: Ein 100 breiter
+        // Felskopf stand 40 neben einer Kurve und sah aus wie eine dunkle Wand über der Straße.
+        const roh = (teil === 1 || teil === 3 ? 12 + r() * 6 : teil === 5 ? 8 + r() * 2 : 12 + r() * 10) * (1 + Math.max(0, ab - 70) / 200);
+        const hoehe = Math.min(roh, 34 / BERG_ATLAS[teil]!.seiten);
+        merke(o.x, o.z, 4);
+        // Fuß unter das Gelände: Am Hang steht das flache Bild sonst mit einer Ecke in der Luft.
+        aufsteller.push({ x: o.x, z: o.z, y: y - 1.2 - boden.steil(o.x, o.z) * 3, teil, hoehe, spiegel: r() < 0.5 });
+      }
+    }
+  }
+
+  return { plan, holz, eisen, erz, fels, lampen, blau, lila, turm, aufsteller };
 }
 
 /** Felsblöcke der Mundlöcher: Kästen mit der dunklen Vulkanerde als Fels, eine Schar. */
@@ -1373,6 +1416,7 @@ export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number
           <Kristalle orte={aufbau.blau} farbe="#5fe3ff" />
           <Kristalle orte={aufbau.lila} farbe="#c27bff" />
           {aufbau.turm && <Foerderturm {...aufbau.turm} />}
+          <Aufsteller bild="/kart/berg/kulisse/aufsteller.webp" atlas={BERG_ATLAS} orte={aufbau.aufsteller} />
           {(Object.entries(aufbau.plan) as [Modell | Leicht, Scharteil[]][]).map(([name, teile]) => {
             const modell = modelle[name];
             if (!modell || teile.length === 0) return null;

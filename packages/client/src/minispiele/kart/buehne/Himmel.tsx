@@ -155,8 +155,10 @@ export function Himmel({
   }, [panorama, kurs, streifen?.join('|')]);
   const R = radius;
   const teil = (2 * Math.PI) / Math.max(1, bilder.length);
-  // Die Streifen sind 3378 × 639: auf ihrem Bogen bleibt das Seitenverhältnis gewahrt.
-  const hoch = (R * teil) / 2 / (3378 / 639);
+  // Auf ihrem Bogen bleibt das Seitenverhältnis gewahrt. Die Golf-Streifen sind 3378 × 639; gemalte Kart-Panoramen
+  // (Bergwerk) sind höher, deshalb aus dem ersten Bild gelesen statt fest.
+  const erstes = bilder[0]?.image as { width: number; height: number } | undefined;
+  const hoch = (R * teil) / 2 / (erstes ? erstes.width / erstes.height : 3378 / 639);
   const stoffe = useMemo(() => bilder.map((t) => panoramaStoff(t, abend, toenen)), [bilder, abend, toenen]);
   // Mit Meereshorizont: die Bildzeile `horizont` auf Höhe 3 (etwa Augenhöhe hinter dem Kart).
   const mitteY = horizont === undefined ? hoch / 2 - hoch * 0.12 : 3 - (horizont - 0.5) * hoch;
