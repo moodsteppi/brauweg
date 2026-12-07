@@ -247,6 +247,15 @@ export const WAREN: readonly Ware[] = [
   emote('nochmal', 100),
   emote('prusten', 150, 'selten'),
   emote('verlegen', 150, 'selten'),
+  // Kisten-Rework: Die Teile-Zahlen (5/10/20 je Seltenheit) stehen in
+  // kisten.ts; der Preis hier ist der Direktkauf und bestimmt, was das
+  // Auffuellen fehlender Teile kostet. 250/400 sind ein VORSCHLAG zur
+  // Abnahme durch Robin — sie setzen nur die Treppe 80/100/150 fort.
+  emote('jubel', 250, 'episch'),
+  emote('staunen', 250, 'episch'),
+  emote('cool', 250, 'episch'),
+  emote('krone', 400, 'legendaer'),
+  emote('feuer', 400, 'legendaer'),
 
   // --- Wappen -------------------------------------------------------------
   // Die acht der ersten Stunde bleiben frei, damit jeder Clan ein Zeichen
