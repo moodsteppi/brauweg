@@ -9,10 +9,12 @@ import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, type BufferAttribute, type BufferGeometry, BoxGeometry, Color, ConeGeometry, DoubleSide, type Group, type Mesh, MeshStandardMaterial, type Points } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { useGemalt, useModelle } from '../../golf/neu/stoffe';
+import { Stoff, useGemalt, useKacheln, useModelle } from '../../golf/neu/stoffe';
 import { PARKMASS, fassStapel, hindernisStand } from '../hindernisse';
 import type { Rennen } from '../rennen';
 import type { Hindernis } from '../strecke';
+import { KURS } from './gemeinsam';
+import { istWolke } from './wolke';
 import { Kuh } from './Weide';
 
 /** Eine Eisblume mit Seitenästen, zentriert auf (0, 0), Armlänge `r`. */
@@ -222,6 +224,8 @@ const FUNKEN = 4;
 /** Höhe, um die das Fallgitter hochgezogen ist (knapp unter der Tunneldecke). */
 const GITTER_HUB = 4.3;
 const GITTER_HOCH = 4.4;
+/** Deckenhöhe der Steintunnel (Strassenbau, TUNNEL_HOCH): Dort beginnt der Torbau über dem Gitter. */
+const TUNNEL_DECKE = 5.2;
 
 /** Ein Eisengitter quer zur Fahrbahn, das zittert, fällt, unten bleibt und wieder hochgeht. */
 function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
@@ -253,14 +257,36 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
     g.position.set(st.x, st.y + (1 - st.wert) * GITTER_HUB + zittern, st.z);
     g.rotation.y = -st.rich;
   });
+  // Torbau: Hochgezogen ragte das Gitter 3,5 über das Tunneldach hinaus und stand dort als dünne eigene Wand
+  // mit Lücke — „ins Schloss integrieren“ (Robin, 07.12.2026). Ein gemauerter Block über der Einfahrt nimmt es auf.
+  const ruhe = useMemo(() => hindernisStand(h, r, 0), [h, r]);
+  const kacheln = useKacheln(KURS, ['mauer']);
+  const wolke = istWolke(r);
+  const unten = TUNNEL_DECKE - 0.15;
+  const oben = GITTER_HUB + GITTER_HOCH + 0.5;
   return (
-    <group ref={ref}>
-      {geo && (
-        <mesh geometry={geo}>
-          <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
+    <>
+      <group ref={ref}>
+        {geo && (
+          <mesh geometry={geo}>
+            <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
+          </mesh>
+        )}
+      </group>
+      <group position={[ruhe.x, ruhe.y, ruhe.z]} rotation-y={-ruhe.rich}>
+        <mesh position={[0, (unten + oben) / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.2, oben - unten, breit + 1.1]} />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={wolke ? '#f6d3bd' : '#f2bd8c'} />
         </mesh>
-      )}
-    </group>
+        {/* Zinnen auf dem Torbau */}
+        {[-0.3, 0.3].map((z) => (
+          <mesh key={z} position={[0, oben + 0.45, z * (breit + 0.4)]} castShadow>
+            <boxGeometry args={[2.4, 0.9, 0.8]} />
+            <Stoff kachel={kacheln.mauer} rau={0.95} ton={wolke ? '#f6d3bd' : '#f2bd8c'} />
+          </mesh>
+        ))}
+      </group>
+    </>
   );
 }
 

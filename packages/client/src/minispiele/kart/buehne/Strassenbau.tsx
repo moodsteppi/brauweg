@@ -47,6 +47,8 @@ const STREIFEN = WAND + 1.4;
 const TUNNEL_HOCH = 5.2;
 /** Ton auf der Mauerkachel im Burghof: der warme Sandstein des Torhauses statt grauer Ziegel. */
 const SANDSTEIN = '#f2bd8c';
+/** Wolkenburg: der helle Stein der Thronhalle (Wolkenwelt) — der graue Tunnel stand wie ein Fremdkörper im Schloss. */
+const WOLKENSTEIN = '#f6d3bd';
 
 function useEntsorgen(geos: readonly BufferGeometry[]): void {
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos]);
@@ -80,7 +82,7 @@ function Kastenschar({ orte, farbe, map, leuchten }: { orte: readonly { x: numbe
 }
 
 /**
- * Wolkeninsel: Wo endet die Turmmauer der Wendel nach unten? Normal auf dem Burghof (5,5). Läuft die Wendel
+ * Wolkeninsel: Wo endet die Turmmauer der Wendel nach unten? Normal auf dem Burghof (Rasen 5,4). Läuft die Wendel
  * aber über eine andere Fahrbahn, endet die Mauer auf deren Dach bzw. über der Kopfhöhe. Die obere Wendel
  * zieht quer über das Ende der Thronhalle, und ihre Mauer stand bis zum Boden als runde Ziegelwand mitten in
  * der Halle auf dem Läufer (Robin, 07.12.2026).
@@ -89,7 +91,7 @@ function mauerFuss(strecke: Strecke, q: Abtastung, quer: number): number {
   const x = q.x - q.tz * quer;
   const z = q.z + q.tx * quer;
   const p = strecke.proben;
-  let fuss = 5.5;
+  let fuss = 5.3;
   for (let i = 0; i < p.length; i += 2) {
     const r = p[i]!;
     if (r.y > q.y - 3) continue;
@@ -267,6 +269,14 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     () => [band(haupt, { von: (q) => q.halb + 0.3, bis: (q) => -(q.halb + 0.3), heben: -0.9, nimm: (q) => q.art === 'bruecke', uvQuer: 3, uvLaengs: 3 })],
     [haupt],
   );
+  // Wolkeninsel: Die obere Turm-Wendel überspannt die untere Auffahrt. Von unten war ihre Fahrbahn unsichtbar
+  // (das Band zeigt nur nach oben) und die Mauer nur außen gezeichnet — man sah Zinnen im Himmel schweben und
+  // einen „Riss in der Wand“ (Robin, 07.12.2026, zweimal gemeldet). Eine Unterseite schließt die Rampe.
+  const mauerUnten = useMemo(
+    () => (wolke ? [band(haupt, { von: (q) => q.halb + 0.35, bis: (q) => -(q.halb + 0.35), heben: -0.35, nimm: (q) => q.art === 'mauer', uvQuer: 5, uvLaengs: 5 })] : []),
+    [haupt, wolke],
+  );
+  useEntsorgen(mauerUnten);
   useEntsorgen(bruckenBoden);
 
   /* --- Kleinteile: Zinnen, Pfeiler, Pfosten, Fackeln, Scheunendach --- */
@@ -281,6 +291,16 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       for (const s of [-1, 1]) {
         const o = ort(q, s * (q.halb + 0.35));
         zinnen.push({ ...o, y: q.y + 0.55, sx: 0.95, sy: 1.1, sz: 0.55, dreh: -Math.atan2(q.tz, q.tx) });
+      }
+    }
+    // Wolkenburg: Der Torgang hinter dem Torhaus ist ein Wehrgang mit Zinnen — ein Satteldach ragte vor die
+    // Torfassade, ein flacher Kasten wirkte wie ein Fremdkörper (Robin, 07.12.2026).
+    if (wolke) {
+      for (const q of reihe(haupt, 1.7, (q) => q.art === 'tunnel' && steinTunnel(q) && umfeld(q) !== 'ruine')) {
+        for (const s of [-1, 1]) {
+          const o = ort(q, s * (q.halb + 0.9));
+          zinnen.push({ ...o, y: q.y + TUNNEL_HOCH + 0.75, sx: 0.95, sy: 1.1, sz: 0.55, dreh: -Math.atan2(q.tz, q.tx) });
+        }
       }
     }
     for (const q of reihe(haupt, 2.4, (q) => q.art === 'bruecke')) {
@@ -342,7 +362,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       }
     }
     return { zinnen, pfeiler, pfosten, fackeln, joche };
-  }, [haupt, alle, strecke, wolke, steinTunnel, burg]);
+  }, [haupt, alle, strecke, wolke, steinTunnel, burg, umfeld]);
 
   /* --- Scheunendach: ein Satteldach über dem Scheunenstück der Abkürzung --- */
   const scheunen = useMemo(() => {
@@ -453,9 +473,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           <Stoff kachel={kacheln.mauer} rau={0.95} ton="#bfb6a6" />
         </mesh>
       ))}
-      {[...rand.stuetz, ...mauer.filter((_, i) => i % 3 === 0)].map((g, i) => (
+      {[...rand.stuetz, ...mauer.filter((_, i) => i % 3 === 0), ...mauerUnten].map((g, i) => (
         <mesh key={`m${i}`} geometry={g} receiveShadow castShadow>
-          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : undefined} />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : undefined} beidseitig={wolke} />
         </mesh>
       ))}
       {[...mauer.filter((_, i) => i % 3 !== 0), ...bruckenBoden].map((g, i) => (
@@ -465,12 +485,12 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       ))}
       {tunnel.stein.map((g, i) => (
         <mesh key={`t${i}`} geometry={g} receiveShadow>
-          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : '#cfc3ad'} />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : wolke ? WOLKENSTEIN : '#cfc3ad'} />
         </mesh>
       ))}
       {tunnel.decke.map((g, i) => (
         <mesh key={`d${i}`} geometry={g}>
-          {burg ? <Stoff kachel={kacheln.bande} rau={0.85} ton="#a5714a" beidseitig /> : <Stoff kachel={kacheln.mauer} rau={0.95} ton="#9d917c" beidseitig />}
+          {burg ? <Stoff kachel={kacheln.bande} rau={0.85} ton="#a5714a" beidseitig /> : <Stoff kachel={kacheln.mauer} rau={0.95} ton={wolke ? '#c9b9a0' : '#9d917c'} beidseitig />}
         </mesh>
       ))}
       {tunnel.dach.map((g, i) => (
@@ -508,7 +528,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           ))}
         </group>
       ))}
-      <Kastenschar orte={teile.zinnen} farbe={burg ? SANDSTEIN : '#d7c9a8'} map={kacheln.mauer.bild} />
+      <Kastenschar orte={teile.zinnen} farbe={burg ? SANDSTEIN : wolke ? WOLKENSTEIN : '#d7c9a8'} map={kacheln.mauer.bild} />
       <Kastenschar orte={teile.pfeiler} farbe={burg ? SANDSTEIN : '#bdb09a'} map={kacheln.mauer.bild} />
       <Kastenschar orte={teile.pfosten} farbe="#8a5a2b" />
       <Kastenschar orte={teile.fackeln} farbe="#ffb347" leuchten="#ff8a1c" />
