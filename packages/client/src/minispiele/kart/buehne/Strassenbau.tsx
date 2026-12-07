@@ -231,8 +231,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         for (const s of [-1, 1]) {
           const quer = (q: Abtastung) => s * (q.halb + 0.5);
           const nimm = (q: Abtastung) => q.art === art && steinTunnel(q);
+          // Innen bis 1,5 unter die Fahrbahn: Mit q.y − 0,1 blieb am Burghof-Tunnel vor der Brücke unten ein Spalt,
+          // durch den man Wiese und Kisten 6 tiefer sah (Robin, 08.12.2026: „der Riss“).
           geos.push(
-            wand(l, { quer, unten: (q) => q.y - 0.1, oben: (q) => q.y + TUNNEL_HOCH, nimm, uvLaengs: 4, uvHoch: 4, nachInnen: true }),
+            wand(l, { quer, unten: (q) => q.y - 1.5, oben: (q) => q.y + TUNNEL_HOCH, nimm, uvLaengs: 4, uvHoch: 4, nachInnen: true }),
             wand(l, { quer: (q) => s * (q.halb + 0.9), unten: tief, oben: (q) => q.y + TUNNEL_HOCH + 0.3, nimm, uvLaengs: 4, uvHoch: 4 }),
           );
         }

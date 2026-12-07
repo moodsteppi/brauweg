@@ -49,14 +49,18 @@ export interface Aufstellung {
  * Luft — in der Bucht ein halber Ruinenbogen gleich am Start (Robin, 07.12.2026).
  */
 export function fussAmHang(hoehe: (x: number, z: number) => number, x: number, z: number, halbeBreite: number): number {
-  let tief = hoehe(x, z);
+  const mitte = hoehe(x, z);
+  let tief = mitte;
   for (const anteil of [0.5, 1]) {
     for (let k = 0; k < 8; k += 1) {
       const w = (k / 8) * Math.PI * 2;
       tief = Math.min(tief, hoehe(x + Math.cos(w) * halbeBreite * anteil, z + Math.sin(w) * halbeBreite * anteil));
     }
   }
-  return tief;
+  // Höchstens 0,3 der halben Breite unter die Mitte: Am steilen Burghof-Hang sank das Bild sonst so tief, dass
+  // man es von unten nur noch halb sah („nach dem Fix im Boden versunken“, Robin, 08.12.2026). Ein Rest Luft an
+  // der Talseite fällt weniger auf als ein Haus ohne Erdgeschoss.
+  return Math.max(tief, mitte - halbeBreite * 0.3);
 }
 
 function billboardStoff(t: Texture): MeshBasicMaterial {
