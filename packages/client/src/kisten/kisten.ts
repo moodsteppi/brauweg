@@ -8,7 +8,7 @@
  * Client nicht ab").
  */
 
-import type { BoostArt, KistenArt, TeilStufe } from '../api';
+import { api, type AktiverBoost, type BoostArt, type KistenArt, type TeilStufe } from '../api';
 import { emoteBild, emoteMit } from '../emotes';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
@@ -114,4 +114,18 @@ export function prozent(anteil: number): string {
  */
 export function bereiteTruhen(bereit: { truhen: number; kisten?: number }): number {
   return kistenNeu() && bereit.kisten !== undefined ? bereit.kisten : bereit.truhen;
+}
+
+/**
+ * Was an Boosts gerade wirkt — für die Spiele, die selbst etwas anwenden
+ * (Startschild im Runner, Siedler-Eile). Ohne Kisten oder ohne Verbindung
+ * eine leere Liste: Dann läuft das Spiel einfach ohne Boost.
+ */
+export async function wirkendeBoosts(): Promise<AktiverBoost[]> {
+  if (!kistenNeu()) return [];
+  try {
+    return (await api.kisten()).aktiv ?? [];
+  } catch {
+    return [];
+  }
 }

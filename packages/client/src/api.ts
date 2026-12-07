@@ -1208,8 +1208,17 @@ export const api = {
     post<{ fertig: boolean; hat: number; benoetigt: number }>('/kisten/joker', { ziel, anzahl }),
   teileAuffuellen: (ziel: string) =>
     post<{ bezahlt: number; stand: { coins: number; gems: number; broJetons: number } }>('/kisten/auffuellen', { ziel }),
+  /**
+   * Boost-Karte einsetzen. `vorrat` ist der Rest dieser Karte; `ertrag` kommt
+   * nur beim Manufaktur-Ertrag, der sofort wirkt und nie in `aktiv` steht.
+   */
   boostEinsetzen: (art: BoostArt) =>
-    post<{ boosts: Partial<Record<BoostArt, number>>; aktiv: AktiverBoost[] }>(`/kisten/boost/${art}/einsetzen`),
+    post<{
+      art: BoostArt;
+      vorrat: number;
+      aktiv: AktiverBoost[];
+      ertrag?: { taler: number; produziert: number; muenzen: number };
+    }>(`/kisten/boost/${art}/einsetzen`),
 
   // --- Tagesaufgaben --------------------------------------------------------
 
@@ -1244,13 +1253,15 @@ export const api = {
    * Lauf beendet — der eine Aufruf am Lebensende des Laufs: Münzen (mit
    * Kappen), Tagesaufgaben, Tagesbestwert und Platz in der Tagesliste.
    */
-  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number }) =>
+  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number; boost?: 'startschild' }) =>
     post<{
       gutgeschrieben: number;
       stand: number;
       restHeute: number;
       limitTag: number;
       rangHeute: number;
+      /** Der Boost, den der Server diesem Lauf gutgeschrieben hat (Zeichen in der Liste). */
+      boost?: string | null;
     }>('/runner/lauf', lauf),
   /** Die heutige Tagesliste: beste zehn plus eigener Platz. */
   runnerRangliste: () =>
@@ -1262,6 +1273,8 @@ export const api = {
         meter: number;
         muenzen: number;
         du: boolean;
+        /** Mit einem Boost erspielt (Kisten-Rework: Zeichen in der Bestenliste). */
+        boost?: string | null;
       }[];
       rang: number;
       punkte: number;
@@ -1466,8 +1479,8 @@ export const api = {
   /** Flying Bro: Fortschritt, Vorrat, Tagesgrenzen (flyingbro/sicht.ts). */
   flyingbro: () => request<FlyingbroAnsicht>('/flyingbro'),
   /** Level beginnen — der Server merkt sich die Zeit; zu schnelle Meldungen lehnt er ab. */
-  flyingbroStart: (levelId: string, hilfsmittel: string[]) =>
-    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel }),
+  flyingbroStart: (levelId: string, hilfsmittel: string[], boost?: 'zweites-leben') =>
+    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel, ...(boost ? { boost } : {}) }),
   /** Versuch melden: Sterne, Meilen und Münzen rechnet der Server. */
   flyingbroErgebnis: (m: FlyingbroMeldung) => post<FlyingbroErgebnisAntwort>('/flyingbro/ergebnis', m),
   /** Shop im Spiel: nur mit Flugmeilen, nie mit Hub-Münzen (Spezifikation, „Shop im Spiel"). */

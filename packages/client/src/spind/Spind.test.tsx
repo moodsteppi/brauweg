@@ -37,10 +37,15 @@ const SHOP = {
   ],
 } as unknown as Shop;
 
+// Diese Proben halten den Ablauf ohne Kisten-Rework fest (Truhen statt
+// Kisten). Der Umfang ist im Test „alles an", also schaltet die Weiche
+// `?kisten=alt` hier zurück; die Kisten-Bildschirme prüft src/kisten/.
 beforeEach(() => {
+  window.history.replaceState(null, '', '/?kisten=alt');
   vi.spyOn(api, 'shop').mockResolvedValue(SHOP);
 });
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   cleanup();
   vi.restoreAllMocks();
   window.localStorage.clear();

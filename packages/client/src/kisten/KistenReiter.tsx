@@ -38,6 +38,10 @@ export function KistenReiter({
     const takt = window.setInterval(() => setJetzt(Date.now()), 30_000);
     return () => window.clearInterval(takt);
   }, []);
+  // Neue Daten vom Server: die Uhr gleich mitstellen. Sonst rechnet die
+  // Restzeit eines frisch eingesetzten Boosts gegen eine bis zu 30 s alte
+  // Uhr und zeigt „noch 31 Min" für eine Karte, die 30 Minuten wirkt.
+  useEffect(() => setJetzt(Date.now()), [daten]);
 
   const melde = (err: unknown): void => setFehler(err instanceof ApiError ? t(err.messageKey) : t('kisten.fehler'));
 
@@ -60,8 +64,14 @@ export function KistenReiter({
     setFehler(null);
     void api
       .boostEinsetzen(art)
-      .then(() => {
-        setHinweis(tf('kisten.boosts.eingesetzt', { boost: boostName(art) }));
+      .then((r) => {
+        // Der Manufaktur-Ertrag wirkt sofort und steht nie in „aktiv" — er
+        // meldet, was die Stunde gebracht hat.
+        setHinweis(
+          r.ertrag
+            ? tf('kisten.boosts.ertrag', { n: zahl(r.ertrag.taler) })
+            : tf('kisten.boosts.eingesetzt', { boost: boostName(art) }),
+        );
         onNeu();
         onGuthaben();
       })

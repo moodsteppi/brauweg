@@ -346,6 +346,8 @@ export async function flyingbroErgebnis(
         verschossen: eingabe.verschossen,
         hilfsmittel: start.hilfsmittel,
         dauerMs: jetzt.getTime() - start.am,
+        // Der Nachschub-Pelle des Zweiten Lebens zählt als ein Bro mehr.
+        zweitesLeben: start.boost === 'zweites-leben',
       },
       geschafftAus(levelVorher),
     );

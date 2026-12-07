@@ -89,7 +89,12 @@
   text-align: center;
 }
 
-/* Kachel im Raster: schmaler Balken über dem Namensschild. */
+/* Kachel im Raster: schmaler Balken über dem Namensschild. Die Kachel
+   bekommt einen eigenen Stapelkontext, sonst lag der Balken (z-index 3) über
+   der Nachfrage des Spinds (z-index 2). */
+.sp .sp-kachel {
+  isolation: isolate;
+}
 .sp .tl-kachel {
   position: absolute;
   left: 12%;
@@ -114,4 +119,9 @@
   font: 900 9px/1 var(--sp-txt, sans-serif);
   color: #fff;
   text-shadow: 0 1px 1px #000;
+}
+/* Die gewählte Kachel zeigt den Preis unter dem Namen; der kleine Balken lag
+   dann darüber. Der große Balken unter dem Raster sagt dasselbe. */
+.sp .sp-kachel[data-gewaehlt] .tl-kachel {
+  display: none;
 }
