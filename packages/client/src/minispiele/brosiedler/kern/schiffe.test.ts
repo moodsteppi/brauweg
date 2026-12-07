@@ -66,6 +66,18 @@ describe('Handelsrouten', () => {
     expect(s.schiffe.filter((x) => x.besitzer === 0).length).toBe(vorher + 1);
     expect(befehl(s, 0, { art: 'schiffBauen', werft, schiff: 'kriegsschiff' })).toEqual({ ok: false, grund: 'kampf_aus' });
   });
+
+  it('Siedler-Eile halbiert die Bauzeit, aber nur für den Spieler mit der Karte', () => {
+    const s = neuesSpiel({ saat: 31, bots: 0, kampf: false });
+    const werft = baueMitStrasse(s, 0, 'werft');
+    s.inseln[s.spieler[0].heimat].lager.bretter = 20;
+    const vorher = s.schiffe.filter((x) => x.besitzer === 0).length;
+    expect(befehl(s, 0, { art: 'schiffBauen', werft, schiff: 'handelsschiff' })).toEqual({ ok: true });
+    takt(s, SCHIFFE.handelsschiff.bauzeit / 2, 1);
+    expect(s.schiffe.filter((x) => x.besitzer === 0).length, 'Eile gilt einem anderen Spieler').toBe(vorher);
+    takt(s, SCHIFFE.handelsschiff.bauzeit / 4, 0);
+    expect(s.schiffe.filter((x) => x.besitzer === 0).length).toBe(vorher + 1);
+  });
 });
 
 describe('Fahrender Händler', () => {

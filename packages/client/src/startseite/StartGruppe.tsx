@@ -32,7 +32,8 @@ import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portr
 
 import './startgruppe.css';
 import './kistenregal.css';
-import { KistenRegal, entwurfsRegal } from './KistenRegal';
+import { KistenRegal } from './KistenRegal';
+import { bereiteTruhen, kistenNeu } from '../kisten/kisten';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
 const GolfBahnVorschau = lazy(() => import('./GolfBahnVorschau'));
@@ -208,8 +209,11 @@ export function StartGruppe({
   onSolo,
   onBock,
   onLernen,
+  onGuthaben,
 }: {
   me: Me;
+  /** Nach Öffnen oder Abkürzen einer Kiste: `/api/me` neu laden (Guthaben, Zahlen). */
+  onGuthaben?: () => void;
   /**
    * Das Tutorial (Lernpfad) eines Spiels — nur gesetzt, wenn der Lernpfad im
    * Umfang steht. Seit der neuen Startseite war er sonst nirgends mehr zu
@@ -715,7 +719,8 @@ export function StartGruppe({
     melde('Du bist wieder allein');
   };
 
-  const { aufgaben, truhen } = me.bereit;
+  const { aufgaben } = me.bereit;
+  const truhen = bereiteTruhen(me.bereit);
 
   /** Link (oder nur den Code) der Gruppe teilen — vom Einladen-Blatt und vom Banner der Freundesseite. */
   const teilen = async (nurCode: boolean): Promise<void> => {
@@ -755,9 +760,9 @@ export function StartGruppe({
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
   };
 
-  // Entwurf Kistenregal (07.12.2026): nur mit Umfang `kisten`. Die Plätze sind bis zur
-  // Abnahme Beispieldaten aus `?regal=`, angeschlossen wird in PR 3.
-  const regalAn = imUmfang('kisten');
+  // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
+  // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
+  const regalAn = kistenNeu();
   const buehne = (
     <Buehne
       suchBalken={null}
@@ -828,7 +833,7 @@ export function StartGruppe({
       {regalAn ? (
         <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
           {buehne}
-          <KistenRegal plaetze={entwurfsRegal()} />
+          <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} />
         </div>
       ) : (
         buehne

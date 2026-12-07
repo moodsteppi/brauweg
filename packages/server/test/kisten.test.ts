@@ -147,6 +147,10 @@ test('Die angezeigten Chancen kommen aus derselben Tabelle wie der Wurf', () => 
     assert.equal(zeile.joker, regel.joker);
     assert.equal(zeile.skin, regel.skin);
     assert.equal(zeile.preisEdelsteine, KAUF_KISTEN[zeile.art] ?? null);
+    // Anteile wie jede andere Chance, keine Gewichte („6000 % selten").
+    const { selten, episch, legendaer } = zeile.stufen;
+    assert.ok(Math.abs(selten + episch + legendaer - 1) < 1e-9);
+    assert.equal(selten, 0.6);
   }
 });
 
