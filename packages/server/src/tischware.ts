@@ -249,8 +249,8 @@ export const WAREN: readonly Ware[] = [
   emote('verlegen', 150, 'selten'),
   // Kisten-Rework: Die Teile-Zahlen (5/10/20 je Seltenheit) stehen in
   // kisten.ts; der Preis hier ist der Direktkauf und bestimmt, was das
-  // Auffuellen fehlender Teile kostet. 250/400 sind ein VORSCHLAG zur
-  // Abnahme durch Robin — sie setzen nur die Treppe 80/100/150 fort.
+  // Auffuellen fehlender Teile kostet. 250/400 setzen die Treppe 80/100/150
+  // fort; von Robin abgenommen am 07.12.2026.
   emote('jubel', 250, 'episch'),
   emote('staunen', 250, 'episch'),
   emote('cool', 250, 'episch'),
