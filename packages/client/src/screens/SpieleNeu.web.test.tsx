@@ -121,7 +121,8 @@ it('trennt die drei Controller-Einstiege von Home und lässt über weitere Spiel
   render(<SpieleNeu nurBroRemote me={{stats: []} as unknown as Me} offen={null} onOeffne={vi.fn()}
     onPick={vi.fn()} onSolo={vi.fn()} onBald={vi.fn()} onSammlung={vi.fn()} />);
   expect(screen.getAllByRole('link').map(a => a.getAttribute('href'))).toEqual([
-    '/broremote?spiel=building', '/broremote?spiel=brotanks', '/broremote?spiel=kegeln',
+    // Seit dem 07.12.2026 auch das Kartrennen am Fernseher (ohne UMFANG, wie staging; in Produktion haengt es an `kart`).
+    '/broremote?spiel=building', '/broremote?spiel=brotanks', '/broremote?spiel=kegeln', '/broremote?spiel=kart',
   ]);
   expect(screen.queryByText('Doppelkopf')).toBeNull();
   fireEvent.click(await screen.findByRole('button', {name:/Kommt bald/}));
