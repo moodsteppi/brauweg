@@ -14,13 +14,16 @@ import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
   BoxGeometry,
-  type BufferGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CylinderGeometry,
   Color,
   DoubleSide,
   ExtrudeGeometry,
   type InstancedMesh,
   Matrix4,
   PlaneGeometry,
+  type Points,
   Quaternion,
   RepeatWrapping,
   Shape,
@@ -35,13 +38,15 @@ import { type Abtastung, type Strecke, belagVon, hatFahrbahn, ortAufWeg, randVon
 import { maulVon } from './maul';
 import { KURS } from './gemeinsam';
 import { einfaerben, Gelaendeboden, gelaendeVon, grasStoff as grasStoffVon } from './Gelaende';
-import { band, hoeheBei, type Linie, reihe, wand } from './geometrie';
+import { band, hoeheBei, type Linie, reihe, satteldach, wand } from './geometrie';
 import { eigeneWelt, istWolke, umfeldVon } from './wolke';
 
 const MIT_GRAS = (q: Abtastung) => randVon(q.art).gras;
 /** Wie weit der Grasstreifen (bzw. Pflaster am Platz) neben der Fahrbahn reicht. */
 const STREIFEN = WAND + 1.4;
 const TUNNEL_HOCH = 5.2;
+/** Ton auf der Mauerkachel im Burghof: der warme Sandstein des Torhauses statt grauer Ziegel. */
+const SANDSTEIN = '#f2bd8c';
 
 function useEntsorgen(geos: readonly BufferGeometry[]): void {
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos]);
@@ -123,6 +128,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Im Bergwerk ebenso seit dem 07.12.2026: Stollenstücke und Stolleneingänge (Bergwelt).
   const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg';
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
+  // Burghof: Torhaus und Halle sind von außen warmer Sandstein mit Holzbalken. Innen standen graue Ziegel unter
+  // einer dunklen Decke — „das innere Tor passt überhaupt nicht zu dem, was man außen sieht“ (Robin, 07.12.2026).
+  // Innen deshalb derselbe Sandstein, eine Bohlendecke und Balkenjoche wie am Torhaus.
+  const burg = !wolke && !bucht;
   // Auf der Zunge und im Rachen des Totenkopfs ist das Modell selbst der Boden (maul.ts).
   const maul = useMemo(() => maulVon(strecke), [strecke]);
   const ohneBelag = useMemo(
@@ -229,9 +238,16 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       return geos;
     };
     const decke = alle.map((l) => band(l, { von: (q) => -(q.halb + 1), bis: (q) => q.halb + 1, heben: TUNNEL_HOCH, nimm: (q) => q.art === 'tunnel' && steinTunnel(q), uvQuer: 4, uvLaengs: 4 }));
-    return { stein: mach('tunnel'), holz: mach('scheune'), decke };
-  }, [alle, steinTunnel, tief]);
-  useEntsorgen(useMemo(() => [...tunnel.stein, ...tunnel.holz, ...tunnel.decke], [tunnel]));
+    // Burghof: Von außen waren Torgang und Rittersaal flache Kästen — mit der hohen Mauer dahinter sah das aus wie
+    // „aufgestellte Wände“ (Robin, 07.12.2026). Ein Ziegel-Satteldach macht daraus Gebäude.
+    const dach = burg
+      ? alle.map((l) =>
+          satteldach(l, { nimm: (q) => q.art === 'tunnel' && steinTunnel(q), breite: (q) => q.halb + 1.6, unten: (q) => q.y + TUNNEL_HOCH + 0.25, neigung: 0.55, uv: 4 }),
+        )
+      : [];
+    return { stein: mach('tunnel'), holz: mach('scheune'), decke, dach };
+  }, [alle, steinTunnel, tief, burg]);
+  useEntsorgen(useMemo(() => [...tunnel.stein, ...tunnel.holz, ...tunnel.decke, ...tunnel.dach], [tunnel]));
 
   /* --- Mauerkrone: Mauer bis zum Boden; Brücke: Seitenbalken --- */
   const mauer = useMemo(
@@ -259,6 +275,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     const pfeiler: typeof zinnen = [];
     const pfosten: typeof zinnen = [];
     const fackeln: typeof zinnen = [];
+    const joche: typeof zinnen = [];
     const ort = (q: Abtastung, quer: number) => ({ x: q.x - q.tz * quer, z: q.z + q.tx * quer });
     for (const q of reihe(haupt, 1.7, (q) => q.art === 'mauer')) {
       for (const s of [-1, 1]) {
@@ -290,8 +307,42 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         }
       }
     }
-    return { zinnen, pfeiler, pfosten, fackeln };
-  }, [haupt, alle, strecke, wolke, steinTunnel]);
+    // Stirnwand an beiden Enden der Mauerkrone: Ohne sie endete die hohe Mauer als zwei dünne Wandscheiben mit
+    // Luft dazwischen — „dort fehlt eine Kante“ (Robin, 07.12.2026). Dazu zwei Ecktürmchen, die über die Krone ragen.
+    const p = strecke.proben;
+    for (let i = 0; i < p.length; i += 1) {
+      const a = p[(i - 1 + p.length) % p.length]!;
+      const q = p[i]!;
+      const rein = q.art === 'mauer' && a.art !== 'mauer';
+      const raus = a.art === 'mauer' && q.art !== 'mauer';
+      if (!rein && !raus) continue;
+      const e = rein ? q : a;
+      const dreh = -Math.atan2(e.tz, e.tx);
+      const fuss = wolke ? mauerFuss(strecke, e, 0) : -0.5;
+      const hoch = e.y - 0.3 - fuss;
+      if (hoch < 1) continue;
+      pfeiler.push({ x: e.x, y: fuss + hoch / 2, z: e.z, sx: 0.8, sy: hoch, sz: 2 * (e.halb + 0.35), dreh });
+      for (const s of [-1, 1]) {
+        const o = ort(e, s * (e.halb + 0.35));
+        const turm = e.y + 2.2 - fuss;
+        pfeiler.push({ ...o, y: fuss + turm / 2, sx: 2.2, sy: turm, sz: 2.2, dreh });
+      }
+    }
+    // Balkenjoche im Burgtunnel: Querbalken unter der Decke, Ständer an beiden Wänden — alle 4,5 m.
+    if (burg) {
+      for (const l of alle) {
+        for (const q of reihe(l, 4.5, (q) => q.art === 'tunnel' && steinTunnel(q), 2)) {
+          const dreh = -Math.atan2(q.tz, q.tx);
+          joche.push({ x: q.x, y: q.y + TUNNEL_HOCH - 0.28, z: q.z, sx: 0.5, sy: 0.5, sz: 2 * q.halb + 1.4, dreh });
+          for (const s of [-1, 1]) {
+            const o = ort(q, s * (q.halb + 0.3));
+            joche.push({ ...o, y: q.y + TUNNEL_HOCH / 2 - 0.05, sx: 0.5, sy: TUNNEL_HOCH, sz: 0.4, dreh });
+          }
+        }
+      }
+    }
+    return { zinnen, pfeiler, pfosten, fackeln, joche };
+  }, [haupt, alle, strecke, wolke, steinTunnel, burg]);
 
   /* --- Scheunendach: ein Satteldach über dem Scheunenstück der Abkürzung --- */
   const scheunen = useMemo(() => {
@@ -404,7 +455,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       ))}
       {[...rand.stuetz, ...mauer.filter((_, i) => i % 3 === 0)].map((g, i) => (
         <mesh key={`m${i}`} geometry={g} receiveShadow castShadow>
-          <Stoff kachel={kacheln.mauer} rau={0.95} />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : undefined} />
         </mesh>
       ))}
       {[...mauer.filter((_, i) => i % 3 !== 0), ...bruckenBoden].map((g, i) => (
@@ -414,17 +465,22 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       ))}
       {tunnel.stein.map((g, i) => (
         <mesh key={`t${i}`} geometry={g} receiveShadow>
-          <Stoff kachel={kacheln.mauer} rau={0.95} ton="#cfc3ad" />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : '#cfc3ad'} />
         </mesh>
       ))}
       {tunnel.decke.map((g, i) => (
         <mesh key={`d${i}`} geometry={g}>
-          <Stoff kachel={kacheln.mauer} rau={0.95} ton="#9d917c" beidseitig />
+          {burg ? <Stoff kachel={kacheln.bande} rau={0.85} ton="#a5714a" beidseitig /> : <Stoff kachel={kacheln.mauer} rau={0.95} ton="#9d917c" beidseitig />}
+        </mesh>
+      ))}
+      {tunnel.dach.map((g, i) => (
+        <mesh key={`td${i}`} geometry={g} castShadow>
+          <Stoff kachel={kacheln.dach} rau={0.8} beidseitig />
         </mesh>
       ))}
       {tunnel.holz.map((g, i) => (
         <mesh key={`sh${i}`} geometry={g}>
-          <Stoff kachel={kacheln.bande} rau={0.85} ton="#c08a58" />
+          <Stoff kachel={kacheln.bande} rau={0.85} ton="#d49a64" />
         </mesh>
       ))}
       {scheunen.map((sc, i) => (
@@ -435,6 +491,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
               <Stoff kachel={kacheln.dach} rau={0.8} />
             </mesh>
           ))}
+          <Scheunenhaus laenge={sc.laenge} breit={sc.breit} holz={kacheln.bande} />
         </group>
       ))}
       {boegen.map((b, i) => (
@@ -451,16 +508,93 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           ))}
         </group>
       ))}
-      <Kastenschar orte={teile.zinnen} farbe="#d7c9a8" map={kacheln.mauer.bild} />
-      <Kastenschar orte={teile.pfeiler} farbe="#bdb09a" map={kacheln.mauer.bild} />
+      <Kastenschar orte={teile.zinnen} farbe={burg ? SANDSTEIN : '#d7c9a8'} map={kacheln.mauer.bild} />
+      <Kastenschar orte={teile.pfeiler} farbe={burg ? SANDSTEIN : '#bdb09a'} map={kacheln.mauer.bild} />
       <Kastenschar orte={teile.pfosten} farbe="#8a5a2b" />
       <Kastenschar orte={teile.fackeln} farbe="#ffb347" leuchten="#ff8a1c" />
+      <Kastenschar orte={teile.joche} farbe="#8a5a34" map={kacheln.bande.bild} />
       <Startlinie strecke={strecke} />
       <Turbofelder strecke={strecke} />
       <Schanzen strecke={strecke} />
       <Aufwind strecke={strecke} />
       {!eigen && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
       {!eigen && <Gelaendeboden strecke={strecke} />}
+    </group>
+  );
+}
+
+/**
+ * Was aus zwei Bretterwänden unter einem Dach eine Scheune macht: Giebelwände mit Ladeluke über den Toren,
+ * Torrahmen, Fachwerkständer mit Riegel und ein Firstbalken. Vorher sah man durch die offenen Giebel in den
+ * Dachstuhl — „nur zwei Wände, kein richtiges Haus“ (Robin, 07.12.2026). Koordinaten wie die Dachgruppe:
+ * Ursprung auf Höhe der Wandkrone, lokal X entlang der Fahrbahn.
+ */
+function Scheunenhaus({ laenge, breit, holz }: { laenge: number; breit: number; holz: Parameters<typeof Stoff>[0]['kachel'] }): React.JSX.Element {
+  const H = TUNNEL_HOCH + 0.3;
+  const wandQuer = breit / 2 - 0.3;
+  const ende = laenge / 2 - 1;
+  const giebel = useMemo(() => {
+    const f = new Shape();
+    f.moveTo(-wandQuer - 0.2, 0);
+    f.lineTo(wandQuer + 0.2, 0);
+    f.lineTo(0, 3.75);
+    f.closePath();
+    return new ShapeGeometry(f);
+  }, [wandQuer]);
+  useEffect(() => () => giebel.dispose(), [giebel]);
+  const BALKEN = '#5b3a22';
+  const staender: number[] = [];
+  for (let x = -ende; x <= ende + 0.01; x += Math.max(3, (2 * ende) / Math.max(1, Math.round((2 * ende) / 5)))) staender.push(x);
+  return (
+    <group>
+      {[-1, 1].map((e) => (
+        <group key={`g${e}`} position={[e * ende, 0, 0]}>
+          {/* Giebelwand über dem Tor, beidseitig, damit man auch von innen keinen Dachstuhl sieht. */}
+          <mesh geometry={giebel} rotation-y={Math.PI / 2} position={[0, -0.3, 0]}>
+            <Stoff kachel={holz} rau={0.85} ton="#d49a64" beidseitig />
+          </mesh>
+          {/* Ladeluke im Giebel */}
+          <mesh position={[e * 0.08, 1.1, 0]}>
+            <boxGeometry args={[0.12, 1.5, 1.3]} />
+            <meshStandardMaterial color="#3b2416" roughness={0.9} />
+          </mesh>
+          {/* Torrahmen: zwei Pfosten und ein Sturz */}
+          {[-1, 1].map((q) => (
+            <mesh key={q} position={[0, -H / 2, q * (wandQuer + 0.15)]} castShadow>
+              <boxGeometry args={[0.55, H, 0.55]} />
+              <meshStandardMaterial color={BALKEN} roughness={0.9} />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.45, 0]} castShadow>
+            <boxGeometry args={[0.55, 0.6, 2 * wandQuer + 0.8]} />
+            <meshStandardMaterial color={BALKEN} roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+      {/* Fachwerk an den Längswänden: Ständer und ein Riegel auf halber Höhe */}
+      {[-1, 1].map((q) => (
+        <group key={`w${q}`} position={[0, 0, q * (wandQuer + 0.12)]}>
+          {staender.map((x) => (
+            <mesh key={x} position={[x, -H / 2, 0]}>
+              <boxGeometry args={[0.4, H, 0.25]} />
+              <meshStandardMaterial color={BALKEN} roughness={0.9} />
+            </mesh>
+          ))}
+          <mesh position={[0, -H / 2, 0]}>
+            <boxGeometry args={[2 * ende, 0.35, 0.22]} />
+            <meshStandardMaterial color={BALKEN} roughness={0.9} />
+          </mesh>
+          <mesh position={[0, -0.15, 0]}>
+            <boxGeometry args={[2 * ende + 0.4, 0.4, 0.3]} />
+            <meshStandardMaterial color={BALKEN} roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+      {/* Firstbalken */}
+      <mesh position={[0, 3.45, 0]}>
+        <boxGeometry args={[laenge + 0.3, 0.4, 0.4]} />
+        <meshStandardMaterial color={BALKEN} roughness={0.9} />
+      </mesh>
     </group>
   );
 }
@@ -668,51 +802,127 @@ function Schanzen({ strecke }: { strecke: Strecke }): React.JSX.Element {
 }
 
 /** Aufwind über dem See: eine Säule aus aufsteigenden, durchsichtigen Ringen. */
+/**
+ * Aufwind: Windbänder, die sich um die Säule schrauben, und aufsteigende Funken. Bis zum 07.12.2026 stiegen hier
+ * nur flache Ringe auf — „wirkt veraltet“ (Robin). Die Bänder sind Ausschnitte eines offenen Zylinders mit einem
+ * an beiden Enden verlaufenden Strich; sie wachsen beim Aufsteigen auf und schrumpfen oben wieder, so braucht es
+ * keine Durchsichtigkeit je Instanz.
+ */
 function Aufwind({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
-  const ringe = useRef<(InstancedMesh | null)[]>([]);
-  const bild = useGemalt(64, 64, (g) => {
-    // Ein dünner Ring: Breite Ringe fluten im Vorbeiflug das ganze Bild weiß.
-    const v = g.createRadialGradient(32, 32, 25, 32, 32, 31);
-    v.addColorStop(0, 'rgba(255,255,255,0)');
-    v.addColorStop(0.5, 'rgba(210,240,255,0.55)');
+  const baender = useRef<(InstancedMesh | null)[]>([]);
+  const funken = useRef<(Points | null)[]>([]);
+  const strich = useGemalt(128, 32, (g) => {
+    const laengs = g.createLinearGradient(0, 0, 128, 0);
+    laengs.addColorStop(0, 'rgba(255,255,255,0)');
+    laengs.addColorStop(0.35, 'rgba(235,250,255,0.9)');
+    laengs.addColorStop(0.8, 'rgba(255,255,255,0.75)');
+    laengs.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = laengs;
+    g.fillRect(0, 12, 128, 8);
+    g.globalCompositeOperation = 'destination-in';
+    const quer = g.createLinearGradient(0, 12, 0, 20);
+    quer.addColorStop(0, 'rgba(0,0,0,0)');
+    quer.addColorStop(0.5, 'rgba(0,0,0,1)');
+    quer.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = quer;
+    g.fillRect(0, 12, 128, 8);
+  });
+  const punkt = useGemalt(32, 32, (g) => {
+    const v = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+    v.addColorStop(0, 'rgba(255,255,255,1)');
+    v.addColorStop(0.4, 'rgba(220,245,255,0.6)');
+    v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, 32, 32);
+  });
+  const grund = useGemalt(64, 64, (g) => {
+    const v = g.createRadialGradient(32, 32, 4, 32, 32, 31);
+    v.addColorStop(0, 'rgba(190,240,255,0.55)');
+    v.addColorStop(0.6, 'rgba(170,230,255,0.25)');
     v.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = v;
     g.fillRect(0, 0, 64, 64);
   });
-  const N = 9;
+  const N = 16;
+  const M = 70;
+  const HOCH = 26;
   const zeit = useRef(0);
   const mat = useMemo(() => new Matrix4(), []);
+  const dreh = useMemo(() => new Quaternion(), []);
+  const achse = useMemo(() => new Vector3(0, 1, 0), []);
+  const ort = useMemo(() => new Vector3(), []);
+  const mass = useMemo(() => new Vector3(), []);
+  const bandGeo = useMemo(() => new CylinderGeometry(1, 1, 1, 18, 1, true, 0, 1.5), []);
+  const grundGeo = useMemo(() => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), []);
+  const funkenGeos = useMemo(
+    () =>
+      strecke.aufwinde.map(() => {
+        const g = new BufferGeometry();
+        g.setAttribute('position', new BufferAttribute(new Float32Array(M * 3), 3));
+        return g;
+      }),
+    [strecke],
+  );
+  useEffect(() => () => [bandGeo, grundGeo, ...funkenGeos].forEach((g) => g.dispose()), [bandGeo, grundGeo, funkenGeos]);
+  const fuss = strecke.wasser + 2;
   useFrame((_, dt) => {
     zeit.current += dt;
+    const z = zeit.current;
     strecke.aufwinde.forEach((a, i) => {
-      const m = ringe.current[i];
-      if (!m) return;
-      for (let k = 0; k < N; k += 1) {
-        const t = (zeit.current * 0.35 + k / N) % 1;
-        const r = a.radius * (0.7 + t * 0.4);
-        mat.makeScale(r * 2, 1, r * 2);
-        mat.setPosition(a.x, strecke.wasser + 2 + t * 22, a.z);
-        m.setMatrixAt(k, mat);
+      const m = baender.current[i];
+      if (m) {
+        for (let k = 0; k < N; k += 1) {
+          const t = (z * 0.42 + k / N) % 1;
+          const auf = Math.sin(Math.PI * t);
+          const r = a.radius * (0.5 + 0.45 * ((k * 0.618) % 1)) * (0.85 + 0.3 * t);
+          dreh.setFromAxisAngle(achse, k * 2.4 + z * 2.6 + t * 4);
+          ort.set(a.x, fuss + t * HOCH, a.z);
+          mass.set(r, 2.2 * auf + 0.01, r);
+          mat.compose(ort, dreh, mass);
+          m.setMatrixAt(k, mat);
+        }
+        m.instanceMatrix.needsUpdate = true;
       }
-      m.instanceMatrix.needsUpdate = true;
+      const f = funken.current[i];
+      if (f) {
+        const pos = f.geometry.getAttribute('position') as BufferAttribute;
+        for (let k = 0; k < M; k += 1) {
+          const t = (z * 0.33 + k / M) % 1;
+          const w = k * 2.39 + z * 1.7 + t * 5;
+          const r = a.radius * 0.85 * (0.2 + ((k * 0.618) % 1) * 0.8);
+          pos.setXYZ(k, a.x + Math.cos(w) * r, fuss + t * (HOCH + 4), a.z + Math.sin(w) * r);
+        }
+        pos.needsUpdate = true;
+      }
     });
   });
-  const geo = useMemo(() => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), []);
-  useEffect(() => () => geo.dispose(), [geo]);
   if (strecke.aufwinde.length === 0) return null;
   return (
     <group>
       {strecke.aufwinde.map((a, i) => (
-        <instancedMesh
-          key={i}
-          ref={(m) => {
-            ringe.current[i] = m;
-          }}
-          args={[geo, undefined, N]}
-          frustumCulled={false}
-        >
-          <meshBasicMaterial map={bild} transparent depthWrite={false} blending={AdditiveBlending} side={DoubleSide} opacity={0.4} />
-        </instancedMesh>
+        <group key={i}>
+          <instancedMesh
+            ref={(m) => {
+              baender.current[i] = m;
+            }}
+            args={[bandGeo, undefined, N]}
+            frustumCulled={false}
+          >
+            <meshBasicMaterial map={strich} transparent depthWrite={false} blending={AdditiveBlending} side={DoubleSide} opacity={0.7} color="#dff6ff" />
+          </instancedMesh>
+          <points
+            ref={(p) => {
+              funken.current[i] = p as unknown as Points | null;
+            }}
+            geometry={funkenGeos[i]}
+            frustumCulled={false}
+          >
+            <pointsMaterial map={punkt} size={0.7} sizeAttenuation transparent depthWrite={false} blending={AdditiveBlending} color="#f2fcff" />
+          </points>
+          <mesh geometry={grundGeo} position={[a.x, fuss + 0.05, a.z]} scale={[a.radius * 2.4, 1, a.radius * 2.4]}>
+            <meshBasicMaterial map={grund} transparent depthWrite={false} blending={AdditiveBlending} />
+          </mesh>
+        </group>
       ))}
     </group>
   );

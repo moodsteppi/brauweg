@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { DoubleSide, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 
 /** Ein Teil im Atlas: Bildausschnitt (0–1, v von unten) und Seitenverhältnis Breite/Höhe. */
 export interface Atlasteil {
@@ -35,6 +35,12 @@ export interface Aufstellung {
   hoehe: number;
   /** Spiegeln (negative Breite): So sieht derselbe Fels zweimal anders aus. */
   spiegel: boolean;
+  /**
+   * Feste Blickrichtung (Winkel um die Hochachse, 0 = Bild zeigt nach +z). Ohne sie dreht sich der Aufsteller zur
+   * Kamera. Auf dem Burghof fährt man die Wendel im Kreis hinauf, und die Bilder drehten sich sichtbar mit —
+   * „wirkt verbacken“ (Robin, 07.12.2026). Fest zur nächsten Fahrbahn hin sieht man sie fast immer von vorn.
+   */
+  dreh?: number;
 }
 
 function billboardStoff(t: Texture): MeshBasicMaterial {
@@ -58,7 +64,7 @@ function billboardStoff(t: Texture): MeshBasicMaterial {
   return m;
 }
 
-export function Aufsteller({ bild, atlas, orte }: { bild: string; atlas: readonly Atlasteil[]; orte: readonly Aufstellung[] }): React.JSX.Element | null {
+export function Aufsteller({ bild, atlas, orte, ton }: { bild: string; atlas: readonly Atlasteil[]; orte: readonly Aufstellung[]; ton?: string }): React.JSX.Element | null {
   const [textur, setTextur] = useState<Texture | null>(null);
   useEffect(() => {
     // TextureLoader im Effekt statt useTexture: In der Leinwand darf nichts anhalten (CLAUDE.md).
@@ -75,7 +81,13 @@ export function Aufsteller({ bild, atlas, orte }: { bild: string; atlas: readonl
       geladen?.dispose();
     };
   }, [bild]);
-  const stoff = useMemo(() => (textur ? billboardStoff(textur) : null), [textur]);
+  const fest = orte.length > 0 && orte.every((o) => o.dreh !== undefined);
+  const stoff = useMemo(() => {
+    if (!textur) return null;
+    const m = fest ? new MeshBasicMaterial({ map: textur, alphaTest: 0.5, fog: true, side: DoubleSide }) : billboardStoff(textur);
+    if (ton) m.color.set(ton);
+    return m;
+  }, [textur, fest, ton]);
   useEffect(() => () => stoff?.dispose(), [stoff]);
   const netze = useMemo(() => {
     if (!stoff) return [];
@@ -90,7 +102,12 @@ export function Aufsteller({ bild, atlas, orte }: { bild: string; atlas: readonl
       const m = new Matrix4();
       liste.forEach((o, i) => {
         const b = o.hoehe * teil.seiten * (o.spiegel ? -1 : 1);
-        m.set(b, 0, 0, o.x, 0, o.hoehe, 0, o.y, 0, 0, 1, o.z, 0, 0, 0, 1);
+        if (o.dreh !== undefined) {
+          // Fest gedreht: lokale X-Achse (Bildbreite) um die Hochachse, Bild schaut nach (sin, cos).
+          const c = Math.cos(o.dreh);
+          const sn = Math.sin(o.dreh);
+          m.set(b * c, 0, sn, o.x, 0, o.hoehe, 0, o.y, -b * sn, 0, c, o.z, 0, 0, 0, 1);
+        } else m.set(b, 0, 0, o.x, 0, o.hoehe, 0, o.y, 0, 0, 1, o.z, 0, 0, 0, 1);
         netz.setMatrixAt(i, m);
       });
       netz.instanceMatrix.needsUpdate = true;

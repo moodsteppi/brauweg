@@ -221,6 +221,13 @@ export function Kamera({
     kamera.position.lerp(KAMERA_ZIEL, zug);
     blick.current.lerp(BLICK, 1 - Math.exp(-dt * 10));
     kamera.lookAt(blick.current);
+    // Nur im Dev-Server: freie Kamera für Prüfbilder (`window.__blick = { pos: [x,y,z], ziel: [x,y,z] }`).
+    const frei = import.meta.env.DEV ? (window as { __blick?: { pos: number[]; ziel: number[] } }).__blick : undefined;
+    if (frei) {
+      kamera.position.set(frei.pos[0]!, frei.pos[1]!, frei.pos[2]!);
+      kamera.lookAt(frei.ziel[0]!, frei.ziel[1]!, frei.ziel[2]!);
+      return;
+    }
     // Kamerastoß (Landen, Treffer): kurz um Blick- und Querachse zittern, nicht verschieben —
     // ein Versatz ließe das eigene Kart im Bild springen.
     const st = kameraStoss.staerke;
