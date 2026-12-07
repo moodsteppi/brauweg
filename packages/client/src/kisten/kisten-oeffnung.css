@@ -322,3 +322,19 @@
   .ko-kopf h2 { font-size: 24px; }
   .ko-karte { width: min(56vw, 220px); }
 }
+
+/* Truhenfilm (Holz bis Diamant): derselbe Grund wie die alte Truhenöffnung,
+   damit die ausgeblendeten Filmränder nicht als Kasten stehen bleiben. Der
+   Film liegt hinter Kopf und Knopf. */
+.ko.hat-film[data-phase='zu'],
+.ko.hat-film[data-phase='auf'] {
+  background: linear-gradient(#00071e, #03091f 50%, #051426);
+}
+.ko-film {
+  z-index: 0;
+}
+.ko.hat-film .ko-kopf,
+.ko.hat-film .ko-unten {
+  position: relative;
+  z-index: 1;
+}
