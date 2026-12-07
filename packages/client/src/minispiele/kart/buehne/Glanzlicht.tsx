@@ -61,7 +61,10 @@ export interface Stimmung {
   /** Kuppel und Tönung des gemalten Panoramas (es ist mittagsblau gemalt). */
   himmel: Abendhimmel;
   bloom: { staerke: number; radius: number; schwelle: number };
-  farbe: { saett: number; kurve: number; warm: number; kuehl: number; vignette: number };
+  /** `korn`: Filmkorn (nur der Abend), sonst 0. */
+  farbe: { saett: number; kurve: number; warm: number; kuehl: number; vignette: number; korn?: number };
+  /** Abend: Mit dieser Farbe wird alles Gemalte (unbeleuchtet) multipliziert, siehe `Abendlicht.tsx`. */
+  nacht?: string;
 }
 
 export const GOLDENE_STUNDE: Stimmung = {
@@ -133,6 +136,25 @@ export const BERGLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { farbe: '#dba491',
 export const LANDLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { ...GOLDENE_STUNDE.dunst, von: 190, bis: 760 } });
 
 /**
+ * Burghof am Abend (Versuch `?abend`, Robin 07.12.2026): blaue Stunde statt goldener. Die Sonne ist gerade
+ * weg und färbt nur noch den Horizont, das Licht kommt kühl vom Himmel — dagegen stehen warm die Laternen
+ * und Fenster (`Abendlicht.tsx`). Der Dunst ist blau-violett und setzt früh ein: Er trennt Nah und Fern,
+ * und in ihm stehen die Lichtkegel. Bloom früher und weicher, damit Laternen und Fenster einen Hof haben.
+ */
+export const BURG_ABEND: Stimmung = mitProbe({
+  belichtung: 0.92,
+  sonne: { farbe: '#ff8a52', staerke: 0.7, von: [-40, 14, 26] },
+  fuell: { farbe: '#5068c0', staerke: 0.35 },
+  halbkugel: { oben: '#5466b0', unten: '#20241c', staerke: 0.55 },
+  glanz: 0.3,
+  dunst: { farbe: '#3e4474', von: 30, bis: 400 },
+  himmel: { oben: '#18204c', mitte: '#56508e', horizont: '#e88a62', sonne: '#ff7a44', richtung: [-40, 5, 26], nacht: '#5a6294' },
+  bloom: { staerke: 1.1, radius: 0.7, schwelle: 0.72 },
+  farbe: { saett: 1.05, kurve: 0.42, warm: 0.05, kuehl: 0.1, vignette: 0.55, korn: 0.035 },
+  nacht: '#5a6294',
+});
+
+/**
  * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst
  * hat die Farbe des Horizonts und setzt spät ein — man soll die Wolkenburg
  * vom Start aus sehen, und das Wolkenmeer läuft nahtlos in den Himmel über.
@@ -164,10 +186,12 @@ const Farbkorrektur = {
     warm: { value: 0 },
     kuehl: { value: 0 },
     vignette: { value: 0 },
+    korn: { value: 0 },
+    zeit: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float saett; uniform float kurve; uniform float warm; uniform float kuehl; uniform float vignette;
+    uniform sampler2D tDiffuse; uniform float saett; uniform float kurve; uniform float warm; uniform float kuehl; uniform float vignette; uniform float korn; uniform float zeit;
     varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
@@ -180,6 +204,11 @@ const Farbkorrektur = {
       c.rgb += vec3(-0.25, -0.35, 0.9) * kuehl * (1.0 - h) * smoothstep(0.0, 0.25, l);
       float d = distance(vUv, vec2(0.5)) * 1.15;
       c.rgb *= mix(vec3(1.0), vec3(0.78, 0.62, 0.6), vignette * smoothstep(0.4, 0.95, d) * 2.0);
+      // Filmkorn, jedes Bild neu (sonst klebt es wie Schmutz auf dem Glas), in den Tiefen etwas stärker.
+      if (korn > 0.0) {
+        float n = fract(sin(dot(gl_FragCoord.xy + zeit * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        c.rgb += n * korn * (1.2 - l);
+      }
       gl_FragColor = c;
     }`,
 };
@@ -196,7 +225,7 @@ function Nachbearbeitung({ s }: { s: Stimmung }): null {
     const farbe = new ShaderPass(Farbkorrektur);
     for (const [k, v] of Object.entries(s.farbe)) farbe.uniforms[k]!.value = v;
     c.addPass(farbe);
-    return { c, bloom };
+    return { c, bloom, farbe };
   }, [gl, scene, camera, size.width, size.height, s]);
   const dpr = useThree((z) => z.viewport.dpr);
   useEffect(() => {
@@ -206,8 +235,9 @@ function Nachbearbeitung({ s }: { s: Stimmung }): null {
   }, [composer, gl, size, dpr]);
   // Priorität 1: Ab jetzt zeichnet der Composer, nicht mehr R3F selbst.
   // Das Leuchten schaltet Qualitätsstufe bzw. Leistungswächter ab (G6), ohne den Composer neu zu bauen.
-  useFrame(() => {
+  useFrame((_, dt) => {
     composer.bloom.enabled = leistung.bloom;
+    composer.farbe.uniforms.zeit!.value = (composer.farbe.uniforms.zeit!.value + dt) % 100;
     composer.c.render();
   }, 1);
   return null;
@@ -329,7 +359,7 @@ export function GeteilteSicht({ rennen, s, kameras, fahrer }: { rennen: React.Re
         const farbe = new ShaderPass(Farbkorrektur);
         for (const [k, v] of Object.entries(s.farbe)) farbe.uniforms[k]!.value = v;
         c.addPass(farbe);
-        return { c, bloom };
+        return { c, bloom, farbe };
       }),
     [gl, scene, kameras, teile, s],
   );
@@ -345,7 +375,8 @@ export function GeteilteSicht({ rennen, s, kameras, fahrer }: { rennen: React.Re
     if (!sonne.current) scene.traverse((o) => { if (!sonne.current && o instanceof DirectionalLight && o.castShadow) sonne.current = o; });
     const r = rennen.current;
     gl.setScissorTest(true);
-    composer.forEach(({ c, bloom }, i) => {
+    composer.forEach(({ c, bloom, farbe }, i) => {
+      farbe.uniforms.zeit!.value = (farbe.uniforms.zeit!.value + 1 / 60) % 100;
       const k = r.fahrer[fahrer[i] ?? 0]?.kart;
       const l = sonne.current;
       if (k && l) {

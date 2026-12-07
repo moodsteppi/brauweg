@@ -74,6 +74,29 @@ function Kastenschar({ orte, farbe, map, leuchten }: { orte: readonly { x: numbe
   );
 }
 
+/**
+ * Wolkeninsel: Wo endet die Turmmauer der Wendel nach unten? Normal auf dem Burghof (5,5). Läuft die Wendel
+ * aber über eine andere Fahrbahn, endet die Mauer auf deren Dach bzw. über der Kopfhöhe. Die obere Wendel
+ * zieht quer über das Ende der Thronhalle, und ihre Mauer stand bis zum Boden als runde Ziegelwand mitten in
+ * der Halle auf dem Läufer (Robin, 07.12.2026).
+ */
+function mauerFuss(strecke: Strecke, q: Abtastung, quer: number): number {
+  const x = q.x - q.tz * quer;
+  const z = q.z + q.tx * quer;
+  const p = strecke.proben;
+  let fuss = 5.5;
+  for (let i = 0; i < p.length; i += 2) {
+    const r = p[i]!;
+    if (r.y > q.y - 3) continue;
+    // Thronhalle: Dach bei 12,6 über dem Boden, so breit wie die Außenwände (halb + 3). Tunnel: Kasten. Sonst Kopfhöhe.
+    const rand = r.art === 'burg' ? r.halb + 3.2 : r.art === 'tunnel' ? r.halb + 1.1 : r.halb + 0.6;
+    if ((r.x - x) ** 2 + (r.z - z) ** 2 > rand * rand) continue;
+    const hoehe = r.art === 'burg' ? 12.7 : r.art === 'tunnel' ? TUNNEL_HOCH + 0.4 : 4.5;
+    fuss = Math.max(fuss, Math.min(q.y - 0.5, r.y + hoehe));
+  }
+  return fuss;
+}
+
 /** Liegt unter (x, z) auf Höhe < y eine andere Fahrbahn? Dann kein Pfeiler dorthin. */
 function strasseDarunter(strecke: Strecke, x: number, z: number, y: number): boolean {
   const p = strecke.proben;
@@ -214,13 +237,14 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   const mauer = useMemo(
     () =>
       [-1, 1].flatMap((s) => [
-        // Auf der Wolkeninsel reicht die Turmmauer bis auf den Burghof (Insel bei 5,9), nicht bis 0.
-        wand(haupt, { quer: (q) => s * (q.halb + 0.35), unten: wolke ? () => 5.5 : () => -0.5, oben: (q) => q.y + 0.05, nimm: (q) => q.art === 'mauer', uvLaengs: 5, uvHoch: 5 }),
+        // Auf der Wolkeninsel reicht die Turmmauer bis auf den Burghof (Insel bei 5,9), nicht bis 0 — über der
+        // Thronhalle nur bis auf deren Dach (mauerFuss).
+        wand(haupt, { quer: (q) => s * (q.halb + 0.35), unten: wolke ? (q) => mauerFuss(strecke, q, s * (q.halb + 0.35)) : () => -0.5, oben: (q) => q.y + 0.05, nimm: (q) => q.art === 'mauer', uvLaengs: 5, uvHoch: 5 }),
         wand(haupt, { quer: (q) => s * (q.halb + 0.3), unten: (q) => q.y - 0.9, oben: (q) => q.y + 0.05, nimm: (q) => q.art === 'bruecke', uvLaengs: 3, uvHoch: 3 }),
         // Handlauf des Geländers, von beiden Seiten sichtbar.
         wand(haupt, { quer: (q) => s * (q.halb + 0.3), unten: (q) => q.y + 0.85, oben: (q) => q.y + 1.05, nimm: (q) => q.art === 'bruecke', uvLaengs: 3, uvHoch: 3 }),
       ]),
-    [haupt, wolke],
+    [haupt, wolke, strecke],
   );
   useEntsorgen(mauer);
   const bruckenBoden = useMemo(

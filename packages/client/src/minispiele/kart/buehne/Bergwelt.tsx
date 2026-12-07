@@ -292,7 +292,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
           wert = (q.y - 0.12) * (1 - w) + wert * w;
           if (rand < flach + 2) {
             fest[k] = 1;
-            a = q.art === 'stadt' || q.art === 'platz' ? 2 : 1;
+            // Am Weg nur eine schmale Bankette aus Erde: Ein 9 breiter Erdstreifen färbte im Rundgang (07.12.)
+            // die ganze Passstraße in einem Ton mit der Fahrbahn — eben bleibt der Rand trotzdem.
+            a = q.art === 'stadt' || q.art === 'platz' ? 2 : q.art === 'weg' && rand > 3.5 ? 0 : 1;
           }
         }
       }
@@ -377,7 +379,10 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       else if (a === 4) c.copy(GEROELL);
       // Unten Wald und Wiese, darüber eine gelbliche Alm, dann Fels — das liest man als Höhenstufen.
       else c.copy(WIESE).lerp(WALD, fbm(x / 23, z / 23) * 0.9).lerp(ALM, glatt(18, 32, yl) * 0.7);
-      if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), glatt(28, 44, yl) * 0.85));
+      // Über der Waldgrenze Flecken: mal Fels, mal Almwiese. Gleichmäßig 85 % Fels war im Rundgang (07.12.) der
+      // kahle braune Hang, an dem die Passstraße eintönig wurde.
+      const flecken = 0.45 + 0.75 * fbm(x / 31 + 4, z / 31 - 7);
+      if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), Math.min(0.9, glatt(28, 44, yl) * 0.85 * flecken)));
       // Schnee liegt oben, aber nicht an senkrechten Wänden (und nie auf der Fahrbahn).
       if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(1.2, 2.2, steil) * 0.7));
       farbe.set([c.r, c.g, c.b], k * 3);
@@ -931,6 +936,178 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
           turm = { x: o.x, z: o.z, boden: boden.hoehe(o.x, o.z) - 0.3, dreh: Math.atan2(q.tx, q.tz) };
           break suche;
         }
+      }
+    }
+  }
+
+  /* Passstraße in Zonen (Robin, 07.12.: Im Rundgang war der Pass 45 Sekunden lang nur Tannen und brauner
+   * Hang). Aufstieg: Holzplatz → Felsschlucht mit Lawinengalerie → Passhöhe mit Berggasthof und Gipfelkreuz;
+   * Abfahrt: Almen hinter Zäunen → Ortseingang mit Höfen und Laternen. Vor Gleis und Tannen gesetzt, damit
+   * die Zonen ihren Platz bekommen; Tannen und Felsen füllen danach, was frei bleibt. */
+  {
+    let oben = { s: -1, y: -Infinity };
+    for (let s = 0; s < L; s += 4) {
+      const q = abtastungBei(strecke, s);
+      if (q.art === 'weg' && q.y > oben.y) oben = { s, y: q.y };
+    }
+    // Der Pass beginnt am Ausgang des letzten Stollens vor der Höhe; die Serpentine am Start bleibt, wie sie ist.
+    const passStart = Math.max(-1, ...stollen.filter((t) => t.bis < oben.s).map((t) => t.bis));
+    type Zone = 'holz' | 'schlucht' | 'galerie' | 'hoehe' | 'alm' | 'ort';
+    const zone = (s: number): Zone | null => {
+      const q = abtastungBei(strecke, s);
+      if (oben.y < 16 || s < passStart || q.art !== 'weg' || imStollen(s)) return null;
+      if (Math.abs(s - oben.s) < 60) return 'hoehe';
+      if (s < oben.s) {
+        if (q.y >= 5.5 && q.y < 9) return 'holz';
+        if (q.y >= 15.5 && q.y < 18) return 'galerie';
+        if (q.y >= 12 && q.y < 20) return 'schlucht';
+        return null;
+      }
+      if (q.y > 12 && q.y <= 19.5) return 'alm';
+      if (q.y < 4) return 'ort';
+      return null;
+    };
+    // Das Lorengleis liegt außen (nicht in der Schleife): Zonen-Bauten an den Rand gehören auf die andere Seite.
+    const gleisSeite = (s: number) => {
+      const q = abtastungBei(strecke, s);
+      const p = ortAufWeg(strecke, s, q.halb + 12);
+      return innen(p.x, p.z) ? -1 : 1;
+    };
+    const felsFuss = fuss.felswand;
+    /** Seite, auf der der Hang ansteigt. */
+    const bergSeite = (s: number) => {
+      const q = abtastungBei(strecke, s);
+      const a = ortAufWeg(strecke, s, q.halb + 14);
+      const b = ortAufWeg(strecke, s, -(q.halb + 14));
+      return boden.hoehe(a.x, a.z) >= boden.hoehe(b.x, b.z) ? 1 : -1;
+    };
+    /** Holzgeländer am Rand (Pfosten alle 2, ein Holm): nur wo der Hang neben der Straße wirklich abfällt. */
+    const gelaender = (s: number, seite: number) => {
+      const q = abtastungBei(strecke, s);
+      const o = ortAufWeg(strecke, s, seite * (q.halb + 1.1));
+      const tal = ortAufWeg(strecke, s, seite * (q.halb + 10));
+      if (boden.hoehe(tal.x, tal.z) > q.y - 1.5 || !freiVonStrecke(strecke, o.x, o.z, q.halb + 0.8)) return;
+      const d = laengsDreh(q);
+      holz.push({ x: o.x, y: q.y + 0.55, z: o.z, sx: 0.3, sy: 1.2, sz: 0.3, dreh: d });
+      holz.push({ x: o.x, y: q.y + 1.05, z: o.z, sx: 2.1, sy: 0.22, sz: 0.2, dreh: d });
+    };
+    const stelle = (m: Modell, s: number, quer: number, mass: number, rad: number, dreh?: number, tiefer = 0.3) => {
+      const o = ortAufWeg(strecke, s, quer);
+      const q = abtastungBei(strecke, s);
+      if (!freiVonStrecke(strecke, o.x, o.z, Math.max(q.halb + 0.6, Math.abs(quer) - rad - 0.4)) || !frei(o.x, o.z, rad)) return false;
+      merke(o.x, o.z, rad);
+      setze(m, { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - tiefer, mass, dreh: dreh ?? zurStrasse(o, Math.sign(quer)) });
+      return true;
+    };
+
+    for (let s = Math.max(0, passStart); s < L; s += 2) {
+      const z = zone(s);
+      if (!z) continue;
+      const q = abtastungBei(strecke, s);
+      const d = laengsDreh(q);
+      const aussen = gleisSeite(s);
+      const innenSeite = -aussen;
+      const i = Math.round(s / 2);
+      if (z !== 'ort' && z !== 'hoehe') gelaender(s, -bergSeite(s));
+
+      if (z === 'holz') {
+        // Holzplatz: Stammstapel (3-2-1) längs der Straße an der Innenseite, dazwischen Karren und Kisten.
+        if (i % 13 === 0) {
+          const o = ortAufWeg(strecke, s, innenSeite * (q.halb + 4));
+          if (freiVonStrecke(strecke, o.x, o.z, q.halb + 2) && frei(o.x, o.z, 3)) {
+            merke(o.x, o.z, 3);
+            const y = boden.hoehe(o.x, o.z);
+            for (const [lage, quer] of [[0, -1], [0, 0], [0, 1], [1, -0.5], [1, 0.5], [2, 0]] as const) {
+              holz.push({ x: o.x - q.tz * quer * innenSeite, y: y + 0.48 + lage * 0.85, z: o.z + q.tx * quer * innenSeite, sx: 6.5, sy: 0.95, sz: 0.95, dreh: d });
+            }
+          }
+        } else if (i % 13 === 6) {
+          stelle(r() < 0.5 ? 'karren' : 'kisten', s, innenSeite * (q.halb + 3.2), r() < 0.5 ? 2 : 1.7, 1.6);
+        }
+        // Sägehütte etwas abseits, alle ~70.
+        if (i % 35 === 17) stelle('haus_klein', s, innenSeite * (q.halb + 13), 7.4, 5.5, undefined, 0.4);
+      }
+
+      if (z === 'schlucht' || z === 'galerie') {
+        // Felsschlucht: An der Bergseite Fels dicht an dicht bis an den Fahrbahnrand, an der Talseite ein
+        // Holzgeländer. Erst stand der Fels „innen" — das war oft der Talhang, und er verschwand unter der Straße.
+        const berg = bergSeite(s);
+        if (felsFuss && i % 2 === 0) {
+          const mass = 9 + r() * 8;
+          const rad = (felsFuss.breite * mass) / 2;
+          stelle('felswand', s + r() * 2, berg * (q.halb + 0.6 + rad * 0.75), mass, rad * 0.6, r() * 360, 0.6);
+          if (i % 4 === 0) {
+            const m2 = 12 + r() * 10;
+            const r2 = (felsFuss.breite * m2) / 2;
+            stelle('felswand', s + r() * 3, berg * (q.halb + 6 + r2), m2, r2 * 0.6, r() * 360, 0.6);
+          }
+        }
+      }
+
+      if (z === 'galerie' && i % 2 === 0) {
+        // Lawinengalerie: Stützen beidseits, Querbalken und Bretterdach über der Fahrbahn, darunter Lampen.
+        // 7,4 hoch: Die Kamera hängt 3,4 über dem Kart und bleibt darunter.
+        const H = 7.4;
+        const breit = q.halb + 1.3;
+        for (const seite of [-1, 1]) {
+          const o = ortAufWeg(strecke, s, seite * breit);
+          holz.push({ x: o.x, y: q.y + H / 2, z: o.z, sx: 0.7, sy: H, sz: 0.7, dreh: d });
+          if (i % 4 === 0) {
+            // Kopfband zwischen Stütze und Balken.
+            const k = ortAufWeg(strecke, s, seite * (breit - 0.9));
+            holz.push({ x: k.x, y: q.y + H - 0.9, z: k.z, sx: 0.4, sy: 1.8, sz: 0.4, dreh: d });
+          }
+        }
+        const m = ortAufWeg(strecke, s, 0);
+        holz.push({ x: m.x, y: q.y + H + 0.2, z: m.z, sx: 0.8, sy: 0.6, sz: 2 * breit + 1.2, dreh: d });
+        holz.push({ x: m.x, y: q.y + H + 0.75, z: m.z, sx: 4.3, sy: 0.4, sz: 2 * breit + 2.4, dreh: d });
+        if (i % 4 === 2) lampen.push({ x: m.x, y: q.y + H - 0.5, z: m.z });
+      }
+
+      if (z === 'hoehe' && Math.abs(s - oben.s) < 1) {
+        // Berggasthof gegenüber der Kapelle: Haus, Fässer, Kisten, zwei Laternen, ein Karren.
+        for (const seite of [innenSeite, aussen]) {
+          if (!stelle('taverne', s + 6, seite * (q.halb + 11), 8.6, 6.5, undefined, 0.4)) continue;
+          stelle('faesser', s - 3, seite * (q.halb + 4.2), 1.9, 1.5);
+          stelle('kisten', s + 1, seite * (q.halb + 3.8), 1.7, 1.4);
+          stelle('karren', s + 16, seite * (q.halb + 4.5), 2, 1.8);
+          for (const l of [-14, 22]) stelle('laterne', s + l, seite * (q.halb + 2.4), 4.2, 1);
+          break;
+        }
+        // Gipfelkreuz auf einem Felskopf, weit sichtbar von beiden Seiten des Passes.
+        for (const seite of [aussen, innenSeite]) {
+          const o = ortAufWeg(strecke, s - 30, seite * (q.halb + 26));
+          if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 16) || !frei(o.x, o.z, 6)) continue;
+          merke(o.x, o.z, 6);
+          const y = boden.hoehe(o.x, o.z);
+          if (felsFuss) setze('felswand', { x: o.x, y: o.z, boden: y - 1, mass: 9, dreh: 40 });
+          const fuss0 = y + 9 * 0.8;
+          holz.push({ x: o.x, y: fuss0 + 4, z: o.z, sx: 0.7, sy: 8, sz: 0.7, dreh: d });
+          holz.push({ x: o.x, y: fuss0 + 6, z: o.z, sx: 0.6, sy: 0.6, sz: 4.4, dreh: d });
+          break;
+        }
+      }
+
+      if (z === 'alm') {
+        // Almzaun an der Innenseite: Pfosten alle 3, zwei Latten; dahinter Heu, ab und zu ein Karren.
+        const o = ortAufWeg(strecke, s, innenSeite * (q.halb + 4.2));
+        if (freiVonStrecke(strecke, o.x, o.z, q.halb + 3)) {
+          const y = boden.hoehe(o.x, o.z);
+          if (i % 3 === 0) holz.push({ x: o.x, y: y + 0.7, z: o.z, sx: 0.32, sy: 1.5, sz: 0.32, dreh: d });
+          for (const h of [0.65, 1.15]) holz.push({ x: o.x, y: y + h, z: o.z, sx: 2.15, sy: 0.14, sz: 0.12, dreh: d });
+        }
+        if (i % 5 === 0) stelle('heu', s + r() * 2, innenSeite * (q.halb + 8 + r() * 12), 1.3 + r() * 0.4, 1.3, r() * 360);
+        if (i % 37 === 11) stelle('karren', s, innenSeite * (q.halb + 9), 2, 1.8);
+      }
+
+      if (z === 'ort') {
+        // Ortseingang: Höfe im Wechsel links und rechts, Laternen an beiden Rändern — das Dorf kündigt sich an.
+        if (i % 11 === 0) {
+          const seite = Math.floor(s / 22) % 2 === 0 ? 1 : -1;
+          const m = fuss.haus_klein ? 7 + r() * 1.4 : 0;
+          if (m) stelle('haus_klein', s, seite * (q.halb + 3.2 + (fuss.haus_klein!.tiefe * m) / 2), m, (fuss.haus_klein!.breite * m) / 2.2, undefined, 0.4);
+        }
+        if (i % 8 === 4) for (const seite of [-1, 1]) stelle('laterne', s, seite * (q.halb + 1.8), 4.2, 0.9);
       }
     }
   }

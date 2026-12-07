@@ -19,6 +19,8 @@ export interface Abendhimmel {
   sonne: string;
   /** Richtung zur Sonne (wird normiert). */
   richtung: [number, number, number];
+  /** Abend: Das gemalte Panorama ist mittags gemalt; mit dieser Farbe multipliziert wird es Dämmerung. */
+  nacht?: string;
 }
 
 /**
@@ -78,10 +80,11 @@ function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number, meer?: { farb
       toenen: { value: toenen },
       meerFarbe: { value: new Color(meer?.farbe ?? '#000000') },
       meerHorizont: { value: meer ? meer.horizont : -1 },
+      nacht: { value: new Color(h.nacht ?? '#ffffff') },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
-      uniform sampler2D bild; uniform vec3 mitte; uniform vec3 horizont; uniform float toenen; uniform vec3 meerFarbe; uniform float meerHorizont; varying vec2 vUv;
+      uniform sampler2D bild; uniform vec3 mitte; uniform vec3 horizont; uniform float toenen; uniform vec3 meerFarbe; uniform float meerHorizont; uniform vec3 nacht; varying vec2 vUv;
       void main(){
         // Wie bei Golf: jeder Streifen zweimal gespiegelt auf seinem Bogen (MirroredRepeat).
         vec4 t = texture2D(bild, vec2(vUv.x * 2.0, vUv.y));
@@ -99,6 +102,8 @@ function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number, meer?: { farb
           vec3 wasser = meerFarbe * (0.85 + 0.3 * l);
           c = mix(c, wasser, unter);
         }
+        // Abend: Gelände dunkel und kühl, der getönte Himmelsteil nur halb — dort liegt das Abendrot.
+        c *= mix(nacht, mix(nacht, vec3(1.0), 0.5), himmel * toenen);
         gl_FragColor = vec4(c, 1.0 - smoothstep(0.86, 1.0, vUv.y));
       }`,
   });

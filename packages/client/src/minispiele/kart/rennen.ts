@@ -215,6 +215,45 @@ function ansagen(f: Fahrer, text: string): void {
   f.ansageUhr = 1.4;
 }
 
+/**
+ * Schiebt das Kart nach einem Treffer aus allem Stehenden heraus (Fässerstapel, geparkte Sperre). Robin
+ * (07.12.): In Fässer gefahren, Dreher, nach der Trefferpause steckte man noch drin, nächster Dreher — immer
+ * wieder, und rückwärts kam man auch nicht weg. Der Stapel schob gar nicht, die Sperre nur 1,6 zurück, was
+ * von der Seite oder schräg nicht reichte. Jetzt auf dem kürzesten Weg hinaus, bis es nicht mehr trifft.
+ */
+function herausschieben(r: Rennen, k: Kart, h: Rennen['strecke']['hindernisse'][number]): void {
+  const L = r.strecke.laenge;
+  const umlauf = (d: number) => (d > L / 2 ? d - L : d < -L / 2 ? d + L : d);
+  for (let n = 0; n < 6; n += 1) {
+    const st = hindernisStand(h, r.strecke, r.zeit);
+    const fl = fahrLage(r.strecke, k, k.x, k.z);
+    if (!trifft(h, st, r.strecke, fl.s, fl.lage.quer, k.y)) return;
+    let ds = 0;
+    let dq = 0;
+    if (h.plan.art === 'fass') {
+      // Nur der feste Stapel; ein rollendes Fass rollt von selbst weiter.
+      const p = fassStapel(h, r.strecke);
+      const a = umlauf(fl.s - p.s);
+      const b = fl.lage.quer - p.q;
+      const d = Math.hypot(a, b);
+      if (d > p.r + 0.6) return;
+      const weg = p.r + 0.9 - d;
+      ds = d > 0.01 ? (a / d) * weg : -weg;
+      dq = d > 0.01 ? (b / d) * weg : 0;
+    } else if (h.plan.art === 'parkt') {
+      const a = umlauf(fl.s - st.s);
+      const b = fl.lage.quer - st.q;
+      const tiefS = st.laengs + 0.7 - Math.abs(a);
+      const tiefQ = st.quer + 0.7 - Math.abs(b);
+      if (tiefS <= tiefQ) ds = (a >= 0 ? 1 : -1) * (tiefS + 0.3);
+      else dq = (b >= 0 ? 1 : -1) * (tiefQ + 0.3);
+    } else return;
+    // Rechts = Normale (−tz, tx), wie in lageAusProbe.
+    k.x += fl.lage.tx * ds - fl.lage.tz * dq;
+    k.z += fl.lage.tz * ds + fl.lage.tx * dq;
+  }
+}
+
 /** Ein Platz am Online-Tisch, so wie der Bildschirm ihn aus der Sitzliste kennt. */
 export interface Startplatz {
   name: string;
@@ -339,6 +378,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
         k.tempo *= 0.4;
         ansagen(f, t === 'fass' ? 'Fass!' : 'Heuwagen!');
       }
+      herausschieben(r, k, h);
       break;
     }
 
@@ -512,18 +552,25 @@ function lueckeZwischenSperren(r: Rennen, f: Fahrer, s: number): number {
   const staende = hier.map((h) => hindernisStand(h, r.strecke, r.zeit));
   const halb = hier[0]!.halb;
   const freiBei = (q: number) => Math.min(...staende.map((st) => Math.abs(st.q - q) - st.quer));
-  // Die eigene Linie behalten, solange sie frei genug ist (Kart-Halbbreite + Luft).
-  if (freiBei(f.linie) > 1.8) return f.linie;
+  // Genug Abstand heißt 3,2 und nicht nur Kart-Halbbreite + Luft (1,8): Der Bot zielt 7 bis 20 voraus und
+  // schneidet in Kurven die Sehne. In der gebogenen Thronhalle der Wolkeninsel zog ihn das 2 nach innen,
+  // genau in die Kisten — vier Sekunden Rums, zurück, Rums (Robin, 07.12.2026).
+  const GENUG = 3.2;
+  if (freiBei(f.linie) >= GENUG) return f.linie;
+  // Sonst die Spur, die genug Abstand hat und der eigenen Linie am nächsten liegt; gibt es keine, die freieste.
   let best = f.linie;
   let bestFrei = -Infinity;
+  let naechste: number | null = null;
   for (let t = -0.8; t <= 0.81; t += 0.1) {
-    const frei = freiBei(t * halb);
+    const q = t * halb;
+    const frei = freiBei(q);
+    if (frei >= GENUG && (naechste === null || Math.abs(q - f.linie) < Math.abs(naechste - f.linie))) naechste = q;
     if (frei > bestFrei) {
       bestFrei = frei;
-      best = t * halb;
+      best = q;
     }
   }
-  return best;
+  return naechste ?? best;
 }
 
 /** Unter diesem Tempo gibt es keinen Windschatten (im Stau an der Ampel lädt niemand). */
