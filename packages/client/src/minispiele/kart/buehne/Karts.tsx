@@ -524,6 +524,8 @@ interface Teile {
   luftVorher: boolean;
   vyVorher: number;
   dreherVorher: number;
+  /** Treffer-Hopser (Sekunden seit dem Treffer, < 0 = keiner): Das Kart springt hoch und landet wieder. */
+  hopser: number;
   /** Tempo im letzten Bild — bricht es schlagartig ein, ist das Kart in eine Wand gekracht. */
   tempoVorher: number;
   rettungVorher: number;
@@ -560,6 +562,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       luftVorher: false,
       vyVorher: 0,
       dreherVorher: 0,
+      hopser: -1,
       tempoVorher: 0,
       rettungVorher: 0,
     })),
@@ -606,6 +609,18 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       t.federV += (-110 * t.feder - 9 * t.federV) * dt;
       t.feder = Math.max(-0.3, Math.min(0.2, t.feder + t.federV * dt));
       g.scale.set(1 - t.feder * 0.6, 1 + t.feder, 1 - t.feder * 0.6);
+      // Treffer-Hopser (Robin, 07.12.: „coole Treffer-Animationen“): 0,55 s hoch und wieder runter, dabei
+      // kippt das Kart zur Seite. Nur fürs Bild — die Physik weiß davon nichts, Treffer bleiben fair.
+      if (t.hopser >= 0) {
+        t.hopser += dt;
+        const p = Math.min(1, t.hopser / 0.55);
+        g.position.y += Math.sin(p * Math.PI) * 1.3;
+        g.rotation.z += Math.sin(p * Math.PI) * 0.35;
+        if (p >= 1) {
+          t.hopser = -1;
+          t.federV = -1.2;
+        }
+      }
 
       // Treffer: weiße Wolke, Sterne kreisen über dem Kopf, solange der Dreher läuft.
       if (k.dreher > t.dreherVorher + 0.05) {
@@ -615,7 +630,15 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
             const v = 2 + Math.random() * 3;
             pools.wolke.setze(k.x, k.y + 1.2, k.z, Math.cos(w) * v, 1 + Math.random() * 2.5, Math.sin(w) * v, farben.schnee, 0.7 + Math.random() * 0.5, 0.6 + Math.random() * 0.3, 2, 1.2, 3);
           }
-        if (ich) stossen(0.6);
+        // Dazu ein Sternenregen nach oben und außen, der wieder herunterfällt.
+        if (nahGenug)
+          for (let m = 0; m < 12; m += 1) {
+            const w = (m / 12) * Math.PI * 2 + Math.random() * 0.4;
+            const v = 3 + Math.random() * 2.5;
+            pools.stern.setze(k.x, k.y + 1.6, k.z, Math.cos(w) * v, 5 + Math.random() * 3, Math.sin(w) * v, farben.gelb, 0.45 + Math.random() * 0.25, 0.8 + Math.random() * 0.3, 14, 0, 1);
+          }
+        t.hopser = 0;
+        if (ich) stossen(0.8);
       }
       t.dreherVorher = k.dreher;
       // Wandcrash (physik.ts: frontal bleiben höchstens 45 % vom Tempo): Staub und ein Stoß, damit man ihn spürt.
