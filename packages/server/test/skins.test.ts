@@ -138,7 +138,7 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
       regal.stuecke.find((s: { id: string }) => s.id === id).besessen;
     assert.equal(besessen('skin-astronaut'), true);
     assert.equal(besessen('skin-basis'), true);
-    assert.equal(besessen('skin-mia'), false);
+    assert.equal(besessen('skin-lebkuchen'), false);
 
     // Anziehen, und die anderen Plaetze bleiben, wie sie sind.
     await a.app.inject({

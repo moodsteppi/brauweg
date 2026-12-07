@@ -107,7 +107,8 @@ test('Der Tages-Deal ist fuer alle gleich, ein Viertel billiger und wechselt mit
   assert.ok(DEAL_KANDIDATEN.includes(a.stueck));
   assert.equal(a.preis, Math.floor((a.stueck.preis.gems * (100 - DEAL_RABATT)) / 100));
   const woche = new Set(Array.from({ length: 14 }, (_, i) => dealHeute(new Date(Date.UTC(2026, 11, 1 + i, 11))).stueck.id));
-  assert.ok(woche.size > 3, 'zwei Wochen lang fast immer dasselbe Stueck');
+  // Seit dem 07.12.2026 gibt es nur zwei Skins zu kaufen (Lebkuchen, Astronaut) — beide muessen drankommen.
+  assert.equal(woche.size, DEAL_KANDIDATEN.length, 'zwei Wochen lang fast immer dasselbe Stueck');
 });
 
 test('Was schon gehoert, wird anteilig abgezogen', () => {
