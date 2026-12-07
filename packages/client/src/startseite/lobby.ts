@@ -125,6 +125,17 @@ export function blattVon(figur: Figur): string {
   return `/start/gruppe/figuren/${datei(figur)}.webp`;
 }
 
+/**
+ * Ganzkörper-Vorschau von vorn für die Skin-Kachel im Spind. Robin
+ * (07.12.2026): „skin voll zeigen von vorne“ — das Porträt schnitt am Hals ab,
+ * und gerade Lebkuchenknöpfe und Raumanzug sitzen am Bauch. Gerendert aus
+ * denselben Modellen wie die Bühne, nur mit Drehung 90 statt 73. Die alten
+ * Figuren haben keine; dort bleibt das Porträt.
+ */
+export function vorschauVon(figur: Figur): string {
+  return BRO_3D.has(figur) ? `/start/spind/vorschau/${datei(figur)}.webp` : portraitVon(figur);
+}
+
 export function portraitVon(figur: Figur): string {
   return `/start/gruppe/portraits/${datei(figur)}.webp`;
 }
