@@ -51,18 +51,35 @@ export const BLATT_ZEILEN = ROH.length;
 
 /** Wo die Füße im Bild stehen (Anteil der Zellhöhe, vom Renderer gemessen: „Fusspunkt“). */
 export const FUSS = 0.928;
+/** Dasselbe für die Tripo-Bros (07.12.2026): Die Helmkuppel des Astronauten weitet den Ausschnitt. */
+export const FUSS_BRO = 0.92;
+
+export function fussVon(figur: Figur): number {
+  return BRO_3D.has(figur) ? FUSS_BRO : FUSS;
+}
 
 export function rasterVon(emote: Emote): Bewegungsraster {
   return RASTER.find((b) => b.name === emote) ?? RASTER[0]!;
 }
 
 /**
- * Die Figuren: `basis` ist der Start-Pinguin, den jeder hat (grüne Kappe,
- * runde Brille, BG-Abzeichen — Robin, 29.11.2026); die übrigen sechs werden
- * kaufbare Skins (Edelsteine). In der Probe tragen die Beispiel-Freunde sie.
+ * Die Figuren. Seit dem 07.12.2026 (Robin: „base Skin und dann die beiden als
+ * 3 Skins, die bisherigen können raus“) gibt es genau drei Skins, alle in
+ * derselben Form (Tripo-Bro „V2“, wie bei Fall Guys variiert nur das Design):
+ * `basis` (der Standard-Bro, den jeder hat), `lebkuchen` und `astronaut`.
+ * Sie stehen in echtem 3D auf der Bühne (Rig + 8 Emotes aus
+ * `riggen-lobby.py`), nicht mehr als gemalte 2D-Posen.
+ *
+ * Die alten Figuren (eisvogel … jonas) bleiben im Typ, weil Kartentisch,
+ * Kart, Schwimmen und die Proben sie noch als Bot-Figuren mit eigenen Bildern
+ * zeigen. Kaufen oder tragen kann man sie nicht mehr: Ein alter Skin am Konto
+ * wird über `figurVonSkin` zum Standard-Bro.
  */
-export type Figur = 'basis' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
-export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+export type Figur = 'basis' | 'lebkuchen' | 'astronaut' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
+export const FIGUREN: readonly Figur[] = ['basis', 'lebkuchen', 'astronaut'];
+
+/** Die Tripo-Bros: Blätter unter `bro` (Standard), `lebkuchen`, `astronaut`. */
+const BRO_3D: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
 
 /**
  * Datei einer Figur. `basis` hat unter `?pinguin=neu` die neue Fassung
@@ -70,6 +87,7 @@ export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', '
  * links und Figur auf der Buehne zusammenpassen.
  */
 function datei(figur: Figur): string {
+  if (BRO_3D.has(figur)) return figur === 'basis' ? 'bro' : figur;
   return pinguinNeu && NEU_FASSUNG.has(figur) ? `${figur}-neu` : figur;
 }
 
@@ -80,7 +98,7 @@ function datei(figur: Figur): string {
  * (Robin: „schärfer, auch alle Skins“). `basis` ist dort außerdem nackt —
  * Kappe, Brille und Münze werden Teile zum An- und Ablegen.
  */
-const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
+const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(['eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas']);
 
 /** Kantenlänge einer Zelle im normalen Blatt und im Bühnenblatt (Pixel). */
 export const BLATT_KANTE = 384;
@@ -98,6 +116,7 @@ export const BUEHNE_KANTE = 768;
  * Nur für die neuen Fassungen — kein Bild auf eine Datei, die es nicht gibt.
  */
 export function buehnenBlattVon(figur: Figur, emote: Emote): string | null {
+  if (BRO_3D.has(figur)) return `/start/gruppe/buehne/${datei(figur)}/${emote}.webp`;
   if (!pinguinNeu || !NEU_FASSUNG.has(figur)) return null;
   return `/start/gruppe/buehne/${datei(figur)}/${emote}.webp`;
 }
@@ -129,8 +148,9 @@ export const TEIL_STUECK: Readonly<Record<Teil, string>> = {
 };
 
 /** Hat die Figur Teile zum Ablegen? Nur der neue Grundpinguin. */
-export function hatTeile(figur: Figur): boolean {
-  return figur === 'basis' && pinguinNeu;
+export function hatTeile(_figur: Figur): boolean {
+  // Der Tripo-Bro hat einen anderen Kopf; Kappe, Brille und Münze passen nicht mehr (07.12.2026).
+  return false;
 }
 
 export function teilBlattVon(teil: Teil): string {
@@ -177,13 +197,13 @@ export interface Freund {
 
 /** Beispiel-Freunde der Probe — keine echten Konten. */
 export const BEISPIEL_FREUNDE: readonly Freund[] = [
-  { id: 'robin', name: 'Fiete', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'anne', name: 'Anne', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'tom', name: 'Kalle', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
-  { id: 'luisa', name: 'Luisa', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
-  { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
-  { id: 'nele', name: 'Nele', figur: 'lea', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
+  { id: 'robin', name: 'Fiete', figur: 'lebkuchen', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'anne', name: 'Anne', figur: 'astronaut', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'tom', name: 'Kalle', figur: 'basis', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
+  { id: 'luisa', name: 'Luisa', figur: 'lebkuchen', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
+  { id: 'jonas', name: 'Jonas', figur: 'astronaut', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'ben', name: 'Ben', figur: 'basis', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
+  { id: 'nele', name: 'Nele', figur: 'astronaut', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
 ];
 
 /** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
@@ -329,7 +349,7 @@ function plaetzeRoh(anzahl: number): Platz[] {
  * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
  * eine Datei, die es nicht gibt — CLAUDE.md).
  */
-export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'robin':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'mia':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'tom':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'lea':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'jonas':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball']};
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'eisvogel':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'robin':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'mia':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'tom':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'lea':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'jonas':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball']};
 
 /** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
 export const TEILE_2D: readonly Teil[] = ['kappe','brille','muenze'];

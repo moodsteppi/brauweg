@@ -5,13 +5,13 @@ import { TISCH_RASTER, TISCH_SPALTEN, figurenAmTisch, tischRaster } from './ping
 describe('figurenAmTisch', () => {
   it('setzt Menschen in ihren Skin und Unbekanntes auf den Start-Pinguin', () => {
     const f = figurenAmTisch([
-      { seat: 0, isBot: false, skin: 'skin-tom' },
+      { seat: 0, isBot: false, skin: 'skin-lebkuchen' },
       { seat: 1, isBot: false, skin: null },
       { seat: 2, isBot: false, skin: 'skin-gibtsnicht' },
       { seat: 3, isBot: false },
     ]);
     expect([...f.entries()]).toEqual([
-      [0, 'tom'],
+      [0, 'lebkuchen'],
       [1, 'basis'],
       [2, 'basis'],
       [3, 'basis'],
@@ -20,13 +20,13 @@ describe('figurenAmTisch', () => {
 
   it('gibt Bots Figuren, die am Tisch noch niemand traegt, und nie den Start-Pinguin', () => {
     const f = figurenAmTisch([
-      { seat: 0, isBot: false, skin: 'skin-tom' },
+      { seat: 0, isBot: false, skin: 'skin-lebkuchen' },
       { seat: 1, isBot: true },
       { seat: 2, isBot: true },
       { seat: 3, isBot: true },
     ]);
     const bots = [f.get(1), f.get(2), f.get(3)];
-    expect(bots).not.toContain('tom');
+    expect(bots).not.toContain('lebkuchen');
     expect(bots).not.toContain('basis');
     expect(new Set(bots).size).toBe(3);
   });

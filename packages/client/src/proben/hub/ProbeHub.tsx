@@ -146,16 +146,15 @@ const TEILE: [Slot, string, number, boolean][] = [
 ];
 const preis = (coins: number) => ({ coins, gems: Math.ceil(coins / 15) });
 const SKIN_TEILE: [string, number, 'gewoehnlich' | 'selten' | 'episch' | 'legendaer'][] = [
-  ['skin-basis', 0, 'gewoehnlich'], ['skin-lea', 250, 'selten'], ['skin-mia', 300, 'selten'], ['skin-robin', 300, 'selten'],
-  ['skin-eisvogel', 450, 'episch'], ['skin-tom', 450, 'episch'], ['skin-jonas', 600, 'legendaer'],
+  ['skin-basis', 0, 'gewoehnlich'], ['skin-lebkuchen', 300, 'selten'], ['skin-astronaut', 450, 'episch'],
 ];
 /**
  * Spind-Probe: Kaufen und Anziehen ohne Konto. Gekauft und getragen wird hier
- * im Speicher; `neuLaden` holt den Stand ins Konto. Robin ist schon gekauft
+ * im Speicher; `neuLaden` holt den Stand ins Konto. Der Lebkuchen-Bro ist schon gekauft
  * (wie im Entwurf), `&edelsteine=900` gibt mehr Edelsteine zum Ausprobieren.
  */
 const spindProbe = {
-  besitz: new Set<string>(['skin-robin']),
+  besitz: new Set<string>(['skin-lebkuchen']),
   avatar: { hut: 'hut-zylinder', brille: 'brille-sonnenbrille', hand: 'hand-kartenfaecher' } as Getragen,
   gems: Number(new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('edelsteine') ?? 35),
 };
@@ -189,7 +188,7 @@ const probeAngebote = (): Angebote => {
       { id: 'paket-start', art: 'start', nameKey: 'angebot.paket-start', waehrung: 'gems', stuecke: [hat('skin-lea')], muenzen: 1500, wert: 350, preis: 199, gekauft: angeboteProbe.gekauft.has('paket-start'), endetAm: null },
       { id: 'woche-kaminabend', art: 'woche', nameKey: 'angebot.woche-kaminabend', waehrung: 'coins', stuecke: ['blatt-eiche', 'szene-kaminzimmer', 'ruecken-schiefer'].map(hat), muenzen: 0, wert: 1065, preis: 799, gekauft: angeboteProbe.gekauft.has('woche-kaminabend'), endetAm: '2026-12-13T23:00:00.000Z' },
     ],
-    deal: { itemId: 'skin-tom', slot: 'skin', seltenheit: 'episch', normalpreis: 450, preis: 338, rabatt: 25, besessen: spindProbe.besitz.has('skin-tom'), endetAm: '2026-12-10T23:00:00.000Z' },
+    deal: { itemId: 'skin-astronaut', slot: 'skin', seltenheit: 'episch', normalpreis: 450, preis: 338, rabatt: 25, besessen: spindProbe.besitz.has('skin-astronaut'), endetAm: '2026-12-10T23:00:00.000Z' },
     startgeschenk: { betrag: 50, geholt: angeboteProbe.start },
   };
 };

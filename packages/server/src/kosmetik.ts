@@ -186,21 +186,24 @@ export const KATALOG: readonly Stueck[] = [
 
   // --- Skins --------------------------------------------------------------
   // Der ganze Pinguin (siehe `SLOTS`). Die Kennung hinter `skin-` ist die
-  // Figur im Client (`public/start/gruppe/figuren/<figur>.webp`). `basis`
-  // ist der Start-Pinguin mit gruener Kappe, runder Brille und BG-Abzeichen —
-  // er gehoert allen, deshalb Preis 0 und keine Besitzzeile.
+  // Figur im Client (`startseite/lobby.ts`, `FIGUREN`). `basis` ist der
+  // Standard-Bro — er gehoert allen, deshalb Preis 0 und keine Besitzzeile.
+  //
+  // Seit dem 07.12.2026 gibt es nur noch drei Skins, alle in der Form des
+  // Tripo-Bros (Robin: „die bisherigen koennen raus“). Die alten Kennungen
+  // (skin-lea, -mia, -robin, -eisvogel, -tom, -jonas) stehen nicht mehr im
+  // Katalog: Wer einen davon traegt oder besitzt, behaelt die Zeile in der
+  // Datenbank, sieht aber den Standard-Bro (`figurVonSkin` im Client) und
+  // kann ihn nicht mehr kaufen oder neu anziehen. Ob gekaufte Skins vor dem
+  // naechsten Release erstattet werden, entscheidet Robin.
   //
   // Preise in Edelsteinen nach Seltenheit (Robin: „etwa 250–600"). Sie liegen
   // bewusst weit ueber einem Hut (40): Ein Skin ist der ganze Pinguin, den
   // jeder in der Lobby sieht. Wie bei jedem Stueck gilt der Muenzpreis aus dem
   // Kurs mit — fuer Skins das 15-fache, also nur fuer sehr Fleissige.
   frei('skin-basis', 'skin'),
-  edelsteine('skin-lea', 'skin', 250, 'selten'),
-  edelsteine('skin-mia', 'skin', 300, 'selten'),
-  edelsteine('skin-robin', 'skin', 300, 'selten'),
-  edelsteine('skin-eisvogel', 'skin', 450, 'episch'),
-  edelsteine('skin-tom', 'skin', 450, 'episch'),
-  edelsteine('skin-jonas', 'skin', 600, 'legendaer'),
+  edelsteine('skin-lebkuchen', 'skin', 300, 'selten'),
+  edelsteine('skin-astronaut', 'skin', 450, 'episch'),
 
   // --- Teile des Grundpinguins ------------------------------------------------
   // Robin (30.11.2026): „Wie lege ich Mütze etc. ab?“ — der neue Grundpinguin
