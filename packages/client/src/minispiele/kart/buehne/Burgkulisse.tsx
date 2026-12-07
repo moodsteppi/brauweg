@@ -54,7 +54,18 @@ function burgAufsteller(strecke: Strecke, mitte: [number, number], ring: number)
       const hoehe = Math.min(grund + groesse * streu, 30 / BURG_ATLAS[teil]!.seiten);
       // Am Hang den Fuß etwas tiefer, sonst schwebt die bergseitige Ecke.
       const y = Math.min(g.hoehe(px, pz), g.hoehe(px + 4, pz), g.hoehe(px - 4, pz), g.hoehe(px, pz + 4), g.hoehe(px, pz - 4)) - 0.8;
-      aus.push({ x: px, z: pz, y, teil, hoehe, spiegel });
+      // Zur nächsten Fahrbahnstelle hin gedreht (siehe `dreh` in Aufsteller.tsx).
+      let best = Infinity;
+      let dreh = 0;
+      for (let i = 0; i < strecke.proben.length; i += 4) {
+        const q = strecke.proben[i]!;
+        const d = (q.x - px) ** 2 + (q.z - pz) ** 2;
+        if (d < best) {
+          best = d;
+          dreh = Math.atan2(q.x - px, q.z - pz);
+        }
+      }
+      aus.push({ x: px, z: pz, y, teil, hoehe, spiegel, dreh });
     }
   }
   return aus;
