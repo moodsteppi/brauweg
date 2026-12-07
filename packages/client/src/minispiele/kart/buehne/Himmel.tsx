@@ -109,6 +109,7 @@ export function Himmel({
   horizont,
   toenen = 1,
   radius = 360,
+  streifen,
 }: {
   mitte: [number, number];
   abend: Abendhimmel;
@@ -118,6 +119,8 @@ export function Himmel({
   toenen?: number;
   /** Abstand des Panoramas zur Mitte. Fährt ein Kart näher als ~40 heran, steht die Windmühle groß neben der Fahrbahn. */
   radius?: number;
+  /** Eigene Bildadressen statt der Streifen des Kurses (Bucht: Fischerdorf auf einer Sandinsel statt auf Pfählen). */
+  streifen?: readonly string[];
 }): React.JSX.Element {
   const [bilder, setBilder] = useState<Texture[]>([]);
   useEffect(() => {
@@ -126,10 +129,10 @@ export function Himmel({
     let weg = false;
     const geladen: Texture[] = [];
     void Promise.all(
-      kurs.panorama.streifen.map(
-        (name) =>
+      (streifen ?? kurs.panorama.streifen.map((name) => `${kursordner(kurs.ordner)}/${name}.webp`)).map(
+        (url) =>
           new Promise<Texture | null>((fertig) => {
-            new TextureLoader().load(`${kursordner(kurs.ordner)}/${name}.webp`, fertig, undefined, () => fertig(null));
+            new TextureLoader().load(url, fertig, undefined, () => fertig(null));
           }),
       ),
     ).then((liste) => {
@@ -147,7 +150,9 @@ export function Himmel({
       weg = true;
       geladen.forEach((t) => t.dispose());
     };
-  }, [panorama, kurs]);
+    // streifen als Schlüssel, nicht als Feld: Ein neu gebautes Feld je Aufruf lüde die Bilder bei jedem Rendern neu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panorama, kurs, streifen?.join('|')]);
   const R = radius;
   const teil = (2 * Math.PI) / Math.max(1, bilder.length);
   // Die Streifen sind 3378 × 639: auf ihrem Bogen bleibt das Seitenverhältnis gewahrt.
