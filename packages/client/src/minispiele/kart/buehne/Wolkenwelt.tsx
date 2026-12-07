@@ -25,6 +25,8 @@ import { HD_WOLKE, hdWuensche, ohneHd } from './hd';
 import { Kachelschar } from './Kachelschar';
 import { QUALITAET } from './qualitaet';
 import { umfeldVon } from './wolke';
+import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { WOLKE_ATLAS } from './atlas';
 
 /** Wo das Wolkenmeer liegt: tief genug, dass die Inselkiele darüber enden, hoch genug für den Sturz (abgrund −30). */
 const MEER = -26;
@@ -1040,6 +1042,41 @@ function Luftschiffe({ modell, mitte }: { modell: Object3D | undefined; mitte: [
   );
 }
 
+/**
+ * Gemalte Aufsteller (Robin, 07.12.: drei Schichten wie in den anderen Welten). Zwei Sorten:
+ * Wolkenbänke stehen auf dem Wolkenmeer zwischen den Inseln — das flache Meer bekommt so
+ * Ballen, die beim Fahren gegeneinander wandern. Und die fernen Steinplatten (insel_platte)
+ * waren leere Tische in der Luft; jetzt steht auf jeder ein Blütenhain, eine Mühle, ein
+ * Zypressengarten, ein Tempel oder ein Wasserfall. Alles mindestens 40 neben der Fahrbahn,
+ * damit man an keinem nah genug vorbeifährt, um zu sehen, dass er flach ist.
+ */
+function wolkenAufsteller(strecke: Strecke, mitte: [number, number], plan: Plan, fuss: Partial<Record<Modell, Fuss>>): Aufstellung[] {
+  const r = zufall(9090);
+  const aus: Aufstellung[] = [];
+  const breite = fuss.insel_platte?.breite ?? 0;
+  for (const t of plan.insel_platte ?? []) {
+    if (!breite) break;
+    const teil = Math.floor(r() * 5);
+    // Höchstens 70 % der Plattenbreite, sonst ragt das Bild seitlich über die Kante in die Luft.
+    const hoehe = Math.min(10 + r() * 8, (t.mass * breite * 0.7) / WOLKE_ATLAS[teil]!.seiten);
+    aus.push({ x: t.x, z: t.y, y: (t.boden ?? 0) + t.mass - 0.4, teil, hoehe, spiegel: r() < 0.5 });
+  }
+  for (let i = 0, versuch = 0; i < 30 && versuch < 400; versuch += 1) {
+    const w = r() * Math.PI * 2;
+    const d = 60 + r() * 300;
+    const x = mitte[0] + Math.cos(w) * d;
+    const z = mitte[1] + Math.sin(w) * d;
+    const hoehe = 12 + r() * 12;
+    const spiegel = r() < 0.5;
+    if (!freiVonStrecke(strecke, x, z, 40) || (x - WOLKENBURG.x) ** 2 + (z - WOLKENBURG.z) ** 2 < 90 ** 2) continue;
+    if (aus.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < 40 ** 2)) continue;
+    // Fuß knapp unter dem Meer: Die flache Unterkante der gemalten Wolke verschwindet darin.
+    aus.push({ x, z, y: MEER - 1.5, teil: 5, hoehe, spiegel });
+    i += 1;
+  }
+  return aus;
+}
+
 export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const geladen = useModelle(WUENSCHE, '/kart/wolke');
   const modelle = useMemo(() => ({ fertig: geladen.fertig, modelle: ohneHd(geladen.modelle) }), [geladen.fertig, geladen.modelle]);
@@ -1053,6 +1090,7 @@ export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte
     return out;
   }, [modelle.fertig, modelle.modelle]);
   const plan = useMemo(() => (fuss ? aufstellung(strecke, fuss) : null), [strecke, fuss]);
+  const aufsteller = useMemo(() => (plan && fuss ? wolkenAufsteller(strecke, mitte, plan, fuss) : []), [strecke, mitte, plan, fuss]);
   return (
     <group>
       <Wolkenmeer mitte={mitte} />
@@ -1066,6 +1104,7 @@ export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte
           const sicht = IMMER.has(grund) ? 2000 : QUALITAET.sicht;
           return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={QUALITAET.alleSchatten ? grund !== 'wolkenburg' : !OHNE_SCHATTEN.has(grund)} />;
         })}
+      <Aufsteller bild="/kart/wolke/kulisse/aufsteller.webp" atlas={WOLKE_ATLAS} orte={aufsteller} />
       <Luftschiffe modell={modelle.modelle.luftschiff} mitte={mitte} />
       <Kanonenrauch strecke={strecke} rennen={rennen} />
     </group>

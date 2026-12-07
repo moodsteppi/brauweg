@@ -127,6 +127,12 @@ export const ABENDROT = mitProbe(SONNENUNTERGANG);
 export const BERGLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { farbe: '#dba491', von: 220, bis: 900 } });
 
 /**
+ * Burghof seit dem Kulissenring (07.12.): Der Ring steht auf dem Kamm gut 330 aus der Mitte. Mit dem alten Dunst
+ * (150–520) wäre er fast weiß verschwunden; weiter hinaus gezogen bleibt er als dunstige Hügelkette lesbar.
+ */
+export const LANDLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { ...GOLDENE_STUNDE.dunst, von: 190, bis: 760 } });
+
+/**
  * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst
  * hat die Farbe des Horizonts und setzt spät ein — man soll die Wolkenburg
  * vom Start aus sehen, und das Wolkenmeer läuft nahtlos in den Himmel über.
