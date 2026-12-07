@@ -148,10 +148,13 @@ interface Vorratsteil {
   anteil: number;
 }
 
+// Die Häuser im Dorf vor der Burg waren 4,6–6,4 hoch, die der Gasse 7,5–11: Im Rundgang (07.12.)
+// wirkten sie neben dem Kart wie Spielzeug (Robin: „kleiner als das Auto"). Jetzt ein, zwei
+// Geschosse unter der Gasse, mit entsprechend größerem Platzbedarf.
 const MITTE: readonly Vorratsteil[] = [
-  { modell: 'haus_klein', hoehe: [4.6, 5.8], ring: [12, 24], rad: 3.4, anteil: 4 },
-  { modell: 'baeckerei', hoehe: [5.4, 6.2], ring: [13, 26], rad: 3.4, anteil: 1 },
-  { modell: 'taverne', hoehe: [5.6, 6.4], ring: [13, 26], rad: 3.4, anteil: 1 },
+  { modell: 'haus_klein', hoehe: [7, 8.4], ring: [13, 26], rad: 4.8, anteil: 4 },
+  { modell: 'baeckerei', hoehe: [7.2, 8.2], ring: [14, 28], rad: 4.8, anteil: 1 },
+  { modell: 'taverne', hoehe: [7.4, 8.4], ring: [14, 28], rad: 4.8, anteil: 1 },
   { modell: 'eiche', hoehe: [6, 8.5], ring: [10, 28], rad: 3, rund: true, anteil: 4 },
   { modell: 'tanne', hoehe: [7, 10], ring: [10, 30], rad: 2.4, rund: true, anteil: 3 },
   { modell: 'karren', hoehe: [1.7, 2.1], ring: [6, 12], rad: 1.8, anteil: 2 },

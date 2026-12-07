@@ -89,8 +89,7 @@ it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-
     fireEvent.click(screen.getByRole('button', {name:'Fertig'}));
     fireEvent.click(screen.getByRole('radio', {name:'Online-Spieler suchen'}));
     await act(async () => { fireEvent.click(screen.getByRole('button', {name:'Auswählen'})); });
-    // Mit Kistenregal (Umfang `kisten`) steht der Modus im Holzknopf darunter, nicht mehr im Spielen-Knopf.
-    expect(screen.getByRole('button', {name:'Modus ändern'})).toHaveTextContent('Golf · Piratenbucht · online');
+    expect(screen.getByRole('button', {name:'Spielen · Golf'})).toHaveTextContent('Golf · Piratenbucht · online');
   } finally {
     keys.forEach((key, index) => {
       const wert = vorher[index];

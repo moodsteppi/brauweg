@@ -73,6 +73,27 @@
   .sg .kr-platz[data-zustand='fertig'] .kr-kiste,
   .sg .kr-glanz { animation: none; }
 }
+.sg .kr-platz[data-zustand='schliesst'] .kr-kiste {
+  /* „Schließt auf“ gibt es nicht als Bild (Robin): Das Schloss leuchtet im Code. */
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 6px rgba(255, 205, 90, 0.55));
+}
+.sg .kr-schloss {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 46%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 244, 180, 0.95) 0%, rgba(255, 200, 70, 0.55) 40%, transparent 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: kr-pulsen 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg .kr-schloss { animation: none; }
+}
 .sg .kr-uhr {
   position: absolute;
   z-index: 2;
@@ -167,72 +188,39 @@
   white-space: nowrap;
 }
 
-/* ---------- Knöpfe unten im Entwurf: Spielen breit, darunter „Spielmodus wählen“ ---------- */
+/* ---------- Knöpfe unten: Spielen breit, rechts daneben „Spielmodus / wählen“ (Robin, 07.12.2026) ---------- */
 .sg[data-regal] .sg-knoepfe {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.sg[data-regal] .sg-unten .sg-spielen {
-  min-height: 68px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
 }
 .sg .sg-moduswahl {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 4px 14px;
+  width: clamp(84px, 25vw, 110px);
+  padding: 6px 8px;
   border: 0;
   border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 12px / 0 stretch;
   background: none;
   color: #fff6e3;
-  font-family: var(--sg-txt);
+  font: 900 clamp(13px, 3.8vw, 16px) / 1.1 var(--sg-txt);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-.sg .sg-moduswahl .sg-wechselpfeile {
-  width: 24px;
-  height: 24px;
-}
-.sg .sg-moduswahl span {
-  display: grid;
-  text-align: left;
-  line-height: 1.1;
-  min-width: 0;
-}
-.sg .sg-moduswahl strong {
-  font: 900 16px var(--sg-txt);
-}
-.sg .sg-moduswahl small {
-  font: 700 12px var(--sg-txt);
-  color: #e8c88e;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .sg .sg-moduswahl:disabled {
   filter: grayscale(0.6) brightness(0.8);
 }
+/* Während der Suche: grün statt Holz — der goldene Knopf daneben bleibt „die Suche“, dieser ist der Ausweg. */
 .sg .sg-moduswahl[data-bots] {
-  /* Grün statt Gold: Der goldene Knopf darüber bleibt „die Suche“, dieser ist der Ausweg. */
   border-image: none;
   border: 2px solid #1f5a25;
-  border-radius: 14px;
+  border-radius: 16px;
   background: linear-gradient(180deg, #8fdc8a, #3fa44a);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 10px rgba(0, 0, 0, 0.4);
   color: #0f2a12;
   text-shadow: none;
 }
-.sg .sg-moduswahl[data-bots] span {
-  text-align: center;
-}
-.sg .sg-moduswahl[data-bots] small {
-  color: #1d4a22;
-}
 /* Die Bühne gibt Höhe an das Regal ab: Pinguin und Plätze rücken nach oben. */
 .sg[data-regal] .sg-buehne {
   min-height: clamp(220px, 32dvh, 480px);
-}
-
-.sg[data-regal] .sg-spielen .sg-spielen-text {
-  text-align: center;
 }

@@ -193,6 +193,9 @@ function felsfarbe(kante: boolean, gras: boolean, tiefe: number, farbe: number[]
 }
 const GRASINSEL = new Set(['garten', 'ruine']);
 
+/** Heckenbogen: lichte Weite zwischen den Kübeln als Anteil der Modellbreite (gemessen: |x| ≥ 0,2 von 0,55). */
+const BOGEN_OFFEN = 0.36;
+
 function kielGeometrie(laeufe: readonly Inselprofil[][]): BufferGeometry {
   const ort: number[] = [];
   const uv: number[] = [];
@@ -710,7 +713,11 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     if (q.art !== 'tunnel' || umfeld(q) !== 'garten' || !da('heckenbogen')) continue;
     const o = ortAufWeg(strecke, s, 0);
     const m = (2 * q.halb + 3.4) / fuss.heckenbogen!.breite;
-    setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.1, mass: m, dreh: laengs(o) });
+    // Die Kübel des Modells reichen innen bis 36 % der halben Breite: So skaliert standen sie fast 3 tief
+    // auf der Fahrbahn, und die Kamera fuhr im Rundgang (07.12.) sekundenlang durch Laub und Topf.
+    // Nur in die Breite ziehen, bis die Öffnung die Fahrbahn freigibt; Höhe und Tiefe bleiben.
+    const breit = (2 * (q.halb + 0.4)) / BOGEN_OFFEN / (m * fuss.heckenbogen!.breite);
+    setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.1, mass: m, dreh: laengs(o), breit: Math.max(1, breit), lang: 1 });
   }
   const garten = (s: number, quer: number, modell: Modell, m: number) => {
     const o = ortAufWeg(strecke, s, quer);

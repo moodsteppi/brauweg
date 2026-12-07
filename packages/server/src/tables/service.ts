@@ -334,7 +334,9 @@ export async function createTable(db: Db, input: CreateTableInput) {
           : vorgabeBotStufe(input.gameId),
         ...(input.uebung ? { uebung: true } : {}),
         ...(input.botNamen ? { botNamen: true } : {}),
-        ...(input.botTisch ? { botTisch: true } : {}),
+        // Immer ausdrücklich, auch `false`: Fehlt das Feld, ist das ein Tisch
+        // von vor dem Kisten-Update, und für den gilt `istBotTisch` vorsichtig.
+        botTisch: input.botTisch === true,
       },
     })
     .returning();
@@ -848,9 +850,28 @@ export function istUebungstisch(filters: unknown): boolean {
   return (filters as { uebung?: unknown } | null)?.uebung === true;
 }
 
-/** Ob der Tisch bewusst gegen Bots angelegt wurde (`botTisch` beim Anlegen). */
-export function istBotTisch(filters: unknown): boolean {
-  return (filters as { botTisch?: unknown } | null)?.botTisch === true;
+/**
+ * Ob der Tisch bewusst gegen Bots angelegt wurde (`botTisch` beim Anlegen).
+ *
+ * Seit dem Kisten-Update steht das Feld an jedem neuen Tisch, auch als
+ * `false`. Fehlt es, stammt der Tisch von vorher und hat sein Merkmal nie
+ * bekommen. Ihn dann als Menschentisch zu werten, schenkte jeder Bot-Partie,
+ * die über das Update läuft, Trophäen und die bessere Kisten-Verteilung
+ * (codex-Prüfung zu #710). Deshalb vorsichtig: Ein alter Tisch, an dem ein Bot
+ * sitzt oder Plätze mit Bots aufgefüllt werden, gilt als Bot-Tisch. Das trifft
+ * auch eine aufgefüllte Suche aus diesem Übergang — einmalig und nur bis die
+ * Tische von vor dem Update abgespielt sind.
+ */
+export function istBotTisch(
+  filters: unknown,
+  tisch?: { readonly plaetze: number; readonly sitze: readonly { readonly accountId: string | null; readonly isBot: boolean }[] },
+): boolean {
+  const feld = (filters as { botTisch?: unknown } | null)?.botTisch;
+  if (typeof feld === 'boolean') return feld;
+  if (!tisch) return false;
+  const menschen = tisch.sitze.filter((sitz) => sitz.accountId && !sitz.isBot).length;
+  const fuellt = (filters as { fillWithBots?: unknown } | null)?.fillWithBots === true;
+  return tisch.sitze.some((sitz) => sitz.isBot) || (fuellt && menschen < tisch.plaetze);
 }
 
 /** Ob die Bots dieses Tisches Namen tragen (`botNamen` beim Anlegen). */
@@ -1118,7 +1139,7 @@ export async function wertungVon(db: Db, tableId: string, kistenRegel = true): P
   const accountIds = seats.map((seat) => seat.accountId).filter((id): id is string => id !== null);
   // Die Gastabfrage nur, wo die alte Regel sie braucht.
   const gast = kistenRegel ? false : await gastAmTisch(db, accountIds);
-  const botTisch = istBotTisch(table.filters);
+  const botTisch = istBotTisch(table.filters, { plaetze: table.seats, sitze: seats });
   return { training, botTisch, gast, gewertet: zaehltFuerRangliste({ training, botTisch, gast }, kistenRegel) };
 }
 

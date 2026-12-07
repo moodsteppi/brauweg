@@ -68,6 +68,13 @@ async function wirft(versprechen: Promise<unknown>, code: string): Promise<void>
 
 const LEER: Sammelstand = { skins: [], emotes: [], tischware: [] };
 
+/** Eine frische Sieg-Herkunft je Aufruf: jede steht für eine eigene Partie. */
+let siegNr = 0;
+function sieg(): string {
+  siegNr += 1;
+  return `sieg:test-${siegNr}:0`;
+}
+
 // --- Tabelle und Wurf --------------------------------------------------------
 
 test('Die Münzen jeder Kiste bleiben in ihrer Spanne, beide Enden erreichbar', () => {
@@ -158,18 +165,18 @@ test('Auffüllen kostet anteilig vom Direktpreis, Abkürzen je angefangene 10 Mi
 test('Ein Sieg legt eine Kiste ins Regal, beim fünften ist es voll', async () => {
   const { ctx, accountId } = await konto();
   for (let i = 0; i < 4; i++) {
-    const ergebnis = await siegesKisteVergeben(ctx.db, accountId, 'menschen', () => 0);
+    const ergebnis = await siegesKisteVergeben(ctx.db, accountId, 'menschen', sieg(), () => 0);
     assert.deepEqual(ergebnis, { art: 'holz', platz: i });
   }
-  assert.deepEqual(await siegesKisteVergeben(ctx.db, accountId, 'menschen'), { voll: true });
+  assert.deepEqual(await siegesKisteVergeben(ctx.db, accountId, 'menschen', sieg()), { voll: true });
   const regal = await regalVon(ctx.db, accountId);
   assert.equal(regal.filter((k) => k !== null).length, 4);
 });
 
 test('Nur eine Kiste schließt zugleich auf; geöffnet wird erst, wenn sie fertig ist, und genau einmal', async () => {
   const { ctx, accountId } = await konto();
-  await siegesKisteVergeben(ctx.db, accountId, 'menschen', () => 0);
-  await siegesKisteVergeben(ctx.db, accountId, 'menschen', () => 0);
+  await siegesKisteVergeben(ctx.db, accountId, 'menschen', sieg(), () => 0);
+  await siegesKisteVergeben(ctx.db, accountId, 'menschen', sieg(), () => 0);
   const [erste, zweite] = (await regalVon(ctx.db, accountId)) as NonNullable<Awaited<ReturnType<typeof regalVon>>[number]>[];
   const start = new Date('2026-12-10T10:00:00Z');
 
@@ -194,7 +201,7 @@ test('Nur eine Kiste schließt zugleich auf; geöffnet wird erst, wenn sie ferti
 
 test('Abkürzen kostet Edelsteine und öffnet sofort; ohne Edelsteine geht es nicht', async () => {
   const { ctx, accountId } = await konto();
-  await siegesKisteVergeben(ctx.db, accountId, 'menschen', () => 0.999);
+  await siegesKisteVergeben(ctx.db, accountId, 'menschen', sieg(), () => 0.999);
   const kiste = (await regalVon(ctx.db, accountId))[0]!;
   assert.equal(kiste.art, 'gold');
   assert.equal(kiste.abkuerzenPreis, 72, '12 h zu je 10 Minuten');
@@ -204,6 +211,30 @@ test('Abkürzen kostet Edelsteine und öffnet sofort; ohne Edelsteine geht es ni
   const fund = await kisteAbkuerzen(ctx.db, accountId, kiste.id);
   assert.equal(fund.art, 'gold');
   assert.equal(fund.stand.gems, 100 - 72 + fund.inhalt.edelsteine);
+});
+
+test('Abkürzen einer Kiste, die inzwischen fertig ist, öffnet sie ohne Edelsteine', async () => {
+  // codex-Prüfung zu #710: Wer auf die Kontosperre wartet, während die Uhr
+  // abläuft, zahlte sonst für Zeit, die schon vorbei war.
+  const { ctx, accountId } = await konto();
+  await siegesKisteVergeben(ctx.db, accountId, 'menschen', sieg(), () => 0);
+  const kiste = (await regalVon(ctx.db, accountId))[0]!;
+  const start = new Date('2026-12-10T10:00:00Z');
+  await kisteAufschliessen(ctx.db, accountId, kiste.id, start);
+  await gutschreiben(ctx.db, accountId, 'gems', 50);
+  const fund = await kisteAbkuerzen(ctx.db, accountId, kiste.id, new Date(start.getTime() + 3 * 3_600_000));
+  assert.equal(fund.stand.gems, 50 + fund.inhalt.edelsteine, 'nichts abgebucht');
+});
+
+test('Dieselbe Partie und derselbe Sitz bringen nur eine Kiste, auch bei zweiter Abrechnung', async () => {
+  const { ctx, accountId } = await konto();
+  const erste = await siegesKisteVergeben(ctx.db, accountId, 'menschen', 'sieg:partie-1:2', () => 0.999);
+  const zweite = await siegesKisteVergeben(ctx.db, accountId, 'menschen', 'sieg:partie-1:2', () => 0);
+  assert.deepEqual(zweite, erste, 'die zweite Abrechnung meldet dieselbe Kiste');
+  assert.equal((await regalVon(ctx.db, accountId)).filter((k) => k !== null).length, 1);
+  // Eine andere Partie bringt sehr wohl eine neue.
+  await siegesKisteVergeben(ctx.db, accountId, 'menschen', 'sieg:partie-2:2', () => 0);
+  assert.equal((await regalVon(ctx.db, accountId)).filter((k) => k !== null).length, 2);
 });
 
 // --- Tages-, Stufen- und Kauf-Kisten -------------------------------------------
@@ -247,6 +278,23 @@ test('Eine Kauf-Kiste kostet ihren Preis in Edelsteinen und geht sofort auf', as
   assert.equal(fund.quelle, 'kauf');
   assert.equal(fund.stand.gems, 30 - KAUF_KISTEN.silber!);
   await wirft(kisteKaufen(ctx.db, accountId, 'holz'), 'chestUnknown');
+  // Schlüssel aus dem Prototyp sind keine Kaufart (codex-Prüfung zu #710).
+  await wirft(kisteKaufen(ctx.db, accountId, 'constructor'), 'chestUnknown');
+  await wirft(kisteKaufen(ctx.db, accountId, 'toString'), 'chestUnknown');
+});
+
+test('Ein wiederholter Kauf mit derselben Anfrage bucht nicht doppelt ab', async () => {
+  const { ctx, accountId } = await konto();
+  await gutschreiben(ctx.db, accountId, 'gems', 100);
+  const anfrage = '5f0c6a2e-8b1d-4c3e-9a7f-2d4b6e8f0a1c';
+  const erster = await kisteKaufen(ctx.db, accountId, 'silber', () => 0.5, anfrage);
+  const zweiter = await kisteKaufen(ctx.db, accountId, 'silber', () => 0.1, anfrage);
+  assert.equal(zweiter.kisteId, erster.kisteId);
+  assert.deepEqual(zweiter.inhalt.teile, erster.inhalt.teile, 'derselbe Inhalt, nicht neu gewürfelt');
+  assert.equal(zweiter.stand.gems, erster.stand.gems, 'nur einmal abgebucht');
+  // Eine neue Anfrage ist ein neuer Kauf.
+  const dritter = await kisteKaufen(ctx.db, accountId, 'silber', () => 0.5, '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d');
+  assert.notEqual(dritter.kisteId, erster.kisteId);
 });
 
 test('Eine Trophäenweg-Station bringt eine Kiste, ihren Gegenstand, und genau einmal', async () => {
@@ -329,6 +377,30 @@ test('Ein Tisch mit `botTisch` zählt nicht, ein Gast am Tisch nur nach der alte
   await joinTable(ctx.db, mitGast.id, gast.accountId);
   assert.equal(await countsForRanking(ctx.db, mitGast.id), true, 'neue Regel: Gäste zählen');
   assert.equal(await countsForRanking(ctx.db, mitGast.id, false), false, 'alte Regel: ein Gast nimmt die Wertung');
+});
+
+test('Neue Tische tragen `botTisch` immer; alte ohne das Feld gelten mit Bots vorsichtig als Bot-Tisch', async () => {
+  const ctx = await createTestContext();
+  await seedInvite(ctx.db);
+  const { accountId: wirt } = await createVerifiedAccount(ctx, 'Wirt');
+  const normal = await createTable(ctx.db, { accountId: wirt, gameId: 'doppelkopf', seats: 4, rounds: 4 });
+  const [zeile] = await ctx.db.select({ filters: schema.gameTable.filters }).from(schema.gameTable).where(eq(schema.gameTable.id, normal.id));
+  assert.equal((zeile?.filters as { botTisch?: unknown }).botTisch, false, 'ausdrücklich false, nicht fehlend');
+
+  // Ein Tisch von vor dem Update: Feld fehlt, mit Bots aufgefüllt (codex-Prüfung zu #710).
+  const alt = await createTable(ctx.db, { accountId: wirt, gameId: 'doppelkopf', seats: 4, rounds: 4, fillWithBots: true });
+  const ohneFeld = async (tischId: string) => {
+    const [t] = await ctx.db.select({ filters: schema.gameTable.filters }).from(schema.gameTable).where(eq(schema.gameTable.id, tischId));
+    const { botTisch: _weg, ...rest } = t!.filters as Record<string, unknown>;
+    await ctx.db.update(schema.gameTable).set({ filters: rest }).where(eq(schema.gameTable.id, tischId));
+  };
+  await ohneFeld(alt.id);
+  assert.equal(await countsForRanking(ctx.db, alt.id), false, 'alter Tisch, Bots füllen auf: zählt nicht');
+
+  // Ein alter Tisch ohne Bots bleibt ein Menschentisch.
+  const altOhneBots = await createTable(ctx.db, { accountId: wirt, gameId: 'doppelkopf', seats: 4, rounds: 4 });
+  await ohneFeld(altOhneBots.id);
+  assert.equal(await countsForRanking(ctx.db, altOhneBots.id), true);
 });
 
 // --- Eine echte Partie ----------------------------------------------------------

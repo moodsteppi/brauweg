@@ -1258,11 +1258,20 @@ export function Brett({
    * Text am Brett (Niklas, 06.12.2026) — der Knopf leuchtet kurz rot, dazu
    * ein Doppel-Tick.
    */
-  const [abgelehnt, setAbgelehnt] = useState(0);
+  /*
+   * Der Zaehler gehoert zu EINEM Zug (`zug` aus der Sicht). Der Knopf am Zug
+   * wird beim Gegnerzug abgebaut und danach neu aufgebaut — mit einem
+   * Zaehler aus dem Zug davor stand das Kreuz dann sofort wieder da, und zu
+   * Beginn des eigenen Zuges blinkte "gesperrt", ohne dass man etwas getippt
+   * hatte (Niklas, 07.12.2026). Ein Zuruecksetzen per Effekt kaeme einen
+   * Frame zu spaet; deshalb zaehlt nur, was in diesem Zug getippt wurde.
+   */
+  const [abgelehntStand, setAbgelehntStand] = useState<{ zug: number; n: number }>({ zug: -1, n: 0 });
+  const abgelehnt = abgelehntStand.zug === gesendet.zug ? abgelehntStand.n : 0;
   const lehneAb = useCallback((): void => {
-    setAbgelehnt((n) => n + 1);
+    setAbgelehntStand((alt) => ({ zug: gesendet.zug, n: (alt.zug === gesendet.zug ? alt.n : 0) + 1 }));
     fuehlen('gesperrt');
-  }, []);
+  }, [gesendet.zug]);
   const brettRef = useRef<HTMLDivElement>(null);
   const kopfRef = useRef<HTMLDivElement>(null);
   const knopfRef = useRef<HTMLButtonElement>(null);

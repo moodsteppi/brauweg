@@ -38,6 +38,8 @@ export default {
   'anmeldung.neuerLink': 'Neuen Link anfordern',
   'anmeldung.gastHinweis':
     'Ohne Mail und Passwort kommst du nach dem Abmelden nicht wieder an dieses Konto, und Runden mit Gästen zählen nicht für die Rangliste.',
+  // Mit Umfang `kisten` zählen Gäste wieder (Robin, 07.12.2026) — der zweite Halbsatz fällt weg.
+  'anmeldung.gastHinweisKisten': 'Ohne Mail und Passwort kommst du nach dem Abmelden nicht wieder an dieses Konto.',
   'anmeldung.email': 'E-Mail',
   'anmeldung.passwort': 'Passwort',
   'anmeldung.passwortMindestlaenge': 'Mindestens zwölf Zeichen.',

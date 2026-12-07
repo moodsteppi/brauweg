@@ -159,7 +159,15 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
      * nachrechnen, und dann ist vom Nebel nichts mehr uebrig (siehe
      * baueZufall in partie.ts).
      */
-    return erstellePartie(config, sitze, seedHex ?? seed);
+    /*
+     * Wer zu zweit anfaengt, lost die Saat (seit dem 07.12.2026, Niklas:
+     * gegen den Bot fing immer derselbe an — der Ersteller sitzt stets auf 0).
+     * Das letzte Bit der Hexkette bzw. des Seeds; mehr als dieses eine Bit
+     * verraet die Reihenfolge ueber das Brett nicht.
+     */
+    const bit = seedHex ? Number.parseInt(seedHex.slice(-1), 16) & 1 : seed & 1;
+    const anfang = seats === 2 ? sitze[bit] : undefined;
+    return erstellePartie(config, sitze, seedHex ?? seed, anfang);
   },
 
   act: (partie, sitz, aktion) => fuehreAus(partie, sitz, aktion),

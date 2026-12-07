@@ -60,6 +60,7 @@ export function KistenRegal({ plaetze, onPlatz }: { plaetze: Platz[]; onPlatz?: 
               <>
                 {p.zustand === 'fertig' && <span className="kr-glanz" aria-hidden="true" />}
                 <img className="kr-kiste" src={`/hub/truhe-${p.art}.webp`} alt="" />
+                {p.zustand === 'schliesst' && <span className="kr-schloss" aria-hidden="true" />}
                 {p.zustand === 'schliesst' && (
                   <span className="kr-uhr" aria-hidden="true">
                     <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2.4 1.6" /></svg>

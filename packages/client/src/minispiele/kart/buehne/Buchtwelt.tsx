@@ -784,7 +784,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
-  /* Leuchtturm in der Haarnadel am Strandende: Mitte der engsten Kehre. */
+  /* Leuchtturm an der Haarnadel am Strandende, außen vor dem Scheitel. */
   let mal: Wahrzeichen = { leuchtturm: null };
   {
     let best = { s: -1, w: 0 };
@@ -796,14 +796,17 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       if (w > best.w) best = { s, w };
     }
     if (best.s >= 0) {
-      // Die Mitte der Kehre liegt auf der Innenseite der Kurve, halbwegs zwischen Ein- und Ausfahrt.
+      // Innen in der Kehre stand er nur 6 von der Fahrbahnmitte (halbe Breite 8): Der Sockel ragte auf
+      // die Strecke und füllte im Rundgang (07.12.) eine Sekunde lang das ganze Bild. Außen vor dem
+      // Scheitel, 18 hinter dem Fahrbahnrand, steht er auf seinen Felsen am Wasser und bleibt im Blick.
       const a = abtastungBei(strecke, best.s);
       const b = abtastungBei(strecke, best.s + 40);
       const m = abtastungBei(strecke, best.s + 20);
-      const cx = (a.x + b.x) / 2 * 0.6 + m.x * 0.4;
-      const cz = (a.z + b.z) / 2 * 0.6 + m.z * 0.4;
-      // Ein Stück weiter weg von der Fahrbahn, falls die Kehre schmal ist.
-      mal = { leuchtturm: { x: cx + (cx - m.x) * 0.3, z: cz + (cz - m.z) * 0.3, boden: m.y - 0.4 } };
+      const cx = (a.x + b.x) / 2;
+      const cz = (a.z + b.z) / 2;
+      const d = Math.hypot(m.x - cx, m.z - cz) || 1;
+      const weg = m.halb + 18;
+      mal = { leuchtturm: { x: m.x + ((m.x - cx) / d) * weg, z: m.z + ((m.z - cz) / d) * weg, boden: m.y - 0.4 } };
       merke(mal.leuchtturm!.x, mal.leuchtturm!.z, 9);
     }
   }

@@ -515,6 +515,23 @@ export function StartGruppe({
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
   const sichtModus = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
+  /*
+   * Wie viele Spielarten das Spiel beim Server hat. Der Katalog kennt sie nur
+   * fuer wenige Spiele; die Art im Knopf kommt sonst aus dem Gedaechtnis —
+   * bei Eiland stand dort „Klar", obwohl es seit dem 06.12.2026 nur noch die
+   * eine Spielart gibt und „Eiland · Klar" nach einem Modus aussah.
+   */
+  const [artZahl, setArtZahl] = useState<{ spiel: string; zahl: number } | null>(null);
+  const artSpiel = gewaehlt.ziel ? null : gewaehlt.spiel;
+  useEffect(() => {
+    if (!artSpiel) return;
+    let lebt = true;
+    spielartenApi.liste(artSpiel)
+      .then((a) => lebt && setArtZahl({ spiel: artSpiel, zahl: bekannteSpielarten(artSpiel, a.spielarten).length }))
+      .catch(() => {});
+    return () => { lebt = false; };
+  }, [artSpiel]);
+  const einzigeArt = artZahl?.spiel === gewaehlt.spiel && artZahl.zahl <= 1;
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
@@ -847,10 +864,9 @@ export function StartGruppe({
             ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
-              {/* Mit Regal steht der Modus im Holzknopf darunter — hier nicht doppelt. */}
-              {!(regalAn && ichFuehre && sekunden == null) && <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
-              </small>}
+              <small>
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+              </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
@@ -858,22 +874,20 @@ export function StartGruppe({
           </button>
           {/* Während der Suche wird aus dem Wechselknopf der Ausweg „mit Bots“ — Modus wechseln ginge
               dann ohnehin nicht. Der Knopf ist die bewusste Wahl, deshalb darf er „Bots“ heißen. */}
+          {/* Mit Kistenregal (Robin, 07.12.2026): rechts neben Spielen ein Holzknopf mit
+              „Spielmodus / wählen“ in zwei Zeilen statt des Pfeils. Der Modusname bleibt im
+              Spielen-Knopf. Während der Suche wird er zum grünen Ausweg „Gegen Bots“. */}
           {regalAn ? (
             sucht && ichFuehre ? (
               <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
-                <span>
-                  <strong>Gegen Bots spielen</strong>
-                  <small>Sofort los, ohne Trophäen</small>
-                </span>
+                <span>Gegen</span>
+                <span>Bots</span>
               </button>
             ) : (
               <button type="button" className="sg-moduswahl" disabled={!ichFuehre || sekunden != null || beschaeftigt || !!g?.suche}
                 onClick={() => {setWahlFehler(''); setBlatt('modus');}} aria-label="Modus ändern">
-                <Wechselpfeile />
-                <span>
-                  <strong>Spielmodus wählen</strong>
-                  <small>{reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)}</small>
-                </span>
+                <span>Spielmodus</span>
+                <span>wählen</span>
               </button>
             )
           ) : sucht && ichFuehre ? (

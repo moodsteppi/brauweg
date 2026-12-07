@@ -49,6 +49,24 @@ import { spielZaehlen } from '../herkunft.js';
 import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
 import { siegesKisteVergeben } from '../kisten-dienst.js';
 
+/**
+ * So lange darf eine Sieges-Kiste das Partie-Ende aufhalten. Die Transaktion
+ * selbst gibt nach 2 s Sperrwarten auf (`lock_timeout`); diese Frist fängt
+ * den Rest ab, etwa einen erschöpften Verbindungspool. Läuft sie ab, geht die
+ * Schlussmeldung ohne Kiste raus — kommt die Kiste danach doch noch an, steht
+ * sie im Regal, nur der Hinweis am Tisch fehlt.
+ */
+const KISTEN_FRIST_MS = 4_000;
+
+function mitFrist<T>(arbeit: Promise<T>, ms: number): Promise<T> {
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<never>((_, nein) => {
+    uhr = setTimeout(() => nein(new Error(`Frist von ${ms} ms abgelaufen`)), ms);
+    uhr.unref?.();
+  });
+  return Promise.race([arbeit, frist]).finally(() => clearTimeout(uhr));
+}
+
 /** Die Menschen eines Tisches fuer den Team-Abzug der Statistik (src/teamkonten.ts). */
 function menschenAm(party: LiveParty): (string | null)[] {
   return party.seats.filter((sitz) => !sitz.permanentBot).map((sitz) => sitz.accountId);
@@ -1530,6 +1548,11 @@ export class PartyRuntime {
         .set({ status: 'finished' })
         .where(eq(s.gameTable.id, party.tableId));
 
+      // Die Wertung frisch lesen, nicht die vom Partiebeginn: Sichert ein Gast
+      // unterwegs sein Konto, ändert sich unter der alten Regel, ob der Tisch
+      // zählt. Die Partienachricht soll sagen, was gebucht wird (codex-Prüfung
+      // zu #710).
+      Object.assign(party, await this.wertung(party.tableId));
       await this.awardTrophies(party, standings);
       await this.countStats(party, standings);
       await this.recordWar(party, standings);
@@ -1707,6 +1730,10 @@ export class PartyRuntime {
     return { gewertet, botTisch, training };
   }
 
+  /**
+   * Vergibt die Sieges-Kisten. Läuft im Partie-Ende, das erst danach seine
+   * Schlussmeldung schickt — deshalb jede Kiste mit Frist (`KISTEN_FRIST_MS`).
+   */
   private async vergibKisten(
     party: LiveParty,
     standings: readonly PartyStanding[],
@@ -1721,7 +1748,12 @@ export class PartyRuntime {
       const platz = party.seats.find((seat) => seat.index === standing.seat);
       if (!platz?.accountId || platz.permanentBot) continue;
       try {
-        const kiste = await siegesKisteVergeben(this.db, platz.accountId, verteilung);
+        // An Partie und Sitz gebunden: Eine zweite Abrechnung bringt keine zweite Kiste.
+        // Die Frist hält das Partie-Ende frei, auch wenn die Datenbank nicht antwortet.
+        const kiste = await mitFrist(
+          siegesKisteVergeben(this.db, platz.accountId, verteilung, `sieg:${party.partyId}:${standing.seat}`),
+          KISTEN_FRIST_MS,
+        );
         ergebnis.push('voll' in kiste ? { seat: standing.seat, voll: true } : { seat: standing.seat, art: kiste.art });
       } catch (err) {
         // eslint-disable-next-line no-console
