@@ -154,6 +154,8 @@ export default {
   'spielart.kart.wolkeninsel.text': 'Sky town, rainbow bridge and a cannon that fires you to the cloud castle.',
   'spielart.kart.piratenbucht.name': 'Pirate Bay',
   'spielart.kart.piratenbucht.text': 'Harbour alleys, a glide across the bay, a lighthouse beach and right through the skull rock.',
+  'spielart.kart.cup-bro.name': 'Bro Cup',
+  'spielart.kart.cup-bro.text': 'Four races in a row: Castle Ring, Cloud Island, Pirate Bay and Mine. Points for every place, standings after each race.',
   'spielart.kart.burgnacht.name': 'Castle by Night',
   'spielart.kart.burgnacht.text': 'The Castle Ring at blue hour: street lamps, glowing windows and headlights.',
   'spielart.kart.bergwerk.name': 'Mine',

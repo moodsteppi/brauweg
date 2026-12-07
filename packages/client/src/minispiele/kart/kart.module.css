@@ -337,6 +337,105 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Cup: Zwischen- und Endwertung (07.12.2026) ---------- */
+/* Wie bei Mario Kart rechts über die ganze Höhe, die Bühne bleibt links sichtbar. Im Querformat sind nur
+   ~390 px Höhe da: Kopf und Zeilen knapp, und bei acht Fahrern darf das Blatt scrollen statt den Knopf zu decken. */
+.cupblatt {
+  top: max(8px, env(safe-area-inset-top));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: auto;
+  right: max(10px, env(safe-area-inset-right));
+  transform: none;
+  padding: 10px 14px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.cupblatt h1 {
+  font-size: 26px;
+  margin: 0 0 2px;
+}
+.cupblatt .los {
+  min-height: 44px;
+  flex: none;
+}
+.cupblatt .klein {
+  margin: 0 0 6px;
+}
+.cupkopf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.cupkopf img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+}
+.cupliste {
+  position: relative;
+  flex: none;
+  margin: 6px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+/* Absolut gestellt, damit eine Zeile zu ihrem neuen Platz gleiten kann statt zu springen. */
+.cupliste li {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 32px;
+  display: grid;
+  grid-template-columns: 22px 28px 1fr auto 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+  transition: transform 0.7s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.cupliste .gesicht {
+  width: 26px;
+  height: 26px;
+  border-width: 2px;
+}
+.cupliste li[data-ich] {
+  background: rgba(255, 215, 90, 0.22);
+}
+.cupliste li[data-weg] {
+  opacity: 0.45;
+}
+.cupliste b {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cupliste i {
+  font-style: normal;
+  font-weight: 800;
+  color: #3a2208;
+  background: #ffd75a;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 13px;
+  transition: opacity 0.4s, transform 0.4s;
+}
+.cupliste i[data-weg] {
+  opacity: 0;
+  transform: translateX(12px);
+}
+.cupliste em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 17px;
+  text-align: right;
+  color: #ffe27a;
+}
+
 /* ---------- Bremse und Ansagen (Schnitt 2) ---------- */
 .links {
   display: flex;

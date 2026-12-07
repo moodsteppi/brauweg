@@ -1548,7 +1548,7 @@ export function ModusBlatt({
           ) : gewaehlt.spiel === 'brochess' ? (
             <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('brochess', id)}/>
           ) : gewaehlt.spiel === 'kart' ? (
-            <KartStreckenWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('kart', id)}/>
+            <KartStreckenWahl art={art} arten={details?.spiel === 'kart' ? details.arten : gewaehlt.arten.map(a => ({ id: a.id, config: {} }))} onWahl={id => artWaehlen('kart', id)}/>
           ) : gewaehlt.spiel === 'golf' ? (
             <Abschnitt zeichen="⛳" titel="Kurs" rechts={reise ? `${sterne} ★` : undefined}>
               <Kachelwahl label="Kurs" gewaehlt={art} onWahl={kursWaehlen} kacheln={gewaehlt.arten.map(a => {

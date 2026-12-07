@@ -25,6 +25,9 @@ import { useTable } from '../useTable';
 import { Funk } from '../minispiele/kart/funk';
 import { klangWecken } from '../minispiele/kart/klang';
 import { onlineRennen, plaetze, type Rennen } from '../minispiele/kart/rennen';
+import { Cupwertung } from '../minispiele/kart/Cupwertung';
+import { spielartBild } from '../spielarten/bilder';
+import { spielartName } from '../spielarten/SpielartKarten';
 import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from '../minispiele/kart/Rennbild';
 import { KART_FARBEN, type KartSicht } from '../minispiele/kart/sicht';
 import { baueStrecke } from '../minispiele/kart/strecke';
@@ -198,12 +201,16 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   netzRef.current = netz;
   const [code, setCode] = useState<string | null>(null);
   const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
-  const [bereit, setBereit] = useState(false);
+  // Im Cup fährt derselbe Tisch mehrere Rennen. Was nur für ein Rennen gilt (bereit, Bühne steht, im Ziel),
+  // merkt sich darum die Rennnummer, für die es gesetzt wurde — mit dem nächsten Rennen ist es von selbst aus.
+  const [bereitNr, setBereitNr] = useState(-1);
   /** Steht die Bühne? Vorher bleibt „Bereit!“ gesperrt. */
-  const [geladen, setGeladen] = useState(false);
-  const [imZiel, setImZiel] = useState(false);
+  const [geladenNr, setGeladenNr] = useState(-1);
+  const [zielNr, setZielNr] = useState(-1);
   const [gehen, setGehen] = useState(false);
   const [, setStand] = useState(0);
+  const gebautFuer = useRef(-1);
+  const blattSeit = useRef(Date.now());
 
   useEffect(() => {
     void api
@@ -219,6 +226,17 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const sicht = netz.view?.view ?? null;
   const ich = netz.view?.seat ?? null;
   const seats = netz.table?.seats ?? [];
+  const nr = sicht?.cup?.nr ?? 0;
+  const bereit = bereitNr === nr;
+  const geladen = geladenNr === nr;
+  const imZiel = zielNr === nr;
+
+  // Cup: Das nächste Rennen steht in der Sicht — das alte Rennen samt Funk weg, unten baut sich das neue.
+  if (rennen.current && sicht && gebautFuer.current !== nr) {
+    rennen.current = null;
+    funk.current = null;
+    blattSeit.current = Date.now();
+  }
 
   // Das Rennen einmal aufbauen, sobald Sicht, eigener Sitz und Sitzliste da sind.
   if (!rennen.current && sicht && ich !== null && seats.length > 0) {
@@ -242,6 +260,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     r.netz = f;
     rennen.current = r;
     funk.current = f;
+    gebautFuer.current = nr;
   }
   // Was der Server weiß, bekommt der Funk bei jeder Sicht neu: wer Mensch ist, wer ging, wessen Ziel schon zählt.
   if (funk.current && sicht) {
@@ -257,7 +276,6 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Startblatt: Auffüller sehen aus wie echte Fahrer (Robin, 07.12.: dort darf nicht „Bot“ stehen). Jeder
   // meldet sich darum nach seiner eigenen, festen Zeit „bereit“ — gestaffelt wie Menschen, nicht alle sofort.
   // Die Zeit hängt an Tisch und Sitz, damit sie bei jedem neuen Bild (und nach dem Wiederverbinden) gleich bleibt.
-  const blattSeit = useRef(Date.now());
   const vorStart = !!sicht && !sicht.gestartet;
   useEffect(() => {
     if (!vorStart) return;
@@ -336,12 +354,16 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     // Die Geste für Ton und Querformat (iOS lässt beides nur aus einem Tippen heraus zu).
     querFesthalten();
     klangWecken();
-    setBereit(true);
+    setBereitNr(nr);
     netz.send({ art: 'bereit' });
   };
 
   const namen = r.fahrer.map((f) => f.name);
-  const endstand: Ergebniszeile[] | null = sicht.ausgang
+  const cup = sicht.cup;
+  const cupName = cup ? spielartName('kart', `cup-${cup.name}`) : '';
+  const cupBild = cup ? spielartBild('kart', `cup-${cup.name}`) : null;
+  const streckenName = (id: string): string => (STRECKEN[id] ?? BURGHOF_RING).name;
+  const endstand: Ergebniszeile[] | null = sicht.ausgang && !cup
     ? sicht.ausgang.folge.map((sitz, i) => {
         const f = r.fahrer[sitz]!;
         return { name: namen[sitz] ?? '', figur: f.figur, farbe: f.farbe, platz: i + 1, zeit: sicht.ziele[sitz]?.zeit ?? null, ich: sitz === ich };
@@ -351,9 +373,9 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i) && !sicht.ausstiege.includes(i));
 
   return (
-    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={0} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setImZiel(true)} onGeladen={() => setGeladen(true)}>
+    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)}>
       {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
-      {sicht.gestartet && !endstand && (
+      {sicht.gestartet && !endstand && !sicht.zwischen && !(cup && sicht.ausgang) && (
         <button
           type="button"
           className={stil.zurueck}
@@ -366,7 +388,16 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
 
       {!sicht.gestartet && (
         <div className={stil.blatt} data-unten="">
-          <p className={stil.oben}>Online · {(STRECKEN[sicht.strecke] ?? BURGHOF_RING).name} · {sicht.runden} Runden</p>
+          {cup ? (
+            <div className={stil.cupkopf}>
+              {cupBild && <img src={cupBild} alt="" />}
+              <p className={stil.oben}>
+                {cupName} · Rennen {cup.nr + 1} von {cup.strecken.length} · {streckenName(sicht.strecke)}
+              </p>
+            </div>
+          ) : (
+            <p className={stil.oben}>Online · {streckenName(sicht.strecke)} · {sicht.runden} Runden</p>
+          )}
           <h1>{binBereit ? 'Gleich geht’s los' : 'Bereit?'}</h1>
           <ul className={stil.warte}>
             {r.fahrer.map((f, i) => {
@@ -400,7 +431,37 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
         </div>
       )}
 
-      {(imZiel || endstand) && (
+      {cup && (sicht.zwischen || sicht.ausgang) ? (
+        <div className={`${stil.blatt} ${stil.cupblatt}`}>
+          <div className={stil.cupkopf}>
+            {cupBild && <img src={cupBild} alt="" />}
+            <p className={stil.oben}>
+              {cupName} · {sicht.ausgang ? 'Endwertung' : `Nach Rennen ${cup.nr + 1} von ${cup.strecken.length}`}
+            </p>
+          </div>
+          {sicht.ausgang ? (
+            <h1>{sicht.ausgang.folge[0] === ich ? `${cupName} gewonnen!` : `Platz ${sicht.ausgang.folge.indexOf(ich) + 1}`}</h1>
+          ) : (
+            <h1>Zwischenwertung</h1>
+          )}
+          <Cupwertung cup={cup} fahrer={r.fahrer} ich={ich} weg={sicht.ausstiege} {...(sicht.ausgang ? { folge: sicht.ausgang.folge } : {})} />
+          {sicht.ausgang ? (
+            <button type="button" className={stil.los} onClick={verlassen}>
+              Zurück
+            </button>
+          ) : (
+            <>
+              <p className={stil.klein}>Nächstes Rennen: {streckenName(cup.strecken[cup.nr + 1] ?? '')}</p>
+              <button type="button" className={stil.los} disabled={sicht.weiter.includes(ich) || !netz.connected} onClick={() => netz.send({ art: 'weiter' })}>
+                {sicht.weiter.includes(ich) ? 'Gleich geht’s weiter …' : 'Weiter'}
+              </button>
+              <button type="button" className={stil.zurueck} onClick={verlassen}>
+                Cup verlassen
+              </button>
+            </>
+          )}
+        </div>
+      ) : (imZiel || endstand) && (
         <div className={stil.blatt}>
           <p className={stil.oben}>{endstand ? 'Endstand' : 'Ziel! Die anderen fahren noch …'}</p>
           <h1>{meinPlatz === 1 ? 'Gewonnen!' : `Platz ${meinPlatz}`}</h1>
