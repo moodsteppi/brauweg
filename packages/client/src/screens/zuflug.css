@@ -1,0 +1,53 @@
+/* Zuflug (Zuflug.tsx): „+9“ auf zwei Drittel der Höhe, dann fliegen die Symbole in den Kopf. */
+.zf-ebene {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  overflow: hidden;
+}
+.zf-plus {
+  position: absolute;
+  left: 50%;
+  top: 66.6%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px 6px 10px;
+  border-radius: 999px;
+  background: rgba(20, 12, 4, 0.82);
+  border: 2px solid #f5c02e;
+  color: #ffe27a;
+  font: 900 30px/1 var(--hb-anz, var(--sg-anz, system-ui));
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 24px rgba(255, 210, 80, 0.45);
+  transform: translate(-50%, -50%);
+  animation: zf-pop 1.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+.zf-plus[data-art='edelsteine'] {
+  border-color: #6fd3ff;
+  color: #c9f0ff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 24px rgba(110, 200, 255, 0.45);
+}
+.zf-plus img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+@keyframes zf-pop {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  18% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  28% { transform: translate(-50%, -50%) scale(1); }
+  70% { transform: translate(-50%, -60%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -95%) scale(0.9); opacity: 0; }
+}
+.zf-flieger {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  will-change: transform;
+}

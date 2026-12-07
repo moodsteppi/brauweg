@@ -15,6 +15,7 @@ import { imUmfang } from '../umfang';
 import { bereiteTruhen } from '../kisten/kisten';
 import { spiele } from '../klang';
 import { HubBildIcon, type HubMotiv } from './HubBildIcon';
+import { useZuflug } from './Zuflug';
 
 /**
  * Der Rahmen des neuen Hubs: Kopf, Inhalt, Reiterleiste.
@@ -88,6 +89,8 @@ export function NeuerRahmen<T extends Reiter>({
   // Starts und zieht mit ihm zur Seite — stünde er über dem Track, spränge
   // der Inhalt beim Wechsel um seine Höhe.
   const neuerKopf = startseiteNeu && imUmfang('startseite-gruppe');
+  // Neu Gewonnenes fliegt in den Kopf, sobald der Start zu sehen ist (Zuflug.tsx).
+  const { anzeige, ebene: zuflug } = useZuflug({ trophaeen: trophies, muenzen: me.coins, edelsteine: me.gems }, tab === 'spielen', me.id);
   const kopf = (
     <>
       <header className="hb-kopf">
@@ -112,24 +115,24 @@ export function NeuerRahmen<T extends Reiter>({
           </span>
         </button>
         <div className="hb-geld">
-          <button type="button" className="hb-pill is-pk hb-pokal-zugang" onClick={onWeg} title={t('trophaeenweg.titel')} aria-label={(me.bereit.weg ?? 0) > 0 ? tn('rahmen.wegBereit', me.bereit.weg ?? 0, {trophaeen:trophies}) : tf('rahmen.wegOeffnen',{n:trophies})}>
+          <button type="button" className="hb-pill is-pk hb-pokal-zugang" data-zuflug="trophaeen" onClick={onWeg} title={t('trophaeenweg.titel')} aria-label={(me.bereit.weg ?? 0) > 0 ? tn('rahmen.wegBereit', me.bereit.weg ?? 0, {trophaeen:trophies}) : tf('rahmen.wegOeffnen',{n:trophies})}>
             <img src="/hub/symbol-pokal.webp" alt="" />
-            {kopfZahl(trophies)}
+            {kopfZahl(anzeige.trophaeen)}
             {(me.bereit.weg ?? 0) > 0 && <span className="hb-pokal-bereit" aria-hidden="true">{me.bereit.weg}</span>}
           </button>
           {[
-            { wert: me.coins, bild: '/hub/symbol-muenze.webp', name: 'muenzen' },
-            ...(mitEdelsteinen() ? [{ wert: me.gems, bild: '/hub/symbol-edelstein.webp', name: 'edelsteine' }] : []),
-          ].map(({ wert, bild, name }) =>
+            { wert: me.coins, zeigt: anzeige.muenzen, bild: '/hub/symbol-muenze.webp', name: 'muenzen' },
+            ...(mitEdelsteinen() ? [{ wert: me.gems, zeigt: anzeige.edelsteine, bild: '/hub/symbol-edelstein.webp', name: 'edelsteine' }] : []),
+          ].map(({ wert, zeigt, bild, name }) =>
             zumShop ? (
-              <button type="button" key={name} className="hb-pill" onClick={() => zumShop(name as 'muenzen' | 'edelsteine')} aria-label={tf(`rahmen.${name}.zumShop`, { n: wert })}>
+              <button type="button" key={name} className="hb-pill" data-zuflug={name} onClick={() => zumShop(name as 'muenzen' | 'edelsteine')} aria-label={tf(`rahmen.${name}.zumShop`, { n: wert })}>
                 <img src={bild} alt="" />
-                {kopfZahl(wert)}
+                {kopfZahl(zeigt)}
               </button>
             ) : (
-              <span key={name} className="hb-pill" aria-label={tf(`rahmen.${name}`, { n: wert })}>
+              <span key={name} className="hb-pill" data-zuflug={name} aria-label={tf(`rahmen.${name}`, { n: wert })}>
                 <img src={bild} alt="" />
-                {kopfZahl(wert)}
+                {kopfZahl(zeigt)}
               </span>
             ),
           )}
@@ -139,6 +142,7 @@ export function NeuerRahmen<T extends Reiter>({
   );
   return (
     <div className="hb">
+      {zuflug}
       {/* Wischen zieht die Hauptseiten mit (hub-wischen.ts); horizontale
           Spielreihen behalten ihre Geste. */}
       <div className="hb-inhalt" ref={inhalt}>
