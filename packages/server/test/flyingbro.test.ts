@@ -117,7 +117,7 @@ test('Ergebnis: drei Sterne, Meilen und Hub-Muenzen in einem Aufruf — und gena
   assert.equal(r.muenzen.gutschrift, FLYINGBRO_MAX_PRO_LEVEL);
   assert.equal(r.hubMuenzen, vorher + FLYINGBRO_MAX_PRO_LEVEL);
   assert.equal(r.stand.meilen, r.meilen.summe);
-  assert.deepEqual(r.stand.level[L1.id], { sterne: 3, bestpunkte: L1.sterne[2] });
+  assert.deepEqual(r.stand.level[L1.id], { sterne: 3, bestpunkte: L1.sterne[2], boost: null });
   assert.equal(r.stand.heute.muenzen, FLYINGBRO_MAX_PRO_LEVEL);
   assert.equal(r.stand.offenerStart, null);
 
@@ -145,7 +145,7 @@ test('Ergebnis: zu schnell, zu viele Punkte, zu viele Bros und falsches Level �
   await assert.rejects(() => melde({ punkte: 10_000_000 }, 60_000), mitCode('flyingbroPunkteUngueltig', 400));
   await assert.rejects(() => melde({ verschossen: L1.bros.length + 1 }, 60_000), mitCode('flyingbroBrosUngueltig', 400));
   await assert.rejects(() => melde({ levelId: L2.id }, 60_000), mitCode('flyingbroFalschesLevel', 400));
-  assert.deepEqual((await flyingbroStand(c.db, id)).offenerStart, { levelId: L1.id, hilfsmittel: [] });
+  assert.deepEqual((await flyingbroStand(c.db, id)).offenerStart, { levelId: L1.id, hilfsmittel: [], boost: null });
 
   const r = await melde({}, 2 * MELDUNG.msJeBro);
   assert.equal(r.sterne, 1);
@@ -190,7 +190,7 @@ test('Hilfsmittel: einmal bezahlt, auch bei „Nochmal" — und mit Hilfsmittel 
   assert.equal(ohneHilfe.neueSterne, 1);
   const schwach = await spiele(c, id, T0 + 180_000, { levelId: L1.id, punkte: 0 });
   assert.equal(schwach.besteSterne, 3);
-  assert.deepEqual(schwach.stand.level[L1.id], { sterne: 3, bestpunkte: L1.sterne[2] });
+  assert.deepEqual(schwach.stand.level[L1.id], { sterne: 3, bestpunkte: L1.sterne[2], boost: null });
 });
 
 test('Ein Start fuer ein anderes Level ersetzt den offenen — dessen Hilfsmittel sind verbraucht', async (t) => {
