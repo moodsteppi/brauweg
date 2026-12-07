@@ -53,11 +53,16 @@ export function tischBlatt(figur: Figur): string {
 }
 
 /**
- * Die Figuren, die Bots tragen. `basis` fehlt absichtlich: Das ist der
- * Pinguin, mit dem jeder Mensch anfängt — trüge ein Bot ihn auch, sähe man
- * nicht, wer am Tisch echt ist.
+ * Die Figuren, die Bots tragen: die beiden Kauf-Skins. `basis` fehlt
+ * absichtlich: Das ist der Pinguin, mit dem jeder Mensch anfängt — trüge ein
+ * Bot ihn auch, sähe man nicht, wer am Tisch echt ist.
+ *
+ * Bis zum 07.12.2026 standen hier die sechs alten Figuren (Fiete, Anne, …).
+ * Seit es nur noch die drei Tripo-Bros gibt, säßen sie als einzige im alten
+ * Stil am Tisch (Robin: „lös das mit den Bots“). Mit zwei Figuren tragen ab
+ * dem dritten Bot zwei denselben Skin; die Namen unterscheiden sie.
  */
-const BOT_FIGUREN: readonly Figur[] = ['tom', 'mia', 'jonas', 'lea', 'eisvogel', 'robin'];
+const BOT_FIGUREN: readonly Figur[] = ['lebkuchen', 'astronaut'];
 
 export interface SitzFigurEingabe {
   readonly seat: number;
@@ -96,5 +101,5 @@ export function figurenAmTisch(sitze: readonly SitzFigurEingabe[]): Map<number, 
 
 /** Ist das eine Figur, die es als Tischblatt gibt? */
 export function istTischFigur(figur: string): figur is Figur {
-  return (FIGUREN as readonly string[]).includes(figur) || (BOT_FIGUREN as readonly string[]).includes(figur);
+  return (FIGUREN as readonly string[]).includes(figur);
 }
