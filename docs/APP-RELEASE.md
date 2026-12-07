@@ -413,7 +413,7 @@ muss vor der Einreichung ausgefüllt sein (rote Lücken, siehe `APPSTORE.md`).
 
 GitHub → Actions → **„Android-APK" → Run workflow**. Nach ~10 Minuten liegt
 unter dem Lauf das Artefakt `brauweg-test-<N>` mit `app-debug.apk`. Die APK
-heißt „Brauweg Test", spricht mit **Staging** und lässt sich neben der
+heißt „BroweGGames Test", spricht mit **Staging** und lässt sich neben der
 Store-Fassung installieren (am Handy „Installation aus unbekannten Quellen"
 erlauben). Von Hand — und seit dem 05.12.2026 zusätzlich von selbst bei
 jedem Push auf `release/**` (Release-Takt, Abschnitt 0); auf `staging` nicht,
@@ -441,7 +441,9 @@ brauchbar ist.
 1. **Konto:** play.google.com/console, privates Konto, **25 $ einmalig**,
    Identitätsprüfung mit Ausweis (dauert Tage). Wer das Konto hält,
    entscheiden Robin/Tom.
-2. **App anlegen:** Name „Brauweg", Standardsprache Deutsch, **Spiel**,
+2. **App anlegen:** Name „BroweGGames" (so heißt die App im Bau, `app_name`
+   in `app/build.gradle.kts`, und im App Store — bis zum 07.12.2026 stand hier
+   noch „Brauweg"), Standardsprache Deutsch, **Spiel**,
    kostenlos. Erklärungen: keine Werbung, Zielgruppe **18+** (dann greifen die
    Familien-Regeln nicht).
 3. **Signierschlüssel (Upload-Schlüssel) erzeugen — einmal, sicher aufbewahren:**
@@ -563,6 +565,14 @@ Glücksspiel **ja**, Nutzerinteraktion **ja** (Mehrspieler, Namen), Käufe
 Den Schlüssel erzeugt **ein Mensch** auf seinem eigenen Rechner — nicht die
 CI, nicht eine Claude-Sitzung. Er darf nie in einem Chat, einem Commit,
 einem PR-Text oder einem Log stehen.
+
+**Der kurze Weg (seit dem 07.12.2026):**
+`bash apps/android/werkzeug/upload-schluessel.sh` geht die Schritte 1–4
+unten der Reihe nach: Es sucht ein `keytool`, erzeugt den Schlüsselbund
+außerhalb jedes Repos (Vorgabe `~/Broweg/schluessel/android/`), überschreibt
+nie einen vorhandenen und legt auf Nachfrage die vier Secrets an. Das
+Passwort sieht das Skript nicht — `keytool` und `gh` fragen es selbst
+verdeckt ab. Die Schritte von Hand stehen darunter, für Rechner ohne Bash.
 
 **1. `keytool` besorgen.** Es gehört zum JDK. Ohne etwas zu installieren:
 das Temurin-JDK 21 als **ZIP** (adoptium.net → „Other platforms" → Windows
@@ -779,8 +789,13 @@ Produktion erst nach den 14 Tagen.
 7. **Push (optional):** Firebase-Projekt (`docs/PUSH.md`), dann die vier
    `ANDROID_FIREBASE_*`-Secrets (4.10) und `FCM_SERVICE_ACCOUNT` auf dem
    Server. Ohne sie läuft die App, fragt aber nie nach Mitteilungen.
-8. **Größe:** Play nimmt für das Basismodul höchstens **200 MB**
-   (komprimiert). Das AAB lag am 05.12.2026 bei **175 MB** — der Lauf
+8. **Größe:** Das AAB lag am 05.12.2026 bei 175 MB, am 07.12.2026 (Lauf 12,
+   `e5244ec5`) bei **191 MB** — die Datei selbst, nicht die Download-Größe,
+   die Play nach dem Hochladen ausrechnet. Die Play-Hilfe
+   „App-Größenbeschränkungen" nennt am 07.12.2026 für das Basismodul
+   **500 MB** komprimierte Download-Größe; die 200 MB, mit denen der Workflow
+   warnt, sind die ältere Grenze. Ob Play das Bundle annimmt, zeigt erst der
+   erste Upload. Der Lauf
    schreibt die Zahl in seine Zusammenfassung und warnt ab 185 MB. Wird es
    knapp: Musik auslagern (`VITE_KLANG_BASIS`, docs/KLANG.md) oder Play Asset
    Delivery.

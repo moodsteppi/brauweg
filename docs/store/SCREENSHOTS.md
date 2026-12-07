@@ -19,6 +19,46 @@ node screenshots.mjs --ziel ../../../app-store-lauf/screenshots
 node screenshots.mjs --geraet play --motiv 05   # ein einzelnes Bild neu
 ```
 
+## 1.3 (07.12.2026) — Google Play, Telefon
+
+Für den ersten Play-Eintrag. Der Hub hat seit dem neuen Start keinen Reiter
+„Spiele" mehr (das Spiel wählt man über „Modus ändern"), deshalb liefen alle
+sieben Motive von 1.0 ins Leere; `screenshots.mjs` trägt jetzt den Satz 1.3.
+Gegen **staging**, als Android-App (Herkunft
+`https://appassets.androidplatform.net`, `BRAUWEG_APP.plattform = 'android'`),
+Gastkonto mit Vogelnamen, Mitspieler Bots. Der Umfang ist der der Produktion
+(`UMFANG_PRODUKTION` im Skript, am 07.12.2026 aus Railway abgelesen); welche
+Spiele offen sind, regelt der Kalender, und der gilt auf staging für
+App-Anfragen ebenso. Die Bilder zeigen also den Stand von Türchen 7.
+
+Ablage (nicht im Repo): `~/Bro/Broweg/CONTENT/GooglePlay/1.3/screenshots-telefon/`,
+1080 × 1920, PNG ohne Alpha.
+
+```bash
+cd werkzeug/store
+npm ci
+node screenshots.mjs --geraet play --ziel ~/Bro/Broweg/CONTENT/GooglePlay/1.3/screenshots-telefon
+```
+
+| Datei | Was zu sehen ist | Hinweis |
+| --- | --- | --- |
+| `01-start` | Startseite: Pinguin auf der Bühne, Adventskalender, „Spielen" | Weihnachtskulisse — nach dem Dezember neu erzeugen. |
+| `02-spielwahl` | „Modus wählen": Doppelkopf, Skat, BroChess, DreckBro, Bots/Online, Tutorial | Zeigt nur, was hinter offenen Türchen liegt. |
+| `03-doppelkopf` | Doppelkopf gegen drei Bots, Stich in Arbeit, du bist dran | Auf dem Tisch stehen Bierkrug und Brezel (Tischkulisse). |
+| `04-skat` | Skat gegen zwei Bots: „Du bist am Reizen", „18 sagen" / „Rechner" / „Weg" | |
+| `05-kalender` | Adventskalender: Türchen des Tages, „Morgen kommt …", offene Türchen | Nur im Dezember sinnvoll. |
+| `06-brochess` | BroChess gegen den Bot, Eröffnung, Figur angewählt | Farbe entscheidet das Los. |
+| `07-dreckbro` | DreckBro zu viert gegen Bots, du bist dran | |
+| `08-kartenmanufaktur` | Werkstatt mit Etagen, Meistern, Lieferwagen | Aus `/probe/manufaktur?fall=mitte`, wie bei 1.0. |
+
+Play nimmt 2–8 Telefonbilder; für die großen Spiele-Empfehlungen verlangt
+Google mindestens drei in 9:16 ab 1080 × 1920 (Play-Hilfe „Vorschau-Assets",
+gelesen am 07.12.2026). Kein Marienkäfer (das Skript blendet den
+Feedback-Knopf aus), keine Partykiste, keine echten Personen.
+
+Mit `--geraet ios` entsteht derselbe Satz in 1320 × 2868 — für den App Store
+noch nicht eingereicht, dort stehen weiter die Bilder von 1.0.
+
 ## 1.0 (27.10.2026) — ersetzt alle Sätze unten für den App Store
 
 Die Bilder vom 14.10. zeigen die Partykiste, die es in der App nicht mehr
