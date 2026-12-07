@@ -1775,63 +1775,10 @@
   letter-spacing: 0.12em;
 }
 
-/* Gemeinsame Mitspielersuche der Gruppe (online auffüllen). */
-:is(.sg, .gg) .sg-suchbalken {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
-}
-:is(.sg, .gg) .sg-suchbalken-rad {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 215, 120, 0.3);
-  border-top-color: var(--sg-gold-hell);
-  animation: sg-dreh 0.9s linear infinite;
-}
 @keyframes sg-dreh {
   to {
     transform: rotate(360deg);
   }
-}
-:is(.sg, .gg) .sg-suchbalken-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-:is(.sg, .gg) .sg-suchbalken-text strong {
-  font: 400 16px var(--sg-anz);
-  color: var(--sg-gold-hell);
-}
-:is(.sg, .gg) .sg-suchbalken-text small {
-  font: 700 12px var(--sg-txt);
-  color: var(--sg-text);
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe {
-  display: flex;
-  gap: 6px;
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe .sg-holz {
-  min-width: 36px;
-}
-/* Suchbalken: Text oben in einer Zeile, Knöpfe darunter — nebeneinander war es am Handy zu eng. */
-:is(.sg, .gg) .sg-suchbalken {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  padding: 10px 18px 12px;
-}
-:is(.sg, .gg) .sg-suchbalken-text small {
-  font-size: 11px;
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe {
-  flex: 1 0 100%;
-  justify-content: flex-end;
 }
 
 /* ---------- Weihnachtsausgabe (saison.ts) ---------- */
@@ -2346,14 +2293,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.sg[data-startseite] .sg-buehne > .sg-suchbalken {
-  position: absolute;
-  inset-inline: 14px;
-  top: 62px;
-  max-width: 32rem;
-  margin-inline: auto;
-  z-index: 4;
-}
 
 .sg .sg-wahlleiste {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%;
@@ -2484,3 +2423,41 @@
 }
 .sg [data-an] > .sg-einst-haken { display: grid; }
 .sg .sg-einst-mehr summary { cursor: pointer; color: var(--sg-gold-hell); font: 400 15px var(--sg-anz); padding: .3rem 0; }
+
+/* Mitspielersuche im Spielen-Knopf (Robin, 07.12.2026) statt als Balken auf der Bühne:
+   Der Goldring dreht sich, die Uhr zählt hoch, daneben der Ausweg „Mit Bots“. */
+:is(.sg, .gg) .sg-spielen[data-suche] .sg-medaillon img {
+  animation: sg-dreh 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.sg, .gg) .sg-spielen[data-suche] .sg-medaillon img {
+    animation: none;
+  }
+}
+:is(.sg, .gg) .sg-spielen[data-suche]:disabled {
+  /* Wer nicht führt, kann die Suche nicht abbrechen — der Knopf soll trotzdem nicht tot aussehen. */
+  filter: none;
+}
+/* Eigene Spezifität: `.sg-spielen span` macht sonst jede Spanne zur Spalte, und „Suche“ und Uhr brachen um. */
+:is(.sg, .gg) .sg-spielen .sg-suchuhr {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+}
+:is(.sg, .gg) .sg-gold.sg-botknopf {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 60px;
+  padding: 0 8px;
+  line-height: 1;
+}
+:is(.sg, .gg) .sg-botknopf small {
+  font: 800 11px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-botknopf strong {
+  font: 400 20px var(--sg-anz);
+}
+
