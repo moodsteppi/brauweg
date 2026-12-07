@@ -854,6 +854,7 @@ export function StartGruppe({
           <button
             type="button"
             className="sg-spielen"
+            data-pad-haupt
             onClick={sucht ? sucheAbbrechen : sekunden == null ? spielen : abbrechen}
             data-countdown={(!sucht && sekunden != null) || undefined}
             data-suche={sucht || undefined}

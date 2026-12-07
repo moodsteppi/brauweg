@@ -30,6 +30,7 @@ import type { PartyMinispiel } from './minispiele/partykiste/sicht';
 import { leseKontoLink, type KontoLinkZiel } from './kontolink';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
+import { PadNavigation } from './eingabe/PadNavigation';
 import { kartentischWunschMerken } from './kartentisch/wunsch';
 import { meldeSpiel } from './statistik-ereignis';
 import type { LernSpiel } from './lernen/spiele';
@@ -1000,6 +1001,7 @@ export function App(): React.JSX.Element {
       <EinstiegKontext.Provider value={einstiegUmfeld}>
         <Suspense key={screen.name === 'table' ? screen.tableId : undefined} fallback={<AppLaedt />}>{bildschirm()}</Suspense>
       </EinstiegKontext.Provider>
+      <PadNavigation />
       {/* Das Band des Bocks liegt ueber jedem anderen Bildschirm, vor allem
           ueber den Stationstischen — die muessen so nichts vom Bock wissen. */}
       {bockId && screen.name !== 'bock' && (
