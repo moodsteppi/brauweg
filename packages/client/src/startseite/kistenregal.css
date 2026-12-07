@@ -1,0 +1,264 @@
+/* Kistenregal unter dem Pinguin — Entwurf (07.12.2026), siehe KistenRegal.tsx. */
+
+/* ---------- Ein Bild für Bühne und Regal ----------
+   buehne-regal.webp ist 1024 × 1536: die oberen 1110 px sind pixelgleich die alte
+   Bühne, darunter Dielen und das Brett. Das Bild wird an der BREITE ausgerichtet
+   (100 % auto, unten bündig), nicht mit cover — nur so steht das Brett bei jeder
+   Breite an derselben Stelle, und die Kisten können in cqw darauf gestellt werden.
+   Fehlt oben Höhe, blendet die Maske ohnehin in den Seitengrund aus.
+   Die Maße (gemessen an der Helligkeit der Bildzeilen, 07.12.2026):
+     Regalteil 1110…1536  → 426/1024 = 41,6 cqw hoch
+     Brettoberfläche ≈ 1322 → 212/1024 = 20,7 cqw unter der Oberkante des Regals
+     Brettvorderkante bis ≈ 1356 → Schilder ab 24,4 cqw */
+.sg .sg-regalbuehne {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  /* Was früher die Bühne an Rand hatte, hat jetzt der gemeinsame Rahmen. */
+  margin: -56px -14px -18px;
+  --kr-hoehe: 41.6cqw;
+  --kr-brett: 20.7cqw;
+  --kr-schild: 24.4cqw;
+}
+.sg .sg-regalbuehne::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/start/gruppe/buehne-regal.webp') center bottom / 100% auto no-repeat;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+  mask-composite: intersect;
+}
+.sg .sg-regalbuehne[data-saison='weihnacht']::before {
+  background-image: url('/start/gruppe/buehne-regal-weihnacht.webp');
+}
+/* Die Bühne malt im Rahmen nichts mehr selbst; Pinguin, Plus und Schnee bleiben ihre. */
+.sg .sg-regalbuehne .sg-buehne {
+  margin: 0;
+  min-height: clamp(220px, 32dvh, 480px);
+}
+.sg .sg-regalbuehne .sg-buehne::before {
+  content: none;
+}
+
+/* ---------- Das Regal ---------- */
+.sg .kr {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  height: var(--kr-hoehe);
+}
+.sg .kr-plaetze {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2cqw;
+  /* Innerhalb der Pik-Konsolen bleiben, die ab 10 % bzw. 90 % stehen. */
+  padding: 0 9cqw;
+}
+.sg .kr-platz {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--kr-brett) auto;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff6e3;
+  font-family: var(--sg-txt);
+  cursor: pointer;
+}
+/* Das Fach reicht von der Oberkante des Regals bis auf die Brettoberfläche:
+   Was darin unten bündig steht, steht auf dem Brett. */
+.sg .kr-fach {
+  position: relative;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  width: 100%;
+  height: var(--kr-brett);
+}
+.sg .kr-kiste {
+  position: relative;
+  z-index: 1;
+  width: min(19cqw, 96px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  /* Unter dem Motiv liegen ~7 % Schatten im Bild; die gehören aufs Brett, nicht darüber. */
+  margin-bottom: calc(min(19cqw, 96px) * -0.07);
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
+}
+.sg .kr-platz[data-zustand='wartet'] .kr-kiste {
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55)) saturate(0.75) brightness(0.85);
+}
+/* Fertig: Lichtschein dahinter und ein leises Hüpfen — die eine Kiste, die man jetzt tippen soll. */
+.sg .kr-platz[data-zustand='fertig'] .kr-kiste {
+  animation: kr-huepfen 1.6s ease-in-out infinite;
+}
+.sg .kr-glanz {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: 0;
+  width: min(25cqw, 120px);
+  aspect-ratio: 1;
+  transform: translate(-50%, 12%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 220, 110, 0.75) 0%, rgba(255, 190, 60, 0.25) 45%, transparent 70%);
+  animation: kr-pulsen 1.6s ease-in-out infinite;
+}
+@keyframes kr-huepfen {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes kr-pulsen {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg .kr-platz[data-zustand='fertig'] .kr-kiste,
+  .sg .kr-glanz { animation: none; }
+}
+.sg .kr-platz[data-zustand='schliesst'] .kr-kiste {
+  /* „Schließt auf“ gibt es nicht als Bild (Robin): Das Schloss leuchtet im Code. */
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(255, 205, 90, 0.55));
+}
+.sg .kr-schloss {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  /* Das Schloss sitzt bei allen vier Truhen etwa auf halber Motivhöhe. */
+  bottom: calc(min(19cqw, 96px) * 0.36);
+  width: 26px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 244, 180, 0.95) 0%, rgba(255, 200, 70, 0.55) 40%, transparent 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: kr-pulsen 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg .kr-schloss { animation: none; }
+}
+.sg .kr-uhr {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(min(19cqw, 96px) * 0.72);
+  right: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1d3a2b;
+  border: 2px solid #c9973e;
+  display: grid;
+  place-items: center;
+}
+.sg .kr-uhr svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #ffd75a;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+/* Das Schild hängt unter der Vorderkante des Bretts. */
+.sg .kr-schild {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(var(--kr-schild) - var(--kr-brett));
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 2px 4px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #2b5a40, #163524);
+  border: 1.5px solid #c9973e;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-content: center;
+  line-height: 1.05;
+  text-align: center;
+}
+.sg .kr-schild b {
+  font: 900 12px var(--sg-txt);
+  white-space: nowrap;
+}
+.sg .kr-schild small {
+  font: 800 10px var(--sg-txt);
+  color: #e8c88e;
+  white-space: nowrap;
+}
+.sg .kr-preis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.sg .kr-preis img {
+  width: 11px;
+  height: 11px;
+}
+.sg .kr-platz[data-zustand='fertig'] .kr-schild {
+  background: linear-gradient(180deg, #ffe27a, #e29a12);
+  border-color: #8a5a12;
+  color: #3a2208;
+}
+.sg .kr-platz[data-zustand='fertig'] .kr-schild b {
+  font-size: 13px;
+}
+.sg .kr-platz[data-zustand='leer'] .kr-schild {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1.5px solid rgba(255, 246, 227, 0.25);
+  color: rgba(255, 246, 227, 0.7);
+  box-shadow: none;
+}
+/* Der leere Platz (gemalter Rahmen) liegt flach auf dem Brett; im Bild ist unten 26 % Luft. */
+.sg .kr-leer {
+  width: min(17cqw, 86px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  margin-bottom: calc(min(17cqw, 86px) * -0.22);
+  opacity: 0.9;
+}
+
+/* ---------- Knöpfe unten: Spielen breit, rechts daneben „Spielmodus / wählen“ (Robin, 07.12.2026) ---------- */
+.sg[data-regal] .sg-knoepfe {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+.sg .sg-moduswahl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: clamp(84px, 25vw, 110px);
+  padding: 6px 8px;
+  border: 0;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 12px / 0 stretch;
+  background: none;
+  color: #fff6e3;
+  font: 900 clamp(13px, 3.8vw, 16px) / 1.1 var(--sg-txt);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.sg .sg-moduswahl:disabled {
+  filter: grayscale(0.6) brightness(0.8);
+}
+/* Während der Suche: grün statt Holz — der goldene Knopf daneben bleibt „die Suche“, dieser ist der Ausweg. */
+.sg .sg-moduswahl[data-bots] {
+  border-image: none;
+  border: 2px solid #1f5a25;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #8fdc8a, #3fa44a);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 10px rgba(0, 0, 0, 0.4);
+  color: #0f2a12;
+  text-shadow: none;
+}
