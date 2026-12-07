@@ -174,6 +174,31 @@ const BREMSE = 38;
 const RUECKWAERTS_MAX = 8;
 const TURBO_FELD = 1.2;
 const SCHANZE_VY = 9.5;
+
+/**
+ * Maße der Schanzenrampe (gezeichnet in Strassenbau.tsx): Länge entlang der Fahrbahn, Breite quer,
+ * Höhe der Oberkante am Absprung. Die große Gleitrampe (Kraft über 1,2) ist länger und höher.
+ */
+export function schanzenMass(kraft: number): { lang: number; breit: number; hoch: number } {
+  return kraft > 1.2 ? { lang: 6, breit: 9, hoch: 1.6 } : { lang: 3.6, breit: 7, hoch: 1.0 };
+}
+
+/**
+ * Wie hoch die Rampe unter dem Kart ist. Vorher fuhr man flach über die gezeichnete Rampe und
+ * hob erst an ihrem Ende ab — „man fährt die Schanze nicht hoch“ (Robin, 07.12.2026). Jetzt
+ * steigt der Boden auf der Rampe linear bis zur Oberkante; abgesprungen wird wie bisher am Ende.
+ */
+function rampeUnter(strecke: Strecke, s: number, quer: number): number {
+  let h = 0;
+  for (const sc of strecke.schanzen) {
+    const m = schanzenMass(sc.kraft);
+    const d = wegAbstand(strecke, sc.s, s);
+    // Hinter der Kante hält die Oberkante noch so lange wie das Absprungfenster (1,2): Sonst fiele das
+    // Kart schon vorher von der Rampe und der Absprung fände kein Kart am Boden.
+    if (d >= -m.lang && d < 1.2 && Math.abs(quer - sc.quer) < m.breit / 2) h = Math.max(h, (m.hoch * Math.min(1, (d + m.lang) / m.lang)));
+  }
+  return h;
+}
 const SCHWERE = 26;
 /** Am Schirm: kaum Schwerkraft, Sinken begrenzt, Aufwind hebt. */
 const SCHWERE_GLEITEN = 6;
@@ -573,7 +598,8 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   // Unter einer Brücke oder der Wendel ist die Fahrbahn darüber kein Boden.
   const grund = aufGrund(l) && k.y > l.y - 1.2;
   const unten = imWasser(strecke, k.x, k.z) ? strecke.wasser : strecke.abgrund;
-  const boden = grund ? l.y : unten;
+  const rampe = grund && fl.neben < 0 ? rampeUnter(strecke, fl.s, l.quer) : 0;
+  const boden = grund ? l.y + rampe : unten;
   k.boden = boden;
   const imGleitstueck = l.art === 'gleiter';
   if (k.luft) {
@@ -607,7 +633,9 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
         k.boost = Math.max(k.boost, LANDE_SCHUB);
       }
       k.trickBonus = false;
-      k.huepfer = false;
+      // Wer auf der Rampe hüpft, landet auf ihr, bevor die Kante kommt: Der Hüpfer zählt bis zum
+      // Absprung weiter (sonst gäbe es den Trick-Schub nur noch mit perfektem Timing in der Luft).
+      k.huepfer = k.huepfer && rampe > 0;
       k.vy = 0;
     }
   } else if (!grund || boden < k.y - 0.05) {
@@ -625,6 +653,8 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.vy = Math.min(12, (boden - k.y) / dt);
     k.y = boden;
   }
+  // Ein auf der Rampe weitergetragener Hüpfer endet, sobald die Rampe ohne Absprung vorbei ist.
+  if (!k.luft && rampe === 0) k.huepfer = false;
   // Notbremse: tief unter der letzten Fahrbahn (aus der Welt gefallen) — ebenfalls die Möwe.
   if (k.y < Math.min(strecke.wasser, strecke.abgrund) - 3) {
     rettungStarten(k, strecke);
@@ -664,9 +694,16 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
         }
       });
     }
+  }
+  // Schanzen eigens: Hinter der Absprungkante liegt die Fahrbahn um die Rampenhöhe tiefer, ein Hüpfer
+  // von der Rampe ist dort also höher als `knappDrueber` erlaubt — und zählt trotzdem.
+  if (fl.neben < 0) {
     for (const s of strecke.schanzen) {
       const d = wegAbstand(strecke, s.s, fl.s);
-      if (d >= 0 && d < 1.2 && Math.abs(l.quer - s.quer) < 3.5 && k.tempo > 8 && k.vy < SCHANZE_VY * s.kraft * 0.5) {
+      const knapp = !k.luft || (k.huepfer && k.y - k.boden < 0.9 + schanzenMass(s.kraft).hoch);
+      // Am Boden zählt vy nicht: Auf der Rampe steigt das Kart ja schon (`rampeUnter`). Die Grenze gilt nur
+      // in der Luft (Hüpfer), damit ein schon gestarteter Sprung nicht zweimal auslöst.
+      if (knapp && d >= 0 && d < 1.2 && Math.abs(l.quer - s.quer) < 3.5 && k.tempo > 8 && (!k.luft || k.vy < SCHANZE_VY * s.kraft * 0.5)) {
         // Mit Hüpfer auf der Schanze: höher hinaus und bei der Landung der Trick-Schub (wie eine Kante).
         const gehuepft = k.huepfer;
         k.vy = SCHANZE_VY * s.kraft * Math.min(1, k.tempo / MAX) + (gehuepft ? HUEPF_VY * 0.5 : 0);

@@ -944,6 +944,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   }
 
   /* Mundlöcher: Felsfront mit Öffnung, davor ein Türstock aus Balken mit zwei Lampen. */
+  // Boden unter einem Punkt: in der Kaverne ihr Boden (das Höhenfeld trägt dort das Felsdach), sonst das Höhenfeld.
+  const grundBei = (x: number, z: number): number => (Math.hypot(x - KAVERNE.x, z - KAVERNE.z) < KUPPEL_R * 1.06 ? HOEHLE_BODEN : boden.hoehe(x, z));
   for (const t of stollen) {
     for (const ende of [t.von, t.bis]) {
       const q = abtastungBei(strecke, ende);
@@ -956,7 +958,10 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       };
       for (const seite of [-1, 1]) {
         const o = vor(seite * (weit + 4.2), 1.0);
-        fels.push({ x: o.x, y: q.y + 4.5, z: o.z, sx: 4.5, sy: 14, sz: 9.6, dreh: d });
+        // Bis auf den Grund: Liegt die Fahrbahn am Mundloch höher als der Boden daneben (in der Kaverne
+        // auf dem Damm der Steilkurve), schwebte der Block sonst mit einer Lücke darunter.
+        const fuss = Math.min(q.y - 2.5, grundBei(o.x, o.z) - 1);
+        fels.push({ x: o.x, y: (fuss + q.y + 11.5) / 2, z: o.z, sx: 4.5, sy: q.y + 11.5 - fuss, sz: 9.6, dreh: d });
         const p = vor(seite * (q.halb + 0.55), 1.2);
         holz.push({ x: p.x, y: q.y + (STOLLEN_HOCH + 0.6) / 2, z: p.z, sx: 0.85, sy: STOLLEN_HOCH + 0.6, sz: 0.85, dreh: d });
         const lp = vor(seite * (q.halb + 0.55), 1.75);
@@ -964,6 +969,26 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       }
       const oben = vor(0, 1.0);
       fels.push({ x: oben.x, y: q.y + STOLLEN_HOCH + 0.3 + 3.5, z: oben.z, sx: 4.5, sy: 7, sz: 2 * weit + 1, dreh: d });
+      // Mündet der Stollen mitten in der Kaverne, stand die Felsfront frei im Raum — eine Steinwand,
+      // die neben der Fahrbahn schwebt (Robin, 07.12.2026). Dann füllt Fels den Stollen bis an die
+      // Kuppelwand (Rauheit ±5 % plus Luft), bis unter die Decke: Der Stollen kommt aus dem Fels.
+      if (Math.hypot(q.x - KAVERNE.x, q.z - KAVERNE.z) < KUPPEL_R * 1.06) {
+        const hinein = -raus;
+        for (let tief = 2.5; tief < 60; tief += 2.5) {
+          const sq = abtastungBei(strecke, ende + hinein * tief);
+          const r = Math.hypot(sq.x - KAVERNE.x, sq.z - KAVERNE.z);
+          if (r > KUPPEL_R * 1.06 + 2) break;
+          const sd = laengsDreh(sq);
+          const decke = Math.max(sq.y + 14, kuppelHoehe(Math.min(r, KUPPEL_R * 0.98)) + 2);
+          for (const seite of [-1, 1]) {
+            const o = ortAufWeg(strecke, ende + hinein * tief, seite * (sq.halb + 0.9 + 4.2));
+            const fuss = Math.min(sq.y - 2.5, grundBei(o.x, o.z) - 1);
+            fels.push({ x: o.x, y: (fuss + decke) / 2, z: o.z, sx: 3.2, sy: decke - fuss, sz: 9.6, dreh: sd });
+          }
+          const unten = sq.y + STOLLEN_HOCH + 0.3;
+          fels.push({ x: sq.x, y: (unten + decke) / 2, z: sq.z, sx: 3.2, sy: decke - unten, sz: 2 * (sq.halb + 0.9) + 1, dreh: sd });
+        }
+      }
       const kappe = vor(0, 1.2);
       holz.push({ x: kappe.x, y: q.y + STOLLEN_HOCH + 0.75, z: kappe.z, sx: 1.0, sy: 0.9, sz: 2 * (q.halb + 1.3), dreh: d });
       merke(kappe.x, kappe.z, q.halb + 6);

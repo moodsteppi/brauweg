@@ -297,10 +297,18 @@ function KartModell({
 }
 
 /** Räder rollen, Vorderräder und Lenkrad schlagen ein. `einschlag` in Bogenmaß, positiv = links. */
+/**
+ * Höchstens so viel Raddrehung je Bild (Bogenmaß). Bei Vollgas drehte sich ein Rad pro Bild um gut 60°:
+ * Das Profil sprang sichtbar von Stellung zu Stellung und lief scheinbar sogar rückwärts — die Räder
+ * „sehen ruckelig aus“ (Robin, 07.12.2026). Darüber dreht es gleichmäßig schnell, das Auge liest es als Fahrt.
+ */
+const RAD_SCHRITT = 0.38;
+
 function bewegeKart(k: Kartteile, rollen: number, einschlag: number): void {
-  for (const r of k.raeder.hinten) r.rotation.z -= rollen / RAD_R.h;
+  const schritt = (r: number) => Math.max(-RAD_SCHRITT, Math.min(RAD_SCHRITT, rollen / r));
+  for (const r of k.raeder.hinten) r.rotation.z -= schritt(RAD_R.h);
   for (const r of k.raeder.vorn) {
-    r.rotation.z -= rollen / RAD_R.v;
+    r.rotation.z -= schritt(RAD_R.v);
     r.rotation.y = einschlag;
   }
   if (k.lenkrad) k.lenkrad.quaternion.copy(k.lenkBasis).multiply(lenkDreh.setFromAxisAngle(LENK_ACHSE, -einschlag * 2.4));
