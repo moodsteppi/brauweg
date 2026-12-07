@@ -473,9 +473,12 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           <Stoff kachel={kacheln.mauer} rau={0.95} ton="#bfb6a6" />
         </mesh>
       ))}
+      {/* Beidseitig überall: Die Mauerwand ist eine einzelne Fläche, und je nach Seite zeigt sie zur Fahrbahn hin.
+          In der Bergwerk-Kaverne sah man so durch die innere Wand hindurch, die Zinnen schwebten, und es wirkte,
+          als könne man unter der Rampe durchfahren (Robin, 07.12.2026). */}
       {[...rand.stuetz, ...mauer.filter((_, i) => i % 3 === 0), ...mauerUnten].map((g, i) => (
         <mesh key={`m${i}`} geometry={g} receiveShadow castShadow>
-          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : undefined} beidseitig={wolke} />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={burg ? SANDSTEIN : undefined} beidseitig />
         </mesh>
       ))}
       {[...mauer.filter((_, i) => i % 3 !== 0), ...bruckenBoden].map((g, i) => (

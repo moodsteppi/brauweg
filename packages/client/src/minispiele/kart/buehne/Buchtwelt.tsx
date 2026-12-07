@@ -48,7 +48,7 @@ import { freiVonStrecke, zufall } from './gemeinsam';
 import { HD_BUCHT, hdWuensche, ohneHd } from './hd';
 import { maulVon, unterSchaedel } from './maul';
 import { Kachelschar } from './Kachelschar';
-import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { type Aufstellung, Aufsteller, fussAmHang } from './Aufsteller';
 import { BUCHT_ATLAS } from './atlas';
 import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } from './welthelfer';
 import { eigenePalme, eigenerBusch } from './palme';
@@ -940,7 +940,8 @@ function buchtAufsteller(strecke: Strecke, boden: Inselboden, innen: (x: number,
       const teil = w < 0.3 ? 0 : w < 0.5 ? 2 : w < 0.68 ? 1 : w < 0.84 ? 4 : w < 0.94 ? 3 : 5;
       const roh = teil === 0 ? 15 + r() * 7 : teil === 2 ? 8 + r() * 4 : teil === 5 ? 13 + r() * 3 : 11 + r() * 8;
       const hoehe = Math.min(roh, 30 / BUCHT_ATLAS[teil]!.seiten);
-      aus.push({ x: px, z: pz, y: y - 0.8, teil, hoehe, spiegel: r() < 0.5 });
+      const fuss = fussAmHang((a, b) => boden.hoehe(a, b), px, pz, (hoehe * BUCHT_ATLAS[teil]!.seiten) / 2);
+      aus.push({ x: px, z: pz, y: Math.min(y, fuss) - 0.8, teil, hoehe, spiegel: r() < 0.5 });
     }
   }
   return aus;
