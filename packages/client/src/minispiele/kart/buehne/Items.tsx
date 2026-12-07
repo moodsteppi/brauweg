@@ -8,27 +8,43 @@
  * So entsteht im Rennen nichts neu (CLAUDE.md „Context Lost").
  */
 
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, DoubleSide, type Group, type Mesh } from 'three';
+import { AdditiveBlending, DoubleSide, type Group, type Mesh, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 
-import { useGemalt } from '../../golf/neu/stoffe';
+import { useGemalt, useModelle } from '../../golf/neu/stoffe';
 import { type Geschossart, kreiselOrte } from '../items';
 import type { Rennen } from '../rennen';
 
 const VORRAT: Record<Geschossart, number> = { schneeball: 14, oel: 10, qualle: 6, wolke: 4 };
 const KARTS = 8;
 
-function Schneeball(): React.JSX.Element {
+/*
+ * Die 3D-Modelle (Tripo, auf Höhe 1 genormt, Fuß bei y = 0, Gesicht nach +Z).
+ * Robin (07.12.): „sieht aus wie WhatsApp-Emotes … haben auch noch kein 3D".
+ * Bis eine Datei da ist — oder wenn sie fehlt —, steht der alte Körper aus
+ * Grundformen, damit nie ein Loch im Rennen klafft.
+ */
+const MODELLE = [{ modell: 'schneeball' }, { modell: 'qualle' }, { modell: 'regenwolke' }, { modell: 'eisring' }] as const;
+
+/** Eine eigene Kopie je Vorratsplatz: Ein Object3D kann nur einen Elternteil haben. Geometrie und Stoff teilen sich alle Kopien. */
+function Modell({ quelle, skala, y, children }: { quelle: Object3D | undefined; skala: number; y: number; children: React.ReactNode }): React.JSX.Element {
+  const eigen = useMemo(() => quelle?.clone() ?? null, [quelle]);
+  return eigen ? <primitive object={eigen} scale={skala} position-y={y} /> : <>{children}</>;
+}
+
+function Schneeball({ quelle, skala = 1.05 }: { quelle: Object3D | undefined; skala?: number }): React.JSX.Element {
   return (
-    <mesh>
-      <sphereGeometry args={[0.5, 16, 12]} />
-      <meshStandardMaterial color="#fbfdff" roughness={0.65} emissive="#cfe6ff" emissiveIntensity={0.25} />
-    </mesh>
+    <Modell quelle={quelle} skala={skala} y={-skala / 2}>
+      <mesh scale={skala / 1.05}>
+        <sphereGeometry args={[0.5, 16, 12]} />
+        <meshStandardMaterial color="#fbfdff" roughness={0.65} emissive="#cfe6ff" emissiveIntensity={0.25} />
+      </mesh>
+    </Modell>
   );
 }
 
-function Oelfleck({ bild }: { bild: ReturnType<typeof useGemalt> }): React.JSX.Element {
+function Oelfleck({ bild }: { bild: Texture | null }): React.JSX.Element {
   return (
     <mesh rotation-x={-Math.PI / 2}>
       <planeGeometry args={[3.6, 3.6]} />
@@ -37,23 +53,27 @@ function Oelfleck({ bild }: { bild: ReturnType<typeof useGemalt> }): React.JSX.E
   );
 }
 
-/** Quallenbombe: rosa Glocke mit Fangarmen; `blitz` ist die Wolke beim Platzen. */
-function Qualle({ blitz }: { blitz: (m: Mesh | null) => void }): React.JSX.Element {
+/** Quallenbombe: Körper und Platzwolke getrennt, damit beim Platzen nur der Körper verschwindet. */
+function Qualle({ quelle, koerper, blitz }: { quelle: Object3D | undefined; koerper: (g: Group | null) => void; blitz: (m: Mesh | null) => void }): React.JSX.Element {
   return (
     <group>
-      <mesh position={[0, 0.5, 0]} scale={[1, 0.8, 1]}>
-        <sphereGeometry args={[0.85, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#ff8fc8" emissive="#ff4fa3" emissiveIntensity={0.45} transparent opacity={0.85} roughness={0.3} side={DoubleSide} />
-      </mesh>
-      {[0, 1, 2, 3, 4, 5].map((n) => {
-        const w = (n / 6) * Math.PI * 2;
-        return (
-          <mesh key={n} position={[Math.cos(w) * 0.5, 0.05, Math.sin(w) * 0.5]}>
-            <cylinderGeometry args={[0.06, 0.03, 0.9, 5]} />
-            <meshStandardMaterial color="#ffb8dd" emissive="#ff6fb6" emissiveIntensity={0.3} />
+      <group ref={koerper}>
+        <Modell quelle={quelle} skala={2} y={-0.4}>
+          <mesh position={[0, 0.5, 0]} scale={[1, 0.8, 1]}>
+            <sphereGeometry args={[0.85, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#ff8fc8" emissive="#ff4fa3" emissiveIntensity={0.45} transparent opacity={0.85} roughness={0.3} side={DoubleSide} />
           </mesh>
-        );
-      })}
+          {[0, 1, 2, 3, 4, 5].map((n) => {
+            const w = (n / 6) * Math.PI * 2;
+            return (
+              <mesh key={n} position={[Math.cos(w) * 0.5, 0.05, Math.sin(w) * 0.5]}>
+                <cylinderGeometry args={[0.06, 0.03, 0.9, 5]} />
+                <meshStandardMaterial color="#ffb8dd" emissive="#ff6fb6" emissiveIntensity={0.3} />
+              </mesh>
+            );
+          })}
+        </Modell>
+      </group>
       <mesh ref={blitz} visible={false}>
         <sphereGeometry args={[1, 18, 12]} />
         <meshBasicMaterial color="#ff7fc4" transparent opacity={0.5} blending={AdditiveBlending} depthWrite={false} />
@@ -62,21 +82,24 @@ function Qualle({ blitz }: { blitz: (m: Mesh | null) => void }): React.JSX.Eleme
   );
 }
 
-/** Regenwolke: drei graue Ballen, darunter fallende Tropfen, sobald sie über jemandem sitzt. */
-function Wolke({ regen }: { regen: (g: Group | null) => void }): React.JSX.Element {
+/** Regenwolke: der Körper (Modell mit eigenen Tropfen), darunter fallender Regen, sobald sie über jemandem sitzt. */
+function Wolke({ quelle, regen }: { quelle: Object3D | undefined; regen: (g: Group | null) => void }): React.JSX.Element {
   return (
     <group>
-      {[
-        [0, 0, 0, 1.3],
-        [1.1, -0.2, 0.2, 1],
-        [-1.1, -0.15, -0.1, 1.05],
-        [0.2, 0.5, 0, 0.9],
-      ].map(([x, y, z, r], i) => (
-        <mesh key={i} position={[x!, y!, z!]}>
-          <sphereGeometry args={[r!, 14, 10]} />
-          <meshStandardMaterial color="#8d97a6" roughness={1} />
-        </mesh>
-      ))}
+      {/* Der Wolkenbauch sitzt im Modell auf 70 % der Höhe — dort lag vorher die Mitte der Ballen. */}
+      <Modell quelle={quelle} skala={3.2} y={-2.2}>
+        {[
+          [0, 0, 0, 1.3],
+          [1.1, -0.2, 0.2, 1],
+          [-1.1, -0.15, -0.1, 1.05],
+          [0.2, 0.5, 0, 0.9],
+        ].map(([x, y, z, r], i) => (
+          <mesh key={i} position={[x!, y!, z!]}>
+            <sphereGeometry args={[r!, 14, 10]} />
+            <meshStandardMaterial color="#8d97a6" roughness={1} />
+          </mesh>
+        ))}
+      </Modell>
       <group ref={regen} visible={false}>
         {Array.from({ length: 10 }, (_, i) => (
           <mesh key={i} position={[((i * 37) % 21) / 10 - 1, -1.5, ((i * 53) % 17) / 10 - 0.8]}>
@@ -89,13 +112,57 @@ function Wolke({ regen }: { regen: (g: Group | null) => void }): React.JSX.Eleme
   );
 }
 
+/** Eisring: Kristallkrone am Boden um das Kart, darüber eine schwache Blase — die Krone sagt „Eis", die Blase „Schild". */
+function Eisring({ quelle }: { quelle: Object3D | undefined }): React.JSX.Element {
+  return (
+    <group>
+      <Modell quelle={quelle} skala={1.6} y={-0.9}>
+        {null}
+      </Modell>
+      <mesh>
+        <icosahedronGeometry args={[1.9, 1]} />
+        <meshStandardMaterial
+          color="#d9f4ff"
+          emissive="#62d0ff"
+          emissiveIntensity={1.1}
+          transparent
+          opacity={quelle ? 0.16 : 0.32}
+          roughness={0.05}
+          metalness={0.2}
+          flatShading
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
 export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const koerper = useRef<Record<Geschossart, (Group | null)[]>>({ schneeball: [], oel: [], qualle: [], wolke: [] });
+  const quallen = useRef<(Group | null)[]>([]);
   const blitze = useRef<(Mesh | null)[]>([]);
   const regen = useRef<(Group | null)[]>([]);
-  const kreisel = useRef<(Mesh | null)[]>([]);
-  const schilde = useRef<(Mesh | null)[]>([]);
+  const kreisel = useRef<(Group | null)[]>([]);
+  const schilde = useRef<(Group | null)[]>([]);
   const wirbel = useRef<(Group | null)[]>([]);
+  const { modelle } = useModelle(MODELLE, '/kart/items');
+  // Gemalte Pfütze von oben; bis sie geladen ist (oder wenn sie fehlt), der gezeichnete Fleck.
+  // TextureLoader im Effekt statt useTexture: In der Leinwand darf nichts anhalten (CLAUDE.md).
+  const [pfuetze, setPfuetze] = useState<Texture | null>(null);
+  useEffect(() => {
+    let weg = false;
+    let geladen: Texture | null = null;
+    new TextureLoader().load('/kart/items/oel-boden.webp', (t) => {
+      t.colorSpace = SRGBColorSpace;
+      geladen = t;
+      if (weg) t.dispose();
+      else setPfuetze(t);
+    });
+    return () => {
+      weg = true;
+      geladen?.dispose();
+    };
+  }, []);
   const oel = useGemalt(128, 128, (g) => {
     // Ein unregelmäßiger, glänzender Fleck: mehrere Kreise, in der Mitte ein Regenbogenschimmer.
     g.fillStyle = 'rgba(20,16,24,0.92)';
@@ -120,7 +187,7 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
     g.fill();
   });
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const r = rennen.current;
     const t = clock.elapsedTime;
     const benutzt: Record<Geschossart, number> = { schneeball: 0, oel: 0, qualle: 0, wolke: 0 };
@@ -130,20 +197,30 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
       if (!k) continue;
       k.visible = true;
       k.position.set(g.x, g.y, g.z);
-      if (g.art === 'qualle') {
+      // Qualle und Wolke haben ein Gesicht: Sie schauen immer zur Kamera, sonst sieht man nur Hinterköpfe.
+      const zurKamera = Math.atan2(camera.position.x - g.x, camera.position.z - g.z);
+      if (g.art === 'schneeball') {
+        // Der Ball rollt in der Luft — ein stehender Klumpen sähe aus wie ein Standbild.
+        k.rotation.set(t * 9 + n, t * 3, 0);
+      } else if (g.art === 'qualle') {
         const blitz = blitze.current[n];
         const liegt = g.bogen && g.alter >= 0.8;
         // Liegend wackelt sie, kurz vor dem Ende schneller: Man soll sehen, dass sie gleich hochgeht.
         const tempo = g.leben < 2 ? 14 : 6;
         k.scale.set(1 + (liegt ? Math.sin(t * tempo) * 0.08 : 0), 1 - (liegt ? Math.sin(t * tempo) * 0.08 : 0), 1);
-        k.children.forEach((c) => {
-          if (c !== blitz) c.visible = g.platzt <= 0;
-        });
+        k.rotation.set(liegt ? 0 : Math.sin(t * 10) * 0.25, zurKamera, 0);
+        // Nur der Körper verschwindet beim Platzen; früher hing die Platzwolke mit am selben Schalter und blieb unsichtbar.
+        const leib = quallen.current[n];
+        if (leib) leib.visible = g.platzt <= 0;
         if (blitz) {
           blitz.visible = g.platzt > 0;
           blitz.scale.setScalar(4.2 * (1 - g.platzt / 0.45) + 0.5);
         }
       } else if (g.art === 'wolke') {
+        k.rotation.y = zurKamera;
+        // Sie schwebt leicht — und zittert grimmig, solange sie über jemandem regnet.
+        k.position.y += Math.sin(t * 2 + n) * 0.18;
+        if (g.regnet) k.position.x += Math.sin(t * 40) * 0.05;
         const rg = regen.current[n];
         if (rg) {
           rg.visible = g.regnet;
@@ -166,6 +243,7 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
         if (!m) continue;
         m.visible = true;
         m.position.set(o.x, o.y, o.z);
+        m.rotation.set(t * 7 + ball, t * 2, 0);
       }
       const s = schilde.current[i];
       if (s) {
@@ -175,6 +253,7 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
         const flackern = f.schild < 1.5 ? Math.sin(t * 30) > 0 : true;
         s.visible = f.schild > 0 && flackern;
         s.rotation.y = t * 1.5;
+        s.scale.setScalar(1 + Math.sin(t * 5) * 0.03);
       }
       const w = wirbel.current[i];
       if (w) {
@@ -193,35 +272,33 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
     <group>
       {Array.from({ length: VORRAT.schneeball }, (_, i) => (
         <group key={`s${i}`} ref={(g) => void (koerper.current.schneeball[i] = g)} visible={false}>
-          <Schneeball />
+          <Schneeball quelle={modelle.schneeball} />
         </group>
       ))}
       {Array.from({ length: VORRAT.oel }, (_, i) => (
         <group key={`o${i}`} ref={(g) => void (koerper.current.oel[i] = g)} visible={false}>
-          <Oelfleck bild={oel} />
+          <Oelfleck bild={pfuetze ?? oel} />
         </group>
       ))}
       {Array.from({ length: VORRAT.qualle }, (_, i) => (
         <group key={`q${i}`} ref={(g) => void (koerper.current.qualle[i] = g)} visible={false}>
-          <Qualle blitz={(m) => void (blitze.current[i] = m)} />
+          <Qualle quelle={modelle.qualle} koerper={(g) => void (quallen.current[i] = g)} blitz={(m) => void (blitze.current[i] = m)} />
         </group>
       ))}
       {Array.from({ length: VORRAT.wolke }, (_, i) => (
         <group key={`w${i}`} ref={(g) => void (koerper.current.wolke[i] = g)} visible={false}>
-          <Wolke regen={(g) => void (regen.current[i] = g)} />
+          <Wolke quelle={modelle.regenwolke} regen={(g) => void (regen.current[i] = g)} />
         </group>
       ))}
       {Array.from({ length: KARTS * 3 }, (_, i) => (
-        <mesh key={`k${i}`} ref={(m) => void (kreisel.current[i] = m)} visible={false}>
-          <sphereGeometry args={[0.45, 14, 10]} />
-          <meshStandardMaterial color="#fbfdff" roughness={0.65} emissive="#cfe6ff" emissiveIntensity={0.3} />
-        </mesh>
+        <group key={`k${i}`} ref={(g) => void (kreisel.current[i] = g)} visible={false}>
+          <Schneeball quelle={modelle.schneeball} skala={0.95} />
+        </group>
       ))}
       {Array.from({ length: KARTS }, (_, i) => (
-        <mesh key={`e${i}`} ref={(m) => void (schilde.current[i] = m)} visible={false}>
-          <icosahedronGeometry args={[1.9, 1]} />
-          <meshStandardMaterial color="#d9f4ff" emissive="#62d0ff" emissiveIntensity={1.1} transparent opacity={0.32} roughness={0.05} metalness={0.2} flatShading depthWrite={false} />
-        </mesh>
+        <group key={`e${i}`} ref={(g) => void (schilde.current[i] = g)} visible={false}>
+          <Eisring quelle={modelle.eisring} />
+        </group>
       ))}
       {Array.from({ length: KARTS }, (_, i) => (
         <group key={`f${i}`} ref={(g) => void (wirbel.current[i] = g)} visible={false}>
