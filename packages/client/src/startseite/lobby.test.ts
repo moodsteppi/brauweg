@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BLATT_SPALTEN, BLATT_ZEILEN, GRUPPE_MAX, MODI, RASTER, passtZu, plaetzeFuer } from './lobby';
+import { BLATT_SPALTEN, BLATT_ZEILEN, GRUPPE_MAX, MODI, RASTER, passtZu, plaetzeFuer, podestPlaetze, podestPlus, PODEST } from './lobby';
 
 describe('Bühne der Gruppe', () => {
   it('stellt jede Gruppengröße bis zum Maximum vollständig und im Bild auf', () => {
@@ -67,5 +67,46 @@ describe('Raster der Lobby-Blätter', () => {
     // Bei Kante 384: 4608 × 3072 px — so groß sind die Blätter unter public/start/gruppe/figuren.
     expect(BLATT_SPALTEN).toBe(12);
     expect(BLATT_ZEILEN).toBe(8);
+  });
+});
+
+describe('Plätze auf dem Podest über dem Kistenregal', () => {
+  // Ein Handy hochkant: Bühne 390 × 445 px.
+  const B = 390;
+  const H = 445;
+  const knopfOben = (p: { fuss: number; hoehe: number }): number => p.fuss * H - (0.951 * p.hoehe * H + 17);
+
+  it('allein reicht der Kopf bis ans Aufgaben-Schild, die Füße stehen auf dem Podest', () => {
+    const [p] = podestPlaetze(1, B, H);
+    const figur = p!.hoehe * H;
+    // Kopf = Knopfoberkante + 28,6 % der Kachel
+    expect(knopfOben(p!) + 0.286 * figur).toBeCloseTo(PODEST.kopf, 0);
+    const fuesse = p!.fuss * H - 17 - 0.035 * figur;
+    expect(fuesse).toBeCloseTo(H - PODEST.fuss * B, 0);
+    expect(p!.x).toBe(0.5);
+  });
+
+  it('in der Gruppe kleiner und je mehr, desto kleiner — alle auf der Bühne', () => {
+    const groesste = (n: number): number => Math.max(...podestPlaetze(n, B, H).map((p) => p.hoehe));
+    for (let n = 2; n <= GRUPPE_MAX; n++) {
+      expect(groesste(n)).toBeLessThan(groesste(n - 1) + 1e-9);
+      for (const p of podestPlaetze(n, B, H)) {
+        expect(p.x).toBeGreaterThan(0);
+        expect(p.x).toBeLessThan(1);
+        expect(p.fuss).toBeLessThan(1.1);
+      }
+    }
+  });
+
+  it('ab fünf steht die hintere Reihe höher als die vordere', () => {
+    const p = podestPlaetze(6, B, H);
+    const hinten = p.filter((x) => x.hinten);
+    const vorn = p.filter((x) => !x.hinten);
+    expect(hinten.length).toBe(3);
+    expect(Math.max(...hinten.map((x) => x.fuss))).toBeLessThan(Math.min(...vorn.map((x) => x.fuss)));
+  });
+
+  it('die Einladen-Plätze stehen allein an den Podest-Enden', () => {
+    expect(podestPlus(B, H).map((p) => p.x)).toEqual([0.1, 0.9]);
   });
 });

@@ -352,6 +352,77 @@ function plaetzeRoh(anzahl: number): Platz[] {
   return [...reihe(hinten, 0.69, 0.28 * klein, 0.7, true), ...reihe(vorn, 0.93, 0.34 * klein, 0.84, false)];
 }
 
+// ---------------------------------------------------------------------------
+// Podest über dem Kistenregal (Robin, 07.12.2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * „Der Pinguin ist viel zu groß … das Podest könnte ein Stück runter, bis zum
+ * Kistendeckel … nach oben ist massig Platz, der Kopf kann bis Höhe unteres
+ * Ende Aufgabenschild“ (Robin, 07.12.2026). Das Podest ist ins Bild gemalt;
+ * kistenregal.css schiebt den oberen Bildteil um `--podest-senkung` nach unten.
+ * Weil das Bild in voller Breite unten bündig steht, hängt die Lage des
+ * Podests an der BREITE, die freie Höhe darüber aber an der Bühnenhöhe —
+ * feste Anteile der Bühnenhöhe (`plaetzeFuer`) stünden darum je nach Handy
+ * neben dem Podest. Hier wird in Pixeln gerechnet und als Anteil zurückgegeben.
+ */
+export const PODEST = {
+  /** Fußlinie vorn-Mitte auf der Podestfläche: so weit über der Bühnen-Unterkante, als Anteil der Breite. */
+  fuss: 0.075,
+  /** Allein: der Kopf endet so weit (px) unter der Bühnen-Oberkante — am unteren Ende des Aufgaben-Schilds. */
+  kopf: 56,
+} as const;
+
+// Maße im Figurenblatt (eine quadratische Kachel je Bild), gemessen am
+// Grundpinguin: Der Kopf beginnt bei 28,6 % der Kachel, die Kachel ragt 4,9 %
+// unter ihren Rahmen (negativer Rand in LobbyFigur), und die Füße stehen 3,5 %
+// über der Oberkante des Namensschilds. Sichtbar ist damit 63 % der Kachel.
+const KOPF_ANTEIL = 0.286;
+const FUSS_ANTEIL = 0.035;
+const SICHTBAR = 1 - 0.049 - KOPF_ANTEIL - FUSS_ANTEIL;
+const NAMENSCHILD_PX = 17;
+
+/** Die Plätze auf dem Podest; `breite` und `hoehe` sind die der Bühne in px. */
+export function podestPlaetze(anzahl: number, breite: number, hoehe: number): Platz[] {
+  const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
+  const fuss = hoehe - PODEST.fuss * breite;
+  const gross = Math.max(40, (fuss - PODEST.kopf) / SICHTBAR);
+  // `fuss` des Platzes ist die Unterkante des Knopfs, also unter dem Namensschild.
+  const platz = (x: number, fussPx: number, figur: number, hinten: boolean): Platz => ({
+    x,
+    fuss: (fussPx + FUSS_ANTEIL * figur + NAMENSCHILD_PX) / hoehe,
+    hoehe: figur / hoehe,
+    hinten,
+  });
+  if (n === 1) return [platz(0.5, fuss, gross, false)];
+  // In der Gruppe kleiner, aber enger beieinander als früher — sie dürfen sich fast berühren.
+  if (n <= 4) {
+    const mass = [0, 0, 0.62, 0.52, 0.43][n]!;
+    const spanne = [0, 0, 0.36, 0.52, 0.66][n]!;
+    return Array.from({ length: n }, (_, i) =>
+      // Der Rand steht einen Hauch weiter hinten: ein Bogen statt einer Linie.
+      platz(0.5 - spanne / 2 + (spanne * i) / (n - 1), fuss - Math.abs(i - (n - 1) / 2) * 0.012 * breite, gross * mass, false),
+    );
+  }
+  const vorn = Math.ceil(n / 2);
+  const hinten = n - vorn;
+  const klein = n <= 6 ? 1 : 0.88;
+  const reihe = (anzahlReihe: number, fussPx: number, figur: number, spanne: number, istHinten: boolean): Platz[] =>
+    Array.from({ length: anzahlReihe }, (_, i) =>
+      platz(anzahlReihe === 1 ? 0.5 : 0.5 - spanne / 2 + (spanne * i) / (anzahlReihe - 1), fussPx, figur, istHinten),
+    );
+  return [
+    // Die hintere Reihe deutlich höher, sonst verschwinden ihre Namensschilder hinter der vorderen.
+    ...reihe(hinten, fuss - 0.17 * breite, gross * 0.33 * klein, 0.58, true),
+    ...reihe(vorn, fuss + 0.015 * breite, gross * 0.39 * klein, 0.74, false),
+  ];
+}
+
+/** Allein: die zwei „Einladen“-Plätze an den Enden des Podests, neben dem großen Pinguin. */
+export function podestPlus(breite: number, hoehe: number): Platz[] {
+  const fuss = (hoehe - PODEST.fuss * breite + 0.02 * breite) / hoehe;
+  return [0.1, 0.9].map((x) => ({ x, fuss, hoehe: 0.3, hinten: false }));
+}
 
 // ---------------------------------------------------------------------------
 // 2D statt 3D (Tom, 01.12.2026, docs/ASSETS-LOBBY-PINGUIN-2D.md)
