@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { figurVonSkin } from '../../spind/skin';
 import { portraitVon } from '../../startseite/lobby';
 import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
+import { START_FLUG } from './buehne/Kamera';
 import { ItemBild } from './ItemBild';
 import { ITEM_NAME, ITEMS } from './items';
 import { MiniKarte } from './MiniKarte';
@@ -182,6 +183,8 @@ export function Rennbild({
   online = false,
   onZiel,
   onGeladen,
+  vorspann,
+  onVorspannEnde,
   children,
 }: {
   rennen: React.RefObject<Rennen>;
@@ -203,9 +206,34 @@ export function Rennbild({
   onZiel?: () => void;
   /** Die Bühne zeichnet (Online: erst dann darf man „Bereit!“ melden). */
   onGeladen?: () => void;
+  /**
+   * Start-Kameraflug vor dem Rennen (wie bei Mario Kart): Die Kamera fliegt über die Strecke, unten links stehen
+   * Cup und Streckenname. `ober` ist die kleine Zeile darüber (Cup, „Rennen 2 von 4“), `bild` das Cup-Wappen.
+   * Nicht überspringbar; das Startblatt kommt danach (`onVorspannEnde`). Ohne Angabe gibt es keinen Flug.
+   */
+  vorspann?: { ober?: string; bild?: string | null };
+  onVorspannEnde?: () => void;
   children?: React.ReactNode;
 }): React.JSX.Element {
   const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
+  // Der Flug gilt je Bühne (`lauf`): Läuft das Rennen schon (Nochmal, Wiederverbinden), gibt es keinen.
+  const [flugLauf, setFlugLauf] = useState<number | null>(vorspann && !laeuft ? lauf : null);
+  const flugAn = flugLauf === lauf && !laeuft;
+  const vorspannEnde = useRef(onVorspannEnde);
+  vorspannEnde.current = onVorspannEnde;
+  useEffect(() => {
+    setFlugLauf(vorspann && !laeuft ? lauf : null);
+    if (!vorspann || laeuft) vorspannEnde.current?.();
+    // Nur beim Bühnenwechsel neu entscheiden — ein späterer Wechsel von `laeuft` beendet den Flug über `flugAn`.
+  }, [lauf]);
+  const geladen = useCallback(() => {
+    onGeladen?.();
+    // Ab dem ersten Bild läuft der Flug; das Startblatt kommt, wenn er gelandet ist.
+    setTimeout(() => {
+      setFlugLauf(null);
+      vorspannEnde.current?.();
+    }, START_FLUG * 1000);
+  }, [onGeladen]);
   const hochkant = useHochkant();
   const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
@@ -319,8 +347,18 @@ export function Rennbild({
     // Solange gefahren wird, gehört der Controller dem Kart (A = Item), nicht der Knopf-Navigation.
     <div className={stil.seite} data-pad-spiel={(laeuft && !imZiel) || undefined}>
       <div className={stil.buehne}>
-        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} onGeladen={onGeladen} />
+        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} vorspann={flugAn} onGeladen={geladen} />
       </div>
+
+      {flugAn && vorspann && (
+        <div className={stil.vorspann} aria-live="polite">
+          {vorspann.bild && <img src={vorspann.bild} alt="" />}
+          <div>
+            {vorspann.ober && <small>{vorspann.ober}</small>}
+            <strong>{r.strecke.plan.name}</strong>
+          </div>
+        </div>
+      )}
 
       {zeigen && (
         <>

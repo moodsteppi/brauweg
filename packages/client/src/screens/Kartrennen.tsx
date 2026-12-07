@@ -207,6 +207,8 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   /** Steht die Bühne? Vorher bleibt „Bereit!“ gesperrt. */
   const [geladenNr, setGeladenNr] = useState(-1);
   const [zielNr, setZielNr] = useState(-1);
+  /** Ist der Start-Kameraflug dieses Rennens gelandet? Vorher steht kein Startblatt im Bild. */
+  const [flugNr, setFlugNr] = useState(-1);
   const [gehen, setGehen] = useState(false);
   const [, setStand] = useState(0);
   const gebautFuer = useRef(-1);
@@ -373,7 +375,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i) && !sicht.ausstiege.includes(i));
 
   return (
-    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)}>
+    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)} vorspann={{ ober: cup ? `${cupName} · Rennen ${cup.nr + 1} von ${cup.strecken.length}` : 'Online-Rennen', bild: cupBild }} onVorspannEnde={() => setFlugNr(nr)}>
       {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
       {sicht.gestartet && !endstand && !sicht.zwischen && !(cup && sicht.ausgang) && (
         <button
@@ -386,7 +388,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
         </button>
       )}
 
-      {!sicht.gestartet && (
+      {!sicht.gestartet && flugNr === nr && (
         <div className={stil.blatt} data-unten="">
           {cup ? (
             <div className={stil.cupkopf}>
