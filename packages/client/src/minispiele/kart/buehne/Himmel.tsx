@@ -65,7 +65,7 @@ function Kuppel({ h }: { h: Abendhimmel }): React.JSX.Element {
 }
 
 /** Stoff für einen Panoramastreifen: Himmel oben in den Abendverlauf tönen, oberen Rand ausblenden. */
-function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number): ShaderMaterial {
+function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number, meer?: { farbe: string; horizont: number }): ShaderMaterial {
   return new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
@@ -76,10 +76,12 @@ function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number): ShaderMateri
       mitte: { value: new Color(h.mitte) },
       horizont: { value: new Color(h.horizont) },
       toenen: { value: toenen },
+      meerFarbe: { value: new Color(meer?.farbe ?? '#000000') },
+      meerHorizont: { value: meer ? meer.horizont : -1 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
-      uniform sampler2D bild; uniform vec3 mitte; uniform vec3 horizont; uniform float toenen; varying vec2 vUv;
+      uniform sampler2D bild; uniform vec3 mitte; uniform vec3 horizont; uniform float toenen; uniform vec3 meerFarbe; uniform float meerHorizont; varying vec2 vUv;
       void main(){
         // Wie bei Golf: jeder Streifen zweimal gespiegelt auf seinem Bogen (MirroredRepeat).
         vec4 t = texture2D(bild, vec2(vUv.x * 2.0, vUv.y));
@@ -88,6 +90,15 @@ function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number): ShaderMateri
         float himmel = smoothstep(0.5, 0.82, vUv.y);
         vec3 abend = mix(horizont, mitte, smoothstep(0.6, 1.0, vUv.y)) * (0.45 + 0.9 * l);
         vec3 c = mix(t.rgb * mix(vec3(1.0), vec3(1.06, 0.95, 0.86), toenen), abend, himmel * 0.88 * toenen);
+        // Gemaltes Meer unter dem Horizont zur Unterkante hin in die Farbe des 3D-Wassers ziehen (Bucht): Dort
+        // stößt das echte Meer an das Bild, und jeder Farbsprung stand als harte Wasserkante da (Robin, 07.12.).
+        // Ein Teil der Bildhelligkeit bleibt erhalten, damit Glitzer und Wellen nicht ganz verschwinden.
+        if (meerHorizont > 0.0) {
+          // smoothstep mit vertauschten Grenzen ist in GLSL undefiniert, deshalb 1 − smoothstep.
+          float unter = 1.0 - smoothstep(meerHorizont - 0.012, meerHorizont - 0.001, vUv.y);
+          vec3 wasser = meerFarbe * (0.85 + 0.3 * l);
+          c = mix(c, wasser, unter);
+        }
         gl_FragColor = vec4(c, 1.0 - smoothstep(0.86, 1.0, vUv.y));
       }`,
   });
@@ -110,6 +121,7 @@ export function Himmel({
   toenen = 1,
   radius = 360,
   streifen,
+  meer,
 }: {
   mitte: [number, number];
   abend: Abendhimmel;
@@ -121,6 +133,8 @@ export function Himmel({
   radius?: number;
   /** Eigene Bildadressen statt der Streifen des Kurses (Bucht: Fischerdorf auf einer Sandinsel statt auf Pfählen). */
   streifen?: readonly string[];
+  /** Farbe des 3D-Wassers an der Naht; das gemalte Meer unter `horizont` wird zur Unterkante hin dahin gezogen. */
+  meer?: string;
 }): React.JSX.Element {
   const [bilder, setBilder] = useState<Texture[]>([]);
   useEffect(() => {
@@ -159,7 +173,10 @@ export function Himmel({
   // (Bergwerk) sind höher, deshalb aus dem ersten Bild gelesen statt fest.
   const erstes = bilder[0]?.image as { width: number; height: number } | undefined;
   const hoch = (R * teil) / 2 / (erstes ? erstes.width / erstes.height : 3378 / 639);
-  const stoffe = useMemo(() => bilder.map((t) => panoramaStoff(t, abend, toenen)), [bilder, abend, toenen]);
+  const stoffe = useMemo(
+    () => bilder.map((t) => panoramaStoff(t, abend, toenen, meer && horizont !== undefined ? { farbe: meer, horizont } : undefined)),
+    [bilder, abend, toenen, meer, horizont],
+  );
   // Mit Meereshorizont: die Bildzeile `horizont` auf Höhe 3 (etwa Augenhöhe hinter dem Kart).
   const mitteY = horizont === undefined ? hoch / 2 - hoch * 0.12 : 3 - (horizont - 0.5) * hoch;
   useEffect(() => () => stoffe.forEach((m) => m.dispose()), [stoffe]);
