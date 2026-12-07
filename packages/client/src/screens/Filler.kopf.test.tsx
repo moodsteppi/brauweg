@@ -46,7 +46,7 @@ function sicht(sitze: number, dran: number): FillerSicht {
 }
 
 const SITZE = [
-  { seat: 0, displayName: 'Robin', avatarUrl: null, isBot: false, skin: 'skin-tom' },
+  { seat: 0, displayName: 'Robin', avatarUrl: null, isBot: false, skin: 'skin-lebkuchen' },
   { seat: 1, displayName: 'Niklas', avatarUrl: null, isBot: false, skin: null },
   { seat: 2, displayName: 'Mara', avatarUrl: null, isBot: false },
   { seat: 3, displayName: null, avatarUrl: null, isBot: true },
@@ -93,11 +93,11 @@ describe('Kopf des Bretts', () => {
     const c = brett(sicht(4, 0), 0);
     const avatare = [...c.querySelectorAll('.fl-spieler .fl-avatar')];
     const bild = (i: number): string | null => avatare[i]?.querySelector('img')?.getAttribute('src') ?? null;
-    expect(bild(0)).toMatch(/portraits\/tom/);
-    expect(bild(1)).toMatch(/portraits\/basis/);
+    expect(bild(0)).toMatch(/portraits\/lebkuchen/);
+    expect(bild(1)).toMatch(/portraits\/bro/);
     // Mara: Die Tischnachricht kennt kein Skin-Feld — Anfangsbuchstabe des echten Namens.
     expect(bild(2)).toBeNull();
     expect(avatare[2]?.textContent).toBe('M');
-    expect(bild(3)).toMatch(/portraits\/basis/);
+    expect(bild(3)).toMatch(/portraits\/bro/);
   });
 });
