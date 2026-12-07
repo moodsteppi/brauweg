@@ -12,11 +12,20 @@ statt als gemalte 2D-Posen.
 | Standard-Bro | `skin-basis` | `public/start/gruppe/{figuren,portraits}/bro.webp`, `buehne/bro/<emote>.webp` |
 | Lebkuchen-Bro | `skin-lebkuchen` (300 Edelsteine, selten) | dasselbe unter `lebkuchen` |
 | Astronaut | `skin-astronaut` (450 Edelsteine, episch) | dasselbe unter `astronaut` |
+| Kuh-Bro | `skin-kuh` (300, selten), Hörner-Haarreif | unter `kuh` |
+| Rennfahrer | `skin-rennfahrer` (450, episch), Rennbrille auf der Stirn | unter `rennfahrer` |
+| Weihnachts-Bro | `skin-weihnacht` (600, legendär), Zipfelmütze | unter `weihnacht` |
 
-Dazu die Tisch-Blätter `public/kartentisch/pinguine/{bro,lebkuchen,astronaut}.webp`
-(`kartentisch/tischpinguine.mjs bro lebkuchen astronaut`).
+Die letzten drei kamen am selben Abend dazu (Robin: „nochmal 3"), je mit einem
+eigenen 3D-Teil (~80 Credits je Teil).
 
-- `startseite/lobby.ts`: `FIGUREN` sind nur noch die drei. Sie stehen immer als
+Dazu die Tisch-Blätter `public/kartentisch/pinguine/<name>.webp`
+(`kartentisch/tischpinguine.mjs bro lebkuchen astronaut rennfahrer kuh weihnacht`),
+die Spind-Vorschau `public/start/spind/vorschau/<name>.webp` und der Kart-Fahrer
+`public/kart/fahrer/<name>.glb` (`entwuerfe/kartrennen/bros/kart-bro.py <rig.glb> <ziel.glb> 10000`,
+dazu der Name in `FAHRER_SKINS`).
+
+- `startseite/lobby.ts`: `FIGUREN` sind nur noch die Tripo-Bros. Sie stehen immer als
   3D-Bildfolge auf der Bühne (`PINGUIN_2D` führt sie nicht), mit Bühnenblatt in 768
   ohne die Weiche `?pinguin=neu`, und mit eigenem Fußpunkt `FUSS_BRO = 0.92` (die
   Helmkuppel weitet den Ausschnitt).
@@ -42,28 +51,30 @@ Die Skripte liegen hier unter `packages/client/src/figuren3d/lokal/tripo/`.
    Rig bleiben gleich.
    `--rueckfall "#hex"` setzt die Farbe für den Scheitel, den keine Ansicht sieht.
    Tripos `texture_model` haben wir verworfen: Es übernimmt nur die Vorderansicht.
-3. **Zubehör, das die Form sprengt:** ein eigenes kleines Tripo-Modell (Helmring
-   ~80 Credits), gesetzt mit `helm-setzen.py`. Glas kann Tripo nicht, die Kuppel ist
+3. **Zubehör, das die Form sprengt:** ein eigenes kleines Tripo-Modell (Helmring,
+   Hörner, Mütze, Brille; je ~80 Credits). Der Helmring sitzt mit `helm-setzen.py`,
+   alles andere mit `teil-setzen.py` (`--breite`, `--oben|--unten`, `--mitte_y`,
+   `--kipp` (negativ kippt die Oberseite nach hinten), `--mass_unten`/`--x_bereich`,
+   damit z. B. der Bommel nicht als Unterkante zählt, `--name helm_…`). Die Werte der
+   drei Teile stehen in der Werkstatt unter `tripo/skins/teile-werte.txt`. Glas kann Tripo nicht, die Kuppel ist
    eine Kugel in Blender mit dem Material `helmglas` (Alpha 0,05).
 4. **Rig:** `riggen-lobby.py --stellvertreter 0.02` mit `punkte/lobby-bro.punkte.json`
-   (Astronaut: `lobby-astronaut.punkte.json`, Körper 1,568 m, weil die Kuppel
-   übersteht). Bone Heat scheitert am Tripo-Netz (0 von 200k Ecken). Deshalb rechnet
+   (Astronaut, Kuh, Weihnacht: eigene `lobby-<name>.punkte.json`, Körperhöhe =
+   1,8 / Gesamthöhe, weil das Teil übersteht). Bone Heat scheitert am Tripo-Netz (0 von 200k Ecken). Deshalb rechnet
    `--stellvertreter` die Gewichte auf einem Voxel-Abguss und überträgt sie. Teile
    mit dem Namen `helm…` hängen starr am Kopf.
-5. **Bildfolgen:** alle drei **gemeinsam** rendern, damit Ausschnitt und Fußpunkt
+5. **Bildfolgen:** alle **gemeinsam** rendern, damit Ausschnitt und Fußpunkt
    gleich sind:
-   `bildfolgen-rendern.mjs --modelle <ordner> --kante 768 --ueberabtastung 1.5 --satz lobby --drehung 73 --belichtung 1.2`.
+   `bildfolgen-rendern.mjs --modelle <ordner> --kante 768 --ueberabtastung 1.5 --satz lobby --drehung 94 --grad 4 --belichtung 1.2`.
    Danach `buehnenblatt.mjs <blatt.png> <name> public/start/gruppe` und die
-   Porträts aus dem ersten Bild von `stand` (Ausschnitt 450 × 450 ab 191/122, auf 192).
-   `--drehung 73`: Das Rig blickt nach -Y, der Renderer erwartet die alte Lage.
-   Bei 73 steht der Bro frontal und leicht nach rechts gedreht wie bisher.
+   Porträts aus dem ersten Bild von `stand` (auf 192).
+   `--drehung 94 --grad 4` (seit 07.12. abends, Robin: „guckt etwas nach unten und
+   zur Seite, das muss gar nicht"): gerade von vorn, Kamera fast auf Augenhöhe.
+   Vorher 73/16 – von oben sah man den Scheitel, den keine Ansicht trifft.
 
 `tripo-ansicht.py` rendert eine GLB zum Vergleichen mit Werkstatt-Kamera und -Licht
 (Cycles); `--zielhoehe`, `--sicht`, `--mitte_z`, `--versatz` für eigene Leinwände.
 
 ## Offen
 
-- Ob gekaufte alte Skins vor dem nächsten Release erstattet werden (Robin).
-- Kart: Der Fahrer soll den neuen Skin tragen. Daran arbeitet die Kart-Session.
-- Bots in Kartentisch, Kart und Schwimmen tragen noch die alten Figuren.
-- Weitere freigegebene Skin-Ideen: Kart-Rennfahrer, Pirat, Kuh-Bro, Logo-Anstecker.
+- Weitere Skin-Ideen: Pirat, Logo-Anstecker.

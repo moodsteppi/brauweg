@@ -25,26 +25,38 @@ describe('figurenAmTisch', () => {
       { seat: 2, isBot: true },
       { seat: 3, isBot: true },
     ]);
-    expect([f.get(1), f.get(2), f.get(3)]).toEqual(['astronaut', 'astronaut', 'astronaut']);
+    expect([f.get(1), f.get(2), f.get(3)]).toEqual(['astronaut', 'rennfahrer', 'kuh']);
   });
 
-  it('wechselt bei Bots zwischen Lebkuchen und Astronaut (seit 07.12.2026 keine alten Figuren mehr)', () => {
+  it('gibt Bots reihum die Kauf-Skins (seit 07.12.2026 keine alten Figuren mehr)', () => {
     const f = figurenAmTisch([
       { seat: 0, isBot: false, skin: null },
       { seat: 1, isBot: true },
       { seat: 2, isBot: true },
       { seat: 3, isBot: true },
     ]);
-    expect([f.get(1), f.get(2), f.get(3)]).toEqual(['lebkuchen', 'astronaut', 'lebkuchen']);
+    expect([f.get(1), f.get(2), f.get(3)]).toEqual(['lebkuchen', 'astronaut', 'rennfahrer']);
   });
 
-  it('nimmt beide Kauf-Skins wieder, wenn Menschen sie schon tragen', () => {
+  it('nimmt einen Skin, den kein Mensch am Tisch traegt', () => {
     const f = figurenAmTisch([
       { seat: 0, isBot: false, skin: 'skin-lebkuchen' },
       { seat: 1, isBot: false, skin: 'skin-astronaut' },
       { seat: 2, isBot: true },
     ]);
-    expect(f.get(2)).toBe('lebkuchen');
+    expect(f.get(2)).toBe('rennfahrer');
+  });
+
+  it('faengt reihum von vorn an, wenn alle Kauf-Skins schon getragen werden', () => {
+    const f = figurenAmTisch([
+      { seat: 0, isBot: false, skin: 'skin-lebkuchen' },
+      { seat: 1, isBot: false, skin: 'skin-astronaut' },
+      { seat: 2, isBot: false, skin: 'skin-rennfahrer' },
+      { seat: 3, isBot: false, skin: 'skin-kuh' },
+      { seat: 4, isBot: false, skin: 'skin-weihnacht' },
+      { seat: 5, isBot: true },
+    ]);
+    expect(f.get(5)).toBe('lebkuchen');
   });
 
   it('haengt nur an der Sitznummer — jedes Geraet sieht dieselben Bots', () => {

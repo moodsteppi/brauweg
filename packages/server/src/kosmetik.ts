@@ -189,7 +189,7 @@ export const KATALOG: readonly Stueck[] = [
   // Figur im Client (`startseite/lobby.ts`, `FIGUREN`). `basis` ist der
   // Standard-Bro — er gehoert allen, deshalb Preis 0 und keine Besitzzeile.
   //
-  // Seit dem 07.12.2026 gibt es nur noch drei Skins, alle in der Form des
+  // Seit dem 07.12.2026 gibt es nur noch Skins alle in der Form des
   // Tripo-Bros (Robin: „die bisherigen koennen raus“). Die alten Kennungen
   // (skin-lea, -mia, -robin, -eisvogel, -tom, -jonas) stehen nicht mehr im
   // Katalog: Wer einen davon traegt oder besitzt, behaelt die Zeile in der
@@ -204,6 +204,10 @@ export const KATALOG: readonly Stueck[] = [
   frei('skin-basis', 'skin'),
   edelsteine('skin-lebkuchen', 'skin', 300, 'selten'),
   edelsteine('skin-astronaut', 'skin', 450, 'episch'),
+  // Drei weitere am 07.12.2026 abends, je mit einem 3D-Teil (Robin: „nochmal 3“).
+  edelsteine('skin-kuh', 'skin', 300, 'selten'),
+  edelsteine('skin-rennfahrer', 'skin', 450, 'episch'),
+  edelsteine('skin-weihnacht', 'skin', 600, 'legendaer'),
 
   // --- Teile des Grundpinguins ------------------------------------------------
   // Robin (30.11.2026): „Wie lege ich Mütze etc. ab?“ — der neue Grundpinguin

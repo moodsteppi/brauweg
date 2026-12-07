@@ -89,13 +89,14 @@ describe('Rennen', () => {
 });
 
 describe('Skins', () => {
-  it('der Spieler fährt seinen Skin, Bots reihum Lebkuchen und Astronaut, nie den Standard-Bro', () => {
-    for (const figur of ['basis', 'lebkuchen', 'astronaut']) {
+  it('der Spieler fährt seinen Skin, Bots reihum die Kauf-Skins, nie den Standard-Bro', () => {
+    const kauf = ['lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
+    for (const figur of ['basis', ...kauf]) {
       const r = neuesRennen(strecke, 'Du', '#3d9a4a', false, figur);
       expect(r.fahrer[r.ich]!.figur).toBe(figur);
       const bots = r.fahrer.filter((_, i) => i !== r.ich).map((f) => f.figur);
-      expect(bots.every((b) => b === 'lebkuchen' || b === 'astronaut')).toBe(true);
-      expect(new Set(bots).size).toBe(2);
+      expect(bots.every((b) => kauf.includes(b))).toBe(true);
+      expect(new Set(bots).size).toBe(Math.min(bots.length, kauf.length));
     }
   });
 

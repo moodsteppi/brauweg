@@ -146,7 +146,7 @@ const TEILE: [Slot, string, number, boolean][] = [
 ];
 const preis = (coins: number) => ({ coins, gems: Math.ceil(coins / 15) });
 const SKIN_TEILE: [string, number, 'gewoehnlich' | 'selten' | 'episch' | 'legendaer'][] = [
-  ['skin-basis', 0, 'gewoehnlich'], ['skin-lebkuchen', 300, 'selten'], ['skin-astronaut', 450, 'episch'],
+  ['skin-basis', 0, 'gewoehnlich'], ['skin-lebkuchen', 300, 'selten'], ['skin-kuh', 300, 'selten'], ['skin-astronaut', 450, 'episch'], ['skin-rennfahrer', 450, 'episch'], ['skin-weihnacht', 600, 'legendaer'],
 ];
 /**
  * Spind-Probe: Kaufen und Anziehen ohne Konto. Gekauft und getragen wird hier

@@ -53,16 +53,17 @@ export function tischBlatt(figur: Figur): string {
 }
 
 /**
- * Die Figuren, die Bots tragen: die beiden Kauf-Skins. `basis` fehlt
+ * Die Figuren, die Bots tragen: die Kauf-Skins. `basis` fehlt
  * absichtlich: Das ist der Pinguin, mit dem jeder Mensch anfängt — trüge ein
  * Bot ihn auch, sähe man nicht, wer am Tisch echt ist.
  *
  * Bis zum 07.12.2026 standen hier die sechs alten Figuren (Fiete, Anne, …).
  * Seit es nur noch die drei Tripo-Bros gibt, säßen sie als einzige im alten
- * Stil am Tisch (Robin: „lös das mit den Bots“). Mit zwei Figuren tragen ab
- * dem dritten Bot zwei denselben Skin; die Namen unterscheiden sie.
+ * Stil am Tisch (Robin: „lös das mit den Bots“). Seit den drei weiteren Skins
+ * (Rennfahrer, Kuh, Weihnachten) sind es fünf, und bis fünf Bots trägt jeder
+ * einen anderen.
  */
-const BOT_FIGUREN: readonly Figur[] = ['lebkuchen', 'astronaut'];
+const BOT_FIGUREN: readonly Figur[] = ['lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
 
 export interface SitzFigurEingabe {
   readonly seat: number;
