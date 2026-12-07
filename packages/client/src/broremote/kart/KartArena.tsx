@@ -35,6 +35,7 @@ import { Ergebnisliste, zeilenAusRennen, zeitText } from '../../minispiele/kart/
 import { KART_FARBEN } from '../../minispiele/kart/sicht';
 import { baueStrecke } from '../../minispiele/kart/strecke';
 import { STRECKEN } from '../../minispiele/kart/strecken';
+import { pcZoom } from '../../pc-gross';
 import stil from '../../minispiele/kart/kart.module.css';
 
 /** So viele Karts stehen am Start; was die Menschen nicht belegen, fahren Bots. */
@@ -199,6 +200,9 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
   const r = rennen.current;
   const platz = plaetze(r);
   const teile = ausschnitte(sichten.length, groesse.w, groesse.h);
+  // Die Ausschnitte sind Leinwandpixel (= Bildschirmpixel, pc-gross.ts); die
+  // Tafeln darueber stehen im gezoomten Baum.
+  const z = pcZoom();
   const countdown = r.zeit < 0 ? Math.ceil(-r.zeit) : r.zeit < 0.8 ? 0 : -1;
   return (
     <section style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#000' }} aria-label="Pinguin-Kartrennen auf dem Fernseher" data-pad-spiel={!ende || undefined}>
@@ -209,7 +213,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
         const k = f.kart;
         const item = (f.kreisel > 0 ? 'kreisel' : f.item) as Item | 'kreisel' | null;
         return (
-          <div key={i} style={{ position: 'absolute', left: t.x, bottom: t.y, width: t.w, height: t.h, pointerEvents: 'none', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
+          <div key={i} style={{ position: 'absolute', left: t.x / z, bottom: t.y / z, width: t.w / z, height: t.h / z, pointerEvents: 'none', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
             <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 14, background: 'rgba(20,24,40,0.62)', color: '#fff', font: '700 18px Nunito, sans-serif' }}>
               <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe }} />
               <span>{f.name}</span>

@@ -182,6 +182,10 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* clip: Die Reiter liegen nebeneinander und werden per transform
+     verschoben. Mit hidden durfte der Browser das Feld trotzdem seitlich
+     rollen (Fokus, scrollIntoView) — dann stand ein Reiter halb im Bild. */
+  overflow: clip;
   position: relative;
   /* Senkrecht rollt der Browser selbst, waagerecht gehört der Finger dem
      Zieh-Pager (hub-wischen.ts). Ohne das entscheidet iOS beim ersten

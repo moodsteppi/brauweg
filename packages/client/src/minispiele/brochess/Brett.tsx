@@ -17,6 +17,7 @@ import stil from './BroChess.module.css';
 import { type Figurensatz, pinguinBild } from './figurensatz';
 import { koenigsschlag, markierungen } from './geheim';
 import type { BroChessSicht, BroChessZug, Farbe, Umwandlung } from './sicht';
+import { pcZoom, rechteckImLayout } from '../../pc-gross';
 
 /**
  * Das Schachbrett: zeigt die Stellung aus der Sicht und laesst einen Zug
@@ -274,8 +275,11 @@ export function Brett({
   };
 
   const punkt = (e: React.PointerEvent): { x: number; y: number; seite: number } => {
-    const rahmen = brettRef.current!.getBoundingClientRect();
-    return { x: e.clientX - rahmen.left, y: e.clientY - rahmen.top, seite: rahmen.width };
+    // Alles in Layout-Pixeln: Die schwebende Figur wird im (am PC gezoomten)
+    // Brett gesetzt (pc-gross.ts).
+    const rahmen = rechteckImLayout(brettRef.current!);
+    const z = pcZoom();
+    return { x: e.clientX / z - rahmen.left, y: e.clientY / z - rahmen.top, seite: rahmen.width };
   };
 
   const druck = (e: React.PointerEvent): void => {
@@ -358,7 +362,7 @@ export function Brett({
     angezeigt[feldIndexVon(unterwegs.nach)] = unterwegs.figur;
   }
 
-  const seite = brettRef.current?.getBoundingClientRect().width ?? 0;
+  const seite = brettRef.current ? rechteckImLayout(brettRef.current).width : 0;
   const schwebendeFigur = schwebt ? angezeigt[feldIndexVon(schwebt.von)] ?? '' : '';
 
   return (

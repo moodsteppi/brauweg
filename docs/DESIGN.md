@@ -12,7 +12,11 @@ Druckpunkt und Augenzwinkern — aber nie auf Kosten der Lesbarkeit.
 Maskottchen, Shop oder Werbung — auch nicht als „Brauweg"-Wortspiel.
 **Handy zuerst:** Alles wird für Hochkant-Handys entworfen; im breiten
 Browser bleibt die Fläche auf Handybreite begrenzt (`max-width: 30rem`,
-zentriert). Eine Hand, ein Daumen: Alles Wichtige ist unten erreichbar.
+zentriert). Am PC wächst sie seit dem 07.12.2026 als Ganzes mit der
+Fensterhöhe (CSS-`zoom`, Ziel iPhone-Verhältnis 9 : 19,5; abschaltbar mit
+`?pcgross=aus`) — was dabei für `vh`, Leinwände und gemessene Positionen
+gilt, steht in `packages/client/src/pc-gross.ts`. Eine Hand, ein Daumen:
+Alles Wichtige ist unten erreichbar.
 
 **Eine Viewport-Höhe:** Hub-Screens (Start, Shop, Clan, …) müssen auf
 einem typischen iPhone (inkl. Pro Max) **ohne langes Scrollen** nutzbar

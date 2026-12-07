@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { zahl } from '../i18n';
+import { pcZoom } from '../pc-gross';
 import './zuflug.css';
 
 /**
@@ -148,11 +149,14 @@ function Flugbahn({ flug, onTreffer, onFertig }: { flug: Flug; onTreffer: (wert:
     const flieger: Animation[] = [];
     const gesamt = anzahlFlieger(flug.nach - flug.von);
     let angekommen = 0;
+    // Gemessen wird in Bildschirmpixeln, gesetzt im gezoomten Body: am PC
+    // also durch den Zoom teilen (pc-gross.ts).
+    const z = pcZoom();
     const r = zielBild.getBoundingClientRect();
-    const zx = r.left + r.width / 2;
-    const zy = r.top + r.height / 2;
-    const sx = window.innerWidth / 2;
-    const sy = (window.innerHeight * 2) / 3;
+    const zx = (r.left + r.width / 2) / z;
+    const zy = (r.top + r.height / 2) / z;
+    const sx = window.innerWidth / 2 / z;
+    const sy = (window.innerHeight * 2) / 3 / z;
     for (let i = 0; i < gesamt; i++) {
       uhren.push(
         window.setTimeout(() => {

@@ -19073,3 +19073,14 @@ html.tablet.tablet-quer {
   .fl-brett-huelle[data-beben] .fl-brett { animation: none; }
   .fl-schwebemauer[data-zurueck] { transition: opacity 160ms ease; }
 }
+
+/* ---- PC-Zoom (07.12.2026) ---------------------------------------------------
+   Am PC vergroessert index.html die ganze Oberflaeche mit CSS-zoom. Leinwaende
+   nehmen den Zoom zurueck: Sie messen sich selbst (R3F per
+   getBoundingClientRect, 2D meist ueber die eigene Groesse) und zeichnen dann
+   in echter Aufloesung — mitgezoomt waeren sie unscharf, und R3F setzte seine
+   gemessene Breite noch einmal vergroessert als Stil. Warum und wo es sonst
+   klemmt: src/pc-gross.ts. */
+html.pc-gross canvas {
+  zoom: calc(1 / var(--pc-zoom, 1));
+}
