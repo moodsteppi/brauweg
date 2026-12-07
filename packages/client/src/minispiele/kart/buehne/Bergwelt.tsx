@@ -48,7 +48,7 @@ import { KAVERNE } from '../strecken';
 import { KURS, freiVonStrecke, zufall } from './gemeinsam';
 import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
 import { Kachelschar } from './Kachelschar';
-import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { type Aufstellung, Aufsteller, fussAmHang } from './Aufsteller';
 import { BERG_ATLAS } from './atlas';
 import { QUALITAET } from './qualitaet';
 import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } from './welthelfer';
@@ -797,6 +797,10 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   const r = zufall(1907);
   const innen = innenTest(strecke);
   const da = (m: Modell) => fuss[m] !== undefined;
+  // Am Hang auf den tiefsten Punkt unter dem Umriss setzen, nicht auf die Mitte: Felsen und Heuballen hingen sonst
+  // talseitig in der Luft — „die Steine schweben einfach“, auf der Passstraße besonders (Robin, 07.12.2026).
+  const amHang = (x: number, z: number, rad: number, tiefer: number) => fussAmHang((a, b) => boden.hoehe(a, b), x, z, rad) - tiefer;
+  const felsRad = (mass: number) => (fuss.felswand ? Math.max(fuss.felswand.breite, fuss.felswand.tiefe) : 0.6) * mass * 0.4;
   const setze = (m: Modell | Leicht, t: Scharteil) => {
     if (da(m.replace('_fern', '') as Modell)) (plan[m] ??= []).push(t);
   };
@@ -996,7 +1000,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       const q = abtastungBei(strecke, s);
       if (!freiVonStrecke(strecke, o.x, o.z, Math.max(q.halb + 0.6, Math.abs(quer) - rad - 0.4)) || !frei(o.x, o.z, rad)) return false;
       merke(o.x, o.z, rad);
-      setze(m, { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - tiefer, mass, dreh: dreh ?? zurStrasse(o, Math.sign(quer)) });
+      setze(m, { x: o.x, y: o.z, boden: amHang(o.x, o.z, rad, tiefer), mass, dreh: dreh ?? zurStrasse(o, Math.sign(quer)) });
       return true;
     };
 
@@ -1309,12 +1313,16 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
         if (kahl > 0 && r() < kahl * 0.8) {
           if (r() < 0.3 && da('felswand') && frei(o.x, o.z, 3)) {
             merke(o.x, o.z, 3);
-            setze('felswand', { x: o.x, y: o.z, boden: y - 0.5, mass: 3 + r() * 5, dreh: r() * 360 });
+            const m = 3 + r() * 5;
+            setze('felswand', { x: o.x, y: o.z, boden: Math.min(y - 0.5, amHang(o.x, o.z, felsRad(m), 0.5)), mass: m, dreh: r() * 360 });
           }
           continue;
         }
         merke(o.x, o.z, 2);
-        if ((n + reihe) % 7 === 3 && da('felswand')) setze('felswand', { x: o.x, y: o.z, boden: y - 0.3, mass: 3 + r() * 4, dreh: r() * 360 });
+        if ((n + reihe) % 7 === 3 && da('felswand')) {
+          const m = 3 + r() * 4;
+          setze('felswand', { x: o.x, y: o.z, boden: Math.min(y - 0.3, amHang(o.x, o.z, felsRad(m), 0.3)), mass: m, dreh: r() * 360 });
+        }
         // Die hinteren Reihen als leichte Tanne (1000 statt 2500 Dreiecke): Man sieht sie nur durch die vorderste.
         // Seit der Passstraße auch die zweite — mit 900 Einheiten mehr Waldweg kam der Start sonst auf 5,7 Mio. Dreiecke.
         else setze(reihe >= 1 ? 'tanne_fern' : 'tanne', { x: o.x, y: o.z, boden: y - 0.15, mass: 7.5 + r() * 4 + (reihe === 2 ? 1.5 : 0), dreh: r() * 360 });
@@ -1369,7 +1377,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
         const b = ortAufWeg(strecke, s + laengs, seite * (q.halb + ab - 5));
         if (!freiVonStrecke(strecke, b.x, b.z, q.halb + 3) || !frei(b.x, b.z, 1.5)) continue;
         merke(b.x, b.z, 1.5);
-        setze(m, { x: b.x, y: b.z, boden: boden.hoehe(b.x, b.z) - 0.1, mass, dreh: r() * 360 });
+        setze(m, { x: b.x, y: b.z, boden: amHang(b.x, b.z, mass * 0.6, 0.1), mass, dreh: r() * 360 });
       }
       gesetzt = true;
       break;
@@ -1386,7 +1394,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       const o = ortAufWeg(strecke, s + r() * 4, seite * (q.halb + 7 + r() * 16));
       if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 6) || !frei(o.x, o.z, 3) || imKrater(o.x, o.z, 4)) continue;
       merke(o.x, o.z, 3);
-      setze('felswand', { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - 0.6, mass: 4 + r() * 6, dreh: r() * 360 });
+      const m = 4 + r() * 6;
+      setze('felswand', { x: o.x, y: o.z, boden: amHang(o.x, o.z, felsRad(m), 0.6), mass: m, dreh: r() * 360 });
     }
   }
 
@@ -1510,7 +1519,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
         const hoehe = Math.min(roh, 34 / BERG_ATLAS[teil]!.seiten);
         merke(o.x, o.z, 4);
         // Fuß unter das Gelände: Am Hang steht das flache Bild sonst mit einer Ecke in der Luft.
-        aufsteller.push({ x: o.x, z: o.z, y: y - 1.2 - boden.steil(o.x, o.z) * 3, teil, hoehe, spiegel: r() < 0.5 });
+        const fuss = fussAmHang((a, b) => boden.hoehe(a, b), o.x, o.z, (hoehe * BERG_ATLAS[teil]!.seiten) / 2) - 0.8;
+        aufsteller.push({ x: o.x, z: o.z, y: Math.min(y - 1.2 - boden.steil(o.x, o.z) * 3, fuss), teil, hoehe, spiegel: r() < 0.5 });
       }
     }
   }

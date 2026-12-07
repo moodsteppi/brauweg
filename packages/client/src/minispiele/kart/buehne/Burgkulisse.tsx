@@ -12,7 +12,7 @@
 import { useMemo } from 'react';
 import { imWasser, type Strecke } from '../strecke';
 import { zufall } from './gemeinsam';
-import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { type Aufstellung, Aufsteller, fussAmHang } from './Aufsteller';
 import { BURG_ATLAS } from './atlas';
 import { gelaendeVon } from './Gelaende';
 
@@ -53,7 +53,7 @@ function burgAufsteller(strecke: Strecke, mitte: [number, number], ring: number)
       const [grund, streu] = HOEHE[teil]!;
       const hoehe = Math.min(grund + groesse * streu, 30 / BURG_ATLAS[teil]!.seiten);
       // Am Hang den Fuß etwas tiefer, sonst schwebt die bergseitige Ecke.
-      const y = Math.min(g.hoehe(px, pz), g.hoehe(px + 4, pz), g.hoehe(px - 4, pz), g.hoehe(px, pz + 4), g.hoehe(px, pz - 4)) - 0.8;
+      const y = fussAmHang((a, b) => g.hoehe(a, b), px, pz, (hoehe * BURG_ATLAS[teil]!.seiten) / 2) - 0.8;
       // Zur nächsten Fahrbahnstelle hin gedreht (siehe `dreh` in Aufsteller.tsx).
       let best = Infinity;
       let dreh = 0;
