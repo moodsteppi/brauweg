@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, plaetze, rennenSchritt } from './rennen';
+import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, onlineRennen, plaetze, rennenSchritt } from './rennen';
 import { PROBE_RING as BURGHOF, baueStrecke } from './strecke';
 
 const strecke = baueStrecke(BURGHOF);
@@ -89,19 +89,33 @@ describe('Rennen', () => {
 });
 
 describe('Skins', () => {
-  it('der Spieler fährt seinen Skin, kein Bot trägt denselben, und keiner doppelt', () => {
-    for (const figur of ['basis', 'robin', 'tom', 'jonas']) {
+  it('der Spieler fährt seinen Skin, Bots reihum Lebkuchen und Astronaut, nie den Standard-Bro', () => {
+    for (const figur of ['basis', 'lebkuchen', 'astronaut']) {
       const r = neuesRennen(strecke, 'Du', '#3d9a4a', false, figur);
-      const figuren = r.fahrer.map((f) => f.figur);
       expect(r.fahrer[r.ich]!.figur).toBe(figur);
-      expect(new Set(figuren).size).toBe(figuren.length);
+      const bots = r.fahrer.filter((_, i) => i !== r.ich).map((f) => f.figur);
+      expect(bots.every((b) => b === 'lebkuchen' || b === 'astronaut')).toBe(true);
+      expect(new Set(bots).size).toBe(2);
     }
   });
 
   it('kommt der Skin später (übers Netz), lässt er sich vor dem Start nachtragen', () => {
     const r = neuesRennen(strecke);
-    figurenVerteilen(r, 'robin');
-    expect(r.fahrer[r.ich]!.figur).toBe('robin');
-    expect(r.fahrer.filter((f) => f.figur === 'robin')).toHaveLength(1);
+    figurenVerteilen(r, 'astronaut');
+    expect(r.fahrer[r.ich]!.figur).toBe('astronaut');
+    expect(r.fahrer.filter((f) => f.figur === 'basis')).toHaveLength(0);
+  });
+
+  it('online tragen Bots die Bot-Figuren, Menschen ihren Skin', () => {
+    const r = onlineRennen(
+      strecke,
+      [
+        { name: 'A', farbe: '#000', figur: 'basis', bot: false },
+        { name: 'Bot 2', farbe: '#000', figur: 'basis', bot: true },
+        { name: 'Bot 3', farbe: '#000', figur: 'basis', bot: true },
+      ],
+      0,
+    );
+    expect(r.fahrer.map((f) => f.figur)).toEqual(['basis', 'lebkuchen', 'astronaut']);
   });
 });

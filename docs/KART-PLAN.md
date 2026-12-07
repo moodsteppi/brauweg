@@ -239,6 +239,8 @@ Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schr
 - **Bewegung:** Die Räder rollen nach Tempo. Vorderräder und Lenkrad schlagen nach der Drehgeschwindigkeit ein, das gilt auch für ferne Karts, deren Lenkung niemand funkt.
 
 **G3 Fahrer** (`buehne/Karts.tsx`, Modell `public/kart/fahrer.glb`, 276 kB): der Grundpinguin aus der Pinguin-Werkstatt (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern, Farben je Ecke).
+
+**Seit 07.12.2026 fahren die Tripo-Bros** (`public/kart/fahrer/{basis,lebkuchen,astronaut}.glb`, je 0,6–1 MB): die gerigten Lobby-Bros, mit `entwuerfe/kartrennen/bros/kart-bro.py` auf ~10.000 Flächen und eine 1024er-Farbtextur reduziert, Knochen umbenannt auf wurzel/rumpf/kopf/flosse_l/flosse_r. `bewegeFahrer` blieb gleich. Bots tragen reihum Lebkuchen und Astronaut, nie den Standard-Bro (wie am Kartentisch, #703). Die alten Figuren und `Skinteile.tsx` sind raus.
 1. Skript `entwuerfe/pinguin3d/skripte/fahrer-kart.py` (Blender headless, Aufruf im Kopf der Datei): `aus/haut.ply` laden, auf 7.000 Flächen reduzieren, Augen, Glanzpunkte und Schnabel aus `aus/teile.json` mit wenigen Segmenten ins selbe Netz. Zwei Stoffe (Plüsch matt, Augen glänzend), keine Textur.
 2. Den Kopf um die Werkstatt-Kopfdrehung (3°) zurückdrehen: Im Kart schaut der Pinguin geradeaus.
 3. Fünf Knochen `wurzel`, `rumpf`, `kopf`, `flosse_l`, `flosse_r`. Die Gewichte setzt das Skript von Hand nach der bekannten Form (Kopf ab Kinnhöhe, Flossen als Kapsel um Ansatz und Spitze), weil Bone-Heat an den weich verschmolzenen Flossen unberechenbar ist.
