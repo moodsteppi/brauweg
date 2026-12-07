@@ -47,7 +47,12 @@ import { QUALITAET } from './buehne/qualitaet';
 import { KartKlang } from './klang';
 
 /** Panorama der Bucht: erster Streifen vom Golf-Kurs, zweiter mit dem Fischerdorf auf einer Insel (nur Kart). */
-const BUCHT_STREIFEN = ['/golf/neu/piratenbucht/panorama-1.webp', '/kart/bucht/panorama-2.webp'] as const;
+// Seit 07.12. abends: offenes Meer mit nur winzigen Inseln weit draußen. Vorher stand das Golf-Panorama mit dem
+// Fischerdorf dahinter; über dem Wasser wirkten die gemalten Häuser zum Greifen nah, und ihr dunkelblaues Meer stieß
+// hart an das türkise 3D-Wasser (Robin). Beide Bilder sind so beschnitten, dass der Horizont auf 0,353 liegt.
+const BUCHT_STREIFEN = ['/kart/bucht/kulisse/meer-1.webp', '/kart/bucht/kulisse/meer-2.webp'] as const;
+/** Farbe des 3D-Wassers an der Naht zum Panorama (gemessen am Bild, mit Dunst); dahin läuft das gemalte Meer aus. */
+const BUCHT_MEER = '#657473';
 const BERG_STREIFEN = ['/kart/berg/kulisse/panorama-1.webp', '/kart/berg/kulisse/panorama-2.webp'] as const;
 const BERG_RING = ['/kart/berg/kulisse/ring-1.webp', '/kart/berg/kulisse/ring-2.webp'] as const;
 // Burghof: eigenes Bauernland-Panorama ohne See (das alte Golf-Panorama hatte einen dunkelblauen See, der hart an
@@ -153,13 +158,10 @@ export function KartBuehne({
       <Glanzlicht rennen={rennen} s={s} geteilt={!!geteilt} />
       {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
       <Leistungswaechter />
-      {/* Bucht: das Golf-Panorama, schon abendlich gemalt; der Meereshorizont liegt im Bild auf 57 %. Gesetzt
-          wird 0,466: Das hebt das Bild um ~11, bis die gemalten Inselstrände (auf ~44 % der Bildhöhe) knapp über
-          dem 3D-Meer liegen. Bei 0,57 lagen sie ~10 darunter, und das durchscheinende Wasser davor ließ die
-          Häuser im Meer stehen (Robin, 07.12.). Der zweite Streifen ist eine Kart-Fassung mit dem Fischerdorf
-          auf einer Sandinsel statt auf Pfählen. */}
+      {/* Bucht: gemaltes offenes Meer; die Horizontlinie (0,353 im Bild) liegt auf Augenhöhe, das gemalte Meer
+          darunter läuft in die Farbe des 3D-Wassers aus (Himmel.tsx, `meer`). */}
       {bucht ? (
-        <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.466} toenen={0.25} streifen={BUCHT_STREIFEN} />
+        <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.353} toenen={0.25} streifen={BUCHT_STREIFEN} meer={BUCHT_MEER} />
       ) : berg ? (
         // Bergwerk: eigenes, schon abendlich gemaltes Alpenpanorama statt des Bauernlands vom Burghof (Robin, 07.12.:
         // „im Hintergrund dasselbe Panorama wie im Burghof“), davor der gemalte Ring mit Felsflanken und Fördertürmen.

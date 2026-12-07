@@ -13,6 +13,7 @@ import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
   Color,
+  Euler,
   type Group,
   type Mesh,
   type MeshBasicMaterial,
@@ -30,6 +31,11 @@ import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
 import { imWasser } from '../strecke';
 import { flammenStoff, stossen, Tempolinien, Trefferkranz, useEffektpools } from './Effekte';
+
+/** Trick-Rolle: Höhe der Kartmitte über dem Fußpunkt und Hilfsobjekte, damit je Bild nichts neu entsteht. */
+const TRICK_MITTE = 0.75;
+const TRICK_VERSATZ = new Vector3();
+const TRICK_DREH = new Euler();
 
 /** Wie hoch die Möwe das Kart auf halbem Weg trägt. */
 const MOEWE_BOGEN = 7;
@@ -516,6 +522,8 @@ interface Teile {
   /** Tempo im letzten Bild — bricht es schlagartig ein, ist das Kart in eine Wand gekracht. */
   tempoVorher: number;
   rettungVorher: number;
+  /** Trick-Rolle fürs Bild (Bogenmaß, 0 = keine): läuft nach der Landung schnell zu Ende statt am Boden weiter. */
+  trickWinkel: number;
 }
 
 export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figur: Figurvorlage | null }): React.JSX.Element {
@@ -552,6 +560,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       hopser: -1,
       tempoVorher: 0,
       rettungVorher: 0,
+      trickWinkel: 0,
     })),
   );
   const pools = useEffektpools();
@@ -575,10 +584,12 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       anzeigeOrt(k, ort);
       const dreher = k.dreher > 0 ? k.dreher * 14 : 0;
       g.position.set(ort.x, ort.y, ort.z);
-      g.rotation.set(0, -(ort.rich + (ort.rettung < 0 ? k.quer + dreher : 0)), 0);
+      // Reihenfolge YZX: Gieren, dann Nicken, dann Rollen um die eigene Längsachse. Mit der Vorgabe XYZ rollte
+      // der Trick um die Welt-x-Achse, je nach Fahrtrichtung also mal als Rolle, mal als Überschlag.
+      g.rotation.set(0, -(ort.rich + (ort.rettung < 0 ? k.quer + dreher : 0)), 0, 'YZX');
       // Nase hoch beim Sprung, sanft nach unten im Gleitflug; beim Trick einmal ganz um die Längsachse.
       g.rotation.z = k.gleiter ? -0.08 : k.luft ? Math.max(-0.3, Math.min(0.25, k.vy * 0.03)) : 0;
-      g.rotation.x = k.trick > 0 ? (1 - k.trick / 0.45) * Math.PI * 2 : ort.rettung >= 0 ? Math.sin(clock.elapsedTime * 3) * 0.12 : 0;
+      g.rotation.x = ort.rettung >= 0 ? Math.sin(clock.elapsedTime * 3) * 0.12 : 0;
       const ich = i === rennen.current.ich;
       // Teilchen nur, wo man sie sieht: Ein Kart am anderen Ende der Strecke sprüht ins Leere.
       const nahGenug = ich || camera.position.distanceToSquared(g.position) < EFFEKT_SICHT * EFFEKT_SICHT;
@@ -607,6 +618,22 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
           t.hopser = -1;
           t.federV = -1.2;
         }
+      }
+
+      // Trick: eine Rolle um die Längsachse. Bis 07.12. drehte sie um den Fußpunkt des Karts (die Gruppe steht
+      // auf dem Boden), bei halber Drehung lag das Kart also kopfüber unter der Fahrbahn — und wer an einer
+      // kleinen Schanze vor dem Ende landete, rollte im Boden weiter (Robin: „backt in den Boden“). Jetzt dreht
+      // sie um die Kartmitte, hebt das Kart dabei etwas an und läuft nach der Landung in einer Zehntelsekunde aus.
+      if (k.trick > 0 && k.luft) t.trickWinkel = Math.max(t.trickWinkel, (1 - k.trick / 0.45) * Math.PI * 2);
+      else if (t.trickWinkel > 0) t.trickWinkel += dt * 30;
+      if (t.trickWinkel >= Math.PI * 2 || ort.rettung >= 0) t.trickWinkel = 0;
+      if (t.trickWinkel > 0) {
+        const w = t.trickWinkel;
+        g.rotation.x = w;
+        // Mitte festhalten: Versatz, um den die Rolle die Kartmitte (0,75 über dem Fuß) verschöbe, zurückrechnen.
+        TRICK_VERSATZ.set(0, TRICK_MITTE * (1 - Math.cos(w)), -TRICK_MITTE * Math.sin(w)).applyEuler(TRICK_DREH.set(0, g.rotation.y, g.rotation.z, 'YZX'));
+        g.position.add(TRICK_VERSATZ);
+        g.position.y += Math.sin(w / 2) * 0.45;
       }
 
       // Treffer: weiße Wolke, Sterne kreisen über dem Kopf, solange der Dreher läuft.
