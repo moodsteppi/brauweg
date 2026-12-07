@@ -513,6 +513,23 @@ export function StartGruppe({
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
   const sichtModus = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
+  /*
+   * Wie viele Spielarten das Spiel beim Server hat. Der Katalog kennt sie nur
+   * fuer wenige Spiele; die Art im Knopf kommt sonst aus dem Gedaechtnis —
+   * bei Eiland stand dort „Klar", obwohl es seit dem 06.12.2026 nur noch die
+   * eine Spielart gibt und „Eiland · Klar" nach einem Modus aussah.
+   */
+  const [artZahl, setArtZahl] = useState<{ spiel: string; zahl: number } | null>(null);
+  const artSpiel = gewaehlt.ziel ? null : gewaehlt.spiel;
+  useEffect(() => {
+    if (!artSpiel) return;
+    let lebt = true;
+    spielartenApi.liste(artSpiel)
+      .then((a) => lebt && setArtZahl({ spiel: artSpiel, zahl: bekannteSpielarten(artSpiel, a.spielarten).length }))
+      .catch(() => {});
+    return () => { lebt = false; };
+  }, [artSpiel]);
+  const einzigeArt = artZahl?.spiel === gewaehlt.spiel && artZahl.zahl <= 1;
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
@@ -841,7 +858,7 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}

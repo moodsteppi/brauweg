@@ -870,7 +870,7 @@ function leseSicht(sicht: FillerSicht, gw: Gewichte) {
   for (const [s, pkt] of Object.entries(sicht.punkte)) punkte[Number(s)] = pkt;
   for (const [s, m] of Object.entries(sicht.barrierenUebrig ?? {})) mauern[Number(s)] = m;
   const zuschlag: Record<number, number> = {};
-  if (sicht.punkteZuschlagSitz1) zuschlag[1] = sicht.punkteZuschlagSitz1;
+  if (sicht.punkteZuschlagSitz1) zuschlag[sicht.nachziehender ?? 1] = sicht.punkteZuschlagSitz1;
   // Ein Abstandsfeld mehr als Sitze: das letzte gehoert `drohungen`.
   sorgeFuer(n, sitze.length + 1);
   const naehe = new Float64Array(n);
