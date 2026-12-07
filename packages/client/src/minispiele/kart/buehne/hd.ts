@@ -26,7 +26,7 @@ export const HD_WOLKE: ReadonlySet<string> = new Set<string>([
 ]);
 
 /** Piratenbucht (`public/kart/bucht/modelle`): die neu erzeugten Modelle, alle mit HD-Fassung. */
-export const HD_BUCHT: ReadonlySet<string> = new Set<string>(['schaedel', 'hoehlengang', 'hafentor', 'galeone', 'haus_breit', 'haus_schmal', 'taverne', 'ausguckhaus', 'reihe_a', 'reihe_b', 'brandmauer', 'eckhaus']);
+export const HD_BUCHT: ReadonlySet<string> = new Set<string>(['schaedel', 'hafentor', 'galeone', 'haus_breit', 'haus_schmal', 'taverne', 'ausguckhaus', 'reihe_a', 'reihe_b', 'brandmauer', 'eckhaus']);
 
 /** Wunschliste für useModelle: in ultra `<name>_hd` statt `<name>`, wo es eine HD-Fassung gibt. */
 export function hdWuensche(namen: readonly string[], hd: ReadonlySet<string>): { modell: string; ersatz: string }[] {

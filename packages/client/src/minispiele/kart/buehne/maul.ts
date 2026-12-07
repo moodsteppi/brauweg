@@ -8,7 +8,7 @@
  * Zunge als Rampe heraus; sie steigt wie die Fahrbahn davor. Auf der Zunge
  * und im Rachen zeichnet Strassenbau keinen Belag — dort ist das Modell
  * selbst der Boden. Ab dem Rachenende (`ANKER`) ist der Fels ausgeschnitten
- * (Werkstatt bucht/schnitt2.py), und die Höhle (`hoehlengang`) schließt an.
+ * (Werkstatt bucht/schnitt2.py), und die Höhle (`gangstueck`, mehrfach hintereinander) schließt an.
  *
  * Buchtwelt (Aufstellung, Inselboden) und Strassenbau lesen beide hier, damit
  * Schädel und Fahrbahnlücke nie auseinanderlaufen.

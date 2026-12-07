@@ -109,7 +109,9 @@ export interface Nebenwegplan {
   tempo?: number;
 }
 
-export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh';
+export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh' | 'parkt';
+/** Was bei `parkt` am Rand steht (Modell aus `/golf/neu/modelle` bzw. `/kart/modelle`). */
+export type Parkmodell = 'heuwagen' | 'kisten' | 'karren';
 
 /**
  * Ein Hindernis mit festem Takt: Es hängt nur an der Rennuhr, nie am Zufall —
@@ -118,8 +120,13 @@ export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh';
 export interface Hindernisplan {
   art: Hindernisart;
   bei: number;
-  /** Bei Fallgittern die Seite (−1 links, 1 rechts), bei Kühen der Halteplatz (Anteil der halben Breite), sonst die Spur. */
+  /**
+   * Bei Fallgittern die Seite (−1 links, 1 rechts), bei Kühen der Halteplatz und bei `parkt` die
+   * Mitte des Hindernisses (beide als Anteil der halben Breite), sonst die Spur.
+   */
   quer: number;
+  /** Nur `parkt`: was dort steht (Vorgabe Heuwagen). */
+  modell?: Parkmodell;
   /** Periode in Sekunden. */
   takt: number;
   /** Verschiebung im Takt in Sekunden. */
