@@ -45,9 +45,11 @@ export function Kamera({
   const flug = useRef(0);
   /** Abtastung, an der die Kamera zuletzt lag — Hinweis für die Suche im nächsten Bild. */
   const hinweis = useRef(-1);
+  const warZurueck = useRef(false);
   useFrame(({ clock }, dtRoh) => {
     const dt = Math.min(dtRoh, 0.05);
-    const k = rennen.current.fahrer[fahrer ?? rennen.current.ich]!.kart;
+    const f = rennen.current.fahrer[fahrer ?? rennen.current.ich]!;
+    const k = f.kart;
     anzeigeOrt(k, ort);
     if (!laeuft && rennen.current.zeit < 0) {
       // Vor dem Start kreist die Kamera um das eigene Kart wie in einer Garage. Der Blick zielt unter
@@ -76,7 +78,13 @@ export function Kamera({
     // Die Kamera folgt der Fahrt und nur zu einem Viertel der Nase: Im Drift zeigt die Nase in die Kurve,
     // und eine Kamera, die mitschwenkt, nimmt einem am Handy die Orientierung.
     const sicht = ort.rettung >= 0 ? ort.rich : k.fahrt + winkelDiff(k.rich, k.fahrt) * 0.25;
+    // Zurückblicken: Die Kamera springt vor das Kart und schaut nach hinten — gespiegelt, wie ein Blick
+    // über die Schulter. Gleiten würde sie quer durchs Kart schwenken, darum ohne Übergang (unten `springt`).
+    const zurueck = f.blickZurueck && ort.rettung < 0;
+    const springt = zurueck !== warZurueck.current;
+    warZurueck.current = zurueck;
     VORNE.set(Math.cos(sicht), 0, Math.sin(sicht));
+    if (zurueck) VORNE.multiplyScalar(-1);
     const abstand = (hoch ? 7.4 : 7.8) + flug.current * 3.5;
     // Im Flug über den Schirm hinweg (Schirmkante bei +2,9).
     const ueber = 3.4 + flug.current * 3.2;
@@ -85,7 +93,7 @@ export function Kamera({
     korridor(rennen.current.strecke, KAMERA_ZIEL, ort.y, hinweis, flug.current > 0.05 || k.luft || k.neben >= 0);
     // Im Gleitflug ein Stück nach unten blicken: Man soll sehen, wo man landet.
     BLICK.set(ort.x + VORNE.x * 5, ort.y + 1.1 - flug.current * 1.6, ort.z + VORNE.z * 5);
-    if (!blick.current) {
+    if (!blick.current || springt) {
       kamera.position.copy(KAMERA_ZIEL);
       blick.current = BLICK.clone();
     }
@@ -126,7 +134,7 @@ export function Takt({
     let n = 0;
     while (rest.current >= TAKT && n < 6) {
       const st = steuerung.current;
-      rennenSchritt(rennen.current, { lenken: st.lenken, drift: st.drift, bremse: st.bremse }, st.zuenden, TAKT);
+      rennenSchritt(rennen.current, { lenken: st.lenken, drift: st.drift, bremse: st.bremse, zurueck: st.zurueck }, st.zuenden, TAKT);
       st.zuenden = false;
       // Geteilter Bildschirm: Jeder Item-Druck gilt genau einen Takt, wie `st.zuenden` oben.
       for (const h of rennen.current.eingaben ?? []) if (h) h.zuenden = false;

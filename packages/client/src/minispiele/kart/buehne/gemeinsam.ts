@@ -13,6 +13,8 @@ export interface Steuerung {
   lenken: number;
   drift: boolean;
   bremse: boolean;
+  /** Zurückblicken (gehalten): Kamera nach hinten, Items nach hinten. */
+  zurueck: boolean;
   /** Wird von der Bühne nach dem Takt zurückgesetzt. */
   zuenden: boolean;
 }

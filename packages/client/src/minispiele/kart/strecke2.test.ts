@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { hindernisStand } from './hindernisse';
+import { fassStapel, hindernisStand } from './hindernisse';
 import { type Kart, botEingabe, schritt, startKart } from './physik';
 import { neuesRennen, rennenSchritt } from './rennen';
 import { baueStrecke, lageAuf, ortAufWeg, wegAbstand } from './strecke';
-import { BURGHOF_RING } from './strecken';
+import { BURGHOF_RING, STRECKEN } from './strecken';
 
 const strecke = baueStrecke(BURGHOF_RING);
 const DT = 1 / 60;
@@ -167,5 +167,21 @@ describe('Kuhweide', () => {
     rennenSchritt(r, { lenken: 0, drift: false }, false, DT);
     expect(ich.kart.dreher).toBeGreaterThan(0);
     expect(ich.ansage).toBe('Muh!');
+  });
+});
+
+describe('Fass-Stapel', () => {
+  // 07.12.2026: Auf dem Burghof stand ein Stapel auf der Startlinie, die hinteren Karts blieben beim Anfahren hängen.
+  it('liegt auf keiner Strecke in der Startaufstellung oder kurz dahinter', () => {
+    for (const [name, plan] of Object.entries(STRECKEN)) {
+      const st = baueStrecke(plan);
+      for (const h of st.hindernisse) {
+        if (h.plan.art !== 'fass') continue;
+        const p = fassStapel(h, st);
+        const s = ((p.s % st.laenge) + st.laenge) % st.laenge;
+        const zurLinie = Math.min(s, st.laenge - s);
+        expect(zurLinie, `${name} Stapel bei s ${s.toFixed(0)}`).toBeGreaterThan(35);
+      }
+    }
   });
 });
