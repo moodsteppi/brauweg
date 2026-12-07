@@ -552,18 +552,25 @@ function lueckeZwischenSperren(r: Rennen, f: Fahrer, s: number): number {
   const staende = hier.map((h) => hindernisStand(h, r.strecke, r.zeit));
   const halb = hier[0]!.halb;
   const freiBei = (q: number) => Math.min(...staende.map((st) => Math.abs(st.q - q) - st.quer));
-  // Die eigene Linie behalten, solange sie frei genug ist (Kart-Halbbreite + Luft).
-  if (freiBei(f.linie) > 1.8) return f.linie;
+  // Genug Abstand heißt 3,2 und nicht nur Kart-Halbbreite + Luft (1,8): Der Bot zielt 7 bis 20 voraus und
+  // schneidet in Kurven die Sehne. In der gebogenen Thronhalle der Wolkeninsel zog ihn das 2 nach innen,
+  // genau in die Kisten — vier Sekunden Rums, zurück, Rums (Robin, 07.12.2026).
+  const GENUG = 3.2;
+  if (freiBei(f.linie) >= GENUG) return f.linie;
+  // Sonst die Spur, die genug Abstand hat und der eigenen Linie am nächsten liegt; gibt es keine, die freieste.
   let best = f.linie;
   let bestFrei = -Infinity;
+  let naechste: number | null = null;
   for (let t = -0.8; t <= 0.81; t += 0.1) {
-    const frei = freiBei(t * halb);
+    const q = t * halb;
+    const frei = freiBei(q);
+    if (frei >= GENUG && (naechste === null || Math.abs(q - f.linie) < Math.abs(naechste - f.linie))) naechste = q;
     if (frei > bestFrei) {
       bestFrei = frei;
-      best = t * halb;
+      best = q;
     }
   }
-  return best;
+  return naechste ?? best;
 }
 
 /** Unter diesem Tempo gibt es keinen Windschatten (im Stau an der Ampel lädt niemand). */
