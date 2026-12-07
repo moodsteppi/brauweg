@@ -90,7 +90,7 @@ export const EDELSTEIN_PAKETE: readonly Paketangebot[] = [
     nameKey: 'angebot.paket-start',
     waehrung: 'gems',
     preis: 199,
-    stuecke: ['skin-lea'],
+    stuecke: ['skin-lebkuchen'],
     muenzen: 1_500,
     vonTag: null,
     bisTag: null,

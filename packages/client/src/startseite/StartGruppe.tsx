@@ -352,8 +352,8 @@ export function StartGruppe({
         // Probe: zwei Clan-Kameraden, die keine Freunde sind.
         name: 'Eisbrecher',
         mitglieder: [
-          { id: 'clan-kai', name: 'Kai', figur: 'eisvogel', stufe: 7, status: 'hub', zeile: 'Online · im Hub' },
-          { id: 'clan-ida', name: 'Ida', figur: 'mia', stufe: 4, status: 'offline', zeile: 'Offline' },
+          { id: 'clan-kai', name: 'Kai', figur: 'lebkuchen', stufe: 7, status: 'hub', zeile: 'Online · im Hub' },
+          { id: 'clan-ida', name: 'Ida', figur: 'astronaut', stufe: 4, status: 'offline', zeile: 'Offline' },
         ],
       };
   const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;

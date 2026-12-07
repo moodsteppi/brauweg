@@ -233,7 +233,7 @@ test('Kaufen und Anziehen laufen ueber die Leitung durch', async () => {
     // keines — der Test war rot, ohne dass am Shop etwas falsch war). Dann der
     // zweite Weg derselben Route: ein Skin zum Katalogpreis in Münzen.
     const imMarkt = markt.angebote.find((o: { aufgedeckt: boolean; artikel: { art: string } | null }) => o.aufgedeckt && o.artikel?.art === 'pinguin');
-    const skin = requireStueck('skin-mia');
+    const skin = requireStueck('skin-lebkuchen');
     const angebot = imMarkt ?? { artikel: { id: skin.id, slot: skin.slot }, preis: skin.preis.coins };
     assert.ok(angebot.preis <= 5000, 'das Guthaben reicht');
     const itemId = angebot.artikel.id, slot = angebot.artikel.slot;

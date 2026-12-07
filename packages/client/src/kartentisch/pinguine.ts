@@ -11,7 +11,6 @@
 
 import { FIGUREN, type Figur } from '../startseite/lobby';
 import { figurVonSkin } from '../spind/skin';
-import { pinguinNeu } from '../startseite/pinguin-schalter';
 
 /** Die Bewegungen, die ein Tisch-Pinguin kann. */
 export type Haltung = 'stand' | 'jubeln' | 'daumen' | 'winken' | 'lachen';
@@ -44,9 +43,13 @@ export function tischRaster(haltung: Haltung): TischRaster {
   return TISCH_RASTER.find((r) => r.name === haltung) ?? TISCH_RASTER[0]!;
 }
 
-/** Dieselbe Weiche wie `blattVon` in `startseite/lobby.ts` (`?pinguin=neu`). */
+/**
+ * Dieselben Dateinamen wie `blattVon` in `startseite/lobby.ts`: Die drei Skins
+ * (Tripo-Bros, 07.12.2026) heißen `bro`, `lebkuchen`, `astronaut`; die alten
+ * Figuren tragen nur noch Bots, mit ihren bisherigen Blättern.
+ */
 export function tischBlatt(figur: Figur): string {
-  return `/kartentisch/pinguine/${figur === 'basis' && pinguinNeu ? 'basis-neu' : figur}.webp`;
+  return `/kartentisch/pinguine/${figur === 'basis' ? 'bro' : figur}.webp`;
 }
 
 /**
@@ -93,5 +96,5 @@ export function figurenAmTisch(sitze: readonly SitzFigurEingabe[]): Map<number, 
 
 /** Ist das eine Figur, die es als Tischblatt gibt? */
 export function istTischFigur(figur: string): figur is Figur {
-  return (FIGUREN as readonly string[]).includes(figur);
+  return (FIGUREN as readonly string[]).includes(figur) || (BOT_FIGUREN as readonly string[]).includes(figur);
 }

@@ -143,7 +143,7 @@ if (sitz === 1) {
 }
 
 const sitze = [
-  { seat: 0, displayName: 'Niklas', avatarUrl: null, isBot: false, skin: 'skin-tom' },
+  { seat: 0, displayName: 'Niklas', avatarUrl: null, isBot: false, skin: 'skin-astronaut' },
   { seat: 1, displayName: 'Robin', avatarUrl: null, isBot: false, skin: null },
 ];
 const frist = Date.now() + fristS * 1000;

@@ -607,7 +607,9 @@
 }
 .sp .sp-kachel-bild {
   position: absolute;
-  inset: 9% 9% 26%;
+  /* Unten nur so viel Luft, wie das schmale Namensband braucht: Der Skin
+     steht voll im Bild (Robin, 07.12.2026). */
+  inset: 5% 5% 17%;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -616,10 +618,35 @@
   container-type: size;
 }
 .sp .sp-kachel-bild img {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+}
+/* Lichtkegel hinter der Figur und ein Schatten am Boden — die Vorschau
+   steht wie auf einer kleinen Bühne statt flach auf der Kachelfarbe. */
+.sp .sp-kachel-bild::before {
+  content: '';
+  position: absolute;
+  inset: 4% 6% 0;
+  background: radial-gradient(ellipse 50% 46% at 50% 52%, rgba(255, 246, 214, 0.55), rgba(255, 246, 214, 0) 100%);
+  pointer-events: none;
+}
+.sp .sp-kachel-bild::after {
+  content: '';
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 1%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0) 70%);
+  pointer-events: none;
+}
+.sp .sp-kachel-bild > * {
+  z-index: 1;
 }
 .sp .sp-kachel-bild .pinguin--stueck {
   width: 70cqh !important;
@@ -630,20 +657,24 @@
 }
 .sp .sp-kachel-schild {
   position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  margin: 0 5% 6%;
-  padding: 4px 4px 5px;
-  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  max-width: 84%;
+  margin: 0 auto 8%;
+  padding: 2px 7px 3px;
+  border-radius: 8px;
+  background: rgba(28, 14, 4, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 130, 0.25);
 }
 .sp .sp-kachel-schild strong {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 400 14px/1.05 var(--sp-anz);
+  font: 400 11px/1.05 var(--sp-anz);
   color: var(--sp-text);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
 }
@@ -651,22 +682,52 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font: 800 10.5px/1.1 var(--sp-txt);
+  font: 800 9px/1.1 var(--sp-txt);
   color: var(--sp-leise);
 }
 .sp .sp-marke.is-preis {
-  font: 400 13px/1 var(--sp-anz);
+  font: 400 11px/1 var(--sp-anz);
   color: var(--sp-text);
 }
 .sp .sp-marke.is-preis img {
-  width: 15px;
-  height: 15px;
+  width: 11px;
+  height: 11px;
 }
 .sp .sp-marke.is-gekauft {
   color: #9ef08f;
 }
 .sp .sp-marke.is-an {
   color: var(--sp-gold-hell);
+}
+/* Eckzeichen: Haken oder Edelstein, ohne Zahl. */
+.sp .sp-ecke {
+  position: absolute;
+  z-index: 2;
+  top: 8%;
+  right: 9%;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font: 900 11px/1 var(--sp-txt);
+  background: rgba(28, 14, 4, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 130, 0.3);
+}
+.sp .sp-ecke.is-an {
+  color: var(--sp-gold-hell);
+}
+.sp .sp-ecke.is-gekauft {
+  color: #9ef08f;
+}
+.sp .sp-ecke.is-preis {
+  background: none;
+  box-shadow: none;
+}
+.sp .sp-ecke.is-preis img {
+  width: 16px;
+  height: 16px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
 }
 
 .sp .sp-fuss {
@@ -735,6 +796,7 @@
 .sp .sp-frage-bild {
   width: 110px;
   height: 110px;
+  object-fit: contain;
   margin-top: -6px;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
 }

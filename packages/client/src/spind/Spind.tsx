@@ -6,7 +6,7 @@ import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
-import { EMOTES, portraitVon, rasterVon, type Emote } from '../startseite/lobby';
+import { EMOTES, rasterVon, vorschauVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
 import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
 import { merkeSpindGesehen, type Reiter } from './spind-merker';
@@ -176,7 +176,7 @@ export function Spind({
             : s.geschenk
               ? { art: 'geschenk' }
               : { art: 'preis', betrag: preisVon(s), edelsteine },
-      bild: <img src={portraitVon(figurVonSkin(s.id))} alt="" />,
+      bild: <img src={vorschauVon(figurVonSkin(s.id))} alt="" />,
     }));
     // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +205,7 @@ export function Spind({
     if (stueck.geschenk) return { text: 'Nur zu bekommen', aus: true };
     return {
       text: 'Kaufen',
-      tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: portraitVon(figurVonSkin(stueck.id)), platz: 'skin' }),
+      tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: vorschauVon(figurVonSkin(stueck.id)), platz: 'skin' }),
     };
   })();
 
@@ -282,9 +282,12 @@ export function Spind({
               aria-label={`${k.name}${unterText(k.unter)}`}
             >
               <span className="sp-kachel-bild">{k.bild}</span>
+              <Ecke unter={k.unter} />
+              {/* Robin (07.12.2026): Name und Preis deutlich kleiner, der Preis erst beim Antippen —
+                  vorher deckte das Holzschild ein Drittel der Kachel und damit den halben Skin zu. */}
               <span className="sp-kachel-schild">
                 <strong>{k.name}</strong>
-                <Unterzeile unter={k.unter} />
+                {wahl[reiter] === k.id && <Unterzeile unter={k.unter} />}
               </span>
             </button>
           ))}
@@ -371,6 +374,29 @@ function unterText(unter: Unter): string {
       return '';
     case 'preis':
       return `, ${unter.betrag} ${unter.edelsteine ? 'Edelsteine' : 'Münzen'}`;
+  }
+}
+
+/**
+ * Kleines Zeichen oben rechts in der Kachel: Haken für Getragenes und
+ * Gekauftes, Edelstein für Käufliches. Der Betrag selbst steht erst in der
+ * angetippten Kachel (`Unterzeile`) — so bleibt das Raster ruhig.
+ */
+function Ecke({ unter }: { unter: Unter }): React.JSX.Element | null {
+  switch (unter.art) {
+    case 'traegt':
+      return <span className="sp-ecke is-an" aria-hidden="true">✓</span>;
+    case 'gekauft':
+    case 'gratis':
+      return <span className="sp-ecke is-gekauft" aria-hidden="true">✓</span>;
+    case 'preis':
+      return (
+        <span className="sp-ecke is-preis" aria-hidden="true">
+          <img src={unter.edelsteine ? '/hub/symbol-edelstein.webp' : '/hub/symbol-muenze.webp'} alt="" />
+        </span>
+      );
+    default:
+      return null;
   }
 }
 

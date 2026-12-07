@@ -16,7 +16,9 @@ it('jede Figur hat eine Kennung, die zu ihr zurückführt', () => {
 it('ohne getragenen Skin ist der eigene Pinguin der Start-Pinguin', () => {
   expect(eigeneFigur({ avatar: {} })).toBe('basis');
   expect(eigeneFigur({ avatar: { hut: 'hut-krone' } })).toBe('basis');
-  expect(eigeneFigur({ avatar: { skin: 'skin-jonas' } })).toBe('jonas');
+  expect(eigeneFigur({ avatar: { skin: 'skin-astronaut' } })).toBe('astronaut');
+  // Alte Skins (bis 07.12.2026) gibt es nicht mehr: Wer einen trägt, ist der Standard-Bro.
+  expect(eigeneFigur({ avatar: { skin: 'skin-jonas' } })).toBe('basis');
 });
 
 it('unbekannte Kennungen zeigen den Start-Pinguin', () => {
