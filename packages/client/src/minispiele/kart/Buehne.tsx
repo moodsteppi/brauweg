@@ -54,6 +54,9 @@ const BERG_RING = ['/kart/berg/kulisse/ring-1.webp', '/kart/berg/kulisse/ring-2.
 // das hellblaue 3D-Wasser stieß, Robin 07.12.) und davor ein Ring aus Hügeln mit Kapelle, Mühle und Fachwerkhof.
 const BURG_STREIFEN = ['/kart/burg/kulisse/panorama-1.webp', '/kart/burg/kulisse/panorama-2.webp'] as const;
 const BURG_RING = ['/kart/burg/kulisse/ring-1.webp'] as const;
+// Wolkeninsel: ein Ring schwebender Inseln über gemalten Wolken; das 3D-Wolkenmeer (−26) schneidet durch dessen
+// Wolkenband, so geht das gemalte Meer ohne Kante ins echte über.
+const WOLKE_RING = ['/kart/wolke/kulisse/ring-1.webp'] as const;
 import type { Rennen } from './rennen';
 
 export type { Anzeigestand, Steuerung };
@@ -165,7 +168,14 @@ export function KartBuehne({
           <Kulissenring mitte={mitte} radius={fernster + 110} streifen={BERG_RING} hoehe={75} fuss={-10} />
         </>
       ) : wolke ? (
-        <Himmel mitte={mitte} abend={s.himmel} panorama={false} radius={panoramaWeit} />
+        <>
+          <Himmel mitte={mitte} abend={s.himmel} panorama={false} radius={panoramaWeit} />
+          {/* Zwei Ringe, verschieden groß und gegeneinander gedreht: Mit einem allein stand am Horizont eine gleichmäßige
+              Reihe gleicher Inseln. Der nähere 200 hinter dem fernsten Punkt, damit die fernen 3D-Inseln (bis ~410 aus der
+              Mitte) und die Wolkenburg davor stehen; der fernere bleibt unter der Sichtweite 1000. */}
+          <Kulissenring mitte={mitte} radius={fernster + 200} streifen={WOLKE_RING} hoehe={140} fuss={-26 - 140 * 0.14} />
+          <Kulissenring mitte={mitte} radius={fernster + 330} streifen={WOLKE_RING} hoehe={190} fuss={-26 - 190 * 0.14} versatz={1.3} />
+        </>
       ) : (
         <>
           <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={BURG_STREIFEN} />

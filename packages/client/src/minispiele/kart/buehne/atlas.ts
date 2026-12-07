@@ -33,3 +33,13 @@ export const BURG_ATLAS: readonly Atlasteil[] = [
   { u0: 0.3496, v0: 0.0918, u1: 0.6471, v1: 0.4492, seiten: 1.249 },
   { u0: 0.6862, v0: 0.0898, u1: 0.9857, v1: 0.4492, seiten: 1.250 },
 ];
+
+/** Wolkeninsel (07.12.): Blütenbäume, Windmühle, Zypressen mit Bank, Tempel, Wasserfallfelsen, Wolkenbank. */
+export const WOLKE_ATLAS: readonly Atlasteil[] = [
+  { u0: 0.0215, v0: 0.5420, u1: 0.3177, v1: 0.8379, seiten: 1.502 },
+  { u0: 0.3750, v0: 0.5420, u1: 0.6243, v1: 0.8926, seiten: 1.067 },
+  { u0: 0.6895, v0: 0.5420, u1: 0.9622, v1: 0.9180, seiten: 1.088 },
+  { u0: 0.0306, v0: 0.1045, u1: 0.3034, v1: 0.4150, seiten: 1.318 },
+  { u0: 0.3470, v0: 0.1045, u1: 0.6426, v1: 0.3828, seiten: 1.593 },
+  { u0: 0.6725, v0: 0.1055, u1: 0.9766, v1: 0.3477, seiten: 1.883 },
+];
