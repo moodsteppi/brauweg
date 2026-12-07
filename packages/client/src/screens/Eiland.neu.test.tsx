@@ -29,10 +29,8 @@ vi.mock('../api', () => ({
   spielartenApi: {
     liste: () =>
       Promise.resolve({
-        spielarten: [
-          { id: 'klar', config: { spalten: 10, zeilen: 10, variante: 'klar' } },
-          { id: 'nebel', config: { spalten: 10, zeilen: 10, variante: 'nebel' } },
-        ],
+        // Seit dem 06.12.2026 (E1) nur noch die offene Karte.
+        spielarten: [{ id: 'klar', config: { spalten: 10, zeilen: 10, variante: 'klar' } }],
       }),
   },
 }));
@@ -67,7 +65,7 @@ describe('Eiland im neuen Hub', () => {
     expect(screen.getByText('4 Spieler gerade in Eiland')).toBeInTheDocument();
   });
 
-  it('Quick-Play stellt sich mit der Spielart in die Schlange und zählt herunter', async () => {
+  it('Quick-Play stellt sich mit der Spielart in die Schlange und zeigt die geschätzte Wartezeit', async () => {
     sucheStarten.mockResolvedValue({ sucht: true, suchende: 1, restMs: 30_000, tischId: null });
     render(<Eiland onBack={() => {}} />);
     await durchatmen();
@@ -75,7 +73,7 @@ describe('Eiland im neuen Hub', () => {
     await durchatmen();
     expect(sucheStarten).toHaveBeenCalledWith('eiland', { spalten: 10, zeilen: 10, variante: 'klar' });
     expect(screen.getByRole('heading', { name: 'Gegner suchen' })).toBeInTheDocument();
-    expect(screen.getByText('30')).toBeInTheDocument();
+    expect(screen.getByText('~30 s')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await durchatmen();
@@ -83,14 +81,13 @@ describe('Eiland im neuen Hub', () => {
     expect(screen.getByRole('button', { name: /^Quick-Play/ })).toBeInTheDocument();
   });
 
-  it('der KI-Tisch nimmt die gewählte Spielart', async () => {
+  it('zeigt bei nur einer Spielart keine Auswahl, der KI-Tisch nimmt sie trotzdem', async () => {
     createTable.mockResolvedValue({ id: 'tisch-9', joinCode: null });
     render(<Eiland onBack={() => {}} />);
     await durchatmen();
-    // Vorgabe ist die offene Karte (Nutzerwunsch vom 04.09.2026) — die erste Spielart des Moduls.
-    expect(screen.getByRole('button', { name: 'Klar' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Nebel' }));
-    expect(screen.getByRole('button', { name: 'Nebel' })).toHaveAttribute('aria-pressed', 'true');
+    // Eine einzige, schon gewählte Karte ist keine Auswahl (E1, 06.12.2026).
+    expect(screen.queryByRole('button', { name: 'Klar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nebel' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Gegen Bots' }));
     await durchatmen();
     expect(createTable).toHaveBeenCalledTimes(1);
@@ -98,7 +95,7 @@ describe('Eiland im neuen Hub', () => {
       gameId: 'eiland',
       seats: 2,
       fillWithBots: true,
-      config: { spalten: 10, zeilen: 10, variante: 'nebel' },
+      config: { spalten: 10, zeilen: 10, variante: 'klar' },
     });
   });
 

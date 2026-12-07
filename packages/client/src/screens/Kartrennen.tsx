@@ -1,0 +1,401 @@
+/**
+ * Pinguin-Kartrennen: Einstieg und Online-Rennen (docs/KART-PLAN.md, Schnitt 6).
+ *
+ * Drei Wege: Quick-Play (Vierertisch, Bots füllen auf), allein gegen Bots
+ * (ohne Server, dieselbe Probe wie `/probe/kart`) und ein Freundestisch für
+ * 2–8 mit Tischcode.
+ *
+ * Online fährt jedes Gerät sein eigenes Kart und funkt seinen Stand
+ * fünfzehnmal je Sekunde über das Gateway (`minispiele/kart/funk.ts`); die
+ * Bots fährt das Gerät mit dem kleinsten menschlichen Sitz. Das Modul
+ * `game-kart` verwahrt nur Start, Zielzeiten und den Endstand. Gestartet wird,
+ * sobald alle „Bereit" getippt haben — das Tippen ist zugleich die Geste, die
+ * iOS für den Ton und das Querformat verlangt.
+ */
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+
+import { api, ApiError } from '../api';
+import { t } from '../i18n';
+import { figurVonSkin } from '../spind/skin';
+import { SuchWarten } from '../spielarten/SpielartKarten';
+import { useSchnellsuche } from '../spielarten/useSchnellsuche';
+import { TischVerbindet } from '../tisch/TischVerbindet';
+import type { KartfunkMessage } from '../protocol';
+import { useTable } from '../useTable';
+import { Funk } from '../minispiele/kart/funk';
+import { klangWecken } from '../minispiele/kart/klang';
+import { onlineRennen, plaetze, type Rennen } from '../minispiele/kart/rennen';
+import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from '../minispiele/kart/Rennbild';
+import { KART_FARBEN, type KartSicht } from '../minispiele/kart/sicht';
+import { baueStrecke } from '../minispiele/kart/strecke';
+import { BURGHOF_RING, STRECKEN } from '../minispiele/kart/strecken';
+import stil from '../minispiele/kart/kart.module.css';
+
+const ProbeKart = lazy(() => import('../minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+
+const BANNER = '/hub/banner-kart.webp';
+
+/** Der Hintergrund für Menü und Warteraum: das Banner, abgedunkelt, damit das Blatt davor lesbar bleibt. */
+function Huelle({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className={stil.seite} style={{ background: `linear-gradient(rgba(10, 24, 40, 0.35), rgba(10, 24, 40, 0.55)), url(${BANNER}) center / cover, #4f9fe3` }}>
+      {children}
+    </div>
+  );
+}
+
+function Laden(): React.JSX.Element {
+  return (
+    <Huelle>
+      <div className={stil.blatt}>
+        <p className={stil.oben}>Pinguin-Kartrennen</p>
+        <h1>Die Strecke wird gestreut …</h1>
+      </div>
+    </Huelle>
+  );
+}
+
+export function Kartrennen({ startTisch = null, onBack, kontoId }: { startTisch?: string | null; onBack: () => void; kontoId?: string }): React.JSX.Element {
+  const [tischId, setTischId] = useState(startTisch);
+  const [allein, setAllein] = useState(false);
+  useEffect(() => {
+    if (startTisch) setTischId(startTisch);
+  }, [startTisch]);
+  if (tischId) return <NetzRennen key={tischId} tableId={tischId} kontoId={kontoId} onBack={onBack} />;
+  if (allein)
+    return (
+      <Suspense fallback={<Laden />}>
+        <ProbeKart onZurueck={() => setAllein(false)} />
+      </Suspense>
+    );
+  return <Menue onBack={onBack} onTisch={setTischId} onAllein={() => setAllein(true)} />;
+}
+
+function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id: string) => void; onAllein: () => void }): React.JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [sitze, setSitze] = useState(4);
+  const [code, setCode] = useState('');
+  const sperre = useRef(false);
+  const lebt = useRef(true);
+  useEffect(() => {
+    lebt.current = true;
+    return () => {
+      lebt.current = false;
+    };
+  }, []);
+  const suche = useSchnellsuche('kart', onTisch);
+  const gesperrt = busy || suche.startet;
+  const aktion = async (f: () => Promise<string>): Promise<void> => {
+    if (sperre.current) return;
+    sperre.current = true;
+    setBusy(true);
+    setFehler(null);
+    try {
+      const id = await f();
+      // Inzwischen weg (Zurück): den Tisch nicht stehen lassen.
+      if (!lebt.current) {
+        void api.leaveTable(id).catch(() => undefined);
+        return;
+      }
+      onTisch(id);
+    } catch (e) {
+      setFehler(e instanceof ApiError ? t(e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.');
+    } finally {
+      sperre.current = false;
+      if (lebt.current) setBusy(false);
+    }
+  };
+  // Kein config: Der Regelsatz kommt aus dem Modul (CLAUDE.md, „Was das Modul weiß, schreibt der Client nicht ab").
+  const tisch = (n: number): void => void aktion(async () => (await api.createTable({ gameId: 'kart', seats: n, rounds: 1, visibility: 'public' })).id);
+  if (suche.suchstand) return <SuchWarten gameId="kart" stand={suche.suchstand} unter="Pinguin-Kartrennen" onAbbrechen={suche.brichAb} />;
+  return (
+    <Huelle>
+      <div className={stil.blatt}>
+        <p className={stil.oben}>Burghof-Ring oder Wolkeninsel · 3 Runden · 1–8 Fahrer</p>
+        <h1>Pinguin-Kartrennen</h1>
+        {fehler && (
+          <p className={stil.fehler} role="alert">
+            {fehler}
+          </p>
+        )}
+        {suche.fehler && (
+          <p className={stil.fehler} role="alert">
+            {t(suche.fehler)}
+          </p>
+        )}
+        <button type="button" className={stil.los} data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(undefined)}>
+          {t('einstieg.quickplay')}
+        </button>
+        <div className={stil.menue}>
+          <button type="button" data-einstieg="allein" disabled={gesperrt} onClick={onAllein}>
+            Allein gegen Bots
+            <small>Kalle, Fiete und Ida warten schon</small>
+          </button>
+          <button type="button" disabled={gesperrt} onClick={() => tisch(sitze)}>
+            Tisch für {sitze} öffnen
+            <small>Freunde kommen mit dem Tischcode dazu, freie Plätze füllen Bots</small>
+          </button>
+        </div>
+        <div className={stil.wahl} role="group" aria-label="Fahrerzahl" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+          {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+            <button key={n} type="button" data-an={sitze === n ? '' : undefined} aria-pressed={sitze === n} onClick={() => setSitze(n)}>
+              {n}
+            </button>
+          ))}
+        </div>
+        <form
+          className={stil.code}
+          style={{ marginTop: 10 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void aktion(async () => {
+              const c = code.trim().toUpperCase();
+              const v = await api.tischPerCode(c);
+              if (v.gameId !== 'kart') throw new Error('Anderes Spiel');
+              const res = await api.beitretenPerCode(c);
+              if (res.angefragt) throw new Error('Tisch wartet auf Zusage');
+              return res.tableId;
+            });
+          }}
+        >
+          <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
+          <button type="submit" disabled={gesperrt || code.trim().length < 4}>
+            Beitreten
+          </button>
+        </form>
+        <button type="button" className={stil.zurueck} onClick={onBack}>
+          Zurück
+        </button>
+      </div>
+    </Huelle>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Online-Rennen
+// ---------------------------------------------------------------------------
+
+/** Namen je Sitz: Bots ohne Namen werden durchgezählt („Bot 1", „Bot 2" — wie in den anderen Spielen, #546). */
+function namenAus(seats: readonly { seat: number; displayName: string | null; isBot: boolean }[], anzahl: number): string[] {
+  const namenlos = seats.filter((s) => s.isBot && !s.displayName).map((s) => s.seat);
+  return Array.from({ length: anzahl }, (_, i) => {
+    const s = seats.find((x) => x.seat === i);
+    return s?.displayName ?? (s?.isBot ? `Bot ${namenlos.indexOf(i) + 1}` : `Fahrer ${i + 1}`);
+  });
+}
+
+function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () => void; kontoId?: string }): React.JSX.Element {
+  const rennen = useRef<Rennen | null>(null);
+  const funk = useRef<Funk | null>(null);
+  // Funk kommt fünfzehnmal je Sekunde und Gerät: an der Bühne vorbei direkt in den Netzanschluss, nie über setState.
+  const beiFunk = useCallback((n: KartfunkMessage) => {
+    const r = rennen.current;
+    if (r) funk.current?.empfange(r, n.seat, n.zeit, n.d, n.e);
+  }, []);
+  const netz = useTable<KartSicht>(tableId, 'kart', undefined, undefined, undefined, undefined, beiFunk);
+  const netzRef = useRef(netz);
+  netzRef.current = netz;
+  const [code, setCode] = useState<string | null>(null);
+  const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
+  const [bereit, setBereit] = useState(false);
+  /** Steht die Bühne? Vorher bleibt „Bereit!“ gesperrt. */
+  const [geladen, setGeladen] = useState(false);
+  const [imZiel, setImZiel] = useState(false);
+  const [gehen, setGehen] = useState(false);
+  const [, setStand] = useState(0);
+
+  useEffect(() => {
+    void api
+      .tischMitCode(tableId)
+      .then((x) => setCode(x.table.joinCode))
+      .catch(() => undefined);
+  }, [tableId]);
+  // Nur in der Entwicklung: das Rennen zum Nachsehen im Browser, wie in der Probe.
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { kartRennen?: () => Rennen | null }).kartRennen = () => rennen.current;
+  }, []);
+
+  const sicht = netz.view?.view ?? null;
+  const ich = netz.view?.seat ?? null;
+  const seats = netz.table?.seats ?? [];
+
+  // Das Rennen einmal aufbauen, sobald Sicht, eigener Sitz und Sitzliste da sind.
+  if (!rennen.current && sicht && ich !== null && seats.length > 0) {
+    const namen = namenAus(seats, sicht.sitze);
+    // Die Strecke steht in der Sicht (Spielart oder Zufall des Moduls); unbekannt heißt: dieser Stand ist älter als das Modul.
+    const strecke = baueStrecke({ ...(STRECKEN[sicht.strecke] ?? BURGHOF_RING), runden: sicht.runden });
+    const r = onlineRennen(
+      strecke,
+      namen.map((name, i) => ({
+        name,
+        farbe: KART_FARBEN[i % KART_FARBEN.length]!,
+        figur: figurVonSkin(seats.find((s) => s.seat === i)?.skin ?? null),
+        bot: sicht.botSitze.includes(i),
+      })),
+      ich,
+    );
+    const f = new Funk(ich, {
+      funke: (zeit, d, e) => netzRef.current.sendeFunk(zeit, d, e),
+      melde: (a) => netzRef.current.send(a),
+    });
+    r.netz = f;
+    rennen.current = r;
+    funk.current = f;
+  }
+  // Was der Server weiß, bekommt der Funk bei jeder Sicht neu: wer Mensch ist, wer ging, wessen Ziel schon zählt.
+  if (funk.current && sicht) {
+    const f = funk.current;
+    f.menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i));
+    f.bots = new Set(sicht.botSitze);
+    f.weg = new Set(sicht.ausstiege);
+    f.bekannt = new Set(Object.keys(sicht.ziele).map(Number));
+  }
+  // Nach dem Wiederverbinden zählt, was der Server hat: War ich schon bereit, frage ich nicht noch einmal.
+  const binBereit = bereit || (ich !== null && !!sicht?.bereit.includes(ich));
+
+  // Die Anzeige (Platz, Ergebnisliste) braucht ab und zu ein frisches Bild, auch ohne neue Sicht.
+  useEffect(() => {
+    if (!imZiel || sicht?.ausgang) return;
+    const t = setInterval(() => setStand((x) => x + 1), 500);
+    return () => clearInterval(t);
+  }, [imZiel, sicht?.ausgang]);
+
+  const verlassen = (): void => {
+    void api.leaveTable(tableId).catch(() => undefined);
+    onBack();
+  };
+
+  // Warteraum: Der Tisch füllt sich noch.
+  if (!sicht) {
+    if (netz.table?.status !== 'waiting') return <TischVerbindet fehler={netz.error} erneut={netz.reconnect} zurueck={verlassen} />;
+    const leiter = netz.table.seats[0]?.accountId === kontoId;
+    return (
+      <Huelle>
+        <div className={stil.blatt}>
+          <p className={stil.oben}>Dein Kart-Tisch</p>
+          <h1>Startaufstellung</h1>
+          {code && (
+            <p className={stil.klein}>
+              Tischcode: <b style={{ fontSize: 22, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b>
+            </p>
+          )}
+          <ul className={stil.warte}>
+            {netz.table.seats.map((s) => (
+              <li key={s.seat}>
+                <span>{s.seat + 1}.</span>
+                <b>{s.displayName ?? (s.isBot ? 'Bot' : 'Freier Platz')}</b>
+                {leiter && !s.accountId ? (
+                  <button type="button" className={stil.zurueck} style={{ margin: 0, minHeight: 30, width: 'auto', padding: '0 10px' }} onClick={() => (s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat))}>
+                    {s.isBot ? 'Entfernen' : 'Bot rein'}
+                  </button>
+                ) : (
+                  <em>{s.accountId || s.isBot ? 'da' : '…'}</em>
+                )}
+              </li>
+            ))}
+          </ul>
+          {leiter && (
+            <button type="button" className={stil.los} disabled={!netz.connected} onClick={() => netz.startNow()}>
+              Mit den Anwesenden starten
+            </button>
+          )}
+          {netz.error && (
+            <p className={stil.fehler} role="alert">
+              {netz.error}
+            </p>
+          )}
+          <button type="button" className={stil.zurueck} onClick={verlassen}>
+            Tisch verlassen
+          </button>
+        </div>
+      </Huelle>
+    );
+  }
+
+  const r = rennen.current;
+  if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? 'Du sitzt an diesem Tisch nicht mit.' : null)} erneut={netz.reconnect} zurueck={verlassen} />;
+
+  const meldeBereit = (): void => {
+    // Die Geste für Ton und Querformat (iOS lässt beides nur aus einem Tippen heraus zu).
+    querFesthalten();
+    klangWecken();
+    setBereit(true);
+    netz.send({ art: 'bereit' });
+  };
+
+  const namen = r.fahrer.map((f) => f.name);
+  const endstand: Ergebniszeile[] | null = sicht.ausgang
+    ? sicht.ausgang.folge.map((sitz, i) => {
+        const f = r.fahrer[sitz]!;
+        return { name: namen[sitz] ?? '', figur: f.figur, farbe: f.farbe, platz: i + 1, zeit: sicht.ziele[sitz]?.zeit ?? null, ich: sitz === ich };
+      })
+    : null;
+  const meinPlatz = endstand ? (endstand.find((z) => z.ich)?.platz ?? r.fahrer.length) : (plaetze(r)[r.ich] ?? r.fahrer.length);
+  const menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i) && !sicht.ausstiege.includes(i));
+
+  return (
+    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={0} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setImZiel(true)} onGeladen={() => setGeladen(true)}>
+      {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
+      {sicht.gestartet && !endstand && (
+        <button
+          type="button"
+          className={stil.zurueck}
+          style={{ position: 'absolute', left: '50%', bottom: 'max(10px, env(safe-area-inset-bottom))', transform: 'translateX(-50%)', width: 'auto', padding: '0 14px', minHeight: 32, background: 'rgba(0,0,0,0.35)' }}
+          onClick={() => (gehen ? verlassen() : (setGehen(true), setTimeout(() => setGehen(false), 3000)))}
+        >
+          {gehen ? 'Wirklich verlassen?' : '✕'}
+        </button>
+      )}
+
+      {!sicht.gestartet && (
+        <div className={stil.blatt} data-unten="">
+          <p className={stil.oben}>Online · {(STRECKEN[sicht.strecke] ?? BURGHOF_RING).name} · {sicht.runden} Runden</p>
+          <h1>{binBereit ? 'Gleich geht’s los' : 'Bereit?'}</h1>
+          <ul className={stil.warte}>
+            {r.fahrer.map((f, i) => {
+              const istBot = sicht.botSitze.includes(i);
+              const da = istBot || sicht.bereit.includes(i);
+              return (
+                <li key={i} data-ich={i === ich ? '' : undefined} data-bereit={da ? '' : undefined}>
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe, justifySelf: 'center' }} />
+                  <b>{f.name}</b>
+                  <em>{istBot ? 'Bot' : da ? 'bereit' : 'wartet …'}</em>
+                </li>
+              );
+            })}
+          </ul>
+          {!binBereit && <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />}
+          {!binBereit && <Tipps />}
+          {binBereit ? (
+            <p className={stil.klein}>
+              Warte auf {menschen.filter((i) => !sicht.bereit.includes(i)).length || 'die Ampel'}
+              {menschen.filter((i) => !sicht.bereit.includes(i)).length ? ' Fahrer …' : ' …'}
+            </p>
+          ) : (
+            // Erst wenn die Bühne zeichnet: Wer vorher „bereit“ ist, startet das Rennen, das er noch nicht sieht.
+            <button type="button" className={stil.los} disabled={!netz.connected || !geladen} onClick={meldeBereit}>
+              {geladen ? 'Bereit!' : 'Lädt …'}
+            </button>
+          )}
+          <button type="button" className={stil.zurueck} onClick={verlassen}>
+            Tisch verlassen
+          </button>
+        </div>
+      )}
+
+      {(imZiel || endstand) && (
+        <div className={stil.blatt}>
+          <p className={stil.oben}>{endstand ? 'Endstand' : 'Ziel! Die anderen fahren noch …'}</p>
+          <h1>{meinPlatz === 1 ? 'Gewonnen!' : `Platz ${meinPlatz}`}</h1>
+          <Ergebnisliste zeilen={endstand ?? zeilenAusRennen(r)} />
+          <button type="button" className={stil.los} onClick={verlassen}>
+            Zurück
+          </button>
+        </div>
+      )}
+    </Rennbild>
+  );
+}
+
+export default Kartrennen;

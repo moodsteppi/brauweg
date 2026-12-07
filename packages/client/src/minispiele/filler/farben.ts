@@ -30,6 +30,16 @@ export const FARBEN = [
   '#6b4fb5', // 4 Lila
   '#3c3c3c', // 5 Dunkelgrau
   '#ff8c2a', // 6 Orange — nur in Extreme (sieben Farben)
+  /*
+   * 7 und 8 nur zu viert in Extreme (neun Farben, seit dem 06.12.2026).
+   * Tuerkis liegt im Farbton zwischen Gruen und Blau, ist aber deutlich
+   * dunkler als das Gruen und gruener als das Blau, damit es auch bei
+   * Rot-Gruen-Schwaeche (Deuteranopie) nicht mit dem Blau zusammenfaellt.
+   * Pink ist hell und kuehl gegen das warme Rot und das dunkle Lila; als
+   * Braun waere es neben dem Dunkelgrau und dem Orange verschwunden.
+   */
+  '#14917f', // 7 Tuerkis — nur zu viert
+  '#ff8fd0', // 8 Pink — nur zu viert
 ] as const;
 
 /**
@@ -64,13 +74,29 @@ export function farbeVon(nr: number): string {
  * ist: die Farben des Vorbilds, also alles ausser dem Orange. Ob die Palette
  * fuer die Zahlen des Moduls reicht, prueft src/vertrag/filler.test.ts.
  */
-export function farbzahlAus(vorgabe: Record<string, unknown> | null, variante: Variante): number {
+export function farbzahlAus(
+  vorgabe: Record<string, unknown> | null,
+  variante: Variante,
+  sitze = 2,
+): number {
   const fest = vorgabe?.['farben'];
   if (typeof fest === 'number') return fest;
+  /*
+   * Zu viert hat Extreme seit dem 06.12.2026 neun Farben — die Zahl steht als
+   * `farbenZuViert` in der Vorgabe (packages/game-filler/src/regeln.ts). Ein
+   * Server ohne die Tabelle faellt auf die Zahl der Spielart zurueck.
+   */
+  const vier = vorgabe?.['farbenZuViert'];
+  const vierWert =
+    sitze === 4 && typeof vier === 'object' && vier !== null
+      ? (vier as Record<string, unknown>)[variante]
+      : undefined;
+  if (typeof vierWert === 'number') return vierWert;
   const tabelle = vorgabe?.['farbenJeSpielart'];
   const wert =
     typeof tabelle === 'object' && tabelle !== null
       ? (tabelle as Record<string, unknown>)[variante]
       : undefined;
-  return typeof wert === 'number' ? wert : FARBEN.length - 1;
+  // Notnagel: die sechs Farben des Vorbilds (ohne Orange, Tuerkis, Pink).
+  return typeof wert === 'number' ? wert : 6;
 }

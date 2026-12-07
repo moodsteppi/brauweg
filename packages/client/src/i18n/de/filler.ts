@@ -16,15 +16,13 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   // Die vier Spielarten: Name auf der Kachel, Satz darunter.
   'filler.spielart.nebel': 'Nebel',
-  'filler.spielart.nebel.text': 'Du siehst nur dein Gebiet und dessen Rand.',
+  'filler.spielart.nebel.text': 'Du siehst nur dein Gebiet und dessen Rand. Ideal zum Einstieg.',
   'filler.spielart.klar': 'Normal',
-  'filler.spielart.klar.text': 'Das ganze Brett liegt offen - wie im Original.',
+  'filler.spielart.klar.text': 'Das ganze Brett liegt offen. Der Standard: Reagiere auf deinen Gegner.',
   'filler.spielart.build': 'Build',
-  'filler.spielart.build.text':
-    'Offenes Brett, dazu zehn Mauern je Spieler - eine je Zug, färben darfst du danach trotzdem.',
+  'filler.spielart.build.text': 'Offenes Brett mit Mauern. Herausfordernd: Blockiere deinen Gegner.',
   'filler.spielart.extreme': 'Extreme',
-  'filler.spielart.extreme.text':
-    'Build auf großem Brett (12 × 11): sieben Farben, acht Sterne und zwanzig Mauern, bis zu zwei je Zug.',
+  'filler.spielart.extreme.text': 'Großes Brett, sieben Farben, Sterne und viele Mauern. Der schwerste Modus.',
   'filler.spielart.wischen': '← wischen zum Wechseln →',
 
   // Menü und Suche
@@ -35,10 +33,6 @@ export default {
   'filler.spielerGerade.mehr': '{n} Spieler gerade in {spiel}',
   'filler.suche.titel': 'Gegner suchen',
   'filler.suche.abbrechen': 'Suche abbrechen',
-  'filler.suche.allein': 'Noch niemand sonst - bleibt es dabei, spielst du gegen einen Bot.',
-  'filler.suche.alleinVier': 'Noch niemand sonst - bleibt es dabei, spielst du gegen drei Bots.',
-  'filler.suche.gefunden.eins': '{n} Spieler gefunden',
-  'filler.suche.gefunden.mehr': '{n} Spieler gefunden',
   'filler.abbrechen': 'Abbrechen',
   'filler.menue.unter': '2 Spieler · {spielart}',
   'filler.menue.unterVier': '4 Spieler · {spielart}',
@@ -49,7 +43,7 @@ export default {
   'filler.besetzung.vier.unter': 'jeder gegen jeden',
   'filler.menue.freunde': 'Freunde einladen',
   'filler.menue.bots': 'Gegen 3 Bots spielen',
-  'filler.menue.vierSuche': 'Die Suche sammelt 30 Sekunden lang Mitspieler für einen Vierertisch – freie Plätze füllen Bots.',
+  'filler.menue.vierSuche': 'Die Suche sammelt 30 Sekunden lang Mitspieler für einen Vierertisch.',
   'filler.zurueckZurSpielseite': 'Zurück zu allen Spielen',
   'filler.menue.suchen': 'Online Match suchen…',
   'filler.menue.bot': 'Gegen Bot spielen',

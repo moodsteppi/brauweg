@@ -130,9 +130,14 @@ describe('Adapter', () => {
       schritte++;
     }
     assert.equal(filler.isFinished(p), true);
+    /*
+     * Gleich der Brettgroesse nur zusammen mit den neutralen Restfeldern:
+     * Seit dem 06.12.2026 endet die Partie, sobald der Sieg feststeht, und
+     * umkaempfte Felder bleiben liegen (`autoEndeNeutral`).
+     */
     const xp = filler.xpBasis!(p);
     assert.equal(
-      (xp[0] ?? 0) + (xp[1] ?? 0),
+      (xp[0] ?? 0) + (xp[1] ?? 0) + (p.autoEndeNeutral?.length ?? 0),
       DEFAULT_REGELN.spalten * DEFAULT_REGELN.zeilen,
     );
   });

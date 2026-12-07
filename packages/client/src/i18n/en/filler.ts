@@ -4,15 +4,13 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   // Die vier Spielarten: Name auf der Kachel, Satz darunter.
   'filler.spielart.nebel': 'Fog',
-  'filler.spielart.nebel.text': 'You only see your territory and its edge.',
+  'filler.spielart.nebel.text': 'You only see your territory and its edge. Ideal for starting out.',
   'filler.spielart.klar': 'Normal',
-  'filler.spielart.klar.text': 'The whole board is open – just like the original.',
+  'filler.spielart.klar.text': 'The whole board is open. The standard: react to your opponent.',
   'filler.spielart.build': 'Build',
-  'filler.spielart.build.text':
-    'Open board plus ten walls per player – one per turn, and you still get to color afterwards.',
+  'filler.spielart.build.text': 'Open board with walls. Challenging: block your opponent.',
   'filler.spielart.extreme': 'Extreme',
-  'filler.spielart.extreme.text':
-    'Build on a large board (12 × 11): seven colors, eight stars and twenty walls, up to two per turn.',
+  'filler.spielart.extreme.text': 'Large board, seven colors, stars and many walls. The hardest mode.',
   'filler.spielart.wischen': '← swipe to switch →',
 
   // Menü und Suche
@@ -23,10 +21,6 @@ export default {
   'filler.spielerGerade.mehr': '{n} players in {spiel} right now',
   'filler.suche.titel': 'Finding an opponent',
   'filler.suche.abbrechen': 'Cancel search',
-  'filler.suche.allein': "No one else yet – if it stays that way, you'll play against a bot.",
-  'filler.suche.alleinVier': "No one else yet – if it stays that way, you'll play against three bots.",
-  'filler.suche.gefunden.eins': '{n} player found',
-  'filler.suche.gefunden.mehr': '{n} players found',
   'filler.abbrechen': 'Cancel',
   'filler.menue.unter': '2 players · {spielart}',
   'filler.menue.unterVier': '4 players · {spielart}',
@@ -37,7 +31,7 @@ export default {
   'filler.besetzung.vier.unter': 'free for all',
   'filler.menue.freunde': 'Invite friends',
   'filler.menue.bots': 'Play against 3 bots',
-  'filler.menue.vierSuche': 'The search gathers players for a table of four for 30 seconds – bots fill the free seats.',
+  'filler.menue.vierSuche': 'The search gathers players for a table of four for 30 seconds.',
   'filler.zurueckZurSpielseite': 'Back to all games',
   'filler.menue.suchen': 'Find online match…',
   'filler.menue.bot': 'Play against a bot',

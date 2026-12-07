@@ -63,7 +63,6 @@ export default {
 
   // Suche
   'tafelrunde.ui.suche.abbrechen': 'Suche abbrechen',
-  'tafelrunde.ui.suche.niemand': 'Noch niemand sonst - bleibt es dabei, wird mit Bots aufgefüllt.',
 
   // Tisch erstellen
   'tafelrunde.ui.erstellen.unter': 'Tafelrunde · Tisch mit Code',
@@ -226,11 +225,7 @@ export default {
   'tafelrunde.ui.neu.verlassen.ja': 'Verlassen',
   'tafelrunde.ui.neu.verlassen.nein': 'Weiterspielen',
   'tafelrunde.ui.neu.suche.titel': 'Mitspieler werden gesucht',
-  'tafelrunde.ui.neu.suche.gefunden.eins': '{n} Spieler da',
-  'tafelrunde.ui.neu.suche.gefunden.mehr': '{n} Spieler da',
-  'tafelrunde.ui.neu.suche.restzeit': 'Noch {n} Sekunden',
-  'tafelrunde.ui.neu.suche.sekunden': 'Sekunden',
-  'tafelrunde.ui.neu.suche.botsFuellen': 'Wer bis zum Ende fehlt, wird durch Bots ersetzt.',
+  'tafelrunde.ui.neu.suche.laeuft': 'Geschätzte Wartezeit – wir stellen den Tisch zusammen …',
   'tafelrunde.ui.neu.wartesaal.codeAntippen': 'Code antippen zum Kopieren',
   'tafelrunde.ui.neu.wartesaal.teilen': 'Link teilen',
   'tafelrunde.ui.neu.wartesaal.einladen': 'Freunde einladen',

@@ -299,8 +299,9 @@ Tisch ganz ohne Menschen lässt einen Bot geben. Geht der Geber vor dem
 Hinweis, wird die Runde nicht gewertet. Bots raten zufällig zwischen 20 und
 80. **Zeitstrahl:** Bots sortieren mit der Trefferquote ihrer Stufe
 (`quizTrefferquote`) richtig, sonst gemischt. Beide Spiele sind
-gleichzeitig, `legalActions` ist (außer „Hinweis gesagt“) leer. Banner gibt
-es für beide noch nicht — `Szene.tsx` zeigt dort keins (`OHNE_BANNER`).
+gleichzeitig, `legalActions` ist (außer „Hinweis gesagt“) leer. Die Banner
+(`banner-pk-wellenlaenge`, `banner-pk-zeitstrahl`) kamen am 06.12.2026 nach,
+Bestellung in `docs/ASSETS-PARTYKISTE-EINZEL.md`.
 
 ## Spielmodi
 

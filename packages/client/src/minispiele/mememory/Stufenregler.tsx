@@ -55,31 +55,14 @@ export function stufenSatz(stufe: Stufe): string {
   return t(`mememory.stufe.${stufe}.satz`);
 }
 
-/**
- * Die Mememory-Stufe auf die der Plattform.
- *
- * Die Plattform kennt vier eigene Namen (`BotLevel` in game-api) und speichert
- * SIE am Tisch; das Spielmodul rechnet sie beim Partiestart wieder zurueck
- * (`stufeAusBotLevel` in game-mememory/src/stufen.ts). Wer hier etwas
- * umhaengt, muss dort mit.
- *
- * Warum ueberhaupt der Umweg: Der Regelsatz eines Tisches steht seit dem
- * Erstellen fest, die Tischeinstellungen nicht. Beim Auffuellen eines
- * wartenden Tisches ist die Plattformstufe der einzige Weg, an dem noch etwas
- * ankommt.
+/*
+ * Hier stand bis zum 06.12.2026 `botLevelAus` (Mememory-Stufe -> Stufe der
+ * Plattform) fuer den Regler im Wartebereich. Den gibt es nicht mehr: Seit
+ * die Plattformstufe 'standard' in Mememory „schwer" bedeutet, liess sich
+ * „mittel" darueber gar nicht mehr ausdruecken. Die Staerke reist jetzt als
+ * `botStufe` in der config (Zahnrad der Startseite) bzw. als `botStufen`
+ * (KI-Match).
  */
-export function botLevelAus(stufe: Stufe): 'anfaenger' | 'standard' | 'experte' | 'genie' {
-  switch (stufe) {
-    case 'leicht':
-      return 'anfaenger';
-    case 'schwer':
-      return 'experte';
-    case 'experte':
-      return 'genie';
-    default:
-      return 'standard';
-  }
-}
 
 export function Stufenregler({
   wert,

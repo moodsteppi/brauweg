@@ -31,7 +31,8 @@ const BILD_NAME: Readonly<Record<string, string>> = {
  * gegen den Ordner.
  */
 export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
-  // 28.11.2026: alle 25 bestellten, 256 × 256, zusammen 672 kB.
+  // 28.11.2026: alle 25 bestellten, 256 × 256, zusammen 672 kB. 06.12.2026:
+  // eiland-nebel entfernt — die Spielart gibt es nicht mehr (Original im Archiv).
   'doppelkopf-anfaenger',
   'doppelkopf-normal',
   'doppelkopf-standard',
@@ -48,7 +49,6 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'poker-abend',
   'poker-hoch',
   'eiland-klar',
-  'eiland-nebel',
   'brochess-bullet',
   'brochess-blitz',
   'brochess-schnell',
@@ -57,6 +57,11 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'partykiste-eskalation',
   'partykiste-themenabend',
   'partykiste-team',
+  // 06.12.2026: Kartrennen-Strecken, gemalte Symbole wie die übrigen Spielarten (ChatGPT über codex exec,
+  // Originale: entwuerfe/kartrennen/spielarten/chatgpt). Die ersten Spielausschnitte passten nicht zum Rest.
+  'kart-zufall',
+  'kart-burghof',
+  'kart-wolkeninsel',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

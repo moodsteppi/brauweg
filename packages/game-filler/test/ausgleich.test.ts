@@ -35,11 +35,19 @@ import {
   pruefeRegeln,
 } from '../src/regeln.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
+import { VORGABE_ALT } from './vorher.js';
 
 const SAAT = 'c0ffee1234567890abcdef0123456789';
 
 /** Die Vorgabe, wie ein Tisch von vor dem 07.11.2026 sie mitgeschickt hat. */
 const { ausgleichJeSpielart: _ausgleich, ...OHNE_AUSGLEICH } = DEFAULT_REGELN;
+/*
+ * Dasselbe fuer einen Build-Tisch von vor dem 06.12.2026: Seitdem bringt Build
+ * seinen Ausgleich als Startstern mit (AUFBAU_JE_SPIELART), und ohne Tabelle
+ * waere der Vorrat dort nicht mehr gleich. Die Mauerzuschlag-Tests halten den
+ * Tisch fest, fuer den sie geschrieben wurden.
+ */
+const { ausgleichJeSpielart: _ausgleichAlt, ...OHNE_AUSGLEICH_ALT } = VORGABE_ALT;
 void _ausgleich;
 
 function neu(variante: FillerVariante, regeln: FillerRegeln = DEFAULT_REGELN): FillerPartie {
@@ -52,14 +60,15 @@ function endstand(p: FillerPartie, null_: number, eins: number): FillerPartie {
 }
 
 describe('Ausgleich: Vorgabe und Pruefung', () => {
-  it('steht je Spielart in der Vorgabe: Klar +2 Punkte, Build +1 Mauer, Extreme +2, Nebel nichts', () => {
+  // Build seit dem 06.12.2026 ohne Eintrag: Sein Ausgleich ist der Startstern (regeln-2026-12-06.test.ts).
+  it('steht je Spielart in der Vorgabe: Klar +2 Punkte, Extreme +2 Mauern, Build und Nebel nichts', () => {
     assert.deepEqual(DEFAULT_REGELN.ausgleichJeSpielart, AUSGLEICH_JE_SPIELART);
     assert.deepEqual(AUSGLEICH_JE_SPIELART, {
       klar: { punkteZuschlagSitz1: 2 },
-      build: { barrierenZuschlagSitz1: 1 },
       extreme: { barrierenZuschlagSitz1: 2 },
     });
     assert.equal('nebel' in AUSGLEICH_JE_SPIELART, false);
+    assert.equal('build' in AUSGLEICH_JE_SPIELART, false);
     // Die Einzelfelder stehen NICHT in der Vorgabe, sonst gaelten sie ueberall.
     assert.equal('barrierenZuschlagSitz1' in DEFAULT_REGELN, false);
     assert.equal('punkteZuschlagSitz1' in DEFAULT_REGELN, false);
@@ -113,8 +122,8 @@ describe('Ausgleich: Vorgabe und Pruefung', () => {
 });
 
 describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
-  it('Build: Sitz 0 zehn, Sitz 1 elf', () => {
-    const p = neu('build');
+  it('Build-Tisch von vorher: Sitz 0 zehn, Sitz 1 elf', () => {
+    const p = neu('build', VORGABE_ALT);
     assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 11 });
     assert.equal(p.regeln.barrierenZuschlagSitz1, 1);
     // Die Tabelle steht nicht im Snapshot, nur was sie festgelegt hat.
@@ -140,12 +149,12 @@ describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
     let n = 0;
     while (!p.fertig && n++ < 600) p = fuehreAus(p, p.dran, botZug(sichtFuer(p, p.dran)));
     assert.equal(p.fertig, true);
-    const gebaut1 = 11 - p.barrierenUebrig[1]!;
-    assert.ok(gebaut1 >= 0 && gebaut1 <= 11);
+    const gebaut1 = 7 - p.barrierenUebrig[1]!;
+    assert.ok(gebaut1 >= 0 && gebaut1 <= 7);
   });
 
   it('gilt auch als Einzelfeld ohne Tabelle (ein selbstgebauter Tisch)', () => {
-    const p = neu('build', { ...OHNE_AUSGLEICH, barrierenZuschlagSitz1: 2 });
+    const p = neu('build', { ...OHNE_AUSGLEICH_ALT, barrierenZuschlagSitz1: 2 });
     assert.deepEqual(p.barrierenUebrig, { 0: 10, 1: 12 });
   });
 
@@ -156,7 +165,7 @@ describe('Ausgleich: Mauerzuschlag fuer Sitz 1', () => {
 
   it('Gegenprobe: ein Tisch ohne Tabelle bleibt bei gleichem Vorrat und ohne neue Schluessel', () => {
     for (const variante of ['build', 'extreme'] as const) {
-      const p = neu(variante, OHNE_AUSGLEICH);
+      const p = neu(variante, variante === 'build' ? OHNE_AUSGLEICH_ALT : OHNE_AUSGLEICH);
       assert.equal(p.barrierenUebrig[0], p.barrierenUebrig[1], variante);
       assert.equal('barrierenZuschlagSitz1' in p.regeln, false, variante);
     }
@@ -254,7 +263,7 @@ describe('Ausgleich: Punktzuschlag fuer Sitz 1', () => {
     for (const p of [
       endstand(neu('klar', OHNE_AUSGLEICH), 28, 28),
       endstand(neu('nebel'), 28, 28),
-      endstand(neu('build'), 28, 28),
+      endstand(neu('build', VORGABE_ALT), 28, 28),
       endstand(neu('extreme'), 28, 28),
     ]) {
       assert.equal(sieger(p), null, p.regeln.variante);
@@ -328,14 +337,38 @@ describe('Ausgleich: Fingerabdruecke der Bot-Partie mit voller Vorgabe', () => {
     'extreme/2': '4d81a676c7f86de0',
     'extreme/42': '618fcc8232c581d6',
   };
+  /*
+   * Dieselben Partien mit der Vorgabe ab dem 06.12.2026: Build mit sechs
+   * Mauern, neun freien Zuegen und Startstern, gelockerte Mauerregel, `ende: 'entschieden'`
+   * im Regelsatz. Klar verschiebt sich NUR ueber diesen einen neuen Schluessel
+   * in `regeln` (gespielt wird hier ohne Auto-Ende) — die Werte oben, mit der
+   * alten Vorgabe gerechnet, gelten weiter fuer jeden Tisch von vorher.
+   */
+  const ERWARTET_NEU: Record<string, string> = {
+    'klar/c0ffee1234567890abcdef0123456789': '9ff39636cc1f3cf9',
+    'klar/1': 'a6b67cc2da394f3e',
+    'klar/2': '4c71ed5da95784c3',
+    'klar/42': '139174fce223b4e1',
+    'build/c0ffee1234567890abcdef0123456789': '825ca08b6c49cc93',
+    'build/1': '7e06d1ff2696667e',
+    'build/2': 'da00e1336077c0f6',
+    'build/42': '03d70049dff91fe6',
+    'extreme/c0ffee1234567890abcdef0123456789': '3c5e71dfb1b93164',
+    'extreme/1': 'a5ff5df691ae7c07',
+    'extreme/2': 'fc59c7bf5a8e597e',
+    'extreme/42': '83061520bce9d485',
+  };
   const hash = (x: unknown): string =>
     createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 
-  for (const [schluessel, erwartet] of Object.entries(ERWARTET)) {
-    it(`${schluessel}: dieselbe Bot-Partie`, () => {
+  for (const [vorgabe, regeln, tabelle] of [
+    ['bis 06.12.2026', VORGABE_ALT, ERWARTET],
+    ['ab 06.12.2026', DEFAULT_REGELN, ERWARTET_NEU],
+  ] as const) for (const [schluessel, erwartet] of Object.entries(tabelle)) {
+    it(`${schluessel} (Vorgabe ${vorgabe}): dieselbe Bot-Partie`, () => {
       const [variante, saatText] = schluessel.split('/') as [FillerVariante, string];
       const saat = /^\d+$/.test(saatText) ? Number(saatText) : saatText;
-      let p = erstellePartie({ ...DEFAULT_REGELN, variante }, [0, 1], saat);
+      let p = erstellePartie({ ...regeln, variante }, [0, 1], saat);
       let n = 0;
       // Ohne Auto-Ende: Der Abdruck haelt den Stand von vorher fest; dass das
       // Auto-Ende nur vorwegnimmt, prueft auto-ende.test.ts.

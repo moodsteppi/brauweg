@@ -37,7 +37,9 @@ import {
   startEcke,
   vonIrgendwemErreichbareFreie,
 } from '../src/partie.js';
-import { AUFBAU_JE_SPIELART, DEFAULT_REGELN, type FillerRegeln, pruefeRegeln } from '../src/regeln.js';
+import { AUFBAU_JE_SPIELART, type FillerRegeln, pruefeRegeln } from '../src/regeln.js';
+// Tische von vor dem 06.12.2026 (test/vorher.ts): Diese Tests halten deren Regeln fest.
+import { VORGABE_ALT } from './vorher.js';
 
 const SP = 6;
 const ZE = 5;
@@ -89,7 +91,7 @@ const angeboten = (p: FillerPartie, sitz: number): Set<string> =>
 // ---------------------------------------------------------------------------
 
 describe('Regel 1: faire Startecken (Extreme)', () => {
-  const EXTREME = { ...DEFAULT_REGELN, variante: 'extreme' } as const;
+  const EXTREME = { ...VORGABE_ALT, variante: 'extreme' } as const;
   /** Hexsaaten wie vom Server, fest und reproduzierbar. */
   const saaten = Array.from({ length: 400 }, (_, i) =>
     ((i * 2654435761) >>> 0).toString(16).padStart(8, '0').repeat(4),
@@ -102,7 +104,7 @@ describe('Regel 1: faire Startecken (Extreme)', () => {
 
   it('steht im Regelsatz einer neuen Extreme-Partie, nicht in Build', () => {
     assert.equal(erstellePartie(EXTREME, [0, 1], saaten[0]!).regeln.faireEcken, true);
-    const build = erstellePartie({ ...DEFAULT_REGELN, variante: 'build' }, [0, 1], saaten[0]!);
+    const build = erstellePartie({ ...VORGABE_ALT, variante: 'build' }, [0, 1], saaten[0]!);
     assert.equal(build.regeln.faireEcken, undefined);
   });
 
@@ -325,7 +327,7 @@ describe('Regel 4: zwei Mauern je Feld, Rand zaehlt mit (nur Extreme)', () => {
   it('Build bleibt ohne diese Regel', () => {
     const p = stellung('build', { 0: [24], 1: [5] });
     assert.ok(angeboten(p, 0).has(kante(0, 1)), 'Build mauert auch an der Ecke');
-    const build = erstellePartie({ ...DEFAULT_REGELN, variante: 'build' }, [0, 1], 3);
+    const build = erstellePartie({ ...VORGABE_ALT, variante: 'build' }, [0, 1], 3);
     assert.equal(build.regeln.mauernJeFeld, undefined);
   });
 
@@ -345,8 +347,8 @@ describe('Regel 4: zwei Mauern je Feld, Rand zaehlt mit (nur Extreme)', () => {
     // ohne `mauernJeFeld` — der Server hat sie beim Aufmachen festgeschrieben.
     const { mauernJeFeld: _a, ...alterAufbau } = AUFBAU_JE_SPIELART.extreme;
     void _a;
-    const alt = { ...DEFAULT_REGELN, variante: 'extreme' as const, aufbauJeSpielart: { extreme: alterAufbau } };
-    const neu: FillerRegeln = { ...DEFAULT_REGELN, variante: 'extreme' };
+    const alt = { ...VORGABE_ALT, variante: 'extreme' as const, aufbauJeSpielart: { extreme: alterAufbau } };
+    const neu: FillerRegeln = { ...VORGABE_ALT, variante: 'extreme' };
 
     /** Nach der mauerfreien Eroeffnung: die angebotenen Kanten an einem freien Eckfeld. */
     const anFreierEcke = (regeln: FillerRegeln, saat: string): number => {
@@ -373,7 +375,7 @@ describe('Regel 4: zwei Mauern je Feld, Rand zaehlt mit (nur Extreme)', () => {
   });
 
   it('steht im Regelsatz einer neuen Extreme-Partie und ueberlebt den Snapshot', () => {
-    const p = erstellePartie({ ...DEFAULT_REGELN, variante: 'extreme' }, [0, 1], 'ab'.repeat(16));
+    const p = erstellePartie({ ...VORGABE_ALT, variante: 'extreme' }, [0, 1], 'ab'.repeat(16));
     assert.equal(p.regeln.mauernJeFeld, 2);
     const zurueck = filler.deserialize(JSON.parse(JSON.stringify(filler.serialize(p))));
     assert.equal(zurueck.regeln.mauernJeFeld, 2);
@@ -381,7 +383,7 @@ describe('Regel 4: zwei Mauern je Feld, Rand zaehlt mit (nur Extreme)', () => {
   });
 
   it('prueft die Zahl und den Schalter im Regelsatz', () => {
-    const extreme = { ...DEFAULT_REGELN, variante: 'extreme' };
+    const extreme = { ...VORGABE_ALT, variante: 'extreme' };
     assert.deepEqual(pruefeRegeln(extreme), []);
     assert.ok(pruefeRegeln({ ...extreme, mauernJeFeld: 5 }).some((x) => x.path === 'mauernJeFeld'));
     assert.ok(pruefeRegeln({ ...extreme, mauernJeFeld: 'zwei' }).length > 0);

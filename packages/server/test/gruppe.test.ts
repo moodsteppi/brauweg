@@ -128,6 +128,29 @@ test('wer lange nicht nachfragt, fällt aus der Gruppe', async (t) => {
   assert.deepEqual(stand.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert'], 'Cara hat seit dem Beitritt nicht mehr nachgefragt');
 });
 
+test('Einladender teilt den Code über eine andere App: eine Minute Stille wirft ihn nicht raus, wenn jemand beitritt (06.12.2026)', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  // Anna ist zum Teilen in WhatsApp, ihr Start-Reiter fragt nicht nach.
+  a.spule(90_000);
+  assert.equal((await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
+  a.spule(10_000);
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(beiBert.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert'], 'Anna ist noch da, die Gruppe besteht');
+});
+
+test('Während die Gruppe online sucht, kommt niemand mehr herein — sonst bliebe er beim fertigen Tisch zurück', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 200);
+  const beitritt = await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal(beitritt.statusCode, 409);
+  assert.match(beitritt.body, /startLaeuft/);
+});
+
 test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle sehen den Tisch', async (t) => {
   const a = await setup();
   t.after(() => a.close());
@@ -191,6 +214,24 @@ test('Mau-Mau mit Bots: die gewählte Tischgröße gilt, ohne Wahl die Suchgrö�
   const vier = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'maumau', art: null, auffuellen: 'bots' });
   assert.equal(vier.statusCode, 200, vier.body);
   assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
+});
+
+test('Farbduell „Zu viert": Extreme mit vier Sitzen über die Gruppe, andere Spielarten nicht', async (t) => {
+  // Niklas, 06.12.2026: eigener fünfter Knopf im Modus-Dialog. Vier steht bei
+  // Filler nicht in `seatCounts`, sondern in `sitzeNurMitRegelsatz`.
+  const a = await setup();
+  t.after(() => a.close());
+  const arten = (await a.rufe(a.anna, 'GET', '/api/games/filler/spielarten')).json() as {
+    spielarten: { id: string; config: unknown }[];
+  };
+  const extreme = arten.spielarten.find((x) => x.id === 'extreme')!;
+  const vier = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'filler', art: 'extreme', config: extreme.config, auffuellen: 'bots', sitze: 4 });
+  assert.equal(vier.statusCode, 200, vier.body);
+  assert.equal((await tableWithSeats(a.ctx.db, (vier.json() as GruppenSicht).tisch!.id)).table.seats, 4);
+  // Nebel trägt keine vier Sitze — der Tischbau weist es ab, statt still zu zweit zu bauen.
+  const nebel = arten.spielarten.find((x) => x.id === 'nebel')!;
+  const falsch = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'filler', art: 'nebel', config: nebel.config, auffuellen: 'bots', sitze: 4 });
+  assert.notEqual(falsch.statusCode, 200, falsch.body);
 });
 
 test('Rundenzahl wählbar: Doppelkopf zu acht Runden, eine unpassende Zahl fällt auf die Vorgabe', async (t) => {
@@ -498,7 +539,7 @@ test('Home startet die eingestellten Varianten nach fünf Sekunden an einem lauf
   for (const [spiel, art] of [
     ['doppelkopf', 'normal'], ['wizard', 'profi'], ['cambio', 'hart'], ['feldherr', null],
     ['skat', 'klassisch'], ['mememory', null], ['tafelrunde', null], ['partykiste', 'turnier'],
-    ['brobluff', null], ['dreckbro', null], ['golf', 'piratenbucht'], ['filler', 'extreme'], ['eiland', 'nebel'],
+    ['brobluff', null], ['dreckbro', null], ['golf', 'piratenbucht'], ['filler', 'extreme'], ['eiland', 'klar'],
     ['easypoker', 'abend'], ['brochess', 'blitz'], ['kegeln', 'kurz'],
   ] as const) {
     await t.test(spiel, async () => {

@@ -41,7 +41,9 @@ export function BroEinstieg({
           ? "Playground auf diesem Gerät."
           : spiel === "kegeln"
             ? "Auf diesem Gerät, allein oder gegen Bots."
-            : "Auf diesem Gerät gegen Bots.",
+            : spiel === "kart"
+              ? "Normales Rennen auf diesem Gerät."
+              : "Auf diesem Gerät gegen Bots.",
       icon: "solo",
       klick: solo,
     },
@@ -84,13 +86,15 @@ export function BroEinstieg({
               Auf den Handys „Ich bin bereit“ tippen. Der Gastgeber startet.
             </li>
           </ol>
-          <h3>{spiel === "building" ? "Bro Building Battle" : spiel === "kegeln" ? "Pinguin-Kegeln" : "BroTanks"}</h3>
+          <h3>{spiel === "building" ? "Bro Building Battle" : spiel === "kegeln" ? "Pinguin-Kegeln" : spiel === "kart" ? "Pinguin-Kartrennen" : "BroTanks"}</h3>
           <p>
             {spiel === "building"
               ? "Verschiebe und drehe die Teile. Erreiche 16 Meter und halte deinen Turm drei Sekunden im Ziel. Ein erhaltenes Item setzt du ein, bevor du weiterbaust."
               : spiel === "kegeln"
                 ? "Zieh am Handy nach unten und lass los: Je weiter, desto schneller die Kugel. Der Drall-Regler biegt sie hinten auf der Bahn ab. Ein Strike zählt die nächsten zwei Würfe dazu, ein Spare den nächsten."
-                : "Stelle Winkel und Stärke ein, wähle eine Waffe und feuere. Achte auf den Wind. Fahren und taktische Items helfen dir, deinen Panzer im Spiel zu halten."}
+                : spiel === "kart"
+                  ? "Der große Bildschirm zeigt das Rennen, für jeden ein eigener Ausschnitt. Am Handy lenkst du mit den Pfeilen oder durch Neigen, DRIFT gehalten lädt einen Turbo, Item wirft, was du eingesammelt hast. Freie Plätze fahren Bots."
+                  : "Stelle Winkel und Stärke ein, wähle eine Waffe und feuere. Achte auf den Wind. Fahren und taktische Items helfen dir, deinen Panzer im Spiel zu halten."}
           </p>
           <p className="br-leise">
             Du kannst den Controller hochkant oder quer halten.

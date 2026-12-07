@@ -126,10 +126,7 @@ export default {
   'shop.edelsteine-gross': 'Kiste Edelsteine',
   'shop.vip-pass': 'VIP-Pass',
   'shop.season-pass': 'Season Pass',
-  // --- Spielpakete: Namen der Ware (inhaltspakete.ts). Der Kursname selbst
-  // kommt in der Golf-Lobby vom Modul; hier steht er nur fuer das Regal.
-  'golf-kurs.flipperhalle': 'Golf-Kurs Flipperhalle',
-  'golf-kurs.profi': 'Golf-Kurs Profi',
+  // --- Spielpakete: Namen der Ware (inhaltspakete.ts).
   'party-paket.weihnachten': 'Partykiste: Weihnachten',
   'party-paket.jga': 'Partykiste: JGA',
 

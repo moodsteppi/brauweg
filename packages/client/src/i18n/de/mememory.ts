@@ -69,9 +69,6 @@ export default {
   'mememory.suche.titel': 'Mitspieler suchen',
   'mememory.suche.unter': 'Mememory · Online Match',
   'mememory.suche.abbrechen': 'Suche abbrechen',
-  'mememory.suche.allein': 'Noch niemand sonst - bleibt es dabei, wird mit Bots aufgefüllt.',
-  'mememory.suche.gefunden.eins': '{n} Spieler gefunden',
-  'mememory.suche.gefunden.mehr': '{n} Spieler gefunden',
 
   'mememory.fehler.suche': 'Die Suche ist fehlgeschlagen. Noch einmal versuchen?',
   'mememory.fehler.sucheBeendet': 'Die Suche wurde beendet. Noch einmal versuchen?',
@@ -84,8 +81,9 @@ export default {
   'mememory.warten.verbindung': 'Verbindung wird aufgebaut…',
   'mememory.warten.botStaerke': 'Spielstärke der Bots',
 
-  'mememory.tisch.ki': 'KI',
+  'mememory.tisch.ki': 'Gegner',
   'mememory.tisch.du': 'Du',
+  'mememory.tisch.beginnt': '{name} beginnt',
   'mememory.tisch.sitz': 'Sitz {n}',
   'mememory.tisch.verlassen': 'Spiel verlassen',
   'mememory.tisch.stapel': 'Karten warten auf dem Stapel',

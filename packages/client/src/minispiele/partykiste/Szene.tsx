@@ -23,11 +23,12 @@ import './szenen.css';
  * szenen.css.
  */
 /*
- * Ohne gemaltes Banner: Die Regel-Karte von Anfang an, Wellenlaenge und
- * Zeitstrahl (06.12.2026), bis ihre Banner bestellt und geliefert sind — ein
- * `<img>` auf eine Datei, die es nicht gibt, sieht nach Fehler aus (CLAUDE.md).
+ * Ohne gemaltes Banner: die Regel-Karte — ein `<img>` auf eine Datei, die es
+ * nicht gibt, sieht nach Fehler aus (CLAUDE.md). Ein neues Minispiel steht
+ * hier, bis sein Banner geliefert ist (Wellenlaenge und Zeitstrahl bekamen
+ * ihres am 06.12.2026, docs/ASSETS-PARTYKISTE-EINZEL.md).
  */
-const OHNE_BANNER: ReadonlySet<PartyMinispiel> = new Set<PartyMinispiel>(['regelkarte', 'wellenlaenge', 'zeitstrahl']);
+const OHNE_BANNER: ReadonlySet<PartyMinispiel> = new Set<PartyMinispiel>(['regelkarte']);
 
 export function Szene({ art }: { art: PartyMinispiel }): React.JSX.Element {
   return (

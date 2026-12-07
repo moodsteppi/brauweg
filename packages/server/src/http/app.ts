@@ -2260,11 +2260,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .select({ anzahl: sql<number>`count(distinct ${s.tableSeat.accountId})::int` })
       .from(s.tableSeat)
       .innerJoin(s.gameTable, eq(s.tableSeat.tableId, s.gameTable.id))
+      // Hausspieler (hausrunden.ts) sind Bots mit Konto — keine Aktiven.
+      .innerJoin(s.account, eq(s.tableSeat.accountId, s.account.id))
       .where(
         and(
           eq(s.gameTable.gameId, gameId),
           sql`${s.gameTable.status} in ('waiting','running')`,
-          sql`${s.tableSeat.accountId} is not null`,
+          eq(s.account.hausspieler, false),
         ),
       );
     return reply.send({ aktiv: zeile?.anzahl ?? 0 });
@@ -2280,10 +2282,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .select({ anzahl: sql<number>`count(distinct ${s.tableSeat.accountId})::int` })
       .from(s.tableSeat)
       .innerJoin(s.gameTable, eq(s.tableSeat.tableId, s.gameTable.id))
+      .innerJoin(s.account, eq(s.tableSeat.accountId, s.account.id))
       .where(
         and(
           sql`${s.gameTable.status} in ('waiting','running')`,
-          sql`${s.tableSeat.accountId} is not null`,
+          eq(s.account.hausspieler, false),
         ),
       );
     return reply.send({ aktiv: zeile?.anzahl ?? 0 });
@@ -2874,7 +2877,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       await deps.runtime.verwirf(tableId);
     } else {
       const { table } = await tableWithSeats(deps.db, tableId);
-      if (table.status === 'running' && (table.gameId === 'wuerfelglanz' || endgueltig)) {
+      if (table.status === 'finished' || table.status === 'abandoned') {
+        // Schon vorbei: Wer hier verlassen will, ist schon draussen. Die Startseite haelt den
+        // Banner vom letzten Laden und schickt das X auch fuer einen Tisch, den der Zurueck-Pfeil
+        // auf einem anderen Weg geschlossen hat oder der zu Ende ist — `leaveLobby` antwortete
+        // darauf 409 `tableAlreadyStarted`, und die Startseite meldete „Der Tisch liess sich
+        // nicht verlassen“ (Filler-Ueberarbeitung Punkt 7, 06.12.2026, auf Staging nachgestellt).
+      } else if (table.status === 'running' && (table.gameId === 'wuerfelglanz' || endgueltig)) {
         // Ein Bot uebernimmt den Sitz fuer den Rest der Partie (`markLeft`), die Strafe bucht
         // das Ende der Partie. Vermerkt wird es am Sitz, sonst boete die Startseite den Tisch
         // gleich wieder als „Weiterspielen“ an (Test Robin und Tom, 05.12.2026).

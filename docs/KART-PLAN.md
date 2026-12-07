@@ -12,6 +12,7 @@ Entwurf vom 06.12.2026 nach der ersten Probe (#616). Das hier ist der Bau-Prompt
 - **Items:** die 8 aus Abschnitt 4.
 - **Musik:** selbst komponiert per Code (WebAudio), eine Melodie je Welt.
 - **Bremse:** kleiner Knopf, der auch rückwärts fährt.
+- **Format:** nur quer (Pop-up 06.12. mittags). Links lenken, rechts Drift und Item. Hochkant hält das Rennen an und bittet ums Drehen.
 - **Freigaben:** Robin will keine einzelnen Freigaben. Wir bauen durch, zeigen Proben und Bilder und fragen per Pop-up.
 
 ## 1. Was es werden soll
@@ -39,6 +40,8 @@ Bisher reißt der Drift sofort scharf ein. Neu soll er so laufen:
 - **Gas automatisch.** Dazu ein kleiner Knopf zum **Bremsen und Rückwärtsfahren**, damit man an einer Wand nie feststeckt.
 - **Gelände:** Neben der Strecke bremsen Gras, Sand und Schnee, auf Eis gibt es weniger Grip. Wer in Lava, Wasser oder Wolkenloch fällt, wird von der **Rettungsmöwe** zurückgetragen (rund 2 s Verlust).
 - **Sprünge:** Absprung von Kanten und Schanzen. Wer in der Luft den Drift-Knopf antippt, macht einen **Trick** und bekommt bei der Landung Schub.
+- **Hüpfer (seit 06.12. abends):** Drift antippen ist ein echter kleiner Sprung (rund 0,3 s Luft, `HUEPF_VY`), die Driftseite steht beim Abheben fest. Ein flacher Hüpfer gibt keinen Schub. Wer aber an einer Schanze oder Kante hüpft, fliegt höher und bekommt bei der Landung den Trick-Schub. Bots nutzen das an den Schanzen der Hauptstrecke.
+- **Aufblitzen beim Schub:** Setzt ein Schub ein, leuchtet das Kart kurz in der Farbe der Driftstufe (sonst Gold) auf, mit einem Schein drumherum; solange er läuft, flackert es leicht. Der Fahrer leuchtet nicht mit, weil sich alle Pinguine seine Stoffe teilen.
 - **Gleiter:** An großen Abgründen geht ein Rampenring auf, darüber klappt ein **Pinguin-Gleitschirm** aus. Man lenkt in der Luft, steigt über Aufwindfelder auf und landet weich.
 - **Windschatten:** Wer dicht hinter einem anderen fährt, lädt einen kleinen Schub.
 - **Startturbo:** Wer im richtigen Moment der Ampel Gas gibt, bekommt Schub, wer zu früh drückt, dreht durch.
@@ -77,13 +80,17 @@ Eine Strecke bleibt eine Spline, bekommt aber mehr Möglichkeiten.
 Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht etwa 1.200–1.600 Einheiten Weg. Ein Rennen hat 3 Runden und dauert also rund 3 Minuten.
 
 ### Die Strecken (Golf-Welten)
-1. **Burghof-Ring** (Neubau, länger):
-   - Start auf dem Marktplatz, durch die Gassen mit Marktständen.
+1. **Burghof-Ring** (Neubau, länger; seit dem Abend des 06.12. rund 1.800 Einheiten, gut 65 s je Runde):
+   - Start auf dem Vorplatz, die Startgerade zielt aufs Burgtor (Robin: „man fährt erst Richtung Burg").
    - Durchs Burgtor, durch den Burghof und durch die Halle mit Rittern als Zuschauern (Tunnel).
    - Aus dem Turmfenster über eine Schanze auf die Mauerkrone.
    - Spirale runter, über die Zugbrücke mit Fallgitter.
    - Gleiter über den Burggraben.
    - Feldweg mit Heuwagen und Abkürzung durch die Scheune.
+   - **Kuhweide** (Robin: „Felder mit Weiden … die Kühe"): zwei Kuppen, Holzzaun statt Stroh, Kühe trotten über den Weg und grasen mitten darauf (Treffer = kurzer Dreher, „Muh!"), Herde hinter dem Zaun, Windmühle an der Haarnadel (`buehne/Weide.tsx`).
+   - Holzbrücke über den Fluss, Marktplatz mit Ständen, Gassen-Schikane, bergauf zum Vorplatz mit rollenden Fässern.
+   - Festschmuck wie im Konzeptbild: Wimpelketten über Vorplatz, Markt und Gasse, Fahnenmasten mit Bannern (`buehne/Festschmuck.tsx`), goldeneres Licht als beim Golf-Burghof.
+   - Dichtere Ränder (`buehne/Rand.tsx`): Jeder dritte Platz der Strohreihe auf Feld, Weg und Markt ist ein Blumenbusch, die Felder säumt dahinter ein Holzzaun.
 2. **Piratenbucht:**
    - Strandkurven, Holzstege über Wasser, Kanonenkugeln.
    - Abkürzung durch die Schmugglerhöhle.
@@ -107,7 +114,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
 
 ## 4. Items (eigene, 8 Stück)
 
-Die Item-Würfel sind Eiskristalle. Wer weiter hinten fährt, bekommt stärkere Items, und je Platz gilt eine eigene Tabelle.
+Die Item-Würfel sind Eiskristalle: gemalte Seiten mit Kristallkante und Eisblume, glühender Kern, Lichtfleck auf der Fahrbahn und Glitzerfunken (`buehne/Bewegtes.tsx`). Im Item-Fach und auf dem Item-Knopf stehen gezeichnete Bilder nach dem Konzeptbild (`ItemBild.tsx`, SVG), keine Emojis. Wer weiter hinten fährt, bekommt stärkere Items, und je Platz gilt eine eigene Tabelle.
 
 | Item | Wirkung | Wer bekommt es |
 | --- | --- | --- |
@@ -132,7 +139,7 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 ## 6. Fahrer und Karts
 
 - **Fahrer:** der eigene 3D-Pinguin mit dem Skin aus dem Spind. Die Bots tragen andere Skins.
-- **Kart:** Grundkart wie in der Probe. Farbe und Teile sind später ein Shop-Thema.
+- **Kart:** seit Grafik G2 ein Tripo-Modell nach dem Kart-Blatt (Holz, Messing, goldener Fisch, Ledersitz, ein Auspuff), `public/kart/kart.glb`. Alle Karts tragen die Originalfarben; eine Spielerfarbe als Lasur gab es kurz, Robin hat sie am 06.12.2026 wieder herausgenommen („gibts in echt ja auch nicht“, die Optik litt). Ein kleines Fähnchen in Spielerfarbe wäre die Alternative, vorerst ohne. Farbe und Teile sind später ein Shop-Thema.
 - **Fahrerwerte:** keine, alle Karts sind gleich, damit online nur das Können zählt.
 
 ## 7. Bildschirm und Klang
@@ -170,8 +177,100 @@ Jeder Schnitt wird nach staging gemergt. Dazu eine Probe und ein Bild für Robin
 8. **Piratenbucht, Eisberg, Vulkangipfel.** Damit ist Pokal Eins fertig.
 9. **Feinschliff:** Leistung am iPhone, Vorschau-Flug, Siegerpodest.
 
-Prüfen je Schnitt:**
+**Stand 06.12.2026:** Schnitt 1 (#619), 2+3 (#620), 4 (#621, Items, Mini-Karte) und 5 (#624, Skin, Klang, Musik) sind auf staging, dazu die längere Runde mit Kuhweide und Festschmuck, Hüpfer und Power-up-Bilder (#629). Schnitt 6 (Online) folgt mit dem PR `kart/online`. Weiter mit Schnitt 7 (Pokal, Zeitfahren).
+
+**Schnitt 6 im Kurzen (Online):**
+- **Modul `game-kart`** (Echtzeit wie Golf: `currentActor` null, `legalActions` leer). Es verwahrt nur Saat, Sitze, Bereit-Meldungen, Start, Zielzeiten und den Endstand. Zielzeiten prüft es: drei Runden, jede ≥ 30 s, Summe = Gesamtzeit. Bot-Ziele darf jedes Gerät melden, die erste Meldung zählt. Punkte 10-8-6-5-4-3-2-1, 30 XP je Rennen.
+- **Startfrist:** Gestartet wird, wenn alle Menschen „Bereit!“ getippt haben, spätestens nach 25 s. Die Plattform verschiebt eine einmal gestellte Schaupausenfrist nicht. Deshalb nimmt ihr Ablauf bei einem schon laufenden Rennen nur `startFrist` weg, erst danach läuft die Stillstandsfrist (2,5 min je Runde plus 2 min, bei drei Runden 9,5 min). Vorher schloss sie das Rennen drei Sekunden nach LOS ab.
+- **Kartfunk** (`kartfunk` im Gateway, am Modul vorbei): Jedes Gerät funkt sein Kart 15-mal je Sekunde (34 Zahlen je Kart, `funk.ts`). Das Gerät mit dem kleinsten menschlichen Sitz fährt die Bots und funkt sie mit. Ein Mensch, der geht, fährt dort als Bot weiter.
+- **Ferne Karts** werden mit 0,15 s Verzug zwischen zwei Funkständen eingeblendet (Uhrversatz je Absender geschätzt). Für sie rechnet das Gerät nichts: keine Treffer, kein Item, bei Stößen weicht nur das eigene Kart. Gezündete Items gehen als Ereignis mit und fliegen überall, treffen lässt sich jeder auf seinem eigenen Gerät.
+- **Online hält nichts an:** Hochkant zeigt nur die Bitte ums Drehen, die Uhr läuft weiter. Ein verdeckter Tab bleibt dagegen stehen, sein Kart fällt zurück (offen).
+- **Bildschirm** `screens/Kartrennen.tsx`: Quick-Play (Vierertisch, Bots füllen auf), allein gegen Bots (ohne Server, wie die Probe) und Freundestisch für 2–8 mit Code. Dazu Warteraum, Bereit-Blatt mit Aufstellung und Endstand vom Server. Bühne und Steuerung teilen Probe und Online (`Rennbild.tsx`).
+- **Spieleliste:** Echtzeit-Reihe und Moduswahl der Startseite, Banner `hub/banner-kart.webp` (aus `entwuerfe/kartrennen/roh/a-burghof.png`). `FREIGABE`: web spielbar, App bald (iPhone-Leistung erst in Schnitt 9).
+- **Noch offen:** Trophäen und Bestzeiten (Schnitt 7), Vertragstest `src/vertrag/` für die Sicht, Prüfung mit zwei echten Handys. Wer neu lädt und an den Tisch zurückkehrt, startet sein Kart wieder an der Ampel: Den eigenen Stand verwahrt niemand. Abhilfe wäre ein Funkstand des Gastgebers für das zurückgekehrte Kart.
+
+**Schnitt 5 im Kurzen:**
+- **Skin als Fahrer:** Die Skins gibt es nur als 2D-Bildfolgen. Deshalb trägt der Fahrer je Skin Hut, Schal, Fliege oder Brille als Körper an Kopf- und Rumpfknochen (`buehne/Skinteile.tsx`). Seit G3 ist der Fahrer der Werkstatt-Pinguin ohne Golfkappe; das Umfärben der Kappe (`kappeAb`) ist entfallen. Bots tragen die übrigen Skins, die Ergebnisliste zeigt die Porträts.
+- **Klang** (`klang.ts`): alles WebAudio, keine Dateien. Motor nach Tempo, Drift-Quietschen, Stufen-Ping, Schub, Ampel, Items, Treffer (fremde nach Abstand), Runden, Zielfanfare.
+- **Musik:** ein Tanz in D-Dorisch als Sequencer, in der letzten Runde schneller. Während des Rennens schweigt die Plattformmusik.
+- Regler aus `brauweg.klang`. `hoerprobe()` nimmt alles offline auf (Hördatei für Robin).
+- Entwicklung: `?skin=<figur>` und `?nah` (Kamera dicht am Fahrer).
+
+**Prüfen je Schnitt:**
 - Tests grün, `tsc` sauber.
 - Ein ganzes Rennen mit `?auto` im Browser gefahren.
 - Bilder an Robin.
 - Am iPhone fahren kann nur Robin, das steht offen in der Meldung.
+
+## 10. Grafik-Plan (AAA-Fun-Racer-Look, ab 06.12.2026)
+
+Robin will den Look eines AAA-Fun-Racers. Fahrdynamik und Strecke bleiben, geändert wird nur die Grafik. Die Vorstellung mit allen Entscheidungen ist das Artefakt „Kartrennen: neuer Look“, Quelle und Bilder liegen unter `entwuerfe/kartrennen/vorstellung/`. Zielbilder: `roh/z1-kart-blatt.png` (Kart), `roh/z2-rennen-ziel.png` (Gesamtbild), `roh/z3-effekte.png` (Effekte).
+
+**Entschieden:** Look „weich & glänzend“ (goldene Stunde, satt, Glanz, Bloom, farbige weiche Schatten). Eigenes Holz-Messing-Kart über Tripo. Neuer Fahrer-Pinguin, erst ein Skin für alle. Drift-Funken Blau → Orange → Lila. Vermeiden fürs Handy: SSAO, SSR, DOF, Motion Blur, Schattenkaskaden.
+
+| Phase | Inhalt | Stand |
+| --- | --- | --- |
+| G1 | Licht und Nachbearbeitung | auf staging (#645) |
+| G2 | Kart über Tripo | auf staging (#646) |
+| G3 | Fahrer-Pinguin mit Rig, Bewegung im Spiel gerechnet | auf staging (#650) |
+| G4 | Effekte und Kamera (Funken, Flammen, Staub, Stauchen, Blickfeld) | auf staging (#652) |
+| G5 | Gelände, Gras und Deko aus Tripo (Häuserschlucht, Baumwände, Hänge) | auf staging (#653) |
+| G6 | iPhone-Leistung (Qualitätsstufen, Kachel-Culling, LOD, Leistungswächter) | auf staging (siehe unten) |
+
+**Burghof-Ring ist damit abgeschlossen** (Robin, 06.12. abends): grafisch weiter zu verfeinern lohnt nicht. Die nächste Strecke ist die **Wolkeninsel**, als von vorn geplante Map: hohe Häuser direkt an der Kante (nur Fassaden, die Kamera blickt nicht darüber), dazwischen offene Inseln mit Abgrund und Horizont, Inselsprünge über Luftröhren/Kanonen, Schanzen mit Gleiten und Wolken-/Regenbogenbrücken, Abschnitte gemischt (Himmelsstadt, Gärten, Ruine). Prinzip für jede neue Map: ein riesiges, früh sichtbares Ziel (z. B. eine Burg), auf das man zufährt und in das man dann wirklich hineinfährt.
+
+**Wolkeninsel (Probe seit 06.12. abends, `?strecke=wolkeninsel`):** Marktplatz-Start mit Blick nach Norden → Himmelsstadt (Häuserschlucht) → Messingkanone → Hängende Gärten mit Heckengang → Regenbogenbrücke ohne Geländer → Ruine → Gleitflug mit Aufwind → Wolkenburg (Zugbrücke, Torhaus, Thronhalle, Turm-Wendel, Wehrgang) → Burgbrücke zurück. Rund 1.816 Einheiten, in der Simulation 66–70 s je Runde, ohne Stürze. Im echten Kartrennen fährt man weiter nur den Burghof (`Kartrennen.tsx` fest).
+- **Strecke** (`strecken.ts`, `WOLKENINSEL`): neue Arten `stadt`, `garten`, `regenbogen`, `ruine`, `burg`, `kanone`; dazu `welt: 'wolke'` und `abgrund: -30`. Wer von einer Kante fällt, stürzt bis zum Abgrund ins Wolkenmeer, dann holt ihn die Rettungsmöwe. Der Regenbogen ist flach profiliert und 13 breit: Auf der Kuppe hüpfte das Kart sonst in die Luft, lenkte dort nur mit 0,4 und flog in der Kurve ab.
+- **Kanone** (`physik.ts`, `kanonenFlug`): ohne Steuern (Robin: reine Show). Die Bahn folgt der Mittellinie von der Mündung bis zur Landung, die Höhe ist ein Bogen (4·hoehe·t(1−t)). Ferne Karts brauchen kein neues Funkfeld, sie bekommen x/y/z wie immer.
+- **Bühne** (`buehne/Wolkenwelt.tsx`): statt Deko, Weide, Festschmuck und Rand. Wolkenmeer, Inselkiele unter jedem Fahrbahnstück (Querschnitt und runde Brocken, Felsbild gemalt), hohe Häuser an der Inselkante, Gärten, Ruine, Burg mit Ringmauer, ferne Inseln, Luftschiffe, Rauch beim Abschuss. `Strassenbau` verzweigt nach `welt` (Regenbogen- und Kiesbelag, keine Pfeiler, kein Gelände und Wasser). Eigenes Licht `WOLKENTAG`, Himmel ohne Land-Panorama.
+- **Modelle:** 31 neue Tripo-Modelle (HD v3.5, Ablauf wie G5) unter `public/kart/wolke/modelle`, ~11 MB, nur für diese Strecke geladen. Die Vorlagen liegen in `entwuerfe/kartrennen/tripo/wolke`. `deko.py` schiebt jetzt den Sockel zurück, den der meshopt-Überlauf über das Dach geklappt hatte (Ausgabe „UMGEKLAPPT“). Die Kanone hat die Mündung bei −Z und ist darum um 180° gedreht.
+- **Lehren:** Das Burghof-Glühen (Bloom ab 1,0) machte über dem sonnigen Wolkenmeer alles milchig, deshalb Bloom 0,22 erst ab 1,4. Tiefe Wolken-Sprites müssen mindestens 440 von der Streckenmitte weg sein, sonst fährt man durch weiße Wände. Eine Kanone auf der Fahrbahn sah gut aus, aber beim Abschuss steckte die Kamera im Rohr; jetzt stehen zwei Kanonen neben der Bahn.
+- **Offen:** Streckenwahl im echten Kartrennen. Burginsel innen weiter füllen. Ferne Fassungen (`_fern`) auch für Burg und Gärten. Leistung auf dem iPhone messen (11 MB Modelle, viele Scharen).
+
+**G1 Licht** (`buehne/Glanzlicht.tsx`): Alle Stellschrauben stehen im Objekt `GOLDENE_STUNDE`. Im Dev-Server überschreibt `?licht={…}` Teile davon. Die erste Probe war „komisch hell“, weil viel Füllicht, früher heller Dunst und ACES zusammenkamen. Jetzt gilt: Neutral-Tonemapping, wenig und kühles Füllicht, Dunst ab 150, Farbpass mit S-Kurve und Split-Toning, Bloom erst ab 1,0. Die Himmelskuppel (`Himmel.tsx`) färbt das mittagsblaue Golf-Panorama oben in den Abendverlauf ein.
+
+**G2 Kart** (`buehne/Karts.tsx`, Modell `public/kart/kart.glb`):
+1. Tripo Mehransicht aus drei Ausschnitten des Kart-Blatts (vorn, Seite, hinten), HD v3.5 mit 4K-PBR-Textur. Den Rauch vorher wegretuschieren, aber **nicht mit einem Farbkasten**: Tripo baut den Kasten als weißen Klotz mit.
+2. In Blender (`tools/3d-lokal/blender-4.5.17…`): **erst Ecken verschweißen** (der glTF-Import trennt sie an UV-Nähten, sonst reißt das Reduzieren dort weiße Spalten auf), dann von 2 Mio. auf ~16.800 Flächen reduzieren.
+3. Teile nach Ort und Texturfarbe trennen: In die dunklen Reifenflächen je Viertel einen Kreis legen, daraus die Räder bestimmen. Dazu das Lenkrad über seine Kranzebene und den Auspuff über einen Kasten. Den Klotz löschen, den Auspuff oben glatt abschneiden und mit einem Fächer in Reifenfarbe schließen.
+4. Maßstab 2,6 (Länge wie das alte Kart), Boden auf 0, +X vorn, Räder mit Ursprung in der Nabe. Texturen als 1024er-WebP, gesamt ~670 kB.
+Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schritt1 → klassen → teile → bauen → export; `shot.cjs` macht Spielbilder per Playwright mit GPU). Die Werte (Radorte, Radien) stehen in `entwuerfe/kartrennen/tripo/kart-info.json`, das rohe HD-Modell daneben.
+- **Lack (entfallen):** Ein Shader tönte das Holz in Spielerfarbe. Robin fand die Optik damit schlechter, seit G4 fahren alle Karts in den Tripo-Farben. Falls er zurückkommt: Jede Farbe braucht einen eigenen Programmschlüssel (`customProgramCacheKey`), sonst ruft three `onBeforeCompile` für den zweiten Stoff nicht auf.
+- **Bewegung:** Die Räder rollen nach Tempo. Vorderräder und Lenkrad schlagen nach der Drehgeschwindigkeit ein, das gilt auch für ferne Karts, deren Lenkung niemand funkt.
+
+**G3 Fahrer** (`buehne/Karts.tsx`, Modell `public/kart/fahrer.glb`, 276 kB): der Grundpinguin aus der Pinguin-Werkstatt (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern, Farben je Ecke).
+1. Skript `entwuerfe/pinguin3d/skripte/fahrer-kart.py` (Blender headless, Aufruf im Kopf der Datei): `aus/haut.ply` laden, auf 7.000 Flächen reduzieren, Augen, Glanzpunkte und Schnabel aus `aus/teile.json` mit wenigen Segmenten ins selbe Netz. Zwei Stoffe (Plüsch matt, Augen glänzend), keine Textur.
+2. Den Kopf um die Werkstatt-Kopfdrehung (3°) zurückdrehen: Im Kart schaut der Pinguin geradeaus.
+3. Fünf Knochen `wurzel`, `rumpf`, `kopf`, `flosse_l`, `flosse_r`. Die Gewichte setzt das Skript von Hand nach der bekannten Form (Kopf ab Kinnhöhe, Flossen als Kapsel um Ansatz und Spitze), weil Bone-Heat an den weich verschmolzenen Flossen unberechenbar ist.
+- **Bewegung** (`bewegeFahrer`, jedes Bild aus dem Kartzustand, nur bis 45 m zur Kamera): Flossen am Lenkrad gehen mit dem Einschlag gegenläufig auf und ab, der Rumpf lehnt in die Kurve (im Drift stärker), der Kopf schaut hinein, beim Schub lehnt er sich zurück. Bei Trick und Ziel jubelt er mit winkenden Flossen, schräg nach vorn oben: Senkrecht verschwinden sie im Kopf, der breiter ist als die Schultern, waagerecht hinter der Sitzwange.
+- **Sitz:** `FAHRER_SITZ` so, dass die Flossen den Lenkradkranz erreichen und der Kopf nicht hineinragt. Die Skin-Teile sind am Golf-Pinguin gemessen; eine Versatzgruppe je Knochen setzt sie an dieselbe Stelle am Körper.
+- **Prüfen:** `?nah` zeigt vor dem Start die Garage dicht am Fahrer. Das Startblatt deckt sie zur Hälfte ab, für Bilder blendet es das Playwright-Skript aus (`entwuerfe/kartrennen/tripo/skripte/garage.cjs`).
+
+**G4 Effekte und Kamera** (`buehne/Effekte.tsx`, eingebunden in `Karts.tsx` und `Kamera.tsx`; Vorlage `roh/z3-effekte.png`):
+- **Teilchen:** drei Pools mit je einem Zeichenaufruf für alle Karts: Glut (additiv), Sterne (additiv) und Wolke (normal, halb durchsichtig). Eigener Punkt-Shader, weil `PointsMaterial` nur eine Größe für alle kennt. Größe in Weltmetern, Ausblenden je Teilchen. Andere Karts sprühen nur bis 60 m zur Kamera.
+- **Drift:** Die Hinterräder bekommen einen Glühring in der Stufenfarbe (Blau → Orange → Lila), dazu Funken nach hinten und zur Seite, je Stufe mehr und größer. In der lila Stufe fliegen Sterne mit.
+- **Schub:** zwei Flammenkegel mit Verlaufs-Shader aus dem Auspuff, schräg nach hinten oben, dazu Glut. Tempolinien ziehen beim eigenen Schub an der Kamera vorbei, nur am Rand und oben, weil unten das eigene Kart fährt. Das Blickfeld +9° gab es schon.
+- **Landen:** Das Kart staucht sich und federt nach. Staub und Kamerastoß kommen nur nach echten Sprüngen (Fallgeschwindigkeit ab ~4 m/s), sonst zog der Hüpfer vor jedem Drift eine Dauerspur.
+- **Treffer:** eine weiße Wolke, Sterne kreisen über dem Kopf, solange der Dreher läuft, und die Kamera wackelt. **Wasser:** ein Platscher, wenn die Möwe ein Kart aus dem Wasser holt.
+- **Kamerastoß:** `kameraStoss` ist ein Modulobjekt statt React-Zustand. Die Kamera zittert um Blick- und Querachse, verschiebt sich aber nicht, sonst springt das eigene Kart im Bild.
+- **Prüfen:** `entwuerfe/kartrennen/tripo/skripte/drift.cjs` startet das Rennen mit Tasten und driftet nach 2,5 s links (Bilder je 0,7 s).
+
+**G5 Gelände und Deko** (`buehne/Gelaende.tsx`, `buehne/Deko.tsx`, Modelle `public/kart/modelle/*.glb`). Robin am 06.12. mit Vergleichsvideos: Das Grün war knallig, zwischen Fahrbahn und Kulisse lag leere Wiese, die Häuser waren zu klein, und die Kante zwischen Boden und gemaltem Panorama war hart. Gewählt hat er „Zonen dicht füllen“.
+- **Gelände statt Ebene:** ein Höhenfeld (Zelle 4, ±400 um die Streckenmitte). Der Abstand zu jeder Fahrbahn (Haupt- und Nebenweg) und zum Wasser kommt aus einer Abstandstransformation auf dem Gitter. Bis 20 hinter dem Rand bleibt der Boden flach, bis 62 steigen Böschungen an, dahinter ist er wellig. Zum Panorama hin (r 215–345) steigt ein Kamm, der die Naht verdeckt. **Der Kamm wird nahe jeder Fahrbahn abgeflacht:** Die Weide reicht bis r ≈ 260, dort stand er sonst als Decke über der Strecke. Am Wasser läuft der Boden flach aus. `gelaendeVon(strecke)` rechnet einmal je Strecke; Deko, Herde und Mühle stellen sich mit `hoehe(x, z)` auf den Hang (Deko nimmt die tiefste Stelle unter dem Fuß).
+- **Gras:** Die Wiesenkachel liefert nur noch die Zeichnung (Helligkeit relativ zu ihrem Mittel), der Farbton kommt aus Eckfarben: gelbgrün, Kuppen oliv, Senken satter, große Flecken. Ein Farbfaktor auf der Kachel allein macht sie nur heller, nie weicher. Die Grasstreifen am Rand bekommen dieselben Eckfarben (`einfaerben`), sonst sähe man ihre Kante.
+- **Deko aus Tripo:** 34 Modelle im Stil des Karts (Häuser, Taverne, Gildehaus, Kapelle, Turm, Stände, Pavillon, Heu, Blumen, Fässer, Karren, Bäume, Sonnenblumen, Vogelscheuche, Wachturm, Torhaus, Bergfried, Boot, Ballon). Ablauf: Bildblatt mit codex (`malen.sh`, 4×2-Raster), zuschneiden, Tripo HD v3.5 mit PBR, dann `entwuerfe/kartrennen/tripo/skripte/deko.py` (Ansicht zum Ausrichten, Export: Front nach glTF +Z, also −90°, reduzieren, auf Höhe 1 normen, WebP, **ohne meshopt**, weil `useModelle` keinen Decoder hat). `kursordner` nimmt dafür absolute Ordner (`/kart`).
+- **Füllung:** Gasse in zwei Häuserreihen (vorn 7,5–11 hoch, dahinter 10–14,5, Kapelle und Türme ragen darüber). Hinter den Marktständen eine Häuserreihe. Felder mit Sonnenblumen hinter dem Zaun, auf Feld, Weg und Weide Baumwände in zwei Reihen, die Hänge mit Wäldchen in Gruppen. Das Torhaus steht über der Tunneleinfahrt (`gradAus` legt lokal X an die Fahrbahn, der Durchgang läuft entlang Z, also +90°), der Bergfried in der Wendel. Boote auf dem Wasser, fünf Ballons am Himmel.
+- **Leichte Bäume:** `eiche_fern`/`tanne_fern` haben 1000 statt 4000–6000 Dreiecke, sonst kosteten die rund 1.300 Bäume mehr als die ganze Stadt. Die Szene liegt trotzdem bei mehreren Millionen Dreiecken: **G6 muss LOD, Teilung der Scharen nach Kacheln (Frustum-Culling je Kachel) und leichtere Heu-/Blumenmodelle bringen**, bevor das aufs iPhone geht.
+- **Prüfen:** `shot.cjs` (Playwright, 844 × 390) bei denselben Rennuhr-Sekunden wie vorher; ein Loch im Gelände zeigt sich als beiger Hintergrund.
+
+**G6 iPhone-Leistung** (`buehne/qualitaet.ts`, `buehne/Kachelschar.tsx`, `buehne/Leistung.tsx`):
+- **Stufen:** `hoch` (Rechner: dpr 1,5, Schatten 2048, volle Dichte, Sicht 520), `mittel` (Handy: dpr 1,25, Schatten 1024, 60 % Wald, Sicht 380), `niedrig` (wenig Speicher/Kerne: dpr 1, keine Schatten, kein Leuchten, 25 % Wald, Sicht 260). Geraten nach Gerät, `?qualitaet=` überschreibt.
+- **Kachelschar statt Modellschar:** Die Golf-`Modellschar` zeichnet alle Aufstellungen eines Modells in einem Aufruf ohne Culling. Hier je Modell und Kachel (70 × 70) eine eigene Schar mit Hülle, also wirft three ganze Kacheln hinter der Kamera und außerhalb des Schattenkastens weg. Ab 140 zur Kachelmitte zeigt sie die `_fern`-Fassung (2.000 Dreiecke), jenseits der Sicht nichts. Kleinkram (Heu, Fässer, Zuschauer …) endet bei 150.
+- **Leichter:** Häuser vorn 4.500 statt 8.000–9.000 Dreiecke, Eiche 3.500, Tanne 2.500, Stand 3.000, Heu/Blumen/Fässer 700–1.500. Golf-Zuschauer (94 Stück à 6.000!) und Mauerstücke als eigene Kart-Fassungen mit 1.400/1.200 (das Golf-Mauerstück ist auf Breite 1 genormt, daher `mass` × 0,61). Kühe aus vier statt 23 Teilen (ein Stoff mit Eckfarben, Fell über die Fleckentextur), Fallgitter als eine Geometrie.
+- **Schatten:** Die `_fern`-Modelle werfen keinen; `SchattenAn` (Glanzlicht) respektiert `userData.keinSchatten`.
+- **Leistungswächter:** misst nach 4 s je 2,5 s die Bildrate; unter 40 fps erst dpr in 0,25-Schritten bis 1, dann Leuchten aus, zuletzt Schatten aus (einmal ein Ruck, weil die Stoffe neu übersetzt werden).
+- **Messung** (RTX 3070, beide Durchgänge zusammen, `renderer.info` mit `autoReset=false`), Rennuhr 40/62/74 s: vorher 669/603/532 Aufrufe und 1,6/4,9/4,0 Mio. Dreiecke; jetzt `mittel` 408/547/439 und 0,9/2,3/1,8 Mio., `niedrig` 220/311/260 und 0,5/1,4/1,0 Mio. **Unter 150 Aufrufe kommt man nur mit einem Textur-Atlas über alle Modelle** (je Modell und Kachel ein Aufruf); das lohnt erst für die neue Map, die von vorn mit wenigen, großen Fassaden geplant wird. KTX2/meshopt ist nicht drin: `useModelle` hat keinen Decoder, und die 512er-WebP-Texturen sind klein genug.
+- **Messen:** in `Glanzlicht` vorübergehend `window.kartGl = gl` usw. setzen (nicht committen), dann die Playwright-Skripte im Scratchpad-Muster (`mess.cjs`: `renderer.info` je Rennuhr-Sekunde; Aufschlüsselung nach `netz.name` je Schar).
+
+**Online-Start** (06.12. abends, Niklas lud spät, kam nebeneinander sitzend 3 s später ins Ziel und gewann): Jedes Gerät zählt seine Rennuhr selbst ab der Ampel in seiner Sicht, und nur, solange es zeichnet. Jetzt: „Bereit!“ erst, wenn die Bühne zehn Bilder gezeichnet hat (`onGeladen`). Liegt die eigene Uhr mehr als 0,5 s hinter dem Median der anderen (ungeglätteter Versatz aus dem Funk), springt sie vor: Nachzügler, verdeckter Tab und Wiedereinstieg fahren mit Rückstand statt mit eigener Uhr (`Funk.uhrAngleichen`). Der kleinste Sitz übernimmt die Bots erst, nachdem sie einmal auf dem gefunkten Stand standen (`LAUSCHEN` 0,5 s, sonst sprangen sie auf allen Geräten an den Start). **Offen:** Der Server prüft Zielzeiten weiter nicht gegen eine Serveruhr (dafür bräuchte das Modul einen Startzeitpunkt).
+

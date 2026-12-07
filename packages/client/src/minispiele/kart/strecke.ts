@@ -39,10 +39,38 @@ export interface Punkt {
  * - `luecke`: keine Fahrbahn; nur mit Schwung von der Schanze davor zu schaffen.
  * - `weg`: Feldweg aus Erde, sonst wie Feld.
  * - `scheune`: Holzwände und Dach dicht an der Fahrbahn, Boden aus Erde (die Abkürzung).
+ * - `weide`: Feldweg wie `weg`, aber statt Strohballen ein Holzzaun, dahinter Kühe.
+ *
+ * Für die Wolkeninsel (Robin, 06.12.2026: „Häuser bis an die Kante und sehr
+ * hoch“, Inselsprünge über Kanonen, Regenbogenbrücken):
+ * - `stadt`: Häuserschlucht — die Fassaden stehen direkt an der Fahrbahnkante.
+ * - `garten`: Kiesweg zwischen Hecken auf Terrassen.
+ * - `regenbogen`: leuchtende Brücke ohne Geländer — wer runterfährt, fällt.
+ * - `ruine`: Steinplatten zwischen umgestürzten Säulen, Rand ist Trümmer.
+ * - `burg`: Thronhalle — breit, Steinboden, Wände mit Abstand.
+ * - `kanone`: keine Fahrbahn; die Kanone davor schießt jeden auf fester Bahn hinüber.
  */
-export type Abschnittsart = 'feld' | 'platz' | 'gasse' | 'tunnel' | 'mauer' | 'bruecke' | 'kante' | 'gleiter' | 'luecke' | 'weg' | 'scheune';
+export type Abschnittsart =
+  | 'feld'
+  | 'platz'
+  | 'gasse'
+  | 'tunnel'
+  | 'mauer'
+  | 'bruecke'
+  | 'kante'
+  | 'gleiter'
+  | 'luecke'
+  | 'weg'
+  | 'scheune'
+  | 'weide'
+  | 'stadt'
+  | 'garten'
+  | 'regenbogen'
+  | 'ruine'
+  | 'burg'
+  | 'kanone';
 
-export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft';
+export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen';
 
 export interface Stuetze extends Punkt {
   /** Höhe der Fahrbahnmitte. Fehlt sie, gilt die des vorigen Punkts (am Anfang 0). */
@@ -77,7 +105,7 @@ export interface Nebenwegplan {
   tempo?: number;
 }
 
-export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen';
+export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh';
 
 /**
  * Ein Hindernis mit festem Takt: Es hängt nur an der Rennuhr, nie am Zufall —
@@ -86,7 +114,7 @@ export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen';
 export interface Hindernisplan {
   art: Hindernisart;
   bei: number;
-  /** Bei Fallgittern die Seite (−1 links, 1 rechts), sonst die Spur. */
+  /** Bei Fallgittern die Seite (−1 links, 1 rechts), bei Kühen der Halteplatz (Anteil der halben Breite), sonst die Spur. */
   quer: number;
   /** Periode in Sekunden. */
   takt: number;
@@ -94,9 +122,26 @@ export interface Hindernisplan {
   versatz: number;
 }
 
+/**
+ * Eine Kanone (Wolkeninsel): Wer bei `bei` durch die Mündung fährt, fliegt
+ * ohne Steuern auf fester Bahn bis `bis` (Robin, 06.12.2026: „reine Show“).
+ * Die Bahn folgt der Mittellinie, darüber ein Bogen mit Scheitel `hoehe`.
+ */
+export interface Kanonenplan {
+  bei: number;
+  bis: number;
+  hoehe: number;
+  /** Flugdauer in Sekunden. */
+  dauer: number;
+}
+
+/** Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser) oder Wolkeninsel (Wolkenmeer, schwebende Inseln). */
+export type Welt = 'burghof' | 'wolke';
+
 export interface Streckenplan {
   kennung: string;
   name: string;
+  welt?: Welt;
   /** Stützpunkte in Fahrtrichtung; der erste ist die Startlinie. */
   punkte: readonly Stuetze[];
   /** Fahrbahnbreite, wo kein Punkt etwas anderes sagt. */
@@ -116,6 +161,13 @@ export interface Streckenplan {
   wasser?: number;
   /** Wasserflächen (Seen, Flüsse) als Vielecke von oben. */
   seen?: readonly (readonly Punkt[])[];
+  /**
+   * Wo man aufschlägt, wenn unter einem keine Fahrbahn ist (sonst 0, die Wiese).
+   * Auf der Wolkeninsel liegt das tief unten im Wolkenmeer: Man sieht sich noch
+   * fallen, dann holt einen die Möwe.
+   */
+  abgrund?: number;
+  kanonen?: readonly Kanonenplan[];
 }
 
 export interface Abtastung {
@@ -180,6 +232,9 @@ export interface Strecke {
   hindernisse: readonly Hindernis[];
   wasser: number;
   seen: readonly (readonly Punkt[])[];
+  abgrund: number;
+  /** Kanonen mit Weg der Mündung (`s`) und der Landung (`sBis`). */
+  kanonen: readonly { s: number; sBis: number; hoehe: number; dauer: number }[];
 }
 
 /** So fein wird abgetastet: ein Punkt etwa alle 0,5 Einheiten. */
@@ -291,6 +346,8 @@ export function baueStrecke(plan: Streckenplan): Strecke {
     hindernisse: [],
     wasser: plan.wasser ?? 0.05,
     seen: plan.seen ?? [],
+    abgrund: plan.abgrund ?? 0,
+    kanonen: (plan.kanonen ?? []).map((k) => ({ s: wegBei(sPunkte, laenge, k.bei), sBis: wegBei(sPunkte, laenge, k.bis), hoehe: k.hoehe, dauer: k.dauer })),
   };
   const aufwinde = (plan.aufwinde ?? []).map((a) => ({ ...ortAufWeg(roh, sVon(a), a.quer), radius: a.radius }));
   const nebenwege = (plan.nebenwege ?? []).map((nw) => {
@@ -458,7 +515,18 @@ export function wegAbstand(strecke: Strecke, a: number, b: number): number {
 export function randVon(art: Abschnittsart): { wand: number; faellt: boolean; gras: boolean } {
   switch (art) {
     case 'gasse':
+    case 'stadt':
       return { wand: 1.2, faellt: false, gras: false };
+    case 'garten':
+      // Hecke mit einem Kiesstreifen davor.
+      return { wand: 1.6, faellt: false, gras: false };
+    case 'burg':
+      return { wand: 1.5, faellt: false, gras: false };
+    case 'ruine':
+      // Trümmer und Säulenstümpfe: Man prallt ab, aber erst ein Stück neben der Fahrbahn.
+      return { wand: 2.5, faellt: false, gras: false };
+    case 'regenbogen':
+      return { wand: Infinity, faellt: true, gras: false };
     case 'tunnel':
     case 'scheune':
       return { wand: 0.5, faellt: false, gras: false };
@@ -470,6 +538,7 @@ export function randVon(art: Abschnittsart): { wand: number; faellt: boolean; gr
       return { wand: Infinity, faellt: true, gras: false };
     case 'gleiter':
     case 'luecke':
+    case 'kanone':
       // In der Luft gibt es keine Wand; wer zu weit abkommt, landet im Wasser.
       return { wand: Infinity, faellt: true, gras: false };
     default:
@@ -481,14 +550,22 @@ export function belagVon(art: Abschnittsart): Belag {
   switch (art) {
     case 'tunnel':
     case 'mauer':
+    case 'ruine':
+    case 'burg':
       return 'stein';
+    case 'garten':
+      return 'kies';
+    case 'regenbogen':
+      return 'regenbogen';
     case 'bruecke':
       return 'holz';
     case 'weg':
     case 'scheune':
+    case 'weide':
       return 'erde';
     case 'gleiter':
     case 'luecke':
+    case 'kanone':
       return 'luft';
     default:
       return 'pflaster';
@@ -511,7 +588,7 @@ export function imWasser(strecke: Strecke, x: number, z: number): boolean {
 
 /** Liegt hier überhaupt Fahrbahn (sonst Luft: Gleitflug, Lücke)? */
 export function hatFahrbahn(art: Abschnittsart): boolean {
-  return art !== 'gleiter' && art !== 'luecke';
+  return art !== 'gleiter' && art !== 'luecke' && art !== 'kanone';
 }
 
 /* --------------------------------------------------------------------------

@@ -57,18 +57,18 @@ it('Spielen startet direkt — Kurs und freie Plätze stehen im Modus-Menü (Tom
   expect(screen.queryByRole('region', { name: 'Karte der Kurse' })).toBeNull();
   // Eingestellt wird im Modus-Menü: Kurs und, wo Plätze frei sind, Bots oder Online.
   fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
-  expect(screen.queryByRole('combobox', { name: 'Kurs' })).toBeNull();
+  expect(screen.queryByRole('radiogroup', { name: 'Kurs' })).toBeNull();
   expect(screen.getByRole('radio', { name: 'Mit Bots auffüllen' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', {name:'Regeln auswählen'}));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Kurs' }), {target:{value:'eisberg'}});
+  fireEvent.click(screen.getByRole('button', {name:'Regeln/Map'}));
+  fireEvent.click(screen.getByRole('radio', { name: 'Eisberg' }));
   expect(screen.getByText('Eisberg', {selector:'.sg-artvorschau strong'})).toBeTruthy();
   // Die Reise wird im selben Blatt eingestellt und startet später über Home.
-  fireEvent.click(screen.getByRole('button', { name: 'Golf-Reise' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Golf-Reise' }));
   expect(screen.getByRole('dialog', { name: 'Einstellungen für Golf' })).toBeTruthy();
   expect(screen.queryByRole('radio', { name: 'Online-Spieler suchen' })).toBeNull();
   expect(screen.getByText(/Gegen drei Expertenbots/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Freies Spiel' }));
-  expect(screen.getByRole('combobox', { name: 'Kurs' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Freies Spiel' }));
+  expect(screen.getByRole('radiogroup', { name: 'Kurs' })).toBeTruthy();
 });
 
 it('Aufgaben und Belohnungen sind ein Knopf (Tom, 30.11.2026)', () => {
@@ -84,8 +84,8 @@ it('zeigt den gespeicherten Golfkurs und die Online-Wahl auch allein im Spielen-
   try {
     zeige();
     fireEvent.click(screen.getByRole('button', {name:'Modus ändern'}));
-    fireEvent.click(screen.getByRole('button', {name:'Regeln auswählen'}));
-    fireEvent.change(screen.getByRole('combobox', {name:'Kurs'}), {target:{value:'piratenbucht'}});
+    fireEvent.click(screen.getByRole('button', {name:'Regeln/Map'}));
+    fireEvent.click(screen.getByRole('radio', {name:'Piratenbucht'}));
     fireEvent.click(screen.getByRole('button', {name:'Fertig'}));
     fireEvent.click(screen.getByRole('radio', {name:'Online-Spieler suchen'}));
     await act(async () => { fireEvent.click(screen.getByRole('button', {name:'Auswählen'})); });
@@ -111,4 +111,25 @@ it('eine gemerkte Wahl verliert die alte Kopie der Modulvorgabe, eigene Regeln u
   expect(ohneAlteVorgabe(eigene)).toBe(eigene);
   const art = { spiel: 'golf', art: 'burghof', config: { modus: 'fun' } };
   expect(ohneAlteVorgabe(art)).toBe(art);
+});
+
+it('Tutorial-Knopf im Modus-Blatt nur bei Spielen mit Lernpfad (Robin, 06.12.2026)', () => {
+  const onLernen = vi.fn();
+  render(<StartGruppe me={probeKonto({ displayName: 'Eisvogel' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onLernen={onLernen} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
+  // Robin, 06.12.2026: „N Bots füllen auf“ steht auf keiner Kachel mehr.
+  expect(screen.queryByText(/Bots? füll/)).toBeNull();
+  // Golf hat seit dem 06.12.2026 ein Tutorial; Partykiste hat keins: kein Knopf, „Auswählen“ nimmt die ganze Zeile.
+  expect(screen.getByRole('button', { name: 'Golf lernen' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Partykiste/ }));
+  expect(screen.queryByRole('button', { name: /lernen$/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Auswählen' }).hasAttribute('data-allein')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Doppelkopf/ }));
+  const tutorial = screen.getByRole('button', { name: 'Doppelkopf lernen' });
+  expect(tutorial.textContent).toContain('Tutorial');
+  expect(screen.getByRole('button', { name: 'Auswählen' }).hasAttribute('data-allein')).toBe(false);
+  fireEvent.click(tutorial);
+  expect(onLernen).toHaveBeenCalledWith('doppelkopf');
+  // Das Blatt geht dabei zu, sonst läge es über dem Lernpfad.
+  expect(screen.queryByRole('button', { name: 'Auswählen' })).toBeNull();
 });

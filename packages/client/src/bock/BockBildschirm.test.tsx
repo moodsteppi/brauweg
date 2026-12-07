@@ -134,14 +134,16 @@ describe('BockBildschirm', () => {
     expect(h.onBock).toHaveBeenCalledWith('b0c0');
   });
 
-  it('Suche: Uhr und Wartende, nach dem Fund der Bock', async () => {
+  it('Suche: Uhr und neutraler Satz, nach dem Fund der Bock', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: false });
     const h = handler();
     render(<BockBildschirm bockId={null} {...h} />);
     fireEvent.click(screen.getByRole('button', { name: /Mitspieler suchen/ }));
     await warte();
-    expect(screen.getByRole('status').textContent).toContain('0:24');
-    expect(screen.getByText('2 Spieler suchen')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('~30 s');
+    // Keine Zahl, kein Wort über Bots (Robin, 06.12.2026).
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeTruthy();
+    expect(screen.queryByText(/Spieler suchen/)).toBeNull();
     server.suche = { sucht: false, suchende: 0, restMs: 0, bockId: 'b0c0' };
     await act(async () => {
       vi.advanceTimersByTime(1100);

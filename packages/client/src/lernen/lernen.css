@@ -294,6 +294,15 @@
   gap: 14px;
   animation: ln-rein 0.25s ease-out;
 }
+.ln-bild {
+  display: block; width: 100%; max-height: 11rem; object-fit: cover;
+  border-radius: 12px; border: 2px solid #e8ba6766;
+}
+/* Eine Zeile großer Zeichen: Karten, die der Lerntisch nicht zeichnen kann. */
+.ln-zeichen {
+  margin: 0; text-align: center; font-size: 34px; line-height: 1.3; letter-spacing: .08em;
+  overflow-wrap: anywhere;
+}
 .ln-text {
   margin: 0;
   font: 800 21px/1.35 var(--hb-txt);
@@ -761,3 +770,147 @@
 .ln-auslage .ln-ruecken { position:absolute; left:5px; top:7px; transform:rotate(5deg); }
 .ln-stapel-hinweis { position:absolute; right:0; bottom:0; border-radius:4px; background:#f7d88e; color:#214336; font-weight:bold; }
 .ln-ausgespielt { display:flex; align-items:center; gap:12px; margin:12px auto 0; max-width:320px; text-align:left; }
+
+/* ======================================================================
+ * Tutorial der Startseite (Robin, 06.12.2026: „unsere Design-Regeln wurden
+ * missachtet"). Gemalt wie die Startseite (DESIGN.md, startgruppe.css):
+ * das Bild des Spiels weichgezeichnet und abgedunkelt dahinter, Tafel und
+ * Holz statt flacher Farbflächen, Platten statt eingefärbter Knöpfe.
+ * Die Unschärfe liegt auf einer eigenen Ebene, sonst würde der Inhalt mit
+ * unscharf. Gold, Grün und Rot zeigen weiter richtig und falsch an — nur
+ * eben als gemalte Platte bzw. als Leuchten um das Holz.
+ * ==================================================================== */
+:is(.hb, .spe) .hb-voll.ln-lektion.ln-tut {
+  --hb-tinte: #fff3d8;
+  --hb-leise: #ead8b2;
+  isolation: isolate;
+  overflow: hidden;
+  background: #120b06;
+}
+.ln-tut::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  background:
+    radial-gradient(120% 75% at 50% 42%, rgba(10, 6, 2, 0.15), rgba(10, 6, 2, 0.75) 100%),
+    var(--ln-bild) center / cover no-repeat;
+  filter: blur(3px) brightness(0.5) saturate(0.85);
+  pointer-events: none;
+}
+:is(.hb, .spe) .ln-tut .ln-lektion-kopf .hb-rund {
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #ffe4a9;
+}
+.ln-tut .ln-balken {
+  height: 26px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 0;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+}
+.ln-tut .ln-balken span {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe08a, #e0a526);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 0 6px rgba(245, 192, 46, 0.6);
+}
+.ln-tut-nr {
+  flex: none;
+  min-width: 58px;
+  padding: 6px 10px 8px;
+  text-align: center;
+  background: url('/start/gruppe/knopf-gold.webp') center / 100% 100% no-repeat;
+  color: #3a2208;
+  font: 400 18px/1 var(--hb-anz);
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+.ln-tut :is(.ln-schritt, .ln-ende) {
+  padding: 6px 4px 10px;
+  border: 18px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 64 fill / 18px / 0 stretch;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.5));
+}
+.ln-tut .ln-schritt .hb-label {
+  color: #ffd27a;
+}
+.ln-tut .ln-text {
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.ln-tut .ln-ende-bild {
+  border-radius: 6px;
+  border: 2px solid #b89a5d;
+}
+:is(.hb, .spe) .ln-tut .ln-antwort {
+  min-height: 60px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 0;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: #fff3d8;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+:is(.hb, .spe) .ln-tut .ln-antwort:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+:is(.hb, .spe) .ln-tut .ln-antwort.is-richtig {
+  /* Innen leicht eingefärbt (nur die Holzfläche, nicht der Goldrand), dazu das Leuchten. */
+  background:
+    linear-gradient(rgba(72, 213, 107, 0.32), rgba(72, 213, 107, 0.32)) center / 93% 64% no-repeat,
+    url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  color: #c8ffd4;
+  filter: drop-shadow(0 0 4px #48d56b) drop-shadow(0 0 10px rgba(72, 213, 107, 0.9));
+}
+:is(.hb, .spe) .ln-tut .ln-antwort.is-falsch {
+  background:
+    linear-gradient(rgba(255, 70, 85, 0.32), rgba(255, 70, 85, 0.32)) center / 93% 64% no-repeat,
+    url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  color: #ffd0d3;
+  filter: drop-shadow(0 0 4px #ff5a66) drop-shadow(0 0 10px rgba(255, 90, 102, 0.9));
+}
+/* Der Fuß bleibt dunkel-durchscheinend mit einer Holzkante oben, statt sich
+   flach grün oder rot zu färben; die Rückmeldung trägt die Farbe im Text. */
+.ln-tut .ln-fuss,
+.ln-tut .ln-fuss.is-richtig,
+.ln-tut .ln-fuss.is-falsch {
+  border-top: 0;
+  padding-top: 22px;
+  background:
+    url('/start/gruppe/holzleiste.webp') center top / 100% 16px no-repeat,
+    linear-gradient(180deg, rgba(18, 11, 6, 0.55), rgba(18, 11, 6, 0.85));
+}
+.ln-tut .ln-rueckmeldung strong {
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+:is(.hb, .spe) .ln-tut .ln-fuss .hb-kn {
+  min-height: 58px;
+  border: 12px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:is(.hb, .spe) .ln-tut .ln-fuss .hb-kn.is-gold {
+  border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 12px / 0 stretch;
+  background: none;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+/* Grün und Rot sind nur auf einem Teil der 512 px breiten Platte gemalt
+   (325 bzw. 390 px, Alphakanal der Mittelzeile): so weit vergrößert, dass
+   das Motiv die ganze Breite füllt (CLAUDE.md, border-image). */
+:is(.hb, .spe) .ln-tut .ln-fuss .hb-kn.ln-kn-gruen {
+  border: 0;
+  background: url('/hub/menue-knopf-gruen.webp') center / 157.5% 100% no-repeat;
+  color: #f0ffe8;
+  text-shadow: 0 2px 0 rgba(0, 40, 10, 0.6);
+}
+:is(.hb, .spe) .ln-tut .ln-fuss .hb-kn.ln-kn-rot {
+  border: 0;
+  background: url('/hub/menue-knopf-rot.webp') center / 131.5% 100% no-repeat;
+  color: #fff3e8;
+  text-shadow: 0 2px 0 rgba(60, 0, 8, 0.6);
+}

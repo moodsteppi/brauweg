@@ -79,7 +79,7 @@ describe('Mememory im neuen Hub', () => {
     await durchatmen();
     expect(sucheStarten).toHaveBeenCalledWith('mememory');
     expect(screen.getByRole('heading', { name: 'Mitspieler suchen' })).toBeInTheDocument();
-    expect(screen.getByText(/wird mit Bots aufgefüllt/)).toBeInTheDocument();
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeInTheDocument();
   });
 
   it('KI-Match: zwei Gegner mit eigener Stufe gehen sitzweise an den Tisch', async () => {
@@ -97,7 +97,8 @@ describe('Mememory im neuen Hub', () => {
       gameId: 'mememory',
       seats: 3,
       fillWithBots: true,
-      config: { paare: 12, botStufen: { 1: 'mittel', 2: 'experte' } },
+      // Vorgabe seit dem 06.12.2026: schwer.
+      config: { paare: 12, botStufen: { 1: 'schwer', 2: 'experte' } },
     });
   });
 

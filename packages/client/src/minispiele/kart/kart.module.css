@@ -310,7 +310,7 @@
 }
 .ergebnis li {
   display: grid;
-  grid-template-columns: 26px 14px 1fr auto;
+  grid-template-columns: 26px 34px 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -321,10 +321,13 @@
 .ergebnis li[data-ich] {
   background: rgba(255, 215, 90, 0.22);
 }
-.ergebnis i {
-  width: 14px;
-  height: 14px;
+.gesicht {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
+  border: 3px solid;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.85);
 }
 .ergebnis b {
   text-align: left;
@@ -347,7 +350,10 @@
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.6);
   background: rgba(120, 20, 10, 0.45);
-  font-size: 20px;
+  /* Mittig ohne Zutun der Schrift: Das Pedal ist ein Bild, kein Zeichen mit Unterlänge. */
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 .steuerung .bremsKnopf:active {
   background: rgba(220, 60, 40, 0.7);
@@ -475,4 +481,181 @@
     position: sticky;
     bottom: 0;
   }
+}
+
+/* ---------- Items und Mini-Karte (Schnitt 4) ---------- */
+.fach {
+  position: relative;
+}
+.fachZeichen,
+.itemKnopf {
+  /* Die Item-Bilder sind SVG (ItemBild.tsx), keine Schrift: mittig setzen statt nach der Grundlinie. */
+  display: grid;
+  place-items: center;
+}
+.fach[data-dreht] .fachZeichen {
+  filter: blur(0.6px);
+  opacity: 0.85;
+}
+.fachZahl {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--k-gold);
+  color: #3a2208;
+  font-family: var(--k-anz);
+  font-size: 14px;
+  text-shadow: none;
+}
+.karte {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  left: max(12px, env(safe-area-inset-left));
+  width: 150px;
+  height: 110px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+.karteRand {
+  fill: none;
+  stroke: rgba(20, 12, 5, 0.55);
+  stroke-width: 22;
+  stroke-linejoin: round;
+}
+.karteBahn {
+  fill: none;
+  stroke: rgba(255, 246, 225, 0.92);
+  stroke-width: 11;
+  stroke-linejoin: round;
+}
+.karteNeben {
+  fill: none;
+  stroke: rgba(255, 215, 90, 0.85);
+  stroke-width: 7;
+  stroke-dasharray: 10 8;
+}
+.karteStart {
+  fill: #1d1d1d;
+  stroke: #fff;
+  stroke-width: 3;
+}
+.kartePunkt {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.karteIch {
+  stroke: var(--k-gold);
+  stroke-width: 5;
+}
+@media (orientation: portrait) {
+  .karte {
+    width: 120px;
+    height: 88px;
+  }
+}
+
+/* ---------- Online und Menü (Schnitt 6) ---------- */
+/* Zweitknopf unter „Los": schlicht, damit der Blick beim goldenen bleibt. */
+.zurueck {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 42px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 215, 90, 0.35);
+  background: transparent;
+  color: #f1e2c6;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.menue {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.menue button {
+  min-height: 52px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 215, 90, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  padding: 8px 14px;
+  cursor: pointer;
+  display: grid;
+}
+.menue button small {
+  font-weight: 600;
+  font-size: 12px;
+  color: #e9d3ad;
+}
+.menue button:disabled {
+  opacity: 0.5;
+}
+.code {
+  display: flex;
+  gap: 8px;
+}
+.code input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 215, 90, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.code button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--k-gold);
+  color: #3a2208;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fehler {
+  margin: 8px 0 0;
+  color: #ffb4a0;
+  font-size: 13px;
+}
+.warte {
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  text-align: left;
+}
+.warte li {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+}
+.warte li[data-ich] {
+  background: rgba(255, 215, 90, 0.22);
+}
+.warte em {
+  font-style: normal;
+  font-size: 12px;
+  color: #e9d3ad;
+}
+.warte li[data-bereit] em {
+  color: #9ef0a2;
 }

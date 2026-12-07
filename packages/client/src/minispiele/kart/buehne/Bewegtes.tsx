@@ -4,69 +4,220 @@
  * der Rennuhr (`hindernisStand`) — die Bühne rechnet nichts selbst.
  */
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group } from 'three';
+import { AdditiveBlending, type BufferAttribute, type BufferGeometry, BoxGeometry, Color, ConeGeometry, DoubleSide, type Group, type Mesh, MeshStandardMaterial, type Points } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { useGemalt, useModelle } from '../../golf/neu/stoffe';
 import { hindernisStand } from '../hindernisse';
 import type { Rennen } from '../rennen';
 import type { Hindernis } from '../strecke';
+import { Kuh } from './Weide';
 
+/** Eine Eisblume mit Seitenästen, zentriert auf (0, 0), Armlänge `r`. */
+export function eisblume(g: CanvasRenderingContext2D, r: number, breite: number): void {
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (let k = 0; k < 6; k += 1) {
+    g.rotate(Math.PI / 3);
+    g.lineWidth = breite;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -r);
+    // Zwei Paar Seitenäste, das innere länger — wie die Flocke im Konzeptbild.
+    for (const [bei, lang] of [
+      [0.42, 0.34],
+      [0.7, 0.24],
+    ] as const) {
+      g.moveTo(0, -r * bei);
+      g.lineTo(-r * lang * 0.8, -r * (bei + lang * 0.75));
+      g.moveTo(0, -r * bei);
+      g.lineTo(r * lang * 0.8, -r * (bei + lang * 0.75));
+    }
+    g.stroke();
+    // Eine kleine Raute an der Spitze.
+    g.lineWidth = breite * 0.7;
+    g.beginPath();
+    g.moveTo(0, -r * 0.9);
+    g.lineTo(-r * 0.08, -r);
+    g.lineTo(0, -r * 1.1);
+    g.lineTo(r * 0.08, -r);
+    g.closePath();
+    g.stroke();
+  }
+  g.restore();
+}
+
+/**
+ * Der Item-Würfel als leuchtender Eiskristall wie im Konzeptbild (Robin,
+ * 06.12.: „die Power-ups sehen auch noch nicht so gut aus"). Vorher war es
+ * eine glatte, halb durchsichtige Kiste mit einer Strichflocke.
+ *
+ * - Jede Seite trägt ein gemaltes Bild: hellblauer Verlauf, weiße
+ *   Kristallkante mit Glimmen, Facettenlinie, Lichtstreif und in der Mitte
+ *   die Eisblume. Dieselbe Leinwand ist Farbe und Leuchten, so strahlt der
+ *   Würfel auch im Schatten des Tunnels.
+ * - Innen glüht ein blauer Kern (additiv), unter dem Würfel liegt ein
+ *   Lichtfleck auf der Fahrbahn, und um ihn kreisen ein paar Glitzerfunken.
+ * - Er pulsiert sanft; alle Würfel teilen sich Stoffe und Bilder (CLAUDE.md
+ *   „Context Lost": nichts je Instanz klonen).
+ */
 export function Wuerfel({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const gruppen = useRef<(Group | null)[]>([]);
-  const flocke = useGemalt(128, 128, (g) => {
-    g.translate(64, 64);
+  const flecken = useRef<(Mesh | null)[]>([]);
+  const funken = useRef<Points>(null);
+  const seite = useGemalt(256, 256, (g) => {
+    const v = g.createRadialGradient(128, 128, 10, 128, 128, 180);
+    v.addColorStop(0, 'rgba(110,190,255,0.55)');
+    v.addColorStop(0.6, 'rgba(45,140,245,0.75)');
+    v.addColorStop(1, 'rgba(20,95,230,0.9)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, 256, 256);
+    // Kristallkante: weiß mit blauem Glimmen nach innen.
+    g.shadowColor = '#7fd0ff';
+    g.shadowBlur = 18;
     g.strokeStyle = '#ffffff';
-    g.lineCap = 'round';
-    g.lineWidth = 8;
-    for (let k = 0; k < 6; k += 1) {
-      g.rotate(Math.PI / 3);
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(0, -50);
-      g.moveTo(0, -30);
-      g.lineTo(-14, -42);
-      g.moveTo(0, -30);
-      g.lineTo(14, -42);
-      g.stroke();
+    g.lineWidth = 14;
+    g.strokeRect(9, 9, 238, 238);
+    g.shadowBlur = 0;
+    // Facette: eine zweite, feine Linie etwas weiter innen.
+    g.strokeStyle = 'rgba(200,240,255,0.8)';
+    g.lineWidth = 3;
+    g.strokeRect(30, 30, 196, 196);
+    g.beginPath();
+    for (const [a, b, c, d] of [
+      [9, 9, 30, 30],
+      [247, 9, 226, 30],
+      [9, 247, 30, 226],
+      [247, 247, 226, 226],
+    ] as const) {
+      g.moveTo(a, b);
+      g.lineTo(c, d);
     }
+    g.stroke();
+    // Lichtstreif oben links.
+    const s = g.createLinearGradient(30, 30, 140, 140);
+    s.addColorStop(0, 'rgba(255,255,255,0.55)');
+    s.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = s;
+    g.beginPath();
+    g.moveTo(30, 30);
+    g.lineTo(120, 30);
+    g.lineTo(30, 120);
+    g.closePath();
+    g.fill();
+    // Die Eisblume.
+    g.translate(128, 128);
+    g.shadowColor = '#2f8cff';
+    g.shadowBlur = 14;
+    g.strokeStyle = '#ffffff';
+    eisblume(g, 72, 9);
   });
+  const glut = useGemalt(64, 64, (g) => {
+    const v = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+    v.addColorStop(0, 'rgba(255,255,255,1)');
+    v.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+    v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, 64, 64);
+  });
+  const stoff = useMemo(
+    () =>
+      new MeshStandardMaterial({
+        map: seite,
+        emissiveMap: seite,
+        emissive: new Color('#ffffff'),
+        emissiveIntensity: 0.5,
+        transparent: true,
+        opacity: 0.92,
+        roughness: 0.08,
+        metalness: 0.15,
+        depthWrite: false,
+        // Beide Seiten: Durch die vordere Wand sieht man die hinteren Kanten — das macht das Eis aus.
+        side: DoubleSide,
+      }),
+    [seite],
+  );
+  useEffect(() => () => stoff.dispose(), [stoff]);
   const anzahl = rennen.current.wuerfel.length;
+  // Glitzer: je Würfel FUNKEN Punkte in einem einzigen Punktehaufen (ein Zeichenaufruf).
+  const funkenOrte = useMemo(() => new Float32Array(anzahl * FUNKEN * 3), [anzahl]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
+    stoff.emissiveIntensity = 0.45 + Math.sin(t * 3.1) * 0.12;
     rennen.current.wuerfel.forEach((w, i) => {
       const g = gruppen.current[i];
-      if (!g) return;
       // Nach dem Einsammeln wächst er wieder heran.
       const da = w.weg <= 0 ? 1 : w.weg < 0.5 ? (0.5 - w.weg) / 0.5 : 0;
-      g.visible = da > 0.01;
-      g.scale.setScalar(Math.max(0.01, da));
-      g.position.set(w.x, w.y + 0.15 + Math.sin(t * 2.2 + i) * 0.18, w.z);
-      g.rotation.set(0.35, t * 1.4 + i, 0.2);
+      const y = w.y + 0.15 + Math.sin(t * 2.2 + i) * 0.18;
+      if (g) {
+        g.visible = da > 0.01;
+        g.scale.setScalar(Math.max(0.01, da));
+        g.position.set(w.x, y, w.z);
+        g.rotation.set(0.35, t * 1.1 + i, 0.2);
+      }
+      const f = flecken.current[i];
+      if (f) {
+        f.visible = da > 0.01;
+        f.position.set(w.x, w.y - 1.05, w.z);
+        f.scale.setScalar(Math.max(0.01, da) * (2.6 + Math.sin(t * 3.1) * 0.15));
+      }
+      for (let k = 0; k < FUNKEN; k += 1) {
+        // Jeder Funke kreist auf seiner eigenen Bahn und Höhe; weg ist er, solange der Würfel fehlt.
+        const w2 = t * (0.9 + k * 0.23) + k * 2.1 + i;
+        const r = 1.05 + (k % 2) * 0.25;
+        const j = (i * FUNKEN + k) * 3;
+        funkenOrte[j] = w.x + Math.cos(w2) * r * da;
+        funkenOrte[j + 1] = y + Math.sin(t * 1.7 + k * 1.3) * 0.6 * da - (da > 0.01 ? 0 : 999);
+        funkenOrte[j + 2] = w.z + Math.sin(w2) * r * da;
+      }
     });
+    const geo = funken.current?.geometry;
+    if (geo) (geo.getAttribute('position') as BufferAttribute).needsUpdate = true;
   });
   return (
     <group>
       {Array.from({ length: anzahl }, (_, i) => (
-        <group
-          key={i}
-          ref={(g) => {
-            gruppen.current[i] = g;
-          }}
-        >
-          <mesh>
-            <boxGeometry args={[1.3, 1.3, 1.3]} />
-            <meshStandardMaterial color="#bfe9ff" emissive="#3fa9ff" emissiveIntensity={0.55} transparent opacity={0.62} roughness={0.1} metalness={0.1} depthWrite={false} />
+        <group key={i}>
+          <group
+            ref={(g) => {
+              gruppen.current[i] = g;
+            }}
+          >
+            <mesh material={stoff}>
+              <boxGeometry args={[1.45, 1.45, 1.45]} />
+            </mesh>
+            {/* Der glühende Kern. */}
+            <sprite scale={[1.9, 1.9, 1]}>
+              <spriteMaterial map={glut} color="#2f7fff" transparent blending={AdditiveBlending} depthWrite={false} opacity={0.5} />
+            </sprite>
+          </group>
+          {/* Lichtfleck auf der Fahrbahn. */}
+          <mesh
+            ref={(m) => {
+              flecken.current[i] = m;
+            }}
+            rotation-x={-Math.PI / 2}
+          >
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial map={glut} color="#4aa8ff" transparent opacity={0.55} blending={AdditiveBlending} depthWrite={false} />
           </mesh>
-          <sprite scale={[1, 1, 1]}>
-            <spriteMaterial map={flocke} transparent depthWrite={false} />
-          </sprite>
         </group>
       ))}
+      <points ref={funken} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[funkenOrte, 3]} />
+        </bufferGeometry>
+        <pointsMaterial map={glut} color="#e8f8ff" size={0.32} transparent blending={AdditiveBlending} depthWrite={false} />
+      </points>
     </group>
   );
 }
+
+/** Glitzerfunken je Würfel. */
+const FUNKEN = 4;
 
 /** Höhe, um die das Fallgitter hochgezogen ist (knapp unter der Tunneldecke). */
 const GITTER_HUB = 4.3;
@@ -77,10 +228,23 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
   const ref = useRef<Group>(null);
   const r = rennen.current.strecke;
   const breit = h.halb + 0.4;
-  const staebe = useMemo(() => {
+  // Ein Gitter aus 25–50 Stäben, Riegeln und Spitzen: als Einzelteile je ein Zeichenaufruf (G6),
+  // darum zu EINER Geometrie verschmolzen. Bewegt wird ohnehin nur die Gruppe als Ganzes.
+  const geo = useMemo(() => {
     const n = Math.max(3, Math.round(breit / 0.55));
-    return Array.from({ length: n + 1 }, (_, i) => -breit / 2 + (i * breit) / n);
+    const teile: BufferGeometry[] = [];
+    for (let i = 0; i <= n; i += 1) {
+      const z = -breit / 2 + (i * breit) / n;
+      teile.push(new BoxGeometry(0.16, GITTER_HOCH, 0.16).translate(0, GITTER_HOCH / 2, z));
+      // Spitzen unten: Man soll sehen, dass das Ding wehtut.
+      teile.push(new ConeGeometry(0.12, 0.35, 6).rotateX(Math.PI).translate(0, -0.15, z));
+    }
+    for (const y of [0.5, 1.6, 2.7, 3.8]) teile.push(new BoxGeometry(0.2, 0.14, breit).translate(0, y, 0));
+    const ganz = mergeGeometries(teile.map((t) => (t.index ? t.toNonIndexed() : t)));
+    teile.forEach((t) => t.dispose());
+    return ganz;
   }, [breit]);
+  useEffect(() => () => geo?.dispose(), [geo]);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
@@ -91,25 +255,11 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
   });
   return (
     <group ref={ref}>
-      {staebe.map((z) => (
-        <mesh key={z} position={[0, GITTER_HOCH / 2, z]}>
-          <boxGeometry args={[0.16, GITTER_HOCH, 0.16]} />
+      {geo && (
+        <mesh geometry={geo}>
           <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
         </mesh>
-      ))}
-      {[0.5, 1.6, 2.7, 3.8].map((y) => (
-        <mesh key={y} position={[0, y, 0]}>
-          <boxGeometry args={[0.2, 0.14, breit]} />
-          <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
-        </mesh>
-      ))}
-      {/* Spitzen unten: Man soll sehen, dass das Ding wehtut. */}
-      {staebe.map((z) => (
-        <mesh key={`s${z}`} position={[0, -0.15, z]} rotation-x={Math.PI}>
-          <coneGeometry args={[0.12, 0.35, 6]} />
-          <meshStandardMaterial color="#5a5a62" metalness={0.7} roughness={0.4} />
-        </mesh>
-      ))}
+      )}
     </group>
   );
 }
@@ -188,6 +338,8 @@ export function Hindernisse({ rennen }: { rennen: React.RefObject<Rennen> }): Re
           <Fallgitter key={i} h={h} rennen={rennen} />
         ) : h.plan.art === 'fass' ? (
           <Fass key={i} h={h} rennen={rennen} />
+        ) : h.plan.art === 'kuh' ? (
+          <Kuh key={i} h={h} rennen={rennen} />
         ) : (
           <Heuwagen key={i} h={h} rennen={rennen} />
         ),

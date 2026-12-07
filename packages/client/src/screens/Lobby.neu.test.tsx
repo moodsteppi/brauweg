@@ -89,7 +89,7 @@ describe('Spieleinstieg der Lobby-Spiele', () => {
     await act(async () => {});
     expect(sucheStarten).toHaveBeenCalledWith('doppelkopf', HART);
     // Danach der Suchbildschirm mit Countdown.
-    expect(screen.getByText('30')).toBeInTheDocument();
+    expect(screen.getByText('~30 s')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Suche abbrechen' }).length).toBeGreaterThan(0);
   });
 

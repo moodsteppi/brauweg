@@ -193,6 +193,7 @@ const MODULE_VERSIONS: Record<string, number> = {
   wuerfelglanz: 1,
   brobluff: 1,
   kegeln: 1,
+  kart: 1,
   bauernskat: 1,
   maumau: 1,
   schwimmen: 1,
@@ -698,6 +699,22 @@ export interface EmoteMessage {
  * Zuruf: keine Revision, kein Zustand. Wer einen verpasst, bekommt in 200 ms
  * den naechsten.
  */
+/**
+ * Kartfunk des Pinguin-Kartrennens: der Stand der Karts eines anderen
+ * Geräts, vom Gateway nur weitergereicht (minispiele/kart/funk.ts).
+ */
+export interface KartfunkMessage {
+  readonly v: number;
+  readonly game: string;
+  readonly type: 'kartfunk';
+  readonly tableId: string;
+  /** Sitz des Absenders — vom Server gestempelt. */
+  readonly seat: number;
+  readonly zeit: number;
+  readonly d: readonly number[];
+  readonly e?: readonly (readonly number[])[];
+}
+
 export interface TaktMessage {
   v: number;
   game: string;
@@ -743,5 +760,6 @@ export type ServerMessage<V = GameView> =
   | TableMessage
   | EmoteMessage
   | TaktMessage
+  | KartfunkMessage
   | ReaktionMessage
   | ErrorMessage;

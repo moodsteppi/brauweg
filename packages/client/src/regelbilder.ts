@@ -80,6 +80,25 @@ const BILDER: Record<string, string> = {
   redKingZero: '♥️',
   peekTwoAtStart: '🫣',
   callerMustBeStrictlyLower: '📉',
+  failPenalty: '⚠️',
+
+  // Bauernskat
+  schneiderSchwarz: '✂️',
+
+  // Mau-Mau: das Zeichen zeigt, was die Karte tut.
+  nachZiehenLegen: '⚡',
+  siebenZiehen: '➕',
+  siebenStapeln: '📚',
+  achtAussetzen: '⏸️',
+  achtKontern: '↩️',
+  bubeWuenschen: '🎨',
+  bubeAufBube: '🤵',
+  neunRichtung: '🔄',
+  assNochmal: '🔂',
+  mauPflicht: '🗣️',
+
+  // Schwimmen: der Geber hält zwei Hände hin.
+  geberwahl: '🤲',
 };
 
 export function regelBild(key: string): string {

@@ -47,6 +47,21 @@ mit den Stirnzetteln aus „Wer bin ich?" und wurde neu bestellt. Originale in
 | `banner-pk-zehnsekunden.webp` | 10 Sekunden | Eine große goldene Stoppuhr, ein Pinguin redet hastig mit Schweißtropfen, die anderen feuern an |
 | `banner-pk-koenigsbecher.webp` | Königsbecher | Ein großer goldener Pokal mitten auf dem Tisch, darum ein Ring aus Spielkarten, ein Pinguin mit Krone zieht eine Karte |
 
+## Nachbestellung 06.12.2026: Wellenlänge und Zeitstrahl
+
+Die beiden Minispiele kamen mit der neuen Partykiste (#615) dazu. Sie stehen
+**nicht** unter „Trinkspiele“, das Banner läuft nur als Bühnenbild über dem
+Tisch (`Szene.tsx`, `OHNE_BANNER`). Dieselben verbindlichen Punkte wie oben.
+
+Erzeugt lokal mit `codex exec` (ChatGPT-Bildmodell), Stilvorlage je ein
+vorhandenes Banner (`banner-pk-quiz` bzw. `banner-pk-schaetzen`). Die Farbe
+des Spiels kommt aus `szenen.css`.
+
+| Datei | Minispiel | Motiv |
+| --- | --- | --- |
+| `banner-pk-wellenlaenge.webp` | Wellenlänge | Großes leuchtendes Halbkreis-Skalenrad mit bunten Segmenten und goldenem Zeiger, links eine Flamme, rechts eine Schneeflocke (nur Zeichen). Ein Pinguin verdeckt das Rad zwinkernd, die anderen raten, Türkis als Akzent |
+| `banner-pk-zeitstrahl.webp` | Zeitstrahl | Goldenes Zeitband wie eine Wäscheleine mit Bildkarten (Dino, Pyramide, Ritterhelm, Glühbirne, Rakete, Handy), ein Pinguin klemmt eine neue Karte in die Lücke, große Sanduhr, Flieder als Akzent. **Keine Jahreszahlen** |
+
 ## Ablage
 
 Originale nach `moodsteppi/brauweg-art`, Ordner `hub-nachtblau/partykiste/`.

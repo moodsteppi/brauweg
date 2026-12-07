@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { COUNTDOWN, START_FENSTER, fertig, neuesRennen, plaetze, rennenSchritt } from './rennen';
+import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, plaetze, rennenSchritt } from './rennen';
 import { PROBE_RING as BURGHOF, baueStrecke } from './strecke';
 
 const strecke = baueStrecke(BURGHOF);
@@ -17,7 +17,7 @@ describe('Rennen', () => {
     expect(r.fahrer[r.ich]!.kart.tempo).toBeGreaterThan(5);
   });
 
-  it('ein Würfel gibt die Fischrakete, und Zünden gibt Schub', () => {
+  it('ein Würfel gibt ein Item; erst nach dem Roulette zündet es, die Fischrakete gibt Schub', () => {
     const r = neuesRennen(strecke);
     r.zeit = 0;
     const ich = r.fahrer[r.ich]!;
@@ -25,8 +25,14 @@ describe('Rennen', () => {
     ich.kart.x = w.x;
     ich.kart.z = w.z;
     rennenSchritt(r, STILL, false, DT);
-    expect(ich.item).toBe('fisch');
+    expect(ich.item).not.toBeNull();
+    expect(ich.itemDreh).toBeGreaterThan(0);
     expect(w.weg).toBeGreaterThan(0);
+    ich.item = 'fisch';
+    ich.vorrat = 1;
+    rennenSchritt(r, STILL, true, DT);
+    expect(ich.item).toBe('fisch');
+    ich.itemDreh = 0;
     rennenSchritt(r, STILL, true, DT);
     expect(ich.item).toBeNull();
     expect(ich.kart.boost).toBeGreaterThan(1);
@@ -82,3 +88,20 @@ describe('Rennen', () => {
   });
 });
 
+describe('Skins', () => {
+  it('der Spieler fährt seinen Skin, kein Bot trägt denselben, und keiner doppelt', () => {
+    for (const figur of ['basis', 'robin', 'tom', 'jonas']) {
+      const r = neuesRennen(strecke, 'Du', '#3d9a4a', false, figur);
+      const figuren = r.fahrer.map((f) => f.figur);
+      expect(r.fahrer[r.ich]!.figur).toBe(figur);
+      expect(new Set(figuren).size).toBe(figuren.length);
+    }
+  });
+
+  it('kommt der Skin später (übers Netz), lässt er sich vor dem Start nachtragen', () => {
+    const r = neuesRennen(strecke);
+    figurenVerteilen(r, 'robin');
+    expect(r.fahrer[r.ich]!.figur).toBe('robin');
+    expect(r.fahrer.filter((f) => f.figur === 'robin')).toHaveLength(1);
+  });
+});

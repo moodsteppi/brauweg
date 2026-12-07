@@ -24,19 +24,26 @@ import { TanksGarage, TanksWertung } from './brotanks/TanksGarage';
 import { TanksSolo } from './brotanks/TanksSolo';
 import { TanksEinstellungen, BOT_STUFEN, TanksAusstattung } from './brotanks/TanksWerkstatt';
 import { BroEinstieg } from './BroEinstieg';
-import { BRO_SPIELE, spielAusAdresse, useBuildingFrei, useKegelnFrei } from './spiele';
+import { BRO_SPIELE, spielAusAdresse, useBuildingFrei, useKartFrei, useKegelnFrei } from './spiele';
 import { KegelController } from './kegeln/KegelController';
+import { KartController } from './kart/KartController';
+import { PadBeitritt } from './kart/PadBeitritt';
+import { controllerFrei } from '../eingabe/belegung';
 import './ordnung.css';
 
 const BauArena = lazy(() => import('./building/BauArena'));
 const TanksArena = lazy(() => import('./brotanks/TanksArena'));
 const KegelArena = lazy(() => import('./kegeln/KegelArena'));
+const KartArena = lazy(() => import('./kart/KartArena'));
+// Allein fährt man das normale Kartrennen (gegen Bots oder online) — ein eigenes Solo am Fernseher wäre dasselbe noch einmal.
+const Kartrennen = lazy(() => import('../screens/Kartrennen').then(m => ({ default: m.Kartrennen })));
 const KegelnLokal = lazy(() => import('../minispiele/kegeln/Lokal').then((m) => ({ default: m.KegelnLokal })));
 /** Name und Kicker je Spiel. Bro Building Battle bleibt der Ausgangswert, damit alte Lobbys ohne `spiel` unverändert laufen. */
 const SPIELE: Record<Spiel, { name: string; kicker: string }> = {
   building: { name: 'Bro Building Battle', kicker: 'BRO BUILDING BATTLE' },
   brotanks: { name: 'BroTanks', kicker: 'BROTANKS' },
   kegeln: { name: 'Pinguin-Kegeln', kicker: 'PINGUIN-KEGELN' },
+  kart: { name: 'Pinguin-Kartrennen', kicker: 'PINGUIN-KARTRENNEN' },
 };
 
 const SPEICHER = 'brauweg.broremote.sitzung.v1';
@@ -67,11 +74,18 @@ export function BroRemote(): React.JSX.Element {
   const [zeit, setZeit] = useState(Date.now());
   const [tanksSolo, setTanksSolo] = useState(false);
   const [kegelSolo, setKegelSolo] = useState(false);
+  const [kartSolo, setKartSolo] = useState(false);
+  /** Controller am Fernseher, die per A beim Kartrennen mitfahren (Gamepad-Index). */
+  const [pads, setPads] = useState<number[]>([]);
   const [kegelLaenge, setKegelLaenge] = useState<5 | 10>(5);
   const kegelnFrei = useKegelnFrei();
+  const kartFrei = useKartFrei();
+  /** Kart: null = Zufall, 0 = Burghof-Ring, 1 = Wolkeninsel (der Raum legt sie in den Seed). */
+  const [kartStrecke, setKartStrecke] = useState<0 | 1 | null>(null);
   // Auch der direkte Link ?spiel=kegeln führt außerhalb der Freigabe zum Bauspiel (codex-Befund).
   const buildingFrei = useBuildingFrei();
   useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt(buildingFrei ? 'building' : 'brotanks'); }, [kegelnFrei, buildingFrei, gewaehlt]);
+  useEffect(() => { if (!kartFrei && gewaehlt === 'kart') setGewaehlt(buildingFrei ? 'building' : 'brotanks'); }, [kartFrei, buildingFrei, gewaehlt]);
   // Bro Building Battle erst ab seinem Türchen (20); bis dahin BroTanks.
   useEffect(() => { if (!buildingFrei && gewaehlt === 'building') setGewaehlt('brotanks'); }, [buildingFrei, gewaehlt]);
   const spielEingaben = useRef<EingabeEmpfang | null>(null);
@@ -200,11 +214,15 @@ export function BroRemote(): React.JSX.Element {
   const verbunden = status === 'verbunden';
   const meiner = sicht?.spieler.find(s => s.id === spieler);
   const bereit = !!sicht?.spieler.length && sicht.spieler.every(s => s.bereit && s.verbunden);
+  // Kartrennen geht auch nur mit Controllern am Fernseher, ohne ein einziges Handy.
+  const mitPads = (sicht?.partie?.spiel ?? sicht?.spiel) === 'kart' && controllerFrei() && pads.length > 0;
+  const startBereit = bereit || (mitPads && !!sicht && sicht.spieler.every(s => s.bereit && s.verbunden));
   const abgelaufen = !!sicht && zeit >= sicht.einladungBis;
   // Was in der Lobby gewählt ist bzw. gerade läuft. Fehlt `spiel` (älterer Server), ist es das Bauspiel.
   const raumSpiel: Spiel = sicht?.partie?.spiel ?? sicht?.spiel ?? 'building';
   const tanks = raumSpiel === 'brotanks';
   const kegeln = raumSpiel === 'kegeln';
+  const kart = raumSpiel === 'kart';
   const zuWenige = tanks && ((sicht?.spieler.length ?? 0) < 2 || (sicht?.tanks?.modus==='team' && (sicht.spieler.length!==4 || sicht.spieler.filter(s=>s.team===0).length!==2)));
   useEffect(() => {
     // Die Karte auf der Startseite wählt das Spiel, eine neue Lobby entsteht aber mit dem Ausgangswert des
@@ -220,6 +238,7 @@ export function BroRemote(): React.JSX.Element {
 
   const bauMenue = !sicht && spiel && gewaehlt === 'building' && (!nurBeitritt || bauScan);
   const bauRaum = sicht?.spiel === 'building' && art === 'lan';
+  if (kartSolo) return <Suspense fallback={<p>Die Rennstrecke wird geladen.</p>}><Kartrennen onBack={() => setKartSolo(false)} /></Suspense>;
   if (kegelSolo) return <Suspense fallback={<p>Die Kegelhalle wird geladen.</p>}><KegelnLokal onBack={() => setKegelSolo(false)} /></Suspense>;
   if (tanksSolo) return <main className="br-seite br-ordnung br-spielt"><div className="br-inhalt"><TanksSolo zurueck={() => setTanksSolo(false)}/></div></main>;
 
@@ -235,7 +254,7 @@ export function BroRemote(): React.JSX.Element {
 
       {!aktiv && !sicht && !spiel && <>
         <h1>BroRemote</h1><p className="br-leise">Ein Bildschirm fürs Spiel. Eure Handys als Controller.</p>
-        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => (g.id !== 'kegeln' || kegelnFrei) && (g.id !== 'building' || buildingFrei)).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
+        <div className="br-spielauswahl">{BRO_SPIELE.filter(g => (g.id !== 'kegeln' || kegelnFrei) && (g.id !== 'kart' || kartFrei) && (g.id !== 'building' || buildingFrei)).map(g => <button key={g.id} className={`br-spielknopf br-spielknopf-${g.id}`} onClick={() => { setGewaehlt(g.id); setBauScan(false); setNurBeitritt(false); setSpiel(true); }}><img src={g.bild} alt=""/><strong>{g.name}</strong><small>{g.spieler}</small></button>)}</div>
       </>}
 
       {!aktiv && bauMenue && <section className="br-baukarte">
@@ -250,7 +269,7 @@ export function BroRemote(): React.JSX.Element {
       </section>}
       {!aktiv && !sicht && spiel && !bauMenue && <>
         <div className="br-spieltitel"><h1>{nurBeitritt ? 'Lobby beitreten' : SPIELE[gewaehlt].name}</h1><p>{nurBeitritt ? 'Scanne den QR-Code oder öffne den Einladungslink.' : 'Wie möchtest du spielen?'}</p></div>
-        {!nurBeitritt ? <BroEinstieg spiel={gewaehlt} eroeffnen={gastgeber} beitreten={() => setNurBeitritt(true)} solo={() => gewaehlt === 'brotanks' ? setTanksSolo(true) : setKegelSolo(true)} netzwerk={<>
+        {!nurBeitritt ? <BroEinstieg spiel={gewaehlt} eroeffnen={gastgeber} beitreten={() => setNurBeitritt(true)} solo={() => gewaehlt === 'brotanks' ? setTanksSolo(true) : gewaehlt === 'kart' ? setKartSolo(true) : setKegelSolo(true)} netzwerk={<>
           <div className="br-modus"><button type="button" aria-pressed={art === 'relay'} onClick={() => setArt('relay')}>Online</button><button type="button" aria-pressed={art === 'lan'} disabled={!hatLan()} onClick={() => setArt('lan')}>WLAN / Hotspot</button></div>
           <p className="br-leise">{art === 'lan' ? 'Alle Geräte im selben WLAN oder Hotspot. Scanne den QR-Code in der iOS-App.' : 'Browser oder App als Gastgeber. Alle Geräte brauchen Internet.'}</p>
         </>} /> : <form className="br-panel br-beitrittsformular" onSubmit={e => { e.preventDefault(); beitreten(); }}>
@@ -297,24 +316,28 @@ export function BroRemote(): React.JSX.Element {
               {s && tanks && <div className="bt-sitzoptionen">{s.bot && rolle==='gastgeber' && <label>Stärke<select aria-label={`${s.name}: Schwierigkeit`} disabled={!verbunden} value={s.bot} onChange={e=>senden({art:'bot',spieler:s.id,stufe:e.target.value})}>{BOT_STUFEN.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}{sicht.tanks?.modus==='team' && (rolle==='gastgeber' ? <label>Team<select aria-label={`${s.name}: Team`} disabled={!verbunden} value={s.team??0} onChange={e=>senden({art:'tanksteam',spieler:s.id,team:Number(e.target.value)})}><option value={0}>Türkis</option><option value={1}>Gold</option></select></label> : <span>Team {s.team===0?'Türkis':'Gold'}</span>)}</div>}
               {s && rolle === 'gastgeber' && <button type="button" className="br-entfernen" aria-label={`${s.name} entfernen`} disabled={!verbunden} onClick={() => { setFrage({ text: `${s.name} aus der Lobby entfernen?`, bestaetigen: 'Entfernen', ausfuehren: () => senden({ art: 'entfernen', spieler: s.id }) }); }}>×</button>}
             </div>; })}</div>
+            {/* Controller am Fernseher: sichtbar unter den Plätzen, nicht in den eingeklappten Einstellungen. */}
+            {rolle === 'gastgeber' && kart && controllerFrei() && <PadBeitritt pads={pads} setzen={setPads} frei={4 - sicht.spieler.length - pads.length} />}
             {rolle === 'gastgeber' && sicht.phase === 'lobby' && <>
-              <details className="br-optionen"><summary>Rundeneinstellungen</summary><div className="bb-moduswahl"><span className="br-kicker">SPIEL</span><div className="br-modus">{(kegelnFrei ? ['brotanks', 'kegeln'] as const : ['brotanks'] as const).map(g => <button key={g} disabled={!verbunden} aria-pressed={raumSpiel === g} onClick={() => { setGewaehlt(g); senden({ art: 'spielwahl', spiel: g }); }}>{SPIELE[g].name}</button>)}</div></div>
+              <details className="br-optionen"><summary>Rundeneinstellungen</summary><div className="bb-moduswahl"><span className="br-kicker">SPIEL</span><div className="br-modus">{(['brotanks', ...(kegelnFrei ? ['kegeln'] as const : []), ...(kartFrei ? ['kart'] as const : [])] as const).map(g => <button key={g} disabled={!verbunden} aria-pressed={raumSpiel === g} onClick={() => { setGewaehlt(g); senden({ art: 'spielwahl', spiel: g }); }}>{SPIELE[g].name}</button>)}</div></div>
               {tanks && <TanksEinstellungen wert={sicht.tanks??{modus:'einzel',serie:1}} aendern={v=>senden({art:'tanksoptionen',...v,karte:v.karte??-1})} gesperrt={!verbunden}/>}
               {kegeln && <div className="bb-moduswahl"><span className="br-kicker">WIE LANG?</span><div className="br-modus">{([5, 10] as const).map(d => <button key={d} aria-pressed={kegelLaenge === d} onClick={() => setKegelLaenge(d)}>{d === 5 ? 'Kurz · 5 Durchgänge' : 'Klassisch · 10'}</button>)}</div><p className="br-leise">Der Fernseher zeigt die Bahn, alle werfen reihum mit dem Handy.</p></div>}
-              {!tanks && !kegeln && <div className="bb-moduswahl"><span className="br-kicker">EUER SPIELMODUS</span><div className="br-modus">{(['rennen', 'standfest'] as const).map(m => <button key={m} disabled={!verbunden} aria-pressed={(sicht.baumodus ?? 'rennen') === m} onClick={() => senden({ art: 'baumodus', modus: m })}>{MODI[m].name}</button>)}</div><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></div>}
+              {kart && <div className="bb-moduswahl"><span className="br-kicker">STRECKE</span><div className="br-modus">{([[null, 'Zufall'], [0, 'Burghof-Ring'], [1, 'Wolkeninsel']] as const).map(([k, n]) => <button key={n} aria-pressed={kartStrecke === k} onClick={() => setKartStrecke(k)}>{n}</button>)}</div><p className="br-leise">Der Fernseher zeigt das Rennen geteilt, jedes Handy lenkt sein Kart. Freie Plätze fahren Bots.</p></div>}
+              {!tanks && !kegeln && !kart && <div className="bb-moduswahl"><span className="br-kicker">EUER SPIELMODUS</span><div className="br-modus">{(['rennen', 'standfest'] as const).map(m => <button key={m} disabled={!verbunden} aria-pressed={(sicht.baumodus ?? 'rennen') === m} onClick={() => senden({ art: 'baumodus', modus: m })}>{MODI[m].name}</button>)}</div><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></div>}
               <label className="br-sperre"><input type="checkbox" checked={sicht.gesperrt} disabled={!verbunden} onChange={e => senden({ art: 'sperren', gesperrt: e.target.checked })} />Lobby für neue Spieler sperren</label>
               <button className="br-link" disabled={!bereit || !verbunden} onClick={() => senden({ art: 'starten' })}>Nur Verbindung prüfen</button></details>
-              <button type="button" className="br-knopf" disabled={!bereit || !verbunden || zuWenige} onClick={() => { setHinweis(''); senden({ art: 'spielen' }); }}>Battle starten</button>
+              <button type="button" className="br-knopf" disabled={!startBereit || !verbunden || zuWenige} onClick={() => { setHinweis(''); senden({ art: 'spielen', ...(kart && kartStrecke !== null ? { karte: kartStrecke } : {}), ...(mitPads ? { lokal: pads.length } : {}) }); }}>{kart ? 'Rennen starten' : 'Battle starten'}</button>
               <p className="br-leise">{zuWenige ? sicht.tanks?.modus==='team' ? 'Für 2 gegen 2 braucht jedes Team genau zwei Bros. Freie Plätze können Bots übernehmen.' : 'Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.' : bereit ? 'Eure Crew ist bereit. Nach dem Countdown geht es los!' : tanks ? 'Mindestens zwei Plätze besetzen. Sobald alle bereit sind, startet der Gastgeber.' : 'Sobald mindestens ein Handy verbunden ist und alle bereit sind, kann es losgehen.'}</p>
             </>}
             {rolle==='spieler' && tanks && sicht.phase==='lobby' && <details className="bt-garagenfach"><summary>Garage öffnen · Lackierung & Fortschritt</summary><TanksGarage waehlen={design=>senden({art:'panzerdesign',design})}/></details>}
-            {rolle === 'spieler' && sicht.phase === 'lobby' && <>{kegeln ? <><p><strong>Pinguin-Kegeln</strong></p><p className="br-leise">Ihr werft reihum mit dem Handy, der große Bildschirm zeigt die Bahn.</p></> : tanks ? <><p><strong>BroTanks</strong></p><p className="br-leise">{sicht.tanks?.modus==='team' ? `Teamkampf · Team ${meiner?.team===0?'Türkis':'Gold'}` : 'Jeder gegen jeden'} · {sicht.tanks?.serie===3?'Best-of-3':'Einzelpartie'}</p></> : <><p><strong>{MODI[sicht.baumodus ?? 'rennen'].name}</strong></p><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></>}<button type="button" className="br-knopf" disabled={!verbunden || !sicht.gastgeberDa} onClick={() => senden({ art: 'bereit', bereit: !meiner?.bereit })}>{meiner?.bereit ? 'Bereit ✓' : 'Ich bin bereit'}</button><p className="br-leise">Der Gastgeber startet, wenn alle bereit sind.</p></>}
+            {rolle === 'spieler' && sicht.phase === 'lobby' && <>{kart ? <><p><strong>Pinguin-Kartrennen</strong></p><p className="br-leise">Dein Handy ist das Lenkrad, der große Bildschirm zeigt das Rennen.</p></> : kegeln ? <><p><strong>Pinguin-Kegeln</strong></p><p className="br-leise">Ihr werft reihum mit dem Handy, der große Bildschirm zeigt die Bahn.</p></> : tanks ? <><p><strong>BroTanks</strong></p><p className="br-leise">{sicht.tanks?.modus==='team' ? `Teamkampf · Team ${meiner?.team===0?'Türkis':'Gold'}` : 'Jeder gegen jeden'} · {sicht.tanks?.serie===3?'Best-of-3':'Einzelpartie'}</p></> : <><p><strong>{MODI[sicht.baumodus ?? 'rennen'].name}</strong></p><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></>}<button type="button" className="br-knopf" disabled={!verbunden || !sicht.gastgeberDa} onClick={() => senden({ art: 'bereit', bereit: !meiner?.bereit })}>{meiner?.bereit ? 'Bereit ✓' : 'Ich bin bereit'}</button><p className="br-leise">Der Gastgeber startet, wenn alle bereit sind.</p></>}
           </section>}
         </div>
         {tanks && sicht.phase==='lobby' && <details className="br-optionen"><summary>Waffen und Items ansehen</summary><TanksAusstattung/></details>}
         {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && tanks && <Suspense fallback={<p>Die Insel wird geladen.</p>}><TanksArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} optionen={sicht.partie.tanks} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
         {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && kegeln && <Suspense fallback={<p>Die Kegelhalle wird geladen.</p>}><KegelArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} durchgaenge={kegelLaenge} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
-        {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && !tanks && !kegeln && <Suspense fallback={<p>Die Bauwelt wird geladen.</p>}><BauArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} modus={sicht.partie.modus} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
+        {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && kart && <Suspense fallback={<p>Die Rennstrecke wird geladen.</p>}><KartArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} spieler={sicht.spieler} pads={controllerFrei() ? pads : []} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', abschnitt: sichtRef.current.abschnitt, spieler: id, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
+        {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && !tanks && !kegeln && !kart && <Suspense fallback={<p>Die Bauwelt wird geladen.</p>}><BauArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} modus={sicht.partie.modus} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
         {sicht.phase === 'spiel' && rolle === 'spieler' && tanks && <section className="br-panel br-eigener-controller">
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>BroTanks</span></div>
           {sicht.partie && <TanksWertung key={`${sicht.partie.id}-${privat?.arti?.serie?.runde??1}`} partie={`${sicht.partie.id}-${privat?.arti?.serie?.runde??1}`} arti={privat?.arti??null} modus={sicht.partie.tanks?.modus??'einzel'} spielerzahl={sicht.spieler.length} bots={sicht.spieler.filter(s=>s.bot).length} stufe={sicht.spieler.find(s=>s.bot)?.bot??'mittel'}/>}
@@ -324,7 +347,11 @@ export function BroRemote(): React.JSX.Element {
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>Pinguin-Kegeln</span></div>
           {verbunden && sicht.gastgeberDa && privat?.kegel ? <KegelController key={`kegel-${sicht.abschnitt}`} kegel={privat.kegel} senden={eingabeSenden} /> : <p className="bb-controllerpause" role="status">{!verbunden || !sicht.gastgeberDa ? 'Verbindung wird wiederhergestellt …' : 'Gleich geht es los.'}</p>}
         </section>}
-        {sicht.phase === 'spiel' && rolle === 'spieler' && !tanks && !kegeln && <section className="br-panel br-eigener-controller">
+        {sicht.phase === 'spiel' && rolle === 'spieler' && kart && <section className="br-panel br-eigener-controller">
+          <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>Pinguin-Kartrennen</span></div>
+          {verbunden && sicht.gastgeberDa && privat?.kart ? <KartController key={`kart-${sicht.abschnitt}`} kart={privat.kart} senden={eingabeSenden} /> : <p className="bb-controllerpause" role="status">{!verbunden || !sicht.gastgeberDa ? 'Verbindung wird wiederhergestellt …' : 'Gleich geht es los.'}</p>}
+        </section>}
+        {sicht.phase === 'spiel' && rolle === 'spieler' && !tanks && !kegeln && !kart && <section className="br-panel br-eigener-controller">
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>{MODI[sicht.partie?.modus ?? 'rennen'].name}</span></div>
           {privat?.bau && <div className="bb-controllerstand"><div><small>{privat.bau.phase === 'ende' ? 'ERGEBNIS' : `PLATZ ${privat.bau.platz}`}</small><h3>{privat.bau.phase === 'ende' ? privat.bau.gewonnen ? 'Gewonnen!' : 'Gut gebaut.' : `${privat.bau.hoehe.toFixed(1).replace('.', ',')} Meter`}</h3><p>{privat.leben !== undefined ? `${'♥'.repeat(Math.min(3, privat.leben))}${'♡'.repeat(Math.max(0, 3 - privat.leben))} · ` : ''}{sicht.partie?.modus === 'standfest' ? `${privat.bau.verbraucht} / 30 Teile` : `${privat.bau.gebaut ?? 0} verbaut · ∞ Nachschub`}</p></div><BauVorrat form={FORMEN[privat.bau.form] ?? 'quadrat'} item={privat.bau.item} itemIn={privat.bau.itemIn} ende={privat.bau.phase === 'ende' || privat.bau.fertig} /></div>}
           {(privat?.bau?.schwereWartet || privat?.bau?.eisWartet || privat?.bau?.steinWartet) && <p className="br-zauberwarnung" role="status"><BroIcon name={privat.bau.eisWartet ? 'eis' : privat.bau.steinWartet ? 'stein' : 'gewicht'} /> Nächstes Teil: {[privat.bau.schwereWartet && 'dreifaches Gewicht', privat.bau.eisWartet && 'Eisglätte', privat.bau.steinWartet && 'Steinsiegel'].filter(Boolean).join(' · ')}</p>}

@@ -32,7 +32,9 @@ import { Stoff, useGemalt, useKacheln, weltUV } from '../../golf/neu/stoffe';
 import { WAND } from '../physik';
 import { type Abtastung, type Strecke, belagVon, hatFahrbahn, ortAufWeg, randVon } from '../strecke';
 import { KURS } from './gemeinsam';
+import { einfaerben, Gelaendeboden, gelaendeVon, grasStoff as grasStoffVon } from './Gelaende';
 import { band, hoeheBei, type Linie, reihe, wand } from './geometrie';
+import { istWolke, umfeldVon } from './wolke';
 
 const MIT_GRAS = (q: Abtastung) => randVon(q.art).gras;
 /** Wie weit der Grasstreifen (bzw. Pflaster am Platz) neben der Fahrbahn reicht. */
@@ -83,18 +85,52 @@ function strasseDarunter(strecke: Strecke, x: number, z: number, y: number): boo
 
 export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['platz', 'umland', 'bande', 'mauer', 'sand', 'dach', 'wasser']);
+  // Wolkeninsel: Unter der Fahrbahn liegt kein Boden bei 0, sondern der Inselkörper (Wolkenwelt).
+  // Wände enden deshalb knapp unter der Fahrbahn statt bei −0,5 — sonst hingen sie aus der Insel heraus.
+  const wolke = istWolke(strecke);
+  const tief = useMemo(() => (wolke ? (q: Abtastung) => q.y - 3 : () => -0.5), [wolke]);
+  const umfeld = useMemo(() => umfeldVon(strecke), [strecke]);
+  // Der Heckengang im Garten kommt aus der Wolkenwelt (Heckenbögen), nicht aus Stein.
+  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten'), [wolke, umfeld]);
   const haupt: Linie = useMemo(() => ({ proben: strecke.proben, ring: true, laenge: strecke.laenge }), [strecke]);
   const neben: Linie[] = useMemo(() => strecke.nebenwege.map((nw) => ({ proben: nw.proben, ring: false, laenge: nw.laenge })), [strecke]);
   const alle = useMemo(() => [haupt, ...neben], [haupt, neben]);
 
   /* --- Fahrbahn je Belag --- */
   const belaege = useMemo(() => {
+    // In Tunnel und Scheune reicht der Boden bis unter die Wände (sie stehen bei halb + 0,5):
+    // Sonst blieb dazwischen ein Spalt, durch den unten die Wiese grün durchschien (Robin, 06.12.).
+    const rand = (q: Abtastung) => (q.art === 'tunnel' || q.art === 'scheune' ? 0.95 : 0);
     const mach = (b: string) =>
       alle.map((l) =>
-        band(l, { von: (q) => -q.halb, bis: (q) => q.halb, heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b, uvQuer: 4, uvLaengs: 4 }),
+        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b, uvQuer: 4, uvLaengs: 4 }),
       );
-    return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde') };
+    return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies') };
   }, [alle]);
+  /* --- Regenbogen: eigenes Band, damit die Farbstreifen genau von Kante zu Kante laufen --- */
+  const regenbogen = useMemo(() => {
+    const nimm = (q: Abtastung) => q.art === 'regenbogen';
+    return {
+      bahn: band(haupt, { von: (q) => -q.halb, bis: (q) => q.halb, heben: 0.03, nimm, uvQuer: 13, uvLaengs: 40 }),
+      // Leuchtende Säume: Ohne Geländer muss man die Kante trotzdem sehen.
+      saum: [-1, 1].map((s) => band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.45), heben: 0.05, nimm, uvQuer: 1, uvLaengs: 4 })),
+      kante: [-1, 1].map((s) => wand(haupt, { quer: (q) => s * (q.halb + 0.45), unten: (q) => q.y - 0.7, oben: (q) => q.y + 0.05, nimm, uvLaengs: 4, uvHoch: 1 })),
+    };
+  }, [haupt]);
+  useEntsorgen(useMemo(() => [regenbogen.bahn, ...regenbogen.saum, ...regenbogen.kante], [regenbogen]));
+  const farben = useGemalt(64, 4, (g) => {
+    const streifen = ['#ff5d6c', '#ff9f4a', '#ffe15a', '#6fdc7c', '#58b6ff', '#7c7cff', '#c47cff'];
+    streifen.forEach((f, i) => {
+      g.fillStyle = f;
+      g.fillRect(Math.round((i * 64) / 7), 0, Math.ceil(64 / 7) + 1, 4);
+    });
+  });
+  useEffect(() => {
+    farben.wrapS = RepeatWrapping;
+    // Das Band läuft quer von −0,5 bis +0,5 (uvQuer = Breite): um eine halbe Kachel schieben.
+    farben.offset.x = 0.5;
+    farben.needsUpdate = true;
+  }, [farben]);
   useEntsorgen(useMemo(() => Object.values(belaege).flat(), [belaege]));
 
   /* --- Randsteine, Grasstreifen, Stützmauern (Feld, Platz, Weg) --- */
@@ -106,7 +142,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: MIT_GRAS, uvQuer: 1, uvLaengs: 2 }),
       ),
       gras: seiten.map((s) =>
-        band(haupt, { von: (q) => s * (q.halb + 0.9), bis: (q) => s * (q.halb + STREIFEN), heben: 0.01, nimm: nimmGras, uvQuer: 7, uvLaengs: 7 }),
+        einfaerben(
+          band(haupt, { von: (q) => s * (q.halb + 0.9), bis: (q) => s * (q.halb + STREIFEN), heben: 0.01, nimm: nimmGras, uvQuer: 7, uvLaengs: 7 }),
+          gelaendeVon(strecke),
+        ),
       ),
       platz: seiten.map((s) =>
         band(haupt, { von: (q) => s * (q.halb + 0.9), bis: (q) => s * (q.halb + STREIFEN), heben: 0.02, nimm: (q) => q.art === 'platz', uvQuer: 4, uvLaengs: 4 }),
@@ -116,13 +155,13 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           quer: (q) => s * (q.halb + STREIFEN),
           unten: () => -0.5,
           oben: (q) => hoeheBei(q, s * (q.halb + STREIFEN)) + 0.02,
-          nimm: (q) => MIT_GRAS(q) && q.y > 0.25,
+          nimm: (q) => MIT_GRAS(q) && q.y > 0.25 && !wolke,
           uvLaengs: 4,
           uvHoch: 4,
         }),
       ),
     };
-  }, [haupt]);
+  }, [haupt, strecke, wolke]);
   useEntsorgen(useMemo(() => [...rand.steine, ...rand.gras, ...rand.platz, ...rand.stuetz], [rand]));
 
   /* --- Gasse: Gehsteig bis zur Häuserwand --- */
@@ -142,29 +181,31 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       for (const l of alle) {
         for (const s of [-1, 1]) {
           const quer = (q: Abtastung) => s * (q.halb + 0.5);
+          const nimm = (q: Abtastung) => q.art === art && steinTunnel(q);
           geos.push(
-            wand(l, { quer, unten: (q) => q.y - 0.1, oben: (q) => q.y + TUNNEL_HOCH, nimm: (q) => q.art === art, uvLaengs: 4, uvHoch: 4, nachInnen: true }),
-            wand(l, { quer: (q) => s * (q.halb + 0.9), unten: () => -0.5, oben: (q) => q.y + TUNNEL_HOCH + 0.3, nimm: (q) => q.art === art, uvLaengs: 4, uvHoch: 4 }),
+            wand(l, { quer, unten: (q) => q.y - 0.1, oben: (q) => q.y + TUNNEL_HOCH, nimm, uvLaengs: 4, uvHoch: 4, nachInnen: true }),
+            wand(l, { quer: (q) => s * (q.halb + 0.9), unten: tief, oben: (q) => q.y + TUNNEL_HOCH + 0.3, nimm, uvLaengs: 4, uvHoch: 4 }),
           );
         }
       }
       return geos;
     };
-    const decke = alle.map((l) => band(l, { von: (q) => -(q.halb + 1), bis: (q) => q.halb + 1, heben: TUNNEL_HOCH, nimm: (q) => q.art === 'tunnel', uvQuer: 4, uvLaengs: 4 }));
+    const decke = alle.map((l) => band(l, { von: (q) => -(q.halb + 1), bis: (q) => q.halb + 1, heben: TUNNEL_HOCH, nimm: (q) => q.art === 'tunnel' && steinTunnel(q), uvQuer: 4, uvLaengs: 4 }));
     return { stein: mach('tunnel'), holz: mach('scheune'), decke };
-  }, [alle]);
+  }, [alle, steinTunnel, tief]);
   useEntsorgen(useMemo(() => [...tunnel.stein, ...tunnel.holz, ...tunnel.decke], [tunnel]));
 
   /* --- Mauerkrone: Mauer bis zum Boden; Brücke: Seitenbalken --- */
   const mauer = useMemo(
     () =>
       [-1, 1].flatMap((s) => [
-        wand(haupt, { quer: (q) => s * (q.halb + 0.35), unten: () => -0.5, oben: (q) => q.y + 0.05, nimm: (q) => q.art === 'mauer', uvLaengs: 5, uvHoch: 5 }),
+        // Auf der Wolkeninsel reicht die Turmmauer bis auf den Burghof (Insel bei 5,9), nicht bis 0.
+        wand(haupt, { quer: (q) => s * (q.halb + 0.35), unten: wolke ? () => 5.5 : () => -0.5, oben: (q) => q.y + 0.05, nimm: (q) => q.art === 'mauer', uvLaengs: 5, uvHoch: 5 }),
         wand(haupt, { quer: (q) => s * (q.halb + 0.3), unten: (q) => q.y - 0.9, oben: (q) => q.y + 0.05, nimm: (q) => q.art === 'bruecke', uvLaengs: 3, uvHoch: 3 }),
         // Handlauf des Geländers, von beiden Seiten sichtbar.
         wand(haupt, { quer: (q) => s * (q.halb + 0.3), unten: (q) => q.y + 0.85, oben: (q) => q.y + 1.05, nimm: (q) => q.art === 'bruecke', uvLaengs: 3, uvHoch: 3 }),
       ]),
-    [haupt],
+    [haupt, wolke],
   );
   useEntsorgen(mauer);
   const bruckenBoden = useMemo(
@@ -192,7 +233,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         pfosten.push({ ...o, y: q.y + 0.5, sx: 0.22, sy: 1.1, sz: 0.22, dreh: -Math.atan2(q.tz, q.tx) });
       }
     }
-    for (const q of reihe(haupt, 9, (q) => q.art === 'bruecke', 3)) {
+    // Über den Wolken schweben die Brücken: Pfeiler bis ins Wolkenmeer sähen aus wie Stelzen.
+    for (const q of reihe(haupt, 9, (q) => q.art === 'bruecke' && !wolke, 3)) {
       for (const s of [-0.55, 0.55]) {
         const o = ort(q, s * q.halb);
         const fuss = strecke.wasser - 0.5;
@@ -202,7 +244,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       }
     }
     for (const l of alle) {
-      for (const q of reihe(l, 9, (q) => q.art === 'tunnel', 2)) {
+      for (const q of reihe(l, 9, (q) => q.art === 'tunnel' && steinTunnel(q), 2)) {
         for (const s of [-1, 1]) {
           const o = ort(q, s * (q.halb + 0.42));
           fackeln.push({ ...o, y: q.y + 2.6, sx: 0.18, sy: 0.5, sz: 0.18, dreh: 0 });
@@ -210,7 +252,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       }
     }
     return { zinnen, pfeiler, pfosten, fackeln };
-  }, [haupt, alle, strecke]);
+  }, [haupt, alle, strecke, wolke, steinTunnel]);
 
   /* --- Scheunendach: ein Satteldach über dem Scheunenstück der Abkürzung --- */
   const scheunen = useMemo(() => {
@@ -228,6 +270,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   /* --- Torbögen: Mauer über jeder Tunneleinfahrt, damit man von weitem ein Tor sieht --- */
   const boegen = useMemo(() => {
     const out: { x: number; y: number; z: number; breit: number; dreh: number }[] = [];
+    // Auf der Wolkeninsel tragen Torhaus, Ruinenbogen und Heckenbogen (Wolkenwelt) die Einfahrten.
+    if (wolke) return out;
     const p = strecke.proben;
     for (let i = 0; i < p.length; i += 1) {
       const a = p[(i - 1 + p.length) % p.length]!;
@@ -239,7 +283,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       out.push({ x: o.x, y: o.y, z: o.z, breit: o.halb * 2 + 3.2, dreh: -Math.atan2(o.tz, o.tx) });
     }
     return out;
-  }, [strecke]);
+  }, [strecke, wolke]);
 
   /* --- Randsteine rot-weiß --- */
   const randBild = useGemalt(8, 64, (g) => {
@@ -253,10 +297,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     randBild.wrapT = RepeatWrapping;
     randBild.needsUpdate = true;
   }, [randBild]);
-  const umlandTon = useMemo(() => new Color(...KURS.umlandTon), []);
-  const grasStoff = (
-    <meshStandardMaterial key={kacheln.umland.bild ? 'bild' : 'farbe'} map={kacheln.umland.bild ?? undefined} color={kacheln.umland.bild ? umlandTon : kacheln.umland.farbe} roughness={1} />
-  );
+  // Derselbe Stoff wie das Gelände, mit dessen Eckfarben: Streifen und Boden gehen nahtlos ineinander.
+  const grasStoff = useMemo(() => grasStoffVon(kacheln.umland.bild, true), [kacheln.umland.bild]);
+  useEffect(() => () => grasStoff.dispose(), [grasStoff]);
 
   return (
     <group>
@@ -280,15 +323,27 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           <Stoff kachel={kacheln.sand} rau={1} ton="#c79a6a" />
         </mesh>
       ))}
+      {belaege.kies.map((g, i) => (
+        <mesh key={`k${i}`} geometry={g} receiveShadow>
+          <Stoff kachel={kacheln.sand} rau={1} ton="#f1e6cc" />
+        </mesh>
+      ))}
+      <mesh geometry={regenbogen.bahn} receiveShadow>
+        {/* Beidseitig: Von unten (Kanonenflug, Burgbrücke) soll der Bogen nicht verschwinden. */}
+        <meshStandardMaterial map={farben} emissive="#ffffff" emissiveMap={farben} emissiveIntensity={0.45} roughness={0.35} side={DoubleSide} />
+      </mesh>
+      {[...regenbogen.saum, ...regenbogen.kante].map((g, i) => (
+        <mesh key={`rs${i}`} geometry={g}>
+          <meshStandardMaterial color="#fffaf0" emissive="#fff4d6" emissiveIntensity={0.9} roughness={0.4} side={DoubleSide} />
+        </mesh>
+      ))}
       {rand.steine.map((g, i) => (
         <mesh key={`r${i}`} geometry={g}>
           <meshStandardMaterial map={randBild} roughness={0.8} />
         </mesh>
       ))}
       {rand.gras.map((g, i) => (
-        <mesh key={`g${i}`} geometry={g} receiveShadow>
-          {grasStoff}
-        </mesh>
+        <mesh key={`g${i}`} geometry={g} material={grasStoff} receiveShadow />
       ))}
       {rand.platz.map((g, i) => (
         <mesh key={`pl${i}`} geometry={g} receiveShadow>
@@ -357,23 +412,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       <Turbofelder strecke={strecke} />
       <Schanzen strecke={strecke} />
       <Aufwind strecke={strecke} />
-      <Wasser strecke={strecke} bild={kacheln.wasser.bild} />
-      <Boden />
+      {!wolke && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
+      {!wolke && <Gelaendeboden strecke={strecke} />}
     </group>
-  );
-}
-
-/** Die Wiese bis zum Horizont. */
-function Boden(): React.JSX.Element {
-  const kacheln = useKacheln(KURS, ['umland']);
-  const boden = useMemo(() => weltUV(new PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), 1 / 7), []);
-  useEffect(() => () => boden.dispose(), [boden]);
-  const umlandTon = useMemo(() => new Color(...KURS.umlandTon), []);
-  return (
-    <mesh geometry={boden} position={[0, -0.02, -120]} receiveShadow>
-      {/* Der Schlüssel baut das Material neu, wenn das Bild kommt — sonst bleibt der Shader ohne Karte und die Wiese weiß. */}
-      <meshStandardMaterial key={kacheln.umland.bild ? 'bild' : 'farbe'} map={kacheln.umland.bild ?? undefined} color={kacheln.umland.bild ? umlandTon : kacheln.umland.farbe} roughness={1} />
-    </mesh>
   );
 }
 
@@ -408,7 +449,8 @@ function Wasser({ strecke, bild }: { strecke: Strecke; bild: Texture | null }): 
     <group position={[0, strecke.wasser, 0]}>
       {geos.map((g, i) => (
         <mesh key={i} geometry={g} receiveShadow>
-          <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color={eigen ? '#d5ecff' : '#3f8fd0'} roughness={0.25} metalness={0.1} />
+          {/* Rauer als glatt: Die tiefe Sonne spiegelte sich sonst als riesiger Bloom-Fleck (Grafik-Plan G1). */}
+          <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color={eigen ? '#c2dcf0' : '#3f8fd0'} roughness={0.5} metalness={0.05} />
         </mesh>
       ))}
     </group>

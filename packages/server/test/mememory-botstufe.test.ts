@@ -86,15 +86,16 @@ test('die schwaechste Stufe kommt genauso an', async (t) => {
   assert.deepEqual(stufenVon(runtime, tisch.id), { 1: 'leicht', 2: 'leicht' });
 });
 
-test('ohne Einstellung spielt der Bot in der Mitte', async (t) => {
+test('ohne Einstellung spielt der Bot schwer', async (t) => {
   const { ctx, anna, tisch, runtime } = await tischFuerDrei(t);
 
   await setSeatBot(ctx.db, tisch.id, 1, true, anna.accountId);
   await setSeatBot(ctx.db, tisch.id, 2, true, anna.accountId);
   await runtime.start(tisch.id);
 
-  // DEFAULT_BOT_LEVEL der Plattform ist 'standard'.
-  assert.deepEqual(stufenVon(runtime, tisch.id), { 1: 'mittel', 2: 'mittel' });
+  // DEFAULT_BOT_LEVEL der Plattform ist 'standard' — fuer Mememory seit dem
+  // 06.12.2026 „schwer".
+  assert.deepEqual(stufenVon(runtime, tisch.id), { 1: 'schwer', 2: 'schwer' });
 });
 
 test('der Platz des Menschen bekommt keine Stufe', async (t) => {

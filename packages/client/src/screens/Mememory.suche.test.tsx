@@ -139,18 +139,18 @@ describe('Mememory: Mitspieler suchen', () => {
     expect(createTable).not.toHaveBeenCalled();
   });
 
-  it('zeigt Countdown und Zahl der Gefundenen', async () => {
+  it('zeigt Countdown und einen neutralen Satz, keine Zahl', async () => {
     sucheStarten.mockResolvedValue({ sucht: true, suchende: 1, restMs: 30_000, tischId: null });
     sucheStand.mockResolvedValue({ sucht: true, suchende: 3, restMs: 21_400, tischId: null });
 
     await suchen();
-    expect(screen.getByText('30')).toBeTruthy();
-    // Der Tisch hat vier Plaetze, allein bleibt also niemand: Der Rest sind Bots.
-    expect(screen.getByText(/wird mit Bots aufgefüllt/)).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
+    // Keine Zahl, kein Wort über Bots oder KI (Robin, 06.12.2026).
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeTruthy();
 
     await einTakt();
-    expect(screen.getByText('22')).toBeTruthy();
-    expect(screen.getByText('3 Spieler gefunden')).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
+    expect(screen.queryByText(/Spieler gefunden|Bots/)).toBeNull();
   });
 
   it('fragt weiter nach, solange gesucht wird - das ist das Lebenszeichen', async () => {

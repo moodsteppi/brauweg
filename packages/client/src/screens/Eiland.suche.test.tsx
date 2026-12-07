@@ -34,14 +34,12 @@ vi.mock('../api', () => ({
     defaults,
     aktiveSpieler: () => Promise.resolve({ aktiv: 4 }),
   },
-  // Die Spielarten des Moduls, wie sie der Server liefert (seit dem 28.11.2026).
+  // Die Spielarten des Moduls, wie sie der Server liefert (seit dem 28.11.2026;
+  // seit dem 06.12.2026 nur noch die offene Karte).
   spielartenApi: {
     liste: () =>
       Promise.resolve({
-        spielarten: [
-          { id: 'klar', config: { ...VORGABE_SERVER, variante: 'klar' } },
-          { id: 'nebel', config: { ...VORGABE_SERVER, variante: 'nebel' } },
-        ],
+        spielarten: [{ id: 'klar', config: { ...VORGABE_SERVER, variante: 'klar' } }],
       }),
   },
 }));
@@ -134,17 +132,18 @@ describe('Eiland: Mitspieler suchen', () => {
     await durchatmen();
   }
 
-  it('zeigt Countdown und Zahl der Gefundenen', async () => {
+  it('zeigt Countdown und einen neutralen Satz, keine Zahl', async () => {
     sucheStarten.mockResolvedValue({ sucht: true, suchende: 1, restMs: 30_000, tischId: null });
     sucheStand.mockResolvedValue({ sucht: true, suchende: 2, restMs: 21_400, tischId: null });
 
     await suchen();
-    expect(screen.getByText('30')).toBeTruthy();
-    expect(screen.getByText(/spielst du gegen die KI/)).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
+    // Keine Zahl, kein Wort über Bots oder KI (Robin, 06.12.2026).
+    expect(screen.getByText('Geschätzte Wartezeit – wir stellen den Tisch zusammen …')).toBeTruthy();
 
     await einTakt();
-    expect(screen.getByText('22')).toBeTruthy();
-    expect(screen.getByText('2 Spieler gefunden')).toBeTruthy();
+    expect(screen.getByText('~30 s')).toBeTruthy();
+    expect(screen.queryByText(/Spieler gefunden|KI|Bot/)).toBeNull();
   });
 
   it('sucht nicht mehr ueber die Tischliste', async () => {
@@ -247,10 +246,9 @@ describe('Eiland: Mitspieler suchen', () => {
     createTable.mockResolvedValue({ id: 'tisch-10', joinCode: null });
     render(<Eiland onBack={() => {}} />);
     await durchatmen();
-    fireEvent.click(screen.getByRole('button', { name: 'Nebel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gegen Bots' }));
     await durchatmen();
 
-    expect(createTable.mock.calls[0]?.[0]).toMatchObject({ config: { ...VORGABE, variante: 'nebel' } });
+    expect(createTable.mock.calls[0]?.[0]).toMatchObject({ config: { ...VORGABE, variante: 'klar' } });
   });
 });

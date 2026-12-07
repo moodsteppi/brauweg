@@ -95,7 +95,7 @@
 .pk-tisch[data-szene='mehrheit'] { --pk-grund: #14222c; --pk-akzent: #6fd3ff; }
 .pk-tisch[data-szene='zehnsekunden'] { --pk-grund: #1d1a10; --pk-akzent: #ffd447; }
 .pk-tisch[data-szene='regelkarte'] { --pk-grund: #221a10; --pk-akzent: #e8c27a; }
-/* Seit 06.12.2026 — noch ohne Kulisse und Banner, nur die Farben. */
+/* Seit 06.12.2026 — ohne eigene Kulisse, das Banner trägt das Motiv. */
 .pk-tisch[data-szene='wellenlaenge'] { --pk-grund: #0f1f2a; --pk-akzent: #4fd1c5; }
 .pk-tisch[data-szene='zeitstrahl'] { --pk-grund: #1c1626; --pk-akzent: #c9a0ff; }
 

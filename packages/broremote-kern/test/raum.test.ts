@@ -421,3 +421,40 @@ test('Allgemeine BroRemote-Räume erlauben keinen Wechsel zu Building Battle', (
   a.senden('h', { art: 'spielwahl', spiel: 'building' });
   assert.equal(a.raum.sicht().spiel, 'brotanks');
 });
+
+test('Pinguin-Kartrennen: Spielwahl, Strecke im Seed, Lenk-Layout und begrenzter Privatstand', () => {
+  const a = aufbau(); a.gast('1');
+  a.senden('h', { art: 'spielwahl', spiel: 'kart' });
+  assert.equal(a.raum.sicht().spiel, 'kart');
+  a.senden('1', { art: 'bereit', bereit: true });
+  a.senden('h', { art: 'spielen', karte: 1 });
+  const s = a.raum.sicht();
+  assert.equal(s.phase, 'spiel'); assert.equal(s.layout, 'kart'); assert.equal(s.partie?.spiel, 'kart');
+  // Ungerader Seed = Wolkeninsel.
+  assert.equal((s.partie?.seed ?? 0) % 2, 1);
+  assert.deepEqual(aktionLesen({ art: 'steuerung', x: -0.4, y: 0, tasten: ['drift', 'item'] }, 'kart'), { art: 'steuerung', x: -0.4, y: 0, tasten: ['drift', 'item'] });
+  assert.equal(aktionLesen({ art: 'steuerung', x: 0, y: 0, tasten: ['drehen'] }, 'kart'), null);
+  assert.equal(aktionLesen({ art: 'steuerung', x: 0, y: 0, tasten: ['drift'] }, 'bauen'), null);
+  a.post.length = 0;
+  a.eingabe('1', 1, { art: 'steuerung', x: 0.5, y: 0, tasten: ['bremse'] });
+  assert.ok(a.post.some(p => p.v === 'h' && p.n.art === 'eingabe' && p.n.aktion.art === 'steuerung'));
+});
+
+test('Pinguin-Kartrennen: nur mit Controllern am Fernseher startet es ohne Handy, andere Spiele nicht', () => {
+  const a = aufbau();
+  a.senden('h', { art: 'spielwahl', spiel: 'kart' });
+  // Ohne Handy und ohne Controller bleibt es in der Lobby.
+  a.senden('h', { art: 'spielen' });
+  assert.equal(a.raum.sicht().phase, 'lobby');
+  // Mehr als vier Controller oder keine Zahl zählen nicht.
+  a.senden('h', { art: 'spielen', lokal: 5 });
+  assert.equal(a.raum.sicht().phase, 'lobby');
+  a.senden('h', { art: 'spielen', lokal: 2 });
+  assert.equal(a.raum.sicht().phase, 'spiel');
+  assert.equal(a.raum.sicht().partie?.spiel, 'kart');
+
+  const b = aufbau();
+  b.senden('h', { art: 'spielwahl', spiel: 'kegeln' });
+  b.senden('h', { art: 'spielen', lokal: 2 });
+  assert.equal(b.raum.sicht().phase, 'lobby');
+});

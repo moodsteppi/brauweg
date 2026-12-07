@@ -16,6 +16,7 @@ export {
   punkteZuschlagSitz1,
   FARBEN_HOECHSTENS,
   FARBEN_JE_SPIELART,
+  FARBEN_ZU_VIERT,
   type FillerRegeln,
   type FillerRegelnFest,
   type FillerVariante,
@@ -38,6 +39,7 @@ export {
   type FillerAktion,
   type FillerPartie,
   autoEndeVerteilung,
+  entschiedenVerteilung,
   erlaubteZuege,
   erreichbareFreie,
   erstellePartie,
@@ -56,3 +58,11 @@ export {
 } from './partie.js';
 export { type FillerSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 export { botZug } from './bot.js';
+export {
+  KNOTEN,
+  PERSOENLICHKEITEN,
+  type Persoenlichkeit,
+  type SuchOptionen,
+  persoenlichkeitVon,
+  suchZug,
+} from './suchbot.js';

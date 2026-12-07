@@ -76,6 +76,7 @@ import { Klanghalle } from './Klanghalle';
 /** „Doppelkopf lernen" — nur in der App und erst beim Oeffnen nachgeladen. */
 const Lernclub = lazy(() => import('../lernen/Lernclub').then(m => ({ default: m.Lernclub })));
 const Lernpfad = lazy(() => import('../lernen/Lernpfad').then((m) => ({ default: m.Lernpfad })));
+const Tutorial = lazy(() => import('../lernen/Tutorial').then((m) => ({ default: m.Tutorial })));
 const Schwimmen = lazy(() => import('../minispiele/schwimmen/Schwimmen'));
 const Browort = lazy(() => import('../browort/Browort').then((m) => ({ default: m.Browort })));
 const Clanwort = lazy(() => import('../browort/Clanwort').then((m) => ({ default: m.Clanwort })));
@@ -151,7 +152,8 @@ const zeigeKaufbares = (): boolean => !inApp && imUmfang('shop');
 
 /** Aus welchem Blatt der Lernpfad seine Karten zeigt. */
 function lernDeckSpiel(spiel: LernSpiel): 'doppelkopf' | 'skat' {
-  return spiel === 'skat' || spiel === 'bauernskat' ? 'skat' : 'doppelkopf';
+  // Mau-Mau und Schwimmen spielen mit dem 32er-Blatt, die Lernkarten sind Skatkarten.
+  return ['skat', 'bauernskat', 'maumau', 'schwimmen'].includes(spiel) ? 'skat' : 'doppelkopf';
 }
 
 export function GameSelect({
@@ -242,16 +244,23 @@ export function GameSelect({
   const [klanghalleOffen, setKlanghalleOffen] = useState(false);
   /** Lernpfad als Vollbild — welches Spiels, oder null (lernen/spiele.ts). */
   const [lernenOffen, setLernenOffen] = useState<LernSpiel | 'club' | null>(
-    anfangsLernen && imUmfang('lernpfad') ? (anfangsLernen === 'tafelrunde' ? 'club' : anfangsLernen) : null,
+    anfangsLernen && imUmfang('lernpfad') ? anfangsLernen : null,
   );
   // Allein der Umfang der Ausgabe entscheidet (umfang.ts): Fehlt der Teil
   // dort, fehlt sein Einstieg — die Route sperrt der Server ohnehin. Bis zum
   // 23.10.2026 stand davor `inApp`, und die Webseite hing der App hinterher
   // (docs/release/ios-web-abgleich.md); die Routen fragen keine Plattform,
   // gefehlt hat nur der Einstieg.
-  const oeffneLernen = imUmfang('lernpfad') ? () => setLernenOffen('club') : undefined;
+  const oeffneLernen = imUmfang('lernpfad') ? () => { setLernZumClub(true); setLernenOffen('club'); } : undefined;
   /** Von der Seite eines Spiels: dessen Lernpfad (SpieleNeu). */
-  const oeffneLernpfad = imUmfang('lernpfad') ? (spiel: LernSpiel) => setLernenOffen(spiel) : undefined;
+  const oeffneLernpfad = imUmfang('lernpfad') ? (spiel: LernSpiel) => { setLernZumClub(true); setLernenOffen(spiel); } : undefined;
+  /*
+   * Aus dem Modus-Blatt der neuen Startseite (Knopf „Tutorial“): Wer dort ein
+   * Spiel lernen wollte, landet beim Schließen wieder auf dem Start, nicht im
+   * Lernclub, den er nie geöffnet hat.
+   */
+  const [lernZumClub, setLernZumClub] = useState(true);
+  const oeffneTutorial = imUmfang('lernpfad') ? (spiel: LernSpiel) => { setLernZumClub(false); setLernenOffen(spiel); } : undefined;
   /** Browort und Clanwort: Vollbilder wie der Lernpfad. */
   const [bootStart, setBootStart] = useState<SchwimmStart>();
   const [wortStart, setWortStart] = useState<'klassisch' | 'quadorle'>('klassisch');
@@ -369,6 +378,7 @@ export function GameSelect({
                 onShop={() => zumTagesShop('allgemein')}
                 onResume={onResume}
                 onSolo={soloStarten}
+                onLernen={oeffneTutorial}
               />
             </Suspense>
           );
@@ -498,7 +508,29 @@ export function GameSelect({
         {lernenOffen === 'club' && <Suspense fallback={<Ladekreis text={t('hubgeruest.lernpfadLaedt')} />}>
           <Lernclub waehlen={setLernenOffen} schliessen={() => setLernenOffen(null)} tage={me.lernen?.serie ?? 0}/>
         </Suspense>}
-        {lernenOffen !== null && lernenOffen !== 'club' && (
+        {lernenOffen !== null && lernenOffen !== 'club' && !lernZumClub && (
+          <Suspense fallback={<Ladekreis text={t('hubgeruest.lernpfadLaedt')} />}>
+            {/* Tutorial-Knopf der Startseite: sofort die nächste Lektion, ohne
+                Übersicht und Serie (Robin, 06.12.2026). */}
+            <Tutorial
+              key={lernenOffen}
+              spiel={lernenOffen}
+              bild={lernenOffen === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(lernenOffen)}
+              deck={deckMitRuecken(
+                deckForGame(lernDeckSpiel(lernenOffen), me.themes[lernDeckSpiel(lernenOffen)]?.cardDeck),
+                me.themes[lernDeckSpiel(lernenOffen)]?.cardBack,
+              )}
+              onClose={() => setLernenOffen(null)}
+              onUebung={(tableId) => {
+                const spiel = lernenOffen;
+                setLernenOffen(null);
+                onResume(spiel, tableId);
+              }}
+              onGeaendert={onAvatarChange}
+            />
+          </Suspense>
+        )}
+        {lernenOffen !== null && lernenOffen !== 'club' && lernZumClub && (
           <Suspense
             fallback={
               <div className="doko-sheet doko-sheet--mitte">
@@ -508,7 +540,9 @@ export function GameSelect({
           >
             <Lernpfad
               key={lernenOffen}
-              onSpielwechsel={setLernenOffen}
+              /* Keine Spielleiste mehr oben (Robin, 06.12.2026): Mit elf Pfaden fraß sie ein
+                 Drittel des Bildschirms, und gewählt ist das Spiel schon — über den
+                 Tutorial-Knopf, die Spielseite oder den Lernclub, in den „Schließen“ zurückführt. */
               spiel={lernenOffen}
               // Die Karten im eigenen Blatt des Spiels. Tafelrunde zeigt keine
               // Karten und bekommt das Doppelkopf-Blatt nur, weil der Typ eins will.

@@ -14,18 +14,23 @@ import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
 import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
+import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
+import { istNeueSpielart } from '../minispiele/golf/neu/filter';
+import { Abschnitt, artZeichen, Chipwahl, Kachelwahl, Regelkacheln } from './Einstellungsteile';
+import { liesGedaechtnis, merkeRegeln, zuletzt } from './regelgedaechtnis';
 import { SchachModusWahl } from './SchachModusWahl';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
-import { ModusWahl } from '../minispiele/golf/FunAnsage';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
 import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
+import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
+import { MememoryBotStaerke } from './MememoryBotStaerke';
 
 const GolfBahnVorschau = lazy(() => import('./GolfBahnVorschau'));
 
@@ -75,6 +80,25 @@ export type StartWahl = { spiel: string; art?: string; reise?: boolean; config?:
   sitze?: number;
   /** Gewünschte Rundenzahl am Freundes- und Bot-Tisch (Tom, 05.12.2026). */
   runden?: number };
+
+/**
+ * Farbduell zu viert (Niklas, 06.12.2026: „eigener fünfter Knopf, kein
+ * Umschalter"). Im Modul gibt es dafür keine Spielart — es ist Extreme mit
+ * vier Sitzen, und ob vier Sitze gehen, prüft weiter der Server
+ * (`SITZE_JE_SPIELART` in packages/game-filler/src/regeln.ts). Der Client
+ * kennt nur den Knopf: `knopf` ist seine Kennung im Wörterbuch
+ * (`spielart.filler.vier.*`), gestartet wird `art` mit `sitze`.
+ */
+export const FILLER_VIER = { knopf: 'vier', art: 'extreme', sitze: 4 } as const;
+
+export function fillerVierWahl(): StartWahl {
+  return { spiel: 'filler', art: FILLER_VIER.art, sitze: FILLER_VIER.sitze };
+}
+
+/** Steht diese Wahl auf dem Knopf „Zu viert"? */
+export function istFillerVier(wahl: { spiel: string; art?: string | null; sitze?: number }): boolean {
+  return wahl.spiel === 'filler' && wahl.art === FILLER_VIER.art && wahl.sitze === FILLER_VIER.sitze;
+}
 
 /**
  * Eine gemerkte Wahl ohne Spielart und ohne eigene Regeln traegt hoechstens
@@ -155,6 +179,14 @@ export function Kreuz(): React.JSX.Element {
   );
 }
 
+/**
+ * Spiele, deren Regel-Blatt auch die Karte wählt: Golf den Kurs, Kartrennen die
+ * Strecke. Dort heißt der Knopf „Regeln/Map“ (Robin, 06.12.2026): Wer nicht
+ * weiß, dass die Karte unter den Regeln steckt, findet sie sonst nicht, und
+ * ohne „auswählen“ passt der Name in die halbe Breite.
+ */
+const MIT_MAP: ReadonlySet<string> = new Set(['golf', 'kart']);
+
 /** Bild eines Modus: Golf zeigt schon das neue Titelbild (Golf neu), sonst das Banner des Spiels. */
 export function modusBild(spiel: string): string {
   return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
@@ -172,8 +204,15 @@ export function StartGruppe({
   onResume,
   onSolo,
   onBock,
+  onLernen,
 }: {
   me: Me;
+  /**
+   * Das Tutorial (Lernpfad) eines Spiels — nur gesetzt, wenn der Lernpfad im
+   * Umfang steht. Seit der neuen Startseite war er sonst nirgends mehr zu
+   * erreichen (Robin, 06.12.2026).
+   */
+  onLernen?: (spiel: LernSpiel) => void;
   /** Solo-Teile ohne Tisch (Browort, Kartenmanufaktur …) — für Türchen, die keins der Registry-Spiele sind. */
   onBock?: () => void | Promise<void>;
   onSolo?: (id: string, wahl?: StartWahl) => void;
@@ -247,6 +286,8 @@ export function StartGruppe({
   const [wahlFehler, setWahlFehler] = useState('');
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   const wahlSchluessel = 'brauweg.heimspiel.' + me.id;
+  // Je Spiel und Spielart die Regeln, wie zuletzt gespielt (regelgedaechtnis.ts).
+  const [gedaechtnis, setGedaechtnis] = useState(() => liesGedaechtnis(me.id));
   const [modus, setModus] = useState<StartWahl>(() => {
     try {
       const letzte = JSON.parse(localStorage.getItem(wahlSchluessel) ?? 'null');
@@ -379,7 +420,7 @@ export function StartGruppe({
       gruppeApi
         .beitreten(ausLink)
         .then(echt.setze)
-        .catch(() => melde('Die Gruppe zu diesem Link gibt es nicht mehr'));
+        .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe zu diesem Link gibt es nicht mehr')));
   }, [istEcht, echt.setze, melde]);
 
   const tritBei = useCallback(
@@ -478,7 +519,7 @@ export function StartGruppe({
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
   // dem Start die Auswahl. Wie der Server (`gruppenGrenze`): Arena vier.
   const einladbar = g?.arena || gewaehlt.kategorie === 'arena' ? 4 : GRUPPE_MAX;
-  const passt = passtZu(gewaehlt, mitglieder.length);
+  const passt = passtZu(istFillerVier(sichtModus) ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
@@ -777,9 +818,10 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
-              {sekunden == null && passt.art !== 'passt' && <em data-art={passt.art}>{passt.art === 'bots' && auffuellen === 'online' ? 'Mitspielersuche' : passt.text}</em>}
+              {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
+              {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
           </button>
           <button
@@ -824,7 +866,7 @@ export function StartGruppe({
                       echt.setze(a);
                       melde(`Du bist jetzt in ${echteEinladung.von.name}s Gruppe`);
                     })
-                    .catch(() => melde('Die Gruppe gibt es nicht mehr'))
+                    .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe gibt es nicht mehr')))
                 }
               >
                 Beitreten
@@ -860,7 +902,10 @@ export function StartGruppe({
           katalog={katalog}
           gruppe={mitglieder.length}
           modus={sichtModus}
+          gedaechtnis={gedaechtnis}
           auffuellen={auffuellen}
+          // Das Blatt geht zu, sonst läge es über dem Lernpfad.
+          onLernen={onLernen && ((spiel) => { setBlatt(null); onLernen(spiel); })}
           onWahl={async (m, fuellen) => {
             if (beschaeftigt) return;
             setBeschaeftigt(true);
@@ -871,6 +916,7 @@ export function StartGruppe({
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               }
               try { localStorage.setItem(wahlSchluessel, JSON.stringify(m)); } catch { /* Sitzung bleibt spielbar. */ }
+              setGedaechtnis(merkeRegeln(me.id, m));
               setModus(m);
               setAuffuellenWahl(fuellen);
               merkeAuffuellen(fuellen);
@@ -900,8 +946,7 @@ export function StartGruppe({
               setBlatt(null);
               melde('Du bist in der Gruppe');
             } catch (fehler) {
-              const status = (fehler as { status?: number }).status;
-              melde(status === 409 ? 'Die Gruppe ist voll' : 'Diesen Code gibt es nicht');
+              melde(beitrittsFehler(fehler, 'Diesen Code gibt es nicht'));
             }
           }}
           onTeilen={teilen}
@@ -966,13 +1011,30 @@ export function StartGruppe({
 /* ------------------------------------------------------------------------ */
 
 /**
- * Die gemeinsame Mitspielersuche der Gruppe: Restzeit, wie viele schon da
- * sind, und für den, der führt, „Abbrechen“ und „Sofort mit Bots“.
+ * Was beim Beitreten schiefging, in Worten (06.12.2026). Bis dahin hieß jeder
+ * 409 „Die Gruppe ist voll“ und jeder Fehler beim Link „gibt es nicht mehr“ —
+ * auch wenn die Gruppe nur gerade startete oder online suchte. Das sah aus wie
+ * ein Rauswurf, dabei hilft es, es gleich noch einmal zu versuchen.
+ */
+function beitrittsFehler(fehler: unknown, sonst: string): string {
+  const code = fehler instanceof ApiError ? fehler.code : (fehler as { code?: string } | null)?.code;
+  if (code === 'startLaeuft') return 'Die Gruppe startet gerade – versuch es gleich nochmal';
+  if (code === 'gruppeVoll') return 'Die Gruppe ist voll';
+  return sonst;
+}
+
+/**
+ * Die gemeinsame Mitspielersuche der Gruppe: Restzeit und für den, der
+ * führt, „Abbrechen“ und „Gegen Bots spielen“.
+ *
+ * Wie viele schon da sind, steht hier seit dem 06.12.2026 nicht mehr (Robin):
+ * Die Auffüller der Suche tragen Namen und sollen wie Mitspieler wirken, und
+ * wer „Noch niemand dazu“ las, ist gegangen. Der Knopf ist die bewusste Wahl
+ * — wer ihn drückt, spielt gegen „Bot 1, 2, 3“, deshalb darf er so heißen.
  */
 function SuchBalken({
   suche,
   fuehrt,
-  gruppe,
   onAbbrechen,
   onBots,
 }: {
@@ -982,23 +1044,20 @@ function SuchBalken({
   onAbbrechen: () => void;
   onBots: () => void;
 }): React.JSX.Element {
-  const sekunden = Math.ceil(suche.restMs / 1000);
-  const fremde = Math.max(0, suche.suchende - gruppe);
   return (
     <section className="sg-suchbalken" aria-live="polite">
       <span className="sg-suchbalken-rad" aria-hidden="true" />
       <span className="sg-suchbalken-text">
         <strong>Suche Mitspieler …</strong>
         <small>
-          {fremde > 0 ? `${fremde} Mitspieler gefunden` : 'Noch niemand dazu'}
-          {/* Kein „dann füllen Bots auf“ mehr (Robin, 04.12.2026): Die Auffüller tragen Namen und sollen wie Mitspieler wirken. */}
-          {sekunden > 0 ? ` · noch ${sekunden} s` : ' · der Tisch wird gebaut'}
+          {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s. */}
+          Geschätzte Wartezeit ~30 s
         </small>
       </span>
       {fuehrt && (
         <span className="sg-suchbalken-knoepfe">
           <button type="button" className="sg-gold sg-klein" onClick={onBots}>
-            Sofort mit Bots
+            Gegen Bots spielen
           </button>
           <button type="button" className="sg-holz sg-klein" onClick={onAbbrechen} aria-label="Suche abbrechen">
             <Kreuz />
@@ -1215,22 +1274,28 @@ function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => voi
   </dialog>;
 }
 
-function ModusBlatt({
+export function ModusBlatt({
   fehler,
   katalog,
   gruppe,
   modus,
+  gedaechtnis,
   auffuellen,
   onWahl,
   onZu,
+  onLernen,
 }: {
   fehler: string;
   katalog: readonly Modus[];
   gruppe: number;
   modus: StartWahl;
+  /** Wie jedes Spiel zuletzt eingestellt war — beim Wechsel kommt das zurück, nicht die Vorgabe. */
+  gedaechtnis: Readonly<Record<string, StartWahl>>;
   auffuellen: Auffuellen;
   onWahl: (m: StartWahl, auffuellen: Auffuellen) => void;
   onZu: () => void;
+  /** Das Tutorial des gewählten Spiels; der Knopf fehlt, wo es keins gibt. */
+  onLernen?: (spiel: LernSpiel) => void;
 }): React.JSX.Element {
   const [kat, setKat] = useState<(typeof KATEGORIEN)[number]['id']>('alle');
   const [wahl, setWahl] = useState(modus);
@@ -1250,7 +1315,9 @@ function ModusBlatt({
       // Die Vorgabe des Moduls trägt auch die wählbaren Rundenzahlen — darum immer holen.
       const standard = await api.defaults(kandidat.spiel).catch(() => undefined);
       const vorgabe = a.spielarten.length ? undefined : standard?.config;
-      if (aktiv) setDetails({spiel: kandidat.spiel, arten: a.spielarten, vorgabe, standard});
+      // Golf nur mit den neuen Kursen (Robin, 06.12.2026: die alten Maps brauchen wir nicht mehr).
+      const arten = kandidat.spiel === 'golf' ? a.spielarten.filter(istNeueSpielart) : a.spielarten;
+      if (aktiv) setDetails({spiel: kandidat.spiel, arten, vorgabe, standard});
     }).catch(() => undefined);
     return () => { aktiv = false; };
   }, [kandidat?.spiel, kandidat?.ziel]);
@@ -1265,9 +1332,47 @@ function ModusBlatt({
   const config = wahl.config ?? (basis && typeof basis === 'object' ? basis as Record<string, unknown> : undefined);
   // Nichts eingestellt, keine Spielart: Dann ist `config` nur die Modulvorgabe zum Anzeigen.
   const nurVorgabe = !wahl.config && !art && details?.spiel === wahl.spiel && details.vorgabe !== undefined;
+  /*
+   * Farbduell zu viert ist KEINE eigene Spielart des Moduls, sondern Extreme
+   * mit vier Sitzen (`sitzeNurMitRegelsatz`). Der fünfte Knopf setzt deshalb
+   * `art: 'extreme'` und `sitze: 4`; welcher Knopf leuchtet, folgt daraus.
+   */
+  const fillerVier = istFillerVier({ spiel: wahl.spiel, art, sitze: wahl.sitze });
+  const artKnopf = fillerVier ? FILLER_VIER.knopf : art;
+  /*
+   * Das Mini-Brett je Farbduell-Kachel (Niklas, 06.12.2026: statt Wolke, Sonne,
+   * Ziegel). Jede Kachel zeichnet mit dem Regelsatz IHRER Spielart, nicht mit
+   * dem der gewählten — sonst trüge Normal die Farbzahl von Extreme, sobald
+   * Extreme gewählt ist. Nur die gewählte nimmt `config`, damit eigene Regeln
+   * (z. B. eine feste Farbzahl) auf ihrem Bild zu sehen sind.
+   */
+  const fillerBrett = (id: string, vier: boolean): React.ReactNode => {
+    if (wahl.spiel !== 'filler' || (id !== 'nebel' && id !== 'klar' && id !== 'build' && id !== 'extreme')) return undefined;
+    const gewaehltDiese = id === art && vier === fillerVier;
+    const eigene = details?.spiel === 'filler' ? details.arten.find(a => a.id === id)?.config ?? details.vorgabe : null;
+    const vorgabe = gewaehltDiese ? config ?? null : eigene && typeof eigene === 'object' ? eigene as Record<string, unknown> : null;
+    return <Vorschaubrett variante={id} vorgabe={vorgabe} vier={vier}/>;
+  };
   const kurs = kurse.find(k => k.id === art);
+  const artName = gewaehlt && art && (gewaehlt.arten?.length ?? 0) > 1 ? (fillerVier ? spielartName('filler', FILLER_VIER.knopf) : varianten?.find(a => a.id === art)?.name) : undefined;
   const bild = art && (wahl.spiel === 'golf' && kurs ? inselVon(kurs.id) : spielartBild(wahl.spiel, art));
   const mitVorschau = ['easypoker','filler','eiland','brochess','kegeln','golf'].includes(wahl.spiel);
+  /** Eine Spielart wählen: so, wie sie zuletzt gespielt wurde, sonst mit ihrer Vorgabe. */
+  function artWaehlen(spiel: string, id: string) {
+    /*
+     * „Zu viert" und Extreme sind im Modul dieselbe Spielart; das Gedächtnis
+     * führt beide unter `filler:extreme` (es merkt nach `art`). Die Kachel
+     * entscheidet deshalb allein über `sitze` — sonst holte ein Tipp auf
+     * Extreme nach einer Partie zu viert wieder vier Sitze zurück, und die
+     * falsche Kachel leuchtete.
+     */
+    if (spiel === 'filler' && (id === FILLER_VIER.knopf || id === FILLER_VIER.art)) {
+      const { sitze: _sitze, ...gemerkt } = zuletzt(gedaechtnis, spiel, FILLER_VIER.art) ?? { spiel, art: FILLER_VIER.art };
+      setWahl(id === FILLER_VIER.knopf ? { ...gemerkt, sitze: FILLER_VIER.sitze } : gemerkt);
+      return;
+    }
+    setWahl(zuletzt(gedaechtnis, spiel, id) ?? { spiel, art: id });
+  }
   function kursWaehlen(id: string) {
     const vorgabe = details?.spiel === 'golf' ? details.arten.find(a => a.id === id)?.config : undefined;
     const modus = wahl.config?.modus;
@@ -1277,11 +1382,21 @@ function ModusBlatt({
     setWahl({ spiel: 'golf', art: id, reise, config });
   }
   const flags = Object.entries(config ?? {}).filter(([key, value]) => typeof value === 'boolean' && t(`regel.${key}`) !== `regel.${key}`);
+  // Die Ja/Nein-Regeln als Kacheln. „Ohne Neunen“ (Doppelkopf) ist im Regelsatz die
+  // Blattwahl `deck`, fühlt sich aber wie ein Schalter an — wie früher in der Lobby vorneweg.
+  const regeln = [
+    ...(wahl.spiel === 'doppelkopf' && config ? [{ key: 'scharf', name: 'Ohne Neunen', an: config.deck === 'without9' }] : []),
+    ...flags.map(([key, value]) => ({ key, name: t(`regel.${key}`), an: value === true })),
+    // Schwimmen: die Geberwahl hat keinen `regel.*`-Text im Wörterbuch, darum steht sie hier.
+    ...(wahl.spiel === 'schwimmen' && config && !flags.some(([key]) => key === 'geberwahl')
+      ? [{ key: 'geberwahl', name: 'Geber wählt zwischen zwei Händen', an: config.geberwahl === true }]
+      : []),
+  ];
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
-  const freiePlaetze = !!gewaehlt && gewaehlt.max > gruppe;
+  const freiePlaetze = !!gewaehlt && (fillerVier ? FILLER_VIER.sitze : gewaehlt.max) > gruppe;
   // Ob es einen Tisch genau in Gruppengröße gibt, entscheidet der Server (`seatCounts`); hier
   // nur die Spanne aus dem Katalog, damit der Knopf nicht allein oder zu klein erscheint.
-  const nurWirMoeglich = !!gewaehlt && gruppe >= 2 && gruppe >= gewaehlt.min && gruppe <= gewaehlt.max && gewaehlt.kategorie !== 'arena';
+  const nurWirMoeglich = !!gewaehlt && gruppe >= 2 && (fillerVier ? gruppe === FILLER_VIER.sitze : gruppe >= gewaehlt.min && gruppe <= gewaehlt.max) && gewaehlt.kategorie !== 'arena';
   const fuellenWirksam = fuellen === 'keine' && !nurWirMoeglich ? 'online' : fuellen;
   // Rundenzahl (Tom, 05.12.2026): was das Spiel für die Tischgröße anbietet, die der
   // Server gleich bauen wird — dieselbe Reihenfolge wie in gruppe/dienst.ts (`starten`).
@@ -1296,6 +1411,13 @@ function ModusBlatt({
   })();
   const rundenListe = tischSitze !== undefined && fuellenWirksam !== 'online' ? standard?.rundenWahl?.[tischSitze] ?? [] : [];
   const rundenVorgabe = tischSitze !== undefined ? standard?.rundenStandard?.[tischSitze] : undefined;
+  // Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur noch die
+  // offene Karte): Dann zeigt der Knopf ein Blatt mit einem schon gedrückten Chip.
+  // Er bleibt, wenn es Runden zu wählen gibt.
+  const mitRegeln = ((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory'));
+  const mitFuellen = freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena');
+  // Tutorial nur, wo es einen Lernpfad gibt (lernen/spiele.ts) — sonst fehlt der Knopf.
+  const lernSpiel = gewaehlt && hatLernpfad(gewaehlt.spiel) ? gewaehlt.spiel : undefined;
   return (
     <Unterblatt
       titel="Modus wählen"
@@ -1303,10 +1425,25 @@ function ModusBlatt({
       onZu={onZu}
       fuss={
         <>
+          {/* Robin, 06.12.2026: zwei Spalten wie ein 2×2 — oben der Name, darunter
+              Regeln neben Bots/Online und das Tutorial neben „Auswählen“. Fehlt in
+              einer Zeile ein Knopf (kein Tutorial, keine freien Plätze), nimmt der
+              andere die ganze Breite, statt neben einem Loch zu stehen. */}
           <div className="sg-wahlleiste">
-            <strong className="sg-modus-name">{gewaehlt?.name}</strong>
-            {freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena') && (
-              <div className="sg-chips" role="radiogroup" aria-label="Freie Plätze">
+            {/* Name und gewählte Spielart untereinander, nie mitten im Wort umbrochen (Robin,
+                06.12.2026: in der Gruppe brach „Nur wir“ den Namen buchstabenweise). */}
+            <div className="sg-modus-name">
+              <strong>{gewaehlt?.name}</strong>
+              {artName && <small>{artName}</small>}
+            </div>
+            {mitRegeln &&
+              <button ref={zahnrad} type="button" className="sg-optionen-knopf" data-allein={!mitFuellen || undefined} aria-haspopup="dialog"
+                onClick={() => setOptionenOffen(true)}>
+                <img src="/hub/icon-einstellungen.webp" alt="" />
+                {gewaehlt && MIT_MAP.has(gewaehlt.spiel) ? 'Regeln/Map' : 'Regeln auswählen'}
+              </button>}
+            {mitFuellen && (
+              <div className="sg-chips" data-allein={!mitRegeln || undefined} role="radiogroup" aria-label="Freie Plätze">
                 <button type="button" role="radio" aria-checked={fuellenWirksam === 'bots'} data-an={fuellenWirksam === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
                   Bots
                 </button>
@@ -1319,28 +1456,25 @@ function ModusBlatt({
                 </button>}
               </div>
             )}
-            {/* Beide Knöpfe in einer eigenen Gruppe: Mit Regel-Knopf bekommen sie
-                eine eigene Zeile und dieselbe Breite. Das Zahnrad allein war zu
-                klein, um gefunden zu werden (Tom, 05.12.2026). */}
-            <div className="sg-wahlknoepfe">
-            {(!!varianten?.length || wahl.spiel === 'schwimmen' || !!config && (flags.length > 0 || wahl.spiel === 'doppelkopf')) &&
-              <button ref={zahnrad} type="button" className="sg-optionen-knopf" aria-haspopup="dialog"
-                onClick={() => setOptionenOffen(true)}>
-                <img src="/hub/icon-einstellungen.webp" alt="" />
-                Regeln auswählen
-              </button>}
+            {lernSpiel && onLernen && (
+              <button type="button" className="sg-optionen-knopf sg-lern-knopf" onClick={() => onLernen(lernSpiel)}
+                aria-label={LERN_SPIELE[lernSpiel].titel}>
+                <span aria-hidden="true">🎓</span>
+                Tutorial
+              </button>
+            )}
             <button
               type="button"
               className="sg-gold sg-breit"
+              data-allein={!(lernSpiel && onLernen) || undefined}
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
               onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
-              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(gewaehlt, gruppe).art === 'zuviel'}
+              disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
               Auswählen
             </button>
-            </div>
           </div>
           {fehler && <p role="alert">{fehler}</p>}
         </>
@@ -1350,77 +1484,92 @@ function ModusBlatt({
         setOptionenOffen(false);
         requestAnimationFrame(() => zahnrad.current?.focus({preventScroll:true}));
       }}>
-          {gewaehlt?.arten && gewaehlt.arten.length > 0 && (
-            <div className="sg-modus-einstellung">
-              {gewaehlt.spiel === 'golf' && gruppe === 1 && <div className="sg-chips" role="group" aria-label="Golf-Spielweise">
-                <button type="button" aria-pressed={!reise} data-an={!reise || undefined} onClick={() => setWahl({...wahl, reise:false})}>Freies Spiel</button>
-                <button type="button" aria-pressed={reise} data-an={reise || undefined} onClick={() => setWahl({spiel:'golf', reise:true, art:kurs && kurs.ab <= sterne ? kurs.id : 'burghof'})}>Golf-Reise</button>
-              </div>}
-              {gewaehlt.spiel === 'easypoker' ? (
-                <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'easypoker', art: id })}/>
-              ) : gewaehlt.spiel === 'brochess' ? (
-                <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => setWahl({ spiel: 'brochess', art: id })}/>
-              ) : gewaehlt.spiel === 'golf' ? (
-                <label className="sg-kurswahl">
-                  Kurs
-                  <select aria-label="Kurs" value={art} onChange={e => kursWaehlen(e.target.value)}>
-                    {gewaehlt.arten.map(a => {
-                      const schwelle = reise ? kurse.find(k => k.id === a.id)?.ab ?? 0 : 0;
-                      return <option key={a.id} value={a.id} disabled={schwelle > sterne}>
-                        {a.name}{schwelle > sterne && ` · ${schwelle} ★`}
-                      </option>;
-                    })}
-                  </select>
-                </label>
-              ) : (
-                <>
-                  <h3>Spielart</h3>
-                  <div className="sg-chips" role="radiogroup" aria-label="Spielart">
-                    {gewaehlt.arten.map(a => (
-                      <button key={a.id} type="button" role="radio" aria-checked={art === a.id}
-                        data-an={art === a.id || undefined} onClick={() => setWahl({ spiel: gewaehlt.spiel, art: a.id })}>
-                        {a.name}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
-                {wahl.spiel === 'filler' && (art === 'nebel' || art === 'klar' || art === 'build' || art === 'extreme')
-                  ? <Vorschaubrett variante={art} vorgabe={config ?? null}/>
-                  : bild ? <img src={bild} alt=""/>
-                  : wahl.spiel === 'golf' && <Suspense fallback={null}><GolfBahnVorschau kurs={art}/></Suspense>}
-                <div><strong>{varianten?.find(a => a.id === art)?.name}</strong>
-                  <p>{spielartText(wahl.spiel, art)}</p>
-                  {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
-                </div>
-              </div>}
-              {wahl.spiel === 'golf' && config && !reise && <ModusWahl modus={config.modus === 'fun' ? 'fun' : 'klassisch'} onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>}
+          {/* Robin, 06.12.2026: jede Einstellung als Abschnitt mit Zeichen — Kacheln für
+              Spielart, Kurs und Regeln, Chips für Zahlen (Einstellungsteile.tsx). */}
+          {gewaehlt.spiel === 'golf' && gruppe === 1 && <Abschnitt zeichen="🧭" titel="Spielweise">
+            <Chipwahl label="Golf-Spielweise" wert={reise ? 'reise' : 'frei'}
+              werte={[{wert:'frei', name:'Freies Spiel'}, {wert:'reise', name:'Golf-Reise'}]}
+              onWahl={w => w === 'reise'
+                ? setWahl({spiel:'golf', reise:true, art:kurs && kurs.ab <= sterne ? kurs.id : 'burghof'})
+                : setWahl({...wahl, reise:false})}/>
+          </Abschnitt>}
+          {gewaehlt.arten && gewaehlt.arten.length > 0 && (gewaehlt.spiel === 'easypoker' ? (
+            <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('easypoker', id)}/>
+          ) : gewaehlt.spiel === 'brochess' ? (
+            <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('brochess', id)}/>
+          ) : gewaehlt.spiel === 'golf' ? (
+            <Abschnitt zeichen="⛳" titel="Kurs" rechts={reise ? `${sterne} ★` : undefined}>
+              <Kachelwahl label="Kurs" gewaehlt={art} onWahl={kursWaehlen} kacheln={gewaehlt.arten.map(a => {
+                const k = kurse.find(x => x.id === a.id);
+                const schwelle = reise ? k?.ab ?? 0 : 0;
+                return {id:a.id, name:a.name, bild:k ? inselVon(k.id) : null, zeichen:'⛳', gesperrt:schwelle > sterne,
+                  unter: schwelle > sterne ? `🔒 ab ${schwelle} ★` : k ? <Sterne n={k.sterne}/> : undefined};
+              })}/>
+            </Abschnitt>
+          ) : (
+            <Abschnitt zeichen="🎲" titel="Spielart" ohneKopf={gewaehlt.spiel === 'filler'}>
+              <Kachelwahl label="Spielart" gewaehlt={artKnopf} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
+                kacheln={[...gewaehlt.arten.map(a => {
+                  const einzel = einzelVon(a.id);
+                  return {id:a.id, name:a.name, bild:spielartBild(gewaehlt.spiel, a.id), zeichen:einzel ? MINISPIEL_ZEICHEN[einzel] ?? '🎲' : artZeichen(a.id),
+                    vorschau:fillerBrett(a.id, false)};
+                }),
+                // Farbduell zu viert als eigene fünfte Kachel (Niklas, 06.12.2026) — siehe `fillerVier`.
+                ...(gewaehlt.spiel === 'filler' && gewaehlt.arten.some(a => a.id === FILLER_VIER.art)
+                  ? [{id:FILLER_VIER.knopf, name:spielartName('filler', FILLER_VIER.knopf), zeichen:'👥', vorschau:fillerBrett(FILLER_VIER.art, true)}]
+                  : [])]}/>
+            </Abschnitt>
+          ))}
+          {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
+            {/* Farbduell zeigt sein Brett seit dem 06.12.2026 in jeder Kachel darüber
+                (`fillerBrett`). Ein zweites, kaum größeres Brett hier wäre nur dieselbe
+                Zeichnung noch einmal und schöbe den Erklärtext in eine schmale Spalte —
+                deshalb steht für Farbduell nur der Satz, über die volle Breite. */}
+            {wahl.spiel === 'filler' ? null
+              : bild ? <img src={bild} alt=""/>
+              : wahl.spiel === 'golf' && <Suspense fallback={null}><GolfBahnVorschau kurs={art}/></Suspense>}
+            {/* Der Name steht schon auf der gewählten Kachel darüber — hier nur der Satz
+                (Niklas, 06.12.2026: „Modusname nicht doppelt"). Golf behält ihn: Dort
+                trägt die Vorschau Par und Sterne des Kurses, und der Name gehört dazu. */}
+            <div>{wahl.spiel === 'golf' && <strong>{varianten?.find(a => a.id === art)?.name}</strong>}
+              <p>{spielartText(wahl.spiel, artKnopf ?? art)}</p>
+              {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
             </div>
-          )}
+          </div>}
+          {/* „Modus“ statt des Wörterbuch-Titels „Spielart“ — der Kurs steht schon darüber. */}
+          {wahl.spiel === 'golf' && config && !reise && <Abschnitt zeichen="🎉" titel="Modus">
+            <Chipwahl label={t('golf.fun.modus')} wert={config.modus === 'fun' ? 'fun' : 'klassisch'}
+              werte={(['klassisch', 'fun'] as const).map(m => ({wert:m, name:t(`golf.fun.${m}`)}))}
+              onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>
+            <p className="sg-einst-text">{t(config.modus === 'fun' ? 'golf.fun.funText' : 'golf.fun.klassischText')}</p>
+          </Abschnitt>}
           {/* Schwimmen am Tisch (seit dem 05.12.2026, auch mit mehreren Geräten): Plätze
               mit Bots und die Hausregeln des Moduls (game-schwimmen, `Regeln`). */}
-          {gewaehlt?.spiel === 'schwimmen' && config && <div className="sg-bootwahl">
-            {fuellenWirksam === 'bots' && <label>Plätze im Boot <select value={wahl.sitze ?? Math.max(4, gruppe)} onChange={e => setWahl({...wahl, art, sitze:Number(e.target.value)})}>{Array.from({length:8},(_,i) => i+2).filter(n => n >= Math.max(2, gruppe)).map(n => <option key={n} value={n}>{n} · {n - gruppe === 0 ? 'keine Bots' : n - gruppe === 1 ? '1 Bot' : `${n - gruppe} Bots`}</option>)}</select></label>}
-            <label>Bei drei Assen <select value={String(config.asse ?? 'feuer')} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, asse:e.target.value}})}><option value="feuer">Andere verlieren ein Leben</option><option value="verlust">Eigener Lebensverlust</option><option value="drilling">30½ Punkte</option></select></label>
-            <label className="sg-geberwahl"><input type="checkbox" checked={config.geberwahl === true} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, geberwahl:e.target.checked}})}/> Geber wählt zwischen zwei Händen</label>
-          </div>}
+          {gewaehlt.spiel === 'schwimmen' && config && <>
+            {fuellenWirksam === 'bots' && (() => {
+              const sitze = wahl.sitze ?? Math.max(4, gruppe);
+              const bots = sitze - gruppe;
+              return <Abschnitt zeichen="🛶" titel="Plätze im Boot" rechts={bots === 0 ? 'keine Bots' : bots === 1 ? '1 Bot' : `${bots} Bots`}>
+                <Chipwahl label="Plätze im Boot" wert={sitze}
+                  werte={Array.from({length:8},(_,i) => i+2).filter(n => n >= Math.max(2, gruppe)).map(n => ({wert:n, name:String(n)}))}
+                  onWahl={n => setWahl({...wahl, art, sitze:n})}/>
+              </Abschnitt>;
+            })()}
+            <Abschnitt zeichen="🂡" titel="Bei drei Assen">
+              <Chipwahl label="Bei drei Assen" wert={String(config.asse ?? 'feuer')}
+                werte={[{wert:'feuer', name:'Andere verlieren ein Leben'}, {wert:'verlust', name:'Eigener Lebensverlust'}, {wert:'drilling', name:'30½ Punkte'}]}
+                onWahl={asse => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, asse}})}/>
+            </Abschnitt>
+          </>}
           {rundenListe.length > 0 && (
-            <label className="sg-kurswahl sg-rundenwahl">
-              Runden
-              <select
-                aria-label="Runden"
-                value={wahl.runden && rundenListe.includes(wahl.runden) ? wahl.runden : rundenVorgabe ?? rundenListe[0]}
-                onChange={(e) => setWahl({ ...wahl, art, runden: Number(e.target.value) })}
-              >
-                {rundenListe.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Abschnitt zeichen="🔁" titel="Runden">
+              <Chipwahl label="Runden"
+                wert={wahl.runden && rundenListe.includes(wahl.runden) ? wahl.runden : rundenVorgabe ?? rundenListe[0]!}
+                werte={rundenListe.map(n => ({wert:n, name:String(n)}))}
+                onWahl={runden => setWahl({ ...wahl, art, runden })}/>
+            </Abschnitt>
           )}
+          {wahl.spiel === 'mememory' && config && <MememoryBotStaerke config={config} onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}/>}
           {wahl.spiel === 'maumau' && config && (
             <MauEinstellungen
               config={config}
@@ -1432,14 +1581,11 @@ function ModusBlatt({
               onSitze={(sitze) => setWahl({ ...wahl, art, sitze })}
             />
           )}
-          {config && !gewaehlt?.ziel && (flags.length > 0 || wahl.spiel === 'doppelkopf') && (
-            <details className="sg-regelwahl" key={wahl.spiel}>
-              <summary>Spielregeln anpassen</summary>
-              <div>
-                {wahl.spiel === 'doppelkopf' && <label><input type="checkbox" checked={config.deck === 'without9'} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, deck:e.target.checked ? 'without9' : 'with9'}})} /> Ohne Neunen</label>}
-                {flags.map(([key, value]) => <label key={key}><input type="checkbox" checked={value === true} onChange={e => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, [key]:e.target.checked}})} /> {t(`regel.${key}`)}</label>)}
-              </div>
-            </details>
+          {config && !gewaehlt.ziel && regeln.length > 0 && (
+            <Abschnitt zeichen="📜" titel="Hausregeln" rechts={`${regeln.filter(r => r.an).length} von ${regeln.length} an`}>
+              <Regelkacheln regeln={regeln} onUmschalten={(key, an) => setWahl({...wahl, art, eigeneRegeln: true,
+                config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : {...config, [key]: an}})}/>
+            </Abschnitt>
           )}
       </Spieloptionen>}
       <input className="sg-spielsuche" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" value={suche} onChange={e => setSuche(e.target.value)}/>
@@ -1460,11 +1606,12 @@ function ModusBlatt({
                 type="button"
                 className="sg-modus-kachel"
                 data-passt={p.art}
-                onClick={() => setWahl(m.spiel === modus.spiel ? modus : { spiel: m.spiel, art: m.arten?.[0]?.id })}
+                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
                 <strong>{m.name}</strong>
-                <em data-art={p.art}>{p.text}</em>
+                {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
+                {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
               </button>
             </div>
           );

@@ -372,6 +372,13 @@
       "when": 1796508000000,
       "tag": "0052_team_konto",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796526000000,
+      "tag": "0053_mememory_gurt_auffuellen",
+      "breakpoints": true
     }
   ]
 }

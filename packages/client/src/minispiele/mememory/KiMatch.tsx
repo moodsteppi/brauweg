@@ -43,7 +43,7 @@ export function KiMatch({
   onStart: (stufen: Stufe[]) => void;
   onBack: () => void;
 }): React.JSX.Element {
-  const [gegner, setGegner] = useState<Stufe[]>(['mittel']);
+  const [gegner, setGegner] = useState<Stufe[]>(['schwer']);
 
   const setze = (index: number, stufe: Stufe): void => {
     setGegner((alt) => alt.map((wert, i) => (i === index ? stufe : wert)));
@@ -114,7 +114,7 @@ export function KiMatch({
         <button
           type="button"
           className="hb-kn is-blau is-breit"
-          onClick={() => setGegner((alt) => [...alt, 'mittel'])}
+          onClick={() => setGegner((alt) => [...alt, 'schwer'])}
           disabled={laeuft}
         >
           <span>{t('mememory.ki.hinzu')}</span>

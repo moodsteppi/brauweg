@@ -76,43 +76,101 @@ function bewegungReduziert(): boolean {
 }
 
 /**
- * Wie viele Felder der Liste gerade schon zu sehen sind — oder `null`, wenn
- * nichts (mehr) abzuspielen ist und der Endstand gilt.
+ * Der Takt einer Welle: wie viele ihrer Schritte gerade schon zu sehen sind,
+ * oder `null`, wenn nichts (mehr) laeuft und der Endstand gilt. Dieselbe Uhr
+ * fuer das automatische Ende (ein Schritt = ein Feld) und fuer den
+ * Farbwechsel (ein Schritt = ein Ring um die Startecke, farbwelle.ts), damit
+ * sich beides gleich anfuehlt.
  *
- * Der Effekt haengt an einem SCHLUESSEL aus der Liste und nicht an der Sicht
- * (CLAUDE.md): Jeder Serverfunk bringt ein neues Sichtobjekt, und ein daran
- * gehaengter Effekt finge die Welle bei jedem Funk von vorn an.
+ * Der Effekt haengt an einem SCHLUESSEL und nicht an der Sicht (CLAUDE.md):
+ * Jeder Serverfunk bringt ein neues Sichtobjekt, und ein daran gehaengter
+ * Effekt finge die Welle bei jedem Funk von vorn an. Ein leerer Schluessel
+ * heisst: keine Welle.
  *
  * Unter `prefers-reduced-motion` laeuft nichts: sofort der Endstand.
  */
-export function useAutoEndeAbspiel(liste: readonly AutoEndeFeld[] | undefined): number | null {
-  const spielbar = abspielbar(liste) && !bewegungReduziert();
-  const schluessel = spielbar ? liste!.map((e) => `${e.platz}:${e.sitz}`).join(',') : '';
-  const anzahl = spielbar ? liste!.length : 0;
+export function useWellenTakt(
+  schluesselRoh: string,
+  schritte: number,
+  abstand: number,
+  nachlauf: number,
+): number | null {
+  const schluessel = schritte > 0 && !bewegungReduziert() ? schluesselRoh : '';
   const [lauf, setLauf] = useState<{ schluessel: string; gezeigt: number }>({ schluessel: '', gezeigt: 0 });
   const [fertigFuer, setFertigFuer] = useState('');
 
   useEffect(() => {
     if (schluessel === '') return;
-    const abstand = abstandJeFeld(anzahl);
     const beginn = Date.now();
     const uhr = window.setInterval(() => {
       const vergangen = Date.now() - beginn;
-      // Das erste Feld sofort, dann eines je Abstand — aus der Uhr gerechnet
+      // Der erste Schritt sofort, dann einer je Abstand — aus der Uhr gerechnet
       // und nicht gezaehlt, damit ein gedrosselter Takt (Hintergrund-Tab)
-      // die Welle nicht in die Laenge zieht, sondern Felder zusammenfasst.
-      const gezeigt = Math.min(anzahl, Math.floor(vergangen / abstand) + 1);
+      // die Welle nicht in die Laenge zieht, sondern Schritte zusammenfasst.
+      const gezeigt = Math.min(schritte, Math.floor(vergangen / abstand) + 1);
       setLauf({ schluessel, gezeigt });
-      if (vergangen >= abstand * anzahl + ABSPIEL_NACHLAUF_MS) {
+      if (vergangen >= abstand * schritte + nachlauf) {
         window.clearInterval(uhr);
         setFertigFuer(schluessel);
       }
     }, 16);
     return () => window.clearInterval(uhr);
-  }, [schluessel, anzahl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schluessel]);
 
   if (schluessel === '' || fertigFuer === schluessel) return null;
-  // Vor dem ersten Takt (und beim Wechsel auf eine andere Liste) steht das
+  // Vor dem ersten Takt (und beim Wechsel auf eine andere Welle) steht das
   // Brett von davor — sonst blitzte fuer einen Takt der Endstand auf.
   return lauf.schluessel === schluessel ? lauf.gezeigt : 0;
+}
+
+/** Wie viele Felder der Liste des automatischen Endes gerade schon zu sehen sind. */
+export function useAutoEndeAbspiel(liste: readonly AutoEndeFeld[] | undefined): number | null {
+  const spielbar = abspielbar(liste);
+  const schluessel = spielbar ? liste.map((e) => `${e.platz}:${e.sitz}`).join(',') : '';
+  const anzahl = spielbar ? liste.length : 0;
+  return useWellenTakt(schluessel, anzahl, abstandJeFeld(anzahl), ABSPIEL_NACHLAUF_MS);
+}
+
+/**
+ * Die Welle laeuft von MEINEM Gebiet aus nach aussen (Punkt 23 der
+ * Ueberarbeitung vom 06.12.2026): Die Liste des Servers wird dafuer nur
+ * UMSORTIERT, nach dem Abstand jedes Feldes zum eigenen Gebiet vor der
+ * Verteilung — welche Felder an wen gehen, bleibt allein ihre Sache. Gleich
+ * weite Felder behalten die Reihenfolge des Servers.
+ *
+ * Ein Zuschauer (oder wer gar kein Gebiet hat) sieht die Liste, wie sie kam.
+ */
+export function welleVonMir(
+  liste: readonly AutoEndeFeld[],
+  besitzerNachher: readonly (number | null)[],
+  eigenerSitz: number,
+  spalten: number,
+  zeilen: number,
+): AutoEndeFeld[] {
+  const verteilt = new Set(liste.map((e) => e.platz));
+  const start: number[] = [];
+  besitzerNachher.forEach((b, p) => {
+    if (b === eigenerSitz && !verteilt.has(p)) start.push(p);
+  });
+  if (eigenerSitz < 0 || start.length === 0) return [...liste];
+  // Breitensuche ueber das Raster: Abstand in Feldschritten, ohne Mauern —
+  // es ist Zeichnung, kein Weg, den jemand gehen muesste.
+  const abstand = new Array<number>(spalten * zeilen).fill(Number.POSITIVE_INFINITY);
+  const schlange = [...start];
+  for (const p of start) abstand[p] = 0;
+  for (let i = 0; i < schlange.length; i++) {
+    const p = schlange[i]!;
+    const x = p % spalten;
+    const nachbarn = [p - spalten, p + spalten, x > 0 ? p - 1 : -1, x < spalten - 1 ? p + 1 : -1];
+    for (const n of nachbarn) {
+      if (n < 0 || n >= spalten * zeilen || abstand[n]! <= abstand[p]! + 1) continue;
+      abstand[n] = abstand[p]! + 1;
+      schlange.push(n);
+    }
+  }
+  return liste
+    .map((e, nr) => ({ e, nr }))
+    .sort((a, b) => abstand[a.e.platz]! - abstand[b.e.platz]! || a.nr - b.nr)
+    .map(({ e }) => e);
 }

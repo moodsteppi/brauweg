@@ -1,13 +1,14 @@
 /**
- * Die Mitspielersuche von „Golf neu": Restzeit und die Wartenden, wie sie
- * einlaufen (docs/GOLF-NEU-PLAN.md, Abschnitt 6).
+ * Die Mitspielersuche von „Golf neu": nur die Restzeit und ein neutraler Satz.
  *
- * Die Wartenden kommen mit Name und Bild aus dem Suchstand (`wartende`, seit
- * #429 — Reihenfolge des Eintreffens, man selbst inklusive). Jeder bekommt
- * seine Kachel mit einer Einlauf-Bewegung; sie hängt am SCHLÜSSEL (der
- * Kennung), läuft also für jeden genau einmal, auch wenn der Stand jede
- * Sekunde neu kommt. Ein Server aus der Zeit davor schickt das Feld nicht —
- * dann zählt `suchende` weiter allein.
+ * Bis zum 06.12.2026 standen hier die Wartenden mit Gesicht, „N Spieler
+ * gefunden" und „Freie Plätze übernehmen Bots". Robin: Wer sah, dass er
+ * allein sucht und gleich gegen Bots spielt, ist gegangen — die Auffüller
+ * tragen aber Namen und sollen wie Mitspieler wirken. Deshalb zeigt keine
+ * Suche mehr, wie viele da sind oder dass Bots kommen. Die Felder
+ * `wartende` und `suchende` bleiben im Typ, weil die Aufrufer sie liefern.
+ *
+ * `Gesicht` bleibt exportiert, andere Bildschirme zeigen damit Spieler.
  *
  * Ohne Bild steht ein Anfangsbuchstabe auf einem Farbkreis statt eines
  * `<img>` — ein leerer Kasten sähe nach Fehler aus (CLAUDE.md).
@@ -16,7 +17,6 @@
 import { useState } from 'react';
 
 import { t } from '../../../i18n';
-import { tn } from '../../../i18n/einsetzen';
 import { SpielRahmen } from '../../../screens/SpielEinstieg';
 import { AKZENT } from './Einstieg';
 import stil from './neu.module.css';
@@ -41,9 +41,6 @@ export function Gesicht({ name, bildUrl }: { name: string; bildUrl: string | nul
 }
 
 export function SucheSeite({
-  restMs,
-  wartende,
-  suchende,
   unter,
   onAbbrechen,
 }: {
@@ -55,8 +52,6 @@ export function SucheSeite({
   unter?: string;
   onAbbrechen: () => void;
 }): React.JSX.Element {
-  const sekunden = Math.max(0, Math.ceil(restMs / 1000));
-  const anzahl = Math.max(wartende.length, suchende);
   return (
     <SpielRahmen
       gameId="golf"
@@ -72,21 +67,13 @@ export function SucheSeite({
       }
     >
       <div className={stil.suche} data-suche="golf">
-        <p className={stil.countdown} role="timer" aria-label={tn('golf.neu.suche.restzeit', sekunden)}>
-          {sekunden}
+        {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s, gezeigt werden „~30 s“ — eine Schätzung, kein Wecker. */}
+        <p className={stil.countdown} aria-label={t('einstieg.suche.schaetzungLang')}>
+          {t('einstieg.suche.schaetzung')}
         </p>
         <p className="spe-text" aria-live="polite">
-          {anzahl <= 1 ? t('einstieg.suche.allein') : tn('einstieg.suche.gefunden', anzahl)}
+          {t('einstieg.suche.laeuft')}
         </p>
-        <ul className={stil.wartende} data-golf-wartende={wartende.length}>
-          {wartende.map((w) => (
-            <li key={w.id} className={stil.wartender}>
-              <Gesicht name={w.name} bildUrl={w.bildUrl} />
-              <span>{w.name}</span>
-            </li>
-          ))}
-        </ul>
-        <p className={stil.einstiegKlein}>{t('golf.neu.suche.botsFuellen')}</p>
       </div>
     </SpielRahmen>
   );

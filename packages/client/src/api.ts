@@ -1584,7 +1584,9 @@ export const api = {
    * waren — nur dafuer lohnt sich eine Anzeige.
    */
   mememoryGesehen: (kennungen: string[]) =>
-    post<{ neu: number; gesamt: number }>('/mememory/sammlung', { kennungen }),
+    // `gurt` nur, wenn der Server ihn gerade von selbst gefuellt hat (die
+    // ersten drei Memes eines Kontos, siehe server/src/sammlung.ts).
+    post<{ neu: number; gesamt: number; gurt?: string[] }>('/mememory/sammlung', { kennungen }),
 
   /**
    * Die eigene Sammlung samt Gurt (die drei fuer den Tisch), den Schloessern
@@ -1649,7 +1651,8 @@ export type PushAnlass =
   | 'serie'
   | 'browort'
   | 'clanwort'
-  | 'tischeinladung';
+  | 'tischeinladung'
+  | 'kalender';
 
 export interface PushEinstellungen {
   anlaesse: Record<PushAnlass, boolean>;

@@ -9,37 +9,86 @@
  * - `Strassenbau` — Fahrbahn je Belag, Tunnel, Wehrgang, Brücken, Wasser,
  *   Startbogen, Turbofelder, Schanzen, Aufwind
  * - `Deko` — Stroh, Häuserzeile, Burgmauer, Türme, Bäume (als Scharen)
+ * - `Weide`, `Festschmuck`, `Rand` — Kuhweide, Wimpel und Fahnen, Blumenbüsche und Feldzaun
  * - `Bewegtes` — Item-Würfel, Fallgitter, Fässer, Heuwagen
+ * - `Items` — Schneebälle, Ölflecken, Quallen, Wolken, Schild, Wirbel
  * - `Karts` — Karts, Fahrer, Funken, Gleitschirm, Rettungsmöwe
  * - `Kamera` — Kamera und fester Takt (1/60 s, höchstens sechs Nachholschritte)
+ * - `Wolkenwelt` — die ganze Welt der Wolkeninsel (statt Deko, Weide, Festschmuck, Rand)
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
 
-import { useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { NeutralToneMapping, PerspectiveCamera } from 'three';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
-import { type Anzeigestand, KURS, type Steuerung } from './buehne/gemeinsam';
+import { Festschmuck } from './buehne/Festschmuck';
+import { GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
+import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
+import { Items } from './buehne/Items';
+import { Rand } from './buehne/Rand';
 import { Kamera, Takt } from './buehne/Kamera';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
+import { WeideDeko } from './buehne/Weide';
+import { Wolkenwelt } from './buehne/Wolkenwelt';
+import { Leistungswaechter } from './buehne/Leistung';
+import { QUALITAET } from './buehne/qualitaet';
+import { KartKlang } from './klang';
 import type { Rennen } from './rennen';
 
 export type { Anzeigestand, Steuerung };
+
+/** Hängt den Kartklang an das Bild: liest das Rennen, spielt Änderungen, räumt beim Verlassen auf. */
+function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: boolean }): null {
+  const wache = useMemo(() => new KartKlang(), []);
+  useEffect(() => {
+    const sicht = (): void => wache.pause(document.hidden);
+    document.addEventListener('visibilitychange', sicht);
+    return () => {
+      document.removeEventListener('visibilitychange', sicht);
+      wache.beenden();
+    };
+  }, [wache]);
+  useFrame(() => wache.takt(rennen.current, laeuft));
+  return null;
+}
+
+/**
+ * Meldet einmal, dass die Bühne wirklich zeichnet. Online darf man erst dann
+ * „Bereit!“ tippen (06.12.2026: Niklas' Bühne lud noch, er war schon bereit,
+ * das Rennen ging ohne ihn los). Zehn Bilder statt eines: Das erste Bild
+ * kommt oft, bevor die Shader übersetzt sind, und dann hängt es noch einmal.
+ */
+function Geladen({ onGeladen }: { onGeladen: () => void }): null {
+  const bilder = useRef(0);
+  useFrame(() => {
+    bilder.current += 1;
+    if (bilder.current === 10) onGeladen();
+  });
+  return null;
+}
 
 export function KartBuehne({
   rennen,
   steuerung,
   onStand,
   laeuft,
+  onGeladen,
+  geteilt,
 }: {
   rennen: React.RefObject<Rennen>;
   steuerung: React.RefObject<Steuerung>;
   onStand: (s: Anzeigestand) => void;
   laeuft: boolean;
+  /** Die Bühne zeichnet (einmal, nach den ersten Bildern). */
+  onGeladen?: (() => void) | undefined;
+  /** BroRemote am Fernseher: je Eintrag ein Ausschnitt, der diesem Fahrerindex folgt. */
+  geteilt?: readonly number[] | undefined;
 }): React.JSX.Element {
   const strecke = rennen.current.strecke;
   const figur = useFigur();
@@ -52,23 +101,47 @@ export function KartBuehne({
     }
     return [x / strecke.proben.length, z / strecke.proben.length];
   }, [strecke]);
-  const licht = KURS.licht;
+  // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
+  const wolke = strecke.plan.welt === 'wolke';
+  const s = wolke ? WOLKENTAG : STIMMUNG;
+  const anzahl = geteilt?.length ?? 0;
+  const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
-    <Canvas dpr={[1, 1.75]} camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
-      <color attach="background" args={[licht.himmelOben]} />
-      <fog attach="fog" args={[licht.dunst, 90, 400]} />
-      <hemisphereLight args={[licht.halbkugel.oben, licht.halbkugel.unten, licht.halbkugel.staerke + 0.25]} />
-      <ambientLight color={licht.umgebung.farbe} intensity={licht.umgebung.staerke} />
-      <directionalLight color={licht.sonne.farbe} intensity={licht.sonne.staerke} position={licht.sonne.von as [number, number, number]} />
-      <Himmel mitte={mitte} />
-      <Wolken mitte={mitte} />
+    <Canvas
+      // Qualitätsstufe (G6): dpr höchstens 1,5, Schatten je nach Gerät; der Leistungswächter senkt bei Bedarf weiter.
+      shadows={QUALITAET.schatten > 0 ? 'soft' : false}
+      dpr={[1, QUALITAET.dpr]}
+      camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }}
+      // Neutral statt ACES: ACES entsättigt helle Flächen, das Bild wirkte milchig (Robin, 06.12.2026).
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: s.belichtung }}
+    >
+      <color attach="background" args={[s.himmel.horizont]} />
+      <fog attach="fog" args={[s.dunst.farbe, s.dunst.von, s.dunst.bis]} />
+      <Glanzlicht rennen={rennen} s={s} geteilt={!!geteilt} />
+      {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
+      <Leistungswaechter />
+      <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} />
+      <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
-      <Deko strecke={strecke} />
+      {wolke ? (
+        <Wolkenwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : (
+        <>
+          <Deko strecke={strecke} />
+          <WeideDeko strecke={strecke} />
+          <Festschmuck strecke={strecke} />
+          <Rand strecke={strecke} />
+        </>
+      )}
       <Wuerfel rennen={rennen} />
       <Hindernisse rennen={rennen} />
+      <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
-      <Kamera rennen={rennen} laeuft={laeuft} />
+      {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
+      {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
+      <Klang rennen={rennen} laeuft={laeuft} />
+      {onGeladen && <Geladen onGeladen={onGeladen} />}
     </Canvas>
   );
 }

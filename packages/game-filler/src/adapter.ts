@@ -17,7 +17,6 @@ import type {
   PartyStanding,
 } from '@brauweg/game-api';
 
-import { botZug } from './bot.js';
 import {
   type FillerAktion,
   type FillerPartie,
@@ -41,6 +40,7 @@ import {
 } from './regeln.js';
 import { type FillerSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 import { SPIELARTEN } from './spielarten.js';
+import { suchZug } from './suchbot.js';
 
 /**
  * Format des Partie-Snapshots. Steigt, sobald sich der gespeicherte Aufbau
@@ -144,7 +144,8 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
      * ueberall am Rand. Ein Extreme-Tisch mit ausdruecklich sechs Farben
      * (vor dem 23.09.2026 aufgemacht) bleibt deshalb ein Zweiertisch.
      */
-    if (farbzahl(regeln) - seats < (seats > 2 ? 3 : 2)) {
+    // Mit der Sitzzahl: Extreme zu viert hat seit dem 06.12.2026 neun Farben.
+    if (farbzahl(regeln, seats) - seats < (seats > 2 ? 3 : 2)) {
       probleme.push({ path: 'farben', messageKey: 'ruleset.zuWenigFarben', severity: 'error' });
     }
     return probleme;
@@ -179,7 +180,13 @@ export const filler: GameModule<FillerPartie, FillerAktion, FillerSicht, FillerR
 
   botAction(sicht) {
     if (sicht.zuschauer) throw new Error('Bot darf nicht auf Zuschauersicht laufen');
-    return botZug(sicht);
+    /*
+     * Der Suchbot (seit dem 06.12.2026), nicht mehr der Grundbot aus bot.ts:
+     * Der rechnet nur einen Zug weit und zieht aus derselben Lage immer
+     * dasselbe. Die Spielstaerke (`level`) wertet auch der Suchbot nicht
+     * aus — "normal" ist hier die volle Staerke, siehe suchbot.ts.
+     */
+    return suchZug(sicht);
   },
 
   /**

@@ -43,6 +43,7 @@
     "@brauweg/game-feldherr": "*",
     "@brauweg/game-filler": "*",
     "@brauweg/game-golf": "*",
+    "@brauweg/game-kart": "*",
     "@brauweg/game-mememory": "*",
     "@brauweg/game-partykiste": "*",
     "@brauweg/game-skat": "*",
