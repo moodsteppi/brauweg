@@ -5,7 +5,7 @@ import { KistenRegal } from './KistenRegal';
 
 /**
  * Das Regal zeigt die vier Plätze des Servers und schickt jeden Tipp an den
- * Server zurück: wartend → aufschließen, schließt → Abkürzen-Frage, fertig →
+ * Server zurück: wartend → Wahl (aufschließen oder sofort), schließt → Abkürzen-Frage, fertig →
  * öffnen. Ob schon eine aufschließt, sagt der Server — hier nicht.
  */
 
@@ -50,16 +50,29 @@ it('zeigt die vier Plätze mit Zustand und Restzeit', async () => {
   expect(screen.getByRole('img', { name: /Leerer Kistenplatz/ })).toBeTruthy();
 });
 
-it('wartend antippen schließt auf, fertig antippen öffnet', async () => {
+it('wartend antippen fragt: aufschließen oder sofort — fertig antippen öffnet', async () => {
   const guthaben = vi.fn();
   render(<KistenRegal gems={50} onGuthaben={guthaben} />);
   fireEvent.click(await screen.findByRole('button', { name: /Holzkiste/ }));
+  expect(await screen.findByRole('dialog', { name: 'Holzkiste' })).toBeTruthy();
+  expect(kisteAufschliessen).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Für 18 Edelsteine sofort öffnen' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Aufschließen, dauert 3 Std' }));
   await waitFor(() => expect(kisteAufschliessen).toHaveBeenCalledWith('a'));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Holzkiste' })).toBeNull());
   await waitFor(() => expect(screen.getByRole('button', { name: /Goldkiste, fertig/ })).not.toHaveProperty('disabled', true));
   fireEvent.click(screen.getByRole('button', { name: /Goldkiste, fertig/ }));
   await waitFor(() => expect(kisteOeffnen).toHaveBeenCalledWith('c'));
   expect(await screen.findByRole('dialog', { name: 'Goldkiste' })).toBeTruthy();
   expect(guthaben).toHaveBeenCalled();
+});
+
+it('wartend gleich für Edelsteine öffnen, ohne aufzuschließen', async () => {
+  render(<KistenRegal gems={50} onGuthaben={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: /Holzkiste/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Für 18 Edelsteine sofort öffnen' }));
+  await waitFor(() => expect(kisteAbkuerzen).toHaveBeenCalledWith('a'));
+  expect(kisteAufschliessen).not.toHaveBeenCalled();
 });
 
 it('aufschließend antippen fragt erst nach den Edelsteinen', async () => {

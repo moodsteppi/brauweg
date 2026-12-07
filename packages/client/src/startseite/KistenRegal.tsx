@@ -86,23 +86,28 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
       .finally(() => setLaeuft(false));
   };
 
+  const aufschliessen = (k: RegalKiste): void => {
+    setLaeuft(true);
+    void api
+      .kisteAufschliessen(k.id)
+      .then(({ regal }) => {
+        setDaten((alt) => (alt ? { ...alt, regal } : alt));
+        setGeladenAm(Date.now());
+        setJetzt(Date.now());
+        setFrage(null);
+      })
+      .catch(melde)
+      .finally(() => setLaeuft(false));
+  };
+
+  // Fertig öffnet sofort; sonst erst die Frage — wie beim Kauf im Shop (Robin,
+  // 07.12.2026): wartend „aufschließen oder gleich für Edelsteine", aufschließend
+  // „später oder abkürzen".
   const tippen = (k: RegalKiste): void => {
     if (laeuft) return;
     setFehler(null);
     if (k.zustand === 'fertig') oeffnen(api.kisteOeffnen(k.id));
-    else if (k.zustand === 'schliesst') setFrage(k);
-    else {
-      setLaeuft(true);
-      void api
-        .kisteAufschliessen(k.id)
-        .then(({ regal }) => {
-          setDaten((alt) => (alt ? { ...alt, regal } : alt));
-          setGeladenAm(Date.now());
-          setJetzt(Date.now());
-        })
-        .catch(melde)
-        .finally(() => setLaeuft(false));
-    }
+    else setFrage(k);
   };
 
   const plaetze: (RegalKiste | null)[] = daten?.regal ?? [null, null, null, null];
@@ -114,13 +119,69 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
           <Platz key={k?.id ?? `leer-${i}`} kiste={k} rest={k ? rest(k) : 0} laeuft={laeuft} onTippen={tippen} />
         ))}
       </div>
-      {fehler && (
+      {fehler && !frage && (
         <p className="kr-meldung" role="alert">
           {fehler}
         </p>
       )}
 
-      {frage && (
+      {frage?.zustand === 'wartet' && (
+        <HbBlatt
+          titel={tf('kisten.wahl.titel', { kiste: kistenName(frage.art) })}
+          label={kistenName(frage.art)}
+          onClose={() => setFrage(null)}
+          klasse="is-klein"
+        >
+          <div className="hb-mitte kr-frage">
+            <img className="kr-frage-bild" src={kistenBild(frage.art)} alt="" />
+            <p className="hb-text">{t(steine ? 'kisten.wahl.text' : 'kisten.wahl.textOhneSteine')}</p>
+          </div>
+          <div className={steine ? 'hb-knopfreihe kr-wahl' : 'kr-wahl'}>
+            <button
+              type="button"
+              className="hb-kn is-zweit is-haupt is-breit"
+              disabled={laeuft}
+              aria-label={tf('kisten.wahl.aufschliessenAria', { zeit: restText(frage.restMs) })}
+              onClick={() => aufschliessen(frage)}
+            >
+              <b>{t('kisten.wahl.aufschliessen')}</b>
+              <small className="kr-wahl-zeit">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.5" />
+                  <path d="M8 4.5V8l2.4 1.6" />
+                </svg>
+                {restText(frage.restMs)}
+              </small>
+            </button>
+            {steine && (
+              <button
+                type="button"
+                className="hb-kn is-gold is-haupt is-breit"
+                data-pad-haupt
+                disabled={laeuft || gems < frage.abkuerzenPreis}
+                aria-label={tf('kisten.abkuerzen.aria', { n: frage.abkuerzenPreis })}
+                onClick={() => oeffnen(api.kisteAbkuerzen(frage.id))}
+              >
+                <b>{t('kisten.wahl.sofort')}</b>
+                <small className="kr-wahl-zeit">
+                  <img src="/hub/symbol-edelstein.webp" alt="" />
+                  {frage.abkuerzenPreis}
+                </small>
+              </button>
+            )}
+          </div>
+          <p className="hb-klein hb-mitte-text">
+            {steine && gems < frage.abkuerzenPreis ? t('kisten.abkuerzen.fehlt') : t('kisten.wahl.platz')}
+          </p>
+          {fehler && (
+            <p className="hb-klein hb-mitte-text kr-frage-fehler" role="alert">
+              {fehler}
+            </p>
+          )}
+        </HbBlatt>
+      )}
+
+      {frage?.zustand === 'schliesst' && (
         <HbBlatt
           titel={tf('kisten.abkuerzen.titel', { kiste: kistenName(frage.art) })}
           label={kistenName(frage.art)}
@@ -153,6 +214,11 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
             )}
           </div>
           {steine && gems < frage.abkuerzenPreis && <p className="hb-klein hb-mitte-text">{t('kisten.abkuerzen.fehlt')}</p>}
+          {fehler && (
+            <p className="hb-klein hb-mitte-text kr-frage-fehler" role="alert">
+              {fehler}
+            </p>
+          )}
         </HbBlatt>
       )}
 
