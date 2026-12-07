@@ -30,6 +30,7 @@ import { BILDER, useGemalt } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
 import { imWasser } from '../strecke';
+import { MASS } from './abend';
 import { flammenStoff, stossen, Tempolinien, Trefferkranz, useEffektpools } from './Effekte';
 
 /** Trick-Rolle: Höhe der Kartmitte über dem Fußpunkt und Hilfsobjekte, damit je Bild nichts neu entsteht. */
@@ -606,7 +607,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       t.luftVorher = k.luft;
       t.federV += (-110 * t.feder - 9 * t.federV) * dt;
       t.feder = Math.max(-0.3, Math.min(0.2, t.feder + t.federV * dt));
-      g.scale.set(1 - t.feder * 0.6, 1 + t.feder, 1 - t.feder * 0.6);
+      g.scale.set((1 - t.feder * 0.6) * MASS, (1 + t.feder) * MASS, (1 - t.feder * 0.6) * MASS);
       // Treffer-Hopser (Robin, 07.12.: „coole Treffer-Animationen“): 0,55 s hoch und wieder runter, dabei
       // kippt das Kart zur Seite. Nur fürs Bild — die Physik weiß davon nichts, Treffer bleiben fair.
       if (t.hopser >= 0) {
@@ -631,7 +632,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
         const w = t.trickWinkel;
         g.rotation.x = w;
         // Mitte festhalten: Versatz, um den die Rolle die Kartmitte (0,75 über dem Fuß) verschöbe, zurückrechnen.
-        TRICK_VERSATZ.set(0, TRICK_MITTE * (1 - Math.cos(w)), -TRICK_MITTE * Math.sin(w)).applyEuler(TRICK_DREH.set(0, g.rotation.y, g.rotation.z, 'YZX'));
+        TRICK_VERSATZ.set(0, TRICK_MITTE * MASS * (1 - Math.cos(w)), -TRICK_MITTE * MASS * Math.sin(w)).applyEuler(TRICK_DREH.set(0, g.rotation.y, g.rotation.z, 'YZX'));
         g.position.add(TRICK_VERSATZ);
         g.position.y += Math.sin(w / 2) * 0.45;
       }
@@ -682,7 +683,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
         const ueber = Math.max(0, ort.y - k.boden);
         s.visible = ort.rettung < 0;
         s.position.set(k.x, k.boden + 0.06, k.z);
-        s.scale.setScalar(1 / (1 + ueber * 0.25));
+        s.scale.setScalar(MASS / (1 + ueber * 0.25));
       }
       if (t.flammen) {
         t.flammen.visible = k.boost > 0;
@@ -693,9 +694,9 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
         // Glut aus dem Auspuff, die nach hinten wegfliegt.
         const vx = Math.cos(k.rich);
         const vz = Math.sin(k.rich);
-        const ax = k.x + vx * AUSPUFF[0] - vz * AUSPUFF[2];
-        const az = k.z + vz * AUSPUFF[0] + vx * AUSPUFF[2];
-        pools.glut.setze(ax, k.y + AUSPUFF[1] + 0.2, az, -vx * 6 + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, -vz * 6 + (Math.random() - 0.5) * 2, farben.glut, 0.12 + Math.random() * 0.1, 0.35, 3, 0, 1);
+        const ax = k.x + (vx * AUSPUFF[0] - vz * AUSPUFF[2]) * MASS;
+        const az = k.z + (vz * AUSPUFF[0] + vx * AUSPUFF[2]) * MASS;
+        pools.glut.setze(ax, k.y + (AUSPUFF[1] + 0.2) * MASS, az, -vx * 6 + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, -vz * 6 + (Math.random() - 0.5) * 2, farben.glut, 0.12 + Math.random() * 0.1, 0.35, 3, 0, 1);
       }
       if (ich) linien.current += ((k.boost > 0 ? 1 : 0) - linien.current) * Math.min(1, dt * (k.boost > 0 ? 8 : 3));
       // Schub setzt ein: kurz aufblitzen, in der Farbe der Driftstufe (sonst Gold), danach flackern, solange er läuft.

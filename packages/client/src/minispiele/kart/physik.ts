@@ -223,7 +223,15 @@ export const RETTUNG = 1.9;
 /** Außerhalb dieses Abstands zur Fahrbahnkante steht die Strohballenwand (Standard-Abschnitt). */
 export const WAND = 4.5;
 /** Halbe Kartbreite: Die Wand stößt an der Flanke an, nicht an der Kartmitte. */
-export const KART_HALB = 0.8;
+/**
+ * Maßstab der Karts zur Welt (Robin, 07.12.2026, nach Vergleich mit Mario Kart: „unsere Größenproportionen sind
+ * unser größtes Problem … in den anderen Spielen sind die Karts immer sehr klein im Verhältnis zur Landschaft“).
+ * Kart, Fahrer und Kamerabstand schrumpfen um diesen Faktor; das Kart bleibt im Bild gleich groß, Straße, Häuser
+ * und Tore wirken dafür um die Hälfte größer. Alles, was die Größe des Karts meint (Wandabstand, Zusammenstoß,
+ * Item-Treffer), hängt hier dran — sonst stießen kleine Karts mit Luft dazwischen zusammen.
+ */
+export const KART_MASS = 0.65;
+export const KART_HALB = 0.8 * KART_MASS;
 /** Bis zu diesem Einfallswinkel (rad, ~29°) schleift das Kart an der Wand entlang, darüber kracht es. */
 export const SCHLEIF_WINKEL = 0.5;
 /** Tempoverlust je Sekunde, solange das Kart an der Wand entlangschleift. */

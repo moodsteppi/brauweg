@@ -18,7 +18,7 @@
 
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
-import { type Eingabe, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
+import { type Eingabe, KART_MASS, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
 export type { Item } from './items';
@@ -468,7 +468,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       const dx = kb.x - ka.x;
       const dz = kb.z - ka.z;
       const d = Math.hypot(dx, dz);
-      const min = 1.7;
+      const min = 1.7 * KART_MASS;
       if (d >= min || d === 0 || Math.abs(ka.y - kb.y) > 1 || ka.rettung > 0 || kb.rettung > 0) continue;
       // Ist einer fern, weicht nur der eigene — und zwar ganz: Den fernen schiebt sein Gerät.
       const schubA = fb.fern ? min - d : fa.fern ? 0 : (min - d) / 2;
