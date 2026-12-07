@@ -95,8 +95,8 @@ describe('Chips im Reiter „Spiele"', () => {
     expect(screen.getByRole('link', { name: /BroTanks/ })).toHaveAttribute('href', '/broremote?spiel=brotanks');
     // Seit dem 30.11.2026 auch Pinguin-Kegeln (ohne UMFANG, wie staging; siehe SpieleNeu.umfang.test.tsx).
     expect(screen.getByRole('link', { name: /Pinguin-Kegeln/ })).toHaveAttribute('href', '/broremote?spiel=kegeln');
-    // Seit dem 07.12.2026 auch das Kartrennen am Fernseher (#681).
-    expect(screen.getByRole('link', { name: /Kartrennen/ })).toHaveAttribute('href', '/broremote?spiel=kart');
+    // Seit dem 07.12.2026 auch das Kartrennen (ebenfalls nur ohne UMFANG bzw. mit `kart` darin).
+    expect(screen.getByRole('link', { name: /Pinguin-Kartrennen/ })).toHaveAttribute('href', '/broremote?spiel=kart');
     expect(document.querySelectorAll('.hb-spiele-rolle .hb-sk')).toHaveLength(4);
     for (const chip of chips.slice(1)) {
       fireEvent.click(chip);

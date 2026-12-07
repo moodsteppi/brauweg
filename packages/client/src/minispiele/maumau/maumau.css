@@ -152,7 +152,11 @@
 .mau-abrechnung-tabelle tbody th { text-align: left; font-weight: 600; }
 .mau-abrechnung-tabelle tr.is-sieger th { color: #8a2a1c; }
 .mau-reste { text-align: left !important; }
-.mau-rest { display: inline-block; width: 1.5rem; aspect-ratio: 1 / 1.452; margin-right: -0.5rem; vertical-align: middle; }
+/* Feste Höhe statt `aspect-ratio`: Bild und gezeichnete Karte füllen die Karte
+   mit `height: 100%`, und das rechnet WebKit nur gegen eine ausdrückliche Höhe.
+   In der iOS-App standen in der Schwimmen-Abrechnung sonst leere weiße Karten
+   (Simulator, 06.12.2026). 2.18rem = 1.5rem × 1.452. */
+.mau-rest { display: inline-block; width: 1.5rem; height: 2.18rem; margin-right: -0.5rem; vertical-align: middle; }
 .mau-abrechnung-blatt .muted { color: #6f604b; }
 .mau-weiter { min-width: 9rem; }
 
