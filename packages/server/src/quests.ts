@@ -25,6 +25,7 @@ import type { GameId } from '@brauweg/game-api';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
+import { boostWirkt } from './boosts.js';
 import { conflict, notFound } from './errors.js';
 import { heute } from './truhen.js';
 import { gutschreiben, type Waehrung } from './waehrung.js';
@@ -393,7 +394,8 @@ export async function aufgabeAbholen(
   accountId: string,
   questId: string,
   now = new Date(),
-): Promise<{ readonly betrag: number; readonly waehrung: Waehrung; readonly stand: number }> {
+  boostsAn = true,
+): Promise<{ readonly betrag: number; readonly waehrung: Waehrung; readonly stand: number; readonly boost?: 'muenzen' }> {
   const aufgabe = NACH_ID.get(questId);
   if (!aufgabe) throw notFound('questUnknown');
 
@@ -430,6 +432,11 @@ export async function aufgabeAbholen(
     throw conflict('questNotDone');
   }
 
-  const stand = await gutschreiben(db, accountId, aufgabe.belohnung.waehrung, aufgabe.belohnung.betrag);
-  return { betrag: aufgabe.belohnung.betrag, waehrung: aufgabe.belohnung.waehrung, stand };
+  // Münz-Boost: Münzen aus Aufgaben zählen doppelt. Gemessen wird beim
+  // Abholen, nicht beim Erfüllen — der Zeitpunkt des Erfüllens steht nirgends.
+  // Edelsteine und alles andere bleiben, wie sie sind.
+  const verdoppelt = boostsAn && aufgabe.belohnung.waehrung === 'coins' && (await boostWirkt(db, accountId, 'muenzen', now));
+  const betrag = verdoppelt ? aufgabe.belohnung.betrag * 2 : aufgabe.belohnung.betrag;
+  const stand = await gutschreiben(db, accountId, aufgabe.belohnung.waehrung, betrag);
+  return { betrag, waehrung: aufgabe.belohnung.waehrung, stand, ...(verdoppelt ? { boost: 'muenzen' as const } : {}) };
 }

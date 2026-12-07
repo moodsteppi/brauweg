@@ -4,7 +4,11 @@ import {
   api, ApiError, SLOTS,
   type Angebote, type Fund, type MarktAngebot, type MarktArtikel, type Me, type Paket, type PaketAngebot,
   type Shop, type Slot, type Tagesmarkt, type Truhen, type Waehrung,
+  type KistenArt, type KistenFund, type KistenUebersicht,
 } from '../../api';
+import { KistenOeffnung } from '../../kisten/KistenOeffnung';
+import { ChancenBlatt } from '../../kisten/ChancenBlatt';
+import { kistenBild, kistenName, kistenNeu, neueAnfrage } from '../../kisten/kisten';
 import { aktiveSprache, t, zahl } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
 import { mitEdelsteinen } from '../../laufzeit';
@@ -50,7 +54,9 @@ type Kauf =
   | { art: 'stueck'; id: string; name: string; gems: number; normal?: number }
   | { art: 'paket'; paket: Paket }
   | { art: 'angebot'; angebot: PaketAngebot }
-  | { art: 'markt'; angebot: MarktAngebot };
+  | { art: 'markt'; angebot: MarktAngebot }
+  /** `anfrage` wird beim Öffnen der Rückfrage gewürfelt: Ein zweiter Tipp nach Funkloch bucht nicht doppelt. */
+  | { art: 'kiste'; kiste: KistenArt; preis: number; anfrage: string };
 
 export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
   me: Me; ziel: ShopZiel; onGuthaben: () => void; onSammlung: (spiel: string) => void;
@@ -59,6 +65,11 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
   const [markt, setMarkt] = useState<Tagesmarkt | null>(null);
   const [shop, setShop] = useState<Shop | null>(null);
   const [truhen, setTruhen] = useState<Truhen | null>(null);
+  // Kisten-Rework: Kauf-Kisten, Chancen und die Tageskiste statt der Tagestruhe.
+  const [neu] = useState(kistenNeu);
+  const [kisten, setKisten] = useState<KistenUebersicht | null>(null);
+  const [kistenFund, setKistenFund] = useState<KistenFund | null>(null);
+  const [chancen, setChancen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [ladeFehler, setLadeFehler] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -72,12 +83,15 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
   }, []);
   const laden = useCallback(async () => {
     // Jede Quelle für sich: Fällt eine aus, bleibt der Rest des Shops stehen.
-    const [m, s, k] = await Promise.allSettled([api.tagesmarkt(), api.shop(), api.chests()]);
+    const [m, s, k] = await Promise.allSettled([api.tagesmarkt(), api.shop(), neu ? api.kisten() : api.chests()]);
     if (m.status === 'fulfilled') uebernehmen(m.value);
     if (s.status === 'fulfilled') setShop(s.value);
-    if (k.status === 'fulfilled') setTruhen(k.value);
+    if (k.status === 'fulfilled') {
+      if (neu) setKisten(k.value as KistenUebersicht);
+      else setTruhen(k.value as Truhen);
+    }
     setLadeFehler(m.status === 'rejected' && s.status === 'rejected');
-  }, [uebernehmen]);
+  }, [uebernehmen, neu]);
   useEffect(() => { void laden(); }, [laden, me.coins, me.gems]);
   useEffect(() => {
     const takt = window.setInterval(() => setJetzt(Date.now()), 1000);
@@ -117,6 +131,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
     if (k.art === 'stueck') void ausfuehren(k.id, async () => { await api.buyItem(k.id, 'gems'); spiele('kauf'); });
     else if (k.art === 'paket') void ausfuehren(k.paket.id, async () => { await api.buyPack(k.paket.id); spiele('kauf'); });
     else if (k.art === 'angebot') void ausfuehren(k.angebot.id, async () => { await api.buyAngebot(k.angebot.id); spiele('kauf'); });
+    else if (k.art === 'kiste') void ausfuehren(`kiste-${k.kiste}`, async () => { setKistenFund(await api.kisteKaufen(k.kiste, k.anfrage)); spiele('kauf'); });
     else if (markt && k.angebot.artikel) { const id = k.angebot.artikel.id, tag = markt.tag; void ausfuehren(k.angebot.id, async () => { await api.buyItem(id, 'coins', tag); spiele('kauf'); }); }
   };
 
@@ -191,8 +206,12 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
       <div className="shn-zwei">
       <div className="shn-kiste"><img src="/hub/symbol-muenze.webp" alt="" /><strong>{tf('markt.geschenk.muenzen', { n: markt.gratisMuenzen.betrag })}</strong>
         <button type="button" className="shn-knopf" disabled={!!busy || markt.gratisMuenzen.geholt} onClick={() => void ausfuehren('gratis', () => api.marktGratis(markt.tag))}>{markt.gratisMuenzen.geholt ? t('markt.geschenk.abgeholt') : t('markt.geschenk.abholen')}</button></div>
-      <div className="shn-kiste"><img src={truhenBild('holz')} alt="" /><strong>{t('markt.truhe.titel')}</strong>
-        <button type="button" className="shn-knopf" disabled={!!busy || !truhen?.tag.offen || truhen.tag.geholt} onClick={() => { if (truhen) void ausfuehren('truhe', async () => setFund(await api.openChest(truhen.tag.id))); }}>{truhen?.tag.geholt ? t('markt.truhe.geoeffnet') : t('markt.truhe.oeffnen')}</button></div>
+      {neu ? <div className="shn-kiste"><img src={kistenBild('tag')} alt="" /><strong>{t('kisten.tag.titel')}</strong>
+        {kisten && !kisten.tag.geholt && kisten.tag.erfuellt < kisten.tag.noetig
+          ? <small className="shn-kiste-stand">{tf('kisten.tag.fortschritt', { erfuellt: kisten.tag.erfuellt, noetig: kisten.tag.noetig })}</small>
+          : <button type="button" className="shn-knopf" disabled={!!busy || !kisten || kisten.tag.geholt} onClick={() => void ausfuehren('truhe', async () => setKistenFund(await api.tagesKisteOeffnen()))}>{kisten?.tag.geholt ? t('markt.truhe.geoeffnet') : t('markt.truhe.oeffnen')}</button>}</div>
+      : <div className="shn-kiste"><img src={truhenBild('holz')} alt="" /><strong>{t('markt.truhe.titel')}</strong>
+        <button type="button" className="shn-knopf" disabled={!!busy || !truhen?.tag.offen || truhen.tag.geholt} onClick={() => { if (truhen) void ausfuehren('truhe', async () => setFund(await api.openChest(truhen.tag.id))); }}>{truhen?.tag.geholt ? t('markt.truhe.geoeffnet') : t('markt.truhe.oeffnen')}</button></div>}
       </div>
     </section>}
     {steine && angebote && !angebote.startgeschenk.geholt && <section className="shn-geschenk">
@@ -215,6 +234,19 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
           {!deal.besessen && <button type="button" className="shn-knopf is-blau" disabled={!!busy || me.gems < deal.preis} onClick={() => setKauf({ art: 'stueck', id: deal.itemId, name: nameVon(deal.itemId), gems: deal.preis, normal: deal.normalpreis })}><Stein />{zahl(deal.preis)}</button>}
         </div>
       </div>
+    </section>}
+    {neu && steine && kisten && kisten.kauf.length > 0 && <section aria-label={t('kisten.shop.titel')}>
+      {kopfzeile(t('kisten.shop.titel'), t('kisten.shop.zusatz'))}
+      <div className="shn-kaufkisten">
+        {kisten.kauf.map((k) => <button key={k.art} type="button" className="shn-kaufkiste" data-art={k.art}
+          disabled={!!busy} onClick={() => setKauf({ art: 'kiste', kiste: k.art, preis: k.preis, anfrage: neueAnfrage() })}
+          aria-label={tf('kisten.shop.kaufen', { kiste: kistenName(k.art), n: k.preis })}>
+          <img src={kistenBild(k.art)} alt="" draggable={false} />
+          <strong>{kistenName(k.art)}</strong>
+          <span className="shn-kachel-preis"><Stein />{zahl(k.preis)}</span>
+        </button>)}
+      </div>
+      <button type="button" className="shn-chancen" onClick={() => setChancen(true)}>{t('kisten.shop.chancen')} ›</button>
     </section>}
     {pakete.length > 0 && <section>
       {kopfzeile(t('shopneu.pakete'))}
@@ -241,6 +273,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
     if (kauf.art === 'stueck') return { titel: tf('markt.kaufen.titel', { artikel: kauf.name }), bild: <Stueckbild id={kauf.id} groesse={5} />, text: kauf.normal ? tf('shopneu.frage.deal', { n: zahl(kauf.normal) }) : t('shopneu.frage.stueck'), waehrung: 'gems', betrag: kauf.gems };
     if (kauf.art === 'markt') return { titel: tf('markt.kaufen.titel', { artikel: kauf.angebot.artikel ? marktName(kauf.angebot.artikel) : '' }), bild: kauf.angebot.artikel ? <MarktBild artikel={kauf.angebot.artikel} /> : null, text: t('shopneu.frage.markt'), waehrung: 'coins', betrag: kauf.angebot.preis ?? 0 };
     if (kauf.art === 'angebot') return { titel: tf('markt.kaufen.titel', { artikel: t(kauf.angebot.nameKey) }), bild: null, text: t('shopneu.frage.paket'), waehrung: kauf.angebot.waehrung, betrag: kauf.angebot.preis ?? 0 };
+    if (kauf.art === 'kiste') return { titel: tf('markt.kaufen.titel', { artikel: kistenName(kauf.kiste) }), bild: <img className="shn-kaufkiste-bild" src={kistenBild(kauf.kiste)} alt="" />, text: t('kisten.shop.frage'), waehrung: 'gems', betrag: kauf.preis };
     const gibt = kauf.paket.gibt;
     return { titel: t(kauf.paket.nameKey), bild: null, text: gibt ? `${zahl(gibt.betrag)} ${t(`waehrung.${gibt.waehrung}`)}` : '', waehrung: kauf.paket.coins !== null ? 'coins' : 'gems', betrag: kauf.paket.coins ?? kauf.paket.gems ?? 0 };
   })();
@@ -277,5 +310,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
       {(frage.waehrung === 'gems' ? me.gems : me.coins) < frage.betrag && <p className="hb-klein hb-mitte-text">{t(frage.waehrung === 'gems' ? 'laden.fehltEdelsteine' : 'laden.fehltMuenzen')}</p>}
     </HbBlatt>}
     {fund && <FundBlatt fund={fund} onClose={() => setFund(null)} />}
+    {kistenFund && <KistenOeffnung fund={kistenFund} sammlung={kisten?.sammlung} onFertig={() => { setKistenFund(null); void laden(); }} />}
+    {chancen && kisten && <ChancenBlatt chancen={kisten.chancen} onClose={() => setChancen(false)} />}
   </div>;
 }

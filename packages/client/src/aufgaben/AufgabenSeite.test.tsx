@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AufgabenSeite } from './AufgabenSeite';
 
@@ -52,9 +52,14 @@ vi.mock('../api', async () => {
   };
 });
 
+// Diese Proben halten den Ablauf ohne Kisten-Rework fest (Truhen statt
+// Kisten). Der Umfang ist im Test „alles an", also schaltet die Weiche
+// `?kisten=alt` hier zurück; die Kisten-Bildschirme prüft src/kisten/.
+beforeEach(() => window.history.replaceState(null, '', '/?kisten=alt'));
 afterEach(() => {
   claimQuest.mockClear();
   openChest.mockClear();
+  window.history.replaceState(null, '', '/');
 });
 
 async function zeige(bereich?: 'aufgaben' | 'truhen'): Promise<{ onClose: () => void; onGuthaben: () => void }> {

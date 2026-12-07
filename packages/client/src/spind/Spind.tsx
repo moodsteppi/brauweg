@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { ApiError, api, type Me, type Platz, type Preis, type RegalStueck, type Shop } from '../api';
+import { ApiError, api, type KistenUebersicht, type Me, type Platz, type Preis, type RegalStueck, type SammelStueck, type Shop } from '../api';
+import { KachelTeile, TeileLeiste } from '../kisten/TeileLeiste';
+import { kistenNeu, sammelBild, sammelName } from '../kisten/kisten';
 import { t, zahl } from '../i18n';
 import { mitEdelsteinen } from '../laufzeit';
 import { LobbyFigur } from '../startseite/LobbyFigur';
@@ -48,7 +50,12 @@ export function Spind({
   const [wahl, setWahl] = useState<Record<Reiter, string>>(() => ({
     skins: getragenSkin,
     emotes: 'tanzen',
+    zurufe: '',
   }));
+  // Kisten-Rework: Teile-Stand, Joker und Auffüllen (nur mit den neuen Kisten).
+  const [neu] = useState(kistenNeu);
+  const [kisten, setKisten] = useState<KistenUebersicht | null>(null);
+  const [meldung, setMeldung] = useState<string | null>(null);
   // Die Bühne spielt die gewählte Bewegung; eine ohne Schleife einmal, dann Stand.
   const [buehnenEmote, setBuehnenEmote] = useState<Emote>('stand');
   const edelsteine = mitEdelsteinen();
@@ -58,7 +65,9 @@ export function Spind({
       .shop()
       .then(setShop)
       .catch(() => setFehler('Der Spind ließ sich nicht laden.'));
-  }, []);
+    if (neu) void api.kisten().then(setKisten).catch(() => undefined);
+  }, [neu]);
+  const teileVon = (id: string): SammelStueck | undefined => kisten?.sammlung.find((s) => s.id === id);
   useEffect(laden, [laden]);
   useEffect(() => merkeSpindGesehen(), []);
 
@@ -144,6 +153,25 @@ export function Spind({
 
   // --- Raster je Reiter -----------------------------------------------------
   const kacheln = useMemo((): KachelDaten[] => {
+    if (reiter === 'zurufe') {
+      return (kisten?.sammlung ?? [])
+        .filter((s) => s.art === 'emote')
+        .map((s): KachelDaten => {
+          const ware = (shop?.tischware ?? []).find((w) => w.id === s.id);
+          return {
+            id: s.id,
+            name: sammelName(s.id),
+            seltenheit: s.stufe,
+            unter: s.besitzt
+              ? { art: 'gekauft' }
+              : ware
+                ? { art: 'preis', betrag: edelsteine ? ware.preis.gems : ware.preis.coins, edelsteine }
+                : { art: 'bald' },
+            bild: <img src={sammelBild(s.id)} alt="" />,
+            teile: s,
+          };
+        });
+    }
     if (reiter === 'emotes') {
       return EMOTES.map((e): KachelDaten => {
         const ware = emoteWaren.find((w) => w.wert === e.emote);
@@ -177,10 +205,11 @@ export function Spind({
               ? { art: 'geschenk' }
               : { art: 'preis', betrag: preisVon(s), edelsteine },
       bild: <img src={vorschauVon(figurVonSkin(s.id))} alt="" />,
+      teile: teileVon(s.id),
     }));
     // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reiter, skins, getragenSkin, me, shop]);
+  }, [reiter, skins, getragenSkin, me, shop, kisten]);
 
   // --- der große Knopf ------------------------------------------------------
   const knopf = ((): { text: string; aus?: boolean; tun?: () => void } => {
@@ -197,6 +226,14 @@ export function Spind({
       if (!ware && eintrag?.preis) return { text: 'Kommt bald', aus: true };
       return { text: 'Vorführen', tun: () => setBuehnenEmote(id as Emote) };
     }
+    if (reiter === 'zurufe') {
+      const s = teileVon(id);
+      const ware = (shop?.tischware ?? []).find((w) => w.id === id);
+      if (!s) return { text: 'Wählen', aus: true };
+      if (s.besitzt) return { text: 'Gehört dir ✓', aus: true };
+      if (!ware) return { text: 'Kommt bald', aus: true };
+      return { text: 'Kaufen', tun: () => setFrage({ id, nameKey: ware.nameKey, name: sammelName(id), preis: ware.preis, bild: sammelBild(id) }) };
+    }
     const stueck = skins.find((s) => s.id === id);
     if (!stueck) return { text: 'Wählen', aus: true };
     // Einen Skin legt man nicht ab — man zieht einen anderen an.
@@ -212,6 +249,7 @@ export function Spind({
   const reiterListe: { id: Reiter; name: string; zeichen: React.JSX.Element }[] = [
     { id: 'skins', name: 'Skins', zeichen: <ZeichenSkin /> },
     { id: 'emotes', name: 'Emotes', zeichen: <ZeichenEmote /> },
+    ...(neu ? [{ id: 'zurufe' as const, name: t('kisten.spind.zurufe'), zeichen: <ZeichenEmote /> }] : []),
   ];
 
   const emoteFertig = (): void => setBuehnenEmote('stand');
@@ -283,6 +321,7 @@ export function Spind({
             >
               <span className="sp-kachel-bild">{k.bild}</span>
               <Ecke unter={k.unter} />
+              {k.teile && <KachelTeile stueck={k.teile} />}
               {/* Robin (07.12.2026): Name und Preis deutlich kleiner, der Preis erst beim Antippen —
                   vorher deckte das Holzschild ein Drittel der Kachel und damit den halben Skin zu. */}
               <span className="sp-kachel-schild">
@@ -295,6 +334,25 @@ export function Spind({
       </div>
 
       <footer className="sp-fuss">
+        {neu && reiter !== 'emotes' && teileVon(wahl[reiter]) && (
+          <TeileLeiste
+            key={wahl[reiter]}
+            stueck={teileVon(wahl[reiter])!}
+            joker={kisten?.joker[teileVon(wahl[reiter])!.stufe] ?? 0}
+            edelsteine={edelsteine}
+            gems={me.gems}
+            onGeaendert={(text) => {
+              setMeldung(text ?? null);
+              laden();
+              onGeaendert();
+            }}
+          />
+        )}
+        {meldung && (
+          <p className="sp-hinweis" role="status">
+            {meldung}
+          </p>
+        )}
         {fehler && (
           <p className="sp-fehler" role="alert">
             {fehler}
@@ -307,9 +365,9 @@ export function Spind({
 
       {frage && (
         <div className="sp-frage-grund" onClick={() => !laeuft && setFrage(null)}>
-          <div className="sp-frage" role="alertdialog" aria-label={`${t(frage.nameKey)} kaufen`} onClick={(e) => e.stopPropagation()}>
+          <div className="sp-frage" role="alertdialog" aria-label={`${(frage.name ?? t(frage.nameKey))} kaufen`} onClick={(e) => e.stopPropagation()}>
             <img className="sp-frage-bild" src={frage.bild} alt="" />
-            <h2>{t(frage.nameKey)}</h2>
+            <h2>{(frage.name ?? t(frage.nameKey))}</h2>
             <p>
               Kostet <b>{zahl(zielPreis(frage))}</b> {edelsteine ? 'Edelsteine' : 'Münzen'} — du hast {zahl(guthaben)}.
             </p>
@@ -335,6 +393,8 @@ export function Spind({
 interface Kaufziel {
   readonly id: string;
   readonly nameKey: string;
+  /** Fertiger Name, wo es keinen Wörterbuch-Schlüssel gibt (Zurufe tragen ihn in emotes.ts). */
+  readonly name?: string;
   readonly preis: Preis;
   readonly bild: string;
   readonly platz?: Platz;
@@ -356,6 +416,8 @@ interface KachelDaten {
   readonly seltenheit: string;
   readonly unter: Unter;
   readonly bild: React.JSX.Element;
+  /** Teile-Stand aus den Kisten, falls das Stück gesammelt werden kann. */
+  readonly teile?: SammelStueck;
 }
 
 function unterText(unter: Unter): string {

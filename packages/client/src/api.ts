@@ -244,6 +244,8 @@ export interface Me {
      * noch nicht kennt — dann gilt 0.
      */
     weg?: number;
+    /** Bereitliegende Kisten (fertige im Regal, Tageskiste, Stufenkisten); nur mit Umfang `kisten`. */
+    kisten?: number;
   };
   /**
    * Die Lernserie „Doppelkopf lernen" (Server, lernpfad.ts) — fuer die Flamme
@@ -406,6 +408,102 @@ export interface Fund {
   stand: number;
 }
 
+// --- Kisten (Kisten-Rework, Umfang `kisten`) ---------------------------------
+// Spiegel von server/src/kisten.ts und kisten-dienst.ts. Der Client würfelt und
+// rechnet nichts davon nach: Chancen, Preise, Restzeiten und Teile-Stände kommen
+// fertig vom Server, hier wird nur gezeichnet.
+
+export type KistenArt = 'holz' | 'silber' | 'gold' | 'tag' | 'diamant';
+export type TeilStufe = 'selten' | 'episch' | 'legendaer';
+export type BoostArt =
+  | 'xp'
+  | 'muenzen'
+  | 'manufaktur-schub'
+  | 'manufaktur-ertrag'
+  | 'siedler-eile'
+  | 'startschild'
+  | 'zweites-leben';
+
+export interface RegalKiste {
+  id: string;
+  art: KistenArt;
+  platz: number;
+  zustand: 'wartet' | 'schliesst' | 'fertig';
+  fertigAb: string | null;
+  /** Restzeit bis offen in ms, gemessen beim Abruf (bei `wartet` die volle Zeit). */
+  restMs: number;
+  /** Was Abkürzen jetzt kostet; 0, wenn schon fertig. */
+  abkuerzenPreis: number;
+}
+
+export interface KistenInhalt {
+  muenzen: number;
+  edelsteine: number;
+  teile: { ziel: string; art: 'skin' | 'emote'; anzahl: number }[];
+  joker: { stufe: TeilStufe; anzahl: number }[];
+  boosts: BoostArt[];
+  tischware: string | null;
+  skin: string | null;
+  uebrigeTeile: number;
+}
+
+export interface KistenFund {
+  kisteId: string;
+  art: KistenArt;
+  quelle: string;
+  inhalt: KistenInhalt;
+  /** Feste Edelsteine obendrauf (Stufenkisten). */
+  extraEdelsteine: number;
+  /** Stücke, die durch diese Kiste vollständig wurden. */
+  fertig: string[];
+  stand: { coins: number; gems: number; broJetons: number };
+}
+
+export interface SammelStueck {
+  id: string;
+  art: 'skin' | 'emote';
+  stufe: TeilStufe;
+  hat: number;
+  benoetigt: number;
+  besitzt: boolean;
+  auffuellenPreis: number;
+}
+
+export interface KistenChancen {
+  art: KistenArt;
+  muenzen: [number, number];
+  teile: { anzahl: number; chance: number; mindestEpisch: number };
+  stufen: Record<TeilStufe, number>;
+  joker: number;
+  boost: number;
+  emote: number;
+  tischware: number;
+  edelsteine: { chance: number; von: number; bis: number } | null;
+  skin: number;
+  aufschliessenMs: number;
+  preisEdelsteine: number | null;
+}
+
+export interface AktiverBoost {
+  art: BoostArt;
+  /** Ende in ISO-Zeit; null bei Boosts, die bis zum Verbrauch gelten (Startschild, Zweites Leben). */
+  bis: string | null;
+}
+
+export interface KistenUebersicht {
+  regal: (RegalKiste | null)[];
+  tag: { geholt: boolean; erfuellt: number; noetig: number };
+  stufen: { stufe: number; art: KistenArt; edelsteine: number; offen: boolean; geholt: boolean; fehltStufen: number }[];
+  sammlung: SammelStueck[];
+  joker: Record<TeilStufe, number>;
+  /** Boost-Fach: Vorrat je Art. */
+  boosts: Partial<Record<BoostArt, number>>;
+  /** Aktive Boosts; fehlt bei einem Server ohne Boost-Teil. */
+  aktiv?: AktiverBoost[];
+  kauf: { art: KistenArt; preis: number }[];
+  chancen: KistenChancen[];
+}
+
 export interface Aufgabe {
   id: string;
   nameKey: string;
@@ -465,6 +563,11 @@ export interface WegFund {
   gegenstandNeu: boolean;
   /** Münzstand danach. */
   stand: number;
+  /**
+   * Mit Umfang `kisten`: die geöffnete Kiste dieser Stufe (Weg-Truhen bekommen
+   * den neuen Inhalt). Dann gilt sie statt `coins`; fehlt ohne Umfang.
+   */
+  kiste?: Omit<KistenFund, 'stand'> | null;
 }
 
 export type Seltenheit = 'gewoehnlich' | 'selten' | 'episch' | 'legendaer';
@@ -1086,6 +1189,37 @@ export const api = {
    */
   openChest: (chestId: string) => post<Fund>(`/chests/${chestId}/open`),
 
+  // --- Kisten (Umfang `kisten`) ---------------------------------------------
+
+  /** Regal, Tages- und Stufenkisten, Sammlung, Joker, Boosts, Kauf-Kisten und Chancen in einem Aufruf. */
+  kisten: () => request<KistenUebersicht>('/kisten'),
+  kisteAufschliessen: (kisteId: string) =>
+    post<{ regal: (RegalKiste | null)[] }>(`/kisten/${kisteId}/aufschliessen`),
+  kisteOeffnen: (kisteId: string) => post<KistenFund>(`/kisten/${kisteId}/oeffnen`),
+  kisteAbkuerzen: (kisteId: string) => post<KistenFund>(`/kisten/${kisteId}/abkuerzen`),
+  tagesKisteOeffnen: () => post<KistenFund>('/kisten/tag/oeffnen'),
+  stufenKisteOeffnen: (stufe: number) => post<KistenFund>(`/kisten/stufe/${stufe}/oeffnen`),
+  /**
+   * Kauf-Kiste gegen Edelsteine. `anfrage` je Kauf EINMAL würfeln und bei einer
+   * Wiederholung mitschicken: Der Server bucht sie dann nicht ein zweites Mal ab.
+   */
+  kisteKaufen: (art: KistenArt, anfrage: string) => post<KistenFund>(`/kisten/kauf/${art}`, { anfrage }),
+  jokerEinsetzen: (ziel: string, anzahl: number) =>
+    post<{ fertig: boolean; hat: number; benoetigt: number }>('/kisten/joker', { ziel, anzahl }),
+  teileAuffuellen: (ziel: string) =>
+    post<{ bezahlt: number; stand: { coins: number; gems: number; broJetons: number } }>('/kisten/auffuellen', { ziel }),
+  /**
+   * Boost-Karte einsetzen. `vorrat` ist der Rest dieser Karte; `ertrag` kommt
+   * nur beim Manufaktur-Ertrag, der sofort wirkt und nie in `aktiv` steht.
+   */
+  boostEinsetzen: (art: BoostArt) =>
+    post<{
+      art: BoostArt;
+      vorrat: number;
+      aktiv: AktiverBoost[];
+      ertrag?: { taler: number; produziert: number; muenzen: number };
+    }>(`/kisten/boost/${art}/einsetzen`),
+
   // --- Tagesaufgaben --------------------------------------------------------
 
   quests: () => request<Aufgaben>('/quests'),
@@ -1119,13 +1253,15 @@ export const api = {
    * Lauf beendet — der eine Aufruf am Lebensende des Laufs: Münzen (mit
    * Kappen), Tagesaufgaben, Tagesbestwert und Platz in der Tagesliste.
    */
-  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number }) =>
+  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number; boost?: 'startschild' }) =>
     post<{
       gutgeschrieben: number;
       stand: number;
       restHeute: number;
       limitTag: number;
       rangHeute: number;
+      /** Der Boost, den der Server diesem Lauf gutgeschrieben hat (Zeichen in der Liste). */
+      boost?: string | null;
     }>('/runner/lauf', lauf),
   /** Die heutige Tagesliste: beste zehn plus eigener Platz. */
   runnerRangliste: () =>
@@ -1137,6 +1273,8 @@ export const api = {
         meter: number;
         muenzen: number;
         du: boolean;
+        /** Mit einem Boost erspielt (Kisten-Rework: Zeichen in der Bestenliste). */
+        boost?: string | null;
       }[];
       rang: number;
       punkte: number;
@@ -1341,8 +1479,8 @@ export const api = {
   /** Flying Bro: Fortschritt, Vorrat, Tagesgrenzen (flyingbro/sicht.ts). */
   flyingbro: () => request<FlyingbroAnsicht>('/flyingbro'),
   /** Level beginnen — der Server merkt sich die Zeit; zu schnelle Meldungen lehnt er ab. */
-  flyingbroStart: (levelId: string, hilfsmittel: string[]) =>
-    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel }),
+  flyingbroStart: (levelId: string, hilfsmittel: string[], boost?: 'zweites-leben') =>
+    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel, ...(boost ? { boost } : {}) }),
   /** Versuch melden: Sterne, Meilen und Münzen rechnet der Server. */
   flyingbroErgebnis: (m: FlyingbroMeldung) => post<FlyingbroErgebnisAntwort>('/flyingbro/ergebnis', m),
   /** Shop im Spiel: nur mit Flugmeilen, nie mit Hub-Münzen (Spezifikation, „Shop im Spiel"). */

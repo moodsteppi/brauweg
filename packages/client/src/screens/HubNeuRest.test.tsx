@@ -123,8 +123,15 @@ async function warteAufSuche(): Promise<void> {
 }
 
 describe('Neues Hub: die restlichen Ansichten', () => {
-  beforeEach(() => vi.clearAllMocks());
+  // Diese Proben halten den Ablauf ohne Kisten-Rework fest (Truhen statt
+  // Kisten). Der Umfang ist im Test „alles an", also schaltet die Weiche
+  // `?kisten=alt` hier zurück; die Kisten-Bildschirme prüft src/kisten/.
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.history.replaceState(null, '', '/?kisten=alt');
+  });
   afterEach(() => {
+    window.history.replaceState(null, '', '/');
     vi.useRealTimers();
     vi.restoreAllMocks();
   });

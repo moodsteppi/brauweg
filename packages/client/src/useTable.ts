@@ -359,6 +359,10 @@ export function useTable<V = GameView>(
       }
       if (message.type === 'party') {
         setParty(message);
+        // Sieges-Kisten (Kisten-Rework): Der Hinweis „Kiste gewonnen" und das
+        // Regal hängen nicht am Bildschirm des einzelnen Spiels, sondern hören
+        // global zu — sonst müsste jedes der Spiele ihn einzeln einbauen.
+        if (message.kisten?.length) window.dispatchEvent(new CustomEvent('brauweg:siegeskisten', { detail: message }));
         return;
       }
       if (message.type === 'table') {

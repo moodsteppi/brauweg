@@ -21,6 +21,7 @@ import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { conflict, forbidden, notFound } from './errors.js';
+import { aktiveBoosts, type AktiverBoost } from './boosts.js';
 import { entitlementsFor } from './entitlements.js';
 import { KATALOG } from './kosmetik.js';
 import { erfuellteAufgaben } from './quests.js';
@@ -616,6 +617,8 @@ export interface KistenUebersicht {
   readonly sammlung: readonly SammelAnsicht[];
   readonly joker: Readonly<Record<TeilStufe, number>>;
   readonly boosts: Readonly<Record<string, number>>;
+  /** Boosts, die gerade wirken (nicht abgelaufen); `bis` null = wartet auf seinen Verbrauch. */
+  readonly aktiv: readonly AktiverBoost[];
   readonly kauf: readonly { readonly art: KistenArt; readonly preis: number }[];
   readonly chancen: readonly KistenChancen[];
 }
@@ -626,12 +629,13 @@ export async function kistenFuer(db: Db, accountId: string, now = new Date()): P
   if (!konto) throw notFound('accountUnknown');
   const ownsEverything = entitlementsFor(konto).ownsEverything;
 
-  const [regal, erfuellt, claims, vorrat, besitzZeilen] = await Promise.all([
+  const [regal, erfuellt, claims, vorrat, besitzZeilen, aktiv] = await Promise.all([
     regalVon(db, accountId, now),
     erfuellteAufgaben(db, accountId, now),
     db.select({ chestId: s.chestClaim.chestId }).from(s.chestClaim).where(eq(s.chestClaim.accountId, accountId)),
     db.select().from(s.kontoVorrat).where(eq(s.kontoVorrat.accountId, accountId)),
     db.select({ itemId: s.accountCosmetic.itemId }).from(s.accountCosmetic).where(eq(s.accountCosmetic.accountId, accountId)),
+    aktiveBoosts(db, accountId, now),
   ]);
   const geholt = new Set(claims.map((c) => c.chestId));
   const besitz = new Set(besitzZeilen.map((z) => z.itemId));
@@ -664,6 +668,7 @@ export async function kistenFuer(db: Db, accountId: string, now = new Date()): P
     sammlung,
     joker: Object.fromEntries(TEIL_STUFEN.map((st) => [st, jokerZ.get(st) ?? 0])) as Record<TeilStufe, number>,
     boosts: Object.fromEntries(vorrat.filter((v) => v.art === 'boost' && v.anzahl > 0).map((v) => [v.kennung, v.anzahl])),
+    aktiv,
     kauf: Object.entries(KAUF_KISTEN).map(([art, preis]) => ({ art: art as KistenArt, preis: preis! })),
     chancen: chancenListe(),
   };

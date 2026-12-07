@@ -65,6 +65,12 @@ export interface Meldung {
   hilfsmittel: string[];
   /** Zeit zwischen dem Zeitstempel des Levelstarts und der Meldung, vom Server gemessen. */
   dauerMs: number;
+  /**
+   * Boost „Zweites Leben" (Kisten-Rework): Der Flug durfte EINEN Bro mehr
+   * schießen. Der kommt erst nach, wenn die Reihe leer ist, und bringt deshalb
+   * nie Bonus für übrige Bros — die Höchstpunkte bleiben dieselben.
+   */
+  zweitesLeben?: boolean;
 }
 
 export type MeldungAbgelehnt =
@@ -89,7 +95,7 @@ export function pruefeMeldung(m: Meldung, geschafft: ReadonlySet<string>): { ok:
     return { ok: false, grund: 'hilfsmittel_ungueltig' };
   const hilfsmittel = HILFSMITTEL.filter((h) => m.hilfsmittel.includes(h));
   const ersatzPelle = hilfsmittel.includes('ersatz-pelle');
-  const bros = level.bros.length + (ersatzPelle ? 1 : 0);
+  const bros = level.bros.length + (ersatzPelle ? 1 : 0) + (m.zweitesLeben ? 1 : 0);
   if (!Number.isInteger(m.verschossen) || m.verschossen < 1 || m.verschossen > bros) return { ok: false, grund: 'bros_ungueltig' };
   if (!Number.isInteger(m.punkte) || m.punkte < 0 || m.punkte > hoechstpunkte(level, { ersatzPelle }))
     return { ok: false, grund: 'punkte_ungueltig' };

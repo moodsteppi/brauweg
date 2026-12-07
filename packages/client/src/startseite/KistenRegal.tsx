@@ -1,96 +1,248 @@
-/**
- * Kistenregal unter dem Pinguin — ENTWURF zur Abnahme durch Robin (07.12.2026).
- *
- * Vier Plätze in einer Reihe auf dem Regalbrett, wie im klassischen Clash Royale.
- * Noch ohne Server: Die Plätze kommen hier aus dem Adressparameter `?regal=`, damit
- * sich jeder Zustand für ein Vorschaubild einstellen lässt. Angeschlossen an
- * `GET /api/kisten` wird erst nach der Abnahme (PR 3).
- *
- * Holz, Silber, Gold und Diamant sind die vorhandenen Truhenbilder — Robin hat sie
- * bewusst nicht neu malen lassen. Neu aus der Lieferung (brauweg-art, `kisten/`) sind
- * nur die Tageskiste und der leere Platz. Das Brett steht nicht hier, es ist in
- * `buehne-regal.webp` eingemalt; wo die Kisten darauf stehen, regelt kistenregal.css.
- */
+import { useEffect, useRef, useState } from 'react';
 
-export type KistenArt = 'holz' | 'silber' | 'gold' | 'diamant' | 'tag';
-export type Platz =
-  | { zustand: 'leer' }
-  | { zustand: 'wartet'; art: KistenArt; stunden: number }
-  | { zustand: 'schliesst'; art: KistenArt; restMin: number; edelsteine: number }
-  | { zustand: 'fertig'; art: KistenArt };
-
-const ARTEN: readonly KistenArt[] = ['holz', 'silber', 'gold', 'diamant', 'tag'];
-const STUNDEN: Record<KistenArt, number> = { holz: 3, silber: 6, gold: 12, diamant: 12, tag: 0 };
-
-/** Die Tageskiste ist die einzige neu gemalte; die anderen vier sind die Truhen von heute. */
-function kistenBild(art: KistenArt): string {
-  return art === 'tag' ? '/kisten/kiste-tag.webp' : `/hub/truhe-${art}.webp`;
-}
+import { ApiError, api, type KistenFund, type KistenUebersicht, type RegalKiste } from '../api';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
+import { mitEdelsteinen } from '../laufzeit';
+import { KistenOeffnung } from '../kisten/KistenOeffnung';
+import { kistenBild, kistenName, restText } from '../kisten/kisten';
+import { HbBlatt } from '../screens/HbBlatt';
 
 /**
- * `?regal=schliesst-holz,wartet-silber,fertig-gold,leer` — fehlt der Parameter,
- * steht die typische Mischung da (eine schließt auf, eine ist fertig, eine wartet, einer leer).
+ * Das Kistenregal unter dem Pinguin (Kisten-Rework, Teil 3; Look von Robin
+ * am 07.12.2026 abgenommen).
+ *
+ * Vier Plätze in einer Reihe auf dem in `buehne-regal.webp` gemalten Brett —
+ * wo sie stehen, regelt kistenregal.css. Alles, was ein Platz zeigt, kommt aus
+ * `GET /api/kisten`: Zustand, Restzeit und der Preis fürs Abkürzen. Ob eine
+ * Kiste aufschließen darf, weil schon eine läuft, entscheidet der Server; der
+ * Client zeigt seine Antwort, statt die Regel nachzubauen.
+ *
+ * Die Restzeit läuft hier nur sichtbar herunter (Restzeit beim Abruf minus
+ * vergangene Zeit). Erreicht sie null, wird neu geladen — „fertig" sagt der
+ * Server, nicht die Uhr des Geräts.
  */
-export function entwurfsRegal(suche: string = typeof location === 'undefined' ? '' : location.search): Platz[] {
-  const roh = new URLSearchParams(suche).get('regal') ?? 'schliesst-holz,fertig-gold,wartet-silber,leer';
-  const plaetze = roh.split(',').slice(0, 4).map((teil): Platz => {
-    const [zustand, art0] = teil.split('-');
-    const art = (ARTEN as readonly string[]).includes(art0 ?? '') ? (art0 as KistenArt) : 'holz';
-    if (zustand === 'wartet') return { zustand, art, stunden: STUNDEN[art] };
-    if (zustand === 'schliesst') return { zustand, art, restMin: 161, edelsteine: 17 };
-    if (zustand === 'fertig') return { zustand, art };
-    return { zustand: 'leer' };
+export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems: number }): React.JSX.Element {
+  const [daten, setDaten] = useState<KistenUebersicht | null>(null);
+  const [geladenAm, setGeladenAm] = useState(() => Date.now());
+  const [jetzt, setJetzt] = useState(() => Date.now());
+  const [frage, setFrage] = useState<RegalKiste | null>(null);
+  const [fund, setFund] = useState<KistenFund | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [laeuft, setLaeuft] = useState(false);
+  const steine = mitEdelsteinen();
+
+  const laden = (): void => {
+    void api
+      .kisten()
+      .then((d) => {
+        setDaten(d);
+        setGeladenAm(Date.now());
+        setJetzt(Date.now());
+      })
+      .catch(() => undefined);
+  };
+  useEffect(laden, []);
+  useEffect(() => {
+    const takt = window.setInterval(() => setJetzt(Date.now()), 15_000);
+    const sichtbar = (): void => {
+      if (document.visibilityState === 'visible') laden();
+    };
+    // Nach einer Partie (ein Sieg legt eine Kiste ab) und beim Zurückkommen neu holen.
+    window.addEventListener('brauweg:kisten', laden);
+    document.addEventListener('visibilitychange', sichtbar);
+    return () => {
+      window.clearInterval(takt);
+      window.removeEventListener('brauweg:kisten', laden);
+      document.removeEventListener('visibilitychange', sichtbar);
+    };
+  }, []);
+
+  const rest = (k: RegalKiste): number => Math.max(0, k.restMs - (jetzt - geladenAm));
+  // Einmal je Ablauf neu laden, nicht bei jedem Takt danach.
+  const abgelaufen = useRef<string | null>(null);
+  useEffect(() => {
+    const fertigJetzt = daten?.regal.find((k) => k?.zustand === 'schliesst' && rest(k) === 0);
+    if (fertigJetzt && abgelaufen.current !== fertigJetzt.id) {
+      abgelaufen.current = fertigJetzt.id;
+      laden();
+    }
   });
-  while (plaetze.length < 4) plaetze.push({ zustand: 'leer' });
-  return plaetze;
-}
 
-function restText(min: number): string {
-  const h = Math.floor(min / 60);
-  return h > 0 ? `${h} Std ${min % 60}` : `${min} Min`;
-}
+  const melde = (err: unknown): void => {
+    setFehler(err instanceof ApiError ? t(err.messageKey) : t('kisten.fehler'));
+    window.setTimeout(() => setFehler(null), 3500);
+  };
 
-export function KistenRegal({ plaetze, onPlatz }: { plaetze: Platz[]; onPlatz?: (i: number) => void }) {
+  const oeffnen = (anfrage: Promise<KistenFund>): void => {
+    setLaeuft(true);
+    void anfrage
+      .then((f) => {
+        setFund(f);
+        setFrage(null);
+        onGuthaben();
+      })
+      .catch(melde)
+      .finally(() => setLaeuft(false));
+  };
+
+  const tippen = (k: RegalKiste): void => {
+    if (laeuft) return;
+    setFehler(null);
+    if (k.zustand === 'fertig') oeffnen(api.kisteOeffnen(k.id));
+    else if (k.zustand === 'schliesst') setFrage(k);
+    else {
+      setLaeuft(true);
+      void api
+        .kisteAufschliessen(k.id)
+        .then(({ regal }) => {
+          setDaten((alt) => (alt ? { ...alt, regal } : alt));
+          setGeladenAm(Date.now());
+          setJetzt(Date.now());
+        })
+        .catch(melde)
+        .finally(() => setLaeuft(false));
+    }
+  };
+
+  const plaetze: (RegalKiste | null)[] = daten?.regal ?? [null, null, null, null];
+
   return (
-    <section className="kr" aria-label="Kistenregal">
+    <section className="kr" aria-label={t('kisten.regal.aria')}>
       <div className="kr-plaetze">
-        {plaetze.map((p, i) => (
-          <button key={i} type="button" className="kr-platz" data-zustand={p.zustand} data-art={p.zustand === 'leer' ? undefined : p.art}
-            onClick={() => onPlatz?.(i)} disabled={p.zustand === 'leer'}
-            aria-label={p.zustand === 'leer' ? 'Leerer Kistenplatz' : `${p.art}-Kiste, ${p.zustand === 'fertig' ? 'öffnen' : p.zustand === 'wartet' ? 'antippen zum Aufschließen' : 'schließt auf'}`}>
-            {p.zustand === 'leer' ? (
-              <span className="kr-fach" aria-hidden="true">
-                <img className="kr-leer" src="/kisten/kistenplatz-leer.webp" alt="" />
-              </span>
-            ) : (
-              <span className="kr-fach">
-                {p.zustand === 'fertig' && <span className="kr-glanz" aria-hidden="true" />}
-                <img className="kr-kiste" src={kistenBild(p.art)} alt="" />
-                {p.zustand === 'schliesst' && <span className="kr-schloss" aria-hidden="true" />}
-                {p.zustand === 'schliesst' && (
-                  <span className="kr-uhr" aria-hidden="true">
-                    <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2.4 1.6" /></svg>
-                  </span>
-                )}
-              </span>
-            )}
-            <span className="kr-schild">
-              {p.zustand === 'leer' && (<><b>Leer</b><small>Sieg = Kiste</small></>)}
-              {p.zustand === 'wartet' && (<><b>Antippen</b><small>{p.stunden} Std</small></>)}
-              {p.zustand === 'schliesst' && (
-                <>
-                  <b>{restText(p.restMin)}</b>
-                  <small className="kr-preis">
-                    <img src="/hub/symbol-edelstein.webp" alt="" />
-                    {p.edelsteine}
-                  </small>
-                </>
-              )}
-              {p.zustand === 'fertig' && <b>Öffnen!</b>}
-            </span>
-          </button>
+        {plaetze.map((k, i) => (
+          <Platz key={k?.id ?? `leer-${i}`} kiste={k} rest={k ? rest(k) : 0} laeuft={laeuft} onTippen={tippen} />
         ))}
       </div>
+      {fehler && (
+        <p className="kr-meldung" role="alert">
+          {fehler}
+        </p>
+      )}
+
+      {frage && (
+        <HbBlatt
+          titel={tf('kisten.abkuerzen.titel', { kiste: kistenName(frage.art) })}
+          label={kistenName(frage.art)}
+          onClose={() => setFrage(null)}
+          klasse="is-klein"
+        >
+          <div className="hb-mitte kr-frage">
+            <img className="kr-frage-bild" src={kistenBild(frage.art)} alt="" />
+            <p className="hb-text">
+              {steine
+                ? tf('kisten.abkuerzen.text', { zeit: restText(rest(frage)), n: frage.abkuerzenPreis })
+                : tf('kisten.abkuerzen.ohneSteine', { zeit: restText(rest(frage)) })}
+            </p>
+          </div>
+          <div className="hb-knopfreihe">
+            <button type="button" className="hb-kn is-zweit is-haupt" onClick={() => setFrage(null)}>
+              {t('kisten.spaeter')}
+            </button>
+            {steine && (
+              <button
+                type="button"
+                className="hb-kn is-gold is-haupt"
+                disabled={laeuft || gems < frage.abkuerzenPreis}
+                aria-label={tf('kisten.abkuerzen.aria', { n: frage.abkuerzenPreis })}
+                onClick={() => oeffnen(api.kisteAbkuerzen(frage.id))}
+              >
+                <img className="hb-kn-bild" src="/hub/symbol-edelstein.webp" alt="" />
+                {frage.abkuerzenPreis}
+              </button>
+            )}
+          </div>
+          {steine && gems < frage.abkuerzenPreis && <p className="hb-klein hb-mitte-text">{t('kisten.abkuerzen.fehlt')}</p>}
+        </HbBlatt>
+      )}
+
+      {fund && (
+        <KistenOeffnung
+          fund={fund}
+          sammlung={daten?.sammlung}
+          onFertig={() => {
+            setFund(null);
+            laden();
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+function Platz({
+  kiste,
+  rest,
+  laeuft,
+  onTippen,
+}: {
+  kiste: RegalKiste | null;
+  rest: number;
+  laeuft: boolean;
+  onTippen: (k: RegalKiste) => void;
+}): React.JSX.Element {
+  if (!kiste) {
+    return (
+      <div className="kr-platz" data-zustand="leer" role="img" aria-label={t('kisten.regal.leerAria')}>
+        <span className="kr-fach" aria-hidden="true">
+          <img className="kr-leer" src="/kisten/kistenplatz-leer.webp" alt="" />
+        </span>
+        <span className="kr-schild" aria-hidden="true">
+          <b>{t('kisten.regal.leer')}</b>
+          <small>{t('kisten.regal.siegKiste')}</small>
+        </span>
+      </div>
+    );
+  }
+  const name = kistenName(kiste.art);
+  const stunden = Math.round(kiste.restMs / 3_600_000);
+  const aria =
+    kiste.zustand === 'fertig'
+      ? tf('kisten.regal.fertigAria', { kiste: name })
+      : kiste.zustand === 'schliesst'
+        ? tf('kisten.regal.schliesstAria', { kiste: name, zeit: restText(rest) })
+        : tf('kisten.regal.wartetAria', { kiste: name, n: stunden });
+  return (
+    <button
+      type="button"
+      className="kr-platz"
+      data-zustand={kiste.zustand}
+      data-art={kiste.art}
+      disabled={laeuft}
+      onClick={() => onTippen(kiste)}
+      aria-label={aria}
+    >
+      <span className="kr-fach">
+        {kiste.zustand === 'fertig' && <span className="kr-glanz" aria-hidden="true" />}
+        <img className="kr-kiste" src={kistenBild(kiste.art)} alt="" />
+        {kiste.zustand === 'schliesst' && <span className="kr-schloss" aria-hidden="true" />}
+        {kiste.zustand === 'schliesst' && (
+          <span className="kr-uhr" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <circle cx="8" cy="8" r="6.5" />
+              <path d="M8 4.5V8l2.4 1.6" />
+            </svg>
+          </span>
+        )}
+      </span>
+      <span className="kr-schild" aria-hidden="true">
+        {kiste.zustand === 'wartet' && (
+          <>
+            <b>{t('kisten.regal.antippen')}</b>
+            <small>{tf('kisten.regal.stunden', { n: stunden })}</small>
+          </>
+        )}
+        {kiste.zustand === 'schliesst' && (
+          <>
+            <b>{restText(rest)}</b>
+            <small className="kr-preis">
+              <img src="/hub/symbol-edelstein.webp" alt="" />
+              {kiste.abkuerzenPreis}
+            </small>
+          </>
+        )}
+        {kiste.zustand === 'fertig' && <b>{t('kisten.regal.oeffnen')}</b>}
+      </span>
+    </button>
   );
 }

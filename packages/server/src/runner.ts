@@ -11,6 +11,7 @@ import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { badRequest } from './errors.js';
+import { boostVerbrauchen, boostWirkt } from './boosts.js';
 import { fortschreibeRunner } from './quests.js';
 import { heute } from './truhen.js';
 import { gutschreiben, standVon } from './waehrung.js';
@@ -44,6 +45,7 @@ export async function runnerCashout(
   accountId: string,
   runnerCoins: number,
   now = new Date(),
+  boostsAn = true,
 ): Promise<RunnerCashoutErgebnis> {
   if (!Number.isFinite(runnerCoins) || runnerCoins < 0) {
     throw badRequest('invalidInput');
@@ -74,15 +76,19 @@ export async function runnerCashout(
 
   await db
     .insert(s.runnerDay)
+    // Die Kappen zählen den Grundwert: Der Münz-Boost verdoppelt nur die
+    // Auszahlung, nicht das, was ein Tag aus dem Runner holen darf.
     .values({ accountId, day: tag, coins: geben })
     .onConflictDoUpdate({
       target: [s.runnerDay.accountId, s.runnerDay.day],
       set: { coins: sql`${s.runnerDay.coins} + ${geben}` },
     });
 
-  const stand = await gutschreiben(db, accountId, 'coins', geben);
+  const verdoppelt = boostsAn && (await boostWirkt(db, accountId, 'muenzen', now));
+  const auszahlen = verdoppelt ? geben * 2 : geben;
+  const stand = await gutschreiben(db, accountId, 'coins', auszahlen);
   return {
-    gutgeschrieben: geben,
+    gutgeschrieben: auszahlen,
     stand,
     restHeute: Math.max(0, frei - geben),
     limitTag: RUNNER_MAX_PRO_TAG,
@@ -124,6 +130,8 @@ const PUNKTE_OBERGRENZE = 100_000;
 export interface RunnerLaufErgebnis extends RunnerCashoutErgebnis {
   /** Platz in der heutigen Tagesliste nach diesem Lauf (1 = bester). */
   rangHeute: number;
+  /** Der Boost, der diesem Lauf angerechnet und dabei verbraucht wurde (`startschild`), sonst null. */
+  boost: string | null;
 }
 
 /**
@@ -141,8 +149,9 @@ export interface RunnerLaufErgebnis extends RunnerCashoutErgebnis {
 export async function runnerLauf(
   db: Db,
   accountId: string,
-  lauf: { muenzen: number; punkte: number; meter: number },
+  lauf: { muenzen: number; punkte: number; meter: number; boost?: string },
   now = new Date(),
+  boostsAn = true,
 ): Promise<RunnerLaufErgebnis> {
   const punkte = Math.floor(lauf.punkte);
   const meter = Math.floor(lauf.meter);
@@ -153,13 +162,23 @@ export async function runnerLauf(
     throw badRequest('invalidInput');
   }
 
-  const cash = await runnerCashout(db, accountId, lauf.muenzen, now);
+  const cash = await runnerCashout(db, accountId, lauf.muenzen, now, boostsAn);
   await fortschreibeRunner(db, accountId, lauf.muenzen, now);
 
   const tag = heute(now);
-  await db
+  // Das Startschild: Der Lauf darf es sich nur anrechnen, wenn das Konto es
+  // wirklich aktiv hatte, und es ist damit verbraucht. Behauptet ein Client
+  // ein Schild ohne Karte, zählt der Lauf ohne Zeichen — ein ehrliches Gerät,
+  // dessen Karte inzwischen woanders verbraucht wurde, verliert so nicht
+  // Münzen und Aufgabe. Verbrauch und Bestwert in EINER Transaktion: Bricht
+  // das Speichern ab, bleibt die Karte liegen.
+  const behauptet = boostsAn && lauf.boost === 'startschild';
+  const boost = await db.transaction(async (tx0) => {
+    const tx = tx0 as unknown as Db;
+    const zeichen = behauptet && (await boostVerbrauchen(tx, accountId, 'startschild', now)) ? 'startschild' : null;
+    await tx
     .insert(s.runnerBest)
-    .values({ accountId, day: tag, punkte, meter, muenzen: Math.floor(lauf.muenzen) })
+    .values({ accountId, day: tag, punkte, meter, muenzen: Math.floor(lauf.muenzen), boost: zeichen })
     .onConflictDoUpdate({
       target: [s.runnerBest.accountId, s.runnerBest.day],
       // Alle drei Spalten zusammen ersetzen, und nur bei mehr Punkten:
@@ -169,11 +188,14 @@ export async function runnerLauf(
         punkte: sql`excluded.punkte`,
         meter: sql`excluded.meter`,
         muenzen: sql`excluded.muenzen`,
+        boost: sql`excluded.boost`,
       },
       setWhere: sql`${s.runnerBest.punkte} < excluded.punkte`,
     });
+    return zeichen;
+  });
 
-  return { ...cash, rangHeute: await rangHeute(db, accountId, now) };
+  return { ...cash, boost, rangHeute: await rangHeute(db, accountId, now) };
 }
 
 /** Platz in der heutigen Liste: 1 + Zahl der Konten mit mehr Punkten. */
@@ -197,6 +219,8 @@ export interface RanglistenEintrag {
   punkte: number;
   meter: number;
   muenzen: number;
+  /** Boost-Zeichen des Laufs, der diesen Punktestand hielt (`startschild`); null = ohne Boost. */
+  boost: string | null;
   /** Die eigene Zeile — der Client hebt sie hervor. */
   du: boolean;
 }
@@ -222,6 +246,7 @@ export async function runnerRangliste(
       punkte: s.runnerBest.punkte,
       meter: s.runnerBest.meter,
       muenzen: s.runnerBest.muenzen,
+      boost: s.runnerBest.boost,
     })
     .from(s.runnerBest)
     .innerJoin(s.account, eq(s.account.id, s.runnerBest.accountId))
@@ -235,6 +260,7 @@ export async function runnerRangliste(
     punkte: z.punkte,
     meter: z.meter,
     muenzen: z.muenzen,
+    boost: z.boost,
     du: z.accountId === accountId,
   }));
 

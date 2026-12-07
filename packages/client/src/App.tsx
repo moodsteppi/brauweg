@@ -129,6 +129,7 @@ const Partykiste = lazy(() =>
   import('./screens/Partykiste').then((m) => ({ default: m.Partykiste })),
 );
 const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
+import { SiegesKistenHinweis } from './kisten/SiegesKistenHinweis';
 /**
  * Push-Mitteilungen (docs/PUSH.md): meldet das Geraetetoken und fragt beim
  * ersten Tisch einmal nach. Nur in der App — auf der Webseite wird die Datei
@@ -1020,6 +1021,8 @@ export function App(): React.JSX.Element {
           <PushBegleiter kontoId={me.id} />
         </Suspense>
       )}
+      {/* Global statt je Spiel: „Kiste gewonnen" nach jedem Sieg an jedem Tisch. */}
+      <SiegesKistenHinweis accountId={me.id} />
     </>
   );
 }

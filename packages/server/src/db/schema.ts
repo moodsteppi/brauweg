@@ -613,6 +613,25 @@ export const kontoVorrat = pgTable(
 );
 
 /**
+ * Welcher Boost eines Kontos gerade wirkt (src/boosts.ts). Je Konto und Art
+ * eine Zeile; `bis` null = wartet auf seinen Verbrauch (Startschild, Zweites
+ * Leben). Abgelaufen heisst `bis` <= jetzt — gelesen wird immer mit dieser
+ * Bedingung, die Zeile selbst wird nicht aufgeraeumt.
+ */
+export const boostAktiv = pgTable(
+  'boost_aktiv',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    art: text().notNull(),
+    eingesetztAm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    bis: timestamp({ withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.art] })],
+);
+
+/**
  * Fortschritt der Tagesaufgaben.
  *
  * Je Konto, Aufgabe und Kalendertag. Der Tag steht als Spalte und nicht als
@@ -685,6 +704,8 @@ export const runnerBest = pgTable(
     punkte: integer().notNull().default(0),
     meter: integer().notNull().default(0),
     muenzen: integer().notNull().default(0),
+    /** Boost-Zeichen des besten Laufs (src/boosts.ts), NULL = ohne Boost. */
+    boost: text(),
   },
   (t) => [
     primaryKey({ columns: [t.accountId, t.day] }),
@@ -1861,6 +1882,8 @@ export interface FlyingbroStart {
   /** Server-Zeit (ms) des Starts — die Plausibilitaet misst die Dauer daran. */
   am: number;
   hilfsmittel: string[];
+  /** Beim Start verbrauchter Boost (Zweites Leben); bleibt beim „Nochmal" desselben Levels stehen. */
+  boost?: string;
 }
 
 /**
@@ -1891,6 +1914,8 @@ export const flyingbroLevel = pgTable(
     levelId: text().notNull(),
     sterne: smallint().notNull(),
     bestpunkte: integer().notNull(),
+    /** Boost-Zeichen des Versuchs, der `bestpunkte` hielt (src/boosts.ts), NULL = ohne Boost. */
+    bestBoost: text(),
     erstmalsAm: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ name: 'flyingbro_level_pk', columns: [t.accountId, t.levelId] })],
