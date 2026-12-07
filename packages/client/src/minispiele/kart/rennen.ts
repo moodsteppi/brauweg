@@ -16,7 +16,7 @@
  * Geschossen; Bots setzen sie mit Absicht ein.
  */
 
-import { hindernisStand, trifft } from './hindernisse';
+import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
 import { type Eingabe, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
@@ -307,6 +307,14 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
         k.z -= fl.lage.tz * 1.4;
         k.tempo = -5;
         ansagen(f, 'Fallgitter!');
+      } else if (t === 'parkt') {
+        // Gegen etwas Stehendes geprallt: zurückgefedert, ein halber Dreher. Zurück muss es, sonst
+        // steckt das Kart nach der Trefferpause noch drin und prallt gleich wieder.
+        k.x -= fl.lage.tx * 1.6;
+        k.z -= fl.lage.tz * 1.6;
+        k.tempo = -4;
+        k.dreher = 0.4;
+        ansagen(f, 'Rums!');
       } else if (t === 'kuh') {
         // Eine Kuh ist weich: ein kurzer Dreher und halbes Tempo, nicht mehr.
         k.dreher = 0.55;
@@ -430,6 +438,10 @@ function ausweichLinie(r: Rennen, f: Fahrer): number {
       const st = hindernisStand(h, r.strecke, r.zeit);
       const vor = wegAbstand(r.strecke, fl.s, st.s);
       if (st.scharf && vor > 0 && vor < 40 && Math.abs(st.q - f.linie) < 2.8) return st.q > 0 ? -h.halb * 0.55 : h.halb * 0.55;
+      // Am Stapel am Rand vorbei: zur Mitte hin ausweichen.
+      const p = fassStapel(h, r.strecke);
+      const bis = wegAbstand(r.strecke, fl.s, p.s);
+      if (bis > -2 && bis < 30 && Math.abs(p.q - f.linie) < p.r + 1.6) return p.q - Math.sign(p.q) * (p.r + 2);
       continue;
     }
     const ds = wegAbstand(r.strecke, fl.s, h.s);

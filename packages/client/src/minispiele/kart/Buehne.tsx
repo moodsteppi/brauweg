@@ -43,6 +43,9 @@ import { Wolkenwelt } from './buehne/Wolkenwelt';
 import { Leistungswaechter } from './buehne/Leistung';
 import { QUALITAET } from './buehne/qualitaet';
 import { KartKlang } from './klang';
+
+/** Panorama der Bucht: erster Streifen vom Golf-Kurs, zweiter mit dem Fischerdorf auf einer Insel (nur Kart). */
+const BUCHT_STREIFEN = ['/golf/neu/piratenbucht/panorama-1.webp', '/kart/bucht/panorama-2.webp'] as const;
 import type { Rennen } from './rennen';
 
 export type { Anzeigestand, Steuerung };
@@ -133,8 +136,12 @@ export function KartBuehne({
       <Glanzlicht rennen={rennen} s={s} geteilt={!!geteilt} />
       {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
       <Leistungswaechter />
-      {/* Bucht: das Golf-Panorama mit Meereshorizont auf ~57 % der Bildhöhe, schon abendlich gemalt. */}
-      {bucht ? <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.57} toenen={0.25} /> : <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />}
+      {/* Bucht: das Golf-Panorama, schon abendlich gemalt; der Meereshorizont liegt im Bild auf 57 %. Gesetzt
+          wird 0,466: Das hebt das Bild um ~11, bis die gemalten Inselstrände (auf ~44 % der Bildhöhe) knapp über
+          dem 3D-Meer liegen. Bei 0,57 lagen sie ~10 darunter, und das durchscheinende Wasser davor ließ die
+          Häuser im Meer stehen (Robin, 07.12.). Der zweite Streifen ist eine Kart-Fassung mit dem Fischerdorf
+          auf einer Sandinsel statt auf Pfählen. */}
+      {bucht ? <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.466} toenen={0.25} streifen={BUCHT_STREIFEN} /> : <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />}
       <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
       {wolke ? (
