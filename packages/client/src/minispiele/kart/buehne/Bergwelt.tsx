@@ -85,13 +85,22 @@ const KART_FERN = ['haus_hoch', 'haus_blau', 'taverne', 'baeckerei', 'gildehaus'
  * Stolleneingang an jedem Mundloch. Liegen in `/kart/berg`.
  */
 const BERG = ['stollenstueck', 'stolleneingang'] as const;
-type Modell = (typeof KART)[number] | (typeof BERG)[number] | 'felswand';
+/**
+ * Fels-Bausatz (Probestück 07.12.2026): Robin verglich das Bergwerk mit den Mottobildern — „ein riesiger grauer
+ * Strich mit darunter einem grünen Fleck“. Die Hänge waren nacktes Höhenfeld mit gestreckter Wiesenkachel. Diese
+ * Tripo-Modelle (Vorlagen im Stil des gemalten Rings: warmer Sandstein, Moos oben, Blumen, kleine Tannen) verkleiden
+ * die Hänge. Liegen in `/kart/berg`; fehlt eins, bleibt der Hang wie vorher.
+ */
+const FELSBAU = ['felswand_breit', 'felswand_hoch', 'felsnadel', 'felsgruppe', 'felskuppe', 'buschrand'] as const;
+/** Bisher nur hier verkleidet (Brücke bis Stolleneingang): erst Vorher/Nachher an Robin, dann die ganze Karte. */
+const FELS_PROBE = { von: 430, bis: 662 };
+type Modell = (typeof KART)[number] | (typeof BERG)[number] | (typeof FELSBAU)[number] | 'felswand';
 type Leicht = `${(typeof KART_FERN)[number]}_fern`;
 type Plan = Partial<Record<Modell | Leicht, Scharteil[]>>;
 
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 const WUENSCHE_FELS = [{ modell: 'felswand', ersatz: '' }];
-const WUENSCHE_BERG = BERG.map((m) => ({ modell: m, ersatz: '' }));
+const WUENSCHE_BERG = [...BERG, ...FELSBAU].map((m) => ({ modell: m, ersatz: '' }));
 /** Aus jeder Entfernung zu sehen: Die Stollen sind lang, ihre Stücke stünden sonst nur in der Nähe. */
 const IMMER: ReadonlySet<string> = new Set(BERG);
 
@@ -277,8 +286,10 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
           if (rand < 9) fest[k] = 1;
           a = 1;
         } else if (q.art === 'tunnel') {
-          // Über dem Stollen ein Grat, der seitlich mit Hangneigung abfällt — das Massiv darf höher sein.
-          wert = Math.max(wert, q.y + STOLLEN_HOCH + 3 - Math.max(0, rand - 4) * 0.85);
+          // Über dem Stollen ein Grat, der seitlich abfällt — das Massiv darf höher sein. Mit Hangneigung 0,85 war er
+          // so schmal, dass er von der Zufahrt aus als dünne Felsnadel über dem Mundloch stand („komische Spitze am
+          // Eingang“, Robin, 07.12.2026). Halb so steil wird daraus ein breiter Rücken.
+          wert = Math.max(wert, q.y + STOLLEN_HOCH + 3 - Math.max(0, rand - 4) * 0.45);
           if (rand < 6.5) loch[k] = 1;
           if (rand < 12) fest[k] = 1;
           a = 0;
@@ -338,7 +349,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
         const k = j * nx + i;
         if (fest[k]) continue;
         const st = Math.hypot(roh[k + 1]! - roh[k - 1]!, roh[k + nx]! - roh[k - nx]!) / (2 * ZELLE);
-        h[k] = roh[k]! + (fbm((x0 + i * ZELLE) / 9 + 5, (z0 + j * ZELLE) / 9) - 0.5) * 7 * glatt(0.35, 0.8, st);
+        // Gröber und flacher als zuerst (Maßstab 9, Höhe 7): Die schmalen Rippen streckten die Wiesenkachel zu
+        // senkrechten Zacken, von der Brücke aus „etwas komisch“ (Robin, 07.12.2026).
+        h[k] = roh[k]! + (fbm((x0 + i * ZELLE) / 16 + 5, (z0 + j * ZELLE) / 16) - 0.5) * 5 * glatt(0.35, 0.8, st);
       }
     }
   }
@@ -358,7 +371,8 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
   const PFLASTER = new Color('#bfae92');
   const HOEHLE = new Color('#4a4038');
   const GEROELL = new Color('#8d8780');
-  const FELS = new Color('#6e6862');
+  // Warmer Fels wie auf dem gemalten Ring dahinter; das kalte Grau wirkte neben ihm wie unbemalt.
+  const FELS = new Color('#7a6554');
   const SCHNEE = new Color('#f1f4f8');
   const c = new Color();
   for (let j = 0; j < nz; j += 1) {
@@ -383,8 +397,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       // kahle braune Hang, an dem die Passstraße eintönig wurde.
       const flecken = 0.45 + 0.75 * fbm(x / 31 + 4, z / 31 - 7);
       if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), Math.min(0.9, glatt(28, 44, yl) * 0.85 * flecken)));
-      // Schnee liegt oben, aber nicht an senkrechten Wänden (und nie auf der Fahrbahn).
-      if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(1.2, 2.2, steil) * 0.7));
+      // Schnee liegt oben, aber nicht an steilen Wänden (und nie auf der Fahrbahn). Mit 30 % Rest an den Wänden
+      // stand über der Brücke eine blasse Wand (Robin, 07.12.2026): Steile Flächen bleiben jetzt ganz Fels.
+      if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(0.8, 1.4, steil)));
       farbe.set([c.r, c.g, c.b], k * 3);
     }
   }
@@ -1484,6 +1499,115 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
+  /* Fels-Bausatz auf der Probestrecke (siehe FELSBAU). Wände stehen am Hangfuß mit der Front zur Fahrbahn: Dort
+   * war der Übergang vom ebenen Rand zum 40°-Hang die gestreckte graue Fläche. Nadeln und Kuppen weiter oben geben
+   * dem Hang eine Silhouette, Felsgruppen und Buschrand füllen die Kante — im Mottobild ist kein Meter leer. */
+  const imProbe = (s: number) => s >= FELS_PROBE.von && s <= FELS_PROBE.bis;
+  if (da('felswand_breit') || da('felswand_hoch')) {
+    for (const seite of [-1, 1]) {
+      for (let s = FELS_PROBE.von; s < FELS_PROBE.bis; ) {
+        const q = abtastungBei(strecke, s);
+        if (imStollen(s)) {
+          s += 4;
+          continue;
+        }
+        // Wo der Hang neben der Fahrbahn 2,5 über ihr liegt, beginnt die Wand; wie hoch er 24 weiter ist, sagt, wie hoch sie wird.
+        let quer = -1;
+        for (let d = q.halb + 4; d < q.halb + 50; d += 1.5) {
+          const o = ortAufWeg(strecke, s, seite * d);
+          if (boden.hoehe(o.x, o.z) - q.y > 2.5) {
+            quer = d;
+            break;
+          }
+        }
+        if (quer < 0) {
+          s += 6;
+          continue;
+        }
+        const hinten = ortAufWeg(strecke, s, seite * (quer + 24));
+        const anstieg = boden.hoehe(hinten.x, hinten.z) - q.y;
+        const wahl: Modell = anstieg > 16 && da('felswand_hoch') && r() < 0.55 ? 'felswand_hoch' : da('felswand_breit') ? 'felswand_breit' : 'felswand_hoch';
+        const f = fuss[wahl]!;
+        const mass = wahl === 'felswand_hoch' ? Math.min(26, 12 + anstieg * 0.4 + r() * 4) : Math.min(14, 7 + anstieg * 0.2 + r() * 3);
+        const breite = f.breite * mass;
+        // Halb in den Hang geschoben: Die Rückseite verschwindet im Gelände, die Front steht frei vor der Fahrbahn.
+        const mitte = s + breite * 0.4;
+        const qm = abtastungBei(strecke, mitte);
+        const o = ortAufWeg(strecke, mitte, seite * (quer + f.tiefe * mass * 0.15));
+        if (freiVonStrecke(strecke, o.x, o.z, quer - 1) && !imKrater(o.x, o.z, 4)) {
+          setze(wahl, { x: o.x, y: o.z, boden: Math.min(qm.y - 0.3, amHang(o.x, o.z, breite * 0.45, 0.8)), mass, dreh: zurStrasse(qm, seite) + (r() - 0.5) * 16 });
+          merke(o.x, o.z, breite * 0.45);
+        }
+        s += breite * 0.8;
+      }
+    }
+  }
+  // Kranz vor dem Massiv (Steilheit über 0,6; der Hangbegrenzer lässt höchstens 0,85 zu): Weiter draußen steigt das Höhenfeld zur 40°-Wand an, die man von der Brücke aus als blasse
+  // Zackenfläche sah. Große Felswände an ihrem Fuß, mit der Front zur Strecke, machen daraus eine Felskulisse.
+  if (da('felswand_hoch') && da('felswand_breit')) {
+    for (const seite of [-1, 1]) {
+      for (let s = FELS_PROBE.von - 40, n = 0; s < FELS_PROBE.bis + 20; n += 1) {
+        const q = abtastungBei(strecke, s);
+        let fuss2: { x: number; z: number; d: number } | null = null;
+        for (let d = q.halb + 36; d < q.halb + 190; d += 3) {
+          const o = ortAufWeg(strecke, s, seite * d);
+          if (boden.hoehe(o.x, o.z) - q.y > 12 && boden.steil(o.x, o.z) > 0.6) {
+            fuss2 = { x: o.x, z: o.z, d };
+            break;
+          }
+        }
+        const hoch = n % 3 !== 1;
+        const m: Modell = hoch ? 'felswand_hoch' : 'felswand_breit';
+        const f = fuss[m]!;
+        const mass = hoch ? 30 + r() * 16 : 20 + r() * 8;
+        const breite = f.breite * mass;
+        if (fuss2 && freiVonStrecke(strecke, fuss2.x, fuss2.z, 28) && !imKrater(fuss2.x, fuss2.z, 6)) {
+          setze(m, { x: fuss2.x, y: fuss2.z, boden: amHang(fuss2.x, fuss2.z, breite * 0.4, 3), mass, dreh: zurStrasse(q, seite) + (r() - 0.5) * 30 });
+          merke(fuss2.x, fuss2.z, breite * 0.4);
+          // Zweite Reihe weiter oben: Das Massiv steigt bis 60 über die Fahrbahn, eine Reihe deckte nur seinen Fuß.
+          const oben = ortAufWeg(strecke, s + breite * 0.25, seite * (fuss2.d + 34 + r() * 10));
+          if (boden.hoehe(oben.x, oben.z) - q.y > 24 && freiVonStrecke(strecke, oben.x, oben.z, 50)) {
+            setze('felswand_hoch', { x: oben.x, y: oben.z, boden: amHang(oben.x, oben.z, 14, 4), mass: 34 + r() * 14, dreh: zurStrasse(q, seite) + (r() - 0.5) * 40 });
+          }
+        }
+        s += Math.max(10, breite * 0.45);
+      }
+    }
+  }
+  for (let s = FELS_PROBE.von, n = 0; s < FELS_PROBE.bis; s += 9, n += 1) {
+    const q = abtastungBei(strecke, s);
+    if (imStollen(s)) continue;
+    const seite = n % 2 === 0 ? 1 : -1;
+    // Oben am Hang: Nadeln (schmal, hoch) und Kuppen mit Tannen, abwechselnd und nicht zu regelmäßig.
+    if (n % 3 !== 1) {
+      const kuppe = (n % 4 === 0 && da('felskuppe')) || !da('felsnadel');
+      const m: Modell = kuppe ? 'felskuppe' : 'felsnadel';
+      const f = fuss[m];
+      if (f) {
+        const mass = kuppe ? 12 + r() * 10 : 18 + r() * 14;
+        const o = ortAufWeg(strecke, s + r() * 6, seite * (q.halb + 34 + r() * 40));
+        const rad = Math.max(f.breite, f.tiefe) * mass * 0.45;
+        if (freiVonStrecke(strecke, o.x, o.z, 18 + rad * 0.5) && !imKrater(o.x, o.z, 8) && frei(o.x, o.z, rad * 0.7)) {
+          setze(m, { x: o.x, y: o.z, boden: amHang(o.x, o.z, rad, 1), mass, dreh: r() * 360 });
+          merke(o.x, o.z, rad * 0.7);
+        }
+      }
+    }
+    // An der Kante: Buschrand längs, dazwischen Felsgruppen — nicht auf der Brücke (darunter liegt die Schlucht).
+    if (q.art === 'bruecke') continue;
+    for (const kante of [-1, 1]) {
+      const busch = (n + (kante > 0 ? 1 : 0)) % 3 !== 0 && da('buschrand');
+      const m: Modell = busch ? 'buschrand' : 'felsgruppe';
+      const f = fuss[m];
+      if (!f) continue;
+      const mass = busch ? 1.8 + r() * 0.8 : 3 + r() * 2.5;
+      const o = ortAufWeg(strecke, s + r() * 4, kante * (q.halb + 1.6 + f.tiefe * mass * 0.5 + r() * 1.5));
+      const y = boden.hoehe(o.x, o.z);
+      if (Math.abs(y - q.y) > 2 || !freiVonStrecke(strecke, o.x, o.z, q.halb + 0.8) || !frei(o.x, o.z, 1)) continue;
+      setze(m, { x: o.x, y: o.z, boden: amHang(o.x, o.z, f.breite * mass * 0.45, 0.15), mass, dreh: zurStrasse(q, kante) + (r() - 0.5) * 30 });
+    }
+  }
+
   /* Gemalte Aufsteller an den Hängen: ab 36 Einheiten neben der Fahrbahn bis weit hinaus, am kahlen Pass am
    * dichtesten. Robin (07.12.): Die Hänge am Pass waren leere, einfarbige Flächen mit vereinzelten Felsbüschen —
    * gemalte Felsnadeln und Tannengruppen füllen sie, ohne tausende Dreiecke. Die Teile 0, 2, 4 sind Fels (auch
@@ -1491,7 +1615,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   const aufsteller: Aufstellung[] = [];
   for (let s = 0; s < L; s += 6) {
     const q = abtastungBei(strecke, s);
-    if (q.art !== 'weg' || imStollen(s)) continue;
+    // Auf der Probestrecke stehen echte Felsen: Gemalte Flächen davor wirkten dort wie Pappe.
+    if (q.art !== 'weg' || imStollen(s) || imProbe(s)) continue;
     const pass = q.y > 9;
     for (const seite of [-1, 1]) {
       for (const [ab, chance] of [
@@ -1579,7 +1704,7 @@ export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number
   const aufbau = useMemo(() => {
     if (!fertig) return null;
     const fuss: Partial<Record<Modell, Fuss>> = {};
-    for (const m of [...KART, ...BERG, 'felswand'] as Modell[]) {
+    for (const m of [...KART, ...BERG, ...FELSBAU, 'felswand'] as Modell[]) {
       const o = modelle[m];
       if (o) fuss[m] = miss(o);
     }
