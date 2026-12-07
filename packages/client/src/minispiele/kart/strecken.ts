@@ -193,9 +193,15 @@ export const BURGHOF_RING: Streckenplan = {
     { art: 'kuh', bei: K + 3.6, quer: 0.4, takt: 13, versatz: 4 },
     { art: 'kuh', bei: K + 3.75, quer: -0.2, takt: 13, versatz: 9 },
     { art: 'kuh', bei: K + 7.4, quer: 0.1, takt: 12, versatz: 6 },
-    // Fässer rollen den Hang zum Vorplatz hinunter, den Fahrern entgegen.
-    { art: 'fass', bei: M + 6.4, quer: -3, takt: 5, versatz: 0 },
-    { art: 'fass', bei: M + 6.4, quer: 3, takt: 5, versatz: 2.5 },
+    // Fässer rollen den Hang zum Vorplatz hinunter, den Fahrern entgegen. Nicht weiter als M + 5: Der
+    // Stapel liegt ~20 hinter `bei`, bei M + 6,4 stand er auf der Startlinie neben der Aufstellung, und
+    // die hinteren Karts blieben beim Anfahren daran hängen (07.12.2026).
+    { art: 'fass', bei: M + 5.0, quer: -3, takt: 5, versatz: 0 },
+    { art: 'fass', bei: M + 5.0, quer: 3, takt: 5, versatz: 2.5 },
+    // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
+    // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
+    { art: 'parkt', bei: 27.65, quer: 0.5, takt: 1, versatz: 0, modell: 'heuwagen' },
+    { art: 'parkt', bei: 52.7, quer: -0.5, takt: 1, versatz: 0, modell: 'karren' },
   ],
 };
 
@@ -336,6 +342,10 @@ export const WOLKENINSEL: Streckenplan = {
     // Fallgitter im Torhaus der Wolkenburg.
     { art: 'fallgitter', bei: WI.zugbruecke + 1.5, quer: -1, takt: 5, versatz: 0 },
     { art: 'fallgitter', bei: WI.zugbruecke + 1.5, quer: 1, takt: 5, versatz: 2.5 },
+    // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
+    // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
+    { art: 'parkt', bei: 39.3, quer: 0.45, takt: 1, versatz: 0, modell: 'kisten' },
+    { art: 'parkt', bei: 64.1, quer: -0.5, takt: 1, versatz: 0, modell: 'karren' },
   ],
 };
 
@@ -482,6 +492,11 @@ export const PIRATENBUCHT: Streckenplan = {
     // Fässer rollen quer über den Steg (vom Hafenkran).
     { art: 'fass', bei: PB.steg + 2.4, quer: -3, takt: 5, versatz: 0 },
     { art: 'fass', bei: PB.steg + 2.4, quer: 3, takt: 5, versatz: 2.5 },
+    // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
+    // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
+    { art: 'parkt', bei: 19.0, quer: -0.5, takt: 1, versatz: 0, modell: 'kisten' },
+    { art: 'parkt', bei: 43.5, quer: 0.5, takt: 1, versatz: 0, modell: 'kisten' },
+    { art: 'parkt', bei: 49.6, quer: -0.5, takt: 1, versatz: 0, modell: 'karren' },
   ],
 };
 
@@ -642,6 +657,11 @@ export const BERGWERK: Streckenplan = {
     // Fässer rollen vom Förderturm den Hang hinab quer über die Serpentine.
     { art: 'fass', bei: BW.hang + 1.4, quer: -3, takt: 5, versatz: 0 },
     { art: 'fass', bei: BW.hang + 1.4, quer: 3, takt: 5, versatz: 2.5 },
+    // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
+    // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
+    { art: 'parkt', bei: 40.8, quer: 0.5, takt: 1, versatz: 0, modell: 'heuwagen' },
+    { art: 'parkt', bei: 64, quer: -0.5, takt: 1, versatz: 0, modell: 'kisten' },
+    { art: 'parkt', bei: 78.4, quer: 0.5, takt: 1, versatz: 0, modell: 'karren' },
   ],
 };
 

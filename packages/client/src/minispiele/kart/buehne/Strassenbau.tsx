@@ -97,7 +97,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Der Heckengang im Garten kommt aus der Wolkenwelt (Heckenbögen), nicht aus Stein. In der Bucht tragen
   // Hafentor und Höhlengang (Buchtwelt) die Tunnel: Die Steinkästen sahen dort aus wie „eine Hochwand und
   // eine Querwand drüber“ (Robin, 07.12.2026).
-  const bucht = strecke.plan.welt === 'bucht';
+  // Im Bergwerk ebenso seit dem 07.12.2026: Stollenstücke und Stolleneingänge (Bergwelt).
+  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg';
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
   // Auf der Zunge und im Rachen des Totenkopfs ist das Modell selbst der Boden (maul.ts).
   const maul = useMemo(() => maulVon(strecke), [strecke]);

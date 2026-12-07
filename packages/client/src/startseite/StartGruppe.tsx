@@ -604,6 +604,22 @@ export function StartGruppe({
     return () => window.clearInterval(uhr);
   }, [bis]);
   const sekunden = bis == null ? null : Math.max(0, Math.min(5, Math.ceil((bis - jetzt) / 1000)));
+  // Die Suche zählt hoch statt herunter: Wie lange sie dauert, weiß niemand genau (Robin, 06.12.2026:
+  // geschätzt statt heruntergezählt). Am booleschen Schlüssel, nicht am Suchobjekt — das kommt mit
+  // jedem Serverfunk neu und setzte die Uhr sonst immer wieder auf null.
+  const sucht = istEcht && !!g?.suche;
+  const [sucheSeit, setSucheSeit] = useState<number | null>(null);
+  useEffect(() => {
+    if (!sucht) {
+      setSucheSeit(null);
+      return;
+    }
+    setSucheSeit(Date.now());
+    setJetzt(Date.now());
+    const uhr = window.setInterval(() => setJetzt(Date.now()), 1000);
+    return () => window.clearInterval(uhr);
+  }, [sucht]);
+  const suchDauer = sucht && sucheSeit != null ? Math.max(0, Math.floor((jetzt - sucheSeit) / 1000)) : 0;
   useEffect(() => {
     if (!lokalBis) return;
     if (!ichFuehre || passt.art === 'zuviel') { setLokalBis(null); return; }
@@ -706,21 +722,18 @@ export function StartGruppe({
     }
   };
 
-  const suchBalken =
-    istEcht && g?.suche ? (
-      <SuchBalken
-        suche={g.suche}
-        fuehrt={ichFuehre}
-        gruppe={mitglieder.length}
-        onAbbrechen={() =>
-          void gruppeApi
-            .sucheAbbrechen()
-            .then(() => echt.neu())
-            .catch(() => undefined)
-        }
-        onBots={() => void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false)}
-      />
-    ) : null;
+  // Die Mitspielersuche läuft im Spielen-Knopf unten statt in einem Balken oben auf der Bühne
+  // (Robin, 07.12.2026): Wer gerade „Spielen“ gedrückt hat, schaut genau dorthin, und der Knopf
+  // stand während der Suche sonst nur ausgegraut mit „Los!“ herum.
+  const sucheAbbrechen = (): void =>
+    void gruppeApi
+      .sucheAbbrechen()
+      .then(() => echt.neu())
+      .catch(() => undefined);
+  const mitBotsStarten = (): void => {
+    if (!g) return;
+    void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
+  };
 
   return (
     <div className="sg" data-startseite="neu">
@@ -773,7 +786,7 @@ export function StartGruppe({
       )}
 
       <Buehne
-        suchBalken={suchBalken}
+        suchBalken={null}
         kapazitaet={kapazitaet}
         einladbar={einladbar}
         gruppe={mitglieder}
@@ -804,17 +817,27 @@ export function StartGruppe({
           <button
             type="button"
             className="sg-spielen"
-            onClick={sekunden == null ? spielen : abbrechen}
-            data-countdown={sekunden != null || undefined}
-            disabled={beschaeftigt || !!g?.suche || (sekunden != null && (!ichFuehre || sekunden === 0))}
+            onClick={sucht ? sucheAbbrechen : sekunden == null ? spielen : abbrechen}
+            data-countdown={(!sucht && sekunden != null) || undefined}
+            data-suche={sucht || undefined}
+            disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || (sekunden != null && (!ichFuehre || sekunden === 0)))}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!ichFuehre && ichBereit) || undefined}
-            aria-label={sekunden != null ? (ichFuehre ? 'Countdown abbrechen' : 'Spiel startet') : `${ichFuehre ? 'Spielen' : ichBereit ? 'Bereit' : 'Bereit melden'} · ${gewaehlt.name}`}
+            aria-label={sucht ? (ichFuehre ? 'Suche abbrechen' : 'Suche läuft') : sekunden != null ? (ichFuehre ? 'Countdown abbrechen' : 'Spiel startet') : `${ichFuehre ? 'Spielen' : ichBereit ? 'Bereit' : 'Bereit melden'} · ${gewaehlt.name}`}
           >
             <span className="sg-medaillon" aria-hidden="true">
               <i style={{ backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
               <img src="/start/gruppe/ring.webp" alt="" />
             </span>
+            {sucht ? (
+              <span className="sg-spielen-text">
+                <strong>
+                  Suche <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
+                </strong>
+                <small>Geschätzt ~30 s · {gewaehlt.name}</small>
+                {ichFuehre && <em>Tippen zum Abbrechen</em>}
+              </span>
+            ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
@@ -823,7 +846,16 @@ export function StartGruppe({
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
+            )}
           </button>
+          {/* Während der Suche wird aus dem Wechselknopf der Ausweg „mit Bots“ — Modus wechseln ginge
+              dann ohnehin nicht. Der Knopf ist die bewusste Wahl, deshalb darf er „Bots“ heißen. */}
+          {sucht && ichFuehre ? (
+            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
+              <small>Mit</small>
+              <strong>Bots</strong>
+            </button>
+          ) : (
           <button
             type="button"
             className="sg-rund sg-wechseln"
@@ -833,6 +865,7 @@ export function StartGruppe({
           >
             <Wechselpfeile />
           </button>
+          )}
         </div>
       </div>
 
@@ -1023,49 +1056,11 @@ function beitrittsFehler(fehler: unknown, sonst: string): string {
   return sonst;
 }
 
-/**
- * Die gemeinsame Mitspielersuche der Gruppe: Restzeit und für den, der
- * führt, „Abbrechen“ und „Gegen Bots spielen“.
- *
- * Wie viele schon da sind, steht hier seit dem 06.12.2026 nicht mehr (Robin):
- * Die Auffüller der Suche tragen Namen und sollen wie Mitspieler wirken, und
- * wer „Noch niemand dazu“ las, ist gegangen. Der Knopf ist die bewusste Wahl
- * — wer ihn drückt, spielt gegen „Bot 1, 2, 3“, deshalb darf er so heißen.
- */
-function SuchBalken({
-  suche,
-  fuehrt,
-  onAbbrechen,
-  onBots,
-}: {
-  suche: { gameId: string; restMs: number; suchende: number };
-  fuehrt: boolean;
-  gruppe: number;
-  onAbbrechen: () => void;
-  onBots: () => void;
-}): React.JSX.Element {
-  return (
-    <section className="sg-suchbalken" aria-live="polite">
-      <span className="sg-suchbalken-rad" aria-hidden="true" />
-      <span className="sg-suchbalken-text">
-        <strong>Suche Mitspieler …</strong>
-        <small>
-          {/* Geschätzt statt heruntergezählt (Robin, 06.12.2026): Die Suche endet nach 10–20 s. */}
-          Geschätzte Wartezeit ~30 s
-        </small>
-      </span>
-      {fuehrt && (
-        <span className="sg-suchbalken-knoepfe">
-          <button type="button" className="sg-gold sg-klein" onClick={onBots}>
-            Gegen Bots spielen
-          </button>
-          <button type="button" className="sg-holz sg-klein" onClick={onAbbrechen} aria-label="Suche abbrechen">
-            <Kreuz />
-          </button>
-        </span>
-      )}
-    </section>
-  );
+/** Laufzeit der Suche als m:ss — „0:07“, „1:12“. */
+export function uhrzeit(sekunden: number): string {
+  const m = Math.floor(sekunden / 60);
+  const r = sekunden % 60;
+  return `${m}:${r < 10 ? '0' : ''}${r}`;
 }
 
 /**

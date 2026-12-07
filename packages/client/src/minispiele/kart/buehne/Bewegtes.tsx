@@ -10,7 +10,7 @@ import { AdditiveBlending, type BufferAttribute, type BufferGeometry, BoxGeometr
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { useGemalt, useModelle } from '../../golf/neu/stoffe';
-import { hindernisStand } from '../hindernisse';
+import { PARKMASS, fassStapel, hindernisStand } from '../hindernisse';
 import type { Rennen } from '../rennen';
 import type { Hindernis } from '../strecke';
 import { Kuh } from './Weide';
@@ -264,22 +264,32 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
   );
 }
 
-/** Ein Holzfass, das quer liegend den Hang hinabrollt. Wartet es oben, sieht man es nicht. */
+/**
+ * Ein Holzfass, das quer liegend den Hang hinabrollt. Es kommt aus einem Stapel
+ * am Bahnrand und zerbricht unten am Rand — früher tauchte es mitten auf
+ * der Bahn aus dem Nichts auf und traf, wer gerade dort fuhr (Robin, 07.12.2026).
+ */
 function Fass({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const ref = useRef<Group>(null);
   const rolle = useRef<Group>(null);
   const r = rennen.current.strecke;
+  const stapel = useMemo(() => fassStapel(h, r), [h, r]);
+  const wuensche = useMemo(() => [{ modell: 'faesser' }], []);
+  const { modelle } = useModelle(wuensche, '/kart');
+  const stapelmodell = useMemo(() => modelle.faesser?.clone() ?? null, [modelle.faesser]);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
     const st = hindernisStand(h, r, Math.max(0, rennen.current.zeit));
-    g.visible = st.scharf;
+    const gross = st.gross ?? 1;
+    g.visible = gross > 0.02;
+    g.scale.setScalar(Math.max(0.02, gross));
     g.position.set(st.x, st.y, st.z);
     g.rotation.y = -st.rich;
     // Es rollt gegen die Fahrtrichtung: um die Querachse rückwärts.
     if (rolle.current) rolle.current.rotation.z = st.wert;
   });
-  return (
+  const fass = (
     <group ref={ref}>
       <group ref={rolle}>
         <mesh rotation-x={Math.PI / 2}>
@@ -299,6 +309,21 @@ function Fass({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }):
         </mesh>
       </group>
     </group>
+  );
+  return (
+    <>
+      {fass}
+      <group position={[stapel.x, stapel.y, stapel.z]} rotation-y={-stapel.rich}>
+        {stapelmodell ? (
+          <primitive object={stapelmodell} scale={2.4} />
+        ) : (
+          <mesh position={[0, 0.8, 0]}>
+            <cylinderGeometry args={[1.2, 1.4, 1.6, 12]} />
+            <meshStandardMaterial color="#9a6232" roughness={0.8} />
+          </mesh>
+        )}
+      </group>
+    </>
   );
 }
 
@@ -329,6 +354,33 @@ function Heuwagen({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen>
   );
 }
 
+/**
+ * Ein stehendes Hindernis am Rand (parkender Heuwagen, Kistenstapel, Karren). Steht still, darum
+ * genügt eine feste Lage — kein useFrame. Heuwagen aus dem Golfordner, Kisten und Karren aus `/kart`.
+ */
+function Parkt({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
+  const r = rennen.current.strecke;
+  const modell = h.plan.modell ?? 'heuwagen';
+  const st = useMemo(() => hindernisStand(h, r, 0), [h, r]);
+  const wuensche = useMemo(() => [{ modell }], [modell]);
+  const { modelle } = useModelle(wuensche, modell === 'heuwagen' ? '' : '/kart');
+  const eigen = useMemo(() => modelle[modell]?.clone() ?? null, [modelle, modell]);
+  const m = PARKMASS[modell];
+  return (
+    <group position={[st.x, st.y, st.z]} rotation-y={-st.rich}>
+      {eigen ? (
+        // Ohne Drehung stünde der Heuwagen quer (der fahrende kreuzt so, siehe oben): um 90° gedreht steht er längs.
+        <primitive object={eigen} scale={m.mass} rotation-y={Math.PI / 2} />
+      ) : (
+        <mesh position={[0, 0.9, 0]}>
+          <boxGeometry args={[m.laengs * 2, 1.8, m.quer * 2]} />
+          <meshStandardMaterial color="#b98a4a" roughness={1} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
 export function Hindernisse({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const liste = rennen.current.strecke.hindernisse;
   return (
@@ -340,6 +392,8 @@ export function Hindernisse({ rennen }: { rennen: React.RefObject<Rennen> }): Re
           <Fass key={i} h={h} rennen={rennen} />
         ) : h.plan.art === 'kuh' ? (
           <Kuh key={i} h={h} rennen={rennen} />
+        ) : h.plan.art === 'parkt' ? (
+          <Parkt key={i} h={h} rennen={rennen} />
         ) : (
           <Heuwagen key={i} h={h} rennen={rennen} />
         ),

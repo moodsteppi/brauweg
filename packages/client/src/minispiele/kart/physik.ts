@@ -58,6 +58,8 @@ export interface Eingabe {
   drift: boolean;
   /** Bremsen; im Stand fährt das Kart damit rückwärts (raus aus jeder Ecke). */
   bremse?: boolean;
+  /** Zurückblicken: Die Kamera schaut nach hinten, und ein Item fliegt nach hinten. Fürs Fahren selbst ohne Wirkung. */
+  zurueck?: boolean;
 }
 
 export interface Punkt3 {

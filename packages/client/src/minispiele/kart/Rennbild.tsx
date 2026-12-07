@@ -207,15 +207,17 @@ export function Rennbild({
 }): React.JSX.Element {
   const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
   const hochkant = useHochkant();
-  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zuenden: false });
+  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
   const neigung = useRef(0);
   useEffect(() => {
-    steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
+    steuerung.current = { lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false };
   }, [lauf]);
 
   /** Was der Controller zuletzt meldete — nur Wechsel werden übernommen, sonst überschriebe er Tastatur und Finger. */
-  const pad = useRef<KartPad>({ lenken: 0, drift: false, bremse: false, item: false });
+  /** Startpunkt (clientY) einer Berührung auf dem Item-Knopf; null = kein Finger drauf. */
+  const wisch = useRef<number | null>(null);
+  const pad = useRef<KartPad>({ lenken: 0, drift: false, bremse: false, item: false, zurueck: false });
 
   const lenkenAus = useCallback(() => {
     const t = tasten.current;
@@ -248,6 +250,7 @@ export function Rennbild({
       else if (aktion === 'drift') steuerung.current.drift = an;
       else if (aktion === 'bremse') steuerung.current.bremse = an;
       else if (aktion === 'item' && an) steuerung.current.zuenden = true;
+      else if (aktion === 'zurueck') steuerung.current.zurueck = an;
       else return;
       e.preventDefault();
       lenkenAus();
@@ -264,17 +267,19 @@ export function Rennbild({
 
   // Controller (Xbox, PlayStation …): alle verbundenen lenken dasselbe Kart, der stärkste Ausschlag zählt.
   usePadSchleife(controllerFrei(), (pads) => {
-    const neu: KartPad = { lenken: 0, drift: false, bremse: false, item: false };
+    const neu: KartPad = { lenken: 0, drift: false, bremse: false, item: false, zurueck: false };
     for (const p of pads) {
       const k = kartVomPad(p);
       if (Math.abs(k.lenken) > Math.abs(neu.lenken)) neu.lenken = k.lenken;
       neu.drift ||= k.drift;
       neu.bremse ||= k.bremse;
       neu.item ||= k.item;
+      neu.zurueck ||= k.zurueck;
     }
     const alt = pad.current;
     if (neu.drift !== alt.drift) steuerung.current.drift = neu.drift;
     if (neu.bremse !== alt.bremse) steuerung.current.bremse = neu.bremse;
+    if (neu.zurueck !== alt.zurueck) steuerung.current.zurueck = neu.zurueck;
     // Das Item zündet an der Flanke: Gehalten bliebe es sonst jedes Bild aufs Neue scharf.
     if (neu.item && !alt.item) steuerung.current.zuenden = true;
     pad.current = neu;
@@ -356,6 +361,17 @@ export function Rennbild({
             </div>
           )}
           {stand.ansage && <div className={stil.ansage}>{stand.ansage}</div>}
+          {steuern && ich.falschUhr > 1 && (
+            <div className={stil.falsch} role="status">
+              {/* Wendepfeil: zurück in Fahrtrichtung. */}
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="15" fill="#d8261c" stroke="#7a2b00" strokeWidth="2" />
+                <path d="M11 24 V13 a5 5 0 0 1 10 0 V17" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" />
+                <path d="M16.5 15.5 L21 21 L25.5 15.5 Z" fill="#fff" />
+              </svg>
+              Falsche Richtung!
+            </div>
+          )}
           {ampel !== null && <div className={stil.ampel}>{ampel}</div>}
           {geradeLos && (
             <div className={stil.ampel} data-los="">
@@ -387,9 +403,28 @@ export function Rennbild({
                   type="button"
                   className={stil.itemKnopf}
                   disabled={(!ich.item || ich.itemDreh > 0) && ich.kreisel <= 0}
+                  // Tippen zündet nach vorn. Am Handy gibt es keinen freien Daumen für einen eigenen
+                  // Rückblick-Knopf, darum: auf dem Knopf nach unten wischen = zurückblicken, und beim
+                  // Loslassen fliegt das Item nach hinten (Robin, 07.12.).
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    wisch.current = e.clientY;
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (wisch.current === null) return;
+                    steuerung.current.zurueck = e.clientY - wisch.current > 24;
+                  }}
+                  onPointerUp={() => {
+                    if (wisch.current === null) return;
+                    wisch.current = null;
                     steuerung.current.zuenden = true;
+                    // Die Blickrichtung bleibt einen Takt stehen, damit `zuenden` sie noch sieht.
+                    if (steuerung.current.zurueck) window.setTimeout(() => (steuerung.current.zurueck = false), 120);
+                  }}
+                  onPointerCancel={() => {
+                    wisch.current = null;
+                    steuerung.current.zurueck = false;
                   }}
                 >
                   {ich.item && ich.itemDreh <= 0 ? <ItemBild item={ich.item} gross={36} /> : ich.kreisel > 0 ? <ItemBild item="schneeball" gross={36} /> : '·'}

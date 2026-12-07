@@ -54,8 +54,12 @@ import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } f
 /** Dunkler Boden und Basalt der Golf-Vulkanwelt: Höhlenfels statt Burghof-Mauer. */
 const VULKAN = kursVon('vulkangipfel');
 
-/** Wie hoch ein Stollen innen ist (wie `TUNNEL_HOCH` im Strassenbau, dort nicht ausgeführt). */
-const STOLLEN_HOCH = 5.2;
+/**
+ * Bis wohin ein Stollen von innen frei bleibt: Darüber liegen Felsdeckel und Grat des Höhenfelds.
+ * Seit den Stollenmodellen (07.12.2026) deutlich über der Kappe des Stollenstücks (5,3), sonst
+ * schnitte der Deckel durch dessen Gewölbe; vorher 5,2 für die Steinkästen.
+ */
+const STOLLEN_HOCH = 9;
 /** Kuppel der Kaverne: Rand etwas außerhalb der Steilkurve, Höhe über dem Boden. */
 const KUPPEL_R = KAVERNE.r + 13;
 const KUPPEL_H = 30;
@@ -71,14 +75,37 @@ const kuppelHoehe = (r: number): number => HOEHLE_BODEN - 2 + (KUPPEL_H + 2) * M
  * Modelle
  * ------------------------------------------------------------------------ */
 
-const KART = ['haus_hoch', 'haus_blau', 'taverne', 'baeckerei', 'gildehaus', 'haus_klein', 'kapelle', 'tanne', 'karren', 'kisten', 'fass', 'laterne', 'wegweiser', 'brunnen'] as const;
+const KART = ['haus_hoch', 'haus_blau', 'taverne', 'baeckerei', 'gildehaus', 'haus_klein', 'kapelle', 'tanne', 'karren', 'kisten', 'fass', 'laterne', 'wegweiser', 'brunnen', 'heu', 'faesser'] as const;
 const KART_FERN = ['haus_hoch', 'haus_blau', 'taverne', 'baeckerei', 'gildehaus', 'haus_klein', 'kapelle', 'tanne'] as const;
-type Modell = (typeof KART)[number] | 'felswand';
+/**
+ * Stollen aus Modellen (Robin, 07.12.2026: integrierte Portale statt Steinkästen, wie Schädel und
+ * Höhlengang in der Bucht): ein gerades Stollenstück, das hintereinander gereiht wird, und ein
+ * Stolleneingang an jedem Mundloch. Liegen in `/kart/berg`.
+ */
+const BERG = ['stollenstueck', 'stolleneingang'] as const;
+type Modell = (typeof KART)[number] | (typeof BERG)[number] | 'felswand';
 type Leicht = `${(typeof KART_FERN)[number]}_fern`;
 type Plan = Partial<Record<Modell | Leicht, Scharteil[]>>;
 
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 const WUENSCHE_FELS = [{ modell: 'felswand', ersatz: '' }];
+const WUENSCHE_BERG = BERG.map((m) => ({ modell: m, ersatz: '' }));
+/** Aus jeder Entfernung zu sehen: Die Stollen sind lang, ihre Stücke stünden sonst nur in der Nähe. */
+const IMMER: ReadonlySet<string> = new Set(BERG);
+
+/**
+ * Maße der Stollenmodelle, gemessen in der Werkstatt (Höhe 1 genormt, Werkstatt berg/):
+ * Das Stollenstück ist gerade gebogen (Tripo hatte die Perspektive der Vorlage mitgebaut, hinten
+ * enger und niedriger); innen an den Stützrahmen 0,70 breit, Kappe bei 0,41, Mitte bei x = −0,015.
+ * Beim Stolleneingang ist der Rachen hinter der Mitte abgeschnitten (er wurde ebenso enger); seine
+ * Öffnung ist an der Vorderkante 0,45 breit, die Decke bei 0,30. Er beginnt am Ursprung und
+ * reicht nach vorn (+Z).
+ */
+const STUECK = { innen: 0.7, decke: 0.41, mitte: -0.015 };
+const EINGANG = { innen: 0.45, breit: 1.2 };
+/** Stollenstück: Höhe und Querdehnung. Innen 0,70 · 13 · 1,62 = 14,7 für 13 Fahrbahn plus Wände, Kappe bei 5,3. */
+const STUECK_H = 13;
+const STUECK_BREIT = 1.62;
 
 /** Werfen keinen Schatten: Kleinkram am Boden und der ferne Wald (der Schattendurchgang zeichnet sonst alles doppelt). */
 const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'karren', 'tanne_fern']);
@@ -905,8 +932,37 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
-  /* Stollen: Holzausbau alle 6 (zwei Stempel, eine Kappe), unter jeder zweiten Kappe eine Grubenlampe. */
-  for (const t of stollen) {
+  /* Stollen: gerade Stollenstücke hintereinander, je etwa 12 lang und der Kurve nach gedreht. Kürzer als das
+   * Modell (gestaucht): In den Kurven klafften lange Stücke an den Stößen außen auf. */
+  if (da('stollenstueck')) {
+    const f = fuss.stollenstueck!;
+    for (const t of stollen) {
+      const laenge = t.bis - t.von + 3;
+      const n = Math.max(1, Math.round(laenge / 12));
+      const stueck = laenge / n;
+      for (let i = 0; i < n; i += 1) {
+        const s = t.von - 1.5 + (i + 0.5) * stueck;
+        const q = abtastungBei(strecke, s);
+        const versatz = -STUECK.mitte * STUECK_H * STUECK_BREIT;
+        // Der Boden des Stücks ist flach, die Fahrbahn steigt im Stollen: unter den tiefsten Punkt des
+        // Stücks, sonst stach seine Erdplatte als orange Flecken durch den Belag.
+        let tief = q.y;
+        for (let k = -0.6; k <= 0.6; k += 0.2) tief = Math.min(tief, abtastungBei(strecke, s + k * stueck).y);
+        setze('stollenstueck', {
+          x: q.x + q.tz * versatz,
+          y: q.z - q.tx * versatz,
+          boden: tief - 0.8,
+          mass: STUECK_H,
+          breit: STUECK_BREIT,
+          // Leicht überlappend, damit sich die Stöße in Kurven nicht öffnen.
+          lang: (stueck * 1.15) / (f.tiefe * STUECK_H),
+          dreh: zu(q.tx, q.tz),
+        });
+      }
+    }
+  }
+  /* Ohne Modell: Holzausbau alle 6 (zwei Stempel, eine Kappe), unter jeder zweiten Kappe eine Grubenlampe. */
+  for (const t of da('stollenstueck') ? [] : stollen) {
     for (let s = t.von + 3, n = 0; s < t.bis - 1; s += 6, n += 1) {
       const q = abtastungBei(strecke, s);
       const d = laengsDreh(q);
@@ -956,6 +1012,16 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
         const o = ortAufWeg(strecke, ende, quer);
         return { x: o.x + q.tx * laengs * raus, z: o.z + q.tz * laengs * raus };
       };
+      if (da('stolleneingang')) {
+        // Ein Stolleneingang mit Türstock, Schild und Laternen statt Felskästen und Balken; er schaut
+        // aus dem Berg heraus (Front nach außen).
+        const mass = (2 * q.halb + 2.2) / (EINGANG.innen * EINGANG.breit);
+        const o = vor(0, -0.5);
+        // Sein Erdboden steigt nach hinten bis 0,047 der Höhe an: so tief, dass er nirgends durch den Belag sticht.
+        setze('stolleneingang', { x: o.x, y: o.z, boden: Math.min(q.y, abtastungBei(strecke, ende + raus * 10).y) - 0.05 * mass - 0.15, mass, breit: EINGANG.breit, dreh: zu(q.tx * raus, q.tz * raus) });
+        merke(o.x, o.z, q.halb + 8);
+        continue;
+      }
       for (const seite of [-1, 1]) {
         const o = vor(seite * (weit + 4.2), 1.0);
         // Bis auf den Grund: Liegt die Fahrbahn am Mundloch höher als der Boden daneben (in der Kaverne
@@ -1102,12 +1168,41 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
-  /* Felsen an den Hängen der Abfahrt und am Schluchtrand. */
-  for (let s = 0; s < L; s += 9) {
+  /* Almen am Pass: eine Hütte mit Heu und Fässern etwa alle 110 Einheiten, abwechselnd links und rechts.
+   * Der Pass war über weite Strecken nur Wiese mit ein paar Steinen (Robin, 07.12.: kein leeres Grün). */
+  for (let s = 0, n = 0; s < L; s += 4) {
+    const q = abtastungBei(strecke, s);
+    if (q.art !== 'weg' || q.y < 9 || imStollen(s) || s < n) continue;
+    const seite = Math.floor(s / 110) % 2 === 0 ? 1 : -1;
+    let gesetzt = false;
+    for (const ab of [12, 16, 21]) {
+      const o = ortAufWeg(strecke, s, seite * (q.halb + ab));
+      const y = boden.hoehe(o.x, o.z);
+      if (!freiVonStrecke(strecke, o.x, o.z, q.halb + ab - 4) || !frei(o.x, o.z, 6) || boden.steil(o.x, o.z) > 0.5 || imKrater(o.x, o.z, 6) || Math.abs(y - q.y) > 6) continue;
+      merke(o.x, o.z, 6);
+      setze('haus_klein', { x: o.x, y: o.z, boden: y - 0.4, mass: 6.5 + r() * 1.2, dreh: zurStrasse(o, seite) });
+      // Davor, zur Straße hin: Heuballen und ein Fässerstapel.
+      for (const [m, laengs, mass] of [
+        ['heu', -5, 1.6],
+        ['faesser', 5, 1.9],
+      ] as const) {
+        const b = ortAufWeg(strecke, s + laengs, seite * (q.halb + ab - 5));
+        if (!freiVonStrecke(strecke, b.x, b.z, q.halb + 3) || !frei(b.x, b.z, 1.5)) continue;
+        merke(b.x, b.z, 1.5);
+        setze(m, { x: b.x, y: b.z, boden: boden.hoehe(b.x, b.z) - 0.1, mass, dreh: r() * 360 });
+      }
+      gesetzt = true;
+      break;
+    }
+    n = gesetzt ? s + 110 : s + 12;
+  }
+
+  /* Felsen an den Hängen der Abfahrt und am Schluchtrand — am Pass dichter, damit die Hänge nicht leer sind. */
+  for (let s = 0; s < L; s += 7) {
     const q = abtastungBei(strecke, s);
     if (q.art !== 'weg' && q.art !== 'bruecke') continue;
     for (const seite of [-1, 1]) {
-      if (r() < 0.6) continue;
+      if (r() < 0.35) continue;
       const o = ortAufWeg(strecke, s + r() * 4, seite * (q.halb + 7 + r() * 16));
       if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 6) || !frei(o.x, o.z, 3) || imKrater(o.x, o.z, 4)) continue;
       merke(o.x, o.z, 3);
@@ -1140,6 +1235,64 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     if (!freiVonStrecke(strecke, x, z, 9.5)) continue;
     const ziel = k % 2 === 0 ? lila : blau;
     for (let m = 0; m < 4; m += 1) ziel.push({ x: x + (r() - 0.5) * 2, y: HOEHLE_BODEN + 0.3, z: z + (r() - 0.5) * 2, s: 0.8 + r() * 1.5, dreh: r() * 6.3, kipp: (r() - 0.5) * 1.1 });
+  }
+  // Robin (07.12.): Die Halle war leerer Fels mit Kristallen — ein Bergwerk hat ein Lager. Rund um die
+  // Grube und an der Wand stehen deshalb Förderkarren, Kistenstapel und Fässer in kleinen
+  // Gruppen; nie auf der Fahrbahn (freiVonStrecke), nie ineinander (frei/merke).
+  for (let k = 0, n = 0; k < 60 && n < 26; k += 1) {
+    const w = r() * Math.PI * 2;
+    const rr = r() < 0.5 ? GRUBE_R + 3 + r() * 6 : KUPPEL_R - 6 - r() * 5;
+    const x = KAVERNE.x + Math.cos(w) * rr;
+    const z = KAVERNE.z + Math.sin(w) * rr;
+    if (!freiVonStrecke(strecke, x, z, abtastungBei(strecke, 0).halb + 4) || !frei(x, z, 5)) continue;
+    merke(x, z, 5);
+    n += 1;
+    const blick = (Math.atan2(KAVERNE.x - x, KAVERNE.z - z) * 180) / Math.PI;
+    const gruppe: readonly (readonly [Modell, number, number, number])[] = (
+      [
+        [['karren', 2.2, 0, 0], ['kisten', 1.7, 2.2, 0.6], ['fass', 1.4, -1.8, 0.8]],
+        [['kisten', 2.0, 0, 0], ['kisten', 1.5, 1.8, -0.5], ['faesser', 1.9, -1.9, 0.4]],
+        [['faesser', 2.1, 0, 0], ['fass', 1.4, 1.6, 0.9], ['karren', 2.0, -2.4, -0.3]],
+      ] as const
+    )[n % 3]!;
+    for (const [modell, mass, quer, laengs] of gruppe) {
+      const c = Math.cos((blick * Math.PI) / 180);
+      const sn = Math.sin((blick * Math.PI) / 180);
+      // Groß genug, dass man sie von der Steilkurve aus (5–7 über dem Boden) noch als Lager liest.
+      const g = 1.6;
+      setze(modell, { x: x + (c * quer + sn * laengs) * g, y: z + (-sn * quer + c * laengs) * g, boden: HOEHLE_BODEN - 0.05, mass: mass * g, dreh: blick + (r() - 0.5) * 40 });
+    }
+  }
+  // Ausbau an der Hallenwand: Stempel mit umlaufendem Kappholz und Laternen. Von der Steilkurve sieht man
+  // vor allem die Außenwand — leerer Fels ließ die Halle verschwommen und kahl wirken. Wo ein Stollen
+  // mündet, bleibt die Wand frei (sonst stünde ein Stempel im Mundloch).
+  {
+    const RIB_R = KUPPEL_R * 0.925;
+    const tunnelNah = (x: number, z: number) =>
+      strecke.proben.some((q) => q.art === 'tunnel' && Math.hypot(q.x - x, q.z - z) < q.halb + 5);
+    const N = 40;
+    let vorher: { x: number; z: number; h: number } | null = null;
+    for (let i = 0; i <= N; i += 1) {
+      const w = (i / N) * Math.PI * 2;
+      const x = KAVERNE.x + Math.cos(w) * RIB_R;
+      const z = KAVERNE.z + Math.sin(w) * RIB_R;
+      // Nur gegen die Fahrbahn an genau dieser Stelle prüfen: Die Steilkurve ist 16 breit und liegt 9 vor der
+      // Wand — mit der Breite vom Start (`abtastungBei(…, 0)`) fiel die ganze Außenwand weg.
+      const aufFahrbahn = strecke.proben.some((q) => Math.hypot(q.x - x, q.z - z) < q.halb + 0.5);
+      if (tunnelNah(x, z) || aufFahrbahn) {
+        vorher = null;
+        continue;
+      }
+      const h = Math.min(14, kuppelHoehe(RIB_R + 1.5) - HOEHLE_BODEN - 1);
+      if (i < N) holz.push({ x, y: HOEHLE_BODEN + h / 2, z, sx: 0.8, sy: h, sz: 0.8, dreh: -w });
+      if (vorher) {
+        const dx = x - vorher.x;
+        const dz = z - vorher.z;
+        holz.push({ x: (x + vorher.x) / 2, y: HOEHLE_BODEN + h - 0.35, z: (z + vorher.z) / 2, sx: Math.hypot(dx, dz) + 0.8, sy: 0.7, sz: 0.9, dreh: -Math.atan2(dz, dx) });
+      }
+      if (i % 2 === 0 && i < N) lampen.push({ x: KAVERNE.x + Math.cos(w) * (RIB_R - 0.7), y: HOEHLE_BODEN + h - 1.6, z: KAVERNE.z + Math.sin(w) * (RIB_R - 0.7) });
+      vorher = { x, z, h };
+    }
   }
 
   return { plan, holz, eisen, erz, fels, lampen, blau, lila, turm };
@@ -1179,13 +1332,24 @@ function Felsfront({ orte }: { orte: readonly Klotz[] }): React.JSX.Element | nu
 export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const kart = useModelle(WUENSCHE_KART, '/kart');
   const fels = useModelle(WUENSCHE_FELS, '/kart/bucht');
-  const fertig = kart.fertig && fels.fertig;
-  const modelle = useMemo((): Record<string, Object3D> => ({ ...ohneHd(kart.modelle), ...fels.modelle }), [kart.modelle, fels.modelle]);
+  const berg = useModelle(WUENSCHE_BERG, '/kart/berg');
+  const fertig = kart.fertig && fels.fertig && berg.fertig;
+  const modelle = useMemo((): Record<string, Object3D> => {
+    const m: Record<string, Object3D> = { ...ohneHd(kart.modelle), ...fels.modelle, ...berg.modelle };
+    // Die Stollen sieht man von innen: beidseitig zeichnen, sonst wären Tripo-Flächen, die nach außen zeigen, Löcher.
+    for (const name of BERG) {
+      m[name]?.traverse((o) => {
+        const mat = (o as Mesh).material;
+        for (const s of Array.isArray(mat) ? mat : mat ? [mat] : []) s.side = DoubleSide;
+      });
+    }
+    return m;
+  }, [kart.modelle, fels.modelle, berg.modelle]);
   const boden = useMemo(() => bergbodenVon(strecke), [strecke]);
   const aufbau = useMemo(() => {
     if (!fertig) return null;
     const fuss: Partial<Record<Modell, Fuss>> = {};
-    for (const m of [...KART, 'felswand'] as Modell[]) {
+    for (const m of [...KART, ...BERG, 'felswand'] as Modell[]) {
       const o = modelle[m];
       if (o) fuss[m] = miss(o);
     }
@@ -1213,7 +1377,7 @@ export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number
             const modell = modelle[name];
             if (!modell || teile.length === 0) return null;
             const fern = (KART_FERN as readonly string[]).includes(name) ? modelle[`${name}_fern`] : undefined;
-            return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={QUALITAET.sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} />;
+            return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={IMMER.has(name) ? 2000 : QUALITAET.sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} />;
           })}
         </>
       )}

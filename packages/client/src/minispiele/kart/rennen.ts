@@ -16,7 +16,7 @@
  * Geschossen; Bots setzen sie mit Absicht ein.
  */
 
-import { hindernisStand, trifft } from './hindernisse';
+import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
 import { type Eingabe, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
@@ -51,6 +51,13 @@ export interface Fahrer extends Itemstand {
    * Treffer, kein Item. Ob ihn etwas trifft, entscheidet sein eigenes Gerät.
    */
   fern: boolean;
+  /**
+   * Wie lange (Sekunden) das Kart schon gegen die Fahrtrichtung fährt. Ab einer Sekunde zeigt die
+   * Anzeige „Falsche Richtung" (Robin, 07.12.: nach einem Dreher merkt man es sonst erst am Platz).
+   */
+  falschUhr: number;
+  /** Hält der Mensch gerade „Zurückblicken"? Die Kamera dieses Fahrers schaut dann nach hinten. */
+  blickZurueck: boolean;
 }
 
 export interface Wuerfel {
@@ -152,6 +159,8 @@ function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, l
     ansageUhr: 0,
     abkuerzung: false,
     trefferPause: 0,
+    falschUhr: 0,
+    blickZurueck: false,
     fern: false,
   };
 }
@@ -307,6 +316,14 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
         k.z -= fl.lage.tz * 1.4;
         k.tempo = -5;
         ansagen(f, 'Fallgitter!');
+      } else if (t === 'parkt') {
+        // Gegen etwas Stehendes geprallt: zurückgefedert, ein halber Dreher. Zurück muss es, sonst
+        // steckt das Kart nach der Trefferpause noch drin und prallt gleich wieder.
+        k.x -= fl.lage.tx * 1.6;
+        k.z -= fl.lage.tz * 1.6;
+        k.tempo = -4;
+        k.dreher = 0.4;
+        ansagen(f, 'Rums!');
       } else if (t === 'kuh') {
         // Eine Kuh ist weich: ein kurzer Dreher und halbes Tempo, nicht mehr.
         k.dreher = 0.55;
@@ -320,9 +337,10 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       break;
     }
 
-    // Item zünden: der Spieler mit dem Knopf (Bremse halten = nach hinten), Bots mit Absicht.
+    // Item zünden: der Spieler mit dem Knopf (Bremse oder Zurückblicken halten = nach hinten), Bots mit Absicht.
+    f.blickZurueck = !f.bot && !imZiel && !!eigen.zurueck;
     if (imZiel) return;
-    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [hand ? hand.zuenden : zuenden && i === r.ich, !!eigen.bremse];
+    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [hand ? hand.zuenden : zuenden && i === r.ich, !!eigen.bremse || !!eigen.zurueck];
     if (will) {
       const was = f.kreisel > 0 ? 'kreisel' : f.item;
       const vorher = itemZeichen(f);
@@ -334,6 +352,18 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
   });
 
   itemsSchritt(r, dt, ansagen);
+
+  // Falsche Richtung: Bewegungsrichtung (rückwärts zählt umgekehrt) gegen die Richtung der Hauptstrecke an
+  // dieser Stelle. Ab ~110° und nennenswertem Tempo läuft die Uhr; Stehen oder Drehen auf der Stelle nicht.
+  for (const f of r.fahrer) {
+    if (f.fern) continue;
+    const k = f.kart;
+    const q = r.strecke.proben[k.index];
+    const bewegt = Math.abs(k.tempo) > 2.5 && !k.luft;
+    const zieht = k.tempo >= 0 ? k.fahrt : k.fahrt + Math.PI;
+    const falsch = bewegt && q !== undefined && Math.abs(winkelDiff(zieht, Math.atan2(q.tz, q.tx))) > 1.9;
+    f.falschUhr = falsch ? f.falschUhr + dt : Math.max(0, f.falschUhr - dt * 3);
+  }
 
   // Windschatten: Wer im schmalen Kegel hinter einem anderen fährt, lädt; voll geladen gibt es Schub.
   for (const f of r.fahrer) {
@@ -430,6 +460,10 @@ function ausweichLinie(r: Rennen, f: Fahrer): number {
       const st = hindernisStand(h, r.strecke, r.zeit);
       const vor = wegAbstand(r.strecke, fl.s, st.s);
       if (st.scharf && vor > 0 && vor < 40 && Math.abs(st.q - f.linie) < 2.8) return st.q > 0 ? -h.halb * 0.55 : h.halb * 0.55;
+      // Am Stapel am Rand vorbei: zur Mitte hin ausweichen.
+      const p = fassStapel(h, r.strecke);
+      const bis = wegAbstand(r.strecke, fl.s, p.s);
+      if (bis > -2 && bis < 30 && Math.abs(p.q - f.linie) < p.r + 1.6) return p.q - Math.sign(p.q) * (p.r + 2);
       continue;
     }
     const ds = wegAbstand(r.strecke, fl.s, h.s);

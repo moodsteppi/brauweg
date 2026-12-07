@@ -61,7 +61,7 @@ export function streckeZumSeed(seed: number): (typeof SEED_STRECKEN)[number] {
   return SEED_STRECKEN[(seed >>> 0) % SEED_STRECKEN.length]!;
 }
 
-const RUHE: Steuerung = { lenken: 0, drift: false, bremse: false, zuenden: false };
+const RUHE: Steuerung = { lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false };
 
 export default function KartArena(p: Eigenschaften): React.JSX.Element {
   const werte = useRef(p);

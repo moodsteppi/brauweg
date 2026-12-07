@@ -32,6 +32,7 @@ import {
   type Group,
   type InstancedMesh,
   Matrix4,
+  type Mesh,
   type Object3D,
   Quaternion,
   RepeatWrapping,
@@ -66,7 +67,7 @@ const GRUND = -7;
 // statt Steinkästen, Reihenhäuser mit Eck- und Endhaus statt einzelner Häuser mit Lücken.
 const NEU = [
   'schaedel',
-  'hoehlengang',
+  'gangstueck',
   'hafentor',
   'galeone',
   'haus_breit',
@@ -93,7 +94,7 @@ const WUENSCHE_GOLF = GOLF.map((m) => ({ modell: m, ersatz: '' }));
 const WUENSCHE_WOLKE = [{ modell: 'kanone', ersatz: '' }];
 
 /** Was man aus jeder Entfernung sehen soll. */
-const IMMER: ReadonlySet<string> = new Set(['schaedel', 'hoehlengang', 'hafentor', 'galeone']);
+const IMMER: ReadonlySet<string> = new Set(['schaedel', 'gangstueck', 'hafentor', 'galeone']);
 /** Werfen keinen Schatten: Kleinkram am Boden (der Schattendurchgang zeichnet sonst alles doppelt). */
 const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['poller', 'kisten', 'faesser', 'laterne', 'fischernetz', 'schatztruhe', 'anker', 'ruderboot', 'wegweiser', 'busch']);
 
@@ -471,29 +472,40 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     setze('schaedel', { x: maul.x, y: maul.z, boden: maul.boden, mass: maul.mass, dreh: maul.dreh });
     merke(maul.x, maul.z, maul.mass * 0.75);
   }
-  if (maul && da('hoehlengang')) {
-    // Vom Rachen (im Hinterkopf versteckt) bis zum Höhlenausgang, schnurgerade wie die Höhle.
-    // Der Gang ist in der Werkstatt längs aufgeschnitten (|x + 0,05| < 0,36, unter 0,47 der Höhe):
-    // Bei Höhe 16 und 1,44-facher Breite sind das 16,6 Durchgang für 14 Fahrbahn plus Wände.
-    const a = abtastungBei(strecke, maul.bis - 4);
-    const b = abtastungBei(strecke, maul.hoehleBis + 1);
-    const H = 16;
-    const breit = 1.44;
+  if (maul && da('gangstueck')) {
+    // Vom Rachen (im Hinterkopf versteckt) bis zum Höhlenausgang, schnurgerade wie die Höhle: mehrere
+    // gleiche Gangstücke hintereinander statt eines langen, gestreckten Gangs. Der alte Gang war
+    // gekrümmt und wurde hinten enger, der gerade Schnitt nahm dort Wand und Decke mit (Robin,
+    // 07.12.: „bis die Außenwand hört dann irgendwann auf, da ist ein großes Loch“), und über die
+    // ganze Höhle gezogen war seine Textur verschwommen. Das Stück ist an beiden Enden offen, die
+    // Stöße liegen Rand an Rand.
+    // Innen misst es an den Stützrahmen 0,70 der Höhe (Mitte bei x = −0,025), unter 0,48 der Höhe:
+    // Bei Höhe 20 und 1,12-facher Breite sind das 15,7 Durchgang für 14 Fahrbahn plus Wände.
+    const a = abtastungBei(strecke, maul.bis - 3);
+    const b = abtastungBei(strecke, maul.hoehleBis + 2);
+    const H = 20;
+    const breit = 1.12;
     const laenge = Math.hypot(b.x - a.x, b.z - a.z);
-    const versatz = -0.05 * H * breit;
-    const f = fuss.hoehlengang!;
-    setze('hoehlengang', {
-      x: (a.x + b.x) / 2 + maul.tz * versatz,
-      y: (a.z + b.z) / 2 - maul.tx * versatz,
-      boden: Math.min(a.y, b.y) - 0.6,
-      mass: H,
-      breit,
-      lang: laenge / (f.tiefe * H),
-      dreh: maul.dreh,
-    });
+    const n = Math.max(2, Math.round(laenge / 22));
+    const versatz = -0.025 * H * breit;
+    const f = fuss.gangstueck!;
+    // Leicht überlappend, damit an den Stößen kein Spalt aufgeht.
+    const lang = ((laenge / n) * 1.04) / (f.tiefe * H);
+    for (let i = 0; i < n; i += 1) {
+      const u = (i + 0.5) / n;
+      setze('gangstueck', {
+        x: a.x + (b.x - a.x) * u + maul.tz * versatz,
+        y: a.z + (b.z - a.z) * u - maul.tx * versatz,
+        boden: Math.min(a.y, b.y) - 0.4,
+        mass: H,
+        breit,
+        lang,
+        dreh: maul.dreh,
+      });
+    }
     for (let s = maul.bis; s < maul.hoehleBis; s += 8) {
       const q = abtastungBei(strecke, s);
-      merke(q.x, q.z, 12);
+      merke(q.x, q.z, 13);
     }
   }
 
@@ -880,7 +892,18 @@ export function Buchtwelt({ strecke, mitte }: { strecke: Strecke; mitte: [number
   const wolke = useModelle(WUENSCHE_WOLKE, '/kart/wolke');
   const fertig = neu.fertig && golf.fertig && wolke.fertig;
   // Die Palme kommt aus Code statt aus dem Golfkurs (Begründung in palme.ts).
-  const modelle = useMemo((): Record<string, Object3D> => ({ ...golf.modelle, ...wolke.modelle, ...ohneHd(neu.modelle), palme: eigenePalme(), busch: eigenerBusch() }), [neu.modelle, golf.modelle, wolke.modelle]);
+  const modelle = useMemo((): Record<string, Object3D> => {
+    const m: Record<string, Object3D> = { ...golf.modelle, ...wolke.modelle, ...ohneHd(neu.modelle), palme: eigenePalme(), busch: eigenerBusch() };
+    // Schädel und Gang sieht man von innen: Tripo-Flächen zeigen dort teils nach außen, und von der
+    // Rückseite gezeichnet wären das kleine Löcher in Rachen und Wand (Robin, 07.12.: „auch vorne sind kleinere“).
+    for (const name of ['schaedel', 'gangstueck']) {
+      m[name]?.traverse((o) => {
+        const mat = (o as Mesh).material;
+        for (const s of Array.isArray(mat) ? mat : mat ? [mat] : []) s.side = DoubleSide;
+      });
+    }
+    return m;
+  }, [neu.modelle, golf.modelle, wolke.modelle]);
   const boden = useMemo(() => inselbodenVon(strecke), [strecke]);
   const innen = useMemo(() => innenTest(strecke), [strecke]);
   const zaun = useMemo(() => seilzaun(strecke, innen), [strecke, innen]);
