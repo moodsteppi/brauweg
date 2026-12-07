@@ -254,6 +254,22 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   // Nach dem Wiederverbinden zählt, was der Server hat: War ich schon bereit, frage ich nicht noch einmal.
   const binBereit = bereit || (ich !== null && !!sicht?.bereit.includes(ich));
 
+  // Startblatt: Auffüller sehen aus wie echte Fahrer (Robin, 07.12.: dort darf nicht „Bot“ stehen). Jeder
+  // meldet sich darum nach seiner eigenen, festen Zeit „bereit“ — gestaffelt wie Menschen, nicht alle sofort.
+  // Die Zeit hängt an Tisch und Sitz, damit sie bei jedem neuen Bild (und nach dem Wiederverbinden) gleich bleibt.
+  const blattSeit = useRef(Date.now());
+  const vorStart = !!sicht && !sicht.gestartet;
+  useEffect(() => {
+    if (!vorStart) return;
+    const t = setInterval(() => setStand((x) => x + 1), 400);
+    return () => clearInterval(t);
+  }, [vorStart]);
+  const botBereitNach = (sitz: number): number => {
+    let h = 2166136261;
+    for (const c of `${tableId}:${sitz}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return 1200 + ((h >>> 0) % 7000);
+  };
+
   // Die Anzeige (Platz, Ergebnisliste) braucht ab und zu ein frisches Bild, auch ohne neue Sicht.
   useEffect(() => {
     if (!imZiel || sicht?.ausgang) return;
@@ -355,12 +371,12 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           <ul className={stil.warte}>
             {r.fahrer.map((f, i) => {
               const istBot = sicht.botSitze.includes(i);
-              const da = istBot || sicht.bereit.includes(i);
+              const da = istBot ? Date.now() - blattSeit.current > botBereitNach(i) : sicht.bereit.includes(i);
               return (
                 <li key={i} data-ich={i === ich ? '' : undefined} data-bereit={da ? '' : undefined}>
                   <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe, justifySelf: 'center' }} />
                   <b>{f.name}</b>
-                  <em>{istBot ? 'Bot' : da ? 'bereit' : 'wartet …'}</em>
+                  <em>{da ? 'bereit' : 'wartet …'}</em>
                 </li>
               );
             })}
