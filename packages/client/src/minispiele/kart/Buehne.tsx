@@ -28,7 +28,9 @@ import { NeutralToneMapping, PerspectiveCamera } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, BERGLUFT, GeteilteSicht, Glanzlicht, LANDLUFT, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABEND } from './buehne/abend';
+import { Abenddaemmer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
@@ -141,7 +143,8 @@ export function KartBuehne({
   const wolke = strecke.plan.welt === 'wolke';
   const bucht = strecke.plan.welt === 'bucht';
   const berg = strecke.plan.welt === 'berg';
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : LANDLUFT;
+  // Abend gibt es bisher nur als Versuch im Burghof (`?abend`, abend.ts).
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : ABEND ? BURG_ABEND : LANDLUFT;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -156,6 +159,7 @@ export function KartBuehne({
       <color attach="background" args={[s.himmel.horizont]} />
       <fog attach="fog" args={[s.dunst.farbe, s.dunst.von, s.dunst.bis]} />
       <Glanzlicht rennen={rennen} s={s} geteilt={!!geteilt} />
+      {s.nacht && <Abenddaemmer nacht={s.nacht} />}
       {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
       <Leistungswaechter />
       {/* Bucht: gemaltes offenes Meer; die Horizontlinie (0,353 im Bild) liegt auf Augenhöhe, das gemalte Meer
@@ -194,7 +198,7 @@ export function KartBuehne({
         <Bergwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
-          <Deko strecke={strecke} />
+          <Deko strecke={strecke} rennen={rennen} abend={!!s.nacht} />
           <WeideDeko strecke={strecke} />
           <Festschmuck strecke={strecke} />
           <Rand strecke={strecke} />
