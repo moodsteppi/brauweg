@@ -277,8 +277,10 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
           if (rand < 9) fest[k] = 1;
           a = 1;
         } else if (q.art === 'tunnel') {
-          // Über dem Stollen ein Grat, der seitlich mit Hangneigung abfällt — das Massiv darf höher sein.
-          wert = Math.max(wert, q.y + STOLLEN_HOCH + 3 - Math.max(0, rand - 4) * 0.85);
+          // Über dem Stollen ein Grat, der seitlich abfällt — das Massiv darf höher sein. Mit Hangneigung 0,85 war er
+          // so schmal, dass er von der Zufahrt aus als dünne Felsnadel über dem Mundloch stand („komische Spitze am
+          // Eingang“, Robin, 07.12.2026). Halb so steil wird daraus ein breiter Rücken.
+          wert = Math.max(wert, q.y + STOLLEN_HOCH + 3 - Math.max(0, rand - 4) * 0.45);
           if (rand < 6.5) loch[k] = 1;
           if (rand < 12) fest[k] = 1;
           a = 0;
@@ -338,7 +340,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
         const k = j * nx + i;
         if (fest[k]) continue;
         const st = Math.hypot(roh[k + 1]! - roh[k - 1]!, roh[k + nx]! - roh[k - nx]!) / (2 * ZELLE);
-        h[k] = roh[k]! + (fbm((x0 + i * ZELLE) / 9 + 5, (z0 + j * ZELLE) / 9) - 0.5) * 7 * glatt(0.35, 0.8, st);
+        // Gröber und flacher als zuerst (Maßstab 9, Höhe 7): Die schmalen Rippen streckten die Wiesenkachel zu
+        // senkrechten Zacken, von der Brücke aus „etwas komisch“ (Robin, 07.12.2026).
+        h[k] = roh[k]! + (fbm((x0 + i * ZELLE) / 16 + 5, (z0 + j * ZELLE) / 16) - 0.5) * 5 * glatt(0.35, 0.8, st);
       }
     }
   }
@@ -358,7 +362,8 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
   const PFLASTER = new Color('#bfae92');
   const HOEHLE = new Color('#4a4038');
   const GEROELL = new Color('#8d8780');
-  const FELS = new Color('#6e6862');
+  // Warmer Fels wie auf dem gemalten Ring dahinter; das kalte Grau wirkte neben ihm wie unbemalt.
+  const FELS = new Color('#7a6554');
   const SCHNEE = new Color('#f1f4f8');
   const c = new Color();
   for (let j = 0; j < nz; j += 1) {
@@ -383,8 +388,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       // kahle braune Hang, an dem die Passstraße eintönig wurde.
       const flecken = 0.45 + 0.75 * fbm(x / 31 + 4, z / 31 - 7);
       if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), Math.min(0.9, glatt(28, 44, yl) * 0.85 * flecken)));
-      // Schnee liegt oben, aber nicht an senkrechten Wänden (und nie auf der Fahrbahn).
-      if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(1.2, 2.2, steil) * 0.7));
+      // Schnee liegt oben, aber nicht an steilen Wänden (und nie auf der Fahrbahn). Mit 30 % Rest an den Wänden
+      // stand über der Brücke eine blasse Wand (Robin, 07.12.2026): Steile Flächen bleiben jetzt ganz Fels.
+      if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(0.8, 1.4, steil)));
       farbe.set([c.r, c.g, c.b], k * 3);
     }
   }

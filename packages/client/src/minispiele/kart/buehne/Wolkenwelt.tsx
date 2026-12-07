@@ -600,6 +600,13 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * Aufstellung der Modelle
  * ------------------------------------------------------------------------ */
 
+/**
+ * Lose Platten unter dem Sockel, als Anteil der Modellhöhe. Beim Eckhaus liegen Bretter flach am Boden und reichen
+ * 4 % tiefer als der Sockel. Der Fuß stand auf den Brettern, Haus und blauer Turm schwebten knapp eine Einheit
+ * darüber (Robin, W1/W6, 07.12.2026). Um diesen Anteil versenkt, verschwinden die Bretter im Pflaster.
+ */
+const SOCKEL: Partial<Record<Modell, number>> = { eckhaus: 0.04 };
+
 type Leicht = `${(typeof FERN)[number]}_fern`;
 /** Je Modell die Teile; `<name>_fern` steht für Teile, die gleich die leichte Fassung zeigen. */
 type Plan = Partial<Record<Modell | Leicht, Scharteil[]>>;
@@ -609,7 +616,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   const r = zufall(612);
   const da = (m: Modell) => fuss[m] !== undefined;
   const setze = (m: Modell, t: Scharteil) => {
-    if (da(m)) (plan[m] ??= []).push(t);
+    if (da(m)) (plan[m] ??= []).push(SOCKEL[m] ? { ...t, boden: (t.boden ?? 0) - SOCKEL[m] * t.mass } : t);
   };
   /** Gleich die leichte Fassung: für Kleines, das man nur von oben und im Vorbeifahren sieht (Beete im Burghof). */
   const setzeLeicht = (m: (typeof FERN)[number], t: Scharteil) => {
