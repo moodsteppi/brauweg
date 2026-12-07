@@ -32,6 +32,12 @@ import { WOLKE_ATLAS } from './atlas';
 const MEER = -26;
 /** Burghof-Insel: Mitte und Halbmesser, damit Torhaus, Thronhalle und die ganze Turm-Wendel darauf stehen. */
 const BURGHOF = { x: 180, z: -386, r: 78 };
+/**
+ * Rasenhöhe des Burghofs. Bis zum 07.12.2026 lag sie bei 5,84 — knapp unter der Fahrbahn (6) in der Mitte. In
+ * der Thronhalle hängt die Fahrbahn aber zur Kurve hin auf 5,5 ab, und der Rasen schaute durch den Boden
+ * („gegenüber vom Thron eine grüne Grasfläche“, Robin). Etwas tiefer ergibt am Hof eine niedrige Bordkante.
+ */
+const HOF_OBEN = 5.4;
 /** Wolkenburg: hinter dem Turm, so groß, dass man sie vom Marktplatz aus über die Dächer sieht. */
 const WOLKENBURG = { x: 205, z: -505, boden: -38, hoch: 140 };
 
@@ -356,7 +362,7 @@ function kegelPlan(strecke: Strecke): { x: number; z: number; r: number; oben: n
   bei(812, 6, 18, true);
   bei(898, -6, 20, true);
   // Rasen statt Stein: Die Fahrbahn bekommt ihren Steinrand ohnehin (Inseln, Oberseiten-Bänder), der Hof wirkt grün belebter.
-  out.push({ x: BURGHOF.x, z: BURGHOF.z, r: BURGHOF.r, oben: 5.84, saat: 9.1, gras: true });
+  out.push({ x: BURGHOF.x, z: BURGHOF.z, r: BURGHOF.r, oben: HOF_OBEN, saat: 9.1, gras: true });
   return out;
 }
 
@@ -513,13 +519,90 @@ function Wolkenmeer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
  * Heckengang, Thronhalle
  * ------------------------------------------------------------------------ */
 
+/**
+ * Laub für die Heckenwände: Bis zum 07.12.2026 trugen sie die Graskachel dunkelgrün getönt — „oben schön grün mit
+ * Blumen, innen eine hohe dunkelgrüne Mauer“ (Robin). Jetzt gemalte Blattbüschel in fünf Grüns mit Rosenblüten
+ * wie auf den Heckenbögen. Jeder Tupfer wird auch um ±256 versetzt gemalt, damit die Kachel nahtlos wiederholt.
+ */
+function maleLaub(g: CanvasRenderingContext2D): void {
+  const r = zufall(4711);
+  g.fillStyle = '#2e5f24';
+  g.fillRect(0, 0, 256, 256);
+  const GRUEN = ['#2a5a20', '#386f29', '#468532', '#579b3b', '#6aae45', '#80c255'];
+  const tupfer = (x: number, y: number, f: (x: number, y: number) => void) => {
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) f(x + dx, y + dy);
+  };
+  for (let i = 0; i < 1400; i += 1) {
+    const x = r() * 256;
+    const y = r() * 256;
+    // Nur Zufall, kein Verlauf: Die Kachel wiederholt sich auch in der Höhe, ein Verlauf gäbe dort eine Kante.
+    const stufe = Math.floor(r() * GRUEN.length);
+    const rx = 5 + r() * 7;
+    const ry = 3 + r() * 4;
+    const w = r() * Math.PI;
+    tupfer(x, y, (px, py) => {
+      g.fillStyle = 'rgba(20,45,15,0.35)';
+      g.beginPath();
+      g.ellipse(px + 1.5, py + 2, rx, ry, w, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = GRUEN[stufe]!;
+      g.beginPath();
+      g.ellipse(px, py, rx, ry, w, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+  const BLUETE = ['#f27aa2', '#ff9fbe', '#fff3f6', '#e8546f'];
+  for (let i = 0; i < 46; i += 1) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const farbe = BLUETE[Math.floor(r() * BLUETE.length)]!;
+    const n = 3 + Math.floor(r() * 4);
+    tupfer(x, y, (px, py) => {
+      for (let k = 0; k < n; k += 1) {
+        const bx = px + Math.cos((k / n) * Math.PI * 2) * 2.6;
+        const by = py + Math.sin((k / n) * Math.PI * 2) * 2.6;
+        g.fillStyle = farbe;
+        g.beginPath();
+        g.arc(bx, by, 2.6, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#ffd35a';
+      g.beginPath();
+      g.arc(px, py, 1.6, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+}
+
+/**
+ * Anfang des Torgangs: der Tunnel unmittelbar vor der Thronhalle. Bis zum 07.12.2026 suchte die Aufstellung einen
+ * Tunnel mit Umfeld „burg“ — seit die Zugbrücke ihr eigenes Umfeld hat, zählt der Torgang zu „bruecke“, und das
+ * Torhaus fehlte ganz: Man fuhr in einen grauen Kasten mit Gitter, das oben als dünne Wand herausragte (Robin).
+ */
+export function torAnfang(strecke: Strecke): Abtastung | null {
+  const p = strecke.proben;
+  const i = p.findIndex((q) => q.art === 'burg');
+  if (i <= 0) return null;
+  let k = i - 1;
+  if (p[k]!.art !== 'tunnel') return null;
+  while (k > 0 && p[k - 1]!.art === 'tunnel') k -= 1;
+  return p[k]!;
+}
+
 function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['umland', 'bande', 'mauer']);
+  const laub = useGemalt(256, 256, maleLaub, 'laub');
+  useEffect(() => {
+    laub.wrapS = RepeatWrapping;
+    laub.wrapT = RepeatWrapping;
+    laub.needsUpdate = true;
+  }, [laub]);
   const haupt: Linie = useMemo(() => ({ proben: strecke.proben, ring: true, laenge: strecke.laenge }), [strecke]);
   const umfeld = useMemo(() => umfeldVon(strecke), [strecke]);
   const geos = useMemo(() => {
     const hecke = (q: Abtastung) => q.art === 'tunnel' && umfeld(q) === 'garten';
     const halle = (q: Abtastung) => q.art === 'burg';
+    const torgang = torAnfang(strecke);
     return {
       // Heckenwände: innen und außen, damit man sie auch vom Regenbogen aus als Hecke sieht.
       hecke: [-1, 1].flatMap((s) => [
@@ -532,9 +615,12 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
       wandAussen: [-1, 1].map((s) => wand(haupt, { quer: (q) => s * (q.halb + 3), unten: (q) => q.y - 0.5, oben: (q) => q.y + 12.6, nimm: halle, uvLaengs: 4, uvHoch: 4 })),
       decke: [band(haupt, { von: (q) => q.halb + 3.1, bis: (q) => -(q.halb + 3.1), heben: 12, nimm: halle, uvQuer: 3, uvLaengs: 3 })],
       dach: [band(haupt, { von: (q) => -(q.halb + 3.1), bis: (q) => q.halb + 3.1, heben: 12.6, nimm: halle, uvQuer: 4, uvLaengs: 4 })],
-      laeufer: [band(haupt, { von: () => -2.2, bis: () => 2.2, heben: 0.06, nimm: (q) => halle(q) || (q.art === 'tunnel' && umfeld(q) === 'burg'), uvQuer: 4, uvLaengs: 4 })],
+      // Steinboden bis an die Wände, knapp über Fahrbahn und Grasstreifen (unter dem Läufer): Dort schaute Rasen durch —
+      // „gegenüber vom Thron eine grüne Grasfläche, gehört da nicht hin“ (Robin, 07.12.2026).
+      boden: [band(haupt, { von: (q) => -(q.halb + 2.5), bis: (q) => q.halb + 2.5, heben: 0.035, nimm: halle, uvQuer: 4, uvLaengs: 4 })],
+      laeufer: [band(haupt, { von: () => -2.2, bis: () => 2.2, heben: 0.06, nimm: (q) => halle(q) || (q.art === 'tunnel' && torgang !== null && q.s >= torgang.s), uvQuer: 4, uvLaengs: 4 })],
     };
-  }, [haupt, umfeld]);
+  }, [haupt, umfeld, strecke]);
   useEffect(
     () => () =>
       Object.values(geos)
@@ -546,7 +632,7 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
     <group>
       {[...geos.hecke, ...geos.heckeOben].map((g, i) => (
         <mesh key={`h${i}`} geometry={g} receiveShadow castShadow>
-          <Stoff kachel={kacheln.umland} rau={1} ton="#4f8f3c" beidseitig />
+          <meshStandardMaterial map={laub} roughness={1} side={DoubleSide} />
         </mesh>
       ))}
       {[...geos.wand, ...geos.wandAussen].map((g, i) => (
@@ -563,6 +649,11 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
       {geos.decke.map((g, i) => (
         <mesh key={`d${i}`} geometry={g}>
           <Stoff kachel={kacheln.bande} rau={0.85} ton="#9a6a40" beidseitig />
+        </mesh>
+      ))}
+      {geos.boden.map((g, i) => (
+        <mesh key={`bo${i}`} geometry={g} receiveShadow>
+          <Stoff kachel={kacheln.mauer} rau={0.9} ton="#e9d9c4" />
         </mesh>
       ))}
       {geos.laeufer.map((g, i) => (
@@ -758,7 +849,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   }
 
   /* Die Burg: Torhaus über der Einfahrt, Mauern links und rechts, Türme an den Ecken. */
-  const tor = strecke.proben.find((q, i, p) => q.art === 'tunnel' && umfeld(q) === 'burg' && p[i - 1]?.art !== 'tunnel');
+  const tor = torAnfang(strecke);
   if (tor && da('torhaus')) {
     const m = (2 * tor.halb + 4) / (0.62 * fuss.torhaus!.breite);
     const zurueck = zu(-tor.tx, -tor.tz);
@@ -823,7 +914,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
       // Handy das rechte Drittel, sobald die Kamera um ihn herumfuhr (Robin, 07.12.2026).
       for (const q of unten) innen = Math.min(innen, Math.hypot(q.x - x, q.z - z) - q.halb - 2.5);
       const m = Math.min(62, (2 * innen) / fuss.burgturm!.breite);
-      setze('burgturm', { x, y: z, boden: 5.84, mass: m, dreh: 20 });
+      setze('burgturm', { x, y: z, boden: HOF_OBEN, mass: m, dreh: 20 });
     }
   }
   // Ringmauer um die Burginsel: Erst sie macht aus dem Felsen einen Burghof. Wo die Straße
@@ -857,7 +948,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   /* Burghof innen: Vom Gleitflug aus sah man eine leere Steinfläche (Probe 06.12. abends). Jetzt
      Rasen mit Häusern an der Mauer, einem Brunnen, Ständen, Beeten und Wimpeln dazwischen. */
   {
-    const B = 5.84;
+    const B = HOF_OBEN;
     const zurMitte = (x: number, z: number) => zu(BURGHOF.x - x, BURGHOF.z - z);
     // Neben der Fahrbahn bleibt Luft: Thronhalle und Wehrgang stehen bis halb + 3, dazu der Sturzraum.
     const abseits = (x: number, z: number, rand: number) => {

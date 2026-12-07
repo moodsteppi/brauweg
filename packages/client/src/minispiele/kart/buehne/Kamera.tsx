@@ -142,6 +142,9 @@ export function Kamera({
   const standard = useThree((s) => s.camera) as PerspectiveCamera;
   const kamera = eigene ?? standard;
   const groesse = useThree((s) => s.size);
+  // Nur im Dev-Server: Szene und Kamera für Prüfskripte (Raycast „was ist das da?“).
+  const szene = useThree((s) => s.scene);
+  if (import.meta.env.DEV) Object.assign(window, { __szene: szene, __kamera: standard });
   const blick = useRef<Vector3 | null>(null);
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
   /** Gleitflug-Anteil 0–1, weich — die Kamera fährt beim Öffnen des Schirms zurück. */
