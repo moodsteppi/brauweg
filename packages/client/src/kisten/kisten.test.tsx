@@ -97,14 +97,21 @@ describe('Karten aus einem Fund', () => {
     });
   }, 6000);
 
-  it('Gold-Truhe spielt die Truhenfilme, Antippen während des Aufplatzens springt zur ersten Karte', () => {
+  it('Gold-Truhe: Filme ohne Münzregen, Funde einzeln aus der Truhe, Zähler oben', () => {
     const { container } = render(<KistenOeffnung fund={fund({ edelsteine: 2 })} onFertig={() => {}} />);
     const filme = [...container.ownerDocument.querySelectorAll('.ko-film video')].map((v) => v.getAttribute('src'));
-    expect(filme).toEqual(['/truhe/truhe-gold-landen.mp4', '/truhe/truhe-gold-warten.mp4', '/truhe/truhe-gold-auf.mp4']);
+    expect(filme).toEqual(['/truhe/truhe-gold-landen.mp4', '/truhe/truhe-gold-warten.mp4', '/truhe/truhe-gold-leer.mp4']);
+    // Oben steht, wie viele Funde drin sind; nach dem ersten noch einer.
+    expect(screen.getByLabelText('noch 2 Funde in der Kiste')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Kiste öffnen' }));
     expect(container.ownerDocument.querySelector('.ko-film')?.getAttribute('data-bild')).toBe('auf');
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(screen.getByText('1 von 2')).toBeTruthy();
+    expect(screen.getByLabelText('noch 1 Fund in der Kiste')).toBeTruthy();
+    // Die offene Truhe bleibt hinter der Karte stehen.
+    expect(container.ownerDocument.querySelector('.ko-film')?.getAttribute('data-bild')).toBe('auf');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.queryByLabelText(/in der Kiste/)).toBeNull();
   });
 
   it('die Tageskiste hat keinen Film und bleibt beim Bild', () => {
