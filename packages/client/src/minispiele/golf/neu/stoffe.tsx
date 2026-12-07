@@ -466,6 +466,9 @@ export interface Scharteil {
   /** Breite im Verhältnis zur Höhe (1 = wie modelliert). Bisher nur die Kachelschar des Kartrennens wertet es aus:
    * Die Golfpalme ist für Bahnen gebaut, die man von oben sieht, und wirkt neben der Fahrbahn wie eine Ananas. */
   breit?: number;
+  /** Tiefe (Modell-z) im Verhältnis zur Höhe, wenn sie von `breit` abweichen soll. Nur die Kachelschar des
+   * Kartrennens wertet es aus: Der Höhlengang der Piratenbucht muss genau so lang sein wie die Höhle. */
+  lang?: number;
   /** Stelle in `faktoren`, an der steht, wie groß das Teil gerade gezeigt wird (1 = ganz). */
   nr?: number;
 }

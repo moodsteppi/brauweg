@@ -32,6 +32,7 @@ import {
 import { Stoff, useGemalt, useKacheln, weltUV } from '../../golf/neu/stoffe';
 import { schanzenMass, WAND } from '../physik';
 import { type Abtastung, type Strecke, belagVon, hatFahrbahn, ortAufWeg, randVon } from '../strecke';
+import { maulVon } from './maul';
 import { KURS } from './gemeinsam';
 import { einfaerben, Gelaendeboden, gelaendeVon, grasStoff as grasStoffVon } from './Gelaende';
 import { band, hoeheBei, type Linie, reihe, wand } from './geometrie';
@@ -93,8 +94,17 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   const eigen = eigeneWelt(strecke);
   const tief = useMemo(() => (eigen ? (q: Abtastung) => q.y - 3 : () => -0.5), [eigen]);
   const umfeld = useMemo(() => umfeldVon(strecke), [strecke]);
-  // Der Heckengang im Garten kommt aus der Wolkenwelt (Heckenbögen), nicht aus Stein.
-  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten'), [wolke, umfeld]);
+  // Der Heckengang im Garten kommt aus der Wolkenwelt (Heckenbögen), nicht aus Stein. In der Bucht tragen
+  // Hafentor und Höhlengang (Buchtwelt) die Tunnel: Die Steinkästen sahen dort aus wie „eine Hochwand und
+  // eine Querwand drüber“ (Robin, 07.12.2026).
+  const bucht = strecke.plan.welt === 'bucht';
+  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
+  // Auf der Zunge und im Rachen des Totenkopfs ist das Modell selbst der Boden (maul.ts).
+  const maul = useMemo(() => maulVon(strecke), [strecke]);
+  const ohneBelag = useMemo(
+    () => (q: Abtastung) => maul !== null && q.s >= maul.von && q.s <= maul.bis && Math.hypot(q.x - maul.x, q.z - maul.z) < maul.mass * 1.5,
+    [maul],
+  );
   const haupt: Linie = useMemo(() => ({ proben: strecke.proben, ring: true, laenge: strecke.laenge }), [strecke]);
   const neben: Linie[] = useMemo(() => strecke.nebenwege.map((nw) => ({ proben: nw.proben, ring: false, laenge: nw.laenge })), [strecke]);
   const alle = useMemo(() => [haupt, ...neben], [haupt, neben]);
@@ -106,10 +116,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     const rand = (q: Abtastung) => (q.art === 'tunnel' || q.art === 'scheune' ? 0.95 : 0);
     const mach = (b: string) =>
       alle.map((l) =>
-        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b, uvQuer: 4, uvLaengs: 4 }),
+        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
       );
     return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies'), sand: mach('sand') };
-  }, [alle]);
+  }, [alle, ohneBelag]);
   /* --- Regenbogen: eigenes Band, damit die Farbstreifen genau von Kante zu Kante laufen --- */
   const regenbogen = useMemo(() => {
     const nimm = (q: Abtastung) => q.art === 'regenbogen';
@@ -143,7 +153,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     const nimmGras = (q: Abtastung) => MIT_GRAS(q) && q.art !== 'platz' && !eigen;
     return {
       steine: seiten.map((s) =>
-        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: MIT_GRAS, uvQuer: 1, uvLaengs: 2 }),
+        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
       ),
       gras: seiten.map((s) =>
         einfaerben(
@@ -165,7 +175,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         }),
       ),
     };
-  }, [haupt, strecke, eigen]);
+  }, [haupt, strecke, eigen, ohneBelag]);
   useEntsorgen(useMemo(() => [...rand.steine, ...rand.gras, ...rand.platz, ...rand.stuetz], [rand]));
 
   /* --- Gasse: Gehsteig bis zur Häuserwand --- */
@@ -284,10 +294,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       const raus = a.art === 'tunnel' && q.art !== 'tunnel';
       if (!rein && !raus) continue;
       const o = rein ? q : a;
-      // Piratenbucht: Die Höhle oben im Fels hat das Totenkopfmaul als Tor (Buchtwelt); ein Steinbogen davor
-      // stünde mitten in den Zähnen. Das Hafentor unten behält seinen Bogen.
+      // Piratenbucht: Totenkopfmaul, Höhlengang und Hafentor sind eigene Modelle (Buchtwelt).
       // Bergwerk: Die Mundlöcher haben Felsfront und Türstock aus Holz (Bergwelt), ein Burgtor passt dort nicht.
-      if (eigen && !wolke && (o.y > 8 || strecke.plan.welt === 'berg')) continue;
+      if (eigen && !wolke) continue;
       out.push({ x: o.x, y: o.y, z: o.z, breit: o.halb * 2 + 3.2, dreh: -Math.atan2(o.tz, o.tx) });
     }
     return out;

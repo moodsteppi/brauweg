@@ -44,6 +44,7 @@ import type { Rennen } from '../rennen';
 import { type Abtastung, type Strecke, abtastungBei, ortAufWeg } from '../strecke';
 import { freiVonStrecke, zufall } from './gemeinsam';
 import { HD_BUCHT, hdWuensche, ohneHd } from './hd';
+import { maulVon, unterSchaedel } from './maul';
 import { Kachelschar } from './Kachelschar';
 import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } from './welthelfer';
 import { eigenePalme, eigenerBusch } from './palme';
@@ -61,8 +62,26 @@ const GRUND = -7;
 /** Neu für die Bucht erzeugt (`/kart/bucht`). */
 // Felswand, Poller und Laterne sind reduzierte Fassungen der Golfmodelle (2400/700/1400 statt 8000/8000/6000
 // Dreiecke): Golf zeigt eine Handvoll davon, die Bucht Hunderte — der Poller allein kostete am Steg 400 000.
-const NEU = ['totenkopf', 'galeone', 'haus_breit', 'haus_schmal', 'taverne', 'ausguckhaus', 'felswand', 'poller', 'laterne'] as const;
-const NEU_FERN = ['haus_breit', 'haus_schmal', 'taverne', 'ausguckhaus'] as const;
+// Umbau 07.12.2026 (Robin): Schädel mit Zunge statt Totenkopffels mit Steintunnel, Höhlengang und Hafentor
+// statt Steinkästen, Reihenhäuser mit Eck- und Endhaus statt einzelner Häuser mit Lücken.
+const NEU = [
+  'schaedel',
+  'hoehlengang',
+  'hafentor',
+  'galeone',
+  'haus_breit',
+  'haus_schmal',
+  'taverne',
+  'ausguckhaus',
+  'reihe_a',
+  'reihe_b',
+  'brandmauer',
+  'eckhaus',
+  'felswand',
+  'poller',
+  'laterne',
+] as const;
+const NEU_FERN = ['haus_breit', 'haus_schmal', 'taverne', 'ausguckhaus', 'reihe_a', 'reihe_b', 'brandmauer', 'eckhaus'] as const;
 /** Aus der Golf-Piratenbucht geliehen (`/golf/neu/piratenbucht`). */
 const GOLF = ['strandhuette', 'ruderboot', 'schiffswrack', 'schatztruhe', 'kisten', 'faesser', 'anker', 'fischernetz', 'wegweiser'] as const;
 type Modell = (typeof NEU)[number] | (typeof GOLF)[number] | 'kanone' | 'palme' | 'busch';
@@ -74,7 +93,7 @@ const WUENSCHE_GOLF = GOLF.map((m) => ({ modell: m, ersatz: '' }));
 const WUENSCHE_WOLKE = [{ modell: 'kanone', ersatz: '' }];
 
 /** Was man aus jeder Entfernung sehen soll. */
-const IMMER: ReadonlySet<string> = new Set(['totenkopf', 'galeone']);
+const IMMER: ReadonlySet<string> = new Set(['schaedel', 'hoehlengang', 'hafentor', 'galeone']);
 /** Werfen keinen Schatten: Kleinkram am Boden (der Schattendurchgang zeichnet sonst alles doppelt). */
 const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['poller', 'kisten', 'faesser', 'laterne', 'fischernetz', 'schatztruhe', 'anker', 'ruderboot', 'wegweiser', 'busch']);
 
@@ -105,6 +124,7 @@ export function inselbodenVon(strecke: Strecke): Inselboden {
   if (da) return da;
   const innen = innenTest(strecke);
   const naechste = naechsteSucher(strecke);
+  const maul = maulVon(strecke);
   const ZELLE = 4;
   const p = strecke.proben;
   let x0 = Infinity;
@@ -161,6 +181,12 @@ export function inselbodenVon(strecke: Strecke): Inselboden {
           if (rand < flach + 2) a = q.art === 'strand' ? 0 : q.art === 'weg' || q.art === 'tunnel' ? 2 : q.art === 'stadt' || q.art === 'platz' ? 3 : a;
           else if (q.art === 'strand' && rand < flach + lang * 0.7) a = 0;
         }
+      }
+      if (maul) {
+        // Unter dem Schädel tiefer als sein Rachenboden, unter der Zunge tiefer als ihre Oberkante: Der
+        // Boden folgt sonst der Fahrbahn (± 0,17 neben der Zunge) und stäche stellenweise durch.
+        if (unterSchaedel(maul, x, z)) wert = Math.min(wert, maul.boden + 1);
+        else if (n && n.q.s >= maul.von && n.q.s <= maul.bis && n.rand < 1) wert = Math.min(wert, n.q.y - 1.6);
       }
       h[j * nx + i] = wert;
       if (wert < 1.1) a = 0;
@@ -438,75 +464,200 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     return 1;
   };
 
-  /* Totenkopffelsen: das Maul genau an der Höhleneinfahrt, der Blick zurück auf die Rampe. */
-  let hoehleVon = -1;
-  let hoehleBis = -1;
-  for (let s = 0; s < L; s += 1) {
-    const q = abtastungBei(strecke, s);
-    if (q.art === 'tunnel' && q.y > 8) {
-      if (hoehleVon < 0) hoehleVon = s;
-      hoehleBis = s;
-    }
+  /* Totenkopf: Man fährt über die Zunge ins Maul (maul.ts), dahinter liegt die Schatzhöhle als Felsgang. */
+  const maul = maulVon(strecke);
+  const hoehleBis = maul ? maul.hoehleBis : -1;
+  if (maul && da('schaedel')) {
+    setze('schaedel', { x: maul.x, y: maul.z, boden: maul.boden, mass: maul.mass, dreh: maul.dreh });
+    merke(maul.x, maul.z, maul.mass * 0.75);
   }
-  if (hoehleVon >= 0 && da('totenkopf')) {
-    // Die Höhle ist im Plan eine Gerade, und in den Fels ist genau entlang seiner Längsachse ein
-    // Durchgang geschnitten (|x| < 0,17 und unter 0,115 der Höhe, siehe Werkstatt bucht/schnitt.py).
-    // Ohne diesen Schnitt fuhr man durch das massive Modell und sah die rote Felsinnenseite.
-    const a = abtastungBei(strecke, hoehleVon);
-    const b = abtastungBei(strecke, hoehleBis);
-    const lx = b.x - a.x;
-    const lz = b.z - a.z;
-    // Der Durchgang (0,34 × Maß) muss die Tunnelwände (Fahrbahn + 2 × 0,9) mit Luft aufnehmen.
-    const m = (2 * (a.halb + 0.9) + 3) / 0.34;
-    const f = fuss.totenkopf!;
-    const tief = f.tiefe * m;
-    // Das Maul schaut zur Einfahrt, also gegen die Fahrtrichtung.
-    setze('totenkopf', { x: (a.x + b.x) / 2, y: (a.z + b.z) / 2, boden: Math.min(a.y, b.y) - 0.3, mass: m, dreh: zu(-lx, -lz) });
-    merke((a.x + b.x) / 2, (a.z + b.z) / 2, tief * 0.55);
+  if (maul && da('hoehlengang')) {
+    // Vom Rachen (im Hinterkopf versteckt) bis zum Höhlenausgang, schnurgerade wie die Höhle.
+    // Der Gang ist in der Werkstatt längs aufgeschnitten (|x + 0,05| < 0,36, unter 0,47 der Höhe):
+    // Bei Höhe 16 und 1,44-facher Breite sind das 16,6 Durchgang für 14 Fahrbahn plus Wände.
+    const a = abtastungBei(strecke, maul.bis - 4);
+    const b = abtastungBei(strecke, maul.hoehleBis + 1);
+    const H = 16;
+    const breit = 1.44;
+    const laenge = Math.hypot(b.x - a.x, b.z - a.z);
+    const versatz = -0.05 * H * breit;
+    const f = fuss.hoehlengang!;
+    setze('hoehlengang', {
+      x: (a.x + b.x) / 2 + maul.tz * versatz,
+      y: (a.z + b.z) / 2 - maul.tx * versatz,
+      boden: Math.min(a.y, b.y) - 0.6,
+      mass: H,
+      breit,
+      lang: laenge / (f.tiefe * H),
+      dreh: maul.dreh,
+    });
+    for (let s = maul.bis; s < maul.hoehleBis; s += 8) {
+      const q = abtastungBei(strecke, s);
+      merke(q.x, q.z, 12);
+    }
   }
 
-  /* Hafengassen und Oberstadt: Häuser Wand an Wand direkt an der Fahrbahn. */
-  const HAEUSER: readonly { m: Modell; hoch: [number, number]; gewicht: number }[] = [
-    { m: 'haus_breit', hoch: [12, 15], gewicht: 3 },
-    { m: 'haus_schmal', hoch: [13, 16], gewicht: 3 },
-    { m: 'taverne', hoch: [11, 13], gewicht: 2 },
+  /* Hafentor: ein Stadttor über der Einfahrt zum Steg, statt eines Steinkastens. */
+  {
+    let von = -1;
+    let bis = -1;
+    for (let s = 0; s < L; s += 1) {
+      const q = abtastungBei(strecke, s);
+      if (q.art === 'tunnel' && q.y <= 8) {
+        if (von < 0) von = s;
+        bis = s;
+      } else if (von >= 0) break;
+    }
+    if (von >= 0 && da('hafentor')) {
+      const q = abtastungBei(strecke, (von + bis) / 2);
+      // Torbogen 0,45 der Höhe breit: bei 31 gut 14 für 12 Fahrbahn plus Tunnelwände.
+      setze('hafentor', { x: q.x, y: q.z, boden: q.y - 0.3, mass: 31, dreh: laengs(q) });
+      merke(q.x, q.z, 9);
+    }
+  }
+
+  /*
+   * Hafengassen und Oberstadt: geschlossene Häuserzeilen. Robin, 07.12.2026: Einzelhäuser mit Lücken,
+   * durch die man durchsieht und die in Kurven wachsen, „stört mich auch auf allen Maps“ — „gegen
+   * Reihenhäuser mit Eck- und Endständen habe ich gar nichts“.
+   *
+   * Darum beginnt und endet jede Zeile mit einem Haus, dessen Außenseite gestaltet ist (Eckhaus mit
+   * Turm, Endhaus mit Ankerwand); dazwischen stehen Häuser Ecke an Ecke. Jedes Haus rückt so weit
+   * zurück, dass es vorn UND hinten mit dem Vorgänger überlappt — in Außenkurven klafften sonst die
+   * hinteren Ecken. Eine zweite, höhere Reihe dahinter füllt den Blick über die Dächer.
+   *
+   * Seitenlage der Modelle (Front +Z): Beim Eckhaus sitzt der Turm bei +x, die schlichte Brandwand bei −x;
+   * beim Endhaus ist −x die geschmückte Seite. Auf der rechten Seite (+1) zeigt −x in Fahrtrichtung.
+   */
+  type Haus = { m: Modell; hoch: [number, number]; gewicht: number };
+  const MITTE: readonly Haus[] = [
+    { m: 'reihe_a', hoch: [13, 15], gewicht: 3 },
+    { m: 'reihe_b', hoch: [13, 15], gewicht: 3 },
+    { m: 'haus_breit', hoch: [12, 15], gewicht: 2 },
+    { m: 'haus_schmal', hoch: [13, 16], gewicht: 2 },
+    { m: 'taverne', hoch: [11, 13], gewicht: 1 },
     { m: 'ausguckhaus', hoch: [15, 19], gewicht: 1 },
   ];
-  const summe = HAEUSER.filter((h) => da(h.m)).reduce((a, h) => a + h.gewicht, 0);
-  const waehle = () => {
-    let x = r() * summe;
-    for (const h of HAEUSER) {
-      if (!da(h.m)) continue;
-      x -= h.gewicht;
-      if (x <= 0) return h;
+  const summe = MITTE.filter((h) => da(h.m)).reduce((a, h) => a + h.gewicht, 0);
+  const waehle = (nicht: Modell | null): Haus | null => {
+    let wahl: Haus | null = null;
+    for (let versuch = 0; versuch < 4 && (wahl === null || wahl.m === nicht); versuch += 1) {
+      let x = r() * summe;
+      for (const h of MITTE) {
+        if (!da(h.m)) continue;
+        x -= h.gewicht;
+        if (x <= 0) {
+          wahl = h;
+          break;
+        }
+      }
     }
-    return null;
+    return wahl;
   };
-  for (const seite of [-1, 1]) {
-    let vorher: Modell | null = null;
+  type Ecke = { x: number; z: number };
+  const ecken = (s: number, seite: number, vorn: number, w: number, d: number) => {
+    const f = ortAufWeg(strecke, s, seite * vorn);
+    const h = ortAufWeg(strecke, s, seite * (vorn + d));
+    const tx = f.tx;
+    const tz = f.tz;
+    return {
+      tx,
+      tz,
+      vorAnfang: { x: f.x - (tx * w) / 2, z: f.z - (tz * w) / 2 },
+      hintAnfang: { x: h.x - (tx * w) / 2, z: h.z - (tz * w) / 2 },
+      vorEnde: { x: f.x + (tx * w) / 2, z: f.z + (tz * w) / 2 },
+      hintEnde: { x: h.x + (tx * w) / 2, z: h.z + (tz * w) / 2 },
+    };
+  };
+  const UEBERLAPP = 0.4;
+  /** Mitte eines Hauses (Breite w, Tiefe d), das vorn und hinten mindestens UEBERLAPP mit dem Vorgänger überlappt. */
+  const anschliessen = (s0: number, seite: number, vorn: number, w: number, d: number, vor: Ecke, hint: Ecke): number => {
+    let s = s0 + w / 2;
+    for (let i = 0; i < 5; i += 1) {
+      const e = ecken(s, seite, vorn, w, d);
+      const vorweg = Math.max(
+        (e.vorAnfang.x - vor.x) * e.tx + (e.vorAnfang.z - vor.z) * e.tz,
+        (e.hintAnfang.x - hint.x) * e.tx + (e.hintAnfang.z - hint.z) * e.tz,
+      );
+      s -= vorweg + UEBERLAPP;
+    }
+    return s;
+  };
+  const zeile = (seite: number, vorn: (q: Abtastung) => number, tiefe: number, hoeher: number, mitEnden: boolean) => {
+    // Wo darf die Zeile stehen? Stadtabschnitt, kein anderes Streckenstück, nichts Gesetztes im Weg, kein Abhang.
+    const ok: boolean[] = [];
+    for (let s = 0; s < L; s += 1) {
+      const q = abtastungBei(strecke, s);
+      if (q.art !== 'stadt') {
+        ok.push(false);
+        continue;
+      }
+      const v = vorn(q);
+      const a = ortAufWeg(strecke, s, seite * (v + 1));
+      const b = ortAufWeg(strecke, s, seite * (v + tiefe - 1));
+      ok.push(
+        freiVonStrecke(strecke, a.x, a.z, v - 0.2) &&
+          freiVonStrecke(strecke, b.x, b.z, v - 0.2) &&
+          frei(a.x, a.z, 1) &&
+          frei(b.x, b.z, 1) &&
+          boden.hoehe(b.x, b.z) > q.y - 3,
+      );
+    }
+    const laeufe: [number, number][] = [];
     for (let s = 0; s < L; ) {
-      const q0 = abtastungBei(strecke, s);
-      if (q0.art !== 'stadt') {
+      if (!ok[s]) {
         s += 1;
         continue;
       }
-      let h = waehle();
-      for (let i = 0; i < 3 && h && h.m === vorher; i += 1) h = waehle();
-      if (!h) break;
-      const f = fuss[h.m]!;
-      const m = h.hoch[0] + r() * (h.hoch[1] - h.hoch[0]);
-      const breite = f.breite * m;
-      const mitte = s + breite / 2;
-      const q = abtastungBei(strecke, mitte);
-      const vorn = q.halb + 1.3;
-      const o = ortAufWeg(strecke, mitte, seite * (vorn + (f.tiefe * m) / 2));
-      if (q.art === 'stadt' && freiVonStrecke(strecke, o.x, o.z, vorn - 0.2) && frei(o.x, o.z, breite * 0.4)) {
-        merke(o.x, o.z, breite * 0.4);
-        setze(h.m, { x: o.x, y: o.z, boden: q.y - 0.2, mass: m, dreh: zurStrasse(o, seite) });
-        vorher = h.m;
-      }
-      s += breite + 0.05;
+      let e = s;
+      while (e + 1 < L && ok[e + 1]) e += 1;
+      if (e - s >= 12) laeufe.push([s, e]);
+      s = e + 1;
     }
+    const neu: { x: number; z: number; r: number }[] = [];
+    const anfangsHaus: Modell = seite > 0 ? 'eckhaus' : 'brandmauer';
+    const endHaus: Modell = seite > 0 ? 'brandmauer' : 'eckhaus';
+    for (const [a, b] of laeufe) {
+      let vor: Ecke | null = null;
+      let hint: Ecke | null = null;
+      let ende = a;
+      let vorher: Modell | null = null;
+      for (let n = 0; n < 60; n += 1) {
+        const anfang = n === 0 && mitEnden && da(anfangsHaus);
+        // Passt nach dem nächsten Mittelhaus noch das Endhaus? Sonst kommt jetzt das Endhaus.
+        const endW = da(endHaus) ? fuss[endHaus]!.breite * 14 : 0;
+        const schluss = mitEnden && n > 0 && da(endHaus) && b - ende < endW + 12;
+        const h: Haus | null = anfang
+          ? { m: anfangsHaus, hoch: [13, 15], gewicht: 0 }
+          : schluss
+            ? { m: endHaus, hoch: [13, 15], gewicht: 0 }
+            : waehle(vorher);
+        if (!h) break;
+        const f = fuss[h.m]!;
+        const mass = (h.hoch[0] + r() * (h.hoch[1] - h.hoch[0])) * hoeher;
+        const w = f.breite * mass;
+        const d = f.tiefe * mass;
+        const v = vorn(abtastungBei(strecke, ende));
+        const s = vor && hint ? anschliessen(ende, seite, v, w, d, vor, hint) : ende + w / 2;
+        if (s + w / 2 > b + (schluss ? 3 : 0)) break;
+        const q = abtastungBei(strecke, s);
+        const o = ortAufWeg(strecke, s, seite * (v + d / 2));
+        setze(h.m, { x: o.x, y: o.z, boden: q.y - 0.2, mass, dreh: zurStrasse(o, seite) });
+        neu.push({ x: o.x, z: o.z, r: Math.min(w, d) * 0.5 });
+        const e = ecken(s, seite, v, w, d);
+        vor = e.vorEnde;
+        hint = e.hintEnde;
+        ende = s + w / 2;
+        vorher = h.m;
+        if (schluss) break;
+      }
+    }
+    for (const t of neu) merke(t.x, t.z, t.r);
+  };
+  for (const seite of [-1, 1]) {
+    zeile(seite, (q) => q.halb + 1.3, 7, 1, true);
+    // Zweite Reihe: höher, damit ihre Dächer über die vordere schauen; ohne Eckhäuser (man sieht ihre Enden kaum).
+    zeile(seite, (q) => q.halb + 1.3 + 7.2, 7.5, 1.25, false);
   }
 
   /* Hafenplatz: Fässer, Kisten, Laternen, ein Anker als Denkmal, Kanonen am Kai. */
@@ -662,8 +813,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   }
 
   /* Schatzhöhle: Truhen an den Wänden zwischen den Fackeln. */
-  if (hoehleVon >= 0) {
-    for (let s = hoehleVon + 6, n = 0; s < hoehleBis - 4; s += 7, n += 1) {
+  if (maul) {
+    for (let s = maul.bis + 4, n = 0; s < hoehleBis - 4; s += 7, n += 1) {
       const q = abtastungBei(strecke, s);
       const seite = n % 2 === 0 ? -1 : 1;
       const o = ortAufWeg(strecke, s, seite * (q.halb - 0.2));
