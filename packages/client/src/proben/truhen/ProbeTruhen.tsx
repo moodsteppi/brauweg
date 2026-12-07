@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { KistenOeffnung } from '../../kisten/KistenOeffnung';
 import { TruhenOeffnung } from '../../TruhenOeffnung';
 import { TRUHEN_STIL } from '../../truhen-ablauf';
 import type { Grad } from '../../api';
@@ -13,6 +14,16 @@ export function ProbeTruhen(): React.JSX.Element {
     return <main style={{ background: '#040917', minHeight: '100svh', display: 'grid', placeItems: 'center' }}>
       <iframe title="iPhone-Truhenvorschau" src={url.toString()} style={{ width: 'min(390px, 100vw)', height: 'min(844px, 100svh)', border: '1px solid #364d73', borderRadius: 20 }} />
     </main>;
+  }
+  // Die neue Kistenöffnung (Kisten-Rework): `/?dev=truhe&kiste=gold` (holz,
+  // silber, gold, diamant, tag) — mit einem festen Beispielfund.
+  const kiste = new URLSearchParams(window.location.search).get('kiste');
+  if (kiste === 'holz' || kiste === 'silber' || kiste === 'gold' || kiste === 'diamant' || kiste === 'tag') {
+    return <KistenOeffnung key={lauf} onFertig={() => setLauf(n => n + 1)} fund={{
+      kisteId: 'probe', art: kiste, quelle: 'sieg', extraEdelsteine: 0, fertig: [],
+      stand: { coins: 0, gems: 0, broJetons: 0 },
+      inhalt: { muenzen: 60, edelsteine: 3, teile: [], joker: [], boosts: [], tischware: null, skin: null, uebrigeTeile: 0 },
+    }} />;
   }
   const betrag = { holz: 3, bronze: 8, silber: 20, gold: 45, diamant: 100 };
   return <div className="truhe-probe">

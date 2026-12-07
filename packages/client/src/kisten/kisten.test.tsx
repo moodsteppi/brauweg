@@ -86,8 +86,8 @@ describe('Karten aus einem Fund', () => {
     const fertig = vi.fn();
     render(<KistenOeffnung fund={fund({ edelsteine: 2 })} onFertig={fertig} />);
     fireEvent.click(screen.getByRole('button', { name: 'Kiste öffnen' }));
-    // Nach dem Aufspringen kommt die erste Karte.
-    return waitFor(() => expect(screen.getByText('1 von 2')).toBeTruthy(), { timeout: 2000 }).then(() => {
+    // Nach dem Truhenfilm kommt die erste Karte.
+    return waitFor(() => expect(screen.getByText('1 von 2')).toBeTruthy(), { timeout: 3500 }).then(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
       expect(screen.getByText('2 von 2')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
@@ -95,6 +95,22 @@ describe('Karten aus einem Fund', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
       expect(fertig).toHaveBeenCalledOnce();
     });
+  }, 6000);
+
+  it('Gold-Truhe spielt die Truhenfilme, Antippen während des Aufplatzens springt zur ersten Karte', () => {
+    const { container } = render(<KistenOeffnung fund={fund({ edelsteine: 2 })} onFertig={() => {}} />);
+    const filme = [...container.ownerDocument.querySelectorAll('.ko-film video')].map((v) => v.getAttribute('src'));
+    expect(filme).toEqual(['/truhe/truhe-gold-landen.mp4', '/truhe/truhe-gold-warten.mp4', '/truhe/truhe-gold-auf.mp4']);
+    fireEvent.click(screen.getByRole('button', { name: 'Kiste öffnen' }));
+    expect(container.ownerDocument.querySelector('.ko-film')?.getAttribute('data-bild')).toBe('auf');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.getByText('1 von 2')).toBeTruthy();
+  });
+
+  it('die Tageskiste hat keinen Film und bleibt beim Bild', () => {
+    const { container } = render(<KistenOeffnung fund={fund({ edelsteine: 2 }, { art: 'tag' })} onFertig={() => {}} />);
+    expect(container.ownerDocument.querySelector('.ko-film')).toBeNull();
+    expect(container.ownerDocument.querySelector('.ko-kiste')?.getAttribute('src')).toBe('/kisten/kiste-tag.webp');
   });
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { KistenFund, SammelStueck, TeilStufe } from '../api';
@@ -19,6 +19,7 @@ import {
   teilBild,
 } from './kisten';
 
+import '../truhen-oeffnung.css';
 import './kisten-oeffnung.css';
 
 /**
@@ -49,6 +50,17 @@ export function KistenOeffnung({
   const weniger = useWenigerBewegung();
   const knopf = useRef<HTMLButtonElement>(null);
   const wurzel = useRef<HTMLDivElement>(null);
+  /*
+   * Holz, Silber, Gold und Diamant sind die alten Truhen — und die haben ihre
+   * vorgerenderten Filme (landen, atmen, aufplatzen mit Muenzregen). Die
+   * erste Fassung der neuen Oeffnung zeigte stattdessen nur das Standbild
+   * der offenen Truhe, ein Filmstill mit eckigem Grund: „ein viereckiges
+   * Rahmenbild, ganz schlecht animiert" (Robin, 07.12.2026). Nur die
+   * Tageskiste hat keinen Film und bleibt beim Bild.
+   */
+  const [filmKaputt, setFilmKaputt] = useState(false);
+  const film = fund.art !== 'tag' && !weniger && !filmKaputt ? fund.art : null;
+  const kaputt = useCallback(() => setFilmKaputt(true), []);
 
   useEffect(() => {
     const vorher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -62,12 +74,16 @@ export function KistenOeffnung({
   }, []);
   useEffect(() => knopf.current?.focus({ preventScroll: true }), [phase]);
 
-  // Aufspringen: kurz rütteln, dann offen — und gleich die erste Karte.
+  // Aufspringen: kurz rütteln, dann offen — und gleich die erste Karte. Mit
+  // Film erst, wenn der Münzregen durch ist (antippen kürzt ab).
   useEffect(() => {
     if (phase !== 'auf') return;
-    const zeit = window.setTimeout(() => setPhase(karten.length ? 'karten' : 'alles'), weniger ? 150 : 750);
+    const zeit = window.setTimeout(
+      () => setPhase(karten.length ? 'karten' : 'alles'),
+      weniger ? 150 : film ? FILM_AUF_MS : 750,
+    );
     return () => window.clearTimeout(zeit);
-  }, [phase, karten.length, weniger]);
+  }, [phase, karten.length, weniger, film]);
 
   useEffect(() => {
     if (phase !== 'karten') return;
@@ -78,6 +94,8 @@ export function KistenOeffnung({
     if (phase === 'zu') {
       spiele('truhe-auf', 0.75);
       setPhase('auf');
+    } else if (phase === 'auf' && film) {
+      setPhase(karten.length ? 'karten' : 'alles');
     } else if (phase === 'karten') {
       if (nr + 1 < karten.length) setNr(nr + 1);
       else setPhase('alles');
@@ -89,7 +107,7 @@ export function KistenOeffnung({
   return createPortal(
     <div
       ref={wurzel}
-      className={`ko${weniger ? ' ist-ruhig' : ''}`}
+      className={`ko${weniger ? ' ist-ruhig' : ''}${film ? ' hat-film' : ''}`}
       data-phase={phase}
       data-art={fund.art}
       role="dialog"
@@ -111,7 +129,12 @@ export function KistenOeffnung({
         <h2>{kistenName(fund.art)}</h2>
       </header>
 
-      {phase !== 'karten' && phase !== 'alles' && (
+      {film && (phase === 'zu' || phase === 'auf') && (
+        <TruhenFilm grad={film} offen={phase === 'auf'} onKaputt={kaputt} />
+      )}
+      {film && (phase === 'zu' || phase === 'auf') && <div className="ko-buehne" aria-hidden="true" />}
+
+      {!film && phase !== 'karten' && phase !== 'alles' && (
         <div className="ko-buehne" aria-hidden="true">
           <img className="ko-strahlen" src="/kisten/kiste-strahlen.webp" alt="" draggable={false} />
           <img className="ko-kiste" src={offen ? kisteOffenBild(fund.art) : kistenBild(fund.art)} alt="" draggable={false} />
@@ -149,7 +172,7 @@ export function KistenOeffnung({
           ref={knopf}
           type="button"
           className="ko-knopf"
-          aria-disabled={phase === 'auf'}
+          aria-disabled={phase === 'auf' && !film}
           onClick={(e) => {
             e.stopPropagation();
             weiter();
@@ -165,6 +188,71 @@ export function KistenOeffnung({
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Bis die erste Karte kommt: Aufplatzen, Lichtsäule, Münzregen (truhe-*-auf.mp4). */
+const FILM_AUF_MS = 2400;
+
+/** Abspielen darf nie werfen: jsdom kennt kein play(), Stromsparmodus lehnt ab. */
+function abspielen(video: HTMLVideoElement | null): void {
+  if (!video) return;
+  try {
+    const p = video.play() as Promise<void> | undefined;
+    p?.catch?.(() => {});
+  } catch {
+    /* bleibt auf dem Standbild */
+  }
+}
+
+/**
+ * Die Truhenfilme der alten Öffnung (TruhenOeffnung.tsx): erst „landen",
+ * dann „warten" in Schleife, beim Tipp „auf". Alle drei liegen übereinander
+ * und laden sofort, damit der Tipp keinen schwarzen Blitz zeigt.
+ */
+function TruhenFilm({
+  grad,
+  offen,
+  onKaputt,
+}: {
+  grad: Exclude<KistenFund['art'], 'tag'>;
+  offen: boolean;
+  onKaputt: () => void;
+}): React.JSX.Element {
+  const [bild, setBild] = useState<'landen' | 'warten'>('landen');
+  const warten = useRef<HTMLVideoElement>(null);
+  const auf = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (!offen) return;
+    if (auf.current) {
+      try {
+        auf.current.currentTime = 0;
+      } catch {
+        /* noch nicht geladen */
+      }
+    }
+    abspielen(auf.current);
+  }, [offen]);
+  const quelle = (teil: string): string => `/truhe/truhe-${grad}-${teil}.mp4`;
+  return (
+    <div className="truhe-film ko-film" aria-hidden="true" data-bild={offen ? 'auf' : bild}>
+      <video
+        className="truhe-film-landen"
+        src={quelle('landen')}
+        muted
+        playsInline
+        autoPlay
+        preload="auto"
+        onPlaying={() => window.setTimeout(() => spiele('truhe', 0.55), 330)}
+        onEnded={() => {
+          setBild('warten');
+          abspielen(warten.current);
+        }}
+        onError={onKaputt}
+      />
+      <video ref={warten} className="truhe-film-warten" src={quelle('warten')} muted playsInline loop preload="auto" onError={onKaputt} />
+      <video ref={auf} className="truhe-film-auf" src={quelle('auf')} muted playsInline preload="auto" onError={onKaputt} />
+    </div>
   );
 }
 
