@@ -271,6 +271,15 @@ function Boden({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * Meer
  * ------------------------------------------------------------------------ */
 
+/**
+ * Das Meer endet knapp vor dem Panorama (Radius 360 um dieselbe Mitte). Reichte es
+ * wie früher bis 1400, lag es vor dem unteren Teil des Bildes, und weil das Panorama
+ * keine Tiefe schreibt, malte es die Inseln und Häuser darauf zu — der Hintergrund
+ * sah aus, als stünde er unter Wasser (Robin, 07.12.2026). Jetzt geht das 3D-Wasser
+ * am Zylinder in das gemalte Meer über.
+ */
+const MEER_R = 355;
+
 function Meer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
   const kacheln = useKacheln(BUCHT_KURS, ['wasser']);
   const eigen = useMemo(() => {
@@ -279,7 +288,8 @@ function Meer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
     const k = t.clone();
     k.wrapS = RepeatWrapping;
     k.wrapT = RepeatWrapping;
-    k.repeat.set(140, 140);
+    // Eine Kachel bleibt 20 breit (früher 140 auf 2800 Durchmesser).
+    k.repeat.set((2 * MEER_R) / 20, (2 * MEER_R) / 20);
     k.needsUpdate = true;
     return k;
   }, [kacheln.wasser.bild]);
@@ -293,11 +303,11 @@ function Meer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
     <group position={[mitte[0], 0, mitte[1]]}>
       {/* Durchscheinend: Über dem Strandsand wirkt das Wasser türkis, über dem Grund tiefblau. */}
       <mesh rotation-x={-Math.PI / 2} position-y={0} renderOrder={1}>
-        <circleGeometry args={[1400, 96]} />
+        <circleGeometry args={[MEER_R, 96]} />
         <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color="#5cc4d4" transparent opacity={0.8} roughness={0.12} metalness={0.25} depthWrite={false} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={GRUND - 0.3}>
-        <circleGeometry args={[1400, 48]} />
+        <circleGeometry args={[MEER_R, 48]} />
         <meshBasicMaterial color="#1d5f86" />
       </mesh>
     </group>

@@ -17,6 +17,7 @@ import {
   type BufferGeometry,
   Color,
   DoubleSide,
+  ExtrudeGeometry,
   type InstancedMesh,
   Matrix4,
   PlaneGeometry,
@@ -29,7 +30,7 @@ import {
 } from 'three';
 
 import { Stoff, useGemalt, useKacheln, weltUV } from '../../golf/neu/stoffe';
-import { WAND } from '../physik';
+import { schanzenMass, WAND } from '../physik';
 import { type Abtastung, type Strecke, belagVon, hatFahrbahn, ortAufWeg, randVon } from '../strecke';
 import { KURS } from './gemeinsam';
 import { einfaerben, Gelaendeboden, gelaendeVon, grasStoff as grasStoffVon } from './Gelaende';
@@ -555,23 +556,66 @@ function Turbofelder({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * Gleitrampe (Kraft über 1,2) ist golden und trägt einen Ring mit Wimpeln —
  * man soll von weitem sehen: Hier geht es in die Luft.
  */
+/** Keil mit Fuß auf y = 0, mittig um den Ursprung: steigt entlang +x von 0 auf `hoch`. */
+const KEILE = new Map<string, ExtrudeGeometry>();
+function keil(lang: number, hoch: number, breit: number): ExtrudeGeometry {
+  const schluessel = `${lang}/${hoch}/${breit}`;
+  let g = KEILE.get(schluessel);
+  if (!g) {
+    const f = new Shape();
+    f.moveTo(-lang / 2, 0);
+    f.lineTo(lang / 2, 0);
+    f.lineTo(lang / 2, hoch);
+    f.closePath();
+    g = new ExtrudeGeometry(f, { depth: breit, bevelEnabled: false });
+    g.translate(0, 0, -breit / 2);
+    KEILE.set(schluessel, g);
+  }
+  return g;
+}
+
+/** Seitenfläche des Keils als Dreieck in der x-y-Ebene. */
+const FLANKEN = new Map<string, ShapeGeometry>();
+function flanke(lang: number, hoch: number): ShapeGeometry {
+  const schluessel = `${lang}/${hoch}`;
+  let g = FLANKEN.get(schluessel);
+  if (!g) {
+    const f = new Shape();
+    f.moveTo(-lang / 2, 0);
+    f.lineTo(lang / 2, 0);
+    f.lineTo(lang / 2, hoch);
+    f.closePath();
+    g = new ShapeGeometry(f);
+    FLANKEN.set(schluessel, g);
+  }
+  return g;
+}
+
 function Schanzen({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['bande']);
   return (
     <group>
       {strecke.schanzen.map((s, i) => {
         const gross = s.kraft > 1.2;
-        const lang = gross ? 6 : 3.4;
+        // Dieselben Maße wie die Physik (`rampeUnter`): Das Kart fährt die Rampe sichtbar hoch.
+        const { lang, breit, hoch } = schanzenMass(s.kraft);
         const o = ortAufWeg(strecke, s.s - lang / 2, s.quer);
         const halb = strecke.proben[0] ? ortAufWeg(strecke, s.s, 0) : o;
-        const breit = gross ? 9 : 7;
+
         return (
           <group key={i} position={[o.x, o.y, o.z]} rotation-y={-Math.atan2(o.tz, o.tx)}>
-            <mesh rotation-z={gross ? 0.22 : 0.3} position={[0, gross ? 0.55 : 0.25, 0]} castShadow receiveShadow>
-              <boxGeometry args={[lang, 0.25, breit]} />
+            {/* Ein massiver Keil: Oberkante von 0 am Anfang bis `hoch` am Absprung. Eine schräge Platte sah
+                von hinten wie ein schwebendes Brett aus (Robin, 07.12.2026). */}
+            <mesh geometry={keil(lang, hoch, breit)} castShadow receiveShadow>
               {gross ? <meshStandardMaterial color="#e9b949" roughness={0.45} metalness={0.3} emissive="#7a5a10" emissiveIntensity={0.35} /> : <Stoff kachel={kacheln.bande} rau={0.8} />}
             </mesh>
-            <mesh position={[lang / 2 - 0.1, gross ? 1.25 : 0.62, 0]}>
+            {/* Dunkle Seitenflanken: Erst der Kontrast zur Oberseite zeigt die Steigung, von hinten wie von der Seite. */}
+            {[-1, 1].map((seite) => (
+              <mesh key={seite} geometry={flanke(lang, hoch)} position-z={seite * (breit / 2 + 0.02)} rotation-y={seite < 0 ? Math.PI : 0} scale-x={seite < 0 ? -1 : 1}>
+                <meshStandardMaterial color={gross ? '#9a6a12' : '#5a3a22'} roughness={0.8} side={DoubleSide} />
+              </mesh>
+            ))}
+            <mesh position={[lang / 2 - 0.1, hoch - 0.06, 0]}>
               <boxGeometry args={[0.25, 0.12, breit + 0.2]} />
               <meshStandardMaterial color="#ffd75a" emissive="#ff9d1c" emissiveIntensity={0.6} />
             </mesh>
