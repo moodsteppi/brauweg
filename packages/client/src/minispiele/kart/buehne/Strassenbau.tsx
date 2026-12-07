@@ -45,6 +45,8 @@ const MIT_GRAS = (q: Abtastung) => randVon(q.art).gras;
 /** Wie weit der Grasstreifen (bzw. Pflaster am Platz) neben der Fahrbahn reicht. */
 const STREIFEN = WAND + 1.4;
 const TUNNEL_HOCH = 5.2;
+/** Torgang der Wolkenburg: so hoch wie die Thronhalle dahinter (12), knapp darunter. */
+const TOR_HOCH = 11;
 /** Ton auf der Mauerkachel im Burghof: der warme Sandstein des Torhauses statt grauer Ziegel. */
 const SANDSTEIN = '#f2bd8c';
 /** Wolkenburg: der helle Stein der Thronhalle (Wolkenwelt) — der graue Tunnel stand wie ein Fremdkörper im Schloss. */
@@ -130,6 +132,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Im Bergwerk ebenso seit dem 07.12.2026: Stollenstücke und Stolleneingänge (Bergwelt).
   const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg';
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
+  // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
+  // man fuhr unter einer „Trennung in der großen Tür“ durch (Robin, 08.12.2026).
+  const hochVon = useMemo(() => (q: Abtastung) => (wolke && q.art === 'tunnel' && umfeld(q) === 'bruecke' ? TOR_HOCH : TUNNEL_HOCH), [wolke, umfeld]);
   // Burghof: Torhaus und Halle sind von außen warmer Sandstein mit Holzbalken. Innen standen graue Ziegel unter
   // einer dunklen Decke — „das innere Tor passt überhaupt nicht zu dem, was man außen sieht“ (Robin, 07.12.2026).
   // Innen deshalb derselbe Sandstein, eine Bohlendecke und Balkenjoche wie am Torhaus.
@@ -231,15 +236,19 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         for (const s of [-1, 1]) {
           const quer = (q: Abtastung) => s * (q.halb + 0.5);
           const nimm = (q: Abtastung) => q.art === art && steinTunnel(q);
+          // Innen bis 1,5 unter die Fahrbahn: Mit q.y − 0,1 blieb am Burghof-Tunnel vor der Brücke unten ein Spalt,
+          // durch den man Wiese und Kisten 6 tiefer sah (Robin, 08.12.2026: „der Riss“).
           geos.push(
-            wand(l, { quer, unten: (q) => q.y - 0.1, oben: (q) => q.y + TUNNEL_HOCH, nimm, uvLaengs: 4, uvHoch: 4, nachInnen: true }),
-            wand(l, { quer: (q) => s * (q.halb + 0.9), unten: tief, oben: (q) => q.y + TUNNEL_HOCH + 0.3, nimm, uvLaengs: 4, uvHoch: 4 }),
+            wand(l, { quer, unten: (q) => q.y - 1.5, oben: (q) => q.y + hochVon(q), nimm, uvLaengs: 4, uvHoch: 4, nachInnen: true }),
+            wand(l, { quer: (q) => s * (q.halb + 0.9), unten: tief, oben: (q) => q.y + hochVon(q) + 0.3, nimm, uvLaengs: 4, uvHoch: 4 }),
           );
         }
       }
       return geos;
     };
-    const decke = alle.map((l) => band(l, { von: (q) => -(q.halb + 1), bis: (q) => q.halb + 1, heben: TUNNEL_HOCH, nimm: (q) => q.art === 'tunnel' && steinTunnel(q), uvQuer: 4, uvLaengs: 4 }));
+    const decke = [TUNNEL_HOCH, TOR_HOCH].flatMap((h) =>
+      alle.map((l) => band(l, { von: (q) => -(q.halb + 1), bis: (q) => q.halb + 1, heben: h, nimm: (q) => q.art === 'tunnel' && steinTunnel(q) && hochVon(q) === h, uvQuer: 4, uvLaengs: 4 })),
+    );
     // Burghof: Von außen waren Torgang und Rittersaal flache Kästen — mit der hohen Mauer dahinter sah das aus wie
     // „aufgestellte Wände“ (Robin, 07.12.2026). Ein Ziegel-Satteldach macht daraus Gebäude.
     const dach = burg
@@ -248,7 +257,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         )
       : [];
     return { stein: mach('tunnel'), holz: mach('scheune'), decke, dach };
-  }, [alle, steinTunnel, tief, burg]);
+  }, [alle, steinTunnel, hochVon, tief, burg]);
   useEntsorgen(useMemo(() => [...tunnel.stein, ...tunnel.holz, ...tunnel.decke, ...tunnel.dach], [tunnel]));
 
   /* --- Mauerkrone: Mauer bis zum Boden; Brücke: Seitenbalken --- */
@@ -299,7 +308,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       for (const q of reihe(haupt, 1.7, (q) => q.art === 'tunnel' && steinTunnel(q) && umfeld(q) !== 'ruine')) {
         for (const s of [-1, 1]) {
           const o = ort(q, s * (q.halb + 0.9));
-          zinnen.push({ ...o, y: q.y + TUNNEL_HOCH + 0.75, sx: 0.95, sy: 1.1, sz: 0.55, dreh: -Math.atan2(q.tz, q.tx) });
+          zinnen.push({ ...o, y: q.y + hochVon(q) + 0.75, sx: 0.95, sy: 1.1, sz: 0.55, dreh: -Math.atan2(q.tz, q.tx) });
         }
       }
     }
@@ -362,7 +371,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       }
     }
     return { zinnen, pfeiler, pfosten, fackeln, joche };
-  }, [haupt, alle, strecke, wolke, steinTunnel, burg, umfeld]);
+  }, [haupt, alle, strecke, wolke, steinTunnel, hochVon, burg, umfeld]);
 
   /* --- Scheunendach: ein Satteldach über dem Scheunenstück der Abkürzung --- */
   const scheunen = useMemo(() => {

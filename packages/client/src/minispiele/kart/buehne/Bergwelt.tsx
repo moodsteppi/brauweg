@@ -37,6 +37,7 @@ import {
   type Object3D,
   OctahedronGeometry,
   Quaternion,
+  RingGeometry,
   Vector3,
 } from 'three';
 
@@ -294,8 +295,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
         } else if (q.art === 'tunnel') {
           // Über dem Stollen ein Grat, der seitlich abfällt — das Massiv darf höher sein. Mit Hangneigung 0,85 war er
           // so schmal, dass er von der Zufahrt aus als dünne Felsnadel über dem Mundloch stand („komische Spitze am
-          // Eingang“, Robin, 07.12.2026). Halb so steil wird daraus ein breiter Rücken.
-          wert = Math.max(wert, q.y + STOLLEN_HOCH + 3 - Math.max(0, rand - 4) * 0.45);
+          // Eingang“, Robin, 07.12.2026). Halb so steil wird daraus ein breiter Rücken. Oben eben bis 9 neben der
+          // Mitte: Dort liegen die Felsen über dem Mundloch (Aufstellung) auf, ohne an den Flanken zu schweben.
+          wert = Math.max(wert, q.y + STOLLEN_HOCH + 3 - Math.max(0, rand - 9) * 0.45);
           if (rand < 6.5) loch[k] = 1;
           if (rand < 12) fest[k] = 1;
           a = 0;
@@ -377,8 +379,10 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
   const PFLASTER = new Color('#bfae92');
   const HOEHLE = new Color('#4a4038');
   const GEROELL = new Color('#8d8780');
-  // Warmer Fels wie auf dem gemalten Ring dahinter; das kalte Grau wirkte neben ihm wie unbemalt.
-  const FELS = new Color('#7a6554');
+  // Warmer Fels wie auf dem gemalten Ring dahinter; das kalte Grau wirkte neben ihm wie unbemalt. Seit dem
+  // Fels-Bausatz (#733) Sandstein wie die Modelle: Mit dem Graubraun stand die Flanke über dem Stolleneingang als
+  // blasser Keil hinter den orangen Felsen (Robin, 08.12.2026: „immer noch Wand-Problem“).
+  const FELS = new Color('#9a5634');
   const SCHNEE = new Color('#f1f4f8');
   const c = new Color();
   for (let j = 0; j < nz; j += 1) {
@@ -405,7 +409,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), Math.min(0.9, glatt(28, 44, yl) * 0.85 * flecken)));
       // Schnee liegt oben, aber nicht an steilen Wänden (und nie auf der Fahrbahn). Mit 30 % Rest an den Wänden
       // stand über der Brücke eine blasse Wand (Robin, 07.12.2026): Steile Flächen bleiben jetzt ganz Fels.
-      if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(0.8, 1.4, steil)));
+      // Ab 48 lagen die flachen Kuppen hinter dem Felskranz weiß im Dunst und sahen zwischen den Wänden wie
+      // Löcher aus (Robin, 08.12.: „das weiße“). Schnee tragen jetzt nur noch die fernen Gipfel ab 74.
+      if (a !== 1) c.lerp(SCHNEE, glatt(74, 90, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(0.8, 1.4, steil)));
       farbe.set([c.r, c.g, c.b], k * 3);
     }
   }
@@ -594,12 +600,29 @@ function Kuppel({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * Boden der Kaverne: ein Ring um die Grube, darin die Grubenwand. Eigenes Netz, weil das Höhenfeld
  * über der Kaverne das Felsdach trägt (`bergbodenVon`).
  */
-function Hoehlenboden(): React.JSX.Element {
+function Hoehlenboden({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(VULKAN, ['umland']);
+  /* Wo die Fahrbahn in der Kaverne tiefer liegt als ihr Boden, stand der Boden als flache Platte mit dunkler
+   * Unterkante in Dachhöhe neben dem Kart (Robin, 08.12.2026: „was hängt da“). Der Boden senkt sich deshalb zur
+   * Fahrbahn hin bis knapp unter ihren Belag und erreicht seine Höhe erst 10 neben dem Rand. */
+  const geo = useMemo(() => {
+    const g = new RingGeometry(GRUBE_R, KUPPEL_R + 2, 128, 14);
+    const naechste = naechsteSucher(strecke);
+    const pos = g.attributes.position!;
+    for (let i = 0; i < pos.count; i += 1) {
+      // Gedreht um −90° um x: lokales y ist Welt −z, lokales z die Höhe über HOEHLE_BODEN.
+      const n = naechste(KAVERNE.x + pos.getX(i), KAVERNE.z - pos.getY(i), 24);
+      if (!n || n.q.y >= HOEHLE_BODEN) continue;
+      const w = glatt(1, 10, Math.max(0, n.rand));
+      pos.setZ(i, Math.min(0, (n.q.y - 0.15 - HOEHLE_BODEN) * (1 - w)));
+    }
+    g.computeVertexNormals();
+    return g;
+  }, [strecke]);
+  useEffect(() => () => geo.dispose(), [geo]);
   return (
     <group position={[KAVERNE.x, 0, KAVERNE.z]}>
-      <mesh position-y={HOEHLE_BODEN} rotation-x={-Math.PI / 2} receiveShadow>
-        <ringGeometry args={[GRUBE_R, KUPPEL_R + 2, 64, 3]} />
+      <mesh position-y={HOEHLE_BODEN} rotation-x={-Math.PI / 2} geometry={geo} receiveShadow>
         <meshStandardMaterial map={kacheln.umland.bild ?? undefined} color="#b8aca0" roughness={0.95} />
       </mesh>
       <mesh position-y={HOEHLE_BODEN - 1}>
@@ -1204,6 +1227,34 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     lampen.push({ x: o.x, y: q.y + 3.4, z: o.z });
   }
 
+  /* Felsen auf dem Grat über den Mundlöchern (Robin, 08.12.2026: „immer noch Wand-Problem“): Von der Brücke aus
+   * sah man über dem Stolleneingang den nackten Grat des Höhenfelds als blasse Dreiecksfläche. Der Kranz aus dem
+   * Fels-Bausatz sucht nur seitlich der Strecke und ließ genau diese Stelle aus. Direkt hinter dem Eingang eine
+   * Felswand mit der Front nach außen, dahinter Kuppen. Sie stehen auf dem Grat (Fahrbahn + STOLLEN_HOCH + 1),
+   * also über der Röhre und nie in ihr. */
+  if (da('felswand_hoch') && da('felskuppe')) {
+    for (const t of stollen) {
+      for (const ende of [t.von, t.bis]) {
+        const rein = ende === t.von ? 1 : -1;
+        // Über die ganze Länge: Der Grat läuft bis zum anderen Mundloch, und hinter drei Kuppen sah man ihn weiter.
+        for (let k = 0; 6 + k * 13 < (t.bis - t.von) / 2; k += 1) {
+          const s = ende + rein * (6 + k * 13);
+          const q = abtastungBei(strecke, s);
+          const o = ortAufWeg(strecke, s, (r() - 0.5) * 3);
+          const wand = k === 0;
+          setze(wand ? 'felswand_hoch' : 'felskuppe', {
+            x: o.x,
+            y: o.z,
+            boden: q.y + STOLLEN_HOCH + 1,
+            mass: wand ? 15 + r() * 4 : 13 + r() * 5,
+            dreh: wand ? zu(-q.tx * rein, -q.tz * rein) + (r() - 0.5) * 12 : r() * 360,
+          });
+          merke(o.x, o.z, 8);
+        }
+      }
+    }
+  }
+
   /* Mundlöcher: Felsfront mit Öffnung, davor ein Türstock aus Balken mit zwei Lampen. */
   // Boden unter einem Punkt: in der Kaverne ihr Boden (das Höhenfeld trägt dort das Felsdach), sonst das Höhenfeld.
   const grundBei = (x: number, z: number): number => (Math.hypot(x - KAVERNE.x, z - KAVERNE.z) < KUPPEL_R * 1.06 ? HOEHLE_BODEN : boden.hoehe(x, z));
@@ -1739,7 +1790,7 @@ export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number
       <Boden boden={boden} />
       <Bach />
       <Kuppel strecke={strecke} />
-      <Hoehlenboden />
+      <Hoehlenboden strecke={strecke} />
       <Glutgrube />
       <Hoehlenlicht strecke={strecke} />
       {aufbau && (
