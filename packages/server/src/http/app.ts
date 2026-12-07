@@ -104,6 +104,7 @@ import {
   teileAuffuellen,
   istKaufArt,
 } from '../kisten-dienst.js';
+import { boostEinsetzen } from '../boosts-einsetzen.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
 import { offeneWegBelohnungen, wegFuer, wegHolen, wegKisteHolen } from '../trophaeenweg.js';
 import { runnerCashout, runnerLauf, runnerRangliste, runnerTagesstand } from '../runner.js';
@@ -1094,6 +1095,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Kartenmanufaktur: das Idle-Spiel — siehe dort.
   manufakturRouten(app, {
+    boostsAn: imUmfang(umfang, 'kisten'),
     db: deps.db,
     requireAccount,
     limitSchreiben: LIMIT_SCHREIBEN,
@@ -1117,6 +1119,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Flying Bro: das Schleuderspiel allein — siehe dort.
   flyingbroRouten(app, {
+    boostsAn: imUmfang(umfang, 'kisten'),
     db: deps.db,
     requireAccount,
     limitSchreiben: LIMIT_SCHREIBEN,
@@ -1610,6 +1613,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.send(await kisteKaufen(deps.db, accountId, art, Math.random, anfrage));
   });
 
+  /**
+   * Eine Boost-Karte aus dem Fach einsetzen. Die Zeit laeuft ab jetzt; von
+   * jeder Art wirkt hoechstens einer (409 `boostLaeuftSchon`, nichts
+   * abgebucht). Fehlercodes: 400 `boostUnbekannt`, 409 `boostNichtImVorrat`.
+   */
+  app.post('/api/kisten/boost/:art/einsetzen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    // Nur eine Zeichenkette in Form; ob es die Art gibt, entscheidet der Dienst gegen BOOST_ARTEN.
+    const { art } = z.object({ art: z.string().min(1).max(40) }).parse(request.params);
+    return reply.send(await boostEinsetzen(deps.db, accountId, art));
+  });
+
   const zielSchema = z.string().min(1).max(60).regex(/^[a-z0-9-]+$/);
 
   /** Joker auf ein Stueck derselben Stufe setzen. */
@@ -1643,7 +1658,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { questId } = z
         .object({ questId: z.string().min(1).max(40).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
-      return reply.send(await aufgabeAbholen(deps.db, accountId, questId));
+      return reply.send(await aufgabeAbholen(deps.db, accountId, questId, new Date(), imUmfang(umfang, 'kisten')));
     },
   );
 
@@ -1714,7 +1729,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         coins: z.number().int().min(0).max(500),
       })
       .parse(request.body);
-    return reply.send(await runnerCashout(deps.db, accountId, body.coins));
+    return reply.send(await runnerCashout(deps.db, accountId, body.coins, new Date(), imUmfang(umfang, 'kisten')));
   });
 
   /**
@@ -1731,9 +1746,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         muenzen: z.number().int().min(0).max(500),
         punkte: z.number().int().min(0).max(100_000),
         meter: z.number().int().min(0).max(100_000),
+        // Der Boost, den der Lauf sich anrechnen will; geprueft wird er im Dienst gegen den aktiven.
+        boost: z.string().max(32).optional(),
       })
       .parse(request.body);
-    const antwort = await runnerLauf(deps.db, accountId, body);
+    const antwort = await runnerLauf(deps.db, accountId, body, new Date(), imUmfang(umfang, 'kisten'));
     // Erst nach Pruefung und Verbuchung; ohne die Zahlen des Laufs (statistik.ts).
     zaehleFuer(accountId, 'runner_lauf');
     return reply.send(antwort);

@@ -154,6 +154,8 @@ export default {
   'spielart.kart.wolkeninsel.text': 'Sky town, rainbow bridge and a cannon that fires you to the cloud castle.',
   'spielart.kart.piratenbucht.name': 'Pirate Bay',
   'spielart.kart.piratenbucht.text': 'Harbour alleys, a glide across the bay, a lighthouse beach and right through the skull rock.',
+  'spielart.kart.burgnacht.name': 'Castle by Night',
+  'spielart.kart.burgnacht.text': 'The Castle Ring at blue hour: street lamps, glowing windows and headlights.',
   'spielart.kart.bergwerk.name': 'Mine',
   'spielart.kart.bergwerk.text': 'The long one: mountain village, a wooden bridge over the gorge, a banked curve in the cavern and a mountain pass with two hairpins.',
 } satisfies Woerterbuch;

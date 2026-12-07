@@ -47,6 +47,7 @@ import { einsatzVon, zahleAus, zieheEinsatz } from '../brojetons.js';
 import { verbucheBestleistungen } from '../bestleistung.js';
 import { spielZaehlen } from '../herkunft.js';
 import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
+import { xpMitBoost } from '../boosts.js';
 import { siegesKisteVergeben } from '../kisten-dienst.js';
 
 /**
@@ -1792,7 +1793,7 @@ export class PartyRuntime {
         )?.accountId;
         if (!accountId) continue;
         const basis = party.module.xpBasis?.(party.state)?.[standing.seat] ?? 0;
-        const xp = xpFuerPartie(basis, 0);
+        const xp = await xpMitBoost(this.db, accountId, xpFuerPartie(basis, 0), this.kistenAn);
         if (xp > 0) {
           await this.db
             .update(s.account)
@@ -1876,7 +1877,7 @@ export class PartyRuntime {
        * nichts, gibt es keine Punkte statt geratener.
        */
       const karten = party.module.xpBasis?.(party.state)?.[award.seat] ?? 0;
-      const xp = xpFuerPartie(karten, award.delta);
+      const xp = await xpMitBoost(this.db, accountId, xpFuerPartie(karten, award.delta), this.kistenAn);
       if (xp > 0) {
         await this.db
           .update(s.account)

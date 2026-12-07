@@ -56,6 +56,7 @@ import {
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { badRequest, conflict } from './errors.js';
+import { boostVerbrauchen, boostWirkt } from './boosts.js';
 import { FLYINGBRO_GOLDHELM, schenken } from './kosmetik.js';
 import { heute } from './truhen.js';
 import { gutschreiben, standVon } from './waehrung.js';
@@ -67,6 +68,8 @@ import { gutschreiben, standVon } from './waehrung.js';
 export interface FlyingbroLevelStand {
   sterne: number;
   bestpunkte: number;
+  /** Boost-Zeichen des Versuchs, der `bestpunkte` hielt (`zweites-leben`); null = ohne Boost. */
+  boost: string | null;
 }
 
 export interface FlyingbroAnsicht {
@@ -86,7 +89,7 @@ export interface FlyingbroAnsicht {
     restWiederholungen: number;
   };
   /** Ein Start ohne Meldung (App geschlossen, Netz weg) — `null`, wenn keiner offen ist. */
-  offenerStart: { levelId: string; hilfsmittel: string[] } | null;
+  offenerStart: { levelId: string; hilfsmittel: string[]; boost: string | null } | null;
 }
 
 /**
@@ -131,10 +134,10 @@ async function standGesperrt(tx: Db, accountId: string): Promise<StandZeile> {
 
 async function levelStand(db: Db, accountId: string): Promise<Record<string, FlyingbroLevelStand>> {
   const zeilen = await db
-    .select({ levelId: s.flyingbroLevel.levelId, sterne: s.flyingbroLevel.sterne, bestpunkte: s.flyingbroLevel.bestpunkte })
+    .select({ levelId: s.flyingbroLevel.levelId, sterne: s.flyingbroLevel.sterne, bestpunkte: s.flyingbroLevel.bestpunkte, boost: s.flyingbroLevel.bestBoost })
     .from(s.flyingbroLevel)
     .where(eq(s.flyingbroLevel.accountId, accountId));
-  return Object.fromEntries(zeilen.map((z) => [z.levelId, { sterne: z.sterne, bestpunkte: z.bestpunkte }]));
+  return Object.fromEntries(zeilen.map((z) => [z.levelId, { sterne: z.sterne, bestpunkte: z.bestpunkte, boost: z.boost }]));
 }
 
 async function tagStand(db: Db, accountId: string, tag: string): Promise<{ muenzen: number; wiederholungen: number }> {
@@ -168,7 +171,7 @@ async function ansicht(db: Db, accountId: string, zeile: StandZeile, jetzt: Date
       wiederholungen: t.wiederholungen,
       restWiederholungen: Math.max(0, MEILEN.wiederholungenJeTag - t.wiederholungen),
     },
-    offenerStart: zeile.start ? { levelId: zeile.start.levelId, hilfsmittel: [...zeile.start.hilfsmittel] } : null,
+    offenerStart: zeile.start ? { levelId: zeile.start.levelId, hilfsmittel: [...zeile.start.hilfsmittel], boost: zeile.start.boost ?? null } : null,
   };
 }
 
@@ -196,6 +199,8 @@ export interface FlyingbroStartAntwort {
   start: number;
   hilfsmittel: Hilfsmittel[];
   vorrat: Record<Hilfsmittel, number>;
+  /** Der beim Start verbrauchte Boost (`zweites-leben`), sonst null. */
+  boost: string | null;
 }
 
 /**
@@ -212,8 +217,9 @@ export interface FlyingbroStartAntwort {
 export async function flyingbroStart(
   db: Db,
   accountId: string,
-  eingabe: { levelId: string; hilfsmittel: readonly string[] },
+  eingabe: { levelId: string; hilfsmittel: readonly string[]; boost?: string },
   jetzt = new Date(),
+  boostsAn = true,
 ): Promise<FlyingbroStartAntwort> {
   const level = levelNach(eingabe.levelId);
   if (!level) throw badRequest('flyingbroLevelUnbekannt');
@@ -237,12 +243,20 @@ export async function flyingbroStart(
       vorrat[h] -= 1;
     }
 
-    const start: s.FlyingbroStart = { levelId: level.id, am: jetzt.getTime(), hilfsmittel: gewaehlt };
+    // Zweites Leben: Der Flug darf ihn sich nur anrechnen, wenn das Konto die
+    // Karte aktiv hat — sie ist dann mit dem Start verbraucht. Ein „Nochmal"
+    // desselben Levels behält, was schon bezahlt war (wie die Hilfsmittel), und
+    // bucht keine zweite Karte. Ohne aktive Karte zählt der Flug ohne Zeichen.
+    let boost: string | undefined = zeile.start?.levelId === level.id ? zeile.start.boost : undefined;
+    if (!boost && boostsAn && eingabe.boost === 'zweites-leben' && (await boostVerbrauchen(tx, accountId, 'zweites-leben', jetzt))) {
+      boost = 'zweites-leben';
+    }
+    const start: s.FlyingbroStart = { levelId: level.id, am: jetzt.getTime(), hilfsmittel: gewaehlt, ...(boost ? { boost } : {}) };
     await tx
       .update(s.flyingbroStand)
       .set({ vorrat, start, aktualisiert: jetzt })
       .where(eq(s.flyingbroStand.accountId, accountId));
-    return { levelId: level.id, start: start.am, hilfsmittel: gewaehlt, vorrat };
+    return { levelId: level.id, start: start.am, hilfsmittel: gewaehlt, vorrat, boost: boost ?? null };
   });
 }
 
@@ -264,6 +278,8 @@ export interface FlyingbroErgebnisAntwort {
   hubMuenzen: number;
   /** Mit diesem Versuch sind alle Sterne erreicht — der Goldhelm liegt jetzt im Kleiderschrank. */
   goldhelmNeu: boolean;
+  /** Der Boost dieses Versuchs (`zweites-leben`, beim Start verbraucht), sonst null. */
+  boost: string | null;
   stand: FlyingbroAnsicht;
 }
 
@@ -306,6 +322,7 @@ export async function flyingbroErgebnis(
   accountId: string,
   eingabe: { levelId: string; geschafft: boolean; punkte: number; verschossen: number; hilfsmittel?: readonly string[] },
   jetzt = new Date(),
+  boostsAn = true,
 ): Promise<FlyingbroErgebnisAntwort> {
   const tag = heute(jetzt);
   return inTransaktion(db, async (tx) => {
@@ -350,7 +367,7 @@ export async function flyingbroErgebnis(
     if (w.sterne > 0) {
       await tx
         .insert(s.flyingbroLevel)
-        .values({ accountId, levelId: level.id, sterne: w.sterne, bestpunkte: eingabe.punkte, erstmalsAm: jetzt })
+        .values({ accountId, levelId: level.id, sterne: w.sterne, bestpunkte: eingabe.punkte, bestBoost: start.boost ?? null, erstmalsAm: jetzt })
         .onConflictDoUpdate({
           target: [s.flyingbroLevel.accountId, s.flyingbroLevel.levelId],
           // Sterne und Bestpunkte getrennt nach oben: Beide sinken nie, und
@@ -359,6 +376,9 @@ export async function flyingbroErgebnis(
           // Sterne haben).
           set: {
             sterne: sql`greatest(${s.flyingbroLevel.sterne}, excluded.sterne)`,
+            // Das Boost-Zeichen gehoert zum Versuch, der die Bestpunkte haelt:
+            // Es wechselt nur mit ihnen (in SET sehen alle Ausdruecke den alten Wert).
+            bestBoost: sql`case when excluded.bestpunkte > ${s.flyingbroLevel.bestpunkte} then excluded.best_boost else ${s.flyingbroLevel.bestBoost} end`,
             bestpunkte: sql`greatest(${s.flyingbroLevel.bestpunkte}, excluded.bestpunkte)`,
           },
         });
@@ -402,7 +422,9 @@ export async function flyingbroErgebnis(
     // Der Weltbonus zaehlt nicht gegen die Tageskappe (flyingbro_tag), wird
     // aber in derselben Gutschrift ausgezahlt.
     const auszahlen = w.muenzen.gutschrift + w.muenzen.welt;
-    const hubMuenzen = auszahlen > 0 ? await gutschreiben(tx, accountId, 'coins', auszahlen) : (await standVon(tx, accountId)).coins;
+    // Münz-Boost: Hub-Münzen aus diesem Solospiel doppelt; die Kappen oben haben den Grundwert gezählt.
+    const verdoppelt = auszahlen > 0 && boostsAn && (await boostWirkt(tx, accountId, 'muenzen', jetzt));
+    const hubMuenzen = auszahlen > 0 ? await gutschreiben(tx, accountId, 'coins', verdoppelt ? auszahlen * 2 : auszahlen) : (await standVon(tx, accountId)).coins;
 
     const [nachher] = await tx.select().from(s.flyingbroStand).where(eq(s.flyingbroStand.accountId, accountId));
     return {
@@ -416,6 +438,7 @@ export async function flyingbroErgebnis(
       muenzen: w.muenzen,
       hubMuenzen,
       goldhelmNeu,
+      boost: start.boost ?? null,
       stand: await ansicht(tx, accountId, nachher!, jetzt),
     };
   });

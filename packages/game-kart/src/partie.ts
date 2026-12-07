@@ -25,7 +25,13 @@
  */
 
 /** Strecken, die das Modul kennt. Der Client baut sie selbst (strecken.ts). */
-export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] as const;
+/**
+ * `burgnacht`: der Burghof bei Nacht (07.12.2026) — gleiche Strecke, anderes Licht; für den Server eine eigene.
+ * In der Lobby ist er keine eigene Kachel, sondern „Tageszeit: Nacht“ unter dem Burghof (KartStreckenWahl).
+ */
+export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht'] as const;
+/** Woraus der Zufall zieht: jede Strecke einmal, die Nacht ist nur eine Fassung des Burghofs. */
+const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
 
 /**
@@ -38,7 +44,7 @@ export const ZUFALL = 'zufall';
 
 /** Die Strecke zu einer Saat. Aus der Saat und nicht aus Math.random: Ein Modul hat keinen eigenen Zufall. */
 export function streckeAusSaat(saat: number): Streckenname {
-  return STRECKEN[(saat >>> 0) % STRECKEN.length]!;
+  return ZUFALL_STRECKEN[(saat >>> 0) % ZUFALL_STRECKEN.length]!;
 }
 
 export interface KartRegeln {
