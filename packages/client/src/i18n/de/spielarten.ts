@@ -178,5 +178,5 @@ export default {
   'spielart.kart.piratenbucht.name': 'Piratenbucht',
   'spielart.kart.piratenbucht.text': 'Hafengassen, Gleitflug über die Bucht, Strand mit Leuchtturm und mitten durch den Totenkopffelsen.',
   'spielart.kart.bergwerk.name': 'Bergwerk',
-  'spielart.kart.bergwerk.text': 'Bergdorf, Serpentine, Holzbrücke über die Schlucht und eine Steilkurve in der Kaverne tief im Berg.',
+  'spielart.kart.bergwerk.text': 'Die lange Strecke: Bergdorf, Holzbrücke über die Schlucht, Steilkurve in der Kaverne und eine Passstraße mit zwei Kehren.',
 } satisfies Woerterbuch;

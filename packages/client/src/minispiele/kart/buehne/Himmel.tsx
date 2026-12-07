@@ -101,7 +101,24 @@ function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number): ShaderMateri
  * gemalte Himmel in den Abendverlauf gezogen wird (das Bucht-Panorama ist
  * schon abendlich gemalt).
  */
-export function Himmel({ mitte, abend, panorama = true, kurs = KURS, horizont, toenen = 1 }: { mitte: [number, number]; abend: Abendhimmel; panorama?: boolean; kurs?: Kurs3d; horizont?: number; toenen?: number }): React.JSX.Element {
+export function Himmel({
+  mitte,
+  abend,
+  panorama = true,
+  kurs = KURS,
+  horizont,
+  toenen = 1,
+  radius = 360,
+}: {
+  mitte: [number, number];
+  abend: Abendhimmel;
+  panorama?: boolean;
+  kurs?: Kurs3d;
+  horizont?: number;
+  toenen?: number;
+  /** Abstand des Panoramas zur Mitte. Fährt ein Kart näher als ~40 heran, steht die Windmühle groß neben der Fahrbahn. */
+  radius?: number;
+}): React.JSX.Element {
   const [bilder, setBilder] = useState<Texture[]>([]);
   useEffect(() => {
     // Über den Wolken gibt es kein Land am Horizont (Wolkeninsel): nur Kuppel und Wolkenmeer.
@@ -131,7 +148,7 @@ export function Himmel({ mitte, abend, panorama = true, kurs = KURS, horizont, t
       geladen.forEach((t) => t.dispose());
     };
   }, [panorama, kurs]);
-  const R = 360;
+  const R = radius;
   const teil = (2 * Math.PI) / Math.max(1, bilder.length);
   // Die Streifen sind 3378 × 639: auf ihrem Bogen bleibt das Seitenverhältnis gewahrt.
   const hoch = (R * teil) / 2 / (3378 / 639);

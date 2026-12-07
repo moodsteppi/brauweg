@@ -48,7 +48,7 @@ export interface KartRegeln {
 
 export const DEFAULT_REGELN: KartRegeln = { strecke: 'burghof', runden: 3 };
 
-/** Kürzeste glaubhafte Runde in Sekunden. Burghof, Wolkeninsel, Piratenbucht und Bergwerk dauern gut eine Minute, mit allen Abkürzungen und Schub über 45 s. */
+/** Kürzeste glaubhafte Runde in Sekunden. Burghof, Wolkeninsel und Piratenbucht dauern gut eine Minute, das Bergwerk gut 100 s; mit allen Abkürzungen und Schub keine unter 45 s. */
 export const RUNDE_MIN = 30;
 /** So lange wartet der Start höchstens auf Geräte, die nicht „bereit" melden. */
 export const BEREIT_MS = 25_000;
@@ -59,7 +59,8 @@ export const BEREIT_MS = 25_000;
  * Beginn fest, und keine Aktion schiebt sie auf. Ein Rennen dauert gut drei
  * Minuten, bis zu fünf Runden also gut sechs — darum je Runde 2,5 min und
  * 2 min dazu (drei Runden: 9,5 min). Fest 6 min hätten ein Fünf-Runden-Rennen
- * abgeschlossen, bevor es zu Ende war.
+ * abgeschlossen, bevor es zu Ende war. Das Bergwerk mit gut 100 s je Runde
+ * (Passstraße) bleibt unter den 2,5 min.
  */
 export function stillstandMs(runden: number): number {
   return (runden * 150 + 120) * 1000;
