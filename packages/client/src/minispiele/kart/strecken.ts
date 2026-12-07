@@ -421,16 +421,19 @@ export const PIRATENBUCHT: Streckenplan = {
     { x: 87, z: -370, y: 4.2 },
     { x: 100, z: -396, y: 5 },
     { x: 122, z: -410, y: 5.8 },
-    // Hängebrücke über die Schlucht.
-    { x: 143, z: -405, y: 7, breite: 11, art: 'bruecke' },
-    { x: 170, z: -399, y: 7.4 },
-    { x: 193, z: -402, y: 7.8 },
-    // Rampe hinauf zum Totenkopfmaul.
-    { x: 213, z: -412, y: 10, breite: 13, art: 'weg' },
-    { x: 226, z: -430, y: 12.5 },
-    // Durch den Totenkopf: Schatzhöhle mit Truhen. Schnurgerade, weil der Durchgang
+    // Hängebrücke über die Schlucht, schnurgerade aufs Totenkopfmaul zu: Man sieht den Schädel
+    // die ganze Brücke lang vor sich. Brücke, Zunge und Höhle liegen auf einer Linie (Richtung
+    // 0,970 / −0,243), weil Schädel und Höhlengang starre Modelle sind (buehne/maul.ts).
+    { x: 143, z: -415.75, y: 7, breite: 11, art: 'bruecke' },
+    { x: 162.39, z: -420.6, y: 7.4 },
+    { x: 181.79, z: -425.45, y: 7.8 },
+    // Die Zunge des Schädels ist die Rampe hinauf ins Maul (Robin, 07.12.2026). Die Höhen folgen
+    // ihrer gemessenen Oberkante (höchstens 0,17 daneben), sonst sänke man ein oder schwebte.
+    { x: 201.2, z: -430.3, y: 9.3, breite: 12, art: 'weg' },
+    { x: 220.6, z: -435.15, y: 11.4 },
+    // Durch den Schädel in die Schatzhöhle mit Truhen. Schnurgerade, weil der Durchgang
     // als gerader Schnitt im Felsmodell liegt (Buchtwelt) — eine Kurve stieße innen an den Fels.
-    { x: 240, z: -440, y: 13.5, breite: 14, art: 'tunnel' },
+    { x: 240, z: -440, y: 13.6, breite: 14, art: 'tunnel' },
     { x: 252, z: -443, y: 13.6 },
     { x: 264, z: -446, y: 13.7 },
     { x: 276, z: -449, y: 13.7 },
