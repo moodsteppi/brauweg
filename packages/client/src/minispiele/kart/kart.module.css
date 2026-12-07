@@ -659,3 +659,39 @@
 .warte li[data-bereit] em {
   color: #9ef0a2;
 }
+
+/* Falsche Richtung: ein Hinweisschild oben in der Mitte, unter Runde und Zeit. Es hängt schräg
+   und pendelt leicht — man soll es aus dem Augenwinkel sehen, nicht davon erschrecken. */
+.falsch {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(#ffd23f, #f5a300);
+  border: 3px solid #7a2b00;
+  box-shadow: 0 4px 0 #7a2b00, 0 8px 18px rgba(0, 0, 0, 0.35);
+  font-family: var(--k-anz);
+  font-size: 20px;
+  color: #7a2b00;
+  pointer-events: none;
+  transform-origin: 50% -30px;
+  animation: falschPendel 1.6s ease-in-out infinite;
+}
+.falsch svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+@keyframes falschPendel {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-3deg);
+  }
+  50% {
+    transform: translateX(-50%) rotate(3deg);
+  }
+}

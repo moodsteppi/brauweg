@@ -51,6 +51,13 @@ export interface Fahrer extends Itemstand {
    * Treffer, kein Item. Ob ihn etwas trifft, entscheidet sein eigenes Gerät.
    */
   fern: boolean;
+  /**
+   * Wie lange (Sekunden) das Kart schon gegen die Fahrtrichtung fährt. Ab einer Sekunde zeigt die
+   * Anzeige „Falsche Richtung" (Robin, 07.12.: nach einem Dreher merkt man es sonst erst am Platz).
+   */
+  falschUhr: number;
+  /** Hält der Mensch gerade „Zurückblicken"? Die Kamera dieses Fahrers schaut dann nach hinten. */
+  blickZurueck: boolean;
 }
 
 export interface Wuerfel {
@@ -152,6 +159,8 @@ function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, l
     ansageUhr: 0,
     abkuerzung: false,
     trefferPause: 0,
+    falschUhr: 0,
+    blickZurueck: false,
     fern: false,
   };
 }
@@ -328,9 +337,10 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       break;
     }
 
-    // Item zünden: der Spieler mit dem Knopf (Bremse halten = nach hinten), Bots mit Absicht.
+    // Item zünden: der Spieler mit dem Knopf (Bremse oder Zurückblicken halten = nach hinten), Bots mit Absicht.
+    f.blickZurueck = !f.bot && !imZiel && !!eigen.zurueck;
     if (imZiel) return;
-    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [hand ? hand.zuenden : zuenden && i === r.ich, !!eigen.bremse];
+    const [will, rueck] = f.bot ? botItemWahl(r, i, dt) : [hand ? hand.zuenden : zuenden && i === r.ich, !!eigen.bremse || !!eigen.zurueck];
     if (will) {
       const was = f.kreisel > 0 ? 'kreisel' : f.item;
       const vorher = itemZeichen(f);
@@ -342,6 +352,18 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
   });
 
   itemsSchritt(r, dt, ansagen);
+
+  // Falsche Richtung: Bewegungsrichtung (rückwärts zählt umgekehrt) gegen die Richtung der Hauptstrecke an
+  // dieser Stelle. Ab ~110° und nennenswertem Tempo läuft die Uhr; Stehen oder Drehen auf der Stelle nicht.
+  for (const f of r.fahrer) {
+    if (f.fern) continue;
+    const k = f.kart;
+    const q = r.strecke.proben[k.index];
+    const bewegt = Math.abs(k.tempo) > 2.5 && !k.luft;
+    const zieht = k.tempo >= 0 ? k.fahrt : k.fahrt + Math.PI;
+    const falsch = bewegt && q !== undefined && Math.abs(winkelDiff(zieht, Math.atan2(q.tz, q.tx))) > 1.9;
+    f.falschUhr = falsch ? f.falschUhr + dt : Math.max(0, f.falschUhr - dt * 3);
+  }
 
   // Windschatten: Wer im schmalen Kegel hinter einem anderen fährt, lädt; voll geladen gibt es Schub.
   for (const f of r.fahrer) {

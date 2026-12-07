@@ -57,6 +57,7 @@ export interface KartPad {
   drift: boolean;
   bremse: boolean;
   item: boolean;
+  zurueck: boolean;
 }
 
 /** Was ein Controller gerade fürs Kartrennen meldet, nach der eingestellten Belegung. */
@@ -69,6 +70,8 @@ export function kartVomPad(pad: Gamepad): KartPad {
     drift: gedrueckt(pad, b.drift!.pad),
     bremse: gedrueckt(pad, b.bremse!.pad),
     item: gedrueckt(pad, b.item!.pad),
+    // Fehlt die Aktion in einer alten gespeicherten Belegung, füllt `belegung` sie aus der Vorgabe.
+    zurueck: gedrueckt(pad, b.zurueck?.pad ?? []),
   };
 }
 
