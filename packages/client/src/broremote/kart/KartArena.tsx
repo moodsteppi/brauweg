@@ -15,8 +15,8 @@
  *   beigetreten, fahren sie wie ein Handy mit — eigener Ausschnitt, eigenes
  *   Kart. Gelesen werden sie hier je Bild (eingabe/pads.ts), nicht über den
  *   Raum: Sie hängen am Fernseher selbst.
- * - Der Raum (broremote-kern) setzt die Strecke in den Seed: Rest durch 3 —
- *   0 Burghof, 1 Wolkeninsel, 2 Piratenbucht.
+ * - Der Raum (broremote-kern) setzt die Strecke in den Seed: Rest durch 4 —
+ *   0 Burghof, 1 Wolkeninsel, 2 Piratenbucht, 3 Bergwerk.
  */
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -55,10 +55,10 @@ type Eigenschaften = {
 type Teilnehmer = { id: string; name: string; pad?: number };
 
 /** Reihenfolge der Strecken im Seed; die Lobby schickt den Index als `karte`. */
-const SEED_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht'] as const;
+const SEED_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] as const;
 /** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat (Rest durch 3, siehe broremote-kern). */
 export function streckeZumSeed(seed: number): (typeof SEED_STRECKEN)[number] {
-  return SEED_STRECKEN[(seed >>> 0) % 3]!;
+  return SEED_STRECKEN[(seed >>> 0) % SEED_STRECKEN.length]!;
 }
 
 const RUHE: Steuerung = { lenken: 0, drift: false, bremse: false, zuenden: false };

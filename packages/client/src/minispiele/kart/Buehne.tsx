@@ -16,6 +16,7 @@
  * - `Kamera` — Kamera und fester Takt (1/60 s, höchstens sechs Nachholschritte)
  * - `Wolkenwelt` — die ganze Welt der Wolkeninsel (statt Deko, Weide, Festschmuck, Rand)
  * - `Buchtwelt` — ebenso die Piratenbucht: Inselboden, Meer, Hafen, Strand, Dschungel, Totenkopffelsen
+ * - `Bergwelt` — ebenso das Bergwerk: Tal und Massiv, Schlucht, Stollen, Kaverne mit Glutgrube, Lorenbahn, Bergdorf
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
@@ -29,6 +30,7 @@ import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
 import { ABENDROT, GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
+import { Bergwelt } from './buehne/Bergwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
@@ -131,6 +133,8 @@ export function KartBuehne({
         <Wolkenwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : bucht ? (
         <Buchtwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : strecke.plan.welt === 'berg' ? (
+        <Bergwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
           <Deko strecke={strecke} />

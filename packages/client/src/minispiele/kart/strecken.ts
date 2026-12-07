@@ -482,4 +482,114 @@ export const PIRATENBUCHT: Streckenplan = {
   ],
 };
 
-export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL, piratenbucht: PIRATENBUCHT };
+/*
+ * Bergwerk (07.12.2026, für den ersten vollen Cup; Robin wählte „Bergwerk und Piratenbucht“).
+ * Rund 1.700 Einheiten.
+ *
+ * Bergdorf (Start) → Dorfgasse → Serpentinen den Hang hinauf, die Lorenbahn daneben
+ * (Fässer rollen vom Förderturm herab) → Holzbrücke über die Schlucht → Stollen in den
+ * Berg → Kaverne: halbe Steilkurve abwärts um die Glutgrube mit den Kristallen → Stollen
+ * hinaus → lange Abfahrt mit Hüpfer übers Lorengleis → zurück durchs Dorf.
+ *
+ * Die Kaverne ist eine Kuppel (Bergwelt) mit Löchern genau dort, wo die Stollen
+ * hineinführen. Ihre Steilkurve ist eine Wendel; die Querneigung steht auf jedem Punkt,
+ * weil `auffuellen` sie nicht weiterträgt.
+ */
+/** Stellen im Bergwerk-Plan (Index der Stützpunkte), damit Turbos und Würfel lesbar bleiben. */
+const BW = { gasse: 2, serpentine: 6, kehre: 9, hang: 11, bruecke: 15, stollen: 20, kaverne: 26, ausgang: 35, abfahrt: 38, dorf: 48 };
+/** Der Plan ist in runden Zahlen gezeichnet und dann gestreckt: Ungestreckt dauerte die Runde nur 60 s. */
+const BW_MASS = 1.12;
+const KAVERNE_ROH = { x: -10, z: -370, r: 36 };
+/** Mitte und Halbmesser der Kaverne (auch für die Kuppel in der Bergwelt), gestreckt wie der Plan. */
+export const KAVERNE = { x: KAVERNE_ROH.x * BW_MASS, z: KAVERNE_ROH.z * BW_MASS, r: KAVERNE_ROH.r * BW_MASS } as const;
+const STEILKURVE = wendel(KAVERNE_ROH.x, KAVERNE_ROH.z, KAVERNE_ROH.r, 90, 270, 9.6, 4, 22.5).map((p, i) => ({ ...p, neigung: 0.16, ...(i === 0 ? { art: 'mauer' as const, breite: 16 } : {}) }));
+
+export const BERGWERK: Streckenplan = {
+  kennung: 'bergwerk',
+  name: 'Bergwerk',
+  welt: 'berg',
+  breite: 13,
+  runden: 3,
+  abgrund: 0,
+  // Kein See, aber die Brückenpfeiler stehen auf „Wasser − 0,5“: so reichen sie bis auf den Schluchtgrund (−6).
+  wasser: -5.6,
+  punkte: ([
+    // Dorfplatz mit Start/Ziel, die Gerade zielt nach Norden auf den Berg.
+    { x: 0, z: 0, y: 0.3, breite: 20, art: 'platz' },
+    { x: 0, z: -36 },
+    // Dorfgasse: Fachwerkhäuser, eine Kurve nach Westen.
+    { x: -3, z: -66, breite: 13, art: 'stadt' },
+    { x: -18, z: -92 },
+    { x: -42, z: -104 },
+    { x: -70, z: -100 },
+    // Serpentinen: erst nach Westen hinauf, Kehre, dann nach Osten am Hang entlang.
+    { x: -98, z: -96, y: 0.8, art: 'weg' },
+    { x: -126, z: -104, y: 2.4 },
+    { x: -150, z: -122, y: 4.2 },
+    { x: -166, z: -144, y: 5.6 },
+    { x: -162, z: -170, y: 6.8 },
+    { x: -140, z: -184, y: 8 },
+    { x: -110, z: -190, y: 9.4 },
+    { x: -78, z: -194, y: 11 },
+    { x: -46, z: -198, y: 12.4 },
+    // Holzbrücke über die Schlucht.
+    { x: -22, z: -200, y: 13.2, breite: 11, art: 'bruecke' },
+    { x: 8, z: -203, y: 13.8 },
+    { x: 38, z: -205, y: 14.2 },
+    { x: 60, z: -210, y: 14.8, breite: 13, art: 'weg' },
+    { x: 78, z: -226, y: 15.6 },
+    // Stollen: geschwungen und abwärts in den Berg.
+    { x: 88, z: -248, y: 16, art: 'tunnel' },
+    { x: 90, z: -276, y: 15 },
+    { x: 80, z: -302, y: 13.4 },
+    { x: 60, z: -322, y: 11.6 },
+    { x: 36, z: -334, y: 10.2 },
+    // Kaverne: Der Stollen endet an der Kuppelwand, dann die halbe Steilkurve hinab.
+    { x: 14, z: -334, y: 9.9, breite: 16, art: 'mauer', neigung: 0.08 },
+    ...STEILKURVE,
+    // Stollen hinaus nach Osten. Er beginnt noch in der Kaverne (Abstand zur Mitte ~49 bei Kuppelrand ~54):
+    // Sonst läge zwischen Steilkurve und Stollenmund ein Stück offene Fahrbahn genau im Kuppelrand.
+    { x: 12, z: -407.5, y: 4.1, breite: 13, art: 'tunnel' },
+    { x: 22, z: -408, y: 4 },
+    { x: 50, z: -404, y: 3.8 },
+    // Abfahrt: lange Bögen zurück ins Tal, mittendrin der Hüpfer übers Lorengleis.
+    { x: 78, z: -394, y: 3.6, art: 'weg' },
+    { x: 110, z: -380, y: 3.4 },
+    { x: 138, z: -356, y: 3.1 },
+    { x: 150, z: -322, y: 2.8 },
+    { x: 152, z: -288, y: 2.5 },
+    { x: 148, z: -252, y: 2.2 },
+    { x: 140, z: -216, y: 1.9 },
+    { x: 128, z: -180, y: 1.6 },
+    { x: 112, z: -148, y: 1.3 },
+    { x: 92, z: -118, y: 1 },
+    // Zurück durchs Dorf zum Platz.
+    { x: 70, z: -90, y: 0.6, art: 'stadt' },
+    { x: 52, z: -60 },
+    { x: 40, z: -28 },
+    { x: 28, z: 2 },
+    { x: 16, z: 24 },
+    { x: 4, z: 30, y: 0.3, breite: 20, art: 'platz' },
+    { x: 0, z: 16 },
+  ] satisfies Stuetze[]).map((p) => ({ ...p, x: p.x * BW_MASS, z: p.z * BW_MASS })),
+  turbos: [
+    { bei: BW.hang + 2.5, quer: 0 },
+    { bei: BW.bruecke + 1, quer: 0 },
+    { bei: BW.abfahrt + 1.5, quer: -2.5 },
+    { bei: BW.abfahrt + 4.5, quer: 2.5 },
+    { bei: BW.dorf + 1.5, quer: 0 },
+  ],
+  wuerfel: [{ bei: BW.gasse + 0.5 }, { bei: BW.serpentine + 1.5 }, { bei: BW.bruecke + 3.5 }, { bei: BW.kaverne + 3 }, { bei: BW.abfahrt + 0.5 }, { bei: BW.dorf + 2.5 }],
+  schanzen: [
+    // Kuppe übers Lorengleis in der Abfahrt.
+    { bei: BW.abfahrt + 2.6, quer: 0, kraft: 0.9 },
+  ],
+  aufwinde: [],
+  hindernisse: [
+    // Fässer rollen vom Förderturm den Hang hinab quer über die Serpentine.
+    { art: 'fass', bei: BW.hang + 1.4, quer: -3, takt: 5, versatz: 0 },
+    { art: 'fass', bei: BW.hang + 1.4, quer: 3, takt: 5, versatz: 2.5 },
+  ],
+};
+
+export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL, piratenbucht: PIRATENBUCHT, bergwerk: BERGWERK };

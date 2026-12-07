@@ -285,7 +285,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       const o = rein ? q : a;
       // Piratenbucht: Die Höhle oben im Fels hat das Totenkopfmaul als Tor (Buchtwelt); ein Steinbogen davor
       // stünde mitten in den Zähnen. Das Hafentor unten behält seinen Bogen.
-      if (eigen && !wolke && o.y > 8) continue;
+      // Bergwerk: Die Mundlöcher haben Felsfront und Türstock aus Holz (Bergwelt), ein Burgtor passt dort nicht.
+      if (eigen && !wolke && (o.y > 8 || strecke.plan.welt === 'berg')) continue;
       out.push({ x: o.x, y: o.y, z: o.z, breit: o.halb * 2 + 3.2, dreh: -Math.atan2(o.tz, o.tx) });
     }
     return out;

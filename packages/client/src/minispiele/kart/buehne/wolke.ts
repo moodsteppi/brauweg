@@ -12,7 +12,7 @@ export const istWolke = (strecke: Strecke): boolean => strecke.plan.welt === 'wo
  * Insel im Meer)? Dann gibt es kein Burghof-Gelände, keine Seen und keine
  * Stützmauern bis 0 — die Fahrbahn liegt auf dem, was die Welt darunter baut.
  */
-export const eigeneWelt = (strecke: Strecke): boolean => strecke.plan.welt === 'wolke' || strecke.plan.welt === 'bucht';
+export const eigeneWelt = (strecke: Strecke): boolean => strecke.plan.welt === 'wolke' || strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg';
 
 /**
  * In welchem Abschnitt ein Tunnel liegt: die Art vor seiner Einfahrt. Auf der

@@ -170,11 +170,13 @@ export default {
   'spielart.partykiste.team.text': 'Zwei Lager, die Punkte zählen fürs Lager.',
   // Pinguin-Kartrennen: die Strecken als Spielarten (06.12.2026).
   'spielart.kart.zufall.name': 'Zufall',
-  'spielart.kart.zufall.text': 'Der Zufall wählt die Strecke: Burghof-Ring, Wolkeninsel oder Piratenbucht.',
+  'spielart.kart.zufall.text': 'Der Zufall wählt die Strecke: Burghof-Ring, Wolkeninsel, Piratenbucht oder Bergwerk.',
   'spielart.kart.burghof.name': 'Burghof-Ring',
   'spielart.kart.burghof.text': 'Durchs Burgtor, über den Wehrgang und quer über die Kuhweide.',
   'spielart.kart.wolkeninsel.name': 'Wolkeninsel',
   'spielart.kart.wolkeninsel.text': 'Himmelsstadt, Regenbogenbrücke und eine Kanone, die dich zur Wolkenburg schießt.',
   'spielart.kart.piratenbucht.name': 'Piratenbucht',
   'spielart.kart.piratenbucht.text': 'Hafengassen, Gleitflug über die Bucht, Strand mit Leuchtturm und mitten durch den Totenkopffelsen.',
+  'spielart.kart.bergwerk.name': 'Bergwerk',
+  'spielart.kart.bergwerk.text': 'Bergdorf, Serpentine, Holzbrücke über die Schlucht und eine Steilkurve in der Kaverne tief im Berg.',
 } satisfies Woerterbuch;
