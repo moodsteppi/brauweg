@@ -990,6 +990,50 @@ export function erreichbareFreie(
 }
 
 /**
+ * Die Sitze, die noch KONTAKT haben: mindestens ein freies Feld, das auch ein
+ * anderer Sitz erreicht. "Erreichen" wie in `erreichbareFreie`.
+ *
+ * Wer keinen Kontakt mehr hat, sitzt allein in seinem Revier — eingemauert,
+ * auch wenn darin noch Felder liegen. Genau das verbietet die gelockerte
+ * Mauerregel seit dem 07.12.2026 gegenueber ANDEREN (siehe
+ * `moeglicheBarrieren`, Teil c).
+ */
+export function sitzeMitKontakt(
+  partie: FillerPartie,
+  sitze: readonly number[],
+  sperren: ReadonlySet<string>,
+): Set<number> {
+  const { spalten, zeilen } = partie.regeln;
+  // Je freiem Feld der erste Sitz, der es erreicht hat; -1 heisst: noch keiner.
+  const erster: number[] = new Array(partie.besitzer.length).fill(-1);
+  const kontakt = new Set<number>();
+  for (const sitz of sitze) {
+    if ((partie.ausgeschieden ?? []).includes(sitz)) continue;
+    const gesehen = new Set<number>();
+    const rand: number[] = [];
+    for (let platz = 0; platz < partie.besitzer.length; platz++) {
+      if (partie.besitzer[platz] === sitz) rand.push(platz);
+    }
+    while (rand.length > 0) {
+      const platz = rand.pop()!;
+      for (const n of offeneNachbarn(platz, spalten, zeilen, sperren)) {
+        if (gesehen.has(n)) continue;
+        if (partie.besitzer[n] !== null) continue;
+        gesehen.add(n);
+        const vor = erster[n] ?? -1;
+        if (vor === -1) erster[n] = sitz;
+        else if (vor !== sitz) {
+          kontakt.add(sitz);
+          kontakt.add(vor);
+        }
+        rand.push(n);
+      }
+    }
+  }
+  return kontakt;
+}
+
+/**
  * Freie Felder, die IRGENDEIN Sitz noch erreichen kann.
  *
  * Gelaufen wird von allen Gebieten zugleich ueber freie Felder, nicht durch
@@ -1102,6 +1146,14 @@ export function mauernAmFeld(
  *   b. Kein ANDERER Sitz, der vorher noch ein freies Feld erreichte, steht
  *      danach ohne ein einziges da — die alte Einsperr-Regel, aber nur noch
  *      zugunsten der anderen.
+ *   c. Kein ANDERER Sitz, der vorher noch Kontakt hatte (ein freies Feld,
+ *      das auch ein Dritter erreicht), steht danach ohne da — kein Kaefig
+ *      (seit dem 07.12.2026, Niklas). b allein liess einen Gegner einmauern,
+ *      solange im Kaefig noch ein freies Feld lag: Er "erreichte" ja etwas,
+ *      nur eben nichts, um das noch jemand mit ihm spielte. Eingesperrt ist,
+ *      wer danach WENIGER erreicht als der Bauende — sonst hat der sich
+ *      selbst abgetrennt, und das bleibt erlaubt. Wer schon vorher allein
+ *      ist, blockiert keine Mauer — wie bei b.
  *
  * Erlaubt ist damit, einem Gegner einzelne Felder abzuriegeln, solange sie
  * noch jemand erreicht, und erlaubt ist auch, sich SELBST zu schwaechen oder
@@ -1145,11 +1197,26 @@ export function moeglicheBarrieren(
    */
   const andere = sitze.filter((s) => s !== sitz && (vorher.get(s) ?? 0) > 0);
   const irgendwerVorher = locker ? vonIrgendwemErreichbareFreie(partie, gesetzt) : 0;
-  const verboten = (probe: ReadonlySet<string>): boolean =>
-    locker
-      ? vonIrgendwemErreichbareFreie(partie, probe) < irgendwerVorher ||
-        andere.some((s) => erreichbareFreie(partie, s, probe) === 0)
-      : sitze.some((s) => erreichbareFreie(partie, s, probe) < (vorher.get(s) ?? 0));
+  // Teil c: nur die Anderen, die jetzt noch Kontakt haben, koennen ihn verlieren.
+  const kontaktVorher = locker ? sitzeMitKontakt(partie, sitze, gesetzt) : new Set<number>();
+  const mitKontakt = andere.filter((s) => kontaktVorher.has(s));
+  const verboten = (probe: ReadonlySet<string>): boolean => {
+    if (!locker) return sitze.some((s) => erreichbareFreie(partie, s, probe) < (vorher.get(s) ?? 0));
+    if (vonIrgendwemErreichbareFreie(partie, probe) < irgendwerVorher) return true;
+    if (andere.some((s) => erreichbareFreie(partie, s, probe) === 0)) return true;
+    if (mitKontakt.length === 0) return false;
+    const nachher = sitzeMitKontakt(partie, sitze, probe);
+    const verloren = mitKontakt.filter((s) => !nachher.has(s));
+    if (verloren.length === 0) return false;
+    /*
+     * Wer wen einsperrt, sagt erst die Groesse: Trennt eine Mauer zwei
+     * Reviere, verlieren BEIDE den Kontakt. Der Kaefig ist das kleinere —
+     * bleibt dem Bauenden weniger als dem Abgetrennten, hat er sich selbst
+     * eingesperrt, und das ist erlaubt (Teil b, "man darf Fehler machen").
+     */
+    const eigen = erreichbareFreie(partie, sitz, probe);
+    return verloren.some((s) => erreichbareFreie(partie, s, probe) < eigen);
+  };
   // 0 oder fehlend: keine Grenze je Feld (Build, aeltere Extreme-Tische).
   const jeFeld = partie.regeln.mauernJeFeld ?? 0;
   const platzFrei = (p: number): boolean =>
