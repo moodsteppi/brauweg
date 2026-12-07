@@ -28,11 +28,12 @@ import { NeutralToneMapping, PerspectiveCamera } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, BERGLUFT, GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, GeteilteSicht, Glanzlicht, LANDLUFT, WOLKENTAG } from './buehne/Glanzlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
+import { BurgAufsteller } from './buehne/Burgkulisse';
 import { Kulissenring } from './buehne/Kulisse';
 import { Items } from './buehne/Items';
 import { Rand } from './buehne/Rand';
@@ -49,6 +50,10 @@ import { KartKlang } from './klang';
 const BUCHT_STREIFEN = ['/golf/neu/piratenbucht/panorama-1.webp', '/kart/bucht/panorama-2.webp'] as const;
 const BERG_STREIFEN = ['/kart/berg/kulisse/panorama-1.webp', '/kart/berg/kulisse/panorama-2.webp'] as const;
 const BERG_RING = ['/kart/berg/kulisse/ring-1.webp', '/kart/berg/kulisse/ring-2.webp'] as const;
+// Burghof: eigenes Bauernland-Panorama ohne See (das alte Golf-Panorama hatte einen dunkelblauen See, der hart an
+// das hellblaue 3D-Wasser stieß, Robin 07.12.) und davor ein Ring aus Hügeln mit Kapelle, Mühle und Fachwerkhof.
+const BURG_STREIFEN = ['/kart/burg/kulisse/panorama-1.webp', '/kart/burg/kulisse/panorama-2.webp'] as const;
+const BURG_RING = ['/kart/burg/kulisse/ring-1.webp'] as const;
 import type { Rennen } from './rennen';
 
 export type { Anzeigestand, Steuerung };
@@ -121,11 +126,14 @@ export function KartBuehne({
   // Seit dem Kulissenring (07.12.) noch weiter hinaus: Der Ring steht 110 hinter dem fernsten Punkt (näher stand
   // eine bemalte Felswand wie ein Vorhang über der Abfahrt), das Panorama 100 dahinter.
   const panoramaWeit = strecke.plan.welt === 'berg' ? Math.min(950 - fernster, Math.max(360, fernster + 210)) : 360;
+  // Burghof: Der Ring steht auf dem Geländekamm (Gelaende.tsx, r 215–345), der seinen Fuß verdeckt; das Panorama
+  // 90 dahinter, damit beide beim Fahren gegeneinander wandern.
+  const burgRing = Math.max(335, fernster + 80);
   // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
   const wolke = strecke.plan.welt === 'wolke';
   const bucht = strecke.plan.welt === 'bucht';
   const berg = strecke.plan.welt === 'berg';
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : STIMMUNG;
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : LANDLUFT;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -156,8 +164,13 @@ export function KartBuehne({
           <Himmel mitte={mitte} abend={s.himmel} radius={panoramaWeit} toenen={0.2} streifen={BERG_STREIFEN} />
           <Kulissenring mitte={mitte} radius={fernster + 110} streifen={BERG_RING} hoehe={75} fuss={-10} />
         </>
+      ) : wolke ? (
+        <Himmel mitte={mitte} abend={s.himmel} panorama={false} radius={panoramaWeit} />
       ) : (
-        <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />
+        <>
+          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={BURG_STREIFEN} />
+          <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />
+        </>
       )}
       <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
@@ -173,6 +186,7 @@ export function KartBuehne({
           <WeideDeko strecke={strecke} />
           <Festschmuck strecke={strecke} />
           <Rand strecke={strecke} />
+          <BurgAufsteller strecke={strecke} mitte={mitte} ring={burgRing} />
         </>
       )}
       <Wuerfel rennen={rennen} />
