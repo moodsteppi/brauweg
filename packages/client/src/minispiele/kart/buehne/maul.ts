@@ -109,6 +109,8 @@ export function unterSchaedel(maul: Maul, x: number, z: number): boolean {
   // In Modellachsen: vorn = −t, quer = (−tz, tx).
   const vorn = -(dx * maul.tx + dz * maul.tz) / maul.mass;
   const quer = (-dx * maul.tz + dz * maul.tx) / maul.mass;
-  // Grundriss ±0,67 quer, ±0,8 längs (ohne Zunge, die vorn ab 0,45 schmal herausragt).
-  return Math.abs(quer) < 0.55 && vorn > -0.7 && vorn < 0.42;
+  // Grundriss ±0,67 quer, ±0,8 längs (ohne Zunge, die vorn ab 0,45 schmal herausragt). Nur bis zum
+  // Rachenende: Dahinter ist der Fels ausgeschnitten, und neben der Fahrbahn sah man sonst hinab
+  // auf den abgesenkten Boden (grüner Fleck im Rundgang, 07.12.2026).
+  return Math.abs(quer) < 0.55 && vorn > ANKER + 0.02 && vorn < 0.42;
 }
