@@ -673,4 +673,11 @@ export const BERGWERK: Streckenplan = {
   ],
 };
 
-export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL, piratenbucht: PIRATENBUCHT, bergwerk: BERGWERK };
+/**
+ * Burghof bei Nacht (Robin, 07.12.2026, nach dem Abend-Versuch: „machen das jetzt erstmal auch als Map rein und
+ * Scheinwerfer einbauen“): dieselbe Strecke in der blauen Stunde — Laternen, leuchtende Fenster, Scheinwerfer.
+ * Nur Licht und Kulisse sind anders; deshalb kein eigener Plan, sondern der Burghof mit `nacht`.
+ */
+export const BURGHOF_NACHT: Streckenplan = { ...BURGHOF_RING, kennung: 'burgnacht', name: 'Burghof bei Nacht', nacht: true };
+
+export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL, piratenbucht: PIRATENBUCHT, bergwerk: BERGWERK, burgnacht: BURGHOF_NACHT };

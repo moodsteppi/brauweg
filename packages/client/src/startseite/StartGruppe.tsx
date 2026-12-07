@@ -18,6 +18,7 @@ import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
 import { istNeueSpielart } from '../minispiele/golf/neu/filter';
 import { Abschnitt, artZeichen, Chipwahl, Kachelwahl, Regelkacheln } from './Einstellungsteile';
 import { liesGedaechtnis, merkeRegeln, zuletzt } from './regelgedaechtnis';
+import { KartStreckenWahl } from './KartStreckenWahl';
 import { SchachModusWahl } from './SchachModusWahl';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
@@ -1510,6 +1511,8 @@ export function ModusBlatt({
             <PokerModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('easypoker', id)}/>
           ) : gewaehlt.spiel === 'brochess' ? (
             <SchachModusWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('brochess', id)}/>
+          ) : gewaehlt.spiel === 'kart' ? (
+            <KartStreckenWahl art={art} verfuegbar={gewaehlt.arten.map(a => a.id)} onWahl={id => artWaehlen('kart', id)}/>
           ) : gewaehlt.spiel === 'golf' ? (
             <Abschnitt zeichen="⛳" titel="Kurs" rechts={reise ? `${sterne} ★` : undefined}>
               <Kachelwahl label="Kurs" gewaehlt={art} onWahl={kursWaehlen} kacheln={gewaehlt.arten.map(a => {
@@ -1533,7 +1536,7 @@ export function ModusBlatt({
                   : [])]}/>
             </Abschnitt>
           ))}
-          {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && <div className="sg-artvorschau" aria-live="polite">
+          {art && mitVorschau && wahl.spiel !== 'easypoker' && wahl.spiel !== 'brochess' && wahl.spiel !== 'kart' && <div className="sg-artvorschau" aria-live="polite">
             {/* Farbduell zeigt sein Brett seit dem 06.12.2026 in jeder Kachel darüber
                 (`fillerBrett`). Ein zweites, kaum größeres Brett hier wäre nur dieselbe
                 Zeichnung noch einmal und schöbe den Erklärtext in eine schmale Spalte —

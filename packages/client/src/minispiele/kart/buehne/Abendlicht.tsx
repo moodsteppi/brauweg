@@ -34,6 +34,7 @@ import {
   Points,
   PointsMaterial,
   Quaternion,
+  SpotLight,
   SpriteMaterial,
   Vector3,
 } from 'three';
@@ -41,6 +42,7 @@ import {
 import type { Scharteil } from '../../golf/neu/stoffe';
 import type { Rennen } from '../rennen';
 import { lageAuf, type Strecke } from '../strecke';
+import { type Anzeigeort, anzeigeOrt } from './Karts';
 import { QUALITAET } from './qualitaet';
 
 /** Laternenglas im Modell `laterne.glb` (Höhe 1): am Arm 0,2 vor dem Mast, auf halber Höhe (vermessen 07.12.). */
@@ -257,3 +259,121 @@ export function Abenddaemmer({ nacht }: { nacht: string }): null {
   }, [scene, nacht]);
   return null;
 }
+
+/** Scheinwerfer im Kart (kart.glb, vorn = +x): Stoßstange bei x 1,28, Lampen links/rechts auf 0,5. */
+const LAMPE = { vor: 1.3, hoch: 0.75, seite: 0.5 };
+const KALT = new Color('#fff1d6');
+/** Wie weit vor dem Kart der Lichtfleck liegt und wie groß er ist (Breite × Länge). */
+const FLECK = { vor: 10, breit: 6, lang: 14 };
+const BALKEN = { lang: 9, radius: 2.3, neigung: 0.1 };
+
+/**
+ * Scheinwerfer für alle Karts, nur nachts: zwei Glühpunkte an der Front (Bloom macht den Hof), ein
+ * schwacher Lichtbalken nach vorn und ein Lichtfleck auf der Fahrbahn — wie die Laternen drei
+ * Zeichenaufrufe für alle Karts. Dazu ein echtes Spotlicht nur am eigenen Kart (ab Stufe mittel): Erst
+ * das macht Hauswände und Banden sichtbar hell, wenn man auf sie zufährt. Für alle Karts wäre es zu teuer.
+ */
+export function Scheinwerfer({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
+  const zahl = rennen.current.fahrer.length;
+  const teile3 = useMemo(() => {
+    const punkt = rundVerlauf(0.2);
+    const fleck = rundVerlauf(0.35);
+    const kegel = kegelVerlauf();
+    const pg = new BufferGeometry();
+    pg.setAttribute('position', new BufferAttribute(new Float32Array(zahl * 2 * 3), 3));
+    const pm = new PointsMaterial({ map: punkt, color: KALT.clone().multiplyScalar(3), size: 0.6, sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: false });
+    const punkte = new Points(pg, pm);
+    punkte.frustumCulled = false;
+    // Balken: Kegel mit der Spitze an der Front. ConeGeometry steht längs +y mit der Spitze oben; gedreht so,
+    // dass die Spitze am Ursprung liegt und der Kegel nach +x aufgeht.
+    const kg = new ConeGeometry(BALKEN.radius, BALKEN.lang, 16, 1, true).translate(0, -BALKEN.lang / 2, 0).rotateZ(Math.PI / 2);
+    // Etwas flacher als rund: Scheinwerfer leuchten breit und nicht in den Himmel.
+    kg.scale(1, 0.55, 1);
+    const km = new MeshBasicMaterial({ map: kegel, color: KALT.clone().multiplyScalar(0.3), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true });
+    const balken = new InstancedMesh(kg, km, zahl);
+    balken.frustumCulled = false;
+    const fg = new PlaneGeometry(FLECK.lang, FLECK.breit).rotateX(-Math.PI / 2);
+    const fm = new MeshBasicMaterial({ map: fleck, color: KALT.clone().multiplyScalar(1.6), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -2 });
+    const flecken = new InstancedMesh(fg, fm, zahl);
+    flecken.frustumCulled = false;
+    return { punkte, balken, flecken, weg: [punkt, fleck, kegel, pg, pm, kg, km, fg, fm] };
+  }, [zahl]);
+  useEffect(() => () => teile3.weg.forEach((d) => d.dispose()), [teile3]);
+
+  const spot = useMemo(() => {
+    if (QUALITAET.stufe === 'niedrig') return null;
+    const s = new SpotLight(KALT, 0, 40, 0.5, 0.6, 1);
+    return s;
+  }, []);
+  const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
+  // Je Kart die letzte Probe unter dem Fleck: Die Suche fängt dort an statt bei der ganzen Strecke.
+  const hinweise = useMemo<number[]>(() => [], []);
+  useFrame(() => {
+    const r = rennen.current;
+    const pos = teile3.punkte.geometry.getAttribute('position') as BufferAttribute;
+    r.fahrer.forEach((f, i) => {
+      const k = f.kart;
+      anzeigeOrt(k, ort);
+      const vx = Math.cos(ort.rich);
+      const vz = Math.sin(ort.rich);
+      // Rechte Seite des Karts (vorn +x, Drehung −rich um y): (−sin, cos).
+      const fx = ort.x + vx * LAMPE.vor;
+      const fz = ort.z + vz * LAMPE.vor;
+      const y = ort.y + LAMPE.hoch;
+      pos.setXYZ(i * 2, fx - vz * LAMPE.seite, y, fz + vx * LAMPE.seite);
+      pos.setXYZ(i * 2 + 1, fx + vz * LAMPE.seite, y, fz - vx * LAMPE.seite);
+      Q.setFromAxisAngle(OBEN, -ort.rich);
+      // Leicht nach unten, damit der Balken vorn auf der Fahrbahn ausläuft.
+      Q2.setFromAxisAngle(VORNE_Z, -BALKEN.neigung);
+      Q.multiply(Q2);
+      P.set(fx, y - 0.1, fz);
+      teile3.balken.setMatrixAt(i, ort.rettung >= 0 ? WEG : M.compose(P, Q, EINS));
+      // Fleck nur am Boden: In der Luft läge er wie ein Teppich unter dem springenden Kart.
+      const ueber = ort.y - k.boden;
+      if (ort.rettung >= 0 || ueber > 0.6) teile3.flecken.setMatrixAt(i, WEG);
+      else {
+        // Fahrbahnhöhe dort, wo der Fleck liegt — nicht die unter dem Kart: Vor einer ansteigenden Brücke lag er
+        // sonst unter der Fahrbahn und war weg. Fällt sie vorn ab (Kuppe), bleibt er auf Kart-Höhe in der Luft
+        // stehen, und das sähe man; dann lieber aus.
+        const px = ort.x + vx * FLECK.vor;
+        const pz = ort.z + vz * FLECK.vor;
+        const l = lageAuf(r.strecke, px, pz, hinweise[i] ?? -1, k.boden);
+        hinweise[i] = l.index;
+        Q.setFromAxisAngle(OBEN, -ort.rich);
+        P.set(px, Math.max(l.y, k.boden - 1.5) + 0.08, pz);
+        teile3.flecken.setMatrixAt(i, M.compose(P, Q, EINS));
+      }
+      if (spot && i === r.ich) {
+        spot.position.set(fx, y + 1.2, fz);
+        spot.target.position.set(ort.x + vx * 12, k.boden, ort.z + vz * 12);
+        spot.intensity = ort.rettung >= 0 ? 0 : 60;
+      }
+    });
+    pos.needsUpdate = true;
+    teile3.balken.instanceMatrix.needsUpdate = true;
+    teile3.flecken.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group>
+      <primitive object={teile3.punkte} />
+      <primitive object={teile3.balken} />
+      <primitive object={teile3.flecken} />
+      {spot && (
+        <>
+          <primitive object={spot} />
+          <primitive object={spot.target} />
+        </>
+      )}
+    </group>
+  );
+}
+
+const OBEN = new Vector3(0, 1, 0);
+const VORNE_Z = new Vector3(0, 0, 1);
+const EINS = new Vector3(1, 1, 1);
+const P = new Vector3();
+const Q = new Quaternion();
+const Q2 = new Quaternion();
+const M = new Matrix4();
+const WEG = new Matrix4().makeScale(0, 0, 0);
