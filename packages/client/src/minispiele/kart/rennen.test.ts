@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, onlineRennen, plaetze, rennenSchritt } from './rennen';
+import { fassStapel } from './hindernisse';
+import { fahrLage } from './physik';
 import { PROBE_RING as BURGHOF, baueStrecke } from './strecke';
+import { BERGWERK } from './strecken';
 
 const strecke = baueStrecke(BURGHOF);
 const DT = 1 / 60;
@@ -118,5 +121,23 @@ describe('Skins', () => {
       0,
     );
     expect(r.fahrer.map((f) => f.figur)).toEqual(['basis', 'lebkuchen', 'astronaut']);
+  });
+
+  it('wer in den Fässerstapel fährt, wird herausgeschoben und hängt nicht im Dreher fest', () => {
+    // Robin, 07.12.: Dreher, Pause vorbei, noch im Stapel, nächster Dreher — immer wieder.
+    const berg = baueStrecke(BERGWERK);
+    const h = berg.hindernisse.find((x) => x.plan.art === 'fass')!;
+    expect(h).toBeDefined();
+    const r = neuesRennen(berg);
+    r.zeit = COUNTDOWN + 5;
+    const ich = r.fahrer[r.ich]!;
+    const p = fassStapel(h, berg);
+    Object.assign(ich.kart, { x: p.x, z: p.z, y: p.y, boden: p.y, vy: 0, luft: false, tempo: 10 });
+    rennenSchritt(r, STILL, false, DT);
+    expect(ich.trefferPause).toBeGreaterThan(0);
+    const fl = fahrLage(berg, ich.kart, ich.kart.x, ich.kart.z);
+    // Draußen: Nach der Trefferpause trifft der Stapel nicht gleich wieder.
+    const d = Math.hypot(fl.s - p.s, fl.lage.quer - p.q);
+    expect(d).toBeGreaterThan(p.r + 0.6);
   });
 });

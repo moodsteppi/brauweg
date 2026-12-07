@@ -215,6 +215,45 @@ function ansagen(f: Fahrer, text: string): void {
   f.ansageUhr = 1.4;
 }
 
+/**
+ * Schiebt das Kart nach einem Treffer aus allem Stehenden heraus (Fässerstapel, geparkte Sperre). Robin
+ * (07.12.): In Fässer gefahren, Dreher, nach der Trefferpause steckte man noch drin, nächster Dreher — immer
+ * wieder, und rückwärts kam man auch nicht weg. Der Stapel schob gar nicht, die Sperre nur 1,6 zurück, was
+ * von der Seite oder schräg nicht reichte. Jetzt auf dem kürzesten Weg hinaus, bis es nicht mehr trifft.
+ */
+function herausschieben(r: Rennen, k: Kart, h: Rennen['strecke']['hindernisse'][number]): void {
+  const L = r.strecke.laenge;
+  const umlauf = (d: number) => (d > L / 2 ? d - L : d < -L / 2 ? d + L : d);
+  for (let n = 0; n < 6; n += 1) {
+    const st = hindernisStand(h, r.strecke, r.zeit);
+    const fl = fahrLage(r.strecke, k, k.x, k.z);
+    if (!trifft(h, st, r.strecke, fl.s, fl.lage.quer, k.y)) return;
+    let ds = 0;
+    let dq = 0;
+    if (h.plan.art === 'fass') {
+      // Nur der feste Stapel; ein rollendes Fass rollt von selbst weiter.
+      const p = fassStapel(h, r.strecke);
+      const a = umlauf(fl.s - p.s);
+      const b = fl.lage.quer - p.q;
+      const d = Math.hypot(a, b);
+      if (d > p.r + 0.6) return;
+      const weg = p.r + 0.9 - d;
+      ds = d > 0.01 ? (a / d) * weg : -weg;
+      dq = d > 0.01 ? (b / d) * weg : 0;
+    } else if (h.plan.art === 'parkt') {
+      const a = umlauf(fl.s - st.s);
+      const b = fl.lage.quer - st.q;
+      const tiefS = st.laengs + 0.7 - Math.abs(a);
+      const tiefQ = st.quer + 0.7 - Math.abs(b);
+      if (tiefS <= tiefQ) ds = (a >= 0 ? 1 : -1) * (tiefS + 0.3);
+      else dq = (b >= 0 ? 1 : -1) * (tiefQ + 0.3);
+    } else return;
+    // Rechts = Normale (−tz, tx), wie in lageAusProbe.
+    k.x += fl.lage.tx * ds - fl.lage.tz * dq;
+    k.z += fl.lage.tz * ds + fl.lage.tx * dq;
+  }
+}
+
 /** Ein Platz am Online-Tisch, so wie der Bildschirm ihn aus der Sitzliste kennt. */
 export interface Startplatz {
   name: string;
@@ -339,6 +378,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
         k.tempo *= 0.4;
         ansagen(f, t === 'fass' ? 'Fass!' : 'Heuwagen!');
       }
+      herausschieben(r, k, h);
       break;
     }
 
