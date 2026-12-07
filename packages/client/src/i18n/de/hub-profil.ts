@@ -42,6 +42,7 @@ export default {
   'profil.trophaeen.leer': 'Noch keine Partie gespielt.',
   'profil.trophaeen.zeile': '{partien} Partien · {siege} Siege',
   'profil.trophaeen.hinweis': 'Trophäen gibt es auch gegen Bots - nur nicht, wenn ein Gast mitspielt oder Training an ist.',
+  'profil.trophaeen.hinweisKisten': 'Trophäen gibt es in jeder Partie mit anderen - nur nicht, wenn du bewusst gegen Bots spielst oder Training an ist.',
   'profil.konto.titel': 'Konto',
   'profil.konto.sichern': 'Konto sichern',
   'profil.konto.gast': 'Du spielst als Gast',

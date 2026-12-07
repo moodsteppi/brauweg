@@ -27,6 +27,8 @@ export default {
   'spielerprofil.zeile': '{partien} gewertet · {siege} Siege',
   'spielerprofil.trophaeenHinweis':
     'Trophäen gibt es auch gegen Bots - nur nicht, wenn ein Gast mitspielt oder Training an ist.',
+  'spielerprofil.trophaeenHinweisKisten':
+    'Trophäen gibt es in jeder Partie mit anderen - nur nicht, wenn bewusst gegen Bots gespielt wird oder Training an ist.',
   'spielerprofil.melden.knopf': 'Melden oder blockieren',
   'spielerprofil.melden.blockiert': 'Blockiert · Melden oder aufheben',
   'spielerprofil.marke.selbst': 'Das bist du',

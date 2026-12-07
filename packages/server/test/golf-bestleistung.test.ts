@@ -94,7 +94,8 @@ test('Golf am Tisch ohne Gast: je Konto und Bahn eine Zeile, Richtung tief, der 
   assert.equal(wert(bert, 1), 1);
 });
 
-test('Golf mit einem Gast am Tisch traegt fuer niemanden ein', async (t) => {
+// Alte Regel (ohne Umfang `kisten`): Seit dem Kisten-Rework zaehlen Gaeste wieder.
+test('alte Regel: Golf mit einem Gast am Tisch traegt fuer niemanden ein', async (t) => {
   const c = await ctx();
   t.after(() => c.close());
   const { accountId: anna } = await createVerifiedAccount(c, 'Anna');
@@ -107,14 +108,14 @@ test('Golf mit einem Gast am Tisch traegt fuer niemanden ein', async (t) => {
   // Das Modul meldet trotzdem — ob der Tisch zaehlt, weiss es nicht und soll es nicht wissen.
   assert.ok(golf.standings(partie).some((st) => 'bestleistungen' in st));
 
-  const n = await verbucheBestleistungen(
-    c.db,
-    ende(tisch.id, partie, [
+  const n = await verbucheBestleistungen(c.db, {
+    ...ende(tisch.id, partie, [
       { index: 0, accountId: anna },
       { index: 1, accountId: gast.accountId },
       { index: 2, accountId: null },
     ]),
-  );
+    kistenRegel: false,
+  });
   assert.equal(n, 0);
   assert.equal((await c.db.select().from(s.bestleistung)).length, 0);
 });

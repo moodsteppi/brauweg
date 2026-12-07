@@ -886,7 +886,7 @@ function ProfilTab({
               (`countsForRanking` in tables/service.ts); ausgenommen sind nur
               Gäste am Tisch und Training. */}
           <p className="hb-klein hb-ohne-rand">
-            {t('profil.trophaeen.hinweis')}
+            {t(imUmfang('kisten') ? 'profil.trophaeen.hinweisKisten' : 'profil.trophaeen.hinweis')}
           </p>
         </section>
 

@@ -1403,6 +1403,8 @@ export class Gateway {
             standings: this.runtime.standings(party),
             seats,
             trophies: party.awards,
+            gewertet: party.gewertet,
+            kisten: party.kisten,
           }
         : null;
       return {

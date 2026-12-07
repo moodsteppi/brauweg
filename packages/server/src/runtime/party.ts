@@ -25,6 +25,7 @@ import { requireModule } from '../games/registry.js';
 import {
   countsForRanking,
   isReadyToStart,
+  wertungVon,
   pauseTable,
   resumeTable,
   istUebungstisch,
@@ -46,6 +47,25 @@ import { einsatzVon, zahleAus, zieheEinsatz } from '../brojetons.js';
 import { verbucheBestleistungen } from '../bestleistung.js';
 import { spielZaehlen } from '../herkunft.js';
 import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
+import { siegesKisteVergeben } from '../kisten-dienst.js';
+
+/**
+ * So lange darf eine Sieges-Kiste das Partie-Ende aufhalten. Die Transaktion
+ * selbst gibt nach 2 s Sperrwarten auf (`lock_timeout`); diese Frist fängt
+ * den Rest ab, etwa einen erschöpften Verbindungspool. Läuft sie ab, geht die
+ * Schlussmeldung ohne Kiste raus — kommt die Kiste danach doch noch an, steht
+ * sie im Regal, nur der Hinweis am Tisch fehlt.
+ */
+const KISTEN_FRIST_MS = 4_000;
+
+function mitFrist<T>(arbeit: Promise<T>, ms: number): Promise<T> {
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<never>((_, nein) => {
+    uhr = setTimeout(() => nein(new Error(`Frist von ${ms} ms abgelaufen`)), ms);
+    uhr.unref?.();
+  });
+  return Promise.race([arbeit, frist]).finally(() => clearTimeout(uhr));
+}
 
 /** Die Menschen eines Tisches fuer den Team-Abzug der Statistik (src/teamkonten.ts). */
 function menschenAm(party: LiveParty): (string | null)[] {
@@ -218,6 +238,22 @@ export interface LiveParty {
    * keine.
    */
   awards: readonly { seat: number; delta: number; reason: string }[];
+  /**
+   * Zaehlt die Partie fuer die Rangliste (`countsForRanking`), festgestellt
+   * beim Start. Geht in die Partienachricht, damit der Bildschirm die
+   * −10-Warnung nur dort zeigt, wo die Strafe auch gebucht wird.
+   */
+  gewertet: boolean;
+  /** Bewusst gegen Bots angelegt (`botTisch`): schlechtere Kisten-Verteilung. */
+  botTisch: boolean;
+  /** Trainingstisch (Regelsatz `training`): keine Wertung und keine Kisten. */
+  training: boolean;
+  /**
+   * Sieges-Kisten nach Partie-Ende, je Sitz: welche Art, oder `voll`, wenn
+   * das Regal keinen Platz mehr hatte. Wie `awards` am Objekt, damit der
+   * Rundruf sie ans Partie-Ende haengen kann.
+   */
+  kisten: readonly { seat: number; art?: string; voll?: boolean }[];
 }
 
 /**
@@ -303,6 +339,12 @@ export class PartyRuntime {
    * Kalender nicht kennen muss. Ein Fehler darin darf die Wertung nie stören.
    */
   beiSieg: ((accountId: string, gameId: string) => Promise<void>) | null = null;
+  /**
+   * Kisten-Rework an (Umfang `kisten`, src/umfang.ts): Sieges-Kisten am
+   * Partie-Ende und die neue Trophaeen-Regel. Von aussen gesetzt (index.ts),
+   * wie `beiSieg`. Vorgabe an, wie auf staging und in jedem Test.
+   */
+  kistenAn = true;
 
   constructor(
     private readonly db: Db,
@@ -510,6 +552,8 @@ export class PartyRuntime {
       finished: false,
       abrechnungLaeuft: false,
       awards: [],
+      ...(await this.wertung(tableId)),
+      kisten: [],
     };
 
     this.live.set(tableId, liveParty);
@@ -608,6 +652,8 @@ export class PartyRuntime {
       finished: module.isFinished(state),
       abrechnungLaeuft: false,
       awards: [],
+      ...(await this.wertung(tableId)),
+      kisten: [],
     };
 
     this.live.set(tableId, liveParty);
@@ -1502,10 +1548,16 @@ export class PartyRuntime {
         .set({ status: 'finished' })
         .where(eq(s.gameTable.id, party.tableId));
 
+      // Die Wertung frisch lesen, nicht die vom Partiebeginn: Sichert ein Gast
+      // unterwegs sein Konto, ändert sich unter der alten Regel, ob der Tisch
+      // zählt. Die Partienachricht soll sagen, was gebucht wird (codex-Prüfung
+      // zu #710).
+      Object.assign(party, await this.wertung(party.tableId));
       await this.awardTrophies(party, standings);
       await this.countStats(party, standings);
       await this.recordWar(party, standings);
       await this.countQuests(party, standings);
+      await this.vergibKisten(party, standings, ausgang);
       await this.recordBestleistungen(party, standings);
       await this.herkunftZaehlen(party, 'partien', 1);
     } finally {
@@ -1608,6 +1660,7 @@ export class PartyRuntime {
         seats: party.seats,
         standings,
         segments: party.module.completedSegments?.(party.state) ?? [],
+        kistenRegel: this.kistenAn,
       });
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -1659,11 +1712,62 @@ export class PartyRuntime {
     }
   }
 
+  /**
+   * Sieges-Kisten: Platz 1 einer zu Ende gespielten Partie mit Platzierung
+   * bekommt eine Kiste ins Regal (Robin, 07.12.2026: „in allen Spielen mit
+   * Platzierung"). Bei Gleichstand oder im Team jeder auf Platz 1.
+   *
+   * Keine Kiste gibt es fuer abgebrochene Partien, Uebungsrunden und
+   * Training (dort gibt es auch keine Wertung), fuer Hausspieler und fuer
+   * wer den Tisch verlassen hat. Bot-Tische bekommen eine, aber aus der
+   * schlechteren Verteilung.
+   *
+   * Fehler werden protokolliert und verschluckt, wie bei den Aufgaben: Eine
+   * fehlende Kiste ist ein Aergernis, ein haengendes Partie-Ende ein Ausfall.
+   */
+  private async wertung(tableId: string): Promise<Pick<LiveParty, 'gewertet' | 'botTisch' | 'training'>> {
+    const { gewertet, botTisch, training } = await wertungVon(this.db, tableId, this.kistenAn);
+    return { gewertet, botTisch, training };
+  }
+
+  /**
+   * Vergibt die Sieges-Kisten. Läuft im Partie-Ende, das erst danach seine
+   * Schlussmeldung schickt — deshalb jede Kiste mit Frist (`KISTEN_FRIST_MS`).
+   */
+  private async vergibKisten(
+    party: LiveParty,
+    standings: readonly PartyStanding[],
+    ausgang: Ausgang,
+  ): Promise<void> {
+    if (!this.kistenAn || ausgang !== 'abgeschlossen' || party.uebung || standings.length < 2) return;
+    if (party.training) return;
+    const verteilung = party.botTisch ? 'bots' : 'menschen';
+    const ergebnis: { seat: number; art?: string; voll?: boolean }[] = [];
+    for (const standing of standings) {
+      if (standing.place !== 1 || standing.left || party.leftSeats.has(standing.seat)) continue;
+      const platz = party.seats.find((seat) => seat.index === standing.seat);
+      if (!platz?.accountId || platz.permanentBot) continue;
+      try {
+        // An Partie und Sitz gebunden: Eine zweite Abrechnung bringt keine zweite Kiste.
+        // Die Frist hält das Partie-Ende frei, auch wenn die Datenbank nicht antwortet.
+        const kiste = await mitFrist(
+          siegesKisteVergeben(this.db, platz.accountId, verteilung, `sieg:${party.partyId}:${standing.seat}`),
+          KISTEN_FRIST_MS,
+        );
+        ergebnis.push('voll' in kiste ? { seat: standing.seat, voll: true } : { seat: standing.seat, art: kiste.art });
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(`Sieges-Kiste an Tisch ${party.tableId}, Sitz ${standing.seat}:`, err);
+      }
+    }
+    party.kisten = ergebnis;
+  }
+
   private async awardTrophies(
     party: LiveParty,
     standings: readonly PartyStanding[],
   ): Promise<void> {
-    if (!(await countsForRanking(this.db, party.tableId))) return;
+    if (!(await countsForRanking(this.db, party.tableId, this.kistenAn))) return;
 
     const placements: Placement[] = standings.map((standing) => ({
       seat: standing.seat,

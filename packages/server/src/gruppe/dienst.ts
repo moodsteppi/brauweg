@@ -580,6 +580,11 @@ export class GruppenDienst {
         rounds: runden,
         visibility: 'on_request',
         fillWithBots: true,
+        // „Gegen Bots" (auch „Sofort mit Bots" aus der Suche) ist ein
+        // Bot-Tisch: keine Trophäen, schlechtere Kisten (Robin, 07.12.2026).
+        // Nur wenn wirklich ein Bot dazukommt. Vier Freunde an vier Plätzen
+        // spielen eine gewertete Partie, auch wenn der Knopf „Bots" hieß.
+        botTisch: auffuellen === 'bots' && sitze > besetzung.length,
       });
       const teilnehmer = [kontoId];
       for (const id of besetzung) {

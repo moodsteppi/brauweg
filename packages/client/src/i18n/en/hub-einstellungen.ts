@@ -23,6 +23,8 @@ export default {
   'spielerprofil.zeile': '{partien} ranked · {siege} wins',
   'spielerprofil.trophaeenHinweis':
     'You earn trophies against bots too - just not when a guest is playing or practice mode is on.',
+  'spielerprofil.trophaeenHinweisKisten':
+    'You earn trophies in every game with others - just not when playing against bots on purpose or practice mode is on.',
   'spielerprofil.melden.knopf': 'Report or block',
   'spielerprofil.melden.blockiert': 'Blocked · Report or unblock',
   'spielerprofil.marke.selbst': "That's you",

@@ -317,6 +317,29 @@ export async function aufgabenFuer(
 }
 
 /**
+ * Wie viele Aufgaben heute erfüllt sind, ob abgeholt oder nicht.
+ *
+ * Für die Tageskiste (src/kisten-dienst.ts): Sie geht ab 5 von 8 auf (Robin,
+ * 07.12.2026). Erfüllt zählt, nicht abgeholt. Wer die Münzen einer Aufgabe
+ * noch nicht eingesammelt hat, hat sie trotzdem gespielt.
+ */
+export async function erfuellteAufgaben(db: Db, accountId: string, now = new Date()): Promise<number> {
+  const tag = heute(now);
+  const bedingung = sql.join(
+    AUFGABEN.map(
+      (aufgabe) =>
+        sql`(${s.questProgress.questId} = ${aufgabe.id} and ${s.questProgress.progress} >= ${aufgabe.ziel})`,
+    ),
+    sql` or `,
+  );
+  const [zeile] = await db
+    .select({ anzahl: sql<number>`count(*)::int` })
+    .from(s.questProgress)
+    .where(and(eq(s.questProgress.accountId, accountId), eq(s.questProgress.day, tag), sql`(${bedingung})`));
+  return zeile?.anzahl ?? 0;
+}
+
+/**
  * Wie viele Belohnungen bereitliegen — nur die Zahl.
  *
  * Wie `offeneTruhen`: eigene schlanke Abfrage, weil das an `/api/me` haengt.
