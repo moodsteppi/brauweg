@@ -82,10 +82,15 @@ describe('Plätze auf dem Podest über dem Kistenregal', () => {
     // Kopf = Knopfoberkante + 28,6 % der Kachel; sichtbar sind 63 % der Kachel.
     const kopf = knopfOben(p!) + 0.286 * figur;
     expect(kopf).toBeGreaterThan(PODEST.kopf);
-    expect(0.63 * figur).toBeCloseTo(PODEST.allein * (H - PODEST.fuss * B - PODEST.kopf), 0);
+    expect(0.63 * figur).toBeCloseTo(PODEST.allein * Math.min(H - PODEST.fuss * B - PODEST.kopf, 0.63 * PODEST.hoechstens * B), 0);
     const fuesse = p!.fuss * H - 17 - 0.035 * figur;
     expect(fuesse).toBeCloseTo(H - PODEST.fuss * B, 0);
     expect(p!.x).toBe(0.5);
+  });
+
+  it('im hohen PC-Fenster wächst der Pinguin nicht über die Bühnenbreite hinaus', () => {
+    const [p] = podestPlaetze(1, 480, 1000);
+    expect(p!.hoehe * 1000).toBeLessThanOrEqual(PODEST.allein * PODEST.hoechstens * 480 + 1);
   });
 
   it('in der Gruppe kleiner und je mehr, desto kleiner — alle auf der Bühne', () => {
