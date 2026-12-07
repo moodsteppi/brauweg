@@ -30,6 +30,8 @@ import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
+import './kistenregal.css';
+import { KistenRegal, entwurfsRegal } from './KistenRegal';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
 const GolfBahnVorschau = lazy(() => import('./GolfBahnVorschau'));
@@ -752,8 +754,24 @@ export function StartGruppe({
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
   };
 
+  // Entwurf Kistenregal (07.12.2026): nur mit Umfang `kisten`. Die Plätze sind bis zur
+  // Abnahme Beispieldaten aus `?regal=`, angeschlossen wird in PR 3.
+  const regalAn = imUmfang('kisten');
+  const buehne = (
+    <Buehne
+      suchBalken={null}
+      kapazitaet={kapazitaet}
+      einladbar={einladbar}
+      gruppe={mitglieder}
+      fuehrt={fuehrend}
+      emotes={emotes}
+      onFertig={zurueckAufStand}
+      onPlus={() => sekunden == null && setBlatt('einladen')}
+      onIch={() => setBlatt('emote')}
+    />
+  );
   return (
-    <div className="sg" data-startseite="neu">
+    <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
         {/* Aufgaben und Belohnungen öffnen dasselbe Blatt (Tom, 30.11.2026: „ist das
             Gleiche") — darum EIN Knopf mit beiden Zahlen. Liegt nur eine Truhe bereit,
@@ -802,17 +820,18 @@ export function StartGruppe({
         />
       )}
 
-      <Buehne
-        suchBalken={null}
-        kapazitaet={kapazitaet}
-        einladbar={einladbar}
-        gruppe={mitglieder}
-        fuehrt={fuehrend}
-        emotes={emotes}
-        onFertig={zurueckAufStand}
-        onPlus={() => sekunden == null && setBlatt('einladen')}
-        onIch={() => setBlatt('emote')}
-      />
+      {/* Mit Regal liegt EIN Bild unter Bühne und Regal (buehne-regal.webp, oben
+          pixelgleich die alte Bühne, darunter das gemalte Brett). Zwei Bilder in
+          zwei Kästen lägen bei jeder Bildschirmbreite anders übereinander, und
+          die Kisten schwebten neben dem Brett statt darauf zu stehen. */}
+      {regalAn ? (
+        <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
+          {buehne}
+          <KistenRegal plaetze={entwurfsRegal()} />
+        </div>
+      ) : (
+        buehne
+      )}
 
       {!allein && (
         <div className="sg-status">
@@ -867,7 +886,23 @@ export function StartGruppe({
           </button>
           {/* Während der Suche wird aus dem Wechselknopf der Ausweg „mit Bots“ — Modus wechseln ginge
               dann ohnehin nicht. Der Knopf ist die bewusste Wahl, deshalb darf er „Bots“ heißen. */}
-          {sucht && ichFuehre ? (
+          {/* Mit Kistenregal (Robin, 07.12.2026): rechts neben Spielen ein Holzknopf mit
+              „Spielmodus / wählen“ in zwei Zeilen statt des Pfeils. Der Modusname bleibt im
+              Spielen-Knopf. Während der Suche wird er zum grünen Ausweg „Gegen Bots“. */}
+          {regalAn ? (
+            sucht && ichFuehre ? (
+              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
+                <span>Gegen</span>
+                <span>Bots</span>
+              </button>
+            ) : (
+              <button type="button" className="sg-moduswahl" disabled={!ichFuehre || sekunden != null || beschaeftigt || !!g?.suche}
+                onClick={() => {setWahlFehler(''); setBlatt('modus');}} aria-label="Modus ändern">
+                <span>Spielmodus</span>
+                <span>wählen</span>
+              </button>
+            )
+          ) : sucht && ichFuehre ? (
             <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
               <small>Mit</small>
               <strong>Bots</strong>
