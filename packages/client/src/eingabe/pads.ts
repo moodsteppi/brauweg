@@ -51,6 +51,41 @@ export function ersteEingabe(pad: Gamepad): PadTaste | null {
   return null;
 }
 
+/**
+ * Welcher Hersteller — nur für Namen und für Beitreten/Verlassen. Die Kennung
+ * liefert jeder Browser anders: Chrome „Xbox Wireless Controller (STANDARD
+ * GAMEPAD Vendor: 045e …)“, Firefox „045e-0b13-Xbox Wireless Controller“,
+ * deshalb zählen Herstellernummer UND Name.
+ */
+export type PadFamilie = 'xbox' | 'playstation' | 'nintendo' | 'andere';
+
+export function padFamilie(id: string): PadFamilie {
+  const k = id.toLowerCase();
+  if (/057e|nintendo|pro controller|joy-?con|switch/.test(k)) return 'nintendo';
+  if (/054c|dualsense|dualshock|playstation|sony|ps[345]/.test(k)) return 'playstation';
+  if (/045e|xbox|xinput|microsoft/.test(k)) return 'xbox';
+  return 'andere';
+}
+
+export const FAMILIEN_NAME: Record<PadFamilie, string> = {
+  xbox: 'Xbox',
+  playstation: 'PlayStation',
+  nintendo: 'Switch',
+  andere: 'Controller',
+};
+
+/**
+ * Mitfahren und Aussteigen in der Lobby. Die Schnittstelle zählt Knöpfe nach
+ * ihrer Lage (0 = unten, 1 = rechts), Nintendo beschriftet sie aber andersherum:
+ * Dort ist rechts „A“ und unten „B“. Damit „Drück A“ auf jedem Controller
+ * stimmt, tauschen die beiden bei Nintendo. Start/Menü (9) tritt überall bei.
+ */
+export function beitrittsKnoepfe(f: PadFamilie): { rein: number[]; raus: number[]; reinName: string; rausName: string } {
+  if (f === 'nintendo') return { rein: [1, 9], raus: [0], reinName: 'A', rausName: 'B' };
+  if (f === 'playstation') return { rein: [0, 9], raus: [1], reinName: '✕', rausName: '○' };
+  return { rein: [0, 9], raus: [1], reinName: 'A', rausName: 'B' };
+}
+
 export interface KartPad {
   /** −1 bis 1, stufenlos am Stick. */
   lenken: number;

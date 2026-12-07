@@ -41,6 +41,8 @@ export default {
   'kosmetik.hut-zylinder': 'Top Hat',
   'kosmetik.hut-bergsteiger': 'Climbing Helmet',
   'kosmetik.skin-basis': 'Bro',
+  'kosmetik.skin-lebkuchen': 'Gingerbread Bro',
+  'kosmetik.skin-astronaut': 'Astronaut',
   'kosmetik.skin-eisvogel': 'Kingfisher',
   'kosmetik.skin-robin': 'Fiete',
   'kosmetik.skin-mia': 'Anne',

@@ -1,6 +1,6 @@
 /**
  * Pinguin-Skins (Robin, 29.11.2026): ein 3D-Pinguin je Spieler, `basis`
- * gratis, sechs weitere gegen Edelsteine.
+ * gratis, die anderen gegen Edelsteine (seit dem 07.12.2026: Lebkuchen und Astronaut).
  *
  * Skins sind der Platz `skin` im Kosmetik-Katalog. Geprueft wird hier, was
  * daran neu ist: Preise und Seltenheit, dass der Tagesmarkt sie nicht fuehrt,
@@ -22,7 +22,7 @@ import { MUENZEN_JE_EDELSTEIN, gutschreiben, standVon } from '../src/waehrung.js
 import { createTestContext, createVerifiedAccount, seedInvite, type TestContext } from './helpers.js';
 
 /** Die Figuren des Clients (`startseite/lobby.ts`, `FIGUREN`). */
-const FIGUREN = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+const FIGUREN = ['basis', 'lebkuchen', 'astronaut'];
 
 interface Aufbau {
   readonly ctx: TestContext;
@@ -100,7 +100,7 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
       method: 'PATCH',
       url: '/api/me/avatar',
       cookies: a.cookie,
-      payload: { slot: 'skin', itemId: 'skin-jonas' },
+      payload: { slot: 'skin', itemId: 'skin-astronaut' },
     });
     assert.equal(zuFrueh.statusCode, 403);
     assert.equal(zuFrueh.json().code, 'itemNotOwned');
@@ -109,7 +109,7 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
     await gutschreiben(a.ctx.db, a.accountId, 'gems', 100);
     const arm = await a.app.inject({
       method: 'POST',
-      url: '/api/shop/skin-jonas/buy',
+      url: '/api/shop/skin-astronaut/buy',
       cookies: a.cookie,
       payload: { waehrung: 'gems' },
     });
@@ -118,12 +118,12 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
     assert.equal((await standVon(a.ctx.db, a.accountId)).gems, 100);
 
     // Genug Edelsteine: kaufen bucht genau den Katalogpreis ab — oder den
-    // Tages-Deal, falls Jonas heute der Deal ist (angebote.ts).
-    const preis = dealPreis('skin-jonas') ?? 600;
+    // Tages-Deal, falls der Astronaut heute der Deal ist (angebote.ts).
+    const preis = dealPreis('skin-astronaut') ?? 450;
     await gutschreiben(a.ctx.db, a.accountId, 'gems', preis);
     const kauf = await a.app.inject({
       method: 'POST',
-      url: '/api/shop/skin-jonas/buy',
+      url: '/api/shop/skin-astronaut/buy',
       cookies: a.cookie,
       payload: { waehrung: 'gems' },
     });
@@ -136,9 +136,9 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
     const regal = shop.regale.find((r: { slot: string }) => r.slot === 'skin');
     const besessen = (id: string): boolean =>
       regal.stuecke.find((s: { id: string }) => s.id === id).besessen;
-    assert.equal(besessen('skin-jonas'), true);
+    assert.equal(besessen('skin-astronaut'), true);
     assert.equal(besessen('skin-basis'), true);
-    assert.equal(besessen('skin-mia'), false);
+    assert.equal(besessen('skin-lebkuchen'), false);
 
     // Anziehen, und die anderen Plaetze bleiben, wie sie sind.
     await a.app.inject({
@@ -151,13 +151,13 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
       method: 'PATCH',
       url: '/api/me/avatar',
       cookies: a.cookie,
-      payload: { slot: 'skin', itemId: 'skin-jonas' },
+      payload: { slot: 'skin', itemId: 'skin-astronaut' },
     });
     assert.equal(an.statusCode, 200);
-    assert.deepEqual(an.json().avatar, { hut: 'hut-wollmuetze', skin: 'skin-jonas' });
+    assert.deepEqual(an.json().avatar, { hut: 'hut-wollmuetze', skin: 'skin-astronaut' });
 
     const me = (await a.app.inject({ method: 'GET', url: '/api/me', cookies: a.cookie })).json();
-    assert.equal(me.avatar.skin, 'skin-jonas');
+    assert.equal(me.avatar.skin, 'skin-astronaut');
     assert.equal(me.gems, 100);
 
     // Zurueck zum freien Start-Pinguin geht ohne Kauf.
@@ -183,7 +183,7 @@ test('Skin kaufen, anziehen und auf /api/me sehen — ueber die Leitung', async 
     // Ein zweiter Kauf zahlt nicht noch einmal.
     const nochmal = await a.app.inject({
       method: 'POST',
-      url: '/api/shop/skin-jonas/buy',
+      url: '/api/shop/skin-astronaut/buy',
       cookies: a.cookie,
       payload: { waehrung: 'gems' },
     });
