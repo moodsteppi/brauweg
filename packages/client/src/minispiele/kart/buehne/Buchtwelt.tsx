@@ -25,6 +25,7 @@ import {
   AdditiveBlending,
   Box3,
   BoxGeometry,
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -308,6 +309,11 @@ function Boden({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * am Zylinder in das gemalte Meer über.
  */
 const MEER_R = 355;
+/**
+ * Farbe der Grundwand, so gewählt, dass das Wasser über ihr so aussieht wie das Wasser davor (am Bild gemessen,
+ * ohne Dunst: Die Wand steht am Rand der Sichtweite, mit Dunst kam sie als dunkler Streifen heraus).
+ */
+const WANDFARBE = '#dd9364';
 
 function Meer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
   const kacheln = useKacheln(BUCHT_KURS, ['wasser']);
@@ -338,6 +344,13 @@ function Meer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
       <mesh rotation-x={-Math.PI / 2} position-y={GRUND - 0.3}>
         <circleGeometry args={[MEER_R, 48]} />
         <meshBasicMaterial color="#1d5f86" />
+      </mesh>
+      {/* Grundwand am Rand: Flache Blicke übers Wasser trafen hinter dem Meeresgrund (−7,3) nicht mehr auf ihn,
+          sondern auf das Panorama — durch das halbdurchsichtige Wasser schien dann das gemalte Bild als blauer
+          Streifen vor dem Horizont (Robin, 07.12.: „die Wasserkante ist immer noch da“). */}
+      <mesh position-y={(GRUND - 0.3) / 2 - 0.03}>
+        <cylinderGeometry args={[MEER_R - 0.5, MEER_R - 0.5, -(GRUND - 0.3) - 0.06, 96, 1, true]} />
+        <meshBasicMaterial color={WANDFARBE} side={BackSide} fog={false} />
       </mesh>
     </group>
   );
