@@ -120,6 +120,13 @@ export const STIMMUNG = mitProbe(GOLDENE_STUNDE);
 export const ABENDROT = mitProbe(SONNENUNTERGANG);
 
 /**
+ * Bergwerk (07.12.2026): dieselbe goldene Stunde, aber klare Bergluft. Der
+ * Dunst setzt später ein, sonst verschwänden der gemalte Kulissenring und die
+ * Hänge in einer rosa Wand, bevor man sie sieht.
+ */
+export const BERGLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { farbe: '#dba491', von: 220, bis: 900 } });
+
+/**
  * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst
  * hat die Farbe des Horizonts und setzt spät ein — man soll die Wolkenburg
  * vom Start aus sehen, und das Wolkenmeer läuft nahtlos in den Himmel über.

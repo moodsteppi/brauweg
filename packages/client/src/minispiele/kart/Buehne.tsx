@@ -28,11 +28,12 @@ import { NeutralToneMapping, PerspectiveCamera } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
+import { Kulissenring } from './buehne/Kulisse';
 import { Items } from './buehne/Items';
 import { Rand } from './buehne/Rand';
 import { Kamera, Takt } from './buehne/Kamera';
@@ -46,6 +47,8 @@ import { KartKlang } from './klang';
 
 /** Panorama der Bucht: erster Streifen vom Golf-Kurs, zweiter mit dem Fischerdorf auf einer Insel (nur Kart). */
 const BUCHT_STREIFEN = ['/golf/neu/piratenbucht/panorama-1.webp', '/kart/bucht/panorama-2.webp'] as const;
+const BERG_STREIFEN = ['/kart/berg/kulisse/panorama-1.webp', '/kart/berg/kulisse/panorama-2.webp'] as const;
+const BERG_RING = ['/kart/berg/kulisse/ring-1.webp', '/kart/berg/kulisse/ring-2.webp'] as const;
 import type { Rennen } from './rennen';
 
 export type { Anzeigestand, Steuerung };
@@ -119,7 +122,8 @@ export function KartBuehne({
   // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
   const wolke = strecke.plan.welt === 'wolke';
   const bucht = strecke.plan.welt === 'bucht';
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : STIMMUNG;
+  const berg = strecke.plan.welt === 'berg';
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : STIMMUNG;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -141,7 +145,18 @@ export function KartBuehne({
           dem 3D-Meer liegen. Bei 0,57 lagen sie ~10 darunter, und das durchscheinende Wasser davor ließ die
           Häuser im Meer stehen (Robin, 07.12.). Der zweite Streifen ist eine Kart-Fassung mit dem Fischerdorf
           auf einer Sandinsel statt auf Pfählen. */}
-      {bucht ? <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.466} toenen={0.25} streifen={BUCHT_STREIFEN} /> : <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />}
+      {bucht ? (
+        <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.466} toenen={0.25} streifen={BUCHT_STREIFEN} />
+      ) : berg ? (
+        // Bergwerk: eigenes, schon abendlich gemaltes Alpenpanorama statt des Bauernlands vom Burghof (Robin, 07.12.:
+        // „im Hintergrund dasselbe Panorama wie im Burghof“), davor der gemalte Ring mit Felsflanken und Fördertürmen.
+        <>
+          <Himmel mitte={mitte} abend={s.himmel} radius={panoramaWeit} toenen={0.2} streifen={BERG_STREIFEN} />
+          <Kulissenring mitte={mitte} radius={panoramaWeit - 90} streifen={BERG_RING} hoehe={95} fuss={-12} />
+        </>
+      ) : (
+        <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />
+      )}
       <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
       {wolke ? (
