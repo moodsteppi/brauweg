@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { ApiError, api, type Aufgabe, type Aufgaben, type Fund, type Truhe, type Truhen } from '../api';
+import { ApiError, api, type Aufgabe, type Aufgaben, type Fund, type KistenUebersicht, type Truhe, type Truhen } from '../api';
+import { KistenReiter } from '../kisten/KistenReiter';
+import { kistenNeu } from '../kisten/kisten';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { FundBlatt } from '../screens/Aufgaben';
@@ -49,12 +51,17 @@ export function AufgabenSeite({
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
   const [fund, setFund] = useState<Fund | null>(null);
+  // Kisten-Rework: Der zweite Reiter zeigt die neuen Kisten statt der Truhen
+  // (`?kisten=alt` holt die Truhen zurück). Einmal je Öffnen der Seite gefragt.
+  const [neu] = useState(kistenNeu);
+  const [kisten, setKisten] = useState<KistenUebersicht | null>(null);
   const rolle = useRef<HTMLDivElement>(null);
 
   const laden = (): void => {
-    void Promise.all([api.chests(), api.quests()])
+    void Promise.all([neu ? api.kisten() : api.chests(), api.quests()])
       .then(([tr, q]) => {
-        setTruhen(tr);
+        if (neu) setKisten(tr as KistenUebersicht);
+        else setTruhen(tr as Truhen);
         setAufgaben(q);
       })
       .catch(() => setFehler(t('heute.fehler.laden')));
@@ -113,7 +120,9 @@ export function AufgabenSeite({
   const geschafft = aufgaben?.aufgaben.filter((a) => a.fertig).length ?? 0;
   const aufgabenBereit = aufgaben?.aufgaben.filter((a) => a.fertig && !a.abgeholt).length ?? 0;
   const alleTruhen = truhen ? [truhen.tag, ...truhen.stufen] : [];
-  const truhenBereit = alleTruhen.filter((tr) => tr.offen && !tr.geholt).length;
+  const truhenBereit = kisten
+    ? kisten.stufen.filter((s) => s.offen).length + (!kisten.tag.geholt && kisten.tag.erfuellt >= kisten.tag.noetig ? 1 : 0)
+    : alleTruhen.filter((tr) => tr.offen && !tr.geholt).length;
 
   return createPortal(
     <div className="ag ag-seite" role="dialog" aria-modal="true" aria-label={t('aufgabenseite.aria')}>
@@ -144,14 +153,14 @@ export function AufgabenSeite({
           onClick={() => wechseln('truhen')}
         >
           <img src="/hub/icon-truhe.webp" alt="" />
-          {t('aufgabenseite.reiter.truhen')}
+          {neu ? t('kisten.reiter') : t('aufgabenseite.reiter.truhen')}
           {truhenBereit > 0 && <b className="ag-zahl">{truhenBereit}</b>}
         </button>
       </div>
 
       <div className="ag-inhalt" ref={rolle}>
         {fehler && <p className="ag-zettel">{fehler}</p>}
-        {!truhen && !aufgaben && !fehler && <p className="ag-leise">{t('heute.laden')}</p>}
+        {!truhen && !kisten && !aufgaben && !fehler && <p className="ag-leise">{t('heute.laden')}</p>}
 
         {reiter === 'aufgaben' && aufgaben && (
           <>
@@ -211,6 +220,8 @@ export function AufgabenSeite({
             <p className="ag-leise">{t('heute.aufgaben.zaehlt')}</p>
           </>
         )}
+
+        {reiter === 'truhen' && kisten && <KistenReiter daten={kisten} onNeu={laden} onGuthaben={onGuthaben} />}
 
         {reiter === 'truhen' && truhen && (
           <>

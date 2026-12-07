@@ -403,6 +403,20 @@ export interface KistenChancen {
   readonly preisEdelsteine: number | null;
 }
 
+/**
+ * Stufen als Anteil (0..1) wie jede andere Chance der Liste. Die Tabelle des
+ * Wurfs sind Gewichte (60/30/10); roh weitergereicht stand am Bildschirm
+ * „6000 % selten".
+ */
+const STUFEN_ANTEIL: Readonly<Record<TeilStufe, number>> = (() => {
+  const summe = STUFEN_GEWICHT.selten + STUFEN_GEWICHT.episch + STUFEN_GEWICHT.legendaer;
+  return {
+    selten: STUFEN_GEWICHT.selten / summe,
+    episch: STUFEN_GEWICHT.episch / summe,
+    legendaer: STUFEN_GEWICHT.legendaer / summe,
+  };
+})();
+
 /** Die Chancen, wie sie an jeder Kiste angezeigt werden — aus derselben Tabelle wie der Wurf. */
 export function chancenListe(): KistenChancen[] {
   return KISTEN_ARTEN.map((art) => {
@@ -411,7 +425,7 @@ export function chancenListe(): KistenChancen[] {
       art,
       muenzen: regel.muenzen,
       teile: regel.teile,
-      stufen: STUFEN_GEWICHT,
+      stufen: STUFEN_ANTEIL,
       joker: regel.joker,
       boost: regel.boost,
       emote: regel.emote.chance,

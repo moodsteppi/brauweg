@@ -1,0 +1,117 @@
+/* Teile-Stand im Spind (TeileLeiste.tsx): über dem großen Knopf, gemalt wie
+   die Holzleisten des Spinds. */
+.sp .tl {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.sp .tl-stand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sp .tl-stand > img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+.sp .tl-balken {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1a0f06, #3a2412);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 0 1.5px #b9863a;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.sp .tl-balken i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #8ee07a, #3fa44a);
+}
+.sp .tl[data-stufe='episch'] .tl-balken i { background: linear-gradient(180deg, #d4a4ff, #8a46d6); }
+.sp .tl[data-stufe='legendaer'] .tl-balken i { background: linear-gradient(180deg, #ffe27a, #e29a12); }
+.sp .tl-balken b {
+  position: relative;
+  font: 900 12px/1 var(--sp-txt, 'Nunito Variable', sans-serif);
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.sp .tl-knoepfe {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sp .tl-knopf {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 10px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 10px / 0 stretch;
+  background: none;
+  color: #fff6e3;
+  font: 900 13px/1.1 var(--sp-txt, 'Nunito Variable', sans-serif);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+.sp .tl-knopf img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.sp .tl-knopf.is-blau {
+  border-image: none;
+  border: 2px solid #1d3f7a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #7fb2ff, #3a6fd0);
+}
+.sp .tl-knopf:disabled {
+  filter: grayscale(0.6) brightness(0.8);
+}
+.sp .tl-fehler {
+  margin: 0;
+  font: 800 12px/1.3 var(--sp-txt, sans-serif);
+  color: #ffb4a0;
+  text-align: center;
+}
+.sp .tl-hinweis {
+  margin: 0;
+  font: 700 11px/1.3 var(--sp-txt, sans-serif);
+  color: var(--sp-leise, #d8c8a8);
+  text-align: center;
+}
+
+/* Kachel im Raster: schmaler Balken über dem Namensschild. */
+.sp .tl-kachel {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 30%;
+  z-index: 3;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(20, 12, 4, 0.85);
+  box-shadow: 0 0 0 1px #b9863a;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.sp .tl-kachel i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #8ee07a, #3fa44a);
+}
+.sp .tl-kachel b {
+  position: relative;
+  font: 900 9px/1 var(--sp-txt, sans-serif);
+  color: #fff;
+  text-shadow: 0 1px 1px #000;
+}

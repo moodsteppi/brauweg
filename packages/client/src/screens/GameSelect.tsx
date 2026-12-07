@@ -34,6 +34,7 @@ import {
 import { inApp, serverAdresse } from '../laufzeit';
 import { inAppSichtbar } from '../app-sichtbar';
 import { imUmfang } from '../umfang';
+import { bereiteTruhen } from '../kisten/kisten';
 import { schonGefeiert } from '../lernen/gefeiert';
 import type { LernSpiel } from '../lernen/spiele';
 import {
@@ -379,6 +380,7 @@ export function GameSelect({
                 onResume={onResume}
                 onSolo={soloStarten}
                 onLernen={oeffneTutorial}
+                onGuthaben={onAvatarChange}
               />
             </Suspense>
           );
@@ -741,7 +743,7 @@ function ProfilTab({
       .finally(() => setClaimBusy(false));
   };
 
-  const bereit = me.bereit.truhen + me.bereit.aufgaben;
+  const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben;
   const geburtstag = (
     <section className="hb-blk">
       <h2 className="hb-ab">

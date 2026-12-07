@@ -12,6 +12,7 @@ import { eigeneFigur } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
 import { startseiteNeu } from '../startseite/schalter';
 import { imUmfang } from '../umfang';
+import { bereiteTruhen } from '../kisten/kisten';
 import { spiele } from '../klang';
 import { HubBildIcon, type HubMotiv } from './HubBildIcon';
 
@@ -166,7 +167,7 @@ export function NeuerRahmen<T extends Reiter>({
           // Punkt am Profil: Geburtstagsgeschenk. Punkt am Start: unter „Heute"
           // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
           // nur über den Start.
-          const bereit = me.bereit.truhen + me.bereit.aufgaben + (me.bereit.weg ?? 0);
+          const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben + (me.bereit.weg ?? 0);
           const punkt = (r === 'profil' && me.birthdayRewardClaimable) || (haupt && bereit > 0);
           return (
             <button
