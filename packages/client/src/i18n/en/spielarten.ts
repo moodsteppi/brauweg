@@ -155,5 +155,5 @@ export default {
   'spielart.kart.piratenbucht.name': 'Pirate Bay',
   'spielart.kart.piratenbucht.text': 'Harbour alleys, a glide across the bay, a lighthouse beach and right through the skull rock.',
   'spielart.kart.bergwerk.name': 'Mine',
-  'spielart.kart.bergwerk.text': 'Mountain village, hairpins, a wooden bridge over the gorge and a banked curve in a cavern deep inside the mountain.',
+  'spielart.kart.bergwerk.text': 'The long one: mountain village, a wooden bridge over the gorge, a banked curve in the cavern and a mountain pass with two hairpins.',
 } satisfies Woerterbuch;

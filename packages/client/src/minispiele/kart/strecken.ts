@@ -484,19 +484,21 @@ export const PIRATENBUCHT: Streckenplan = {
 
 /*
  * Bergwerk (07.12.2026, für den ersten vollen Cup; Robin wählte „Bergwerk und Piratenbucht“).
- * Rund 1.700 Einheiten.
+ * Rund 2.600 Einheiten, gut 100 s je Runde: die lange Strecke im Pokal (Robin: „eine der
+ * Strecken kann gerne auch mal 90–120 Sekunden gehen“). Bis zur Passstraße waren es 1.640.
  *
  * Bergdorf (Start) → Dorfgasse → Serpentinen den Hang hinauf, die Lorenbahn daneben
  * (Fässer rollen vom Förderturm herab) → Holzbrücke über die Schlucht → Stollen in den
  * Berg → Kaverne: halbe Steilkurve abwärts um die Glutgrube mit den Kristallen → Stollen
- * hinaus → lange Abfahrt mit Hüpfer übers Lorengleis → zurück durchs Dorf.
+ * hinaus → Passstraße: zwei Kehren hinauf ins Massiv bis unter die Schneegrenze → lange
+ * Abfahrt an der Ostflanke mit Hüpfer übers Lorengleis → zurück durchs Dorf.
  *
  * Die Kaverne ist eine Kuppel (Bergwelt) mit Löchern genau dort, wo die Stollen
  * hineinführen. Ihre Steilkurve ist eine Wendel; die Querneigung steht auf jedem Punkt,
  * weil `auffuellen` sie nicht weiterträgt.
  */
 /** Stellen im Bergwerk-Plan (Index der Stützpunkte), damit Turbos und Würfel lesbar bleiben. */
-const BW = { gasse: 2, serpentine: 6, kehre: 9, hang: 11, bruecke: 15, stollen: 20, kaverne: 26, ausgang: 35, abfahrt: 38, dorf: 48 };
+const BW = { gasse: 2, serpentine: 6, kehre: 9, hang: 11, bruecke: 15, stollen: 20, kaverne: 26, ausgang: 35, pass: 38, kehre1: 44, kehre2: 51, passhoehe: 58, abfahrt: 61, dorf: 79 };
 /** Der Plan ist in runden Zahlen gezeichnet und dann gestreckt: Ungestreckt dauerte die Runde nur 60 s. */
 const BW_MASS = 1.12;
 const KAVERNE_ROH = { x: -10, z: -370, r: 36 };
@@ -552,17 +554,53 @@ export const BERGWERK: Streckenplan = {
     { x: 12, z: -407.5, y: 4.1, breite: 13, art: 'tunnel' },
     { x: 22, z: -408, y: 4 },
     { x: 50, z: -404, y: 3.8 },
-    // Abfahrt: lange Bögen zurück ins Tal, mittendrin der Hüpfer übers Lorengleis.
-    { x: 78, z: -394, y: 3.6, art: 'weg' },
-    { x: 110, z: -380, y: 3.4 },
-    { x: 138, z: -356, y: 3.1 },
-    { x: 150, z: -322, y: 2.8 },
-    { x: 152, z: -288, y: 2.5 },
-    { x: 148, z: -252, y: 2.2 },
-    { x: 140, z: -216, y: 1.9 },
-    { x: 128, z: -180, y: 1.6 },
-    { x: 112, z: -148, y: 1.3 },
-    { x: 92, z: -118, y: 1 },
+    // Passstraße: am Fuß des Massivs nach Osten, dann zwei Kehren hinauf. Die Schenkel liegen 60 auseinander:
+    // Dazwischen bleibt ein Grat stehen, sonst sähe man von der einen Kehre auf die Fahrbahn der nächsten.
+    { x: 78, z: -400, y: 4.4, art: 'weg' },
+    { x: 108, z: -401, y: 5.4 },
+    { x: 138, z: -410, y: 6.6 },
+    { x: 166, z: -424, y: 7.8 },
+    { x: 194, z: -436, y: 9 },
+    { x: 222, z: -442, y: 10.2 },
+    // Erste Kehre (links herum).
+    { x: 248, z: -442, y: 11.2 },
+    { x: 266, z: -452, y: 11.9 },
+    { x: 277, z: -469, y: 12.5 },
+    { x: 268, z: -486, y: 13.1 },
+    { x: 250, z: -496, y: 13.8 },
+    { x: 226, z: -497, y: 14.8 },
+    { x: 202, z: -495, y: 15.8 },
+    // Zweite Kehre (rechts herum).
+    { x: 182, z: -496, y: 16.6 },
+    { x: 164, z: -506, y: 17.2 },
+    { x: 153, z: -523, y: 17.8 },
+    { x: 162, z: -540, y: 18.4 },
+    { x: 180, z: -550, y: 19.1 },
+    { x: 206, z: -552, y: 20.2 },
+    { x: 232, z: -550, y: 21.2 },
+    // Passhöhe, dann der Bogen nach Süden.
+    { x: 258, z: -546, y: 22 },
+    { x: 284, z: -536, y: 22.4 },
+    { x: 306, z: -518, y: 22 },
+    // Abfahrt an der Ostflanke: lange Bögen zurück ins Tal, mittendrin der Hüpfer übers Lorengleis.
+    { x: 320, z: -494, y: 21.2 },
+    { x: 326, z: -466, y: 20 },
+    { x: 326, z: -436, y: 18.8 },
+    { x: 322, z: -406, y: 17.4 },
+    { x: 314, z: -376, y: 16 },
+    { x: 310, z: -346, y: 14.6 },
+    { x: 314, z: -316, y: 13.2 },
+    { x: 320, z: -288, y: 11.8 },
+    { x: 318, z: -258, y: 10.4 },
+    { x: 306, z: -232, y: 9 },
+    { x: 284, z: -212, y: 7.6 },
+    { x: 256, z: -200, y: 6.2 },
+    { x: 226, z: -196, y: 5 },
+    { x: 196, z: -194, y: 3.8 },
+    { x: 166, z: -190, y: 2.8 },
+    { x: 140, z: -178, y: 2 },
+    { x: 118, z: -158, y: 1.5 },
+    { x: 100, z: -132, y: 1.1 },
     // Zurück durchs Dorf zum Platz.
     { x: 70, z: -90, y: 0.6, art: 'stadt' },
     { x: 52, z: -60 },
@@ -575,14 +613,26 @@ export const BERGWERK: Streckenplan = {
   turbos: [
     { bei: BW.hang + 2.5, quer: 0 },
     { bei: BW.bruecke + 1, quer: 0 },
+    { bei: BW.pass + 2.5, quer: 0 },
     { bei: BW.abfahrt + 1.5, quer: -2.5 },
     { bei: BW.abfahrt + 4.5, quer: 2.5 },
+    { bei: BW.abfahrt + 12.5, quer: 0 },
     { bei: BW.dorf + 1.5, quer: 0 },
   ],
-  wuerfel: [{ bei: BW.gasse + 0.5 }, { bei: BW.serpentine + 1.5 }, { bei: BW.bruecke + 3.5 }, { bei: BW.kaverne + 3 }, { bei: BW.abfahrt + 0.5 }, { bei: BW.dorf + 2.5 }],
+  wuerfel: [
+    { bei: BW.gasse + 0.5 },
+    { bei: BW.serpentine + 1.5 },
+    { bei: BW.bruecke + 3.5 },
+    { bei: BW.kaverne + 3 },
+    { bei: BW.pass + 0.5 },
+    { bei: BW.kehre2 - 1.5 },
+    { bei: BW.passhoehe + 0.5 },
+    { bei: BW.abfahrt + 10.5 },
+    { bei: BW.dorf + 2.5 },
+  ],
   schanzen: [
     // Kuppe übers Lorengleis in der Abfahrt.
-    { bei: BW.abfahrt + 2.6, quer: 0, kraft: 0.9 },
+    { bei: BW.abfahrt + 7.6, quer: 0, kraft: 0.9 },
   ],
   aufwinde: [],
   hindernisse: [

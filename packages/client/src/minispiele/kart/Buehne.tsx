@@ -105,6 +105,14 @@ export function KartBuehne({
     }
     return [x / strecke.proben.length, z / strecke.proben.length];
   }, [strecke]);
+  // Das Bergwerk reicht mit der Passstraße bis 372 aus der Mitte — weiter als das Panorama (360): Auf der Passhöhe
+  // fuhr man sonst durch die gemalten Felder. Dort steht es 150 hinter dem fernsten Punkt (Sichtweite 1000: 372 + 522 bleibt darunter).
+  const panoramaWeit = useMemo(() => {
+    if (strecke.plan.welt !== 'berg') return 360;
+    let weit = 0;
+    for (const p of strecke.proben) weit = Math.max(weit, Math.hypot(p.x - mitte[0], p.z - mitte[1]));
+    return Math.min(950 - weit, Math.max(360, weit + 150));
+  }, [strecke, mitte]);
   // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
   const wolke = strecke.plan.welt === 'wolke';
   const bucht = strecke.plan.welt === 'bucht';
@@ -126,7 +134,7 @@ export function KartBuehne({
       {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
       <Leistungswaechter />
       {/* Bucht: das Golf-Panorama mit Meereshorizont auf ~57 % der Bildhöhe, schon abendlich gemalt. */}
-      {bucht ? <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.57} toenen={0.25} /> : <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} />}
+      {bucht ? <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.57} toenen={0.25} /> : <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} radius={panoramaWeit} />}
       <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
       {wolke ? (

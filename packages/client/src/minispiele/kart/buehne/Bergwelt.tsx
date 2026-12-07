@@ -1,7 +1,8 @@
 /**
  * Die Welt des Bergwerks (Kartrennen, 07.12.2026): Bergdorf im Tal, Serpentine am
  * Kehrenberg, Holzbrücke über eine Schlucht, Stollen in den Berg, eine Kaverne mit
- * Glutgrube und Steilkurve, Abfahrt durchs Hochtal zurück ins Dorf.
+ * Glutgrube und Steilkurve, Passstraße mit zwei Kehren über die Waldgrenze (Bergkapelle
+ * auf der Passhöhe), Abfahrt an der Ostflanke zurück ins Dorf.
  *
  * Wie die Bucht ersetzt sie Deko, Weide, Festschmuck und Rand (`eigeneWelt`):
  * - **Höhenfeld** (`bergbodenVon`): Tal, Massiv im Norden, Ränder rundum hoch; an der
@@ -135,6 +136,11 @@ export interface Bergboden {
   geo: BufferGeometry;
   /** Felsdeckel über den Stollen: Das Höhenfeld hat dort ein Loch (siehe `bergbodenVon`). */
   deckel: BufferGeometry;
+  /**
+   * 0–1: wie nah die Stelle an der Passstraße oberhalb der Waldgrenze liegt. Dort liegen Baum-,
+   * Fels- und Schneegrenze tiefer — sonst sähe die Passhöhe aus wie die Serpentine im Tal.
+   */
+  lage(x: number, z: number): number;
 }
 
 const LAGER = new WeakMap<Strecke, Bergboden>();
@@ -191,6 +197,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
   const loch = new Uint8Array(nx * nz);
   // Grob abgetastete Strecke für den Talrand: Das Tal folgt der Strecke, statt ein Rechteck zu sein.
   const grob = p.filter((_, i) => i % 10 === 0);
+  // Nur die Passstraße liegt über 16 (der höchste Stollenmund liegt bei 16): Daran hängt die Hochlage.
+  const hochGrob = grob.filter((q) => q.art === 'weg' && q.y > 16);
+  const lage = new Float32Array(nx * nz);
   const natur = (x: number, z: number): number => {
     const nord = glatt(150, 330, -z);
     // Ränder rundum: Das Tal ist ringsum von Bergen umschlossen, die Kante des Höhenfelds sieht man nie.
@@ -260,6 +269,9 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       }
       h[k] = wert;
       art[k] = a;
+      let l = 0;
+      for (const q of hochGrob) l = Math.max(l, glatt(16, 21, q.y) * (1 - glatt(30, 90, Math.hypot(q.x - x, q.z - z))));
+      lage[k] = l;
     }
   }
   // Hangbegrenzer wie in der Bucht: kein Feld mehr als STUFE über einem Nachbarn — nur absenken.
@@ -328,15 +340,17 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
       uv.set([x / 9, z / 9], k * 2);
       const a = art[k]!;
       const steil = steilBei(i, j);
+      // An der Passstraße zählt die Stelle 18 höher: Alm, Fels und Schnee rücken dort bis an die Kehren.
+      const yl = y + lage[k]! * 18;
       if (a === 1) c.copy(ERDE);
       else if (a === 2) c.copy(PFLASTER);
       else if (a === 3) c.copy(HOEHLE);
       else if (a === 4) c.copy(GEROELL);
       // Unten Wald und Wiese, darüber eine gelbliche Alm, dann Fels — das liest man als Höhenstufen.
-      else c.copy(WIESE).lerp(WALD, fbm(x / 23, z / 23) * 0.9).lerp(ALM, glatt(18, 32, y) * 0.7);
-      if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), glatt(28, 44, y) * 0.85));
-      // Schnee liegt oben, aber nicht an senkrechten Wänden.
-      c.lerp(SCHNEE, glatt(48, 62, y + fbm(x / 15, z / 15) * 8) * (1 - glatt(1.2, 2.2, steil) * 0.7));
+      else c.copy(WIESE).lerp(WALD, fbm(x / 23, z / 23) * 0.9).lerp(ALM, glatt(18, 32, yl) * 0.7);
+      if (a !== 2 && a !== 3) c.lerp(FELS, Math.max(glatt(0.75, 1.3, steil), glatt(28, 44, yl) * 0.85));
+      // Schnee liegt oben, aber nicht an senkrechten Wänden (und nie auf der Fahrbahn).
+      if (a !== 1) c.lerp(SCHNEE, glatt(48, 62, yl + fbm(x / 15, z / 15) * 8) * (1 - glatt(1.2, 2.2, steil) * 0.7));
       farbe.set([c.r, c.g, c.b], k * 3);
     }
   }
@@ -409,7 +423,13 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
   deckel.setAttribute('uv', new BufferAttribute(new Float32Array(dUv), 2));
   deckel.setIndex(dIndex);
   deckel.computeVertexNormals();
-  const boden = { hoehe, steil, geo, deckel };
+  const lageBei = (x: number, z: number): number => {
+    const { i, j, u, v } = zelle(x, z);
+    const a = lage[j * nx + i]! * (1 - u) + lage[j * nx + i + 1]! * u;
+    const b = lage[(j + 1) * nx + i]! * (1 - u) + lage[(j + 1) * nx + i + 1]! * u;
+    return a * (1 - v) + b * v;
+  };
+  const boden = { hoehe, steil, geo, deckel, lage: lageBei };
   LAGER.set(strecke, boden);
   return boden;
 }
@@ -835,6 +855,30 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       break;
     }
   }
+  {
+    // Passhöhe: eine kleine Bergkapelle und ein Wegweiser an der höchsten Stelle der Passstraße —
+    // ein Ziel, auf das man die Kehren hinauf zufährt.
+    let oben = { s: -1, y: -Infinity };
+    for (let s = 0; s < L; s += 4) {
+      const q = abtastungBei(strecke, s);
+      if (q.art === 'weg' && q.y > oben.y) oben = { s, y: q.y };
+    }
+    if (oben.y > 16) {
+      const q = abtastungBei(strecke, oben.s);
+      for (const quer of [17, -17, 24, -24]) {
+        const o = ortAufWeg(strecke, oben.s, Math.sign(quer) * q.halb + quer);
+        if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 9) || !frei(o.x, o.z, 6)) continue;
+        merke(o.x, o.z, 6);
+        setze('kapelle', { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - 0.3, mass: 10, dreh: zurStrasse(o, Math.sign(quer)) });
+        const w = ortAufWeg(strecke, oben.s + 14, Math.sign(quer) * (q.halb + 2.4));
+        if (frei(w.x, w.z, 1.4)) {
+          merke(w.x, w.z, 1.4);
+          setze('wegweiser', { x: w.x, y: w.z, boden: abtastungBei(strecke, oben.s + 14).y - 0.05, mass: 1.6, dreh: zurStrasse(w, Math.sign(quer)) });
+        }
+        break;
+      }
+    }
+  }
 
   /* Förderturm: an der Kehre der Serpentine auf der Bergseite, gut sichtbar von der Brücke.
    * Vor Gleisen und Tannen gesetzt: Die belegten sonst jeden Platz, und der Turm fehlte. */
@@ -989,10 +1033,20 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
         if (!freiVonStrecke(strecke, o.x, o.z, q.halb + ab - 1) || !frei(o.x, o.z, 2) || imKrater(o.x, o.z, 6)) continue;
         const y = boden.hoehe(o.x, o.z);
         if (y > 34 || y < -2 || boden.steil(o.x, o.z) > 1.1) continue;
+        // Am Pass über der Waldgrenze: nur noch vereinzelte Tannen, dazwischen Fels.
+        const kahl = boden.lage(o.x, o.z);
+        if (kahl > 0 && r() < kahl * 0.8) {
+          if (r() < 0.3 && da('felswand') && frei(o.x, o.z, 3)) {
+            merke(o.x, o.z, 3);
+            setze('felswand', { x: o.x, y: o.z, boden: y - 0.5, mass: 3 + r() * 5, dreh: r() * 360 });
+          }
+          continue;
+        }
         merke(o.x, o.z, 2);
         if ((n + reihe) % 7 === 3 && da('felswand')) setze('felswand', { x: o.x, y: o.z, boden: y - 0.3, mass: 3 + r() * 4, dreh: r() * 360 });
-        // Die hinterste Reihe als leichte Tanne (1000 statt 2500 Dreiecke): Man sieht sie nur durch die vorderen.
-        else setze(reihe === 2 ? 'tanne_fern' : 'tanne', { x: o.x, y: o.z, boden: y - 0.15, mass: 7.5 + r() * 4 + (reihe === 2 ? 1.5 : 0), dreh: r() * 360 });
+        // Die hinteren Reihen als leichte Tanne (1000 statt 2500 Dreiecke): Man sieht sie nur durch die vorderste.
+        // Seit der Passstraße auch die zweite — mit 900 Einheiten mehr Waldweg kam der Start sonst auf 5,7 Mio. Dreiecke.
+        else setze(reihe >= 1 ? 'tanne_fern' : 'tanne', { x: o.x, y: o.z, boden: y - 0.15, mass: 7.5 + r() * 4 + (reihe === 2 ? 1.5 : 0), dreh: r() * 360 });
       }
     }
   }
@@ -1016,7 +1070,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       const z = z0 - 120 + r() * (z1 - z0 + 240);
       if (fbm(x / 60 + 9, z / 60) < 0.42) continue;
       const y = boden.hoehe(x, z);
-      if (y < 1.5 || y > 36 - fbm(x / 20, z / 20) * 8 || boden.steil(x, z) > 0.95 || imKrater(x, z, 8)) continue;
+      if (y < 1.5 || y > 36 - fbm(x / 20, z / 20) * 8 - boden.lage(x, z) * 16 || boden.steil(x, z) > 0.95 || imKrater(x, z, 8)) continue;
       if (!freiVonStrecke(strecke, x, z, 30) || !frei(x, z, 2.5)) continue;
       merke(x, z, 2.5);
       setze('tanne_fern', { x, y: z, boden: y - 0.2, mass: 9 + r() * 6, dreh: r() * 360 });
