@@ -30,7 +30,7 @@ import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
 import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, WOLKENTAG } from './buehne/Glanzlicht';
 import { ABEND } from './buehne/abend';
-import { Abenddaemmer } from './buehne/Abendlicht';
+import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
@@ -143,8 +143,10 @@ export function KartBuehne({
   const wolke = strecke.plan.welt === 'wolke';
   const bucht = strecke.plan.welt === 'bucht';
   const berg = strecke.plan.welt === 'berg';
-  // Abend gibt es bisher nur als Versuch im Burghof (`?abend`, abend.ts).
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : ABEND ? BURG_ABEND : LANDLUFT;
+  // Nacht gibt es bisher nur im Burghof: als eigene Spielart „Burghof bei Nacht“ (in der Lobby die Tageszeit
+  // unter der Burghof-Kachel) oder auf der Probe-Seite mit `?abend` (abend.ts).
+  const nacht = ABEND || !!strecke.plan.nacht;
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : nacht ? BURG_ABEND : LANDLUFT;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -209,6 +211,7 @@ export function KartBuehne({
       <Hindernisse rennen={rennen} />
       <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
+      {s.nacht && <Scheinwerfer rennen={rennen} />}
       {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}

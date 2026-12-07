@@ -164,6 +164,8 @@ export interface Streckenplan {
   kennung: string;
   name: string;
   welt?: Welt;
+  /** Nachts (Burghof bei Nacht): Abendlicht, Laternen, leuchtende Fenster, Scheinwerfer (Abendlicht.tsx). */
+  nacht?: boolean;
   /** Stützpunkte in Fahrtrichtung; der erste ist die Startlinie. */
   punkte: readonly Stuetze[];
   /** Fahrbahnbreite, wo kein Punkt etwas anderes sagt. */
