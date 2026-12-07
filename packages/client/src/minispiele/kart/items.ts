@@ -16,7 +16,7 @@
  * `Rennen.geschosse` und an den Fahrern steht.
  */
 
-import { type Kart, fahrLage, reihenfolge, winkelDiff } from './physik';
+import { KART_MASS, type Kart, fahrLage, reihenfolge, winkelDiff } from './physik';
 import type { Fahrer, Rennen } from './rennen';
 import { type Strecke, ortAufWeg, randVon, wegAbstand } from './strecke';
 
@@ -305,6 +305,9 @@ function querErlaubt(strecke: Strecke, art: Parameters<typeof randVon>[0], halb:
   return halb + Math.min(rand.wand, 4.5);
 }
 
+/** Trefferradien sind Item plus Kart; nur der Kart-Anteil schrumpft mit dem Maßstab (KART_MASS). */
+const TREFF = 0.5 + 0.5 * KART_MASS;
+
 function nah(k: Kart, x: number, y: number, z: number, r: number, hoch = 1.8): boolean {
   return Math.abs(k.y + 0.6 - y) < hoch && (k.x - x) ** 2 + (k.z - z) ** 2 < r * r;
 }
@@ -370,7 +373,7 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
         for (let j = 0; j < fahrer.length; j += 1) {
           if (j === g.von && g.alter < 0.6) continue;
           const o = fahrer[j]!;
-          if (nah(o.kart, g.x, g.y, g.z, 1.6)) {
+          if (nah(o.kart, g.x, g.y, g.z, 1.6 * TREFF)) {
             treffen(o, 'schneeball', ansagen);
             g.leben = 0;
             break;
@@ -381,7 +384,7 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
       case 'oel':
         for (const o of fahrer) {
           // Nur ein richtiger Sprung trägt über den Ölfleck, der flache Hüpfer nicht.
-          if ((o.kart.luft && !o.kart.huepfer) || !nah(o.kart, g.x, g.y, g.z, 1.7, 2.2)) continue;
+          if ((o.kart.luft && !o.kart.huepfer) || !nah(o.kart, g.x, g.y, g.z, 1.7 * TREFF, 2.2)) continue;
           // Der Leger selbst ist in der ersten Sekunde sicher, sonst fährt er sofort drüber.
           if (fahrer.indexOf(o) === g.von && g.alter < 1) continue;
           // Weg ist er so oder so: Auch der Eisring wischt ihn auf.
@@ -455,14 +458,14 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
       const orte = kreiselOrte(f, r.zeit);
       for (const o of fahrer) {
         if (o === f) continue;
-        const p = orte.find((q) => nah(o.kart, q.x, q.y, q.z, 1.3));
+        const p = orte.find((q) => nah(o.kart, q.x, q.y, q.z, 1.3 * TREFF));
         if (p && treffen(o, 'kreisel', ansagen)) f.kreisel -= 1;
         if (f.kreisel <= 0) break;
       }
     }
     if (f.sturm > 0) {
       fahrer.forEach((o, j) => {
-        if (j === i || !nah(o.kart, k.x, k.y + 0.6, k.z, 2.6, 2)) return;
+        if (j === i || !nah(o.kart, k.x, k.y + 0.6, k.z, 2.6 * TREFF, 2)) return;
         if (treffen(o, 'sturm', ansagen) && !o.fern) {
           // Zur Seite geschoben, weg vom Stürmer.
           const dx = o.kart.x - k.x;

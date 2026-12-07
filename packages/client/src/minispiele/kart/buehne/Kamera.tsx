@@ -7,6 +7,7 @@
  * mitschwenken, sonst verliert man die Orientierung.
  */
 
+import { MASS } from './abend';
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { type PerspectiveCamera, Vector3 } from 'three';
@@ -85,14 +86,14 @@ export function Kamera({
     warZurueck.current = zurueck;
     VORNE.set(Math.cos(sicht), 0, Math.sin(sicht));
     if (zurueck) VORNE.multiplyScalar(-1);
-    const abstand = (hoch ? 7.4 : 7.8) + flug.current * 3.5;
+    const abstand = (hoch ? 7.4 : 7.8) * MASS + flug.current * 3.5;
     // Im Flug über den Schirm hinweg (Schirmkante bei +2,9).
-    const ueber = 3.4 + flug.current * 3.2;
+    const ueber = 3.4 * MASS + flug.current * 3.2;
     KAMERA_ZIEL.set(ort.x - VORNE.x * abstand, ort.y + ueber, ort.z - VORNE.z * abstand);
     // Auf einer Abkürzung (Nebenweg) nicht: Dort zöge die Hauptstrecke die Kamera quer über die Wiese zu sich.
     korridor(rennen.current.strecke, KAMERA_ZIEL, ort.y, hinweis, flug.current > 0.05 || k.luft || k.neben >= 0);
     // Im Gleitflug ein Stück nach unten blicken: Man soll sehen, wo man landet.
-    BLICK.set(ort.x + VORNE.x * 5, ort.y + 1.1 - flug.current * 1.6, ort.z + VORNE.z * 5);
+    BLICK.set(ort.x + VORNE.x * 5 * MASS, ort.y + 1.1 * MASS - flug.current * 1.6, ort.z + VORNE.z * 5 * MASS);
     if (!blick.current || springt) {
       kamera.position.copy(KAMERA_ZIEL);
       blick.current = BLICK.clone();

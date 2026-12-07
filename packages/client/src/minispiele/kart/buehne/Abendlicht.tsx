@@ -43,6 +43,7 @@ import type { Scharteil } from '../../golf/neu/stoffe';
 import type { Rennen } from '../rennen';
 import { lageAuf, type Strecke } from '../strecke';
 import { type Anzeigeort, anzeigeOrt } from './Karts';
+import { MASS } from './abend';
 import { QUALITAET } from './qualitaet';
 
 /** Laternenglas im Modell `laterne.glb` (Höhe 1): am Arm 0,2 vor dem Mast, auf halber Höhe (vermessen 07.12.). */
@@ -317,11 +318,12 @@ export function Scheinwerfer({ rennen }: { rennen: React.RefObject<Rennen> }): R
       const vx = Math.cos(ort.rich);
       const vz = Math.sin(ort.rich);
       // Rechte Seite des Karts (vorn +x, Drehung −rich um y): (−sin, cos).
-      const fx = ort.x + vx * LAMPE.vor;
-      const fz = ort.z + vz * LAMPE.vor;
-      const y = ort.y + LAMPE.hoch;
-      pos.setXYZ(i * 2, fx - vz * LAMPE.seite, y, fz + vx * LAMPE.seite);
-      pos.setXYZ(i * 2 + 1, fx + vz * LAMPE.seite, y, fz - vx * LAMPE.seite);
+      const fx = ort.x + vx * LAMPE.vor * MASS;
+      const fz = ort.z + vz * LAMPE.vor * MASS;
+      const y = ort.y + LAMPE.hoch * MASS;
+      const sx = LAMPE.seite * MASS;
+      pos.setXYZ(i * 2, fx - vz * sx, y, fz + vx * sx);
+      pos.setXYZ(i * 2 + 1, fx + vz * sx, y, fz - vx * sx);
       Q.setFromAxisAngle(OBEN, -ort.rich);
       // Leicht nach unten, damit der Balken vorn auf der Fahrbahn ausläuft.
       Q2.setFromAxisAngle(VORNE_Z, -BALKEN.neigung);
