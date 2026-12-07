@@ -92,15 +92,21 @@ const BERG = ['stollenstueck', 'stolleneingang'] as const;
  * die Hänge. Liegen in `/kart/berg`; fehlt eins, bleibt der Hang wie vorher.
  */
 const FELSBAU = ['felswand_breit', 'felswand_hoch', 'felsnadel', 'felsgruppe', 'felskuppe', 'buschrand'] as const;
-/** Bisher nur hier verkleidet (Brücke bis Stolleneingang): erst Vorher/Nachher an Robin, dann die ganze Karte. */
-const FELS_PROBE = { von: 430, bis: 662 };
+/*
+ * Nach dem Probestück Brücke–Stollen (#732) wollte Robin den Bausatz aufs ganze Bergwerk. Damit stehen neunmal so
+ * viele Felsen: Das Handy lädt deshalb gekürzte Fassungen (~8k Dreiecke, 1024 px), ab `nahBis` die fernen (~1,5k,
+ * 512 px), und nur die PC-Stufe ultra die Tripo-Fassungen mit 40k (`<name>_hd`).
+ */
+const HD_FELSBAU: ReadonlySet<string> = new Set(FELSBAU);
 type Modell = (typeof KART)[number] | (typeof BERG)[number] | (typeof FELSBAU)[number] | 'felswand';
-type Leicht = `${(typeof KART_FERN)[number]}_fern`;
+type Leicht = `${(typeof KART_FERN)[number] | (typeof FELSBAU)[number]}_fern`;
+/** Modelle mit ferner Fassung (`<name>_fern`), die Kachelschar ab `nahBis` zeichnet. */
+const MIT_FERN: ReadonlySet<string> = new Set<string>([...KART_FERN, ...FELSBAU]);
 type Plan = Partial<Record<Modell | Leicht, Scharteil[]>>;
 
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 const WUENSCHE_FELS = [{ modell: 'felswand', ersatz: '' }];
-const WUENSCHE_BERG = [...BERG, ...FELSBAU].map((m) => ({ modell: m, ersatz: '' }));
+const WUENSCHE_BERG = [...BERG.map((m) => ({ modell: m, ersatz: '' })), ...hdWuensche(FELSBAU, HD_FELSBAU), ...FELSBAU.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 /** Aus jeder Entfernung zu sehen: Die Stollen sind lang, ihre Stücke stünden sonst nur in der Nähe. */
 const IMMER: ReadonlySet<string> = new Set(BERG);
 
@@ -1410,7 +1416,12 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 6) || !frei(o.x, o.z, 3) || imKrater(o.x, o.z, 4)) continue;
       merke(o.x, o.z, 3);
       const m = 4 + r() * 6;
-      setze('felswand', { x: o.x, y: o.z, boden: amHang(o.x, o.z, felsRad(m), 0.6), mass: m, dreh: r() * 360 });
+      // Am Weg die warme Felsgruppe aus dem Bausatz statt des grauen Bucht-Felsens: Er passte nicht zu den Wänden
+      // dahinter. Am Schluchtrand der Brücke bleibt der graue, dort ist Fels ohne Moos richtig.
+      if (q.art === 'weg' && da('felsgruppe')) {
+        const mg = m * 0.6;
+        setze('felsgruppe', { x: o.x, y: o.z, boden: amHang(o.x, o.z, fuss.felsgruppe!.breite * mg * 0.45, 0.3), mass: mg, dreh: r() * 360 });
+      } else setze('felswand', { x: o.x, y: o.z, boden: amHang(o.x, o.z, felsRad(m), 0.6), mass: m, dreh: r() * 360 });
     }
   }
 
@@ -1499,15 +1510,23 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
-  /* Fels-Bausatz auf der Probestrecke (siehe FELSBAU). Wände stehen am Hangfuß mit der Front zur Fahrbahn: Dort
+  /* Fels-Bausatz an allen Wegen und Brücken (siehe FELSBAU). Wände stehen am Hangfuß mit der Front zur Fahrbahn: Dort
    * war der Übergang vom ebenen Rand zum 40°-Hang die gestreckte graue Fläche. Nadeln und Kuppen weiter oben geben
    * dem Hang eine Silhouette, Felsgruppen und Buschrand füllen die Kante — im Mottobild ist kein Meter leer. */
-  const imProbe = (s: number) => s >= FELS_PROBE.von && s <= FELS_PROBE.bis;
+  const imFels = (s: number) => {
+    const a = abtastungBei(strecke, s).art;
+    return (a === 'weg' || a === 'bruecke') && !imStollen(s);
+  };
+  // Der Kranz steht weit draußen: auch über den Stollen (dort ist der Berg), nur nicht im Dorf und nicht in der Kaverne.
+  const imKranz = (s: number) => {
+    const q = abtastungBei(strecke, s);
+    return q.art !== 'stadt' && q.art !== 'platz' && q.art !== 'mauer' && Math.hypot(q.x - KAVERNE.x, q.z - KAVERNE.z) > KUPPEL_R + 40;
+  };
   if (da('felswand_breit') || da('felswand_hoch')) {
     for (const seite of [-1, 1]) {
-      for (let s = FELS_PROBE.von; s < FELS_PROBE.bis; ) {
+      for (let s = 0; s < L; ) {
         const q = abtastungBei(strecke, s);
-        if (imStollen(s)) {
+        if (!imFels(s)) {
           s += 4;
           continue;
         }
@@ -1546,8 +1565,12 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   // Zackenfläche sah. Große Felswände an ihrem Fuß, mit der Front zur Strecke, machen daraus eine Felskulisse.
   if (da('felswand_hoch') && da('felswand_breit')) {
     for (const seite of [-1, 1]) {
-      for (let s = FELS_PROBE.von - 40, n = 0; s < FELS_PROBE.bis + 20; n += 1) {
+      for (let s = 0, n = 0; s < L; n += 1) {
         const q = abtastungBei(strecke, s);
+        if (!imKranz(s)) {
+          s += 6;
+          continue;
+        }
         let fuss2: { x: number; z: number; d: number } | null = null;
         for (let d = q.halb + 36; d < q.halb + 190; d += 3) {
           const o = ortAufWeg(strecke, s, seite * d);
@@ -1574,9 +1597,9 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
       }
     }
   }
-  for (let s = FELS_PROBE.von, n = 0; s < FELS_PROBE.bis; s += 9, n += 1) {
+  for (let s = 0, n = 0; s < L; s += 9, n += 1) {
     const q = abtastungBei(strecke, s);
-    if (imStollen(s)) continue;
+    if (!imFels(s)) continue;
     const seite = n % 2 === 0 ? 1 : -1;
     // Oben am Hang: Nadeln (schmal, hoch) und Kuppen mit Tannen, abwechselnd und nicht zu regelmäßig.
     if (n % 3 !== 1) {
@@ -1615,8 +1638,9 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   const aufsteller: Aufstellung[] = [];
   for (let s = 0; s < L; s += 6) {
     const q = abtastungBei(strecke, s);
-    // Auf der Probestrecke stehen echte Felsen: Gemalte Flächen davor wirkten dort wie Pappe.
-    if (q.art !== 'weg' || imStollen(s) || imProbe(s)) continue;
+    // Echte Felsen stehen jetzt an allen Wegen: Gemalte Flächen davor wirkten dort wie Pappe. Weit draußen
+    // (ab 92) füllen die Aufsteller weiter die Hänge, wo der Bausatz nicht hinreicht.
+    if (q.art !== 'weg' || imStollen(s)) continue;
     const pass = q.y > 9;
     for (const seite of [-1, 1]) {
       for (const [ab, chance] of [
@@ -1627,7 +1651,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
         [120, 0.55],
         [150, 0.45],
       ] as const) {
-        if (r() > chance) continue;
+        if (ab < 92 || r() > chance) continue;
         const o = ortAufWeg(strecke, s + r() * 5, seite * (q.halb + ab + r() * 14));
         // 24 von jeder Fahrbahn: In den Kehren liegt die Strecke auf beiden Seiten, mit 30 blieb der Hang dazwischen leer.
         if (!freiVonStrecke(strecke, o.x, o.z, 24) || imKrater(o.x, o.z, 10) || !frei(o.x, o.z, 3)) continue;
@@ -1690,7 +1714,7 @@ export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number
   const berg = useModelle(WUENSCHE_BERG, '/kart/berg');
   const fertig = kart.fertig && fels.fertig && berg.fertig;
   const modelle = useMemo((): Record<string, Object3D> => {
-    const m: Record<string, Object3D> = { ...ohneHd(kart.modelle), ...fels.modelle, ...berg.modelle };
+    const m: Record<string, Object3D> = { ...ohneHd(kart.modelle), ...fels.modelle, ...ohneHd(berg.modelle) };
     // Die Stollen sieht man von innen: beidseitig zeichnen, sonst wären Tripo-Flächen, die nach außen zeigen, Löcher.
     for (const name of BERG) {
       m[name]?.traverse((o) => {
@@ -1732,7 +1756,7 @@ export function Bergwelt({ strecke }: { strecke: Strecke; mitte: [number, number
           {(Object.entries(aufbau.plan) as [Modell | Leicht, Scharteil[]][]).map(([name, teile]) => {
             const modell = modelle[name];
             if (!modell || teile.length === 0) return null;
-            const fern = (KART_FERN as readonly string[]).includes(name) ? modelle[`${name}_fern`] : undefined;
+            const fern = MIT_FERN.has(name) ? modelle[`${name}_fern`] : undefined;
             return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={IMMER.has(name) ? 2000 : QUALITAET.sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} />;
           })}
         </>
