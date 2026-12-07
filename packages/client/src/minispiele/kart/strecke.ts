@@ -111,7 +111,7 @@ export interface Nebenwegplan {
 
 export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh' | 'parkt';
 /** Was bei `parkt` am Rand steht (Modell aus `/golf/neu/modelle` bzw. `/kart/modelle`). */
-export type Parkmodell = 'heuwagen' | 'kisten' | 'karren';
+export type Parkmodell = 'heuwagen' | 'kisten' | 'karren' | 'faesser';
 
 /**
  * Ein Hindernis mit festem Takt: Es hängt nur an der Rennuhr, nie am Zufall —
@@ -127,6 +127,14 @@ export interface Hindernisplan {
   quer: number;
   /** Nur `parkt`: was dort steht (Vorgabe Heuwagen). */
   modell?: Parkmodell;
+  /**
+   * Nur `parkt`: Sperre statt Einzelstück — halbe Ausdehnung quer als Anteil der halben Breite.
+   * `quer: -0.5, sperre: 0.5` sperrt die linke Hälfte; zwei Sperren mit `quer: ±0.67, sperre: 0.33`
+   * lassen nur das mittlere Drittel frei. Robin (07.12.): Wie der Leuchtturm, der weit auf die Strecke
+   * ragt, sollen Fässer und Karren die Strecke an einer Stelle wirklich verengen — rumdriften statt
+   * vorbeirollen. Das Modell wird dafür nebeneinander wiederholt.
+   */
+  sperre?: number;
   /** Periode in Sekunden. */
   takt: number;
   /** Verschiebung im Takt in Sekunden. */

@@ -201,7 +201,10 @@ export const BURGHOF_RING: Streckenplan = {
     // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
     // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
     { art: 'parkt', bei: 27.65, quer: 0.5, takt: 1, versatz: 0, modell: 'heuwagen' },
-    { art: 'parkt', bei: 52.7, quer: -0.5, takt: 1, versatz: 0, modell: 'karren' },
+    // Sperren (Robin, 07.12.): Wie der Leuchtturm verengen sie die Fahrbahn wirklich — eine Hälfte zu oder
+    // beide Ränder, sodass nur die Mitte frei bleibt. Man muss sich vorher entscheiden und rumdriften.
+    { art: 'parkt', bei: 52.7, quer: -0.66, sperre: 0.34, takt: 1, versatz: 0, modell: 'faesser' },
+    { art: 'parkt', bei: 52.7, quer: 0.66, sperre: 0.34, takt: 1, versatz: 0, modell: 'faesser' },
   ],
 };
 
@@ -495,7 +498,9 @@ export const PIRATENBUCHT: Streckenplan = {
     // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
     // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
     { art: 'parkt', bei: 19.0, quer: -0.5, takt: 1, versatz: 0, modell: 'kisten' },
-    { art: 'parkt', bei: 43.5, quer: 0.5, takt: 1, versatz: 0, modell: 'kisten' },
+    // Sperren (Robin, 07.12.): Wie der Leuchtturm verengen sie die Fahrbahn wirklich — eine Hälfte zu oder
+    // beide Ränder, sodass nur die Mitte frei bleibt. Man muss sich vorher entscheiden und rumdriften.
+    { art: 'parkt', bei: 43.5, quer: 0.5, sperre: 0.5, takt: 1, versatz: 0, modell: 'kisten' },
     { art: 'parkt', bei: 49.6, quer: -0.5, takt: 1, versatz: 0, modell: 'karren' },
   ],
 };
@@ -660,8 +665,11 @@ export const BERGWERK: Streckenplan = {
     // Stehende Hindernisse auf Geraden, zum Drumherumfahren (Robin, 07.12.2026: „einfach einen parkenden
     // Heuwagen“). Nie vor einer scharfen Kurve und nie in den ersten 100 Einheiten nach dem Start.
     { art: 'parkt', bei: 40.8, quer: 0.5, takt: 1, versatz: 0, modell: 'heuwagen' },
-    { art: 'parkt', bei: 64, quer: -0.5, takt: 1, versatz: 0, modell: 'kisten' },
-    { art: 'parkt', bei: 78.4, quer: 0.5, takt: 1, versatz: 0, modell: 'karren' },
+    // Sperren (Robin, 07.12.): Wie der Leuchtturm verengen sie die Fahrbahn wirklich — eine Hälfte zu oder
+    // beide Ränder, sodass nur die Mitte frei bleibt. Man muss sich vorher entscheiden und rumdriften.
+    { art: 'parkt', bei: 64, quer: -0.5, sperre: 0.5, takt: 1, versatz: 0, modell: 'faesser' },
+    { art: 'parkt', bei: 78.4, quer: -0.66, sperre: 0.34, takt: 1, versatz: 0, modell: 'karren' },
+    { art: 'parkt', bei: 78.4, quer: 0.66, sperre: 0.34, takt: 1, versatz: 0, modell: 'kisten' },
   ],
 };
 
