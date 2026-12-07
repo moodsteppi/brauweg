@@ -1,0 +1,8 @@
+/* Controller-Navigation (eingabe/PadNavigation.tsx): Der gewählte Knopf leuchtet,
+   aber nur solange mit dem Controller bedient wird — Maus und Finger brauchen keinen Rahmen.
+   Weiß mit dunklem Saum statt Gold: Auf dem goldenen „Spielen“ war ein goldener Rahmen unsichtbar. */
+html.pad-nav :focus {
+  outline: 3px solid #fff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px rgba(20, 12, 4, 0.75), 0 0 22px 6px rgba(255, 255, 255, 0.55) !important;
+}

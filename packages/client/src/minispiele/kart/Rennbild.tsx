@@ -316,7 +316,8 @@ export function Rennbild({
   const steuern = zeigen && laeuft && !imZiel;
 
   return (
-    <div className={stil.seite}>
+    // Solange gefahren wird, gehört der Controller dem Kart (A = Item), nicht der Knopf-Navigation.
+    <div className={stil.seite} data-pad-spiel={(laeuft && !imZiel) || undefined}>
       <div className={stil.buehne}>
         <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} onGeladen={onGeladen} />
       </div>

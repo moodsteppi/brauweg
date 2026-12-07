@@ -86,7 +86,7 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
 
   return (
     <HbBlatt titel={def.name} label={`Tastenbelegung ${def.name}`} onClose={warte ? () => setWarte(null) : onClose}>
-      <div className={`tb-tabelle${mitPad ? '' : ' is-ohne-pad'}`} role="table" aria-label={`Tastenbelegung ${def.name}`}>
+      <div className={`tb-tabelle${mitPad ? '' : ' is-ohne-pad'}`} data-pad-spiel={warte?.art === 'pad' || undefined} role="table" aria-label={`Tastenbelegung ${def.name}`}>
         <div className="tb-zeile tb-kopf" role="row">
           <span role="columnheader">Aktion</span>
           <span role="columnheader">Maus &amp; Tastatur</span>

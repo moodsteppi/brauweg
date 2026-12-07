@@ -70,7 +70,7 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
   ];
 
   return (
-    <div className="bb-moduswahl br-padbeitritt">
+    <div className="bb-moduswahl br-padbeitritt" data-pad-spiel="beitritt">
       <span className="br-kicker">CONTROLLER AM FERNSEHER</span>
       {zeilen.length > 0 && (
         <ul className="br-padliste">
@@ -94,6 +94,8 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
           ? 'Alle vier Plätze sind belegt.'
           : verbunden.length > pads.length
             ? 'Drück A auf jedem Controller, der mitfahren soll. Jeder Controller fährt ein eigenes Kart.'
+            : pads.length > 0
+              ? 'Alle dabei? Y (PlayStation △) startet das Rennen.'
             : 'Xbox-, PlayStation- oder Switch-Controller per Bluetooth oder USB verbinden und auf jedem eine Taste drücken — erst dann zeigt der Browser ihn.'}
       </p>
     </div>
