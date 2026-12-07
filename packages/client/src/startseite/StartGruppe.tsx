@@ -19,6 +19,7 @@ import { istNeueSpielart } from '../minispiele/golf/neu/filter';
 import { Abschnitt, artZeichen, Chipwahl, Kachelwahl, Regelkacheln } from './Einstellungsteile';
 import { liesGedaechtnis, merkeRegeln, zuletzt } from './regelgedaechtnis';
 import { KartStreckenWahl } from './KartStreckenWahl';
+import { kartVorladenAnstossen, streckeAus } from '../minispiele/kart/streckewunsch';
 import { SchachModusWahl } from './SchachModusWahl';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { Adventskalender, KALENDER_SOLO, KalenderKnopf, TagesTuer, useKalender } from './Adventskalender';
@@ -644,6 +645,22 @@ export function StartGruppe({
     return () => window.clearInterval(uhr);
   }, [sucht]);
   const suchDauer = sucht && sucheSeit != null ? Math.max(0, Math.floor((jetzt - sucheSeit) / 1000)) : 0;
+  /*
+   * Kartrennen: Ab „Bereit“, Countdown oder Suche lädt das Gerät die Strecke
+   * vor (Robin, 08.12.2026: „praktisch schon fertig geladen auf die Map
+   * joinen“), damit niemand mit schwachem Netz am Tisch alle warten lässt.
+   * Die Strecke: aus dem Suchfenster, sobald es eins gibt (dort ist auch
+   * „Zufall“ schon entschieden), sonst aus dem Gruppenmodus. Steht sie noch
+   * nicht fest, wenigstens Kart, Fahrer und Items. Am Wert, nicht am Objekt:
+   * Die Sicht kommt jede Sekunde neu (CLAUDE.md).
+   */
+  const kartLaden = sichtModus.spiel === 'kart' && (ichBereit || sekunden != null || sucht);
+  const kartStrecke = kartLaden
+    ? (streckeAus(g?.suche?.config) ?? streckeAus('config' in sichtModus ? sichtModus.config : undefined, sichtModus.art ?? null))
+    : null;
+  useEffect(() => {
+    if (kartLaden) kartVorladenAnstossen(kartStrecke);
+  }, [kartLaden, kartStrecke]);
   useEffect(() => {
     if (!lokalBis) return;
     if (!ichFuehre || passt.art === 'zuviel') { setLokalBis(null); return; }

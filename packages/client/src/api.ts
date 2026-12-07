@@ -147,6 +147,13 @@ export interface Suchstand {
    * der Zeit davor schickt es nicht, und `suchende` zaehlt dann weiter allein.
    */
   wartende: { id: string; name: string; bildUrl: string | null }[];
+  /**
+   * Der Regelsatz des Fensters, in dem man steht (seit dem 08.12.2026) — bei
+   * einem fremden Fenster dessen, nicht der eigene. Beim Kartrennen steht darin
+   * schon die echte Strecke, auch bei „Zufall“ (server/src/suche/vorentscheid.ts),
+   * und die Geräte laden sie vor. Fehlt bei älterem Server und im Tischbau.
+   */
+  config?: unknown;
 }
 
 export interface ActiveTable {
@@ -1877,7 +1884,8 @@ export interface GruppenSicht {
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
   readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
-  readonly suche: { gameId: string; restMs: number; suchende: number } | null;
+  /** `config`: Regelsatz des Suchfensters (seit dem 08.12.2026) — das Kartrennen liest daraus die Strecke zum Vorladen. */
+  readonly suche: { gameId: string; restMs: number; suchende: number; config?: unknown } | null;
 }
 
 export interface GruppenAbruf {

@@ -74,6 +74,14 @@ export interface Suchstand {
    * die Partie steht — der Client wechselt ohne Rueckfrage dorthin.
    */
   readonly tischId: string | null;
+  /**
+   * Der Regelsatz des Fensters, in dem er steht (seit dem 08.12.2026) — nicht
+   * unbedingt seiner: Wer in ein bestehendes Fenster kommt, spielt mit dem des
+   * Ersten. Das Kartrennen liest daraus die Strecke und lädt sie vor, solange
+   * noch gesucht wird (`vorentscheid.ts`). Fehlt, solange kein Fenster läuft
+   * und während der Tisch gebaut wird; der Client behält dann, was er hatte.
+   */
+  readonly config?: unknown;
 }
 
 /** Eine Gruppe, die jetzt losgeht. */
@@ -433,6 +441,7 @@ export class Suchschlange {
       wartende: [...fenster.suchende.keys()],
       restMs: Math.max(0, fenster.beginn + fenster.dauer - this.jetzt()),
       tischId: null,
+      ...(fenster.config !== null && fenster.config !== undefined ? { config: fenster.config } : {}),
     };
   }
 

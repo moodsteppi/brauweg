@@ -32,6 +32,8 @@ import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, Lenkwahl
 import { KART_FARBEN, type KartSicht } from '../minispiele/kart/sicht';
 import { baueStrecke } from '../minispiele/kart/strecke';
 import { BURGHOF_RING, STRECKEN } from '../minispiele/kart/strecken';
+import { streckeAus } from '../minispiele/kart/streckewunsch';
+import { kartVorladen } from '../minispiele/kart/vorladen';
 import stil from '../minispiele/kart/kart.module.css';
 
 const ProbeKart = lazy(() => import('../minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
@@ -89,6 +91,12 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
   }, []);
   const suche = useSchnellsuche('kart', onTisch);
   const gesperrt = busy || suche.startet;
+  // Solange gesucht wird, die Strecke des Suchfensters vorladen (vorladen.ts) — am Wert, nicht am Stand, der jede Sekunde neu kommt.
+  const sucht = suche.suchstand !== null;
+  const suchStrecke = streckeAus(suche.suchstand?.config);
+  useEffect(() => {
+    if (sucht) kartVorladen(suchStrecke);
+  }, [sucht, suchStrecke]);
   const aktion = async (f: () => Promise<string>): Promise<void> => {
     if (sperre.current) return;
     sperre.current = true;
@@ -296,6 +304,16 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     const t = setInterval(() => setStand((x) => x + 1), 500);
     return () => clearInterval(t);
   }, [imZiel, sicht?.ausgang]);
+
+  // Vorladen (vorladen.ts): Im Warteraum steht die Strecke noch nicht in der Sicht — dann wenigstens Kart, Fahrer
+  // und Items. Im Cup die nächste Strecke, sobald man im Ziel ist oder die Zwischenwertung steht: Bis alle „Weiter“
+  // getippt haben, ist sie da, und das nächste „Bereit!“ wartet nicht aufs Netz.
+  const naechste = sicht?.cup && (imZiel || sicht.zwischen) ? (sicht.cup.strecken[sicht.cup.nr + 1] ?? null) : null;
+  const warteraum = !sicht && netz.table?.status === 'waiting';
+  useEffect(() => {
+    if (warteraum) kartVorladen(null);
+    else if (naechste) kartVorladen(naechste);
+  }, [warteraum, naechste]);
 
   const verlassen = (): void => {
     void api.leaveTable(tableId).catch(() => undefined);

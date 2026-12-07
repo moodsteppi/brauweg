@@ -47,6 +47,7 @@ import { Wolkenwelt } from './buehne/Wolkenwelt';
 import { Leistungswaechter } from './buehne/Leistung';
 import { QUALITAET } from './buehne/qualitaet';
 import { KartKlang } from './klang';
+import { useLademitschnitt } from './vorladen';
 
 /** Panorama der Bucht: erster Streifen vom Golf-Kurs, zweiter mit dem Fischerdorf auf einer Insel (nur Kart). */
 // Seit 07.12. abends: offenes Meer mit nur winzigen Inseln weit draußen. Vorher stand das Golf-Panorama mit dem
@@ -119,6 +120,8 @@ export function KartBuehne({
   geteilt?: readonly number[] | undefined;
 }): React.JSX.Element {
   const strecke = rennen.current.strecke;
+  // Was diese Strecke lädt, merkt sich das Gerät fürs Vorladen in der nächsten Suche (vorladen.ts).
+  useLademitschnitt(strecke.plan.kennung);
   const figur = useFigur();
   const mitte = useMemo<[number, number]>(() => {
     let x = 0;
