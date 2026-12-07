@@ -51,16 +51,17 @@ export function KistenOeffnung({
   const knopf = useRef<HTMLButtonElement>(null);
   const wurzel = useRef<HTMLDivElement>(null);
   /*
-   * Holz, Silber, Gold und Diamant sind die alten Truhen — und die haben ihre
-   * vorgerenderten Filme (landen, atmen, aufplatzen mit Muenzregen). Die
-   * erste Fassung der neuen Oeffnung zeigte stattdessen nur das Standbild
-   * der offenen Truhe, ein Filmstill mit eckigem Grund: „ein viereckiges
-   * Rahmenbild, ganz schlecht animiert" (Robin, 07.12.2026). Nur die
-   * Tageskiste hat keinen Film und bleibt beim Bild.
+   * Jede Kiste hat ihre vorgerenderten 3D-Filme (brauweg-art/truhe): landen,
+   * atmen, aufplatzen — und je Fund einen eigenen Film, in dem genau dieses
+   * Ding aus der Truhe springt (Münzen, Edelsteine, Joker, Teil; Boost, Skin
+   * und Tischware als Lichtkugel, über die die App das Bild legt). „Nicht so
+   * wie jetzt, dass so Karten rauskommen" (Robin, 07.12.2026). Fehlt eine
+   * Datei, geht es mit Bild und Karten weiter.
    */
   const [filmKaputt, setFilmKaputt] = useState(false);
-  const film = fund.art !== 'tag' && !weniger && !filmKaputt ? fund.art : null;
+  const film = !weniger && !filmKaputt ? fund.art : null;
   const kaputt = useCallback(() => setFilmKaputt(true), []);
+  const raus = useMemo(() => karten.map(rausFilm), [karten]);
 
   useEffect(() => {
     const vorher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -74,21 +75,30 @@ export function KistenOeffnung({
   }, []);
   useEffect(() => knopf.current?.focus({ preventScroll: true }), [phase]);
 
-  // Aufspringen: kurz rütteln, dann offen — und gleich die erste Karte. Mit
-  // Film, sobald der Deckel aufgeplatzt ist: Dann springt sie aus der Truhe.
+  // Aufspringen: kurz rütteln, dann offen — und gleich der erste Fund. Mit
+  // Film, sobald „leer" zu Ende ist (onAufFertig); die Uhr ist nur das Netz,
+  // falls das Ende-Ereignis ausbleibt.
+  const aufFertig = useCallback(
+    () => setPhase((p) => (p === 'auf' ? (karten.length ? 'karten' : 'alles') : p)),
+    [karten.length],
+  );
   useEffect(() => {
     if (phase !== 'auf') return;
-    const zeit = window.setTimeout(
-      () => setPhase(karten.length ? 'karten' : 'alles'),
-      weniger ? 150 : film ? FILM_AUF_MS : 750,
-    );
+    const zeit = window.setTimeout(aufFertig, weniger ? 150 : film ? FILM_AUF_MS : 750);
     return () => window.clearTimeout(zeit);
-  }, [phase, karten.length, weniger, film]);
+  }, [phase, weniger, film, aufFertig]);
 
   useEffect(() => {
     if (phase !== 'karten') return;
-    if (karten[nr]?.art === 'muenzen') spiele('muenzenregen', 0.5);
-  }, [phase, nr, karten]);
+    const k = karten[nr];
+    if (!k) return;
+    const ab = film ? fundAb(raus[nr] ?? 'bild') * 1000 - 120 : 0;
+    const zeit = window.setTimeout(() => {
+      if (k.art === 'muenzen') spiele('muenzenregen', 0.5);
+      else spiele(k.stufe === 'episch' || k.stufe === 'legendaer' ? 'stufe' : 'blatt-auf', 0.6);
+    }, Math.max(0, ab));
+    return () => window.clearTimeout(zeit);
+  }, [phase, nr, karten, film, raus]);
 
   const weiter = (): void => {
     if (phase === 'zu') {
@@ -131,7 +141,16 @@ export function KistenOeffnung({
 
       {/* Der Film bleibt auch hinter den Karten stehen: Die offene Truhe ist
           der Ort, aus dem jeder Fund herausspringt. */}
-      {film && phase !== 'alles' && <TruhenFilm grad={film} offen={phase !== 'zu'} onKaputt={kaputt} />}
+      {film && phase !== 'alles' && (
+        <TruhenFilm
+          grad={film}
+          offen={phase !== 'zu'}
+          raus={raus}
+          nr={phase === 'karten' ? nr : null}
+          onAufFertig={aufFertig}
+          onKaputt={kaputt}
+        />
+      )}
       {film && (phase === 'zu' || phase === 'auf') && <div className="ko-buehne" aria-hidden="true" />}
       {(phase === 'zu' || phase === 'auf' || phase === 'karten') && karten.length > 0 && (
         <RestZaehler rest={phase === 'karten' ? karten.length - nr - 1 : karten.length} />
@@ -144,9 +163,16 @@ export function KistenOeffnung({
         </div>
       )}
 
-      {phase === 'karten' && karte && (
+      {phase === 'karten' && karte && film && (
+        <div className="ko-fund-feld" key={nr}>
+          {nr > 0 && <i className="ko-blitz" aria-hidden="true" />}
+          <FundSchild karte={karte} film={raus[nr] ?? 'bild'} />
+          <p className="ko-zaehler">{tf('kisten.oeffnen.zaehler', { n: nr + 1, m: karten.length })}</p>
+        </div>
+      )}
+      {phase === 'karten' && karte && !film && (
         <div className="ko-buehne" key={nr}>
-          {!film && <img className="ko-strahlen" src="/kisten/kiste-strahlen.webp" alt="" aria-hidden="true" draggable={false} />}
+          <img className="ko-strahlen" src="/kisten/kiste-strahlen.webp" alt="" aria-hidden="true" draggable={false} />
           <KarteAnsicht karte={karte} />
           <p className="ko-zaehler">{tf('kisten.oeffnen.zaehler', { n: nr + 1, m: karten.length })}</p>
         </div>
@@ -195,10 +221,34 @@ export function KistenOeffnung({
 }
 
 /**
- * Bis die erste Karte aus der Truhe springt. Im Film „leer" (Aufplatzen ohne
- * Münzregen, brauweg-art/truhe) platzt der Deckel bei 0,6 s.
+ * Netz für das Ende von „leer" (1,6 s, brauweg-art/truhe): Kommt das
+ * Ende-Ereignis nicht, springt der erste Fund trotzdem heraus.
  */
-const FILM_AUF_MS = 1000;
+const FILM_AUF_MS = 2200;
+
+/**
+ * Welcher Raus-Film zu einem Fund gehört — die Namen sind `RAUS` in
+ * brauweg-art/truhe/szene.js. Was jedes Mal anders aussieht (Boost, Skin,
+ * Tischware), kommt als Lichtkugel „bild", über die die App das Bild legt.
+ */
+export function rausFilm(karte: Pick<Karte, 'art' | 'stufe'>): string {
+  if (karte.art === 'muenzen' || karte.art === 'edelsteine') return karte.art;
+  if (karte.art === 'joker' || karte.art === 'teil') {
+    const stufe = karte.stufe === 'episch' || karte.stufe === 'legendaer' ? karte.stufe : 'selten';
+    return `${karte.art}-${stufe}`;
+  }
+  return 'bild';
+}
+
+/**
+ * Ab wann der Raus-Film in seiner Schwebe-Schleife ist (`SCHLEIFE` in
+ * szene.js) — dorthin springt das Video an seinem Ende zurück, und genau dort
+ * liegt ein Schlüsselbild.
+ */
+const SCHLEIFE: Record<string, number> = { muenzen: 2.1, edelsteine: 0.9, joker: 0.9, teil: 0.9, bild: 1.3 };
+const schleifeAb = (film: string): number => SCHLEIFE[film.split('-')[0] ?? ''] ?? 0.9;
+/** Wann der Fund an seiner Schwebestelle ankommt — dann erscheint die Schrift (die Kugel platzt bei 0,68 s). */
+const fundAb = (film: string): number => (film === 'muenzen' ? 0.95 : film === 'bild' ? 0.68 : 0.55);
 
 /**
  * Wie viele Funde noch in der Truhe stecken — oben, damit man weiß, wie oft
@@ -224,37 +274,54 @@ function abspielen(video: HTMLVideoElement | null): void {
   }
 }
 
+function vonVorn(video: HTMLVideoElement | null, ab = 0): void {
+  if (!video) return;
+  try {
+    video.currentTime = ab;
+  } catch {
+    /* noch nicht geladen */
+  }
+  abspielen(video);
+}
+
 /**
- * Die Truhenfilme der alten Öffnung (TruhenOeffnung.tsx): erst „landen",
- * dann „warten" in Schleife, beim Tipp „auf". Alle drei liegen übereinander
- * und laden sofort, damit der Tipp keinen schwarzen Blitz zeigt.
+ * Die Truhenfilme: erst „landen", dann „warten" in Schleife, beim Tipp „leer"
+ * (aufplatzen), danach je Fund sein Raus-Film. Alle liegen übereinander und
+ * laden vorab — vom Raus-Film der aktuelle und der nächste —, damit kein Tipp
+ * einen schwarzen Blitz zeigt: Hat ein Film sein erstes Bild noch nicht, steht
+ * darunter die offene Truhe.
  */
 function TruhenFilm({
   grad,
   offen,
+  raus,
+  nr,
+  onAufFertig,
   onKaputt,
 }: {
-  grad: Exclude<KistenFund['art'], 'tag'>;
+  grad: KistenFund['art'];
   offen: boolean;
+  raus: readonly string[];
+  /** Welcher Fund gerade herausspringt; null vor dem ersten. */
+  nr: number | null;
+  onAufFertig: () => void;
   onKaputt: () => void;
 }): React.JSX.Element {
   const [bild, setBild] = useState<'landen' | 'warten'>('landen');
   const warten = useRef<HTMLVideoElement>(null);
   const auf = useRef<HTMLVideoElement>(null);
+  const aktiv = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (!offen) return;
-    if (auf.current) {
-      try {
-        auf.current.currentTime = 0;
-      } catch {
-        /* noch nicht geladen */
-      }
-    }
-    abspielen(auf.current);
+    if (offen) vonVorn(auf.current);
   }, [offen]);
+  useEffect(() => {
+    if (nr !== null) vonVorn(aktiv.current);
+  }, [nr]);
   const quelle = (teil: string): string => `/truhe/truhe-${grad}-${teil}.mp4`;
+  const erster = nr ?? 0;
+  const geladen = [erster, erster + 1].filter((i) => i < raus.length);
   return (
-    <div className="truhe-film ko-film" aria-hidden="true" data-bild={offen ? 'auf' : bild}>
+    <div className="truhe-film ko-film" aria-hidden="true" data-bild={nr !== null ? 'raus' : offen ? 'auf' : bild}>
       <video
         className="truhe-film-landen"
         src={quelle('landen')}
@@ -272,7 +339,71 @@ function TruhenFilm({
       <video ref={warten} className="truhe-film-warten" src={quelle('warten')} muted playsInline loop preload="auto" onError={onKaputt} />
       {/* „leer" statt „auf": Aufplatzen ohne Münzregen — was herauskommt,
           zeigen danach die Karten, und das sind nicht immer Münzen. */}
-      <video ref={auf} className="truhe-film-auf" src={quelle('leer')} muted playsInline preload="auto" onError={onKaputt} />
+      <video
+        ref={auf}
+        className="truhe-film-auf"
+        src={quelle('leer')}
+        muted
+        playsInline
+        preload="auto"
+        onEnded={onAufFertig}
+        onError={onKaputt}
+      />
+      {geladen.map((i) => (
+        <video
+          key={i}
+          ref={i === nr ? aktiv : undefined}
+          className="truhe-film-raus"
+          data-aktiv={i === nr}
+          src={quelle(`raus-${raus[i]}`)}
+          muted
+          playsInline
+          preload="auto"
+          // Schwebe-Schleife: am Ende zurück auf ihren Anfang statt `loop` von vorn.
+          onEnded={(e) => vonVorn(e.currentTarget, schleifeAb(raus[i] ?? ''))}
+          onError={onKaputt}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Was der Fund ist, unter dem schwebenden Ding — keine Karte mehr. Beim
+ * Lichtkugel-Film („bild") legt sich das Bild selbst auf die Stelle, an der
+ * die Kugel platzt.
+ */
+function FundSchild({ karte, film }: { karte: Karte; film: string }): React.JSX.Element {
+  return (
+    <div
+      className="ko-fund"
+      data-art={karte.art}
+      data-stufe={karte.stufe}
+      data-film={film}
+      style={{ '--ab': `${fundAb(film)}s` } as React.CSSProperties}
+    >
+      {film === 'bild' && (
+        <span className="ko-fund-bild">
+          {karte.bild}
+          {karte.marke && <img className="ko-karte-marke" src={karte.marke} alt="" draggable={false} />}
+        </span>
+      )}
+      <div className="ko-fund-schild">
+        {karte.art === 'teil' && <span className="ko-fund-klein">{karte.bild}</span>}
+        <strong className="ko-karte-wert">{karte.wert}</strong>
+        <span className="ko-karte-titel">{karte.titel}</span>
+        {karte.unter && <small className="ko-karte-unter">{karte.unter}</small>}
+        {karte.balken && (
+          <span className="ko-balken" aria-hidden="true">
+            <i
+              style={{
+                width: `${Math.min(100, Math.round((karte.balken.hat / Math.max(1, karte.balken.benoetigt)) * 100))}%`,
+              }}
+            />
+            <b>{tf('kisten.karte.stand', karte.balken)}</b>
+          </span>
+        )}
+      </div>
     </div>
   );
 }

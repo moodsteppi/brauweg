@@ -255,6 +255,8 @@
 }
 
 .ko-unten {
+  /* Unten, auch wenn in der Mitte nichts im Fluss steht (Raus-Filme: Schrift liegt absolut). */
+  margin-top: auto;
   margin-bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px));
   display: flex;
   flex-direction: column;
@@ -386,3 +388,87 @@
 }
 .ko.ist-ruhig .ko-rest { animation: none; }
 .ko.hat-film .ko-zaehler { display: none; }
+
+/* Raus-Filme: je Fund springt das Ding selbst aus der Truhe (Robin,
+   07.12.2026: „nicht so wie jetzt, dass so Karten rauskommen"). Unter dem
+   aktiven Film bleibt das letzte Bild von „leer" stehen — hat der nächste
+   Film sein erstes Bild noch nicht, sieht man die offene Truhe statt Schwarz. */
+.ko-film[data-bild='raus'] .truhe-film-auf { opacity: 1; }
+.ko-film .truhe-film-raus { z-index: 2; }
+.ko-film .truhe-film-raus[data-aktiv='true'] { opacity: 1; }
+
+/* Schrift und (bei der Lichtkugel) Bild liegen im selben 9:16-Rahmen wie der
+   Film, damit sie genau an der Schwebestelle sitzen (szene.js SCHWEBE). */
+.ko-fund-feld {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(100vw, calc(100svh * 9 / 16));
+  aspect-ratio: 9 / 16;
+  z-index: 1;
+  pointer-events: none;
+}
+.ko-fund { position: absolute; inset: 0; }
+.ko-fund-bild {
+  position: absolute;
+  left: 50%;
+  top: 27%;
+  width: 40%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  animation: ko-fund-plopp 560ms cubic-bezier(0.2, 1.5, 0.4, 1) var(--ab, 0.6s) both;
+}
+.ko-fund[data-art='boost'] .ko-fund-bild { width: 30%; aspect-ratio: 2 / 3; }
+.ko-fund-bild > img:first-child,
+.ko-fund-bild > .markt-bild {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 14px #000a);
+}
+.ko-fund-schild {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 41%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  animation: ko-fund-schild 420ms cubic-bezier(0.2, 1.4, 0.4, 1) var(--ab, 0.6s) both;
+}
+.ko-fund-schild .ko-karte-titel,
+.ko-fund-schild .ko-karte-unter { text-shadow: 0 2px 6px #050a18, 0 0 2px #050a18; }
+.ko-fund-schild .ko-balken { width: min(60%, 200px); }
+.ko-fund-klein > img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 4px 6px #000a); }
+.ko-fund[data-art='boost'] .ko-karte-wert,
+.ko-fund[data-art='tischware'] .ko-karte-wert,
+.ko-fund[data-art='skin'] .ko-karte-wert,
+.ko-fund[data-art='fertig'] .ko-karte-wert {
+  font-size: clamp(18px, 5vw, 22px);
+  -webkit-text-stroke: 3px #3a2410;
+}
+/* Kurzer Lichtstoß beim Wechsel: Der vorige Fund verschwindet, der nächste kommt. */
+.ko-blitz {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, #fffbe8cc 0, #ffe3a055 26%, transparent 62%);
+  animation: ko-blitz 300ms ease-out both;
+}
+@keyframes ko-fund-plopp {
+  0% { opacity: 0; transform: scale(0.15) rotateY(200deg); }
+  60% { opacity: 1; transform: scale(1.1) rotateY(-12deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes ko-fund-schild {
+  0% { opacity: 0; transform: translateY(14px) scale(0.85); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes ko-blitz {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
