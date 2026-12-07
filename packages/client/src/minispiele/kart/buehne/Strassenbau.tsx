@@ -34,7 +34,7 @@ import { type Abtastung, type Strecke, belagVon, hatFahrbahn, ortAufWeg, randVon
 import { KURS } from './gemeinsam';
 import { einfaerben, Gelaendeboden, gelaendeVon, grasStoff as grasStoffVon } from './Gelaende';
 import { band, hoeheBei, type Linie, reihe, wand } from './geometrie';
-import { istWolke, umfeldVon } from './wolke';
+import { eigeneWelt, istWolke, umfeldVon } from './wolke';
 
 const MIT_GRAS = (q: Abtastung) => randVon(q.art).gras;
 /** Wie weit der Grasstreifen (bzw. Pflaster am Platz) neben der Fahrbahn reicht. */
@@ -88,7 +88,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Wolkeninsel: Unter der Fahrbahn liegt kein Boden bei 0, sondern der Inselkörper (Wolkenwelt).
   // Wände enden deshalb knapp unter der Fahrbahn statt bei −0,5 — sonst hingen sie aus der Insel heraus.
   const wolke = istWolke(strecke);
-  const tief = useMemo(() => (wolke ? (q: Abtastung) => q.y - 3 : () => -0.5), [wolke]);
+  // Piratenbucht ebenso: Der Inselboden folgt der Fahrbahn, Wände enden knapp darunter.
+  const eigen = eigeneWelt(strecke);
+  const tief = useMemo(() => (eigen ? (q: Abtastung) => q.y - 3 : () => -0.5), [eigen]);
   const umfeld = useMemo(() => umfeldVon(strecke), [strecke]);
   // Der Heckengang im Garten kommt aus der Wolkenwelt (Heckenbögen), nicht aus Stein.
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten'), [wolke, umfeld]);
@@ -105,7 +107,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       alle.map((l) =>
         band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b, uvQuer: 4, uvLaengs: 4 }),
       );
-    return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies') };
+    return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies'), sand: mach('sand') };
   }, [alle]);
   /* --- Regenbogen: eigenes Band, damit die Farbstreifen genau von Kante zu Kante laufen --- */
   const regenbogen = useMemo(() => {
@@ -136,7 +138,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   /* --- Randsteine, Grasstreifen, Stützmauern (Feld, Platz, Weg) --- */
   const rand = useMemo(() => {
     const seiten = [-1, 1] as const;
-    const nimmGras = (q: Abtastung) => MIT_GRAS(q) && q.art !== 'platz';
+    // In einer eigenen Welt bringt der Boden den Seitenstreifen selbst mit (Sand am Strand, Erde im Dschungel).
+    const nimmGras = (q: Abtastung) => MIT_GRAS(q) && q.art !== 'platz' && !eigen;
     return {
       steine: seiten.map((s) =>
         band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: MIT_GRAS, uvQuer: 1, uvLaengs: 2 }),
@@ -155,13 +158,13 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
           quer: (q) => s * (q.halb + STREIFEN),
           unten: () => -0.5,
           oben: (q) => hoeheBei(q, s * (q.halb + STREIFEN)) + 0.02,
-          nimm: (q) => MIT_GRAS(q) && q.y > 0.25 && !wolke,
+          nimm: (q) => MIT_GRAS(q) && q.y > 0.25 && !eigen,
           uvLaengs: 4,
           uvHoch: 4,
         }),
       ),
     };
-  }, [haupt, strecke, wolke]);
+  }, [haupt, strecke, eigen]);
   useEntsorgen(useMemo(() => [...rand.steine, ...rand.gras, ...rand.platz, ...rand.stuetz], [rand]));
 
   /* --- Gasse: Gehsteig bis zur Häuserwand --- */
@@ -280,10 +283,13 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       const raus = a.art === 'tunnel' && q.art !== 'tunnel';
       if (!rein && !raus) continue;
       const o = rein ? q : a;
+      // Piratenbucht: Die Höhle oben im Fels hat das Totenkopfmaul als Tor (Buchtwelt); ein Steinbogen davor
+      // stünde mitten in den Zähnen. Das Hafentor unten behält seinen Bogen.
+      if (eigen && !wolke && o.y > 8) continue;
       out.push({ x: o.x, y: o.y, z: o.z, breit: o.halb * 2 + 3.2, dreh: -Math.atan2(o.tz, o.tx) });
     }
     return out;
-  }, [strecke, wolke]);
+  }, [strecke, wolke, eigen]);
 
   /* --- Randsteine rot-weiß --- */
   const randBild = useGemalt(8, 64, (g) => {
@@ -321,6 +327,11 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       {belaege.erde.map((g, i) => (
         <mesh key={`e${i}`} geometry={g} receiveShadow>
           <Stoff kachel={kacheln.sand} rau={1} ton="#c79a6a" />
+        </mesh>
+      ))}
+      {belaege.sand.map((g, i) => (
+        <mesh key={`sa${i}`} geometry={g} receiveShadow>
+          <Stoff kachel={kacheln.sand} rau={1} ton="#fff0d0" />
         </mesh>
       ))}
       {belaege.kies.map((g, i) => (
@@ -412,8 +423,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       <Turbofelder strecke={strecke} />
       <Schanzen strecke={strecke} />
       <Aufwind strecke={strecke} />
-      {!wolke && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
-      {!wolke && <Gelaendeboden strecke={strecke} />}
+      {!eigen && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
+      {!eigen && <Gelaendeboden strecke={strecke} />}
     </group>
   );
 }

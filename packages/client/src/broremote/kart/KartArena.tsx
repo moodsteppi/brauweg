@@ -15,8 +15,8 @@
  *   beigetreten, fahren sie wie ein Handy mit — eigener Ausschnitt, eigenes
  *   Kart. Gelesen werden sie hier je Bild (eingabe/pads.ts), nicht über den
  *   Raum: Sie hängen am Fernseher selbst.
- * - Der Raum (broremote-kern) setzt die Strecke in den Seed: gerade = Burghof,
- *   ungerade = Wolkeninsel.
+ * - Der Raum (broremote-kern) setzt die Strecke in den Seed: Rest durch 3 —
+ *   0 Burghof, 1 Wolkeninsel, 2 Piratenbucht.
  */
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -54,9 +54,11 @@ type Eigenschaften = {
 /** Wer ein Kart lenkt: ein Handy aus dem Raum oder ein Controller am Fernseher (`pad`). */
 type Teilnehmer = { id: string; name: string; pad?: number };
 
-/** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat. */
-export function streckeZumSeed(seed: number): 'burghof' | 'wolkeninsel' {
-  return (seed >>> 0) % 2 === 0 ? 'burghof' : 'wolkeninsel';
+/** Reihenfolge der Strecken im Seed; die Lobby schickt den Index als `karte`. */
+const SEED_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht'] as const;
+/** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat (Rest durch 3, siehe broremote-kern). */
+export function streckeZumSeed(seed: number): (typeof SEED_STRECKEN)[number] {
+  return SEED_STRECKEN[(seed >>> 0) % 3]!;
 }
 
 const RUHE: Steuerung = { lenken: 0, drift: false, bremse: false, zuenden: false };

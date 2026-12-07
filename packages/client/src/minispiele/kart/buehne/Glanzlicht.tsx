@@ -77,6 +77,24 @@ export const GOLDENE_STUNDE: Stimmung = {
 };
 
 /**
+ * Piratenbucht (07.12.2026): Sonnenuntergang über dem Meer, wie das gemalte
+ * Panorama der Golf-Bucht. Die Sonne steht tief und sehr warm, der Dunst hat
+ * die rosige Farbe des gemalten Horizonts und setzt spät ein — der
+ * Totenkopffelsen soll vom Start aus zu sehen sein.
+ */
+const SONNENUNTERGANG: Stimmung = {
+  belichtung: 1.0,
+  sonne: { farbe: '#ffb070', staerke: 3.0, von: [-40, 20, 26] },
+  fuell: { farbe: '#b8a8e8', staerke: 0.6 },
+  halbkugel: { oben: '#ffc8a8', unten: '#5a6a48', staerke: 0.5 },
+  glanz: 0.65,
+  dunst: { farbe: '#e9a2a0', von: 200, bis: 820 },
+  himmel: { oben: '#6a5cb8', mitte: '#f0a0b0', horizont: '#ffbe8a', sonne: '#ffa050', richtung: [-40, 8, 26] },
+  bloom: { staerke: 0.45, radius: 0.5, schwelle: 1.05 },
+  farbe: { saett: 1.12, kurve: 0.36, warm: 0.03, kuehl: 0.025, vignette: 0.34 },
+};
+
+/**
  * Zum Abstimmen im Browser: `?licht={"belichtung":0.9,…}` überschreibt Teile
  * der Stimmung — nur im Entwicklungsserver, damit niemand draußen ein
  * kaputtes Bild per Link bekommt.
@@ -99,6 +117,7 @@ function mitProbe(s: Stimmung): Stimmung {
 }
 
 export const STIMMUNG = mitProbe(GOLDENE_STUNDE);
+export const ABENDROT = mitProbe(SONNENUNTERGANG);
 
 /**
  * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst

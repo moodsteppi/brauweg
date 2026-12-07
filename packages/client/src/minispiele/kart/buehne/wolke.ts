@@ -8,6 +8,13 @@ import type { Abschnittsart, Abtastung, Strecke } from '../strecke';
 export const istWolke = (strecke: Strecke): boolean => strecke.plan.welt === 'wolke';
 
 /**
+ * Bringt die Welt ihren eigenen Boden mit (Wolkeninsel: Inselkörper, Piratenbucht:
+ * Insel im Meer)? Dann gibt es kein Burghof-Gelände, keine Seen und keine
+ * Stützmauern bis 0 — die Fahrbahn liegt auf dem, was die Welt darunter baut.
+ */
+export const eigeneWelt = (strecke: Strecke): boolean => strecke.plan.welt === 'wolke' || strecke.plan.welt === 'bucht';
+
+/**
  * In welchem Abschnitt ein Tunnel liegt: die Art vor seiner Einfahrt. Auf der
  * Wolkeninsel ist ein Tunnel im Garten ein Heckengang, in der Ruine eine
  * eingestürzte Halle und an der Burg das Torhaus — gebaut wird jeder anders.

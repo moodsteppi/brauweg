@@ -93,7 +93,7 @@ export function Kachelschar({
         ts.forEach((t, n) => {
           ORT.set(t.x, t.boden ?? 0, t.y);
           DREH.setFromAxisAngle(HOCH, t.dreh * GRAD);
-          MASS.setScalar(t.mass);
+          MASS.set(t.mass * (t.breit ?? 1), t.mass, t.mass * (t.breit ?? 1));
           TEIL.compose(ORT, DREH, MASS);
           GANZ.multiplyMatrices(TEIL, grund);
           netz.setMatrixAt(n, GANZ);

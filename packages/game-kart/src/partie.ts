@@ -25,7 +25,7 @@
  */
 
 /** Strecken, die das Modul kennt. Der Client baut sie selbst (strecken.ts). */
-export const STRECKEN = ['burghof', 'wolkeninsel'] as const;
+export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
 
 /**
@@ -48,7 +48,7 @@ export interface KartRegeln {
 
 export const DEFAULT_REGELN: KartRegeln = { strecke: 'burghof', runden: 3 };
 
-/** Kürzeste glaubhafte Runde in Sekunden. Burghof und Wolkeninsel dauern gut eine Minute, mit allen Abkürzungen und Schub über 45 s. */
+/** Kürzeste glaubhafte Runde in Sekunden. Burghof, Wolkeninsel und Piratenbucht dauern gut eine Minute, mit allen Abkürzungen und Schub über 45 s. */
 export const RUNDE_MIN = 30;
 /** So lange wartet der Start höchstens auf Geräte, die nicht „bereit" melden. */
 export const BEREIT_MS = 25_000;
