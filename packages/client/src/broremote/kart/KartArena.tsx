@@ -35,6 +35,7 @@ import { Ergebnisliste, zeilenAusRennen, zeitText } from '../../minispiele/kart/
 import { KART_FARBEN } from '../../minispiele/kart/sicht';
 import { baueStrecke } from '../../minispiele/kart/strecke';
 import { STRECKEN } from '../../minispiele/kart/strecken';
+import { BROREMOTE_STRECKEN } from '../../minispiele/kart/streckewunsch';
 import { pcZoom } from '../../pc-gross';
 import stil from '../../minispiele/kart/kart.module.css';
 
@@ -56,7 +57,7 @@ type Eigenschaften = {
 type Teilnehmer = { id: string; name: string; pad?: number };
 
 /** Reihenfolge der Strecken im Seed; die Lobby schickt den Index als `karte`. */
-const SEED_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] as const;
+const SEED_STRECKEN = BROREMOTE_STRECKEN;
 /** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat (Rest durch 3, siehe broremote-kern). */
 export function streckeZumSeed(seed: number): (typeof SEED_STRECKEN)[number] {
   return SEED_STRECKEN[(seed >>> 0) % SEED_STRECKEN.length]!;

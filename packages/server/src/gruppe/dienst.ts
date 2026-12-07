@@ -151,7 +151,8 @@ export interface GruppenSicht {
   readonly startFehler?: string;
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
-  readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number } | null;
+  /** `config`: der Regelsatz des Suchfensters (Suchstand in schlange.ts) — das Kartrennen lädt daraus die Strecke vor. */
+  readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number; config?: unknown } | null;
 }
 
 export interface FreundStand {
@@ -892,7 +893,12 @@ export class GruppenDienst {
   private suchSicht(suche: NonNullable<Gruppe['suche']>, kontoId: string): GruppenSicht['suche'] {
     const fragender = suche.teilnehmer.includes(kontoId) ? kontoId : suche.teilnehmer[0]!;
     const stand = this.vermittlung?.stand(suche.gameId, fragender);
-    return { gameId: suche.gameId, restMs: stand?.restMs ?? 0, suchende: stand?.suchende ?? suche.teilnehmer.length };
+    return {
+      gameId: suche.gameId,
+      restMs: stand?.restMs ?? 0,
+      suchende: stand?.suchende ?? suche.teilnehmer.length,
+      ...(stand?.config !== undefined ? { config: stand.config } : {}),
+    };
   }
 }
 

@@ -28,6 +28,7 @@ import { BRO_SPIELE, spielAusAdresse, useBuildingFrei, useKartFrei, useKegelnFre
 import { KegelController } from './kegeln/KegelController';
 import { KartController } from './kart/KartController';
 import { PadBeitritt } from './kart/PadBeitritt';
+import { BROREMOTE_STRECKEN, kartVorladenAnstossen } from '../minispiele/kart/streckewunsch';
 import { controllerFrei } from '../eingabe/belegung';
 import './ordnung.css';
 
@@ -82,6 +83,12 @@ export function BroRemote(): React.JSX.Element {
   const kartFrei = useKartFrei();
   /** Kart: null = Zufall, 0 = Burghof-Ring, 1 = Wolkeninsel, 2 = Piratenbucht, 3 = Bergwerk (der Raum legt sie in den Seed). */
   const [kartStrecke, setKartStrecke] = useState<0 | 1 | 2 | 3 | null>(null);
+  /**
+   * „Zufall“ würfelt der Fernseher selbst, schon in der Lobby, statt es dem Raum beim Start zu überlassen: So steht die
+   * Strecke fest, solange die Handys noch beitreten, und der Fernseher lädt sie vor (Robin, 08.12.2026: „praktisch schon
+   * fertig geladen auf die Map joinen“). Für jedes Rennen neu gewürfelt.
+   */
+  const [kartZufall, setKartZufall] = useState<0 | 1 | 2 | 3>(() => Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3);
   // Auch der direkte Link ?spiel=kegeln führt außerhalb der Freigabe zum Bauspiel (codex-Befund).
   const buildingFrei = useBuildingFrei();
   useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt(buildingFrei ? 'building' : 'brotanks'); }, [kegelnFrei, buildingFrei, gewaehlt]);
@@ -223,6 +230,16 @@ export function BroRemote(): React.JSX.Element {
   const tanks = raumSpiel === 'brotanks';
   const kegeln = raumSpiel === 'kegeln';
   const kart = raumSpiel === 'kart';
+  const kartKarte = kartStrecke ?? kartZufall;
+  const kartLobby = rolle === 'gastgeber' && kart && sicht?.phase === 'lobby';
+  useEffect(() => {
+    // Außerhalb der Lobby neu würfeln, nicht beim Betreten: Sonst begänne das Vorladen mit dem alten Wurf und bräche gleich wieder ab.
+    if (!kartLobby) setKartZufall(Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3);
+  }, [kartLobby]);
+  // Nur der Fernseher zeichnet das Rennen; die Handys sind Lenkräder und brauchen keine Strecke.
+  useEffect(() => {
+    if (kartLobby) kartVorladenAnstossen(BROREMOTE_STRECKEN[kartKarte]);
+  }, [kartLobby, kartKarte]);
   const zuWenige = tanks && ((sicht?.spieler.length ?? 0) < 2 || (sicht?.tanks?.modus==='team' && (sicht.spieler.length!==4 || sicht.spieler.filter(s=>s.team===0).length!==2)));
   useEffect(() => {
     // Die Karte auf der Startseite wählt das Spiel, eine neue Lobby entsteht aber mit dem Ausgangswert des
@@ -326,7 +343,7 @@ export function BroRemote(): React.JSX.Element {
               {!tanks && !kegeln && !kart && <div className="bb-moduswahl"><span className="br-kicker">EUER SPIELMODUS</span><div className="br-modus">{(['rennen', 'standfest'] as const).map(m => <button key={m} disabled={!verbunden} aria-pressed={(sicht.baumodus ?? 'rennen') === m} onClick={() => senden({ art: 'baumodus', modus: m })}>{MODI[m].name}</button>)}</div><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></div>}
               <label className="br-sperre"><input type="checkbox" checked={sicht.gesperrt} disabled={!verbunden} onChange={e => senden({ art: 'sperren', gesperrt: e.target.checked })} />Lobby für neue Spieler sperren</label>
               <button className="br-link" disabled={!bereit || !verbunden} onClick={() => senden({ art: 'starten' })}>Nur Verbindung prüfen</button></details>
-              <button type="button" className="br-knopf" data-pad-haupt disabled={!startBereit || !verbunden || zuWenige} onClick={() => { setHinweis(''); senden({ art: 'spielen', ...(kart && kartStrecke !== null ? { karte: kartStrecke } : {}), ...(mitPads ? { lokal: pads.length } : {}) }); }}>{kart ? 'Rennen starten' : 'Battle starten'}</button>
+              <button type="button" className="br-knopf" data-pad-haupt disabled={!startBereit || !verbunden || zuWenige} onClick={() => { setHinweis(''); senden({ art: 'spielen', ...(kart ? { karte: kartKarte } : {}), ...(mitPads ? { lokal: pads.length } : {}) }); }}>{kart ? 'Rennen starten' : 'Battle starten'}</button>
               <p className="br-leise">{zuWenige ? sicht.tanks?.modus==='team' ? 'Für 2 gegen 2 braucht jedes Team genau zwei Bros. Freie Plätze können Bots übernehmen.' : 'Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.' : bereit || startBereit ? 'Eure Crew ist bereit. Nach dem Countdown geht es los!' : tanks ? 'Mindestens zwei Plätze besetzen. Sobald alle bereit sind, startet der Gastgeber.' : 'Sobald mindestens ein Handy verbunden ist und alle bereit sind, kann es losgehen.'}</p>
             </>}
             {rolle==='spieler' && tanks && sicht.phase==='lobby' && <details className="bt-garagenfach"><summary>Garage öffnen · Lackierung & Fortschritt</summary><TanksGarage waehlen={design=>senden({art:'panzerdesign',design})}/></details>}
