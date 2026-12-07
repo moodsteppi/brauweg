@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { imUmfang } from '../umfang';
 import type { SeatInfo } from '../protocol';
 
 /**
@@ -20,6 +21,9 @@ export function GastHinweis({
   sitze: readonly Pick<SeatInfo, 'gast'>[];
   className: string;
 }): React.JSX.Element | null {
+  // Seit dem Kisten-Rework zaehlen Gaeste wieder (Robin, 07.12.2026). Der
+  // Hinweis waere dann falsch und bleibt weg.
+  if (imUmfang('kisten')) return null;
   if (!sitze.some((platz) => platz.gast === true)) return null;
   return (
     <p className={className} data-gast-hinweis="">

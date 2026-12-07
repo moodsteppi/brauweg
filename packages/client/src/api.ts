@@ -157,6 +157,8 @@ export interface ActiveTable {
   visibility: string;
   maxRounds: number;
   seats: number;
+  /** Zaehlt fuer die Rangliste; nur dann droht beim Verlassen −10. Fehlt bei aelteren Servern. */
+  gewertet?: boolean;
 }
 
 /**

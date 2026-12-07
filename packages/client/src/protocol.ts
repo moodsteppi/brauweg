@@ -672,6 +672,10 @@ export interface PartyMessage {
   seats: SeatInfo[];
   /** Gebuchte Trophäen je Sitz, gefüllt erst nach Partie-Ende. */
   trophies?: { seat: number; delta: number; reason: string }[];
+  /** Zählt die Partie für die Rangliste? Fehlt bei älteren Servern. */
+  gewertet?: boolean;
+  /** Sieges-Kisten nach Partie-Ende je Sitz: Art oder `voll` (Regal hatte keinen Platz). */
+  kisten?: { seat: number; art?: string; voll?: boolean }[];
 }
 
 export interface ErrorMessage {

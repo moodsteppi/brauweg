@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api, type PlayerProfile, type Relationship } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
 import { t, zahl } from '../i18n';
+import { imUmfang } from '../umfang';
 import { tf, tn } from '../i18n/einsetzen';
 import { MeldenBlatt } from '../melden/MeldenBlatt';
 import { useRueckfrage, Zurueck } from './HbBlatt';
@@ -203,7 +204,7 @@ function ProfilNeu({
           {/* Wortgleich mit dem eigenen Profil — dieselbe Regel aus dem
               Server (`countsForRanking`). */}
           <p className="hb-klein hb-ohne-rand">
-            {t('spielerprofil.trophaeenHinweis')}
+            {t(imUmfang('kisten') ? 'spielerprofil.trophaeenHinweisKisten' : 'spielerprofil.trophaeenHinweis')}
           </p>
         </section>
 

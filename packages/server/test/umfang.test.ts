@@ -208,6 +208,8 @@ test('gesperrtes Spiel: kein Beitritt per Einladungslink, wer schon sitzt, kommt
 /** Je Funktion ein Aufruf, der ohne Sperre beim Handler ankaeme. */
 const AUFRUFE: readonly { funktion: string; method: 'GET' | 'POST' | 'PATCH'; url: string; payload?: object }[] = [
   { funktion: 'kartenmanufaktur', method: 'GET', url: '/api/manufaktur' },
+  { funktion: 'kisten', method: 'GET', url: '/api/kisten' },
+  { funktion: 'kisten', method: 'POST', url: '/api/kisten/kauf/silber' },
   { funktion: 'kartenmanufaktur', method: 'POST', url: '/api/manufaktur/aktion', payload: { typ: 'boost' } },
   { funktion: 'browort', method: 'GET', url: '/api/browort' },
   { funktion: 'browort', method: 'POST', url: '/api/browort/versuch', payload: { wort: 'haus' } },

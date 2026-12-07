@@ -542,6 +542,70 @@ export const wegAbholung = pgTable(
 );
 
 /**
+ * Kisten (src/kisten.ts, src/kisten-dienst.ts).
+ *
+ * Jede Kiste ist eine Zeile, von der Sieges-Kiste im Regal bis zur gekauften,
+ * die sofort aufgeht. Die geöffneten bleiben als Verlauf stehen, mit ihrem
+ * Inhalt: Gewürfelt wird genau einmal beim Öffnen, danach liest jede Anzeige
+ * nur noch `inhalt`.
+ *
+ * `platz` (0 bis 3) tragen nur Sieges-Kisten, solange sie zu sind. Der
+ * Teilindex unten verbietet zwei geschlossene Kisten auf demselben Platz. Das
+ * ist die Sperre gegen eine fünfte Kiste, wenn zwei Siege zugleich enden.
+ *
+ * Die Sperre gegen ein zweites Öffnen von Tages- und Stufenkisten bleibt
+ * `chest_claim`, beim Trophäenweg `weg_abholung`. Wer dort schon eine alte
+ * Truhe geholt hat, bekommt dieselbe Stufe nicht noch einmal als Kiste.
+ */
+export const kiste = pgTable(
+  'kiste',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    /** holz | silber | gold | tag | diamant (`KISTEN_ARTEN`). */
+    art: text().notNull(),
+    /** sieg | sieg-bots | tag | stufe | weg | kauf. */
+    quelle: text().notNull(),
+    platz: smallint(),
+    aufschliessenAb: timestamp({ withTimezone: true }),
+    fertigAb: timestamp({ withTimezone: true }),
+    inhalt: jsonb(),
+    geoeffnetAm: timestamp({ withTimezone: true }),
+    erstelltAm: createdAt(),
+  },
+  (t) => [
+    index('kiste_konto_idx').on(t.accountId, t.geoeffnetAm),
+    uniqueIndex('kiste_regal_platz_key')
+      .on(t.accountId, t.platz)
+      .where(sql`${t.geoeffnetAm} is null and ${t.platz} is not null`),
+  ],
+);
+
+/**
+ * Was ein Konto aus Kisten gesammelt hat und noch nicht verbraucht ist:
+ * Skin- und Emote-Teile (`art` teil, `kennung` die Stück-Kennung), Joker
+ * (`joker`, Stufe) und Boost-Karten (`boost`, Boost-Art).
+ *
+ * Eine Tabelle für alle drei, weil sie dasselbe sind: ein Zähler je Konto und
+ * Kennung, der hoch- und heruntergeht. Ist ein Skin voll, wandert er nach
+ * `account_cosmetic`, und seine Zeile hier wird gelöscht.
+ */
+export const kontoVorrat = pgTable(
+  'konto_vorrat',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    art: text().notNull(),
+    kennung: text().notNull(),
+    anzahl: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.art, t.kennung] })],
+);
+
+/**
  * Fortschritt der Tagesaufgaben.
  *
  * Je Konto, Aufgabe und Kalendertag. Der Tag steht als Spalte und nicht als

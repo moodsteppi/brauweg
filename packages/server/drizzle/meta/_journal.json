@@ -379,6 +379,13 @@
       "when": 1796526000000,
       "tag": "0053_mememory_gurt_auffuellen",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796544000000,
+      "tag": "0054_kisten",
+      "breakpoints": true
     }
   ]
 }

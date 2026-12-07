@@ -319,6 +319,16 @@ export interface PartyMessage {
    * Tischen, die nicht fuer die Rangliste zaehlen. Additive Erweiterung.
    */
   readonly trophies: readonly { seat: number; delta: number; reason: string }[];
+  /**
+   * Zaehlt die Partie fuer die Rangliste? Nur dann warnt der Bildschirm beim
+   * Verlassen vor −10 Trophaeen (Bot-Tisch und Training: keine Strafe).
+   */
+  readonly gewertet: boolean;
+  /**
+   * Sieges-Kisten nach Partie-Ende, je Sitz: die Art, oder `voll`, wenn im
+   * Regal kein Platz mehr war. Leer, solange die Partie laeuft.
+   */
+  readonly kisten: readonly { seat: number; art?: string; voll?: boolean }[];
 }
 
 export interface ErrorMessage {

@@ -6,6 +6,7 @@ export default {
   'lobby.fuss.privat': 'Private table: The invite code is shown in the waiting area. You let in whoever comes with it.',
   'lobby.fuss.clan': 'Clan table: up to 100 rounds, can be paused, clan members only.',
   'lobby.fuss.skat': 'Skat is played with three. Fill empty seats with bots at the table – it still counts for the leaderboard.',
+  'lobby.fuss.skatKisten': 'Skat is played with three. Fill empty seats with bots at the table – games against bots earn no trophies.',
   'lobby.fuss.dreier': 'At a three-player table, a bot always joins as the fourth. The table still counts for the leaderboard.',
   'lobby.fuss.standard': 'Fill empty seats with bots at the table. It still counts for the leaderboard.',
   'lobby.stufe.anfaenger': 'Beginner',

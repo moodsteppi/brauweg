@@ -16,7 +16,7 @@ import * as s from './db/schema.js';
 import { waehleMailer } from './mail/index.js';
 import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
 import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
-import { umfangAusUmgebung, umfangZeile } from './umfang.js';
+import { imUmfang, umfangAusUmgebung, umfangZeile } from './umfang.js';
 import { kalenderAusUmgebung, kalenderZeile } from './kalender.js';
 import { siegMerker } from './kalender-belohnung.js';
 import { appVerknuepfungAusUmgebung } from './http/app-verknuepfung.js';
@@ -155,6 +155,8 @@ async function main(): Promise<void> {
   const umfang = kalenderWeb ? { ...umfangOhneKalender, kalender: kalenderWeb } : umfangOhneKalender;
   // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
   if (kalender) runtime.beiSieg = siegMerker(db, kalender);
+  // Kisten-Rework und neue Trophäen-Regel nur, wo der Umfang sie freigibt (src/umfang.ts).
+  runtime.kistenAn = imUmfang(umfang, 'kisten');
   const vermittlung = new Vermittlung(db, runtime, {
     // Suche endet nach zufaellig 10–20 s, der Client zeigt die Schaetzung „~30 s“ (Robin, 06.12.2026).
     fensterDauer: zufallsFensterDauer,

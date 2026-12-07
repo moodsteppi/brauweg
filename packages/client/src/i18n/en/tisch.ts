@@ -107,7 +107,7 @@ export default {
   'tisch.ende.platz': 'Place {platz}',
   'tisch.ende.trophaeen': 'Trophies',
   'tisch.ende.gewertet': 'Trophies have been credited. Your total is in your profile.',
-  'tisch.ende.ungewertet': 'No trophies: tables with bots are not ranked.',
+  'tisch.ende.ungewertet': 'No trophies: this game does not count for the leaderboard.',
   'tisch.ende.zurLobby': 'Back to the lobby',
 
   'tisch.zuruf': 'Shout',

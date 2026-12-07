@@ -91,8 +91,20 @@ import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosm
 import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
+import {
+  bereiteKisten,
+  jokerEinsetzen,
+  kisteAbkuerzen,
+  kisteAufschliessen,
+  kisteKaufen,
+  kisteOeffnen,
+  kistenFuer,
+  stufenKisteOeffnen,
+  tagesKisteOeffnen,
+  teileAuffuellen,
+} from '../kisten-dienst.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
-import { offeneWegBelohnungen, wegFuer, wegHolen } from '../trophaeenweg.js';
+import { offeneWegBelohnungen, wegFuer, wegHolen, wegKisteHolen } from '../trophaeenweg.js';
 import { runnerCashout, runnerLauf, runnerRangliste, runnerTagesstand } from '../runner.js';
 import { TABLE_SCENES, DEFAULT_TABLE_SCENE } from '../scenes.js';
 import {
@@ -319,6 +331,7 @@ export const FUNKTION_ZU_ROUTE: readonly (readonly [Funktion, RegExp, string?])[
   ['figur', /^\/api\/me\/figur$/],
   ['geburtstag', /^\/api\/me\/birthday-reward$/],
   ['startseite-gruppe', /^\/api\/gruppe(\/|$)/],
+  ['kisten', /^\/api\/kisten(\/|$)/],
 ];
 
 /**
@@ -1266,7 +1279,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // nicht beim naechsten Laden wieder im Beta-Clan stehen. Eingetragen wird
     // nur bei der Registrierung.
     const clubs = await clubsFor(deps.db, accountId);
-    const activeTable = await activeTableFor(deps.db, accountId);
+    const activeTable = await activeTableFor(deps.db, accountId, imUmfang(umfang, 'kisten'));
 
     /*
      * Aussehen je Spiel. Zurueck geht eine vollstaendige Tabelle ueber alle
@@ -1328,12 +1341,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
      * nicht. Die Trophaeensumme kommt aus der schon geladenen Statistik.
      */
     const trophaeen = stats.reduce((summe, zeile) => summe + zeile.trophies, 0);
-    const [truhenOffen, belohnungenOffen, wegOffen, lernen, browort] = await Promise.all([
+    const kistenAn = imUmfang(umfang, 'kisten');
+    const [truhenOffen, belohnungenOffen, wegOffen, lernen, browort, kistenBereit] = await Promise.all([
       offeneTruhen(deps.db, accountId, account.xp),
       offeneBelohnungen(deps.db, accountId),
       offeneWegBelohnungen(deps.db, accountId, trophaeen),
       lernserieKurz(deps.db, accountId),
       browortKurz(deps.db, accountId),
+      kistenAn ? bereiteKisten(deps.db, accountId, account.xp) : Promise.resolve(null),
     ]);
     // Startseiten-Umbau (28.11.2026): Favoriten, Quick-Play-Auswahl und
     // „zuletzt gespielt" — nur, was diese Ausgabe anbietet (wie `stats`).
@@ -1366,7 +1381,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * einmal falsch geschriebene Zeile darf nicht das ganze Profil sperren.
        */
       figur: leseBemalung(figurBemalung),
-      bereit: { truhen: truhenOffen, aufgaben: belohnungenOffen, weg: wegOffen },
+      /*
+       * `kisten`: bereitliegende Kisten (fertige im Regal, Tageskiste, offene
+       * Stufenkisten), nur mit Umfang `kisten`. `truhen` bleibt daneben die
+       * alte Zahl, solange `?kisten=alt` den alten Bildschirm zeigt.
+       */
+      bereit: { truhen: truhenOffen, aufgaben: belohnungenOffen, weg: wegOffen, ...(kistenBereit !== null ? { kisten: kistenBereit } : {}) },
       /** Die Lernserie fuer die Flamme auf dem Start (lernpfad.ts) — nur die Zahlen. */
       lernen,
       /** Browort fuer seine Flamme auf dem Start: Serie und Schnitt (browort/dienst.ts). */
@@ -1531,6 +1551,79 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   );
 
   // -------------------------------------------------------------------------
+  // Kisten (src/kisten.ts, src/kisten-dienst.ts) — nur mit Umfang `kisten`,
+  // gesperrt ueber FUNKTION_ZU_ROUTE.
+  // -------------------------------------------------------------------------
+
+  /** Regal, Tages- und Stufenkisten, Sammlung, Joker, Boosts, Kauf-Kisten und Chancen. */
+  app.get('/api/kisten', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    return reply.send(await kistenFuer(deps.db, accountId));
+  });
+
+  const kisteParam = z.object({ kisteId: z.string().uuid() });
+
+  /** Eine wartende Kiste im Regal aufschliessen. Nur eine schliesst zugleich auf. */
+  app.post('/api/kisten/:kisteId/aufschliessen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { kisteId } = kisteParam.parse(request.params);
+    return reply.send({ regal: await kisteAufschliessen(deps.db, accountId, kisteId) });
+  });
+
+  /** Eine fertige Kiste oeffnen. Gewuerfelt wird genau hier, genau einmal. */
+  app.post('/api/kisten/:kisteId/oeffnen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { kisteId } = kisteParam.parse(request.params);
+    return reply.send(await kisteOeffnen(deps.db, accountId, kisteId));
+  });
+
+  /** Mit Edelsteinen abkuerzen und sofort oeffnen. */
+  app.post('/api/kisten/:kisteId/abkuerzen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { kisteId } = kisteParam.parse(request.params);
+    return reply.send(await kisteAbkuerzen(deps.db, accountId, kisteId));
+  });
+
+  /** Die Tageskiste (ab 5 von 8 erfuellten Aufgaben, einmal am Tag). */
+  app.post('/api/kisten/tag/oeffnen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    return reply.send(await tagesKisteOeffnen(deps.db, accountId));
+  });
+
+  /** Eine Stufenkiste. Dieselbe Sperre wie die alte Stufentruhe. */
+  app.post('/api/kisten/stufe/:stufe/oeffnen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { stufe } = z.object({ stufe: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number) }).parse(request.params);
+    return reply.send(await stufenKisteOeffnen(deps.db, accountId, stufe));
+  });
+
+  /**
+   * Eine Kauf-Kiste gegen Edelsteine, sofort offen. Zu Weihnachten nur mit
+   * erspielten Edelsteinen; Echtgeld kommt erst im Januar-Update.
+   */
+  app.post('/api/kisten/kauf/:art', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { art } = z.object({ art: z.string().min(1).max(20).regex(/^[a-z]+$/) }).parse(request.params);
+    return reply.send(await kisteKaufen(deps.db, accountId, art));
+  });
+
+  const zielSchema = z.string().min(1).max(60).regex(/^[a-z0-9-]+$/);
+
+  /** Joker auf ein Stueck derselben Stufe setzen. */
+  app.post('/api/kisten/joker', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { ziel, anzahl } = z.object({ ziel: zielSchema, anzahl: z.number().int().min(1).max(100) }).parse(request.body);
+    return reply.send(await jokerEinsetzen(deps.db, accountId, ziel, anzahl));
+  });
+
+  /** Fehlende Teile mit Edelsteinen auffuellen, anteilig vom Direktpreis. */
+  app.post('/api/kisten/auffuellen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { ziel } = z.object({ ziel: zielSchema }).parse(request.body);
+    return reply.send(await teileAuffuellen(deps.db, accountId, ziel));
+  });
+
+  // -------------------------------------------------------------------------
   // Tagesaufgaben
   // -------------------------------------------------------------------------
 
@@ -1578,7 +1671,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { schwelle } = z
         .object({ schwelle: z.string().regex(/^[1-9][0-9]{0,6}$/).transform(Number) })
         .parse(request.params);
-      return reply.send(await wegHolen(deps.db, accountId, schwelle));
+      // Mit Umfang `kisten` bringt die Station eine Kiste mit neuem Inhalt.
+      return reply.send(
+        imUmfang(umfang, 'kisten')
+          ? await wegKisteHolen(deps.db, accountId, schwelle)
+          : await wegHolen(deps.db, accountId, schwelle),
+      );
     },
   );
 
@@ -2648,7 +2746,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const clubs = await clubsFor(deps.db, accountId);
       clubId = clubs[0]?.id;
     }
-    const table = await createTable(deps.db, { accountId, ...body, clubId });
+    // Wer hier mit `fillWithBots` anlegt, hat in einem Spiel „Gegen Bots"
+    // gewählt (Lobby, Tafelrunde, Golf, Poker …): ein Bot-Tisch, ohne
+    // Trophäen und mit der Bot-Verteilung der Kisten. Die Mitspielersuche legt
+    // ihre Tische nicht hier an (suche/vermittlung.ts).
+    const table = await createTable(deps.db, { accountId, ...body, clubId, botTisch: body.fillWithBots === true });
     // Wer einen Tisch aufmacht, sucht nicht mehr: Sonst zieht ihn die
     // Vermittlung 30 Sekunden spaeter aus dem eigenen Tisch an einen fremden.
     deps.vermittlung?.verlaesstAlle(accountId);

@@ -228,7 +228,9 @@ export function useStartAblauf({
       )}
       {verlassenOffen && sichtbarerTisch && (
         <VerlassenFrage
-          mitStrafe={sichtbarerTisch.status === 'running'}
+          // Die Strafe nur, wo sie gebucht wird: Bot-Tisch und Training sind
+          // ungewertet (countsForRanking am Server, `gewertet`).
+          mitStrafe={sichtbarerTisch.status === 'running' && sichtbarerTisch.gewertet !== false}
           onJa={verlassen}
           onClose={() => setVerlassenOffen(false)}
         />

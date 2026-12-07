@@ -52,8 +52,9 @@ export interface CreateTableInput {
    * Freie Plaetze mit Bots auffuellen, statt auf Menschen zu warten.
    *
    * Nicht Teil des Zielbilds, sondern Beta-Werkzeug: So laesst sich zu zweit
-   * eine vollstaendige Partie spielen. Solche Tische zaehlen nicht fuer die
-   * Rangliste.
+   * eine vollstaendige Partie spielen. Ob der Tisch fuer die Rangliste zaehlt,
+   * haengt NICHT hieran, sondern an `botTisch` (siehe `countsForRanking`):
+   * Auch die Mitspielersuche fuellt mit Bots auf, und die zaehlt.
    */
   readonly fillWithBots?: boolean;
   /**
@@ -75,6 +76,14 @@ export interface CreateTableInput {
    * Bots spielt, sieht weiter „Bot 1, 2, 3".
    */
   readonly botNamen?: boolean;
+  /**
+   * Bewusst gegen Bots: einer der beiden „Gegen Bots"-Knoepfe (Lobby und
+   * Spielen-Knopf waehrend der Suche). Seit dem Kisten-Rework (Robin,
+   * 07.12.2026) haengen daran keine Trophaeen, keine −10 beim Verlassen und
+   * die schlechtere Kisten-Verteilung (`SIEG_VERTEILUNG.bots`). Die
+   * aufgefuellte Suche setzt das NICHT: Wer gesucht hat, wollte Menschen.
+   */
+  readonly botTisch?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -325,6 +334,7 @@ export async function createTable(db: Db, input: CreateTableInput) {
           : vorgabeBotStufe(input.gameId),
         ...(input.uebung ? { uebung: true } : {}),
         ...(input.botNamen ? { botNamen: true } : {}),
+        ...(input.botTisch ? { botTisch: true } : {}),
       },
     })
     .returning();
@@ -838,6 +848,11 @@ export function istUebungstisch(filters: unknown): boolean {
   return (filters as { uebung?: unknown } | null)?.uebung === true;
 }
 
+/** Ob der Tisch bewusst gegen Bots angelegt wurde (`botTisch` beim Anlegen). */
+export function istBotTisch(filters: unknown): boolean {
+  return (filters as { botTisch?: unknown } | null)?.botTisch === true;
+}
+
 /** Ob die Bots dieses Tisches Namen tragen (`botNamen` beim Anlegen). */
 export function hatBotNamen(filters: unknown): boolean {
   return (filters as { botNamen?: unknown } | null)?.botNamen === true;
@@ -1037,40 +1052,57 @@ export function isReadyToStart(
 }
 
 /**
- * Zaehlt der Tisch fuer die Rangliste? Nur die Trainingsregel schliesst das
- * aus. Bots tun es NICHT mehr: Solange es zu wenige Mitspieler gibt, sollen
- * auch Partien mit aufgefuellten Plaetzen Trophaeen bringen - gebucht wird
- * ohnehin nur auf Sitze mit Konto. Wer ohne Wertung spielen will, stellt
- * Training an.
+ * Zaehlt ein Tisch fuer die Rangliste? Die reine Regel, ohne Datenbank.
+ *
+ * Seit dem Kisten-Rework (`kistenRegel`, Umfang `kisten`, Robin 07.12.2026):
+ * Bot-Tische zaehlen nicht, Gaeste wieder, Training weiterhin nicht.
+ *
+ * Davor (`kistenRegel` aus): Ein Gast am Tisch nahm die Wertung fuer ALLE,
+ * gegen das Farmen mit Wegwerfkonten. Ein Gastkonto entsteht mit einem Klick,
+ * und fuenf Gaeste, die absichtlich verlieren, waeren das billigste Futter fuer
+ * ein echtes Konto. Robin nimmt die Sperre bewusst heraus und laesst
+ * beobachten. Faellt Ausnutzen auf, kommt sie wieder. Darum bleibt die alte
+ * Regel hier stehen und ist nicht geloescht.
+ *
+ * Dieselbe Regel entscheidet die Kisten-Verteilung und die −10-Warnung
+ * (`gewertet` in der Partienachricht). Eine zweite Fassung davon darf es
+ * nicht geben, sonst warnt der Bildschirm vor einer Strafe, die nie gebucht
+ * wird.
  */
-export async function countsForRanking(db: Db, tableId: string): Promise<boolean> {
-  const { table, seats } = await tableWithSeats(db, tableId);
+export function zaehltFuerRangliste(
+  tisch: { readonly training: boolean; readonly botTisch: boolean; readonly gast: boolean },
+  kistenRegel: boolean,
+): boolean {
+  if (tisch.training) return false;
+  return kistenRegel ? !tisch.botTisch : !tisch.gast;
+}
 
-  /*
-   * Sitzt ein GAST am Tisch, zaehlt die Partie fuer niemanden.
-   *
-   * Nicht nur fuer den Gast selbst, und das ist der ganze Punkt: Ein
-   * Gastkonto entsteht mit einem Klick und ohne Mail. Wuerden nur seine
-   * eigenen Trophaeen wegfallen, waeren fuenf Gaeste am Tisch das billigste
-   * Futter, das sich denken laesst — absichtlich verlieren, und das echte
-   * Konto steigt. Die Rangliste haengt damit nicht mehr am Koennen, sondern
-   * an der Geduld beim Konten-Anlegen.
-   *
-   * Der Preis ist bekannt und in Kauf genommen: Wer sich an einen
-   * oeffentlichen Tisch setzt, an dem ein Gast sitzt, spielt eine Runde ohne
-   * Wertung. Damit das niemanden erst hinterher trifft, traegt jeder Sitz in
-   * der Tischnachricht ein `gast`-Merkmal (`seatInfo`), und die Bildschirme
-   * sagen es an, bevor gestartet wird.
-   */
-  const accountIds = seats.map((seat) => seat.accountId).filter((id): id is string => id !== null);
-  if (accountIds.length > 0) {
-    const [gast] = await db
-      .select({ id: s.account.id })
-      .from(s.account)
-      .where(and(inArray(s.account.id, accountIds), isNotNull(s.account.gastSeit)))
-      .limit(1);
-    if (gast) return false;
-  }
+/** Ob ein Konto am Tisch ein Gast ist. Nur fuer die alte Regel noetig. */
+async function gastAmTisch(db: Db, accountIds: readonly string[]): Promise<boolean> {
+  if (accountIds.length === 0) return false;
+  const [gast] = await db
+    .select({ id: s.account.id })
+    .from(s.account)
+    .where(and(inArray(s.account.id, [...accountIds]), isNotNull(s.account.gastSeit)))
+    .limit(1);
+  return gast !== undefined;
+}
+
+export interface Wertung {
+  readonly training: boolean;
+  readonly botTisch: boolean;
+  readonly gast: boolean;
+  /** Zaehlt fuer die Rangliste (`zaehltFuerRangliste`). */
+  readonly gewertet: boolean;
+}
+
+/**
+ * Was ueber die Wertung eines Tisches feststeht. `kistenRegel` ist die neue
+ * Regel (Umfang `kisten`); Vorgabe ist an, wie auf staging. Die Produktion
+ * reicht ihren Umfang ueber die Laufzeit herein (`PartyRuntime.kistenAn`).
+ */
+export async function wertungVon(db: Db, tableId: string, kistenRegel = true): Promise<Wertung> {
+  const { table, seats } = await tableWithSeats(db, tableId);
 
   const [rs] = await db
     .select({ config: s.ruleSet.config })
@@ -1082,7 +1114,17 @@ export async function countsForRanking(db: Db, tableId: string): Promise<boolean
   // `training` ist eine Regelsatz-Option des Spiels. Der Server liest hier
   // ausnahmsweise ein Feld, weil die Rangliste eine Plattformfrage ist; fehlt
   // das Feld, zaehlt der Tisch.
-  return (rs?.config as { training?: boolean } | null)?.training !== true;
+  const training = (rs?.config as { training?: boolean } | null)?.training === true;
+  const accountIds = seats.map((seat) => seat.accountId).filter((id): id is string => id !== null);
+  // Die Gastabfrage nur, wo die alte Regel sie braucht.
+  const gast = kistenRegel ? false : await gastAmTisch(db, accountIds);
+  const botTisch = istBotTisch(table.filters);
+  return { training, botTisch, gast, gewertet: zaehltFuerRangliste({ training, botTisch, gast }, kistenRegel) };
+}
+
+/** Zaehlt der Tisch fuer die Rangliste? Siehe `zaehltFuerRangliste`. */
+export async function countsForRanking(db: Db, tableId: string, kistenRegel = true): Promise<boolean> {
+  return (await wertungVon(db, tableId, kistenRegel)).gewertet;
 }
 
 /**
@@ -1181,6 +1223,11 @@ export interface ActiveTable {
   readonly visibility: s.TableVisibility;
   readonly maxRounds: number;
   readonly seats: number;
+  /**
+   * Zaehlt der Tisch fuer die Rangliste? Der Verlassen-Dialog warnt nur dann
+   * vor −10 Trophaeen. Am Bot-Tisch und im Training wird keine Strafe gebucht.
+   */
+  readonly gewertet: boolean;
 }
 
 /**
@@ -1190,6 +1237,7 @@ export interface ActiveTable {
 export async function activeTableFor(
   db: Db,
   accountId: string,
+  kistenRegel = true,
 ): Promise<ActiveTable | null> {
   const rows = await db
     .select({
@@ -1228,6 +1276,8 @@ export async function activeTableFor(
     visibility: row.visibility,
     maxRounds: row.maxRounds,
     seats: row.seats,
+    // Nur der laufende Tisch kennt eine Strafe; den wartenden verlaesst man ohne.
+    gewertet: row.status === 'running' ? await countsForRanking(db, row.tableId, kistenRegel) : false,
   };
 }
 
