@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal, useFrame } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
   Color,
@@ -30,7 +30,6 @@ import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
 import type { Rennen } from '../rennen';
 import { imWasser } from '../strecke';
 import { flammenStoff, stossen, Tempolinien, Trefferkranz, useEffektpools } from './Effekte';
-import { type Fahrerfigur as Skin, Kopfteile, Rumpfteile } from './Skinteile';
 
 /** Wie hoch die Möwe das Kart auf halbem Weg trägt. */
 const MOEWE_BOGEN = 7;
@@ -67,32 +66,43 @@ export function anzeigeOrt(k: Kart, aus: Anzeigeort): Anzeigeort {
   return aus;
 }
 
-export interface Figurvorlage {
-  szene: Object3D;
-}
+/** Die drei Bros, die man tragen kann (Spind seit #701); Bots fahren Lebkuchen und Astronaut. */
+export const FAHRER_SKINS = ['basis', 'lebkuchen', 'astronaut'] as const;
+export type Skin = (typeof FAHRER_SKINS)[number];
+const istSkin = (s: string): s is Skin => (FAHRER_SKINS as readonly string[]).includes(s);
+
+/** Je Skin die geladene Figur; fehlt eine (noch), fährt der Standard-Bro, bis sie da ist. */
+export type Figurvorlage = Partial<Record<Skin, Object3D>>;
 
 /**
- * Der Fahrer (Grafik-Plan G3): der Grundpinguin aus der Pinguin-Werkstatt
- * (`entwuerfe/pinguin3d`, eine Haut aus Abstandsfeldern), in Blender auf
- * ~7.500 Dreiecke reduziert, Augen und Schnabel im selben Netz, Farben je
- * Ecke statt Textur. Fünf Knochen — wurzel, rumpf, kopf, flosse_l,
- * flosse_r —, bewegt nur von `bewegeFahrer`: Eine Animation aus der Datei
- * wüsste nichts von Lenkung, Drift und Ziel. Ablauf in `docs/KART-PLAN.md`.
+ * Der Fahrer: seit dem 07.12.2026 der Tripo-Bro aus der Lobby (Robin: Die
+ * alten Figuren gibt es als Skin nicht mehr, „lös das mit den Bots“). Die
+ * gerigten Lobby-Bros (`entwuerfe/pinguin3d/tripo/rig/<skin>`) sind mit
+ * 400k Flächen und 4K-Texturen viel zu schwer für acht Karts; das Skript
+ * `entwuerfe/kartrennen/bros/kart-bro.py` reduziert sie auf ~10.000 Flächen
+ * mit einer 1024er-Farbtextur und benennt die Knochen so wie beim alten
+ * Werkstatt-Pinguin (wurzel, rumpf, kopf, flosse_l, flosse_r). Deshalb greift
+ * `bewegeFahrer` unverändert: Lenkung, Lehnen und Jubel kommen weiter allein
+ * aus dem Kartzustand.
  */
-const FAHRER_DATEI = '/kart/fahrer.glb';
+const FAHRER_ORDNER = '/kart/fahrer';
 
 export function useFigur(): Figurvorlage | null {
   const [figur, setFigur] = useState<Figurvorlage | null>(null);
   useEffect(() => {
     let weg = false;
-    new GLTFLoader().load(
-      FAHRER_DATEI,
-      (g) => {
-        if (!weg) setFigur({ szene: g.scene });
-      },
-      undefined,
-      () => undefined,
-    );
+    const geladen: Figurvorlage = {};
+    for (const skin of FAHRER_SKINS) {
+      new GLTFLoader().load(
+        `${FAHRER_ORDNER}/${skin}.glb`,
+        (g) => {
+          geladen[skin] = g.scene;
+          if (!weg) setFigur({ ...geladen });
+        },
+        undefined,
+        () => undefined,
+      );
+    }
     return () => {
       weg = true;
     };
@@ -108,32 +118,23 @@ interface Fahrerknochen {
   ruhe: Quaternion[];
 }
 
-/**
- * Die Skin-Teile sind am Golf-Pinguin gemessen (`Skinteile.tsx`, Raum der
- * Knochen `head`/`spine`). Beim Werkstatt-Pinguin beginnt der Kopfknochen
- * 0,13 tiefer und der Rumpfknochen schon an der Hüfte (0,30 statt 0,85).
- * Die Gruppen setzen die Teile an dieselbe Stelle am Körper, statt jedes
- * Teil neu zu vermessen. Am Bild nachgestellt (06.12.2026): Mit dem reinen
- * Knochenabstand schwebten Hüte eine Handbreit über dem Kopf.
- */
 /** Ort der Figur in der Fahrergruppe (die selbst bei x −0,3, y 0,32 im Kart steht). */
 const FAHRER_SITZ = [-0.02, 0.4, 0] as const;
 
-const KOPFTEILE_VERSATZ = [0, 0.02, 0] as const;
-const KOPFTEILE_MASS = 1.04;
-const RUMPFTEILE_VERSATZ = [0, 0.53, 0.03] as const;
 
-/** Der Fahrer im Kart, mit Skin-Teilen an Kopf und Rumpf. Fehlt das Modell noch, ein Pinguin aus Grundkörpern. */
+/** Der Fahrer im Kart. Fehlt das Modell noch, ein Pinguin aus Grundkörpern. */
 function Fahrerfigur({
   vorlage,
   skin,
   knochen,
 }: {
   vorlage: Figurvorlage | null;
-  skin: Skin;
+  skin: string;
   knochen: { current: Fahrerknochen | null };
 }): React.JSX.Element {
-  const figur = useMemo(() => (vorlage ? klonMitSkelett(vorlage.szene) : null), [vorlage]);
+  // Unbekannte Figuren (alte Skins aus einem älteren Server) fahren als Standard-Bro.
+  const szene = vorlage ? (vorlage[istSkin(skin) ? skin : 'basis'] ?? vorlage.basis) : undefined;
+  const figur = useMemo(() => (szene ? klonMitSkelett(szene) : null), [szene]);
   const teile = useMemo(() => {
     if (!figur) return null;
     const n = (name: string): Object3D | undefined => figur.getObjectByName(name);
@@ -156,20 +157,6 @@ function Fahrerfigur({
         {/* Sitzhöhe und Abstand zum Lenkrad (Kart-Raum: Nabe x 0,165, y 1,32) so, dass die Flossen den Kranz
             erreichen, ohne dass der große Kopf hineinragt. */}
         <primitive object={figur} scale={1.6 / 1.8} rotation-y={Math.PI / 2} position={FAHRER_SITZ} />
-        {teile &&
-          createPortal(
-            <group position={KOPFTEILE_VERSATZ} scale={KOPFTEILE_MASS}>
-              <Kopfteile figur={skin} />
-            </group>,
-            teile.kopf,
-          )}
-        {teile &&
-          createPortal(
-            <group position={RUMPFTEILE_VERSATZ}>
-              <Rumpfteile figur={skin} />
-            </group>,
-            teile.rumpf,
-          )}
       </>
     );
   return (
@@ -274,7 +261,7 @@ function KartModell({
 }: {
   vorlage: Object3D | null;
   figur: Figurvorlage | null;
-  skin: Skin;
+  skin: string;
   teile: React.RefObject<Kartteile | null>;
   knochen: { current: Fahrerknochen | null };
 }): React.JSX.Element {
@@ -822,7 +809,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
                 t.koerper = g;
               }}
             >
-              <KartModell vorlage={vorlage} figur={figur} skin={f.figur as Skin} teile={t.kart} knochen={t.fahrerKnochen} />
+              <KartModell vorlage={vorlage} figur={figur} skin={f.figur} teile={t.kart} knochen={t.fahrerKnochen} />
               <sprite
                 ref={(sp) => {
                   t.schein = sp;

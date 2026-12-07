@@ -132,10 +132,13 @@ function zufall(saat: number): () => number {
 }
 
 /**
- * Skins, die Bots tragen, in dieser Reihenfolge; die Figur des Spielers wird
- * übersprungen, damit niemand gegen sich selbst fährt.
+ * Skins, die Bots tragen, reihum: die beiden Kauf-Bros, nie der Standard-Bro.
+ * Mit dem startet jeder Mensch, und daran erkennt man ihn (wie am Kartentisch,
+ * #703). Bis zum 07.12.2026 standen hier die alten Figuren (Robin, Tom, …);
+ * die gibt es als Skin nicht mehr („lös das mit den Bots“). Zwei Bots in
+ * derselben Figur unterscheiden Kartfarbe und Name.
  */
-const BOT_FIGUREN = ['robin', 'tom', 'mia', 'jonas', 'lea', 'eisvogel', 'basis'];
+export const BOT_FIGUREN = ['lebkuchen', 'astronaut'] as const;
 
 const BOTS = [
   { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4, abkuerzung: true },
@@ -184,10 +187,9 @@ function wuerfelAufbauen(strecke: Strecke): Wuerfel[] {
 }
 
 export function figurenVerteilen(r: Rennen, figur: string): void {
-  const botFiguren = BOT_FIGUREN.filter((b) => b !== figur);
   let n = 0;
   r.fahrer.forEach((f, i) => {
-    f.figur = i === r.ich ? figur : (botFiguren[n++ % botFiguren.length] ?? 'basis');
+    f.figur = i === r.ich ? figur : BOT_FIGUREN[n++ % BOT_FIGUREN.length]!;
   });
 }
 
@@ -227,10 +229,13 @@ export interface Startplatz {
  * Netzanschluss (funk.ts) — er weiß, wer gerade die Bots fährt.
  */
 export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], ich: number): Rennen {
+  let botNr = 0;
   const fahrer = plaetze.map((p, i) => {
     // Bots nach festem Plan je Sitz: Linie, Motor, Startdruck und Abkürzung wie in der Probe, reihum.
     const b = BOTS[i % BOTS.length]!;
-    const f = neuerFahrer(p.name, p.farbe, p.figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1));
+    // Bots tragen reihum die Bot-Figuren, egal was der Sitz meldet (ein Bot hat keinen Skin, er käme als Standard-Bro).
+    const figur = p.bot ? BOT_FIGUREN[botNr++ % BOT_FIGUREN.length]! : p.figur;
+    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1));
     if (p.bot) {
       f.startDruck = b.start;
       f.abkuerzung = b.abkuerzung;
