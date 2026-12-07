@@ -304,7 +304,11 @@ export const WOLKENINSEL: Streckenplan = {
     { x: 148, z: -411, breite: 18, art: 'burg' },
     { x: 166, z: -404 },
     { x: 179, z: -397 },
-    ...TURM,
+    // Der erste Wendelpunkt flach: Die Querneigung (0,12) wird zwischen zwei Stützen gemischt, und so hing schon das
+    // Hallenende zur Kurve hin ab — der Boden am Rand lag bis 4,98 tief, der Burghof-Rasen (5,4) schaute zwischen den
+    // Säulen durch („wand gelände fehlt“, Robin, 08.12.2026). Jetzt neigt sich erst die Wendel.
+    { ...TURM[0]!, neigung: 0 },
+    ...TURM.slice(1),
     { x: 218, z: -385, y: 22, breite: 10, art: 'mauer', neigung: 0 },
     { x: 227, z: -359, y: 22 },
     // Burgbrücke: in weiten Bögen hinunter in die Stadt.
