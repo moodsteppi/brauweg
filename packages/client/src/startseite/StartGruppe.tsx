@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Me } from '../api';
 import { heimspiele } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
-import { spielartName, spielartText } from '../spielarten/SpielartKarten';
+import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/SpielartKarten';
 import type { GameDefaults, GameSummary, Spielart } from '../api';
 import { t } from '../i18n';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
@@ -1316,7 +1316,8 @@ export function ModusBlatt({
       const standard = await api.defaults(kandidat.spiel).catch(() => undefined);
       const vorgabe = a.spielarten.length ? undefined : standard?.config;
       // Golf nur mit den neuen Kursen (Robin, 06.12.2026: die alten Maps brauchen wir nicht mehr).
-      const arten = kandidat.spiel === 'golf' ? a.spielarten.filter(istNeueSpielart) : a.spielarten;
+      // Unbekannte Spielarten (Server neuer als der Client der App) blendet bekannteSpielarten aus.
+      const arten = kandidat.spiel === 'golf' ? a.spielarten.filter(istNeueSpielart) : bekannteSpielarten(kandidat.spiel, a.spielarten);
       if (aktiv) setDetails({spiel: kandidat.spiel, arten, vorgabe, standard});
     }).catch(() => undefined);
     return () => { aktiv = false; };
