@@ -76,11 +76,13 @@ describe('Plätze auf dem Podest über dem Kistenregal', () => {
   const H = 445;
   const knopfOben = (p: { fuss: number; hoehe: number }): number => p.fuss * H - (0.951 * p.hoehe * H + 17);
 
-  it('allein reicht der Kopf bis ans Aufgaben-Schild, die Füße stehen auf dem Podest', () => {
+  it('allein steht der Pinguin groß unter dem Aufgaben-Schild, die Füße auf dem Podest', () => {
     const [p] = podestPlaetze(1, B, H);
     const figur = p!.hoehe * H;
-    // Kopf = Knopfoberkante + 28,6 % der Kachel
-    expect(knopfOben(p!) + 0.286 * figur).toBeCloseTo(PODEST.kopf, 0);
+    // Kopf = Knopfoberkante + 28,6 % der Kachel; sichtbar sind 63 % der Kachel.
+    const kopf = knopfOben(p!) + 0.286 * figur;
+    expect(kopf).toBeGreaterThan(PODEST.kopf);
+    expect(0.63 * figur).toBeCloseTo(PODEST.allein * (H - PODEST.fuss * B - PODEST.kopf), 0);
     const fuesse = p!.fuss * H - 17 - 0.035 * figur;
     expect(fuesse).toBeCloseTo(H - PODEST.fuss * B, 0);
     expect(p!.x).toBe(0.5);

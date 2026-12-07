@@ -369,8 +369,14 @@ function plaetzeRoh(anzahl: number): Platz[] {
 export const PODEST = {
   /** Fußlinie vorn-Mitte auf der Podestfläche: so weit über der Bühnen-Unterkante, als Anteil der Breite. */
   fuss: 0.075,
-  /** Allein: der Kopf endet so weit (px) unter der Bühnen-Oberkante — am unteren Ende des Aufgaben-Schilds. */
+  /** Der Kopf der größten Figur endet so weit (px) unter der Bühnen-Oberkante — am unteren Ende des Aufgaben-Schilds. */
   kopf: 56,
+  /**
+   * Allein steht der Pinguin so groß (Anteil der größten Figur): Bis ans
+   * Aufgaben-Schild war Robin dann „doch etwas groß“ (07.12.2026, nach #724).
+   * Die Gruppen rechnen weiter von der größten Figur aus.
+   */
+  allein: 0.8,
 } as const;
 
 // Maße im Figurenblatt (eine quadratische Kachel je Bild), gemessen am
@@ -394,7 +400,7 @@ export function podestPlaetze(anzahl: number, breite: number, hoehe: number): Pl
     hoehe: figur / hoehe,
     hinten,
   });
-  if (n === 1) return [platz(0.5, fuss, gross, false)];
+  if (n === 1) return [platz(0.5, fuss, gross * PODEST.allein, false)];
   // In der Gruppe kleiner, aber enger beieinander als früher — sie dürfen sich fast berühren.
   if (n <= 4) {
     const mass = [0, 0, 0.62, 0.52, 0.43][n]!;
