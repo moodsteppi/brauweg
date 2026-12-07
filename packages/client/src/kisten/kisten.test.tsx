@@ -5,7 +5,7 @@ import type { KistenFund, KistenUebersicht } from '../api';
 import type { PartyMessage } from '../protocol';
 import { setzeUmfang } from '../umfang';
 import { ChancenBlatt } from './ChancenBlatt';
-import { KistenOeffnung, kartenVon } from './KistenOeffnung';
+import { KistenOeffnung, kartenVon, rausFilm } from './KistenOeffnung';
 import { SiegesKistenHinweis } from './SiegesKistenHinweis';
 import { bereiteTruhen, kistenNeu, prozent, restText } from './kisten';
 
@@ -97,10 +97,18 @@ describe('Karten aus einem Fund', () => {
     });
   }, 6000);
 
-  it('Gold-Truhe: Filme ohne Münzregen, Funde einzeln aus der Truhe, Zähler oben', () => {
+  it('Gold-Truhe: aufplatzen ohne Münzregen, dann je Fund sein eigener Raus-Film, Zähler oben', () => {
     const { container } = render(<KistenOeffnung fund={fund({ edelsteine: 2 })} onFertig={() => {}} />);
-    const filme = [...container.ownerDocument.querySelectorAll('.ko-film video')].map((v) => v.getAttribute('src'));
-    expect(filme).toEqual(['/truhe/truhe-gold-landen.mp4', '/truhe/truhe-gold-warten.mp4', '/truhe/truhe-gold-leer.mp4']);
+    const filme = (): (string | null)[] =>
+      [...container.ownerDocument.querySelectorAll('.ko-film video')].map((v) => v.getAttribute('src'));
+    // Die ersten beiden Raus-Filme laden schon vor dem Tipp vor.
+    expect(filme()).toEqual([
+      '/truhe/truhe-gold-landen.mp4',
+      '/truhe/truhe-gold-warten.mp4',
+      '/truhe/truhe-gold-leer.mp4',
+      '/truhe/truhe-gold-raus-muenzen.mp4',
+      '/truhe/truhe-gold-raus-edelsteine.mp4',
+    ]);
     // Oben steht, wie viele Funde drin sind; nach dem ersten noch einer.
     expect(screen.getByLabelText('noch 2 Funde in der Kiste')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Kiste öffnen' }));
@@ -108,16 +116,33 @@ describe('Karten aus einem Fund', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(screen.getByText('1 von 2')).toBeTruthy();
     expect(screen.getByLabelText('noch 1 Fund in der Kiste')).toBeTruthy();
-    // Die offene Truhe bleibt hinter der Karte stehen.
-    expect(container.ownerDocument.querySelector('.ko-film')?.getAttribute('data-bild')).toBe('auf');
+    // Keine Karte mehr: Der Münzen-Film läuft, darunter nur die Schrift.
+    expect(container.ownerDocument.querySelector('.ko-film')?.getAttribute('data-bild')).toBe('raus');
+    expect(container.ownerDocument.querySelector('.truhe-film-raus[data-aktiv="true"]')?.getAttribute('src')).toBe(
+      '/truhe/truhe-gold-raus-muenzen.mp4',
+    );
+    expect(container.ownerDocument.querySelector('.ko-karte')).toBeNull();
+    expect(container.ownerDocument.querySelector('.ko-fund')?.getAttribute('data-film')).toBe('muenzen');
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(container.ownerDocument.querySelector('.truhe-film-raus[data-aktiv="true"]')?.getAttribute('src')).toBe(
+      '/truhe/truhe-gold-raus-edelsteine.mp4',
+    );
     expect(screen.queryByLabelText(/in der Kiste/)).toBeNull();
   });
 
-  it('die Tageskiste hat keinen Film und bleibt beim Bild', () => {
+  it('die Tageskiste hat jetzt auch ihre Filme', () => {
     const { container } = render(<KistenOeffnung fund={fund({ edelsteine: 2 }, { art: 'tag' })} onFertig={() => {}} />);
-    expect(container.ownerDocument.querySelector('.ko-film')).toBeNull();
-    expect(container.ownerDocument.querySelector('.ko-kiste')?.getAttribute('src')).toBe('/kisten/kiste-tag.webp');
+    expect(container.ownerDocument.querySelector('.ko-film video')?.getAttribute('src')).toBe('/truhe/truhe-tag-landen.mp4');
+  });
+
+  it('Raus-Film je Fund: feste Dinge in 3D, alles mit eigenem Bild als Lichtkugel', () => {
+    expect(rausFilm({ art: 'muenzen', stufe: 'muenzen' })).toBe('muenzen');
+    expect(rausFilm({ art: 'edelsteine', stufe: 'edelsteine' })).toBe('edelsteine');
+    expect(rausFilm({ art: 'joker', stufe: 'legendaer' })).toBe('joker-legendaer');
+    expect(rausFilm({ art: 'teil', stufe: 'episch' })).toBe('teil-episch');
+    // Ein Teil ohne bekannte Stufe (Sammlung fehlt) fällt auf selten zurück.
+    expect(rausFilm({ art: 'teil', stufe: undefined })).toBe('teil-selten');
+    for (const art of ['boost', 'skin', 'tischware', 'fertig'] as const) expect(rausFilm({ art })).toBe('bild');
   });
 });
 
