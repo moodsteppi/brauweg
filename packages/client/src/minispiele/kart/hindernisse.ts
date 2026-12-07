@@ -87,6 +87,8 @@ export const PARKMASS: Record<Parkmodell, { laengs: number; quer: number; mass: 
   heuwagen: { laengs: 2.6, quer: 1.4, mass: 2.4 },
   kisten: { laengs: 1.4, quer: 1.4, mass: 2.6 },
   karren: { laengs: 1.9, quer: 1.1, mass: 2.4 },
+  // Derselbe Stapel wie bei den rollenden Fässern, etwas größer: In einer Sperre wirkte er sonst niedrig.
+  faesser: { laengs: 1.5, quer: 1.5, mass: 2.9 },
 };
 
 export function hindernisStand(h: Hindernis, strecke: Strecke, zeit: number): Hindernisstand {
@@ -191,7 +193,9 @@ export function hindernisStand(h: Hindernis, strecke: Strecke, zeit: number): Hi
       const m = PARKMASS[h.plan.modell ?? 'heuwagen'];
       const q = h.plan.quer * h.halb;
       const o = ortAufHaupt(strecke, h.s, q);
-      return { x: o.x, y: o.y, z: o.z, rich, wert: 0, warnung: 0, scharf: true, laengs: m.laengs, quer: m.quer, s: h.s, q };
+      // Eine Sperre ist so breit, wie der Plan sagt, nicht wie das Modell.
+      const quer = h.plan.sperre !== undefined ? h.plan.sperre * h.halb : m.quer;
+      return { x: o.x, y: o.y, z: o.z, rich, wert: 0, warnung: 0, scharf: true, laengs: m.laengs, quer, s: h.s, q };
     }
     case 'kuh': {
       const t = phase(h, zeit);

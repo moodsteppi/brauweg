@@ -468,6 +468,7 @@ function ausweichLinie(r: Rennen, f: Fahrer): number {
     }
     const ds = wegAbstand(r.strecke, fl.s, h.s);
     if (ds < -3 || ds > 45) continue;
+    if (h.plan.art === 'parkt') return lueckeZwischenSperren(r, f, h.s);
     const an = r.zeit + Math.max(0, ds) / Math.max(8, k.tempo);
     const spuren = [-0.62, 0, 0.62].map((t) => t * h.halb);
     let best = f.linie;
@@ -494,6 +495,30 @@ function ausweichLinie(r: Rennen, f: Fahrer): number {
     return best;
   }
   return f.linie;
+}
+
+/**
+ * Stehendes vor dem Bot: Alle Sperren an derselben Stelle zusammen ansehen (zwei Sperren lassen
+ * etwa nur die Mitte frei) und die Spur mit dem meisten Abstand zum Nächsten nehmen. Einzeln
+ * betrachtet wich der Bot vor der linken Sperre genau in die rechte aus.
+ */
+function lueckeZwischenSperren(r: Rennen, f: Fahrer, s: number): number {
+  const hier = r.strecke.hindernisse.filter((h) => h.plan.art === 'parkt' && Math.abs(wegAbstand(r.strecke, s, h.s)) < 6);
+  const staende = hier.map((h) => hindernisStand(h, r.strecke, r.zeit));
+  const halb = hier[0]!.halb;
+  const freiBei = (q: number) => Math.min(...staende.map((st) => Math.abs(st.q - q) - st.quer));
+  // Die eigene Linie behalten, solange sie frei genug ist (Kart-Halbbreite + Luft).
+  if (freiBei(f.linie) > 1.8) return f.linie;
+  let best = f.linie;
+  let bestFrei = -Infinity;
+  for (let t = -0.8; t <= 0.81; t += 0.1) {
+    const frei = freiBei(t * halb);
+    if (frei > bestFrei) {
+      bestFrei = frei;
+      best = t * halb;
+    }
+  }
+  return best;
 }
 
 /** Unter diesem Tempo gibt es keinen Windschatten (im Stau an der Ampel lädt niemand). */

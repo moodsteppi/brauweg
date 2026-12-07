@@ -364,19 +364,30 @@ function Parkt({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> })
   const st = useMemo(() => hindernisStand(h, r, 0), [h, r]);
   const wuensche = useMemo(() => [{ modell }], [modell]);
   const { modelle } = useModelle(wuensche, modell === 'heuwagen' ? '' : '/kart');
-  const eigen = useMemo(() => modelle[modell]?.clone() ?? null, [modelle, modell]);
   const m = PARKMASS[modell];
+  // Eine Sperre: das Modell nebeneinander quer zur Fahrt, gleichmäßig über ihre Breite verteilt (lokal z = quer).
+  const stuecke = useMemo(() => {
+    // Dicht an dicht (leicht überlappend): Mit Lücken sah die Sperre durchlässig aus, obwohl sie es nicht ist.
+    const n = Math.max(1, Math.ceil(st.quer / (m.quer * 0.8)));
+    return Array.from({ length: n }, (_, i) => (n === 1 ? 0 : -st.quer + m.quer + (i * (2 * st.quer - 2 * m.quer)) / (n - 1)));
+  }, [st.quer, m.quer]);
+  const kopien = useMemo(() => stuecke.map(() => modelle[modell]?.clone() ?? null), [stuecke, modelle, modell]);
   return (
     <group position={[st.x, st.y, st.z]} rotation-y={-st.rich}>
-      {eigen ? (
-        // Ohne Drehung stünde der Heuwagen quer (der fahrende kreuzt so, siehe oben): um 90° gedreht steht er längs.
-        <primitive object={eigen} scale={m.mass} rotation-y={Math.PI / 2} />
-      ) : (
-        <mesh position={[0, 0.9, 0]}>
-          <boxGeometry args={[m.laengs * 2, 1.8, m.quer * 2]} />
-          <meshStandardMaterial color="#b98a4a" roughness={1} />
-        </mesh>
-      )}
+      {stuecke.map((z, i) => {
+        const eigen = kopien[i];
+        // Leicht versetzt und verdreht, damit eine Fassreihe nicht wie aus dem Lineal aussieht.
+        const ruck = ((i * 37) % 5) / 10 - 0.2;
+        return eigen ? (
+          // Ohne Drehung stünde der Heuwagen quer (der fahrende kreuzt so, siehe oben): um 90° gedreht steht er längs.
+          <primitive key={i} object={eigen} scale={m.mass} position={[ruck, 0, z]} rotation-y={Math.PI / 2 + ruck} />
+        ) : (
+          <mesh key={i} position={[0, 0.9, z]}>
+            <boxGeometry args={[m.laengs * 2, 1.8, m.quer * 2]} />
+            <meshStandardMaterial color="#b98a4a" roughness={1} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }
