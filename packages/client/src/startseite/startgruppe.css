@@ -2267,6 +2267,19 @@
 .sg .sg-artvorschau p { margin: .15rem 0; line-height: 1.35; }
 .sg .sg-artvorschau small { color: #e8c88e; }
 .sg .sg-golfminiatur canvas { display: block; width: 100%; height: auto; }
+/* Kartrennen: die vier Strecken eines Cups unter seinem Wappen, wie bei Mario Kart (Robin, 07.12.2026). */
+.sg .sg-cupstrecken {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .4rem;
+  margin-top: .55rem;
+  padding: .45rem;
+  border-radius: .6rem;
+  background: rgba(0, 0, 0, .22);
+}
+.sg .sg-cupstrecken figure { margin: 0; display: grid; justify-items: center; gap: .2rem; text-align: center; }
+.sg .sg-cupstrecken img, .sg .sg-cupstrecken span { width: 100%; max-width: 4.2rem; aspect-ratio: 1; object-fit: contain; font-size: 2rem; display: grid; place-items: center; }
+.sg .sg-cupstrecken figcaption { font-size: .68rem; line-height: 1.15; color: #f3e2bd; }
 
 /* Der Spielname erhält den Platz neben der Moduswahl. */
 .sg[data-startseite] .sg-knoepfe {

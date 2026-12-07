@@ -109,3 +109,62 @@ describe('Kart: Regelsatz', () => {
     assert.ok(kart.validateConfig(DEFAULT_REGELN, 9, 1).length > 0);
   });
 });
+
+describe('Kart: Cup', () => {
+  const cup = (sitze: number, bots: number[] = []): KartPartie =>
+    kart.createParty({ config: { ...DEFAULT_REGELN, cup: 'bro' }, seats: sitze, rounds: 1, seed: 7, botSeats: bots });
+  const fahre = (p: KartPartie, folge: number[], bots: number[]): KartPartie => {
+    for (let s = 0; s < p.sitze; s += 1) if (!bots.includes(s)) p = kart.act(p, s, { art: 'bereit' });
+    folge.forEach((s, i) => {
+      p = kart.act(p, bots.includes(s) ? folge.find((x) => !bots.includes(x))! : s, { art: 'ziel', fuer: s, ...runde(3, 50 + i) });
+    });
+    return p;
+  };
+
+  it('bietet den Cup als Spielart an und prüft den Namen', () => {
+    assert.ok(kart.meta.spielarten?.some((a) => a.id === 'cup-bro'));
+    assert.deepEqual(kart.validateConfig({ cup: 'gibtsnicht' }, 4, 1).map((x) => x.path), ['cup']);
+  });
+
+  it('fährt vier Rennen, zählt Punkte und wertet zwischendurch', () => {
+    const bots = [2, 3];
+    let p = cup(4, bots);
+    assert.equal(kart.viewFor(p, 0).strecke, 'burghof');
+    const saat0 = kart.viewFor(p, 0).saat;
+    p = fahre(p, [0, 1, 2, 3], bots);
+    assert.equal(p.zwischen, true);
+    assert.equal(p.ausgang, null);
+    assert.deepEqual(p.cup!.punkte, [15, 12, 10, 9]);
+    assert.deepEqual(kart.viewFor(p, 0).cup!.zuletzt, [15, 12, 10, 9]);
+    assert.equal(kart.interludeMs?.(p), 20_000);
+    // Weiter, wenn alle Menschen tippen.
+    p = kart.act(p, 0, { art: 'weiter' });
+    assert.equal(p.zwischen, true);
+    p = kart.act(p, 1, { art: 'weiter' });
+    assert.equal(p.zwischen, false);
+    assert.equal(kart.viewFor(p, 0).strecke, 'wolkeninsel');
+    assert.notEqual(kart.viewFor(p, 0).saat, saat0);
+    assert.equal(p.gestartet, false);
+    // Zweites Rennen, danach weiter über die Frist.
+    p = fahre(p, [3, 1, 0, 2], bots);
+    p = kart.advanceInterlude!(p);
+    assert.equal(kart.viewFor(p, 0).strecke, 'piratenbucht');
+    p = fahre(p, [1, 0, 3, 2], bots);
+    p = kart.advanceInterlude!(p);
+    p = fahre(p, [1, 3, 0, 2], bots);
+    assert.ok(p.ausgang);
+    // 0: 15+10+12+10 = 47, 1: 12+12+15+15 = 54, 3: 9+15+10+12 = 46, 2: 10+9+9+9 = 37
+    assert.deepEqual(p.ausgang!.folge, [1, 0, 3, 2]);
+    const st = kart.standings(p);
+    assert.equal(st.find((x) => x.seat === 1)!.points, 54);
+    assert.equal(kart.xpBasis!(p)[0], 120);
+  });
+
+  it('verwirft späte Meldungen in der Zwischenwertung und endet, wenn alle Menschen gehen', () => {
+    let p = fahre(cup(2, [1]), [0, 1], [1]);
+    assert.equal(p.zwischen, true);
+    assert.equal(kart.act(p, 0, { art: 'ziel', fuer: 1, ...runde() }), p);
+    p = kart.markLeft(p, 0);
+    assert.ok(p.ausgang);
+  });
+});

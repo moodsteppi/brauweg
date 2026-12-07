@@ -67,6 +67,7 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   // 07.12.2026: Bergwerk, ebenso (Original: entwuerfe/kartrennen/roh/spielart-bergwerk.png).
   'kart-bergwerk',
   'kart-burgnacht',
+  'kart-cup-bro',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */
