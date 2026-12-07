@@ -28,7 +28,7 @@ import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
 import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
-import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
+import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
 import './kistenregal.css';
@@ -774,6 +774,7 @@ export function StartGruppe({
       onFertig={zurueckAufStand}
       onPlus={() => sekunden == null && setBlatt('einladen')}
       onIch={() => setBlatt('emote')}
+      podest={regalAn}
     />
   );
   return (
@@ -1128,18 +1129,26 @@ export function uhrzeit(sekunden: number): string {
  * Höheneinheit auf der Bühne mit 0 — die Pinguine waren unsichtbar.
  */
 export function useHoehe<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+  const [ref, hoehe] = useMasse<T>();
+  return [ref, hoehe];
+}
+
+/** Höhe und Breite eines Elements, nachgeführt bei jeder Größenänderung. */
+export function useMasse<T extends HTMLElement>(): [React.RefObject<T | null>, number, number] {
   const ref = useRef<T | null>(null);
-  const [hoehe, setHoehe] = useState(0);
+  const [masse, setMasse] = useState<[number, number]>([0, 0]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setHoehe(el.clientHeight);
+    const messen = (): void =>
+      setMasse((alt) => (alt[0] === el.clientHeight && alt[1] === el.clientWidth ? alt : [el.clientHeight, el.clientWidth]));
+    messen();
     if (typeof ResizeObserver === 'undefined') return;
-    const beobachter = new ResizeObserver(() => setHoehe(el.clientHeight));
+    const beobachter = new ResizeObserver(messen);
     beobachter.observe(el);
     return () => beobachter.disconnect();
   }, []);
-  return [ref, hoehe];
+  return [ref, masse[0], masse[1]];
 }
 
 function Buehne({
@@ -1152,6 +1161,7 @@ function Buehne({
   onFertig,
   onPlus,
   onIch,
+  podest = false,
 }: {
   suchBalken: React.ReactNode;
   kapazitaet: number;
@@ -1163,12 +1173,21 @@ function Buehne({
   onFertig: (id: string) => void;
   onPlus: () => void;
   onIch: () => void;
+  /** Über dem Kistenregal: Plätze auf dem gemalten Podest (`podestPlaetze`). */
+  podest?: boolean;
 }): React.JSX.Element {
   const allein = gruppe.length === 1;
+  const [ref, h, w] = useMasse<HTMLElement>();
+  const aufPodest = podest && w > 0 && h > 0;
   // Allein: die eigene Figur groß in der Mitte, links und rechts ein Platz mit „+“.
   // In der Gruppe: bis vier nebeneinander (plus ein freier Platz), ab fünf zwei Reihen.
   const zeigePlus = !allein && gruppe.length < einladbar;
-  const plaetze = plaetzeFuer(zeigePlus ? gruppe.length + 1 : gruppe.length);
+  const anzahlPlaetze = zeigePlus ? gruppe.length + 1 : gruppe.length;
+  const plaetze = useMemo(
+    () => (aufPodest ? podestPlaetze(anzahlPlaetze, w, h) : plaetzeFuer(anzahlPlaetze)),
+    [aufPodest, anzahlPlaetze, w, h],
+  );
+  const plusAllein = aufPodest ? podestPlus(w, h) : [{ x: 0.15, fuss: 0.8, hoehe: 0.34 }, { x: 0.85, fuss: 0.8, hoehe: 0.34 }];
   // Die eigene Figur steht in der Mitte der vorderen Reihe; die anderen drumherum.
   const reihenfolge = useMemo(() => {
     if (allein) return [...gruppe];
@@ -1187,7 +1206,6 @@ function Buehne({
   // Hintere Reihe zuerst zeichnen, damit die vordere davor steht.
   const belegung = reihenfolge.map((m, i) => ({ m, p: plaetze[i]! }));
   const sortiert = [...belegung].sort((a, b) => Number(b.p.hinten) - Number(a.p.hinten));
-  const [ref, h] = useHoehe<HTMLElement>();
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
 
   return (
@@ -1195,8 +1213,9 @@ function Buehne({
       {suchBalken ?? (!allein && <div className="sg-buehne-schild">{gruppe.length > kapazitaet ? `Gruppe ${gruppe.length} · Spiel wechseln` : `Gruppe ${gruppe.length}/${kapazitaet}`}</div>)}
       {allein && (
         <>
-          <PlusPlatz x={0.15} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
-          <PlusPlatz x={0.85} fuss={0.8} hoehe={px(0.34)} onClick={onPlus} />
+          {plusAllein.map((p) => (
+            <PlusPlatz key={p.x} x={p.x} fuss={p.fuss} hoehe={px(p.hoehe)} onClick={onPlus} />
+          ))}
         </>
       )}
       {sortiert.map(({ m, p }) => (

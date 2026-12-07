@@ -38,7 +38,38 @@
     linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
   mask-composite: intersect;
 }
-.sg .sg-regalbuehne[data-saison='weihnacht']::before {
+/* Das Podest tiefer (Robin, 07.12.2026: „bis zum Kistendeckel“): Die untere
+   Lage (::before) zeigt das Bild um --podest-senkung nach unten geschoben —
+   Raum und Podest rutschen mit. Die obere Lage (::after) ist dasselbe Bild an
+   seinem Platz, aber nur ab den Dielen vor dem Brett: Dort blendet sie weich
+   über, und Brett und Kisten stehen, wo sie standen. Die Dielen laufen in
+   beiden Lagen waagerecht, darum fällt die Naht nicht auf. Wo der Pinguin dann
+   steht, rechnet `podestPlaetze` (lobby.ts, PODEST.fuss passt zu diesem Wert). */
+.sg .sg-regalbuehne {
+  --podest-senkung: 11cqw;
+}
+.sg .sg-regalbuehne::before {
+  background-position: center bottom calc(-1 * var(--podest-senkung));
+}
+.sg .sg-regalbuehne::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/start/gruppe/buehne-regal.webp') center bottom / 100% auto no-repeat;
+  /* Bildzeilen 1215…1285 von 1536 (unter dem gesenkten Podest, über dem Brett bei ≈ 1300). */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent calc(100% - 31cqw), #000 calc(100% - 24.5cqw), #000 90%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent calc(100% - 31cqw), #000 calc(100% - 24.5cqw), #000 90%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+  mask-composite: intersect;
+}
+.sg .sg-regalbuehne[data-saison='weihnacht']::before,
+.sg .sg-regalbuehne[data-saison='weihnacht']::after {
   background-image: url('/start/gruppe/buehne-regal-weihnacht.webp');
 }
 /* Die Bühne malt im Rahmen nichts mehr selbst; Pinguin, Plus und Schnee bleiben ihre. */
@@ -285,4 +316,42 @@
   height: 120px;
   object-fit: contain;
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+}
+
+/* Wahl beim Antippen einer wartenden Kiste: zweizeilige Knöpfe — oben was, unten wie lange bzw. wie teuer. */
+.kr-wahl:not(.hb-knopfreihe) {
+  display: grid;
+}
+:is(.hb, .spe) .kr-wahl .hb-kn.is-haupt {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 12px;
+  flex-direction: column;
+  gap: 3px;
+}
+.kr-wahl .hb-kn b {
+  font-size: 16px;
+}
+.kr-wahl-zeit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0.9;
+}
+.kr-wahl-zeit img,
+.kr-wahl-zeit svg {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.kr-wahl-zeit svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.kr-frage-fehler {
+  color: #ffb3b9;
 }
