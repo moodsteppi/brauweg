@@ -75,7 +75,7 @@ export function KistenOeffnung({
   useEffect(() => knopf.current?.focus({ preventScroll: true }), [phase]);
 
   // Aufspringen: kurz rütteln, dann offen — und gleich die erste Karte. Mit
-  // Film erst, wenn der Münzregen durch ist (antippen kürzt ab).
+  // Film, sobald der Deckel aufgeplatzt ist: Dann springt sie aus der Truhe.
   useEffect(() => {
     if (phase !== 'auf') return;
     const zeit = window.setTimeout(
@@ -129,10 +129,13 @@ export function KistenOeffnung({
         <h2>{kistenName(fund.art)}</h2>
       </header>
 
-      {film && (phase === 'zu' || phase === 'auf') && (
-        <TruhenFilm grad={film} offen={phase === 'auf'} onKaputt={kaputt} />
-      )}
+      {/* Der Film bleibt auch hinter den Karten stehen: Die offene Truhe ist
+          der Ort, aus dem jeder Fund herausspringt. */}
+      {film && phase !== 'alles' && <TruhenFilm grad={film} offen={phase !== 'zu'} onKaputt={kaputt} />}
       {film && (phase === 'zu' || phase === 'auf') && <div className="ko-buehne" aria-hidden="true" />}
+      {(phase === 'zu' || phase === 'auf' || phase === 'karten') && karten.length > 0 && (
+        <RestZaehler rest={phase === 'karten' ? karten.length - nr - 1 : karten.length} />
+      )}
 
       {!film && phase !== 'karten' && phase !== 'alles' && (
         <div className="ko-buehne" aria-hidden="true">
@@ -143,7 +146,7 @@ export function KistenOeffnung({
 
       {phase === 'karten' && karte && (
         <div className="ko-buehne" key={nr}>
-          <img className="ko-strahlen" src="/kisten/kiste-strahlen.webp" alt="" aria-hidden="true" draggable={false} />
+          {!film && <img className="ko-strahlen" src="/kisten/kiste-strahlen.webp" alt="" aria-hidden="true" draggable={false} />}
           <KarteAnsicht karte={karte} />
           <p className="ko-zaehler">{tf('kisten.oeffnen.zaehler', { n: nr + 1, m: karten.length })}</p>
         </div>
@@ -191,8 +194,24 @@ export function KistenOeffnung({
   );
 }
 
-/** Bis die erste Karte kommt: Aufplatzen, Lichtsäule, Münzregen (truhe-*-auf.mp4). */
-const FILM_AUF_MS = 2400;
+/**
+ * Bis die erste Karte aus der Truhe springt. Im Film „leer" (Aufplatzen ohne
+ * Münzregen, brauweg-art/truhe) platzt der Deckel bei 0,6 s.
+ */
+const FILM_AUF_MS = 1000;
+
+/**
+ * Wie viele Funde noch in der Truhe stecken — oben, damit man weiß, wie oft
+ * man noch tippt (Robin, 07.12.2026: „oben so ein kleiner 2 oder 3").
+ */
+function RestZaehler({ rest }: { rest: number }): React.JSX.Element | null {
+  if (rest <= 0) return null;
+  return (
+    <div className="ko-rest" key={rest} aria-label={tn('kisten.oeffnen.rest', rest)}>
+      <b>{rest}</b>
+    </div>
+  );
+}
 
 /** Abspielen darf nie werfen: jsdom kennt kein play(), Stromsparmodus lehnt ab. */
 function abspielen(video: HTMLVideoElement | null): void {
@@ -251,7 +270,9 @@ function TruhenFilm({
         onError={onKaputt}
       />
       <video ref={warten} className="truhe-film-warten" src={quelle('warten')} muted playsInline loop preload="auto" onError={onKaputt} />
-      <video ref={auf} className="truhe-film-auf" src={quelle('auf')} muted playsInline preload="auto" onError={onKaputt} />
+      {/* „leer" statt „auf": Aufplatzen ohne Münzregen — was herauskommt,
+          zeigen danach die Karten, und das sind nicht immer Münzen. */}
+      <video ref={auf} className="truhe-film-auf" src={quelle('leer')} muted playsInline preload="auto" onError={onKaputt} />
     </div>
   );
 }

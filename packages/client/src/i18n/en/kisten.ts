@@ -47,6 +47,8 @@ const kisten: Woerterbuch = {
   'kisten.oeffnen.weiter': 'Next',
   'kisten.oeffnen.fertig': 'Done',
   'kisten.oeffnen.zaehler': '{n} of {m}',
+  'kisten.oeffnen.rest.eins': '{n} more find in the chest',
+  'kisten.oeffnen.rest.mehr': '{n} more finds in the chest',
   'kisten.oeffnen.alles': 'All collected',
   'kisten.karte.muenzen': 'Coins',
   'kisten.karte.edelsteine': 'Gems',
