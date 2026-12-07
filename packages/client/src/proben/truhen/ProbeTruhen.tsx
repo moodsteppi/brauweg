@@ -22,7 +22,10 @@ export function ProbeTruhen(): React.JSX.Element {
     return <KistenOeffnung key={lauf} onFertig={() => setLauf(n => n + 1)} fund={{
       kisteId: 'probe', art: kiste, quelle: 'sieg', extraEdelsteine: 0, fertig: [],
       stand: { coins: 0, gems: 0, broJetons: 0 },
-      inhalt: { muenzen: 60, edelsteine: 3, teile: [], joker: [], boosts: [], tischware: null, skin: null, uebrigeTeile: 0 },
+      // Diamant mit vollem Inhalt (Joker, Boost), damit man das Herausspringen mehrmals sieht.
+      inhalt: kiste === 'diamant'
+        ? { muenzen: 120, edelsteine: 8, teile: [], joker: [{ stufe: 'episch', anzahl: 1 }], boosts: ['xp'], tischware: null, skin: null, uebrigeTeile: 0 }
+        : { muenzen: 60, edelsteine: 3, teile: [], joker: [], boosts: [], tischware: null, skin: null, uebrigeTeile: 0 },
     }} />;
   }
   const betrag = { holz: 3, bronze: 8, silber: 20, gold: 45, diamant: 100 };

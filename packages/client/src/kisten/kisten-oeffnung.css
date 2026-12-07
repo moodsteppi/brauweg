@@ -338,3 +338,51 @@
   position: relative;
   z-index: 1;
 }
+
+/* Fund springt aus der offenen Truhe (Film „leer"): Die Truhe steht nach dem
+   Kameraschwenk im unteren Drittel, die Karte startet dort klein und fliegt
+   in die Mitte. */
+.ko.hat-film[data-phase='karten'] {
+  background: linear-gradient(#00071e, #03091f 50%, #051426);
+}
+.ko.hat-film .ko-buehne {
+  z-index: 1;
+}
+.ko.hat-film .ko-karte {
+  animation: ko-raus 650ms cubic-bezier(0.2, 1.25, 0.4, 1) both;
+}
+@keyframes ko-raus {
+  0% { opacity: 0; transform: translateY(24dvh) scale(0.12) rotate(-8deg); }
+  35% { opacity: 1; }
+  70% { transform: translateY(-2dvh) scale(1.06) rotate(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Wie viele Funde noch drin sind — oben, rund, gold. */
+.ko-rest {
+  position: absolute;
+  top: max(98px, calc(env(safe-area-inset-top) + 84px));
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ffe48a, #f2a92c 70%, #b9720e);
+  border: 2px solid #fff3c4;
+  box-shadow: 0 4px 12px #000a, 0 0 16px #ffc84a88;
+  color: #3a1d00;
+  font: 400 20px/1 'Lilita One', sans-serif;
+  pointer-events: none;
+  animation: ko-rest-zucken 380ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes ko-rest-zucken {
+  0% { scale: 1.45; }
+  100% { scale: 1; }
+}
+.ko.ist-ruhig .ko-rest { animation: none; }
+.ko.hat-film .ko-zaehler { display: none; }
