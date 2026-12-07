@@ -30,7 +30,7 @@ interface Fall {
 
 const NAMEN = ['Du', 'Mia', 'Bot 3', 'Ole', 'Bot 5'];
 /** Neuer Tisch (`?kartentisch=neu`): feste Skins je Platz. */
-const FIGUREN = ['basis', 'lebkuchen', 'astronaut', 'lebkuchen', 'astronaut'] as const;
+const FIGUREN = ['basis', 'lebkuchen', 'astronaut', 'rennfahrer', 'weihnacht'] as const;
 
 const FAELLE: Record<string, Fall> = {
   anfang: {

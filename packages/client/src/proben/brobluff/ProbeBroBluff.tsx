@@ -14,7 +14,7 @@ export function ProbeBroBluff() {
   const s=sichtFuer(partie,partie.amZug);
   const [neu]=useState(kartentischNeu);
   if(neu){
-    const figuren=['basis','lebkuchen','astronaut','lebkuchen'] as const;
+    const figuren=['basis','kuh','astronaut','weihnacht'] as const;
     return <div className="doko kt kt--brobluff" style={{'--zoom':1} as React.CSSProperties}><KtRaum spiel="brobluff"/><header className="doko-top tv-kopf"><div className="tv-kopf-titel"><h1>Bro Bluff – Probe</h1></div><button className="tv-haupt" onClick={()=>setPartie(p=>handeln(p,p.amZug,bot(sichtFuer(p,p.amZug))))} disabled={partie.phase!=='legen'}>Bot</button></header><Brett sicht={s} legal={zuege(s)} name={s=>['Emil','Mia','Ole','Lina'][s]!} onZug={a=>setPartie(p=>handeln(p,p.amZug,a))} onNeu={()=>setPartie(erstellen(4,'nochmal'))} neu figurVon={x=>figuren[x]??'basis'}/></div>;
   }
   return <main className="bf-app"><header className="bf-kopf"><h1>Bro Bluff</h1><button onClick={()=>setPartie(p=>handeln(p,p.amZug,bot(sichtFuer(p,p.amZug))))} disabled={partie.phase!=='legen'}>Bot</button></header><Brett sicht={s} legal={zuege(s)} name={s=>['Emil','Mia','Ole','Lina'][s]!} onZug={a=>setPartie(p=>handeln(p,p.amZug,a))} onNeu={()=>setPartie(erstellen(4,'nochmal'))}/></main>;

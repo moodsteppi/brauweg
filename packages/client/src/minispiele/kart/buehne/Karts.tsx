@@ -66,8 +66,8 @@ export function anzeigeOrt(k: Kart, aus: Anzeigeort): Anzeigeort {
   return aus;
 }
 
-/** Die drei Bros, die man tragen kann (Spind seit #701); Bots fahren Lebkuchen und Astronaut. */
-export const FAHRER_SKINS = ['basis', 'lebkuchen', 'astronaut'] as const;
+/** Die Bros, die man tragen kann (Spind seit #701, drei weitere seit 07.12. abends); Bots fahren die Kauf-Skins. */
+export const FAHRER_SKINS = ['basis', 'lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'] as const;
 export type Skin = (typeof FAHRER_SKINS)[number];
 const istSkin = (s: string): s is Skin => (FAHRER_SKINS as readonly string[]).includes(s);
 

@@ -62,11 +62,18 @@ export interface Augen {
   readonly abstand: number;
 }
 
+const BRO_AUGEN: Augen = { x: 188, y: 191, abstand: 62 };
+
 export const AUGEN: Readonly<Record<Figur, Augen>> = {
-  // Tripo-Bros (07.12.2026), gemessen wie oben im ersten Bild von `stand` (Zelle 384)
-  basis: { x: 208, y: 187, abstand: 60 },
-  lebkuchen: { x: 208, y: 187, abstand: 60 },
-  astronaut: { x: 212, y: 187, abstand: 62 },
+  // Tripo-Bros (07.12.2026, Kamera gerade von vorn): gemessen am Standard-Bro
+  // im ersten Bild von `stand` (Zelle 384). Alle teilen dasselbe Netz, nur das
+  // Design wechselt; die gemalten Flecken der Kuh täuschten die Messung.
+  basis: BRO_AUGEN,
+  lebkuchen: BRO_AUGEN,
+  astronaut: BRO_AUGEN,
+  rennfahrer: BRO_AUGEN,
+  kuh: BRO_AUGEN,
+  weihnacht: BRO_AUGEN,
   eisvogel: { x: 206, y: 172, abstand: 52 },
   robin: { x: 202, y: 170, abstand: 54 },
   mia: { x: 206, y: 148, abstand: 57.5 },

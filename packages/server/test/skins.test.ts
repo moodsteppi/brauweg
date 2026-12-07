@@ -22,7 +22,7 @@ import { MUENZEN_JE_EDELSTEIN, gutschreiben, standVon } from '../src/waehrung.js
 import { createTestContext, createVerifiedAccount, seedInvite, type TestContext } from './helpers.js';
 
 /** Die Figuren des Clients (`startseite/lobby.ts`, `FIGUREN`). */
-const FIGUREN = ['basis', 'lebkuchen', 'astronaut'];
+const FIGUREN = ['basis', 'lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
 
 interface Aufbau {
   readonly ctx: TestContext;

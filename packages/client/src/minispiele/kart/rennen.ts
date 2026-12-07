@@ -138,7 +138,7 @@ function zufall(saat: number): () => number {
  * die gibt es als Skin nicht mehr („lös das mit den Bots“). Zwei Bots in
  * derselben Figur unterscheiden Kartfarbe und Name.
  */
-export const BOT_FIGUREN = ['lebkuchen', 'astronaut'] as const;
+export const BOT_FIGUREN = ['lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'] as const;
 
 const BOTS = [
   { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4, abkuerzung: true },

@@ -51,8 +51,12 @@ export const BLATT_ZEILEN = ROH.length;
 
 /** Wo die Füße im Bild stehen (Anteil der Zellhöhe, vom Renderer gemessen: „Fusspunkt“). */
 export const FUSS = 0.928;
-/** Dasselbe für die Tripo-Bros (07.12.2026): Die Helmkuppel des Astronauten weitet den Ausschnitt. */
-export const FUSS_BRO = 0.92;
+/**
+ * Dasselbe für die Tripo-Bros (07.12.2026): Helmkuppel und Zipfelmütze weiten
+ * den Ausschnitt, und die Kamera steht seit dem Abend fast auf Augenhöhe
+ * (`--grad 4`), daher tiefer als bei den alten Figuren.
+ */
+export const FUSS_BRO = 0.951;
 
 export function fussVon(figur: Figur): number {
   return BRO_3D.has(figur) ? FUSS_BRO : FUSS;
@@ -67,6 +71,8 @@ export function rasterVon(emote: Emote): Bewegungsraster {
  * 3 Skins, die bisherigen können raus“) gibt es genau drei Skins, alle in
  * derselben Form (Tripo-Bro „V2“, wie bei Fall Guys variiert nur das Design):
  * `basis` (der Standard-Bro, den jeder hat), `lebkuchen` und `astronaut`.
+ * Am selben Abend kamen `rennfahrer` (Rennbrille), `kuh` (Hörner + Ohren)
+ * und `weihnacht` (Zipfelmütze) dazu — je mit einem 3D-Teil aus Tripo.
  * Sie stehen in echtem 3D auf der Bühne (Rig + 8 Emotes aus
  * `riggen-lobby.py`), nicht mehr als gemalte 2D-Posen.
  *
@@ -75,10 +81,10 @@ export function rasterVon(emote: Emote): Bewegungsraster {
  * zeigen. Kaufen oder tragen kann man sie nicht mehr: Ein alter Skin am Konto
  * wird über `figurVonSkin` zum Standard-Bro.
  */
-export type Figur = 'basis' | 'lebkuchen' | 'astronaut' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
-export const FIGUREN: readonly Figur[] = ['basis', 'lebkuchen', 'astronaut'];
+export type Figur = 'basis' | 'lebkuchen' | 'astronaut' | 'rennfahrer' | 'kuh' | 'weihnacht' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
+export const FIGUREN: readonly Figur[] = ['basis', 'lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
 
-/** Die Tripo-Bros: Blätter unter `bro` (Standard), `lebkuchen`, `astronaut`. */
+/** Die Tripo-Bros: Blätter unter `bro` (Standard), sonst unter ihrer Kennung. */
 const BRO_3D: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
 
 /**
@@ -128,9 +134,10 @@ export function blattVon(figur: Figur): string {
 /**
  * Ganzkörper-Vorschau von vorn für die Skin-Kachel im Spind. Robin
  * (07.12.2026): „skin voll zeigen von vorne“ — das Porträt schnitt am Hals ab,
- * und gerade Lebkuchenknöpfe und Raumanzug sitzen am Bauch. Gerendert aus
- * denselben Modellen wie die Bühne, nur mit Drehung 90 statt 73. Die alten
- * Figuren haben keine; dort bleibt das Porträt.
+ * und gerade Lebkuchenknöpfe und Raumanzug sitzen am Bauch. Geschnitten aus
+ * dem ersten `stand`-Bild der Bühne (seit dem Abend des 07.12. ohnehin gerade
+ * von vorn), mit einem gemeinsamen Rahmen für alle Bros. Die alten Figuren
+ * haben keine; dort bleibt das Porträt.
  */
 export function vorschauVon(figur: Figur): string {
   return BRO_3D.has(figur) ? `/start/spind/vorschau/${datei(figur)}.webp` : portraitVon(figur);

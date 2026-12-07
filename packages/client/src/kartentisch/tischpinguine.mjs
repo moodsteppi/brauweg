@@ -30,9 +30,9 @@ const hier = dirname(fileURLToPath(import.meta.url));
 const pub = join(hier, '../../public');
 // `basis-neu`: der neue Grundpinguin hinter `?pinguin=neu`
 // (startseite/pinguin-schalter.ts) — der Tisch folgt derselben Weiche.
-// `bro`, `lebkuchen`, `astronaut`: die Tripo-Bros (07.12.2026). Mit Namen als
+// `bro`, `lebkuchen`, `astronaut`, `rennfahrer`, `kuh`, `weihnacht`: die Tripo-Bros (07.12.2026). Mit Namen als
 // Argumenten schneidet das Skript nur diese (die alten Blätter bleiben unberührt).
-const ALLE = ['basis', 'basis-neu', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas', 'bro', 'lebkuchen', 'astronaut'];
+const ALLE = ['basis', 'basis-neu', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas', 'bro', 'lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
 const FIGUREN = process.argv.length > 2 ? process.argv.slice(2) : ALLE;
 
 /** Zeile im Lobby-Blatt (Reihenfolge von RASTER in startseite/lobby.ts). */
