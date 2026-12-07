@@ -185,7 +185,7 @@ const probeAngebote = (): Angebote => {
   return {
     pakete: [
       { id: 'paket-winter', art: 'saison', nameKey: 'angebot.paket-winter', waehrung: 'gems', stuecke: ['aura-schneeflocken', 'schuhe-schlittschuhe', 'lobbyemote-schneeball'].map(hat), muenzen: 500, wert: 192, preis: 129, gekauft: angeboteProbe.gekauft.has('paket-winter'), endetAm: '2027-01-06T23:00:00.000Z' },
-      { id: 'paket-start', art: 'start', nameKey: 'angebot.paket-start', waehrung: 'gems', stuecke: [hat('skin-lea')], muenzen: 1500, wert: 350, preis: 199, gekauft: angeboteProbe.gekauft.has('paket-start'), endetAm: null },
+      { id: 'paket-start', art: 'start', nameKey: 'angebot.paket-start', waehrung: 'gems', stuecke: [hat('skin-lebkuchen')], muenzen: 1500, wert: 400, preis: 199, gekauft: angeboteProbe.gekauft.has('paket-start'), endetAm: null },
       { id: 'woche-kaminabend', art: 'woche', nameKey: 'angebot.woche-kaminabend', waehrung: 'coins', stuecke: ['blatt-eiche', 'szene-kaminzimmer', 'ruecken-schiefer'].map(hat), muenzen: 0, wert: 1065, preis: 799, gekauft: angeboteProbe.gekauft.has('woche-kaminabend'), endetAm: '2026-12-13T23:00:00.000Z' },
     ],
     deal: { itemId: 'skin-astronaut', slot: 'skin', seltenheit: 'episch', normalpreis: 450, preis: 338, rabatt: 25, besessen: spindProbe.besitz.has('skin-astronaut'), endetAm: '2026-12-10T23:00:00.000Z' },
