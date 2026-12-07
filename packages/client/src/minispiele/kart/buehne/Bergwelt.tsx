@@ -379,8 +379,10 @@ export function bergbodenVon(strecke: Strecke): Bergboden {
   const PFLASTER = new Color('#bfae92');
   const HOEHLE = new Color('#4a4038');
   const GEROELL = new Color('#8d8780');
-  // Warmer Fels wie auf dem gemalten Ring dahinter; das kalte Grau wirkte neben ihm wie unbemalt.
-  const FELS = new Color('#7a6554');
+  // Warmer Fels wie auf dem gemalten Ring dahinter; das kalte Grau wirkte neben ihm wie unbemalt. Seit dem
+  // Fels-Bausatz (#733) Sandstein wie die Modelle: Mit dem Graubraun stand die Flanke über dem Stolleneingang als
+  // blasser Keil hinter den orangen Felsen (Robin, 08.12.2026: „immer noch Wand-Problem“).
+  const FELS = new Color('#9a5634');
   const SCHNEE = new Color('#f1f4f8');
   const c = new Color();
   for (let j = 0; j < nz; j += 1) {
@@ -1234,7 +1236,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     for (const t of stollen) {
       for (const ende of [t.von, t.bis]) {
         const rein = ende === t.von ? 1 : -1;
-        for (let k = 0; k < 3 && 6 + k * 13 < (t.bis - t.von) / 2; k += 1) {
+        // Über die ganze Länge: Der Grat läuft bis zum anderen Mundloch, und hinter drei Kuppen sah man ihn weiter.
+        for (let k = 0; 6 + k * 13 < (t.bis - t.von) / 2; k += 1) {
           const s = ende + rein * (6 + k * 13);
           const q = abtastungBei(strecke, s);
           const o = ortAufWeg(strecke, s, (r() - 0.5) * 3);
