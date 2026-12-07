@@ -373,10 +373,18 @@ export const PODEST = {
   kopf: 56,
   /**
    * Allein steht der Pinguin so groß (Anteil der größten Figur): Bis ans
-   * Aufgaben-Schild war Robin dann „doch etwas groß“ (07.12.2026, nach #724).
-   * Die Gruppen rechnen weiter von der größten Figur aus.
+   * Aufgaben-Schild war Robin „doch etwas groß“; mit 80 % passt es auf dem
+   * Handy (07.12.2026).
    */
   allein: 0.8,
+  /**
+   * Höchstens so groß (Anteil der Bühnenbreite): Im hohen PC-Fenster bleibt
+   * die Bühne 30rem schmal wie ein Handy, die freie Höhe darüber wächst aber
+   * weiter — ohne Deckel stand dort ein Pinguin breiter als die Bühne (Robin
+   * am PC: „zu riesig“, am Handy „gute Größe“). 1,45 ist ungefähr das, was ein
+   * Handy hochkant von sich aus ergibt, dort ändert der Deckel also nichts.
+   */
+  hoechstens: 1.45,
 } as const;
 
 // Maße im Figurenblatt (eine quadratische Kachel je Bild), gemessen am
@@ -392,7 +400,7 @@ const NAMENSCHILD_PX = 17;
 export function podestPlaetze(anzahl: number, breite: number, hoehe: number): Platz[] {
   const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
   const fuss = hoehe - PODEST.fuss * breite;
-  const gross = Math.max(40, (fuss - PODEST.kopf) / SICHTBAR);
+  const gross = Math.max(40, Math.min((fuss - PODEST.kopf) / SICHTBAR, PODEST.hoechstens * breite));
   // `fuss` des Platzes ist die Unterkante des Knopfs, also unter dem Namensschild.
   const platz = (x: number, fussPx: number, figur: number, hinten: boolean): Platz => ({
     x,
