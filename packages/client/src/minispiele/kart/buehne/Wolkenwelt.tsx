@@ -516,63 +516,13 @@ function Wolkenmeer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
 }
 
 /* --------------------------------------------------------------------------
- * Heckengang, Thronhalle
+ * Thronhalle
  * ------------------------------------------------------------------------ */
 
-/**
- * Laub für die Heckenwände: Bis zum 07.12.2026 trugen sie die Graskachel dunkelgrün getönt — „oben schön grün mit
- * Blumen, innen eine hohe dunkelgrüne Mauer“ (Robin). Jetzt gemalte Blattbüschel in fünf Grüns mit Rosenblüten
- * wie auf den Heckenbögen. Jeder Tupfer wird auch um ±256 versetzt gemalt, damit die Kachel nahtlos wiederholt.
- */
-function maleLaub(g: CanvasRenderingContext2D): void {
-  const r = zufall(4711);
-  g.fillStyle = '#2e5f24';
-  g.fillRect(0, 0, 256, 256);
-  const GRUEN = ['#2a5a20', '#386f29', '#468532', '#579b3b', '#6aae45', '#80c255'];
-  const tupfer = (x: number, y: number, f: (x: number, y: number) => void) => {
-    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) f(x + dx, y + dy);
-  };
-  for (let i = 0; i < 1400; i += 1) {
-    const x = r() * 256;
-    const y = r() * 256;
-    // Nur Zufall, kein Verlauf: Die Kachel wiederholt sich auch in der Höhe, ein Verlauf gäbe dort eine Kante.
-    const stufe = Math.floor(r() * GRUEN.length);
-    const rx = 5 + r() * 7;
-    const ry = 3 + r() * 4;
-    const w = r() * Math.PI;
-    tupfer(x, y, (px, py) => {
-      g.fillStyle = 'rgba(20,45,15,0.35)';
-      g.beginPath();
-      g.ellipse(px + 1.5, py + 2, rx, ry, w, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = GRUEN[stufe]!;
-      g.beginPath();
-      g.ellipse(px, py, rx, ry, w, 0, Math.PI * 2);
-      g.fill();
-    });
-  }
-  const BLUETE = ['#f27aa2', '#ff9fbe', '#fff3f6', '#e8546f'];
-  for (let i = 0; i < 46; i += 1) {
-    const x = r() * 256;
-    const y = r() * 256;
-    const farbe = BLUETE[Math.floor(r() * BLUETE.length)]!;
-    const n = 3 + Math.floor(r() * 4);
-    tupfer(x, y, (px, py) => {
-      for (let k = 0; k < n; k += 1) {
-        const bx = px + Math.cos((k / n) * Math.PI * 2) * 2.6;
-        const by = py + Math.sin((k / n) * Math.PI * 2) * 2.6;
-        g.fillStyle = farbe;
-        g.beginPath();
-        g.arc(bx, by, 2.6, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.fillStyle = '#ffd35a';
-      g.beginPath();
-      g.arc(px, py, 1.6, 0, Math.PI * 2);
-      g.fill();
-    });
-  }
-}
+// Der Heckengang hatte bis zum 07.12.2026 eigene Laubwände links und rechts. Die Heckenbögen mit ihren Kübeln
+// bilden den Gang aber schon allein, und die Wände dahinter sahen nur wie eine hohe grüne Mauer aus („wozu
+// überhaupt diese Heckenwand, da ist doch Buschbogen und Kübel“, Robin). Ohne sie sieht man zwischen den Bögen
+// auf Mühle und Burg.
 
 /**
  * Anfang des Torgangs: der Tunnel unmittelbar vor der Thronhalle. Bis zum 07.12.2026 suchte die Aufstellung einen
@@ -591,25 +541,11 @@ export function torAnfang(strecke: Strecke): Abtastung | null {
 
 function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['umland', 'bande', 'mauer']);
-  const laub = useGemalt(256, 256, maleLaub, 'laub');
-  useEffect(() => {
-    laub.wrapS = RepeatWrapping;
-    laub.wrapT = RepeatWrapping;
-    laub.needsUpdate = true;
-  }, [laub]);
   const haupt: Linie = useMemo(() => ({ proben: strecke.proben, ring: true, laenge: strecke.laenge }), [strecke]);
-  const umfeld = useMemo(() => umfeldVon(strecke), [strecke]);
   const geos = useMemo(() => {
-    const hecke = (q: Abtastung) => q.art === 'tunnel' && umfeld(q) === 'garten';
     const halle = (q: Abtastung) => q.art === 'burg';
     const torgang = torAnfang(strecke);
     return {
-      // Heckenwände: innen und außen, damit man sie auch vom Regenbogen aus als Hecke sieht.
-      hecke: [-1, 1].flatMap((s) => [
-        wand(haupt, { quer: (q) => s * (q.halb + 0.5), unten: (q) => q.y - 0.1, oben: (q) => q.y + 3.4, nimm: hecke, uvLaengs: 3, uvHoch: 3, nachInnen: true }),
-        wand(haupt, { quer: (q) => s * (q.halb + 1.4), unten: (q) => q.y - 2, oben: (q) => q.y + 3.4, nimm: hecke, uvLaengs: 3, uvHoch: 3 }),
-      ]),
-      heckeOben: [-1, 1].map((s) => band(haupt, { von: (q) => s * (q.halb + 0.5), bis: (q) => s * (q.halb + 1.4), heben: 3.4, nimm: hecke, uvQuer: 2, uvLaengs: 3 })),
       // Thronhalle: hohe Wände, eine Holzdecke, ein roter Läufer.
       wand: [-1, 1].map((s) => wand(haupt, { quer: (q) => s * (q.halb + 2.4), unten: (q) => q.y - 0.1, oben: (q) => q.y + 12, nimm: halle, uvLaengs: 4, uvHoch: 4, nachInnen: true })),
       wandAussen: [-1, 1].map((s) => wand(haupt, { quer: (q) => s * (q.halb + 3), unten: (q) => q.y - 0.5, oben: (q) => q.y + 12.6, nimm: halle, uvLaengs: 4, uvHoch: 4 })),
@@ -620,7 +556,7 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
       boden: [band(haupt, { von: (q) => -(q.halb + 2.5), bis: (q) => q.halb + 2.5, heben: 0.035, nimm: halle, uvQuer: 4, uvLaengs: 4 })],
       laeufer: [band(haupt, { von: () => -2.2, bis: () => 2.2, heben: 0.06, nimm: (q) => halle(q) || (q.art === 'tunnel' && torgang !== null && q.s >= torgang.s), uvQuer: 4, uvLaengs: 4 })],
     };
-  }, [haupt, umfeld, strecke]);
+  }, [haupt, strecke]);
   useEffect(
     () => () =>
       Object.values(geos)
@@ -630,11 +566,6 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   );
   return (
     <group>
-      {[...geos.hecke, ...geos.heckeOben].map((g, i) => (
-        <mesh key={`h${i}`} geometry={g} receiveShadow castShadow>
-          <meshStandardMaterial map={laub} roughness={1} side={DoubleSide} />
-        </mesh>
-      ))}
       {[...geos.wand, ...geos.wandAussen].map((g, i) => (
         <mesh key={`w${i}`} geometry={g} receiveShadow castShadow>
           <Stoff kachel={kacheln.mauer} rau={0.95} ton="#efe3cf" />
