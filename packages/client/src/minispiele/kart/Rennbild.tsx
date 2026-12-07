@@ -4,7 +4,8 @@
  * (`ProbeKart.tsx`) und Online-Rennen (`screens/Kartrennen.tsx`) teilen es;
  * was davor und danach kommt (Startblatt, Ergebnis), legen sie selbst darüber.
  *
- * Gelenkt wird wahlweise durch Neigen (Gyro) oder mit zwei Tasten; am
+ * Gelenkt wird am Handy standardmäßig mit einem Joystick (Robin, 08.12.2026),
+ * wahlweise durch Neigen (Gyro) oder mit zwei Pfeiltasten; am
  * Rechner mit den Pfeiltasten, Leertaste = Drift, E = Item. Neigen braucht auf
  * iOS eine Erlaubnis, und die darf nur aus einem Tippen heraus gefragt werden
  * — darum fragt erst der Knopf „Neigen" (`Lenkwahl`).
@@ -29,7 +30,7 @@ import { rundeVon } from './physik';
 import { fertig, plaetze, type Rennen } from './rennen';
 import stil from './kart.module.css';
 
-export type Lenkart = 'neigen' | 'tasten';
+export type Lenkart = 'joystick' | 'tasten' | 'neigen';
 
 /**
  * Bremspedal als gezeichnetes Symbol statt ⏪: Das Emoji ist je Gerät ein blaues Kästchen,
@@ -46,25 +47,33 @@ function Bremspedal({ gross }: { gross: number }): React.JSX.Element {
   );
 }
 
-const SCHLUESSEL = 'brauweg.kart.lenken';
+/**
+ * Neuer Schlüssel seit dem Joystick (08.12.2026): Unter dem alten stand bei fast allen „tasten“ — der frühere
+ * Standard, den man mit einem Tippen im Startblatt bestätigt hatte. Wer damals Neigen gewählt hat, behält es; alle
+ * anderen fahren ab jetzt mit dem Joystick und können die Pfeile im Startblatt zurückholen.
+ */
+const SCHLUESSEL = 'brauweg.kart.lenkart';
+const ALT = 'brauweg.kart.lenken';
 
 export function lenkartLaden(): Lenkart {
-  return localStorage.getItem(SCHLUESSEL) === 'neigen' ? 'neigen' : 'tasten';
+  const wahl = localStorage.getItem(SCHLUESSEL);
+  if (wahl === 'joystick' || wahl === 'tasten' || wahl === 'neigen') return wahl;
+  return localStorage.getItem(ALT) === 'neigen' ? 'neigen' : 'joystick';
 }
 
 interface Orientierungsfrage {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
-/** Fragt (auf iOS) die Erlaubnis fürs Neigen; ohne sie bleibt es bei den Tasten. Aus einem Tippen heraus aufrufen. */
+/** Fragt (auf iOS) die Erlaubnis fürs Neigen; ohne sie bleibt es beim Joystick. Aus einem Tippen heraus aufrufen. */
 export async function lenkartWaehlen(art: Lenkart): Promise<Lenkart> {
   if (art === 'neigen') {
     const frage = (window.DeviceOrientationEvent as unknown as Orientierungsfrage | undefined)?.requestPermission;
     if (frage) {
       try {
-        if ((await frage()) !== 'granted') art = 'tasten';
+        if ((await frage()) !== 'granted') art = 'joystick';
       } catch {
-        art = 'tasten';
+        art = 'joystick';
       }
     }
   }
@@ -99,18 +108,70 @@ export function querFesthalten(): void {
   o?.lock?.('landscape').catch(() => undefined);
 }
 
-/** Die Wahl zwischen Neigen und Tasten fürs Startblatt. */
+/**
+ * Joystick zum Lenken: nur die Querachse zählt, ein voller Ausschlag ist der halbe Durchmesser. Der Knauf folgt dem
+ * Finger auch außerhalb des Rings (Zeiger eingefangen), damit ein weiter Daumen nicht plötzlich geradeaus fährt.
+ */
+export function Lenkknauf({ onWert, gross = 132 }: { onWert: (x: number) => void; gross?: number }): React.JSX.Element {
+  const mitte = useRef<number | null>(null);
+  const [x, setX] = useState(0);
+  const weit = gross / 2 - 14;
+  const setze = (dx: number): void => {
+    const k = Math.max(-weit, Math.min(weit, dx));
+    setX(k);
+    // Kleine tote Zone: Ein ruhender Daumen zittert, das Kart soll dann geradeaus fahren.
+    const w = k / weit;
+    onWert(Math.abs(w) < 0.08 ? 0 : Math.sign(w) * Math.min(1, (Math.abs(w) - 0.08) / 0.84));
+  };
+  const los = (): void => {
+    mitte.current = null;
+    setze(0);
+  };
+  return (
+    <div
+      className={stil.knaufRing}
+      style={{ width: gross, height: gross }}
+      role="slider"
+      aria-label="Lenken"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Math.round((x / weit) * 100) / 100}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        mitte.current = r.left + r.width / 2;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        setze(e.clientX - mitte.current);
+      }}
+      onPointerMove={(e) => {
+        if (mitte.current !== null) setze(e.clientX - mitte.current);
+      }}
+      onPointerUp={los}
+      onPointerCancel={los}
+    >
+      <span className={stil.knaufSpur} />
+      <span className={stil.knauf} style={{ transform: `translate(calc(-50% + ${x}px), -50%)` }} />
+    </div>
+  );
+}
+
+const LENKARTEN: readonly { art: Lenkart; text: string }[] = [
+  { art: 'joystick', text: '🕹️ Joystick' },
+  { art: 'tasten', text: '◀ ▶ Pfeile' },
+  { art: 'neigen', text: '📱 Neigen' },
+];
+
+/** Die Wahl zwischen Joystick, Pfeilen und Neigen fürs Startblatt. */
 export function Lenkwahl({ lenkart, onWahl }: { lenkart: Lenkart; onWahl: (a: Lenkart) => void }): React.JSX.Element {
   return (
     <>
       <p className={stil.frage}>Wie willst du lenken?</p>
-      <div className={stil.wahl}>
-        <button type="button" data-an={lenkart === 'neigen' ? '' : undefined} onClick={() => void lenkartWaehlen('neigen').then(onWahl)}>
-          📱 Neigen
-        </button>
-        <button type="button" data-an={lenkart === 'tasten' ? '' : undefined} onClick={() => void lenkartWaehlen('tasten').then(onWahl)}>
-          ◀ ▶ Tasten
-        </button>
+      <div className={stil.wahl} style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+        {LENKARTEN.map((l) => (
+          <button key={l.art} type="button" data-an={lenkart === l.art ? '' : undefined} onClick={() => void lenkartWaehlen(l.art).then(onWahl)}>
+            {l.text}
+          </button>
+        ))}
       </div>
     </>
   );
@@ -238,6 +299,7 @@ export function Rennbild({
   const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
   const neigung = useRef(0);
+  const knauf = useRef(0);
   useEffect(() => {
     steuerung.current = { lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false };
   }, [lauf]);
@@ -250,7 +312,7 @@ export function Rennbild({
   const lenkenAus = useCallback(() => {
     const t = tasten.current;
     const taste = (t.rechts ? 1 : 0) - (t.links ? 1 : 0);
-    steuerung.current.lenken = taste !== 0 ? taste : pad.current.lenken !== 0 ? pad.current.lenken : lenkart === 'neigen' ? neigung.current : 0;
+    steuerung.current.lenken = taste !== 0 ? taste : pad.current.lenken !== 0 ? pad.current.lenken : lenkart === 'neigen' ? neigung.current : lenkart === 'joystick' ? knauf.current : 0;
   }, [lenkart]);
 
   // Neigen: gamma ist das Kippen nach links/rechts im Hochformat; ±28° ist voller Einschlag.
@@ -433,6 +495,13 @@ export function Rennbild({
                       ▶
                     </button>
                   </div>
+                ) : lenkart === 'joystick' ? (
+                  <Lenkknauf
+                    onWert={(w) => {
+                      knauf.current = w;
+                      lenkenAus();
+                    }}
+                  />
                 ) : (
                   <div className={stil.neigenHinweis}>📱 Handy kippen zum Lenken</div>
                 )}
