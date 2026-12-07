@@ -339,4 +339,147 @@ export const WOLKENINSEL: Streckenplan = {
   ],
 };
 
-export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL };
+/*
+ * Piratenbucht (Robin, 07.12.2026: „Für den ersten vollen Cup brauchen wir
+ * noch 2 Maps … abwechslungsreich, auch die Geraden, Kurven etc.“).
+ *
+ * Eine Insel im Meer bei Sonnenuntergang. Vom Start auf dem Hafenplatz sieht
+ * man rechts voraus den riesigen Totenkopffelsen — das Ziel, in dessen Maul
+ * man später hineinfährt (Prinzip der Wolkeninsel: ein großes, sichtbares
+ * Ziel, durch das die Strecke führt).
+ *
+ * Rhythmus: Hafengasse (S-Kurven, eng) → Hafentor → langer Holzsteg (Vollgas,
+ * rollende Fässer) → Rampe am Ende des Stegs und Gleitflug über die Bucht →
+ * lange Strandgerade → Haarnadel um die Leuchtturmfelsen → Dschungelpfad
+ * bergauf → Hängebrücke über die Schlucht → Rampe ins Totenkopfmaul,
+ * Schatzhöhle → schnelle Abfahrt in Schwüngen mit einer Kuppe → zurück durch
+ * die Oberstadt auf den Hafenplatz.
+ *
+ * Das Meer liegt auf 0: Wer vom Steg oder im Gleitflug daneben fällt, landet
+ * im Wasser (`abgrund` 0, kein Boden), dann kommt die Rettungsmöwe.
+ */
+const PB = {
+  gasse: 2,
+  tor: 6,
+  steg: 7,
+  gleiten: 14,
+  strand: 17,
+  leuchtturm: 22,
+  dschungel: 27,
+  haengebruecke: 32,
+  rampe: 35,
+  hoehle: 37,
+  abfahrt: 42,
+  stadt: 51,
+} as const;
+
+export const PIRATENBUCHT: Streckenplan = {
+  kennung: 'piratenbucht',
+  name: 'Piratenbucht',
+  welt: 'bucht',
+  breite: 15,
+  runden: 3,
+  abgrund: 0,
+  punkte: [
+    // Hafenplatz mit Start/Ziel; die Gerade zielt nach Norden in die Hafengasse.
+    { x: 0, z: 0, y: 0.6, breite: 20, art: 'platz' },
+    { x: 0, z: -34 },
+    // Hafengasse: bunte Häuser Wand an Wand, eine S-Kurve nach Westen.
+    { x: -4, z: -65, breite: 13, art: 'stadt' },
+    { x: -20, z: -89 },
+    { x: -46, z: -100 },
+    { x: -72, z: -91 },
+    // Hafentor (ein Bogen über der Straße), dahinter der Steg.
+    { x: -87, z: -81, breite: 12, art: 'tunnel' },
+    // Holzsteg übers Wasser: lange Gerade an der Galeone vorbei, dann nach Norden.
+    { x: -104, z: -74, y: 1.4, breite: 13, art: 'bruecke' },
+    { x: -133, z: -76 },
+    { x: -156, z: -91 },
+    { x: -168, z: -117 },
+    { x: -172, z: -148 },
+    { x: -172, z: -174, y: 2.6 },
+    { x: -171, z: -200, y: 4.6 },
+    // Absprung vom Stegende: Gleitflug über die Bucht zum Strand.
+    { x: -170, z: -216, y: 5, breite: 22, art: 'gleiter' },
+    { x: -166, z: -246, y: 3 },
+    { x: -160, z: -272, y: 1.5 },
+    // Strand: lange Gerade nach Osten, rechts Palmen, links das Meer.
+    { x: -153, z: -292, y: 0.9, breite: 16, art: 'strand' },
+    { x: -135, z: -319 },
+    { x: -107, z: -339 },
+    { x: -72, z: -351 },
+    { x: -41, z: -361 },
+    // Leuchtturmspitze: Haarnadel um die Felsen.
+    { x: -26, z: -383, y: 1.6 },
+    { x: -21, z: -411, y: 2.2 },
+    { x: 0, z: -425, y: 2.6 },
+    { x: 20, z: -410 },
+    { x: 20, z: -381, y: 2.4 },
+    // Dschungelpfad: erst Schwünge, dann bergauf.
+    { x: 37, z: -361, y: 2.8, breite: 13, art: 'weg' },
+    { x: 63, z: -354, y: 3.4 },
+    { x: 87, z: -370, y: 4.2 },
+    { x: 100, z: -396, y: 5 },
+    { x: 122, z: -410, y: 5.8 },
+    // Hängebrücke über die Schlucht.
+    { x: 143, z: -405, y: 7, breite: 11, art: 'bruecke' },
+    { x: 170, z: -399, y: 7.4 },
+    { x: 193, z: -402, y: 7.8 },
+    // Rampe hinauf zum Totenkopfmaul.
+    { x: 213, z: -412, y: 10, breite: 13, art: 'weg' },
+    { x: 226, z: -430, y: 12.5 },
+    // Durch den Totenkopf: Schatzhöhle mit Truhen. Schnurgerade, weil der Durchgang
+    // als gerader Schnitt im Felsmodell liegt (Buchtwelt) — eine Kurve stieße innen an den Fels.
+    { x: 240, z: -440, y: 13.5, breite: 14, art: 'tunnel' },
+    { x: 252, z: -443, y: 13.6 },
+    { x: 264, z: -446, y: 13.7 },
+    { x: 276, z: -449, y: 13.7 },
+    { x: 288, z: -452, y: 13.6 },
+    // Abfahrt in Schwüngen hinunter zur Oberstadt. Der erste Punkt liegt noch auf der Höhlengeraden:
+    // Sonst biegt der Spline schon im Tunnel ab, und die Höhlenachse passt nicht mehr zum Schnitt.
+    { x: 300, z: -455, y: 13.3, breite: 14, art: 'weg' },
+    { x: 318, z: -444, y: 12.3 },
+    { x: 326, z: -398, y: 11 },
+    { x: 331, z: -365, y: 9 },
+    { x: 318, z: -338, y: 7.4 },
+    { x: 320, z: -307, y: 6.2 },
+    { x: 307, z: -279, y: 5 },
+    { x: 283, z: -252, y: 3.8 },
+    { x: 252, z: -231, y: 2.6 },
+    { x: 222, z: -209, y: 1.8 },
+    // Oberstadt: eine lange Gasse in weiten Bögen zurück zum Hafen.
+    { x: 198, z: -183, y: 1.2, breite: 13, art: 'stadt' },
+    { x: 174, z: -143, y: 0.8 },
+    { x: 140, z: -113, y: 0.6 },
+    { x: 100, z: -91 },
+    { x: 70, z: -63 },
+    { x: 52, z: -26 },
+    { x: 41, z: 11 },
+    { x: 24, z: 33 },
+    { x: 7, z: 30, breite: 20, art: 'platz' },
+    { x: 0, z: 14 },
+  ],
+  turbos: [
+    { bei: PB.steg + 1.5, quer: 0 },
+    { bei: PB.steg + 3.6, quer: 2.5 },
+    { bei: PB.strand + 1.6, quer: -2.5 },
+    { bei: PB.strand + 3.2, quer: 2.5 },
+    { bei: PB.abfahrt + 2.5, quer: 0 },
+    { bei: PB.stadt + 3.5, quer: -2.5 },
+  ],
+  wuerfel: [{ bei: PB.gasse + 0.4 }, { bei: PB.steg + 0.6 }, { bei: PB.strand + 2.4 }, { bei: PB.dschungel + 1.5 }, { bei: PB.abfahrt + 0.6 }, { bei: PB.stadt + 1.6 }],
+  schanzen: [
+    // Die Rampe am Stegende: Absprung zum Gleitflug.
+    { bei: PB.gleiten - 0.5, quer: 0, kraft: 1.5 },
+    // Eine Kuppe in der Abfahrt: Hüpfer, und wer mag, ein Trick.
+    { bei: PB.abfahrt + 4.5, quer: 0, kraft: 0.85 },
+  ],
+  aufwinde: [{ bei: PB.gleiten + 1.2, quer: 0, radius: 7 }],
+  hindernisse: [
+    // Fässer rollen quer über den Steg (vom Hafenkran).
+    { art: 'fass', bei: PB.steg + 2.4, quer: -3, takt: 5, versatz: 0 },
+    { art: 'fass', bei: PB.steg + 2.4, quer: 3, takt: 5, versatz: 2.5 },
+  ],
+};
+
+export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL, piratenbucht: PIRATENBUCHT };

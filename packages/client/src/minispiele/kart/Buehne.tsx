@@ -15,6 +15,7 @@
  * - `Karts` — Karts, Fahrer, Funken, Gleitschirm, Rettungsmöwe
  * - `Kamera` — Kamera und fester Takt (1/60 s, höchstens sechs Nachholschritte)
  * - `Wolkenwelt` — die ganze Welt der Wolkeninsel (statt Deko, Weide, Festschmuck, Rand)
+ * - `Buchtwelt` — ebenso die Piratenbucht: Inselboden, Meer, Hafen, Strand, Dschungel, Totenkopffelsen
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
@@ -26,7 +27,8 @@ import { NeutralToneMapping, PerspectiveCamera } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, GeteilteSicht, Glanzlicht, STIMMUNG, WOLKENTAG } from './buehne/Glanzlicht';
+import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { Items } from './buehne/Items';
@@ -103,7 +105,8 @@ export function KartBuehne({
   }, [strecke]);
   // Jede Welt hat ihr eigenes Licht und ihre eigene Kulisse; Fahrbahn, Karts und Items teilen alle.
   const wolke = strecke.plan.welt === 'wolke';
-  const s = wolke ? WOLKENTAG : STIMMUNG;
+  const bucht = strecke.plan.welt === 'bucht';
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : STIMMUNG;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -120,11 +123,14 @@ export function KartBuehne({
       <Glanzlicht rennen={rennen} s={s} geteilt={!!geteilt} />
       {geteilt && <GeteilteSicht rennen={rennen} s={s} kameras={kameras} fahrer={geteilt} />}
       <Leistungswaechter />
-      <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} />
+      {/* Bucht: das Golf-Panorama mit Meereshorizont auf ~57 % der Bildhöhe, schon abendlich gemalt. */}
+      {bucht ? <Himmel mitte={mitte} abend={s.himmel} kurs={BUCHT_KURS} horizont={0.57} toenen={0.25} /> : <Himmel mitte={mitte} abend={s.himmel} panorama={!wolke} />}
       <Wolken mitte={mitte} tief={wolke} />
       <Strassenbau strecke={strecke} />
       {wolke ? (
         <Wolkenwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : bucht ? (
+        <Buchtwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
           <Deko strecke={strecke} />

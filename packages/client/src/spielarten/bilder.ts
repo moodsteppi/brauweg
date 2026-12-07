@@ -62,6 +62,8 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-zufall',
   'kart-burghof',
   'kart-wolkeninsel',
+  // 07.12.2026: Piratenbucht, im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/spielart-piratenbucht.png).
+  'kart-piratenbucht',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

@@ -49,6 +49,9 @@ export interface Punkt {
  * - `ruine`: Steinplatten zwischen umgestürzten Säulen, Rand ist Trümmer.
  * - `burg`: Thronhalle — breit, Steinboden, Wände mit Abstand.
  * - `kanone`: keine Fahrbahn; die Kanone davor schießt jeden auf fester Bahn hinüber.
+ *
+ * Für die Piratenbucht (Robin, 07.12.2026, erster voller Pokal):
+ * - `strand`: Sandpiste am Wasser — Rand wie beim Feld (weicher Sand bremst), dahinter Felsen und Palmen.
  */
 export type Abschnittsart =
   | 'feld'
@@ -68,9 +71,10 @@ export type Abschnittsart =
   | 'regenbogen'
   | 'ruine'
   | 'burg'
-  | 'kanone';
+  | 'kanone'
+  | 'strand';
 
-export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen';
+export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand';
 
 export interface Stuetze extends Punkt {
   /** Höhe der Fahrbahnmitte. Fehlt sie, gilt die des vorigen Punkts (am Anfang 0). */
@@ -135,8 +139,11 @@ export interface Kanonenplan {
   dauer: number;
 }
 
-/** Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser) oder Wolkeninsel (Wolkenmeer, schwebende Inseln). */
-export type Welt = 'burghof' | 'wolke';
+/**
+ * Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser), Wolkeninsel
+ * (Wolkenmeer, schwebende Inseln) oder Piratenbucht (Insel im Meer bei Sonnenuntergang).
+ */
+export type Welt = 'burghof' | 'wolke' | 'bucht';
 
 export interface Streckenplan {
   kennung: string;
@@ -563,6 +570,8 @@ export function belagVon(art: Abschnittsart): Belag {
     case 'scheune':
     case 'weide':
       return 'erde';
+    case 'strand':
+      return 'sand';
     case 'gleiter':
     case 'luecke':
     case 'kanone':

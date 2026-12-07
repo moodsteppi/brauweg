@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BackSide, Color, MirroredRepeatWrapping, ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector3 } from 'three';
 
-import { BILDER, useGemalt } from '../../golf/neu/stoffe';
+import type { Kurs3d } from '../../golf/neu/kurse3d';
+import { kursordner, useGemalt } from '../../golf/neu/stoffe';
 import { KURS, zufall } from './gemeinsam';
 
 /** Farben des Abendhimmels: Kuppel oben, über dem Horizont, Sonnenschein. */
@@ -64,7 +65,7 @@ function Kuppel({ h }: { h: Abendhimmel }): React.JSX.Element {
 }
 
 /** Stoff für einen Panoramastreifen: Himmel oben in den Abendverlauf tönen, oberen Rand ausblenden. */
-function panoramaStoff(t: Texture, h: Abendhimmel): ShaderMaterial {
+function panoramaStoff(t: Texture, h: Abendhimmel, toenen: number): ShaderMaterial {
   return new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
@@ -74,10 +75,11 @@ function panoramaStoff(t: Texture, h: Abendhimmel): ShaderMaterial {
       bild: { value: t },
       mitte: { value: new Color(h.mitte) },
       horizont: { value: new Color(h.horizont) },
+      toenen: { value: toenen },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
-      uniform sampler2D bild; uniform vec3 mitte; uniform vec3 horizont; varying vec2 vUv;
+      uniform sampler2D bild; uniform vec3 mitte; uniform vec3 horizont; uniform float toenen; varying vec2 vUv;
       void main(){
         // Wie bei Golf: jeder Streifen zweimal gespiegelt auf seinem Bogen (MirroredRepeat).
         vec4 t = texture2D(bild, vec2(vUv.x * 2.0, vUv.y));
@@ -85,13 +87,21 @@ function panoramaStoff(t: Texture, h: Abendhimmel): ShaderMaterial {
         // Oberes Drittel ist gemalter Himmel: dort Abendfarbe, Wolken bleiben über die Helligkeit sichtbar.
         float himmel = smoothstep(0.5, 0.82, vUv.y);
         vec3 abend = mix(horizont, mitte, smoothstep(0.6, 1.0, vUv.y)) * (0.45 + 0.9 * l);
-        vec3 c = mix(t.rgb * vec3(1.06, 0.95, 0.86), abend, himmel * 0.88);
+        vec3 c = mix(t.rgb * mix(vec3(1.0), vec3(1.06, 0.95, 0.86), toenen), abend, himmel * 0.88 * toenen);
         gl_FragColor = vec4(c, 1.0 - smoothstep(0.86, 1.0, vUv.y));
       }`,
   });
 }
 
-export function Himmel({ mitte, abend, panorama = true }: { mitte: [number, number]; abend: Abendhimmel; panorama?: boolean }): React.JSX.Element {
+/**
+ * `kurs`: wessen Panorama (Vorgabe Burghof). `horizont`: Steht im Bild ein
+ * Meereshorizont (Piratenbucht), dann liegt er auf dieser Bildhöhe (0 unten,
+ * 1 oben) — der Zylinder wird so gesetzt, dass er auf Augenhöhe liegt und das
+ * Meer der Bühne nahtlos in das gemalte übergeht. `toenen`: wie stark der
+ * gemalte Himmel in den Abendverlauf gezogen wird (das Bucht-Panorama ist
+ * schon abendlich gemalt).
+ */
+export function Himmel({ mitte, abend, panorama = true, kurs = KURS, horizont, toenen = 1 }: { mitte: [number, number]; abend: Abendhimmel; panorama?: boolean; kurs?: Kurs3d; horizont?: number; toenen?: number }): React.JSX.Element {
   const [bilder, setBilder] = useState<Texture[]>([]);
   useEffect(() => {
     // Über den Wolken gibt es kein Land am Horizont (Wolkeninsel): nur Kuppel und Wolkenmeer.
@@ -99,10 +109,10 @@ export function Himmel({ mitte, abend, panorama = true }: { mitte: [number, numb
     let weg = false;
     const geladen: Texture[] = [];
     void Promise.all(
-      KURS.panorama.streifen.map(
+      kurs.panorama.streifen.map(
         (name) =>
           new Promise<Texture | null>((fertig) => {
-            new TextureLoader().load(`${BILDER}/${name}.webp`, fertig, undefined, () => fertig(null));
+            new TextureLoader().load(`${kursordner(kurs.ordner)}/${name}.webp`, fertig, undefined, () => fertig(null));
           }),
       ),
     ).then((liste) => {
@@ -120,18 +130,20 @@ export function Himmel({ mitte, abend, panorama = true }: { mitte: [number, numb
       weg = true;
       geladen.forEach((t) => t.dispose());
     };
-  }, [panorama]);
+  }, [panorama, kurs]);
   const R = 360;
   const teil = (2 * Math.PI) / Math.max(1, bilder.length);
   // Die Streifen sind 3378 × 639: auf ihrem Bogen bleibt das Seitenverhältnis gewahrt.
   const hoch = (R * teil) / 2 / (3378 / 639);
-  const stoffe = useMemo(() => bilder.map((t) => panoramaStoff(t, abend)), [bilder, abend]);
+  const stoffe = useMemo(() => bilder.map((t) => panoramaStoff(t, abend, toenen)), [bilder, abend, toenen]);
+  // Mit Meereshorizont: die Bildzeile `horizont` auf Höhe 3 (etwa Augenhöhe hinter dem Kart).
+  const mitteY = horizont === undefined ? hoch / 2 - hoch * 0.12 : 3 - (horizont - 0.5) * hoch;
   useEffect(() => () => stoffe.forEach((m) => m.dispose()), [stoffe]);
   return (
     <group position={[mitte[0], 0, mitte[1]]}>
       <Kuppel h={abend} />
       {stoffe.map((m, nr) => (
-        <mesh key={nr} material={m} position={[0, hoch / 2 - hoch * 0.12, 0]} renderOrder={-1}>
+        <mesh key={nr} material={m} position={[0, mitteY, 0]} renderOrder={-1}>
           <cylinderGeometry args={[R, R, hoch, 64, 1, true, nr * teil, teil]} />
         </mesh>
       ))}
