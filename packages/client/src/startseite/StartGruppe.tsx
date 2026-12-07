@@ -30,6 +30,8 @@ import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
+import './kistenregal.css';
+import { KistenRegal, entwurfsRegal } from './KistenRegal';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
 const GolfBahnVorschau = lazy(() => import('./GolfBahnVorschau'));
@@ -735,8 +737,11 @@ export function StartGruppe({
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
   };
 
+  // Entwurf Kistenregal (07.12.2026): nur mit Umfang `kisten`. Die Plätze sind bis zur
+  // Abnahme Beispieldaten aus `?regal=`, angeschlossen wird in PR 3.
+  const regalAn = imUmfang('kisten');
   return (
-    <div className="sg" data-startseite="neu">
+    <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
         {/* Aufgaben und Belohnungen öffnen dasselbe Blatt (Tom, 30.11.2026: „ist das
             Gleiche") — darum EIN Knopf mit beiden Zahlen. Liegt nur eine Truhe bereit,
@@ -797,6 +802,8 @@ export function StartGruppe({
         onIch={() => setBlatt('emote')}
       />
 
+      {regalAn && <KistenRegal plaetze={entwurfsRegal()} />}
+
       {!allein && (
         <div className="sg-status">
           <span>
@@ -840,9 +847,10 @@ export function StartGruppe({
             ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
-              <small>
+              {/* Mit Regal steht der Modus im Holzknopf darunter — hier nicht doppelt. */}
+              {!(regalAn && ichFuehre && sekunden == null) && <small>
                 {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
-              </small>
+              </small>}
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}
             </span>
@@ -850,7 +858,25 @@ export function StartGruppe({
           </button>
           {/* Während der Suche wird aus dem Wechselknopf der Ausweg „mit Bots“ — Modus wechseln ginge
               dann ohnehin nicht. Der Knopf ist die bewusste Wahl, deshalb darf er „Bots“ heißen. */}
-          {sucht && ichFuehre ? (
+          {regalAn ? (
+            sucht && ichFuehre ? (
+              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
+                <span>
+                  <strong>Gegen Bots spielen</strong>
+                  <small>Sofort los, ohne Trophäen</small>
+                </span>
+              </button>
+            ) : (
+              <button type="button" className="sg-moduswahl" disabled={!ichFuehre || sekunden != null || beschaeftigt || !!g?.suche}
+                onClick={() => {setWahlFehler(''); setBlatt('modus');}} aria-label="Modus ändern">
+                <Wechselpfeile />
+                <span>
+                  <strong>Spielmodus wählen</strong>
+                  <small>{reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)}</small>
+                </span>
+              </button>
+            )
+          ) : sucht && ichFuehre ? (
             <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
               <small>Mit</small>
               <strong>Bots</strong>
