@@ -354,8 +354,16 @@ export function fahrLage(strecke: Strecke, k: Pick<Kart, 'index' | 'neben' | 'ne
     // Liegen beide Wege übereinander (Sofies Hof: Heuboden über der Remise), entscheidet die Höhe: Wer unten durch die
     // Remise fährt, steht seitlich genau unter dem Heuboden und wäre sonst bald dem oberen Weg zugeordnet — ohne Boden
     // unter sich (der liegt 6 tiefer) holte ihn die Möwe.
-    const passtH = Math.abs(haupt.y - k.y) < 3;
-    const passtN = Math.abs(l.y - k.y) < 3;
+    // Eine Fahrbahn, die mehr als 1,2 über dem Kart liegt, ist Decke, nicht Boden (dieselbe Grenze wie `grund`): Unten
+    // vor dem Stall liegt die Lukenkante noch ~2 über der Remise. Mit der alten Spanne ±3 wechselte das Kart dort auf
+    // die Hauptbahn, fand keinen Boden, fiel, wurde auf die Kante gehoben und flog herunter — wer dabei Drift hielt,
+    // drehte einen Trick (Robin, 09.12.2026: „bei einer gewissen Geschwindigkeit drehe ich mich da unten kurz“).
+    // Eine Kante (Absprung, Sofies Luke) ist Flugstrecke, kein Boden: Liegt sie auch nur knapp über dem Kart, trägt sie
+    // nicht. Mit 1,2 Spielraum hob sie ein Kart aus der Remise 0,9 an, und selbst ihr Auslauf 0,17 über dem Stallboden
+    // wurde beim Wechsel zu 10 m/s Steiggeschwindigkeit und 2 m Flug (Simulation 09.12.).
+    const passt = (y: number, art: string) => y - k.y < (art === 'kante' ? 0.05 : 1.2) && k.y - y < 3;
+    const passtH = passt(haupt.y, haupt.art);
+    const passtN = passt(l.y, l.art);
     // Passt nur einer der beiden Wege zur Höhe, entscheidet allein die Höhe — auch wenn das Kart den Hauptweg
     // seitlich verlassen hat: Sonst fiele ein Kart, das oben über den Rand gerät, in die 6 tiefere Remise (codex, 08.12.).
     const wechsel = passtN !== passtH ? passtN : !innenH || Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
