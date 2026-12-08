@@ -14,7 +14,9 @@
  * Kern prüfen.
  */
 
-import { type Faehigkeit, PLATZ_AB, RANG_MAX, faehigkeit } from './faehigkeiten';
+import { PLATZ_AB, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit } from './faehigkeiten';
+import { rechneSicht, sieht } from './blick';
+import { LADEN_RADIUS, LOHN, POSTEN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type MonsterTyp, NEXUS, type Team, TUERME, abstand, wegVon } from './karte';
 
 // ---------------------------------------------------------------------------
@@ -56,6 +58,16 @@ const FEUER_DAUER = 4;
 const WAND_DAUER = 30;
 const MAUER_DICKE = 0.7;
 const KAISER_DAUER = 8;
+/** Zustände: so viel weniger teilt ein Schwacher aus, so viel mehr steckt ein Verwundbarer ein. */
+export const SCHWACH_FAKTOR = 0.7;
+export const WUND_FAKTOR = 1.25;
+const WUND_DAUER = 5;
+/** Mit gehaltenem Angriffsknopf setzt der Pinguin so weit über seine Reichweite hinaus nach. */
+const NACHSETZEN = 6;
+/** Pinguin-Rutscher: höchstens so lange, so schnell, und so stark lässt er sich mit dem Stick lenken (rad/s). */
+export const RUTSCH_DAUER = 4;
+export const RUTSCH_TEMPO = 10.5;
+const RUTSCH_LENKEN = 1.7;
 
 // ---------------------------------------------------------------------------
 // Typen
@@ -86,7 +98,15 @@ export interface Einheit {
   geladen: number;
   gefroren: number;
   brennt: number;
+  /** Weitere Zustände (Sekunden): keine Fähigkeiten · weniger Schaden austeilen · nicht laufen · mehr Schaden nehmen. */
+  stumm: number;
+  schwach: number;
+  wurzel: number;
+  wund: number;
 }
+
+/** Woher ein Schaden kommt: Grundangriff (Brustpanzer hilft), Fähigkeit (Zaubermantel hilft) oder ungemindert. */
+export type Schadensart = 'angriff' | 'zauber';
 
 export interface Eingabe {
   /** Laufrichtung in Weltachsen, Länge höchstens 1. */
@@ -120,14 +140,23 @@ export interface Held extends Einheit {
   schild: number;
   kaiserUhr: number;
   yetiUhr: number;
+  /** Münzen für den Laden und die gekauften Stufen je Ware (kern/laden.ts, Index = Ware). */
+  muenzen: number;
+  waren: number[];
+  /** Wachposten in der Tasche (gekauft, noch nicht gestellt). */
+  posten: number;
+  /** Spiegeleis: so lange prallt die nächste gegnerische Fähigkeit ab; `bannHeil` heilt dabei. */
+  bann: number;
+  bannHeil: number;
   /** Drachenfeuer: bleibende Stapel (bis 3). */
   drache: number;
   eingabe: Eingabe;
-  /** Bauchrutscher: Restzeit und Richtung. */
+  /** Pinguin-Rutscher: Restzeit, Richtung (Länge = Tempo), Rammschaden und Betäubung beim Aufprall. */
   rutschUhr: number;
   rutschX: number;
   rutschZ: number;
   rutschSchaden: number;
+  rutschStun: number;
   rutschGetroffen: number[];
   /** Eisloch: wohin die Fähigkeit beim zweiten Tipp zurückbringt, und wie lange noch (0 = keins). */
   ankerX: number;
@@ -135,8 +164,9 @@ export interface Held extends Einheit {
   ankerUhr: number;
   /** So lange nach einem Treffer auf den gegnerischen Pinguin zielen Türme auf einen. */
   turmZorn: number;
-  /** So lange nach einem Treffer des gegnerischen Pinguins zählt der eigene Tod als dessen Kill. */
+  /** So lange nach einem Treffer eines gegnerischen Pinguins zählt der eigene Tod als dessen Kill (`gejagtVon` = Kennung). */
   gejagt: number;
+  gejagtVon: number;
   /** Sekunden seit dem letzten erlittenen Schaden (Erholung setzt danach ein). */
   ruhe: number;
   bewegt: boolean;
@@ -166,7 +196,7 @@ export interface Monster extends Einheit {
   wiederUhr: number;
 }
 
-export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine';
+export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune';
 
 export interface Geschoss {
   id: number;
@@ -186,10 +216,12 @@ export interface Geschoss {
   schaden: number;
   /** Zweiter Wert der Fähigkeit (Heilung, Verlangsamung). */
   wert: number;
+  /** Schaden einer Fähigkeit (Zaubermantel, Spiegeleis) statt eines Grundangriffs. */
+  zauber: boolean;
   getroffen: number[];
 }
 
-export type FeldArt = 'feuer' | 'brocken' | 'anker';
+export type FeldArt = 'feuer' | 'brocken' | 'anker' | 'wirbel';
 
 /**
  * Eine Eiswand: steht wie ein Bau im Weg, hat Leben und lässt sich kaputt schlagen. Eine Strecke um die Mitte,
@@ -199,6 +231,15 @@ export interface Mauer extends Einheit {
   halb: number;
   uhr: number;
   dauer: number;
+}
+
+/**
+ * Ein Wachposten: steht, wo er gestellt wurde, und sieht für sein Team — bis ein Gegner ihn kaputt schlägt.
+ * Kennungen 60–79.
+ */
+export interface Posten extends Einheit {
+  /** Kennung des Pinguins, der ihn gestellt hat. */
+  von: number;
 }
 
 export interface Feld {
@@ -235,6 +276,12 @@ export const E = {
   zap: 15,
   blitz: 16,
   mauerFall: 17,
+  /** Spiegeleis hat eine Fähigkeit abprallen lassen (a = Sitz). */
+  geblockt: 18,
+  /** Ein Ring am Boden für Fähigkeiten ohne eigenes Bild (a = Radius, b = Farbnummer in `RINGFARBEN`). */
+  ring: 19,
+  /** Im Laden gekauft (a = Sitz, b = Ware). */
+  kauf: 20,
 } as const;
 
 export interface Ereignis {
@@ -254,7 +301,8 @@ export interface Ausgang {
 export interface Welt {
   zeit: number;
   zufall: number;
-  helden: [Held, Held];
+  /** Zwei Pinguine (1 gegen 1) oder vier (2 gegen 2). Team = Sitz % 2: Sitze 0 und 2 gegen 1 und 3. */
+  helden: Held[];
   vasallen: Vasall[];
   tuerme: Turm[];
   nexus: [Einheit, Einheit];
@@ -263,6 +311,11 @@ export interface Welt {
   felder: Feld[];
   mauern: Mauer[];
   mauerNr: number;
+  posten: Posten[];
+  postenNr: number;
+  /** Je Team die Kennungen der Gegner, die es gerade sieht (kern/blick.ts); `sichtUhr` zählt bis zum nächsten Rechnen. */
+  gesehen: [Set<number>, Set<number>];
+  sichtUhr: number;
   ereignisse: Ereignis[];
   ereignisNr: number;
   naechsteId: number;
@@ -277,8 +330,11 @@ export interface Welt {
 // ---------------------------------------------------------------------------
 
 function grund(id: number, team: 0 | 1 | 2, x: number, z: number, r: number, hp: number): Einheit {
-  return { id, team, x, z, r, rich: team === 1 ? Math.PI : 0, hp, maxHp: hp, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0 };
+  return { id, team, x, z, r, rich: team === 1 ? Math.PI : 0, hp, maxHp: hp, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0 };
 }
+
+/** Farben für `E.ring`. */
+export const RINGFARBEN = ['#c9a27a', '#d59bff', '#e8f7ff', '#7fe3ff', '#ffe27a'] as const;
 
 export interface Spielerangabe {
   name: string;
@@ -292,14 +348,23 @@ export interface Spielerangabe {
  * Linie mit dem eigenen Nexus und liefe beim ersten Schritt nach vorn frontal dagegen.
  */
 export function startOrt(sitz: number): { x: number; z: number } {
-  const b = BRUNNEN[sitz as Team];
-  return { x: b.x + (sitz === 0 ? -3.5 : 3.5), z: b.z + (sitz === 0 ? 2 : -2) };
+  const team = teamVonSitz(sitz);
+  const b = BRUNNEN[team];
+  // Der zweite Pinguin eines Teams steht auf der anderen Seite der Mittelachse.
+  const seite = (team === 0 ? -1 : 1) * (sitz < 2 ? 1 : -1);
+  return { x: b.x + seite * 3.5, z: b.z + (team === 0 ? 2 : -2) };
 }
+
+export const teamVonSitz = (sitz: number): Team => (sitz % 2) as Team;
+/** Kennung eines Pinguins: 1 und 2 für die ersten beiden Sitze, 5 und 6 für die Sitze 2 und 3 (3 und 4 sind die Nexus). */
+export const heldId = (sitz: number): number => (sitz < 2 ? 1 + sitz : 3 + sitz);
+/** Kills eines Teams. */
+export const teamKills = (w: Pick<Welt, 'helden'>, team: number): number => w.helden.reduce((s, h) => s + (h.team === team ? h.kills : 0), 0);
 
 function neuerHeld(sitz: number, s: Spielerangabe): Held {
   const ort = startOrt(sitz);
   return {
-    ...grund(1 + sitz, sitz as Team, ort.x, ort.z, HELD.radius, HELD.hp),
+    ...grund(heldId(sitz), teamVonSitz(sitz), ort.x, ort.z, HELD.radius, HELD.hp),
     sitz,
     name: s.name,
     figur: s.figur,
@@ -317,28 +382,35 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     schild: 0,
     kaiserUhr: 0,
     yetiUhr: 0,
+    muenzen: LOHN.start,
+    waren: WAREN.map(() => 0),
+    posten: 0,
+    bann: 0,
+    bannHeil: 0,
     drache: 0,
     eingabe: { bx: 0, bz: 0, angriff: false, zielId: -1 },
     rutschUhr: 0,
     rutschX: 0,
     rutschZ: 0,
     rutschSchaden: 0,
+    rutschStun: 0,
     rutschGetroffen: [],
     ankerX: 0,
     ankerZ: 0,
     ankerUhr: 0,
     turmZorn: 0,
     gejagt: 0,
+    gejagtVon: -1,
     ruhe: 99,
     bewegt: false,
   };
 }
 
-export function erzeugeWelt(saat: number, spieler: readonly [Spielerangabe, Spielerangabe], killZiel = KILL_ZIEL): Welt {
+export function erzeugeWelt(saat: number, spieler: readonly Spielerangabe[], killZiel = KILL_ZIEL): Welt {
   return {
     zeit: 0,
     zufall: (saat >>> 0) || 1,
-    helden: [neuerHeld(0, spieler[0]), neuerHeld(1, spieler[1])],
+    helden: spieler.map((s, sitz) => neuerHeld(sitz, s)),
     vasallen: [],
     tuerme: TUERME.map((t, i) => ({ ...grund(10 + i, t.team, t.x, t.z, TURM.radius, TURM.hp[t.stufe]!), lane: t.lane, stufe: t.stufe, folge: 0 })),
     nexus: [grund(3, 0, NEXUS[0].x, NEXUS[0].z, NEXUS_RADIUS, NEXUS_HP), grund(4, 1, NEXUS[1].x, NEXUS[1].z, NEXUS_RADIUS, NEXUS_HP)],
@@ -352,6 +424,10 @@ export function erzeugeWelt(saat: number, spieler: readonly [Spielerangabe, Spie
     felder: [],
     mauern: [],
     mauerNr: 0,
+    posten: [],
+    postenNr: 0,
+    gesehen: [new Set(), new Set()],
+    sichtUhr: 0,
     ereignisse: [],
     ereignisNr: 0,
     naechsteId: 100,
@@ -386,19 +462,22 @@ export { melde as meldeEreignis };
 export function einheit(w: Welt, id: number): Einheit | null {
   if (id < 0) return null;
   if (id === 1 || id === 2) return w.helden[id - 1]!;
+  if (id === 5 || id === 6) return w.helden[id - 3] ?? null;
   if (id === 3 || id === 4) return w.nexus[id - 3]!;
   if (id >= 10 && id < 18) return w.tuerme[id - 10] ?? null;
   if (id >= 20 && id < 20 + w.monster.length) return w.monster[id - 20] ?? null;
   if (id >= 40 && id < 60) return w.mauern.find((m) => m.id === id) ?? null;
+  if (id >= 60 && id < 80) return w.posten.find((p) => p.id === id) ?? null;
   for (const v of w.vasallen) if (v.id === id) return v;
   return null;
 }
 
-export const istHeld = (e: Einheit): e is Held => e.id === 1 || e.id === 2;
+export const istHeld = (e: Einheit): e is Held => e.id === 1 || e.id === 2 || e.id === 5 || e.id === 6;
 export const istBau = (e: Einheit): boolean => e.id === 3 || e.id === 4 || (e.id >= 10 && e.id < 18);
 export const istMonster = (e: Einheit): e is Monster => e.id >= 20 && e.id < 30;
 export const istVasall = (e: Einheit): e is Vasall => e.id >= 100;
 export const istMauer = (e: Einheit): e is Mauer => e.id >= 40 && e.id < 60;
+export const istPosten = (e: Einheit): e is Posten => e.id >= 60 && e.id < 80;
 
 /** Darf dieser Bau schon angegriffen werden? Außen immer, innen nach dem äußeren, der Nexus nach einem inneren Turm. */
 export function angreifbar(w: Welt, e: Einheit): boolean {
@@ -416,7 +495,7 @@ export function angreifbar(w: Welt, e: Einheit): boolean {
 }
 
 export function heldSchaden(h: Held): number {
-  let s = HELD.schaden + HELD.schadenJeStufe * (h.stufe - 1);
+  let s = HELD.schaden + HELD.schadenJeStufe * (h.stufe - 1) + WAREN[WARE.klinge]!.jeStufe * h.waren[WARE.klinge]!;
   s *= 1 + 0.1 * h.drache;
   if (h.yetiUhr > 0) s *= 1.2;
   if (h.kaiserUhr > 0) s *= 1.35;
@@ -424,7 +503,74 @@ export function heldSchaden(h: Held): number {
 }
 
 export function heldMaxHp(h: Held): number {
-  return Math.round((HELD.hp + HELD.hpJeStufe * (h.stufe - 1)) * (1 + 0.1 * h.drache));
+  return Math.round((HELD.hp + HELD.hpJeStufe * (h.stufe - 1) + WAREN[WARE.herz]!.jeStufe * h.waren[WARE.herz]!) * (1 + 0.1 * h.drache));
+}
+
+/** Lauftempo mit Flitzeschuhen, ohne Verlangsamung. */
+export const heldTempo = (h: Held): number => HELD.tempo * (1 + (WAREN[WARE.schuhe]!.jeStufe * h.waren[WARE.schuhe]!) / 100);
+/** Um so viel verstärkt der Zauberstab die Fähigkeiten. */
+const stabFaktor = (h: Held): number => 1 + (WAREN[WARE.stab]!.jeStufe * h.waren[WARE.stab]!) / 100;
+
+/** Die Zustände, die gerade auf einer Einheit liegen — in der Reihenfolge der Anzeige. */
+export function zustaende(e: Einheit): Zustand[] {
+  return ZUSTAND_REIHE.filter((z) => (z === 'bann' ? istHeld(e) && e.bann > 0 : e[z] > 0));
+}
+
+/** Hat der Laden für diesen Pinguin offen? Am eigenen Stützpunkt, und solange er liegt. */
+export function ladenOffen(h: Held): boolean {
+  const b = BRUNNEN[h.team as Team];
+  return h.tot || abstand(h.x, h.z, b.x, b.z) <= LADEN_RADIUS;
+}
+
+/** Einen Wachposten kaufen (in die Tasche). Gibt zurück, ob es ging. */
+export function kaufePosten(w: Welt, h: Held): boolean {
+  if (w.ausgang || !ladenOffen(h) || h.posten >= POSTEN.tasche || h.muenzen < POSTEN.preis) return false;
+  h.muenzen -= POSTEN.preis;
+  h.posten += 1;
+  melde(w, E.kauf, h.x, h.z, h.sitz, -1);
+  return true;
+}
+
+/** Einen Wachposten stellen: am Punkt, höchstens `POSTEN.weite` vom Pinguin. Der älteste eigene weicht, wenn es zu viele werden. */
+export function stellePosten(w: Welt, h: Held, x: number, z: number): boolean {
+  if (w.ausgang || h.tot || h.posten <= 0 || h.betaeubt > 0) return false;
+  let dx = x - h.x;
+  let dz = z - h.z;
+  const d = Math.hypot(dx, dz);
+  if (d > POSTEN.weite) {
+    dx = (dx / d) * POSTEN.weite;
+    dz = (dz / d) * POSTEN.weite;
+  }
+  const eigene = w.posten.filter((p) => p.von === h.id);
+  if (eigene.length >= POSTEN.gestellt) w.posten = w.posten.filter((p) => p !== eigene[0]);
+  const id = 60 + (w.postenNr % 20);
+  w.postenNr += 1;
+  w.posten = w.posten.filter((p) => p.id !== id);
+  const p: Posten = { ...grund(id, h.team, h.x + dx, h.z + dz, 0.6, POSTEN.hp), von: h.id };
+  // Nicht in einen Felsen: an den Rand schieben.
+  loese(w, p, true);
+  w.posten.push(p);
+  h.posten -= 1;
+  melde(w, E.ring, p.x, p.z, 3, 4);
+  rechneSicht(w);
+  return true;
+}
+
+/** Die nächste Stufe einer Ware kaufen. Gibt zurück, ob es ging. */
+export function kaufe(w: Welt, h: Held, ware: number): boolean {
+  const stufe = h.waren[ware];
+  if (w.ausgang || stufe === undefined || stufe >= WAREN_STUFEN || !ladenOffen(h)) return false;
+  const preis = warenPreis(stufe);
+  if (h.muenzen < preis) return false;
+  h.muenzen -= preis;
+  h.waren[ware] = stufe + 1;
+  if (ware === WARE.herz) {
+    const neu = heldMaxHp(h);
+    if (!h.tot) h.hp += neu - h.maxHp;
+    h.maxHp = neu;
+  }
+  melde(w, E.kauf, h.x, h.z, h.sitz, ware);
+  return true;
 }
 
 export const heldReichweite = (): number => HELD.reichweite;
@@ -437,10 +583,11 @@ function* gegner(w: Welt, team: 0 | 1 | 2, mitMonstern: boolean): Generator<Einh
   if (mitMonstern) for (const m of w.monster) if (!m.tot) yield m;
 }
 
-/** Alle lebenden Gegner samt angreifbarer Bauten — für die Zielhilfe und den Angriffsknopf. */
+/** Alle lebenden Gegner, die das Team sieht, samt angreifbarer Bauten — für die Zielhilfe und den Angriffsknopf. */
 export function ziele(w: Welt, team: Team, mitBauten: boolean): Einheit[] {
-  const r = [...gegner(w, team, true)];
+  const r = [...gegner(w, team, true)].filter((e) => sieht(w, team, e));
   if (mitBauten) {
+    for (const p of w.posten) if (p.team !== team && !p.tot && sieht(w, team, p)) r.push(p);
     for (const t of w.tuerme) if (t.team !== team && angreifbar(w, t)) r.push(t);
     const n = w.nexus[1 - team]!;
     if (angreifbar(w, n)) r.push(n);
@@ -470,7 +617,8 @@ function gibXp(w: Welt, h: Held, menge: number): void {
 
 function pruefeEnde(w: Welt): void {
   if (w.ausgang) return;
-  for (const h of w.helden) if (h.kills >= w.killZiel) w.ausgang = { sieger: h.sitz, grund: 'kills' };
+  // Der Sieger ist ein Team (0 oder 1) — im 1 gegen 1 zugleich der Sitz.
+  for (const team of [0, 1]) if (teamKills(w, team) >= w.killZiel) w.ausgang = { sieger: team, grund: 'kills' };
   for (const n of w.nexus) if (n.tot) w.ausgang = { sieger: 1 - n.team, grund: 'nexus' };
 }
 
@@ -487,12 +635,23 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     melde(w, E.mauerFall, e.x, e.z, e.team);
     return;
   }
+  if (istPosten(e)) {
+    w.posten = w.posten.filter((p) => p !== e);
+    melde(w, E.mauerFall, e.x, e.z, e.team);
+    const q = einheit(w, quelle);
+    if (q && istHeld(q)) q.muenzen += POSTEN.lohn;
+    return;
+  }
   if (istVasall(e)) {
     melde(w, E.vasallTod, e.x, e.z, e.team, quelle);
-    const gegner = w.helden[1 - e.team];
-    if (gegner && !gegner.tot && abstand(gegner.x, gegner.z, e.x, e.z) <= XP_UMKREIS) {
+    const nahe = w.helden.filter((h) => h.team !== e.team && !h.tot && abstand(h.x, h.z, e.x, e.z) <= XP_UMKREIS);
+    // Stehen zwei dabei, teilen sie: jeder 65 % — zusammen mehr als allein, aber nicht das Doppelte.
+    const teil = nahe.length > 1 ? 0.65 : 1;
+    for (const gegner of nahe) {
       // Der letzte Schlag lohnt sich, wie beim Vorbild: 40 % obendrauf.
-      gibXp(w, gegner, VASALL[e.typ].xp * (quelle === gegner.id ? 1.4 : 1));
+      gibXp(w, gegner, VASALL[e.typ].xp * teil * (quelle === gegner.id ? 1.4 : 1));
+      // Münzen ebenso: Dabeistehen bringt gut die Hälfte, der letzte Schlag alles.
+      gegner.muenzen += LOHN[e.typ] * teil * (quelle === gegner.id ? 1 : 0.6);
     }
     return;
   }
@@ -501,22 +660,31 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.wiederUhr = m.wieder;
     melde(w, E.monsterTod, e.x, e.z, e.lager, team);
     if (team === 2) return;
-    const h = w.helden[team]!;
+    // Lohn und Stärkung bekommt, wer den letzten Schlag tat (sonst der Erste des Teams); das Drachenfeuer das ganze Team.
+    const q = einheit(w, quelle);
+    const h = q && istHeld(q) ? q : w.helden.find((x) => x.team === team);
+    if (!h) return;
     gibXp(w, h, m.xp);
+    h.muenzen += LOHN[e.typ];
     if (e.typ === 'robbe') h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.15);
     if (e.typ === 'yeti') h.yetiUhr = YETI_DAUER;
-    if (e.typ === 'drache' && h.drache < 3) {
-      h.drache += 1;
-      const neu = heldMaxHp(h);
-      h.hp += neu - h.maxHp;
-      h.maxHp = neu;
+    if (e.typ === 'drache') {
+      for (const x of w.helden) {
+        if (x.team !== team || x.drache >= 3) continue;
+        x.drache += 1;
+        const neu = heldMaxHp(x);
+        if (!x.tot) x.hp += neu - x.maxHp;
+        x.maxHp = neu;
+      }
     }
     return;
   }
   if (istHeld(e)) {
-    const gegner = w.helden[1 - e.sitz]!;
-    // Ein Kill ist es nur, wenn der Gegner beteiligt war; sonst hat einen der Turm oder der Yeti erwischt.
-    const kill = quelle === gegner.id || e.gejagt > 0;
+    // Ein Kill ist es nur, wenn ein gegnerischer Pinguin beteiligt war; sonst hat einen der Turm oder der Yeti erwischt.
+    const q = einheit(w, quelle);
+    const jaeger = q && istHeld(q) && q.team !== e.team ? q : e.gejagt > 0 ? einheit(w, e.gejagtVon) : null;
+    const gegner = jaeger && istHeld(jaeger) ? jaeger : null;
+    const kill = gegner !== null;
     e.tode += 1;
     // Je später die Runde, desto länger liegt man: Ein Kill öffnet dann ein Fenster zum Durchbruch.
     e.wiederUhr = Math.min(28, 5 + 1.2 * e.stufe + w.zeit / 60);
@@ -528,10 +696,22 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.geladen = 0;
     e.gefroren = 0;
     e.brennt = 0;
+    e.stumm = 0;
+    e.schwach = 0;
+    e.wurzel = 0;
+    e.wund = 0;
+    e.bann = 0;
     e.ziel = -1;
-    if (kill) {
+    if (gegner) {
       gegner.kills += 1;
+      gegner.muenzen += LOHN.kill;
       gibXp(w, gegner, 120 + 20 * e.stufe);
+      // Wer daneben stand, bekommt die Hälfte.
+      for (const mit of w.helden) {
+        if (mit === gegner || mit.team !== gegner.team || mit.tot || abstand(mit.x, mit.z, e.x, e.z) > XP_UMKREIS) continue;
+        mit.muenzen += LOHN.kill / 2;
+        gibXp(w, mit, (120 + 20 * e.stufe) / 2);
+      }
     }
     melde(w, E.heldTod, e.x, e.z, e.sitz, kill ? 1 : 0);
     pruefeEnde(w);
@@ -539,8 +719,11 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
   }
   if (e.id >= 10 && e.id < 18) {
     melde(w, E.turmFall, e.x, e.z, e.id, e.team);
-    const h = w.helden[1 - e.team];
-    if (h) gibXp(w, h, 60);
+    for (const h of w.helden) {
+      if (h.team === e.team) continue;
+      gibXp(w, h, 60);
+      h.muenzen += LOHN.turm;
+    }
     return;
   }
   if (e.id === 3 || e.id === 4) {
@@ -550,9 +733,17 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
 }
 
 /** Schaden zufügen. `quelle` ist die Kennung des Verursachers (−1 = niemand). */
-export function schade(w: Welt, e: Einheit, betrag: number, quelle: number): void {
-  if (e.tot || betrag <= 0 || w.ausgang) return;
+export function schade(w: Welt, e: Einheit, roh: number, quelle: number, art: Schadensart = 'angriff'): void {
+  if (e.tot || roh <= 0 || w.ausgang) return;
   if (istBau(e) && !angreifbar(w, e)) return;
+  let betrag = roh;
+  const von = einheit(w, quelle);
+  if (von && von.schwach > 0) betrag *= SCHWACH_FAKTOR;
+  if (e.wund > 0) betrag *= WUND_FAKTOR;
+  if (istHeld(e)) {
+    const ware = art === 'zauber' ? WARE.mantel : WARE.panzer;
+    betrag *= 1 - (WAREN[ware]!.jeStufe * e.waren[ware]!) / 100;
+  }
   let rest = betrag;
   if (istHeld(e)) {
     if (e.schild > 0) {
@@ -561,9 +752,10 @@ export function schade(w: Welt, e: Einheit, betrag: number, quelle: number): voi
       rest -= ab;
     }
     e.ruhe = 0;
-    const q = einheit(w, quelle);
+    const q = von;
     if (q && istHeld(q)) {
       e.gejagt = 8;
+      e.gejagtVon = q.id;
       q.turmZorn = 2.5;
     }
   }
@@ -572,6 +764,18 @@ export function schade(w: Welt, e: Einheit, betrag: number, quelle: number): voi
   e.hp -= rest;
   melde(w, E.treffer, e.x, e.z, e.id, Math.round(betrag));
   if (e.hp <= 0) stirb(w, e, quelle);
+}
+
+/**
+ * Trifft eine Fähigkeit dieses Ziel? Nein, wenn Spiegeleis sie abprallen lässt — dann ist der Panzer verbraucht,
+ * und sein Träger heilt sich. Jede Fähigkeit fragt hier, bevor sie Schaden macht oder einen Zustand setzt.
+ */
+function trifft(w: Welt, e: Einheit): boolean {
+  if (!istHeld(e) || e.bann <= 0) return true;
+  e.bann = 0;
+  e.hp = Math.min(e.maxHp, e.hp + e.bannHeil);
+  melde(w, E.geblockt, e.x, e.z, e.sitz);
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -637,7 +841,7 @@ function dreheZu(e: Einheit, x: number, z: number): void {
 // ---------------------------------------------------------------------------
 
 function schiesse(w: Welt, von: Einheit, art: GeschossArt, o: Partial<Geschoss>): Geschoss {
-  const g: Geschoss = { id: w.naechsteId++, art, team: von.team, quelle: von.id, x: von.x, z: von.z, dx: 0, dz: 1, tempo: 18, ziel: -1, rest: 0, schaden: 0, wert: 0, getroffen: [], ...o };
+  const g: Geschoss = { id: w.naechsteId++, art, team: von.team, quelle: von.id, x: von.x, z: von.z, dx: 0, dz: 1, tempo: 18, ziel: -1, rest: 0, schaden: 0, wert: 0, zauber: false, getroffen: [], ...o };
   w.geschosse.push(g);
   return g;
 }
@@ -674,10 +878,27 @@ function geschossSchritt(w: Welt, dt: number): void {
     const breit = g.art === 'lawine' ? 2.2 : 0.7;
     for (const e of gegner(w, g.team, true)) {
       if (g.getroffen.includes(e.id) || abstand(g.x, g.z, e.x, e.z) > breit + e.r) continue;
+      // Die Harpune fliegt über Vasallen hinweg: Sie sucht Pinguin oder Monster.
+      if (g.art === 'harpune' && istVasall(e)) continue;
       g.getroffen.push(e.id);
-      schade(w, e, g.schaden * (g.art === 'lawine' && e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), g.quelle);
-      if (g.art === 'zapfen') {
+      if (g.zauber && !trifft(w, e)) {
+        if (g.art !== 'lawine') {
+          g.rest = -1;
+          break;
+        }
+        continue;
+      }
+      schade(w, e, g.schaden * (g.art === 'lawine' && e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), g.quelle, g.zauber ? 'zauber' : 'angriff');
+      if (g.art === 'zapfen' || g.art === 'schnee') {
         e.langsam = Math.max(e.langsam, g.wert);
+        g.rest = -1;
+        break;
+      }
+      if (g.art === 'harpune') {
+        if (!e.tot) {
+          e.wurzel = Math.max(e.wurzel, g.wert);
+          e.wund = WUND_DAUER;
+        }
         g.rest = -1;
         break;
       }
@@ -725,14 +946,21 @@ export function lerne(w: Welt, h: Held, platz: number, option: number): boolean 
 
 /** Kann der Pinguin diesen Platz gerade wirken? */
 export function wurfBereit(h: Held, platz: number): boolean {
-  return !h.tot && h.betaeubt <= 0 && h.rang[platz]! > 0 && h.abkling[platz]! <= 0 && h.rutschUhr <= 0;
+  return !h.tot && h.betaeubt <= 0 && h.stumm <= 0 && h.rang[platz]! > 0 && h.abkling[platz]! <= 0 && h.rutschUhr <= 0;
 }
 
 /** Fähigkeit eines Platzes wirken. Prüft Abklingzeit, Reichweite und Ziel; gibt zurück, ob gewirkt wurde. */
 export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolean {
-  if (w.ausgang || !wurfBereit(h, platz)) return false;
+  if (w.ausgang) return false;
   const f = faehigkeit(platz, h.wahl[platz]!);
   if (!f) return false;
+  // Pinguin-Rutscher, zweiter Tipp: aufstehen.
+  if (f.id === 'rutscher' && h.rutschUhr > 0 && !h.tot) {
+    if (h.rutschUhr > RUTSCH_DAUER - 0.3) return false;
+    h.rutschUhr = 0;
+    return true;
+  }
+  if (!wurfBereit(h, platz)) return false;
   const i = h.rang[platz]! - 1;
   // Eisloch, zweiter Tipp: zurück zum Loch. Erst jetzt beginnt die eigentliche Abklingzeit.
   if (f.id === 'eisloch' && h.ankerUhr > 0) {
@@ -740,6 +968,8 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     h.z = h.ankerZ;
     loese(w, h, true);
     h.ankerUhr = 0;
+    // Das kalte Wasser tut gut: Der Rücksprung heilt (bei dieser Fähigkeit steht die Heilung im Feld `schaden`).
+    h.hp = Math.min(h.maxHp, h.hp + f.schaden[i]!);
     w.felder = w.felder.filter((x) => !(x.art === 'anker' && x.quelle === h.id));
     h.abkling[platz as 0 | 1 | 2] = f.abkling[i]!;
     melde(w, E.versetzt, h.x, h.z, h.sitz);
@@ -763,25 +993,65 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   let opfer: Einheit | null = null;
   if (f.zielart === 'einheit') {
     opfer = einheit(w, ziel.id);
-    if (!opfer || opfer.tot || opfer.team === h.team || istBau(opfer)) return false;
+    if (!opfer || opfer.tot || opfer.team === h.team || istBau(opfer) || istPosten(opfer) || !sieht(w, h.team, opfer)) return false;
     // Ein Meter Nachsicht: Das Ziel läuft, während der Finger tippt.
     if (abstand(h.x, h.z, opfer.x, opfer.z) > f.reichweite + opfer.r + 1) return false;
     dreheZu(h, opfer.x, opfer.z);
   } else if (f.zielart !== 'sofort') {
     h.rich = Math.atan2(nx, nz);
   }
-  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1);
+  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * stabFaktor(h);
   const wert = f.wert[i]!;
   switch (f.id) {
     case 'zap':
       melde(w, E.zap, px, pz, f.radius);
       for (const e of [...gegner(w, h.team, true)]) {
-        if (abstand(px, pz, e.x, e.z) > f.radius + e.r) continue;
-        schade(w, e, schaden, h.id);
+        if (abstand(px, pz, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
         if (e.tot) continue;
         e.geladen = wert;
-        e.betaeubt = Math.max(e.betaeubt, 0.25);
+        // Eine halbe Sekunde betäubt (Tom, 08.12.2026) — der Drache schüttelt die Hälfte ab.
+        e.betaeubt = Math.max(e.betaeubt, istMonster(e) && e.typ === 'drache' ? 0.25 : 0.5);
       }
+      break;
+    case 'schneeball':
+      schiesse(w, h, 'schnee', { dx: nx, dz: nz, tempo: 22, rest: f.reichweite, schaden, wert, zauber: true });
+      break;
+    case 'flossenhieb':
+      melde(w, E.ring, h.x, h.z, f.radius, 0);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(h.x, h.z, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) e.schwach = Math.max(e.schwach, wert);
+      }
+      break;
+    case 'maulsperre':
+      melde(w, E.ring, px, pz, f.radius, 1);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(px, pz, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) e.stumm = Math.max(e.stumm, wert);
+      }
+      break;
+    case 'spiegeleis':
+      h.bann = wert;
+      // Bei dieser Fähigkeit steht die Heilung im Feld `schaden` — ohne Drachen- und Stabaufschlag.
+      h.bannHeil = f.schaden[i]!;
+      melde(w, E.ring, h.x, h.z, 2.4, 2);
+      break;
+    case 'rutscher':
+      h.rutschUhr = RUTSCH_DAUER;
+      h.rutschX = nx * RUTSCH_TEMPO;
+      h.rutschZ = nz * RUTSCH_TEMPO;
+      h.rutschSchaden = schaden;
+      h.rutschStun = wert;
+      h.rutschGetroffen = [];
+      break;
+    case 'harpune':
+      schiesse(w, h, 'harpune', { dx: nx, dz: nz, tempo: 30, rest: f.reichweite, schaden, wert, zauber: true });
+      break;
+    case 'wirbel':
+      w.felder.push({ id: w.naechsteId++, art: 'wirbel', team: h.team as Team, quelle: h.id, x: h.x, z: h.z, r: f.radius, rich: 0, uhr: wert, dauer: wert, schaden, wert: 0 });
       break;
     case 'feuerfeld':
       w.felder.push({ id: w.naechsteId++, art: 'feuer', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: FEUER_DAUER, dauer: FEUER_DAUER, schaden, wert });
@@ -804,9 +1074,9 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
         // Abstand zur Blitzlinie: wie weit vorn (t) und wie weit seitlich (q).
         const t = (e.x - h.x) * nx + (e.z - h.z) * nz;
         const q = Math.abs((e.x - h.x) * nz - (e.z - h.z) * nx);
-        if (t < 0 || t > f.reichweite + e.r || q > 0.9 + e.r) continue;
+        if (t < 0 || t > f.reichweite + e.r || q > 0.9 + e.r || !trifft(w, e)) continue;
         const kombo = e.geladen > 0;
-        schade(w, e, schaden * (kombo ? 1 + wert / 100 : 1), h.id);
+        schade(w, e, schaden * (kombo ? 1 + wert / 100 : 1), h.id, 'zauber');
         e.geladen = 0;
       }
       break;
@@ -820,7 +1090,8 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       break;
     }
     case 'frostschock':
-      schade(w, opfer!, schaden, h.id);
+      if (!trifft(w, opfer!)) break;
+      schade(w, opfer!, schaden, h.id, 'zauber');
       if (!opfer!.tot) {
         // Der Drache schüttelt die halbe Betäubung ab.
         const dauer = istMonster(opfer!) && opfer!.typ === 'drache' ? wert / 2 : wert;
@@ -832,7 +1103,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       w.felder.push({ id: w.naechsteId++, art: 'brocken', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: 0.9, dauer: 0.9, schaden, wert });
       break;
     case 'lawine':
-      schiesse(w, h, 'lawine', { dx: nx, dz: nz, tempo: 16, rest: f.reichweite, schaden, wert });
+      schiesse(w, h, 'lawine', { dx: nx, dz: nz, tempo: 16, rest: f.reichweite, schaden, wert, zauber: true });
       break;
     case 'kaiser':
       h.kaiserUhr = KAISER_DAUER;
@@ -856,17 +1127,31 @@ function felderSchritt(w: Welt, dt: number): void {
         if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
         e.brennt = 1.5;
         // Schaden in Vierteln einer Sekunde: sonst blitzt jede Einheit 60-mal je Sekunde auf.
-        if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle);
+        if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle, 'zauber');
       }
       // Wer das Feld geworfen hat, heilt darin.
-      const h = w.helden[f.team]!;
-      if (!h.tot && abstand(f.x, f.z, h.x, h.z) <= f.r + h.r) h.hp = Math.min(h.maxHp, h.hp + f.wert * dt);
+      const h = einheit(w, f.quelle);
+      if (h && !h.tot && abstand(f.x, f.z, h.x, h.z) <= f.r + h.r) h.hp = Math.min(h.maxHp, h.hp + f.wert * dt);
+    }
+    if (f.art === 'wirbel') {
+      // Der Wirbel dreht sich um den, der ihn gerufen hat — und endet mit ihm.
+      const h = einheit(w, f.quelle);
+      if (!h || h.tot) f.uhr = 0;
+      else {
+        f.x = h.x;
+        f.z = h.z;
+      }
+      for (const e of [...gegner(w, f.team, true)]) {
+        if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
+        e.langsam = Math.max(e.langsam, 0.6);
+        if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle, 'zauber');
+      }
     }
     if (f.art === 'brocken' && f.uhr <= 0) {
       melde(w, E.brocken, f.x, f.z, f.r);
       for (const e of [...gegner(w, f.team, true)]) {
-        if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
-        schade(w, e, f.schaden * (e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), f.quelle);
+        if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r || !trifft(w, e)) continue;
+        schade(w, e, f.schaden * (e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), f.quelle, 'zauber');
         if (!e.tot) e.betaeubt = Math.max(e.betaeubt, f.wert);
       }
     }
@@ -884,20 +1169,35 @@ function felderSchritt(w: Welt, dt: number): void {
 // Pinguine
 // ---------------------------------------------------------------------------
 
+/** Beim Rutschen lenkt der Stick: Die Richtung dreht sich höchstens `RUTSCH_LENKEN` rad je Sekunde dorthin. */
+export function rutschLenken(h: Held, dt: number): void {
+  const e = h.eingabe;
+  if (Math.hypot(e.bx, e.bz) < 0.3) return;
+  const jetzt = Math.atan2(h.rutschX, h.rutschZ);
+  let d = Math.atan2(e.bx, e.bz) - jetzt;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  const neu = jetzt + Math.max(-RUTSCH_LENKEN * dt, Math.min(RUTSCH_LENKEN * dt, d));
+  h.rutschX = Math.sin(neu) * RUTSCH_TEMPO;
+  h.rutschZ = Math.cos(neu) * RUTSCH_TEMPO;
+}
+
 /** Das Ziel für den Grundangriff: das gewählte, sonst der Pinguin in Reichweite, sonst das Nächste. */
 function waehleZiel(w: Welt, h: Held): Einheit | null {
   const weit = HELD.reichweite;
   const gewaehlt = einheit(w, h.eingabe.zielId);
-  if (gewaehlt && !gewaehlt.tot && gewaehlt.team !== h.team && (!istBau(gewaehlt) || angreifbar(w, gewaehlt))) {
-    if (weite(h.x, h.z, gewaehlt) <= weit + (h.eingabe.angriff ? 4 : 0)) return gewaehlt;
+  if (gewaehlt && !gewaehlt.tot && gewaehlt.team !== h.team && sieht(w, h.team, gewaehlt) && (!istBau(gewaehlt) || angreifbar(w, gewaehlt))) {
+    if (weite(h.x, h.z, gewaehlt) <= weit + (h.eingabe.angriff ? NACHSETZEN : 0)) return gewaehlt;
   }
+  // Mit gehaltenem Knopf zählt auch, was knapp außer Reichweite steht: Der Pinguin läuft hin (heldSchritt).
+  const grenze = weit + (h.eingabe.angriff ? NACHSETZEN : 0);
   let best: Einheit | null = null;
   let bestD = Infinity;
   for (const e of ziele(w, h.team as Team, true)) {
     const d = weite(h.x, h.z, e);
-    if (d > weit) continue;
+    if (d > grenze) continue;
     // Der gegnerische Pinguin geht vor, Bauten und Eiswände kommen zuletzt — sonst schießt man auf den Turm, während man verprügelt wird.
-    const wert = d + (istHeld(e) ? -100 : istBau(e) || istMauer(e) ? 100 : 0);
+    const wert = d + (istHeld(e) ? -100 : istBau(e) || istMauer(e) ? 100 : istPosten(e) ? 50 : 0);
     if (wert < bestD) {
       bestD = wert;
       best = e;
@@ -924,7 +1224,9 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   }
   h.turmZorn = Math.max(0, h.turmZorn - dt);
   h.gejagt = Math.max(0, h.gejagt - dt);
+  h.bann = Math.max(0, h.bann - dt);
   h.ruhe += dt;
+  h.muenzen += LOHN.jeSekunde * dt;
 
   if (h.tot) {
     h.wiederUhr -= dt;
@@ -936,14 +1238,14 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
       h.hp = h.maxHp;
       h.x = ort.x;
       h.z = ort.z;
-      h.rich = h.sitz === 0 ? 0 : Math.PI;
+      h.rich = h.team === 0 ? 0 : Math.PI;
       melde(w, E.aufgestanden, h.x, h.z, h.sitz);
     }
     return;
   }
 
   // Erholung: am Brunnen schnell, sonst langsam und erst nach ein paar Sekunden Ruhe.
-  const b = BRUNNEN[h.sitz as Team];
+  const b = BRUNNEN[h.team as Team];
   if (abstand(h.x, h.z, b.x, b.z) <= BRUNNEN_RADIUS) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.25 * dt);
   else h.hp = Math.min(h.maxHp, h.hp + (h.ruhe > 5 ? 14 : 3) * dt);
   // Ein Tröpfeln Erfahrung, damit niemand auf Stufe 1 festhängt, der gerade nicht farmen kann.
@@ -952,19 +1254,37 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   h.bewegt = false;
   if (h.betaeubt > 0) return;
 
-  // Bauchrutscher: rammt, was im Weg ist. Den fernen Pinguin bewegt sein Gerät; hier zählt nur der Schaden.
+  // Pinguin-Rutscher: schlittert, lenkt mit dem Stick und rammt, was im Weg ist. Den fernen Pinguin bewegt sein
+  // Gerät; hier zählt nur der Aufprall.
   if (h.rutschUhr > 0) {
-    h.rutschUhr -= dt;
+    h.rutschUhr = Math.max(0, h.rutschUhr - dt);
     if (!h.fern) {
-      h.x += h.rutschX * dt;
-      h.z += h.rutschZ * dt;
-      loese(w, h, true);
+      rutschLenken(h, dt);
+      if (h.wurzel <= 0) {
+        h.x += h.rutschX * dt;
+        h.z += h.rutschZ * dt;
+        loese(w, h, true);
+      }
     }
-    for (const e of gegner(w, h.team, true)) {
-      if (h.rutschGetroffen.includes(e.id) || abstand(h.x, h.z, e.x, e.z) > 1.5 + e.r) continue;
+    h.rich = Math.atan2(h.rutschX, h.rutschZ);
+    for (const e of [...gegner(w, h.team, true)]) {
+      if (h.rutschGetroffen.includes(e.id) || abstand(h.x, h.z, e.x, e.z) > 1.3 + e.r) continue;
       h.rutschGetroffen.push(e.id);
-      schade(w, e, h.rutschSchaden, h.id);
+      if (!trifft(w, e)) {
+        h.rutschUhr = 0;
+        break;
+      }
+      // Vasallen kegelt er um und rutscht weiter (halber Schaden); an Pinguin oder Monster ist Schluss.
+      const gross = !istVasall(e);
+      schade(w, e, h.rutschSchaden * (gross ? 1 : 0.5), h.id, 'zauber');
+      if (!e.tot) e.betaeubt = Math.max(e.betaeubt, gross ? (istMonster(e) && e.typ === 'drache' ? h.rutschStun / 2 : h.rutschStun) : 0.3);
+      if (gross) {
+        melde(w, E.ring, e.x, e.z, 2.6, 3);
+        h.rutschUhr = 0;
+        break;
+      }
     }
+    // Vor einer Eiswand oder einem Turm bleibt er liegen: Es geht nicht weiter.
     h.bewegt = true;
     return;
   }
@@ -988,9 +1308,9 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
       }
       return;
     }
-    // Gewähltes Ziel knapp außer Reichweite: nachsetzen.
-    if (!h.fern && !laeuft) {
-      const t = tempoVon(h, HELD.tempo) * dt;
+    // Ziel knapp außer Reichweite: nachsetzen.
+    if (!h.fern && !laeuft && h.wurzel <= 0) {
+      const t = tempoVon(h, heldTempo(h)) * dt;
       h.x += Math.sin(h.rich) * t;
       h.z += Math.cos(h.rich) * t;
       loese(w, h, true);
@@ -998,9 +1318,9 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
       return;
     }
   }
-  if (laeuft && !h.fern) {
+  if (laeuft && !h.fern && h.wurzel <= 0) {
     const l = Math.min(1, Math.hypot(e.bx, e.bz));
-    const t = tempoVon(h, HELD.tempo) * dt * l;
+    const t = tempoVon(h, heldTempo(h)) * dt * l;
     const n = Math.hypot(e.bx, e.bz);
     h.x += (e.bx / n) * t;
     h.z += (e.bz / n) * t;
@@ -1038,7 +1358,8 @@ function vasallZiel(w: Welt, v: Vasall): number {
   let bestD = Infinity;
   for (const e of gegner(w, v.team, false)) {
     const d = abstand(v.x, v.z, e.x, e.z) - e.r;
-    if (d < SICHT && d < bestD) {
+    // Wer im Busch steht und nicht gesehen wird, den greifen auch Vasallen nicht an.
+    if (d < SICHT && d < bestD && sieht(w, v.team, e)) {
       bestD = d;
       best = e.id;
     }
@@ -1085,6 +1406,7 @@ function vasallSchritt(w: Welt, v: Vasall, dt: number): void {
       }
       return;
     }
+    if (v.wurzel > 0) return;
     const t = tempoVon(v, k.tempo) * dt;
     v.x += Math.sin(v.rich) * t;
     v.z += Math.cos(v.rich) * t;
@@ -1092,6 +1414,7 @@ function vasallSchritt(w: Welt, v: Vasall, dt: number): void {
     return;
   }
   v.ziel = -1;
+  if (v.wurzel > 0) return;
   const weg = wegVon(v.team as Team, v.lane);
   const p = weg[Math.min(v.weg, weg.length - 1)]!;
   if (abstand(v.x, v.z, p.x, p.z) < 1.2 && v.weg < weg.length - 1) v.weg += 1;
@@ -1131,10 +1454,10 @@ function turmSchritt(w: Welt, t: Turm): void {
   if (t.tot || t.angriffUhr > 0) return;
   const weit = TURM.reichweite;
   const inReichweite = (e: Einheit): boolean => !e.tot && abstand(t.x, t.z, e.x, e.z) - e.r <= weit;
-  const feind = w.helden[1 - t.team]!;
+  const feinde = w.helden.filter((h) => h.team !== t.team && inReichweite(h)).sort((a, b) => abstand(t.x, t.z, a.x, a.z) - abstand(t.x, t.z, b.x, b.z));
   let ziel: Einheit | null = null;
   // Wer den eigenen Pinguin unter dem Turm angreift, zieht das Feuer auf sich.
-  if (feind.turmZorn > 0 && inReichweite(feind)) ziel = feind;
+  ziel = feinde.find((h) => h.turmZorn > 0) ?? null;
   if (!ziel) {
     const altes = einheit(w, t.ziel);
     if (altes && altes.team !== t.team && inReichweite(altes) && !istHeld(altes)) ziel = altes;
@@ -1150,7 +1473,7 @@ function turmSchritt(w: Welt, t: Turm): void {
       }
     }
   }
-  if (!ziel && inReichweite(feind)) ziel = feind;
+  if (!ziel) ziel = feinde[0] ?? null;
   if (!ziel) {
     t.ziel = -1;
     t.folge = 0;
@@ -1207,6 +1530,7 @@ function monsterSchritt(w: Welt, m: Monster, dt: number): void {
     }
     return;
   }
+  if (m.wurzel > 0) return;
   const t = tempoVon(m, 4.2) * dt;
   m.x += Math.sin(m.rich) * t;
   m.z += Math.cos(m.rich) * t;
@@ -1220,6 +1544,10 @@ function uhren(e: Einheit, dt: number): void {
   e.geladen = Math.max(0, e.geladen - dt);
   e.gefroren = Math.max(0, e.gefroren - dt);
   e.brennt = Math.max(0, e.brennt - dt);
+  e.stumm = Math.max(0, e.stumm - dt);
+  e.schwach = Math.max(0, e.schwach - dt);
+  e.wurzel = Math.max(0, e.wurzel - dt);
+  e.wund = Math.max(0, e.wund - dt);
   e.angriffUhr = Math.max(0, e.angriffUhr - dt);
   e.betaeubt = Math.max(0, e.betaeubt - dt);
   e.langsam = Math.max(0, e.langsam - dt);
@@ -1240,6 +1568,12 @@ export function schritt(w: Welt, dt: number): void {
 function einSchritt(w: Welt, dt: number): void {
   if (w.ausgang) return;
   w.zeit += dt;
+  w.sichtUhr -= dt;
+  if (w.sichtUhr <= 0) {
+    // Zehnmal je Sekunde reicht: Niemand läuft in einer Zehntelsekunde aus dem Blick.
+    w.sichtUhr = 0.1;
+    rechneSicht(w);
+  }
   if (w.zeit >= w.naechsteWelle) {
     w.naechsteWelle += WELLE_TAKT;
     welle(w);
@@ -1258,6 +1592,7 @@ function einSchritt(w: Welt, dt: number): void {
     turmSchritt(w, t);
   }
   for (const n of w.nexus) uhren(n, dt);
+  for (const p of w.posten) uhren(p, dt);
   for (const m of w.monster) {
     uhren(m, dt);
     monsterSchritt(w, m, dt);

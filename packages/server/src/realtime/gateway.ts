@@ -82,10 +82,11 @@ const MOTIV_AB_MODULVERSION = 3;
 /** Obergrenze der Zahlen in einem Kartfunk: acht Karts zu je 40 Werten (client/src/minispiele/kart/funk.ts). */
 const KARTFUNK_WERTE = 8 * 40;
 /**
- * Obergrenze im Funk von BroLegends (seit dem 08.12.2026): Der Gastgeber funkt die ganze Welt — zwei Pinguine,
- * Bauten, bis zu 48 Vasallen zu je vier Zahlen, Dschungel, Geschosse, Felder (client/src/minispiele/brolegends/funk.ts).
+ * Obergrenze im Funk von BroLegends (seit dem 08.12.2026): Der Gastgeber funkt die ganze Welt — bis zu vier
+ * Pinguine (2 gegen 2) zu je 48 Zahlen, Bauten, bis zu 48 Vasallen, Dschungel, Geschosse, Felder
+ * (client/src/minispiele/brolegends/funk.ts, WERTE_MAX).
  */
-const BROLEGENDS_WERTE = 640;
+const BROLEGENDS_WERTE = 800;
 /** Kartfunk kommt planmaessig 15-mal je Sekunde; schneller ist kein Funk mehr. */
 const KARTFUNK_ABSTAND_MS = 40;
 

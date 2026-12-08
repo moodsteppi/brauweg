@@ -38,7 +38,10 @@ export interface BroLegendsRegeln {
 export const DEFAULT_REGELN: BroLegendsRegeln = { kills: KILL_ZIEL };
 
 export interface Ausgang {
-  /** Sitz des Siegers; `null` = ohne Sieger abgeschlossen (Frist, alle gegangen). */
+  /**
+   * Das Siegerteam als Sitz: 0 oder 1. Team = Sitz % 2 — im Duell ist das der Sitz des Siegers, im 2 gegen 2
+   * gewinnen die Sitze 0 und 2 oder 1 und 3. `null` = ohne Sieger abgeschlossen (Frist, alle gegangen).
+   */
   readonly sieger: number | null;
   /** Kills je Sitz. */
   readonly kills: readonly number[];
@@ -102,11 +105,13 @@ function vielleichtLos(p: BroLegendsPartie): BroLegendsPartie {
 
 /** Wirft, wenn die Meldung nicht zu einem echten Duell passt (siehe Dateikopf). */
 function pruefeEnde(p: BroLegendsPartie, a: Extract<BroLegendsAktion, { art: 'ende' }>): void {
-  if (!Number.isInteger(a.sieger) || a.sieger < 0 || a.sieger >= p.sitze) throw new Error('Sieger unbekannt');
+  if (a.sieger !== 0 && a.sieger !== 1) throw new Error('Sieger unbekannt');
   if (!Array.isArray(a.kills) || a.kills.length !== p.sitze) throw new Error('Kills passen nicht zu den Sitzen');
   for (const k of a.kills) if (typeof k !== 'number' || !Number.isInteger(k) || k < 0 || k > p.regeln.kills) throw new Error('Kills unglaubhaft');
   if (a.grund !== 'nexus' && a.grund !== 'kills') throw new Error('Grund unbekannt');
-  if (a.grund === 'kills' && a.kills[a.sieger] !== p.regeln.kills) throw new Error('Sieg nach Kills ohne genug Kills');
+  // Kills zählen je Team.
+  const team = a.kills.reduce((s: number, k, sitz) => s + (sitz % 2 === a.sieger ? k : 0), 0);
+  if (a.grund === 'kills' && team !== p.regeln.kills) throw new Error('Sieg nach Kills ohne genug Kills');
 }
 
 export function verarbeite(p: BroLegendsPartie, sitz: number, a: BroLegendsAktion): BroLegendsPartie {
@@ -128,12 +133,25 @@ export function verarbeite(p: BroLegendsPartie, sitz: number, a: BroLegendsAktio
   }
 }
 
-/** Wer geht, verliert: Der andere Sitz gewinnt, ob Mensch oder Bot. */
+/**
+ * Wer geht, verliert: Das andere Team gewinnt, ob Mensch oder Bot. Im 2 gegen 2 geht es weiter, solange im Team
+ * noch ein Mensch spielt (den Pinguin des Gegangenen übernimmt ein Bot auf dem Gerät des Gastgebers) — außer der
+ * Gegangene war der Gastgeber (kleinster menschlicher Sitz): Der rechnet die Welt, ohne ihn steht sie.
+ */
 export function ausstieg(p: BroLegendsPartie, sitz: number): BroLegendsPartie {
   if (p.ausgang || p.ausstiege.includes(sitz)) return p;
+  const warGastgeber = menschenVonAnfang(p)[0] === sitz;
   const q = { ...p, ausstiege: [...p.ausstiege, sitz], stand: p.stand + 1 };
-  const sieger = Array.from({ length: p.sitze }, (_, i) => i).find((s) => s !== sitz && !q.ausstiege.includes(s));
-  return { ...q, ausgang: { sieger: sieger ?? null, kills: Array.from({ length: p.sitze }, () => 0), grund: 'aufgabe' } };
+  const nochImTeam = menschen(q).some((s) => s % 2 === sitz % 2);
+  if (nochImTeam && !warGastgeber) return q;
+  return { ...q, ausgang: { sieger: 1 - (sitz % 2), kills: Array.from({ length: p.sitze }, () => 0), grund: 'aufgabe' } };
+}
+
+/** Alle menschlichen Sitze, auch die schon gegangenen — der kleinste ist der Gastgeber. */
+function menschenVonAnfang(p: BroLegendsPartie): number[] {
+  const r: number[] = [];
+  for (let s = 0; s < p.sitze; s += 1) if (!p.botSitze.includes(s)) r.push(s);
+  return r;
 }
 
 /** Sicherheitsnetz der Plattform: Vor dem Start geht es ohne den Säumigen los, danach endet das Duell ohne Sieger. */

@@ -11,9 +11,12 @@
  * zwischendurch ein Lager im eigenen Dschungel.
  */
 
-import { faehigkeit, PLATZ_AB } from './faehigkeiten';
+import { faehigkeit, optionen, PLATZ_AB } from './faehigkeiten';
+import { sieht } from './blick';
+import { POSTEN, WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, lerne, weite, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, stellePosten, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -27,10 +30,33 @@ export interface Botkopf {
   bau: [number, number, number];
   /** Lager, das er gerade angeht, −1 = keins. */
   lager: number;
+  /** In dieser Reihenfolge kauft er ein (Waren-Kennungen, je Durchgang eine Stufe). */
+  einkauf: number[];
 }
 
 export function neuerBot(w: Welt): Botkopf {
-  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, bau: [Math.floor(zufall(w) * 3), Math.floor(zufall(w) * 3), Math.floor(zufall(w) * 3)], lager: -1 };
+  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, bau: [Math.floor(zufall(w) * optionen(0).length), Math.floor(zufall(w) * optionen(1).length), Math.floor(zufall(w) * optionen(2).length)], lager: -1, einkauf: mische(w, WAREN.map((_, i) => i)) };
+}
+
+function mische(w: Welt, a: number[]): number[] {
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(zufall(w) * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** Einkaufen, wenn der Laden offen hat: reihum die billigste nächste Stufe, solange das Geld reicht. */
+function kaufeEin(w: Welt, h: Held, k: Botkopf): void {
+  if (!ladenOffen(h)) return;
+  // Ein Wachposten für unterwegs, sobald das Geld auch noch für Ausrüstung reicht.
+  if (h.posten === 0 && w.zeit > 45 && h.muenzen >= POSTEN.preis + 120) kaufePosten(w, h);
+  for (let runde = 0; runde < 8; runde += 1) {
+    const stufe = Math.min(...h.waren);
+    if (stufe >= WAREN_STUFEN || h.muenzen < warenPreis(stufe)) return;
+    const ware = k.einkauf.find((i) => h.waren[i] === stufe);
+    if (ware === undefined || !kaufe(w, h, ware)) return;
+  }
 }
 
 const TURM_WEIT = 8.5;
@@ -46,15 +72,17 @@ function turmGefahr(w: Welt, h: Held, x: number, z: number): boolean {
   return false;
 }
 
+/** Auf ein Ziel zulaufen — um die Felsen des Dschungels herum (kern/pfad.ts). */
 function laufe(h: Held, x: number, z: number): void {
-  const dx = x - h.x;
-  const dz = z - h.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 0.6) {
+  if (Math.hypot(x - h.x, z - h.z) < 0.6) {
     h.eingabe.bx = 0;
     h.eingabe.bz = 0;
     return;
   }
+  const p = naechsterSchritt(h.x, h.z, x, z);
+  const dx = p.x - h.x;
+  const dz = p.z - h.z;
+  const d = Math.hypot(dx, dz) || 1;
   h.eingabe.bx = dx / d;
   h.eingabe.bz = dz / d;
 }
@@ -70,8 +98,7 @@ function laneDruck(w: Welt, h: Held, lane: number): number {
     if (v.team !== h.team) druck += 1 + tief * 4;
     else druck += 0.3;
   }
-  const feind = w.helden[1 - h.sitz]!;
-  if (!feind.tot && Math.sign(feind.x) === (lane === 0 ? -1 : 1) && Math.abs(feind.x) > 9) druck += 2;
+  for (const feind of w.helden) if (feind.team !== h.team && !feind.tot && Math.sign(feind.x) === (lane === 0 ? -1 : 1) && Math.abs(feind.x) > 9) druck += 2;
   return druck;
 }
 
@@ -126,6 +153,22 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
         // Zwischen sich und den Gegner: Er brennt, der Bot heilt.
         if (d < f.reichweite + 2 && wirke(w, h, platz, { x: (h.x + ziel.x * 2) / 3, z: (h.z + ziel.z * 2) / 3, id: -1 })) return true;
         continue;
+      case 'flossenhieb':
+      case 'wirbel':
+        // Nur aus der Nähe: Der Schlag geht um den Bot herum.
+        if (d < f.radius - 0.5 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'spiegeleis':
+        // Vor dem Schlagabtausch aufsetzen, wenn der Gegner etwas zu werfen hat.
+        if (istHeld(ziel) && d < 11 && ziel.abkling.some((a, p) => ziel.rang[p]! > 0 && a <= 0.5) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'harpune':
+        if (!istHeld(ziel) || d > f.reichweite - 2) continue;
+        break;
+      case 'rutscher':
+        // Auf den Gegner zu schlittern, wenn er in Rutschweite ist und der Weg sich lohnt.
+        if (!istHeld(ziel) || d > 16 || d < 3) continue;
+        break;
       case 'blitz':
         // Auf Aufgeladene sofort; sonst nur, wenn der Zap nicht gleich wieder da ist.
         if (d > f.reichweite) continue;
@@ -161,6 +204,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   e.angriff = false;
   e.zielId = -1;
   punkteVerteilen(w, h, k);
+  kaufeEin(w, h, k);
   if (h.tot) {
     e.bx = 0;
     e.bz = 0;
@@ -169,9 +213,14 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     return;
   }
   const anteil = h.hp / h.maxHp;
-  const feind = w.helden[1 - h.sitz]!;
-  const feindD = feind.tot ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
-  const brunnen = BRUNNEN[h.sitz as Team];
+  // Der Gegner, um den es geht: der nächste lebende gegnerische Pinguin, den das Team sieht. Wen er nicht sieht
+  // (hinter Felsen, im Busch), für den gibt es keinen Plan — wie bei einem Menschen.
+  const feinde = w.helden.filter((x) => x.team !== h.team);
+  const feind = feinde.filter((x) => !x.tot && sieht(w, h.team, x)).sort((a, b) => abstand(h.x, h.z, a.x, a.z) - abstand(h.x, h.z, b.x, b.z))[0] ?? feinde[0]!;
+  const feindD = feind.tot || !sieht(w, h.team, feind) ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
+  // Wachposten stellen: vor den eigenen Türmen, wo noch keiner des Teams steht — am Rand zum Dschungel.
+  if (h.posten > 0 && Math.abs(h.z) < 16 && !w.posten.some((p) => p.team === h.team && abstand(p.x, p.z, h.x, h.z) < 18)) stellePosten(w, h, h.x * 0.6, h.z);
+  const brunnen = BRUNNEN[h.team as Team];
 
   // 1. Rückzug
   if (anteil < 0.28) k.flucht = true;
@@ -202,7 +251,9 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
       werfe(w, h, feind, false);
       e.angriff = true;
       e.zielId = feind.id;
-      if (feindD > weit - 0.5) laufe(h, feind.x, feind.z);
+      // Wer einen Rundumschlag bereit hat (Flossenhieb, Eiswirbel), geht dafür nah heran.
+      const nah = [0, 1, 2].some((p) => wurfBereit(h, p) && ['flossenhieb', 'wirbel'].includes(faehigkeit(p, h.wahl[p]!)?.id ?? ''));
+      if (feindD > (nah ? 3 : weit - 0.5)) laufe(h, feind.x, feind.z);
       else {
         e.bx = 0;
         e.bz = 0;
@@ -217,7 +268,10 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   if (k.laneUhr <= 0) {
     const a = laneDruck(w, h, 0);
     const b = laneDruck(w, h, 1);
-    const neu = a > b + 1.5 ? 0 : b > a + 1.5 ? 1 : k.lane;
+    // Zu zweit teilt man sich auf: Der Bot nimmt die Lane, auf der sein Partner nicht steht (zwei Bots: fest nach Sitz).
+    const partner = w.helden.find((x) => x.team === h.team && x !== h);
+    const geteilt = !partner ? -1 : partner.bot ? (h.sitz < partner.sitz ? 0 : 1) : partner.tot || Math.abs(partner.x) < 9 ? -1 : partner.x < 0 ? 1 : 0;
+    const neu = geteilt >= 0 ? geteilt : a > b + 1.5 ? 0 : b > a + 1.5 ? 1 : k.lane;
     if (neu !== k.lane) k.lager = -1;
     k.lane = neu;
     k.laneUhr = 10;
@@ -235,7 +289,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     }
   }
   if (!ziel) {
-    for (const t of [...w.tuerme, w.nexus[1 - h.sitz]!]) {
+    for (const t of [...w.tuerme, w.nexus[1 - h.team]!]) {
       if (t.team === h.team || !angreifbar(w, t)) continue;
       if (abstand(h.x, h.z, t.x, t.z) - t.r <= weit + 3 && !turmGefahr(w, h, t.x, t.z - (h.team === 0 ? 1 : -1) * (weit - 1))) ziel = t;
     }

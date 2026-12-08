@@ -8,11 +8,12 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, Color, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D } from 'three';
 
-import { FAEHIGKEITEN } from '../kern/faehigkeiten';
+import { FAEHIGKEITEN, ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { abstand } from '../kern/karte';
-import { E, type Welt, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
+import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
 import { klang } from '../klang';
 import { TEAMFARBE, type Zielhilfe } from '../zielhilfe';
+import { zeige } from './sichtbar';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -31,6 +32,8 @@ const GESCHOSS = {
   zapfen: { farbe: '#7fe3ff', gross: 0.5, hoch: 1.2 },
   fisch: { farbe: '#ff9d4a', gross: 0.42, hoch: 1.3 },
   lawine: { farbe: '#ffffff', gross: 2.3, hoch: 1.6 },
+  schnee: { farbe: '#f4fbff', gross: 0.62, hoch: 1.3 },
+  harpune: { farbe: '#7fe3ff', gross: 0.5, hoch: 1.5 },
 } as const;
 
 export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
@@ -47,6 +50,7 @@ export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
       stelle.rotation.set(0, Math.atan2(g.dx, g.dz), g.art === 'lawine' ? s.clock.elapsedTime * 6 : 0);
       // Zapfen und Fisch sind länglich; die Lawine ein breiter, flacher Wulst.
       if (g.art === 'zapfen' || g.art === 'fisch') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
+      else if (g.art === 'harpune') stelle.scale.set(k.gross * 0.55, k.gross * 0.55, k.gross * 6);
       else if (g.art === 'lawine') stelle.scale.set(k.gross * 1.25, k.gross * 0.75, k.gross * 0.8);
       else stelle.scale.setScalar(k.gross);
       stelle.updateMatrix();
@@ -76,6 +80,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
   const feuer = useRef<(Group | null)[]>([]);
   const brocken = useRef<(Group | null)[]>([]);
   const anker = useRef<(Group | null)[]>([]);
+  const wirbel = useRef<(Group | null)[]>([]);
   const steine = useRef<(Mesh | null)[]>([]);
   const ringe = useRef<(Mesh | null)[]>([]);
   useFrame((s) => {
@@ -93,6 +98,14 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
       fe.visible = f.art === 'feuer';
       b.visible = f.art === 'brocken';
       a.visible = f.art === 'anker';
+      const wi = wirbel.current[i]!;
+      wi.visible = f.art === 'wirbel';
+      if (f.art === 'wirbel') {
+        // Der Wirbel dreht sich und atmet; am Ende fällt er in sich zusammen.
+        wi.rotation.y = -s.clock.elapsedTime * 5;
+        wi.scale.setScalar(f.r * Math.min(1, f.uhr / 0.4) * (0.94 + Math.sin(s.clock.elapsedTime * 9) * 0.06));
+        continue;
+      }
       if (f.art === 'feuer') {
         // Flammen lodern: jede Flamme atmet in ihrem eigenen Takt; am Ende sinkt das Feld zusammen.
         const aus = Math.min(1, f.uhr / 0.4);
@@ -166,6 +179,27 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
               <icosahedronGeometry args={[1, 0]} />
               <meshStandardMaterial color="#d8f1ff" flatShading roughness={0.3} />
             </mesh>
+          </group>
+          {/* Eiswirbel: ein Kranz aus Eissplittern, der um den Pinguin jagt. */}
+          <group
+            ref={(g) => {
+              wirbel.current[i] = g;
+            }}
+          >
+            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
+              <ringGeometry args={[0.55, 1, 48]} />
+              <meshBasicMaterial color="#a9e4ff" transparent opacity={0.28} depthWrite={false} />
+            </mesh>
+            {Array.from({ length: 14 }, (_, j) => {
+              const w = (j / 14) * Math.PI * 2;
+              const d = 0.6 + (j % 3) * 0.17;
+              return (
+                <mesh key={j} position={[Math.cos(w) * d, 0.25 + (j % 4) * 0.12, Math.sin(w) * d]} rotation={[0.5, -w, 0.9]} scale={[0.05, 0.16, 0.05]}>
+                  <octahedronGeometry args={[1, 0]} />
+                  <meshStandardMaterial color="#e8f7ff" emissive="#7fd6ff" emissiveIntensity={0.6} flatShading />
+                </mesh>
+              );
+            })}
           </group>
           {/* Eisloch: dunkles Wasser im Eis, darum ein Ring in Teamfarbe — beide sehen, wohin der andere zurückkann. */}
           <group
@@ -307,9 +341,12 @@ export function Blitze({ welt }: { welt: WeltRef }): React.JSX.Element {
 }
 
 const KOMBOMARKEN_MAX = 40;
-const GELADEN = new Color('#ffe94d');
-const GEFROREN = new Color('#7fe3ff');
-const BRENNT = new Color('#ff7a2a');
+const MARKENFARBEN = new Map<Zustand, Color>();
+function markenfarbe(z: Zustand): Color {
+  let f = MARKENFARBEN.get(z);
+  if (!f) MARKENFARBEN.set(z, (f = new Color(ZUSTAENDE[z].farbe)));
+  return f;
+}
 
 /** Kombo-Marken über den Köpfen: gelb aufgeladen, hellblau gefroren, orange in Brand — so sieht man, worauf die zweite Fähigkeit lohnt. */
 export function Kombomarken({ welt }: { welt: WeltRef }): React.JSX.Element {
@@ -319,9 +356,10 @@ export function Kombomarken({ welt }: { welt: WeltRef }): React.JSX.Element {
     if (!m) return;
     const w = welt.current;
     let n = 0;
-    const setze = (e: { x: number; z: number; r: number; tot: boolean; geladen: number; gefroren: number; brennt: number }, hoch: number): void => {
-      if (e.tot || n >= KOMBOMARKEN_MAX) return;
-      const f = e.geladen > 0 ? GELADEN : e.gefroren > 0 ? GEFROREN : e.brennt > 0 ? BRENNT : null;
+    const setze = (e: Einheit, hoch: number): void => {
+      if (e.tot || n >= KOMBOMARKEN_MAX || !zeige(w, e)) return;
+      const z = zustaende(e)[0];
+      const f = z ? markenfarbe(z) : null;
       if (!f) return;
       stelle.position.set(e.x, hoch + Math.sin(s.clock.elapsedTime * 8 + e.x) * 0.15, e.z);
       stelle.rotation.set(0, s.clock.elapsedTime * 4, 0);
@@ -331,8 +369,7 @@ export function Kombomarken({ welt }: { welt: WeltRef }): React.JSX.Element {
       m.setColorAt(n, f);
       n += 1;
     };
-    for (const h of w.helden) setze(h, 5.4);
-    for (const x of w.monster) setze(x, x.typ === 'drache' ? 7 : 4.6);
+    // Pinguine und Monster tragen ihre Zustände als Wort (Zustandsschilder); Vasallen bekommen nur die Farbe.
     for (const v of w.vasallen) setze(v, 2.7);
     m.count = n;
     m.instanceMatrix.needsUpdate = true;
@@ -392,9 +429,9 @@ export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React
           if (nah) neu(e.x, e.z, 0.3, 1.5, 0.35, '#cfe6f5');
           break;
         case E.heldTod:
-          neu(e.x, e.z, 0.5, 5, 0.7, TEAMFARBE[e.a as 0 | 1]);
+          neu(e.x, e.z, 0.5, 5, 0.7, TEAMFARBE[(e.a % 2) as 0 | 1]);
           if (e.a === ich) klang.tod();
-          else if (e.b === 1) klang.kill();
+          else if (e.b === 1 && e.a % 2 !== ich % 2) klang.kill();
           break;
         case E.turmFall:
           neu(e.x, e.z, 1, 7, 0.9, '#ffd28a');
@@ -439,6 +476,19 @@ export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React
           break;
         case E.mauerFall:
           if (nah) neu(e.x, e.z, 0.5, 4, 0.5, '#c4ecff');
+          break;
+        case E.ring:
+          neu(e.x, e.z, 0.4, e.a, 0.35, RINGFARBEN[e.b] ?? '#ffffff');
+          neu(e.x, e.z, 0.2, e.a * 0.7, 0.25, '#ffffff');
+          break;
+        case E.geblockt:
+          neu(e.x, e.z, 2.6, 0.6, 0.35, '#e8f7ff');
+          neu(e.x, e.z, 0.5, 4, 0.5, '#ffffff');
+          if (nah) klang.blitz();
+          break;
+        case E.kauf:
+          neu(e.x, e.z, 0.4, 2.6, 0.5, '#ffd23f');
+          if (e.a === ich) klang.stufe();
           break;
         case E.versetzt:
           neu(e.x, e.z, 0.4, 3, 0.45, '#6fd0ff');
@@ -537,7 +587,7 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
     if (m) {
       let n = 0;
       if (an && z.zielart === 'einheit') {
-        for (const e of ziele(w, ich as 0 | 1, false)) {
+        for (const e of ziele(w, (ich % 2) as 0 | 1, false)) {
           if (n >= MARKEN_MAX || istBau(e) || istMauer(e) || abstand(h.x, h.z, e.x, e.z) > z.reichweite + e.r + 1) continue;
           const gewaehlt = e.id === z.ziel;
           stelle.position.set(e.x, 0.13, e.z);
@@ -565,7 +615,7 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
     if (turm.current) {
       // Der Schussring des nächsten Gegnerturms, sobald man ihm nahe kommt — so sieht man, wo es wehtut.
       let nah: { x: number; z: number } | null = null;
-      for (const t of w.tuerme) if (t.team !== ich && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite()) nah = t;
+      for (const t of w.tuerme) if (t.team !== ich % 2 && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite()) nah = t;
       turm.current.visible = !!nah && !h.tot;
       if (nah) turm.current.position.set(nah.x, 0.09, nah.z);
     }

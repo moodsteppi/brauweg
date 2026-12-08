@@ -71,12 +71,12 @@ test('BroLegends funkt über denselben Kanal: die Welt des Gastgebers kommt beim
   });
   a.passive = true;
   b.passive = true;
-  a.join(table.id, 1, 'brolegends');
-  b.join(table.id, 1, 'brolegends');
+  a.join(table.id, 2, 'brolegends');
+  b.join(table.id, 2, 'brolegends');
   await a.waitFor(() => a.lastView !== null, 'Partiebeginn bei Anna', 30_000);
   await b.waitFor(() => b.lastView !== null, 'Partiebeginn bei Bert', 30_000);
 
-  // 500 Zahlen: mehr als die 320 des Kartrennens, weniger als die 640 von BroLegends.
+  // 500 Zahlen: mehr als die 320 des Kartrennens, weniger als die 800 von BroLegends.
   const welt = Array.from({ length: 500 }, (_, i) => i);
   a.raw({ v: ENVELOPE_VERSION, game: 'brolegends', type: 'kartfunk', tableId: table.id, zeit: 12, d: welt, e: [[1, 2, 3, 4, 5]] });
   await b.waitFor(() => b.messages('kartfunk').length > 0, 'Funk bei Bert', 30_000);

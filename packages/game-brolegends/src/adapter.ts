@@ -40,7 +40,8 @@ export interface BroLegendsView {
   readonly ausgang: Ausgang | null;
 }
 
-const SITZE = [2] as const;
+/** 2 = Duell, 4 = 2 gegen 2 (Team = Sitz % 2: Sitze 0 und 2 gegen 1 und 3). */
+const SITZE = [2, 4] as const;
 
 const meta: GameMeta = {
   id: 'brolegends',
@@ -63,8 +64,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * 1: erste Fassung (08.12.2026). ERHÖHEN, sobald sich Spielkern oder
    * Funkformat so ändern, dass zwei Geräte verschiedener Stände nicht mehr
    * dasselbe Duell sehen.
+   * 2: Laden, Zustände, 15 Fähigkeiten, 2 gegen 2 — der Funk trägt mehr Zahlen je Pinguin (08.12.2026).
    */
-  protocolVersion: 1,
+  protocolVersion: 2,
 
   defaultConfig: () => DEFAULT_REGELN,
 
@@ -112,8 +114,8 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
     return Array.from({ length: p.sitze }, (_, sitz) => ({
       seat: sitz,
       points: p.ausgang?.kills[sitz] ?? 0,
-      // Ohne Sieger (Frist) teilen sich beide Platz 1.
-      place: sieger === null || sieger === sitz ? 1 : 2,
+      // Ohne Sieger (Frist) teilen sich alle Platz 1. Der Sieger ist ein Team: alle Sitze mit derselben Parität.
+      place: sieger === null || sieger % 2 === sitz % 2 ? 1 : 2,
       left: p.ausstiege.includes(sitz),
     }));
   },

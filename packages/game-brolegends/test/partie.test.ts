@@ -66,3 +66,36 @@ describe('BroLegends: Ausgang', () => {
     assert.deepEqual(brolegends.standings(p).map((x) => x.place), [1, 1]);
   });
 });
+
+describe('BroLegends: 2 gegen 2', () => {
+  const vier = (bots: number[] = []): BroLegendsPartie => {
+    let p = brolegends.createParty({ config: DEFAULT_REGELN, seats: 4, rounds: 1, seed: 7, botSeats: bots });
+    for (let s = 0; s < 4; s += 1) if (!bots.includes(s)) p = brolegends.act(p, s, { art: 'bereit' });
+    return p;
+  };
+
+  it('nimmt zwei und vier Sitze an, drei nicht', () => {
+    assert.deepEqual(brolegends.validateConfig(DEFAULT_REGELN, 4, 1), []);
+    assert.equal(brolegends.validateConfig(DEFAULT_REGELN, 3, 1).length, 1);
+    assert.equal(vier().gestartet, true);
+  });
+
+  it('der Sieger ist ein Team: Sitze 0 und 2 gegen 1 und 3, Kills zählen zusammen', () => {
+    const p = vier();
+    assert.throws(() => brolegends.act(p, 0, { art: 'ende', sieger: 0, kills: [3, 0, 3, 0], grund: 'kills' }), /genug Kills/);
+    assert.throws(() => brolegends.act(p, 0, { art: 'ende', sieger: 2, kills: [0, 0, 0, 0], grund: 'nexus' }), /Sieger/);
+    const q = brolegends.act(p, 0, { art: 'ende', sieger: 1, kills: [1, 3, 2, KILL_ZIEL - 3], grund: 'kills' });
+    assert.deepEqual(brolegends.standings(q).map((x) => x.place), [2, 1, 2, 1]);
+  });
+
+  it('geht ein Mitspieler, läuft es weiter; geht der Letzte eines Teams oder der Gastgeber, gewinnt das andere Team', () => {
+    // Sitz 2 geht: Sitz 0 spielt im selben Team weiter.
+    const p = brolegends.markLeft(vier(), 2);
+    assert.equal(p.ausgang, null);
+    assert.equal(brolegends.markLeft(p, 0).ausgang?.sieger, 1);
+    // Sitz 1 ist mit einem Bot im Team: Geht er, ist das Team ohne Mensch.
+    assert.equal(brolegends.markLeft(vier([3]), 1).ausgang?.sieger, 0);
+    // Der Gastgeber (kleinster menschlicher Sitz) geht: Die Welt steht, das andere Team gewinnt.
+    assert.equal(brolegends.markLeft(vier(), 0).ausgang?.sieger, 1);
+  });
+});

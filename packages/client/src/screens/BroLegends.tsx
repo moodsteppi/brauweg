@@ -23,12 +23,15 @@ import { useTable } from '../useTable';
 import { Allein, Endblatt, Regeln } from '../minispiele/brolegends/Allein';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
-import { type Welt, erzeugeWelt, lerne, schritt, wirke } from '../minispiele/brolegends/kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, wirke } from '../minispiele/brolegends/kern/welt';
 import { klang, klangWecken } from '../minispiele/brolegends/klang';
 import type { BroLegendsSicht } from '../minispiele/brolegends/sicht';
 import { Spielbild, type Steuerung } from '../minispiele/brolegends/Spielbild';
 import { TEAMFARBE } from '../minispiele/brolegends/zielhilfe';
 import stil from '../minispiele/brolegends/brolegends.module.css';
+
+/** Kills eines Teams aus der Meldung je Sitz. */
+const summe = (kills: readonly number[], team: number): number => kills.reduce((s, k, sitz) => s + (sitz % 2 === team ? k : 0), 0);
 
 function Huelle({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <div className={stil.huelle}>{children}</div>;
@@ -36,16 +39,16 @@ function Huelle({ children }: { children: React.ReactNode }): React.JSX.Element 
 
 export function BroLegends({ startTisch = null, onBack, kontoId, name, figur }: { startTisch?: string | null; onBack: () => void; kontoId?: string; name?: string; figur?: string }): React.JSX.Element {
   const [tischId, setTischId] = useState(startTisch);
-  const [allein, setAllein] = useState(false);
+  const [allein, setAllein] = useState<null | 2 | 4>(null);
   useEffect(() => {
     if (startTisch) setTischId(startTisch);
   }, [startTisch]);
   if (tischId) return <NetzDuell key={tischId} tableId={tischId} kontoId={kontoId} onBack={onBack} />;
-  if (allein) return <Allein {...(name ? { name } : {})} {...(figur ? { figur } : {})} onZurueck={() => setAllein(false)} />;
-  return <Menue onBack={onBack} onTisch={setTischId} onAllein={() => setAllein(true)} />;
+  if (allein) return <Allein {...(name ? { name } : {})} {...(figur ? { figur } : {})} zuViert={allein === 4} onZurueck={() => setAllein(null)} />;
+  return <Menue onBack={onBack} onTisch={setTischId} onAllein={setAllein} />;
 }
 
-function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id: string) => void; onAllein: () => void }): React.JSX.Element {
+function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id: string) => void; onAllein: (sitze: 2 | 4) => void }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -83,7 +86,7 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
   return (
     <Huelle>
       <div className={stil.blatt}>
-        <p className={stil.oben}>Pinguin gegen Pinguin · 2 Lanes · 5–8 Minuten</p>
+        <p className={stil.oben}>Pinguin gegen Pinguin · 1 gegen 1 oder 2 gegen 2</p>
         <h1>BroLegends</h1>
         {fehler && (
           <p className={stil.fehler} role="alert">
@@ -102,10 +105,23 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
           disabled={gesperrt}
           onClick={() => {
             klangWecken();
-            onAllein();
+            onAllein(2);
           }}
         >
           Gegen den Bot
+        </button>
+        <button
+          type="button"
+          className={stil.zweit}
+          data-einstieg="allein-vier"
+          disabled={gesperrt}
+          onClick={() => {
+            klangWecken();
+            onAllein(4);
+          }}
+        >
+          2 gegen 2 mit Bots
+          <small>Du und ein Bot gegen zwei Bots</small>
         </button>
         <button type="button" className={stil.zweit} data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(undefined)}>
           Gegner suchen
@@ -114,7 +130,11 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
         {/* Kein config: Der Regelsatz kommt aus dem Modul (CLAUDE.md, „Was das Modul weiß, schreibt der Client nicht ab"). */}
         <button type="button" className={stil.zweit} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 2, rounds: 1, visibility: 'public' })).id)}>
           Freund herausfordern
-          <small>Du bekommst einen Tischcode zum Weitergeben</small>
+          <small>1 gegen 1 — du bekommst einen Tischcode zum Weitergeben</small>
+        </button>
+        <button type="button" className={stil.zweit} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 4, rounds: 1, visibility: 'public' })).id)}>
+          2 gegen 2 mit Freunden
+          <small>Vier Plätze mit Tischcode — freie Plätze füllst du mit Bots</small>
         </button>
         <form
           className={stil.code}
@@ -178,6 +198,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
   const [, setStand] = useState(0);
   const gemeldet = useRef(false);
   const geklungen = useRef(false);
+  const ausstiegeRef = useRef<readonly number[]>([]);
 
   useEffect(() => {
     void api
@@ -192,10 +213,11 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
 
   // Die Welt einmal aufbauen, sobald Sicht, eigener Sitz und Sitzliste da sind.
   if (!rolle.current && sicht && ich !== null && seats.length > 0) {
-    const menschen = [0, 1].filter((s) => !sicht.botSitze.includes(s));
+    const sitze = Array.from({ length: sicht.sitze }, (_, i) => i);
+    const menschen = sitze.filter((s) => !sicht.botSitze.includes(s));
     const vom = menschen[0] ?? 0;
     const binGastgeber = ich === vom;
-    const anderer = 1 - ich;
+    const gaeste = menschen.filter((s) => s !== ich);
     const namenlos = seats.filter((s) => s.isBot && !s.displayName).map((s) => s.seat);
     const angabe = (i: number): { name: string; figur: string; bot: boolean; fern: boolean } => {
       const s = seats.find((x) => x.seat === i);
@@ -209,13 +231,13 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         fern: binGastgeber && i !== ich && !bot,
       };
     };
-    const w = erzeugeWelt(sicht.saat, [angabe(0), angabe(1)], sicht.killZiel);
+    const w = erzeugeWelt(sicht.saat, sitze.map(angabe), sicht.killZiel);
     const anschluss = { funke: (zeit: number, d: readonly number[], e: readonly (readonly number[])[]) => netzRef.current.sendeFunk(zeit, d, e) };
     welt.current = w;
     rolle.current = {
       welt: w,
       vom,
-      gastgeber: binGastgeber && !sicht.botSitze.includes(anderer) ? new Gastgeber(anderer, anschluss) : null,
+      gastgeber: binGastgeber && gaeste.length > 0 ? new Gastgeber(gaeste, anschluss) : null,
       gast: binGastgeber ? null : new Gast(ich, anschluss),
       bots: binGastgeber ? sicht.botSitze.map((sitz) => ({ sitz, kopf: neuerBot(w) })) : [],
     };
@@ -231,6 +253,15 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         if (r.gast) r.gast.takt(w, dt);
         else {
           r.gastgeber?.vorSchritt(w, dt);
+          // Wer im 2 gegen 2 geht, dessen Pinguin spielt ab da ein Bot weiter (game-brolegends, `ausstieg`).
+          for (const sitz of ausstiegeRef.current) {
+            const h = w.helden[sitz];
+            if (!h || h.bot) continue;
+            h.bot = true;
+            h.fern = false;
+            r.gastgeber?.entferne(sitz);
+            r.bots.push({ sitz, kopf: neuerBot(w) });
+          }
           for (const b of r.bots) botSchritt(w, w.helden[b.sitz]!, b.kopf, dt);
           schritt(w, dt);
           r.gastgeber?.nachSchritt(w, dt);
@@ -239,7 +270,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         const aus = w.ausgang as Welt['ausgang'];
         if (aus && !gemeldet.current) {
           gemeldet.current = true;
-          netzRef.current.send({ art: 'ende', sieger: aus.sieger, kills: [w.helden[0].kills, w.helden[1].kills], grund: aus.grund });
+          netzRef.current.send({ art: 'ende', sieger: aus.sieger, kills: w.helden.map((h) => h.kills), grund: aus.grund });
           setStand((x) => x + 1);
         }
       },
@@ -255,15 +286,34 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         if (r.gast) r.gast.lerne(platz, option);
         else lerne(r.welt, r.welt.helden[ich]!, platz, option);
       },
+      kaufe: (ware) => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.kaufe(ware);
+        else kaufe(r.welt, r.welt.helden[ich]!, ware);
+      },
+      kaufePosten: () => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.kaufePosten();
+        else kaufePosten(r.welt, r.welt.helden[ich]!);
+      },
+      stellePosten: (x, z) => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.stellePosten(x, z);
+        else stellePosten(r.welt, r.welt.helden[ich]!, x, z);
+      },
     }),
     [ich],
   );
 
   const ausgang = sicht?.ausgang ?? null;
+  ausstiegeRef.current = sicht?.ausstiege ?? [];
   useEffect(() => {
     if (!ausgang || geklungen.current || ich === null) return;
     geklungen.current = true;
-    if (ausgang.sieger === ich) klang.sieg();
+    if (ausgang.sieger === ich % 2) klang.sieg();
     else if (ausgang.sieger !== null) klang.niederlage();
   }, [ausgang, ich]);
 
@@ -280,7 +330,8 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
       <Huelle>
         <div className={stil.blatt}>
           <p className={stil.oben}>Dein Duell</p>
-          <h1>Warte auf den Gegner</h1>
+          <h1>{netz.table.seats.length > 2 ? 'Warte auf die Runde' : 'Warte auf den Gegner'}</h1>
+          {netz.table.seats.length > 2 && <p className={stil.klein}>Blau gegen Rot: Platz 1 und 3 spielen zusammen, Platz 2 und 4 auch.</p>}
           {code && (
             <p className={stil.klein}>
               Tischcode: <b style={{ fontSize: 24, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b>
@@ -289,7 +340,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
           <ul className={stil.warte}>
             {netz.table.seats.map((s) => (
               <li key={s.seat}>
-                <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[s.seat as 0 | 1] }} />
+                <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[(s.seat % 2) as 0 | 1] }} />
                 <b>{s.displayName ?? (s.isBot ? 'Bot' : 'Freier Platz')}</b>
                 {leiter && !s.accountId ? (
                   <button type="button" className={stil.zurueck} style={{ margin: 0, minHeight: 30, width: 'auto', padding: '0 10px' }} onClick={() => (s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat))}>
@@ -303,7 +354,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
           </ul>
           {leiter && netz.table.seats.some((s) => s.isBot) && (
             <button type="button" className={stil.los} disabled={!netz.connected} onClick={() => netz.startNow()}>
-              Gegen den Bot starten
+              {netz.table.seats.length > 2 ? 'Mit Bots starten' : 'Gegen den Bot starten'}
             </button>
           )}
           {netz.error && (
@@ -324,9 +375,11 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
 
   const w = r.welt;
   const binBereit = bereit || sicht.bereit.includes(ich);
-  const gegner = w.helden[1 - ich]!;
+  const team = ich % 2;
+  const zuViert = w.helden.length > 2;
+  const gegnerName = zuViert ? 'die anderen' : w.helden[1 - ich]!.name;
   const laeuft = sicht.gestartet && !ausgang;
-  const grundText = (g: string): string => (g === 'nexus' ? 'Nexus zerstört' : g === 'kills' ? `${sicht.killZiel} Kills erreicht` : g === 'aufgabe' ? 'Der Gegner hat das Duell verlassen' : 'Zeit abgelaufen');
+  const grundText = (g: string): string => (g === 'nexus' ? 'Nexus zerstört' : g === 'kills' ? `${sicht.killZiel} Kills erreicht` : g === 'aufgabe' ? (zuViert ? 'Ein Team hat das Duell verlassen' : 'Der Gegner hat das Duell verlassen') : 'Zeit abgelaufen');
 
   return (
     <Spielbild welt={welt} ich={ich} laeuft={laeuft} steuer={steuer} onGeladen={() => setGeladen(true)}>
@@ -340,13 +393,13 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
       {!sicht.gestartet && !ausgang && (
         <div className={stil.blatt} data-im-spiel="">
           <p className={stil.oben}>Online-Duell · bis {sicht.killZiel} Kills</p>
-          <h1>{binBereit ? 'Gleich geht’s los' : `Gegen ${gegner.name}`}</h1>
+          <h1>{binBereit ? 'Gleich geht’s los' : zuViert ? '2 gegen 2' : `Gegen ${gegnerName}`}</h1>
           <ul className={stil.warte}>
             {w.helden.map((h) => {
               const da = h.bot || sicht.bereit.includes(h.sitz) || (h.sitz === ich && binBereit);
               return (
                 <li key={h.sitz} data-bereit={da ? '' : undefined}>
-                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[h.sitz as 0 | 1] }} />
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[h.team as 0 | 1] }} />
                   <b>{h.name}</b>
                   <em>{da ? 'bereit' : 'wartet …'}</em>
                 </li>
@@ -355,7 +408,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
           </ul>
           {!binBereit && <Regeln />}
           {binBereit ? (
-            <p className={stil.klein}>Warte auf {gegner.name} …</p>
+            <p className={stil.klein}>Warte auf {gegnerName} …</p>
           ) : (
             // Erst wenn die Bühne zeichnet: Wer vorher „bereit“ ist, startet ein Duell, das er noch nicht sieht.
             <button
@@ -378,7 +431,16 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         </div>
       )}
 
-      {ausgang && <Endblatt sieg={ausgang.sieger === null ? null : ausgang.sieger === ich} grund={grundText(ausgang.grund)} kills={[ausgang.grund === 'aufgabe' || ausgang.grund === 'frist' ? w.helden[ich]!.kills : (ausgang.kills[ich] ?? 0), ausgang.grund === 'aufgabe' || ausgang.grund === 'frist' ? gegner.kills : (ausgang.kills[1 - ich] ?? 0)]} onZurueck={verlassen} />}
+      {ausgang && (
+        <Endblatt
+          team={zuViert}
+          sieg={ausgang.sieger === null ? null : ausgang.sieger === team}
+          grund={grundText(ausgang.grund)}
+          // Bei Aufgabe und Frist meldet der Server keine Kills: Dann gilt, was dieses Gerät gesehen hat.
+          kills={ausgang.grund === 'aufgabe' || ausgang.grund === 'frist' ? [teamKills(w, team), teamKills(w, 1 - team)] : [summe(ausgang.kills, team), summe(ausgang.kills, 1 - team)]}
+          onZurueck={verlassen}
+        />
+      )}
     </Spielbild>
   );
 }

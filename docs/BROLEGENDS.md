@@ -5,10 +5,31 @@ Erster Wurf vom 08.12.2026 (Tom: „eine Art League of Legends, aber mobile“).
 Auf `staging` spielbar; in der Produktion steht es nicht im `UMFANG`, in der
 App auf „Bald“ (`registry.ts`, `FREIGABE`).
 
+## Regel: keine Emojis
+
+Tom, 08.12.2026: „Ganz wichtige Regel in dem Spiel hier: keine Emojis. Wenn
+du ein Icon brauchst, generiere es selber oder gib eine Bestellung ab.“
+
+Jedes Bildchen — Fähigkeit, Ausrüstung, Münze, Knopf, Regelzeile — ist eine
+eigene Zeichnung in `packages/client/src/minispiele/brolegends/Zeichen.tsx`
+(SVG, 24 × 24, in Schriftfarbe). Fähigkeiten und Waren finden ihre Zeichnung
+über ihre Kennung. Reicht eine Strichzeichnung nicht: ein gemaltes Bild
+bestellen (CLAUDE.md), kein Emoji nehmen. `kern/zeichen.test.ts` schlägt
+fehl, sobald in einer Quelldatei des Spiels ein Emoji steht oder einer
+Fähigkeit die Zeichnung fehlt.
+
 ## Was es ist
 
-- **1 gegen 1**, gegen den Bot oder einen Freund. Sieg: **7 Kills** oder der
-  **Nexus** des Gegners fällt.
+- **1 gegen 1** oder **2 gegen 2** (seit dem 08.12.2026, Tom: „und 2v2 bitte
+  mit rein“), gegen Bots oder Freunde. Sieg: **7 Kills** — im 2 gegen 2
+  zählt das Team zusammen — oder der **Nexus** des Gegners fällt.
+- **2 gegen 2:** Team = Sitz % 2, also Sitze 0 und 2 gegen 1 und 3. Dieselbe
+  Karte; Erfahrung und Münzen für Vasallen teilen sich, wer dabeisteht
+  (je 65 %), ein Kill geht an den letzten Treffer, der Partner daneben
+  bekommt die Hälfte, das Drachenfeuer das ganze Team. Bots teilen sich auf
+  die beiden Lanes auf. Geht ein Mitspieler, spielt ein Bot seinen Pinguin
+  weiter; geht der Letzte eines Teams oder der Gastgeber, gewinnt das andere
+  Team. Solo zum Ausprobieren: `/probe/brolegends?zu=4`.
 - **Karte:** zwei Lanes links und rechts, dazwischen der Dschungel. Je Lane
   und Team zwei Türme hintereinander; der innere fällt erst nach dem
   äußeren, der Nexus erst nach einem inneren. In beiden Achsen spiegelgleich.
@@ -17,8 +38,9 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
 - **Dschungel:** je Seite Robbe (heilt) und Yeti (45 s mehr Schaden), in der
   Mitte ab 1:30 der Eisdrache (bleibendes Drachenfeuer, bis drei Stapel).
 - **Keine Champions.** Neun Stufen, neun Punkte, drei Plätze — normal (ab
-  Stufe 1), mittel (ab 3), Ult (ab 5) — mit je drei Fähigkeiten zur Wahl.
-  Einmal gewählt bleibt gewählt; weitere Punkte heben den Rang bis 3.
+  Stufe 1), mittel (ab 3), Ult (ab 5) — mit je **fünf** Fähigkeiten zur Wahl
+  (dritte Fassung, 08.12.2026). Einmal gewählt bleibt gewählt; weitere Punkte
+  heben den Rang bis 3.
 - **Fähigkeiten** (zweite Fassung, 08.12.2026, nach Toms Vorbildern aus
   Valorant und Clash Royale): normal **Zap**, **Glutfeld** (Gegner brennen,
   man selbst heilt darin), **Eisloch** (setzen, mit demselben Knopf
@@ -27,10 +49,68 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
   für eine ganze Lane), **Frostschock**; Ult **Riesenbrocken**, **Lawine**,
   **Kaiserpinguin**. Eiszapfen, Bauchrutscher, Fischwurf und Schneesturm der
   ersten Fassung sind dafür gestrichen.
+- **Dritte Fassung** (Tom nach dem ersten Spiel, 08.12.2026: „mehr
+  Fähigkeiten, stunnen, blockieren“): dazu normal **Schneeball** (weit,
+  macht langsam) und **Flossenhieb** (Rundumschlag aus der Nähe, macht
+  schwach); mittel **Maulsperre** (macht stumm) und **Spiegeleis** (die
+  nächste gegnerische Fähigkeit prallt ab); Ult **Eisharpune** (über die
+  halbe Karte, friert fest und macht verwundbar) und **Eiswirbel** (dreht
+  sich um den Pinguin). Jede Fähigkeit hat eine eigene Reichweite, von 4,5 m
+  bis 22 m; der Pfad nennt sie in Worten („nah“, „kurz“, „mittel“, „weit“).
+- **Pinguin-Rutscher** (mittel, Toms Idee vom 08.12.2026): auf den Bauch
+  werfen und bis zu 4 s schlittern, schneller als man läuft (10,5 statt
+  6 m/s), mit dem Stick lenkbar. Der Aufprall auf Pinguin oder Monster macht
+  Rammschaden, betäubt kurz und beendet den Rutscher; Vasallen kegelt er um.
+  Noch einmal tippen: aufstehen. Der mittlere Platz hat damit sechs
+  Fähigkeiten.
+- **Dschungel mit Gassen** (Tom, 08.12.2026: „dichter, richtige Gassen,
+  teilweise richtig eng“): Felsreihen trennen ihn von den Lanes und teilen
+  ihn in Kammern (`HINDERNISSE` in `kern/karte.ts`, punktgespiegelt). Breite
+  Eingänge sind 4,5 m, enge Gassen 2 m. Der Bot findet seinen Weg über ein
+  Raster von 0,5 m (`kern/pfad.ts`).
+- **Sicht** (`kern/blick.ts`): Ein Team sieht nur, was im Umkreis seiner
+  Pinguine (13 m), Vasallen, Bauten und Wachposten liegt und nicht hinter
+  einem Felsen. Was es nicht sieht, zeichnet die Bühne nicht, die Minikarte
+  nicht, und es lässt sich nicht anvisieren — Flächenschaden trifft trotzdem.
+  Der Boden außerhalb der Sicht liegt im Nebel (`buehne/Sicht.tsx`). Bauten
+  und Monster sieht jeder immer.
+- **Büsche** (`BUESCHE`): Wer darin steht, ist unsichtbar, bis ein Gegner
+  oder dessen Wachposten im selben Busch steht (oder 2 m nah). Über dem
+  Lebensbalken steht dann „Versteckt“.
+- **Wachposten:** im Laden 70 Münzen, zwei passen in die Tasche, drei stehen
+  je Pinguin. Der Knopf mit dem Auge stellt einen 4 m voraus; er sieht 11 m
+  weit, bis der Gegner ihn kaputt schlägt (160 Leben, 30 Münzen Lohn).
+- **Der Pinguin ist der Skin aus der Lobby**, ohne Ritterrüstung darüber
+  (Tom, 08.12.2026). Ein 3D-Modell gibt es für die sechs Fahrer des
+  Kartrennens; jeder andere Skin zeigt den Start-Pinguin.
+- **Felsen, Büsche und Gebirge** kommen aus dem Fels-Bausatz des
+  Kartrennens (`/kart/berg/modelle/`, die `_fern`-Fassungen).
+- **Zustände** stehen als Wort über Pinguin und Monster, solange sie wirken
+  (`ZUSTAENDE` in `kern/faehigkeiten.ts`, `buehne/Zustandsschilder.tsx`):
+  Betäubt · Stumm · Festgefroren · Langsam · Schwach (−30 % Schaden) ·
+  Verwundbar (+25 % Schaden) · Brennt · Geladen · Gefroren · Spiegeleis.
+  Der Zap betäubt eine halbe Sekunde. Deutsch, weil im Spiel alles Deutsch
+  ist — Tom hatte „stunned“ und „weak“ als Beispiele genannt.
+- **Laden** (`kern/laden.ts`): Münzen gibt es von selbst (1 je s), für
+  Vasallen, Monster, Türme und Kills. Am eigenen Stützpunkt (goldene
+  Punktlinie, 20 m um den Brunnen) und solange man liegt, kauft man sechs
+  Teile in je vier Stufen: Fischherz (Leben), Eisklinge (Angriff),
+  Brustpanzer (weniger Schaden durch Angriffe), Zaubermantel (weniger durch
+  Fähigkeiten), Flitzeschuhe (Tempo), Zauberstab (stärkere Fähigkeiten).
+- **Infokarte:** Unter der Kopfzeile steht immer, was der Gegner hat —
+  Leben, Fähigkeiten mit Rang, Ausrüstung mit Stufe, Zustände. Antippen
+  zeigt beide Pinguine im Ganzen.
+- **Angriffsknopf:** Wer stehen bleibt, greift von selbst an, was in
+  Reichweite ist. Den Knopf **halten** heißt nachsetzen: Der Pinguin läuft
+  dem nächsten Gegner bis 6 m über seine Reichweite hinaus nach.
+- **Kulisse** (`buehne/Kulisse.tsx`, `kern/kartenbild.ts`): gepflasterte
+  Lanes, Stege über den Fluss, Turmsockel, Eisparkett an den Stützpunkten;
+  Meer mit Schaum, Schollen und Eisbergen, wiegende Tannen, pulsierende
+  Kristalle, flackernde Laternen, Schneefall.
 - **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt
   (`KOMBO` in `kern/welt.ts`): Zap lädt auf → Blitz +60 %. Frostschock
   friert ein → Riesenbrocken und Lawine +35 %. Glutfeld setzt in Brand →
-  Grundangriffe +25 %. Über markierten Gegnern schwebt ein farbiger Kristall.
+  Grundangriffe +25 %. Über markierten Vasallen schwebt ein farbiger Kristall.
 - **Vasallen** sind kleine Pinguinritter in den Farben des alten Icons, der
   eigene Pinguin ein Champion-Ritter mit Helm, Federbusch und Umhang.
 - **Runde:** 5–8 Minuten sind das Ziel. Zwei Bots gegeneinander brauchen im
@@ -67,16 +147,88 @@ Das Ende meldet jedes Gerät, das es sieht; der Server nimmt die erste
 Meldung und prüft nur die Form. **Das ist Vertrauen, kein Schutz** — für
 Trophäen in der Produktion reicht es nicht.
 
+## Balance, gemessen
+
+Zwei Bots gegeneinander, je Runde zufällige Fähigkeiten (08.12.2026). Die
+Zahl ist die Siegquote des Bots, der die Fähigkeit hatte — 50 % wäre
+ausgeglichen. Sie misst auch, wie gut der **Bot** eine Fähigkeit einsetzt:
+Das Eisloch nutzt er schlecht.
+
+| Fähigkeit | erste Messung (2600 Runden) | nach Korrektur (2000 Runden) |
+| --- | --- | --- |
+| Glutfeld | 73,8 % | 66,0 % |
+| Zap | 52,7 % | 57,2 % |
+| Brocken | 53,2 % | 56,1 % |
+| Blitz | 53,8 % | 55,5 % |
+| Frostschock | 54,1 % | 53,0 % |
+| Kaiserpinguin | 48,6 % | 47,1 % |
+| Lawine | 48,3 % | 46,8 % |
+| Eiswand | 41,6 % | 40,9 % |
+| Eisloch | 24,3 % | 27,2 % |
+
+Korrektur: Glutfeld mit weniger Schaden (30/42/54 je s) und Heilung
+(12/17/22 je s), eine Sekunde mehr Abklingzeit; Eisloch klingt schneller ab
+(12/10,5/9 s), und der Rücksprung heilt (70/105/140). Das Glutfeld ist damit
+immer noch die stärkste normale Fähigkeit, das Eisloch die schwächste.
+
+Rundenlänge Bot gegen Bot: Median 10,9 Minuten (80 % zwischen 8,0 und 14,6).
+
+### Dritte Fassung (15 Fähigkeiten, Laden)
+
+Gemessen am 08.12.2026 über 300 Runden, je Fähigkeit rund 120 Runden — die
+Zahlen schwanken also um etwa ±9 Punkte.
+
+| Fähigkeit | erste Messung | nach zwei Korrekturen |
+| --- | --- | --- |
+| Glutfeld | 73 % | 63 % |
+| Blitz | 60 % | 59 % |
+| Kaiserpinguin | 61 % | 59 % |
+| Zap | 67 % | 57 % |
+| Riesenbrocken | 61 % | 56 % |
+| Schneeball | 50 % | 53 % |
+| Maulsperre | 46 % | 53 % |
+| Lawine | 49 % | 52 % |
+| Frostschock | 48 % | 50 % |
+| Spiegeleis | 57 % | 48 % |
+| Flossenhieb | 31 % | 47 % |
+| Eisharpune | 46 % | 45 % |
+| Eiswand | 40 % | 41 % |
+| Eiswirbel | 35 % | 39 % |
+| Eisloch | 26 % | 29 % |
+
+Korrekturen: Zap und Glutfeld schwächer und mit längerer Abklingzeit;
+Flossenhieb, Eiswirbel, Schneeball und Eisloch stärker; der Bot geht für
+Flossenhieb und Eiswirbel nah heran. Das Eisloch bleibt hinten — der Bot
+nutzt es als Fluchtweg schlecht, die Zahl sagt wenig über Menschen.
+
+Laden: Die Bots kaufen im Mittel 13,6 der 24 Stufen je Runde (erste Preise:
+18,5 — zu viel; danach Preise rauf, Lohn runter).
+
+Rundenlänge Bot gegen Bot: Median 11,6 Minuten (80 % zwischen 8,8 und
+15,4) — über Toms Ziel von 5–8 Minuten.
+
 ## Offen
 
 - **Nicht am Handy gemessen.** Die Bühne lief im Rechner-Browser; ob sie am
   echten iPhone 60 Bilder hält, ist offen (deshalb „Bald“ in der App).
-- **Geht der Gastgeber, ist das Duell aus** (der andere gewinnt durch
+- **Geht der Gastgeber, ist das Duell aus** (das andere Team gewinnt durch
   Aufgabe). Eine Übernahme wie beim Kartrennen gibt es nicht.
+- **2 gegen 2 ist online nicht mit echten Geräten gespielt**, nur per Test
+  (Funk mit vier Pinguinen, mehrere Gäste) und solo mit drei Bots. „Gegner
+  suchen“ bleibt 1 gegen 1; 2 gegen 2 geht über einen Tisch mit Code.
+- **Bilder je Sekunde mit der neuen Kulisse sind nicht gemessen** — Felsen,
+  Büsche und Gebirge bringen rund 250 000 Dreiecke dazu.
+- Mit Dschungel, Sicht und Wachposten (08.12.2026): 100 Duelle Bot gegen
+  Bot im Median 9,5 Minuten, 50 zu 50; 40 Runden 2 gegen 2 im Median 7,9.
+- **Der Rutscher ist nicht in der Balance-Messung** oben. 2 gegen 2 mit
+  vier Bots, 60 Runden (08.12.2026): Median 7,9 Minuten (80 % zwischen 6,2
+  und 11,1), 30 zu 30 Siege, 14 davon über den Nexus.
 - **Balance** ist ein erster Stand: Zahlen in `kern/welt.ts` (Kopf) und
   `kern/faehigkeiten.ts`.
 - **Töne** kommen aus dem Oszillator (`klang.ts`), Monster und Vasallen sind
   aus Grundkörpern gebaut. Eigene Modelle und Klänge: bestellen
   (CLAUDE.md, Regeln 4 und 5).
 - **Vertragstest** (`src/vertrag/`) fehlt, wie bei Kegeln und Kartrennen.
-- Nur **ein Bot-Niveau**; keine Waffen oder Gegenstände.
+- Nur **ein Bot-Niveau**.
+- **Zustände der Vasallen und Monster** gehen nicht durch den Funk: Der Gast
+  sieht die Wörter nur über den Pinguinen (und „Betäubt“ über Monstern).
