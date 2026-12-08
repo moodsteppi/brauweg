@@ -23,7 +23,7 @@ import { KartKlang, KLANG, klangWecken, LETZTE_RUNDE_PAUSE, zielArt } from './kl
 import { drehzahl, gangGrenze, MOTOREN, motorFuer, schalten } from './klangmotor';
 import { akkordToene, besetzungFuer, MUSIK, notenAus, notenHz, SCHLUSS_HALBTOENE, SCHLUSS_TEMPO, Spielleute, stueckWaehlen } from './klangmusik';
 import { weg, wegZuruecksetzen } from './klangweg';
-import { BOT_FIGUREN, neuesRennen, onlineRennen, rennenSchritt, type Rennen } from './rennen';
+import { BOT_FIGUREN, COUNTDOWN, neuesRennen, onlineRennen, rennenSchritt, type Rennen } from './rennen';
 import { baueStrecke } from './strecke';
 import { STRECKEN } from './strecken';
 
@@ -303,7 +303,7 @@ describe('Motor klingt immer', () => {
     const wache = new KartKlang();
     wache.anmelden();
     klangWecken();
-    fahren(r, wache, 4.5);
+    fahren(r, wache, COUNTDOWN + 1.5); // anderthalb Sekunden nach Los, egal wie lang die Ampel ist
     const fremde = wache.stand().fremde;
     expect(fremde.length).toBeGreaterThan(0);
     expect(fremde.length).toBeLessThanOrEqual(2);
@@ -435,7 +435,7 @@ describe('Ansagen', () => {
     const wache = new KartKlang();
     wache.anmelden();
     klangWecken();
-    fahren(r, wache, 4);
+    fahren(r, wache, COUNTDOWN + 1); // eine Sekunde nach Los, die Musik läuft
     const leute = (wache as unknown as { musik: Spielleute }).musik;
     expect(leute.tempo).toBe(1);
     const anziehen = vi.spyOn(leute, 'anziehen');
