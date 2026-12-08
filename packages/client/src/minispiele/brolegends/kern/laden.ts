@@ -9,7 +9,6 @@
 export interface Ware {
   readonly id: string;
   readonly name: string;
-  readonly zeichen: string;
   /** Was eine Stufe bringt, als Zahl (Bedeutung je Ware, siehe `text`). */
   readonly jeStufe: number;
   /** `{n}` wird der Wert der angegebenen Stufe. */
@@ -18,12 +17,12 @@ export interface Ware {
 
 /** Die Reihenfolge ist zugleich die Kennung (Index in `held.waren`). */
 export const WAREN: readonly Ware[] = [
-  { id: 'herz', name: 'Fischherz', zeichen: '❤️', jeStufe: 130, text: '+{n} Leben' },
-  { id: 'klinge', name: 'Eisklinge', zeichen: '🗡️', jeStufe: 11, text: '+{n} Angriff' },
-  { id: 'panzer', name: 'Brustpanzer', zeichen: '🛡️', jeStufe: 8, text: '−{n} % Schaden durch Angriffe' },
-  { id: 'mantel', name: 'Zaubermantel', zeichen: '🔮', jeStufe: 9, text: '−{n} % Schaden durch Fähigkeiten' },
-  { id: 'schuhe', name: 'Flitzeschuhe', zeichen: '👟', jeStufe: 6, text: '+{n} % Tempo' },
-  { id: 'stab', name: 'Zauberstab', zeichen: '🪄', jeStufe: 10, text: '+{n} % Schaden deiner Fähigkeiten' },
+  { id: 'herz', name: 'Fischherz', jeStufe: 130, text: '+{n} Leben' },
+  { id: 'klinge', name: 'Eisklinge', jeStufe: 11, text: '+{n} Angriff' },
+  { id: 'panzer', name: 'Brustpanzer', jeStufe: 8, text: '−{n} % Schaden durch Angriffe' },
+  { id: 'mantel', name: 'Zaubermantel', jeStufe: 9, text: '−{n} % Schaden durch Fähigkeiten' },
+  { id: 'schuhe', name: 'Flitzeschuhe', jeStufe: 6, text: '+{n} % Tempo' },
+  { id: 'stab', name: 'Zauberstab', jeStufe: 10, text: '+{n} % Schaden deiner Fähigkeiten' },
 ];
 
 export const WARE = { herz: 0, klinge: 1, panzer: 2, mantel: 3, schuhe: 4, stab: 5 } as const;

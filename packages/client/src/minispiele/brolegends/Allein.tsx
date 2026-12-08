@@ -10,6 +10,7 @@ import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
 import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
+import { Zeichen } from './Zeichen';
 import stil from './brolegends.module.css';
 
 const BOTNAMEN = ['Kalle', 'Fiete', 'Ida', 'Piet', 'Smilla', 'Ole'];
@@ -19,27 +20,39 @@ export function Regeln(): React.JSX.Element {
   return (
     <ul className={stil.regeln}>
       <li>
-        <span>🏆</span>
+        <span>
+          <Zeichen name="pokal" farbe="#ffe27a" />
+        </span>
         <span>Zuerst 7 Kills oder den gegnerischen Nexus zerstören.</span>
       </li>
       <li>
-        <span>🕹️</span>
+        <span>
+          <Zeichen name="stick" farbe="#ffe27a" />
+        </span>
         <span>Links laufen. Bleibst du stehen, greift dein Pinguin von selbst an, was in Reichweite ist. Den roten Knopf halten: Er läuft dem nächsten Gegner nach und greift an.</span>
       </li>
       <li>
-        <span>✨</span>
+        <span>
+          <Zeichen name="funken" farbe="#ffe27a" />
+        </span>
         <span>Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.</span>
       </li>
       <li>
-        <span>⬆️</span>
+        <span>
+          <Zeichen name="hoch" farbe="#ffe27a" />
+        </span>
         <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt für deinen Pfad.</span>
       </li>
       <li>
-        <span>🪙</span>
+        <span>
+          <Zeichen name="muenze" farbe="#ffe27a" />
+        </span>
         <span>Am eigenen Stützpunkt (goldene Linie) kaufst du im Laden Ausrüstung. Oben siehst du immer, was der Gegner hat.</span>
       </li>
       <li>
-        <span>🐉</span>
+        <span>
+          <Zeichen name="drache" farbe="#ffe27a" />
+        </span>
         <span>Yeti, Robbe und der Eisdrache im Dschungel machen dich stärker.</span>
       </li>
     </ul>

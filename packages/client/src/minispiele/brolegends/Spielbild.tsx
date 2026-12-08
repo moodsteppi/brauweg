@@ -24,6 +24,7 @@ import { abstand } from './kern/karte';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
 import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, teamKills, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
 import { klang, klangWecken } from './klang';
+import { Zeichen } from './Zeichen';
 import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
 import stil from './brolegends.module.css';
 
@@ -455,7 +456,7 @@ export function Spielbild({
                 const f = faehigkeit(platz, gegner.wahl[platz]!);
                 return (
                   <em key={platz} data-leer={f ? undefined : ''} data-ab={f && gegner.abkling[platz]! > 0 ? '' : undefined}>
-                    {f ? f.zeichen : '·'}
+                    {f ? <Zeichen name={f.id} farbe={f.farbe} /> : '·'}
                     {f && <sub>{gegner.rang[platz]}</sub>}
                   </em>
                 );
@@ -464,7 +465,7 @@ export function Spielbild({
               {WAREN.map((ware, i) =>
                 gegner.waren[i]! > 0 ? (
                   <em key={ware.id}>
-                    {ware.zeichen}
+                    <Zeichen name={ware.id} />
                     <sub>{gegner.waren[i]}</sub>
                   </em>
                 ) : null,
@@ -531,13 +532,13 @@ export function Spielbild({
                       zielEnde();
                     }}
                   >
-                    {f ? <span className={stil.zeichen}>{f.zeichen}</span> : <span className={stil.schloss}>{zu ? `St. ${PLATZ_AB[platz as 0 | 1 | 2]}` : '+'}</span>}
+                    {f ? <span className={stil.zeichen}><Zeichen name={f.id} farbe={f.farbe} /></span> : <span className={stil.schloss}>{zu ? `St. ${PLATZ_AB[platz as 0 | 1 | 2]}` : '+'}</span>}
                     {f && ab > 0 && (
                       <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(ab / gesamt) * 360}deg, transparent 0)` }}>
                         {ab >= 1 ? Math.ceil(ab) : ab.toFixed(1)}
                       </span>
                     )}
-                    {f?.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}>↩ {Math.ceil(h.ankerUhr)}</span>}
+                    {f?.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}><Zeichen name="zurueck" /> {Math.ceil(h.ankerUhr)}</span>}
                     {f && (
                       <span className={stil.rang}>
                         {Array.from({ length: RANG_MAX }, (_, i) => (
@@ -584,7 +585,8 @@ export function Spielbild({
             onPointerUp={() => (h.eingabe.angriff = false)}
             onPointerCancel={() => (h.eingabe.angriff = false)}
           >
-            ⚔️<small>halten</small>
+            <Zeichen name="schwerter" />
+            <small>halten</small>
           </button>
 
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 ? '' : undefined} onClick={() => setPfad(true)}>
@@ -593,11 +595,12 @@ export function Spielbild({
           {/* Wachposten: stellt einen ein paar Meter voraus. Nur zu sehen, wenn einer in der Tasche ist. */}
           {h.posten > 0 && (
             <button type="button" className={stil.postenknopf} onClick={stellePosten} aria-label={`Wachposten stellen, ${h.posten} in der Tasche`}>
-              👁️<small>{h.posten}</small>
+              <Zeichen name="auge" />
+              <small>{h.posten}</small>
             </button>
           )}
           <button type="button" className={stil.ladenknopf} data-kaufbar={kaufbar ? '' : undefined} data-offen={offen ? '' : undefined} onClick={() => setLaden(true)} aria-label={`Laden, ${Math.floor(h.muenzen)} Münzen`}>
-            🪙 {Math.floor(h.muenzen)}
+            <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
           </button>
 
           {/* Leben, Erfahrung, Stärkungen */}
@@ -616,10 +619,26 @@ export function Spielbild({
               </div>
             </div>
             <span className={stil.staerkung}>
-              {h.drache > 0 && <em title="Drachenfeuer">🐉{h.drache}</em>}
-              {h.yetiUhr > 0 && <em title="Yetikraft">💪{Math.ceil(h.yetiUhr)}</em>}
-              {h.kaiserUhr > 0 && <em title="Kaiserpinguin">👑{Math.ceil(h.kaiserUhr)}</em>}
-              {versteckt && <em className={stil.versteckt}>🌿 Versteckt</em>}
+              {h.drache > 0 && (
+                <em title="Drachenfeuer">
+                  <Zeichen name="drache" farbe="#c9b8ff" /> {h.drache}
+                </em>
+              )}
+              {h.yetiUhr > 0 && (
+                <em title="Yetikraft">
+                  <Zeichen name="kraft" /> {Math.ceil(h.yetiUhr)}
+                </em>
+              )}
+              {h.kaiserUhr > 0 && (
+                <em title="Kaiserpinguin">
+                  <Zeichen name="kaiser" farbe="#ffe27a" /> {Math.ceil(h.kaiserUhr)}
+                </em>
+              )}
+              {versteckt && (
+                <em className={stil.versteckt}>
+                  <Zeichen name="blatt" /> Versteckt
+                </em>
+              )}
               {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? h.bann : h[z]} />)}
             </span>
           </div>
@@ -690,13 +709,17 @@ function Pfad({ held, onLerne, onZu }: { held: Held; onLerne: (platz: number, op
                       onLerne(platz, option);
                     }}
                   >
-                    <span className={stil.zeichen}>{f.zeichen}</span>
+                    <span className={stil.zeichen}>
+                      <Zeichen name={f.id} farbe={f.farbe} />
+                    </span>
                     <b>{f.name}</b>
                     <small>{beschreibe(f, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) || 1)}</small>
                     <em>
                       {f.zielart === 'richtung' ? 'Richtung' : f.zielart === 'einheit' ? 'Gegner antippen' : f.zielart === 'punkt' ? 'Ort wählen' : 'Sofort'} · {f.abkling[Math.max(0, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) - 1)]} s
                     </em>
-                    <em className={stil.weite}>↔ {reichweiteWort(f)}</em>
+                    <em className={stil.weite}>
+                      <Zeichen name="weite" /> {reichweiteWort(f)}
+                    </em>
                     {f.setzt.length > 0 && (
                       <span className={stil.setzt}>
                         {f.setzt.map((z) => (
@@ -742,7 +765,9 @@ function Laden({ held, offen, onKaufe, onPosten, onZu }: { held: Held; offen: bo
     <div className={stil.pfad} role="dialog" aria-label="Laden">
       <header>
         <div>
-          <h2>Laden · 🪙 {Math.floor(held.muenzen)}</h2>
+          <h2>
+            Laden · <Zeichen name="muenze" /> {Math.floor(held.muenzen)}
+          </h2>
           <p>
             {offen ? <b>Geöffnet.</b> : <b className={stil.zu}>Nur am eigenen Stützpunkt — oder solange du liegst.</b>} Münzen gibt es für Vasallen, Monster, Türme und Kills. Jedes Teil hat {WAREN_STUFEN} Stufen.
           </p>
@@ -770,7 +795,9 @@ function Laden({ held, offen, onKaufe, onPosten, onZu }: { held: Held; offen: bo
                 onKaufe(i);
               }}
             >
-              <span className={stil.zeichen}>{ware.zeichen}</span>
+              <span className={stil.zeichen}>
+                <Zeichen name={ware.id} farbe="#ffe9a8" />
+              </span>
               <b>{ware.name}</b>
               <small>{warenText(ware, voll ? stufe : stufe + 1)}</small>
               <span className={stil.rang}>
@@ -778,7 +805,13 @@ function Laden({ held, offen, onKaufe, onPosten, onZu }: { held: Held; offen: bo
                   <i key={k} data-an={k < stufe ? '' : undefined} />
                 ))}
               </span>
-              {voll ? <em>ausgebaut</em> : <strong data-fehlt={held.muenzen < preis ? '' : undefined}>🪙 {preis}</strong>}
+              {voll ? (
+                <em>ausgebaut</em>
+              ) : (
+                <strong data-fehlt={held.muenzen < preis ? '' : undefined}>
+                  <Zeichen name="muenze" /> {preis}
+                </strong>
+              )}
             </button>
           );
         })}
@@ -793,10 +826,18 @@ function Laden({ held, offen, onKaufe, onPosten, onZu }: { held: Held; offen: bo
             onPosten();
           }}
         >
-          <span className={stil.zeichen}>👁️</span>
+          <span className={stil.zeichen}>
+            <Zeichen name="auge" farbe="#ffe9a8" />
+          </span>
           <b>Wachposten</b>
           <small>Hinstellen, wo du sehen willst — bis der Gegner ihn kaputt schlägt. {held.posten} von {POSTEN.tasche} in der Tasche.</small>
-          {held.posten >= POSTEN.tasche ? <em>Tasche voll</em> : <strong data-fehlt={held.muenzen < POSTEN.preis ? '' : undefined}>🪙 {POSTEN.preis}</strong>}
+          {held.posten >= POSTEN.tasche ? (
+            <em>Tasche voll</em>
+          ) : (
+            <strong data-fehlt={held.muenzen < POSTEN.preis ? '' : undefined}>
+              <Zeichen name="muenze" /> {POSTEN.preis}
+            </strong>
+          )}
         </button>
       </div>
     </div>
@@ -814,19 +855,19 @@ function Infokarte({ ich, alle, onZu }: { ich: Held; alle: readonly Held[]; onZu
         </small>
       </h3>
       <p className={stil.werte}>
-        ❤️ {Math.max(0, Math.round(h.hp))}/{h.maxHp} · 🗡️ {Math.round(heldSchaden(h))} · 👟 {heldTempo(h).toFixed(1).replace('.', ',')}
+        <Zeichen name="herz" farbe="#ff7a8a" /> {Math.max(0, Math.round(h.hp))}/{h.maxHp} · <Zeichen name="klinge" /> {Math.round(heldSchaden(h))} · <Zeichen name="schuhe" /> {heldTempo(h).toFixed(1).replace('.', ',')}
       </p>
       {[0, 1, 2].map((platz) => {
         const f = faehigkeit(platz, h.wahl[platz]!);
         return (
           <p key={platz} className={stil.infozeile} data-leer={f ? undefined : ''}>
-            <span>{f ? f.zeichen : '·'}</span>
+            <span>{f ? <Zeichen name={f.id} farbe={f.farbe} /> : '·'}</span>
             <span>
               <b>{f ? `${f.name} · Rang ${h.rang[platz]}` : `${PLATZ_NAMEN[platz]}: noch nichts`}</b>
               {f && <small>{beschreibe(f, h.rang[platz]!)}</small>}
               {f && (
                 <small>
-                  ↔ {reichweiteWort(f)} · {f.abkling[Math.max(0, h.rang[platz]! - 1)]} s
+                  <Zeichen name="weite" /> {reichweiteWort(f)} · {f.abkling[Math.max(0, h.rang[platz]! - 1)]} s
                 </small>
               )}
             </span>
@@ -836,7 +877,7 @@ function Infokarte({ ich, alle, onZu }: { ich: Held; alle: readonly Held[]; onZu
       <p className={stil.infowaren}>
         {WAREN.map((ware, i) => (
           <em key={ware.id} data-leer={h.waren[i]! > 0 ? undefined : ''} title={`${ware.name}: ${warenText(ware, h.waren[i]!)}`}>
-            {ware.zeichen}
+            <Zeichen name={ware.id} />
             <sub>{h.waren[i]}</sub>
           </em>
         ))}

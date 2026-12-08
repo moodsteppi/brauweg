@@ -5,6 +5,19 @@ Erster Wurf vom 08.12.2026 (Tom: „eine Art League of Legends, aber mobile“).
 Auf `staging` spielbar; in der Produktion steht es nicht im `UMFANG`, in der
 App auf „Bald“ (`registry.ts`, `FREIGABE`).
 
+## Regel: keine Emojis
+
+Tom, 08.12.2026: „Ganz wichtige Regel in dem Spiel hier: keine Emojis. Wenn
+du ein Icon brauchst, generiere es selber oder gib eine Bestellung ab.“
+
+Jedes Bildchen — Fähigkeit, Ausrüstung, Münze, Knopf, Regelzeile — ist eine
+eigene Zeichnung in `packages/client/src/minispiele/brolegends/Zeichen.tsx`
+(SVG, 24 × 24, in Schriftfarbe). Fähigkeiten und Waren finden ihre Zeichnung
+über ihre Kennung. Reicht eine Strichzeichnung nicht: ein gemaltes Bild
+bestellen (CLAUDE.md), kein Emoji nehmen. `kern/zeichen.test.ts` schlägt
+fehl, sobald in einer Quelldatei des Spiels ein Emoji steht oder einer
+Fähigkeit die Zeichnung fehlt.
+
 ## Was es ist
 
 - **1 gegen 1** oder **2 gegen 2** (seit dem 08.12.2026, Tom: „und 2v2 bitte
