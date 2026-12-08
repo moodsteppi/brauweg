@@ -81,6 +81,11 @@ const MOTIV_AB_MODULVERSION = 3;
 
 /** Obergrenze der Zahlen in einem Kartfunk: acht Karts zu je 40 Werten (client/src/minispiele/kart/funk.ts). */
 const KARTFUNK_WERTE = 8 * 40;
+/**
+ * Obergrenze im Funk von BroLegends (seit dem 08.12.2026): Der Gastgeber funkt die ganze Welt — zwei Pinguine,
+ * Bauten, bis zu 48 Vasallen zu je vier Zahlen, Dschungel, Geschosse, Felder (client/src/minispiele/brolegends/funk.ts).
+ */
+const BROLEGENDS_WERTE = 640;
 /** Kartfunk kommt planmaessig 15-mal je Sekunde; schneller ist kein Funk mehr. */
 const KARTFUNK_ABSTAND_MS = 40;
 
@@ -309,7 +314,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     /** Rennuhr des Absenders in Sekunden. */
     zeit: z.number().finite().min(-60).max(3600),
     /** Je Kart eine feste Zahl von Werten (client/src/minispiele/kart/funk.ts); acht Karts passen. */
-    d: z.array(z.number().finite()).max(KARTFUNK_WERTE),
+    d: z.array(z.number().finite()).max(Math.max(KARTFUNK_WERTE, BROLEGENDS_WERTE)),
     /** Ereignisse (Item gezuendet), je eines eine kurze Zahlenreihe. */
     e: z.array(z.array(z.number().finite()).max(8)).max(8).optional(),
   }),
@@ -1018,7 +1023,9 @@ export class Gateway {
     connection.letzterFunk = jetzt;
 
     const party = this.runtime.get(message.tableId);
-    if (!party || party.gameId !== 'kart') return;
+    // BroLegends nimmt denselben Kanal (Welt des Gastgebers, Eingaben des Gasts); jedes Spiel hat seine Obergrenze.
+    if (!party || (party.gameId !== 'kart' && party.gameId !== 'brolegends')) return;
+    if (message.d.length > (party.gameId === 'kart' ? KARTFUNK_WERTE : BROLEGENDS_WERTE)) return;
     const seat = this.runtime.seatOf(party, connection.accountId);
     if (seat === null) return;
 

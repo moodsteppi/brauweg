@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+
+import { botSchritt, neuerBot } from './bot';
+import { optionen, PLATZ_AB } from './faehigkeiten';
+import { TUERME } from './karte';
+import { type Welt, angreifbar, einheit, erzeugeWelt, lerne, schade, schritt, wirke } from './welt';
+
+const SPIELER = [
+  { name: 'Anna', figur: 'basis', bot: true },
+  { name: 'Bert', figur: 'basis', bot: true },
+] as const;
+
+function neu(saat = 7): Welt {
+  return erzeugeWelt(saat, [{ ...SPIELER[0] }, { ...SPIELER[1] }]);
+}
+
+function laufe(w: Welt, sekunden: number, mitBots = false): void {
+  const bots = mitBots ? w.helden.map(() => neuerBot(w)) : [];
+  const dt = 1 / 30;
+  for (let t = 0; t < sekunden && !w.ausgang; t += dt) {
+    bots.forEach((b, i) => botSchritt(w, w.helden[i]!, b, dt));
+    schritt(w, dt);
+  }
+}
+
+describe('BroLegends: Karte und Bauten', () => {
+  it('hat acht Türme, vier je Team, und ist spiegelgleich', () => {
+    expect(TUERME).toHaveLength(8);
+    for (const t of TUERME) expect(TUERME.some((u) => u.team !== t.team && u.x === t.x && u.z === -t.z && u.stufe === t.stufe)).toBe(true);
+  });
+
+  it('der innere Turm fällt erst nach dem äußeren, der Nexus erst nach einem inneren', () => {
+    const w = neu();
+    const aussen = w.tuerme.find((t) => t.team === 1 && t.lane === 0 && t.stufe === 0)!;
+    const innen = w.tuerme.find((t) => t.team === 1 && t.lane === 0 && t.stufe === 1)!;
+    const nexus = w.nexus[1];
+    expect(angreifbar(w, innen)).toBe(false);
+    schade(w, innen, 500, 1);
+    expect(innen.hp).toBe(innen.maxHp);
+    schade(w, aussen, 99999, 1);
+    expect(angreifbar(w, innen)).toBe(true);
+    expect(angreifbar(w, nexus)).toBe(false);
+    schade(w, innen, 99999, 1);
+    schade(w, nexus, 99999, 1);
+    expect(w.ausgang).toEqual({ sieger: 0, grund: 'nexus' });
+  });
+});
+
+describe('BroLegends: Pinguine', () => {
+  it('Vasallen kommen in Wellen, treffen sich und geben Erfahrung', () => {
+    const w = neu();
+    laufe(w, 6);
+    expect(w.vasallen.length).toBe(16);
+    const h = w.helden[0];
+    h.x = -17;
+    h.z = -4;
+    laufe(w, 40);
+    expect(h.stufe).toBeGreaterThan(1);
+  });
+
+  it('sieben Kills beenden das Duell', () => {
+    const w = neu();
+    const [a, b] = w.helden;
+    for (let i = 0; i < 7; i += 1) {
+      b.tot = false;
+      b.hp = 10;
+      schade(w, b, 50, a.id);
+    }
+    expect(a.kills).toBe(7);
+    expect(w.ausgang).toEqual({ sieger: 0, grund: 'kills' });
+  });
+
+  it('wer vom Turm erlegt wird, ohne dass der Gegner beteiligt war, ist kein Kill', () => {
+    const w = neu();
+    const b = w.helden[1];
+    b.hp = 10;
+    schade(w, b, 50, 10);
+    expect(b.tot).toBe(true);
+    expect(w.helden[0].kills).toBe(0);
+  });
+
+  it('steht nach dem Tod am Brunnen wieder auf', () => {
+    const w = neu();
+    const b = w.helden[1];
+    schade(w, b, 99999, 1);
+    laufe(w, 8);
+    expect(b.tot).toBe(false);
+    expect(b.hp).toBe(b.maxHp);
+  });
+});
+
+describe('BroLegends: Fähigkeiten', () => {
+  it('drei Plätze mit je drei Optionen; Mittel ab Stufe 3, Ult ab Stufe 5', () => {
+    for (const p of [0, 1, 2]) expect(optionen(p)).toHaveLength(3);
+    const w = neu();
+    const h = w.helden[0];
+    expect(lerne(w, h, 1, 0)).toBe(false);
+    expect(lerne(w, h, 0, 2)).toBe(true);
+    expect(h.punkte).toBe(0);
+    h.stufe = PLATZ_AB[2];
+    h.punkte = 2;
+    expect(lerne(w, h, 2, 0)).toBe(true);
+    // Einmal gewählt bleibt gewählt: Der zweite Punkt hebt den Rang, die Option ändert er nicht.
+    expect(lerne(w, h, 2, 1)).toBe(true);
+    expect(h.wahl[2]).toBe(0);
+    expect(h.rang[2]).toBe(2);
+  });
+
+  it.each([0, 1, 2].flatMap((p) => [0, 1, 2].map((o) => [p, o] as const)))('Platz %i Option %i wirkt und klingt ab', (platz, option) => {
+    const w = neu();
+    const [a, b] = w.helden;
+    a.stufe = 9;
+    a.punkte = 1;
+    a.x = 0;
+    a.z = -30;
+    b.x = 0;
+    b.z = -25;
+    expect(lerne(w, a, platz, option)).toBe(true);
+    const vorher = b.hp;
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    expect(a.abkling[platz]).toBeGreaterThan(0);
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(false);
+    laufe(w, 1.5);
+    const f = optionen(platz)[option]!;
+    if (f.schaden[0] > 0) expect(b.hp).toBeLessThan(vorher);
+    if (f.id === 'kaiser') expect(a.schild).toBeGreaterThan(0);
+    if (f.id === 'eismauer') expect(w.felder.some((x) => x.art === 'mauer')).toBe(true);
+  });
+
+  it('eine Fähigkeit auf eine Einheit braucht ein Ziel in Reichweite', () => {
+    const w = neu();
+    const [a, b] = w.helden;
+    lerne(w, a, 0, 2);
+    b.x = 20;
+    b.z = 40;
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(false);
+    expect(wirke(w, a, 0, { x: 0, z: 0, id: -1 })).toBe(false);
+    expect(einheit(w, 999)).toBe(null);
+  });
+});
+
+describe('BroLegends: Bot gegen Bot', () => {
+  it.each([3, 11, 42])('Saat %i endet mit einem Sieger, und beide steigen auf', (saat) => {
+    const w = neu(saat);
+    laufe(w, 25 * 60, true);
+    expect(w.ausgang).not.toBe(null);
+    expect(w.helden[0].stufe + w.helden[1].stufe).toBeGreaterThan(8);
+    // Die Runde soll kurz sein (Tom: 5–8 Minuten); zwei Bots dürfen etwas länger brauchen.
+    expect(w.zeit).toBeLessThan(20 * 60);
+  });
+});

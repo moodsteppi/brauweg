@@ -135,6 +135,13 @@ export type GameId =
    * Gateway; das Modul verwahrt Start und Zielzeiten (docs/KART-PLAN.md).
    */
   | 'kart'
+  /**
+   * BroLegends (seit dem 08.12.2026): Pinguin-Duell auf zwei Lanes, Echtzeit
+   * wie das Kartrennen — `currentActor` immer null, `legalActions` leer.
+   * Der Gastgeber rechnet die Welt und funkt sie als `kartfunk` am Modul
+   * vorbei; das Modul verwahrt Start und Ausgang (docs/BROLEGENDS.md).
+   */
+  | 'brolegends'
   | 'dreckbro'
   /**
    * Cabo/Cambio: Ablegespiel mit vier verdeckten Karten, Werte minimieren.
