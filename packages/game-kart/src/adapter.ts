@@ -29,6 +29,7 @@ import {
   STRECKEN,
   streckeAusSaat,
   ZUFALL,
+  type Teilwahl,
   type Zielmeldung,
   ausstieg,
   erzeugePartie,
@@ -48,6 +49,8 @@ export interface KartView {
   readonly strecke: string;
   readonly runden: number;
   readonly bereit: readonly number[];
+  /** Teilewahl je Sitz aus dem Kart-Baukasten; wer fehlt, fährt Standardteile. */
+  readonly teile: Readonly<Record<number, Teilwahl>>;
   readonly gestartet: boolean;
   readonly ziele: Readonly<Record<number, Zielmeldung>>;
   readonly ausstiege: readonly number[];
@@ -158,6 +161,7 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
     strecke: p.regeln.strecke,
     runden: p.regeln.runden,
     bereit: p.bereit,
+    teile: p.teile ?? {},
     gestartet: p.gestartet,
     ziele: p.ziele,
     ausstiege: p.ausstiege,

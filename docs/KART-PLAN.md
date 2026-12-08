@@ -327,3 +327,15 @@ Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schr
 **Gleiches WLAN bringt ohne Direktverbindung kaum etwas:** Jeder Funk geht über den Server in Amsterdam, auch wenn zwei Geräte nebeneinander sitzen. Was im selben WLAN hilft, ist nur ein stabileres Netz (weniger Zittern, kleinerer Puffer).
 
 **Offen:** Die Zielzeiten prüft der Server weiter nicht gegen eine Serveruhr. Wer sehr ungleich weit vom Server weg ist (z. B. 20 ms gegen 150 ms im Mobilnetz), bekommt einen schiefen Laufzeitanteil, weil Hin- und Rückweg als gleich lang angenommen werden.
+
+## 12. Kart-Baukasten und Wahlphase (09.12.2026)
+
+Robins Vorgaben vom 09.12.2026: Karts bestehen aus drei Teilen — **Karosserie, Reifen, Gleiter**. Je Gruppe drei Standardteile, die jeder hat; weitere gibt es **nur im Shop** (Münzen oder Edelsteine, nicht erspielt). Jedes Teil hat Werte für Tempo, Beschleunigung, Gewicht und Kurvenlage, und die Summe ist ausgeglichen: keine Bestwahl, nur Spielstile.
+
+- **Katalog** `minispiele/kart/baukasten.ts`: je Teil vier Verschiebungen von −2 bis +2, Summe je Teil 0 (Test `baukasten.test.ts`). Der Holzflitzer mit Messingrädern und Streifenschirm ist das alte Kart, lauter Nullen. Shop-Teile tragen im Server-Katalog die Kennung `kartteil-<id>`.
+- **Physik:** genau eine Stelle, `Kart.werte` (`Fahrwerte`, Faktoren um 1): `tempo` auf das normale Höchsttempo (±1 % je Punkt; nicht Gras, nicht Schub), `beschleunigung` aufs normale Gas (±6 % je Punkt), `lenkung` auf Lenkrate und Drift-Grunddrehung (±3,5 % je Punkt), `gewicht` (1 ± 5 % je Punkt) für das Rempeln. Wer an der Fahrt baut, liest `werte`, nie Teile-Kennungen.
+- **Bots** tragen Standardteile nur fürs Auge (`botWahl` aus Sitz und Saat), ihre Fahrwerte bleiben neutral — ihre Stärke hängt an `motor` und den Bot-Stufen.
+- **Online:** Die Wahl steckt im `bereit` (`{ art: 'bereit', teile }`), das Modul `game-kart` legt sie je Sitz in `teile` ab und verteilt sie mit der Sicht. Es prüft nur die Form (Kennungen `[a-z0-9-]`), unbekannte Teile fahren auf dem Gerät als Standard (`wahlPruefen`). Den Besitz prüft niemand: Alle Teile sind gleich stark, ein erschummeltes Teil ist nur Aussehen. Die Geräte setzen die Wahl bis Los ins wartende Rennen ein (`teileSetzen`).
+- **Startfrist** `BEREIT_MS` 25 → 35 s, weil vor dem Bereit jetzt die Wahlphase steht.
+- **Ampel** 5-4-3-2-1-Los (`COUNTDOWN` = 5), der Ampelton zählt mit.
+- Die letzte Wahl merkt sich das Gerät (`brauweg.kart.teile`); ein nicht gekauftes Shop-Teil fällt dabei auf den Standard zurück.

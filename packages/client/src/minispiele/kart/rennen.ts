@@ -16,6 +16,7 @@
  * Geschossen; Bots setzen sie mit Absicht ein.
  */
 
+import { botWahl, fahrwerte, STANDARD_WAHL, type Teilwahl } from './baukasten';
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
 import { type Eingabe, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
@@ -29,6 +30,11 @@ export interface Fahrer extends Itemstand {
   /** Spind-Skin als Figur (`basis`, `eisvogel`, …) — bestimmt Hut und Schal des Fahrers. */
   figur: string;
   bot: boolean;
+  /**
+   * Karosserie, Reifen und Gleiter aus dem Baukasten (baukasten.ts) — fürs Bild.
+   * Wie sie fahren, steht schon in `kart.werte`; Bots tragen Teile nur fürs Auge.
+   */
+  teile: Teilwahl;
   /** Eigene Linie neben der Mitte (Bots). */
   linie: number;
   kart: Kart;
@@ -110,7 +116,12 @@ export interface Netzanschluss {
   rangStand?(r: Rennen, i: number): { weg: number; ziel: number | null };
 }
 
-export const COUNTDOWN = 3;
+/**
+ * Sekunden Ampel vor dem Start: 5-4-3-2-1-Los (Robin, 09.12.2026). Seit der
+ * Wahlphase steht vor dem Rennen kein Startblatt mehr, man kommt direkt aus der
+ * Teilewahl auf die Strecke — mit drei Sekunden war man noch beim Umgreifen.
+ */
+export const COUNTDOWN = 5;
 const WUERFEL_PAUSE = 3;
 /** Raketenstart: Drücken in diesem Fenster vor dem Start (Sekunden Rennzeit). Früher = abgewürgt. */
 export const START_FENSTER: readonly [number, number] = [-0.8, -0.05];
@@ -158,12 +169,13 @@ const BOTS = [
   { name: 'Ida', farbe: '#8e44c9', linie: -0.4, motor: 0.985, start: -0.3, abkuerzung: true },
 ];
 
-function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, linie: number, kart: Kart): Fahrer {
+function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, linie: number, kart: Kart, teile: Teilwahl = STANDARD_WAHL): Fahrer {
   return {
     name,
     farbe,
     figur,
     bot,
+    teile,
     linie,
     kart,
     ...leererItemstand(),
@@ -206,15 +218,15 @@ export function figurenVerteilen(r: Rennen, figur: string): void {
 }
 
 /** Ein neues Rennen: der Spieler startet hinten (Platz 4), damit man sich nach vorn fahren muss. */
-export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis'): Rennen {
+export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis', teile: Teilwahl = STANDARD_WAHL): Rennen {
   const fahrer: Fahrer[] = BOTS.map((b, i) => {
-    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, b.motor));
+    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, b.motor), botWahl(i));
     // Bots starten verschieden gut — ein fester Plan, damit die Probe bei jedem Öffnen gleich läuft.
     f.startDruck = b.start;
     f.abkuerzung = b.abkuerzung;
     return f;
   });
-  const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, BOTS.length));
+  const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, BOTS.length, 1, fahrwerte(teile)), teile);
   if (autopilot) ich.startDruck = -0.3;
   fahrer.push(ich);
   const r: Rennen = { strecke, fahrer, wuerfel: wuerfelAufbauen(strecke), geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
@@ -272,6 +284,8 @@ export interface Startplatz {
   farbe: string;
   figur: string;
   bot: boolean;
+  /** Die Teilewahl des Sitzes, wie sie mit „bereit“ beim Server ankam; Bots und Säumige fahren den Standard. */
+  teile?: Teilwahl;
 }
 
 /**
@@ -286,7 +300,9 @@ export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], i
     const b = BOTS[i % BOTS.length]!;
     // Bots tragen reihum die Bot-Figuren, egal was der Sitz meldet (ein Bot hat keinen Skin, er käme als Standard-Bro).
     const figur = p.bot ? BOT_FIGUREN[botNr++ % BOT_FIGUREN.length]! : p.figur;
-    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1));
+    // Bots: Teile nur fürs Auge, ihre Fahrwerte bleiben neutral (botWahl in baukasten.ts).
+    const teile = p.bot ? botWahl(i) : (p.teile ?? STANDARD_WAHL);
+    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1, p.bot ? undefined : fahrwerte(teile)), teile);
     if (p.bot) {
       f.startDruck = b.start;
       f.abkuerzung = b.abkuerzung;
@@ -294,6 +310,18 @@ export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], i
     return f;
   });
   return { strecke, fahrer, wuerfel: wuerfelAufbauen(strecke), geschosse: [], zeit: -COUNTDOWN, ich };
+}
+
+/**
+ * Online kommt die Teilewahl erst mit „bereit“, die Bühne steht da schon (sie lädt während der Wahlphase):
+ * Die Wahl wird darum nachträglich eingesetzt, solange die Ampel noch nicht auf Los steht. Bots behalten
+ * neutrale Fahrwerte (siehe `botWahl`).
+ */
+export function teileSetzen(r: Rennen, i: number, wahl: Teilwahl): void {
+  const f = r.fahrer[i];
+  if (!f || r.zeit >= 0) return;
+  f.teile = wahl;
+  f.kart.werte = f.bot ? f.kart.werte : fahrwerte(wahl);
 }
 
 /** Ein Takt. `eingabe` ist die des Spielers; `zuenden` = Item-Knopf in diesem Takt gedrückt. */

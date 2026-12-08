@@ -37,6 +37,7 @@
  * derselben Physik wie Menschen — sie bekommen nur eine andere Eingabe.
  */
 
+import { type Fahrwerte, NEUTRAL } from './baukasten';
 import type { Rennen } from './rennen';
 import {
   type Lage,
@@ -112,6 +113,13 @@ export interface Kart {
   dreher: number;
   /** Höchstfahrt-Faktor des Fahrers: 1 für Menschen, Bots streuen darunter. */
   motor: number;
+  /**
+   * Was der Baukasten (baukasten.ts) aus Karosserie, Reifen und Gleiter macht:
+   * Faktoren um 1 für Höchsttempo, Anzug, Lenkung und Gewicht. Die EINZIGE
+   * Stelle, an der die Teilewahl auf die Fahrt wirkt — wer hier etwas
+   * dazubaut, liest es aus `werte`, statt Teile-Kennungen zu prüfen.
+   */
+  werte: Fahrwerte;
   /** Nur für die Bühne: Wie weit der Körper beim Driften zusätzlich quer steht. */
   quer: number;
   /** Letzter Index auf der Hauptstrecke (Suchhinweis). */
@@ -249,7 +257,7 @@ export function stufe(ladung: number): number {
  * Ein Kart auf der Startaufstellung: Reihe `reihe`, links oder rechts,
  * hinter der Startlinie.
  */
-export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
+export function startKart(strecke: Strecke, platz: number, motor = 1, werte: Fahrwerte = NEUTRAL): Kart {
   const reihe = Math.floor(platz / 2);
   const seite = platz % 2 === 0 ? -1 : 1;
   const zurueck = 6 + reihe * 5.5;
@@ -280,6 +288,7 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     boost: 0,
     dreher: 0,
     motor,
+    werte,
     quer: 0,
     index: lage.index,
     neben: -1,
@@ -530,13 +539,13 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.anlauf = Math.min(1, k.anlauf + dt / DRIFT_ANLAUF);
     // Weicher Einsatz: Zu Beginn lenkt das Kart noch normal, dann übernimmt der Drift.
     const mit = lenken * k.drift;
-    const driftDreh = k.drift * (DRIFT_GRUND + DRIFT_LENK * mit);
-    const normal = lenken * LENKEN;
+    const driftDreh = k.drift * (DRIFT_GRUND * k.werte.lenkung + DRIFT_LENK * mit);
+    const normal = lenken * LENKEN * k.werte.lenkung;
     dreh = (normal + (driftDreh - normal) * k.anlauf) * griff;
     // Mitlenken lädt schneller als Gegenlenken — wer die Kurve eng nimmt, wird belohnt.
     k.ladung += dt * k.anlauf * (0.75 + 0.45 * Math.max(0, mit));
   } else {
-    dreh = lenken * LENKEN * griff * (amBoden ? 1 : k.huepfer ? HUEPF_LENKEN : 0.4);
+    dreh = lenken * LENKEN * k.werte.lenkung * griff * (amBoden ? 1 : k.huepfer ? HUEPF_LENKEN : 0.4);
   }
   k.rich += dreh * dt;
   // Die Fahrt folgt der Blickrichtung: mit Grip sofort, im Drift träge, am Schirm direkt.
@@ -562,11 +571,12 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     if (k.tempo > 0.5) k.tempo = Math.max(0, k.tempo - BREMSE * dt);
     else k.tempo = Math.max(-RUECKWAERTS_MAX, k.tempo - BESCHLEUNIGUNG * 0.8 * dt);
   } else {
-    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo) * k.motor;
+    // Der Baukasten hebt nur das normale Höchsttempo: Im Gras bremst jedes Kart gleich, Schub bleibt Schub.
+    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo * k.werte.tempo) * k.motor;
     const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : hoechst;
     if (k.tempo < ziel) {
       // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch; aus dem Rückwärts erst kräftig abbremsen.
-      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG;
+      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG * k.werte.beschleunigung;
       // In der Luft gibt es kein Gas.
       if (!k.luft) k.tempo = Math.min(ziel, k.tempo + zug * dt);
     } else if (!k.luft) {

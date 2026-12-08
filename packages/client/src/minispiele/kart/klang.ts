@@ -18,7 +18,7 @@
 import { holeEinstellungen, musikAn } from '../../klang';
 import { rundeVon, stufe } from './physik';
 import type { Item } from './items';
-import type { Rennen } from './rennen';
+import { COUNTDOWN, type Rennen } from './rennen';
 
 // ---------------------------------------------------------------------------
 // Tonweg
@@ -537,9 +537,9 @@ export class KartKlang {
     if (!v || !laeuft) return;
 
     // Ampel: ein Ton je Sekunde, hoch bei LOS; dann setzt die Musik ein.
-    // Der erste Ton kommt mit dem ersten Takt (das Rennen beginnt bei −3).
-    if (v.zeit <= -3 + 0.02 && jetzt.zeit > -3 + 0.02) KLANG.ampel();
-    for (const marke of [-2, -1]) if (v.zeit < marke && jetzt.zeit >= marke) KLANG.ampel();
+    // Der erste Ton kommt mit dem ersten Takt (das Rennen beginnt bei −COUNTDOWN, seit dem 09.12.2026 −5).
+    if (v.zeit <= -COUNTDOWN + 0.02 && jetzt.zeit > -COUNTDOWN + 0.02) KLANG.ampel();
+    for (let marke = -COUNTDOWN + 1; marke < 0; marke += 1) if (v.zeit < marke && jetzt.zeit >= marke) KLANG.ampel();
     if (v.zeit < 0 && jetzt.zeit >= 0) {
       KLANG.los();
       musikAn(false);
