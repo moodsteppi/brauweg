@@ -296,14 +296,18 @@ export function Rennbild({
     if (!vorspann || laeuft) vorspannEnde.current?.();
     // Nur beim Bühnenwechsel neu entscheiden — ein späterer Wechsel von `laeuft` beendet den Flug über `flugAn`.
   }, [lauf]);
+  // Bis die Bühne fertig geladen hat, liegt beim Flug ein Schleier darüber: Sonst sah man im Überblick die kahle Karte,
+  // in die erst nach und nach Bäume und Tiere wuchsen (09.12.2026).
+  const [bildDa, setBildDa] = useState<number | null>(null);
   const geladen = useCallback(() => {
+    setBildDa(lauf);
     onGeladen?.();
     // Ab dem ersten Bild läuft der Flug; das Startblatt kommt, wenn er gelandet ist.
     setTimeout(() => {
       setFlugLauf(null);
       vorspannEnde.current?.();
     }, START_FLUG * 1000);
-  }, [onGeladen]);
+  }, [onGeladen, lauf]);
   const hochkant = useHochkant();
   // Am Rechner (Maus/Tastatur) und mit Controller fährt niemand mit dem Finger: Joystick, Pfeile, Pedal, Drift- und
   // Item-Knopf verdeckten dort nur die Strecke (Robin, 08.12.2026). Das Item steht weiter oben rechts im Fach.
@@ -426,6 +430,7 @@ export function Rennbild({
         <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} vorspann={flugAn} onGeladen={geladen} />
       </div>
 
+      {flugAn && <div className={`${stil.ladeschleier} ${bildDa === lauf ? stil.ladeschleierWeg : ''}`} aria-hidden="true" />}
       {flugAn && vorspann && (
         <div className={stil.vorspann} aria-live="polite">
           {vorspann.bild && <img src={vorspann.bild} alt="" />}

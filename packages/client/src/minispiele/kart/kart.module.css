@@ -415,6 +415,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Start-Kameraflug: Schleier, bis die Bühne geladen ist (09.12.2026) ---------- */
+.ladeschleier {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, #6b4a2a, #2a1708 75%);
+  pointer-events: none;
+  transition: opacity 0.6s ease-out;
+}
+.ladeschleierWeg {
+  opacity: 0;
+}
+
 /* ---------- Start-Kameraflug: Cup und Strecke unten links, wie bei Mario Kart (07.12.2026) ---------- */
 .vorspann {
   position: absolute;
