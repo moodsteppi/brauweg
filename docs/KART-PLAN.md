@@ -350,3 +350,36 @@ Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schr
 **Größe und Lizenz:** Alles wird beim Spielen gerechnet (WebAudio), es gibt keine Datei und keine fremde Quelle. Das iOS-Bundle wächst nur um den Code. Die Musik ist selbst komponiert.
 
 **Hörprobe:** `hoerprobe()` rendert offline alle Stücke (je 8 s), jeden Motor beim Durchschalten und alle Einzelklänge.
+
+### Ansagen, letzte Runde, Hupe (09.12.2026)
+
+Robin hat in der Abstimmung „Ansagen + Rundenmusik“ gewählt.
+
+- **Countdown:** Ein Ton je ganzer Sekunde, so viele, wie `COUNTDOWN` zählt
+  (nicht fest drei). Die letzten drei klingen voll, die davor leiser und
+  tiefer, LOS hoch mit etwas Blech. Gezählt wird wie die Einblendung
+  (`Math.ceil(-zeit)`), damit Ton und Zahl zusammenfallen.
+- **Runde 2:** So viele helle Tupfer, wie die Runde zählt, dann ein
+  Quartsprung. **Letzte Runde:** Blechfanfare „ta-ta-ta taaa“ mit Wirbel. Die
+  Musik schweigt dafür 1,5 s und kommt dann von vorn wieder, 15 % schneller und
+  einen Ganzton höher (`Spielleute.anziehen`). Wer erst in der letzten Runde
+  einsteigt, hört sie gleich so.
+- **Ziel:** drei Fanfaren (`zielArt`): Sieg (Platz 1), Mittelfeld (bis zur
+  vorderen Hälfte) und hinten, ein freundliches „wah-wah“. Ab Platz 3 jubeln
+  wie bisher die Zuschauer.
+- **Neue Bestzeit:** `KLANG.bestzeit` liegt bereit fürs Zeitfahren und wird
+  noch nirgends ausgelöst.
+- **Keine Sprachansagen:** Die Sprachausgabe der Geräte klingt je Handy
+  anders und blechern. Deshalb gibt es Jingles, und die Text-Einblendungen
+  bleiben, wie sie sind.
+- **Hupe:** Taste H, am Controller der gedrückte linke Stick (L3). Beides ist
+  unter Einstellungen → Tastenbelegung umstellbar, und die Belegung gilt nur
+  im Kart. Jeder Motor hat seine eigene Hupe, mit zwei Tönen zugleich wie bei
+  einer echten: der Traktor tief, das Zweitakt-Mofa zweimal kurz, die Turbine
+  gleitet nach oben. Gezählt wird in `hupe.ts` (WeakMap je Fahrer, keine
+  Felder in `Fahrer`). Zwischen zwei Hupern liegen mindestens 0,3 s.
+  - Online geht jeder Druck als Funk-Ereignis (Kode 10) an die anderen. Ältere
+    Geräte finden dazu kein Item und überspringen es.
+  - Fremde Hupen werden mit dem Abstand leiser.
+  - Am BroRemote-Fernseher hupt jeder Controller für seinen Fahrer.
+  - Handys haben noch keinen Hupknopf.

@@ -202,8 +202,9 @@ Wer sie zurückholen will, braucht drei Dinge: ein Feld `vibration` in
 Das Kartrennen lädt keine einzige Datei: Motoren, Einzelklänge, Hintergrund
 und die zehn Musikstücke (zwei je Welt) entstehen per WebAudio-Synthese in
 `minispiele/kart/klang*.ts`, selbst komponiert. Es gibt also keine
-Lizenzfrage und kein Gewicht im iOS-Bundle. Einzelheiten stehen in
-`docs/KART-PLAN.md`, Abschnitt 12.
+Lizenzfrage und kein Gewicht im iOS-Bundle. Das gilt auch für Countdown,
+Rundenansagen, Zielfanfaren und Hupen (seit dem 09.12.2026). Einzelheiten
+stehen in `docs/KART-PLAN.md`, Abschnitt 12.
 
 ## Wo etwas dazukommt
 

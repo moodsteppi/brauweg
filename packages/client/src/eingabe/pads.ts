@@ -93,6 +93,8 @@ export interface KartPad {
   bremse: boolean;
   item: boolean;
   zurueck: boolean;
+  /** Gedrückt? Gehupt wird an der Flanke (Rennbild.tsx). */
+  hupe?: boolean;
 }
 
 /** Was ein Controller gerade fürs Kartrennen meldet, nach der eingestellten Belegung. */
@@ -107,6 +109,7 @@ export function kartVomPad(pad: Gamepad): KartPad {
     item: gedrueckt(pad, b.item!.pad),
     // Fehlt die Aktion in einer alten gespeicherten Belegung, füllt `belegung` sie aus der Vorgabe.
     zurueck: gedrueckt(pad, b.zurueck?.pad ?? []),
+    hupe: gedrueckt(pad, b.hupe?.pad ?? []),
   };
 }
 

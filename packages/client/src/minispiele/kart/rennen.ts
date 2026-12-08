@@ -92,6 +92,8 @@ export interface Rennen {
 export interface Handeingabe {
   eingabe: Eingabe;
   zuenden: boolean;
+  /** Hupen: Flanke wie `zuenden` (hupe.ts). */
+  hupen?: boolean;
 }
 
 /**
@@ -108,6 +110,8 @@ export interface Netzanschluss {
   gezuendet(r: Rennen, i: number, item: Item | 'kreisel', rueck: boolean): void;
   /** Fortschritt eines Karts für den Platz, aus dessen eigenem Funk (siehe `rangfolge` in physik.ts). */
   rangStand?(r: Rennen, i: number): { weg: number; ziel: number | null };
+  /** Ein Kart dieses Geräts hat gehupt (hupe.ts): Die anderen sollen es hören. */
+  gehupt?(r: Rennen, i: number): void;
 }
 
 export const COUNTDOWN = 3;
