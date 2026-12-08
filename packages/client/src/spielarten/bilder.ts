@@ -68,7 +68,7 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-bergwerk',
   'kart-burgnacht',
   'kart-cup-bro',
-  // 08.12.2026: Sofies Bauernhof, im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/spielart-sofie.png).
+  // 08.12.2026: Sofies Bauernhof, im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/spielart-sofie2.png, Ferkel statt Fußballtor).
   'kart-sofie',
 ]);
 

@@ -355,8 +355,10 @@ export function fahrLage(strecke: Strecke, k: Pick<Kart, 'index' | 'neben' | 'ne
     // unter sich (der liegt 6 tiefer) holte ihn die Möwe.
     const passtH = Math.abs(haupt.y - k.y) < 3;
     const passtN = Math.abs(l.y - k.y) < 3;
-    const naeher = passtN !== passtH ? passtN : Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
-    if (!innenH || naeher) {
+    // Passt nur einer der beiden Wege zur Höhe, entscheidet allein die Höhe — auch wenn das Kart den Hauptweg
+    // seitlich verlassen hat: Sonst fiele ein Kart, das oben über den Rand gerät, in die 6 tiefere Remise (codex, 08.12.).
+    const wechsel = passtN !== passtH ? passtN : !innenH || Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
+    if (wechsel) {
       wahl = { lage: l, neben: n, s: nebenwegAufHaupt(strecke, nw, l.s), tempo: nw.plan.tempo ?? 1, haupt, auchAnders: innenH };
     } else {
       wahl.auchAnders = true;

@@ -714,7 +714,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     const zaun = fuss.holzzaun;
     if (zaun) {
       const hoch = 1.5;
-      const lang = zaun.breite * hoch * 0.97;
+      // Untergrenze: Ein entartetes Modell (Breite fast 0) hielte sonst den Aufbau in der Schleife fest.
+      const lang = Math.max(0.8, zaun.breite * hoch * 0.97);
       let n = 0;
       for (let s = 0; s < L; s += lang) {
         const q = abtastungBei(strecke, s);
@@ -736,7 +737,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     const hecke = fuss.hecke;
     if (hecke) {
       const hoch = 2.4;
-      const lang = hecke.breite * hoch * 0.95;
+      const lang = Math.max(0.8, hecke.breite * hoch * 0.95);
       for (let s = 0; s < L; s += lang) {
         const o0 = ortAufWeg(strecke, s, 0);
         if (o0.x > -40 || o0.x < -200 || o0.z > -60 || o0.z < -170) continue;
