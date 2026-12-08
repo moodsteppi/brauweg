@@ -64,6 +64,9 @@ const BERG_RING = ['/kart/berg/kulisse/ring-1.webp', '/kart/berg/kulisse/ring-2.
 // das hellblaue 3D-Wasser stieß, Robin 07.12.) und davor ein Ring aus Hügeln mit Kapelle, Mühle und Fachwerkhof.
 const BURG_STREIFEN = ['/kart/burg/kulisse/panorama-1.webp', '/kart/burg/kulisse/panorama-2.webp'] as const;
 const BURG_RING = ['/kart/burg/kulisse/ring-1.webp'] as const;
+// Sofies Hof: eigenes Bauernland ohne Burg (die Märchenburg des Burghofs stand sonst über dem Bauernhof), davor
+// kein Hügelring (der des Burghofs trägt kleine Burgen).
+const HOF_STREIFEN = ['/kart/hof/kulisse/panorama-1.webp', '/kart/hof/kulisse/panorama-2.webp'] as const;
 // Wolkeninsel: ein Ring schwebender Inseln über gemalten Wolken; das 3D-Wolkenmeer (−26) schneidet durch dessen
 // Wolkenband, so geht das gemalte Meer ohne Kante ins echte über.
 const WOLKE_RING = ['/kart/wolke/kulisse/ring-1.webp'] as const;
@@ -195,8 +198,9 @@ export function KartBuehne({
         </>
       ) : (
         <>
-          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={BURG_STREIFEN} />
-          <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />
+          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={strecke.plan.welt === 'hof' ? HOF_STREIFEN : BURG_STREIFEN} />
+          {/* Der Hügelring des Burghofs trägt kleine Burgen — am Hof steht das Panorama allein. */}
+          {strecke.plan.welt !== 'hof' && <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />}
         </>
       )}
       <Wolken mitte={mitte} tief={wolke} />
