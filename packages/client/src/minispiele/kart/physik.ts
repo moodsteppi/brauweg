@@ -300,6 +300,8 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     ziel: null,
     turboFeld: -1,
     schub: 0,
+    // Gleich mit anlegen: Kommt das Feld erst im ersten Schritt dazu, wechselt jedes Kart mitten im Rennen seine Form (V8).
+    wand: 0,
   };
 }
 
