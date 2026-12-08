@@ -3,7 +3,7 @@
  * Details"). Nichts hier rechnet mit: Es ist Schmuck um das Spiel herum.
  *
  * - **Meer** mit wandernden Schaumkronen, treibenden Eisschollen und Eisbergen rund um die Arena.
- * - **Felsen, Büsche und das Gebirge** ringsum kommen aus dem Fels-Bausatz des Kartrennens (Bergwerk,
+ * - **Felsen und das Gebirge** ringsum kommen aus dem Fels-Bausatz des Kartrennens (Bergwerk,
  *   `/kart/berg/modelle/`, die leichten `_fern`-Fassungen) — Tom, 08.12.2026: „das bitte mit etablieren".
  * - **Tannen** wiegen sich, **Eiskristalle** im Dschungel pulsieren.
  * - **Laternen** säumen die Lanes und flackern, **Banner** und **Brunnen** stehen an den Stützpunkten.
@@ -14,7 +14,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AdditiveBlending, Box3, CanvasTexture, Color, type Group, type InstancedMesh, type Material, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, Object3D, RepeatWrapping, Vector3 } from 'three';
+import { AdditiveBlending, Box3, CanvasTexture, Color, ConeGeometry, type Group, type InstancedMesh, type Material, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, Object3D, RepeatWrapping, Vector3 } from 'three';
 
 import { BRUNNEN, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, LANE_X, NEXUS, TUERME } from '../kern/karte';
 import { TEAMFARBE } from '../zielhilfe';
@@ -340,10 +340,53 @@ HINDERNISSE.forEach((h, i) => {
   if (i % 5 === 1) FELS_NADELN.push({ x: h.x + (rausch(i, 63) - 0.5) * 0.8, z: h.z + (rausch(i, 64) - 0.5) * 0.8, sx: h.r * 2.2, sy: hoch * 2.1, sz: h.r * 2.2, dreh });
 });
 
-/** Je Busch drei Stücke Buschrand über Kreuz — von oben ein runder, dichter Busch. */
-const BUSCH_STUECKE: Stueck[] = BUESCHE.flatMap((b, i) =>
-  [0, 1, 2].map((j) => ({ x: b.x, z: b.z, sx: (b.r * 2.1) / 5, sy: 1.5 + rausch(i * 3 + j, 65) * 0.4, sz: (b.r * 2.1) / 5 + 0.25, dreh: (j * Math.PI) / 3 + i })),
+/**
+ * Büsche sind hohes Gras (Tom, 08.12.2026: „grasiger, sehr hohes Gras — dass man erkennt, dass man da reingehen
+ * kann"): viele einzelne Halme, die sich im Wind wiegen, dicht in der Mitte und zum Rand hin lichter.
+ */
+const HALME = BUESCHE.flatMap((b, i) =>
+  Array.from({ length: Math.round(b.r * b.r * 26) }, (_, j) => {
+    const k = i * 1000 + j;
+    // Wurzel aus dem Zufall: gleichmäßig über die Kreisfläche statt gehäuft in der Mitte.
+    const d = Math.sqrt(rausch(k, 81)) * b.r * 0.98;
+    const w = rausch(k, 82) * Math.PI * 2;
+    return { x: b.x + Math.cos(w) * d, z: b.z + Math.sin(w) * d, hoch: (1.5 + rausch(k, 83) * 0.9) * (1 - (d / b.r) * 0.25), dick: 0.75 + rausch(k, 84) * 0.7, neig: (rausch(k, 85) - 0.5) * 0.35, dreh: rausch(k, 86) * 6.3, farbe: Math.floor(rausch(k, 87) * 4) };
+  }),
 );
+const HALMFARBEN = ['#5fae4a', '#7cc45a', '#4a9440', '#a8c96a'].map((f) => new Color(f));
+
+function Gras(): React.JSX.Element {
+  const netz = useRef<InstancedMesh>(null);
+  // Ein Halm: ein schmaler Kegel, der auf dem Boden steht (der Fuß liegt im Ursprung).
+  const halm = useMemo(() => new ConeGeometry(0.11, 1, 4, 1, false).translate(0, 0.5, 0), []);
+  useEffect(() => () => halm.dispose(), [halm]);
+  useEffect(() => {
+    const m = netz.current;
+    if (!m) return;
+    HALME.forEach((h, i) => m.setColorAt(i, HALMFARBEN[h.farbe]!));
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, []);
+  useFrame((s) => {
+    const m = netz.current;
+    if (!m) return;
+    const t = s.clock.elapsedTime;
+    HALME.forEach((h, i) => {
+      // Eine Windwelle läuft über das Gras; jeder Halm neigt sich um seinen Fuß.
+      const wind = Math.sin(t * 1.9 + h.x * 0.7 + h.z * 0.45) * 0.16 + Math.sin(t * 3.3 + i) * 0.04;
+      stelle.position.set(h.x, 0, h.z);
+      stelle.rotation.set(h.neig + wind, h.dreh, h.neig * 0.6 + wind * 0.7);
+      stelle.scale.set(h.dick, h.hoch, h.dick);
+      stelle.updateMatrix();
+      m.setMatrixAt(i, stelle.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={netz} args={[halm, undefined, HALME.length]} frustumCulled={false}>
+      <meshLambertMaterial />
+    </instancedMesh>
+  );
+}
 
 /** Das Gebirge: Felswände links und rechts der Scholle und hinter den Stützpunkten, dahinter höhere Zacken. */
 const GEBIRGE_BREIT: Stueck[] = [];
@@ -374,7 +417,6 @@ function Felsen(): React.JSX.Element {
       <Bausatz url="/kart/berg/modelle/felsgruppe_fern.glb" stuecke={FELS_GRUPPEN} ton={EISFELS} />
       <Bausatz url="/kart/berg/modelle/felskuppe_fern.glb" stuecke={FELS_KUPPEN} ton={EISFELS} />
       <Bausatz url="/kart/berg/modelle/felsnadel_fern.glb" stuecke={FELS_NADELN} ton={EISFELS} />
-      <Bausatz url="/kart/berg/modelle/buschrand_fern.glb" stuecke={BUSCH_STUECKE} />
       <Bausatz url="/kart/berg/modelle/felswand_breit_fern.glb" stuecke={GEBIRGE_BREIT} ton={EISFELS} />
       <Bausatz url="/kart/berg/modelle/felswand_hoch_fern.glb" stuecke={GEBIRGE_HOCH} ton="#c9d9e8" />
     </>
@@ -545,6 +587,7 @@ export function Kulisse(): React.JSX.Element {
       <Meer />
       <Wald />
       <Felsen />
+      <Gras />
       <Stuetzpunkte />
       <Schneefall />
     </>

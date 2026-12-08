@@ -178,7 +178,7 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
         if (d > f.reichweite + (f.zielart === 'punkt' ? f.radius * 0.6 : 0)) continue;
     }
     // Etwas Streuung: Der Bot trifft Zap, Blitz und Brocken nicht immer.
-    const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 2.2;
+    const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 3;
     if (wirke(w, h, platz, { x: ziel.x + streu, z: ziel.z + streu * 0.5, id: ziel.id })) return true;
   }
   return false;
@@ -198,8 +198,8 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   k.laneUhr -= dt;
   k.denkUhr -= dt;
   if (k.denkUhr > 0) return;
-  // Vier Entscheidungen je Sekunde, leicht versetzt — ein Mensch reagiert auch nicht in jedem Bild.
-  k.denkUhr = 0.2 + zufall(w) * 0.1;
+  // Rund drei Entscheidungen je Sekunde, leicht versetzt — ein Mensch reagiert auch nicht in jedem Bild.
+  k.denkUhr = 0.28 + zufall(w) * 0.14;
   const e = h.eingabe;
   e.angriff = false;
   e.zielId = -1;
@@ -298,7 +298,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     e.angriff = true;
     e.zielId = ziel.id;
     // Den normalen Wurf auch auf Vasallen — er klingt schnell ab und räumt die Welle.
-    if (!istHeld(ziel) && ziel.id >= 100 && zufall(w) < 0.25) werfe(w, h, ziel, true);
+    if (!istHeld(ziel) && ziel.id >= 100 && zufall(w) < 0.12) werfe(w, h, ziel, true);
     const d = weite(h.x, h.z, ziel);
     if (d > weit - 0.3) laufe(h, ziel.x, ziel.z);
     else {

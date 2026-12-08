@@ -24,7 +24,9 @@ import { abstand } from './kern/karte';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
 import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, teamKills, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
 import { klang, klangWecken } from './klang';
+import { Haendler, Magierkarte } from './Magie';
 import { Zeichen } from './Zeichen';
+import { Zustandsmarke } from './Zustandsmarke';
 import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
 import stil from './brolegends.module.css';
 
@@ -590,7 +592,7 @@ export function Spielbild({
           </button>
 
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 ? '' : undefined} onClick={() => setPfad(true)}>
-            Pfad{h.punkte > 0 ? ` · ${h.punkte}` : ''}
+            Magie{h.punkte > 0 ? ` · ${h.punkte}` : ''}
           </button>
           {/* Wachposten: stellt einen ein paar Meter voraus. Nur zu sehen, wenn einer in der Tasche ist. */}
           {h.posten > 0 && (
@@ -645,201 +647,11 @@ export function Spielbild({
         </>
       )}
 
-      {pfad && laeuft && !w.ausgang && <Pfad held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
-      {laden && laeuft && !w.ausgang && <Laden held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
+      {pfad && laeuft && !w.ausgang && <Magierkarte held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
+      {laden && laeuft && !w.ausgang && <Haendler held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
       {info && laeuft && !w.ausgang && <Infokarte ich={h} alle={w.helden} onZu={() => setInfo(false)} />}
 
       {children}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Der Pfad: drei Plätze, je drei Fähigkeiten
-// ---------------------------------------------------------------------------
-
-function Pfad({ held, onLerne, onZu }: { held: Held; onLerne: (platz: number, option: number) => void; onZu: () => void }): React.JSX.Element {
-  return (
-    <div className={stil.pfad} role="dialog" aria-label="Fähigkeiten-Pfad">
-      <header>
-        <div>
-          <h2>Dein Pfad</h2>
-          <p>
-            {held.punkte > 0 ? (
-              <b>
-                {held.punkte} {held.punkte === 1 ? 'Punkt' : 'Punkte'} zu vergeben
-              </b>
-            ) : (
-              'Jede Stufe bringt einen Punkt.'
-            )}{' '}
-            Je Reihe eine Fähigkeit, bis Rang {RANG_MAX}.
-          </p>
-        </div>
-        <button type="button" onClick={onZu} aria-label="Pfad schließen">
-          ✕
-        </button>
-      </header>
-      {[0, 1, 2].map((platz) => {
-        const zu = held.stufe < PLATZ_AB[platz as 0 | 1 | 2];
-        const wahl = held.wahl[platz]!;
-        return (
-          <section key={platz} data-zu={zu ? '' : undefined}>
-            <h3>
-              {PLATZ_NAMEN[platz]}
-              <small>{zu ? `ab Stufe ${PLATZ_AB[platz as 0 | 1 | 2]}` : wahl === -1 ? 'wähle eine' : `Rang ${held.rang[platz]} von ${RANG_MAX}`}</small>
-            </h3>
-            <div className={stil.reihe}>
-              {optionen(platz).map((f, option) => {
-                const meins = wahl === option;
-                const fremd = wahl !== -1 && !meins;
-                const rang = meins ? held.rang[platz]! : 0;
-                const geht = !zu && !fremd && held.punkte > 0 && rang < RANG_MAX;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={stil.karte}
-                    data-meins={meins ? '' : undefined}
-                    data-fremd={fremd ? '' : undefined}
-                    data-geht={geht ? '' : undefined}
-                    disabled={!geht}
-                    style={{ '--farbe': f.farbe } as React.CSSProperties}
-                    onClick={() => {
-                      klang.tipp();
-                      onLerne(platz, option);
-                    }}
-                  >
-                    <span className={stil.zeichen}>
-                      <Zeichen name={f.id} farbe={f.farbe} />
-                    </span>
-                    <b>{f.name}</b>
-                    <small>{beschreibe(f, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) || 1)}</small>
-                    <em>
-                      {f.zielart === 'richtung' ? 'Richtung' : f.zielart === 'einheit' ? 'Gegner antippen' : f.zielart === 'punkt' ? 'Ort wählen' : 'Sofort'} · {f.abkling[Math.max(0, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) - 1)]} s
-                    </em>
-                    <em className={stil.weite}>
-                      <Zeichen name="weite" /> {reichweiteWort(f)}
-                    </em>
-                    {f.setzt.length > 0 && (
-                      <span className={stil.setzt}>
-                        {f.setzt.map((z) => (
-                          <Zustandsmarke key={z} z={z} />
-                        ))}
-                      </span>
-                    )}
-                    <span className={stil.rang}>
-                      {Array.from({ length: RANG_MAX }, (_, i) => (
-                        <i key={i} data-an={i < rang ? '' : undefined} />
-                      ))}
-                    </span>
-                    {geht && <strong>{meins ? '+ Ausbauen' : 'Wählen'}</strong>}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Zustände, Laden, Infokarte
-// ---------------------------------------------------------------------------
-
-/** Ein Zustand als Wort in seiner Farbe; mit `dauer` läuft die Zeit dahinter mit. */
-function Zustandsmarke({ z, dauer }: { z: Zustand; dauer?: number }): React.JSX.Element {
-  const k = ZUSTAENDE[z];
-  return (
-    <em className={stil.zustand} style={{ '--farbe': k.farbe } as React.CSSProperties} title={k.text}>
-      {k.wort}
-      {dauer !== undefined && dauer > 0 ? ` ${dauer >= 1 ? Math.ceil(dauer) : dauer.toFixed(1).replace('.', ',')}` : ''}
-    </em>
-  );
-}
-
-function Laden({ held, offen, onKaufe, onPosten, onZu }: { held: Held; offen: boolean; onKaufe: (ware: number) => void; onPosten: () => void; onZu: () => void }): React.JSX.Element {
-  const postenGeht = offen && held.posten < POSTEN.tasche && held.muenzen >= POSTEN.preis;
-  return (
-    <div className={stil.pfad} role="dialog" aria-label="Laden">
-      <header>
-        <div>
-          <h2>
-            Laden · <Zeichen name="muenze" /> {Math.floor(held.muenzen)}
-          </h2>
-          <p>
-            {offen ? <b>Geöffnet.</b> : <b className={stil.zu}>Nur am eigenen Stützpunkt — oder solange du liegst.</b>} Münzen gibt es für Vasallen, Monster, Türme und Kills. Jedes Teil hat {WAREN_STUFEN} Stufen.
-          </p>
-        </div>
-        <button type="button" onClick={onZu} aria-label="Laden schließen">
-          ✕
-        </button>
-      </header>
-      <div className={stil.reihe}>
-        {WAREN.map((ware, i) => {
-          const stufe = held.waren[i]!;
-          const voll = stufe >= WAREN_STUFEN;
-          const preis = warenPreis(stufe);
-          const geht = offen && !voll && held.muenzen >= preis;
-          return (
-            <button
-              key={ware.id}
-              type="button"
-              className={stil.karte}
-              data-geht={geht ? '' : undefined}
-              data-meins={stufe > 0 ? '' : undefined}
-              disabled={!geht}
-              onClick={() => {
-                klang.tipp();
-                onKaufe(i);
-              }}
-            >
-              <span className={stil.zeichen}>
-                <Zeichen name={ware.id} farbe="#ffe9a8" />
-              </span>
-              <b>{ware.name}</b>
-              <small>{warenText(ware, voll ? stufe : stufe + 1)}</small>
-              <span className={stil.rang}>
-                {Array.from({ length: WAREN_STUFEN }, (_, k) => (
-                  <i key={k} data-an={k < stufe ? '' : undefined} />
-                ))}
-              </span>
-              {voll ? (
-                <em>ausgebaut</em>
-              ) : (
-                <strong data-fehlt={held.muenzen < preis ? '' : undefined}>
-                  <Zeichen name="muenze" /> {preis}
-                </strong>
-              )}
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          className={stil.karte}
-          data-geht={postenGeht ? '' : undefined}
-          data-meins={held.posten > 0 ? '' : undefined}
-          disabled={!postenGeht}
-          onClick={() => {
-            klang.tipp();
-            onPosten();
-          }}
-        >
-          <span className={stil.zeichen}>
-            <Zeichen name="auge" farbe="#ffe9a8" />
-          </span>
-          <b>Wachposten</b>
-          <small>Hinstellen, wo du sehen willst — bis der Gegner ihn kaputt schlägt. {held.posten} von {POSTEN.tasche} in der Tasche.</small>
-          {held.posten >= POSTEN.tasche ? (
-            <em>Tasche voll</em>
-          ) : (
-            <strong data-fehlt={held.muenzen < POSTEN.preis ? '' : undefined}>
-              <Zeichen name="muenze" /> {POSTEN.preis}
-            </strong>
-          )}
-        </button>
-      </div>
     </div>
   );
 }

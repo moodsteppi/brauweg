@@ -64,6 +64,12 @@ export const WUND_FAKTOR = 1.25;
 const WUND_DAUER = 5;
 /** Mit gehaltenem Angriffsknopf setzt der Pinguin so weit über seine Reichweite hinaus nach. */
 const NACHSETZEN = 6;
+/**
+ * Der Bot bekommt weniger Erfahrung und Münzen als ein Mensch (Tom nach den ersten Runden, 08.12.2026: „der
+ * farmt zu gut, der ist immer ein Level höher als ich"). Er steht pausenlos an der Welle und verpasst keinen
+ * Vasallen — ein Mensch läuft, kauft ein und schaut auf die Karte. Der Abschlag gleicht das aus.
+ */
+export const BOT_ERTRAG = 0.72;
 /** Pinguin-Rutscher: höchstens so lange, so schnell, und so stark lässt er sich mit dem Stick lenken (rad/s). */
 export const RUTSCH_DAUER = 4;
 export const RUTSCH_TEMPO = 10.5;
@@ -600,8 +606,14 @@ export function ziele(w: Welt, team: Team, mitBauten: boolean): Einheit[] {
 // Schaden, Tod, Erfahrung
 // ---------------------------------------------------------------------------
 
-function gibXp(w: Welt, h: Held, menge: number): void {
+/** Münzen gutschreiben — dem Bot etwas weniger (`BOT_ERTRAG`). */
+function lohne(h: Held, menge: number): void {
+  h.muenzen += menge * (h.bot ? BOT_ERTRAG : 1);
+}
+
+function gibXp(w: Welt, h: Held, roh: number): void {
   if (h.stufe >= STUFE_MAX) return;
+  const menge = roh * (h.bot ? BOT_ERTRAG : 1);
   h.xp += menge;
   while (h.stufe < STUFE_MAX && h.xp >= xpBis(h.stufe)) {
     h.xp -= xpBis(h.stufe);
@@ -639,7 +651,7 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     w.posten = w.posten.filter((p) => p !== e);
     melde(w, E.mauerFall, e.x, e.z, e.team);
     const q = einheit(w, quelle);
-    if (q && istHeld(q)) q.muenzen += POSTEN.lohn;
+    if (q && istHeld(q)) lohne(q, POSTEN.lohn);
     return;
   }
   if (istVasall(e)) {
@@ -651,7 +663,7 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
       // Der letzte Schlag lohnt sich, wie beim Vorbild: 40 % obendrauf.
       gibXp(w, gegner, VASALL[e.typ].xp * teil * (quelle === gegner.id ? 1.4 : 1));
       // Münzen ebenso: Dabeistehen bringt gut die Hälfte, der letzte Schlag alles.
-      gegner.muenzen += LOHN[e.typ] * teil * (quelle === gegner.id ? 1 : 0.6);
+      lohne(gegner, LOHN[e.typ] * teil * (quelle === gegner.id ? 1 : 0.6));
     }
     return;
   }
@@ -665,7 +677,7 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     const h = q && istHeld(q) ? q : w.helden.find((x) => x.team === team);
     if (!h) return;
     gibXp(w, h, m.xp);
-    h.muenzen += LOHN[e.typ];
+    lohne(h, LOHN[e.typ]);
     if (e.typ === 'robbe') h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.15);
     if (e.typ === 'yeti') h.yetiUhr = YETI_DAUER;
     if (e.typ === 'drache') {
@@ -704,12 +716,12 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.ziel = -1;
     if (gegner) {
       gegner.kills += 1;
-      gegner.muenzen += LOHN.kill;
+      lohne(gegner, LOHN.kill);
       gibXp(w, gegner, 120 + 20 * e.stufe);
       // Wer daneben stand, bekommt die Hälfte.
       for (const mit of w.helden) {
         if (mit === gegner || mit.team !== gegner.team || mit.tot || abstand(mit.x, mit.z, e.x, e.z) > XP_UMKREIS) continue;
-        mit.muenzen += LOHN.kill / 2;
+        lohne(mit, LOHN.kill / 2);
         gibXp(w, mit, (120 + 20 * e.stufe) / 2);
       }
     }
@@ -722,7 +734,7 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     for (const h of w.helden) {
       if (h.team === e.team) continue;
       gibXp(w, h, 60);
-      h.muenzen += LOHN.turm;
+      lohne(h, LOHN.turm);
     }
     return;
   }
@@ -1226,7 +1238,7 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   h.gejagt = Math.max(0, h.gejagt - dt);
   h.bann = Math.max(0, h.bann - dt);
   h.ruhe += dt;
-  h.muenzen += LOHN.jeSekunde * dt;
+  lohne(h, LOHN.jeSekunde * dt);
 
   if (h.tot) {
     h.wiederUhr -= dt;

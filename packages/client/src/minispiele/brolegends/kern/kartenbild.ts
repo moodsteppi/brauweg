@@ -304,12 +304,12 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
     g.setLineDash([]);
   });
 
-  // Büsche: dunkles, moosiges Rund — auch auf der Minikarte zu erkennen.
+  // Büsche: eine Wiese aus hohem Gras — auch auf der Minikarte zu erkennen.
   for (const b of BUESCHE) {
     const v = g.createRadialGradient(X(b.x), Z(b.z), b.r * 0.2 * m, X(b.x), Z(b.z), b.r * 1.15 * m);
-    v.addColorStop(0, 'rgba(38,96,58,0.85)');
-    v.addColorStop(0.8, 'rgba(52,118,70,0.7)');
-    v.addColorStop(1, 'rgba(52,118,70,0)');
+    v.addColorStop(0, 'rgba(70,140,62,0.9)');
+    v.addColorStop(0.8, 'rgba(96,168,78,0.75)');
+    v.addColorStop(1, 'rgba(96,168,78,0)');
     g.fillStyle = v;
     g.beginPath();
     g.arc(X(b.x), Z(b.z), b.r * 1.15 * m, 0, Math.PI * 2);
