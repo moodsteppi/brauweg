@@ -95,16 +95,22 @@ function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: bo
  * laden, deren Abrufe wären sonst nie gezählt worden. Ein Fehler meldet three als `itemError` UND `itemEnd`.
  */
 let offeneAbrufe = 0;
+let begonneneAbrufe = 0;
+let beendeteAbrufe = 0;
+/** Bisher begonnene und beendete Abrufe — für den Ladebalken (`Ladebild` in Rennbild.tsx), der sich beim Öffnen den Stand merkt. */
+export const abrufstand = (): { begonnen: number; beendet: number } => ({ begonnen: begonneneAbrufe, beendet: beendeteAbrufe });
 if (typeof window !== 'undefined') {
   const m = DefaultLoadingManager;
   const start = m.itemStart.bind(m);
   const ende = m.itemEnd.bind(m);
   m.itemStart = (url: string): void => {
     offeneAbrufe += 1;
+    begonneneAbrufe += 1;
     start(url);
   };
   m.itemEnd = (url: string): void => {
     offeneAbrufe = Math.max(0, offeneAbrufe - 1);
+    beendeteAbrufe += 1;
     ende(url);
   };
 }
