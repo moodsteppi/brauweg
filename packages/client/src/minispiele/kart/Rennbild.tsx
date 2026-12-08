@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { figurVonSkin } from '../../spind/skin';
 import { portraitVon } from '../../startseite/lobby';
-import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
+import { abrufstand, type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
 import { START_FLUG } from './buehne/Kamera';
 import { ItemBild } from './ItemBild';
 import { ITEM_NAME, ITEMS } from './items';
@@ -243,6 +243,52 @@ export function zeilenAusRennen(r: Rennen): Ergebniszeile[] {
   return r.fahrer.map((f, i) => ({ name: f.name, figur: f.figur, farbe: f.farbe, platz: p[i]!, zeit: f.kart.ziel, ich: i === r.ich }));
 }
 
+/**
+ * Gemalte Ladebilder je Strecke (codex, entwuerfe/kartrennen/roh/laden-*.png, 09.12.2026). Eine Liste statt einer
+ * Vermutung: Ohne Bild (Probering, neue Strecken) zeigt der Ladebildschirm nur den Farbverlauf.
+ */
+const LADEBILDER = new Set(['burghof', 'burgnacht', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie']);
+
+/**
+ * Ladebildschirm vor dem Start-Kameraflug: Robin fand den braunen Schleier „blöd“ (09.12.2026). Das gemalte
+ * Streckenbild zoomt langsam, darauf liegen Streckenname und ein Balken, der die wirklich geladenen Modelle und Bilder
+ * zählt. Ist die Bühne fertig, blendet er aus, und der Flug zeigt die volle Strecke.
+ */
+function Ladebild({ kennung, name, ober, fertig }: { kennung: string; name: string; ober?: string; fertig: boolean }): React.JSX.Element {
+  const balken = useRef<HTMLDivElement>(null);
+  const istFertig = useRef(fertig);
+  istFertig.current = fertig;
+  useEffect(() => {
+    // Gezählt wird ab jetzt; davor Begonnenes (Lobby, letzte Bühne) zählt nicht mit.
+    const null0 = abrufstand();
+    let anzeige = 0;
+    let rahmen = 0;
+    const schritt = (): void => {
+      const { begonnen, beendet } = abrufstand();
+      const offen = begonnen - null0.begonnen;
+      // Der Balken eilt nie voraus und erreicht das Ende erst, wenn die Bühne fertig meldet.
+      const ziel = istFertig.current ? 1 : offen > 0 ? Math.min(0.95, (beendet - null0.beendet) / offen) : 0.05;
+      anzeige += (Math.max(anzeige, ziel) - anzeige) * 0.12;
+      if (balken.current) balken.current.style.transform = `scaleX(${anzeige.toFixed(3)})`;
+      rahmen = requestAnimationFrame(schritt);
+    };
+    rahmen = requestAnimationFrame(schritt);
+    return () => cancelAnimationFrame(rahmen);
+  }, []);
+  return (
+    <div className={`${stil.ladebild} ${fertig ? stil.ladebildWeg : ''}`} aria-hidden="true">
+      {LADEBILDER.has(kennung) && <img src={`/kart/laden/${kennung}.webp`} alt="" />}
+      <div className={stil.ladetitel}>
+        {ober && <small>{ober}</small>}
+        <strong>{name}</strong>
+        <div className={stil.ladebalken}>
+          <div ref={balken} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Rennbild({
   rennen,
   lauf,
@@ -296,14 +342,18 @@ export function Rennbild({
     if (!vorspann || laeuft) vorspannEnde.current?.();
     // Nur beim Bühnenwechsel neu entscheiden — ein späterer Wechsel von `laeuft` beendet den Flug über `flugAn`.
   }, [lauf]);
+  // Bis die Bühne fertig geladen hat, liegt beim Flug ein Schleier darüber: Sonst sah man im Überblick die kahle Karte,
+  // in die erst nach und nach Bäume und Tiere wuchsen (09.12.2026).
+  const [bildDa, setBildDa] = useState<number | null>(null);
   const geladen = useCallback(() => {
+    setBildDa(lauf);
     onGeladen?.();
     // Ab dem ersten Bild läuft der Flug; das Startblatt kommt, wenn er gelandet ist.
     setTimeout(() => {
       setFlugLauf(null);
       vorspannEnde.current?.();
     }, START_FLUG * 1000);
-  }, [onGeladen]);
+  }, [onGeladen, lauf]);
   const hochkant = useHochkant();
   // Am Rechner (Maus/Tastatur) und mit Controller fährt niemand mit dem Finger: Joystick, Pfeile, Pedal, Drift- und
   // Item-Knopf verdeckten dort nur die Strecke (Robin, 08.12.2026). Das Item steht weiter oben rechts im Fach.
@@ -426,7 +476,8 @@ export function Rennbild({
         <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} vorspann={flugAn} onGeladen={geladen} />
       </div>
 
-      {flugAn && vorspann && (
+      {flugAn && <Ladebild kennung={r.strecke.plan.kennung} name={r.strecke.plan.name} ober={vorspann?.ober} fertig={bildDa === lauf} />}
+      {flugAn && vorspann && bildDa === lauf && (
         <div className={stil.vorspann} aria-live="polite">
           {vorspann.bild && <img src={vorspann.bild} alt="" />}
           <div>

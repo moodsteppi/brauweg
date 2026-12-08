@@ -22,9 +22,9 @@
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { NeutralToneMapping, PerspectiveCamera } from 'three';
+import { DefaultLoadingManager, NeutralToneMapping, PerspectiveCamera } from 'three';
 
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
@@ -90,16 +90,57 @@ function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: bo
 }
 
 /**
+ * Offene Abrufe aller Lader ohne eigenen Manager (GLTFLoader, TextureLoader — also jedes Modell und jedes Bild der
+ * Welten). Beim Laden des Moduls angemeldet, nicht erst in `Geladen`: Die Welten fangen im selben Durchgang an zu
+ * laden, deren Abrufe wären sonst nie gezählt worden. Ein Fehler meldet three als `itemError` UND `itemEnd`.
+ */
+let offeneAbrufe = 0;
+let begonneneAbrufe = 0;
+let beendeteAbrufe = 0;
+/** Bisher begonnene und beendete Abrufe — für den Ladebalken (`Ladebild` in Rennbild.tsx), der sich beim Öffnen den Stand merkt. */
+export const abrufstand = (): { begonnen: number; beendet: number } => ({ begonnen: begonneneAbrufe, beendet: beendeteAbrufe });
+if (typeof window !== 'undefined') {
+  const m = DefaultLoadingManager;
+  const start = m.itemStart.bind(m);
+  const ende = m.itemEnd.bind(m);
+  m.itemStart = (url: string): void => {
+    offeneAbrufe += 1;
+    begonneneAbrufe += 1;
+    start(url);
+  };
+  m.itemEnd = (url: string): void => {
+    offeneAbrufe = Math.max(0, offeneAbrufe - 1);
+    beendeteAbrufe += 1;
+    ende(url);
+  };
+}
+/** So lange wartet `Geladen` höchstens auf die letzten Abrufe — ein hängender Abruf darf das Rennen nicht aufhalten. */
+const LADEN_HOECHSTENS = 12;
+
+/**
  * Meldet einmal, dass die Bühne wirklich zeichnet. Online darf man erst dann
  * „Bereit!“ tippen (06.12.2026: Niklas' Bühne lud noch, er war schon bereit,
  * das Rennen ging ohne ihn los). Zehn Bilder statt eines: Das erste Bild
  * kommt oft, bevor die Shader übersetzt sind, und dann hängt es noch einmal.
+ *
+ * Und erst, wenn nichts mehr lädt (0,4 s lang kein offener Abruf): Daran hängt auch der Start-Kameraflug. Nach zehn
+ * Bildern lud Sofies Hof noch alle Modelle, der Überblick zeigte die halbe Karte leer, und bei „Los“ wuchsen die
+ * Bäume erst nach (Robin, 09.12.2026: „bei der Rundfahrt ist die halbe Map nicht geladen“).
  */
 function Geladen({ onGeladen }: { onGeladen: () => void }): null {
   const bilder = useRef(0);
-  useFrame(() => {
+  const ruhig = useRef(0);
+  const zeit = useRef(0);
+  const gemeldet = useRef(false);
+  useFrame((_, dt) => {
+    if (gemeldet.current) return;
     bilder.current += 1;
-    if (bilder.current === 10) onGeladen();
+    zeit.current += Math.min(dt, 0.25);
+    ruhig.current = offeneAbrufe === 0 ? ruhig.current + dt : 0;
+    if (bilder.current >= 10 && (ruhig.current > 0.4 || zeit.current > LADEN_HOECHSTENS)) {
+      gemeldet.current = true;
+      onGeladen();
+    }
   });
   return null;
 }
@@ -125,6 +166,14 @@ export function KartBuehne({
   geteilt?: readonly number[] | undefined;
 }): React.JSX.Element {
   const strecke = rennen.current.strecke;
+  // Geladen = alles da: Daran hängen „Bereit!“ (online) und der Start des Kameraflugs.
+  const [bereit, setBereit] = useState(false);
+  const meldeGeladen = useRef(onGeladen);
+  meldeGeladen.current = onGeladen;
+  const geladen = useCallback(() => {
+    setBereit(true);
+    meldeGeladen.current?.();
+  }, []);
   // Was diese Strecke lädt, merkt sich das Gerät fürs Vorladen in der nächsten Suche (vorladen.ts).
   useLademitschnitt(strecke.plan.kennung);
   const figur = useFigur();
@@ -227,11 +276,11 @@ export function KartBuehne({
       <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
       {s.nacht && <Scheinwerfer rennen={rennen} />}
-      {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} vorspann={vorspann} />}
+      {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} vorspann={vorspann} losfliegen={bereit} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
       <Klang rennen={rennen} laeuft={laeuft} />
-      {onGeladen && <Geladen onGeladen={onGeladen} />}
+      <Geladen onGeladen={geladen} />
     </Canvas>
   );
 }
