@@ -127,6 +127,7 @@ export function Kamera({
   rennen,
   laeuft,
   vorspann = false,
+  losfliegen = true,
   fahrer,
   kamera: eigene,
 }: {
@@ -134,6 +135,8 @@ export function Kamera({
   laeuft: boolean;
   /** Vor dem Start erst der Kameraflug über die Strecke (nur mit einer Kamera, nicht im geteilten Bild). */
   vorspann?: boolean;
+  /** Die Bühne ist geladen (`Geladen` in Buehne.tsx): erst dann beginnt die Uhr des Flugs, bis dahin steht der Überblick. */
+  losfliegen?: boolean;
   /** Geteilter Bildschirm: welchem Fahrer diese Kamera folgt (sonst dem eigenen Kart). */
   fahrer?: number;
   /** Geteilter Bildschirm: eigene Kamera je Ausschnitt statt der Standardkamera. */
@@ -170,7 +173,7 @@ export function Kamera({
       const w = clock.elapsedTime * 0.35;
       if (vorspann && !eigene && !NAH) {
         bilder.current += 1;
-        if (flugBeginn.current < 0 && bilder.current >= 10) flugBeginn.current = clock.elapsedTime;
+        if (flugBeginn.current < 0 && bilder.current >= 10 && losfliegen) flugBeginn.current = clock.elapsedTime;
         // Die Garagenkamera, in die der Flug mündet — sie kreist schon weiter, damit der Übergang nicht ruckt.
         endePos.set(k.x + Math.cos(w) * 7, k.y + 2.8, k.z + Math.sin(w) * 7);
         endeBlick.set(k.x, k.y - 1.2, k.z);

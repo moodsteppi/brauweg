@@ -246,3 +246,35 @@ Robin hat vor der Abnahme „erst nachziehen“ gewählt: Aus dem Kart waren kau
 - **Cup.** Sofie ist die erste Strecke des **zweiten Cups**. In `CUPS` kommt er erst, wenn er vier Strecken hat. Sein Name ist noch offen.
 
 Noch offen: Die Schanzen sind keine Cavaletti. Sofie fehlt in BroRemote, und ein eigener Kulissenring fehlt auch. Sofies echte Tiernamen stehen noch aus.
+
+## 13. Feinschliff nach Robins Probefahrt (08.12.2026, nachts)
+
+Robin war nach der Probefahrt insgesamt zufrieden: Die Strecke ist abwechslungsreich, und vom Maislabyrinth über die Silos bis zum Ziel passt alles. Bemängelt hat er vier Stellen.
+
+- **Hinter dem Stall und den Koppeln war es zu leer.** Im Osten bei x = 392 und hinter dem Stall bei z = −250 steht jetzt ein Grenzzaun aus Holz mit Gattern. Dahinter liegen Nachbarweiden mit Kühen und Pferden, außerdem Feldgehölze, Ballenreihen und Schober (`gruppe(…, weide)`). Der Lückenfüller teilt sich jetzt diese Gruppen-Funktion.
+- **Gabelung und Zusammenführung waren „aus vielen Winkeln komisch“.**
+  - Neben dem Rampendamm zog das 4er-Raster das Gelände auf Rampenhöhe hoch. Die Schrägen ragten als braune Dreiecke durch die Mauer zum Nebenweg. Jetzt liegt das Gelände auf der Mauerseite unten. Den Streifen zwischen Fahrbahn und Mauer deckt eine Dammkrone, und die Mauer hat eine Krone.
+  - Dasselbe galt neben dem Heuboden am Remisentor.
+  - Die Fallkante an der Luke wurde als graue Rutsche mit Kiesstreifen auf dem Stallboden gezeichnet. Die Karts fliegen dort ohnehin, das ist im Botlauf geprüft, deshalb hat `kante` jetzt kein Fahrbahnband mehr (`Strassenbau.tsx`).
+- **Innen keine Einrichtung.**
+  - Heuboden: echte Ballenmodelle statt gelber Kästen. Dahinter stehen Ballenstapel, ein alter Traktor, Wagen, Fässer, Kisten und Holz.
+  - Remise: Traktor, Heuwagen und Gerät.
+  - Kuhstall: Kühe und Kälber liegen schräg hinter dem Fressgitter, dazu Einstreu bis zur Wand, wo vorher Gras durchschien.
+  - Jedes Stockwerk hat eine eigene Belegung, weil die Ballen oben sonst die Remise blockiert hätten.
+- **Fußballplatz.** Er hat jetzt eine eigene Rasenfläche auf einer Leinwand: zwölf Mähstreifen, Halm- und Kleeflecken, abgespielte Torräume und alle Linien im Maßstab 0,59. Die Fahrbahn ist ausgeschnitten (Alpha 0 + `alphaTest`), sonst lag die Fläche über ihr.
+- **Sprung im Erdgeschoss.** Nach dem 6-m-Sturz an der Luke schwang die Spline im Stall bis auf 7,56 durch, der Nebenweg kommt aber auf 8,0 herein. Wer unten durch die Remise fuhr, fiel deshalb beim Wechsel auf die Hauptbahn und „landete“. Jetzt bleibt ein `scheune`-Abschnitt zwischen zwei gleich hohen Stützen eben (`taste` in `strecke.ts`), und der Stallboden liegt durchgehend auf 8,0.
+
+## 14. Wandschmuck und Schilder (08.12.2026, nachts)
+
+Robin wollte nach der Probefahrt Leben an den Wänden: „ein Schild oder noch irgendwas, was da hängt“.
+
+- **Sechs Tripo-Wandteile** (`public/kart/hof/modelle`, je Handy/`_fern`/`_hd`, 6000/1500/25000 Dreiecke): Wagenrad, Wandlaterne, Werkzeugbrett, Kummet-Tafel, Blumenkasten und Erntekranz.
+  - Die Vorlagen hat codex gemalt (`entwuerfe/kartrennen/tripo/hof/p`, „flat back side as it would hang on a wall“). Alle haben die Front wie üblich bei Drehung -90.
+  - Den Kranz hat Tripo um 20° schief geliefert. Er wurde vor dem Export in Blender um die Tiefenachse gerade gedreht (`kranz-roh.glb` ist die gerade Fassung, die schiefe liegt daneben).
+- **Aufhängen** (`aufstellung`, Block „Wandschmuck“): Jedes Teil zeigt mit der Front in die Wandnormale. Der Mittelpunkt sitzt eine halbe Modelltiefe vor der Wandfläche (`WAND_DICKE`).
+  - Die Teile hängen reihum: an beiden Heubodenwänden über der Ballenbande alle 6,5, in der Remise Laternen und Werkzeug, in der Stallgasse über den Kühen.
+  - Außen hängen Laternen neben dem Remisentor sowie Blumenkästen und Räder an der Südwand zum Hofplatz.
+  - Die Größen sind gut anderthalbfach: In Wagenradgröße wirkten sie aus dem Kart wie Briefmarken.
+- **Schilder** (`Schilder`, `public/kart/hof/schilder/*.webp`): „Sofies Hof“ steht groß im Westgiebel über der Hocheinfahrt, „Frische Milch“ über dem Remisentor und in der Stallgasse, „Tierarztpraxis“ ebenfalls im Stall.
+  - Die Schrift ist gemalt und wurde freigestellt; sie liegt als Fläche mit `alphaTest` dicht vor der Wand. In einem Tripo-Modell würde Schrift zu Krakeln.
+  - Das Milchschild hing zuerst neben dem Remisentor auf der Rampenseite, dort hat es die Dammmauer verdeckt.

@@ -415,6 +415,90 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Ladebildschirm vor dem Start-Kameraflug (09.12.2026) ---------- */
+.ladebild {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #2c4a6b, #0e1a2a 75%);
+  pointer-events: none;
+  transition: opacity 0.7s ease-out;
+}
+.ladebildWeg {
+  opacity: 0;
+}
+/* Langsamer Zoom aufs gemalte Bild, damit der Bildschirm lebt, während geladen wird. */
+.ladebild img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: ladeZoom 14s ease-out both;
+}
+@keyframes ladeZoom {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.14) translate(-1.5%, 1%);
+  }
+}
+/* Titel als schräges Rennband unten links, mit Balken darunter. */
+.ladetitel {
+  position: absolute;
+  left: 0;
+  bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px));
+  display: grid;
+  gap: 2px;
+  padding: 10px 44px 14px max(22px, env(safe-area-inset-left));
+  background: linear-gradient(90deg, rgba(12, 18, 32, 0.92), rgba(12, 18, 32, 0.8) 75%, rgba(12, 18, 32, 0));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+  animation: ladeRein 0.55s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.ladetitel small {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #ffd45e;
+}
+.ladetitel strong {
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: clamp(30px, 6vw, 52px);
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.ladebalken {
+  margin-top: 8px;
+  width: min(320px, 60vw);
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.ladebalken div {
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: repeating-linear-gradient(-45deg, #ffd45e 0 10px, #ffb321 10px 20px);
+  background-size: 28px 100%;
+  animation: ladeStreifen 0.6s linear infinite;
+}
+@keyframes ladeStreifen {
+  to {
+    background-position: 28px 0;
+  }
+}
+@keyframes ladeRein {
+  from {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+}
+
 /* ---------- Start-Kameraflug: Cup und Strecke unten links, wie bei Mario Kart (07.12.2026) ---------- */
 .vorspann {
   position: absolute;

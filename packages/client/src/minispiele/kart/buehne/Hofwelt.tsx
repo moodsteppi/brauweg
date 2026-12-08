@@ -14,8 +14,8 @@
  * Modelle vorerst aus `/kart/modelle` (Burghof); die Hof-Modelle von Tripo folgen in `/kart/hof`.
  */
 
-import { useEffect, useMemo } from 'react';
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, type Object3D } from 'three';
+import { useEffect, useMemo, useState } from 'react';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { type Scharteil, Stoff, useKacheln, useModelle } from '../../golf/neu/stoffe';
@@ -23,7 +23,7 @@ import type { Rennen } from '../rennen';
 import { type Abtastung, type Strecke, abtastungBei, imWasser, ortAufWeg } from '../strecke';
 import { BERGSCHEUNE, FUSSBALLPLATZ, HOFEBENE, KUHSTALL, SILO } from '../strecken';
 import { KURS, freiVonStrecke, zufall } from './gemeinsam';
-import { wand } from './geometrie';
+import { band, wand } from './geometrie';
 import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
 import { Kachelschar, type Lebendig } from './Kachelschar';
 import { QUALITAET } from './qualitaet';
@@ -43,6 +43,8 @@ const STALL_TRAUFE = HOFEBENE + 10;
 const STALL_FIRST = STALL_TRAUFE + 5.5;
 /** Unterkante des Heubodendecks: Die Remise darunter muss für Kamera und Kart frei bleiben. */
 const DECK_UNTEN = BERGSCHEUNE.boden - 0.6;
+/** Dicke aller Wände (die Wandfläche liegt eine halbe Dicke neben der Achse); daran hängt auch der Wandschmuck. */
+const WAND_DICKE = 0.5;
 
 /* --------------------------------------------------------------------------
  * Höhenfeld
@@ -172,6 +174,25 @@ export function hofbodenVon(strecke: Strecke): Hofboden {
         a = aufPlatz(x, z) ? 4 : 0;
       } else if (n) {
         const { q, rand } = n;
+        // Rampendamm: Zur Remise hin (rechts der Fahrt, wo die Natursteinmauer steht) fällt er senkrecht ab. Zog
+        // das Gelände dort trotzdem zur Rampe hoch, standen am Nebenweg braune Erdspitzen und ein Grashügel
+        // zwischen beiden Wegen (Robin, 08.12.2026: „wo sich die Wege trennen … ganz viel komisch“).
+        // Ebenso neben dem Heuboden: Dessen Fahrbahn liegt auf 14 im Gebäude; draußen zog sie das Gelände am
+        // Remisentor zu spitzen Hügeln hoch.
+        const obenInScheune = q.art === 'scheune' && q.y > HOFEBENE + 1;
+        // `damm` statt `rampe`: Die letzten Proben vor dem Giebel liegen schon auf Heubodenhöhe (14) und fielen aus
+        // `rampe` heraus — genau dort standen die Spitzen.
+        const damm = q.art === 'weg' && q.y > HOFEBENE + 0.2 && q.x > 40 && q.x < BERGSCHEUNE.x0 + 3 && q.z < -150;
+        // Auch direkt an der Mauer (nicht erst ab 1,2): Das Gelände ist ein 4er-Raster; ein hoher Punkt innen und ein
+        // tiefer außen ergaben eine Schräge, die als braunes Dreieck durch die Mauer zum Nebenweg ragte. Den Streifen
+        // zwischen Fahrbahn und Mauer deckt jetzt ein eigenes Band (`bauten`).
+        if ((damm && -(x - q.x) * q.tz + (z - q.z) * q.tx > 0) || obenInScheune) {
+          const w2 = glatt(4, 24, rand);
+          h[k] = (HOFEBENE - 0.12) * (1 - w2) + Math.min(wert, HOFEBENE + 2) * w2;
+          art[k] = rand < 3 ? 1 : 0;
+          if (rand < 8) fest[k] = 1;
+          continue;
+        }
         const flach = rampe(q) ? 1.6 : q.art === 'platz' ? 12 : q.art === 'scheune' ? 3 : 7;
         const w = glatt(flach, flach + 16, rand);
         if (!imWasser(strecke, x, z) || q.y > strecke.wasser) wert = (q.y - 0.12) * (1 - w) + wert * w;
@@ -369,6 +390,8 @@ interface Bauten {
   dach: BufferGeometry;
   /** Heustapel oben und Fressgitter, als Pfosten-Scharen. */
   heu: { x: number; y: number; z: number; sx: number; sy: number; sz: number; dreh: number }[];
+  /** Einstreu im Kuhstall: flache Strohlagen zwischen Fressgitter und Wand (dort schien vorher Gras durch). */
+  stroh: Bauten['heu'];
   gitter: { x: number; y: number; z: number; sx: number; sy: number; sz: number; dreh: number }[];
   balken: { x: number; y: number; z: number; sx: number; sy: number; sz: number; dreh: number }[];
 }
@@ -393,6 +416,7 @@ function bauten(strecke: Strecke): Bauten {
   const stein: BufferGeometry[] = [];
   const daecher: BufferGeometry[] = [];
   const heu: Bauten['heu'] = [];
+  const stroh: Bauten['heu'] = [];
   const gitter: Bauten['gitter'] = [];
   const balken: Bauten['balken'] = [];
   const S = BERGSCHEUNE;
@@ -401,7 +425,7 @@ function bauten(strecke: Strecke): Bauten {
   const sz1 = S.z + S.breit / 2;
   const kz0 = K.z - K.breit / 2;
   const kz1 = K.z + K.breit / 2;
-  const D = 0.5;
+  const D = WAND_DICKE;
   const unten = strecke.nebenwege[0]?.proben ?? [];
   const oben = strecke.proben;
 
@@ -480,6 +504,11 @@ function bauten(strecke: Strecke): Bauten {
       const quer = s * (q.halb + 0.6);
       gitter.push({ x: q.x - q.tz * quer, y: q.y + 0.75, z: q.z + q.tx * quer, sx: 0.1, sy: 1.5, sz: 0.1, dreh });
       if (i % 4 === 0) gitter.push({ x: q.x - q.tz * quer, y: q.y + 1.5, z: q.z + q.tx * quer, sx: 1.05, sy: 0.12, sz: 0.12, dreh });
+      // Einstreu hinter dem Gitter bis zur Wand; Lagen leicht überlappend, damit keine Fuge Gras zeigt.
+      if (i % 4 === 0) {
+        const qs = s * (q.halb + 0.6 + 1.2);
+        stroh.push({ x: q.x - q.tz * qs, y: q.y + 0.05, z: q.z + q.tx * qs, sx: 2.6, sy: 0.1, sz: 2.6, dreh });
+      }
     }
   }
 
@@ -488,15 +517,20 @@ function bauten(strecke: Strecke): Bauten {
   const amDamm = (q: Abtastung) => q.art === 'weg' && q.y > HOFEBENE + 0.15 && q.x > 40 && q.x < S.x0 + 1 && q.z < -150;
   stein.push(wand(linie, { quer: (q) => q.halb + 1.4, unten: () => HOFEBENE - 1, oben: (q) => q.y + 0.9, nimm: amDamm, uvLaengs: 4, uvHoch: 4 }));
   stein.push(wand(linie, { quer: (q) => q.halb + 1.9, unten: () => HOFEBENE - 1, oben: (q) => q.y + 0.9, nimm: amDamm, uvLaengs: 4, uvHoch: 4, nachInnen: true }));
+  // Dammkrone bis zur Mauer und die Mauerkrone: Das Gelände liegt auf dieser Seite jetzt unten (siehe hofbodenVon),
+  // ohne Deckel sähe man zwischen Fahrbahnrand und Mauer in die Tiefe.
+  stein.push(band(linie, { von: (q) => q.halb - 0.05, bis: (q) => q.halb + 1.45, heben: 0.01, nimm: amDamm, uvQuer: 4, uvLaengs: 4 }));
+  stein.push(band(linie, { von: (q) => q.halb + 1.4, bis: (q) => q.halb + 1.9, heben: 0.9, nimm: amDamm, uvQuer: 4, uvLaengs: 4 }));
 
   const zusammen = (gs: BufferGeometry[]) => mergeGeometries(gs.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => {
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     return g;
   }));
-  return { holz: zusammen(holz), dunkel: zusammen(dunkel), stein: zusammen(stein), dach: zusammen(daecher), heu, gitter, balken };
+  return { holz: zusammen(holz), dunkel: zusammen(dunkel), stein: zusammen(stein), dach: zusammen(daecher), heu, stroh, gitter, balken };
 }
 
-function Gebaeude({ strecke }: { strecke: Strecke }): React.JSX.Element {
+/** `ballen`: Die Heuballen auf dem Heuboden kommen als Modell (Aufstellung); dann keine gelben Kästen mehr. */
+function Gebaeude({ strecke, ballen }: { strecke: Strecke; ballen: boolean }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['bande', 'mauer', 'dach']);
   const b = useMemo(() => bauten(strecke), [strecke]);
   useEffect(() => () => [b.holz, b.dunkel, b.stein, b.dach].forEach((g) => g.dispose()), [b]);
@@ -514,7 +548,8 @@ function Gebaeude({ strecke }: { strecke: Strecke }): React.JSX.Element {
       <mesh geometry={b.dach} castShadow receiveShadow>
         <Stoff kachel={kacheln.dach} rau={0.8} ton="#c0604a" beidseitig />
       </mesh>
-      <Pfosten orte={b.heu} farbe="#d9b860" />
+      {!ballen && <Pfosten orte={b.heu} farbe="#d9b860" />}
+      <Pfosten orte={b.stroh} farbe="#cfae5c" />
       <Pfosten orte={b.gitter} farbe="#8d949c" />
       <Pfosten orte={b.balken} farbe="#6e4a2c" />
     </group>
@@ -540,6 +575,218 @@ function Silos(): React.JSX.Element {
   );
 }
 
+/**
+ * Rasen und Linien des Fußballplatzes als eigene Fläche über dem Gelände (Robin, 08.12.2026: „man landet
+ * wirklich auf dem Grün … auch noch eine Linie von der Außenlinie“). Das Gelände ist ein Raster aus 4er-Zellen —
+ * eine 15 cm breite Linie oder ein Mähstreifen lässt sich darin nicht malen, die Farben verlaufen über die Zelle.
+ * Darum eine Leinwand: Mähstreifen, Grasflecken, abgespielte Torräume und alle Linien im Maßstab des kleinen
+ * Platzes (40 × 62 statt 68 × 105, Faktor ~0,59). Sie liegt knapp über dem Gelände; wo die Fahrbahn den Platz
+ * quert, ist die Leinwand ausgeschnitten (Alpha 0 + alphaTest) — mit Polygon-Versatz lag sie sonst über der
+ * Fahrbahn und verdeckte sie (erstes Bild 08.12.2026: nur ein orangener Strich blieb übrig).
+ */
+const PLATZ_PX = 26;
+function Fussballrasen({ strecke }: { strecke: Strecke }): React.JSX.Element {
+  const P = FUSSBALLPLATZ;
+  const tex = useMemo(() => {
+    const W = Math.round(P.breite * PLATZ_PX);
+    const H = Math.round(P.laenge * PLATZ_PX);
+    const leinwand = document.createElement('canvas');
+    leinwand.width = W;
+    leinwand.height = H;
+    const g = leinwand.getContext('2d')!;
+    const m = (v: number) => v * PLATZ_PX;
+    // Mähstreifen quer zur Spielrichtung, zwölf Bahnen.
+    const bahnen = 12;
+    for (let i = 0; i < bahnen; i += 1) {
+      g.fillStyle = i % 2 === 0 ? '#5fa83f' : '#4f9634';
+      g.fillRect(0, (i * H) / bahnen, W, H / bahnen + 1);
+    }
+    // Grasdetail: viele kleine Halmflecken heller und dunkler, fest aus einer Saat (gleiches Bild auf jedem Gerät).
+    let saat = 1234567;
+    const zz = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
+    for (let n = 0; n < 9000; n += 1) {
+      g.fillStyle = zz() < 0.5 ? 'rgba(140,200,90,0.28)' : 'rgba(30,70,20,0.22)';
+      g.fillRect(zz() * W, zz() * H, 1 + zz() * 3, 2 + zz() * 5);
+    }
+    // Klee- und Moosinseln: größere weiche Flecken, damit die Fläche von oben nicht wie Teppich aussieht.
+    for (let n = 0; n < 40; n += 1) {
+      const x = zz() * W;
+      const y = zz() * H;
+      const r = m(0.8 + zz() * 2);
+      const f = g.createRadialGradient(x, y, 0, x, y, r);
+      f.addColorStop(0, zz() < 0.5 ? 'rgba(120,170,60,0.35)' : 'rgba(40,90,30,0.3)');
+      f.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = f;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    // Abgespielt: Torräume und Anstoßpunkt braun durchgetreten.
+    const kahl = (x: number, y: number, rx: number, ry: number) => {
+      const f = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+      f.addColorStop(0, 'rgba(140,110,70,0.75)');
+      f.addColorStop(0.6, 'rgba(120,110,60,0.35)');
+      f.addColorStop(1, 'rgba(0,0,0,0)');
+      g.save();
+      g.translate(x, y);
+      g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+      g.translate(-x, -y);
+      g.fillStyle = f;
+      g.fillRect(x - Math.max(rx, ry), y - Math.max(rx, ry), 2 * Math.max(rx, ry), 2 * Math.max(rx, ry));
+      g.restore();
+    };
+    kahl(W / 2, m(1.6), m(4), m(2.2));
+    kahl(W / 2, H - m(1.6), m(4), m(2.2));
+    kahl(W / 2, H / 2, m(1.6), m(1.6));
+    // Linien (Kreide), Maße wie echt mal 0,59.
+    const k = 0.59;
+    const rand = m(0.6);
+    g.strokeStyle = 'rgba(250,250,245,0.92)';
+    g.fillStyle = 'rgba(250,250,245,0.92)';
+    g.lineWidth = m(0.16);
+    g.strokeRect(rand, rand, W - 2 * rand, H - 2 * rand);
+    g.beginPath();
+    g.moveTo(rand, H / 2);
+    g.lineTo(W - rand, H / 2);
+    g.stroke();
+    g.beginPath();
+    g.arc(W / 2, H / 2, m(9.15 * k), 0, Math.PI * 2);
+    g.stroke();
+    for (const seite of [0, 1]) {
+      const y0 = seite === 0 ? rand : H - rand;
+      const v = seite === 0 ? 1 : -1;
+      const sB = m(40.3 * k);
+      const sT = m(16.5 * k);
+      const tB = m(18.3 * k);
+      const tT = m(5.5 * k);
+      g.strokeRect(W / 2 - sB / 2, v > 0 ? y0 : y0 - sT, sB, sT);
+      g.strokeRect(W / 2 - tB / 2, v > 0 ? y0 : y0 - tT, tB, tT);
+      const elf = y0 + v * m(11 * k);
+      g.beginPath();
+      g.arc(W / 2, elf, m(0.18), 0, Math.PI * 2);
+      g.fill();
+      // Strafraumbogen: nur der Teil außerhalb des Strafraums.
+      const r = m(9.15 * k);
+      const d = sT - m(11 * k);
+      const w = Math.acos(Math.min(1, d / r));
+      g.beginPath();
+      if (v > 0) g.arc(W / 2, elf, r, Math.PI / 2 - w, Math.PI / 2 + w);
+      else g.arc(W / 2, elf, r, -Math.PI / 2 - w, -Math.PI / 2 + w);
+      g.stroke();
+    }
+    g.beginPath();
+    g.arc(W / 2, H / 2, m(0.2), 0, Math.PI * 2);
+    g.fill();
+    // Eckviertelkreise.
+    for (const [x, y, a] of [[rand, rand, 0], [W - rand, rand, Math.PI / 2], [W - rand, H - rand, Math.PI], [rand, H - rand, Math.PI * 1.5]] as const) {
+      g.beginPath();
+      g.arc(x, y, m(0.6), a, a + Math.PI / 2);
+      g.stroke();
+    }
+    // Fahrbahn ausschneiden: jede Probe von Haupt- und Nebenwegen über dem Platz als Kreis ihrer Breite.
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    for (const proben of [strecke.proben, ...strecke.nebenwege.map((n) => n.proben)]) {
+      for (const q of proben) {
+        const cx = (q.x - (P.x - P.breite / 2)) * PLATZ_PX;
+        const cy = (q.z - (P.z - P.laenge / 2)) * PLATZ_PX;
+        const r = (q.halb + 0.3) * PLATZ_PX;
+        if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    const t = new CanvasTexture(leinwand);
+    t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }, [P.breite, P.laenge, P.x, P.z, strecke]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  return (
+    <mesh position={[P.x, P.y - 0.06, P.z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <planeGeometry args={[P.breite, P.laenge]} />
+      <meshStandardMaterial map={tex} roughness={0.95} alphaTest={0.5} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+    </mesh>
+  );
+}
+
+/**
+ * Gemalte Holzschilder an den Wänden (Robin, 08.12.2026: „irgendwie ein Schild oder noch irgendwas, was da
+ * hängt“). Schrift gehört nicht in ein Tripo-Modell — dort wird sie zu Krakeln —, darum ein gemaltes Bild auf
+ * einer Fläche dicht vor der Wand. Der graue Malgrund ist durchsichtig, die Schildform kommt aus dem Bild.
+ * `x/y/z` ist die Mitte, `nx/nz` die Wandnormale; die Seitenverhältnisse sind die der Bilder.
+ */
+interface Schild {
+  bild: string;
+  x: number;
+  y: number;
+  z: number;
+  breit: number;
+  hoch: number;
+  nx: number;
+  nz: number;
+}
+const SCHILDER = new WeakMap<Strecke, Schild[]>();
+function schilder(strecke: Strecke): Schild[] {
+  const da = SCHILDER.get(strecke);
+  if (da) return da;
+  const S = BERGSCHEUNE;
+  const K = KUHSTALL;
+  const vor = WAND_DICKE / 2 + 0.06;
+  const rem = querschnitt(strecke.nebenwege[0]?.proben ?? [], S.x0, HOFEBENE);
+  const liste: Schild[] = [
+    // Im Giebeldreieck über der Hocheinfahrt: Das sieht man die ganze Rampe hinauf.
+    { bild: 'sofies-hof', x: S.x0 - vor, y: SCHEUNE_TRAUFE + 1.7, z: S.z, breit: 12.5, hoch: 12.5 / SCHILD_SEITE['sofies-hof'], nx: -1, nz: 0 },
+    // Über dem Remisentor: Wer unten durchfährt, fährt direkt darauf zu. (Neben dem Tor zur Rampe hin verdeckte
+    // es die Dammmauer, erstes Bild 08.12.)
+    { bild: 'frische-milch', x: S.x0 - vor, y: DECK_UNTEN + 0.85, z: rem.z, breit: 5.4, hoch: 5.4 / SCHILD_SEITE['frische-milch'], nx: -1, nz: 0 },
+    // In der Stallgasse, je eins an jeder Wand.
+    { bild: 'frische-milch', x: K.x0 + 22, y: HOFEBENE + 3.9, z: K.z - K.breit / 2 + vor, breit: 5.6, hoch: 5.6 / SCHILD_SEITE['frische-milch'], nx: 0, nz: 1 },
+    { bild: 'tierarztpraxis', x: K.x0 + 58, y: HOFEBENE + 3.9, z: K.z + K.breit / 2 - vor, breit: 5.8, hoch: 5.8 / SCHILD_SEITE.tierarztpraxis, nx: 0, nz: -1 },
+  ];
+  SCHILDER.set(strecke, liste);
+  return liste;
+}
+/** Breite durch Höhe der Schildbilder (`public/kart/hof/schilder`). */
+const SCHILD_SEITE = { 'sofies-hof': 4.41, 'frische-milch': 4.17, tierarztpraxis: 4.6 } as const;
+
+function Schilder({ strecke }: { strecke: Strecke }): React.JSX.Element {
+  const liste = schilder(strecke);
+  const [bilder, setBilder] = useState<Partial<Record<string, Texture>>>({});
+  useEffect(() => {
+    // TextureLoader im Effekt statt useTexture: In der Leinwand darf nichts anhalten (CLAUDE.md).
+    let weg = false;
+    const geladen: Texture[] = [];
+    for (const name of Object.keys(SCHILD_SEITE)) {
+      new TextureLoader().load(`/kart/hof/schilder/${name}.webp`, (t) => {
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 8;
+        geladen.push(t);
+        if (weg) t.dispose();
+        else setBilder((b) => ({ ...b, [name]: t }));
+      });
+    }
+    return () => {
+      weg = true;
+      geladen.forEach((t) => t.dispose());
+    };
+  }, []);
+  return (
+    <group>
+      {liste.map((s, i) => {
+        const bild = bilder[s.bild];
+        if (!bild) return null;
+        return (
+          <mesh key={i} position={[s.x, s.y, s.z]} rotation={[0, Math.atan2(s.nx, s.nz), 0]} receiveShadow>
+            <planeGeometry args={[s.breit, s.hoch]} />
+            <meshStandardMaterial map={bild} roughness={0.85} alphaTest={0.5} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 /* --------------------------------------------------------------------------
  * Modelle und Aufstellung (vorerst Burghof-Modelle; Hof-Modelle folgen)
  * ------------------------------------------------------------------------ */
@@ -558,6 +805,7 @@ const HOF = [
   'kuh_liegend', 'kalb', 'schaf', 'huhn', 'gans', 'pferd', 'pony', 'esel', 'ziege', 'sau', 'hund', 'katze', 'ente',
   'ferkel', 'lamm', 'kueken', 'hahn', 'kaninchen', 'alpaka', 'storch', 'heuanhaenger', 'hofscheuche', 'milchkannen',
   'hofbrunnen', 'futtertrog', 'kreidetafel', 'melkschemel', 'obstkisten', 'schilf', 'schubkarre', 'wasserpumpe', 'cavaletti', 'blumenbusch',
+  'wagenrad', 'wandlaterne', 'werkzeugbrett', 'kummet', 'blumenkasten', 'kranz',
 ] as const;
 type HofModell = (typeof HOF)[number];
 const HD_HOF: ReadonlySet<string> = new Set<string>(HOF);
@@ -570,7 +818,7 @@ const MIT_FERN: ReadonlySet<string> = new Set<string>([...KART_FERN, ...HOF]);
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 // Mais steht hundertfach: Seine Schatten kosteten mehr als alle Gebäude zusammen und fallen ohnehin in den Nachbarblock.
 // Zäune und Hecken stehen ebenfalls zu Dutzenden am Weg; ihr Schatten wäre nur ein Strich, kostet aber jeden Block noch einmal.
-const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel']);
+const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel', 'wandlaterne', 'kranz', 'blumenkasten']);
 type Plan = Partial<Record<string, Scharteil[]>>;
 /** Wie sich ein Tier bewegt (siehe `Lebendig` in der Kachelschar). Was hier fehlt, steht still. */
 const LEBENDIG: Partial<Record<string, Lebendig>> = {
@@ -895,6 +1143,46 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
      noch gar nichts steht, und genau dort eine Gruppe gesetzt — Feldgehölz, Ballenreihe, Blumeninsel oder Schober.
      Vor dem Wald, damit der die Lücken nicht schon besetzt; in Gebäuden, auf Wasser und auf Plätzen sortiert
      `stelle` weiter selbst aus. */
+  const gruppe = (x: number, z: number, weide = false) => {
+    const wahl = r();
+    if (weide && wahl < 0.35) {
+      const [m, hoch, rad] = r() < 0.65 ? (['kuh_liegend', 2.2, 1.8] as const) : (['pferd', 3.2, 1.8] as const);
+      for (let i = 0, k = 2 + Math.floor(r() * 3); i < k; i += 1) stelle(m, x + (r() - 0.5) * 9, z + (r() - 0.5) * 9, hoch * (0.9 + r() * 0.2), rad, r() * 360, 3);
+    } else if (wahl < (weide ? 0.6 : 0.4)) {
+      for (let i = 0, k = 2 + Math.floor(r() * 3); i < k; i += 1) stelle(r() < 0.3 && da('linde') ? 'linde' : 'eiche', x + (r() - 0.5) * 10, z + (r() - 0.5) * 10, 8 + r() * 4, 2.6, r() * 360, 4);
+    } else if (wahl < (weide ? 0.78 : 0.65)) {
+      const w = r() * Math.PI;
+      for (let i = 0; i < 4; i += 1) stelle('heuballen_rund', x + Math.cos(w) * i * 4.5, z + Math.sin(w) * i * 4.5, 1.9, 1.2, (w * 180) / Math.PI + 90, 3);
+    } else if (wahl < (weide ? 0.92 : 0.85)) {
+      for (let i = 0; i < 4; i += 1) stelle('blumenbusch', x + (r() - 0.5) * 6, z + (r() - 0.5) * 6, 1.3 + r() * 0.3, 0.9, r() * 360, 3);
+    } else {
+      stelle('heuschober', x, z, 4.5, 2.2, r() * 360, 3);
+    }
+  };
+  /* Hinterland hinter Stall und Koppeln (Robin, 08.12.2026: „aus der Scheune raus … nach hinten raus zu leer …
+     wenigstens einen Grenzzaun“). Ein Holzzaun mit Gattern markiert die Hofgrenze im Osten und hinter dem Stall;
+     dahinter Nachbarweiden mit Kühen und Pferden, Feldgehölze, Ballenreihen. Die Flächen liegen über 45 von der
+     Strecke — der Lückenfüller darunter erreicht sie nicht. */
+  {
+    const zaunReihe = (ax: number, az: number, bx: number, bz: number, fx: number, fz: number) => {
+      if (!fuss.holzzaun) return;
+      const lang = Math.max(0.8, fuss.holzzaun.breite * 1.5 * 0.97);
+      const d = Math.hypot(bx - ax, bz - az);
+      let n = 0;
+      for (let t = 0; t < d; t += lang) {
+        const x = ax + ((bx - ax) * t) / d;
+        const z = az + ((bz - az) * t) / d;
+        if (imWasser(strecke, x, z) || imGebaeude(x, z, 1) || rand(x, z, 3) !== null || !frei(x, z, 0.6)) continue;
+        merke(x, z, 0.6);
+        setze(n % 11 === 5 && da('gatter') ? 'gatter' : 'holzzaun', { x, y: z, boden: boden.hoehe(x, z) - 0.1, mass: 1.5, dreh: zu(fx, fz) });
+        n += 1;
+      }
+    };
+    zaunReihe(392, -250, 392, 110, -1, 0);
+    zaunReihe(170, -250, 392, -250, 0, 1);
+    for (let x = 402; x < 480; x += 13) for (let z = -300; z < 110; z += 13) gruppe(x + (r() - 0.5) * 6, z + (r() - 0.5) * 6, true);
+    for (let x = 170; x < 392; x += 13) for (let z = -320; z < -258; z += 13) gruppe(x + (r() - 0.5) * 6, z + (r() - 0.5) * 6, true);
+  }
   for (let n = 0; n < 700; n += 1) {
     const s = r() * L;
     const q = abtastungBei(strecke, s);
@@ -902,17 +1190,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     const seite = r() < 0.5 ? -1 : 1;
     const o = ortAufWeg(strecke, s, seite * (q.halb + 12 + r() * 33));
     if (!frei(o.x, o.z, 7) || imWasser(strecke, o.x, o.z)) continue;
-    const wahl = r();
-    if (wahl < 0.4) {
-      for (let i = 0, k = 2 + Math.floor(r() * 3); i < k; i += 1) stelle(r() < 0.3 && da('linde') ? 'linde' : 'eiche', o.x + (r() - 0.5) * 10, o.z + (r() - 0.5) * 10, 8 + r() * 4, 2.6, r() * 360, 4);
-    } else if (wahl < 0.65) {
-      const w = r() * Math.PI;
-      for (let i = 0; i < 4; i += 1) stelle('heuballen_rund', o.x + Math.cos(w) * i * 4.5, o.z + Math.sin(w) * i * 4.5, 1.9, 1.2, (w * 180) / Math.PI + 90, 3);
-    } else if (wahl < 0.85) {
-      for (let i = 0; i < 4; i += 1) stelle('blumenbusch', o.x + (r() - 0.5) * 6, o.z + (r() - 0.5) * 6, 1.3 + r() * 0.3, 0.9, r() * 360, 3);
-    } else {
-      stelle('heuschober', o.x, o.z, 4.5, 2.2, r() * 360, 3);
-    }
+    gruppe(o.x, o.z);
   }
   /* Rundum Wald auf den Hügeln: verdeckt den Horizont. */
   for (let n = 0; n < 900; n += 1) {
@@ -925,6 +1203,151 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   /* Fußballplatz: Tribüne an der Längsseite (Osten), Zuschauer kommen später. */
   stelle('tribuene', FUSSBALLPLATZ.x + FUSSBALLPLATZ.breite / 2 + 7, FUSSBALLPLATZ.z - 18, 6, 6, 270, 8);
   stelle('tribuene', FUSSBALLPLATZ.x + FUSSBALLPLATZ.breite / 2 + 7, FUSSBALLPLATZ.z + 18, 6, 6, 270, 8);
+  /* Scheune und Stall innen (Robin, 08.12.2026: „nur so ein bisschen Wände und … innen keine Einrichtung“).
+     `stelle` meidet Gebäude, darum hier direkt gesetzt. Der Abstand zur Fahrbahn wird je Stockwerk gemessen:
+     Unter dem ganzen Heuboden läuft die Remise (Nebenweg), ein Abstand in der Fläche hielte oben alles fern. */
+  {
+    const S = BERGSCHEUNE;
+    const K = KUHSTALL;
+    const randOben = naechsteAller(strecke, (q) => q.y > S.boden - 1);
+    const randUnten = naechsteAller(strecke, (q) => q.y < HOFEBENE + 1);
+    // Eigene Belegung je Stockwerk: Mit der gemeinsamen (flächigen) Liste blockierten die Ballen oben die Remise
+    // darunter, und sie blieb leer.
+    const stock = { oben: [] as { x: number; z: number; r: number }[], unten: [] as { x: number; z: number; r: number }[] };
+    const innen = (m: Modell | HofModell, x: number, z: number, y: number, hoch: number, rad: number, dreh: number) => {
+      const liste = y > HOFEBENE + 2 ? stock.oben : stock.unten;
+      if (!da(m) || !liste.every((b) => (b.x - x) ** 2 + (b.z - z) ** 2 > (b.r + rad) ** 2)) return false;
+      liste.push({ x, z, r: rad });
+      setze(m, { x, y: z, boden: y, mass: hoch, dreh });
+      return true;
+    };
+    const inScheune = (x: number, z: number, rad: number) => x > S.x0 + 1.5 + rad && x < LUKE_X - 2 - rad && Math.abs(z - S.z) < S.breit / 2 - 1 - rad;
+    // Heuboden: echte Ballen statt der gelben Kästen als Bande (gleiche Lage: halb+1,3, zwei Lagen im Wechsel).
+    const ballen = fuss.heu;
+    if (ballen) {
+      for (let i = 0; i < strecke.proben.length; i += 5) {
+        const q = strecke.proben[i]!;
+        if (q.art !== 'scheune' || q.y < S.boden - 0.5 || q.x > LUKE_X - 2) continue;
+        for (const sg of [-1, 1]) {
+          const quer = sg * (q.halb + 1.4);
+          const x = q.x - q.tz * quer;
+          const z = q.z + q.tx * quer;
+          if (Math.abs(z - S.z) > S.breit / 2 - 1.2) continue;
+          setze('heu', { x, y: z, boden: q.y - 0.05, mass: 1.7, dreh: zu(q.tx, q.tz) + 90 + (r() - 0.5) * 10 });
+          if (i % 10 === 0) setze('heu', { x: x - q.tz * sg * 0.5, y: z + q.tx * sg * 0.5, boden: q.y + 1.5, mass: 1.6, dreh: zu(q.tx, q.tz) + 90 + (r() - 0.5) * 16 });
+          stock.oben.push({ x, z, r: 1.2 });
+        }
+      }
+    }
+    // Dahinter, was auf einem Heuboden steht: Ballenstapel, ein alter Traktor, Wagen, Fässer, Kisten, Holz.
+    const oben: readonly (readonly [Modell | HofModell, number, number])[] = [
+      ['heuballen_stapel', 3.2, 2.3], ['heuballen_stapel', 3.2, 2.3], ['heuballen_rund', 1.9, 1.3], ['karren', 2.4, 1.6],
+      ['faesser', 2.2, 1.5], ['kisten', 2.2, 1.5], ['holzstapel', 2.6, 1.7], ['schubkarre', 1.5, 1.1], ['milchkannen', 1.5, 1.1],
+    ];
+    let traktorOben = false;
+    for (let i = 0; i < strecke.proben.length; i += 4) {
+      const q = strecke.proben[i]!;
+      if (q.art !== 'scheune' || q.y < S.boden - 0.5 || q.x > LUKE_X - 3) continue;
+      for (const sg of [-1, 1]) {
+        const quer = sg * (q.halb + 3.6 + r() * 3.5);
+        const x = q.x - q.tz * quer;
+        const z = q.z + q.tx * quer;
+        const [m, hoch, rad] = !traktorOben && q.x > S.x0 + 30 ? (['traktor', 3.4, 2.8] as const) : oben[Math.floor(r() * oben.length)]!;
+        if (!inScheune(x, z, rad) || randOben(x, z, rad + 1.8) !== null) continue;
+        if (innen(m, x, z, S.boden - 0.05, hoch, rad, zu(q.tx, q.tz) + (r() - 0.5) * 70) && m === 'traktor') traktorOben = true;
+      }
+    }
+    // Remise unter dem Heuboden: Maschinen und Gerät, niedrig genug für die Decke (Unterkante DECK_UNTEN).
+    const unten: readonly (readonly [Modell | HofModell, number, number])[] = [
+      ['traktor', 3.6, 3], ['heuanhaenger', 3.6, 3.5], ['karren', 2.4, 1.6], ['faesser', 2.2, 1.5], ['kisten', 2.2, 1.5],
+      ['holzstapel', 2.6, 1.7], ['schubkarre', 1.5, 1.1], ['heuballen_stapel', 3.2, 2.3], ['milchkannen', 1.5, 1.1],
+    ];
+    for (let x = S.x0 + 5; x < LUKE_X - 4; x += 6.5) {
+      for (let z = S.z - S.breit / 2 + 2.5; z < S.z + S.breit / 2 - 2.5; z += 5.5) {
+        const [m, hoch, rad] = unten[Math.floor(r() * unten.length)]!;
+        const px = x + (r() - 0.5) * 2;
+        const pz = z + (r() - 0.5) * 2;
+        if (!inScheune(px, pz, rad) || randUnten(px, pz, rad + 2.2) !== null || r() < 0.25) continue;
+        innen(m, px, pz, HOFEBENE - 0.08, hoch, rad, r() < 0.5 ? 0 : 180);
+      }
+    }
+    // Kuhstall: Kühe liegen hinter dem Fressgitter, schräg zum Futtergang (die Bucht ist nur ~2,3 tief, quer passt
+    // keine Kuh hinein). Dazwischen ab und zu ein Kalb und eine Lücke.
+    for (let i = 0; i < strecke.proben.length; i += 4) {
+      const q = strecke.proben[i]!;
+      if (q.art !== 'scheune' || q.y > HOFEBENE + 0.5 || q.x < K.x0 + 3 || q.x > K.x1 - 3) continue;
+      for (const sg of [-1, 1]) {
+        if (r() < 0.22) continue;
+        const quer = sg * (q.halb + 0.6 + 1.15);
+        const x = q.x - q.tz * quer;
+        const z = q.z + q.tx * quer;
+        if (Math.abs(z - K.z) > K.breit / 2 - 0.9) continue;
+        const laengs = r() < 0.5 ? -1 : 1;
+        const fx = sg * q.tz * 0.85 + q.tx * 0.55 * laengs;
+        const fz = -sg * q.tx * 0.85 + q.tz * 0.55 * laengs;
+        const kalb = r() < 0.2;
+        innen(kalb ? 'kalb' : 'kuh_liegend', x, z, q.y - 0.02, kalb ? 1.3 : 1.35, 1.1, zu(fx, fz));
+      }
+    }
+  }
+  /* Wandschmuck (Robin, 08.12.2026: „Dekorationen an der Scheunenwand … irgendwas, was da hängt, dass da noch ein
+     bisschen Leben reinkommt“). Die Teile sind flach gebaut und hängen mit der Rückseite an der Wand: Front zeigt
+     in die Wandnormale, der Mittelpunkt sitzt eine halbe Modelltiefe davor. Am meisten sieht man beim Fahren die
+     Heubodenwände (über den Ballen), die lange Stallgasse und den Westgiebel an Rampe und Remise. */
+  {
+    const S = BERGSCHEUNE;
+    const K = KUHSTALL;
+    const W = WAND_DICKE / 2 + 0.04;
+    const haenge = (m: HofModell, x: number, z: number, y: number, hoch: number, nx: number, nz: number) => {
+      const f = fuss[m];
+      if (!f) return;
+      const ab = W + (f.tiefe * hoch) / 2;
+      setze(m, { x: x + nx * ab, y: z + nz * ab, boden: y, mass: hoch, dreh: zu(nx, nz) });
+    };
+    // Reihum, damit nebeneinander nie zweimal dasselbe hängt; Höhe = Modellhöhe in Einheiten (Kuh liegend ~1,35).
+    // Erstes Bild (08.12.): in Wagenradgröße wirkten sie aus dem Kart wie Briefmarken — darum gut anderthalbfach.
+    const reihe: readonly (readonly [HofModell, number])[] = [['wagenrad', 3.2], ['wandlaterne', 2.2], ['werkzeugbrett', 3.4], ['kranz', 2.2], ['kummet', 2.8], ['wandlaterne', 2.2]];
+    let n = 0;
+    const naechstes = () => reihe[n++ % reihe.length]!;
+    const frei = (x: number, liste: readonly number[]) => liste.every((v) => Math.abs(v - x) > 4.5);
+    // Heuboden innen, beide Längswände: über der Ballenbande (zwei Lagen enden bei ~3,3 über dem Boden).
+    for (const [z, nz] of [[S.z - S.breit / 2, 1], [S.z + S.breit / 2, -1]] as const) {
+      for (let x = S.x0 + 5 + (nz > 0 ? 0 : 3); x < LUKE_X - 3; x += 6.5) {
+        const [m, hoch] = naechstes();
+        haenge(m, x, z, S.boden + 3.6, Math.min(hoch, 3.4), 0, nz);
+      }
+    }
+    // Remise darunter: Laternen und Werkzeug an den Steinwänden (Decke bei DECK_UNTEN, also niedriger hängen).
+    for (const [z, nz] of [[S.z - S.breit / 2, 1], [S.z + S.breit / 2, -1]] as const) {
+      for (let i = 0, x = S.x0 + 9; x < LUKE_X - 6; i += 1, x += 13) {
+        if (i % 2 === 0) haenge('wandlaterne', x, z, HOFEBENE + 2.4, 2, 0, nz);
+        else haenge('werkzeugbrett', x, z, HOFEBENE + 1.4, 3, 0, nz);
+      }
+    }
+    // Kuhstall innen: Holz beginnt bei HOFEBENE + 2,2 — der Schmuck hängt darüber, über den liegenden Kühen.
+    // Die beiden Schilder (siehe `schilder`) bekommen ihren Platz frei.
+    const schildX = schilder(strecke).filter((s) => s.x > K.x0 && s.x < K.x1).map((s) => s.x);
+    for (const [z, nz] of [[K.z - K.breit / 2, 1], [K.z + K.breit / 2, -1]] as const) {
+      for (let x = K.x0 + 4 + (nz > 0 ? 0 : 3.2); x < K.x1 - 3; x += 6.5) {
+        if (!frei(x, schildX)) continue;
+        const [m, hoch] = naechstes();
+        haenge(m, x, z, HOFEBENE + 2.6, Math.min(hoch, 3), 0, nz);
+      }
+    }
+    // Westgiebel außen: Laternen neben dem Remisentor (darüber hängt das Milchschild), Blumenkästen und Räder an
+    // der Südwand zum Hofplatz.
+    const rem = querschnitt(strecke.nebenwege[0]?.proben ?? [], S.x0, HOFEBENE);
+    for (const sg of [-1, 1]) {
+      const z = rem.z + sg * (rem.halb + 2.6);
+      if (Math.abs(z - S.z) < S.breit / 2 - 1.2) haenge('wandlaterne', S.x0, z, HOFEBENE + 3, 2.2, -1, 0);
+    }
+    for (let i = 0, x = S.x0 + 5; x < K.x1 - 3; i += 1, x += 8) {
+      const z = x < S.x1 ? S.z + S.breit / 2 : K.z + K.breit / 2;
+      if (x > S.x1 - 3 && x < S.x1 + 3) continue;
+      if (i % 3 === 1) haenge('wagenrad', x, z, HOFEBENE + 0.6, 3.2, 0, 1);
+      else haenge('blumenkasten', x, z, HOFEBENE + 3.2, 1.5, 0, 1);
+    }
+  }
   /* Vogelscheuche an der Maisgabelung, Wegweiser an den Abschnitten. */
   if (!stelle('hofscheuche', 260, 72, 3.8, 1.5, 180, 3)) stelle('vogelscheuche', 260, 72, 3.5, 1.5, 180, 3);
   stelle('hofscheuche', 160, 74, 3.8, 1.5, 200, 3);
@@ -948,7 +1371,9 @@ export function Hofwelt({ strecke }: { strecke: Strecke; mitte: [number, number]
   return (
     <group>
       <Boden boden={boden} />
-      <Gebaeude strecke={strecke} />
+      <Gebaeude strecke={strecke} ballen={!!plan?.heu?.length} />
+      <Fussballrasen strecke={strecke} />
+      <Schilder strecke={strecke} />
       {/* Die gebauten Zylinder nur, bis das Silo-Modell geladen ist (oder wenn es fehlt). */}
       {!modelle.silos && <Silos />}
       {plan &&

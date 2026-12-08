@@ -307,7 +307,10 @@ function taste(punkte: readonly Stuetze[], breite: number, geschlossen: boolean,
       roh.push({
         x: catmull(p0.x, p1.x, p2.x, p3.x, t),
         z: catmull(p0.z, p1.z, p2.z, p3.z, t),
-        y: catmull(p0.y, p1.y, p2.y, p3.y, t),
+        // In Gebäuden ist der Boden eben: Zwischen zwei gleich hohen Stützen schwang die Kurve sonst nach einem
+        // Sturz davor (Heuluke, 6 tief) bis 0,44 unter den Stallboden. Der Nebenweg kommt dort auf Bodenhöhe herein,
+        // und wer unten durch die Remise fuhr, „landete“ beim Wechsel auf die Hauptbahn (Robin, 08.12.2026).
+        y: p1.art === 'scheune' && p1.y === p2.y ? p1.y : catmull(p0.y, p1.y, p2.y, p3.y, t),
         // Breite und Neigung weich, aber ohne Überschwingen: linear reicht, die Abtastung ist fein.
         b: p1.b + (p2.b - p1.b) * t,
         nei: p1.n + (p2.n - p1.n) * t,
