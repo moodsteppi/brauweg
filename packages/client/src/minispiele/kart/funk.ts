@@ -36,6 +36,7 @@
  * sie ankommen sieht; der Server nimmt die erste Meldung (game-kart).
  */
 
+import { hupen } from './hupe';
 import { ITEMS, type Item, kreiselWerfen, zuenden } from './items';
 import { rangfolge } from './physik';
 import type { Netzanschluss, Rennen } from './rennen';
@@ -76,6 +77,8 @@ const STILLE = 3;
 const LAUSCHEN = 0.5;
 /** Kode im Ereignis für „einen Ball aus dem Dreier geworfen". */
 const KREISEL = 9;
+/** Kode im Ereignis für „gehupt" (hupe.ts). Ältere Geräte finden dazu kein Item und überspringen es. */
+const HUPE = 10;
 
 const LUFT = 1;
 const GLEITER = 2;
@@ -490,6 +493,10 @@ export class Funk implements Netzanschluss {
       const [sitz, kode, rueck, ziel] = e;
       const f = sitz === undefined ? undefined : r.fahrer[sitz];
       if (!f || !f.fern || kode === undefined) continue;
+      if (kode === HUPE) {
+        hupen(r, sitz!, false);
+        continue;
+      }
       if (kode === KREISEL) {
         f.kreisel = Math.max(1, f.kreisel);
         kreiselWerfen(r, sitz!, rueck === 1);
@@ -582,6 +589,10 @@ export class Funk implements Netzanschluss {
     const g = r.geschosse[r.geschosse.length - 1];
     const ziel = item === 'wolke' && g?.art === 'wolke' && g.von === i ? g.ziel : -1;
     this.ereignisse.push([i, kode, rueck ? 1 : 0, ziel]);
+  }
+
+  gehupt(_r: Rennen, i: number): void {
+    this.ereignisse.push([i, HUPE, 0, -1]);
   }
 
   nachher(r: Rennen): void {

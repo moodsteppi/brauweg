@@ -18,9 +18,10 @@ vi.mock('../../klang', () => ({
   musikAn: vi.fn(),
 }));
 
-import { KartKlang, klangWecken } from './klang';
+import { hupen } from './hupe';
+import { KartKlang, KLANG, klangWecken, LETZTE_RUNDE_PAUSE, zielArt } from './klang';
 import { drehzahl, gangGrenze, MOTOREN, motorFuer, schalten } from './klangmotor';
-import { akkordToene, besetzungFuer, MUSIK, notenAus, notenHz, Spielleute, stueckWaehlen } from './klangmusik';
+import { akkordToene, besetzungFuer, MUSIK, notenAus, notenHz, SCHLUSS_HALBTOENE, SCHLUSS_TEMPO, Spielleute, stueckWaehlen } from './klangmusik';
 import { weg, wegZuruecksetzen } from './klangweg';
 import { BOT_FIGUREN, COUNTDOWN, neuesRennen, onlineRennen, rennenSchritt, type Rennen } from './rennen';
 import { baueStrecke } from './strecke';
@@ -404,5 +405,141 @@ describe('Musik', () => {
     expect(notenHz('A4')).toBeCloseTo(440);
     expect(notenHz('F#5')).toBeCloseTo(739.99, 1);
     expect(notenHz('Bb4')).toBeCloseTo(466.16, 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ansagen, letzte Runde, Ziel, Hupe (09.12.2026)
+// ---------------------------------------------------------------------------
+
+describe('Ansagen', () => {
+  it.each([3, 5])('Countdown von %i: ein Ton je Sekunde, von oben herunter, dann einmal LOS', (n) => {
+    const r = neuesRennen(baueStrecke(STRECKEN.burghof!), 'Du', '#fff', true);
+    // Die Länge entscheidet das Rennen (COUNTDOWN), die Wache zählt mit — nicht fest drei.
+    r.zeit = -n;
+    const zaehlen = vi.spyOn(KLANG, 'zaehlen');
+    const los = vi.spyOn(KLANG, 'los');
+    const wache = new KartKlang();
+    wache.anmelden();
+    klangWecken();
+    fahren(r, wache, n + 1);
+    expect(zaehlen.mock.calls.map((c) => c[0])).toEqual(Array.from({ length: n }, (_, i) => n - i));
+    expect(los).toHaveBeenCalledTimes(1);
+    wache.beenden();
+  });
+
+  it('letzte Runde: Jingle, die Musik setzt kurz aus und kommt schneller und höher wieder', () => {
+    const r = neuesRennen(baueStrecke(STRECKEN.burghof!), 'Du', '#fff', true);
+    const jingle = vi.spyOn(KLANG, 'letzteRunde');
+    const runde = vi.spyOn(KLANG, 'runde');
+    const wache = new KartKlang();
+    wache.anmelden();
+    klangWecken();
+    fahren(r, wache, COUNTDOWN + 1); // eine Sekunde nach Los, die Musik läuft
+    const leute = (wache as unknown as { musik: Spielleute }).musik;
+    expect(leute.tempo).toBe(1);
+    const anziehen = vi.spyOn(leute, 'anziehen');
+    const k = r.fahrer[r.ich]!.kart;
+    const { runden } = r.strecke.plan;
+    // Über die Ziellinie in die nächste und zuletzt in die letzte Runde springen.
+    for (let n = 2; n <= runden; n += 1) {
+      k.weg = r.strecke.laenge * (n - 1) + 1;
+      fahren(r, wache, 0.1);
+    }
+    if (runden > 2) expect(runde).toHaveBeenCalledWith(2);
+    expect(jingle).toHaveBeenCalledTimes(1);
+    expect(anziehen).toHaveBeenCalledWith(LETZTE_RUNDE_PAUSE);
+    expect(leute.tempo).toBe(SCHLUSS_TEMPO);
+    expect(leute.halbtoene).toBe(SCHLUSS_HALBTOENE);
+    fahren(r, wache, 0.5);
+    expect(anziehen).toHaveBeenCalledTimes(1);
+    wache.beenden();
+  });
+
+  it('transponiert: höher heißt jede Note und jeder Akkord um dieselben Halbtöne', () => {
+    klangWecken();
+    const k = weg.ktx as unknown as NachbauKontext;
+    const stueck = MUSIK.burghof[0]!;
+    const hoehen = (h: number): number[] => {
+      const hz: number[] = [];
+      const echt = NachbauKontext.prototype.createOscillator;
+      const spion = vi.spyOn(k, 'createOscillator').mockImplementation(() => {
+        const o = echt.call(k);
+        const setzen = o.frequency.setValueAtTime.bind(o.frequency);
+        o.frequency.setValueAtTime = (v: number) => {
+          hz.push(v);
+          return setzen(v);
+        };
+        return o;
+      });
+      const leute = new Spielleute(stueck, 'burghof');
+      leute.halbtoene = h;
+      for (let i = 0; i < 16; i += 1) leute.achtelSpielen(i, 0, 0.2);
+      spion.mockRestore();
+      return hz;
+    };
+    const normal = hoehen(0);
+    const hoch = hoehen(SCHLUSS_HALBTOENE);
+    expect(hoch).toHaveLength(normal.length);
+    const faktor = 2 ** (SCHLUSS_HALBTOENE / 12);
+    // Nebengeräusche (Trommeln, Schellen) behalten ihre Höhe; die Töne klingen um den Faktor höher.
+    const hoeher = normal.filter((f, i) => f > 0 && Math.abs(hoch[i]! / f - faktor) < 0.01);
+    expect(hoeher.length).toBeGreaterThan(normal.length * 0.5);
+  });
+
+  it('Ziel: Sieg, Mittelfeld und hinten klingen verschieden', () => {
+    expect(zielArt(1, 8)).toBe('sieg');
+    expect(zielArt(2, 8)).toBe('mitte');
+    expect(zielArt(4, 8)).toBe('mitte');
+    expect(zielArt(5, 8)).toBe('hinten');
+    expect(zielArt(8, 8)).toBe('hinten');
+    expect(zielArt(1, 1)).toBe('sieg');
+    expect(zielArt(2, 2)).toBe('mitte');
+    klangWecken();
+    const quellen = (f: () => void): number => {
+      const vor = Quelle.gestartet;
+      f();
+      return Quelle.gestartet - vor;
+    };
+    const zahl = (['sieg', 'mitte', 'hinten'] as const).map((a) => quellen(() => KLANG.ziel(a)));
+    expect(new Set(zahl).size).toBe(3);
+    expect(quellen(KLANG.bestzeit)).toBeGreaterThan(0);
+  });
+});
+
+describe('Hupe im Klang', () => {
+  it('der eigene Fahrer hupt mit dem Klang seines Motors, einmal je Druck', () => {
+    const r = neuesRennen(baueStrecke(STRECKEN.burghof!), 'Du', '#fff', true);
+    r.fahrer[r.ich]!.figur = 'kuh';
+    const hupe = vi.spyOn(KLANG, 'hupe');
+    const wache = new KartKlang();
+    wache.anmelden();
+    klangWecken();
+    fahren(r, wache, 0.1);
+    // Auch in der Startaufstellung, und wer gedrückt hält, hupt nicht im Bildtakt.
+    fahren(r, wache, 0.5, () => hupen(r, r.ich));
+    expect(hupe).toHaveBeenCalledTimes(2);
+    expect(hupe.mock.calls[0]).toEqual(['traktor', 1]);
+    wache.beenden();
+  });
+
+  it('fremde Hupen: nah zu hören, weit weg nicht', () => {
+    const r = neuesRennen(baueStrecke(STRECKEN.burghof!), 'Du', '#fff', true);
+    const hupe = vi.spyOn(KLANG, 'hupe');
+    const wache = new KartKlang();
+    wache.anmelden();
+    klangWecken();
+    fahren(r, wache, 0.2);
+    const nachbar = r.ich === 0 ? 1 : r.ich - 1;
+    hupen(r, nachbar);
+    fahren(r, wache, 0.1);
+    expect(hupe).toHaveBeenCalledTimes(1);
+    expect(hupe.mock.calls[0]![1]).toBeLessThan(1);
+    r.fahrer[nachbar]!.kart.x += 500;
+    r.zeit += 1;
+    hupen(r, nachbar);
+    wache.takt(r, true);
+    expect(hupe).toHaveBeenCalledTimes(1);
+    wache.beenden();
   });
 });

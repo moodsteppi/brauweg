@@ -17,6 +17,8 @@ export interface Steuerung {
   zurueck: boolean;
   /** Wird von der Bühne nach dem Takt zurückgesetzt. */
   zuenden: boolean;
+  /** Hupen (Flanke wie `zuenden`, hupe.ts); die Bühne setzt es nach dem Takt zurück. */
+  hupen?: boolean;
 }
 
 export interface Anzeigestand {
