@@ -157,9 +157,12 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     // In Tunnel und Scheune reicht der Boden bis unter die Wände (sie stehen bei halb + 0,5):
     // Sonst blieb dazwischen ein Spalt, durch den unten die Wiese grün durchschien (Robin, 06.12.).
     const rand = (q: Abtastung) => (q.art === 'tunnel' || q.art === 'scheune' ? 0.95 : 0);
+    // Die Kante (Heuluke auf Sofies Hof) ist ein Sprung: Die Karts fliegen dort, die Bahn fällt unter ihnen um 6.
+    // Als Band gezeichnet war das eine graue Rutsche mitten im Stall und ein Kiesstreifen quer auf dem Stallboden
+    // (Robin, 08.12.2026: „von ganz vielen Winkeln komisch“). Ohne Band sieht man durch die offene Luke hinunter.
     const mach = (b: string) =>
       alle.map((l) =>
-        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && belagVon(q.art) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
+        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && q.art !== 'kante' && belagVon(q.art) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
       );
     return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies'), sand: mach('sand') };
   }, [alle, ohneBelag]);
