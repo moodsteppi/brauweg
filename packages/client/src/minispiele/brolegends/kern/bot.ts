@@ -1,0 +1,292 @@
+/**
+ * BroLegends: der Bot-Pinguin.
+ *
+ * Er spielt mit denselben Mitteln wie ein Mensch: Er setzt `held.eingabe`
+ * (laufen, angreifen, Ziel) und ruft `wirke` und `lerne`. Er sieht nichts,
+ * was ein Mensch nicht sähe, und zielt mit etwas Streuung.
+ *
+ * Sein Plan, von oben nach unten: aufstehen und Punkte verteilen · bei wenig
+ * Leben zum Brunnen · nicht allein unter einem Turm stehen · den Gegner
+ * angehen, wenn es sich lohnt · sonst die Lane halten, auf der es brennt ·
+ * zwischendurch ein Lager im eigenen Dschungel.
+ */
+
+import { faehigkeit, PLATZ_AB } from './faehigkeiten';
+import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, lerne, weite, wirke, wurfBereit, zufall } from './welt';
+
+export interface Botkopf {
+  /** Sekunden bis zur nächsten Entscheidung. */
+  denkUhr: number;
+  lane: number;
+  /** So lange bleibt er mindestens auf seiner Lane. */
+  laneUhr: number;
+  /** Auf dem Rückzug, bis er sich erholt hat. */
+  flucht: boolean;
+  /** Welche Fähigkeit er je Platz nimmt — aus der Saat, damit nicht jeder Bot gleich spielt. */
+  bau: [number, number, number];
+  /** Lager, das er gerade angeht, −1 = keins. */
+  lager: number;
+}
+
+export function neuerBot(w: Welt): Botkopf {
+  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, bau: [Math.floor(zufall(w) * 3), Math.floor(zufall(w) * 3), Math.floor(zufall(w) * 3)], lager: -1 };
+}
+
+const TURM_WEIT = 8.5;
+
+/** Steht der Pinguin im Schussfeld eines gegnerischen Turms, ohne dass eigene Vasallen davor stehen? */
+function turmGefahr(w: Welt, h: Held, x: number, z: number): boolean {
+  for (const t of w.tuerme) {
+    if (t.team === h.team || t.tot) continue;
+    if (abstand(x, z, t.x, t.z) > TURM_WEIT + 1.5) continue;
+    const schirm = w.vasallen.some((v) => v.team === h.team && abstand(v.x, v.z, t.x, t.z) < TURM_WEIT);
+    if (!schirm || t.ziel === h.id) return true;
+  }
+  return false;
+}
+
+function laufe(h: Held, x: number, z: number): void {
+  const dx = x - h.x;
+  const dz = z - h.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.6) {
+    h.eingabe.bx = 0;
+    h.eingabe.bz = 0;
+    return;
+  }
+  h.eingabe.bx = dx / d;
+  h.eingabe.bz = dz / d;
+}
+
+/** Wie sehr brennt es auf einer Lane? Gegnerische Vasallen nahe den eigenen Bauten zählen am meisten. */
+function laneDruck(w: Welt, h: Held, lane: number): number {
+  const vor = h.team === 0 ? 1 : -1;
+  let druck = 0;
+  for (const v of w.vasallen) {
+    if (v.lane !== lane) continue;
+    // Wie weit ist der Vasall in die eigene Hälfte vorgedrungen (0 = Mitte, 1 = am Nexus)?
+    const tief = Math.max(0, -v.z * vor) / 50;
+    if (v.team !== h.team) druck += 1 + tief * 4;
+    else druck += 0.3;
+  }
+  const feind = w.helden[1 - h.sitz]!;
+  if (!feind.tot && Math.sign(feind.x) === (lane === 0 ? -1 : 1) && Math.abs(feind.x) > 9) druck += 2;
+  return druck;
+}
+
+/** Wo sich der Bot auf seiner Lane hinstellt: kurz hinter dem vordersten eigenen Vasallen, sonst am vordersten eigenen Turm. */
+function lanePlatz(w: Welt, h: Held, lane: number): { x: number; z: number } {
+  const vor = h.team === 0 ? 1 : -1;
+  let best: Einheit | null = null;
+  for (const v of w.vasallen) {
+    if (v.team !== h.team || v.lane !== lane) continue;
+    if (!best || v.z * vor > best.z * vor) best = v;
+  }
+  if (best) return { x: best.x, z: best.z - vor * 2.5 };
+  const tuerme = w.tuerme.filter((t) => t.team === h.team && t.lane === lane && !t.tot).sort((a, b) => b.z * vor - a.z * vor);
+  if (tuerme[0]) return { x: tuerme[0].x, z: tuerme[0].z - vor * 2 };
+  const weg = wegVon(h.team as Team, lane);
+  return { x: weg[0]!.x, z: weg[0]!.z };
+}
+
+function punkteVerteilen(w: Welt, h: Held, k: Botkopf): void {
+  while (h.punkte > 0) {
+    // Erst jeden offenen Platz belegen (Ult zuerst, sobald sie zu haben ist), dann von oben nach unten ausbauen.
+    const reihen = [2, 1, 0].filter((p) => h.stufe >= PLATZ_AB[p as 0 | 1 | 2]);
+    const offen = reihen.find((p) => h.wahl[p] === -1);
+    const platz = offen ?? reihen.find((p) => h.rang[p]! < 3);
+    if (platz === undefined || !lerne(w, h, platz, k.bau[platz]!)) return;
+  }
+}
+
+/** Fähigkeiten auf ein Ziel werfen. Gibt zurück, ob etwas geworfen wurde. */
+function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
+  const d = abstand(h.x, h.z, ziel.x, ziel.z);
+  const vor = h.team === 0 ? 1 : -1;
+  // Normal zuerst (der Zap lädt auf, bevor der Blitz kommt), dann mittel, dann Ult.
+  for (const platz of [0, 1, 2]) {
+    if (nurKlein && platz !== 0) continue;
+    if (!wurfBereit(h, platz)) continue;
+    const f = faehigkeit(platz, h.wahl[platz]!);
+    if (!f) continue;
+    switch (f.id) {
+      case 'kaiser':
+        if (d < 8 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'eisloch':
+        // Vor dem Kampf ein Loch hinter sich: der Rückweg, wenn es eng wird (zurückgesprungen wird in botSchritt).
+        if (h.ankerUhr <= 0 && istHeld(ziel) && d < 10 && wirke(w, h, platz, { x: h.x, z: h.z - vor * 6, id: -1 })) return true;
+        continue;
+      case 'eiswand':
+        // Die Wand hinter den Gegner: schneidet ihm den Rückweg ab.
+        if (istHeld(ziel) && d < f.reichweite - 2.5 && wirke(w, h, platz, { x: ziel.x, z: ziel.z + vor * 2.5, id: -1 })) return true;
+        continue;
+      case 'feuerfeld':
+        // Zwischen sich und den Gegner: Er brennt, der Bot heilt.
+        if (d < f.reichweite + 2 && wirke(w, h, platz, { x: (h.x + ziel.x * 2) / 3, z: (h.z + ziel.z * 2) / 3, id: -1 })) return true;
+        continue;
+      case 'blitz':
+        // Auf Aufgeladene sofort; sonst nur, wenn der Zap nicht gleich wieder da ist.
+        if (d > f.reichweite) continue;
+        if (ziel.geladen <= 0 && faehigkeit(0, h.wahl[0]!)?.id === 'zap' && h.abkling[0]! < 1.5 && d < 8) continue;
+        break;
+      default:
+        if (d > f.reichweite + (f.zielart === 'punkt' ? f.radius * 0.6 : 0)) continue;
+    }
+    // Etwas Streuung: Der Bot trifft Zap, Blitz und Brocken nicht immer.
+    const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 2.2;
+    if (wirke(w, h, platz, { x: ziel.x + streu, z: ziel.z + streu * 0.5, id: ziel.id })) return true;
+  }
+  return false;
+}
+
+/** Zurück ins Eisloch, wenn eins offen ist und es sich lohnt (weit genug weg). */
+function springeZurueck(w: Welt, h: Held): boolean {
+  if (h.ankerUhr <= 0 || abstand(h.x, h.z, h.ankerX, h.ankerZ) < 4) return false;
+  for (let platz = 0; platz < 3; platz += 1) {
+    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && wurfBereit(h, platz)) return wirke(w, h, platz, { x: h.x, z: h.z, id: -1 });
+  }
+  return false;
+}
+
+export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
+  if (w.ausgang) return;
+  k.laneUhr -= dt;
+  k.denkUhr -= dt;
+  if (k.denkUhr > 0) return;
+  // Vier Entscheidungen je Sekunde, leicht versetzt — ein Mensch reagiert auch nicht in jedem Bild.
+  k.denkUhr = 0.2 + zufall(w) * 0.1;
+  const e = h.eingabe;
+  e.angriff = false;
+  e.zielId = -1;
+  punkteVerteilen(w, h, k);
+  if (h.tot) {
+    e.bx = 0;
+    e.bz = 0;
+    k.flucht = false;
+    k.lager = -1;
+    return;
+  }
+  const anteil = h.hp / h.maxHp;
+  const feind = w.helden[1 - h.sitz]!;
+  const feindD = feind.tot ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
+  const brunnen = BRUNNEN[h.sitz as Team];
+
+  // 1. Rückzug
+  if (anteil < 0.28) k.flucht = true;
+  if (k.flucht) {
+    if (anteil > 0.8) k.flucht = false;
+    else {
+      // Auf der Flucht: erst ins Eisloch zurück, dann werfen, was den Verfolger aufhält.
+      if (feindD < 10 && springeZurueck(w, h)) return;
+      if (feindD < 8) werfe(w, h, feind, false);
+      laufe(h, brunnen.x, brunnen.z);
+      return;
+    }
+  }
+
+  // 2. Nicht allein unter dem Turm
+  if (turmGefahr(w, h, h.x, h.z)) {
+    const vor = h.team === 0 ? 1 : -1;
+    laufe(h, h.x, h.z - vor * 6);
+    return;
+  }
+
+  // 3. Den Gegner angehen
+  const weit = heldReichweite();
+  if (feindD < 11) {
+    const feindAnteil = feind.hp / feind.maxHp;
+    const lohnt = anteil >= feindAnteil - 0.15 || feindAnteil < 0.3;
+    if (lohnt && !turmGefahr(w, h, feind.x, feind.z)) {
+      werfe(w, h, feind, false);
+      e.angriff = true;
+      e.zielId = feind.id;
+      if (feindD > weit - 0.5) laufe(h, feind.x, feind.z);
+      else {
+        e.bx = 0;
+        e.bz = 0;
+      }
+      return;
+    }
+    // Lohnt nicht: Abstand halten und aus der Ferne werfen.
+    if (feindD < weit + 1 && wurfBereit(h, 0)) werfe(w, h, feind, true);
+  }
+
+  // 4. Lane wählen (mit Trägheit, sonst pendelt er)
+  if (k.laneUhr <= 0) {
+    const a = laneDruck(w, h, 0);
+    const b = laneDruck(w, h, 1);
+    const neu = a > b + 1.5 ? 0 : b > a + 1.5 ? 1 : k.lane;
+    if (neu !== k.lane) k.lager = -1;
+    k.lane = neu;
+    k.laneUhr = 10;
+  }
+
+  // 5. Was in Reichweite ist, angreifen: schwächster Vasall zuerst, Bauten nur mit Vasallen davor
+  let ziel: Einheit | null = null;
+  // Eine gegnerische Eiswand direkt vor der Nase: kaputt schlagen, sonst steht er 30 Sekunden davor.
+  for (const m of w.mauern) if (m.team !== h.team && weite(h.x, h.z, m) < 2.5) ziel = m;
+  if (!ziel) {
+    for (const v of w.vasallen) {
+      if (v.team === h.team) continue;
+      if (abstand(h.x, h.z, v.x, v.z) > weit + 2) continue;
+      if (!ziel || v.hp < ziel.hp) ziel = v;
+    }
+  }
+  if (!ziel) {
+    for (const t of [...w.tuerme, w.nexus[1 - h.sitz]!]) {
+      if (t.team === h.team || !angreifbar(w, t)) continue;
+      if (abstand(h.x, h.z, t.x, t.z) - t.r <= weit + 3 && !turmGefahr(w, h, t.x, t.z - (h.team === 0 ? 1 : -1) * (weit - 1))) ziel = t;
+    }
+  }
+  if (ziel) {
+    e.angriff = true;
+    e.zielId = ziel.id;
+    // Den normalen Wurf auch auf Vasallen — er klingt schnell ab und räumt die Welle.
+    if (!istHeld(ziel) && ziel.id >= 100 && zufall(w) < 0.25) werfe(w, h, ziel, true);
+    const d = weite(h.x, h.z, ziel);
+    if (d > weit - 0.3) laufe(h, ziel.x, ziel.z);
+    else {
+      e.bx = 0;
+      e.bz = 0;
+    }
+    return;
+  }
+
+  // 6. Ruhige Lane: ein Lager im eigenen Dschungel (der Drache ab Stufe 5)
+  const ruhig = !w.vasallen.some((v) => v.team !== h.team && v.lane === k.lane && abstand(v.x, v.z, h.x, h.z) < 22);
+  if (k.lager < 0 && ruhig && anteil > 0.6) {
+    const vor = h.team === 0 ? 1 : -1;
+    let bestD = Infinity;
+    w.monster.forEach((m, i) => {
+      if (m.tot) return;
+      const l = LAGER[i]!;
+      if (l.typ === 'drache' ? h.stufe < 5 || anteil < 0.75 : l.z * vor > 0) return;
+      const d = abstand(h.x, h.z, l.x, l.z);
+      if (d < bestD && d < 30) {
+        bestD = d;
+        k.lager = i;
+      }
+    });
+  }
+  if (k.lager >= 0) {
+    const m = w.monster[k.lager]!;
+    if (m.tot || anteil < 0.4 || !ruhig) k.lager = -1;
+    else {
+      e.angriff = true;
+      e.zielId = m.id;
+      if (abstand(h.x, h.z, m.x, m.z) - m.r > weit - 0.5) laufe(h, m.x, m.z);
+      else {
+        e.bx = 0;
+        e.bz = 0;
+        if (zufall(w) < 0.3) werfe(w, h, m, m.typ !== 'drache');
+      }
+      return;
+    }
+  }
+
+  // 7. Auf die Lane stellen
+  const p = lanePlatz(w, h, k.lane);
+  laufe(h, p.x, p.z);
+}

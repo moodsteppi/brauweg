@@ -1,3 +1,4 @@
+import { eigeneFigur } from './spind/skin';
 import type { BockSuchstand } from './bock/api';
 import { Suspense, lazy, useEffect, useState } from 'react';
 
@@ -102,6 +103,7 @@ const FeldherrTisch = lazy(() =>
 const Wuerfelglanz = lazy(() => import('./screens/Wuerfelglanz').then(m => ({ default: m.Wuerfelglanz })));
 const Kegeln = lazy(() => import('./screens/Kegeln').then(m => ({ default: m.Kegeln })));
 const Kartrennen = lazy(() => import('./screens/Kartrennen').then(m => ({ default: m.Kartrennen })));
+const BroLegends = lazy(() => import('./screens/BroLegends').then(m => ({ default: m.BroLegends })));
 const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.Filler })));
 /* Golf zieht seinen kompletten Spielkern nach (Physik, Bots, 40 Bahnen) —
    nichts davon braucht jemand, der Doppelkopf spielt. */
@@ -832,6 +834,10 @@ export function App(): React.JSX.Element {
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kart') {
       return <Kartrennen kontoId={me.id} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
+    }
+
+    if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'brolegends') {
+      return <BroLegends kontoId={me.id} name={me.displayName || 'Du'} figur={eigeneFigur(me)} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'wuerfelglanz') {

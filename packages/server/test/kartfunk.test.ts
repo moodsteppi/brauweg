@@ -54,3 +54,58 @@ test('der Kartfunk kommt beim anderen an, mit gestempeltem Sitz, und nicht zurü
   assert.equal(b.messages('kartfunk').length, 1);
   assert.equal(a.messages('kartfunk').length, 0, 'der Absender bekommt seinen Funk nicht zurück');
 });
+
+test('BroLegends funkt über denselben Kanal: die Welt des Gastgebers kommt beim Gast an, auch mit mehr Zahlen als ein Kartrennen', async (t) => {
+  const h = await startHarness();
+  t.after(() => h.close());
+  const anna = await createVerifiedAccount(h.ctx, 'Anna');
+  const bert = await createVerifiedAccount(h.ctx, 'Bert');
+  const table = await createTable(h.ctx.db, { accountId: anna.accountId, gameId: 'brolegends', config: { kills: 7 }, seats: 2, rounds: 1 });
+  await joinTable(h.ctx.db, table.id, bert.accountId);
+
+  const a = await TestClient.connect(h.wsUrl, await h.cookieFor(anna.accountId), 'Anna');
+  const b = await TestClient.connect(h.wsUrl, await h.cookieFor(bert.accountId), 'Bert');
+  t.after(() => {
+    a.close();
+    b.close();
+  });
+  a.passive = true;
+  b.passive = true;
+  a.join(table.id, 1, 'brolegends');
+  b.join(table.id, 1, 'brolegends');
+  await a.waitFor(() => a.lastView !== null, 'Partiebeginn bei Anna', 30_000);
+  await b.waitFor(() => b.lastView !== null, 'Partiebeginn bei Bert', 30_000);
+
+  // 500 Zahlen: mehr als die 320 des Kartrennens, weniger als die 640 von BroLegends.
+  const welt = Array.from({ length: 500 }, (_, i) => i);
+  a.raw({ v: ENVELOPE_VERSION, game: 'brolegends', type: 'kartfunk', tableId: table.id, zeit: 12, d: welt, e: [[1, 2, 3, 4, 5]] });
+  await b.waitFor(() => b.messages('kartfunk').length > 0, 'Funk bei Bert', 30_000);
+  const funk = b.messages('kartfunk')[0] as unknown as { seat: number; d: number[]; e: number[][] };
+  assert.equal(funk.seat, 0);
+  assert.equal(funk.d.length, 500);
+  assert.deepEqual(funk.e, [[1, 2, 3, 4, 5]]);
+});
+
+test('ein Kartrennen nimmt weiter höchstens 320 Zahlen an', async (t) => {
+  const h = await startHarness();
+  t.after(() => h.close());
+  const anna = await createVerifiedAccount(h.ctx, 'Anna');
+  const bert = await createVerifiedAccount(h.ctx, 'Bert');
+  const table = await createTable(h.ctx.db, { accountId: anna.accountId, gameId: 'kart', config: { strecke: 'burghof', runden: 3 }, seats: 2, rounds: 1 });
+  await joinTable(h.ctx.db, table.id, bert.accountId);
+  const a = await TestClient.connect(h.wsUrl, await h.cookieFor(anna.accountId), 'Anna');
+  const b = await TestClient.connect(h.wsUrl, await h.cookieFor(bert.accountId), 'Bert');
+  t.after(() => {
+    a.close();
+    b.close();
+  });
+  a.passive = true;
+  b.passive = true;
+  a.join(table.id, 1, 'kart');
+  b.join(table.id, 1, 'kart');
+  await a.waitFor(() => a.lastView !== null, 'Partiebeginn bei Anna', 30_000);
+  await b.waitFor(() => b.lastView !== null, 'Partiebeginn bei Bert', 30_000);
+  a.raw({ v: ENVELOPE_VERSION, game: 'kart', type: 'kartfunk', tableId: table.id, zeit: 2, d: Array.from({ length: 500 }, () => 1) });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(b.messages('kartfunk').length, 0, 'zu lang für ein Kartrennen: still verworfen');
+});

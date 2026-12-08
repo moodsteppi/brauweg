@@ -1,0 +1,685 @@
+/**
+ * BroLegends: der Spielbildschirm (Tom, 08.12.2026) — Bühne, Steuerung und
+ * Anzeigen in einem.
+ *
+ * Hochkant, wie Tom es beschrieben hat: unten links der Stick, rechts auf
+ * halber Höhe die drei Fähigkeiten mit Abklingzeit, unten rechts der
+ * Angriff. Eine Fähigkeit antippen öffnet die Zielhilfe: Der Ring um den
+ * Pinguin zeigt die Reichweite, antippbare Gegner leuchten, und ein Tipp ins
+ * Feld wählt Gegner, Ort oder Richtung. Wer es eilig hat, zieht den Knopf
+ * wie einen zweiten Stick und lässt los.
+ *
+ * Der Bildschirm rechnet nichts: Er schreibt `held.eingabe`, ruft die
+ * `Steuerung` (allein der Kern, online der Funk) und liest die Welt zehnmal
+ * je Sekunde für die Anzeigen.
+ */
+
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, beschreibe, faehigkeit, optionen } from './kern/faehigkeiten';
+import { abstand } from './kern/karte';
+import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, istBau, istHeld, istMauer, istMonster, wurfBereit, xpBis, ziele } from './kern/welt';
+import { klang, klangWecken } from './klang';
+import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
+import stil from './brolegends.module.css';
+
+const Buehne = lazy(() => import('./Buehne').then((m) => ({ default: m.Buehne })));
+
+/** Was der Bildschirm auslösen kann. Allein führt es der Kern aus, online als Gast der Funk. */
+export interface Steuerung {
+  /** Einmal je Bild: die Welt weiterrechnen (oder spiegeln). */
+  takt(dt: number): void;
+  wirke(platz: number, ziel: Zielangabe): void;
+  lerne(platz: number, option: number): void;
+}
+
+const STICK_RADIUS = 56;
+/** Ab so vielen Pixeln gilt ein Druck auf eine Fähigkeit als Ziehen statt Tippen. */
+const ZIEH_AB = 14;
+const ZIEH_VOLL = 78;
+
+const zeit = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Bildschirmrichtung → Weltrichtung: Team 0 schaut nach +z, Team 1 nach −z (Buehne.tsx, Kamera). */
+function zuWelt(ich: number, dx: number, dy: number): [number, number] {
+  return ich === 0 ? [-dx, -dy] : [dx, dy];
+}
+
+interface Ansage {
+  nr: number;
+  text: string;
+  farbe: string;
+}
+
+export function Spielbild({
+  welt,
+  ich,
+  laeuft,
+  steuer,
+  onGeladen,
+  children,
+}: {
+  welt: React.RefObject<Welt>;
+  ich: number;
+  /** Läuft das Duell? Vorher steht die Bühne, aber nichts bewegt sich und nichts lässt sich drücken. */
+  laeuft: boolean;
+  steuer: Steuerung;
+  onGeladen?: () => void;
+  /** Blätter über dem Spiel: Startblatt, Endstand, Verlassen-Knopf. */
+  children?: React.ReactNode;
+}): React.JSX.Element {
+  const [, setBild] = useState(0);
+  const [pfad, setPfad] = useState(false);
+  const [ansagen, setAnsagen] = useState<Ansage[]>([]);
+  const zielhilfe = useRef<Zielhilfe>(leereZielhilfe());
+  const [zielPlatz, setZielPlatz] = useState(-1);
+  const stick = useRef<{ id: number; x0: number; y0: number } | null>(null);
+  const [stickBild, setStickBild] = useState<{ x0: number; y0: number; dx: number; dy: number } | null>(null);
+  const tasten = useRef(new Set<string>());
+  const steuerRef = useRef(steuer);
+  steuerRef.current = steuer;
+  const laeuftRef = useRef(laeuft);
+  laeuftRef.current = laeuft;
+  const gelesen = useRef(0);
+  const pfadGezeigt = useRef(false);
+
+  const held = (): Held => welt.current.helden[ich]!;
+
+  // ---- Takt: Welt weiterrechnen, Tastatur lesen -----------------------------------------------------------
+  useEffect(() => {
+    let rahmen = 0;
+    let zuletzt = performance.now();
+    const lauf = (jetzt: number): void => {
+      const dt = Math.min(0.1, (jetzt - zuletzt) / 1000);
+      zuletzt = jetzt;
+      if (laeuftRef.current) {
+        const t = tasten.current;
+        if (!stick.current) {
+          const dx = (t.has('d') || t.has('arrowright') ? 1 : 0) - (t.has('a') || t.has('arrowleft') ? 1 : 0);
+          const dy = (t.has('s') || t.has('arrowdown') ? 1 : 0) - (t.has('w') || t.has('arrowup') ? 1 : 0);
+          const [bx, bz] = zuWelt(ich, dx, dy);
+          const n = Math.hypot(bx, bz) || 1;
+          const e = welt.current.helden[ich]!.eingabe;
+          e.bx = bx / n;
+          e.bz = bz / n;
+        }
+        steuerRef.current.takt(dt);
+      }
+      rahmen = requestAnimationFrame(lauf);
+    };
+    rahmen = requestAnimationFrame(lauf);
+    return () => cancelAnimationFrame(rahmen);
+  }, [ich, welt]);
+
+  // ---- Anzeige: zehnmal je Sekunde neu, dazu die Ansagen aus den Ereignissen --------------------------------
+  useEffect(() => {
+    const t = setInterval(() => {
+      const w = welt.current;
+      const neu: Ansage[] = [];
+      for (const e of w.ereignisse) {
+        if (e.nr <= gelesen.current) continue;
+        gelesen.current = e.nr;
+        const sage = (text: string, farbe = '#ffffff'): void => void neu.push({ nr: e.nr, text, farbe });
+        if (e.art === E.heldTod) {
+          const opfer = w.helden[e.a]!;
+          if (e.a === ich) sage(e.b === 1 ? `${w.helden[1 - ich]!.name} hat dich erwischt` : 'Du bist gefallen', '#ff8a7a');
+          else sage(e.b === 1 ? `Du hast ${opfer.name} erledigt!` : `${opfer.name} ist gefallen`, '#ffe27a');
+        } else if (e.art === E.turmFall) sage(e.b === ich ? 'Dein Turm ist gefallen' : 'Gegnerischer Turm zerstört!', e.b === ich ? '#ff8a7a' : '#ffe27a');
+        else if (e.art === E.drache) sage('Der Eisdrache ist erwacht', '#c9b8ff');
+        else if (e.art === E.monsterTod && e.a === 4) sage(e.b === ich ? 'Drachenfeuer: mehr Schaden und Leben!' : 'Der Gegner hat den Drachen erlegt', e.b === ich ? '#ffe27a' : '#ff8a7a');
+        else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(e.b === PLATZ_AB[1] ? 'Stufe 3: mittlere Fähigkeit frei' : e.b === PLATZ_AB[2] ? 'Stufe 5: Ult frei' : `Stufe ${e.b}`, '#ffe27a');
+      }
+      if (neu.length > 0) setAnsagen((a) => [...a, ...neu].slice(-3));
+      setBild((x) => x + 1);
+    }, 100);
+    return () => clearInterval(t);
+  }, [ich, welt]);
+  useEffect(() => {
+    if (ansagen.length === 0) return;
+    const t = setTimeout(() => setAnsagen((a) => a.slice(1)), 2600);
+    return () => clearTimeout(t);
+  }, [ansagen]);
+
+  // Zum Start einmal von selbst den Pfad zeigen: Ohne erste Fähigkeit steht man mit leeren Knöpfen da.
+  // Dazu ein Satz, wohin es geht — vom Brunnen aus sieht man weder Lane noch Gegner.
+  useEffect(() => {
+    if (laeuft && !pfadGezeigt.current && held().punkte > 0 && held().wahl[0] === -1) {
+      pfadGezeigt.current = true;
+      setPfad(true);
+      setAnsagen((x) => [...x, { nr: -1, text: 'Wähle eine Fähigkeit, dann ab auf eine Lane!', farbe: '#ffe27a' }]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laeuft]);
+
+  // ---- Zielen ------------------------------------------------------------------------------------------------
+  const zielEnde = useCallback(() => {
+    zielhilfe.current.aktiv = false;
+    setZielPlatz(-1);
+  }, []);
+
+  /** Der Gegner, den eine Fähigkeit von selbst nähme: der Pinguin in Reichweite, sonst der Nächste. */
+  const naechsterGegner = (f: Faehigkeit, umX?: number, umZ?: number): Einheit | null => {
+    const h = held();
+    let best: Einheit | null = null;
+    let bestD = Infinity;
+    for (const e of ziele(welt.current, ich as 0 | 1, false)) {
+      if (istBau(e) || istMauer(e)) continue;
+      if (abstand(h.x, h.z, e.x, e.z) > f.reichweite + e.r + 1) continue;
+      // Ein Monster, das friedlich in seinem Lager sitzt, ist kein Vorschlag: Sonst flog der Blitz von der Lane
+      // aus quer in den Dschungel zum Yeti. Angeschlagen oder nah dran zählt es.
+      if (umX === undefined && istMonster(e) && e.hp >= e.maxHp && abstand(h.x, h.z, e.x, e.z) > 7) continue;
+      const d = umX === undefined ? abstand(h.x, h.z, e.x, e.z) - (istHeld(e) ? 100 : 0) : abstand(umX, umZ!, e.x, e.z);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  };
+
+  const wirf = (platz: number, ziel: Zielangabe): void => {
+    steuerRef.current.wirke(platz, ziel);
+    zielEnde();
+  };
+
+  /** Zielhilfe für einen Platz öffnen, mit einem sinnvollen Vorschlag (nächster Gegner, sonst Blickrichtung). */
+  const zielAuf = (platz: number): Faehigkeit | null => {
+    const h = held();
+    const f = faehigkeit(platz, h.wahl[platz]!);
+    if (!f || !wurfBereit(h, platz)) return null;
+    const vorschlag = naechsterGegner(f);
+    const z = zielhilfe.current;
+    z.aktiv = true;
+    z.platz = platz;
+    z.zielart = f.zielart;
+    z.reichweite = f.reichweite;
+    z.radius = f.radius;
+    z.id = f.id;
+    z.ziel = vorschlag?.id ?? -1;
+    z.x = vorschlag ? vorschlag.x : h.x + Math.sin(h.rich) * f.reichweite * 0.7;
+    z.z = vorschlag ? vorschlag.z : h.z + Math.cos(h.rich) * f.reichweite * 0.7;
+    z.gezielt = true;
+    setZielPlatz(platz);
+    return f;
+  };
+
+  const knopfTipp = (platz: number): void => {
+    const h = held();
+    if (!laeuft || h.tot) return;
+    klang.tipp();
+    if (h.rang[platz]! === 0) {
+      if (h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2]) setPfad(true);
+      return;
+    }
+    const z = zielhilfe.current;
+    // Zweiter Tipp auf denselben Knopf: mit dem Vorschlag werfen.
+    if (z.aktiv && z.platz === platz) {
+      if (z.zielart === 'einheit' && z.ziel < 0) zielEnde();
+      else wirf(platz, { x: z.x, z: z.z, id: z.ziel });
+      return;
+    }
+    // Eisloch schon offen: Der Knopf springt zurück, ohne Zielhilfe.
+    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && h.ankerUhr > 0 && wurfBereit(h, platz)) {
+      wirf(platz, { x: h.x, z: h.z, id: -1 });
+      return;
+    }
+    const f = zielAuf(platz);
+    if (f?.zielart === 'sofort') wirf(platz, { x: h.x, z: h.z, id: -1 });
+  };
+
+  /** Ein Tipp ins Feld: mit offener Zielhilfe wird geworfen, sonst ein Gegner fürs Angreifen vorgemerkt. */
+  const bodenTipp = useCallback(
+    (x: number, z: number) => {
+      const w = welt.current;
+      const h = w.helden[ich]!;
+      if (!laeuftRef.current || h.tot) return;
+      const zh = zielhilfe.current;
+      if (zh.aktiv) {
+        if (zh.zielart === 'einheit') {
+          const f = faehigkeit(zh.platz, h.wahl[zh.platz]!);
+          const e = f ? naechsterGegner(f, x, z) : null;
+          // Nur ein Tipp nahe an einem leuchtenden Gegner zählt; daneben getippt bleibt die Zielhilfe offen.
+          if (e && abstand(x, z, e.x, e.z) < e.r + 2.5) wirf(zh.platz, { x: e.x, z: e.z, id: e.id });
+          return;
+        }
+        wirf(zh.platz, { x, z, id: -1 });
+        return;
+      }
+      let best: Einheit | null = null;
+      let bestD = 2.8;
+      for (const e of ziele(w, ich as 0 | 1, true)) {
+        const d = abstand(x, z, e.x, e.z) - e.r;
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+      h.eingabe.zielId = best?.id ?? -1;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ich, welt],
+  );
+
+  // Ziehen am Fähigkeitsknopf: wie ein zweiter Stick, Loslassen wirft.
+  const zug = useRef<{ platz: number; x0: number; y0: number; gezogen: boolean } | null>(null);
+  const knopfRunter = (platz: number, e: React.PointerEvent): void => {
+    klangWecken();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    zug.current = { platz, x0: e.clientX, y0: e.clientY, gezogen: false };
+  };
+  const knopfZug = (e: React.PointerEvent): void => {
+    const g = zug.current;
+    if (!g) return;
+    const dx = e.clientX - g.x0;
+    const dy = e.clientY - g.y0;
+    const d = Math.hypot(dx, dy);
+    if (!g.gezogen) {
+      if (d < ZIEH_AB) return;
+      // Mit offenem Eisloch gibt es nichts zu zielen: Loslassen springt zurück (knopfTipp).
+      const hh = held();
+      if (faehigkeit(g.platz, hh.wahl[g.platz]!)?.id === 'eisloch' && hh.ankerUhr > 0) return;
+      const f = zielAuf(g.platz);
+      if (!f || f.zielart === 'sofort') {
+        zug.current = null;
+        if (f) zielEnde();
+        return;
+      }
+      g.gezogen = true;
+    }
+    const h = held();
+    const z = zielhilfe.current;
+    const [wx, wz] = zuWelt(ich, dx / (d || 1), dy / (d || 1));
+    const weit = Math.min(1, d / ZIEH_VOLL) * z.reichweite;
+    z.x = h.x + wx * weit;
+    z.z = h.z + wz * weit;
+    if (z.zielart === 'einheit') {
+      const f = faehigkeit(g.platz, h.wahl[g.platz]!);
+      z.ziel = (f ? naechsterGegner(f, z.x, z.z) : null)?.id ?? -1;
+    }
+  };
+  const knopfHoch = (platz: number): void => {
+    const g = zug.current;
+    zug.current = null;
+    if (!g || !g.gezogen) {
+      knopfTipp(platz);
+      return;
+    }
+    const z = zielhilfe.current;
+    if (z.zielart === 'einheit' && z.ziel < 0) zielEnde();
+    else wirf(platz, { x: z.x, z: z.z, id: z.ziel });
+  };
+
+  // ---- Stick -------------------------------------------------------------------------------------------------
+  const stickRunter = (e: React.PointerEvent): void => {
+    klangWecken();
+    if (stick.current) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    stick.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
+    setStickBild({ x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
+  };
+  const stickZug = (e: React.PointerEvent): void => {
+    const s = stick.current;
+    if (!s || s.id !== e.pointerId) return;
+    let dx = e.clientX - s.x0;
+    let dy = e.clientY - s.y0;
+    const d = Math.hypot(dx, dy);
+    if (d > STICK_RADIUS) {
+      dx = (dx / d) * STICK_RADIUS;
+      dy = (dy / d) * STICK_RADIUS;
+    }
+    const [bx, bz] = zuWelt(ich, dx / STICK_RADIUS, dy / STICK_RADIUS);
+    const ein = held().eingabe;
+    ein.bx = bx;
+    ein.bz = bz;
+    // Wer losläuft, gibt das vorgemerkte Ziel auf.
+    if (d > 20) ein.zielId = -1;
+    setStickBild({ x0: s.x0, y0: s.y0, dx, dy });
+  };
+  const stickHoch = (e: React.PointerEvent): void => {
+    if (stick.current?.id !== e.pointerId) return;
+    stick.current = null;
+    const ein = held().eingabe;
+    ein.bx = 0;
+    ein.bz = 0;
+    setStickBild(null);
+  };
+
+  // ---- Tastatur (Rechner): WASD läuft, Leertaste greift an, 1–3 zielen, P öffnet den Pfad ----------------------
+  useEffect(() => {
+    const runter = (e: KeyboardEvent): void => {
+      const k = e.key.toLowerCase();
+      if (e.repeat) return;
+      tasten.current.add(k);
+      if (k === ' ') held().eingabe.angriff = true;
+      if (k === '1' || k === '2' || k === '3') knopfTipp(Number(k) - 1);
+      if (k === 'p') setPfad((x) => !x);
+      if (k === 'escape') zielEnde();
+    };
+    const hoch = (e: KeyboardEvent): void => {
+      const k = e.key.toLowerCase();
+      tasten.current.delete(k);
+      if (k === ' ') held().eingabe.angriff = false;
+    };
+    window.addEventListener('keydown', runter);
+    window.addEventListener('keyup', hoch);
+    return () => {
+      window.removeEventListener('keydown', runter);
+      window.removeEventListener('keyup', hoch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laeuft]);
+
+  // ---- Bild --------------------------------------------------------------------------------------------------
+  const w = welt.current;
+  const h = held();
+  const gegner = w.helden[1 - ich]!;
+  const kannLernen = (platz: number): boolean => h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2] && h.rang[platz]! < RANG_MAX;
+
+  return (
+    <div className={stil.spiel}>
+      <Suspense fallback={null}>
+        <Buehne welt={welt} ich={ich} zielhilfe={zielhilfe} onBoden={bodenTipp} {...(onGeladen ? { onGeladen } : {})} />
+      </Suspense>
+
+      {/* Kopf: Kills, Zeit, Stufen */}
+      <div className={stil.kopf}>
+        <span className={stil.seite} style={{ color: TEAMFARBE[ich as 0 | 1] }}>
+          <b>{h.kills}</b>
+          <small>
+            {h.name} · St. {h.stufe}
+          </small>
+        </span>
+        <span className={stil.uhr}>
+          {zeit(w.zeit)}
+          <small>bis {w.killZiel} Kills</small>
+        </span>
+        <span className={stil.seite} style={{ color: TEAMFARBE[(1 - ich) as 0 | 1] }}>
+          <b>{gegner.kills}</b>
+          <small>
+            {gegner.name} · St. {gegner.stufe}
+          </small>
+        </span>
+      </div>
+
+      <Minikarte welt={welt} ich={ich} />
+
+      <div className={stil.ansagen} aria-live="polite">
+        {ansagen.map((a) => (
+          <p key={a.nr} style={{ color: a.farbe }}>
+            {a.text}
+          </p>
+        ))}
+      </div>
+
+      {laeuft && h.tot && !w.ausgang && (
+        <div className={stil.tot}>
+          <b>{Math.ceil(h.wiederUhr)}</b>
+          Gleich stehst du am Brunnen wieder auf
+        </div>
+      )}
+
+      {laeuft && !w.ausgang && (
+        <>
+          {/* Stickfläche: die linke untere Ecke; der Stick entsteht, wo der Daumen aufsetzt. */}
+          <div className={stil.stickfeld} data-ziel={zielPlatz >= 0 ? '' : undefined} onPointerDown={stickRunter} onPointerMove={stickZug} onPointerUp={stickHoch} onPointerCancel={stickHoch}>
+            {!stickBild && <span className={stil.stickruhe} />}
+          </div>
+          {stickBild && (
+            <div className={stil.stick} style={{ left: stickBild.x0, top: stickBild.y0 }}>
+              <span style={{ transform: `translate(${stickBild.dx}px, ${stickBild.dy}px)` }} />
+            </div>
+          )}
+
+          {/* Die drei Fähigkeiten rechts auf halber Höhe */}
+          <div className={stil.plaetze}>
+            {[2, 1, 0].map((platz) => {
+              const f = faehigkeit(platz, h.wahl[platz]!);
+              const zu = h.stufe < PLATZ_AB[platz as 0 | 1 | 2];
+              const ab = h.abkling[platz]!;
+              const gesamt = f ? f.abkling[Math.max(0, h.rang[platz]! - 1)]! : 1;
+              return (
+                <div key={platz} className={stil.platz}>
+                  <button
+                    type="button"
+                    className={stil.knopf}
+                    data-platz={platz}
+                    data-an={zielPlatz === platz ? '' : undefined}
+                    data-leer={!f ? '' : undefined}
+                    data-bereit={f && ab <= 0 && !h.tot ? '' : undefined}
+                    aria-label={f ? f.name : `${PLATZ_NAMEN[platz]}: noch keine Fähigkeit`}
+                    style={f ? ({ '--farbe': f.farbe } as React.CSSProperties) : undefined}
+                    onPointerDown={(e) => knopfRunter(platz, e)}
+                    onPointerMove={knopfZug}
+                    onPointerUp={() => knopfHoch(platz)}
+                    onPointerCancel={() => {
+                      zug.current = null;
+                      zielEnde();
+                    }}
+                  >
+                    {f ? <span className={stil.zeichen}>{f.zeichen}</span> : <span className={stil.schloss}>{zu ? `St. ${PLATZ_AB[platz as 0 | 1 | 2]}` : '+'}</span>}
+                    {f && ab > 0 && (
+                      <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(ab / gesamt) * 360}deg, transparent 0)` }}>
+                        {ab >= 1 ? Math.ceil(ab) : ab.toFixed(1)}
+                      </span>
+                    )}
+                    {f?.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}>↩ {Math.ceil(h.ankerUhr)}</span>}
+                    {f && (
+                      <span className={stil.rang}>
+                        {Array.from({ length: RANG_MAX }, (_, i) => (
+                          <i key={i} data-an={i < h.rang[platz]! ? '' : undefined} />
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                  {kannLernen(platz) && (
+                    <button
+                      type="button"
+                      className={stil.plus}
+                      aria-label={`${PLATZ_NAMEN[platz]} ausbauen`}
+                      onClick={() => {
+                        klang.tipp();
+                        if (h.wahl[platz] === -1) setPfad(true);
+                        else steuer.lerne(platz, h.wahl[platz]!);
+                      }}
+                    >
+                      +
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {zielPlatz >= 0 && (
+            <button type="button" className={stil.abbruch} onClick={zielEnde}>
+              ✕ Abbrechen
+            </button>
+          )}
+
+          {/* Angriff unten rechts: halten = angreifen */}
+          <button
+            type="button"
+            className={stil.angriff}
+            aria-label="Angreifen"
+            onPointerDown={(e) => {
+              klangWecken();
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              h.eingabe.angriff = true;
+            }}
+            onPointerUp={() => (h.eingabe.angriff = false)}
+            onPointerCancel={() => (h.eingabe.angriff = false)}
+          >
+            ⚔️
+          </button>
+
+          <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 ? '' : undefined} onClick={() => setPfad(true)}>
+            Pfad{h.punkte > 0 ? ` · ${h.punkte}` : ''}
+          </button>
+
+          {/* Leben, Erfahrung, Stärkungen */}
+          <div className={stil.leben}>
+            <span className={stil.stufe}>{h.stufe}</span>
+            <div>
+              <div className={stil.lp}>
+                <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
+                {h.schild > 0 && <u style={{ width: `${Math.min(100, (h.schild / h.maxHp) * 100)}%` }} />}
+                <span>
+                  {Math.max(0, Math.round(h.hp))} / {h.maxHp}
+                </span>
+              </div>
+              <div className={stil.xp}>
+                <i style={{ width: `${h.stufe >= STUFE_MAX ? 100 : (h.xp / xpBis(h.stufe)) * 100}%` }} />
+              </div>
+            </div>
+            <span className={stil.staerkung}>
+              {h.drache > 0 && <em title="Drachenfeuer">🐉{h.drache}</em>}
+              {h.yetiUhr > 0 && <em title="Yetikraft">💪{Math.ceil(h.yetiUhr)}</em>}
+              {h.kaiserUhr > 0 && <em title="Kaiserpinguin">👑{Math.ceil(h.kaiserUhr)}</em>}
+            </span>
+          </div>
+        </>
+      )}
+
+      {pfad && laeuft && !w.ausgang && <Pfad held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
+
+      {children}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Der Pfad: drei Plätze, je drei Fähigkeiten
+// ---------------------------------------------------------------------------
+
+function Pfad({ held, onLerne, onZu }: { held: Held; onLerne: (platz: number, option: number) => void; onZu: () => void }): React.JSX.Element {
+  return (
+    <div className={stil.pfad} role="dialog" aria-label="Fähigkeiten-Pfad">
+      <header>
+        <div>
+          <h2>Dein Pfad</h2>
+          <p>
+            {held.punkte > 0 ? (
+              <b>
+                {held.punkte} {held.punkte === 1 ? 'Punkt' : 'Punkte'} zu vergeben
+              </b>
+            ) : (
+              'Jede Stufe bringt einen Punkt.'
+            )}{' '}
+            Je Reihe eine Fähigkeit, bis Rang {RANG_MAX}.
+          </p>
+        </div>
+        <button type="button" onClick={onZu} aria-label="Pfad schließen">
+          ✕
+        </button>
+      </header>
+      {[0, 1, 2].map((platz) => {
+        const zu = held.stufe < PLATZ_AB[platz as 0 | 1 | 2];
+        const wahl = held.wahl[platz]!;
+        return (
+          <section key={platz} data-zu={zu ? '' : undefined}>
+            <h3>
+              {PLATZ_NAMEN[platz]}
+              <small>{zu ? `ab Stufe ${PLATZ_AB[platz as 0 | 1 | 2]}` : wahl === -1 ? 'wähle eine' : `Rang ${held.rang[platz]} von ${RANG_MAX}`}</small>
+            </h3>
+            <div className={stil.reihe}>
+              {optionen(platz).map((f, option) => {
+                const meins = wahl === option;
+                const fremd = wahl !== -1 && !meins;
+                const rang = meins ? held.rang[platz]! : 0;
+                const geht = !zu && !fremd && held.punkte > 0 && rang < RANG_MAX;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={stil.karte}
+                    data-meins={meins ? '' : undefined}
+                    data-fremd={fremd ? '' : undefined}
+                    data-geht={geht ? '' : undefined}
+                    disabled={!geht}
+                    style={{ '--farbe': f.farbe } as React.CSSProperties}
+                    onClick={() => {
+                      klang.tipp();
+                      onLerne(platz, option);
+                    }}
+                  >
+                    <span className={stil.zeichen}>{f.zeichen}</span>
+                    <b>{f.name}</b>
+                    <small>{beschreibe(f, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) || 1)}</small>
+                    <em>
+                      {f.zielart === 'richtung' ? 'Richtung' : f.zielart === 'einheit' ? 'Gegner antippen' : f.zielart === 'punkt' ? 'Ort wählen' : 'Sofort'} · {f.abkling[Math.max(0, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) - 1)]} s
+                    </em>
+                    <span className={stil.rang}>
+                      {Array.from({ length: RANG_MAX }, (_, i) => (
+                        <i key={i} data-an={i < rang ? '' : undefined} />
+                      ))}
+                    </span>
+                    {geht && <strong>{meins ? '+ Ausbauen' : 'Wählen'}</strong>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Minikarte
+// ---------------------------------------------------------------------------
+
+const MINI_B = 92;
+const MINI_H = 184;
+
+function Minikarte({ welt, ich }: { welt: React.RefObject<Welt>; ich: number }): React.JSX.Element {
+  const leinwand = useRef<HTMLCanvasElement>(null);
+  const grund = useMemo(() => {
+    const c = document.createElement('canvas');
+    maleKarte(c, MINI_B * 2, MINI_H * 2);
+    return c;
+  }, []);
+  useEffect(() => {
+    const male = (): void => {
+      const c = leinwand.current;
+      const g = c?.getContext('2d');
+      if (!c || !g) return;
+      const w = welt.current;
+      const b = c.width;
+      const hh = c.height;
+      g.clearRect(0, 0, b, hh);
+      g.drawImage(grund, 0, 0, b, hh);
+      const X = (x: number): number => bildU(x) * b;
+      const Z = (z: number): number => bildV(z) * hh;
+      const punkt = (x: number, z: number, r: number, f: string, rand = false): void => {
+        g.beginPath();
+        g.arc(X(x), Z(z), r, 0, Math.PI * 2);
+        g.fillStyle = f;
+        g.fill();
+        if (rand) {
+          g.lineWidth = 2;
+          g.strokeStyle = '#ffffff';
+          g.stroke();
+        }
+      };
+      for (const t of w.tuerme) {
+        if (t.tot) continue;
+        g.fillStyle = TEAMFARBE[t.team as 0 | 1];
+        g.fillRect(X(t.x) - 5, Z(t.z) - 5, 10, 10);
+        g.strokeStyle = '#0b1a2a';
+        g.lineWidth = 1.5;
+        g.strokeRect(X(t.x) - 5, Z(t.z) - 5, 10, 10);
+      }
+      for (const n of w.nexus) if (!n.tot) punkt(n.x, n.z, 9, TEAMFARBE[n.team as 0 | 1], true);
+      for (const m of w.monster) if (!m.tot) punkt(m.x, m.z, m.typ === 'drache' ? 7 : 4, m.typ === 'drache' ? '#a37bff' : '#f2c94c');
+      for (const v of w.vasallen) punkt(v.x, v.z, 2.6, TEAMFARBE[v.team as 0 | 1]);
+      for (const h of w.helden) if (!h.tot) punkt(h.x, h.z, 7, TEAMFARBE[h.team as 0 | 1], true);
+    };
+    male();
+    const t = setInterval(male, 200);
+    return () => clearInterval(t);
+  }, [grund, welt]);
+  // Team 0 sieht die Welt von der anderen Seite (Kamera): die Karte dreht sich mit, damit „oben“ der Gegner ist.
+  return <canvas ref={leinwand} className={stil.mini} width={MINI_B * 2} height={MINI_H * 2} style={{ width: MINI_B, height: MINI_H, transform: ich === 0 ? 'rotate(180deg)' : undefined }} aria-hidden="true" data-welt={`${BILD_X}x${BILD_Z}`} />;
+}

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+
+import { botSchritt, neuerBot } from './kern/bot';
+import { erzeugeWelt, lerne, schritt, type Welt } from './kern/welt';
+import { Gast, Gastgeber, WERTE_MAX, entpackeWelt, neuerSpiegel, packeWelt } from './funk';
+
+function neu(fern = false): Welt {
+  return erzeugeWelt(9, [
+    { name: 'Anna', figur: 'basis', bot: false },
+    { name: 'Bert', figur: 'kuh', bot: false, fern },
+  ]);
+}
+
+describe('BroLegends: Funk', () => {
+  it('die gepackte Welt passt auch in einer großen Schlacht durchs Gateway', () => {
+    const w = neu();
+    const bots = w.helden.map(() => neuerBot(w));
+    let laengste = 0;
+    for (let t = 0; t < 600 && !w.ausgang; t += 1 / 30) {
+      bots.forEach((b, i) => botSchritt(w, w.helden[i]!, b, 1 / 30));
+      schritt(w, 1 / 30);
+      if (Math.round(t * 30) % 15 === 0) laengste = Math.max(laengste, packeWelt(w).length);
+    }
+    expect(laengste).toBeGreaterThan(200);
+    expect(laengste).toBeLessThanOrEqual(WERTE_MAX);
+  });
+
+  it('der Gast sieht nach dem Entpacken dieselbe Welt', () => {
+    const w = neu();
+    lerne(w, w.helden[0], 0, 1);
+    for (let t = 0; t < 40; t += 1 / 30) schritt(w, 1 / 30);
+    const g = neu();
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
+    expect(g.vasallen.map((v) => [v.id, v.typ, v.team, v.lane])).toEqual(w.vasallen.map((v) => [v.id, v.typ, v.team, v.lane]));
+    expect(g.helden[0].wahl).toEqual(w.helden[0].wahl);
+    expect(g.helden[0].stufe).toBe(w.helden[0].stufe);
+    expect(g.tuerme.map((t) => t.hp)).toEqual(w.tuerme.map((t) => Math.round(t.hp)));
+    expect(g.zeit).toBeCloseTo(w.zeit, 1);
+  });
+
+  it('verwirft einen Funk mit falscher Länge', () => {
+    const d = packeWelt(neu());
+    expect(entpackeWelt(neu(), neuerSpiegel(), d.slice(0, -1), 1)).toBe(false);
+  });
+
+  it('Gast und Gastgeber: Der Gast läuft selbst, wirft über den Gastgeber und sieht den Schaden', () => {
+    const host = neu(true);
+    const gastWelt = neu();
+    let anGast: [number[], number[][]][] = [];
+    let anHost: [number[], number[][]][] = [];
+    const gastgeber = new Gastgeber(1, { funke: (_z, d, e) => void anGast.push([[...d], e.map((x) => [...x])]) });
+    const gast = new Gast(1, { funke: (_z, d, e) => void anHost.push([[...d], e.map((x) => [...x])]) });
+    const runde = (sekunden: number): void => {
+      for (let t = 0; t < sekunden; t += 1 / 30) {
+        for (const [d, e] of anHost) gastgeber.empfange(host, 1, d, e);
+        anHost = [];
+        gastgeber.vorSchritt(host, 1 / 30);
+        schritt(host, 1 / 30);
+        gastgeber.nachSchritt(host, 1 / 30);
+        for (const [d, e] of anGast) gast.empfange(gastWelt, d, e);
+        anGast = [];
+        gast.takt(gastWelt, 1 / 30);
+      }
+    };
+    runde(0.5);
+    // Der Gast lernt den Eiszapfen und läuft drei Sekunden nach unten (auf den Gegner zu).
+    gast.lerne(0, 0);
+    gastWelt.helden[1].eingabe.bz = -1;
+    runde(3);
+    expect(host.helden[1].wahl[0]).toBe(0);
+    expect(gastWelt.helden[1].wahl[0]).toBe(0);
+    expect(gastWelt.helden[1].z).toBeLessThan(40);
+    expect(Math.abs(host.helden[1].z - gastWelt.helden[1].z)).toBeLessThan(1.5);
+    // Der Gastgeber stellt sich davor; der Gast wirft, und beide sehen das Leben sinken.
+    gastWelt.helden[1].eingabe.bz = 0;
+    host.helden[0].x = gastWelt.helden[1].x;
+    host.helden[0].z = gastWelt.helden[1].z - 5;
+    runde(0.3);
+    const vorher = host.helden[0].hp;
+    gast.wirke(gastWelt, 0, { x: host.helden[0].x, z: host.helden[0].z, id: -1 });
+    runde(1);
+    expect(host.helden[0].hp).toBeLessThan(vorher);
+    expect(gastWelt.helden[0].hp).toBe(Math.round(host.helden[0].hp));
+    expect(gastWelt.helden[1].abkling[0]).toBeGreaterThan(1);
+  });
+});

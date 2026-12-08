@@ -1,0 +1,606 @@
+/**
+ * BroLegends, Bühne: was fliegt, liegt und aufblitzt — Geschosse, Felder
+ * (Mauer, Sturm, Brocken), Ringe zu den Ereignissen der Welt und die
+ * Zielhilfe unter dem Daumen.
+ */
+
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { AdditiveBlending, Color, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D } from 'three';
+
+import { FAEHIGKEITEN } from '../kern/faehigkeiten';
+import { abstand } from '../kern/karte';
+import { E, type Welt, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
+import { klang } from '../klang';
+import { TEAMFARBE, type Zielhilfe } from '../zielhilfe';
+
+type WeltRef = React.RefObject<Welt>;
+
+const stelle = new Object3D();
+const farbe = new Color();
+
+// ---------------------------------------------------------------------------
+// Geschosse
+// ---------------------------------------------------------------------------
+
+const GESCHOSS_MAX = 64;
+const GESCHOSS = {
+  ball: { farbe: '#ffffff', gross: 0.32, hoch: 1.4 },
+  pfeil: { farbe: '#bfe9ff', gross: 0.2, hoch: 1.0 },
+  kugel: { farbe: '#ffb14a', gross: 0.34, hoch: 2.2 },
+  zapfen: { farbe: '#7fe3ff', gross: 0.5, hoch: 1.2 },
+  fisch: { farbe: '#ff9d4a', gross: 0.42, hoch: 1.3 },
+  lawine: { farbe: '#ffffff', gross: 2.3, hoch: 1.6 },
+} as const;
+
+export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
+  const netz = useRef<InstancedMesh>(null);
+  useFrame((s) => {
+    const m = netz.current;
+    if (!m) return;
+    const liste = welt.current.geschosse;
+    const n = Math.min(liste.length, GESCHOSS_MAX);
+    for (let i = 0; i < n; i += 1) {
+      const g = liste[i]!;
+      const k = GESCHOSS[g.art];
+      stelle.position.set(g.x, k.hoch, g.z);
+      stelle.rotation.set(0, Math.atan2(g.dx, g.dz), g.art === 'lawine' ? s.clock.elapsedTime * 6 : 0);
+      // Zapfen und Fisch sind länglich; die Lawine ein breiter, flacher Wulst.
+      if (g.art === 'zapfen' || g.art === 'fisch') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
+      else if (g.art === 'lawine') stelle.scale.set(k.gross * 1.25, k.gross * 0.75, k.gross * 0.8);
+      else stelle.scale.setScalar(k.gross);
+      stelle.updateMatrix();
+      m.setMatrixAt(i, stelle.matrix);
+      m.setColorAt(i, farbe.set(k.farbe));
+    }
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={netz} args={[undefined, undefined, GESCHOSS_MAX]} frustumCulled={false}>
+      <icosahedronGeometry args={[1, 1]} />
+      <meshStandardMaterial emissive="#ffffff" emissiveIntensity={0.35} roughness={0.4} flatShading />
+    </instancedMesh>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Felder: Glutfeld, Riesenbrocken, Eisloch
+// ---------------------------------------------------------------------------
+
+const FELDER_MAX = 8;
+
+export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
+  const gruppen = useRef<(Group | null)[]>([]);
+  const feuer = useRef<(Group | null)[]>([]);
+  const brocken = useRef<(Group | null)[]>([]);
+  const anker = useRef<(Group | null)[]>([]);
+  const steine = useRef<(Mesh | null)[]>([]);
+  const ringe = useRef<(Mesh | null)[]>([]);
+  useFrame((s) => {
+    const liste = welt.current.felder;
+    for (let i = 0; i < FELDER_MAX; i += 1) {
+      const g = gruppen.current[i];
+      if (!g) continue;
+      const f = liste[i];
+      g.visible = !!f;
+      if (!f) continue;
+      g.position.set(f.x, 0, f.z);
+      const fe = feuer.current[i]!;
+      const b = brocken.current[i]!;
+      const a = anker.current[i]!;
+      fe.visible = f.art === 'feuer';
+      b.visible = f.art === 'brocken';
+      a.visible = f.art === 'anker';
+      if (f.art === 'feuer') {
+        // Flammen lodern: jede Flamme atmet in ihrem eigenen Takt; am Ende sinkt das Feld zusammen.
+        const aus = Math.min(1, f.uhr / 0.4);
+        fe.scale.set(f.r, aus, f.r);
+        fe.children.forEach((k, j) => {
+          if (j > 0) k.scale.y = 0.7 + Math.abs(Math.sin(s.clock.elapsedTime * (5 + (j % 4)) + j)) * 0.9;
+        });
+      } else if (f.art === 'brocken') {
+        b.scale.setScalar(f.r);
+        const stein = steine.current[i];
+        // Der Brocken fällt, während der Ring am Boden zuläuft.
+        if (stein) stein.position.y = (f.uhr / f.dauer) * 26 + 0.4;
+      } else {
+        const ring = ringe.current[i];
+        if (ring) {
+          ring.rotation.z = s.clock.elapsedTime * 1.5;
+          (ring.material as MeshBasicMaterial).color.set(TEAMFARBE[f.team]);
+        }
+      }
+    }
+  });
+  return (
+    <>
+      {Array.from({ length: FELDER_MAX }, (_, i) => (
+        <group
+          key={i}
+          visible={false}
+          ref={(g) => {
+            gruppen.current[i] = g;
+          }}
+        >
+          <group
+            ref={(g) => {
+              feuer.current[i] = g;
+            }}
+          >
+            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
+              <circleGeometry args={[1, 40]} />
+              <meshBasicMaterial color="#ff5a1f" transparent opacity={0.5} depthWrite={false} />
+            </mesh>
+            {Array.from({ length: 16 }, (_, j) => {
+              const w = j * 2.4;
+              const d = 0.18 + (j % 5) * 0.17;
+              return (
+                <mesh key={j} position={[Math.cos(w) * d, 0.5, Math.sin(w) * d]}>
+                  <coneGeometry args={[0.11, 1, 6]} />
+                  <meshBasicMaterial color={j % 3 === 0 ? '#ffe066' : j % 3 === 1 ? '#ff9a2e' : '#ff5a1f'} transparent opacity={0.9} />
+                </mesh>
+              );
+            })}
+          </group>
+          <group
+            ref={(g) => {
+              brocken.current[i] = g;
+            }}
+          >
+            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
+              <ringGeometry args={[0.9, 1, 48]} />
+              <meshBasicMaterial color="#ffb14a" transparent opacity={0.9} depthWrite={false} />
+            </mesh>
+            <mesh rotation-x={-Math.PI / 2} position-y={0.07}>
+              <circleGeometry args={[1, 40]} />
+              <meshBasicMaterial color="#ff7a2a" transparent opacity={0.22} depthWrite={false} />
+            </mesh>
+            <mesh
+              ref={(m) => {
+                steine.current[i] = m;
+              }}
+              scale={0.45}
+            >
+              <icosahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color="#d8f1ff" flatShading roughness={0.3} />
+            </mesh>
+          </group>
+          {/* Eisloch: dunkles Wasser im Eis, darum ein Ring in Teamfarbe — beide sehen, wohin der andere zurückkann. */}
+          <group
+            ref={(g) => {
+              anker.current[i] = g;
+            }}
+          >
+            <mesh rotation-x={-Math.PI / 2} position-y={0.07}>
+              <circleGeometry args={[1.1, 28]} />
+              <meshBasicMaterial color="#0d3558" />
+            </mesh>
+            <mesh rotation-x={-Math.PI / 2} position-y={0.075}>
+              <ringGeometry args={[1.1, 1.3, 28]} />
+              <meshBasicMaterial color="#e8f7ff" />
+            </mesh>
+            <mesh
+              rotation-x={-Math.PI / 2}
+              position-y={0.09}
+              ref={(m) => {
+                ringe.current[i] = m;
+              }}
+            >
+              <ringGeometry args={[1.45, 1.7, 28, 1, 0, Math.PI * 1.5]} />
+              <meshBasicMaterial transparent opacity={0.95} depthWrite={false} />
+            </mesh>
+          </group>
+        </group>
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Eiswände
+// ---------------------------------------------------------------------------
+
+const MAUERN_MAX = 6;
+const BLOECKE = 6;
+
+/** Eiswände: Blöcke nebeneinander. Sie wachsen aus dem Boden, und mit dem Leben bröckeln die Blöcke von außen weg. */
+export function Mauern({ welt }: { welt: WeltRef }): React.JSX.Element {
+  const gruppen = useRef<(Group | null)[]>([]);
+  useFrame(() => {
+    const liste = welt.current.mauern;
+    for (let i = 0; i < MAUERN_MAX; i += 1) {
+      const g = gruppen.current[i];
+      if (!g) continue;
+      const m = liste[i];
+      g.visible = !!m;
+      if (!m) continue;
+      g.position.set(m.x, 0, m.z);
+      // Winkel der Längsachse → Drehung um Y (three dreht andersherum als die Achse gezählt wird).
+      g.rotation.y = -m.rich;
+      const hoch = Math.min(1, (m.dauer - m.uhr) / 0.25, m.uhr / 0.4);
+      const heil = Math.max(0, m.hp / m.maxHp);
+      g.children.forEach((b, j) => {
+        b.position.x = (-1 + (2 / (BLOECKE - 1)) * j) * (m.halb - 0.5);
+        // Je weniger Leben, desto niedriger die Blöcke — von den Rändern her.
+        const rand = Math.abs(j - (BLOECKE - 1) / 2) / ((BLOECKE - 1) / 2);
+        b.scale.y = Math.max(0.08, hoch * (0.35 + 0.65 * Math.min(1, heil * 1.6 - rand * 0.6 + 0.6))) * (m.treffer > 0 ? 1.06 : 1);
+      });
+    }
+  });
+  return (
+    <>
+      {Array.from({ length: MAUERN_MAX }, (_, i) => (
+        <group
+          key={i}
+          visible={false}
+          ref={(g) => {
+            gruppen.current[i] = g;
+          }}
+        >
+          {Array.from({ length: BLOECKE }, (_, j) => (
+            <mesh key={j} rotation-y={j * 0.35}>
+              <boxGeometry args={[1.25, 5 + (j % 3) * 0.7, 1.3]} />
+              <meshStandardMaterial color="#c4ecff" transparent opacity={0.85} roughness={0.08} metalness={0.1} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Blitze und Kombo-Marken
+// ---------------------------------------------------------------------------
+
+interface Bolzen {
+  x: number;
+  z: number;
+  winkel: number;
+  lang: number;
+  alter: number;
+}
+
+/** Der Blitz: ein gleißender Strahl, der kurz steht und flackert. Gespeist aus dem Ereignis `E.blitz`. */
+export function Blitze({ welt }: { welt: WeltRef }): React.JSX.Element {
+  const netze = useRef<(Mesh | null)[]>([]);
+  const liste = useRef<Bolzen[]>([]);
+  const gelesen = useRef(0);
+  useFrame((_, dt) => {
+    for (const e of welt.current.ereignisse) {
+      if (e.nr <= gelesen.current) continue;
+      gelesen.current = e.nr;
+      if (e.art === E.blitz) liste.current.push({ x: e.x, z: e.z, winkel: e.a, lang: e.b, alter: 0 });
+    }
+    liste.current = liste.current.filter((b) => (b.alter += dt) < 0.28).slice(-3);
+    for (let i = 0; i < 3; i += 1) {
+      const m = netze.current[i];
+      if (!m) continue;
+      const b = liste.current[i];
+      m.visible = !!b;
+      if (!b) continue;
+      m.position.set(b.x + Math.sin(b.winkel) * (b.lang / 2), 1.3, b.z + Math.cos(b.winkel) * (b.lang / 2));
+      m.rotation.set(0, b.winkel, 0);
+      // Flackern: Die Dicke springt, bis der Strahl verglüht.
+      const dick = (1 - b.alter / 0.28) * (0.35 + Math.random() * 0.5);
+      m.scale.set(dick, dick, b.lang);
+    }
+  });
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          visible={false}
+          ref={(m) => {
+            netze.current[i] = m;
+          }}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshBasicMaterial color="#fff9b0" transparent opacity={0.95} blending={AdditiveBlending} depthWrite={false} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+const KOMBOMARKEN_MAX = 40;
+const GELADEN = new Color('#ffe94d');
+const GEFROREN = new Color('#7fe3ff');
+const BRENNT = new Color('#ff7a2a');
+
+/** Kombo-Marken über den Köpfen: gelb aufgeladen, hellblau gefroren, orange in Brand — so sieht man, worauf die zweite Fähigkeit lohnt. */
+export function Kombomarken({ welt }: { welt: WeltRef }): React.JSX.Element {
+  const netz = useRef<InstancedMesh>(null);
+  useFrame((s) => {
+    const m = netz.current;
+    if (!m) return;
+    const w = welt.current;
+    let n = 0;
+    const setze = (e: { x: number; z: number; r: number; tot: boolean; geladen: number; gefroren: number; brennt: number }, hoch: number): void => {
+      if (e.tot || n >= KOMBOMARKEN_MAX) return;
+      const f = e.geladen > 0 ? GELADEN : e.gefroren > 0 ? GEFROREN : e.brennt > 0 ? BRENNT : null;
+      if (!f) return;
+      stelle.position.set(e.x, hoch + Math.sin(s.clock.elapsedTime * 8 + e.x) * 0.15, e.z);
+      stelle.rotation.set(0, s.clock.elapsedTime * 4, 0);
+      stelle.scale.setScalar(0.3 + e.r * 0.25);
+      stelle.updateMatrix();
+      m.setMatrixAt(n, stelle.matrix);
+      m.setColorAt(n, f);
+      n += 1;
+    };
+    for (const h of w.helden) setze(h, 5.4);
+    for (const x of w.monster) setze(x, x.typ === 'drache' ? 7 : 4.6);
+    for (const v of w.vasallen) setze(v, 2.7);
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={netz} args={[undefined, undefined, KOMBOMARKEN_MAX]} frustumCulled={false}>
+      <octahedronGeometry args={[1, 0]} />
+      <meshBasicMaterial />
+    </instancedMesh>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Ringe zu den Ereignissen, dazu der Ton
+// ---------------------------------------------------------------------------
+
+interface Ring {
+  x: number;
+  z: number;
+  alter: number;
+  dauer: number;
+  r0: number;
+  r1: number;
+  farbe: string;
+}
+
+const RINGE_MAX = 48;
+
+/** Liest die Ereignisse der Welt: zeichnet Ringe und spielt Töne (nur, was in Hörweite des eigenen Pinguins liegt). */
+export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX.Element {
+  const netz = useRef<InstancedMesh>(null);
+  const ringe = useRef<Ring[]>([]);
+  const gelesen = useRef(0);
+  const letzterTreffer = useRef(0);
+  useFrame((s, dt) => {
+    const w = welt.current;
+    const h = w.helden[ich]!;
+    const neu = (x: number, z: number, r0: number, r1: number, dauer: number, f: string): void => {
+      if (ringe.current.length >= RINGE_MAX) ringe.current.shift();
+      ringe.current.push({ x, z, alter: 0, dauer, r0, r1, farbe: f });
+    };
+    for (const e of w.ereignisse) {
+      if (e.nr <= gelesen.current) continue;
+      gelesen.current = e.nr;
+      const nah = abstand(h.x, h.z, e.x, e.z) < 24;
+      switch (e.art) {
+        case E.treffer:
+          if (!nah) break;
+          neu(e.x, e.z, 0.2, 0.9, 0.22, '#ffffff');
+          if (s.clock.elapsedTime - letzterTreffer.current > 0.09 && (e.a === h.id || e.b >= 40)) {
+            letzterTreffer.current = s.clock.elapsedTime;
+            klang.treffer();
+          }
+          break;
+        case E.vasallTod:
+          if (nah) neu(e.x, e.z, 0.3, 1.5, 0.35, '#cfe6f5');
+          break;
+        case E.heldTod:
+          neu(e.x, e.z, 0.5, 5, 0.7, TEAMFARBE[e.a as 0 | 1]);
+          if (e.a === ich) klang.tod();
+          else if (e.b === 1) klang.kill();
+          break;
+        case E.turmFall:
+          neu(e.x, e.z, 1, 7, 0.9, '#ffd28a');
+          klang.turm();
+          break;
+        case E.nexusFall:
+          neu(e.x, e.z, 1, 12, 1.4, '#ffffff');
+          klang.turm();
+          break;
+        case E.stufe:
+          if (e.b > 0) {
+            neu(e.x, e.z, 0.4, 3.2, 0.7, '#ffe27a');
+            if (e.a === ich) klang.stufe();
+          }
+          break;
+        case E.wurf: {
+          const f = FAEHIGKEITEN.find((x) => x.platz === Math.floor(e.b / 10) && FAEHIGKEITEN.filter((y) => y.platz === x.platz).indexOf(x) === e.b % 10);
+          neu(e.x, e.z, 0.4, 2.4, 0.4, f?.farbe ?? '#ffffff');
+          if (nah) klang.wurf(Math.floor(e.b / 10));
+          break;
+        }
+        case E.brocken:
+          neu(e.x, e.z, 0.5, e.a * 1.25, 0.55, '#ffcf8a');
+          if (nah) klang.brocken();
+          break;
+        case E.drache:
+          neu(e.x, e.z, 1, 9, 1.2, '#b79cff');
+          klang.drache();
+          break;
+        case E.monsterTod:
+          if (nah) neu(e.x, e.z, 0.5, 3.5, 0.6, '#ffe27a');
+          break;
+        case E.schuss:
+          if (e.a === h.id) klang.schuss();
+          break;
+        case E.zap:
+          neu(e.x, e.z, 0.3, e.a, 0.3, '#ffe94d');
+          neu(e.x, e.z, 0.2, e.a * 0.6, 0.2, '#ffffff');
+          break;
+        case E.blitz:
+          if (nah) klang.blitz();
+          break;
+        case E.mauerFall:
+          if (nah) neu(e.x, e.z, 0.5, 4, 0.5, '#c4ecff');
+          break;
+        case E.versetzt:
+          neu(e.x, e.z, 0.4, 3, 0.45, '#6fd0ff');
+          break;
+        default:
+          break;
+      }
+    }
+    const m = netz.current;
+    if (!m) return;
+    ringe.current = ringe.current.filter((r) => (r.alter += dt) < r.dauer);
+    ringe.current.forEach((r, i) => {
+      const t = r.alter / r.dauer;
+      const gross = r.r0 + (r.r1 - r.r0) * (1 - (1 - t) * (1 - t));
+      stelle.position.set(r.x, 0.12, r.z);
+      stelle.rotation.set(-Math.PI / 2, 0, 0);
+      stelle.scale.setScalar(gross);
+      stelle.updateMatrix();
+      m.setMatrixAt(i, stelle.matrix);
+      // Additiv gezeichnet: Dunkler werden heißt verblassen.
+      m.setColorAt(i, farbe.set(r.farbe).multiplyScalar(1 - t));
+    });
+    m.count = ringe.current.length;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={netz} args={[undefined, undefined, RINGE_MAX]} frustumCulled={false} renderOrder={5}>
+      <ringGeometry args={[0.78, 1, 36]} />
+      <meshBasicMaterial transparent blending={AdditiveBlending} depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Zielhilfe und Marken
+// ---------------------------------------------------------------------------
+
+const MARKEN_MAX = 40;
+
+/**
+ * Was der Daumen zielt: Reichweitenring um den Pinguin, darin je nach
+ * Fähigkeit ein Pfeil (Richtung), ein Feld (Punkt) oder Ringe unter den
+ * antippbaren Gegnern (Einheit). Dazu immer die Marke unter dem Ziel des
+ * Grundangriffs und der Schussring eines nahen Gegnerturms.
+ */
+export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: number; zielhilfe: React.RefObject<Zielhilfe> }): React.JSX.Element {
+  const ring = useRef<Mesh>(null);
+  const pfeil = useRef<Mesh>(null);
+  const feld = useRef<Mesh>(null);
+  const mauer = useRef<Mesh>(null);
+  const marken = useRef<InstancedMesh>(null);
+  const angriff = useRef<Mesh>(null);
+  const turm = useRef<Mesh>(null);
+  const gelb = useMemo(() => new Color('#ffe27a'), []);
+  const weiss = useMemo(() => new Color('#ffffff'), []);
+
+  useFrame((s) => {
+    const w = welt.current;
+    const h = w.helden[ich]!;
+    const z = zielhilfe.current;
+    const an = z.aktiv && !h.tot;
+    if (ring.current) {
+      ring.current.visible = an && z.zielart !== 'sofort';
+      ring.current.position.set(h.x, 0.1, h.z);
+      ring.current.scale.setScalar(z.reichweite);
+    }
+    let dx = z.x - h.x;
+    let dz = z.z - h.z;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d;
+    dz /= d;
+    const weit = Math.min(d, z.reichweite);
+    if (pfeil.current) {
+      pfeil.current.visible = an && z.zielart === 'richtung' && z.gezielt;
+      const breit = z.id === 'lawine' ? 4.4 : 1.8;
+      pfeil.current.position.set(h.x + dx * (z.reichweite / 2), 0.11, h.z + dz * (z.reichweite / 2));
+      // Die Fläche liegt nach der Drehung um X mit ihrer Längsseite auf −z; +π dreht sie in die Zielrichtung.
+      pfeil.current.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz) + Math.PI);
+      pfeil.current.scale.set(breit, z.reichweite, 1);
+    }
+    const punkt = an && z.zielart === 'punkt' && z.gezielt;
+    if (feld.current) {
+      feld.current.visible = punkt && z.id !== 'eiswand';
+      feld.current.position.set(h.x + dx * weit, 0.11, h.z + dz * weit);
+      feld.current.scale.setScalar(z.id === 'eisloch' ? 1.2 : z.radius);
+    }
+    if (mauer.current) {
+      mauer.current.visible = punkt && z.id === 'eiswand';
+      mauer.current.position.set(h.x + dx * weit, 0.11, h.z + dz * weit);
+      // Quer zur Zielrichtung, wie die Mauer selbst (kern/welt.ts, `eismauer`).
+      mauer.current.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz));
+      mauer.current.scale.set(z.radius * 2, 1.4, 1);
+    }
+    const m = marken.current;
+    if (m) {
+      let n = 0;
+      if (an && z.zielart === 'einheit') {
+        for (const e of ziele(w, ich as 0 | 1, false)) {
+          if (n >= MARKEN_MAX || istBau(e) || istMauer(e) || abstand(h.x, h.z, e.x, e.z) > z.reichweite + e.r + 1) continue;
+          const gewaehlt = e.id === z.ziel;
+          stelle.position.set(e.x, 0.13, e.z);
+          stelle.rotation.set(-Math.PI / 2, 0, s.clock.elapsedTime * 2);
+          stelle.scale.setScalar((e.r + 0.55) * (gewaehlt ? 1.25 : 1));
+          stelle.updateMatrix();
+          m.setMatrixAt(n, stelle.matrix);
+          m.setColorAt(n, gewaehlt ? gelb : weiss);
+          n += 1;
+        }
+      }
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+    if (angriff.current) {
+      const e = h.tot ? null : einheit(w, h.ziel);
+      angriff.current.visible = !!e && !e.tot;
+      if (e) {
+        angriff.current.position.set(e.x, 0.12, e.z);
+        angriff.current.scale.setScalar(e.r + 0.45);
+        angriff.current.rotation.z = -s.clock.elapsedTime * 3;
+      }
+    }
+    if (turm.current) {
+      // Der Schussring des nächsten Gegnerturms, sobald man ihm nahe kommt — so sieht man, wo es wehtut.
+      let nah: { x: number; z: number } | null = null;
+      for (const t of w.tuerme) if (t.team !== ich && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite()) nah = t;
+      turm.current.visible = !!nah && !h.tot;
+      if (nah) turm.current.position.set(nah.x, 0.09, nah.z);
+    }
+  });
+
+  return (
+    <>
+      <mesh ref={ring} rotation-x={-Math.PI / 2} visible={false} renderOrder={4}>
+        <ringGeometry args={[0.975, 1, 72]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthWrite={false} />
+      </mesh>
+      <mesh ref={pfeil} visible={false} renderOrder={4}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial color="#ffe27a" transparent opacity={0.38} depthWrite={false} />
+      </mesh>
+      <mesh ref={feld} rotation-x={-Math.PI / 2} visible={false} renderOrder={4}>
+        <circleGeometry args={[1, 48]} />
+        <meshBasicMaterial color="#ffe27a" transparent opacity={0.38} depthWrite={false} />
+      </mesh>
+      <mesh ref={mauer} visible={false} renderOrder={4}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial color="#bfe9ff" transparent opacity={0.6} depthWrite={false} />
+      </mesh>
+      <instancedMesh ref={marken} args={[undefined, undefined, MARKEN_MAX]} frustumCulled={false} renderOrder={4}>
+        <ringGeometry args={[0.8, 1, 24, 1, 0, Math.PI * 1.6]} />
+        <meshBasicMaterial transparent opacity={0.95} depthWrite={false} />
+      </instancedMesh>
+      <mesh ref={angriff} rotation-x={-Math.PI / 2} visible={false} renderOrder={4}>
+        <ringGeometry args={[0.85, 1, 24, 1, 0, Math.PI * 1.5]} />
+        <meshBasicMaterial color="#ff4d3d" transparent opacity={0.9} depthWrite={false} />
+      </mesh>
+      <mesh ref={turm} rotation-x={-Math.PI / 2} visible={false} renderOrder={3}>
+        <ringGeometry args={[8.35, 8.5, 80]} />
+        <meshBasicMaterial color="#ff4d3d" transparent opacity={0.55} depthWrite={false} />
+      </mesh>
+    </>
+  );
+}

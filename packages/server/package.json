@@ -50,7 +50,8 @@
     "@brauweg/game-wuerfelglanz": "*",
     "@brauweg/game-brobluff": "*",
     "@brauweg/game-kegeln": "*",
-    "@brauweg/game-kart": "*"
+    "@brauweg/game-kart": "*",
+    "@brauweg/game-brolegends": "*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",

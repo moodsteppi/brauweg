@@ -45,6 +45,7 @@ export const SPIELNAMEN: Readonly<Record<string, string>> = {
   bauernskat: 'Bauernskat',
   maumau: 'Mau-Mau',
   kart: 'Kartrennen',
+  brolegends: 'BroLegends',
   schwimmen: 'Schwimmen',
   wuerfelglanz: 'Würfelglanz',
   browort: 'Browort',

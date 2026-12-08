@@ -1,0 +1,154 @@
+/**
+ * BroLegends als Spielmodul der Plattform.
+ *
+ * Eine Echtzeitgattung wie Kartrennen, Golf und Feldherr: `currentActor` ist
+ * immer null (beide kämpfen gleichzeitig), `legalActions` leer (Laufen und
+ * Werfen entstehen auf dem Gerät). Damit die Plattform trotzdem von selbst
+ * weitermacht, wenn ein Tisch stillsteht, gibt es die Schaupause: vor dem
+ * Start `BEREIT_MS`, danach `STILLSTAND_MS`. Der Rest steht in partie.ts und
+ * docs/BROLEGENDS.md.
+ */
+
+import type { ConfigProblem, CreatePartyOptions, GameMeta, GameModule, PartyStanding } from '@brauweg/game-api';
+import { snapshotCodec } from '@brauweg/game-api';
+
+import {
+  type Ausgang,
+  BEREIT_MS,
+  type BroLegendsAktion,
+  type BroLegendsPartie,
+  type BroLegendsRegeln,
+  DEFAULT_REGELN,
+  STILLSTAND_MS,
+  ausstieg,
+  erzeugePartie,
+  schliesseAb,
+  verarbeite,
+} from './partie.js';
+
+const codec = snapshotCodec<BroLegendsPartie>(1);
+
+/** Was jedes Gerät sieht — alles, es gibt nichts Verdecktes. */
+export interface BroLegendsView {
+  readonly saat: number;
+  readonly sitze: number;
+  readonly botSitze: readonly number[];
+  readonly killZiel: number;
+  readonly bereit: readonly number[];
+  readonly gestartet: boolean;
+  readonly ausstiege: readonly number[];
+  readonly ausgang: Ausgang | null;
+}
+
+const SITZE = [2] as const;
+
+const meta: GameMeta = {
+  id: 'brolegends',
+  nameKey: 'game.brolegends',
+  availability: 'playable',
+  seatCounts: SITZE,
+  rotationSize: () => 1,
+  suggestedRounds: () => [1],
+  // xpBasis ist hier „ein Duell", keine Kartenzahl.
+  xpBasisZaehltKarten: false,
+};
+
+function istRegelsatz(x: unknown): x is BroLegendsRegeln {
+  return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegendsView, BroLegendsRegeln> = {
+  meta,
+  /**
+   * 1: erste Fassung (08.12.2026). ERHÖHEN, sobald sich Spielkern oder
+   * Funkformat so ändern, dass zwei Geräte verschiedener Stände nicht mehr
+   * dasselbe Duell sehen.
+   */
+  protocolVersion: 1,
+
+  defaultConfig: () => DEFAULT_REGELN,
+
+  validateConfig(config: unknown, seats: number, rounds: number): ConfigProblem[] {
+    const probleme: ConfigProblem[] = [];
+    if (!istRegelsatz(config)) {
+      probleme.push({ path: 'config', messageKey: 'ruleset.notAnObject', severity: 'error' });
+      return probleme;
+    }
+    const c = config as unknown as Record<string, unknown>;
+    if (c.kills !== undefined && (typeof c.kills !== 'number' || !Number.isInteger(c.kills) || c.kills < 1 || c.kills > 20)) {
+      probleme.push({ path: 'kills', messageKey: 'ruleset.invalid', severity: 'error' });
+    }
+    if (!(SITZE as readonly number[]).includes(seats)) probleme.push({ path: 'seats', messageKey: 'ruleset.tableSizeUnsupported', severity: 'error' });
+    if (rounds !== 1) probleme.push({ path: 'rounds', messageKey: 'ruleset.roundsOutOfRange', severity: 'error' });
+    return probleme;
+  },
+
+  createParty(o: CreatePartyOptions<BroLegendsRegeln>): BroLegendsPartie {
+    const c = istRegelsatz(o.config) ? o.config : DEFAULT_REGELN;
+    return erzeugePartie({
+      regeln: { kills: c.kills ?? DEFAULT_REGELN.kills },
+      saat: o.seed,
+      sitze: o.seats,
+      ...(o.botSeats ? { botSitze: o.botSeats } : {}),
+    });
+  },
+
+  act: (p, sitz, a) => verarbeite(p, sitz, a),
+
+  /** Immer null: Beide kämpfen gleichzeitig. */
+  currentActor: () => null,
+
+  /** Leer: Laufen, Angreifen und Fähigkeiten entstehen auf dem Gerät. */
+  legalActions: () => [],
+
+  isFinished: (p) => p.ausgang !== null,
+
+  interludeMs: (p) => (p.ausgang !== null ? null : p.startFrist ? BEREIT_MS : STILLSTAND_MS),
+
+  advanceInterlude: (p) => schliesseAb(p),
+
+  standings(p): PartyStanding[] {
+    const sieger = p.ausgang?.sieger ?? null;
+    return Array.from({ length: p.sitze }, (_, sitz) => ({
+      seat: sitz,
+      points: p.ausgang?.kills[sitz] ?? 0,
+      // Ohne Sieger (Frist) teilen sich beide Platz 1.
+      place: sieger === null || sieger === sitz ? 1 : 2,
+      left: p.ausstiege.includes(sitz),
+    }));
+  },
+
+  markLeft: (p, sitz) => ausstieg(p, sitz),
+
+  viewFor: (p): BroLegendsView => ({
+    saat: p.saat,
+    sitze: p.sitze,
+    botSitze: p.botSitze,
+    killZiel: p.regeln.kills,
+    bereit: p.bereit,
+    gestartet: p.gestartet,
+    ausstiege: p.ausstiege,
+    ausgang: p.ausgang,
+  }),
+
+  spectatorView: (p): BroLegendsView => brolegends.viewFor(p, 0),
+
+  viewCursor: (p) => p.stand,
+
+  /**
+   * Wird nie aufgerufen (`currentActor` ist immer null), muss aber
+   * existieren. Der Bot kämpft auf dem Gerät des Gastgebers, nicht im Server.
+   */
+  botAction: (): BroLegendsAktion => ({ art: 'nichts' }),
+
+  serialize: codec.serialize,
+  deserialize: codec.deserialize,
+
+  /** 30 Punkte je Duell für beide, die bis zum Ende dabei waren. */
+  xpBasis(p): Readonly<Record<number, number>> {
+    if (!p.ausgang) return {};
+    const r: Record<number, number> = {};
+    for (let s = 0; s < p.sitze; s += 1) r[s] = p.ausstiege.includes(s) ? 0 : 30;
+    return r;
+  },
+};
