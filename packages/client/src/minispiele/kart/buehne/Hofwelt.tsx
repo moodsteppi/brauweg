@@ -65,6 +65,16 @@ function imGebaeude(x: number, z: number, rand = 0): boolean {
 }
 
 /** Liegt (x, z) auf dem Fußballplatz (mit Rand)? */
+/**
+ * Reitbahn innen in der Koppelkurve (09.12.2026): Robin fand die Koppel „gelblich und leer“ — der Sandweg lief in
+ * 9 breite Sandstreifen aus, daneben nur Wiese. Jetzt liegt hier ein eingezäuntes Sandviereck mit Hindernissen und
+ * Pferden; die Ostseite schließt der Weidezaun am Weg (halb+5), darum hat die Bahn dort keinen eigenen Zaun.
+ */
+const REITBAHN = { x0: 256, x1: 302, z0: 2, z1: 60 } as const;
+function inReitbahn(x: number, z: number, rand = 0): boolean {
+  return x > REITBAHN.x0 - rand && x < REITBAHN.x1 + rand && z > REITBAHN.z0 - rand && z < REITBAHN.z1 + rand;
+}
+
 function aufPlatz(x: number, z: number, rand = 0): boolean {
   return Math.abs(x - FUSSBALLPLATZ.x) < FUSSBALLPLATZ.breite / 2 + rand && Math.abs(z - FUSSBALLPLATZ.z) < FUSSBALLPLATZ.laenge / 2 + rand;
 }
@@ -198,13 +208,20 @@ export function hofbodenVon(strecke: Strecke): Hofboden {
         if (!imWasser(strecke, x, z) || q.y > strecke.wasser) wert = (q.y - 0.12) * (1 - w) + wert * w;
         if (rand < flach + 2) {
           fest[k] = 1;
-          a = q.art === 'platz' ? 2 : q.art === 'strand' ? 3 : q.art === 'feld' ? 6 : rand > 3.5 ? 0 : 1;
+          // Am Sandweg der Koppel nur ein schmaler Sandsaum: Über die ganzen 9 zum Wiesenrand lag dort eine breite
+          // gelbe Fläche ohne alles (Robin, 09.12.2026).
+          a = q.art === 'platz' ? 2 : q.art === 'strand' ? (rand > 3.5 ? 0 : 3) : q.art === 'feld' ? 6 : rand > 3.5 ? 0 : 1;
         }
         // Der Mais steht beidseits des Maiswegs auf dem Acker.
         if (q.art === 'feld' && rand < 30) a = 6;
       }
       const b = bruecke(x, z, 14);
       if (b && !fest[k]) wert = Math.min(wert, b.q.y - 1 + Math.max(0, b.rand) * 0.8);
+      if (inReitbahn(x, z, 3)) {
+        wert = HOFEBENE - 0.1;
+        fest[k] = 1;
+        if (inReitbahn(x, z)) a = 3;
+      }
       h[k] = wert;
       art[k] = a;
     }
@@ -905,7 +922,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   stelle('misthaufen', 340, -214, 3.2, 3, zu(-1, 0), 2.5);
   /* Am Maisfeld der Mähdrescher, auf den Feldern Heuschober. */
   stelle('maehdrescher', 236, 118, 6, 5, zu(-1, 0), 3);
-  for (const [x, z] of [[150, 30], [175, 15], [200, 40], [280, 20], [120, 5], [-120, -110], [-90, 120], [60, 120]] as const) stelle('heuschober', x, z, 4.5, 2.2, r() * 360, 3);
+  for (const [x, z] of [[150, 30], [175, 15], [200, 40], [120, 5], [-120, -110], [-90, 120], [60, 120]] as const) stelle('heuschober', x, z, 4.5, 2.2, r() * 360, 3);
   /* Trauerweiden am Ententeich und am Bach. */
   for (const [x, z] of [[-96, -40], [-176, -42], [-188, 40], [-104, 30], [-262, -60], [-288, 90], [-262, 140]] as const) stelle('trauerweide', x, z, 10 + r() * 3, 3.5, r() * 360, 3);
   /* Fußballplatz: Tore an den Stirnseiten (Öffnung zur Platzmitte), Eckfahnen. Direkt gesetzt — `stelle` hält
@@ -931,6 +948,52 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     for (const [x, z] of [[-210, -14], [-228, 27], [-204, 29]] as const) setze('fussball', { x, y: z, boden: P.y - 0.02, mass: 0.55, dreh: r() * 360 });
   }
 
+  /* Reitbahn (siehe REITBAHN): Zaun an drei Seiten, Hindernisse in einer Reihe, Pferde, Fahnen, Richterstand.
+     Zuerst gesetzt und danach als belegt gemerkt, damit Herden, Ballen und Lückenfüller nicht in die Bahn streuen. */
+  {
+    const R = REITBAHN;
+    const zaun = fuss.holzzaun;
+    if (zaun) {
+      const lang = Math.max(0.8, zaun.breite * 1.5 * 0.97);
+      // [Anfang, Ende, Blickrichtung nach innen]
+      const seiten: [number, number, number, number, number, number][] = [
+        [R.x0, R.z0, R.x0, R.z1, 1, 0],
+        [R.x0, R.z0, R.x1, R.z0, 0, 1],
+        [R.x0, R.z1, R.x1, R.z1, 0, -1],
+        [R.x1, R.z0, R.x1, R.z1, -1, 0],
+      ];
+      for (const [ax, az, bx, bz, fx, fz] of seiten) {
+        const d = Math.hypot(bx - ax, bz - az);
+        for (let t = lang / 2, n = 0; t < d; t += lang, n += 1) {
+          const x = ax + ((bx - ax) * t) / d;
+          const z = az + ((bz - az) * t) / d;
+          if (rand(x, z, 2) !== null) continue;
+          setze(n % 7 === 3 && da('gatter') ? 'gatter' : 'holzzaun', { x, y: z, boden: HOFEBENE - 0.1, mass: 1.5, dreh: zu(fx, fz) });
+        }
+      }
+    }
+    const mx = (R.x0 + R.x1) / 2;
+    const mz = (R.z0 + R.z1) / 2;
+    // Hindernisparcours in zwei Reihen, versetzt — groß genug, dass man sie aus dem Kart als Parcours liest.
+    for (let i = 0; i < 8; i += 1) setze('cavaletti', { x: mx - 9 + (i % 2) * 15, y: R.z0 + 7 + i * 6.3, boden: HOFEBENE - 0.12, mass: 2.4, dreh: zu(0, 1) });
+    for (const [x, z, m, hoch] of [
+      [mx - 15, R.z0 + 12, 'pferd', 4],
+      [mx + 3, R.z0 + 24, 'pferd', 4],
+      [mx - 3, R.z0 + 40, 'pferd', 4],
+      [mx + 14, R.z1 - 8, 'pony', 3],
+      [mx - 14, R.z1 - 6, 'pony', 3],
+    ] as const) {
+      setze(m, { x, y: z, boden: HOFEBENE - 0.12, mass: hoch, dreh: r() * 360 });
+    }
+    setze('traenke', { x: R.x0 + 3, y: mz + 6, boden: HOFEBENE - 0.12, mass: 1.1, dreh: zu(1, 0) });
+    setze('futtertrog', { x: R.x0 + 3, y: mz - 6, boden: HOFEBENE - 0.12, mass: 1.1, dreh: zu(1, 0) });
+    // Fahnen an den Ecken, Richterstand (Tribüne) außen an der Westseite, Heu an den Außenecken.
+    for (const [x, z] of [[R.x0, R.z0], [R.x0, R.z1], [R.x1, R.z0], [R.x1, R.z1]] as const) if (rand(x, z, 2) === null) setze('eckfahne', { x, y: z, boden: HOFEBENE - 0.1, mass: 2.8, dreh: r() * 360 });
+    if (da('tribuene')) setze('tribuene', { x: R.x0 - 7, y: mz, boden: HOFEBENE - 0.1, mass: 6, dreh: zu(1, 0) });
+    for (const [x, z] of [[R.x0 - 5, R.z0 - 4], [R.x0 - 5, R.z1 + 4]] as const) setze('heuballen_stapel', { x, y: z, boden: HOFEBENE - 0.1, mass: 2.6, dreh: r() * 360 });
+    for (let x = R.x0; x <= R.x1; x += 8) for (let z = R.z0; z <= R.z1; z += 8) merke(x, z, 6);
+    merke(R.x0 - 7, mz, 8);
+  }
   /* Tiere. Höhen etwas über echt (das Kart ist 1,5 hoch, die Scheune 28), damit man sie im Vorbeifahren erkennt. */
   // Streut n Stück in ein Rechteck; `stelle` sortiert aus, was auf Wegen, im Wasser oder in Gebäuden läge.
   const streue = (m: HofModell, n: number, x0: number, x1: number, z0: number, z1: number, hoch: number, rad: number, abstand = rad + 2.5) => {
@@ -982,6 +1045,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   // Ostweide: erst Kühe und Kälber (Kälberwiese an den Iglus), dann Pferde, Ponys und Alpakas an der Koppel.
   herde(505, 600, [['kuh_liegend', 2.4, 2], ['kalb', 2.2, 1.3]]);
   herde(600, 685, [['pferd', 3.6, 2], ['pony', 2.6, 1.5], ['esel', 2.6, 1.5], ['alpaka', 3, 1.4]]);
+  // Koppelweg (Sand): Pferde, Ponys und Esel hinter den Zäunen — auf der Bahnseite steht schon die Reitbahn.
+  herde(680, 830, [['pferd', 3.6, 2], ['pony', 2.6, 1.5], ['esel', 2.6, 1.5]], 'strand');
   // Westweide am Bach: Schafe mit Lämmern, Ziegen, Gänse.
   herde(1600, 1925, [['schaf', 2.1, 1.4], ['schaf', 2.1, 1.4], ['lamm', 1.5, 1], ['ziege', 3, 1.4], ['gans', 1.35, 0.8]]);
   // Hofallee ab dem Start: Hühner hinter den Linden — das Erste, was man sieht, während die Ampel zählt.
@@ -999,7 +1064,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
       let n = 0;
       for (let s = 0; s < L; s += lang) {
         const q = abtastungBei(strecke, s);
-        if (q.art !== 'weide') continue;
+        if (q.art !== 'weide' && q.art !== 'strand') continue;
         for (const seite of [-1, 1]) {
           const quer = seite * (q.halb + 5);
           const o = ortAufWeg(strecke, s, quer);
