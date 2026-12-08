@@ -19,6 +19,20 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
 - **Keine Champions.** Neun Stufen, neun Punkte, drei Plätze — normal (ab
   Stufe 1), mittel (ab 3), Ult (ab 5) — mit je drei Fähigkeiten zur Wahl.
   Einmal gewählt bleibt gewählt; weitere Punkte heben den Rang bis 3.
+- **Fähigkeiten** (zweite Fassung, 08.12.2026, nach Toms Vorbildern aus
+  Valorant und Clash Royale): normal **Zap**, **Glutfeld** (Gegner brennen,
+  man selbst heilt darin), **Eisloch** (setzen, mit demselben Knopf
+  zurückspringen); mittel **Blitz**, **Eiswand** (30 s, hat Leben, muss
+  kaputt geschlagen werden; breit genug für einen Gang im Dschungel, nicht
+  für eine ganze Lane), **Frostschock**; Ult **Riesenbrocken**, **Lawine**,
+  **Kaiserpinguin**. Eiszapfen, Bauchrutscher, Fischwurf und Schneesturm der
+  ersten Fassung sind dafür gestrichen.
+- **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt
+  (`KOMBO` in `kern/welt.ts`): Zap lädt auf → Blitz +60 %. Frostschock
+  friert ein → Riesenbrocken und Lawine +35 %. Glutfeld setzt in Brand →
+  Grundangriffe +25 %. Über markierten Gegnern schwebt ein farbiger Kristall.
+- **Vasallen** sind kleine Pinguinritter in den Farben des alten Icons, der
+  eigene Pinguin ein Champion-Ritter mit Helm, Federbusch und Umhang.
 - **Runde:** 5–8 Minuten sind das Ziel. Zwei Bots gegeneinander brauchen im
   Mittel rund zehn (gemessen über acht Saaten, 08.12.2026).
 

@@ -20,26 +20,28 @@
  */
 
 import { faehigkeit } from './kern/faehigkeiten';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Vasall, type VasallTyp, type Welt, type Zielangabe, VASALL, lerne, loese, wirke, wurfBereit } from './kern/welt';
+import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Vasall, type VasallTyp, type Welt, type Zielangabe, VASALL, lerne, loese, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 640;
-const KOPF = 6;
-const HELD_WERTE = 30;
+const KOPF = 7;
+const HELD_WERTE = 36;
+const MAUER_WERTE = 9;
+const MAUERN_MAX = 6;
 const VASALL_WERTE = 5;
 const GESCHOSS_WERTE = 7;
 const FELD_WERTE = 10;
 const VASALLEN_MAX = 48;
 const GESCHOSSE_MAX = 20;
-const FELDER_MAX = 6;
+const FELDER_MAX = 8;
 /** Ereignisse je Funk (das Gateway nimmt höchstens acht Reihen zu je acht Zahlen). */
 const EREIGNISSE_JE_FUNK = 8;
 
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
 const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine'];
-const FELDARTEN: readonly FeldArt[] = ['mauer', 'sturm', 'brocken'];
+const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -76,6 +78,12 @@ function packeHeld(h: Held, aus: number[]): void {
     r2(h.schlag),
     h.ziel,
     r2(h.rutschUhr),
+    r2(h.ankerX),
+    r2(h.ankerZ),
+    r1(h.ankerUhr),
+    r1(h.geladen),
+    r1(h.gefroren),
+    r1(h.brennt),
   );
 }
 
@@ -84,7 +92,8 @@ export function packeWelt(w: Welt): number[] {
   const vasallen = w.vasallen.slice(0, VASALLEN_MAX);
   const geschosse = w.geschosse.slice(0, GESCHOSSE_MAX);
   const felder = w.felder.slice(0, FELDER_MAX);
-  const d: number[] = [r2(w.zeit), r1(w.naechsteWelle), w.ausgang ? w.ausgang.sieger * 2 + (w.ausgang.grund === 'kills' ? 1 : 0) : -1, vasallen.length, geschosse.length, felder.length];
+  const mauern = w.mauern.slice(0, MAUERN_MAX);
+  const d: number[] = [r2(w.zeit), r1(w.naechsteWelle), w.ausgang ? w.ausgang.sieger * 2 + (w.ausgang.grund === 'kills' ? 1 : 0) : -1, vasallen.length, geschosse.length, felder.length, mauern.length];
   for (const h of w.helden) packeHeld(h, d);
   for (const t of w.tuerme) d.push(t.tot ? -1 : Math.round(t.hp), t.ziel);
   for (const n of w.nexus) d.push(n.tot ? -1 : Math.round(n.hp));
@@ -93,6 +102,7 @@ export function packeWelt(w: Welt): number[] {
   for (const v of vasallen) d.push(v.id, r1(v.x), r1(v.z), Math.round((v.hp / v.maxHp) * 1000) / 1000, TYPEN.indexOf(v.typ) * 4 + v.team * 2 + v.lane);
   for (const g of geschosse) d.push(g.id, GESCHOSSARTEN.indexOf(g.art) * 4 + g.team, r1(g.x), r1(g.z), r2(g.dx), r2(g.dz), g.tempo);
   for (const f of felder) d.push(f.id, FELDARTEN.indexOf(f.art), f.team, r1(f.x), r1(f.z), r1(f.r), r2(f.rich), r2(f.uhr), r1(f.dauer), 0);
+  for (const m of mauern) d.push(m.id, m.team, r1(m.x), r1(m.z), r2(m.rich), r1(m.halb), Math.round((m.hp / m.maxHp) * 1000) / 1000, r2(m.uhr), r1(m.dauer));
   return d;
 }
 
@@ -149,6 +159,12 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.langsam = d[i + 26]!;
   h.schlag = Math.max(h.schlag, d[i + 27]!);
   h.ziel = d[i + 28]!;
+  h.ankerX = d[i + 30]!;
+  h.ankerZ = d[i + 31]!;
+  h.ankerUhr = d[i + 32]!;
+  h.geladen = d[i + 33]!;
+  h.gefroren = d[i + 34]!;
+  h.brennt = d[i + 35]!;
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -157,8 +173,9 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   const nV = d[3]!;
   const nG = d[4]!;
   const nF = d[5]!;
+  const nM = d[6]!;
   const fest = KOPF + 2 * HELD_WERTE + w.tuerme.length * 2 + 2 + w.monster.length * 6;
-  if (d.length !== fest + nV * VASALL_WERTE + nG * GESCHOSS_WERTE + nF * FELD_WERTE) return false;
+  if (d.length !== fest + nV * VASALL_WERTE + nG * GESCHOSS_WERTE + nF * FELD_WERTE + nM * MAUER_WERTE) return false;
   w.zeit = d[0]!;
   w.naechsteWelle = d[1]!;
   w.ausgang = d[2]! < 0 ? null : { sieger: Math.floor(d[2]! / 2), grund: d[2]! % 2 === 1 ? 'kills' : 'nexus' };
@@ -201,9 +218,9 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
     const id = d[i]!;
     const kode = d[i + 4]!;
     const typ = TYPEN[Math.floor(kode / 4)] ?? 'nah';
-    let v = alt.get(id);
+    let v: Vasall | undefined = alt.get(id);
     if (!v) {
-      v = { id, team: ((kode >> 1) & 1) as 0 | 1, x: d[i + 1]!, z: d[i + 2]!, r: VASALL[typ].radius, rich: 0, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, typ, lane: kode & 1, weg: 0, denkUhr: 0 };
+      v = { id, team: ((kode >> 1) & 1) as 0 | 1, x: d[i + 1]!, z: d[i + 2]!, r: VASALL[typ].radius, rich: 0, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, typ, lane: kode & 1, weg: 0, denkUhr: 0 };
     }
     const dx = d[i + 1]! - v.x;
     const dz = d[i + 2]! - v.z;
@@ -232,6 +249,19 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
     felder.push({ id: d[i]!, art: FELDARTEN[d[i + 1]!] ?? 'sturm', team: d[i + 2]! as 0 | 1, quelle: -1, x: d[i + 3]!, z: d[i + 4]!, r: d[i + 5]!, rich: d[i + 6]!, uhr: d[i + 7]!, dauer: d[i + 8]!, schaden: 0, wert: 0 });
   }
   w.felder = felder;
+  const altM = new Map(w.mauern.map((m) => [m.id, m]));
+  const mauern: Mauer[] = [];
+  for (let k = 0; k < nM; k += 1, i += MAUER_WERTE) {
+    const id = d[i]!;
+    const m: Mauer = altM.get(id) ?? { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 1.2, rich: d[i + 4]!, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, halb: d[i + 5]!, uhr: d[i + 7]!, dauer: d[i + 8]! };
+    m.x = d[i + 2]!;
+    m.z = d[i + 3]!;
+    m.rich = d[i + 4]!;
+    m.hp = d[i + 6]! * 1000;
+    m.uhr = d[i + 7]!;
+    mauern.push(m);
+  }
+  w.mauern = mauern;
   s.da = true;
   return true;
 }
@@ -283,6 +313,10 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
     g.z += g.dz * g.tempo * dt;
   }
   for (const f of w.felder) f.uhr = Math.max(0.01, f.uhr - dt);
+  for (const m of w.mauern) {
+    m.uhr = Math.max(0.01, m.uhr - dt);
+    m.treffer = Math.max(0, m.treffer - dt);
+  }
 
   // Der eigene Pinguin: dieselben Regeln wie im Kern (heldSchritt), nur ohne Schaden und Angriff.
   const h = w.helden[ich]!;
@@ -307,7 +341,7 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
     h.bewegt = true;
   } else if (h.ziel >= 0) {
     // Steht und greift an: zum Ziel drehen, wie es der Gastgeber auch sieht.
-    const z = [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus].find((x) => x.id === h.ziel);
+    const z = [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus, ...w.mauern].find((x) => x.id === h.ziel);
     if (z) h.rich = Math.atan2(z.x - h.x, z.z - h.z);
   }
 }
@@ -330,6 +364,8 @@ export class Gastgeber {
   private nachEnde = 0;
   /** Zuletzt gefunkter Ort des Gasts — der Pinguin gleitet dorthin, statt fünfzehnmal je Sekunde zu springen. */
   private soll: { x: number; z: number; bewegt: boolean } | null = null;
+  /** Nach einem Rücksprung (Eisloch) kurz keine Orte vom Gast annehmen: Unterwegs sind noch Funksprüche vom alten Ort. */
+  private ortSperre = 0;
 
   constructor(
     private readonly gast: number,
@@ -340,7 +376,7 @@ export class Gastgeber {
   empfange(w: Welt, sitz: number, d: readonly number[], e: readonly (readonly number[])[] | undefined): void {
     if (sitz !== this.gast || d.length < 8) return;
     const h = w.helden[this.gast]!;
-    if (!h.tot) {
+    if (!h.tot && this.ortSperre <= 0) {
       this.soll = { x: d[0]!, z: d[1]!, bewegt: d[7] === 1 };
       h.rich = d[2]!;
     }
@@ -355,13 +391,18 @@ export class Gastgeber {
           h.x = this.soll.x;
           h.z = this.soll.z;
         }
-        wirke(w, h, b[1]!, { x: b[2]!, z: b[3]!, id: b[4]! });
+        const anker = h.ankerUhr > 0;
+        if (wirke(w, h, b[1]!, { x: b[2]!, z: b[3]!, id: b[4]! }) && anker && h.ankerUhr <= 0) {
+          this.soll = { x: h.x, z: h.z, bewegt: false };
+          this.ortSperre = 0.3;
+        }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!, b[2]!);
     }
   }
 
   /** Einmal je Bild, vor dem Schritt der Welt: den Gast-Pinguin nachführen. */
   vorSchritt(w: Welt, dt: number): void {
+    this.ortSperre = Math.max(0, this.ortSperre - dt);
     const h = w.helden[this.gast]!;
     if (h.tot) {
       this.soll = null;
@@ -422,8 +463,13 @@ export class Gast {
         loese(w, h, true);
         continue;
       }
+      // Zurück ins Eisloch gesprungen: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
+      if (neu.art === E.versetzt && neu.a === this.ich) {
+        h.x = neu.x;
+        h.z = neu.z;
+      }
       if (neu.art === E.treffer) {
-        const ziel = [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus].find((y) => y.id === neu.a);
+        const ziel = [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus, ...w.mauern].find((y) => y.id === neu.a);
         if (ziel) ziel.treffer = 0.18;
       }
       w.ereignisse.push(neu);
@@ -436,15 +482,12 @@ export class Gast {
     if (!wurfBereit(h, platz)) return;
     const f = faehigkeit(platz, h.wahl[platz]!);
     if (!f) return;
-    // Den Bauchrutscher führt dieses Gerät sofort aus (es bewegt den Pinguin); den Schaden rechnet der Gastgeber.
-    if (f.id === 'rutscher') {
-      const dx = ziel.x - h.x;
-      const dz = ziel.z - h.z;
-      const d = Math.hypot(dx, dz) || 1;
-      h.rutschUhr = 0.3;
-      h.rutschX = (dx / d) * (f.reichweite / 0.3);
-      h.rutschZ = (dz / d) * (f.reichweite / 0.3);
-      h.rich = Math.atan2(dx, dz);
+    // Den Rücksprung ins Eisloch führt dieses Gerät sofort aus (es bewegt den Pinguin); der Gastgeber zieht nach.
+    if (f.id === 'eisloch' && h.ankerUhr > 0) {
+      h.x = h.ankerX;
+      h.z = h.ankerZ;
+      loese(w, h, true);
+      h.ankerUhr = 0;
     }
     // Sofort sperren, damit ein Doppeltipp nicht zweimal wirft; der Gastgeber schickt die echte Abklingzeit nach.
     h.abkling[platz as 0 | 1 | 2] = Math.max(h.abkling[platz]!, 0.4);

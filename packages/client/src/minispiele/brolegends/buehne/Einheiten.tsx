@@ -131,15 +131,26 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
         <meshBasicMaterial color="#0b1a2a" transparent opacity={0.28} depthWrite={false} />
       </mesh>
       <group ref={koerper} scale={GROESSE}>
-        {/* Schal in Teamfarbe: Von hinten ist ein Pinguin nur schwarz — so erkennt man sich und den Gegner auch von oben. */}
-        <mesh position={[0, 1.02, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.47, 0.13, 8, 20]} />
-          <meshStandardMaterial color={farbe} emissive={farbe} emissiveIntensity={0.35} roughness={0.7} />
+        {/* Champion-Ritter (Tom, 08.12.2026): Helm mit Federbusch und Umhang in Teamfarbe, Schulterplatten aus Stahl.
+            Von hinten ist ein Pinguin sonst nur schwarz — so erkennt man sich und den Gegner auch von oben. */}
+        <mesh position={[0, 1.5, 0]}>
+          <sphereGeometry args={[0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1]} />
+          <meshStandardMaterial color="#d5dde6" metalness={0.7} roughness={0.3} />
         </mesh>
-        <mesh position={[0.18, 0.72, -0.46]} rotation={[0.35, 0, 0.12]}>
-          <boxGeometry args={[0.2, 0.62, 0.07]} />
-          <meshStandardMaterial color={farbe} emissive={farbe} emissiveIntensity={0.35} roughness={0.7} />
+        <mesh position={[0, 2.02, -0.05]} rotation={[-0.35, 0, 0]} scale={[0.35, 1, 1]}>
+          <sphereGeometry args={[0.36, 10, 8]} />
+          <meshStandardMaterial color={farbe} emissive={farbe} emissiveIntensity={0.45} roughness={0.8} />
         </mesh>
+        <mesh position={[0, 0.78, -0.5]} rotation={[0.22, 0, 0]}>
+          <boxGeometry args={[0.95, 1.15, 0.06]} />
+          <meshStandardMaterial color={farbe} emissive={farbe} emissiveIntensity={0.3} roughness={0.8} side={2} />
+        </mesh>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * 0.56, 1.12, 0]}>
+            <sphereGeometry args={[0.24, 10, 8]} />
+            <meshStandardMaterial color="#d5dde6" metalness={0.7} roughness={0.3} />
+          </mesh>
+        ))}
         {figur ? (
           <primitive object={figur} />
         ) : (
@@ -187,66 +198,103 @@ export function Pinguine({ welt, ich }: { welt: WeltRef; ich: number }): React.J
 const VASALLEN_MAX = 72;
 const stelle = new Object3D();
 const farbA = new Color();
-const KOERPER = { nah: '#f2f6fa', fern: '#dfeaf6', belagerer: '#6b7785' } as const;
+/** Körperfarben wie die Pinguine im alten Brauweg-Icon: kräftig Rot gegen Blau, je Typ leicht abgesetzt. */
+const KOERPER = [
+  { nah: '#2f6fe0', fern: '#19a7b8', belagerer: '#5a3fd0' },
+  { nah: '#f04a2e', fern: '#f08a1c', belagerer: '#c0283c' },
+] as const;
+const WEISS = new Color('#ffffff');
 
 /**
- * Vasallen sind kleine Schneemänner mit Hut in Teamfarbe: Nahkämpfer mit
- * rundem Helm, Fernkämpfer mit Zipfelmütze, Belagerer als dicker Brocken mit
- * Rohr. Vier Instanznetze statt eines Körpers je Vasall — bei 40 Vasallen
- * sind das 4 Zeichenaufrufe statt 160.
+ * Vasallen sind kleine Pinguinritter (Tom, 08.12.2026: „die vom alten Icon“): bunter Körper in Teamfarbe,
+ * weißes Gesicht, oranger Schnabel, dazu ein Helm. Nahkämpfer tragen einen Schild, Fernkämpfer eine Lanze mit
+ * Wimpel, Belagerer sind dick und schieben ein Rohr. Sechs Instanznetze statt eines Körpers je Vasall — bei
+ * 40 Vasallen sind das 6 Zeichenaufrufe statt 240.
  */
 export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
-  const bauch = useRef<InstancedMesh>(null);
-  const kopf = useRef<InstancedMesh>(null);
-  const hut = useRef<InstancedMesh>(null);
-  const rohr = useRef<InstancedMesh>(null);
+  const koerper = useRef<InstancedMesh>(null);
+  const gesicht = useRef<InstancedMesh>(null);
+  const schnabel = useRef<InstancedMesh>(null);
+  const helm = useRef<InstancedMesh>(null);
+  const schild = useRef<InstancedMesh>(null);
+  const stange = useRef<InstancedMesh>(null);
+  const farben = useMemo(() => KOERPER.map((k) => ({ nah: new Color(k.nah), fern: new Color(k.fern), belagerer: new Color(k.belagerer) })), []);
   const teamFarben = useMemo(() => TEAMFARBE.map((f) => new Color(f)), []);
 
   useFrame((s) => {
-    const b = bauch.current;
-    const k = kopf.current;
-    const h = hut.current;
-    const r = rohr.current;
-    if (!b || !k || !h || !r) return;
+    const k = koerper.current;
+    const g = gesicht.current;
+    const sn = schnabel.current;
+    const h = helm.current;
+    const sc = schild.current;
+    const st = stange.current;
+    if (!k || !g || !sn || !h || !sc || !st) return;
     const liste = welt.current.vasallen;
     const n = Math.min(liste.length, VASALLEN_MAX);
-    let rohre = 0;
+    let schilde = 0;
+    let stangen = 0;
     for (let i = 0; i < n; i += 1) {
       const v = liste[i]!;
-      const gross = v.typ === 'belagerer' ? 1.55 : v.typ === 'fern' ? 0.92 : 1;
-      const huepf = Math.abs(Math.sin(s.clock.elapsedTime * 9 + v.id)) * 0.12;
+      const gross = v.typ === 'belagerer' ? 1.5 : v.typ === 'fern' ? 0.92 : 1;
+      const watschel = Math.sin(s.clock.elapsedTime * 10 + v.id);
+      const huepf = Math.abs(watschel) * 0.1;
       const stoss = v.schlag > 0 ? Math.sin((1 - v.schlag / 0.25) * Math.PI) * 0.35 : 0;
-      const vx = Math.sin(v.rich) * stoss;
-      const vz = Math.cos(v.rich) * stoss;
-      stelle.rotation.set(0, v.rich, 0);
-      stelle.position.set(v.x + vx, 0.5 * gross + huepf, v.z + vz);
-      stelle.scale.setScalar(gross);
-      stelle.updateMatrix();
-      b.setMatrixAt(i, stelle.matrix);
-      b.setColorAt(i, v.treffer > 0 ? farbA.set('#ffffff') : farbA.set(KOERPER[v.typ]));
-      stelle.position.y = 1.12 * gross + huepf;
+      const sx = Math.sin(v.rich);
+      const cx = Math.cos(v.rich);
+      const x = v.x + sx * stoss;
+      const z = v.z + cx * stoss;
+      // Körper: ein Ei, das beim Laufen von Fuß zu Fuß kippt.
+      stelle.rotation.set(0, v.rich, watschel * 0.12, 'YXZ');
+      stelle.position.set(x, 0.62 * gross + huepf, z);
+      stelle.scale.set(gross * 0.92, gross * 1.15, gross * 0.88);
       stelle.updateMatrix();
       k.setMatrixAt(i, stelle.matrix);
-      stelle.position.y = 1.42 * gross + huepf;
-      stelle.scale.set(gross, v.typ === 'fern' ? gross * 1.7 : gross * 0.8, gross);
+      k.setColorAt(i, v.treffer > 0 ? WEISS : farben[v.team as 0 | 1]![v.typ]);
+      // Gesicht und Bauch: weiß, vorn.
+      stelle.position.set(x + sx * 0.2 * gross, 0.62 * gross + huepf, z + cx * 0.2 * gross);
+      stelle.scale.set(gross * 0.72, gross * 1.0, gross * 0.62);
+      stelle.updateMatrix();
+      g.setMatrixAt(i, stelle.matrix);
+      // Schnabel
+      stelle.position.set(x + sx * 0.56 * gross, 0.92 * gross + huepf, z + cx * 0.56 * gross);
+      stelle.rotation.set(Math.PI / 2, v.rich, 0, 'YXZ');
+      stelle.scale.setScalar(gross);
+      stelle.updateMatrix();
+      sn.setMatrixAt(i, stelle.matrix);
+      // Helm: Halbkugel aus Stahl
+      stelle.rotation.set(0, v.rich, 0);
+      stelle.position.set(x, 1.12 * gross + huepf, z);
+      stelle.scale.setScalar(gross);
       stelle.updateMatrix();
       h.setMatrixAt(i, stelle.matrix);
-      h.setColorAt(i, teamFarben[v.team as 0 | 1]!);
-      if (v.typ === 'belagerer' && rohre < 16) {
-        stelle.position.set(v.x + Math.sin(v.rich) * 0.7, 1.0 + huepf, v.z + Math.cos(v.rich) * 0.7);
-        stelle.rotation.set(Math.PI / 2.4, v.rich, 0, 'YXZ');
+      if (v.typ === 'nah' && schilde < VASALLEN_MAX) {
+        // Schild an der Seite, in Teamfarbe
+        stelle.position.set(x + cx * 0.5 + sx * 0.25, 0.62 + huepf, z - sx * 0.5 + cx * 0.25);
+        stelle.rotation.set(0, v.rich + 0.5, Math.PI / 2, 'YXZ');
         stelle.scale.setScalar(1);
         stelle.updateMatrix();
-        r.setMatrixAt(rohre, stelle.matrix);
-        r.setColorAt(rohre, teamFarben[v.team as 0 | 1]!);
-        rohre += 1;
+        sc.setMatrixAt(schilde, stelle.matrix);
+        sc.setColorAt(schilde, teamFarben[v.team as 0 | 1]!);
+        schilde += 1;
+      } else if (stangen < 40) {
+        // Lanze (Fernkämpfer) oder Rohr (Belagerer), nach vorn geneigt
+        const dick = v.typ === 'belagerer' ? 3.2 : 1;
+        stelle.position.set(x - cx * 0.45 * gross + sx * 0.35, (v.typ === 'belagerer' ? 1.0 : 0.95) + huepf, z + sx * 0.45 * gross + cx * 0.35);
+        stelle.rotation.set(v.typ === 'belagerer' ? Math.PI / 2.3 : Math.PI / 5, v.rich, 0, 'YXZ');
+        stelle.scale.set(dick, v.typ === 'belagerer' ? 0.85 : 1, dick);
+        stelle.updateMatrix();
+        st.setMatrixAt(stangen, stelle.matrix);
+        st.setColorAt(stangen, v.typ === 'belagerer' ? farbA.set('#39424d') : teamFarben[v.team as 0 | 1]!);
+        stangen += 1;
       }
     }
-    b.count = n;
     k.count = n;
+    g.count = n;
+    sn.count = n;
     h.count = n;
-    r.count = rohre;
-    for (const m of [b, k, h, r]) {
+    sc.count = schilde;
+    st.count = stangen;
+    for (const m of [k, g, sn, h, sc, st]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -254,20 +302,28 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
 
   return (
     <>
-      <instancedMesh ref={bauch} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
-        <sphereGeometry args={[0.55, 14, 10]} />
+      <instancedMesh ref={koerper} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
+        <sphereGeometry args={[0.55, 14, 12]} />
         <meshLambertMaterial />
       </instancedMesh>
-      <instancedMesh ref={kopf} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
-        <sphereGeometry args={[0.36, 12, 9]} />
-        <meshLambertMaterial color="#ffffff" />
+      <instancedMesh ref={gesicht} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
+        <sphereGeometry args={[0.5, 12, 10]} />
+        <meshLambertMaterial color="#fffdf5" />
       </instancedMesh>
-      <instancedMesh ref={hut} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
-        <coneGeometry args={[0.36, 0.5, 10]} />
-        <meshLambertMaterial />
+      <instancedMesh ref={schnabel} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
+        <coneGeometry args={[0.13, 0.3, 8]} />
+        <meshLambertMaterial color="#ff8a1c" />
       </instancedMesh>
-      <instancedMesh ref={rohr} args={[undefined, undefined, 16]} frustumCulled={false}>
-        <cylinderGeometry args={[0.2, 0.26, 1.3, 10]} />
+      <instancedMesh ref={helm} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
+        <sphereGeometry args={[0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color="#c9d2dc" metalness={0.6} roughness={0.35} />
+      </instancedMesh>
+      <instancedMesh ref={schild} args={[undefined, undefined, VASALLEN_MAX]} frustumCulled={false}>
+        <cylinderGeometry args={[0.36, 0.36, 0.08, 12, 1, false]} />
+        <meshStandardMaterial metalness={0.3} roughness={0.5} />
+      </instancedMesh>
+      <instancedMesh ref={stange} args={[undefined, undefined, 40]} frustumCulled={false}>
+        <cylinderGeometry args={[0.05, 0.07, 1.7, 8]} />
         <meshLambertMaterial />
       </instancedMesh>
     </>
@@ -621,11 +677,12 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
       b.setColorAt(n, e.team === 2 ? GELB : e.team === ich ? GRUEN : ROT);
       n += 1;
     };
-    for (const h of w.helden) setze(h, 2.8, h.kaiserUhr > 0 ? 5.6 : 4.3, 0.34, true);
+    for (const h of w.helden) setze(h, 2.8, h.kaiserUhr > 0 ? 6.2 : 4.8, 0.34, true);
     for (const t of w.tuerme) setze(t, 3, 7.4, 0.3, true);
     for (const x of w.nexus) setze(x, 4.2, 7.6, 0.36, true);
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);
-    for (const v of w.vasallen) setze(v, 1.1, v.typ === 'belagerer' ? 2.8 : 1.9, 0.16, true);
+    for (const v of w.vasallen) setze(v, 1.1, v.typ === 'belagerer' ? 2.9 : 2.0, 0.16, true);
+    for (const m of w.mauern) setze(m, 3, 6.2, 0.26, true);
     a.count = n;
     b.count = n;
     a.instanceMatrix.needsUpdate = true;

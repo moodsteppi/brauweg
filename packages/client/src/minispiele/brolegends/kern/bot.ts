@@ -13,7 +13,7 @@
 
 import { faehigkeit, PLATZ_AB } from './faehigkeiten';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, lerne, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, lerne, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -103,27 +103,49 @@ function punkteVerteilen(w: Welt, h: Held, k: Botkopf): void {
 /** Fähigkeiten auf ein Ziel werfen. Gibt zurück, ob etwas geworfen wurde. */
 function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
   const d = abstand(h.x, h.z, ziel.x, ziel.z);
-  // Mittel zuerst (Betäubung hält das Ziel für den Rest fest), dann Ult, dann normal.
-  for (const platz of [1, 2, 0]) {
+  const vor = h.team === 0 ? 1 : -1;
+  // Normal zuerst (der Zap lädt auf, bevor der Blitz kommt), dann mittel, dann Ult.
+  for (const platz of [0, 1, 2]) {
     if (nurKlein && platz !== 0) continue;
     if (!wurfBereit(h, platz)) continue;
     const f = faehigkeit(platz, h.wahl[platz]!);
     if (!f) continue;
-    if (f.id === 'kaiser') {
-      if (d < 8 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
-      continue;
+    switch (f.id) {
+      case 'kaiser':
+        if (d < 8 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'eisloch':
+        // Vor dem Kampf ein Loch hinter sich: der Rückweg, wenn es eng wird (zurückgesprungen wird in botSchritt).
+        if (h.ankerUhr <= 0 && istHeld(ziel) && d < 10 && wirke(w, h, platz, { x: h.x, z: h.z - vor * 6, id: -1 })) return true;
+        continue;
+      case 'eiswand':
+        // Die Wand hinter den Gegner: schneidet ihm den Rückweg ab.
+        if (istHeld(ziel) && d < f.reichweite - 2.5 && wirke(w, h, platz, { x: ziel.x, z: ziel.z + vor * 2.5, id: -1 })) return true;
+        continue;
+      case 'feuerfeld':
+        // Zwischen sich und den Gegner: Er brennt, der Bot heilt.
+        if (d < f.reichweite + 2 && wirke(w, h, platz, { x: (h.x + ziel.x * 2) / 3, z: (h.z + ziel.z * 2) / 3, id: -1 })) return true;
+        continue;
+      case 'blitz':
+        // Auf Aufgeladene sofort; sonst nur, wenn der Zap nicht gleich wieder da ist.
+        if (d > f.reichweite) continue;
+        if (ziel.geladen <= 0 && faehigkeit(0, h.wahl[0]!)?.id === 'zap' && h.abkling[0]! < 1.5 && d < 8) continue;
+        break;
+      default:
+        if (d > f.reichweite + (f.zielart === 'punkt' ? f.radius * 0.6 : 0)) continue;
     }
-    if (f.id === 'eismauer') {
-      // Die Mauer hinter den Gegner: schneidet ihm den Rückweg ab.
-      const vor = h.team === 0 ? 1 : -1;
-      if (d < f.reichweite - 2 && wirke(w, h, platz, { x: ziel.x, z: ziel.z + vor * 2.5, id: -1 })) return true;
-      continue;
-    }
-    if (f.id === 'rutscher' && (d < 2.5 || d > f.reichweite)) continue;
-    if (d > f.reichweite + (f.zielart === 'punkt' ? f.radius * 0.6 : 0)) continue;
-    // Etwas Streuung: Der Bot trifft Zapfen und Brocken nicht immer.
-    const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 2.4;
+    // Etwas Streuung: Der Bot trifft Zap, Blitz und Brocken nicht immer.
+    const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 2.2;
     if (wirke(w, h, platz, { x: ziel.x + streu, z: ziel.z + streu * 0.5, id: ziel.id })) return true;
+  }
+  return false;
+}
+
+/** Zurück ins Eisloch, wenn eins offen ist und es sich lohnt (weit genug weg). */
+function springeZurueck(w: Welt, h: Held): boolean {
+  if (h.ankerUhr <= 0 || abstand(h.x, h.z, h.ankerX, h.ankerZ) < 4) return false;
+  for (let platz = 0; platz < 3; platz += 1) {
+    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && wurfBereit(h, platz)) return wirke(w, h, platz, { x: h.x, z: h.z, id: -1 });
   }
   return false;
 }
@@ -156,7 +178,8 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   if (k.flucht) {
     if (anteil > 0.8) k.flucht = false;
     else {
-      // Auf der Flucht noch werfen, was den Verfolger aufhält.
+      // Auf der Flucht: erst ins Eisloch zurück, dann werfen, was den Verfolger aufhält.
+      if (feindD < 10 && springeZurueck(w, h)) return;
       if (feindD < 8) werfe(w, h, feind, false);
       laufe(h, brunnen.x, brunnen.z);
       return;
@@ -202,10 +225,14 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
 
   // 5. Was in Reichweite ist, angreifen: schwächster Vasall zuerst, Bauten nur mit Vasallen davor
   let ziel: Einheit | null = null;
-  for (const v of w.vasallen) {
-    if (v.team === h.team) continue;
-    if (abstand(h.x, h.z, v.x, v.z) > weit + 2) continue;
-    if (!ziel || v.hp < ziel.hp) ziel = v;
+  // Eine gegnerische Eiswand direkt vor der Nase: kaputt schlagen, sonst steht er 30 Sekunden davor.
+  for (const m of w.mauern) if (m.team !== h.team && weite(h.x, h.z, m) < 2.5) ziel = m;
+  if (!ziel) {
+    for (const v of w.vasallen) {
+      if (v.team === h.team) continue;
+      if (abstand(h.x, h.z, v.x, v.z) > weit + 2) continue;
+      if (!ziel || v.hp < ziel.hp) ziel = v;
+    }
   }
   if (!ziel) {
     for (const t of [...w.tuerme, w.nexus[1 - h.sitz]!]) {
@@ -218,7 +245,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     e.zielId = ziel.id;
     // Den normalen Wurf auch auf Vasallen — er klingt schnell ab und räumt die Welle.
     if (!istHeld(ziel) && ziel.id >= 100 && zufall(w) < 0.25) werfe(w, h, ziel, true);
-    const d = abstand(h.x, h.z, ziel.x, ziel.z) - ziel.r;
+    const d = weite(h.x, h.z, ziel);
     if (d > weit - 0.3) laufe(h, ziel.x, ziel.z);
     else {
       e.bx = 0;

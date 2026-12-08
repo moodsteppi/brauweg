@@ -14,7 +14,7 @@ import { HINDERNISSE, BRUNNEN } from './kern/karte';
 import { BILD_X, BILD_Z, maleKarte } from './kern/kartenbild';
 import type { Welt } from './kern/welt';
 import { Balken, Bauten, Monsterschar, Pinguine, useGlb, Vasallen } from './buehne/Einheiten';
-import { Ereignisse, Felder, Geschosse, Zielzeichen } from './buehne/Wirkungen';
+import { Blitze, Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
 import { TEAMFARBE, type Zielhilfe } from './zielhilfe';
 
 type WeltRef = React.RefObject<Welt>;
@@ -198,6 +198,9 @@ export function Buehne({
       <Monsterschar welt={welt} />
       <Pinguine welt={welt} ich={ich} />
       <Felder welt={welt} />
+      <Mauern welt={welt} />
+      <Blitze welt={welt} />
+      <Kombomarken welt={welt} />
       <Geschosse welt={welt} />
       <Zielzeichen welt={welt} ich={ich} zielhilfe={zielhilfe} />
       <Ereignisse welt={welt} ich={ich} />

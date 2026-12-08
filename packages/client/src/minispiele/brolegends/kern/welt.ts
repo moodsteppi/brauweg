@@ -50,6 +50,11 @@ const WELLE_TAKT = 25;
 /** Sichtweite der Vasallen: so weit entfernt lassen sie sich vom Weg ablenken. */
 const SICHT = 7.5;
 const YETI_DAUER = 45;
+/** Kombos: so viel mehr Schaden macht die zweite Fähigkeit auf ein markiertes Ziel. */
+export const KOMBO = { blitzAufGeladen: 1.6, eisAufGefroren: 1.35, angriffAufBrennend: 1.25 } as const;
+const FEUER_DAUER = 4;
+const WAND_DAUER = 30;
+const MAUER_DICKE = 0.7;
 const KAISER_DAUER = 8;
 
 // ---------------------------------------------------------------------------
@@ -77,6 +82,10 @@ export interface Einheit {
   schlag: number;
   /** Läuft für die Bühne nach einem Treffer ab (Aufblitzen). */
   treffer: number;
+  /** Kombo-Marken (Sekunden): vom Zap aufgeladen, vom Frostschock gefroren, vom Glutfeld in Brand. */
+  geladen: number;
+  gefroren: number;
+  brennt: number;
 }
 
 export interface Eingabe {
@@ -120,6 +129,10 @@ export interface Held extends Einheit {
   rutschZ: number;
   rutschSchaden: number;
   rutschGetroffen: number[];
+  /** Eisloch: wohin die Fähigkeit beim zweiten Tipp zurückbringt, und wie lange noch (0 = keins). */
+  ankerX: number;
+  ankerZ: number;
+  ankerUhr: number;
   /** So lange nach einem Treffer auf den gegnerischen Pinguin zielen Türme auf einen. */
   turmZorn: number;
   /** So lange nach einem Treffer des gegnerischen Pinguins zählt der eigene Tod als dessen Kill. */
@@ -176,7 +189,17 @@ export interface Geschoss {
   getroffen: number[];
 }
 
-export type FeldArt = 'mauer' | 'sturm' | 'brocken';
+export type FeldArt = 'feuer' | 'brocken' | 'anker';
+
+/**
+ * Eine Eiswand: steht wie ein Bau im Weg, hat Leben und lässt sich kaputt schlagen. Eine Strecke um die Mitte,
+ * halbe Länge `halb`, Ausrichtung `rich` (Winkel der Längsachse). Kennungen 40–59.
+ */
+export interface Mauer extends Einheit {
+  halb: number;
+  uhr: number;
+  dauer: number;
+}
 
 export interface Feld {
   id: number;
@@ -186,7 +209,6 @@ export interface Feld {
   x: number;
   z: number;
   r: number;
-  /** Mauer: Ausrichtung (Winkel der Längsachse). */
   rich: number;
   uhr: number;
   dauer: number;
@@ -210,6 +232,9 @@ export const E = {
   stoss: 12,
   brocken: 13,
   aufgestanden: 14,
+  zap: 15,
+  blitz: 16,
+  mauerFall: 17,
 } as const;
 
 export interface Ereignis {
@@ -236,6 +261,8 @@ export interface Welt {
   monster: Monster[];
   geschosse: Geschoss[];
   felder: Feld[];
+  mauern: Mauer[];
+  mauerNr: number;
   ereignisse: Ereignis[];
   ereignisNr: number;
   naechsteId: number;
@@ -250,7 +277,7 @@ export interface Welt {
 // ---------------------------------------------------------------------------
 
 function grund(id: number, team: 0 | 1 | 2, x: number, z: number, r: number, hp: number): Einheit {
-  return { id, team, x, z, r, rich: team === 1 ? Math.PI : 0, hp, maxHp: hp, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0 };
+  return { id, team, x, z, r, rich: team === 1 ? Math.PI : 0, hp, maxHp: hp, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0 };
 }
 
 export interface Spielerangabe {
@@ -297,6 +324,9 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     rutschZ: 0,
     rutschSchaden: 0,
     rutschGetroffen: [],
+    ankerX: 0,
+    ankerZ: 0,
+    ankerUhr: 0,
     turmZorn: 0,
     gejagt: 0,
     ruhe: 99,
@@ -320,6 +350,8 @@ export function erzeugeWelt(saat: number, spieler: readonly [Spielerangabe, Spie
     }),
     geschosse: [],
     felder: [],
+    mauern: [],
+    mauerNr: 0,
     ereignisse: [],
     ereignisNr: 0,
     naechsteId: 100,
@@ -357,6 +389,7 @@ export function einheit(w: Welt, id: number): Einheit | null {
   if (id === 3 || id === 4) return w.nexus[id - 3]!;
   if (id >= 10 && id < 18) return w.tuerme[id - 10] ?? null;
   if (id >= 20 && id < 20 + w.monster.length) return w.monster[id - 20] ?? null;
+  if (id >= 40 && id < 60) return w.mauern.find((m) => m.id === id) ?? null;
   for (const v of w.vasallen) if (v.id === id) return v;
   return null;
 }
@@ -365,6 +398,7 @@ export const istHeld = (e: Einheit): e is Held => e.id === 1 || e.id === 2;
 export const istBau = (e: Einheit): boolean => e.id === 3 || e.id === 4 || (e.id >= 10 && e.id < 18);
 export const istMonster = (e: Einheit): e is Monster => e.id >= 20 && e.id < 30;
 export const istVasall = (e: Einheit): e is Vasall => e.id >= 100;
+export const istMauer = (e: Einheit): e is Mauer => e.id >= 40 && e.id < 60;
 
 /** Darf dieser Bau schon angegriffen werden? Außen immer, innen nach dem äußeren, der Nexus nach einem inneren Turm. */
 export function angreifbar(w: Welt, e: Einheit): boolean {
@@ -410,6 +444,7 @@ export function ziele(w: Welt, team: Team, mitBauten: boolean): Einheit[] {
     for (const t of w.tuerme) if (t.team !== team && angreifbar(w, t)) r.push(t);
     const n = w.nexus[1 - team]!;
     if (angreifbar(w, n)) r.push(n);
+    for (const m of w.mauern) if (m.team !== team && !m.tot) r.push(m);
   }
   return r;
 }
@@ -448,6 +483,10 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
   e.tot = true;
   e.hp = 0;
   const team = teamVon(w, quelle);
+  if (istMauer(e)) {
+    melde(w, E.mauerFall, e.x, e.z, e.team);
+    return;
+  }
   if (istVasall(e)) {
     melde(w, E.vasallTod, e.x, e.z, e.team, quelle);
     const gegner = w.helden[1 - e.team];
@@ -486,6 +525,9 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.schild = 0;
     e.kaiserUhr = 0;
     e.rutschUhr = 0;
+    e.geladen = 0;
+    e.gefroren = 0;
+    e.brennt = 0;
     e.ziel = -1;
     if (kill) {
       gegner.kills += 1;
@@ -537,20 +579,18 @@ export function schade(w: Welt, e: Einheit, betrag: number, quelle: number): voi
 // ---------------------------------------------------------------------------
 
 /** Abstand eines Punkts zur Mauer (Strecke um die Feldmitte, halbe Länge `r`). */
-function mauerAbstand(f: Feld, x: number, z: number): { d: number; nx: number; nz: number } {
+export function mauerAbstand(f: { x: number; z: number; rich: number; halb: number }, x: number, z: number): { d: number; nx: number; nz: number } {
   const ax = Math.cos(f.rich);
   const az = Math.sin(f.rich);
-  const t = Math.max(-f.r, Math.min(f.r, (x - f.x) * ax + (z - f.z) * az));
+  const t = Math.max(-f.halb, Math.min(f.halb, (x - f.x) * ax + (z - f.z) * az));
   const px = f.x + ax * t;
   const pz = f.z + az * t;
   const d = Math.hypot(x - px, z - pz);
   return d > 1e-6 ? { d, nx: (x - px) / d, nz: (z - pz) / d } : { d: 0, nx: -az, nz: ax };
 }
 
-const MAUER_DICKE = 0.7;
-
 /** Schiebt einen Kreis aus Feldrand, Hindernissen, Bauten und Mauern. `hindernisse` nur für Pinguine. */
-export function loese(w: Pick<Welt, 'tuerme' | 'nexus' | 'felder'>, e: { x: number; z: number; r: number }, hindernisse: boolean): void {
+export function loese(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, e: { x: number; z: number; r: number }, hindernisse: boolean): void {
   e.x = Math.max(-HALB_X, Math.min(HALB_X, e.x));
   e.z = Math.max(-HALB_Z, Math.min(HALB_Z, e.z));
   const kreis = (cx: number, cz: number, cr: number): void => {
@@ -567,8 +607,8 @@ export function loese(w: Pick<Welt, 'tuerme' | 'nexus' | 'felder'>, e: { x: numb
   if (hindernisse) for (const h of HINDERNISSE) kreis(h.x, h.z, h.r);
   for (const t of w.tuerme) if (!t.tot) kreis(t.x, t.z, t.r);
   for (const n of w.nexus) if (!n.tot) kreis(n.x, n.z, n.r);
-  for (const f of w.felder) {
-    if (f.art !== 'mauer') continue;
+  for (const f of w.mauern) {
+    if (f.tot) continue;
     const a = mauerAbstand(f, e.x, e.z);
     const soll = MAUER_DICKE + e.r;
     if (a.d < soll) {
@@ -580,6 +620,12 @@ export function loese(w: Pick<Welt, 'tuerme' | 'nexus' | 'felder'>, e: { x: numb
 
 function tempoVon(e: Einheit, grundTempo: number): number {
   return e.langsam > 0 ? grundTempo * 0.6 : grundTempo;
+}
+
+/** Wie weit ist ein Ziel entfernt, vom Rand gemessen? Bei der Eiswand zählt die ganze Strecke, nicht nur die Mitte. */
+export function weite(vonX: number, vonZ: number, ziel: Einheit): number {
+  if (istMauer(ziel)) return mauerAbstand(ziel, vonX, vonZ).d - MAUER_DICKE;
+  return abstand(vonX, vonZ, ziel.x, ziel.z) - ziel.r;
 }
 
 function dreheZu(e: Einheit, x: number, z: number): void {
@@ -626,15 +672,10 @@ function geschossSchritt(w: Welt, dt: number): void {
     g.z += g.dz * weg;
     g.rest -= weg;
     const breit = g.art === 'lawine' ? 2.2 : 0.7;
-    // Eine Mauer fängt den Eiszapfen ab; die Lawine rollt darüber.
-    if (g.art === 'zapfen' && w.felder.some((f) => f.art === 'mauer' && mauerAbstand(f, g.x, g.z).d < MAUER_DICKE + 0.3)) {
-      g.rest = -1;
-      continue;
-    }
     for (const e of gegner(w, g.team, true)) {
       if (g.getroffen.includes(e.id) || abstand(g.x, g.z, e.x, e.z) > breit + e.r) continue;
       g.getroffen.push(e.id);
-      schade(w, e, g.schaden, g.quelle);
+      schade(w, e, g.schaden * (g.art === 'lawine' && e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), g.quelle);
       if (g.art === 'zapfen') {
         e.langsam = Math.max(e.langsam, g.wert);
         g.rest = -1;
@@ -693,6 +734,18 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   const f = faehigkeit(platz, h.wahl[platz]!);
   if (!f) return false;
   const i = h.rang[platz]! - 1;
+  // Eisloch, zweiter Tipp: zurück zum Loch. Erst jetzt beginnt die eigentliche Abklingzeit.
+  if (f.id === 'eisloch' && h.ankerUhr > 0) {
+    h.x = h.ankerX;
+    h.z = h.ankerZ;
+    loese(w, h, true);
+    h.ankerUhr = 0;
+    w.felder = w.felder.filter((x) => !(x.art === 'anker' && x.quelle === h.id));
+    h.abkling[platz as 0 | 1 | 2] = f.abkling[i]!;
+    melde(w, E.versetzt, h.x, h.z, h.sitz);
+    melde(w, E.wurf, h.x, h.z, h.sitz, platz * 10 + h.wahl[platz]!);
+    return true;
+  }
   let dx = ziel.x - h.x;
   let dz = ziel.z - h.z;
   let d = Math.hypot(dx, dz);
@@ -720,30 +773,60 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1);
   const wert = f.wert[i]!;
   switch (f.id) {
-    case 'eiszapfen':
-      schiesse(w, h, 'zapfen', { dx: nx, dz: nz, tempo: 22, rest: f.reichweite, schaden, wert });
+    case 'zap':
+      melde(w, E.zap, px, pz, f.radius);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(px, pz, e.x, e.z) > f.radius + e.r) continue;
+        schade(w, e, schaden, h.id);
+        if (e.tot) continue;
+        e.geladen = wert;
+        e.betaeubt = Math.max(e.betaeubt, 0.25);
+      }
       break;
-    case 'rutscher':
-      h.rutschUhr = 0.3;
-      h.rutschX = nx * (f.reichweite / 0.3);
-      h.rutschZ = nz * (f.reichweite / 0.3);
-      h.rutschSchaden = schaden;
-      h.rutschGetroffen = [];
+    case 'feuerfeld':
+      w.felder.push({ id: w.naechsteId++, art: 'feuer', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: FEUER_DAUER, dauer: FEUER_DAUER, schaden, wert });
       break;
-    case 'fischwurf':
-      schiesse(w, h, 'fisch', { ziel: opfer!.id, tempo: 20, schaden, wert });
+    case 'eisloch':
+      h.ankerX = px;
+      h.ankerZ = pz;
+      h.ankerUhr = wert;
+      w.felder = w.felder.filter((x) => !(x.art === 'anker' && x.quelle === h.id));
+      w.felder.push({ id: w.naechsteId++, art: 'anker', team: h.team as Team, quelle: h.id, x: px, z: pz, r: 1.2, rich: 0, uhr: wert, dauer: wert, schaden: 0, wert: 0 });
+      // Nur kurz gesperrt: Der zweite Tipp soll bald gehen. Die volle Abklingzeit beginnt mit dem Rücksprung
+      // (oder wenn das Loch zufriert, siehe heldSchritt).
+      h.abkling[platz as 0 | 1 | 2] = 1;
+      h.schlag = 0.25;
+      melde(w, E.wurf, h.x, h.z, h.sitz, platz * 10 + h.wahl[platz]!);
+      return true;
+    case 'blitz': {
+      melde(w, E.blitz, h.x, h.z, Math.atan2(nx, nz), f.reichweite);
+      for (const e of [...gegner(w, h.team, true)]) {
+        // Abstand zur Blitzlinie: wie weit vorn (t) und wie weit seitlich (q).
+        const t = (e.x - h.x) * nx + (e.z - h.z) * nz;
+        const q = Math.abs((e.x - h.x) * nz - (e.z - h.z) * nx);
+        if (t < 0 || t > f.reichweite + e.r || q > 0.9 + e.r) continue;
+        const kombo = e.geladen > 0;
+        schade(w, e, schaden * (kombo ? 1 + wert / 100 : 1), h.id);
+        e.geladen = 0;
+      }
       break;
+    }
+    case 'eiswand': {
+      // Quer zur Blickrichtung: Die Wand versperrt den Weg, statt ihn zu säumen.
+      const id = 40 + (w.mauerNr % 20);
+      w.mauerNr += 1;
+      w.mauern = w.mauern.filter((m) => m.id !== id);
+      w.mauern.push({ ...grund(id, h.team as Team, px, pz, 1.2, wert), rich: Math.atan2(nx, -nz), halb: f.radius, uhr: WAND_DAUER, dauer: WAND_DAUER });
+      break;
+    }
     case 'frostschock':
       schade(w, opfer!, schaden, h.id);
-      // Der Drache schüttelt die halbe Betäubung ab.
-      if (!opfer!.tot) opfer!.betaeubt = Math.max(opfer!.betaeubt, istMonster(opfer!) && opfer!.typ === 'drache' ? wert / 2 : wert);
-      break;
-    case 'eismauer':
-      // Quer zur Blickrichtung: Die Mauer versperrt den Weg, statt ihn zu säumen.
-      w.felder.push({ id: w.naechsteId++, art: 'mauer', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: Math.atan2(nx, -nz), uhr: wert, dauer: wert, schaden: 0, wert: 0 });
-      break;
-    case 'schneesturm':
-      w.felder.push({ id: w.naechsteId++, art: 'sturm', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: wert, dauer: wert, schaden, wert: 0 });
+      if (!opfer!.tot) {
+        // Der Drache schüttelt die halbe Betäubung ab.
+        const dauer = istMonster(opfer!) && opfer!.typ === 'drache' ? wert / 2 : wert;
+        opfer!.betaeubt = Math.max(opfer!.betaeubt, dauer);
+        opfer!.gefroren = dauer + 2;
+      }
       break;
     case 'brocken':
       w.felder.push({ id: w.naechsteId++, art: 'brocken', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: 0.9, dauer: 0.9, schaden, wert });
@@ -768,24 +851,33 @@ function felderSchritt(w: Welt, dt: number): void {
   for (const f of w.felder) {
     const vorher = f.uhr;
     f.uhr -= dt;
-    if (f.art === 'sturm') {
+    if (f.art === 'feuer') {
       for (const e of gegner(w, f.team, true)) {
         if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
-        e.langsam = Math.max(e.langsam, 0.3);
+        e.brennt = 1.5;
         // Schaden in Vierteln einer Sekunde: sonst blitzt jede Einheit 60-mal je Sekunde auf.
         if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle);
       }
+      // Wer das Feld geworfen hat, heilt darin.
+      const h = w.helden[f.team]!;
+      if (!h.tot && abstand(f.x, f.z, h.x, h.z) <= f.r + h.r) h.hp = Math.min(h.maxHp, h.hp + f.wert * dt);
     }
     if (f.art === 'brocken' && f.uhr <= 0) {
       melde(w, E.brocken, f.x, f.z, f.r);
-      for (const e of gegner(w, f.team, true)) {
+      for (const e of [...gegner(w, f.team, true)]) {
         if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
-        schade(w, e, f.schaden, f.quelle);
+        schade(w, e, f.schaden * (e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), f.quelle);
         if (!e.tot) e.betaeubt = Math.max(e.betaeubt, f.wert);
       }
     }
   }
   w.felder = w.felder.filter((f) => f.uhr > 0);
+  for (const m of w.mauern) {
+    uhren(m, dt);
+    m.uhr -= dt;
+    if (m.uhr <= 0) m.tot = true;
+  }
+  w.mauern = w.mauern.filter((m) => !m.tot);
 }
 
 // ---------------------------------------------------------------------------
@@ -797,15 +889,15 @@ function waehleZiel(w: Welt, h: Held): Einheit | null {
   const weit = HELD.reichweite;
   const gewaehlt = einheit(w, h.eingabe.zielId);
   if (gewaehlt && !gewaehlt.tot && gewaehlt.team !== h.team && (!istBau(gewaehlt) || angreifbar(w, gewaehlt))) {
-    if (abstand(h.x, h.z, gewaehlt.x, gewaehlt.z) <= weit + gewaehlt.r + (h.eingabe.angriff ? 4 : 0)) return gewaehlt;
+    if (weite(h.x, h.z, gewaehlt) <= weit + (h.eingabe.angriff ? 4 : 0)) return gewaehlt;
   }
   let best: Einheit | null = null;
   let bestD = Infinity;
   for (const e of ziele(w, h.team as Team, true)) {
-    const d = abstand(h.x, h.z, e.x, e.z) - e.r;
+    const d = weite(h.x, h.z, e);
     if (d > weit) continue;
-    // Der gegnerische Pinguin geht vor, Bauten kommen zuletzt — sonst schießt man auf den Turm, während man verprügelt wird.
-    const wert = d + (istHeld(e) ? -100 : istBau(e) ? 100 : 0);
+    // Der gegnerische Pinguin geht vor, Bauten und Eiswände kommen zuletzt — sonst schießt man auf den Turm, während man verprügelt wird.
+    const wert = d + (istHeld(e) ? -100 : istBau(e) || istMauer(e) ? 100 : 0);
     if (wert < bestD) {
       bestD = wert;
       best = e;
@@ -819,6 +911,17 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   h.kaiserUhr = Math.max(0, h.kaiserUhr - dt);
   if (h.kaiserUhr <= 0 && h.schild > 0) h.schild = 0;
   h.yetiUhr = Math.max(0, h.yetiUhr - dt);
+  if (h.ankerUhr > 0) {
+    h.ankerUhr -= dt;
+    // Das Eisloch friert ungenutzt zu: Jetzt erst beginnt die Abklingzeit der Fähigkeit.
+    if (h.ankerUhr <= 0) {
+      h.ankerUhr = 0;
+      for (let p = 0; p < 3; p += 1) {
+        const f = faehigkeit(p, h.wahl[p]!);
+        if (f?.id === 'eisloch') h.abkling[p as 0 | 1 | 2] = f.abkling[Math.max(0, h.rang[p]! - 1)]!;
+      }
+    }
+  }
   h.turmZorn = Math.max(0, h.turmZorn - dt);
   h.gejagt = Math.max(0, h.gejagt - dt);
   h.ruhe += dt;
@@ -872,7 +975,7 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   const ziel = e.angriff || !laeuft ? waehleZiel(w, h) : null;
   h.ziel = ziel?.id ?? -1;
   if (ziel) {
-    const d = abstand(h.x, h.z, ziel.x, ziel.z) - ziel.r;
+    const d = weite(h.x, h.z, ziel);
     dreheZu(h, ziel.x, ziel.z);
     if (d <= HELD.reichweite) {
       if (h.angriffUhr <= 0) {
@@ -880,7 +983,7 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
         h.schlag = 0.25;
         // Auf Bauten nur 60 %: Türme sollen an den Wellen fallen, nicht an einem Pinguin, der allein davorsteht —
         // im ersten Probespiel hatte der Bot den äußeren Turm nach einer Minute halb abgetragen.
-        schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden: heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) });
+        schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden: heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) * (ziel.brennt > 0 ? KOMBO.angriffAufBrennend : 1) });
         melde(w, E.schuss, h.x, h.z, h.id);
       }
       return;
@@ -941,6 +1044,8 @@ function vasallZiel(w: Welt, v: Vasall): number {
     }
   }
   if (best >= 0) return best;
+  // Eine gegnerische Eiswand direkt im Weg: kaputt schlagen, statt 30 Sekunden davor zu stehen.
+  for (const m of w.mauern) if (m.team !== v.team && !m.tot && weite(v.x, v.z, m) < 1.6) return m.id;
   // Kein Gegner in Sicht: Bauten, die schon fallen dürfen.
   for (const t of w.tuerme) {
     if (t.team === v.team || !angreifbar(w, t)) continue;
@@ -965,7 +1070,7 @@ function vasallSchritt(w: Welt, v: Vasall, dt: number): void {
   }
   const ziel = einheit(w, v.ziel);
   if (ziel && !ziel.tot) {
-    const d = abstand(v.x, v.z, ziel.x, ziel.z) - ziel.r;
+    const d = weite(v.x, v.z, ziel);
     dreheZu(v, ziel.x, ziel.z);
     if (d <= k.reichweite) {
       if (v.angriffUhr <= 0) {
@@ -1112,6 +1217,9 @@ function monsterSchritt(w: Welt, m: Monster, dt: number): void {
 // ---------------------------------------------------------------------------
 
 function uhren(e: Einheit, dt: number): void {
+  e.geladen = Math.max(0, e.geladen - dt);
+  e.gefroren = Math.max(0, e.gefroren - dt);
+  e.brennt = Math.max(0, e.brennt - dt);
   e.angriffUhr = Math.max(0, e.angriffUhr - dt);
   e.betaeubt = Math.max(0, e.betaeubt - dt);
   e.langsam = Math.max(0, e.langsam - dt);

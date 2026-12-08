@@ -82,5 +82,9 @@ export const klang = {
   },
   sieg: (): void => [523, 659, 784, 1047, 1319].forEach((f, i) => ton(f, 0.4, { art: 'triangle', stark: 0.18, ab: i * 0.12 })),
   niederlage: (): void => [392, 330, 262, 196].forEach((f, i) => ton(f, 0.45, { art: 'triangle', stark: 0.16, ab: i * 0.16 })),
+  blitz: (): void => {
+    rauschen(0.18, 0.35, 4200);
+    ton(1400, 0.16, { art: 'sawtooth', bis: 180, stark: 0.16 });
+  },
   tipp: (): void => ton(660, 0.05, { art: 'sine', stark: 0.08 }),
 };

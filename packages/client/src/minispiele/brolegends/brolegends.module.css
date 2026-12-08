@@ -132,6 +132,11 @@
   height: 42%;
   touch-action: none;
 }
+/* Mit offener Zielhilfe nur noch die Ecke um den Stick: Sonst verschluckt die Fläche den Tipp, der ein Ziel links unten wählen soll. */
+.stickfeld[data-ziel] {
+  width: 190px;
+  height: 230px;
+}
 .stickruhe {
   position: absolute;
   left: max(26px, env(safe-area-inset-left));
@@ -240,6 +245,20 @@
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 3px #000;
+}
+.zurueckmarke {
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #6fd0ff;
+  color: #06243a;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 0 10px rgba(111, 208, 255, 0.9);
 }
 .rang {
   position: absolute;

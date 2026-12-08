@@ -216,6 +216,11 @@ export function Spielbild({
       else wirf(platz, { x: z.x, z: z.z, id: z.ziel });
       return;
     }
+    // Eisloch schon offen: Der Knopf springt zurück, ohne Zielhilfe.
+    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && h.ankerUhr > 0 && wurfBereit(h, platz)) {
+      wirf(platz, { x: h.x, z: h.z, id: -1 });
+      return;
+    }
     const f = zielAuf(platz);
     if (f?.zielart === 'sofort') wirf(platz, { x: h.x, z: h.z, id: -1 });
   };
@@ -268,6 +273,9 @@ export function Spielbild({
     const d = Math.hypot(dx, dy);
     if (!g.gezogen) {
       if (d < ZIEH_AB) return;
+      // Mit offenem Eisloch gibt es nichts zu zielen: Loslassen springt zurück (knopfTipp).
+      const hh = held();
+      if (faehigkeit(g.platz, hh.wahl[g.platz]!)?.id === 'eisloch' && hh.ankerUhr > 0) return;
       const f = zielAuf(g.platz);
       if (!f || f.zielart === 'sofort') {
         zug.current = null;
@@ -411,7 +419,7 @@ export function Spielbild({
       {laeuft && !w.ausgang && (
         <>
           {/* Stickfläche: die linke untere Ecke; der Stick entsteht, wo der Daumen aufsetzt. */}
-          <div className={stil.stickfeld} onPointerDown={stickRunter} onPointerMove={stickZug} onPointerUp={stickHoch} onPointerCancel={stickHoch}>
+          <div className={stil.stickfeld} data-ziel={zielPlatz >= 0 ? '' : undefined} onPointerDown={stickRunter} onPointerMove={stickZug} onPointerUp={stickHoch} onPointerCancel={stickHoch}>
             {!stickBild && <span className={stil.stickruhe} />}
           </div>
           {stickBild && (
@@ -452,6 +460,7 @@ export function Spielbild({
                         {ab >= 1 ? Math.ceil(ab) : ab.toFixed(1)}
                       </span>
                     )}
+                    {f?.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}>↩ {Math.ceil(h.ankerUhr)}</span>}
                     {f && (
                       <span className={stil.rang}>
                         {Array.from({ length: RANG_MAX }, (_, i) => (

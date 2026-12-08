@@ -119,22 +119,144 @@ describe('BroLegends: Fähigkeiten', () => {
     const vorher = b.hp;
     expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(true);
     expect(a.abkling[platz]).toBeGreaterThan(0);
+    // Direkt danach geht nichts — auch das Eisloch sperrt kurz, bevor der Rücksprung frei ist.
     expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(false);
     laufe(w, 1.5);
     const f = optionen(platz)[option]!;
     if (f.schaden[0] > 0) expect(b.hp).toBeLessThan(vorher);
     if (f.id === 'kaiser') expect(a.schild).toBeGreaterThan(0);
-    if (f.id === 'eismauer') expect(w.felder.some((x) => x.art === 'mauer')).toBe(true);
+    if (f.id === 'eiswand') expect(w.mauern).toHaveLength(1);
+    if (f.id === 'eisloch') expect(a.ankerUhr).toBeGreaterThan(0);
+  });
+
+  it('Kombo: Der Blitz trifft härter, wenn der Zap vorher aufgeladen hat — und verbraucht die Ladung', () => {
+    const ohne = neu();
+    const mit = neu();
+    for (const w of [ohne, mit]) {
+      const [a, b] = w.helden;
+      a.stufe = 9;
+      a.punkte = 2;
+      a.x = 0;
+      a.z = -30;
+      b.x = 0;
+      b.z = -25;
+      lerne(w, a, 0, 0);
+      lerne(w, a, 1, 0);
+    }
+    wirke(mit, mit.helden[0], 0, { x: 0, z: -25, id: -1 });
+    expect(mit.helden[1].geladen).toBeGreaterThan(0);
+    const nachZap = mit.helden[1].hp;
+    wirke(mit, mit.helden[0], 1, { x: 0, z: -25, id: -1 });
+    wirke(ohne, ohne.helden[0], 1, { x: 0, z: -25, id: -1 });
+    const blitzMit = nachZap - mit.helden[1].hp;
+    const blitzOhne = ohne.helden[1].maxHp - ohne.helden[1].hp;
+    expect(blitzMit).toBeCloseTo(blitzOhne * 1.6, 0);
+    expect(mit.helden[1].geladen).toBe(0);
+  });
+
+  it('Kombo: Gefrorene nehmen vom Riesenbrocken mehr, Brennende vom Grundangriff', () => {
+    const w = neu();
+    const [a, b] = w.helden;
+    a.stufe = 9;
+    a.punkte = 3;
+    a.x = 0;
+    a.z = -30;
+    b.x = 0;
+    b.z = -25;
+    lerne(w, a, 1, 2);
+    lerne(w, a, 2, 0);
+    lerne(w, a, 0, 1);
+    // Genug Leben, um alle drei Fähigkeiten und die Grundangriffe dazwischen zu überstehen.
+    b.maxHp = 5000;
+    b.hp = 5000;
+    wirke(w, a, 1, { x: b.x, z: b.z, id: b.id });
+    expect(b.gefroren).toBeGreaterThan(b.betaeubt);
+    const vor = b.hp;
+    wirke(w, a, 2, { x: b.x, z: b.z, id: -1 });
+    laufe(w, 1);
+    expect(vor - b.hp).toBeGreaterThanOrEqual(Math.floor(300 * 1.35));
+    wirke(w, a, 0, { x: b.x, z: b.z, id: -1 });
+    laufe(w, 0.3);
+    expect(b.brennt).toBeGreaterThan(0);
+  });
+
+  it('das Glutfeld heilt den, der es geworfen hat', () => {
+    const w = neu();
+    const a = w.helden[0];
+    a.x = 0;
+    a.z = -30;
+    lerne(w, a, 0, 1);
+    a.hp = 300;
+    wirke(w, a, 0, { x: 0, z: -29, id: -1 });
+    laufe(w, 2);
+    expect(a.hp).toBeGreaterThan(350);
+  });
+
+  it('die Eiswand steht 30 s, versperrt den Weg und lässt sich kaputt schlagen', () => {
+    const w = neu();
+    const [a, b] = w.helden;
+    a.stufe = 3;
+    a.punkte = 1;
+    a.x = 0;
+    a.z = -30;
+    lerne(w, a, 1, 1);
+    wirke(w, a, 1, { x: 0, z: -25, id: -1 });
+    const wand = w.mauern[0]!;
+    expect(wand.hp).toBe(400);
+    // Der Gegner läuft dagegen und kommt nicht durch.
+    b.x = 0;
+    b.z = -22;
+    b.eingabe.bz = -1;
+    laufe(w, 2);
+    expect(b.z).toBeGreaterThan(-25);
+    laufe(w, 20);
+    expect(w.mauern).toHaveLength(1);
+    // Er schlägt sie kaputt: Grundangriffe treffen die Wand.
+    b.eingabe.bz = 0;
+    b.eingabe.angriff = true;
+    b.eingabe.zielId = wand.id;
+    laufe(w, 10);
+    expect(w.mauern).toHaveLength(0);
+    // Ohne Angriff verschwindet sie nach 30 s von selbst.
+    a.abkling[1] = 0;
+    wirke(w, a, 1, { x: 0, z: -35, id: -1 });
+    b.eingabe.angriff = false;
+    b.x = 20;
+    b.z = 40;
+    laufe(w, 29);
+    expect(w.mauern).toHaveLength(1);
+    laufe(w, 2);
+    expect(w.mauern).toHaveLength(0);
+  });
+
+  it('das Eisloch: erst setzen, dann mit demselben Knopf zurückspringen', () => {
+    const w = neu();
+    const a = w.helden[0];
+    a.x = 0;
+    a.z = -30;
+    lerne(w, a, 0, 2);
+    expect(wirke(w, a, 0, { x: 3, z: -27, id: -1 })).toBe(true);
+    expect(w.felder.some((f) => f.art === 'anker')).toBe(true);
+    a.x = -15;
+    a.z = -5;
+    laufe(w, 1.2);
+    expect(wirke(w, a, 0, { x: 99, z: 99, id: -1 })).toBe(true);
+    expect(a.x).toBeCloseTo(3, 0);
+    expect(a.z).toBeCloseTo(-27, 0);
+    expect(w.felder.some((f) => f.art === 'anker')).toBe(false);
+    // Jetzt erst läuft die volle Abklingzeit.
+    expect(a.abkling[0]).toBeGreaterThan(10);
   });
 
   it('eine Fähigkeit auf eine Einheit braucht ein Ziel in Reichweite', () => {
     const w = neu();
     const [a, b] = w.helden;
-    lerne(w, a, 0, 2);
+    a.stufe = 3;
+    lerne(w, a, 1, 2);
     b.x = 20;
     b.z = 40;
-    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(false);
-    expect(wirke(w, a, 0, { x: 0, z: 0, id: -1 })).toBe(false);
+    expect(wirke(w, a, 1, { x: b.x, z: b.z, id: b.id })).toBe(false);
+    expect(wirke(w, a, 0 + 1, { x: 0, z: 0, id: -1 })).toBe(false);
     expect(einheit(w, 999)).toBe(null);
   });
 });
