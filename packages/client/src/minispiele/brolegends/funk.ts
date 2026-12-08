@@ -19,15 +19,18 @@
  * Ort (`spiegelSchritt`), statt zu springen.
  */
 
+import { rechneSicht } from './kern/blick';
 import { faehigkeit } from './kern/faehigkeiten';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, lerne, loese, rutschLenken, weite, wirke, wurfBereit } from './kern/welt';
+import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, lerne, loese, stellePosten, rutschLenken, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 800;
-const KOPF = 7;
-const HELD_WERTE = 48;
+const KOPF = 8;
+const HELD_WERTE = 49;
+const POSTEN_WERTE = 6;
+const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
 const MAUERN_MAX = 6;
 const VASALL_WERTE = 5;
@@ -91,6 +94,7 @@ function packeHeld(h: Held, aus: number[]): void {
     r1(h.wurzel),
     r1(h.wund),
     r1(h.bann),
+    h.posten,
   );
 }
 
@@ -100,7 +104,8 @@ export function packeWelt(w: Welt): number[] {
   const geschosse = w.geschosse.slice(0, GESCHOSSE_MAX);
   const felder = w.felder.slice(0, FELDER_MAX);
   const mauern = w.mauern.slice(0, MAUERN_MAX);
-  const d: number[] = [r2(w.zeit), r1(w.naechsteWelle), w.ausgang ? w.ausgang.sieger * 2 + (w.ausgang.grund === 'kills' ? 1 : 0) : -1, vasallen.length, geschosse.length, felder.length, mauern.length];
+  const posten = w.posten.slice(0, POSTEN_MAX);
+  const d: number[] = [r2(w.zeit), r1(w.naechsteWelle), w.ausgang ? w.ausgang.sieger * 2 + (w.ausgang.grund === 'kills' ? 1 : 0) : -1, vasallen.length, geschosse.length, felder.length, mauern.length, posten.length];
   for (const h of w.helden) packeHeld(h, d);
   for (const t of w.tuerme) d.push(t.tot ? -1 : Math.round(t.hp), t.ziel);
   for (const n of w.nexus) d.push(n.tot ? -1 : Math.round(n.hp));
@@ -110,6 +115,7 @@ export function packeWelt(w: Welt): number[] {
   for (const g of geschosse) d.push(g.id, GESCHOSSARTEN.indexOf(g.art) * 4 + g.team, r1(g.x), r1(g.z), r2(g.dx), r2(g.dz), g.tempo);
   for (const f of felder) d.push(f.id, FELDARTEN.indexOf(f.art), f.team, r1(f.x), r1(f.z), r1(f.r), r2(f.rich), r2(f.uhr), r1(f.dauer));
   for (const m of mauern) d.push(m.id, m.team, r1(m.x), r1(m.z), r2(m.rich), r1(m.halb), Math.round((m.hp / m.maxHp) * 1000) / 1000, r2(m.uhr), r1(m.dauer));
+  for (const p of posten) d.push(p.id, p.team, r1(p.x), r1(p.z), Math.round(p.hp), p.von);
   return d;
 }
 
@@ -184,6 +190,7 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.wurzel = d[i + 45]!;
   h.wund = d[i + 46]!;
   h.bann = d[i + 47]!;
+  h.posten = d[i + 48]!;
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -193,8 +200,9 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   const nG = d[4]!;
   const nF = d[5]!;
   const nM = d[6]!;
+  const nP = d[7]!;
   const fest = KOPF + w.helden.length * HELD_WERTE + w.tuerme.length * 2 + 2 + w.monster.length * 6;
-  if (d.length !== fest + nV * VASALL_WERTE + nG * GESCHOSS_WERTE + nF * FELD_WERTE + nM * MAUER_WERTE) return false;
+  if (d.length !== fest + nV * VASALL_WERTE + nG * GESCHOSS_WERTE + nF * FELD_WERTE + nM * MAUER_WERTE + nP * POSTEN_WERTE) return false;
   w.zeit = d[0]!;
   w.naechsteWelle = d[1]!;
   w.ausgang = d[2]! < 0 ? null : { sieger: Math.floor(d[2]! / 2), grund: d[2]! % 2 === 1 ? 'kills' : 'nexus' };
@@ -281,6 +289,18 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
     mauern.push(m);
   }
   w.mauern = mauern;
+  const altP = new Map(w.posten.map((p) => [p.id, p]));
+  const posten: Posten[] = [];
+  for (let k = 0; k < nP; k += 1, i += POSTEN_WERTE) {
+    const id = d[i]!;
+    const alt = altP.get(id);
+    const p: Posten = alt && alt.von === d[i + 5] ? alt : { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 0.6, rich: 0, hp: d[i + 4]!, maxHp: Math.max(1, d[i + 4]!), tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0, von: d[i + 5]! };
+    p.x = d[i + 2]!;
+    p.z = d[i + 3]!;
+    p.hp = d[i + 4]!;
+    posten.push(p);
+  }
+  w.posten = posten;
   s.da = true;
   return true;
 }
@@ -291,6 +311,12 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
  */
 export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): void {
   if (w.ausgang) return;
+  // Wer wen sieht, rechnet jedes Gerät selbst aus den gefunkten Orten (kern/blick.ts).
+  w.sichtUhr -= dt;
+  if (w.sichtUhr <= 0) {
+    w.sichtUhr = 0.1;
+    rechneSicht(w);
+  }
   const gleit = Math.min(1, dt * 14);
   const gleite = (e: { id: number; x: number; z: number }): void => {
     const ziel = s.soll.get(e.id);
@@ -387,7 +413,7 @@ export interface Anschluss {
 }
 
 /** Befehle des Gasts im Ereignisfeld. */
-const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3 } as const;
+const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5 } as const;
 
 /** Was der Gastgeber je Gast verwahrt. */
 interface Gastzustand {
@@ -438,6 +464,14 @@ export class Gastgeber {
         }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!, b[2]!);
       else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
+      else if (b[0] === BEFEHL.kaufePosten) kaufePosten(w, h);
+      else if (b[0] === BEFEHL.stellePosten) {
+        if (g.soll && !h.tot) {
+          h.x = g.soll.x;
+          h.z = g.soll.z;
+        }
+        stellePosten(w, h, b[1]!, b[2]!);
+      }
     }
   }
 
@@ -566,6 +600,14 @@ export class Gast {
 
   kaufe(ware: number): void {
     this.befehle.push([BEFEHL.kaufe, ware]);
+  }
+
+  kaufePosten(): void {
+    this.befehle.push([BEFEHL.kaufePosten]);
+  }
+
+  stellePosten(x: number, z: number): void {
+    this.befehle.push([BEFEHL.stellePosten, r2(x), r2(z)]);
   }
 
   takt(w: Welt, dt: number): void {

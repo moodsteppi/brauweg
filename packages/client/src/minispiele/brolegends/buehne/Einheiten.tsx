@@ -12,6 +12,7 @@ import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.
 
 import type { Einheit, Held, Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
+import { zeige } from './sichtbar';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -90,8 +91,9 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
     const g = gruppe.current;
     const k = koerper.current;
     if (!g || !k) return;
-    g.visible = !h.tot;
-    if (h.tot) return;
+    // Gegner außer Sicht (hinter Felsen, im Busch) zeichnet die Bühne nicht.
+    g.visible = !h.tot && zeige(welt.current, h);
+    if (!g.visible) return;
     g.position.set(h.x, 0, h.z);
     g.rotation.y = winkelZu(g.rotation.y, h.rich, dt * 14);
     const rutscht = h.rutschUhr > 0;
@@ -143,26 +145,8 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
         <meshBasicMaterial color="#0b1a2a" transparent opacity={0.28} depthWrite={false} />
       </mesh>
       <group ref={koerper} scale={GROESSE}>
-        {/* Champion-Ritter (Tom, 08.12.2026): Helm mit Federbusch und Umhang in Teamfarbe, Schulterplatten aus Stahl.
-            Von hinten ist ein Pinguin sonst nur schwarz — so erkennt man sich und den Gegner auch von oben. */}
-        <mesh position={[0, 1.5, 0]}>
-          <sphereGeometry args={[0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1]} />
-          <meshStandardMaterial color="#d5dde6" metalness={0.7} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, 2.02, -0.05]} rotation={[-0.35, 0, 0]} scale={[0.35, 1, 1]}>
-          <sphereGeometry args={[0.36, 10, 8]} />
-          <meshStandardMaterial color={farbe} emissive={farbe} emissiveIntensity={0.45} roughness={0.8} />
-        </mesh>
-        <mesh position={[0, 0.78, -0.5]} rotation={[0.22, 0, 0]}>
-          <boxGeometry args={[0.95, 1.15, 0.06]} />
-          <meshStandardMaterial color={farbe} emissive={farbe} emissiveIntensity={0.3} roughness={0.8} side={2} />
-        </mesh>
-        {[-1, 1].map((sx) => (
-          <mesh key={sx} position={[sx * 0.56, 1.12, 0]}>
-            <sphereGeometry args={[0.24, 10, 8]} />
-            <meshStandardMaterial color="#d5dde6" metalness={0.7} roughness={0.3} />
-          </mesh>
-        ))}
+        {/* Der Pinguin ist der Skin aus der Lobby, ohne Rüstung darüber (Tom, 08.12.2026: „der Charakter ist ab jetzt
+            der, den man aus der Lobby wählt“). Das Team zeigen Ring und Lebensbalken. */}
         {figur ? (
           <primitive object={figur} />
         ) : (
@@ -252,7 +236,7 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
     const sc = schild.current;
     const st = stange.current;
     if (!k || !g || !sn || !h || !sc || !st) return;
-    const liste = welt.current.vasallen;
+    const liste = welt.current.vasallen.filter((v) => zeige(welt.current, v));
     const n = Math.min(liste.length, VASALLEN_MAX);
     let schilde = 0;
     let stangen = 0;
@@ -685,7 +669,7 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
     rechts.setFromMatrixColumn(kamera.matrixWorld, 0);
     let n = 0;
     const setze = (e: Einheit, breit: number, hoch: number, dick: number, immer: boolean): void => {
-      if (e.tot || n >= BALKEN_MAX || (!immer && e.hp >= e.maxHp)) return;
+      if (e.tot || n >= BALKEN_MAX || (!immer && e.hp >= e.maxHp) || !zeige(w, e)) return;
       const f = Math.max(0, Math.min(1, e.hp / e.maxHp));
       stelle.quaternion.copy(kamera.quaternion);
       stelle.position.set(e.x, hoch, e.z);
@@ -706,6 +690,7 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);
     for (const v of w.vasallen) setze(v, 1.1, v.typ === 'belagerer' ? 2.9 : 2.0, 0.16, true);
     for (const m of w.mauern) setze(m, 3, 6.2, 0.26, true);
+    for (const p of w.posten) setze(p, 1.3, 3.1, 0.16, true);
     a.count = n;
     b.count = n;
     a.instanceMatrix.needsUpdate = true;

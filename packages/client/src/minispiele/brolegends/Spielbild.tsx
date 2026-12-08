@@ -17,7 +17,9 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, ZUSTAENDE, type Zustand, beschreibe, faehigkeit, optionen, reichweiteWort } from './kern/faehigkeiten';
-import { WAREN, WAREN_STUFEN, warenPreis, warenText } from './kern/laden';
+import { sieht } from './kern/blick';
+import { buschBei } from './kern/karte';
+import { POSTEN, WAREN, WAREN_STUFEN, warenPreis, warenText } from './kern/laden';
 import { abstand } from './kern/karte';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
 import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, teamKills, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
@@ -34,6 +36,8 @@ export interface Steuerung {
   wirke(platz: number, ziel: Zielangabe): void;
   lerne(platz: number, option: number): void;
   kaufe(ware: number): void;
+  kaufePosten(): void;
+  stellePosten(x: number, z: number): void;
 }
 
 const STICK_RADIUS = 56;
@@ -212,6 +216,14 @@ export function Spielbild({
     return f;
   };
 
+  /** Einen Wachposten ein paar Meter voraus stellen — dorthin, wohin der Pinguin schaut. */
+  const stellePosten = (): void => {
+    const h = held();
+    if (!laeuftRef.current || h.tot || h.posten <= 0) return;
+    klang.tipp();
+    steuerRef.current.stellePosten(h.x + Math.sin(h.rich) * 4, h.z + Math.cos(h.rich) * 4);
+  };
+
   const knopfTipp = (platz: number): void => {
     const h = held();
     if (!laeuft || h.tot) return;
@@ -369,6 +381,7 @@ export function Spielbild({
       if (k === '1' || k === '2' || k === '3') knopfTipp(Number(k) - 1);
       if (k === 'p') setPfad((x) => !x);
       if (k === 'b') setLaden((x) => !x);
+      if (k === '4') stellePosten();
       if (k === 'i') setInfo((x) => !x);
       if (k === 'escape') {
         zielEnde();
@@ -398,6 +411,8 @@ export function Spielbild({
   const zuViert = w.helden.length > 2;
   const offen = ladenOffen(h);
   const kaufbar = offen && h.waren.some((st) => st < WAREN_STUFEN && h.muenzen >= warenPreis(st));
+  // Im Busch und von keinem Gegner gesehen: Das soll man wissen.
+  const versteckt = !h.tot && buschBei(h.x, h.z) >= 0 && !w.gesehen[1 - team]!.has(h.id);
   const meine = zustaende(h);
   const kannLernen = (platz: number): boolean => h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2] && h.rang[platz]! < RANG_MAX;
 
@@ -575,6 +590,12 @@ export function Spielbild({
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 ? '' : undefined} onClick={() => setPfad(true)}>
             Pfad{h.punkte > 0 ? ` · ${h.punkte}` : ''}
           </button>
+          {/* Wachposten: stellt einen ein paar Meter voraus. Nur zu sehen, wenn einer in der Tasche ist. */}
+          {h.posten > 0 && (
+            <button type="button" className={stil.postenknopf} onClick={stellePosten} aria-label={`Wachposten stellen, ${h.posten} in der Tasche`}>
+              👁️<small>{h.posten}</small>
+            </button>
+          )}
           <button type="button" className={stil.ladenknopf} data-kaufbar={kaufbar ? '' : undefined} data-offen={offen ? '' : undefined} onClick={() => setLaden(true)} aria-label={`Laden, ${Math.floor(h.muenzen)} Münzen`}>
             🪙 {Math.floor(h.muenzen)}
           </button>
@@ -598,6 +619,7 @@ export function Spielbild({
               {h.drache > 0 && <em title="Drachenfeuer">🐉{h.drache}</em>}
               {h.yetiUhr > 0 && <em title="Yetikraft">💪{Math.ceil(h.yetiUhr)}</em>}
               {h.kaiserUhr > 0 && <em title="Kaiserpinguin">👑{Math.ceil(h.kaiserUhr)}</em>}
+              {versteckt && <em className={stil.versteckt}>🌿 Versteckt</em>}
               {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? h.bann : h[z]} />)}
             </span>
           </div>
@@ -605,7 +627,7 @@ export function Spielbild({
       )}
 
       {pfad && laeuft && !w.ausgang && <Pfad held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
-      {laden && laeuft && !w.ausgang && <Laden held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onZu={() => setLaden(false)} />}
+      {laden && laeuft && !w.ausgang && <Laden held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
       {info && laeuft && !w.ausgang && <Infokarte ich={h} alle={w.helden} onZu={() => setInfo(false)} />}
 
       {children}
@@ -714,7 +736,8 @@ function Zustandsmarke({ z, dauer }: { z: Zustand; dauer?: number }): React.JSX.
   );
 }
 
-function Laden({ held, offen, onKaufe, onZu }: { held: Held; offen: boolean; onKaufe: (ware: number) => void; onZu: () => void }): React.JSX.Element {
+function Laden({ held, offen, onKaufe, onPosten, onZu }: { held: Held; offen: boolean; onKaufe: (ware: number) => void; onPosten: () => void; onZu: () => void }): React.JSX.Element {
+  const postenGeht = offen && held.posten < POSTEN.tasche && held.muenzen >= POSTEN.preis;
   return (
     <div className={stil.pfad} role="dialog" aria-label="Laden">
       <header>
@@ -759,6 +782,22 @@ function Laden({ held, offen, onKaufe, onZu }: { held: Held; offen: boolean; onK
             </button>
           );
         })}
+        <button
+          type="button"
+          className={stil.karte}
+          data-geht={postenGeht ? '' : undefined}
+          data-meins={held.posten > 0 ? '' : undefined}
+          disabled={!postenGeht}
+          onClick={() => {
+            klang.tipp();
+            onPosten();
+          }}
+        >
+          <span className={stil.zeichen}>👁️</span>
+          <b>Wachposten</b>
+          <small>Hinstellen, wo du sehen willst — bis der Gegner ihn kaputt schlägt. {held.posten} von {POSTEN.tasche} in der Tasche.</small>
+          {held.posten >= POSTEN.tasche ? <em>Tasche voll</em> : <strong data-fehlt={held.muenzen < POSTEN.preis ? '' : undefined}>🪙 {POSTEN.preis}</strong>}
+        </button>
       </div>
     </div>
   );
@@ -872,13 +911,14 @@ function Minikarte({ welt, team }: { welt: React.RefObject<Welt>; team: number }
       }
       for (const n of w.nexus) if (!n.tot) punkt(n.x, n.z, 9, TEAMFARBE[n.team as 0 | 1], true);
       for (const m of w.monster) if (!m.tot) punkt(m.x, m.z, m.typ === 'drache' ? 7 : 4, m.typ === 'drache' ? '#a37bff' : '#f2c94c');
-      for (const v of w.vasallen) punkt(v.x, v.z, 2.6, TEAMFARBE[v.team as 0 | 1]);
-      for (const h of w.helden) if (!h.tot) punkt(h.x, h.z, 7, TEAMFARBE[h.team as 0 | 1], true);
+      for (const p of w.posten) if (sieht(w, team, p)) punkt(p.x, p.z, 3.4, '#ffe27a', true);
+      for (const v of w.vasallen) if (sieht(w, team, v)) punkt(v.x, v.z, 2.6, TEAMFARBE[v.team as 0 | 1]);
+      for (const h of w.helden) if (!h.tot && sieht(w, team, h)) punkt(h.x, h.z, 7, TEAMFARBE[h.team as 0 | 1], true);
     };
     male();
     const t = setInterval(male, 200);
     return () => clearInterval(t);
-  }, [grund, welt]);
+  }, [grund, team, welt]);
   // Team 0 sieht die Welt von der anderen Seite (Kamera): die Karte dreht sich mit, damit „oben“ der Gegner ist.
   return <canvas ref={leinwand} className={stil.mini} width={MINI_B * 2} height={MINI_H * 2} style={{ width: MINI_B, height: MINI_H, transform: team === 0 ? 'rotate(180deg)' : undefined }} aria-hidden="true" data-welt={`${BILD_X}x${BILD_Z}`} />;
 }

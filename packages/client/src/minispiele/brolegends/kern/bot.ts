@@ -12,9 +12,11 @@
  */
 
 import { faehigkeit, optionen, PLATZ_AB } from './faehigkeiten';
-import { WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { sieht } from './blick';
+import { POSTEN, WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, ladenOffen, lerne, weite, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, stellePosten, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -47,6 +49,8 @@ function mische(w: Welt, a: number[]): number[] {
 /** Einkaufen, wenn der Laden offen hat: reihum die billigste nächste Stufe, solange das Geld reicht. */
 function kaufeEin(w: Welt, h: Held, k: Botkopf): void {
   if (!ladenOffen(h)) return;
+  // Ein Wachposten für unterwegs, sobald das Geld auch noch für Ausrüstung reicht.
+  if (h.posten === 0 && w.zeit > 45 && h.muenzen >= POSTEN.preis + 120) kaufePosten(w, h);
   for (let runde = 0; runde < 8; runde += 1) {
     const stufe = Math.min(...h.waren);
     if (stufe >= WAREN_STUFEN || h.muenzen < warenPreis(stufe)) return;
@@ -68,15 +72,17 @@ function turmGefahr(w: Welt, h: Held, x: number, z: number): boolean {
   return false;
 }
 
+/** Auf ein Ziel zulaufen — um die Felsen des Dschungels herum (kern/pfad.ts). */
 function laufe(h: Held, x: number, z: number): void {
-  const dx = x - h.x;
-  const dz = z - h.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 0.6) {
+  if (Math.hypot(x - h.x, z - h.z) < 0.6) {
     h.eingabe.bx = 0;
     h.eingabe.bz = 0;
     return;
   }
+  const p = naechsterSchritt(h.x, h.z, x, z);
+  const dx = p.x - h.x;
+  const dz = p.z - h.z;
+  const d = Math.hypot(dx, dz) || 1;
   h.eingabe.bx = dx / d;
   h.eingabe.bz = dz / d;
 }
@@ -207,10 +213,13 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     return;
   }
   const anteil = h.hp / h.maxHp;
-  // Der Gegner, um den es geht: der nächste lebende gegnerische Pinguin.
+  // Der Gegner, um den es geht: der nächste lebende gegnerische Pinguin, den das Team sieht. Wen er nicht sieht
+  // (hinter Felsen, im Busch), für den gibt es keinen Plan — wie bei einem Menschen.
   const feinde = w.helden.filter((x) => x.team !== h.team);
-  const feind = feinde.filter((x) => !x.tot).sort((a, b) => abstand(h.x, h.z, a.x, a.z) - abstand(h.x, h.z, b.x, b.z))[0] ?? feinde[0]!;
-  const feindD = feind.tot ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
+  const feind = feinde.filter((x) => !x.tot && sieht(w, h.team, x)).sort((a, b) => abstand(h.x, h.z, a.x, a.z) - abstand(h.x, h.z, b.x, b.z))[0] ?? feinde[0]!;
+  const feindD = feind.tot || !sieht(w, h.team, feind) ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
+  // Wachposten stellen: vor den eigenen Türmen, wo noch keiner des Teams steht — am Rand zum Dschungel.
+  if (h.posten > 0 && Math.abs(h.z) < 16 && !w.posten.some((p) => p.team === h.team && abstand(p.x, p.z, h.x, h.z) < 18)) stellePosten(w, h, h.x * 0.6, h.z);
   const brunnen = BRUNNEN[h.team as Team];
 
   // 1. Rückzug

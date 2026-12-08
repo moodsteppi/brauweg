@@ -51,3 +51,9 @@ export const LOHN = {
 
 /** So nah am eigenen Brunnen hat der Laden offen. */
 export const LADEN_RADIUS = 20;
+
+/**
+ * Wachposten (Tom, 08.12.2026): im Laden kaufen, irgendwo hinstellen — dort sieht das Team, bis der Gegner ihn
+ * kaputt schlägt. Zwei passen in die Tasche, drei stehen je Pinguin zugleich.
+ */
+export const POSTEN = { preis: 70, tasche: 2, gestellt: 3, hp: 160, weite: 7, lohn: 30 } as const;

@@ -4,7 +4,8 @@ import { botSchritt, neuerBot } from './bot';
 import { FAEHIGKEITEN, optionen, PLATZ_AB } from './faehigkeiten';
 import { LOHN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
 import { TUERME } from './karte';
-import { type Held, type Welt, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, angreifbar, einheit, erzeugeWelt, heldMaxHp, heldSchaden, heldTempo, kaufe, ladenOffen, lerne, schade, schritt, wirke, wurfBereit, zustaende } from './welt';
+import { rechneSicht } from './blick';
+import { type Held, type Welt, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, angreifbar, einheit, erzeugeWelt, heldMaxHp, heldSchaden, heldTempo, kaufe, ladenOffen, lerne, schade, schritt, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
 
 const SPIELER = [
   { name: 'Anna', figur: 'basis', bot: true },
@@ -14,6 +15,22 @@ const SPIELER = [
 function neu(saat = 7): Welt {
   return erzeugeWelt(saat, [{ ...SPIELER[0] }, { ...SPIELER[1] }]);
 }
+
+/**
+ * Für Tests, die zwei Pinguine von Hand hinstellen: am Kartenrand (x = 22), wo weder Fels noch Busch steht,
+ * und ohne Türme — die würden sonst mitschießen.
+ */
+function neuFrei(): Welt {
+  const w = neu();
+  for (const t of w.tuerme) t.tot = true;
+  return w;
+}
+
+/** Wer von Hand versetzt wurde, wird erst nach dem nächsten Rechnen gesehen — hier vor jedem Wurf. */
+const wirke: typeof wirkeEcht = (w, ...rest) => {
+  rechneSicht(w);
+  return wirkeEcht(w, ...rest);
+};
 
 function laufe(w: Welt, sekunden: number, mitBots = false): void {
   const bots = mitBots ? w.helden.map(() => neuerBot(w)) : [];
@@ -93,7 +110,7 @@ describe('BroLegends: Pinguine', () => {
 describe('BroLegends: Fähigkeiten', () => {
   it('drei Plätze mit je fünf Optionen (mittel sechs); Mittel ab Stufe 3, Ult ab Stufe 5', () => {
     expect([0, 1, 2].map((p) => optionen(p).length)).toEqual([5, 6, 5]);
-    const w = neu();
+    const w = neuFrei();
     const h = w.helden[0];
     expect(lerne(w, h, 1, 0)).toBe(false);
     expect(lerne(w, h, 0, 2)).toBe(true);
@@ -108,13 +125,13 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it.each([0, 1, 2].flatMap((p) => optionen(p).map((_, o) => [p, o] as const)))('Platz %i Option %i wirkt und klingt ab', (platz, option) => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
     a.stufe = 9;
     a.punkte = 1;
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
-    b.x = 0;
+    b.x = 22;
     // Nah genug für den Flossenhieb, der nur um den Pinguin herum trifft.
     b.z = -26.5;
     expect(lerne(w, a, platz, option)).toBe(true);
@@ -134,24 +151,24 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it('Kombo: Der Blitz trifft härter, wenn der Zap vorher aufgeladen hat — und verbraucht die Ladung', () => {
-    const ohne = neu();
-    const mit = neu();
+    const ohne = neuFrei();
+    const mit = neuFrei();
     for (const w of [ohne, mit]) {
       const [a, b] = w.helden;
       a.stufe = 9;
       a.punkte = 2;
-      a.x = 0;
+      a.x = 22;
       a.z = -30;
-      b.x = 0;
+      b.x = 22;
       b.z = -25;
       lerne(w, a, 0, 0);
       lerne(w, a, 1, 0);
     }
-    wirke(mit, mit.helden[0], 0, { x: 0, z: -25, id: -1 });
+    wirke(mit, mit.helden[0], 0, { x: 22, z: -25, id: -1 });
     expect(mit.helden[1].geladen).toBeGreaterThan(0);
     const nachZap = mit.helden[1].hp;
-    wirke(mit, mit.helden[0], 1, { x: 0, z: -25, id: -1 });
-    wirke(ohne, ohne.helden[0], 1, { x: 0, z: -25, id: -1 });
+    wirke(mit, mit.helden[0], 1, { x: 22, z: -25, id: -1 });
+    wirke(ohne, ohne.helden[0], 1, { x: 22, z: -25, id: -1 });
     const blitzMit = nachZap - mit.helden[1].hp;
     const blitzOhne = ohne.helden[1].maxHp - ohne.helden[1].hp;
     expect(blitzMit).toBeCloseTo(blitzOhne * 1.6, 0);
@@ -159,13 +176,13 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it('Kombo: Gefrorene nehmen vom Riesenbrocken mehr, Brennende vom Grundangriff', () => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
     a.stufe = 9;
     a.punkte = 3;
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
-    b.x = 0;
+    b.x = 22;
     b.z = -25;
     lerne(w, a, 1, 2);
     lerne(w, a, 2, 0);
@@ -187,13 +204,13 @@ describe('BroLegends: Fähigkeiten', () => {
   it('das Glutfeld heilt den, der es geworfen hat', () => {
     // Zwei gleiche Welten, einmal mit Feld: Der Unterschied ist die Heilung des Felds, unabhängig von der Erholung von selbst.
     const hp = (mitFeld: boolean): number => {
-      const w = neu();
+      const w = neuFrei();
       const a = w.helden[0];
-      a.x = 0;
+      a.x = 22;
       a.z = -30;
       lerne(w, a, 0, 1);
       a.hp = 300;
-      if (mitFeld) wirke(w, a, 0, { x: 0, z: -29, id: -1 });
+      if (mitFeld) wirke(w, a, 0, { x: 22, z: -29, id: -1 });
       laufe(w, 2);
       return a.hp;
     };
@@ -204,18 +221,18 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it('die Eiswand steht 30 s, versperrt den Weg und lässt sich kaputt schlagen', () => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
     a.stufe = 3;
     a.punkte = 1;
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
     lerne(w, a, 1, 1);
-    wirke(w, a, 1, { x: 0, z: -25, id: -1 });
+    wirke(w, a, 1, { x: 22, z: -25, id: -1 });
     const wand = w.mauern[0]!;
     expect(wand.hp).toBe(400);
     // Der Gegner läuft dagegen und kommt nicht durch.
-    b.x = 0;
+    b.x = 22;
     b.z = -22;
     b.eingabe.bz = -1;
     laufe(w, 2);
@@ -230,7 +247,7 @@ describe('BroLegends: Fähigkeiten', () => {
     expect(w.mauern).toHaveLength(0);
     // Ohne Angriff verschwindet sie nach 30 s von selbst.
     a.abkling[1] = 0;
-    wirke(w, a, 1, { x: 0, z: -35, id: -1 });
+    wirke(w, a, 1, { x: 22, z: -35, id: -1 });
     b.eingabe.angriff = false;
     b.x = 20;
     b.z = 40;
@@ -241,18 +258,18 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it('das Eisloch: erst setzen, dann mit demselben Knopf zurückspringen', () => {
-    const w = neu();
+    const w = neuFrei();
     const a = w.helden[0];
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
     lerne(w, a, 0, 2);
-    expect(wirke(w, a, 0, { x: 3, z: -27, id: -1 })).toBe(true);
+    expect(wirke(w, a, 0, { x: 22, z: -27, id: -1 })).toBe(true);
     expect(w.felder.some((f) => f.art === 'anker')).toBe(true);
     a.x = -15;
     a.z = -5;
     laufe(w, 1.2);
     expect(wirke(w, a, 0, { x: 99, z: 99, id: -1 })).toBe(true);
-    expect(a.x).toBeCloseTo(3, 0);
+    expect(a.x).toBeCloseTo(22, 0);
     expect(a.z).toBeCloseTo(-27, 0);
     expect(w.felder.some((f) => f.art === 'anker')).toBe(false);
     // Jetzt erst läuft die volle Abklingzeit.
@@ -260,7 +277,7 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it('eine Fähigkeit auf eine Einheit braucht ein Ziel in Reichweite', () => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
     a.stufe = 3;
     lerne(w, a, 1, 2);
@@ -275,13 +292,13 @@ describe('BroLegends: Fähigkeiten', () => {
 /** Einen Pinguin mit einer Fähigkeit auf Rang 1 ausstatten, den Gegner in Wurfweite davor. */
 function mit(id: string): { w: Welt; a: Held; b: Held; platz: number } {
   const f = FAEHIGKEITEN.find((x) => x.id === id)!;
-  const w = neu();
+  const w = neuFrei();
   const [a, b] = w.helden;
   a.stufe = 9;
   a.punkte = 1;
-  a.x = 0;
+  a.x = 22;
   a.z = -30;
-  b.x = 0;
+  b.x = 22;
   b.z = -27;
   expect(lerne(w, a, f.platz, optionen(f.platz).indexOf(f))).toBe(true);
   return { w, a, b, platz: f.platz };
@@ -327,9 +344,9 @@ describe('BroLegends: Zustände', () => {
     const { w, a, b, platz } = mit('harpune');
     b.z = -12;
     laufe(w, 6);
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
-    b.x = 0;
+    b.x = 22;
     b.z = -12;
     expect(wirke(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
     laufe(w, 0.8);
@@ -506,11 +523,11 @@ describe('BroLegends: 2 gegen 2', () => {
 
 describe('BroLegends: Angriffsknopf', () => {
   it('ohne Knopf greift der Pinguin nur an, was in Reichweite steht; mit gehaltenem Knopf läuft er hin', () => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
-    b.x = 0;
+    b.x = 22;
     b.z = -20;
     laufe(w, 1);
     expect(a.z).toBe(-30);
@@ -524,7 +541,7 @@ describe('BroLegends: Angriffsknopf', () => {
 
 describe('BroLegends: Laden', () => {
   it('Münzen gibt es von selbst, für Vasallen, Monster und Kills', () => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
     expect(a.muenzen).toBe(LOHN.start);
     laufe(w, 10);
@@ -543,7 +560,7 @@ describe('BroLegends: Laden', () => {
   });
 
   it('gekauft wird nur am Stützpunkt (oder liegend), nur mit genug Münzen, höchstens vier Stufen', () => {
-    const w = neu();
+    const w = neuFrei();
     const a = w.helden[0];
     a.muenzen = 100;
     expect(kaufe(w, a, WARE.klinge)).toBe(false);
@@ -563,7 +580,7 @@ describe('BroLegends: Laden', () => {
   });
 
   it('jede Ware wirkt: Leben, Angriff, Panzer, Mantel, Tempo, Stab', () => {
-    const w = neu();
+    const w = neuFrei();
     const [a, b] = w.helden;
     a.muenzen = 99999;
     const leben = heldMaxHp(a);
@@ -583,9 +600,9 @@ describe('BroLegends: Laden', () => {
     // Der Stab verstärkt die eigenen Fähigkeiten.
     a.stufe = 9;
     a.punkte = 1;
-    a.x = 0;
+    a.x = 22;
     a.z = -30;
-    b.x = 0;
+    b.x = 22;
     b.z = -27;
     lerne(w, a, 0, 0);
     vorher = b.hp;

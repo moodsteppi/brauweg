@@ -3,7 +3,9 @@
  * Details"). Nichts hier rechnet mit: Es ist Schmuck um das Spiel herum.
  *
  * - **Meer** mit wandernden Schaumkronen, treibenden Eisschollen und Eisbergen rund um die Arena.
- * - **Tannen** wiegen sich, **Felsen** tragen Schneehauben, **Eiskristalle** im Dschungel pulsieren.
+ * - **Felsen, Büsche und das Gebirge** ringsum kommen aus dem Fels-Bausatz des Kartrennens (Bergwerk,
+ *   `/kart/berg/modelle/`, die leichten `_fern`-Fassungen) — Tom, 08.12.2026: „das bitte mit etablieren".
+ * - **Tannen** wiegen sich, **Eiskristalle** im Dschungel pulsieren.
  * - **Laternen** säumen die Lanes und flackern, **Banner** und **Brunnen** stehen an den Stützpunkten.
  * - **Schnee** fällt um die Kamera herum.
  *
@@ -12,9 +14,9 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AdditiveBlending, Box3, CanvasTexture, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D, RepeatWrapping, Vector3 } from 'three';
+import { AdditiveBlending, Box3, CanvasTexture, Color, type Group, type InstancedMesh, type Material, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, Object3D, RepeatWrapping, Vector3 } from 'three';
 
-import { BRUNNEN, HALB_X, HALB_Z, HINDERNISSE, LAGER, LANE_X, NEXUS, TUERME } from '../kern/karte';
+import { BRUNNEN, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, LANE_X, NEXUS, TUERME } from '../kern/karte';
 import { TEAMFARBE } from '../zielhilfe';
 import { useGlb } from './Einheiten';
 
@@ -164,12 +166,8 @@ function Meer(): React.JSX.Element {
 
 /** Tannen stehen auf den Hindernissen und als Saum am Rand der Scholle. */
 const BAEUME = [
-  ...HINDERNISSE.flatMap((h, i) =>
-    [0, 1, 2].map((j) => {
-      const w = i * 1.7 + j * 2.1;
-      return { x: h.x + Math.cos(w) * h.r * 0.45, z: h.z + Math.sin(w) * h.r * 0.45, gross: 3.3 + ((i * 7 + j * 3) % 5) * 0.35, dreh: w };
-    }),
-  ),
+  // Auf jedem dritten Felsen eine Tanne: Der Dschungel soll Wald sein, aber die Felswände sollen zu sehen bleiben.
+  ...HINDERNISSE.flatMap((h, i) => (i % 3 === 0 ? [{ x: h.x + Math.cos(i * 1.7) * h.r * 0.3, z: h.z + Math.sin(i * 1.7) * h.r * 0.3, gross: 3.4 + ((i * 7) % 5) * 0.4, dreh: i * 1.7 }] : [])),
   ...Array.from({ length: 44 }, (_, i) => {
     const seite = i % 2 === 0 ? -1 : 1;
     return { x: seite * (HALB_X + 1.4 + rausch(i, 21) * 1.6), z: -HALB_Z + (i / 44) * HALB_Z * 2 + rausch(i, 22) * 2, gross: 2.6 + rausch(i, 23) * 2.2, dreh: rausch(i, 24) * 6 };
@@ -198,30 +196,10 @@ function Wald(): React.JSX.Element {
     return r;
   }, [tanne]);
   const baumNetze = useRef<(InstancedMesh | null)[]>([]);
-  const felsen = useRef<InstancedMesh>(null);
-  const hauben = useRef<InstancedMesh>(null);
   const wehen = useRef<InstancedMesh>(null);
   const kristalle = useRef<InstancedMesh>(null);
   const kristalleLila = useRef<InstancedMesh>(null);
   useEffect(() => {
-    const f = felsen.current;
-    const h = hauben.current;
-    if (f && h) {
-      HINDERNISSE.forEach((o, i) => {
-        stelle.position.set(o.x, o.r * 0.28, o.z);
-        stelle.rotation.set(i * 0.7, i * 1.3, i * 0.4);
-        stelle.scale.set(o.r * 0.95, o.r * 0.6, o.r * 0.95);
-        stelle.updateMatrix();
-        f.setMatrixAt(i, stelle.matrix);
-        // Schneehaube: derselbe Brocken, flacher und ein Stück höher.
-        stelle.position.y = o.r * 0.55;
-        stelle.scale.set(o.r * 0.78, o.r * 0.3, o.r * 0.78);
-        stelle.updateMatrix();
-        h.setMatrixAt(i, stelle.matrix);
-      });
-      f.instanceMatrix.needsUpdate = true;
-      h.instanceMatrix.needsUpdate = true;
-    }
     const w = wehen.current;
     if (w) {
       for (let i = 0; i < WEHEN; i += 1) {
@@ -277,14 +255,6 @@ function Wald(): React.JSX.Element {
   });
   return (
     <>
-      <instancedMesh ref={felsen} args={[undefined, undefined, HINDERNISSE.length]} frustumCulled={false}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#8fa6b8" flatShading roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh ref={hauben} args={[undefined, undefined, HINDERNISSE.length]} frustumCulled={false}>
-        <icosahedronGeometry args={[1, 1]} />
-        <meshStandardMaterial color="#ffffff" flatShading roughness={0.8} />
-      </instancedMesh>
       <instancedMesh ref={wehen} args={[undefined, undefined, WEHEN]} frustumCulled={false}>
         <sphereGeometry args={[1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial color="#ffffff" roughness={0.9} />
@@ -307,6 +277,106 @@ function Wald(): React.JSX.Element {
           frustumCulled={false}
         />
       ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fels-Bausatz des Kartrennens: Felsen im Dschungel, Büsche, Gebirge
+// ---------------------------------------------------------------------------
+
+interface Stueck {
+  x: number;
+  z: number;
+  /** Größe je Achse; die Modelle des Bausatzes sind 1 hoch und stehen auf dem Boden. */
+  sx: number;
+  sy: number;
+  sz: number;
+  dreh: number;
+}
+
+/** Ein Modell des Bausatzes viele Male: ein Zeichenaufruf, egal wie oft. `ton` färbt den Sandstein zu Eisfels. */
+function Bausatz({ url, stuecke, ton }: { url: string; stuecke: readonly Stueck[]; ton?: string }): React.JSX.Element | null {
+  const vorlage = useGlb(url);
+  const teil = useMemo(() => {
+    let netz: Mesh | null = null;
+    vorlage?.traverse((o) => {
+      if (!netz && (o as Mesh).isMesh) netz = o as Mesh;
+    });
+    if (!netz) return null;
+    const m = (netz as Mesh).material as Material;
+    const material = m.clone() as MeshStandardMaterial;
+    if (ton && material.color) material.color = new Color(ton);
+    return { geometrie: (netz as Mesh).geometry, material };
+  }, [vorlage, ton]);
+  useEffect(() => () => teil?.material.dispose(), [teil]);
+  const netz = useRef<InstancedMesh>(null);
+  useEffect(() => {
+    const m = netz.current;
+    if (!m) return;
+    stuecke.forEach((p, i) => {
+      stelle.position.set(p.x, 0, p.z);
+      stelle.rotation.set(0, p.dreh, 0);
+      stelle.scale.set(p.sx, p.sy, p.sz);
+      stelle.updateMatrix();
+      m.setMatrixAt(i, stelle.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }, [stuecke, teil]);
+  if (!teil) return null;
+  return <instancedMesh ref={netz} args={[teil.geometrie, teil.material, stuecke.length]} frustumCulled={false} />;
+}
+
+/** Die Felsen des Dschungels, reihum aus drei Formen: Gruppe, Kuppe und — an jedem fünften — eine Nadel obendrauf. */
+const FELS_GRUPPEN: Stueck[] = [];
+const FELS_KUPPEN: Stueck[] = [];
+const FELS_NADELN: Stueck[] = [];
+HINDERNISSE.forEach((h, i) => {
+  const dreh = rausch(i, 61) * 6.3;
+  const hoch = h.r * (1.5 + rausch(i, 62) * 0.8);
+  // Etwas breiter als der Kreis, damit die Reihen wie eine Wand schließen.
+  const breit = (h.r * 2.25) / 1.6;
+  (i % 2 === 0 ? FELS_GRUPPEN : FELS_KUPPEN).push({ x: h.x, z: h.z, sx: breit, sy: hoch, sz: breit * 1.15, dreh });
+  if (i % 5 === 1) FELS_NADELN.push({ x: h.x + (rausch(i, 63) - 0.5) * 0.8, z: h.z + (rausch(i, 64) - 0.5) * 0.8, sx: h.r * 2.2, sy: hoch * 2.1, sz: h.r * 2.2, dreh });
+});
+
+/** Je Busch drei Stücke Buschrand über Kreuz — von oben ein runder, dichter Busch. */
+const BUSCH_STUECKE: Stueck[] = BUESCHE.flatMap((b, i) =>
+  [0, 1, 2].map((j) => ({ x: b.x, z: b.z, sx: (b.r * 2.1) / 5, sy: 1.5 + rausch(i * 3 + j, 65) * 0.4, sz: (b.r * 2.1) / 5 + 0.25, dreh: (j * Math.PI) / 3 + i })),
+);
+
+/** Das Gebirge: Felswände links und rechts der Scholle und hinter den Stützpunkten, dahinter höhere Zacken. */
+const GEBIRGE_BREIT: Stueck[] = [];
+const GEBIRGE_HOCH: Stueck[] = [];
+for (let i = 0; i < 20; i += 1) {
+  const z = -HALB_Z - 6 + (i / 19) * (HALB_Z * 2 + 12);
+  for (const seite of [-1, 1]) {
+    const k = i * 2 + (seite + 1) / 2;
+    GEBIRGE_BREIT.push({ x: seite * (HALB_X + 9.5 + rausch(k, 71) * 2), z: z + rausch(k, 72) * 2, sx: 5.2 + rausch(k, 73) * 1.6, sy: 9 + rausch(k, 74) * 5, sz: 6 + rausch(k, 75) * 2, dreh: seite * Math.PI * 0.5 + (rausch(k, 76) - 0.5) * 0.4 });
+    if (i % 2 === 0) GEBIRGE_HOCH.push({ x: seite * (HALB_X + 17 + rausch(k, 77) * 5), z: z + 3, sx: 12, sy: 22 + rausch(k, 78) * 12, sz: 12, dreh: rausch(k, 79) * 6 });
+  }
+}
+for (let i = 0; i < 8; i += 1) {
+  const x = -HALB_X - 4 + (i / 7) * (HALB_X * 2 + 8);
+  for (const seite of [-1, 1]) {
+    const k = 100 + i * 2 + (seite + 1) / 2;
+    GEBIRGE_BREIT.push({ x, z: seite * (HALB_Z + 11 + rausch(k, 71) * 2), sx: 5.4, sy: 10 + rausch(k, 74) * 5, sz: 6, dreh: (rausch(k, 76) - 0.5) * 0.4 });
+    if (i % 2 === 0) GEBIRGE_HOCH.push({ x: x + 3, z: seite * (HALB_Z + 19 + rausch(k, 77) * 4), sx: 12, sy: 24 + rausch(k, 78) * 12, sz: 12, dreh: rausch(k, 79) * 6 });
+  }
+}
+
+/** Eisfels: Der Sandstein des Bergwerks, kühl getönt — sonst stünde Wüste im Schnee. */
+const EISFELS = '#a9bfd4';
+
+function Felsen(): React.JSX.Element {
+  return (
+    <>
+      <Bausatz url="/kart/berg/modelle/felsgruppe_fern.glb" stuecke={FELS_GRUPPEN} ton={EISFELS} />
+      <Bausatz url="/kart/berg/modelle/felskuppe_fern.glb" stuecke={FELS_KUPPEN} ton={EISFELS} />
+      <Bausatz url="/kart/berg/modelle/felsnadel_fern.glb" stuecke={FELS_NADELN} ton={EISFELS} />
+      <Bausatz url="/kart/berg/modelle/buschrand_fern.glb" stuecke={BUSCH_STUECKE} />
+      <Bausatz url="/kart/berg/modelle/felswand_breit_fern.glb" stuecke={GEBIRGE_BREIT} ton={EISFELS} />
+      <Bausatz url="/kart/berg/modelle/felswand_hoch_fern.glb" stuecke={GEBIRGE_HOCH} ton="#c9d9e8" />
     </>
   );
 }
@@ -347,13 +417,8 @@ function Modelle({ url, hoehe, plaetze }: { url: string; hoehe: number; plaetze:
   );
 }
 
-/** Laternen links und rechts jeder Lane, in festen Abständen — nicht dort, wo ein Turm steht. */
-const LATERNEN: readonly Platz[] = [-1, 1].flatMap((sx) =>
-  [-44, -22, -6, 6, 22, 44].flatMap((z, i) => {
-    const innen = i % 2 === 0;
-    return [{ x: sx * (LANE_X + (innen ? -4.6 : 4.6)), z, dreh: 0 }];
-  }),
-);
+/** Laternen am äußeren Rand jeder Lane, in festen Abständen — innen stehen die Felsen des Dschungels. */
+const LATERNEN: readonly Platz[] = [-1, 1].flatMap((sx) => [-44, -27, -6, 6, 27, 44].map((z) => ({ x: sx * (LANE_X + 4.6), z, dreh: 0 })));
 const BANNER: readonly Platz[] = NEXUS.flatMap((n, team) => [-1, 1].map((sx) => ({ x: n.x + sx * 7.5, z: n.z + (team === 0 ? -1 : 1) * 3.5, dreh: team === 0 ? 0 : Math.PI })));
 const BRUNNEN_PLAETZE: readonly Platz[] = BRUNNEN.map((b) => ({ x: b.x, z: b.z, dreh: 0 }));
 const FAESSER: readonly Platz[] = TUERME.filter((t) => t.stufe === 1).map((t, i) => ({ x: t.x + (t.x < 0 ? -1 : 1) * 4.2, z: t.z + (t.team === 0 ? -1 : 1) * 2.5, dreh: i * 1.3 }));
@@ -479,6 +544,7 @@ export function Kulisse(): React.JSX.Element {
     <>
       <Meer />
       <Wald />
+      <Felsen />
       <Stuetzpunkte />
       <Schneefall />
     </>

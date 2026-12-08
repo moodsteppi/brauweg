@@ -85,6 +85,24 @@ describe('BroLegends: Funk', () => {
     expect({ x: w.helden[3]!.x, z: w.helden[3]!.z }).toEqual(d);
   });
 
+  it('Wachposten gehen durch den Funk, und der Gast stellt per Befehl', () => {
+    const w = neu(true);
+    const h = w.helden[1]!;
+    h.posten = 2;
+    const funk: number[][][] = [];
+    const gastgeber = new Gastgeber(1, { funke: () => undefined });
+    const gast = new Gast(1, { funke: (_z, _d, e) => void funk.push(e.map((x) => [...x])) });
+    const g = neu();
+    gast.stellePosten(h.x, h.z - 4);
+    gast.takt(g, 0.2);
+    gastgeber.empfange(w, 1, [h.x, h.z, 0, 0, 0, 0, -1, 0], funk.flat());
+    expect(w.posten).toHaveLength(1);
+    expect(h.posten).toBe(1);
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
+    expect(g.posten.map((p) => [p.id, p.team, p.von])).toEqual([[60, 1, h.id]]);
+    expect(g.helden[1]!.posten).toBe(1);
+  });
+
   it('der Gast kauft per Befehl, und der Gastgeber prüft Ort und Münzen', () => {
     const w = neu(true);
     const funk: number[][][] = [];
@@ -140,7 +158,8 @@ describe('BroLegends: Funk', () => {
     runde(3);
     expect(host.helden[1].wahl[0]).toBe(0);
     expect(gastWelt.helden[1].wahl[0]).toBe(0);
-    expect(gastWelt.helden[1].z).toBeLessThan(40);
+    // Vor der Basis liegt ein Felsbrocken: Weiter als bis dorthin kommt er geradeaus nicht.
+    expect(gastWelt.helden[1].z).toBeLessThan(45);
     expect(Math.abs(host.helden[1].z - gastWelt.helden[1].z)).toBeLessThan(1.5);
     // Der Gastgeber stellt sich davor; der Gast wirft, und beide sehen das Leben sinken.
     gastWelt.helden[1].eingabe.bz = 0;

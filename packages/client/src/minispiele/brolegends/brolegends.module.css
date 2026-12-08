@@ -394,6 +394,30 @@
   color: #ff9d8a !important;
 }
 
+.postenknopf {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  top: calc(max(8px, env(safe-area-inset-top)) + 204px);
+  min-width: 58px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid #ffe27a;
+  background: rgba(8, 22, 40, 0.78);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+.postenknopf small {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffe27a;
+}
+.staerkung em.versteckt {
+  background: #2f7d4a;
+  color: #eaffef;
+}
+
 /* ---- Infokarte: was der Gegner hat ---- */
 .gegner {
   position: absolute;

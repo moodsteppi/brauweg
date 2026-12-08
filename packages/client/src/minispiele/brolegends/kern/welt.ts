@@ -15,7 +15,8 @@
  */
 
 import { PLATZ_AB, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit } from './faehigkeiten';
-import { LADEN_RADIUS, LOHN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { rechneSicht, sieht } from './blick';
+import { LADEN_RADIUS, LOHN, POSTEN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type MonsterTyp, NEXUS, type Team, TUERME, abstand, wegVon } from './karte';
 
 // ---------------------------------------------------------------------------
@@ -142,6 +143,8 @@ export interface Held extends Einheit {
   /** Münzen für den Laden und die gekauften Stufen je Ware (kern/laden.ts, Index = Ware). */
   muenzen: number;
   waren: number[];
+  /** Wachposten in der Tasche (gekauft, noch nicht gestellt). */
+  posten: number;
   /** Spiegeleis: so lange prallt die nächste gegnerische Fähigkeit ab; `bannHeil` heilt dabei. */
   bann: number;
   bannHeil: number;
@@ -230,6 +233,15 @@ export interface Mauer extends Einheit {
   dauer: number;
 }
 
+/**
+ * Ein Wachposten: steht, wo er gestellt wurde, und sieht für sein Team — bis ein Gegner ihn kaputt schlägt.
+ * Kennungen 60–79.
+ */
+export interface Posten extends Einheit {
+  /** Kennung des Pinguins, der ihn gestellt hat. */
+  von: number;
+}
+
 export interface Feld {
   id: number;
   art: FeldArt;
@@ -299,6 +311,11 @@ export interface Welt {
   felder: Feld[];
   mauern: Mauer[];
   mauerNr: number;
+  posten: Posten[];
+  postenNr: number;
+  /** Je Team die Kennungen der Gegner, die es gerade sieht (kern/blick.ts); `sichtUhr` zählt bis zum nächsten Rechnen. */
+  gesehen: [Set<number>, Set<number>];
+  sichtUhr: number;
   ereignisse: Ereignis[];
   ereignisNr: number;
   naechsteId: number;
@@ -317,7 +334,7 @@ function grund(id: number, team: 0 | 1 | 2, x: number, z: number, r: number, hp:
 }
 
 /** Farben für `E.ring`. */
-export const RINGFARBEN = ['#c9a27a', '#d59bff', '#e8f7ff', '#7fe3ff', '#a9e4ff'] as const;
+export const RINGFARBEN = ['#c9a27a', '#d59bff', '#e8f7ff', '#7fe3ff', '#ffe27a'] as const;
 
 export interface Spielerangabe {
   name: string;
@@ -367,6 +384,7 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     yetiUhr: 0,
     muenzen: LOHN.start,
     waren: WAREN.map(() => 0),
+    posten: 0,
     bann: 0,
     bannHeil: 0,
     drache: 0,
@@ -406,6 +424,10 @@ export function erzeugeWelt(saat: number, spieler: readonly Spielerangabe[], kil
     felder: [],
     mauern: [],
     mauerNr: 0,
+    posten: [],
+    postenNr: 0,
+    gesehen: [new Set(), new Set()],
+    sichtUhr: 0,
     ereignisse: [],
     ereignisNr: 0,
     naechsteId: 100,
@@ -445,6 +467,7 @@ export function einheit(w: Welt, id: number): Einheit | null {
   if (id >= 10 && id < 18) return w.tuerme[id - 10] ?? null;
   if (id >= 20 && id < 20 + w.monster.length) return w.monster[id - 20] ?? null;
   if (id >= 40 && id < 60) return w.mauern.find((m) => m.id === id) ?? null;
+  if (id >= 60 && id < 80) return w.posten.find((p) => p.id === id) ?? null;
   for (const v of w.vasallen) if (v.id === id) return v;
   return null;
 }
@@ -454,6 +477,7 @@ export const istBau = (e: Einheit): boolean => e.id === 3 || e.id === 4 || (e.id
 export const istMonster = (e: Einheit): e is Monster => e.id >= 20 && e.id < 30;
 export const istVasall = (e: Einheit): e is Vasall => e.id >= 100;
 export const istMauer = (e: Einheit): e is Mauer => e.id >= 40 && e.id < 60;
+export const istPosten = (e: Einheit): e is Posten => e.id >= 60 && e.id < 80;
 
 /** Darf dieser Bau schon angegriffen werden? Außen immer, innen nach dem äußeren, der Nexus nach einem inneren Turm. */
 export function angreifbar(w: Welt, e: Einheit): boolean {
@@ -498,6 +522,40 @@ export function ladenOffen(h: Held): boolean {
   return h.tot || abstand(h.x, h.z, b.x, b.z) <= LADEN_RADIUS;
 }
 
+/** Einen Wachposten kaufen (in die Tasche). Gibt zurück, ob es ging. */
+export function kaufePosten(w: Welt, h: Held): boolean {
+  if (w.ausgang || !ladenOffen(h) || h.posten >= POSTEN.tasche || h.muenzen < POSTEN.preis) return false;
+  h.muenzen -= POSTEN.preis;
+  h.posten += 1;
+  melde(w, E.kauf, h.x, h.z, h.sitz, -1);
+  return true;
+}
+
+/** Einen Wachposten stellen: am Punkt, höchstens `POSTEN.weite` vom Pinguin. Der älteste eigene weicht, wenn es zu viele werden. */
+export function stellePosten(w: Welt, h: Held, x: number, z: number): boolean {
+  if (w.ausgang || h.tot || h.posten <= 0 || h.betaeubt > 0) return false;
+  let dx = x - h.x;
+  let dz = z - h.z;
+  const d = Math.hypot(dx, dz);
+  if (d > POSTEN.weite) {
+    dx = (dx / d) * POSTEN.weite;
+    dz = (dz / d) * POSTEN.weite;
+  }
+  const eigene = w.posten.filter((p) => p.von === h.id);
+  if (eigene.length >= POSTEN.gestellt) w.posten = w.posten.filter((p) => p !== eigene[0]);
+  const id = 60 + (w.postenNr % 20);
+  w.postenNr += 1;
+  w.posten = w.posten.filter((p) => p.id !== id);
+  const p: Posten = { ...grund(id, h.team, h.x + dx, h.z + dz, 0.6, POSTEN.hp), von: h.id };
+  // Nicht in einen Felsen: an den Rand schieben.
+  loese(w, p, true);
+  w.posten.push(p);
+  h.posten -= 1;
+  melde(w, E.ring, p.x, p.z, 3, 4);
+  rechneSicht(w);
+  return true;
+}
+
 /** Die nächste Stufe einer Ware kaufen. Gibt zurück, ob es ging. */
 export function kaufe(w: Welt, h: Held, ware: number): boolean {
   const stufe = h.waren[ware];
@@ -525,10 +583,11 @@ function* gegner(w: Welt, team: 0 | 1 | 2, mitMonstern: boolean): Generator<Einh
   if (mitMonstern) for (const m of w.monster) if (!m.tot) yield m;
 }
 
-/** Alle lebenden Gegner samt angreifbarer Bauten — für die Zielhilfe und den Angriffsknopf. */
+/** Alle lebenden Gegner, die das Team sieht, samt angreifbarer Bauten — für die Zielhilfe und den Angriffsknopf. */
 export function ziele(w: Welt, team: Team, mitBauten: boolean): Einheit[] {
-  const r = [...gegner(w, team, true)];
+  const r = [...gegner(w, team, true)].filter((e) => sieht(w, team, e));
   if (mitBauten) {
+    for (const p of w.posten) if (p.team !== team && !p.tot && sieht(w, team, p)) r.push(p);
     for (const t of w.tuerme) if (t.team !== team && angreifbar(w, t)) r.push(t);
     const n = w.nexus[1 - team]!;
     if (angreifbar(w, n)) r.push(n);
@@ -574,6 +633,13 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
   const team = teamVon(w, quelle);
   if (istMauer(e)) {
     melde(w, E.mauerFall, e.x, e.z, e.team);
+    return;
+  }
+  if (istPosten(e)) {
+    w.posten = w.posten.filter((p) => p !== e);
+    melde(w, E.mauerFall, e.x, e.z, e.team);
+    const q = einheit(w, quelle);
+    if (q && istHeld(q)) q.muenzen += POSTEN.lohn;
     return;
   }
   if (istVasall(e)) {
@@ -927,7 +993,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   let opfer: Einheit | null = null;
   if (f.zielart === 'einheit') {
     opfer = einheit(w, ziel.id);
-    if (!opfer || opfer.tot || opfer.team === h.team || istBau(opfer)) return false;
+    if (!opfer || opfer.tot || opfer.team === h.team || istBau(opfer) || istPosten(opfer) || !sieht(w, h.team, opfer)) return false;
     // Ein Meter Nachsicht: Das Ziel läuft, während der Finger tippt.
     if (abstand(h.x, h.z, opfer.x, opfer.z) > f.reichweite + opfer.r + 1) return false;
     dreheZu(h, opfer.x, opfer.z);
@@ -1120,7 +1186,7 @@ export function rutschLenken(h: Held, dt: number): void {
 function waehleZiel(w: Welt, h: Held): Einheit | null {
   const weit = HELD.reichweite;
   const gewaehlt = einheit(w, h.eingabe.zielId);
-  if (gewaehlt && !gewaehlt.tot && gewaehlt.team !== h.team && (!istBau(gewaehlt) || angreifbar(w, gewaehlt))) {
+  if (gewaehlt && !gewaehlt.tot && gewaehlt.team !== h.team && sieht(w, h.team, gewaehlt) && (!istBau(gewaehlt) || angreifbar(w, gewaehlt))) {
     if (weite(h.x, h.z, gewaehlt) <= weit + (h.eingabe.angriff ? NACHSETZEN : 0)) return gewaehlt;
   }
   // Mit gehaltenem Knopf zählt auch, was knapp außer Reichweite steht: Der Pinguin läuft hin (heldSchritt).
@@ -1131,7 +1197,7 @@ function waehleZiel(w: Welt, h: Held): Einheit | null {
     const d = weite(h.x, h.z, e);
     if (d > grenze) continue;
     // Der gegnerische Pinguin geht vor, Bauten und Eiswände kommen zuletzt — sonst schießt man auf den Turm, während man verprügelt wird.
-    const wert = d + (istHeld(e) ? -100 : istBau(e) || istMauer(e) ? 100 : 0);
+    const wert = d + (istHeld(e) ? -100 : istBau(e) || istMauer(e) ? 100 : istPosten(e) ? 50 : 0);
     if (wert < bestD) {
       bestD = wert;
       best = e;
@@ -1292,7 +1358,8 @@ function vasallZiel(w: Welt, v: Vasall): number {
   let bestD = Infinity;
   for (const e of gegner(w, v.team, false)) {
     const d = abstand(v.x, v.z, e.x, e.z) - e.r;
-    if (d < SICHT && d < bestD) {
+    // Wer im Busch steht und nicht gesehen wird, den greifen auch Vasallen nicht an.
+    if (d < SICHT && d < bestD && sieht(w, v.team, e)) {
       bestD = d;
       best = e.id;
     }
@@ -1501,6 +1568,12 @@ export function schritt(w: Welt, dt: number): void {
 function einSchritt(w: Welt, dt: number): void {
   if (w.ausgang) return;
   w.zeit += dt;
+  w.sichtUhr -= dt;
+  if (w.sichtUhr <= 0) {
+    // Zehnmal je Sekunde reicht: Niemand läuft in einer Zehntelsekunde aus dem Blick.
+    w.sichtUhr = 0.1;
+    rechneSicht(w);
+  }
   if (w.zeit >= w.naechsteWelle) {
     w.naechsteWelle += WELLE_TAKT;
     welle(w);
@@ -1519,6 +1592,7 @@ function einSchritt(w: Welt, dt: number): void {
     turmSchritt(w, t);
   }
   for (const n of w.nexus) uhren(n, dt);
+  for (const p of w.posten) uhren(p, dt);
   for (const m of w.monster) {
     uhren(m, dt);
     monsterSchritt(w, m, dt);

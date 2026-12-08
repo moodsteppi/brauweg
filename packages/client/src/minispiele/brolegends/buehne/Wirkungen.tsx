@@ -13,6 +13,7 @@ import { abstand } from '../kern/karte';
 import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
 import { klang } from '../klang';
 import { TEAMFARBE, type Zielhilfe } from '../zielhilfe';
+import { zeige } from './sichtbar';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -356,7 +357,7 @@ export function Kombomarken({ welt }: { welt: WeltRef }): React.JSX.Element {
     const w = welt.current;
     let n = 0;
     const setze = (e: Einheit, hoch: number): void => {
-      if (e.tot || n >= KOMBOMARKEN_MAX) return;
+      if (e.tot || n >= KOMBOMARKEN_MAX || !zeige(w, e)) return;
       const z = zustaende(e)[0];
       const f = z ? markenfarbe(z) : null;
       if (!f) return;

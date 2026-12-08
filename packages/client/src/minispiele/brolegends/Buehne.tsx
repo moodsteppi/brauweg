@@ -14,6 +14,8 @@ import { BILD_X, BILD_Z, maleKarte } from './kern/kartenbild';
 import type { Welt } from './kern/welt';
 import { Balken, Bauten, Monsterschar, Pinguine, Vasallen } from './buehne/Einheiten';
 import { Kulisse } from './buehne/Kulisse';
+import { Nebel, Wachposten } from './buehne/Sicht';
+import { setzeZuschauer } from './buehne/sichtbar';
 import { Blitze, Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
 import { Zustandsschilder } from './buehne/Zustandsschilder';
 import type { Zielhilfe } from './zielhilfe';
@@ -100,6 +102,8 @@ export function Buehne({
   onGeladen?: () => void;
 }): React.JSX.Element {
   const himmel = useMemo(() => new Color('#1d5f8f'), []);
+  // Für wen gezeichnet wird: Gegner außer Sicht bleiben unsichtbar (buehne/sichtbar.ts).
+  setzeZuschauer(ich % 2);
   return (
     <Canvas
       // Ohne Schatten und mit dpr höchstens 1,5: Die Bühne soll auf dem Handy 60 Bilder halten (wie Kart, G6).
@@ -121,7 +125,9 @@ export function Buehne({
       <Monsterschar welt={welt} />
       <Pinguine welt={welt} ich={ich} />
       <Felder welt={welt} />
+      <Nebel welt={welt} />
       <Mauern welt={welt} />
+      <Wachposten welt={welt} />
       <Blitze welt={welt} />
       <Kombomarken welt={welt} />
       <Geschosse welt={welt} />

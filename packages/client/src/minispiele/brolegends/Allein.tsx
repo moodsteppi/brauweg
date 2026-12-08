@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
-import { type Welt, erzeugeWelt, kaufe, lerne, schritt, teamKills, wirke } from './kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
 import stil from './brolegends.module.css';
@@ -116,6 +116,8 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
       wirke: (platz, ziel) => void wirke(welt.current, welt.current.helden[0]!, platz, ziel),
       lerne: (platz, option) => void lerne(welt.current, welt.current.helden[0]!, platz, option),
       kaufe: (ware) => void kaufe(welt.current, welt.current.helden[0]!, ware),
+      kaufePosten: () => void kaufePosten(welt.current, welt.current.helden[0]!),
+      stellePosten: (x, z) => void stellePosten(welt.current, welt.current.helden[0]!, x, z),
     }),
     [],
   );

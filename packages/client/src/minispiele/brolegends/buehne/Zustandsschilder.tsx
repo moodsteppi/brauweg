@@ -10,6 +10,7 @@ import { CanvasTexture, type Sprite, SRGBColorSpace } from 'three';
 
 import { ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { type Einheit, type Welt, istHeld, zustaende } from '../kern/welt';
+import { zeige } from './sichtbar';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -78,7 +79,7 @@ export function Zustandsschilder({ welt }: { welt: WeltRef }): React.JSX.Element
       const s = schilder.current[i];
       const e = alle[i];
       if (!s) continue;
-      const liste = e && !e.tot ? zustaende(e) : [];
+      const liste = e && !e.tot && zeige(w, e) ? zustaende(e) : [];
       s.visible = liste.length > 0;
       if (!e || liste.length === 0) continue;
       const stand = liste.join(',');

@@ -50,6 +50,28 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
   Rammschaden, betäubt kurz und beendet den Rutscher; Vasallen kegelt er um.
   Noch einmal tippen: aufstehen. Der mittlere Platz hat damit sechs
   Fähigkeiten.
+- **Dschungel mit Gassen** (Tom, 08.12.2026: „dichter, richtige Gassen,
+  teilweise richtig eng“): Felsreihen trennen ihn von den Lanes und teilen
+  ihn in Kammern (`HINDERNISSE` in `kern/karte.ts`, punktgespiegelt). Breite
+  Eingänge sind 4,5 m, enge Gassen 2 m. Der Bot findet seinen Weg über ein
+  Raster von 0,5 m (`kern/pfad.ts`).
+- **Sicht** (`kern/blick.ts`): Ein Team sieht nur, was im Umkreis seiner
+  Pinguine (13 m), Vasallen, Bauten und Wachposten liegt und nicht hinter
+  einem Felsen. Was es nicht sieht, zeichnet die Bühne nicht, die Minikarte
+  nicht, und es lässt sich nicht anvisieren — Flächenschaden trifft trotzdem.
+  Der Boden außerhalb der Sicht liegt im Nebel (`buehne/Sicht.tsx`). Bauten
+  und Monster sieht jeder immer.
+- **Büsche** (`BUESCHE`): Wer darin steht, ist unsichtbar, bis ein Gegner
+  oder dessen Wachposten im selben Busch steht (oder 2 m nah). Über dem
+  Lebensbalken steht dann „Versteckt“.
+- **Wachposten:** im Laden 70 Münzen, zwei passen in die Tasche, drei stehen
+  je Pinguin. Der Knopf mit dem Auge stellt einen 4 m voraus; er sieht 11 m
+  weit, bis der Gegner ihn kaputt schlägt (160 Leben, 30 Münzen Lohn).
+- **Der Pinguin ist der Skin aus der Lobby**, ohne Ritterrüstung darüber
+  (Tom, 08.12.2026). Ein 3D-Modell gibt es für die sechs Fahrer des
+  Kartrennens; jeder andere Skin zeigt den Start-Pinguin.
+- **Felsen, Büsche und Gebirge** kommen aus dem Fels-Bausatz des
+  Kartrennens (`/kart/berg/modelle/`, die `_fern`-Fassungen).
 - **Zustände** stehen als Wort über Pinguin und Monster, solange sie wirken
   (`ZUSTAENDE` in `kern/faehigkeiten.ts`, `buehne/Zustandsschilder.tsx`):
   Betäubt · Stumm · Festgefroren · Langsam · Schwach (−30 % Schaden) ·
@@ -181,6 +203,10 @@ Rundenlänge Bot gegen Bot: Median 11,6 Minuten (80 % zwischen 8,8 und
 - **2 gegen 2 ist online nicht mit echten Geräten gespielt**, nur per Test
   (Funk mit vier Pinguinen, mehrere Gäste) und solo mit drei Bots. „Gegner
   suchen“ bleibt 1 gegen 1; 2 gegen 2 geht über einen Tisch mit Code.
+- **Bilder je Sekunde mit der neuen Kulisse sind nicht gemessen** — Felsen,
+  Büsche und Gebirge bringen rund 250 000 Dreiecke dazu.
+- Mit Dschungel, Sicht und Wachposten (08.12.2026): 100 Duelle Bot gegen
+  Bot im Median 9,5 Minuten, 50 zu 50; 40 Runden 2 gegen 2 im Median 7,9.
 - **Der Rutscher ist nicht in der Balance-Messung** oben. 2 gegen 2 mit
   vier Bots, 60 Runden (08.12.2026): Median 7,9 Minuten (80 % zwischen 6,2
   und 11,1), 30 zu 30 Siege, 14 davon über den Nexus.
