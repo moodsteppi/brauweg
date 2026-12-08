@@ -123,7 +123,7 @@ describe('BroLegends: Fähigkeiten', () => {
     expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(false);
     laufe(w, 1.5);
     const f = optionen(platz)[option]!;
-    if (f.schaden[0] > 0) expect(b.hp).toBeLessThan(vorher);
+    if (f.schaden[0] > 0 && f.id !== 'eisloch') expect(b.hp).toBeLessThan(vorher);
     if (f.id === 'kaiser') expect(a.schild).toBeGreaterThan(0);
     if (f.id === 'eiswand') expect(w.mauern).toHaveLength(1);
     if (f.id === 'eisloch') expect(a.ankerUhr).toBeGreaterThan(0);

@@ -740,6 +740,8 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     h.z = h.ankerZ;
     loese(w, h, true);
     h.ankerUhr = 0;
+    // Das kalte Wasser tut gut: Der Rücksprung heilt (bei dieser Fähigkeit steht die Heilung im Feld `schaden`).
+    h.hp = Math.min(h.maxHp, h.hp + f.schaden[i]!);
     w.felder = w.felder.filter((x) => !(x.art === 'anker' && x.quelle === h.id));
     h.abkling[platz as 0 | 1 | 2] = f.abkling[i]!;
     melde(w, E.versetzt, h.x, h.z, h.sitz);

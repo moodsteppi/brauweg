@@ -67,6 +67,32 @@ Das Ende meldet jedes Gerät, das es sieht; der Server nimmt die erste
 Meldung und prüft nur die Form. **Das ist Vertrauen, kein Schutz** — für
 Trophäen in der Produktion reicht es nicht.
 
+## Balance, gemessen
+
+Zwei Bots gegeneinander, je Runde zufällige Fähigkeiten (08.12.2026). Die
+Zahl ist die Siegquote des Bots, der die Fähigkeit hatte — 50 % wäre
+ausgeglichen. Sie misst auch, wie gut der **Bot** eine Fähigkeit einsetzt:
+Das Eisloch nutzt er schlecht.
+
+| Fähigkeit | erste Messung (2600 Runden) | nach Korrektur (2000 Runden) |
+| --- | --- | --- |
+| Glutfeld | 73,8 % | 66,0 % |
+| Zap | 52,7 % | 57,2 % |
+| Brocken | 53,2 % | 56,1 % |
+| Blitz | 53,8 % | 55,5 % |
+| Frostschock | 54,1 % | 53,0 % |
+| Kaiserpinguin | 48,6 % | 47,1 % |
+| Lawine | 48,3 % | 46,8 % |
+| Eiswand | 41,6 % | 40,9 % |
+| Eisloch | 24,3 % | 27,2 % |
+
+Korrektur: Glutfeld mit weniger Schaden (30/42/54 je s) und Heilung
+(12/17/22 je s), eine Sekunde mehr Abklingzeit; Eisloch klingt schneller ab
+(12/10,5/9 s), und der Rücksprung heilt (70/105/140). Das Glutfeld ist damit
+immer noch die stärkste normale Fähigkeit, das Eisloch die schwächste.
+
+Rundenlänge Bot gegen Bot: Median 10,9 Minuten (80 % zwischen 8,0 und 14,6).
+
 ## Offen
 
 - **Nicht am Handy gemessen.** Die Bühne lief im Rechner-Browser; ob sie am
