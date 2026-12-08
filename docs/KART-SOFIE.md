@@ -278,3 +278,14 @@ Robin wollte nach der Probefahrt Leben an den Wänden: „ein Schild oder noch i
 - **Schilder** (`Schilder`, `public/kart/hof/schilder/*.webp`): „Sofies Hof“ steht groß im Westgiebel über der Hocheinfahrt, „Frische Milch“ über dem Remisentor und in der Stallgasse, „Tierarztpraxis“ ebenfalls im Stall.
   - Die Schrift ist gemalt und wurde freigestellt; sie liegt als Fläche mit `alphaTest` dicht vor der Wand. In einem Tripo-Modell würde Schrift zu Krakeln.
   - Das Milchschild hing zuerst neben dem Remisentor auf der Rampenseite, dort hat es die Dammmauer verdeckt.
+
+## 15. Cavaletti und Reitbahn (09.12.2026)
+
+Robin hatte die „eigene Schanze“ noch nicht gesehen, und an einer Stelle wurde der Boden „gelblich“ und war leer.
+
+- **Cavaletti.** Auf Sofies Hof (`welt === 'hof'`) zeichnet `Strassenbau.tsx` die Schanzen als Sandwall. Auf der Absprungkante liegt eine rot-weiße Stange auf zwei Holzkreuzen, die seitlich über den Wall hinausstehen. Daneben liegen je zwei Rundballen. Die Stange liegt auf der Kante, nicht darüber: Das Kart hebt sichtbar über sie ab und fährt nie hindurch. Die Physik ist unverändert (`schanzenMass`).
+- **Koppel.**
+  - Der Sandweg lief links und rechts in 9 breite Sandstreifen aus. Jetzt ist der Sandsaum nur noch 3,5 breit, dahinter beginnt die Wiese.
+  - Am Weg stehen Holzzäune (`strand` zählt wie `weide`), dahinter Pferde, Ponys und Esel (`herde(680, 830, …, 'strand')`).
+  - Innen in der Kurve liegt die **Reitbahn** (`REITBAHN` in `Hofwelt.tsx`): Sandviereck mit Zaun und Gattern, acht Hindernisse in zwei Reihen, Pferde und Ponys, Tränke, Trog, Eckfahnen, eine Tribüne als Richterstand und Heustapel.
+  - Die Bahnfläche wird danach als belegt gemerkt, damit Herden und Lückenfüller nicht hineinstreuen. Der Heuschober bei (280, 20) ist dafür entfallen.
