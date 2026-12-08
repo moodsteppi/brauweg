@@ -157,7 +157,18 @@ export interface Kart {
   schub: number;
   /** Wandkontakt im letzten Schritt: 0 frei, 1 schleift entlang, 2 gekracht. Nur für den Klang (klang.ts). */
   wand?: 0 | 1 | 2;
+  /**
+   * Seitlicher Stoß vom Rempeln (m/s in x und z), klingt in ~0,2 s ab (`rempeln` in rennen.ts). Getrennt von
+   * `tempo`/`fahrt`: Gerempelt wird quer zur Fahrt, ohne Dreher und ohne dass das Kart Tempo verliert.
+   */
+  stossX: number;
+  stossZ: number;
+  /** Seit wann zuletzt gerempelt (Sekunden, nur für Klang und Funken); 0 = gerade eben. */
+  rempelUhr: number;
 }
+
+/** So schnell klingt ein Rempel-Stoß ab (Zeitkonstante in Sekunden). */
+const STOSS_ABKLINGEN = 0.2;
 
 export const MAX = 24;
 export const BOOST_MAX = 33;
@@ -311,6 +322,9 @@ export function startKart(strecke: Strecke, platz: number, motor = 1, werte: Fah
     schub: 0,
     // Gleich mit anlegen: Kommt das Feld erst im ersten Schritt dazu, wechselt jedes Kart mitten im Rennen seine Form (V8).
     wand: 0,
+    stossX: 0,
+    stossZ: 0,
+    rempelUhr: 99,
   };
 }
 
@@ -406,6 +420,8 @@ export function rettungStarten(k: Kart, strecke: Strecke): void {
   driftEnde(k, false);
   const ziel = ortAufWeg(strecke, k.sicherS - 2, 0);
   k.rettung = RETTUNG;
+  k.stossX = 0;
+  k.stossZ = 0;
   k.rettungVon = { x: k.x, y: k.y, z: k.z };
   k.rettungNach = { x: ziel.x, y: ziel.y, z: ziel.z, rich: Math.atan2(ziel.tz, ziel.tx) };
   k.tempo = 0;
@@ -591,8 +607,13 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   if (k.drift !== 0) k.tempo *= 1 - 0.03 * dt;
 
   // --- Bewegen ---
-  k.x += Math.cos(k.fahrt) * k.tempo * dt;
-  k.z += Math.sin(k.fahrt) * k.tempo * dt;
+  // Der Rempel-Stoß schiebt quer dazu und klingt ab; die Wand unten hält ihn wie jede andere Bewegung auf.
+  k.x += Math.cos(k.fahrt) * k.tempo * dt + k.stossX * dt;
+  k.z += Math.sin(k.fahrt) * k.tempo * dt + k.stossZ * dt;
+  const abklingen = Math.exp(-dt / STOSS_ABKLINGEN);
+  k.stossX *= abklingen;
+  k.stossZ *= abklingen;
+  k.rempelUhr += dt;
 
   let fl = fahrLage(strecke, k, k.x, k.z);
   let l = fl.lage;
@@ -605,6 +626,12 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     const seite = Math.sign(l.quer);
     k.x -= -l.tz * seite * zuviel;
     k.z -= l.tx * seite * zuviel;
+    // Ein Rempler drückt nicht weiter in die Wand: Sonst klebte das Kart nach dem Stoß noch 0,2 s an ihr.
+    const hinein = (k.stossX * -l.tz + k.stossZ * l.tx) * seite;
+    if (hinein > 0) {
+      k.stossX -= -l.tz * seite * hinein;
+      k.stossZ -= l.tx * seite * hinein;
+    }
     const bahn = Math.atan2(l.tz, l.tx);
     // Die Wandrichtung, die der Fahrt am nächsten liegt — man kann auch rückwärts an der Wand entlang.
     const entlang = Math.abs(winkelDiff(k.fahrt, bahn)) <= Math.PI / 2 ? bahn : bahn + Math.PI;

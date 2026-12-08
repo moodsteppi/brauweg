@@ -131,7 +131,13 @@ const ROULETTE = 1.1;
 const FISCH_SCHUB = 1.3;
 const BALL_TEMPO = 44;
 const BALL_RUECK = 30;
-const BALL_LEBEN = 3;
+// 4,5 s statt 3 (09.12.2026, Robin: „die Range fühlt sich sehr kurz an“): rund 200 Strecke.
+const BALL_LEBEN = 4.5;
+/** Bis zu dieser Entfernung (und im Kegel `BALL_KEGEL` vor dem Ball) sucht der Schneeball ein Ziel. Bis 09.12.: 42. */
+const BALL_SUCHE = 70;
+const BALL_KEGEL = 0.7;
+/** Ein gefundenes Ziel hält er bis zu dieser Entfernung fest, auch wenn es kurz aus dem Kegel fährt. */
+const BALL_HALTEN = 90;
 const OEL_LEBEN = 25;
 const QUALLE_WEIT = 26;
 const QUALLE_FLUG = 0.8;
@@ -337,35 +343,72 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
     }
     switch (g.art) {
       case 'schneeball': {
-        // Zielhilfe: das nächste Kart vor einem im Kegel; sonst folgt er der Strecke.
+        // Zielhilfe (09.12.2026 überarbeitet): Robin fand die Interaktion „nicht clean“ und die Suche zu kurz. Der Ball
+        // sucht jetzt bis 70 weit, hält ein gefundenes Ziel fest (`ziel`) und lenkt umso schärfer, je näher er ihm
+        // kommt — vorher flog er oft knapp vorbei. Ohne Ziel folgt er der Strecke straff; vorher lenkte er höchstens
+        // 3,2 rad/s, kam bei 44 m/s um keine enge Kurve und verschwand an der Wand.
         let soll: number | null = null;
+        let scharf = 3.2;
         if (!g.rueck) {
-          let best = 42 * 42;
-          fahrer.forEach((o, j) => {
-            if (j === g.von || o.kart.rettung > 0) return;
-            const dx = o.kart.x - g.x;
-            const dz = o.kart.z - g.z;
-            const d2 = dx * dx + dz * dz;
-            const w = Math.atan2(dz, dx);
-            if (d2 < best && Math.abs(winkelDiff(w, g.rich)) < 0.55 && Math.abs(o.kart.y - g.y) < 4) {
-              best = d2;
-              soll = w;
-            }
-          });
+          const z = g.ziel >= 0 ? fahrer[g.ziel] : undefined;
+          if (z && z.kart.rettung <= 0 && (z.kart.x - g.x) ** 2 + (z.kart.z - g.z) ** 2 < BALL_HALTEN * BALL_HALTEN && Math.abs(z.kart.y - g.y) < 4) {
+            soll = Math.atan2(z.kart.z - g.z, z.kart.x - g.x);
+          } else {
+            g.ziel = -1;
+            let best = BALL_SUCHE * BALL_SUCHE;
+            fahrer.forEach((o, j) => {
+              if (j === g.von || o.kart.rettung > 0) return;
+              const dx = o.kart.x - g.x;
+              const dz = o.kart.z - g.z;
+              const d2 = dx * dx + dz * dz;
+              const w = Math.atan2(dz, dx);
+              if (d2 < best && Math.abs(winkelDiff(w, g.rich)) < BALL_KEGEL && Math.abs(o.kart.y - g.y) < 4) {
+                best = d2;
+                soll = w;
+                g.ziel = j;
+              }
+            });
+          }
+          if (g.ziel >= 0) {
+            const zk = fahrer[g.ziel]!.kart;
+            const d = Math.hypot(zk.x - g.x, zk.z - g.z);
+            // Nah am Ziel scharf nachlenken: Auf den letzten Metern entscheidet der Winkel über Treffer oder Vorbei.
+            scharf = d < 12 ? 9 : 5;
+          }
         }
         const fl = fahrLage(r.strecke, g, g.x, g.z);
         g.index = fl.haupt.index;
         g.neben = fl.neben;
-        if (soll === null && !g.rueck) soll = Math.atan2(fl.lage.tz, fl.lage.tx) - Math.max(-0.4, Math.min(0.4, fl.lage.quer * 0.06));
+        if (soll === null && !g.rueck) {
+          soll = Math.atan2(fl.lage.tz, fl.lage.tx) - Math.max(-0.4, Math.min(0.4, fl.lage.quer * 0.06));
+          scharf = 10;
+        }
         if (soll !== null) {
           const d = winkelDiff(soll, g.rich);
-          g.rich += Math.max(-3.2 * dt, Math.min(3.2 * dt, d));
+          g.rich += Math.max(-scharf * dt, Math.min(scharf * dt, d));
         }
         const v = g.rueck ? BALL_RUECK : BALL_TEMPO;
         g.x += Math.cos(g.rich) * v * dt;
         g.z += Math.sin(g.rich) * v * dt;
-        const l = fahrLage(r.strecke, g, g.x, g.z).lage;
-        if (Math.abs(l.quer) > querErlaubt(r.strecke, l.art, l.halb) || Math.abs(l.y + 0.7 - g.y) > 3) {
+        const lf = fahrLage(r.strecke, g, g.x, g.z);
+        const l = lf.lage;
+        const erlaubt = querErlaubt(r.strecke, l.art, l.halb);
+        // An einer Gabelung (`auchAnders`) liegt neben dem einen Weg der andere: Dort gibt es keine Wand.
+        if (Math.abs(l.quer) > erlaubt && !lf.auchAnders) {
+          // Fällt der Rand ab (Klippe, Wasser), ist er weg. An einer Wand prallt er ab und fliegt an ihr entlang
+          // weiter — vorher verschwand er dort einfach, und das sah aus, als bräche der Wurf ab.
+          if (randVon(l.art).faellt) {
+            g.leben = 0;
+            break;
+          }
+          const seite = Math.sign(l.quer);
+          const zuviel = Math.abs(l.quer) - erlaubt + 0.2;
+          g.x -= -l.tz * seite * zuviel;
+          g.z -= l.tx * seite * zuviel;
+          const bahn = Math.atan2(l.tz, l.tx);
+          g.rich = Math.abs(winkelDiff(g.rich, bahn)) <= Math.PI / 2 ? bahn : bahn + Math.PI;
+        }
+        if (Math.abs(l.y + 0.7 - g.y) > 3) {
           g.leben = 0;
           break;
         }
@@ -373,7 +416,7 @@ export function itemsSchritt(r: Rennen, dt: number, ansagen: (f: Fahrer, t: stri
         for (let j = 0; j < fahrer.length; j += 1) {
           if (j === g.von && g.alter < 0.6) continue;
           const o = fahrer[j]!;
-          if (nah(o.kart, g.x, g.y, g.z, 1.6 * TREFF)) {
+          if (nah(o.kart, g.x, g.y, g.z, 1.8 * TREFF)) {
             treffen(o, 'schneeball', ansagen);
             g.leben = 0;
             break;

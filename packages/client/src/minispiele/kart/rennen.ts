@@ -19,7 +19,7 @@
 import { botWahl, fahrwerte, STANDARD_WAHL, type Teilwahl } from './baukasten';
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
-import { type Eingabe, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
+import { type Eingabe, KART_HALB, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
 export type { Item } from './items';
@@ -329,6 +329,76 @@ export function teileSetzen(r: Rennen, i: number, wahl: Teilwahl): void {
 }
 
 /** Ein Takt. `eingabe` ist die des Spielers; `zuenden` = Item-Knopf in diesem Takt gedrückt. */
+/**
+ * Rempeln (Robin, 09.12.2026: „Kollision … wir entscheiden uns für eins“): Berühren sich zwei Karts, drücken sie
+ * einander seitlich weg. Wer schneller ist, Turbo hat oder schwerer ist, schiebt mehr und wird weniger geschoben.
+ * Kein Dreher, und niemand verliert Tempo — gerempelt wird quer, nicht gebremst.
+ *
+ * Online fährt jedes Gerät sein eigenes Kart (funk.ts), also rechnet jedes Gerät den Rempler nur für die Karts, die
+ * es selbst fährt: sein eigenes und (als Gastgeber) die Bots. Ein fernes Kart wird hier nie verschoben; sein Gerät
+ * sieht denselben Kontakt und schiebt es dort. So kommt der Stoß ohne Funk-Umweg sofort an, und keiner rechnet
+ * zweimal an einem Kart.
+ */
+/** Abstand der Kartmitten, ab dem sie sich berühren (zwei halbe Breiten plus etwas Länge, weil sie schräg kommen). */
+const REMPEL_ABSTAND = KART_HALB * 2.5;
+/** Höhenunterschied, ab dem zwei Karts aneinander vorbei (über- oder untereinander) fahren. */
+const REMPEL_HOEHE = 1;
+/** Seitlicher Stoß bei gleich starken Karts (m/s); der Stärkere gibt bis zum Doppelten ab. */
+const REMPEL_STOSS = 7;
+/** So lange zählt ein neuer Kontakt nicht als neuer Stoß (s) — sonst stieße ein Kart, das dranbleibt, in jedem Bild. */
+const REMPEL_PAUSE = 0.25;
+
+function wucht(k: Kart): number {
+  return (3 + Math.max(0, k.tempo)) * (k.boost > 0 ? 1.6 : 1) * k.werte.gewicht;
+}
+
+function rempeln(r: Rennen): void {
+  const n = r.fahrer.length;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      const a = r.fahrer[i]!;
+      const b = r.fahrer[j]!;
+      if (a.fern && b.fern) continue;
+      const ka = a.kart;
+      const kb = b.kart;
+      if (ka.rettung > 0 || kb.rettung > 0 || ka.kanone >= 0 || kb.kanone >= 0) continue;
+      if (Math.abs(ka.y - kb.y) > REMPEL_HOEHE) continue;
+      const dx = kb.x - ka.x;
+      const dz = kb.z - ka.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= REMPEL_ABSTAND * REMPEL_ABSTAND || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      const nx = dx / d;
+      const nz = dz / d;
+      const ueber = REMPEL_ABSTAND - d;
+      const wa = wucht(ka);
+      const wb = wucht(kb);
+      // Anteil, den jedes Kart nachgibt: Der Schwächere weicht mehr.
+      const anteilA = wb / (wa + wb);
+      const anteilB = wa / (wa + wb);
+      const neu = ka.rempelUhr > REMPEL_PAUSE && kb.rempelUhr > REMPEL_PAUSE;
+      const schieben = (k: Kart, richtung: number, anteil: number): void => {
+        // Auseinander, damit sie nicht ineinander stecken bleiben.
+        k.x += nx * richtung * ueber * anteil;
+        k.z += nz * richtung * ueber * anteil;
+        if (!neu) return;
+        // Der Stoß geht quer zur eigenen Fahrt: Auch wer von hinten getroffen wird, rutscht zur Seite statt nach
+        // vorn (ein Schubs nach vorn wäre ein Geschenk für den, der vorne fährt).
+        const qx = -Math.sin(k.fahrt);
+        const qz = Math.cos(k.fahrt);
+        const seit = (nx * qx + nz * qz) * richtung;
+        const seite = Math.abs(seit) < 0.05 ? (k === ka ? -1 : 1) : Math.sign(seit);
+        const staerke = REMPEL_STOSS * 2 * anteil * Math.max(0.45, Math.abs(seit));
+        k.stossX += qx * seite * staerke;
+        k.stossZ += qz * seite * staerke;
+        k.rempelUhr = 0;
+      };
+      if (!a.fern) schieben(ka, -1, anteilA);
+      if (!b.fern) schieben(kb, 1, anteilB);
+    }
+  }
+}
+
 export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt: number): void {
   const vorher = r.zeit;
   r.zeit += dt;
@@ -440,6 +510,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     }
   });
 
+  rempeln(r);
   itemsSchritt(r, dt, ansagen);
 
   // Falsche Richtung: Bewegungsrichtung (rückwärts zählt umgekehrt) gegen die Richtung der Hauptstrecke an
