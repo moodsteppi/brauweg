@@ -239,11 +239,20 @@
 .ko-alles li[data-stufe='episch'] { border-color: #b46cff; }
 .ko-alles li[data-stufe='legendaer'] { border-color: #ffcf4a; }
 .ko-alles-bild {
+  position: relative;
   width: 64px;
   height: 64px;
-  display: grid;
-  place-items: center;
+  flex: none;
 }
+/* Das Bild liegt absolut im festen 64er-Feld: Als Rasterkind wuchs eine hohe
+   Boost-Karte (2:3) über ihr Feld hinaus und legte sich über Wert und Name
+   („das sieht noch komisch aus", Robin, 08.12.2026). */
+.ko-alles-bild > img,
+.ko-alles-bild > .markt-bild {
+  position: absolute;
+  inset: 0;
+}
+.ko-alles li[data-art='boost'] .ko-alles-bild { width: 48px; height: 72px; }
 .ko-alles strong {
   font-size: 13px;
   line-height: 1.15;
@@ -424,6 +433,8 @@
 .ko-fund[data-art='boost'] .ko-fund-bild { width: 30%; aspect-ratio: 2 / 3; }
 .ko-fund-bild > img:first-child,
 .ko-fund-bild > .markt-bild {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
