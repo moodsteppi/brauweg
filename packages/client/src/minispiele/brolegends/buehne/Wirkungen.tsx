@@ -334,7 +334,8 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
       pfeil.current.visible = an && z.zielart === 'richtung' && z.gezielt;
       const breit = z.id === 'lawine' ? 4.4 : z.id === 'rutscher' ? 2.6 : 1.4;
       pfeil.current.position.set(h.x + dx * (z.reichweite / 2), 0.11, h.z + dz * (z.reichweite / 2));
-      pfeil.current.rotation.set(-Math.PI / 2, 0, -Math.atan2(dx, dz));
+      // Die Fläche liegt nach der Drehung um X mit ihrer Längsseite auf −z; +π dreht sie in die Zielrichtung.
+      pfeil.current.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz) + Math.PI);
       pfeil.current.scale.set(breit, z.reichweite, 1);
     }
     const punkt = an && z.zielart === 'punkt' && z.gezielt;
@@ -346,7 +347,8 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
     if (mauer.current) {
       mauer.current.visible = punkt && z.id === 'eismauer';
       mauer.current.position.set(h.x + dx * weit, 0.11, h.z + dz * weit);
-      mauer.current.rotation.set(-Math.PI / 2, 0, -Math.atan2(dx, dz));
+      // Quer zur Zielrichtung, wie die Mauer selbst (kern/welt.ts, `eismauer`).
+      mauer.current.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz));
       mauer.current.scale.set(z.radius * 2, 1.4, 1);
     }
     const m = marken.current;
