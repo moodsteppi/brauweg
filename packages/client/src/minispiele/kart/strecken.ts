@@ -718,7 +718,9 @@ export const FUSSBALLPLATZ = { ...sf(-272, 6), laenge: 62, breite: 40, y: 1.9 } 
  * Wagenremise. Robin (08.12.2026): „Bahn trennt sich auf 2 Höhen und kommt dann wieder zusammen … man kann unten und
  * oben wo reinfahren“ — oben über Rampe, Heuboden und Lukensprung, unten durch die Remise; beide enden im Kuhstall.
  */
-export const BERGSCHEUNE = { x0: 146 * SF_MASS, x1: 256 * SF_MASS, z: -234 * SF_MASS, breit: 34 * SF_MASS, boden: 14 } as const;
+// 38 breit: Am Westgiebel liegen Hocheinfahrt (Rampe mit Dammmauer) und Remisentor nebeneinander, und bei 34
+// stand entweder die Nordwand in der Rampe oder die Dammmauer in der Remise (Strahltest 08.12.).
+export const BERGSCHEUNE = { x0: 146 * SF_MASS, x1: 256 * SF_MASS, z: -235 * SF_MASS, breit: 38 * SF_MASS, boden: 14 } as const;
 export const KUHSTALL = { x0: 256 * SF_MASS, x1: 382 * SF_MASS, z: -232 * SF_MASS, breit: 22 * SF_MASS, boden: HOFEBENE } as const;
 
 const SF_ROH: Stuetze[] = [
@@ -735,8 +737,10 @@ const SF_ROH: Stuetze[] = [
   { x: 70, z: -248, breite: 13, art: 'weg' },
   { x: 96, z: -258, y: 9.4 },
   { x: 120, z: -260, y: 11.6 },
-  { x: 140, z: -254, y: 13.4 },
-  { x: 152, z: -244, y: 14 },
+  // Die letzten beiden Punkte liegen so, dass die Bahn mittig durch die Hocheinfahrt kommt: Vorher querte sie
+  // den Westgiebel schräg an der Nordecke, und die Scheunenwand ragte gut einen Meter in die Fahrspur (Strahltest 08.12.).
+  { x: 137, z: -249, y: 13.4 },
+  { x: 151, z: -241, y: 14 },
   // D Heuboden: innen, S-Kurve zwischen den Heustapeln, genau über der Remise.
   { x: 164, z: -238, breite: 12, art: 'scheune' },
   { x: 184, z: -229 },
@@ -883,14 +887,17 @@ export const SOFIES_HOF: Streckenplan = {
       // Oben ist man mit Rampen-Turbo und Trick-Landung etwas schneller.
       punkte: (
         [
-          { x: 44, z: -231, y: HOFEBENE },
-          { x: 72, z: -233 },
-          { x: 104, z: -234 },
-          { x: 132, z: -234 },
-          { x: 152, z: -234, art: 'scheune' },
-          { x: 184, z: -234 },
-          { x: 216, z: -234 },
-          { x: 246, z: -233 },
+          // Bis zur Gabelung der Rampe noch Hofpflaster: Begann die Erde schon an der Teilung, lag sie als
+          // breiter oranger Keil mitten auf dem Pflaster (Rundgang 08.12.).
+          { x: 44, z: -231, y: HOFEBENE, art: 'platz' },
+          // Die Remise liegt im Süden der Scheune, damit die Dammmauer der Rampe nördlich davon Platz hat.
+          { x: 72, z: -231, art: 'weg' },
+          { x: 104, z: -227 },
+          { x: 132, z: -225 },
+          { x: 152, z: -225, art: 'scheune' },
+          { x: 184, z: -226 },
+          { x: 216, z: -228 },
+          { x: 246, z: -231 },
           { x: 272, z: -232 },
           { x: 292, z: -232 },
         ] satisfies Stuetze[]

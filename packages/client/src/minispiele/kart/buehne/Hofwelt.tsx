@@ -414,7 +414,15 @@ function bauten(strecke: Strecke): Bauten {
   const rem = querschnitt(unten, S.x0, HOFEBENE);
   const hoch = querschnitt(oben, S.x0 + 6, S.boden);
   const torRemise = { z0: rem.z - rem.halb - 1.2, z1: rem.z + rem.halb + 1.2, y0: HOFEBENE - 1, y1: DECK_UNTEN };
-  const torHoch = { z0: hoch.z - hoch.halb - 1.6, z1: hoch.z + hoch.halb + 1.6, y0: S.boden - 0.6, y1: SCHEUNE_TRAUFE - 1 };
+  // Die Rampe kommt leicht schräg herein: Das Tor muss die Fahrbahn vor UND hinter dem Giebel umfassen, sonst
+  // bleibt an der Nordseite ein Wandstück in der Spur stehen (Strahltest 08.12.).
+  const hochVor = querschnitt(oben, S.x0 - 3, S.boden - 0.6);
+  const torHoch = {
+    z0: Math.min(hoch.z - hoch.halb, hochVor.z - hochVor.halb) - 1.6,
+    z1: Math.max(hoch.z + hoch.halb, hochVor.z + hochVor.halb) + 1.6,
+    y0: S.boden - 0.6,
+    y1: SCHEUNE_TRAUFE - 1,
+  };
   for (const g of torwand(S.x0, D, sz0, sz1, HOFEBENE - 1, S.boden, [torRemise])) stein.push(g);
   for (const g of torwand(S.x0, D, sz0, sz1, S.boden, SCHEUNE_TRAUFE, [torHoch])) holz.push(g);
   holz.push(giebel(S.x0, D, sz0, sz1, SCHEUNE_TRAUFE, SCHEUNE_FIRST));
