@@ -682,7 +682,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   stelle('traenke', 362, -40, 1.1, 1.8, zu(-1, 0), 2.5);
   // Schafe und Ziegen am Hang zwischen den Serpentinen.
   streue('schaf', 12, -310, -205, -165, -25, 1.4, 1.1);
-  streue('ziege', 4, -230, -195, -170, -120, 1.4, 1);
+  // Die Ziegen stehen im Modell auf einem Strohballen — die Höhe zählt ihn mit.
+  streue('ziege', 4, -230, -195, -170, -120, 2.1, 1.1);
   // Schweine am Misthaufen hinter dem Stall, Hühner um die Hühnermobile.
   streue('sau', 2, 342, 362, -232, -212, 1.2, 1.4);
   for (const [hx, hz] of [[250, -140], [120, -40]] as const) streue('huhn', 6, hx - 9, hx + 9, hz - 9, hz + 9, 0.75, 0.5, 2);
@@ -739,8 +740,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
       }
     }
   }
-  /* Storchennest auf dem Wohnhaus-First (das Modell bringt seinen eigenen Mast mit, wenn es einen hat). */
-  if (fuss.storchennest && fuss.bauernhaus) setze('storchennest', { x: -32, y: -186, boden: boden.hoehe(-32, -186) + 15.5, mass: 2.2, dreh: 30 });
+  /* Storchennest auf dem Wohnhaus: Das Modell bringt seinen Backsteinschornstein mit, der Fuß versinkt im Dach. */
+  if (fuss.storchennest && fuss.bauernhaus) setze('storchennest', { x: -32, y: -186, boden: boden.hoehe(-32, -186) + 12.5, mass: 4, dreh: 30 });
 
   /* Obstgarten: Reihen von Bäumen beidseits des Wegs im Westen. */
   for (let x = -230; x < -40; x += 12) {
