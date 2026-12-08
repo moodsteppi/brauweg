@@ -147,6 +147,8 @@ export interface Kart {
   turboFeld: number;
   /** Wurde gerade ein Schub ausgelöst (Drift, Feld, Trick)? Nur für Klang und Funken, die Bühne setzt zurück. */
   schub: number;
+  /** Wandkontakt im letzten Schritt: 0 frei, 1 schleift entlang, 2 gekracht. Nur für den Klang (klang.ts). */
+  wand?: 0 | 1 | 2;
 }
 
 export const MAX = 24;
@@ -433,6 +435,7 @@ function kanonenFlug(k: Kart, strecke: Strecke, dt: number, zeit: number): void 
 
 /** Ein Schritt. `zeit` ist die Rennzeit (für die Zielankunft); ändert `k` an Ort und Stelle. */
 export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zeit = 0): void {
+  k.wand = 0;
   // --- Rettungsmöwe: solange sie trägt, steuert niemand ---
   if (k.rettung > 0) {
     k.rettung = Math.max(0, k.rettung - dt);
@@ -590,6 +593,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       k.tempo *= 1 - Math.sin(einfall) * 0.8;
       k.tempo = Math.sign(k.tempo) * Math.max(0, Math.abs(k.tempo) - SCHLEIF_REIBUNG * dt);
       if (einfall > 0.25) driftEnde(k, false);
+      k.wand = 1;
     } else {
       // Krachen: fast stehen, ein Stück zurückfedern und die Nase halb zur Wand drehen, damit man
       // ohne Rückwärtsgang wieder wegkommt (im Stand lenkt das Kart kaum, siehe `griff`).
@@ -600,6 +604,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       if (k.tempo >= 0) k.rich = entlang + winkelDiff(k.rich, entlang) * 0.5;
       k.fahrt = entlang;
       driftEnde(k, false);
+      k.wand = 2;
     }
     fl = fahrLage(strecke, k, k.x, k.z);
     l = fl.lage;
