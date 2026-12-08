@@ -23,6 +23,7 @@
  */
 
 import { holeEinstellungen, musikAn } from '../../klang';
+import { hupZaehler } from './hupe';
 import { rundeVon, stufe } from './physik';
 import type { Item } from './items';
 import type { Fahrer, Rennen } from './rennen';
@@ -46,11 +47,89 @@ export function klangWecken(): void {
 
 type Wandart = 'stroh' | 'fels' | 'holz' | 'wolke';
 
+/**
+ * Blech für Ansagen und Fanfaren: Sägezahn durch einen Tiefpass, der beim Anblasen aufgeht — so klingt es nach
+ * Trompete statt nach Piepser. Zwei leicht verstimmte Stimmen machen es breiter.
+ */
+function blech(frequenz: number, dauer: number, laut: number, verz = 0): void {
+  const k = weg.ktx;
+  if (!k || !weg.sfx || laut <= 0) return;
+  const t = k.currentTime + verz;
+  const f = k.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 2;
+  f.frequency.setValueAtTime(frequenz * 1.2, t);
+  f.frequency.exponentialRampToValueAtTime(Math.min(9000, frequenz * 5), t + 0.05);
+  f.frequency.exponentialRampToValueAtTime(Math.min(6000, frequenz * 3), t + Math.max(0.08, dauer));
+  const g = k.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(laut, t + 0.025);
+  g.gain.setValueAtTime(laut * 0.8, t + Math.max(0.03, dauer - 0.06));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dauer + 0.08);
+  f.connect(g).connect(weg.sfx);
+  for (const v of [0.996, 1.004]) {
+    const o = k.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(frequenz * v, t);
+    o.connect(f);
+    o.start(t);
+    o.stop(t + dauer + 0.1);
+  }
+}
+
+/** Pauke für Fanfaren: tiefer Sinus mit Fall, dazu ein Schlag Rauschen. */
+function pauke(frequenz: number, verz: number, laut = 0.3): void {
+  ton(frequenz, 0.5, laut, 'sine', verz, frequenz * 0.8);
+  rausch(0.08, laut * 0.4, 'lowpass', 900, verz);
+}
+
+/** Wie ein Ziel klingt: Sieg, Mittelfeld oder hinten (aber freundlich). */
+export type Zielart = 'sieg' | 'mitte' | 'hinten';
+
+/** Platz 1 ist der Sieg, bis zur vorderen Hälfte Mittelfeld, dahinter „hinten“. Allein im Rennen: Sieg. */
+export function zielArt(platz: number, fahrer: number): Zielart {
+  if (platz <= 1) return 'sieg';
+  return platz <= Math.max(2, Math.ceil(fahrer / 2)) ? 'mitte' : 'hinten';
+}
+
+/**
+ * Hupe je Motor (09.12.2026): Zwei Töne zugleich wie eine echte Autohupe, je Motor andere — der Traktor tief und
+ * lang, der Flitzer hell, das Zweitakt-Mofa zweimal kurz, die Turbine gleitet nach oben.
+ */
+const HUPEN: Record<string, { toene: readonly number[]; dauer: number; welle: OscillatorType; mal?: number; gleit?: number }> = {
+  flitzer: { toene: [740, 932], dauer: 0.3, welle: 'square' },
+  zweitakt: { toene: [880, 1109], dauer: 0.12, welle: 'square', mal: 2 },
+  bollern: { toene: [370, 466], dauer: 0.45, welle: 'sawtooth' },
+  renner: { toene: [523, 659], dauer: 0.32, welle: 'sawtooth' },
+  traktor: { toene: [233, 294], dauer: 0.6, welle: 'sawtooth' },
+  turbine: { toene: [988, 1245], dauer: 0.35, welle: 'triangle', gleit: 1.25 },
+};
+
 export const KLANG = {
-  ampel: () => ton(523, 0.22, 0.25, 'square'),
+  /**
+   * Countdown: ein Ton je Sekunde, `rest` Sekunden vor dem Start. Wie lang der Countdown ist, entscheidet das Rennen
+   * (`COUNTDOWN`, ab 09.12.2026 fünf) — die letzten drei klingen voll, die davor leiser und tiefer, damit man hört,
+   * wann es ernst wird.
+   */
+  zaehlen: (rest: number) => {
+    if (rest > 3) {
+      ton(392, 0.16, 0.16, 'square');
+      return;
+    }
+    ton(523, 0.22, 0.25, 'square');
+    ton(1047, 0.12, 0.05, 'sine');
+  },
+  ampel: () => KLANG.zaehlen(3),
   los: () => {
     ton(1047, 0.5, 0.25, 'square');
     ton(1568, 0.5, 0.1, 'triangle');
+    blech(523, 0.45, 0.06);
+  },
+  /** Hupen mit dem Klang des Motors; `laut` fällt mit dem Abstand. */
+  hupe: (motor: string, laut = 1) => {
+    const h = HUPEN[motor] ?? HUPEN.flitzer!;
+    for (let m = 0; m < (h.mal ?? 1); m += 1)
+      for (const f of h.toene) ton(f, h.dauer, 0.09 * laut, h.welle, m * (h.dauer + 0.06), h.gleit ? f * h.gleit : undefined);
   },
   /** Drift-Stufe erreicht: blau, orange, lila — immer höher. */
   stufe: (s: number) => {
@@ -193,17 +272,60 @@ export const KLANG = {
     ton(2400, 0.2, 0.12, 'sine', 0, 1200);
     rausch(0.15, 0.15, 'highpass', 4000);
   },
-  runde: () => {
-    ton(784, 0.15, 0.16, 'triangle');
-    ton(1047, 0.3, 0.16, 'triangle', 0.15);
+  /**
+   * „Runde 2“: so viele helle Tupfer, wie die Runde zählt, dann ein Quartsprung nach oben. Eine Sprachansage aus
+   * der Sprachausgabe des Geräts klang je Handy anders und blechern (09.12.2026) — die Zahl steht ohnehin groß im Bild.
+   */
+  runde: (n = 2) => {
+    const tupfer = Math.max(1, Math.min(9, n));
+    for (let i = 0; i < tupfer; i += 1) ton(1319, 0.07, 0.12, 'triangle', i * 0.1);
+    const nach = tupfer * 0.1 + 0.05;
+    ton(784, 0.15, 0.16, 'triangle', nach);
+    ton(1047, 0.3, 0.16, 'triangle', nach + 0.15);
   },
+  /** „Letzte Runde!“: Blechfanfare „ta-ta-ta taaa“ mit Wirbel. Die Musik schweigt so lange (`LETZTE_RUNDE_PAUSE`). */
   letzteRunde: () => {
-    [784, 988, 1175, 1568].forEach((f, i) => ton(f, i === 3 ? 0.5 : 0.14, 0.17, 'square', i * 0.13));
+    const g = 0.15;
+    [784, 784, 784].forEach((f, i) => blech(f, 0.1, 0.11, i * g));
+    blech(1047, 0.7, 0.12, 3 * g);
+    blech(659, 0.7, 0.07, 3 * g);
+    blech(523, 0.7, 0.06, 3 * g);
+    for (let i = 0; i < 8; i += 1) rausch(0.05, 0.05 + i * 0.008, 'bandpass', 2400, i * 0.055, undefined, 1.2);
+    pauke(98, 3 * g, 0.25);
   },
-  ziel: (platz: number) => {
-    // Vorne eine Fanfare in Dur, hinten freundlich, aber kürzer.
-    const folge = platz <= 3 ? [523, 659, 784, 1047, 784, 1047] : [523, 494, 523, 392];
-    folge.forEach((f, i) => ton(f, i === folge.length - 1 ? 0.8 : 0.16, 0.18, 'square', i * 0.15));
+  /** Ziel: Sieg mit großer Fanfare, Mittelfeld kurz und fröhlich, hinten ein freundliches „wah-wah“. */
+  ziel: (art: Zielart) => {
+    if (art === 'sieg') {
+      const g = 0.13;
+      [523, 659, 784].forEach((f, i) => blech(f, 0.11, 0.11, i * g));
+      blech(1047, 0.35, 0.12, 3 * g);
+      blech(784, 0.12, 0.1, 3 * g + 0.4);
+      blech(1047, 1.3, 0.13, 3 * g + 0.55);
+      blech(659, 1.3, 0.08, 3 * g + 0.55);
+      blech(523, 1.3, 0.07, 3 * g + 0.55);
+      for (let i = 0; i < 6; i += 1) pauke(i % 2 ? 98 : 131, 3 * g + 0.55 + i * 0.09, 0.18);
+      [2093, 2637, 3136].forEach((f, i) => ton(f, 0.6, 0.03, 'sine', 3 * g + 0.6 + i * 0.12));
+      return;
+    }
+    if (art === 'mitte') {
+      [784, 1047, 1319, 1175, 1047].forEach((f, i) => blech(f, i === 4 ? 0.5 : 0.11, 0.1, i * 0.12));
+      blech(659, 0.5, 0.06, 0.48);
+      return;
+    }
+    // Hinten: vier fallende Töne, der letzte rutscht nach unten — augenzwinkernd, nicht hämisch.
+    [392, 370, 349].forEach((f, i) => ton(f, 0.28, 0.1, 'sawtooth', i * 0.3));
+    ton(330, 0.9, 0.1, 'sawtooth', 0.9, 247);
+    ton(165, 0.9, 0.06, 'triangle', 0.9, 124);
+  },
+  /** „Neue Bestzeit“ (fürs Zeitfahren): ein funkelnder Lauf nach oben mit Glöckchen. */
+  bestzeit: () => {
+    [1047, 1319, 1568, 2093].forEach((f, i) => {
+      ton(f, 0.25, 0.1, 'triangle', i * 0.08);
+      ton(f * 2, 0.4, 0.03, 'sine', i * 0.08 + 0.02);
+    });
+    blech(1047, 0.6, 0.08, 0.36);
+    blech(1568, 0.6, 0.05, 0.36);
+    for (let i = 0; i < 6; i += 1) ton(2637 + i * 220, 0.3, 0.025, 'sine', 0.4 + i * 0.07);
   },
   /** Aufs Treppchen gefahren: die Zuschauer jubeln und klatschen. */
   jubel: () => {
@@ -240,6 +362,7 @@ interface Stand {
   regen: number;
   runde: number;
   ziel: boolean;
+  hupen: number;
 }
 
 function standVon(f: Fahrer, r: Rennen): Stand {
@@ -265,6 +388,7 @@ function standVon(f: Fahrer, r: Rennen): Stand {
     regen: f.regen,
     runde: rundeVon(k, r.strecke),
     ziel: k.ziel !== null,
+    hupen: hupZaehler(f),
   };
 }
 
@@ -281,6 +405,8 @@ const MOTOR_WEITE = 38;
 const FREMDE_MOTOREN = 2;
 /** Funken je Sekunde nach Drift-Stufe. */
 const FUNKEN = [9, 16, 26] as const;
+/** So lange schweigt die Musik für den Jingle „Letzte Runde!“, dann kommt sie schneller und höher wieder. */
+export const LETZTE_RUNDE_PAUSE = 1.5;
 
 interface Dauer {
   quietsch: NonNullable<ReturnType<typeof rauschBett>>;
@@ -299,6 +425,10 @@ export class KartKlang {
   private funkenUhr = 0;
   private krachSperre = 0;
   private losGehoert = false;
+  /** Die zuletzt gezählte Countdown-Zahl (5, 4 … 1); `null` vor dem ersten Ton. */
+  private zahl: number | null = null;
+  /** Hat die Musik für die letzte Runde schon angezogen? */
+  private schlussRunde = false;
   private aus = false;
   private abmelden: (() => void) | null = null;
 
@@ -338,9 +468,13 @@ export class KartKlang {
     const welt = besetzungFuer(r.strecke.plan.welt, !!r.strecke.plan.nacht);
     const sounds = holeEinstellungen().sounds > 0;
 
-    // Ampel: ein Ton je Sekunde, hoch bei LOS. Der erste Ton kommt mit dem ersten Takt (das Rennen beginnt bei −3).
-    if (v.zeit <= -3 + 0.02 && jetzt.zeit > -3 + 0.02) KLANG.ampel();
-    for (const marke of [-2, -1]) if (v.zeit < marke && jetzt.zeit >= marke) KLANG.ampel();
+    // Countdown: ein Ton je ganzer Sekunde, so viele, wie das Rennen zählt (`COUNTDOWN`, nicht fest drei), hoch bei
+    // LOS. Gezählt wird wie die Einblendung (`Math.ceil(-zeit)` in Rennbild.tsx), damit Ton und Zahl zusammenfallen.
+    if (jetzt.zeit < 0) {
+      const z = Math.ceil(-jetzt.zeit - 1e-6);
+      if (z !== this.zahl && z >= 1) KLANG.zaehlen(z);
+      this.zahl = z;
+    }
     if (v.zeit < 0 && jetzt.zeit >= 0) KLANG.los();
 
     // Hintergrund der Welt läuft schon in der Ampelphase.
@@ -363,6 +497,8 @@ export class KartKlang {
 
     this.motoren(r, hoerer, jetzt, v, dt, sounds);
     if (sounds) this.dauerKlaenge(r, hoerer[0]!, jetzt, dt);
+    // Hupen geht auch in der Startaufstellung.
+    if (sounds) this.hupen(r, hoerer, jetzt, v);
     if (jetzt.zeit < 0) return;
 
     for (const i of hoerer) this.ereignisse(r, i, jetzt.fahrer[i]!, v.fahrer[i], welt);
@@ -384,9 +520,15 @@ export class KartKlang {
       if (laut > 0.05) KLANG.quallePlatzt(laut);
     }
 
-    // Letzte Runde: Die Musik zieht an. Alle im Ziel: Sie schweigt.
+    // Letzte Runde: Die Musik schweigt für den Jingle, dann kommt sie schneller und höher von vorn. Wer erst in der
+    // letzten Runde einsteigt (Neuladen), hört sie gleich so. Alle im Ziel: Sie schweigt.
     if (this.musik) {
-      if (hoerer.some((i) => !jetzt.fahrer[i]!.ziel && jetzt.fahrer[i]!.runde >= r.strecke.plan.runden)) this.musik.tempo = 1.12;
+      const schluss = hoerer.some((i) => !jetzt.fahrer[i]!.ziel && jetzt.fahrer[i]!.runde >= r.strecke.plan.runden);
+      if (schluss && !this.schlussRunde) {
+        this.schlussRunde = true;
+        const geradeErst = hoerer.some((i) => (v.fahrer[i]?.runde ?? 0) < jetzt.fahrer[i]!.runde);
+        this.musik.anziehen(geradeErst ? LETZTE_RUNDE_PAUSE : 0);
+      }
       if (alleImZiel) this.musik.stop();
     }
   }
@@ -435,11 +577,11 @@ export class KartKlang {
     // Runden und Ziel.
     if (j.runde > v.runde && !j.ziel) {
       if (j.runde === r.strecke.plan.runden) KLANG.letzteRunde();
-      else KLANG.runde();
+      else KLANG.runde(j.runde);
     }
     if (!v.ziel && j.ziel) {
       const platz = r.fahrer.filter((o) => o.kart.ziel !== null && o.kart.ziel <= k.ziel!).length;
-      KLANG.ziel(platz);
+      KLANG.ziel(zielArt(platz, r.fahrer.length));
       if (platz <= 3) KLANG.jubel();
     }
   }
@@ -552,6 +694,16 @@ export class KartKlang {
     } else this.funkenUhr = 0;
   }
 
+  /** Wer gehupt hat (hupe.ts): eigene Fahrer voll, fremde leiser mit dem Abstand — online kommt es über den Funk. */
+  private hupen(r: Rennen, hoerer: readonly number[], j: Vorher, v: Vorher): void {
+    const ich = r.fahrer[hoerer[0]!]!.kart;
+    r.fahrer.forEach((f, i) => {
+      if ((j.fahrer[i]?.hupen ?? 0) <= (v.fahrer[i]?.hupen ?? 0)) return;
+      const laut = hoerer.includes(i) ? 1 : this.naehe(ich, f.kart.x, f.kart.z);
+      if (laut > 0.05) KLANG.hupe(motorFuer(f.figur).name, laut);
+    });
+  }
+
   private naehe(k: { x: number; z: number }, x: number, z: number): number {
     return Math.max(0, 1 - Math.hypot(x - k.x, z - k.z) / HOERWEITE);
   }
@@ -636,7 +788,7 @@ export async function hoerprobe(musikSekunden = 8): Promise<AudioBuffer> {
   const stuecke = (Object.keys(MUSIK) as Besetzungsname[]).flatMap((b) => MUSIK[b].map((s) => ({ b, s })));
   const motoren = Object.values(MOTOREN);
   const einzeln: (() => void)[] = [
-    KLANG.ampel, KLANG.ampel, KLANG.ampel, KLANG.los,
+    () => KLANG.zaehlen(5), () => KLANG.zaehlen(4), () => KLANG.zaehlen(3), () => KLANG.zaehlen(2), () => KLANG.zaehlen(1), KLANG.los,
     () => KLANG.stufe(0), () => KLANG.stufe(1), () => KLANG.stufe(2),
     () => { for (let i = 0; i < 12; i += 1) rausch(0.018, 0.08, 'highpass', 7000, i * 0.06); },
     () => KLANG.schub(true), () => KLANG.hochschalten(true), KLANG.fehlzuendung,
@@ -644,7 +796,8 @@ export async function hoerprobe(musikSekunden = 8): Promise<AudioBuffer> {
     () => KLANG.krach('stroh', 1), () => KLANG.krach('fels', 1), () => KLANG.krach('holz', 1), () => KLANG.krach('wolke', 1),
     KLANG.wuerfel, KLANG.itemDa, KLANG.rakete, KLANG.werfen, KLANG.oel, KLANG.eisring, KLANG.qualleWurf, () => KLANG.quallePlatzt(1),
     KLANG.wolke, KLANG.donner, KLANG.sturm, () => KLANG.treffer(1), KLANG.muh, KLANG.abwehr, KLANG.schirm, KLANG.moewe,
-    KLANG.runde, KLANG.letzteRunde, () => KLANG.ziel(1), KLANG.jubel,
+    () => KLANG.runde(2), KLANG.letzteRunde, () => KLANG.ziel('sieg'), () => KLANG.ziel('mitte'), () => KLANG.ziel('hinten'), KLANG.jubel, KLANG.bestzeit,
+    ...Object.keys(HUPEN).map((m) => () => KLANG.hupe(m)),
     ...(Object.keys(MUSIK) as Besetzungsname[]).flatMap((b) => weltGeraeusche(b)),
   ];
   const MOTOR_DAUER = 6;

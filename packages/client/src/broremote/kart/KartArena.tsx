@@ -91,6 +91,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
     rennen.current = r;
   }
   const itemVorher = useRef<boolean[]>(menschen.map(() => false));
+  const hupeVorher = useRef<boolean[]>(menschen.map(() => false));
   const steuerung = useRef<Steuerung>({ ...RUHE });
   const [, setTick] = useState(0);
   const [ende, setEnde] = useState(false);
@@ -195,6 +196,9 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
       h.eingabe.bremse = k.bremse;
       if (k.item && !itemVorher.current[i]) h.zuenden = true;
       itemVorher.current[i] = k.item;
+      // Hupe (L3): an der Flanke, die Bühne spielt sie mit dem Klang dieses Fahrers (hupe.ts).
+      if (k.hupe && !hupeVorher.current[i]) h.hupen = true;
+      hupeVorher.current[i] = !!k.hupe;
     });
   });
 

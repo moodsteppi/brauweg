@@ -405,7 +405,10 @@ export function Rennbild({
       else if (aktion === 'bremse') steuerung.current.bremse = an;
       else if (aktion === 'item' && an) steuerung.current.zuenden = true;
       else if (aktion === 'zurueck') steuerung.current.zurueck = an;
-      else return;
+      else if (aktion === 'hupe') {
+        // Gehalten wiederholt der Browser keydown: nur der erste Druck hupt.
+        if (an && !e.repeat) steuerung.current.hupen = true;
+      } else return;
       e.preventDefault();
       lenkenAus();
     };
@@ -429,6 +432,7 @@ export function Rennbild({
       neu.bremse ||= k.bremse;
       neu.item ||= k.item;
       neu.zurueck ||= k.zurueck;
+      neu.hupe ||= !!k.hupe;
     }
     const alt = pad.current;
     if (neu.drift !== alt.drift) steuerung.current.drift = neu.drift;
@@ -436,6 +440,7 @@ export function Rennbild({
     if (neu.zurueck !== alt.zurueck) steuerung.current.zurueck = neu.zurueck;
     // Das Item zündet an der Flanke: Gehalten bliebe es sonst jedes Bild aufs Neue scharf.
     if (neu.item && !alt.item) steuerung.current.zuenden = true;
+    if (neu.hupe && !alt.hupe) steuerung.current.hupen = true;
     pad.current = neu;
     if (neu.lenken !== alt.lenken) lenkenAus();
   });
