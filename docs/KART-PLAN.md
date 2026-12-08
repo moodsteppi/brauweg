@@ -110,6 +110,25 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
    - Abgründe überall.
    - Die Expertenstrecke.
 
+6. **Sofies Bauernhof** (Robins Idee, 08.12.2026; erste Strecke für Pokal Zwei, Bauplan, noch nicht gebaut):
+   - **Stimmung:** sonniger Spätsommer-Nachmittag, warmes Licht, alles etwas kleiner und gemütlicher als der Burghof. Kein Schloss, dafür ein lebendiger Hof: Hühner, Kühe, Schweine, Traktor.
+   - **Runde** (~1.700 Einheiten, gut 60 s):
+     1. Start auf dem gepflasterten **Hofplatz** zwischen Bauernhaus (Fachwerk, Blumenkästen) und Hofladen, Wimpelkette quer.
+     2. **Durch die große Scheune** (Tunnel: Heuballen-Stapel innen, Lichtstreifen durch die Bretter), hinten raus über eine **Heuballen-Schanze**.
+     3. **Hühnerhof:** enge Schikane zwischen Zäunen, Hühner flattern über den Weg (wie die Kühe: Treffer = kurzer Dreher, „Gack!“).
+     4. **Maisfeld-Labyrinth:** hoher Mais als Wände (Häuserschlucht-Maßstab, siehe „Kart-Szenerie dicht“), zwei Wege, der kürzere ist enger. Abkürzung ~1 s.
+     5. **Schweinesuhle:** Matschfeld neben der Fahrbahn, wer reinfährt, rutscht (wenig Griff wie Eis), Schweine suhlen am Rand.
+     6. **Silo-Wendel:** Fahrbahn schraubt sich außen um zwei Getreidesilos hinauf (Drift-Stelle für Lila), oben über ein Förderband-Gerüst.
+     7. **Gleitflug** vom Silo über den Ententeich und die Obstwiese.
+     8. **Kuhweide** mit Kuppen (wie Burghof, `buehne/Weide.tsx` wiederverwenden), Traktor mit Anhänger kreuzt im Takt.
+     9. **Bachfurt:** flache Holzbrücke über den Bach, daneben Wassermühle.
+     10. Zurück über den Feldweg an Sonnenblumen vorbei auf den Hofplatz.
+   - **Hindernisse:** Hühner (Hühnerhof), Traktor (Weide), Strohballen rollen den Silo-Hang herunter. Jedes im festen Takt mit Ankündigung.
+   - **Technik:** eigene Welt `welt: 'hof'` nach dem Muster `buehne/Bergwelt.tsx`/`Buchtwelt.tsx` (drei Schichten 3D / Aufsteller + Kulissenring / Panorama). Gelände, Rand, Weide und Festschmuck vom Burghof wiederverwenden. Neue Abschnittsarten nur wo nötig: `mais` (Wände aus Maisreihen), `suhle` (Matsch, wenig Griff). Silo-Wendel mit `wendel()` wie die Turm-Wendel.
+   - **Modelle (Tripo, je drei Fassungen Handy/_fern/_hd wie der Fels-Bausatz):** Bauernhaus Fachwerk, große Scheune, Hofladen, zwei Silos, Traktor mit Anhänger, Huhn, Schwein, Ente, Heuballen rund/eckig, Maispflanzen-Reihe, Sonnenblume, Wassermühle, Obstbaum, Vogelscheuche, Melkkannen. Kuh und Windmühle gibt es schon.
+   - **Spielarten:** eigene Kachel `kart.sofie` (Name „Sofies Bauernhof“) mit Streckenbild; in `streckewunsch.ts` und `BROREMOTE_STRECKEN` aufnehmen.
+   - **Reihenfolge beim Bau:** Streckenverlauf mit Platzhaltern und Rundgang → Tripo-Modelle → Dichte/Kulisse → Hindernisse → Spielart und Bild.
+
 **Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei kommt mit den nächsten Welten. Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
 
 ## 4. Items (eigene, 8 Stück)
