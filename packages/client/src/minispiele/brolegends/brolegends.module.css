@@ -13,22 +13,24 @@
   touch-action: none;
 }
 
+/* Zwischen dem Verlassen-Knopf links und der Minikarte rechts: mittig hätte der Kopf auf dem Handy die Karte überdeckt. */
 .kopf {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  left: calc(max(10px, env(safe-area-inset-left)) + 44px);
+  right: calc(max(8px, env(safe-area-inset-right)) + 100px);
+  margin: 0 auto;
+  max-width: 300px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 10px;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border-radius: 16px;
   background: rgba(8, 22, 40, 0.72);
   border: 1px solid rgba(160, 210, 255, 0.35);
   backdrop-filter: blur(6px);
   pointer-events: none;
-  min-width: 230px;
 }
 .seite {
   display: grid;
@@ -75,9 +77,9 @@
 
 .ansagen {
   position: absolute;
-  top: calc(max(8px, env(safe-area-inset-top)) + 70px);
-  left: 0;
-  right: 0;
+  top: calc(max(8px, env(safe-area-inset-top)) + 96px);
+  left: 8px;
+  right: calc(max(8px, env(safe-area-inset-right)) + 100px);
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -89,7 +91,8 @@
   border-radius: 999px;
   background: rgba(8, 22, 40, 0.78);
   font-weight: 800;
-  font-size: 15px;
+  font-size: 14px;
+  text-align: center;
   animation: ansage 0.25s ease-out;
 }
 @keyframes ansage {
