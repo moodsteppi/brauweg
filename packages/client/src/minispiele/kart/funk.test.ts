@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { Funk, WERTE } from './funk';
-import { botEingabe } from './physik';
+import { FUNK_HZ, Funk, WERTE, packe, voraus } from './funk';
+import { botEingabe, rangfolge, reihenfolge } from './physik';
 import { type Rennen, onlineRennen, rennenSchritt } from './rennen';
-import { baueStrecke } from './strecke';
+import { baueStrecke, lageAuf, ortAufWeg } from './strecke';
 import { BURGHOF_RING } from './strecken';
 
 const strecke = baueStrecke(BURGHOF_RING);
@@ -27,8 +27,11 @@ interface Geraet {
  * Takten Laufzeit. Die Uhr des Funks ist die Rennuhr (statt performance.now),
  * damit der Test nicht an der Wanduhr hängt.
  */
-function tisch(verzug = 6): { a: Geraet; b: Geraet; lauf: (takte: number) => void } {
-  const leitung: { an: number; ab: number; zeit: number; d: number[]; e: number[][]; von: number }[] = [];
+function tisch(verzug = 6): { a: Geraet; b: Geraet; lauf: (takte: number) => void; vergiss: (g: Geraet) => void } {
+  const leitung: { an: number; ab: number; zeit: number; d: number[]; e: number[][]; von: number; l?: number }[] = [];
+  // Echos des „Servers“: Sie kommen nach `verzug` Takten zurück, so lange wie ein Funk zum anderen Gerät braucht
+  // (beide Geräte gleich weit vom Server: hin zum Server und zurück = Absender → Server → Empfänger).
+  const echos: { an: number; ab: number; echo: number }[] = [];
   let takt = 0;
   const geraet = (ich: number): Geraet => {
     const r = onlineRennen(strecke, PLAETZE, ich);
@@ -36,7 +39,10 @@ function tisch(verzug = 6): { a: Geraet; b: Geraet; lauf: (takte: number) => voi
     g.funk = new Funk(
       ich,
       {
-        funke: (zeit, d, e) => leitung.push({ an: 1 - ich, ab: takt + verzug, zeit, d, e, von: ich }),
+        funke: (zeit, d, e, extra) => {
+          leitung.push({ an: 1 - ich, ab: takt + verzug, zeit, d, e, von: ich, ...(extra?.l === undefined ? {} : { l: extra.l }) });
+          if (extra?.echo !== undefined) echos.push({ an: ich, ab: takt + verzug, echo: extra.echo });
+        },
         melde: (a) => g.meldungen.push(a),
       },
       () => r.zeit,
@@ -53,16 +59,23 @@ function tisch(verzug = 6): { a: Geraet; b: Geraet; lauf: (takte: number) => voi
       takt += 1;
       for (const m of leitung.filter((x) => x.ab <= takt)) {
         const ziel = m.an === 0 ? a : b;
-        ziel.funk.empfange(ziel.r, m.von, m.zeit, m.d, m.e);
+        ziel.funk.empfange(ziel.r, m.von, m.zeit, m.d, m.e, m.l);
       }
       leitung.splice(0, leitung.length, ...leitung.filter((x) => x.ab > takt));
+      for (const x of echos.filter((y) => y.ab <= takt)) (x.an === 0 ? a : b).funk.echo(x.echo);
+      echos.splice(0, echos.length, ...echos.filter((y) => y.ab > takt));
       for (const g of [a, b]) {
         const k = g.r.fahrer[g.r.ich]!.kart;
         rennenSchritt(g.r, botEingabe(k, g.r.strecke, 0.8, false), false, TAKT);
       }
     }
   };
-  return { a, b, lauf };
+  // Wer allein rechnet (der andere lädt noch), bekommt in diesem Aufbau keine Takte und damit keine Echos:
+  // Seine Bitten verfallen, sonst kämen sie später mit Sekunden Laufzeit an.
+  const vergiss = (g: Geraet): void => {
+    echos.splice(0, echos.length, ...echos.filter((y) => y.an !== g.r.ich));
+  };
+  return { a, b, lauf, vergiss };
 }
 
 describe('Kartfunk', () => {
@@ -76,8 +89,9 @@ describe('Kartfunk', () => {
 
   it('wer spät lädt, fährt in der Uhr der anderen weiter, nicht ab seiner eigenen Ampel', () => {
     // 06.12.2026: Niklas lud spät, kam nebeneinander sitzend 3 s später ins Ziel und gewann trotzdem.
-    const { a, b, lauf } = tisch();
+    const { a, b, lauf, vergiss } = tisch();
     allein(b, 600);
+    vergiss(b);
     lauf(20);
     expect(b.r.zeit).toBeGreaterThan(6);
     expect(Math.abs(a.r.zeit - b.r.zeit)).toBeLessThan(0.3);
@@ -86,8 +100,9 @@ describe('Kartfunk', () => {
   });
 
   it('lädt der kleinste Sitz spät, übernimmt er die Bots, wo sie gerade fahren', () => {
-    const { a, b, lauf } = tisch();
+    const { a, b, lauf, vergiss } = tisch();
     allein(b, 600);
+    vergiss(b);
     // B hat A nie gehört und fährt die Bots längst selbst.
     expect(b.funk.gastgeber()).toBe(true);
     const vorher = { ...b.r.fahrer[2]!.kart };
@@ -135,7 +150,7 @@ describe('Kartfunk', () => {
     for (let s = 0; s < 300; s += 1) {
       lauf(60);
       if (s > 5 && s % 10 === 0) {
-        // Wo B den Bot sieht, fuhr er bei A vor höchstens VERZUG + Laufzeit: ein paar Meter.
+        // Wo B den Bot sieht, fuhr er bei A vor höchstens dem Puffer: ein paar Meter.
         const ka = a.r.fahrer[2]!.kart;
         const kb = b.r.fahrer[2]!.kart;
         if (ka.rettung <= 0 && kb.rettung <= 0) abstand = Math.max(abstand, Math.hypot(ka.x - kb.x, ka.z - kb.z));
@@ -168,5 +183,120 @@ describe('Kartfunk', () => {
     expect(a.r.geschosse.some((g) => g.art === 'schneeball' && g.von === 0)).toBe(true);
     lauf(6);
     expect(b.r.geschosse.some((g) => g.art === 'schneeball' && g.von === 0)).toBe(true);
+  });
+});
+
+describe('Netz-Ausgleich (08.12.2026)', () => {
+  it('rechnet die Laufzeit in den Versatz ein: Bei 0,2 s Leitung sieht A das Kart von B fast dort, wo B es gerade fährt', () => {
+    // Bis zum 08.12.2026 stand ein fernes Kart um Laufzeit plus 0,15 s Verzug zurück: hier 0,35 s, gut 8 m.
+    const { a, b, lauf } = tisch(12);
+    lauf(60 * 8);
+    expect(a.funk.netzStand().ping).toBeGreaterThan(180);
+    expect(a.funk.netzStand().ping).toBeLessThan(220);
+    let groesster = 0;
+    let summe = 0;
+    let n = 0;
+    for (let s = 0; s < 40; s += 1) {
+      lauf(6);
+      const bei = a.r.fahrer[1]!.kart;
+      const echt = b.r.fahrer[1]!.kart;
+      if (bei.rettung > 0 || echt.rettung > 0) continue;
+      const d = Math.hypot(bei.x - echt.x, bei.z - echt.z);
+      groesster = Math.max(groesster, d);
+      summe += d;
+      n += 1;
+    }
+    expect(n).toBeGreaterThan(30);
+    expect(summe / n).toBeLessThan(1.2);
+    expect(groesster).toBeLessThan(3);
+  });
+
+  it('der Platz kommt aus dem eigenen Funk, hochgerechnet auf jetzt, nicht aus der gezeigten Lage', () => {
+    let uhr = 0;
+    const a = onlineRennen(strecke, PLAETZE, 0);
+    const fa = new Funk(0, { funke: () => undefined, melde: () => undefined }, () => uhr);
+    fa.menschen = [0, 1, 2, 3];
+    a.netz = fa;
+    // B fährt bei Weg 100 mit 20 m/s und funkt das zur Rennzeit 10.
+    const b = onlineRennen(strecke, PLAETZE, 1);
+    const kb = b.fahrer[1]!.kart;
+    const ort = ortAufWeg(strecke, 100, 0);
+    Object.assign(kb, { x: ort.x, y: ort.y, z: ort.z, weg: 100, tempo: 20, fahrt: Math.atan2(ort.tz, ort.tx), rich: Math.atan2(ort.tz, ort.tx) });
+    const d: number[] = [];
+    packe(b, 1, d);
+    // Ping 100 ms bei beiden: Der Funk kommt 0,1 s später an, A zeigt dann 10,1 — die Uhren gehen gleich.
+    uhr = 5;
+    fa.echo((uhr - 0.1) * 1000);
+    a.zeit = 10.1;
+    fa.empfange(a, 1, 10, d, undefined, 50);
+    fa.vorher(a);
+    // A selbst steht bei Weg 101: in der gezeigten Lage (B um den Puffer zurück, bei 100) vorn ...
+    a.fahrer[0]!.kart.weg = 101;
+    expect(a.fahrer[1]!.kart.weg).toBeLessThan(101);
+    expect(reihenfolge(a.fahrer.map((f) => f.kart)).indexOf(0)).toBeLessThan(reihenfolge(a.fahrer.map((f) => f.kart)).indexOf(1));
+    // ... aber B ist jetzt schon bei 102: Er liegt vorn, und so sieht es auch sein eigenes Gerät.
+    expect(fa.rangStand(a, 1).weg).toBeCloseTo(102, 1);
+    const folge = rangfolge(a);
+    expect(folge.indexOf(1)).toBeLessThan(folge.indexOf(0));
+  });
+
+  it('rechnet in einer Kurve entlang der Fahrbahn hoch, nicht geradeaus in die Wand', () => {
+    // Die engste Stelle der Strecke: wo sich die Richtung über 8 m am stärksten dreht.
+    let s0 = 0;
+    let stark = 0;
+    for (let s = 0; s < strecke.laenge; s += 2) {
+      const p = ortAufWeg(strecke, s);
+      const q = ortAufWeg(strecke, s + 8);
+      let dreh = Math.atan2(q.tz, q.tx) - Math.atan2(p.tz, p.tx);
+      while (dreh > Math.PI) dreh -= Math.PI * 2;
+      while (dreh < -Math.PI) dreh += Math.PI * 2;
+      if (Math.abs(dreh) > stark) {
+        stark = Math.abs(dreh);
+        s0 = s;
+      }
+    }
+    const r = onlineRennen(strecke, PLAETZE, 0);
+    const k = r.fahrer[1]!.kart;
+    const lage0 = lageAuf(strecke, ortAufWeg(strecke, s0).x, ortAufWeg(strecke, s0).z);
+    // Außen in der Kurve, Blick tangential, 25 m/s.
+    const dreh = Math.sign(Math.atan2(ortAufWeg(strecke, s0 + 8).tz, ortAufWeg(strecke, s0 + 8).tx) - Math.atan2(lage0.tz, lage0.tx)) || 1;
+    const aussen = -dreh * (lage0.halb - 1.5);
+    const o = ortAufWeg(strecke, s0, aussen);
+    Object.assign(k, { x: o.x, y: o.y, z: o.z, weg: s0, index: lage0.index, tempo: 25, fahrt: Math.atan2(o.tz, o.tx), rich: Math.atan2(o.tz, o.tx) });
+    const w: number[] = [];
+    packe(r, 1, w);
+    const nach = voraus(r, w, 0.25);
+    const l = lageAuf(strecke, nach[1]!, nach[3]!, -1, nach[2]!);
+    expect(Math.abs(l.quer)).toBeLessThanOrEqual(l.halb);
+    // Weg und Fortschritt gehen trotzdem voran: gut 6 m in 0,25 s.
+    expect(nach[15]! - s0).toBeGreaterThan(5);
+  });
+
+  it('funkt 30-mal je Sekunde und bittet zweimal je Sekunde um ein Echo', () => {
+    const r = onlineRennen(strecke, PLAETZE, 1);
+    const extras: ({ echo?: number; l?: number } | undefined)[] = [];
+    const f = new Funk(1, { funke: (_z, _d, _e, extra) => extras.push(extra), melde: () => undefined }, () => r.zeit);
+    f.menschen = [0, 1];
+    r.netz = f;
+    for (let n = 0; n < 60; n += 1) rennenSchritt(r, botEingabe(r.fahrer[1]!.kart, strecke, 0.8, false), false, TAKT);
+    expect(extras.length).toBeGreaterThanOrEqual(FUNK_HZ - 1);
+    expect(extras.length).toBeLessThanOrEqual(FUNK_HZ + 1);
+    expect(extras.filter((x) => x?.echo !== undefined)).toHaveLength(2);
+  });
+});
+
+describe('Funktakt', () => {
+  it('bleibt auch bei 35 Bildern je Sekunde bei 30 Funken, nicht nur jedem zweiten Bild', () => {
+    let uhr = 0;
+    const r = onlineRennen(strecke, PLAETZE, 1);
+    let n = 0;
+    const f = new Funk(1, { funke: () => (n += 1), melde: () => undefined }, () => uhr);
+    f.menschen = [0, 1];
+    for (let b = 0; b < 35 * 4; b += 1) {
+      uhr += 1 / 35;
+      f.nachher(r);
+    }
+    expect(n / 4).toBeGreaterThan(28);
+    expect(n / 4).toBeLessThanOrEqual(31);
   });
 });

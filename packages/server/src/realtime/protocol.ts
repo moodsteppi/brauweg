@@ -152,6 +152,8 @@ export type ClientMessage =
       readonly zeit: number;
       readonly d: readonly number[];
       readonly e?: readonly (readonly number[])[];
+      readonly echo?: number;
+      readonly l?: number;
     }
   | {
       readonly v: number;
@@ -434,6 +436,20 @@ export interface KartfunkMessage {
   readonly zeit: number;
   readonly d: readonly number[];
   readonly e?: readonly (readonly number[])[];
+  /** Laufzeit des Absenders zum Server in ms (halber Ping), wenn er sie mitfunkt (seit dem 08.12.2026). */
+  readonly l?: number;
+}
+
+/**
+ * Antwort auf einen Kartfunk mit `echo`: nur an den Absender, mit seiner eigenen Zahl. Daran misst er
+ * seinen Ping zum Server (Netz-Ausgleich im Kartrennen, seit dem 08.12.2026).
+ */
+export interface KartechoMessage {
+  readonly v: number;
+  readonly game: GameId;
+  readonly type: 'kartecho';
+  readonly tableId: string;
+  readonly echo: number;
 }
 
 export type ServerMessage =
@@ -443,6 +459,7 @@ export type ServerMessage =
   | EmoteMessage
   | TaktMessage
   | KartfunkMessage
+  | KartechoMessage
   | ReaktionMessage
   | ErrorMessage;
 

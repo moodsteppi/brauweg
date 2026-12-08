@@ -18,7 +18,7 @@
 
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
-import { type Eingabe, KART_MASS, type Kart, botEingabe, fahrLage, reihenfolge, schritt, startKart, winkelDiff } from './physik';
+import { type Eingabe, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
 export type { Item } from './items';
@@ -106,6 +106,8 @@ export interface Netzanschluss {
   nachher(r: Rennen): void;
   /** Ein Kart, das dieses Gerät fährt, hat ein Item gezündet (oder einen Ball aus dem Dreier geworfen). */
   gezuendet(r: Rennen, i: number, item: Item | 'kreisel', rueck: boolean): void;
+  /** Fortschritt eines Karts für den Platz, aus dessen eigenem Funk (siehe `rangfolge` in physik.ts). */
+  rangStand?(r: Rennen, i: number): { weg: number; ziel: number | null };
 }
 
 export const COUNTDOWN = 3;
@@ -577,12 +579,12 @@ function lueckeZwischenSperren(r: Rennen, f: Fahrer, s: number): number {
 const MIN_WIND_TEMPO = 18;
 
 function platzVon(r: Rennen, f: Fahrer): number {
-  return reihenfolge(r.fahrer.map((x) => x.kart)).indexOf(r.fahrer.indexOf(f)) + 1;
+  return rangfolge(r).indexOf(r.fahrer.indexOf(f)) + 1;
 }
 
 /** Platz (1-basiert) jedes Fahrers. */
 export function plaetze(r: Rennen): number[] {
-  const folge = reihenfolge(r.fahrer.map((f) => f.kart));
+  const folge = rangfolge(r);
   const platz = new Array<number>(folge.length);
   folge.forEach((i, p) => {
     platz[i] = p + 1;
