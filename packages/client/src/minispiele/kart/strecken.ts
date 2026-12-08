@@ -684,4 +684,269 @@ export const BERGWERK: Streckenplan = {
  */
 export const BURGHOF_NACHT: Streckenplan = { ...BURGHOF_RING, kennung: 'burgnacht', name: 'Burghof bei Nacht', nacht: true };
 
-export const STRECKEN: Record<string, Streckenplan> = { burghof: BURGHOF_RING, wolkeninsel: WOLKENINSEL, piratenbucht: PIRATENBUCHT, bergwerk: BERGWERK, burgnacht: BURGHOF_NACHT };
+/*
+ * Sofies Bauernhof (Robin, 08.12.2026: „die krasseste Map bisher“, Bauplan docs/KART-SOFIE.md).
+ * Die erste Strecke mit drei Höhenebenen und zwei Innenräumen:
+ *
+ * Hofallee (Start, Hofebene 8) → Hofplatz (Rechtskurve um die Linde) → Erdrampe hinauf zur Hocheinfahrt der
+ * Bergscheune → Heuboden (14, innen, S-Kurve zwischen Heustapeln) → Sprung durch die Heuluke hinunter in den
+ * Kuhstall (8, innen) → Kälberwiese → Hühnerhof → Pferdekoppel (Sand, Cavaletti) → Maisfeld → Schweinesuhle →
+ * Silo-Wendel hinauf (26) → Förderband-Brücke quer über die Hofallee (Kreuzung oben) → Gleitflug über den
+ * Ententeich → Landung mitten auf Sofies Fußballplatz im Bachtal → Bachfurt an der Wassermühle → Schafhang mit
+ * zwei Haarnadeln hinauf → Obstgarten, unter der Förderband-Brücke durch (Kreuzung unten) → Zielkehre in die Allee.
+ *
+ * Neu gegenüber allen Karten: Die Zielkurve ist eine Kehre aus dem Obstgarten, kein Platz; man landet oben im
+ * Gebäude und fällt durch die Luke nach unten; die Strecke kreuzt sich selbst. Innenräume und Fassaden baut die
+ * Hofwelt (buehne/Hofwelt.tsx) selbst, Tripo-Modelle sind nur Ausstattung — eine geschlossene Tripo-Hülle zum
+ * Durchfahren war beim Totenkopf der Bucht der Ärger.
+ */
+/**
+ * Der Plan ist in runden Zahlen gezeichnet und dann gestaucht (das Bergwerk ist gestreckt): Ungestaucht war die
+ * Runde 2.880 lang, die Bots brauchten 118 s statt der gewünschten ~90 s.
+ */
+const SF_MASS = 0.8;
+const sf = (x: number, z: number): { x: number; z: number } => ({ x: x * SF_MASS, z: z * SF_MASS });
+/** Höhe der Hofebene. */
+export const HOFEBENE = 8;
+/** Silo-Wendel: 450° gegen den Uhrzeigersinn (von oben) um die Zwillingssilos, von der Hofebene auf die Silokrone. */
+export const SILO = { ...sf(95, 20), r: 24 * SF_MASS } as const;
+const SILOWENDEL = wendel(95, 20, 24, 0, -450, HOFEBENE, 26, 30).map((p, i) => ({ ...p, neigung: -0.12, ...(i === 0 ? { art: 'bruecke' as const, breite: 11 } : {}) }));
+/** Mitte des Fußballplatzes im Bachtal (lange Seite Nord–Süd); der Gleitflug landet auf dem Mittelkreis. */
+export const FUSSBALLPLATZ = { ...sf(-272, 6), laenge: 62, breite: 40, y: 1.9 } as const;
+/**
+ * Die Bergscheune (Fahrtrichtung Ost): oben der Heuboden mit Hocheinfahrt über die Erdrampe, darunter ebenerdig die
+ * Wagenremise. Robin (08.12.2026): „Bahn trennt sich auf 2 Höhen und kommt dann wieder zusammen … man kann unten und
+ * oben wo reinfahren“ — oben über Rampe, Heuboden und Lukensprung, unten durch die Remise; beide enden im Kuhstall.
+ */
+// 38 breit: Am Westgiebel liegen Hocheinfahrt (Rampe mit Dammmauer) und Remisentor nebeneinander, und bei 34
+// stand entweder die Nordwand in der Rampe oder die Dammmauer in der Remise (Strahltest 08.12.).
+export const BERGSCHEUNE = { x0: 146 * SF_MASS, x1: 256 * SF_MASS, z: -235 * SF_MASS, breit: 38 * SF_MASS, boden: 14 } as const;
+export const KUHSTALL = { x0: 256 * SF_MASS, x1: 382 * SF_MASS, z: -232 * SF_MASS, breit: 22 * SF_MASS, boden: HOFEBENE } as const;
+
+const SF_ROH: Stuetze[] = [
+  // A Hofallee mit Start/Ziel: lange Gerade nach Norden, sie zielt auf die Bergscheune.
+  { x: 0, z: 0, y: HOFEBENE, breite: 17, art: 'weg' },
+  { x: 0, z: -60 },
+  { x: 0, z: -120 },
+  { x: 0, z: -165 },
+  // B Hofplatz: Rechtskurve um die alte Linde. Hier teilt sich die Bahn (unten: Remise, Nebenweg).
+  { x: 4, z: -196, breite: 18, art: 'platz' },
+  { x: 20, z: -219 },
+  { x: 44, z: -231 },
+  // C Erdrampe: biegt nach Norden aus und steigt zur Hocheinfahrt.
+  { x: 70, z: -248, breite: 13, art: 'weg' },
+  { x: 96, z: -258, y: 9.4 },
+  { x: 120, z: -260, y: 11.6 },
+  // Die letzten beiden Punkte liegen so, dass die Bahn mittig durch die Hocheinfahrt kommt: Vorher querte sie
+  // den Westgiebel schräg an der Nordecke, und die Scheunenwand ragte gut einen Meter in die Fahrspur (Strahltest 08.12.).
+  { x: 137, z: -249, y: 13.4 },
+  { x: 151, z: -241, y: 14 },
+  // D Heuboden: innen, S-Kurve zwischen den Heustapeln, genau über der Remise.
+  { x: 164, z: -238, breite: 12, art: 'scheune' },
+  { x: 184, z: -229 },
+  { x: 204, z: -239 },
+  { x: 224, z: -229 },
+  { x: 240, z: -232 },
+  // E Heuluke: Pflichtsprung hinunter in den Stall (die Fahrbahn fällt um 6).
+  { x: 252, z: -232, art: 'kante' },
+  { x: 264, z: -232, y: HOFEBENE, art: 'scheune' },
+  // F Kuhstall-Futtergang, raus durchs Stalltor.
+  { x: 292, z: -232 },
+  { x: 320, z: -232 },
+  { x: 350, z: -232 },
+  { x: 376, z: -230 },
+  // G Kälberwiese.
+  { x: 398, z: -220, breite: 15, art: 'weide' },
+  { x: 414, z: -198 },
+  { x: 418, z: -168 },
+  { x: 410, z: -140 },
+  // H Hühnerhof: enge Zaun-Schikane.
+  { x: 392, z: -118, breite: 12 },
+  { x: 402, z: -94 },
+  { x: 420, z: -74 },
+  { x: 412, z: -50 },
+  // I Pferdekoppel: Sandweg an der Reitbahn, zwei Cavaletti als Hüpfer.
+  { x: 396, z: -26, breite: 15, art: 'strand' },
+  { x: 392, z: 4 },
+  { x: 398, z: 34 },
+  { x: 394, z: 62 },
+  { x: 376, z: 86 },
+  { x: 348, z: 97 },
+  // J Maisfeld: Zickzack zwischen den Maiswänden.
+  { x: 316, z: 100, breite: 12, art: 'feld' },
+  { x: 286, z: 112 },
+  { x: 254, z: 102 },
+  { x: 222, z: 113 },
+  { x: 190, z: 104 },
+  { x: 160, z: 110 },
+  // K Schweinesuhle: Kurve nach Norden zur Silo-Wendel.
+  { x: 136, z: 102, breite: 14, art: 'weg' },
+  { x: 122, z: 78 },
+  { x: 119, z: 48 },
+  // L Silo-Wendel hinauf.
+  ...SILOWENDEL,
+  // M Förderband-Brücke nach Westen, quer über Allee und Obstgarten.
+  { x: 66, z: -4, y: 26, breite: 10, art: 'bruecke' },
+  { x: 30, z: -4 },
+  { x: -10, z: -4 },
+  { x: -50, z: -4 },
+  { x: -88, z: -4 },
+  // N Gleitflug über den Ententeich ins Bachtal.
+  { x: -104, z: -4, y: 25.4, breite: 22, art: 'gleiter' },
+  { x: -150, z: -2, y: 17 },
+  { x: -196, z: 2, y: 9 },
+  { x: -232, z: 5, y: 3.6 },
+  // O Landung mitten auf dem Fußballplatz, quer über den Mittelkreis, dann die Bachfurt.
+  { x: -254, z: 6, y: FUSSBALLPLATZ.y, breite: 16, art: 'weg' },
+  { x: -290, z: 6 },
+  { x: -322, z: 8, y: 1.4 },
+  { x: -346, z: 8, y: 0.8 },
+  { x: -370, z: 2, y: 1.1 },
+  // P Schafhang: zwei Haarnadeln hinauf auf die Hofebene.
+  { x: -386, z: -24, y: 1.6, breite: 14, art: 'weide' },
+  { x: -374, z: -54, y: 2.6 },
+  { x: -346, z: -70, y: 3.4 },
+  { x: -302, z: -78, y: 4.3 },
+  { x: -270, z: -92, y: 5 },
+  { x: -264, z: -114, y: 5.4 },
+  { x: -282, z: -128, y: 5.8 },
+  { x: -322, z: -132, y: 6.4 },
+  { x: -352, z: -144, y: 7 },
+  { x: -360, z: -164, y: 7.4 },
+  { x: -340, z: -180, y: 7.8 },
+  { x: -300, z: -182, y: HOFEBENE },
+  // Q Obstgarten, unter der Förderband-Brücke durch, Zielkehre in die Allee.
+  { x: -250, z: -176, breite: 14, art: 'weg' },
+  { x: -200, z: -168 },
+  { x: -150, z: -158 },
+  { x: -106, z: -138 },
+  { x: -70, z: -108 },
+  { x: -50, z: -72 },
+  { x: -44, z: -36 },
+  { x: -44, z: 2 },
+  { x: -42, z: 38 },
+  { x: -32, z: 64 },
+  { x: -10, z: 78 },
+  { x: 6, z: 62, breite: 17 },
+  { x: 3, z: 30 },
+];
+const SF_PUNKTE: Stuetze[] = SF_ROH.map((p) => ({ ...p, ...sf(p.x, p.z) }));
+/** Stellen im Plan (Index der Stützpunkte), damit Turbos, Würfel und Hindernisse lesbar bleiben. */
+const SF = (() => {
+  const nach = (x: number, z: number): number => SF_ROH.findIndex((p) => p.x === x && p.z === z);
+  return {
+    hofplatz: nach(4, -196),
+    teilung: nach(44, -231),
+    rampe: nach(70, -248),
+    heuboden: nach(164, -238),
+    stall: nach(264, -232),
+    stall2: nach(292, -232),
+    kaelber: nach(398, -220),
+    koppel: nach(396, -26),
+    mais: nach(316, 100),
+    suhle: nach(136, 102),
+    band: nach(66, -4),
+    gleiten: nach(-104, -4),
+    platz: nach(-254, 6),
+    hang: nach(-386, -24),
+    obst: nach(-250, -176),
+  };
+})();
+
+export const SOFIES_HOF: Streckenplan = {
+  kennung: 'sofie',
+  name: 'Sofies Bauernhof',
+  welt: 'hof',
+  breite: 15,
+  runden: 3,
+  abgrund: 0,
+  wasser: 0.45,
+  seen: [
+    // Ententeich unter dem Gleitflug.
+    [
+      { x: -124, z: -34 },
+      { x: -170, z: -44 },
+      { x: -214, z: -30 },
+      { x: -226, z: 8 },
+      { x: -206, z: 40 },
+      { x: -160, z: 46 },
+      { x: -126, z: 26 },
+    ].map((p) => sf(p.x, p.z)),
+    // Der Bach durchs Bachtal; die Furt liegt knapp darüber (Fahrbahn 0,8).
+    [
+      { x: -352, z: -260 },
+      { x: -338, z: -260 },
+      { x: -336, z: 220 },
+      { x: -354, z: 220 },
+    ].map((p) => sf(p.x, p.z)),
+  ],
+  punkte: SF_PUNKTE,
+  nebenwege: [
+    {
+      // Unten durch die Wagenremise unter dem Heuboden: geradeaus und eben, aber ohne Turbo und Lukensprung.
+      // Oben ist man mit Rampen-Turbo und Trick-Landung etwas schneller.
+      punkte: (
+        [
+          // Bis zur Gabelung der Rampe noch Hofpflaster: Begann die Erde schon an der Teilung, lag sie als
+          // breiter oranger Keil mitten auf dem Pflaster (Rundgang 08.12.).
+          { x: 44, z: -231, y: HOFEBENE, art: 'platz' },
+          // Die Remise liegt im Süden der Scheune, damit die Dammmauer der Rampe nördlich davon Platz hat.
+          { x: 72, z: -231, art: 'weg' },
+          { x: 104, z: -227 },
+          { x: 132, z: -225 },
+          { x: 152, z: -225, art: 'scheune' },
+          { x: 184, z: -226 },
+          { x: 216, z: -228 },
+          { x: 246, z: -231 },
+          { x: 272, z: -232 },
+          { x: 292, z: -232 },
+        ] satisfies Stuetze[]
+      ).map((p) => ({ ...p, ...sf(p.x, p.z) })),
+      breite: 11,
+      art: 'weg',
+      von: SF.teilung,
+      bis: SF.stall2,
+    },
+  ],
+  turbos: [
+    { bei: 1.5, quer: 0 },
+    { bei: SF.rampe + 1.5, quer: 0 },
+    { bei: SF.stall + 2, quer: 0 },
+    { bei: SF.koppel + 2.5, quer: -3 },
+    { bei: SF.band + 1.5, quer: 0 },
+    { bei: SF.obst + 2.5, quer: 0 },
+  ],
+  wuerfel: [
+    { bei: SF.hofplatz + 0.5 },
+    { bei: SF.heuboden + 2.5 },
+    { bei: SF.kaelber + 2 },
+    { bei: SF.koppel + 4.5 },
+    { bei: SF.suhle + 0.5 },
+    { bei: SF.band + 3 },
+    { bei: SF.platz + 2 },
+    { bei: SF.hang + 7.5 },
+    { bei: SF.obst + 5.5 },
+  ],
+  schanzen: [
+    // Zwei Cavaletti in der Koppel.
+    { bei: SF.koppel + 1.4, quer: 0, kraft: 0.8 },
+    { bei: SF.koppel + 3.6, quer: 0, kraft: 0.8 },
+  ],
+  aufwinde: [{ bei: SF.gleiten + 1.3, quer: 0, radius: 8 }],
+  hindernisse: [
+    // Der Heuwagen quert im Obstgarten (wird zum Traktor mit Anhänger).
+    { art: 'heuwagen', bei: SF.obst + 3.5, quer: 0, takt: 9, versatz: 0 },
+    // Kühe auf dem Schafhang (werden zur Schafherde).
+    { art: 'kuh', bei: SF.hang + 3, quer: -0.3, takt: 11, versatz: 0 },
+    { art: 'kuh', bei: SF.hang + 3.3, quer: 0.35, takt: 13, versatz: 5 },
+  ],
+};
+
+export const STRECKEN: Record<string, Streckenplan> = {
+  burghof: BURGHOF_RING,
+  wolkeninsel: WOLKENINSEL,
+  piratenbucht: PIRATENBUCHT,
+  bergwerk: BERGWERK,
+  burgnacht: BURGHOF_NACHT,
+  sofie: SOFIES_HOF,
+};

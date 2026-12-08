@@ -130,7 +130,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Hafentor und Höhlengang (Buchtwelt) die Tunnel: Die Steinkästen sahen dort aus wie „eine Hochwand und
   // eine Querwand drüber“ (Robin, 07.12.2026).
   // Im Bergwerk ebenso seit dem 07.12.2026: Stollenstücke und Stolleneingänge (Bergwelt).
-  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg';
+  // Auf Sofies Hof baut die Hofwelt Heuboden, Remise und Stall selbst (Wände, Balken, Dach): Die Holzkästen der
+  // Burghof-Scheune sind 5,2 hoch — durch den Stall fiele man aus der Heuluke mitten durch ihr Dach.
+  const hof = strecke.plan.welt === 'hof';
+  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof;
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
   // man fuhr unter einer „Trennung in der großen Tür“ durch (Robin, 08.12.2026).
@@ -376,6 +379,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   /* --- Scheunendach: ein Satteldach über dem Scheunenstück der Abkürzung --- */
   const scheunen = useMemo(() => {
     const out: { x: number; y: number; z: number; laenge: number; breit: number; dreh: number }[] = [];
+    // Die Remise unter dem Heuboden (Sofies Hof) ist Teil der Bergscheune in der Hofwelt.
+    if (hof) return out;
     for (const l of neben) {
       const stueck = l.proben.filter((q) => q.art === 'scheune');
       if (stueck.length < 2) continue;
@@ -384,7 +389,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       out.push({ x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + TUNNEL_HOCH + 0.3, z: (a.z + b.z) / 2, laenge: Math.hypot(b.x - a.x, b.z - a.z) + 2, breit: a.halb * 2 + 2.4, dreh: -Math.atan2(b.z - a.z, b.x - a.x) });
     }
     return out;
-  }, [neben]);
+  }, [neben, hof]);
 
   /* --- Torbögen: Mauer über jeder Tunneleinfahrt, damit man von weitem ein Tor sieht --- */
   const boegen = useMemo(() => {
@@ -549,7 +554,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       <Turbofelder strecke={strecke} />
       <Schanzen strecke={strecke} />
       <Aufwind strecke={strecke} />
-      {!eigen && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
+      {/* Der Hof hat Ententeich und Bach wie der Burghof seine Seen, nur auf eigenem Boden. */}
+      {(!eigen || hof) && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
       {!eigen && <Gelaendeboden strecke={strecke} />}
     </group>
   );
