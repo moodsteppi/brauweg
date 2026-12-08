@@ -60,3 +60,44 @@ describe('Rempeln', () => {
     expect(Math.hypot(ka.stossX, ka.stossZ)).toBeGreaterThan(3);
   });
 });
+
+describe('Schneeball (09.12.2026)', () => {
+  it('trifft ein fahrendes Kart 80 voraus, auch durch Kurven', async () => {
+    const { STRECKEN } = await import('./strecken');
+    const { ortAufWeg } = await import('./strecke');
+    const { fahrLage } = await import('./physik');
+    const st = baueStrecke(STRECKEN.sofie!);
+    let treffer = 0;
+    let n = 0;
+    for (let s0 = 20; s0 < st.laenge - 200; s0 += st.laenge / 12) {
+      const r = neuesRennen(st);
+      r.zeit = 1;
+      const ich = r.fahrer[r.ich]!;
+      const ziel = r.fahrer[1]!;
+      for (const f of r.fahrer) f.bot = false;
+      r.fahrer.slice(2).forEach((f) => (f.kart.x += 9999));
+      const setz = (k: typeof ich.kart, s: number, q = 0) => {
+        const o = ortAufWeg(st, s % st.laenge, q);
+        Object.assign(k, { x: o.x, z: o.z, y: o.y, boden: o.y, rich: Math.atan2(o.tz, o.tx), fahrt: Math.atan2(o.tz, o.tx), tempo: 0, luft: false, vy: 0 });
+        const fl = fahrLage(st, k, k.x, k.z);
+        k.index = fl.haupt.index;
+        k.neben = fl.neben;
+      };
+      setz(ich.kart, s0);
+      setz(ziel.kart, s0 + 80);
+      ich.item = 'schneeball';
+      ich.vorrat = 1;
+      ich.itemDreh = 0;
+      rennenSchritt(r, STILL, true, DT);
+      for (let t = 0; t < 5 && ziel.kart.dreher === 0; t += DT) {
+        setz(ich.kart, s0 + 20 * t);
+        setz(ziel.kart, s0 + 80 + 20 * t, Math.sin(s0) * 4);
+        rennenSchritt(r, STILL, false, DT);
+      }
+      n += 1;
+      if (ziel.kart.dreher > 0) treffer += 1;
+    }
+    // Bis zum 08.12. traf er so nur etwa jedes siebte Mal (Kurven, Wand, zu kurze Suche).
+    expect(treffer / n).toBeGreaterThan(0.8);
+  });
+});
