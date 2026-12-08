@@ -8,11 +8,11 @@ import { zeichnung } from '../illustrationen';
 
 const HEIMTISCHE = new Set([
   'doppelkopf', 'wizard', 'cambio', 'feldherr', 'skat', 'mememory', 'easypoker',
-  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'kart', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen',
+  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'kart', 'brolegends', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen',
 ]);
 
 export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modus[] {
-  const tische: Modus[] = spiele === null ? MODI.filter(m => HEIMTISCHE.has(m.spiel) && inAppSichtbar(m.spiel) && imKalender(m.spiel) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && (m.spiel !== 'kart' || imUmfang('kart'))) :
+  const tische: Modus[] = spiele === null ? MODI.filter(m => HEIMTISCHE.has(m.spiel) && inAppSichtbar(m.spiel) && imKalender(m.spiel) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && (m.spiel !== 'kart' || imUmfang('kart')) && (m.spiel !== 'brolegends' || imUmfang('brolegends'))) :
     spiele.filter(g => HEIMTISCHE.has(g.id) && g.availability === 'playable' && g.seatCounts.length && inAppSichtbar(g.id) && imKalender(g.id)).map(g => {
       const bekannt = MODI.find(m => m.spiel === g.id);
       const kategorie = ['easypoker','brobluff'].includes(g.id) ? 'karten' : g.id === 'feldherr' ? 'echtzeit' : 'denken';

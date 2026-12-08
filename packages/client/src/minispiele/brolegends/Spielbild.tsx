@@ -142,10 +142,12 @@ export function Spielbild({
   }, [ansagen]);
 
   // Zum Start einmal von selbst den Pfad zeigen: Ohne erste Fähigkeit steht man mit leeren Knöpfen da.
+  // Dazu ein Satz, wohin es geht — vom Brunnen aus sieht man weder Lane noch Gegner.
   useEffect(() => {
     if (laeuft && !pfadGezeigt.current && held().punkte > 0 && held().wahl[0] === -1) {
       pfadGezeigt.current = true;
       setPfad(true);
+      setAnsagen((x) => [...x, { nr: -1, text: 'Wähle eine Fähigkeit, dann ab auf eine Lane!', farbe: '#ffe27a' }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laeuft]);
