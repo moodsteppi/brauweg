@@ -1,0 +1,228 @@
+# Sofies Bauernhof – Bauplan
+
+Stand: 08.12.2026. Robins Idee und Vorgaben aus dem Kart-Chat. Ergänzt den Kurzeintrag in `docs/KART-PLAN.md` (Strecke 6).
+
+## 1. Ziel
+
+**Die krasseste Map, die wir haben.** Das sind die Leitlinien:
+
+- **Von Anfang an im richtigen Maßstab:**
+  - `KART_MASS` 0,65.
+  - Häuser, Ställe und Bäume im Häuserschlucht-Maßstab.
+  - Dicht füllen, kein leeres Grün, den Horizont kaschieren (siehe Burghof-Lehren).
+- **Neue Streckenführung, nicht nur neue Umgebung.**
+  - Bisher sind alle Karten flache Bänder mit derselben Zielkurve auf einen Platz.
+  - Hier gibt es drei Höhenebenen. Man fährt in Gebäude hinein und durch sie hindurch.
+  - Die Strecke kreuzt sich selbst zweimal (einmal oben, einmal unten).
+  - Man landet oben in der Scheune statt unten.
+- **Rundenzeit ~90 s** (≈ 2.450 Einheiten, gut 3 Rennminuten für 2 Runden bzw. 4,5 für 3). Danach richtet sich, ob die Runden auf 2 sinken.
+- **Bauernhof bleibt Bauernhof.** Der Bezug zu Sofie (studiert Tiermedizin) steckt in den Tieren und in kleinen Details, ohne Uni oder Klinik.
+- **Ablauf:**
+  - Alles in einem Rutsch abstimmen.
+  - Dann bauen, selbst Probe fahren und Robins Screenshots aus dem Notizen-Ordner abarbeiten.
+
+## 2. Höhenebenen
+
+| Ebene | Höhe y | Was liegt dort |
+|---|---|---|
+| Bachtal | 0–2 | Bach mit Furt, Wassermühle, Ententeich, Schafweide unten |
+| Hofebene | 8 | Hofallee, Hofplatz, Ställe, Koppel, Maisfeld, Suhle |
+| Heuboden | 14 | Obergeschoss der Bergscheune (Tenne) |
+| Silo-Krone | 26 | Oberkante der Silo-Wendel, Förderband-Brücke |
+
+Die Bergscheune steht wie im echten Allgäu mit der Rückseite am Hang. Eine Erdrampe mit Natursteinmauer führt zur Hocheinfahrt im Obergeschoss.
+
+## 3. Die Runde (≈ 2.450 Einheiten, ≈ 90 s)
+
+| # | Abschnitt | s (ca.) | Höhe | Was passiert | Art (Code) |
+|---|---|---|---|---|---|
+| A | **Hofallee mit Start/Ziel** | 0–190 | 8 | Lange Lindenallee, Start unter dem Holzbogen „Sofies Hof“. Die Gerade zielt auf die Bergscheune. Zuschauer sind Hofleute auf Heuballen. | `weg` (neu: `allee`?) |
+| B | **Hofplatz** | 190–330 | 8 | Kopfsteinpflaster, Fachwerk-Bauernhaus links, Hofladen rechts, Rechtskehre um die alte Linde mit Bank. Der Tierarzt-Pick-up steht vor dem Haus. | `platz` |
+| C | **Scheunen-Hocheinfahrt** | 330–420 | 8 → 14 | Erdrampe mit Natursteinmauer zum großen Tor oben, Bremsspur-taugliche Steigung. | `rampe` (neu) |
+| D | **Heuboden** | 420–520 | 14 | **Innen fahren:** Gang zwischen Heuballen-Stapeln, Lichtstreifen durch die Bretterfugen, Schwalben, Staub im Licht, eine S-Kurve um die Heugabel-Ecke. | `scheune` innen (neu gebaut wie Thronhalle) |
+| E | **Heuluke** | 520–545 | 14 → 8 | Pflichtsprung durch die offene Bodenluke hinunter in den Stall. Das Heu fliegt auf. | `kante` |
+| F | **Kuhstall-Futtergang** | 545–650 | 8 | Durch den Futtergang, links und rechts Kühe am Fressgitter (Köpfe ragen leicht in den Gang). Kälberboxen am Ende, raus durchs Stalltor. | `stall` (neu, innen) |
+| G | **Kälberwiese** | 650–760 | 8 | Kälber-Iglus als Schikane, der Hofhund (Border Collie) rennt am Zaun mit. | `weide` |
+| H | **Hühnerhof** | 760–880 | 8 | Enge Zaun-Schikane, Hühnermobil, Gänse-Trupp quert im Takt (Hindernis). | `gasse`-ähnlich mit Zaun |
+| I | **Pferdekoppel** | 880–1060 | 8 | Sandweg an der Reitbahn, zwei Cavaletti als Hüpfer-Schanzen, Pferde galoppieren parallel, Hufschmied-Unterstand. | `weg` (Belag `sand`) |
+| J | **Maisfeld-Labyrinth** | 1060–1300 | 8 | Hohe Maiswände (5–6 m im Spielmaß), zwei Wege. Der rechte ist enger und spart ~1 s (Nebenweg). Vogelscheuche an der Gabelung. | `mais` (neu) |
+| K | **Schweinesuhle** | 1300–1400 | 8 | Kurve mit Matschrand: Wer hineinfährt, rutscht. Schweine suhlen, Ferkel am Trog. | `suhle` (neu, wenig Griff) |
+| L | **Silo-Wendel** | 1400–1600 | 8 → 26 | Die Fahrbahn schraubt sich außen um zwei Zwillingssilos hinauf (Drift-Stelle für Lila). | `mauer`-ähnlich, Belag Stahl/Holz |
+| M | **Förderband-Brücke** | 1600–1690 | 26 | Gitterbrücke vom Silo quer **über die Hofallee** (Kreuzung 1: oben). Man sieht unten das Startfeld. | `bruecke` |
+| N | **Gleitflug** | 1690–1880 | 26 → 2 | Vom Bandende über Obstwiese und Ententeich ins Bachtal. Aufwind über dem Teich. | `gleiter` |
+| O | **Bachfurt** | 1880–1990 | 1 | Landung, dann durch die flache Furt (Gischt, etwas langsamer) neben der Wassermühle mit Mühlrad. | `furt` (neu: Wasser flach) |
+| P | **Schafhang** | 1990–2250 | 1 → 8 | Serpentinen den Hang hinauf, zwei Haarnadeln. Die Schafherde quert mit Schäferhund (Hindernis), Bienenstöcke am Rand. | `weide` |
+| Q | **Obstgarten und Unterführung** | 2250–2450 | 8 | Apfelbaum-Reihe, der Traktor mit Heuanhänger kreuzt im Takt, **unter der Förderband-Brücke durch** (Kreuzung 2: unten). Dann von der Seite in die Allee und ins Ziel. | `weg` |
+
+**Neu gegenüber allen Karten:**
+
+- **Zielkurve:** Man kommt nicht über einen Platz ins Ziel, sondern biegt aus dem Obstgarten seitlich in die Allee ein.
+- **Höhe:** drei Ebenen, Landung oben im Gebäude, Fall durch die Luke nach unten.
+- **Gebäude:** zwei Innenstrecken (Heuboden, Stall).
+- **Kreuzung:** Die Strecke kreuzt sich selbst (Förderband oben, Unterführung unten).
+
+**Abkürzungen** (je ~1 s, schwerer als der Normalweg):
+
+1. Der enge Maisweg (J).
+2. Ein Sprung über den Heuballen-Stapel neben der Hocheinfahrt (C), wenn man genau trifft.
+
+## 4. Tiere und Tiermedizin-Bezug
+
+Die Tierarten im Tiermedizin-Studium sind auch Hoftiere. Sie stehen alle auf dem Hof, möglichst viele davon belebt:
+
+- **Rind:** Kuh (gibt es), Kalb in Iglus.
+- **Pferd:** Koppel, galoppiert. Dazu ein Pony oder ein Esel.
+- **Schwein:** Sau und Ferkel in der Suhle.
+- **Schaf und Ziege:** Herde am Hang. Die Ziege steht auf einem Strohballen.
+- **Geflügel:** Huhn, Hahn auf dem Misthaufen, Gänse (Hindernis), Enten auf dem Teich.
+- **Hund und Katze:** Border Collie (Hofhund und Schäferhund), Hofkatze auf dem Scheunenbalken.
+- **Kaninchen:** Stall am Bauernhaus.
+- **Bienen:** Bienenstöcke am Schafhang (Bienenkunde ist echtes Tiermedizin-Fach).
+- **Alpakas:** kleine Gruppe an der Koppel, beliebt und im Studium vertreten.
+- **Fische:** Karpfen im Ententeich (sieht man beim Gleiten).
+
+**Kleine Bezüge ohne Uni:**
+
+- **Sofies Tierarzt-Pick-up** vor dem Bauernhaus: Geländewagen mit Tierarztkoffer auf der Ladefläche. Ein Pfoten-Aufkleber, sonst keine Schrift im Modell; der Text kommt als eigene Tafel.
+- **Klauenpflegestand** im Stall, **Hufschmied** an der Koppel, **Viehwaage** am Schweinestall.
+- **Stalltafel mit Namen:** Am Futtergang hängt über jedem Platz ein Kreideschild mit einem Kuhnamen. Die Abschnitte bekommen Holzwegweiser („Zum Heuboden“, „Lottes Weide“ …).
+- **Hoftor-Bogen** „Sofies Hof“ am Start (Schrift als eigene Tafel, nicht ins Modell gebacken, Regel 5).
+
+## 5. Hindernisse (alle im festen Takt, angekündigt, Treffer = kurzer Dreher)
+
+| Hindernis | Abschnitt | Ankündigung |
+|---|---|---|
+| Gänse-Trupp quert | H Hühnerhof | Geschnatter, Gänse sammeln sich am Rand |
+| Border Collie läuft quer | G / P | Bellen |
+| Schafherde quert | P Schafhang | Glöckchen |
+| Traktor mit Heuanhänger | Q Obstgarten | Motor, Warnlicht |
+| Heuballen rollen | C Rampe (vom Stapel) | Ballen wackelt vorher |
+| Kuhkopf am Fressgitter | F Stall | Kopf nur im Rand, nie mitten im Gang |
+
+## 6. Bauweise
+
+- **Neue Welt `hof`** nach dem Muster von `buehne/Bergwelt.tsx` und `Buchtwelt.tsx`, mit drei Schichten:
+  - 3D-Modelle nah.
+  - Aufsteller und Kulissenring.
+  - Gemaltes Panorama: Hügel, Felder, Waldrand, ferne Kirchturmspitze.
+- **Gebäude zum Durchfahren** (Bergscheune mit Heuboden, Kuhstall): Sie werden aus Kacheln gebaut wie die Thronhalle (Wände, Balkenjoche, Bretterdach mit Lichtfugen). Tripo-Modelle sind geschlossene Hüllen, durch die man nicht fahren kann. Tripo liefert dafür die Ausstattung innen (Heuballen, Fressgitter, Kühe, Boxen) und die Fassaden-Anbauten.
+- **Neue Abschnittsarten:**
+  - `rampe`: Erdrampe mit Mauer.
+  - `stall`: Innenraum mit niedriger Decke.
+  - `mais`: Maiswände statt Bande.
+  - `suhle`: Griff wie Eis, Matsch-Partikel.
+  - `furt`: Wasser flach, Gischt, Tempo 0,85.
+- **Kreuzungen** über `lageAuf` (sucht in der Nähe, das kann es schon). Die Förderband-Brücke braucht Pfeiler, die die Allee nicht blockieren.
+- **Tiere mit Bewegung:** Tripo rig und retarget für Pferd (Galopp), Hund (Rennen), Gans (Watscheln), Schaf (Laufen), Huhn (Flattern) und Kuh (Kauen, Kopf). Die übrigen Tiere stehen mit leichtem Wippen.
+- **Fassungen:** Jedes Modell in drei Fassungen wie der Fels-Bausatz: Handy (3–8k Dreiecke), `_fern`, `_hd` (nur Stufe ultra, nicht in die iOS-App).
+
+## 7. Bestellliste Tripo
+
+Kosten je Modell: Schätzung 50–80 Credits (HD, detailliert, 4K-Textur). **Die erste Bestellung misst den echten Preis**, dann wird die Liste darauf skaliert.
+
+**Gebäude und große Teile (12):**
+
+1. Bauernhaus Fachwerk
+2. Hofladen
+3. Bergscheune als Außenhülle für die Fernsicht
+4. Zwillingssilos
+5. Wassermühle mit Rad
+6. Hühnermobil
+7. Pferdestall bzw. Unterstand
+8. Kälber-Iglu
+9. Bienenstock-Reihe
+10. Hoftor-Bogen
+11. Förderband-Gerüst
+12. Hufschmied-Unterstand
+
+**Fahrzeuge (3):**
+
+1. Traktor
+2. Heuanhänger
+3. Tierarzt-Pick-up
+
+**Requisiten (18):**
+
+1. Heuballen rund
+2. Heuballen eckig (Stapel)
+3. Milchkannen
+4. Futtertrog
+5. Tränke
+6. Cavaletti
+7. Vogelscheuche
+8. Schubkarre
+9. Brunnen
+10. Misthaufen
+11. Holzwegweiser
+12. Kreidetafel
+13. Fressgitter-Stück
+14. Klauenpflegestand
+15. Viehwaage
+16. Kaninchenstall
+17. Kürbis-Haufen
+18. Gemüsebeet
+
+**Pflanzen (6):**
+
+1. Linde
+2. Apfelbaum
+3. Maisreihe
+4. Sonnenblumen-Reihe
+5. Hecke mit Feldsteinen
+6. Schilf am Teich
+
+**Tiere (16):**
+
+1. Kalb
+2. Pferd
+3. Pony oder Esel
+4. Sau
+5. Ferkel
+6. Schaf
+7. Ziege
+8. Huhn
+9. Hahn
+10. Gans
+11. Ente
+12. Border Collie
+13. Katze
+14. Kaninchen
+15. Alpaka
+16. Karpfen
+
+Die Kuh gibt es schon und wird nur neu geriggt.
+
+**Summe:** 55 Modelle × ~65 = **~3.600 Credits**. Dazu **Riggen und Bewegungen** für 6 Tiere, **~500**.
+
+**Mitgeben zum Nachbestellen:** **1.500 Credits**. Damit lässt sich bestellen, wenn beim Probefahren etwas fehlt oder ein Modell misslingt; jede Nachbestellung steht im PR-Text.
+
+**Gesamtrahmen ≈ 5.600 von 7.800**, ~2.200 bleiben unangetastet.
+
+## 8. Demobilder (codex) zum Abstimmen vor dem Bau
+
+Sieben Bilder im Stil der bisherigen Konzeptbilder (gemalter 3D-Cartoon-Look, der Bro im Holzkart), Ablage `D:/Claude/entwuerfe/kartrennen/sofie/`:
+
+1. Übersicht von oben schräg: die ganze Runde, Ebenen und Kreuzungen sichtbar.
+2. Start in der Hofallee unter dem Bogen, Blick auf die Bergscheune.
+3. Hocheinfahrt und Heuboden innen.
+4. Kuhstall-Futtergang nach dem Sprung durch die Luke.
+5. Pferdekoppel mit Cavaletti und Alpakas.
+6. Silo-Wendel und Blick von oben über Förderband und Teich.
+7. Bachfurt mit Wassermühle und Schafhang.
+
+**Robin hat den Look am 08.12.2026 abgenommen („Ja, passt“).** Die Bilder liegen unter `D:/Claude/entwuerfe/kartrennen/sofie/` (JPG), die Originale unter `roh/sofie-*.png`, und sind die Vorlage für Tripo-Bestellungen, Panorama und Rundgang. Der Look ist wärmer und voller als bei den bisherigen Karten: goldenes Nachmittagslicht, Blumenkästen überall, Laternen, Wimpel.
+
+## 9. Reihenfolge beim Bau
+
+1. **Streckenverlauf mit Platzhaltern:** alle Abschnitte, Höhen, Kreuzungen, Innenräume als Kachelbau. Selbst Probe fahren (Rundenzeit messen, Ziel 85–95 s), Bot-Linie prüfen.
+2. **Tripo:** erst 2 Modelle zum Preis- und Maßstabstest, dann die ganze Liste, Fassungen erzeugen.
+3. **Bestücken und dicht machen:** Zonen füllen, Panorama, Kulissenring.
+4. **Hindernisse und belebte Tiere.**
+5. **Rundgang mit Bildern an allen Abschnitten** und Robins Screenshot-Runde.
+6. **Spielart `kart.sofie`, Streckenbild, BroRemote-Liste, i18n.**
+
+## 10. Offen für Robin
+
+- **Echte Tiernamen** von Sofie (Haustiere, Lieblingstiere) für Stalltafeln und Wegweiser?
+- **Tageszeit:** sonniger Spätsommer-Nachmittag als Standard, Abend später als Variante wie beim Burghof?
+- **Runden:** bei 90 s je Runde 2 statt 3?

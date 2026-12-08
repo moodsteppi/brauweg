@@ -110,7 +110,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
    - Abgründe überall.
    - Die Expertenstrecke.
 
-6. **Sofies Bauernhof** (Robins Idee, 08.12.2026; erste Strecke für Pokal Zwei, Bauplan, noch nicht gebaut):
+6. **Sofies Bauernhof** (Robins Idee, 08.12.2026; erste Strecke für Pokal Zwei, noch nicht gebaut). **Ausführlicher Bauplan mit neuer Streckenführung (90 s, drei Ebenen, Heuboden und Stall zum Durchfahren): `docs/KART-SOFIE.md`.** Erste Fassung:
    - **Stimmung:** sonniger Spätsommer-Nachmittag, warmes Licht, alles etwas kleiner und gemütlicher als der Burghof. Kein Schloss, dafür ein lebendiger Hof: Hühner, Kühe, Schweine, Traktor.
    - **Runde** (~1.700 Einheiten, gut 60 s):
      1. Start auf dem gepflasterten **Hofplatz** zwischen Bauernhaus (Fachwerk, Blumenkästen) und Hofladen, Wimpelkette quer.
