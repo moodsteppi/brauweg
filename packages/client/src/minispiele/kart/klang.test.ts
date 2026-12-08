@@ -22,7 +22,7 @@ import { KartKlang, klangWecken } from './klang';
 import { drehzahl, gangGrenze, MOTOREN, motorFuer, schalten } from './klangmotor';
 import { akkordToene, besetzungFuer, MUSIK, notenAus, notenHz, Spielleute, stueckWaehlen } from './klangmusik';
 import { weg, wegZuruecksetzen } from './klangweg';
-import { BOT_FIGUREN, neuesRennen, onlineRennen, rennenSchritt, type Rennen } from './rennen';
+import { BOT_FIGUREN, COUNTDOWN, neuesRennen, onlineRennen, rennenSchritt, type Rennen } from './rennen';
 import { baueStrecke } from './strecke';
 import { STRECKEN } from './strecken';
 
@@ -302,7 +302,7 @@ describe('Motor klingt immer', () => {
     const wache = new KartKlang();
     wache.anmelden();
     klangWecken();
-    fahren(r, wache, 4.5);
+    fahren(r, wache, COUNTDOWN + 1.5); // anderthalb Sekunden nach Los, egal wie lang die Ampel ist
     const fremde = wache.stand().fremde;
     expect(fremde.length).toBeGreaterThan(0);
     expect(fremde.length).toBeLessThanOrEqual(2);
