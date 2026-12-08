@@ -194,6 +194,7 @@ const MODULE_VERSIONS: Record<string, number> = {
   brobluff: 1,
   kegeln: 1,
   kart: 1,
+  brolegends: 1,
   bauernskat: 1,
   maumau: 1,
   schwimmen: 1,

@@ -260,10 +260,19 @@ export interface Spielerangabe {
   fern?: boolean;
 }
 
-function neuerHeld(sitz: number, s: Spielerangabe): Held {
+/**
+ * Wo ein Pinguin aufsteht: am Brunnen, aber ein Stück neben der Mittelachse. Genau dahinter stünde er in einer
+ * Linie mit dem eigenen Nexus und liefe beim ersten Schritt nach vorn frontal dagegen.
+ */
+export function startOrt(sitz: number): { x: number; z: number } {
   const b = BRUNNEN[sitz as Team];
+  return { x: b.x + (sitz === 0 ? -3.5 : 3.5), z: b.z + (sitz === 0 ? 2 : -2) };
+}
+
+function neuerHeld(sitz: number, s: Spielerangabe): Held {
+  const ort = startOrt(sitz);
   return {
-    ...grund(1 + sitz, sitz as Team, b.x, b.z + (sitz === 0 ? 2 : -2), HELD.radius, HELD.hp),
+    ...grund(1 + sitz, sitz as Team, ort.x, ort.z, HELD.radius, HELD.hp),
     sitz,
     name: s.name,
     figur: s.figur,
@@ -817,13 +826,13 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   if (h.tot) {
     h.wiederUhr -= dt;
     if (h.wiederUhr <= 0) {
-      const b = BRUNNEN[h.sitz as Team];
+      const ort = startOrt(h.sitz);
       h.tot = false;
       h.wiederUhr = 0;
       h.maxHp = heldMaxHp(h);
       h.hp = h.maxHp;
-      h.x = b.x;
-      h.z = b.z + (h.sitz === 0 ? 2 : -2);
+      h.x = ort.x;
+      h.z = ort.z;
       h.rich = h.sitz === 0 ? 0 : Math.PI;
       melde(w, E.aufgestanden, h.x, h.z, h.sitz);
     }
