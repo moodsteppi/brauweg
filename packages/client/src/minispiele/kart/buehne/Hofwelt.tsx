@@ -536,58 +536,140 @@ function Silos(): React.JSX.Element {
  * Modelle und Aufstellung (vorerst Burghof-Modelle; Hof-Modelle folgen)
  * ------------------------------------------------------------------------ */
 
+/**
+ * Hof-Modelle von Tripo (`public/kart/hof/modelle`, 08.12.2026), je in drei Fassungen: Handy, `_fern`, `_hd`.
+ * Front bei +Z wie die Burghof-Modelle. Scheunentor und Stalltor fehlen hier mit Absicht: Ihre Toröffnung ist
+ * nur ein Drittel so breit wie das Modell — für eine 15 breite Fahrbahn wären sie fast 50 breit und höher als
+ * die Scheune. Die Durchfahrten baut der Code selbst (`bauten`).
+ */
+const HOF = [
+  'bauernhaus', 'hofladen', 'hoftorbogen', 'backhaus', 'wassermuehle', 'hufschmied', 'silos', 'huehnermobil', 'kaelberiglu', 'kaninchenstall', 'pferdeunterstand', 'bienenstoecke',
+  'mais', 'heuballen_stapel', 'traktor', 'tierarzt_pickup', 'klauenstand', 'apfelbaum', 'linde',
+  'heuschober', 'kuerbisse', 'holzstapel', 'misthaufen', 'gemuesebeet', 'maehdrescher', 'maschinenhalle', 'trauerweide', 'fussballtor', 'eckfahne',
+] as const;
+type HofModell = (typeof HOF)[number];
+const HD_HOF: ReadonlySet<string> = new Set<string>(HOF);
+const WUENSCHE_HOF = [...hdWuensche(HOF, HD_HOF), ...HOF.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
+
 const KART = ['eiche', 'tanne', 'heu', 'karren', 'kisten', 'faesser', 'fass', 'sonnenblumen', 'vogelscheuche', 'brunnen', 'blumen', 'haus_klein', 'wegweiser', 'laterne', 'tribuene'] as const;
 type Modell = (typeof KART)[number];
 const KART_FERN = ['eiche', 'tanne', 'haus_klein', 'tribuene'] as const;
-const MIT_FERN: ReadonlySet<string> = new Set<string>(KART_FERN);
+const MIT_FERN: ReadonlySet<string> = new Set<string>([...KART_FERN, ...HOF]);
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
-const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern']);
+// Mais steht hundertfach: Seine Schatten kosteten mehr als alle Gebäude zusammen und fallen ohnehin in den Nachbarblock.
+const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet']);
 type Plan = Partial<Record<string, Scharteil[]>>;
 
-function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, boden: Hofboden): Plan {
+function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, Fuss>>, boden: Hofboden): Plan {
   const plan: Plan = {};
   const r = zufall(2208);
-  const da = (m: Modell) => fuss[m] !== undefined;
-  const setze = (m: Modell, t: Scharteil) => {
+  const da = (m: Modell | HofModell) => fuss[m] !== undefined;
+  const setze = (m: Modell | HofModell, t: Scharteil) => {
     if (da(m)) (plan[m] ??= []).push(t);
   };
   const belegt: { x: number; z: number; r: number }[] = [];
   const frei = (x: number, z: number, rad: number) => belegt.every((b) => (b.x - x) ** 2 + (b.z - z) ** 2 > (b.r + rad) ** 2);
   const merke = (x: number, z: number, rad: number) => belegt.push({ x, z, r: rad });
   const L = strecke.laenge;
-  const stelle = (m: Modell, x: number, z: number, hoch: number, rad: number, dreh = r() * 360, abstand = rad + 2) => {
+  // Abstand zum Fahrbahnrand über Haupt- und Nebenweg (freiVonStrecke misst von der Mitte, und nur zum nächsten
+  // Stück: Requisiten fielen sonst auf eine kreuzende Fahrbahn). Brücken zählen mit — ein Baum durchs Förderband.
+  const rand = naechsteAller(strecke, () => true);
+  const stelle = (m: Modell | HofModell, x: number, z: number, hoch: number, rad: number, dreh = r() * 360, abstand = rad + 2) => {
     if (!da(m) || imGebaeude(x, z, rad + 1) || aufPlatz(x, z, rad) || imWasser(strecke, x, z)) return false;
     if (!freiVonStrecke(strecke, x, z, abstand) || !frei(x, z, rad)) return false;
+    if (rand(x, z, rad + 1.5) !== null) return false;
     merke(x, z, rad);
     setze(m, { x, y: z, boden: boden.hoehe(x, z) - 0.15, mass: hoch, dreh });
     return true;
   };
 
-  /* Hofallee: Bäume in Reihe beidseits (Linden — vorerst Eichen). */
+  /* Hof-Bauten zuerst, sie haben Vorrang vor Bäumen und Kram. Höhen in Einheiten (Kart ~1,5, Scheune ~28). */
+  // Hoftorbogen über der Allee: Die Pfosten stehen außen neben der Fahrbahn, Front zur Anfahrt (Fahrt nach -z).
+  // Gemessen an der Frontansicht: unten (Strohballen an den Pfosten) lichte Weite 0,54 der Breite; die Laternen
+  // hängen ab 0,4 der Höhe nach innen. Bei ~34 Höhe hängen sie über 13 — weit über Kart und Kamera.
+  if (fuss.hoftorbogen) {
+    const o = ortAufWeg(strecke, 92, 0);
+    const q = abtastungBei(strecke, 92);
+    const hoch = (q.halb * 2 + 1.5) / (0.54 * fuss.hoftorbogen.breite);
+    setze('hoftorbogen', { x: o.x, y: o.z, boden: o.y - 0.1, mass: hoch, dreh: zu(-o.tx, -o.tz) });
+    merke(o.x, o.z, q.halb + 2);
+  }
+  // Wohnhaus und Hofladen am Hofplatz, Front zum Platz; Backhaus, Schmiede und Kaninchenstall daneben.
+  stelle('bauernhaus', -32, -186, 17, 9, zu(1, 0.45), 3);
+  stelle('kaninchenstall', -48, -165, 3.6, 2, zu(1, 0), 2);
+  stelle('backhaus', 8, -218, 8, 4.5, zu(0, 1), 3);
+  stelle('hofladen', -21, -100, 10, 5.5, zu(1, 0), 3);
+  stelle('hufschmied', -22, -140, 9, 5, zu(1, 0), 3);
+  stelle('bienenstoecke', -62, -196, 2.6, 2.5, zu(1, 0.3), 3);
+  // Silos mitten in der Wendel (statt der früheren Zylinder): lichter Kreis ~13,7, das Modell ist 0,85 so breit wie hoch.
+  if (fuss.silos) setze('silos', { x: SILO.x, y: SILO.z, boden: HOFEBENE - 0.1, mass: Math.min(30, 25 / Math.max(fuss.silos.breite, fuss.silos.tiefe)), dreh: 0 });
+  // Wassermühle an der Bachfurt, Front zur Fahrbahn.
+  stelle('wassermuehle', -262, 50, 13, 7, zu(-0.4, -1), 3);
+  // Kälberiglus in einer Reihe an der Kälberwiese, Öffnung zur Strecke (Westen).
+  for (let i = 0; i < 6; i += 1) stelle('kaelberiglu', 346, -150 + i * 7, 3, 2.6, zu(-1, 0), 3);
+  stelle('pferdeunterstand', 356, -50, 6.5, 7, zu(-1, 0), 3);
+  stelle('huehnermobil', 250, -140, 5, 3.5, zu(-0.6, 1), 3);
+  stelle('huehnermobil', 120, -40, 5, 3.5, zu(0.4, 1), 3);
+
+  /* Hofallee: Linden in Reihe beidseits (Eichen, falls das Lindenmodell fehlt). */
+  const allee: Modell | HofModell = da('linde') ? 'linde' : 'eiche';
   for (let s = 6; s < 150; s += 11) {
     for (const seite of [-1, 1]) {
       const o = ortAufWeg(strecke, s, seite * (abtastungBei(strecke, s).halb + 4.5));
-      stelle('eiche', o.x, o.z, 11 + r() * 2.5, 2.5, r() * 360, 3);
+      stelle(allee, o.x, o.z, 11 + r() * 2.5, 2.5, r() * 360, 3);
     }
   }
-  /* Die alte Linde mitten auf dem Hofplatz-Innenrand und ein Brunnen. */
-  stelle('eiche', 30, -166, 17, 4, 0, 6);
+  /* Die alte Linde am Hofplatz-Innenrand und ein Brunnen. */
+  stelle(allee, 30, -166, 17, 4, 0, 6);
+  /* Tierarzt bei der Arbeit: Pickup und Klauenstand vor dem Stallausgang, der Traktor an der Remise. */
+  stelle('tierarzt_pickup', 322, -208, 3.4, 3.5, zu(-1, 0.3), 2.5);
+  stelle('klauenstand', 334, -198, 3.2, 2, zu(-1, 0), 2.5);
+  stelle('traktor', 50, -170, 3.6, 3, zu(0.3, -1), 2.5);
+  stelle('traktor', 214, 62, 3.6, 3, zu(1, 0.2), 3);
+  for (const [x, z] of [[96, -170], [104, -172], [100, -163]] as const) stelle('heuballen_stapel', x, z, 3, 2.4, r() * 360, 2);
+  /* Rund ums Wohnhaus: Gemüsebeete, Holzstapel am Backhaus, Kürbisse vor dem Hofladen, Maschinenhalle am Hofplatz. */
+  for (let i = 0; i < 3; i += 1) stelle('gemuesebeet', -56 - i * 7, -200, 1.4, 3, zu(1, 0), 2);
+  stelle('holzstapel', 18, -222, 3, 1.8, zu(0, 1), 2);
+  stelle('holzstapel', -44, -176, 3, 1.8, zu(1, 0), 2);
+  stelle('kuerbisse', -13, -92, 1.6, 1.8, zu(1, 0), 1.5);
+  stelle('kuerbisse', -13, -108, 1.5, 1.8, zu(1, 0), 1.5);
+  stelle('maschinenhalle', 58, -238, 9, 6, zu(0, 1), 3);
+  stelle('misthaufen', 340, -214, 3.2, 3, zu(-1, 0), 2.5);
+  /* Am Maisfeld der Mähdrescher, auf den Feldern Heuschober. */
+  stelle('maehdrescher', 236, 118, 6, 5, zu(-1, 0), 3);
+  for (const [x, z] of [[150, 30], [175, 15], [200, 40], [280, 20], [120, 5], [-120, -110], [-90, 120], [60, 120]] as const) stelle('heuschober', x, z, 4.5, 2.2, r() * 360, 3);
+  /* Trauerweiden am Ententeich und am Bach. */
+  for (const [x, z] of [[-96, -40], [-176, -42], [-188, 40], [-104, 30], [-262, -60], [-288, 90], [-262, 140]] as const) stelle('trauerweide', x, z, 10 + r() * 3, 3.5, r() * 360, 3);
+  /* Fußballplatz: Tore an den Stirnseiten (Öffnung zur Platzmitte), Eckfahnen. Direkt gesetzt — `stelle` hält
+     sich vom Platz fern. Die Fahrbahn quert den Platz in der Mitte, die Tore stehen 31 weit weg. */
+  {
+    const P = FUSSBALLPLATZ;
+    for (const v of [-1, 1]) {
+      setze('fussballtor', { x: P.x, y: P.z + v * (P.laenge / 2 - 0.6), boden: P.y - 0.05, mass: 2.6, dreh: zu(0, -v) });
+      for (const u of [-1, 1]) setze('eckfahne', { x: P.x + u * (P.breite / 2 - 0.3), y: P.z + v * (P.laenge / 2 - 0.3), boden: P.y - 0.05, mass: 1.9, dreh: zu(-u, -v) });
+    }
+  }
   stelle('brunnen', -22, -150, 3.2, 2.5, 90, 3);
 
   /* Obstgarten: Reihen von Bäumen beidseits des Wegs im Westen. */
   for (let x = -230; x < -40; x += 12) {
     for (let z = -170; z < -40; z += 12) {
-      stelle('eiche', x + (r() - 0.5) * 4, z + (r() - 0.5) * 4, 7 + r() * 2.5, 2.4, r() * 360, 4);
+      stelle(da('apfelbaum') ? 'apfelbaum' : 'eiche', x + (r() - 0.5) * 4, z + (r() - 0.5) * 4, 6.5 + r() * 2, 2.4, r() * 360, 4);
     }
   }
-  /* Maisfeld: Sonnenblumen als Wand beidseits des Maiswegs (bis der Mais von Tripo kommt). */
-  for (let s = 0; s < L; s += 2.6) {
+  /* Maisfeld: dichte Maiswand beidseits des Maiswegs — Blöcke aus dem Mais-Modell, in Reihen leicht versetzt,
+     damit keine Kante durchläuft. Ohne das Modell Sonnenblumen wie vorher. */
+  const maisBreit = fuss.mais ? fuss.mais.breite : 0;
+  for (let s = 0; s < L; s += maisBreit ? 3.4 * maisBreit : 2.6) {
     const q = abtastungBei(strecke, s);
     if (q.art !== 'feld') continue;
     for (const seite of [-1, 1]) {
+      // Vier Reihen genügen: Dahinter sieht man aus dem Kart nur noch Kolben, und jede Reihe kostet ~180 Blöcke.
       for (let reihe = 0; reihe < 4; reihe += 1) {
-        const o = ortAufWeg(strecke, s + reihe * 1.3, seite * (q.halb + 2.2 + reihe * 2.4));
-        if (freiVonStrecke(strecke, o.x, o.z, q.halb + 1.8)) setze('sonnenblumen', { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - 0.1, mass: 3.4 + r() * 0.8, dreh: r() * 360 });
+        const o = ortAufWeg(strecke, s + (reihe % 2) * 1.6, seite * (q.halb + 2.6 + reihe * (maisBreit ? 3.2 : 2.4)));
+        if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 2)) continue;
+        if (maisBreit) setze('mais', { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - 0.15, mass: 3.6 + r() * 0.6, dreh: zu(o.tx, o.tz) + (r() - 0.5) * 16 });
+        else setze('sonnenblumen', { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - 0.1, mass: 3.4 + r() * 0.8, dreh: r() * 360 });
       }
     }
   }
@@ -621,22 +703,24 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
 
 export function Hofwelt({ strecke }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const kart = useModelle(WUENSCHE_KART, '/kart');
+  const hof = useModelle(WUENSCHE_HOF, '/kart/hof');
   const boden = useMemo(() => hofbodenVon(strecke), [strecke]);
-  const modelle = useMemo((): Record<string, Object3D> => ohneHd(kart.modelle), [kart.modelle]);
+  const modelle = useMemo((): Record<string, Object3D> => ({ ...ohneHd(kart.modelle), ...ohneHd(hof.modelle) }), [kart.modelle, hof.modelle]);
   const plan = useMemo(() => {
-    if (!kart.fertig) return null;
-    const fuss: Partial<Record<Modell, Fuss>> = {};
-    for (const m of KART) {
+    if (!kart.fertig || !hof.fertig) return null;
+    const fuss: Partial<Record<Modell | HofModell, Fuss>> = {};
+    for (const m of [...KART, ...HOF]) {
       const o = modelle[m];
       if (o) fuss[m] = miss(o);
     }
     return aufstellung(strecke, fuss, boden);
-  }, [kart.fertig, modelle, strecke, boden]);
+  }, [kart.fertig, hof.fertig, modelle, strecke, boden]);
   return (
     <group>
       <Boden boden={boden} />
       <Gebaeude strecke={strecke} />
-      <Silos />
+      {/* Die gebauten Zylinder nur, bis das Silo-Modell geladen ist (oder wenn es fehlt). */}
+      {!modelle.silos && <Silos />}
       {plan &&
         Object.entries(plan).map(([name, teile]) => {
           const modell = modelle[name];
