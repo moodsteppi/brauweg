@@ -1,0 +1,68 @@
+# BroLegends
+
+Pinguin gegen Pinguin auf zwei Lanes — ein kleines MOBA fürs Handy, hochkant.
+Erster Wurf vom 08.12.2026 (Tom: „eine Art League of Legends, aber mobile“).
+Auf `staging` spielbar; in der Produktion steht es nicht im `UMFANG`, in der
+App auf „Bald“ (`registry.ts`, `FREIGABE`).
+
+## Was es ist
+
+- **1 gegen 1**, gegen den Bot oder einen Freund. Sieg: **7 Kills** oder der
+  **Nexus** des Gegners fällt.
+- **Karte:** zwei Lanes links und rechts, dazwischen der Dschungel. Je Lane
+  und Team zwei Türme hintereinander; der innere fällt erst nach dem
+  äußeren, der Nexus erst nach einem inneren. In beiden Achsen spiegelgleich.
+- **Vasallen** kommen alle 25 s je Lane: drei Nahkämpfer, ein Fernkämpfer,
+  mit der Zeit Belagerer. Sie werden zäher, Türme nicht — jede Runde kippt.
+- **Dschungel:** je Seite Robbe (heilt) und Yeti (45 s mehr Schaden), in der
+  Mitte ab 1:30 der Eisdrache (bleibendes Drachenfeuer, bis drei Stapel).
+- **Keine Champions.** Neun Stufen, neun Punkte, drei Plätze — normal (ab
+  Stufe 1), mittel (ab 3), Ult (ab 5) — mit je drei Fähigkeiten zur Wahl.
+  Einmal gewählt bleibt gewählt; weitere Punkte heben den Rang bis 3.
+- **Runde:** 5–8 Minuten sind das Ziel. Zwei Bots gegeneinander brauchen im
+  Mittel rund zehn (gemessen über acht Saaten, 08.12.2026).
+
+## Wo was liegt
+
+| Teil | Ort |
+| --- | --- |
+| Modul (Start, Ausgang) | `packages/game-brolegends/` |
+| Spielkern (Welt, Schritt, Fähigkeiten, Bot) | `packages/client/src/minispiele/brolegends/kern/` |
+| Funk Gastgeber ↔ Gast | `packages/client/src/minispiele/brolegends/funk.ts` |
+| 3D-Bühne | `…/brolegends/Buehne.tsx`, `…/brolegends/buehne/` |
+| Steuerung und Anzeigen | `…/brolegends/Spielbild.tsx` |
+| Allein gegen den Bot | `…/brolegends/Allein.tsx`, auch `/probe/brolegends` |
+| Menü und Online-Duell | `packages/client/src/screens/BroLegends.tsx` |
+
+## Wer rechnet
+
+Wie Kartrennen und Golf eine Echtzeitgattung: `currentActor` ist immer null,
+`legalActions` leer. Das Modul verwahrt nur Saat, Sitze, Startfreigabe und
+den Ausgang.
+
+**Allein** rechnet das eigene Gerät alles, ohne Server.
+
+**Online** rechnet der **Gastgeber** — der kleinste menschliche Sitz — die
+ganze Welt und funkt sie fünfzehnmal je Sekunde über das Gateway (`kartfunk`,
+derselbe Kanal wie beim Kartrennen, mit eigener Obergrenze von 640 Zahlen).
+Der **Gast** bewegt nur seinen eigenen Pinguin (sonst hinge der Stick eine
+Funkrunde nach) und schickt Würfe und Pfad-Punkte als Befehl. Leben, Schaden,
+Abklingzeiten und Stufen entscheidet der Gastgeber.
+
+Das Ende meldet jedes Gerät, das es sieht; der Server nimmt die erste
+Meldung und prüft nur die Form. **Das ist Vertrauen, kein Schutz** — für
+Trophäen in der Produktion reicht es nicht.
+
+## Offen
+
+- **Nicht am Handy gemessen.** Die Bühne lief im Rechner-Browser; ob sie am
+  echten iPhone 60 Bilder hält, ist offen (deshalb „Bald“ in der App).
+- **Geht der Gastgeber, ist das Duell aus** (der andere gewinnt durch
+  Aufgabe). Eine Übernahme wie beim Kartrennen gibt es nicht.
+- **Balance** ist ein erster Stand: Zahlen in `kern/welt.ts` (Kopf) und
+  `kern/faehigkeiten.ts`.
+- **Töne** kommen aus dem Oszillator (`klang.ts`), Monster und Vasallen sind
+  aus Grundkörpern gebaut. Eigene Modelle und Klänge: bestellen
+  (CLAUDE.md, Regeln 4 und 5).
+- **Vertragstest** (`src/vertrag/`) fehlt, wie bei Kegeln und Kartrennen.
+- Nur **ein Bot-Niveau**; keine Waffen oder Gegenstände.

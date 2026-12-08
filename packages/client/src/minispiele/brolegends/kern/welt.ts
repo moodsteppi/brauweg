@@ -35,8 +35,8 @@ export const VASALL = {
   belagerer: { hp: 520, schaden: 40, reichweite: 7.5, takt: 1.8, tempo: 3.2, radius: 0.8, xp: 45 },
 } as const;
 export type VasallTyp = keyof typeof VASALL;
-const TURM = { hp: [1700, 2100], schaden: 85, reichweite: 8.5, takt: 1.0, radius: 1.6 } as const;
-const NEXUS_HP = 2600;
+const TURM = { hp: [1600, 1800], schaden: 85, reichweite: 8.5, takt: 1.0, radius: 1.6 } as const;
+const NEXUS_HP = 2000;
 const NEXUS_RADIUS = 2.8;
 export const MONSTER = {
   robbe: { hp: 520, schaden: 26, reichweite: 2.2, takt: 1.2, radius: 1.0, xp: 70, wieder: 90 },
@@ -878,7 +878,9 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
       if (h.angriffUhr <= 0) {
         h.angriffUhr = HELD.takt * (h.kaiserUhr > 0 ? 0.7 : 1);
         h.schlag = 0.25;
-        schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden: heldSchaden(h) });
+        // Auf Bauten nur 60 %: Türme sollen an den Wellen fallen, nicht an einem Pinguin, der allein davorsteht —
+        // im ersten Probespiel hatte der Bot den äußeren Turm nach einer Minute halb abgetragen.
+        schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden: heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) });
         melde(w, E.schuss, h.x, h.z, h.id);
       }
       return;
@@ -913,7 +915,7 @@ function welle(w: Welt): void {
   w.welle += 1;
   // Die Wellen werden mit der Zeit zäher und bringen öfter Belagerer mit: Türme wachsen nicht mit, also
   // kippt jede Runde irgendwann — gemessen mit zwei Bots blieb sie sonst an den inneren Türmen stehen.
-  const zaeh = 1 + Math.min(1.5, w.zeit / 480) * 0.9;
+  const zaeh = 1 + Math.min(3, w.zeit / 360) * 0.9;
   const belagerer = w.zeit < 120 ? (w.welle % 3 === 0 ? 1 : 0) : w.zeit < 240 ? (w.welle % 2 === 0 ? 1 : 0) : w.zeit < 360 ? 1 : 2;
   for (const team of [0, 1] as const) {
     for (const lane of [0, 1]) {
@@ -970,7 +972,9 @@ function vasallSchritt(w: Welt, v: Vasall, dt: number): void {
         v.angriffUhr = k.takt;
         v.schlag = 0.25;
         // Belagerer sind für Bauten da: dort zweieinhalbfach.
-        const s = k.schaden * (v.typ === 'belagerer' && istBau(ziel) ? 2.5 : 1) * (istBau(ziel) ? 1 + Math.min(3, w.zeit / 200) : 1);
+        // Mit der Zeit schlagen die Vasallen härter zu — auf Bauten stark, auf alles andere mäßig: Wer die Welle
+        // spät noch allein wegräumen will, braucht dafür länger, und die Runde kippt.
+        const s = k.schaden * (v.typ === 'belagerer' && istBau(ziel) ? 2.5 : 1) * (istBau(ziel) ? 1 + Math.min(4, w.zeit / 150) : 1 + Math.min(1.5, w.zeit / 400));
         if (v.typ === 'nah') schade(w, ziel, s, v.id);
         else schiesse(w, v, v.typ === 'fern' ? 'pfeil' : 'kugel', { ziel: ziel.id, tempo: 14, schaden: s });
       }

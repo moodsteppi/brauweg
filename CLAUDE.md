@@ -11,7 +11,9 @@ der Schnittstelle), DreckBro (Pinguine einsauen, 2–5 Spieler, seit dem
 und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`), BroBluff und
 Bauernskat (Skat zu zweit mit offener Auslage, seit dem 04.12.2026 für
 Türchen 23 — hält sich an jede Annahme der Schnittstelle, `legalActions` ist
-vollständig). Daneben laufen
+vollständig). Seit dem 08.12.2026 gibt es dazu **BroLegends** (Pinguin-Duell auf
+zwei Lanes, Echtzeit wie das Kartrennen: der Gastgeber rechnet die Welt und
+funkt sie über `kartfunk`; nur auf staging, `docs/BROLEGENDS.md`). Daneben laufen
 Spiele ohne Modul an der Tischschicht vorbei — Runner, Kartenmanufaktur,
 Browort, Flying Bro, BroRemote, Bro Ice Clash; sie stehen gesammelt im Kopf
 von `docs/STAND.md`. Nach außen heißt das Projekt seit dem 02.11.2026

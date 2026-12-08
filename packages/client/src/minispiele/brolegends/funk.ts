@@ -327,6 +327,7 @@ const BEFEHL = { wirke: 1, lerne: 2 } as const;
 export class Gastgeber {
   private uhr = 0;
   private gesendet = 0;
+  private nachEnde = 0;
   /** Zuletzt gefunkter Ort des Gasts — der Pinguin gleitet dorthin, statt fünfzehnmal je Sekunde zu springen. */
   private soll: { x: number; z: number; bewegt: boolean } | null = null;
 
@@ -377,8 +378,10 @@ export class Gastgeber {
     const h = w.helden[this.gast]!;
     if (this.soll && !h.tot) h.bewegt = this.soll.bewegt || h.rutschUhr > 0;
     this.uhr += dt;
-    if (this.uhr < 1 / FUNK_HZ && !w.ausgang) return;
+    if (this.uhr < 1 / FUNK_HZ) return;
     this.uhr = 0;
+    // Nach dem Ende noch ein paar Funksprüche, damit der Gast es sicher sieht — dann Ruhe.
+    if (w.ausgang && (this.nachEnde += 1) > 10) return;
     // Ereignisse seit dem letzten Funk. Staut es sich (große Schlacht), fallen zuerst die Treffer weg: Die sind nur Funken.
     let neu = w.ereignisse.filter((x) => x.nr > this.gesendet);
     if (neu.length > EREIGNISSE_JE_FUNK) neu = neu.filter((x) => x.art !== E.treffer && x.art !== E.schuss);
