@@ -717,26 +717,27 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
      mitten auf großen Wiesen, 30 und mehr vom Weg). Der Zaun steht bei halb+5, die Tiere ab halb+8: nah genug, um
      sie im Vorbeifahren zu erkennen, weit genug, dass niemand beim Rausrutschen in eine Kuh fährt (Kulisse hat
      keine Wand). Je Gruppe eine Tierart, wie auf einer echten Weide; die Herden stehen vor den Zäunen im Plan,
-     damit sie Vorrang haben — die Zaunreihe verliert dadurch nichts, sie liegt 3 davor. */
+     damit sie Vorrang haben — die Zaunreihe verliert dadurch nichts, sie liegt 3 davor. Die Höhen liegen rund
+     ein Drittel über den Tieren weiter draußen: Beim ersten Bildblatt waren Pferde aus dem Kart 20 Pixel hoch. */
   const herde = (s0: number, s1: number, tiere: readonly (readonly [HofModell, number, number])[], art: Abtastung['art'] = 'weide', weit = 8) => {
-    for (let s = s0; s < s1; s += 14 + r() * 8) {
+    for (let s = s0; s < s1; s += 10 + r() * 6) {
       const q = abtastungBei(strecke, s);
       if (q.art !== art) continue;
       const seite = r() < 0.5 ? -1 : 1;
       const [m, hoch, rad] = tiere[Math.floor(r() * tiere.length)]!;
       for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i += 1) {
-        const o = ortAufWeg(strecke, s + (r() - 0.5) * 10, seite * (q.halb + weit + r() * 7));
+        const o = ortAufWeg(strecke, s + (r() - 0.5) * 10, seite * (q.halb + weit + r() * 5));
         stelle(m, o.x, o.z, hoch * (0.9 + r() * 0.2), rad, r() * 360, rad + 2.5);
       }
     }
   };
   // Ostweide: erst Kühe und Kälber (Kälberwiese an den Iglus), dann Pferde, Ponys und Alpakas an der Koppel.
-  herde(505, 600, [['kuh_liegend', 1.8, 1.6], ['kalb', 1.7, 1]]);
-  herde(600, 685, [['pferd', 2.8, 1.6], ['pony', 2, 1.2], ['esel', 2, 1.2], ['alpaka', 2.3, 1.1]]);
+  herde(505, 600, [['kuh_liegend', 2.4, 2], ['kalb', 2.2, 1.3]]);
+  herde(600, 685, [['pferd', 3.6, 2], ['pony', 2.6, 1.5], ['esel', 2.6, 1.5], ['alpaka', 3, 1.4]]);
   // Westweide am Bach: Schafe mit Lämmern, Ziegen, Gänse.
-  herde(1600, 1925, [['schaf', 1.6, 1.1], ['schaf', 1.6, 1.1], ['lamm', 1.15, 0.8], ['ziege', 2.3, 1.1], ['gans', 1.05, 0.6]]);
+  herde(1600, 1925, [['schaf', 2.1, 1.4], ['schaf', 2.1, 1.4], ['lamm', 1.5, 1], ['ziege', 3, 1.4], ['gans', 1.35, 0.8]]);
   // Hofallee ab dem Start: Hühner hinter den Linden — das Erste, was man sieht, während die Ampel zählt.
-  herde(10, 150, [['huhn', 0.85, 0.5], ['huhn', 0.85, 0.5], ['gans', 1.05, 0.6]], 'weg', 7);
+  herde(10, 150, [['huhn', 1.15, 0.6], ['huhn', 1.15, 0.6], ['gans', 1.35, 0.8]], 'weg', 8.5);
   /* Rundballen auf den Wiesen innen im Ring. */
   streue('heuballen_rund', 14, 40, 295, -150, 60, 1.9, 1.3, 4);
   /* Zäune an den Weiden: eine Reihe Holzzaun neben dem Weg (Front zur Fahrbahn), alle paar Felder ein Gatter.
@@ -817,6 +818,21 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   streue('blumenbusch', 14, -310, -205, -165, -25, 1.2, 0.9, 3);
   streue('heuballen_rund', 10, 40, 300, -150, 70, 1.9, 1.3, 4);
   streue('heuballen_rund', 6, -310, -205, -165, -25, 1.8, 1.3, 4);
+  // Die Innenwiese von oben (Gleiter, Förderband) blieb trotzdem eine grüne Fläche: Baumgruppen wie Feldgehölze
+  // und Rundballen in Reihen, so wie sie nach dem Mähen liegen — eine Reihe liest man von weitem, Streugut nicht.
+  for (let g = 0; g < 9; g += 1) {
+    const gx = 50 + r() * 240;
+    const gz = -140 + r() * 200;
+    for (let i = 0, n = 3 + Math.floor(r() * 3); i < n; i += 1) {
+      stelle(r() < 0.3 && da('linde') ? 'linde' : 'eiche', gx + (r() - 0.5) * 14, gz + (r() - 0.5) * 14, 8 + r() * 4, 2.6, r() * 360, 4);
+    }
+  }
+  for (let reihe = 0; reihe < 5; reihe += 1) {
+    const rx = 60 + r() * 200;
+    const rz = -130 + r() * 170;
+    const w = r() * Math.PI;
+    for (let i = 0; i < 7; i += 1) stelle('heuballen_rund', rx + Math.cos(w) * i * 5, rz + Math.sin(w) * i * 5, 1.9, 1.2, (w * 180) / Math.PI + 90, 3);
+  }
   /* Schilf am Ufer von Teich und Bach: entlang jeder Uferkante, ein Stück nach außen gerückt (`stelle` meidet Wasser). */
   if (da('schilf')) {
     for (const see of strecke.seen) {
@@ -873,6 +889,30 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     // Blumen vom Hof-Satz, sobald der Blumenbusch da ist — die Burghof-Blumen wirken daneben flach.
     const wahlM: Modell | HofModell = m === 'blumen' && da('blumenbusch') ? 'blumenbusch' : m;
     stelle(wahlM, o.x, o.z, wahlM === 'blumenbusch' ? 1.2 : hoch, m === 'eiche' || m === 'tanne' ? 2.6 : 1.6, zu(-seite * o.tz, seite * o.tx));
+  }
+  /* Lückenfüller: Zufällige Gruppen landen gern dort, wo ohnehin schon etwas steht, und lassen sichtbare Flächen
+     leer (Bildblatt 08.12.2026: die Wiese am Strandweg). Hier wird entlang der Strecke gesucht, wo im Umkreis von 7
+     noch gar nichts steht, und genau dort eine Gruppe gesetzt — Feldgehölz, Ballenreihe, Blumeninsel oder Schober.
+     Vor dem Wald, damit der die Lücken nicht schon besetzt; in Gebäuden, auf Wasser und auf Plätzen sortiert
+     `stelle` weiter selbst aus. */
+  for (let n = 0; n < 700; n += 1) {
+    const s = r() * L;
+    const q = abtastungBei(strecke, s);
+    if (q.art === 'gleiter' || q.art === 'bruecke' || q.art === 'scheune' || q.art === 'kante') continue;
+    const seite = r() < 0.5 ? -1 : 1;
+    const o = ortAufWeg(strecke, s, seite * (q.halb + 12 + r() * 33));
+    if (!frei(o.x, o.z, 7) || imWasser(strecke, o.x, o.z)) continue;
+    const wahl = r();
+    if (wahl < 0.4) {
+      for (let i = 0, k = 2 + Math.floor(r() * 3); i < k; i += 1) stelle(r() < 0.3 && da('linde') ? 'linde' : 'eiche', o.x + (r() - 0.5) * 10, o.z + (r() - 0.5) * 10, 8 + r() * 4, 2.6, r() * 360, 4);
+    } else if (wahl < 0.65) {
+      const w = r() * Math.PI;
+      for (let i = 0; i < 4; i += 1) stelle('heuballen_rund', o.x + Math.cos(w) * i * 4.5, o.z + Math.sin(w) * i * 4.5, 1.9, 1.2, (w * 180) / Math.PI + 90, 3);
+    } else if (wahl < 0.85) {
+      for (let i = 0; i < 4; i += 1) stelle('blumenbusch', o.x + (r() - 0.5) * 6, o.z + (r() - 0.5) * 6, 1.3 + r() * 0.3, 0.9, r() * 360, 3);
+    } else {
+      stelle('heuschober', o.x, o.z, 4.5, 2.2, r() * 360, 3);
+    }
   }
   /* Rundum Wald auf den Hügeln: verdeckt den Horizont. */
   for (let n = 0; n < 900; n += 1) {

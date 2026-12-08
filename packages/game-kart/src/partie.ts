@@ -52,6 +52,8 @@ export function streckeAusSaat(saat: number): Streckenname {
  * Cups (Robin, 07.12.2026, nach Mario Kart: „Menüauswahl … mit einem Cup-Bild … Leaderboard und Punktanzeige …
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
  * Punkte je Platz, nach jedem Rennen die Zwischenwertung. Bisher einer — mehr, sobald es mehr Strecken gibt.
+ * Sofies Bauernhof ist die erste Strecke des zweiten Cups (Robin, 08.12.2026); der Cup kommt hier hinzu, sobald
+ * er vier Strecken hat — ein Cup aus einem Rennen wäre nur ein Einzelrennen mit Wertungsblatt.
  */
 export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],

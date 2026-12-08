@@ -234,3 +234,15 @@ Sieben Bilder im Stil der bisherigen Konzeptbilder (gemalter 3D-Cartoon-Look, de
 - **Platzierung** in `buehne/Hofwelt.tsx`: Fußballplatz mit Flutlicht, Bänken und Anzeigetafel; Pferde, Ponys, Esel und Cavaletti in der Koppel, Kälberiglus, liegende Kühe und Alpakas auf der Innenweide, Schafe mit Lämmern und Ziegen am Hang, Sau mit Ferkeln am Misthaufen, Hühner mit Küken und Hahn an den Hühnermobilen, Gänse und Enten am Teich, Schilf am Ufer, Holzzaun mit Gattern an allen Weidestrecken, Hecken im Obstgarten, Storchennest auf dem Wohnhaus.
 - **Durchfahrten geprüft** (Strahltest entlang Haupt- und Nebenweg: waagrechte Strahlen auf 0,7 und 1,6 m Höhe nach vorn und quer bis zur Fahrbahnkante): Im Fahrraum stehen nur noch Karts und Item-Würfel. Dafür ist die Bergscheune 38 statt 34 breit, die Rampe kommt mittig durch die Hocheinfahrt, und die Remise liegt im Süden der Scheune, damit die Dammmauer der Rampe nicht in ihr steht. Bot-Rennen: 91–98 s je Runde, keine Rettung.
 - **Offen:** eigenes Panorama (noch das des Burghofs), Tiere mit Bewegung (rig/retarget), Ball als rollendes Hindernis (Idee), `ladeliste.json` nach jedem neuen Modell neu aufnehmen.
+
+## 12. Tiere und Wiesen nachgezogen (08.12.2026, spät)
+
+Robin hat vor der Abnahme „erst nachziehen“ gewählt: Aus dem Kart waren kaum Tiere zu sehen, und mehrere Wiesen waren leer.
+
+- **Herden direkt hinter den Weidezäunen.** Die Zäune stehen bei halb+5, die Tiere bei halb+8 bis +13. Jede Gruppe ist eine Tierart. Auf der Ostweide stehen Kühe und Kälber (s 505–600), danach Pferde, Ponys, Esel und Alpakas (600–685). Auf der Westweide stehen Schafe, Lämmer, Ziegen und Gänse (1600–1925). An der Hofallee laufen Hühner hinter den Linden.
+- **Tiere größer.** Die Herdentiere sind rund ein Drittel größer als die Tiere weiter draußen, denn im ersten Bildblatt waren Pferde aus dem Kart nur 20 Pixel hoch.
+- **Bewegung.** `Kachelschar` hat den neuen Schalter `lebendig` mit drei Arten: `grasen` (langsames Nicken und Drehen), `picken` (schnelles Nicken bei Geflügel) und `huepfen` (Ferkel, Kaninchen). Dazu kommt ein kaum sichtbares Atmen. Es bewegen sich nur Kacheln innerhalb von 90 der Kamera; ferne Kacheln und die leichte Fassung stehen still. Welches Tier wie lebt, steht in `LEBENDIG` in `Hofwelt.tsx`.
+- **Wiesen.** Auf die Innenwiese und den Westhang kommen mehr Blumenbüsche und Rundballen, außerdem Feldgehölze und Ballenreihen. Neu ist ein **Lückenfüller**: Er sucht entlang der Strecke Stellen in halb+12 bis +45, an denen im Umkreis von 7 noch nichts steht, und setzt dort eine Gruppe. Das geschieht vor dem Wald, damit der die Lücken nicht schon besetzt.
+- **Cup.** Sofie ist die erste Strecke des **zweiten Cups**. In `CUPS` kommt er erst, wenn er vier Strecken hat. Sein Name ist noch offen.
+
+Noch offen: Die Schanzen sind keine Cavaletti. Sofie fehlt in BroRemote, und ein eigener Kulissenring fehlt auch. Sofies echte Tiernamen stehen noch aus.
