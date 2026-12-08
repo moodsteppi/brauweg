@@ -350,7 +350,12 @@ export function fahrLage(strecke: Strecke, k: Pick<Kart, 'index' | 'neben' | 'ne
     const l = lageAufNebenweg(nw, x, z, k.neben === n ? k.nebenIndex : -1, k.y);
     const innenN = l.s > 0.5 && l.s < nw.laenge - 0.5 && Math.abs(l.quer) <= erlaubt(l);
     if (!innenN) return;
-    const naeher = Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
+    // Liegen beide Wege übereinander (Sofies Hof: Heuboden über der Remise), entscheidet die Höhe: Wer unten durch die
+    // Remise fährt, steht seitlich genau unter dem Heuboden und wäre sonst bald dem oberen Weg zugeordnet — ohne Boden
+    // unter sich (der liegt 6 tiefer) holte ihn die Möwe.
+    const passtH = Math.abs(haupt.y - k.y) < 3;
+    const passtN = Math.abs(l.y - k.y) < 3;
+    const naeher = passtN !== passtH ? passtN : Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
     if (!innenH || naeher) {
       wahl = { lage: l, neben: n, s: nebenwegAufHaupt(strecke, nw, l.s), tempo: nw.plan.tempo ?? 1, haupt, auchAnders: innenH };
     } else {
