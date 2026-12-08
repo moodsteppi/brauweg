@@ -5,11 +5,12 @@ import { FAEHIGKEITEN, optionen, PLATZ_AB } from './faehigkeiten';
 import { LOHN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
 import { TUERME } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, angreifbar, einheit, erzeugeWelt, heldMaxHp, heldSchaden, heldTempo, kaufe, ladenOffen, lerne, schade, schritt, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
+import { type Held, type Welt, BOT_ERTRAG, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, angreifbar, einheit, erzeugeWelt, heldMaxHp, heldSchaden, heldTempo, kaufe, ladenOffen, lerne, schade, schritt, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
 
+// Als Menschen angelegt: Bots bekommen weniger Erfahrung und Münzen (`BOT_ERTRAG`), das hat seinen eigenen Test.
 const SPIELER = [
-  { name: 'Anna', figur: 'basis', bot: true },
-  { name: 'Bert', figur: 'basis', bot: true },
+  { name: 'Anna', figur: 'basis', bot: false },
+  { name: 'Bert', figur: 'basis', bot: false },
 ] as const;
 
 function neu(saat = 7): Welt {
@@ -518,6 +519,30 @@ describe('BroLegends: 2 gegen 2', () => {
     laufe(w, 25 * 60, true);
     expect(w.ausgang).not.toBe(null);
     expect(w.zeit).toBeLessThan(20 * 60);
+  });
+});
+
+describe('BroLegends: Bot-Abschlag', () => {
+  it('ein Bot bekommt für dasselbe weniger Erfahrung und Münzen als ein Mensch', () => {
+    const w = erzeugeWelt(7, [
+      { name: 'Mensch', figur: 'basis', bot: false },
+      { name: 'Bot', figur: 'basis', bot: true },
+    ]);
+    const [mensch, bot] = w.helden as [Held, Held];
+    laufe(w, 6);
+    const lauf = (h: Held): { xp: number; muenzen: number } => {
+      const v = w.vasallen.find((x) => x.team !== h.team && !x.tot)!;
+      h.x = v.x;
+      h.z = v.z;
+      const vorher = { xp: h.xp, muenzen: h.muenzen };
+      schade(w, v, 99999, h.id);
+      return { xp: h.xp - vorher.xp, muenzen: h.muenzen - vorher.muenzen };
+    };
+    const m = lauf(mensch);
+    const b = lauf(bot);
+    expect(m.xp).toBeGreaterThan(0);
+    expect(b.xp / m.xp).toBeCloseTo(BOT_ERTRAG, 1);
+    expect(b.muenzen / m.muenzen).toBeCloseTo(BOT_ERTRAG, 1);
   });
 });
 

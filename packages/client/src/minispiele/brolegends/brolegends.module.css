@@ -992,3 +992,101 @@
   font-weight: 600;
   color: #c9dcee;
 }
+
+/*
+ * ---- Das magische Gewand (Tom, 08.12.2026: „nicht so plain Graphic User Interfaces, sondern thematisch zum
+ * Spiel") ---- Nachtblau und Violett mit goldenen Kanten, wie Magierkarte und Händler (magie.module.css). Steht
+ * am Ende der Datei und überschreibt die schlichten Flächen von oben.
+ */
+.kopf,
+.gegner,
+.pfadknopf,
+.ladenknopf,
+.postenknopf,
+.ansagen p,
+.staerkung em {
+  border: 1.5px solid rgba(242, 197, 92, 0.75);
+  background: linear-gradient(rgba(44, 30, 96, 0.9), rgba(16, 11, 42, 0.92));
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 244, 207, 0.25);
+}
+.gegner {
+  border-color: rgba(255, 130, 110, 0.8);
+  background: linear-gradient(rgba(70, 22, 40, 0.9), rgba(28, 10, 24, 0.92));
+}
+.uhr {
+  color: #fff4cf;
+}
+.pfadknopf,
+.ladenknopf,
+.postenknopf {
+  color: #fff4cf;
+  border-radius: 999px;
+}
+.pfadknopf[data-punkte],
+.ladenknopf[data-kaufbar] {
+  background: linear-gradient(#ffd971, #e59a1c);
+  color: #2a1a05;
+  border-color: #fff1b8;
+}
+.knopf {
+  box-shadow:
+    0 0 0 2px rgba(242, 197, 92, 0.85),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.plus {
+  background: linear-gradient(#ffd971, #e59a1c);
+  color: #2a1a05;
+  border-color: #fff1b8;
+}
+.angriff {
+  border-color: #f2c55c;
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.35),
+    0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.stufe {
+  background: radial-gradient(circle at 35% 28%, #4a3a92, #140e33 72%);
+  border-color: #f2c55c;
+  color: #fff4cf;
+}
+.lp,
+.xp {
+  border-color: rgba(242, 197, 92, 0.6);
+}
+/* Infokarte und Blätter im selben Gewand. */
+.pfad,
+.blatt {
+  color: #f6efe0;
+  background:
+    radial-gradient(circle at 14% 16%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 80% 10%, rgba(255, 240, 200, 0.6) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 60% 46%, rgba(255, 255, 255, 0.3) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 26% 72%, rgba(255, 240, 200, 0.4) 0 1px, transparent 1.6px),
+    radial-gradient(120% 80% at 50% 0%, rgba(140, 80, 220, 0.42), transparent 62%),
+    linear-gradient(#1c1440, #0e0a26 70%);
+  border-color: #f2c55c;
+}
+.pfad {
+  border-top: 3px solid #f2c55c;
+}
+.blatt {
+  border: 2px solid #f2c55c;
+}
+.pfad h2,
+.blatt h1 {
+  background: linear-gradient(#fff4cf, #f2c55c 55%, #c98a1e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+.pfad header button {
+  border: 2px solid #f2c55c;
+  background: radial-gradient(circle at 35% 30%, #3a2a78, #171038);
+  color: #fff4cf;
+}
+.infospalte {
+  background: linear-gradient(rgba(60, 40, 120, 0.5), rgba(20, 14, 50, 0.65));
+}

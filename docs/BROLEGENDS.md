@@ -18,6 +18,22 @@ bestellen (CLAUDE.md), kein Emoji nehmen. `kern/zeichen.test.ts` schlägt
 fehl, sobald in einer Quelldatei des Spiels ein Emoji steht oder einer
 Fähigkeit die Zeichnung fehlt.
 
+## Gewand: magisch, nicht schlicht
+
+Tom, 08.12.2026: „ein cleaner, magischer Shop … Fantasy … nicht so plain
+Graphic User Interfaces, sondern thematisch zum Spiel, so wie es in
+BroweGGames sonst auch ist.“ Nachtblau und Violett, Gold an den Kanten,
+Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
+
+- **Händler** (`Magie.tsx`): die Ausrüstung in den Rahmen des Spinds
+  (`/start/spind/kachel-*.webp`), je höher die Stufe, desto edler der
+  Rahmen. Antippen zeigt unten die nächste Stufe und den Kaufknopf.
+- **Magierkarte:** das Leveln der Fähigkeiten, kompakt. Drei Wege mit
+  Kreisen, unter jedem eine Fahne: Rang in römischen Ziffern, golden und
+  wehend, wo ein Punkt hinkann. Antippen zeigt unten die Einzelheiten.
+- Kopfzeile, Knöpfe, Infokarte und Blätter tragen dasselbe Gewand (Ende von
+  `brolegends.module.css`).
+
 ## Was es ist
 
 - **1 gegen 1** oder **2 gegen 2** (seit dem 08.12.2026, Tom: „und 2v2 bitte
@@ -74,6 +90,12 @@ Fähigkeit die Zeichnung fehlt.
   nicht, und es lässt sich nicht anvisieren — Flächenschaden trifft trotzdem.
   Der Boden außerhalb der Sicht liegt im Nebel (`buehne/Sicht.tsx`). Bauten
   und Monster sieht jeder immer.
+- **Büsche sind hohes Gras** (Tom: „grasiger, dass man erkennt, dass man
+  da reingehen kann“): rund 1500 Halme, die sich im Wind wiegen.
+- **Der Bot bekommt 72 % der Erfahrung und Münzen** (`BOT_ERTRAG`; Tom:
+  „der farmt zu gut, immer ein Level höher“), denkt etwas langsamer und
+  zielt ungenauer. Gemessen: Wer so gut farmt wie der Bot, ist nach fünf
+  Minuten 1,7 Stufen voraus und gewinnt 41 von 60 Runden.
 - **Büsche** (`BUESCHE`): Wer darin steht, ist unsichtbar, bis ein Gegner
   oder dessen Wachposten im selben Busch steht (oder 2 m nah). Über dem
   Lebensbalken steht dann „Versteckt“.
