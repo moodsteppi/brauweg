@@ -165,8 +165,6 @@ export interface Kart {
   stossZ: number;
   /** Seit wann zuletzt gerempelt (Sekunden, nur für Klang und Funken); 0 = gerade eben. */
   rempelUhr: number;
-  /** Gewicht für das Rempeln, 1 = Standard. Der Kart-Baukasten setzt es je nach Teilen. */
-  gewicht?: number;
 }
 
 /** So schnell klingt ein Rempel-Stoß ab (Zeitkonstante in Sekunden). */

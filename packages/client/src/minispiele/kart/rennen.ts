@@ -349,7 +349,7 @@ const REMPEL_STOSS = 7;
 const REMPEL_PAUSE = 0.25;
 
 function wucht(k: Kart): number {
-  return (3 + Math.max(0, k.tempo)) * (k.boost > 0 ? 1.6 : 1) * (k.gewicht ?? 1);
+  return (3 + Math.max(0, k.tempo)) * (k.boost > 0 ? 1.6 : 1) * k.werte.gewicht;
 }
 
 function rempeln(r: Rennen): void {
