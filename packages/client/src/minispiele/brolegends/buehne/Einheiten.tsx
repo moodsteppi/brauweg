@@ -339,50 +339,69 @@ function Yeti(): React.JSX.Element {
 }
 
 function Drache({ fluegel }: { fluegel: React.RefObject<(Group | null)[]> }): React.JSX.Element {
+  const haut = '#5b46c9';
+  const bauch = '#cfc2ff';
+  const kamm = '#9ffcff';
   return (
     <group>
-      <mesh position={[0, 1.7, -0.3]} scale={[1.3, 1.15, 2.1]}>
+      {/* Rumpf, Hals und Kopf; darauf ein leuchtender Eiskamm, damit er auch von oben nach Drache aussieht. */}
+      <mesh position={[0, 1.7, -0.3]} scale={[1.35, 1.1, 2.2]}>
         <sphereGeometry args={[1, 20, 14]} />
-        <meshStandardMaterial color="#6b4fc4" roughness={0.5} />
+        <meshStandardMaterial color={haut} roughness={0.45} />
       </mesh>
-      <mesh position={[0, 1.4, -0.2]} scale={[1.05, 0.9, 1.8]}>
+      <mesh position={[0, 1.35, -0.2]} scale={[1.05, 0.9, 1.9]}>
         <sphereGeometry args={[1, 16, 12]} />
-        <meshStandardMaterial color="#c9b8ff" roughness={0.6} />
+        <meshStandardMaterial color={bauch} roughness={0.6} />
       </mesh>
-      <mesh position={[0, 2.7, 1.5]} rotation={[-0.7, 0, 0]} scale={[0.55, 0.55, 1.3]}>
+      <mesh position={[0, 2.6, 1.7]} rotation={[-0.75, 0, 0]} scale={[0.6, 0.6, 1.4]}>
         <sphereGeometry args={[1, 14, 10]} />
-        <meshStandardMaterial color="#6b4fc4" roughness={0.5} />
+        <meshStandardMaterial color={haut} roughness={0.45} />
       </mesh>
-      <mesh position={[0, 3.5, 2.5]} scale={[0.75, 0.6, 1.05]}>
+      <mesh position={[0, 3.5, 2.8]} scale={[0.85, 0.65, 1.2]}>
         <sphereGeometry args={[1, 16, 12]} />
-        <meshStandardMaterial color="#7a5ce0" roughness={0.45} />
+        <meshStandardMaterial color="#7a62e8" roughness={0.4} />
       </mesh>
+      <mesh position={[0, 3.3, 3.8]} scale={[0.55, 0.4, 0.6]}>
+        <sphereGeometry args={[1, 12, 10]} />
+        <meshStandardMaterial color="#8d78f0" roughness={0.4} />
+      </mesh>
+      {[-2.2, -1.3, -0.4, 0.5].map((z, i) => (
+        <mesh key={z} position={[0, 2.85 - i * 0.02, z]} rotation={[-0.5, 0, 0]}>
+          <coneGeometry args={[0.28, 0.95, 4]} />
+          <meshStandardMaterial color={kamm} emissive={kamm} emissiveIntensity={0.9} flatShading />
+        </mesh>
+      ))}
       {[-1, 1].map((s) => (
         <group key={s}>
-          <mesh position={[s * 0.4, 3.75, 3.05]}>
-            <sphereGeometry args={[0.16, 8, 6]} />
-            <meshBasicMaterial color="#9ffcff" />
+          <mesh position={[s * 0.45, 3.85, 3.2]}>
+            <sphereGeometry args={[0.17, 8, 6]} />
+            <meshBasicMaterial color={kamm} />
           </mesh>
-          <mesh position={[s * 0.4, 4.2, 2.1]} rotation={[-0.6, 0, s * 0.25]}>
-            <coneGeometry args={[0.16, 0.9, 8]} />
-            <meshStandardMaterial color="#e8dcff" />
+          <mesh position={[s * 0.5, 4.25, 2.3]} rotation={[-0.7, 0, s * 0.3]}>
+            <coneGeometry args={[0.18, 1.1, 6]} />
+            <meshStandardMaterial color="#efe6ff" flatShading />
           </mesh>
           <group
-            position={[s * 1.1, 2.4, -0.2]}
+            position={[s * 1.0, 2.5, -0.1]}
             ref={(g) => {
               if (fluegel.current) fluegel.current[s === -1 ? 0 : 1] = g;
             }}
           >
-            <mesh position={[s * 1.9, 0, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.75, 1]}>
-              <circleGeometry args={[2, 5, 0, Math.PI]} />
-              <meshStandardMaterial color="#9d86f0" side={2} transparent opacity={0.92} />
+            {/* Flügel: eine große und eine kleine Schwinge, hell abgesetzt — von oben das Auffälligste am Drachen. */}
+            <mesh position={[s * 2.3, 0, 0.2]} rotation={[Math.PI / 2, 0, s * 0.25]} scale={[1.25, 1, 1]}>
+              <circleGeometry args={[2.3, 3, s === 1 ? -0.6 : Math.PI - 0.6, 1.2]} />
+              <meshStandardMaterial color="#b3a1ff" side={2} roughness={0.7} />
+            </mesh>
+            <mesh position={[s * 1.6, 0.02, -0.9]} rotation={[Math.PI / 2, 0, s * 0.7]}>
+              <circleGeometry args={[1.9, 3, s === 1 ? -0.6 : Math.PI - 0.6, 1.2]} />
+              <meshStandardMaterial color="#8f7af2" side={2} roughness={0.7} />
             </mesh>
           </group>
         </group>
       ))}
-      <mesh position={[0, 1.1, -2.9]} rotation={[1.35, 0, 0]}>
-        <coneGeometry args={[0.6, 2.8, 10]} />
-        <meshStandardMaterial color="#6b4fc4" roughness={0.5} />
+      <mesh position={[0, 1.15, -3.0]} rotation={[1.4, 0, 0]}>
+        <coneGeometry args={[0.6, 3.0, 10]} />
+        <meshStandardMaterial color={haut} roughness={0.45} />
       </mesh>
     </group>
   );
