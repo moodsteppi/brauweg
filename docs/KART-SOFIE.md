@@ -210,7 +210,7 @@ Sieben Bilder im Stil der bisherigen Konzeptbilder (gemalter 3D-Cartoon-Look, de
 6. Silo-Wendel und Blick von oben über Förderband und Teich.
 7. Bachfurt mit Wassermühle und Schafhang.
 
-Wenn Robin sie abnimmt, werden sie die Vorlage für Tripo-Bestellungen, Panorama und Rundgang.
+**Robin hat den Look am 08.12.2026 abgenommen („Ja, passt“).** Die Bilder liegen unter `D:/Claude/entwuerfe/kartrennen/sofie/` (JPG), die Originale unter `roh/sofie-*.png`, und sind die Vorlage für Tripo-Bestellungen, Panorama und Rundgang. Der Look ist wärmer und voller als bei den bisherigen Karten: goldenes Nachmittagslicht, Blumenkästen überall, Laternen, Wimpel.
 
 ## 9. Reihenfolge beim Bau
 
