@@ -17,6 +17,7 @@
  * - `Wolkenwelt` — die ganze Welt der Wolkeninsel (statt Deko, Weide, Festschmuck, Rand)
  * - `Buchtwelt` — ebenso die Piratenbucht: Inselboden, Meer, Hafen, Strand, Dschungel, Totenkopffelsen
  * - `Bergwelt` — ebenso das Bergwerk: Tal und Massiv, Schlucht, Stollen, Kaverne mit Glutgrube, Lorenbahn, Bergdorf
+ * - `Hofwelt` — ebenso Sofies Bauernhof: Hofebene und Bachtal, Bergscheune mit Heuboden über der Remise, Kuhstall, Silos
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
@@ -33,6 +34,7 @@ import { ABEND } from './buehne/abend';
 import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
+import { Hofwelt } from './buehne/Hofwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { BurgAufsteller } from './buehne/Burgkulisse';
@@ -204,6 +206,8 @@ export function KartBuehne({
         <Buchtwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : strecke.plan.welt === 'berg' ? (
         <Bergwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : strecke.plan.welt === 'hof' ? (
+        <Hofwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
           <Deko strecke={strecke} rennen={rennen} abend={!!s.nacht} />
