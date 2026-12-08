@@ -29,9 +29,10 @@
  * `burgnacht`: der Burghof bei Nacht (07.12.2026) — gleiche Strecke, anderes Licht; für den Server eine eigene.
  * In der Lobby ist er keine eigene Kachel, sondern „Tageszeit: Nacht“ unter dem Burghof (KartStreckenWahl).
  */
-export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht'] as const;
+/** `sofie`: Sofies Bauernhof (08.12.2026), die fünfte Karte — noch in keinem Cup, der Bro-Cup bleibt bei vier Rennen. */
+export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie'] as const;
 /** Woraus der Zufall zieht: jede Strecke einmal, die Nacht ist nur eine Fassung des Burghofs. */
-const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] as const;
+const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
 
 /**

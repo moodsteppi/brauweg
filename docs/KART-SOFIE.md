@@ -226,3 +226,11 @@ Sieben Bilder im Stil der bisherigen Konzeptbilder (gemalter 3D-Cartoon-Look, de
 - **Echte Tiernamen** von Sofie (Haustiere, Lieblingstiere) für Stalltafeln und Wegweiser?
 - **Tageszeit:** sonniger Spätsommer-Nachmittag als Standard, Abend später als Variante wie beim Burghof?
 - **Runden:** bei 90 s je Runde 2 statt 3?
+
+## 11. Stand des Baus (08.12.2026, abends)
+
+- **Freigeschaltet** als Spielart `kart.sofie` (Modul `game-kart`: `STRECKEN` und Zufall, noch in keinem Cup), Texte de/en, Zeichen 🐄 in der Streckenwahl. BroRemote-Kart kennt die Karte noch nicht: Die Lobby schickt dort `karte` als Rest durch 4 (`BROREMOTE_STRECKEN`), eine fünfte Karte braucht auch den Raum.
+- **Modelle:** 74 Tripo-Modelle (HD, v3.1) unter `public/kart/hof/modelle/`, je drei Fassungen wie der Fels-Bausatz (Handy 1024er-Textur, `_fern` 1500 Dreiecke, `_hd` nur Stufe ultra). Werkstatt mit Vorlagen, Rohdateien und Ansichten: `D:/Claude/entwuerfe/kartrennen/tripo/hof/` (`auftraege.txt`, `modelle.txt`, `export3.sh`). Bergscheune und Kuhstall baut der Code aus Kästen (Tripo-Hüllen kann man nicht durchfahren).
+- **Platzierung** in `buehne/Hofwelt.tsx`: Fußballplatz mit Flutlicht, Bänken und Anzeigetafel; Pferde, Ponys, Esel und Cavaletti in der Koppel, Kälberiglus, liegende Kühe und Alpakas auf der Innenweide, Schafe mit Lämmern und Ziegen am Hang, Sau mit Ferkeln am Misthaufen, Hühner mit Küken und Hahn an den Hühnermobilen, Gänse und Enten am Teich, Schilf am Ufer, Holzzaun mit Gattern an allen Weidestrecken, Hecken im Obstgarten, Storchennest auf dem Wohnhaus.
+- **Durchfahrten geprüft** (Strahltest entlang Haupt- und Nebenweg: waagrechte Strahlen auf 0,7 und 1,6 m Höhe nach vorn und quer bis zur Fahrbahnkante): Im Fahrraum stehen nur noch Karts und Item-Würfel. Dafür ist die Bergscheune 38 statt 34 breit, die Rampe kommt mittig durch die Hocheinfahrt, und die Remise liegt im Süden der Scheune, damit die Dammmauer der Rampe nicht in ihr steht. Bot-Rennen: 91–98 s je Runde, keine Rettung.
+- **Offen:** eigenes Panorama (noch das des Burghofs), Tiere mit Bewegung (rig/retarget), Ball als rollendes Hindernis (Idee), `ladeliste.json` nach jedem neuen Modell neu aufnehmen.
