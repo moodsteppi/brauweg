@@ -189,7 +189,8 @@ describe('BroLegends: Fähigkeiten', () => {
     a.hp = 300;
     wirke(w, a, 0, { x: 0, z: -29, id: -1 });
     laufe(w, 2);
-    expect(a.hp).toBeGreaterThan(350);
+    // 12 je Sekunde auf Rang 1, dazu die kleine Erholung von selbst: nach 2 s gut 20 mehr.
+    expect(a.hp).toBeGreaterThan(320);
   });
 
   it('die Eiswand steht 30 s, versperrt den Weg und lässt sich kaputt schlagen', () => {
