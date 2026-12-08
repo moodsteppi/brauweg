@@ -19,6 +19,7 @@
  */
 
 import { imUmfang } from '../umfang';
+import type { PadFamilie } from './pads';
 
 /** Ein Knopf oder eine Stick-Richtung am Controller. */
 export type PadTaste = { knopf: number } | { achse: number; richtung: 1 | -1 };
@@ -142,10 +143,24 @@ export function tastenName(key: string): string {
   return namen[key] ?? (key.length === 1 ? key.toUpperCase() : key);
 }
 
-const KNOPF_NAMEN = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-Stick', 'R-Stick', 'Kreuz ↑', 'Kreuz ↓', 'Kreuz ←', 'Kreuz →', 'Home'];
+const KREUZ = ['Kreuz ↑', 'Kreuz ↓', 'Kreuz ←', 'Kreuz →'];
 
-export function padName(p: PadTaste): string {
-  if ('knopf' in p) return KNOPF_NAMEN[p.knopf] ?? `Knopf ${p.knopf}`;
+/**
+ * Knopfnamen je Gerät. Die Schnittstelle zählt nach der Lage (0 = unten, 1 = rechts, 2 = links, 3 = oben), die
+ * Aufschrift ist je Hersteller eine andere: Xbox A/B/X/Y, PlayStation ✕/○/□/△, und Nintendo hat A und B, X und Y
+ * genau vertauscht (unten B, rechts A, links Y, oben X). Ein unbekanntes Pad heißt wie Xbox — so beschriften die
+ * meisten Fremd-Controller (8BitDo, Logitech) ihre Knöpfe.
+ */
+const KNOPF_NAMEN: Record<PadFamilie, readonly string[]> = {
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-Stick', 'R-Stick', ...KREUZ, 'Home'],
+  andere: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-Stick', 'R-Stick', ...KREUZ, 'Home'],
+  playstation: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', ...KREUZ, 'PS'],
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L-Stick', 'R-Stick', ...KREUZ, 'Home'],
+};
+
+/** Name eines Knopfs oder einer Stick-Richtung, beschriftet wie auf dem Gerät (ohne Gerät: Xbox). */
+export function padName(p: PadTaste, familie: PadFamilie = 'xbox'): string {
+  if ('knopf' in p) return KNOPF_NAMEN[familie][p.knopf] ?? `Knopf ${p.knopf}`;
   const stick = p.achse < 2 ? 'L-Stick' : 'R-Stick';
   const waagrecht = p.achse % 2 === 0;
   return `${stick} ${waagrecht ? (p.richtung < 0 ? '←' : '→') : p.richtung < 0 ? '↑' : '↓'}`;

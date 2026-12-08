@@ -1,17 +1,31 @@
 /**
  * Kartrennen online: der Funk zwischen den Geräten (Schnitt 6, 06.12.2026).
  *
- * **Jedes Gerät fährt sein eigenes Kart** und funkt seinen Stand 15-mal je
- * Sekunde über das Gateway (`kartfunk`, am Modul vorbei). Die Bots fährt der
+ * **Jedes Gerät fährt sein eigenes Kart** und funkt seinen Stand 30-mal je
+ * Sekunde (bis zum 08.12.2026: 15-mal) über das Gateway (`kartfunk`, am Modul
+ * vorbei). Die Bots fährt der
  * **Gastgeber**: der kleinste menschliche Sitz, von dem gerade Funk kommt.
  * Fällt er aus, übernimmt der nächste, ab dem Stand, den alle zuletzt sahen.
  *
- * **Fremde Karts** zeigt jedes Gerät mit `VERZUG` Verspätung zwischen den
- * zwei gefunkten Ständen davor und danach — so ruckelt nichts, auch wenn ein
- * Funk später kommt. Die Rennuhren der Geräte laufen nicht gleich (die
- * Ampel startet mit der Sicht, und die kommt nicht überall zugleich an);
- * deshalb schätzt jedes Gerät den Versatz zu jedem anderen aus den
- * Zeitstempeln des Funks und rechnet in dessen Uhr.
+ * **Fremde Karts** zeigt jedes Gerät zu einem gemeinsamen Zeitpunkt: „jetzt
+ * in der Uhr des Absenders, minus ein kleiner Puffer", zwischen den zwei
+ * gefunkten Ständen davor und danach. Die Rennuhren der Geräte laufen nicht
+ * gleich (die Ampel startet mit der Sicht, und die kommt nicht überall
+ * zugleich an); deshalb schätzt jedes Gerät den Versatz zu jedem anderen aus
+ * den Zeitstempeln des Funks und rechnet in dessen Uhr.
+ *
+ * **Netz-Ausgleich (08.12.2026).** Bis dahin steckte die ganze Laufzeit
+ * Absender → Server (Amsterdam) → Empfänger im geschätzten Versatz, dazu kam
+ * ein fester Verzug von 0,15 s: Jeder sah die anderen 0,2–0,35 s alt, und weil
+ * auch der Platz aus dieser Sicht kam, zeigte jedes Gerät eine andere
+ * Reihenfolge (Robin mit Freunden: „einer scheint vorne, ist es aber nicht").
+ * Jetzt misst jedes Gerät seinen Ping per Echo am Server und funkt die halbe
+ * Strecke (`l`) mit; der Empfänger rechnet beide Hälften in den Versatz ein.
+ * Der Puffer folgt dem gemessenen Zittern (`puffer`), und was über den
+ * letzten Funk hinausgeht, rechnet `voraus` entlang der Strecke hoch, nicht
+ * geradeaus durch Kurven und Wände. Den Platz rechnet jedes Gerät aus dem
+ * Fortschritt, den jedes Kart selbst funkt, hochgerechnet auf den
+ * gemeinsamen Zeitpunkt (`rangStand`).
  *
  * **Items:** Wer zündet, funkt ein Ereignis; alle anderen zünden dasselbe
  * Item am fernen Kart nach, und das Geschoss fliegt auf jedem Gerät. Ob es
@@ -23,17 +37,39 @@
  */
 
 import { ITEMS, type Item, kreiselWerfen, zuenden } from './items';
-import { reihenfolge } from './physik';
+import { rangfolge } from './physik';
 import type { Netzanschluss, Rennen } from './rennen';
+import { lageAuf, lageAufNebenweg, ortAufNebenweg, ortAufWeg } from './strecke';
 
 /** Zahlen je Kart im Funk. Das Gateway deckelt bei acht Karts zu je 40. */
 export const WERTE = 34;
-/** So oft funkt ein Gerät (je Sekunde). */
-const FUNK_HZ = 15;
-/** Um so viel verspätet zeigt man fremde Karts (Sekunden): ein Funk Puffer plus Laufzeit. */
-const VERZUG = 0.15;
-/** So weit darf man über den letzten Funk hinaus weiterrechnen, bevor ein Kart stehen bleibt. */
-const VORAUS_MAX = 0.3;
+/** So oft funkt ein Gerät (je Sekunde). Das Gateway lässt bis zu 40 durch (`KARTFUNK_ABSTAND_MS`). */
+export const FUNK_HZ = 30;
+/**
+ * Mindestabstand zweier Funke, auch wenn ein Ereignis drängt (Sekunden). Ein Schneeball soll drüben gleich
+ * fliegen, aber an einem 120-Hz-Bildschirm kämen sonst Funke im Abstand von 8 ms, und das Gateway bremst.
+ */
+const FUNK_MIN = 0.02;
+/**
+ * Puffer, um den fremde Karts hinter „jetzt“ gezeigt werden (Sekunden): das doppelte gemessene Zittern der
+ * Funklaufzeit, in diesen Grenzen. Bis zum 08.12.2026 stand hier fest 0,15 s, und die Laufzeit kam noch dazu.
+ */
+const PUFFER_MIN = 0.015;
+const PUFFER_MAX = 0.1;
+/** So weit rechnet man über den letzten Funk hinaus entlang der Strecke weiter, dann bleibt das Kart stehen. */
+const VORAUS_MAX = 0.25;
+/** Abseits jeder Fahrbahn (quer über die Wiese) nur so weit: Dort weiß man nicht, wohin das Kart lenkt. */
+const VORAUS_FREI = 0.1;
+/** Für den Platz darf der Fortschritt so weit hochgerechnet werden (Sekunden über den letzten Funk). */
+const RANG_VORAUS_MAX = 0.5;
+/** So oft bittet ein Gerät den Server um ein Echo (Ping-Messung), in Sekunden. */
+const ECHO_ABSTAND = 0.5;
+/** Kommt zwischen zwei Funken eines Geräts mehr Zeit als diese, zählt das als Aussetzer (Sekunden). */
+const LUECKE = 0.15;
+/** Der Sprung beim Eintreffen eines neuen Funks klingt so schnell ab (Zeitkonstante, Sekunden). */
+const GLATT = 0.1;
+/** Größere Sprünge (Meter) werden nicht geglättet, sondern gesetzt: Dann stimmt etwas Grundsätzliches nicht. */
+const GLATT_MAX = 3;
 /** Ohne Funk so lange gilt ein Mensch als weg — dann fährt ein anderer die Bots. */
 const STILLE = 3;
 /** So lange hört ein Gerät zu Beginn auf Funk zu den Bots, bevor es sie selbst fährt (Sekunden). */
@@ -147,9 +183,63 @@ function setze(r: Rennen, w: readonly number[]): void {
   k.vy = 0;
 }
 
+/**
+ * Ein gefunkter Stand `vor` Sekunden weitergerechnet. Bis zum 08.12.2026 ging das geradeaus in Fahrtrichtung,
+ * 0,3 s lang. Bei 25 m/s sind das 7,5 m, und in einer Kurve stand das ferne Kart dann in der Wand. Jetzt
+ * folgt es auf der Hauptstrecke der Fahrbahn: Der Weg längs wächst mit dem Tempo längs, der Abstand zur
+ * Mitte mit dem Tempo quer, aber nicht über den Rand hinaus, und Richtung und Höhe drehen mit der Strecke.
+ * Auf einem Nebenweg genauso, an seinem Ende weiter auf der Hauptstrecke. In der Luft geradeaus (dort
+ * lenkt niemand), quer über eine Wiese nur kurz.
+ */
+export function voraus(r: Rennen, w0: readonly number[], vorRoh: number): number[] {
+  const w = [...w0];
+  const vor = Math.min(VORAUS_MAX, vorRoh);
+  // In der Rettung (Möwe) bewegt sich nichts von selbst.
+  if (!(vor > 0) || w[17]! > 0) return w;
+  const tempo = w[6]!;
+  const vx = Math.cos(w[5]!) * tempo;
+  const vz = Math.sin(w[5]!) * tempo;
+  const inLuft = (w[11]! & (LUFT | GLEITER)) !== 0;
+  const nw = w[24]! >= 0 ? r.strecke.nebenwege[w[24]!] : undefined;
+  if (!inLuft) {
+    const l = nw ? lageAufNebenweg(nw, w[1]!, w[3]!, w[25]!, w[2]!) : lageAuf(r.strecke, w[1]!, w[3]!, w[23]!, w[2]!);
+    // Nur nahe der Fahrbahn: Wer quer über eine Wiese abkürzt, dem folgt die Strecke nicht.
+    if (Math.abs(l.quer) <= l.halb + 2) {
+      const laengs = vx * l.tx + vz * l.tz;
+      const quer = vx * -l.tz + vz * l.tx;
+      const rand = Math.max(Math.abs(l.quer), l.halb - 0.8);
+      const q = Math.max(-rand, Math.min(rand, l.quer + quer * vor));
+      const ss = l.s + laengs * vor;
+      const o = !nw ? ortAufWeg(r.strecke, ss, q) : ss <= nw.laenge ? ortAufNebenweg(nw, ss, q) : ortAufWeg(r.strecke, nw.sBis + (ss - nw.laenge), q);
+      let dreh = Math.atan2(o.tz, o.tx) - Math.atan2(l.tz, l.tx);
+      while (dreh > Math.PI) dreh -= Math.PI * 2;
+      while (dreh < -Math.PI) dreh += Math.PI * 2;
+      w[1] = o.x;
+      w[2] = w[2]! + (o.y - l.y);
+      w[3] = o.z;
+      w[4] = w[4]! + dreh;
+      w[5] = w[5]! + dreh;
+      w[15] = w[15]! + laengs * vor;
+      return w;
+    }
+  }
+  const kurz = inLuft ? vor : Math.min(vor, VORAUS_FREI);
+  w[1] = w[1]! + vx * kurz;
+  w[3] = w[3]! + vz * kurz;
+  w[15] = w[15]! + tempo * kurz;
+  return w;
+}
+
+/** Stand der Verbindung für die Netz-Anzeige; alle Zeiten in ms. */
+export interface NetzStand {
+  ping: number | null;
+  pingRoh: number | null;
+  mitspieler: { sitz: number; alter: number | null; zittern: number; puffer: number; laufzeit: number | null; aussetzer: number }[];
+}
+
 export interface FunkUmgebung {
-  /** Den Funk absetzen (useTable.sendeFunk). */
-  funke(zeit: number, d: number[], e: number[][]): void;
+  /** Den Funk absetzen (useTable.sendeFunk); `extra` trägt die Bitte um ein Echo und die eigene Laufzeit (ms). */
+  funke(zeit: number, d: number[], e: number[][], extra?: { echo?: number; l?: number }): void;
   /** Eine Aktion an das Modul (Ziel melden). */
   melde(aktion: { art: 'ziel'; zeit: number; runden: number[]; fuer?: number; rest: number[] }): void;
 }
@@ -187,6 +277,21 @@ export class Funk implements Netzanschluss {
   private botsAufStand = false;
   /** Wann dieses Gerät zum ersten Mal fragte, wer Gastgeber ist. */
   private beginn: number | undefined;
+  /** Gemessener Ping zum Server (hin und zurück, Sekunden), geglättet; null, solange kein Echo kam. */
+  private ping: number | null = null;
+  /** Der zuletzt gemessene Ping, ungeglättet (nur für die Netz-Anzeige). */
+  private pingRoh: number | null = null;
+  private letztesEcho = -Infinity;
+  /** Laufzeit Absender → Server (Sekunden), wie der Absender sie mitfunkt. */
+  private laufzeitVon = new Map<number, number>();
+  /** Zittern der Funklaufzeit je Absender (mittlere Abweichung vom geglätteten Versatz, Sekunden). */
+  private zittern = new Map<number, number>();
+  /** Aussetzer je Absender: Lücken über `LUECKE` zwischen zwei Funken. */
+  private aussetzer = new Map<number, number>();
+  /** Rennuhr und Gerätezeit beim letzten Bild, damit ein Funk zwischen zwei Bildern die genaue Uhr bekommt. */
+  private rahmen: { zeit: number; t: number } | null = null;
+  /** Je fernem Kart: wo es zuletzt stand (ohne Glättung), wie schnell, der Glättungsrest und sein neuester Funk. */
+  private gezeigt = new Map<number, { x: number; z: number; vx: number; vz: number; rz: number; kx: number; kz: number; neueste: number }>();
 
   constructor(
     private readonly ich: number,
@@ -224,14 +329,29 @@ export class Funk implements Netzanschluss {
     return t - (this.beginn ?? t) >= LAUSCHEN;
   }
 
-  /** Eingehender Funk eines anderen Geräts (Sitz `von`). */
-  empfange(r: Rennen, von: number, zeit: number, d: readonly number[], e: readonly (readonly number[])[] | undefined): void {
-    this.gehoert.set(von, this.jetzt());
-    const neu = zeit - r.zeit;
+  /**
+   * Eingehender Funk eines anderen Geräts (Sitz `von`); `l` ist dessen Laufzeit zum Server in ms, wenn er sie
+   * mitfunkt.
+   */
+  empfange(r: Rennen, von: number, zeit: number, d: readonly number[], e: readonly (readonly number[])[] | undefined, l?: number): void {
+    const t = this.jetzt();
+    const zuletzt = this.gehoert.get(von);
+    if (zuletzt !== undefined && t - zuletzt > LUECKE) this.aussetzer.set(von, (this.aussetzer.get(von) ?? 0) + 1);
+    this.gehoert.set(von, t);
+    if (l !== undefined) this.laufzeitVon.set(von, l / 1000);
+    // Der Funk ist unterwegs gealtert, um die Strecke Absender → Server → hier. Ohne diesen Ausgleich steckte sie
+    // im Versatz, und jedes Gerät sah die anderen um seine eigene Laufzeit verspätet: jedes ein anderes Bild.
+    const neu = zeit - this.uhrJetzt(r) + this.laufzeit(von);
     this.versatzRoh.set(von, neu);
     const alt = this.versatz.get(von);
     // Gleitend schätzen; ein großer Sprung (verdeckter Tab, neue Ampel) setzt neu.
-    this.versatz.set(von, alt === undefined || Math.abs(neu - alt) > 1 ? neu : alt + (neu - alt) * 0.05);
+    if (alt === undefined || Math.abs(neu - alt) > 1) {
+      this.versatz.set(von, neu);
+    } else {
+      this.versatz.set(von, alt + (neu - alt) * 0.05);
+      const z = this.zittern.get(von) ?? 0.01;
+      this.zittern.set(von, z + (Math.abs(neu - alt) - z) * 0.1);
+    }
     for (let o = 0; o + WERTE <= d.length; o += WERTE) {
       const w = d.slice(o, o + WERTE);
       const sitz = w[0]!;
@@ -279,7 +399,79 @@ export class Funk implements Netzanschluss {
     for (const [von, v] of this.versatzRoh) this.versatzRoh.set(von, v - mitte);
   }
 
+  /** Die Rennuhr dieses Geräts genau jetzt, auch zwischen zwei Bildern (höchstens 50 ms über das letzte hinaus). */
+  private uhrJetzt(r: Rennen): number {
+    if (!this.rahmen) return r.zeit;
+    return this.rahmen.zeit + Math.max(0, Math.min(0.05, this.jetzt() - this.rahmen.t));
+  }
+
+  /** Laufzeit eines Funks von `von` bis hierher (Sekunden): seine Strecke zum Server plus meine. */
+  private laufzeit(von: number): number {
+    const meine = this.ping === null ? 0 : this.ping / 2;
+    return (this.laufzeitVon.get(von) ?? meine) + meine;
+  }
+
+  /** Die Rennuhr des Geräts `von` jetzt (geschätzt). */
+  private uhrVon(r: Rennen, von: number): number {
+    return r.zeit + (this.versatz.get(von) ?? 0);
+  }
+
+  /** Um so viel hinter „jetzt“ zeigt man die Karts von `von` (Sekunden): genug, um sein Zittern aufzufangen. */
+  private puffer(von: number): number {
+    return Math.max(PUFFER_MIN, Math.min(PUFFER_MAX, 2 * (this.zittern.get(von) ?? PUFFER_MAX / 2)));
+  }
+
+  /** Das Echo des Servers auf einen eigenen Funk ist da (`wert` = Gerätezeit beim Absenden, ms). */
+  echo(wert: number): void {
+    const rtt = this.jetzt() - wert / 1000;
+    // Ein Echo aus einer anderen Zeit (Seite neu geladen, neues Rennen) misst nichts.
+    if (!(rtt >= 0 && rtt < 5)) return;
+    this.pingRoh = rtt;
+    this.ping = this.ping === null ? rtt : this.ping + (rtt - this.ping) * 0.2;
+  }
+
+  /**
+   * Fortschritt eines Karts für die Rangfolge: ferne Karts aus ihrem eigenen neuesten Funk, auf „jetzt“ in der
+   * Uhr ihres Geräts hochgerechnet, nicht aus der gezeigten Lage, die um den Puffer zurückliegt. So kommen alle
+   * Geräte auf dieselbe Reihenfolge.
+   */
+  rangStand(r: Rennen, i: number): { weg: number; ziel: number | null } {
+    const f = r.fahrer[i]!;
+    const liste = f.fern ? this.proben.get(i) : undefined;
+    const b = liste?.[liste.length - 1];
+    if (!b) return f.kart;
+    const ziel = b.w[16]! < 0 ? null : b.w[16]!;
+    if (ziel !== null || b.w[17]! > 0) return { weg: b.w[15]!, ziel };
+    const vor = Math.max(0, Math.min(RANG_VORAUS_MAX, this.uhrVon(r, this.quelle.get(i) ?? i) - b.zeit));
+    return { weg: b.w[15]! + Math.max(0, b.w[6]!) * vor, ziel: null };
+  }
+
+  /** Was die Netz-Anzeige (nur staging) zeigt: Ping und je Mitspieler Alter, Zittern, Puffer, Laufzeit, Aussetzer (ms). */
+  netzStand(): NetzStand {
+    const t = this.jetzt();
+    const ms = (v: number): number => Math.round(v * 1000);
+    return {
+      ping: this.ping === null ? null : ms(this.ping),
+      pingRoh: this.pingRoh === null ? null : ms(this.pingRoh),
+      mitspieler: this.menschen
+        .filter((s) => s !== this.ich && !this.weg.has(s))
+        .map((sitz) => {
+          const g = this.gehoert.get(sitz);
+          const lv = this.laufzeitVon.get(sitz);
+          return {
+            sitz,
+            alter: g === undefined ? null : ms(t - g),
+            zittern: ms(this.zittern.get(sitz) ?? 0),
+            puffer: ms(this.puffer(sitz)),
+            laufzeit: lv === undefined ? null : ms(lv),
+            aussetzer: this.aussetzer.get(sitz) ?? 0,
+          };
+        }),
+    };
+  }
+
   vorher(r: Rennen): void {
+    this.rahmen = { zeit: r.zeit, t: this.jetzt() };
     this.uhrAngleichen(r);
     const gast = this.gastgeber();
     r.fahrer.forEach((f, i) => {
@@ -317,12 +509,12 @@ export class Funk implements Netzanschluss {
     }
   }
 
-  /** Setzt ein fernes Kart auf seinen Stand zur Zeit „jetzt minus VERZUG" in der Uhr seines Geräts. */
+  /** Setzt ein fernes Kart auf seinen Stand zur Zeit „jetzt minus Puffer“ in der Uhr seines Geräts. */
   private mische(r: Rennen, i: number): void {
     const liste = this.proben.get(i);
     if (!liste || liste.length === 0) return;
     const von = this.quelle.get(i) ?? i;
-    const t = r.zeit + (this.versatz.get(von) ?? 0) - VERZUG;
+    const t = this.uhrVon(r, von) - this.puffer(von);
     let a = liste[0]!;
     let b = a;
     for (const p of liste) {
@@ -333,15 +525,11 @@ export class Funk implements Netzanschluss {
       }
       b = p;
     }
+    const neueste = liste[liste.length - 1]!.zeit;
     if (b === a || b.zeit <= a.zeit) {
-      // Über den letzten Stand hinaus: kurz geradeaus weiterrechnen, dann stehen bleiben.
-      const w = [...b.w];
-      const vor = Math.max(0, Math.min(VORAUS_MAX, t - b.zeit));
-      if (w[17]! <= 0) {
-        w[1] = w[1]! + Math.cos(w[5]!) * w[6]! * vor;
-        w[3] = w[3]! + Math.sin(w[5]!) * w[6]! * vor;
-        w[15] = w[15]! + w[6]! * vor;
-      }
+      // Über den letzten Stand hinaus: entlang der Strecke weiterrechnen, dann stehen bleiben.
+      const w = voraus(r, b.w, t - b.zeit);
+      this.glaette(r, i, w, neueste, false);
       setze(r, w);
       return;
     }
@@ -354,7 +542,37 @@ export class Funk implements Netzanschluss {
       w[4] = winkelMisch(a.w[4]!, b.w[4]!, u);
       w[5] = winkelMisch(a.w[5]!, b.w[5]!, u);
     }
+    this.glaette(r, i, w, neueste, sprung);
     setze(r, w);
+  }
+
+  /**
+   * Kommt ein neuer Funk, springt das hochgerechnete Kart ein Stück (es hat anders gelenkt als vermutet). Statt
+   * zu springen, behält es den Rest als Versatz, der in `GLATT` abklingt. Geglättet wird nur dieser Sprung,
+   * nicht die Fahrt selbst: sonst liefe das Kart wieder hinterher.
+   */
+  private glaette(r: Rennen, i: number, w: number[], neueste: number, sprung: boolean): void {
+    const g = this.gezeigt.get(i);
+    let kx = 0;
+    let kz = 0;
+    if (g && !sprung && w[17]! <= 0) {
+      const dt = Math.max(0, Math.min(0.1, r.zeit - g.rz));
+      const abkling = Math.exp(-dt / GLATT);
+      kx = g.kx * abkling;
+      kz = g.kz * abkling;
+      if (neueste !== g.neueste) {
+        // Wo es ohne den neuen Funk jetzt stünde, minus wo es mit ihm steht.
+        kx += g.x + g.vx * dt - w[1]!;
+        kz += g.z + g.vz * dt - w[3]!;
+      }
+      if (kx * kx + kz * kz > GLATT_MAX * GLATT_MAX) {
+        kx = 0;
+        kz = 0;
+      }
+    }
+    this.gezeigt.set(i, { x: w[1]!, z: w[3]!, vx: Math.cos(w[5]!) * w[6]!, vz: Math.sin(w[5]!) * w[6]!, rz: r.zeit, kx, kz, neueste });
+    w[1] = w[1]! + kx;
+    w[3] = w[3]! + kz;
   }
 
   gezuendet(r: Rennen, i: number, item: Item | 'kreisel', rueck: boolean): void {
@@ -371,12 +589,24 @@ export class Funk implements Netzanschluss {
     this.zieleMelden(r);
     const t = this.jetzt();
     // Ereignisse warten nicht auf den nächsten Takt des Funks: Ein Schneeball soll drüben gleich fliegen.
-    if (t - this.letzterFunk < 1 / FUNK_HZ && this.ereignisse.length === 0) return;
-    this.letzterFunk = t;
+    // Eine Spur Nachsicht (3 ms): Bei 60 Bildern je Sekunde liegt das zweite Bild um Rundungsbreite vor 1/30 s,
+    // und ohne sie käme der Funk erst mit dem dritten, also nur 20-mal je Sekunde.
+    const seit = t - this.letzterFunk;
+    if (seit < 1 / FUNK_HZ - 0.003 && (this.ereignisse.length === 0 || seit < FUNK_MIN)) return;
+    // Im festen Takt weiterzählen statt ab jetzt: Bei 35 Bildern je Sekunde käme sonst nur jedes zweite Bild
+    // dran (17-mal je Sekunde, im Test gemessen). Nach einer langen Pause und nach einem vorgezogenen Funk
+    // (Ereignis) beginnt der Takt neu.
+    this.letzterFunk = seit > 2 / FUNK_HZ || seit < 1 / FUNK_HZ - 0.003 ? t : this.letzterFunk + 1 / FUNK_HZ;
     const d: number[] = [];
     packe(r, this.ich, d);
     if (this.gastgeber()) r.fahrer.forEach((f, i) => i !== this.ich && f.bot && !f.fern && packe(r, i, d));
-    this.umg.funke(r3(r.zeit), d, this.ereignisse.splice(0, 8));
+    const extra: { echo?: number; l?: number } = {};
+    if (this.ping !== null) extra.l = Math.round(this.ping * 500);
+    if (t - this.letztesEcho >= ECHO_ABSTAND) {
+      this.letztesEcho = t;
+      extra.echo = Math.round(t * 10_000) / 10;
+    }
+    this.umg.funke(r3(r.zeit), d, this.ereignisse.splice(0, 8), extra);
   }
 
   private rundenZaehlen(r: Rennen): void {
@@ -410,7 +640,7 @@ export class Funk implements Netzanschluss {
         }
       } else for (let k = 0; k < n - 1; k += 1) runden.push(r3(ziel / n));
       runden.push(r3(ziel - runden.reduce((a, b) => a + b, 0)));
-      const folge = reihenfolge(r.fahrer.map((x) => x.kart)).filter((j) => r.fahrer[j]!.kart.ziel === null);
+      const folge = rangfolge(r).filter((j) => r.fahrer[j]!.kart.ziel === null);
       this.umg.melde({ art: 'ziel', zeit: r3(ziel), runden, ...(i !== this.ich ? { fuer: i } : {}), rest: folge });
     });
   }

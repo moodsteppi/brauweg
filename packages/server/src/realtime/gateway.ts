@@ -52,6 +52,7 @@ import {
   type EmoteMessage,
   type ReaktionMessage,
   type ServerMessage,
+  type KartechoMessage,
   type KartfunkMessage,
   type TaktMessage,
   errorMessage,
@@ -87,8 +88,17 @@ const KARTFUNK_WERTE = 8 * 40;
  * (client/src/minispiele/brolegends/funk.ts, WERTE_MAX).
  */
 const BROLEGENDS_WERTE = 800;
-/** Kartfunk kommt planmaessig 15-mal je Sekunde; schneller ist kein Funk mehr. */
-const KARTFUNK_ABSTAND_MS = 40;
+/**
+ * Bremse des Kartfunks: ein Guthaben, das alle `KARTFUNK_ABSTAND_MS` um einen Funk waechst, hoechstens auf
+ * `KARTFUNK_STOSS`. Planmaessig kommt der Funk 30-mal je Sekunde (seit dem 08.12.2026, vorher 15), dazu ein
+ * Ereignis ausser der Reihe; 40 je Sekunde laesst dafuer Luft, und mehr ist kein Funk mehr.
+ *
+ * Bis zum 08.12.2026 stand hier ein fester Mindestabstand von 40 ms. Der warf genau die Nachrichten weg,
+ * die nach einem kurzen Stocken im Handynetz dicht hintereinander ankommen — auch die mit einem gezuendeten
+ * Item, das drueben dann nie flog. Das Guthaben laesst einen kurzen Stoss durch und bremst trotzdem Dauerfeuer.
+ */
+const KARTFUNK_ABSTAND_MS = 25;
+const KARTFUNK_STOSS = 8;
 
 interface Connection {
   readonly socket: WebSocket;
@@ -116,8 +126,10 @@ interface Connection {
   letzterEmote: number;
   /** Wann diese Verbindung zuletzt einen Takt-Herzschlag abgesetzt hat. */
   letzterTakt: number;
-  /** Wann diese Verbindung zuletzt einen Kartfunk abgesetzt hat. */
+  /** Wann das Funkguthaben zuletzt aufgefuellt wurde (siehe `KARTFUNK_ABSTAND_MS`). */
   letzterFunk: number;
+  /** So viele Kartfunk-Nachrichten darf diese Verbindung gerade noch absetzen. */
+  funkGuthaben: number;
   /** Wann diese Verbindung zuletzt eine Reaktion abgesetzt hat. */
   letzteReaktion: number;
   /**
@@ -318,6 +330,15 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     d: z.array(z.number().finite()).max(Math.max(KARTFUNK_WERTE, BROLEGENDS_WERTE)),
     /** Ereignisse (Item gezuendet), je eines eine kurze Zahlenreihe. */
     e: z.array(z.array(z.number().finite()).max(8)).max(8).optional(),
+    /*
+     * Seit dem 08.12.2026 (Netz-Ausgleich): `echo` ist eine Uhrzeit des Absenders in ms — der Server schickt
+     * sie ihm als `kartecho` sofort zurueck, und der Absender misst daran seinen Ping. `l` ist seine
+     * geschaetzte Laufzeit zum Server (halber Ping, ms); sie geht an die anderen mit, damit die den Versatz
+     * der Rennuhren um die ganze Strecke Absender → Server → Empfaenger berichtigen koennen. Beides optional:
+     * Aeltere Clients senden es nicht.
+     */
+    echo: z.number().finite().min(0).max(1e10).optional(),
+    l: z.number().int().min(0).max(5000).optional(),
   }),
   z.object({
     v: z.literal(ENVELOPE_VERSION),
@@ -648,6 +669,7 @@ export class Gateway {
         letztesMotiv: 0,
         letzterTakt: 0,
         letzterFunk: 0,
+        funkGuthaben: KARTFUNK_STOSS,
         sichtStand: null,
         /* Bis zum `join` gilt die vorsichtigste Annahme: alles vollstaendig. */
         moduleVersion: 1,
@@ -699,7 +721,7 @@ export class Gateway {
     // weder Datenbank noch Partie und haben in this.takt ihre eigene Bremse —
     // im Fenster erschoepften sie das Budget und die Verbindung fiele mitten
     // in der Partie.
-    // Der Kartfunk ebenso (15-mal je Sekunde, eigene Bremse in `kartfunk`).
+    // Der Kartfunk ebenso (30-mal je Sekunde, eigene Bremse in `kartfunk`).
     const art = (roh as { type?: unknown } | null)?.type;
     const zaehlt = art !== 'takt' && art !== 'kartfunk';
     if (zaehlt) {
@@ -1012,7 +1034,7 @@ export class Gateway {
   /**
    * Kartfunk: weitergereicht wie ein Takt-Herzschlag, an alle anderen am
    * Tisch, mit gestempeltem Sitz. Was zu schnell kommt oder nicht von einem
-   * Sitzenden, endet still — der naechste Funk ist in 66 ms da.
+   * Sitzenden, endet still — der naechste Funk ist in 33 ms da.
    */
   private kartfunk(
     connection: Connection,
@@ -1020,8 +1042,13 @@ export class Gateway {
   ): void {
     if (connection.tableId !== message.tableId) return;
     const jetzt = Date.now();
-    if (jetzt - connection.letzterFunk < KARTFUNK_ABSTAND_MS) return;
-    connection.letzterFunk = jetzt;
+    const zuwachs = Math.floor((jetzt - connection.letzterFunk) / KARTFUNK_ABSTAND_MS);
+    if (zuwachs > 0) {
+      connection.funkGuthaben = Math.min(KARTFUNK_STOSS, connection.funkGuthaben + zuwachs);
+      connection.letzterFunk = jetzt;
+    }
+    if (connection.funkGuthaben < 1) return;
+    connection.funkGuthaben -= 1;
 
     const party = this.runtime.get(message.tableId);
     // BroLegends nimmt denselben Kanal (Welt des Gastgebers, Eingaben des Gasts); jedes Spiel hat seine Obergrenze.
@@ -1039,8 +1066,14 @@ export class Gateway {
       zeit: message.zeit,
       d: message.d,
       ...(message.e ? { e: message.e } : {}),
+      ...(message.l === undefined ? {} : { l: message.l }),
     };
-    // Einmal serialisieren statt je Empfaenger: Bei acht Geraeten sind das 15 Nachrichten je Sekunde und Geraet.
+    // Das Echo geht nur an den Absender zurueck, sofort und ohne Umweg: Es misst die Strecke Geraet ↔ Server.
+    if (message.echo !== undefined) {
+      const echo: KartechoMessage = { v: ENVELOPE_VERSION, game: party.gameId, type: 'kartecho', tableId: message.tableId, echo: message.echo };
+      send(connection.socket, echo);
+    }
+    // Einmal serialisieren statt je Empfaenger: Bei acht Geraeten sind das 30 Nachrichten je Sekunde und Geraet.
     const text = JSON.stringify(nachricht);
     for (const ziel of this.byTable.get(message.tableId) ?? []) {
       if (ziel !== connection && ziel.socket.readyState === ziel.socket.OPEN) ziel.socket.send(text);

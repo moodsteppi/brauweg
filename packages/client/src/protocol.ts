@@ -718,6 +718,17 @@ export interface KartfunkMessage {
   readonly zeit: number;
   readonly d: readonly number[];
   readonly e?: readonly (readonly number[])[];
+  /** Laufzeit des Absenders zum Server in ms (halber Ping), seit dem 08.12.2026; ältere Clients senden sie nicht. */
+  readonly l?: number;
+}
+
+/** Antwort des Servers auf einen Kartfunk mit `echo` (nur an den Absender): daran misst das Gerät seinen Ping. */
+export interface KartechoMessage {
+  readonly v: number;
+  readonly game: string;
+  readonly type: 'kartecho';
+  readonly tableId: string;
+  readonly echo: number;
 }
 
 export interface TaktMessage {
@@ -766,5 +777,6 @@ export type ServerMessage<V = GameView> =
   | EmoteMessage
   | TaktMessage
   | KartfunkMessage
+  | KartechoMessage
   | ReaktionMessage
   | ErrorMessage;

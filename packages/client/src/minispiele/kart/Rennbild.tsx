@@ -16,7 +16,8 @@
  */
 
 import { aktionZuTaste, controllerFrei } from '../../eingabe/belegung';
-import { kartVomPad, usePadSchleife, type KartPad } from '../../eingabe/pads';
+import { useTouchGeraet } from '../../eingabe/geraet';
+import { kartVomPad, usePadFamilie, usePadSchleife, type KartPad } from '../../eingabe/pads';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { figurVonSkin } from '../../spind/skin';
@@ -26,6 +27,7 @@ import { START_FLUG } from './buehne/Kamera';
 import { ItemBild } from './ItemBild';
 import { ITEM_NAME, ITEMS } from './items';
 import { MiniKarte } from './MiniKarte';
+import { PcSteuerung } from './PcSteuerung';
 import { rundeVon } from './physik';
 import { fertig, plaetze, type Rennen } from './rennen';
 import stil from './kart.module.css';
@@ -161,8 +163,15 @@ const LENKARTEN: readonly { art: Lenkart; text: string }[] = [
   { art: 'neigen', text: '📱 Neigen' },
 ];
 
-/** Die Wahl zwischen Joystick, Pfeilen und Neigen fürs Startblatt. */
+/**
+ * Die Steuerung im Startblatt. Am Handy die Wahl zwischen Joystick, Pfeilen und Neigen; am Rechner und überall, wo
+ * ein Controller steckt (auch der Fernseher bei BroRemote), stattdessen Tastatur / Controller mit den Tasten des
+ * Geräts (Robin, 08.12.2026: „am PC ergibt die Handy-Lenkwahl keinen Sinn“).
+ */
 export function Lenkwahl({ lenkart, onWahl }: { lenkart: Lenkart; onWahl: (a: Lenkart) => void }): React.JSX.Element {
+  const touch = useTouchGeraet();
+  const familie = usePadFamilie();
+  if (familie || !touch) return <PcSteuerung familie={familie} />;
   return (
     <>
       <p className={stil.frage}>Wie willst du lenken?</p>

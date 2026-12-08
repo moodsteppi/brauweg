@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { padName } from '../../eingabe/belegung';
 import { FAMILIEN_NAME, beitrittsKnoepfe, padFamilie, usePadSchleife, type PadFamilie } from '../../eingabe/pads';
 
 /**
@@ -69,6 +70,11 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
     ...verbunden.filter((v) => !pads.includes(v.index)),
   ];
 
+  // Die Hinweise mit den Knöpfen des ersten Controllers: Switch hat A rechts und X oben, PlayStation ✕ und △.
+  const erste = verbunden[0]?.familie ?? 'xbox';
+  const reinName = beitrittsKnoepfe(erste).reinName;
+  const startName = padName({ knopf: 3 }, erste);
+
   return (
     <div className="bb-moduswahl br-padbeitritt" data-pad-spiel="beitritt">
       <span className="br-kicker">CONTROLLER AM FERNSEHER</span>
@@ -93,9 +99,9 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
         {frei <= 0 && !pads.length
           ? 'Alle vier Plätze sind belegt.'
           : verbunden.length > pads.length
-            ? 'Drück A auf jedem Controller, der mitfahren soll. Jeder Controller fährt ein eigenes Kart.'
+            ? `Drück ${reinName} auf jedem Controller, der mitfahren soll. Jeder Controller fährt ein eigenes Kart.`
             : pads.length > 0
-              ? 'Alle dabei? Y (PlayStation △) startet das Rennen.'
+              ? `Alle dabei? ${startName} startet das Rennen.`
             : 'Xbox-, PlayStation- oder Switch-Controller per Bluetooth oder USB verbinden und auf jedem eine Taste drücken — erst dann zeigt der Browser ihn.'}
       </p>
     </div>

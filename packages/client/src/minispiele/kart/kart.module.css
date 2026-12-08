@@ -311,6 +311,53 @@
   border-color: var(--k-gold);
   background: rgba(255, 215, 90, 0.2);
 }
+/* Am Rechner: Was gerade fährt (Tastatur, Controller), keine Knöpfe zum Wählen. */
+.geraet {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 2px dashed rgba(255, 215, 90, 0.3);
+  color: #f1e2c6;
+  font-weight: 800;
+  font-size: 14px;
+}
+.geraet[data-an] {
+  border-style: solid;
+  border-color: var(--k-gold);
+  background: rgba(255, 215, 90, 0.2);
+  color: #fff;
+}
+.tastenKopf {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #e9d3ad;
+}
+.tastenliste {
+  margin: 0 0 10px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  text-align: left;
+}
+.tastenliste > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+}
+.tastenliste dt {
+  color: #f1e2c6;
+}
+.tastenliste dd {
+  margin: 0;
+  font-weight: 800;
+  color: #fff;
+  text-align: right;
+}
 .tipps {
   margin: 14px 0;
   padding: 0;

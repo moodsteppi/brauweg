@@ -12,7 +12,7 @@ import {
   tastenName,
   zuruecksetzen,
 } from './belegung';
-import { ersteEingabe, usePadSchleife } from './pads';
+import { ersteEingabe, usePadFamilie, usePadSchleife } from './pads';
 import './tasten.css';
 
 /**
@@ -48,6 +48,8 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
   useEffect(() => beiAenderung(neuZeichnen), []);
   const [warte, setWarte] = useState<Warte | null>(null);
   const mitPad = controllerFrei();
+  // Steckt ein Controller, heißen die Knöpfe wie auf ihm (PlayStation ✕/○, Switch B/A …), sonst wie bei Xbox.
+  const familie = usePadFamilie() ?? 'xbox';
   const bel = belegung(spiel);
 
   // Tastatur: die nächste Taste gilt. Im Einfangen, damit Esc nicht zugleich das Blatt schließt.
@@ -114,10 +116,10 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
                   <button
                     type="button"
                     className={`hb-kn tb-taste${wartetP ? ' is-gold' : ''}`}
-                    aria-label={`${a.name}: Controller ${b.pad.map(padName).join(' oder ')}`}
+                    aria-label={`${a.name}: Controller ${b.pad.map((t) => padName(t, familie)).join(' oder ')}`}
                     onClick={() => setWarte(wartetP ? null : { aktion: a.id, art: 'pad' })}
                   >
-                    {wartetP ? 'Knopf drücken …' : b.pad.map(padName).join(' / ')}
+                    {wartetP ? 'Knopf drücken …' : b.pad.map((t) => padName(t, familie)).join(' / ')}
                   </button>
                 </span>
               )}
