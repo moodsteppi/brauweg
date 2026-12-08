@@ -19,7 +19,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, beschreibe, faehigkeit, optionen } from './kern/faehigkeiten';
 import { abstand } from './kern/karte';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
-import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, istBau, istHeld, wurfBereit, xpBis, ziele } from './kern/welt';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, istBau, istHeld, istMauer, istMonster, wurfBereit, xpBis, ziele } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
 import stil from './brolegends.module.css';
@@ -164,8 +164,11 @@ export function Spielbild({
     let best: Einheit | null = null;
     let bestD = Infinity;
     for (const e of ziele(welt.current, ich as 0 | 1, false)) {
-      if (istBau(e)) continue;
+      if (istBau(e) || istMauer(e)) continue;
       if (abstand(h.x, h.z, e.x, e.z) > f.reichweite + e.r + 1) continue;
+      // Ein Monster, das friedlich in seinem Lager sitzt, ist kein Vorschlag: Sonst flog der Blitz von der Lane
+      // aus quer in den Dschungel zum Yeti. Angeschlagen oder nah dran zählt es.
+      if (umX === undefined && istMonster(e) && e.hp >= e.maxHp && abstand(h.x, h.z, e.x, e.z) > 7) continue;
       const d = umX === undefined ? abstand(h.x, h.z, e.x, e.z) - (istHeld(e) ? 100 : 0) : abstand(umX, umZ!, e.x, e.z);
       if (d < bestD) {
         bestD = d;
