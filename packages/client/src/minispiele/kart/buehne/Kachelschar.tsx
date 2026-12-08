@@ -46,7 +46,22 @@ interface Kachel {
   mz: number;
   netze: InstancedMesh[];
   fernNetze: InstancedMesh[];
+  /** Die Aufstellungen dieser Kachel — nur für `lebendig` gebraucht, das die Matrizen je Bild neu setzt. */
+  ts: Scharteil[];
+  grund: Matrix4[];
 }
+
+/**
+ * Leichte Bewegung für Tiere (Robin, 08.12.2026: Die Tiere sah man aus dem Kart kaum — sie standen wie
+ * ausgestopft). Kein Skelett, nur das ganze Modell um seinen Fuß: Grasen nickt langsam und dreht sich ein
+ * wenig, Picken nickt schnell und kurz, Hüpfen hebt kleine Tiere ab und zu an. Jede Instanz hat ihre eigene
+ * Phase aus ihrer Lage, sonst nickte die ganze Herde im Gleichtakt.
+ */
+export type Lebendig = 'grasen' | 'picken' | 'huepfen';
+/** Nur Kacheln in dieser Nähe bewegen sich: Weiter weg sieht man die paar Grad nicht, und jede Matrix kostet. */
+const LEBEN_BIS = 90;
+const QUER = new Vector3(1, 0, 0);
+const NICK = new Quaternion();
 
 interface Vorlage {
   geo: BufferGeometry;
@@ -63,6 +78,43 @@ function vorlagen(modell: Object3D): Vorlage[] {
   return out;
 }
 
+/** Setzt die Matrizen der nahen Kacheln für dieses Bild neu (nur die volle Fassung — ferne Kacheln stehen still). */
+function bewege(kacheln: readonly Kachel[], art: Lebendig, kx: number, kz: number, t: number): void {
+  for (const k of kacheln) {
+    if (!k.nah?.visible || (k.mx - kx) ** 2 + (k.mz - kz) ** 2 > (LEBEN_BIS + KACHEL * 0.71) ** 2) continue;
+    k.ts.forEach((teil, n) => {
+      const phase = (teil.x * 12.9898 + teil.y * 78.233) % 6.283;
+      let gier = 0;
+      let nick = 0;
+      let hub = 0;
+      if (art === 'grasen') {
+        gier = Math.sin(t * 0.35 + phase) * 7;
+        // Meist steht der Kopf oben; nur in einem Teil des Takts senkt er sich (hoch gepotenzt → kurze Senke).
+        nick = Math.max(0, Math.sin(t * 0.6 + phase * 2)) ** 6 * 7;
+      } else if (art === 'picken') {
+        gier = Math.sin(t * 0.8 + phase) * 20;
+        nick = Math.max(0, Math.sin(t * 3.2 + phase * 3)) ** 8 * 22;
+      } else {
+        gier = Math.sin(t * 0.5 + phase) * 12;
+        hub = Math.max(0, Math.sin(t * 2.4 + phase * 2)) ** 10 * 0.28 * teil.mass;
+      }
+      ORT.set(teil.x, (teil.boden ?? 0) + hub, teil.y);
+      DREH.setFromAxisAngle(HOCH, (teil.dreh + gier) * GRAD);
+      NICK.setFromAxisAngle(QUER, nick * GRAD);
+      DREH.multiply(NICK);
+      // Atmen: kaum sichtbar, aber es nimmt dem Stillstand das Ausgestopfte.
+      const atem = 1 + Math.sin(t * 1.3 + phase) * 0.012;
+      MASS.set(teil.mass * (teil.breit ?? 1) * atem, teil.mass * (2 - atem), teil.mass * (teil.lang ?? teil.breit ?? 1) * atem);
+      TEIL.compose(ORT, DREH, MASS);
+      k.netze.forEach((netz, m) => {
+        GANZ.multiplyMatrices(TEIL, k.grund[m]!);
+        netz.setMatrixAt(n, GANZ);
+      });
+    });
+    for (const netz of k.netze) netz.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export function Kachelschar({
   name,
   modell,
@@ -70,6 +122,7 @@ export function Kachelschar({
   teile,
   sicht,
   schatten = true,
+  lebendig,
 }: {
   name: string;
   modell: Object3D;
@@ -78,6 +131,7 @@ export function Kachelschar({
   teile: readonly Scharteil[];
   sicht: number;
   schatten?: boolean;
+  lebendig?: Lebendig | undefined;
 }): React.JSX.Element {
   const kacheln = useMemo(() => {
     const voll = vorlagen(modell);
@@ -114,7 +168,7 @@ export function Kachelschar({
     for (const [k, ts] of nach) {
       const [i, j] = k.split(',').map(Number) as [number, number];
       // Ferne Kacheln liegen ohnehin außerhalb des Schattenkastens (±34 ums Kart): kein Wurf.
-      liste.push({ nah: null, weit: null, mx: (i + 0.5) * KACHEL, mz: (j + 0.5) * KACHEL, netze: baue(ts, voll, schatten), fernNetze: baue(ts, leicht, false) });
+      liste.push({ nah: null, weit: null, mx: (i + 0.5) * KACHEL, mz: (j + 0.5) * KACHEL, netze: baue(ts, voll, schatten), fernNetze: baue(ts, leicht, false), ts, grund: voll.map((v) => v.grund) });
     }
     return liste;
   }, [name, modell, fern, teile, schatten]);
@@ -123,6 +177,7 @@ export function Kachelschar({
   // Ferne Kacheln aus: Das Frustum allein behält alles bis zur fernen Ebene (1000) im Bild.
   const zuletzt = useRef(0);
   useFrame(({ camera, clock }) => {
+    if (lebendig) bewege(kacheln, lebendig, camera.position.x, camera.position.z, clock.elapsedTime);
     if (clock.elapsedTime - zuletzt.current < 0.25) return;
     zuletzt.current = clock.elapsedTime;
     const grenze = (sicht + KACHEL * 0.71) ** 2;

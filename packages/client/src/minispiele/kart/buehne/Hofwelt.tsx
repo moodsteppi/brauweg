@@ -25,7 +25,7 @@ import { BERGSCHEUNE, FUSSBALLPLATZ, HOFEBENE, KUHSTALL, SILO } from '../strecke
 import { KURS, freiVonStrecke, zufall } from './gemeinsam';
 import { wand } from './geometrie';
 import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
-import { Kachelschar } from './Kachelschar';
+import { Kachelschar, type Lebendig } from './Kachelschar';
 import { QUALITAET } from './qualitaet';
 import { type Fuss, Pfosten, fbm, glatt, miss, zu } from './welthelfer';
 
@@ -572,6 +572,13 @@ const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => 
 // Zäune und Hecken stehen ebenfalls zu Dutzenden am Weg; ihr Schatten wäre nur ein Strich, kostet aber jeden Block noch einmal.
 const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel']);
 type Plan = Partial<Record<string, Scharteil[]>>;
+/** Wie sich ein Tier bewegt (siehe `Lebendig` in der Kachelschar). Was hier fehlt, steht still. */
+const LEBENDIG: Partial<Record<string, Lebendig>> = {
+  kuh_liegend: 'grasen', kalb: 'grasen', schaf: 'grasen', lamm: 'grasen', pferd: 'grasen', pony: 'grasen', esel: 'grasen',
+  ziege: 'grasen', alpaka: 'grasen', sau: 'grasen', hund: 'grasen', katze: 'grasen',
+  huhn: 'picken', hahn: 'picken', kueken: 'picken', gans: 'picken', ente: 'picken', storch: 'picken',
+  ferkel: 'huepfen', kaninchen: 'huepfen',
+};
 
 function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, Fuss>>, boden: Hofboden): Plan {
   const plan: Plan = {};
@@ -688,11 +695,11 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   streue('pony', 2, 344, 380, -85, -20, 1.8, 1.2);
   streue('esel', 2, 344, 380, -85, -20, 1.8, 1.2);
   for (let i = 0; i < 4; i += 1) stelle('kalb', 354 + r() * 4, -148 + i * 9 + r() * 3, 1.5, 1, zu(-1, (r() - 0.5) * 0.6), 2.5);
-  streue('kuh_liegend', 10, 170, 295, -150, -40, 1.5, 1.6);
+  streue('kuh_liegend', 14, 170, 295, -150, -40, 1.7, 1.6);
   stelle('traenke', 240, -100, 1.1, 1.8, zu(1, 0.2), 2.5);
   stelle('traenke', 362, -40, 1.1, 1.8, zu(-1, 0), 2.5);
   // Schafe und Ziegen am Hang zwischen den Serpentinen.
-  streue('schaf', 12, -310, -205, -165, -25, 1.4, 1.1);
+  streue('schaf', 14, -310, -205, -165, -25, 1.6, 1.1);
   // Die Ziegen stehen im Modell auf einem Strohballen — die Höhe zählt ihn mit.
   streue('ziege', 4, -230, -195, -170, -120, 2.1, 1.1);
   // Schweine am Misthaufen hinter dem Stall, Hühner um die Hühnermobile.
@@ -706,6 +713,30 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   for (const [x, z] of [[-122, 2], [-138, 12], [-150, -14], [-160, 20], [-131, -16], [-166, -4], [-145, 26]] as const) {
     if (imWasser(strecke, x, z)) setze('ente', { x, y: z, boden: (strecke.plan.wasser ?? 0) - 0.12, mass: 0.6, dreh: r() * 360 });
   }
+  /* Herden direkt hinter den Weidezäunen (Robin, 08.12.2026: Aus dem Kart sah man kaum ein Tier — sie standen
+     mitten auf großen Wiesen, 30 und mehr vom Weg). Der Zaun steht bei halb+5, die Tiere ab halb+8: nah genug, um
+     sie im Vorbeifahren zu erkennen, weit genug, dass niemand beim Rausrutschen in eine Kuh fährt (Kulisse hat
+     keine Wand). Je Gruppe eine Tierart, wie auf einer echten Weide; die Herden stehen vor den Zäunen im Plan,
+     damit sie Vorrang haben — die Zaunreihe verliert dadurch nichts, sie liegt 3 davor. */
+  const herde = (s0: number, s1: number, tiere: readonly (readonly [HofModell, number, number])[], art: Abtastung['art'] = 'weide', weit = 8) => {
+    for (let s = s0; s < s1; s += 14 + r() * 8) {
+      const q = abtastungBei(strecke, s);
+      if (q.art !== art) continue;
+      const seite = r() < 0.5 ? -1 : 1;
+      const [m, hoch, rad] = tiere[Math.floor(r() * tiere.length)]!;
+      for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i += 1) {
+        const o = ortAufWeg(strecke, s + (r() - 0.5) * 10, seite * (q.halb + weit + r() * 7));
+        stelle(m, o.x, o.z, hoch * (0.9 + r() * 0.2), rad, r() * 360, rad + 2.5);
+      }
+    }
+  };
+  // Ostweide: erst Kühe und Kälber (Kälberwiese an den Iglus), dann Pferde, Ponys und Alpakas an der Koppel.
+  herde(505, 600, [['kuh_liegend', 1.8, 1.6], ['kalb', 1.7, 1]]);
+  herde(600, 685, [['pferd', 2.8, 1.6], ['pony', 2, 1.2], ['esel', 2, 1.2], ['alpaka', 2.3, 1.1]]);
+  // Westweide am Bach: Schafe mit Lämmern, Ziegen, Gänse.
+  herde(1600, 1925, [['schaf', 1.6, 1.1], ['schaf', 1.6, 1.1], ['lamm', 1.15, 0.8], ['ziege', 2.3, 1.1], ['gans', 1.05, 0.6]]);
+  // Hofallee ab dem Start: Hühner hinter den Linden — das Erste, was man sieht, während die Ampel zählt.
+  herde(10, 150, [['huhn', 0.85, 0.5], ['huhn', 0.85, 0.5], ['gans', 1.05, 0.6]], 'weg', 7);
   /* Rundballen auf den Wiesen innen im Ring. */
   streue('heuballen_rund', 14, 40, 295, -150, 60, 1.9, 1.3, 4);
   /* Zäune an den Weiden: eine Reihe Holzzaun neben dem Weg (Front zur Fahrbahn), alle paar Felder ein Gatter.
@@ -779,6 +810,13 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   stelle('schubkarre', 332, -222, 1.5, 1.2, zu(-1, 0.5), 2);
   stelle('wasserpumpe', -6, -160, 2.4, 1, zu(1, 0), 2);
   streue('blumenbusch', 14, -75, 15, -235, -90, 1.2, 0.9, 2);
+  /* Die großen Wiesen innen im Ring und am Westhang waren zwischen Ballen und Kühen leeres Grün (Robin,
+     08.12.2026: „Wiesen stellenweise leer“). Blumenbüsche und weitere Rundballen in die Lücken; `stelle` hält
+     Abstand zu allem, was schon steht, also füllt das nur, was noch frei ist. */
+  streue('blumenbusch', 34, 40, 300, -150, 70, 1.3, 0.9, 3);
+  streue('blumenbusch', 14, -310, -205, -165, -25, 1.2, 0.9, 3);
+  streue('heuballen_rund', 10, 40, 300, -150, 70, 1.9, 1.3, 4);
+  streue('heuballen_rund', 6, -310, -205, -165, -25, 1.8, 1.3, 4);
   /* Schilf am Ufer von Teich und Bach: entlang jeder Uferkante, ein Stück nach außen gerückt (`stelle` meidet Wasser). */
   if (da('schilf')) {
     for (const see of strecke.seen) {
@@ -822,7 +860,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     }
   }
   /* Heuballen und Wagen rund um Hof und Weiden. */
-  for (let n = 0; n < 260; n += 1) {
+  // 380 Versuche statt 260: Am Wegrand blieb sonst über weite Strecken nur Gras (Wiesen-Nachzug 08.12.2026).
+  for (let n = 0; n < 380; n += 1) {
     const s = r() * L;
     const q = abtastungBei(strecke, s);
     if (q.art === 'gleiter' || q.art === 'bruecke' || q.art === 'scheune' || q.art === 'kante') continue;
@@ -877,7 +916,7 @@ export function Hofwelt({ strecke }: { strecke: Strecke; mitte: [number, number]
           const modell = modelle[name];
           if (!modell || !teile || teile.length === 0) return null;
           const fern = MIT_FERN.has(name) ? modelle[`${name}_fern`] : undefined;
-          return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={QUALITAET.sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} />;
+          return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={QUALITAET.sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} lebendig={LEBENDIG[name]} />;
         })}
     </group>
   );
