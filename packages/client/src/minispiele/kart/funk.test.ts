@@ -150,7 +150,7 @@ describe('Kartfunk', () => {
     for (let s = 0; s < 300; s += 1) {
       lauf(60);
       if (s > 5 && s % 10 === 0) {
-        // Wo B den Bot sieht, fuhr er bei A vor höchstens VERZUG + Laufzeit: ein paar Meter.
+        // Wo B den Bot sieht, fuhr er bei A vor höchstens dem Puffer: ein paar Meter.
         const ka = a.r.fahrer[2]!.kart;
         const kb = b.r.fahrer[2]!.kart;
         if (ka.rettung <= 0 && kb.rettung <= 0) abstand = Math.max(abstand, Math.hypot(ka.x - kb.x, ka.z - kb.z));
@@ -282,5 +282,21 @@ describe('Netz-Ausgleich (08.12.2026)', () => {
     expect(extras.length).toBeGreaterThanOrEqual(FUNK_HZ - 1);
     expect(extras.length).toBeLessThanOrEqual(FUNK_HZ + 1);
     expect(extras.filter((x) => x?.echo !== undefined)).toHaveLength(2);
+  });
+});
+
+describe('Funktakt', () => {
+  it('bleibt auch bei 35 Bildern je Sekunde bei 30 Funken, nicht nur jedem zweiten Bild', () => {
+    let uhr = 0;
+    const r = onlineRennen(strecke, PLAETZE, 1);
+    let n = 0;
+    const f = new Funk(1, { funke: () => (n += 1), melde: () => undefined }, () => uhr);
+    f.menschen = [0, 1];
+    for (let b = 0; b < 35 * 4; b += 1) {
+      uhr += 1 / 35;
+      f.nachher(r);
+    }
+    expect(n / 4).toBeGreaterThan(28);
+    expect(n / 4).toBeLessThanOrEqual(31);
   });
 });

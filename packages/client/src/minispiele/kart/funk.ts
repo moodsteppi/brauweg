@@ -593,7 +593,10 @@ export class Funk implements Netzanschluss {
     // und ohne sie käme der Funk erst mit dem dritten, also nur 20-mal je Sekunde.
     const seit = t - this.letzterFunk;
     if (seit < 1 / FUNK_HZ - 0.003 && (this.ereignisse.length === 0 || seit < FUNK_MIN)) return;
-    this.letzterFunk = t;
+    // Im festen Takt weiterzählen statt ab jetzt: Bei 35 Bildern je Sekunde käme sonst nur jedes zweite Bild
+    // dran (17-mal je Sekunde, im Test gemessen). Nach einer langen Pause und nach einem vorgezogenen Funk
+    // (Ereignis) beginnt der Takt neu.
+    this.letzterFunk = seit > 2 / FUNK_HZ || seit < 1 / FUNK_HZ - 0.003 ? t : this.letzterFunk + 1 / FUNK_HZ;
     const d: number[] = [];
     packe(r, this.ich, d);
     if (this.gastgeber()) r.fahrer.forEach((f, i) => i !== this.ich && f.bot && !f.fern && packe(r, i, d));
