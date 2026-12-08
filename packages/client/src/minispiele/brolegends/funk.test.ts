@@ -38,6 +38,45 @@ describe('BroLegends: Funk', () => {
     expect(g.zeit).toBeCloseTo(w.zeit, 1);
   });
 
+  it('Münzen, Ausrüstung und Zustände kommen beim Gast an', () => {
+    const w = neu();
+    const h = w.helden[0];
+    h.muenzen = 987.6;
+    h.waren = [1, 2, 0, 3, 4, 0];
+    h.stumm = 1.2;
+    h.schwach = 2.3;
+    h.wurzel = 0.4;
+    h.wund = 4.5;
+    h.bann = 3.1;
+    const g = neu();
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0]).toMatchObject({ muenzen: 987, waren: [1, 2, 0, 3, 4, 0], stumm: 1.2, schwach: 2.3, wurzel: 0.4, wund: 4.5, bann: 3.1 });
+  });
+
+  it('der Gast kauft per Befehl, und der Gastgeber prüft Ort und Münzen', () => {
+    const w = neu(true);
+    const funk: number[][][] = [];
+    const gastgeber = new Gastgeber(1, { funke: () => undefined });
+    const gast = new Gast(1, { funke: (_z, _d, e) => void funk.push(e.map((x) => [...x])) });
+    const g = neu();
+    g.helden[1].muenzen = 5000;
+    w.helden[1].muenzen = 5000;
+    gast.kaufe(1);
+    gast.takt(g, 0.2);
+    const befehle = funk.flat();
+    expect(befehle).toEqual([[3, 1]]);
+    const h = w.helden[1];
+    gastgeber.empfange(w, 1, [h.x, h.z, 0, 0, 0, 0, -1, 0], befehle);
+    expect(h.waren[1]).toBe(1);
+    // Mitten auf der Karte hat der Laden zu.
+    gastgeber.empfange(w, 1, [17, 0, 0, 0, 0, 0, -1, 0], []);
+    gastgeber.vorSchritt(w, 1);
+    h.x = 17;
+    h.z = 0;
+    gastgeber.empfange(w, 1, [17, 0, 0, 0, 0, 0, -1, 0], [[3, 2]]);
+    expect(h.waren[2]).toBe(0);
+  });
+
   it('verwirft einen Funk mit falscher Länge', () => {
     const d = packeWelt(neu());
     expect(entpackeWelt(neu(), neuerSpiegel(), d.slice(0, -1), 1)).toBe(false);

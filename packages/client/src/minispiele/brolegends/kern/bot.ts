@@ -11,9 +11,10 @@
  * zwischendurch ein Lager im eigenen Dschungel.
  */
 
-import { faehigkeit, PLATZ_AB } from './faehigkeiten';
+import { faehigkeit, optionen, PLATZ_AB } from './faehigkeiten';
+import { WAREN, WAREN_STUFEN, warenPreis } from './laden';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, lerne, weite, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, ladenOffen, lerne, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -27,10 +28,31 @@ export interface Botkopf {
   bau: [number, number, number];
   /** Lager, das er gerade angeht, −1 = keins. */
   lager: number;
+  /** In dieser Reihenfolge kauft er ein (Waren-Kennungen, je Durchgang eine Stufe). */
+  einkauf: number[];
 }
 
 export function neuerBot(w: Welt): Botkopf {
-  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, bau: [Math.floor(zufall(w) * 3), Math.floor(zufall(w) * 3), Math.floor(zufall(w) * 3)], lager: -1 };
+  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, bau: [Math.floor(zufall(w) * optionen(0).length), Math.floor(zufall(w) * optionen(1).length), Math.floor(zufall(w) * optionen(2).length)], lager: -1, einkauf: mische(w, WAREN.map((_, i) => i)) };
+}
+
+function mische(w: Welt, a: number[]): number[] {
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(zufall(w) * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** Einkaufen, wenn der Laden offen hat: reihum die billigste nächste Stufe, solange das Geld reicht. */
+function kaufeEin(w: Welt, h: Held, k: Botkopf): void {
+  if (!ladenOffen(h)) return;
+  for (let runde = 0; runde < 8; runde += 1) {
+    const stufe = Math.min(...h.waren);
+    if (stufe >= WAREN_STUFEN || h.muenzen < warenPreis(stufe)) return;
+    const ware = k.einkauf.find((i) => h.waren[i] === stufe);
+    if (ware === undefined || !kaufe(w, h, ware)) return;
+  }
 }
 
 const TURM_WEIT = 8.5;
@@ -126,6 +148,18 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
         // Zwischen sich und den Gegner: Er brennt, der Bot heilt.
         if (d < f.reichweite + 2 && wirke(w, h, platz, { x: (h.x + ziel.x * 2) / 3, z: (h.z + ziel.z * 2) / 3, id: -1 })) return true;
         continue;
+      case 'flossenhieb':
+      case 'wirbel':
+        // Nur aus der Nähe: Der Schlag geht um den Bot herum.
+        if (d < f.radius - 0.5 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'spiegeleis':
+        // Vor dem Schlagabtausch aufsetzen, wenn der Gegner etwas zu werfen hat.
+        if (istHeld(ziel) && d < 11 && ziel.abkling.some((a, p) => ziel.rang[p]! > 0 && a <= 0.5) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'harpune':
+        if (!istHeld(ziel) || d > f.reichweite - 2) continue;
+        break;
       case 'blitz':
         // Auf Aufgeladene sofort; sonst nur, wenn der Zap nicht gleich wieder da ist.
         if (d > f.reichweite) continue;
@@ -161,6 +195,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   e.angriff = false;
   e.zielId = -1;
   punkteVerteilen(w, h, k);
+  kaufeEin(w, h, k);
   if (h.tot) {
     e.bx = 0;
     e.bz = 0;
@@ -202,7 +237,9 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
       werfe(w, h, feind, false);
       e.angriff = true;
       e.zielId = feind.id;
-      if (feindD > weit - 0.5) laufe(h, feind.x, feind.z);
+      // Wer einen Rundumschlag bereit hat (Flossenhieb, Eiswirbel), geht dafür nah heran.
+      const nah = [0, 1, 2].some((p) => wurfBereit(h, p) && ['flossenhieb', 'wirbel'].includes(faehigkeit(p, h.wahl[p]!)?.id ?? ''));
+      if (feindD > (nah ? 3 : weit - 0.5)) laufe(h, feind.x, feind.z);
       else {
         e.bx = 0;
         e.bz = 0;

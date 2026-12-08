@@ -16,10 +16,11 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, beschreibe, faehigkeit, optionen } from './kern/faehigkeiten';
+import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, ZUSTAENDE, type Zustand, beschreibe, faehigkeit, optionen, reichweiteWort } from './kern/faehigkeiten';
+import { WAREN, WAREN_STUFEN, warenPreis, warenText } from './kern/laden';
 import { abstand } from './kern/karte';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
-import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, istBau, istHeld, istMauer, istMonster, wurfBereit, xpBis, ziele } from './kern/welt';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
 import stil from './brolegends.module.css';
@@ -32,6 +33,7 @@ export interface Steuerung {
   takt(dt: number): void;
   wirke(platz: number, ziel: Zielangabe): void;
   lerne(platz: number, option: number): void;
+  kaufe(ware: number): void;
 }
 
 const STICK_RADIUS = 56;
@@ -71,6 +73,8 @@ export function Spielbild({
 }): React.JSX.Element {
   const [, setBild] = useState(0);
   const [pfad, setPfad] = useState(false);
+  const [laden, setLaden] = useState(false);
+  const [info, setInfo] = useState(false);
   const [ansagen, setAnsagen] = useState<Ansage[]>([]);
   const zielhilfe = useRef<Zielhilfe>(leereZielhilfe());
   const [zielPlatz, setZielPlatz] = useState(-1);
@@ -128,6 +132,7 @@ export function Spielbild({
         } else if (e.art === E.turmFall) sage(e.b === ich ? 'Dein Turm ist gefallen' : 'Gegnerischer Turm zerstört!', e.b === ich ? '#ff8a7a' : '#ffe27a');
         else if (e.art === E.drache) sage('Der Eisdrache ist erwacht', '#c9b8ff');
         else if (e.art === E.monsterTod && e.a === 4) sage(e.b === ich ? 'Drachenfeuer: mehr Schaden und Leben!' : 'Der Gegner hat den Drachen erlegt', e.b === ich ? '#ffe27a' : '#ff8a7a');
+        else if (e.art === E.geblockt) sage(e.a === ich ? 'Abgeprallt!' : 'Spiegeleis: abgeprallt', e.a === ich ? '#e8f7ff' : '#ff8a7a');
         else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(e.b === PLATZ_AB[1] ? 'Stufe 3: mittlere Fähigkeit frei' : e.b === PLATZ_AB[2] ? 'Stufe 5: Ult frei' : `Stufe ${e.b}`, '#ffe27a');
       }
       if (neu.length > 0) setAnsagen((a) => [...a, ...neu].slice(-3));
@@ -354,7 +359,14 @@ export function Spielbild({
       if (k === ' ') held().eingabe.angriff = true;
       if (k === '1' || k === '2' || k === '3') knopfTipp(Number(k) - 1);
       if (k === 'p') setPfad((x) => !x);
-      if (k === 'escape') zielEnde();
+      if (k === 'b') setLaden((x) => !x);
+      if (k === 'i') setInfo((x) => !x);
+      if (k === 'escape') {
+        zielEnde();
+        setPfad(false);
+        setLaden(false);
+        setInfo(false);
+      }
     };
     const hoch = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
@@ -374,6 +386,9 @@ export function Spielbild({
   const w = welt.current;
   const h = held();
   const gegner = w.helden[1 - ich]!;
+  const offen = ladenOffen(h);
+  const kaufbar = offen && h.waren.some((st) => st < WAREN_STUFEN && h.muenzen >= warenPreis(st));
+  const meine = zustaende(h);
   const kannLernen = (platz: number): boolean => h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2] && h.rang[platz]! < RANG_MAX;
 
   return (
@@ -401,6 +416,41 @@ export function Spielbild({
           </small>
         </span>
       </div>
+
+      {/* Infokarte: immer zu sehen, was der Gegner hat (Tom, 08.12.2026). Antippen zeigt beide Pinguine im Ganzen. */}
+      <button type="button" className={stil.gegner} onClick={() => setInfo(true)} aria-label={`Was ${gegner.name} hat`}>
+        <span className={stil.gegnerlp}>
+          <i style={{ width: `${(Math.max(0, gegner.hp) / gegner.maxHp) * 100}%` }} />
+        </span>
+        <span className={stil.gegnerzeile}>
+          {[0, 1, 2].map((platz) => {
+            const f = faehigkeit(platz, gegner.wahl[platz]!);
+            return (
+              <em key={platz} data-leer={f ? undefined : ''} data-ab={f && gegner.abkling[platz]! > 0 ? '' : undefined}>
+                {f ? f.zeichen : '·'}
+                {f && <sub>{gegner.rang[platz]}</sub>}
+              </em>
+            );
+          })}
+          <u />
+          {WAREN.map((ware, i) =>
+            gegner.waren[i]! > 0 ? (
+              <em key={ware.id}>
+                {ware.zeichen}
+                <sub>{gegner.waren[i]}</sub>
+              </em>
+            ) : null,
+          )}
+          {gegner.waren.every((x) => x === 0) && <small>noch nichts gekauft</small>}
+        </span>
+        {zustaende(gegner).length > 0 && !gegner.tot && (
+          <span className={stil.gegnerzeile}>
+            {zustaende(gegner).map((z) => (
+              <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? gegner.bann : gegner[z]} />
+            ))}
+          </span>
+        )}
+      </button>
 
       <Minikarte welt={welt} ich={ich} />
 
@@ -501,7 +551,7 @@ export function Spielbild({
           <button
             type="button"
             className={stil.angriff}
-            aria-label="Angreifen"
+            aria-label="Angreifen: halten, um dem nächsten Gegner nachzusetzen"
             onPointerDown={(e) => {
               klangWecken();
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -510,11 +560,14 @@ export function Spielbild({
             onPointerUp={() => (h.eingabe.angriff = false)}
             onPointerCancel={() => (h.eingabe.angriff = false)}
           >
-            ⚔️
+            ⚔️<small>halten</small>
           </button>
 
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 ? '' : undefined} onClick={() => setPfad(true)}>
             Pfad{h.punkte > 0 ? ` · ${h.punkte}` : ''}
+          </button>
+          <button type="button" className={stil.ladenknopf} data-kaufbar={kaufbar ? '' : undefined} data-offen={offen ? '' : undefined} onClick={() => setLaden(true)} aria-label={`Laden, ${Math.floor(h.muenzen)} Münzen`}>
+            🪙 {Math.floor(h.muenzen)}
           </button>
 
           {/* Leben, Erfahrung, Stärkungen */}
@@ -536,12 +589,15 @@ export function Spielbild({
               {h.drache > 0 && <em title="Drachenfeuer">🐉{h.drache}</em>}
               {h.yetiUhr > 0 && <em title="Yetikraft">💪{Math.ceil(h.yetiUhr)}</em>}
               {h.kaiserUhr > 0 && <em title="Kaiserpinguin">👑{Math.ceil(h.kaiserUhr)}</em>}
+              {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? h.bann : h[z]} />)}
             </span>
           </div>
         </>
       )}
 
       {pfad && laeuft && !w.ausgang && <Pfad held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
+      {laden && laeuft && !w.ausgang && <Laden held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onZu={() => setLaden(false)} />}
+      {info && laeuft && !w.ausgang && <Infokarte ich={h} gegner={gegner} onZu={() => setInfo(false)} />}
 
       {children}
     </div>
@@ -609,6 +665,14 @@ function Pfad({ held, onLerne, onZu }: { held: Held; onLerne: (platz: number, op
                     <em>
                       {f.zielart === 'richtung' ? 'Richtung' : f.zielart === 'einheit' ? 'Gegner antippen' : f.zielart === 'punkt' ? 'Ort wählen' : 'Sofort'} · {f.abkling[Math.max(0, Math.min(RANG_MAX, rang + (geht ? 1 : 0)) - 1)]} s
                     </em>
+                    <em className={stil.weite}>↔ {reichweiteWort(f)}</em>
+                    {f.setzt.length > 0 && (
+                      <span className={stil.setzt}>
+                        {f.setzt.map((z) => (
+                          <Zustandsmarke key={z} z={z} />
+                        ))}
+                      </span>
+                    )}
                     <span className={stil.rang}>
                       {Array.from({ length: RANG_MAX }, (_, i) => (
                         <i key={i} data-an={i < rang ? '' : undefined} />
@@ -622,6 +686,131 @@ function Pfad({ held, onLerne, onZu }: { held: Held; onLerne: (platz: number, op
           </section>
         );
       })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Zustände, Laden, Infokarte
+// ---------------------------------------------------------------------------
+
+/** Ein Zustand als Wort in seiner Farbe; mit `dauer` läuft die Zeit dahinter mit. */
+function Zustandsmarke({ z, dauer }: { z: Zustand; dauer?: number }): React.JSX.Element {
+  const k = ZUSTAENDE[z];
+  return (
+    <em className={stil.zustand} style={{ '--farbe': k.farbe } as React.CSSProperties} title={k.text}>
+      {k.wort}
+      {dauer !== undefined && dauer > 0 ? ` ${dauer >= 1 ? Math.ceil(dauer) : dauer.toFixed(1).replace('.', ',')}` : ''}
+    </em>
+  );
+}
+
+function Laden({ held, offen, onKaufe, onZu }: { held: Held; offen: boolean; onKaufe: (ware: number) => void; onZu: () => void }): React.JSX.Element {
+  return (
+    <div className={stil.pfad} role="dialog" aria-label="Laden">
+      <header>
+        <div>
+          <h2>Laden · 🪙 {Math.floor(held.muenzen)}</h2>
+          <p>
+            {offen ? <b>Geöffnet.</b> : <b className={stil.zu}>Nur am eigenen Stützpunkt — oder solange du liegst.</b>} Münzen gibt es für Vasallen, Monster, Türme und Kills. Jedes Teil hat {WAREN_STUFEN} Stufen.
+          </p>
+        </div>
+        <button type="button" onClick={onZu} aria-label="Laden schließen">
+          ✕
+        </button>
+      </header>
+      <div className={stil.reihe}>
+        {WAREN.map((ware, i) => {
+          const stufe = held.waren[i]!;
+          const voll = stufe >= WAREN_STUFEN;
+          const preis = warenPreis(stufe);
+          const geht = offen && !voll && held.muenzen >= preis;
+          return (
+            <button
+              key={ware.id}
+              type="button"
+              className={stil.karte}
+              data-geht={geht ? '' : undefined}
+              data-meins={stufe > 0 ? '' : undefined}
+              disabled={!geht}
+              onClick={() => {
+                klang.tipp();
+                onKaufe(i);
+              }}
+            >
+              <span className={stil.zeichen}>{ware.zeichen}</span>
+              <b>{ware.name}</b>
+              <small>{warenText(ware, voll ? stufe : stufe + 1)}</small>
+              <span className={stil.rang}>
+                {Array.from({ length: WAREN_STUFEN }, (_, k) => (
+                  <i key={k} data-an={k < stufe ? '' : undefined} />
+                ))}
+              </span>
+              {voll ? <em>ausgebaut</em> : <strong data-fehlt={held.muenzen < preis ? '' : undefined}>🪙 {preis}</strong>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Beide Pinguine nebeneinander: Fähigkeiten, Ausrüstung, Werte — damit man weiß, wogegen man spielt. */
+function Infokarte({ ich, gegner, onZu }: { ich: Held; gegner: Held; onZu: () => void }): React.JSX.Element {
+  const spalte = (h: Held, titel: string): React.JSX.Element => (
+    <section className={stil.infospalte} style={{ '--farbe': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
+      <h3>
+        {titel}
+        <small>
+          Stufe {h.stufe} · {h.kills}/{h.tode}
+        </small>
+      </h3>
+      <p className={stil.werte}>
+        ❤️ {Math.max(0, Math.round(h.hp))}/{h.maxHp} · 🗡️ {Math.round(heldSchaden(h))} · 👟 {heldTempo(h).toFixed(1).replace('.', ',')}
+      </p>
+      {[0, 1, 2].map((platz) => {
+        const f = faehigkeit(platz, h.wahl[platz]!);
+        return (
+          <p key={platz} className={stil.infozeile} data-leer={f ? undefined : ''}>
+            <span>{f ? f.zeichen : '·'}</span>
+            <span>
+              <b>{f ? `${f.name} · Rang ${h.rang[platz]}` : `${PLATZ_NAMEN[platz]}: noch nichts`}</b>
+              {f && <small>{beschreibe(f, h.rang[platz]!)}</small>}
+              {f && (
+                <small>
+                  ↔ {reichweiteWort(f)} · {f.abkling[Math.max(0, h.rang[platz]! - 1)]} s
+                </small>
+              )}
+            </span>
+          </p>
+        );
+      })}
+      <p className={stil.infowaren}>
+        {WAREN.map((ware, i) => (
+          <em key={ware.id} data-leer={h.waren[i]! > 0 ? undefined : ''} title={`${ware.name}: ${warenText(ware, h.waren[i]!)}`}>
+            {ware.zeichen}
+            <sub>{h.waren[i]}</sub>
+          </em>
+        ))}
+      </p>
+      {WAREN.map((ware, i) => (h.waren[i]! > 0 ? <small key={ware.id}>{`${ware.name}: ${warenText(ware, h.waren[i]!)}`}</small> : null))}
+    </section>
+  );
+  return (
+    <div className={stil.pfad} role="dialog" aria-label="Infokarte">
+      <header>
+        <div>
+          <h2>Wer hat was?</h2>
+          <p>Fähigkeiten, Ausrüstung und Werte beider Pinguine.</p>
+        </div>
+        <button type="button" onClick={onZu} aria-label="Infokarte schließen">
+          ✕
+        </button>
+      </header>
+      <div className={stil.infopaar}>
+        {spalte(gegner, gegner.name)}
+        {spalte(ich, 'Du')}
+      </div>
     </div>
   );
 }

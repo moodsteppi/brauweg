@@ -8,14 +8,15 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { CanvasTexture, Color, type InstancedMesh, type Mesh, NeutralToneMapping, Object3D, SRGBColorSpace, Vector3 } from 'three';
+import { CanvasTexture, Color, NeutralToneMapping, SRGBColorSpace, Vector3 } from 'three';
 
-import { HINDERNISSE, BRUNNEN } from './kern/karte';
 import { BILD_X, BILD_Z, maleKarte } from './kern/kartenbild';
 import type { Welt } from './kern/welt';
-import { Balken, Bauten, Monsterschar, Pinguine, useGlb, Vasallen } from './buehne/Einheiten';
+import { Balken, Bauten, Monsterschar, Pinguine, Vasallen } from './buehne/Einheiten';
+import { Kulisse } from './buehne/Kulisse';
 import { Blitze, Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
-import { TEAMFARBE, type Zielhilfe } from './zielhilfe';
+import { Zustandsschilder } from './buehne/Zustandsschilder';
+import type { Zielhilfe } from './zielhilfe';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -54,7 +55,7 @@ function Boden({ onBoden }: { onBoden: (x: number, z: number) => void }): React.
     maleKarte(c, 1024, 2048);
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     return t;
   }, []);
   useEffect(() => () => textur.dispose(), [textur]);
@@ -70,86 +71,6 @@ function Boden({ onBoden }: { onBoden: (x: number, z: number) => void }): React.
         <planeGeometry args={[BILD_X * 2, BILD_Z * 2]} />
         <meshLambertMaterial map={textur} />
       </mesh>
-      {/* Das Meer um die Scholle, weit über den Bildrand hinaus. */}
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.05}>
-        <planeGeometry args={[400, 500]} />
-        <meshLambertMaterial color="#2b6f9e" />
-      </mesh>
-    </>
-  );
-}
-
-const stelle = new Object3D();
-
-/** Tannen und Felsen auf den Hindernissen; die Tanne ist das Modell des Kartrennens, je Netz einmal instanziert. */
-function Kulisse(): React.JSX.Element {
-  const tanne = useGlb('/kart/modelle/tanne.glb');
-  const netze = useMemo(() => {
-    const r: Mesh[] = [];
-    tanne?.traverse((o) => {
-      if ((o as Mesh).isMesh) r.push(o as Mesh);
-    });
-    return r;
-  }, [tanne]);
-  const baeume = useMemo(
-    () =>
-      HINDERNISSE.flatMap((h, i) =>
-        [0, 1, 2].map((j) => {
-          const w = i * 1.7 + j * 2.1;
-          return { x: h.x + Math.cos(w) * h.r * 0.45, z: h.z + Math.sin(w) * h.r * 0.45, gross: 3.3 + ((i * 7 + j * 3) % 5) * 0.35, dreh: w };
-        }),
-      ),
-    [],
-  );
-  const baumNetze = useRef<(InstancedMesh | null)[]>([]);
-  const felsen = useRef<InstancedMesh>(null);
-  useEffect(() => {
-    baumNetze.current.forEach((m) => {
-      if (!m) return;
-      baeume.forEach((b, i) => {
-        stelle.position.set(b.x, 0, b.z);
-        stelle.rotation.set(0, b.dreh, 0);
-        stelle.scale.setScalar(b.gross);
-        stelle.updateMatrix();
-        m.setMatrixAt(i, stelle.matrix);
-      });
-      m.instanceMatrix.needsUpdate = true;
-    });
-    const f = felsen.current;
-    if (f) {
-      HINDERNISSE.forEach((h, i) => {
-        stelle.position.set(h.x, h.r * 0.28, h.z);
-        stelle.rotation.set(i * 0.7, i * 1.3, i * 0.4);
-        stelle.scale.set(h.r * 0.95, h.r * 0.6, h.r * 0.95);
-        stelle.updateMatrix();
-        f.setMatrixAt(i, stelle.matrix);
-      });
-      f.instanceMatrix.needsUpdate = true;
-    }
-  }, [baeume, netze]);
-  return (
-    <>
-      <instancedMesh ref={felsen} args={[undefined, undefined, HINDERNISSE.length]} frustumCulled={false}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#b9cfe0" flatShading roughness={0.85} />
-      </instancedMesh>
-      {netze.map((n, i) => (
-        <instancedMesh
-          key={i}
-          ref={(m) => {
-            baumNetze.current[i] = m;
-          }}
-          args={[n.geometry, n.material, baeume.length]}
-          frustumCulled={false}
-        />
-      ))}
-      {/* Brunnen: leuchtende Scheibe, auf der man heilt. */}
-      {BRUNNEN.map((b, i) => (
-        <mesh key={i} rotation-x={-Math.PI / 2} position={[b.x, 0.06, b.z]}>
-          <circleGeometry args={[2.2, 32]} />
-          <meshBasicMaterial color={TEAMFARBE[i as 0 | 1]} transparent opacity={0.45} depthWrite={false} />
-        </mesh>
-      ))}
     </>
   );
 }
@@ -178,7 +99,7 @@ export function Buehne({
   onBoden: (x: number, z: number) => void;
   onGeladen?: () => void;
 }): React.JSX.Element {
-  const himmel = useMemo(() => new Color('#2b6f9e'), []);
+  const himmel = useMemo(() => new Color('#1d5f8f'), []);
   return (
     <Canvas
       // Ohne Schatten und mit dpr höchstens 1,5: Die Bühne soll auf dem Handy 60 Bilder halten (wie Kart, G6).
@@ -188,6 +109,8 @@ export function Buehne({
       style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
     >
       <color attach="background" args={[himmel]} />
+      {/* Dunst in Meerfarbe: Eisberge und ferne Schollen verschwimmen, statt hart am Bildrand zu enden. */}
+      <fog attach="fog" args={['#1d5f8f', 70, 190]} />
       <hemisphereLight args={['#ffffff', '#9db8d0', 1.5]} />
       <directionalLight position={[20, 40, -10]} intensity={1.6} color="#fff4e0" />
       <Kamera welt={welt} ich={ich} />
@@ -205,6 +128,7 @@ export function Buehne({
       <Zielzeichen welt={welt} ich={ich} zielhilfe={zielhilfe} />
       <Ereignisse welt={welt} ich={ich} />
       <Balken welt={welt} ich={ich} />
+      <Zustandsschilder welt={welt} />
       <Geladen onGeladen={onGeladen} />
     </Canvas>
   );

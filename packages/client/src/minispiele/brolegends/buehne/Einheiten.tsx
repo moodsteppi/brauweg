@@ -79,7 +79,10 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
   const eis = useRef<Mesh>(null);
   const schild = useRef<Mesh>(null);
   const krone = useRef<Mesh>(null);
+  const spiegel = useRef<Mesh>(null);
+  const scholle = useRef<Mesh>(null);
   const phase = useRef(0);
+  const atem = useRef(sitz * 1.7);
   const farbe = TEAMFARBE[sitz as 0 | 1];
 
   useFrame((_, dt) => {
@@ -98,7 +101,11 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
     k.scale.setScalar(k.scale.x + (GROESSE * gross - k.scale.x) * Math.min(1, dt * 8));
     // Watscheln: der ganze Körper kippt von Fuß zu Fuß und hüpft dabei ein wenig.
     k.rotation.z = schritt * 0.13;
-    k.position.y = Math.abs(schritt) * 0.09 + (rutscht ? 0.25 : 0);
+    // Im Stand atmet er: ein leichtes Wippen, damit niemand wie eine Statue dasteht.
+    atem.current += dt * 2.6;
+    const ruhe = h.bewegt || h.betaeubt > 0 ? 0 : Math.sin(atem.current);
+    k.position.y = Math.abs(schritt) * 0.09 + (rutscht ? 0.25 : 0) + ruhe * 0.035;
+    k.scale.y *= 1 + ruhe * 0.018;
     k.rotation.x = rutscht ? 1.35 : h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : 0;
     if (knochen) {
       const [, fl, fr, bl, br] = knochen.teile;
@@ -113,6 +120,11 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
     }
     if (eis.current) eis.current.visible = h.betaeubt > 0;
     if (schild.current) schild.current.visible = h.schild > 0;
+    if (spiegel.current) {
+      spiegel.current.visible = h.bann > 0;
+      spiegel.current.rotation.y += dt * 1.8;
+    }
+    if (scholle.current) scholle.current.visible = h.wurzel > 0 && h.betaeubt <= 0;
     if (krone.current) {
       krone.current.visible = h.kaiserUhr > 0;
       krone.current.rotation.y += dt * 2;
@@ -173,6 +185,16 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
       <mesh ref={schild} position-y={1.4} visible={false}>
         <sphereGeometry args={[1.9, 24, 16]} />
         <meshBasicMaterial color="#ffe27a" transparent opacity={0.22} depthWrite={false} />
+      </mesh>
+      {/* Spiegeleis: ein kantiger Panzer, an dem die nächste Fähigkeit abprallt. */}
+      <mesh ref={spiegel} position-y={1.5} visible={false}>
+        <icosahedronGeometry args={[2, 1]} />
+        <meshStandardMaterial color="#e8f7ff" emissive="#9fdcff" emissiveIntensity={0.5} transparent opacity={0.3} flatShading roughness={0.05} metalness={0.4} depthWrite={false} />
+      </mesh>
+      {/* Festgefroren: Eis um die Füße. */}
+      <mesh ref={scholle} position-y={0.35} visible={false}>
+        <cylinderGeometry args={[1.05, 1.35, 0.7, 7]} />
+        <meshStandardMaterial color="#bfe9ff" transparent opacity={0.75} flatShading roughness={0.1} />
       </mesh>
       <mesh ref={krone} position-y={3.9} visible={false}>
         <cylinderGeometry args={[0.55, 0.4, 0.4, 6, 1, true]} />

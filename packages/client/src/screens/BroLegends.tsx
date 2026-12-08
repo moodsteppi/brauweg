@@ -23,7 +23,7 @@ import { useTable } from '../useTable';
 import { Allein, Endblatt, Regeln } from '../minispiele/brolegends/Allein';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
-import { type Welt, erzeugeWelt, lerne, schritt, wirke } from '../minispiele/brolegends/kern/welt';
+import { type Welt, erzeugeWelt, kaufe, lerne, schritt, wirke } from '../minispiele/brolegends/kern/welt';
 import { klang, klangWecken } from '../minispiele/brolegends/klang';
 import type { BroLegendsSicht } from '../minispiele/brolegends/sicht';
 import { Spielbild, type Steuerung } from '../minispiele/brolegends/Spielbild';
@@ -254,6 +254,12 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         if (!r || ich === null) return;
         if (r.gast) r.gast.lerne(platz, option);
         else lerne(r.welt, r.welt.helden[ich]!, platz, option);
+      },
+      kaufe: (ware) => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.kaufe(ware);
+        else kaufe(r.welt, r.welt.helden[ich]!, ware);
       },
     }),
     [ich],

@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
-import { type Welt, erzeugeWelt, lerne, schritt, wirke } from './kern/welt';
+import { type Welt, erzeugeWelt, kaufe, lerne, schritt, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
 import stil from './brolegends.module.css';
@@ -24,7 +24,7 @@ export function Regeln(): React.JSX.Element {
       </li>
       <li>
         <span>🕹️</span>
-        <span>Links laufen, rechts angreifen. Lässt du den Stick los, greift dein Pinguin von selbst an.</span>
+        <span>Links laufen. Bleibst du stehen, greift dein Pinguin von selbst an, was in Reichweite ist. Den roten Knopf halten: Er läuft dem nächsten Gegner nach und greift an.</span>
       </li>
       <li>
         <span>✨</span>
@@ -32,7 +32,11 @@ export function Regeln(): React.JSX.Element {
       </li>
       <li>
         <span>⬆️</span>
-        <span>Vasallen und Monster geben Erfahrung. Jede Stufe bringt einen Punkt für deinen Pfad.</span>
+        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt für deinen Pfad.</span>
+      </li>
+      <li>
+        <span>🪙</span>
+        <span>Am eigenen Stützpunkt (goldene Linie) kaufst du im Laden Ausrüstung. Oben siehst du immer, was der Gegner hat.</span>
       </li>
       <li>
         <span>🐉</span>
@@ -110,6 +114,7 @@ function Runde({ name, figur, onZurueck, onNochmal }: { name: string; figur: str
       },
       wirke: (platz, ziel) => void wirke(welt.current, welt.current.helden[0], platz, ziel),
       lerne: (platz, option) => void lerne(welt.current, welt.current.helden[0], platz, option),
+      kaufe: (ware) => void kaufe(welt.current, welt.current.helden[0], ware),
     }),
     [],
   );

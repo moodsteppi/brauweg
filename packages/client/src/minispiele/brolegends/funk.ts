@@ -20,28 +20,28 @@
  */
 
 import { faehigkeit } from './kern/faehigkeiten';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Vasall, type VasallTyp, type Welt, type Zielangabe, VASALL, lerne, loese, wirke, wurfBereit } from './kern/welt';
+import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Vasall, type VasallTyp, type Welt, type Zielangabe, VASALL, heldReichweite, heldTempo, kaufe, lerne, loese, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 640;
 const KOPF = 7;
-const HELD_WERTE = 36;
+const HELD_WERTE = 48;
 const MAUER_WERTE = 9;
 const MAUERN_MAX = 6;
 const VASALL_WERTE = 5;
 const GESCHOSS_WERTE = 7;
-const FELD_WERTE = 10;
+const FELD_WERTE = 9;
 const VASALLEN_MAX = 48;
-const GESCHOSSE_MAX = 20;
+const GESCHOSSE_MAX = 16;
 const FELDER_MAX = 8;
 /** Ereignisse je Funk (das Gateway nimmt höchstens acht Reihen zu je acht Zahlen). */
 const EREIGNISSE_JE_FUNK = 8;
 
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
-const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine'];
-const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker'];
+const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune'];
+const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -84,6 +84,13 @@ function packeHeld(h: Held, aus: number[]): void {
     r1(h.geladen),
     r1(h.gefroren),
     r1(h.brennt),
+    Math.floor(h.muenzen),
+    ...h.waren,
+    r1(h.stumm),
+    r1(h.schwach),
+    r1(h.wurzel),
+    r1(h.wund),
+    r1(h.bann),
   );
 }
 
@@ -101,7 +108,7 @@ export function packeWelt(w: Welt): number[] {
   // Leben als Anteil: Die Wellen werden zäher, und der Gast soll nicht mitrechnen müssen, wie zäh gerade.
   for (const v of vasallen) d.push(v.id, r1(v.x), r1(v.z), Math.round((v.hp / v.maxHp) * 1000) / 1000, TYPEN.indexOf(v.typ) * 4 + v.team * 2 + v.lane);
   for (const g of geschosse) d.push(g.id, GESCHOSSARTEN.indexOf(g.art) * 4 + g.team, r1(g.x), r1(g.z), r2(g.dx), r2(g.dz), g.tempo);
-  for (const f of felder) d.push(f.id, FELDARTEN.indexOf(f.art), f.team, r1(f.x), r1(f.z), r1(f.r), r2(f.rich), r2(f.uhr), r1(f.dauer), 0);
+  for (const f of felder) d.push(f.id, FELDARTEN.indexOf(f.art), f.team, r1(f.x), r1(f.z), r1(f.r), r2(f.rich), r2(f.uhr), r1(f.dauer));
   for (const m of mauern) d.push(m.id, m.team, r1(m.x), r1(m.z), r2(m.rich), r1(m.halb), Math.round((m.hp / m.maxHp) * 1000) / 1000, r2(m.uhr), r1(m.dauer));
   return d;
 }
@@ -165,6 +172,13 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.geladen = d[i + 33]!;
   h.gefroren = d[i + 34]!;
   h.brennt = d[i + 35]!;
+  h.muenzen = d[i + 36]!;
+  h.waren = [d[i + 37]!, d[i + 38]!, d[i + 39]!, d[i + 40]!, d[i + 41]!, d[i + 42]!];
+  h.stumm = d[i + 43]!;
+  h.schwach = d[i + 44]!;
+  h.wurzel = d[i + 45]!;
+  h.wund = d[i + 46]!;
+  h.bann = d[i + 47]!;
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -220,7 +234,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
     const typ = TYPEN[Math.floor(kode / 4)] ?? 'nah';
     let v: Vasall | undefined = alt.get(id);
     if (!v) {
-      v = { id, team: ((kode >> 1) & 1) as 0 | 1, x: d[i + 1]!, z: d[i + 2]!, r: VASALL[typ].radius, rich: 0, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, typ, lane: kode & 1, weg: 0, denkUhr: 0 };
+      v = { id, team: ((kode >> 1) & 1) as 0 | 1, x: d[i + 1]!, z: d[i + 2]!, r: VASALL[typ].radius, rich: 0, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0, typ, lane: kode & 1, weg: 0, denkUhr: 0 };
     }
     const dx = d[i + 1]! - v.x;
     const dz = d[i + 2]! - v.z;
@@ -234,7 +248,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   const altG = new Map(w.geschosse.map((g) => [g.id, g]));
   for (let k = 0; k < nG; k += 1, i += GESCHOSS_WERTE) {
     const id = d[i]!;
-    const g = altG.get(id) ?? { id, art: GESCHOSSARTEN[Math.floor(d[i + 1]! / 4)] ?? 'ball', team: (d[i + 1]! % 4) as 0 | 1 | 2, quelle: -1, x: d[i + 2]!, z: d[i + 3]!, dx: 0, dz: 1, tempo: 18, ziel: -1, rest: 1, schaden: 0, wert: 0, getroffen: [] };
+    const g = altG.get(id) ?? { id, art: GESCHOSSARTEN[Math.floor(d[i + 1]! / 4)] ?? 'ball', team: (d[i + 1]! % 4) as 0 | 1 | 2, quelle: -1, x: d[i + 2]!, z: d[i + 3]!, dx: 0, dz: 1, tempo: 18, ziel: -1, rest: 1, schaden: 0, wert: 0, zauber: false, getroffen: [] };
     // Geschosse fliegen schnell: zwischen zwei Funksprüchen selbst weiterrechnen, mit dem Funk sanft nachführen.
     g.x += (d[i + 2]! - g.x) * 0.5;
     g.z += (d[i + 3]! - g.z) * 0.5;
@@ -246,14 +260,14 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   w.geschosse = geschosse;
   const felder: Feld[] = [];
   for (let k = 0; k < nF; k += 1, i += FELD_WERTE) {
-    felder.push({ id: d[i]!, art: FELDARTEN[d[i + 1]!] ?? 'sturm', team: d[i + 2]! as 0 | 1, quelle: -1, x: d[i + 3]!, z: d[i + 4]!, r: d[i + 5]!, rich: d[i + 6]!, uhr: d[i + 7]!, dauer: d[i + 8]!, schaden: 0, wert: 0 });
+    felder.push({ id: d[i]!, art: FELDARTEN[d[i + 1]!] ?? 'feuer', team: d[i + 2]! as 0 | 1, quelle: -1, x: d[i + 3]!, z: d[i + 4]!, r: d[i + 5]!, rich: d[i + 6]!, uhr: d[i + 7]!, dauer: d[i + 8]!, schaden: 0, wert: 0 });
   }
   w.felder = felder;
   const altM = new Map(w.mauern.map((m) => [m.id, m]));
   const mauern: Mauer[] = [];
   for (let k = 0; k < nM; k += 1, i += MAUER_WERTE) {
     const id = d[i]!;
-    const m: Mauer = altM.get(id) ?? { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 1.2, rich: d[i + 4]!, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, halb: d[i + 5]!, uhr: d[i + 7]!, dauer: d[i + 8]! };
+    const m: Mauer = altM.get(id) ?? { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 1.2, rich: d[i + 4]!, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0, halb: d[i + 5]!, uhr: d[i + 7]!, dauer: d[i + 8]! };
     m.x = d[i + 2]!;
     m.z = d[i + 3]!;
     m.rich = d[i + 4]!;
@@ -265,8 +279,6 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   s.da = true;
   return true;
 }
-
-const HELD_TEMPO = 6.0;
 
 /**
  * Ein Bild beim Gast: den eigenen Pinguin bewegen, alles Fremde zum gefunkten Ort gleiten lassen, Uhren für die
@@ -332,17 +344,28 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   }
   const e = h.eingabe;
   const n = Math.hypot(e.bx, e.bz);
-  if (n > 0.15 && !(e.angriff && h.ziel >= 0)) {
-    const t = HELD_TEMPO * (h.langsam > 0 ? 0.6 : 1) * dt * Math.min(1, n);
+  const tempo = heldTempo(h) * (h.langsam > 0 ? 0.6 : 1);
+  const ziel = h.ziel >= 0 ? [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus, ...w.mauern].find((x) => x.id === h.ziel) : undefined;
+  const zuWeit = !!ziel && weite(h.x, h.z, ziel) > heldReichweite();
+  if (h.wurzel > 0) {
+    // Festgefroren: nur drehen.
+    if (ziel) h.rich = Math.atan2(ziel.x - h.x, ziel.z - h.z);
+  } else if (n > 0.15 && !(e.angriff && ziel && !zuWeit)) {
+    const t = tempo * dt * Math.min(1, n);
     h.x += (e.bx / n) * t;
     h.z += (e.bz / n) * t;
     h.rich = Math.atan2(e.bx, e.bz);
     loese(w, h, true);
     h.bewegt = true;
-  } else if (h.ziel >= 0) {
-    // Steht und greift an: zum Ziel drehen, wie es der Gastgeber auch sieht.
-    const z = [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus, ...w.mauern].find((x) => x.id === h.ziel);
-    if (z) h.rich = Math.atan2(z.x - h.x, z.z - h.z);
+  } else if (ziel) {
+    // Steht und greift an: zum Ziel drehen, wie es der Gastgeber auch sieht — und nachsetzen, wenn es zu weit steht.
+    h.rich = Math.atan2(ziel.x - h.x, ziel.z - h.z);
+    if (zuWeit) {
+      h.x += Math.sin(h.rich) * tempo * dt;
+      h.z += Math.cos(h.rich) * tempo * dt;
+      loese(w, h, true);
+      h.bewegt = true;
+    }
   }
 }
 
@@ -355,7 +378,7 @@ export interface Anschluss {
 }
 
 /** Befehle des Gasts im Ereignisfeld. */
-const BEFEHL = { wirke: 1, lerne: 2 } as const;
+const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3 } as const;
 
 /** Gastgeber: rechnet die Welt, funkt sie, nimmt Ort und Befehle des Gasts an. */
 export class Gastgeber {
@@ -397,6 +420,7 @@ export class Gastgeber {
           this.ortSperre = 0.3;
         }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!, b[2]!);
+      else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
     }
   }
 
@@ -496,6 +520,10 @@ export class Gast {
 
   lerne(platz: number, option: number): void {
     this.befehle.push([BEFEHL.lerne, platz, option]);
+  }
+
+  kaufe(ware: number): void {
+    this.befehle.push([BEFEHL.kaufe, ware]);
   }
 
   takt(w: Welt, dt: number): void {

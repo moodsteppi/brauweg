@@ -17,8 +17,9 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
 - **Dschungel:** je Seite Robbe (heilt) und Yeti (45 s mehr Schaden), in der
   Mitte ab 1:30 der Eisdrache (bleibendes Drachenfeuer, bis drei Stapel).
 - **Keine Champions.** Neun Stufen, neun Punkte, drei Plätze — normal (ab
-  Stufe 1), mittel (ab 3), Ult (ab 5) — mit je drei Fähigkeiten zur Wahl.
-  Einmal gewählt bleibt gewählt; weitere Punkte heben den Rang bis 3.
+  Stufe 1), mittel (ab 3), Ult (ab 5) — mit je **fünf** Fähigkeiten zur Wahl
+  (dritte Fassung, 08.12.2026). Einmal gewählt bleibt gewählt; weitere Punkte
+  heben den Rang bis 3.
 - **Fähigkeiten** (zweite Fassung, 08.12.2026, nach Toms Vorbildern aus
   Valorant und Clash Royale): normal **Zap**, **Glutfeld** (Gegner brennen,
   man selbst heilt darin), **Eisloch** (setzen, mit demselben Knopf
@@ -27,10 +28,40 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
   für eine ganze Lane), **Frostschock**; Ult **Riesenbrocken**, **Lawine**,
   **Kaiserpinguin**. Eiszapfen, Bauchrutscher, Fischwurf und Schneesturm der
   ersten Fassung sind dafür gestrichen.
+- **Dritte Fassung** (Tom nach dem ersten Spiel, 08.12.2026: „mehr
+  Fähigkeiten, stunnen, blockieren“): dazu normal **Schneeball** (weit,
+  macht langsam) und **Flossenhieb** (Rundumschlag aus der Nähe, macht
+  schwach); mittel **Maulsperre** (macht stumm) und **Spiegeleis** (die
+  nächste gegnerische Fähigkeit prallt ab); Ult **Eisharpune** (über die
+  halbe Karte, friert fest und macht verwundbar) und **Eiswirbel** (dreht
+  sich um den Pinguin). Jede Fähigkeit hat eine eigene Reichweite, von 4,5 m
+  bis 22 m; der Pfad nennt sie in Worten („nah“, „kurz“, „mittel“, „weit“).
+- **Zustände** stehen als Wort über Pinguin und Monster, solange sie wirken
+  (`ZUSTAENDE` in `kern/faehigkeiten.ts`, `buehne/Zustandsschilder.tsx`):
+  Betäubt · Stumm · Festgefroren · Langsam · Schwach (−30 % Schaden) ·
+  Verwundbar (+25 % Schaden) · Brennt · Geladen · Gefroren · Spiegeleis.
+  Der Zap betäubt eine halbe Sekunde. Deutsch, weil im Spiel alles Deutsch
+  ist — Tom hatte „stunned“ und „weak“ als Beispiele genannt.
+- **Laden** (`kern/laden.ts`): Münzen gibt es von selbst (1 je s), für
+  Vasallen, Monster, Türme und Kills. Am eigenen Stützpunkt (goldene
+  Punktlinie, 20 m um den Brunnen) und solange man liegt, kauft man sechs
+  Teile in je vier Stufen: Fischherz (Leben), Eisklinge (Angriff),
+  Brustpanzer (weniger Schaden durch Angriffe), Zaubermantel (weniger durch
+  Fähigkeiten), Flitzeschuhe (Tempo), Zauberstab (stärkere Fähigkeiten).
+- **Infokarte:** Unter der Kopfzeile steht immer, was der Gegner hat —
+  Leben, Fähigkeiten mit Rang, Ausrüstung mit Stufe, Zustände. Antippen
+  zeigt beide Pinguine im Ganzen.
+- **Angriffsknopf:** Wer stehen bleibt, greift von selbst an, was in
+  Reichweite ist. Den Knopf **halten** heißt nachsetzen: Der Pinguin läuft
+  dem nächsten Gegner bis 6 m über seine Reichweite hinaus nach.
+- **Kulisse** (`buehne/Kulisse.tsx`, `kern/kartenbild.ts`): gepflasterte
+  Lanes, Stege über den Fluss, Turmsockel, Eisparkett an den Stützpunkten;
+  Meer mit Schaum, Schollen und Eisbergen, wiegende Tannen, pulsierende
+  Kristalle, flackernde Laternen, Schneefall.
 - **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt
   (`KOMBO` in `kern/welt.ts`): Zap lädt auf → Blitz +60 %. Frostschock
   friert ein → Riesenbrocken und Lawine +35 %. Glutfeld setzt in Brand →
-  Grundangriffe +25 %. Über markierten Gegnern schwebt ein farbiger Kristall.
+  Grundangriffe +25 %. Über markierten Vasallen schwebt ein farbiger Kristall.
 - **Vasallen** sind kleine Pinguinritter in den Farben des alten Icons, der
   eigene Pinguin ein Champion-Ritter mit Helm, Federbusch und Umhang.
 - **Runde:** 5–8 Minuten sind das Ziel. Zwei Bots gegeneinander brauchen im
@@ -93,6 +124,40 @@ immer noch die stärkste normale Fähigkeit, das Eisloch die schwächste.
 
 Rundenlänge Bot gegen Bot: Median 10,9 Minuten (80 % zwischen 8,0 und 14,6).
 
+### Dritte Fassung (15 Fähigkeiten, Laden)
+
+Gemessen am 08.12.2026 über 300 Runden, je Fähigkeit rund 120 Runden — die
+Zahlen schwanken also um etwa ±9 Punkte.
+
+| Fähigkeit | erste Messung | nach zwei Korrekturen |
+| --- | --- | --- |
+| Glutfeld | 73 % | 63 % |
+| Blitz | 60 % | 59 % |
+| Kaiserpinguin | 61 % | 59 % |
+| Zap | 67 % | 57 % |
+| Riesenbrocken | 61 % | 56 % |
+| Schneeball | 50 % | 53 % |
+| Maulsperre | 46 % | 53 % |
+| Lawine | 49 % | 52 % |
+| Frostschock | 48 % | 50 % |
+| Spiegeleis | 57 % | 48 % |
+| Flossenhieb | 31 % | 47 % |
+| Eisharpune | 46 % | 45 % |
+| Eiswand | 40 % | 41 % |
+| Eiswirbel | 35 % | 39 % |
+| Eisloch | 26 % | 29 % |
+
+Korrekturen: Zap und Glutfeld schwächer und mit längerer Abklingzeit;
+Flossenhieb, Eiswirbel, Schneeball und Eisloch stärker; der Bot geht für
+Flossenhieb und Eiswirbel nah heran. Das Eisloch bleibt hinten — der Bot
+nutzt es als Fluchtweg schlecht, die Zahl sagt wenig über Menschen.
+
+Laden: Die Bots kaufen im Mittel 13,6 der 24 Stufen je Runde (erste Preise:
+18,5 — zu viel; danach Preise rauf, Lohn runter).
+
+Rundenlänge Bot gegen Bot: Median 11,6 Minuten (80 % zwischen 8,8 und
+15,4) — über Toms Ziel von 5–8 Minuten.
+
 ## Offen
 
 - **Nicht am Handy gemessen.** Die Bühne lief im Rechner-Browser; ob sie am
@@ -105,4 +170,6 @@ Rundenlänge Bot gegen Bot: Median 10,9 Minuten (80 % zwischen 8,0 und 14,6).
   aus Grundkörpern gebaut. Eigene Modelle und Klänge: bestellen
   (CLAUDE.md, Regeln 4 und 5).
 - **Vertragstest** (`src/vertrag/`) fehlt, wie bei Kegeln und Kartrennen.
-- Nur **ein Bot-Niveau**; keine Waffen oder Gegenstände.
+- Nur **ein Bot-Niveau**.
+- **Zustände der Vasallen und Monster** gehen nicht durch den Funk: Der Gast
+  sieht die Wörter nur über den Pinguinen (und „Betäubt“ über Monstern).
