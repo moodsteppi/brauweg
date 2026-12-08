@@ -542,6 +542,10 @@ const BESETZUNG: Record<Besetzungsname, (a: Achtel) => void> = {
 // Der Sequencer
 // ---------------------------------------------------------------------------
 
+/** Letzte Runde: so viel schneller und so viele Halbtöne höher (ein Ganzton hört man, ohne dass es quietscht). */
+export const SCHLUSS_TEMPO = 1.15;
+export const SCHLUSS_HALBTOENE = 2;
+
 export class Spielleute {
   private zeitgeber: number | null = null;
   private naechste = 0;
@@ -549,6 +553,8 @@ export class Spielleute {
   private noten: (Note | null)[];
   /** Tempo-Faktor: In der letzten Runde zieht die Musik an. */
   tempo = 1;
+  /** Um so viele Halbtöne höher (letzte Runde, wie in Rennspielen üblich). */
+  halbtoene = 0;
 
   constructor(
     readonly stueck: Stueck,
@@ -587,12 +593,29 @@ export class Spielleute {
     }
   }
 
+  /**
+   * Letzte Runde (09.12.2026): schneller und höher, und von vorn — nach einer Lücke von `pause` Sekunden, in der der
+   * Jingle „Letzte Runde!“ allein klingt. Läuft die Musik nicht, gilt es ab ihrem Start.
+   */
+  anziehen(pause: number, tempo = SCHLUSS_TEMPO, halbtoene = SCHLUSS_HALBTOENE): void {
+    this.tempo = tempo;
+    this.halbtoene = halbtoene;
+    const k = weg.ktx;
+    if (!k || !this.laeuft) return;
+    this.naechste = k.currentTime + pause;
+    this.schritt = 0;
+  }
+
   /** Ein Achtel des Stücks spielen, `verz` Sekunden ab jetzt. */
   achtelSpielen(i: number, verz: number, achtel: number): void {
     const { takt } = this.stueck;
     const n = i % this.noten.length;
     const nr = Math.floor(n / takt);
-    BESETZUNG[this.besetzung]({ im: n % takt, takt, akkord: akkordToene(this.stueck.akkorde[nr]!), note: this.noten[n] ?? null, verz, achtel });
+    const h = this.halbtoene;
+    const akkord = akkordToene(this.stueck.akkorde[nr]!).map((x) => x + h) as [number, number, number];
+    const roh = this.noten[n] ?? null;
+    const note = roh && h ? { ...roh, hz: roh.hz * 2 ** (h / 12) } : roh;
+    BESETZUNG[this.besetzung]({ im: n % takt, takt, akkord, note, verz, achtel });
   }
 
   /** Länge eines Durchlaufs in Achteln (für die Hörprobe). */

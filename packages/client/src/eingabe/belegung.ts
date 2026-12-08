@@ -53,6 +53,8 @@ export const SPIELE_MIT_TASTEN: readonly SpielTasten[] = [
       { id: 'item', name: 'Item benutzen', tasten: ['e', 'enter'], pad: [{ knopf: 0 }, { knopf: 4 }] },
       // Y/Dreieck und X/Viereck sind am Controller noch frei; gehalten schaut man nach hinten und wirft nach hinten.
       { id: 'zurueck', name: 'Zurückblicken', tasten: ['r', 'c'], pad: [{ knopf: 3 }, { knopf: 2 }] },
+      // Hupe (09.12.2026): H ist im Kart sonst frei, am Controller der gedrückte linke Stick (L3) — den braucht nichts.
+      { id: 'hupe', name: 'Hupen', tasten: ['h'], pad: [{ knopf: 10 }] },
     ],
   },
 ];
