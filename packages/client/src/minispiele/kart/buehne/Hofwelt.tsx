@@ -14,8 +14,8 @@
  * Modelle vorerst aus `/kart/modelle` (Burghof); die Hof-Modelle von Tripo folgen in `/kart/hof`.
  */
 
-import { useEffect, useMemo } from 'react';
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, type Object3D, SRGBColorSpace } from 'three';
+import { useEffect, useMemo, useState } from 'react';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { type Scharteil, Stoff, useKacheln, useModelle } from '../../golf/neu/stoffe';
@@ -43,6 +43,8 @@ const STALL_TRAUFE = HOFEBENE + 10;
 const STALL_FIRST = STALL_TRAUFE + 5.5;
 /** Unterkante des Heubodendecks: Die Remise darunter muss für Kamera und Kart frei bleiben. */
 const DECK_UNTEN = BERGSCHEUNE.boden - 0.6;
+/** Dicke aller Wände (die Wandfläche liegt eine halbe Dicke neben der Achse); daran hängt auch der Wandschmuck. */
+const WAND_DICKE = 0.5;
 
 /* --------------------------------------------------------------------------
  * Höhenfeld
@@ -423,7 +425,7 @@ function bauten(strecke: Strecke): Bauten {
   const sz1 = S.z + S.breit / 2;
   const kz0 = K.z - K.breit / 2;
   const kz1 = K.z + K.breit / 2;
-  const D = 0.5;
+  const D = WAND_DICKE;
   const unten = strecke.nebenwege[0]?.proben ?? [];
   const oben = strecke.proben;
 
@@ -708,6 +710,83 @@ function Fussballrasen({ strecke }: { strecke: Strecke }): React.JSX.Element {
   );
 }
 
+/**
+ * Gemalte Holzschilder an den Wänden (Robin, 08.12.2026: „irgendwie ein Schild oder noch irgendwas, was da
+ * hängt“). Schrift gehört nicht in ein Tripo-Modell — dort wird sie zu Krakeln —, darum ein gemaltes Bild auf
+ * einer Fläche dicht vor der Wand. Der graue Malgrund ist durchsichtig, die Schildform kommt aus dem Bild.
+ * `x/y/z` ist die Mitte, `nx/nz` die Wandnormale; die Seitenverhältnisse sind die der Bilder.
+ */
+interface Schild {
+  bild: string;
+  x: number;
+  y: number;
+  z: number;
+  breit: number;
+  hoch: number;
+  nx: number;
+  nz: number;
+}
+const SCHILDER = new WeakMap<Strecke, Schild[]>();
+function schilder(strecke: Strecke): Schild[] {
+  const da = SCHILDER.get(strecke);
+  if (da) return da;
+  const S = BERGSCHEUNE;
+  const K = KUHSTALL;
+  const vor = WAND_DICKE / 2 + 0.06;
+  const rem = querschnitt(strecke.nebenwege[0]?.proben ?? [], S.x0, HOFEBENE);
+  const liste: Schild[] = [
+    // Im Giebeldreieck über der Hocheinfahrt: Das sieht man die ganze Rampe hinauf.
+    { bild: 'sofies-hof', x: S.x0 - vor, y: SCHEUNE_TRAUFE + 1.7, z: S.z, breit: 12.5, hoch: 12.5 / SCHILD_SEITE['sofies-hof'], nx: -1, nz: 0 },
+    // Über dem Remisentor: Wer unten durchfährt, fährt direkt darauf zu. (Neben dem Tor zur Rampe hin verdeckte
+    // es die Dammmauer, erstes Bild 08.12.)
+    { bild: 'frische-milch', x: S.x0 - vor, y: DECK_UNTEN + 0.85, z: rem.z, breit: 5.4, hoch: 5.4 / SCHILD_SEITE['frische-milch'], nx: -1, nz: 0 },
+    // In der Stallgasse, je eins an jeder Wand.
+    { bild: 'frische-milch', x: K.x0 + 22, y: HOFEBENE + 3.9, z: K.z - K.breit / 2 + vor, breit: 5.6, hoch: 5.6 / SCHILD_SEITE['frische-milch'], nx: 0, nz: 1 },
+    { bild: 'tierarztpraxis', x: K.x0 + 58, y: HOFEBENE + 3.9, z: K.z + K.breit / 2 - vor, breit: 5.8, hoch: 5.8 / SCHILD_SEITE.tierarztpraxis, nx: 0, nz: -1 },
+  ];
+  SCHILDER.set(strecke, liste);
+  return liste;
+}
+/** Breite durch Höhe der Schildbilder (`public/kart/hof/schilder`). */
+const SCHILD_SEITE = { 'sofies-hof': 4.41, 'frische-milch': 4.17, tierarztpraxis: 4.6 } as const;
+
+function Schilder({ strecke }: { strecke: Strecke }): React.JSX.Element {
+  const liste = schilder(strecke);
+  const [bilder, setBilder] = useState<Partial<Record<string, Texture>>>({});
+  useEffect(() => {
+    // TextureLoader im Effekt statt useTexture: In der Leinwand darf nichts anhalten (CLAUDE.md).
+    let weg = false;
+    const geladen: Texture[] = [];
+    for (const name of Object.keys(SCHILD_SEITE)) {
+      new TextureLoader().load(`/kart/hof/schilder/${name}.webp`, (t) => {
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 8;
+        geladen.push(t);
+        if (weg) t.dispose();
+        else setBilder((b) => ({ ...b, [name]: t }));
+      });
+    }
+    return () => {
+      weg = true;
+      geladen.forEach((t) => t.dispose());
+    };
+  }, []);
+  return (
+    <group>
+      {liste.map((s, i) => {
+        const bild = bilder[s.bild];
+        if (!bild) return null;
+        return (
+          <mesh key={i} position={[s.x, s.y, s.z]} rotation={[0, Math.atan2(s.nx, s.nz), 0]} receiveShadow>
+            <planeGeometry args={[s.breit, s.hoch]} />
+            <meshStandardMaterial map={bild} roughness={0.85} alphaTest={0.5} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 /* --------------------------------------------------------------------------
  * Modelle und Aufstellung (vorerst Burghof-Modelle; Hof-Modelle folgen)
  * ------------------------------------------------------------------------ */
@@ -726,6 +805,7 @@ const HOF = [
   'kuh_liegend', 'kalb', 'schaf', 'huhn', 'gans', 'pferd', 'pony', 'esel', 'ziege', 'sau', 'hund', 'katze', 'ente',
   'ferkel', 'lamm', 'kueken', 'hahn', 'kaninchen', 'alpaka', 'storch', 'heuanhaenger', 'hofscheuche', 'milchkannen',
   'hofbrunnen', 'futtertrog', 'kreidetafel', 'melkschemel', 'obstkisten', 'schilf', 'schubkarre', 'wasserpumpe', 'cavaletti', 'blumenbusch',
+  'wagenrad', 'wandlaterne', 'werkzeugbrett', 'kummet', 'blumenkasten', 'kranz',
 ] as const;
 type HofModell = (typeof HOF)[number];
 const HD_HOF: ReadonlySet<string> = new Set<string>(HOF);
@@ -738,7 +818,7 @@ const MIT_FERN: ReadonlySet<string> = new Set<string>([...KART_FERN, ...HOF]);
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 // Mais steht hundertfach: Seine Schatten kosteten mehr als alle Gebäude zusammen und fallen ohnehin in den Nachbarblock.
 // Zäune und Hecken stehen ebenfalls zu Dutzenden am Weg; ihr Schatten wäre nur ein Strich, kostet aber jeden Block noch einmal.
-const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel']);
+const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel', 'wandlaterne', 'kranz', 'blumenkasten']);
 type Plan = Partial<Record<string, Scharteil[]>>;
 /** Wie sich ein Tier bewegt (siehe `Lebendig` in der Kachelschar). Was hier fehlt, steht still. */
 const LEBENDIG: Partial<Record<string, Lebendig>> = {
@@ -1210,6 +1290,64 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
       }
     }
   }
+  /* Wandschmuck (Robin, 08.12.2026: „Dekorationen an der Scheunenwand … irgendwas, was da hängt, dass da noch ein
+     bisschen Leben reinkommt“). Die Teile sind flach gebaut und hängen mit der Rückseite an der Wand: Front zeigt
+     in die Wandnormale, der Mittelpunkt sitzt eine halbe Modelltiefe davor. Am meisten sieht man beim Fahren die
+     Heubodenwände (über den Ballen), die lange Stallgasse und den Westgiebel an Rampe und Remise. */
+  {
+    const S = BERGSCHEUNE;
+    const K = KUHSTALL;
+    const W = WAND_DICKE / 2 + 0.04;
+    const haenge = (m: HofModell, x: number, z: number, y: number, hoch: number, nx: number, nz: number) => {
+      const f = fuss[m];
+      if (!f) return;
+      const ab = W + (f.tiefe * hoch) / 2;
+      setze(m, { x: x + nx * ab, y: z + nz * ab, boden: y, mass: hoch, dreh: zu(nx, nz) });
+    };
+    // Reihum, damit nebeneinander nie zweimal dasselbe hängt; Höhe = Modellhöhe in Einheiten (Kuh liegend ~1,35).
+    // Erstes Bild (08.12.): in Wagenradgröße wirkten sie aus dem Kart wie Briefmarken — darum gut anderthalbfach.
+    const reihe: readonly (readonly [HofModell, number])[] = [['wagenrad', 3.2], ['wandlaterne', 2.2], ['werkzeugbrett', 3.4], ['kranz', 2.2], ['kummet', 2.8], ['wandlaterne', 2.2]];
+    let n = 0;
+    const naechstes = () => reihe[n++ % reihe.length]!;
+    const frei = (x: number, liste: readonly number[]) => liste.every((v) => Math.abs(v - x) > 4.5);
+    // Heuboden innen, beide Längswände: über der Ballenbande (zwei Lagen enden bei ~3,3 über dem Boden).
+    for (const [z, nz] of [[S.z - S.breit / 2, 1], [S.z + S.breit / 2, -1]] as const) {
+      for (let x = S.x0 + 5 + (nz > 0 ? 0 : 3); x < LUKE_X - 3; x += 6.5) {
+        const [m, hoch] = naechstes();
+        haenge(m, x, z, S.boden + 3.6, Math.min(hoch, 3.4), 0, nz);
+      }
+    }
+    // Remise darunter: Laternen und Werkzeug an den Steinwänden (Decke bei DECK_UNTEN, also niedriger hängen).
+    for (const [z, nz] of [[S.z - S.breit / 2, 1], [S.z + S.breit / 2, -1]] as const) {
+      for (let i = 0, x = S.x0 + 9; x < LUKE_X - 6; i += 1, x += 13) {
+        if (i % 2 === 0) haenge('wandlaterne', x, z, HOFEBENE + 2.4, 2, 0, nz);
+        else haenge('werkzeugbrett', x, z, HOFEBENE + 1.4, 3, 0, nz);
+      }
+    }
+    // Kuhstall innen: Holz beginnt bei HOFEBENE + 2,2 — der Schmuck hängt darüber, über den liegenden Kühen.
+    // Die beiden Schilder (siehe `schilder`) bekommen ihren Platz frei.
+    const schildX = schilder(strecke).filter((s) => s.x > K.x0 && s.x < K.x1).map((s) => s.x);
+    for (const [z, nz] of [[K.z - K.breit / 2, 1], [K.z + K.breit / 2, -1]] as const) {
+      for (let x = K.x0 + 4 + (nz > 0 ? 0 : 3.2); x < K.x1 - 3; x += 6.5) {
+        if (!frei(x, schildX)) continue;
+        const [m, hoch] = naechstes();
+        haenge(m, x, z, HOFEBENE + 2.6, Math.min(hoch, 3), 0, nz);
+      }
+    }
+    // Westgiebel außen: Laternen neben dem Remisentor (darüber hängt das Milchschild), Blumenkästen und Räder an
+    // der Südwand zum Hofplatz.
+    const rem = querschnitt(strecke.nebenwege[0]?.proben ?? [], S.x0, HOFEBENE);
+    for (const sg of [-1, 1]) {
+      const z = rem.z + sg * (rem.halb + 2.6);
+      if (Math.abs(z - S.z) < S.breit / 2 - 1.2) haenge('wandlaterne', S.x0, z, HOFEBENE + 3, 2.2, -1, 0);
+    }
+    for (let i = 0, x = S.x0 + 5; x < K.x1 - 3; i += 1, x += 8) {
+      const z = x < S.x1 ? S.z + S.breit / 2 : K.z + K.breit / 2;
+      if (x > S.x1 - 3 && x < S.x1 + 3) continue;
+      if (i % 3 === 1) haenge('wagenrad', x, z, HOFEBENE + 0.6, 3.2, 0, 1);
+      else haenge('blumenkasten', x, z, HOFEBENE + 3.2, 1.5, 0, 1);
+    }
+  }
   /* Vogelscheuche an der Maisgabelung, Wegweiser an den Abschnitten. */
   if (!stelle('hofscheuche', 260, 72, 3.8, 1.5, 180, 3)) stelle('vogelscheuche', 260, 72, 3.5, 1.5, 180, 3);
   stelle('hofscheuche', 160, 74, 3.8, 1.5, 200, 3);
@@ -1235,6 +1373,7 @@ export function Hofwelt({ strecke }: { strecke: Strecke; mitte: [number, number]
       <Boden boden={boden} />
       <Gebaeude strecke={strecke} ballen={!!plan?.heu?.length} />
       <Fussballrasen strecke={strecke} />
+      <Schilder strecke={strecke} />
       {/* Die gebauten Zylinder nur, bis das Silo-Modell geladen ist (oder wenn es fehlt). */}
       {!modelle.silos && <Silos />}
       {plan &&

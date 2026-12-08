@@ -263,3 +263,18 @@ Robin war nach der Probefahrt insgesamt zufrieden: Die Strecke ist abwechslungsr
   - Jedes Stockwerk hat eine eigene Belegung, weil die Ballen oben sonst die Remise blockiert hätten.
 - **Fußballplatz.** Er hat jetzt eine eigene Rasenfläche auf einer Leinwand: zwölf Mähstreifen, Halm- und Kleeflecken, abgespielte Torräume und alle Linien im Maßstab 0,59. Die Fahrbahn ist ausgeschnitten (Alpha 0 + `alphaTest`), sonst lag die Fläche über ihr.
 - **Sprung im Erdgeschoss.** Nach dem 6-m-Sturz an der Luke schwang die Spline im Stall bis auf 7,56 durch, der Nebenweg kommt aber auf 8,0 herein. Wer unten durch die Remise fuhr, fiel deshalb beim Wechsel auf die Hauptbahn und „landete“. Jetzt bleibt ein `scheune`-Abschnitt zwischen zwei gleich hohen Stützen eben (`taste` in `strecke.ts`), und der Stallboden liegt durchgehend auf 8,0.
+
+## 14. Wandschmuck und Schilder (08.12.2026, nachts)
+
+Robin wollte nach der Probefahrt Leben an den Wänden: „ein Schild oder noch irgendwas, was da hängt“.
+
+- **Sechs Tripo-Wandteile** (`public/kart/hof/modelle`, je Handy/`_fern`/`_hd`, 6000/1500/25000 Dreiecke): Wagenrad, Wandlaterne, Werkzeugbrett, Kummet-Tafel, Blumenkasten und Erntekranz.
+  - Die Vorlagen hat codex gemalt (`entwuerfe/kartrennen/tripo/hof/p`, „flat back side as it would hang on a wall“). Alle haben die Front wie üblich bei Drehung -90.
+  - Den Kranz hat Tripo um 20° schief geliefert. Er wurde vor dem Export in Blender um die Tiefenachse gerade gedreht (`kranz-roh.glb` ist die gerade Fassung, die schiefe liegt daneben).
+- **Aufhängen** (`aufstellung`, Block „Wandschmuck“): Jedes Teil zeigt mit der Front in die Wandnormale. Der Mittelpunkt sitzt eine halbe Modelltiefe vor der Wandfläche (`WAND_DICKE`).
+  - Die Teile hängen reihum: an beiden Heubodenwänden über der Ballenbande alle 6,5, in der Remise Laternen und Werkzeug, in der Stallgasse über den Kühen.
+  - Außen hängen Laternen neben dem Remisentor sowie Blumenkästen und Räder an der Südwand zum Hofplatz.
+  - Die Größen sind gut anderthalbfach: In Wagenradgröße wirkten sie aus dem Kart wie Briefmarken.
+- **Schilder** (`Schilder`, `public/kart/hof/schilder/*.webp`): „Sofies Hof“ steht groß im Westgiebel über der Hocheinfahrt, „Frische Milch“ über dem Remisentor und in der Stallgasse, „Tierarztpraxis“ ebenfalls im Stall.
+  - Die Schrift ist gemalt und wurde freigestellt; sie liegt als Fläche mit `alphaTest` dicht vor der Wand. In einem Tripo-Modell würde Schrift zu Krakeln.
+  - Das Milchschild hing zuerst neben dem Remisentor auf der Rampenseite, dort hat es die Dammmauer verdeckt.
