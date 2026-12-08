@@ -548,6 +548,8 @@ const HOF = [
   'heuschober', 'kuerbisse', 'holzstapel', 'misthaufen', 'gemuesebeet', 'maehdrescher', 'maschinenhalle', 'trauerweide', 'fussballtor', 'eckfahne',
   'fussball', 'ersatzbank', 'flutlicht', 'anzeigetafel', 'heuballen_rund', 'hecke', 'holzzaun', 'gatter', 'traenke', 'storchennest',
   'kuh_liegend', 'kalb', 'schaf', 'huhn', 'gans', 'pferd', 'pony', 'esel', 'ziege', 'sau', 'hund', 'katze', 'ente',
+  'ferkel', 'lamm', 'kueken', 'hahn', 'kaninchen', 'alpaka', 'storch', 'heuanhaenger', 'hofscheuche', 'milchkannen',
+  'hofbrunnen', 'futtertrog', 'kreidetafel', 'melkschemel', 'obstkisten', 'schilf', 'schubkarre', 'wasserpumpe', 'cavaletti', 'blumenbusch',
 ] as const;
 type HofModell = (typeof HOF)[number];
 const HD_HOF: ReadonlySet<string> = new Set<string>(HOF);
@@ -560,7 +562,7 @@ const MIT_FERN: ReadonlySet<string> = new Set<string>([...KART_FERN, ...HOF]);
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 // Mais steht hundertfach: Seine Schatten kosteten mehr als alle Gebäude zusammen und fallen ohnehin in den Nachbarblock.
 // Zäune und Hecken stehen ebenfalls zu Dutzenden am Weg; ihr Schatten wäre nur ein Strich, kostet aber jeden Block noch einmal.
-const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn']);
+const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel']);
 type Plan = Partial<Record<string, Scharteil[]>>;
 
 function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, Fuss>>, boden: Hofboden): Plan {
@@ -652,7 +654,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
       for (const u of [-1, 1]) setze('eckfahne', { x: P.x + u * (P.breite / 2 - 0.3), y: P.z + v * (P.laenge / 2 - 0.3), boden: P.y - 0.05, mass: 1.9, dreh: zu(-u, -v) });
     }
   }
-  stelle('brunnen', -22, -150, 3.2, 2.5, 90, 3);
+  // Der Hof-Brunnen (Tripo) statt des Burghof-Brunnens, wenn er da ist.
+  if (!stelle('hofbrunnen', -22, -150, 4, 2.5, 90, 3)) stelle('brunnen', -22, -150, 3.2, 2.5, 90, 3);
   /* Rund um den Platz: Flutlicht an den Ecken (außerhalb, die Landung kommt mittig), Ersatzbänke an der
      Westseite, Anzeigetafel hinter dem Nordtor. Bälle nur abseits der Fahrlinie — durch einen Ball fährt man
      sonst hindurch, er ist nur Kulisse. */
@@ -743,6 +746,50 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   /* Storchennest auf dem Wohnhaus: Das Modell bringt seinen Backsteinschornstein mit, der Fuß versinkt im Dach. */
   if (fuss.storchennest && fuss.bauernhaus) setze('storchennest', { x: -32, y: -186, boden: boden.hoehe(-32, -186) + 12.5, mass: 4, dreh: 30 });
 
+  /* Zweite Runde Tiere und Hofkram (Welle 8/9). Jungtiere neben ihren Alten, Kleinkram dort, wo gearbeitet wird. */
+  streue('ferkel', 2, 340, 364, -234, -210, 0.9, 1.2, 2);
+  streue('lamm', 5, -310, -205, -165, -25, 1, 0.8);
+  for (const [hx, hz] of [[250, -140], [120, -40]] as const) {
+    streue('kueken', 2, hx - 7, hx + 7, hz - 7, hz + 7, 0.5, 0.6, 2);
+    streue('hahn', 1, hx - 6, hx + 6, hz - 6, hz + 6, 1.05, 0.5, 2);
+  }
+  streue('kaninchen', 2, -56, -40, -172, -158, 0.7, 0.6, 2);
+  streue('alpaka', 3, 60, 130, -150, -100, 2.1, 1.1);
+  for (const [x, z] of [[-252, 72], [-288, -40], [-262, 120]] as const) stelle('storch', x, z, 1.8, 0.6, r() * 360, 2.5);
+  for (const [x, z] of [[150, 30], [60, -100], [230, 20]] as const) stelle('heuanhaenger', x, z, 3.6, 3.5, r() * 360, 3);
+  stelle('milchkannen', 318, -202, 1.6, 1.2, zu(-1, 0), 2);
+  stelle('melkschemel', 318, -196, 0.9, 0.6, zu(-1, 0.3), 2);
+  stelle('milchkannen', -12, -116, 1.6, 1.2, zu(1, 0), 1.5);
+  stelle('kreidetafel', -12, -100, 1.7, 0.8, zu(1, 0), 1.5);
+  for (const [x, z] of [[-11, -86], [-11, -112]] as const) stelle('obstkisten', x, z, 1.4, 0.8, zu(1, 0), 1.5);
+  streue('obstkisten', 8, -230, -50, -170, -45, 1.3, 0.8, 3);
+  stelle('futtertrog', 362, -62, 1.1, 1.5, zu(-1, 0.2), 2.5);
+  stelle('futtertrog', 226, -82, 1.1, 1.5, zu(1, 0.4), 2.5);
+  streue('cavaletti', 3, 346, 378, -80, -22, 1, 1.4);
+  stelle('schubkarre', -50, -210, 1.5, 1.2, zu(1, -0.3), 2);
+  stelle('schubkarre', 332, -222, 1.5, 1.2, zu(-1, 0.5), 2);
+  stelle('wasserpumpe', -6, -160, 2.4, 1, zu(1, 0), 2);
+  streue('blumenbusch', 14, -75, 15, -235, -90, 1.2, 0.9, 2);
+  /* Schilf am Ufer von Teich und Bach: entlang jeder Uferkante, ein Stück nach außen gerückt (`stelle` meidet Wasser). */
+  if (da('schilf')) {
+    for (const see of strecke.seen) {
+      const mx = see.reduce((a, p) => a + p.x, 0) / see.length;
+      const mz = see.reduce((a, p) => a + p.z, 0) / see.length;
+      for (let i = 0; i < see.length; i += 1) {
+        const a = see[i]!;
+        const b = see[(i + 1) % see.length]!;
+        const lang = Math.hypot(b.x - a.x, b.z - a.z);
+        for (let t = 0; t < lang; t += 4.5) {
+          const x = a.x + ((b.x - a.x) * t) / lang;
+          const z = a.z + ((b.z - a.z) * t) / lang;
+          // Nach außen: weg vom Schwerpunkt. Beim langen, schmalen Bach zeigt das quer zum Lauf — genau richtig.
+          const d = Math.hypot(x - mx, z - mz) || 1;
+          stelle('schilf', x + ((x - mx) / d) * 1.4, z + ((z - mz) / d) * 1.4, 1.8 + r() * 0.6, 0.7, r() * 360, 2);
+        }
+      }
+    }
+  }
+
   /* Obstgarten: Reihen von Bäumen beidseits des Wegs im Westen. */
   for (let x = -230; x < -40; x += 12) {
     for (let z = -170; z < -40; z += 12) {
@@ -775,7 +822,9 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
     const wahl = r();
     const m: Modell = wahl < 0.35 ? 'heu' : wahl < 0.45 ? 'karren' : wahl < 0.55 ? 'kisten' : wahl < 0.62 ? 'faesser' : wahl < 0.72 ? 'blumen' : wahl < 0.8 ? 'tanne' : 'eiche';
     const hoch = m === 'heu' ? 2.2 : m === 'eiche' ? 9 + r() * 3 : m === 'tanne' ? 10 + r() * 4 : m === 'blumen' ? 1.4 : 2.4;
-    stelle(m, o.x, o.z, hoch, m === 'eiche' || m === 'tanne' ? 2.6 : 1.6, zu(-seite * o.tz, seite * o.tx));
+    // Blumen vom Hof-Satz, sobald der Blumenbusch da ist — die Burghof-Blumen wirken daneben flach.
+    const wahlM: Modell | HofModell = m === 'blumen' && da('blumenbusch') ? 'blumenbusch' : m;
+    stelle(wahlM, o.x, o.z, wahlM === 'blumenbusch' ? 1.2 : hoch, m === 'eiche' || m === 'tanne' ? 2.6 : 1.6, zu(-seite * o.tz, seite * o.tx));
   }
   /* Rundum Wald auf den Hügeln: verdeckt den Horizont. */
   for (let n = 0; n < 900; n += 1) {
@@ -789,7 +838,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
   stelle('tribuene', FUSSBALLPLATZ.x + FUSSBALLPLATZ.breite / 2 + 7, FUSSBALLPLATZ.z - 18, 6, 6, 270, 8);
   stelle('tribuene', FUSSBALLPLATZ.x + FUSSBALLPLATZ.breite / 2 + 7, FUSSBALLPLATZ.z + 18, 6, 6, 270, 8);
   /* Vogelscheuche an der Maisgabelung, Wegweiser an den Abschnitten. */
-  stelle('vogelscheuche', 260, 72, 3.5, 1.5, 180, 3);
+  if (!stelle('hofscheuche', 260, 72, 3.8, 1.5, 180, 3)) stelle('vogelscheuche', 260, 72, 3.5, 1.5, 180, 3);
+  stelle('hofscheuche', 160, 74, 3.8, 1.5, 200, 3);
   return plan;
 }
 
