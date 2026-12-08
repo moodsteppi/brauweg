@@ -262,3 +262,4 @@ Robin war nach der Probefahrt insgesamt zufrieden: Die Strecke ist abwechslungsr
   - Kuhstall: Kühe und Kälber liegen schräg hinter dem Fressgitter, dazu Einstreu bis zur Wand, wo vorher Gras durchschien.
   - Jedes Stockwerk hat eine eigene Belegung, weil die Ballen oben sonst die Remise blockiert hätten.
 - **Fußballplatz.** Er hat jetzt eine eigene Rasenfläche auf einer Leinwand: zwölf Mähstreifen, Halm- und Kleeflecken, abgespielte Torräume und alle Linien im Maßstab 0,59. Die Fahrbahn ist ausgeschnitten (Alpha 0 + `alphaTest`), sonst lag die Fläche über ihr.
+- **Sprung im Erdgeschoss.** Nach dem 6-m-Sturz an der Luke schwang die Spline im Stall bis auf 7,56 durch, der Nebenweg kommt aber auf 8,0 herein. Wer unten durch die Remise fuhr, fiel deshalb beim Wechsel auf die Hauptbahn und „landete“. Jetzt bleibt ein `scheune`-Abschnitt zwischen zwei gleich hohen Stützen eben (`taste` in `strecke.ts`), und der Stallboden liegt durchgehend auf 8,0.
