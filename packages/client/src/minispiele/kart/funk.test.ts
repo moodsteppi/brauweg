@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FUNK_HZ, Funk, WERTE, packe, voraus } from './funk';
 import { botEingabe, rangfolge, reihenfolge } from './physik';
-import { type Rennen, onlineRennen, rennenSchritt } from './rennen';
+import { COUNTDOWN, type Rennen, onlineRennen, rennenSchritt } from './rennen';
 import { baueStrecke, lageAuf, ortAufWeg } from './strecke';
 import { BURGHOF_RING } from './strecken';
 
@@ -173,7 +173,7 @@ describe('Kartfunk', () => {
 
   it('ein gezündeter Schneeball fliegt auch auf dem anderen Gerät', () => {
     const { a, b, lauf } = tisch(3);
-    lauf(60 * 6);
+    lauf(60 * (COUNTDOWN + 3)); // drei Sekunden nach Los, egal wie lang die Ampel ist
     const f = a.r.fahrer[0]!;
     f.item = 'schneeball';
     f.vorrat = 1;
