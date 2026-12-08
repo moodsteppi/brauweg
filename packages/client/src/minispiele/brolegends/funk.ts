@@ -20,12 +20,12 @@
  */
 
 import { faehigkeit } from './kern/faehigkeiten';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Vasall, type VasallTyp, type Welt, type Zielangabe, VASALL, heldReichweite, heldTempo, kaufe, lerne, loese, weite, wirke, wurfBereit } from './kern/welt';
+import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, lerne, loese, rutschLenken, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
-export const WERTE_MAX = 640;
+export const WERTE_MAX = 800;
 const KOPF = 7;
 const HELD_WERTE = 48;
 const MAUER_WERTE = 9;
@@ -141,10 +141,15 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
     h.rich = d[i + 2]!;
     h.bewegt = (d[i + 5]! & 2) === 2;
     h.rutschUhr = d[i + 29]!;
-  } else if (tot || warTot || !s.da) {
-    h.x = d[i]!;
-    h.z = d[i + 1]!;
-    h.rich = d[i + 2]!;
+  } else {
+    if (tot || warTot || !s.da) {
+      h.x = d[i]!;
+      h.z = d[i + 1]!;
+      h.rich = d[i + 2]!;
+    }
+    // Der Gastgeber hat den Rutscher beendet (Aufprall): aufstehen. Die ersten Zehntel zählen nicht — so lange
+    // weiß er vom gerade begonnenen Rutscher noch nichts.
+    if (d[i + 29]! <= 0 && h.rutschUhr > 0 && h.rutschUhr < RUTSCH_DAUER - 0.5) h.rutschUhr = 0;
   }
   h.hp = d[i + 3]!;
   h.maxHp = d[i + 4]!;
@@ -188,7 +193,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   const nG = d[4]!;
   const nF = d[5]!;
   const nM = d[6]!;
-  const fest = KOPF + 2 * HELD_WERTE + w.tuerme.length * 2 + 2 + w.monster.length * 6;
+  const fest = KOPF + w.helden.length * HELD_WERTE + w.tuerme.length * 2 + 2 + w.monster.length * 6;
   if (d.length !== fest + nV * VASALL_WERTE + nG * GESCHOSS_WERTE + nF * FELD_WERTE + nM * MAUER_WERTE) return false;
   w.zeit = d[0]!;
   w.naechsteWelle = d[1]!;
@@ -335,10 +340,14 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   h.bewegt = false;
   if (h.tot || h.betaeubt > 0) return;
   if (h.rutschUhr > 0) {
-    h.rutschUhr -= dt;
-    h.x += h.rutschX * dt;
-    h.z += h.rutschZ * dt;
-    loese(w, h, true);
+    h.rutschUhr = Math.max(0, h.rutschUhr - dt);
+    rutschLenken(h, dt);
+    if (h.wurzel <= 0) {
+      h.x += h.rutschX * dt;
+      h.z += h.rutschZ * dt;
+      loese(w, h, true);
+    }
+    h.rich = Math.atan2(h.rutschX, h.rutschZ);
     h.bewegt = true;
     return;
   }
@@ -380,27 +389,35 @@ export interface Anschluss {
 /** Befehle des Gasts im Ereignisfeld. */
 const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3 } as const;
 
-/** Gastgeber: rechnet die Welt, funkt sie, nimmt Ort und Befehle des Gasts an. */
+/** Was der Gastgeber je Gast verwahrt. */
+interface Gastzustand {
+  /** Zuletzt gefunkter Ort des Gasts — der Pinguin gleitet dorthin, statt fünfzehnmal je Sekunde zu springen. */
+  soll: { x: number; z: number; bewegt: boolean } | null;
+  /** Nach einem Rücksprung (Eisloch) kurz keine Orte vom Gast annehmen: Unterwegs sind noch Funksprüche vom alten Ort. */
+  ortSperre: number;
+}
+
+/** Gastgeber: rechnet die Welt, funkt sie, nimmt Ort und Befehle der Gäste an (einer im 1 gegen 1, bis zu drei im 2 gegen 2). */
 export class Gastgeber {
   private uhr = 0;
   private gesendet = 0;
   private nachEnde = 0;
-  /** Zuletzt gefunkter Ort des Gasts — der Pinguin gleitet dorthin, statt fünfzehnmal je Sekunde zu springen. */
-  private soll: { x: number; z: number; bewegt: boolean } | null = null;
-  /** Nach einem Rücksprung (Eisloch) kurz keine Orte vom Gast annehmen: Unterwegs sind noch Funksprüche vom alten Ort. */
-  private ortSperre = 0;
+  private readonly gaeste = new Map<number, Gastzustand>();
 
   constructor(
-    private readonly gast: number,
+    gaeste: number | readonly number[],
     private readonly anschluss: Anschluss,
-  ) {}
+  ) {
+    for (const sitz of typeof gaeste === 'number' ? [gaeste] : gaeste) this.gaeste.set(sitz, { soll: null, ortSperre: 0 });
+  }
 
-  /** Funk vom Gast: Ort, Blick, Eingabe und Befehle. */
+  /** Funk von einem Gast: Ort, Blick, Eingabe und Befehle. */
   empfange(w: Welt, sitz: number, d: readonly number[], e: readonly (readonly number[])[] | undefined): void {
-    if (sitz !== this.gast || d.length < 8) return;
-    const h = w.helden[this.gast]!;
-    if (!h.tot && this.ortSperre <= 0) {
-      this.soll = { x: d[0]!, z: d[1]!, bewegt: d[7] === 1 };
+    const g = this.gaeste.get(sitz);
+    const h = w.helden[sitz];
+    if (!g || !h || d.length < 8) return;
+    if (!h.tot && g.ortSperre <= 0) {
+      g.soll = { x: d[0]!, z: d[1]!, bewegt: d[7] === 1 };
       h.rich = d[2]!;
     }
     h.eingabe.bx = d[3]!;
@@ -410,38 +427,47 @@ export class Gastgeber {
     for (const b of e ?? []) {
       if (b[0] === BEFEHL.wirke) {
         // Der Wurf geht vom Ort aus, den der Gast beim Werfen hatte — nicht von dem, zu dem er hier noch gleitet.
-        if (this.soll && !h.tot) {
-          h.x = this.soll.x;
-          h.z = this.soll.z;
+        if (g.soll && !h.tot) {
+          h.x = g.soll.x;
+          h.z = g.soll.z;
         }
         const anker = h.ankerUhr > 0;
         if (wirke(w, h, b[1]!, { x: b[2]!, z: b[3]!, id: b[4]! }) && anker && h.ankerUhr <= 0) {
-          this.soll = { x: h.x, z: h.z, bewegt: false };
-          this.ortSperre = 0.3;
+          g.soll = { x: h.x, z: h.z, bewegt: false };
+          g.ortSperre = 0.3;
         }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!, b[2]!);
       else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
     }
   }
 
-  /** Einmal je Bild, vor dem Schritt der Welt: den Gast-Pinguin nachführen. */
+  /** Ein Gast ist gegangen: Seinen Pinguin spielt ab jetzt ein Bot auf diesem Gerät. */
+  entferne(sitz: number): void {
+    this.gaeste.delete(sitz);
+  }
+
+  /** Einmal je Bild, vor dem Schritt der Welt: die Gast-Pinguine nachführen. */
   vorSchritt(w: Welt, dt: number): void {
-    this.ortSperre = Math.max(0, this.ortSperre - dt);
-    const h = w.helden[this.gast]!;
-    if (h.tot) {
-      this.soll = null;
-      return;
+    for (const [sitz, g] of this.gaeste) {
+      g.ortSperre = Math.max(0, g.ortSperre - dt);
+      const h = w.helden[sitz]!;
+      if (h.tot) {
+        g.soll = null;
+        continue;
+      }
+      if (!g.soll) continue;
+      const t = Math.min(1, dt * 16);
+      h.x += (g.soll.x - h.x) * t;
+      h.z += (g.soll.z - h.z) * t;
     }
-    if (!this.soll) return;
-    const t = Math.min(1, dt * 16);
-    h.x += (this.soll.x - h.x) * t;
-    h.z += (this.soll.z - h.z) * t;
   }
 
   /** Einmal je Bild, nach dem Schritt: funken, wenn es Zeit ist. */
   nachSchritt(w: Welt, dt: number): void {
-    const h = w.helden[this.gast]!;
-    if (this.soll && !h.tot) h.bewegt = this.soll.bewegt || h.rutschUhr > 0;
+    for (const [sitz, g] of this.gaeste) {
+      const h = w.helden[sitz]!;
+      if (g.soll && !h.tot) h.bewegt = g.soll.bewegt || h.rutschUhr > 0;
+    }
     this.uhr += dt;
     if (this.uhr < 1 / FUNK_HZ) return;
     this.uhr = 0;
@@ -503,15 +529,31 @@ export class Gast {
 
   wirke(w: Welt, platz: number, ziel: Zielangabe): void {
     const h = w.helden[this.ich]!;
-    if (!wurfBereit(h, platz)) return;
     const f = faehigkeit(platz, h.wahl[platz]!);
     if (!f) return;
+    // Rutscher, zweiter Tipp: aufstehen — hier sofort, beim Gastgeber per Befehl.
+    if (f.id === 'rutscher' && h.rutschUhr > 0) {
+      if (h.rutschUhr > RUTSCH_DAUER - 0.3) return;
+      h.rutschUhr = 0;
+      this.befehle.push([BEFEHL.wirke, platz, r2(ziel.x), r2(ziel.z), ziel.id]);
+      return;
+    }
+    if (!wurfBereit(h, platz)) return;
     // Den Rücksprung ins Eisloch führt dieses Gerät sofort aus (es bewegt den Pinguin); der Gastgeber zieht nach.
     if (f.id === 'eisloch' && h.ankerUhr > 0) {
       h.x = h.ankerX;
       h.z = h.ankerZ;
       loese(w, h, true);
       h.ankerUhr = 0;
+    }
+    // Den Rutscher führt dieses Gerät ebenfalls selbst aus: losrutschen und (zweiter Tipp) aufstehen.
+    if (f.id === 'rutscher') {
+      const dx = ziel.x - h.x;
+      const dz = ziel.z - h.z;
+      const d = Math.hypot(dx, dz) || 1;
+      h.rutschUhr = RUTSCH_DAUER;
+      h.rutschX = (dx / d) * RUTSCH_TEMPO;
+      h.rutschZ = (dz / d) * RUTSCH_TEMPO;
     }
     // Sofort sperren, damit ein Doppeltipp nicht zweimal wirft; der Gastgeber schickt die echte Abklingzeit nach.
     h.abkling[platz as 0 | 1 | 2] = Math.max(h.abkling[platz]!, 0.4);

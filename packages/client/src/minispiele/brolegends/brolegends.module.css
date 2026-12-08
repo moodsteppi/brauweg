@@ -412,6 +412,13 @@
   font: inherit;
   text-align: left;
 }
+.gegnerblock {
+  display: grid;
+  gap: 3px;
+}
+.gegnerblock[data-tot] {
+  opacity: 0.45;
+}
 .gegnerlp {
   display: block;
   height: 5px;

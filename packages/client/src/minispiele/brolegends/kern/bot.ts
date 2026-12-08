@@ -92,8 +92,7 @@ function laneDruck(w: Welt, h: Held, lane: number): number {
     if (v.team !== h.team) druck += 1 + tief * 4;
     else druck += 0.3;
   }
-  const feind = w.helden[1 - h.sitz]!;
-  if (!feind.tot && Math.sign(feind.x) === (lane === 0 ? -1 : 1) && Math.abs(feind.x) > 9) druck += 2;
+  for (const feind of w.helden) if (feind.team !== h.team && !feind.tot && Math.sign(feind.x) === (lane === 0 ? -1 : 1) && Math.abs(feind.x) > 9) druck += 2;
   return druck;
 }
 
@@ -160,6 +159,10 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
       case 'harpune':
         if (!istHeld(ziel) || d > f.reichweite - 2) continue;
         break;
+      case 'rutscher':
+        // Auf den Gegner zu schlittern, wenn er in Rutschweite ist und der Weg sich lohnt.
+        if (!istHeld(ziel) || d > 16 || d < 3) continue;
+        break;
       case 'blitz':
         // Auf Aufgeladene sofort; sonst nur, wenn der Zap nicht gleich wieder da ist.
         if (d > f.reichweite) continue;
@@ -204,9 +207,11 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     return;
   }
   const anteil = h.hp / h.maxHp;
-  const feind = w.helden[1 - h.sitz]!;
+  // Der Gegner, um den es geht: der nächste lebende gegnerische Pinguin.
+  const feinde = w.helden.filter((x) => x.team !== h.team);
+  const feind = feinde.filter((x) => !x.tot).sort((a, b) => abstand(h.x, h.z, a.x, a.z) - abstand(h.x, h.z, b.x, b.z))[0] ?? feinde[0]!;
   const feindD = feind.tot ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
-  const brunnen = BRUNNEN[h.sitz as Team];
+  const brunnen = BRUNNEN[h.team as Team];
 
   // 1. Rückzug
   if (anteil < 0.28) k.flucht = true;
@@ -254,7 +259,10 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   if (k.laneUhr <= 0) {
     const a = laneDruck(w, h, 0);
     const b = laneDruck(w, h, 1);
-    const neu = a > b + 1.5 ? 0 : b > a + 1.5 ? 1 : k.lane;
+    // Zu zweit teilt man sich auf: Der Bot nimmt die Lane, auf der sein Partner nicht steht (zwei Bots: fest nach Sitz).
+    const partner = w.helden.find((x) => x.team === h.team && x !== h);
+    const geteilt = !partner ? -1 : partner.bot ? (h.sitz < partner.sitz ? 0 : 1) : partner.tot || Math.abs(partner.x) < 9 ? -1 : partner.x < 0 ? 1 : 0;
+    const neu = geteilt >= 0 ? geteilt : a > b + 1.5 ? 0 : b > a + 1.5 ? 1 : k.lane;
     if (neu !== k.lane) k.lager = -1;
     k.lane = neu;
     k.laneUhr = 10;
@@ -272,7 +280,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     }
   }
   if (!ziel) {
-    for (const t of [...w.tuerme, w.nexus[1 - h.sitz]!]) {
+    for (const t of [...w.tuerme, w.nexus[1 - h.team]!]) {
       if (t.team === h.team || !angreifbar(w, t)) continue;
       if (abstand(h.x, h.z, t.x, t.z) - t.r <= weit + 3 && !turmGefahr(w, h, t.x, t.z - (h.team === 0 ? 1 : -1) * (weit - 1))) ziel = t;
     }

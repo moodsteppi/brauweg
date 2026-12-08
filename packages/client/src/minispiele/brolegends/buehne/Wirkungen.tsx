@@ -428,9 +428,9 @@ export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React
           if (nah) neu(e.x, e.z, 0.3, 1.5, 0.35, '#cfe6f5');
           break;
         case E.heldTod:
-          neu(e.x, e.z, 0.5, 5, 0.7, TEAMFARBE[e.a as 0 | 1]);
+          neu(e.x, e.z, 0.5, 5, 0.7, TEAMFARBE[(e.a % 2) as 0 | 1]);
           if (e.a === ich) klang.tod();
-          else if (e.b === 1) klang.kill();
+          else if (e.b === 1 && e.a % 2 !== ich % 2) klang.kill();
           break;
         case E.turmFall:
           neu(e.x, e.z, 1, 7, 0.9, '#ffd28a');
@@ -586,7 +586,7 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
     if (m) {
       let n = 0;
       if (an && z.zielart === 'einheit') {
-        for (const e of ziele(w, ich as 0 | 1, false)) {
+        for (const e of ziele(w, (ich % 2) as 0 | 1, false)) {
           if (n >= MARKEN_MAX || istBau(e) || istMauer(e) || abstand(h.x, h.z, e.x, e.z) > z.reichweite + e.r + 1) continue;
           const gewaehlt = e.id === z.ziel;
           stelle.position.set(e.x, 0.13, e.z);
@@ -614,7 +614,7 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
     if (turm.current) {
       // Der Schussring des nächsten Gegnerturms, sobald man ihm nahe kommt — so sieht man, wo es wehtut.
       let nah: { x: number; z: number } | null = null;
-      for (const t of w.tuerme) if (t.team !== ich && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite()) nah = t;
+      for (const t of w.tuerme) if (t.team !== ich % 2 && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite()) nah = t;
       turm.current.visible = !!nah && !h.tot;
       if (nah) turm.current.position.set(nah.x, 0.09, nah.z);
     }

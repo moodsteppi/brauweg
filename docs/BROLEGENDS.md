@@ -7,8 +7,16 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
 
 ## Was es ist
 
-- **1 gegen 1**, gegen den Bot oder einen Freund. Sieg: **7 Kills** oder der
-  **Nexus** des Gegners fällt.
+- **1 gegen 1** oder **2 gegen 2** (seit dem 08.12.2026, Tom: „und 2v2 bitte
+  mit rein“), gegen Bots oder Freunde. Sieg: **7 Kills** — im 2 gegen 2
+  zählt das Team zusammen — oder der **Nexus** des Gegners fällt.
+- **2 gegen 2:** Team = Sitz % 2, also Sitze 0 und 2 gegen 1 und 3. Dieselbe
+  Karte; Erfahrung und Münzen für Vasallen teilen sich, wer dabeisteht
+  (je 65 %), ein Kill geht an den letzten Treffer, der Partner daneben
+  bekommt die Hälfte, das Drachenfeuer das ganze Team. Bots teilen sich auf
+  die beiden Lanes auf. Geht ein Mitspieler, spielt ein Bot seinen Pinguin
+  weiter; geht der Letzte eines Teams oder der Gastgeber, gewinnt das andere
+  Team. Solo zum Ausprobieren: `/probe/brolegends?zu=4`.
 - **Karte:** zwei Lanes links und rechts, dazwischen der Dschungel. Je Lane
   und Team zwei Türme hintereinander; der innere fällt erst nach dem
   äußeren, der Nexus erst nach einem inneren. In beiden Achsen spiegelgleich.
@@ -36,6 +44,12 @@ App auf „Bald“ (`registry.ts`, `FREIGABE`).
   halbe Karte, friert fest und macht verwundbar) und **Eiswirbel** (dreht
   sich um den Pinguin). Jede Fähigkeit hat eine eigene Reichweite, von 4,5 m
   bis 22 m; der Pfad nennt sie in Worten („nah“, „kurz“, „mittel“, „weit“).
+- **Pinguin-Rutscher** (mittel, Toms Idee vom 08.12.2026): auf den Bauch
+  werfen und bis zu 4 s schlittern, schneller als man läuft (10,5 statt
+  6 m/s), mit dem Stick lenkbar. Der Aufprall auf Pinguin oder Monster macht
+  Rammschaden, betäubt kurz und beendet den Rutscher; Vasallen kegelt er um.
+  Noch einmal tippen: aufstehen. Der mittlere Platz hat damit sechs
+  Fähigkeiten.
 - **Zustände** stehen als Wort über Pinguin und Monster, solange sie wirken
   (`ZUSTAENDE` in `kern/faehigkeiten.ts`, `buehne/Zustandsschilder.tsx`):
   Betäubt · Stumm · Festgefroren · Langsam · Schwach (−30 % Schaden) ·
@@ -162,8 +176,14 @@ Rundenlänge Bot gegen Bot: Median 11,6 Minuten (80 % zwischen 8,8 und
 
 - **Nicht am Handy gemessen.** Die Bühne lief im Rechner-Browser; ob sie am
   echten iPhone 60 Bilder hält, ist offen (deshalb „Bald“ in der App).
-- **Geht der Gastgeber, ist das Duell aus** (der andere gewinnt durch
+- **Geht der Gastgeber, ist das Duell aus** (das andere Team gewinnt durch
   Aufgabe). Eine Übernahme wie beim Kartrennen gibt es nicht.
+- **2 gegen 2 ist online nicht mit echten Geräten gespielt**, nur per Test
+  (Funk mit vier Pinguinen, mehrere Gäste) und solo mit drei Bots. „Gegner
+  suchen“ bleibt 1 gegen 1; 2 gegen 2 geht über einen Tisch mit Code.
+- **Der Rutscher ist nicht in der Balance-Messung** oben. 2 gegen 2 mit
+  vier Bots, 60 Runden (08.12.2026): Median 7,9 Minuten (80 % zwischen 6,2
+  und 11,1), 30 zu 30 Siege, 14 davon über den Nexus.
 - **Balance** ist ein erster Stand: Zahlen in `kern/welt.ts` (Kopf) und
   `kern/faehigkeiten.ts`.
 - **Töne** kommen aus dem Oszillator (`klang.ts`), Monster und Vasallen sind

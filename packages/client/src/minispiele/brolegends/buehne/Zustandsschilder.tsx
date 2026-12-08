@@ -15,8 +15,8 @@ type WeltRef = React.RefObject<Welt>;
 
 const BREIT = 512;
 const HOCH = 128;
-/** Zwei Pinguine und fünf Monster. */
-const SCHILDER = 7;
+/** Bis zu vier Pinguine und fünf Monster. */
+const SCHILDER = 9;
 
 function male(c: HTMLCanvasElement, liste: readonly Zustand[]): void {
   const g = c.getContext('2d');

@@ -64,7 +64,7 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   dreckbro: {},
   brobluff: {},
   kegeln: { aus: 'Neu seit dem 30.11.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
-  brolegends: { aus: 'Neu seit dem 08.12.2026 und nur zu zweit.' },
+  brolegends: { aus: 'Neu seit dem 08.12.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
   kart: { aus: 'Neu seit dem 06.12.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
   mememory: {},
   feldherr: { aus: 'Der Bot gibt nur auf — ein Bock-Tisch mit Bot waere ein geschenkter Sieg.' },

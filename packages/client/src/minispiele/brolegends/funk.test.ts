@@ -53,6 +53,38 @@ describe('BroLegends: Funk', () => {
     expect(g.helden[0]).toMatchObject({ muenzen: 987, waren: [1, 2, 0, 3, 4, 0], stumm: 1.2, schwach: 2.3, wurzel: 0.4, wund: 4.5, bann: 3.1 });
   });
 
+  it('2 gegen 2: vier Pinguine passen durchs Gateway und kommen beim Gast an', () => {
+    const spieler = ['Anna', 'Bert', 'Cleo', 'Dirk'].map((name) => ({ name, figur: 'basis', bot: false }));
+    const w = erzeugeWelt(9, spieler);
+    const bots = w.helden.map(() => neuerBot(w));
+    let laengste = 0;
+    for (let t = 0; t < 420 && !w.ausgang; t += 1 / 30) {
+      bots.forEach((b, i) => botSchritt(w, w.helden[i]!, b, 1 / 30));
+      schritt(w, 1 / 30);
+      if (Math.round(t * 30) % 15 === 0) laengste = Math.max(laengste, packeWelt(w).length);
+    }
+    expect(laengste).toBeLessThanOrEqual(WERTE_MAX);
+    const g = erzeugeWelt(9, spieler);
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 3)).toBe(true);
+    expect(g.helden.map((h) => [h.stufe, h.kills, Math.round(h.hp)])).toEqual(w.helden.map((h) => [h.stufe, h.kills, Math.round(h.hp)]));
+    // Ein Funk aus einem Duell passt nicht auf eine Welt zu viert.
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(neu()), 3)).toBe(false);
+  });
+
+  it('2 gegen 2: der Gastgeber nimmt mehrere Gäste an, jeden nur für seinen Pinguin', () => {
+    const w = erzeugeWelt(9, ['Anna', 'Bert', 'Cleo', 'Dirk'].map((name, i) => ({ name, figur: 'basis', bot: false, fern: i > 0 && i < 3 })));
+    const gastgeber = new Gastgeber([1, 2], { funke: () => undefined });
+    gastgeber.empfange(w, 1, [3, 40, 0, 0, 0, 0, -1, 0], []);
+    gastgeber.empfange(w, 2, [-3, -40, 0, 0, 0, 0, -1, 0], []);
+    // Sitz 3 ist kein Gast (ein Bot): Sein Funk zählt nicht.
+    const d = { x: w.helden[3]!.x, z: w.helden[3]!.z };
+    gastgeber.empfange(w, 3, [0, 0, 0, 0, 0, 0, -1, 0], []);
+    for (let i = 0; i < 30; i += 1) gastgeber.vorSchritt(w, 1 / 30);
+    expect(w.helden[1]!.z).toBeCloseTo(40, 0);
+    expect(w.helden[2]!.z).toBeCloseTo(-40, 0);
+    expect({ x: w.helden[3]!.x, z: w.helden[3]!.z }).toEqual(d);
+  });
+
   it('der Gast kauft per Befehl, und der Gastgeber prüft Ort und Münzen', () => {
     const w = neu(true);
     const funk: number[][][] = [];

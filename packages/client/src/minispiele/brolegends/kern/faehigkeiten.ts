@@ -2,7 +2,7 @@
  * BroLegends: die Fähigkeiten (Tom, 08.12.2026).
  *
  * Es gibt keine Champions. Jeder Pinguin hat drei Plätze — normal, mittel,
- * Ult — und wählt je Platz eine von fünf Fähigkeiten. Einmal gewählt, bleibt
+ * Ult — und wählt je Platz eine von fünf Fähigkeiten (mittel: sechs). Einmal gewählt, bleibt
  * sie; weitere Punkte heben ihren Rang (bis 3). Neun Stufen, neun Punkte:
  * Auf Stufe 9 ist alles ausgebaut, die Reihenfolge entscheidet jeder selbst.
  */
@@ -73,6 +73,7 @@ export const FAEHIGKEITEN: readonly Faehigkeit[] = [
   { id: 'frostschock', name: 'Frostschock', platz: 1, zielart: 'einheit', reichweite: 7, radius: 0, abkling: [13, 12, 11], schaden: [60, 90, 120], wert: [1.0, 1.3, 1.6], text: 'Friert einen Gegner ein: {w} s betäubt und {s} Schaden. Kombo: Riesenbrocken und Lawine treffen Gefrorene härter.', zeichen: '🧊', farbe: '#8fb8ff', setzt: ['betaeubt', 'gefroren'] },
   { id: 'maulsperre', name: 'Maulsperre', platz: 1, zielart: 'punkt', reichweite: 9.5, radius: 3, abkling: [15, 14, 13], schaden: [50, 75, 100], wert: [1.8, 2.2, 2.6], text: 'Ein Schrei, der die Schnäbel zufrieren lässt: {s} Schaden im Feld, und Getroffene sind {w} s stumm — keine Fähigkeiten.', zeichen: '🤐', farbe: '#d59bff', setzt: ['stumm'] },
   { id: 'spiegeleis', name: 'Spiegeleis', platz: 1, zielart: 'sofort', reichweite: 0, radius: 0, abkling: [18, 16, 14], schaden: [60, 90, 120], wert: [3, 3.5, 4], text: 'Ein Panzer aus Spiegeleis für {w} s: Die nächste gegnerische Fähigkeit prallt ab, und du heilst dich dabei um {s}.', zeichen: '🪞', farbe: '#e8f7ff', setzt: ['bann'] },
+  { id: 'rutscher', name: 'Pinguin-Rutscher', platz: 1, zielart: 'richtung', reichweite: 10, radius: 0, abkling: [16, 15, 14], schaden: [90, 130, 170], wert: [0.6, 0.8, 1], text: 'Wirf dich auf den Bauch und schlittere bis zu 4 s, schneller als du läufst; mit dem Stick lenkst du. Krachst du in einen Gegner: {s} Rammschaden und {w} s betäubt. Noch einmal tippen: aufstehen.', zeichen: '🐧', farbe: '#9ad0ff', setzt: ['betaeubt'] },
   { id: 'brocken', name: 'Riesenbrocken', platz: 2, zielart: 'punkt', reichweite: 12, radius: 4.5, abkling: [50, 45, 40], schaden: [300, 420, 540], wert: [0.6, 0.6, 0.6], text: 'Schleudert einen riesigen Eisbrocken: Nach kurzem Flug {s} Schaden im ganzen Feld und {w} s betäubt. Gefrorene nehmen 35 % mehr.', zeichen: '☄️', farbe: '#ffd166', setzt: ['betaeubt'] },
   { id: 'lawine', name: 'Lawine', platz: 2, zielart: 'richtung', reichweite: 16, radius: 0, abkling: [50, 45, 40], schaden: [240, 340, 440], wert: [4, 4, 4], text: 'Eine breite Lawine rollt los: {s} Schaden an allem auf dem Weg, Gegner werden {w} m mitgerissen. Gefrorene nehmen 35 % mehr.', zeichen: '🏔️', farbe: '#ffffff', setzt: [] },
   { id: 'kaiser', name: 'Kaiserpinguin', platz: 2, zielart: 'sofort', reichweite: 0, radius: 0, abkling: [55, 50, 45], schaden: [0, 0, 0], wert: [250, 400, 550], text: 'Du wächst 8 s lang zum Kaiserpinguin: {w} Schild, mehr Schaden und schnellere Würfe.', zeichen: '👑', farbe: '#ffe27a', setzt: [] },

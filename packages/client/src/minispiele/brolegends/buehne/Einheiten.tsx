@@ -83,7 +83,7 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
   const scholle = useRef<Mesh>(null);
   const phase = useRef(0);
   const atem = useRef(sitz * 1.7);
-  const farbe = TEAMFARBE[sitz as 0 | 1];
+  const farbe = TEAMFARBE[(sitz % 2) as 0 | 1];
 
   useFrame((_, dt) => {
     const h: Held = welt.current.helden[sitz]!;
@@ -207,8 +207,9 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
 export function Pinguine({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX.Element {
   return (
     <>
-      <Pinguin welt={welt} sitz={0} ich={ich} />
-      <Pinguin welt={welt} sitz={1} ich={ich} />
+      {welt.current.helden.map((h) => (
+        <Pinguin key={h.sitz} welt={welt} sitz={h.sitz} ich={ich} />
+      ))}
     </>
   );
 }
@@ -696,7 +697,7 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
       stelle.scale.set(Math.max(0.001, breit * f), dick, 1);
       stelle.updateMatrix();
       b.setMatrixAt(n, stelle.matrix);
-      b.setColorAt(n, e.team === 2 ? GELB : e.team === ich ? GRUEN : ROT);
+      b.setColorAt(n, e.team === 2 ? GELB : e.team === ich % 2 ? GRUEN : ROT);
       n += 1;
     };
     for (const h of w.helden) setze(h, 2.8, h.kaiserUhr > 0 ? 6.2 : 4.8, 0.34, true);

@@ -270,8 +270,8 @@ export const MODI: readonly Modus[] = [
   { spiel: 'maumau', name: 'Mau-Mau', kategorie: 'karten', min: 2, max: 5 },
   // Seit 06.12.2026 (Schnitt 6): online gegeneinander, Bots fährt das Gerät mit dem kleinsten Sitz.
   { spiel: 'kart', name: 'Pinguin-Kartrennen', kategorie: 'echtzeit', min: 1, max: 8 },
-  // Seit 08.12.2026: Pinguin-Duell auf zwei Lanes (docs/BROLEGENDS.md). Allein füllt ein Bot auf, den das eigene Gerät spielt.
-  { spiel: 'brolegends', name: 'BroLegends', bild: '/hub/banner-brolegends.webp', kategorie: 'echtzeit', min: 2, max: 2 },
+  // Seit 08.12.2026: Pinguin-Duell auf zwei Lanes, 1 gegen 1 oder 2 gegen 2 (docs/BROLEGENDS.md). Freie Plätze füllen Bots, die das Gerät des Gastgebers spielt.
+  { spiel: 'brolegends', name: 'BroLegends', bild: '/hub/banner-brolegends.webp', kategorie: 'echtzeit', min: 2, max: 4 },
   {
     spiel: 'kegeln',
     name: 'Pinguin-Kegeln',

@@ -14,13 +14,13 @@
  * je Sekunde für die Anzeigen.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, ZUSTAENDE, type Zustand, beschreibe, faehigkeit, optionen, reichweiteWort } from './kern/faehigkeiten';
 import { WAREN, WAREN_STUFEN, warenPreis, warenText } from './kern/laden';
 import { abstand } from './kern/karte';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
-import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, teamKills, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
 import stil from './brolegends.module.css';
@@ -44,8 +44,8 @@ const ZIEH_VOLL = 78;
 const zeit = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Bildschirmrichtung → Weltrichtung: Team 0 schaut nach +z, Team 1 nach −z (Buehne.tsx, Kamera). */
-function zuWelt(ich: number, dx: number, dy: number): [number, number] {
-  return ich === 0 ? [-dx, -dy] : [dx, dy];
+function zuWelt(team: number, dx: number, dy: number): [number, number] {
+  return team === 0 ? [-dx, -dy] : [dx, dy];
 }
 
 interface Ansage {
@@ -88,6 +88,8 @@ export function Spielbild({
   const gelesen = useRef(0);
   const pfadGezeigt = useRef(false);
 
+  /** Team = Sitz % 2: im 2 gegen 2 spielen die Sitze 0 und 2 gegen 1 und 3. */
+  const team = ich % 2;
   const held = (): Held => welt.current.helden[ich]!;
 
   // ---- Takt: Welt weiterrechnen, Tastatur lesen -----------------------------------------------------------
@@ -102,7 +104,7 @@ export function Spielbild({
         if (!stick.current) {
           const dx = (t.has('d') || t.has('arrowright') ? 1 : 0) - (t.has('a') || t.has('arrowleft') ? 1 : 0);
           const dy = (t.has('s') || t.has('arrowdown') ? 1 : 0) - (t.has('w') || t.has('arrowup') ? 1 : 0);
-          const [bx, bz] = zuWelt(ich, dx, dy);
+          const [bx, bz] = zuWelt(team, dx, dy);
           const n = Math.hypot(bx, bz) || 1;
           const e = welt.current.helden[ich]!.eingabe;
           e.bx = bx / n;
@@ -127,12 +129,13 @@ export function Spielbild({
         const sage = (text: string, farbe = '#ffffff'): void => void neu.push({ nr: e.nr, text, farbe });
         if (e.art === E.heldTod) {
           const opfer = w.helden[e.a]!;
-          if (e.a === ich) sage(e.b === 1 ? `${w.helden[1 - ich]!.name} hat dich erwischt` : 'Du bist gefallen', '#ff8a7a');
-          else sage(e.b === 1 ? `Du hast ${opfer.name} erledigt!` : `${opfer.name} ist gefallen`, '#ffe27a');
-        } else if (e.art === E.turmFall) sage(e.b === ich ? 'Dein Turm ist gefallen' : 'Gegnerischer Turm zerstört!', e.b === ich ? '#ff8a7a' : '#ffe27a');
+          if (e.a === ich) sage(e.b === 1 ? 'Du wurdest erwischt' : 'Du bist gefallen', '#ff8a7a');
+          else if (opfer.team === team) sage(`${opfer.name} ist gefallen`, '#ff8a7a');
+          else sage(e.b === 1 ? `${opfer.name} erledigt!` : `${opfer.name} ist gefallen`, '#ffe27a');
+        } else if (e.art === E.turmFall) sage(e.b === team ? 'Dein Turm ist gefallen' : 'Gegnerischer Turm zerstört!', e.b === team ? '#ff8a7a' : '#ffe27a');
         else if (e.art === E.drache) sage('Der Eisdrache ist erwacht', '#c9b8ff');
-        else if (e.art === E.monsterTod && e.a === 4) sage(e.b === ich ? 'Drachenfeuer: mehr Schaden und Leben!' : 'Der Gegner hat den Drachen erlegt', e.b === ich ? '#ffe27a' : '#ff8a7a');
-        else if (e.art === E.geblockt) sage(e.a === ich ? 'Abgeprallt!' : 'Spiegeleis: abgeprallt', e.a === ich ? '#e8f7ff' : '#ff8a7a');
+        else if (e.art === E.monsterTod && e.a === 4) sage(e.b === team ? 'Drachenfeuer: mehr Schaden und Leben!' : 'Der Gegner hat den Drachen erlegt', e.b === team ? '#ffe27a' : '#ff8a7a');
+        else if (e.art === E.geblockt) sage(e.a === ich ? 'Abgeprallt!' : 'Spiegeleis: abgeprallt', w.helden[e.a]?.team === team ? '#e8f7ff' : '#ff8a7a');
         else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(e.b === PLATZ_AB[1] ? 'Stufe 3: mittlere Fähigkeit frei' : e.b === PLATZ_AB[2] ? 'Stufe 5: Ult frei' : `Stufe ${e.b}`, '#ffe27a');
       }
       if (neu.length > 0) setAnsagen((a) => [...a, ...neu].slice(-3));
@@ -168,7 +171,7 @@ export function Spielbild({
     const h = held();
     let best: Einheit | null = null;
     let bestD = Infinity;
-    for (const e of ziele(welt.current, ich as 0 | 1, false)) {
+    for (const e of ziele(welt.current, team as 0 | 1, false)) {
       if (istBau(e) || istMauer(e)) continue;
       if (abstand(h.x, h.z, e.x, e.z) > f.reichweite + e.r + 1) continue;
       // Ein Monster, das friedlich in seinem Lager sitzt, ist kein Vorschlag: Sonst flog der Blitz von der Lane
@@ -224,6 +227,11 @@ export function Spielbild({
       else wirf(platz, { x: z.x, z: z.z, id: z.ziel });
       return;
     }
+    // Rutscht schon: Der Knopf lässt aufstehen.
+    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'rutscher' && h.rutschUhr > 0) {
+      wirf(platz, { x: h.x, z: h.z, id: -1 });
+      return;
+    }
     // Eisloch schon offen: Der Knopf springt zurück, ohne Zielhilfe.
     if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && h.ankerUhr > 0 && wurfBereit(h, platz)) {
       wirf(platz, { x: h.x, z: h.z, id: -1 });
@@ -253,7 +261,7 @@ export function Spielbild({
       }
       let best: Einheit | null = null;
       let bestD = 2.8;
-      for (const e of ziele(w, ich as 0 | 1, true)) {
+      for (const e of ziele(w, team as 0 | 1, true)) {
         const d = abstand(x, z, e.x, e.z) - e.r;
         if (d < bestD) {
           bestD = d;
@@ -284,6 +292,7 @@ export function Spielbild({
       // Mit offenem Eisloch gibt es nichts zu zielen: Loslassen springt zurück (knopfTipp).
       const hh = held();
       if (faehigkeit(g.platz, hh.wahl[g.platz]!)?.id === 'eisloch' && hh.ankerUhr > 0) return;
+      if (hh.rutschUhr > 0) return;
       const f = zielAuf(g.platz);
       if (!f || f.zielart === 'sofort') {
         zug.current = null;
@@ -294,7 +303,7 @@ export function Spielbild({
     }
     const h = held();
     const z = zielhilfe.current;
-    const [wx, wz] = zuWelt(ich, dx / (d || 1), dy / (d || 1));
+    const [wx, wz] = zuWelt(team, dx / (d || 1), dy / (d || 1));
     const weit = Math.min(1, d / ZIEH_VOLL) * z.reichweite;
     z.x = h.x + wx * weit;
     z.z = h.z + wz * weit;
@@ -333,7 +342,7 @@ export function Spielbild({
       dx = (dx / d) * STICK_RADIUS;
       dy = (dy / d) * STICK_RADIUS;
     }
-    const [bx, bz] = zuWelt(ich, dx / STICK_RADIUS, dy / STICK_RADIUS);
+    const [bx, bz] = zuWelt(team, dx / STICK_RADIUS, dy / STICK_RADIUS);
     const ein = held().eingabe;
     ein.bx = bx;
     ein.bz = bz;
@@ -385,7 +394,8 @@ export function Spielbild({
   // ---- Bild --------------------------------------------------------------------------------------------------
   const w = welt.current;
   const h = held();
-  const gegner = w.helden[1 - ich]!;
+  const gegnerListe = w.helden.filter((x) => x.team !== team);
+  const zuViert = w.helden.length > 2;
   const offen = ladenOffen(h);
   const kaufbar = offen && h.waren.some((st) => st < WAREN_STUFEN && h.muenzen >= warenPreis(st));
   const meine = zustaende(h);
@@ -399,60 +409,59 @@ export function Spielbild({
 
       {/* Kopf: Kills, Zeit, Stufen */}
       <div className={stil.kopf}>
-        <span className={stil.seite} style={{ color: TEAMFARBE[ich as 0 | 1] }}>
-          <b>{h.kills}</b>
-          <small>
-            {h.name} · St. {h.stufe}
-          </small>
+        <span className={stil.seite} style={{ color: TEAMFARBE[team as 0 | 1] }}>
+          <b>{teamKills(w, team)}</b>
+          <small>{zuViert ? `Dein Team · St. ${h.stufe}` : `${h.name} · St. ${h.stufe}`}</small>
         </span>
         <span className={stil.uhr}>
           {zeit(w.zeit)}
           <small>bis {w.killZiel} Kills</small>
         </span>
-        <span className={stil.seite} style={{ color: TEAMFARBE[(1 - ich) as 0 | 1] }}>
-          <b>{gegner.kills}</b>
-          <small>
-            {gegner.name} · St. {gegner.stufe}
-          </small>
+        <span className={stil.seite} style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>
+          <b>{teamKills(w, 1 - team)}</b>
+          <small>{zuViert ? 'Gegner' : `${gegnerListe[0]!.name} · St. ${gegnerListe[0]!.stufe}`}</small>
         </span>
       </div>
 
       {/* Infokarte: immer zu sehen, was der Gegner hat (Tom, 08.12.2026). Antippen zeigt beide Pinguine im Ganzen. */}
-      <button type="button" className={stil.gegner} onClick={() => setInfo(true)} aria-label={`Was ${gegner.name} hat`}>
-        <span className={stil.gegnerlp}>
-          <i style={{ width: `${(Math.max(0, gegner.hp) / gegner.maxHp) * 100}%` }} />
-        </span>
-        <span className={stil.gegnerzeile}>
-          {[0, 1, 2].map((platz) => {
-            const f = faehigkeit(platz, gegner.wahl[platz]!);
-            return (
-              <em key={platz} data-leer={f ? undefined : ''} data-ab={f && gegner.abkling[platz]! > 0 ? '' : undefined}>
-                {f ? f.zeichen : '·'}
-                {f && <sub>{gegner.rang[platz]}</sub>}
-              </em>
-            );
-          })}
-          <u />
-          {WAREN.map((ware, i) =>
-            gegner.waren[i]! > 0 ? (
-              <em key={ware.id}>
-                {ware.zeichen}
-                <sub>{gegner.waren[i]}</sub>
-              </em>
-            ) : null,
-          )}
-          {gegner.waren.every((x) => x === 0) && <small>noch nichts gekauft</small>}
-        </span>
-        {zustaende(gegner).length > 0 && !gegner.tot && (
-          <span className={stil.gegnerzeile}>
-            {zustaende(gegner).map((z) => (
-              <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? gegner.bann : gegner[z]} />
-            ))}
+      <button type="button" className={stil.gegner} onClick={() => setInfo(true)} aria-label="Was die Gegner haben">
+        {gegnerListe.map((gegner) => (
+          <span key={gegner.sitz} className={stil.gegnerblock} data-tot={gegner.tot ? '' : undefined}>
+            <span className={stil.gegnerlp}>
+              <i style={{ width: `${(Math.max(0, gegner.hp) / gegner.maxHp) * 100}%` }} />
+            </span>
+            <span className={stil.gegnerzeile}>
+              {zuViert && (
+                <small>
+                  {gegner.name} {gegner.stufe}
+                </small>
+              )}
+              {[0, 1, 2].map((platz) => {
+                const f = faehigkeit(platz, gegner.wahl[platz]!);
+                return (
+                  <em key={platz} data-leer={f ? undefined : ''} data-ab={f && gegner.abkling[platz]! > 0 ? '' : undefined}>
+                    {f ? f.zeichen : '·'}
+                    {f && <sub>{gegner.rang[platz]}</sub>}
+                  </em>
+                );
+              })}
+              <u />
+              {WAREN.map((ware, i) =>
+                gegner.waren[i]! > 0 ? (
+                  <em key={ware.id}>
+                    {ware.zeichen}
+                    <sub>{gegner.waren[i]}</sub>
+                  </em>
+                ) : null,
+              )}
+              {!zuViert && gegner.waren.every((x) => x === 0) && <small>noch nichts gekauft</small>}
+              {!gegner.tot && zustaende(gegner).map((z) => <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? gegner.bann : gegner[z]} />)}
+            </span>
           </span>
-        )}
+        ))}
       </button>
 
-      <Minikarte welt={welt} ich={ich} />
+      <Minikarte welt={welt} team={team} />
 
       <div className={stil.ansagen} aria-live="polite">
         {ansagen.map((a) => (
@@ -597,7 +606,7 @@ export function Spielbild({
 
       {pfad && laeuft && !w.ausgang && <Pfad held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
       {laden && laeuft && !w.ausgang && <Laden held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onZu={() => setLaden(false)} />}
-      {info && laeuft && !w.ausgang && <Infokarte ich={h} gegner={gegner} onZu={() => setInfo(false)} />}
+      {info && laeuft && !w.ausgang && <Infokarte ich={h} alle={w.helden} onZu={() => setInfo(false)} />}
 
       {children}
     </div>
@@ -756,7 +765,7 @@ function Laden({ held, offen, onKaufe, onZu }: { held: Held; offen: boolean; onK
 }
 
 /** Beide Pinguine nebeneinander: Fähigkeiten, Ausrüstung, Werte — damit man weiß, wogegen man spielt. */
-function Infokarte({ ich, gegner, onZu }: { ich: Held; gegner: Held; onZu: () => void }): React.JSX.Element {
+function Infokarte({ ich, alle, onZu }: { ich: Held; alle: readonly Held[]; onZu: () => void }): React.JSX.Element {
   const spalte = (h: Held, titel: string): React.JSX.Element => (
     <section className={stil.infospalte} style={{ '--farbe': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
       <h3>
@@ -801,15 +810,16 @@ function Infokarte({ ich, gegner, onZu }: { ich: Held; gegner: Held; onZu: () =>
       <header>
         <div>
           <h2>Wer hat was?</h2>
-          <p>Fähigkeiten, Ausrüstung und Werte beider Pinguine.</p>
+          <p>Fähigkeiten, Ausrüstung und Werte aller Pinguine.</p>
         </div>
         <button type="button" onClick={onZu} aria-label="Infokarte schließen">
           ✕
         </button>
       </header>
       <div className={stil.infopaar}>
-        {spalte(gegner, gegner.name)}
-        {spalte(ich, 'Du')}
+        {/* Erst die Gegner, dann das eigene Team. */}
+        {alle.filter((x) => x.team !== ich.team).map((x) => <React.Fragment key={x.sitz}>{spalte(x, x.name)}</React.Fragment>)}
+        {alle.filter((x) => x.team === ich.team).map((x) => <React.Fragment key={x.sitz}>{spalte(x, x === ich ? 'Du' : x.name)}</React.Fragment>)}
       </div>
     </div>
   );
@@ -822,7 +832,7 @@ function Infokarte({ ich, gegner, onZu }: { ich: Held; gegner: Held; onZu: () =>
 const MINI_B = 92;
 const MINI_H = 184;
 
-function Minikarte({ welt, ich }: { welt: React.RefObject<Welt>; ich: number }): React.JSX.Element {
+function Minikarte({ welt, team }: { welt: React.RefObject<Welt>; team: number }): React.JSX.Element {
   const leinwand = useRef<HTMLCanvasElement>(null);
   const grund = useMemo(() => {
     const c = document.createElement('canvas');
@@ -870,5 +880,5 @@ function Minikarte({ welt, ich }: { welt: React.RefObject<Welt>; ich: number }):
     return () => clearInterval(t);
   }, [grund, welt]);
   // Team 0 sieht die Welt von der anderen Seite (Kamera): die Karte dreht sich mit, damit „oben“ der Gegner ist.
-  return <canvas ref={leinwand} className={stil.mini} width={MINI_B * 2} height={MINI_H * 2} style={{ width: MINI_B, height: MINI_H, transform: ich === 0 ? 'rotate(180deg)' : undefined }} aria-hidden="true" data-welt={`${BILD_X}x${BILD_Z}`} />;
+  return <canvas ref={leinwand} className={stil.mini} width={MINI_B * 2} height={MINI_H * 2} style={{ width: MINI_B, height: MINI_H, transform: team === 0 ? 'rotate(180deg)' : undefined }} aria-hidden="true" data-welt={`${BILD_X}x${BILD_Z}`} />;
 }

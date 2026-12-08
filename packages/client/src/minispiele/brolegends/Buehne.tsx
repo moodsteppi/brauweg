@@ -30,7 +30,7 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
   const erst = useRef(true);
   useFrame((_, dt) => {
     const h = welt.current.helden[ich]!;
-    const vor = ich === 0 ? 1 : -1;
+    const vor = h.team === 0 ? 1 : -1;
     // Im Querformat (Rechner) näher heran: Dort ist das Bild breit genug.
     const hochkant = groesse.height > groesse.width;
     const hoch = hochkant ? 30 : 22;
