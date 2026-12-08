@@ -181,16 +181,21 @@ describe('BroLegends: Fähigkeiten', () => {
   });
 
   it('das Glutfeld heilt den, der es geworfen hat', () => {
-    const w = neu();
-    const a = w.helden[0];
-    a.x = 0;
-    a.z = -30;
-    lerne(w, a, 0, 1);
-    a.hp = 300;
-    wirke(w, a, 0, { x: 0, z: -29, id: -1 });
-    laufe(w, 2);
-    // 12 je Sekunde auf Rang 1, dazu die kleine Erholung von selbst: nach 2 s gut 20 mehr.
-    expect(a.hp).toBeGreaterThan(320);
+    // Zwei gleiche Welten, einmal mit Feld: Der Unterschied ist die Heilung des Felds, unabhängig von der Erholung von selbst.
+    const hp = (mitFeld: boolean): number => {
+      const w = neu();
+      const a = w.helden[0];
+      a.x = 0;
+      a.z = -30;
+      lerne(w, a, 0, 1);
+      a.hp = 300;
+      if (mitFeld) wirke(w, a, 0, { x: 0, z: -29, id: -1 });
+      laufe(w, 2);
+      return a.hp;
+    };
+    // 12 je Sekunde auf Rang 1, zwei Sekunden lang.
+    expect(hp(true) - hp(false)).toBeGreaterThan(20);
+    expect(hp(true) - hp(false)).toBeLessThan(28);
   });
 
   it('die Eiswand steht 30 s, versperrt den Weg und lässt sich kaputt schlagen', () => {
