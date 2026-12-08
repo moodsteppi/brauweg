@@ -29,7 +29,7 @@ import { NeutralToneMapping, PerspectiveCamera } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, SPAETSOMMER, WOLKENTAG } from './buehne/Glanzlicht';
 import { ABEND } from './buehne/abend';
 import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
@@ -154,7 +154,8 @@ export function KartBuehne({
   // Nacht gibt es bisher nur im Burghof: als eigene Spielart „Burghof bei Nacht“ (in der Lobby die Tageszeit
   // unter der Burghof-Kachel) oder auf der Probe-Seite mit `?abend` (abend.ts).
   const nacht = ABEND || !!strecke.plan.nacht;
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : nacht ? BURG_ABEND : LANDLUFT;
+  const hof = strecke.plan.welt === 'hof';
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : nacht ? BURG_ABEND : LANDLUFT;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (

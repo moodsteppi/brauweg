@@ -136,6 +136,24 @@ export const BERGLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { farbe: '#dba491',
 export const LANDLUFT = mitProbe({ ...GOLDENE_STUNDE, dunst: { ...GOLDENE_STUNDE.dunst, von: 190, bis: 760 } });
 
 /**
+ * Sofies Bauernhof (08.12.2026): Spätsommer-Nachmittag, wie mit Robin abgesprochen — nicht die goldene Stunde
+ * der anderen Karten. Die Sonne steht noch hoch genug, dass die Scheune kurze, satte Schatten wirft, das Licht
+ * ist warmgelb statt orange, der Himmel klar blau mit hellem, leicht goldenem Dunst am Horizont (Erntestaub).
+ * Ohne das wirkte der Hof wie am Abend: rosa Himmel über einem Maisfeld passt nicht zur Mittagspause der Kühe.
+ */
+export const SPAETSOMMER: Stimmung = mitProbe({
+  belichtung: 1.02,
+  sonne: { farbe: '#ffe2a8', staerke: 3.2, von: [-30, 42, 20] },
+  fuell: { farbe: '#b8cbe8', staerke: 0.55 },
+  halbkugel: { oben: '#cfe0f4', unten: '#5a6a36', staerke: 0.5 },
+  glanz: 0.5,
+  dunst: { farbe: '#e8dcb8', von: 200, bis: 780 },
+  himmel: { oben: '#3f74c8', mitte: '#8ab8e4', horizont: '#efe2bc', sonne: '#fff0c4', richtung: [-30, 26, 20] },
+  bloom: { staerke: 0.3, radius: 0.45, schwelle: 1.25 },
+  farbe: { saett: 1.12, kurve: 0.36, warm: 0.04, kuehl: 0.015, vignette: 0.3 },
+});
+
+/**
  * Burghof am Abend (Versuch `?abend`, Robin 07.12.2026): blaue Stunde statt goldener. Die Sonne ist gerade
  * weg und färbt nur noch den Horizont, das Licht kommt kühl vom Himmel — dagegen stehen warm die Laternen
  * und Fenster (`Abendlicht.tsx`). Der Dunst ist blau-violett und setzt früh ein: Er trennt Nah und Fern,
