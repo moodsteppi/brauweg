@@ -1,12 +1,13 @@
 /**
  * BroLegends, Bühne: was fliegt, liegt und aufblitzt — Geschosse, Felder
- * (Mauer, Sturm, Brocken), Ringe zu den Ereignissen der Welt und die
- * Zielhilfe unter dem Daumen.
+ * (Glut, Eisloch, Brocken, Wirbel), Eiswände, Ringe und Töne zu den
+ * Ereignissen der Welt und die Zielhilfe unter dem Daumen. Teilchen,
+ * Bodenzeichen und Blitze der Zauber setzt die Regie (Zauber.tsx).
  */
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, Color, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D } from 'three';
+import { AdditiveBlending, Color, ConeGeometry, DoubleSide, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D } from 'three';
 
 import { FAEHIGKEITEN, ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { abstand } from '../kern/karte';
@@ -14,6 +15,7 @@ import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichwe
 import { klang } from '../klang';
 import { TEAMFARBE, type Zielhilfe } from '../zielhilfe';
 import { zeige } from './sichtbar';
+import { zauberbild } from './zauberbilder';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -24,57 +26,112 @@ const farbe = new Color();
 // Geschosse
 // ---------------------------------------------------------------------------
 
-const GESCHOSS_MAX = 64;
+const GESCHOSS_MAX = 96;
 const GESCHOSS = {
   ball: { farbe: '#ffffff', gross: 0.32, hoch: 1.4 },
   pfeil: { farbe: '#bfe9ff', gross: 0.2, hoch: 1.0 },
   kugel: { farbe: '#ffb14a', gross: 0.34, hoch: 2.2 },
   zapfen: { farbe: '#7fe3ff', gross: 0.5, hoch: 1.2 },
   fisch: { farbe: '#ff9d4a', gross: 0.42, hoch: 1.3 },
-  lawine: { farbe: '#ffffff', gross: 2.3, hoch: 1.6 },
+  lawine: { farbe: '#ffffff', gross: 1.15, hoch: 1.1 },
   schnee: { farbe: '#f4fbff', gross: 0.62, hoch: 1.3 },
-  harpune: { farbe: '#7fe3ff', gross: 0.5, hoch: 1.5 },
+  harpune: { farbe: '#1fd6c4', gross: 1, hoch: 1.5 },
 } as const;
+/** Die Lawine ist eine Reihe rollender Schneebrocken: wo sie quer zur Richtung liegen, wie groß, wie hoch. */
+const LAWINE_BROCKEN = [
+  [-2.1, 0.75, 0],
+  [-1.1, 1, 0.5],
+  [0, 1.2, 0.2],
+  [1.1, 0.95, 0.6],
+  [2.1, 0.8, 0.1],
+  [-0.6, 0.7, -1.1],
+  [0.7, 0.75, -1.2],
+] as const;
 
 export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
   const netz = useRef<InstancedMesh>(null);
+  const speere = useRef<InstancedMesh>(null);
+  const spitze = useMemo(() => new ConeGeometry(0.2, 3.4, 6).rotateX(Math.PI / 2), []);
   useFrame((s) => {
     const m = netz.current;
-    if (!m) return;
-    const liste = welt.current.geschosse;
-    const n = Math.min(liste.length, GESCHOSS_MAX);
-    for (let i = 0; i < n; i += 1) {
-      const g = liste[i]!;
+    const sp = speere.current;
+    if (!m || !sp) return;
+    const t = s.clock.elapsedTime;
+    let n = 0;
+    let ns = 0;
+    for (const g of welt.current.geschosse) {
+      if (n >= GESCHOSS_MAX - LAWINE_BROCKEN.length) break;
       const k = GESCHOSS[g.art];
+      const rich = Math.atan2(g.dx, g.dz);
+      if (g.art === 'harpune') {
+        if (ns >= 8) continue;
+        stelle.position.set(g.x, k.hoch, g.z);
+        stelle.rotation.set(0, rich, t * 14);
+        stelle.scale.setScalar(1);
+        stelle.updateMatrix();
+        sp.setMatrixAt(ns, stelle.matrix);
+        ns += 1;
+        continue;
+      }
+      if (g.art === 'lawine') {
+        // Brocken an Brocken, jeder rollt in seinem Takt und hüpft ein wenig.
+        LAWINE_BROCKEN.forEach(([quer, gross, zurueck], j) => {
+          stelle.position.set(g.x + g.dz * quer + g.dx * zurueck, k.hoch * gross + Math.abs(Math.sin(t * 9 + j * 1.7)) * 0.5, g.z - g.dx * quer + g.dz * zurueck);
+          stelle.rotation.set(t * (7 + j), rich, j);
+          stelle.scale.setScalar(k.gross * gross);
+          stelle.updateMatrix();
+          m.setMatrixAt(n, stelle.matrix);
+          m.setColorAt(n, farbe.set(j % 2 === 0 ? '#ffffff' : '#dcefff'));
+          n += 1;
+        });
+        continue;
+      }
       stelle.position.set(g.x, k.hoch, g.z);
-      stelle.rotation.set(0, Math.atan2(g.dx, g.dz), g.art === 'lawine' ? s.clock.elapsedTime * 6 : 0);
-      // Zapfen und Fisch sind länglich; die Lawine ein breiter, flacher Wulst.
+      stelle.rotation.set(g.art === 'schnee' ? t * 12 : 0, rich, 0);
+      // Zapfen und Fisch sind länglich.
       if (g.art === 'zapfen' || g.art === 'fisch') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
-      else if (g.art === 'harpune') stelle.scale.set(k.gross * 0.55, k.gross * 0.55, k.gross * 6);
-      else if (g.art === 'lawine') stelle.scale.set(k.gross * 1.25, k.gross * 0.75, k.gross * 0.8);
       else stelle.scale.setScalar(k.gross);
       stelle.updateMatrix();
-      m.setMatrixAt(i, stelle.matrix);
-      m.setColorAt(i, farbe.set(k.farbe));
+      m.setMatrixAt(n, stelle.matrix);
+      m.setColorAt(n, farbe.set(k.farbe));
+      n += 1;
     }
     m.count = n;
+    sp.count = ns;
     m.instanceMatrix.needsUpdate = true;
+    sp.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={netz} args={[undefined, undefined, GESCHOSS_MAX]} frustumCulled={false}>
-      <icosahedronGeometry args={[1, 1]} />
-      <meshStandardMaterial emissive="#ffffff" emissiveIntensity={0.35} roughness={0.4} flatShading />
-    </instancedMesh>
+    <>
+      <instancedMesh ref={netz} args={[undefined, undefined, GESCHOSS_MAX]} frustumCulled={false}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial emissive="#ffffff" emissiveIntensity={0.35} roughness={0.4} flatShading />
+      </instancedMesh>
+      {/* Die Eisharpune: ein langer Speer aus Eis, der sich um seine Achse dreht. */}
+      <instancedMesh ref={speere} args={[spitze, undefined, 8]} frustumCulled={false}>
+        <meshStandardMaterial color="#d9fffb" emissive="#1fd6c4" emissiveIntensity={0.9} roughness={0.15} flatShading />
+      </instancedMesh>
+    </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Felder: Glutfeld, Riesenbrocken, Eisloch
+// Felder: Glutfeld, Riesenbrocken, Eisloch, Eiswirbel
 // ---------------------------------------------------------------------------
 
 const FELDER_MAX = 8;
+const WIRBEL_STUFEN = [
+  [0.2, 1, 0.75],
+  [1.4, 0.8, 0.55],
+  [2.7, 0.6, 0.45],
+  [4, 0.42, 0.35],
+] as const;
 
+/**
+ * Was am Boden liegt und bleibt. Hier stehen nur die festen Teile — die Glut, das Wasser im Loch, der fallende
+ * Brocken, die Scheiben des Wirbels. Flammen, Funken, Tropfen und Flocken dazu setzt die Regie (Zauber.tsx).
+ */
 export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
   const gruppen = useRef<(Group | null)[]>([]);
   const feuer = useRef<(Group | null)[]>([]);
@@ -82,9 +139,12 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
   const anker = useRef<(Group | null)[]>([]);
   const wirbel = useRef<(Group | null)[]>([]);
   const steine = useRef<(Mesh | null)[]>([]);
+  const schatten = useRef<(Mesh | null)[]>([]);
   const ringe = useRef<(Mesh | null)[]>([]);
+  const strudel = useRef<(Mesh | null)[]>([]);
   useFrame((s) => {
     const liste = welt.current.felder;
+    const t = s.clock.elapsedTime;
     for (let i = 0; i < FELDER_MAX; i += 1) {
       const g = gruppen.current[i];
       if (!g) continue;
@@ -95,35 +155,47 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
       const fe = feuer.current[i]!;
       const b = brocken.current[i]!;
       const a = anker.current[i]!;
+      const wi = wirbel.current[i]!;
       fe.visible = f.art === 'feuer';
       b.visible = f.art === 'brocken';
       a.visible = f.art === 'anker';
-      const wi = wirbel.current[i]!;
       wi.visible = f.art === 'wirbel';
       if (f.art === 'wirbel') {
-        // Der Wirbel dreht sich und atmet; am Ende fällt er in sich zusammen.
-        wi.rotation.y = -s.clock.elapsedTime * 5;
-        wi.scale.setScalar(f.r * Math.min(1, f.uhr / 0.4) * (0.94 + Math.sin(s.clock.elapsedTime * 9) * 0.06));
-        continue;
-      }
-      if (f.art === 'feuer') {
-        // Flammen lodern: jede Flamme atmet in ihrem eigenen Takt; am Ende sinkt das Feld zusammen.
-        const aus = Math.min(1, f.uhr / 0.4);
-        fe.scale.set(f.r, aus, f.r);
-        fe.children.forEach((k, j) => {
-          if (j > 0) k.scale.y = 0.7 + Math.abs(Math.sin(s.clock.elapsedTime * (5 + (j % 4)) + j)) * 0.9;
+        // Der Wirbel wächst auf, dreht sich Scheibe für Scheibe schneller und atmet.
+        const auf = Math.min(1, (f.dauer - f.uhr) / 0.3, f.uhr / 0.4);
+        wi.scale.set(f.r * auf, auf, f.r * auf);
+        wi.children.forEach((k, j) => {
+          if (j < WIRBEL_STUFEN.length) k.rotation.z = t * (5 + j * 2.5) + j;
+          else k.rotation.y = -t * 6;
         });
+      } else if (f.art === 'feuer') {
+        // Die Glut dreht sich träge und pulsiert; am Ende sinkt sie zusammen.
+        const aus = Math.min(1, f.uhr / 0.4, (f.dauer - f.uhr) / 0.2);
+        fe.scale.setScalar(f.r * aus);
+        fe.children[0]!.rotation.z = t * 0.5;
+        ((fe.children[1] as Mesh).material as MeshBasicMaterial).opacity = 0.28 + Math.sin(t * 7) * 0.12;
       } else if (f.art === 'brocken') {
         b.scale.setScalar(f.r);
+        const fall = f.uhr / f.dauer;
         const stein = steine.current[i];
-        // Der Brocken fällt, während der Ring am Boden zuläuft.
-        if (stein) stein.position.y = (f.uhr / f.dauer) * 26 + 0.4;
+        // Der Brocken stürzt und dreht sich, sein Schatten wächst ihm am Boden entgegen.
+        if (stein) {
+          stein.position.y = fall * 26 + 0.4;
+          stein.rotation.set(t * 5, t * 3, 0);
+        }
+        const sch = schatten.current[i];
+        if (sch) {
+          sch.scale.setScalar(0.25 + (1 - fall) * 0.6);
+          (sch.material as MeshBasicMaterial).opacity = 0.15 + (1 - fall) * 0.4;
+        }
       } else {
         const ring = ringe.current[i];
         if (ring) {
-          ring.rotation.z = s.clock.elapsedTime * 1.5;
+          ring.rotation.z = t * 1.5;
           (ring.material as MeshBasicMaterial).color.set(TEAMFARBE[f.team]);
         }
+        const st = strudel.current[i];
+        if (st) st.rotation.z = -t * 2.4;
       }
     }
   });
@@ -137,71 +209,77 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
             gruppen.current[i] = g;
           }}
         >
+          {/* Glutfeld: verkohlte Kruste mit glühenden Rissen, darüber ein Schein. */}
           <group
             ref={(g) => {
               feuer.current[i] = g;
             }}
           >
-            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
-              <circleGeometry args={[1, 40]} />
-              <meshBasicMaterial color="#ff5a1f" transparent opacity={0.5} depthWrite={false} />
+            <mesh rotation-x={-Math.PI / 2} position-y={0.09} scale={2.1}>
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial map={zauberbild('glutkreis')} transparent depthWrite={false} />
             </mesh>
-            {Array.from({ length: 16 }, (_, j) => {
-              const w = j * 2.4;
-              const d = 0.18 + (j % 5) * 0.17;
-              return (
-                <mesh key={j} position={[Math.cos(w) * d, 0.5, Math.sin(w) * d]}>
-                  <coneGeometry args={[0.11, 1, 6]} />
-                  <meshBasicMaterial color={j % 3 === 0 ? '#ffe066' : j % 3 === 1 ? '#ff9a2e' : '#ff5a1f'} transparent opacity={0.9} />
-                </mesh>
-              );
-            })}
+            <mesh rotation-x={-Math.PI / 2} position-y={0.11}>
+              <circleGeometry args={[0.8, 32]} />
+              <meshBasicMaterial color="#ffb13a" transparent opacity={0.3} depthWrite={false} />
+            </mesh>
           </group>
+          {/* Riesenbrocken: Schatten am Boden, darüber der stürzende Eisklotz. */}
           <group
             ref={(g) => {
               brocken.current[i] = g;
             }}
           >
-            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
-              <ringGeometry args={[0.9, 1, 48]} />
-              <meshBasicMaterial color="#ffb14a" transparent opacity={0.9} depthWrite={false} />
-            </mesh>
-            <mesh rotation-x={-Math.PI / 2} position-y={0.07}>
+            <mesh
+              rotation-x={-Math.PI / 2}
+              position-y={0.07}
+              ref={(m) => {
+                schatten.current[i] = m;
+              }}
+            >
               <circleGeometry args={[1, 40]} />
-              <meshBasicMaterial color="#ff7a2a" transparent opacity={0.22} depthWrite={false} />
+              <meshBasicMaterial color="#0b2440" transparent opacity={0.3} depthWrite={false} />
+            </mesh>
+            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
+              <ringGeometry args={[0.93, 1, 56]} />
+              <meshBasicMaterial color="#ff8a1f" transparent opacity={0.95} depthWrite={false} />
             </mesh>
             <mesh
               ref={(m) => {
                 steine.current[i] = m;
               }}
-              scale={0.45}
+              scale={[0.5, 0.62, 0.5]}
             >
               <icosahedronGeometry args={[1, 0]} />
-              <meshStandardMaterial color="#d8f1ff" flatShading roughness={0.3} />
+              <meshStandardMaterial color="#d8f1ff" emissive="#58b4f0" emissiveIntensity={0.35} flatShading roughness={0.25} />
             </mesh>
           </group>
-          {/* Eiswirbel: ein Kranz aus Eissplittern, der um den Pinguin jagt. */}
+          {/* Eiswirbel: vier Scheiben übereinander, nach oben enger — ein Sturm, der um den Pinguin steht. */}
           <group
             ref={(g) => {
               wirbel.current[i] = g;
             }}
           >
-            <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
-              <ringGeometry args={[0.55, 1, 48]} />
-              <meshBasicMaterial color="#a9e4ff" transparent opacity={0.28} depthWrite={false} />
-            </mesh>
-            {Array.from({ length: 14 }, (_, j) => {
-              const w = (j / 14) * Math.PI * 2;
-              const d = 0.6 + (j % 3) * 0.17;
-              return (
-                <mesh key={j} position={[Math.cos(w) * d, 0.25 + (j % 4) * 0.12, Math.sin(w) * d]} rotation={[0.5, -w, 0.9]} scale={[0.05, 0.16, 0.05]}>
-                  <octahedronGeometry args={[1, 0]} />
-                  <meshStandardMaterial color="#e8f7ff" emissive="#7fd6ff" emissiveIntensity={0.6} flatShading />
-                </mesh>
-              );
-            })}
+            {WIRBEL_STUFEN.map(([hoch, breit, deck], j) => (
+              <mesh key={j} rotation-x={-Math.PI / 2} position-y={hoch} scale={breit * 2}>
+                <planeGeometry args={[1, 1]} />
+                <meshBasicMaterial map={zauberbild('strudel')} color={j === 0 ? '#58b4f0' : '#ffffff'} transparent opacity={deck} depthWrite={false} side={DoubleSide} />
+              </mesh>
+            ))}
+            <group>
+              {Array.from({ length: 14 }, (_, j) => {
+                const w = (j / 14) * Math.PI * 2;
+                const d = 0.6 + (j % 3) * 0.17;
+                return (
+                  <mesh key={j} position={[Math.cos(w) * d, 0.4 + (j % 5) * 0.7, Math.sin(w) * d]} rotation={[0.5, -w, 0.9]} scale={[0.05, 0.2, 0.05]}>
+                    <octahedronGeometry args={[1, 0]} />
+                    <meshStandardMaterial color="#e8f7ff" emissive="#58b4f0" emissiveIntensity={0.7} flatShading />
+                  </mesh>
+                );
+              })}
+            </group>
           </group>
-          {/* Eisloch: dunkles Wasser im Eis, darum ein Ring in Teamfarbe — beide sehen, wohin der andere zurückkann. */}
+          {/* Eisloch: dunkles Wasser, in dem es strudelt, ein Rand aus Eis und ein Ring in Teamfarbe — beide sehen, wohin der andere zurückkann. */}
           <group
             ref={(g) => {
               anker.current[i] = g;
@@ -211,8 +289,19 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
               <circleGeometry args={[1.1, 28]} />
               <meshBasicMaterial color="#0d3558" />
             </mesh>
-            <mesh rotation-x={-Math.PI / 2} position-y={0.075}>
-              <ringGeometry args={[1.1, 1.3, 28]} />
+            <mesh
+              rotation-x={-Math.PI / 2}
+              position-y={0.08}
+              scale={2.1}
+              ref={(m) => {
+                strudel.current[i] = m;
+              }}
+            >
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial map={zauberbild('strudel')} color="#8fd4ff" transparent opacity={0.7} depthWrite={false} />
+            </mesh>
+            <mesh rotation-x={-Math.PI / 2} position-y={0.085}>
+              <ringGeometry args={[1.1, 1.3, 9]} />
               <meshBasicMaterial color="#e8f7ff" />
             </mesh>
             <mesh
@@ -237,9 +326,12 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
 // ---------------------------------------------------------------------------
 
 const MAUERN_MAX = 6;
-const BLOECKE = 6;
+const BLOECKE = 9;
 
-/** Eiswände: Blöcke nebeneinander. Sie wachsen aus dem Boden, und mit dem Leben bröckeln die Blöcke von außen weg. */
+/**
+ * Eiswände: eine Reihe spitzer Kristalle, jeder ein wenig anders geneigt. Sie schießen aus dem Boden, und mit dem
+ * Leben bröckeln sie von außen weg.
+ */
 export function Mauern({ welt }: { welt: WeltRef }): React.JSX.Element {
   const gruppen = useRef<(Group | null)[]>([]);
   useFrame(() => {
@@ -253,13 +345,16 @@ export function Mauern({ welt }: { welt: WeltRef }): React.JSX.Element {
       g.position.set(m.x, 0, m.z);
       // Winkel der Längsachse → Drehung um Y (three dreht andersherum als die Achse gezählt wird).
       g.rotation.y = -m.rich;
-      const hoch = Math.min(1, (m.dauer - m.uhr) / 0.25, m.uhr / 0.4);
+      // Beim Wachsen schießen die Kristalle kurz über ihr Maß hinaus.
+      const alter = m.dauer - m.uhr;
+      const wuchs = alter < 0.2 ? (alter / 0.2) * 1.15 : alter < 0.35 ? 1.15 - (alter - 0.2) : 1;
+      const hoch = Math.min(Math.max(0.05, wuchs), m.uhr / 0.4 + 0.05);
       const heil = Math.max(0, m.hp / m.maxHp);
       g.children.forEach((b, j) => {
-        b.position.x = (-1 + (2 / (BLOECKE - 1)) * j) * (m.halb - 0.5);
-        // Je weniger Leben, desto niedriger die Blöcke — von den Rändern her.
+        b.position.x = (-1 + (2 / (BLOECKE - 1)) * j) * (m.halb - 0.4);
+        // Je weniger Leben, desto niedriger die Kristalle — von den Rändern her.
         const rand = Math.abs(j - (BLOECKE - 1) / 2) / ((BLOECKE - 1) / 2);
-        b.scale.y = Math.max(0.08, hoch * (0.35 + 0.65 * Math.min(1, heil * 1.6 - rand * 0.6 + 0.6))) * (m.treffer > 0 ? 1.06 : 1);
+        b.scale.y = Math.max(0.08, hoch * (0.35 + 0.65 * Math.min(1, heil * 1.6 - rand * 0.6 + 0.6))) * (m.treffer > 0 ? 1.08 : 1);
       });
     }
   });
@@ -274,9 +369,9 @@ export function Mauern({ welt }: { welt: WeltRef }): React.JSX.Element {
           }}
         >
           {Array.from({ length: BLOECKE }, (_, j) => (
-            <mesh key={j} rotation-y={j * 0.35}>
-              <boxGeometry args={[1.25, 5 + (j % 3) * 0.7, 1.3]} />
-              <meshStandardMaterial color="#c4ecff" transparent opacity={0.85} roughness={0.08} metalness={0.1} />
+            <mesh key={j} position-z={((j * 7) % 3) * 0.3 - 0.3} rotation={[((j * 5) % 4) * 0.08 - 0.12, j * 0.9, ((j * 3) % 5) * 0.09 - 0.18]}>
+              <cylinderGeometry args={[0.06, 0.62 + (j % 3) * 0.14, 7.6 + ((j * 4) % 5) * 0.9, 6]} />
+              <meshStandardMaterial color="#d2f1ff" emissive="#3f9fe8" emissiveIntensity={0.35} transparent opacity={0.9} roughness={0.08} metalness={0.15} flatShading />
             </mesh>
           ))}
         </group>
@@ -286,59 +381,8 @@ export function Mauern({ welt }: { welt: WeltRef }): React.JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
-// Blitze und Kombo-Marken
+// Kombo-Marken
 // ---------------------------------------------------------------------------
-
-interface Bolzen {
-  x: number;
-  z: number;
-  winkel: number;
-  lang: number;
-  alter: number;
-}
-
-/** Der Blitz: ein gleißender Strahl, der kurz steht und flackert. Gespeist aus dem Ereignis `E.blitz`. */
-export function Blitze({ welt }: { welt: WeltRef }): React.JSX.Element {
-  const netze = useRef<(Mesh | null)[]>([]);
-  const liste = useRef<Bolzen[]>([]);
-  const gelesen = useRef(0);
-  useFrame((_, dt) => {
-    for (const e of welt.current.ereignisse) {
-      if (e.nr <= gelesen.current) continue;
-      gelesen.current = e.nr;
-      if (e.art === E.blitz) liste.current.push({ x: e.x, z: e.z, winkel: e.a, lang: e.b, alter: 0 });
-    }
-    liste.current = liste.current.filter((b) => (b.alter += dt) < 0.28).slice(-3);
-    for (let i = 0; i < 3; i += 1) {
-      const m = netze.current[i];
-      if (!m) continue;
-      const b = liste.current[i];
-      m.visible = !!b;
-      if (!b) continue;
-      m.position.set(b.x + Math.sin(b.winkel) * (b.lang / 2), 1.3, b.z + Math.cos(b.winkel) * (b.lang / 2));
-      m.rotation.set(0, b.winkel, 0);
-      // Flackern: Die Dicke springt, bis der Strahl verglüht.
-      const dick = (1 - b.alter / 0.28) * (0.35 + Math.random() * 0.5);
-      m.scale.set(dick, dick, b.lang);
-    }
-  });
-  return (
-    <>
-      {[0, 1, 2].map((i) => (
-        <mesh
-          key={i}
-          visible={false}
-          ref={(m) => {
-            netze.current[i] = m;
-          }}
-        >
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial color="#fff9b0" transparent opacity={0.95} blending={AdditiveBlending} depthWrite={false} />
-        </mesh>
-      ))}
-    </>
-  );
-}
 
 const KOMBOMARKEN_MAX = 40;
 const MARKENFARBEN = new Map<Zustand, Color>();

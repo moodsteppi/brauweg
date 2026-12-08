@@ -13,6 +13,7 @@ import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.
 import type { Einheit, Held, Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
 import { zeige } from './sichtbar';
+import { zauberbild } from './zauberbilder';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -79,8 +80,9 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
   const koerper = useRef<Group>(null);
   const eis = useRef<Mesh>(null);
   const schild = useRef<Mesh>(null);
-  const krone = useRef<Mesh>(null);
-  const spiegel = useRef<Mesh>(null);
+  const krone = useRef<Group>(null);
+  const kreis = useRef<Mesh>(null);
+  const spiegel = useRef<Group>(null);
   const scholle = useRef<Mesh>(null);
   const phase = useRef(0);
   const atem = useRef(sitz * 1.7);
@@ -120,16 +122,26 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
       stelle(bl!, 3, X, schritt * 0.55);
       stelle(br!, 4, X, -schritt * 0.55);
     }
-    if (eis.current) eis.current.visible = h.betaeubt > 0;
+    // Der Eisblock nur, wenn er wirklich eingefroren ist (Frostschock); sonst kreisen Sterne um den Kopf (Zauber.tsx).
+    if (eis.current) eis.current.visible = h.betaeubt > 0 && h.gefroren > 0;
     if (schild.current) schild.current.visible = h.schild > 0;
     if (spiegel.current) {
       spiegel.current.visible = h.bann > 0;
-      spiegel.current.rotation.y += dt * 1.8;
+      spiegel.current.rotation.y += dt * 2.6;
+      // Die Scherben kippeln, jede in ihrem Takt: So blitzt immer eine andere auf.
+      spiegel.current.children.forEach((k, j) => {
+        k.rotation.z = Math.sin(atem.current * 2.2 + j * 1.3) * 0.35;
+      });
     }
     if (scholle.current) scholle.current.visible = h.wurzel > 0 && h.betaeubt <= 0;
     if (krone.current) {
       krone.current.visible = h.kaiserUhr > 0;
       krone.current.rotation.y += dt * 2;
+      krone.current.position.y = 5.3 + Math.sin(atem.current * 1.6) * 0.12;
+    }
+    if (kreis.current) {
+      kreis.current.visible = h.kaiserUhr > 0;
+      kreis.current.rotation.z += dt * 0.9;
     }
   });
 
@@ -162,27 +174,57 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
           </>
         )}
       </group>
-      <mesh ref={eis} position-y={1.3} visible={false}>
-        <boxGeometry args={[2, 2.8, 2]} />
-        <meshStandardMaterial color="#bfe9ff" transparent opacity={0.45} roughness={0.1} />
+      {/* Eingefroren: ein kantiger Eiskristall um den ganzen Pinguin. */}
+      <mesh ref={eis} position-y={1.7} scale={[1.5, 2.3, 1.5]} rotation-y={0.4} visible={false}>
+        <icosahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color="#cfeeff" emissive="#3f86ff" emissiveIntensity={0.35} transparent opacity={0.55} roughness={0.05} metalness={0.2} flatShading depthWrite={false} />
       </mesh>
       <mesh ref={schild} position-y={1.4} visible={false}>
         <sphereGeometry args={[1.9, 24, 16]} />
         <meshBasicMaterial color="#ffe27a" transparent opacity={0.22} depthWrite={false} />
       </mesh>
       {/* Spiegeleis: ein kantiger Panzer, an dem die nächste Fähigkeit abprallt. */}
-      <mesh ref={spiegel} position-y={1.5} visible={false}>
-        <icosahedronGeometry args={[2, 1]} />
-        <meshStandardMaterial color="#e8f7ff" emissive="#9fdcff" emissiveIntensity={0.5} transparent opacity={0.3} flatShading roughness={0.05} metalness={0.4} depthWrite={false} />
-      </mesh>
+      <group ref={spiegel} visible={false}>
+        {Array.from({ length: 8 }, (_, j) => {
+          const w = (j / 8) * Math.PI * 2;
+          return (
+            <mesh key={j} position={[Math.sin(w) * 1.9, 1.1 + (j % 3) * 0.75, Math.cos(w) * 1.9]} rotation-y={w}>
+              <circleGeometry args={[0.62, 6]} />
+              <meshStandardMaterial color="#f4fbff" emissive="#9fdcff" emissiveIntensity={0.8} transparent opacity={0.72} roughness={0.02} metalness={0.6} side={2} flatShading depthWrite={false} />
+            </mesh>
+          );
+        })}
+      </group>
       {/* Festgefroren: Eis um die Füße. */}
       <mesh ref={scholle} position-y={0.35} visible={false}>
         <cylinderGeometry args={[1.05, 1.35, 0.7, 7]} />
         <meshStandardMaterial color="#bfe9ff" transparent opacity={0.75} flatShading roughness={0.1} />
       </mesh>
-      <mesh ref={krone} position-y={3.9} visible={false}>
-        <cylinderGeometry args={[0.55, 0.4, 0.4, 6, 1, true]} />
-        <meshStandardMaterial color="#ffd23f" emissive="#b8860b" emissiveIntensity={0.6} side={2} />
+      {/* Kaiserpinguin: eine Krone mit Zacken und Kugeln, und ein goldener Kreis unter den Füßen. */}
+      <group ref={krone} position-y={5.3} visible={false}>
+        <mesh>
+          <cylinderGeometry args={[0.62, 0.52, 0.34, 10, 1, true]} />
+          <meshStandardMaterial color="#ffd23f" emissive="#c8860b" emissiveIntensity={0.7} metalness={0.5} roughness={0.25} side={2} />
+        </mesh>
+        {Array.from({ length: 5 }, (_, j) => {
+          const w = (j / 5) * Math.PI * 2;
+          return (
+            <group key={j} position={[Math.sin(w) * 0.58, 0.36, Math.cos(w) * 0.58]}>
+              <mesh>
+                <coneGeometry args={[0.15, 0.5, 4]} />
+                <meshStandardMaterial color="#ffd23f" emissive="#c8860b" emissiveIntensity={0.7} metalness={0.5} roughness={0.25} flatShading />
+              </mesh>
+              <mesh position-y={0.3}>
+                <sphereGeometry args={[0.09, 8, 6]} />
+                <meshStandardMaterial color={j % 2 === 0 ? '#ff4d6d' : '#4dc3ff'} emissive={j % 2 === 0 ? '#ff4d6d' : '#4dc3ff'} emissiveIntensity={0.8} />
+              </mesh>
+            </group>
+          );
+        })}
+      </group>
+      <mesh ref={kreis} rotation-x={-Math.PI / 2} position-y={0.08} scale={5.4} visible={false}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={zauberbild('kronenkreis')} color="#ffc83a" transparent opacity={0.9} depthWrite={false} />
       </mesh>
     </group>
   );

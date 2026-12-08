@@ -229,8 +229,34 @@ Laden: Die Bots kaufen im Mittel 13,6 der 24 Stufen je Runde (erste Preise:
 Rundenlänge Bot gegen Bot: Median 11,6 Minuten (80 % zwischen 8,8 und
 15,4) — über Toms Ziel von 5–8 Minuten.
 
+## Zauberbilder (Tom, 08.12.2026: „eigene Effekte, nicht alles gleich“)
+
+Jede Fähigkeit hat ihre Farbe und ihre Form. Drei Dateien in
+`packages/client/src/minispiele/brolegends/buehne/`:
+
+- `zauberbilder.ts` malt die Bilder beim ersten Gebrauch auf eine Leinwand
+  (Flocke, Splitter, Flamme, Eisring mit Schneeflocken, Zauberkreis,
+  Blitzspuren, Risse …). Keine Dateien, keine Emojis.
+- `vorrat.ts` hält Teilchen, Bodenzeichen und Blitze — nur Zahlen.
+  `Funken.tsx` zeichnet sie: je Teilchenart ein Zeichenaufruf.
+- `Zauber.tsx` ist die Regie: Sie liest Ereignisse, Geschosse, Felder,
+  Mauern und Zustände und setzt die Bilder dazu. Sie rechnet nichts am
+  Spiel und braucht keinen eigenen Funk.
+
+Wer eine Fähigkeit ergänzt, gibt ihr dort ein eigenes Bild. Der Boden ist
+hell: Helle Zeichen brauchen einen dunkleren Rand, additives Mischen sieht
+man auf Eis nicht.
+
+In der Entwicklung lässt sich jeder Zauber von Hand auslösen:
+`broLegendsWirke(sitz, platz, x, z, id)` in der Browser-Konsole
+(`/probe/brolegends`).
+
 ## Offen
 
+- **Zauberbilder nicht am Handy gemessen**: im Rechner-Browser 60 Bilder mit
+  Glutfeld, Eiswand und Eiswirbel zugleich; am echten Handy offen.
+- **Beim Gast** fehlen das Seil der Harpune und Zustandsbilder an Vasallen
+  (die Welt kennt dort Werfer und Zustände nicht).
 - **Nicht am Handy gemessen.** Die Bühne lief im Rechner-Browser; ob sie am
   echten iPhone 60 Bilder hält, ist offen (deshalb „Bald“ in der App).
 - **Geht der Gastgeber, ist das Duell aus** (das andere Team gewinnt durch

@@ -109,7 +109,12 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
     welt.current = erzeugeWelt(saat, [{ name, figur, bot: false }, botAngabe(0), ...(zuViert ? [botAngabe(1), botAngabe(2)] : [])]);
     bots.current = welt.current.helden.slice(1).map(() => neuerBot(welt.current));
     // Nur in der Entwicklung: die Welt zum Nachsehen im Browser.
-    if (import.meta.env.DEV) (window as unknown as { broLegends?: () => Welt }).broLegends = () => welt.current;
+    if (import.meta.env.DEV) {
+      const fenster = window as unknown as { broLegends?: () => Welt; broLegendsWirke?: (sitz: number, platz: number, x: number, z: number, id?: number) => boolean };
+      fenster.broLegends = () => welt.current;
+      // Zum Ansehen der Zauber: jeden Pinguin von Hand wirken lassen.
+      fenster.broLegendsWirke = (sitz, platz, x, z, id = -1) => wirke(welt.current, welt.current.helden[sitz]!, platz, { x, z, id });
+    }
   }
   const steuer = useMemo<Steuerung>(
     () => ({

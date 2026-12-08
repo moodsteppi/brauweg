@@ -16,7 +16,10 @@ import { Balken, Bauten, Monsterschar, Pinguine, Vasallen } from './buehne/Einhe
 import { Kulisse } from './buehne/Kulisse';
 import { Nebel, Wachposten } from './buehne/Sicht';
 import { setzeZuschauer } from './buehne/sichtbar';
-import { Blitze, Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
+import { Funken } from './buehne/Funken';
+import { bebenJetzt } from './buehne/vorrat';
+import { Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
+import { Zauber } from './buehne/Zauber';
 import { Zustandsschilder } from './buehne/Zustandsschilder';
 import type { Zielhilfe } from './zielhilfe';
 
@@ -46,6 +49,12 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
     } else kamera.position.lerp(ort, Math.min(1, dt * 6));
     kamera.up.set(0, 1, 0);
     kamera.lookAt(blick.x + (kamera.position.x - ort.x), 0, blick.z + (kamera.position.z - ort.z));
+    // Beben (Riesenbrocken, Lawine): Die Kamera zittert kurz; das Nachführen zieht sie von selbst zurück.
+    const beben = bebenJetzt(dt);
+    if (beben > 0) {
+      kamera.position.x += (Math.random() - 0.5) * beben;
+      kamera.position.y += (Math.random() - 0.5) * beben;
+    }
   });
   return null;
 }
@@ -128,11 +137,12 @@ export function Buehne({
       <Nebel welt={welt} />
       <Mauern welt={welt} />
       <Wachposten welt={welt} />
-      <Blitze welt={welt} />
       <Kombomarken welt={welt} />
       <Geschosse welt={welt} />
       <Zielzeichen welt={welt} ich={ich} zielhilfe={zielhilfe} />
       <Ereignisse welt={welt} ich={ich} />
+      <Zauber welt={welt} ich={ich} />
+      <Funken welt={welt} />
       <Balken welt={welt} ich={ich} />
       <Zustandsschilder welt={welt} />
       <Geladen onGeladen={onGeladen} />
