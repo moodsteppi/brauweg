@@ -29,7 +29,7 @@ import { ITEM_NAME, ITEMS } from './items';
 import { MiniKarte } from './MiniKarte';
 import { PcSteuerung } from './PcSteuerung';
 import { rundeVon } from './physik';
-import { fertig, plaetze, type Rennen } from './rennen';
+import { fertig, plaetze, WIND_VOLL, type Rennen } from './rennen';
 import stil from './kart.module.css';
 
 export type Lenkart = 'joystick' | 'tasten' | 'neigen';
@@ -305,6 +305,11 @@ export function Rennbild({
     }, START_FLUG * 1000);
   }, [onGeladen]);
   const hochkant = useHochkant();
+  // Am Rechner (Maus/Tastatur) und mit Controller fährt niemand mit dem Finger: Joystick, Pfeile, Pedal, Drift- und
+  // Item-Knopf verdeckten dort nur die Strecke (Robin, 08.12.2026). Das Item steht weiter oben rechts im Fach.
+  const touch = useTouchGeraet();
+  const padFamilie = usePadFamilie();
+  const fingerKnoepfe = touch && !padFamilie;
   const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
   const neigung = useRef(0);
@@ -482,6 +487,13 @@ export function Rennbild({
               Falsche Richtung!
             </div>
           )}
+          {steuern && ich.windschatten > 0.1 && ich.kart.boost <= 0 && (
+            // Windschatten lädt: Der Balken füllt sich, solange man hinten dranbleibt (Robin, 08.12.2026).
+            <div className={stil.wind} role="status" style={{ '--wind': Math.min(1, ich.windschatten / WIND_VOLL) } as React.CSSProperties}>
+              <span>💨 Windschatten</span>
+              <i />
+            </div>
+          )}
           {ampel !== null && <div className={stil.ampel}>{ampel}</div>}
           {geradeLos && (
             <div className={stil.ampel} data-los="">
@@ -489,7 +501,7 @@ export function Rennbild({
             </div>
           )}
 
-          {steuern && (
+          {steuern && fingerKnoepfe && (
             <div className={stil.steuerung}>
               <div className={stil.links}>
                 <button type="button" className={stil.bremsKnopf} aria-label="Bremsen" onPointerDown={bremse(true)} onPointerUp={bremse(false)} onPointerLeave={bremse(false)} onPointerCancel={bremse(false)}>

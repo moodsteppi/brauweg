@@ -28,7 +28,7 @@ import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.
 
 import { BILDER, useGemalt } from '../../golf/neu/stoffe';
 import { type Kart, RETTUNG, stufe, winkelDiff } from '../physik';
-import type { Rennen } from '../rennen';
+import { WIND_VOLL, type Rennen } from '../rennen';
 import { imWasser } from '../strecke';
 import { MASS } from './abend';
 import { flammenStoff, stossen, Tempolinien, Trefferkranz, useEffektpools } from './Effekte';
@@ -698,7 +698,10 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
         const az = k.z + (vz * AUSPUFF[0] + vx * AUSPUFF[2]) * MASS;
         pools.glut.setze(ax, k.y + (AUSPUFF[1] + 0.2) * MASS, az, -vx * 6 + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, -vz * 6 + (Math.random() - 0.5) * 2, farben.glut, 0.12 + Math.random() * 0.1, 0.35, 3, 0, 1);
       }
-      if (ich) linien.current += ((k.boost > 0 ? 1 : 0) - linien.current) * Math.min(1, dt * (k.boost > 0 ? 8 : 3));
+      // Windschatten lädt: schon leichte Tempolinien, die mit der Ladung dichter werden — man sieht, dass man richtig
+      // hängt und halten muss; voll geladen folgt der Schub mit vollen Linien (Robin, 08.12.2026).
+      const sog = k.boost > 0 ? 1 : f.windschatten > 0.1 ? 0.15 + 0.4 * Math.min(1, f.windschatten / WIND_VOLL) : 0;
+      if (ich) linien.current += (sog - linien.current) * Math.min(1, dt * (k.boost > 0 ? 8 : 4));
       // Schub setzt ein: kurz aufblitzen, in der Farbe der Driftstufe (sonst Gold), danach flackern, solange er läuft.
       if (k.boost > t.boostVorher + 0.05) {
         t.blitz = BLITZ;

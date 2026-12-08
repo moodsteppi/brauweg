@@ -116,10 +116,20 @@ const WUERFEL_PAUSE = 3;
 export const START_FENSTER: readonly [number, number] = [-0.8, -0.05];
 const START_SCHUB = 1.1;
 const STOTTERN = 0.9;
-/** Windschatten: so weit hinter einem anderen, so schmal der Kegel, so lange bis zum Schub. */
-const WIND_WEIT = 11;
-const WIND_KEGEL = 0.22;
-const WIND_VOLL = 1.3;
+/**
+ * Windschatten (überarbeitet 08.12.2026 nach Robins und Niklas' Probefahrt: „ein bisschen weird, wann und wie genau“).
+ * Bisher galt ein Kegel von ±0,22 rad um die eigene Fahrtrichtung: 3 m hinter dem Vordermann waren das ±0,7 m — wer
+ * dicht auffuhr, flog bei jedem Lenkzucken heraus, und die Ladung sah man nicht. Jetzt ein Streifen hinter dem
+ * Vordermann (längs 2–13 m, quer ±1,7 m, zum Halten ±2,4 m), der Vordermann muss in dieselbe Richtung fahren und auf
+ * derselben Höhe sein (Heuboden über der Remise). Beim Laden laufen schon leichte Tempolinien (Karts.tsx), voll
+ * geladen gibt es Schub. Kurz herausrutschen kostet nur etwas Ladung, statt alles zu löschen.
+ */
+const WIND_WEIT = 13;
+const WIND_NAH = 2;
+const WIND_BREIT = 1.7;
+const WIND_HALTEN = 2.4;
+export const WIND_VOLL = 1.2;
+const WIND_SCHUB = 1;
 
 /** Fester Zufall für die Probe — dieselbe Aufstellung bei jedem Öffnen. */
 function zufall(saat: number): () => number {
@@ -418,22 +428,26 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     const k = f.kart;
     let drin = false;
     if (k.tempo > MIN_WIND_TEMPO && k.boost <= 0 && !k.luft) {
+      const vx = Math.cos(k.fahrt);
+      const vz = Math.sin(k.fahrt);
+      const breit = f.windschatten > 0 ? WIND_HALTEN : WIND_BREIT;
       for (const o of r.fahrer) {
-        if (o === f) continue;
+        if (o === f || o.kart.tempo < MIN_WIND_TEMPO * 0.8 || Math.abs(o.kart.y - k.y) > 2.5) continue;
         const dx = o.kart.x - k.x;
         const dz = o.kart.z - k.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 2.5 || d > WIND_WEIT) continue;
-        if (Math.abs(winkelDiff(Math.atan2(dz, dx), k.fahrt)) < WIND_KEGEL) {
-          drin = true;
-          break;
-        }
+        const laengs = dx * vx + dz * vz;
+        const quer = Math.abs(dz * vx - dx * vz);
+        if (laengs < WIND_NAH || laengs > WIND_WEIT || quer > breit) continue;
+        // Nur hinter jemandem, der in dieselbe Richtung fährt — nicht hinter einem, der quer über die Kreuzung zieht.
+        if (Math.abs(winkelDiff(o.kart.fahrt, k.fahrt)) > 0.8) continue;
+        drin = true;
+        break;
       }
     }
-    f.windschatten = drin ? f.windschatten + dt : Math.max(0, f.windschatten - dt * 2);
+    f.windschatten = drin ? f.windschatten + dt : Math.max(0, f.windschatten - dt * 1.2);
     if (f.windschatten >= WIND_VOLL) {
       f.windschatten = 0;
-      k.boost = Math.max(k.boost, 0.8);
+      k.boost = Math.max(k.boost, WIND_SCHUB);
       k.schub = 1;
       ansagen(f, 'Windschatten!');
     }

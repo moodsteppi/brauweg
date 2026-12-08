@@ -160,4 +160,6 @@ export default {
   'spielart.kart.burgnacht.text': 'The Castle Ring at blue hour: street lamps, glowing windows and headlights.',
   'spielart.kart.bergwerk.name': 'Mine',
   'spielart.kart.bergwerk.text': 'The long one: mountain village, a wooden bridge over the gorge, a banked curve in the cavern and a mountain pass with two hairpins.',
+  'spielart.kart.sofie.name': "Sofie's Farm",
+  'spielart.kart.sofie.text': 'Late summer on the farm: up into the hayloft, through the hatch into the cowshed, across the pastures and a glide down onto the football pitch.',
 } satisfies Woerterbuch;

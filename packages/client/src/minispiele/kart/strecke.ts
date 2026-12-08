@@ -158,7 +158,7 @@ export interface Kanonenplan {
  * Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser), Wolkeninsel
  * (Wolkenmeer, schwebende Inseln) oder Piratenbucht (Insel im Meer bei Sonnenuntergang).
  */
-export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg';
+export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg' | 'hof';
 
 export interface Streckenplan {
   kennung: string;

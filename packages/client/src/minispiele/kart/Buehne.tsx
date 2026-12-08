@@ -17,6 +17,7 @@
  * - `Wolkenwelt` — die ganze Welt der Wolkeninsel (statt Deko, Weide, Festschmuck, Rand)
  * - `Buchtwelt` — ebenso die Piratenbucht: Inselboden, Meer, Hafen, Strand, Dschungel, Totenkopffelsen
  * - `Bergwelt` — ebenso das Bergwerk: Tal und Massiv, Schlucht, Stollen, Kaverne mit Glutgrube, Lorenbahn, Bergdorf
+ * - `Hofwelt` — ebenso Sofies Bauernhof: Hofebene und Bachtal, Bergscheune mit Heuboden über der Remise, Kuhstall, Silos
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
@@ -28,11 +29,12 @@ import { NeutralToneMapping, PerspectiveCamera } from 'three';
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, SPAETSOMMER, WOLKENTAG } from './buehne/Glanzlicht';
 import { ABEND } from './buehne/abend';
 import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
+import { Hofwelt } from './buehne/Hofwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { BurgAufsteller } from './buehne/Burgkulisse';
@@ -62,6 +64,9 @@ const BERG_RING = ['/kart/berg/kulisse/ring-1.webp', '/kart/berg/kulisse/ring-2.
 // das hellblaue 3D-Wasser stieß, Robin 07.12.) und davor ein Ring aus Hügeln mit Kapelle, Mühle und Fachwerkhof.
 const BURG_STREIFEN = ['/kart/burg/kulisse/panorama-1.webp', '/kart/burg/kulisse/panorama-2.webp'] as const;
 const BURG_RING = ['/kart/burg/kulisse/ring-1.webp'] as const;
+// Sofies Hof: eigenes Bauernland ohne Burg (die Märchenburg des Burghofs stand sonst über dem Bauernhof), davor
+// kein Hügelring (der des Burghofs trägt kleine Burgen).
+const HOF_STREIFEN = ['/kart/hof/kulisse/panorama-1.webp', '/kart/hof/kulisse/panorama-2.webp'] as const;
 // Wolkeninsel: ein Ring schwebender Inseln über gemalten Wolken; das 3D-Wolkenmeer (−26) schneidet durch dessen
 // Wolkenband, so geht das gemalte Meer ohne Kante ins echte über.
 const WOLKE_RING = ['/kart/wolke/kulisse/ring-1.webp'] as const;
@@ -157,7 +162,8 @@ export function KartBuehne({
   // Nacht gibt es bisher nur im Burghof: als eigene Spielart „Burghof bei Nacht“ (in der Lobby die Tageszeit
   // unter der Burghof-Kachel) oder auf der Probe-Seite mit `?abend` (abend.ts).
   const nacht = ABEND || !!strecke.plan.nacht;
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : nacht ? BURG_ABEND : LANDLUFT;
+  const hof = strecke.plan.welt === 'hof';
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : nacht ? BURG_ABEND : LANDLUFT;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -197,8 +203,9 @@ export function KartBuehne({
         </>
       ) : (
         <>
-          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={BURG_STREIFEN} />
-          <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />
+          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={strecke.plan.welt === 'hof' ? HOF_STREIFEN : BURG_STREIFEN} />
+          {/* Der Hügelring des Burghofs trägt kleine Burgen — am Hof steht das Panorama allein. */}
+          {strecke.plan.welt !== 'hof' && <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />}
         </>
       )}
       <Wolken mitte={mitte} tief={wolke} />
@@ -209,6 +216,8 @@ export function KartBuehne({
         <Buchtwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : strecke.plan.welt === 'berg' ? (
         <Bergwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : strecke.plan.welt === 'hof' ? (
+        <Hofwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
           <Deko strecke={strecke} rennen={rennen} abend={!!s.nacht} />
