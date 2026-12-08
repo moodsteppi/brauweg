@@ -736,18 +736,19 @@ function schilder(strecke: Strecke): Schild[] {
   const rem = querschnitt(strecke.nebenwege[0]?.proben ?? [], S.x0, HOFEBENE);
   const liste: Schild[] = [
     // Im Giebeldreieck über der Hocheinfahrt: Das sieht man die ganze Rampe hinauf.
-    { bild: 'sofies-hof', x: S.x0 - vor, y: SCHEUNE_TRAUFE + 1.4, z: S.z, breit: 8.4, hoch: 8.4 / SCHILD_SEITE['sofies-hof'], nx: -1, nz: 0 },
-    // Neben dem Remisentor auf der Seite zur Rampe: Wer unten durchfährt, fährt direkt darauf zu.
-    { bild: 'frische-milch', x: S.x0 - vor, y: HOFEBENE + 3.4, z: rem.z - rem.halb - 4.4, breit: 4.2, hoch: 4.2 / SCHILD_SEITE['frische-milch'], nx: -1, nz: 0 },
+    { bild: 'sofies-hof', x: S.x0 - vor, y: SCHEUNE_TRAUFE + 1.7, z: S.z, breit: 12.5, hoch: 12.5 / SCHILD_SEITE['sofies-hof'], nx: -1, nz: 0 },
+    // Über dem Remisentor: Wer unten durchfährt, fährt direkt darauf zu. (Neben dem Tor zur Rampe hin verdeckte
+    // es die Dammmauer, erstes Bild 08.12.)
+    { bild: 'frische-milch', x: S.x0 - vor, y: DECK_UNTEN + 0.85, z: rem.z, breit: 5.4, hoch: 5.4 / SCHILD_SEITE['frische-milch'], nx: -1, nz: 0 },
     // In der Stallgasse, je eins an jeder Wand.
-    { bild: 'frische-milch', x: K.x0 + 22, y: HOFEBENE + 3.9, z: K.z - K.breit / 2 + vor, breit: 3.6, hoch: 3.6 / SCHILD_SEITE['frische-milch'], nx: 0, nz: 1 },
-    { bild: 'tierarztpraxis', x: K.x0 + 58, y: HOFEBENE + 3.9, z: K.z + K.breit / 2 - vor, breit: 3.6, hoch: 3.6 / SCHILD_SEITE.tierarztpraxis, nx: 0, nz: -1 },
+    { bild: 'frische-milch', x: K.x0 + 22, y: HOFEBENE + 3.9, z: K.z - K.breit / 2 + vor, breit: 5.6, hoch: 5.6 / SCHILD_SEITE['frische-milch'], nx: 0, nz: 1 },
+    { bild: 'tierarztpraxis', x: K.x0 + 58, y: HOFEBENE + 3.9, z: K.z + K.breit / 2 - vor, breit: 5.8, hoch: 5.8 / SCHILD_SEITE.tierarztpraxis, nx: 0, nz: -1 },
   ];
   SCHILDER.set(strecke, liste);
   return liste;
 }
 /** Breite durch Höhe der Schildbilder (`public/kart/hof/schilder`). */
-const SCHILD_SEITE = { 'sofies-hof': 4, 'frische-milch': 3, tierarztpraxis: 3 } as const;
+const SCHILD_SEITE = { 'sofies-hof': 4.41, 'frische-milch': 4.17, tierarztpraxis: 4.6 } as const;
 
 function Schilder({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const liste = schilder(strecke);
@@ -817,7 +818,7 @@ const MIT_FERN: ReadonlySet<string> = new Set<string>([...KART_FERN, ...HOF]);
 const WUENSCHE_KART = [...hdWuensche(KART, HD_BURGHOF), ...KART_FERN.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 // Mais steht hundertfach: Seine Schatten kosteten mehr als alle Gebäude zusammen und fallen ohnehin in den Nachbarblock.
 // Zäune und Hecken stehen ebenfalls zu Dutzenden am Weg; ihr Schatten wäre nur ein Strich, kostet aber jeden Block noch einmal.
-const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel']);
+const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['kisten', 'fass', 'laterne', 'wegweiser', 'blumen', 'tanne_fern', 'eiche_fern', 'mais', 'mais_fern', 'eckfahne', 'kuerbisse', 'gemuesebeet', 'fussball', 'holzzaun', 'hecke', 'ente', 'huhn', 'kueken', 'schilf', 'blumenbusch', 'melkschemel', 'wandlaterne', 'kranz', 'blumenkasten']);
 type Plan = Partial<Record<string, Scharteil[]>>;
 /** Wie sich ein Tier bewegt (siehe `Lebendig` in der Kachelschar). Was hier fehlt, steht still. */
 const LEBENDIG: Partial<Record<string, Lebendig>> = {
@@ -1304,47 +1305,47 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell | HofModell, 
       setze(m, { x: x + nx * ab, y: z + nz * ab, boden: y, mass: hoch, dreh: zu(nx, nz) });
     };
     // Reihum, damit nebeneinander nie zweimal dasselbe hängt; Höhe = Modellhöhe in Einheiten (Kuh liegend ~1,35).
-    const reihe: readonly (readonly [HofModell, number])[] = [['wagenrad', 2.1], ['wandlaterne', 1.5], ['werkzeugbrett', 2.5], ['kranz', 1.4], ['kummet', 1.8], ['wandlaterne', 1.5]];
+    // Erstes Bild (08.12.): in Wagenradgröße wirkten sie aus dem Kart wie Briefmarken — darum gut anderthalbfach.
+    const reihe: readonly (readonly [HofModell, number])[] = [['wagenrad', 3.2], ['wandlaterne', 2.2], ['werkzeugbrett', 3.4], ['kranz', 2.2], ['kummet', 2.8], ['wandlaterne', 2.2]];
     let n = 0;
     const naechstes = () => reihe[n++ % reihe.length]!;
-    const frei = (x: number, liste: readonly number[]) => liste.every((v) => Math.abs(v - x) > 3.5);
+    const frei = (x: number, liste: readonly number[]) => liste.every((v) => Math.abs(v - x) > 4.5);
     // Heuboden innen, beide Längswände: über der Ballenbande (zwei Lagen enden bei ~3,3 über dem Boden).
     for (const [z, nz] of [[S.z - S.breit / 2, 1], [S.z + S.breit / 2, -1]] as const) {
-      for (let x = S.x0 + 6 + (nz > 0 ? 0 : 4); x < LUKE_X - 4; x += 8.5) {
+      for (let x = S.x0 + 5 + (nz > 0 ? 0 : 3); x < LUKE_X - 3; x += 6.5) {
         const [m, hoch] = naechstes();
-        haenge(m, x, z, S.boden + 3.9, hoch, 0, nz);
+        haenge(m, x, z, S.boden + 3.6, Math.min(hoch, 3.4), 0, nz);
       }
     }
     // Remise darunter: Laternen und Werkzeug an den Steinwänden (Decke bei DECK_UNTEN, also niedriger hängen).
     for (const [z, nz] of [[S.z - S.breit / 2, 1], [S.z + S.breit / 2, -1]] as const) {
       for (let i = 0, x = S.x0 + 9; x < LUKE_X - 6; i += 1, x += 13) {
-        if (i % 2 === 0) haenge('wandlaterne', x, z, HOFEBENE + 2.6, 1.4, 0, nz);
-        else haenge('werkzeugbrett', x, z, HOFEBENE + 1.6, 2.3, 0, nz);
+        if (i % 2 === 0) haenge('wandlaterne', x, z, HOFEBENE + 2.4, 2, 0, nz);
+        else haenge('werkzeugbrett', x, z, HOFEBENE + 1.4, 3, 0, nz);
       }
     }
     // Kuhstall innen: Holz beginnt bei HOFEBENE + 2,2 — der Schmuck hängt darüber, über den liegenden Kühen.
     // Die beiden Schilder (siehe `schilder`) bekommen ihren Platz frei.
     const schildX = schilder(strecke).filter((s) => s.x > K.x0 && s.x < K.x1).map((s) => s.x);
     for (const [z, nz] of [[K.z - K.breit / 2, 1], [K.z + K.breit / 2, -1]] as const) {
-      for (let x = K.x0 + 5 + (nz > 0 ? 0 : 4.5); x < K.x1 - 4; x += 9) {
+      for (let x = K.x0 + 4 + (nz > 0 ? 0 : 3.2); x < K.x1 - 3; x += 6.5) {
         if (!frei(x, schildX)) continue;
         const [m, hoch] = naechstes();
-        haenge(m, x, z, HOFEBENE + 2.7, Math.min(hoch, 2.2), 0, nz);
+        haenge(m, x, z, HOFEBENE + 2.6, Math.min(hoch, 3), 0, nz);
       }
     }
-    // Westgiebel außen: Kranz über dem Remisentor, Laternen daneben, Blumenkästen an der Südwand zum Hofplatz.
+    // Westgiebel außen: Laternen neben dem Remisentor (darüber hängt das Milchschild), Blumenkästen und Räder an
+    // der Südwand zum Hofplatz.
     const rem = querschnitt(strecke.nebenwege[0]?.proben ?? [], S.x0, HOFEBENE);
-    const gx = S.x0;
-    haenge('kranz', gx, rem.z, DECK_UNTEN + 0.15, 1.6, -1, 0);
     for (const sg of [-1, 1]) {
-      const z = rem.z + sg * (rem.halb + 2.4);
-      if (Math.abs(z - S.z) < S.breit / 2 - 1) haenge('wandlaterne', gx, z, HOFEBENE + 3.2, 1.6, -1, 0);
+      const z = rem.z + sg * (rem.halb + 2.6);
+      if (Math.abs(z - S.z) < S.breit / 2 - 1.2) haenge('wandlaterne', S.x0, z, HOFEBENE + 3, 2.2, -1, 0);
     }
-    for (let i = 0, x = S.x0 + 6; x < K.x1 - 4; i += 1, x += 11) {
+    for (let i = 0, x = S.x0 + 5; x < K.x1 - 3; i += 1, x += 8) {
       const z = x < S.x1 ? S.z + S.breit / 2 : K.z + K.breit / 2;
       if (x > S.x1 - 3 && x < S.x1 + 3) continue;
-      if (i % 3 === 1) haenge('wagenrad', x, z, HOFEBENE + 1.2, 2.1, 0, 1);
-      else haenge('blumenkasten', x, z, HOFEBENE + 3, 0.9, 0, 1);
+      if (i % 3 === 1) haenge('wagenrad', x, z, HOFEBENE + 0.6, 3.2, 0, 1);
+      else haenge('blumenkasten', x, z, HOFEBENE + 3.2, 1.5, 0, 1);
     }
   }
   /* Vogelscheuche an der Maisgabelung, Wegweiser an den Abschnitten. */
