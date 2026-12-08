@@ -7,9 +7,9 @@
  * wiedererkennen), deshalb heißt es überall „drück einen Knopf".
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { belegung, type PadTaste } from './belegung';
+import { belegung, controllerFrei, type PadTaste } from './belegung';
 
 /** Unter diesem Ausschlag zählt ein Stick als Mitte — alte Controller zittern. */
 const TOTZONE = 0.18;
@@ -127,4 +127,23 @@ export function usePadSchleife(an: boolean, jeBild: (pads: Gamepad[]) => void): 
     bild = requestAnimationFrame(lauf);
     return () => cancelAnimationFrame(bild);
   }, [an]);
+}
+
+
+/**
+ * Welcher Controller steckt gerade? Die Familie des ersten verbundenen, sonst `null` — fürs Startblatt und die
+ * Einstellungen, damit dort die Knöpfe so heißen wie auf dem Gerät in der Hand. Hinter dem Schalter `controller`:
+ * In Prod bleibt es immer `null`. Neu gezeichnet wird nur beim Wechsel, nicht je Bild.
+ */
+export function usePadFamilie(): PadFamilie | null {
+  const an = controllerFrei();
+  const [familie, setFamilie] = useState<PadFamilie | null>(() => {
+    const erstes = an ? padsJetzt()[0] : undefined;
+    return erstes ? padFamilie(erstes.id) : null;
+  });
+  usePadSchleife(an, (pads) => {
+    const neu = pads[0] ? padFamilie(pads[0].id) : null;
+    setFamilie((alt) => (alt === neu ? alt : neu));
+  });
+  return an ? familie : null;
 }
