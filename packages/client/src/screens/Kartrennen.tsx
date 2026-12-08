@@ -6,7 +6,7 @@
  * 2–8 mit Tischcode.
  *
  * Online fährt jedes Gerät sein eigenes Kart und funkt seinen Stand
- * fünfzehnmal je Sekunde über das Gateway (`minispiele/kart/funk.ts`); die
+ * dreißigmal je Sekunde über das Gateway (`minispiele/kart/funk.ts`); die
  * Bots fährt das Gerät mit dem kleinsten menschlichen Sitz. Das Modul
  * `game-kart` verwahrt nur Start, Zielzeiten und den Endstand. Gestartet wird,
  * sobald alle „Bereit" getippt haben — das Tippen ist zugleich die Geste, die
@@ -20,9 +20,10 @@ import { figurVonSkin } from '../spind/skin';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
-import type { KartfunkMessage } from '../protocol';
+import type { KartechoMessage, KartfunkMessage } from '../protocol';
 import { useTable } from '../useTable';
 import { Funk } from '../minispiele/kart/funk';
+import { Netzanzeige, netzAnzeigeAn } from '../minispiele/kart/Netzanzeige';
 import { klangWecken } from '../minispiele/kart/klang';
 import { onlineRennen, plaetze, type Rennen } from '../minispiele/kart/rennen';
 import { Cupwertung } from '../minispiele/kart/Cupwertung';
@@ -199,12 +200,13 @@ function namenAus(seats: readonly { seat: number; displayName: string | null; is
 function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () => void; kontoId?: string }): React.JSX.Element {
   const rennen = useRef<Rennen | null>(null);
   const funk = useRef<Funk | null>(null);
-  // Funk kommt fünfzehnmal je Sekunde und Gerät: an der Bühne vorbei direkt in den Netzanschluss, nie über setState.
+  // Funk kommt dreißigmal je Sekunde und Gerät: an der Bühne vorbei direkt in den Netzanschluss, nie über setState.
   const beiFunk = useCallback((n: KartfunkMessage) => {
     const r = rennen.current;
-    if (r) funk.current?.empfange(r, n.seat, n.zeit, n.d, n.e);
+    if (r) funk.current?.empfange(r, n.seat, n.zeit, n.d, n.e, n.l);
   }, []);
-  const netz = useTable<KartSicht>(tableId, 'kart', undefined, undefined, undefined, undefined, beiFunk);
+  const beiEcho = useCallback((n: KartechoMessage) => funk.current?.echo(n.echo), []);
+  const netz = useTable<KartSicht>(tableId, 'kart', undefined, undefined, undefined, undefined, beiFunk, beiEcho);
   const netzRef = useRef(netz);
   netzRef.current = netz;
   const [code, setCode] = useState<string | null>(null);
@@ -264,7 +266,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
       ich,
     );
     const f = new Funk(ich, {
-      funke: (zeit, d, e) => netzRef.current.sendeFunk(zeit, d, e),
+      funke: (zeit, d, e, extra) => netzRef.current.sendeFunk(zeit, d, e, extra),
       melde: (a) => netzRef.current.send(a),
     });
     r.netz = f;
@@ -394,6 +396,8 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
 
   return (
     <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)} vorspann={{ ober: cup ? `${cupName} · Rennen ${cup.nr + 1} von ${cup.strecken.length}` : 'Online-Rennen', bild: cupBild }} onVorspannEnde={() => setFlugNr(nr)}>
+      {/* Netz-Anzeige (Ping, Funkalter, Zittern): nur auf staging, nie in der Produktion. */}
+      {sicht.gestartet && netzAnzeigeAn() && <Netzanzeige funk={funk.current} namen={namen} />}
       {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
       {sicht.gestartet && !endstand && !sicht.zwischen && !(cup && sicht.ausgang) && (
         <button

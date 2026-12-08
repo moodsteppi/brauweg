@@ -37,6 +37,7 @@
  * derselben Physik wie Menschen — sie bekommen nur eine andere Eingabe.
  */
 
+import type { Rennen } from './rennen';
 import {
   type Lage,
   type Strecke,
@@ -738,7 +739,18 @@ export function rundeVon(k: Kart, strecke: Strecke): number {
 }
 
 /** Platzierungen: Wer im Ziel ist, nach Zeit; sonst nach zurückgelegtem Weg. Gibt die Indizes in Reihenfolge. */
-export function reihenfolge(karts: readonly Kart[]): number[] {
+/**
+ * Rangfolge eines Rennens. Online kommt der Fortschritt ferner Karts aus ihrem eigenen Funk, auf den
+ * gemeinsamen Zeitpunkt hochgerechnet (`Netzanschluss.rangStand`, seit dem 08.12.2026). Vorher kam er aus der
+ * gezeigten, verspäteten Lage, und zwei Geräte sahen verschiedene Plätze.
+ */
+export function rangfolge(r: Rennen): number[] {
+  const netz = r.netz;
+  if (!netz?.rangStand) return reihenfolge(r.fahrer.map((f) => f.kart));
+  return reihenfolge(r.fahrer.map((_, i) => netz.rangStand!(r, i)));
+}
+
+export function reihenfolge(karts: readonly Pick<Kart, 'ziel' | 'weg'>[]): number[] {
   return karts
     .map((k, i) => i)
     .sort((a, b) => {

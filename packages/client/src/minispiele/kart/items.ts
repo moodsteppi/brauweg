@@ -16,7 +16,7 @@
  * `Rennen.geschosse` und an den Fahrern steht.
  */
 
-import { KART_MASS, type Kart, fahrLage, reihenfolge, winkelDiff } from './physik';
+import { KART_MASS, type Kart, fahrLage, rangfolge, winkelDiff } from './physik';
 import type { Fahrer, Rennen } from './rennen';
 import { type Strecke, ortAufWeg, randVon, wegAbstand } from './strecke';
 
@@ -220,7 +220,7 @@ export function zuenden(r: Rennen, i: number, rueck: boolean): string {
     }
     case 'wolke': {
       // Jagt dem Ersten nach; ist man selbst vorn, dem Zweiten.
-      const folge = reihenfolge(r.fahrer.map((x) => x.kart));
+      const folge = rangfolge(r);
       const ziel = folge.find((j) => j !== i && r.fahrer[j]!.kart.ziel === null) ?? -1;
       if (ziel < 0) return '';
       const g = neuesGeschoss('wolke', i, k, k.x, k.y + 6, k.z, k.fahrt, 12);

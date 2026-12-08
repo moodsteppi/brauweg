@@ -47,6 +47,7 @@ import {
   type ServerMessage,
   type TableMessage,
   type ReaktionMessage,
+  type KartechoMessage,
   type KartfunkMessage,
   type TaktMessage,
   type ViewMessage,
@@ -117,7 +118,7 @@ export interface TableConnection<V = GameView> {
    * Ein Stand von vor dem Wiederverbinden beschreibt ein Kart, das längst
    * woanders fährt.
    */
-  sendeFunk(zeit: number, d: readonly number[], e: readonly (readonly number[])[]): void;
+  sendeFunk(zeit: number, d: readonly number[], e: readonly (readonly number[])[], extra?: { echo?: number; l?: number }): void;
   /**
    * Eine Reaktion absetzen (Nummer im Zeichenvorrat des Spiels).
    *
@@ -172,9 +173,11 @@ export function useTable<V = GameView>(
   beiReaktion?: (nachricht: ReaktionMessage) => void,
   /**
    * Eingehender Kartfunk. Als Rückruf aus demselben Grund wie der Takt: Er
-   * kommt 15-mal je Sekunde und Gerät und betrifft nur die Bühne.
+   * kommt 30-mal je Sekunde und Gerät und betrifft nur die Bühne.
    */
   beiFunk?: (nachricht: KartfunkMessage) => void,
+  /** Echo des Servers auf einen eigenen Kartfunk (Ping-Messung im Kartrennen, seit dem 08.12.2026). */
+  beiEcho?: (nachricht: KartechoMessage) => void,
 ): TableConnection<V> {
   const [view, setView] = useState<ViewMessage<V> | null>(null);
   const [party, setParty] = useState<PartyMessage | null>(null);
@@ -223,6 +226,8 @@ export function useTable<V = GameView>(
   beiTaktRef.current = beiTakt;
   const beiFunkRef = useRef(beiFunk);
   beiFunkRef.current = beiFunk;
+  const beiEchoRef = useRef(beiEcho);
+  beiEchoRef.current = beiEcho;
   const beiSichtRef = useRef(beiSicht);
   beiSichtRef.current = beiSicht;
   const beiAbweisungRef = useRef(beiAbweisung);
@@ -380,6 +385,10 @@ export function useTable<V = GameView>(
       }
       if (message.type === 'kartfunk') {
         beiFunkRef.current?.(message);
+        return;
+      }
+      if (message.type === 'kartecho') {
+        beiEchoRef.current?.(message);
         return;
       }
       if (message.type === 'reaktion') {
@@ -624,10 +633,10 @@ export function useTable<V = GameView>(
   );
 
   const sendeFunk = useCallback(
-    (zeit: number, d: readonly number[], e: readonly (readonly number[])[]) => {
+    (zeit: number, d: readonly number[], e: readonly (readonly number[])[], extra?: { echo?: number; l?: number }) => {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN || !tableId) return;
-      socket.send(JSON.stringify({ v: ENVELOPE_VERSION, game: gameId, type: 'kartfunk', tableId, zeit, d, ...(e.length > 0 ? { e } : {}) }));
+      socket.send(JSON.stringify({ v: ENVELOPE_VERSION, game: gameId, type: 'kartfunk', tableId, zeit, d, ...(e.length > 0 ? { e } : {}), ...extra }));
     },
     [tableId, gameId],
   );
