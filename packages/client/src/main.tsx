@@ -127,6 +127,8 @@ const probeGolfNeuUi = istProbe('golf-neu-ui');
 // Pinguin-Kartrennen, erster Schnitt ohne Netz (Robin, 06.12.2026) — auch auf staging, damit es am Handy fahrbar ist.
 const probeKart = istProbe('kart');
 const probeBrosiedler = istProbe('brosiedler');
+// BroLegends allein gegen den Bot, ohne Server (Tom, 08.12.2026) — auch auf staging, damit es am Handy spielbar ist.
+const probeBroLegends = istProbe('brolegends');
 /** Pinguin-Kegeln ohne Server: `/probe/kegeln?fall=menue|spiel|bots|kurz` (nur im Dev-Server). */
 const probeKegeln = import.meta.env.DEV && istProbe('kegeln');
 
@@ -219,6 +221,7 @@ const ProbeTafelrundeNeu = lazy(() =>
 /* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
    `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
 const ProbeKart = lazy(() => import('./minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+const ProbeBroLegends = lazy(() => import('./minispiele/brolegends/Allein').then((m) => ({ default: () => <m.Allein onZurueck={() => location.assign('/')} /> })));
 const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
 const ProbeGolfNeuUi = lazy(() =>
   import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
@@ -240,6 +243,8 @@ const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe 
   <ProbeTafelrundeNeu />
 ) : probeKart ? (
   <ProbeKart />
+) : probeBroLegends ? (
+  <ProbeBroLegends />
 ) : probeGolfNeu ? (
   <ProbeGolfNeu />
 ) : probeGolfNeuUi ? (
