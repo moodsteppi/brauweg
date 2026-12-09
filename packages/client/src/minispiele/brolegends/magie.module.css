@@ -372,3 +372,199 @@
   background: #ffd971;
   box-shadow: 0 0 5px #ffd971;
 }
+
+/*
+ * ---- Am Rechner (Tom, 09.12.2026: „da kann man ja viel mehr Platz nutzen, das ist da alles aktuell viel zu
+ * groß … mehr Beschreibungen") ---- Kein Blatt über die ganze Breite, sondern eine Tafel in der Mitte: kleine
+ * Bilder, dafür zu jeder Ware und jeder Fähigkeit der ganze Text und der Knopf gleich daneben.
+ */
+.blatt.breit {
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  top: 50%;
+  width: min(1560px, calc(100vw - 40px));
+  max-height: calc(100vh - 84px);
+  transform: translate(-50%, -50%);
+  padding: 14px 18px 16px;
+  border-radius: 22px;
+  border: 2px solid var(--gold);
+  animation: auf 0.16s ease-out;
+}
+@keyframes auf {
+  from {
+    transform: translate(-50%, -50%) scale(0.97);
+    opacity: 0;
+  }
+}
+.tastenhilfe {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.breit .zu,
+.breit .tat {
+  cursor: pointer;
+}
+.breit .tat:disabled {
+  cursor: default;
+}
+.breit .siegel {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+.breit .siegel .fahne {
+  top: 80%;
+}
+.breit h4 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.breit article p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: #ddd3f0;
+}
+.breit article .werte {
+  margin-top: 6px;
+  align-items: center;
+}
+.breit .tat {
+  grid-column: auto;
+  align-self: center;
+  min-height: 36px;
+  min-width: 88px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: 12px;
+  box-shadow:
+    0 3px 0 #8a560c,
+    0 6px 12px rgba(0, 0, 0, 0.4);
+}
+.breit .tat:disabled {
+  box-shadow: none;
+}
+
+/* Magierkarte: drei Wege nebeneinander. */
+.spalten {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.spalte {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.spalte[data-zu] {
+  opacity: 0.6;
+}
+.spalte h3 {
+  margin: 0 0 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.spalte h3 small {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b9a9e0;
+}
+.spalte kbd,
+.theke kbd {
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1.5px solid var(--gold);
+  background: #140e33;
+  color: #fff4cf;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+}
+.zeile,
+.ware {
+  --farbe: #ffe9a8;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 7px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(242, 197, 92, 0.3);
+  background: linear-gradient(rgba(60, 40, 120, 0.45), rgba(20, 14, 50, 0.6));
+}
+.zeile[data-mein] {
+  border-color: var(--gold);
+  background: linear-gradient(rgba(96, 64, 170, 0.6), rgba(34, 22, 78, 0.7));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--farbe) 35%, transparent);
+}
+.zeile[data-weg] {
+  opacity: 0.45;
+}
+
+/* Händler: die Waren als Karten in zwei Spalten — schmaler als die Magierkarte, er hat weniger zu zeigen. */
+.blatt.breit:has(.theke) {
+  width: min(1180px, calc(100vw - 40px));
+}
+.theke {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ware[data-kaufbar] {
+  border-color: var(--gold);
+}
+.bild {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  padding-bottom: 3px;
+  font-size: 24px;
+  background: transparent center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
+}
+.pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.pips i {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid #fff4cf;
+  background: rgba(0, 0, 0, 0.45);
+}
+.pips i[data-an] {
+  background: #ffd971;
+  box-shadow: 0 0 5px #ffd971;
+}
+.ware .werte span[data-neu] {
+  color: #b9ffcf;
+  border-color: rgba(125, 255, 176, 0.45);
+}
+@media (max-width: 900px) {
+  .spalten,
+  .theke {
+    grid-template-columns: 1fr;
+  }
+}

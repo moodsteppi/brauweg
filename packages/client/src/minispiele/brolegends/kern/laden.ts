@@ -13,16 +13,18 @@ export interface Ware {
   readonly jeStufe: number;
   /** `{n}` wird der Wert der angegebenen Stufe. */
   readonly text: string;
+  /** Wozu man sie kauft — ein, zwei Sätze für den Händler am Rechner, wo Platz dafür ist. */
+  readonly wozu: string;
 }
 
 /** Die Reihenfolge ist zugleich die Kennung (Index in `held.waren`). */
 export const WAREN: readonly Ware[] = [
-  { id: 'herz', name: 'Fischherz', jeStufe: 130, text: '+{n} Leben' },
-  { id: 'klinge', name: 'Eisklinge', jeStufe: 11, text: '+{n} Angriff' },
-  { id: 'panzer', name: 'Brustpanzer', jeStufe: 8, text: '−{n} % Schaden durch Angriffe' },
-  { id: 'mantel', name: 'Zaubermantel', jeStufe: 9, text: '−{n} % Schaden durch Fähigkeiten' },
-  { id: 'schuhe', name: 'Flitzeschuhe', jeStufe: 6, text: '+{n} % Tempo' },
-  { id: 'stab', name: 'Zauberstab', jeStufe: 10, text: '+{n} % Schaden deiner Fähigkeiten' },
+  { id: 'herz', name: 'Fischherz', jeStufe: 130, text: '+{n} Leben', wozu: 'Mehr Leben. Du hältst im Zweikampf, unter dem Turm und im Dschungel länger durch — hilft gegen alles.' },
+  { id: 'klinge', name: 'Eisklinge', jeStufe: 11, text: '+{n} Angriff', wozu: 'Deine Schneebälle treffen härter: Vasallen fallen schneller, Monster und Türme auch. Die erste Wahl zum Farmen.' },
+  { id: 'panzer', name: 'Brustpanzer', jeStufe: 8, text: '−{n} % Schaden durch Angriffe', wozu: 'Dämpft Grundangriffe von Pinguinen, Vasallen, Monstern und Türmen. Gut gegen Gegner, die viel schießen.' },
+  { id: 'mantel', name: 'Zaubermantel', jeStufe: 9, text: '−{n} % Schaden durch Fähigkeiten', wozu: 'Dämpft alles, was aus einer Fähigkeit kommt: Blitz, Lawine, Glutfeld. Gut gegen Gegner, die viel zaubern.' },
+  { id: 'schuhe', name: 'Flitzeschuhe', jeStufe: 6, text: '+{n} % Tempo', wozu: 'Schneller laufen: besser nachsetzen, leichter entkommen und flinker vom Brunnen zurück auf die Lane.' },
+  { id: 'stab', name: 'Zauberstab', jeStufe: 10, text: '+{n} % Schaden deiner Fähigkeiten', wozu: 'Deine eigenen Fähigkeiten richten mehr Schaden an. Lohnt sich, sobald du zwei oder drei gelernt hast.' },
 ];
 
 export const WARE = { herz: 0, klinge: 1, panzer: 2, mantel: 3, schuhe: 4, stab: 5 } as const;
@@ -56,3 +58,4 @@ export const LADEN_RADIUS = 20;
  * kaputt schlägt. Zwei passen in die Tasche, drei stehen je Pinguin zugleich.
  */
 export const POSTEN = { preis: 70, tasche: 2, gestellt: 3, hp: 160, weite: 7, lohn: 30 } as const;
+export const POSTEN_WOZU = 'Stell ihn hin, wo du sehen willst. Er deckt alles in seiner Nähe auf — auch im hohen Gras —, bis der Gegner ihn kaputt schlägt.';

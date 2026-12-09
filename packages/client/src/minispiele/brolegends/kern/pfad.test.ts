@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { BRUNNEN, BUESCHE, HINDERNISSE, LAGER, LANE_X, buschBei } from './karte';
-import { freieBahn, naechsterSchritt, wegLaenge } from './pfad';
+import { BRUNNEN, BUESCHE, HINDERNISSE, LAGER, LANE_X, TUERME, buschBei } from './karte';
+import { freieBahn, freierPunkt, naechsterSchritt, wegLaenge } from './pfad';
 
 describe('BroLegends: Dschungel und Wegsuche', () => {
   it('die Karte ist punktgespiegelt: Kein Team hat den kürzeren Weg', () => {
@@ -37,5 +37,36 @@ describe('BroLegends: Dschungel und Wegsuche', () => {
     }
     expect(Math.hypot(x - yeti.x, z - yeti.z)).toBeLessThanOrEqual(3);
     expect(weg).toBeLessThan(90);
+  });
+
+  it('der Mausklick hinter einen Turm führt um den Turm herum statt dagegen', () => {
+    const t = TUERME[0]!;
+    // Genau davor und genau dahinter: Die gerade Strecke geht mitten durch den Turm.
+    let x = t.x;
+    let z = t.z - 5;
+    const zx = t.x;
+    const zz = t.z + 5;
+    expect(freieBahn(x, z, zx, zz)).toBe(true);
+    expect(freieBahn(x, z, zx, zz, 0.85, true)).toBe(false);
+    for (let i = 0; i < 200 && Math.hypot(x - zx, z - zz) > 0.4; i += 1) {
+      const p = naechsterSchritt(x, z, zx, zz, true);
+      const d = Math.hypot(p.x - x, p.z - z) || 1;
+      const s = Math.min(0.2, d);
+      x += ((p.x - x) / d) * s;
+      z += ((p.z - z) / d) * s;
+      expect(Math.hypot(x - t.x, z - t.z)).toBeGreaterThan(1.6 + 0.5);
+    }
+    expect(Math.hypot(x - zx, z - zz)).toBeLessThanOrEqual(0.4);
+  });
+
+  it('ein Klick in einen Felsen oder Turm landet auf der nächsten freien Stelle, ein freier Klick bleibt, wo er ist', () => {
+    const t = TUERME[0]!;
+    const p = freierPunkt(t.x, t.z);
+    expect(Math.hypot(p.x - t.x, p.z - t.z)).toBeGreaterThan(1.6);
+    expect(Math.hypot(p.x - t.x, p.z - t.z)).toBeLessThan(4.5);
+    const h = HINDERNISSE[0]!;
+    const q = freierPunkt(h.x, h.z);
+    expect(Math.hypot(q.x - h.x, q.z - h.z)).toBeGreaterThan(h.r);
+    expect(freierPunkt(LANE_X + 0.13, 0.27)).toEqual({ x: LANE_X + 0.13, z: 0.27 });
   });
 });

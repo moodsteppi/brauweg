@@ -107,11 +107,14 @@ function freiBei(x: number, z: number): number {
 }
 
 /** Ist die gerade Strecke frei von Felsen? (Türme und Nexus zählen nicht: Um die schiebt `loese` herum.) */
-export function freieBahn(ax: number, az: number, bx: number, bz: number, luft = 0.85): boolean {
+const BAUTEN = [...TUERME.map((t) => ({ x: t.x, z: t.z, r: 1.6 })), ...NEXUS.map((n) => ({ x: n.x, z: n.z, r: 2.8 }))];
+
+/** Wie `freieBahn`, aber auch Türme und Nexus versperren den Weg — für den Mausklick, der genau dahinter zielt. */
+export function freieBahn(ax: number, az: number, bx: number, bz: number, luft = 0.85, mitBauten = false): boolean {
   const dx = bx - ax;
   const dz = bz - az;
   const l2 = dx * dx + dz * dz;
-  for (const h of HINDERNISSE) {
+  for (const h of mitBauten ? [...HINDERNISSE, ...BAUTEN] : HINDERNISSE) {
     const t = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((h.x - ax) * dx + (h.z - az) * dz) / l2));
     const px = ax + dx * t - h.x;
     const pz = az + dz * t - h.z;
@@ -122,8 +125,8 @@ export function freieBahn(ax: number, az: number, bx: number, bz: number, luft =
 }
 
 /** Wohin als Nächstes, um von (x, z) nach (zx, zz) zu kommen: das Ziel selbst, wenn der Weg frei ist, sonst ein Feld auf dem Weg. */
-export function naechsterSchritt(x: number, z: number, zx: number, zz: number): { x: number; z: number } {
-  if (freieBahn(x, z, zx, zz)) return { x: zx, z: zz };
+export function naechsterSchritt(x: number, z: number, zx: number, zz: number, mitBauten = false): { x: number; z: number } {
+  if (freieBahn(x, z, zx, zz, 0.85, mitBauten)) return { x: zx, z: zz };
   const d = flute(freiBei(zx, zz));
   let f = freiBei(x, z);
   // Ein paar Felder vorausschauen: Das glättet den Zickzack des Rasters.
@@ -145,7 +148,7 @@ export function naechsterSchritt(x: number, z: number, zx: number, zz: number): 
     if (best === f) break;
     f = best;
     // Nur so weit voraus, wie die Bahn dorthin frei ist.
-    if (schritt > 0 && !freieBahn(x, z, feldX(f), feldZ(f))) break;
+    if (schritt > 0 && !freieBahn(x, z, feldX(f), feldZ(f), 0.85, mitBauten)) break;
     ziel = f;
   }
   if (ziel === start) ziel = f;
@@ -156,4 +159,14 @@ export function naechsterSchritt(x: number, z: number, zx: number, zz: number): 
 export function wegLaenge(x: number, z: number, zx: number, zz: number): number {
   const d = flute(freiBei(zx, zz))[freiBei(x, z)]!;
   return d >= FERN ? Infinity : d / 10 / F;
+}
+
+/** Der Punkt selbst, wenn man dort stehen kann — sonst die nächste freie Stelle (Klick in einen Felsen oder Turm). */
+export function freierPunkt(x: number, z: number): { x: number; z: number } {
+  const g = sperren();
+  const cx = Math.max(-HX, Math.min(HX, Math.round(x * F)));
+  const cz = Math.max(-HZ, Math.min(HZ, Math.round(z * F)));
+  if (!g[feld(cx, cz)] && Math.abs(x) <= HALB_X && Math.abs(z) <= HALB_Z) return { x, z };
+  const f = freiBei(x, z);
+  return { x: feldX(f), z: feldZ(f) };
 }
