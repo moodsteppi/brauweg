@@ -41,13 +41,19 @@ const SCHLUESSEL = 'brauweg.kart.pokale';
 
 type Speicher = Record<string, PokalStand>;
 
+/**
+ * Was dieser Besuch erreicht hat. Lässt sich nichts speichern (privater Modus, voller Speicher), meldete die
+ * Endwertung „… freigeschaltet!“, und zurück im Menü war der Pokal doch gesperrt (codex-Prüfung 09.12.2026).
+ */
+const besuch: Speicher = {};
+
 function lesen(): Speicher {
   try {
     const roh = globalThis.localStorage?.getItem(SCHLUESSEL);
     const w = roh ? (JSON.parse(roh) as unknown) : null;
-    return w && typeof w === 'object' ? (w as Speicher) : {};
+    return { ...(w && typeof w === 'object' ? (w as Speicher) : {}), ...besuch };
   } catch {
-    return {};
+    return { ...besuch };
   }
 }
 
@@ -88,6 +94,7 @@ export function pokalEintragen(name: string, platz: number, stufe: BotWahl): { s
     globalThis.localStorage?.setItem(SCHLUESSEL, JSON.stringify({ ...lesen(), [name]: neu }));
   } catch {
     // Privater Modus: Das Ergebnis gilt dann nur für diesen Besuch.
+    besuch[name] = neu;
   }
   return { sterne, mehr: sterne > vorher.sterne, krone: krone && !vorher.krone, frei: naechster && !warFrei && neu.sterne > 0 ? naechster : null };
 }
