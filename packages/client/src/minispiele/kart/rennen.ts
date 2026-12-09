@@ -266,6 +266,22 @@ export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', au
 }
 
 /**
+ * Bot-Stärke nachträglich, solange die Ampel noch nicht auf Los steht: Sie wird in der Wahlphase gewählt, während
+ * die Bühne schon lädt — ein neues Rennen hieße, alles noch einmal zu laden. Dieselbe Zuteilung wie `neuesRennen`.
+ */
+export function botStaerkeSetzen(r: Rennen, bots: BotWahl): void {
+  if (r.zeit >= 0) return;
+  let n = 0;
+  for (const f of r.fahrer) {
+    if (!f.bot || n >= BOTS.length) continue;
+    const stufe = bots === 'gemischt' ? GEMISCHT[n % 3]! : bots;
+    f.stufe = stufe;
+    f.kart.motor = BOT_STIL[stufe].motor;
+    n += 1;
+  }
+}
+
+/**
  * Zeitfahren (09.12.2026): allein auf der Strecke, ohne Würfel und Bots, gegen die Uhr und den eigenen Geist.
  * Das Kart steht auf dem vordersten Startplatz.
  */

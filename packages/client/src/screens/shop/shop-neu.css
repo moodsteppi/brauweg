@@ -379,3 +379,8 @@
   height: 120px;
   object-fit: contain;
 }
+/* Kart-Teile: Münz- und Edelsteinpreis nebeneinander; das Bild darf größer sein, ein Kart ist breiter als ein Symbol. */
+.shn .shn-knopfpaar { display: flex; gap: 6px; flex-shrink: 0; }
+.shn .shn-knopfpaar .shn-knopf { padding: 0 10px; }
+.shn .shn-kartteile .shn-zeile { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.shn .shn-kartteile .shn-zeile > img { width: 64px; height: 56px; }
