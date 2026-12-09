@@ -147,7 +147,7 @@
   html.hub-breit:not(.tablet) .hb .hb-reiterplatz:not(.is-start) .hb-seite {
     padding-inline: max(24px, calc((100% - 76rem) / 2));
   }
-  html.hub-breit:not(.tablet) .hb :is(.shn-rolle, .sam-rolle) {
+  html.hub-breit:not(.tablet) .hb .sam-rolle {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row dense;
@@ -156,13 +156,37 @@
     align-content: start;
     column-gap: 28px;
   }
-  /* Shop: Geschenk über die ganze Breite, die Pakete rechts über zwei Zeilen. */
-  html.hub-breit:not(.tablet) .hb .shn-rolle > .shn-geschenk {
-    grid-column: 1 / -1;
+  /* Shop: echte Spalten (CSS columns) — im Raster ließen die hohen Pakete
+     unter dem kurzen Tagesangebot eine Lücke. Dafür rollt hier die ganze
+     Seite statt der Rolle; der Shop merkt sich keine Rollposition, und
+     scrollIntoView (TagesShop.tsx) findet jeden Roller. */
+  html.hub-breit:not(.tablet) .hb .tages-shop {
+    height: auto;
+    min-height: 100%;
   }
+  html.hub-breit:not(.tablet) .hb .shn-rolle {
+    display: block;
+    flex: none;
+    height: auto;
+    max-width: none;
+    overflow: visible;
+    columns: 2;
+    column-gap: 28px;
+  }
+  html.hub-breit:not(.tablet) .hb .shn-rolle > * {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+  html.hub-breit:not(.tablet) .hb .shn-rolle > .shn-geschenk {
+    column-span: all;
+  }
+  /* Die Pakete dürfen zwischen zwei Paketen in die nächste Spalte umbrechen,
+     sonst stünde der ganze Block rechts und links bliebe Luft. */
   html.hub-breit:not(.tablet) .hb .shn-rolle > section:has(.shn-paket) {
-    grid-column: 2;
-    grid-row: span 2;
+    break-inside: auto;
+  }
+  html.hub-breit:not(.tablet) .hb .shn-rolle .shn-paket {
+    break-inside: avoid;
   }
   /* Sammlung: Spiele nebeneinander; alles andere (offene Ansicht, Meldungen)
      und ein einzelnes gefiltertes Spiel über die ganze Breite. */
