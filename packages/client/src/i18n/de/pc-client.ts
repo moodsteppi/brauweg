@@ -22,4 +22,21 @@ export default {
   // Update der Hülle liegt bereit.
   'pc-client.updateBereit': 'Neue Version {version} ist geladen.',
   'pc-client.updateJetzt': 'Jetzt neu starten',
+  // Querformat am PC: Freundesleiste rechts (screens/PcFreundesleiste.tsx).
+  'pc-client.freunde': 'Freunde',
+  'pc-client.clan': 'Clan',
+  'pc-client.clanchat': 'Clanchat',
+  'pc-client.online': '{n} online',
+  'pc-client.status.online': 'Online',
+  'pc-client.status.gruppe': 'In einer Gruppe',
+  'pc-client.status.mitDir': 'In deiner Gruppe',
+  'pc-client.status.offline': 'Offline',
+  'pc-client.einladen': 'Einladen',
+  'pc-client.eingeladen': 'Eingeladen',
+  'pc-client.keineFreunde': 'Noch keine Freunde. Lade jemanden über „Einladen“ auf dem Start ein.',
+  'pc-client.keinClan': 'Du bist in keinem Clan.',
+  'pc-client.chatLeer': 'Noch keine Nachrichten.',
+  'pc-client.nachricht': 'Nachricht schreiben …',
+  'pc-client.senden': 'Senden',
+  'pc-client.leiste': 'Freunde und Chat',
 } satisfies Woerterbuch;

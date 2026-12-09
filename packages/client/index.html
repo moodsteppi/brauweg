@@ -54,12 +54,18 @@
       (function () {
         var GRUND_HOEHE = 1040;
         var html = document.documentElement;
-        // Toms breite Lobby (screens/hub-breit.css) nur noch auf Wunsch.
+        // Querformat am PC (Robin, 09.12.2026: „Alles quer“, im PC-Client und
+        // auf der Webseite am PC — das kehrt die Handyspalte vom Morgen
+        // desselben Tages um). Gilt bei feinem Zeiger; ob das Fenster quer und
+        // breit genug ist, entscheidet das CSS (hub-breit.css, pc-rahmen.css,
+        // src/pc-breit.ts). Zurück zur Handyspalte: ?hubbreit=aus (gemerkt),
+        // wieder an mit ?hubbreit=an.
         try {
           var breit = new URLSearchParams(location.search).get('hubbreit');
-          if (breit === 'an') localStorage.setItem('brauweg.hubbreit', 'an');
-          if (breit === 'aus') localStorage.removeItem('brauweg.hubbreit');
-          if (localStorage.getItem('brauweg.hubbreit') === 'an') html.classList.add('hub-breit');
+          if (breit === 'aus') localStorage.setItem('brauweg.hubbreit', 'aus');
+          if (breit === 'an') localStorage.removeItem('brauweg.hubbreit');
+          var fein = window.matchMedia && matchMedia('(pointer: fine) and (hover: hover)').matches;
+          if (fein && localStorage.getItem('brauweg.hubbreit') !== 'aus') html.classList.add('hub-breit');
         } catch (e) {}
         try {
           var wahl = new URLSearchParams(location.search).get('pcgross');
@@ -76,9 +82,13 @@
             // breiter als ein Handy. So fuellt sie immer die volle Hoehe im
             // iPhone-Verhaeltnis. Unter 0,7 wird die Schrift zu klein.
             faktor = Math.max(0.7, Math.min(1.8, window.innerHeight / GRUND_HOEHE, (window.innerWidth * 0.95) / 480));
+            // Querformat: Entworfen ist es fuer 1600 x 900. Groessere Fenster
+            // vergroessern, damit auf 1440p nicht alles klein in der Ecke steht;
+            // verkleinert wird nie, und die Breite bleibt mindestens 1280.
+            if (html.classList.contains('hub-breit') && window.innerWidth >= 1100 && window.innerWidth > window.innerHeight) {
+              faktor = Math.max(1, Math.min(1.8, window.innerHeight / 900, window.innerWidth / 1280));
+            }
             faktor = Math.floor(faktor * 100) / 100;
-            // Toms breite Lobby rechnet mit der echten Fensterbreite: dort wie frueher nur vergroessern.
-            if (html.classList.contains('hub-breit')) faktor = Math.max(1, faktor);
           }
           if (Math.abs(faktor - 1) < 0.04) faktor = 1;
           var alt = html.style.getPropertyValue('--pc-zoom');

@@ -16,6 +16,8 @@ import { bereiteTruhen } from '../kisten/kisten';
 import { spiele } from '../klang';
 import { HubBildIcon, type HubMotiv } from './HubBildIcon';
 import { useZuflug } from './Zuflug';
+import { PcFreundesleiste } from './PcFreundesleiste';
+import { useBreit } from '../pc-breit';
 
 /**
  * Der Rahmen des neuen Hubs: Kopf, Inhalt, Reiterleiste.
@@ -89,6 +91,10 @@ export function NeuerRahmen<T extends Reiter>({
   // Starts und zieht mit ihm zur Seite — stünde er über dem Track, spränge
   // der Inhalt beim Wechsel um seine Höhe.
   const neuerKopf = startseiteNeu && imUmfang('startseite-gruppe');
+  // Querformat am PC (pc-breit.ts): Kopf und Reiter stehen oben in einer
+  // Leiste über allen Reitern, rechts die Freundesleiste. Der Kopf zieht dann
+  // nicht mehr mit dem Start zur Seite — er gehört zu jedem Reiter.
+  const breit = useBreit();
   // Neu Gewonnenes fliegt in den Kopf, sobald der Start zu sehen ist (Zuflug.tsx).
   const { anzeige, ebene: zuflug } = useZuflug({ trophaeen: trophies, muenzen: me.coins, edelsteine: me.gems }, tab === 'spielen', me.id);
   const kopf = (
@@ -140,6 +146,51 @@ export function NeuerRahmen<T extends Reiter>({
       </header>
     </>
   );
+  const nav = (
+    <nav className="hb-tabs" aria-label={t('rahmen.bereiche')}>
+      {tabFolge.map((r) => {
+        const remote = r === 'spiele' && neuerKopf;
+        const label = remote ? 'BroRemote' : t(`rahmen.reiter.${r}`);
+        const haupt = r === 'spielen';
+        // Punkt am Profil: Geburtstagsgeschenk. Punkt am Start: unter „Heute"
+        // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
+        // nur über den Start.
+        const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben + (me.bereit.weg ?? 0);
+        const punkt = (r === 'profil' && me.birthdayRewardClaimable) || (haupt && bereit > 0);
+        return (
+          <button
+            type="button"
+            key={r}
+            className={`hb-tab${haupt ? ' is-haupt' : ''}${tab === r ? ' is-an' : ''}`}
+            aria-current={tab === r ? 'page' : undefined}
+            aria-label={
+              punkt
+                ? haupt
+                  ? tf('rahmen.reiter.bereit', { reiter: label, n: bereit })
+                  : tf('rahmen.reiter.geschenk', { reiter: label })
+                : label
+            }
+            onClick={() => {
+              spiele('tipp');
+              onTab(r);
+            }}
+          >
+            {haupt ? (
+              <span className="hb-tab-rund">
+                <ReiterBild reiter={r} />
+              </span>
+            ) : remote ? (
+              <img className="hb-nav-bild" src="/hub/navigation/broremote.svg" alt="" />
+            ) : (
+              <ReiterBild reiter={r} />
+            )}
+            <span>{label}</span>
+            {punkt && <span className="hb-tab-punkt" aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </nav>
+  );
   return (
     <div className="hb">
       {zuflug}
@@ -156,56 +207,22 @@ export function NeuerRahmen<T extends Reiter>({
               inert={tt !== tab}
               aria-hidden={tt !== tab || undefined}
             >
-              {tt === 'spielen' && kopf}
+              {tt === 'spielen' && !breit && kopf}
               <div className="hb-seite">{zeigt.has(tt) && renderTab(tt)}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <nav className="hb-tabs" aria-label={t('rahmen.bereiche')}>
-        {tabFolge.map((r) => {
-          const remote = r === 'spiele' && neuerKopf;
-          const label = remote ? 'BroRemote' : t(`rahmen.reiter.${r}`);
-          const haupt = r === 'spielen';
-          // Punkt am Profil: Geburtstagsgeschenk. Punkt am Start: unter „Heute"
-          // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
-          // nur über den Start.
-          const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben + (me.bereit.weg ?? 0);
-          const punkt = (r === 'profil' && me.birthdayRewardClaimable) || (haupt && bereit > 0);
-          return (
-            <button
-              type="button"
-              key={r}
-              className={`hb-tab${haupt ? ' is-haupt' : ''}${tab === r ? ' is-an' : ''}`}
-              aria-current={tab === r ? 'page' : undefined}
-              aria-label={
-                punkt
-                  ? haupt
-                    ? tf('rahmen.reiter.bereit', { reiter: label, n: bereit })
-                    : tf('rahmen.reiter.geschenk', { reiter: label })
-                  : label
-              }
-              onClick={() => {
-                spiele('tipp');
-                onTab(r);
-              }}
-            >
-              {haupt ? (
-                <span className="hb-tab-rund">
-                  <ReiterBild reiter={r} />
-                </span>
-              ) : remote ? (
-                <img className="hb-nav-bild" src="/hub/navigation/broremote.svg" alt="" />
-              ) : (
-                <ReiterBild reiter={r} />
-              )}
-              <span>{label}</span>
-              {punkt && <span className="hb-tab-punkt" aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </nav>
+      {breit ? (
+        <div className="hb-pc-leiste">
+          {nav}
+          {kopf}
+        </div>
+      ) : (
+        nav
+      )}
+      {breit && <PcFreundesleiste me={me} />}
 
       {children}
     </div>
