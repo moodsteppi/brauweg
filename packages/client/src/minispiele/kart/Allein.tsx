@@ -6,19 +6,31 @@
  * immer alle offen — gesperrt wird nur der Weg durch die Pokale, nicht der Inhalt.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { type AlleinPlan, ProbeKart } from './ProbeKart';
-import { POKALE, pokalFrei, pokalStand, sterneGesamt } from './pokal';
+import { POKALE, pokaleAbgleichen, pokalFrei, pokalStand, sterneGesamt } from './pokal';
 import { STRECKEN } from './strecken';
 import stil from './kart.module.css';
 
 /** Einzelrennen in der Reihenfolge der Pokale, danach die Nachtfassung. */
-const EINZEL = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'burgnacht'].filter((k) => STRECKEN[k]);
+const EINZEL = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'burgnacht'].filter((k) => STRECKEN[k]);
 
 export function Allein({ onZurueck }: { onZurueck: () => void }): React.JSX.Element {
   const [plan, setPlan] = useState<AlleinPlan | null>(null);
   const [lauf, setLauf] = useState(0);
+  // Beim Öffnen und nach jedem Pokal mit dem Konto abgleichen; bringt das Konto mehr mit, zeichnet das Menü neu.
+  const [, neuZeichnen] = useState(0);
+  useEffect(() => {
+    if (plan) return;
+    let weg = false;
+    void pokaleAbgleichen().then((anders) => {
+      if (anders && !weg) neuZeichnen((n) => n + 1);
+    });
+    return () => {
+      weg = true;
+    };
+  }, [plan]);
   if (plan) return <ProbeKart key={lauf} plan={plan} onZurueck={() => setPlan(null)} />;
   const waehlen = (p: AlleinPlan): void => {
     setLauf((n) => n + 1);

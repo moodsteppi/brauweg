@@ -264,7 +264,7 @@ export function zeilenAusRennen(r: Rennen): Ergebniszeile[] {
  * Gemalte Ladebilder je Strecke (codex, entwuerfe/kartrennen/roh/laden-*.png, 09.12.2026). Eine Liste statt einer
  * Vermutung: Ohne Bild (Probering, neue Strecken) zeigt der Ladebildschirm nur den Farbverlauf.
  */
-const LADEBILDER = new Set(['burghof', 'burgnacht', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'goettingen']);
+const LADEBILDER = new Set(['burghof', 'burgnacht', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen']);
 
 /**
  * Ladebildschirm vor dem Start-Kameraflug: Robin fand den braunen Schleier „blöd“ (09.12.2026). Das gemalte

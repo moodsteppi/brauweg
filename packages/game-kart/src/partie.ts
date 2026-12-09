@@ -31,10 +31,11 @@
  */
 /** `sofie`: Sofies Bauernhof (08.12.2026), die fünfte Karte — erstes Rennen des Stern-Cups, der Bro-Cup bleibt bei vier. */
 /** `weihnachtsmarkt`: verschneite Altstadt bei Abendlicht (09.12.2026), das zweite Rennen des Stern-Cups. */
-/** `goettingen`: die Universitätsstadt an einem Sommertag (09.12.2026), das dritte Rennen des Stern-Cups. */
-export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt', 'goettingen'] as const;
+/** `eisberg`: der Eisberg-Gletscher (09.12.2026), Heimat der Pinguine — das dritte Rennen des Stern-Cups. */
+/** `goettingen`: die Universitätsstadt an einem Sommertag (09.12.2026), das vierte Rennen des Stern-Cups. */
+export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] as const;
 /** Woraus der Zufall zieht: jede Strecke einmal, die Nacht ist nur eine Fassung des Burghofs. */
-const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'goettingen'] as const;
+const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
 
 /**
@@ -55,14 +56,14 @@ export function streckeAusSaat(saat: number): Streckenname {
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
  * Punkte je Platz, nach jedem Rennen die Zwischenwertung.
  * Der Stern-Cup (Robin, 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2 Strecken“)
- * fuhr zuerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt —, seit Göttingen (09.12.2026) drei. Robin hat ihn
- * auf vier festgelegt („Lass Vulkan und mach eis in Cup 2 dann hat der 4 volle Rennen“): Sofie, Weihnachtsmarkt,
- * Eisberg, Göttingen. Der Eisberg schiebt sich an Stelle 3, sobald er da ist; `POKALE` im Client geht gleich.
+ * fuhr zuerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt —, seit dem 09.12.2026 vier: dazu der
+ * Eisberg-Gletscher und Göttingen (Robin: „Lass Vulkan und mach eis in Cup 2 dann hat der 4 volle Rennen“).
+ * `POKALE` im Client hat dieselbe Reihenfolge.
  * Länge setzt nichts voraus: Partie, Wertung und Lobby lesen sie aus `strecken.length`.
  */
 export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],
-  stern: ['sofie', 'weihnachtsmarkt', 'goettingen'],
+  stern: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'],
 } as const satisfies Record<string, readonly Streckenname[]>;
 export type Cupname = keyof typeof CUPS;
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */

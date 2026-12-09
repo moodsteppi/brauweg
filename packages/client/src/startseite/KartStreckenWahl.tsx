@@ -21,7 +21,7 @@ import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
 const NACHT_VON: Readonly<Record<string, string>> = { burgnacht: 'burghof' };
 const TAG_ZU_NACHT: Readonly<Record<string, string>> = { burghof: 'burgnacht' };
 
-const ZEICHEN: Readonly<Record<string, string>> = { zufall: '🎲', burghof: '🏰', wolkeninsel: '☁️', piratenbucht: '🏴‍☠️', bergwerk: '⛏️', sofie: '🐄', weihnachtsmarkt: '🎄', goettingen: '🪿' };
+const ZEICHEN: Readonly<Record<string, string>> = { zufall: '🎲', burghof: '🏰', wolkeninsel: '☁️', piratenbucht: '🏴‍☠️', bergwerk: '⛏️', sofie: '🐄', weihnachtsmarkt: '🎄', eisberg: '🧊', goettingen: '🪿' };
 
 export function KartStreckenWahl({
   art,

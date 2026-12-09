@@ -209,6 +209,25 @@ export const WINTERABEND: Stimmung = mitProbe({
 });
 
 /**
+ * Eisberg-Gletscher (09.12.2026, Cup 3): Polardämmerung. Die Sonne liegt rosa-apricot knapp über dem Meer, darüber ein
+ * tiefes Türkisblau mit Polarlichtern (Gletscherwelt). Heller als der Winterabend — der Schnee wirft das Himmelslicht
+ * zurück, die Schattenseiten werden kräftig blau, und das Eis soll glänzen (mehr Umgebungsglanz). Der Dunst ist
+ * kühles Blaugrün und setzt spät ein: Der Gletscher soll vom Dorf aus als Ziel zu sehen sein.
+ */
+export const POLARNACHT: Stimmung = mitProbe({
+  belichtung: 1.05,
+  sonne: { farbe: '#ffc2a2', staerke: 1.9, von: [-30, 14, 34] },
+  fuell: { farbe: '#7fb0ea', staerke: 0.6 },
+  halbkugel: { oben: '#86b4ea', unten: '#e6f0fa', staerke: 0.95 },
+  glanz: 0.7,
+  dunst: { farbe: '#5f8cc0', von: 90, bis: 620 },
+  himmel: { oben: '#10244e', mitte: '#3a6a9e', horizont: '#f0b0a0', sonne: '#ffb894', richtung: [-30, 4, 34], nacht: '#9cb4e0' },
+  bloom: { staerke: 0.8, radius: 0.6, schwelle: 0.85 },
+  farbe: { saett: 1.1, kurve: 0.36, warm: 0.03, kuehl: 0.08, vignette: 0.4, korn: 0.015 },
+  nacht: '#a9bde4',
+});
+
+/**
  * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst
  * hat die Farbe des Horizonts und setzt spät ein — man soll die Wolkenburg
  * vom Start aus sehen, und das Wolkenmeer läuft nahtlos in den Himmel über.

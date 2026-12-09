@@ -160,9 +160,8 @@ describe('Kart: Cup', () => {
     assert.equal(kart.xpBasis!(p)[0], 120);
   });
 
-  // Der Stern-Cup hatte zuerst zwei Strecken (Robin, 09.12.2026), seit Göttingen drei; der Eisberg kommt an Stelle 3
-  // dazu, dann sind es vier. Bis dahin ist nach Göttingen Schluss.
-  it('Stern-Cup: drei Rennen, Sofie, Weihnachtsmarkt und Göttingen, danach die Endwertung', () => {
+  // Der Stern-Cup hatte zuerst zwei Strecken, seit dem 09.12.2026 vier (Robin): Nach dem vierten Rennen ist Schluss.
+  it('Stern-Cup: vier Rennen, Sofie, Weihnachtsmarkt, Eisberg und Göttingen, danach die Endwertung', () => {
     assert.ok(kart.meta.spielarten?.some((a) => a.id === 'cup-stern'));
     const bots = [1];
     let p = kart.createParty({ config: { ...DEFAULT_REGELN, cup: 'stern' }, seats: 2, rounds: 1, seed: 3, botSeats: bots });
@@ -174,10 +173,17 @@ describe('Kart: Cup', () => {
     p = fahre(p, [1, 0], bots);
     assert.equal(p.zwischen, true);
     p = kart.act(p, 0, { art: 'weiter' });
+    assert.equal(kart.viewFor(p, 0).strecke, 'eisberg');
+    p = fahre(p, [0, 1], bots);
+    assert.equal(p.zwischen, true);
+    p = kart.act(p, 0, { art: 'weiter' });
     assert.equal(kart.viewFor(p, 0).strecke, 'goettingen');
     p = fahre(p, [0, 1], bots);
     assert.ok(p.ausgang);
     assert.equal(p.zwischen, false);
+    // Eigene Spielart bleibt der Eisberg trotzdem (Einzelrennen); einen Gipfel-Cup gibt es nicht mehr.
+    assert.ok(kart.meta.spielarten?.some((a) => a.id === 'eisberg'));
+    assert.ok(!kart.meta.spielarten?.some((a) => a.id === 'cup-gipfel'));
   });
 
   it('verwirft späte Meldungen in der Zwischenwertung und endet, wenn alle Menschen gehen', () => {

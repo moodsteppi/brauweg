@@ -83,12 +83,11 @@ ausschließlich in `entwuerfe/kartrennen/goettingen/vorlagen/`, nie im Repo.
 ## 4. Cup und Lobby
 
 - `game-kart`: `STRECKEN` und `ZUFALL_STRECKEN` um `goettingen`, `CUPS.stern = ['sofie', 'weihnachtsmarkt',
-  'goettingen']`. Der Test fährt alle drei Rennen.
+  'eisberg', 'goettingen']`. Der Test fährt alle vier Rennen.
 - Lobby-Kachel `public/hub/spielarten/kart-goettingen.webp` (Gänseliesel, 256 px, Profil `wappen`), Ladebild
   `public/kart/laden/goettingen.webp` (1280 × 720), Zeichen 🪿, Texte de/en.
 - Robin hat den Stern-Cup auf vier Rennen festgelegt: `['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen']`,
-  im Modul (`CUPS.stern`) und in `POKALE` (`pokal.ts`) gleich. Göttingen kam vor dem Eisberg auf `staging`; der
-  Eisberg schiebt sich an Stelle 3.
+  im Modul (`CUPS.stern`) und in `POKALE` (`pokal.ts`) gleich.
 
 ## 5. Erste Probe im Browser (09.12.) — was dabei auffiel
 

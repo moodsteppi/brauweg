@@ -12,7 +12,7 @@ import { gemeinsameDateien, streckenDateien, vorladeliste } from './vorladen';
 
 // Wie App.pakete.test.ts: vitest läuft im Paketordner.
 const PUBLIC = resolve(process.cwd(), 'public');
-const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt', 'goettingen'];
+const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'];
 
 afterEach(() => localStorage.removeItem('brauweg.kart.ladeliste'));
 

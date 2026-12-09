@@ -2117,3 +2117,27 @@ export const siedlungStand = pgTable(
   },
   (t) => [primaryKey({ columns: [t.accountId, t.platz] })],
 );
+
+// ---------------------------------------------------------------------------
+// Kartrennen allein (09.12.2026) — src/http/kart-pokal-routen.ts, Migration 0056
+// ---------------------------------------------------------------------------
+
+/**
+ * Sterne (0–3) und Krone je Pokal und Konto. Gefahren wird gegen Bots auf dem
+ * Gerät, eine Belohnung gibt es nicht — der Server verwahrt nur, damit die
+ * Freischaltung der Pokale auf jedem Gerät gilt. Er nimmt nur Verbesserungen
+ * an: Ein Gerät mit altem Stand kann nichts zurücksetzen.
+ */
+export const kartPokal = pgTable(
+  'kart_pokal',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    pokal: text().notNull(),
+    sterne: smallint().notNull().default(0),
+    krone: boolean().notNull().default(false),
+    aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.pokal] })],
+);

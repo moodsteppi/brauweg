@@ -19,6 +19,7 @@
  * - `Bergwelt` — ebenso das Bergwerk: Tal und Massiv, Schlucht, Stollen, Kaverne mit Glutgrube, Lorenbahn, Bergdorf
  * - `Hofwelt` — ebenso Sofies Bauernhof: Hofebene und Bachtal, Bergscheune mit Heuboden über der Remise, Kuhstall, Silos
  * - `Marktwelt` — ebenso der Weihnachtsmarkt: Häuserschlucht, drehende Pyramide, Lebkuchenhaus, Eisplatz, Dachsteg
+ * - `Gletscherwelt` — ebenso der Eisberg-Gletscher: Iglu-Dorf, Schollenbrücke, Gletscher mit Spalten, Kristallhöhle, Eisrutsche
  * - `Goettingenwelt` — ebenso Göttingen: Brauweg mit der Zentrale, Freibad, Kiessee, Wall als Damm, Altstadt, Palmenhaus
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
@@ -31,7 +32,7 @@ import { DefaultLoadingManager, NeutralToneMapping, PerspectiveCamera } from 'th
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, SOMMERTAG, SPAETSOMMER, WINTERABEND, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, POLARNACHT, SOMMERTAG, SPAETSOMMER, WINTERABEND, WOLKENTAG } from './buehne/Glanzlicht';
 import { ABEND } from './buehne/abend';
 import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
@@ -39,6 +40,7 @@ import { Bergwelt } from './buehne/Bergwelt';
 import { Hofwelt } from './buehne/Hofwelt';
 import { Goettingenwelt } from './buehne/Goettingenwelt';
 import { Marktwelt } from './buehne/Marktwelt';
+import { eisHorizont, Gletscherwelt, Polarlicht } from './buehne/Gletscherwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { BurgAufsteller } from './buehne/Burgkulisse';
@@ -75,6 +77,9 @@ const HOF_STREIFEN = ['/kart/hof/kulisse/panorama-1.webp', '/kart/hof/kulisse/pa
 // Weihnachtsmarkt: verschneite Hügel mit Tannenwald, Burg und Stadtmauer in der blauen Stunde — dahinter verliert
 // sich die Altstadt, statt am Rand der Häuser aufzuhören.
 const MARKT_STREIFEN = ['/kart/markt/kulisse/panorama-1.webp', '/kart/markt/kulisse/panorama-2.webp'] as const;
+// Eisberg-Gletscher: Gletscherwände, Tafeleisberge und Fjordberge im Polarlicht — das Band aus Presseis unten
+// deckt die Naht zwischen dem 3D-Meer und dem gemalten Horizont.
+const EIS_STREIFEN = ['/kart/eis/kulisse/panorama-1.webp', '/kart/eis/kulisse/panorama-2.webp'] as const;
 // Göttingen: Dächer der Altstadt, Kirchtürme und dahinter die bewaldeten Hügel mit der Plesse — Sommerhimmel.
 const GOE_STREIFEN = ['/kart/goettingen/kulisse/panorama-1.webp', '/kart/goettingen/kulisse/panorama-2.webp'] as const;
 // Wolkeninsel: ein Ring schwebender Inseln über gemalten Wolken; das 3D-Wolkenmeer (−26) schneidet durch dessen
@@ -224,7 +229,8 @@ export function KartBuehne({
   const hof = strecke.plan.welt === 'hof';
   const markt = strecke.plan.welt === 'markt';
   const goettingen = strecke.plan.welt === 'goettingen';
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : markt ? WINTERABEND : goettingen ? SOMMERTAG : nacht ? BURG_ABEND : LANDLUFT;
+  const gletscher = strecke.plan.welt === 'gletscher';
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : markt ? WINTERABEND : gletscher ? POLARNACHT : goettingen ? SOMMERTAG : nacht ? BURG_ABEND : LANDLUFT;
   // Sichtweite: Göttingen reicht bis 470 aus der Mitte, das Panorama steht damit 640 weit. Vom Rand der Strecke lag
   // die Gegenseite des Zylinders über 1000 entfernt, und die Kamera schnitt dort Löcher in den Horizont, durch die
   // der blanke Himmel schien (erste Probe, 09.12.). Die anderen Welten bleiben bei 1000.
@@ -257,6 +263,13 @@ export function KartBuehne({
           <Himmel mitte={mitte} abend={s.himmel} radius={panoramaWeit} toenen={0.2} streifen={BERG_STREIFEN} />
           <Kulissenring mitte={mitte} radius={fernster + 110} streifen={BERG_RING} hoehe={75} fuss={-10} />
         </>
+      ) : gletscher ? (
+        // Eisberg: Das Panorama steht hinter dem Meer, wo es endet (`eisHorizont`); davor treiben die Eisberge
+        // der Welt, darüber wehen die Polarlichter.
+        <>
+          <Himmel mitte={mitte} abend={s.himmel} radius={eisHorizont(strecke, mitte)} toenen={0.15} streifen={EIS_STREIFEN} />
+          <Polarlicht mitte={mitte} />
+        </>
       ) : wolke ? (
         <>
           <Himmel mitte={mitte} abend={s.himmel} panorama={false} radius={panoramaWeit} />
@@ -285,6 +298,8 @@ export function KartBuehne({
         <Hofwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : markt ? (
         <Marktwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : gletscher ? (
+        <Gletscherwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : goettingen ? (
         <Goettingenwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
