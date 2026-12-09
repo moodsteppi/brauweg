@@ -100,6 +100,8 @@ const HUEPFER = 4;
 const TRICKBONUS = 8;
 /** Bauchrutscher: Die Restzeit steht im Sturm-Feld (ältere Geräte sehen ihn so als unverwundbar), dies sagt, welches. */
 const RUTSCH = 16;
+/** Wasserstrecke (09.12.2026): Das Kart taucht — die anderen sehen den Propeller. */
+const TAUCHEN = 32;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
@@ -120,7 +122,7 @@ export function packe(r: Rennen, i: number, aus: number[]): void {
     r2(k.ladung),
     r2(k.anlauf),
     r2(k.boost),
-    (k.luft ? LUFT : 0) | (k.gleiter ? GLEITER : 0) | (k.huepfer ? HUEPFER : 0) | (k.trickBonus ? TRICKBONUS : 0) | (f.rutsch > 0 ? RUTSCH : 0),
+    (k.luft ? LUFT : 0) | (k.gleiter ? GLEITER : 0) | (k.huepfer ? HUEPFER : 0) | (k.trickBonus ? TRICKBONUS : 0) | (f.rutsch > 0 ? RUTSCH : 0) | (k.tauchen ? TAUCHEN : 0),
     r2(k.dreher),
     r2(k.trick),
     r2(k.quer),
@@ -181,6 +183,7 @@ function setze(r: Rennen, w: readonly number[]): void {
   const flags = w[11]!;
   k.luft = (flags & LUFT) !== 0;
   k.gleiter = (flags & GLEITER) !== 0;
+  k.tauchen = (flags & TAUCHEN) !== 0;
   k.huepfer = (flags & HUEPFER) !== 0;
   k.trickBonus = (flags & TRICKBONUS) !== 0;
   k.dreher = w[12]!;

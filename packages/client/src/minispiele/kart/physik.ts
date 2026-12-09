@@ -81,6 +81,8 @@ export interface Kart {
   luft: boolean;
   /** Ist der Gleitschirm offen? */
   gleiter: boolean;
+  /** Unter Wasser auf einer Wasserstrecke (`unterwasser`): Propeller, schwebende Sprünge, etwas langsamer. */
+  tauchen: boolean;
   /** Höhe des Bodens unter dem Kart (für den Schatten). */
   boden: number;
   /** Blickrichtung des Karts in Bogenmaß; vorwärts ist (cos, sin) in (x, z). */
@@ -227,6 +229,10 @@ function rampeUnter(strecke: Strecke, s: number, quer: number): number {
 const SCHWERE = 26;
 /** Am Schirm: kaum Schwerkraft, Sinken begrenzt, Aufwind hebt. */
 const SCHWERE_GLEITEN = 6;
+/** Unter Wasser fällt man langsamer: Sprünge schweben, wie mit dem Propeller (Anteil an SCHWERE). */
+const TAUCH_SCHWERE = 0.38;
+/** Unter Wasser bremst das Wasser ein wenig (Anteil am Höchsttempo); Schub bleibt Schub. */
+const TAUCH_TEMPO = 0.92;
 const SINKEN_MAX = 3.2;
 const AUFWIND = 15;
 const GLEIT_TEMPO = 23;
@@ -285,6 +291,7 @@ export function startKart(strecke: Strecke, platz: number, motor = 1, werte: Fah
     vy: 0,
     luft: false,
     gleiter: false,
+    tauchen: false,
     boden: ort.y,
     rich,
     fahrt: rich,
@@ -429,6 +436,7 @@ export function rettungStarten(k: Kart, strecke: Strecke): void {
   k.boost = 0;
   k.vy = 0;
   k.gleiter = false;
+  k.tauchen = false;
   k.trickBonus = false;
   k.huepfer = false;
   k.driftWunsch = 0;
@@ -458,6 +466,7 @@ function kanonenFlug(k: Kart, strecke: Strecke, dt: number, zeit: number): void 
   k.quer = 0;
   k.luft = true;
   k.gleiter = false;
+  k.tauchen = false;
   const l = lageAuf(strecke, k.x, k.z, k.index, k.y);
   k.index = l.index;
   k.abstand = l.quer;
@@ -596,7 +605,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     else k.tempo = Math.max(-RUECKWAERTS_MAX, k.tempo - BESCHLEUNIGUNG * 0.8 * dt);
   } else {
     // Der Baukasten hebt nur das normale Höchsttempo: Im Gras bremst jedes Kart gleich, Schub bleibt Schub.
-    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo * k.werte.tempo) * k.motor;
+    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo * k.werte.tempo) * k.motor * (k.tauchen ? TAUCH_TEMPO : 1);
     const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : hoechst;
     if (k.tempo < ziel) {
       // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch; aus dem Rückwärts erst kräftig abbremsen.
@@ -670,6 +679,8 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   // --- Höhe: Boden folgen, abheben, gleiten, landen ---
   // Unter einer Brücke oder der Wendel ist die Fahrbahn darüber kein Boden.
   const grund = aufGrund(l) && k.y > l.y - 1.2;
+  // Taucht das Kart? Erst knapp unter der Wasserlinie, damit der Eintauchsprung noch mit voller Schwere fällt.
+  k.tauchen = l.art === 'unterwasser' && k.y < strecke.wasser - 0.3;
   const unten = imWasser(strecke, k.x, k.z) ? strecke.wasser : strecke.abgrund;
   const rampe = grund && fl.neben < 0 ? rampeUnter(strecke, fl.s, l.quer) : 0;
   const boden = grund ? l.y + rampe : unten;
@@ -684,7 +695,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
         if ((a.x - k.x) ** 2 + (a.z - k.z) ** 2 < a.radius * a.radius) k.vy = Math.min(5, k.vy + AUFWIND * dt);
       }
     } else {
-      k.vy -= SCHWERE * dt;
+      k.vy -= SCHWERE * (k.tauchen ? TAUCH_SCHWERE : 1) * dt;
     }
     k.y += k.vy * dt;
     if (k.y <= boden) {
@@ -729,7 +740,8 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   // Ein auf der Rampe weitergetragener Hüpfer endet, sobald die Rampe ohne Absprung vorbei ist.
   if (!k.luft && rampe === 0) k.huepfer = false;
   // Notbremse: tief unter der letzten Fahrbahn (aus der Welt gefallen) — ebenfalls die Möwe.
-  if (k.y < Math.min(strecke.wasser, strecke.abgrund) - 3) {
+  // Auf einer Wasserstrecke liegt die Fahrbahn selbst unter dem Wasser: Maßgeblich ist dann sie.
+  if (k.y < Math.min(strecke.wasser, strecke.abgrund, grund ? l.y : Infinity) - 3) {
     rettungStarten(k, strecke);
     return;
   }

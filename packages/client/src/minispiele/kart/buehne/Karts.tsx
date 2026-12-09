@@ -497,6 +497,10 @@ interface Teile {
   glanzAn: boolean;
   schatten: Mesh | null;
   flammen: Group | null;
+  /** Wasserstrecke: Propeller am Heck, dreht nur beim Tauchen. */
+  propeller: Group | null;
+  /** Tauchte das Kart im letzten Bild? (Spritzer beim Ein- und Auftauchen.) */
+  tauchVorher: boolean;
   schirm: Group | null;
   moewe: Group | null;
   kart: { current: Kartteile | null };
@@ -541,6 +545,8 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       glanzAn: false,
       schatten: null,
       flammen: null,
+      propeller: null,
+      tauchVorher: false,
       schirm: null,
       moewe: null,
       kart: { current: null },
@@ -571,7 +577,7 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
   const linien = useRef(0);
   const c = useMemo(() => new Color(), []);
   const farben = useMemo(
-    () => ({ staub: new Color('#d9c29a'), schnee: new Color('#ffffff'), wasser: new Color('#9fd8ff'), gelb: new Color('#ffd84a'), glut: new Color('#ff9a3a') }),
+    () => ({ staub: new Color('#d9c29a'), schnee: new Color('#ffffff'), wasser: new Color('#9fd8ff'), blase: new Color('#e8fbff'), gelb: new Color('#ffd84a'), glut: new Color('#ff9a3a') }),
     [],
   );
   const ort = useMemo<Anzeigeort>(() => ({ x: 0, y: 0, z: 0, rich: 0, rettung: -1 }), []);
@@ -690,12 +696,30 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
         s.position.set(k.x, k.boden + 0.06, k.z);
         s.scale.setScalar(MASS / (1 + ueber * 0.25));
       }
+      // Unter Wasser brennt keine Flamme: Dort schiebt der Propeller, und aus ihm perlen Blasen.
+      const flamme = k.boost > 0 && !k.tauchen;
       if (t.flammen) {
-        t.flammen.visible = k.boost > 0;
+        t.flammen.visible = flamme;
         // Die Länge zuckt; die Kegel liegen längs der y-Achse ihrer Gruppe.
-        if (k.boost > 0) t.flammen.scale.set(1, 0.8 + Math.random() * 0.45, 1);
+        if (flamme) t.flammen.scale.set(1, 0.8 + Math.random() * 0.45, 1);
       }
-      if (k.boost > 0 && nahGenug && Math.random() < dt * 40) {
+      if (k.tauchen !== t.tauchVorher && nahGenug) {
+        // Durch die Wasserlinie: ein Spritzer an der Oberfläche, beim Eintauchen kräftiger.
+        staubwolke(pools, k.x, rennen.current.strecke.wasser, k.z, k.rich, k.tauchen ? 14 : 8, farben.wasser, farben.blase, k.tauchen ? 1 : 0.6);
+      }
+      t.tauchVorher = k.tauchen;
+      if (t.propeller) {
+        t.propeller.visible = k.tauchen;
+        if (k.tauchen) t.propeller.rotation.x += dt * (6 + Math.abs(k.tempo) * (k.boost > 0 ? 1.6 : 1));
+      }
+      if (k.tauchen && nahGenug && Math.random() < dt * (k.boost > 0 ? 40 : 16)) {
+        const vx = Math.cos(k.rich);
+        const vz = Math.sin(k.rich);
+        const bx = k.x - vx * 1.4 * MASS;
+        const bz = k.z - vz * 1.4 * MASS;
+        pools.glut.setze(bx, k.y + 0.75 * MASS, bz, -vx * 2 + (Math.random() - 0.5), 2 + Math.random() * 1.5, -vz * 2 + (Math.random() - 0.5), farben.blase, 0.1 + Math.random() * 0.12, 1.1, -2.5, 0.2, 1.5);
+      }
+      if (flamme && nahGenug && Math.random() < dt * 40) {
         // Glut aus dem Auspuff, die nach hinten wegfliegt.
         const vx = Math.cos(k.rich);
         const vz = Math.sin(k.rich);
@@ -856,6 +880,27 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
               >
                 <spriteMaterial map={glut} transparent blending={AdditiveBlending} depthWrite={false} opacity={0} />
               </sprite>
+              {/* Propeller am Heck für die Wasserstrecke: drei Messingblätter um eine Nabe, längs der Fahrtrichtung. */}
+              <group
+                ref={(g) => {
+                  t.propeller = g;
+                }}
+                position={[-1.35, 0.72, 0]}
+                visible={false}
+              >
+                <mesh rotation-z={Math.PI / 2}>
+                  <cylinderGeometry args={[0.13, 0.18, 0.3, 10]} />
+                  <meshStandardMaterial color="#c9a54a" metalness={0.7} roughness={0.3} />
+                </mesh>
+                {[0, 1, 2].map((n) => (
+                  <group key={n} rotation-x={(n * Math.PI * 2) / 3}>
+                    <mesh position={[0, 0.36, 0]} rotation-y={0.5}>
+                      <boxGeometry args={[0.06, 0.6, 0.26]} />
+                      <meshStandardMaterial color="#e0bd5c" metalness={0.75} roughness={0.25} />
+                    </mesh>
+                  </group>
+                ))}
+              </group>
               <group
                 ref={(g) => {
                   t.flammen = g;

@@ -53,6 +53,7 @@ import { BUCHT_ATLAS } from './atlas';
 import { type Fuss, Pfosten, fbm, glatt, innenTest, miss, naechsteSucher, zu } from './welthelfer';
 import { eigenePalme, eigenerBusch } from './palme';
 import { QUALITAET } from './qualitaet';
+import { Riff, Unterwasserdunst } from './Riff';
 
 export const BUCHT_KURS = kursVon('piratenbucht');
 
@@ -172,6 +173,11 @@ export function inselbodenVon(strecke: Strecke): Inselboden {
         } else if (q.art === 'bruecke') {
           // Hängebrücke: eine Schlucht darunter, an den Enden geht der Pfad weiter.
           wert = Math.min(fern, q.y - 11 + glatt(0, 26, rand) * 9);
+        } else if (q.art === 'unterwasser' && q.y < 0) {
+          // Wasserstrecke: der Meeresgrund auf Fahrbahnhöhe, nach außen eine flache Mulde, die in die Bucht übergeht.
+          wert = Math.min(fern, q.y - 0.1 + glatt(7, 42, rand) * Math.max(0, fern - q.y));
+          if (rand < 9) fest[j * nx + i] = 1;
+          a = 0;
         } else if (q.art === 'gleiter') {
           // Unter dem Gleitflug liegt die Bucht.
           wert = Math.min(fern, -2.5 + glatt(8, 40, rand) * (fern + 2.5));
@@ -339,7 +345,7 @@ function Meer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
       {/* Durchscheinend: Über dem Strandsand wirkt das Wasser türkis, über dem Grund tiefblau. */}
       <mesh rotation-x={-Math.PI / 2} position-y={0} renderOrder={1}>
         <circleGeometry args={[MEER_R, 96]} />
-        <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color="#5cc4d4" transparent opacity={0.8} roughness={0.12} metalness={0.25} depthWrite={false} />
+        <meshStandardMaterial key={eigen ? 'bild' : 'farbe'} map={eigen ?? undefined} color="#5cc4d4" transparent opacity={0.8} roughness={0.12} metalness={0.25} depthWrite={false} side={DoubleSide} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={GRUND - 0.3}>
         <circleGeometry args={[MEER_R, 48]} />
@@ -784,6 +790,39 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
   }
 
+  /* Wasserstrecke (09.12.2026): Felsen als Riffkante zu beiden Seiten, ein zweites Wrack, Anker und eine offene
+     Truhe auf dem Meeresgrund. Seegras und Korallen kommen als eigene Schar (`Riff`). */
+  {
+    let tauchVon = -1;
+    let tauchBis = -1;
+    for (let s = 0; s < L; s += 2) {
+      const q = abtastungBei(strecke, s);
+      if (q.art !== 'unterwasser' || q.y > -1) continue;
+      if (tauchVon < 0) tauchVon = s;
+      tauchBis = s;
+    }
+    if (tauchVon >= 0) {
+      for (let s = tauchVon, n = 0; s <= tauchBis; s += 6, n += 1) {
+        const q = abtastungBei(strecke, s);
+        for (const seite of [-1, 1]) {
+          const o = ortAufWeg(strecke, s + r() * 3, seite * (q.halb + 5 + r() * 3));
+          if (!freiVonStrecke(strecke, o.x, o.z, q.halb + 4) || !frei(o.x, o.z, 2)) continue;
+          merke(o.x, o.z, 2);
+          setze('felswand', { x: o.x, y: o.z, boden: boden.hoehe(o.x, o.z) - 0.3, mass: 3 + r() * 3, breit: 1, dreh: r() * 360 });
+        }
+      }
+      const mitte = (tauchVon + tauchBis) / 2;
+      const q = abtastungBei(strecke, mitte);
+      const auss = aussen(mitte, q.halb + 9);
+      const w = ortAufWeg(strecke, mitte - 4, auss * (q.halb + 12));
+      setze('schiffswrack', { x: w.x, y: w.z, boden: boden.hoehe(w.x, w.z) - 0.6, mass: 8, dreh: laengs(q) - 20 });
+      const a = ortAufWeg(strecke, tauchVon + 6, -auss * (q.halb + 6));
+      if (frei(a.x, a.z, 2)) setze('anker', { x: a.x, y: a.z, boden: boden.hoehe(a.x, a.z), mass: 4, dreh: 70 });
+      const t = ortAufWeg(strecke, tauchBis - 6, -auss * (q.halb + 4.5));
+      if (frei(t.x, t.z, 1.5)) setze('schatztruhe', { x: t.x, y: t.z, boden: boden.hoehe(t.x, t.z), mass: 1.6, dreh: zurStrasse(t, -auss) });
+    }
+  }
+
   /* Leuchtturm an der Haarnadel am Strandende, außen vor dem Scheitel. */
   let mal: Wahrzeichen = { leuchtturm: null };
   {
@@ -982,6 +1021,8 @@ export function Buchtwelt({ strecke, mitte }: { strecke: Strecke; mitte: [number
     <group>
       <Meer mitte={mitte} />
       <Boden strecke={strecke} />
+      <Riff strecke={strecke} hoehe={boden.hoehe} />
+      <Unterwasserdunst wasser={strecke.wasser} />
       <Pfosten orte={zaun.pfosten} farbe="#8a5a2b" />
       <Pfosten orte={zaun.seile} farbe="#d9c08a" />
       {aufbau?.mal.leuchtturm && <Leuchtturm {...aufbau.mal.leuchtturm} />}
