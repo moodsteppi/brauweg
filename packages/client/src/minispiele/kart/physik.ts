@@ -37,6 +37,7 @@
  * derselben Physik wie Menschen — sie bekommen nur eine andere Eingabe.
  */
 
+import { type Fahrwerte, NEUTRAL } from './baukasten';
 import type { Rennen } from './rennen';
 import {
   type Lage,
@@ -113,6 +114,13 @@ export interface Kart {
   dreher: number;
   /** Höchstfahrt-Faktor des Fahrers: 1 für Menschen, Bots streuen darunter. */
   motor: number;
+  /**
+   * Was der Baukasten (baukasten.ts) aus Karosserie, Reifen und Gleiter macht:
+   * Faktoren um 1 für Höchsttempo, Anzug, Lenkung und Gewicht. Die EINZIGE
+   * Stelle, an der die Teilewahl auf die Fahrt wirkt — wer hier etwas
+   * dazubaut, liest es aus `werte`, statt Teile-Kennungen zu prüfen.
+   */
+  werte: Fahrwerte;
   /** Nur für die Bühne: Wie weit der Körper beim Driften zusätzlich quer steht. */
   quer: number;
   /** Letzter Index auf der Hauptstrecke (Suchhinweis). */
@@ -148,7 +156,20 @@ export interface Kart {
   turboFeld: number;
   /** Wurde gerade ein Schub ausgelöst (Drift, Feld, Trick)? Nur für Klang und Funken, die Bühne setzt zurück. */
   schub: number;
+  /** Wandkontakt im letzten Schritt: 0 frei, 1 schleift entlang, 2 gekracht. Nur für den Klang (klang.ts). */
+  wand?: 0 | 1 | 2;
+  /**
+   * Seitlicher Stoß vom Rempeln (m/s in x und z), klingt in ~0,2 s ab (`rempeln` in rennen.ts). Getrennt von
+   * `tempo`/`fahrt`: Gerempelt wird quer zur Fahrt, ohne Dreher und ohne dass das Kart Tempo verliert.
+   */
+  stossX: number;
+  stossZ: number;
+  /** Seit wann zuletzt gerempelt (Sekunden, nur für Klang und Funken); 0 = gerade eben. */
+  rempelUhr: number;
 }
+
+/** So schnell klingt ein Rempel-Stoß ab (Zeitkonstante in Sekunden). */
+const STOSS_ABKLINGEN = 0.2;
 
 export const MAX = 24;
 export const BOOST_MAX = 33;
@@ -250,7 +271,7 @@ export function stufe(ladung: number): number {
  * Ein Kart auf der Startaufstellung: Reihe `reihe`, links oder rechts,
  * hinter der Startlinie.
  */
-export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
+export function startKart(strecke: Strecke, platz: number, motor = 1, werte: Fahrwerte = NEUTRAL): Kart {
   const reihe = Math.floor(platz / 2);
   const seite = platz % 2 === 0 ? -1 : 1;
   const zurueck = 6 + reihe * 5.5;
@@ -281,6 +302,7 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     boost: 0,
     dreher: 0,
     motor,
+    werte,
     quer: 0,
     index: lage.index,
     neben: -1,
@@ -299,6 +321,11 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     ziel: null,
     turboFeld: -1,
     schub: 0,
+    // Gleich mit anlegen: Kommt das Feld erst im ersten Schritt dazu, wechselt jedes Kart mitten im Rennen seine Form (V8).
+    wand: 0,
+    stossX: 0,
+    stossZ: 0,
+    rempelUhr: 99,
   };
 }
 
@@ -394,6 +421,8 @@ export function rettungStarten(k: Kart, strecke: Strecke): void {
   driftEnde(k, false);
   const ziel = ortAufWeg(strecke, k.sicherS - 2, 0);
   k.rettung = RETTUNG;
+  k.stossX = 0;
+  k.stossZ = 0;
   k.rettungVon = { x: k.x, y: k.y, z: k.z };
   k.rettungNach = { x: ziel.x, y: ziel.y, z: ziel.z, rich: Math.atan2(ziel.tz, ziel.tx) };
   k.tempo = 0;
@@ -449,6 +478,7 @@ function kanonenFlug(k: Kart, strecke: Strecke, dt: number, zeit: number): void 
 
 /** Ein Schritt. `zeit` ist die Rennzeit (für die Zielankunft); ändert `k` an Ort und Stelle. */
 export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zeit = 0): void {
+  k.wand = 0;
   // --- Rettungsmöwe: solange sie trägt, steuert niemand ---
   if (k.rettung > 0) {
     k.rettung = Math.max(0, k.rettung - dt);
@@ -531,13 +561,13 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.anlauf = Math.min(1, k.anlauf + dt / DRIFT_ANLAUF);
     // Weicher Einsatz: Zu Beginn lenkt das Kart noch normal, dann übernimmt der Drift.
     const mit = lenken * k.drift;
-    const driftDreh = k.drift * (DRIFT_GRUND + DRIFT_LENK * mit);
-    const normal = lenken * LENKEN;
+    const driftDreh = k.drift * (DRIFT_GRUND * k.werte.lenkung + DRIFT_LENK * mit);
+    const normal = lenken * LENKEN * k.werte.lenkung;
     dreh = (normal + (driftDreh - normal) * k.anlauf) * griff;
     // Mitlenken lädt schneller als Gegenlenken — wer die Kurve eng nimmt, wird belohnt.
     k.ladung += dt * k.anlauf * (0.75 + 0.45 * Math.max(0, mit));
   } else {
-    dreh = lenken * LENKEN * griff * (amBoden ? 1 : k.huepfer ? HUEPF_LENKEN : 0.4);
+    dreh = lenken * LENKEN * k.werte.lenkung * griff * (amBoden ? 1 : k.huepfer ? HUEPF_LENKEN : 0.4);
   }
   k.rich += dreh * dt;
   // Die Fahrt folgt der Blickrichtung: mit Grip sofort, im Drift träge, am Schirm direkt.
@@ -565,11 +595,12 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     if (k.tempo > 0.5) k.tempo = Math.max(0, k.tempo - BREMSE * dt);
     else k.tempo = Math.max(-RUECKWAERTS_MAX, k.tempo - BESCHLEUNIGUNG * 0.8 * dt);
   } else {
-    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo) * k.motor;
+    // Der Baukasten hebt nur das normale Höchsttempo: Im Gras bremst jedes Kart gleich, Schub bleibt Schub.
+    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo * k.werte.tempo) * k.motor;
     const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : hoechst;
     if (k.tempo < ziel) {
       // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch; aus dem Rückwärts erst kräftig abbremsen.
-      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG;
+      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG * k.werte.beschleunigung;
       // In der Luft gibt es kein Gas.
       if (!k.luft) k.tempo = Math.min(ziel, k.tempo + zug * dt);
     } else if (!k.luft) {
@@ -579,8 +610,13 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   if (k.drift !== 0) k.tempo *= 1 - 0.03 * dt;
 
   // --- Bewegen ---
-  k.x += Math.cos(k.fahrt) * k.tempo * dt;
-  k.z += Math.sin(k.fahrt) * k.tempo * dt;
+  // Der Rempel-Stoß schiebt quer dazu und klingt ab; die Wand unten hält ihn wie jede andere Bewegung auf.
+  k.x += Math.cos(k.fahrt) * k.tempo * dt + k.stossX * dt;
+  k.z += Math.sin(k.fahrt) * k.tempo * dt + k.stossZ * dt;
+  const abklingen = Math.exp(-dt / STOSS_ABKLINGEN);
+  k.stossX *= abklingen;
+  k.stossZ *= abklingen;
+  k.rempelUhr += dt;
 
   let fl = fahrLage(strecke, k, k.x, k.z);
   let l = fl.lage;
@@ -593,6 +629,12 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     const seite = Math.sign(l.quer);
     k.x -= -l.tz * seite * zuviel;
     k.z -= l.tx * seite * zuviel;
+    // Ein Rempler drückt nicht weiter in die Wand: Sonst klebte das Kart nach dem Stoß noch 0,2 s an ihr.
+    const hinein = (k.stossX * -l.tz + k.stossZ * l.tx) * seite;
+    if (hinein > 0) {
+      k.stossX -= -l.tz * seite * hinein;
+      k.stossZ -= l.tx * seite * hinein;
+    }
     const bahn = Math.atan2(l.tz, l.tx);
     // Die Wandrichtung, die der Fahrt am nächsten liegt — man kann auch rückwärts an der Wand entlang.
     const entlang = Math.abs(winkelDiff(k.fahrt, bahn)) <= Math.PI / 2 ? bahn : bahn + Math.PI;
@@ -608,6 +650,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       k.tempo *= 1 - Math.sin(einfall) * 0.8;
       k.tempo = Math.sign(k.tempo) * Math.max(0, Math.abs(k.tempo) - SCHLEIF_REIBUNG * dt);
       if (einfall > 0.25) driftEnde(k, false);
+      k.wand = 1;
     } else {
       // Krachen: fast stehen, ein Stück zurückfedern und die Nase halb zur Wand drehen, damit man
       // ohne Rückwärtsgang wieder wegkommt (im Stand lenkt das Kart kaum, siehe `griff`).
@@ -618,6 +661,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       if (k.tempo >= 0) k.rich = entlang + winkelDiff(k.rich, entlang) * 0.5;
       k.fahrt = entlang;
       driftEnde(k, false);
+      k.wand = 2;
     }
     fl = fahrLage(strecke, k, k.x, k.z);
     l = fl.lage;
@@ -804,6 +848,34 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
 }
 
 /**
+ * Wie ein Bot fährt (09.12.2026, Robin: Bots driften nicht und verlieren gegen gute Spieler; Stärke wählbar, Schwer
+ * schafft Sofie in 4:24). Gemessen mit Items auf Sofie, drei Runden, alle Bots gleich: Leicht ~5:00, Mittel ~4:32,
+ * Schwer ~4:24.
+ * - `driftKnick`: Ab so viel Richtungsänderung der Strecke in den nächsten `driftBlick` Sekunden driftet er an
+ *   (0 = nie). Bei 0,45 driftete er in jede leichte Biegung, kam selten über Stufe 1 und war langsamer als bei 0,75.
+ * - `halten`: Fehlt bis zur nächsten Stufe weniger Ladung als das, hält er den Drift auch auf der Geraden.
+ * - `motor`: Höchstfahrt-Faktor (Startaufstellung, `startKart`).
+ */
+export type BotStufe = 'leicht' | 'mittel' | 'schwer';
+export interface BotStil {
+  readonly driftKnick: number;
+  readonly driftBlick: number;
+  readonly halten: number;
+  readonly motor: number;
+}
+export const BOT_STIL: Record<BotStufe, BotStil> = {
+  leicht: { driftKnick: 0, driftBlick: 1.3, halten: 0, motor: 0.87 },
+  mittel: { driftKnick: 1, driftBlick: 1.3, halten: 0, motor: 0.95 },
+  schwer: { driftKnick: 0.75, driftBlick: 1.3, halten: 0.4, motor: 1 },
+};
+
+/** Ladung bis zur nächsten Drift-Stufe (über der letzten: unerreichbar). */
+function naechsteStufe(ladung: number): number {
+  for (const g of STUFEN) if (ladung < g) return g;
+  return Infinity;
+}
+
+/**
  * Ein Bot fährt mit derselben Physik; er schaut ein Stück voraus auf seine
  * eigene Linie (`linie` neben der Mitte) und lenkt dorthin. In engen Kurven
  * driftet er und lässt los, sobald die Kurve aufgeht — so holt er sich die
@@ -811,7 +883,7 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
  * Blickrichtung: Im Drift zeigt die Nase in die Kurve, und wer danach lenkt,
  * fährt außen in die Wand.
  */
-export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false): Eingabe {
+export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false, stil: BotStil = BOT_STIL.mittel): Eingabe {
   if (k.rettung > 0 || k.kanone >= 0) return { lenken: 0, drift: false };
   const fl = fahrLage(strecke, k, k.x, k.z);
   const lage = fl.haupt;
@@ -837,9 +909,30 @@ export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung 
     return d > 0 && d < Math.max(1.5, k.tempo * 0.1) && Math.abs(fl.lage.quer - sc.quer) < 3;
   });
   if (schanzeVorn && k.drift === 0) return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift: !k.driftVorher };
+  // Wie stark dreht die Strecke in den nächsten `driftBlick` Sekunden? Gemessen an der Fahrzeit, nicht an einer
+  // festen Strecke: Bis zum 09.12. galt „0,6 auf 2,2 × Vorausblick“ — auf weiten Kurven wie bei Sofie nie erreicht,
+  // die Bots drifteten dort kein einziges Mal.
+  const blick = Math.max(8, k.tempo * stil.driftBlick);
+  const kommt = ortAufWeg(strecke, s + blick, 0);
+  const bogen = winkelDiff(Math.atan2(kommt.tz, kommt.tx), Math.atan2(lage.tz, lage.tx));
+  // `driftVorher` am Boden heißt: gerade vom Anhüpfer gelandet, Knopf noch gehalten. Genau dann beginnt der Drift.
+  // Bis zum 09.12. ließ der Bot hier los, weil `bodenZeit` noch 0 war — und driftete deshalb nie.
+  // Vor der Einfahrt in eine Abkürzung kein Drift: Er trüge den Bot an ihr vorbei (strecke2.test, Scheune).
+  const abzweig =
+    abkuerzung &&
+    fl.neben < 0 &&
+    strecke.nebenwege.some((nw) => {
+      const d = wegAbstand(strecke, s, nw.sVon);
+      return d > -3 && d < blick + 12;
+    });
   const drift =
-    k.drift !== 0
-      ? knick * k.drift > 0.18 && diff * k.drift > -0.12 && Math.abs(fl.lage.quer) < halb - 1
-      : Math.abs(knick) > 0.6 && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 5 && fl.neben < 0 && k.bodenZeit > 0.6;
+    stil.driftKnick <= 0 || abzweig
+      ? false
+      : k.drift !== 0
+        ? Math.abs(fl.lage.quer) < halb - 1 &&
+          (((bogen * k.drift > 0.12 || knick * k.drift > 0.18) && diff * k.drift > -0.12) ||
+            // Kurz vor der nächsten Stufe noch halten (mit Gegenlenken): Ein Drift, der knapp davor endet, kostet nur.
+            (naechsteStufe(k.ladung) - k.ladung < stil.halten && Math.abs(fl.lage.quer) < halb - 2.5))
+        : Math.abs(bogen) > stil.driftKnick && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 4.5 && fl.neben < 0 && (k.bodenZeit > 0.4 || k.driftVorher);
   return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift };
 }

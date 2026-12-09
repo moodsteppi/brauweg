@@ -80,9 +80,14 @@ import type { Rennen } from './rennen';
 export type { Anzeigestand, Steuerung };
 
 /** Hängt den Kartklang an das Bild: liest das Rennen, spielt Änderungen, räumt beim Verlassen auf. */
-function Klang({ rennen, laeuft }: { rennen: React.RefObject<Rennen>; laeuft: boolean }): null {
-  const wache = useMemo(() => new KartKlang(), []);
+function Klang({ rennen, laeuft, hoerer }: { rennen: React.RefObject<Rennen>; laeuft: boolean; hoerer?: readonly number[] | undefined }): null {
+  // BroRemote: Am Fernseher klingen die Motoren aller Menschen im geteilten Bild, nicht nur der von Fahrer 1.
+  const schluessel = hoerer?.join(',') ?? '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- am Schlüssel, nicht am Feld (CLAUDE.md: Effekte an Schlüssel hängen)
+  const wache = useMemo(() => new KartKlang(hoerer), [schluessel]);
   useEffect(() => {
+    // `anmelden` auch nach einem `beenden` derselben Wache (StrictMode hängt Effekte zweimal ein).
+    wache.anmelden();
     const sicht = (): void => wache.pause(document.hidden);
     document.addEventListener('visibilitychange', sicht);
     return () => {
@@ -287,7 +292,7 @@ export function KartBuehne({
       {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} vorspann={vorspann} losfliegen={bereit} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
-      <Klang rennen={rennen} laeuft={laeuft} />
+      <Klang rennen={rennen} laeuft={laeuft} hoerer={geteilt} />
       <Geladen onGeladen={geladen} />
     </Canvas>
   );

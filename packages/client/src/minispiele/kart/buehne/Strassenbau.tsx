@@ -804,6 +804,9 @@ function flanke(lang: number, hoch: number): ShapeGeometry {
 
 function Schanzen({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['bande']);
+  // Auf Sofies Hof sind die Schanzen Cavaletti der Reitbahn: ein Sandwall mit gestreifter Stange an der
+  // Absprungkante statt des Holzkeils mit Leuchtbalken (Robin, 09.12.2026: „die eigene Schanze habe ich noch nicht gesehen“).
+  const hof = strecke.plan.welt === 'hof';
   return (
     <group>
       {strecke.schanzen.map((s, i) => {
@@ -818,18 +821,28 @@ function Schanzen({ strecke }: { strecke: Strecke }): React.JSX.Element {
             {/* Ein massiver Keil: Oberkante von 0 am Anfang bis `hoch` am Absprung. Eine schräge Platte sah
                 von hinten wie ein schwebendes Brett aus (Robin, 07.12.2026). */}
             <mesh geometry={keil(lang, hoch, breit)} castShadow receiveShadow>
-              {gross ? <meshStandardMaterial color="#e9b949" roughness={0.45} metalness={0.3} emissive="#7a5a10" emissiveIntensity={0.35} /> : <Stoff kachel={kacheln.bande} rau={0.8} />}
+              {gross ? (
+                <meshStandardMaterial color="#e9b949" roughness={0.45} metalness={0.3} emissive="#7a5a10" emissiveIntensity={0.35} />
+              ) : hof ? (
+                <meshStandardMaterial color="#d8b47a" roughness={0.95} />
+              ) : (
+                <Stoff kachel={kacheln.bande} rau={0.8} />
+              )}
             </mesh>
             {/* Dunkle Seitenflanken: Erst der Kontrast zur Oberseite zeigt die Steigung, von hinten wie von der Seite. */}
             {[-1, 1].map((seite) => (
               <mesh key={seite} geometry={flanke(lang, hoch)} position-z={seite * (breit / 2 + 0.02)} rotation-y={seite < 0 ? Math.PI : 0} scale-x={seite < 0 ? -1 : 1}>
-                <meshStandardMaterial color={gross ? '#9a6a12' : '#5a3a22'} roughness={0.8} side={DoubleSide} />
+                <meshStandardMaterial color={gross ? '#9a6a12' : hof ? '#9c7a45' : '#5a3a22'} roughness={0.8} side={DoubleSide} />
               </mesh>
             ))}
-            <mesh position={[lang / 2 - 0.1, hoch - 0.06, 0]}>
-              <boxGeometry args={[0.25, 0.12, breit + 0.2]} />
-              <meshStandardMaterial color="#ffd75a" emissive="#ff9d1c" emissiveIntensity={0.6} />
-            </mesh>
+            {hof ? (
+              <Cavaletti lang={lang} hoch={hoch} breit={breit} />
+            ) : (
+              <mesh position={[lang / 2 - 0.1, hoch - 0.06, 0]}>
+                <boxGeometry args={[0.25, 0.12, breit + 0.2]} />
+                <meshStandardMaterial color="#ffd75a" emissive="#ff9d1c" emissiveIntensity={0.6} />
+              </mesh>
+            )}
             {gross && (
               <mesh position={[lang / 2, 4.2, 0]} rotation-y={Math.PI / 2}>
                 <torusGeometry args={[4.6, 0.28, 10, 40, Math.PI]} />
@@ -840,6 +853,44 @@ function Schanzen({ strecke }: { strecke: Strecke }): React.JSX.Element {
           </group>
         );
       })}
+    </group>
+  );
+}
+
+/**
+ * Cavaletti an der Absprungkante: rot-weiß gestreifte Stange auf zwei Holzkreuzen, die seitlich über den Sandwall
+ * hinausstehen, davor je ein Strohballen als Flügel. Die Stange liegt AUF der Kante (nicht darüber), damit das Kart
+ * sichtbar über sie hinweg abhebt und nie durch sie hindurchfährt.
+ */
+function Cavaletti({ lang, hoch, breit }: { lang: number; hoch: number; breit: number }): React.JSX.Element {
+  const STUECKE = 9;
+  const stueck = (breit + 1.2) / STUECKE;
+  const x = lang / 2 - 0.12;
+  return (
+    <group>
+      {Array.from({ length: STUECKE }, (_, i) => (
+        <mesh key={i} position={[x, hoch + 0.11, -(breit + 1.2) / 2 + stueck * (i + 0.5)]} rotation-x={Math.PI / 2} castShadow>
+          <cylinderGeometry args={[0.12, 0.12, stueck, 10]} />
+          <meshStandardMaterial color={i % 2 ? '#f4efe6' : '#c8322b'} roughness={0.5} />
+        </mesh>
+      ))}
+      {[-1, 1].map((seite) => (
+        <group key={seite} position={[x, 0, seite * (breit / 2 + 0.75)]}>
+          {[-1, 1].map((kipp) => (
+            <mesh key={kipp} position-y={(hoch + 0.25) / 2} rotation-z={kipp * 0.55} castShadow>
+              <boxGeometry args={[0.16, hoch + 0.75, 0.16]} />
+              <meshStandardMaterial color="#8a5a32" roughness={0.85} />
+            </mesh>
+          ))}
+          {/* Zwei Rundballen als Flügel; ein Kasten sah nach Platzhalter aus. */}
+          {[0, 1].map((n) => (
+            <mesh key={n} position={[-0.6 - n * 1.3, 0.55, seite * 0.4]} rotation-x={Math.PI / 2} castShadow receiveShadow>
+              <cylinderGeometry args={[0.55, 0.55, 1.1, 14]} />
+              <meshStandardMaterial color={n ? '#d8b452' : '#e2c25e'} roughness={0.95} />
+            </mesh>
+          ))}
+        </group>
+      ))}
     </group>
   );
 }

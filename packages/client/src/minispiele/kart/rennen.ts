@@ -16,9 +16,10 @@
  * Geschossen; Bots setzen sie mit Absicht ein.
  */
 
+import { botWahl, fahrwerte, STANDARD_WAHL, type Teilwahl } from './baukasten';
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
-import { type Eingabe, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
+import { BOT_STIL, type BotStufe, type Eingabe, KART_HALB, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
 export type { Item } from './items';
@@ -29,8 +30,15 @@ export interface Fahrer extends Itemstand {
   /** Spind-Skin als Figur (`basis`, `eisvogel`, …) — bestimmt Hut und Schal des Fahrers. */
   figur: string;
   bot: boolean;
+  /**
+   * Karosserie, Reifen und Gleiter aus dem Baukasten (baukasten.ts) — fürs Bild.
+   * Wie sie fahren, steht schon in `kart.werte`; Bots tragen Teile nur fürs Auge.
+   */
+  teile: Teilwahl;
   /** Eigene Linie neben der Mitte (Bots). */
   linie: number;
+  /** Wie stark der Bot fährt (`BOT_STIL` in physik.ts). Menschen fahren im Ziel als „mittel“ aus. */
+  stufe: BotStufe;
   kart: Kart;
   /** Wann in der Ampelphase der Drift-Knopf zuerst gedrückt wurde (Rennzeit, negativ), sonst null. */
   startDruck: number | null;
@@ -92,6 +100,8 @@ export interface Rennen {
 export interface Handeingabe {
   eingabe: Eingabe;
   zuenden: boolean;
+  /** Hupen: Flanke wie `zuenden` (hupe.ts). */
+  hupen?: boolean;
 }
 
 /**
@@ -108,9 +118,16 @@ export interface Netzanschluss {
   gezuendet(r: Rennen, i: number, item: Item | 'kreisel', rueck: boolean): void;
   /** Fortschritt eines Karts für den Platz, aus dessen eigenem Funk (siehe `rangfolge` in physik.ts). */
   rangStand?(r: Rennen, i: number): { weg: number; ziel: number | null };
+  /** Ein Kart dieses Geräts hat gehupt (hupe.ts): Die anderen sollen es hören. */
+  gehupt?(r: Rennen, i: number): void;
 }
 
-export const COUNTDOWN = 3;
+/**
+ * Sekunden Ampel vor dem Start: 5-4-3-2-1-Los (Robin, 09.12.2026). Seit der
+ * Wahlphase steht vor dem Rennen kein Startblatt mehr, man kommt direkt aus der
+ * Teilewahl auf die Strecke — mit drei Sekunden war man noch beim Umgreifen.
+ */
+export const COUNTDOWN = 5;
 const WUERFEL_PAUSE = 3;
 /** Raketenstart: Drücken in diesem Fenster vor dem Start (Sekunden Rennzeit). Früher = abgewürgt. */
 export const START_FENSTER: readonly [number, number] = [-0.8, -0.05];
@@ -153,17 +170,33 @@ function zufall(saat: number): () => number {
 export const BOT_FIGUREN = ['lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'] as const;
 
 const BOTS = [
-  { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4, abkuerzung: true },
-  { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, motor: 0.97, start: null, abkuerzung: false },
-  { name: 'Ida', farbe: '#8e44c9', linie: -0.4, motor: 0.985, start: -0.3, abkuerzung: true },
+  { name: 'Kalle', farbe: '#d9342b', linie: -2, start: -0.4, abkuerzung: true },
+  { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, start: null, abkuerzung: false },
+  { name: 'Ida', farbe: '#8e44c9', linie: -0.4, start: -0.3, abkuerzung: true },
 ];
 
-function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, linie: number, kart: Kart): Fahrer {
+/** Bot-Stärke einer Runde gegen Bots: alle gleich, oder „gemischt“ — je ein leichter, mittlerer und schwerer (Robin). */
+export type BotWahl = BotStufe | 'gemischt';
+const GEMISCHT: readonly BotStufe[] = ['leicht', 'mittel', 'schwer'];
+
+/**
+ * Online ist die Stärke nicht wählbar, sondern je Bot zufällig (Robin, 09.12.2026: „wir wissen gar nicht, wie viele
+ * Bots wir haben … ruhig zufällig verteilt“). Jedes Gerät muss dieselbe Stärke rechnen — wer die Bots fährt, kann
+ * wechseln —, also kein Math.random, sondern ein Wurf aus Strecke, Sitz und Name, gleich auf allen Geräten.
+ */
+export function zufallsStufe(strecke: string, sitz: number, name: string): BotStufe {
+  let h = 2166136261;
+  for (const c of `${strecke}|${sitz}|${name}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return GEMISCHT[(h >>> 0) % 3]!;
+}
+
+function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, linie: number, kart: Kart, teile: Teilwahl = STANDARD_WAHL): Fahrer {
   return {
     name,
     farbe,
     figur,
     bot,
+    teile,
     linie,
     kart,
     ...leererItemstand(),
@@ -173,6 +206,7 @@ function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, l
     ansage: '',
     ansageUhr: 0,
     abkuerzung: false,
+    stufe: 'mittel',
     trefferPause: 0,
     falschUhr: 0,
     blickZurueck: false,
@@ -206,15 +240,17 @@ export function figurenVerteilen(r: Rennen, figur: string): void {
 }
 
 /** Ein neues Rennen: der Spieler startet hinten (Platz 4), damit man sich nach vorn fahren muss. */
-export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis'): Rennen {
+export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis', teile: Teilwahl = STANDARD_WAHL, bots: BotWahl = 'gemischt'): Rennen {
   const fahrer: Fahrer[] = BOTS.map((b, i) => {
-    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, b.motor));
+    const stufe = bots === 'gemischt' ? GEMISCHT[i % 3]! : bots;
+    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, BOT_STIL[stufe].motor), botWahl(i));
+    f.stufe = stufe;
     // Bots starten verschieden gut — ein fester Plan, damit die Probe bei jedem Öffnen gleich läuft.
     f.startDruck = b.start;
     f.abkuerzung = b.abkuerzung;
     return f;
   });
-  const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, BOTS.length));
+  const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, BOTS.length, 1, fahrwerte(teile)), teile);
   if (autopilot) ich.startDruck = -0.3;
   fahrer.push(ich);
   const r: Rennen = { strecke, fahrer, wuerfel: wuerfelAufbauen(strecke), geschosse: [], zeit: -COUNTDOWN, ich: fahrer.length - 1 };
@@ -272,6 +308,8 @@ export interface Startplatz {
   farbe: string;
   figur: string;
   bot: boolean;
+  /** Die Teilewahl des Sitzes, wie sie mit „bereit“ beim Server ankam; Bots und Säumige fahren den Standard. */
+  teile?: Teilwahl;
 }
 
 /**
@@ -286,8 +324,12 @@ export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], i
     const b = BOTS[i % BOTS.length]!;
     // Bots tragen reihum die Bot-Figuren, egal was der Sitz meldet (ein Bot hat keinen Skin, er käme als Standard-Bro).
     const figur = p.bot ? BOT_FIGUREN[botNr++ % BOT_FIGUREN.length]! : p.figur;
-    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1));
+    // Bots: Teile nur fürs Auge, ihre Fahrwerte bleiben neutral (botWahl in baukasten.ts).
+    const teile = p.bot ? botWahl(i) : (p.teile ?? STANDARD_WAHL);
+    const stufe = zufallsStufe(strecke.plan.kennung, i, p.name);
+    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? BOT_STIL[stufe].motor : 1, p.bot ? undefined : fahrwerte(teile)), teile);
     if (p.bot) {
+      f.stufe = stufe;
       f.startDruck = b.start;
       f.abkuerzung = b.abkuerzung;
     }
@@ -296,7 +338,89 @@ export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], i
   return { strecke, fahrer, wuerfel: wuerfelAufbauen(strecke), geschosse: [], zeit: -COUNTDOWN, ich };
 }
 
+/**
+ * Online kommt die Teilewahl erst mit „bereit“, die Bühne steht da schon (sie lädt während der Wahlphase):
+ * Die Wahl wird darum nachträglich eingesetzt, solange die Ampel noch nicht auf Los steht. Bots behalten
+ * neutrale Fahrwerte (siehe `botWahl`).
+ */
+export function teileSetzen(r: Rennen, i: number, wahl: Teilwahl): void {
+  const f = r.fahrer[i];
+  if (!f || r.zeit >= 0) return;
+  f.teile = wahl;
+  f.kart.werte = f.bot ? f.kart.werte : fahrwerte(wahl);
+}
+
 /** Ein Takt. `eingabe` ist die des Spielers; `zuenden` = Item-Knopf in diesem Takt gedrückt. */
+/**
+ * Rempeln (Robin, 09.12.2026: „Kollision … wir entscheiden uns für eins“): Berühren sich zwei Karts, drücken sie
+ * einander seitlich weg. Wer schneller ist, Turbo hat oder schwerer ist, schiebt mehr und wird weniger geschoben.
+ * Kein Dreher, und niemand verliert Tempo — gerempelt wird quer, nicht gebremst.
+ *
+ * Online fährt jedes Gerät sein eigenes Kart (funk.ts), also rechnet jedes Gerät den Rempler nur für die Karts, die
+ * es selbst fährt: sein eigenes und (als Gastgeber) die Bots. Ein fernes Kart wird hier nie verschoben; sein Gerät
+ * sieht denselben Kontakt und schiebt es dort. So kommt der Stoß ohne Funk-Umweg sofort an, und keiner rechnet
+ * zweimal an einem Kart.
+ */
+/** Abstand der Kartmitten, ab dem sie sich berühren (zwei halbe Breiten plus etwas Länge, weil sie schräg kommen). */
+const REMPEL_ABSTAND = KART_HALB * 2.5;
+/** Höhenunterschied, ab dem zwei Karts aneinander vorbei (über- oder untereinander) fahren. */
+const REMPEL_HOEHE = 1;
+/** Seitlicher Stoß bei gleich starken Karts (m/s); der Stärkere gibt bis zum Doppelten ab. */
+const REMPEL_STOSS = 7;
+/** So lange zählt ein neuer Kontakt nicht als neuer Stoß (s) — sonst stieße ein Kart, das dranbleibt, in jedem Bild. */
+const REMPEL_PAUSE = 0.25;
+
+function wucht(k: Kart): number {
+  return (3 + Math.max(0, k.tempo)) * (k.boost > 0 ? 1.6 : 1) * k.werte.gewicht;
+}
+
+function rempeln(r: Rennen): void {
+  const n = r.fahrer.length;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      const a = r.fahrer[i]!;
+      const b = r.fahrer[j]!;
+      if (a.fern && b.fern) continue;
+      const ka = a.kart;
+      const kb = b.kart;
+      if (ka.rettung > 0 || kb.rettung > 0 || ka.kanone >= 0 || kb.kanone >= 0) continue;
+      if (Math.abs(ka.y - kb.y) > REMPEL_HOEHE) continue;
+      const dx = kb.x - ka.x;
+      const dz = kb.z - ka.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= REMPEL_ABSTAND * REMPEL_ABSTAND || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      const nx = dx / d;
+      const nz = dz / d;
+      const ueber = REMPEL_ABSTAND - d;
+      const wa = wucht(ka);
+      const wb = wucht(kb);
+      // Anteil, den jedes Kart nachgibt: Der Schwächere weicht mehr.
+      const anteilA = wb / (wa + wb);
+      const anteilB = wa / (wa + wb);
+      const neu = ka.rempelUhr > REMPEL_PAUSE && kb.rempelUhr > REMPEL_PAUSE;
+      const schieben = (k: Kart, richtung: number, anteil: number): void => {
+        // Auseinander, damit sie nicht ineinander stecken bleiben.
+        k.x += nx * richtung * ueber * anteil;
+        k.z += nz * richtung * ueber * anteil;
+        if (!neu) return;
+        // Der Stoß geht quer zur eigenen Fahrt: Auch wer von hinten getroffen wird, rutscht zur Seite statt nach
+        // vorn (ein Schubs nach vorn wäre ein Geschenk für den, der vorne fährt).
+        const qx = -Math.sin(k.fahrt);
+        const qz = Math.cos(k.fahrt);
+        const seit = (nx * qx + nz * qz) * richtung;
+        const seite = Math.abs(seit) < 0.05 ? (k === ka ? -1 : 1) : Math.sign(seit);
+        const staerke = REMPEL_STOSS * 2 * anteil * Math.max(0.45, Math.abs(seit));
+        k.stossX += qx * seite * staerke;
+        k.stossZ += qz * seite * staerke;
+        k.rempelUhr = 0;
+      };
+      if (!a.fern) schieben(ka, -1, anteilA);
+      if (!b.fern) schieben(kb, 1, anteilB);
+    }
+  }
+}
+
 export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt: number): void {
   const vorher = r.zeit;
   r.zeit += dt;
@@ -348,7 +472,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     const imZiel = k.ziel !== null;
     const hand = r.eingaben?.[i];
     const eigen = hand ? hand.eingabe : eingabe;
-    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung) : eigen;
+    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung, BOT_STIL[f.stufe]) : eigen;
     const luftVorher = k.luft && k.trickBonus;
     schritt(k, e, r.strecke, dt, r.zeit);
     if (luftVorher && !k.luft) ansagen(f, 'Trick!');
@@ -408,6 +532,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     }
   });
 
+  rempeln(r);
   itemsSchritt(r, dt, ansagen);
 
   // Falsche Richtung: Bewegungsrichtung (rückwärts zählt umgekehrt) gegen die Richtung der Hauptstrecke an

@@ -20,6 +20,11 @@ export interface KartSicht {
   readonly runden: number;
   /** Menschliche Sitze, die „bereit" gemeldet haben. */
   readonly bereit: readonly number[];
+  /**
+   * Teilewahl je Sitz aus dem Baukasten, mit „bereit“ gemeldet (seit 09.12.2026). Fehlt ein Sitz, fährt er
+   * Standardteile; fehlt das Feld (älterer Server), alle. Geprüft wird es auf dem Gerät mit `wahlPruefen`.
+   */
+  readonly teile?: Readonly<Record<number, { readonly kart: string; readonly reifen: string; readonly gleiter: string }>>;
   /** Ab der ersten Sicht mit `true` läuft auf jedem Gerät die Ampel. */
   readonly gestartet: boolean;
   readonly ziele: Readonly<Record<number, KartZiel>>;

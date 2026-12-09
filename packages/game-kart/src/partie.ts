@@ -102,8 +102,35 @@ export const DEFAULT_REGELN: KartRegeln = { strecke: 'burghof', runden: 3 };
 
 /** Kürzeste glaubhafte Runde in Sekunden. Burghof, Wolkeninsel und Piratenbucht dauern gut eine Minute, das Bergwerk gut 100 s; mit allen Abkürzungen und Schub keine unter 45 s. */
 export const RUNDE_MIN = 30;
-/** So lange wartet der Start höchstens auf Geräte, die nicht „bereit" melden. */
-export const BEREIT_MS = 25_000;
+/**
+ * So lange wartet der Start höchstens auf Geräte, die nicht „bereit" melden.
+ * Seit dem 09.12.2026 steht davor die Wahlphase (Teile wählen, die Strecke lädt
+ * dahinter): 25 s reichten zum Laden, aber nicht auch noch zum Aussuchen.
+ */
+export const BEREIT_MS = 35_000;
+
+/**
+ * Die Teilewahl eines Sitzes aus dem Kart-Baukasten: Karosserie, Reifen, Gleiter.
+ * Das Modul kennt den Katalog nicht (der steht im Client, `minispiele/kart/baukasten.ts`)
+ * und prüft nur die Form; was ein Gerät nicht kennt, fährt dort als Standardteil.
+ * Den Besitz prüft niemand: Alle Teile sind gleich stark, ein fremdes Teil ist nur Aussehen.
+ */
+export interface Teilwahl {
+  readonly kart: string;
+  readonly reifen: string;
+  readonly gleiter: string;
+}
+
+const KENNUNG = /^[a-z0-9-]{1,24}$/;
+
+/** Nimmt nur eine wohlgeformte Wahl an, sonst null (dann fährt der Sitz den Standard). */
+export function wahlAus(x: unknown): Teilwahl | null {
+  if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
+  const o = x as Record<string, unknown>;
+  const ok = (v: unknown): v is string => typeof v === 'string' && KENNUNG.test(v);
+  if (!ok(o.kart) || !ok(o.reifen) || !ok(o.gleiter)) return null;
+  return { kart: o.kart, reifen: o.reifen, gleiter: o.gleiter };
+}
 /**
  * Sicherheitsnetz: So lange nach dem Ende der Startfrist schließt der Server
  * das Rennen mit dem ab, was vorliegt. Eine Deckelung ab dem Start, keine
@@ -135,6 +162,11 @@ export interface KartPartie {
   readonly regeln: KartRegeln;
   /** Menschliche Sitze, die „bereit" gemeldet haben. */
   readonly bereit: readonly number[];
+  /**
+   * Teilewahl je Sitz, wie sie mit „bereit“ kam (seit 09.12.2026). Bleibt im Cup über die Rennen
+   * stehen; ein neues „bereit“ mit Wahl ersetzt sie. Fehlt bei älteren Partien.
+   */
+  readonly teile?: Readonly<Record<number, Teilwahl>>;
   /** Ist das Rennen freigegeben? Ab der ersten Sicht mit `true` läuft auf jedem Gerät die Ampel. */
   readonly gestartet: boolean;
   readonly ziele: Readonly<Record<number, Zielmeldung>>;
@@ -169,7 +201,7 @@ export interface KartPartie {
 }
 
 export type KartAktion =
-  | { readonly art: 'bereit' }
+  | { readonly art: 'bereit'; readonly teile?: Teilwahl }
   | {
       readonly art: 'ziel';
       readonly zeit: number;
@@ -338,9 +370,14 @@ export function verarbeite(p: KartPartie, sitz: number, a: KartAktion): KartPart
     case 'nichts':
     case 'weiter':
       return p;
-    case 'bereit':
+    case 'bereit': {
       if (p.bereit.includes(sitz)) return p;
-      return vielleichtLos({ ...p, bereit: [...p.bereit, sitz], stand: p.stand + 1 });
+      // Die Wahl steckt im Bereit (Robin: „seine Ready-Taste ist zugleich das Bereit“) — eine Meldung, kein Wettlauf
+      // zwischen zwei Aktionen. Eine kaputte Wahl verwirft nur die Wahl, nicht das Bereit.
+      const wahl = wahlAus(a.teile);
+      const teile = wahl ? { ...(p.teile ?? {}), [sitz]: wahl } : p.teile;
+      return vielleichtLos({ ...p, bereit: [...p.bereit, sitz], ...(teile ? { teile } : {}), stand: p.stand + 1 });
+    }
     case 'aufgabe':
       return ausstieg(p, sitz);
     case 'ziel': {

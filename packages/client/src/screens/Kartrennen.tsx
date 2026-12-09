@@ -25,7 +25,8 @@ import { useTable } from '../useTable';
 import { Funk } from '../minispiele/kart/funk';
 import { Netzanzeige, netzAnzeigeAn } from '../minispiele/kart/Netzanzeige';
 import { klangWecken } from '../minispiele/kart/klang';
-import { onlineRennen, plaetze, type Rennen } from '../minispiele/kart/rennen';
+import { onlineRennen, plaetze, type Rennen, teileSetzen } from '../minispiele/kart/rennen';
+import { wahlLaden, wahlPruefen } from '../minispiele/kart/baukasten';
 import { Cupwertung } from '../minispiele/kart/Cupwertung';
 import { spielartBild } from '../spielarten/bilder';
 import { spielartName } from '../spielarten/SpielartKarten';
@@ -282,6 +283,10 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     f.weg = new Set(sicht.ausstiege);
     f.bekannt = new Set(Object.keys(sicht.ziele).map(Number));
   }
+  // Die Teilewahl der anderen kommt mit ihrem „bereit“ in der Sicht; bis Los wird sie ins wartende Rennen eingesetzt.
+  if (rennen.current && sicht?.teile && !sicht.gestartet) {
+    for (const [sitz, wahl] of Object.entries(sicht.teile)) teileSetzen(rennen.current, Number(sitz), wahlPruefen(wahl));
+  }
   // Nach dem Wiederverbinden zählt, was der Server hat: War ich schon bereit, frage ich nicht noch einmal.
   const binBereit = bereit || (ich !== null && !!sicht?.bereit.includes(ich));
 
@@ -377,7 +382,10 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     querFesthalten();
     klangWecken();
     setBereitNr(nr);
-    netz.send({ art: 'bereit' });
+    const teile = wahlLaden();
+    // Das eigene Kart sofort, nicht erst mit der nächsten Sicht.
+    teileSetzen(r, ich, teile);
+    netz.send({ art: 'bereit', teile });
   };
 
   const namen = r.fahrer.map((f) => f.name);

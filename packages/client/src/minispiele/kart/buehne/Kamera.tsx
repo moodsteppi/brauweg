@@ -15,6 +15,7 @@ import { type PerspectiveCamera, Vector3 } from 'three';
 import { stufe, winkelDiff } from '../physik';
 import { type Abschnittsart, lageAuf, ortAufWeg, randVon, type Strecke } from '../strecke';
 import { type Rennen, rennenSchritt } from '../rennen';
+import { hupen } from '../hupe';
 import { type Anzeigestand, type Steuerung, TAKT } from './gemeinsam';
 import { kameraStoss } from './Effekte';
 import { type Anzeigeort, anzeigeOrt } from './Karts';
@@ -275,6 +276,18 @@ export function Takt({
       n += 1;
     }
     if (n === 6) rest.current = 0;
+    // Hupen: einmal je Druck, auch am geteilten Bildschirm (BroRemote) je Fahrer.
+    const r = rennen.current;
+    if (steuerung.current.hupen) {
+      steuerung.current.hupen = false;
+      hupen(r, r.ich);
+    }
+    r.eingaben?.forEach((h, i) => {
+      if (h?.hupen) {
+        h.hupen = false;
+        hupen(r, i);
+      }
+    });
     meldung.current += dt;
     if (meldung.current > 0.12) {
       meldung.current = 0;

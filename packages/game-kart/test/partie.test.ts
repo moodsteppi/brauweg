@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { kart } from '../src/adapter.js';
-import { type KartPartie, DEFAULT_REGELN, RUNDE_MIN } from '../src/partie.js';
+import { type KartPartie, BEREIT_MS, DEFAULT_REGELN, RUNDE_MIN } from '../src/partie.js';
 
 function neu(sitze: number, botSitze: number[] = []): KartPartie {
   return kart.createParty({ config: DEFAULT_REGELN, seats: sitze, rounds: 1, seed: 42, botSeats: botSitze });
@@ -79,7 +79,7 @@ describe('Kart: Ziel', () => {
   it('die Startfrist beendet ein schon gestartetes Rennen nicht', () => {
     // Alle waren vor Ablauf der 25 s bereit: Der Ablauf der Frist darf nur sie beenden, nicht das Rennen.
     let p = gestartet(2);
-    assert.equal(kart.interludeMs?.(p), 25_000);
+    assert.equal(kart.interludeMs?.(p), BEREIT_MS);
     p = kart.advanceInterlude!(p);
     assert.equal(p.ausgang, null);
     assert.equal(p.gestartet, true);
@@ -166,5 +166,17 @@ describe('Kart: Cup', () => {
     assert.equal(kart.act(p, 0, { art: 'ziel', fuer: 1, ...runde() }), p);
     p = kart.markLeft(p, 0);
     assert.ok(p.ausgang);
+  });
+
+  it('nimmt die Teilewahl mit „bereit“ an und verteilt sie in der Sicht (Baukasten, 09.12.2026)', () => {
+    let p = neu(3);
+    assert.deepEqual(kart.viewFor(p, 0).teile, {});
+    p = kart.act(p, 0, { art: 'bereit', teile: { kart: 'eisbrecher', reifen: 'slick', gleiter: 'moewe' } });
+    // Kaputte Wahl: Das Bereit zählt trotzdem, die Wahl nicht.
+    p = kart.act(p, 1, { art: 'bereit', teile: { kart: 'ÄÖÜ', reifen: 'x', gleiter: 'y' } as never });
+    const v = kart.viewFor(p, 2);
+    assert.deepEqual(v.teile[0], { kart: 'eisbrecher', reifen: 'slick', gleiter: 'moewe' });
+    assert.equal(v.teile[1], undefined);
+    assert.deepEqual(v.bereit, [0, 1]);
   });
 });

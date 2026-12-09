@@ -329,3 +329,71 @@ Die Skripte liegen unter `entwuerfe/kartrennen/tripo/skripte/` (Reihenfolge schr
 **Gleiches WLAN bringt ohne Direktverbindung kaum etwas:** Jeder Funk geht über den Server in Amsterdam, auch wenn zwei Geräte nebeneinander sitzen. Was im selben WLAN hilft, ist nur ein stabileres Netz (weniger Zittern, kleinerer Puffer).
 
 **Offen:** Die Zielzeiten prüft der Server weiter nicht gegen eine Serveruhr. Wer sehr ungleich weit vom Server weg ist (z. B. 20 ms gegen 150 ms im Mobilnetz), bekommt einen schiefen Laufzeitanteil, weil Hin- und Rückweg als gleich lang angenommen werden.
+
+## 12. Klang (08.12.2026)
+
+**Anlass:** Robin: „man hat nicht immer die Motorsounds, oder nicht auf allen Maps“. Dazu wollte er mehr Abwechslung: andere Musik, andere Motoren, Hoch- und Runterschalten, Turbo, Boost, Items.
+
+**Warum der Motor fehlte:**
+- Der AudioContext entstand nur in `klangWecken()` (Los- oder Bereit-Tippen) und wurde danach nie wieder angestoßen. Online nach Neuladen oder Wiederverbinden gibt es kein Bereit-Tippen mehr (der Server weiß „schon bereit“). Dann blieb das ganze Rennen stumm, auch der Rest des Cups.
+- BroRemote weckte den Ton in einem Effekt, nicht aus einer Geste. Safari und Fernseh-Browser lassen ihn dann angehalten. Außerdem klang dort nur der Motor von Fahrer 1.
+- Nach Sperre, Anruf oder App-Wechsel steht der Kontext auf iOS auf `suspended`/`interrupted`. Ein `resume()` ohne Geste wird oft abgelehnt, dann kam bis zum Ende kein Ton mehr.
+- Der alte Motor lag bei 48–150 Hz, fast nur Bass. Handy-Lautsprecher geben das kaum wieder, bei langsamer Fahrt (Bergwerk-Pass, nach Treffern) war er am Handy praktisch weg.
+
+**Was jetzt gilt** (`klangweg.ts`): Jedes Bild prüft `wachHalten()`, ob der Kontext läuft, und stößt ihn sonst höchstens einmal je Sekunde an. Fehlt er ganz, wird er gebaut. Während des Rennens weckt jedes Tippen und jede Taste ihn (`gestenWecker`). Ein geschlossener Kontext wird neu gebaut, die Wache baut ihre Knoten dann neu (`generation`). Die Musik startet nicht mehr nur an der Flanke bei 0 s, sondern sobald das Rennen läuft. Wer später einsteigt, hört sie also auch. Abgesichert in `klang.test.ts` mit einem WebAudio-Nachbau: jede Strecke allein, online ohne Bereit-Tippen, iOS-Unterbrechung, geschlossener Kontext, StrictMode, BroRemote, Neustart, Regler auf 0.
+
+**Aufbau:**
+- `klangweg.ts`: Kontext, Regler-Wege (Töne, Musik, Umgebung), Selbstheilung, `ton`/`rausch`/`rauschBett`.
+- `klangmotor.ts`: sechs Motorprofile (Flitzer, Zweitakter, Bollern, Renner mit Lader, Traktor, Turbine). Die Figur bestimmt den Motor, auf jedem Gerät gleich (Kuh = Traktor, Astronaut = Turbine, Rennfahrer = Renner). Dazu ein Getriebe mit 1–6 Gängen und Rückschaltluft: Beim Hochschalten knickt die Kraft kurz ein und es klackt, mit Lader zischt das Abblasventil. Hartes Zurückschalten (Wand, Bremse) knallt im Auspuff. Ansaugrauschen gibt Mitten fürs Handy, dazu Laderpfeifen und eine Schubflamme. Die zwei nächsten Gegner klingen leise mit, links oder rechts.
+- `klangmusik.ts`: zehn Stücke, je Welt zwei im Wechsel, mit eigener Besetzung je Welt (Tabelle im Kopf der Datei). Burghof: Spielleute-Tanz, Ritter-Galopp. Nacht: Laternenlied, Nachtwache. Wolkeninsel: Wolkenwalzer, Himmelsleiter. Bucht: Seemannslied, Hafenpolka. Bergwerk: Hammerlied, Lorenfahrt. Neue Welten (Sofies Hof) spielen erst einmal Burghof (`besetzungFuer`).
+- `klangwelt.ts`: Hintergrund je Welt. Vögel (Burghof), Grillen und Eule (Nacht), Wind und Windspiel (Wolke), Wellen, Möwen und Schiffsglocke (Bucht), Tropfen, Grollen und ferne Hämmer (Bergwerk).
+- `klang.ts`: Einzelklänge und Wache. Neu sind Drift-Funken, Quietschen beim Dreher, Wand schleifen (Dauerklang) und krachen (Stroh, Fels, Holz oder Wolke je Welt; dafür `Kart.wand` aus der Physik), Trick, Kanone, eine Landung nach Fallhöhe (Hüpfer nur ein Tupfer), Leerlauf-Aufheulen beim Raketenstart und Jubel auf dem Treppchen.
+
+**Größe und Lizenz:** Alles wird beim Spielen gerechnet (WebAudio), es gibt keine Datei und keine fremde Quelle. Das iOS-Bundle wächst nur um den Code. Die Musik ist selbst komponiert.
+
+**Hörprobe:** `hoerprobe()` rendert offline alle Stücke (je 8 s), jeden Motor beim Durchschalten und alle Einzelklänge.
+
+### Ansagen, letzte Runde, Hupe (09.12.2026)
+
+Robin hat in der Abstimmung „Ansagen + Rundenmusik“ gewählt.
+
+- **Countdown:** Ein Ton je ganzer Sekunde, so viele, wie `COUNTDOWN` zählt
+  (nicht fest drei). Die letzten drei klingen voll, die davor leiser und
+  tiefer, LOS hoch mit etwas Blech. Gezählt wird wie die Einblendung
+  (`Math.ceil(-zeit)`), damit Ton und Zahl zusammenfallen.
+- **Runde 2:** So viele helle Tupfer, wie die Runde zählt, dann ein
+  Quartsprung. **Letzte Runde:** Blechfanfare „ta-ta-ta taaa“ mit Wirbel. Die
+  Musik schweigt dafür 1,5 s und kommt dann von vorn wieder, 15 % schneller und
+  einen Ganzton höher (`Spielleute.anziehen`). Wer erst in der letzten Runde
+  einsteigt, hört sie gleich so.
+- **Ziel:** drei Fanfaren (`zielArt`): Sieg (Platz 1), Mittelfeld (bis zur
+  vorderen Hälfte) und hinten, ein freundliches „wah-wah“. Ab Platz 3 jubeln
+  wie bisher die Zuschauer.
+- **Neue Bestzeit:** `KLANG.bestzeit` liegt bereit fürs Zeitfahren und wird
+  noch nirgends ausgelöst.
+- **Keine Sprachansagen:** Die Sprachausgabe der Geräte klingt je Handy
+  anders und blechern. Deshalb gibt es Jingles, und die Text-Einblendungen
+  bleiben, wie sie sind.
+- **Hupe:** Taste H, am Controller der gedrückte linke Stick (L3). Beides ist
+  unter Einstellungen → Tastenbelegung umstellbar, und die Belegung gilt nur
+  im Kart. Jeder Motor hat seine eigene Hupe, mit zwei Tönen zugleich wie bei
+  einer echten: der Traktor tief, das Zweitakt-Mofa zweimal kurz, die Turbine
+  gleitet nach oben. Gezählt wird in `hupe.ts` (WeakMap je Fahrer, keine
+  Felder in `Fahrer`). Zwischen zwei Hupern liegen mindestens 0,3 s.
+  - Online geht jeder Druck als Funk-Ereignis (Kode 10) an die anderen. Ältere
+    Geräte finden dazu kein Item und überspringen es.
+  - Fremde Hupen werden mit dem Abstand leiser.
+  - Am BroRemote-Fernseher hupt jeder Controller für seinen Fahrer.
+  - Handys haben noch keinen Hupknopf.
+
+## 13. Kart-Baukasten und Wahlphase (09.12.2026)
+
+Robins Vorgaben vom 09.12.2026: Karts bestehen aus drei Teilen — **Karosserie, Reifen, Gleiter**. Je Gruppe drei Standardteile, die jeder hat; weitere gibt es **nur im Shop** (Münzen oder Edelsteine, nicht erspielt). Jedes Teil hat Werte für Tempo, Beschleunigung, Gewicht und Kurvenlage, und die Summe ist ausgeglichen: keine Bestwahl, nur Spielstile.
+
+- **Katalog** `minispiele/kart/baukasten.ts`: je Teil vier Verschiebungen von −2 bis +2, Summe je Teil 0 (Test `baukasten.test.ts`). Der Holzflitzer mit Messingrädern und Streifenschirm ist das alte Kart, lauter Nullen. Shop-Teile tragen im Server-Katalog die Kennung `kartteil-<id>`.
+- **Physik:** genau eine Stelle, `Kart.werte` (`Fahrwerte`, Faktoren um 1): `tempo` auf das normale Höchsttempo (±1 % je Punkt; nicht Gras, nicht Schub), `beschleunigung` aufs normale Gas (±6 % je Punkt), `lenkung` auf Lenkrate und Drift-Grunddrehung (±3,5 % je Punkt), `gewicht` (1 ± 5 % je Punkt) für das Rempeln. Wer an der Fahrt baut, liest `werte`, nie Teile-Kennungen.
+- **Bots** tragen Standardteile nur fürs Auge (`botWahl` aus Sitz und Saat), ihre Fahrwerte bleiben neutral — ihre Stärke hängt an `motor` und den Bot-Stufen.
+- **Online:** Die Wahl steckt im `bereit` (`{ art: 'bereit', teile }`), das Modul `game-kart` legt sie je Sitz in `teile` ab und verteilt sie mit der Sicht. Es prüft nur die Form (Kennungen `[a-z0-9-]`), unbekannte Teile fahren auf dem Gerät als Standard (`wahlPruefen`). Den Besitz prüft niemand: Alle Teile sind gleich stark, ein erschummeltes Teil ist nur Aussehen. Die Geräte setzen die Wahl bis Los ins wartende Rennen ein (`teileSetzen`).
+- **Startfrist** `BEREIT_MS` 25 → 35 s, weil vor dem Bereit jetzt die Wahlphase steht.
+- **Ampel** 5-4-3-2-1-Los (`COUNTDOWN` = 5), der Ampelton zählt mit.
+- Die letzte Wahl merkt sich das Gerät (`brauweg.kart.teile`); ein nicht gekauftes Shop-Teil fällt dabei auf den Standard zurück.
