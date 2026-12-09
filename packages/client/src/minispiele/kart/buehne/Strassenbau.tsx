@@ -135,7 +135,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   const hof = strecke.plan.welt === 'hof';
   // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
   const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt';
-  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
+  // Wolkeninsel: Im Garten tragen Heckenbögen den Gang, in der Ruine Torbögen (Wolkenwelt) — kein Steinkasten.
+  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && (umfeld(q) === 'garten' || umfeld(q) === 'ruine')) && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
   // man fuhr unter einer „Trennung in der großen Tür“ durch (Robin, 08.12.2026).
   const hochVon = useMemo(() => (q: Abtastung) => (wolke && q.art === 'tunnel' && umfeld(q) === 'bruecke' ? TOR_HOCH : TUNNEL_HOCH), [wolke, umfeld]);

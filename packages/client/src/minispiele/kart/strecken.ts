@@ -289,7 +289,9 @@ export const WOLKENINSEL: Streckenplan = {
     // Ruine: zerbrochene Platten, eingestürzte Halle, Säulentrommeln rollen.
     { x: -104, z: -359, y: 10, breite: 16, art: 'ruine' },
     { x: -83, z: -377 },
-    { x: -57, z: -378, breite: 12, art: 'tunnel' },
+    // Ruinengang: seit dem 09.12.2026 Torbögen statt Steinkasten und 10 statt 12 breit — sonst würden die Bögen
+    // über 20 m hoch.
+    { x: -57, z: -378, breite: 10, art: 'tunnel' },
     { x: -35, z: -371 },
     { x: -13, z: -374, breite: 16, art: 'ruine' },
     { x: 4, z: -380, y: 10.5 },
