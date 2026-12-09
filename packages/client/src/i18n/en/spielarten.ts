@@ -156,6 +156,8 @@ export default {
   'spielart.kart.piratenbucht.text': 'Harbour alleys, a glide across the bay, a lighthouse beach and right through the skull rock.',
   'spielart.kart.cup-bro.name': 'Bro Cup',
   'spielart.kart.cup-bro.text': 'Four races in a row: Castle Ring, Cloud Island, Pirate Bay and Mine. Points for every place, standings after each race.',
+  'spielart.kart.cup-stern.name': 'Star Cup',
+  'spielart.kart.cup-stern.text': "Two races in a row: Sofie's Farm and the Christmas Market. Points for every place, standings after each race – it grows with every new track.",
   'spielart.kart.burgnacht.name': 'Castle by Night',
   'spielart.kart.burgnacht.text': 'The Castle Ring at blue hour: street lamps, glowing windows and headlights.',
   'spielart.kart.bergwerk.name': 'Mine',

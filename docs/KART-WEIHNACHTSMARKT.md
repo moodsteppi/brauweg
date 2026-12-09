@@ -88,21 +88,15 @@ Sitzungen parallel malen — einmal landete ein Fisch-Kart als Pyramide.
   `roh/laden-weihnachtsmarkt.png`).
 - Panorama: `roh/pano-markt-1|2.png`, oben auf 1983 × 531 beschnitten.
 
-## 6. Pokal Zwei
+## 6. Pokal Zwei: der Stern-Cup
 
-`CUP_ZWEI = ['sofie', 'weihnachtsmarkt']` steht in `game-kart/src/partie.ts`,
-kommt aber erst mit der vierten Strecke nach `CUPS` (Robins Regel: kein Pokal
-unter vier Strecken). BroRemote kennt die Strecke wie Sofie noch nicht.
-
-**Falle:** Punktwolken (`PointsMaterial`) ohne `map` zeichnet WebGL als
-Quadrate — die Lichterketten hingen in der ersten Probe als helle Kästen über
-der Gasse. Lichterketten und Schnee nehmen darum `rundVerlauf` aus
-`Abendlicht.tsx`.
-
-**Eisplatz:** rund 190 × 220 m, die Strecke streift nur die Ostseite. Der
-Rest ist ein Budendorf (Buden zum Christbaum gedreht, Tannen, Schneemänner,
-Stehtische) mit 7 m Abstand zur Fahrbahn. Das Lebkuchenhaus hat innen eine
-Decke in Traufhöhe; ohne sie las sich die weiße Dachunterseite wie Himmel.
+`CUPS.stern = ['sofie', 'weihnachtsmarkt']` (`game-kart/src/partie.ts`). Robin
+am 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2
+Strecken.“ Partie, Wertung und Lobby lesen die Länge aus `strecken.length`;
+die Bildreihe unter der Cup-Kachel nimmt so viele Spalten wie Strecken
+(`--anzahl`). Wappen: `public/hub/spielarten/kart-cup-stern.webp` (Original
+`roh/cup-stern.png`). Neue Strecken hängen sich hinten an. BroRemote kennt
+Sofie und Weihnachtsmarkt noch nicht.
 
 ## 7. Offen
 

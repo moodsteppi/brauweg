@@ -181,6 +181,8 @@ export default {
   'spielart.kart.burgnacht.text': 'Der Burghof-Ring in der blauen Stunde: Laternen, leuchtende Fenster und Scheinwerfer.',
   'spielart.kart.cup-bro.name': 'Bro-Cup',
   'spielart.kart.cup-bro.text': 'Vier Rennen hintereinander: Burghof-Ring, Wolkeninsel, Piratenbucht und Bergwerk. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung.',
+  'spielart.kart.cup-stern.name': 'Stern-Cup',
+  'spielart.kart.cup-stern.text': 'Zwei Rennen hintereinander: Sofies Bauernhof und der Weihnachtsmarkt. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung – mit jeder neuen Strecke wird er länger.',
   'spielart.kart.bergwerk.name': 'Bergwerk',
   'spielart.kart.bergwerk.text': 'Die lange Strecke: Bergdorf, Holzbrücke über die Schlucht, Steilkurve in der Kaverne und eine Passstraße mit zwei Kehren.',
   'spielart.kart.sofie.name': 'Sofies Bauernhof',
