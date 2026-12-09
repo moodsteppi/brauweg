@@ -47,6 +47,8 @@ const SPIELE: Record<Spiel, { name: string; kicker: string }> = {
   kart: { name: 'Pinguin-Kartrennen', kicker: 'PINGUIN-KARTRENNEN' },
 };
 
+/** Stelle der Strecke in `BROREMOTE_STRECKEN`, so wie der Raum sie in den Seed legt. */
+type KartKarte = 0 | 1 | 2 | 3 | 4 | 5;
 const SPEICHER = 'brauweg.broremote.sitzung.v1';
 type TestStand = { x: number; y: number; winkel: number; gefallen: number; tasten: Taste[]; wahl?: number; zahl?: number; bestaetigt?: boolean };
 const leer = (): TestStand => ({ x: 0, y: 0, winkel: 0, gefallen: 0, tasten: [] });
@@ -82,13 +84,13 @@ export function BroRemote(): React.JSX.Element {
   const kegelnFrei = useKegelnFrei();
   const kartFrei = useKartFrei();
   /** Kart: null = Zufall, 0 = Burghof-Ring, 1 = Wolkeninsel, 2 = Piratenbucht, 3 = Bergwerk (der Raum legt sie in den Seed). */
-  const [kartStrecke, setKartStrecke] = useState<0 | 1 | 2 | 3 | null>(null);
+  const [kartStrecke, setKartStrecke] = useState<KartKarte | null>(null);
   /**
    * „Zufall“ würfelt der Fernseher selbst, schon in der Lobby, statt es dem Raum beim Start zu überlassen: So steht die
    * Strecke fest, solange die Handys noch beitreten, und der Fernseher lädt sie vor (Robin, 08.12.2026: „praktisch schon
    * fertig geladen auf die Map joinen“). Für jedes Rennen neu gewürfelt.
    */
-  const [kartZufall, setKartZufall] = useState<0 | 1 | 2 | 3>(() => Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3);
+  const [kartZufall, setKartZufall] = useState<KartKarte>(() => Math.floor(Math.random() * BROREMOTE_STRECKEN.length) as KartKarte);
   // Auch der direkte Link ?spiel=kegeln führt außerhalb der Freigabe zum Bauspiel (codex-Befund).
   const buildingFrei = useBuildingFrei();
   useEffect(() => { if (!kegelnFrei && gewaehlt === 'kegeln') setGewaehlt(buildingFrei ? 'building' : 'brotanks'); }, [kegelnFrei, buildingFrei, gewaehlt]);
@@ -234,7 +236,7 @@ export function BroRemote(): React.JSX.Element {
   const kartLobby = rolle === 'gastgeber' && kart && sicht?.phase === 'lobby';
   useEffect(() => {
     // Außerhalb der Lobby neu würfeln, nicht beim Betreten: Sonst begänne das Vorladen mit dem alten Wurf und bräche gleich wieder ab.
-    if (!kartLobby) setKartZufall(Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3);
+    if (!kartLobby) setKartZufall(Math.floor(Math.random() * BROREMOTE_STRECKEN.length) as KartKarte);
   }, [kartLobby]);
   // Nur der Fernseher zeichnet das Rennen; die Handys sind Lenkräder und brauchen keine Strecke.
   useEffect(() => {
@@ -339,7 +341,7 @@ export function BroRemote(): React.JSX.Element {
               <details className="br-optionen"><summary>Rundeneinstellungen</summary><div className="bb-moduswahl"><span className="br-kicker">SPIEL</span><div className="br-modus">{(['brotanks', ...(kegelnFrei ? ['kegeln'] as const : []), ...(kartFrei ? ['kart'] as const : [])] as const).map(g => <button key={g} disabled={!verbunden} aria-pressed={raumSpiel === g} onClick={() => { setGewaehlt(g); senden({ art: 'spielwahl', spiel: g }); }}>{SPIELE[g].name}</button>)}</div></div>
               {tanks && <TanksEinstellungen wert={sicht.tanks??{modus:'einzel',serie:1}} aendern={v=>senden({art:'tanksoptionen',...v,karte:v.karte??-1})} gesperrt={!verbunden}/>}
               {kegeln && <div className="bb-moduswahl"><span className="br-kicker">WIE LANG?</span><div className="br-modus">{([5, 10] as const).map(d => <button key={d} aria-pressed={kegelLaenge === d} onClick={() => setKegelLaenge(d)}>{d === 5 ? 'Kurz · 5 Durchgänge' : 'Klassisch · 10'}</button>)}</div><p className="br-leise">Der Fernseher zeigt die Bahn, alle werfen reihum mit dem Handy.</p></div>}
-              {kart && <div className="bb-moduswahl"><span className="br-kicker">STRECKE</span><div className="br-modus">{([[null, 'Zufall'], [0, 'Burghof-Ring'], [1, 'Wolkeninsel'], [2, 'Piratenbucht'], [3, 'Bergwerk']] as const).map(([k, n]) => <button key={n} aria-pressed={kartStrecke === k} onClick={() => setKartStrecke(k)}>{n}</button>)}</div><p className="br-leise">Der Fernseher zeigt das Rennen geteilt, jedes Handy lenkt sein Kart. Freie Plätze fahren Bots.</p></div>}
+              {kart && <div className="bb-moduswahl"><span className="br-kicker">STRECKE</span><div className="br-modus">{([[null, 'Zufall'], [0, 'Burghof-Ring'], [1, 'Wolkeninsel'], [2, 'Piratenbucht'], [3, 'Bergwerk'], [4, 'Sofies Bauernhof'], [5, 'Weihnachtsmarkt']] as const).map(([k, n]) => <button key={n} aria-pressed={kartStrecke === k} onClick={() => setKartStrecke(k)}>{n}</button>)}</div><p className="br-leise">Der Fernseher zeigt das Rennen geteilt, jedes Handy lenkt sein Kart. Freie Plätze fahren Bots.</p></div>}
               {!tanks && !kegeln && !kart && <div className="bb-moduswahl"><span className="br-kicker">EUER SPIELMODUS</span><div className="br-modus">{(['rennen', 'standfest'] as const).map(m => <button key={m} disabled={!verbunden} aria-pressed={(sicht.baumodus ?? 'rennen') === m} onClick={() => senden({ art: 'baumodus', modus: m })}>{MODI[m].name}</button>)}</div><p className="br-leise">{MODI[sicht.baumodus ?? 'rennen'].regel}</p></div>}
               <label className="br-sperre"><input type="checkbox" checked={sicht.gesperrt} disabled={!verbunden} onChange={e => senden({ art: 'sperren', gesperrt: e.target.checked })} />Lobby für neue Spieler sperren</label>
               <button className="br-link" disabled={!bereit || !verbunden} onClick={() => senden({ art: 'starten' })}>Nur Verbindung prüfen</button></details>

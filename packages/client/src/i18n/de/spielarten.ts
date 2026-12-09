@@ -176,7 +176,7 @@ export default {
   'spielart.kart.wolkeninsel.name': 'Wolkeninsel',
   'spielart.kart.wolkeninsel.text': 'Himmelsstadt, Regenbogenbrücke und eine Kanone, die dich zur Wolkenburg schießt.',
   'spielart.kart.piratenbucht.name': 'Piratenbucht',
-  'spielart.kart.piratenbucht.text': 'Hafengassen, Gleitflug über die Bucht, Strand mit Leuchtturm und mitten durch den Totenkopffelsen.',
+  'spielart.kart.piratenbucht.text': 'Hafengassen, Gleitflug hinab in die Bucht, Tauchgang über den Meeresgrund, Strand mit Leuchtturm und mitten durch den Totenkopffelsen.',
   'spielart.kart.burgnacht.name': 'Burghof bei Nacht',
   'spielart.kart.burgnacht.text': 'Der Burghof-Ring in der blauen Stunde: Laternen, leuchtende Fenster und Scheinwerfer.',
   'spielart.kart.cup-bro.name': 'Bro-Cup',

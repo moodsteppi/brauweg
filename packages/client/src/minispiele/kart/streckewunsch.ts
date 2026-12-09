@@ -12,9 +12,10 @@
 
 /**
  * BroRemote-Kart: Reihenfolge der Strecken, wie die Lobby sie als `karte` schickt und der Raum sie in den Seed legt
- * (broremote-kern, Rest durch 4). Hier statt in KartArena, damit die Lobby sie kennt, ohne die Arena zu laden.
+ * (broremote-kern, Rest durch 6). Hier statt in KartArena, damit die Lobby sie kennt, ohne die Arena zu laden.
+ * Neue Strecken nur hinten anhängen und den Rest im Kern mitziehen: Die Stelle in der Liste ist der Rest im Seed.
  */
-export const BROREMOTE_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] as const;
+export const BROREMOTE_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt'] as const;
 
 /** „Zufall“: Das Modul zieht die Strecke erst beim Tischbau — es sei denn, die Suche hat schon entschieden. */
 const ZUFALL = 'zufall';
