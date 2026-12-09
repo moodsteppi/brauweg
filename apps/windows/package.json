@@ -14,6 +14,7 @@
     "lokal": "electron . --ziel=http://localhost:5173",
     "test": "node --test \"test/*.test.cjs\"",
     "bauen": "electron-builder --win nsis",
+    "bauen:staging": "electron-builder --win nsis --config bau/staging.cjs",
     "bauen:store": "electron-builder --win appx",
     "aufnahme": "electron . --aufnahme=ausgabe/aufnahme.png"
   },

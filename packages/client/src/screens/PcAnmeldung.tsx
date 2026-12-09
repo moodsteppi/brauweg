@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, api, type Me } from '../api';
 import { t } from '../i18n';
-import { pcAnmeldungAufraeumen, type PcAnmeldungZiel } from '../pc-anmeldung';
+import { pcAnmeldungAufraeumen, type PcAnmeldungZiel, type PcSchema } from '../pc-anmeldung';
 
 /**
  * `/pc-anmeldung` — Freigabe im Browser und Einlösen im PC-Client
@@ -30,7 +30,7 @@ export function PcAnmeldung({
       {ziel.art === 'einloesen' ? (
         <Einloesen code={ziel.code} v={ziel.v} onFertig={onFertig} />
       ) : (
-        <Freigeben c={ziel.c} name={me?.displayName ?? ''} onFertig={onFertig} />
+        <Freigeben c={ziel.c} schema={ziel.schema} name={me?.displayName ?? ''} onFertig={onFertig} />
       )}
     </main>
   );
@@ -66,7 +66,17 @@ function Einloesen({ code, v, onFertig }: { code: string; v: string; onFertig: (
 }
 
 /** Im Browser: bestätigen, dann den Rückweg-Link in den Client öffnen. */
-function Freigeben({ c, name, onFertig }: { c: string; name: string; onFertig: () => void }): React.JSX.Element {
+function Freigeben({
+  c,
+  schema,
+  name,
+  onFertig,
+}: {
+  c: string;
+  schema: PcSchema;
+  name: string;
+  onFertig: () => void;
+}): React.JSX.Element {
   const [stand, setStand] = useState<'frage' | 'laeuft' | 'fertig'>('frage');
   const [rueckweg, setRueckweg] = useState('');
   const [fehler, setFehler] = useState<string | null>(null);
@@ -77,7 +87,7 @@ function Freigeben({ c, name, onFertig }: { c: string; name: string; onFertig: (
     void api
       .pcFreigeben(c)
       .then(({ code }) => {
-        const link = `broweggames://pc-anmeldung?code=${encodeURIComponent(code)}`;
+        const link = `${schema}://pc-anmeldung?code=${encodeURIComponent(code)}`;
         setRueckweg(link);
         setStand('fertig');
         window.location.href = link;

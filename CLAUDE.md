@@ -74,6 +74,7 @@ Musik — Herkunft, Lizenzen, Auslagerungsgrenze) ·
 `docs/plattform-plan.md` (das große Ganze) · `docs/TAFEL.md` (die
 Visual-Building-Tafel: lesen, pflegen, erzeugen) · `docs/TRIPO.md` (3D-Modelle
 erzeugen: wohin der API-Schlüssel gehört, was für Tafelrunde geht) ·
+`docs/PC-CLIENT.md` (Windows-Client `apps/windows` und Querformat am PC) ·
 **`docs/JETZT-AUSFUEHREN.md` (Bilder einbauen, Schritt für Schritt — die
 Werkzeuge stehen auf dem Rechner bereit)**.
 

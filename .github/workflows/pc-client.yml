@@ -4,15 +4,27 @@ name: PC-Client
 # `BroweGGames-Setup.exe`, eine Rauchprobe und, wenn gewünscht, die
 # Veröffentlichung als GitHub-Release `pc-aktuell`.
 #
-# NUR VON HAND (Actions → PC-Client → "Run workflow"), wie Android-APK
-# (Kontingent-Diät vom 20.09.2026). Die Hülle ändert sich selten: Sie lädt die
-# echte Webseite, jeder Deploy ist ohne neuen Installer schon drin.
+# NUR AUF ANSTOSS (Kontingent-Diät vom 20.09.2026). Die Hülle ändert sich
+# selten: Sie lädt die echte Webseite, jeder Deploy ist ohne neuen Installer
+# schon drin. Zwei Wege:
+#   - **Tag `pc-v<version>` pushen** (z. B. `git tag pc-v1.0.2 && git push
+#     origin pc-v1.0.2`): baut UND veröffentlicht, Version aus dem Tag.
+#     Das ist der Normalweg — `workflow_dispatch` geht bei GitHub nur für
+#     Workflows, die auf `main` liegen, und `main` bewegt sich nur am
+#     Update-Tag (CLAUDE.md, Regel 8). Am 09.12.2026 lief der erste Versuch
+#     genau daran auf 404.
+#   - **Tag `pc-staging-v<version>` pushen**: dasselbe für die Staging-Fassung
+#     (apps/windows/bau/staging.cjs) — lädt staging, eigener Release
+#     `pc-staging`, eigener Update-Kanal. Damit testen Leute auf ihrem
+#     eigenen Rechner, bevor die Produktion die PC-Anmeldung hat.
+#   - Actions → PC-Client → "Run workflow" (sobald die Datei auf main ist).
+# Die Version muss mit jedem Tag steigen: electron-updater vergleicht sie.
 #
 # WARUM EIN FESTER RELEASE `pc-aktuell` statt einer Version je Lauf:
 # Der Download-Link auf der Webseite und die Update-Adresse der Hülle
 # (package.json → build.publish, Anbieter „generic“) bleiben so für immer
 # gleich. electron-updater liest dort `latest.yml` und vergleicht die
-# Version; jede Veröffentlichung bekommt deshalb `1.0.<Laufnummer>`.
+# Version (aus dem Tag `pc-v…`, sonst `1.0.<Laufnummer>`).
 # `--latest=false`, damit dieser Release nicht als „neuester“ des ganzen
 # Repos erscheint.
 #
@@ -22,6 +34,8 @@ name: PC-Client
 # Hinweis ist der Microsoft Store (signiert selbst), siehe docs/PC-CLIENT.md.
 
 on:
+  push:
+    tags: ['pc-v*', 'pc-staging-v*']
   workflow_dispatch:
     inputs:
       veroeffentlichen:
@@ -53,12 +67,38 @@ jobs:
       - name: Regeln prüfen
         run: npm test
 
-      - name: Version setzen
+      # Kanal und Version aus dem Tag. Alles Weitere hängt an diesen Werten:
+      # Bauplan, Programmname, Release und Dateinamen.
+      - name: Kanal und Version
+        id: version
         shell: bash
-        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/pc-staging-v* ]]; then
+            v="${GITHUB_REF#refs/tags/pc-staging-v}"
+            {
+              echo "kanal=staging"
+              echo "release=pc-staging"
+              echo "datei=BroweGGames-Staging-Setup.exe"
+              echo "exe=BroweGGames Staging.exe"
+              echo "titel=BroweGGames für Windows (staging)"
+              echo "bauplan=--config bau/staging.cjs"
+            } >> "$GITHUB_OUTPUT"
+          else
+            if [[ "$GITHUB_REF" == refs/tags/pc-v* ]]; then v="${GITHUB_REF#refs/tags/pc-v}"; else v="1.0.${{ github.run_number }}"; fi
+            {
+              echo "kanal=produktion"
+              echo "release=pc-aktuell"
+              echo "datei=BroweGGames-Setup.exe"
+              echo "exe=BroweGGames.exe"
+              echo "titel=BroweGGames für Windows"
+              echo "bauplan="
+            } >> "$GITHUB_OUTPUT"
+          fi
+          npm version "$v" --no-git-tag-version --allow-same-version
+          echo "v=$v" >> "$GITHUB_OUTPUT"
 
       - name: Installer bauen
-        run: npx electron-builder --win nsis --publish never
+        run: npx electron-builder --win nsis --publish never ${{ steps.version.outputs.bauplan }}
 
       # Die gebaute Hülle einmal gegen staging starten, ein Bild machen und
       # nachsehen, ob die Brücke da ist. Ein weißes Fenster fiele sonst erst
@@ -66,34 +106,40 @@ jobs:
       - name: Rauchprobe
         shell: bash
         run: |
-          ./ausgabe/win-unpacked/BroweGGames.exe --staging --aufnahme="$PWD/ausgabe/rauchprobe.png" &
+          # Die Staging-Fassung ohne --staging: Sie muss es von selbst laden.
+          if [ "${{ steps.version.outputs.kanal }}" = staging ]; then ziel=""; else ziel="--staging"; fi
+          "./ausgabe/win-unpacked/${{ steps.version.outputs.exe }}" $ziel --aufnahme="$PWD/ausgabe/rauchprobe.png" &
           for i in $(seq 1 60); do [ -f ausgabe/rauchprobe.json ] && break; sleep 2; done
           cat ausgabe/rauchprobe.json
           grep -q '"pc":"object"' ausgabe/rauchprobe.json
           grep -q '"app":"undefined"' ausgabe/rauchprobe.json
+          # Beide Kanäle laufen hier gegen staging (die Produktion per --staging).
+          grep -q '"adresse":"https://staging.brauweg-spielen.de' ausgabe/rauchprobe.json
 
       - uses: actions/upload-artifact@v4
         with:
-          name: broweggames-pc-1.0.${{ github.run_number }}
+          name: broweggames-pc-${{ steps.version.outputs.kanal }}-${{ steps.version.outputs.v }}
           path: |
-            apps/windows/ausgabe/BroweGGames-Setup.exe
+            apps/windows/ausgabe/${{ steps.version.outputs.datei }}
             apps/windows/ausgabe/rauchprobe.png
             apps/windows/ausgabe/rauchprobe.json
           retention-days: 14
 
-      - name: Als pc-aktuell veröffentlichen
-        if: ${{ inputs.veroeffentlichen }}
+      - name: Veröffentlichen
+        if: ${{ inputs.veroeffentlichen || startsWith(github.ref, 'refs/tags/pc-') }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view pc-aktuell >/dev/null 2>&1; then
-            gh release create pc-aktuell --title "BroweGGames für Windows" \
-              --notes "Immer die neueste Fassung des PC-Clients. Download: BroweGGames-Setup.exe" \
+          rel="${{ steps.version.outputs.release }}"
+          datei="${{ steps.version.outputs.datei }}"
+          if ! gh release view "$rel" >/dev/null 2>&1; then
+            gh release create "$rel" --title "${{ steps.version.outputs.titel }}" \
+              --notes "Immer die neueste Fassung des PC-Clients. Download: $datei" \
               --latest=false --target "$GITHUB_SHA"
           fi
-          gh release upload pc-aktuell --clobber \
-            ausgabe/BroweGGames-Setup.exe \
-            ausgabe/BroweGGames-Setup.exe.blockmap \
+          gh release upload "$rel" --clobber \
+            "ausgabe/$datei" \
+            "ausgabe/$datei.blockmap" \
             ausgabe/latest.yml
-          echo "Veröffentlicht: 1.0.${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Veröffentlicht: ${{ steps.version.outputs.kanal }} ${{ steps.version.outputs.v }}" >> "$GITHUB_STEP_SUMMARY"

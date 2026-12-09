@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import LADELISTE from './minispiele/kart/ladeliste.json';
-import { vorratsliste } from './pc-client';
+import { pcDownloadAdresse, vorratsliste } from './pc-client';
 
 describe('vorratsliste', () => {
   it('nimmt jede HD-Datei aller Strecken genau einmal, nur eigene Pfade', () => {
@@ -17,5 +17,14 @@ describe('vorratsliste', () => {
     const liste = vorratsliste(LADELISTE as Record<string, { hd?: string[] }>);
     expect(liste.length).toBeGreaterThan(300);
     expect(liste.some((u) => u.includes('/goettingen/'))).toBe(true);
+  });
+});
+
+describe('pcDownloadAdresse', () => {
+  it('gibt auf staging die Staging-Fassung, sonst die echte', () => {
+    // Die Produktion kann die PC-Anmeldung erst ab dem nächsten Update-Tag.
+    expect(pcDownloadAdresse('staging.brauweg-spielen.de')).toContain('/pc-staging/BroweGGames-Staging-Setup.exe');
+    expect(pcDownloadAdresse('www.brauweg-spielen.de')).toContain('/pc-aktuell/BroweGGames-Setup.exe');
+    expect(pcDownloadAdresse('brauweg-spielen.de')).toContain('/pc-aktuell/');
   });
 });

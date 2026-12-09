@@ -41,7 +41,7 @@ Was die Hülle mehr kann als ein Tab:
 - **Beim Start** fragt die Hülle zuerst nach einer neuen Version. Gibt es eine, kommt statt der Seite der Bildschirm „Update wird geladen“ (`src/update.html`) mit Fortschrittsbalken. Danach spielt die Hülle das Update still ein und startet neu. Niemand muss klicken.
 - **Im Betrieb** prüft sie alle 4 Stunden und lädt still. Dann erscheint „Jetzt neu starten“ (`pc-client.ts`), und spätestens beim Beenden wird das Update eingespielt. Mitten im Rennen wird niemand herausgerissen.
 - **Kein Netz** oder GitHub braucht länger als 5 Sekunden: Die Seite startet trotzdem, ein Update darf das Spielen nie verhindern.
-- **Staging nervt nicht:** Die Webseite selbst wird immer live geladen und braucht nie ein Update der Hülle, weder gegen Produktion noch gegen staging. Ein Hüllen-Update gibt es nur, wenn jemand den Lauf „PC-Client“ mit „veröffentlichen“ startet. Das ist ein Release für beide Ziele.
+- **Staging nervt nicht:** Die Webseite selbst wird immer live geladen und braucht nie ein Update der Hülle, weder gegen Produktion noch gegen staging. Ein Hüllen-Update gibt es nur, wenn jemand ein Tag `pc-v<version>` pusht (oder den Lauf „PC-Client“ mit „veröffentlichen“ startet). Das ist ein Release für beide Ziele.
 
 Die Grafikstufe muss nicht eingestellt werden: Am PC wählt das Kartrennen von
 selbst „ultra“ mit HD-Modellen (`kart/buehne/qualitaet.ts`).
@@ -82,10 +82,35 @@ Prüfmodus ohne Hinsehen: `BroweGGames.exe --staging --aufnahme=C:\pfad\bild.png
 lädt die Seite, wartet 6 Sekunden und schreibt Bild und Befund
 (`bild.json`: Adresse, ob `BRAUWEG_PC` da ist). Danach beendet sich die Hülle.
 
-In der CI: **Actions → PC-Client → Run workflow** (nur von Hand).
-- Der Lauf baut den Installer, startet ihn einmal gegen staging (Rauchprobe) und lädt beides als Artefakt hoch.
-- Mit dem Haken „veröffentlichen“ landet er im GitHub-Release `pc-aktuell`, Version `1.0.<Laufnummer>`.
+In der CI: **ein Tag `pc-v<version>` pushen**, zum Beispiel `git tag pc-v1.0.2 && git push origin pc-v1.0.2`.
+- Der Lauf „PC-Client“ baut den Installer und startet ihn einmal gegen staging (Rauchprobe).
+- Danach veröffentlicht er ihn im Release `pc-aktuell` mit der Version aus dem Tag. Die Version muss jedes Mal steigen, weil electron-updater sie vergleicht.
 - Ab dann holen sich installierte Clients das Update selbst.
+- Der Knopf „Run workflow“ in Actions geht erst, wenn die Datei auf `main` liegt. GitHub startet Workflows von Hand nur vom Standardzweig aus.
+
+### Zwei Kanäle: Produktion und staging
+
+Es gibt zwei Fassungen der Hülle aus demselben Code (seit dem 09.12.2026).
+
+**Warum:** Die Produktion bekommt die PC-Anmeldung erst am nächsten Update-Tag (CLAUDE.md, Regel 8). Wer vorher auf seinem eigenen Rechner testet, braucht eine Hülle, die ohne Startparameter staging lädt.
+
+| | Produktion | Staging-Fassung |
+|---|---|---|
+| Tag | `pc-v<version>` | `pc-staging-v<version>` |
+| Bauplan | `package.json` → `build` | `bau/staging.cjs` |
+| Name im Startmenü | BroweGGames | BroweGGames Staging |
+| lädt | www.brauweg-spielen.de | staging.brauweg-spielen.de |
+| Link-Schema | `broweggames://` | `broweggames-staging://` |
+| Release, Update-Kanal | `pc-aktuell` | `pc-staging` |
+| Installer | `BroweGGames-Setup.exe` | `BroweGGames-Staging-Setup.exe` |
+
+- Beide Fassungen können nebeneinander installiert sein, mit getrennter Anmeldung und getrennten Updates.
+- **Das Link-Schema muss getrennt sein.** Sonst landet der Anmelde-Rückweg in der Fassung, die sich zuletzt registriert hat, und dort fehlt das Geheimnis.
+- Die Hülle hängt dafür `&k=staging` an die Anmeldeseite (`client/src/pc-anmeldung.ts`).
+- Der Kanal steht im gepackten `package.json` (`brauwegKanal`, gesetzt über `extraMetadata`) und nicht in einem Startparameter: Ein Tester startet per Doppelklick.
+- Der Download-Knopf zeigt auf staging auf die Staging-Fassung, sonst auf die echte (`pcDownloadAdresse` in `client/src/pc-client.ts`).
+
+Örtlich bauen: `npx electron-builder --win nsis --config bau/staging.cjs`.
 
 **Download-Link für die Webseite** (bleibt für immer gleich):
 `https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe`
@@ -119,14 +144,27 @@ Strecken, Emils Unreal-Spiel mit mehreren GB), gehören die Dateien in
 **Cloudflare R2**. Dort sind 10 GB kostenlos, und vor allem kostet der Download
 nichts, egal wie oft geladen wird. Bei Railway zahlt man jeden Download mit.
 
-## 6. Als Nächstes: das Querformat
+## 6. Querformat am PC
 
-Die Entwürfe zeigen das Ziel:
-- Kopfleiste mit SPIELEN, Reitern, Geld und Profil.
-- Rechts die Freundesleiste mit Clan und Chat.
-- Darunter die Seiten Start, Spiele (neu als Bibliothek), Lobby, Kart-Strecken, BroRemote, Sammlung, Shop, Clan und Profil.
+Robin hat am 09.12.2026 entschieden: **Alles quer, im Client und auf der Webseite am PC.** Das kehrt die Handyspalte vom Morgen desselben Tages um.
 
-Gebaut wird es **an denselben Bildschirmen** wie am Handy, mit einer zweiten
-Anordnung für breite Fenster, nicht als zweiter Client. Anknüpfen an Toms
-`screens/hub-breit.css` (08.12.2026). Die Weiche `?hubbreit=an` wird dabei
-zur Regel für breite Fenster.
+**Wann es gilt:**
+- `index.html` setzt bei feinem Zeiger (Maus) `html.hub-breit`.
+- Das Fenster muss quer und mindestens 1100 px breit sein.
+- Zurück zur Handyspalte mit `?hubbreit=aus` (wird gemerkt), wieder an mit `?hubbreit=an`.
+- Dieselbe Bedingung steht an drei Stellen und muss zusammen geändert werden: `src/pc-breit.ts` (`BREIT_ABFRAGE`), `screens/hub-breit.css` und `screens/pc-rahmen.css`.
+
+**Was es zeigt** (`screens/pc-rahmen.css`, `HubRahmen.tsx`):
+- **Leiste oben:** Start als goldener Knopf, dann die Reiter, rechts Geld und Spieler. Im Browser unter Windows steht dort auch der Knopf „Für Windows“ mit dem Download.
+- **Freundesleiste rechts** (`PcFreundesleiste.tsx`): Freunde und Clan mit Status und „Einladen“, dazu der Clanchat. Sie fragt `/gruppe` nur alle 10 Sekunden ab; der Start fragt ohnehin alle 2.
+- **Start:** Toms dreispaltige Lobby (`hub-breit.css`, 08.12.2026) läuft darin unverändert weiter.
+- **Shop, Sammlung, Profil:** 76rem breit, in zwei Spalten. Im Querformat rollt dafür die ganze Seite statt der inneren Rolle.
+- **Clan:** das Wappen steht links, der Inhalt rechts.
+- **Spielmodus wählen:** breites Blatt mit sechs Spielen je Zeile.
+
+**Zoom:**
+- Entworfen ist das Querformat für 1600 × 900. Größere Fenster wachsen mit (`index.html`), verkleinert wird nie.
+- Das gilt nur, solange der Hub offen ist: `HubRahmen` setzt `html.hub-offen` und sendet `brauweg:zoom`.
+- **Spiele und Tische** sind noch als Handyspalte gebaut und behalten deren Zoom. Ohne das fehlte ihnen auf Full HD unten ein Stück.
+
+**Noch offen:** die Spiele selbst ins Querformat bringen, eines nach dem anderen. Die Kartentische (`kartentisch.css`) und Schach sind schon breit, das Kartrennen läuft im Vollbild.
