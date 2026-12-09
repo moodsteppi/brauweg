@@ -135,6 +135,7 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   const hof = strecke.plan.welt === 'hof';
   // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
   const berg = strecke.plan.welt === 'berg';
+  const gletscher = strecke.plan.welt === 'gletscher';
   // Am Eisberg baut die Gletscherwelt die Kristallhöhle um den Tunnel.
   const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt' || strecke.plan.welt === 'gletscher';
   // Wolkeninsel: Im Garten tragen Heckenbögen den Gang, in der Ruine Torbögen (Wolkenwelt) — kein Steinkasten.
@@ -167,13 +168,15 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     // Bergwerk: Im Stollen lag dasselbe Steinpflaster wie im Dorf (Rundgang 09.12.2026: „Mine eintönig“). Dort
     // ist der Boden gestampfte Erde, und ein Grubengleis läuft mit (`teile.gleise`). Nur das Bild; die Physik
     // kennt den Belag ohnehin nicht.
-    const bild = (q: Abtastung): string => (berg && q.art === 'tunnel' ? 'erde' : belagVon(q.art));
+    // Eisberg: In der Kristallhöhle lag rotes Pflaster (Rundgang 09.12.2026) — den Boden aus blankem Eis legt dort
+    // die Gletscherwelt, `eis` zeichnet der Strassenbau nicht.
+    const bild = (q: Abtastung): string => (q.art === 'tunnel' ? (berg ? 'erde' : gletscher ? 'eis' : belagVon(q.art)) : belagVon(q.art));
     const mach = (b: string) =>
       alle.map((l) =>
         band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && q.art !== 'kante' && bild(q) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
       );
     return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies'), sand: mach('sand') };
-  }, [alle, ohneBelag, berg]);
+  }, [alle, ohneBelag, berg, gletscher]);
   /* --- Regenbogen: eigenes Band, damit die Farbstreifen genau von Kante zu Kante laufen --- */
   const regenbogen = useMemo(() => {
     const nimm = (q: Abtastung) => q.art === 'regenbogen';

@@ -564,11 +564,13 @@ function Fahrbahn({ strecke }: { strecke: Strecke }): React.JSX.Element {
     return {
       piste: band(linie, { von: (q) => -q.halb, bis: (q) => q.halb, heben: 0.03, nimm: schnee, uvQuer: 5, uvLaengs: 5 }),
       eis: band(linie, { von: (q) => -q.halb, bis: (q) => q.halb, heben: 0.03, nimm: eis, uvQuer: 7, uvLaengs: 7 }),
+      // Boden der Kristallhöhle: blankes Eis bis unter das Gewölbe (der Strassenbau legt dort nichts).
+      hoehle: band(linie, { von: (q) => -(q.halb + 1.4), bis: (q) => q.halb + 1.4, heben: 0.03, nimm: (q) => q.art === 'tunnel', uvQuer: 7, uvLaengs: 7 }),
       wall: ([-1, 1] as const).map((s) => profil(linie, s, WALL, schnee)),
       rutsche: ([-1, 1] as const).map((s) => profil(linie, s, RUTSCHWAND, eis)),
     };
   }, [linie]);
-  useEffect(() => () => [geos.piste, geos.eis, ...geos.wall, ...geos.rutsche].forEach((g) => g.dispose()), [geos]);
+  useEffect(() => () => [geos.piste, geos.eis, geos.hoehle, ...geos.wall, ...geos.rutsche].forEach((g) => g.dispose()), [geos]);
   return (
     <group>
       <mesh geometry={geos.piste} receiveShadow>
@@ -576,6 +578,9 @@ function Fahrbahn({ strecke }: { strecke: Strecke }): React.JSX.Element {
       </mesh>
       <mesh geometry={geos.eis} receiveShadow>
         <meshStandardMaterial map={kacheln.eis.bild ?? undefined} color={kacheln.eis.bild ? '#e6f6ff' : '#7ec4ea'} roughness={0.08} metalness={0.15} />
+      </mesh>
+      <mesh geometry={geos.hoehle} receiveShadow>
+        <meshStandardMaterial map={kacheln.eis.bild ?? undefined} color={kacheln.eis.bild ? '#cfeeff' : '#7ec4ea'} emissive="#1d5a92" emissiveIntensity={0.3} roughness={0.06} metalness={0.15} />
       </mesh>
       {geos.wall.map((g, i) => (
         <mesh key={i} geometry={g} receiveShadow castShadow>
@@ -972,11 +977,18 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
           const breit = f.breite * hoch;
           const o = ortAufWeg(strecke, s, seite * (q.halb + 6.5 + (f.tiefe * hoch) / 2));
           if (stelle(m, o.x, o.z, hoch, Math.min(breit, f.tiefe * hoch) * 0.45, zu(-seite * -o.tz, -seite * o.tx), 0.5)) schritt = Math.min(schritt, breit * 0.9);
-        } else if (r() < 0.6) {
-          const o = ortAufWeg(strecke, s, seite * (q.halb + 7 + r() * 4));
-          const m: Modell = r() < 0.55 ? 'schneewehe' : r() < 0.6 ? 'eisnadel' : 'kristall_klein';
-          const hoch = m === 'schneewehe' ? 2.4 + r() : m === 'eisnadel' ? 7 + r() * 5 : 2 + r();
+        } else {
+          // Talseite (Rundgang 09.12.2026: an der Serpentine viel leeres Weiß): vorn eine Reihe Wehen, Kristalle
+          // und Eisnadeln, dahinter zwei Reihen verschneiter Tannen, wo der Hang es zulässt.
+          const o = ortAufWeg(strecke, s, seite * (q.halb + 7 + r() * 3));
+          const w = r();
+          const m: Modell = w < 0.55 ? 'schneewehe' : w < 0.78 ? 'kristall_klein' : 'eisnadel';
+          const hoch = m === 'schneewehe' ? 2.4 + r() * 1.2 : m === 'eisnadel' ? 7 + r() * 6 : 1.8 + r() * 1.4;
           stelle(m, o.x, o.z, hoch, hoch * 0.4, zu(seite * o.tz, -seite * o.tx), 1.5);
+          for (const ab of [14 + r() * 6, 25 + r() * 10]) {
+            const t = ortAufWeg(strecke, s + (r() - 0.5) * 4, seite * (q.halb + ab));
+            if (boden.steil(t.x, t.z) < 0.75) stelle('tanne', t.x, t.z, 7 + r() * 6, 1.8, r() * 360, 3);
+          }
         }
       }
       s += Math.max(4, schritt);
@@ -1027,7 +1039,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   }
 
   /* Tannen unten am Gletscher, wo noch Schnee frei ist, und Schneemänner. */
-  for (let n = 0; n < 700; n += 1) {
+  for (let n = 0; n < 1400; n += 1) {
     const s = r() * strecke.laenge;
     const q = abtastungBei(strecke, s);
     if (!hatFahrbahn(q.art) || q.art === 'tunnel') continue;
