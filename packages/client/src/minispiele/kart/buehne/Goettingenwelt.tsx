@@ -687,11 +687,24 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   stelleNah('freibad_haus', schw.x0 - 22, schw.z0 + 22, 8, 10, zu(1, 0), 2);
   stelleNah('freibad_kiosk', spr.x1 + 12, spr.z1 + 18, 5, 3.5, zu(-1, -0.4), 2);
   stelleNah('eiswagen', spr.x1 + 4, spr.z1 + 30, 3.4, 2.5, zu(-1, 0), 2);
-  for (let n = 0; n < 70; n += 1) {
-    const x = schw.x0 - 30 + r() * (spr.x1 - schw.x0 + 60);
-    const z = schw.z0 - 6 + r() * (spr.z1 - schw.z0 + 90);
-    stelle(r() < 0.55 ? 'sonnenschirm' : 'bank', x, z, r() < 0.55 ? 3 : 1.1, 1.3, r() * 360, 2);
+  // Die Liegewiese: rund um beide Becken, bis kurz vor den See.
+  const lx0 = schw.x0 - 26;
+  const lx1 = spr.x1 + 26;
+  const lz0 = Math.min(schw.z0, spr.z0) - 10;
+  const lz1 = Math.max(schw.z1, spr.z1) + 22;
+  // Ein paar Schattenbäume am Rand, der Rest ist offene Wiese mit Schirmen.
+  for (let n = 0; n < 10; n += 1) {
+    const links = r() < 0.5;
+    stelle(BAEUME[n % BAEUME.length]!, links ? lx0 + r() * 8 : lx1 - r() * 8, lz0 + r() * (lz1 - lz0), 10 + r() * 4, 2.5, r() * 360, 2, false);
   }
+  for (let n = 0; n < 160; n += 1) {
+    const x = lx0 + r() * (lx1 - lx0);
+    const z = lz0 + r() * (lz1 - lz0);
+    stelle(r() < 0.7 ? 'sonnenschirm' : 'bank', x, z, r() < 0.7 ? 3 : 1.1, 1.3, r() * 360, 2);
+  }
+  // Danach die ganze Wiese sperren: Sonst füllten Häuserreihe und Parkbäume sie auf, die Schirme standen im Wald
+  // und eine Villa ragte über den Beckenrand (Probe 09.12.).
+  for (let x = lx0; x <= lx1; x += 6) for (let z = lz0; z <= lz1; z += 6) merke(x, z, 3);
   schilder.push({ x: schw.x1 + 4, y: 3.4, z: schw.z0 - 4, dreh: 0, breit: 3.6, hoch: 1.1, bild: hinweisBild('Freibad'), pfosten: 3.4 });
 
   /* --- Kiessee: Bootsverleih am Westufer, Tretboote und Ruderboote, Schwäne und Enten, Schilf, Trauerweiden. --- */
@@ -806,7 +819,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     return 'villa_rot';
   };
   /* --- Wahrzeichen an festen Orten — vor den Häuserreihen, sonst nehmen die ihnen den Platz. --- */
-  stelleNah('gaenseliesel', GAENSELIESEL.x, GAENSELIESEL.z, 6.5, 3, zu(0.3, 1), 2);
+  stelleNah('gaenseliesel', GAENSELIESEL.x, GAENSELIESEL.z, 8, 3, zu(0.3, 1), 2);
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2;
     stelle('blumen', GAENSELIESEL.x + Math.cos(a) * 5.2, GAENSELIESEL.z + Math.sin(a) * 5.2, 1, 0.6, r() * 360, 1);
@@ -826,6 +839,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   }
   stelleNah('altes_rathaus', GAENSELIESEL.x - 4, GAENSELIESEL.z - 30, 20, 11, zu(0.2, 1), 2);
   stelleNah('johanniskirche', GAENSELIESEL.x - 52, GAENSELIESEL.z - 52, 40, 12, zu(0.6, 1), 2);
+  // Auch vor dem Rathaus (erst nach ihm, er stünde sonst selbst im Weg): Dort stand sonst eine Kastanie vor der Fassade.
+  merke(GAENSELIESEL.x - 2, GAENSELIESEL.z - 17, 9);
   // Aula am Wilhelmsplatz (westlich der Fahrbahn), die Sternwarte außen am Bogen, beide mit Front zur Fahrbahn.
   {
     const q = naechsteAller(strecke, (p) => p.art === 'platz' && p.x < -240 && p.x > -300 && p.z < -150)(-280, -160, 80);

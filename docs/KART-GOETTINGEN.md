@@ -87,3 +87,24 @@ ausschließlich in `entwuerfe/kartrennen/goettingen/vorlagen/`, nie im Repo.
 - Lobby-Kachel `public/hub/spielarten/kart-goettingen.webp` (Gänseliesel, 256 px, Profil `wappen`), Ladebild
   `public/kart/laden/goettingen.webp` (1280 × 720), Zeichen 🪿, Texte de/en.
 - Neue Strecken im Stern-Cup hängen sich hinten an.
+
+## 5. Erste Probe im Browser (09.12.) — was dabei auffiel
+
+- **Strecke fehlte in `STRECKEN` (Client).** Die Probe-Seite fiel still auf den Burghof zurück. Wer eine Strecke
+  anlegt, trägt sie dort ein; `?strecke=` prüft das nicht.
+- **Zentrale zugestellt.** Am geplanten Punkt lag zwischen Hausfront und Straße so viel Platz, dass die
+  Villenreihe davor rückte; vom Schild sah man „…ENTR…“ zwischen zwei Nachbarn. Das Haus rückt jetzt bis auf
+  einen Vorgarten (`VORGARTEN = 9`) an den Fahrbahnrand, und der Vorgarten ist für die Reihe gesperrt.
+- **Markt zugestellt.** Häuserreihen und Füllung liefen vor den Wahrzeichen und füllten den Kurveninnenraum;
+  Gänseliesel und Rathaus waren unsichtbar. Wahrzeichen stehen jetzt zuerst, ein Platz um den Brunnen, eine
+  Sichtachse zur Fahrbahn und der Raum vor dem Rathaus bleiben frei und sind gepflastert.
+- **Pflaster sah aus wie Rasen.** Die Grastextur lag über dem ganzen Gelände; Eckfarben tönen sie nur. Ein
+  eigenes Merkmal `gras` je Ecke (1 Wiese, 0,45 Wald am Rand, 0 Pflaster/Kies/Fliesen) entscheidet, wie viel
+  Textur ankommt. Dabei fiel auf: Der Stoff wurde übersetzt, bevor die Textur geladen war, und danach nie neu —
+  deshalb hängt er an einem `key`.
+- **Löcher im Horizont.** Panorama 1 war ab Zeile 262 zugeschnitten wie Panorama 2, sein Horizont liegt im
+  Original aber 130 Zeilen höher; an den Stößen sprang die Hügellinie und blendete oben ins Leere aus. Neu ab
+  Zeile 130. Außerdem reicht die Strecke 470 aus der Mitte, das Panorama steht 640 weit: Die Gegenseite lag über
+  der Sichtweite 1000, deshalb rechnet `Buehne.tsx` für Göttingen `sicht` aus.
+- **Schwarzer Gürtel am Weltrand.** Waldfarbe × dunkle Grastextur ergab fast Schwarz vor dem Panorama; der
+  Wald ist heller und trägt die Textur nur zur Hälfte.
