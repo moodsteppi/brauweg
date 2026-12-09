@@ -119,14 +119,27 @@ Strecken, Emils Unreal-Spiel mit mehreren GB), gehören die Dateien in
 **Cloudflare R2**. Dort sind 10 GB kostenlos, und vor allem kostet der Download
 nichts, egal wie oft geladen wird. Bei Railway zahlt man jeden Download mit.
 
-## 6. Als Nächstes: das Querformat
+## 6. Querformat am PC
 
-Die Entwürfe zeigen das Ziel:
-- Kopfleiste mit SPIELEN, Reitern, Geld und Profil.
-- Rechts die Freundesleiste mit Clan und Chat.
-- Darunter die Seiten Start, Spiele (neu als Bibliothek), Lobby, Kart-Strecken, BroRemote, Sammlung, Shop, Clan und Profil.
+Robin hat am 09.12.2026 entschieden: **Alles quer, im Client und auf der Webseite am PC.** Das kehrt die Handyspalte vom Morgen desselben Tages um.
 
-Gebaut wird es **an denselben Bildschirmen** wie am Handy, mit einer zweiten
-Anordnung für breite Fenster, nicht als zweiter Client. Anknüpfen an Toms
-`screens/hub-breit.css` (08.12.2026). Die Weiche `?hubbreit=an` wird dabei
-zur Regel für breite Fenster.
+**Wann es gilt:**
+- `index.html` setzt bei feinem Zeiger (Maus) `html.hub-breit`.
+- Das Fenster muss quer und mindestens 1100 px breit sein.
+- Zurück zur Handyspalte mit `?hubbreit=aus` (wird gemerkt), wieder an mit `?hubbreit=an`.
+- Dieselbe Bedingung steht an drei Stellen und muss zusammen geändert werden: `src/pc-breit.ts` (`BREIT_ABFRAGE`), `screens/hub-breit.css` und `screens/pc-rahmen.css`.
+
+**Was es zeigt** (`screens/pc-rahmen.css`, `HubRahmen.tsx`):
+- **Leiste oben:** Start als goldener Knopf, dann die Reiter, rechts Geld und Spieler. Im Browser unter Windows steht dort auch der Knopf „Für Windows“ mit dem Download.
+- **Freundesleiste rechts** (`PcFreundesleiste.tsx`): Freunde und Clan mit Status und „Einladen“, dazu der Clanchat. Sie fragt `/gruppe` nur alle 10 Sekunden ab; der Start fragt ohnehin alle 2.
+- **Start:** Toms dreispaltige Lobby (`hub-breit.css`, 08.12.2026) läuft darin unverändert weiter.
+- **Shop, Sammlung, Profil:** 76rem breit, in zwei Spalten. Im Querformat rollt dafür die ganze Seite statt der inneren Rolle.
+- **Clan:** das Wappen steht links, der Inhalt rechts.
+- **Spielmodus wählen:** breites Blatt mit sechs Spielen je Zeile.
+
+**Zoom:**
+- Entworfen ist das Querformat für 1600 × 900. Größere Fenster wachsen mit (`index.html`), verkleinert wird nie.
+- Das gilt nur, solange der Hub offen ist: `HubRahmen` setzt `html.hub-offen` und sendet `brauweg:zoom`.
+- **Spiele und Tische** sind noch als Handyspalte gebaut und behalten deren Zoom. Ohne das fehlte ihnen auf Full HD unten ein Stück.
+
+**Noch offen:** die Spiele selbst ins Querformat bringen, eines nach dem anderen. Die Kartentische (`kartentisch.css`) und Schach sind schon breit, das Kartrennen läuft im Vollbild.
