@@ -209,6 +209,18 @@
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 
+  /* „Zurück an den Tisch“: Am Handy liegt der Streifen über der Reiterleiste
+     unten. Oben ist im Querformat keine Leiste, und über die ganze Breite
+     deckte er die Kisten und die Freundesleiste ab — hier steht er oben
+     links, wo neben der Bühne Platz ist. */
+  html.hub-breit:not(.tablet) .hb .start-weiter-klein {
+    top: 92px;
+    bottom: auto;
+    left: 24px;
+    right: auto;
+    width: min(26rem, calc(100% - 19rem - 48px));
+  }
+
   /* ---------- Freundesleiste rechts ---------- */
   html.hub-breit:not(.tablet) .hb > .pcf {
     grid-row: 2;
