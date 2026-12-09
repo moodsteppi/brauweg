@@ -29,8 +29,8 @@
  * `burgnacht`: der Burghof bei Nacht (07.12.2026) — gleiche Strecke, anderes Licht; für den Server eine eigene.
  * In der Lobby ist er keine eigene Kachel, sondern „Tageszeit: Nacht“ unter dem Burghof (KartStreckenWahl).
  */
-/** `sofie`: Sofies Bauernhof (08.12.2026), die fünfte Karte — noch in keinem Cup, der Bro-Cup bleibt bei vier Rennen. */
-/** `weihnachtsmarkt`: verschneite Altstadt bei Abendlicht (09.12.2026), die zweite Strecke des zweiten Cups. */
+/** `sofie`: Sofies Bauernhof (08.12.2026), die fünfte Karte — erstes Rennen des Stern-Cups, der Bro-Cup bleibt bei vier. */
+/** `weihnachtsmarkt`: verschneite Altstadt bei Abendlicht (09.12.2026), das zweite Rennen des Stern-Cups. */
 export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt'] as const;
 /** Woraus der Zufall zieht: jede Strecke einmal, die Nacht ist nur eine Fassung des Burghofs. */
 const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt'] as const;
@@ -52,20 +52,16 @@ export function streckeAusSaat(saat: number): Streckenname {
 /**
  * Cups (Robin, 07.12.2026, nach Mario Kart: „Menüauswahl … mit einem Cup-Bild … Leaderboard und Punktanzeige …
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
- * Punkte je Platz, nach jedem Rennen die Zwischenwertung. Bisher einer — mehr, sobald es mehr Strecken gibt.
- * Sofies Bauernhof ist die erste Strecke des zweiten Cups (Robin, 08.12.2026); der Cup kommt hier hinzu, sobald
- * er vier Strecken hat — ein Cup aus einem Rennen wäre nur ein Einzelrennen mit Wertungsblatt. Bis dahin sammelt
- * `CUP_ZWEI` seine Strecken in Fahrreihenfolge.
+ * Punkte je Platz, nach jedem Rennen die Zwischenwertung.
+ * Der Stern-Cup (Robin, 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2 Strecken“)
+ * fährt vorerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt — und wächst mit jeder neuen Strecke.
+ * Länge setzt nichts voraus: Partie, Wertung und Lobby lesen sie aus `strecken.length`.
  */
 export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],
+  stern: ['sofie', 'weihnachtsmarkt'],
 } as const satisfies Record<string, readonly Streckenname[]>;
 export type Cupname = keyof typeof CUPS;
-/**
- * Der zweite Cup im Aufbau (Name noch offen): Sofies Bauernhof, dann der Weihnachtsmarkt (Robins Wahl vom
- * 09.12.2026). Mit der vierten Strecke wandert die Liste nach `CUPS`.
- */
-export const CUP_ZWEI = ['sofie', 'weihnachtsmarkt'] as const satisfies readonly Streckenname[];
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */
 export const cupArt = (c: Cupname): string => `cup-${c}`;
 export const istCup = (x: unknown): x is Cupname => typeof x === 'string' && Object.prototype.hasOwnProperty.call(CUPS, x);

@@ -131,7 +131,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
 
 7. **Weihnachtsmarkt** (Robins Wahl, 09.12.2026; zweite Strecke für Pokal Zwei, gebaut). Verschneite Altstadt bei Abendlicht, Fahrt durch eine sich drehende Weihnachtspyramide, Lebkuchenhaus-Tunnel, zugefrorener Marktplatz als Rutschfläche (neue Abschnittsart `eis`), Glühweingassen, Abkürzung über die Dächer; Bot-Runde ≈ 85 s. Bauplan und Stand: `docs/KART-WEIHNACHTSMARKT.md`, Welt `buehne/Marktwelt.tsx`.
 
-**Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei kommt mit den nächsten Welten (`CUP_ZWEI` in `game-kart/src/partie.ts`: Sofie und Weihnachtsmarkt; nach `CUPS` erst mit der vierten Strecke). Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
+**Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei ist der **Stern-Cup** (`stern` in `CUPS`, `game-kart/src/partie.ts`): seit dem 09.12.2026 mit zwei Rennen, Sofie und Weihnachtsmarkt (Robin: „dann hat er erstmal nur 2 Strecken“), jede neue Welt hängt sich hinten an. Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
 
 ## 4. Items (eigene, seit 09.12.2026 zwölf)
 

@@ -2276,7 +2276,8 @@
 /* Kartrennen: die vier Strecken eines Cups unter seinem Wappen, wie bei Mario Kart (Robin, 07.12.2026). */
 .sg .sg-cupstrecken {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--anzahl, 4), minmax(0, 6rem));
+  justify-content: center;
   gap: .4rem;
   margin-top: .55rem;
   padding: .45rem;
