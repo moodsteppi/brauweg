@@ -185,4 +185,6 @@ export default {
   'spielart.kart.bergwerk.text': 'Die lange Strecke: Bergdorf, Holzbrücke über die Schlucht, Steilkurve in der Kaverne und eine Passstraße mit zwei Kehren.',
   'spielart.kart.sofie.name': 'Sofies Bauernhof',
   'spielart.kart.sofie.text': 'Spätsommer auf dem Hof: hoch auf den Heuboden, durch die Luke in den Kuhstall, über die Weiden und im Gleitflug auf den Fußballplatz.',
+  'spielart.kart.weihnachtsmarkt.name': 'Weihnachtsmarkt',
+  'spielart.kart.weihnachtsmarkt.text': 'Verschneite Altstadt am Abend: mitten durch die riesige Weihnachtspyramide, durchs Lebkuchenhaus, übers Eis des Marktplatzes – oder über die Dächer.',
 } satisfies Woerterbuch;

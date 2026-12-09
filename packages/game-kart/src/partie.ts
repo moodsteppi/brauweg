@@ -30,9 +30,10 @@
  * In der Lobby ist er keine eigene Kachel, sondern „Tageszeit: Nacht“ unter dem Burghof (KartStreckenWahl).
  */
 /** `sofie`: Sofies Bauernhof (08.12.2026), die fünfte Karte — noch in keinem Cup, der Bro-Cup bleibt bei vier Rennen. */
-export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie'] as const;
+/** `weihnachtsmarkt`: verschneite Altstadt bei Abendlicht (09.12.2026), die zweite Strecke des zweiten Cups. */
+export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt'] as const;
 /** Woraus der Zufall zieht: jede Strecke einmal, die Nacht ist nur eine Fassung des Burghofs. */
-const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie'] as const;
+const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
 
 /**
@@ -53,12 +54,18 @@ export function streckeAusSaat(saat: number): Streckenname {
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
  * Punkte je Platz, nach jedem Rennen die Zwischenwertung. Bisher einer — mehr, sobald es mehr Strecken gibt.
  * Sofies Bauernhof ist die erste Strecke des zweiten Cups (Robin, 08.12.2026); der Cup kommt hier hinzu, sobald
- * er vier Strecken hat — ein Cup aus einem Rennen wäre nur ein Einzelrennen mit Wertungsblatt.
+ * er vier Strecken hat — ein Cup aus einem Rennen wäre nur ein Einzelrennen mit Wertungsblatt. Bis dahin sammelt
+ * `CUP_ZWEI` seine Strecken in Fahrreihenfolge.
  */
 export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],
 } as const satisfies Record<string, readonly Streckenname[]>;
 export type Cupname = keyof typeof CUPS;
+/**
+ * Der zweite Cup im Aufbau (Name noch offen): Sofies Bauernhof, dann der Weihnachtsmarkt (Robins Wahl vom
+ * 09.12.2026). Mit der vierten Strecke wandert die Liste nach `CUPS`.
+ */
+export const CUP_ZWEI = ['sofie', 'weihnachtsmarkt'] as const satisfies readonly Streckenname[];
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */
 export const cupArt = (c: Cupname): string => `cup-${c}`;
 export const istCup = (x: unknown): x is Cupname => typeof x === 'string' && Object.prototype.hasOwnProperty.call(CUPS, x);

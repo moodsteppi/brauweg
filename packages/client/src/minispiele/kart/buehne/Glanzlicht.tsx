@@ -173,6 +173,25 @@ export const BURG_ABEND: Stimmung = mitProbe({
 });
 
 /**
+ * Weihnachtsmarkt (09.12.2026, Robins Wahl: „verschneite Altstadt bei Abendlicht“): blaue Stunde wie der Burghof
+ * bei Nacht, aber heller — Schnee wirft das Himmelslicht zurück, darum ist die Halbkugel unten hell statt erdig,
+ * und das letzte Licht kommt rosa vom Horizont. Warm sind nur Fenster, Laternen, Kerzen und Lichterketten.
+ * Der Dunst ist blau-violett und setzt früh ein: Die Häuserschlucht verliert sich darin, statt am Ende abzubrechen.
+ */
+export const WINTERABEND: Stimmung = mitProbe({
+  belichtung: 1.0,
+  sonne: { farbe: '#ffb7a0', staerke: 1.1, von: [-40, 18, 26] },
+  fuell: { farbe: '#7f95e0', staerke: 0.55 },
+  halbkugel: { oben: '#7c8ed8', unten: '#dfe6f6', staerke: 0.85 },
+  glanz: 0.45,
+  dunst: { farbe: '#4a5290', von: 45, bis: 430 },
+  himmel: { oben: '#1c2458', mitte: '#5e5a9e', horizont: '#e9a0a0', sonne: '#ffb08c', richtung: [-40, 5, 26], nacht: '#7c84bc' },
+  bloom: { staerke: 1.0, radius: 0.65, schwelle: 0.78 },
+  farbe: { saett: 1.08, kurve: 0.38, warm: 0.05, kuehl: 0.08, vignette: 0.45, korn: 0.02 },
+  nacht: '#7c84bc',
+});
+
+/**
  * Wolkeninsel (06.12.2026): heller Mittag hoch über dem Wolkenmeer. Der Dunst
  * hat die Farbe des Horizonts und setzt spät ein — man soll die Wolkenburg
  * vom Start aus sehen, und das Wolkenmeer läuft nahtlos in den Himmel über.

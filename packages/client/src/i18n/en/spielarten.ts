@@ -162,4 +162,6 @@ export default {
   'spielart.kart.bergwerk.text': 'The long one: mountain village, a wooden bridge over the gorge, a banked curve in the cavern and a mountain pass with two hairpins.',
   'spielart.kart.sofie.name': "Sofie's Farm",
   'spielart.kart.sofie.text': 'Late summer on the farm: up into the hayloft, through the hatch into the cowshed, across the pastures and a glide down onto the football pitch.',
+  'spielart.kart.weihnachtsmarkt.name': 'Christmas Market',
+  'spielart.kart.weihnachtsmarkt.text': 'A snowy old town at dusk: right through the giant Christmas pyramid, through the gingerbread house, across the frozen market square – or over the rooftops.',
 } satisfies Woerterbuch;

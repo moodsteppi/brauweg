@@ -52,6 +52,9 @@ export interface Punkt {
  *
  * Für die Piratenbucht (Robin, 07.12.2026, erster voller Pokal):
  * - `strand`: Sandpiste am Wasser — Rand wie beim Feld (weicher Sand bremst), dahinter Felsen und Palmen.
+ *
+ * Für den Weihnachtsmarkt (Robin, 09.12.2026: „zugefrorener Marktplatz als Rutschfläche“):
+ * - `eis`: Eisfläche — Rand wie beim Platz, aber kaum Griff (`griffVon`): Die Fahrt folgt der Nase nur träge.
  */
 export type Abschnittsart =
   | 'feld'
@@ -72,9 +75,10 @@ export type Abschnittsart =
   | 'ruine'
   | 'burg'
   | 'kanone'
-  | 'strand';
+  | 'strand'
+  | 'eis';
 
-export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand';
+export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand' | 'eis';
 
 export interface Stuetze extends Punkt {
   /** Höhe der Fahrbahnmitte. Fehlt sie, gilt die des vorigen Punkts (am Anfang 0). */
@@ -158,7 +162,7 @@ export interface Kanonenplan {
  * Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser), Wolkeninsel
  * (Wolkenmeer, schwebende Inseln) oder Piratenbucht (Insel im Meer bei Sonnenuntergang).
  */
-export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg' | 'hof';
+export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg' | 'hof' | 'markt';
 
 export interface Streckenplan {
   kennung: string;
@@ -592,6 +596,8 @@ export function belagVon(art: Abschnittsart): Belag {
       return 'erde';
     case 'strand':
       return 'sand';
+    case 'eis':
+      return 'eis';
     case 'gleiter':
     case 'luecke':
     case 'kanone':
@@ -613,6 +619,15 @@ export function imWasser(strecke: Strecke, x: number, z: number): boolean {
     if (drin) return true;
   }
   return false;
+}
+
+/**
+ * Wie stark die Fahrt der Blickrichtung folgt (1 = normaler Griff). Auf dem Eis des Weihnachtsmarkts rutscht man:
+ * Die Nase dreht wie immer, die Fahrt zieht nur langsam nach — ein Viertel reicht, dass man die Kurve um den
+ * Christbaum weit anfahren muss, ohne dass Bots oder Anfänger am Rand kleben bleiben.
+ */
+export function griffVon(art: Abschnittsart): number {
+  return art === 'eis' ? 0.28 : 1;
 }
 
 /** Liegt hier überhaupt Fahrbahn (sonst Luft: Gleitflug, Lücke)? */

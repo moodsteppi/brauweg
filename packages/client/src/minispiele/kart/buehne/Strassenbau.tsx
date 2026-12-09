@@ -133,7 +133,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Auf Sofies Hof baut die Hofwelt Heuboden, Remise und Stall selbst (Wände, Balken, Dach): Die Holzkästen der
   // Burghof-Scheune sind 5,2 hoch — durch den Stall fiele man aus der Heuluke mitten durch ihr Dach.
   const hof = strecke.plan.welt === 'hof';
-  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof;
+  // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
+  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt';
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
   // man fuhr unter einer „Trennung in der großen Tür“ durch (Robin, 08.12.2026).
@@ -199,7 +200,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     const nimmGras = (q: Abtastung) => MIT_GRAS(q) && q.art !== 'platz' && !eigen;
     return {
       steine: seiten.map((s) =>
-        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
+        // Auf dem Eis (Weihnachtsmarkt) kein rot-weißer Randstein: Die Eisfläche der Marktwelt reicht über die Fahrbahn hinaus.
+        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && q.art !== 'eis' && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
       ),
       gras: seiten.map((s) =>
         einfaerben(
