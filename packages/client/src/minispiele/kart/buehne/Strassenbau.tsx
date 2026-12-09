@@ -134,7 +134,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Burghof-Scheune sind 5,2 hoch — durch den Stall fiele man aus der Heuluke mitten durch ihr Dach.
   const hof = strecke.plan.welt === 'hof';
   // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
-  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt';
+  // Am Eisberg baut die Gletscherwelt die Kristallhöhle um den Tunnel.
+  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt' || strecke.plan.welt === 'gletscher';
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
   // man fuhr unter einer „Trennung in der großen Tür“ durch (Robin, 08.12.2026).
@@ -201,7 +202,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     return {
       steine: seiten.map((s) =>
         // Auf dem Eis (Weihnachtsmarkt) kein rot-weißer Randstein: Die Eisfläche der Marktwelt reicht über die Fahrbahn hinaus.
-        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && q.art !== 'eis' && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
+        // Auf der Schneepiste (Eisberg) ebenso: Dort säumt sie ein Schneewall der Gletscherwelt.
+        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && q.art !== 'eis' && q.art !== 'schnee' && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
       ),
       gras: seiten.map((s) =>
         einfaerben(

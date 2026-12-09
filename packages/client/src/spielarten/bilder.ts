@@ -74,6 +74,10 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-weihnachtsmarkt',
   // 09.12.2026: Stern-Cup, Geschwister des Bro-Cup-Wappens (Original: entwuerfe/kartrennen/roh/cup-stern.png).
   'kart-cup-stern',
+  // 09.12.2026: Eisberg-Gletscher (Cup 3) und das Gipfel-Cup-Wappen, im selben Stil gemalt
+  // (Originale: entwuerfe/kartrennen/roh/eis/eis-spielart.png und cup-gipfel.png).
+  'kart-eisberg',
+  'kart-cup-gipfel',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

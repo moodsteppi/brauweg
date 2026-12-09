@@ -188,5 +188,9 @@ export default {
   'spielart.kart.sofie.name': 'Sofies Bauernhof',
   'spielart.kart.sofie.text': 'Spätsommer auf dem Hof: hoch auf den Heuboden, durch die Luke in den Kuhstall, über die Weiden und im Gleitflug auf den Fußballplatz.',
   'spielart.kart.weihnachtsmarkt.name': 'Weihnachtsmarkt',
+  'spielart.kart.eisberg.name': 'Eisberg-Gletscher',
+  'spielart.kart.eisberg.text': 'Die Heimat der Pinguine unter dem Polarlicht: übers Iglu-Dorf und die Eisschollen, den Gletscher hinauf über die Spalten, durch die Kristallhöhle und die Eisrutsche hinunter.',
+  'spielart.kart.cup-gipfel.name': 'Gipfel-Cup',
+  'spielart.kart.cup-gipfel.text': 'Der dritte Cup, hinauf zu den Gipfeln: Er beginnt am Eisberg-Gletscher, der Vulkan folgt. Punkte für jeden Platz – mit jeder neuen Strecke wird er länger.',
   'spielart.kart.weihnachtsmarkt.text': 'Verschneite Altstadt am Abend: mitten durch die riesige Weihnachtspyramide, durchs Lebkuchenhaus, übers Eis des Marktplatzes – oder über die Dächer.',
 } satisfies Woerterbuch;

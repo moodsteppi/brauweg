@@ -1118,6 +1118,165 @@ export const WEIHNACHTSMARKT: Streckenplan = {
   ],
 };
 
+/*
+ * Eisberg-Gletscher (Cup 3, 09.12.2026; Bauplan docs/KART-EISBERG.md): die Heimat der Pinguine. Robin wollte „mehr
+ * Strecken bis zu einem Cup 3“ und ließ offen, welche — gewählt wurden Eisberg und Vulkan wie die Golf-Welten.
+ *
+ * Iglu-Dorf am Ufer (Start nach Osten) → Eisschollen-Brücke über die Bucht → Schneepiste am Ostufer → Serpentine den
+ * Gletscher hinauf → Gletscherplateau mit zwei Spalten (Holzbrücken) → Eishöhle mit leuchtenden Kristallen →
+ * Eisrutsche in Steilkurven hinunter (Abschnittsart `eis`: man rutscht) → Sprungschanze und Gleitflug über die
+ * zugefrorene Lagune → Landung vor dem Dorf, zurück zum Start.
+ *
+ * Höhe 0 ist das Schelfeis am Ufer, die Bucht liegt bei −1,2; die Welt (buehne/Gletscherwelt.tsx) baut Gletscher,
+ * Spalten, Höhle, Iglus und Schollen um die Fahrbahn herum.
+ */
+/** In runden Zahlen gezeichnet, dann gestreckt (wie Sofie und Weihnachtsmarkt). */
+const EB_MASS = 1.6;
+const eb = (x: number, z: number): { x: number; z: number } => ({ x: x * EB_MASS, z: z * EB_MASS });
+/** Höhe des Gletscherplateaus. */
+export const PLATEAU = 26;
+/** Wasserlinie der Bucht und der Lagune. */
+export const EIS_WASSER = -1.2;
+/** Gletscherspalten quer zur Fahrbahn (Mitte und Richtung der Spalte), die Brücken führen darüber. */
+export const SPALTEN: readonly { x: number; z: number; tx: number; tz: number; lang: number }[] = [
+  { ...eb(74, -221), tx: 0.25, tz: 1, lang: 90 },
+  { ...eb(-14, -240), tx: -0.2, tz: 1, lang: 80 },
+];
+/** Die Bucht (Wasser unter der Schollenbrücke) und die Lagune unter dem Gleitflug, als Vielecke von oben. */
+export const BUCHT: readonly { x: number; z: number }[] = [
+  { x: -30, z: 26 },
+  { x: 40, z: 24 },
+  { x: 120, z: 30 },
+  { x: 150, z: 52 },
+  { x: 175, z: 120 },
+  { x: 140, z: 190 },
+  { x: 20, z: 200 },
+  { x: -60, z: 170 },
+  { x: -60, z: 70 },
+].map((p) => eb(p.x, p.z));
+export const LAGUNE: readonly { x: number; z: number }[] = [
+  { x: -168, z: -90 },
+  { x: -150, z: -66 },
+  { x: -150, z: -40 },
+  { x: -164, z: -26 },
+  { x: -200, z: -28 },
+  { x: -222, z: -50 },
+  { x: -214, z: -84 },
+].map((p) => eb(p.x, p.z));
+
+const EB_ROH: Stuetze[] = [
+  // A Iglu-Dorf mit Start/Ziel: festgefahrener Schnee zwischen Iglus, die Gerade zielt nach Osten aufs Meer.
+  { x: -110, z: 0, y: 0.6, breite: 17, art: 'schnee' },
+  { x: -72, z: 0 },
+  { x: -36, z: 4 },
+  // B Eisschollen-Brücke: Bohlen von Scholle zu Scholle in weitem Bogen über die Bucht.
+  { x: -8, z: 18, breite: 13, art: 'bruecke' },
+  { x: 10, z: 46, y: 1 },
+  { x: 36, z: 74 },
+  { x: 72, z: 88 },
+  { x: 108, z: 80 },
+  { x: 134, z: 58 },
+  { x: 150, z: 30, y: 0.8 },
+  // C Ostufer: Schneepiste, dann die Serpentine den Gletscher hinauf.
+  { x: 162, z: 2, y: 1.2, breite: 15, art: 'schnee' },
+  { x: 168, z: -30, y: 3 },
+  { x: 160, z: -62, y: 6 },
+  { x: 132, z: -80, y: 9 },
+  { x: 98, z: -76, y: 11.5 },
+  { x: 72, z: -92, y: 14 },
+  { x: 76, z: -124, y: 17 },
+  { x: 108, z: -142, y: 20 },
+  { x: 140, z: -160, y: 22.5 },
+  { x: 144, z: -194, y: 24.5 },
+  // D Gletscherplateau nach Westen: zwei Spalten mit Holzbrücken.
+  { x: 120, z: -214, y: PLATEAU },
+  { x: 90, z: -219, breite: 12, art: 'bruecke' },
+  { x: 60, z: -223 },
+  { x: 36, z: -228, breite: 15, art: 'schnee' },
+  { x: 8, z: -236 },
+  { x: -4, z: -239, breite: 12, art: 'bruecke' },
+  { x: -26, z: -241 },
+  { x: -46, z: -236, breite: 15, art: 'schnee' },
+  // E Eishöhle: eine Linkskurve unter der Kristallkuppel nach Süden.
+  { x: -66, z: -222, breite: 14, art: 'tunnel' },
+  { x: -90, z: -212 },
+  { x: -112, z: -192 },
+  { x: -120, z: -164 },
+  // F Eisrutsche: steil hinunter in Steilkurven, kaum Griff.
+  { x: -112, z: -140, y: 24, breite: 17, art: 'eis' },
+  { x: -82, z: -126, y: 22.5, neigung: -0.12 },
+  { x: -64, z: -104, y: 21 },
+  { x: -76, z: -80, y: 19.5, neigung: 0.12 },
+  { x: -106, z: -72, y: 18 },
+  { x: -124, z: -96, y: 16.8, neigung: -0.1 },
+  { x: -150, z: -112, y: 15.8 },
+  // G Schanze am Rutschenende, Gleitflug über die Lagune nach Süden.
+  { x: -176, z: -108, y: 15, breite: 15, art: 'schnee' },
+  { x: -196, z: -92, y: 15.2 },
+  { x: -196, z: -70, y: 15.6, breite: 22, art: 'gleiter' },
+  { x: -186, z: -40, y: 7 },
+  // H Landung am Dorfrand, Bogen zurück auf den Dorfplatz.
+  { x: -176, z: -14, y: 0.6, breite: 16, art: 'schnee' },
+  { x: -160, z: 6 },
+  { x: -136, z: 6, breite: 17 },
+];
+const EB_PUNKTE: Stuetze[] = EB_ROH.map((p) => ({ ...p, ...eb(p.x, p.z) }));
+/** Stellen im Plan (Stützpunkt-Index) für Turbos, Würfel und die Welt. */
+export const EB = (() => {
+  const nach = (x: number, z: number): number => EB_ROH.findIndex((p) => p.x === x && p.z === z);
+  return {
+    schollen: nach(-8, 18),
+    ufer: nach(162, 2),
+    serpentine: nach(160, -62),
+    plateau: nach(120, -214),
+    spalte1: nach(90, -219),
+    spalte2: nach(-4, -239),
+    abzweig: nach(-46, -236),
+    hoehle: nach(-66, -222),
+    rutsche: nach(-112, -140),
+    rutsche2: nach(-76, -80),
+    schanze: nach(-196, -92),
+    gleiter: nach(-196, -70),
+    landung: nach(-176, -14),
+  };
+})();
+
+export const EISBERG: Streckenplan = {
+  kennung: 'eisberg',
+  name: 'Eisberg-Gletscher',
+  welt: 'gletscher',
+  breite: 15,
+  runden: 3,
+  abgrund: 0,
+  wasser: EIS_WASSER,
+  seen: [BUCHT, LAGUNE],
+  punkte: EB_PUNKTE,
+  turbos: [
+    { bei: 1.5, quer: 0 },
+    { bei: EB.schollen + 4, quer: 0 },
+    { bei: EB.serpentine + 3.5, quer: 2 },
+    { bei: EB.plateau + 3.5, quer: 0 },
+    { bei: EB.hoehle + 2, quer: -2 },
+    { bei: EB.rutsche2 + 2.5, quer: 0 },
+  ],
+  wuerfel: [
+    { bei: EB.schollen + 2 },
+    { bei: EB.ufer + 1 },
+    { bei: EB.serpentine + 5.5 },
+    { bei: EB.plateau + 5 },
+    { bei: EB.hoehle + 1 },
+    { bei: EB.rutsche + 1.5 },
+    { bei: EB.landung + 1 },
+  ],
+  schanzen: [
+    // Die große Schanze am Ende der Rutsche: Absprung in den Gleitflug über die Lagune.
+    { bei: EB.schanze - 0.4, quer: 0, kraft: 1.5 },
+    // Eine Schneewehe auf dem Plateau als Hüpfer.
+    { bei: EB.plateau + 4.5, quer: 3, kraft: 0.8 },
+  ],
+  hindernisse: [],
+};
+
 export const STRECKEN: Record<string, Streckenplan> = {
   burghof: BURGHOF_RING,
   wolkeninsel: WOLKENINSEL,
@@ -1126,4 +1285,5 @@ export const STRECKEN: Record<string, Streckenplan> = {
   burgnacht: BURGHOF_NACHT,
   sofie: SOFIES_HOF,
   weihnachtsmarkt: WEIHNACHTSMARKT,
+  eisberg: EISBERG,
 };
