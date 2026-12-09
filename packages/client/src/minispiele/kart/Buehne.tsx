@@ -225,14 +225,18 @@ export function KartBuehne({
   const markt = strecke.plan.welt === 'markt';
   const goettingen = strecke.plan.welt === 'goettingen';
   const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : markt ? WINTERABEND : goettingen ? SOMMERTAG : nacht ? BURG_ABEND : LANDLUFT;
+  // Sichtweite: Göttingen reicht bis 470 aus der Mitte, das Panorama steht damit 640 weit. Vom Rand der Strecke lag
+  // die Gegenseite des Zylinders über 1000 entfernt, und die Kamera schnitt dort Löcher in den Horizont, durch die
+  // der blanke Himmel schien (erste Probe, 09.12.). Die anderen Welten bleiben bei 1000.
+  const sicht = goettingen ? Math.max(1000, fernster + burgRing + 150) : 1000;
   const anzahl = geteilt?.length ?? 0;
-  const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
+  const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, sicht)), [anzahl, sicht]);
   return (
     <Canvas
       // Qualitätsstufe (G6): dpr höchstens 1,5, Schatten je nach Gerät; der Leistungswächter senkt bei Bedarf weiter.
       shadows={QUALITAET.schatten > 0 ? 'soft' : false}
       dpr={[1, QUALITAET.dpr]}
-      camera={{ fov: 70, near: 0.3, far: 1000, position: [0, 5, 10] }}
+      camera={{ fov: 70, near: 0.3, far: sicht, position: [0, 5, 10] }}
       // Neutral statt ACES: ACES entsättigt helle Flächen, das Bild wirkte milchig (Robin, 06.12.2026).
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: s.belichtung }}
     >

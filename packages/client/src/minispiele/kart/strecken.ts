@@ -1321,4 +1321,5 @@ export const STRECKEN: Record<string, Streckenplan> = {
   burgnacht: BURGHOF_NACHT,
   sofie: SOFIES_HOF,
   weihnachtsmarkt: WEIHNACHTSMARKT,
+  goettingen: GOETTINGEN,
 };

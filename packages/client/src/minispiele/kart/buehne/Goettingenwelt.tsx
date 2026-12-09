@@ -36,6 +36,8 @@ import { type Fuss, Pfosten, fbm, glatt, miss, zu } from './welthelfer';
 
 /** Höhe der Zentrale: drei Geschosse auf Sandsteinsockel plus Walmdach, wie die Villen ringsum. */
 const ZENTRALE_HOCH = 15;
+/** Tiefe des Vorgartens zwischen Hausfront und Fahrbahnrand (Gehsteig und Zaun eingeschlossen). */
+const VORGARTEN = 9;
 /** Tiefe der Becken unter dem Wasserspiegel (man sieht sie nicht, das Wasser deckt — aber der Rand muss passen). */
 const BECKEN_TIEF = 1.8;
 /** Breite des Fliesenrands um die Becken. */
@@ -89,6 +91,17 @@ function goebodenVon(strecke: Strecke): Goeboden {
   if (da) return da;
   // Brücken und Stege deckeln das Gelände nur; die Absprungkante soll keinen Erdkeil unter sich haben.
   const naechste = naechsteAller(strecke, (q) => q.art !== 'bruecke' && q.art !== 'kante');
+  // Der Markt ist gepflastert: ein Rund um das Gänseliesel und der Weg von dort zur Fahrbahn (dieselbe Sichtachse,
+  // die aufstellung() von Häusern freihält). Als Wiese sah der Platz aus wie ein Vorgarten.
+  const marktRand = naechste(GAENSELIESEL.x, GAENSELIESEL.z, 90);
+  const amMarkt = (x: number, z: number): boolean => {
+    if (Math.hypot(x - GAENSELIESEL.x, z - GAENSELIESEL.z) < 17) return true;
+    if (!marktRand) return false;
+    const ax = marktRand.q.x - GAENSELIESEL.x;
+    const az = marktRand.q.z - GAENSELIESEL.z;
+    const t = Math.max(0, Math.min(1, ((x - GAENSELIESEL.x) * ax + (z - GAENSELIESEL.z) * az) / (ax * ax + az * az)));
+    return Math.hypot(x - GAENSELIESEL.x - ax * t, z - GAENSELIESEL.z - az * t) < 10;
+  };
   const ZELLE = 4;
   let tx0 = Infinity;
   let tx1 = -Infinity;
@@ -159,6 +172,10 @@ function goebodenVon(strecke: Strecke): Goeboden {
         }
         if (imBecken(x, z, 7) && q.y < 1) a = 3;
       }
+      if (amMarkt(x, z)) {
+        a = 2;
+        fest[k] = 1;
+      }
       h[k] = wert;
       art[k] = a;
     }
@@ -188,17 +205,21 @@ function goebodenVon(strecke: Strecke): Goeboden {
   }
   const ort = new Float32Array(nx * nz * 3);
   const farbe = new Float32Array(nx * nz * 3);
+  // 1 = gewachsener Boden (trägt die Grastextur), 0 = Pflaster, Kies, Fliesen (nur deren Helligkeit), siehe Boden.
+  // Dazwischen: Wald am Weltrand.
+  const gras = new Float32Array(nx * nz);
   const uv = new Float32Array(nx * nz * 2);
   // Sommer: frisches, sattes Grün (kein Spätsommer-Gelb), heller Kies, warmes Sandsteinpflaster.
   const WIESE = new Color('#6fae45');
   const DUNKEL = new Color('#4f8d34');
   const HELL = new Color('#8cc257');
   const KIES = new Color('#d8ccb0');
-  const PFLASTER = new Color('#c4b49a');
+  const PFLASTER = new Color('#b0a48f');
   const FLIESEN = new Color('#e4e2da');
   const RASEN = new Color('#62b24a');
   const UFER = new Color('#7d7a52');
-  const WALD = new Color('#3e6e2c');
+  // Hell genug, dass die Hügel am Weltrand unter der Grastextur nicht schwarz vor dem Panorama stehen (Probe 09.12.).
+  const WALD = new Color('#86b45c');
   const c = new Color();
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
@@ -216,6 +237,8 @@ function goebodenVon(strecke: Strecke): Goeboden {
       else if (a === 6) c.copy(WALD).lerp(DUNKEL, fbm(x / 19, z / 19) * 0.6);
       else c.copy(WIESE).lerp(DUNKEL, fbm(x / 23, z / 23) * 0.6).lerp(HELL, fbm(x / 41 + 2, z / 41) * 0.45);
       farbe.set([c.r, c.g, c.b], k * 3);
+      // Wald am Weltrand nur halb: Mit der vollen, dunklen Grastextur stand er als schwarzer Gürtel vor dem Panorama.
+      gras[k] = a === 1 || a === 2 || a === 3 ? 0 : a === 6 ? 0.45 : 1;
     }
   }
   const index: number[] = [];
@@ -228,6 +251,7 @@ function goebodenVon(strecke: Strecke): Goeboden {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(ort, 3));
   geo.setAttribute('color', new BufferAttribute(farbe, 3));
+  geo.setAttribute('gras', new BufferAttribute(gras, 1));
   geo.setAttribute('uv', new BufferAttribute(uv, 2));
   geo.setIndex(index);
   geo.computeVertexNormals();
@@ -247,11 +271,41 @@ function goebodenVon(strecke: Strecke): Goeboden {
   return boden;
 }
 
+/**
+ * Die Grastextur liegt über dem ganzen Gelände, getönt von der Eckfarbe. Auf Pflaster, Kies und Fliesen nimmt der
+ * Stoff von ihr nur die Helligkeit: Mit der vollen Textur sahen Markt, Gehsteige und Beckenrand aus wie dunkler
+ * Rasen, so beige die Eckfarbe auch war (Probe 09.12.).
+ */
+function grasNurAufWiese(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float gras;\nvarying float vGras;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGras = gras;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vGras;')
+    .replace(
+      '#include <map_fragment>',
+      `#ifdef USE_MAP
+        vec4 bildFarbe = texture2D(map, vMapUv);
+        float hell = dot(bildFarbe.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb *= mix(vec3(0.78 + 0.6 * hell), bildFarbe.rgb, vGras);
+      #endif`,
+    );
+}
+
 function Boden({ boden }: { boden: Goeboden }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['umland']);
   return (
     <mesh geometry={boden.geo} receiveShadow>
-      <meshStandardMaterial vertexColors map={kacheln.umland.bild ?? undefined} color="#ffffff" roughness={0.95} />
+      {/* key: Der Stoff wird gebaut, bevor die Textur geladen ist, und ohne neuen Schlüssel nie neu übersetzt — dann
+          lag das ganze Gelände in flacher Eckfarbe da (Probe 09.12.). */}
+      <meshStandardMaterial
+        key={kacheln.umland.bild ? 'mit' : 'ohne'}
+        vertexColors
+        map={kacheln.umland.bild ?? undefined}
+        color="#ffffff"
+        roughness={0.95}
+        onBeforeCompile={grasNurAufWiese}
+      />
     </mesh>
   );
 }
@@ -580,19 +634,23 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   if (zf) {
     const breit = zf.breite * ZENTRALE_HOCH;
     const tief = zf.tiefe * ZENTRALE_HOCH;
-    const y = boden.hoehe(ZENTRALE.x, ZENTRALE.z);
-    setze('zentrale', { x: ZENTRALE.x, y: ZENTRALE.z, boden: y - 0.1, mass: ZENTRALE_HOCH, dreh: 0 });
-    merke(ZENTRALE.x, ZENTRALE.z, Math.max(breit, tief) * 0.5);
-    // Der Straßenrand vor dem Haus: Dorthin reicht der Vorgarten, der Zaun steht 1,8 davor (Gehsteig).
+    // Der Straßenrand vor dem Haus. Das Haus rückt bis auf einen Vorgarten an ihn heran: Stand es am
+    // geplanten Punkt, lag zwischen Front und Straße so viel Platz, dass die Villenreihe ihn zustellte
+    // und vom Schild nur ein Zipfel zwischen zwei Nachbarhäusern zu sehen war.
     const n = rand(ZENTRALE.x, ZENTRALE.z + tief / 2 + 4, 60);
     const strasse = n ? n.q.z - n.q.halb : ZENTRALE.z + tief / 2 + 12;
+    const zz = strasse - VORGARTEN - tief / 2;
+    const y = boden.hoehe(ZENTRALE.x, zz);
+    setze('zentrale', { x: ZENTRALE.x, y: zz, boden: y - 0.1, mass: ZENTRALE_HOCH, dreh: 0 });
+    merke(ZENTRALE.x, zz, Math.max(breit, tief) * 0.5);
+    // Der Zaun steht 2 vor dem Fahrbahnrand (Gehsteig).
     const zaunZ = strasse - 2;
-    const front = ZENTRALE.z + tief / 2;
+    const front = zz + tief / 2;
     // Das Schild an der Fassade über dem Hochparterre, ein Hauch vor der vordersten Stelle des Modells.
     schilder.push({ x: ZENTRALE.x, y: y + 4.6, z: front + 0.12, dreh: 0, breit: 5.6, hoch: 1.4, bild: zentraleBild() });
     // Garage links (von der Straße gesehen, also −x), zurückgesetzt: Die Zufahrt führt am Haus vorbei nach hinten.
     const gx = ZENTRALE.x - breit / 2 - 6.5;
-    const gz = ZENTRALE.z - tief * 0.25;
+    const gz = zz - tief * 0.25;
     const gf = fuss.garage;
     const gHoch = 3.6;
     if (gf) {
@@ -612,6 +670,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     // Vorgarten: Büsche hinter dem Zaun, ein Fahrrad an der Zufahrt.
     for (let x = za + 2; x < zb - 1; x += 3.2 + r() * 1.5) stelle('blumenbusch', x, zaunZ - 1.6 - r(), 1.2 + r() * 0.5, 0.6, r() * 360, 0.5);
     stelle('fahrradstaender', gx + 2.6, strasse - 4, 1.3, 0.8, zu(1, 0), 0.4);
+    // Der Vorgarten gehört dazu, sonst stellt die Villenreihe ihn zu (erst jetzt: Büsche und Rad stehen schon).
+    for (let x = ZENTRALE.x - breit / 2 - 8; x <= ZENTRALE.x + breit / 2 + 3; x += 4) merke(x, strasse - VORGARTEN / 2, VORGARTEN / 2);
   }
   /* Straßenschild „Brauweg“ am Start, rechts der Fahrbahn. */
   {
@@ -745,23 +805,24 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
     }
     return 'villa_rot';
   };
-  // Brauweg: Villen mit Vorgarten (Abstand 9), gegenüber der Zentrale der Wohnblock.
-  stelleNah('wohnblock', ZENTRALE.x + 4, ZENTRALE.z + 68, 13, 10, zu(0, -1), 6);
-  const brauweg = (q: Abtastung) => q.art === 'platz' && q.z > 40 && q.x < -90;
-  zeile((q) => (brauweg(q) ? q.halb + 9 : null), villa, () => 14 + r() * 2);
-  // Weender Straße und Markt: Fachwerk dicht an der Fahrbahn (Gasse: Gehsteig 1,8; Markt: 9 Platz für Cafés).
-  const altstadt = (q: Abtastung) => (q.art === 'gasse' ? q.halb + 1.9 : q.art === 'platz' && q.z < -60 && q.x > -250 ? q.halb + 9 : null);
-  zeile(altstadt, altstadtHaus, () => 12 + r() * 3);
-  zeile((q) => {
-    const v = altstadt(q);
-    return v === null ? null : v + 14;
-  }, (i) => altstadtHaus(i + 3), () => 14 + r() * 4);
-
-  /* --- Wahrzeichen an festen Orten. --- */
+  /* --- Wahrzeichen an festen Orten — vor den Häuserreihen, sonst nehmen die ihnen den Platz. --- */
   stelleNah('gaenseliesel', GAENSELIESEL.x, GAENSELIESEL.z, 6.5, 3, zu(0.3, 1), 2);
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2;
     stelle('blumen', GAENSELIESEL.x + Math.cos(a) * 5.2, GAENSELIESEL.z + Math.sin(a) * 5.2, 1, 0.6, r() * 360, 1);
+  }
+  // Der Markt bleibt offen: ein Platz um den Brunnen und eine Sichtachse bis zur Fahrbahn. Ohne das stellten die
+  // Häuserreihen und die Füllung den ganzen Kurveninnenraum zu, und vom Gänseliesel war nichts zu sehen (Probe 09.12.).
+  merke(GAENSELIESEL.x, GAENSELIESEL.z, 13);
+  {
+    const n = rand(GAENSELIESEL.x, GAENSELIESEL.z, 90);
+    if (n) {
+      const schritte = Math.ceil(n.rand / 4);
+      for (let k = 1; k < schritte; k += 1) {
+        const t = k / schritte;
+        merke(GAENSELIESEL.x + (n.q.x - GAENSELIESEL.x) * t, GAENSELIESEL.z + (n.q.z - GAENSELIESEL.z) * t, 7);
+      }
+    }
   }
   stelleNah('altes_rathaus', GAENSELIESEL.x - 4, GAENSELIESEL.z - 30, 20, 11, zu(0.2, 1), 2);
   stelleNah('johanniskirche', GAENSELIESEL.x - 52, GAENSELIESEL.z - 52, 40, 12, zu(0.6, 1), 2);
@@ -775,6 +836,18 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>, bode
   }
   stelleNah('sternwarte', -395, -300, 15, 10, zu(0.2, 1), 2);
   stelleNah('doktorwagen', GAENSELIESEL.x + 22, GAENSELIESEL.z - 6, 3.2, 2.5, zu(-1, 0), 2);
+
+  // Brauweg: Villen mit Vorgarten (Abstand 9), gegenüber der Zentrale der Wohnblock.
+  stelleNah('wohnblock', ZENTRALE.x + 4, ZENTRALE.z + 68, 13, 10, zu(0, -1), 6);
+  const brauweg = (q: Abtastung) => q.art === 'platz' && q.z > 40 && q.x < -90;
+  zeile((q) => (brauweg(q) ? q.halb + 9 : null), villa, () => 14 + r() * 2);
+  // Weender Straße und Markt: Fachwerk dicht an der Fahrbahn (Gasse: Gehsteig 1,8; Markt: 9 Platz für Cafés).
+  const altstadt = (q: Abtastung) => (q.art === 'gasse' ? q.halb + 1.9 : q.art === 'platz' && q.z < -60 && q.x > -250 ? q.halb + 9 : null);
+  zeile(altstadt, altstadtHaus, () => 12 + r() * 3);
+  zeile((q) => {
+    const v = altstadt(q);
+    return v === null ? null : v + 14;
+  }, (i) => altstadtHaus(i + 3), () => 14 + r() * 4);
 
   /* Cafés am Markt: Tische und Schirme vor den Häusern. */
   for (let s = 0; s < strecke.laenge; s += 4) {
