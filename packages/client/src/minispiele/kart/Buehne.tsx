@@ -44,6 +44,7 @@ import { Kulissenring } from './buehne/Kulisse';
 import { Items } from './buehne/Items';
 import { Rand } from './buehne/Rand';
 import { Kamera, Takt } from './buehne/Kamera';
+import { Geist } from './buehne/Geist';
 import { Karts, useFigur } from './buehne/Karts';
 import { Strassenbau } from './buehne/Strassenbau';
 import { WeideDeko } from './buehne/Weide';
@@ -288,6 +289,7 @@ export function KartBuehne({
       <Hindernisse rennen={rennen} />
       <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
+      <Geist rennen={rennen} />
       {s.nacht && <Scheinwerfer rennen={rennen} />}
       {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} vorspann={vorspann} losfliegen={bereit} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
