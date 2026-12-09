@@ -41,7 +41,7 @@ Was die Hülle mehr kann als ein Tab:
 - **Beim Start** fragt die Hülle zuerst nach einer neuen Version. Gibt es eine, kommt statt der Seite der Bildschirm „Update wird geladen“ (`src/update.html`) mit Fortschrittsbalken. Danach spielt die Hülle das Update still ein und startet neu. Niemand muss klicken.
 - **Im Betrieb** prüft sie alle 4 Stunden und lädt still. Dann erscheint „Jetzt neu starten“ (`pc-client.ts`), und spätestens beim Beenden wird das Update eingespielt. Mitten im Rennen wird niemand herausgerissen.
 - **Kein Netz** oder GitHub braucht länger als 5 Sekunden: Die Seite startet trotzdem, ein Update darf das Spielen nie verhindern.
-- **Staging nervt nicht:** Die Webseite selbst wird immer live geladen und braucht nie ein Update der Hülle, weder gegen Produktion noch gegen staging. Ein Hüllen-Update gibt es nur, wenn jemand den Lauf „PC-Client“ mit „veröffentlichen“ startet. Das ist ein Release für beide Ziele.
+- **Staging nervt nicht:** Die Webseite selbst wird immer live geladen und braucht nie ein Update der Hülle, weder gegen Produktion noch gegen staging. Ein Hüllen-Update gibt es nur, wenn jemand ein Tag `pc-v<version>` pusht (oder den Lauf „PC-Client“ mit „veröffentlichen“ startet). Das ist ein Release für beide Ziele.
 
 Die Grafikstufe muss nicht eingestellt werden: Am PC wählt das Kartrennen von
 selbst „ultra“ mit HD-Modellen (`kart/buehne/qualitaet.ts`).
