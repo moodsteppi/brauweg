@@ -494,6 +494,8 @@ export function Rennbild({
 
       {zeigen && (
         <>
+          {/* Schneegestöber (09.12.2026): Der Bildrand vereist, die Mitte bleibt frei — man sieht noch, wohin es geht. */}
+          <div className={stil.frost} style={{ opacity: Math.min(1, ich.frost / 0.8) }} aria-hidden="true" />
           <div className={stil.kopf}>
             <div className={stil.platz}>
               <strong>{platz}</strong>

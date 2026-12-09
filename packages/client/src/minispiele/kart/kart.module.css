@@ -665,6 +665,39 @@
 .steuerung .bremsKnopf:active {
   background: rgba(220, 60, 40, 0.7);
 }
+/* Schneegestöber: vereister Rand mit wirbelnden Flocken, die Mitte frei. Unsichtbar, solange `opacity` 0 ist. */
+.frost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease-out;
+  backdrop-filter: blur(6px) saturate(0.55) brightness(1.18);
+  -webkit-backdrop-filter: blur(6px) saturate(0.55) brightness(1.18);
+  background: radial-gradient(ellipse 70% 62% at 50% 50%, transparent 52%, rgba(214, 238, 255, 0.55) 78%, rgba(250, 253, 255, 0.92) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, transparent 46%, #000 80%);
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, transparent 46%, #000 80%);
+}
+.frost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(2.5px 2.5px at 18px 24px, #fff 60%, transparent),
+    radial-gradient(3px 3px at 74px 88px, #fff 60%, transparent),
+    radial-gradient(2px 2px at 120px 40px, #fff 60%, transparent),
+    radial-gradient(3.5px 3.5px at 40px 130px, #fff 60%, transparent),
+    radial-gradient(2px 2px at 150px 150px, #eaf7ff 60%, transparent);
+  background-size: 170px 170px;
+  animation: flocken 1.6s linear infinite;
+}
+@keyframes flocken {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -60px 170px;
+  }
+}
 .ansage {
   position: absolute;
   top: 46%;
