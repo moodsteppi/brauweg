@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHubWischen } from './hub-wischen';
 import type { Me } from '../api';
-import { mitEdelsteinen, serverAdresse } from '../laufzeit';
+import { inApp, mitEdelsteinen, pcClient, serverAdresse } from '../laufzeit';
 import { kompakteZahl, t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 
@@ -29,6 +29,9 @@ import { useBreit } from '../pc-breit';
  * Rahmen zeichnet nur. So geht beim Umbau keine Funktion verloren: Was das
  * alte Hub kann, kann das neue auch, es sieht nur anders aus.
  */
+
+/** Fester Link auf den Installer: Release `pc-aktuell` (.github/workflows/pc-client.yml). */
+const PC_DOWNLOAD = 'https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe';
 
 type Reiter = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
 
@@ -95,6 +98,9 @@ export function NeuerRahmen<T extends Reiter>({
   // Leiste über allen Reitern, rechts die Freundesleiste. Der Kopf zieht dann
   // nicht mehr mit dem Start zur Seite — er gehört zu jedem Reiter.
   const breit = useBreit();
+  // Im Browser unter Windows: der Weg zum PC-Client (docs/PC-CLIENT.md). Im
+  // Client selbst und in den Apps nicht.
+  const mitDownload = !pcClient && !inApp && typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent);
   // Im Querformat bekommt das Hub seinen eigenen Zoom (index.html); Spiele
   // und Tische behalten den der Handyspalte. Darum meldet es sich an und ab.
   useEffect(() => {
@@ -228,6 +234,11 @@ export function NeuerRahmen<T extends Reiter>({
       {breit ? (
         <div className="hb-pc-leiste">
           {nav}
+          {mitDownload && (
+            <a className="hb-pc-download" href={PC_DOWNLOAD} title={t('pc-client.downloadHinweis')}>
+              {t('pc-client.download')}
+            </a>
+          )}
           {kopf}
         </div>
       ) : (

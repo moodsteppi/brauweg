@@ -110,6 +110,24 @@
     top: 8px;
     right: 6px;
   }
+  /* Weg zum PC-Client, nur im Browser unter Windows (HubRahmen.tsx). */
+  html.hub-breit:not(.tablet) .hb-pc-leiste .hb-pc-download {
+    align-self: center;
+    margin-left: auto;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1.5px solid #8a6326;
+    color: #f2c14e;
+    font: 800 13px var(--hb-txt);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  html.hub-breit:not(.tablet) .hb-pc-leiste .hb-pc-download:hover {
+    background: rgba(242, 193, 78, 0.1);
+  }
+  html.hub-breit:not(.tablet) .hb-pc-leiste .hb-pc-download + .hb-kopf {
+    margin-left: 0;
+  }
   /* Geld und Spieler rechts, der Spieler ganz außen (wie im Entwurf). */
   html.hub-breit:not(.tablet) .hb-pc-leiste .hb-kopf {
     padding: 0;

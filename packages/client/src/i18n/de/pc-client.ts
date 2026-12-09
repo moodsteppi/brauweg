@@ -39,4 +39,6 @@ export default {
   'pc-client.nachricht': 'Nachricht schreiben …',
   'pc-client.senden': 'Senden',
   'pc-client.leiste': 'Freunde und Chat',
+  'pc-client.download': 'Für Windows',
+  'pc-client.downloadHinweis': 'BroweGGames als App für Windows herunterladen',
 } satisfies Woerterbuch;
