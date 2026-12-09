@@ -104,7 +104,7 @@ function pfadOeffnen(pfad) {
   fenster.focus();
 }
 
-function fensterOeffnen(startPfad) {
+function fensterOeffnen() {
   const rahmen = regeln.fensterRahmen(
     gemerkterRahmen(),
     screen.getAllDisplays().map((d) => d.workArea),
@@ -172,7 +172,10 @@ function fensterOeffnen(startPfad) {
   const aufnahme = process.argv.find((a) => a.startsWith('--aufnahme='))?.slice('--aufnahme='.length);
   if (aufnahme) aufnahmeMachen(wc, aufnahme);
 
-  fenster.loadURL(ZIEL + (startPfad ?? '/'));
+}
+
+function seiteLaden(startPfad) {
+  fenster?.loadURL(ZIEL + (startPfad ?? '/'));
 }
 
 /**
@@ -216,26 +219,79 @@ ipcMain.handle('broweg:vollbild', (_e, an) => {
   fenster?.setFullScreen(an === true);
 });
 
-/** Updates: still im Hintergrund laden, beim Beenden einspielen. */
-function updatesEinrichten() {
-  if (!app.isPackaged) return; // Im Entwicklungslauf gibt es nichts zu aktualisieren.
-  let autoUpdater;
+/**
+ * Updates der Hülle — Pflicht wie in den Apps (Robin, 09.12.2026: „das gleiche
+ * wie bei der App Store App … wenn man nicht geupdatet hat und es gibt ein
+ * Update“, docs/APP-PFLICHTUPDATE.md).
+ *
+ * Zwei Wege, damit niemand mit einer alten Hülle spielt:
+ *  1. **Beim Start:** Erst nachsehen, dann die Seite laden. Gibt es eine neue
+ *     Version, steht statt der Seite der Update-Bildschirm (update.html), lädt
+ *     sie mit Fortschritt und startet von selbst neu — kein Klick. Meist sind
+ *     das nur wenige MB: electron-builder lädt über die blockmap nur, was sich
+ *     geändert hat.
+ *  2. **Im Betrieb** (alle 4 Stunden): still laden; danach Hinweis „Jetzt neu
+ *     starten“ (client/src/pc-client.ts), und spätestens beim Beenden wird es
+ *     eingespielt. Mitten im Rennen wird niemand herausgerissen.
+ *
+ * Kein Netz, GitHub langsam oder kaputt: Nach 5 Sekunden ohne Antwort startet
+ * die Seite trotzdem. Ein Update darf das Spielen nie verhindern.
+ *
+ * Die Webseite selbst braucht nie ein Update der Hülle — sie wird live
+ * geladen. Darum ist das auch gegen staging nicht lästig: Eine neue Hülle
+ * gibt es nur, wenn jemand den Lauf „PC-Client“ veröffentlicht.
+ */
+function updaterHolen() {
+  if (!app.isPackaged) return null; // Im Entwicklungslauf gibt es nichts zu aktualisieren.
   try {
-    ({ autoUpdater } = require('electron-updater'));
+    const { autoUpdater } = require('electron-updater');
+    // Ein Update-Fehler (offline, GitHub langsam) darf nie das Spiel stören.
+    autoUpdater.on('error', () => {});
+    return autoUpdater;
   } catch {
-    return;
+    return null;
   }
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('update-downloaded', (info) => {
+}
+
+function mitFrist(versprechen, ms) {
+  return Promise.race([versprechen, new Promise((_, nein) => setTimeout(() => nein(new Error('frist')), ms))]);
+}
+
+/** true, wenn gerade ein Update eingespielt wird (die App beendet sich gleich). */
+async function pflichtupdate(updater) {
+  updater.autoDownload = false;
+  let info;
+  try {
+    const ergebnis = await mitFrist(updater.checkForUpdates(), 5000);
+    info = ergebnis && ergebnis.isUpdateAvailable ? ergebnis.updateInfo : null;
+  } catch {
+    return false;
+  }
+  if (!info || !fenster) return false;
+
+  await fenster.loadFile(path.join(__dirname, 'update.html'), { query: { version: String(info.version) } });
+  const melden = (prozent) =>
+    fenster?.webContents.executeJavaScript(`window.fortschritt && window.fortschritt(${Math.round(prozent)})`).catch(() => {});
+  updater.on('download-progress', (p) => melden(p.percent));
+  try {
+    await updater.downloadUpdate();
+  } catch {
+    return false; // Download gescheitert: lieber mit der alten Hülle spielen als gar nicht.
+  }
+  melden(100);
+  // Still einspielen und danach von selbst wieder starten.
+  setTimeout(() => updater.quitAndInstall(true, true), 600);
+  return true;
+}
+
+function hintergrundUpdates(updater) {
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.on('update-downloaded', (info) => {
     fenster?.webContents.send('broweg:update-bereit', info.version);
   });
-  // Ein Update-Fehler (offline, GitHub langsam) darf nie das Spiel stören.
-  autoUpdater.on('error', () => {});
-  ipcMain.handle('broweg:update-einspielen', () => autoUpdater.quitAndInstall());
-  const pruefen = () => autoUpdater.checkForUpdates().catch(() => {});
-  pruefen();
-  setInterval(pruefen, 4 * 60 * 60 * 1000);
+  ipcMain.handle('broweg:update-einspielen', () => updater.quitAndInstall());
+  setInterval(() => updater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
 }
 
 app.on('second-instance', (_e, argv) => {
@@ -247,7 +303,7 @@ app.on('second-instance', (_e, argv) => {
   }
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark';
   // Kamera, Mikrofon, Standort: braucht kein Spiel. Benachrichtigungen und
   // Vollbild schon; die Zwischenablage für „Link kopieren".
@@ -259,9 +315,12 @@ app.whenReady().then(() => {
   // Kalter Start über den Anmelde-Rückweg: Ohne laufenden Prozess gibt es kein
   // Geheimnis mehr, der Code wäre wertlos.
   const startPfad = linkPfad?.startsWith('/pc-anmeldung') ? '/' : linkPfad;
-  fensterOeffnen(startPfad);
+  fensterOeffnen();
   // Im Prüfmodus kein Update: Die Rauchprobe soll die Seite prüfen, nicht GitHub.
-  if (!process.argv.some((a) => a.startsWith('--aufnahme='))) updatesEinrichten();
+  const updater = process.argv.some((a) => a.startsWith('--aufnahme=')) ? null : updaterHolen();
+  if (updater && (await pflichtupdate(updater))) return;
+  seiteLaden(startPfad);
+  if (updater) hintergrundUpdates(updater);
 });
 
 app.on('window-all-closed', () => app.quit());
