@@ -120,6 +120,8 @@ export interface Netzanschluss {
   rangStand?(r: Rennen, i: number): { weg: number; ziel: number | null };
   /** Ein Kart dieses Geräts hat gehupt (hupe.ts): Die anderen sollen es hören. */
   gehupt?(r: Rennen, i: number): void;
+  /** Die Möwe hat hier einem Kart dieses Geräts das Item geklaut; der Dieb fährt woanders (items.ts `beuteGeben`). */
+  geklaut?(r: Rennen, dieb: number, item: Item, vorrat: number): void;
 }
 
 /**
@@ -472,7 +474,10 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     const imZiel = k.ziel !== null;
     const hand = r.eingaben?.[i];
     const eigen = hand ? hand.eingabe : eingabe;
-    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung, BOT_STIL[f.stufe]) : eigen;
+    // Bauchrutscher: Das Rennen lenkt, auch für Menschen. Im Schneegestöber fahren Bots vorsichtig (ohne Drift).
+    const auto = f.bot || imZiel || f.rutsch > 0;
+    const stil = f.rutsch > 0 || f.frost > 0 ? BOT_STIL.leicht : BOT_STIL[f.stufe];
+    const e: Eingabe = auto ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung, stil) : eigen;
     const luftVorher = k.luft && k.trickBonus;
     schritt(k, e, r.strecke, dt, r.zeit);
     if (luftVorher && !k.luft) ansagen(f, 'Trick!');

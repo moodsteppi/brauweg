@@ -591,6 +591,11 @@ export function Karts({ rennen, figur }: { rennen: React.RefObject<Rennen>; figu
       // Nase hoch beim Sprung, sanft nach unten im Gleitflug; beim Trick einmal ganz um die Längsachse.
       g.rotation.z = k.gleiter ? -0.08 : k.luft ? Math.max(-0.3, Math.min(0.25, k.vy * 0.03)) : 0;
       g.rotation.x = ort.rettung >= 0 ? Math.sin(clock.elapsedTime * 3) * 0.12 : 0;
+      // Bauchrutscher: Nase runter, flach und wackelnd übers Eis.
+      if (f.rutsch > 0 && !k.luft) {
+        g.rotation.z = -0.1;
+        g.rotation.x = Math.sin(clock.elapsedTime * 18) * 0.07;
+      }
       const ich = i === rennen.current.ich;
       // Teilchen nur, wo man sie sieht: Ein Kart am anderen Ende der Strecke sprüht ins Leere.
       const nahGenug = ich || camera.position.distanceToSquared(g.position) < EFFEKT_SICHT * EFFEKT_SICHT;

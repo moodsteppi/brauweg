@@ -37,7 +37,7 @@
  */
 
 import { hupen } from './hupe';
-import { ITEMS, type Item, kreiselWerfen, zuenden } from './items';
+import { ITEMS, type Item, beuteGeben, kreiselWerfen, zuenden } from './items';
 import { rangfolge } from './physik';
 import type { Netzanschluss, Rennen } from './rennen';
 import { lageAuf, lageAufNebenweg, ortAufNebenweg, ortAufWeg } from './strecke';
@@ -79,11 +79,27 @@ const LAUSCHEN = 0.5;
 const KREISEL = 9;
 /** Kode im Ereignis für „gehupt" (hupe.ts). Ältere Geräte finden dazu kein Item und überspringen es. */
 const HUPE = 10;
+/** Kode im Ereignis für „die Möwe hat geklaut": `[dieb, KLAU, itemKode, vorrat]`, vom Gerät des Opfers. */
+const KLAU = 11;
+/**
+ * Item ↔ Kode im Ereignis. Die ersten neun sind ihr Platz in `ITEMS` (so funken es auch ältere Geräte); die
+ * Items vom 09.12.2026 bekommen 20 aufwärts, weil 9 bis 11 schon Kreisel, Hupe und Klau sind.
+ */
+export function itemKode(item: Item): number {
+  const n = ITEMS.indexOf(item);
+  return n < 9 ? n : 20 + n - 9;
+}
+export function itemAusKode(kode: number): Item | undefined {
+  if (kode >= 0 && kode < 9) return ITEMS[kode];
+  return kode >= 20 ? ITEMS[kode - 20 + 9] : undefined;
+}
 
 const LUFT = 1;
 const GLEITER = 2;
 const HUEPFER = 4;
 const TRICKBONUS = 8;
+/** Bauchrutscher: Die Restzeit steht im Sturm-Feld (ältere Geräte sehen ihn so als unverwundbar), dies sagt, welches. */
+const RUTSCH = 16;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
@@ -104,7 +120,7 @@ export function packe(r: Rennen, i: number, aus: number[]): void {
     r2(k.ladung),
     r2(k.anlauf),
     r2(k.boost),
-    (k.luft ? LUFT : 0) | (k.gleiter ? GLEITER : 0) | (k.huepfer ? HUEPFER : 0) | (k.trickBonus ? TRICKBONUS : 0),
+    (k.luft ? LUFT : 0) | (k.gleiter ? GLEITER : 0) | (k.huepfer ? HUEPFER : 0) | (k.trickBonus ? TRICKBONUS : 0) | (f.rutsch > 0 ? RUTSCH : 0),
     r2(k.dreher),
     r2(k.trick),
     r2(k.quer),
@@ -113,7 +129,7 @@ export function packe(r: Rennen, i: number, aus: number[]): void {
     r2(k.rettung),
     r2(f.schild),
     f.kreisel,
-    r2(f.sturm),
+    r2(Math.max(f.sturm, f.rutsch)),
     r2(f.regen),
     r2(k.boden),
     k.index,
@@ -175,7 +191,8 @@ function setze(r: Rennen, w: readonly number[]): void {
   k.rettung = w[17]!;
   f.schild = w[18]!;
   f.kreisel = w[19]!;
-  f.sturm = w[20]!;
+  f.sturm = (flags & RUTSCH) !== 0 ? 0 : w[20]!;
+  f.rutsch = (flags & RUTSCH) !== 0 ? w[20]! : 0;
   f.regen = w[21]!;
   k.boden = w[22]!;
   k.index = w[23]!;
@@ -492,6 +509,12 @@ export class Funk implements Netzanschluss {
     for (const { e } of this.eingang.splice(0)) {
       const [sitz, kode, rueck, ziel] = e;
       const f = sitz === undefined ? undefined : r.fahrer[sitz];
+      // Die Beute der Möwe: Nur das Gerät, das den Dieb fährt, legt sie ihm ins Fach.
+      if (kode === KLAU) {
+        const beute = rueck === undefined ? undefined : itemAusKode(rueck);
+        if (f && !f.fern && beute) beuteGeben(r, sitz!, beute, ziel ?? 1);
+        continue;
+      }
       if (!f || !f.fern || kode === undefined) continue;
       if (kode === HUPE) {
         hupen(r, sitz!, false);
@@ -502,14 +525,15 @@ export class Funk implements Netzanschluss {
         kreiselWerfen(r, sitz!, rueck === 1);
         continue;
       }
-      const item = ITEMS[kode] as Item | undefined;
+      const item = itemAusKode(kode);
       if (!item) continue;
       f.item = item;
       f.vorrat = item === 'schneeball3' ? 3 : 1;
       f.itemDreh = 0;
       zuenden(r, sitz!, rueck === 1);
       const g = r.geschosse[r.geschosse.length - 1];
-      if (item === 'wolke' && g?.art === 'wolke' && g.von === sitz && ziel !== undefined && ziel >= 0 && r.fahrer[ziel]) g.ziel = ziel;
+      // Regenwolke und Möwe nehmen dasselbe Ziel wie beim Werfer.
+      if ((item === 'wolke' || item === 'moewe') && g?.art === item && g.von === sitz && ziel !== undefined && ziel >= 0 && r.fahrer[ziel]) g.ziel = ziel;
       // Was beim Zünden am fernen Fahrer hängen blieb, überschreibt der nächste Funk.
       f.item = null;
       f.vorrat = 0;
@@ -583,16 +607,20 @@ export class Funk implements Netzanschluss {
   }
 
   gezuendet(r: Rennen, i: number, item: Item | 'kreisel', rueck: boolean): void {
-    const kode = item === 'kreisel' ? KREISEL : ITEMS.indexOf(item);
+    const kode = item === 'kreisel' ? KREISEL : itemKode(item);
     if (kode < 0) return;
-    // Die Regenwolke nimmt drüben dasselbe Ziel: Wer vorn liegt, kann auf zwei Geräten verschieden aussehen.
+    // Regenwolke und Möwe nehmen drüben dasselbe Ziel: Wer vorn liegt, kann auf zwei Geräten verschieden aussehen.
     const g = r.geschosse[r.geschosse.length - 1];
-    const ziel = item === 'wolke' && g?.art === 'wolke' && g.von === i ? g.ziel : -1;
+    const ziel = (item === 'wolke' || item === 'moewe') && g?.art === item && g.von === i ? g.ziel : -1;
     this.ereignisse.push([i, kode, rueck ? 1 : 0, ziel]);
   }
 
   gehupt(_r: Rennen, i: number): void {
     this.ereignisse.push([i, HUPE, 0, -1]);
+  }
+
+  geklaut(_r: Rennen, dieb: number, item: Item, vorrat: number): void {
+    this.ereignisse.push([dieb, KLAU, itemKode(item), vorrat]);
   }
 
   nachher(r: Rennen): void {
