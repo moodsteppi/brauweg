@@ -14,6 +14,7 @@
  *   ?zeile=2         nur eine Karosserie, dafür groß (0 = Holzflitzer)
  *   ?bild=goldfisch  ein einzelnes Teil vor durchsichtigem Grund (Vorlage der Teile-Bilder für Shop und Wahl)
  *   ?dreh=3          Karts um die Hochachse drehen (Bogenmaß; 3 ≈ von hinten wie im Rennen)
+ *   ?skins           Spalten sind die Skins statt der Reifen (Karosserie × Skin, Standardreifen)
  */
 
 import { Canvas } from '@react-three/fiber';
@@ -30,16 +31,21 @@ const PARAM = typeof window !== 'undefined' ? new URLSearchParams(window.locatio
 const ZEILE = PARAM.get('zeile');
 const KARTS = ZEILE === null ? teileDer('kart') : teileDer('kart').filter((_, i) => i === Number(ZEILE));
 const REIFEN = teileDer('reifen');
+/** `?skins`: je Spalte ein Skin — der Sitz hängt an Karosserie und Figur, nicht an Reifen oder Gleiter. */
+const SKIN_SPALTEN = PARAM.has('skins');
+const SPALTEN = SKIN_SPALTEN ? FAHRER_SKINS.length : REIFEN.length;
 const GLEITER = teileDer('gleiter');
 const ABSTAND_X = 4.4;
 const ABSTAND_Z = 5.2;
 
 function wahlAn(zeile: number, spalte: number): Teilwahl {
   const g = PARAM.get('gleiter');
+  if (SKIN_SPALTEN) return { kart: KARTS[zeile]!.id, reifen: 'standard', gleiter: g ?? 'schirm' };
   return { kart: KARTS[zeile]!.id, reifen: REIFEN[spalte]!.id, gleiter: g ?? GLEITER[spalte % GLEITER.length]!.id };
 }
 
 function skinAn(zeile: number, spalte: number): string {
+  if (SKIN_SPALTEN) return FAHRER_SKINS[spalte]!;
   const s = PARAM.get('skin') ?? 'basis';
   // Bei einer einzelnen Zeile wechselt der Skin je Spalte, sonst je Zeile.
   return s === 'alle' ? FAHRER_SKINS[(ZEILE === null ? zeile : spalte + Number(ZEILE)) % FAHRER_SKINS.length]! : s;
@@ -47,14 +53,15 @@ function skinAn(zeile: number, spalte: number): string {
 
 function Raster(): React.JSX.Element {
   const figur = useFigur();
-  const wahlen = KARTS.flatMap((_, z) => REIFEN.map((__, s) => wahlAn(z, s)));
+  const spalten = Array.from({ length: SPALTEN }, (_, i) => i);
+  const wahlen = KARTS.flatMap((_, z) => spalten.map((s) => wahlAn(z, s)));
   const vorlagen = useTeilvorlagen(wahlen);
   const seite = PARAM.has('seite');
   return (
     <>
       {KARTS.map((_, z) =>
-        REIFEN.map((__, s) => (
-          <group key={`${z}-${s}`} position={[(s - (REIFEN.length - 1) / 2) * ABSTAND_X, 0, (z - (KARTS.length - 1) / 2) * ABSTAND_Z]}>
+        spalten.map((s) => (
+          <group key={`${z}-${s}`} position={[(s - (SPALTEN - 1) / 2) * ABSTAND_X, 0, (z - (KARTS.length - 1) / 2) * ABSTAND_Z]}>
             <KartStand wahl={wahlAn(z, s)} skin={skinAn(z, s)} figur={figur} vorlagen={vorlagen} gleiterAuf={!PARAM.has('zu')} richtung={seite ? 0 : Number(PARAM.get('dreh') ?? -0.6)} />
             {/* Bodenlinie: Hier müssen alle Räder aufsetzen. */}
             <mesh position={[0, -0.01, 0]} rotation-x={-Math.PI / 2}>
@@ -145,7 +152,7 @@ export function ProbeBaukasten(): React.JSX.Element {
         <Raster />
       </Canvas>
       <p style={{ position: 'absolute', left: 12, top: 8, margin: 0, font: '600 14px system-ui', color: '#14202c' }}>
-        Zeilen: {KARTS.map((k) => k.name).join(' · ')} — Spalten: {REIFEN.map((r) => r.name).join(' · ')}
+        Zeilen: {KARTS.map((k) => k.name).join(' · ')} — Spalten: {SKIN_SPALTEN ? FAHRER_SKINS.join(' · ') : REIFEN.map((r) => r.name).join(' · ')}
       </p>
     </div>
   );

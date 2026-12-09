@@ -395,3 +395,25 @@ Robins Vorgaben vom 09.12.2026: Karts bestehen aus drei Teilen — **Karosserie,
 - **Startfrist** `BEREIT_MS` 25 → 35 s, weil vor dem Bereit jetzt die Wahlphase steht.
 - **Ampel** 5-4-3-2-1-Los (`COUNTDOWN` = 5), der Ampelton zählt mit.
 - Die letzte Wahl merkt sich das Gerät (`brauweg.kart.teile`); ein nicht gekauftes Shop-Teil fällt dabei auf den Standard zurück.
+
+### 13.1 Teile in der Bühne (`buehne/bausatz.ts`)
+
+- Die Teile sind Tripo-Modelle (HD aus Bildvorlage, je Teil `<id>.glb` fürs Handy, `_fern` für weite Bots, `_hd` für Qualität „hoch“) unter `public/kart/teile/`. Holzflitzer, Messingräder, Streifen- und Regenbogenschirm kommen ohne Datei aus (alte `kart.glb` bzw. gebaut).
+- Zusammengesetzt wird zur Laufzeit: Räder auf die **gemessenen Achsstummel** jeder Karosserie (`KAROSSEN`), die Karosserie wird angehoben und höchstens 0,05 rad geneigt, bis alle vier Räder aufsetzen (`karosseLage`). Die Sitzhöhe misst ein Strahl aufs Polster, abgeglichen am Holzflitzer — so sitzt jeder Skin in jeder Karosserie gleich.
+- Je Kart ein eigener Stoff (Schubglühen), linke Räder gespiegelt über eine eigene Gruppe (sonst dreht das Rad falsch herum).
+- Der Gleiter hängt über dem Sitz und ist im Flug sichtbar; Möwe und Drachen sind Modelle, die Schirme gebaut.
+- **Prüfseite** `/probe/kart-baukasten`: Raster Karosserie × Reifen (Gleiter je Spalte) oder mit `?skins` Karosserie × Skin. Parameter stehen im Kopf von `ProbeBaukasten.tsx`; `?bild=<id>` rendert die Teile-Bilder (`public/kart/teile/bild/*.webp`, je ~13 kB) für Shop und Wahl.
+
+### 13.2 Shop
+
+Vier Shop-Teile in `server/src/tischware.ts` (WareArt `kartteil`): Goldfisch-Racer und Weihnachtsschlitten (900, selten), Goldfelgen und Regenbogenschirm (450). Gekauft über den normalen `kaufen`-Weg; Kisten und Tagesmarkt ziehen nur aus ihren eigenen Listen, Kart-Teile kommen dort nicht vor. Im Shop eine eigene Abteilung „Kart-Teile“ mit Münz- und Edelstein-Knopf.
+
+### 13.3 Wahlphase statt Startblatt und Kameraflug
+
+`Wahlphase.tsx` ersetzt das Startblatt — allein, gegen Bots und online derselbe Ablauf: Suche → Gegner da → Wahlphase → alle bereit → Ampel 5-4-3-2-1. Drehteller mit dem eigenen Kart (eigene kleine Leinwand), drei Teilzeilen mit Pfeilen, Wertebalken, Lenkwahl bzw. Tastenzeile und eine Ein-Satz-Anleitung. Der **Bereit-Knopf ist der Ladebalken**: Die Strecke lädt verdeckt dahinter (`abrufstand`), erst wenn die Bühne steht, wird er klickbar. Im Hintergrund das gemalte Ladebild der Strecke.
+
+- **Kameraflug entfällt.** Er lief, während man nichts tun konnte, und zeigte die Strecke, die man gleich fährt. Die Wartezeit hat jetzt einen Zweck, und nichts Ungeladenes ist je zu sehen. Die `vorspann`-Fähigkeit von `Rennbild` bleibt bestehen, ruft aber niemand mehr auf.
+- Nicht gekaufte Shop-Teile darf man in der Vorschau ansehen (Schloss, „Im Shop“), gefahren wird dann der Standard der Gruppe. Besitz kommt aus `api.shop()`.
+- Allein: „Bereit!“ setzt die Teile ins wartende Rennen (`teileSetzen`), die Bühne bleibt — ein neues Rennen hieße alles neu laden. „Nochmal“ baut ein neues Rennen und zeigt die Wahlphase wieder.
+- **BroRemote-Kart:** Menschen fahren die Standardteile (keine Wahl am Handy-Controller); einfacher Weg nach Robins Vorgabe.
+- Ohne lokalen Server (Port 3000 bleibt für Tripo frei) wurde online nicht mit zwei Tabs geprüft; der Server-Teil (`teile` im `bereit`) ist durch die Modultests von `game-kart` gedeckt.

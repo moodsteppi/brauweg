@@ -68,10 +68,12 @@ export interface WahlFahrer {
 
 /** Die Kamera der Vorschau rückt zurück, sobald der Gleiter zu sehen ist. */
 function Kamerafahrt({ weit }: { weit: boolean }): null {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const ziel = useMemo(() => new Vector3(), []);
   useFrame((_, dt) => {
-    ziel.set(weit ? 6.2 : 5.3, weit ? 4.4 : 2.9, weit ? 8.6 : 7.2);
+    // Hochkant ist die Leinwand schmal: Dann fährt die Kamera weiter zurück, sonst ragt der Drehteller über den Rand.
+    const zurueck = Math.max(1, Math.pow(1.25 / Math.max(0.3, size.width / size.height), 0.8));
+    ziel.set(weit ? 6.2 : 5.3, weit ? 4.4 : 2.9, weit ? 8.6 : 7.2).multiplyScalar(zurueck);
     camera.position.lerp(ziel, Math.min(1, dt * 4));
     camera.lookAt(0, weit ? 1.6 : 0.85, 0);
   });
