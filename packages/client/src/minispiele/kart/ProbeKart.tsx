@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { figurVonSkin } from '../../spind/skin';
 import { klangWecken } from './klang';
+import { BOT_WAHLEN, botWahlMerken, gemerkteBotWahl } from './botwahl';
 import { figurenVerteilen, neuesRennen, plaetze, type Rennen } from './rennen';
 import { Ergebnisliste, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from './Rennbild';
 import { baueStrecke } from './strecke';
@@ -35,7 +36,8 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
   const [skin, setSkin] = useState(() => figurVonSkin(SKIN_PROBE ? `skin-${SKIN_PROBE}` : null));
   const [name, setName] = useState('Du');
   const [geflogen, setGeflogen] = useState(AUTO);
-  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin));
+  const [botWahl, setBotWahl] = useState(gemerkteBotWahl);
+  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin, undefined, gemerkteBotWahl()));
   // Der eigene Skin fährt. Ohne Anmeldung (Probe) bleibt es beim Start-Pinguin.
   useEffect(() => {
     if (SKIN_PROBE) return;
@@ -65,7 +67,7 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
     querFesthalten();
     // Der Ton braucht diese Geste: Ohne sie bleibt der AudioContext auf iOS stumm.
     klangWecken();
-    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin);
+    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin, undefined, gemerkteBotWahl());
     setLauf((n) => n + 1);
     setPhase('rennen');
   };
@@ -81,6 +83,24 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
           <h1>{strecke.plan.name}</h1>
           <p className={stil.klein}>3 Runden gegen Kalle, Fiete und Ida. Gas gibt das Kart selbst.</p>
           <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />
+          {/* Bot-Stärke (Robin, 09.12.2026): in Bot-Runden wählbar, Vorgabe je ein leichter, mittlerer, schwerer. */}
+          <p className={stil.frage}>Bots</p>
+          <div className={stil.wahl} style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            {BOT_WAHLEN.map((b) => (
+              <button
+                key={b.wert}
+                type="button"
+                style={{ minHeight: 38 }}
+                data-an={botWahl === b.wert ? '' : undefined}
+                onClick={() => {
+                  botWahlMerken(b.wert);
+                  setBotWahl(b.wert);
+                }}
+              >
+                {b.name}
+              </button>
+            ))}
+          </div>
           <Tipps />
           <button type="button" className={stil.los} onClick={starten}>
             Los geht's
