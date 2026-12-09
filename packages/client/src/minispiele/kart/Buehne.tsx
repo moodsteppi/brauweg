@@ -33,7 +33,7 @@ import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
 import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, POLARNACHT, SPAETSOMMER, WINTERABEND, WOLKENTAG } from './buehne/Glanzlicht';
 import { ABEND } from './buehne/abend';
-import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
+import { Abenddaemmer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
 import { Hofwelt } from './buehne/Hofwelt';
@@ -305,7 +305,9 @@ export function KartBuehne({
       <Items rennen={rennen} />
       <Karts rennen={rennen} figur={figur} />
       <Geist rennen={rennen} />
-      {s.nacht && <Scheinwerfer rennen={rennen} />}
+      {/* Keine Scheinwerfer an den Karts mehr, auf keiner Strecke: Robin, 09.12.2026: „das licht der autos auf allen
+          maps raus das macht die maps nur komisch hell“ (Glühpunkte, Lichtbalken und Fleck vor jedem Kart). Die
+          Laternen und Lichterketten der Welten tragen den Abend allein. `Scheinwerfer` bleibt in Abendlicht.tsx liegen. */}
       {geteilt ? geteilt.map((f, i) => <Kamera key={i} rennen={rennen} laeuft={laeuft} fahrer={f} kamera={kameras[i]} />) : <Kamera rennen={rennen} laeuft={laeuft} vorspann={vorspann} losfliegen={bereit} />}
       <Takt rennen={rennen} steuerung={steuerung} onStand={onStand} laeuft={laeuft} />
       {/* Nach dem Takt, damit der Klang den frisch gerechneten Stand liest. */}
