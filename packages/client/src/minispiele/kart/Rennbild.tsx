@@ -494,6 +494,11 @@ export function Rennbild({
   const rundenWechsel = useRef({ runde: 1, zeit: -99 });
   if (runde !== rundenWechsel.current.runde) rundenWechsel.current = { runde, zeit: stand.zeit };
   const rundenBand = runde > 1 && ich.kart.ziel === null && stand.zeit - rundenWechsel.current.zeit < 2 ? runde : null;
+  // Zeitfahren: Abstand zum Geist an der Linie (negativ = schneller).
+  const geistLinie = rundenBand !== null ? r.geist?.runden[rundenBand - 2] : undefined;
+  // Die eigene Linienzeit genau aus der Aufnahme; die Anzeige selbst kommt nur alle 120 ms.
+  const meineLinie = rundenBand !== null ? (r.aufnahme?.runden[rundenBand - 2] ?? rundenWechsel.current.zeit) : 0;
+  const zwischenzeit = geistLinie !== undefined ? meineLinie - geistLinie : null;
   const geradeLos = laeuft && stand.zeit >= 0 && stand.zeit < 0.8;
   const steuern = zeigen && laeuft && !imZiel;
 
@@ -521,7 +526,7 @@ export function Rennbild({
           <div className={stil.frost} style={{ opacity: Math.min(1, ich.frost / 0.8) }} aria-hidden="true" />
           <div className={stil.kopf}>
             {/* Platz als Plakette: Gold, Silber, Bronze, sonst Eisblau; bei jedem Wechsel springt die Zahl auf. */}
-            <div className={stil.platz} data-platz={Math.min(platz, 4)}>
+            <div className={stil.platz} data-platz={Math.min(platz, 4)} style={r.fahrer.length < 2 ? { visibility: 'hidden' } : undefined}>
               <strong key={platz}>{platz}</strong>
               <span>/{r.fahrer.length}</span>
             </div>
@@ -565,6 +570,7 @@ export function Rennbild({
           {rundenBand !== null && (
             <div key={rundenBand} className={stil.rundenband} data-letzte={rundenBand === strecke.plan.runden ? '' : undefined}>
               <b>{rundenBand === strecke.plan.runden ? 'Letzte Runde!' : `Runde ${rundenBand}`}</b>
+              {zwischenzeit !== null && <small data-besser={zwischenzeit < 0 ? '' : undefined}>{`${zwischenzeit < 0 ? '−' : '+'}${Math.abs(zwischenzeit).toFixed(2)}`}</small>}
             </div>
           )}
           {stand.ansage && (

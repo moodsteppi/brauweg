@@ -39,6 +39,7 @@ import { kartVorladen } from '../minispiele/kart/vorladen';
 import stil from '../minispiele/kart/kart.module.css';
 
 const ProbeKart = lazy(() => import('../minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+const Zeitfahren = lazy(() => import('../minispiele/kart/Zeitfahren').then((m) => ({ default: m.Zeitfahren })));
 
 const BANNER = '/hub/banner-kart.webp';
 
@@ -65,6 +66,7 @@ function Laden(): React.JSX.Element {
 export function Kartrennen({ startTisch = null, onBack, kontoId }: { startTisch?: string | null; onBack: () => void; kontoId?: string }): React.JSX.Element {
   const [tischId, setTischId] = useState(startTisch);
   const [allein, setAllein] = useState(false);
+  const [zeitfahren, setZeitfahren] = useState(false);
   useEffect(() => {
     if (startTisch) setTischId(startTisch);
   }, [startTisch]);
@@ -75,10 +77,16 @@ export function Kartrennen({ startTisch = null, onBack, kontoId }: { startTisch?
         <ProbeKart onZurueck={() => setAllein(false)} />
       </Suspense>
     );
-  return <Menue onBack={onBack} onTisch={setTischId} onAllein={() => setAllein(true)} />;
+  if (zeitfahren)
+    return (
+      <Suspense fallback={<Laden />}>
+        <Zeitfahren onZurueck={() => setZeitfahren(false)} />
+      </Suspense>
+    );
+  return <Menue onBack={onBack} onTisch={setTischId} onAllein={() => setAllein(true)} onZeitfahren={() => setZeitfahren(true)} />;
 }
 
-function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id: string) => void; onAllein: () => void }): React.JSX.Element {
+function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void; onTisch: (id: string) => void; onAllein: () => void; onZeitfahren: () => void }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [sitze, setSitze] = useState(4);
@@ -144,6 +152,10 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
           <button type="button" data-einstieg="allein" disabled={gesperrt} onClick={onAllein}>
             Allein gegen Bots
             <small>Kalle, Fiete und Ida warten schon</small>
+          </button>
+          <button type="button" data-einstieg="zeitfahren" disabled={gesperrt} onClick={onZeitfahren}>
+            Zeitfahren
+            <small>Allein gegen die Uhr — deine Bestzeit fährt als Geist mit</small>
           </button>
           <button type="button" disabled={gesperrt} onClick={() => tisch(sitze)}>
             Tisch für {sitze} öffnen

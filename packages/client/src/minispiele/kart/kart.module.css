@@ -1424,3 +1424,120 @@
 }
 
 /* Windschatten lädt: kleine Plakette unter dem Kopf, der Balken füllt sich bis zum Schub. */
+
+/* ---------- Zeitfahren mit Geist (09.12.2026) ---------- */
+/* Abstand zum Geist unter dem Rundenband: grün schneller, rot langsamer. */
+.rundenband {
+  flex-direction: column;
+  align-items: center;
+}
+.rundenband small {
+  margin-top: 2px;
+  padding: 1px 14px 3px;
+  border-radius: 6px;
+  background: rgba(150, 20, 20, 0.85);
+  font-family: var(--k-anz);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  transform: skewX(-12deg);
+}
+.rundenband small[data-besser] {
+  background: rgba(30, 140, 50, 0.88);
+}
+.zeitwahl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+.zeitwahl button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.zeitwahl button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-8deg);
+  border-radius: 7px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  border-left: 5px solid #7fd6ff;
+  transition: background 0.15s;
+}
+.zeitwahl button:hover::before,
+.zeitwahl button:focus-visible::before {
+  background: linear-gradient(90deg, rgba(127, 214, 255, 0.35), rgba(127, 214, 255, 0.1));
+}
+.zeitwahl b {
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: 17px;
+}
+.zeitwahl em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #bfeaff;
+}
+.runden {
+  margin: 8px 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+.runden li {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 14px;
+  font-size: 15px;
+  animation: zeileRein 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+.runden li::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-8deg);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border-left: 5px solid #7fd6ff;
+}
+.runden li[data-gesamt]::before {
+  background: rgba(255, 215, 90, 0.25);
+  border-left-color: var(--k-gold);
+}
+.runden em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.blatt h1.bestzeit {
+  color: var(--k-gold);
+  animation: bestzeit 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes bestzeit {
+  from {
+    transform: scale(1.6) rotate(-4deg);
+    opacity: 0;
+  }
+}
+.blatt p[data-besser] {
+  color: #9ef0a2;
+}
