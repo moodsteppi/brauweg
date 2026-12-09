@@ -240,6 +240,21 @@ export const KLANG = {
     rausch(1.6, 0.25, 'bandpass', 400, 0, 1800, 3);
     rausch(1.6, 0.18, 'bandpass', 900, 0.1, 300, 4);
   },
+  /** Bauchrutscher: ein Wusch übers Eis, darüber ein frohes Quieken nach oben. */
+  rutscher: () => {
+    rausch(1.2, 0.24, 'bandpass', 2400, 0, 900, 2);
+    ton(700, 0.22, 0.12, 'square', 0.05, 1400);
+  },
+  /** Schneegestöber: hohes Pfeifen mit Glitzern. */
+  gestoeber: () => {
+    rausch(1.4, 0.22, 'highpass', 3000, 0, 1200, 1);
+    [2637, 3136, 3520].forEach((f, i) => ton(f, 0.3, 0.04, 'sine', 0.1 + i * 0.08));
+  },
+  /** Sprungfeder: Boing. */
+  feder: () => {
+    ton(160, 0.4, 0.22, 'sine', 0, 640);
+    ton(320, 0.3, 0.08, 'triangle', 0.02, 1100);
+  },
   /** Getroffen: Pinguin-Quietschen nach unten, dazu ein Plumps. */
   treffer: (laut = 1) => {
     ton(950, 0.3, 0.18 * laut, 'square', 0, 320);
@@ -716,6 +731,10 @@ export class KartKlang {
     else if (item === 'qualle') KLANG.qualleWurf();
     else if (item === 'wolke') KLANG.wolke();
     else if (item === 'sturm') KLANG.sturm();
+    else if (item === 'rutscher') KLANG.rutscher();
+    else if (item === 'moewe') KLANG.moewe();
+    else if (item === 'gestoeber') KLANG.gestoeber();
+    else if (item === 'feder') KLANG.feder();
   }
 
   private motorenAbbauen(): void {

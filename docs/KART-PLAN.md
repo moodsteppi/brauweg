@@ -133,7 +133,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
 
 **Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei kommt mit den nächsten Welten (`CUP_ZWEI` in `game-kart/src/partie.ts`: Sofie und Weihnachtsmarkt; nach `CUPS` erst mit der vierten Strecke). Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
 
-## 4. Items (eigene, 8 Stück)
+## 4. Items (eigene, seit 09.12.2026 zwölf)
 
 Die Item-Würfel sind Eiskristalle: gemalte Seiten mit Kristallkante und Eisblume, glühender Kern, Lichtfleck auf der Fahrbahn und Glitzerfunken (`buehne/Bewegtes.tsx`). Im Item-Fach und auf dem Item-Knopf stehen gezeichnete Bilder nach dem Konzeptbild (`ItemBild.tsx`, SVG), keine Emojis. Wer weiter hinten fährt, bekommt stärkere Items, und je Platz gilt eine eigene Tabelle.
 
@@ -147,8 +147,14 @@ Die Item-Würfel sind Eiskristalle: gemalte Seiten mit Kristallkante und Eisblum
 | Quallenbombe | Wurf nach vorn, sie wackelt dort und trifft alles im Umkreis | Mitte |
 | Regenwolke | jagt dem Ersten nach und bremst ihn kurz | hinten |
 | Sturmflosse | ein paar Sekunden Turbo-Wirbel, der jeden wegschubst, den man berührt | ganz hinten |
+| Bauchrutscher | 3 s auf dem Bauch: das Rennen lenkt (Bot-Eingabe ohne Drift), Turbo, unverwundbar, mäht um, wen es berührt | hinten, ganz hinten |
+| Möwen-Klau | eine Möwe fliegt zum Vordermann (wer vorn liegt: zum Zweiten), klaut sein Item und bringt es zurück; der Eisring wehrt sie ab | Mitte, hinten |
+| Schneegestöber | allen vor einem vereist 4,5 s der Bildrand (Mitte bleibt frei); Bots fahren solange ohne Drift | hinten, ganz hinten |
+| Sprungfeder | hoher Sprung (vy 12, ~3 m) mit Salto, die Landung gibt den Trick-Schub; nur vom Boden | vorn, Mitte |
 
 Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hinten zur Abwehr.
+
+**Die vier vom 09.12.2026 online:** Die Item-Kodes im Funk-Ereignis sind für die alten neun ihr Platz in `ITEMS`, die neuen liegen ab 20 (`itemKode`/`itemAusKode` in `funk.ts`), weil 9–11 schon Kreisel, Hupe und Klau sind; ältere Geräte überspringen sie. Der Bauchrutscher geht im Sturm-Feld über den Funk, mit dem Merker 16 im Flaggenfeld (ältere Geräte sehen ihn als Sturmflosse). Möwen-Klau: Das Item eines Karts kennt nur sein eigenes Gerät, also entscheidet das Gerät des Opfers, wenn die Möwe dort ankommt, und meldet die Beute als Ereignis `[dieb, KLAU, itemKode, vorrat]`; das Gerät des Diebs legt sie ins Fach (`beuteGeben`). Ziel der Möwe geht wie bei der Regenwolke im Zünd-Ereignis mit. Bilder: `public/kart/items/{rutscher,moewe,gestoeber,feder}.webp` (codex, freigestellt), Modelle `items/modelle/{moewe,feder}.glb` (Tripo HD v3.5, 6.000/4.000 Dreiecke). Tests: `items-neu.test.ts` (u. a. Sprungfeder alle 25 m auf jeder Strecke ohne Rettungsmöwe).
 
 ## 5. Spielarten
 
