@@ -4,15 +4,23 @@ name: PC-Client
 # `BroweGGames-Setup.exe`, eine Rauchprobe und, wenn gewünscht, die
 # Veröffentlichung als GitHub-Release `pc-aktuell`.
 #
-# NUR VON HAND (Actions → PC-Client → "Run workflow"), wie Android-APK
-# (Kontingent-Diät vom 20.09.2026). Die Hülle ändert sich selten: Sie lädt die
-# echte Webseite, jeder Deploy ist ohne neuen Installer schon drin.
+# NUR AUF ANSTOSS (Kontingent-Diät vom 20.09.2026). Die Hülle ändert sich
+# selten: Sie lädt die echte Webseite, jeder Deploy ist ohne neuen Installer
+# schon drin. Zwei Wege:
+#   - **Tag `pc-v<version>` pushen** (z. B. `git tag pc-v1.0.2 && git push
+#     origin pc-v1.0.2`): baut UND veröffentlicht, Version aus dem Tag.
+#     Das ist der Normalweg — `workflow_dispatch` geht bei GitHub nur für
+#     Workflows, die auf `main` liegen, und `main` bewegt sich nur am
+#     Update-Tag (CLAUDE.md, Regel 8). Am 09.12.2026 lief der erste Versuch
+#     genau daran auf 404.
+#   - Actions → PC-Client → "Run workflow" (sobald die Datei auf main ist).
+# Die Version muss mit jedem Tag steigen: electron-updater vergleicht sie.
 #
 # WARUM EIN FESTER RELEASE `pc-aktuell` statt einer Version je Lauf:
 # Der Download-Link auf der Webseite und die Update-Adresse der Hülle
 # (package.json → build.publish, Anbieter „generic“) bleiben so für immer
 # gleich. electron-updater liest dort `latest.yml` und vergleicht die
-# Version; jede Veröffentlichung bekommt deshalb `1.0.<Laufnummer>`.
+# Version (aus dem Tag `pc-v…`, sonst `1.0.<Laufnummer>`).
 # `--latest=false`, damit dieser Release nicht als „neuester“ des ganzen
 # Repos erscheint.
 #
@@ -22,6 +30,8 @@ name: PC-Client
 # Hinweis ist der Microsoft Store (signiert selbst), siehe docs/PC-CLIENT.md.
 
 on:
+  push:
+    tags: ['pc-v*']
   workflow_dispatch:
     inputs:
       veroeffentlichen:
@@ -54,8 +64,12 @@ jobs:
         run: npm test
 
       - name: Version setzen
+        id: version
         shell: bash
-        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/pc-v* ]]; then v="${GITHUB_REF#refs/tags/pc-v}"; else v="1.0.${{ github.run_number }}"; fi
+          npm version "$v" --no-git-tag-version --allow-same-version
+          echo "v=$v" >> "$GITHUB_OUTPUT"
 
       - name: Installer bauen
         run: npx electron-builder --win nsis --publish never
@@ -74,7 +88,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: broweggames-pc-1.0.${{ github.run_number }}
+          name: broweggames-pc-${{ steps.version.outputs.v }}
           path: |
             apps/windows/ausgabe/BroweGGames-Setup.exe
             apps/windows/ausgabe/rauchprobe.png
@@ -82,7 +96,7 @@ jobs:
           retention-days: 14
 
       - name: Als pc-aktuell veröffentlichen
-        if: ${{ inputs.veroeffentlichen }}
+        if: ${{ inputs.veroeffentlichen || startsWith(github.ref, 'refs/tags/pc-v') }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,4 +110,4 @@ jobs:
             ausgabe/BroweGGames-Setup.exe \
             ausgabe/BroweGGames-Setup.exe.blockmap \
             ausgabe/latest.yml
-          echo "Veröffentlicht: 1.0.${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Veröffentlicht: ${{ steps.version.outputs.v }}" >> "$GITHUB_STEP_SUMMARY"

@@ -82,10 +82,11 @@ Prüfmodus ohne Hinsehen: `BroweGGames.exe --staging --aufnahme=C:\pfad\bild.png
 lädt die Seite, wartet 6 Sekunden und schreibt Bild und Befund
 (`bild.json`: Adresse, ob `BRAUWEG_PC` da ist). Danach beendet sich die Hülle.
 
-In der CI: **Actions → PC-Client → Run workflow** (nur von Hand).
-- Der Lauf baut den Installer, startet ihn einmal gegen staging (Rauchprobe) und lädt beides als Artefakt hoch.
-- Mit dem Haken „veröffentlichen“ landet er im GitHub-Release `pc-aktuell`, Version `1.0.<Laufnummer>`.
+In der CI: **ein Tag `pc-v<version>` pushen**, zum Beispiel `git tag pc-v1.0.2 && git push origin pc-v1.0.2`.
+- Der Lauf „PC-Client“ baut den Installer und startet ihn einmal gegen staging (Rauchprobe).
+- Danach veröffentlicht er ihn im Release `pc-aktuell` mit der Version aus dem Tag. Die Version muss jedes Mal steigen, weil electron-updater sie vergleicht.
 - Ab dann holen sich installierte Clients das Update selbst.
+- Der Knopf „Run workflow“ in Actions geht erst, wenn die Datei auf `main` liegt. GitHub startet Workflows von Hand nur vom Standardzweig aus.
 
 **Download-Link für die Webseite** (bleibt für immer gleich):
 `https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe`
