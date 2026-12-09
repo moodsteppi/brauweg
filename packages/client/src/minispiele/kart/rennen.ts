@@ -19,7 +19,7 @@
 import { botWahl, fahrwerte, STANDARD_WAHL, type Teilwahl } from './baukasten';
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
-import { type Eingabe, KART_HALB, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
+import { BOT_STIL, type BotStufe, type Eingabe, KART_HALB, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
 import { type Strecke, abtastungBei, ortAufWeg, wegAbstand } from './strecke';
 
 export type { Item } from './items';
@@ -37,6 +37,8 @@ export interface Fahrer extends Itemstand {
   teile: Teilwahl;
   /** Eigene Linie neben der Mitte (Bots). */
   linie: number;
+  /** Wie stark der Bot fährt (`BOT_STIL` in physik.ts). Menschen fahren im Ziel als „mittel“ aus. */
+  stufe: BotStufe;
   kart: Kart;
   /** Wann in der Ampelphase der Drift-Knopf zuerst gedrückt wurde (Rennzeit, negativ), sonst null. */
   startDruck: number | null;
@@ -168,10 +170,25 @@ function zufall(saat: number): () => number {
 export const BOT_FIGUREN = ['lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'] as const;
 
 const BOTS = [
-  { name: 'Kalle', farbe: '#d9342b', linie: -2, motor: 0.955, start: -0.4, abkuerzung: true },
-  { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, motor: 0.97, start: null, abkuerzung: false },
-  { name: 'Ida', farbe: '#8e44c9', linie: -0.4, motor: 0.985, start: -0.3, abkuerzung: true },
+  { name: 'Kalle', farbe: '#d9342b', linie: -2, start: -0.4, abkuerzung: true },
+  { name: 'Fiete', farbe: '#2f6fd0', linie: 1.6, start: null, abkuerzung: false },
+  { name: 'Ida', farbe: '#8e44c9', linie: -0.4, start: -0.3, abkuerzung: true },
 ];
+
+/** Bot-Stärke einer Runde gegen Bots: alle gleich, oder „gemischt“ — je ein leichter, mittlerer und schwerer (Robin). */
+export type BotWahl = BotStufe | 'gemischt';
+const GEMISCHT: readonly BotStufe[] = ['leicht', 'mittel', 'schwer'];
+
+/**
+ * Online ist die Stärke nicht wählbar, sondern je Bot zufällig (Robin, 09.12.2026: „wir wissen gar nicht, wie viele
+ * Bots wir haben … ruhig zufällig verteilt“). Jedes Gerät muss dieselbe Stärke rechnen — wer die Bots fährt, kann
+ * wechseln —, also kein Math.random, sondern ein Wurf aus Strecke, Sitz und Name, gleich auf allen Geräten.
+ */
+export function zufallsStufe(strecke: string, sitz: number, name: string): BotStufe {
+  let h = 2166136261;
+  for (const c of `${strecke}|${sitz}|${name}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return GEMISCHT[(h >>> 0) % 3]!;
+}
 
 function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, linie: number, kart: Kart, teile: Teilwahl = STANDARD_WAHL): Fahrer {
   return {
@@ -189,6 +206,7 @@ function neuerFahrer(name: string, farbe: string, figur: string, bot: boolean, l
     ansage: '',
     ansageUhr: 0,
     abkuerzung: false,
+    stufe: 'mittel',
     trefferPause: 0,
     falschUhr: 0,
     blickZurueck: false,
@@ -222,9 +240,11 @@ export function figurenVerteilen(r: Rennen, figur: string): void {
 }
 
 /** Ein neues Rennen: der Spieler startet hinten (Platz 4), damit man sich nach vorn fahren muss. */
-export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis', teile: Teilwahl = STANDARD_WAHL): Rennen {
+export function neuesRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis', teile: Teilwahl = STANDARD_WAHL, bots: BotWahl = 'gemischt'): Rennen {
   const fahrer: Fahrer[] = BOTS.map((b, i) => {
-    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, b.motor), botWahl(i));
+    const stufe = bots === 'gemischt' ? GEMISCHT[i % 3]! : bots;
+    const f = neuerFahrer(b.name, b.farbe, 'basis', true, b.linie, startKart(strecke, i, BOT_STIL[stufe].motor), botWahl(i));
+    f.stufe = stufe;
     // Bots starten verschieden gut — ein fester Plan, damit die Probe bei jedem Öffnen gleich läuft.
     f.startDruck = b.start;
     f.abkuerzung = b.abkuerzung;
@@ -306,8 +326,10 @@ export function onlineRennen(strecke: Strecke, plaetze: readonly Startplatz[], i
     const figur = p.bot ? BOT_FIGUREN[botNr++ % BOT_FIGUREN.length]! : p.figur;
     // Bots: Teile nur fürs Auge, ihre Fahrwerte bleiben neutral (botWahl in baukasten.ts).
     const teile = p.bot ? botWahl(i) : (p.teile ?? STANDARD_WAHL);
-    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? b.motor : 1, p.bot ? undefined : fahrwerte(teile)), teile);
+    const stufe = zufallsStufe(strecke.plan.kennung, i, p.name);
+    const f = neuerFahrer(p.name, p.farbe, figur, p.bot, p.bot ? b.linie + (i >= BOTS.length ? 0.8 : 0) : 0.8, startKart(strecke, i, p.bot ? BOT_STIL[stufe].motor : 1, p.bot ? undefined : fahrwerte(teile)), teile);
     if (p.bot) {
+      f.stufe = stufe;
       f.startDruck = b.start;
       f.abkuerzung = b.abkuerzung;
     }
@@ -450,7 +472,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
     const imZiel = k.ziel !== null;
     const hand = r.eingaben?.[i];
     const eigen = hand ? hand.eingabe : eingabe;
-    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung) : eigen;
+    const e: Eingabe = f.bot || imZiel ? botEingabe(k, r.strecke, ausweichLinie(r, f), f.abkuerzung, BOT_STIL[f.stufe]) : eigen;
     const luftVorher = k.luft && k.trickBonus;
     schritt(k, e, r.strecke, dt, r.zeit);
     if (luftVorher && !k.luft) ansagen(f, 'Trick!');

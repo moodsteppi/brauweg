@@ -845,6 +845,34 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
 }
 
 /**
+ * Wie ein Bot fährt (09.12.2026, Robin: Bots driften nicht und verlieren gegen gute Spieler; Stärke wählbar, Schwer
+ * schafft Sofie in 4:24). Gemessen mit Items auf Sofie, drei Runden, alle Bots gleich: Leicht ~5:00, Mittel ~4:32,
+ * Schwer ~4:24.
+ * - `driftKnick`: Ab so viel Richtungsänderung der Strecke in den nächsten `driftBlick` Sekunden driftet er an
+ *   (0 = nie). Bei 0,45 driftete er in jede leichte Biegung, kam selten über Stufe 1 und war langsamer als bei 0,75.
+ * - `halten`: Fehlt bis zur nächsten Stufe weniger Ladung als das, hält er den Drift auch auf der Geraden.
+ * - `motor`: Höchstfahrt-Faktor (Startaufstellung, `startKart`).
+ */
+export type BotStufe = 'leicht' | 'mittel' | 'schwer';
+export interface BotStil {
+  readonly driftKnick: number;
+  readonly driftBlick: number;
+  readonly halten: number;
+  readonly motor: number;
+}
+export const BOT_STIL: Record<BotStufe, BotStil> = {
+  leicht: { driftKnick: 0, driftBlick: 1.3, halten: 0, motor: 0.87 },
+  mittel: { driftKnick: 1, driftBlick: 1.3, halten: 0, motor: 0.95 },
+  schwer: { driftKnick: 0.75, driftBlick: 1.3, halten: 0.4, motor: 1 },
+};
+
+/** Ladung bis zur nächsten Drift-Stufe (über der letzten: unerreichbar). */
+function naechsteStufe(ladung: number): number {
+  for (const g of STUFEN) if (ladung < g) return g;
+  return Infinity;
+}
+
+/**
  * Ein Bot fährt mit derselben Physik; er schaut ein Stück voraus auf seine
  * eigene Linie (`linie` neben der Mitte) und lenkt dorthin. In engen Kurven
  * driftet er und lässt los, sobald die Kurve aufgeht — so holt er sich die
@@ -852,7 +880,7 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
  * Blickrichtung: Im Drift zeigt die Nase in die Kurve, und wer danach lenkt,
  * fährt außen in die Wand.
  */
-export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false): Eingabe {
+export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false, stil: BotStil = BOT_STIL.mittel): Eingabe {
   if (k.rettung > 0 || k.kanone >= 0) return { lenken: 0, drift: false };
   const fl = fahrLage(strecke, k, k.x, k.z);
   const lage = fl.haupt;
@@ -878,9 +906,30 @@ export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung 
     return d > 0 && d < Math.max(1.5, k.tempo * 0.1) && Math.abs(fl.lage.quer - sc.quer) < 3;
   });
   if (schanzeVorn && k.drift === 0) return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift: !k.driftVorher };
+  // Wie stark dreht die Strecke in den nächsten `driftBlick` Sekunden? Gemessen an der Fahrzeit, nicht an einer
+  // festen Strecke: Bis zum 09.12. galt „0,6 auf 2,2 × Vorausblick“ — auf weiten Kurven wie bei Sofie nie erreicht,
+  // die Bots drifteten dort kein einziges Mal.
+  const blick = Math.max(8, k.tempo * stil.driftBlick);
+  const kommt = ortAufWeg(strecke, s + blick, 0);
+  const bogen = winkelDiff(Math.atan2(kommt.tz, kommt.tx), Math.atan2(lage.tz, lage.tx));
+  // `driftVorher` am Boden heißt: gerade vom Anhüpfer gelandet, Knopf noch gehalten. Genau dann beginnt der Drift.
+  // Bis zum 09.12. ließ der Bot hier los, weil `bodenZeit` noch 0 war — und driftete deshalb nie.
+  // Vor der Einfahrt in eine Abkürzung kein Drift: Er trüge den Bot an ihr vorbei (strecke2.test, Scheune).
+  const abzweig =
+    abkuerzung &&
+    fl.neben < 0 &&
+    strecke.nebenwege.some((nw) => {
+      const d = wegAbstand(strecke, s, nw.sVon);
+      return d > -3 && d < blick + 12;
+    });
   const drift =
-    k.drift !== 0
-      ? knick * k.drift > 0.18 && diff * k.drift > -0.12 && Math.abs(fl.lage.quer) < halb - 1
-      : Math.abs(knick) > 0.6 && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 5 && fl.neben < 0 && k.bodenZeit > 0.6;
+    stil.driftKnick <= 0 || abzweig
+      ? false
+      : k.drift !== 0
+        ? Math.abs(fl.lage.quer) < halb - 1 &&
+          (((bogen * k.drift > 0.12 || knick * k.drift > 0.18) && diff * k.drift > -0.12) ||
+            // Kurz vor der nächsten Stufe noch halten (mit Gegenlenken): Ein Drift, der knapp davor endet, kostet nur.
+            (naechsteStufe(k.ladung) - k.ladung < stil.halten && Math.abs(fl.lage.quer) < halb - 2.5))
+        : Math.abs(bogen) > stil.driftKnick && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 4.5 && fl.neben < 0 && (k.bodenZeit > 0.4 || k.driftVorher);
   return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift };
 }
