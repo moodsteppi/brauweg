@@ -20,6 +20,12 @@
     grid-template-columns: minmax(0, 1fr) 19rem;
     grid-template-rows: 76px minmax(0, 1fr);
   }
+  /* Immer ganze Fensterbreite. sammlung.css deckelt das Hub bei offener
+     Sammlung auf 68rem (für die Handyspalte gedacht) — mit Leiste und
+     Freundesleiste rutschte dann der ganze Rahmen zusammen. */
+  html.hub-breit:not(.tablet) .hb.hb {
+    max-width: none;
+  }
   html.hub-breit:not(.tablet) .hb > .hb-inhalt {
     grid-row: 2;
     grid-column: 1;
@@ -112,6 +118,73 @@
   }
   html.hub-breit:not(.tablet) .hb-pc-leiste .hb-kopf .hb-spieler {
     order: 2;
+  }
+
+/* ---------- Unterseiten: breit, lange Listen in zwei Spalten ----------
+     Toms Regel (hub-breit.css) stellt sie als 46rem-Spalte in die Mitte;
+     neben der Freundesleiste ist Platz für 76rem. Damit Spalten (CSS
+     columns) aufgehen, rollt im Querformat die ganze Seite (.hb-seite) statt
+     der inneren Rolle — eine Rolle mit fester Höhe würde die Spalten sonst
+     seitwärts aus dem Bild schieben. */
+  html.hub-breit:not(.tablet) .hb .hb-reiterplatz:not(.is-start) .hb-seite {
+    padding-inline: max(24px, calc((100% - 76rem) / 2));
+  }
+  html.hub-breit:not(.tablet) .hb :is(.tages-shop, .sammlung-neu) {
+    height: auto;
+    min-height: 100%;
+  }
+  html.hub-breit:not(.tablet) .hb :is(.shn-rolle, .sam-rolle) {
+    display: block;
+    flex: none;
+    height: auto;
+    overflow: visible;
+    columns: 2;
+    column-gap: 28px;
+  }
+  html.hub-breit:not(.tablet) .hb :is(.shn-rolle, .sam-rolle) > * {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+  html.hub-breit:not(.tablet) .hb .shn-rolle > .shn-geschenk {
+    column-span: all;
+  }
+
+  /* Clan: Wappen und Kennzahlen links stehend, Krieg, Clanwort und
+     Mitglieder rechts. */
+  html.hub-breit:not(.tablet) .hb .hb-clan {
+    display: grid;
+    grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+    padding-top: 16px;
+  }
+  html.hub-breit:not(.tablet) .hb .hb-clan > .hb-clan-held {
+    position: sticky;
+    top: 0;
+  }
+
+  /* Profil: Name, Garderobe und Pokale links, Konto und Einstellungen rechts. */
+  html.hub-breit:not(.tablet) .hb .sp-profil {
+    display: block;
+    columns: 2;
+    column-gap: 24px;
+  }
+  html.hub-breit:not(.tablet) .hb .sp-profil > * {
+    break-inside: avoid;
+    margin-bottom: 16px;
+  }
+  html.hub-breit:not(.tablet) .hb .sp-profil > .sp-kopf {
+    column-span: all;
+  }
+
+  /* Spielmodus wählen: dasselbe Blatt, aber breit mit mehr Spielen je Zeile
+     statt vier Kacheln in Handybreite. Andere Blätter bleiben schmal. */
+  html.hub-breit:not(.tablet) .sg-blatt:has(.sg-modi) {
+    width: min(72rem, calc(100vw - 80px));
+    max-width: none;
+  }
+  html.hub-breit:not(.tablet) .sg-blatt .sg-modi {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 
   /* ---------- Freundesleiste rechts ---------- */
