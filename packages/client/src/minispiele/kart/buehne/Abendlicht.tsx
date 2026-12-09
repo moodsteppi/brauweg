@@ -50,8 +50,8 @@ import { QUALITAET } from './qualitaet';
 const GLAS = { vor: 0.2, hoch: 0.5 };
 const WARM = new Color('#ffb45c');
 
-/** Weicher runder Verlauf als Textur, für Glühpunkt und Lichtfleck. */
-function rundVerlauf(innen: number): CanvasTexture {
+/** Weicher runder Verlauf als Textur, für Glühpunkt und Lichtfleck (auch die Lichterketten der Marktwelt). */
+export function rundVerlauf(innen: number): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;

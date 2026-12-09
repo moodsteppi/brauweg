@@ -51,7 +51,7 @@ import { type Scharteil, useModelle } from '../../golf/neu/stoffe';
 import type { Rennen } from '../rennen';
 import { type Abtastung, type Strecke, abtastungBei, ortAufWeg } from '../strecke';
 import { CHRISTBAUM, DACHSTEG, EISPLATZ, LEBKUCHENHAUS, PYRAMIDE } from '../strecken';
-import { Laternenlicht } from './Abendlicht';
+import { Laternenlicht, rundVerlauf } from './Abendlicht';
 import { zufall } from './gemeinsam';
 import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
 import { naechsteAller } from './Hofwelt';
@@ -400,6 +400,9 @@ function Lebkuchenhaus(): React.JSX.Element {
       wand.push(kasten(L.x - innen, L.x + innen, torHoch, LEBKUCHEN_TRAUFE, z - D / 2, z + D / 2));
       wand.push(giebelZ(z, x0, x1, LEBKUCHEN_TRAUFE, LEBKUCHEN_FIRST, D));
     }
+    // Decke über der Durchfahrt in Traufhöhe: Ohne sie sah man von innen die weiße Dachunterseite, und die las sich in
+    // der Fahrt wie offener Himmel (dazu schneite es im Tunnel). Lebkuchen von unten macht daraus ein Haus.
+    wand.push(kasten(L.x - innen, L.x + innen, LEBKUCHEN_TRAUFE - 0.4, LEBKUCHEN_TRAUFE, L.z0 + D / 2, L.z1 - D / 2));
     const dach = satteldachZ(x0, x1, L.z0, L.z1, LEBKUCHEN_TRAUFE, LEBKUCHEN_FIRST, 0.7, 1.4);
     // Zuckergusskanten: weiße Wülste an Traufen und Torbögen.
     const guss: BufferGeometry[] = [];
@@ -682,7 +685,9 @@ function Lichterketten({ strecke }: { strecke: Strecke }): React.JSX.Element | n
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(farbe), 3));
-    const m = new PointsMaterial({ size: 0.55, vertexColors: true, sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: true });
+    // Ohne runde Textur zeichnet WebGL jeden Punkt als Quadrat — in der ersten Probe hingen helle Kästen über
+    // der Gasse statt Glühbirnen. Der Verlauf macht daraus einen weichen Lichtpunkt.
+    const m = new PointsMaterial({ map: rundVerlauf(0.22), size: 0.7, vertexColors: true, sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: true });
     m.userData.leuchtet = true;
     const p = new Points(g, m);
     p.frustumCulled = false;
@@ -690,6 +695,7 @@ function Lichterketten({ strecke }: { strecke: Strecke }): React.JSX.Element | n
   }, [strecke]);
   useEffect(() => () => {
     punkte.geometry.dispose();
+    (punkte.material as PointsMaterial).map?.dispose();
     (punkte.material as Material).dispose();
   }, [punkte]);
   return <primitive object={punkte} />;
@@ -705,7 +711,8 @@ function Schneefall(): React.JSX.Element {
     for (let i = 0; i < FLOCKEN; i += 1) pos.set([(r() - 0.5) * FLOCKEN_KASTEN, r() * 30, (r() - 0.5) * FLOCKEN_KASTEN], i * 3);
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3));
-    const m = new PointsMaterial({ color: '#ffffff', size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false, fog: true });
+    // Runde Flocken statt Quadrate (siehe Lichterketten).
+    const m = new PointsMaterial({ map: rundVerlauf(0.5), color: '#ffffff', size: 0.22, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false, fog: true });
     m.userData.leuchtet = true;
     const p = new Points(g, m);
     p.frustumCulled = false;
@@ -713,12 +720,16 @@ function Schneefall(): React.JSX.Element {
   }, []);
   useEffect(() => () => {
     punkte.geometry.dispose();
+    (punkte.material as PointsMaterial).map?.dispose();
     (punkte.material as Material).dispose();
   }, [punkte]);
   const zeit = useRef(0);
   useFrame(({ camera }, dt) => {
     zeit.current += Math.min(dt, 0.1);
     const t = zeit.current;
+    // Unter dem Lebkuchendach schneit es nicht — der Kasten wandert mit der Kamera und fiele sonst mitten in den Tunnel.
+    const L = LEBKUCHENHAUS;
+    punkte.visible = !(Math.abs(camera.position.x - L.x) < L.breit / 2 && camera.position.z > L.z0 && camera.position.z < L.z1 && camera.position.y < LEBKUCHEN_TRAUFE);
     const p = punkte.geometry.getAttribute('position') as BufferAttribute;
     const a = p.array as Float32Array;
     const K = FLOCKEN_KASTEN;
@@ -755,12 +766,14 @@ const MARKT = [
 ] as const;
 type MarktModell = (typeof MARKT)[number];
 const HD_MARKT: ReadonlySet<string> = new Set<string>(MARKT);
-const WUENSCHE_MARKT = [...hdWuensche(MARKT, HD_MARKT), ...MARKT.map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
+const WUENSCHE_MARKT = [...hdWuensche(MARKT, HD_MARKT), ...MARKT.filter((m) => m !== 'weihnachtsbaum').map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
 /** Vom Burghof: die Laterne (ihr Glas kennt `Laternenlicht`) und Häuser als Ersatz, solange Markthäuser fehlen. */
 const BURG = ['laterne', 'haus_hoch', 'haus_klein', 'taverne', 'gildehaus', 'baeckerei'] as const;
 type BurgModell = (typeof BURG)[number];
 const WUENSCHE_BURG = [...hdWuensche(BURG, HD_BURGHOF), ...['haus_hoch', 'haus_klein', 'taverne', 'gildehaus', 'baeckerei'].map((m) => ({ modell: `${m}_fern`, ersatz: '' }))];
-const MIT_FERN: ReadonlySet<string> = new Set<string>([...MARKT, 'haus_hoch', 'haus_klein', 'taverne', 'gildehaus', 'baeckerei']);
+// Der Christbaum steht einzeln mitten auf dem Eis und ist von überall zu sehen: Seine Fernfassung wirkte in der
+// Probe wie zerknülltes Papier. Ein einziges Stück kostet die volle Fassung kaum etwas.
+const MIT_FERN: ReadonlySet<string> = new Set<string>([...MARKT.filter((m) => m !== 'weihnachtsbaum'), 'haus_hoch', 'haus_klein', 'taverne', 'gildehaus', 'baeckerei']);
 // Kleinkram steht zu Hunderten: Sein Schatten wäre ein Fleck, kostet aber jede Kachel ein zweites Mal.
 const OHNE_SCHATTEN: ReadonlySet<string> = new Set(['stehtisch', 'geschenke', 'kerze', 'stern', 'kranz', 'lichterkette', 'schornstein', 'holzstapel', 'eisbahnbande', 'laterne']);
 type Modell = MarktModell | BurgModell;
@@ -848,6 +861,32 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
         if (randBoden(x, z, 2) !== null) continue;
         setze('eisbahnbande', { x, y: z, boden: 0, mass: 1.1, dreh: zu(-(b.z - a.z), b.x - a.x) });
         merke(x, z, 0.8);
+      }
+    }
+  }
+  /* Budendorf auf dem Eis. Der Platz ist rund 190 × 220 m groß, die Strecke streift nur seine Ostseite — in der
+     ersten Probe lag der Rest als leere Fliesenfläche da, und genau dort schaut man beim Rutschen hin. Die Buden
+     drehen sich zum Christbaum. `stelle` sperrt das Eis (dort soll sonst nichts stehen), deshalb hier ein eigener
+     Weg mit größerem Abstand zur Fahrbahn: wer rausrutscht, soll nicht in einer Bude landen. */
+  {
+    const xs = EISPLATZ.map((p) => p.x);
+    const zs = EISPLATZ.map((p) => p.z);
+    const RASTER = 11;
+    let i = 0;
+    for (let x = Math.min(...xs) + 10; x < Math.max(...xs) - 10; x += RASTER) {
+      for (let z = Math.min(...zs) + 10; z < Math.max(...zs) - 10; z += RASTER) {
+        const px = x + (r() - 0.5) * 6;
+        const pz = z + (r() - 0.5) * 6;
+        // Weg vom Bandenrand (die Bande braucht ihren Kranz frei) und vom Christbaum mit seinen Geschenken.
+        if (!aufEis(px, pz) || !aufEis(px + 8, pz) || !aufEis(px - 8, pz) || !aufEis(px, pz + 8) || !aufEis(px, pz - 8)) continue;
+        if (Math.hypot(px - CHRISTBAUM.x, pz - CHRISTBAUM.z) < 16) continue;
+        const wahl = r();
+        const m: Modell = wahl < 0.5 ? BUDEN[i++ % BUDEN.length]! : wahl < 0.72 ? 'tanne' : wahl < 0.86 ? 'schneemann' : 'stehtisch';
+        const rad = m === 'tanne' ? 1.6 : m === 'schneemann' ? 1 : m === 'stehtisch' ? 0.6 : 2.4;
+        if (!da(m) || !frei(px, pz, rad) || randBoden(px, pz, rad + 7) !== null) continue;
+        const hoch = m === 'tanne' ? 6 + r() * 3 : m === 'schneemann' ? 2.4 : m === 'stehtisch' ? 1.3 : 4.4 + r() * 0.6;
+        merke(px, pz, rad);
+        setze(m, { x: px, y: pz, boden: -0.05, mass: hoch, dreh: zu(CHRISTBAUM.x - px, CHRISTBAUM.z - pz) });
       }
     }
   }

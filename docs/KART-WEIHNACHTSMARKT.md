@@ -67,6 +67,11 @@ in der Gasse.
 `_fern`, `_hd`). Liste und Prompts: `entwuerfe/kartrennen/tripo/markt/`
 (`liste.txt`, `auftraege.txt`, `modelle.txt`).
 
+Größen: Handy 150–630 kB, `_fern` 95–185 kB, `_hd` 0,44–1,9 MB je Modell.
+Der Christbaum hat keine `_fern`-Fassung (einzeln, von überall zu sehen —
+die Fernfassung wirkte wie zerknülltes Papier). Ladeliste: 111 Dateien je
+Stufe, Handy rund 35 MB (Sofie 56 MB).
+
 **Falle:** Tripo liefert die GLB seit Dezember mit
 `EXT_meshopt_compression`, das Blenders Importer nicht kennt.
 `export3.sh` entpackt darum vorher mit `tripo/skripte/entpacken.mjs`.
@@ -88,6 +93,16 @@ Sitzungen parallel malen — einmal landete ein Fisch-Kart als Pyramide.
 `CUP_ZWEI = ['sofie', 'weihnachtsmarkt']` steht in `game-kart/src/partie.ts`,
 kommt aber erst mit der vierten Strecke nach `CUPS` (Robins Regel: kein Pokal
 unter vier Strecken). BroRemote kennt die Strecke wie Sofie noch nicht.
+
+**Falle:** Punktwolken (`PointsMaterial`) ohne `map` zeichnet WebGL als
+Quadrate — die Lichterketten hingen in der ersten Probe als helle Kästen über
+der Gasse. Lichterketten und Schnee nehmen darum `rundVerlauf` aus
+`Abendlicht.tsx`.
+
+**Eisplatz:** rund 190 × 220 m, die Strecke streift nur die Ostseite. Der
+Rest ist ein Budendorf (Buden zum Christbaum gedreht, Tannen, Schneemänner,
+Stehtische) mit 7 m Abstand zur Fahrbahn. Das Lebkuchenhaus hat innen eine
+Decke in Traufhöhe; ohne sie las sich die weiße Dachunterseite wie Himmel.
 
 ## 7. Offen
 
