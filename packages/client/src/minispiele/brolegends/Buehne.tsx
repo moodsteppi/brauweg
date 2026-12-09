@@ -12,7 +12,8 @@ import { CanvasTexture, Color, NeutralToneMapping, SRGBColorSpace, Vector3 } fro
 
 import { BILD_X, BILD_Z, maleKarte } from './kern/kartenbild';
 import type { Welt } from './kern/welt';
-import { Balken, Bauten, Monsterschar, Pinguine, Vasallen } from './buehne/Einheiten';
+import { Balken, Bauten, Monsterschar, Pinguine } from './buehne/Einheiten';
+import { Vasallen } from './buehne/Vasallen';
 import { Kulisse } from './buehne/Kulisse';
 import { Nebel, Wachposten } from './buehne/Sicht';
 import { setzeZuschauer } from './buehne/sichtbar';
@@ -21,7 +22,7 @@ import { bebenJetzt } from './buehne/vorrat';
 import { Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
 import { Zauber } from './buehne/Zauber';
 import { Zustandsschilder } from './buehne/Zustandsschilder';
-import type { Zielhilfe } from './zielhilfe';
+import type { Mausbefehl, Zielhilfe } from './zielhilfe';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -33,13 +34,26 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
   const kamera = useThree((s) => s.camera);
   const groesse = useThree((s) => s.size);
   const erst = useRef(true);
+  const dom = useThree((s) => s.gl.domElement);
+  // Mausrad (Rechner): näher heran oder weiter weg. 1 ist die gewohnte Entfernung.
+  const zoom = useRef(1);
+  const zoomJetzt = useRef(1);
+  useEffect(() => {
+    const rad = (e: WheelEvent): void => {
+      e.preventDefault();
+      zoom.current = Math.max(0.6, Math.min(1.2, zoom.current * Math.exp(e.deltaY * 0.0012)));
+    };
+    dom.addEventListener('wheel', rad, { passive: false });
+    return () => dom.removeEventListener('wheel', rad);
+  }, [dom]);
   useFrame((_, dt) => {
     const h = welt.current.helden[ich]!;
     const vor = h.team === 0 ? 1 : -1;
     // Im Querformat (Rechner) näher heran: Dort ist das Bild breit genug.
     const hochkant = groesse.height > groesse.width;
-    const hoch = hochkant ? 30 : 22;
-    const zurueck = hochkant ? 15 : 13;
+    zoomJetzt.current += (zoom.current - zoomJetzt.current) * Math.min(1, dt * 10);
+    const hoch = (hochkant ? 30 : 22) * zoomJetzt.current;
+    const zurueck = (hochkant ? 15 : 13) * zoomJetzt.current;
     const x = Math.max(-17, Math.min(17, h.x));
     ort.set(x, hoch, h.z - vor * zurueck);
     blick.set(x, 0, h.z + vor * (hochkant ? 5 : 2));
@@ -60,7 +74,7 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
 }
 
 /** Boden: das gemalte Kartenbild auf einer Fläche. Ein Tipp darauf geht als Weltpunkt an den Bildschirm. */
-function Boden({ onBoden }: { onBoden: (x: number, z: number) => void }): React.JSX.Element {
+function Boden({ onBoden }: { onBoden: (x: number, z: number, taste: number, maus: boolean) => void }): React.JSX.Element {
   const textur = useMemo(() => {
     const c = document.createElement('canvas');
     maleKarte(c, 1024, 2048);
@@ -76,7 +90,7 @@ function Boden({ onBoden }: { onBoden: (x: number, z: number) => void }): React.
         rotation-x={-Math.PI / 2}
         onPointerDown={(e) => {
           e.stopPropagation();
-          onBoden(e.point.x, e.point.z);
+          onBoden(e.point.x, e.point.z, e.button, e.pointerType === 'mouse');
         }}
       >
         <planeGeometry args={[BILD_X * 2, BILD_Z * 2]} />
@@ -84,6 +98,35 @@ function Boden({ onBoden }: { onBoden: (x: number, z: number) => void }): React.
       </mesh>
     </>
   );
+}
+
+/**
+ * Wo der Mauszeiger auf den Boden trifft — in jedem Bild neu gerechnet, denn die Kamera fährt mit dem Pinguin
+ * mit, auch wenn die Maus still liegt. Der Bildschirm zielt damit (Q, E, R) und lenkt bei gehaltener rechter Taste.
+ */
+function Mauszeiger({ maus }: { maus: React.RefObject<Mausbefehl> }): null {
+  const strahl = useThree((s) => s.raycaster);
+  const kamera = useThree((s) => s.camera);
+  const zeiger = useThree((s) => s.pointer);
+  const dom = useThree((s) => s.gl.domElement);
+  useEffect(() => {
+    const bewegt = (e: PointerEvent): void => {
+      if (e.pointerType === 'mouse') maus.current.da = true;
+    };
+    dom.addEventListener('pointermove', bewegt);
+    return () => dom.removeEventListener('pointermove', bewegt);
+  }, [dom, maus]);
+  useFrame(() => {
+    const m = maus.current;
+    if (!m.da) return;
+    strahl.setFromCamera(zeiger, kamera);
+    const r = strahl.ray;
+    if (r.direction.y > -1e-4) return;
+    const t = -r.origin.y / r.direction.y;
+    m.mx = r.origin.x + r.direction.x * t;
+    m.mz = r.origin.z + r.direction.z * t;
+  }, -2);
+  return null;
 }
 
 /** Meldet einmal, sobald das erste Bild gezeichnet ist — vorher bleibt „Bereit“ gesperrt. */
@@ -101,13 +144,15 @@ export function Buehne({
   welt,
   ich,
   zielhilfe,
+  maus,
   onBoden,
   onGeladen,
 }: {
   welt: WeltRef;
   ich: number;
   zielhilfe: React.RefObject<Zielhilfe>;
-  onBoden: (x: number, z: number) => void;
+  maus: React.RefObject<Mausbefehl>;
+  onBoden: (x: number, z: number, taste: number, maus: boolean) => void;
   onGeladen?: () => void;
 }): React.JSX.Element {
   const himmel = useMemo(() => new Color('#1d5f8f'), []);
@@ -127,6 +172,7 @@ export function Buehne({
       <hemisphereLight args={['#ffffff', '#9db8d0', 1.5]} />
       <directionalLight position={[20, 40, -10]} intensity={1.6} color="#fff4e0" />
       <Kamera welt={welt} ich={ich} />
+      <Mauszeiger maus={maus} />
       <Boden onBoden={onBoden} />
       <Kulisse />
       <Bauten welt={welt} />
@@ -139,7 +185,7 @@ export function Buehne({
       <Wachposten welt={welt} />
       <Kombomarken welt={welt} />
       <Geschosse welt={welt} />
-      <Zielzeichen welt={welt} ich={ich} zielhilfe={zielhilfe} />
+      <Zielzeichen welt={welt} ich={ich} zielhilfe={zielhilfe} maus={maus} />
       <Ereignisse welt={welt} ich={ich} />
       <Zauber welt={welt} ich={ich} />
       <Funken welt={welt} />

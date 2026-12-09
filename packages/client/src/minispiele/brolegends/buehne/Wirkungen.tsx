@@ -13,7 +13,7 @@ import { FAEHIGKEITEN, ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { abstand } from '../kern/karte';
 import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
 import { klang } from '../klang';
-import { TEAMFARBE, type Zielhilfe } from '../zielhilfe';
+import { TEAMFARBE, type Mausbefehl, type Zielhilfe } from '../zielhilfe';
 import { zeige } from './sichtbar';
 import { zauberbild } from './zauberbilder';
 
@@ -579,8 +579,11 @@ const MARKEN_MAX = 40;
  * antippbaren Gegnern (Einheit). Dazu immer die Marke unter dem Ziel des
  * Grundangriffs und der Schussring eines nahen Gegnerturms.
  */
-export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: number; zielhilfe: React.RefObject<Zielhilfe> }): React.JSX.Element {
+export function Zielzeichen({ welt, ich, zielhilfe, maus }: { welt: WeltRef; ich: number; zielhilfe: React.RefObject<Zielhilfe>; maus: React.RefObject<Mausbefehl> }): React.JSX.Element {
   const ring = useRef<Mesh>(null);
+  const laufmarke = useRef<Group>(null);
+  const laufNr = useRef(0);
+  const laufSeit = useRef(0);
   const pfeil = useRef<Mesh>(null);
   const feld = useRef<Mesh>(null);
   const mauer = useRef<Mesh>(null);
@@ -647,8 +650,25 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
+    // Laufziel der Maus: Ein Ring zieht sich beim Klick zusammen und bleibt dann klein stehen, bis der Pinguin da ist.
+    const b = maus.current;
+    if (laufmarke.current) {
+      if (b.nr !== laufNr.current) {
+        laufNr.current = b.nr;
+        laufSeit.current = s.clock.elapsedTime;
+      }
+      const an2 = b.art === 'ort' && !h.tot;
+      laufmarke.current.visible = an2;
+      if (an2) {
+        const t = Math.min(1, (s.clock.elapsedTime - laufSeit.current) / 0.28);
+        laufmarke.current.position.set(b.x, 0.12, b.z);
+        laufmarke.current.scale.setScalar(2.6 - 1.3 * t + Math.sin(s.clock.elapsedTime * 6) * 0.06);
+        laufmarke.current.rotation.y = s.clock.elapsedTime * 1.5;
+      }
+    }
     if (angriff.current) {
-      const e = h.tot ? null : einheit(w, h.ziel);
+      // Das Ziel, auf das gerade geschossen wird — oder das, dem der Pinguin per Mausklick nachläuft.
+      const e = h.tot ? null : (einheit(w, h.ziel) ?? (b.art === 'ziel' ? einheit(w, b.id) : null));
       angriff.current.visible = !!e && !e.tot;
       if (e) {
         angriff.current.position.set(e.x, 0.12, e.z);
@@ -691,6 +711,16 @@ export function Zielzeichen({ welt, ich, zielhilfe }: { welt: WeltRef; ich: numb
         <ringGeometry args={[0.85, 1, 24, 1, 0, Math.PI * 1.5]} />
         <meshBasicMaterial color="#ff4d3d" transparent opacity={0.9} depthWrite={false} />
       </mesh>
+      <group ref={laufmarke} visible={false}>
+        <mesh rotation-x={-Math.PI / 2} renderOrder={4}>
+          <ringGeometry args={[0.52, 0.66, 4, 1]} />
+          <meshBasicMaterial color="#7dffb0" transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+        <mesh rotation-x={-Math.PI / 2} renderOrder={4}>
+          <circleGeometry args={[0.16, 16]} />
+          <meshBasicMaterial color="#eafff2" transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+      </group>
       <mesh ref={turm} rotation-x={-Math.PI / 2} visible={false} renderOrder={3}>
         <ringGeometry args={[8.35, 8.5, 80]} />
         <meshBasicMaterial color="#ff4d3d" transparent opacity={0.55} depthWrite={false} />
