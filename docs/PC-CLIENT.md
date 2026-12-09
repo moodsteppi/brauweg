@@ -157,7 +157,7 @@ Robin hat am 09.12.2026 entschieden: **Alles quer, im Client und auf der Webseit
 **Was es zeigt** (`screens/pc-rahmen.css`, `HubRahmen.tsx`):
 - **Leiste oben:** Start als goldener Knopf, dann die Reiter, rechts Geld und Spieler. Im Browser unter Windows steht dort auch der Knopf „Für Windows“ mit dem Download.
 - **Freundesleiste rechts** (`PcFreundesleiste.tsx`): Freunde und Clan mit Status und „Einladen“, dazu der Clanchat. Sie fragt `/gruppe` nur alle 10 Sekunden ab; der Start fragt ohnehin alle 2.
-- **Start:** Toms dreispaltige Lobby (`hub-breit.css`, 08.12.2026) läuft darin unverändert weiter.
+- **Start:** Toms dreispaltige Lobby (`hub-breit.css`, 08.12.2026) läuft darin weiter. Seit dem 09.12.2026 steht sie in einem breiten Raum statt zwischen zwei weichgezeichneten Rändern: `start/gruppe/buehne-regal(-weihnacht)-quer.webp` (2676 × 1544) ist dieselbe Stube, nach links und rechts weitergemalt (Codex, Bildgenerator). In der Mitte steht das Hochformatbild pixelgleich, darum zeichnet die Bühne das breite Bild im selben Maßstab, und Pinguin, Plus und Kisten bleiben auf ihren Plätzen. Originale, Aufträge und das Montageskript liegen in `brauweg-art/start-quer/`. **Ändert sich `buehne-regal(-weihnacht).webp`, muss die Querfassung neu montiert werden**, sonst sitzt die Mitte nicht mehr pixelgleich und man sieht eine Naht.
 - **Shop, Sammlung, Profil:** 76rem breit, in zwei Spalten. Im Querformat rollt dafür die ganze Seite statt der inneren Rolle.
 - **Clan:** das Wappen steht links, der Inhalt rechts.
 - **Spielmodus wählen:** breites Blatt mit sechs Spielen je Zeile.
