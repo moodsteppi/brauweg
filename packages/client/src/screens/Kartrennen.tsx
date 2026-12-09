@@ -39,7 +39,7 @@ import { streckeAus } from '../minispiele/kart/streckewunsch';
 import { kartVorladen } from '../minispiele/kart/vorladen';
 import stil from '../minispiele/kart/kart.module.css';
 
-const ProbeKart = lazy(() => import('../minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+const Allein = lazy(() => import('../minispiele/kart/Allein').then((m) => ({ default: m.Allein })));
 const Zeitfahren = lazy(() => import('../minispiele/kart/Zeitfahren').then((m) => ({ default: m.Zeitfahren })));
 
 const BANNER = '/hub/banner-kart.webp';
@@ -75,7 +75,7 @@ export function Kartrennen({ startTisch = null, onBack, kontoId }: { startTisch?
   if (allein)
     return (
       <Suspense fallback={<Laden />}>
-        <ProbeKart onZurueck={() => setAllein(false)} />
+        <Allein onZurueck={() => setAllein(false)} />
       </Suspense>
     );
   if (zeitfahren)
@@ -152,7 +152,7 @@ function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void
         <div className={stil.menue}>
           <button type="button" data-einstieg="allein" disabled={gesperrt} onClick={onAllein}>
             Allein gegen Bots
-            <small>Kalle, Fiete und Ida warten schon</small>
+            <small>Pokale mit Sternen oder ein Rennen auf jeder Strecke</small>
           </button>
           <button type="button" data-einstieg="zeitfahren" disabled={gesperrt} onClick={onZeitfahren}>
             Zeitfahren

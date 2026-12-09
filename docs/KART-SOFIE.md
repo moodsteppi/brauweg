@@ -118,7 +118,7 @@ Die Tierarten im Tiermedizin-Studium sind auch Hoftiere. Sie stehen alle auf dem
 
 ## 7. Bestellliste Tripo
 
-Kosten je Modell: Schätzung 50–80 Credits (HD, detailliert, 4K-Textur). **Die erste Bestellung misst den echten Preis**, dann wird die Liste darauf skaliert.
+Kosten je Modell: Schätzung 50–80 Credits (HD, detailliert, 4K-Textur). **Die erste Bestellung misst den echten Preis**, dann wird die Liste darauf skaliert. **Gemessen am 09.12.2026** (Tripo-Verbrauchsübersicht, Weihnachtsmarkt-Aufträge HD v3.1): 45 Credits je Modell, aufgeteilt in Modell 30, Textur „detailed“ 10 und PBR 5. Ohne PBR sind es 40. Abgelehnte Aufträge (`concurrency_limit`) kosten nichts.
 
 **Gebäude und große Teile (12):**
 

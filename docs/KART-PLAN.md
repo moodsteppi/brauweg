@@ -165,7 +165,10 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 ## 5. Spielarten
 
 1. **Online-Rennen:** Gruppe von der Startseite oder Suche. Bis zu 8 Fahrer, Bots füllen auf. Das ist der Standard, wie bei Golf.
-2. **Pokal:** 4 Rennen mit Punkten (10-8-6-5-4-3-2-1), Siegerpodest und Trophäen. Allein gegen Bots oder online.
+2. **Pokal:** Rennen nacheinander mit Punkten (15-12-10-9-8-7-6-5), Siegerpodest und Trophäen. Allein gegen Bots oder online.
+   - **Allein mit Sternen** (seit 09.12.2026): „Allein gegen Bots“ öffnet erst eine Wahl, Pokal oder Einzelrennen auf jeder Strecke (`Allein.tsx`). Ein Pokal fährt seine Strecken nacheinander gegen dieselben Bots, nach jedem Rennen die Zwischenwertung. Am Ende gibt es Sterne: 3 für Platz 1, 2 für Platz 2, 1 für Platz 3. Je Pokal bleibt das Beste, im Gerät; dazu eine Krone für Gold gegen schwere Bots (`pokal.ts`). Die Bot-Stärke gilt ab dem ersten Rennen für den ganzen Pokal.
+   - **Freischaltung:** Den nächsten Pokal gibt es allein erst mit einem Stern im vorigen (Stern-Cup nach dem Bro-Cup, ein Cup 3 hängt sich hinten an). Einzelrennen, Zeitfahren und alles online bleiben immer offen.
+   - Strecken und Punkte stehen im Modul; `pokal.test.ts` hält die Abschrift gegen `CUPS`/`CUP_PUNKTE`.
 3. **Zeitfahren** (seit 09.12.2026, eigener Menüeintrag): allein, ohne Item-Würfel, drei Runden. Dazu fährt ein **Geist** der eigenen Bestzeit mit, gespeichert je Strecke im Gerät (`geist.ts`, `Zeitfahren.tsx`). Das Rundenband zeigt den Abstand zum Geist an der Linie. Eine Bestenliste über den Server fehlt noch.
 4. *(später)* **Schneeballschlacht-Arena:** Kampfmodus.
 
