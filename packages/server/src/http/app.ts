@@ -63,6 +63,7 @@ import { buildingRouten } from './building-routen.js';
 import { flyingbroRouten } from './flyingbro-routen.js';
 import { manufakturRouten } from './manufaktur-routen.js';
 import { brosiedlerRouten } from './brosiedler-routen.js';
+import { kartPokalRouten } from './kart-pokal-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
 import { statistikRouten } from './statistik-routen.js';
@@ -1104,6 +1105,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Brosiedler: nur die Sicherung der Spielstände, gerechnet wird auf dem Gerät.
   brosiedlerRouten(app, {
+    db: deps.db,
+    requireAccount,
+    limitSchreiben: LIMIT_SCHREIBEN,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+  });
+
+  // Kartrennen allein: Sterne und Kronen der Pokale am Konto, gefahren wird auf dem Gerät.
+  kartPokalRouten(app, {
     db: deps.db,
     requireAccount,
     limitSchreiben: LIMIT_SCHREIBEN,

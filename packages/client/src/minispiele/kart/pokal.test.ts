@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CUP_PUNKTE, CUPS } from '@brauweg/game-kart';
 
-import { POKALE, POKAL_PUNKTE, pokalEintragen, pokalFolge, pokalFrei, pokalStand, sterneGesamt } from './pokal';
+import { POKALE, POKAL_PUNKTE, pokaleAbgleichen, pokalEintragen, pokalFolge, pokalFrei, pokalStand, setzePokalLeitung, sterneGesamt, zusammenfuehren } from './pokal';
 import { STRECKEN } from './strecken';
 
 class Ablage {
@@ -19,8 +19,35 @@ class Ablage {
 }
 
 describe('Pokale allein', () => {
+  /** Das Konto am Server, wie `/api/kart/pokale` es führt: nur nach oben. */
+  let konto: Record<string, { sterne: number; krone: boolean }> = {};
   beforeEach(() => {
     (globalThis as { localStorage?: unknown }).localStorage = new Ablage();
+    konto = {};
+    setzePokalLeitung({
+      holen: async () => ({ pokale: { ...konto } }),
+      melden: async (p) => {
+        konto = zusammenfuehren(konto, p);
+        return { pokale: { ...konto } };
+      },
+    });
+  });
+
+  it('gleicht Gerät und Konto nach oben ab: Konto aufs neue Gerät, Gerät ans Konto', async () => {
+    // Am Handy freigefahren: Das neue Gerät kennt nichts, das Konto zwei Sterne im Bro-Cup.
+    konto = { bro: { sterne: 2, krone: false } };
+    expect(pokalFrei('stern')).toBe(false);
+    expect(await pokaleAbgleichen()).toBe(true);
+    expect(pokalFrei('stern')).toBe(true);
+    // Offline gefahren: Das Gerät hat mehr; der Abgleich meldet es, ohne am Gerät etwas zu ändern.
+    pokalEintragen('stern', 1, 'schwer');
+    konto = { bro: { sterne: 2, krone: false } };
+    expect(await pokaleAbgleichen()).toBe(false);
+    expect(konto.stern).toEqual({ sterne: 3, krone: true });
+    // Ohne Netz bleibt es beim Gerätestand.
+    setzePokalLeitung({ holen: () => Promise.reject(new Error('offline')), melden: () => Promise.reject(new Error('offline')) });
+    expect(await pokaleAbgleichen()).toBe(false);
+    expect(pokalStand('stern').sterne).toBe(3);
   });
 
   it('sind dieselben wie im Modul, mit denselben Punkten, und jede Strecke gibt es', () => {
