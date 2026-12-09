@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHubWischen } from './hub-wischen';
 import type { Me } from '../api';
 import { mitEdelsteinen, serverAdresse } from '../laufzeit';
@@ -95,6 +95,17 @@ export function NeuerRahmen<T extends Reiter>({
   // Leiste über allen Reitern, rechts die Freundesleiste. Der Kopf zieht dann
   // nicht mehr mit dem Start zur Seite — er gehört zu jedem Reiter.
   const breit = useBreit();
+  // Im Querformat bekommt das Hub seinen eigenen Zoom (index.html); Spiele
+  // und Tische behalten den der Handyspalte. Darum meldet es sich an und ab.
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('hub-offen');
+    window.dispatchEvent(new Event('brauweg:zoom'));
+    return () => {
+      html.classList.remove('hub-offen');
+      window.dispatchEvent(new Event('brauweg:zoom'));
+    };
+  }, []);
   // Neu Gewonnenes fliegt in den Kopf, sobald der Start zu sehen ist (Zuflug.tsx).
   const { anzeige, ebene: zuflug } = useZuflug({ trophaeen: trophies, muenzen: me.coins, edelsteine: me.gems }, tab === 'spielen', me.id);
   const kopf = (

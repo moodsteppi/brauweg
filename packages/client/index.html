@@ -85,7 +85,10 @@
             // Querformat: Entworfen ist es fuer 1600 x 900. Groessere Fenster
             // vergroessern, damit auf 1440p nicht alles klein in der Ecke steht;
             // verkleinert wird nie, und die Breite bleibt mindestens 1280.
-            if (html.classList.contains('hub-breit') && window.innerWidth >= 1100 && window.innerWidth > window.innerHeight) {
+            // Nur solange das Hub offen ist (html.hub-offen, HubRahmen.tsx):
+            // Spiele und Tische sind noch als Handyspalte gebaut und brauchen
+            // weiter deren Zoom, sonst fehlt ihnen unten ein Stueck.
+            if (html.classList.contains('hub-breit') && html.classList.contains('hub-offen') && window.innerWidth >= 1100 && window.innerWidth > window.innerHeight) {
               faktor = Math.max(1, Math.min(1.8, window.innerHeight / 900, window.innerWidth / 1280));
             }
             faktor = Math.floor(faktor * 100) / 100;
@@ -100,6 +103,8 @@
         }
         anpassen();
         window.addEventListener('resize', anpassen);
+        // Das Hub meldet sich beim Oeffnen und Schliessen (HubRahmen.tsx).
+        window.addEventListener('brauweg:zoom', anpassen);
       })();
     </script>
     <meta name="theme-color" content="#1a3f7a" />
