@@ -244,4 +244,6 @@ export default {
   'error.angebotUnbekannt': 'This offer does not exist.',
   'error.angebotSchonGekauft': 'You already bought this bundle.',
   'error.startgeschenkSchonGeholt': 'You already claimed your welcome gift.',
+  // PC-Client (server/src/http/pc-anmeldung-routen.ts): Code älter als 5 Minuten, schon benutzt oder falsches Geheimnis.
+  'error.pcAnmeldungAbgelaufen': 'The sign-in expired. Please click “Sign in with Google or Apple” in the client again.',
 } satisfies Woerterbuch;

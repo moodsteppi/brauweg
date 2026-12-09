@@ -259,4 +259,6 @@ export default {
   'error.angebotUnbekannt': 'Dieses Angebot gibt es nicht.',
   'error.angebotSchonGekauft': 'Das Paket hast du schon.',
   'error.startgeschenkSchonGeholt': 'Dein Startgeschenk hast du schon abgeholt.',
+  // PC-Client (server/src/http/pc-anmeldung-routen.ts): Code älter als 5 Minuten, schon benutzt oder falsches Geheimnis.
+  'error.pcAnmeldungAbgelaufen': 'Die Anmeldung ist abgelaufen. Bitte im Client noch einmal auf „Mit Google oder Apple anmelden“ tippen.',
 } satisfies Woerterbuch;
