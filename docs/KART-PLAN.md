@@ -131,6 +131,12 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
 
 7. **Weihnachtsmarkt** (Robins Wahl, 09.12.2026; zweite Strecke für Pokal Zwei, gebaut). Verschneite Altstadt bei Abendlicht, Fahrt durch eine sich drehende Weihnachtspyramide, Lebkuchenhaus-Tunnel, zugefrorener Marktplatz als Rutschfläche (neue Abschnittsart `eis`), Glühweingassen, Abkürzung über die Dächer; Bot-Runde ≈ 85 s. Bauplan und Stand: `docs/KART-WEIHNACHTSMARKT.md`, Welt `buehne/Marktwelt.tsx`.
 
+**Wasserstrecke** (Robin, 09.12.2026: „Gleiter-Abschnitte an großen Schanzen und Wasserstrecken mit Propeller“). Gleitabschnitte gab es schon auf Burghof, Wolkeninsel, Piratenbucht und Sofie. Neu ist die Abschnittsart `unterwasser`, eine Sandpiste unter der Wasserlinie. In der Piratenbucht führt der Gleitflug vom Steg jetzt hinab in die Bucht, und über den Meeresgrund geht es an Riffelsen, Wrack, Anker und Truhe vorbei die Sandrampe hinauf zum Strand. Im Autopiloten sind das knapp 3 s unter Wasser. Der Aufwind ist dafür raus, weil er das Kart auf 16 m trug und es über den Tauchgang hinwegsegelte.
+   - **Physik:** `Kart.tauchen`, sobald das Kart in `unterwasser` unter der Wasserlinie ist. Die Schwere sinkt dann auf 38 %, Sprünge schweben also, und das Höchsttempo auf 92 %; Schub bleibt Schub. Die Notbremse misst unter Wasser an der Fahrbahn statt an der Wasserlinie, damit die Rettungsmöwe nicht kommt.
+   - **Bild:** Propeller am Heck mit Blasen statt Auspuffflamme, Spritzer an der Wasserlinie, Seegras, Korallen und aufsteigende Blasen (`buehne/Riff.tsx`). Taucht die Kamera, wird der Dunst kurz und blaugrün (`Unterwasserdunst`). Über der Anzeige liegt dann ein Schimmer mit wanderndem Lichtnetz (`.unterwasser`), und die Wasserfläche ist von unten sichtbar.
+   - **Online:** Das Merkerbit 32 im Flaggenfeld funkt den Tauchzustand mit.
+   - **Tests:** `wasser.test.ts`.
+
 **Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei ist der **Stern-Cup** (`stern` in `CUPS`, `game-kart/src/partie.ts`): seit dem 09.12.2026 mit zwei Rennen, Sofie und Weihnachtsmarkt (Robin: „dann hat er erstmal nur 2 Strecken“), jede neue Welt hängt sich hinten an. Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
 
 ## 4. Items (eigene, seit 09.12.2026 zwölf)
@@ -160,7 +166,7 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 
 1. **Online-Rennen:** Gruppe von der Startseite oder Suche. Bis zu 8 Fahrer, Bots füllen auf. Das ist der Standard, wie bei Golf.
 2. **Pokal:** 4 Rennen mit Punkten (10-8-6-5-4-3-2-1), Siegerpodest und Trophäen. Allein gegen Bots oder online.
-3. **Zeitfahren:** allein, mit drei Fischraketen. Dazu ein **Geist** der eigenen Bestzeit und Bestenliste je Strecke.
+3. **Zeitfahren** (seit 09.12.2026, eigener Menüeintrag): allein, ohne Item-Würfel, drei Runden. Dazu fährt ein **Geist** der eigenen Bestzeit mit, gespeichert je Strecke im Gerät (`geist.ts`, `Zeitfahren.tsx`). Das Rundenband zeigt den Abstand zum Geist an der Linie. Eine Bestenliste über den Server fehlt noch.
 4. *(später)* **Schneeballschlacht-Arena:** Kampfmodus.
 
 ## 6. Fahrer und Karts

@@ -17,6 +17,7 @@
  */
 
 import { botWahl, fahrwerte, STANDARD_WAHL, type Teilwahl } from './baukasten';
+import { type Aufnahme, aufnehmen, type Geistspur, neueAufnahme } from './geist';
 import { fassStapel, hindernisStand, trifft } from './hindernisse';
 import { type Geschoss, type Item, type Itemstand, botItemWahl, itemGeben, itemsSchritt, kreiselWerfen, leererItemstand, zuenden as itemZuenden } from './items';
 import { BOT_STIL, type BotStufe, type Eingabe, KART_HALB, KART_MASS, type Kart, botEingabe, fahrLage, rangfolge, schritt, startKart, winkelDiff } from './physik';
@@ -94,6 +95,10 @@ export interface Rennen {
    * aus `rennenSchritt` — so bleiben Allein und Online unverändert.
    */
   eingaben?: (Handeingabe | undefined)[];
+  /** Zeitfahren: die eigene Fahrt, zehnmal je Sekunde aufgenommen (geist.ts). */
+  aufnahme?: Aufnahme;
+  /** Zeitfahren: der Geist der Bestzeit, der durchsichtig mitfährt. */
+  geist?: Geistspur;
 }
 
 /** Eingabe eines Menschen am geteilten Bildschirm; `zuenden` ist eine Flanke und wird nach dem Takt gelöscht. */
@@ -274,6 +279,19 @@ export function botStaerkeSetzen(r: Rennen, bots: BotWahl): void {
     f.kart.motor = BOT_STIL[stufe].motor;
     n += 1;
   }
+}
+
+/**
+ * Zeitfahren (09.12.2026): allein auf der Strecke, ohne Würfel und Bots, gegen die Uhr und den eigenen Geist.
+ * Das Kart steht auf dem vordersten Startplatz.
+ */
+export function zeitfahrRennen(strecke: Strecke, name = 'Du', farbe = '#3d9a4a', autopilot = false, figur = 'basis', teile: Teilwahl = STANDARD_WAHL, geist: Geistspur | null = null): Rennen {
+  const ich = neuerFahrer(name, farbe, figur, autopilot, 0.8, startKart(strecke, 0, 1, fahrwerte(teile)), teile);
+  if (autopilot) ich.startDruck = -0.3;
+  const r: Rennen = { strecke, fahrer: [ich], wuerfel: [], geschosse: [], zeit: -COUNTDOWN, ich: 0, aufnahme: neueAufnahme() };
+  if (geist) r.geist = geist;
+  figurenVerteilen(r, figur);
+  return r;
 }
 
 function ansagen(f: Fahrer, text: string): void {
@@ -644,6 +662,7 @@ export function rennenSchritt(r: Rennen, eingabe: Eingabe, zuenden: boolean, dt:
       if (!fb.fern) kb.tempo = kb.tempo * 0.85 + mittel * 0.15;
     }
   }
+  if (r.aufnahme) aufnehmen(r.aufnahme, ich.kart, r.zeit, r.strecke);
   r.netz?.nachher(r);
 }
 
