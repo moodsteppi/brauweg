@@ -135,8 +135,44 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Grundangriffe +25 %. Über markierten Vasallen schwebt ein farbiger Kristall.
 - **Vasallen** sind kleine Pinguinritter in den Farben des alten Icons, der
   eigene Pinguin ein Champion-Ritter mit Helm, Federbusch und Umhang.
+  Seit dem 09.12.2026 (Tom: „richtige Pinguine … richtige Ritter, noch viel
+  besser animiert") stehen sie in `buehne/Vasallen.tsx`: Rumpf, Kopf, weißer
+  Bauch, Gesicht mit Augen und Schnabel, Flossen und Füße, dazu Helm mit
+  Nasenschutz und Helmbusch, Umhang, Schwert und Rundschild (Nahkämpfer),
+  Lanze mit Wimpel (Fernkämpfer) oder Kanonenrohr (Belagerer). Sie watscheln
+  im Takt der gelaufenen Strecke, holen zum Schlag aus, wachsen aus dem Boden
+  und kippen um, wenn sie fallen. Alles Instanznetze, neun Zeichenaufrufe.
 - **Runde:** 5–8 Minuten sind das Ziel. Zwei Bots gegeneinander brauchen im
   Mittel rund zehn (gemessen über acht Saaten, 08.12.2026).
+
+## Am Rechner: Maus und Tastatur (Tom, 09.12.2026)
+
+Wer eine Maus hat (`(hover: hover) and (pointer: fine)`, `rechner.ts`),
+bekommt eine andere Bedienung; am Handy ändert sich nichts.
+
+| Eingabe | Wirkung |
+| --- | --- |
+| W A S D / Pfeile | laufen — und jeden Mausbefehl abbrechen |
+| Rechtsklick auf den Boden | dorthin laufen, mit Wegsuche um Felsen und Türme; gehalten folgt der Pinguin dem Zeiger |
+| Linksklick auf Vasall, Monster, Gegner, Turm | anvisieren: Er läuft in Reichweite und greift an, bis das Ziel fällt oder außer Sicht ist (Rechtsklick auf einen Gegner tut dasselbe) |
+| Q · E · R (oder 1 · 2 · 3) | Fähigkeit bereit machen; die Zielhilfe folgt dem Mauszeiger, Linksklick wirft. Noch einmal dieselbe Taste wirft sofort |
+| Shift + Q/E/R | einen Punkt auf diesen Platz setzen |
+| 4 | Wachposten bereit machen, Linksklick stellt ihn |
+| B · P · I | Händler · Magierkarte · Infokarte |
+| Esc / Rechtsklick beim Zielen | abbrechen |
+| Leertaste (halten) | dem nächsten Gegner nachsetzen, wie der rote Knopf am Handy |
+| Mausrad | Kamera näher oder weiter |
+
+- Der Kern kennt weiterhin nur `eingabe` (Laufrichtung, Ziel). Den
+  Mausbefehl setzt `folgeMaus` in `Spielbild.tsx` in Laufrichtung um — so
+  geht dasselbe allein, als Gastgeber und als Gast, ohne neuen Funk.
+- Die Wegsuche für den Klick ist die des Bots (`kern/pfad.ts`), mit
+  `mitBauten`: Für die Maus versperren auch Türme und Nexus die gerade Bahn.
+  `freierPunkt` legt einen Klick in einen Felsen auf die nächste freie Stelle.
+- Stick und Angriffsknopf fallen weg; die Fähigkeiten stehen als Leiste unten
+  in der Mitte, mit ihren Tasten. Händler und Magierkarte sind Tafeln in der
+  Mitte, die alles auf einmal zeigen, mit ausführlichem Text (`breit` in
+  `Magie.tsx`, `wozu` in `kern/laden.ts`).
 
 ## Wo was liegt
 

@@ -1090,3 +1090,106 @@
 .infospalte {
   background: linear-gradient(rgba(60, 40, 120, 0.5), rgba(20, 14, 50, 0.65));
 }
+
+/*
+ * ---- Am Rechner (Tom, 09.12.2026): Maus und Tastatur ----
+ * Stick und Angriffsknopf fallen weg (WASD, Klicks). Die Fähigkeiten rücken als Leiste unten in die Mitte über
+ * die Lebensleiste, in Tastenreihenfolge Q · E · R, daneben Magierkarte, Wachposten und Händler mit ihren Tasten.
+ */
+.taste {
+  position: absolute;
+  left: -6px;
+  top: -8px;
+  z-index: 1;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1.5px solid #f2c55c;
+  background: #140e33;
+  color: #fff4cf;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.spiel[data-rechner] .stickfeld,
+.spiel[data-rechner] .stick,
+.spiel[data-rechner] .angriff {
+  display: none;
+}
+.spiel[data-rechner] .plaetze {
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  gap: 22px;
+}
+.spiel[data-rechner] .platz {
+  margin: 0;
+}
+.spiel[data-rechner] .knopf {
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.spiel[data-rechner] .knopf[data-platz='2'] {
+  width: 70px;
+  height: 70px;
+}
+.spiel[data-rechner] .abkling {
+  border-radius: 14px;
+}
+.spiel[data-rechner] .plus {
+  left: 50%;
+  top: -40px;
+  margin-left: -16px;
+  cursor: pointer;
+}
+.spiel[data-rechner] .leben {
+  width: 420px;
+}
+.spiel[data-rechner] .pfadknopf,
+.spiel[data-rechner] .ladenknopf,
+.spiel[data-rechner] .postenknopf {
+  top: auto;
+  left: 50%;
+  bottom: 86px;
+  padding: 9px 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.spiel[data-rechner] .pfadknopf {
+  transform: translateX(calc(-100% - 150px));
+}
+.spiel[data-rechner] .ladenknopf {
+  transform: translateX(150px);
+}
+.spiel[data-rechner] .postenknopf {
+  transform: translateX(260px);
+}
+.spiel[data-rechner] .postenknopf[data-an] {
+  box-shadow: 0 0 18px #ffe27a;
+}
+.spiel[data-rechner] .pfadknopf[data-punkte],
+.spiel[data-rechner] .ladenknopf[data-kaufbar] {
+  animation: none;
+  box-shadow: 0 0 16px rgba(255, 196, 0, 0.9);
+}
+.spiel[data-rechner] .abbruch {
+  bottom: 168px;
+  cursor: pointer;
+}
+.spiel[data-rechner] .ansagen p {
+  font-size: 15px;
+}
+.spiel[data-rechner] .gegner {
+  cursor: pointer;
+}

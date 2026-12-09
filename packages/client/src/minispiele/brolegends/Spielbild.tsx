@@ -21,13 +21,15 @@ import { sieht } from './kern/blick';
 import { buschBei } from './kern/karte';
 import { POSTEN, WAREN, WAREN_STUFEN, warenPreis, warenText } from './kern/laden';
 import { abstand } from './kern/karte';
+import { freierPunkt, naechsterSchritt } from './kern/pfad';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
-import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, teamKills, heldSchaden, heldTempo, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, einheit, heldReichweite, teamKills, heldSchaden, heldTempo, weite, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Haendler, Magierkarte } from './Magie';
+import { useRechner } from './rechner';
 import { Zeichen } from './Zeichen';
 import { Zustandsmarke } from './Zustandsmarke';
-import { TEAMFARBE, type Zielhilfe, leereZielhilfe } from './zielhilfe';
+import { TEAMFARBE, type Mausbefehl, type Zielhilfe, leereZielhilfe, leererMausbefehl } from './zielhilfe';
 import stil from './brolegends.module.css';
 
 const Buehne = lazy(() => import('./Buehne').then((m) => ({ default: m.Buehne })));
@@ -53,6 +55,59 @@ const zeit = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s
 /** Bildschirmrichtung → Weltrichtung: Team 0 schaut nach +z, Team 1 nach −z (Buehne.tsx, Kamera). */
 function zuWelt(team: number, dx: number, dy: number): [number, number] {
   return team === 0 ? [-dx, -dy] : [dx, dy];
+}
+
+/** Platz 3 in der Zielhilfe ist kein Fähigkeitsplatz, sondern der Wachposten. */
+const PLATZ_POSTEN = 3;
+const TASTE = ['Q', 'E', 'R'] as const;
+
+/**
+ * Den Mausbefehl in Laufrichtung umsetzen: zum Ort laufen oder dem Ziel nachsetzen, bis es in Reichweite steht.
+ * Der Kern kennt nur `eingabe` — so geht dasselbe allein, als Gastgeber und als Gast.
+ */
+function folgeMaus(w: Welt, h: Held, b: Mausbefehl, dt: number): void {
+  const e = h.eingabe;
+  const halt = (): void => {
+    e.bx = 0;
+    e.bz = 0;
+  };
+  const ende = (): void => {
+    b.art = 'kein';
+    halt();
+  };
+  if (h.tot) return ende();
+  let zx = b.x;
+  let zz = b.z;
+  if (b.art === 'ziel') {
+    const ziel = einheit(w, b.id);
+    if (!ziel || ziel.tot || ziel.team === h.team || !sieht(w, h.team, ziel)) {
+      e.zielId = -1;
+      return ende();
+    }
+    e.zielId = b.id;
+    const d = weite(h.x, h.z, ziel);
+    // Erst ein Stück in die Reichweite hinein, dann stehen bleiben, bis das Ziel sie wirklich verlässt.
+    if (d <= heldReichweite() - (b.steht ? 0 : 0.6)) {
+      b.steht = true;
+      b.fest = 0;
+      return halt();
+    }
+    b.steht = false;
+    zx = ziel.x;
+    zz = ziel.z;
+  } else if (abstand(h.x, h.z, zx, zz) < 0.35) return ende();
+  // Geht es nicht mehr voran (Klick in einen Felsen, hinter einen Turm)? Dann nach gut einer Sekunde aufgeben.
+  b.fest += dt;
+  if (abstand(h.x, h.z, b.lx, b.lz) > 0.25) {
+    b.lx = h.x;
+    b.lz = h.z;
+    b.fest = 0;
+  } else if (b.fest > 1.4 && b.art === 'ort') return ende();
+  const s = naechsterSchritt(h.x, h.z, zx, zz, true);
+  const d = Math.hypot(s.x - h.x, s.z - h.z);
+  if (d < 1e-3) return halt();
+  e.bx = (s.x - h.x) / d;
+  e.bz = (s.z - h.z) / d;
 }
 
 interface Ansage {
@@ -84,6 +139,10 @@ export function Spielbild({
   const [info, setInfo] = useState(false);
   const [ansagen, setAnsagen] = useState<Ansage[]>([]);
   const zielhilfe = useRef<Zielhilfe>(leereZielhilfe());
+  const maus = useRef<Mausbefehl>(leererMausbefehl());
+  /** Rechte Maustaste gehalten: Der Pinguin läuft dem Zeiger hinterher. */
+  const rechtsUnten = useRef(false);
+  const rechner = useRechner();
   const [zielPlatz, setZielPlatz] = useState(-1);
   const stick = useRef<{ id: number; x0: number; y0: number } | null>(null);
   const [stickBild, setStickBild] = useState<{ x0: number; y0: number; dx: number; dy: number } | null>(null);
@@ -93,6 +152,9 @@ export function Spielbild({
   const laeuftRef = useRef(laeuft);
   laeuftRef.current = laeuft;
   const gelesen = useRef(0);
+  // Ziehen am Fähigkeitsknopf: wie ein zweiter Stick, Loslassen wirft.
+  const zug = useRef<{ platz: number; x0: number; y0: number; gezogen: boolean } | null>(null);
+  const naechsterGegnerRef = useRef<(f: Faehigkeit, umX?: number, umZ?: number) => Einheit | null>(() => null);
   const pfadGezeigt = useRef(false);
 
   /** Team = Sitz % 2: im 2 gegen 2 spielen die Sitze 0 und 2 gegen 1 und 3. */
@@ -111,11 +173,40 @@ export function Spielbild({
         if (!stick.current) {
           const dx = (t.has('d') || t.has('arrowright') ? 1 : 0) - (t.has('a') || t.has('arrowleft') ? 1 : 0);
           const dy = (t.has('s') || t.has('arrowdown') ? 1 : 0) - (t.has('w') || t.has('arrowup') ? 1 : 0);
-          const [bx, bz] = zuWelt(team, dx, dy);
-          const n = Math.hypot(bx, bz) || 1;
-          const e = welt.current.helden[ich]!.eingabe;
-          e.bx = bx / n;
-          e.bz = bz / n;
+          const hh = welt.current.helden[ich]!;
+          const e = hh.eingabe;
+          const m = maus.current;
+          if (dx !== 0 || dy !== 0) {
+            // WASD übernimmt: Der Mausbefehl ist damit abgebrochen.
+            if (m.art === 'ziel') e.zielId = -1;
+            m.art = 'kein';
+            const [bx, bz] = zuWelt(team, dx, dy);
+            const n = Math.hypot(bx, bz) || 1;
+            e.bx = bx / n;
+            e.bz = bz / n;
+          } else if (m.art !== 'kein') {
+            if (rechtsUnten.current && m.art === 'ort' && m.da) {
+              const frei = freierPunkt(m.mx, m.mz);
+              m.x = frei.x;
+              m.z = frei.z;
+            }
+            folgeMaus(welt.current, hh, m, dt);
+          } else {
+            e.bx = 0;
+            e.bz = 0;
+          }
+        }
+        // Zielen mit der Maus: Die Zielhilfe folgt dem Zeiger.
+        const zh = zielhilfe.current;
+        const m = maus.current;
+        if (zh.aktiv && m.da && !zug.current) {
+          zh.x = m.mx;
+          zh.z = m.mz;
+          zh.gezielt = true;
+          if (zh.zielart === 'einheit') {
+            const f = faehigkeit(zh.platz, welt.current.helden[ich]!.wahl[zh.platz]!);
+            zh.ziel = (f ? naechsterGegnerRef.current(f, m.mx, m.mz) : null)?.id ?? -1;
+          }
         }
         steuerRef.current.takt(dt);
       }
@@ -163,6 +254,7 @@ export function Spielbild({
       pfadGezeigt.current = true;
       setPfad(true);
       setAnsagen((x) => [...x, { nr: -1, text: 'Wähle eine Fähigkeit, dann ab auf eine Lane!', farbe: '#ffe27a' }]);
+      if (rechner) setAnsagen((x) => [...x, { nr: -2, text: 'WASD oder Rechtsklick läuft · Linksklick visiert an · Q E R zaubern · B Händler', farbe: '#e8f7ff' }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laeuft]);
@@ -193,8 +285,11 @@ export function Spielbild({
     return best;
   };
 
+  naechsterGegnerRef.current = naechsterGegner;
+
   const wirf = (platz: number, ziel: Zielangabe): void => {
-    steuerRef.current.wirke(platz, ziel);
+    if (platz === PLATZ_POSTEN) steuerRef.current.stellePosten(ziel.x, ziel.z);
+    else steuerRef.current.wirke(platz, ziel);
     zielEnde();
   };
 
@@ -215,16 +310,55 @@ export function Spielbild({
     z.x = vorschlag ? vorschlag.x : h.x + Math.sin(h.rich) * f.reichweite * 0.7;
     z.z = vorschlag ? vorschlag.z : h.z + Math.cos(h.rich) * f.reichweite * 0.7;
     z.gezielt = true;
+    // Mit der Maus zielt der Zeiger: Der Vorschlag gilt nur, solange die Maus noch nicht über dem Feld war.
+    const m = maus.current;
+    if (m.da) {
+      z.x = m.mx;
+      z.z = m.mz;
+      if (f.zielart === 'einheit') z.ziel = naechsterGegner(f, m.mx, m.mz)?.id ?? -1;
+    }
     setZielPlatz(platz);
     return f;
   };
 
-  /** Einen Wachposten ein paar Meter voraus stellen — dorthin, wohin der Pinguin schaut. */
+  /**
+   * Einen Wachposten stellen. Am Handy ein paar Meter voraus, wohin der Pinguin schaut; mit der Maus öffnet sich
+   * die Zielhilfe, und der Linksklick stellt ihn hin (ein zweiter Druck auf die Taste stellt ihn unter den Zeiger).
+   */
   const stellePosten = (): void => {
     const h = held();
     if (!laeuftRef.current || h.tot || h.posten <= 0) return;
     klang.tipp();
-    steuerRef.current.stellePosten(h.x + Math.sin(h.rich) * 4, h.z + Math.cos(h.rich) * 4);
+    const m = maus.current;
+    const z = zielhilfe.current;
+    if (!m.da) {
+      steuerRef.current.stellePosten(h.x + Math.sin(h.rich) * 4, h.z + Math.cos(h.rich) * 4);
+      return;
+    }
+    if (z.aktiv && z.platz === PLATZ_POSTEN) {
+      wirf(PLATZ_POSTEN, { x: m.mx, z: m.mz, id: -1 });
+      return;
+    }
+    z.aktiv = true;
+    z.platz = PLATZ_POSTEN;
+    z.zielart = 'punkt';
+    z.reichweite = POSTEN.weite;
+    z.radius = 1;
+    z.id = 'posten';
+    z.ziel = -1;
+    z.x = m.mx;
+    z.z = m.mz;
+    z.gezielt = true;
+    setZielPlatz(PLATZ_POSTEN);
+  };
+
+  /** Shift + Taste: einen Punkt auf diesen Platz setzen (ist noch nichts gewählt, öffnet sich die Magierkarte). */
+  const lerneTaste = (platz: number): void => {
+    const h = held();
+    if (!laeuftRef.current || h.punkte <= 0 || h.stufe < PLATZ_AB[platz as 0 | 1 | 2] || h.rang[platz]! >= RANG_MAX) return;
+    klang.tipp();
+    if (h.wahl[platz] === -1) setPfad(true);
+    else steuerRef.current.lerne(platz, h.wahl[platz]!);
   };
 
   const knopfTipp = (platz: number): void => {
@@ -256,14 +390,58 @@ export function Spielbild({
     if (f?.zielart === 'sofort') wirf(platz, { x: h.x, z: h.z, id: -1 });
   };
 
-  /** Ein Tipp ins Feld: mit offener Zielhilfe wird geworfen, sonst ein Gegner fürs Angreifen vorgemerkt. */
+  /**
+   * Ein Tipp ins Feld: mit offener Zielhilfe wird geworfen, sonst ein Gegner fürs Angreifen vorgemerkt.
+   * Mit der Maus (Tom, 09.12.2026): Linksklick visiert Vasallen und Gegner an — der Pinguin setzt nach und bleibt
+   * dran —, Rechtsklick schickt ihn an den Ort; ein Rechtsklick auf einen Gegner greift ihn ebenfalls an.
+   */
   const bodenTipp = useCallback(
-    (x: number, z: number) => {
+    (x: number, z: number, taste = 0, mitMaus = false) => {
       const w = welt.current;
       const h = w.helden[ich]!;
       if (!laeuftRef.current || h.tot) return;
+      klangWecken();
       const zh = zielhilfe.current;
+      const m = maus.current;
+      if (mitMaus && taste !== 0 && taste !== 2) return;
+      if (mitMaus && taste === 2) {
+        // Rechtsklick beim Zielen bricht das Zielen ab, sonst nichts.
+        if (zh.aktiv) {
+          zielEnde();
+          return;
+        }
+        let nah: Einheit | null = null;
+        let nahD = 0.9;
+        for (const e of ziele(w, team as 0 | 1, true)) {
+          const d = abstand(x, z, e.x, e.z) - e.r;
+          if (d < nahD) {
+            nahD = d;
+            nah = e;
+          }
+        }
+        m.nr += 1;
+        m.fest = 0;
+        m.steht = false;
+        m.lx = h.x;
+        m.lz = h.z;
+        if (nah) {
+          m.art = 'ziel';
+          m.id = nah.id;
+        } else {
+          const frei = freierPunkt(x, z);
+          m.art = 'ort';
+          m.x = frei.x;
+          m.z = frei.z;
+          h.eingabe.zielId = -1;
+          rechtsUnten.current = true;
+        }
+        return;
+      }
       if (zh.aktiv) {
+        if (zh.platz === PLATZ_POSTEN) {
+          wirf(PLATZ_POSTEN, { x, z, id: -1 });
+          return;
+        }
         if (zh.zielart === 'einheit') {
           const f = faehigkeit(zh.platz, h.wahl[zh.platz]!);
           const e = f ? naechsterGegner(f, x, z) : null;
@@ -275,7 +453,7 @@ export function Spielbild({
         return;
       }
       let best: Einheit | null = null;
-      let bestD = 2.8;
+      let bestD = mitMaus ? 1.6 : 2.8;
       for (const e of ziele(w, team as 0 | 1, true)) {
         const d = abstand(x, z, e.x, e.z) - e.r;
         if (d < bestD) {
@@ -283,14 +461,23 @@ export function Spielbild({
           best = e;
         }
       }
+      if (mitMaus) {
+        // Daneben geklickt: Das alte Ziel bleibt.
+        if (!best) return;
+        m.art = 'ziel';
+        m.id = best.id;
+        m.nr += 1;
+        m.fest = 0;
+        m.steht = false;
+        h.eingabe.zielId = best.id;
+        return;
+      }
       h.eingabe.zielId = best?.id ?? -1;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ich, welt],
   );
 
-  // Ziehen am Fähigkeitsknopf: wie ein zweiter Stick, Loslassen wirft.
-  const zug = useRef<{ platz: number; x0: number; y0: number; gezogen: boolean } | null>(null);
   const knopfRunter = (platz: number, e: React.PointerEvent): void => {
     klangWecken();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -374,14 +561,21 @@ export function Spielbild({
     setStickBild(null);
   };
 
-  // ---- Tastatur (Rechner): WASD läuft, Leertaste greift an, 1–3 zielen, P öffnet den Pfad ----------------------
+  // ---- Tastatur (Rechner): WASD läuft, Q/E/R (oder 1–3) machen eine Fähigkeit bereit, B Händler, P Magierkarte ---
   useEffect(() => {
     const runter = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
-      if (e.repeat) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       tasten.current.add(k);
-      if (k === ' ') held().eingabe.angriff = true;
-      if (k === '1' || k === '2' || k === '3') knopfTipp(Number(k) - 1);
+      if (k === ' ') {
+        e.preventDefault();
+        held().eingabe.angriff = true;
+      }
+      const platz = k === 'q' || k === '1' ? 0 : k === 'e' || k === '2' ? 1 : k === 'r' || k === '3' ? 2 : -1;
+      if (platz >= 0) {
+        if (e.shiftKey) lerneTaste(platz);
+        else knopfTipp(platz);
+      }
       if (k === 'p') setPfad((x) => !x);
       if (k === 'b') setLaden((x) => !x);
       if (k === '4') stellePosten();
@@ -398,11 +592,24 @@ export function Spielbild({
       tasten.current.delete(k);
       if (k === ' ') held().eingabe.angriff = false;
     };
+    // Fenster verliert den Blick (Alt-Tab): Sonst läuft der Pinguin mit „klebender" Taste weiter.
+    const los = (): void => {
+      tasten.current.clear();
+      rechtsUnten.current = false;
+      held().eingabe.angriff = false;
+    };
+    const mausHoch = (e: PointerEvent): void => {
+      if (e.button === 2) rechtsUnten.current = false;
+    };
     window.addEventListener('keydown', runter);
     window.addEventListener('keyup', hoch);
+    window.addEventListener('blur', los);
+    window.addEventListener('pointerup', mausHoch);
     return () => {
       window.removeEventListener('keydown', runter);
       window.removeEventListener('keyup', hoch);
+      window.removeEventListener('blur', los);
+      window.removeEventListener('pointerup', mausHoch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laeuft]);
@@ -420,9 +627,9 @@ export function Spielbild({
   const kannLernen = (platz: number): boolean => h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2] && h.rang[platz]! < RANG_MAX;
 
   return (
-    <div className={stil.spiel}>
+    <div className={stil.spiel} data-rechner={rechner ? '' : undefined} onContextMenu={(e) => e.preventDefault()}>
       <Suspense fallback={null}>
-        <Buehne welt={welt} ich={ich} zielhilfe={zielhilfe} onBoden={bodenTipp} {...(onGeladen ? { onGeladen } : {})} />
+        <Buehne welt={welt} ich={ich} zielhilfe={zielhilfe} maus={maus} onBoden={bodenTipp} {...(onGeladen ? { onGeladen } : {})} />
       </Suspense>
 
       {/* Kopf: Kills, Zeit, Stufen */}
@@ -525,6 +732,7 @@ export function Spielbild({
                     data-leer={!f ? '' : undefined}
                     data-bereit={f && ab <= 0 && !h.tot ? '' : undefined}
                     aria-label={f ? f.name : `${PLATZ_NAMEN[platz]}: noch keine Fähigkeit`}
+                    title={rechner && f ? `${f.name} (${TASTE[platz]}) — ${beschreibe(f, Math.max(1, h.rang[platz]!))}` : undefined}
                     style={f ? ({ '--farbe': f.farbe } as React.CSSProperties) : undefined}
                     onPointerDown={(e) => knopfRunter(platz, e)}
                     onPointerMove={knopfZug}
@@ -534,6 +742,7 @@ export function Spielbild({
                       zielEnde();
                     }}
                   >
+                    {rechner && <kbd className={stil.taste}>{TASTE[platz]}</kbd>}
                     {f ? <span className={stil.zeichen}><Zeichen name={f.id} farbe={f.farbe} /></span> : <span className={stil.schloss}>{zu ? `St. ${PLATZ_AB[platz as 0 | 1 | 2]}` : '+'}</span>}
                     {f && ab > 0 && (
                       <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(ab / gesamt) * 360}deg, transparent 0)` }}>
@@ -570,7 +779,7 @@ export function Spielbild({
 
           {zielPlatz >= 0 && (
             <button type="button" className={stil.abbruch} onClick={zielEnde}>
-              ✕ Abbrechen
+              ✕ Abbrechen{rechner ? ' (Esc)' : ''}
             </button>
           )}
 
@@ -592,16 +801,19 @@ export function Spielbild({
           </button>
 
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 ? '' : undefined} onClick={() => setPfad(true)}>
+            {rechner && <kbd className={stil.taste}>P</kbd>}
             Magie{h.punkte > 0 ? ` · ${h.punkte}` : ''}
           </button>
           {/* Wachposten: stellt einen ein paar Meter voraus. Nur zu sehen, wenn einer in der Tasche ist. */}
           {h.posten > 0 && (
-            <button type="button" className={stil.postenknopf} onClick={stellePosten} aria-label={`Wachposten stellen, ${h.posten} in der Tasche`}>
+            <button type="button" className={stil.postenknopf} data-an={zielPlatz === PLATZ_POSTEN ? '' : undefined} onClick={stellePosten} aria-label={`Wachposten stellen, ${h.posten} in der Tasche`}>
+              {rechner && <kbd className={stil.taste}>4</kbd>}
               <Zeichen name="auge" />
               <small>{h.posten}</small>
             </button>
           )}
           <button type="button" className={stil.ladenknopf} data-kaufbar={kaufbar ? '' : undefined} data-offen={offen ? '' : undefined} onClick={() => setLaden(true)} aria-label={`Laden, ${Math.floor(h.muenzen)} Münzen`}>
+            {rechner && <kbd className={stil.taste}>B</kbd>}
             <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
           </button>
 
@@ -647,8 +859,8 @@ export function Spielbild({
         </>
       )}
 
-      {pfad && laeuft && !w.ausgang && <Magierkarte held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
-      {laden && laeuft && !w.ausgang && <Haendler held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
+      {pfad && laeuft && !w.ausgang && <Magierkarte breit={rechner} held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
+      {laden && laeuft && !w.ausgang && <Haendler breit={rechner} held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
       {info && laeuft && !w.ausgang && <Infokarte ich={h} alle={w.helden} onZu={() => setInfo(false)} />}
 
       {children}

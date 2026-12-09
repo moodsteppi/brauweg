@@ -11,12 +11,14 @@ import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schrit
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
 import { Zeichen } from './Zeichen';
+import { useRechner } from './rechner';
 import stil from './brolegends.module.css';
 
 const BOTNAMEN = ['Kalle', 'Fiete', 'Ida', 'Piet', 'Smilla', 'Ole'];
 const BOTFIGUREN = ['rennfahrer', 'astronaut', 'lebkuchen', 'kuh', 'weihnacht'];
 
 export function Regeln(): React.JSX.Element {
+  const rechner = useRechner();
   return (
     <ul className={stil.regeln}>
       <li>
@@ -29,13 +31,17 @@ export function Regeln(): React.JSX.Element {
         <span>
           <Zeichen name="stick" farbe="#ffe27a" />
         </span>
-        <span>Links laufen. Bleibst du stehen, greift dein Pinguin von selbst an, was in Reichweite ist. Den roten Knopf halten: Er läuft dem nächsten Gegner nach und greift an.</span>
+        <span>
+          {rechner
+            ? 'Mit WASD laufen — oder mit Rechtsklick einen Ort anklicken, dann läuft dein Pinguin von selbst hin. Linksklick auf Vasallen oder Gegner visiert sie an: Er setzt nach und bleibt dran. WASD bricht beides ab.'
+            : 'Links laufen. Bleibst du stehen, greift dein Pinguin von selbst an, was in Reichweite ist. Den roten Knopf halten: Er läuft dem nächsten Gegner nach und greift an.'}
+        </span>
       </li>
       <li>
         <span>
           <Zeichen name="funken" farbe="#ffe27a" />
         </span>
-        <span>Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.</span>
+        <span>{rechner ? 'Q, E und R machen eine Fähigkeit bereit, der Linksklick wirft sie dorthin, wo die Maus steht. Esc oder Rechtsklick bricht ab. B öffnet den Händler, P die Magierkarte, 4 stellt einen Wachposten.' : 'Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.'}</span>
       </li>
       <li>
         <span>
