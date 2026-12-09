@@ -85,8 +85,14 @@ export function Cupwertung({
         const z = cup.zuletzt[s] ?? 0;
         const stand = schritt === 0 ? alt(s) : Math.round(alt(s) + z * zaehler);
         return (
-          <li key={s} data-ich={s === ich ? '' : undefined} data-weg={weg.includes(s) ? '' : undefined} style={{ transform: `translateY(${reihe.indexOf(s) * ZEILE}px)` }}>
-            <span>{weg.includes(s) ? '–' : `${platzVon(s)}.`}</span>
+          <li
+            key={s}
+            data-ich={s === ich ? '' : undefined}
+            data-weg={weg.includes(s) ? '' : undefined}
+            data-platz={weg.includes(s) ? undefined : Math.min(platzVon(s), 4)}
+            style={{ transform: `translateY(${reihe.indexOf(s) * ZEILE}px)`, '--i': vorher.indexOf(s) } as React.CSSProperties}
+          >
+            <span>{weg.includes(s) ? '–' : platzVon(s)}</span>
             <img className={stil.gesicht} src={portraitVon(figurVonSkin(`skin-${f.figur}`))} style={{ borderColor: f.farbe }} alt="" draggable={false} />
             <b>{f.name}</b>
             {z > 0 && (
