@@ -29,7 +29,7 @@ export interface Pokal {
 
 export const POKALE: readonly Pokal[] = [
   { name: 'bro', titel: 'Bro-Cup', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
-  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt'] },
+  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg'] },
 ];
 
 /** Punkte je Platz, wie online. */

@@ -135,7 +135,9 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   const hof = strecke.plan.welt === 'hof';
   // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
   const berg = strecke.plan.welt === 'berg';
-  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt';
+  const gletscher = strecke.plan.welt === 'gletscher';
+  // Am Eisberg baut die Gletscherwelt die Kristallhöhle um den Tunnel.
+  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt' || strecke.plan.welt === 'gletscher';
   // Wolkeninsel: Im Garten tragen Heckenbögen den Gang, in der Ruine Torbögen (Wolkenwelt) — kein Steinkasten.
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && (umfeld(q) === 'garten' || umfeld(q) === 'ruine')) && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
@@ -166,13 +168,15 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     // Bergwerk: Im Stollen lag dasselbe Steinpflaster wie im Dorf (Rundgang 09.12.2026: „Mine eintönig“). Dort
     // ist der Boden gestampfte Erde, und ein Grubengleis läuft mit (`teile.gleise`). Nur das Bild; die Physik
     // kennt den Belag ohnehin nicht.
-    const bild = (q: Abtastung): string => (berg && q.art === 'tunnel' ? 'erde' : belagVon(q.art));
+    // Eisberg: In der Kristallhöhle lag rotes Pflaster (Rundgang 09.12.2026) — den Boden aus blankem Eis legt dort
+    // die Gletscherwelt, `eis` zeichnet der Strassenbau nicht.
+    const bild = (q: Abtastung): string => (q.art === 'tunnel' ? (berg ? 'erde' : gletscher ? 'eis' : belagVon(q.art)) : belagVon(q.art));
     const mach = (b: string) =>
       alle.map((l) =>
         band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && q.art !== 'kante' && bild(q) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
       );
     return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies'), sand: mach('sand') };
-  }, [alle, ohneBelag, berg]);
+  }, [alle, ohneBelag, berg, gletscher]);
   /* --- Regenbogen: eigenes Band, damit die Farbstreifen genau von Kante zu Kante laufen --- */
   const regenbogen = useMemo(() => {
     const nimm = (q: Abtastung) => q.art === 'regenbogen';
@@ -207,7 +211,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     return {
       steine: seiten.map((s) =>
         // Auf dem Eis (Weihnachtsmarkt) kein rot-weißer Randstein: Die Eisfläche der Marktwelt reicht über die Fahrbahn hinaus.
-        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && q.art !== 'eis' && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
+        // Auf der Schneepiste (Eisberg) ebenso: Dort säumt sie ein Schneewall der Gletscherwelt.
+        band(haupt, { von: (q) => s * q.halb, bis: (q) => s * (q.halb + 0.9), heben: 0.05, nimm: (q) => MIT_GRAS(q) && q.art !== 'eis' && q.art !== 'schnee' && !ohneBelag(q), uvQuer: 1, uvLaengs: 2 }),
       ),
       gras: seiten.map((s) =>
         einfaerben(

@@ -56,6 +56,10 @@ export interface Punkt {
  * Für den Weihnachtsmarkt (Robin, 09.12.2026: „zugefrorener Marktplatz als Rutschfläche“):
  * - `eis`: Eisfläche — Rand wie beim Platz, aber kaum Griff (`griffVon`): Die Fahrt folgt der Nase nur träge.
  *
+ * Für den Eisberg-Gletscher (Cup 3, 09.12.2026: die Heimat der Pinguine):
+ * - `schnee`: festgefahrene Schneepiste — Rand wie beim Feld (Schneewall statt Stroh), Griff normal. Den Belag zeichnet
+ *   die Gletscherwelt selbst (Kachel `bahn` der Golf-Eiswelt), Strassenbau lässt ihn aus.
+ *
  * Wasserstrecken (Robin, 09.12.2026: „Gleiter-Abschnitte an großen Schanzen und Wasserstrecken mit Propeller“):
  * - `unterwasser`: Sandpiste auf dem Meeresgrund, unter der Wasserlinie. Rand wie beim Strand; das Kart taucht
  *   (`Kart.tauchen`): Propeller statt Auspuffflamme, Sprünge schweben, und die Rettungsmöwe bleibt oben.
@@ -81,9 +85,10 @@ export type Abschnittsart =
   | 'kanone'
   | 'strand'
   | 'eis'
-  | 'unterwasser';
+  | 'unterwasser'
+  | 'schnee';
 
-export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand' | 'eis';
+export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand' | 'eis' | 'schnee';
 
 export interface Stuetze extends Punkt {
   /** Höhe der Fahrbahnmitte. Fehlt sie, gilt die des vorigen Punkts (am Anfang 0). */
@@ -167,7 +172,7 @@ export interface Kanonenplan {
  * Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser), Wolkeninsel
  * (Wolkenmeer, schwebende Inseln) oder Piratenbucht (Insel im Meer bei Sonnenuntergang).
  */
-export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg' | 'hof' | 'markt';
+export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg' | 'hof' | 'markt' | 'gletscher';
 
 export interface Streckenplan {
   kennung: string;
@@ -604,6 +609,8 @@ export function belagVon(art: Abschnittsart): Belag {
       return 'sand';
     case 'eis':
       return 'eis';
+    case 'schnee':
+      return 'schnee';
     case 'gleiter':
     case 'luecke':
     case 'kanone':

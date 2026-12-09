@@ -14,7 +14,7 @@ import { STRECKEN } from './strecken';
 import stil from './kart.module.css';
 
 /** Einzelrennen in der Reihenfolge der Pokale, danach die Nachtfassung. */
-const EINZEL = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'burgnacht'].filter((k) => STRECKEN[k]);
+const EINZEL = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'burgnacht'].filter((k) => STRECKEN[k]);
 
 export function Allein({ onZurueck }: { onZurueck: () => void }): React.JSX.Element {
   const [plan, setPlan] = useState<AlleinPlan | null>(null);
