@@ -129,7 +129,9 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
    - **Spielarten:** eigene Kachel `kart.sofie` (Name „Sofies Bauernhof“) mit Streckenbild; in `streckewunsch.ts` und `BROREMOTE_STRECKEN` aufnehmen.
    - **Reihenfolge beim Bau:** Streckenverlauf mit Platzhaltern und Rundgang → Tripo-Modelle → Dichte/Kulisse → Hindernisse → Spielart und Bild.
 
-**Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei kommt mit den nächsten Welten. Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
+7. **Weihnachtsmarkt** (Robins Wahl, 09.12.2026; zweite Strecke für Pokal Zwei, gebaut). Verschneite Altstadt bei Abendlicht, Fahrt durch eine sich drehende Weihnachtspyramide, Lebkuchenhaus-Tunnel, zugefrorener Marktplatz als Rutschfläche (neue Abschnittsart `eis`), Glühweingassen, Abkürzung über die Dächer; Bot-Runde ≈ 85 s. Bauplan und Stand: `docs/KART-WEIHNACHTSMARKT.md`, Welt `buehne/Marktwelt.tsx`.
+
+**Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei kommt mit den nächsten Welten (`CUP_ZWEI` in `game-kart/src/partie.ts`: Sofie und Weihnachtsmarkt; nach `CUPS` erst mit der vierten Strecke). Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
 
 ## 4. Items (eigene, 8 Stück)
 

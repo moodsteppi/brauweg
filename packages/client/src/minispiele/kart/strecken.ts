@@ -942,6 +942,177 @@ export const SOFIES_HOF: Streckenplan = {
   ],
 };
 
+/*
+ * Weihnachtsmarkt (Robins Wahl, Abstimmung 09.12.2026; Bauplan docs/KART-WEIHNACHTSMARKT.md), die zweite Strecke von
+ * Cup 2 nach Sofies Hof: eine verschneite Altstadt bei Abendlicht, dicht wie eine Häuserschlucht.
+ *
+ * Marktgasse mit Buden (Start unter dem Schwibbogen) → mitten durch das Erdgeschoss der riesigen Weihnachtspyramide
+ * (darüber drehen sich ihre Stockwerke) → Glühweingasse nach Osten (Schikane) → Lebkuchenhaus-Tunnel nach Süden →
+ * zugefrorener Marktplatz (Eis: Man rutscht) im Bogen um den großen Christbaum → Rathausecke und durchs innere
+ * Stadttor → Untere Gasse nach Westen mit Fässern → Kirchplatz → Zielkehre in die Marktgasse.
+ *
+ * Abkürzung über die Dächer: Am Ende der Glühweingasse führt eine Bretterrampe auf die Firste, ein Laufsteg der
+ * Kaminkehrer quer über den Häuserblock und das Dach des Lebkuchenhauses — vom Giebel springt man auf das Eis.
+ *
+ * Höhe 0 ist die Gasse; die Welt (buehne/Marktwelt.tsx) baut Häuserreihen, Pyramide, Lebkuchenhaus und Tor selbst.
+ */
+/** Wie bei Sofie in runden Zahlen gezeichnet, dann gestreckt: Ungestreckt fuhren die Bots die Runde in 60 s statt ~85 s. */
+const WM_MASS = 1.4;
+const wm = (x: number, z: number): { x: number; z: number } => ({ x: x * WM_MASS, z: z * WM_MASS });
+/** Mitte der Weihnachtspyramide; die Marktgasse fährt durch ihr Erdgeschoss. */
+export const PYRAMIDE = { ...wm(-150, -205), r: 15 } as const;
+/** Der große Christbaum mitten auf dem zugefrorenen Marktplatz. */
+export const CHRISTBAUM = wm(232, -108);
+/** Das Lebkuchenhaus über dem Tunnel (Fahrt nach Süden); oben läuft der Dachsteg der Abkürzung über den First. */
+export const LEBKUCHENHAUS = { x: 232 * WM_MASS, z0: -262 * WM_MASS, z1: -200 * WM_MASS, breit: 24 } as const;
+/** Höhe des Dachstegs über die Firste. */
+export const DACHSTEG = 11;
+/** Der Marktplatz als Eisfläche (Vieleck von oben); dort hat die Fahrbahn wenig Griff. */
+export const EISPLATZ: readonly { x: number; z: number }[] = [
+  { x: 200, z: -186 },
+  { x: 278, z: -180 },
+  { x: 300, z: -120 },
+  { x: 288, z: -52 },
+  { x: 232, z: -26 },
+  { x: 176, z: -40 },
+  { x: 166, z: -110 },
+].map((p) => wm(p.x, p.z));
+
+const WM_ROH: Stuetze[] = [
+  // A Marktgasse mit Start/Ziel: Buden beidseits, die Gerade zielt auf die Pyramide.
+  { x: -150, z: 0, y: 0, breite: 17, art: 'platz' },
+  { x: -150, z: -60 },
+  { x: -150, z: -120 },
+  { x: -150, z: -170 },
+  // B Durch das Erdgeschoss der Weihnachtspyramide (die Pfeiler stehen außen, über einem drehen sich die Stockwerke).
+  { x: -150, z: -205, breite: 16 },
+  { x: -148, z: -240 },
+  // Pyramidenplatz: Rechtskurve nach Osten.
+  { x: -136, z: -272, breite: 17 },
+  { x: -108, z: -294 },
+  { x: -70, z: -302 },
+  // C Glühweingasse: eng zwischen Häusern und Buden, eine Schikane.
+  { x: -30, z: -300, breite: 13, art: 'gasse' },
+  { x: 8, z: -290 },
+  { x: 44, z: -304 },
+  { x: 82, z: -296 },
+  { x: 120, z: -302 },
+  { x: 160, z: -300 },
+  // Ecke zum Lebkuchenhaus: Rechtskehre nach Süden.
+  { x: 196, z: -296 },
+  { x: 222, z: -284 },
+  // D Lebkuchenhaus-Tunnel.
+  { x: 232, z: -262, breite: 12, art: 'tunnel' },
+  { x: 232, z: -232 },
+  { x: 232, z: -202 },
+  // E Zugefrorener Marktplatz: weiter Bogen links um den Christbaum, man rutscht.
+  { x: 236, z: -178, breite: 24, art: 'eis' },
+  { x: 262, z: -152 },
+  { x: 276, z: -112 },
+  { x: 266, z: -70 },
+  { x: 236, z: -48 },
+  { x: 198, z: -46 },
+  // F Rathausecke, dann durchs innere Stadttor nach Süden.
+  { x: 168, z: -24, breite: 16, art: 'platz' },
+  { x: 156, z: 10 },
+  { x: 150, z: 40, breite: 12, art: 'tunnel' },
+  { x: 146, z: 62 },
+  // G Untere Gasse nach Westen: Glühweinfässer rollen, Kistenstapel verengen sie.
+  { x: 128, z: 88, breite: 14, art: 'gasse' },
+  { x: 92, z: 98 },
+  { x: 52, z: 92 },
+  { x: 12, z: 104 },
+  { x: -28, z: 96 },
+  { x: -64, z: 106 },
+  // H Kirchplatz: Bogen um die Kirche, dann die Zielkehre nach Norden in die Marktgasse.
+  { x: -100, z: 118, breite: 16, art: 'platz' },
+  { x: -136, z: 116 },
+  { x: -158, z: 92 },
+  { x: -156, z: 56 },
+  { x: -151, z: 26, breite: 17 },
+];
+const WM_PUNKTE: Stuetze[] = WM_ROH.map((p) => ({ ...p, ...wm(p.x, p.z) }));
+const WM = (() => {
+  const nach = (x: number, z: number): number => WM_ROH.findIndex((p) => p.x === x && p.z === z);
+  return {
+    pyramide: nach(-150, -205),
+    platz: nach(-136, -272),
+    gasse: nach(-30, -300),
+    abzweig: nach(120, -302),
+    tunnel: nach(232, -262),
+    eis: nach(236, -178),
+    eis2: nach(262, -152),
+    rathaus: nach(168, -24),
+    unten: nach(128, 88),
+    kirche: nach(-100, 118),
+  };
+})();
+
+export const WEIHNACHTSMARKT: Streckenplan = {
+  kennung: 'weihnachtsmarkt',
+  name: 'Weihnachtsmarkt',
+  welt: 'markt',
+  breite: 15,
+  runden: 3,
+  abgrund: 0,
+  punkte: WM_PUNKTE,
+  nebenwege: [
+    {
+      // Über die Dächer: Bretterrampe aus der Glühweingasse hinauf, Laufsteg über die Firste des Häuserblocks und das
+      // Lebkuchenhaus, am Giebel ein Sprung hinunter aufs Eis. Kürzer als Gasse, Kehre und Tunnel, aber schmal und
+      // ohne Bande am Absprung — wer schief springt, landet neben der Bahn.
+      punkte: (
+        [
+          { x: 120, z: -302, y: 0, art: 'gasse' },
+          { x: 138, z: -292, art: 'bruecke' },
+          { x: 156, z: -280, y: 3.5 },
+          { x: 174, z: -268, y: 7.5 },
+          { x: 192, z: -258, y: DACHSTEG },
+          { x: 212, z: -250 },
+          { x: 230, z: -240 },
+          { x: 232, z: -222 },
+          { x: 232, z: -206 },
+          // Absprung vom Giebel des Lebkuchenhauses: Die Bahn fällt um 11 aufs Eis.
+          { x: 232, z: -196, art: 'kante' },
+          { x: 236, z: -178, y: 0, art: 'eis' },
+          { x: 262, z: -152 },
+        ] satisfies Stuetze[]
+      ).map((p) => ({ ...p, ...wm(p.x, p.z) })),
+      breite: 9,
+      art: 'gasse',
+      von: WM.abzweig,
+      bis: WM.eis2,
+    },
+  ],
+  turbos: [
+    { bei: 1.5, quer: 0 },
+    { bei: WM.platz + 1.5, quer: 0 },
+    { bei: WM.tunnel + 1, quer: 0 },
+    { bei: WM.rathaus + 0.5, quer: 3 },
+    { bei: WM.kirche + 3.3, quer: 0 },
+  ],
+  wuerfel: [
+    { bei: WM.pyramide - 0.8 },
+    { bei: WM.gasse + 1.5 },
+    { bei: WM.eis + 3 },
+    { bei: WM.unten + 1.5 },
+    { bei: WM.unten + 4.5 },
+    { bei: WM.kirche + 1.5 },
+  ],
+  schanzen: [
+    // Eine Schneewehe am Kirchplatz als Hüpfer.
+    { bei: WM.kirche + 0.6, quer: -3, kraft: 0.8 },
+  ],
+  hindernisse: [
+    // Glühweinfässer rollen durch die Untere Gasse.
+    { art: 'fass', bei: WM.unten + 2.3, quer: -3, takt: 5, versatz: 0 },
+    { art: 'fass', bei: WM.unten + 2.3, quer: 3, takt: 5, versatz: 2.5 },
+    // Kistenstapel vor den Buden verengen die Gasse abwechselnd links und rechts.
+    { art: 'parkt', modell: 'kisten', bei: WM.unten + 1, quer: 0.62, sperre: 0.38, takt: 1, versatz: 0 },
+    { art: 'parkt', modell: 'faesser', bei: WM.unten + 3.5, quer: -0.62, sperre: 0.38, takt: 1, versatz: 0 },
+  ],
+};
+
 export const STRECKEN: Record<string, Streckenplan> = {
   burghof: BURGHOF_RING,
   wolkeninsel: WOLKENINSEL,
@@ -949,4 +1120,5 @@ export const STRECKEN: Record<string, Streckenplan> = {
   bergwerk: BERGWERK,
   burgnacht: BURGHOF_NACHT,
   sofie: SOFIES_HOF,
+  weihnachtsmarkt: WEIHNACHTSMARKT,
 };

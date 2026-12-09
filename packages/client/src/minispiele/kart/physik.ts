@@ -41,6 +41,7 @@ import type { Rennen } from './rennen';
 import {
   type Lage,
   type Strecke,
+  griffVon,
   hatFahrbahn,
   imWasser,
   lageAuf,
@@ -540,7 +541,9 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   }
   k.rich += dreh * dt;
   // Die Fahrt folgt der Blickrichtung: mit Grip sofort, im Drift träge, am Schirm direkt.
-  const grip = k.gleiter ? 6 : k.drift !== 0 ? GRIP_DRIFT + (GRIP - GRIP_DRIFT) * (1 - k.anlauf) : amBoden ? GRIP : 2;
+  // Auf dem Eis (Weihnachtsmarkt) folgt die Fahrt der Nase nur träge: Man rutscht (griffVon in strecke.ts).
+  const eis = amBoden && !k.gleiter ? griffVon(fahrLage(strecke, k, k.x, k.z).lage.art) : 1;
+  const grip = (k.gleiter ? 6 : k.drift !== 0 ? GRIP_DRIFT + (GRIP - GRIP_DRIFT) * (1 - k.anlauf) : amBoden ? GRIP : 2) * eis;
   k.fahrt += winkelDiff(k.rich, k.fahrt) * Math.min(1, dt * grip);
   // Der Körper steht im Drift zusätzlich etwas schräg; beruhigt sich danach weich.
   const querZiel = k.drift * 0.22 * k.anlauf;

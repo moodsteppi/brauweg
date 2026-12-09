@@ -203,7 +203,8 @@ export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scha
 }
 
 /** Modelle, deren gemalte Fenster am Abend leuchten (Burghof). */
-const MIT_FENSTERN = /^(haus_|taverne|baeckerei|gildehaus|turm|kapelle|muehle|eckhaus|marktstand|stand)/;
+// Weihnachtsmarkt (09.12.2026): Rathaus, Kirche, Tor, Buden, Kerzen, Sterne und Lichterketten leuchten ebenso.
+const MIT_FENSTERN = /^(haus_|taverne|baeckerei|gildehaus|turm|kapelle|muehle|eckhaus|marktstand|stand|rathaus|kirche|stadttor|karussell|krippe|weihnachtsbaum|kerze|stern|lichterkette|schwibbogen)/;
 
 /**
  * Fenster: Hell, gesättigt und gelb-orange in der Farbtextur heißt hier „erleuchtetes Fenster“ — so hat

@@ -18,6 +18,7 @@
  * - `Buchtwelt` — ebenso die Piratenbucht: Inselboden, Meer, Hafen, Strand, Dschungel, Totenkopffelsen
  * - `Bergwelt` — ebenso das Bergwerk: Tal und Massiv, Schlucht, Stollen, Kaverne mit Glutgrube, Lorenbahn, Bergdorf
  * - `Hofwelt` — ebenso Sofies Bauernhof: Hofebene und Bachtal, Bergscheune mit Heuboden über der Remise, Kuhstall, Silos
+ * - `Marktwelt` — ebenso der Weihnachtsmarkt: Häuserschlucht, drehende Pyramide, Lebkuchenhaus, Eisplatz, Dachsteg
  *
  * **Eine Leinwand, Scharen statt Kopien** (CLAUDE.md, „Context Lost").
  */
@@ -29,12 +30,13 @@ import { DefaultLoadingManager, NeutralToneMapping, PerspectiveCamera } from 'th
 import { Hindernisse, Wuerfel } from './buehne/Bewegtes';
 import { Deko } from './buehne/Deko';
 import { Festschmuck } from './buehne/Festschmuck';
-import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, SPAETSOMMER, WOLKENTAG } from './buehne/Glanzlicht';
+import { ABENDROT, BERGLUFT, BURG_ABEND, GeteilteSicht, Glanzlicht, LANDLUFT, SPAETSOMMER, WINTERABEND, WOLKENTAG } from './buehne/Glanzlicht';
 import { ABEND } from './buehne/abend';
 import { Abenddaemmer, Scheinwerfer } from './buehne/Abendlicht';
 import { BUCHT_KURS, Buchtwelt } from './buehne/Buchtwelt';
 import { Bergwelt } from './buehne/Bergwelt';
 import { Hofwelt } from './buehne/Hofwelt';
+import { Marktwelt } from './buehne/Marktwelt';
 import { type Anzeigestand, type Steuerung } from './buehne/gemeinsam';
 import { Himmel, Wolken } from './buehne/Himmel';
 import { BurgAufsteller } from './buehne/Burgkulisse';
@@ -67,6 +69,9 @@ const BURG_RING = ['/kart/burg/kulisse/ring-1.webp'] as const;
 // Sofies Hof: eigenes Bauernland ohne Burg (die Märchenburg des Burghofs stand sonst über dem Bauernhof), davor
 // kein Hügelring (der des Burghofs trägt kleine Burgen).
 const HOF_STREIFEN = ['/kart/hof/kulisse/panorama-1.webp', '/kart/hof/kulisse/panorama-2.webp'] as const;
+// Weihnachtsmarkt: verschneite Hügel mit Tannenwald, Burg und Stadtmauer in der blauen Stunde — dahinter verliert
+// sich die Altstadt, statt am Rand der Häuser aufzuhören.
+const MARKT_STREIFEN = ['/kart/markt/kulisse/panorama-1.webp', '/kart/markt/kulisse/panorama-2.webp'] as const;
 // Wolkeninsel: ein Ring schwebender Inseln über gemalten Wolken; das 3D-Wolkenmeer (−26) schneidet durch dessen
 // Wolkenband, so geht das gemalte Meer ohne Kante ins echte über.
 const WOLKE_RING = ['/kart/wolke/kulisse/ring-1.webp'] as const;
@@ -207,7 +212,8 @@ export function KartBuehne({
   // unter der Burghof-Kachel) oder auf der Probe-Seite mit `?abend` (abend.ts).
   const nacht = ABEND || !!strecke.plan.nacht;
   const hof = strecke.plan.welt === 'hof';
-  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : nacht ? BURG_ABEND : LANDLUFT;
+  const markt = strecke.plan.welt === 'markt';
+  const s = wolke ? WOLKENTAG : bucht ? ABENDROT : berg ? BERGLUFT : hof ? SPAETSOMMER : markt ? WINTERABEND : nacht ? BURG_ABEND : LANDLUFT;
   const anzahl = geteilt?.length ?? 0;
   const kameras = useMemo(() => Array.from({ length: anzahl }, () => new PerspectiveCamera(60, 1, 0.3, 1000)), [anzahl]);
   return (
@@ -247,9 +253,9 @@ export function KartBuehne({
         </>
       ) : (
         <>
-          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={strecke.plan.welt === 'hof' ? HOF_STREIFEN : BURG_STREIFEN} />
-          {/* Der Hügelring des Burghofs trägt kleine Burgen — am Hof steht das Panorama allein. */}
-          {strecke.plan.welt !== 'hof' && <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />}
+          <Himmel mitte={mitte} abend={s.himmel} radius={burgRing + 90} toenen={0.2} streifen={hof ? HOF_STREIFEN : markt ? MARKT_STREIFEN : BURG_STREIFEN} />
+          {/* Der Hügelring des Burghofs trägt kleine Burgen — am Hof und am Markt steht das Panorama allein. */}
+          {!hof && !markt && <Kulissenring mitte={mitte} radius={burgRing} streifen={BURG_RING} hoehe={80} fuss={-6} />}
         </>
       )}
       <Wolken mitte={mitte} tief={wolke} />
@@ -262,6 +268,8 @@ export function KartBuehne({
         <Bergwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : strecke.plan.welt === 'hof' ? (
         <Hofwelt strecke={strecke} mitte={mitte} rennen={rennen} />
+      ) : markt ? (
+        <Marktwelt strecke={strecke} mitte={mitte} rennen={rennen} />
       ) : (
         <>
           <Deko strecke={strecke} rennen={rennen} abend={!!s.nacht} />
