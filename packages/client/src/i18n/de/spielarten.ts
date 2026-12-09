@@ -182,7 +182,7 @@ export default {
   'spielart.kart.cup-bro.name': 'Bro-Cup',
   'spielart.kart.cup-bro.text': 'Vier Rennen hintereinander: Burghof-Ring, Wolkeninsel, Piratenbucht und Bergwerk. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung.',
   'spielart.kart.cup-stern.name': 'Stern-Cup',
-  'spielart.kart.cup-stern.text': 'Zwei Rennen hintereinander: Sofies Bauernhof und der Weihnachtsmarkt. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung – mit jeder neuen Strecke wird er länger.',
+  'spielart.kart.cup-stern.text': 'Drei Rennen hintereinander: Sofies Bauernhof, der Weihnachtsmarkt und der Eisberg-Gletscher. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung – mit jeder neuen Strecke wird er länger.',
   'spielart.kart.bergwerk.name': 'Bergwerk',
   'spielart.kart.bergwerk.text': 'Die lange Strecke: Bergdorf, Holzbrücke über die Schlucht, Steilkurve in der Kaverne und eine Passstraße mit zwei Kehren.',
   'spielart.kart.sofie.name': 'Sofies Bauernhof',
@@ -190,7 +190,5 @@ export default {
   'spielart.kart.weihnachtsmarkt.name': 'Weihnachtsmarkt',
   'spielart.kart.eisberg.name': 'Eisberg-Gletscher',
   'spielart.kart.eisberg.text': 'Die Heimat der Pinguine unter dem Polarlicht: übers Iglu-Dorf und die Eisschollen, den Gletscher hinauf über die Spalten, durch die Kristallhöhle und die Eisrutsche hinunter.',
-  'spielart.kart.cup-gipfel.name': 'Gipfel-Cup',
-  'spielart.kart.cup-gipfel.text': 'Der dritte Cup, hinauf zu den Gipfeln: Er beginnt am Eisberg-Gletscher, der Vulkan folgt. Punkte für jeden Platz – mit jeder neuen Strecke wird er länger.',
   'spielart.kart.weihnachtsmarkt.text': 'Verschneite Altstadt am Abend: mitten durch die riesige Weihnachtspyramide, durchs Lebkuchenhaus, übers Eis des Marktplatzes – oder über die Dächer.',
 } satisfies Woerterbuch;

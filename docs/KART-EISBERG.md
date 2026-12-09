@@ -1,6 +1,6 @@
 # Eisberg-Gletscher – Bauplan und Stand
 
-Erste Strecke von Pokal Drei, dem **Gipfel-Cup**, gebaut am 09.12.2026.
+Dritte Strecke im **Stern-Cup** (Pokal Zwei), gebaut am 09.12.2026.
 Kennung `eisberg`, Welt `gletscher`, Plan in
 `packages/client/src/minispiele/kart/strecken.ts` (`EISBERG`, `EB`), Welt in
 `buehne/Gletscherwelt.tsx`, Prüfung in `eisberg.test.ts`.
@@ -8,8 +8,11 @@ Kennung `eisberg`, Welt `gletscher`, Plan in
 ## 1. Vorgabe
 
 - Robin wollte „mehr Strecken bis zu einem Cup 3“ und ließ offen, welche.
-  Gewählt wurden Eisberg und Vulkan, wie die Golf-Expertenkurse. Der
-  Eisberg kommt zuerst, weil er die Heimat der Pinguine ist.
+  Gewählt wurden Eisberg und Vulkan, wie die Golf-Expertenkurse. Gebaut
+  wurde zuerst der Eisberg, die Heimat der Pinguine. Danach entschied Robin
+  um: „Lass Vulkan und mach eis in Cup 2 dann hat der 4 volle Rennen“. Der
+  Eisberg wurde damit das dritte Rennen im Stern-Cup, Göttingen soll das
+  vierte werden.
 - Inhalt: Eisschollen, Gletscherspalten mit Brücken, eine Eishöhle mit
   Kristallen, eine Rutschpassage auf Eis, Polarlichter und ein Iglu-Dorf.
 - Rundenzeit wie Sofie und Weihnachtsmarkt: 80–90 s, drei Runden.
@@ -94,17 +97,17 @@ trägt keinen Text.
 ## 5. Bilder
 
 - Spielart: `public/hub/spielarten/kart-eisberg.webp`.
-- Wappen des Gipfel-Cups: `public/hub/spielarten/kart-cup-gipfel.webp`.
 - Ladebild: `public/kart/laden/eisberg.webp`.
 - Panorama: zwei Hälften, oben auf 1983 × 531 beschnitten.
 
-## 6. Pokal Drei: der Gipfel-Cup
+## 6. Im Stern-Cup
 
-Der Cup steht als `CUPS.gipfel = ['eisberg']` in `game-kart/src/partie.ts`,
-die Spielart heißt `cup-gipfel` („Gipfel-Cup“). In `pokal.ts` steht er als
-dritter Pokal und wird erst freigeschaltet, wenn man im Stern-Cup einen Stern
-hat. „Allein“ bietet den Eisberg auch als Einzelrennen an. Die zweite Strecke
-soll der **Vulkangipfel** werden, sie hängt sich dann hinten an.
+Der Stern-Cup steht als `CUPS.stern = ['sofie', 'weihnachtsmarkt', 'eisberg']`
+in `game-kart/src/partie.ts`. `POKALE` in `pokal.ts` hat dieselbe Liste,
+`pokal.test.ts` vergleicht die beiden. Einen eigenen Gipfel-Cup gab es nur
+im ersten Entwurf, er ist samt Wappen wieder raus. „Allein“ bietet den
+Eisberg auch als Einzelrennen an. Als viertes Rennen soll Göttingen folgen
+(Zweig `kart/goettingen`), es hängt sich hinten an.
 
 ## 7. Prüfung
 
@@ -114,13 +117,12 @@ soll der **Vulkangipfel** werden, sie hängt sich dann hinten an.
   und das Plateau wird erreicht.
 - Auf Eis ist der Griff kleiner als 0,5.
 - Alle Abschnittsarten sind dabei.
-- Der Eisberg ist die erste Strecke des Gipfel-Cups.
+- Der Eisberg ist das dritte Rennen im Stern-Cup.
 
 Den Rundgang im Browser macht man mit `/probe/kart?strecke=eisberg&auto`.
 
 ## 8. Offen
 
-- **Vulkangipfel** als zweites Rennen des Gipfel-Cups.
 - **BroRemote** kennt den Eisberg noch nicht (`BROREMOTE_STRECKEN`).
 - Bewegte Tiere: Robben, die ins Wasser gleiten, und Pinguine, die rutschen.
 - Ein eigenes Hindernis, zum Beispiel Schneebälle oder eine rollende Scholle

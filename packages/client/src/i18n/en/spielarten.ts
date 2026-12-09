@@ -157,7 +157,7 @@ export default {
   'spielart.kart.cup-bro.name': 'Bro Cup',
   'spielart.kart.cup-bro.text': 'Four races in a row: Castle Ring, Cloud Island, Pirate Bay and Mine. Points for every place, standings after each race.',
   'spielart.kart.cup-stern.name': 'Star Cup',
-  'spielart.kart.cup-stern.text': "Two races in a row: Sofie's Farm and the Christmas Market. Points for every place, standings after each race – it grows with every new track.",
+  'spielart.kart.cup-stern.text': "Three races in a row: Sofie's Farm, the Christmas Market and the Iceberg Glacier. Points for every place, standings after each race – it grows with every new track.",
   'spielart.kart.burgnacht.name': 'Castle by Night',
   'spielart.kart.burgnacht.text': 'The Castle Ring at blue hour: street lamps, glowing windows and headlights.',
   'spielart.kart.bergwerk.name': 'Mine',
@@ -167,7 +167,5 @@ export default {
   'spielart.kart.weihnachtsmarkt.name': 'Christmas Market',
   'spielart.kart.eisberg.name': 'Iceberg Glacier',
   'spielart.kart.eisberg.text': 'The home of the penguins under the northern lights: through the igloo village and across the ice floes, up the glacier over the crevasses, through the crystal cave and down the ice chute.',
-  'spielart.kart.cup-gipfel.name': 'Summit Cup',
-  'spielart.kart.cup-gipfel.text': 'The third cup, up to the summits: it starts at the Iceberg Glacier, the volcano follows. Points for every place – it grows with every new track.',
   'spielart.kart.weihnachtsmarkt.text': 'A snowy old town at dusk: right through the giant Christmas pyramid, through the gingerbread house, across the frozen market square – or over the rooftops.',
 } satisfies Woerterbuch;

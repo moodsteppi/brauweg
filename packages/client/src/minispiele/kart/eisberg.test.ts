@@ -55,7 +55,8 @@ describe('Eisberg-Gletscher (Cup 3, Gipfel-Cup, 09.12.2026)', () => {
     expect(EB.landung).toBeGreaterThan(EB.gleiter);
   });
 
-  it('der Gipfel-Cup beginnt am Eisberg-Gletscher', () => {
-    expect(CUPS.gipfel?.[0]).toBe('eisberg');
+  // Robin, 09.12.2026: „Lass Vulkan und mach eis in Cup 2“ — der Eisberg ist das dritte Rennen im Stern-Cup.
+  it('ist das dritte Rennen im Stern-Cup', () => {
+    expect(CUPS.stern[2]).toBe('eisberg');
   });
 });

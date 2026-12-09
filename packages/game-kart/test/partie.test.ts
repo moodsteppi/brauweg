@@ -160,8 +160,8 @@ describe('Kart: Cup', () => {
     assert.equal(kart.xpBasis!(p)[0], 120);
   });
 
-  // Der Stern-Cup hat vorerst nur zwei Strecken (Robin, 09.12.2026): Nach dem zweiten Rennen ist Schluss.
-  it('Stern-Cup: zwei Rennen, Sofie und Weihnachtsmarkt, danach die Endwertung', () => {
+  // Der Stern-Cup hat vorerst drei Strecken (Robin, 09.12.2026): Nach dem dritten Rennen ist Schluss.
+  it('Stern-Cup: drei Rennen, Sofie, Weihnachtsmarkt und Eisberg, danach die Endwertung', () => {
     assert.ok(kart.meta.spielarten?.some((a) => a.id === 'cup-stern'));
     const bots = [1];
     let p = kart.createParty({ config: { ...DEFAULT_REGELN, cup: 'stern' }, seats: 2, rounds: 1, seed: 3, botSeats: bots });
@@ -171,20 +171,15 @@ describe('Kart: Cup', () => {
     p = kart.act(p, 0, { art: 'weiter' });
     assert.equal(kart.viewFor(p, 0).strecke, 'weihnachtsmarkt');
     p = fahre(p, [1, 0], bots);
-    assert.ok(p.ausgang);
-    assert.equal(p.zwischen, false);
-  });
-
-  // Der Gipfel-Cup beginnt mit dem Eisberg-Gletscher (09.12.2026); bis der Vulkan dazukommt, ist nach einem Rennen Schluss.
-  it('Gipfel-Cup: beginnt am Eisberg-Gletscher, mit einem Rennen gleich die Endwertung', () => {
-    assert.ok(kart.meta.spielarten?.some((a) => a.id === 'cup-gipfel'));
-    assert.ok(kart.meta.spielarten?.some((a) => a.id === 'eisberg'));
-    const bots = [1];
-    let p = kart.createParty({ config: { ...DEFAULT_REGELN, cup: 'gipfel' }, seats: 2, rounds: 1, seed: 5, botSeats: bots });
+    assert.equal(p.zwischen, true);
+    p = kart.act(p, 0, { art: 'weiter' });
     assert.equal(kart.viewFor(p, 0).strecke, 'eisberg');
     p = fahre(p, [0, 1], bots);
     assert.ok(p.ausgang);
     assert.equal(p.zwischen, false);
+    // Eigene Spielart bleibt der Eisberg trotzdem (Einzelrennen); einen Gipfel-Cup gibt es nicht mehr.
+    assert.ok(kart.meta.spielarten?.some((a) => a.id === 'eisberg'));
+    assert.ok(!kart.meta.spielarten?.some((a) => a.id === 'cup-gipfel'));
   });
 
   it('verwirft späte Meldungen in der Zwischenwertung und endet, wenn alle Menschen gehen', () => {

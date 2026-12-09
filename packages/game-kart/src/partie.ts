@@ -55,16 +55,13 @@ export function streckeAusSaat(saat: number): Streckenname {
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
  * Punkte je Platz, nach jedem Rennen die Zwischenwertung.
  * Der Stern-Cup (Robin, 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2 Strecken“)
- * fährt vorerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt — und wächst mit jeder neuen Strecke.
- * Der Gipfel-Cup (Robin, 09.12.2026: „mehr Strecken bis zu einem Cup 3“) beginnt mit dem Eisberg-Gletscher; der
- * Vulkangipfel hängt sich hinten an, sobald er fertig ist. Bis dahin ist er ein Cup aus einem Rennen — das reicht,
- * um ihn in der Lobby schon zu zeigen.
+ * fährt Sofies Bauernhof, den Weihnachtsmarkt und den Eisberg-Gletscher und wächst mit jeder neuen Strecke
+ * (Robin, 09.12.2026: „Lass Vulkan und mach eis in Cup 2 dann hat der 4 volle Rennen“ — die vierte wird Göttingen).
  * Länge setzt nichts voraus: Partie, Wertung und Lobby lesen sie aus `strecken.length`.
  */
 export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],
-  stern: ['sofie', 'weihnachtsmarkt'],
-  gipfel: ['eisberg'],
+  stern: ['sofie', 'weihnachtsmarkt', 'eisberg'],
 } as const satisfies Record<string, readonly Streckenname[]>;
 export type Cupname = keyof typeof CUPS;
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */
