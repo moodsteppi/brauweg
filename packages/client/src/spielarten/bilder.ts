@@ -70,6 +70,10 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-cup-bro',
   // 08.12.2026: Sofies Bauernhof, im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/spielart-sofie2.png, Ferkel statt Fußballtor).
   'kart-sofie',
+  // 09.12.2026: Weihnachtsmarkt (Cup 2), im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/markt-spielart.png).
+  'kart-weihnachtsmarkt',
+  // 09.12.2026: Stern-Cup, Geschwister des Bro-Cup-Wappens (Original: entwuerfe/kartrennen/roh/cup-stern.png).
+  'kart-cup-stern',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

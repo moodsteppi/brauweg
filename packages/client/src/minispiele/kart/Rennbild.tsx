@@ -219,14 +219,31 @@ export interface Ergebniszeile {
 }
 
 /** Die Ergebnisliste mit Porträts. */
+/** Ansagen nach einem Treffer oder Fehler: rotes Band statt goldenem. */
+const ANSAGE_SCHLECHT = new Set([
+  'Schneeball!',
+  'Ausgerutscht!',
+  'Qualle!',
+  'Regen!',
+  'Weggewirbelt!',
+  'Umgerutscht!',
+  'Geklaut!',
+  'Zu früh!',
+  'Fallgitter!',
+  'Rums!',
+  'Muh!',
+  'Fass!',
+  'Heuwagen!',
+]);
+
 export function Ergebnisliste({ zeilen }: { zeilen: readonly Ergebniszeile[] }): React.JSX.Element {
   return (
     <ol className={stil.ergebnis}>
       {[...zeilen]
         .sort((a, b) => a.platz - b.platz)
-        .map((z) => (
-          <li key={`${z.platz}-${z.name}`} data-ich={z.ich ? '' : undefined}>
-            <span>{z.platz}.</span>
+        .map((z, n) => (
+          <li key={`${z.platz}-${z.name}`} data-ich={z.ich ? '' : undefined} data-platz={Math.min(z.platz, 4)} style={{ '--i': n } as React.CSSProperties}>
+            <span>{z.platz}</span>
             {/* Das Porträt des Skins, der Rand in Kartfarbe — so erkennt man sich wieder. */}
             <img className={stil.gesicht} src={portraitVon(figurVonSkin(`skin-${z.figur}`))} style={{ borderColor: z.farbe }} alt="" draggable={false} />
             <b>{z.name}</b>
@@ -247,7 +264,7 @@ export function zeilenAusRennen(r: Rennen): Ergebniszeile[] {
  * Gemalte Ladebilder je Strecke (codex, entwuerfe/kartrennen/roh/laden-*.png, 09.12.2026). Eine Liste statt einer
  * Vermutung: Ohne Bild (Probering, neue Strecken) zeigt der Ladebildschirm nur den Farbverlauf.
  */
-const LADEBILDER = new Set(['burghof', 'burgnacht', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie']);
+const LADEBILDER = new Set(['burghof', 'burgnacht', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt']);
 
 /**
  * Ladebildschirm vor dem Start-Kameraflug: Robin fand den braunen Schleier „blöd“ (09.12.2026). Das gemalte
@@ -471,6 +488,12 @@ export function Rennbild({
   };
 
   const ampel = stand.zeit < 0 && laeuft ? Math.ceil(-stand.zeit) : null;
+  // Rundenwechsel: Ein Band fährt quer durchs Bild („Runde 2“, „Letzte Runde!“). Gemerkt wird die Rennuhr beim
+  // Wechsel; ein neues Rennen beginnt wieder bei Runde 1 und setzt das zurück.
+  const runde = rundeVon(ich.kart, strecke);
+  const rundenWechsel = useRef({ runde: 1, zeit: -99 });
+  if (runde !== rundenWechsel.current.runde) rundenWechsel.current = { runde, zeit: stand.zeit };
+  const rundenBand = runde > 1 && ich.kart.ziel === null && stand.zeit - rundenWechsel.current.zeit < 2 ? runde : null;
   const geradeLos = laeuft && stand.zeit >= 0 && stand.zeit < 0.8;
   const steuern = zeigen && laeuft && !imZiel;
 
@@ -494,14 +517,18 @@ export function Rennbild({
 
       {zeigen && (
         <>
+          {/* Schneegestöber (09.12.2026): Der Bildrand vereist, die Mitte bleibt frei — man sieht noch, wohin es geht. */}
+          <div className={stil.frost} style={{ opacity: Math.min(1, ich.frost / 0.8) }} aria-hidden="true" />
           <div className={stil.kopf}>
-            <div className={stil.platz}>
-              <strong>{platz}</strong>
+            {/* Platz als Plakette: Gold, Silber, Bronze, sonst Eisblau; bei jedem Wechsel springt die Zahl auf. */}
+            <div className={stil.platz} data-platz={Math.min(platz, 4)}>
+              <strong key={platz}>{platz}</strong>
               <span>/{r.fahrer.length}</span>
             </div>
             <div className={stil.mitte}>
               <span className={stil.runde}>
-                Runde {rundeVon(ich.kart, strecke)}/{strecke.plan.runden}
+                <small>Runde</small>
+                <b>{runde}</b>/{strecke.plan.runden}
               </span>
               <span className={stil.zeit}>{zeitText(stand.zeit)}</span>
             </div>
@@ -527,11 +554,24 @@ export function Rennbild({
           </div>
           <MiniKarte strecke={strecke} rennen={r} />
           {stand.driftStufe >= 0 && (
+            // Drei Lämpchen statt Farbwörtern: blau, orange, lila — wie die Funken am Kart.
             <div className={stil.drift} data-stufe={stand.driftStufe}>
-              {['Drift', 'Blau', 'Orange', 'Lila!'][stand.driftStufe]}
+              <span>Drift</span>
+              <i />
+              <i />
+              <i />
             </div>
           )}
-          {stand.ansage && <div className={stil.ansage}>{stand.ansage}</div>}
+          {rundenBand !== null && (
+            <div key={rundenBand} className={stil.rundenband} data-letzte={rundenBand === strecke.plan.runden ? '' : undefined}>
+              <b>{rundenBand === strecke.plan.runden ? 'Letzte Runde!' : `Runde ${rundenBand}`}</b>
+            </div>
+          )}
+          {stand.ansage && (
+            <div key={stand.ansage} className={stil.ansage} data-art={ANSAGE_SCHLECHT.has(stand.ansage) ? 'schlecht' : undefined}>
+              <span>{stand.ansage}</span>
+            </div>
+          )}
           {steuern && ich.falschUhr > 1 && (
             <div className={stil.falsch} role="status">
               {/* Wendepfeil: zurück in Fahrtrichtung. */}
@@ -546,14 +586,19 @@ export function Rennbild({
           {steuern && ich.windschatten > 0.1 && ich.kart.boost <= 0 && (
             // Windschatten lädt: Der Balken füllt sich, solange man hinten dranbleibt (Robin, 08.12.2026).
             <div className={stil.wind} role="status" style={{ '--wind': Math.min(1, ich.windschatten / WIND_VOLL) } as React.CSSProperties}>
-              <span>💨 Windschatten</span>
+              <span>Windschatten</span>
               <i />
             </div>
           )}
-          {ampel !== null && <div className={stil.ampel}>{ampel}</div>}
-          {geradeLos && (
-            <div className={stil.ampel} data-los="">
-              LOS!
+          {/* Startampel: fünf Lampen, je Sekunde eine mehr rot, bei Los alle grün. */}
+          {(ampel !== null || geradeLos) && (
+            <div className={stil.ampel} data-los={geradeLos ? '' : undefined}>
+              <div className={stil.lampen}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} data-an={ampel !== null && n <= 6 - ampel ? '' : undefined} />
+                ))}
+              </div>
+              <b key={ampel ?? 'los'}>{ampel ?? 'LOS!'}</b>
             </div>
           )}
 

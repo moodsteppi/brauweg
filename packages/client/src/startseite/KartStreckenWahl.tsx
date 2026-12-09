@@ -6,7 +6,7 @@ import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
 /**
  * Streckenwahl fürs Kartrennen im Regel-Blatt der Lobby.
  *
- * - **Grand Prix:** die Cups (`cup-<name>`) als Wappen-Kacheln. Ist einer gewählt, stehen darunter seine vier
+ * - **Grand Prix:** die Cups (`cup-<name>`) als Wappen-Kacheln. Ist einer gewählt, stehen darunter seine
  *   Strecken als Bildreihe — wie bei Mario Kart (Robin, 07.12.2026: „die Menüauswahl … mit einem Cup-Bild …
  *   so vom Prinzip will ich das auch“).
  * - **Einzelrennen:** Zufall und die Strecken. Der Burghof bei Nacht ist für den Server eine eigene Strecke
@@ -21,7 +21,7 @@ import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
 const NACHT_VON: Readonly<Record<string, string>> = { burgnacht: 'burghof' };
 const TAG_ZU_NACHT: Readonly<Record<string, string>> = { burghof: 'burgnacht' };
 
-const ZEICHEN: Readonly<Record<string, string>> = { zufall: '🎲', burghof: '🏰', wolkeninsel: '☁️', piratenbucht: '🏴‍☠️', bergwerk: '⛏️', sofie: '🐄' };
+const ZEICHEN: Readonly<Record<string, string>> = { zufall: '🎲', burghof: '🏰', wolkeninsel: '☁️', piratenbucht: '🏴‍☠️', bergwerk: '⛏️', sofie: '🐄', weihnachtsmarkt: '🎄' };
 
 export function KartStreckenWahl({
   art,
@@ -58,7 +58,8 @@ export function KartStreckenWahl({
             kacheln={cups.map((id) => ({ id, name: spielartName('kart', id), bild: spielartBild('kart', id), zeichen: '🏆' }))}
           />
           {istCup && (
-            <div className="sg-cupstrecken" aria-label="Strecken im Cup">
+            // Spalten nach der Streckenzahl: Der Stern-Cup hat vorerst zwei, in vier festen Spalten klebten sie links.
+            <div className="sg-cupstrecken" aria-label="Strecken im Cup" style={{ '--anzahl': Math.max(1, cupStrecken.length) } as React.CSSProperties}>
               {cupStrecken.map((s, i) => (
                 <figure key={s}>
                   {spielartBild('kart', s) ? <img src={spielartBild('kart', s)!} alt="" /> : <span aria-hidden="true">{ZEICHEN[s] ?? '🏁'}</span>}

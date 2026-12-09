@@ -1,7 +1,8 @@
 /**
  * Die Items auf der Bühne (Schnitt 4): Schneebälle, Ölflecken,
- * Quallenbomben, Regenwolken — und was an den Karts hängt: kreisende Bälle,
- * der Eisring als Schild und der Wirbel der Sturmflosse.
+ * Quallenbomben, Regenwolken, Möwen (Möwen-Klau) — und was an den Karts
+ * hängt: kreisende Bälle, der Eisring als Schild, der Wirbel der
+ * Sturmflosse, die Eisspur des Bauchrutschers und die Sprungfeder.
  *
  * Es gibt je Art einen festen Vorrat an Körpern, die jedes Bild auf die
  * Geschosse des Rennens gelegt werden; was übrig ist, bleibt unsichtbar.
@@ -16,7 +17,7 @@ import { useGemalt, useModelle } from '../../golf/neu/stoffe';
 import { type Geschossart, kreiselOrte } from '../items';
 import type { Rennen } from '../rennen';
 
-const VORRAT: Record<Geschossart, number> = { schneeball: 14, oel: 10, qualle: 6, wolke: 4 };
+const VORRAT: Record<Geschossart, number> = { schneeball: 14, oel: 10, qualle: 6, wolke: 4, moewe: 4 };
 const KARTS = 8;
 
 /*
@@ -25,7 +26,7 @@ const KARTS = 8;
  * Bis eine Datei da ist — oder wenn sie fehlt —, steht der alte Körper aus
  * Grundformen, damit nie ein Loch im Rennen klafft.
  */
-const MODELLE = [{ modell: 'schneeball' }, { modell: 'qualle' }, { modell: 'regenwolke' }, { modell: 'eisring' }] as const;
+const MODELLE = [{ modell: 'schneeball' }, { modell: 'qualle' }, { modell: 'regenwolke' }, { modell: 'eisring' }, { modell: 'moewe' }, { modell: 'feder' }] as const;
 
 /** Eine eigene Kopie je Vorratsplatz: Ein Object3D kann nur einen Elternteil haben. Geometrie und Stoff teilen sich alle Kopien. */
 function Modell({ quelle, skala, y, children }: { quelle: Object3D | undefined; skala: number; y: number; children: React.ReactNode }): React.JSX.Element {
@@ -137,14 +138,50 @@ function Eisring({ quelle }: { quelle: Object3D | undefined }): React.JSX.Elemen
   );
 }
 
+/** Möwen-Klau: die Möwe mit dem Päckchen in den Krallen (Tripo, 09.12.2026); ohne Datei ein Körper aus Grundformen. */
+function Moewe({ quelle }: { quelle: Object3D | undefined }): React.JSX.Element {
+  return (
+    <Modell quelle={quelle} skala={2.4} y={-1.2}>
+      <mesh scale={[0.5, 0.45, 0.9]}>
+        <sphereGeometry args={[1, 14, 10]} />
+        <meshStandardMaterial color="#f4f1ea" roughness={0.7} />
+      </mesh>
+      {[-1, 1].map((seite) => (
+        <mesh key={seite} position={[seite * 1.1, 0.15, 0]} rotation={[0, 0, seite * 0.25]} scale={[1.2, 0.08, 0.45]}>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="#9aa1ab" roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.05, 0.95]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.14, 0.45, 8]} />
+        <meshStandardMaterial color="#f39a1e" />
+      </mesh>
+    </Modell>
+  );
+}
+
+/** Sprungfeder: kurz unter dem Kart, gestreckt im Absprung. */
+function Feder({ quelle }: { quelle: Object3D | undefined }): React.JSX.Element {
+  return (
+    <Modell quelle={quelle} skala={1.4} y={0}>
+      <mesh position={[0, 0.6, 0]}>
+        <torusKnotGeometry args={[0.35, 0.08, 48, 6, 1, 6]} />
+        <meshStandardMaterial color="#d8302a" metalness={0.4} roughness={0.3} />
+      </mesh>
+    </Modell>
+  );
+}
+
 export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
-  const koerper = useRef<Record<Geschossart, (Group | null)[]>>({ schneeball: [], oel: [], qualle: [], wolke: [] });
+  const koerper = useRef<Record<Geschossart, (Group | null)[]>>({ schneeball: [], oel: [], qualle: [], wolke: [], moewe: [] });
   const quallen = useRef<(Group | null)[]>([]);
   const blitze = useRef<(Mesh | null)[]>([]);
   const regen = useRef<(Group | null)[]>([]);
   const kreisel = useRef<(Group | null)[]>([]);
   const schilde = useRef<(Group | null)[]>([]);
   const wirbel = useRef<(Group | null)[]>([]);
+  const spuren = useRef<(Group | null)[]>([]);
+  const federn = useRef<(Group | null)[]>([]);
   const { modelle } = useModelle(MODELLE, '/kart/items');
   // Gemalte Pfütze von oben; bis sie geladen ist (oder wenn sie fehlt), der gezeichnete Fleck.
   // TextureLoader im Effekt statt useTexture: In der Leinwand darf nichts anhalten (CLAUDE.md).
@@ -190,7 +227,7 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
   useFrame(({ clock, camera }) => {
     const r = rennen.current;
     const t = clock.elapsedTime;
-    const benutzt: Record<Geschossart, number> = { schneeball: 0, oel: 0, qualle: 0, wolke: 0 };
+    const benutzt: Record<Geschossart, number> = { schneeball: 0, oel: 0, qualle: 0, wolke: 0, moewe: 0 };
     for (const g of r.geschosse) {
       const n = benutzt[g.art]++;
       const k = koerper.current[g.art][n];
@@ -216,6 +253,10 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
           blitz.visible = g.platzt > 0;
           blitz.scale.setScalar(4.2 * (1 - g.platzt / 0.45) + 0.5);
         }
+      } else if (g.art === 'moewe') {
+        // Das Modell schaut nach +Z; die Flugrichtung liegt in x/z als Winkel `rich`. Dazu Flügelschlag-Schaukeln.
+        k.rotation.set(0, Math.PI / 2 - g.rich, Math.sin(t * 14 + n) * 0.22);
+        k.position.y += Math.sin(t * 14 + n) * 0.15;
       } else if (g.art === 'wolke') {
         k.rotation.y = zurKamera;
         // Sie schwebt leicht — und zittert grimmig, solange sie über jemandem regnet.
@@ -261,6 +302,27 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
         w.position.set(k.x, k.y + 0.4, k.z);
         w.rotation.y = t * 9;
       }
+      // Bauchrutscher: eine glitzernde Eisspur hinter dem Kart, flackernd, damit sie nach Tempo aussieht.
+      const sp = spuren.current[i];
+      if (sp) {
+        sp.visible = f.rutsch > 0;
+        if (sp.visible) {
+          sp.position.set(k.x, k.boden + 0.06, k.z);
+          sp.rotation.y = Math.PI / 2 - k.fahrt;
+          sp.scale.set(1, 1, 0.85 + Math.sin(t * 40) * 0.15);
+        }
+      }
+      // Sprungfeder: steht unter dem Kart und streckt sich im Absprung (federBild läuft von 0,5 auf 0).
+      const fe = federn.current[i];
+      if (fe) {
+        fe.visible = f.federBild > 0;
+        if (fe.visible) {
+          const p = 1 - f.federBild / 0.5;
+          fe.position.set(k.x, k.boden, k.z);
+          fe.scale.set(1, 0.5 + Math.sin(Math.min(1, p * 1.6) * Math.PI * 0.5) * 1.3, 1);
+          fe.rotation.y = -k.fahrt;
+        }
+      }
     });
     for (let n = ball; n < kreisel.current.length; n += 1) {
       const m = kreisel.current[n];
@@ -283,6 +345,26 @@ export function Items({ rennen }: { rennen: React.RefObject<Rennen> }): React.JS
       {Array.from({ length: VORRAT.qualle }, (_, i) => (
         <group key={`q${i}`} ref={(g) => void (koerper.current.qualle[i] = g)} visible={false}>
           <Qualle quelle={modelle.qualle} koerper={(g) => void (quallen.current[i] = g)} blitz={(m) => void (blitze.current[i] = m)} />
+        </group>
+      ))}
+      {Array.from({ length: VORRAT.moewe }, (_, i) => (
+        <group key={`m${i}`} ref={(g) => void (koerper.current.moewe[i] = g)} visible={false}>
+          <Moewe quelle={modelle.moewe} />
+        </group>
+      ))}
+      {Array.from({ length: KARTS }, (_, i) => (
+        <group key={`sp${i}`} ref={(g) => void (spuren.current[i] = g)} visible={false}>
+          {[-0.7, 0, 0.7].map((x, n) => (
+            <mesh key={n} rotation-x={-Math.PI / 2} position={[x, 0, -3.2 - n * 0.4]}>
+              <planeGeometry args={[0.35, 5 - n]} />
+              <meshBasicMaterial color={n === 1 ? '#cdf3ff' : '#6fcfff'} transparent opacity={0.5} blending={AdditiveBlending} depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {Array.from({ length: KARTS }, (_, i) => (
+        <group key={`fe${i}`} ref={(g) => void (federn.current[i] = g)} visible={false}>
+          <Feder quelle={modelle.feder} />
         </group>
       ))}
       {Array.from({ length: VORRAT.wolke }, (_, i) => (

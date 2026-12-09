@@ -12,7 +12,7 @@
 import type { Item } from './items';
 
 /** Welches Bild zu welchem Item gehört; die Dreierpacks zeigen dasselbe Bild, die Zahl steht daneben. */
-type Motiv = 'fisch' | 'schneeball' | 'oel' | 'eisring' | 'qualle' | 'wolke' | 'sturm';
+type Motiv = 'fisch' | 'schneeball' | 'oel' | 'eisring' | 'qualle' | 'wolke' | 'sturm' | 'rutscher' | 'moewe' | 'gestoeber' | 'feder';
 
 const MOTIV: Record<Item, Motiv> = {
   fisch: 'fisch',
@@ -24,6 +24,10 @@ const MOTIV: Record<Item, Motiv> = {
   qualle: 'qualle',
   wolke: 'wolke',
   sturm: 'sturm',
+  rutscher: 'rutscher',
+  moewe: 'moewe',
+  gestoeber: 'gestoeber',
+  feder: 'feder',
 };
 
 const bildVon = (m: Motiv): string => `/kart/items/${m}.webp`;

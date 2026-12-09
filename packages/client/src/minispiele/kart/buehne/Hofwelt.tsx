@@ -80,7 +80,7 @@ function aufPlatz(x: number, z: number, rand = 0): boolean {
 }
 
 /** Nächste Abtastung zu (x, z) über Haupt- und Nebenweg, nur die Abschnitte, für die `nimm` ja sagt. */
-function naechsteAller(strecke: Strecke, nimm: (q: Abtastung) => boolean): (x: number, z: number, weit: number) => { q: Abtastung; rand: number } | null {
+export function naechsteAller(strecke: Strecke, nimm: (q: Abtastung) => boolean): (x: number, z: number, weit: number) => { q: Abtastung; rand: number } | null {
   const FACH = 16;
   const faecher = new Map<string, Abtastung[]>();
   const rein = (q: Abtastung) => {

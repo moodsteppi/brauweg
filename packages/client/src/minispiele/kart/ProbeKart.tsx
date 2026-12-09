@@ -14,7 +14,8 @@ import { api } from '../../api';
 import { figurVonSkin } from '../../spind/skin';
 import { klangWecken } from './klang';
 import { wahlLaden } from './baukasten';
-import { figurenVerteilen, neuesRennen, plaetze, type Rennen, teileSetzen } from './rennen';
+import { botWahlMerken, gemerkteBotWahl } from './botwahl';
+import { botStaerkeSetzen, figurenVerteilen, neuesRennen, plaetze, type Rennen, teileSetzen } from './rennen';
 import { Ergebnisliste, type Lenkart, lenkartLaden, querFesthalten, Rennbild, zeilenAusRennen } from './Rennbild';
 import { Wahlphase } from './Wahlphase';
 import { baueStrecke } from './strecke';
@@ -39,7 +40,8 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
   const [name, setName] = useState('Du');
   /** Für welchen Lauf die Bühne steht; vorher bleibt „Bereit!“ ein Ladebalken. */
   const [geladenLauf, setGeladenLauf] = useState(-1);
-  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin, wahlLaden()));
+  const [botWahl, setBotWahl] = useState(gemerkteBotWahl);
+  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin, wahlLaden(), gemerkteBotWahl()));
   // Der eigene Skin fährt. Ohne Anmeldung (Probe) bleibt es beim Start-Pinguin.
   useEffect(() => {
     if (SKIN_PROBE) return;
@@ -77,7 +79,7 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
   };
   // „Nochmal“: neues Rennen, neue Bühne, und wieder die Wahlphase davor — dort lädt sie.
   const nochmal = (): void => {
-    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin, wahlLaden());
+    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin, wahlLaden(), gemerkteBotWahl());
     setLauf((n) => n + 1);
     setPhase('start');
   };
@@ -98,6 +100,13 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
           lenkart={lenkart}
           onLenkart={setLenkart}
           onBereit={starten}
+          bots={botWahl}
+          onBots={(b) => {
+            // Bot-Stärke (Robin, 09.12.2026): in Bot-Runden wählbar, Vorgabe je ein leichter, mittlerer, schwerer.
+            botWahlMerken(b);
+            setBotWahl(b);
+            botStaerkeSetzen(rennen.current, b);
+          }}
           {...(onZurueck ? { onZurueck } : {})}
         />
       )}

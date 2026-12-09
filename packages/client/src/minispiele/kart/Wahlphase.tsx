@@ -25,10 +25,12 @@ import { useTouchGeraet } from '../../eingabe/geraet';
 import { usePadFamilie } from '../../eingabe/pads';
 import { balken, shopKennung, STANDARD_WAHL, type Teil, type Teilgruppe, TEILGRUPPEN, type Teilwahl, teileDer, teilMit, wahlLaden, wahlMerken, wahlWerte } from './baukasten';
 import { abrufstand } from './Buehne';
+import { BOT_WAHLEN } from './botwahl';
 import { KartStand, useFigur } from './buehne/Karts';
 import { useTeilvorlagen } from './buehne/bausatz';
 import { steuerZeilen } from './PcSteuerung';
 import { type Lenkart, lenkartWaehlen } from './Rennbild';
+import type { BotWahl } from './rennen';
 import stil from './wahlphase.module.css';
 
 /** Gekaufte Kart-Teile dieses Kontos (Shop-Kennungen). Ohne Anmeldung oder Netz: keine. */
@@ -215,6 +217,8 @@ export function Wahlphase({
   onBereit,
   onZurueck,
   zurueckText = 'Zurück',
+  bots,
+  onBots,
 }: {
   /** Streckenname fürs Titelband. */
   strecke: string;
@@ -236,6 +240,9 @@ export function Wahlphase({
   onBereit: (wahl: Teilwahl) => void;
   onZurueck?: () => void;
   zurueckText?: string;
+  /** Bot-Runden (allein, Probe): die Stärke der Bots (Robin, 09.12.2026). Online gibt es keine Wahl. */
+  bots?: BotWahl;
+  onBots?: (b: BotWahl) => void;
 }): React.JSX.Element {
   const besitz = useKartBesitz();
   const [wahl, setWahl] = useState<Teilwahl>(() => wahlLaden());
@@ -301,6 +308,17 @@ export function Wahlphase({
               </li>
             ))}
           </ul>
+        )}
+
+        {bots && onBots && (
+          <div className={stil.botzeile} role="radiogroup" aria-label="Stärke der Bots">
+            <span className={stil.gruppe}>Bots</span>
+            {BOT_WAHLEN.map((b) => (
+              <button key={b.wert} type="button" role="radio" aria-checked={bots === b.wert} data-an={bots === b.wert ? '' : undefined} onClick={() => onBots(b.wert)}>
+                {b.name}
+              </button>
+            ))}
+          </div>
         )}
 
         {!bereit && <Steuerkurz lenkart={lenkart} onLenkart={onLenkart} />}
