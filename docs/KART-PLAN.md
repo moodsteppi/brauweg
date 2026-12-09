@@ -130,6 +130,7 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
    - **Reihenfolge beim Bau:** Streckenverlauf mit Platzhaltern und Rundgang → Tripo-Modelle → Dichte/Kulisse → Hindernisse → Spielart und Bild.
 
 7. **Weihnachtsmarkt** (Robins Wahl, 09.12.2026; zweite Strecke für Pokal Zwei, gebaut). Verschneite Altstadt bei Abendlicht, Fahrt durch eine sich drehende Weihnachtspyramide, Lebkuchenhaus-Tunnel, zugefrorener Marktplatz als Rutschfläche (neue Abschnittsart `eis`), Glühweingassen, Abkürzung über die Dächer; Bot-Runde ≈ 85 s. Bauplan und Stand: `docs/KART-WEIHNACHTSMARKT.md`, Welt `buehne/Marktwelt.tsx`.
+8. **Göttingen** (Robins Wahl, 09.12.2026; vierte Strecke des Stern-Cups nach dem Eisberg, gebaut). Sonniger Sommertag: vom Brauweg an der Zentrale (Brauweg 23, mit Schild) vorbei durchs Freibad, über den Kiessee, auf dem Stadtwall durch die Lindenallee und mit einem Sprung hinunter in die Altstadt zum Gänseliesel; Abkürzung durchs Palmenhaus des Botanischen Gartens; Bot-Runde ≈ 116 s. Bauplan und Stand: `docs/KART-GOETTINGEN.md`, Welt `buehne/Goettingenwelt.tsx`.
 
 8. **Eisberg-Gletscher** (09.12.2026; dritte Strecke im Stern-Cup, gebaut). Heimat der Pinguine: Iglu-Dorf mit Start, Eisschollen-Brücke über die Bucht, Serpentine auf das Gletscherplateau, zwei Spalten mit Holzbrücken, Kristallhöhle, Eisrutsche in Steilkurven (`eis`), Schanze und Gleitflug über die Lagune, dazu Polarlicht. Neue Abschnittsart `schnee`; Bot-Runde ≈ 85 s. Bauplan und Stand: `docs/KART-EISBERG.md`, Welt `buehne/Gletscherwelt.tsx`.
 

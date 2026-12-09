@@ -134,10 +134,12 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Burghof-Scheune sind 5,2 hoch — durch den Stall fiele man aus der Heuluke mitten durch ihr Dach.
   const hof = strecke.plan.welt === 'hof';
   // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
+  // In Göttingen ist der Tunnel der Abkürzung das Palmenhaus des Botanischen Gartens (Goettingenwelt).
+  const goettingen = strecke.plan.welt === 'goettingen';
   const berg = strecke.plan.welt === 'berg';
   const gletscher = strecke.plan.welt === 'gletscher';
   // Am Eisberg baut die Gletscherwelt die Kristallhöhle um den Tunnel.
-  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt' || strecke.plan.welt === 'gletscher';
+  const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt' || strecke.plan.welt === 'gletscher' || goettingen;
   // Wolkeninsel: Im Garten tragen Heckenbögen den Gang, in der Ruine Torbögen (Wolkenwelt) — kein Steinkasten.
   const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && (umfeld(q) === 'garten' || umfeld(q) === 'ruine')) && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
@@ -588,8 +590,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       <Turbofelder strecke={strecke} />
       <Schanzen strecke={strecke} />
       <Aufwind strecke={strecke} />
-      {/* Der Hof hat Ententeich und Bach wie der Burghof seine Seen, nur auf eigenem Boden. */}
-      {(!eigen || hof) && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
+      {/* Der Hof hat Ententeich und Bach wie der Burghof seine Seen, Göttingen Kiessee und Freibad — nur auf eigenem Boden. */}
+      {(!eigen || hof || goettingen) && <Wasser strecke={strecke} bild={kacheln.wasser.bild} />}
       {!eigen && <Gelaendeboden strecke={strecke} />}
     </group>
   );

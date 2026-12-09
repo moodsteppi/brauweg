@@ -29,7 +29,8 @@ export interface Pokal {
 
 export const POKALE: readonly Pokal[] = [
   { name: 'bro', titel: 'Bro-Cup', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
-  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg'] },
+  // Dieselbe Reihenfolge wie CUPS.stern im Modul (Robin, 09.12.2026: vier Rennen).
+  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] },
 ];
 
 /** Punkte je Platz, wie online. */

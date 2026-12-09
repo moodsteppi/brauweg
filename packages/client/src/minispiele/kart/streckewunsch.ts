@@ -5,7 +5,7 @@
  * `vorladen.ts` erst, wenn wirklich ein Kartrennen ansteht.
  *
  * Die Kennungen sind die des Moduls (`game-kart`, `STRECKEN`): burghof,
- * wolkeninsel, piratenbucht, bergwerk, burgnacht, sofie, weihnachtsmarkt, eisberg. Die Spielart heißt bei
+ * wolkeninsel, piratenbucht, bergwerk, burgnacht, sofie, weihnachtsmarkt, eisberg, goettingen. Die Spielart heißt bei
  * Einzelrennen wie ihre Strecke; ein Cup (`cup-bro`) trägt seine erste
  * Strecke als `config.strecke`.
  */

@@ -77,6 +77,8 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   // 09.12.2026: Eisberg-Gletscher (dritte Strecke im Stern-Cup), im selben Stil gemalt
   // (Original: entwuerfe/kartrennen/roh/eis/eis-spielart.png).
   'kart-eisberg',
+  // 09.12.2026: Göttingen (vierte Strecke im Stern-Cup), Gänseliesel am Markt im selben Stil (Original: entwuerfe/kartrennen/goettingen/bild/spielart.png).
+  'kart-goettingen',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */
