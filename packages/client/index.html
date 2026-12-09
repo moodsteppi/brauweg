@@ -45,14 +45,22 @@
          Handtuch (480 x 1300), und alles, was sich an der Hoehe ausrichtet
          (Pinguin auf der Buehne), geraet ausser Verhaeltnis (Robin, 07.12.2026).
          Ziel ist das iPhone-Verhaeltnis 9 : 19,5, also 1040 px Hoehe je 480 px
-         Breite. Verkleinert wird nie, und Handy, Tablet und App bleiben
-         unberuehrt (grober Zeiger). Ausschalten: ?pcgross=aus (bleibt gemerkt),
+         Breite. Seit dem 09.12.2026 wird auch verkleinert (Full-HD-Fenster
+         sind nur ~900 hoch), damit Positionen und Verhaeltnisse wie am Handy
+         sind. Handy, Tablet und App bleiben unberuehrt (grober Zeiger). Ausschalten: ?pcgross=aus (bleibt gemerkt),
          wieder an mit ?pcgross=an. Was CSS-zoom am Rest kostet, steht in
          src/pc-gross.ts. -->
     <script>
       (function () {
         var GRUND_HOEHE = 1040;
         var html = document.documentElement;
+        // Toms breite Lobby (screens/hub-breit.css) nur noch auf Wunsch.
+        try {
+          var breit = new URLSearchParams(location.search).get('hubbreit');
+          if (breit === 'an') localStorage.setItem('brauweg.hubbreit', 'an');
+          if (breit === 'aus') localStorage.removeItem('brauweg.hubbreit');
+          if (localStorage.getItem('brauweg.hubbreit') === 'an') html.classList.add('hub-breit');
+        } catch (e) {}
         try {
           var wahl = new URLSearchParams(location.search).get('pcgross');
           if (wahl === 'aus') localStorage.setItem('brauweg.pcgross', 'aus');
@@ -63,15 +71,21 @@
           var pc = window.matchMedia && matchMedia('(pointer: fine) and (hover: hover)').matches;
           var faktor = 1;
           if (pc && !html.classList.contains('tablet') && window.innerWidth >= 700) {
-            faktor = Math.min(1.8, window.innerHeight / GRUND_HOEHE, (window.innerWidth * 0.95) / 480);
+            // Auch verkleinern (Robin, 09.12.2026): Auf einem Full-HD-Schirm
+            // ist das Fenster nur ~900 hoch, ohne Zoom waere die Spalte dann
+            // breiter als ein Handy. So fuellt sie immer die volle Hoehe im
+            // iPhone-Verhaeltnis. Unter 0,7 wird die Schrift zu klein.
+            faktor = Math.max(0.7, Math.min(1.8, window.innerHeight / GRUND_HOEHE, (window.innerWidth * 0.95) / 480));
             faktor = Math.floor(faktor * 100) / 100;
+            // Toms breite Lobby rechnet mit der echten Fensterbreite: dort wie frueher nur vergroessern.
+            if (html.classList.contains('hub-breit')) faktor = Math.max(1, faktor);
           }
-          if (faktor < 1.04) faktor = 1;
+          if (Math.abs(faktor - 1) < 0.04) faktor = 1;
           var alt = html.style.getPropertyValue('--pc-zoom');
           if (alt === String(faktor) || (!alt && faktor === 1)) return;
-          html.classList.toggle('pc-gross', faktor > 1);
-          html.style.zoom = faktor > 1 ? String(faktor) : '';
-          if (faktor > 1) html.style.setProperty('--pc-zoom', String(faktor));
+          html.classList.toggle('pc-gross', faktor !== 1);
+          html.style.zoom = faktor !== 1 ? String(faktor) : '';
+          if (faktor !== 1) html.style.setProperty('--pc-zoom', String(faktor));
           else html.style.removeProperty('--pc-zoom');
         }
         anpassen();

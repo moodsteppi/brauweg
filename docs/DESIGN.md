@@ -14,7 +14,10 @@ Maskottchen, Shop oder Werbung — auch nicht als „Brauweg"-Wortspiel.
 Browser bleibt die Fläche auf Handybreite begrenzt (`max-width: 30rem`,
 zentriert). Am PC wächst sie seit dem 07.12.2026 als Ganzes mit der
 Fensterhöhe (CSS-`zoom`, Ziel iPhone-Verhältnis 9 : 19,5; abschaltbar mit
-`?pcgross=aus`) — was dabei für `vh`, Leinwände und gemessene Positionen
+`?pcgross=aus`), seit dem 09.12.2026 auch kleiner, damit sie auf
+Full-HD-Fenstern die volle Höhe im Handy-Verhältnis füllt. Auch die
+Startseite bleibt am PC diese Handyspalte; Toms dreispaltige Lobby gibt es
+nur noch mit `?hubbreit=an` (`screens/hub-breit.css`) — was dabei für `vh`, Leinwände und gemessene Positionen
 gilt, steht in `packages/client/src/pc-gross.ts`. Eine Hand, ein Daumen:
 Alles Wichtige ist unten erreichbar.
 
