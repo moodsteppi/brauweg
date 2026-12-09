@@ -160,7 +160,8 @@ describe('Kart: Cup', () => {
     assert.equal(kart.xpBasis!(p)[0], 120);
   });
 
-  // Der Stern-Cup hatte zuerst zwei Strecken (Robin, 09.12.2026), seit Göttingen drei: Nach dem dritten ist Schluss.
+  // Der Stern-Cup hatte zuerst zwei Strecken (Robin, 09.12.2026), seit Göttingen drei; der Eisberg kommt an Stelle 3
+  // dazu, dann sind es vier. Bis dahin ist nach Göttingen Schluss.
   it('Stern-Cup: drei Rennen, Sofie, Weihnachtsmarkt und Göttingen, danach die Endwertung', () => {
     assert.ok(kart.meta.spielarten?.some((a) => a.id === 'cup-stern'));
     const bots = [1];

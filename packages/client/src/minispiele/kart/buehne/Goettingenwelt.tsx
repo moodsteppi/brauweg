@@ -1,6 +1,6 @@
 /**
  * Die Welt von Göttingen (Kartrennen, 09.12.2026, Robins Wahl; Bauplan docs/KART-GOETTINGEN.md): die
- * Universitätsstadt an einem sonnigen Sommertag, dritte Strecke des Stern-Cups.
+ * Universitätsstadt an einem sonnigen Sommertag, vierte Strecke des Stern-Cups (nach Sofie, Weihnachtsmarkt und Eisberg).
  *
  * Wie Hof und Weihnachtsmarkt ersetzt sie Deko, Weide, Festschmuck und Rand (`eigeneWelt`). Was sie trägt:
  * - **Höhenfeld** (`goebodenVon`, nach dem Muster von Sofies Hof): Der Boden folgt der Fahrbahn. So entsteht der

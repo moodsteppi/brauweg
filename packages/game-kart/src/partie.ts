@@ -55,8 +55,9 @@ export function streckeAusSaat(saat: number): Streckenname {
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
  * Punkte je Platz, nach jedem Rennen die Zwischenwertung.
  * Der Stern-Cup (Robin, 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2 Strecken“)
- * fuhr zuerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt —, seit Göttingen (09.12.2026) drei, und wächst
- * mit jeder neuen Strecke.
+ * fuhr zuerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt —, seit Göttingen (09.12.2026) drei. Robin hat ihn
+ * auf vier festgelegt („Lass Vulkan und mach eis in Cup 2 dann hat der 4 volle Rennen“): Sofie, Weihnachtsmarkt,
+ * Eisberg, Göttingen. Der Eisberg schiebt sich an Stelle 3, sobald er da ist; `POKALE` im Client geht gleich.
  * Länge setzt nichts voraus: Partie, Wertung und Lobby lesen sie aus `strecken.length`.
  */
 export const CUPS = {

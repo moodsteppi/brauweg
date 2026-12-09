@@ -24,7 +24,8 @@ export interface Pokal {
 
 export const POKALE: readonly Pokal[] = [
   { name: 'bro', titel: 'Bro-Cup', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
-  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt'] },
+  // Dieselbe Reihenfolge wie CUPS.stern im Modul. Robin, 09.12.2026: vier Rennen, Eisberg kommt an Stelle 3 vor Göttingen.
+  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'goettingen'] },
 ];
 
 /** Punkte je Platz, wie online. */

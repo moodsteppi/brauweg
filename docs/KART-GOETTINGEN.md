@@ -1,6 +1,6 @@
 # Kartrennen: Göttingen (09.12.2026)
 
-Dritte Strecke des Stern-Cups (nach Sofies Bauernhof und dem Weihnachtsmarkt). Robins Wünsche aus der
+Vierte Strecke des Stern-Cups (nach Sofies Bauernhof, dem Weihnachtsmarkt und dem Eisberg). Robins Wünsche aus der
 Abstimmung:
 
 - **Stadt:** Göttingen, **sonniger Sommertag**. Eine Runde darf bis zu zwei Minuten dauern.
@@ -86,7 +86,9 @@ ausschließlich in `entwuerfe/kartrennen/goettingen/vorlagen/`, nie im Repo.
   'goettingen']`. Der Test fährt alle drei Rennen.
 - Lobby-Kachel `public/hub/spielarten/kart-goettingen.webp` (Gänseliesel, 256 px, Profil `wappen`), Ladebild
   `public/kart/laden/goettingen.webp` (1280 × 720), Zeichen 🪿, Texte de/en.
-- Neue Strecken im Stern-Cup hängen sich hinten an.
+- Robin hat den Stern-Cup auf vier Rennen festgelegt: `['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen']`,
+  im Modul (`CUPS.stern`) und in `POKALE` (`pokal.ts`) gleich. Göttingen kam vor dem Eisberg auf `staging`; der
+  Eisberg schiebt sich an Stelle 3.
 
 ## 5. Erste Probe im Browser (09.12.) — was dabei auffiel
 

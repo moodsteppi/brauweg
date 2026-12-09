@@ -1121,7 +1121,7 @@ export const WEIHNACHTSMARKT: Streckenplan = {
 };
 
 /*
- * Göttingen (Robins Wahl, Abstimmung 09.12.2026; Bauplan docs/KART-GOETTINGEN.md), die dritte Strecke des
+ * Göttingen (Robins Wahl, Abstimmung 09.12.2026; Bauplan docs/KART-GOETTINGEN.md), die vierte Strecke des
  * Stern-Cups: die Universitätsstadt an einem sonnigen Sommertag. Robin wollte, dass man das Haus Brauweg 23 mit
  * dem Schild „Zentrale“ erkennt, und dass die Runde von Brauweg 3 über das Brauweg-Freibad zum Kiessee führt. Eine
  * Runde darf bis zu zwei Minuten dauern.
