@@ -1502,6 +1502,11 @@ export const api = {
     request<{ ok: boolean }>(`/brosiedler/platz/${platz}`, { method: 'POST', body: JSON.stringify({ kopf, daten }), keepalive }),
   brosiedlerLoeschen: (platz: number, gespeichert: number) =>
     post<{ ok: boolean }>(`/brosiedler/platz/${platz}/loeschen`, { gespeichert }),
+  /** Kartrennen allein: Sterne und Krone je Pokal am Konto (minispiele/kart/pokal.ts). */
+  kartPokale: () => request<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale'),
+  /** Meldet den Stand des Geräts; der Server führt nur nach oben zusammen und schickt das Ergebnis zurück. */
+  kartPokaleMelden: (pokale: Record<string, { sterne: number; krone: boolean }>) =>
+    post<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale', { pokale }),
   /** Kartenmanufaktur: bis jetzt nachrechnen und zeigen (manufaktur/sicht.ts). */
   manufaktur: () => request<ManufakturAntwort>('/manufaktur'),
   /** Ausbauen, Meister, Schicht, Presse freischalten, Umziehen. */

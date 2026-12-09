@@ -5,7 +5,11 @@
  *
  * - Ein Pokal sind dieselben Strecken wie online, mit denselben Punkten je Platz.
  * - Wer am Ende Erster ist, bekommt drei Sterne, Zweiter zwei, Dritter einen. Gespeichert wird je Pokal das Beste,
- *   im Gerät (wie der Geist im Zeitfahren), dazu ob Gold auf „Schwer“ gelang — das ist die Krone.
+ *   dazu ob Gold auf „Schwer“ gelang — das ist die Krone.
+ * - Gespeichert wird am Konto (`/api/kart/pokale`, seit dem 09.12.2026; Robin: „Wieso wird das auf dem Gerät und
+ *   nicht Account gespeichert“). Das Gerät bleibt der Zwischenspeicher: Das Menü liest sofort daraus und gleicht
+ *   im Hintergrund mit dem Konto ab (`pokaleAbgleichen`), nach oben zusammengeführt. Ohne Netz, ohne Anmeldung oder
+ *   an einem Server ohne die Route (Prod bis zum nächsten Update) fährt man einfach mit dem Gerätestand weiter.
  * - Der nächste Pokal ist allein erst frei, wenn der vorige mindestens einen Stern hat. Einzelrennen, Zeitfahren
  *   und alles online bleiben immer offen: Gesperrt wird nur der Weg durch die Pokale, nicht der Inhalt.
  *
@@ -13,6 +17,7 @@
  * schicken könnte, also steht hier eine Abschrift — `pokal.test.ts` hält sie gegen das Modul.
  */
 
+import { api } from '../../api';
 import type { BotWahl } from './rennen';
 
 export interface Pokal {
@@ -57,6 +62,57 @@ function lesen(): Speicher {
   }
 }
 
+function schreiben(stand: Speicher): void {
+  try {
+    globalThis.localStorage?.setItem(SCHLUESSEL, JSON.stringify(stand));
+  } catch {
+    // Privater Modus: Das Ergebnis gilt dann nur für diesen Besuch.
+    Object.assign(besuch, stand);
+  }
+}
+
+/** Beides zusammen, nur nach oben: mehr Sterne gewinnen, eine Krone bleibt. */
+export function zusammenfuehren(a: Readonly<Speicher>, b: Readonly<Speicher>): Speicher {
+  const aus: Speicher = { ...a };
+  for (const [name, s] of Object.entries(b)) {
+    const v = aus[name];
+    aus[name] = { sterne: Math.max(v?.sterne ?? 0, s.sterne), krone: (v?.krone ?? false) || s.krone };
+  }
+  return aus;
+}
+
+/** Was der Server dafür braucht — in Tests ein Ersatz. */
+export interface PokalLeitung {
+  holen: () => Promise<{ pokale: Speicher }>;
+  melden: (pokale: Speicher) => Promise<{ pokale: Speicher }>;
+}
+const echteLeitung: PokalLeitung = { holen: () => api.kartPokale(), melden: (p) => api.kartPokaleMelden(p) };
+let leitung: PokalLeitung = echteLeitung;
+/** Nur für Tests. */
+export function setzePokalLeitung(l: PokalLeitung | null): void {
+  leitung = l ?? echteLeitung;
+}
+
+/**
+ * Gerät und Konto abgleichen: Was das Konto mehr hat, kommt aufs Gerät (anderes Gerät, gelöschtes Safari); was das
+ * Gerät mehr hat, geht ans Konto (offline gefahren, als Gast vor dem Anmelden). `true`, wenn sich am Gerät etwas
+ * geändert hat — dann zeichnet das Menü neu. Fehler bleiben stumm.
+ */
+export async function pokaleAbgleichen(): Promise<boolean> {
+  try {
+    const geraet = lesen();
+    const konto = (await leitung.holen()).pokale;
+    const beide = zusammenfuehren(konto, geraet);
+    const mehrAlsKonto = Object.entries(beide).some(([n, s]) => s.sterne > (konto[n]?.sterne ?? 0) || (s.krone && !konto[n]?.krone));
+    const mehrAlsGeraet = Object.entries(beide).some(([n, s]) => s.sterne > (geraet[n]?.sterne ?? 0) || (s.krone && !geraet[n]?.krone));
+    if (mehrAlsGeraet) schreiben(beide);
+    if (mehrAlsKonto) await leitung.melden(beide);
+    return mehrAlsGeraet;
+  } catch {
+    return false;
+  }
+}
+
 export function pokalStand(name: string): PokalStand {
   const s = lesen()[name];
   return { sterne: Math.max(0, Math.min(3, Math.floor(Number(s?.sterne) || 0))), krone: s?.krone === true };
@@ -90,12 +146,9 @@ export function pokalEintragen(name: string, platz: number, stufe: BotWahl): { s
   const sterne = sterneFuer(platz);
   const krone = platz === 1 && stufe === 'schwer';
   const neu: PokalStand = { sterne: Math.max(vorher.sterne, sterne), krone: vorher.krone || krone };
-  try {
-    globalThis.localStorage?.setItem(SCHLUESSEL, JSON.stringify({ ...lesen(), [name]: neu }));
-  } catch {
-    // Privater Modus: Das Ergebnis gilt dann nur für diesen Besuch.
-    besuch[name] = neu;
-  }
+  schreiben({ ...lesen(), [name]: neu });
+  // Ans Konto, ohne zu warten: Klappt es nicht, holt der nächste Abgleich im Menü es nach.
+  leitung.melden({ [name]: neu }).catch(() => undefined);
   return { sterne, mehr: sterne > vorher.sterne, krone: krone && !vorher.krone, frei: naechster && !warFrei && neu.sterne > 0 ? naechster : null };
 }
 
