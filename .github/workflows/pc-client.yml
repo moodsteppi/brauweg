@@ -1,0 +1,99 @@
+name: PC-Client
+
+# Den Windows-Client (apps/windows) bauen: den Installer
+# `BroweGGames-Setup.exe`, eine Rauchprobe und, wenn gewünscht, die
+# Veröffentlichung als GitHub-Release `pc-aktuell`.
+#
+# NUR VON HAND (Actions → PC-Client → "Run workflow"), wie Android-APK
+# (Kontingent-Diät vom 20.09.2026). Die Hülle ändert sich selten: Sie lädt die
+# echte Webseite, jeder Deploy ist ohne neuen Installer schon drin.
+#
+# WARUM EIN FESTER RELEASE `pc-aktuell` statt einer Version je Lauf:
+# Der Download-Link auf der Webseite und die Update-Adresse der Hülle
+# (package.json → build.publish, Anbieter „generic“) bleiben so für immer
+# gleich. electron-updater liest dort `latest.yml` und vergleicht die
+# Version; jede Veröffentlichung bekommt deshalb `1.0.<Laufnummer>`.
+# `--latest=false`, damit dieser Release nicht als „neuester“ des ganzen
+# Repos erscheint.
+#
+# UNSIGNIERT: Windows zeigt beim ersten Start „Der Computer wurde durch
+# Windows geschützt“ → „Weitere Informationen“ → „Trotzdem ausführen“.
+# Robin, 09.12.2026: keine laufenden Kosten für eine Signatur. Der Weg ohne
+# Hinweis ist der Microsoft Store (signiert selbst), siehe docs/PC-CLIENT.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      veroeffentlichen:
+        description: "Als Release pc-aktuell veröffentlichen (sonst nur bauen und prüfen)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # postinstall holt das Electron-Programm (package.json): npm 11 führt
+      # die Skripte von Abhängigkeiten nicht mehr von selbst aus.
+      - name: Abhängigkeiten
+        run: npm ci
+
+      - name: Regeln prüfen
+        run: npm test
+
+      - name: Version setzen
+        shell: bash
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+
+      - name: Installer bauen
+        run: npx electron-builder --win nsis --publish never
+
+      # Die gebaute Hülle einmal gegen staging starten, ein Bild machen und
+      # nachsehen, ob die Brücke da ist. Ein weißes Fenster fiele sonst erst
+      # beim Spieler auf.
+      - name: Rauchprobe
+        shell: bash
+        run: |
+          ./ausgabe/win-unpacked/BroweGGames.exe --staging --aufnahme="$PWD/ausgabe/rauchprobe.png" &
+          for i in $(seq 1 60); do [ -f ausgabe/rauchprobe.json ] && break; sleep 2; done
+          cat ausgabe/rauchprobe.json
+          grep -q '"pc":"object"' ausgabe/rauchprobe.json
+          grep -q '"app":"undefined"' ausgabe/rauchprobe.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broweggames-pc-1.0.${{ github.run_number }}
+          path: |
+            apps/windows/ausgabe/BroweGGames-Setup.exe
+            apps/windows/ausgabe/rauchprobe.png
+            apps/windows/ausgabe/rauchprobe.json
+          retention-days: 14
+
+      - name: Als pc-aktuell veröffentlichen
+        if: ${{ inputs.veroeffentlichen }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view pc-aktuell >/dev/null 2>&1; then
+            gh release create pc-aktuell --title "BroweGGames für Windows" \
+              --notes "Immer die neueste Fassung des PC-Clients. Download: BroweGGames-Setup.exe" \
+              --latest=false --target "$GITHUB_SHA"
+          fi
+          gh release upload pc-aktuell --clobber \
+            ausgabe/BroweGGames-Setup.exe \
+            ausgabe/BroweGGames-Setup.exe.blockmap \
+            ausgabe/latest.yml
+          echo "Veröffentlicht: 1.0.${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"

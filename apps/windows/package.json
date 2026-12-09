@@ -1,0 +1,65 @@
+{
+  "name": "broweggames-pc",
+  "productName": "BroweGGames",
+  "version": "1.0.0",
+  "description": "BroweGGames für Windows: die Hülle um die Webseite",
+  "private": true,
+  "main": "src/haupt.cjs",
+  "author": "BroweGGames",
+  "license": "UNLICENSED",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "start": "electron .",
+    "staging": "electron . --staging",
+    "lokal": "electron . --ziel=http://localhost:5173",
+    "test": "node --test \"test/*.test.cjs\"",
+    "bauen": "electron-builder --win nsis",
+    "bauen:store": "electron-builder --win appx",
+    "aufnahme": "electron . --aufnahme=ausgabe/aufnahme.png"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "de.broweggames.pc",
+    "productName": "BroweGGames",
+    "artifactName": "BroweGGames-Setup.${ext}",
+    "directories": {
+      "output": "ausgabe",
+      "buildResources": "bau"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "bau/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BroweGGames"
+    },
+    "protocols": [
+      {
+        "name": "BroweGGames",
+        "schemes": [
+          "broweggames"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/"
+      }
+    ]
+  }
+}

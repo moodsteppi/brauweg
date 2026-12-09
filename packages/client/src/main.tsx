@@ -9,6 +9,7 @@ import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
 import { musikAn, starteKlang } from './klang';
+import { pcClientEinrichten } from './pc-client';
 import './styles.css';
 import './app-hintergrund.css';
 import './screens/hub-holzrahmen.css';
@@ -39,6 +40,9 @@ merkeHerkunft((kennung) => {
 
 // Ein Besuch fuer die Tagesstatistik, ohne Kennung (statistik-ereignis.ts).
 meldeBesuch();
+
+// Nur im PC-Client (apps/windows): Kartstrecken vorladen, Update-Hinweis.
+pcClientEinrichten();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Kein Wurzelelement gefunden');

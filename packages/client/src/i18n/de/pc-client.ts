@@ -1,0 +1,25 @@
+import type { Woerterbuch } from '../woerterbuch';
+
+/** Deutsche Texte, Bereich „pc-client“: der Windows-Client und seine Anmeldung (09.12.2026). */
+export default {
+  // Im Client: Google und Apple gehen nur über den richtigen Browser.
+  'pc-client.imBrowserAnmelden': 'Mit Google oder Apple anmelden',
+  'pc-client.imBrowserHinweis': 'Öffnet deinen Browser. Danach geht es hier von selbst weiter.',
+  'pc-client.imBrowserOffen': 'Im Browser anmelden und „Verbinden“ tippen …',
+  // Im Browser: die Bestätigung.
+  'pc-client.freigabeTitel': 'BroweGGames am PC verbinden',
+  'pc-client.freigabeText': 'Der PC-Client auf diesem Rechner wird mit deinem Konto angemeldet:',
+  'pc-client.freigabeWarnung': 'Nur bestätigen, wenn du gerade selbst im PC-Client auf „Anmelden“ geklickt hast.',
+  'pc-client.verbinden': 'Verbinden',
+  'pc-client.abbrechen': 'Abbrechen',
+  'pc-client.fertigTitel': 'Fertig!',
+  'pc-client.fertigText': 'Du kannst dieses Fenster schließen. BroweGGames ist jetzt angemeldet.',
+  'pc-client.nichtsPassiert': 'Nichts passiert? Client nochmal öffnen',
+  // Im Client nach dem Rückweg.
+  'pc-client.wirdAngemeldet': 'Du wirst angemeldet …',
+  'pc-client.abgelaufen': 'Das hat zu lange gedauert oder der Link war schon benutzt. Bitte nochmal anmelden.',
+  'pc-client.zurAnmeldung': 'Zur Anmeldung',
+  // Update der Hülle liegt bereit.
+  'pc-client.updateBereit': 'Neue Version {version} ist geladen.',
+  'pc-client.updateJetzt': 'Jetzt neu starten',
+} satisfies Woerterbuch;
