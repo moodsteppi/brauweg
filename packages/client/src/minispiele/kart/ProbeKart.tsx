@@ -4,7 +4,8 @@
  *
  * Allein ohne Netz: Burghof-Ring gegen drei Bots. Bühne, Anzeige und
  * Steuerung kommen aus `Rennbild.tsx` (dasselbe wie online); hier stehen nur
- * das Startblatt und das Ergebnis.
+ * die Wahlphase (Baukasten, seit 09.12.2026 statt Startblatt und Kameraflug)
+ * und das Ergebnis.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -12,8 +13,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { figurVonSkin } from '../../spind/skin';
 import { klangWecken } from './klang';
-import { figurenVerteilen, neuesRennen, plaetze, type Rennen } from './rennen';
-import { Ergebnisliste, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from './Rennbild';
+import { wahlLaden } from './baukasten';
+import { figurenVerteilen, neuesRennen, plaetze, type Rennen, teileSetzen } from './rennen';
+import { Ergebnisliste, type Lenkart, lenkartLaden, querFesthalten, Rennbild, zeilenAusRennen } from './Rennbild';
+import { Wahlphase } from './Wahlphase';
 import { baueStrecke } from './strecke';
 import { BURGHOF_RING, STRECKEN } from './strecken';
 import stil from './kart.module.css';
@@ -34,8 +37,9 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
   const [lauf, setLauf] = useState(0);
   const [skin, setSkin] = useState(() => figurVonSkin(SKIN_PROBE ? `skin-${SKIN_PROBE}` : null));
   const [name, setName] = useState('Du');
-  const [geflogen, setGeflogen] = useState(AUTO);
-  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin));
+  /** Für welchen Lauf die Bühne steht; vorher bleibt „Bereit!“ ein Ladebalken. */
+  const [geladenLauf, setGeladenLauf] = useState(-1);
+  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin, wahlLaden()));
   // Der eigene Skin fährt. Ohne Anmeldung (Probe) bleibt es beim Start-Pinguin.
   useEffect(() => {
     if (SKIN_PROBE) return;
@@ -61,36 +65,41 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
     if (import.meta.env.DEV) (window as unknown as { kartRennen?: () => Rennen }).kartRennen = () => rennen.current;
   }, []);
 
-  const starten = (): void => {
+  // „Bereit!“ in der Wahlphase: Die Bühne steht schon, nur die Teile kommen noch ins wartende Kart — ein neues
+  // Rennen hieße eine neue Bühne, und die lüde alles noch einmal.
+  const starten = (teile: Parameters<typeof teileSetzen>[2]): void => {
     querFesthalten();
     // Der Ton braucht diese Geste: Ohne sie bleibt der AudioContext auf iOS stumm.
     klangWecken();
-    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin);
-    setLauf((n) => n + 1);
+    rennen.current.fahrer[rennen.current.ich]!.name = name;
+    teileSetzen(rennen.current, rennen.current.ich, teile);
     setPhase('rennen');
+  };
+  // „Nochmal“: neues Rennen, neue Bühne, und wieder die Wahlphase davor — dort lädt sie.
+  const nochmal = (): void => {
+    rennen.current = neuesRennen(strecke, name, '#3d9a4a', AUTO, skin, wahlLaden());
+    setLauf((n) => n + 1);
+    setPhase('start');
   };
 
   const r = rennen.current;
   const platz = plaetze(r)[r.ich] ?? r.fahrer.length;
 
   return (
-    <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={() => setPhase((p) => (p === 'rennen' ? 'ziel' : p))} vorspann={{ ober: onZurueck ? 'Allein' : 'Probe' }} onVorspannEnde={() => setGeflogen(true)}>
-      {phase === 'start' && geflogen && (
-        <div className={stil.blatt} data-unten="">
-          <p className={stil.oben}>{onZurueck ? 'Allein · Pinguin-Kartrennen' : 'Probe · Pinguin-Kartrennen'}</p>
-          <h1>{strecke.plan.name}</h1>
-          <p className={stil.klein}>3 Runden gegen Kalle, Fiete und Ida. Gas gibt das Kart selbst.</p>
-          <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />
-          <Tipps />
-          <button type="button" className={stil.los} onClick={starten}>
-            Los geht's
-          </button>
-          {onZurueck && (
-            <button type="button" className={stil.zurueck} onClick={onZurueck}>
-              Zurück
-            </button>
-          )}
-        </div>
+    <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={() => setPhase((p) => (p === 'rennen' ? 'ziel' : p))} onGeladen={() => setGeladenLauf(lauf)}>
+      {phase === 'start' && (
+        <Wahlphase
+          strecke={strecke.plan.name}
+          ober={`${onZurueck ? 'Allein' : 'Probe'} · ${strecke.plan.runden} Runden · 3 Gegner`}
+          kennung={strecke.plan.kennung}
+          skin={skin}
+          farbe="#3d9a4a"
+          geladen={geladenLauf === lauf}
+          lenkart={lenkart}
+          onLenkart={setLenkart}
+          onBereit={starten}
+          {...(onZurueck ? { onZurueck } : {})}
+        />
       )}
 
       {phase === 'ziel' && (
@@ -98,7 +107,7 @@ export function ProbeKart({ onZurueck }: { onZurueck?: () => void } = {}): React
           <p className={stil.oben}>Ziel!</p>
           <h1>{platz === 1 ? 'Gewonnen!' : `Platz ${platz}`}</h1>
           <Ergebnisliste zeilen={zeilenAusRennen(r)} />
-          <button type="button" className={stil.los} onClick={starten}>
+          <button type="button" className={stil.los} onClick={nochmal}>
             Nochmal
           </button>
           {onZurueck && (

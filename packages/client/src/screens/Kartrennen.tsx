@@ -26,11 +26,12 @@ import { Funk } from '../minispiele/kart/funk';
 import { Netzanzeige, netzAnzeigeAn } from '../minispiele/kart/Netzanzeige';
 import { klangWecken } from '../minispiele/kart/klang';
 import { onlineRennen, plaetze, type Rennen, teileSetzen } from '../minispiele/kart/rennen';
-import { wahlLaden, wahlPruefen } from '../minispiele/kart/baukasten';
+import { type Teilwahl, wahlPruefen } from '../minispiele/kart/baukasten';
 import { Cupwertung } from '../minispiele/kart/Cupwertung';
 import { spielartBild } from '../spielarten/bilder';
 import { spielartName } from '../spielarten/SpielartKarten';
-import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from '../minispiele/kart/Rennbild';
+import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, querFesthalten, Rennbild, zeilenAusRennen } from '../minispiele/kart/Rennbild';
+import { Wahlphase } from '../minispiele/kart/Wahlphase';
 import { KART_FARBEN, type KartSicht } from '../minispiele/kart/sicht';
 import { baueStrecke } from '../minispiele/kart/strecke';
 import { BURGHOF_RING, STRECKEN } from '../minispiele/kart/strecken';
@@ -218,8 +219,6 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   /** Steht die Bühne? Vorher bleibt „Bereit!“ gesperrt. */
   const [geladenNr, setGeladenNr] = useState(-1);
   const [zielNr, setZielNr] = useState(-1);
-  /** Ist der Start-Kameraflug dieses Rennens gelandet? Vorher steht kein Startblatt im Bild. */
-  const [flugNr, setFlugNr] = useState(-1);
   const [gehen, setGehen] = useState(false);
   const [, setStand] = useState(0);
   const gebautFuer = useRef(-1);
@@ -377,12 +376,11 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const r = rennen.current;
   if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? 'Du sitzt an diesem Tisch nicht mit.' : null)} erneut={netz.reconnect} zurueck={verlassen} />;
 
-  const meldeBereit = (): void => {
+  const meldeBereit = (teile: Teilwahl): void => {
     // Die Geste für Ton und Querformat (iOS lässt beides nur aus einem Tippen heraus zu).
     querFesthalten();
     klangWecken();
     setBereitNr(nr);
-    const teile = wahlLaden();
     // Das eigene Kart sofort, nicht erst mit der nächsten Sicht.
     teileSetzen(r, ich, teile);
     netz.send({ art: 'bereit', teile });
@@ -403,7 +401,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i) && !sicht.ausstiege.includes(i));
 
   return (
-    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)} vorspann={{ ober: cup ? `${cupName} · Rennen ${cup.nr + 1} von ${cup.strecken.length}` : 'Online-Rennen', bild: cupBild }} onVorspannEnde={() => setFlugNr(nr)}>
+    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)}>
       {/* Netz-Anzeige (Ping, Funkalter, Zittern): nur auf staging, nie in der Produktion. */}
       {sicht.gestartet && netzAnzeigeAn() && <Netzanzeige funk={funk.current} namen={namen} />}
       {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
@@ -418,49 +416,34 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
         </button>
       )}
 
-      {!sicht.gestartet && flugNr === nr && (
-        <div className={stil.blatt} data-unten="">
-          {cup ? (
-            <div className={stil.cupkopf}>
-              {cupBild && <img src={cupBild} alt="" />}
-              <p className={stil.oben}>
-                {cupName} · Rennen {cup.nr + 1} von {cup.strecken.length} · {streckenName(sicht.strecke)}
-              </p>
-            </div>
-          ) : (
-            <p className={stil.oben}>Online · {streckenName(sicht.strecke)} · {sicht.runden} Runden</p>
-          )}
-          <h1>{binBereit ? 'Gleich geht’s los' : 'Bereit?'}</h1>
-          <ul className={stil.warte}>
-            {r.fahrer.map((f, i) => {
-              const istBot = sicht.botSitze.includes(i);
-              const da = istBot ? Date.now() - blattSeit.current > botBereitNach(i) : sicht.bereit.includes(i);
-              return (
-                <li key={i} data-ich={i === ich ? '' : undefined} data-bereit={da ? '' : undefined}>
-                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe, justifySelf: 'center' }} />
-                  <b>{f.name}</b>
-                  <em>{da ? 'bereit' : 'wartet …'}</em>
-                </li>
-              );
-            })}
-          </ul>
-          {!binBereit && <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />}
-          {!binBereit && <Tipps />}
-          {binBereit ? (
-            <p className={stil.klein}>
-              Warte auf {menschen.filter((i) => !sicht.bereit.includes(i)).length || 'die Ampel'}
-              {menschen.filter((i) => !sicht.bereit.includes(i)).length ? ' Fahrer …' : ' …'}
-            </p>
-          ) : (
-            // Erst wenn die Bühne zeichnet: Wer vorher „bereit“ ist, startet das Rennen, das er noch nicht sieht.
-            <button type="button" className={stil.los} disabled={!netz.connected || !geladen} onClick={meldeBereit}>
-              {geladen ? 'Bereit!' : 'Lädt …'}
-            </button>
-          )}
-          <button type="button" className={stil.zurueck} onClick={verlassen}>
-            Tisch verlassen
-          </button>
-        </div>
+      {/* Wahlphase statt Startblatt (Robin, 09.12.2026): Baukasten, Steuerung, „Bereit!“ — die Strecke lädt dahinter.
+          Sind alle bereit, startet der Server das Rennen, die Wahl verschwindet, und die Ampel zählt 5-4-3-2-1. */}
+      {!sicht.gestartet && (
+        <Wahlphase
+          strecke={streckenName(sicht.strecke)}
+          ober={cup ? `${cupName} · Rennen ${cup.nr + 1} von ${cup.strecken.length}` : `Online · ${sicht.runden} Runden`}
+          kennung={r.strecke.plan.kennung}
+          skin={r.fahrer[ich]!.figur}
+          farbe={r.fahrer[ich]!.farbe}
+          geladen={geladen && netz.connected}
+          bereit={binBereit}
+          fahrer={r.fahrer.map((f, i) => ({
+            name: f.name,
+            farbe: f.farbe,
+            // Auffüller sehen aus wie echte Fahrer (Robin, 07.12.: dort darf nicht „Bot“ stehen) und melden sich gestaffelt.
+            bereit: sicht.botSitze.includes(i) ? Date.now() - blattSeit.current > botBereitNach(i) : sicht.bereit.includes(i),
+            ich: i === ich,
+          }))}
+          wartetext={(() => {
+            const offen = menschen.filter((i) => !sicht.bereit.includes(i)).length;
+            return offen ? `Warte auf ${offen} Fahrer …` : 'Gleich geht’s los …';
+          })()}
+          lenkart={lenkart}
+          onLenkart={setLenkart}
+          onBereit={meldeBereit}
+          onZurueck={verlassen}
+          zurueckText="Verlassen"
+        />
       )}
 
       {cup && (sicht.zwischen || sicht.ausgang) ? (
