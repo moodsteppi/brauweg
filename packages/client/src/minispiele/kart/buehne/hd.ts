@@ -22,7 +22,7 @@ export const HD_BURGHOF: ReadonlySet<string> = new Set<string>([
 
 /** Wolkeninsel (`public/kart/wolke/modelle`): Modelle mit HD-Fassung. */
 export const HD_WOLKE: ReadonlySet<string> = new Set<string>([
-  'banner', 'brueckenhaus', 'brunnen', 'burgmauer', 'burgturm', 'eckhaus', 'haus_breit', 'haus_laden', 'haus_schmal', 'haus_turm', 'heckenbogen', 'insel_baum', 'insel_haus', 'insel_platte', 'kanone', 'kronleuchter', 'laterne', 'luftschiff', 'marktstand', 'muehle', 'ritter', 'ruinenbogen', 'ruinensaeule', 'ruinenwand', 'saeule', 'terrasse', 'thron', 'torhaus', 'urne', 'wimpelmast', 'wolkenburg',
+  'banner', 'brueckenhaus', 'brunnen', 'burgmauer', 'burgturm', 'eckhaus', 'haus_breit', 'haus_laden', 'haus_schmal', 'haus_turm', 'heckenbogen', 'insel_baum', 'insel_haus', 'insel_platte', 'kanone', 'kronleuchter', 'laterne', 'luftschiff', 'marktstand', 'muehle', 'ritter', 'ruinenbogen', 'ruinensaeule', 'ruinentor', 'ruinenwand', 'saeule', 'terrasse', 'thron', 'torhaus', 'urne', 'wimpelmast', 'wolkenburg',
 ]);
 
 /** Piratenbucht (`public/kart/bucht/modelle`): die neu erzeugten Modelle, alle mit HD-Fassung. */

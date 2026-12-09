@@ -60,6 +60,7 @@ const MODELLE = [
   'ruinensaeule',
   'ruinenbogen',
   'ruinenwand',
+  'ruinentor',
   'ritter',
   'torhaus',
   'burgmauer',
@@ -201,6 +202,15 @@ const GRASINSEL = new Set(['garten', 'ruine']);
 
 /** Heckenbogen: lichte Weite zwischen den Kübeln als Anteil der Modellbreite (gemessen: |x| ≥ 0,2 von 0,55). */
 const BOGEN_OFFEN = 0.36;
+/**
+ * Ruinentor: lichte Weite zwischen den Pfeilern als Anteil der Modellbreite. Gemessen in Blender knapp über dem
+ * Boden, wo Efeu und Sockelsteine am weitesten hineinragen: 0,47 der Höhe bei 1,37 Breite.
+ */
+const TOR_OFFEN = 0.345;
+/** In die Breite gezogen, sonst wäre der Bogen für 10 m Fahrbahn 23 m hoch; mehr sähe gedrückt aus. */
+const TOR_BREIT = 1.4;
+/** Abstand der Ruinentore im Gang: dicht genug, dass es ein Gang ist, weit genug, dass man zwischen ihnen hinaussieht. */
+const TOR_ABSTAND = 9;
 
 function kielGeometrie(laeufe: readonly Inselprofil[][]): BufferGeometry {
   const ort: number[] = [];
@@ -778,6 +788,18 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     // („schweben alle“, Robin, 08.12.2026).
     setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.5, mass: m, dreh: laengs(o), breit: Math.max(1, breit), lang: 1 });
   }
+  // Ruinengang (09.12.2026): Bis dahin stand im Tunnel der Ruine ein grauer Steinkasten aus Hochwänden und einer
+  // Decke quer darüber — genau die Kastentunnel, die Robin am 07.12. nicht mehr wollte („integrierte Portale“).
+  // Jetzt tragen efeubewachsene Torbögen (Tripo) den Gang, wie die Heckenbögen im Garten.
+  for (let s = 0; s < L; s += TOR_ABSTAND) {
+    const q = abtastungBei(strecke, s);
+    if (q.art !== 'tunnel' || umfeld(q) !== 'ruine' || !da('ruinentor')) continue;
+    const o = ortAufWeg(strecke, s, 0);
+    // So groß, dass die Öffnung die Fahrbahn samt Rand freigibt; die Pfeiler stehen außerhalb. Halb so tief wie
+    // geliefert: Volle Tiefe wären fast 10 m Pfeiler längs der Fahrbahn, und die Tore liefen ineinander.
+    const m = (2 * (q.halb + 0.3)) / (TOR_OFFEN * fuss.ruinentor!.breite * TOR_BREIT);
+    setze('ruinentor', { x: o.x, y: o.z, boden: q.y - 0.4, mass: m, dreh: laengs(o), breit: TOR_BREIT, lang: 0.55 });
+  }
   const garten = (s: number, quer: number, modell: Modell, m: number) => {
     const o = ortAufWeg(strecke, s, quer);
     const q = abtastungBei(strecke, s);
@@ -794,7 +816,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   /* Ruine: Säulenstümpfe, Bögen und Mauerreste, ein Ritter-Pinguin hält Wache. */
   for (let s = 0, n = 0; s < L; s += 6.5, n += 1) {
     const q = abtastungBei(strecke, s);
-    if (q.art !== 'ruine') continue;
+    // Auch neben dem Ruinengang: Zwischen den Toren sieht man hinaus, und dort soll Ruine stehen, nicht Leere.
+    if (q.art !== 'ruine' && !(q.art === 'tunnel' && umfeld(q) === 'ruine')) continue;
     for (const seite of [-1, 1]) {
       const wahl: Modell = (n + (seite > 0 ? 1 : 0)) % 4 === 0 ? 'ruinenwand' : (n + (seite > 0 ? 1 : 0)) % 4 === 2 ? 'ruinenbogen' : 'ruinensaeule';
       const m = wahl === 'ruinensaeule' ? 6 + r() * 3 : wahl === 'ruinenbogen' ? 9 : 7.5;

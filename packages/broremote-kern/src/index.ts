@@ -355,9 +355,11 @@ export class BroRaum {
         if (kart && this.partie && typeof n.karte === 'number') {
           // Wie bei BroTanks steckt die Strecke im Seed (Rest durch 6: 0 Burghof, 1 Wolkeninsel, 2 Piratenbucht,
           // 3 Bergwerk, 4 Sofies Bauernhof, 5 Weihnachtsmarkt; seit dem 09.12.2026, vorher durch 4) und überlebt so einen
-          // Reconnect. Zählt der Fernseher die Strecken anders, fährt er eine andere. Die Obergrenze ist durch 6 teilbar,
-          // damit der Seed auch mit Rest 5 noch in 32 Bit passt.
-          this.partie.seed = Math.min(4294967286, this.partie.seed - this.partie.seed % 6) + n.karte;
+          // Reconnect. Zählt der Fernseher die Strecken anders, fährt er eine andere. Gerundet wird auf 12, nicht 6:
+          // Dann stimmt für die vier alten Strecken auch der Rest durch 4, und eine App von vor dem Update (die noch
+          // durch 4 teilt) fährt am neuen Server dieselbe Strecke (codex-Prüfung 09.12.2026). Die Obergrenze ist durch
+          // 12 teilbar, damit der Seed auch mit Rest 5 noch in 32 Bit passt.
+          this.partie.seed = Math.min(4294967280, this.partie.seed - this.partie.seed % 12) + n.karte;
         }
         this.neuerAbschnitt();
       } else if (n.art === 'lobby') {

@@ -131,6 +131,8 @@ const probeKart = istProbe('kart');
 const probeKartBaukasten = istProbe('kart-baukasten');
 // Zeitfahren mit Geist (09.12.2026), nur in der Entwicklung: `?strecke=` springt direkt auf die Strecke.
 const probeZeitfahren = import.meta.env.DEV && istProbe('zeitfahren');
+// „Allein gegen Bots“ mit Pokalen und Sternen (09.12.2026), nur in der Entwicklung.
+const probeAllein = import.meta.env.DEV && istProbe('kart-allein');
 const probeBrosiedler = istProbe('brosiedler');
 // BroLegends allein gegen den Bot, ohne Server (Tom, 08.12.2026) — auch auf staging, damit es am Handy spielbar ist.
 const probeBroLegends = istProbe('brolegends');
@@ -228,6 +230,7 @@ const ProbeTafelrundeNeu = lazy(() =>
 const ProbeKart = lazy(() => import('./minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
 const ProbeKartBaukasten = lazy(() => import('./minispiele/kart/ProbeBaukasten').then((m) => ({ default: m.ProbeBaukasten })));
 const ProbeZeitfahren = lazy(() => import('./minispiele/kart/Zeitfahren').then((m) => ({ default: m.Zeitfahren })));
+const ProbeAllein = lazy(() => import('./minispiele/kart/Allein').then((m) => ({ default: m.Allein })));
 const ProbeBroLegends = lazy(() => import('./minispiele/brolegends/Allein').then((m) => ({ default: () => <m.Allein onZurueck={() => location.assign('/')} /> })));
 const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
 const ProbeGolfNeuUi = lazy(() =>
@@ -252,6 +255,8 @@ const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe 
   <ProbeKart />
 ) : probeKartBaukasten ? (
   <ProbeKartBaukasten />
+) : probeAllein ? (
+  <ProbeAllein onZurueck={() => location.assign('/')} />
 ) : probeZeitfahren ? (
   <ProbeZeitfahren onZurueck={() => location.assign('/')} start={new URLSearchParams(location.search).get('strecke')} />
 ) : probeBroLegends ? (
