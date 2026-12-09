@@ -50,8 +50,8 @@ import { QUALITAET } from './qualitaet';
 const GLAS = { vor: 0.2, hoch: 0.5 };
 const WARM = new Color('#ffb45c');
 
-/** Weicher runder Verlauf als Textur, für Glühpunkt und Lichtfleck. */
-function rundVerlauf(innen: number): CanvasTexture {
+/** Weicher runder Verlauf als Textur, für Glühpunkt und Lichtfleck (auch die Lichterketten der Marktwelt). */
+export function rundVerlauf(innen: number): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
@@ -203,7 +203,8 @@ export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scha
 }
 
 /** Modelle, deren gemalte Fenster am Abend leuchten (Burghof). */
-const MIT_FENSTERN = /^(haus_|taverne|baeckerei|gildehaus|turm|kapelle|muehle|eckhaus|marktstand|stand)/;
+// Weihnachtsmarkt (09.12.2026): Rathaus, Kirche, Tor, Buden, Kerzen, Sterne und Lichterketten leuchten ebenso.
+const MIT_FENSTERN = /^(haus_|taverne|baeckerei|gildehaus|turm|kapelle|muehle|eckhaus|marktstand|stand|rathaus|kirche|stadttor|karussell|krippe|weihnachtsbaum|kerze|stern|lichterkette|schwibbogen)/;
 
 /**
  * Fenster: Hell, gesättigt und gelb-orange in der Farbtextur heißt hier „erleuchtetes Fenster“ — so hat
