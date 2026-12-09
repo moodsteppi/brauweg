@@ -20,6 +20,7 @@ import { StueckBild } from '../../spind/StueckBild';
 import { FundBlatt } from '../Aufgaben';
 import { HbBlatt } from '../HbBlatt';
 import { MarktBild, marktArt, marktName } from '../MarktBild';
+import { TEILGRUPPEN, teilMit } from '../../minispiele/kart/baukasten';
 import '../tagesmarkt.css';
 import './shop-neu.css';
 
@@ -55,6 +56,8 @@ type Kauf =
   | { art: 'paket'; paket: Paket }
   | { art: 'angebot'; angebot: PaketAngebot }
   | { art: 'markt'; angebot: MarktAngebot }
+  /** Kart-Teil: in Münzen oder Edelsteinen, wie der Knopf es sagt (beides geht über den normalen Kaufweg). */
+  | { art: 'teil'; id: string; wert: string; name: string; waehrung: Waehrung; betrag: number }
   /** `anfrage` wird beim Öffnen der Rückfrage gewürfelt: Ein zweiter Tipp nach Funkloch bucht nicht doppelt. */
   | { art: 'kiste'; kiste: KistenArt; preis: number; anfrage: string };
 
@@ -129,6 +132,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
   const bestaetigt = (k: Kauf): void => {
     setKauf(null);
     if (k.art === 'stueck') void ausfuehren(k.id, async () => { await api.buyItem(k.id, 'gems'); spiele('kauf'); });
+    else if (k.art === 'teil') void ausfuehren(k.id, async () => { await api.buyItem(k.id, k.waehrung); spiele('kauf'); });
     else if (k.art === 'paket') void ausfuehren(k.paket.id, async () => { await api.buyPack(k.paket.id); spiele('kauf'); });
     else if (k.art === 'angebot') void ausfuehren(k.angebot.id, async () => { await api.buyAngebot(k.angebot.id); spiele('kauf'); });
     else if (k.art === 'kiste') void ausfuehren(`kiste-${k.kiste}`, async () => { setKistenFund(await api.kisteKaufen(k.kiste, k.anfrage)); spiele('kauf'); });
@@ -261,6 +265,23 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
 
   const zeile = (key: string, bild: string, titel: string, unter: string, knopf: React.JSX.Element): React.JSX.Element =>
     <div key={key} className="shn-zeile"><img src={bild} alt="" draggable={false} /><span><strong>{titel}</strong><small>{unter}</small></span>{knopf}</div>;
+  // Kart-Baukasten (09.12.2026): die Shop-Teile, in Münzen überall, in Edelsteinen dort, wo es Edelsteine gibt.
+  // Die Standardteile stehen nicht im Katalog — sie gehören allen und sind in der Wahl vor dem Rennen.
+  const kartteile = (shop?.tischware ?? []).filter((w) => w.art === 'kartteil');
+  const kartSeite = kartteile.length > 0 && <section className="shn-kartteile" aria-label={t('shopneu.kart.titel')}>
+      {kopfzeile(t('shopneu.kart.titel'), t('shopneu.kart.zusatz'))}
+      {kartteile.map((w) => {
+        const teil = TEILGRUPPEN.map((g) => teilMit(g, w.wert)).find((x) => x !== undefined);
+        const name = t(w.nameKey);
+        const unter = teil ? `${t(`shopneu.kart.gruppe.${teil.gruppe}`)} · ${teil.stil}` : '';
+        return zeile(w.id, `/kart/teile/bild/${w.wert}.webp`, name, unter, w.besessen
+          ? <span className="shn-knopf is-aus">✓ {t('shopneu.gekauft')}</span>
+          : <span className="shn-knopfpaar">
+            <button type="button" className="shn-knopf" disabled={!!busy || me.coins < w.preis.coins} onClick={() => setKauf({ art: 'teil', id: w.id, wert: w.wert, name, waehrung: 'coins', betrag: w.preis.coins })}><Muenze />{zahl(w.preis.coins)}</button>
+            {steine && <button type="button" className="shn-knopf is-blau" disabled={!!busy || me.gems < w.preis.gems} onClick={() => setKauf({ art: 'teil', id: w.id, wert: w.wert, name, waehrung: 'gems', betrag: w.preis.gems })}><Stein />{zahl(w.preis.gems)}</button>}
+          </span>);
+      })}
+    </section>;
   const broJetons = shop && shop.jetonpakete.length > 0 && <section>
       {kopfzeile(t('waehrung.broJetons'), t('shopneu.schatz.gegenMuenzen'))}
       {(shop?.jetonpakete ?? []).map((p) => zeile(p.id, '/hub/symbol-brojeton.webp', `${zahl(p.gibt?.betrag ?? 0)} ${t('waehrung.broJetons')}`, t('shopneu.schatz.jetons'),
@@ -273,6 +294,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
     if (kauf.art === 'stueck') return { titel: tf('markt.kaufen.titel', { artikel: kauf.name }), bild: <Stueckbild id={kauf.id} groesse={5} />, text: kauf.normal ? tf('shopneu.frage.deal', { n: zahl(kauf.normal) }) : t('shopneu.frage.stueck'), waehrung: 'gems', betrag: kauf.gems };
     if (kauf.art === 'markt') return { titel: tf('markt.kaufen.titel', { artikel: kauf.angebot.artikel ? marktName(kauf.angebot.artikel) : '' }), bild: kauf.angebot.artikel ? <MarktBild artikel={kauf.angebot.artikel} /> : null, text: t('shopneu.frage.markt'), waehrung: 'coins', betrag: kauf.angebot.preis ?? 0 };
     if (kauf.art === 'angebot') return { titel: tf('markt.kaufen.titel', { artikel: t(kauf.angebot.nameKey) }), bild: null, text: t('shopneu.frage.paket'), waehrung: kauf.angebot.waehrung, betrag: kauf.angebot.preis ?? 0 };
+    if (kauf.art === 'teil') return { titel: tf('markt.kaufen.titel', { artikel: kauf.name }), bild: <img className="shn-kaufkiste-bild" src={`/kart/teile/bild/${kauf.wert}.webp`} alt="" />, text: t('shopneu.frage.kartteil'), waehrung: kauf.waehrung, betrag: kauf.betrag };
     if (kauf.art === 'kiste') return { titel: tf('markt.kaufen.titel', { artikel: kistenName(kauf.kiste) }), bild: <img className="shn-kaufkiste-bild" src={kistenBild(kauf.kiste)} alt="" />, text: t('kisten.shop.frage'), waehrung: 'gems', betrag: kauf.preis };
     const gibt = kauf.paket.gibt;
     return { titel: t(kauf.paket.nameKey), bild: null, text: gibt ? `${zahl(gibt.betrag)} ${t(`waehrung.${gibt.waehrung}`)}` : '', waehrung: kauf.paket.coins !== null ? 'coins' : 'gems', betrag: kauf.paket.coins ?? kauf.paket.gems ?? 0 };
@@ -291,6 +313,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
       {ladeFehler && <p className="markt-fehler" role="alert">{t('markt.fehler.laden')}<button onClick={() => void laden()}>{t('markt.erneut')}</button></p>}
       {!markt && !shop && !ladeFehler && <p role="status" className="markt-laden">{t('markt.vorbereitet')}</p>}
       {angeboteSeite}
+      {kartSeite}
       {broJetons}
     </div>
     {kauf && frage && <HbBlatt titel={frage.titel} label={t('laden.kauf.label')} onClose={() => setKauf(null)} klasse="is-klein">
