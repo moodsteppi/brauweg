@@ -1113,6 +1113,206 @@ export const WEIHNACHTSMARKT: Streckenplan = {
   ],
 };
 
+/*
+ * Göttingen (Robins Wahl, Abstimmung 09.12.2026; Bauplan docs/KART-GOETTINGEN.md), die dritte Strecke des
+ * Stern-Cups: die Universitätsstadt an einem sonnigen Sommertag. Robin wollte, dass man das Haus Brauweg 23 mit
+ * dem Schild „Zentrale“ erkennt, und dass die Runde von Brauweg 3 über das Brauweg-Freibad zum Kiessee führt. Eine
+ * Runde darf bis zu zwei Minuten dauern.
+ *
+ * Brauweg nach Osten (Start vor Brauweg 3, die Zentrale gleich links) → ins Freibad, auf einem Holzsteg zwischen
+ * Schwimmer- und Sprungbecken hindurch → am Kiessee entlang und über einen Steg quer über die Nordbucht → Rampe hinauf
+ * auf den Wall, die Lindenallee über den Dächern → Sprung hinunter in die Weender Straße → Markt mit Gänseliesel und
+ * Altem Rathaus → Wilhelmsplatz mit der Aula → Bogen an der Sternwarte vorbei → zurück in den Brauweg.
+ *
+ * Abkürzung durch den Botanischen Garten: Vom Wilhelmsplatz quer über Kieswege und durch das Palmenhaus — kürzer
+ * als der Bogen über die Sternwarte, aber der Kies bremst (`tempo`).
+ *
+ * Höhe 0 ist die Straße; den Wall als Damm, die Becken und den See baut die Welt (buehne/Goettingenwelt.tsx).
+ */
+/** In runden Zahlen gezeichnet, dann gestreckt wie Sofie und Weihnachtsmarkt: Mit 1,1 fuhr der Bot die Runde in 98 s statt ~115 s. */
+const GOE_MASS = 1.3;
+const goe = (x: number, z: number): { x: number; z: number } => ({ x: x * GOE_MASS, z: z * GOE_MASS });
+/** Die Zentrale (Brauweg 23): links am Brauweg gleich hinter der Startlinie, Front zur Straße (nach Süden). */
+export const ZENTRALE = goe(-262, 52);
+/** Höhe der Wallkrone; die Welt schüttet den Damm darunter auf. */
+export const WALLKRONE = 8;
+/** Das Gänseliesel mitten auf dem Markt, innen in der Kurve. */
+export const GAENSELIESEL = goe(-130, -114);
+/** Die Becken des Freibads (Schwimmer westlich, Sprungbecken östlich des Holzstegs), achsparallel. */
+export const BECKEN = [
+  { x0: -96 * GOE_MASS, x1: -44 * GOE_MASS, z0: 112 * GOE_MASS, z1: 204 * GOE_MASS, art: 'schwimmer' },
+  { x0: -28 * GOE_MASS, x1: 14 * GOE_MASS, z0: 124 * GOE_MASS, z1: 184 * GOE_MASS, art: 'springer' },
+] as const;
+/** Das Palmenhaus über der Abkürzung: Mitte des Glashauses, seine Länge längs der Fahrt und die Breite. */
+export const PALMENHAUS = { ...goe(-275, -95), laenge: 40 * GOE_MASS, breit: 24 } as const;
+/** Der Kiessee als Vieleck von oben. */
+export const KIESSEE: readonly { x: number; z: number }[] = [
+  { x: 100, z: 292 },
+  { x: 150, z: 284 },
+  { x: 200, z: 287 },
+  { x: 250, z: 280 },
+  { x: 292, z: 302 },
+  { x: 322, z: 352 },
+  { x: 304, z: 422 },
+  { x: 232, z: 452 },
+  { x: 150, z: 442 },
+  { x: 95, z: 402 },
+  { x: 74, z: 342 },
+].map((p) => goe(p.x, p.z));
+
+const GOE_ROH: Stuetze[] = [
+  // A Brauweg nach Osten: Gründerzeitvillen mit Vorgärten, die Zentrale links gleich hinter dem Start.
+  { x: -300, z: 80, y: 0, breite: 16, art: 'platz' },
+  { x: -240, z: 80 },
+  { x: -180, z: 82 },
+  { x: -120, z: 78 },
+  { x: -80, z: 80 },
+  // B Rechts ins Freibad, auf dem Holzsteg zwischen den Becken nach Süden (wer runterfällt, landet im Wasser).
+  { x: -50, z: 94 },
+  { x: -36, z: 120, y: 0.55, breite: 11, art: 'bruecke' },
+  { x: -36, z: 160 },
+  { x: -36, z: 200 },
+  // Liegewiese am Südtor.
+  { x: -30, z: 228, y: 0, breite: 15, art: 'platz' },
+  // C Am Ufer des Kiessees nach Osten, dann über den langen Steg quer über die Nordbucht.
+  { x: -4, z: 252, breite: 14, art: 'weg' },
+  { x: 40, z: 264 },
+  { x: 78, z: 272 },
+  { x: 106, z: 284, y: 1.2, breite: 12, art: 'bruecke' },
+  { x: 150, z: 320 },
+  { x: 200, z: 334 },
+  { x: 250, z: 318 },
+  { x: 286, z: 284, y: 0, breite: 14, art: 'weg' },
+  { x: 316, z: 250 },
+  { x: 330, z: 206 },
+  // D Rampe hinauf auf den Wall, oben die Lindenallee im weiten Bogen nach Nordwesten.
+  { x: 334, z: 166, y: 1 },
+  { x: 334, z: 130, y: 3.5 },
+  { x: 330, z: 95, y: 6.5 },
+  { x: 324, z: 62, y: WALLKRONE, breite: 13, art: 'garten' },
+  { x: 318, z: 20 },
+  { x: 306, z: -30 },
+  { x: 290, z: -80 },
+  { x: 262, z: -128 },
+  { x: 222, z: -165 },
+  { x: 172, z: -190 },
+  { x: 118, z: -200 },
+  { x: 64, z: -198 },
+  // Absprung von der Wallkrone hinunter in die Weender Straße.
+  { x: 22, z: -190, art: 'kante' },
+  // E Weender Straße (Fußgängerzone, Fachwerk) nach Südwesten.
+  { x: -8, z: -182, y: 0, breite: 14, art: 'gasse' },
+  { x: -36, z: -170 },
+  { x: -60, z: -150 },
+  { x: -78, z: -125 },
+  // Markt: Bogen um das Gänseliesel, das Alte Rathaus dahinter.
+  { x: -96, z: -96, breite: 20, art: 'platz' },
+  { x: -124, z: -82 },
+  { x: -156, z: -86 },
+  { x: -180, z: -104 },
+  // F Wilhelmsplatz mit der Aula.
+  { x: -198, z: -134, breite: 16 },
+  { x: -216, z: -165 },
+  // Bogen um den Botanischen Garten an der Sternwarte vorbei, dann nach Süden zurück zum Brauweg.
+  { x: -250, z: -195 },
+  { x: -295, z: -202 },
+  { x: -340, z: -182 },
+  { x: -366, z: -132 },
+  { x: -376, z: -70 },
+  { x: -371, z: -10 },
+  { x: -360, z: 40 },
+  { x: -336, z: 72 },
+];
+const GOE_PUNKTE: Stuetze[] = GOE_ROH.map((p) => ({ ...p, ...goe(p.x, p.z) }));
+const GOE = (() => {
+  const nach = (x: number, z: number): number => GOE_ROH.findIndex((p) => p.x === x && p.z === z);
+  return {
+    freibad: nach(-36, 120),
+    see: nach(-4, 252),
+    steg: nach(106, 284),
+    ufer: nach(286, 284),
+    rampe: nach(334, 166),
+    wall: nach(324, 62),
+    sprung: nach(22, -190),
+    weender: nach(-8, -182),
+    markt: nach(-96, -96),
+    aula: nach(-198, -134),
+    abzweig: nach(-216, -165),
+    sternwarte: nach(-295, -202),
+    zurueck: nach(-360, 40),
+  };
+})();
+
+export const GOETTINGEN: Streckenplan = {
+  kennung: 'goettingen',
+  name: 'Göttingen',
+  welt: 'goettingen',
+  breite: 15,
+  runden: 3,
+  abgrund: 0,
+  // Wasser knapp unter der Straße: Becken und See sind Mulden im Boden (Goettingenwelt), ringsum bleibt es eben.
+  wasser: -0.3,
+  seen: [
+    KIESSEE,
+    ...BECKEN.map((b) => [
+      { x: b.x0, z: b.z0 },
+      { x: b.x1, z: b.z0 },
+      { x: b.x1, z: b.z1 },
+      { x: b.x0, z: b.z1 },
+    ]),
+  ],
+  punkte: GOE_PUNKTE,
+  nebenwege: [
+    {
+      // Durch den Botanischen Garten: Kieswege zwischen Beeten, mittendurch das Palmenhaus. Der Kies bremst, darum
+      // spart der Weg nur wenig gegen den Bogen über die Sternwarte.
+      punkte: (
+        [
+          { x: -216, z: -165, y: 0, art: 'garten' },
+          { x: -240, z: -140 },
+          { x: -258, z: -112, art: 'tunnel' },
+          { x: -275, z: -95 },
+          { x: -292, z: -78 },
+          { x: -308, z: -52, art: 'garten' },
+          { x: -326, z: -22 },
+          { x: -345, z: 8 },
+          { x: -360, z: 40, art: 'platz' },
+        ] satisfies Stuetze[]
+      ).map((p) => ({ ...p, ...goe(p.x, p.z) })),
+      breite: 11,
+      art: 'garten',
+      von: GOE.abzweig,
+      bis: GOE.zurueck,
+      tempo: 0.8,
+    },
+  ],
+  turbos: [
+    { bei: 1.5, quer: 0 },
+    { bei: GOE.freibad + 1, quer: 0 },
+    { bei: GOE.steg + 1.5, quer: 0 },
+    { bei: GOE.wall + 2.5, quer: 0 },
+    { bei: GOE.weender + 1.5, quer: 0 },
+    { bei: GOE.sternwarte + 2.5, quer: 0 },
+  ],
+  wuerfel: [
+    { bei: 3.5 },
+    { bei: GOE.see + 1 },
+    { bei: GOE.ufer + 1.5 },
+    { bei: GOE.wall + 5.5 },
+    { bei: GOE.markt + 1.5 },
+    { bei: GOE.sternwarte + 4.5 },
+  ],
+  schanzen: [
+    // Absprung von der Wallkrone: Die Bahn fällt danach um 8 in die Weender Straße.
+    { bei: GOE.sprung - 0.25, quer: 0, kraft: 1 },
+  ],
+  hindernisse: [
+    // Marktkarren und Kistenstapel verengen die Weender Straße abwechselnd links und rechts.
+    { art: 'parkt', modell: 'karren', bei: GOE.weender + 1.2, quer: 0.62, sperre: 0.38, takt: 1, versatz: 0 },
+    { art: 'parkt', modell: 'kisten', bei: GOE.weender + 2.4, quer: -0.62, sperre: 0.38, takt: 1, versatz: 0 },
+  ],
+};
+
 export const STRECKEN: Record<string, Streckenplan> = {
   burghof: BURGHOF_RING,
   wolkeninsel: WOLKENINSEL,

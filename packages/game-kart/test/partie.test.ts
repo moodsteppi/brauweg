@@ -160,8 +160,8 @@ describe('Kart: Cup', () => {
     assert.equal(kart.xpBasis!(p)[0], 120);
   });
 
-  // Der Stern-Cup hat vorerst nur zwei Strecken (Robin, 09.12.2026): Nach dem zweiten Rennen ist Schluss.
-  it('Stern-Cup: zwei Rennen, Sofie und Weihnachtsmarkt, danach die Endwertung', () => {
+  // Der Stern-Cup hatte zuerst zwei Strecken (Robin, 09.12.2026), seit Göttingen drei: Nach dem dritten ist Schluss.
+  it('Stern-Cup: drei Rennen, Sofie, Weihnachtsmarkt und Göttingen, danach die Endwertung', () => {
     assert.ok(kart.meta.spielarten?.some((a) => a.id === 'cup-stern'));
     const bots = [1];
     let p = kart.createParty({ config: { ...DEFAULT_REGELN, cup: 'stern' }, seats: 2, rounds: 1, seed: 3, botSeats: bots });
@@ -171,6 +171,10 @@ describe('Kart: Cup', () => {
     p = kart.act(p, 0, { art: 'weiter' });
     assert.equal(kart.viewFor(p, 0).strecke, 'weihnachtsmarkt');
     p = fahre(p, [1, 0], bots);
+    assert.equal(p.zwischen, true);
+    p = kart.act(p, 0, { art: 'weiter' });
+    assert.equal(kart.viewFor(p, 0).strecke, 'goettingen');
+    p = fahre(p, [0, 1], bots);
     assert.ok(p.ausgang);
     assert.equal(p.zwischen, false);
   });

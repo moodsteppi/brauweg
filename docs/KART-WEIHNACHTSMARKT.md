@@ -90,13 +90,14 @@ Sitzungen parallel malen — einmal landete ein Fisch-Kart als Pyramide.
 
 ## 6. Pokal Zwei: der Stern-Cup
 
-`CUPS.stern = ['sofie', 'weihnachtsmarkt']` (`game-kart/src/partie.ts`). Robin
+`CUPS.stern = ['sofie', 'weihnachtsmarkt', 'goettingen']` (`game-kart/src/partie.ts`). Robin
 am 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2
 Strecken.“ Partie, Wertung und Lobby lesen die Länge aus `strecken.length`;
 die Bildreihe unter der Cup-Kachel nimmt so viele Spalten wie Strecken
 (`--anzahl`). Wappen: `public/hub/spielarten/kart-cup-stern.webp` (Original
 `roh/cup-stern.png`). Neue Strecken hängen sich hinten an. BroRemote kennt
-Sofie und Weihnachtsmarkt noch nicht.
+Sofie und Weihnachtsmarkt noch nicht. Seit dem 09.12.2026 fährt der Cup drei
+Rennen: Göttingen ist das dritte (`docs/KART-GOETTINGEN.md`).
 
 ## 7. Offen
 

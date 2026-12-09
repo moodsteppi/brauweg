@@ -31,9 +31,10 @@
  */
 /** `sofie`: Sofies Bauernhof (08.12.2026), die fünfte Karte — erstes Rennen des Stern-Cups, der Bro-Cup bleibt bei vier. */
 /** `weihnachtsmarkt`: verschneite Altstadt bei Abendlicht (09.12.2026), das zweite Rennen des Stern-Cups. */
-export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt'] as const;
+/** `goettingen`: die Universitätsstadt an einem Sommertag (09.12.2026), das dritte Rennen des Stern-Cups. */
+export const STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'burgnacht', 'sofie', 'weihnachtsmarkt', 'goettingen'] as const;
 /** Woraus der Zufall zieht: jede Strecke einmal, die Nacht ist nur eine Fassung des Burghofs. */
-const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt'] as const;
+const ZUFALL_STRECKEN = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'goettingen'] as const;
 export type Streckenname = (typeof STRECKEN)[number];
 
 /**
@@ -54,12 +55,13 @@ export function streckeAusSaat(saat: number): Streckenname {
  * in einem Cup auch zwischendurch, dass es dann so über die Runden hinweg läuft“): vier Rennen am selben Tisch,
  * Punkte je Platz, nach jedem Rennen die Zwischenwertung.
  * Der Stern-Cup (Robin, 09.12.2026: „Kannst den Cup schon reinbauen, und dann hat er erstmal nur 2 Strecken“)
- * fährt vorerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt — und wächst mit jeder neuen Strecke.
+ * fuhr zuerst zwei Rennen — Sofies Bauernhof, dann der Weihnachtsmarkt —, seit Göttingen (09.12.2026) drei, und wächst
+ * mit jeder neuen Strecke.
  * Länge setzt nichts voraus: Partie, Wertung und Lobby lesen sie aus `strecken.length`.
  */
 export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],
-  stern: ['sofie', 'weihnachtsmarkt'],
+  stern: ['sofie', 'weihnachtsmarkt', 'goettingen'],
 } as const satisfies Record<string, readonly Streckenname[]>;
 export type Cupname = keyof typeof CUPS;
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */

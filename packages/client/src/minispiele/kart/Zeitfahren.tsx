@@ -26,7 +26,7 @@ type Phase = 'start' | 'rennen' | 'ziel';
 const AUTO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auto');
 
 /** Die Strecken in der Reihenfolge der Cups. */
-const REIHE = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'burgnacht'].filter((k) => STRECKEN[k]);
+const REIHE = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'goettingen', 'burgnacht'].filter((k) => STRECKEN[k]);
 
 export function Zeitfahren({ onZurueck, start = null }: { onZurueck: () => void; start?: string | null }): React.JSX.Element {
   const [kennung, setKennung] = useState<string | null>(start && STRECKEN[start] ? start : null);

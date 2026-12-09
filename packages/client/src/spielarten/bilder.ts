@@ -74,6 +74,8 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-weihnachtsmarkt',
   // 09.12.2026: Stern-Cup, Geschwister des Bro-Cup-Wappens (Original: entwuerfe/kartrennen/roh/cup-stern.png).
   'kart-cup-stern',
+  // 09.12.2026: Göttingen (Cup 3), Gänseliesel am Markt im selben Stil (Original: entwuerfe/kartrennen/goettingen/bild/spielart.png).
+  'kart-goettingen',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

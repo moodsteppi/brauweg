@@ -154,6 +154,23 @@ export const SPAETSOMMER: Stimmung = mitProbe({
 });
 
 /**
+ * Göttingen (09.12.2026, Robins Wahl: „sonniger Sommertag“): Mittagssonne statt Spätsommer — höher, weißer und
+ * kräftiger als bei Sofie, der Himmel tiefblau bis zum Horizont, kaum Dunst. Der Horizont bleibt hell-bläulich statt
+ * goldgelb, sonst wirkte die Stadt wie im August-Abendlicht. Schatten kurz und satt.
+ */
+export const SOMMERTAG: Stimmung = mitProbe({
+  belichtung: 1.04,
+  sonne: { farbe: '#fff4dc', staerke: 3.5, von: [-24, 58, 18] },
+  fuell: { farbe: '#b4cdf0', staerke: 0.6 },
+  halbkugel: { oben: '#cfe3fa', unten: '#5c7a38', staerke: 0.55 },
+  glanz: 0.55,
+  dunst: { farbe: '#d6e6f4', von: 240, bis: 900 },
+  himmel: { oben: '#2f6cd0', mitte: '#76b0ea', horizont: '#d9ebf6', sonne: '#fff6d8', richtung: [-24, 40, 18] },
+  bloom: { staerke: 0.28, radius: 0.45, schwelle: 1.3 },
+  farbe: { saett: 1.14, kurve: 0.34, warm: 0.02, kuehl: 0.02, vignette: 0.26 },
+});
+
+/**
  * Burghof am Abend (Versuch `?abend`, Robin 07.12.2026): blaue Stunde statt goldener. Die Sonne ist gerade
  * weg und färbt nur noch den Horizont, das Licht kommt kühl vom Himmel — dagegen stehen warm die Laternen
  * und Fenster (`Abendlicht.tsx`). Der Dunst ist blau-violett und setzt früh ein: Er trennt Nah und Fern,
