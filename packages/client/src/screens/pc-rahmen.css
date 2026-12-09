@@ -138,33 +138,37 @@
     order: 2;
   }
 
-/* ---------- Unterseiten: breit, lange Listen in zwei Spalten ----------
+  /* ---------- Unterseiten: breit, lange Listen in zwei Spalten ----------
      Toms Regel (hub-breit.css) stellt sie als 46rem-Spalte in die Mitte;
-     neben der Freundesleiste ist Platz für 76rem. Damit Spalten (CSS
-     columns) aufgehen, rollt im Querformat die ganze Seite (.hb-seite) statt
-     der inneren Rolle — eine Rolle mit fester Höhe würde die Spalten sonst
-     seitwärts aus dem Bild schieben. */
+     neben der Freundesleiste ist Platz für 76rem. Die innere Rolle rollt
+     weiter selbst (Raster statt CSS-Spalten): Die Sammlung merkt sich dort
+     ihre Position und springt beim Spielwechsel nach oben (SammlungNeu.tsx,
+     scrollTop) — rollte stattdessen die ganze Seite, ginge das verloren. */
   html.hub-breit:not(.tablet) .hb .hb-reiterplatz:not(.is-start) .hb-seite {
     padding-inline: max(24px, calc((100% - 76rem) / 2));
   }
-  html.hub-breit:not(.tablet) .hb :is(.tages-shop, .sammlung-neu) {
-    height: auto;
-    min-height: 100%;
-  }
   html.hub-breit:not(.tablet) .hb :is(.shn-rolle, .sam-rolle) {
-    display: block;
-    flex: none;
-    height: auto;
-    overflow: visible;
-    columns: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    max-width: none;
+    align-items: start;
+    align-content: start;
     column-gap: 28px;
   }
-  html.hub-breit:not(.tablet) .hb :is(.shn-rolle, .sam-rolle) > * {
-    break-inside: avoid;
-    margin-bottom: 18px;
-  }
+  /* Shop: Geschenk über die ganze Breite, die Pakete rechts über zwei Zeilen. */
   html.hub-breit:not(.tablet) .hb .shn-rolle > .shn-geschenk {
-    column-span: all;
+    grid-column: 1 / -1;
+  }
+  html.hub-breit:not(.tablet) .hb .shn-rolle > section:has(.shn-paket) {
+    grid-column: 2;
+    grid-row: span 2;
+  }
+  /* Sammlung: Spiele nebeneinander; alles andere (offene Ansicht, Meldungen)
+     und ein einzelnes gefiltertes Spiel über die ganze Breite. */
+  html.hub-breit:not(.tablet) .hb .sam-rolle > :not(.sam-spiel),
+  html.hub-breit:not(.tablet) .hb .sam-rolle:not(:has(.sam-spiel ~ .sam-spiel)) > .sam-spiel {
+    grid-column: 1 / -1;
   }
 
   /* Clan: Wappen und Kennzahlen links stehend, Krieg, Clanwort und
