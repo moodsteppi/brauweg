@@ -245,6 +245,44 @@
     width: min(26rem, calc(100% - 19rem - 48px));
   }
 
+  /* ---------- Start: der Raum über die ganze Breite ----------
+     Neben der Bühne stand bis zum 09.12.2026 dasselbe Hochformatbild noch
+     einmal, weichgezeichnet (hub-breit.css) — Robin: „links und rechts diese
+     verschwommenen Verlängerungen … so ist es auf jeden Fall blöd“.
+     buehne-regal(-weihnacht)-quer.webp ist 2676 × 1544: dieselbe Stube nach
+     links und rechts weitergemalt, und in der Mitte steht das Hochformatbild
+     (1024 × 1536, unten bündig) PIXELGLEICH. Darum zeichnet die Bühne das
+     breite Bild selbst, im selben Maßstab (100 cqw = 1024 px) und an derselben
+     Stelle wie vorher das schmale: Pinguin, Plus und Kisten stehen weiter auf
+     ihren gemalten Plätzen, nur reicht der Raum jetzt bis an den Rand.
+     Die Seiten sind im Bild schon abgedunkelt, weil dort Knöpfe liegen.
+     z-index −1 legt das Bild unter Aufgaben, Freunde und Spielen (.sg ist
+     ein eigener Stapel, hub-breit.css), sonst deckte es sie zu. Was es nicht
+     erreicht (ganz oben, sehr breite Fenster), füllt weiter das weiche Bild. */
+  html.hub-breit:not(.tablet) .hb .sg .sg-regalbuehne::before {
+    --sq-halb: 130.67cqw; /* 2676 / 1024 / 2 */
+    inset: -100vh -100vw 0;
+    z-index: -1;
+    background-image: url('/start/gruppe/buehne-regal-quer.webp');
+    background-size: calc(2 * var(--sq-halb)) auto;
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent calc(100% - 150.8cqw + var(--podest-senkung)), #000 calc(100% - 132cqw + var(--podest-senkung))),
+      linear-gradient(to right, transparent calc(50% - var(--sq-halb)), #000 calc(50% - var(--sq-halb) + 14cqw), #000 calc(50% + var(--sq-halb) - 14cqw), transparent calc(50% + var(--sq-halb)));
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, transparent calc(100% - 150.8cqw + var(--podest-senkung)), #000 calc(100% - 132cqw + var(--podest-senkung))),
+      linear-gradient(to right, transparent calc(50% - var(--sq-halb)), #000 calc(50% - var(--sq-halb) + 14cqw), #000 calc(50% + var(--sq-halb) - 14cqw), transparent calc(50% + var(--sq-halb)));
+    mask-composite: intersect;
+  }
+  html.hub-breit:not(.tablet) .hb .sg .sg-regalbuehne[data-saison='weihnacht']::before {
+    background-image: url('/start/gruppe/buehne-regal-weihnacht-quer.webp');
+  }
+  /* Das Bild ragt absichtlich über die Spalte hinaus; die rollende Seite
+     machte daraus sonst eine waagerechte Rollleiste unter dem Start. */
+  html.hub-breit:not(.tablet) .hb .hb-reiterplatz.is-start .hb-seite {
+    overflow-x: hidden;
+  }
+
   /* ---------- Freundesleiste rechts ---------- */
   html.hub-breit:not(.tablet) .hb > .pcf {
     grid-row: 2;
