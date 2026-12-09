@@ -16,7 +16,11 @@ module.exports = {
   appId: 'de.broweggames.pc.staging',
   productName: 'BroweGGames Staging',
   artifactName: 'BroweGGames-Staging-Setup.${ext}',
-  extraMetadata: { brauwegKanal: 'staging' },
+  // Eigener Paketname: Daraus macht electron-builder den Installationsordner
+  // (%LOCALAPPDATA%/Programs/<name>). Mit dem gemeinsamen Namen landeten
+  // beide Fassungen im selben Ordner und überschrieben sich (gesehen beim
+  // ersten Test am 09.12.2026).
+  extraMetadata: { name: 'broweggames-pc-staging', brauwegKanal: 'staging' },
   nsis: { ...basis.nsis, shortcutName: 'BroweGGames Staging' },
   protocols: [{ name: 'BroweGGames Staging', schemes: ['broweggames-staging'] }],
   publish: [{ provider: 'generic', url: 'https://github.com/moodsteppi/brauweg/releases/download/pc-staging/' }],
