@@ -427,12 +427,12 @@ test('Pinguin-Kartrennen: Spielwahl, Strecke im Seed, Lenk-Layout und begrenzter
   a.senden('h', { art: 'spielwahl', spiel: 'kart' });
   assert.equal(a.raum.sicht().spiel, 'kart');
   a.senden('1', { art: 'bereit', bereit: true });
-  a.senden('h', { art: 'spielen', karte: 4 }); assert.equal(a.raum.sicht().phase, 'lobby');
+  a.senden('h', { art: 'spielen', karte: 6 }); assert.equal(a.raum.sicht().phase, 'lobby');
   a.senden('h', { art: 'spielen', karte: 3 });
   const s = a.raum.sicht();
   assert.equal(s.phase, 'spiel'); assert.equal(s.layout, 'kart'); assert.equal(s.partie?.spiel, 'kart');
-  // Rest 3 = Bergwerk.
-  assert.equal((s.partie?.seed ?? 0) % 4, 3);
+  // Rest 3 = Bergwerk (seit dem 09.12.2026 sechs Strecken, Rest durch 6).
+  assert.equal((s.partie?.seed ?? 0) % 6, 3);
   assert.deepEqual(aktionLesen({ art: 'steuerung', x: -0.4, y: 0, tasten: ['drift', 'item'] }, 'kart'), { art: 'steuerung', x: -0.4, y: 0, tasten: ['drift', 'item'] });
   assert.equal(aktionLesen({ art: 'steuerung', x: 0, y: 0, tasten: ['drehen'] }, 'kart'), null);
   assert.equal(aktionLesen({ art: 'steuerung', x: 0, y: 0, tasten: ['drift'] }, 'bauen'), null);

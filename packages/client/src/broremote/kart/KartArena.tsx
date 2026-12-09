@@ -218,7 +218,10 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
         const k = f.kart;
         const item = (f.kreisel > 0 ? 'kreisel' : f.item) as Item | 'kreisel' | null;
         return (
-          <div key={i} style={{ position: 'absolute', left: t.x / z, bottom: t.y / z, width: t.w / z, height: t.h / z, pointerEvents: 'none', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
+          <div key={i} style={{ position: 'absolute', left: t.x / z, bottom: t.y / z, width: t.w / z, height: t.h / z, pointerEvents: 'none', overflow: 'hidden', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
+            {/* Schneegestöber und Tauchgang wie am Handy, nur je Ausschnitt (das Lichtnetz ragt über den Rand, daher overflow). */}
+            {f.frost > 0 && <div className={stil.frost} style={{ opacity: Math.min(1, f.frost / 0.8) }} aria-hidden="true" />}
+            {k.tauchen && <div className={stil.unterwasser} aria-hidden="true" />}
             <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 14, background: 'rgba(20,24,40,0.62)', color: '#fff', font: '700 18px Nunito, sans-serif' }}>
               <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe }} />
               <span>{f.name}</span>

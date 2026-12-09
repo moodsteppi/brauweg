@@ -345,7 +345,7 @@ export class BroRaum {
         if (tanks && n.karte !== undefined && !ganz(n.karte, 0, 4)) { this.fehler(v, 'Unbekanntes Schlachtfeld.'); return; }
         if (tanks && this.tanks.modus === 'team' && (this.sitze.length !== 4 || this.sitze.filter(s => s.team === 0).length !== 2 || this.sitze.filter(s => s.team === 1).length !== 2)) { this.fehler(v, 'Für 2 gegen 2 braucht jedes Team genau zwei Spieler oder Bots.'); return; }
         const kart = n.art === 'spielen' && this.spiel === 'kart';
-        if (kart && n.karte !== undefined && !ganz(n.karte, 0, 3)) { this.fehler(v, 'Unbekannte Strecke.'); return; }
+        if (kart && n.karte !== undefined && !ganz(n.karte, 0, 5)) { this.fehler(v, 'Unbekannte Strecke.'); return; }
         this.phase = n.art === 'spielen' ? 'spiel' : 'test'; this.layout = tanks ? 'zielen' : n.art === 'spielen' && this.spiel === 'kegeln' ? 'kegeln' : kart ? 'kart' : 'bauen'; this.gesperrt = true;
         this.partie = n.art === 'spielen' ? { id: this.o.zufall(), seed: parseInt(this.o.zufall().slice(0, 8), 16) >>> 0, spiel: this.spiel, modus: this.baumodus, ...(tanks ? { tanks: { ...this.tanks, karte: typeof n.karte === 'number' ? n.karte : this.tanks.karte ?? (parseInt(this.o.zufall().slice(0, 8), 16) >>> 0) % 5 } } : {}) } : undefined;
         if (tanks && this.partie && typeof n.karte === 'number' && n.karte < 3) {
@@ -353,9 +353,11 @@ export class BroRaum {
           this.partie.seed = Math.min(4294967292, this.partie.seed - this.partie.seed % 3) + n.karte;
         }
         if (kart && this.partie && typeof n.karte === 'number') {
-          // Wie bei BroTanks steckt die Strecke im Seed (Rest durch 4: 0 Burghof, 1 Wolkeninsel, 2 Piratenbucht,
-          // 3 Bergwerk) und überlebt so einen Reconnect. Zählt der Fernseher die Strecken anders, fährt er eine andere.
-          this.partie.seed = Math.min(4294967292, this.partie.seed - this.partie.seed % 4) + n.karte;
+          // Wie bei BroTanks steckt die Strecke im Seed (Rest durch 6: 0 Burghof, 1 Wolkeninsel, 2 Piratenbucht,
+          // 3 Bergwerk, 4 Sofies Bauernhof, 5 Weihnachtsmarkt; seit dem 09.12.2026, vorher durch 4) und überlebt so einen
+          // Reconnect. Zählt der Fernseher die Strecken anders, fährt er eine andere. Die Obergrenze ist durch 6 teilbar,
+          // damit der Seed auch mit Rest 5 noch in 32 Bit passt.
+          this.partie.seed = Math.min(4294967286, this.partie.seed - this.partie.seed % 6) + n.karte;
         }
         this.neuerAbschnitt();
       } else if (n.art === 'lobby') {
