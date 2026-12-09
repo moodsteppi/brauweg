@@ -524,6 +524,8 @@ export function Rennbild({
         <>
           {/* Schneegestöber (09.12.2026): Der Bildrand vereist, die Mitte bleibt frei — man sieht noch, wohin es geht. */}
           <div className={stil.frost} style={{ opacity: Math.min(1, ich.frost / 0.8) }} aria-hidden="true" />
+          {/* Wasserstrecke (09.12.2026): beim Tauchen ein blaugrüner Schimmer mit wanderndem Lichtnetz von oben. */}
+          {ich.kart.tauchen && <div className={stil.unterwasser} aria-hidden="true" />}
           <div className={stil.kopf}>
             {/* Platz als Plakette: Gold, Silber, Bronze, sonst Eisblau; bei jedem Wechsel springt die Zahl auf. */}
             <div className={stil.platz} data-platz={Math.min(platz, 4)} style={r.fahrer.length < 2 ? { visibility: 'hidden' } : undefined}>

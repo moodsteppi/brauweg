@@ -1541,3 +1541,217 @@
 .blatt p[data-besser] {
   color: #9ef0a2;
 }
+
+/* ---------- Wasserstrecke (09.12.2026) ---------- */
+/* Beim Tauchen: oben heller (dort ist die Wasserfläche), unten tiefer; darüber ein wanderndes Lichtnetz. */
+.unterwasser {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(120, 230, 255, 0.22), rgba(20, 110, 150, 0.12) 45%, rgba(5, 40, 80, 0.32));
+  animation: tauchRein 0.35s ease-out;
+}
+.unterwasser::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse 60px 22px at 20% 30%, rgba(210, 250, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 80px 26px at 70% 18%, rgba(210, 250, 255, 0.18), transparent 70%),
+    radial-gradient(ellipse 50px 18px at 45% 55%, rgba(210, 250, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 70px 24px at 85% 62%, rgba(210, 250, 255, 0.14), transparent 70%);
+  background-size: 340px 220px;
+  mix-blend-mode: screen;
+  -webkit-mask: linear-gradient(180deg, #000, transparent 70%);
+  mask: linear-gradient(180deg, #000, transparent 70%);
+  animation: lichtnetz 6s linear infinite;
+}
+@keyframes lichtnetz {
+  to {
+    transform: translate(340px, 110px);
+  }
+}
+@keyframes tauchRein {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(6px);
+  }
+}
+
+/* Pokale allein (09.12.2026): Plaketten wie die Streckenwahl, rechts drei Sterne; gesperrte gedämpft. */
+.pokalwahl {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.pokalwahl button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'name sterne' 'unter sterne';
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pokalwahl button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-8deg);
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(255, 215, 90, 0.28), rgba(255, 255, 255, 0.06));
+  border-left: 6px solid var(--k-gold);
+  transition: background 0.15s;
+}
+.pokalwahl button:hover:not(:disabled)::before,
+.pokalwahl button:focus-visible::before {
+  background: linear-gradient(90deg, rgba(255, 215, 90, 0.5), rgba(255, 255, 255, 0.1));
+}
+.pokalwahl button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.pokalwahl button:disabled::before {
+  border-left-color: #8a93a6;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+}
+.pokalwahl b {
+  grid-area: name;
+  font-family: var(--k-anz);
+  font-weight: 400;
+  font-size: 20px;
+}
+.pokalwahl button[data-krone] b::after {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  height: 13px;
+  margin-left: 8px;
+  vertical-align: 1px;
+  background: linear-gradient(#fff3b0, var(--k-gold) 45%, var(--k-gold-tief));
+  clip-path: polygon(0 100%, 0 20%, 25% 55%, 50% 0, 75% 55%, 100% 20%, 100% 100%);
+}
+.pokalwahl small {
+  grid-area: unter;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.pokalwahl span {
+  grid-area: sterne;
+  display: flex;
+  gap: 3px;
+}
+/* Stern als Fläche mit clip-path: kein Emoji, keine Schriftart-Lotterie. */
+.pokalwahl i,
+.pokalsterne i {
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.22);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.pokalwahl i[data-an],
+.pokalsterne i[data-an] {
+  background: linear-gradient(#fff6c2, var(--k-gold) 50%, var(--k-gold-tief));
+}
+.pokalsterne {
+  margin: 2px 0 8px;
+  text-align: center;
+}
+.pokalsterne > div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.pokalsterne i {
+  width: 40px;
+  height: 40px;
+}
+.pokalsterne i[data-an] {
+  animation: sternAn 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  animation-delay: calc(0.4s + var(--i) * 0.35s);
+  filter: drop-shadow(0 0 6px rgba(255, 215, 90, 0.8));
+}
+@keyframes sternAn {
+  from {
+    transform: scale(0) rotate(-90deg);
+    opacity: 0;
+  }
+}
+.pokalsterne p {
+  margin: 6px 0 0;
+  font-weight: 800;
+  color: #fff3b0;
+}
+.pokalsterne p[data-frei] {
+  color: #9dffb0;
+  animation: ansageBand 0.6s ease-out 1.6s backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pokalsterne i[data-an],
+  .pokalsterne p[data-frei] {
+    animation: none;
+  }
+}
+.alleinZwischen {
+  margin: 10px 0 4px;
+}
+.alleinEinzel {
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 4px;
+}
+.alleinEinzel button {
+  justify-content: flex-start;
+  text-align: left;
+  line-height: 1.15;
+}
+/* Handy quer: alles auf einen Schirm, ohne Scrollen (Robin: Startblätter passen aufs Handy). */
+@media (max-height: 520px) {
+  .pokalwahl {
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .pokalwahl button {
+    padding: 4px 14px;
+  }
+  .pokalwahl b {
+    font-size: 17px;
+  }
+  .pokalwahl small {
+    font-size: 11px;
+  }
+  .pokalwahl i {
+    width: 17px;
+    height: 17px;
+  }
+  .alleinZwischen {
+    margin: 6px 0 2px;
+  }
+  .alleinEinzel {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 2px 0 5px;
+  }
+  .alleinEinzel button {
+    min-height: 30px;
+    padding: 0 8px;
+  }
+  .alleinEinzel b {
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Die Streckenliste der Pokale steht auf der Wahl ohnehin im Kopf; quer zählt jede Zeile. */
+  .pokalwahl button:not(:disabled) small {
+    display: none;
+  }
+}

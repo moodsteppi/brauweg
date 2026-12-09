@@ -55,6 +55,10 @@ export interface Punkt {
  *
  * Für den Weihnachtsmarkt (Robin, 09.12.2026: „zugefrorener Marktplatz als Rutschfläche“):
  * - `eis`: Eisfläche — Rand wie beim Platz, aber kaum Griff (`griffVon`): Die Fahrt folgt der Nase nur träge.
+ *
+ * Wasserstrecken (Robin, 09.12.2026: „Gleiter-Abschnitte an großen Schanzen und Wasserstrecken mit Propeller“):
+ * - `unterwasser`: Sandpiste auf dem Meeresgrund, unter der Wasserlinie. Rand wie beim Strand; das Kart taucht
+ *   (`Kart.tauchen`): Propeller statt Auspuffflamme, Sprünge schweben, und die Rettungsmöwe bleibt oben.
  */
 export type Abschnittsart =
   | 'feld'
@@ -76,7 +80,8 @@ export type Abschnittsart =
   | 'burg'
   | 'kanone'
   | 'strand'
-  | 'eis';
+  | 'eis'
+  | 'unterwasser';
 
 export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand' | 'eis';
 
@@ -595,6 +600,7 @@ export function belagVon(art: Abschnittsart): Belag {
     case 'weide':
       return 'erde';
     case 'strand':
+    case 'unterwasser':
       return 'sand';
     case 'eis':
       return 'eis';

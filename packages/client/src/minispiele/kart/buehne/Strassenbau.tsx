@@ -136,8 +136,10 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
   // Am Weihnachtsmarkt sind die Tunnel Lebkuchenhaus und Stadttor (Marktwelt), keine Steinkästen.
   // In Göttingen ist der Tunnel der Abkürzung das Palmenhaus des Botanischen Gartens (Goettingenwelt).
   const goettingen = strecke.plan.welt === 'goettingen';
+  const berg = strecke.plan.welt === 'berg';
   const bucht = strecke.plan.welt === 'bucht' || strecke.plan.welt === 'berg' || hof || strecke.plan.welt === 'markt' || goettingen;
-  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && umfeld(q) === 'garten') && !bucht, [wolke, umfeld, bucht]);
+  // Wolkeninsel: Im Garten tragen Heckenbögen den Gang, in der Ruine Torbögen (Wolkenwelt) — kein Steinkasten.
+  const steinTunnel = useMemo(() => (q: Abtastung) => !(wolke && (umfeld(q) === 'garten' || umfeld(q) === 'ruine')) && !bucht, [wolke, umfeld, bucht]);
   // Der Torgang der Wolkenburg so hoch wie das Torhaus: Mit 5,2 lag seine Decke als Platte quer im großen Tor, und
   // man fuhr unter einer „Trennung in der großen Tür“ durch (Robin, 08.12.2026).
   const hochVon = useMemo(() => (q: Abtastung) => (wolke && q.art === 'tunnel' && umfeld(q) === 'bruecke' ? TOR_HOCH : TUNNEL_HOCH), [wolke, umfeld]);
@@ -163,12 +165,16 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     // Die Kante (Heuluke auf Sofies Hof) ist ein Sprung: Die Karts fliegen dort, die Bahn fällt unter ihnen um 6.
     // Als Band gezeichnet war das eine graue Rutsche mitten im Stall und ein Kiesstreifen quer auf dem Stallboden
     // (Robin, 08.12.2026: „von ganz vielen Winkeln komisch“). Ohne Band sieht man durch die offene Luke hinunter.
+    // Bergwerk: Im Stollen lag dasselbe Steinpflaster wie im Dorf (Rundgang 09.12.2026: „Mine eintönig“). Dort
+    // ist der Boden gestampfte Erde, und ein Grubengleis läuft mit (`teile.gleise`). Nur das Bild; die Physik
+    // kennt den Belag ohnehin nicht.
+    const bild = (q: Abtastung): string => (berg && q.art === 'tunnel' ? 'erde' : belagVon(q.art));
     const mach = (b: string) =>
       alle.map((l) =>
-        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && q.art !== 'kante' && belagVon(q.art) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
+        band(l, { von: (q) => -(q.halb + rand(q)), bis: (q) => q.halb + rand(q), heben: 0.03, nimm: (q) => hatFahrbahn(q.art) && q.art !== 'kante' && bild(q) === b && !ohneBelag(q), uvQuer: 4, uvLaengs: 4 }),
       );
     return { pflaster: mach('pflaster'), stein: mach('stein'), holz: mach('holz'), erde: mach('erde'), kies: mach('kies'), sand: mach('sand') };
-  }, [alle, ohneBelag]);
+  }, [alle, ohneBelag, berg]);
   /* --- Regenbogen: eigenes Band, damit die Farbstreifen genau von Kante zu Kante laufen --- */
   const regenbogen = useMemo(() => {
     const nimm = (q: Abtastung) => q.art === 'regenbogen';
@@ -305,6 +311,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
     const pfosten: typeof zinnen = [];
     const fackeln: typeof zinnen = [];
     const joche: typeof zinnen = [];
+    const schwellen: typeof zinnen = [];
+    const gleise: typeof zinnen = [];
     const ort = (q: Abtastung, quer: number) => ({ x: q.x - q.tz * quer, z: q.z + q.tx * quer });
     for (const q of reihe(haupt, 1.7, (q) => q.art === 'mauer')) {
       for (const s of [-1, 1]) {
@@ -380,8 +388,22 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
         }
       }
     }
-    return { zinnen, pfeiler, pfosten, fackeln, joche };
-  }, [haupt, alle, strecke, wolke, steinTunnel, hochVon, burg, umfeld]);
+    // Grubengleis im Stollen: auf der rechten Fahrbahnhälfte, Schwellen alle 0,8 m, zwei Schienen darauf. Flach
+    // genug (0,2), dass niemand daran hängen bleibt — es ist Bild, keine Bande.
+    if (berg) {
+      for (const q of reihe(haupt, 0.8, (q) => q.art === 'tunnel')) {
+        const dreh = -Math.atan2(q.tz, q.tx);
+        const mitte = q.halb * 0.42;
+        const o = ort(q, mitte);
+        schwellen.push({ ...o, y: hoeheBei(q, mitte) + 0.07, sx: 0.26, sy: 0.1, sz: 1.7, dreh });
+        for (const s of [-1, 1]) {
+          const r = ort(q, mitte + s * 0.55);
+          gleise.push({ ...r, y: hoeheBei(q, mitte + s * 0.55) + 0.17, sx: 0.84, sy: 0.12, sz: 0.09, dreh });
+        }
+      }
+    }
+    return { zinnen, pfeiler, pfosten, fackeln, joche, schwellen, gleise };
+  }, [haupt, alle, strecke, wolke, steinTunnel, hochVon, burg, umfeld, berg]);
 
   /* --- Scheunendach: ein Satteldach über dem Scheunenstück der Abkürzung --- */
   const scheunen = useMemo(() => {
@@ -557,6 +579,8 @@ export function Strassenbau({ strecke }: { strecke: Strecke }): React.JSX.Elemen
       <Kastenschar orte={teile.pfosten} farbe="#8a5a2b" />
       <Kastenschar orte={teile.fackeln} farbe="#ffb347" leuchten="#ff8a1c" />
       <Kastenschar orte={teile.joche} farbe="#8a5a34" map={kacheln.bande.bild} />
+      <Kastenschar orte={teile.schwellen} farbe="#6e4b2c" map={kacheln.bande.bild} />
+      <Kastenschar orte={teile.gleise} farbe="#9a9ca3" />
       <Startlinie strecke={strecke} />
       <Turbofelder strecke={strecke} />
       <Schanzen strecke={strecke} />

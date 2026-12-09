@@ -289,7 +289,9 @@ export const WOLKENINSEL: Streckenplan = {
     // Ruine: zerbrochene Platten, eingestürzte Halle, Säulentrommeln rollen.
     { x: -104, z: -359, y: 10, breite: 16, art: 'ruine' },
     { x: -83, z: -377 },
-    { x: -57, z: -378, breite: 12, art: 'tunnel' },
+    // Ruinengang: seit dem 09.12.2026 Torbögen statt Steinkasten und 10 statt 12 breit — sonst würden die Bögen
+    // über 20 m hoch.
+    { x: -57, z: -378, breite: 10, art: 'tunnel' },
     { x: -35, z: -371 },
     { x: -13, z: -374, breite: 16, art: 'ruine' },
     { x: 4, z: -380, y: 10.5 },
@@ -416,14 +418,17 @@ export const PIRATENBUCHT: Streckenplan = {
     { x: -172, z: -148 },
     { x: -172, z: -174, y: 2.6 },
     { x: -171, z: -200, y: 4.6 },
-    // Absprung vom Stegende: Gleitflug über die Bucht zum Strand.
+    // Absprung vom Stegende: Gleitflug hinaus über die Bucht — und dann hinein (Robin, 09.12.2026:
+    // „Wasserstrecken mit Propeller“). Unter Wasser geht es über den Meeresgrund an Wrack und Korallen
+    // vorbei und die Sandrampe hinauf auf den Strand. Gleich viele Stützpunkte wie vorher: `PB` bleibt.
     { x: -170, z: -216, y: 5, breite: 22, art: 'gleiter' },
-    { x: -166, z: -246, y: 3 },
-    { x: -160, z: -272, y: 1.5 },
-    // Strand: lange Gerade nach Osten, rechts Palmen, links das Meer.
-    { x: -153, z: -292, y: 0.9, breite: 16, art: 'strand' },
-    { x: -135, z: -319 },
-    { x: -107, z: -339 },
+    { x: -167, z: -244, y: -4.2, breite: 16, art: 'unterwasser' },
+    { x: -161, z: -268, y: -4.8 },
+    { x: -153, z: -292, y: -4.9 },
+    { x: -135, z: -319, y: -3.6 },
+    // Strand: lange Gerade nach Osten, rechts Palmen, links das Meer. Er beginnt seit dem Tauchgang (09.12.) zwei
+    // Stützpunkte später; `PB.strand` zeigt weiter auf den alten Anfang, damit Turbos und Würfel bleiben, wo sie sind.
+    { x: -107, z: -339, y: 0.9, breite: 16, art: 'strand' },
     { x: -72, z: -351 },
     { x: -41, z: -361 },
     // Leuchtturmspitze: Haarnadel um die Felsen.
@@ -494,7 +499,9 @@ export const PIRATENBUCHT: Streckenplan = {
     // Eine Kuppe in der Abfahrt: Hüpfer, und wer mag, ein Trick.
     { bei: PB.abfahrt + 4.5, quer: 0, kraft: 0.85 },
   ],
-  aufwinde: [{ bei: PB.gleiten + 1.2, quer: 0, radius: 7 }],
+  // Kein Aufwind mehr: Seit dem 09.12. geht es nach dem Gleitflug in die Wasserstrecke, und der Aufwind trug das Kart
+  // so hoch (16), dass es über den ganzen Tauchgang hinwegsegelte.
+  aufwinde: [],
   hindernisse: [
     // Fässer rollen quer über den Steg (vom Hafenkran).
     { art: 'fass', bei: PB.steg + 2.4, quer: -3, takt: 5, versatz: 0 },

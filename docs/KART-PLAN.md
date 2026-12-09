@@ -132,6 +132,12 @@ Eine Runde soll rund **50–70 s** dauern, die Probe hatte 22 s. Das entspricht 
 7. **Weihnachtsmarkt** (Robins Wahl, 09.12.2026; zweite Strecke für Pokal Zwei, gebaut). Verschneite Altstadt bei Abendlicht, Fahrt durch eine sich drehende Weihnachtspyramide, Lebkuchenhaus-Tunnel, zugefrorener Marktplatz als Rutschfläche (neue Abschnittsart `eis`), Glühweingassen, Abkürzung über die Dächer; Bot-Runde ≈ 85 s. Bauplan und Stand: `docs/KART-WEIHNACHTSMARKT.md`, Welt `buehne/Marktwelt.tsx`.
 8. **Göttingen** (Robins Wahl, 09.12.2026; dritte Strecke des Stern-Cups, gebaut). Sonniger Sommertag: vom Brauweg an der Zentrale (Brauweg 23, mit Schild) vorbei durchs Freibad, über den Kiessee, auf dem Stadtwall durch die Lindenallee und mit einem Sprung hinunter in die Altstadt zum Gänseliesel; Abkürzung durchs Palmenhaus des Botanischen Gartens; Bot-Runde ≈ 116 s. Bauplan und Stand: `docs/KART-GOETTINGEN.md`, Welt `buehne/Goettingenwelt.tsx`.
 
+**Wasserstrecke** (Robin, 09.12.2026: „Gleiter-Abschnitte an großen Schanzen und Wasserstrecken mit Propeller“). Gleitabschnitte gab es schon auf Burghof, Wolkeninsel, Piratenbucht und Sofie. Neu ist die Abschnittsart `unterwasser`, eine Sandpiste unter der Wasserlinie. In der Piratenbucht führt der Gleitflug vom Steg jetzt hinab in die Bucht, und über den Meeresgrund geht es an Riffelsen, Wrack, Anker und Truhe vorbei die Sandrampe hinauf zum Strand. Im Autopiloten sind das knapp 3 s unter Wasser. Der Aufwind ist dafür raus, weil er das Kart auf 16 m trug und es über den Tauchgang hinwegsegelte.
+   - **Physik:** `Kart.tauchen`, sobald das Kart in `unterwasser` unter der Wasserlinie ist. Die Schwere sinkt dann auf 38 %, Sprünge schweben also, und das Höchsttempo auf 92 %; Schub bleibt Schub. Die Notbremse misst unter Wasser an der Fahrbahn statt an der Wasserlinie, damit die Rettungsmöwe nicht kommt.
+   - **Bild:** Propeller am Heck mit Blasen statt Auspuffflamme, Spritzer an der Wasserlinie, Seegras, Korallen und aufsteigende Blasen (`buehne/Riff.tsx`). Taucht die Kamera, wird der Dunst kurz und blaugrün (`Unterwasserdunst`). Über der Anzeige liegt dann ein Schimmer mit wanderndem Lichtnetz (`.unterwasser`), und die Wasserfläche ist von unten sichtbar.
+   - **Online:** Das Merkerbit 32 im Flaggenfeld funkt den Tauchzustand mit.
+   - **Tests:** `wasser.test.ts`.
+
 **Pokale:** Pokal Eins hat 4 Strecken, Pokal Zwei ist der **Stern-Cup** (`stern` in `CUPS`, `game-kart/src/partie.ts`): seit dem 09.12.2026 mit zwei Rennen, Sofie und Weihnachtsmarkt (Robin: „dann hat er erstmal nur 2 Strecken“), jede neue Welt hängt sich hinten an. Strecken auch **rückwärts** zu fahren verdoppelt den Inhalt fast umsonst.
 
 ## 4. Items (eigene, seit 09.12.2026 zwölf)
@@ -160,8 +166,11 @@ Bots werfen ebenfalls mit Absicht: nach vorn, wenn jemand vor ihnen ist, nach hi
 ## 5. Spielarten
 
 1. **Online-Rennen:** Gruppe von der Startseite oder Suche. Bis zu 8 Fahrer, Bots füllen auf. Das ist der Standard, wie bei Golf.
-2. **Pokal:** 4 Rennen mit Punkten (10-8-6-5-4-3-2-1), Siegerpodest und Trophäen. Allein gegen Bots oder online.
-3. **Zeitfahren:** allein, mit drei Fischraketen. Dazu ein **Geist** der eigenen Bestzeit und Bestenliste je Strecke.
+2. **Pokal:** Rennen nacheinander mit Punkten (15-12-10-9-8-7-6-5), Siegerpodest und Trophäen. Allein gegen Bots oder online.
+   - **Allein mit Sternen** (seit 09.12.2026): „Allein gegen Bots“ öffnet erst eine Wahl, Pokal oder Einzelrennen auf jeder Strecke (`Allein.tsx`). Ein Pokal fährt seine Strecken nacheinander gegen dieselben Bots, nach jedem Rennen die Zwischenwertung. Am Ende gibt es Sterne: 3 für Platz 1, 2 für Platz 2, 1 für Platz 3. Je Pokal bleibt das Beste, im Gerät; dazu eine Krone für Gold gegen schwere Bots (`pokal.ts`). Die Bot-Stärke gilt ab dem ersten Rennen für den ganzen Pokal.
+   - **Freischaltung:** Den nächsten Pokal gibt es allein erst mit einem Stern im vorigen (Stern-Cup nach dem Bro-Cup, ein Cup 3 hängt sich hinten an). Einzelrennen, Zeitfahren und alles online bleiben immer offen.
+   - Strecken und Punkte stehen im Modul; `pokal.test.ts` hält die Abschrift gegen `CUPS`/`CUP_PUNKTE`.
+3. **Zeitfahren** (seit 09.12.2026, eigener Menüeintrag): allein, ohne Item-Würfel, drei Runden. Dazu fährt ein **Geist** der eigenen Bestzeit mit, gespeichert je Strecke im Gerät (`geist.ts`, `Zeitfahren.tsx`). Das Rundenband zeigt den Abstand zum Geist an der Linie. Eine Bestenliste über den Server fehlt noch.
 4. *(später)* **Schneeballschlacht-Arena:** Kampfmodus.
 
 ## 6. Fahrer und Karts
@@ -404,3 +413,25 @@ Robins Vorgaben vom 09.12.2026: Karts bestehen aus drei Teilen — **Karosserie,
 - **Startfrist** `BEREIT_MS` 25 → 35 s, weil vor dem Bereit jetzt die Wahlphase steht.
 - **Ampel** 5-4-3-2-1-Los (`COUNTDOWN` = 5), der Ampelton zählt mit.
 - Die letzte Wahl merkt sich das Gerät (`brauweg.kart.teile`); ein nicht gekauftes Shop-Teil fällt dabei auf den Standard zurück.
+
+### 13.1 Teile in der Bühne (`buehne/bausatz.ts`)
+
+- Die Teile sind Tripo-Modelle (HD aus Bildvorlage, je Teil `<id>.glb` fürs Handy, `_fern` für weite Bots, `_hd` für Qualität „hoch“) unter `public/kart/teile/`. Holzflitzer, Messingräder, Streifen- und Regenbogenschirm kommen ohne Datei aus (alte `kart.glb` bzw. gebaut).
+- Zusammengesetzt wird zur Laufzeit: Räder auf die **gemessenen Achsstummel** jeder Karosserie (`KAROSSEN`), die Karosserie wird angehoben und höchstens 0,05 rad geneigt, bis alle vier Räder aufsetzen (`karosseLage`). Die Sitzhöhe misst ein Strahl aufs Polster, abgeglichen am Holzflitzer — so sitzt jeder Skin in jeder Karosserie gleich.
+- Je Kart ein eigener Stoff (Schubglühen), linke Räder gespiegelt über eine eigene Gruppe (sonst dreht das Rad falsch herum).
+- Der Gleiter hängt über dem Sitz und ist im Flug sichtbar; Möwe und Drachen sind Modelle, die Schirme gebaut.
+- **Prüfseite** `/probe/kart-baukasten`: Raster Karosserie × Reifen (Gleiter je Spalte) oder mit `?skins` Karosserie × Skin. Parameter stehen im Kopf von `ProbeBaukasten.tsx`; `?bild=<id>` rendert die Teile-Bilder (`public/kart/teile/bild/*.webp`, je ~13 kB) für Shop und Wahl.
+
+### 13.2 Shop
+
+Vier Shop-Teile in `server/src/tischware.ts` (WareArt `kartteil`): Goldfisch-Racer und Weihnachtsschlitten (900, selten), Goldfelgen und Regenbogenschirm (450). Gekauft über den normalen `kaufen`-Weg; Kisten und Tagesmarkt ziehen nur aus ihren eigenen Listen, Kart-Teile kommen dort nicht vor. Im Shop eine eigene Abteilung „Kart-Teile“ mit Münz- und Edelstein-Knopf.
+
+### 13.3 Wahlphase statt Startblatt und Kameraflug
+
+`Wahlphase.tsx` ersetzt das Startblatt — allein, gegen Bots und online derselbe Ablauf: Suche → Gegner da → Wahlphase → alle bereit → Ampel 5-4-3-2-1. Drehteller mit dem eigenen Kart (eigene kleine Leinwand), drei Teilzeilen mit Pfeilen, Wertebalken, Lenkwahl bzw. Tastenzeile und eine Ein-Satz-Anleitung. Der **Bereit-Knopf ist der Ladebalken**: Die Strecke lädt verdeckt dahinter (`abrufstand`), erst wenn die Bühne steht, wird er klickbar. Im Hintergrund das gemalte Ladebild der Strecke.
+
+- **Kameraflug entfällt.** Er lief, während man nichts tun konnte, und zeigte die Strecke, die man gleich fährt. Die Wartezeit hat jetzt einen Zweck, und nichts Ungeladenes ist je zu sehen. Die `vorspann`-Fähigkeit von `Rennbild` bleibt bestehen, ruft aber niemand mehr auf.
+- Nicht gekaufte Shop-Teile darf man in der Vorschau ansehen (Schloss, „Im Shop“), gefahren wird dann der Standard der Gruppe. Besitz kommt aus `api.shop()`.
+- Allein: „Bereit!“ setzt die Teile ins wartende Rennen (`teileSetzen`), die Bühne bleibt — ein neues Rennen hieße alles neu laden. „Nochmal“ baut ein neues Rennen und zeigt die Wahlphase wieder.
+- **BroRemote-Kart:** Menschen fahren die Standardteile (keine Wahl am Handy-Controller); einfacher Weg nach Robins Vorgabe.
+- Ohne lokalen Server (Port 3000 bleibt für Tripo frei) wurde online nicht mit zwei Tabs geprüft; der Server-Teil (`teile` im `bereit`) ist durch die Modultests von `game-kart` gedeckt.
