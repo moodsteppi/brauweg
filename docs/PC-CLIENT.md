@@ -88,6 +88,30 @@ In der CI: **ein Tag `pc-v<version>` pushen**, zum Beispiel `git tag pc-v1.0.2 &
 - Ab dann holen sich installierte Clients das Update selbst.
 - Der Knopf „Run workflow“ in Actions geht erst, wenn die Datei auf `main` liegt. GitHub startet Workflows von Hand nur vom Standardzweig aus.
 
+### Zwei Kanäle: Produktion und staging
+
+Es gibt zwei Fassungen der Hülle aus demselben Code (seit dem 09.12.2026).
+
+**Warum:** Die Produktion bekommt die PC-Anmeldung erst am nächsten Update-Tag (CLAUDE.md, Regel 8). Wer vorher auf seinem eigenen Rechner testet, braucht eine Hülle, die ohne Startparameter staging lädt.
+
+| | Produktion | Staging-Fassung |
+|---|---|---|
+| Tag | `pc-v<version>` | `pc-staging-v<version>` |
+| Bauplan | `package.json` → `build` | `bau/staging.cjs` |
+| Name im Startmenü | BroweGGames | BroweGGames Staging |
+| lädt | www.brauweg-spielen.de | staging.brauweg-spielen.de |
+| Link-Schema | `broweggames://` | `broweggames-staging://` |
+| Release, Update-Kanal | `pc-aktuell` | `pc-staging` |
+| Installer | `BroweGGames-Setup.exe` | `BroweGGames-Staging-Setup.exe` |
+
+- Beide Fassungen können nebeneinander installiert sein, mit getrennter Anmeldung und getrennten Updates.
+- **Das Link-Schema muss getrennt sein.** Sonst landet der Anmelde-Rückweg in der Fassung, die sich zuletzt registriert hat, und dort fehlt das Geheimnis.
+- Die Hülle hängt dafür `&k=staging` an die Anmeldeseite (`client/src/pc-anmeldung.ts`).
+- Der Kanal steht im gepackten `package.json` (`brauwegKanal`, gesetzt über `extraMetadata`) und nicht in einem Startparameter: Ein Tester startet per Doppelklick.
+- Der Download-Knopf zeigt auf staging auf die Staging-Fassung, sonst auf die echte (`pcDownloadAdresse` in `client/src/pc-client.ts`).
+
+Örtlich bauen: `npx electron-builder --win nsis --config bau/staging.cjs`.
+
 **Download-Link für die Webseite** (bleibt für immer gleich):
 `https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe`
 

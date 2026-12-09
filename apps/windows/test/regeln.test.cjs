@@ -12,6 +12,10 @@ test('Ziel: Produktion als Vorgabe, staging und eigener Server auf Wunsch', () =
   // Unlesbares oder Fremdes fällt auf die Produktion zurück, nie auf ein leeres Fenster.
   assert.equal(r.zielAdresse(['--ziel=kaputt']), r.PRODUKTION);
   assert.equal(r.zielAdresse(['--ziel=file:///c:/x.html']), r.PRODUKTION);
+  // Die Staging-Fassung lädt ohne Parameter staging; --ziel gilt weiter.
+  assert.equal(r.zielAdresse([], 'staging'), r.STAGING);
+  assert.equal(r.zielAdresse(['--ziel=kaputt'], 'staging'), r.STAGING);
+  assert.equal(r.zielAdresse(['--ziel=http://localhost:5173'], 'staging'), 'http://localhost:5173');
 });
 
 test('Nur die eigene Herkunft bleibt in der Hülle', () => {
@@ -45,6 +49,10 @@ test('Links von außen öffnen nur bekannte Pfade', () => {
   assert.equal(r.pfadAusLink('broweggames://broremote'), '/broremote');
   assert.equal(r.pfadAusLink('broweggames://pc-anmeldung?id=xyz'), '/pc-anmeldung?id=xyz');
   assert.equal(r.pfadAusLink('broweggames://api/auth/logout'), null);
+  // Jede Fassung nimmt nur ihr eigenes Schema an.
+  assert.equal(r.pfadAusLink('broweggames-staging://broremote'), null);
+  assert.equal(r.pfadAusLink('broweggames-staging://broremote', 'broweggames-staging'), '/broremote');
+  assert.equal(r.pfadAusLink('broweggames://broremote', 'broweggames-staging'), null);
   assert.equal(r.pfadAusLink('broweggames://beitritt/../../api'), null);
   assert.equal(r.pfadAusLink('https://www.brauweg-spielen.de/beitritt/ABC'), null);
   assert.equal(r.pfadAusLink(undefined), null);
@@ -60,4 +68,13 @@ test('Fenster: gemerkte Größe nur, wenn sie noch auf einen Bildschirm passt', 
   // Nie kleiner als 1280 × 720.
   assert.equal(r.fensterRahmen({ x: 0, y: 0, width: 600, height: 400 }, flaechen).width, 1280);
   assert.deepEqual(r.fensterRahmen({ x: 'a' }, flaechen), { width: 1600, height: 900 });
+});
+
+test('Kanal: nur ein ausdrückliches staging ist staging', () => {
+  assert.equal(r.kanal({ brauwegKanal: 'staging' }), 'staging');
+  assert.equal(r.kanal({}), 'produktion');
+  assert.equal(r.kanal({ brauwegKanal: 'irgendwas' }), 'produktion');
+  assert.equal(r.kanal(null), 'produktion');
+  assert.notEqual(r.KANAELE.staging.schema, r.KANAELE.produktion.schema);
+  assert.notEqual(r.KANAELE.staging.appId, r.KANAELE.produktion.appId);
 });

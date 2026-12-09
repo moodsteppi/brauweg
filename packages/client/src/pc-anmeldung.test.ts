@@ -7,8 +7,11 @@ const C = 'a'.repeat(43);
 
 describe('lesePcAnmeldung', () => {
   it('liest im Browser den Prüfwert', () => {
-    expect(lesePcAnmeldung(ort('/pc-anmeldung', `?c=${C}`))).toEqual({ art: 'freigeben', c: C });
-    expect(lesePcAnmeldung(ort('/pc-anmeldung/', `?c=${C}`))).toEqual({ art: 'freigeben', c: C });
+    expect(lesePcAnmeldung(ort('/pc-anmeldung', `?c=${C}`))).toEqual({ art: 'freigeben', c: C, schema: 'broweggames' });
+    expect(lesePcAnmeldung(ort('/pc-anmeldung/', `?c=${C}`))).toEqual({ art: 'freigeben', c: C, schema: 'broweggames' });
+    // Die Staging-Hülle will ihren Rückweg über ihr eigenes Schema; alles andere ist das normale.
+    expect(lesePcAnmeldung(ort('/pc-anmeldung', `?c=${C}&k=staging`))).toEqual({ art: 'freigeben', c: C, schema: 'broweggames-staging' });
+    expect(lesePcAnmeldung(ort('/pc-anmeldung', `?c=${C}&k=javascript`))).toEqual({ art: 'freigeben', c: C, schema: 'broweggames' });
   });
 
   it('liest im Client Code und Geheimnis aus dem Fragment, nie aus der Suche', () => {

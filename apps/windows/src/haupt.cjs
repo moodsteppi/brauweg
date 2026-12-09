@@ -24,7 +24,13 @@ const { app, BrowserWindow, ipcMain, nativeTheme, screen, session, shell } = req
 
 const regeln = require('./regeln.cjs');
 
-const ZIEL = regeln.zielAdresse(process.argv);
+// Produktion oder staging (regeln.cjs, bau/staging.cjs): steht im gepackten
+// package.json, nicht in einem Startparameter — der Kumpel, der testet,
+// startet die Hülle per Doppelklick.
+const KANAL_NAME = regeln.kanal(require('../package.json'));
+const KANAL = regeln.KANAELE[KANAL_NAME];
+const SCHEMA = KANAL.schema;
+const ZIEL = regeln.zielAdresse(process.argv, KANAL_NAME);
 
 // Vor `ready`: Chromiums Plattencache ist sonst ein paar hundert MB groß und
 // räumt die Kartstrecken als Erstes weg. 4 GB reichen für alle Strecken in HD.
@@ -34,12 +40,12 @@ app.commandLine.appendSwitch('disk-cache-size', String(4 * 1024 * 1024 * 1024));
 // Chromiums Liste, laufen WebGL2 aber einwandfrei.
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
-app.setAppUserModelId('de.broweggames.pc');
+app.setAppUserModelId(KANAL.appId);
 if (process.defaultApp) {
   // Im Entwicklungslauf (`npm start`) zeigt der Link auf electron.exe + Pfad.
-  app.setAsDefaultProtocolClient('broweggames', process.execPath, [path.resolve(process.argv[1] ?? '.')]);
+  app.setAsDefaultProtocolClient(SCHEMA, process.execPath, [path.resolve(process.argv[1] ?? '.')]);
 } else {
-  app.setAsDefaultProtocolClient('broweggames');
+  app.setAsDefaultProtocolClient(SCHEMA);
 }
 
 // Ein zweiter Start (Doppelklick, Einladungslink) holt das offene Fenster
@@ -83,7 +89,9 @@ function anmeldungImBrowser() {
   const v = crypto.randomBytes(32).toString('base64url');
   const c = crypto.createHash('sha256').update(v).digest('base64url');
   anmeldeGeheimnis = { v, bis: Date.now() + 10 * 60_000 };
-  return shell.openExternal(`${ZIEL}/pc-anmeldung?c=${c}`);
+  // `k=staging`: Die Seite schickt den Rückweg dann an `broweggames-staging://`.
+  const k = SCHEMA === 'broweggames' ? '' : '&k=staging';
+  return shell.openExternal(`${ZIEL}/pc-anmeldung?c=${c}${k}`);
 }
 
 /** `/pc-anmeldung?code=…` aus dem Link: mit dem Geheimnis zur Seite, die einlöst. */
@@ -295,7 +303,7 @@ function hintergrundUpdates(updater) {
 }
 
 app.on('second-instance', (_e, argv) => {
-  const pfad = regeln.pfadAusLink(argv.find((a) => a.startsWith('broweggames://')));
+  const pfad = regeln.pfadAusLink(argv.find((a) => a.startsWith(SCHEMA + '://')), SCHEMA);
   if (pfad) pfadOeffnen(pfad);
   else if (fenster) {
     if (fenster.isMinimized()) fenster.restore();
@@ -311,7 +319,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((wc, recht, antwort) => {
     antwort(erlaubt.has(recht) && regeln.bleibtInHuelle(wc.getURL(), ZIEL));
   });
-  const linkPfad = regeln.pfadAusLink(process.argv.find((a) => a.startsWith('broweggames://')));
+  const linkPfad = regeln.pfadAusLink(process.argv.find((a) => a.startsWith(SCHEMA + '://')), SCHEMA);
   // Kalter Start über den Anmelde-Rückweg: Ohne laufenden Prozess gibt es kein
   // Geheimnis mehr, der Code wäre wertlos.
   const startPfad = linkPfad?.startsWith('/pc-anmeldung') ? '/' : linkPfad;

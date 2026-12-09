@@ -14,12 +14,32 @@ const PRODUKTION = 'https://www.brauweg-spielen.de';
 const STAGING = 'https://staging.brauweg-spielen.de';
 
 /**
+ * Zwei Kanäle, zwei Installer (bau/staging.cjs). Die Staging-Fassung lädt
+ * von selbst staging, heißt „BroweGGames Staging“ und hat ein eigenes
+ * Link-Schema, damit sie neben der echten installiert sein kann: Kämen beide
+ * Anmelde-Rückwege über `broweggames://`, landete der Code in der Fassung,
+ * die sich zuletzt registriert hat — und dort fehlt das Geheimnis.
+ * Hintergrund (Robin, 09.12.2026): Die Produktion bekommt die PC-Anmeldung
+ * erst am nächsten Update-Tag (CLAUDE.md, Regel 8); getestet wird vorher
+ * gegen staging, auch auf fremden Rechnern ohne Startparameter.
+ */
+const KANAELE = {
+  produktion: { ziel: PRODUKTION, schema: 'broweggames', appId: 'de.broweggames.pc' },
+  staging: { ziel: STAGING, schema: 'broweggames-staging', appId: 'de.broweggames.pc.staging' },
+};
+
+/** Der Kanal steht im gepackten package.json (`brauwegKanal`); fehlt er, ist es die Produktion. */
+function kanal(paket) {
+  return paket && paket.brauwegKanal === 'staging' ? 'staging' : 'produktion';
+}
+
+/**
  * Welche Seite die Hülle lädt. `--staging` für Tests gegen staging,
  * `--ziel=<adresse>` für den eigenen Dev-Server (`npm run lokal`).
  * Eine Umgebungsvariable gibt es bewusst nicht: Ein vergessenes
  * BROWEG_ZIEL auf einem Spielerrechner wäre unsichtbar.
  */
-function zielAdresse(argv) {
+function zielAdresse(argv, kanalName = 'produktion') {
   for (const arg of argv) {
     if (arg === '--staging') return STAGING;
     if (arg.startsWith('--ziel=')) {
@@ -28,11 +48,11 @@ function zielAdresse(argv) {
         const url = new URL(wert);
         if (url.protocol === 'http:' || url.protocol === 'https:') return url.origin;
       } catch {
-        // Unlesbar: lieber die Produktion als ein weißes Fenster.
+        // Unlesbar: lieber die Vorgabe des Kanals als ein weißes Fenster.
       }
     }
   }
-  return PRODUKTION;
+  return KANAELE[kanalName].ziel;
 }
 
 /**
@@ -76,8 +96,8 @@ function istVollbildTaste(eingabe) {
  */
 const LINK_PFADE = [/^\/beitritt\/[A-Za-z0-9_-]{1,32}$/, /^\/broremote$/, /^\/pc-anmeldung$/];
 
-function pfadAusLink(link) {
-  if (typeof link !== 'string' || !link.startsWith('broweggames://')) return null;
+function pfadAusLink(link, schema = 'broweggames') {
+  if (typeof link !== 'string' || !link.startsWith(schema + '://')) return null;
   // Punktpfade löst URL still auf (`beitritt/../../api` → `/beitritt/api`);
   // ein Link mit so etwas ist nie ein echter Einladungslink.
   if (/\.\.|%2e/i.test(link)) return null;
@@ -117,6 +137,8 @@ function fensterRahmen(gemerkt, arbeitsflaechen) {
 module.exports = {
   PRODUKTION,
   STAGING,
+  KANAELE,
+  kanal,
   MIN_BREITE,
   MIN_HOEHE,
   zielAdresse,

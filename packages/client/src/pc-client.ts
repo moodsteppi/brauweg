@@ -20,8 +20,18 @@ import { t } from './i18n';
 import { tf } from './i18n/einsetzen';
 import { inApp, pcClient } from './laufzeit';
 
-/** Fester Link auf den Installer: Release `pc-aktuell` (.github/workflows/pc-client.yml). */
-export const PC_DOWNLOAD = 'https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe';
+/**
+ * Fester Link auf den Installer (.github/workflows/pc-client.yml): Release
+ * `pc-aktuell`, auf staging die Staging-Fassung aus `pc-staging` — die
+ * Produktion kann die PC-Anmeldung erst ab dem nächsten Update-Tag, und wer
+ * auf staging testet, braucht eine Hülle, die staging lädt.
+ */
+export function pcDownloadAdresse(host: string): string {
+  return host.startsWith('staging.') || host === 'localhost'
+    ? 'https://github.com/moodsteppi/brauweg/releases/download/pc-staging/BroweGGames-Staging-Setup.exe'
+    : 'https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe';
+}
+export const PC_DOWNLOAD = pcDownloadAdresse(typeof location === 'undefined' ? '' : location.hostname);
 
 /**
  * Den Installer anbieten: nur im Browser unter Windows — nicht im Client
