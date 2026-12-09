@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, api } from '../api';
 import { aktiveSprache, t } from '../i18n';
-import { inApp } from '../laufzeit';
+import { inApp, pcClient } from '../laufzeit';
 import { ladeAnbieterConfig, ladeApple, ladeGoogle, type Anbieter, type AnbieterConfig } from './anbieter';
 import { appleNativAnmelden, kannAppleNativ } from './apple-nativ';
 
@@ -45,7 +45,37 @@ export interface AnbieterErgebnis {
   gesichert?: boolean;
 }
 
-export function AnbieterKnoepfe({
+type KnoepfeProps = Parameters<typeof AnbieterKnoepfeWeb>[0];
+
+/**
+ * Im PC-Client gibt es Google und Apple nur über den richtigen Browser:
+ * Google lehnt eingebettete Fenster ab, und Electron ist eines
+ * (server/src/http/pc-anmeldung-routen.ts). Verknüpfen in den Einstellungen
+ * geht dort vorerst nicht — das macht man auf der Webseite.
+ */
+export function AnbieterKnoepfe(props: KnoepfeProps): React.JSX.Element | null {
+  if (pcClient) return props.zweck === 'anmelden' ? <PcBrowserKnopf /> : null;
+  return <AnbieterKnoepfeWeb {...props} />;
+}
+
+function PcBrowserKnopf(): React.JSX.Element | null {
+  const [offen, setOffen] = useState(false);
+  if (!pcClient?.imBrowserAnmelden) return null;
+  const starten = (): void => {
+    setOffen(true);
+    void pcClient?.imBrowserAnmelden?.();
+  };
+  return (
+    <div className="anbieter-pc">
+      <button type="button" onClick={starten}>
+        {t('pc-client.imBrowserAnmelden')}
+      </button>
+      <p className="muted">{offen ? t('pc-client.imBrowserOffen') : t('pc-client.imBrowserHinweis')}</p>
+    </div>
+  );
+}
+
+function AnbieterKnoepfeWeb({
   zweck,
   nur,
   form = 'breit',

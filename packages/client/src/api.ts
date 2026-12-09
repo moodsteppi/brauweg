@@ -1032,6 +1032,10 @@ export const api = {
    * oeffnet so kein zweites Mal etwas.
    */
   anbieterNonce: () => post<{ nonce: string }>('/auth/nonce'),
+  /** PC-Client: im Browser die Anmeldung freigeben (server/src/http/pc-anmeldung-routen.ts). */
+  pcFreigeben: (c: string) => post<{ code: string }>('/auth/pc/freigeben', { c }),
+  /** PC-Client: Code aus dem Link plus Geheimnis der Hülle gegen das Sitzungscookie. */
+  pcEinloesen: (code: string, v: string) => post<{ ok: true }>('/auth/pc/einloesen', { code, v }),
   /**
    * Anmeldung mit dem ID-Token aus dem Google-Knopf. Cookie wie beim Login.
    * Entstuende ein NEUES Konto, kommt statt der Sitzung ein Schein zurueck:

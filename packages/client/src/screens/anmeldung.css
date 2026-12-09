@@ -363,3 +363,33 @@
   min-height: 1.5em;
   text-align: left;
 }
+
+/*
+ * PC-Client (09.12.2026): Google und Apple gehen dort nur über den richtigen
+ * Browser (AnbieterKnoepfe.tsx, PcBrowserKnopf). Ein Knopf so breit und hoch
+ * wie „Mit E-Mail weiter", aber dunkel — der Weg über den Browser ist der
+ * zweite, nicht der erste.
+ */
+.anbieter-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.anbieter-pc button {
+  height: 3.4rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid rgba(245, 192, 46, 0.55);
+  background: rgba(10, 22, 16, 0.75);
+  color: #f3ead7;
+  font: 700 1.06rem/1 var(--anm-schrift);
+  cursor: pointer;
+}
+.anbieter-pc button:hover {
+  border-color: #f5c02e;
+}
+.anbieter-pc p {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgba(243, 234, 215, 0.7);
+}

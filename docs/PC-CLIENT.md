@@ -1,0 +1,126 @@
+# BroweGGames für Windows (PC-Client)
+
+Stand 09.12.2026. Robins Entscheidungen vom selben Tag:
+
+- Es gibt einen echten PC-Client, **ohne dass etwas doppelt gepflegt wird**.
+- Aufbau wie beim League-Client: Navigation oben, rechts Freunde und Chat, Spiele im Vollbild.
+- **Das Querformat gilt im Client und auf der Webseite am PC**, und zwar für alles, nicht nur für die fünf Reiter.
+- Vertrieb: Download auf der Webseite plus Microsoft Store, ohne laufende Kosten. Steam nicht für den ganzen Client.
+- Reihenfolge: **erst die Hülle, dann das Querformat.** Emils Unreal-Spiel ist noch nicht eingeplant; es soll sich später einfügen.
+
+Die Entwurfsbilder (10 Ansichten, 1600 × 900) liegen außerhalb des Repos unter
+`D:\Claude\entwuerfe\pc-client\bilder`. Die HTML-Vorlage dazu liegt in `…\entwurf-html`.
+
+## 1. Was die Hülle ist
+
+`apps/windows` ist eine Electron-Hülle, die **die echte Webseite lädt**
+(`https://www.brauweg-spielen.de`). Sie packt den Client nicht ein wie die
+iOS-App. Den Grund nennt `src/regeln.cjs`: Apple prüft jede App-Version,
+Windows nicht. Jeder Deploy ist deshalb sofort auch im PC-Client. Neu gebaut
+wird nur, wenn sich die Hülle selbst ändert.
+
+Für die Webseite ist die Hülle **ein Browser**. Sie hat dieselbe Herkunft und
+dasselbe Cookie, Shop und Edelsteine funktionieren wie im Browser. Darum legt
+sie **nicht** `BRAUWEG_APP` an (das ist das Token-Verfahren der Handy-Hüllen),
+sondern `window.BRAUWEG_PC` (`src/vorab.cjs`, Typ in `client/src/laufzeit.ts`).
+
+Was die Hülle mehr kann als ein Tab:
+
+| | Wo | Warum |
+| --- | --- | --- |
+| 4 GB Plattencache | `haupt.cjs` | Kartstrecken bleiben liegen (Göttingen allein 82 MB) |
+| Strecken still vorladen | `client/src/pc-client.ts` | einmal am Tag, HD-Liste aus `ladeliste.json` |
+| Kein Drosseln im Hintergrund | `backgroundThrottling: false` | Der Kart-Gastgeber rechnet für alle (kartfunk) |
+| Vollbild F11 / Alt+Enter | `regeln.istVollbildTaste` | |
+| Fremde Links in den Standardbrowser | `regeln.bleibtInHuelle` | Fremde Seiten bekämen sonst die Brücke |
+| `broweggames://`-Links | `regeln.pfadAusLink` | Einladungen, Rückweg der Anmeldung; nur bekannte Pfade |
+| Updates von selbst | electron-updater, Release `pc-aktuell` | Hinweis „Jetzt neu starten“ in `pc-client.ts` |
+| Offline-Seite | `src/offline.html` | statt Chromiums Dinosaurier |
+
+Die Grafikstufe muss nicht eingestellt werden: Am PC wählt das Kartrennen von
+selbst „ultra“ mit HD-Modellen (`kart/buehne/qualitaet.ts`).
+
+## 2. Anmeldung mit Google und Apple
+
+Google lehnt eingebettete Fenster ab, und Electron ist eines. Im Client steht
+deshalb statt der beiden Kacheln **„Mit Google oder Apple anmelden“**. Der Knopf
+öffnet den Standardbrowser, dort meldet man sich an und tippt „Verbinden“.
+Danach geht es im Client von selbst weiter. E-Mail und Gast funktionieren
+direkt im Client.
+
+Der Ablauf ist nach dem PKCE-Muster gebaut: Das Geheimnis bleibt im
+Hauptprozess der Hülle, und der Rückweg-Link landet auf dem Rechner, auf dem
+der Browser läuft. Ein Link, den ein Angreifer verschickt, bringt ihm deshalb
+nichts. Die ausführliche Begründung steht im Kopf von
+`server/src/http/pc-anmeldung-routen.ts`, die Seite selbst in
+`client/src/screens/PcAnmeldung.tsx`.
+
+**Noch nicht:** Google oder Apple in den Einstellungen nachträglich
+verknüpfen. Im Client fehlt der Knopf dafür. Das geht vorerst auf der Webseite.
+
+## 3. Bauen und veröffentlichen
+
+Örtlich (Windows):
+
+```bash
+cd apps/windows
+npm install          # postinstall holt das Electron-Programm (npm 11 führt Skripte von Abhängigkeiten nicht aus)
+npm test             # Regeln der Hülle
+npm start            # gegen die Produktion
+npm run staging      # gegen staging
+npm run lokal        # gegen den Dev-Server auf :5173
+npx electron-builder --win nsis --publish never   # Installer nach ausgabe/
+```
+
+Prüfmodus ohne Hinsehen: `BroweGGames.exe --staging --aufnahme=C:\pfad\bild.png`
+lädt die Seite, wartet 6 Sekunden und schreibt Bild und Befund
+(`bild.json`: Adresse, ob `BRAUWEG_PC` da ist). Danach beendet sich die Hülle.
+
+In der CI: **Actions → PC-Client → Run workflow** (nur von Hand).
+- Der Lauf baut den Installer, startet ihn einmal gegen staging (Rauchprobe) und lädt beides als Artefakt hoch.
+- Mit dem Haken „veröffentlichen“ landet er im GitHub-Release `pc-aktuell`, Version `1.0.<Laufnummer>`.
+- Ab dann holen sich installierte Clients das Update selbst.
+
+**Download-Link für die Webseite** (bleibt für immer gleich):
+`https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe`
+
+**Größe:** Der Installer hat rund 120 MB, weil Chromium mit drin ist.
+
+## 4. Unsigniert: was Spieler sehen
+
+Ohne Signatur zeigt Windows beim ersten Start einmal „Der Computer wurde durch
+Windows geschützt“. Weiter geht es mit **„Weitere Informationen“ → „Trotzdem
+ausführen“**. Das muss auf der Download-Seite stehen.
+
+Ohne diesen Hinweis geht es über den **Microsoft Store**: Er signiert die App
+selbst, und die Anmeldung als Einzelentwickler ist kostenlos. Dafür braucht es:
+1. Konto im Partner Center (Robin), App-Namen „BroweGGames“ reservieren.
+2. Aus „Produktidentität“ drei Werte übernehmen: `Package/Identity/Name`,
+   `Publisher` (CN=…) und den Anzeigenamen des Herausgebers.
+3. Die drei Werte in `apps/windows/package.json` unter `build.appx` eintragen
+   (`identityName`, `publisher`, `publisherDisplayName`). Dann baut
+   `npm run bauen:store` das `.appx` zum Hochladen.
+
+Steam nicht für den ganzen Client: Steam verlangt für Käufe in der App die
+eigene Kasse. Für einzelne Spiele (Kartrennen allein, Emils Spiel) ist Steam
+gut.
+
+## 5. Große Dateien später: Cloudflare R2
+
+Heute kommen die Strecken vom Railway-Server, und mit dem Plattencache fragt
+der Client je Datei nur noch „unverändert?“. Wächst die Datenmenge (mehr
+Strecken, Emils Unreal-Spiel mit mehreren GB), gehören die Dateien in
+**Cloudflare R2**. Dort sind 10 GB kostenlos, und vor allem kostet der Download
+nichts, egal wie oft geladen wird. Bei Railway zahlt man jeden Download mit.
+
+## 6. Als Nächstes: das Querformat
+
+Die Entwürfe zeigen das Ziel:
+- Kopfleiste mit SPIELEN, Reitern, Geld und Profil.
+- Rechts die Freundesleiste mit Clan und Chat.
+- Darunter die Seiten Start, Spiele (neu als Bibliothek), Lobby, Kart-Strecken, BroRemote, Sammlung, Shop, Clan und Profil.
+
+Gebaut wird es **an denselben Bildschirmen** wie am Handy, mit einer zweiten
+Anordnung für breite Fenster, nicht als zweiter Client. Anknüpfen an Toms
+`screens/hub-breit.css` (08.12.2026). Die Weiche `?hubbreit=an` wird dabei
+zur Regel für breite Fenster.

@@ -29,6 +29,7 @@ import { einzelVon } from './minispiele/partykiste/einzelspiele';
 import type { PartyMinispiel } from './minispiele/partykiste/sicht';
 
 import { leseKontoLink, type KontoLinkZiel } from './kontolink';
+import { lesePcAnmeldung, type PcAnmeldungZiel } from './pc-anmeldung';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
 import { PadNavigation } from './eingabe/PadNavigation';
@@ -40,6 +41,10 @@ const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.R
 /** Landeseiten der Mail-Links und die Mail-Diagnose (seit dem 23.09.2026). */
 const KontoLink = lazy(() =>
   import('./screens/KontoLink').then((m) => ({ default: m.KontoLink })),
+);
+/** Anmeldung des PC-Clients über den Browser (seit dem 09.12.2026, pc-anmeldung.ts). */
+const PcAnmeldung = lazy(() =>
+  import('./screens/PcAnmeldung').then((m) => ({ default: m.PcAnmeldung })),
 );
 
 /**
@@ -280,6 +285,12 @@ export function App(): React.JSX.Element {
    * eben sein Konto gesichert hat, oeffnet den Bestaetigungslink angemeldet.
    */
   const [kontoLink, setKontoLink] = useState<KontoLinkZiel | null>(() => leseKontoLink());
+  /**
+   * `/pc-anmeldung` (pc-anmeldung.ts). Das Einlösen im PC-Client braucht
+   * keine Anmeldung — es IST die Anmeldung. Das Freigeben im Browser schon:
+   * Ohne Konto geht es erst durch den Anmeldeschirm, die Adresse wartet.
+   */
+  const [pcAnmeldung, setPcAnmeldung] = useState<PcAnmeldungZiel | null>(() => lesePcAnmeldung());
   /** Kam der Start ueber den Tafelrunde-Link `/?tisch=`? Nur dann wird nachgefragt. */
   const [tischLinkPruefen] = useState(() => screen.name === 'tafelrunde');
 
@@ -479,6 +490,21 @@ export function App(): React.JSX.Element {
           angemeldet={me !== null}
           onFertig={() => {
             setKontoLink(null);
+            void reload();
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (pcAnmeldung && (me || pcAnmeldung.art === 'einloesen')) {
+    return (
+      <Suspense fallback={<AppLaedt />}>
+        <PcAnmeldung
+          ziel={pcAnmeldung}
+          me={me}
+          onFertig={() => {
+            setPcAnmeldung(null);
             void reload();
           }}
         />

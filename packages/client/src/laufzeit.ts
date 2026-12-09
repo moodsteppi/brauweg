@@ -56,6 +56,33 @@ const huelle = typeof window === 'undefined' ? undefined : window.BRAUWEG_APP;
 export const inApp = huelle !== undefined;
 
 /**
+ * Die Brücke des PC-Clients (apps/windows/src/vorab.cjs).
+ *
+ * Bewusst getrennt von `BRAUWEG_APP`: Die PC-Hülle lädt die Webseite selbst,
+ * gleiche Herkunft, Cookie wie im Browser. Für alles, was `inApp` regelt
+ * (Token, Edelsteine), ist sie ein Browser — sie kann nur ein paar Dinge mehr.
+ */
+export interface PcBruecke {
+  readonly version: string;
+  readonly plattform: 'windows';
+  imBrowserOeffnen(adresse: string): Promise<void>;
+  /** Startet die Anmeldung im Standardbrowser (Google, Apple) — siehe PcAnmeldung.tsx. */
+  imBrowserAnmelden?(): Promise<void>;
+  vollbild(an: boolean): Promise<void>;
+  beiUpdate(rueckruf: (version: string) => void): void;
+  updateEinspielen(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    BRAUWEG_PC?: PcBruecke;
+  }
+}
+
+/** Die Brücke, falls dies der PC-Client ist — sonst undefined. */
+export const pcClient: PcBruecke | undefined = typeof window === 'undefined' ? undefined : window.BRAUWEG_PC;
+
+/**
  * Edelsteine zeigen? In der App vorerst nicht (Emile, 22.10.2026): Dort wird
  * nur mit erspielten Münzen gekauft. Der Server lehnt Edelstein-Käufe aus der
  * App ebenfalls ab (`nurMuenzenInApp`).

@@ -52,6 +52,7 @@ import { mailProbe } from '../mail/probe.js';
 import type { Schluesselquelle } from '../auth/idtoken.js';
 import type { NonceSpeicher } from '../auth/nonce.js';
 import { anbieterRouten } from './anbieter-routen.js';
+import { pcAnmeldungRouten } from './pc-anmeldung-routen.js';
 import { type AppVerknuepfung, appVerknuepfungRouten } from './app-verknuepfung.js';
 import { zugangsschutz } from './zugangsschutz.js';
 import { blockiertZwischen, hatBlockiert, meldenRouten } from './melden-routen.js';
@@ -1035,6 +1036,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     requireAccount,
     limitAuth: LIMIT_AUTH,
     limitSchreiben: LIMIT_SCHREIBEN,
+  });
+
+  // Anmeldung im PC-Client ueber den Standardbrowser (apps/windows) — siehe dort.
+  pcAnmeldungRouten(app, {
+    auth: deps.auth,
+    setSession,
+    requireAccount,
+    limitAuth: LIMIT_AUTH,
   });
 
   // Einladungslinks direkt in der App oeffnen (iOS und Android) — siehe dort.
