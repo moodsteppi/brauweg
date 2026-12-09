@@ -68,6 +68,8 @@ const LEBKUCHEN_TRAUFE = 6.6;
 const LEBKUCHEN_FIRST = DACHSTEG - 0.45;
 /** Stadttor: lichte Höhe der Durchfahrt, Oberkante des Steinturms, First des Fachwerkaufsatzes. */
 const TOR_LICHT = 7.5;
+/** Länge des Torhauses längs der Fahrt. */
+const TOR_LANG = 16;
 const TOR_STEIN = 13;
 const TOR_FACHWERK = 19;
 /** Pyramide: Höhe der Stockwerke (Boden), Halbmesser, Figurenhöhe. Das unterste ist die Decke über der Fahrbahn. */
@@ -227,6 +229,24 @@ function lebkuchenBild(): CanvasTexture {
     };
     herz(128, 160, 44, '#fffaf2');
     herz(128, 160, 36, '#c8323a');
+  });
+}
+
+/** Sandsteinquader für den Torturm (Kachel 4 Einheiten): versetzte Lagen, jeder Stein leicht anders getönt. */
+function quaderBild(): CanvasTexture {
+  return leinwand(256, 256, (g) => {
+    g.fillStyle = '#8a6a52';
+    g.fillRect(0, 0, 256, 256);
+    let n = 7;
+    const zahl = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+    for (let reihe = 0; reihe < 4; reihe += 1) {
+      const versatz = reihe % 2 ? 64 : 0;
+      for (let x = -versatz; x < 256; x += 128) {
+        const t = 0.85 + zahl() * 0.25;
+        g.fillStyle = `rgb(${Math.round(214 * t)}, ${Math.round(178 * t)}, ${Math.round(140 * t)})`;
+        g.fillRect(x + 4, reihe * 64 + 4, 120, 56);
+      }
+    }
   });
 }
 
@@ -454,12 +474,16 @@ function Stadttor({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
   const teile = useMemo(() => {
     const tunnel = strecke.proben.filter((q) => q.art === 'tunnel' && q.z > -40);
     if (tunnel.length < 2) return null;
-    const a = tunnel[0]!;
-    const b = tunnel[tunnel.length - 1]!;
+    // Ein kurzes Torhaus am Anfang des Abschnitts, ausgerichtet an der Fahrbahn dort. Über den ganzen Abschnitt
+    // gespannt (73 lang, gerade) stand seine Steinwand in der Kurve bis zu 7,6 neben der Mitte, also mitten auf der
+    // Fahrbahn: ein grauer Kasten auf der Strecke (Robin, 09.12.2026).
+    const a = tunnel[Math.min(tunnel.length - 1, 4)]!;
+    let b = a;
+    for (const q of tunnel) if (Math.hypot(q.x - a.x, q.z - a.z) <= TOR_LANG) b = q;
     const mx = (a.x + b.x) / 2;
     const mz = (a.z + b.z) / 2;
-    const laenge = Math.hypot(b.x - a.x, b.z - a.z) + 2;
-    const innen = a.halb + 0.6;
+    const laenge = Math.hypot(b.x - a.x, b.z - a.z);
+    const innen = a.halb + 1.2;
     const breit = innen + 6;
     const stein: BufferGeometry[] = [];
     // Im eigenen Rahmen gebaut (Fahrt längs z), dann gedreht.
@@ -470,12 +494,14 @@ function Stadttor({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
     return { stein: zusammen(stein), fach: zusammen(fach), dach: zusammen(dach), x: mx, z: mz, dreh: Math.atan2(b.x - a.x, b.z - a.z) };
   }, [strecke]);
   const bild = useMemo(() => fachwerkBild(), []);
-  useEffect(() => () => [bild, ...(teile ? [teile.stein, teile.fach, teile.dach] : [])].forEach((d) => d.dispose()), [teile, bild]);
+  const quader = useMemo(() => quaderBild(), []);
+  useEffect(() => () => [bild, quader, ...(teile ? [teile.stein, teile.fach, teile.dach] : [])].forEach((d) => d.dispose()), [teile, bild, quader]);
   if (!teile) return null;
   return (
     <group position={[teile.x, 0, teile.z]} rotation={[0, teile.dreh, 0]}>
       <mesh geometry={teile.stein} castShadow receiveShadow>
-        <meshStandardMaterial color="#b9b2a6" roughness={0.95} side={DoubleSide} />
+        {/* Sandsteinquader: Das glatte kühle Grau wirkte im Abendlicht wie ein unfertiger Kasten. */}
+        <meshStandardMaterial map={quader} roughness={0.95} side={DoubleSide} />
       </mesh>
       <mesh geometry={teile.fach} castShadow receiveShadow name="stadttor">
         <meshStandardMaterial map={bild} roughness={0.85} />
