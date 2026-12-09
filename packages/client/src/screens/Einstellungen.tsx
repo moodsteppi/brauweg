@@ -11,6 +11,7 @@ import {
   type Einstellungen,
 } from '../klang';
 import { inApp } from '../laufzeit';
+import { PC_DOWNLOAD, pcDownloadAnbieten } from '../pc-client';
 import { HbBlatt } from './HbBlatt';
 import { TastenbelegungAbschnitt } from '../eingabe/Tastenbelegung';
 
@@ -142,6 +143,23 @@ export function EinstellungenBlatt({
 
           {/* Robin, 07.12.2026: Tasten und Controller je Spiel umbelegen (eingabe/). */}
           <TastenbelegungAbschnitt />
+
+          {/* Robin, 09.12.2026: Am PC soll der Installer auffindbar sein,
+              auch ohne Querformat (dort steht er zusätzlich oben in der
+              Leiste). Nur im Browser unter Windows, siehe pc-client.ts. */}
+          {pcDownloadAnbieten && (
+            <section className="hb-blk">
+              <h2 className="hb-ab">{t('pc-client.einst.titel')}</h2>
+              <div className="hb-karte hb-einst-karte">
+                <p className="hb-klein hb-ohne-rand">{t('pc-client.einst.text')}</p>
+                <div className="hb-knopfreihe">
+                  <a className="hb-kn is-gold is-haupt" href={PC_DOWNLOAD}>
+                    {t('pc-client.einst.knopf')}
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
 
           {inApp && (
             <Suspense fallback={null}>

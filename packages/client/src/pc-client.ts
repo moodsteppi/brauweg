@@ -18,7 +18,18 @@
 
 import { t } from './i18n';
 import { tf } from './i18n/einsetzen';
-import { pcClient } from './laufzeit';
+import { inApp, pcClient } from './laufzeit';
+
+/** Fester Link auf den Installer: Release `pc-aktuell` (.github/workflows/pc-client.yml). */
+export const PC_DOWNLOAD = 'https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe';
+
+/**
+ * Den Installer anbieten: nur im Browser unter Windows — nicht im Client
+ * selbst und nicht in den Handy-Apps. Steht an zwei Stellen (Leiste oben im
+ * Querformat, Einstellungen), deshalb hier und nicht im Bildschirm.
+ */
+export const pcDownloadAnbieten: boolean =
+  !pcClient && !inApp && typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent);
 
 const VORRAT_SCHLUESSEL = 'brauweg.pc.vorrat';
 /** Erst wenn der Start durch ist und niemand mehr auf die Startseite wartet. */

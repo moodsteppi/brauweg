@@ -41,4 +41,7 @@ export default {
   'pc-client.leiste': 'Freunde und Chat',
   'pc-client.download': 'Für Windows',
   'pc-client.downloadHinweis': 'BroweGGames als App für Windows herunterladen',
+  'pc-client.einst.titel': 'BroweGGames für Windows',
+  'pc-client.einst.text': 'Als eigene App am PC: eigenes Fenster, Kartstrecken schon vorgeladen, Updates kommen von selbst. Angemeldet wird über deinen Browser.',
+  'pc-client.einst.knopf': 'Installer herunterladen',
 } satisfies Woerterbuch;
