@@ -264,3 +264,55 @@ test('Kalender: mit UMFANG_KALENDER_WEB=an gilt er auch auf der Webseite (Robin,
   assert.deepEqual([...(kalenderFrei(kalender, kalenderGilt(kalender, 'web')) ?? [])].sort(), ['cambio', 'golf']);
   assert.equal(kalenderSicht(kalender, kalenderGilt(kalender, 'web'), () => true).aktiv, true);
 });
+
+test('Kalender-Probetag: auf Staging je Anfrage waehlbar, in der Produktion wirkungslos', async () => {
+  // Tom, 10.12.2026: jedes Tuerchen an einem Tag aufnehmen, je Geraet statt fuer alle.
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  await seedInvite(ctx.db);
+  const kalender = kalenderAm('doppelkopf,browort,skat', '2026-12-01');
+  runtime.beiSieg = siegMerker(ctx.db, kalender);
+  const basis = { db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30, umfang: { ...ALLES, kalender } };
+  const staging = await buildApp({ ...basis, stage: 'staging' });
+  const produktion = await buildApp(basis);
+  try {
+    const anna = await createVerifiedAccount(ctx, 'Anna');
+    const token = await createSession(ctx.auth, anna.accountId);
+    const kopf = { origin: APP_ORIGIN, authorization: `Bearer ${token}` };
+    const probe = { ...kopf, 'x-kalender-probe': '3' };
+    const zustaende = async (app: typeof staging, headers: Record<string, string>) =>
+      (await app.inject({ method: 'GET', url: '/api/kalender', headers })).json().tueren.slice(0, 3).map((t: { zustand: string }) => t.zustand);
+
+    assert.deepEqual(await zustaende(staging, kopf), ['heute', 'morgen', 'zu']);
+    assert.deepEqual(await zustaende(staging, probe), ['offen', 'offen', 'heute']);
+    assert.deepEqual(await zustaende(produktion, probe), ['heute', 'morgen', 'zu'], 'Produktion wertet die Kopfzeile nicht aus');
+    // Unsinn in der Kopfzeile zaehlt nicht.
+    assert.deepEqual(await zustaende(staging, { ...kopf, 'x-kalender-probe': '99' }), ['heute', 'morgen', 'zu']);
+
+    // Die Freigabe folgt dem Probetag — auch die Spielliste.
+    const spiele = async (headers: Record<string, string>) =>
+      (await staging.inject({ method: 'GET', url: '/api/games', headers })).json().map((g: { id: string }) => g.id);
+    assert.ok(!(await spiele(kopf)).includes('skat'));
+    assert.ok((await spiele(probe)).includes('skat'));
+
+    // Der Sieg kommt aus der Laufzeit, ohne Anfrage: Er zaehlt, weil der Abruf oben den Tag am Konto gemerkt hat.
+    await zustaende(staging, probe);
+    await runtime.beiSieg!(anna.accountId, 'skat');
+    const abgeholt = await staging.inject({ method: 'POST', url: '/api/kalender/belohnung/skat', headers: probe });
+    assert.equal(abgeholt.statusCode, 200, abgeholt.body);
+    assert.equal(abgeholt.json().tueren[2].belohnung.zustand, 'abgeholt');
+
+    // Zurueck aufs echte Datum: Der Abruf ohne Kopfzeile vergisst den Tag wieder.
+    await zustaende(staging, kopf);
+    const ben = await createVerifiedAccount(ctx, 'Ben');
+    await runtime.beiSieg!(ben.accountId, 'skat');
+    const benKopf = { origin: APP_ORIGIN, authorization: `Bearer ${await createSession(ctx.auth, ben.accountId)}`, 'x-kalender-probe': '3' };
+    // Ben hatte beim Sieg keinen Probetag: Tuerchen 3 war fuer ihn zu, also nichts gewonnen.
+    const benTuer = (await staging.inject({ method: 'GET', url: '/api/kalender', headers: benKopf })).json().tueren[2];
+    assert.equal(benTuer.belohnung.zustand, 'offen');
+  } finally {
+    await staging.close();
+    await produktion.close();
+    await ctx.close();
+  }
+});

@@ -20,6 +20,7 @@ import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { Kopfzeile as BrosiedlerKopf } from './minispiele/brosiedler/oberflaeche/speicher';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
+import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
 import { setzeKalenderFrei, setzeUmfang } from './umfang';
 
@@ -48,6 +49,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       // beitreten, verlassen, abmelden, abstimmen.
       ...(init.body ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      // Probetag des Kalenders, nur gegen Staging (startseite/kalender-probe.ts).
+      ...probeKopf(),
       ...init.headers,
     },
   });
