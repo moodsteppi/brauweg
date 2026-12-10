@@ -20,6 +20,9 @@ const FIGUREN: Figur[] = [
   // Brunnenmitte wie BRUNNEN_GAENSELIESEL, Säulenkopf 3,3 m; Blick nach Südwesten, gespiegelt, damit die Gans (nicht der Korb)
   // zum Markt zeigt (Foto markt_gaenseliesel.jpg)
   { datei: 'gaenseliesel', x: -135.79, y: 480.69, sockel: 3.3, hoch: 1.45, drehung: Math.PI, gespiegelt: true },
+  // Schmiedeeiserne Laube über der Figur: von der Schale (2,25 m) bis zur Spitze (7,85 m), ersetzt die gebackene
+  // (wahrzeichen.ts LAUBE_MODELL)
+  { datei: 'liesellaube', x: -135.79, y: 480.69, sockel: 2.25, hoch: 5.6, drehung: 0 },
   // Löwe auf dem Sockel vor der Treppenwange (Sockeloberkante 1,1 m), sitzend, Blick nach Süden zum Markt
   // (Foto rathaus_gaenseliesel.jpg); Modell blickt in +x, -90° dreht den Blick nach Süden (+z)
   { datei: 'rathausloewe', x: -148.8, y: 475.85, sockel: 1.1, hoch: 0.95, drehung: -Math.PI / 2 },
