@@ -128,7 +128,7 @@ import {
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
 import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderProbe, kalenderSicht, probeKonten, probeTagAus } from '../kalender.js';
-import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
+import { KALENDER_BELOHNUNG, arenaSiegMerken, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
   listFriendships,
@@ -381,6 +381,8 @@ export interface AppDeps {
   /** Die Gruppe der neuen Startseite; fehlt sie, baut `gruppenRouten` sie selbst. */
   readonly gruppe?: GruppenDienst;
   readonly arenaReservieren?: ArenaReservieren;
+  /** Bro Ice Clash: Hat der Sitz hinter Raumcode und Schlüssel gewonnen? Fehlt er (Tests), gewinnt niemand. */
+  readonly arenaSieg?: (code: string, token: string) => boolean;
   readonly cookieSecure: boolean;
   readonly sessionTtlDays: number;
   /** Verzeichnis des gebauten Clients. Fehlt es, liefert der Server nur die API. */
@@ -2346,6 +2348,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!kalender || !kalenderGilt(kalender, plattformVon(request))) throw notFound('keineBelohnung');
     await belohnungAbholen(deps.db, kalender, accountId, spiel);
     return reply.send(await kalenderMitBelohnung(request));
+  });
+
+  /**
+   * Sieg in Bro Ice Clash melden. Der Client legt vor, was ihm die Arena beim
+   * Beitritt gab; ob der Sitz gewonnen hat, sagt die Arena, nicht der Client.
+   * Antwortet immer mit 200 — ein verpasster Beleg ist kein Fehler am Bildschirm.
+   */
+  app.post('/api/kalender/arena-sieg', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { code, token } = z.object({ code: z.string().min(1).max(16), token: z.string().min(1).max(96) }).parse(request.body);
+    const kalender = umfang.kalender;
+    const gilt = !!kalender && kalenderGilt(kalender, plattformVon(request));
+    const gemerkt = gilt && (await arenaSiegMerken(deps.db, kalender, accountId, 'ice-clash', deps.arenaSieg?.(code, token) ?? false));
+    return reply.send({ gemerkt });
   });
 
   app.get('/api/kalender', async (request, reply) => {
