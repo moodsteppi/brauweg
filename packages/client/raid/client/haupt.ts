@@ -1,5 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/haupt.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Göttingen Raid – Lauf-Prototyp: Stadt streamen, Bro laufen lassen, Schulterkamera.
+import { gaenseliesel } from './gaenseliesel.ts';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { weltAus } from '../../../raid-kern/src/weltLaden.ts';
@@ -89,6 +90,7 @@ const raeder = new Raeder(await fetch('welt/raeder.json').then((r) => (r.ok ? r.
 szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
 szene.add(baumbild.gruppe);
+gaenseliesel(szene, weltHoehe);
 const namen = new Strassennamen(strassen);
 
 // Runde: online über ?server=ws://…, sonst offline mit Bots (gleiche Simulation wie der Server)
