@@ -1,0 +1,65 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/klang.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Geräusche ohne Dateien: Rauschen und Töne mit Hüllkurven (WebAudio). Startet erst nach der ersten Eingabe.
+let ctx: AudioContext | null = null;
+let rauschen: AudioBuffer | null = null;
+let haupt: GainNode | null = null;
+
+export function klangStarten() {
+  if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
+  ctx = new AudioContext();
+  haupt = ctx.createGain(); haupt.gain.value = 0.55; haupt.connect(ctx.destination);
+  rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = rauschen.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, klangStarten, { once: false, passive: true });
+
+/** lauter in der Nähe; pan -1 links … 1 rechts */
+function ausgang(laut: number, pan = 0): AudioNode | null {
+  if (!ctx || !haupt || laut < 0.01) return null;
+  const g = ctx.createGain(); g.gain.value = laut;
+  const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
+  g.connect(p).connect(haupt);
+  return g;
+}
+
+function knall(ziel: AudioNode, dauer: number, freq: number, q = 0.8, start = 1) {
+  const c = ctx!, t = c.currentTime;
+  const s = c.createBufferSource(); s.buffer = rauschen;
+  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * 0.15, t + dauer); f.Q.value = q;
+  const g = c.createGain(); g.gain.setValueAtTime(start, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
+  s.connect(f).connect(g).connect(ziel);
+  s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.05);
+}
+function ton(ziel: AudioNode, dauer: number, von: number, bis: number, art: OscillatorType = 'sine', laut = 1) {
+  const c = ctx!, t = c.currentTime;
+  const o = c.createOscillator(); o.type = art; o.frequency.setValueAtTime(von, t); o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+  const g = c.createGain(); g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
+  o.connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.05);
+}
+
+const nachAbstand = (d: number, weit = 60) => Math.max(0, 1 - d / weit) ** 1.6;
+
+export const klang = {
+  schuss(art: string, abstand: number, pan: number) {
+    const a = ausgang(nachAbstand(abstand, art === 'gewehr' ? 400 : 250), pan); if (!a) return;
+    if (art === 'schrot') { knall(a, 0.45, 2600, 0.7, 1.4); ton(a, 0.25, 90, 40, 'sine', 0.9); }
+    else if (art === 'gewehr') { knall(a, 0.6, 4200, 0.6, 1.3); ton(a, 0.3, 120, 35, 'sine', 0.8); }
+    else { knall(a, 0.22, 3400, 0.9, 1); ton(a, 0.12, 160, 60, 'sine', 0.6); }
+  },
+  schlag(abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 25) * 0.7, pan); if (a) knall(a, 0.09, 900, 2); },
+  treffer(zombie: boolean, abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (a) { knall(a, 0.08, zombie ? 500 : 800, 4); ton(a, 0.06, 220, 90, 'triangle', 0.3); } },
+  biss() { const a = ausgang(0.8); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
+  stoehnen(abstand: number, pan: number) {
+    const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan); if (!a) return;
+    const f = 70 + Math.random() * 50;
+    const c = ctx!, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.7, t + 1.1);
+    const lp = c.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 420 + Math.random() * 200; lp.Q.value = 3;
+    const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    o.connect(lp).connect(g).connect(a); o.start(t); o.stop(t + 1.3);
+  },
+  aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
+  klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
+  nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
+};

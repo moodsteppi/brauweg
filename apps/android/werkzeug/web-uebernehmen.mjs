@@ -27,8 +27,11 @@ const ziel = join(wurzel, 'apps', 'android', 'app', 'src', 'main', 'assets', 'we
  * die Bilder der neuen Startseite. iOS hat das am 30.11.2026 gelernt
  * (web-einbauen.sh); hier stand `start` noch bis zum 05.12.2026, und die
  * Android-App zeigte die Startseite ohne Pinguine, Ring und Plus-Knoepfe.
+ *
+ * `raid/` (Göttingen Raid, seit dem 10.12.2026 ~78 MB Weltdaten) läuft nur im Browser und im PC-Client;
+ * die App bietet es nicht an (SpieleNeu.tsx), und mit ihm läge das Bündel weit über Plays 200 MB.
  */
-const WEG = ['hub-entwuerfe', 'icon-1024.png', 'appicon.png'];
+const WEG = ['hub-entwuerfe', 'icon-1024.png', 'appicon.png', 'raid'];
 const START_BILD = /^start-.*\.png$/;
 /**
  * HD-Fassungen der Kart-Modelle (`*_hd.glb`, seit dem 06.12.2026 ~62 MB): Nur die

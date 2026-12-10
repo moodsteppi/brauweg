@@ -1,0 +1,472 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/haupt.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Göttingen Raid – Lauf-Prototyp: Stadt streamen, Bro laufen lassen, Schulterkamera.
+import { gaenseliesel } from './gaenseliesel.ts';
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { weltAus } from '../../../raid-kern/src/weltLaden.ts';
+import type { Stufe } from '../../../raid-kern/src/stufen.ts';
+import { bewegen, neuerKoerper, type Absicht } from '../../../raid-kern/src/bewegung.ts';
+import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
+import { Raum } from '../../../raid-kern/src/raum.ts';
+import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
+import { TAKT, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
+import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
+import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
+import { Andere } from './andere.ts';
+import { Zombies } from './zombies.ts';
+import { Dinge } from './dinge.ts';
+import { Effekte } from './effekte.ts';
+import { klang } from './klang.ts';
+import { ARTEN, DINGE, aufheben, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
+import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
+import { Stadt, FASSADEN_ZEIT } from './stadt.ts';
+import { Baeume } from './baeume.ts';
+import { Raeder } from './raeder.ts';
+import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
+import { Figur } from './figur.ts';
+import { Moebelbild } from './moebelbild.ts';
+import { Rundebild } from './rundebild.ts';
+import { Versteckbild } from './versteckbild.ts';
+import { Strassennamen } from './strassennamen.ts';
+
+const params = new URLSearchParams(location.search);
+const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
+const stufe = HANDY ? { radius: 450, fein: 180, schatten: 1024, pixel: Math.min(devicePixelRatio, 1.5) } : { radius: 900, fein: 320, schatten: 4096, pixel: Math.min(devicePixelRatio, 2) };
+
+const hud = document.getElementById('hud')!;
+const ortAnzeige = document.getElementById('ort')!;
+const melde = (t: string) => { hud.textContent = t; };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('aufnahme') });
+renderer.setPixelRatio(stufe.pixel);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.56;
+document.body.prepend(renderer.domElement);
+
+const szene = new THREE.Scene();
+const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
+
+// Himmel, Sonne, Dunst
+const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
+const su = sky.material.uniforms;
+su.turbidity.value = 6; su.rayleigh.value = 1.4; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.85;
+const sonneRichtung = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(215));
+su.sunPosition.value.copy(sonneRichtung);
+const sonne = new THREE.DirectionalLight(0xffeccc, 3.6);
+sonne.castShadow = true;
+sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
+sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
+const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
+szene.add(sonne, sonne.target);
+const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.62);
+szene.add(hemi);
+const nebel = new THREE.FogExp2(0xcdd6de, HANDY ? 0.0016 : 0.0009);
+szene.fog = nebel;
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const h = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(100); h.add(s2);
+  s2.material.uniforms.sunPosition.value.copy(sonneRichtung);
+  szene.environment = pmrem.fromScene(h).texture;
+  szene.environmentIntensity = 0.06;
+}
+
+melde('lädt Göttingen …');
+const [gel, grundPuffer, baeume, strassen, orte, stufen] = await Promise.all([
+  fetch('welt/gelaende.json').then((r) => r.json() as Promise<Gelaende>),
+  fetch('welt/grundrisse.grk').then(grkPuffer),
+  fetch('welt/baeume.json').then((r) => r.json() as Promise<([number, number] | [number, number, number])[]>),
+  fetch('welt/strassen.json').then((r) => r.json() as Promise<Strasse[]>),
+  fetch('welt/orte.json').then((r) => r.json() as Promise<Ort[]>),
+  fetch('welt/stufen.json').then((r) => (r.ok ? (r.json() as Promise<Stufe[]>) : []), () => []),
+]);
+const { welt, haeuser, hoehe: weltHoehe } = weltAus(grundPuffer, gel, stufen);
+const stadt = new Stadt(gel, { radius: stufe.radius, fein: stufe.fein, schatten: true });
+szene.add(stadt.gruppe);
+// Sommer mit Laub als Standard (Robin 10.12.); ?winter für kahle Bäume wie auf den Dezember-Fotos
+const raeder = new Raeder(await fetch('welt/raeder.json').then((r) => (r.ok ? r.json() : [])).catch(() => []) as number[][], HANDY ? 60 : 110, !HANDY);
+szene.add(raeder.gruppe);
+const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
+szene.add(baumbild.gruppe);
+gaenseliesel(szene, weltHoehe);
+const namen = new Strassennamen(strassen);
+
+// Runde: online über ?server=ws://…, sonst offline mit Bots (gleiche Simulation wie der Server)
+const wege = new Wegenetz(strassen, SPIELGEBIET);
+const modus = (params.get('modus') as Modus) ?? 'squad';
+const skin = params.get('skin') ?? 'kuh';
+// In Broweg Games (Seite /raid/) ist online die Regel: Spielserver unter /ws/raid, ?offline spielt allein mit Bots
+const IM_BROWEG = location.pathname.startsWith('/raid');
+const name = params.get('name') ?? (IM_BROWEG ? 'Bro' : 'Robin');
+// ?online = Spielserver am selben Ort (Test-Dienst), ?server=ws://… = beliebiger Server
+const hier = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+const serverAdresse = IM_BROWEG && !params.has('offline') ? `${hier}/ws/raid` : params.has('online') ? `${hier}/netz` : params.get('server');
+const sitzung: Sitzung = serverAdresse
+  ? new OnlineSitzung(serverAdresse, name, skin, modus)
+  : new OfflineSitzung((() => {
+    const r = new Raum(modus, welt, weltHoehe, wege, undefined, Number(params.get('zombies') ?? 600), orte, haeuser);
+    if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
+    return r;
+  })(), name, skin, !params.has('ohnebots'));
+if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => location.reload();
+await sitzung.bereit;
+const ich = neuerKoerper(-127, 498, weltHoehe(-127, 498));
+if (sitzung instanceof OfflineSitzung) Object.assign(ich, sitzung.raum.teilnehmer.get(sitzung.ichId)!.k);
+const figur = new Figur(skin);
+szene.add(figur.wurzel);
+const andere = new Andere(() => sitzung.ichId, () => sitzung.team);
+szene.add(andere.gruppe);
+const zombies = new Zombies();
+szene.add(zombies.gruppe);
+const moebel = new Moebelbild(haeuser);
+szene.add(moebel.gruppe);
+const dinge = new Dinge(HANDY ? 26 : 55, HANDY ? 34 : 70);
+dinge.setzen(sitzung.dinge);
+szene.add(dinge.gruppe);
+const effekte = new Effekte();
+szene.add(effekte.gruppe);
+const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
+if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; }
+/** wer lebt (für Zuschauen und Karte): id → [x, y, team] */
+const lebende = new Map<number, [number, number]>();
+let binRaus = false;
+const el = (id: string) => document.getElementById(id)!;
+const versteck = rundebild ? new Versteckbild(haeuser, welt, () => sitzung.team, el('versteck')) : null;
+if (versteck) szene.add(versteck.gruppe);
+// Ausbau: Zifferntasten im eigenen Versteck
+let bauWahl = 0, bauZeit = 0;
+addEventListener('keydown', (e) => {
+  const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  if (n >= 0 && versteck?.drin) { bauWahl = n + 1; bauZeit = 0.25; }
+});
+// Ausbau antippen (Handy) oder anklicken
+const bauTippen = (e: Event) => {
+  const z = (e.target as HTMLElement).closest<HTMLElement>('[data-bau]');
+  if (z && versteck?.drin) { e.preventDefault(); bauWahl = +z.dataset.bau!; bauZeit = 0.25; }
+};
+el('versteck').addEventListener('touchstart', bauTippen, { passive: false });
+el('versteck').addEventListener('mousedown', bauTippen);
+const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('taschen'), hinweis: el('hinweis'), meldung: el('meldung'), balken: el('balken'), balkenWert: el('balken').firstElementChild as HTMLElement, kreuz: el('trefferkreuz') };
+let inv: InventarSicht | null = null;
+let fortschritt: { dauer: number; rest: number } | null = null;
+let meldungZeit = 0;
+function melden(text: string) { anz.meldung.textContent = text; anz.meldung.style.opacity = '1'; meldungZeit = 1.8; }
+function invZeigen(i: InventarSicht) {
+  const alt = inv;
+  inv = i;
+  const art = i.hand === 1 && i.fern ? i.fern : i.nah;
+  anz.name.textContent = DINGE[art].name;
+  anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
+  anz.taschen.innerHTML = `🩹 <b>${i.verband}</b> · ✚ <b>${i.medkit}</b> · 🎒 <b>${i.rucksack.length}/${i.platz}</b>${i.bretter ? ` · 🪵 <b>${i.bretter}</b>` : ''} · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}`;
+  figur.waffe(ARTEN.indexOf(art));
+  const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
+  if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(); }
+  if (t === 0) fortschritt = null;
+}
+/** Richtung zur Quelle relativ zum Blick: -1 links … 1 rechts */
+function pan(x: number, y: number) { const w = Math.atan2(x - ich.x, y - ich.y) - blick.gier; return Math.sin(w); }
+function trefferZeigen(todlich: boolean) {
+  anz.kreuz.style.color = todlich ? '#ff4040' : '#fff';
+  anz.kreuz.style.transition = 'none'; anz.kreuz.style.opacity = '1';
+  requestAnimationFrame(() => { anz.kreuz.style.transition = 'opacity .25s'; anz.kreuz.style.opacity = '0'; });
+}
+function ereignis(e: (string | number)[]) {
+  const ichId = sitzung.ichId;
+  switch (e[0]) {
+    case 'ding+': case 'ding-': dinge.ereignis(e); break;
+    case 'schuss': {
+      const [, id, nr, ex, ey, ez] = e as [string, number, number, number, number, number];
+      const art = ARTEN[nr];
+      let px = ich.x, py = ich.y, pz = ich.z;
+      if (id === ichId) figur.schiessen();
+      else { const f = andere.figur(id); if (!f) break; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); }
+      const w = Math.atan2(ex - px, ey - py);
+      const von: [number, number, number] = [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
+      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : 1);
+      klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
+      break;
+    }
+    case 'schlag': {
+      const id = e[1] as number;
+      const f = id === ichId ? figur : andere.figur(id);
+      f?.schlagen();
+      if (f) klang.schlag(Math.hypot(f.wurzel.position.x - ich.x, -f.wurzel.position.z - ich.y), pan(f.wurzel.position.x, -f.wurzel.position.z));
+      break;
+    }
+    case 'treffer': {
+      const [, was, zid, von, x, y, z, tot] = e as [string, string, number, number, number, number, number, number];
+      effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010);
+      if (was === 'z') zombies.getroffen(zid);
+      klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
+      if (von === ichId) trefferZeigen(tot === 1);
+      if (von === ichId && tot && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
+      break;
+    }
+    case 'sagt': if (e[1] === ichId) { if (e[3] === 1) { melden(`+ ${e[2]}`); klang.aufheben(); } else melden(String(e[2])); } break;
+    case 'klick': if (e[1] === ichId) { klang.klick(); melden('Keine Munition'); } break;
+    case 'biss': if (e[1] === ichId) { klang.biss(); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
+    case 'tot':
+      if (e[1] === ichId) {
+        totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';
+        if (rundebild) { (totSchild.lastChild as HTMLElement).textContent = 'Deine Beute bleibt liegen. Du schaust deinem Team zu.'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
+        totSchild.style.display = 'flex';
+      }
+      break;
+    case 'zurueck': if (e[1] === ichId) totSchild.style.display = 'none'; break;
+    case 'raus':
+      if (e[1] === ichId) { binRaus = true; totSchild.firstChild!.textContent = `Gerettet! ${e[2]} Punkte`; (totSchild.lastChild as HTMLElement).textContent = 'Du schaust deinem Team zu, bis die Runde endet.'; totSchild.style.background = '#063a'; totSchild.style.display = 'flex'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
+      else { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); }
+      break;
+    case 'barrikade': {
+      versteck?.barrikade(e[1] as number, e[2] as number, e[3] as number);
+      const tu = haeuser.tuerVon(e[1] as number), d = Math.hypot(tu.x - ich.x, tu.y - ich.y);
+      if (d < 40) klang.schlag(d, pan(tu.x, tu.y));
+      break;
+    }
+    case 'versteck': if (e[1] === sitzung.team && e[3] !== ichId) melden('Euer Team hat ein Versteck – siehe Karte'); break;
+    case 'ausbau': if (e[1] === sitzung.team && e[3] !== ichId) { const a = AUSBAU.find((x) => x.id === e[2]); if (a) melden(`${a.name} gebaut`); } break;
+    case 'ueberfall': if (e[1] === sitzung.team) melden(`${sitzung.steckbriefe.get(e[2] as number)?.name ?? 'Jemand'} plündert euer Lager!`); break;
+    case 'faehrte': { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); break; }
+    case 'phase': case 'koffer': case 'ende': rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
+  }
+}
+const lebenBalken = document.getElementById('leben-wert')!, rot = document.getElementById('rot')!, totSchild = document.getElementById('tot')!;
+let meinLeben = 100;
+andere.abgleichen(sitzung.steckbriefe);
+if (sitzung instanceof OnlineSitzung) sitzung.aufAenderung = () => andere.abgleichen(sitzung.steckbriefe);
+const eingabe = new EingabeGeraet(renderer.domElement);
+const blick = { gier: ich.blick, neig: 0.08 };
+
+// Vorhersage: eigene Eingaben sofort rechnen, bei jedem Stand vom Server auf dessen Wahrheit zurücksetzen
+// und die noch nicht bestätigten Eingaben erneut abspielen
+let seq = 0;
+const offen: Eingabe_[] = [];
+let korrektur = 0;
+sitzung.aufStand = (st) => {
+  andere.stand(st);
+  zombies.stand(st);
+  for (const e of st.e ?? []) ereignis(e);
+  if (st.r && rundebild) rundebild.stand(st.r);
+  if (versteck && st.b) versteck.barrikaden(st.b);
+  if (versteck && st.v) { versteck.verstecke(st.v); if (rundebild) rundebild.marken = versteck.marken; }
+  lebende.clear();
+  for (const z of st.s) if (!(z[8] & (16 | 32))) lebende.set(z[0], [z[1], z[2]]);
+  if (st.inv) invZeigen(st.inv);
+  const z = st.s.find((r) => r[0] === sitzung.ichId);
+  if (!z) return;
+  if (z[9] !== meinLeben) { meinLeben = z[9]; lebenBalken.style.width = `${meinLeben}%`; lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050'; }
+  const vx = ich.x, vy = ich.y;
+  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1 });
+  while (offen.length && offen[0].seq <= st.ack) offen.shift();
+  for (const e of offen) bewegen(ich, e, 1 / TAKT, welt, weltHoehe, sitzung.team);
+  korrektur = Math.max(korrektur * 0.9, Math.hypot(ich.x - vx, ich.y - vy));
+};
+
+// Touch-Knöpfe
+if (eingabe.geraet === 'touch' || HANDY) document.body.classList.add('touch');
+for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
+  const n = k.dataset.knopf!;
+  k.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); eingabe.knopf(n, true); }, { passive: false });
+  k.addEventListener('touchend', (e) => { e.preventDefault(); eingabe.knopf(n, false); });
+}
+
+// Schulterkamera
+const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.8, zielRechts: 1.05 };
+let kamAbstand = SCHULTER.hinten, zielAnteil = 0;
+function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: number) {
+  zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
+  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil);
+  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
+  const g = blick.gier, n = blick.neig;
+  // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
+  const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
+  const rx = Math.cos(g), ry = -Math.sin(g);
+  // Drehpunkt über der Schulter, Kamera dahinter und etwas höher
+  const px = ix + rx * rechts, py = iy + ry * rechts, pz = iz + SCHULTER.hoch;
+  const wx = px - fx * hinten, wy = py - fy * hinten;
+  const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
+  const ziel = Math.max(0.6, hinten * frei - 0.25);
+  kamAbstand = ziel < kamAbstand ? ziel : kamAbstand + (ziel - kamAbstand) * Math.min(1, dt * 4);
+  const cx = px - fx * kamAbstand, cy = py - fy * kamAbstand;
+  let cz = Math.max(pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6), weltHoehe(cx, cy) + 0.3);
+  // drinnen: unter der Decke bleiben
+  const haus = haeuser.bei(ix, iy);
+  if (haus >= 0) cz = Math.min(cz, haeuser.boden[haus] + haeuser.hoehe[haus] - 0.22);
+  kamera.position.set(cx, cz, -cy);
+  // Blickziel weit vorn auf Schulterhöhe, damit Fadenkreuz und Figur zusammenpassen
+  const zx = px + fx * 14, zy = py + fy * 14, zz = pz + fz * 14;
+  kamera.lookAt(zx, zz, -zy);
+  kamera.fov = THREE.MathUtils.lerp(62, 46, zielAnteil);
+  kamera.updateProjectionMatrix();
+}
+
+function schattenFolgen() {
+  const z = ich.z;
+  sonne.target.position.set(ich.x, z, -ich.y);
+  sonne.position.set(ich.x + sonneRichtung.x * 400, z + sonneRichtung.y * 400, -ich.y + sonneRichtung.z * 400);
+  // auf Texel einrasten, damit Schatten beim Laufen nicht flimmern
+  const texel = (sc.right - sc.left) / stufe.schatten;
+  sonne.target.updateMatrixWorld();
+  sonne.shadow.camera.updateMatrixWorld();
+  sonne.position.x = Math.round(sonne.position.x / texel) * texel; sonne.position.z = Math.round(sonne.position.z / texel) * texel;
+  sonne.target.position.x = Math.round(sonne.target.position.x / texel) * texel; sonne.target.position.z = Math.round(sonne.target.position.z / texel) * texel;
+}
+
+/** Testzugang: freie Kamera für Vergleichsbilder (Daten-Koordinaten, z absolut) */
+let kamFrei: { x: number; y: number; z: number; zx: number; zy: number; zz: number; fov: number } | null = null;
+function kameraFreiAnwenden() {
+  if (!kamFrei) return;
+  kamera.position.set(kamFrei.x, kamFrei.z, -kamFrei.y);
+  kamera.lookAt(kamFrei.zx, kamFrei.zz, -kamFrei.zy);
+  kamera.fov = kamFrei.fov; kamera.updateProjectionMatrix();
+}
+
+// Testzugang für Aufnahmen (Playwright)
+const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
+Object.assign(window, {
+  spiel: {
+    ich, blick, stadt, kamera, welt, figur, sitzung, andere, zombies, haeuser, moebel,
+    horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
+    setzen: (x: number, y: number, gier?: number, neig?: number) => {
+      ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
+      if (sitzung instanceof OfflineSitzung) Object.assign(sitzung.raum.teilnehmer.get(sitzung.ichId)!.k, { x, y, z: ich.z, vx: 0, vy: 0 });
+      if (gier !== undefined) { blick.gier = gier; figurBlick = gier; } if (neig !== undefined) blick.neig = neig;
+    },
+    fernsteuern: (a: Partial<Eingabe_> | null) => { fern.absicht = a; },
+    /** freie Kamera: Augenhöhe h über Gelände, Ziel zh über Gelände; null schaltet zurück */
+    kamera_frei: (x: number, y: number, h: number, zx: number, zy: number, zh: number, fov = 62) => {
+      kamFrei = { x, y, z: weltHoehe(x, y) + h, zx, zy, zz: weltHoehe(zx, zy) + zh, fov };
+    },
+    kamera_aus: () => { kamFrei = null; },
+    dinge, effekte, rundebild, versteck, renderer,
+    /** offline: Rundenuhr stellen (Sekunden seit Start) */
+    zeit: (t: number) => { if (sitzung instanceof OfflineSitzung && sitzung.raum.runde) sitzung.raum.runde.zeit = t; },
+    /** offline: Gegenstand direkt ins Inventar */
+    gib: (art: Art, n = 1) => {
+      if (!(sitzung instanceof OfflineSitzung)) return;
+      const t = sitzung.raum.teilnehmer.get(sitzung.ichId)!;
+      aufheben(t.inv, { id: -1, art, n, x: t.k.x, y: t.k.y, z: t.k.z });
+    },
+    bereit: () => stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && zombies.geladen,
+    schritt: (dt: number) => { FASSADEN_ZEIT.value += dt; bild(dt); },
+  },
+});
+
+let figurBlick = ich.blick;
+let zieltGerade = false;
+let rest = 0;
+const vorher = { x: ich.x, y: ich.y, z: ich.z };
+function festerTakt(s: Steuerung) {
+  vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z;
+  const bauJetzt = bauZeit > 0 ? bauWahl : 0;
+  const imVersteck = !!versteck?.drin;
+  const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
+    zielen: s.zielen, schuss: s.schiessen, nutzen: s.nutzen, wechseln: s.wechseln && !imVersteck, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
+  if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
+  offen.push(e);
+  zieltGerade = !!e.zielen;
+  if (offen.length > 90) offen.shift();
+  sitzung.senden(e);
+  bewegen(ich, e, 1 / TAKT, welt, weltHoehe, sitzung.team);
+  sitzung.takt();
+}
+
+let stoehnZeit = 2;
+function hudZeichnen(dt: number) {
+  const d = dinge.naechstes(ich.x, ich.y, ich.z);
+  const vh = versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
+  if (d) {
+    const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
+    const info = DINGE[d.art];
+    anz.hinweis.innerHTML = `<kbd>${taste}</kbd>${info.name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}`;
+    anz.hinweis.style.display = 'block';
+  } else {
+    const h = vh;
+    if (h) { anz.hinweis.innerHTML = h; anz.hinweis.style.display = 'block'; } else anz.hinweis.style.display = 'none';
+  }
+  versteck?.panelZeigen(inv);
+  document.body.classList.toggle('im-versteck', !!versteck?.drin);
+  if (bauZeit > 0) bauZeit -= dt;
+  if (fortschritt) {
+    fortschritt.rest -= dt;
+    anz.balken.style.display = 'block';
+    anz.balkenWert.style.width = `${Math.min(100, (1 - fortschritt.rest / fortschritt.dauer) * 100)}%`;
+    if (fortschritt.rest <= 0) fortschritt = null;
+  } else anz.balken.style.display = 'none';
+  if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
+  stoehnZeit -= dt;
+  if (stoehnZeit <= 0) {
+    stoehnZeit = 0.8 + Math.random() * 1.6;
+    const nahe = [...zombies.naheJaeger(ich.x, ich.y, 28)];
+    if (nahe.length) { const z = nahe[Math.floor(Math.random() * nahe.length)]; klang.stoehnen(z.d, pan(z.x, z.y)); }
+  }
+}
+
+let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
+function bild(dt: number) {
+  const s = eingabe.abholen(dt);
+  letzteSteuerung = s;
+  blick.gier += s.dreh * (s.zielen ? 0.55 : 1);
+  blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * (s.zielen ? 0.55 : 1), -0.9, 1.1);
+  rest += dt;
+  let n = 0;
+  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; }
+  if (n === 4) rest = 0;
+  // eigene Figur zwischen den Takten glätten
+  const a = Math.min(1, rest * TAKT);
+  const x = vorher.x + (ich.x - vorher.x) * a, y = vorher.y + (ich.y - vorher.y) * a, z = vorher.z + (ich.z - vorher.z) * a;
+  const tempo = Math.hypot(ich.vx, ich.vy);
+  figurBlick = zieltGerade ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
+  figur.setzen(x, y, z, figurBlick, tempo, dt, ich.amBoden);
+  andere.zeichnen(dt);
+  zombies.zeichnen(dt, kamera);
+  dinge.zeichnen(dt, ich.x, ich.y);
+  moebel.aktualisieren(ich.x, ich.y);
+  effekte.zeichnen(dt);
+  figur.zielen(zieltGerade);
+  hudZeichnen(dt);
+  // tot oder gerettet: einem lebenden Teammitglied zuschauen (sonst irgendwem)
+  const weg = rundebild && (binRaus || meinLeben <= 0);
+  let kx = x, ky = y, kz = z;
+  if (weg) {
+    let ziel = -1;
+    for (const [id] of lebende) { if (id === sitzung.ichId) continue; const t = sitzung.steckbriefe.get(id); if (t?.team === sitzung.team) { ziel = id; break; } if (ziel < 0) ziel = id; }
+    const f = ziel >= 0 ? andere.figur(ziel) : null;
+    if (f) { kx = f.wurzel.position.x; ky = -f.wurzel.position.z; kz = f.wurzel.position.y; }
+  }
+  figur.wurzel.visible = !binRaus;
+  kameraSetzen(dt, zieltGerade && !weg, kx, ky, kz);
+  kameraFreiAnwenden();
+  if (rundebild) {
+    const team: { x: number; y: number }[] = [];
+    for (const [id, p] of lebende) if (id !== sitzung.ichId && sitzung.steckbriefe.get(id)?.team === sitzung.team) team.push({ x: p[0], y: p[1] });
+    rundebild.zeichnen(dt, kx, ky, kz, blick.gier, blick.neig, team, haeuser.bei(kx, ky) >= 0);
+  }
+  schattenFolgen();
+  kachelZeit -= dt;
+  if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
+  renderer.render(szene, kamera);
+  fpsZeit += dt; fpsZahl++;
+  if (fpsZeit > 0.5) {
+    fps = Math.round(fpsZahl / fpsZeit); fpsZeit = 0; fpsZahl = 0;
+    melde(`${fps} fps · ${stadt.geladen} Kacheln${stadt.ladend ? ' (lädt)' : ''} · ${sitzung.online ? 'online' : 'offline'} · ${sitzung.steckbriefe.size}/24 · ${zombies.anzahl} Zombies · ${eingabe.geraet}${HANDY ? ' · Handy' : ''}${korrektur > 0.05 ? ` · Korrektur ${korrektur.toFixed(2)} m` : ''}`);
+  }
+}
+void letzteSteuerung;
+
+let zuletzt = performance.now();
+function schleife() {
+  const jetzt = performance.now();
+  const dt = Math.min(0.1, (jetzt - zuletzt) / 1000);
+  zuletzt = jetzt;
+  FASSADEN_ZEIT.value += dt;
+  bild(dt);
+  if (!params.has('aufnahme')) requestAnimationFrame(schleife);
+}
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); });
+stadt.aktualisieren(ich.x, ich.y);
+baumbild.aktualisieren(ich.x, ich.y);
+raeder.aktualisieren(ich.x, ich.y);
+requestAnimationFrame(schleife);

@@ -570,8 +570,11 @@ export function SpieleNeu({
             .sort((a, b) => k.spiele.indexOf(a.id) - k.spiele.indexOf(b.id));
           // Mit Kalender (App) gibt es die Arenen erst mit ihrem Tuerchen — dann ist „Denken“ ohne Spiel leer.
           const arenen = k.id === 'denken' && imKalender('ice-clash');
+          // Göttingen Raid: eigene Seite /raid/ (packages/client/raid), nur im Browser und PC-Client — die
+          // App-Bündel lassen die ~78 MB Weltdaten weg. Ohne UMFANG (staging) da, in der Produktion erst mit `raid`.
+          const mitRaid = k.id === 'echtzeit' && imUmfang('raid') && !inApp;
           const mitSchwimmen = k.id === 'karten' && imUmfang('schwimmen');
-          if ((liste.length === 0 && !arenen && !mitSchwimmen) || !zeige(k.id)) return null;
+          if ((liste.length === 0 && !arenen && !mitSchwimmen && !mitRaid) || !zeige(k.id)) return null;
           if (k.id === 'trink') {
             const party = liste[0]!;
             return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>Partykiste</h2>
@@ -585,9 +588,9 @@ export function SpieleNeu({
               <h2 className="hb-ab">
                 <Symbol>{k.icon}</Symbol>
                 {t(k.titel)}
-                <span className="hb-ab-zusatz">{liste.length + Number(mitSchwimmen) + (arenen ? 2 : 0)}</span>
+                <span className="hb-ab-zusatz">{liste.length + Number(mitSchwimmen) + Number(mitRaid) + (arenen ? 2 : 0)}</span>
               </h2>
-              <div className="hb-reihe">{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
+              <div className="hb-reihe">{mitRaid && <a className="hb-sk" data-raid href="/raid/" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/titel.webp)'}}/><strong>Göttingen Raid</strong><small>1–24 · Prototyp</small></a>}{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
                 <button className="hb-sk" onClick={() => onSolo('schwimmen')}>
                   <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/abend-am-see.webp)', backgroundSize: 'cover', backgroundPosition: '78% center' }}/>
                   <strong>Schwimmen</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>

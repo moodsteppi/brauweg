@@ -1,0 +1,159 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/kollision.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// 2,5-D-Kollision gegen Hausgrundrisse: Kanten in einem Raster, Kreis gegen Kanten.
+// Client (Vorhersage, Kamera) und Server (Wahrheit) nutzen denselben Code.
+import type { Paket } from './kachelformat.js';
+
+const ZELLE = 8;
+
+/** Möbel als Quader für die Kollision */
+export interface KollKasten { x: number; y: number; ux: number; uy: number; w: number; t: number; boden: number; h: number }
+
+export class Grundrisse {
+  /** Kanten als x1,y1,x2,y2 */
+  readonly kanten: Float32Array;
+  /** Gebäude-Index je Kante (Möbel bekommen eigene Nummern hinter den Gebäuden) */
+  readonly kanteGeb: Uint32Array;
+  /** Bewegung: Kanten zählen nicht, wenn das Dach unter den Füßen liegt (Möbel: immer fest) */
+  readonly dach: Float32Array;
+  /** Sicht und Schüsse: echte Oberkante */
+  readonly oben: Float32Array;
+  readonly boden: Float32Array;
+  private raster = new Map<number, number[]>();
+  readonly rpos: Float32Array;
+  readonly rstart: Uint32Array;
+  readonly rgeb: Uint32Array;
+  readonly gebaeude: number;
+  /** je Kante: Haus, dessen Tür sie sperrt (-1 = normale Wand) */
+  readonly tuerHaus: Int32Array;
+  /** je Haus: -2 = Tür offen, sonst Team, dem die Barrikade gehört (Team geht durch) */
+  readonly sperre: Int16Array;
+  private offen(e: number, team: number) { const h = this.tuerHaus[e]; if (h < 0) return false; const s = this.sperre[h]; return s === -2 || s === team; }
+
+  constructor(p: Paket, kaesten: Iterable<KollKasten> = []) {
+    this.rpos = p.felder.rpos as Float32Array;
+    this.rstart = p.felder.rstart as Uint32Array;
+    this.rgeb = p.felder.rgeb as Uint32Array;
+    const gdach = p.felder.gdach as Float32Array, gboden = p.felder.gboden as Float32Array;
+    this.gebaeude = gdach.length;
+    // Türen: Lücke in der Kante ihres Rings
+    const tueren = new Map<number, number[]>();
+    const hring = p.felder.hring as Uint32Array | undefined, htuer = p.felder.htuer as Float32Array | undefined;
+    if (hring && htuer) for (let h = 0; h < hring.length; h++) tueren.set(hring[h], [htuer[h * 4], htuer[h * 4 + 1], htuer[h * 4 + 2], htuer[h * 4 + 3]]);
+    const k: number[] = [], kg: number[] = [];
+    const n = this.rstart.length;
+    for (let r = 0; r < n; r++) {
+      const a = this.rstart[r], b = r + 1 < n ? this.rstart[r + 1] : this.rpos.length / 2;
+      const t = tueren.get(r);
+      for (let i = a; i < b; i++) {
+        const j = i + 1 < b ? i + 1 : a;
+        const x1 = this.rpos[i * 2], y1 = this.rpos[i * 2 + 1], x2 = this.rpos[j * 2], y2 = this.rpos[j * 2 + 1];
+        if (x1 === x2 && y1 === y2) continue;
+        if (t && aufStrecke(t[0], t[1], x1, y1, x2, y2) && aufStrecke(t[2], t[3], x1, y1, x2, y2)) {
+          // vom Anfang zum näheren Türpfosten, vom anderen Pfosten zum Ende
+          const erst = Math.hypot(t[0] - x1, t[1] - y1) < Math.hypot(t[2] - x1, t[3] - y1);
+          const [ax, ay, bx, by] = erst ? t : [t[2], t[3], t[0], t[1]];
+          k.push(x1, y1, ax, ay, bx, by, x2, y2); kg.push(this.rgeb[r], this.rgeb[r]);
+          continue;
+        }
+        k.push(x1, y1, x2, y2); kg.push(this.rgeb[r]);
+      }
+    }
+    const dach = [...gdach], oben = [...gdach], boden = [...gboden];
+    // Barrikaden: je Tür eine Kante quer durch die Öffnung, nur aktiv, wenn verbarrikadiert
+    const th: number[] = new Array(kg.length).fill(-1);
+    const hboden = p.felder.hboden as Float32Array | undefined;
+    if (hring && htuer && hboden) for (let h = 0; h < hring.length; h++) {
+      const id = dach.length;
+      dach.push(1e6); oben.push(hboden[h] + 2.3); boden.push(hboden[h] - 0.5);
+      k.push(htuer[h * 4], htuer[h * 4 + 1], htuer[h * 4 + 2], htuer[h * 4 + 3]); kg.push(id); th.push(h);
+    }
+    this.sperre = new Int16Array(hring?.length ?? 0).fill(-2);
+    for (const q of kaesten) {
+      const id = dach.length;
+      th.push(-1, -1, -1, -1);
+      dach.push(1e6); oben.push(q.boden + q.h); boden.push(q.boden);
+      const px = -q.uy, py = q.ux, w = q.w / 2, t = q.t / 2;
+      const c = [[q.x - q.ux * w - px * t, q.y - q.uy * w - py * t], [q.x + q.ux * w - px * t, q.y + q.uy * w - py * t],
+        [q.x + q.ux * w + px * t, q.y + q.uy * w + py * t], [q.x - q.ux * w + px * t, q.y - q.uy * w + py * t]];
+      for (let e = 0; e < 4; e++) { k.push(c[e][0], c[e][1], c[(e + 1) % 4][0], c[(e + 1) % 4][1]); kg.push(id); }
+    }
+    this.dach = new Float32Array(dach); this.oben = new Float32Array(oben); this.boden = new Float32Array(boden);
+    this.kanten = new Float32Array(k);
+    this.kanteGeb = new Uint32Array(kg);
+    this.tuerHaus = new Int32Array(th);
+    for (let e = 0; e < kg.length; e++) {
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3];
+      const ax = Math.floor(Math.min(x1, x2) / ZELLE), bx = Math.floor(Math.max(x1, x2) / ZELLE);
+      const ay = Math.floor(Math.min(y1, y2) / ZELLE), by = Math.floor(Math.max(y1, y2) / ZELLE);
+      for (let cx = ax; cx <= bx; cx++) for (let cy = ay; cy <= by; cy++) {
+        const s = schluessel(cx, cy);
+        (this.raster.get(s) ?? (this.raster.set(s, []), this.raster.get(s)!)).push(e);
+      }
+    }
+  }
+
+  /** Kanten-Indizes im Rechteck */
+  kantenIm(x0: number, y0: number, x1: number, y1: number, aus: Set<number>) {
+    aus.clear();
+    for (let cx = Math.floor(x0 / ZELLE); cx <= Math.floor(x1 / ZELLE); cx++)
+      for (let cy = Math.floor(y0 / ZELLE); cy <= Math.floor(y1 / ZELLE); cy++)
+        for (const e of this.raster.get(schluessel(cx, cy)) ?? []) aus.add(e);
+    return aus;
+  }
+
+  /**
+   * Kreis (Radius r) von (x, y) aus verschieben und aus Wänden herausdrücken. Höhe z: Kanten von Gebäuden,
+   * deren Dach unter den Füßen liegt, zählen nicht (Garagen-Dächer).
+   */
+  schieben(pos: { x: number; y: number }, dx: number, dy: number, r: number, fuss = -1e9, team = -1) {
+    const schritte = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.8)));
+    for (let s = 0; s < schritte; s++) {
+      pos.x += dx / schritte; pos.y += dy / schritte;
+      for (let iter = 0; iter < 3; iter++) {
+        let bewegt = false;
+        for (const e of this.kantenIm(pos.x - r, pos.y - r, pos.x + r, pos.y + r, this.tmp)) {
+          // Dach unter den Füßen (Garage) oder Unterkante über dem Kopf (offene Überdachung): kein Hindernis
+          if (this.dach[this.kanteGeb[e]] < fuss + 0.4 || this.boden[this.kanteGeb[e]] > fuss + 2.0 || this.offen(e, team)) continue;
+          const k = this.kanten;
+          const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3];
+          const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey;
+          const t = Math.max(0, Math.min(1, ((pos.x - x1) * ex + (pos.y - y1) * ey) / l2));
+          const qx = x1 + ex * t, qy = y1 + ey * t;
+          const vx = pos.x - qx, vy = pos.y - qy, d = Math.hypot(vx, vy);
+          if (d < r && d > 1e-6) {
+            pos.x = qx + (vx / d) * r; pos.y = qy + (vy / d) * r; bewegt = true;
+          }
+        }
+        if (!bewegt) break;
+      }
+    }
+  }
+  private tmp = new Set<number>();
+
+  /**
+   * Strahl in der Ebene von (x0,y0) nach (x1,y1): Anteil t (0..1) bis zur ersten Wand, deren Gebäude
+   * über die Höhe z reicht. 1 = frei.
+   */
+  strahl(x0: number, y0: number, x1: number, y1: number, z = -1e9, team = -1): number {
+    let best = 1;
+    const rx = x1 - x0, ry = y1 - y0;
+    for (const e of this.kantenIm(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), this.tmp)) {
+      if (this.oben[this.kanteGeb[e]] < z || this.boden[this.kanteGeb[e]] > z || this.offen(e, team)) continue;
+      const k = this.kanten;
+      const ax = k[e * 4], ay = k[e * 4 + 1], sx = k[e * 4 + 2] - ax, sy = k[e * 4 + 3] - ay;
+      const nenner = rx * sy - ry * sx;
+      if (Math.abs(nenner) < 1e-9) continue;
+      const t = ((ax - x0) * sy - (ay - y0) * sx) / nenner;
+      const u = ((ax - x0) * ry - (ay - y0) * rx) / nenner;
+      if (t >= 0 && t < best && u >= 0 && u <= 1) best = t;
+    }
+    return best;
+  }
+}
+
+const schluessel = (cx: number, cy: number) => (cx + 4096) * 8192 + (cy + 4096);
+function aufStrecke(px: number, py: number, x1: number, y1: number, x2: number, y2: number) {
+  const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey;
+  const t = ((px - x1) * ex + (py - y1) * ey) / l2;
+  return t > -0.001 && t < 1.001 && Math.hypot(px - (x1 + ex * t), py - (y1 + ey * t)) < 0.06;
+}
