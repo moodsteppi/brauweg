@@ -188,6 +188,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     bool fKreuz = mod(floor(bits / 64.0), 2.0) > 0.5, fArkade = bits > 127.5;
     vec2 w = vec2(u, v);
     vec3 stein = sandstein(w, s, 1.0);
+    bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
     bool wand = art < 18.5 || art == 21.0 || art == 24.0 || art == 28.0 || art == 29.0 || art == 53.0 || art == 54.0 || art == 59.0;
     if (art == 16.0) {
       // Eckquader im Wechsel lang/kurz
@@ -209,7 +210,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe = mix(stein, vec3(0.74, 0.43, 0.41), 0.8) * (1.08 + 0.08 * h21(vec2(floor(u / 0.9 + 0.5 * floor(v / 0.48)), floor(v / 0.48)) + s)); rau = 0.9; // Foto: kräftig rötlich (R:G ≈ 1:0,62), Quader leicht verschieden
       { float lz = fract(v / 0.48); if (min(lz, 1.0 - lz) < 0.03) farbe *= 0.86; } // Quaderlagen
       // Foto: unten an Pfeilern und Wand dunkel verwittert (Spritzwasser), nach oben unregelmäßig auslaufend, dazu senkrechte Laufspuren
-      farbe = mix(farbe * vec3(0.42, 0.36, 0.36), farbe, smoothstep(0.2, 2.6, v + 1.4 * (rauschen(vec2(u * 0.9, 3.0)) - 0.5)));
+      if (!frisch) farbe = mix(farbe * vec3(0.42, 0.36, 0.36), farbe, smoothstep(0.2, 2.6, v + 1.4 * (rauschen(vec2(u * 0.9, 3.0)) - 0.5)));
+      else farbe *= mix(0.8, 1.0, smoothstep(0.0, 0.5, v)); // nur ein schmaler Sockelschmutz
       farbe *= 1.0 - 0.18 * smoothstep(0.6, 0.9, rauschen(vec2(u * 5.0, v * 0.25 + s)));
     } else if (art == 55.0) { farbe = ziegel(w, s) * vec3(2.0, 1.22, 0.78); rau = 0.65; // frisch gedeckt, hell orange (Junkernschänke, Foto)
     } else if (art == 19.0) { farbe = ziegel(w, s); rau = 0.75;
