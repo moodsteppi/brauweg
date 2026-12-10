@@ -21,7 +21,7 @@ import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { conflict, notFound } from './errors.js';
 import { schenken } from './kosmetik.js';
-import { KALENDER_JAHR, type Kalender, kalenderTag, tuerZustand } from './kalender.js';
+import { KALENDER_JAHR, type Kalender, kalenderTag, mitProbeTag, tuerZustand } from './kalender.js';
 
 /** Stück je Spiel. Keins davon vergeben die Advents-Codes (muenzcodes.ts) — sonst gäbe es es doppelt. */
 export const KALENDER_BELOHNUNG: Readonly<Record<string, string>> = {
@@ -44,7 +44,8 @@ export type BelohnungZustand = 'offen' | 'gewonnen' | 'abgeholt';
 /** Für die Laufzeit: Sieg in einem Spiel mit offenem Türchen → Marke setzen. */
 export function siegMerker(db: Db, kalender: Kalender | undefined) {
   return async (accountId: string, gameId: string): Promise<void> => {
-    if (!KALENDER_BELOHNUNG[gameId] || tuerZustand(kalender, gameId) !== 'offen') return;
+    // Mit dem Probetag des Kontos: Der Sieg kommt aus der Laufzeit, nicht aus einer Anfrage.
+    if (!KALENDER_BELOHNUNG[gameId] || mitProbeTag(accountId, () => tuerZustand(kalender, gameId)) !== 'offen') return;
     await db.insert(s.accountCosmetic).values({ accountId, itemId: siegMarke(gameId) }).onConflictDoNothing();
   };
 }

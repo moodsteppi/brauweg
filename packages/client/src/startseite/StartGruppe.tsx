@@ -282,8 +282,10 @@ export function StartGruppe({
     if (spiel === 'ice-clash') window.location.assign('/ice-clash?schnell=1');
     else if (spiel === 'building') window.location.assign('/broremote?spiel=building');
     else if (KALENDER_SOLO[spiel]) onSolo?.(spiel);
-    else onPick(spiel);
+    else kalenderStart.current(spiel);
   };
+  // Der Start selbst steht weiter unten (braucht Gruppe und Katalog) — hier nur der Griff dorthin.
+  const kalenderStart = useRef<(spiel: string) => void>(onPick);
   const [spieleliste, setSpieleliste] = useState<GameSummary[] | null>(null);
   useEffect(() => {
     let aktiv = true;
@@ -579,6 +581,42 @@ export function StartGruppe({
     } finally {
       setBeschaeftigt(false);
     }
+  };
+
+  /*
+   * „Jetzt spielen" hinter einem Türchen (Tom, 10.12.2026): derselbe Weg wie
+   * der große „Spielen"-Knopf — Modus setzen, über die Gruppe starten, also in
+   * die normale Suche mit Auffüllen. Bis dahin ging es über `onPick` in die
+   * alte Kartenlobby des Spiels: ein anderer Tisch, keine Suche, und für die
+   * Gruppe gar nichts. Die Spielart ist die zuletzt gespielte, sonst die erste,
+   * wie im Blatt „Modus wählen".
+   */
+  kalenderStart.current = (spiel: string): void => {
+    const option = katalog.find((k) => k.spiel === spiel);
+    // Ohne Gruppe vom Server oder mit eigenem Einstieg bleibt der alte Weg.
+    if (!istEcht || !option || option.ziel) return onPick(spiel);
+    if (!ichFuehre) return melde('Starten kann nur, wer die Gruppe führt');
+    if (beschaeftigt) return;
+    setBeschaeftigt(true);
+    void (async () => {
+      try {
+        const liste = await spielartenApi.liste(spiel);
+        const arten = spiel === 'golf' ? liste.spielarten.filter(istNeueSpielart) : bekannteSpielarten(spiel, liste.spielarten);
+        const gemerkt = zuletzt(gedaechtnis, spiel, undefined, arten.map((a) => a.id));
+        const art = arten.find((a) => a.id === gemerkt?.art) ?? arten[0];
+        const wahl: StartWahl = gemerkt && gemerkt.art === art?.id ? gemerkt : { spiel, art: art?.id };
+        try { localStorage.setItem(wahlSchluessel, JSON.stringify(wahl)); } catch { /* Sitzung bleibt spielbar. */ }
+        setModus(wahl);
+        const sicht = await gruppeApi.start(spiel, art?.id ?? null, wahl.config ?? art?.config, auffuellen, true, wahl.sitze, wahl.runden);
+        if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
+        else echt.neu();
+        if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
+      } catch (e) {
+        melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte prüfe die Verbindung.');
+      } finally {
+        setBeschaeftigt(false);
+      }
+    })();
   };
 
   const spielen = (): void => {

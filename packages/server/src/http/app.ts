@@ -127,7 +127,7 @@ import {
 } from '../games/registry.js';
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
-import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
+import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderProbe, kalenderSicht, probeKonten, probeTagAus } from '../kalender.js';
 import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
@@ -737,7 +737,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Getroffen hat es die Mitteilungs-Schalter („Das hat nicht geklappt")
     // und den Mememory-Gurt — jede Route mit `app.put` gehört hierher.
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['content-type', 'authorization'],
+    // `x-kalender-probe`: der Probetag des Kalenders, den nur Staging auswertet (src/kalender.ts).
+    allowedHeaders: ['content-type', 'authorization', 'x-kalender-probe'],
     credentials: false,
     maxAge: 86_400,
   });
@@ -745,6 +746,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Nach CORS, damit die Vorabfrage der App beantwortet ist, bevor hier
   // jemand nach einem Passwort fragt — und vor allen Routen und Dateien.
   zugangsschutz(app, deps.stagingZugang ?? null, istAppHerkunft);
+
+  /*
+   * Probetag des Kalenders (src/kalender.ts): nie in der Produktion. Ohne
+   * `stage` gilt Produktion — wer den Server ohne Angabe baut, bekommt den
+   * Schalter nicht. Als Rueckruf-Haken und mit `run`, nicht `enterWith`: Nur
+   * so gilt der Tag fuer genau diese Anfrage samt allem, was sie anstoesst.
+   */
+  if ((deps.stage ?? 'production') !== 'production') {
+    const mitProbe = (request: FastifyRequest, _reply: FastifyReply, weiter: () => void): void => {
+      const tag = probeTagAus(request.headers['x-kalender-probe']);
+      if (tag === undefined) weiter();
+      else kalenderProbe.run(tag, weiter);
+    };
+    app.addHook('onRequest', mitProbe);
+    // Noch einmal nach dem Rumpf: Der wird ueber Ereignisse des Sockets gelesen,
+    // und die laufen ausserhalb von `run` — bei POST und PUT waere der Tag sonst weg.
+    app.addHook('preValidation', mitProbe);
+  }
 
   /**
    * Ratengrenzen.
@@ -2307,6 +2326,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!sicht.aktiv || !umfang.kalender) return sicht;
     const sitzung = await sessionFromToken(deps.db, sessionToken(request));
     if (!sitzung) return sicht;
+    // Probetag fuer die Laufzeit merken bzw. vergessen (Sieg am Tisch, src/kalender-belohnung.ts).
+    const probe = kalenderProbe.getStore();
+    if (probe === undefined) probeKonten.delete(sitzung.accountId);
+    else probeKonten.set(sitzung.accountId, probe);
     const stand = await belohnungen(deps.db, umfang.kalender, sitzung.accountId);
     return {
       ...sicht,

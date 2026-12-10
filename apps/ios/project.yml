@@ -27,7 +27,8 @@ settings:
   base:
     # 1.2: App Store Connect nimmt 1.0 nicht mehr an, 1.1 ist schon freigegeben
     # (Upload vom 30.11.2026 abgelehnt: „train version 1.0 is closed").
-    MARKETING_VERSION: "1.3"
+    # 1.4: 1.3 ist seit dem 07.12.2026 im App Store, der Zug ist damit zu.
+    MARKETING_VERSION: "1.4"
     # Die echte Buildnummer setzt werkzeug/app/ios-testflight.sh.
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
