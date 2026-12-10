@@ -614,18 +614,20 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe *= 1.0 - 0.1 * smoothstep(1.2, 0.0, v);
       if (glasB && v > 0.3 && v < oben + 0.12) {
         float tr = fract((v - 0.3) / 1.78);
-        bool rahmen = u < 0.09 || u > L - 0.09 || tr < 0.04 || v > oben || abs(u - L * 0.5) < 0.03;
+        // ein Band = zwei Facetten: der Stoß in der Mitte ist der Mittelpfosten
+        bool rahmen = u < 0.06 || u > L - 0.06 || tr < 0.04 || v > oben;
         farbe = rahmen ? vec3(0.22, 0.24, 0.25) : mix(vec3(0.05, 0.07, 0.09), vec3(0.26, 0.31, 0.35), smoothstep(0.0, oben, v));
         rau = rahmen ? 0.5 : 0.08;
         if (!rahmen) leuchten = vec3(1.0, 0.8, 0.55) * uNacht * 0.25;
       }
-      if (klein && abs(u - L * 0.5) < 0.3 && abs(v - sohle) < 0.3) { farbe = abs(u - L * 0.5) < 0.24 && abs(v - sohle) < 0.24 ? vec3(0.07, 0.08, 0.1) : vec3(0.3); rau = 0.1; }
+      if (klein && abs(u - L * 0.5) < 0.21 && abs(v - sohle) < 0.21) { farbe = abs(u - L * 0.5) < 0.17 && abs(v - sohle) < 0.17 ? vec3(0.07, 0.08, 0.1) : vec3(0.3); rau = 0.1; }
     } else if (art == 39.0) {
       // Kegeldach: helle Blechbahnen mit Stoßfugen, vereinzelt dunkle Punkte
       farbe = vec3(0.93, 0.92, 0.88) * (0.95 + 0.05 * rauschen(w * 0.8)); rau = 0.4;
       if (u < 0.025 || u > L - 0.025) farbe *= 0.86;
       vec2 c = floor(w / 0.7);
-      if (h21(c + s * 7.0) > 0.975 && length(fract(w / 0.7) - 0.5) < 0.2) farbe = vec3(0.2);
+      // Foto: verstreute dunkle Punkte wie ein Sternbild, aus der Entfernung noch zu sehen
+      if (h21(c + s * 7.0) > 0.965 && length(fract(w / 0.7) - 0.5) < 0.3) farbe = vec3(0.16);
     } else if (art == 41.0) {
       // Holzlatten (Bänke)
       farbe = vec3(0.42, 0.28, 0.16) * (0.85 + 0.25 * rauschen(vec2(u * 2.0, v * 30.0))); rau = 0.75;
