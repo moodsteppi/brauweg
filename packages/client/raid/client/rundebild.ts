@@ -1,0 +1,297 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/rundebild.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Runde im Bild: Uhr und Phase, Tag/Nacht-Licht, Seuchennebel je Viertel, Lichtsäulen an Ausgängen,
+// Koffer-Leuchtfeuer, Karte (M = groß), Taschenlampe nachts, Wertung am Ende.
+import * as THREE from 'three';
+import { PHASEN, Runde, ZELLE, ZELLEN, ZELLEN_X, AUSZIEHEN, zelleVon } from '../../../raid-kern/src/runde.ts';
+import type { RundeInfo } from '../../../raid-kern/src/protokoll.ts';
+import type { Wegenetz } from '../../../raid-kern/src/wegnetz.ts';
+import { SPIELGEBIET } from '../../../raid-kern/src/welt.ts';
+
+export interface Licht {
+  renderer: THREE.WebGLRenderer; szene: THREE.Scene; sonne: THREE.DirectionalLight; hemi: THREE.HemisphereLight;
+  himmel: Record<string, THREE.IUniform>; himmelMesh: THREE.Object3D; sonneRichtung: THREE.Vector3; nacht: { value: number }; fog: THREE.FogExp2;
+}
+
+const nebelMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  uniforms: { uZeit: { value: 0 }, uNacht: { value: 0 } },
+  vertexShader: `varying vec3 vW; varying float vH; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vH = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform float uZeit; uniform float uNacht; varying vec3 vW; varying float vH;
+    float h(vec2 p){ p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+    float r(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    void main(){
+      vec2 q = vec2(vW.x + vW.z, vW.y) * 0.04 + vec2(uZeit * 0.05, -uZeit * 0.02);
+      float n = 0.55 * r(q) + 0.3 * r(q * 2.3) + 0.15 * r(q * 5.1);
+      float a = pow(1.0 - vH, 1.6) * (0.3 + 0.7 * n);
+      vec3 c = mix(vec3(0.42, 0.62, 0.22), vec3(0.18, 0.32, 0.08), n) * mix(1.0, 0.35, uNacht);
+      gl_FragColor = vec4(c, a * 0.9);
+    }`,
+});
+const ankuendigMat = new THREE.MeshBasicMaterial({ color: 0xe0c040, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide });
+const saeulenMat = (farbe: number) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  uniforms: { uFarbe: { value: new THREE.Color(farbe) }, uStaerke: { value: 1 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uFarbe; uniform float uStaerke; varying vec2 vUv;
+    void main(){ float rand = 1.0 - abs(vUv.x - 0.5) * 2.0; gl_FragColor = vec4(uFarbe * pow(rand, 1.5) * (1.0 - vUv.y) * uStaerke, 1.0); }`,
+});
+
+export class Rundebild {
+  readonly runde: Runde;
+  readonly gruppe = new THREE.Group();
+  private seuche = new Uint8Array(ZELLEN);
+  private nebel: THREE.Mesh[] = [];
+  private saeulen: { m: THREE.Mesh; mat: THREE.ShaderMaterial; ring: THREE.Mesh }[] = [];
+  private koffer = { x: 0, y: 0, traeger: -1, da: false };
+  private kofferSaeule: THREE.Mesh;
+  private offen = 0;
+  private sterne: THREE.Points;
+  private lampe: THREE.SpotLight;
+  private karte: HTMLCanvasElement; private kc: CanvasRenderingContext2D;
+  private strassen: HTMLCanvasElement;
+  private gross = false;
+  private el = (id: string) => document.getElementById(id)!;
+  private bannerZeit = 0;
+  zeigeKarte = true;
+  /** zusätzliche Häuschen auf der Karte (Verstecke) */
+  marken: { x: number; y: number; farbe: string; text: string }[] = [];
+
+  constructor(readonly info: RundeInfo, private licht: Licht, wege: Wegenetz, private hoehe: (x: number, y: number) => number, handy: boolean) {
+    this.runde = new Runde(info.tempo, info.kern, info.ausgaenge, 1);
+    // Nebelkörper je Zelle (nur sichtbar, wenn verseucht)
+    const geo = new THREE.BoxGeometry(ZELLE, 40, ZELLE, 1, 1, 1);
+    // uv.y: 0 unten, 1 oben – Box-UVs sind je Seite, also selbst setzen
+    const pos = geo.attributes.position as THREE.BufferAttribute, uv = geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) uv.setY(i, pos.getY(i) > 0 ? 1 : 0);
+    for (let z = 0; z < ZELLEN; z++) {
+      const m = new THREE.Mesh(geo, nebelMat);
+      const cx = SPIELGEBIET[0] + ((z % ZELLEN_X) + 0.5) * ZELLE, cy = SPIELGEBIET[1] + (Math.floor(z / ZELLEN_X) + 0.5) * ZELLE;
+      m.position.set(cx, hoehe(cx, cy) + 17, -cy);
+      m.visible = false; m.renderOrder = 5;
+      this.nebel.push(m); this.gruppe.add(m);
+    }
+    // Lichtsäulen
+    const saeule = new THREE.CylinderGeometry(2.2, 3.2, 160, 16, 1, true).translate(0, 80, 0);
+    const ringGeo = new THREE.RingGeometry(1, 1.25, 40).rotateX(-Math.PI / 2);
+    for (const a of info.ausgaenge) {
+      const mat = saeulenMat(0x50ff90);
+      const m = new THREE.Mesh(saeule, mat);
+      const z = hoehe(a.x, a.y);
+      m.position.set(a.x, z, -a.y);
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x60ff90, transparent: true, opacity: 0.8 }));
+      ring.scale.setScalar(a.r); ring.position.set(a.x, z + 0.08, -a.y);
+      this.gruppe.add(m, ring);
+      this.saeulen.push({ m, mat, ring });
+    }
+    this.kofferSaeule = new THREE.Mesh(saeule, saeulenMat(0xffd040));
+    this.kofferSaeule.visible = false;
+    this.gruppe.add(this.kofferSaeule);
+    // Sterne für die Nacht
+    const sp: number[] = [];
+    for (let i = 0; i < 2200; i++) {
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.95);
+      sp.push(Math.sin(ph) * Math.cos(th) * 3000, Math.cos(ph) * 3000, Math.sin(ph) * Math.sin(th) * 3000);
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    this.sterne = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.gruppe.add(this.sterne);
+    licht.szene.background = new THREE.Color(0x070a12);
+    // Taschenlampe
+    this.lampe = new THREE.SpotLight(0xfff2dd, 0, 38, 0.42, 0.45, 1.4);
+    this.lampe.castShadow = !handy;
+    this.lampe.shadow.mapSize.set(512, 512);
+    this.gruppe.add(this.lampe, this.lampe.target);
+    // Karte: Straßen einmal vorzeichnen
+    this.karte = this.el('karte') as HTMLCanvasElement;
+    this.kc = this.karte.getContext('2d')!;
+    this.strassen = document.createElement('canvas');
+    this.strassen.width = this.strassen.height = 600;
+    const s = this.strassen.getContext('2d')!;
+    s.fillStyle = '#1c2024'; s.fillRect(0, 0, 600, 600);
+    s.strokeStyle = '#6b7178'; s.lineWidth = 1.2; s.beginPath();
+    const k = 600 / (SPIELGEBIET[2] - SPIELGEBIET[0]);
+    for (let a = 0; a < wege.anzahl; a++) for (const b of wege.nachbarn[a]) {
+      if (b < a) continue;
+      s.moveTo((wege.x[a] - SPIELGEBIET[0]) * k, (SPIELGEBIET[3] - wege.y[a]) * k);
+      s.lineTo((wege.x[b] - SPIELGEBIET[0]) * k, (SPIELGEBIET[3] - wege.y[b]) * k);
+    }
+    s.stroke();
+    addEventListener('keydown', (e) => { if (e.code === 'KeyM') { this.gross = !this.gross; this.karte.classList.toggle('gross', this.gross); } });
+    this.karte.addEventListener('click', () => { this.gross = !this.gross; this.karte.classList.toggle('gross', this.gross); });
+    this.el('uhr').style.display = 'block';
+    this.karte.style.display = 'block';
+  }
+
+  stand(r: (number | string)[]) {
+    this.runde.zeit = r[0] as number;
+    const s = r[1] as string;
+    for (let i = 0; i < ZELLEN; i++) this.seuche[i] = s.charCodeAt(i) - 48;
+    this.koffer = { x: r[2] as number, y: r[3] as number, traeger: r[4] as number, da: r[6] === 1 };
+    this.offen = r[5] as number;
+  }
+
+  /** Ereignisse der Runde; gibt Text für die Meldung zurück */
+  ereignis(e: (string | number)[], ichId: number, namen: (id: number) => string): string | null {
+    switch (e[0]) {
+      case 'phase': {
+        const p = PHASEN[e[1] as number];
+        const zusatz = ['Plündern, solange es hell ist.', 'Die Toten werden unruhig. Licht an.', 'Die Seuche breitet sich aus. Achte auf die Karte.',
+          'Letzte Nacht. Haltet euch bereit.', 'Ausgänge offen! Rein in den grünen Kreis.'][e[1] as number];
+        this.banner(p.name, zusatz);
+        return null;
+      }
+      case 'faehrte': {
+        this.faehrte = String(e[2]).split(';').filter(Boolean).map((p) => { const [x, y] = p.split(',').map(Number); return { x, y }; });
+        this.faehrteZeit = 12;
+        return e[1] === this.meinTeam ? 'Ihr führt – alle sehen euch kurz auf der Karte!' : `Fährte: das führende Team (${e[3]} Punkte) ist auf der Karte`;
+      }
+      case 'koffer': this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
+      case 'raus': return e[1] === ichId ? null : `${namen(e[1] as number)} ist raus (${e[2]} Punkte)`;
+      case 'ende': this.ende(JSON.parse(e[1] as string), ichId); return null;
+    }
+    return null;
+  }
+
+  private banner(titel: string, text: string) {
+    const b = this.el('banner');
+    b.innerHTML = `<b>${titel}</b><span>${text}</span>`;
+    b.style.opacity = '1';
+    this.bannerZeit = 5;
+  }
+
+  private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[], _ichId: number) {
+    const e = this.el('ende');
+    e.innerHTML = `<h1>Runde vorbei</h1><table>${w.map((t, i) => `<tr class="${t.namen.some((n) => n.startsWith(this.meinName)) ? 'ich' : ''}"><td>${i + 1}.</td><td>${t.namen.join(', ')}</td><td>${t.gerettet} raus</td><td><b>${t.punkte}</b></td></tr>`).join('')}</table><small>Gezählt wird nur, was lebend rausgebracht wurde.</small><button id="nochmal">Neue Runde</button>`;
+    e.style.display = 'flex';
+    this.el('nochmal').onclick = () => location.reload();
+  }
+  meinName = '';
+  meinTeam = -1;
+  private faehrte: { x: number; y: number }[] = [];
+  private faehrteZeit = 0;
+
+  /** Licht nach Tageszeit; jeden Frame */
+  zeichnen(dt: number, ix: number, iy: number, iz: number, gier: number, neig: number, meinTeam: { x: number; y: number }[], drinnen: boolean) {
+    const r = this.runde, L = this.licht;
+    nebelMat.uniforms.uZeit.value += dt;
+    if (this.faehrteZeit > 0) this.faehrteZeit -= dt;
+    const d = r.dunkel;
+    nebelMat.uniforms.uNacht.value = d;
+    L.nacht.value = d;
+    // Sonne läuft mit der Uhr, nachts Mond
+    const u = r.uhr;
+    const tag = u > 6 && u < 20;
+    const hoeheGrad = tag ? Math.max(4, Math.sin(((u - 6) / 14) * Math.PI) * 52) : 38;
+    const richtung = tag ? 90 + ((u - 6) / 14) * 180 : 200;
+    L.sonneRichtung.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - hoeheGrad), THREE.MathUtils.degToRad(richtung));
+    // Himmel: echte Sonnenhöhe (nachts unter dem Horizont), das Licht kommt dann vom Mond
+    const sonnenGrad = Math.sin(((u - 6) / 14) * Math.PI) * 52 - (tag ? 0 : 14);
+    L.himmel.sunPosition.value.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - Math.max(-12, sonnenGrad)), THREE.MathUtils.degToRad(tag ? richtung : 270));
+    L.szene.environmentIntensity = THREE.MathUtils.lerp(0.06, 0.015, d);
+    L.himmelMesh.visible = d < 0.8;
+    (this.sterne.material as THREE.PointsMaterial).opacity = Math.max(0, (d - 0.5) * 2);
+    this.sterne.position.set(ix, 0, -iy);
+    L.sonne.intensity = THREE.MathUtils.lerp(3.6, 0.22, d);
+    L.sonne.color.setHex(d > 0.5 ? 0x9fb4ff : 0xffeccc).lerp(new THREE.Color(0xff9a5a), Math.max(0, 1 - Math.abs(d - 0.45) * 3) * 0.6);
+    L.hemi.intensity = THREE.MathUtils.lerp(0.62, 0.08, d);
+    L.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.56, 0.62, d);
+    L.himmel.rayleigh.value = THREE.MathUtils.lerp(1.4, 0.15, d);
+    L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d);
+    // in der Seuche: grüner, dichter Dunst
+    const zi = zelleVon(ix, iy);
+    const inSeuche = zi < 0 || this.seuche[zi] === 2;
+    const ziel = new THREE.Color(inSeuche ? 0x6f8a46 : 0xcdd6de).lerp(new THREE.Color(0x0a0d14), d * (inSeuche ? 0.6 : 0.92));
+    L.fog.color.lerp(ziel, Math.min(1, dt * 2));
+    const dichte = (inSeuche ? 0.012 : 0.0009 + d * 0.004);
+    L.fog.density += (dichte - L.fog.density) * Math.min(1, dt * 2);
+    this.el('seuche').style.opacity = inSeuche ? '1' : '0';
+    // Taschenlampe nachts (und drinnen bei Dämmerung)
+    const an = Math.max(d, drinnen ? d * 1.5 : 0);
+    this.lampe.intensity = an > 0.2 ? 60 * Math.min(1, an) : 0;
+    if (this.lampe.intensity > 0) {
+      const fx = Math.sin(gier) * Math.cos(neig), fy = Math.cos(gier) * Math.cos(neig), fz = -Math.sin(neig);
+      this.lampe.position.set(ix + Math.cos(gier) * 0.3, iz + 1.35, -(iy - Math.sin(gier) * 0.3));
+      this.lampe.target.position.set(ix + fx * 10, iz + 1.35 + fz * 10, -(iy + fy * 10));
+    }
+    // Nebel und Ankündigung
+    for (let z = 0; z < ZELLEN; z++) {
+      const m = this.nebel[z];
+      const s = this.seuche[z];
+      m.visible = s > 0;
+      m.material = s === 2 ? nebelMat : ankuendigMat;
+      if (s === 1) ankuendigMat.opacity = 0.12 + 0.1 * Math.sin(nebelMat.uniforms.uZeit.value * 4);
+    }
+    // Ausgänge
+    this.saeulen.forEach((s, i) => {
+      const auf = (this.offen >> i) & 1;
+      s.mat.uniforms.uFarbe.value.setHex(auf ? 0x50ff90 : 0x606870);
+      s.mat.uniforms.uStaerke.value = auf ? 1 : 0.25;
+      (s.ring.material as THREE.MeshBasicMaterial).color.setHex(auf ? 0x60ff90 : 0x707880);
+    });
+    // Koffer: Leuchtfeuer, sobald er da ist
+    this.kofferSaeule.visible = this.koffer.da && (this.koffer.x !== 0 || this.koffer.y !== 0);
+    if (this.kofferSaeule.visible) this.kofferSaeule.position.set(this.koffer.x, this.hoehe(this.koffer.x, this.koffer.y), -this.koffer.y);
+    // Uhr
+    const p = Math.min(r.phase, PHASEN.length - 1);
+    const hh = Math.floor(u), mm = Math.floor((u - hh) * 60);
+    const rest = Math.max(0, r.restPhase), rm = Math.floor(rest / 60), rs = Math.floor(rest % 60);
+    this.el('uhr').innerHTML = `<b>${PHASEN[p].name}</b> · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Uhr<span>${p === PHASEN.length - 1 ? 'Ende in' : 'noch'} ${rm}:${String(rs).padStart(2, '0')}</span>`;
+    if (this.bannerZeit > 0) { this.bannerZeit -= dt; if (this.bannerZeit <= 0) this.el('banner').style.opacity = '0'; }
+    // Fortschritt im Ausgang
+    let imAusgang = -1;
+    this.info.ausgaenge.forEach((a, i) => { if (((this.offen >> i) & 1) && Math.hypot(a.x - ix, a.y - iy) < a.r) imAusgang = i; });
+    this.ausziehen = imAusgang >= 0 ? this.ausziehen + dt : 0;
+    const ab = this.el('ausziehen');
+    if (imAusgang >= 0) {
+      ab.style.display = 'block';
+      ab.innerHTML = `${this.info.ausgaenge[imAusgang].name} – stehen bleiben<div><i style="width:${Math.min(100, (this.ausziehen / AUSZIEHEN) * 100)}%"></i></div>`;
+    } else ab.style.display = 'none';
+    if (this.zeigeKarte) this.karteMalen(ix, iy, gier, meinTeam);
+  }
+  private ausziehen = 0;
+
+  private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number }[]) {
+    const g = this.gross ? 600 : 200;
+    if (this.karte.width !== g) { this.karte.width = g; this.karte.height = g; }
+    const c = this.kc, k = g / (SPIELGEBIET[2] - SPIELGEBIET[0]);
+    const X = (x: number) => (x - SPIELGEBIET[0]) * k, Y = (y: number) => (SPIELGEBIET[3] - y) * k;
+    c.drawImage(this.strassen, 0, 0, g, g);
+    const zg = ZELLE * k;
+    for (let z = 0; z < ZELLEN; z++) {
+      const s = this.seuche[z];
+      if (!s) continue;
+      const x = (z % ZELLEN_X) * zg, y = g - (Math.floor(z / ZELLEN_X) + 1) * zg;
+      c.fillStyle = s === 2 ? 'rgba(120,200,60,0.38)' : 'rgba(230,200,60,0.22)';
+      c.fillRect(x, y, zg, zg);
+    }
+    c.font = `${this.gross ? 13 : 10}px system-ui`; c.textAlign = 'center';
+    this.info.ausgaenge.forEach((a, i) => {
+      const auf = (this.offen >> i) & 1;
+      c.fillStyle = auf ? '#50ff90' : '#8a9096';
+      c.beginPath(); c.arc(X(a.x), Y(a.y), this.gross ? 7 : 4, 0, 7); c.fill();
+      if (this.gross || auf) { c.fillStyle = '#fff'; c.fillText(a.kurz, X(a.x), Y(a.y) - (this.gross ? 10 : 6)); }
+    });
+    for (const m of this.marken) {
+      const s = this.gross ? 7 : 4.5;
+      c.fillStyle = m.farbe; c.strokeStyle = '#000'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(X(m.x), Y(m.y) - s * 1.3); c.lineTo(X(m.x) + s, Y(m.y) - s * 0.3); c.lineTo(X(m.x) + s, Y(m.y) + s); c.lineTo(X(m.x) - s, Y(m.y) + s); c.lineTo(X(m.x) - s, Y(m.y) - s * 0.3); c.closePath(); c.fill(); c.stroke();
+      if (this.gross && m.text) { c.fillStyle = '#fff'; c.fillText(m.text, X(m.x), Y(m.y) - s * 1.6); }
+    }
+    if (this.faehrteZeit > 0) {
+      const puls = 0.5 + 0.5 * Math.sin(this.faehrteZeit * 8);
+      c.strokeStyle = `rgba(255,70,60,${0.5 + 0.5 * puls})`; c.fillStyle = 'rgba(255,70,60,0.85)'; c.lineWidth = 2;
+      for (const p of this.faehrte) {
+        c.beginPath(); c.arc(X(p.x), Y(p.y), 3.5, 0, 7); c.fill();
+        c.beginPath(); c.arc(X(p.x), Y(p.y), 6 + puls * (this.gross ? 10 : 5), 0, 7); c.stroke();
+      }
+    }
+    if (this.koffer.da) { c.fillStyle = '#ffd040'; c.fillRect(X(this.koffer.x) - 3, Y(this.koffer.y) - 3, 6, 6); }
+    c.fillStyle = '#6cb8ff';
+    for (const t of team) { c.beginPath(); c.arc(X(t.x), Y(t.y), 3, 0, 7); c.fill(); }
+    // ich als Pfeil
+    c.save(); c.translate(X(ix), Y(iy)); c.rotate(gier);
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5); c.lineTo(0, 2); c.lineTo(-5, 5); c.closePath(); c.stroke(); c.fill();
+    c.restore();
+  }
+}

@@ -1,0 +1,96 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/netz.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Verbindung zur Runde: online über WebSocket oder offline mit lokalem Raum (gleicher Code wie der Server).
+import { Raum } from '../../../raid-kern/src/raum.ts';
+import type { AnClient, AnServer, Eingabe, Modus, RundeInfo, SpielerZeile, Steckbrief, VersteckZeile, ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
+import { sicht, type DingZeile, type InventarSicht } from '../../../raid-kern/src/kampf.ts';
+
+export interface Stand { tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; e?: (string | number)[][]; inv?: InventarSicht; zeit: number; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][] }
+
+export interface Sitzung {
+  ichId: number;
+  team: number;
+  steckbriefe: Map<number, Steckbrief>;
+  /** Gegenstände in der Welt beim Beitreten */
+  dinge: DingZeile[];
+  /** Ablauf der Runde (null = freies Spiel) */
+  runde: RundeInfo | null;
+  /** eine Eingabe je Takt */
+  senden(e: Eingabe): void;
+  /** offline: Raum einen Takt weiterrechnen */
+  takt(): void;
+  aufStand: (s: Stand) => void;
+  online: boolean;
+  bereit: Promise<void>;
+}
+
+export class OfflineSitzung implements Sitzung {
+  ichId = 0; team = 0; online = false;
+  steckbriefe = new Map<number, Steckbrief>();
+  dinge: DingZeile[] = [];
+  runde: RundeInfo | null = null;
+  private invVersion = -1;
+  private vVersion = -1;
+  aufStand: (s: Stand) => void = () => {};
+  bereit: Promise<void>;
+  constructor(readonly raum: Raum, name: string, skin: string, bots = true) {
+    const ich = raum.beitreten(name, skin)!;
+    this.ichId = ich.id; this.team = ich.team;
+    if (bots) raum.auffuellen();
+    for (const s of raum.steckbriefe()) this.steckbriefe.set(s.id, s);
+    this.dinge = raum.dingZeilen();
+    this.runde = raum.rundeInfo();
+    this.bereit = Promise.resolve();
+  }
+  senden(e: Eingabe) { this.raum.eingabe(this.ichId, [e]); }
+  takt() {
+    this.raum.schritt();
+    const ich = this.raum.teilnehmer.get(this.ichId);
+    const inv = ich && ich.inv.version !== this.invVersion ? ((this.invVersion = ich.inv.version), { ...sicht(ich.inv), lager: this.raum.lagerVon(ich.team) }) : undefined;
+    const vneu = this.vVersion !== this.raum.versteckVersion;
+    this.vVersion = this.raum.versteckVersion;
+    this.aufStand({ tick: this.raum.tick, ack: ich?.ack ?? 0, s: this.raum.zeilen(), z: this.raum.zombieZeilen(this.ichId), e: this.raum.ereignisse, inv, zeit: performance.now(), r: this.raum.rundeZeile(),
+      v: vneu ? this.raum.versteckZeilen(this.team) : undefined, b: vneu ? this.raum.barrikaden() : undefined });
+  }
+}
+
+export class OnlineSitzung implements Sitzung {
+  ichId = -1; team = 0; online = true;
+  steckbriefe = new Map<number, Steckbrief>();
+  dinge: DingZeile[] = [];
+  runde: RundeInfo | null = null;
+  aufStand: (s: Stand) => void = () => {};
+  aufAenderung: () => void = () => {};
+  /** Server hat eine neue Runde begonnen */
+  aufNeu: () => void = () => {};
+  private begruesst = false;
+  bereit: Promise<void>;
+  private ws: WebSocket;
+  private puffer: Eingabe[] = [];
+
+  constructor(url: string, name: string, skin: string, modus: Modus) {
+    this.ws = new WebSocket(url);
+    this.bereit = new Promise((ok, fehl) => {
+      this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus });
+      this.ws.onerror = () => fehl(new Error('Server nicht erreichbar'));
+      this.ws.onmessage = (m) => {
+        const n = JSON.parse(m.data as string) as AnClient;
+        if (n.t === 'willkommen') {
+          if (this.begruesst) { this.aufNeu(); return; }
+          this.begruesst = true;
+          this.runde = n.runde ?? null;
+          this.ichId = n.id; this.team = n.team;
+          for (const s of n.spieler) this.steckbriefe.set(s.id, s);
+          this.dinge = n.dinge;
+          ok();
+        } else if (n.t === 'dazu') { this.steckbriefe.set(n.s.id, n.s); this.aufAenderung(); }
+        else if (n.t === 'weg') { this.steckbriefe.delete(n.id); this.aufAenderung(); }
+        else if (n.t === 'stand') this.aufStand({ tick: n.tick, ack: n.ack, s: n.s, z: n.z, e: n.ereignisse as (string | number)[][] | undefined, inv: n.inv, zeit: performance.now(), r: n.r, v: n.v, b: n.b });
+      };
+    });
+  }
+  private schicke(n: AnServer) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(n)); }
+  senden(e: Eingabe) { this.puffer.push(e); }
+  takt() {
+    if (this.puffer.length) { this.schicke({ t: 'ein', e: this.puffer }); this.puffer = []; }
+  }
+}

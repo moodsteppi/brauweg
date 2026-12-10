@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Göttingen Raid</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #hud { position: fixed; right: 10px; top: 8px; font-size: 12px; color: #fffc; text-shadow: 0 0 3px #000; }
+  #ort { position: fixed; left: 16px; top: 12px; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000a; letter-spacing: .02em; }
+  #quelle { position: fixed; right: 8px; bottom: 6px; font-size: 10px; color: #fff9; text-shadow: 0 0 3px #000; }
+  #fadenkreuz { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; opacity: .8; }
+  .knopf { display: none; position: fixed; width: 64px; height: 64px; border-radius: 50%; background: #fff3; border: 2px solid #fff8; color: #fff; font-size: 13px; align-items: center; justify-content: center; }
+  body.touch .knopf { display: flex; }
+  .knopf.gross { width: 74px; height: 74px; font-size: 14px; font-weight: 700; }
+  .knopf.klein { width: 48px; height: 48px; font-size: 11px; }
+  body.touch .knopf.nur-versteck { display: none; }
+  body.touch.im-versteck .knopf.nur-versteck { display: flex; background: #c8915a66; }
+  body.touch #hud { display: none; }
+  body.touch #ort { font-size: 16px; top: 8px; left: 12px; }
+  body.touch #leben { top: 32px; left: 12px; width: 140px; height: 8px; }
+  body.touch #waffe { left: 12px; top: 46px; right: auto; bottom: auto; text-align: left; }
+  body.touch #waffe-name { font-size: 12px; }
+  body.touch #waffe-muni { font-size: 22px; }
+  body.touch #taschen { font-size: 11px; margin-top: 3px; }
+  body.touch #uhr { top: 6px; font-size: 13px; padding: 3px 10px; }
+  body.touch #banner b { font-size: 28px; }
+  body.touch #banner span { font-size: 13px; }
+  body.touch #banner { top: 20%; max-width: 70vw; }
+  body.touch #hinweis { top: 62%; font-size: 13px; }
+  body.touch #versteck { left: 12px; right: auto; top: 118px; width: 230px; max-height: calc(100vh - 130px); overflow-y: auto; font-size: 11px; padding: 8px 10px; }
+  body.touch #versteck h3 { font-size: 13px; margin-bottom: 4px; }
+  body.touch #versteck .ab small, body.touch #versteck .tipp { display: none; }
+  body.touch #versteck .ab { padding: 6px 0; }
+  #versteck .ab[data-bau] { cursor: pointer; }
+  #versteck .ab[data-bau]:active { background: #fff2; }
+  body.touch #quelle { font-size: 8px; }
+  #leben { position: fixed; left: 16px; top: 46px; width: 180px; height: 10px; background: #0007; border-radius: 5px; overflow: hidden; }
+  #leben-wert { height: 100%; width: 100%; background: #6fd36f; transition: width .2s; }
+  #rot { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #b00000 100%); }
+  #tot { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #300a; color: #fff; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; }
+  #tot small { font-size: 16px; font-weight: 400; margin-top: 8px; }
+  #waffe { position: fixed; right: 18px; bottom: 34px; text-align: right; color: #fff; text-shadow: 0 1px 4px #000c; }
+  #waffe-name { font-size: 15px; font-weight: 700; letter-spacing: .03em; opacity: .9; }
+  #waffe-muni { font-size: 34px; font-weight: 800; line-height: 1; margin-top: 2px; }
+  #waffe-muni small { font-size: 16px; font-weight: 600; opacity: .7; }
+  #taschen { font-size: 13px; margin-top: 6px; opacity: .9; }
+  #taschen b { display: inline-block; min-width: 14px; }
+  #hinweis { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #000a; color: #fff; font-size: 15px; display: none; white-space: nowrap; }
+  #hinweis kbd { display: inline-block; padding: 1px 7px; margin-right: 6px; border-radius: 4px; background: #fff; color: #111; font: 700 13px system-ui; }
+  #meldung { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity .4s; pointer-events: none; text-align: center; }
+  #balken { position: fixed; left: 50%; top: 54%; width: 120px; height: 6px; margin-left: -60px; background: #0008; border-radius: 3px; overflow: hidden; display: none; }
+  #balken div { height: 100%; width: 0; background: #fff; }
+  #trefferkreuz { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; opacity: 0; pointer-events: none; }
+  #trefferkreuz::before, #trefferkreuz::after { content: ''; position: absolute; left: 10px; top: -2px; width: 2px; height: 26px; background: currentColor; }
+  #trefferkreuz::before { transform: rotate(45deg); } #trefferkreuz::after { transform: rotate(-45deg); }
+  #hilfe { position: fixed; left: 16px; bottom: 12px; font-size: 12px; color: #fffb; text-shadow: 0 0 3px #000; }
+  body.touch #hilfe { display: none; }
+  #versteck { position: fixed; right: 14px; top: 250px; width: 270px; padding: 10px 12px; border-radius: 10px; background: #0b0f14d8; color: #e8edf2; font: 13px system-ui; display: none; }
+  #versteck h3 { margin: 0 0 6px; font-size: 16px; }
+  #versteck p { margin: 6px 0; }
+  #versteck .hp { height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
+  #versteck .hp i { display: block; height: 100%; background: #c8915a; }
+  #versteck .ab { padding: 5px 0; border-top: 1px solid #fff2; }
+  #versteck .ab span { color: #f0c870; font-size: 12px; }
+  #versteck .ab small { display: block; color: #9aa6b2; margin-left: 26px; }
+  #versteck .ab.fertig b { color: #7fe08a; }
+  #versteck .tipp { color: #9aa6b2; font-size: 12px; }
+  #versteck .tipp-touch { display: none; color: #9aa6b2; }
+  body.touch #versteck .tipp-touch { display: block; }
+  #versteck kbd { display: inline-block; min-width: 14px; padding: 0 4px; margin-right: 6px; border-radius: 3px; background: #fff; color: #111; font: 700 11px system-ui; text-align: center; }
+  #uhr { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 14px; border-radius: 16px; background: #000a; color: #fff; font-size: 15px; display: none; white-space: nowrap; text-align: center; }
+  #uhr span { display: block; font-size: 11px; opacity: .75; }
+  #karte { position: fixed; right: 12px; top: 28px; width: 200px; height: 200px; border-radius: 8px; border: 2px solid #fff4; display: none; cursor: pointer; }
+  #karte.gross { width: min(80vh, 600px); height: min(80vh, 600px); right: 50%; top: 50%; transform: translate(50%, -50%); z-index: 5; }
+  body.touch #karte { width: 118px; height: 118px; top: 8px; right: 8px; }
+  #banner { position: fixed; left: 50%; top: 26%; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #banner b { display: block; font-size: 46px; letter-spacing: .04em; }
+  #banner span { font-size: 17px; }
+  #seuche { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1s; background: radial-gradient(ellipse at center, transparent 40%, #4a7a10aa 100%); }
+  #ausziehen { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); color: #bfffd0; font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px #000; display: none; text-align: center; }
+  #ausziehen div { width: 220px; height: 8px; margin: 6px auto 0; background: #0008; border-radius: 4px; overflow: hidden; }
+  #ausziehen i { display: block; height: 100%; background: #50ff90; }
+  #ende { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000c; color: #fff; z-index: 10; }
+  #ende h1 { font-size: 44px; margin: 0 0 18px; }
+  #ende table { border-collapse: collapse; font-size: 16px; min-width: 520px; }
+  #ende td { padding: 6px 12px; border-bottom: 1px solid #fff2; }
+  #ende tr.ich td { color: #ffd76a; }
+  #ende small { margin-top: 14px; opacity: .7; }
+  #ende button { margin-top: 18px; font: 700 18px system-ui; padding: 10px 26px; border-radius: 10px; border: 0; background: #50ff90; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="ort"></div>
+<div id="hud"></div>
+<div id="leben"><div id="leben-wert"></div></div>
+<div id="rot"></div>
+<div id="tot">Erwischt!<small>Gleich geht es am Teamstart weiter …</small></div>
+<div id="fadenkreuz"></div>
+<div id="trefferkreuz"></div>
+<div id="balken"><div></div></div>
+<div id="hinweis"></div>
+<div id="versteck"></div>
+<div id="meldung"></div>
+<div id="uhr"></div>
+<canvas id="karte"></canvas>
+<div id="banner"></div>
+<div id="seuche"></div>
+<div id="ausziehen"></div>
+<div id="ende"></div>
+<div id="waffe"><div id="waffe-name">Fäuste</div><div id="waffe-muni"></div><div id="taschen"></div></div>
+<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben · Q Waffe · R nachladen · H heilen · M Karte · Controller geht auch</div>
+<div class="knopf" data-knopf="springen" style="right: 20px; bottom: 24px">Hops</div>
+<div class="knopf gross" data-knopf="schiessen" style="right: 96px; bottom: 60px">Feuer</div>
+<div class="knopf" data-knopf="nutzen" style="right: 20px; bottom: 100px; width: 56px; height: 56px">Nutzen</div>
+<div class="knopf klein" data-knopf="wechseln" style="right: 184px; bottom: 18px">Waffe</div>
+<div class="knopf klein" data-knopf="nachladen" style="right: 112px; bottom: 148px">Laden</div>
+<div class="knopf klein" data-knopf="heilen" style="right: 180px; bottom: 96px">Heilen</div>
+<div class="knopf klein nur-versteck" data-knopf="lager" style="right: 24px; bottom: 166px">Lager</div>
+<div id="quelle">Geobasisdaten: © LGLN (2025), dl-de/by-2-0 · © OpenStreetMap-Mitwirkende (ODbL)</div>
+<script type="module" src="./client/haupt.ts"></script>
+</body>
+</html>

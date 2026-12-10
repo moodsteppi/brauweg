@@ -1,0 +1,955 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/raum.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Eine Runde mit bis zu 24 Plätzen: Spieler, Bots, Teams. Läuft auf dem Server und offline im Client.
+import { bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
+import type { Grundrisse } from './kollision.js';
+import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
+import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
+import {
+  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
+} from './kampf.js';
+import { Z } from './zombies.js';
+import type { Wegenetz } from './wegnetz.js';
+import { Horde, type Beute } from './zombies.js';
+import { SPIELGEBIET } from './welt.js';
+import { AUSGAENGE, AUSZIEHEN, PHASEN, Runde, SEUCHE_SCHADEN, ZELLEN_X, type Ausgang, zelleVon, zellenMitte } from './runde.js';
+import { RUCKSACK, rucksackWert } from './kampf.js';
+
+export interface Teilnehmer extends Steckbrief {
+  k: Koerper;
+  absicht: Absicht;
+  warteschlange: Eingabe[];
+  ack: number;
+  leben: number;
+  /** Bot: aktueller und vorheriger Wegknoten */
+  ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number };
+  /** Bot durchsucht ein Haus: Punkte der Reihe nach, zuletzt wieder hinaus */
+  besuch?: { punkte: { x: number; y: number; nehmen: boolean }[]; i: number; zeit: number; mx: number; my: number; haenger: number; haus: number };
+  /** Bot unterwegs zum eigenen Versteck */
+  heim?: { zweck: 'lagern' | 'nacht' | 'holen'; knoten: number[]; i: number; innen: number; zeit: number };
+  besucht?: Set<number>;
+  /** Spur für Zombies, die den Sichtkontakt verloren haben */
+  spur: { x: number; y: number }[];
+  /** tot bis zu diesem Takt (dann neu am Start) */
+  totBis: number;
+  inv: Inventar;
+  /** Tasten im letzten Takt (für Flanken) */
+  alt: { nutzen: boolean; wechseln: boolean; nachladen: boolean; heilen: boolean; lager: boolean };
+  altBauen?: number;
+  /** Bot: wann zuletzt nach Beute geschaut */
+  sucheBeute?: number;
+  erledigt: number;
+  /** Runde: ausgezogen (gerettet), Sekunden im Ausgang, Bot-Route zum Ausgang */
+  draussen?: boolean; rausZeit?: number; route?: { knoten: number[]; i: number; ausgang: number };
+  /** Punkte beim Ausziehen */
+  gerettet?: number;
+}
+
+export interface Versteck { team: number; haus: number; lager: Art[]; hp: number; hpMax: number; ausbau: number }
+export const LAGER_MAX = 30, BARRIKADE_HP = 300, BRETTER_JE = 2;
+
+export interface Wertung { team: number; punkte: number; gerettet: number; namen: string[] }
+
+const BOTNAMEN = ['Bot 1', 'Bot 2', 'Bot 3', 'Bot 4', 'Bot 5', 'Bot 6', 'Bot 7', 'Bot 8', 'Bot 9', 'Bot 10', 'Bot 11', 'Bot 12',
+  'Bot 13', 'Bot 14', 'Bot 15', 'Bot 16', 'Bot 17', 'Bot 18', 'Bot 19', 'Bot 20', 'Bot 21', 'Bot 22', 'Bot 23', 'Bot 24'];
+const RUHE: Absicht = { vor: 0, seit: 0, rennen: false, springen: false, blick: 0 };
+
+export class Raum {
+  readonly teilnehmer = new Map<number, Teilnehmer>();
+  tick = 0;
+  private naechsteId = 1;
+  private saat = 12345;
+  readonly horde: Horde;
+  readonly dinge = new Map<number, Ding>();
+  private naechstesDing = 1;
+  /** Raster 8 m für Dinge */
+  private dingRaster = new Map<number, Set<number>>();
+  /** Ereignisse dieses Takts an alle: [art, ...] */
+  ereignisse: (string | number)[][] = [];
+  /** Ablauf mit Tag/Nacht, Seuche und Ausgängen; null = freies Spiel (Tot = neu am Start) */
+  runde: Runde | null = null;
+  ende: Wertung[] | null = null;
+  private phaseAlt = -1;
+  private kofferDa = false;
+  private menschenWaren = false;
+  /** Verstecke je Team */
+  readonly verstecke = new Map<number, Versteck>();
+  /** aufgegebene Verstecke (Seuche): Lager liegt noch da, für jeden zu holen */
+  readonly verlassene: Versteck[] = [];
+  /** zählt hoch, wenn sich Verstecke ändern (für das Senden) */
+  versteckVersion = 0;
+
+  constructor(
+    readonly modus: Modus,
+    private welt: Grundrisse,
+    private hoehe: (x: number, y: number) => number,
+    private wege: Wegenetz,
+    readonly start = { x: -127, y: 498, streuung: 120 },
+    zombieAnzahl = 600,
+    orte: Ort[] = [],
+    private haeuser?: HausQuelle,
+  ) {
+    wege.pruefen((ax, ay, bx, by) => welt.strahl(ax, ay, bx, by, hoehe(ax, ay) + 1) >= 0.999 && welt.strahl(bx, by, ax, ay, hoehe(bx, by) + 1) >= 0.999);
+    // ein Teil der Zombies wartet in Häusern
+    const innen: { x: number; y: number }[] = [];
+    if (haeuser) for (let h = 0; h < haeuser.anzahl; h += 3) { const p = haeuser.einrichtung(h).plaetze[0]; if (p) innen.push(p); }
+    this.horde = new Horde(welt, hoehe, wege, () => this.zufall(), zombieAnzahl, SPIELGEBIET, innen);
+    if (haeuser) {
+      for (const d of beuteInHaeusern(haeuser, this.zufall, 1)) this.dingDazu(d, false);
+      for (const d of beuteVerteilen([], welt, wege, hoehe, this.zufall, SPIELGEBIET, 380)) this.dingDazu(d, false);
+    } else for (const d of beuteVerteilen(orte, welt, wege, hoehe, this.zufall, SPIELGEBIET, orte.length ? 650 : 0)) this.dingDazu(d, false);
+  }
+
+  /** Runde starten: Ausgänge auf den Weg setzen, Kern in der Stadtmitte auswürfeln. tempo < 1 = kürzere Runde */
+  rundeStarten(tempo = 1) {
+    const aus: Ausgang[] = AUSGAENGE.map((a) => {
+      const k = this.wege.naechster(a.x, a.y);
+      return k >= 0 ? { ...a, x: this.wege.x[k], y: this.wege.y[k] } : { ...a };
+    });
+    const kern = (2 + Math.floor(this.zufall() * 4)) + (2 + Math.floor(this.zufall() * 4)) * ZELLEN_X;
+    this.runde = new Runde(tempo, kern, aus, Math.floor(this.zufall() * 1e9));
+    for (const t of this.teilnehmer.values()) t.totBis = 0;
+  }
+
+  /** Was der Client zur Runde braucht: Zeit, Seuche, Koffer, offene Ausgänge */
+  rundeZeile(): (number | string)[] | undefined {
+    const r = this.runde;
+    if (!r) return undefined;
+    let kx = 0, ky = 0, traeger = -1;
+    for (const d of this.dinge.values()) if (d.art === 'koffer') { kx = d.x; ky = d.y; }
+    for (const t of this.teilnehmer.values()) if (t.leben > 0 && !t.draussen && t.inv.rucksack.includes('koffer')) { kx = t.k.x; ky = t.k.y; traeger = t.id; }
+    return [Math.round(r.zeit * 10) / 10, Array.from(r.seuche()).join(''), Math.round(kx), Math.round(ky), traeger, r.offenBits(), this.kofferDa ? 1 : 0];
+  }
+  rundeInfo() {
+    const r = this.runde;
+    return r ? { tempo: r.tempo, kern: r.kern, ausgaenge: r.ausgaenge, folge: r.folge } : null;
+  }
+
+  private rundeSchritt(dt: number) {
+    const r = this.runde!;
+    if (this.ende) return;
+    r.zeit += dt;
+    const phase = r.phase;
+    if (phase !== this.phaseAlt) { this.phaseAlt = phase; if (phase < PHASEN.length) this.ereignisse.push(['phase', phase]); }
+    this.horde.wut = r.dunkel;
+    // nachts kommen Horden zu den Lebenden
+    if (PHASEN[Math.min(phase, 4)].nacht && this.tick % (TAKT * 40) === 0) {
+      for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) this.horde.herholen(t.k.x, t.k.y, 7, 35, 60);
+      // Verstecke mit Leuten drin bekommen Besuch an der Tür (wie die Horden: nur, wo Menschen mitspielen)
+      if (this.haeuser) for (const v of this.verstecke.values()) {
+        const team = [...this.teilnehmer.values()].filter((t) => t.team === v.team);
+        if (!team.some((t) => !t.bot)) continue;
+        const drin = team.some((t) => t.leben > 0 && !t.draussen && this.haeuser!.bei(t.k.x, t.k.y) === v.haus);
+        if (!drin || v.hp <= 0 && this.zufall() < 0.5) continue;
+        const tu = this.haeuser.tuerVon(v.haus);
+        const vor = { x: tu.x - tu.nx * 1.2, y: tu.y - tu.ny * 1.2 };
+        let schonDa = 0;
+        for (const z of this.horde.zombies) if (z.zustand !== Z.TOT && z.zustand !== Z.DOESEN && Math.abs(z.x - vor.x) < 25 && Math.abs(z.y - vor.y) < 25) schonDa++;
+        if (schonDa < 6) this.horde.herholen(vor.x, vor.y, 4, 18, 40, vor);
+      }
+    }
+    // Fährte: ab der ersten Nacht alle zwei Minuten (Tempo) taucht das Team mit der meisten Beute am Mann kurz auf der Karte auf
+    const takt = Math.max(1, Math.round(120 * r.tempo * TAKT));
+    if (phase >= 1 && phase < PHASEN.length && this.tick % takt === 0) {
+      const wert = new Map<number, number>();
+      for (const t of this.teilnehmer.values()) if (t.leben > 0 && !t.draussen) wert.set(t.team, (wert.get(t.team) ?? 0) + rucksackWert(t.inv));
+      let best = -1, bw = 299;
+      for (const [team, w] of wert) if (w > bw) { bw = w; best = team; }
+      if (best >= 0) {
+        const pos = [...this.teilnehmer.values()].filter((t) => t.team === best && t.leben > 0 && !t.draussen).map((t) => `${Math.round(t.k.x)},${Math.round(t.k.y)}`).join(';');
+        this.ereignisse.push(['faehrte', best, pos, bw]);
+      }
+    }
+    // Impfstoff-Koffer erscheint zu Beginn der ersten Nacht in einem Haus nahe dem Kern
+    if (!this.kofferDa && r.zeit >= r.kofferZeit) {
+      this.kofferDa = true;
+      const m = zellenMitte(r.kern);
+      let p = { x: m.x, y: m.y, z: this.hoehe(m.x, m.y) };
+      if (this.haeuser) {
+        const nah = [...this.haeuser.nahe(m.x, m.y, 120)];
+        for (let v = 0; v < 20 && nah.length; v++) {
+          const h = nah[Math.floor(this.zufall() * nah.length)], pl = this.haeuser.einrichtung(h).plaetze;
+          if (pl.length) { const q = pl[Math.floor(this.zufall() * pl.length)]; p = { x: q.x, y: q.y, z: this.haeuser.boden[h] + q.z }; break; }
+        }
+      } else { const k = this.wege.naechster(m.x, m.y); if (k >= 0) p = { x: this.wege.x[k], y: this.wege.y[k], z: this.hoehe(this.wege.x[k], this.wege.y[k]) }; }
+      this.dingDazu({ id: 0, art: 'koffer', n: 1, ...p });
+      this.ereignisse.push(['koffer', Math.round(p.x), Math.round(p.y)]);
+      // Wachen um den Koffer
+      this.horde.herholen(p.x, p.y, 10, 4, 18);
+    }
+    for (const t of this.teilnehmer.values()) {
+      if (t.leben <= 0 || t.draussen) continue;
+      if (!t.bot) this.menschenWaren = true;
+      // Seuche frisst Leben
+      if (r.verseucht(t.k.x, t.k.y)) {
+        t.leben = Math.max(0, t.leben - SEUCHE_SCHADEN * dt);
+        if (t.leben <= 0) { this.sterben(t, null); continue; }
+      }
+      // im offenen Ausgang stehen bleiben = ausziehen
+      let drin = false;
+      r.ausgaenge.forEach((a, i) => { if (r.offen(i) && Math.hypot(a.x - t.k.x, a.y - t.k.y) < a.r) drin = true; });
+      t.rausZeit = drin ? (t.rausZeit ?? 0) + dt : 0;
+      if (t.rausZeit >= AUSZIEHEN) {
+        t.draussen = true;
+        t.gerettet = rucksackWert(t.inv);
+        this.ereignisse.push(['raus', t.id, t.gerettet]);
+      }
+    }
+    // Ende: Zeit um, oder kein Mensch mehr im Spiel (nachdem welche da waren)
+    const menschDrin = [...this.teilnehmer.values()].some((t) => !t.bot && t.leben > 0 && !t.draussen);
+    const irgendwerDrin = [...this.teilnehmer.values()].some((t) => t.leben > 0 && !t.draussen);
+    if (r.vorbei || !irgendwerDrin || (this.menschenWaren && !menschDrin)) {
+      this.ende = this.wertung();
+      this.ereignisse.push(['ende', JSON.stringify(this.ende)]);
+    }
+  }
+
+  // ---------- Versteck ----------
+
+  /** Haus, an dessen Tür (außen, ≤ 2,5 m) oder in dem der Punkt liegt */
+  private hausAn(x: number, y: number): number {
+    const hs = this.haeuser;
+    if (!hs) return -1;
+    const h = hs.bei(x, y);
+    if (h >= 0) return h;
+    for (const k of hs.nahe(x, y, 4)) { const tu = hs.tuerVon(k); if (Math.hypot(tu.x - x, tu.y - y) < 2.5) return k; }
+    return -1;
+  }
+  private versteckVon(haus: number) { for (const v of this.verstecke.values()) if (v.haus === haus) return v; return this.verlassene.find((v) => v.haus === haus) ?? null; }
+  hat(team: number, id: AusbauId) { return !!((this.verstecke.get(team)?.ausbau ?? 0) & AUSBAU_BIT(id)); }
+  private teamGeaendert(team: number) {
+    this.versteckVersion++;
+    for (const o of this.teilnehmer.values()) if (o.team === team) o.inv.version++;
+  }
+  /** Versteck einrichten oder übernehmen */
+  versteckEinrichten(team: number, haus: number): boolean {
+    if (this.versteckVon(haus) || !this.haeuser) return false;
+    const alt = this.verstecke.get(team);
+    if (alt) {
+      // umziehen geht nur, wenn die Seuche das alte Viertel hat
+      const tu = this.haeuser.tuerVon(alt.haus);
+      if (!this.runde?.verseucht(tu.x, tu.y)) return false;
+      this.welt.sperre[alt.haus] = -2; alt.hp = 0;
+      if (alt.lager.length) this.verlassene.push({ ...alt, team: -1 });
+      this.verstecke.delete(team);
+    }
+    if (this.runde?.verseucht(this.haeuser.tuerVon(haus).x, this.haeuser.tuerVon(haus).y)) return false;
+    this.verstecke.set(team, { team, haus, lager: [], hp: 0, hpMax: BARRIKADE_HP, ausbau: 0 });
+    this.ereignisse.push(['versteck', team, haus]);
+    this.teamGeaendert(team);
+    return true;
+  }
+  private barrikadeSetzen(v: Versteck, hp: number) {
+    v.hp = Math.max(0, Math.min(v.hpMax, hp));
+    this.welt.sperre[v.haus] = v.hp > 0 ? v.team : -2;
+    this.ereignisse.push(['barrikade', v.haus, Math.round(v.hp), v.team]);
+    this.teamGeaendert(v.team);
+  }
+
+  /** E ohne Ding in der Nähe: Versteck einrichten, Barrikade bauen, einlagern */
+  private versteckNutzen(t: Teilnehmer) {
+    const hs = this.haeuser;
+    if (!hs) return;
+    const haus = this.hausAn(t.k.x, t.k.y);
+    if (haus < 0) return;
+    const eigen = this.verstecke.get(t.team);
+    if (!eigen || eigen.haus !== haus) {
+      if (this.versteckVon(haus)) { this.ereignisse.push(['sagt', t.id, 'Hier wohnt schon wer', 0]); return; }
+      if (eigen) {
+        if (!this.versteckEinrichten(t.team, haus)) this.ereignisse.push(['sagt', t.id, 'Ihr habt schon ein Versteck', 0]);
+        else this.ereignisse.push(['sagt', t.id, 'Umgezogen', 1]);
+        return;
+      }
+      if (this.versteckEinrichten(t.team, haus)) this.ereignisse.push(['sagt', t.id, 'Versteck eingerichtet', 1]);
+      else this.ereignisse.push(['sagt', t.id, 'Hier geht kein Versteck', 0]);
+      return;
+    }
+    const tu = hs.tuerVon(haus);
+    const anTuer = Math.hypot(tu.x - t.k.x, tu.y - t.k.y) < 2.4;
+    // drinnen mit Beute: einlagern; sonst an der Tür: Barrikade
+    const drin = hs.bei(t.k.x, t.k.y) === haus;
+    if (drin && t.inv.rucksack.some((a) => a !== 'koffer')) { this.einlagern(t, eigen); return; }
+    if (anTuer) { this.barrikadeBauen(t, eigen); return; }
+    if (drin) this.einlagern(t, eigen);
+  }
+
+  private barrikadeBauen(t: Teilnehmer, eigen: Versteck): boolean {
+    if (t.inv.bretter < BRETTER_JE) { this.ereignisse.push(['sagt', t.id, `Barrikade braucht ${BRETTER_JE} Bretter`, 0]); return false; }
+    if (eigen.hp >= eigen.hpMax) { this.ereignisse.push(['sagt', t.id, 'Barrikade steht', 0]); return false; }
+    t.inv.bretter -= BRETTER_JE;
+    this.barrikadeSetzen(eigen, eigen.hp + eigen.hpMax / 2);
+    this.ereignisse.push(['sagt', t.id, 'Barrikade verstärkt', 1]);
+    return true;
+  }
+
+  /** alle Wertsachen ins Lager (Koffer bleibt am Mann, der muss raus) */
+  private einlagern(t: Teilnehmer, eigen: Versteck) {
+    let n = 0;
+    for (let k = t.inv.rucksack.length - 1; k >= 0 && eigen.lager.length < LAGER_MAX; k--) {
+      const a = t.inv.rucksack[k];
+      if (a === 'koffer') continue;
+      eigen.lager.push(a); t.inv.rucksack.splice(k, 1); n++;
+    }
+    t.inv.marken = t.inv.marken.slice(0, t.inv.rucksack.filter((a) => a === 'marke').length);
+    this.ereignisse.push(['sagt', t.id, n ? `${n} Sachen eingelagert` : eigen.lager.length >= LAGER_MAX ? 'Lager voll' : 'Nichts zum Einlagern', n ? 1 : 0]);
+    if (n) this.teamGeaendert(t.team);
+  }
+
+  /** G im Versteck: Lager leeren (eigenes; fremdes = Überfall) */
+  private lagerHolen(t: Teilnehmer) {
+    const hs = this.haeuser;
+    if (!hs) return;
+    const haus = hs.bei(t.k.x, t.k.y);
+    const v = haus >= 0 ? this.versteckVon(haus) : null;
+    if (!v) return;
+    this.holen(t, v);
+  }
+  private holen(t: Teilnehmer, v: Versteck) {
+    let n = 0;
+    while (v.lager.length && t.inv.rucksack.length < t.inv.platz) { const a = v.lager.pop()!; t.inv.rucksack.push(a); if (a === 'marke') t.inv.marken.push('?'); n++; }
+    if (!n) { this.ereignisse.push(['sagt', t.id, v.lager.length ? 'Rucksack voll' : 'Lager leer', 0]); return; }
+    this.ereignisse.push(['sagt', t.id, `${n} Sachen aus dem Lager`, 1]);
+    if (v.team !== t.team && v.team >= 0) this.ereignisse.push(['ueberfall', v.team, t.id, n]);
+    this.teamGeaendert(v.team);
+    t.inv.version++;
+  }
+
+  private barrikadeSchlagen(t: Teilnehmer, blick: number, schaden: number) {
+    const hs = this.haeuser;
+    if (!hs) return;
+    for (const v of this.verstecke.values()) {
+      if (v.team === t.team || v.hp <= 0) continue;
+      const tu = hs.tuerVon(v.haus);
+      const dx = tu.x - t.k.x, dy = tu.y - t.k.y, d = Math.hypot(dx, dy);
+      if (d > 1.9) continue;
+      let w = Math.atan2(dx, dy) - blick; w = Math.atan2(Math.sin(w), Math.cos(w));
+      if (Math.abs(w) > 1.1) continue;
+      this.barrikadeSetzen(v, v.hp - schaden);
+      this.horde.laerm(tu.x, tu.y, 12);
+    }
+  }
+
+  /** Zombies vor einer Barrikade rütteln daran */
+  private barrikadenSchritt(dt: number) {
+    const hs = this.haeuser;
+    if (!hs || !this.verstecke.size || this.tick % 6) return;
+    for (const v of this.verstecke.values()) {
+      if (v.hp <= 0) continue;
+      const tu = hs.tuerVon(v.haus);
+      let n = 0;
+      for (const z of this.horde.zombies) {
+        if (z.zustand === Z.TOT || z.zustand === Z.DOESEN || Math.abs(z.x - tu.x) > 2.5 || Math.abs(z.y - tu.y) > 2.5) continue;
+        if (Math.hypot(z.x - tu.x, z.y - tu.y) < 2.2) n++;
+      }
+      // je Zombie 1 hp/s, höchstens sechs auf einmal an der Tür: 300 hp halten gut eine Minute
+      if (n) this.barrikadeSetzen(v, v.hp - Math.min(6, n) * 1.0 * dt * 6);
+    }
+  }
+
+  /** Ausbau im eigenen Versteck (man muss drin sein) */
+  ausbauen(t: Teilnehmer, id: AusbauId | undefined): boolean {
+    const v = this.verstecke.get(t.team), a = AUSBAU.find((x) => x.id === id);
+    if (!v || !a || !this.haeuser || this.haeuser.bei(t.k.x, t.k.y) !== v.haus) return false;
+    if (v.ausbau & AUSBAU_BIT(a.id)) { this.ereignisse.push(['sagt', t.id, `${a.name} steht schon`, 0]); return false; }
+    if (t.inv.bretter < a.bretter) { this.ereignisse.push(['sagt', t.id, `${a.name}: ${a.bretter} Bretter nötig`, 0]); return false; }
+    for (const [k, n] of Object.entries(a.teile) as [Art, number][]) {
+      if (v.lager.filter((x) => x === k).length < n) { this.ereignisse.push(['sagt', t.id, `${a.name}: ${n}× ${DINGE[k].name} ins Lager legen`, 0]); return false; }
+    }
+    t.inv.bretter -= a.bretter;
+    for (const [k, n] of Object.entries(a.teile) as [Art, number][]) for (let i = 0; i < n; i++) v.lager.splice(v.lager.indexOf(k), 1);
+    v.ausbau |= AUSBAU_BIT(a.id);
+    if (a.id === 'tuer') { v.hpMax = BARRIKADE_HP * 2; if (v.hp > 0) this.barrikadeSetzen(v, v.hp * 2); }
+    if (a.id === 'werkbank') for (const o of this.teilnehmer.values()) if (o.team === t.team) { o.inv.platz = RUCKSACK + WERKBANK_PLAETZE; o.inv.version++; }
+    this.ereignisse.push(['ausbau', t.team, a.id, t.id]);
+    this.ereignisse.push(['sagt', t.id, `${a.name} gebaut`, 1]);
+    this.teamGeaendert(t.team);
+    return true;
+  }
+
+  /** Feldbett: wer im eigenen Versteck ist, heilt langsam */
+  private bettSchritt(dt: number) {
+    const hs = this.haeuser;
+    if (!hs) return;
+    for (const v of this.verstecke.values()) {
+      if (!(v.ausbau & AUSBAU_BIT('bett'))) continue;
+      for (const t of this.teilnehmer.values()) {
+        if (t.team !== v.team || t.leben <= 0 || t.leben >= 100 || t.draussen || hs.bei(t.k.x, t.k.y) !== v.haus) continue;
+        t.leben = Math.min(100, t.leben + 2.5 * dt);
+      }
+    }
+  }
+
+  /** alle Barrikaden: haus, hp, team (sieht jeder an der Tür) */
+  barrikaden(): [number, number, number][] {
+    return [...this.verstecke.values()].filter((v) => v.hp > 0).map((v) => [v.haus, Math.round(v.hp), v.team]);
+  }
+  /** Verstecke, die ein Team sehen darf: das eigene, mit Funkgerät alle */
+  versteckZeilen(team = -1): VersteckZeile[] {
+    const alle = team < 0 || this.hat(team, 'funk');
+    return [...this.verstecke.values()].filter((v) => alle || v.team === team)
+      .map((v) => [v.team, v.haus, Math.round(v.hp), v.hpMax, v.team === team || team < 0 ? v.lager.length : -1, v.team === team || team < 0 ? v.lager.reduce((s, a) => s + DINGE[a].wert, 0) : -1, v.ausbau]);
+  }
+  /** Inventar-Sicht mit Lager des eigenen Teams */
+  lagerVon(team: number): Art[] | undefined { return this.verstecke.get(team)?.lager; }
+
+  /** Teams nach geretteter Beute (Rucksack inkl. Marken und Koffer) */
+  wertung(): Wertung[] {
+    const teams = new Map<number, Wertung>();
+    for (const t of this.teilnehmer.values()) {
+      const w = teams.get(t.team) ?? { team: t.team, punkte: 0, gerettet: 0, namen: [] };
+      w.namen.push(t.name + (t.draussen ? '' : ' †'));
+      if (t.draussen) { w.punkte += t.gerettet ?? 0; w.gerettet++; }
+      teams.set(t.team, w);
+    }
+    return [...teams.values()].sort((a, b) => b.punkte - a.punkte || b.gerettet - a.gerettet);
+  }
+
+  /** Bot in der Runde: zum offenen Ausgang (Evakuierung, oder Frühzug mit voller Tasche), aus der Seuche heraus. true = beschäftigt */
+  private botRunde(t: Teilnehmer): boolean {
+    const r = this.runde;
+    if (!r) return false;
+    // Ausgänge, die offen sind oder bald öffnen (dann schon hinlaufen und warten)
+    const vorlauf = 150 * r.tempo + 60;
+    const offen = r.ausgaenge.map((_, i) => r.offenBald(i, vorlauf));
+    const wert = rucksackWert(t.inv);
+    // nur jeder vierte Bot nimmt mit voller Tasche den Frühzug, der Rest bleibt bis zur Evakuierung
+    const will = offen.some((o, i) => o && (r.phase >= 3 || (r.ausgaenge[i].kurz === 'Bahnhof' && wert >= 900 && t.id % 4 === 0)));
+    const inSeuche = r.verseucht(t.k.x, t.k.y);
+    if (!will && !inSeuche) { t.route = undefined; return false; }
+    // erst aus dem Haus: Besuch auf den Rückweg kürzen und zu Ende laufen lassen
+    if (t.besuch) {
+      const b = t.besuch, rueck = b.punkte.length - 3;
+      if (b.i < rueck) b.i = rueck;
+      return false;
+    }
+    const strafe = (k: number) => (r.verseucht(this.wege.x[k], this.wege.y[k]) ? 6 : 1);
+    if (!t.route || (t.route.ausgang >= 0 && !offen[t.route.ausgang]) || (t.route.ausgang < 0 && will)) {
+      // Planen ist teuer: je Bot nur jeden halben Takt-Zyklus
+      if (this.tick % 15 !== t.id % 15) return !!t.route;
+      const von = this.wege.naechster(t.k.x, t.k.y);
+      let best: number[] | null = null, ba = -1;
+      if (will) {
+        // nächster (Luftlinie) offener Ausgang; Koffer- oder Teamwahl kommt später
+        let bl = Infinity;
+        r.ausgaenge.forEach((a, i) => { const d = Math.hypot(a.x - t.k.x, a.y - t.k.y); if (offen[i] && d < bl) { bl = d; ba = i; } });
+        if (ba >= 0) best = this.wege.route(von, this.wege.naechster(r.ausgaenge[ba].x, r.ausgaenge[ba].y), strafe);
+      } else {
+        const m = zellenMitte(r.kern);
+        best = this.wege.route(von, this.wege.naechster(m.x, m.y), strafe);
+      }
+      if (!best) return false;
+      t.route = { knoten: best, i: 0, ausgang: ba };
+    }
+    const ro = t.route;
+    let zx: number, zy: number;
+    if (ro.i >= ro.knoten.length) {
+      if (ro.ausgang < 0) { if (!inSeuche) t.route = undefined; return false; }
+      const a = r.ausgaenge[ro.ausgang]; zx = a.x; zy = a.y;
+      if (Math.hypot(zx - t.k.x, zy - t.k.y) < 2) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
+    } else {
+      const k = ro.knoten[ro.i]; zx = this.wege.x[k]; zy = this.wege.y[k];
+      if (Math.hypot(zx - t.k.x, zy - t.k.y) < 2) { ro.i++; return true; }
+    }
+    const soll = Math.atan2(zx - t.k.x, zy - t.k.y);
+    let dw = soll - t.k.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+    t.absicht = { vor: 1, seit: 0, rennen: Math.abs(dw) < 0.4, springen: false, blick: t.k.blick + Math.max(-0.3, Math.min(0.3, dw)) };
+    // festgefahren: neu planen
+    if (this.tick % 30 === t.id % 30) {
+      const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
+      if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) {
+        m.haenger++;
+        // nach 3 s neu planen, nach 6 s auf den nächsten Routenknoten setzen
+        if (m.haenger === 3) t.route = undefined;
+        if (m.haenger >= 6 && ro.i < ro.knoten.length) { const k = ro.knoten[ro.i]; t.k.x = this.wege.x[k]; t.k.y = this.wege.y[k]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; }
+      } else m.haenger = 0;
+      m.x = t.k.x; m.y = t.k.y; t.merk = m;
+    }
+    return true;
+  }
+
+  private rasterKey = (x: number, y: number) => (Math.floor(x / 8) + 4096) * 8192 + Math.floor(y / 8) + 4096;
+  dingDazu(d: Ding, melden = true) {
+    d.id = this.naechstesDing++;
+    this.dinge.set(d.id, d);
+    const k = this.rasterKey(d.x, d.y);
+    (this.dingRaster.get(k) ?? (this.dingRaster.set(k, new Set()), this.dingRaster.get(k)!)).add(d.id);
+    if (melden) this.ereignisse.push(['ding+', ...dingZeile(d)]);
+  }
+  private dingWeg(d: Ding) {
+    this.dinge.delete(d.id);
+    this.dingRaster.get(this.rasterKey(d.x, d.y))?.delete(d.id);
+    this.ereignisse.push(['ding-', d.id]);
+  }
+  naechstesDingBei(x: number, y: number, z: number, r = 1.8): Ding | null {
+    let best: Ding | null = null, bd = r;
+    const cx = Math.floor(x / 8), cy = Math.floor(y / 8);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const id of this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? []) {
+        const d = this.dinge.get(id)!;
+        const a = Math.hypot(d.x - x, d.y - y);
+        if (a < bd && Math.abs(d.z - z) < 2) { bd = a; best = d; }
+      }
+    }
+    return best;
+  }
+  dingZeilen(): DingZeile[] { return [...this.dinge.values()].map(dingZeile); }
+
+  zufall = () => ((this.saat = (this.saat * 16807) % 2147483647) / 2147483647);
+
+  get teamgroesse() { return TEAMGROESSE[this.modus]; }
+  get menschen() { return [...this.teilnehmer.values()].filter((t) => !t.bot).length; }
+
+  private freiesTeam(): number {
+    const g = this.teamgroesse, teams = PLAETZE / g;
+    const belegt = new Map<number, number>();
+    for (const t of this.teilnehmer.values()) belegt.set(t.team, (belegt.get(t.team) ?? 0) + 1);
+    for (let i = 0; i < teams; i++) if ((belegt.get(i) ?? 0) < g) return i;
+    return -1;
+  }
+
+  private startpunkt(team: number): { x: number; y: number } {
+    // Teams starten verteilt um den Startort, Mitglieder dicht beieinander
+    const w = (team / (PLAETZE / this.teamgroesse)) * Math.PI * 2;
+    const r = team === 0 ? 0 : this.start.streuung * (0.5 + 0.5 * this.zufall());
+    const k = this.wege.naechster(this.start.x + Math.sin(w) * r, this.start.y + Math.cos(w) * r);
+    return k >= 0 ? { x: this.wege.x[k] + (this.zufall() - 0.5) * 2, y: this.wege.y[k] + (this.zufall() - 0.5) * 2 } : { x: this.start.x, y: this.start.y };
+  }
+
+  beitreten(name: string, skin: string, bot = false): Teilnehmer | null {
+    if (this.teilnehmer.size >= PLAETZE) {
+      if (bot) return null;
+      // Mensch verdrängt einen Bot
+      const b = [...this.teilnehmer.values()].find((t) => t.bot);
+      if (!b) return null;
+      this.verlassen(b.id);
+    }
+    const team = this.freiesTeam();
+    if (team < 0) return null;
+    // Neue Menschen gehen ins Team, in dem schon jemand ist (Auffüllen), sonst neues Team
+    const p = this.startpunkt(team);
+    const t: Teilnehmer = {
+      id: this.naechsteId++, name, skin: SKINS.includes(skin as (typeof SKINS)[number]) ? skin : 'basis', team, bot,
+      k: neuerKoerper(p.x, p.y, this.hoehe(p.x, p.y)), absicht: { ...RUHE }, warteschlange: [], ack: 0, leben: 100, spur: [], totBis: 0,
+      inv: neuesInventar(), alt: { nutzen: false, wechseln: false, nachladen: false, heilen: false, lager: false }, erledigt: 0,
+    };
+    t.k.blick = this.zufall() * Math.PI * 2;
+    this.teilnehmer.set(t.id, t);
+    return t;
+  }
+
+  verlassen(id: number) { this.teilnehmer.delete(id); }
+
+  /** Freie Plätze mit Bots füllen */
+  auffuellen() {
+    let n = 0;
+    while (this.teilnehmer.size < PLAETZE) {
+      const t = this.beitreten(BOTNAMEN[n++ % BOTNAMEN.length], SKINS[Math.floor(this.zufall() * SKINS.length)], true);
+      if (!t) break;
+    }
+  }
+
+  eingabe(id: number, e: Eingabe[]) {
+    const t = this.teilnehmer.get(id);
+    if (!t) return;
+    for (const x of e) if (x.seq > t.ack && t.warteschlange.length < 30) t.warteschlange.push(x);
+  }
+
+  /** Haus in der Nähe aussuchen und Besuch planen: vor die Tür, hinein, an Möbeln mit Beute vorbei, wieder hinaus */
+  private hausBesuchPlanen(t: Teilnehmer) {
+    const hs = this.haeuser;
+    if (!hs) return;
+    let best = -1, bd = 22;
+    for (const h of hs.nahe(t.k.x, t.k.y, 22)) {
+      if (t.besucht?.has(h)) continue;
+      const tu = hs.tuerVon(h), d = Math.hypot(tu.x - t.k.x, tu.y - t.k.y);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (best < 0) return;
+    const tu = hs.tuerVon(best);
+    const punkte: { x: number; y: number; nehmen: boolean }[] = [
+      { x: tu.x - tu.nx * 1.8, y: tu.y - tu.ny * 1.8, nehmen: false }, { x: tu.x, y: tu.y, nehmen: false }, { x: tu.x + tu.nx * 1.6, y: tu.y + tu.ny * 1.6, nehmen: false }];
+    // Dinge im Haus, die nächsten zuerst
+    const innen: { x: number; y: number; d: number }[] = [];
+    for (const d of this.dinge.values()) {
+      if (Math.abs(d.x - tu.x) > 30 || Math.abs(d.y - tu.y) > 30) continue;
+      if (hs.bei(d.x, d.y) === best) innen.push({ x: d.x, y: d.y, d: Math.hypot(d.x - tu.x, d.y - tu.y) });
+    }
+    innen.sort((a, b) => a.d - b.d);
+    for (const p of innen.slice(0, 4)) punkte.push({ x: p.x, y: p.y, nehmen: true });
+    const n = punkte.length;
+    if (n === 3) return;
+    punkte.push({ x: punkte[2].x, y: punkte[2].y, nehmen: false }, { x: punkte[1].x, y: punkte[1].y, nehmen: false }, { x: punkte[0].x, y: punkte[0].y, nehmen: false });
+    (t.besucht ??= new Set()).add(best);
+    t.besuch = { punkte, i: 0, zeit: 0, mx: t.k.x, my: t.k.y, haenger: 0, haus: best };
+  }
+
+  /** true, solange der Bot im Haus unterwegs ist */
+  private botBesuch(t: Teilnehmer): boolean {
+    const b = t.besuch;
+    if (!b) return false;
+    b.zeit += 1 / TAKT;
+    const p = b.punkte[b.i];
+    const d = Math.hypot(p.x - t.k.x, p.y - t.k.y);
+    // Beute auf Möbeln: aus der Nähe greifen
+    if (p.nehmen && d < 1.7) {
+      const ding = this.naechstesDingBei(p.x, p.y, t.k.z, 0.6);
+      if (ding) this.nehmen(t, ding);
+      b.i++;
+    } else if (!p.nehmen && d < 0.7) b.i++;
+    // hängt fest (Möbel im Weg): Punkt auslassen
+    if (this.tick % 15 === t.id % 15) {
+      if (Math.hypot(t.k.x - b.mx, t.k.y - b.my) < 0.4) { if (++b.haenger >= 3) { b.i++; b.haenger = 0; } } else b.haenger = 0;
+      b.mx = t.k.x; b.my = t.k.y;
+    }
+    if (b.i >= b.punkte.length || b.zeit > 45) {
+      // erstes gutes Haus am ersten Tag wird das Versteck des Teams
+      const r = this.runde;
+      if (r && r.phase === 0 && !this.verstecke.has(t.team) && b.i >= b.punkte.length && r.fallAnteil(t.k.x, t.k.y) > 0.55 && this.versteckEinrichten(t.team, b.haus))
+        this.ereignisse.push(['sagt', t.id, 'Versteck eingerichtet', 1]);
+      t.besuch = undefined; t.ziel = this.wege.naechster(t.k.x, t.k.y); t.vorher = -1;
+      return false;
+    }
+    const q = b.punkte[b.i];
+    const soll = Math.atan2(q.x - t.k.x, q.y - t.k.y);
+    let dw = soll - t.k.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+    const langsam = Math.abs(dw) > 0.8;
+    t.absicht = { vor: langsam ? 0.2 : 0.8, seit: 0, rennen: false, springen: false, blick: t.k.blick + Math.max(-0.35, Math.min(0.35, dw)) };
+    return true;
+  }
+
+  /** Bot fährt einen Punkt an; true = angekommen */
+  private lenken(t: Teilnehmer, zx: number, zy: number, tempo: number, nah: number): boolean {
+    if (Math.hypot(zx - t.k.x, zy - t.k.y) < nah) return true;
+    const soll = Math.atan2(zx - t.k.x, zy - t.k.y);
+    let dw = soll - t.k.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+    const eng = Math.abs(dw) > 0.8;
+    t.absicht = { vor: eng ? 0.2 : tempo, seit: 0, rennen: tempo >= 1 && Math.abs(dw) < 0.4, springen: false, blick: t.k.blick + Math.max(-0.35, Math.min(0.35, dw)) };
+    return false;
+  }
+
+  /** Bleibt das Team nachts im Versteck? In Nacht 2 nur, bis es Zeit für den Weg zum Ausgang ist */
+  private nachtDrin(v: Versteck): boolean {
+    const r = this.runde!;
+    if (r.phase === 1) return true;
+    if (r.phase !== 3 || !this.haeuser) return false;
+    const tu = this.haeuser.tuerVon(v.haus);
+    let d = Infinity;
+    for (const a of r.ausgaenge) d = Math.min(d, Math.hypot(a.x - tu.x, a.y - tu.y));
+    return r.restPhase > (d * 1.4) / 5 + 25;
+  }
+
+  /** Bots und ihr Versteck: Beute einlagern, nachts verschanzen, vor der Flucht abholen */
+  private botHeim(t: Teilnehmer): boolean {
+    const r = this.runde, hs = this.haeuser, v = this.verstecke.get(t.team);
+    if (!r || !hs || !v) { t.heim = undefined; return false; }
+    const tu = hs.tuerVon(v.haus);
+    if (r.verseucht(tu.x, tu.y)) { t.heim = undefined; return false; }
+    const aussen = { x: tu.x - tu.nx * 1.8, y: tu.y - tu.ny * 1.8 };
+    let tief = 2.6;
+    while (tief > 1.2 && this.welt.strahl(tu.x, tu.y, tu.x + tu.nx * tief, tu.y + tu.ny * tief, hs.boden[v.haus] + 1) < 1) tief -= 0.4;
+    const innen = { x: tu.x + tu.nx * tief, y: tu.y + tu.ny * tief };
+    if (!t.heim) {
+      if (t.besuch || this.tick % 30 !== t.id % 30) return false;
+      const d = Math.hypot(tu.x - t.k.x, tu.y - t.k.y);
+      const sachen = t.inv.rucksack.filter((a) => a !== 'koffer').length;
+      let zweck: 'lagern' | 'nacht' | 'holen' | null = null;
+      const nacht = this.nachtDrin(v);
+      if (v.lager.length && t.inv.rucksack.length < t.inv.platz && d < 600 && !nacht && (r.phase >= 3 || (r.phase === 2 && r.restPhase < 40))) zweck = 'holen';
+      else if (nacht && d < 450) zweck = 'nacht';
+      else if ((r.phase === 0 || (r.phase === 2 && r.restPhase > 60)) && sachen >= 5 && d < 260 && v.lager.length < LAGER_MAX) zweck = 'lagern';
+      if (!zweck) return false;
+      const von = this.wege.naechster(t.k.x, t.k.y), nach = this.wege.naechster(aussen.x, aussen.y);
+      const knoten = von >= 0 && nach >= 0 ? this.wege.route(von, nach, (k) => (r.verseucht(this.wege.x[k], this.wege.y[k]) ? 6 : 1)) : null;
+      if (!knoten) return false;
+      t.heim = { zweck, knoten, i: 0, innen: 0, zeit: 0 };
+      t.route = undefined;
+    }
+    const h = t.heim;
+    h.zeit += 1 / TAKT;
+    if (h.zeit > 150 && h.zweck !== 'nacht') { t.heim = undefined; return false; }
+    if (h.i < h.knoten.length) {
+      const k = h.knoten[h.i];
+      if (this.lenken(t, this.wege.x[k], this.wege.y[k], 1, 2)) h.i++;
+      if (this.tick % 30 === t.id % 30) {
+        const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
+        if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) { if (++m.haenger >= 6) { t.k.x = this.wege.x[k]; t.k.y = this.wege.y[k]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; } } else m.haenger = 0;
+        m.x = t.k.x; m.y = t.k.y; t.merk = m;
+      }
+      return true;
+    }
+    const pfad = [aussen, tu, innen];
+    if (h.innen < 3) {
+      if (this.lenken(t, pfad[h.innen].x, pfad[h.innen].y, 0.7, h.innen === 2 ? 0.8 : 0.6)) h.innen++;
+      // hängt an der Tür: hineinsetzen
+      if (this.tick % 30 === t.id % 30) {
+        const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
+        if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 0.3) { if (++m.haenger >= 4) { const p = pfad[Math.min(2, h.innen)]; t.k.x = p.x; t.k.y = p.y; t.k.z = this.hoehe(p.x, p.y); m.haenger = 0; } } else m.haenger = 0;
+        m.x = t.k.x; m.y = t.k.y; t.merk = m;
+      }
+      return true;
+    }
+    // drinnen angekommen
+    const raus = () => {
+      t.heim = undefined;
+      t.besuch = { punkte: [{ ...innen, nehmen: false }, { x: tu.x, y: tu.y, nehmen: false }, { ...aussen, nehmen: false }], i: 0, zeit: 0, mx: t.k.x, my: t.k.y, haenger: 0, haus: v.haus };
+    };
+    if (h.zweck === 'lagern') { this.einlagern(t, v); raus(); return false; }
+    if (h.zweck === 'holen') { this.holen(t, v); raus(); return false; }
+    // Nacht: Tür im Blick, Barrikade hochziehen, warten bis zum Morgen
+    if (t.inv.bretter >= BRETTER_JE && v.hp < v.hpMax && this.tick % 30 === t.id % 30) this.barrikadeBauen(t, v);
+    t.absicht = { ...RUHE, blick: Math.atan2(-tu.nx, -tu.ny) };
+    if (!this.nachtDrin(v)) {
+      // auf dem Weg raus gleich das Lager mitnehmen
+      if (r.phase === 3 && v.lager.length) this.holen(t, v);
+      raus();
+    }
+    return true;
+  }
+
+  private botDenken(t: Teilnehmer) {
+    if (this.botKaempfen(t)) return;
+    if (this.botHeim(t)) return;
+    if (this.botRunde(t)) return;
+    if (this.botBesuch(t)) return;
+    if (t.pause && t.pause > 0) { t.pause -= 1 / TAKT; t.absicht = { ...RUHE, blick: t.k.blick }; return; }
+    if (t.ziel === undefined || t.ziel < 0) { t.ziel = this.wege.naechster(t.k.x, t.k.y); t.vorher = -1; }
+    if (t.ziel < 0) return;
+    const zx = this.wege.x[t.ziel], zy = this.wege.y[t.ziel];
+    const d = Math.hypot(zx - t.k.x, zy - t.k.y);
+    if (d < 1.5) {
+      const naechstes = this.wege.weiter(t.ziel, t.vorher ?? -1, this.zufall);
+      t.vorher = t.ziel; t.ziel = naechstes;
+      if (this.zufall() < 0.04) t.pause = 1 + this.zufall() * 3;
+      else if (this.zufall() < 0.3) this.hausBesuchPlanen(t);
+      return;
+    }
+    const soll = Math.atan2(zx - t.k.x, zy - t.k.y);
+    let dw = soll - t.k.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+    t.absicht = { vor: 1, seit: 0, rennen: false, springen: false, blick: t.k.blick + Math.max(-0.25, Math.min(0.25, dw)) };
+    // festgefahren (Durchgang durch ein Haus, Ecke): umdrehen, notfalls auf den Weg zurücksetzen
+    if (this.tick % 30 === t.id % 30) {
+      const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
+      if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) {
+        m.haenger++;
+        const zurueck = t.vorher !== undefined && t.vorher >= 0 ? t.vorher : this.wege.weiter(t.ziel, -1, this.zufall);
+        t.vorher = t.ziel; t.ziel = zurueck;
+        if (m.haenger >= 3) { t.k.x = this.wege.x[t.ziel]; t.k.y = this.wege.y[t.ziel]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; }
+      } else m.haenger = 0;
+      m.x = t.k.x; m.y = t.k.y; t.merk = m;
+    }
+  }
+
+  /** Bot sieht sich nach Zombies um: schießen, wenn er kann, sonst zuschlagen. true = Bot ist beschäftigt */
+  private botKaempfen(t: Teilnehmer): boolean {
+    // Beute im Vorbeigehen mitnehmen
+    if (this.tick % 10 === t.id % 10) {
+      const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z, 1.8);
+      if (d) this.nehmen(t, d);
+    }
+    if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
+    if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
+    let ziel: { x: number; y: number; d: number } | null = null;
+    for (const z of this.horde.zombies) {
+      if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
+      const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
+      const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
+      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, d };
+    }
+    if (!ziel) return false;
+    const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * 0.08;
+    const fern = t.inv.fern && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 0);
+    const e: Eingabe = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: w, zielen: true, schuss: false };
+    if (fern && ziel.d > 2.5 && ziel.d < 15) {
+      if (t.inv.hand !== 1) e.wechseln = !t.alt.wechseln;
+      e.schuss = true;
+    } else if (ziel.d < 1.9) {
+      if (t.inv.hand !== 0) e.wechseln = !t.alt.wechseln;
+      e.schuss = true;
+    } else if (ziel.d < 7) e.vor = 1; // entgegen, um zuzuschlagen
+    else return false;
+    t.absicht = e;
+    return true;
+  }
+
+  private nehmen(t: Teilnehmer, d: Ding) {
+    const { rest, abgelegt, gesagt } = aufheben(t.inv, d);
+    if (rest !== d) {
+      this.dingWeg(d);
+      if (rest) this.dingDazu(rest);
+    }
+    for (const a of abgelegt) this.dingDazu(a);
+    this.ereignisse.push(['sagt', t.id, gesagt, rest === d ? 0 : 1]);
+  }
+
+  private ziele(t: Teilnehmer, weite: number): Ziel[] {
+    const aus: Ziel[] = [];
+    for (const z of this.horde.zombies) {
+      if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > weite || Math.abs(z.y - t.k.y) > weite) continue;
+      aus.push({ art: 'z', id: z.id, x: z.x, y: z.y, z: z.z });
+    }
+    for (const o of this.teilnehmer.values()) {
+      if (o === t || o.leben <= 0 || o.team === t.team) continue;
+      if (Math.abs(o.k.x - t.k.x) > weite || Math.abs(o.k.y - t.k.y) > weite) continue;
+      aus.push({ art: 's', id: o.id, x: o.k.x, y: o.k.y, z: o.k.z, team: o.team });
+    }
+    return aus;
+  }
+
+  private schaden(t: Teilnehmer, q: Ziel, schaden: number) {
+    if (q.art === 'z') {
+      const z = this.horde.zombies.find((x) => x.id === q.id);
+      if (!z) return;
+      const tot = this.horde.verletzen(z, schaden, t.k.x, t.k.y, t.id);
+      this.ereignisse.push(['treffer', 'z', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + 1.2) * 10) / 10, tot ? 1 : 0]);
+      if (tot) t.erledigt++;
+    } else {
+      const o = this.teilnehmer.get(q.id);
+      if (!o || o.leben <= 0) return;
+      o.leben = Math.max(0, o.leben - schaden);
+      o.inv.heilen = 0; o.inv.heilArt = null;
+      this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0]);
+      if (o.leben <= 0) this.sterben(o, t);
+    }
+  }
+
+  private sterben(t: Teilnehmer, von: Teilnehmer | null) {
+    t.totBis = this.runde ? Infinity : this.tick + TAKT * 6;
+    t.rausZeit = 0; t.route = undefined;
+    for (const d of fallenLassen(t.inv, t.k.x, t.k.y, t.k.z, t.name, this.zufall)) this.dingDazu(d);
+    t.inv = neuesInventar();
+    this.ereignisse.push(['tot', t.id, von ? von.id : -1]);
+  }
+
+  /** Waffen, Aufheben, Heilen für einen Teilnehmer in diesem Takt */
+  private handeln(t: Teilnehmer, e: Eingabe) {
+    const dt = 1 / TAKT, i = t.inv;
+    const flanke = (k: 'nutzen' | 'wechseln' | 'nachladen' | 'heilen' | 'lager') => { const jetzt = !!e[k], war = t.alt[k]; t.alt[k] = jetzt; return jetzt && !war; };
+    const nutzen = flanke('nutzen'), wechseln = flanke('wechseln'), nachladen = flanke('nachladen'), heilen = flanke('heilen'), lager = flanke('lager');
+    if (i.pause > 0) i.pause -= dt;
+    if (i.laden > 0) {
+      i.laden -= dt;
+      if (i.laden <= 0 && i.fern) {
+        const w = DINGE[i.fern].waffe!, m = w.muni as 'muni_p';
+        const n = Math.min(w.magazin - i.magazin, i.muni[m]);
+        i.magazin += n; i.muni[m] -= n; i.laden = 0; i.version++;
+      }
+    }
+    if (i.heilen > 0) {
+      i.heilen -= dt;
+      if (i.heilen <= 0) { i.heilen = 0; t.leben = Math.min(100, t.leben + heilenFertig(i)); this.ereignisse.push(['geheilt', t.id, t.leben]); }
+    }
+    if (wechseln && i.fern) { i.hand = i.hand === 1 ? 0 : 1; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    if (heilen && heilenStarten(i, t.leben)) this.ereignisse.push(['heilt', t.id]);
+    if (nutzen) {
+      const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z);
+      if (d) this.nehmen(t, d);
+      else this.versteckNutzen(t);
+    }
+    if (lager) this.lagerHolen(t);
+    const bauen = e.bauen && e.bauen !== t.altBauen ? e.bauen : 0;
+    t.altBauen = e.bauen ?? 0;
+    if (bauen) this.ausbauen(t, AUSBAU[bauen - 1]?.id);
+    const art = aktiveWaffe(i), w = DINGE[art].waffe!;
+    if (nachladen && i.hand === 1 && i.fern && i.magazin < w.magazin && i.muni[w.muni as 'muni_p'] > 0 && i.laden <= 0) { i.laden = w.nachladen; i.version++; }
+    if (!e.schuss || i.pause > 0 || i.laden > 0) return;
+    if (i.heilen > 0) { i.heilen = 0; i.heilArt = null; i.version++; }
+    const x = t.k.x, y = t.k.y, z = t.k.z;
+    if (DINGE[art].typ === 'fern') {
+      if (i.magazin <= 0) {
+        if (i.muni[w.muni as 'muni_p'] > 0) { i.laden = w.nachladen; i.version++; }
+        else { i.pause = 0.4; this.ereignisse.push(['klick', t.id]); }
+        return;
+      }
+      i.magazin--; i.pause = w.pause; i.version++;
+      const tempo = Math.hypot(t.k.vx, t.k.vy);
+      const streu = w.streuung * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
+      const ziele = this.ziele(t, w.weite);
+      let ende = 0;
+      const getroffen = new Map<Ziel, number>();
+      for (let k = 0; k < w.kugeln; k++) {
+        const r = strahlTreffer(this.welt, x, y, z, e.blick + (this.zufall() - 0.5) * 2 * streu, w.weite, ziele, 0.42, t.team);
+        ende = Math.max(ende, r.ende);
+        if (r.ziel) {
+          // ab halber Weite verliert die Kugel an Wucht
+          const abfall = r.ende > w.weite / 2 ? 1 - ((r.ende - w.weite / 2) / (w.weite / 2)) * 0.5 : 1;
+          getroffen.set(r.ziel, (getroffen.get(r.ziel) ?? 0) + w.schaden * abfall);
+        }
+      }
+      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s));
+      this.horde.laerm(x, y, w.laerm);
+      const ex = x + Math.sin(e.blick) * ende, ey = y + Math.cos(e.blick) * ende;
+      this.ereignisse.push(['schuss', t.id, artNr(art), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round((z + 1.3) * 10) / 10]);
+    } else {
+      i.pause = w.pause;
+      for (const q of nahTreffer(x, y, z, e.blick, w, this.ziele(t, 4))) this.schaden(t, q, w.schaden);
+      // fremde Barrikade vor sich: einschlagen
+      this.barrikadeSchlagen(t, e.blick, w.schaden * 1.5);
+      this.horde.laerm(x, y, w.laerm);
+      this.ereignisse.push(['schlag', t.id, artNr(art)]);
+    }
+  }
+
+  schritt() {
+    const dt = 1 / TAKT;
+    this.tick++;
+    this.ereignisse = [];
+    if (this.runde) this.rundeSchritt(dt);
+    this.barrikadenSchritt(dt);
+    if (this.tick % 3 === 0) this.bettSchritt(dt * 3);
+    for (const t of this.teilnehmer.values()) {
+      if (t.draussen) { t.warteschlange.forEach((e) => { t.ack = e.seq; }); t.warteschlange.length = 0; continue; }
+      if (t.leben <= 0) {
+        // tot: Eingaben verwerfen, nach der Wartezeit neu am Teamstart
+        t.warteschlange.forEach((e) => { t.ack = e.seq; }); t.warteschlange.length = 0;
+        if (this.tick >= t.totBis) {
+          const p = this.startpunkt(t.team);
+          Object.assign(t.k, { x: p.x, y: p.y, z: this.hoehe(p.x, p.y), vx: 0, vy: 0, vz: 0 });
+          t.leben = 100; t.spur.length = 0;
+          this.ereignisse.push(['zurueck', t.id]);
+        }
+        continue;
+      }
+      if (t.bot) { this.botDenken(t); bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe); }
+      else {
+        // Menschen: genau eine Eingabe je Takt; fehlt eine, läuft die letzte weiter (ohne Sprung und Knöpfe)
+        const e = t.warteschlange.shift();
+        if (e) { t.absicht = e; t.ack = e.seq; }
+        else t.absicht = { ...t.absicht, springen: false, schuss: false, nutzen: false } as Eingabe;
+        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
+        this.handeln(t, t.absicht as Eingabe);
+        // Rückstau abbauen, wenn der Client zu viel geschickt hat
+        while (t.warteschlange.length > 4) { const x = t.warteschlange.shift()!; t.absicht = x; t.ack = x.seq; bewegen(t.k, x, dt, this.welt, this.hoehe, t.team); this.handeln(t, x); }
+      }
+      const letzte = t.spur[t.spur.length - 1];
+      if (!letzte || Math.hypot(letzte.x - t.k.x, letzte.y - t.k.y) > 1.5) { t.spur.push({ x: t.k.x, y: t.k.y }); if (t.spur.length > 60) t.spur.shift(); }
+    }
+    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen, spur: t.spur }));
+    for (const tr of this.horde.schritt(dt, beute)) {
+      const t = this.teilnehmer.get(tr.opfer);
+      if (!t || t.leben <= 0) continue;
+      t.leben = Math.max(0, t.leben - tr.schaden);
+      if (t.inv.heilen > 0) { t.inv.heilen = 0; t.inv.heilArt = null; t.inv.version++; }
+      this.ereignisse.push(['biss', t.id, tr.von, t.leben]);
+      if (t.leben <= 0) this.sterben(t, null);
+    }
+  }
+
+  zombieZeilen(id: number): ZombieZeile[] {
+    const t = this.teilnehmer.get(id);
+    return t ? this.horde.zeilenUm(t.k.x, t.k.y) : [];
+  }
+
+  steckbriefe(): Steckbrief[] {
+    return [...this.teilnehmer.values()].map(({ id, name, skin, team, bot }) => ({ id, name, skin, team, bot }));
+  }
+
+  zeilen(): SpielerZeile[] {
+    // volle Genauigkeit, damit die Vorhersage des Clients exakt nachrechnen kann
+    return [...this.teilnehmer.values()].map((t) => {
+      const a = t.absicht as Eingabe;
+      const bits = (t.k.amBoden ? BIT.BODEN : 0) | (a.zielen ? BIT.ZIELT : 0) | (t.inv.heilen > 0 ? BIT.HEILT : 0) | (t.inv.laden > 0 ? BIT.LAEDT : 0)
+        | (t.leben <= 0 ? BIT.TOT : 0) | (t.draussen ? BIT.RAUS : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
+      return [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
+    });
+  }
+}
