@@ -289,7 +289,9 @@ export const MODI: readonly Modus[] = [
 export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
   if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
   if (modus.ziel) {
-    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : 'Auf diesem Gerät';
+    // Echtzeit mit eigenem Ziel ist Göttingen Raid (/raid/): online in einer Runde des Servers — „Auf diesem Gerät“
+    // hätte nach Solo geklungen. Keine Bot-Zahl auf der Kachel (Robin, 06.12.2026; StartGruppe.test.tsx).
+    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : modus.kategorie === 'echtzeit' ? `Online · bis ${modus.max} Spieler` : 'Auf diesem Gerät';
     return {art: 'passt', text};
   }
   if (gruppe < modus.min) {
