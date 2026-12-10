@@ -243,6 +243,8 @@ export default {
   'error.sucheLaeuft': 'Die Gruppe sucht gerade schon nach einem Spiel.',
   'error.nichtAlleBereit': 'Noch nicht alle in der Gruppe sind bereit.',
   'error.nurAdmin': 'Das dürfen nur Admins.',
+  'error.tarnnameVergeben': 'Diesen Namen trägt schon jemand anderes. Bitte einen anderen eintragen.',
+  'error.echterNameVergeben': 'Dein echter Name ist inzwischen vergeben. Bitte melde dich bei uns.',
   'error.emoteNichtGekauft': 'Dieses Emote gibt es im Shop.',
   'error.itemNotOwned': 'Das gehört dir noch nicht.',
   'error.itemWrongSlot': 'Das gehört an eine andere Stelle.',

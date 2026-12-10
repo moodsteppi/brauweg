@@ -17,7 +17,6 @@ import { z } from 'zod';
 import type { BotLevel } from '@brauweg/game-api';
 
 import { botNamenFuer } from '../botnamen.js';
-import { eingeschalteteTarnungen, tarnnameFuer } from '../tarnname.js';
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { AppError, conflict, forbidden } from '../errors.js';
@@ -1325,15 +1324,6 @@ export class Gateway {
         : [];
     const nameOf = new Map(names.map((row) => [row.id, row.displayName]));
     const avatarOf = new Map(names.map((row) => [row.id, row.hasAvatar]));
-    // Tarnname (src/tarnname.ts): Admins mit Häkchen heißen am Tisch wie ein
-    // Bot, und ihr Profilbild bleibt weg. Nur wer das Recht noch hat.
-    const tarnungen = await eingeschalteteTarnungen(this.db, accountIds);
-    for (const [konto, eigene] of tarnungen) {
-      if (!(await this.admins?.istAdmin(konto))) continue;
-      const andere = names.filter((row) => row.id !== konto).map((row) => nameOf.get(row.id) ?? row.displayName);
-      nameOf.set(konto, tarnnameFuer(tableId, konto, eigene, andere));
-      avatarOf.set(konto, false);
-    }
     const gastOf = new Map(names.map((row) => [row.id, row.istGast]));
     const hausspieler = new Set(names.filter((row) => row.hausspieler).map((row) => row.id));
     // Der getragene Skin, damit der Kartentisch jeden als seinen Pinguin

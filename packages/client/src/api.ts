@@ -1516,9 +1516,9 @@ export const api = {
   /** Meldet den Stand des Geräts; der Server führt nur nach oben zusammen und schickt das Ergebnis zurück. */
   kartPokaleMelden: (pokale: Record<string, { sterne: number; krone: boolean }>) =>
     post<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale', { pokale }),
-  /** Tarnname am Tisch, nur für Admins (Server: tarnname.ts). Alle anderen bekommen 403. */
-  tarnname: () => request<{ an: boolean; eigene: string[] }>('/me/tarnname'),
-  tarnnameSetzen: (stand: { an: boolean; eigene: string[] }) => put<{ an: boolean; eigene: string[] }>('/me/tarnname', stand),
+  /** Tarnname fürs ganze Konto, nur für Admins (Server: tarnname.ts). Alle anderen bekommen 403. `name` trägt das Konto gerade. */
+  tarnname: () => request<{ an: boolean; eigene: string[]; name: string }>('/me/tarnname'),
+  tarnnameSetzen: (stand: { an: boolean; eigene: string[] }) => put<{ an: boolean; eigene: string[]; name: string }>('/me/tarnname', stand),
   /** Kartenmanufaktur: bis jetzt nachrechnen und zeigen (manufaktur/sicht.ts). */
   manufaktur: () => request<ManufakturAntwort>('/manufaktur'),
   /** Ausbauen, Meister, Schicht, Presse freischalten, Umziehen. */

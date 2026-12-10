@@ -407,6 +407,13 @@
       "when": 1796889600000,
       "tag": "0057_admin_tarnname",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796976000000,
+      "tag": "0058_tarnname_konto",
+      "breakpoints": true
     }
   ]
 }

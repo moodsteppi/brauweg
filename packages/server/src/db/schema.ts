@@ -2154,4 +2154,10 @@ export const adminTarnname = pgTable('admin_tarnname', {
   an: boolean().notNull().default(false),
   eigene: text().array().notNull().default(sql`'{}'::text[]`),
   aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** Solange getarnt: der echte Anzeigename, der beim Ausschalten zurückkommt (0058). */
+  echterName: text(),
+  /** Solange getarnt: das echte Profilbild (data-URL), am Konto steht dann keins. */
+  echtesBild: text(),
+  /** Der Tarnname, der gerade am Konto steht — nur ihn setzt das Ausschalten zurück. */
+  aktiverName: text(),
 });
