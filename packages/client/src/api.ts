@@ -1364,6 +1364,8 @@ export const api = {
   kalender: () => request<KalenderSicht>('/kalender'),
   /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
   kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`),
+  /** Sieg in Bro Ice Clash vorlegen (Raumcode und Sitzschluessel der Arena) — der Server fragt die Arena selbst. */
+  kalenderArenaSieg: (code: string, token: string) => post<{ gemerkt: boolean }>('/kalender/arena-sieg', { code, token }),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
   defaults: (gameId: string) => request<GameDefaults>(`/games/${gameId}/defaults`),
   /**

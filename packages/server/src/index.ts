@@ -203,6 +203,7 @@ async function main(): Promise<void> {
       if (!gateway) throw new Error('Arena nicht verfügbar');
       return gateway.heimrunde(namen, online);
     },
+    arenaSieg: (code, token) => arenen.ice?.hatGewonnen(code, token) ?? false,
     arenaWartende: (arena) =>
       (arena === 'tanks-online' ? arenen.tanks : arenen.ice)?.wartendeOnline() ?? 0,
     push,
