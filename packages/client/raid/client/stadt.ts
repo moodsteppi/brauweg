@@ -318,10 +318,16 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     vec4 r4 = floor(vec4(texture2D(uKarte, tb).r, texture2D(uKarte, tb + vec2(1.0 / 512.0, 0.0)).r,
       texture2D(uKarte, tb + vec2(0.0, 1.0 / 512.0)).r, texture2D(uKarte, tb + vec2(1.0 / 512.0)).r) * 255.0 + 0.5);
     vec4 k4 = mod(r4, 16.0), a4 = floor(r4 / 16.0) / 15.0;
-    bool asph = any(equal(k4, vec4(1.0))), geh = any(equal(k4, vec4(2.0)));
-    if (asph && geh && (klasse == 1.0 || klasse == 2.0)) {
+    // Seit 10.12. spät nicht nur gegen Gehweg: auch Inseln aus Platten/Gras/leeren Pixeln zwischen zwei Fahrbahnen
+    // (Bürgerstraße) hatten 0,5-m-Treppen. Nur wo eine Fahrbahn nah ist (Anteil > 0), damit Asphaltflächen nicht ausfransen.
+    // Die Maske entscheidet auch ohne Asphalt im 2x2-Block: an flachen Kanten weicht die 1x-gezeichnete Klasse 1–2 px
+    // von der 4x-Maske ab, dort lagen Gehwegpixel mit vollem Fahrbahnanteil zwischen Gehwegpixeln (Treppen in Läufen).
+    // Nur Gehweg (2), Gras (4), Platten (11) und leere Pixel (0); Klinker, Parkplatz, Pflaster bleiben wie gezeichnet.
+    float andere = k4.x != 1.0 ? k4.x : k4.y != 1.0 ? k4.y : k4.z != 1.0 ? k4.z : k4.w;
+    bool weich = andere == 0.0 || andere == 2.0 || andere == 4.0 || andere == 11.0;
+    if (weich && max(max(a4.x, a4.y), max(a4.z, a4.w)) > 0.0 && (klasse == 1.0 || klasse == andere)) {
       float a = mix(mix(a4.x, a4.y, tf.x), mix(a4.z, a4.w, tf.x), tf.y);
-      klasse = a > 0.5 ? 1.0 : 2.0;
+      klasse = a > 0.5 ? 1.0 : andere;
     }
   }
   vec3 luft = diffuseColor.rgb;
