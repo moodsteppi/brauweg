@@ -47,7 +47,8 @@ ditto "$QUELLE" "$ZIEL"
 # 30.11.2026 stand hier `start` — die App zeigte die neue Startseite dann ohne
 # ein einziges Bild, weil `brauweg://app/start/gruppe/…` ehrlich 404 lieferte
 # (PaketSchema.swift).
-for weg in hub-entwuerfe icon-1024.png appicon.png; do
+# raid/ = Göttingen Raid (~78 MB Weltdaten): nur Browser und PC-Client, nicht in der App (wie Android).
+for weg in hub-entwuerfe icon-1024.png appicon.png raid; do
   rm -rf "$ZIEL/$weg"
 done
 rm -f "$ZIEL"/start/start-*.png
