@@ -1,29 +1,48 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/gaenseliesel.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
-// Gänseliesel auf dem Brunnen am Markt: Bronzefigur als Tripo-Modell (10.12.2026) statt der Kegel und Achtecke aus dem Backen.
-// Brunnen, Schale, Säule und Laube bleiben gebacken (wahrzeichen.ts, gaenseliesel); hier nur die Figur auf dem Säulenkopf.
+// Figuren als Tripo-Modelle statt Kegeln und Klötzen aus dem Backen (seit 10.12.2026):
+// Gänseliesel auf dem Brunnen am Markt (Brunnen, Schale, Säule, Laube bleiben gebacken, wahrzeichen.ts gaenseliesel)
+// und der Sandsteinlöwe am Fuß der Rathaustreppe (Sockel gebacken, wahrzeichen.ts rathausTreppe).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-/** Brunnenmitte wie in wahrzeichen.ts (BRUNNEN_GAENSELIESEL), Säulenkopf 3,3 m über dem Boden */
-const X = -135.79, Y = 480.69, SOCKEL = 3.3, HOCH = 1.45;
-/** Blick nach Südwesten zum Rathaus; gespiegelt, damit die Gans (nicht der Korb) zum Markt zeigt (Foto markt_gaenseliesel.jpg) */
-const DREHUNG = Math.PI, GESPIEGELT = true;
+interface Figur {
+  datei: string;
+  /** Mitte (x Ost, y Nord) und Standhöhe über dem Gelände */
+  x: number; y: number; sockel: number;
+  /** Höhe der Figur in m (Modell wird darauf skaliert) */
+  hoch: number;
+  /** Drehung um die Hochachse; gespiegelt = Modell in x gespiegelt */
+  drehung: number; gespiegelt?: boolean;
+}
 
-export function gaenseliesel(szene: THREE.Scene, hoehe: (x: number, y: number) => number): void {
+const FIGUREN: Figur[] = [
+  // Brunnenmitte wie BRUNNEN_GAENSELIESEL, Säulenkopf 3,3 m; Blick nach Südwesten, gespiegelt, damit die Gans (nicht der Korb)
+  // zum Markt zeigt (Foto markt_gaenseliesel.jpg)
+  { datei: 'gaenseliesel', x: -135.79, y: 480.69, sockel: 3.3, hoch: 1.45, drehung: Math.PI, gespiegelt: true },
+  // Löwe auf dem Sockel vor der Treppenwange (Sockeloberkante 1,1 m), sitzend, Blick nach Süden zum Markt
+  // (Foto rathaus_gaenseliesel.jpg); Modell blickt in +x, -90° dreht den Blick nach Süden (+z)
+  { datei: 'rathausloewe', x: -148.8, y: 475.85, sockel: 1.1, hoch: 0.95, drehung: -Math.PI / 2 },
+];
+
+function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: Figur): void {
   // Tripo-Export ist meshopt-gepackt (EXT_meshopt_compression)
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/gaenseliesel.glb').then((g) => {
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`modelle/${f.datei}.glb`).then((g) => {
     const m = g.scene;
     let box = new THREE.Box3().setFromObject(m);
-    const sk = HOCH / (box.max.y - box.min.y);
-    m.scale.set(GESPIEGELT ? -sk : sk, sk, sk);
+    const sk = f.hoch / (box.max.y - box.min.y);
+    m.scale.set(f.gespiegelt ? -sk : sk, sk, sk);
     const halter = new THREE.Group();
     halter.add(m);
-    halter.rotation.y = DREHUNG;
+    halter.rotation.y = f.drehung;
     halter.updateMatrixWorld(true);
     box = new THREE.Box3().setFromObject(halter);
-    halter.position.set(X - (box.min.x + box.max.x) / 2, hoehe(X, Y) + SOCKEL - box.min.y, -Y - (box.min.z + box.max.z) / 2);
+    halter.position.set(f.x - (box.min.x + box.max.x) / 2, hoehe(f.x, f.y) + f.sockel - box.min.y, -f.y - (box.min.z + box.max.z) / 2);
     m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     szene.add(halter);
-  }).catch(() => { /* ohne Modell steht nur der leere Säulenkopf */ });
+  }).catch(() => { /* ohne Modell bleibt nur der leere Sockel */ });
+}
+
+export function gaenseliesel(szene: THREE.Scene, hoehe: (x: number, y: number) => number): void {
+  for (const f of FIGUREN) setzen(szene, hoehe, f);
 }
