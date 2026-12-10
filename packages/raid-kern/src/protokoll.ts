@@ -1,0 +1,45 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/protokoll.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Nachrichten zwischen Client und Server (JSON, später binär).
+import type { Absicht } from './bewegung.js';
+import type { DingZeile, InventarSicht } from './kampf.js';
+import type { Ausgang } from './runde.js';
+
+export type Modus = 'solo' | 'duo' | 'trio' | 'squad';
+export const TEAMGROESSE: Record<Modus, number> = { solo: 1, duo: 2, trio: 3, squad: 4 };
+export const PLAETZE = 24;
+export const TAKT = 30; // Simulationsschritte je Sekunde
+export const SKINS = ['kuh', 'basis', 'astronaut', 'lebkuchen', 'rennfahrer', 'weihnacht'] as const;
+
+export interface Eingabe extends Absicht {
+  seq: number; zielen?: boolean; schuss?: boolean;
+  nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean;
+  /** Versteck: alles aus dem Lager holen */
+  lager?: boolean;
+  /** Versteck-Ausbau Nr. (1-basiert), solange die Taste gedrückt ist */
+  bauen?: number;
+}
+
+export type AnServer =
+  | { t: 'hallo'; name: string; skin: string; modus: Modus }
+  | { t: 'ein'; e: Eingabe[] };
+
+/** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
+ *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = bits >> 8 (Art-Nr.) */
+export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number];
+/** Zombie im Schnappschuss: id, x, y, z, blick, tempo, zustand */
+export type ZombieZeile = [number, number, number, number, number, number, number];
+
+export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean }
+
+export type AnClient =
+  | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null }
+  | { t: 'dazu'; s: Steckbrief }
+  | { t: 'weg'; id: number }
+  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][] };
+
+/** Versteck: team, haus, barrikade-hp, hp-max, dinge im lager, wert im lager, ausbau-bits */
+export type VersteckZeile = [number, number, number, number, number, number, number];
+
+export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[] }
+
+export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32 } as const;
