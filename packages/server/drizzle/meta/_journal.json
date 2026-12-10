@@ -400,6 +400,13 @@
       "when": 1796803200000,
       "tag": "0056_kart_pokal",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796889600000,
+      "tag": "0057_admin_tarnname",
+      "breakpoints": true
     }
   ]
 }

@@ -2141,3 +2141,17 @@ export const kartPokal = pgTable(
   },
   (t) => [primaryKey({ columns: [t.accountId, t.pokal] })],
 );
+
+/**
+ * Tarnname am Tisch (Robin, 10.12.2026, src/tarnname.ts): Nur für Admins.
+ * `an` schaltet ihn ein; `eigene` ist die eigene Namensliste, leer heißt:
+ * Namen aus der Bot-Liste (src/botnamen.ts).
+ */
+export const adminTarnname = pgTable('admin_tarnname', {
+  accountId: uuid()
+    .primaryKey()
+    .references(() => account.id, { onDelete: 'cascade' }),
+  an: boolean().notNull().default(false),
+  eigene: text().array().notNull().default(sql`'{}'::text[]`),
+  aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

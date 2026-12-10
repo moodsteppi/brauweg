@@ -15,6 +15,7 @@ import { inApp } from '../laufzeit';
 import { PC_DOWNLOAD, pcDownloadAnbieten } from '../pc-client';
 import { HbBlatt } from './HbBlatt';
 import { TastenbelegungAbschnitt } from '../eingabe/Tastenbelegung';
+import { TarnnameAbschnitt } from './TarnnameAbschnitt';
 
 /**
  * Anmeldearten (Apple, Google) — nachgeladen: Dieses Blatt haengt am
@@ -147,6 +148,9 @@ export function EinstellungenBlatt({
 
           {/* Robin, 07.12.2026: Tasten und Controller je Spiel umbelegen (eingabe/). */}
           <TastenbelegungAbschnitt />
+
+          {/* Robin, 10.12.2026: nur Admins — am Tisch wie ein Bot heißen (Server: tarnname.ts). */}
+          <TarnnameAbschnitt />
 
           {/* Robin, 09.12.2026: Am PC soll der Installer auffindbar sein,
               auch ohne Querformat (dort steht er zusätzlich oben in der
