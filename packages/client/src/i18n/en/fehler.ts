@@ -213,6 +213,8 @@ export default {
   'error.selbst': "You can't invite yourself.",
   'error.startLaeuft': 'The game is already starting.',
   'error.sucheLaeuft': 'The party is already searching for a game.',
+  'error.nichtAlleBereit': 'Not everyone in the party is ready yet.',
+  'error.nurAdmin': 'Only admins can do that.',
   'error.emoteNichtGekauft': 'This emote is available in the shop.',
   'error.itemNotOwned': "You don't own this yet.",
   'error.itemWrongSlot': 'This goes in a different slot.',

@@ -1701,6 +1701,11 @@
   color: #9ff09a;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
+/* Gruppenchef wartet, bis alle bereit sind (10.12.2026): Knopf gedämpft, bleibt aber
+   antippbar, damit die Meldung sagt, auf wen es ankommt. */
+:is(.sg, .gg) .sg-spielen[data-wartet] {
+  filter: grayscale(0.7) brightness(0.85);
+}
 /* Kurse als Wisch-Karussell — nur waagerecht. `overflow-x: auto` allein macht
    auch die Senkrechte rollbar (die vergrößerte Mittelkarte ragt über), und das
    Karussell ließ sich hoch und runter schieben samt Gummiband (Robin,

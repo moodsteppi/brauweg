@@ -470,6 +470,15 @@ export class GruppenDienst {
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (gruppe.startet || gruppe.countdown) throw conflict('startLaeuft');
+    /*
+     * Erst wenn alle bereit sind (Robin, 10.12.2026): Sonst startete der
+     * Gruppenchef die Suche, während jemand noch gar nicht hinsah. Wer führt,
+     * zählt als bereit. Läuft schon eine Suche, gilt das nicht mehr — „Sofort
+     * mit Bots“ beendet sie, und beim Suchstart war ja jeder bereit (danach
+     * setzt der Start die Bereit-Häkchen zurück).
+     */
+    const sucheLief = !!gruppe.suche || gruppe.arenaSucheSeit !== undefined;
+    if (!sucheLief && gruppe.mitglieder.some((m) => m.kontoId !== kontoId && !m.bereit)) throw conflict('nichtAlleBereit');
     // Läuft eine Suche: Ein zweiter Online-Start ist ein Doppeltipp; ein Bot-Start
     // ist „Sofort mit Bots“ — die Suche endet in DIESEM Aufruf, ohne Lücke für ein zweites Gerät.
     if (gruppe.suche || gruppe.arenaSucheSeit !== undefined) {

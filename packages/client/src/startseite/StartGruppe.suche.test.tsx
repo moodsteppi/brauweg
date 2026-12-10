@@ -96,3 +96,16 @@ it('schreibt die Laufzeit als m:ss', () => {
   expect(uhrzeit(9)).toBe('0:09');
   expect(uhrzeit(72)).toBe('1:12');
 });
+
+it('Gruppenchef startet nicht, solange jemand nicht bereit ist (Robin, 10.12.2026)', () => {
+  const abruf = gruppe('k1', null);
+  const [chef, tom] = abruf.gruppe!.mitglieder;
+  stand.abruf = { ...abruf, gruppe: { ...abruf.gruppe!, mitglieder: [chef!, { ...tom!, bereit: false }] } };
+  const start = vi.spyOn(gruppeApi, 'start');
+  zeige();
+  const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
+  expect(knopf.textContent).toContain('Warte auf Tom');
+  expect(knopf.hasAttribute('data-wartet')).toBe(true);
+  fireEvent.click(knopf);
+  expect(start).not.toHaveBeenCalled();
+});

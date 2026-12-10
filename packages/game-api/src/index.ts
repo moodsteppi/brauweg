@@ -622,6 +622,21 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
   advanceInterlude?(party: TParty): TParty;
 
   /**
+   * Merkmal der laufenden Schaupause, wie `phaseKey` für Phasen: Wechselt es,
+   * stellt die Plattform eine neue Frist, statt die alte weiterlaufen zu lassen.
+   *
+   * Nötig, wenn zwei Pausen OHNE Zug dazwischen aufeinanderfolgen. Beim
+   * Doppelkopf endet die Rundenpause mit dem letzten „Weiter“, und gleich danach
+   * kommt die gleichzeitige Vorbehaltsabfrage — auch sie ohne Sitz am Zug. Ohne
+   * Merkmal erbte die Abfrage die Restzeit der Rundenpause, und man wurde nur
+   * ganz kurz gefragt, ob man gesund ist (Robin, 10.12.2026).
+   *
+   * Optional: Ein Modul, dessen Pausen ohnehin durch einen Zug getrennt sind,
+   * lässt es weg.
+   */
+  interludeKey?(party: TParty): string | number | null;
+
+  /**
    * Frist der laufenden PHASE — anders als die Schaupause auch dann, wenn
    * jemand am Zug ist.
    *
