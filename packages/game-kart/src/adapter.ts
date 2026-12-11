@@ -14,7 +14,10 @@ import type { ConfigProblem, CreatePartyOptions, GameMeta, GameModule, PartyStan
 import { snapshotCodec } from '@brauweg/game-api';
 
 import {
+  abschnitt,
   BEREIT_MS,
+  imNachlauf,
+  NACHLAUF_MS,
   CUPS,
   type Cupname,
   cupArt,
@@ -142,7 +145,10 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
 
   isFinished: (p) => p.ausgang !== null,
 
-  interludeMs: (p) => (p.ausgang !== null ? null : p.zwischen ? ZWISCHEN_MS : p.startFrist ? BEREIT_MS : stillstandMs(p.regeln.runden)),
+  interludeMs: (p) => (p.ausgang !== null ? null : p.zwischen ? ZWISCHEN_MS : p.startFrist ? BEREIT_MS : imNachlauf(p) ? NACHLAUF_MS : stillstandMs(p.regeln.runden)),
+
+  /** Jeder Abschnitt (Wahl, Rennen, Nachlauf, Zwischenwertung) mit eigener voller Frist — siehe `abschnitt`. */
+  interludeKey: (p) => (p.ausgang !== null ? null : abschnitt(p)),
 
   advanceInterlude: (p) => schliesseAb(p),
 

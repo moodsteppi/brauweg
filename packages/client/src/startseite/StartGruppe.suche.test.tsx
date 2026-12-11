@@ -96,3 +96,40 @@ it('schreibt die Laufzeit als m:ss', () => {
   expect(uhrzeit(9)).toBe('0:09');
   expect(uhrzeit(72)).toBe('1:12');
 });
+
+it('Gruppenchef startet nicht, solange jemand nicht bereit ist (Robin, 10.12.2026)', () => {
+  const abruf = gruppe('k1', null);
+  const [chef, tom] = abruf.gruppe!.mitglieder;
+  stand.abruf = { ...abruf, gruppe: { ...abruf.gruppe!, mitglieder: [chef!, { ...tom!, bereit: false }] } };
+  const start = vi.spyOn(gruppeApi, 'start');
+  zeige();
+  const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
+  expect(knopf.textContent).toContain('Warte auf Tom');
+  expect(knopf.hasAttribute('data-wartet')).toBe(true);
+  fireEvent.click(knopf);
+  expect(start).not.toHaveBeenCalled();
+});
+
+it('eine neue Gruppe übernimmt die Wahl des Chefs statt der Golf-Vorgabe des Servers (Robin, 11.12.2026)', async () => {
+  const me = probeKonto({ displayName: 'Eisvogel' });
+  localStorage.setItem('brauweg.heimspiel.' + me.id, JSON.stringify({ spiel: 'doppelkopf' }));
+  const roh = gruppe('k1', null);
+  stand.abruf = { ...roh, gruppe: { ...roh.gruppe!, modus: { spiel: 'golf', art: null } } };
+  const modus = vi.spyOn(gruppeApi, 'modus').mockResolvedValue(roh.gruppe! as never);
+  render(<StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
+  await act(async () => {});
+  expect(modus).toHaveBeenCalledTimes(1);
+  expect(modus.mock.calls[0]![0]).toBe('doppelkopf');
+  localStorage.removeItem('brauweg.heimspiel.' + me.id);
+});
+
+it('eine schon gewählte Gruppe bleibt, wie sie ist', async () => {
+  const me = probeKonto({ displayName: 'Eisvogel' });
+  localStorage.setItem('brauweg.heimspiel.' + me.id, JSON.stringify({ spiel: 'skat' }));
+  stand.abruf = gruppe('k1', null);
+  const modus = vi.spyOn(gruppeApi, 'modus').mockResolvedValue(stand.abruf.gruppe! as never);
+  render(<StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
+  await act(async () => {});
+  expect(modus).not.toHaveBeenCalled();
+  localStorage.removeItem('brauweg.heimspiel.' + me.id);
+});

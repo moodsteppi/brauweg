@@ -110,6 +110,14 @@ export const RUNDE_MIN = 30;
 export const BEREIT_MS = 35_000;
 
 /**
+ * Nachlauf: So lange fahren die Bots noch, wenn alle Menschen im Ziel sind (Robin, 11.12.2026). Vorher endete
+ * das Rennen in dem Moment, in dem der letzte Mensch ankam — online, wo Auffüller wie echte Fahrer heißen,
+ * verriet das die Bots: Auf einen echten Mitspieler hätte das Rennen gewartet. Wer bis dahin nicht ankommt,
+ * steht nach seiner Lage auf der Strecke im Endstand.
+ */
+export const NACHLAUF_MS = 45_000;
+
+/**
  * Die Teilewahl eines Sitzes aus dem Kart-Baukasten: Karosserie, Reifen, Gleiter.
  * Das Modul kennt den Katalog nicht (der steht im Client, `minispiele/kart/baukasten.ts`)
  * und prüft nur die Form; was ein Gerät nicht kennt, fährt dort als Standardteil.
@@ -336,11 +344,42 @@ export function endFolge(p: KartPartie): number[] {
   return [...im, ...rest, ...weg];
 }
 
-/** Sind alle Menschen im Ziel oder ausgestiegen, steht der Endstand fest. */
+/** Bots, die noch fahren: weder im Ziel noch ausgestiegen. */
+function offeneBots(p: KartPartie): number[] {
+  return p.botSitze.filter((s) => p.ziele[s] === undefined && !p.ausstiege.includes(s));
+}
+
+/**
+ * Nachlauf: Alle Menschen sind im Ziel, Bots fahren noch. Dann wartet das Rennen auf sie, höchstens
+ * `NACHLAUF_MS` (siehe dort). Ohne Menschen nicht — dann fährt niemand die Bots.
+ */
+export function imNachlauf(p: KartPartie): boolean {
+  if (p.ausgang || p.zwischen || !p.gestartet) return false;
+  const m = menschen(p);
+  return m.length > 0 && m.every((s) => p.ziele[s] !== undefined) && offeneBots(p).length > 0;
+}
+
+/** Sind alle Menschen im Ziel oder ausgestiegen und alle Bots angekommen (siehe `imNachlauf`), steht der Endstand fest. */
 function vielleichtFertig(p: KartPartie): KartPartie {
   if (p.ausgang || p.zwischen) return p;
-  if (menschen(p).some((s) => p.ziele[s] === undefined)) return p;
+  const m = menschen(p);
+  if (m.some((s) => p.ziele[s] === undefined)) return p;
+  if (m.length > 0 && offeneBots(p).length > 0) return p;
   return rennenFertig(p, endFolge(p));
+}
+
+/**
+ * Welcher Abschnitt gerade läuft — für `interludeKey`: Jeder Abschnitt bekommt seine eigene volle Frist.
+ * Ohne das erbte im Cup die Fahrzeugwahl des nächsten Rennens die Stillstandsfrist des vorigen (bis zu
+ * 9,5 min, Robin 11.12.2026: „keine Begrenzung, bis ich meinen Wagen picken muss“), wenn alle in der
+ * Zwischenwertung „weiter“ getippt hatten — die Plattform verschiebt eine laufende Frist sonst nicht.
+ */
+export function abschnitt(p: KartPartie): string {
+  const nr = p.cup?.nr ?? 0;
+  if (p.zwischen) return `${nr}:zwischen`;
+  if (!p.gestartet || p.startFrist) return `${nr}:start`;
+  if (imNachlauf(p)) return `${nr}:nachlauf`;
+  return `${nr}:rennen`;
 }
 
 /** Zwischenwertung: Haben alle Menschen „weiter“ getippt, geht es ohne die Frist weiter. */

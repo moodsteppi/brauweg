@@ -540,6 +540,28 @@ export function StartGruppe({
     return () => { lebt = false; };
   }, [artSpiel]);
   const einzigeArt = artZahl?.spiel === gewaehlt.spiel && artZahl.zahl <= 1;
+  /*
+   * Eine neue Gruppe (erste Einladung, Code geteilt) legt der Server mit Golf an —
+   * er kennt die Wahl nicht, die bis dahin nur auf dem Gerät stand. Ohne das hier
+   * war der erste Modus für alle Golf statt der Wahl des Chefs (Robin, 11.12.2026).
+   * Einmal je Gruppe, und nur solange der Server noch seine Vorgabe hat
+   * (Golf ohne Spielart): eine echte Wahl überschreibt das nicht.
+   */
+  const uebertragenFuer = useRef<string | null>(null);
+  const gruppenId = g?.id ?? null;
+  const serverVorgabe = !!g && !g.arena && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
+  useEffect(() => {
+    if (!istEcht || !gruppenId || !ichFuehre || !serverVorgabe || uebertragenFuer.current === gruppenId) return;
+    uebertragenFuer.current = gruppenId;
+    const option = katalog.find((k) => k.spiel === modus.spiel);
+    // Eigene Einstiege (Kart, Reise …) sind kein Gruppenmodus; dann bleibt es bei der Vorgabe.
+    if (!option || (option.ziel && option.kategorie !== 'arena')) return;
+    const fuellen = auffuellenWahl ?? undefined;
+    const senden = option.kategorie === 'arena'
+      ? gruppeApi.arena(modus.spiel, fuellen === 'keine' || fuellen === undefined ? 'bots' : fuellen)
+      : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
+    senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
+  }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
@@ -548,6 +570,13 @@ export function StartGruppe({
   const einladbar = g?.arena || gewaehlt.kategorie === 'arena' ? 4 : GRUPPE_MAX;
   const passt = passtZu(istFillerVier(sichtModus) ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, mitglieder.length);
   const alleBereit = mitglieder.every((m) => m.bereit);
+  /*
+   * Wer noch nicht bereit ist (Robin, 10.12.2026): Solange jemand fehlt, startet
+   * der Gruppenchef weder Suche noch Tisch — der Server lehnt es ebenso ab
+   * (`nichtAlleBereit`). Wer führt, zählt als bereit.
+   */
+  const nichtBereit = mitglieder.filter((m) => !m.ich && m.id !== fuehrend && !m.bereit);
+  const wartetAuf = nichtBereit.length === 0 ? null : nichtBereit.length === 1 ? nichtBereit[0]!.name : `${nichtBereit.length} Spieler`;
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
   const auffuellen: Auffuellen = auffuellenRoh === 'keine' && mitglieder.length < 2 ? 'online' : auffuellenRoh;
@@ -596,6 +625,7 @@ export function StartGruppe({
     // Ohne Gruppe vom Server oder mit eigenem Einstieg bleibt der alte Weg.
     if (!istEcht || !option || option.ziel) return onPick(spiel);
     if (!ichFuehre) return melde('Starten kann nur, wer die Gruppe führt');
+    if (wartetAuf) return melde(`Noch nicht alle bereit: Warte auf ${wartetAuf}`);
     if (beschaeftigt) return;
     setBeschaeftigt(true);
     void (async () => {
@@ -633,6 +663,10 @@ export function StartGruppe({
       const jetzt = !gruppe.find((m) => m.ich)?.bereit;
       setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: jetzt } : m)));
       melde(jetzt ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
+      return;
+    }
+    if (wartetAuf) {
+      melde(`Noch nicht alle bereit: Warte auf ${wartetAuf}`);
       return;
     }
     if (passt.art === 'zuviel') {
@@ -922,6 +956,7 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || (sekunden != null && (!ichFuehre || sekunden === 0)))}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!ichFuehre && ichBereit) || undefined}
+            data-wartet={(ichFuehre && !sucht && sekunden == null && !!wartetAuf) || undefined}
             aria-label={sucht ? (ichFuehre ? 'Suche abbrechen' : 'Suche läuft') : sekunden != null ? (ichFuehre ? 'Countdown abbrechen' : 'Spiel startet') : `${ichFuehre ? 'Spielen' : ichBereit ? 'Bereit' : 'Bereit melden'} · ${gewaehlt.name}`}
           >
             <span className="sg-medaillon" aria-hidden="true">
@@ -940,7 +975,7 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
               <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre && wartetAuf ? `Warte auf ${wartetAuf}` : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}

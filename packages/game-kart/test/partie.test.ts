@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { kart } from '../src/adapter.js';
-import { type KartPartie, BEREIT_MS, DEFAULT_REGELN, RUNDE_MIN } from '../src/partie.js';
+import { type KartPartie, BEREIT_MS, DEFAULT_REGELN, NACHLAUF_MS, RUNDE_MIN } from '../src/partie.js';
 
 function neu(sitze: number, botSitze: number[] = []): KartPartie {
   return kart.createParty({ config: DEFAULT_REGELN, seats: sitze, rounds: 1, seed: 42, botSeats: botSitze });
@@ -57,15 +57,37 @@ describe('Kart: Ziel', () => {
     assert.equal(p.ziele[2]!.zeit, 150);
   });
 
-  it('steht fest, wenn alle Menschen da sind; nicht angekommene Bots nach der gemeldeten Lage', () => {
+  it('wartet nach den Menschen auf die Bots, höchstens den Nachlauf; nicht angekommene nach der gemeldeten Lage', () => {
     let p = gestartet(4, [2, 3]);
+    p = kart.advanceInterlude!(p); // Startfrist vorbei
+    const imRennen = kart.interludeKey!(p);
     p = kart.act(p, 1, { art: 'ziel', ...runde(3, 55) });
     assert.equal(p.ausgang, null);
     p = kart.act(p, 0, { art: 'ziel', ...runde(3, 65), rest: [3, 2] });
+    // Robin, 11.12.2026: Online heißen Auffüller wie echte Fahrer — das Rennen darf nicht mit dem letzten Menschen enden.
+    assert.equal(p.ausgang, null);
+    assert.equal(kart.interludeMs?.(p), NACHLAUF_MS);
+    assert.notEqual(kart.interludeKey!(p), imRennen, 'der Nachlauf bekommt eine eigene, volle Frist');
+    p = kart.advanceInterlude!(p);
     assert.deepEqual(p.ausgang?.folge, [1, 0, 3, 2]);
     const st = kart.standings(p);
     assert.deepEqual(st.map((s) => [s.seat, s.place]), [[1, 1], [0, 2], [3, 3], [2, 4]]);
     assert.ok(st[0]!.points > st[1]!.points);
+  });
+
+  it('endet, sobald nach den Menschen auch die Bots im Ziel sind', () => {
+    let p = gestartet(3, [1, 2]);
+    p = kart.act(p, 0, { art: 'ziel', ...runde(3, 50) });
+    p = kart.act(p, 0, { art: 'ziel', fuer: 2, ...runde(3, 52) });
+    assert.equal(p.ausgang, null);
+    p = kart.act(p, 0, { art: 'ziel', fuer: 1, ...runde(3, 58) });
+    assert.deepEqual(p.ausgang?.folge, [0, 2, 1]);
+  });
+
+  it('ohne Menschen wartet niemand auf die Bots', () => {
+    let p = gestartet(2, [1]);
+    p = kart.markLeft(p, 0);
+    assert.ok(p.ausgang);
   });
 
   it('wer aussteigt, landet hinten und hält den Endstand nicht auf', () => {
@@ -137,11 +159,15 @@ describe('Kart: Cup', () => {
     assert.deepEqual(p.cup!.punkte, [15, 12, 10, 9]);
     assert.deepEqual(kart.viewFor(p, 0).cup!.zuletzt, [15, 12, 10, 9]);
     assert.equal(kart.interludeMs?.(p), 20_000);
+    const zwischenKey = kart.interludeKey!(p);
     // Weiter, wenn alle Menschen tippen.
     p = kart.act(p, 0, { art: 'weiter' });
     assert.equal(p.zwischen, true);
     p = kart.act(p, 1, { art: 'weiter' });
     assert.equal(p.zwischen, false);
+    // Die Fahrzeugwahl des nächsten Rennens hat ihre eigene Frist, statt die alte zu erben (Robin, 11.12.2026).
+    assert.equal(kart.interludeMs?.(p), BEREIT_MS);
+    assert.notEqual(kart.interludeKey!(p), zwischenKey);
     assert.equal(kart.viewFor(p, 0).strecke, 'wolkeninsel');
     assert.notEqual(kart.viewFor(p, 0).saat, saat0);
     assert.equal(p.gestartet, false);

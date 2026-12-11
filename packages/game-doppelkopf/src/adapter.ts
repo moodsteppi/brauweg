@@ -353,6 +353,15 @@ export const doppelkopf: GameModule<PartyState, PartyAction, DokoView, RuleSet> 
     return offeneVorbehalte(party) ? 30_000 : null;
   },
 
+  /*
+   * Rundenpause und Vorbehaltsabfrage folgen ohne Zug aufeinander: Tippen alle
+   * „Weiter“, beginnt sofort die nächste Abfrage. Mit eigenem Merkmal bekommt
+   * sie ihre vollen 30 Sekunden statt des Rests der Pause (Robin, 10.12.2026:
+   * „man wird ganz kurz gefragt“). `attempt` zählt Neugaben nach Schmeißen.
+   */
+  interludeKey: (party) =>
+    inRundenpause(party) ? `pause:${party.roundIndex}` : offeneVorbehalte(party) ? `vorbehalt:${party.roundIndex}:${party.attempt}` : null,
+
   advanceInterlude(party) {
     if (offeneVorbehalte(party)) {
       const round = vorbehalteAblaufen(party.current!);

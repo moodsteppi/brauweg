@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { TarnnameAbschnitt } from './TarnnameAbschnitt';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('Tarnname in den Einstellungen', () => {
   it('bleibt für Nicht-Admins weg (Server antwortet 403)', async () => {
@@ -14,14 +17,18 @@ describe('Tarnname in den Einstellungen', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('Admin: Häkchen schaltet ein und schickt die eigene Liste mit', async () => {
-    vi.spyOn(api, 'tarnname').mockResolvedValue({ an: false, eigene: ['Lotte'] });
-    const setzen = vi.spyOn(api, 'tarnnameSetzen').mockImplementation(async (s) => s);
-    render(<TarnnameAbschnitt />);
-    const haken = await screen.findByRole('checkbox', { name: /zufälligem Namen/ });
+  it('Admin: Häkchen schaltet kontoweit um und lädt die App neu', async () => {
+    vi.spyOn(api, 'tarnname').mockResolvedValue({ an: false, eigene: ['Lotte'], name: 'Robin' });
+    const setzen = vi.spyOn(api, 'tarnnameSetzen').mockImplementation(async (s) => ({ ...s, name: 'Lotte' }));
+    const neuLaden = vi.fn();
+    render(<TarnnameAbschnitt neuLaden={neuLaden} />);
+    const haken = await screen.findByRole('checkbox', { name: /anderem Namen/ });
     expect(haken).not.toBeChecked();
+    vi.useFakeTimers();
     await act(async () => { fireEvent.click(haken); });
     expect(setzen).toHaveBeenCalledWith({ an: true, eigene: ['Lotte'] });
-    expect(await screen.findByRole('status')).toHaveTextContent('Gespeichert');
+    expect(screen.getByRole('status')).toHaveTextContent('Du heißt jetzt „Lotte“');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(neuLaden).toHaveBeenCalledOnce();
   });
 });

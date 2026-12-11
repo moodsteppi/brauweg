@@ -171,6 +171,8 @@ export interface LiveParty {
    * sonst schoebe jeder Tipp die Frist wieder auf.
    */
   interludeDeadline: number | null;
+  /** Merkmal der Schaupause, zu der `interludeDeadline` gehört (`interludeKey` des Moduls). */
+  interludeMarke: string | number | null;
   /**
    * Ende der laufenden Phase (phaseMs des Moduls), z.B. der Platzierungsphase
    * von Tafelrunde. Anders als die Zugzeit gilt sie fuer den ganzen Tisch und
@@ -543,6 +545,7 @@ export class PartyRuntime {
       endAfterRound: istUebungstisch(table.filters),
       turnDeadline: null,
       interludeDeadline: null,
+      interludeMarke: null,
       phaseDeadline: null,
       phaseMarke: null,
       uhrSitz: null,
@@ -643,6 +646,7 @@ export class PartyRuntime {
       endAfterRound: istUebungstisch(table.filters),
       turnDeadline: null,
       interludeDeadline: null,
+      interludeMarke: null,
       phaseDeadline: null,
       phaseMarke: null,
       uhrSitz: null,
@@ -1119,9 +1123,13 @@ export class PartyRuntime {
       party.interludeDeadline = null;
       return;
     }
-    if (party.interludeDeadline === null) {
+    // Eine neue Pause direkt nach der alten (Merkmal gewechselt) bekommt ihre
+    // eigene volle Frist — sonst erbt sie die Restzeit (siehe `interludeKey`).
+    const marke = party.module.interludeKey?.(party.state) ?? null;
+    if (party.interludeDeadline === null || (marke !== null && marke !== party.interludeMarke)) {
       party.interludeDeadline = Date.now() + Math.min(ms, this.opts.interludeMaxMs);
     }
+    party.interludeMarke = marke;
 
     // Auch in der Pause koennen Sitze eine Aktion offen haben (etwa das
     // "Weiter" der Rundenabrechnung). Botsitze erledigen ihre wie einen
