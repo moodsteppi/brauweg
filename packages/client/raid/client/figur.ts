@@ -34,6 +34,8 @@ export class Figur {
   private hand = new THREE.Group();
   private waffeArt: Art = 'faust';
   private schlag = 0;
+  /** Treffer-Zucken: 0..1, klingt in ~0,3 s ab */
+  private zuck = 0;
   private zielt = 0;
   liegt = false;
 
@@ -57,6 +59,9 @@ export class Figur {
   zielen(an: boolean) { this.zielt = an ? 1 : 0; }
 
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
+  /** gebissen/getroffen: kurz nach hinten zucken und einsacken */
+  zucken() { this.zuck = 1; }
+
   setzen(x: number, y: number, z: number, blick: number, tempo: number, dt: number, amBoden: boolean) {
     this.wurzel.position.set(x, z, -y);
     // Figur dreht sich weich in die Blickrichtung (Modell schaut nach +z, Norden ist -z)
@@ -84,6 +89,13 @@ export class Figur {
     } else if (this.schlag < 0) {
       this.hand.rotation.x = -0.25; this.hand.position.z -= 0.05;
       this.schlag = Math.min(0, this.schlag + dt);
+    }
+    if (this.zuck > 0) {
+      const k = Math.sin(this.zuck * Math.PI) * (this.zuck > 0.5 ? 1 : this.zuck * 2);
+      this.koerper.rotation.x -= 0.32 * k;
+      this.koerper.scale.set(1 + 0.05 * k, 1 - 0.09 * k, 1 + 0.05 * k);
+      this.zuck = Math.max(0, this.zuck - dt / 0.3);
+      if (this.zuck === 0) this.koerper.scale.set(1, 1, 1);
     }
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;

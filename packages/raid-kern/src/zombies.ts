@@ -10,7 +10,9 @@ const RADIUS = 0.36;
 const TEMPO = { schlurfen: 0.7, suchen: 1.9, jagen: 3.7 };
 // Angriffsweite und Halteabstand passend zur breiten Spielfigur (Kampfschau 11.12.: bei 0,85 m steckten Zombies im Kopf)
 const KOERPER = 0.95;
-const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 14, ANGRIFF_PAUSE = 1.25;
+const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 10, ANGRIFF_PAUSE = 1.25; // 14 war zu hart: drei Zombies töteten in ~4 s
+/** Ausholen vor dem ersten Schlag: passt zum Schlag-Clip (Arme hoch ab 1,2 s, Treffer bei 2,05 s, im Client 1,28-fach) */
+export const AUSHOLEN = 0.6;
 
 export interface Zombie {
   id: number; x: number; y: number; z: number; vx: number; vy: number; blick: number;
@@ -174,6 +176,7 @@ export class Horde {
       if (z.opfer >= 0) {
         const b = lebende.find((x) => x.id === z.opfer);
         if (b && Math.hypot(b.x - z.x, b.y - z.y) < ANGRIFF_WEITE && Math.abs(b.z - z.z) < 1.5) {
+          if (z.zustand !== Z.ANGRIFF) z.angriff = Math.max(z.angriff, AUSHOLEN);
           z.zustand = Z.ANGRIFF;
           z.blick = Math.atan2(b.x - z.x, b.y - z.y);
           z.angriff -= zdt;
