@@ -540,6 +540,28 @@ export function StartGruppe({
     return () => { lebt = false; };
   }, [artSpiel]);
   const einzigeArt = artZahl?.spiel === gewaehlt.spiel && artZahl.zahl <= 1;
+  /*
+   * Eine neue Gruppe (erste Einladung, Code geteilt) legt der Server mit Golf an —
+   * er kennt die Wahl nicht, die bis dahin nur auf dem Gerät stand. Ohne das hier
+   * war der erste Modus für alle Golf statt der Wahl des Chefs (Robin, 11.12.2026).
+   * Einmal je Gruppe, und nur solange der Server noch seine Vorgabe hat
+   * (Golf ohne Spielart): eine echte Wahl überschreibt das nicht.
+   */
+  const uebertragenFuer = useRef<string | null>(null);
+  const gruppenId = g?.id ?? null;
+  const serverVorgabe = !!g && !g.arena && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
+  useEffect(() => {
+    if (!istEcht || !gruppenId || !ichFuehre || !serverVorgabe || uebertragenFuer.current === gruppenId) return;
+    uebertragenFuer.current = gruppenId;
+    const option = katalog.find((k) => k.spiel === modus.spiel);
+    // Eigene Einstiege (Kart, Reise …) sind kein Gruppenmodus; dann bleibt es bei der Vorgabe.
+    if (!option || (option.ziel && option.kategorie !== 'arena')) return;
+    const fuellen = auffuellenWahl ?? undefined;
+    const senden = option.kategorie === 'arena'
+      ? gruppeApi.arena(modus.spiel, fuellen === 'keine' || fuellen === undefined ? 'bots' : fuellen)
+      : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
+    senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
+  }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
