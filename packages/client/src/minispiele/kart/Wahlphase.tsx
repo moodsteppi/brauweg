@@ -214,6 +214,7 @@ export function Wahlphase({
   wartetext,
   lenkart,
   onLenkart,
+  frist = null,
   onBereit,
   onZurueck,
   zurueckText = 'Zurück',
@@ -237,6 +238,11 @@ export function Wahlphase({
   wartetext?: string;
   lenkart: Lenkart;
   onLenkart: (a: Lenkart) => void;
+  /**
+   * Online: Sekunden bis zum Start ohne Säumige (Startfrist des Servers). Steht im Knopf; kurz vor Ablauf
+   * meldet sich das Gerät mit der aktuellen Wahl selbst bereit — sonst führe man mit Standardteilen los.
+   */
+  frist?: number | null;
   onBereit: (wahl: Teilwahl) => void;
   onZurueck?: () => void;
   zurueckText?: string;
@@ -264,7 +270,19 @@ export function Wahlphase({
   }, [wahl, besitz]);
   const werte = wahlWerte(fahrbar);
   const hintergrund = `/kart/laden/${kennung}.webp`;
-  const knopfText = bereit ? (wartetext ?? 'Gleich geht’s los …') : geladen ? 'Bereit!' : 'Strecke lädt …';
+  const knopfText = bereit ? (wartetext ?? 'Gleich geht’s los …') : geladen ? (frist !== null ? `Bereit! · ${frist}` : 'Bereit!') : 'Strecke lädt …';
+  const melden = (): void => {
+    wahlMerken(wahl);
+    onBereit(fahrbar);
+  };
+  const meldenRef = useRef(melden);
+  meldenRef.current = melden;
+  // Kurz vor Ablauf selbst bereit (am Zahlwert, nicht am Objekt — CLAUDE.md, Effekte an Schlüssel hängen).
+  // Zwei Sekunden Luft, weil die Uhr des Geräts von der des Servers abweichen kann.
+  const knapp = frist !== null && frist <= 2;
+  useEffect(() => {
+    if (knapp && geladen && !bereit) meldenRef.current();
+  }, [knapp, geladen, bereit]);
 
   return (
     <div className={stil.wahlphase} role="dialog" aria-label="Kart wählen">
@@ -334,10 +352,7 @@ export function Wahlphase({
             className={stil.bereit}
             data-fertig={geladen && !bereit ? '' : undefined}
             disabled={!geladen || bereit}
-            onClick={() => {
-              wahlMerken(wahl);
-              onBereit(fahrbar);
-            }}
+            onClick={melden}
           >
             {/* Der Knopf ist zugleich der Ladebalken: Er füllt sich, bis die Strecke steht. */}
             <span className={stil.fuellung} style={{ transform: `scaleX(${anteil.toFixed(3)})` }} />

@@ -21,7 +21,7 @@ import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartechoMessage, KartfunkMessage } from '../protocol';
-import { useTable } from '../useTable';
+import { useCountdown, useTable } from '../useTable';
 import { Funk } from '../minispiele/kart/funk';
 import { Netzanzeige, netzAnzeigeAn } from '../minispiele/kart/Netzanzeige';
 import { klangWecken } from '../minispiele/kart/klang';
@@ -249,6 +249,8 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
 
   const sicht = netz.view?.view ?? null;
   const ich = netz.view?.seat ?? null;
+  // Frist des laufenden Abschnitts (Fahrzeugwahl, Zwischenwertung): sichtbar runterzählen, statt still zu warten.
+  const frist = useCountdown(netz.view?.interludeDeadline ?? null);
   const seats = netz.table?.seats ?? [];
   const nr = sicht?.cup?.nr ?? 0;
   const bereit = bereitNr === nr;
@@ -452,6 +454,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           })()}
           lenkart={lenkart}
           onLenkart={setLenkart}
+          frist={frist}
           onBereit={meldeBereit}
           onZurueck={verlassen}
           zurueckText="Verlassen"
@@ -480,7 +483,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
             <>
               <p className={stil.klein}>Nächstes Rennen: {streckenName(cup.strecken[cup.nr + 1] ?? '')}</p>
               <button type="button" className={stil.los} disabled={sicht.weiter.includes(ich) || !netz.connected} onClick={() => netz.send({ art: 'weiter' })}>
-                {sicht.weiter.includes(ich) ? 'Gleich geht’s weiter …' : 'Weiter'}
+                {sicht.weiter.includes(ich) ? 'Gleich geht’s weiter …' : frist !== null ? `Weiter · ${frist}` : 'Weiter'}
               </button>
               <button type="button" className={stil.zurueck} onClick={verlassen}>
                 Cup verlassen
