@@ -20,6 +20,12 @@ interface Figur {
   ton?: [number, number, number];
   /** zusätzliche Stauchung in der Höhe (1 = Seitenverhältnis des Modells) */
   stauch?: number;
+  /** Höhen sind absolut (Weltkoordinate wie LoD2), nicht über dem Gelände */
+  absolut?: boolean;
+  /** Faktor auf die Modell-x-Achse nach dem Einpassen (z. B. Relief zu tief) */
+  quetschX?: number;
+  /** nur auf PC (Handy = einfache Grafik) */
+  nurPc?: boolean;
 }
 
 const FIGUREN: Figur[] = [
@@ -35,6 +41,17 @@ const FIGUREN: Figur[] = [
   // Löwe auf dem Sockel vor der Treppenwange (Sockeloberkante 1,1 m), sitzend, Blick nach Süden zum Markt
   // (Foto rathaus_gaenseliesel.jpg); Modell blickt in +x, -90° dreht den Blick nach Süden (+z)
   { datei: 'rathausloewe', x: -148.8, y: 475.85, sockel: 1.1, hoch: 0.95, drehung: -Math.PI / 2 },
+  // Giebelrelief der Aula (Foto aula.jpg): Maße aus LoD2 DENILD5500003BZ4 (Giebelfuß A = 50,53/614,88, Front nach (0,40/-0,92),
+  // Breite 16,93 m, Traufe 16,09 m und First 19,29 m über Boden 11,47); Relief 15,4 m breit, 2,6 m hoch, knapp vor dem Giebelfeld;
+  // Tripo-Modell liegt längs z mit der Bildseite nach x, daher Drehung -1,157 (x → Giebelnormale) und Tiefe auf 0,7 m gequetscht
+  { datei: 'aularelief', x: 58.35, y: 618.04, sockel: 11.47 + 16.09 + 0.12, absolut: true, breit: 13.6, hoch: 2.65, quetschX: 0.2, drehung: -1.157, ton: [2.0, 1.95, 1.8] },
+  // Junkernschänke (Foto junkernschaenke.jpg): Steinportal am fernen Ende der Langseite (u = 21,3 m, LoD2 DENILD5500003Aca),
+  // Tripo-Modell längs z mit der Bildseite nach x → Drehung 0,275 (x → Wandnormale 0,96/0,27), Tiefe gequetscht
+  { datei: 'junkernportal', x: -30.94, y: 605.89, sockel: -0.05, hoch: 3.4, quetschX: 0.4, drehung: 0.275 },
+  // geschnitzte, bunt gefasste Figuren in den Nischen des Eckerkers (1. OG), Lage aus dem Feldraster des Fachwerk-Shaders
+  // (Felder mit fi mod 4 = 0/3 im Schmuckbereich, Erkerplatte 0,4 m vor der Wand); Füße über Nischensockel = Boden 10,4 + 4,79
+  ...([[-25.01, 586.04, 1.847], [-25.99, 589.49, 1.847], [-26.31, 590.64, 1.847], [-26.73, 584.3, 0.367], [-25.66, 584.71, 0.367]] as const).map(
+    ([x, y, drehung]): Figur => ({ datei: 'junkernfigur', x, y, sockel: 15.17, absolut: true, hoch: 1.3, drehung, ton: [1.7, 1.6, 1.5], nurPc: true })),
 ];
 
 function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: Figur): void {
@@ -43,13 +60,16 @@ function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: 
     const m = g.scene;
     let box = new THREE.Box3().setFromObject(m);
     const sk = f.breit ? f.breit / Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : (f.hoch ?? 1) / (box.max.y - box.min.y);
-    m.scale.set(f.gespiegelt ? -sk : sk, sk * (f.stauch ?? 1), sk);
+    // Breite und Höhe beide gegeben: Höhe getrennt einpassen (Giebelrelief)
+    const sy = f.breit && f.hoch ? f.hoch / (box.max.y - box.min.y) : sk * (f.stauch ?? 1);
+    m.scale.set((f.gespiegelt ? -sk : sk) * (f.quetschX ?? 1), sy, sk);
     const halter = new THREE.Group();
     halter.add(m);
     halter.rotation.y = f.drehung;
     halter.updateMatrixWorld(true);
     box = new THREE.Box3().setFromObject(halter);
-    const y0 = f.oben !== undefined ? hoehe(f.x, f.y) + f.oben - box.max.y : hoehe(f.x, f.y) + f.sockel - box.min.y;
+    const g0 = f.absolut ? 0 : hoehe(f.x, f.y);
+    const y0 = f.oben !== undefined ? g0 + f.oben - box.max.y : g0 + f.sockel - box.min.y;
     halter.position.set(f.x - (box.min.x + box.max.x) / 2, y0, -f.y - (box.min.z + box.max.z) / 2);
     m.traverse((o) => {
       const me = o as THREE.Mesh; if (!me.isMesh) return;
@@ -60,6 +80,6 @@ function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: 
   }).catch(() => { /* ohne Modell bleibt nur der leere Sockel */ });
 }
 
-export function gaenseliesel(szene: THREE.Scene, hoehe: (x: number, y: number) => number): void {
-  for (const f of FIGUREN) setzen(szene, hoehe, f);
+export function gaenseliesel(szene: THREE.Scene, hoehe: (x: number, y: number) => number, handy = false): void {
+  for (const f of FIGUREN) if (!(handy && f.nurPc)) setzen(szene, hoehe, f);
 }
