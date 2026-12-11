@@ -72,7 +72,9 @@ export class Figur {
     // Hand: Waffe seitlich tragen, beim Zielen vor die Brust, beim Schlag nach vorn schwingen
     const fern = DINGE[this.waffeArt].typ === 'fern';
     const zt = this.zielt;
-    this.hand.position.set(-0.52 + zt * 0.16, 0.68 + zt * 0.22 + (fern ? 0 : 0.05), 0.12 + zt * 0.3);
+    // Zielen mit Fernwaffe: Arm gestreckt nach vorn auf Augenhöhe, damit die Waffe neben dem Kopf zu sehen ist
+    const zf = fern ? zt : 0;
+    this.hand.position.set(-0.52 + zt * 0.16 - zf * 0.12, 0.68 + zt * 0.22 + zf * 0.2 + (fern ? 0 : 0.05), 0.12 + zt * 0.3 + zf * 0.35);
     this.hand.rotation.set(zt ? 0 : fern ? 0.5 : -0.6, zt ? 0.04 : 0, 0);
     if (this.schlag > 0) {
       const k = this.schlag / 0.28;

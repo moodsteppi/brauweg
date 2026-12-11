@@ -8,7 +8,9 @@ import type { Wegenetz } from './wegnetz.js';
 export const Z = { DOESEN: 0, SUCHEN: 1, JAGEN: 2, ANGRIFF: 3, TOT: 4 } as const;
 const RADIUS = 0.36;
 const TEMPO = { schlurfen: 0.7, suchen: 1.9, jagen: 3.7 };
-const SICHT = 22, ANGRIFF_WEITE = 1.15, SCHADEN = 14, ANGRIFF_PAUSE = 1.25;
+// Angriffsweite und Halteabstand passend zur breiten Spielfigur (Kampfschau 11.12.: bei 0,85 m steckten Zombies im Kopf)
+const KOERPER = 0.95;
+const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 14, ANGRIFF_PAUSE = 1.25;
 
 export interface Zombie {
   id: number; x: number; y: number; z: number; vx: number; vy: number; blick: number;
@@ -147,7 +149,7 @@ export class Horde {
       else if (z.zustand === Z.DOESEN) soll = Math.hypot(z.zielX - z.x, z.zielY - z.y) > 1 ? TEMPO.schlurfen : 0;
       const dx = z.zielX - z.x, dy = z.zielY - z.y, d = Math.hypot(dx, dy);
       // nicht in das Opfer hineinlaufen
-      if (z.zustand === Z.ANGRIFF || (z.zustand === Z.JAGEN && d < 0.85)) soll = 0;
+      if (z.zustand === Z.ANGRIFF || (z.zustand === Z.JAGEN && d < 1.05)) soll = 0;
       if (d > 0.3 && soll > 0) {
         const w = Math.atan2(dx, dy);
         let dw = w - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
@@ -161,6 +163,11 @@ export class Horde {
         if (a > 0 && a < 0.75) { z.vx += (ax / a) * (0.75 - a) * 8 * zdt * 10; z.vy += (ay / a) * (0.75 - a) * 8 * zdt * 10; }
       }
       this.welt.schieben(z, z.vx * zdt, z.vy * zdt, RADIUS, z.z);
+      // nicht in Spieler hineinstehen
+      for (const b of lebende) {
+        const ax = z.x - b.x, ay = z.y - b.y, a = Math.hypot(ax, ay);
+        if (a > 0.01 && a < KOERPER && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (KOERPER - a), (ay / a) * (KOERPER - a), RADIUS, z.z);
+      }
       z.z = this.hoehe(z.x, z.y);
 
       // Angriff

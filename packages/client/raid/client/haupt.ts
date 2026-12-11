@@ -180,11 +180,19 @@ function ereignis(e: (string | number)[]) {
       const [, id, nr, ex, ey, ez] = e as [string, number, number, number, number, number];
       const art = ARTEN[nr];
       let px = ich.x, py = ich.y, pz = ich.z;
-      if (id === ichId) figur.schiessen();
+      if (id === ichId) { figur.schiessen(); stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
       else { const f = andere.figur(id); if (!f) break; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); }
       const w = Math.atan2(ex - px, ey - py);
       const von: [number, number, number] = [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
       effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : 1);
+      if (art === 'schrot') {
+        // Garbe sichtbar machen: weitere Spuren im Streukegel (rein optisch, der Server rechnet die Kugeln selbst)
+        const L = Math.hypot(ex - von[0], ey - von[1]);
+        for (let k = 0; k < 7; k++) {
+          const ww = w + (Math.random() - 0.5) * 0.16, l = L * (0.55 + Math.random() * 0.45);
+          effekte.spur(von, [von[0] + Math.sin(ww) * l, von[1] + Math.cos(ww) * l, ez + (Math.random() - 0.5) * 0.06 * l]);
+        }
+      }
       klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
       break;
     }
@@ -192,21 +200,24 @@ function ereignis(e: (string | number)[]) {
       const id = e[1] as number;
       const f = id === ichId ? figur : andere.figur(id);
       f?.schlagen();
+      if (id === ichId) stoss(0.12, 0);
       if (f) klang.schlag(Math.hypot(f.wurzel.position.x - ich.x, -f.wurzel.position.z - ich.y), pan(f.wurzel.position.x, -f.wurzel.position.z));
       break;
     }
     case 'treffer': {
       const [, was, zid, von, x, y, z, tot] = e as [string, string, number, number, number, number, number, number];
-      effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010);
+      effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010, 24);
+      // Fleck etwas hinter dem Getroffenen (vom Schützen weg), bei tödlichen Treffern größer
+      { const sx = von === ichId ? ich.x : x, sy = von === ichId ? ich.y : y, d = Math.hypot(x - sx, y - sy) || 1, fx = x + (x - sx) / d * 0.6, fy = y + (y - sy) / d * 0.6; effekte.fleck(fx, fy, weltHoehe(fx, fy), tot ? 1.5 : 0.9); }
       if (was === 'z') zombies.getroffen(zid);
       klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
-      if (von === ichId) trefferZeigen(tot === 1);
+      if (von === ichId) { trefferZeigen(tot === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) stoss(0.28, 0); } // Nahkampftreffer: kurzer Ruck
       if (von === ichId && tot && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
       break;
     }
     case 'sagt': if (e[1] === ichId) { if (e[3] === 1) { melden(`+ ${e[2]}`); klang.aufheben(); } else melden(String(e[2])); } break;
     case 'klick': if (e[1] === ichId) { klang.klick(); melden('Keine Munition'); } break;
-    case 'biss': if (e[1] === ichId) { klang.biss(); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
+    case 'biss': if (e[1] === ichId) { klang.biss(); stoss(0.6, 0); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
     case 'tot':
       if (e[1] === ichId) {
         totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';
@@ -229,7 +240,9 @@ function ereignis(e: (string | number)[]) {
     case 'ausbau': if (e[1] === sitzung.team && e[3] !== ichId) { const a = AUSBAU.find((x) => x.id === e[2]); if (a) melden(`${a.name} gebaut`); } break;
     case 'ueberfall': if (e[1] === sitzung.team) melden(`${sitzung.steckbriefe.get(e[2] as number)?.name ?? 'Jemand'} plündert euer Lager!`); break;
     case 'faehrte': { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); break; }
-    case 'phase': case 'koffer': case 'ende': rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
+    // Rundenende: Tot-/Gerettet-Schild weg, sonst liegen „Erwischt!“ und „Runde vorbei“ übereinander (allein gegen Bots)
+    case 'ende': totSchild.style.display = 'none'; rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
+    case 'phase': case 'koffer': rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
   }
 }
 const lebenBalken = document.getElementById('leben-wert')!, rot = document.getElementById('rot')!, totSchild = document.getElementById('tot')!;
@@ -273,8 +286,12 @@ for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
 }
 
 // Schulterkamera
-const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.8, zielRechts: 1.05 };
+// Zielen: weiter rechts und etwas höher, damit der große Kopf der Figur nicht ein Drittel des Bildes verdeckt (Kampfschau 11.12.)
+const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.7, zielRechts: 1.55, zielHoch: 0.18 };
 let kamAbstand = SCHULTER.hinten, zielAnteil = 0;
+// Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
+let wackeln = 0, rueck = 0;
+function stoss(w: number, r: number) { wackeln = Math.min(1, wackeln + w); rueck = Math.min(0.09, rueck + r); }
 function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: number) {
   zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
   const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil);
@@ -284,7 +301,7 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
   const rx = Math.cos(g), ry = -Math.sin(g);
   // Drehpunkt über der Schulter, Kamera dahinter und etwas höher
-  const px = ix + rx * rechts, py = iy + ry * rechts, pz = iz + SCHULTER.hoch;
+  const px = ix + rx * rechts, py = iy + ry * rechts, pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil;
   const wx = px - fx * hinten, wy = py - fy * hinten;
   const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
   const ziel = Math.max(0.6, hinten * frei - 0.25);
@@ -298,6 +315,14 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   // Blickziel weit vorn auf Schulterhöhe, damit Fadenkreuz und Figur zusammenpassen
   const zx = px + fx * 14, zy = py + fy * 14, zz = pz + fz * 14;
   kamera.lookAt(zx, zz, -zy);
+  if (wackeln > 0 || rueck > 0) {
+    const t = performance.now() / 1000, q = wackeln * wackeln;
+    kamera.rotateX(rueck + q * 0.03 * Math.sin(t * 61.3));
+    kamera.rotateY(q * 0.03 * Math.sin(t * 47.1 + 1.3));
+    kamera.rotateZ(q * 0.02 * Math.sin(t * 53.7 + 2.1));
+    wackeln = Math.max(0, wackeln - dt * 2.5); rueck *= Math.exp(-dt * 11);
+    if (rueck < 1e-4) rueck = 0;
+  }
   kamera.fov = THREE.MathUtils.lerp(62, 46, zielAnteil);
   kamera.updateProjectionMatrix();
 }
@@ -375,8 +400,9 @@ function festerTakt(s: Steuerung) {
 
 let stoehnZeit = 2;
 function hudZeichnen(dt: number) {
-  const d = dinge.naechstes(ich.x, ich.y, ich.z);
-  const vh = versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
+  // tot, gerettet oder Rundenende: kein Aufheben-Hinweis (schien durch den halbdurchsichtigen Endbildschirm)
+  const d = meinLeben > 0 && !binRaus ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
+  const vh = meinLeben <= 0 || binRaus ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
   if (d) {
     const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
     const info = DINGE[d.art];

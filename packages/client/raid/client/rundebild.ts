@@ -156,7 +156,7 @@ export class Rundebild {
     const b = this.el('banner');
     b.innerHTML = `<b>${titel}</b><span>${text}</span>`;
     b.style.opacity = '1';
-    this.bannerZeit = 5;
+    this.bannerZeit = 3.5; // vorher 5 s mitten im Bild, stand im Kampf über den Zombies (Kampfschau 11.12.)
   }
 
   private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[], _ichId: number) {
