@@ -171,6 +171,30 @@ export function AnalyseUebersicht({ onClose }: { onClose: () => void }): React.J
               </tbody>
             </table>
           </section>
+          <section className="ana-block">
+            <h3>App-Downloads (erster Start)</h3>
+            <p className="ana-hinweis">
+              Sofort gezählt, sobald eine frisch installierte App das erste Mal aufgeht — wer nur
+              lädt und nie öffnet, fehlt. Neuinstallation zählt wieder.
+            </p>
+            <table>
+              <tbody>
+                <tr>
+                  <td>iPhone</td>
+                  <td className="ana-zahl">{w?.app_installiert?.ios ?? 0}</td>
+                </tr>
+                <tr>
+                  <td>Android</td>
+                  <td className="ana-zahl">{w?.app_installiert?.android ?? 0}</td>
+                </tr>
+                <tr>
+                  <td>zusammen</td>
+                  <td className="ana-zahl">{summe(w?.app_installiert)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <Tabelle titel="Besuche nach Plattform" zeilen={sortiert(w?.besuch_plattform)} />
           <Tabelle titel="Herkunft" zeilen={sortiert(w?.besuch)} />
           <Tabelle titel="Klicks bis zum ersten Spiel" zeilen={sortiert(w?.weg_bis_spiel)} />
           <Tabelle titel="Zeit bis zum ersten Spiel" zeilen={sortiert(w?.weg_bis_spiel_zeit)} />

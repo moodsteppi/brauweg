@@ -1044,7 +1044,8 @@ export const api = {
       | { art: 'spiel'; spiel: string }
       | { art: 'kalender'; tag: number }
       | { art: 'schritt'; schritt: TrichterSchritt }
-      | { art: 'weg'; spiel: string; klicks: number; sekunden: number },
+      | { art: 'weg'; spiel: string; klicks: number; sekunden: number }
+      | { art: 'installation'; plattform: 'ios' | 'android' },
   ) => post<{ ok: true }>('/statistik/ereignis', ereignis),
   /** Stufe 2, nur nach „Zulassen“ (analyse.ts). `keepalive` beim Schliessen der Seite. */
   analyseSenden: (

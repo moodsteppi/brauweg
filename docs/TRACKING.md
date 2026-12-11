@@ -17,6 +17,7 @@ stehen nur Konstanten, nie Kennungen, Adressen oder freie Texte.
 | `weg_bis_spiel` | `spiel`, `modus` = Klickstufe, `ergebnis` = Zeitstufe | erstes `meldeSpiel` je Seitenaufruf |
 | `anmelde_huerde` | `modus` = Vorgang, `ergebnis` = Fehlercode | `huerdeZaehlen` im Fehlerhandler (`http/app.ts`) |
 | `mail_bestaetigt` | — | `verifyEmail` (`auth/service.ts`) |
+| `app_installiert` | `modus` = ios / android | erster Start einer frisch installierten App (`meldeInstallation`) |
 
 - **Herkunftstopf** (`QUELLEN` in `http/statistik-routen.ts`, Client
   `herkunft-topf.ts`): aus `document.referrer` nur die Gruppe (`google`,
@@ -28,6 +29,13 @@ stehen nur Konstanten, nie Kennungen, Adressen oder freie Texte.
 - **Stufen**: Klicks `1-2 | 3-5 | 6-10 | 11-20 | 21+`, Zeit `0-10s | 11-30s |
   31-60s | 1-3min | 3-10min | 10min+`. Gezählt werden `pointerdown` vom Start
   bis zum ersten geöffneten Spiel, nur im Arbeitsspeicher.
+- **App-Downloads** (seit dem 11.12.2026): App Store Connect liefert sie
+  erst am Folgetag (bro-server, Meldungen im brotool). Direkt zählt der
+  Client: Beim ersten Start legt er `brauweg:app-installiert` ab und meldet
+  `installation`. Wer schon eine Sitzung hat, ist Bestand, der per Update
+  kommt, und zählt nicht. Gezählt wird also „installiert **und** geöffnet“ —
+  wer lädt und nie öffnet, fehlt; eine Neuinstallation zählt wieder.
+  Herkunft hat ein Download nicht: Der App Store gibt keinen Verweis mit.
 - **Grenze:** Die Zahlen sind Seitenaufrufe, keine Menschen. Wer neu lädt,
   zählt neu; wer die Anmeldung sieht, sich anmeldet und neu lädt, steht
   zweimal als `anmeldung_gezeigt` drin. Für Verhältnisse reicht das, für
@@ -65,6 +73,15 @@ stehen nur Konstanten, nie Kennungen, Adressen oder freie Texte.
   `/api/team/statistik` mit, sobald es sie anzeigt.
 
 ## Offen
+
+- Das Merkzeichen `brauweg:app-installiert` ist ein Zugriff auf den
+  Gerätespeicher ohne Einwilligung (§ 25 TDDDG). Es trägt keine Kennung,
+  dient aber nur der Statistik — rechtlich der wackeligste Punkt hier. Fällt
+  es weg, bleibt als Ersatz nur „App-Start ohne Sitzung“ (ungenauer:
+  Abgemeldete zählen mit).
+- Herkunft der Downloads: iOS nur über Kampagnen-Links (`ct=`) in App
+  Store Connect; Android über die Play Install Referrer API in der Hülle
+  (noch nicht gebaut).
 
 - Prod bekommt das erst mit dem nächsten App-Release (Regel 8). Vorher die
   Store-Angaben anpassen: `docs/store/DATENSCHUTZ-ANGABEN.md`, Abschnitt ⚠.

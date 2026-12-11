@@ -10,6 +10,10 @@
  * — dasselbe Muster wie der Werbelink-Besuch (herkunft.ts). Scheitert eine
  * Meldung, faellt nur eine Zaehlung aus; niemand sieht einen Fehler.
  *
+ * Seit dem 11.12.2026 zaehlt der erste Start einer frisch installierten App
+ * als Installation (`meldeInstallation`) — sofort, statt erst am naechsten
+ * Tag aus dem Verkaufsbericht von App Store Connect.
+ *
  * Wer im Banner „Zulassen“ gewaehlt hat, dessen Schritte und Spiele gehen
  * zusaetzlich als Einzelweg an analyse.ts (Stufe 2). Ohne Einwilligung tut
  * `analyseNotiere` nichts.
@@ -19,7 +23,7 @@ import { type TrichterSchritt, api } from './api';
 import { analyseEinrichten, analyseNotiere } from './analyse';
 import { herkunft } from './herkunft';
 import { quelleAus } from './herkunft-topf';
-import { inApp } from './laufzeit';
+import { inApp, sessionToken } from './laufzeit';
 
 function plattform(): 'web' | 'ios' | 'android' {
   if (!inApp) return 'web';
@@ -49,6 +53,44 @@ function zaehleKlick(): void {
   klicks += 1;
 }
 
+// ---------------------------------------------------------------------------
+// App-Installation: der erste Start nach dem Installieren.
+// ---------------------------------------------------------------------------
+
+/**
+ * Merkzeichen „diese App ist schon gezaehlt“. Kein Wert, keine Kennung — nur
+ * dass es da ist. Loescht jemand die App, loescht iOS bzw. Android den
+ * Speicher mit, und eine Neuinstallation zaehlt wieder (wie Apples
+ * „Erneute Downloads“).
+ */
+export const INSTALLATION_SCHLUESSEL = 'brauweg:app-installiert';
+
+/**
+ * Ist das der erste Start einer frisch installierten App? Setzt das
+ * Merkzeichen dabei. Wer schon eine Sitzung hat, hat die App laengst — das
+ * ist der Bestand, der mit dem Update auf diese Fassung kommt, und der darf
+ * nicht als Welle neuer Downloads auftauchen.
+ */
+export function ersterAppStart(): boolean {
+  if (!inApp) return false;
+  try {
+    if (localStorage.getItem(INSTALLATION_SCHLUESSEL) !== null) return false;
+    localStorage.setItem(INSTALLATION_SCHLUESSEL, '1');
+    return sessionToken() === null;
+  } catch {
+    // Kein Speicher (privater Modus o. Ae.): lieber nicht zaehlen als bei
+    // jedem Start.
+    return false;
+  }
+}
+
+function meldeInstallation(): void {
+  if (!ersterAppStart()) return;
+  const p = plattform();
+  if (p === 'web') return;
+  melde({ art: 'installation', plattform: p });
+}
+
 let besuchGemeldet = false;
 
 /** Einmal je Seitenaufruf bzw. App-Start (main.tsx), nach `merkeHerkunft`. */
@@ -57,6 +99,7 @@ export function meldeBesuch(): void {
   besuchGemeldet = true;
   const quelle = quelleAus(typeof document !== 'undefined' ? document.referrer : '', herkunft());
   melde({ art: 'besuch', plattform: plattform(), quelle });
+  meldeInstallation();
   if (typeof document !== 'undefined') document.addEventListener('pointerdown', zaehleKlick, true);
   analyseEinrichten(quelle);
 }
