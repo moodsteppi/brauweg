@@ -18,15 +18,15 @@
 
 import { useEffect, useState } from 'react';
 
-import { analyseWaehlen, analyseWahl, beobachteWahl } from './analyse';
+import { analyseWaehlen, bannerOffen, beobachteWahl } from './analyse';
 import { t } from './i18n';
 import { inApp } from './laufzeit';
 import './einwilligung.css';
 
 export function EinwilligungsBanner(): React.JSX.Element | null {
-  const [offen, setOffen] = useState(() => analyseWahl() === null);
+  const [offen, setOffen] = useState(bannerOffen);
 
-  useEffect(() => beobachteWahl(() => setOffen(analyseWahl() === null)), []);
+  useEffect(() => beobachteWahl(() => setOffen(bannerOffen())), []);
 
   if (!offen) return null;
   return (

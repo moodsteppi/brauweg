@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { analyseNotiere, analysePuffer, analyseWaehlen, knopfName } from './analyse';
+import { analyseNeuFragen, analyseNotiere, analysePuffer, analyseWaehlen, bannerOffen, knopfName } from './analyse';
 import { quelleAus } from './herkunft-topf';
 
 describe('Herkunftstopf', () => {
@@ -53,6 +53,17 @@ describe('Einwilligung', () => {
     analyseWaehlen('nein');
     analyseNotiere('klick', 'B');
     expect(analysePuffer()).toHaveLength(0);
+    expect(localStorage.getItem('brauweg:analyse-geraet')).toBeNull();
+  });
+
+  it('Ablehnen ueber die Datenschutz-Einstellungen loescht die Kennung', () => {
+    analyseWaehlen('ja');
+    localStorage.setItem('brauweg:analyse-geraet', 'g-1');
+    expect(bannerOffen()).toBe(false);
+    analyseNeuFragen();
+    expect(bannerOffen()).toBe(true);
+    analyseWaehlen('nein');
+    expect(bannerOffen()).toBe(false);
     expect(localStorage.getItem('brauweg:analyse-geraet')).toBeNull();
   });
 });

@@ -51,9 +51,22 @@ function lies(): Gespeichert | null {
   }
 }
 
-/** Die aktuelle Wahl, oder null: dann ist das Banner dran. */
+/** Die aktuelle Wahl, oder null: noch nie gefragt. */
 export function analyseWahl(): AnalyseWahl | null {
   return lies()?.wahl ?? null;
+}
+
+/**
+ * „Datenschutz-Einstellungen“ geklickt: Banner zeigen, die bisherige Wahl
+ * aber stehen lassen, bis neu gewaehlt ist. (Erster Anlauf loeschte sie
+ * sofort — dann sah ein folgendes „Ablehnen“ kein „ja“ mehr und loeschte die
+ * Kennung nicht. In der Vorschau am 11.12.2026 aufgefallen.)
+ */
+let neuGefragt = false;
+
+/** Soll das Banner sichtbar sein? */
+export function bannerOffen(): boolean {
+  return neuGefragt || analyseWahl() === null;
 }
 
 function neueKennung(): string {
@@ -173,7 +186,7 @@ export function analyseEinrichten(herkunftsTopf: Quelle): void {
 
 /** Die Antwort aus dem Banner oder den Einstellungen. */
 export function analyseWaehlen(wahl: AnalyseWahl): void {
-  const vorher = analyseWahl();
+  neuGefragt = false;
   try {
     localStorage.setItem(
       SCHLUESSEL_WAHL,
@@ -187,7 +200,8 @@ export function analyseWaehlen(wahl: AnalyseWahl): void {
     analyseNotiere('ansicht', 'einwilligung_ja');
   } else {
     anhalten();
-    if (vorher === 'ja') widerrufen();
+    // Immer, nicht nur nach einem „ja“: Liegt eine Kennung herum, gehoert sie weg.
+    widerrufen();
   }
   beobachter.forEach((f) => f());
 }
@@ -205,11 +219,7 @@ function widerrufen(): void {
 
 /** Banner erneut zeigen (Einstellungen → Datenschutz). */
 export function analyseNeuFragen(): void {
-  try {
-    localStorage.removeItem(SCHLUESSEL_WAHL);
-  } catch {
-    /* egal */
-  }
+  neuGefragt = true;
   beobachter.forEach((f) => f());
 }
 
