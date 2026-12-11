@@ -57,6 +57,14 @@ ${WAHRZEICHEN_STIL}
   putz *= mix(0.6, 1.0, smoothstep(0.0, 1.4, v));
   putz *= 1.0 - 0.12 * smoothstep(0.6, 1.0, rauschen(vec2(wu * 0.4, v * 0.15 + s * 9.0))); // Regenschlieren
   farbe = putz; rau = 0.92;
+  // Backstein (Merker: Blau der Hausfarbe = 0, aus OSM building:material=brick): Läuferverband 0,25 x 0,075 m, helle Fugen
+  bool ziegel = vStil.b < 0.02;
+  if (ziegel) {
+    float zr = floor(v / 0.075), zu = (u + mod(zr, 2.0) * 0.125) / 0.25, zs = floor(zu);
+    float fuge = max(step(fract(v / 0.075), 0.14), step(fract(zu), 0.05));
+    vec3 stein = vec3(vStil.r, vStil.g, vStil.g * 0.78) * (0.82 + 0.3 * h21(vec2(zs, zr) + s * 31.0));
+    farbe = mix(stein, vec3(0.72, 0.68, 0.62), fuge) * mix(0.7, 1.0, smoothstep(0.0, 1.4, v)); rau = 0.88;
+  }
   float geschoss = 3.0 + s * 0.5;
   float abstand = 2.5 + fract(s * 7.3) * 1.2;
   float fb = 1.05 + fract(s * 3.1) * 0.35, fh = 1.45 + fract(s * 5.7) * 0.25;
@@ -75,7 +83,7 @@ ${WAHRZEICHEN_STIL}
     // Sockel aus Sandstein/Naturstein, Stockwerksgesims als feines Band
     if (v < 0.55) { farbe = mix(vec3(0.5, 0.45, 0.4), vec3(0.62, 0.42, 0.36), step(0.5, fract(s * 9.1))) * (0.85 + 0.2 * rauschen(vec2(u, v) * 3.0)); rau = 0.9; }
     float gv = mod(v, geschoss);
-    if (v > geschoss * 0.9 && fract(s * 5.3) > 0.35 && gv < 0.16) farbe = putz * (gv < 0.05 ? 0.72 : 1.08);
+    if (v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.16) farbe = (ziegel ? vec3(0.86, 0.8, 0.68) : putz) * (gv < 0.05 ? 0.72 : 1.08); // Backstein: Sandsteingesims
   }
   if (!neben && L > 2.2) {
     float rand = 0.7;
@@ -117,7 +125,7 @@ ${WAHRZEICHEN_STIL}
     if (bank) { farbe = vec3(0.72, 0.7, 0.66); rau = 0.7; }
     // Gründerzeit-Verdachung über dem Fenster
     if (!fw && ft >= 0.55 && ft < 0.8 && !(unten && laden) && spalte && abs(ru) < b * 0.5 + 0.2 && rv > sohle + hh + 0.12 && rv < sohle + hh + 0.3) {
-      farbe = putz * (rv < sohle + hh + 0.17 ? 0.8 : 1.12); rau = 0.85;
+      farbe = (ziegel ? vec3(0.86, 0.8, 0.68) : putz) * (rv < sohle + hh + 0.17 ? 0.8 : 1.12); rau = 0.85;
     }
     float rt = fract(s * 23.7);
     vec3 rahmenF = rt < 0.68 ? vec3(0.92, 0.92, 0.9) : rt < 0.84 ? vec3(0.1, 0.27, 0.17) : vec3(0.3, 0.19, 0.12);
@@ -219,6 +227,9 @@ vec3 leuchten = vec3(0.0);
     } else if (kat == 4.0 || kat == 5.0 || kat == 13.0) { // Gastro: Fliesen schräg
       vec2 p = vec2(w.x + w.y, w.x - w.y) / 0.42; vec2 f = fract(p);
       farbe = mix(vec3(0.15, 0.13, 0.12), vec3(0.72, 0.66, 0.58), mod(floor(p.x) + floor(p.y), 2.0)) * (1.0 - 0.3 * step(min(f.x, f.y), 0.03)); rau = 0.35;
+    } else if (kat == 14.0) { // Ratskeller: große unregelmäßige Sandsteinplatten
+      vec2 p = w / vec2(0.9, 0.6); p.x += 0.5 * mod(floor(p.y), 2.0); vec2 f = fract(p);
+      farbe = mix(vec3(0.46, 0.36, 0.3), vec3(0.6, 0.5, 0.42), h21(floor(p))) * (0.85 + 0.25 * rauschen(w * 2.0)) * (1.0 - 0.45 * step(min(f.x, f.y), 0.03)); rau = 0.8;
     } else if (kat == 9.0 || kat == 8.0) { // Stein
       vec2 p = w / 0.8; vec2 f = fract(p);
       farbe = vec3(0.55, 0.53, 0.5) * (0.8 + 0.3 * rauschen(w * 1.5)) * (1.0 - 0.3 * step(min(f.x, f.y), 0.015)); rau = 0.2;
@@ -237,6 +248,7 @@ vec3 leuchten = vec3(0.0);
     vec3 tapete = wahl < 0.2 ? vec3(0.62, 0.56, 0.44) : wahl < 0.4 ? vec3(0.5, 0.56, 0.48) : wahl < 0.55 ? vec3(0.6, 0.52, 0.48)
       : wahl < 0.7 ? vec3(0.46, 0.5, 0.56) : wahl < 0.85 ? vec3(0.66, 0.62, 0.52) : vec3(0.58, 0.58, 0.56);
     if (kat < 0.5 && fract(s * 5.3) > 0.5) tapete *= 0.92 + 0.08 * step(0.5, fract(u / 0.18)); // Streifentapete
+    if (kat == 14.0) tapete = vec3(0.8, 0.76, 0.68); // Ratskeller: gekalkt
     farbe = tapete * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
     // Schmutz: Wasserflecken von oben, Grauschleier unten, ein paar Schrammen
     float fleck = smoothstep(0.55, 0.8, rauschen(vec2(u * 0.7, v * 0.25) + s * 9.0));
@@ -252,7 +264,7 @@ vec3 leuchten = vec3(0.0);
       float fu = (u - off) / abstand;
       float iu = floor(fu), ru = (fract(fu) - 0.5) * abstand;
       float b = fb, hh = fh, sohle = 0.95;
-      if (laden) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; }
+      if (laden && kat != 14.0) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; } // Ratskeller: kleine Fenster statt Schaufenster
       bool spalte = iu >= 0.0 && iu < zahl;
       bool tuerSpalte = !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25;
       if (spalte && !tuerSpalte && abs(ru) < b * 0.5 + 0.08 && v > sohle - 0.1 && v < sohle + hh + 0.08) {

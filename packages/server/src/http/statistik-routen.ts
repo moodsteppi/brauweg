@@ -2,9 +2,12 @@
  * Was nur der Client weiss (05.12.2026): Besuch, geoeffnetes Spiel,
  * aufgegangenes Kalendertuerchen.
  *
- *   POST /api/statistik/ereignis   { art: 'besuch', plattform }
+ *   POST /api/statistik/ereignis   { art: 'besuch', plattform, quelle? }
  *                                  { art: 'spiel', spiel }
  *                                  { art: 'kalender', tag }
+ *                                  { art: 'schritt', schritt }          (11.12.2026)
+ *                                  { art: 'weg', spiel, klicks, sekunden } (11.12.2026)
+ *                                  { art: 'installation', plattform }    (11.12.2026)
  *
  * Tracking Stufe 0 (statistik.ts) zaehlt bis hierher nur, was der Server
  * ohnehin erfaehrt. Damit blieb unsichtbar, ob ueberhaupt jemand die Seite
@@ -74,10 +77,106 @@ export function spielKennung(roh: string): SpielImHub | null {
   return spielErlaubt(spiel) ? (spiel as SpielImHub) : null;
 }
 
+/**
+ * Herkunftstoepfe fuer den Besuch (11.12.2026). Der Client ordnet
+ * `document.referrer` selbst einem Topf zu und schickt nur den Topf, nie die
+ * Adresse: Eine Verweis-URL kann Suchbegriffe, Profilnamen oder Kennungen
+ * tragen, und dann stuende Freitext in `stats_tag`. Was hier fehlt, landet
+ * unter `andere` — ein neuer Topf ist eine Zeile hier und eine im Client
+ * (packages/client/src/herkunft-topf.ts).
+ */
+export const QUELLEN = [
+  'direkt',
+  'flyer',
+  'google',
+  'bing',
+  'duckduckgo',
+  'ecosia',
+  'instagram',
+  'tiktok',
+  'facebook',
+  'whatsapp',
+  'youtube',
+  'reddit',
+  'x',
+  'discord',
+  'twitch',
+  'appstore',
+  'playstore',
+  'eigene',
+  'andere',
+] as const;
+
+/**
+ * Die Trichterschritte, in der Reihenfolge des Weges (docs/TRACKING.md).
+ * Server-seitig bekannte Schritte (`konto_erstellt`, `mail_bestaetigt`,
+ * `online_runde_gestartet`) zaehlt der Server selbst; hier steht nur, was
+ * allein das Geraet sieht.
+ */
+export const TRICHTER_SCHRITTE = [
+  /** Der Anmeldebildschirm war zu sehen (wer ohne Sitzung kommt). */
+  'anmeldung_gezeigt',
+  /** „Als Gast spielen“ gewaehlt. */
+  'gast_gewaehlt',
+  /** Formular „Konto anlegen“ geoeffnet. */
+  'registrieren_gewaehlt',
+  /** Mit Google oder Apple angefangen. */
+  'anbieter_gewaehlt',
+  /** Registrierung abgeschickt und angenommen — wartet jetzt auf die Mail. */
+  'registriert',
+  /** Die Startseite mit den Spielen ist erreicht (angemeldet oder als Gast). */
+  'hub_erreicht',
+  /** Erstes Spiel dieses Aufrufs geoeffnet (Lobby oder lokales Spiel). */
+  'spiel_geoeffnet',
+  /** Erstmals an einem Servertisch angekommen. */
+  'am_tisch',
+] as const;
+
+/** Klickstufen fuer `weg_bis_spiel`. Obergrenzen einschliesslich. */
+const KLICK_STUFEN: readonly [number, string][] = [
+  [2, '1-2'],
+  [5, '3-5'],
+  [10, '6-10'],
+  [20, '11-20'],
+];
+/** Zeitstufen in Sekunden fuer `weg_bis_spiel`. */
+const ZEIT_STUFEN: readonly [number, string][] = [
+  [10, '0-10s'],
+  [30, '11-30s'],
+  [60, '31-60s'],
+  [180, '1-3min'],
+  [600, '3-10min'],
+];
+
+/** Genaue Zahl → Stufe. Eine Konstante, damit `modus` nie eine freie Zahl wird. */
+export function klickStufe(klicks: number): string {
+  for (const [bis, name] of KLICK_STUFEN) if (klicks <= bis) return name;
+  return '21+';
+}
+
+export function zeitStufe(sekunden: number): string {
+  for (const [bis, name] of ZEIT_STUFEN) if (sekunden <= bis) return name;
+  return '10min+';
+}
+
 const EREIGNIS = z.discriminatedUnion('art', [
-  z.object({ art: z.literal('besuch'), plattform: z.enum(['web', 'ios', 'android']) }),
+  z.object({
+    art: z.literal('besuch'),
+    plattform: z.enum(['web', 'ios', 'android']),
+    // Optional: Clients vor dem 11.12.2026 schicken sie nicht.
+    quelle: z.enum(QUELLEN).optional(),
+  }),
   z.object({ art: z.literal('spiel'), spiel: z.string().max(40) }),
   z.object({ art: z.literal('kalender'), tag: z.number().int().min(1).max(24) }),
+  z.object({ art: z.literal('schritt'), schritt: z.enum(TRICHTER_SCHRITTE) }),
+  z.object({
+    art: z.literal('weg'),
+    spiel: z.string().max(40),
+    klicks: z.number().int().min(0).max(100_000),
+    sekunden: z.number().int().min(0).max(10_000_000),
+  }),
+  // Erster Start einer frisch installierten App (statistik-ereignis.ts).
+  z.object({ art: z.literal('installation'), plattform: z.enum(['ios', 'android']) }),
 ]);
 
 export function statistikRouten(app: FastifyInstance, deps: StatistikRoutenDeps): void {
@@ -87,9 +186,20 @@ export function statistikRouten(app: FastifyInstance, deps: StatistikRoutenDeps)
     if (istTeam(await deps.kontoVielleicht(request))) return reply.send({ ok: true });
 
     const e = geprueft.data;
-    if (e.art === 'besuch') zaehle('besuch', { modus: e.plattform });
+    if (e.art === 'besuch') zaehle('besuch', { modus: e.plattform, ergebnis: e.quelle ?? '' });
     else if (e.art === 'kalender') zaehle('kalender_tuer', { ergebnis: String(e.tag) });
-    else {
+    else if (e.art === 'schritt') zaehle('trichter', { modus: e.schritt });
+    else if (e.art === 'installation') zaehle('app_installiert', { modus: e.plattform });
+    else if (e.art === 'weg') {
+      const spiel = spielKennung(e.spiel);
+      if (spiel) {
+        zaehle('weg_bis_spiel', {
+          spiel,
+          modus: klickStufe(e.klicks),
+          ergebnis: zeitStufe(e.sekunden),
+        });
+      }
+    } else {
       const spiel = spielKennung(e.spiel);
       if (spiel) zaehle('spiel_geoeffnet', { spiel });
     }

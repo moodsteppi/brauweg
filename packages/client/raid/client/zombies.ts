@@ -18,7 +18,12 @@ interface Vorlage { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip>
 interface Untoter {
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
+  /** Sekunden seit dem letzten Schlag (negativ: holt noch aus), undefined außerhalb des Angriffs */
+  seit?: number;
 }
+
+// Schlag-Clip „slash“ (6,6 s): Ausholen 1,2–1,9 s, Treffer ~2,05 s, ab 2,6 s nur noch Erholung
+const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28, SCHLAG_PAUSE = 1.25;
 
 export class Zombies {
   readonly gruppe = new THREE.Group();
@@ -51,6 +56,28 @@ export class Zombies {
       for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.geladen = true;
     }).catch((e) => { console.error('Zombie-Modell', e); this.geladen = true; });
+  }
+
+  /** Probe: Handbahn eines Clips abtasten (Zeit, je Hand x/y/z in Modellmetern) – für den Trefferzeitpunkt des Schlags */
+  handbahn(c: Clip, n = 60) {
+    const clip = this.vorlage?.clips.get(c);
+    if (!this.vorlage || !clip) return null;
+    const o = skelettKlon(this.vorlage.szene), m = new THREE.AnimationMixer(o);
+    m.clipAction(clip).play();
+    const haende: THREE.Object3D[] = [];
+    o.traverse((b) => { if ((b as THREE.Bone).isBone && /hand$/i.test(b.name)) haende.push(b); });
+    const p = new THREE.Vector3(), aus: number[][] = [];
+    for (let i = 0; i <= n; i++) {
+      m.setTime((clip.duration * i) / n); o.updateMatrixWorld(true);
+      aus.push([+((clip.duration * i) / n).toFixed(2), ...haende.flatMap((h) => { h.getWorldPosition(p); return [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]; })]);
+    }
+    return { namen: haende.map((h) => h.name), dauer: clip.duration, aus };
+  }
+
+  /** Server meldet einen Biss dieses Zombies: Clip auf den Trefferzeitpunkt ziehen (Bild läuft 110 ms hinterher) */
+  biss(id: number) {
+    const u = this.liste.get(id);
+    if (u) u.seit = -VERZUG / 1000;
   }
 
   stand(s: Stand) {
@@ -113,10 +140,22 @@ export class Zombies {
       const tempo = zb[5], zustand = zb[6];
       // weit weg: Animation seltener rechnen
       const fern = Math.hypot(u.obj.position.x - kx, u.obj.position.z - kz) > 60;
+      if (zustand !== 3) u.seit = undefined;
       if (u.mixer) {
         if (zustand === 4) this.spielen(u, 'treffer', u.liegen < 1 ? 1 : 0.001);
         else if ((u.trefferBis ?? 0) > jetzt) this.spielen(u, 'treffer', 1.6);
-        else if (zustand === 3) this.spielen(u, 'schlagen', 1.1);
+        else if (zustand === 3) {
+          // Schlag aus dem Clip-Abschnitt Ausholen → Treffer → Nachschwung, zeitlich am Server-Biss ausgerichtet
+          if (u.seit === undefined) u.seit = -0.6;
+          else u.seit += dt;
+          if (u.seit > SCHLAG_PAUSE) u.seit -= SCHLAG_PAUSE;
+          const s = u.seit, ct = s < 0 ? SCHLAG_T + s * SCHLAG_TEMPO : s < 0.42 ? SCHLAG_T + s * SCHLAG_TEMPO : SCHLAG_T - (SCHLAG_PAUSE - s) * SCHLAG_TEMPO;
+          this.spielen(u, 'schlagen', 0);
+          const a = u.aktionen.get('schlagen'); if (a) a.time = Math.max(0.9, ct);
+          // Ausfallschritt zum Treffer hin
+          const vor = Math.exp(-((s - 0.02) ** 2) / 0.02) * 0.28;
+          u.obj.position.x += Math.sin(blick) * vor; u.obj.position.z -= Math.cos(blick) * vor;
+        }
         else if (tempo > 2.6) this.spielen(u, 'rennen', 0.72);
         else if (tempo > 0.25) this.spielen(u, 'gehen', 0.45 + tempo * 0.18);
         else this.spielen(u, 'stehen', 0.7);

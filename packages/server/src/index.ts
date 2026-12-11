@@ -34,6 +34,7 @@ import { faelligeErinnerungen } from './lernpfad.js';
 import { faelligeBrowortErinnerungen } from './browort/dienst.js';
 import { faelligeKalenderErinnerungen } from './push/kalender-erinnerung.js';
 import { statistikSchreiben } from './statistik.js';
+import { analyseAufraeumen } from './analyse.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
 import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './hausrunden.js';
@@ -323,6 +324,11 @@ async function main(): Promise<void> {
     void teamKontenLaden(db);
   }, MINUTE);
 
+  // Stufe-2-Analyse (analyse.ts): nach 90 Tagen weg. Stuendlich reicht — die
+  // Grenze ist ein Tag, keine Minute.
+  void analyseAufraeumen(db);
+  const analyseTakt = setInterval(() => void analyseAufraeumen(db), 60 * MINUTE);
+
   // Hausrunden (src/hausrunden.ts): immer ein paar offene Doppelkopf-Tische.
   // Vorgabe staging an, Produktion aus (HAUSRUNDEN=an|aus stellt um).
   let hausrundenLaeuft = false;
@@ -344,6 +350,7 @@ async function main(): Promise<void> {
     clearInterval(sweeper);
     clearInterval(serienWecker);
     clearInterval(statistikTakt);
+    clearInterval(analyseTakt);
     if (hausrundenTakt) clearInterval(hausrundenTakt);
     runtime.shutdown();
     pushVersand.schliessen();

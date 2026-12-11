@@ -22,6 +22,48 @@ import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, Flyi
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
+import type { Quelle } from './herkunft-topf';
+
+/** Die Trichterschritte (Server: TRICHTER_SCHRITTE in http/statistik-routen.ts). */
+export type TrichterSchritt =
+  | 'anmeldung_gezeigt'
+  | 'gast_gewaehlt'
+  | 'registrieren_gewaehlt'
+  | 'anbieter_gewaehlt'
+  | 'registriert'
+  | 'hub_erreicht'
+  | 'spiel_geoeffnet'
+  | 'am_tisch';
+
+export interface AnalyseSitzungKurz {
+  sitzung: string;
+  geraet: string;
+  beginn: string;
+  ende: string;
+  ereignisse: number;
+  klicks: number;
+  plattform: string;
+  quelle: string | null;
+  angemeldet: boolean;
+  klicksBisSpiel: number | null;
+  sekundenBisSpiel: number | null;
+  schritte: string[];
+}
+
+export interface AnalyseUebersichtAntwort {
+  stufe1: { von: string; werte: Record<string, Record<string, number>> };
+  stufe2: {
+    tage: number;
+    sitzungen: number;
+    geraete: number;
+    mitSpiel: number;
+    klicksBisSpielMedian: number | null;
+    sekundenBisSpielMedian: number | null;
+    knoepfe: { name: string; anzahl: number }[];
+    ansichten: { name: string; anzahl: number }[];
+    letzte: AnalyseSitzungKurz[];
+  };
+}
 import { setzeKalenderFrei, setzeUmfang } from './umfang';
 
 export class ApiError extends Error {
@@ -998,10 +1040,36 @@ export const api = {
   /** Besuch, geoeffnetes Spiel, Kalendertuer — ohne Kennung (statistik-ereignis.ts). */
   statistikEreignis: (
     ereignis:
-      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android' }
+      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android'; quelle?: Quelle }
       | { art: 'spiel'; spiel: string }
-      | { art: 'kalender'; tag: number },
+      | { art: 'kalender'; tag: number }
+      | { art: 'schritt'; schritt: TrichterSchritt }
+      | { art: 'weg'; spiel: string; klicks: number; sekunden: number }
+      | { art: 'installation'; plattform: 'ios' | 'android' },
   ) => post<{ ok: true }>('/statistik/ereignis', ereignis),
+  /** Stufe 2, nur nach „Zulassen“ (analyse.ts). `keepalive` beim Schliessen der Seite. */
+  analyseSenden: (
+    sendung: {
+      geraet: string;
+      sitzung: string;
+      plattform: 'web' | 'ios' | 'android';
+      quelle?: Quelle;
+      ereignisse: { t: number; art: string; name: string; wert?: string }[];
+    },
+    keepalive = false,
+  ) =>
+    request<{ ok: true }>('/analyse/ereignisse', {
+      method: 'POST',
+      body: JSON.stringify(sendung),
+      keepalive,
+    }),
+  analyseWiderruf: (geraet: string) => post<{ ok: true }>('/analyse/widerruf', { geraet }),
+  /** Nur fuer die Aufsicht (Staff): Trichter und Wege (screens/AnalyseUebersicht.tsx). */
+  analyseUebersicht: (tage: number) => request<AnalyseUebersichtAntwort>(`/analyse/uebersicht?tage=${tage}`),
+  analyseSitzung: (sitzung: string) =>
+    request<{ ereignisse: { zeit: string; art: string; name: string; wert: string | null }[] }>(
+      `/analyse/sitzung/${encodeURIComponent(sitzung)}`,
+    ),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
   codeEinloesen: (code: string) =>
     post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),

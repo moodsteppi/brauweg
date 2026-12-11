@@ -188,6 +188,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     bool fKreuz = mod(floor(bits / 64.0), 2.0) > 0.5, fArkade = bits > 127.5;
     vec2 w = vec2(u, v);
     vec3 stein = sandstein(w, s, 1.0);
+    bool russ = art == 63.0; if (russ) art = 28.0; // verrußter Rotsandstein (Jacobi-Turm, Foto jacobi.jpg: fast schwarzbraun, fleckig)
+    bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
     bool wand = art < 18.5 || art == 21.0 || art == 24.0 || art == 28.0 || art == 29.0 || art == 53.0 || art == 54.0 || art == 59.0;
     if (art == 16.0) {
       // Eckquader im Wechsel lang/kurz
@@ -209,7 +211,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe = mix(stein, vec3(0.74, 0.43, 0.41), 0.8) * (1.08 + 0.08 * h21(vec2(floor(u / 0.9 + 0.5 * floor(v / 0.48)), floor(v / 0.48)) + s)); rau = 0.9; // Foto: kräftig rötlich (R:G ≈ 1:0,62), Quader leicht verschieden
       { float lz = fract(v / 0.48); if (min(lz, 1.0 - lz) < 0.03) farbe *= 0.86; } // Quaderlagen
       // Foto: unten an Pfeilern und Wand dunkel verwittert (Spritzwasser), nach oben unregelmäßig auslaufend, dazu senkrechte Laufspuren
-      farbe = mix(farbe * vec3(0.42, 0.36, 0.36), farbe, smoothstep(0.2, 2.6, v + 1.4 * (rauschen(vec2(u * 0.9, 3.0)) - 0.5)));
+      if (!frisch) farbe = mix(farbe * vec3(0.42, 0.36, 0.36), farbe, smoothstep(0.2, 2.6, v + 1.4 * (rauschen(vec2(u * 0.9, 3.0)) - 0.5)));
+      else farbe *= mix(0.8, 1.0, smoothstep(0.0, 0.5, v)); // nur ein schmaler Sockelschmutz
       farbe *= 1.0 - 0.18 * smoothstep(0.6, 0.9, rauschen(vec2(u * 5.0, v * 0.25 + s)));
     } else if (art == 55.0) { farbe = ziegel(w, s) * vec3(2.0, 1.22, 0.78); rau = 0.65; // frisch gedeckt, hell orange (Junkernschänke, Foto)
     } else if (art == 19.0) { farbe = ziegel(w, s); rau = 0.75;
@@ -614,18 +617,22 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe *= 1.0 - 0.1 * smoothstep(1.2, 0.0, v);
       if (glasB && v > 0.3 && v < oben + 0.12) {
         float tr = fract((v - 0.3) / 1.78);
-        bool rahmen = u < 0.09 || u > L - 0.09 || tr < 0.04 || v > oben || abs(u - L * 0.5) < 0.03;
+        // ein Band = zwei Facetten: der Stoß in der Mitte ist der Mittelpfosten
+        bool rahmen = u < 0.06 || u > L - 0.06 || tr < 0.04 || v > oben;
         farbe = rahmen ? vec3(0.22, 0.24, 0.25) : mix(vec3(0.05, 0.07, 0.09), vec3(0.26, 0.31, 0.35), smoothstep(0.0, oben, v));
         rau = rahmen ? 0.5 : 0.08;
         if (!rahmen) leuchten = vec3(1.0, 0.8, 0.55) * uNacht * 0.25;
       }
-      if (klein && abs(u - L * 0.5) < 0.3 && abs(v - sohle) < 0.3) { farbe = abs(u - L * 0.5) < 0.24 && abs(v - sohle) < 0.24 ? vec3(0.07, 0.08, 0.1) : vec3(0.3); rau = 0.1; }
+      if (klein && abs(u - L * 0.5) < 0.21 && abs(v - sohle) < 0.21) { farbe = abs(u - L * 0.5) < 0.17 && abs(v - sohle) < 0.17 ? vec3(0.07, 0.08, 0.1) : vec3(0.3); rau = 0.1; }
     } else if (art == 39.0) {
       // Kegeldach: helle Blechbahnen mit Stoßfugen, vereinzelt dunkle Punkte
       farbe = vec3(0.93, 0.92, 0.88) * (0.95 + 0.05 * rauschen(w * 0.8)); rau = 0.4;
       if (u < 0.025 || u > L - 0.025) farbe *= 0.86;
-      vec2 c = floor(w / 0.7);
-      if (h21(c + s * 7.0) > 0.975 && length(fract(w / 0.7) - 0.5) < 0.2) farbe = vec3(0.2);
+      // Foto: lockeres Sternbild aus dunklen Punkten (Ø ~0,35 m) im mittleren Band des Kegels, aus der Entfernung noch zu sehen
+      // Raster um die Kegelachse (ZOB_TURM -710.6/749 in wahrzeichen.ts), da jedes Dreieck nur einen schmalen u-Streifen hat
+      vec2 wk = vec2(atan(vHausW.z + 749.0, vHausW.x + 710.6) * 2.2, v);
+      vec2 c = floor(wk / 0.9), o = vec2(h21(c + 3.1), h21(c + 5.7)) * 0.4 - 0.2;
+      if (v > 14.5 && v < 18.5 && h21(c + s * 7.0) > 0.72 && length(fract(wk / 0.9) - 0.5 - o) < 0.2) farbe = vec3(0.13);
     } else if (art == 41.0) {
       // Holzlatten (Bänke)
       farbe = vec3(0.42, 0.28, 0.16) * (0.85 + 0.25 * rauschen(vec2(u * 2.0, v * 30.0))); rau = 0.75;
@@ -882,6 +889,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         }
       }
     }
+    if (russ) farbe *= vec3(0.58, 0.52, 0.52) * (0.8 + 0.4 * rauschen(vec2(u * 0.5, v * 0.25) + s * 9.0));
     // Laternen und Galeriebrüstung: offen (dunkel) mit Pfosten bzw. Stäben
     if (fLat && v > sohle && v < oben) {
       if (oben - sohle < 1.2) {

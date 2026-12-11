@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FARBEN = [0x17171a, 0x8c8f94, 0x22386b, 0x861612, 0x1d5128, 0xd8d8d0, 0x9c7428, 0x17171a];
 
-function fahrrad(): THREE.BufferGeometry {
+function fahrrad(rund: number): THREE.BufferGeometry {
   const teile: THREE.BufferGeometry[] = [];
   const farbig = (g: THREE.BufferGeometry, c: number) => {
     const n = g.index ? g.toNonIndexed() : g;
@@ -15,11 +15,16 @@ function fahrrad(): THREE.BufferGeometry {
     n.deleteAttribute('uv');
     teile.push(n);
   };
-  // Laufräder: Sechseck-Ringe in der x/y-Ebene (Fahrrad längs x)
+  // Laufräder: Ringe in der x/y-Ebene (Fahrrad längs x), auf PC rund (16 Ecken), Handy 8; dazu Nabe und zwei Speichenkreuze
   for (const x of [-0.52, 0.52]) {
-    const r = new THREE.TorusGeometry(0.315, 0.028, 3, 6);
+    const r = new THREE.TorusGeometry(0.315, 0.028, 3, rund);
     r.translate(x, 0.34, 0);
     farbig(r, 0.05);
+    for (const w of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+      const sp = new THREE.BoxGeometry(0.6, 0.006, 0.006);
+      sp.rotateZ(w); sp.translate(x, 0.34, 0);
+      farbig(sp, 0.55);
+    }
   }
   const rohr = (a: [number, number], b: [number, number], d: number, c: number) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -48,7 +53,7 @@ export class Raeder {
   /** liste: [x, y, boden, richtungX, richtungY, farbe, neigung] in Datenkoordinaten (x Ost, y Nord) */
   constructor(private liste: number[][], private weit = 110, schatten = true) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
-    this.mesh = new THREE.InstancedMesh(fahrrad(), mat, liste.length);
+    this.mesh = new THREE.InstancedMesh(fahrrad(schatten ? 16 : 8), mat, liste.length);
     this.mesh.castShadow = schatten; this.mesh.count = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
     for (const [x, y, b, rx, ry, fi, kipp] of liste) {

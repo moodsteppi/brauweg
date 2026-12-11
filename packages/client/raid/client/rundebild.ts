@@ -156,7 +156,7 @@ export class Rundebild {
     const b = this.el('banner');
     b.innerHTML = `<b>${titel}</b><span>${text}</span>`;
     b.style.opacity = '1';
-    this.bannerZeit = 5;
+    this.bannerZeit = 3.5; // vorher 5 s mitten im Bild, stand im Kampf über den Zombies (Kampfschau 11.12.)
   }
 
   private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[], _ichId: number) {
@@ -182,7 +182,8 @@ export class Rundebild {
     const u = r.uhr;
     const tag = u > 6 && u < 20;
     const hoeheGrad = tag ? Math.max(4, Math.sin(((u - 6) / 14) * Math.PI) * 52) : 38;
-    const richtung = tag ? 90 + ((u - 6) / 14) * 180 : 200;
+    // three: Winkel um y ab +z (= Süden in Datenkoordinaten) Richtung +x (Osten): 6 Uhr Osten (90), mittags Süden (0), 20 Uhr Westen (-90)
+    const richtung = tag ? 90 - ((u - 6) / 14) * 180 : 200;
     L.sonneRichtung.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - hoeheGrad), THREE.MathUtils.degToRad(richtung));
     // Himmel: echte Sonnenhöhe (nachts unter dem Horizont), das Licht kommt dann vom Mond
     const sonnenGrad = Math.sin(((u - 6) / 14) * Math.PI) * 52 - (tag ? 0 : 14);
@@ -191,9 +192,9 @@ export class Rundebild {
     L.himmelMesh.visible = d < 0.8;
     (this.sterne.material as THREE.PointsMaterial).opacity = Math.max(0, (d - 0.5) * 2);
     this.sterne.position.set(ix, 0, -iy);
-    L.sonne.intensity = THREE.MathUtils.lerp(3.6, 0.22, d);
+    L.sonne.intensity = THREE.MathUtils.lerp(4.3, 0.22, d);
     L.sonne.color.setHex(d > 0.5 ? 0x9fb4ff : 0xffeccc).lerp(new THREE.Color(0xff9a5a), Math.max(0, 1 - Math.abs(d - 0.45) * 3) * 0.6);
-    L.hemi.intensity = THREE.MathUtils.lerp(0.62, 0.08, d);
+    L.hemi.intensity = THREE.MathUtils.lerp(0.44, 0.08, d);
     L.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.56, 0.62, d);
     L.himmel.rayleigh.value = THREE.MathUtils.lerp(1.4, 0.15, d);
     L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d);

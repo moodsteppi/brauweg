@@ -7,6 +7,7 @@ import { merkeHerkunft } from './herkunft';
 import { meldeBesuch } from './statistik-ereignis';
 import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
+import { EinwilligungsBanner } from './EinwilligungsBanner';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
 import { musikAn, starteKlang } from './klang';
 import { pcClientEinrichten } from './pc-client';
@@ -313,6 +314,7 @@ createRoot(root).render(
       <>
         <App />
         <FeedbackWidget />
+        <EinwilligungsBanner />
       </>
     )}
     </Schirmschutz>

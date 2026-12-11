@@ -412,7 +412,14 @@
       "idx": 58,
       "version": "7",
       "when": 1796976000000,
-      "tag": "0058_tarnname_konto",
+      "tag": "0058_analyse_ereignis",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797062400000,
+      "tag": "0059_tarnname_konto",
       "breakpoints": true
     }
   ]
