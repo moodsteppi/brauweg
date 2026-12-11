@@ -90,7 +90,7 @@ const raeder = new Raeder(await fetch('welt/raeder.json').then((r) => (r.ok ? r.
 szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
 szene.add(baumbild.gruppe);
-gaenseliesel(szene, weltHoehe);
+gaenseliesel(szene, weltHoehe, HANDY);
 const namen = new Strassennamen(strassen);
 
 // Runde: online über ?server=ws://…, sonst offline mit Bots (gleiche Simulation wie der Server)
