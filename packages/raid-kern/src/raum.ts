@@ -795,11 +795,17 @@ export class Raum {
     return aus;
   }
 
-  private schaden(t: Teilnehmer, q: Ziel, schaden: number) {
+  /** stoss: Zombie so viele Meter vom Angreifer wegschieben und kurz aus dem Angriff bringen (Nahkampf, Schrot aus der Nähe) */
+  private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0) {
     if (q.art === 'z') {
       const z = this.horde.zombies.find((x) => x.id === q.id);
       if (!z) return;
       const tot = this.horde.verletzen(z, schaden, t.k.x, t.k.y, t.id);
+      if (stoss > 0 && !tot) {
+        const ax = z.x - t.k.x, ay = z.y - t.k.y, a = Math.hypot(ax, ay) || 1;
+        this.welt.schieben(z, (ax / a) * stoss, (ay / a) * stoss, 0.3, z.z);
+        z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 0.7);
+      }
       this.ereignisse.push(['treffer', 'z', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + 1.2) * 10) / 10, tot ? 1 : 0]);
       if (tot) t.erledigt++;
     } else {
@@ -875,13 +881,13 @@ export class Raum {
           getroffen.set(r.ziel, (getroffen.get(r.ziel) ?? 0) + w.schaden * abfall);
         }
       }
-      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s));
+      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0);
       this.horde.laerm(x, y, w.laerm);
       const ex = x + Math.sin(e.blick) * ende, ey = y + Math.cos(e.blick) * ende;
       this.ereignisse.push(['schuss', t.id, artNr(art), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round((z + 1.3) * 10) / 10]);
     } else {
       i.pause = w.pause;
-      for (const q of nahTreffer(x, y, z, e.blick, w, this.ziele(t, 4))) this.schaden(t, q, w.schaden);
+      for (const q of nahTreffer(x, y, z, e.blick, w, this.ziele(t, 4))) this.schaden(t, q, w.schaden, art === 'faust' ? 0.35 : 0.7);
       // fremde Barrikade vor sich: einschlagen
       this.barrikadeSchlagen(t, e.blick, w.schaden * 1.5);
       this.horde.laerm(x, y, w.laerm);

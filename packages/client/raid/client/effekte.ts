@@ -17,6 +17,22 @@ function blitzTextur() {
   return new THREE.CanvasTexture(c);
 }
 
+function fleckTextur() {
+  // unregelmäßiger dunkelroter Fleck aus mehreren Klecksen, Rand weich
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 9; i++) {
+    const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 14 + Math.random() * 30, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, gr = i === 0 ? 34 : 8 + Math.random() * 14;
+    const v = g.createRadialGradient(x, y, 0, x, y, gr);
+    v.addColorStop(0, 'rgba(70,6,4,0.95)'); v.addColorStop(0.7, 'rgba(60,5,3,0.8)'); v.addColorStop(1, 'rgba(50,4,2,0)');
+    g.fillStyle = v; g.beginPath(); g.arc(x, y, gr, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; // sonst als linear gelesen: leuchtend rot wie Farbe statt dunkel
+  return t;
+}
+const FLECKEN = 60;
+
 export class Effekte {
   readonly gruppe = new THREE.Group();
   private spuren: Spur[] = [];
@@ -24,6 +40,9 @@ export class Effekte {
   private blitze: { s: THREE.Sprite; rest: number }[] = [];
   private licht = new THREE.PointLight(0xffc070, 0, 14, 1.6);
   private lichtRest = 0;
+  private flecken: THREE.Mesh[] = [];
+  private fleckNr = 0;
+  private fleckMat: THREE.MeshStandardMaterial | null = null;
 
   constructor() {
     blitzMat.map = blitzTextur();
@@ -38,12 +57,21 @@ export class Effekte {
     this.spuren.push({ linie: l, rest: 0.07 });
     const s = new THREE.Sprite(blitzMat);
     s.position.set(von[0], von[2], -von[1]);
-    s.scale.setScalar(0.45 * stark);
+    s.scale.setScalar(0.75 * stark); // vorher 0,45: aus der Schulterkamera kaum zu sehen
     this.gruppe.add(s);
-    this.blitze.push({ s, rest: 0.05 });
+    this.blitze.push({ s, rest: 0.06 });
     this.licht.position.copy(s.position);
-    this.licht.intensity = 9 * stark;
+    this.licht.intensity = 14 * stark;
     this.lichtRest = 0.06;
+  }
+
+  /** nur Leuchtspur (Schrotgarbe: weitere Kugeln neben der Hauptspur) */
+  spur(von: [number, number, number], bis: [number, number, number]) {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(von[0], von[2], -von[1]), new THREE.Vector3(bis[0], bis[2], -bis[1])]);
+    const l = new THREE.Line(g, spurMat.clone());
+    (l.material as THREE.LineBasicMaterial).opacity = 0.6;
+    this.gruppe.add(l);
+    this.spuren.push({ linie: l, rest: 0.06 });
   }
 
   treffer(x: number, y: number, z: number, farbe = 0x5a0d0a, n = 14) {
@@ -53,9 +81,24 @@ export class Effekte {
       v.set([(Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3], i * 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.07, transparent: true, opacity: 0.95, depthWrite: false }));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.1, transparent: true, opacity: 0.95, depthWrite: false }));
     this.gruppe.add(p);
     this.spritzer.push({ punkte: p, v, rest: 0.5 });
+  }
+
+  /** Blutfleck am Boden (Datenkoordinaten, boden = Geländehöhe); die ältesten werden wiederverwendet */
+  fleck(x: number, y: number, boden: number, groesse = 1) {
+    if (!this.fleckMat) this.fleckMat = new THREE.MeshStandardMaterial({ map: fleckTextur(), transparent: true, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -2 });
+    let m = this.flecken[this.fleckNr % FLECKEN];
+    if (!m) {
+      const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+      m = new THREE.Mesh(g, this.fleckMat); m.renderOrder = 1;
+      this.flecken.push(m); this.gruppe.add(m);
+    }
+    this.fleckNr++;
+    m.position.set(x, boden + 0.03, -y);
+    m.rotation.y = Math.random() * Math.PI * 2;
+    m.scale.setScalar((0.6 + Math.random() * 0.6) * groesse);
   }
 
   zeichnen(dt: number) {
