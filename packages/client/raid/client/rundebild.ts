@@ -182,7 +182,8 @@ export class Rundebild {
     const u = r.uhr;
     const tag = u > 6 && u < 20;
     const hoeheGrad = tag ? Math.max(4, Math.sin(((u - 6) / 14) * Math.PI) * 52) : 38;
-    const richtung = tag ? 90 + ((u - 6) / 14) * 180 : 200;
+    // three: Winkel um y ab +z (= Süden in Datenkoordinaten) Richtung +x (Osten): 6 Uhr Osten (90), mittags Süden (0), 20 Uhr Westen (-90)
+    const richtung = tag ? 90 - ((u - 6) / 14) * 180 : 200;
     L.sonneRichtung.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - hoeheGrad), THREE.MathUtils.degToRad(richtung));
     // Himmel: echte Sonnenhöhe (nachts unter dem Horizont), das Licht kommt dann vom Mond
     const sonnenGrad = Math.sin(((u - 6) / 14) * Math.PI) * 52 - (tag ? 0 : 14);
