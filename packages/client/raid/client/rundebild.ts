@@ -192,9 +192,9 @@ export class Rundebild {
     L.himmelMesh.visible = d < 0.8;
     (this.sterne.material as THREE.PointsMaterial).opacity = Math.max(0, (d - 0.5) * 2);
     this.sterne.position.set(ix, 0, -iy);
-    L.sonne.intensity = THREE.MathUtils.lerp(3.6, 0.22, d);
+    L.sonne.intensity = THREE.MathUtils.lerp(4.3, 0.22, d);
     L.sonne.color.setHex(d > 0.5 ? 0x9fb4ff : 0xffeccc).lerp(new THREE.Color(0xff9a5a), Math.max(0, 1 - Math.abs(d - 0.45) * 3) * 0.6);
-    L.hemi.intensity = THREE.MathUtils.lerp(0.62, 0.08, d);
+    L.hemi.intensity = THREE.MathUtils.lerp(0.44, 0.08, d);
     L.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.56, 0.62, d);
     L.himmel.rayleigh.value = THREE.MathUtils.lerp(1.4, 0.15, d);
     L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d);

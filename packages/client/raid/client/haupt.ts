@@ -55,13 +55,13 @@ const su = sky.material.uniforms;
 su.turbidity.value = 6; su.rayleigh.value = 1.4; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.85;
 const sonneRichtung = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(40)); // Vormittagssonne aus Südost (Fotos: Rathaus-Ostfront, Junkern-Erker, Aula-Front sonnig); vorher 215 = Nordwest
 su.sunPosition.value.copy(sonneRichtung);
-const sonne = new THREE.DirectionalLight(0xffeccc, 3.6);
+const sonne = new THREE.DirectionalLight(0xffeccc, 4.3);
 sonne.castShadow = true;
 sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
 sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
 const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
 szene.add(sonne, sonne.target);
-const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.62);
+const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.44);
 szene.add(hemi);
 const nebel = new THREE.FogExp2(0xcdd6de, HANDY ? 0.0016 : 0.0009);
 szene.fog = nebel;
