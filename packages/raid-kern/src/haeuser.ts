@@ -6,9 +6,9 @@ import type { Paket } from './kachelformat.js';
 
 export const KAT = {
   WOHNUNG: 0, SUPERMARKT: 1, APOTHEKE: 2, ARZT: 3, GASTRO: 4, KNEIPE: 5, KLEIDUNG: 6, ELEKTRONIK: 7,
-  JUWELIER: 8, BANK: 9, FRISEUR: 10, LADEN: 11, BUERO: 12, BAECKER: 13,
+  JUWELIER: 8, BANK: 9, FRISEUR: 10, LADEN: 11, BUERO: 12, BAECKER: 13, RATSKELLER: 14,
 } as const;
-export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Restaurant', 'Kneipe', 'Modeladen', 'Elektronik', 'Juwelier', 'Bank', 'Friseur', 'Laden', 'Büro', 'Bäckerei'];
+export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Restaurant', 'Kneipe', 'Modeladen', 'Elektronik', 'Juwelier', 'Bank', 'Friseur', 'Laden', 'Büro', 'Bäckerei', 'Ratskeller'];
 
 const REGELN: [RegExp, number][] = [
   [/jewelry/, KAT.JUWELIER], [/pharmacy|chemist/, KAT.APOTHEKE], [/doctors|dentist|clinic|hospital/, KAT.ARZT],
@@ -45,6 +45,8 @@ const SAETZE: Record<number, { wand: Teil[]; mitte: Teil[]; gitter: number; thek
   [KAT.APOTHEKE]: { wand: [T('regal', 2.0, 0.4, 2.2, [0.8, 1.4, 1.8])], mitte: [T('vitrine', 1.2, 0.6, 1.0, [1.0])], gitter: 3.0, theke: T('theke', 2.6, 0.7, 1.0, [1.01]), dichte: 0.9 },
   [KAT.ARZT]: { wand: [T('schrank', 1.0, 0.5, 2.0, [1.0]), T('liege', 1.9, 0.7, 0.7, [0.7]), T('stuhl', 0.5, 0.5, 0.9, [], false), T('stuhl', 0.5, 0.5, 0.9, [], false)], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76])], gitter: 3.4, theke: T('theke', 2.2, 0.7, 1.05, [1.06]), dichte: 0.8 },
   [KAT.GASTRO]: { wand: [T('regal', 1.4, 0.4, 1.8, [1.2])], mitte: [T('tisch', 0.8, 0.8, 0.75, [0.76])], gitter: 2.1, theke: T('theke', 3.0, 0.8, 1.1, [1.11]), dichte: 0.9 },
+  // Ratskeller unter dem Gewölbe: Wandbänke, lange Wirtshaustische, Schanktheke
+  [KAT.RATSKELLER]: { wand: [T('sofa', 1.8, 0.55, 0.8), T('sofa', 1.8, 0.55, 0.8), T('schrank', 1.2, 0.5, 1.9, [1.2])], mitte: [T('tisch', 1.6, 0.8, 0.75, [0.76])], gitter: 2.3, theke: T('theke', 2.4, 0.7, 1.1, [1.11]), dichte: 0.85 },
   [KAT.KNEIPE]: { wand: [T('regal', 2.0, 0.4, 2.0, [1.2, 1.6]), T('sofa', 1.8, 0.7, 0.8)], mitte: [T('tisch', 0.8, 0.8, 0.75, [0.76]), T('hocker', 0.4, 0.4, 0.75, [], false)], gitter: 2.2, theke: T('theke', 3.6, 0.8, 1.1, [1.11]), dichte: 0.85 },
   [KAT.KLEIDUNG]: { wand: [T('regal', 2.0, 0.45, 2.0, [1.0, 1.6])], mitte: [T('stange', 1.4, 0.5, 1.5, [1.0]), T('tisch', 1.4, 0.8, 0.8, [0.81])], gitter: 2.6, theke: T('kasse', 1.6, 0.6, 1.0, [1.01]), dichte: 0.85 },
   [KAT.ELEKTRONIK]: { wand: [T('regal', 2.0, 0.45, 2.0, [1.0, 1.5])], mitte: [T('tisch', 1.6, 0.8, 0.9, [0.91])], gitter: 2.8, theke: T('kasse', 1.8, 0.6, 1.0, [1.01]), dichte: 0.9 },
