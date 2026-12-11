@@ -53,7 +53,7 @@ const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 40
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
 const su = sky.material.uniforms;
 su.turbidity.value = 6; su.rayleigh.value = 1.4; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.85;
-const sonneRichtung = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(215));
+const sonneRichtung = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(40)); // Vormittagssonne aus Südost (Fotos: Rathaus-Ostfront, Junkern-Erker, Aula-Front sonnig); vorher 215 = Nordwest
 su.sunPosition.value.copy(sonneRichtung);
 const sonne = new THREE.DirectionalLight(0xffeccc, 3.6);
 sonne.castShadow = true;
