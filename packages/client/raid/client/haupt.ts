@@ -217,7 +217,7 @@ function ereignis(e: (string | number)[]) {
     }
     case 'sagt': if (e[1] === ichId) { if (e[3] === 1) { melden(`+ ${e[2]}`); klang.aufheben(); } else melden(String(e[2])); } break;
     case 'klick': if (e[1] === ichId) { klang.klick(); melden('Keine Munition'); } break;
-    case 'biss': if (e[1] === ichId) { klang.biss(); stoss(0.6, 0); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
+    case 'biss': zombies.biss(e[2] as number); (e[1] === ichId ? figur : andere.figur(e[1] as number))?.zucken(); if (e[1] === ichId) { klang.biss(); stoss(0.6, 0); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
     case 'tot':
       if (e[1] === ichId) {
         totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';

@@ -2,10 +2,15 @@
 // Kurze Effekte: Leuchtspur, Mündungsfeuer (ein wiederverwendetes Licht), Treffer-Spritzer.
 import * as THREE from 'three';
 
-interface Spur { linie: THREE.Line; rest: number }
+/** Leuchtspur: ein wandernder Streifen (dünner Zylinder) statt einer 1-Pixel-Linie, die man aus der Schulterkamera kaum sah */
+interface Spur { linie: THREE.Mesh; rest: number; dauer: number; von: THREE.Vector3; richtung: THREE.Vector3; laenge: number; staerke: number }
 interface Spritzer { punkte: THREE.Points; v: Float32Array; rest: number }
 
-const spurMat = new THREE.LineBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+const spurMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+// Einheitszylinder entlang +z von 0 bis 1, vorne spitz zulaufend
+const spurGeo = new THREE.CylinderGeometry(0.35, 1, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+const STREIFEN = 7; // Meter sichtbarer Streifen
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const blitzMat = new THREE.SpriteMaterial({ color: 0xffd58a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
 function blitzTextur() {
@@ -51,10 +56,7 @@ export class Effekte {
 
   /** Datenkoordinaten (x Ost, y Nord, z Höhe) */
   schuss(von: [number, number, number], bis: [number, number, number], stark = 1) {
-    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(von[0], von[2], -von[1]), new THREE.Vector3(bis[0], bis[2], -bis[1])]);
-    const l = new THREE.Line(g, spurMat.clone());
-    this.gruppe.add(l);
-    this.spuren.push({ linie: l, rest: 0.07 });
+    this.streifen(von, bis, 0.09, 0.9);
     const s = new THREE.Sprite(blitzMat);
     s.position.set(von[0], von[2], -von[1]);
     s.scale.setScalar(0.75 * stark); // vorher 0,45: aus der Schulterkamera kaum zu sehen
@@ -67,11 +69,31 @@ export class Effekte {
 
   /** nur Leuchtspur (Schrotgarbe: weitere Kugeln neben der Hauptspur) */
   spur(von: [number, number, number], bis: [number, number, number]) {
-    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(von[0], von[2], -von[1]), new THREE.Vector3(bis[0], bis[2], -bis[1])]);
-    const l = new THREE.Line(g, spurMat.clone());
-    (l.material as THREE.LineBasicMaterial).opacity = 0.6;
-    this.gruppe.add(l);
-    this.spuren.push({ linie: l, rest: 0.06 });
+    this.streifen(von, bis, 0.08, 0.6);
+  }
+
+  private streifen(von: [number, number, number], bis: [number, number, number], dauer: number, staerke: number) {
+    const a = new THREE.Vector3(von[0], von[2], -von[1]), b = new THREE.Vector3(bis[0], bis[2], -bis[1]);
+    const laenge = a.distanceTo(b);
+    if (laenge < 0.3) return;
+    const m = new THREE.Mesh(spurGeo, spurMat.clone());
+    m.frustumCulled = false;
+    this.gruppe.add(m);
+    this.spuren.push({ linie: m, rest: dauer, dauer, von: a, richtung: b.sub(a).normalize(), laenge, staerke });
+    this.streifenSetzen(this.spuren[this.spuren.length - 1]);
+  }
+
+  private streifenSetzen(s: Spur) {
+    const t = 1 - s.rest / s.dauer;
+    // Kopf läuft in der Lebenszeit einmal die ganze Strecke ab (plus Streifenlänge), Schwanz folgt
+    const kopf = Math.min(s.laenge, t * (s.laenge + STREIFEN) + 0.5), schwanz = Math.max(0, kopf - STREIFEN);
+    _a.copy(s.richtung).multiplyScalar(schwanz).add(s.von);
+    _b.copy(s.richtung).multiplyScalar(kopf).add(s.von);
+    s.linie.position.copy(_a);
+    s.linie.lookAt(_b);
+    const r = 0.018 * (0.6 + s.staerke * 0.6);
+    s.linie.scale.set(r, r, Math.max(0.01, kopf - schwanz));
+    (s.linie.material as THREE.MeshBasicMaterial).opacity = s.staerke * (0.5 + 0.5 * Math.max(0, s.rest / s.dauer));
   }
 
   treffer(x: number, y: number, z: number, farbe = 0x5a0d0a, n = 14) {
@@ -104,8 +126,8 @@ export class Effekte {
   zeichnen(dt: number) {
     for (let i = this.spuren.length - 1; i >= 0; i--) {
       const s = this.spuren[i]; s.rest -= dt;
-      (s.linie.material as THREE.LineBasicMaterial).opacity = Math.max(0, s.rest / 0.07) * 0.9;
-      if (s.rest <= 0) { this.gruppe.remove(s.linie); s.linie.geometry.dispose(); this.spuren.splice(i, 1); }
+      if (s.rest <= 0) { this.gruppe.remove(s.linie); (s.linie.material as THREE.Material).dispose(); this.spuren.splice(i, 1); continue; }
+      this.streifenSetzen(s);
     }
     for (let i = this.blitze.length - 1; i >= 0; i--) {
       const b = this.blitze[i]; b.rest -= dt;
