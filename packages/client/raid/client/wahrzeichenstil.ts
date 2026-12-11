@@ -188,6 +188,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     bool fKreuz = mod(floor(bits / 64.0), 2.0) > 0.5, fArkade = bits > 127.5;
     vec2 w = vec2(u, v);
     vec3 stein = sandstein(w, s, 1.0);
+    bool russ = art == 63.0; if (russ) art = 28.0; // verrußter Rotsandstein (Jacobi-Turm, Foto jacobi.jpg: fast schwarzbraun, fleckig)
     bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
     bool wand = art < 18.5 || art == 21.0 || art == 24.0 || art == 28.0 || art == 29.0 || art == 53.0 || art == 54.0 || art == 59.0;
     if (art == 16.0) {
@@ -627,9 +628,11 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // Kegeldach: helle Blechbahnen mit Stoßfugen, vereinzelt dunkle Punkte
       farbe = vec3(0.93, 0.92, 0.88) * (0.95 + 0.05 * rauschen(w * 0.8)); rau = 0.4;
       if (u < 0.025 || u > L - 0.025) farbe *= 0.86;
-      vec2 c = floor(w / 0.7);
-      // Foto: verstreute dunkle Punkte wie ein Sternbild, aus der Entfernung noch zu sehen
-      if (h21(c + s * 7.0) > 0.965 && length(fract(w / 0.7) - 0.5) < 0.3) farbe = vec3(0.16);
+      // Foto: lockeres Sternbild aus dunklen Punkten (Ø ~0,35 m) im mittleren Band des Kegels, aus der Entfernung noch zu sehen
+      // Raster um die Kegelachse (ZOB_TURM -710.6/749 in wahrzeichen.ts), da jedes Dreieck nur einen schmalen u-Streifen hat
+      vec2 wk = vec2(atan(vHausW.z + 749.0, vHausW.x + 710.6) * 2.2, v);
+      vec2 c = floor(wk / 0.9), o = vec2(h21(c + 3.1), h21(c + 5.7)) * 0.4 - 0.2;
+      if (v > 14.5 && v < 18.5 && h21(c + s * 7.0) > 0.72 && length(fract(wk / 0.9) - 0.5 - o) < 0.2) farbe = vec3(0.13);
     } else if (art == 41.0) {
       // Holzlatten (Bänke)
       farbe = vec3(0.42, 0.28, 0.16) * (0.85 + 0.25 * rauschen(vec2(u * 2.0, v * 30.0))); rau = 0.75;
@@ -886,6 +889,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         }
       }
     }
+    if (russ) farbe *= vec3(0.58, 0.52, 0.52) * (0.8 + 0.4 * rauschen(vec2(u * 0.5, v * 0.25) + s * 9.0));
     // Laternen und Galeriebrüstung: offen (dunkel) mit Pfosten bzw. Stäben
     if (fLat && v > sohle && v < oben) {
       if (oben - sohle < 1.2) {
