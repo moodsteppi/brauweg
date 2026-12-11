@@ -7,6 +7,7 @@
  *                                  { art: 'kalender', tag }
  *                                  { art: 'schritt', schritt }          (11.12.2026)
  *                                  { art: 'weg', spiel, klicks, sekunden } (11.12.2026)
+ *                                  { art: 'installation', plattform }    (11.12.2026)
  *
  * Tracking Stufe 0 (statistik.ts) zaehlt bis hierher nur, was der Server
  * ohnehin erfaehrt. Damit blieb unsichtbar, ob ueberhaupt jemand die Seite
@@ -174,6 +175,8 @@ const EREIGNIS = z.discriminatedUnion('art', [
     klicks: z.number().int().min(0).max(100_000),
     sekunden: z.number().int().min(0).max(10_000_000),
   }),
+  // Erster Start einer frisch installierten App (statistik-ereignis.ts).
+  z.object({ art: z.literal('installation'), plattform: z.enum(['ios', 'android']) }),
 ]);
 
 export function statistikRouten(app: FastifyInstance, deps: StatistikRoutenDeps): void {
@@ -186,6 +189,7 @@ export function statistikRouten(app: FastifyInstance, deps: StatistikRoutenDeps)
     if (e.art === 'besuch') zaehle('besuch', { modus: e.plattform, ergebnis: e.quelle ?? '' });
     else if (e.art === 'kalender') zaehle('kalender_tuer', { ergebnis: String(e.tag) });
     else if (e.art === 'schritt') zaehle('trichter', { modus: e.schritt });
+    else if (e.art === 'installation') zaehle('app_installiert', { modus: e.plattform });
     else if (e.art === 'weg') {
       const spiel = spielKennung(e.spiel);
       if (spiel) {

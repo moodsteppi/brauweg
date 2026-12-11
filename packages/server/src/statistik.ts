@@ -109,6 +109,14 @@ export const METRIKEN = [
   'anmelde_huerde',
   /** Eine Mailadresse ist bestaetigt — der Schritt nach `konto_erstellt` (registriert). */
   'mail_bestaetigt',
+  /**
+   * Erster Start einer frisch installierten App, `modus` = ios | android
+   * (11.12.2026). Robin wollte Downloads direkt sehen; App Store Connect
+   * liefert sie erst am Folgetag (bro-server). Gezaehlt wird, wer die App
+   * auch oeffnet — der Bestand, der per Update kommt, nicht (der Client
+   * erkennt ihn an der vorhandenen Sitzung).
+   */
+  'app_installiert',
 ] as const;
 export type Metrik = (typeof METRIKEN)[number];
 

@@ -266,6 +266,7 @@ const TRICHTER_METRIKEN = [
   'weg_bis_spiel',
   'anmelde_huerde',
   'online_runde_gestartet',
+  'app_installiert',
 ] as const;
 
 export async function trichterSummen(db: Db, von: string): Promise<TrichterSummen> {
@@ -295,6 +296,11 @@ export async function trichterSummen(db: Db, von: string): Promise<TrichterSumme
             : z.modus || 'gesamt';
     const metrik = (werte[z.metrik] ??= {});
     metrik[schluessel] = (metrik[schluessel] ?? 0) + Number(z.wert);
+    // Besuche zusaetzlich nach Plattform: App gegen Webseite.
+    if (z.metrik === 'besuch') {
+      const p = (werte.besuch_plattform ??= {});
+      p[z.modus || 'unbekannt'] = (p[z.modus || 'unbekannt'] ?? 0) + Number(z.wert);
+    }
     // Die Zeitstufen des Weges zusaetzlich unter eigenem Namen.
     if (z.metrik === 'weg_bis_spiel') {
       const zeit = (werte.weg_bis_spiel_zeit ??= {});

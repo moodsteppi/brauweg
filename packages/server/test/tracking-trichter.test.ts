@@ -84,8 +84,11 @@ test('Stufe 1: Herkunft, Schritt und Weg zaehlen nur Bekanntes', async (t) => {
   await senden({ art: 'schritt', schritt: 'erfunden' });
   await senden({ art: 'weg', spiel: 'wizard', klicks: 4, sekunden: 25 });
   await senden({ art: 'weg', spiel: 'gibts-nicht', klicks: 4, sekunden: 25 });
+  await senden({ art: 'installation', plattform: 'ios' });
+  await senden({ art: 'installation', plattform: 'web' }); // Webseite installiert nichts
 
   assert.deepEqual(await stand(ctx.db), [
+    'app_installiert||ios|=1',
     'besuch||android|=1',
     'besuch||web|google=1',
     'trichter||anmeldung_gezeigt|=1',
