@@ -37,7 +37,7 @@ const FIGUREN: Figur[] = [
   // Brunnenschale mit Masken und Rollwerk: 2,6 m breit, Oberkante 2,25 m (dort sitzt die Laube), ersetzt die gebackene
   // (wahrzeichen.ts SCHALE_MODELL)
   { datei: 'lieselschale', x: -135.79, y: 480.69, sockel: 0, oben: 2.25, breit: 2.6, stauch: 0.8, drehung: 0.02, ton: [3.2, 3.1, 2.9] }, // Tripo-Stein sehr dunkel, Foto hellgrau
-  { datei: 'liesellaube', x: -135.79, y: 480.69, sockel: 2.25, hoch: 5.6, drehung: 0 },
+  { datei: 'liesellaube', x: -135.79, y: 480.69, sockel: 2.25, hoch: 5.4, stauch: 1.2, drehung: 0 }, // Tripo v2 (11.12.): Ranken, Goldkrone; im Foto schlanker und höher → gestreckt
   // Löwe auf dem Sockel vor der Treppenwange (Sockeloberkante 1,1 m), sitzend, Blick nach Süden zum Markt
   // (Foto rathaus_gaenseliesel.jpg); Modell blickt in +x, -90° dreht den Blick nach Süden (+z)
   { datei: 'rathausloewe', x: -148.8, y: 475.85, sockel: 1.1, hoch: 0.95, drehung: -Math.PI / 2 },
