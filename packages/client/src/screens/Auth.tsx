@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { PasswortFeld } from '../PasswortFeld';
 
 import { AnbieterKnoepfe } from '../anmeldung/AnbieterKnoepfe';
+import { analyseNeuFragen, analyseNotiere } from '../analyse';
+import { meldeSchritt } from '../statistik-ereignis';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
 import { inApp } from '../laufzeit';
@@ -43,6 +45,15 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
   /** Fehlerschluessel des Servers, um gezielt einen Ausweg anzubieten. */
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Trichter (11.12.2026, docs/TRACKING.md): jeder Wechsel der Ansicht ist
+  // ein Schritt auf dem Weg — oder die Stelle, an der jemand aufhoert.
+  useEffect(() => {
+    analyseNotiere('ansicht', `anmeldung:${mode}`);
+    if (mode === 'wahl') meldeSchritt('anmeldung_gezeigt');
+    else if (mode === 'gast') meldeSchritt('gast_gewaehlt');
+    else if (mode === 'register') meldeSchritt('registrieren_gewaehlt');
+  }, [mode]);
+
   const run = async (action: () => Promise<void>): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -118,6 +129,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
       }
       if (mode === 'register') {
         const antwort = await api.register({ email, password, displayName, birthday });
+        meldeSchritt('registriert');
         // Kein Versanddienst: Der Server verlangt dann keine Bestaetigung und
         // meldet gleich an. Auf eine Mail zu warten, die nie kommt, waere die
         // Sackgasse, in der Robin am 23.09.2026 stand.
@@ -193,7 +205,10 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
             zweck="anmelden"
             form="kacheln"
             gesperrt={busy}
-            onErfolg={() => onSignedIn()}
+            onErfolg={() => {
+              meldeSchritt('anbieter_gewaehlt');
+              onSignedIn();
+            }}
             onFehler={(fehler) => void run(() => Promise.reject(fehler))}
           />
           <button type="button" className="anm-gast" onClick={() => wechsle('gast')}>
@@ -412,6 +427,12 @@ export function Rechtliches(): React.JSX.Element {
       <a href="/rechtliches/datenschutz.html" {...neuesFenster}>
         {t('anmeldung.datenschutz')}
       </a>
+      <span aria-hidden="true"> · </span>
+      {/* Die Wahl der Nutzungsanalyse jederzeit aendern: holt das Banner
+          zurueck, und „Ablehnen“ loescht dann auch beim Server (analyse.ts). */}
+      <button type="button" className="rechtliches-knopf" onClick={analyseNeuFragen}>
+        {t('analyse.einstellungen')}
+      </button>
     </p>
   );
 }

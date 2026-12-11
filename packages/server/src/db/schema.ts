@@ -1689,6 +1689,41 @@ export const statsTag = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Nutzungsanalyse mit Einwilligung (Tracking Stufe 2, 11.12.2026) —
+// src/analyse.ts, Migration 0059, docs/TRACKING.md
+//
+// Anders als `stats_tag` ein Protokoll: einzelne Ereignisse je Geraet und
+// Sitzung. Deshalb nur nach „Zulassen“ im Einwilligungsbanner, 90 Tage
+// Aufbewahrung, und mit dem Konto geloescht (cascade). Wer ablehnt, steht nur
+// in den Summen von `stats_tag`.
+// ---------------------------------------------------------------------------
+
+export const analyseEreignis = pgTable(
+  'analyse_ereignis',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Zufallskennung aus dem Geraetespeicher — entsteht erst mit der Einwilligung. */
+    geraet: uuid().notNull(),
+    /** Neu je Seitenaufruf bzw. App-Start. */
+    sitzung: uuid().notNull(),
+    /** Wer angemeldet war; null fuer den Weg vor der Anmeldung. */
+    accountId: uuid().references(() => account.id, { onDelete: 'cascade' }),
+    zeit: timestamp({ withTimezone: true }).notNull(),
+    /** ansicht | klick | schritt | spiel | fehler (ANALYSE_ARTEN). */
+    art: text().notNull(),
+    name: text().notNull(),
+    wert: text(),
+    plattform: text().notNull(),
+    quelle: text(),
+  },
+  (t) => [
+    index('analyse_ereignis_zeit_idx').on(t.zeit),
+    index('analyse_ereignis_sitzung_idx').on(t.sitzung),
+    index('analyse_ereignis_geraet_idx').on(t.geraet),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Muenz-Codes (27.10.2026) — src/muenzcodes.ts, Migration 0039
 // ---------------------------------------------------------------------------
 

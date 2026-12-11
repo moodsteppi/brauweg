@@ -69,9 +69,10 @@ import { tarnnameRouten } from './tarnname-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
 import { statistikRouten } from './statistik-routen.js';
+import { analyseRouten } from './analyse-routen.js';
 import { teamRouten } from './team-routen.js';
 import { gastkontoZaehlen } from '../herkunft.js';
-import { zaehleFuer } from '../statistik.js';
+import { zaehle, zaehleFuer } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
 import { bockRouten } from './bock-routen.js';
@@ -583,6 +584,48 @@ const BODY_LIMIT = 128 * 1024;
  * Wie eine Anfrage im Log heisst: Methode plus Routen-Muster (`/api/tables/code/:code`),
  * nie die URL mit Werten. Ohne Route (404-Weg) nur ein Platzhalter.
  */
+/**
+ * Anmelde-Routen → Vorgang fuer `anmelde_huerde` (11.12.2026). Nur diese
+ * Muster zaehlen: Eine Huerde ist, was einen Neuen vor dem ersten Spiel
+ * aufhaelt — nicht jeder 4xx der Plattform.
+ */
+const ANMELDE_VORGAENGE: Readonly<Record<string, string>> = {
+  '/api/auth/register': 'registrieren',
+  '/api/auth/verify': 'bestaetigen',
+  '/api/auth/verification/resend': 'mail_neu',
+  '/api/auth/login': 'login',
+  '/api/auth/gast': 'gast',
+  '/api/auth/gast/sichern': 'gast_sichern',
+  '/api/auth/reset-request': 'passwort_vergessen',
+  '/api/auth/reset': 'passwort_neu',
+  '/api/auth/google': 'google',
+  '/api/auth/apple': 'apple',
+  '/api/auth/anbieter/abschliessen': 'anbieter_abschluss',
+};
+
+/**
+ * Zaehlt eine abgelehnte Anmeldung — welcher Vorgang, welcher Code. Der Code
+ * kommt aus errors.ts bzw. ist eine der drei festen Klassen unten, also nie
+ * Freitext. Am 11.12.2026 hing jemand dreimal an `tokenInvalid` und viermal
+ * an `emailNotVerified`; gesehen hat das nur, wer die Railway-Zugriffe las.
+ */
+function huerdeZaehlen(request: FastifyRequest, error: unknown): void {
+  try {
+    const vorgang = ANMELDE_VORGAENGE[routenMuster(request)];
+    if (!vorgang) return;
+    let code: string;
+    if (error instanceof AppError) code = error.code;
+    else if (error instanceof ZodError) code = 'invalidInput';
+    else if ((error as { statusCode?: number }).statusCode === 429) code = 'tooManyRequests';
+    else code = 'sonstiges';
+    // Codes sind camelCase-Konstanten; was anders aussieht, ist keine.
+    if (!/^[a-zA-Z_]{1,40}$/.test(code)) code = 'sonstiges';
+    zaehle('anmelde_huerde', { modus: vorgang, ergebnis: code });
+  } catch {
+    /* eine Zaehlung darf keine Fehlerantwort verhindern */
+  }
+}
+
 export function routenMuster(request: FastifyRequest): string {
   return request.routeOptions?.url ?? '(ohne Route)';
 }
@@ -932,6 +975,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    huerdeZaehlen(request, error);
     if (error instanceof RuleSetInvalidError) {
       return reply
         .status(error.status)
@@ -1105,6 +1149,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   statistikRouten(app, {
     kontoVielleicht: async (request) =>
       (await sessionFromToken(deps.db, sessionToken(request)).catch(() => null))?.accountId ?? null,
+  });
+
+  // Stufe 2: Wege nur mit Einwilligung, Auswertung fuer die Aufsicht.
+  analyseRouten(app, {
+    db: deps.db,
+    kontoVielleicht: async (request) =>
+      (await sessionFromToken(deps.db, sessionToken(request)).catch(() => null))?.accountId ?? null,
+    requireAufsicht,
+    limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
   // brotool-Dashboard und Muenz-Codes — siehe dort.

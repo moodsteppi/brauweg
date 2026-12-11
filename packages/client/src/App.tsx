@@ -34,9 +34,12 @@ import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
 import { PadNavigation } from './eingabe/PadNavigation';
 import { kartentischWunschMerken } from './kartentisch/wunsch';
-import { meldeSpiel } from './statistik-ereignis';
+import { meldeSchritt, meldeSpiel } from './statistik-ereignis';
+import { analyseNotiere } from './analyse';
 import type { LernSpiel } from './lernen/spiele';
 
+/** Team-Auswertung `/?analyse` (nur Aufsicht, docs/TRACKING.md). */
+const AnalyseUebersicht = lazy(() => import('./screens/AnalyseUebersicht').then((m) => ({ default: m.AnalyseUebersicht })));
 const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.Runner })));
 /** Landeseiten der Mail-Links und die Mail-Diagnose (seit dem 23.09.2026). */
 const KontoLink = lazy(() =>
@@ -294,6 +297,17 @@ export function App(): React.JSX.Element {
   /** Kam der Start ueber den Tafelrunde-Link `/?tisch=`? Nur dann wird nachgefragt. */
   const [tischLinkPruefen] = useState(() => screen.name === 'tafelrunde');
 
+  // Trichter (docs/TRACKING.md): angemeldet und im Hub angekommen. Jeder
+  // Schirmwechsel ist fuer Stufe 2 eine Ansicht (ohne Einwilligung: nichts).
+  const angemeldet = me !== null;
+  const [analyseOffen, setAnalyseOffen] = useState(() => new URLSearchParams(window.location.search).has('analyse'));
+  useEffect(() => {
+    if (angemeldet && screen.name === 'games') meldeSchritt('hub_erreicht');
+  }, [angemeldet, screen.name]);
+  useEffect(() => {
+    if (angemeldet) analyseNotiere('ansicht', screen.name);
+  }, [angemeldet, screen.name]);
+
   const reload = async (): Promise<void> => {
     setMe(await api.me().catch(() => null));
     setLoading(false);
@@ -531,6 +545,19 @@ export function App(): React.JSX.Element {
   /* Zwischen Anmeldung und Tisch: kurz warten statt die Startseite zu zeigen,
      die gleich wieder verschwindet. */
   if (einladung) return <AppLaedt text={t('einladung.laeuft')} />;
+
+  if (analyseOffen && me.entitlements.staff) {
+    return (
+      <Suspense fallback={<AppLaedt />}>
+        <AnalyseUebersicht
+          onClose={() => {
+            setAnalyseOffen(false);
+            window.history.replaceState(null, '', window.location.pathname);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   /**
    * Aussehen eines Spiels. Der Server liefert alle bekannten Spiele mit;

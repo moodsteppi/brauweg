@@ -177,6 +177,8 @@ test('Konten: Gast, registriert und gesichert zaehlen an ihrer Stelle', async (t
     'konto_erstellt||gast|=1',
     'konto_erstellt||registriert|=1',
     'konto_upgrade|||=1',
+    // Seit dem 11.12.2026 ein eigener Trichterschritt (createVerifiedAccount bestaetigt).
+    'mail_bestaetigt|||=1',
   ]);
 });
 
