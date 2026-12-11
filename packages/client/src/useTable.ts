@@ -37,6 +37,7 @@ import { inApp, wsProtokolle, wsUrl } from './laufzeit';
  * genau das ist bei einer strittigen Partie die erste Frage.
  */
 import { notiere } from './aufzeichnung';
+import { meldeSchritt } from './statistik-ereignis';
 import { EMOTE_DAUER_MS, EMOTE_PAUSE_MS } from './emotes';
 import { spiele } from './klang';
 import {
@@ -371,6 +372,8 @@ export function useTable<V = GameView>(
         return;
       }
       if (message.type === 'table') {
+        // Trichter: zum ersten Mal an einem Tisch (je Seitenaufruf einmal).
+        meldeSchritt('am_tisch');
         setTable(message);
         setError(null);
         return;

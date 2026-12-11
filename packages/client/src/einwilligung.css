@@ -1,0 +1,62 @@
+/* Einwilligungsbanner (EinwilligungsBanner.tsx). Unten, schmal, ohne Sperre;
+   beide Knoepfe gleich gross — siehe Kopf der Komponente. */
+.einwilligung {
+  position: fixed;
+  left: 50%;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(28rem, calc(100vw - 1.5rem));
+  z-index: 9000;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem;
+  background: rgba(20, 16, 12, 0.94);
+  border: 1px solid rgba(226, 182, 79, 0.45);
+  box-shadow: 0 0.5rem 1.6rem rgba(0, 0, 0, 0.45);
+  color: var(--text, #e8eef1);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.einwilligung-text {
+  margin: 0 0 0.6rem;
+}
+
+.einwilligung-text a {
+  color: var(--gold, #e2b64f);
+}
+
+.einwilligung-knoepfe {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.einwilligung-knopf {
+  min-height: 2.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(226, 182, 79, 0.6);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.einwilligung-knopf:active {
+  transform: translateY(1px);
+}
+
+/* „Datenschutz-Einstellungen“ unter Rechtliches (Auth.tsx): ein Knopf, der
+   aussieht wie die beiden Links daneben. */
+.rechtliches-knopf {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.rechtliches-knopf:hover {
+  color: var(--text);
+}

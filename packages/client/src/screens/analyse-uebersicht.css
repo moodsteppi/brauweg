@@ -1,0 +1,106 @@
+/* Team-Auswertung (AnalyseUebersicht.tsx). Schlicht und lesbar statt
+   verziert: Das ist ein Werkzeug, kein Spielschirm. */
+.ana {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(0.8rem + env(safe-area-inset-top, 0px)) 0.9rem 2rem;
+  background: #16120e;
+  color: var(--text, #e8eef1);
+  font-size: 0.85rem;
+  z-index: 50;
+}
+.ana-kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 44rem;
+  margin: 0 auto 0.8rem;
+}
+.ana-kopf h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.1rem;
+}
+.ana-kopf button,
+.ana-kopf select {
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.4rem;
+  padding: 0.3rem 0.6rem;
+}
+.ana-block {
+  max-width: 44rem;
+  margin: 0 auto 1rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+}
+.ana-block h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--gold, #e2b64f);
+}
+.ana-block table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ana-block td {
+  padding: 0.15rem 0.3rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ana-zahl,
+.ana-anteil {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ana-anteil {
+  color: var(--muted, #9aa);
+}
+.ana-hinweis,
+.ana-leer {
+  color: var(--muted, #9aa);
+  margin: 0 0 0.4rem;
+}
+.ana-fehler {
+  max-width: 44rem;
+  margin: 0 auto;
+  color: #f08a7a;
+}
+.ana-sitzungen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ana-sitzung > button {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+.ana-sitzung ol {
+  margin: 0.2rem 0 0.6rem;
+  padding-left: 1.2rem;
+}
+.ana-zeit {
+  color: var(--muted, #9aa);
+  font-variant-numeric: tabular-nums;
+}
+.ana-art {
+  display: inline-block;
+  min-width: 4.2rem;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.ana-art-spiel,
+.ana-art-schritt {
+  color: var(--gold, #e2b64f);
+}

@@ -75,7 +75,8 @@ export const METRIKEN = [
   'flyingbro_versuch',
   /**
    * Der Client ist gestartet (05.12.2026, http/statistik-routen.ts), `modus` =
-   * web | ios | android. Der einzige Zaehler, den der Client selbst ausloest —
+   * web | ios | android, `ergebnis` = Herkunftstopf (seit 11.12.2026, siehe
+   * `QUELLEN` in statistik-routen.ts; leer bei aelteren Clients). Der einzige Zaehler, den der Client selbst ausloest —
    * ohne Kennung, wie der Besuch bei `herkunft_zaehler`. Neuladen zaehlt neu.
    */
   'besuch',
@@ -83,6 +84,31 @@ export const METRIKEN = [
   'spiel_geoeffnet',
   /** Ein Kalendertuerchen ging auf diesem Geraet zum ersten Mal auf, `ergebnis` = Tag 1–24. */
   'kalender_tuer',
+  // --- Trichter (11.12.2026, docs/TRACKING.md) -------------------------------
+  // Robin wollte wissen, wo Neue haengen bleiben und wie lang ihr Weg bis zum
+  // ersten Spiel ist. Am 11.12. hing jemand an der Mailbestaetigung, und das
+  // liess sich nur noch aus den Railway-Zugriffen zusammensuchen. Alles hier
+  // bleibt Stufe 0: Summen, Konstanten, keine Kennung.
+  /**
+   * Ein Schritt auf dem Weg vom Besuch zum Spiel, `modus` = Schritt aus
+   * `TRICHTER_SCHRITTE` (http/statistik-routen.ts). Je Seitenaufruf hoechstens
+   * einmal je Schritt — der Client merkt sich das im Speicher.
+   */
+  'trichter',
+  /**
+   * Das erste geoeffnete Spiel eines Seitenaufrufs: `spiel`, `modus` = Klick-
+   * stufe, `ergebnis` = Zeitstufe seit dem Start. Nur Stufen, nie die Zahl —
+   * eine genaue Klickzahl samt Sekunden waere schon fast ein Fingerabdruck.
+   */
+  'weg_bis_spiel',
+  /**
+   * Eine abgelehnte Anfrage an die Anmeldung, `modus` = Vorgang (login,
+   * registrieren, bestaetigen, …), `ergebnis` = Fehlercode aus errors.ts. Ohne
+   * Adresse: welche Huerde, nicht wer.
+   */
+  'anmelde_huerde',
+  /** Eine Mailadresse ist bestaetigt — der Schritt nach `konto_erstellt` (registriert). */
+  'mail_bestaetigt',
 ] as const;
 export type Metrik = (typeof METRIKEN)[number];
 
