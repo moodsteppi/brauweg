@@ -209,8 +209,9 @@ export class RaidGateway {
     const gel = json<Gelaende>('welt/gelaende.json');
     const stufen = json<Stufe[]>('welt/stufen.json', []);
     const puffer = grk.buffer.slice(grk.byteOffset, grk.byteOffset + grk.byteLength) as ArrayBuffer;
-    const w = weltAus(puffer, gel, stufen);
-    this.welt = { ...w, wege: new Wegenetz(json<Strasse[]>('welt/strassen.json'), SPIELGEBIET), orte: json<Ort[]>('welt/orte.json') };
+    const strassen = json<Strasse[]>('welt/strassen.json');
+    const w = weltAus(puffer, gel, stufen, strassen); // mit Feuertonnen als feste Kästen (gleiche Plätze wie im Client)
+    this.welt = { ...w, wege: new Wegenetz(strassen, SPIELGEBIET), orte: json<Ort[]>('welt/orte.json') };
     return this.welt;
   }
 

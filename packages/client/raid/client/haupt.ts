@@ -25,6 +25,9 @@ import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT } from './stadt.ts';
 import { Baeume } from './baeume.ts';
 import { Rasen } from './rasen.ts';
+import { Stimmung } from './stimmung.ts';
+import { feuertonnenSetzen } from './feuerstellen.ts';
+import { treppenBauen } from './treppen.ts';
 import { Raeder } from './raeder.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
 import { Figur } from './figur.ts';
@@ -124,7 +127,7 @@ const [gel, grundPuffer, baeume, strassen, orte, stufen] = await Promise.all([
   fetch('welt/orte.json').then((r) => r.json() as Promise<Ort[]>),
   fetch('welt/stufen.json').then((r) => (r.ok ? (r.json() as Promise<Stufe[]>) : []), () => []),
 ]);
-const { welt, haeuser, hoehe: weltHoehe } = weltAus(grundPuffer, gel, stufen);
+const { welt, haeuser, hoehe: weltHoehe, tonnen } = weltAus(grundPuffer, gel, stufen, strassen);
 const stadt = new Stadt(gel, { radius: stufe.radius, fein: stufe.fein, schatten: true });
 szene.add(stadt.gruppe);
 // Sommer mit Laub als Standard (Robin 10.12.); ?winter für kahle Bäume wie auf den Dezember-Fotos
@@ -135,6 +138,13 @@ szene.add(baumbild.gruppe);
 // Grasbüschel und Sträucher in den Grünflächen (Robin 12.12. „Parks sehr low“)
 const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY);
 szene.add(rasen.gruppe);
+// Feuer, Rauchsäulen, Bodennebel (stimmung.ts von Codex, 12.12. Nacht): Feuertonnen in den Straßen, brennende Wracks nach Explosionen.
+// Vor dem Vorab-Übersetzen dabei, weil die Punktlichter (PC 4, Handy 2) in jeden Programmschlüssel eingehen
+treppenBauen(szene, gel, weltHoehe); // Treppen am Stadtwall
+const stimmung = new Stimmung(HANDY);
+stimmung.hoehe = (x, z) => weltHoehe(x, -z);
+szene.add(stimmung.gruppe);
+const feuertonnen = feuertonnenSetzen(szene, stimmung, tonnen, weltHoehe, HANDY ? 2 : 1);
 gaenseliesel(szene, weltHoehe, HANDY);
 const namen = new Strassennamen(strassen);
 
@@ -187,8 +197,10 @@ szene.add(zombies.gruppe);
 const moebel = new Moebelbild(haeuser, 38, stadt.nacht);
 szene.add(moebel.gruppe);
 const dinge = new Dinge(HANDY ? 26 : 55, HANDY ? 34 : 70);
+dinge.uebersetzen = (o) => renderer.compileAsync(o, kamera, szene);
 dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
+dinge.alleAnlegen(); // Programme aller Beute-Arten hinter dem Ladebildschirm übersetzen
 const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
@@ -331,6 +343,7 @@ function ereignis(e: (string | number)[]) {
       explosionen.explosion(new THREE.Vector3(x, z + 0.7, -y), 1.3, undefined, AUTOTEILE);
       autos.bumm(id);
       fassadeAnBumm(x, y, z);
+      { const f = stimmung.feuer(new THREE.Vector3(x, z + 0.9, -y), 0.95); setTimeout(() => stimmung.feuerWeg(f), 90000); } // Wrack brennt weiter
       const d = Math.hypot(x - ich.x, y - ich.y);
       klang.bumm(d, pan(x, y));
       if (d < 40) stoss(Math.min(1, 1.4 * (1 - d / 40)), d < 12 ? 0.05 : 0.02);
@@ -554,7 +567,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen,
+    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -733,6 +746,7 @@ function bild(dt: number) {
   moebel.aktualisieren(ich.x, ich.y);
   effekte.zeichnen(dt);
   rasen.zeit(performance.now() / 1000);
+  stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
   explosionen.aktualisieren(dt);
   figur.zielen(zieltGerade);

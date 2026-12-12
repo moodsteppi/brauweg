@@ -235,6 +235,7 @@ export class Baeume {
   private stufen: { stamm: THREE.InstancedMesh; kronen: THREE.InstancedMesh[] }[] = [];
   private matrizen: THREE.Matrix4[] = [];
   private sorte: number[] = [];
+  private toene: THREE.Color[] = [];
   private lx = 1e9; private ly = 1e9;
 
   constructor(private punkte: ([number, number] | [number, number, number])[], hoehe: (x: number, y: number) => number, schatten: boolean, private nah = 90, private weit = 900, winter = false) {
@@ -253,15 +254,25 @@ export class Baeume {
       this.matrizen.push(m.clone());
       // Art je 50-m-Feld (Alleen einheitlich), alte Platzbäume breit ausladend
       const feld = Math.abs(Math.sin(Math.floor(x / 50) * 7.13 + Math.floor(y / 50) * 3.71) * 1000) % 1;
-      this.sorte.push(faktor && faktor > 1.2 ? 2 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2); void n;
+      // 13.12. (Robin: Parks „sehr low“): je Art zwei Kronen (Index form*2+Variante) und eigener Laubton je Baum –
+      // vorher waren alle Bäume einer Art deckungsgleich und gleich grün
+      const form = faktor && faktor > 1.2 ? 2 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2;
+      const v = Math.abs(Math.sin(x * 3.17 + y * 9.71) * 9973) % 1;
+      this.sorte.push(form * 2 + (v < 0.5 ? 0 : 1)); void n;
+      const t2 = Math.abs(Math.sin(x * 5.3 + y * 1.9) * 4271) % 1, hell = 0.82 + Math.abs(Math.sin(x * 0.7 - y * 2.3) * 811) % 1 * 0.32;
+      // Ton: gelbgrün (Linde/Birke) … neutral … blaugrün-dunkel (Eiche/Buche); im Winter nur Helligkeit
+      const ton = winter ? new THREE.Color(hell, hell, hell)
+        : new THREE.Color().setRGB(hell * (0.92 + t2 * 0.22), hell * (1.02 - t2 * 0.04), hell * (0.78 + (1 - t2) * 0.3));
+      this.toene.push(ton);
     });
     for (const [detail, stammSeiten, mitSchatten] of [[3, 7, schatten], [0, 4, false]] as const) {
       const stammG = new THREE.CylinderGeometry(0.17, 0.27, 5.2, stammSeiten);
       stammG.translate(0, 2.6, 0);
       const stamm = new THREE.InstancedMesh(stammG, stammM, punkte.length);
       stamm.castShadow = mitSchatten; stamm.count = 0;
-      const kronen = [11, 23, 37].map((seed, form) => {
-        const im = new THREE.InstancedMesh(kahleKrone(seed, detail, !winter, form), kroneM, punkte.length);
+      const kronen = [11, 53, 23, 71, 37, 89].map((seed, i) => {
+        const im = new THREE.InstancedMesh(kahleKrone(seed, detail, !winter, i >> 1), kroneM, punkte.length);
+        im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
         im.castShadow = mitSchatten; im.receiveShadow = mitSchatten; im.count = 0;
         return im;
       });
@@ -281,8 +292,9 @@ export class Baeume {
       const st = this.stufen[d < this.nah ? 0 : 1];
       st.stamm.setMatrixAt(st.stamm.count++, this.matrizen[i]);
       const k = st.kronen[this.sorte[i]];
+      k.setColorAt(k.count, this.toene[i]);
       k.setMatrixAt(k.count++, this.matrizen[i]);
     });
-    for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); }
   }
 }
