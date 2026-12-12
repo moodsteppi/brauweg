@@ -55,7 +55,9 @@ export class Andere {
     if (this.verlauf.length > 30) this.verlauf.shift();
   }
 
-  zeichnen(dt: number) {
+  /** ab hier zeigen andere Figuren die Fernfassung (haupt.ts: Handy 20 m, PC 45 m) */
+  fernAb = 45;
+  zeichnen(dt: number, um?: { x: number; y: number }) {
     if (this.verlauf.length === 0) return;
     const ziel = performance.now() - VERZUG;
     let a = this.verlauf[0], b = this.verlauf[this.verlauf.length - 1];
@@ -76,6 +78,7 @@ export class Andere {
       f.figur.zielen((bits & 2) !== 0);
       f.figur.liegt = (bits & 16) !== 0;
       f.figur.luft = (bits & 192) === 192 ? 3 : bits & 64 ? 1 : bits & 128 ? 2 : 0;
+      f.figur.fern(!!um && Math.hypot(zb[1] - um.x, zb[2] - um.y) > this.fernAb);
       const sl = this.sitzLage?.(zb[0]);
       f.figur.sitzt = !!sl;
       if (sl) { f.figur.setzen(sl.x, sl.y, sl.z, sl.kurs, 0, dt, true); continue; }

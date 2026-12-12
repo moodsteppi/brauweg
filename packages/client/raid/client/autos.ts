@@ -56,6 +56,7 @@ export class Autos {
 
   /** handy: Schatten aus, nur bis 120 m sichtbar; nacht: Nachtanteil der Stadt (0..1) für die Lichter */
   constructor(private handy = false, private nacht: { value: number } = { value: 0 }) {
+    this.fernAb = handy ? 30 : 80;
     lader.loadAsync('modelle/auto.glb').then((g) => {
       const m = g.scene;
       const box = new THREE.Box3().setFromObject(m), groesse = box.getSize(new THREE.Vector3());
@@ -67,8 +68,29 @@ export class Autos {
       const h = new THREE.Group(); h.add(m);
       if (MODELL_VORN < 0) { m.rotation.y = Math.PI; m.position.x *= -1; m.position.z *= -1; }
       this.vorlage = h;
-      for (const w of this.wagen.values()) if (!w.children.length) w.add(h.clone());
+      for (const w of this.wagen.values()) this.modellRein(w);
+      // 12.12. abends: Fernfassung (meshoptimizer, 1.308 statt 7.310 Dreiecke, ohne eigene Textur – nimmt das Material des
+      // Hauptmodells). Handy-Last am Markt: ~19 Wagen kosteten 140.000 Dreiecke
+      let mat: THREE.Material | null = null;
+      m.traverse((o) => { if (!mat && (o as THREE.Mesh).isMesh) mat = (o as THREE.Mesh).material as THREE.Material; });
+      lader.loadAsync('modelle/auto_fern.glb').then((gf) => {
+        const mf = gf.scene;
+        mf.scale.copy(m.scale); mf.position.copy(m.position); mf.rotation.copy(m.rotation);
+        mf.traverse((o) => { if ((o as THREE.Mesh).isMesh) { if (mat) (o as THREE.Mesh).material = mat; o.castShadow = false; o.receiveShadow = !this.handy; } });
+        const hf = new THREE.Group(); hf.add(mf);
+        this.fernVorlage = hf;
+        for (const w of this.wagen.values()) this.modellRein(w);
+      }).catch(() => { /* ohne Fernfassung: immer das volle Modell */ });
     });
+  }
+
+  private fernVorlage: THREE.Object3D | null = null;
+  /** ab hier die Fernfassung (Proben stellen 0 für den Vergleich) */
+  fernAb = 80;
+  /** volles Modell und Fernfassung einhängen, sobald geladen (vorher fehlte das Modell, wenn die Lichter zuerst kamen) */
+  private modellRein(w: THREE.Object3D) {
+    if (this.vorlage && !w.userData.nah) { w.userData.nah = this.vorlage.clone(); w.add(w.userData.nah); }
+    if (this.fernVorlage && !w.userData.fern) { w.userData.fern = this.fernVorlage.clone(); w.userData.fern.visible = false; w.add(w.userData.fern); }
   }
 
   stand(f: FahrzeugZeile[] | undefined, zeit: number) {
@@ -138,11 +160,14 @@ export class Autos {
       let w = this.wagen.get(rb[0]);
       if (!w) {
         w = new THREE.Group();
-        if (this.vorlage) w.add(this.vorlage.clone());
+        this.modellRein(w);
         this.wagen.set(rb[0], w); this.gruppe.add(w);
       }
       // Daten (x Ost, y Nord) → three (x, z = −y); Kurs 0 = Norden (−z in three), im Uhrzeigersinn
-      w.visible = !um || Math.hypot(l.x - um.x, l.y - um.y) < weit;
+      const dw = um ? Math.hypot(l.x - um.x, l.y - um.y) : 0;
+      w.visible = dw < weit;
+      // nah das volle Modell, weiter weg die Fernfassung (Handy ab 30 m, PC ab 80 m)
+      if (w.userData.fern) { const nah = dw < this.fernAb; w.userData.nah.visible = nah; w.userData.fern.visible = !nah; }
       // Licht an, sobald jemand am Steuer sitzt (Motor läuft) – nur nachts sichtbar
       const an = rb[8] >= 0 && n > 0.05 && w.visible;
       let li = this.lichter.get(rb[0]);

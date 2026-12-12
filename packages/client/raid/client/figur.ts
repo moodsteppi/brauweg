@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art } from '../../../raid-kern/src/kampf.ts';
 import { waffeGebacken, waffeTripo } from './dinge.ts';
 
-const lader = new GLTFLoader();
+const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<THREE.Object3D>>();
 export const GROESSE = 1.6;
 
@@ -22,6 +23,18 @@ function laden(skin: string) {
     return m;
   }));
   return cache.get(skin)!;
+}
+
+/** 12.12. abends: Fernfassung je Skin (werkzeug/figur_fern.mjs, ~1.500 statt 10.000 Dreiecke, ohne Textur und Skelett) – gleiche
+ *  Lage wie das volle Modell; das Material kommt von der Figur */
+const fernCache = new Map<string, Promise<THREE.Object3D | null>>();
+function fernLaden(skin: string) {
+  if (!fernCache.has(skin)) fernCache.set(skin, Promise.all([laden(skin), lader.loadAsync(`modelle/${skin}_fern.glb`)]).then(([m, g]) => {
+    const f = g.scene;
+    f.scale.copy(m.scale); f.position.copy(m.position); f.rotation.copy(m.rotation);
+    return f;
+  }).catch(() => null));
+  return fernCache.get(skin)!;
 }
 
 /** Gleiter für den Absprung (12.12.): Tripo-Möwenflügel aus dem Kartrennen (kart/teile/moewe_fern.glb), 2,8 m Spannweite */
@@ -108,7 +121,39 @@ export class Figur {
   private spurGeo = new THREE.BufferGeometry();
   private spur = new THREE.Mesh(this.spurGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
 
-  constructor(skin = 'kuh') {
+  private nahK: THREE.Object3D | null = null;
+  private fernK: THREE.Object3D | null = null;
+  private fernAn = false;
+  private fernLaedt = false;
+  /** weit weg: vereinfachtes Modell zeigen (lädt beim ersten Mal nach) */
+  fern(an: boolean) {
+    if (an === this.fernAn) return;
+    this.fernAn = an;
+    if (an && !this.fernLaedt) {
+      this.fernLaedt = true;
+      void fernLaden(this.skin).then((f) => {
+        if (!f) return;
+        const k = skelettKlon(f);
+        let mat: THREE.Material | null = null, tiefe: THREE.Material | undefined;
+        const nachMat = () => this.nahK?.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !mat) { mat = me.material as THREE.Material; tiefe = me.customDepthMaterial; } });
+        nachMat();
+        const setzen = () => k.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh) return; if (mat) me.material = mat; me.customDepthMaterial = tiefe; me.castShadow = true; me.receiveShadow = true; });
+        setzen();
+        this.fernK = k; this.koerper.add(k);
+        if (!mat) this.fernMat = () => { nachMat(); setzen(); };
+        this.sichtbarkeit();
+      });
+    }
+    this.sichtbarkeit();
+  }
+  private fernMat: (() => void) | null = null;
+  private sichtbarkeit() {
+    const fern = this.fernAn && !!this.fernK;
+    if (this.nahK) this.nahK.visible = !fern;
+    if (this.fernK) this.fernK.visible = fern;
+  }
+
+  constructor(private skin = 'kuh') {
     this.wurzel.add(this.koerper);
     this.koerper.add(this.hand);
     const SN = 16;
@@ -151,6 +196,7 @@ export class Figur {
         me.customDepthMaterial = tiefe;
       });
       this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true;
+      this.nahK = k; if (this.fernMat) { this.fernMat(); this.fernMat = null; } this.sichtbarkeit();
     });
   }
 
