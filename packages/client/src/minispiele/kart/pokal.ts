@@ -30,13 +30,23 @@ export interface Pokal {
 }
 
 export const POKALE: readonly Pokal[] = [
+  // Robin, 12.12.2026: „einfach 4 zufällige maps als cup“ — und „wie Zufalls Map … der erste der Cups“. Immer frei:
+  // Er ist kein Schritt auf dem Weg durch die Pokale (`KETTE`), sondern eine Abwechslung. Seine Sterne zählen für
+  // sich (eigener Eintrag `zufall`).
+  { name: 'zufall', titel: 'Zufallscup', strecken: [], zufall: true },
   { name: 'bro', titel: 'Bro-Cup', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
   // Dieselbe Reihenfolge wie CUPS.stern im Modul (Robin, 09.12.2026: vier Rennen).
   { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] },
-  // Robin, 12.12.2026: „einfach 4 zufällige maps als cup“. Immer frei: Er ist kein Schritt auf dem Weg durch die
-  // Pokale, sondern eine Abwechslung. Seine Sterne zählen für sich (eigener Eintrag `zufall`).
-  { name: 'zufall', titel: 'Zufallscup', strecken: [], zufall: true },
 ];
+
+/** Der Weg durch die Pokale: Jeder ist erst mit einem Stern im vorigen frei. Der Zufallscup steht nicht darin. */
+const KETTE: readonly Pokal[] = POKALE.filter((p) => !p.zufall);
+
+/** Der Pokal, dessen Stern diesen freischaltet — oder null. */
+export function vorigerPokal(name: string): Pokal | null {
+  const i = KETTE.findIndex((p) => p.name === name);
+  return i > 0 ? KETTE[i - 1]! : null;
+}
 
 /** Woraus allein gezogen wird — wie `ZUFALL_STRECKEN` im Modul: jede Strecke einmal, die Nacht nicht extra. */
 export const ZUFALL_TOPF = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] as const;
@@ -147,10 +157,10 @@ export function sterneFuer(platz: number): number {
 
 /** Frei, wenn es der erste Pokal ist oder der davor schon einen Stern hat. */
 export function pokalFrei(name: string): boolean {
-  const i = POKALE.findIndex((p) => p.name === name);
-  if (POKALE[i]?.zufall) return true;
+  if (POKALE.find((p) => p.name === name)?.zufall) return true;
+  const i = KETTE.findIndex((p) => p.name === name);
   if (i <= 0) return i === 0;
-  return pokalStand(POKALE[i - 1]!.name).sterne > 0;
+  return pokalStand(KETTE[i - 1]!.name).sterne > 0;
 }
 
 export function sterneGesamt(): number {
@@ -163,8 +173,9 @@ export function sterneGesamt(): number {
  */
 export function pokalEintragen(name: string, platz: number, stufe: BotWahl): { sterne: number; mehr: boolean; krone: boolean; frei: Pokal | null } {
   const vorher = pokalStand(name);
-  const i = POKALE.findIndex((p) => p.name === name);
-  const naechster = POKALE[i + 1] ?? null;
+  // Nur in der Kette gibt es einen Nächsten; der Zufallscup schaltet nichts frei.
+  const i = KETTE.findIndex((p) => p.name === name);
+  const naechster = i >= 0 ? (KETTE[i + 1] ?? null) : null;
   const warFrei = naechster ? pokalFrei(naechster.name) : true;
   const sterne = sterneFuer(platz);
   const krone = platz === 1 && stufe === 'schwer';

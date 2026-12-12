@@ -215,6 +215,9 @@ describe('Kart: Cup', () => {
   it('Zufallscup: vier verschiedene Strecken aus der Saat, auf allen Geräten dieselben', () => {
     const art = kart.meta.spielarten?.find((a) => a.id === 'cup-zufall');
     assert.ok(art, 'als Spielart in der Lobby');
+    // Der erste Cup, wie „Zufall“ die erste Strecke ist.
+    assert.equal(kart.meta.spielarten?.find((a) => a.id.startsWith('cup-'))?.id, 'cup-zufall');
+    assert.equal(kart.meta.spielarten?.[0]?.id, 'zufall', 'die Vorgabe des Einstiegs bleibt das Einzelrennen Zufall');
     assert.deepEqual(kart.validateConfig(art.config, 4, 1), []);
     const bots = [1];
     const neu = (seed: number): KartPartie => kart.createParty({ config: art.config as typeof DEFAULT_REGELN, seats: 2, rounds: 1, seed, botSeats: bots });

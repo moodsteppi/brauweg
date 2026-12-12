@@ -57,8 +57,14 @@ describe('Pokale allein', () => {
   });
 
   it('Zufallscup: immer frei, vier verschiedene Strecken aus demselben Topf wie im Modul', () => {
-    expect(POKALE.find((p) => p.zufall)?.name).toBe(ZUFALLSCUP);
+    // Zuerst, wie „Zufall“ vor den Strecken — und außerhalb der Kette: Bro bleibt ohne Stern frei, Stern braucht
+    // einen im Bro-Cup, und ein Stern im Zufallscup schaltet nichts frei.
+    expect(POKALE[0]?.name).toBe(ZUFALLSCUP);
     expect(pokalFrei(ZUFALLSCUP)).toBe(true);
+    expect(pokalFrei('bro')).toBe(true);
+    expect(pokalFrei('stern')).toBe(false);
+    expect(pokalEintragen(ZUFALLSCUP, 1, 'leicht').frei).toBeNull();
+    expect(pokalFrei('stern')).toBe(false);
     // Derselbe Topf wie im Modul: Ziehen dort 200 Saaten, kommen genau diese Strecken vor.
     const modul = new Set<string>();
     for (let saat = 1; saat <= 200; saat += 1) modul_strecken(saat).forEach((x) => modul.add(x));

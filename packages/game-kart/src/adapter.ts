@@ -86,9 +86,9 @@ const meta: GameMeta = {
   // Lobby für die Bildreihe unter der Cup-Kachel — gefahren wird, was CUPS sagt.
   spielarten: [
     ...[ZUFALL, ...STRECKEN].map((id) => ({ id, config: { strecke: id, runden: DEFAULT_REGELN.runden, variante: id } })),
-    ...(Object.keys(CUPS) as (keyof typeof CUPS)[]).map((c) => ({ id: cupArt(c), config: { strecke: CUPS[c][0], cup: c, strecken: [...CUPS[c]], runden: DEFAULT_REGELN.runden, variante: cupArt(c) } })),
-    // Der Zufallscup zieht erst am Tisch; die Lobby zeigt vier Würfel statt Strecken.
+    // Der Zufallscup zuerst, wie „Zufall“ vor den Strecken (Robin, 12.12.2026). Er zieht erst am Tisch; die Lobby zeigt vier Würfel statt Strecken.
     { id: cupArt(ZUFALLSCUP), config: { strecke: ZUFALL, cup: ZUFALLSCUP, strecken: Array.from({ length: ZUFALLSCUP_RENNEN }, () => ZUFALL), runden: DEFAULT_REGELN.runden, variante: cupArt(ZUFALLSCUP) } },
+    ...(Object.keys(CUPS) as (keyof typeof CUPS)[]).map((c) => ({ id: cupArt(c), config: { strecke: CUPS[c][0], cup: c, strecken: [...CUPS[c]], runden: DEFAULT_REGELN.runden, variante: cupArt(c) } })),
   ],
 };
 
