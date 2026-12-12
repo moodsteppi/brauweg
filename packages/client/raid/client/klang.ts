@@ -3,11 +3,14 @@
 let ctx: AudioContext | null = null;
 let rauschen: AudioBuffer | null = null;
 let haupt: GainNode | null = null;
+let lautFaktor = 1;
+/** Lautstärke aus dem Esc-Menü, 0 … 1 */
+export function klangLautstaerke(v: number) { lautFaktor = Math.max(0, Math.min(1, v)); if (haupt) haupt.gain.value = 0.55 * lautFaktor; }
 
 export function klangStarten() {
   if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
   ctx = new AudioContext();
-  haupt = ctx.createGain(); haupt.gain.value = 0.55; haupt.connect(ctx.destination);
+  haupt = ctx.createGain(); haupt.gain.value = 0.55 * lautFaktor; haupt.connect(ctx.destination);
   rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = rauschen.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

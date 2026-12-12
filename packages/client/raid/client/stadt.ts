@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { auspacken, grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../raid-kern/src/welt.ts';
-import { WAHRZEICHEN_GLSL, WAHRZEICHEN_STIL } from './wahrzeichenstil.ts';
+import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenStil } from './wahrzeichenstil.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
 
@@ -26,10 +26,31 @@ function ladeTex(url: string, farbe = true, nah = false): Promise<THREE.Texture>
 // ---------------------------------------------------------------------------
 /** Zeit für bewegte Teile der Fassaden (Fahnen wehen), wird in der Spielschleife hochgezählt */
 export const FASSADEN_ZEIT = { value: 0 };
-export function fassadenMaterial(nacht: { value: number }) {
+// 12.12.: zwei Fassungen. Der Wahrzeichen-Teil (~88 KB GLSL) ließ den D3D11-Übersetzer (FXC) unter Windows minutenlang hängen –
+// bei Robin weißes Bild bzw. Absturz beim Laden (Testbrowser: ohne den Teil 5 s statt Absturz nach ~100 s). Normale Häuser bekommen
+// jetzt ein schlankes Programm, nur die Dreiecke der Wahrzeichen (art > 15) das große; die Kacheln teilen die Wände in zwei Gruppen.
+/** Rauschtabelle für den Fassaden-Shader: Texel (x, y) = h21(x, y) wie im Shader, wiederholt, bilinear */
+let rauschTex: THREE.DataTexture | null = null;
+function rauschTabelle() {
+  if (rauschTex) return rauschTex;
+  const n = 256, d = new Uint8Array(n * n), fr = (x: number) => x - Math.floor(x);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let px = fr(x * 0.1031), py = fr(y * 0.103);
+    const k = px * (py + 33.33) + py * (px + 33.33); px += k; py += k;
+    d[y * n + x] = Math.round(fr((px + py) * px) * 255);
+  }
+  rauschTex = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+  rauschTex.wrapS = rauschTex.wrapT = THREE.RepeatWrapping;
+  rauschTex.magFilter = rauschTex.minFilter = THREE.LinearFilter;
+  rauschTex.generateMipmaps = false; rauschTex.needsUpdate = true;
+  return rauschTex;
+}
+/** wz: 0 = normale Häuser (ohne Wahrzeichen-Code), 1–4 = Wahrzeichen-Gruppe (siehe wahrzeichenGruppe) */
+export function fassadenMaterial(nacht: { value: number }, wz = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
+  m.customProgramCacheKey = () => `fass-${wz}`;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; sh.uniforms.uZeit = FASSADEN_ZEIT;
+    sh.uniforms.uNacht = nacht; sh.uniforms.uZeit = FASSADEN_ZEIT; sh.uniforms.tRausch = { value: rauschTabelle() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uZeit; attribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;\nif (art > 60.5 && art < 61.5) { float sg = sign(objectNormal.x + objectNormal.z * 0.7 + 0.001); float fr = stil.w > 0.5 ? fass.z - fass.x : fass.x; transformed += objectNormal * sg * sin(uZeit * 2.3 + fr * 2.6 + fass.y * 1.4 + fract(stil.w * 2.0) * 6.28) * 0.09 * fr; }')
@@ -38,9 +59,12 @@ export function fassadenMaterial(nacht: { value: number }) {
       .replace('#include <common>', `#include <common>
 uniform float uNacht;
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;
+uniform sampler2D tRausch;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// 12.12.: Rauschen aus einer 256²-Tabelle (Texel = h21 des Gitterpunkts) statt vier h21 je Aufruf – bei ~140 Aufrufen halbiert das die
+// Übersetzungszeit unter FXC. Die Glättung (smoothstep) passiert vor dem bilinearen Filtern, also gleiches Rauschen, Periode 256.
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+  return textureLod(tRausch, (i + f + 0.5) / 256.0, 0.0).r; }
 ${WAHRZEICHEN_GLSL}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 vec3 leuchten = vec3(0.0);
@@ -50,7 +74,7 @@ vec3 leuchten = vec3(0.0);
   float art = floor(vArt + 0.5);
   vec3 farbe = vec3(0.5); float rau = 0.92;
   if (art > 15.5) {
-${WAHRZEICHEN_STIL}
+${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   } else {
   bool fw = mod(art, 2.0) > 0.5, laden = mod(floor(art / 2.0), 2.0) > 0.5, neben = mod(floor(art / 4.0), 2.0) > 0.5; bool echt = mod(floor(art / 8.0), 2.0) > 0.5;
   // Rauschen aus der Weltlage statt u: läuft über Facettenkanten runder Bauten ohne Streifen
@@ -901,7 +925,7 @@ export class Stadt {
   /** Fehlversuche je Kachel (danach ohne Cache)*/
   private versuche = new Map<string, number>();
   readonly nacht = { value: 0 };
-  private wandMat = fassadenMaterial(this.nacht);
+  private wandMats = Array.from({ length: WAHRZEICHEN_GRUPPEN + 1 }, (_, g) => fassadenMaterial(this.nacht, g));
   private innenMat = innenMaterial(this.nacht);
 
   constructor(private gel: Gelaende, private opt: StadtOptionen) {}
@@ -945,6 +969,70 @@ export class Stadt {
 
   get geladen() { return [...this.kacheln.values()].filter((k) => !k.laedt).length; }
   get ladend() { return this.laufend; }
+
+  // 12.12.: Fassaden-Programme werden im Hintergrund übersetzt (KHR_parallel_shader_compile), nie beim Zeichnen – sonst blockiert
+  // FXC unter Windows die Seite (bei Robin bis ~100 s, weißes Bild). Wahrzeichen einer noch nicht übersetzten Gruppe zeigen so lange
+  // den schlichten Haus-Stil (Material 0) und schalten um, sobald ihr Programm bereit ist. ?aufnahme: sofort echt (Proben).
+  private gruppeFertig = new Set<number>();
+  private gruppeInArbeit = new Set<number>();
+  private gruppeWartet: { geo: THREE.BufferGeometry; gruppe: { materialIndex?: number }; g: number }[] = [];
+  private uebersetzer: { renderer: THREE.WebGLRenderer; kamera: THREE.Camera; szene: THREE.Scene } | null = null;
+  private readonly sofort = typeof location !== 'undefined' && new URLSearchParams(location.search).has('aufnahme');
+
+  // Wahrzeichen-Gruppen nacheinander und erst nach dem Laden: parallel übersetzt belegen sie alle Übersetzer-Fäden, und jedes andere
+  // neue Material (Figur, Zombies) wartet dahinter – Messung 12.12.: 8 s Standbild direkt nach dem Ladebildschirm.
+  private freigegeben = false;
+  private schlange: number[] = [];
+  wahrzeichenFreigeben() { this.freigegeben = true; this.naechsteGruppe(); }
+  private naechsteGruppe() {
+    if (!this.freigegeben || this.gruppeInArbeit.size) return;
+    const g = this.schlange.shift();
+    if (g !== undefined) void this.uebersetzen(g).then(() => this.naechsteGruppe());
+  }
+  private vormerken(g: number) {
+    if (g === 0) { void this.uebersetzen(0); return; }
+    if (!this.gruppeFertig.has(g) && !this.schlange.includes(g)) this.schlange.push(g);
+    this.naechsteGruppe();
+  }
+
+  private uebersetzen(g: number): Promise<unknown> {
+    if (this.gruppeFertig.has(g) || this.gruppeInArbeit.has(g) || !this.uebersetzer) return Promise.resolve();
+    this.gruppeInArbeit.add(g);
+    const { renderer, kamera, szene } = this.uebersetzer;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9).fill(1), 3));
+    geo.setAttribute('fass', new THREE.BufferAttribute(new Float32Array(9), 3));
+    geo.setAttribute('stil', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
+    geo.setAttribute('art', new THREE.BufferAttribute(new Float32Array(3), 1, false));
+    const m = new THREE.Mesh(geo, this.wandMats[g]);
+    m.castShadow = m.receiveShadow = this.opt.schatten;
+    const wurzel = new THREE.Group(); wurzel.add(m);
+    const t0 = performance.now();
+    return renderer.compileAsync(wurzel, kamera, szene).then(() => {
+      geo.dispose();
+      this.gruppeInArbeit.delete(g); this.gruppeFertig.add(g);
+      console.info('Fassaden-Programm', g, 'bereit nach', Math.round(performance.now() - t0), 'ms');
+      this.gruppeWartet = this.gruppeWartet.filter((w) => { if (w.g !== g) return true; w.gruppe.materialIndex = g; return false; });
+    });
+  }
+
+  /** Beim Laden: Haus-Programm und alles, was schon in der Szene ist (Figur, Zombies, Himmel …), im Hintergrund übersetzen.
+   *  Die Wahrzeichen-Gruppen folgen nach wahrzeichenFreigeben() einzeln. */
+  vorbereiten(renderer: THREE.WebGLRenderer, kamera: THREE.Camera, szene: THREE.Scene): Promise<unknown> {
+    this.uebersetzer = { renderer, kamera, szene };
+    for (const w of this.gruppeWartet) if (!this.schlange.includes(w.g)) this.schlange.push(w.g);
+    // Fassaden dabei nur mit dem Haus-Material: compile() nimmt sonst jedes Material der Liste, also alle Wahrzeichen-Gruppen auf einmal
+    const fassaden: THREE.Mesh[] = [];
+    this.gruppe.traverse((o) => { if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === this.wandMats) fassaden.push(o as THREE.Mesh); });
+    for (const m of fassaden) m.material = this.wandMats[0];
+    const rest = renderer.compileAsync(szene, kamera);
+    for (const m of fassaden) m.material = this.wandMats;
+    return Promise.all([this.uebersetzen(0), rest]);
+  }
+
+  /** Wartet eine Gruppe noch aufs Übersetzen? (für den Ladebildschirm: neue Kacheln in Sicht) */
+  get uebersetztNoch() { return this.gruppeInArbeit.size; }
 
   private async verfeinern(k: Kachel) {
     k.laedt = true; this.laufend++;
@@ -1016,9 +1104,22 @@ export class Stadt {
         wg.setAttribute('fass', new THREE.BufferAttribute(f.wfass, 3));
         wg.setAttribute('stil', new THREE.BufferAttribute(f.wstil, 4, true));
         wg.setAttribute('art', new THREE.BufferAttribute(f.wart, 1, false));
-        wg.setIndex(new THREE.BufferAttribute(f.widx, 1));
+        // Dreiecke nach Programm sortieren: 0 normale Häuser, 1–4 Wahrzeichen-Gruppen (je ein kleines Programm, nur wo gebraucht)
+        const idx = f.widx as Uint32Array | Uint16Array, wart = f.wart as ArrayLike<number>;
+        const gruppeVon = (a: number) => (a > 15.5 ? wahrzeichenGruppe(a === 63 ? 28 : a === 62 ? 53 : a) : 0);
+        const zahl = new Array(WAHRZEICHEN_GRUPPEN + 1).fill(0);
+        for (let d = 0; d < idx.length; d += 3) zahl[gruppeVon(wart[idx[d]])] += 3;
+        const ab = zahl.map((_, g) => zahl.slice(0, g).reduce((x, y) => x + y, 0)), pos = [...ab];
+        const neu = new (idx.constructor as Uint32ArrayConstructor)(idx.length);
+        for (let d = 0; d < idx.length; d += 3) { const g = gruppeVon(wart[idx[d]]); const q = pos[g]; neu[q] = idx[d]; neu[q + 1] = idx[d + 1]; neu[q + 2] = idx[d + 2]; pos[g] += 3; }
+        wg.setIndex(new THREE.BufferAttribute(neu, 1));
+        for (let g = 0; g <= WAHRZEICHEN_GRUPPEN; g++) if (zahl[g]) {
+          const echt = this.sofort || this.gruppeFertig.has(g);
+          wg.addGroup(ab[g], zahl[g], echt ? g : 0);
+          if (!echt) { this.gruppeWartet.push({ geo: wg, gruppe: wg.groups[wg.groups.length - 1], g }); if (this.uebersetzer) this.vormerken(g); }
+        }
         wg.computeBoundingSphere();
-        const waende = new THREE.Mesh(wg, this.wandMat);
+        const waende = new THREE.Mesh(wg, this.wandMats);
         waende.castShadow = waende.receiveShadow = this.opt.schatten;
         k.gruppe.add(waende);
         // Innenräume (Erdgeschosse der begehbaren Häuser)

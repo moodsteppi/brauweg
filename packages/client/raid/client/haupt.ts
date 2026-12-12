@@ -29,6 +29,8 @@ import { Rundebild } from './rundebild.ts';
 import { Versteckbild } from './versteckbild.ts';
 import { Strassennamen } from './strassennamen.ts';
 import { Verdeckung } from './verdeckung.ts';
+import { menueBauen } from './menue.ts';
+import { rucksackBauen } from './rucksack.ts';
 
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
@@ -200,6 +202,7 @@ el('versteck').addEventListener('touchstart', bauTippen, { passive: false });
 el('versteck').addEventListener('mousedown', bauTippen);
 const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('taschen'), hinweis: el('hinweis'), meldung: el('meldung'), balken: el('balken'), balkenWert: el('balken').firstElementChild as HTMLElement, kreuz: el('trefferkreuz') };
 let inv: InventarSicht | null = null;
+const rucksack = rucksackBauen(el('taschen'));
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
 function melden(text: string) { anz.meldung.textContent = text; anz.meldung.style.opacity = '1'; meldungZeit = 1.8; }
@@ -208,6 +211,7 @@ if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen –
 function invZeigen(i: InventarSicht) {
   const alt = inv;
   inv = i;
+  rucksack.neu(i);
   const art = i.hand === 1 && i.fern ? i.fern : i.nah;
   anz.name.textContent = DINGE[art].name;
   anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
@@ -308,6 +312,19 @@ let meinLeben = 100;
 andere.abgleichen(sitzung.steckbriefe);
 if (sitzung instanceof OnlineSitzung) sitzung.aufAenderung = () => andere.abgleichen(sitzung.steckbriefe);
 const eingabe = new EingabeGeraet(renderer.domElement);
+menueBauen({
+  flaeche: renderer.domElement,
+  ruhig: (an) => eingabe.ruhigStellen(an),
+  empfindlichkeit: (f) => { eingabe.empfindlichkeit = 0.0024 * f; },
+  aoAn: !!verdeckung,
+  ao: (an) => {
+    if (!an) verdeckung = null;
+    else if (!verdeckung && !HANDY) { verdeckung = new Verdeckung(renderer, szene, kamera); verdeckung.groesse(innerWidth, innerHeight); }
+  },
+  online: sitzung.online,
+  verlassen: () => { if (IM_BROWEG) location.href = '/'; else location.reload(); },
+  laedt: () => !ladeFertig,
+});
 const blick = { gier: ich.blick, neig: 0.08 };
 
 // Vorhersage: eigene Eingaben sofort rechnen, bei jedem Stand vom Server auf dessen Wahrheit zurücksetzen
@@ -513,16 +530,20 @@ let trefferStopp = 0;
 // Ladebildschirm weg, sobald um die Figur alles da ist: keine Kachel mehr unterwegs (0,6 s am Stück), Figur geladen,
 // mindestens 1,5 s Schleife (Kacheln am echten Startort angestoßen); spätestens nach 45 s trotzdem weg. ?aufnahme: sofort.
 let ladeFertig = false, ladeZeit = 0, ladeRuhig = 0;
+let shaderFertig = false, shaderGestartet = false;
 function ladenPruefen(dt: number) {
   ladeZeit += dt;
-  const ruhig = stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen;
+  // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
+  // erst wenn Kacheln + Figur da sind (oder nach 20 s): dann übersetzt compileAsync alles, was in der Szene ist, im Hintergrund
+  if (!shaderGestartet && ((stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen) || ladeZeit > 20)) { shaderGestartet = true; const t = performance.now(); stadt.vorbereiten(renderer, kamera, szene).then(() => { shaderFertig = true; console.info('Fassaden-Shader bereit nach', Math.round(performance.now() - t), 'ms'); }); }
+  const ruhig = stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && shaderFertig;
   ladeRuhig = ruhig ? ladeRuhig + dt : 0;
   const n = stadt.geladen, offen = stadt.ladend;
-  ladeSchritt(0.45 + 0.5 * (n / Math.max(1, n + offen)) * Math.min(1, ladeZeit / 1.5), offen ? `Häuser in der Nähe werden geladen … ${n}/${n + offen}` : 'Gleich geht’s los …');
+  ladeSchritt(0.45 + 0.5 * (n / Math.max(1, n + offen)) * Math.min(1, ladeZeit / 1.5), offen ? `Häuser in der Nähe werden geladen … ${n}/${n + offen}` : shaderFertig ? 'Gleich geht’s los …' : 'Grafik wird vorbereitet …');
   // hängt es nach 12 s noch ohne eine einzige Kachel: AO aus (auch für die nächsten Starts)
   if (ladeZeit > 12 && n === 0 && verdeckung) { verdeckung = null; localStorage.setItem('raid-ohneao', '1'); }
-  if (params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > 45) {
-    ladeFertig = true; ladeSchritt(1, 'Los!');
+  if (params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig ? 45 : 180)) {
+    ladeFertig = true; ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
     const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); setTimeout(() => l.remove(), 800); }
   }
 }
@@ -570,7 +591,9 @@ function bild(dt: number) {
   schattenFolgen();
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
-  if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
+  // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
+  if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }
+  else if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
   if (!ladeFertig) ladenPruefen(dt);
   fpsZeit += dt; fpsZahl++;
   if (fpsZeit > 0.5) {

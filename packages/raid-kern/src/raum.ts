@@ -514,7 +514,9 @@ export class Raum {
     const w = (team / (PLAETZE / this.teamgroesse)) * Math.PI * 2;
     const r = team === 0 ? 0 : this.start.streuung * (0.5 + 0.5 * this.zufall());
     const k = this.wege.naechster(this.start.x + Math.sin(w) * r, this.start.y + Math.cos(w) * r);
-    return k >= 0 ? { x: this.wege.x[k] + (this.zufall() - 0.5) * 2, y: this.wege.y[k] + (this.zufall() - 0.5) * 2 } : { x: this.start.x, y: this.start.y };
+    // Mitglieder im Kreis von 1,3 m um den Wegpunkt (Gassen ab ~3,4 m breit) (vorher ±1 m Zufall: Figuren und Namensschilder lagen übereinander – Test mit Tom 12.12.)
+    const n = [...this.teilnehmer.values()].filter((t) => t.team === team).length, a = n * (Math.PI / 2) + this.zufall() * 0.4, rr = n === 0 ? 0.3 : 1.3;
+    return k >= 0 ? { x: this.wege.x[k] + Math.sin(a) * rr, y: this.wege.y[k] + Math.cos(a) * rr } : { x: this.start.x, y: this.start.y };
   }
 
   beitreten(name: string, skin: string, bot = false, gruppe?: string): Teilnehmer | null {
