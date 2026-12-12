@@ -74,6 +74,8 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-weihnachtsmarkt',
   // 09.12.2026: Stern-Cup, Geschwister des Bro-Cup-Wappens (Original: entwuerfe/kartrennen/roh/cup-stern.png).
   'kart-cup-stern',
+  // 12.12.2026: Zufallscup, das Bro-Cup-Wappen in Lila mit dem Fragewürfel aus „Zufall“ — abgeleitet, nicht neu gemalt.
+  'kart-cup-zufall',
   // 09.12.2026: Eisberg-Gletscher (dritte Strecke im Stern-Cup), im selben Stil gemalt
   // (Original: entwuerfe/kartrennen/roh/eis/eis-spielart.png).
   'kart-eisberg',
