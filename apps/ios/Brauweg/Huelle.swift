@@ -136,12 +136,13 @@ enum Huelle {
     /// eigenen Schema tragen, haengt an der iOS-Version. Die native Fassung
     /// verhaelt sich auf jedem Geraet gleich.
     static func vorspann(apiBasis: String, push: Bool) -> String {
-        [
+        let liste = faehigkeiten(push: push).map { "'" + $0 + "'" }.joined(separator: ", ")
+        return [
             "(function () {",
             "  if (location.protocol !== '\(schema):') return;",
             // `apple: true`: Diese Huelle kann „Mit Apple anmelden" nativ
             // (AppleAnmeldung.swift); der Client zeigt den Knopf nur dann.
-            "  window.BRAUWEG_APP = { apiBase: \(jsText(apiBasis)), plattform: 'ios', push: \(push ? "true" : "false"), apple: true };",
+            "  window.BRAUWEG_APP = { apiBase: \(jsText(apiBasis)), plattform: 'ios', push: \(push ? "true" : "false"), apple: true, faehigkeiten: [\(liste)] };",
             "  var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(Bruecke.name);",
             "  if (!h) return;",
             "  function senden(art, daten) {",
@@ -182,6 +183,17 @@ enum Huelle {
             "  } });",
             "})();",
         ].joined(separator: "\n")
+    }
+
+    /// Was diese Huelle nativ kann — die Namen aus
+    /// `packages/client/src/bruecke/vertrag.json` (BrueckeVertragTests prueft
+    /// beide Richtungen). Dieselbe Ansage wie unter Android (`Huelle.faehigkeiten`),
+    /// nur dass iOS das lokale BroRemote-Netz und Apple immer hat.
+    static func faehigkeiten(push: Bool) -> [String] {
+        var f = ["teilen", "wachHalten", "summen"]
+        if push { f.append("pushErlauben") }
+        f += ["appleAnmelden", "broremote", "pflichtUpdate"]
+        return f
     }
 
     /// Meldet dem Client das Push-Token — zweimal, weil niemand weiss, wer
